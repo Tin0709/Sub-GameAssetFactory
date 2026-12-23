@@ -35,25 +35,22 @@ func _ready() -> void:
 		block(steel, Vector3(0,0,-.109+i*.041), Vector3(.06,.062,.018), "905439")
 	block(steel, Vector3(0,0,-.151), Vector3(.087,.087,.052), "ce8041")
 	block(steel, Vector3(0,0,-.184), Vector3(.06,.061,.024), "5b393a")
-	block(steel, Vector3(0,0,.14), Vector3(.08,.31,.054), "8d462a")
-	block(steel, Vector3(0,0,.157), Vector3(.088,.306,.026), "ffc366")
-	for sign_y in [-1.0,1.0]:
-		block(steel, Vector3(0,sign_y*.144,.185),Vector3(.073,.056,.063),"ef9b3d")
-		block(steel, Vector3(0,sign_y*.166,.215),Vector3(.058,.039,.043),"ffdb8a")
-	block(steel, Vector3(0,0,.17), Vector3(.104,.119,.116), "784331").rotation.x = PI*.25
-	block(steel, Vector3(0,0,.17), Vector3(.111,.073,.073), "4aead6").rotation.x = PI*.25
-	# Stepped edge, pale cutting face and an indigo fuller.
-	for step in [[.206,.84,.068],[.84,.901,.049],[.901,.948,.031],[.948,TIP,.014]]:
+	# Brass knuckle bow and a stepped, upswept cutting edge.
+	block(steel,Vector3(0,0,.121),Vector3(.076,.215,.048),"aa6434")
+	block(steel,Vector3(0,0,.14),Vector3(.08,.213,.018),"ecb867")
+	block(steel,Vector3(0,-.108,-.01),Vector3(.045,.035,.224),"c77f3c")
+	for end in [-1.,1.]:
+		block(steel,Vector3(0,-.073,.123*end),Vector3(.052,.095,.037),"dd9e51")
+	block(steel,Vector3(0,0,.144),Vector3(.093,.096,.070),"593b32")
+	block(steel,Vector3(0,0,.144),Vector3(.102,.041,.041),"74dbd4").rotation.x=PI*.25
+	for step in [[.17,.58,.0,.096],[.58,.79,.013,.099],[.79,.91,.039,.098],[.91,1.01,.071,.094],[1.01,1.085,.115,.081],[1.085,TIP,.159,.047]]:
 		var z: float = (step[0]+step[1])*.5
 		var length: float = step[1]-step[0]
-		var half: float = step[2]
-		block(steel,Vector3(0,0,z),Vector3(.038,half*2,length),"8fb8d2")
-		for y in [-1.,1.]:
-			block(steel,Vector3(0,y*(half-.009),z),Vector3(.042,.018,length),"efffff")
-	block(steel,Vector3(0,0,.506),Vector3(.045,.049,.558),"304d70")
-	block(steel,Vector3(0,0,.526),Vector3(.048,.019,.482),"62c4ce")
-	for i in 3:
-		block(steel,Vector3(0,0,.286+.06*i),Vector3(.051,.028,.028),"d5ffff").rotation.x=PI*.25
+		var y: float = step[2]
+		var width: float = step[3]
+		block(steel,Vector3(0,y,z),Vector3(.032,width,length),"384555")
+		block(steel,Vector3(0,y-width*.16,z),Vector3(.036,width*.50,length),"93a9be")
+		block(steel,Vector3(0,y-width*.425,z),Vector3(.037,width*.19,length),"f2f9ff")
 	ribbon.mesh = trail
 	add_child(ribbon)
 	ribbon.top_level = true
@@ -114,16 +111,21 @@ func sweep(dt: float, cutting: bool, serial: int, strike: int) -> void:
 				target.check_hit(pivot+axis*.19,pivot+axis*TIP,serial,strike)
 	trail.clear_surfaces()
 	if history.size()<2: return
-	var tint := Color("ffaa43") if strike >= 2 else Color("48dcea")
-	# Thin bright edge and broad translucent falloff. Anchor every strip to
-	# measured blade poses in world space so movement leaves a curved wake.
-	for band in 3:
+	# A cool, narrow crescent with a tapered tail. Keep the distance to
+	# the pivot smooth even when the arm straightens across a frame.
+	var start_time: float = history.front().at
+	var span: float = maxf(.001,history.back().at-start_time)
+	var decay := 1. - smoothstep(0.,HISTORY,elapsed-history.back().at)
+	for band in 4:
 		trail.surface_begin(Mesh.PRIMITIVE_TRIANGLE_STRIP)
 		for frame in history:
-			var fade := pow(1.0 - (elapsed - frame.at)/HISTORY, 1.25)
+			var progress: float = (frame.at-start_time)/span
+			var fade := smoothstep(0.,.37,progress)*decay
+			var width := (.06+.94*sqrt(progress))*(.54+.46*smoothstep(.0,.09,1.-progress))
 			for k in [band,band+1]:
-				var ink := Color.WHITE if k >= 2 else tint
-				ink.a = fade * [0.,.38,.94,0.][k]
+				var ink := Color("49c6ff") if k!=2 else Color(1.8,2.2,2.5)
+				ink.a = fade * [0.,.52,1.,.48,0.][k]
 				trail.surface_set_color(ink)
-				trail.surface_add_vertex(frame.origin + frame.axis * [.25,.81,.955,1.015][k])
+				var radius: float = TIP+.055+width*[-.145,-.052,.0,.043,.13][k]
+				trail.surface_add_vertex(frame.origin + frame.axis * radius)
 		trail.surface_end()
