@@ -195,6 +195,9 @@ def build_layout(app):
     app.blender_light.set('idle', 'Đang kiểm tra…')
     Button(title, 'Kiểm tra ngay', app.refresh_blender, small=True).pack(side='right')
     Button(title, 'Chạy Blender MCP', app.start_blender, kind='success', small=True).pack(side='right', padx=8)
+    if os.name == 'nt':
+        Toggle(bridge, app.mcp_enabled, lambda: app.set_mcp_auto(app.mcp_enabled.get()),
+               text='Tự kết nối khi đăng nhập Windows').pack(anchor='w')
     ttk.Label(bridge, textvariable=app.bridge_detail, style='Muted.TLabel', wraplength=980).pack(anchor='w', pady=(9, 12))
     ttk.Frame(bridge, height=1, style='Line.TFrame').pack(fill='x', pady=(0, 12))
     shortcuts = row(bridge)

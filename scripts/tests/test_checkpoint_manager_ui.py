@@ -586,6 +586,25 @@ class DesktopTests(unittest.TestCase):
             self.assertNotIn('--headless', command)
             self.assertNotIn('--audio-driver', command)
 
+    def test_mcp_auto_switch_does_not_change_git_or_close_blender(self):
+        auto = Mock(enabled=False)
+        self.app.mcp_auto = auto
+        auto.configure.side_effect = lambda value: setattr(auto, 'enabled', value)
+        window = Mock(app=self.app)
+        for enabled in (True, False):
+            with patch.object(self.app.notifications, 'show') as notice:
+                WebWindow._dispatch(window, dict(action='mcp-auto', enabled=enabled))
+                deadline = time.monotonic() + 3
+                while self.app.mcp_pending and time.monotonic() < deadline:
+                    self.root.update()
+                    time.sleep(.01)
+                self.assertFalse(self.app.mcp_pending)
+                auto.configure.assert_called_with(enabled)
+                notice.assert_called_once()
+            self.assertEqual(self.app.mcp_enabled.get(), enabled)
+            self.assertFalse(any(var.get() for var in self.app.auto_vars))
+            self.assertFalse(self.app.closed)
+
     def test_blender_view_buttons_open_the_requested_views(self):
         def open_view(key):
             return {'animation': 1111, 'sabre': 2222, 'showcase': 3333, 'actions_stuff': 4444, 'grass': 5555}[key]

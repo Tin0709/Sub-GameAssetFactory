@@ -165,6 +165,9 @@
     .launch-card:hover {border-color:var(--line-strong);transform:translateY(-2px);}
     .launch-card::after {content:"";position:absolute;width:195px;height:195px;right:-86px;top:-95px;border-radius:50%;background:radial-gradient(circle,rgba(83,153,247,.15),transparent 71%);pointer-events:none;}
     .launch-card.blender::after {background:radial-gradient(circle,rgba(244,158,98,.14),transparent 71%);}
+    .blender .toggle-row {padding-bottom:0;}
+    .blender .toggle-row[hidden] {display:none;}
+    .blender .tool-caption {overflow-wrap:anywhere;}
     .launch-top {display:flex;align-items:center;gap:12px;position:relative;z-index:1;}
     .tool-icon {width:48px;height:48px;border:1px solid rgba(173,205,255,.22);border-radius:16px;display:grid;place-items:center;color:#b7d6ff;background:linear-gradient(145deg,rgba(74,142,227,.34),rgba(73,95,166,.15));}
     .tool-icon .ico {width:26px;height:26px;stroke-width:1.7;}
@@ -488,6 +491,11 @@
           <article class="launch-card blender">
             <div class="launch-top"><div class="tool-icon orange"><svg class="ico"><use href="#i-tool"/></svg></div><div><div class="tool-name">Blender MCP</div><div class="tool-caption">Đang kiểm tra kết nối Blender</div></div></div>
             <div class="launch-bottom"><span class="tool-hint good"><span class="status-light"></span> Đang kiểm tra…</span><div style="display:flex;gap:7px"><button class="btn subtle" type="button" data-action="check-mcp" title="Kiểm tra kết nối"><svg class="ico"><use href="#i-refresh"/></svg></button><button class="btn secondary" type="button" data-action="start-mcp"><svg class="ico"><use href="#i-play"/></svg>Chạy MCP</button></div></div>
+            <div class="toggle-row" id="mcp-login" hidden>
+              <div><span id="mcp-auto-title">Tự kết nối khi đăng nhập Windows</span>
+                <p class="tool-caption" id="mcp-auto-info">Mở Blender thu nhỏ và tự kết nối lại khi mất kết nối.</p></div>
+              <label class="switch"><input id="mcp-auto" type="checkbox" role="switch" aria-labelledby="mcp-auto-title" aria-describedby="mcp-auto-info"></label>
+            </div>
           </article>
         </div>
         <section class="shortcut-panel" aria-labelledby="art-direction-title">

@@ -38,6 +38,8 @@ def valid_action(data):
         return False
     action = data['action']
     fields = set(data) - {'action'}
+    if action == 'mcp-auto':
+        return fields == {'enabled'} and type(data['enabled']) is bool
     if action in SIMPLE_ACTIONS or action in GODOT_COPY_ACTIONS:
         return not fields
     if action in REPO_ACTIONS | {'toggle'}:
@@ -315,7 +317,9 @@ class WebWindow:
                     remaining=max(0, round(app.schedule.last + app.schedule.interval - app.clock())),
                     repos=repos, logs=list(app.recent_log), notice=app.notifications.state, godot=godot,
                     dialog=app.dialog.state, bridge=dict(label=bridge.label, detail=bridge.detail,
-                                                        connected=bridge.connected, starting=app.bridge_starting))
+                                                        connected=bridge.connected, starting=app.bridge_starting,
+                                                        windows=os.name == 'nt', auto=app.mcp_enabled.get(),
+                                                        pending=app.mcp_pending))
 
     def _dispatch(self, data):
         app = self.app
@@ -330,6 +334,8 @@ class WebWindow:
                   'check-mcp': app.refresh_blender, 'all-on': app.resume_all, 'all-off': app.pause_all}
         if action in simple:
             simple[action]()
+        elif action == 'mcp-auto':
+            app.set_mcp_auto(data['enabled'])
         elif action == 'refresh':
             self.godot_ready = self._godot_available()
             app.refresh()

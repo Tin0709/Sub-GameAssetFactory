@@ -169,6 +169,9 @@ function render(state) {
   hint.classList.toggle('good', state.bridge.connected);
   hint.querySelector('.status-light').classList.toggle('warn', !state.bridge.connected);
   $('[data-action="start-mcp"]').disabled = state.bridge.starting;
+  $('#mcp-login').hidden = !state.bridge.windows;
+  $('#mcp-auto').checked = state.bridge.auto;
+  $('#mcp-auto').disabled = state.bridge.pending;
   showLog(state.logs);
   renderDialog(state.dialog, state.busy);
   if (state.notice && state.notice.id !== noticeId) {
@@ -222,6 +225,14 @@ $('#save-settings').addEventListener('click', async () => {
   const seconds = $('#scan-seconds');
   if (!seconds.reportValidity()) return;
   if (await send('settings', {seconds: Number(seconds.value)})) settingsDialog.close();
+});
+$('#mcp-auto').addEventListener('change', async event => {
+  const input = event.target;
+  input.disabled = true;
+  if (!await send('mcp-auto', {enabled: input.checked})) {
+    input.checked = current.bridge.auto;
+    input.disabled = false;
+  }
 });
 for (const input of $$('.repo-card input[type=checkbox]')) {
   input.addEventListener('change', () => send('toggle', {

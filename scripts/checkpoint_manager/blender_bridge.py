@@ -50,6 +50,8 @@ class BlenderBridge:
         self._blender_process = None
         self._protocol = '2024-11-05'
         self._retry_tool_after = 0.0
+        self.describe_session = False
+        self.target = ''
 
     def _http(self, method, params=None):
         config = self.config
@@ -153,7 +155,10 @@ class BlenderBridge:
             return False
 
     def _end_to_end(self):
-        result = self._http('tools/call', {'name': 'execute_blender_code', 'arguments': {'code': PROBE_CODE}})
+        code = PROBE_CODE
+        if self.describe_session:
+            code += "\nimport bpy, os\nresult.update(pid=os.getpid(), file=bpy.data.filepath, dirty=bpy.data.is_dirty)"
+        result = self._http('tools/call', {'name': 'execute_blender_code', 'arguments': {'code': code}})
         if not isinstance(result, dict) or result.get('isError'):
             return False
         candidates = [result.get('structuredContent')]
@@ -163,11 +168,19 @@ class BlenderBridge:
                     candidates.append(json.loads(content.get('text', '')))
                 except ValueError:
                     pass
-        return any(isinstance(value, dict) and value.get('status') == 'ok' and
-                   isinstance(value.get('result'), dict) and value['result'].get('gaf_manager_probe') is True
-                   for value in candidates)
+        for value in candidates:
+            if not isinstance(value, dict) or value.get('status') != 'ok':
+                continue
+            data = value.get('result')
+            if isinstance(data, dict) and data.get('gaf_manager_probe') is True:
+                if self.describe_session and isinstance(data.get('pid'), int):
+                    name = Path(str(data.get('file') or '')).name or 'Phiên trống'
+                    self.target = f"{name}{' *' if data.get('dirty') else ''} · PID {data['pid']}"
+                return True
+        return False
 
     def probe(self):
+        self.target = ''
         server_ready = False
         server_note = ''
         try:
@@ -193,7 +206,7 @@ class BlenderBridge:
             # direct preflight, or an external MCP targets a different socket.
             self._retry_tool_after = time.monotonic() + 15
             return BridgeStatus(True, True, False, 'Chưa xác minh kết nối MCP', 'Blender phản hồi trực tiếp nhưng lệnh qua HTTP MCP chưa thành công.')
-        return BridgeStatus(True, True, True, 'Đã kết nối Blender', 'Server MCP và Blender đã phản hồi lệnh kiểm tra chỉ đọc.')
+        return BridgeStatus(True, True, True, 'Đã kết nối Blender', self.target or 'Server MCP và Blender đã phản hồi lệnh kiểm tra chỉ đọc.')
 
     @staticmethod
     def _listener_open(host, port, timeout):
@@ -207,7 +220,7 @@ class BlenderBridge:
         config = self.config
         return self._listener_open(config.http_host, config.http_port, config.timeout)
 
-    def _open_blender(self):
+    def _open_blender(self, minimized=False):
         blender = find_tool('blender')
         if sys.platform == 'win32':
             data = Path(os.environ.get('APPDATA', Path.home() / 'AppData/Roaming')) / 'Blender Foundation/Blender'
@@ -221,13 +234,22 @@ class BlenderBridge:
         env = dict(os.environ, BLENDER_MCP_ADDON=str(addon), BLENDER_MCP_HOST=self.config.addon_host,
                    BLENDER_MCP_PORT=str(self.config.addon_port))
         self.state_dir.mkdir(parents=True, exist_ok=True)
+        args = [str(blender), '--factory-startup', '--disable-autoexec']
+        options = {}
+        if minimized and sys.platform == 'win32':
+            args.append('--no-window-focus')
+            env['DEVDOCK_BLANK'] = str(self.state_dir)
+            info = subprocess.STARTUPINFO()
+            info.dwFlags |= subprocess.STARTF_USESHOWWINDOW
+            info.wShowWindow = 7  # SW_SHOWMINNOACTIVE
+            options['startupinfo'] = info
         with (self.state_dir / 'blender-mcp-session.log').open('ab') as output:
             self._blender_process = subprocess.Popen(
-                [str(blender), '--factory-startup', '--disable-autoexec', '--python', str(ROOT / 'scripts/start_blender_mcp.py')],
-                env=env, cwd=ROOT, stdin=subprocess.DEVNULL, stdout=output, stderr=subprocess.STDOUT,
+                args + ['--python', str(ROOT / 'scripts/start_blender_mcp.py')],
+                env=env, cwd=ROOT, stdin=subprocess.DEVNULL, stdout=output, stderr=subprocess.STDOUT, **options,
             )
 
-    def start_setup(self):
+    def start_setup(self, minimized=False):
         """Start the server and a visible Blender session when the bridge is absent."""
         config = self.config
         if config.http_host not in ('localhost', '127.0.0.1') or config.addon_host not in ('localhost', '127.0.0.1'):
@@ -237,15 +259,18 @@ class BlenderBridge:
         starting = self._blender_process is not None and self._blender_process.poll() is None
         if not ready and not starting and self._listener_open(config.addon_host, config.addon_port, config.timeout):
             raise BridgeError(f'Cổng Blender {config.addon_port} đang bận hoặc cầu nối không phản hồi.')
-        message = self.start()
+        message = self.start(quiet=minimized)
         if ready:
             return message
         if starting:
             return message + ' Đang chờ Blender đã mở phản hồi.'
-        self._open_blender()
+        if minimized:
+            self._open_blender(minimized=True)
+        else:
+            self._open_blender()
         return message + ' Đã mở Blender cùng cầu nối. Đang xác minh kết nối.'
 
-    def start(self):
+    def start(self, quiet=False):
         if self._process is not None and self._process.poll() is None:
             return 'MCP đã được app khởi động; đang chờ server sẵn sàng.'
         if self._port_open():
@@ -259,7 +284,10 @@ class BlenderBridge:
         args = [str(config.uvx_path), '--from', SOURCE, 'blender-mcp', '--transport', 'http',
                 '--host', config.http_host, '--port', str(config.http_port)]
         try:
-            with (self.state_dir / 'blender-mcp.stdout.log').open('ab') as stdout, (self.state_dir / 'blender-mcp.stderr.log').open('ab') as stderr:
+            # Routine HTTP health checks can otherwise produce hundreds of MB per month.
+            out = Path(os.devnull) if quiet else self.state_dir / 'blender-mcp.stdout.log'
+            err = Path(os.devnull) if quiet else self.state_dir / 'blender-mcp.stderr.log'
+            with out.open('ab') as stdout, err.open('ab') as stderr:
                 self._process = subprocess.Popen(args, env=env, cwd=self.state_dir,
                                                  stdin=subprocess.DEVNULL, stdout=stdout, stderr=stderr,
                                                  creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0))

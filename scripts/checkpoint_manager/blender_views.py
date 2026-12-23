@@ -1,5 +1,6 @@
 """Open existing Blender libraries with their matching UI bootstrap."""
 from pathlib import Path
+import os
 import subprocess
 
 
@@ -12,6 +13,7 @@ VIEW_LABELS = {'animation': 'Animation MD2', 'sabre': 'Valorie + Sabre', 'grass'
 class BlenderViewLauncher:
     def __init__(self, state_dir, research_root=None, blender_exe=None, project_root=None):
         self.state_dir = Path(state_dir)
+        self.auto_connect = False
         self.research_root = Path(research_root) if research_root else Path.home() / 'Desktop' / 'MD2 Research'
         self.project_root = Path(project_root) if project_root else Path(__file__).resolve().parents[2]
         self.blender_exe = Path(blender_exe) if blender_exe else Path('C:/Program Files/Blender Foundation/Blender 5.2/blender.exe')
@@ -65,8 +67,13 @@ class BlenderViewLauncher:
             args.append(str(blend))
             if script is not None:
                 args += ['--python', str(script)]
+            options = {}
+            if self.auto_connect:
+                args += ['--python', str(self.project_root / 'scripts/start_blender_mcp.py')]
+                options['env'] = dict(os.environ, DEVDOCK_VIEW=str(self.state_dir),
+                                      BLENDER_MCP_HOST='localhost', BLENDER_MCP_PORT='9876')
             process = subprocess.Popen(args,
                                        cwd=blend.parent, stdin=subprocess.DEVNULL,
                                        stdout=output, stderr=subprocess.STDOUT,
-                                       creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0))
+                                       creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0), **options)
         return process.pid

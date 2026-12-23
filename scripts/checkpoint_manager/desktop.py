@@ -19,6 +19,7 @@ from .layout import build_layout
 
 from .core import AutoSchedule, FilesChanging, GitRepository, RepoBlocked, RepoConfig, redact
 from .blender_bridge import BlenderBridge, BridgeMonitor, BridgeStatus
+from .mcp_auto import AutoConnect
 from .blender_views import BlenderViewLauncher, VIEW_LABELS
 
 
@@ -155,6 +156,9 @@ class CheckpointApp:
         self.bridge_detail = tk.StringVar(root, 'Đang kiểm tra server và Blender…')
         self.bridge_status = BridgeStatus(False, False, False, 'Đang kiểm tra…', 'Đang kiểm tra server và Blender.')
         self.bridge_start_until = None
+        self.mcp_auto = AutoConnect(self.state_dir)
+        self.mcp_enabled = tk.BooleanVar(root, self.mcp_auto.enabled if bridge is None else False)
+        self.mcp_pending = False
         self.view_launcher = BlenderViewLauncher(self.state_dir)
         self.view_buttons = {}
         self.view_copy_buttons = {}
@@ -167,7 +171,15 @@ class CheckpointApp:
         self.art_direction_v2_process = None
         self.greyford_lab_process = None
         self._build()
-        self.bridge_monitor = BridgeMonitor(bridge or BlenderBridge(self.state_dir))
+        if bridge is None:
+            bridge = BlenderBridge(self.state_dir)
+            bridge.describe_session = True
+            if self.mcp_enabled.get():
+                try:
+                    self.mcp_auto.launch()
+                except OSError as error:
+                    self.log(f'Blender MCP: {error}')
+        self.bridge_monitor = BridgeMonitor(bridge)
         root.protocol('WM_DELETE_WINDOW', self.close)
         self.log('App đã mở ở trạng thái tạm dừng. Bật tự commit khi bạn đã sẵn sàng; Push luôn thủ công.')
         self.log('Tạm dừng tất cả trước khi session khác hoặc bạn tự chạy lệnh Git. App không khóa các công cụ Git khác.')
@@ -514,6 +526,23 @@ class CheckpointApp:
         self.log(f'Đã chạy {label} trong Godot (PID {process.pid}).')
         return process
 
+    def set_mcp_auto(self, enabled):
+        if self.closed or self.closing or self.mcp_pending:
+            self.mcp_enabled.set(self.mcp_auto.enabled)
+            return
+        self.mcp_pending = True
+        self.mcp_enabled.set(enabled)
+        auto, events = self.mcp_auto, self.bridge_monitor.events
+
+        def update():
+            error = ''
+            try:
+                auto.configure(enabled)
+            except OSError as exc:
+                error = str(exc)
+            events.put(('mcp_auto', (auto.enabled, error)))
+        threading.Thread(target=update, name='mcp-login-setting').start()
+
     def start_blender(self):
         if not self.closed and not self.closing and self.bridge_start_until is None:
             self.bridge_start_until = self.clock() + 60
@@ -529,8 +558,11 @@ class CheckpointApp:
             return
         label = VIEW_LABELS.get(key, 'Blender')
         try:
+            self.view_launcher.auto_connect = self.mcp_enabled.get() and not self.mcp_pending
             pid = self.view_launcher.open(key)
             self.log(f'Đã mở {label} (PID {pid}).')
+            if self.view_launcher.auto_connect and self.bridge_status.connected:
+                self.notifications.show('Kiểm tra cửa sổ Blender', f'Đã mở {label} · PID {pid}. Xem PID đang kết nối ở thẻ Blender MCP.')
         except (OSError, ValueError) as error:
             self.log(f'Không mở được {label}: {error}')
             self.notifications.show('Không mở được ' + label, redact(str(error)), kind='error')
@@ -572,7 +604,15 @@ class CheckpointApp:
                 kind, value = self.bridge_monitor.events.get_nowait()
             except queue.Empty:
                 return
-            if kind == 'message':
+            if kind == 'mcp_auto':
+                self.mcp_pending = False
+                enabled, error = value
+                self.mcp_enabled.set(enabled)
+                text = error or ('Đã bật tự kết nối khi đăng nhập Windows.' if enabled else
+                                 'Đã tắt tự kết nối. Phiên Blender và server đang chạy vẫn được giữ.')
+                self.log('Blender MCP: ' + text)
+                self.notifications.show('Blender MCP', text, kind='error' if error else 'success')
+            elif kind == 'message':
                 self.log('Blender MCP: ' + value)
             elif kind == 'start_error':
                 self.bridge_start_until = None
