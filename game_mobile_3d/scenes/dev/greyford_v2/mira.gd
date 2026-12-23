@@ -2,6 +2,10 @@ extends Node3D
 ## Mira's grounded cycles share a footfall phase. One-shots choose a lead foot.
 ## Only the visual rig is driven here. The lab actor owns yaw, physics and collisions.
 
+const RUN_SPEED := 5.25
+# The baked clips still cover the original distance per cycle at the slower pace.
+const AUTHORED_RUN_SPEED := 7.0
+
 class Clip:
 	var anim: Animation
 	var rotations: Dictionary = {}
@@ -239,7 +243,7 @@ func advance(delta: float, speed: float, yaw: float, jumping: bool) -> void:
 		# Start on push-off, with the knee already travelling toward its first plant.
 		if moving < 0.1: phase = 0.255 if phase < 0.5 else 0.755
 	if speed > last_speed + 0.1 and not jumping:
-		launch = minf(1.0, launch + (speed - last_speed) / 7.0)
+		launch = minf(1.0, launch + (speed - last_speed) / RUN_SPEED)
 	launch *= exp(-6.0 * dt)
 	thrust = lerpf(thrust, launch * 0.212, 1.0 - exp(-22.0 * dt))
 	if jumping and not airborne:
@@ -282,7 +286,7 @@ func advance(delta: float, speed: float, yaw: float, jumping: bool) -> void:
 	hand_time = fmod(hand_time + dt, TAU * 10.0)
 	moving = move_toward(moving, smoothstep(0.06, 1.48, speed), dt * (8.0 if speed > 0.1 else 4.8))
 	if speed > 0.12:
-		running = move_toward(running, smoothstep(2.2, 5.7, speed), dt * 7.8)
+		running = move_toward(running, smoothstep(2.2, RUN_SPEED, speed), dt * 7.8)
 	elif moving == 0.0: running = 0.0
 	var pace := smoothstep(0.0, 1.0, running)
 	var weight := smoothstep(0.0, 1.0, moving)
@@ -292,9 +296,9 @@ func advance(delta: float, speed: float, yaw: float, jumping: bool) -> void:
 	var walk_source := bounce_walk if blend >= 1.0 else walk
 	var run_source := bounce_run if blend >= 1.0 else run
 	var crossing := blend > 0.0 and blend < 1.0
-	var stride := lerpf(walk_source.anim.length * 2.0, run_source.anim.length * 7.0, pace)
+	var stride := lerpf(walk_source.anim.length * 2.0, run_source.anim.length * AUTHORED_RUN_SPEED, pace)
 	if crossing:
-		stride = lerpf(stride, lerpf(bounce_walk.anim.length * 2.0, bounce_run.anim.length * 7.0, pace), blend)
+		stride = lerpf(stride, lerpf(bounce_walk.anim.length * 2.0, bounce_run.anim.length * AUTHORED_RUN_SPEED, pace), blend)
 	# Keep time by metres travelled. Slow a released stride as the brake takes over.
 	var hz := clampf(speed / stride, 0.0, lerpf(2.28, 2.48, blend))
 	if speed < 0.12: hz = moving * 0.64

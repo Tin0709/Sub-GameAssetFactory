@@ -6,6 +6,8 @@ const Forager=preload("res://scenes/dev/greyford_v2/forager.gd")
 var forager:Forager
 const Mira = preload("res://scenes/dev/greyford_v2/mira.gd")
 var mira: Mira
+var previous_run_speed: float
+var previous_air_speed: float
 var town:=Town.new()
 var cover:=CoverStream.new()
 var atlas:Control
@@ -141,7 +143,7 @@ func swap_survivor() -> void:
 		forager.scale=Vector3.ONE/player.visual.scale
 		player.visual.add_child(forager)
 		forager.hide()
-	if mira: mira.hide()
+	if mira: _set_mira_active(false)
 	forager.visible=not forager.visible
 	jade.show_skin(not forager.visible)
 
@@ -160,9 +162,21 @@ func toggle_mira() -> void:
 		mira.bind_actor(player)
 		mira.hide()
 	if forager: forager.hide()
-	mira.visible = not mira.visible
+	_set_mira_active(not mira.visible)
 	jade.show_skin(not mira.visible)
-	if mira.visible: mira.reset_motion(player.visual.rotation.y)
+
+func _set_mira_active(active: bool) -> void:
+	if mira.visible == active: return
+	# The shared controller has a separate horizontal speed for running jumps.
+	var jump: Dictionary = player.jump_runtime_profile
+	if active:
+		previous_run_speed = player.run_speed
+		previous_air_speed = jump.get("normal_air_speed_m_s", previous_run_speed)
+		mira.reset_motion(player.visual.rotation.y)
+	player.run_speed = Mira.RUN_SPEED if active else previous_run_speed
+	if jump.has("normal_air_speed_m_s"):
+		jump.normal_air_speed_m_s = Mira.RUN_SPEED if active else previous_air_speed
+	mira.visible = active
 
 func _unhandled_input(event:InputEvent) -> void:
 	if event is InputEventKey and event.pressed and not event.echo:
