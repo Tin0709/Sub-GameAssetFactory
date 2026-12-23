@@ -21,7 +21,7 @@ func tube(a:Vector3,b:Vector3,r:float,c:Color,r2:=-1.,sides:=0) -> void:
 func hit(x,y,z,w,h,d,slope:=0.) -> void:
 	var p:=fixture_frame*Vector3(x,y,z)
 	var s:=(fixture_frame.basis*Vector3(w,h,d)).abs()
-	super.hit(p.x,y,p.z,s.x,h,s.z,slope)
+	super.hit(p.x,p.y,p.z,s.x,h,s.z,slope)
 
 func visit(label:String,x:float,z:float) -> void:
 	var p:=fixture_frame*Vector3(x,0,z)

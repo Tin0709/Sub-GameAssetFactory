@@ -1,4 +1,4 @@
-extends "res://scenes/dev/greyford_v2/interiors.gd"
+extends "res://scenes/dev/greyford_v2/high_street.gd"
 ## Local origin at the middle of the finished floor. The approach is +Z.
 ## Reuse geometry and collision shapes per plan. Never scale furnishings or doors.
 const SIDING=["bbceb2","e3bc87","96b2b8","d6c7b0","ba7862","91aa91","ccb078","9ea4ba"]
@@ -12,6 +12,8 @@ func make(key:String,w:float,d:float,v:int) -> Node3D:
 	half_w=w*.5
 	half_d=d*.5
 	eaves=3.04 if domestic else (5.8 if hall else 4.12)
+	duplex=kind in SHOPS
+	if duplex:eaves=LEVEL
 	paint=SIDING[v%8] if domestic else ("a6a29a" if hall else ["e7cfa4","bb7761","e4d8bf"][v%3])
 	accent=ACCENTS[v%6]
 	rng.seed=417+v
@@ -32,6 +34,7 @@ func make(key:String,w:float,d:float,v:int) -> Node3D:
 	if domestic:household()
 	elif hall:workshop()
 	elif kind in ["CLINIC","SCHOOL","DENTAL","HOTEL"]:wings()
+	elif duplex:high_street_shop()
 	else:business()
 	trace_of_use()
 	visit("front",0,half_d-.88)
@@ -53,6 +56,9 @@ func make(key:String,w:float,d:float,v:int) -> Node3D:
 		box(sx+side*.17,0,half_d-.37,.116,eaves,.125,STEEL)
 	elevation(false)
 	elevation(true)
+	if duplex:
+		loft()
+		eaves=LEVEL+3.16
 	start("Roof")
 	roofscape()
 	flush()
@@ -132,7 +138,7 @@ func elevation(main:bool) -> void:
 	letters(kind,0,sign_y-.337,z+.286,.137,IVORY)
 
 func letters(word:String,x,y,z,unit,c) -> void:
-	var extra:={"B":[6,5,6,5,6],"W":[5,5,5,7,5],"G":[7,4,5,5,7]}
+	var extra:={"Y":[5,5,2,2,2],"B":[6,5,6,5,6],"W":[5,5,5,7,5],"G":[7,4,5,5,7]}
 	var cols:=0
 	for ch in word:cols+=6 if ch=="M" else (5 if ch=="N" else 4)
 	var cursor:float=x-(cols-2)*.5*unit

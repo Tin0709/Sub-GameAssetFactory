@@ -150,10 +150,12 @@ func road(lo:float,hi:float,center:float,width:float,vertical:bool) -> void:
 		var junction:=false
 		var roads:Array
 		if vertical:
-			if center>300:roads=[-226,-113,21,132,236]
+			if lo==164 and hi==199:roads=[164,199]
+			elif center>300:roads=[-226,-113,21,132,236]
 			elif center==-392:roads=[21,236]
 			else:roads=[-304,-193,-119,-49,21,92,164,236]
 		elif main:roads=[-392,-245,-127,-13,82,183,334,424]
+		elif center==199:roads=[-13,92]
 		elif center==-304:roads=[-245,82]
 		elif lo>300:roads=[334,424]
 		else:roads=[-245,-127,-13,82,183]
@@ -164,6 +166,7 @@ func road(lo:float,hi:float,center:float,width:float,vertical:bool) -> void:
 		if main and posmod(i,6)==1:
 			for s in [-1,1]:block(p+UP*.024+across*.131*s,along*3.3+across*.087+UP*.006,Color("dfb463"))
 		for s in [-1,1]:
+			if center==164 and not vertical and s>0 and absf(p.x-92)<5.:continue
 			var kerb:Vector3=across*s*(width*.5+.91)+p
 			block(kerb+UP*.024,along*1.989+across*1.82+UP*.052,shade(Color("b7aa94"),rng.randf_range(.95,1.03)))
 			block(kerb-across*s*.831+UP*.052,along*1.994+across*.164+UP*.03,Color("d0c1a6"))

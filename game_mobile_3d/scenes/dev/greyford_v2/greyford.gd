@@ -12,6 +12,7 @@ var region:Vector2i=Vector2i(999,999)
 var current_lot:=""
 var room_lamps:Array[OmniLight3D]=[]
 var lit_site:Node3D
+var lit_upper:=false
 
 func _ready() -> void:
 	DisplayServer.window_set_title("Greyford V2   /   Orchard Lane")
@@ -96,6 +97,10 @@ func travel(k:int) -> void:
 	if k==10:heading=PI+.19
 	if k==8:tilt=.44
 	if k==11:heading=-1.13
+	if k==12:
+		heading=.36
+		tilt=.48
+		zoom=16.
 	camera.size=zoom
 	pivot=focus(entry)
 	aim()
@@ -168,11 +173,13 @@ func update_view(dt:float,switching:=false) -> void:
 		var bounds:AABB=site.bounds
 		if bounds.get_center().distance_squared_to(p)>3600. and not site.get("open",false):continue
 		var occupied:=bounds.has_point(eye)
+		var upstairs:=occupied and site.has("upper_parts") and p.y>Town.Plan.LEVEL-.88
 		if occupied:
 			inside=true
 			current_lot=site.kind.capitalize()
 			entered=true
-			if lit_site!=site.node:light_interior(site)
+			if upstairs:current_lot+="  /  Căn hộ"
+			if lit_site!=site.node or lit_upper!=upstairs:light_interior(site,upstairs)
 		var open:=occupied or bounds.intersects_segment(eye,eye+dir*32)!=null or (manual and bounds.grow(5).has_point(eye))
 		if not open and not site.get("open",false):continue
 		var active:=false
@@ -185,6 +192,15 @@ func update_view(dt:float,switching:=false) -> void:
 			var alpha:=move_toward(float(paint.get_shader_parameter("fade")),0. if hide_piece else 1.,dt*7.)
 			paint.set_shader_parameter("fade",alpha)
 			active=active or alpha<1.
+		if site.has("upper_parts"):
+			for i in site.upper_parts.size():
+				var hide_piece:=open and not upstairs
+				if upstairs:
+					hide_piece=i==1 or (i>=2 and dir.dot([Vector3.LEFT,Vector3.RIGHT,Vector3.FORWARD,Vector3.BACK][i-2])*s>.01)
+				var paint:ShaderMaterial=site.upper_parts[i].material_override
+				var alpha:=move_toward(float(paint.get_shader_parameter("fade")),0. if hide_piece else 1.,dt*7.)
+				paint.set_shader_parameter("fade",alpha)
+				active=active or alpha<1.
 		site.open=active
 	if not entered and lit_site:
 		lit_site=null
@@ -243,15 +259,17 @@ func ui() -> void:
 	atlas.hide()
 
 # Four shared soft pools, in local metres, reused as Jade changes buildings.
-func light_interior(site:Dictionary) -> void:
+func light_interior(site:Dictionary,upstairs:bool) -> void:
+	lit_upper=upstairs
 	lit_site=site.node
 	var size:Vector3=site.bounds.size
-	var home:bool=site.kind in ["HOUSE","CABIN","RANGER","HOTEL"]
+	var home:bool=upstairs or site.kind in ["HOUSE","CABIN","RANGER","HOTEL"]
 	var sterile:bool=site.kind in ["CLINIC","PHARMA","DENTAL"]
 	var width:=maxf(size.x,size.z)
 	for i in room_lamps.size():
 		var light:=room_lamps[i]
 		var h:=2.47 if home else (3.21 if size.y<6 else 4.16)
+		if site.has("upper_parts"):h=Town.Plan.LEVEL+2.48 if upstairs else 3.05
 		var at:=Vector3(size.x*(.26 if i%2 else -.26),h,size.z*(.256 if i>=2 else -.256))
 		light.position=lit_site.to_global(at)
 		light.omni_range=clampf(width*.35,5.6,12.)

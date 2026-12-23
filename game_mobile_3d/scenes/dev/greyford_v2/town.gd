@@ -4,7 +4,7 @@ const STOPS=[
 	["Quick Mart",17,6],["Orchard Lane",-1,-3],["Mercer Auto",54,10],
 	["Trạm kiểm lâm",-365,227],["Phố chính",118,10],["Phòng khám",148,-136],
 	["Rừng nai",-354,-221],["Vườn táo",-177,-248],["Tháp nước",66,-266],
-	["Xưởng cưa",374,-125],["Ga hàng",375,258],["Bến thuyền",204,307]]
+	["Xưởng cưa",374,-125],["Ga hàng",375,258],["Bến thuyền",204,307],["Phố Chợ",21,194]]
 var sites:Array[Dictionary]=[]
 var templates:Dictionary={}
 var forest:Dictionary={}
@@ -59,6 +59,9 @@ func build(k:int) -> Node3D:
 	block_plan()
 	utilities()
 	dress_streets()
+	var before_market:=rng.state
+	market_row()
+	rng.state=before_market
 	forest_cover()
 	flush()
 	print("GREYFORD_PLAN buildings=",sites.size()+2," oaks=",trees_count," prototypes=",templates.size())
@@ -101,8 +104,15 @@ func place_lot(key:String,x:float,z:float,w:float,d:float,street_z:float,v:int) 
 	var top:=6. if key in ["AUTO","MILL","DEPOT","FIRE","FREIGHT","POWER","CIDER","BARN"] else 4.25
 	if key in ["HOUSE","RANGER","MOTEL","CABIN"]:top=5.7
 	if key=="CHAPEL":top=16.
+	if key in Plan.SHOPS:top=Plan.LEVEL+3.49
 	var bounds:=AABB(Vector3(x-w*.5,0,z-d*.5),Vector3(w,top,d))
 	sites.append({"kind":key,"bounds":bounds,"node":instance,"parts":local,"sign":s,"destinations":targets})
+	if key in Plan.SHOPS:
+		var upper:=[]
+		for label in ["Upper","UpperPartition","LoftWest","LoftEast","LoftNorth","LoftSouth"]:
+			upper.append(instance.get_node(label).get_child(0))
+		sites.back()["upper_parts"]=upper
+		sites.back()["upstairs"]=instance.get_meta("upper_targets")
 	if key=="HOUSE":
 		var saved:=rng.state
 		facing(x,z,2 if reversed!=swap else 0,address_details.bind(w*.5,d*.5,v,absi(int(83*x+137*z))))
@@ -517,3 +527,12 @@ func shop_inside() -> void:
 	visit("soda",22.03,-6.21)
 	visit("groceries",20.66,-3.56)
 
+
+func market_row() -> void:
+	start("MarketRow")
+	road(164,199,-13,6.6,true)
+	road(164,199,92,6.6,true)
+	road(-16.3,95.3,199,6.6,false)
+	for j in Plan.SHOPS.size():
+		place_lot(Plan.SHOPS[j],[1,21,51,71][j%4],182 if j<4 else 216,16,16,199,j)
+	reserve(36,199,89,59)

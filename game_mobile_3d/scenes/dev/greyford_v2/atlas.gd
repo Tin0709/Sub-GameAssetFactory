@@ -11,6 +11,7 @@ func pin(index:int) -> Vector2:
 	if index==0:p+=Vector2(0,16)
 	if index==1:p+=Vector2(-12,-8)
 	if index==2:p+=Vector2(9,-8)
+	if index==12:p+=Vector2(0,-14)
 	return p
 func _draw() -> void:
 	var town=lab.town
@@ -40,7 +41,7 @@ func _draw() -> void:
 		var col:=Color("ffbd67") if i==lab.stage else Color("f8eacb")
 		draw_circle(p,11,Color("18252b"))
 		draw_string(font,p+Vector2(-11,5),str(i+1),HORIZONTAL_ALIGNMENT_CENTER,22,13,col)
-		var r:=Rect2(left,origin.y-224+i*37,222,33)
+		var r:=Rect2(left,origin.y-224+i*34,222,31)
 		draw_rect(r,Color("375249") if lab.stage==i else Color("243539"))
 		draw_string(font,r.position+Vector2(10,22),"%02d    %s"%[i+1,point[0]],0,-1,15,col)
 		zones.append(r)
