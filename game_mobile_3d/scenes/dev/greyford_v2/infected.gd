@@ -9,6 +9,7 @@ var screened := false
 var reaction := 0.
 var last_hit := 0
 var material := ShaderMaterial.new()
+var pack_paint: ShaderMaterial
 
 func _ready() -> void:
 	var kind := _crowd_slot % 3
@@ -37,6 +38,9 @@ func _ready() -> void:
 		binding[key] = (global_basis.inverse()*sk.global_basis*bind.basis).orthonormalized().inverse()
 	material.shader = preload("res://scenes/dev/greyford_v2/infected.gdshader")
 	for piece in skin.pieces: piece.material_override = material
+	if kind == 2:
+		pack_paint = material.duplicate()
+		skin.chest.material_override = pack_paint
 	_pose(0.)
 
 # Greyford's terrain is a trimesh, not the flat arena's box. Retain the
@@ -90,9 +94,13 @@ func present_skin(hide_body: bool) -> void:
 	if flash != prior_flash:
 		prior_flash = flash
 		material.set_shader_parameter("flash",flash)
+		if pack_paint: pack_paint.set_shader_parameter("flash",flash)
 	if health <= 0:
 		material.set_shader_parameter("fade",smoothstep(0.,.44,corpse_lifetime-_corpse_age))
 		material.set_shader_parameter("grey",smoothstep(.1,.8,_corpse_age))
+		if pack_paint:
+			pack_paint.set_shader_parameter("fade",material.get_shader_parameter("fade"))
+			pack_paint.set_shader_parameter("grey",material.get_shader_parameter("grey"))
 
 func _axis(key: String) -> Basis:
 	return ragdoll.bodies[key].global_basis.orthonormalized()*binding[key]
@@ -102,6 +110,8 @@ func _collapse(dt: float) -> void:
 	var body: PhysicalBone3D = ragdoll.bodies.Chest
 	var axes := _axis("Chest")
 	var u := smoothstep(.0,.135,_corpse_age)
+	var grounded := smoothstep(.24,.52,_corpse_age) if _corpse_landed else 0.
+	if pack_paint: pack_paint.set_shader_parameter("pack_pressure",.69*grounded*smoothstep(.42,.96,axes.z.y))
 	var pelvis := body.global_position-axes.y*.235*skin.size_factor
 	skin.hips.global_position = skin.hips.global_position.lerp(pelvis,u)
 	skin.chest.global_basis = skin.chest.global_basis.orthonormalized().slerp(axes,u).scaled(Vector3.ONE*skin.size_factor)
@@ -115,7 +125,14 @@ func _collapse(dt: float) -> void:
 		var leg: Array = skin.legs[i]
 		for entry in [[arm[0],"Arm"],[leg[0],"Leg"]]:
 			var joint: Node3D = entry[0]
-			joint.global_basis = joint.global_basis.orthonormalized().slerp(_axis(entry[1]+suffix),u).scaled(Vector3.ONE*skin.size_factor)
+			var direction := _axis(entry[1]+suffix)
+			# Lab upper limbs have a larger cross section. Let the narrower
+			# hands drop to the floor once the chest has finished rolling.
+			if joint==arm[0] and absf(axes.y.y)<.32 and absf(axes.z.y)>.78:
+				var down := -direction.y
+				var lowered := (down+Vector3.DOWN*.28*grounded).normalized()
+				direction = Basis(Quaternion(down,lowered))*direction
+			joint.global_basis = joint.global_basis.orthonormalized().slerp(direction,u).scaled(Vector3.ONE*skin.size_factor)
 		arm[1].rotation = arm[1].rotation.lerp(Vector3(-.17,0,0),settle)
 		arm[2].rotation = arm[2].rotation.lerp(Vector3(.09,0,0),settle)
 		leg[1].rotation = leg[1].rotation.lerp(Vector3(.105,0,0),settle)

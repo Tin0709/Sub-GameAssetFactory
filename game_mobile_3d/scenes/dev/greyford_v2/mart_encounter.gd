@@ -9,6 +9,8 @@ var mix := Mix.new()
 var movement: Mix.MovementAudio
 var slam_serial := -1
 var slam_frame := -1
+var slam_point := Vector3.ZERO
+var debris_frame := -1
 const Sparks := preload("res://scripts/mechanic_lab_contact_sparks.gd")
 const STARTS := [Vector3(13.35,.04,6.3),Vector3(21.42,.04,4.78),Vector3(17.93,.04,11.54)]
 var host
@@ -142,6 +144,7 @@ func restart() -> void:
 	if not is_instance_valid(health_bars): return
 	audio.reset()
 	slam_serial = -1
+	debris_frame = -1
 	for mob in get_children():
 		remove_child(mob)
 		mob.queue_free()
@@ -194,9 +197,10 @@ func _strike(index: int,clip: String,serial: int,sample_time: float) -> void:
 
 func _slam(point: Vector3,forward: Vector3,serial: int,height: float) -> void:
 	if host._armed():
-		audio.slam_landed(point,surface(point))
 		slam_serial = serial
+		slam_point = point
 		slam_frame = Engine.get_physics_frames()+ceili(.033083633*Engine.physics_ticks_per_second)
+		debris_frame = Engine.get_physics_frames()+ceili(.045126423*Engine.physics_ticks_per_second)
 	if hunting and host._armed() and hp>0:
 		land_sabre(point,forward,serial,height)
 
@@ -249,6 +253,9 @@ func present(dt: float) -> void:
 	if not is_instance_valid(health_bars): return
 	refresh()
 	audio.prepare_queued_samples()
+	if debris_frame>=0 and Engine.get_physics_frames()>=debris_frame:
+		audio.slam_landed(slam_point,surface(slam_point))
+		debris_frame = -1
 	if slam_serial>=0 and Engine.get_physics_frames()>=slam_frame:
 		if host._armed() and host.player.reference_audio:
 			host.player.reference_audio.trigger_attack_at_notify("AirAttack",slam_serial)
@@ -277,7 +284,8 @@ func present(dt: float) -> void:
 	audio.flush_zombie_idle()
 	pulse.light_energy = maxf(0.,pulse.light_energy-dt*23.)
 	hurt = maxf(0.,hurt-dt)
-	vitals.visible = not host.atlas.visible and host.stage == 0
+	vitals.visible = not host.atlas.visible and (host.stage == 0 or hp<=0 or _attacker.global_position.distance_squared_to(STARTS[0])<400.)
+	vitals.position.y = 96. if host.mira and host.mira.visible else 60.
 	vitals.modulate = Color("edfaf0").lerp(Color("ff6654"),hurt/.35)
 	if not enabled: vitals.text = "  Z   Bật zombie  "
 	elif hp<=0: vitals.text = "  Đã gục   ·   R   Chơi lại  "

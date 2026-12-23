@@ -3,6 +3,11 @@ render_mode diffuse_burley;
 uniform float flash = 0.;
 uniform float fade = 1.;
 uniform float grey = 0.;
+uniform float pack_pressure = 0.;
+void vertex() {
+	// Compress the soft pack between the spine and a hard landing.
+	VERTEX.z += max(-VERTEX.z-.10,0.)*pack_pressure;
+}
 void fragment() {
 	if (fade < 1. && fract(52.982 * fract(dot(floor(FRAGCOORD.xy),vec2(.06711,.00584)))) > fade) discard;
 	vec3 ink = COLOR.rgb;
