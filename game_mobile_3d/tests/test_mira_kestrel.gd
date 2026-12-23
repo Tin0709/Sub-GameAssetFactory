@@ -22,6 +22,35 @@ func tap(code: Key) -> void:
 	for frame in 8: await physics_frame
 	key(code,false)
 
+func check_plunge(lab, delay: int) -> void:
+	var p = lab.player
+	var blade = lab.mira.sword
+	var foot: int = blade.rig.find_bone("Foot.L")
+	var anchor := Vector3.INF
+	var previous := -1.
+	var pulses := 0
+	var live := false
+	for i in 95:
+		p.requested_jump = i == 8
+		if i == 8+delay: p.attack(true)
+		if i == 11+delay: p.attack(false)
+		await physics_frame
+		if not blade.plunge: continue
+		check(blade.age >= previous-.001,"Dive rewound with the air loop")
+		previous = blade.age
+		var tip: Vector3 = blade.tip_position()
+		check(tip.y >= lab.mira.global_position.y-.005,"Sword passed below the soles")
+		var boot: Vector3 = blade.rig.to_global(blade.rig.get_bone_global_pose(foot).origin)
+		if blade.shock.visible and not live:
+			pulses += 1
+			check(p.combo.air_landing_started,"Mid-air shock")
+			check(tip.distance_to(blade.shock.global_position)<.14,"Effect separated from the tip")
+			anchor = boot
+		live = blade.shock.visible
+		if live and blade.age-blade.contact < .15:
+			check(boot.distance_to(anchor)<.035,"Front boot slid during compression")
+	check(pulses == 1 and not blade.shock.visible,"Expected one finite floor pulse per dive")
+
 func run() -> void:
 	var lab = load("res://scenes/dev/greyford_v2/GreyfordV2.tscn").instantiate()
 	root.add_child(lab)
@@ -64,6 +93,10 @@ func run() -> void:
 			swung = swung or blade.cutting
 			false_hit = false_hit or blade.held_at >= 0. or blade.camera_kick() != Vector3.ZERO
 	check(swung and not false_hit and blade.target.hits == 4,"Incorrect miss feedback")
+	# Early press exercises the airborne loop, late press the short wind-up.
+	for delay in [2,8,22]:
+		await check_plunge(lab,delay)
+	check(blade.target.hits == 4,"Dive miss registered as contact")
 	# Measure travel relative to Mira, excluding forward speed and camera motion.
 	p.requested_run = true
 	p.requested_direction = Vector2.RIGHT
