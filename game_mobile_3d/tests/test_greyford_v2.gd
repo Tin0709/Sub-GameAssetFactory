@@ -25,8 +25,10 @@ func check_market() -> void:
 	key.keycode=KEY_P
 	key.pressed=true
 	lab._unhandled_input(key)
-	check(lab.stage==12 and lab.town.occluders.size()==10,"Market stop / canopies")
+	check(lab.stage==12,"Market shortcut")
 	var materials:Array=lab.town.market_materials
+	var stalls:Array=lab.town.occluders.filter(func(item):return materials.has(item.mesh.material_override))
+	check(stalls.size()==10,"Expected ten market canopies, got "+str(stalls.size()))
 	check(not materials.is_empty(),"Market contact batches")
 	if materials.is_empty():return
 	var paint:ShaderMaterial=materials[0]
