@@ -25,6 +25,9 @@ var room_lamps:Array[OmniLight3D]=[]
 var lit_site:Node3D
 var lit_upper:=false
 var follow_floor := 0.
+const Walker := preload("res://scenes/dev/greyford_v2/quick_mart_walker.gd")
+var walkers: Array[Walker] = []
+var show_walkers := true
 
 func _ready() -> void:
 	DisplayServer.window_set_title("Greyford V2   /   Orchard Lane")
@@ -79,6 +82,11 @@ func _ready() -> void:
 		lamp_node.hide()
 		add_child(lamp_node)
 		room_lamps.append(lamp_node)
+	for k in Walker.ROUTES.size():
+		var walker := Walker.new()
+		walker.setup(k)
+		$Actors.add_child(walker)
+		walkers.append(walker)
 	travel(0)
 	print("GREYFORD_V2_READY")
 
@@ -258,6 +266,9 @@ func _unhandled_input(event:InputEvent) -> void:
 			travel(event.keycode-KEY_1)
 			return
 		match event.keycode:
+			KEY_Z:
+				if not atlas.visible: show_walkers = not show_walkers
+				return
 			KEY_P:
 				travel(12)
 				return
@@ -407,6 +418,8 @@ func _process(dt:float) -> void:
 		pivot += mira.planar_travel(presentation.player_position()) * 0.74
 	super._process(dt)
 	var p:=player.position
+	for walker in walkers:
+		walker.visible = show_walkers and p.distance_squared_to(walker.center)<90.*90.
 	if mira and mira.visible:
 		mira.present(dt, presentation.player_position())
 	# Short screen-plane impulse. Never move the player or the follow pivot.
@@ -450,7 +463,7 @@ func ui() -> void:
 	status_text.add_theme_color_override("font_color",Color("ffe4ae"))
 	$HUD.add_child(status_text)
 	var keys:=Label.new()
-	keys.text="WASD   Di chuyển      Shift   Đi chậm      Chuột phải   Xoay      Cuộn   Zoom      Tab   Đổi khu      P   Phố Chợ      G   Thời tiết      L   Đèn      F   Mái      R   Về điểm      H   Ẩn"
+	keys.text="WASD   Di chuyển    Shift   Đi chậm    Chuột phải   Xoay    Cuộn   Zoom    Z   Zombie    Tab   Đổi khu    P   Phố Chợ    G   Thời tiết    L   Đèn    F   Mái    R   Về điểm    H   Ẩn"
 	keys.add_theme_font_size_override("font_size",14)
 	keys.add_theme_stylebox_override("normal",plate("101b22da",13))
 	$HUD.add_child(keys)
