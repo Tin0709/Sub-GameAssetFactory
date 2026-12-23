@@ -242,12 +242,7 @@ func department_store() -> void:
 								facing(x,z+2.,2,tv_unit.bind(0.,0.))
 							2:
 								dining_set(x,z)
-				if (i+j)%4!=0:
-					box(x-.43,.875,z,.57,.022,.38,"954232")
-					mug(x-.58,.898,z-.056,IVORY)
-					box(x-.34,.898,z,.23,.077,.21,GOLD)
-				if (i+j)%3==1:notes(x+.46,.875,z)
-				if j%2:scatter(x-.78,z+.75,6,1.)
+								notes(x+.47,.875,z)
 								library_case(x,z-2)
 					elif side and (j+i)%4==0:
 						# Canvas ridge tent, timber deck and a stack of supplies.

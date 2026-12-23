@@ -151,7 +151,7 @@ func shop_unit(w:float,word:String,idx:int,style_id:int) -> void:
 		for i in 8:box(0,3.16-i*.102,0,opening,.09,.095,"746f62")
 		ivy(Vector3(-half+.34,4.4,.37),9)
 	if word=="PINE RX":
-		for a in [0,1]:box(-half+.75,3.68+a*.0,.33,.18 if a else .64,.64 if a else .18,.07,GOLD)
+		for a in [0,1]:box(-half+.75,3.68,.33,.18 if a else .64,.64 if a else .18,.07,GOLD)
 	part("shop")
 	box(0,.01,-10,w-.1,.009,19.94,["bf956d","adaaa0","d1b792","968077"][style_id%4])
 	box(0,.022,-1.1,opening,.009,1.32,c)
@@ -169,6 +169,35 @@ func shop_unit(w:float,word:String,idx:int,style_id:int) -> void:
 	if word in ["RUBY","PEARL","OPTIC","CLOCK","LENS"]:type=3
 	if word in ["BOOKS","INK","PAPER","COMICS"]:type=4
 	part("shop")
+	# Recessed displays leave the full opening clear for the character.
+	for s in [-1,1]:
+		var px:float=s*(w+opening)*.25
+		var span:float=(w-opening)*.5-.24
+		if word=="PINE RX":
+			dresser(px,-.7,span,.66,3,IVORY)
+			medical_box(px,.66,-.76)
+			for v in range(3):
+				post(px+(span*.5-.22)*s,.67,-.84+.162*v,.072,.19,GOODS[v])
+		elif word in ["ARCADE","NEON","COSMOS"]:
+			for u in 4:game_cabinet(px+(u-1.5)*1.31,-.98,GOODS[(u+idx)%8])
+		elif type==1:
+			post(px,0,-.97,.45,.14,BRONZE)
+			post(px,.14,-.97,.045,1.12,STEEL)
+			box(px,.9,-.97,.52,.69,.33,c,.064)
+			box(px,1.59,-.97,.18,.16,.15,TRIM)
+			for d in [-1.,1.]:box(px+.32*d,1.22,-.97,.16,.33,.27,c,.035)
+			hit(px,0,-.97,.79,1.64,.75)
+		else:
+			dresser(px,-.7,span,.83,3,WALNUT)
+			if type==2:desktop(px,.84,-.7)
+			elif type==3:
+				for i in 3:box(px+(i-1)*.31,.84,-.7,.23,.09+i*.068,.36,BRONZE)
+			else:pot(px,.84,-.7,.75)
+		if idx%3==0 and s==1:
+			for j in range(2):
+				block(Vector3(px,1.23+j*.82,.18),Vector3(span+.24,.21,.09),Color(PINE),Basis(Vector3.BACK,.22-.44*j))
+			scatter(px,1.15,11,1.2)
+		bulb(px,2.81,-.55,"ffd39b",2.24 if idx%3==0 else 1.4,4.6)
 	if word in ["ARCADE","NEON","COSMOS"]:
 		for side in [-1,1]:
 			for j in 8:facing(side*(half-1.),-3.-j*2, -side,game_cabinet.bind(0.,0.,GOODS[j]))
