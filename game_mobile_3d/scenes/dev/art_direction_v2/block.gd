@@ -21,6 +21,12 @@ func front() -> void:
 
 func storefront_detail() -> void:
 	super.storefront_detail()
+	# A stepped hole in the one pane without boards, with a thin chipped edge.
+	for j in 8:
+		var width:float=[.22,.42,.55,.74,.57,.63,.39,.15][j]
+		var x:float=-3.83+.051*sin(j*3.)
+		box(x,1.36+j*.116,4.746,width+.095,.121,.018,"8ca7ad")
+		box(x,1.361+j*.116,4.76,width,.117,.021,"101927")
 	for item in [[-6.85,15],[-6.39,6],[-5.85,3],[-.16,5],[.28,3],[6.32,6],[6.78,17]]:
 		ivy(Vector3(item[0],4.0,4.96),item[1],.91)
 
@@ -68,6 +74,18 @@ func verge() -> void:
 func outdoor() -> void:
 	super.outdoor()
 	start("Lantern")
+	for x in [-6.,8.5]:
+		var z:float=8.5 if x<0 else 7.8
+		for i in 12:
+			var base:=Vector3(x+sin(i*8.12)*1.38,.23,z+cos(i*5.5)*.57)
+			var elbow:=base+Vector3(.15*sin(i),.64+.17*sin(i*2.),0)
+			var tip:=elbow+Vector3(.23*sin(i),.58+.36*cos(i*2.5),.11)
+			rod(base,elbow,.14,"466b32",.099)
+			rod(elbow,tip,.123,"88a837",.096)
+			if i%3==0:
+				for k in 3:box(tip.x+.07*sin(k*3.9),tip.y+k*.112,tip.z,.122,.123,.11,"e8ae46")
+	for i in 11:
+		box(2.6+.211*i,-.112,11.31+.196*roundf(sin(i)*2.),.21,.008,.19,"88684c" if i%3 else "e8ac59")
 	rod(Vector3(-8.95,4.,5.86),Vector3(-9.07,5.,7.44),.124,"523433")
 	box(-9.07,4.89,7.5,.72,.21,.527,INK)
 	box(-9.07,4.749,7.5,.54,.144,.37,HONEY)
