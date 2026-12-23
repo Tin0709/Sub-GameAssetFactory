@@ -269,7 +269,9 @@ func animate(m, dt: float) -> Vector3:
 	m.add_turn(m.joints.Head,-lean*.74,0.,-twist*.69)
 	m.add_turn(m.joints.Bag,-lean*.36,0.,-twist*.23)
 	m.add_turn(m.joints.Tips,-lean*.37,0.,-twist*.35)
-	var balance := maxf(strength,guard*.78)*smoothstep(0.,.40,draw)
+	# Release the counterweight with the cut, so the off hand doesn't
+	# stay extended while the sword hand is already back at the hip.
+	var balance := lerpf(guard*.26,1.,strength)*smoothstep(0.,.40,draw)
 	_turn_arm(left_arm,Vector3(-.45+twist*.88,-.84-.32*pose.w,.1),balance)
 	_turn_arm(left_elbow,Vector3(-.47+twist*.17,.01,-.19),balance)
 	var grounded := (1.-moving)*(1.-float(m.air))
