@@ -26,6 +26,8 @@ var lit_site:Node3D
 var lit_upper:=false
 var follow_floor := 0.
 var encounter := preload("res://scenes/dev/greyford_v2/mart_encounter.gd").new()
+const Field := preload("res://scripts/world_map_ambient_recipe.gd")
+var fill_sky: Sky
 
 func _ready() -> void:
 	DisplayServer.window_set_title("Greyford V2   /   Orchard Lane")
@@ -105,6 +107,15 @@ func weather() -> void:
 		env.ambient_light_energy=.46
 		env.tonemap_exposure=.945
 		mist.set_shader_parameter("strength",.24)
+	# Use WorldMap's sky/ground separation with Greyford's weather colours.
+	if RenderingServer.get_current_rendering_method() == "mobile" and RenderingServer.get_rendering_device() != null:
+		if not fill_sky and not env.sky and env.background_mode in [Environment.BG_COLOR,Environment.BG_CLEAR_COLOR]:
+			fill_sky = Field.create_sky()
+			env.sky = fill_sky
+			env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
+			env.ambient_light_sky_contribution = 1.
+			env.reflected_light_source = Environment.REFLECTION_SOURCE_DISABLED
+		if fill_sky: Field.update_sky(fill_sky.sky_material,env.ambient_light_color,env.ambient_light_energy)
 
 func update_market_lights() -> void:
 	for paint in town.market_materials:

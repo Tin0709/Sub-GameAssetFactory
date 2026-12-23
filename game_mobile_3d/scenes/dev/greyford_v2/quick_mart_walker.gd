@@ -80,11 +80,11 @@ func animate(dt: float, motion: Vector3, alert: bool, floor_contact: bool,
 	var tilt: float = [.16,.23,.19][kind]
 	var sway := sin(t+.20)*move
 	var h := .714+bounce+.009*breath-.056*wind-.074*slash-.06*flinch-.155*rise-.13*compression+.023*air
-	var push := .154*slash-.076*wind-.065*flinch
+	var push := .185*slash+.115*drive-.076*wind-.065*flinch
 	hips.position = Vector3(-.036*sway+.034*side_attack*(wind-slash),h,push+.006*cos(beat))
 	var lean := tilt+.10*run+.038*guard+.04*breath+.055*cos(beat-.38)*move
 	lean += .27*slash-.18*wind-.43*flinch+.38*rise+.16*compression
-	var twist := -.158*cos(t-.31)*move+side_attack*(-.61*wind+.57*slash)+.25*flinch
+	var twist := -.158*cos(t-.31)*move+side_attack*(.61*wind-.47*slash)+.25*flinch
 	chest.rotation = Vector3(lean,twist,-.076*sway-.05+.12*side_attack*slash)
 	head.rotation = Vector3(-lean*.69+.096+.052*sin(beat-.8)*move+.28*flinch+.16*rise,
 		.24*sin(clock*1.56+kind)*(1.-guard)-.74*twist,.076*sin(t-.93)*move+.084)
@@ -104,7 +104,7 @@ func animate(dt: float, motion: Vector3, alert: bool, floor_contact: bool,
 		upper.position.z = .011+.024*wave+.035*drive*lift
 		var pitch := -lean+.045+.074*side-wave*(.41+.35*run)+.06*breath
 		pitch += lift*(.77*wind-1.68*slash)+(1.-lift)*(-.52*wind+.76*slash)+.53*flinch
-		upper.rotation = Vector3(pitch,side*(.08+.28*wind-.47*slash*lift),
+		upper.rotation = Vector3(pitch,side*(.08+.28*wind+.16*slash*lift),
 			side*(.177+.086*run+.35*air+.45*wind*lift+.19*flinch))
 		lower.rotation = Vector3(-.26-.65*run-.16*guard+.14*lag-.67*wind*lift+.34*drive*lift,
 			-.06*side,-.068*side)

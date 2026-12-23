@@ -15,6 +15,10 @@ var hp := 100
 var enabled := true
 var hunting := false
 var hurt := 0.
+var hurt_amount := 0
+var red := ShaderMaterial.new()
+var red_meshes := {}
+var red_numbers := Node3D.new()
 var kills := 0
 var _flash_serial := -1
 var _contact_clock := -1.
@@ -41,6 +45,8 @@ func setup(lab) -> void:
 	damage_numbers.setup(damage_digits())
 	damage_numbers.health_bars = health_bars
 	fx.add_child(damage_numbers)
+	fx.add_child(red_numbers)
+	red.shader = preload("res://materials/mechanic_lab_player_hit_flash.gdshader")
 	sparks = Sparks.new()
 	if sparks.setup(func() -> float: return host.player.render_presenter.display_clock):
 		fx.add_child(sparks)
@@ -92,6 +98,9 @@ func restart() -> void:
 	_spawn_serial = 0
 	hp = 100
 	hurt = 0.
+	hurt_amount = 0
+	_player_flash(0.)
+	for number in red_numbers.get_children(): number.queue_free()
 	kills = 0
 	host.player.is_dead = false
 	hunting = false
@@ -110,6 +119,7 @@ func refresh() -> void:
 	hunting = active
 	set_lab_sight_percent(100 if active else 0)
 	_attacker.set_collision_mask_value(3,active)
+	if not active: cancel_pending_landings()
 	for mob in get_children():
 		if mob.health > 0:
 			mob.set_collision_mask_value(2,active)
@@ -153,13 +163,26 @@ func _feedback_hit(mob: Zombie,point: Vector3,_serial: int,data: Dictionary) -> 
 
 func _hurt(amount: float) -> void:
 	if not hunting or hp<=0: return
-	hp = maxi(0,hp-roundi(amount))
+	var lost := mini(hp,roundi(amount))
+	hp -= lost
+	hurt_amount += lost
 	hurt = .35
 	audio.player_hurt()
 	if hp == 0:
 		host._release_sword()
 		host.player.enter_lab_defeat()
 		audio.player_defeated()
+
+func _player_flash(weight: float) -> void:
+	if weight>0. and red_meshes.is_empty():
+		for mesh in host.mira.find_children("*","MeshInstance3D",true,false):
+			if host.mira.sword.is_ancestor_of(mesh): continue
+			red_meshes[mesh] = mesh.material_overlay
+			mesh.material_overlay = red
+	for mesh in red_meshes:
+		mesh.set_instance_shader_parameter(&"player_hit_flash",weight)
+		if weight<=0.: mesh.material_overlay = red_meshes[mesh]
+	if weight<=0.: red_meshes.clear()
 
 func present(dt: float) -> void:
 	if not is_instance_valid(health_bars): return
@@ -175,7 +198,14 @@ func present(dt: float) -> void:
 			obscure = not get_world_3d().direct_space_state.intersect_ray(_screen).is_empty()
 		mob.present_skin(obscure)
 	health_bars.advance_focus(dt)
-	damage_numbers.present(dt)
+	if hurt_amount>0:
+		var pixel := DamageNumbers.NUMBER_PIXEL_SIZE*DamageNumbers.direct_glyph_scale(host.camera)
+		var side: Vector3 = host.camera.global_basis.x*(1. if red_numbers.get_child_count()%2 == 0 else -1.)
+		Feedback.spawn_number(hurt_amount,damage_digits(),red_numbers,
+			_attacker.global_position+Vector3.UP*1.98+side*.16,side,Color(1.,.18,.22),2,pixel)
+		hurt_amount = 0
+	if hurt>.25 or not red_meshes.is_empty(): _player_flash(smoothstep(.25,.315,hurt))
+	damage_numbers.present(dt,red_numbers)
 	audio.flush_zombie_combat_cues()
 	audio.flush_zombie_steps()
 	audio.flush_zombie_idle()
