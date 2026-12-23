@@ -1,0 +1,132 @@
+extends Node3D
+## Mira's three in-place Blender loops, sampled at a common footfall phase.
+## Only the visual rig is driven here. The lab actor owns yaw, physics and collisions.
+const WALK_DISTANCE := 49.0 / 60.0 * 2.0
+const RUN_DISTANCE := 28.0 / 60.0 * 7.0
+
+class Clip:
+	var anim: Animation
+	var rotations: Dictionary = {}
+	var locations: Dictionary = {}
+	var blink := -1
+
+	func _init(source: Animation, rig: Skeleton3D) -> void:
+		anim = source
+		for i in anim.get_track_count():
+			var id := rig.find_bone(anim.track_get_path(i).get_concatenated_subnames())
+			if id < 0: continue
+			match anim.track_get_type(i):
+				Animation.TYPE_ROTATION_3D: rotations[id] = i
+				Animation.TYPE_POSITION_3D: locations[id] = i
+				Animation.TYPE_SCALE_3D:
+					if rig.get_bone_name(id) == &"Blink": blink = i
+
+	func turn(id: int, time: float) -> Quaternion:
+		if not rotations.has(id): return Quaternion.IDENTITY
+		return anim.rotation_track_interpolate(rotations[id], time)
+
+	func offset(id: int, time: float, rest: Vector3) -> Vector3:
+		if not locations.has(id): return rest
+		return anim.position_track_interpolate(locations[id], time)
+
+var rig: Skeleton3D
+var idle: Clip
+var walk: Clip
+var run: Clip
+var joints: Dictionary = {}
+var phase := 0.0
+var clock := 0.0
+var moving := 0.0
+var running := 0.0
+var air := 0.0
+var last_yaw := 0.0
+var bank := 0.0
+var thrust := 0.0
+var last_speed := 0.0
+var landing := 0.0
+var airborne := false
+
+func setup() -> bool:
+	var path := OS.get_environment("GREYFORD_MIRA_GLB")
+	if path.is_empty():
+		path = OS.get_system_dir(OS.SYSTEM_DIR_DESKTOP).path_join("Dev/Blender BackUp/Mira B/Mira.glb")
+	var doc := GLTFDocument.new()
+	var state := GLTFState.new()
+	if not FileAccess.file_exists(path) or doc.append_from_file(path, state) != OK: return false
+	var model := doc.generate_scene(state)
+	if not model: return false
+	add_child(model)
+	var rigs := model.find_children("*", "Skeleton3D", true, false)
+	var players := model.find_children("*", "AnimationPlayer", true, false)
+	if rigs.size() != 1 or players.size() != 1: return false
+	rig = rigs[0]
+	var ap: AnimationPlayer = players[0]
+	ap.stop()
+	for key in [&"Idle", &"Walk", &"Run"]:
+		if not ap.has_animation(key): return false
+	for key in [&"Hips", &"Chest", &"Spine", &"Bag", &"Head", &"Blink", &"Tips"]:
+		joints[key] = rig.find_bone(key)
+		if joints[key] < 0: return false
+	idle = Clip.new(ap.get_animation(&"Idle"), rig)
+	walk = Clip.new(ap.get_animation(&"Walk"), rig)
+	run = Clip.new(ap.get_animation(&"Run"), rig)
+	for part in model.find_children("*", "MeshInstance3D", true, false):
+		part.set_layer_mask_value(2, true)
+	return true
+
+func reset_motion(yaw: float) -> void:
+	last_yaw = yaw
+	bank = 0.0
+	thrust = 0.0
+	moving = 0.0
+	running = 0.0
+	last_speed = 0.0
+	phase = 0.0
+	landing = 0.0
+	air = 0.0
+	airborne = false
+
+func add_turn(id: int, pitch: float, roll: float, twist: float) -> void:
+	var q := Quaternion.from_euler(Vector3(pitch, roll, twist))
+	rig.set_bone_pose_rotation(id, rig.get_bone_pose_rotation(id) * q)
+
+func advance(delta: float, speed: float, yaw: float, jumping: bool) -> void:
+	var dt := clampf(delta, 0.0001, 0.08)
+	var yaw_rate := clampf(angle_difference(last_yaw, yaw) / dt, -7.0, 7.0)
+	last_yaw = yaw
+	bank = lerpf(bank, yaw_rate * minf(speed / 5.0, 1.0), 1.0 - exp(-14.0 * dt))
+	thrust = clampf(thrust * exp(-12.0 * dt) + (speed - last_speed) * 0.029, -0.145, 0.14)
+	last_speed = speed
+	if airborne and not jumping: landing = 1.0
+	airborne = jumping
+	landing = move_toward(landing, 0.0, dt * 5.0)
+	air = move_toward(air, float(jumping), dt * 7.5)
+	clock = fmod(clock + dt, idle.anim.length)
+	moving = move_toward(moving, maxf(air, smoothstep(0.06, 1.48, speed)), dt * (8.5 if speed > 0.1 else 6.5))
+	running = move_toward(running, smoothstep(2.2, 5.7, speed), dt * 6.0)
+	var pace := smoothstep(0.0, 1.0, running)
+	var weight := smoothstep(0.0, 1.0, moving)
+	var hz := clampf(speed / lerpf(WALK_DISTANCE, RUN_DISTANCE, pace), 0.85, 2.35)
+	phase = fmod(phase + dt * hz * (1.0 - air * 0.84) * (1.0 if speed > 0.1 else moving), 1.0)
+	var tw := phase * walk.anim.length
+	var tr := phase * run.anim.length
+	for i in walk.rotations:
+		var q := walk.turn(i, tw).slerp(run.turn(i, tr), pace)
+		rig.set_bone_pose_rotation(i, idle.turn(i, clock).slerp(q, weight))
+	for i in [joints.Hips, joints.Bag]:
+		var rest := rig.get_bone_rest(i).origin
+		var gait := walk.offset(i, tw, rest).lerp(run.offset(i, tr, rest), pace)
+		rig.set_bone_pose_position(i, idle.offset(i, clock, rest).lerp(gait, weight))
+	if idle.blink >= 0:
+		rig.set_bone_pose_scale(joints.Blink, idle.anim.scale_track_interpolate(idle.blink, clock))
+	var settle := sin(PI * landing) * landing
+	add_turn(joints.Spine, thrust + 0.12 * settle + air * 0.085, bank * 0.021, bank * 0.012)
+	add_turn(joints.Head, -thrust * 0.65 - 0.068 * settle, -bank * 0.01, bank * 0.019)
+	add_turn(joints.Bag, -thrust * 0.57 + 0.10 * settle, -bank * 0.009, -bank * 0.017)
+	add_turn(joints.Tips, -thrust * 0.63, -bank * 0.015, 0.0)
+	if air > 0.0:
+		for side in ["L", "R"]:
+			add_turn(rig.find_bone("Thigh." + side), -0.31 * air, 0.0, 0.0)
+			add_turn(rig.find_bone("Shin." + side), 0.58 * air, 0.0, 0.0)
+			add_turn(rig.find_bone("Upper." + side), 0.34 * air, (0.44 if side == "R" else -0.44) * air, 0.0)
+

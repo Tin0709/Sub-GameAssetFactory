@@ -4,6 +4,8 @@ const CoverStream=preload("res://scenes/dev/greyford_v2/cover.gd")
 const Atlas=preload("res://scenes/dev/greyford_v2/atlas.gd")
 const Forager=preload("res://scenes/dev/greyford_v2/forager.gd")
 var forager:Forager
+const Mira = preload("res://scenes/dev/greyford_v2/mira.gd")
+var mira: Mira
 var town:=Town.new()
 var cover:=CoverStream.new()
 var atlas:Control
@@ -96,6 +98,7 @@ func travel(k:int) -> void:
 	var point:Array=Town.STOPS[k]
 	entry=Vector3(point[1],.096,point[2])
 	player._reset_map_actor_at(entry,.15)
+	if mira: mira.reset_motion(.15)
 	manual=false
 	inside=false
 	door=0.
@@ -139,8 +142,27 @@ func swap_survivor() -> void:
 		forager.scale=Vector3.ONE/player.visual.scale
 		player.visual.add_child(forager)
 		forager.hide()
+	if mira: mira.hide()
 	forager.visible=not forager.visible
 	jade.show_skin(not forager.visible)
+
+func toggle_mira() -> void:
+	if not jade: return
+	if not mira:
+		mira = Mira.new()
+		if not mira.setup():
+			mira.free()
+			mira = null
+			push_warning("Missing or incompatible local Mira.glb")
+			return
+		mira.name = "Mira"
+		mira.scale = Vector3.ONE / player.visual.scale
+		player.visual.add_child(mira)
+		mira.hide()
+	if forager: forager.hide()
+	mira.visible = not mira.visible
+	jade.show_skin(not mira.visible)
+	if mira.visible: mira.reset_motion(player.visual.rotation.y)
 
 func _unhandled_input(event:InputEvent) -> void:
 	if event is InputEventKey and event.pressed and not event.echo:
@@ -150,6 +172,9 @@ func _unhandled_input(event:InputEvent) -> void:
 		match event.keycode:
 			KEY_P:
 				travel(12)
+				return
+			KEY_B:
+				toggle_mira()
 				return
 			KEY_V:
 				swap_survivor()
@@ -286,6 +311,9 @@ func covers_room(base:Vector3,k:float,room:AABB,dir:Vector3) -> bool:
 func _process(dt:float) -> void:
 	super._process(dt)
 	var p:=player.position
+	if mira and mira.visible:
+		var velocity: Vector3 = player.velocity
+		mira.advance(dt, Vector2(velocity.x, velocity.z).length(), player.visual.rotation.y, player.jump_active)
 	if forager and forager.visible:
 		var v:Vector3=player.velocity
 		forager.advance(dt,Vector2(v.x,v.z).length(),player.jump_active)
@@ -299,7 +327,7 @@ func _process(dt:float) -> void:
 			distance=d
 			label=point[0]
 	if current_lot!="":label=current_lot
-	status_text.text="  GREYFORD  /  "+label+"     ·     "+["Nắng muộn","Nhiều mây","Sương tối"][fog_mode]+"     ·     M   Bản đồ     ·     V   "+("The Forager" if forager and forager.visible else "Jade")+"  "
+	status_text.text="  GREYFORD  /  "+label+"     ·     "+["Nắng muộn","Nhiều mây","Sương tối"][fog_mode]+"     ·     M   Bản đồ     ·     B   Mira    V   Forager     /     "+("Mira" if mira and mira.visible else ("The Forager" if forager and forager.visible else "Jade"))+"  "
 
 func ui() -> void:
 	status_text=Label.new()
