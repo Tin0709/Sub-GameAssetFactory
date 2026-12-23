@@ -2,6 +2,8 @@ extends Node3D
 ## Original one-handed sword, in metres. The palm is at zero, +Z is the point.
 const TIP := 0.98
 const HISTORY := 0.095
+const Target := preload("res://scenes/dev/greyford_v2/mira_target.gd")
+var target: Target
 var steel := Node3D.new()
 var trail := ImmediateMesh.new()
 var ribbon := MeshInstance3D.new()
@@ -68,13 +70,48 @@ func clear() -> void:
 	history.clear()
 	trail.clear_surfaces()
 
+func remove_target() -> void:
+	if target:
+		target.queue_free()
+		target = null
+
+func toggle_target(actor: CharacterBody3D) -> void:
+	if target:
+		remove_target()
+		return
+	var forward := global_basis.z.normalized()
+	var from := actor.global_position + Vector3.UP*.95
+	var to := from + forward*1.27
+	var space := actor.get_world_3d().direct_space_state
+	var ray := PhysicsRayQueryParameters3D.create(from,to,actor.collision_mask,[actor.get_rid()])
+	if not space.intersect_ray(ray).is_empty(): return
+	ray.from = to
+	ray.to = to - Vector3.UP*1.33
+	var hit := space.intersect_ray(ray)
+	if hit.is_empty() or absf(hit.position.y - actor.global_position.y) > .32: return
+	target = Target.new()
+	add_child(target)
+	target.setup(self)
+	target.global_position = hit.position
+	target.global_rotation.y = global_rotation.y + PI
+
 func sweep(dt: float, cutting: bool, serial: int, heavy: bool) -> void:
 	elapsed += dt
 	if not cutting and history.is_empty(): return
 	while not history.is_empty() and elapsed-history[0].at > HISTORY:
 		history.pop_front()
 	if cutting:
-		history.append({"at":elapsed, "origin":steel.global_position, "axis":steel.global_basis.z, "serial":serial})
+		var edge := steel.global_basis.z
+		var origin := steel.global_position
+		var prev: Dictionary = history.back() if not history.is_empty() else {"at":elapsed,"origin":origin,"axis":edge}
+		var count := clampi(ceili(edge.angle_to(prev.axis)/.11),1,18)
+		for i in range(1,count+1):
+			var u := float(i)/count
+			var pivot: Vector3 = prev.origin.lerp(origin,u)
+			var axis: Vector3 = prev.axis.slerp(edge,u)
+			history.append({"at":lerpf(prev.at,elapsed,u), "origin":pivot, "axis":axis})
+			if target and target.last_serial != serial:
+				target.check_hit(pivot+axis*.19,pivot+axis*TIP,serial,heavy,edge.x)
 	trail.clear_surfaces()
 	if history.size()<2: return
 	var tint := Color("ffaa43") if heavy else Color("48dcea")
