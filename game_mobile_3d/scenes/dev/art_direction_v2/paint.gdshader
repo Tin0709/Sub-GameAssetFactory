@@ -1,6 +1,7 @@
 shader_type spatial;
 render_mode diffuse_lambert, specular_disabled;
 uniform float fade = 1.;
+uniform float power = 1.;
 varying vec3 pos;
 varying vec3 axis;
 
@@ -48,7 +49,7 @@ void fragment(){
 	// Cool bounce keeps readable blue and plum tones under the canopy.
 	EMISSION=albedo*vec3(.095,.083,.16)+vec3(.006,.004,.014);
 	if (c.r>=.99 && COLOR.g>.79 && COLOR.b<.765 && COLOR.b>.28 && COLOR.r>.998) {
-		EMISSION=vec3(4.6,2.4,.52);
+		EMISSION=vec3(4.6,2.4,.52)*power;
 	}
-	if(COLOR.g>.86 && COLOR.b>.95 && COLOR.r<.55) EMISSION=vec3(.1,1.4,2.);
+	if(COLOR.g>.86 && COLOR.b>.95 && COLOR.r<.55) EMISSION=vec3(.1,1.4,2.)*power;
 }
