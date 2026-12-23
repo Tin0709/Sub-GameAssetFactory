@@ -11,7 +11,7 @@ var hip_rest:Vector3
 func setup() -> bool:
 	var file:=OS.get_environment("GREYFORD_FORAGER_GLB")
 	if file.is_empty():
-		file=OS.get_system_dir(OS.SYSTEM_DIR_DESKTOP).path_join("Dev/Blender BackUp/The Forager/The Forager.glb")
+		file=OS.get_system_dir(OS.SYSTEM_DIR_DESKTOP).path_join("Dev/Blender BackUp/The Forager/Rebuild/The Forager.glb")
 	var doc:=GLTFDocument.new()
 	var state:=GLTFState.new()
 	if not FileAccess.file_exists(file) or doc.append_from_file(file,state)!=OK:return false
@@ -58,7 +58,7 @@ func stride(side:String,a:float,phase:float,air:float) -> float:
 	turn("Leg."+side,thigh,-a*.047,a*.09)
 	turn("Shin."+side,bend)
 	var foot:=thigh+bend
-	return .305*(cos(thigh)-1.)+.39*(cos(foot)-1.)+maxf(.22*sin(foot),-.108*sin(foot))
+	return .327*(cos(thigh)-1.)+.373*(cos(foot)-1.)+maxf(.21*sin(foot),-.10*sin(foot))
 
 func advance(dt:float,speed:float,airborne:bool) -> void:
 	breath=fmod(breath+dt*2.25,TAU)
@@ -73,14 +73,14 @@ func advance(dt:float,speed:float,airborne:bool) -> void:
 	rig.set_bone_pose_position(joints.Hips,hip_rest+Vector3(.019*lag,0.,.005+lift*(1.-air)))
 	var lean:=.065*moving+.117*running+.016*sway
 	turn("Chest",lean,-.026*lag,.094*swing)
-	turn("Head",-lean*.6-.024+.012*sway,.012*lag,-.076-.058*swing)
-	turn("UpperArm.R",-.064-swing*(.42+.23*running),.115,.025)
+	turn("Head",-lean*.6-.024+.012*sway,.012*lag,-.02-.058*swing)
+	turn("UpperArm.R",-.04-swing*(.42+.23*running),.06,.025)
 	turn("ForeArm.R",-.055-.39*running-.071*lag)
-	turn("UpperArm.L",.01+.19*swing,-.154,.168)
-	turn("ForeArm.L",-.052-lean-.19*swing-.31*moving-.09*running+.032*lag,.112)
-	turn("Staff",-.046*moving-.043*lag,-.025)
+	turn("UpperArm.L",-.02+.19*swing,-.025,.012)
+	turn("ForeArm.L",-.023-lean-.19*swing-.25*moving-.08*running+.032*lag,.02)
+	turn("Staff",-.046*moving-.043*lag,0.)
 	turn("Lantern",.045+.35*moving+.09*running+.14*lag,.065)
-	turn("Cloak",.055+.024*sway+.233*moving+.41*running+.052*lag,-.05*lag)
+	turn("Cloak",.027+.018*sway+.24*moving+.40*running+.052*lag,-.05*lag)
 	turn("Feather",.029*sway+.07*lag)
 	turn("Braid",-.042-.055*lag,.065*lag)
 	turn("Herbs",-.07-.143*lag,.071*lag)
