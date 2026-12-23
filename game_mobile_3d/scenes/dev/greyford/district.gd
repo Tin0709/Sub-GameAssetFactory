@@ -175,7 +175,7 @@ func verge() -> void:
 	for x in [-25.,-4.,9.,22.]:
 		for j in 16:
 			var z := -11.8+j*.25
-			var px := x+sin(j*.25)*.35
+			var px: float = x+sin(j*.25)*.35
 			box(px,.002,z,rng.randf_range(1.43,2.12),.009,.249,shade(Color("827058"),rng.randf_range(.84,1.)))
 			for s in [-1,1]:tuft(px+s*rng.randf_range(1.,1.5),z,.28)
 		for side in [-1,1]:
@@ -224,8 +224,8 @@ func verge() -> void:
 			tube(Vector3(x,.245,z-.21),Vector3(x,.245,z+.21),.24,"786658")
 		box(cx+2.38,.58,z-s*.28,.04,.23,.38,"c8bfa6")
 		box(cx-2.39,.72,z-s*.09,.05,.26,.19,"ad4735")
-		box(cx+2.39,.22,cz,.16,.19,1.98,"666461")
 		for j in 10:box(cx+rng.randf_range(-2.,2.2),rng.randf_range(.33,.61),z+s*.036,.17,.09,.048,"804c37")
+	box(cx+2.39,.22,cz,.16,.19,1.98,"666461")
 	for i in 4:box(cx+2.39,.51+i*.097,cz,.04,.055,.74,DARK)
 	hit(cx,-.16,cz,4.91,1.27,2.04)
 	hit(cx,1.,cz,2.17,.77,1.88)
