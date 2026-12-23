@@ -266,6 +266,7 @@ func animate(m, dt: float) -> Vector3:
 		var relax := smoothstep(.52,.66,t) if strike == 2 else smoothstep(.31,.52,t) if aerial else 0.
 		pose = pose.lerp(carry,relax)
 		# Lift the point first so the pommel clears the returning forearm.
+		if aerial: pose.y += 23.*sin(PI*smoothstep(.365,.52,t))
 		wrist = wrist.lerp(carry_hand,smoothstep(.386,.516,t) if aerial else relax)
 		if strike < 2:
 			return_pose = pose
