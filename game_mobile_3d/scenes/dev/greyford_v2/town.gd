@@ -536,3 +536,130 @@ func market_row() -> void:
 	for j in Plan.SHOPS.size():
 		place_lot(Plan.SHOPS[j],[1,21,51,71][j%4],182 if j<4 else 216,16,16,199,j)
 	reserve(36,199,89,59)
+	# Bypass the shops on foot. The two service lanes meet the central arcade.
+	for s in [-1.,1.]:
+		var back:float=199+s*27.48
+		box(36,.002,back,87.92,.014,4.63,"968879")
+		for x in [11.,61.]:
+			box(x,.003,199+15.11*s,3.35,.014,19.89,"ae9980")
+			for j in 14:
+				box(x,.017,199+(5.67+1.43*j)*s,3.3,.004,.021,"7d7068")
+			for k in [-1.,1.]:
+				var bin_x:float=x+k*1.28
+				barrier(bin_x,.09,199+s*(12+k*3.7),.79,1.09,1.48,"365758")
+				box(bin_x,1.18,199+s*(12+k*3.7),.85,.086,1.54,FRAME,.042)
+				for j in [-.46,.46]:post(bin_x,.01,199+s*(12+k*3.7)+j,.094,.091,BLACK)
+		for x in [1.,21.,51.,71.]:
+			for k in [-1.,1.]:
+				var bx:float=x+k*5.35
+				if k*s<0:
+					for j in 2:freight_box(bx+j*.937,199+s*25.66,.89,1+j,j==0)
+				else:
+					barrier(bx,.045,199+s*25.71,1.92,.76,.94,STEEL)
+					for j in 7:box(bx,.14+j*.083,199+s*26.19,1.78,.041,.042,FRAME)
+			# Subtle concrete joints, queues of planters and a display beside each entry.
+			var front:float=199+s*7.
+			for j in range(-7,8,2):box(x+j,.019,front,.019,.004,3.79,"635d56")
+			facing(x,front,2 if s>0 else 0,stoop.bind(int(x/10)+int(s)))
+		for j in 2:
+			var x:=36.+(j*2-1)*5.85
+			for i in 3:
+				var z:float=199+s*(7.+i*7.4)
+				post(x,.03,z,.091,3.64,FRAME)
+				hit(x,0,z,.2,3.69,.2)
+				post(x,.04,z,.236,.36,STEEL,.146)
+				post(x,3.51,z,.302,.122,FRAME)
+				post(x,3.632,z,.201,.437,CREAM if i==2 else GLOW,.252)
+				post(x,4.069,z,.348,.219,FRAME,.058)
+				if i!=2:fixed_lamps.append(Vector3(x,3.38,z))
+		for i in 8:
+			var sx:=30.4+1.6*i
+			box(sx,.005,199+15.85*s,1.587,.027,25.07,"bf9976" if i in [0,7] else "c9b194")
+			for j in 16:box(sx,.032,199+(4.+j*1.55)*s,1.58,.003,.021,"967860")
+		for i in 3:
+			for k in [-1.,1.]:
+				var x:float=36.+k*3.99
+				var z:float=199+s*(10.52+5.91*i)
+				if i==1 and k*s<0:
+					facing(x,z,int(k),bench_row.bind(0.,0.,2.49,"764537"))
+					continue
+				market_stall(x,z,int(-k),posmod(i*5+int(k)+int(s*2),6))
+		for x in [33.73,38.27]:
+			barrier(x,.03,199+5.24*s,.32,.91,.32,"987858")
+			box(x,.93,199+5.24*s,.354,.072,.354,BRASS)
+	for j in 7:box(36,.022,196.38+j*.87,3.57,.009,.48,"e3d8bf")
+	for i in 25:
+		var x:float=-9.+i*3.82
+		if absf(x-36.)>4.:
+			box(x,.021,199,2.25,.005,.097,"c89e5a")
+			for j in 4:
+				block(Vector3(x+rand_dir()*7,.061,199+(-1 if i%2 else 1)*(3.23+rand_dir())),Vector3(.132,.011,.22),Color(["b0874b","bf753e","baaf98"][j%3]),Basis(UP,rand_dir()*6.))
+	# The arcade opens onto the wooded footpath south of the railway approach.
+	trail([Vector2(36,227),Vector2(36.6,231.4),Vector2(40,235),Vector2(46,239)])
+	for x in [-11.,89.]:
+		box(x,.021,175,1.88,.011,.21,IVORY)
+		for j in 5:box(x,.021,179+j*3.5,.12,.01,1.86,"cec0a2")
+	for x in [83.,86.]:
+		for j in 11:grass_patch(x+rand_dir()*4.,174+j*1.7,rng.randf_range(.52,.89),j%3==0)
+	for z in [175.,183.,191.]:reserve(84.5,z,4,4)
+
+func stoop(seed_id:int) -> void:
+	var x:float=5.52 if seed_id%3==0 else -5.52
+	barrier(x,.029,.14,2.96,.476,1.01,"705546")
+	box(x,.505,.14,3.06,.106,1.123,"beab8c",.034)
+	box(x,.611,.14,2.82,.037,.91,"614339")
+	for i in 15:
+		var px:float=x-1.24+i*.178
+		box(px,.638,.14+rand_dir(),.346,rng.randf_range(.27,.79),.428,LEAF[i%3],.042)
+		if i%3==0:grass_patch(px,.32,.6,true)
+	if seed_id%2==0:
+		for k in [-1.,1.]:
+			facing(-x+.91*k,-.51,int(k),chair_at.bind(0.,0.,accent_for(seed_id)))
+		post(-x,0,-.51,.091,.751,FRAME)
+		post(-x,.751,-.51,.531,.085,PINE)
+		hit(-x,0,-.51,.936,.831,.936)
+		mug(-x,.836,-.51)
+	else:
+		facing(-x,-.85,2,bench_row.bind(0.,0.,2.55,"916140"))
+		notes(-x+.56,.55,-.85)
+	var sign_x:=2.48 if x<0 else -2.48
+	for k in [-1.,1.]:
+		block(Vector3(sign_x,.56,.46+k*.18),Vector3(.71,1.12,.098),Color(PINE),Basis(Vector3.RIGHT,-k*.31))
+	box(sign_x,.971,.51,.59,.074,.105,"d6ad68")
+	for j in 3:box(sign_x,.766-j*.154,.616+j*.048,.421-.062*j,.044,.042,IVORY)
+	hit(sign_x,0,.46,.72,1.09,.72)
+
+func accent_for(index:int) -> String:
+	return Plan.ACCENTS[posmod(index,Plan.ACCENTS.size())]
+
+func market_stall(x:float,z:float,turn:int,index:int) -> void:
+	var fabric:=accent_for(index)
+	facing(x,z,turn,stall_goods.bind(index))
+	start("Canvas")
+	for i in 9:
+		var at:=z+(i-4)*.406
+		var col:=fabric if i%2==0 else IVORY
+		block(Vector3(x,2.56,at),Vector3(2.5,.083,.406),Color(col),Basis(Vector3.BACK,-turn*.18))
+		box(x+turn*1.21,2.129,at,.085,.226,.404,col,.024)
+	flush()
+	occluders.append({"mesh":group.get_child(0),"bounds":AABB(Vector3(x-1.25,0,z-1.85),Vector3(2.5,2.87,3.7))})
+	start("Produce")
+
+func stall_goods(index:int) -> void:
+	for s in [-1.,1.]:
+		barrier(1.55*s,.03,-.93,.107,2.72,.107,WALNUT)
+		barrier(1.55*s,.03,.9,.107,2.36,.107,WALNUT)
+		rod(Vector3(1.55*s,2.68,-.99),Vector3(1.55*s,2.3,1.14),.106,Color(PINE))
+	barrier(0,.04,.42,3.,.83,.797,"774735")
+	for j in 3:box(0,.11+.232*j,.822,2.95,.204,.06,"af774e")
+	box(0,.87,.42,3.11,.071,.91,PINE)
+	for i in 4:
+		var x:=(i-1.5)*.72
+		box(x,.941,.42,.68,.088,.73,WALNUT)
+		for s in [-1.,1.]:box(x,.99,.42+s*.323,.68,.16,.059,LIP)
+		if (i+index)%4==1:continue
+		if index%2:
+			for j in 5:post(x-.24+.119*j,1.029,.42,.055,.242,DAIRY[(i+index)%6])
+		else:
+			for j in 8:box(x-.201+(j%3)*.2,1.029,.24+floori(j/3.)*.185,.174,.182,.176,["bb422a","b7b64c","e09035"][i%3],.05)
+
