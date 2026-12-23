@@ -4,24 +4,24 @@ extends "res://scenes/dev/greyford_v2/mira_blade.gd"
 # time / blade yaw, elevation, chest yaw, load / wrist target (right = -X)
 const CUTS := [
 	[ # Outside draw, cross-body cut, open the trailing shoulder.
-		[-.042,Vector4(-134,6,-24,.21),Vector3(-.34,.068,-.16)],
-		[.001,Vector4(-96,-7,-10,.36),Vector3(-.38,.092,.08)],
-		[.029,Vector4(-2,-12,46,1.12),Vector3(.043,-.04,.39)],
-		[.074,Vector4(95,2,108,.78),Vector3(.367,.018,.112)],
-		[.161,Vector4(111,5,105,.43),Vector3(.338,.0,.085)],
-		[.29,Vector4(97,5,89,.34),Vector3(.31,.0,.125)]],
+		[-.052,Vector4(-163,3,-29,.21),Vector3(-.22,.068,-.342)],
+		[-.018,Vector4(-108,-8,-12,.47),Vector3(-.38,.092,.045)],
+		[.009,Vector4(0,-12,46,1.12),Vector3(.043,-.04,.39)],
+		[.052,Vector4(103,-3,106,.78),Vector3(.367,.018,.112)],
+		[.161,Vector4(138,-2,105,.43),Vector3(.319,.0,.013)],
+		[.29,Vector4(144,0,94,.34),Vector3(.31,.0,.025)]],
 	[ # Return from the left, lift across the chest into the high guard.
-		[-.054,Vector4(122,11,112,.32),Vector3(.32,.03,.04)],
-		[.001,Vector4(73,7,76,.66),Vector3(.29,.015,.24)],
-		[.029,Vector4(0,4,14,.82),Vector3(.085,.074,.38)],
-		[.083,Vector4(-119,16,-42,.29),Vector3(-.35,.092,-.124)],
-		[.137,Vector4(-146,18,-46,.17),Vector3(-.29,.123,-.219)]],
+		[-.049,Vector4(155,1,108,.32),Vector3(.32,.03,-.04)],
+		[-.015,Vector4(104,5,76,.66),Vector3(.29,.015,.24)],
+		[.014,Vector4(4,17,14,.82),Vector3(.085,.074,.38)],
+		[.061,Vector4(-124,8,-42,.29),Vector3(-.35,.092,-.124)],
+		[.137,Vector4(-173,3,-48,.17),Vector3(-.15,.111,-.36)]],
 	[ # Wind back, pivot through one complete turn, then brake across the body.
-		[-.069,Vector4(-151,21,-43,.25),Vector3(-.273,.13,-.241)],
-		[.018,Vector4(-105,-1,-23,.70),Vector3(-.384,.042,-.088)],
-		[.072,Vector4(-79,-11,7,.98),Vector3(-.369,-.035,.121)],
-		[.146,Vector4(-76,1,10,.61),Vector3(-.375,.028,.126)],
-		[.224,Vector4(-77,10,0,.20),Vector3(-.369,.068,.121)],
+		[-.081,Vector4(-168,23,-45,.25),Vector3(-.173,.13,-.341)],
+		[.012,Vector4(-108,-8,-23,.70),Vector3(-.384,.042,-.088)],
+		[.069,Vector4(-66,-6,7,.98),Vector3(-.369,-.035,.121)],
+		[.146,Vector4(-73,15,10,.61),Vector3(-.325,.028,.156)],
+		[.224,Vector4(-87,19,0,.20),Vector3(-.24,.068,.171)],
 		[.30,Vector4(-48,4,26,.46),Vector3(-.26,.01,.285)],
 		[.384,Vector4(66,-17,82,1.04),Vector3(.308,-.122,.184)],
 		[.49,Vector4(68,-34,69,.70),Vector3(.213,-.167,.194)],
@@ -113,8 +113,14 @@ func _sample(t: float, start: float) -> void:
 			var u := clampf((t-earlier)/maxf(.001,key[0]-earlier),0.,1.)
 			# Preserve speed through contact. The backswing and recovery ease out.
 			var s := smoothstep(0.,1.,u)
-			if key[0] == 0.: s = u*u*(2.-u)
-			if earlier == 0.: s = 1.-(1.-u)*(1.-u)
+			if strike < 2:
+				var middle: float = CUTS[strike][2][0]
+				if key[0] == middle: s = u*u*(1.68-u*.68)
+				if earlier == middle: s = 1.-pow(1.-u,1.82)
+				if key[0] == CUTS[strike][1][0]: s = u*u
+			elif strike == 3:
+				if key[0] == 0.: s = u*u*(2.-u)
+				if earlier == 0.: s = 1.-(1.-u)*(1.-u)
 			pose = prev.lerp(key[1],s)
 			wrist = prev_wrist.lerp(key[2],s)
 			return
@@ -162,8 +168,10 @@ func animate(m, dt: float) -> Vector3:
 				trail_gate = Vector2(window[0],window[1])/combo.playback_rate()
 			clear()
 		strength = 1.
-		var behind: float = m.actor.simulation_clock - m.actor.render_presenter.display_clock
-		age = maxf(0.,combo.time/combo.playback_rate()-clampf(behind,0.,.033))
+		# Effect clock resets independently on equip. Use the same fractional
+		# physics tick as Mira's heading, even after a travel or skin change.
+		var behind: float = (1.-m.actor.render_presenter.render_alpha)/Engine.physics_ticks_per_second
+		age = maxf(0.,combo.time/combo.playback_rate()-behind)
 		var t := age-contact
 		if aerial and not combo.air_landing_started:
 			t = minf(t,-.09)
@@ -173,11 +181,17 @@ func animate(m, dt: float) -> Vector3:
 		wrist = wrist.lerp(carry_hand,relax)
 		strength = 1.-relax
 		cutting = age >= trail_gate.x and age <= trail_gate.y
-		if strike == 2: spin = TAU*smoothstep(.176,.447,age)
+		if strike == 2: spin = TAU*smoothstep(.151,.381,age)
 		if aerial:
 			cutting = combo.air_landing_started and t > -.038 and t < .046
 			if combo.air_landing_started and t >= -.009 and t < .095 and not shock.visible:
 				ground_pulse(m.actor.global_position + m.actor.visual.global_basis.z.normalized()*1.28)
+	# Brief smear on the cutting edge only. Keep the hilt pinned in the hand.
+	var stretch := 0.
+	if active and strike < 2:
+		var offset := age-contact
+		stretch = (.13 if strike == 0 else .29)*smoothstep(-.042,.006,offset)*(1.-smoothstep(.006,.068,offset))
+	edge_mesh.scale.z = 1.+stretch
 	var twist := deg_to_rad(pose.z)
 	var lean := pose.w*(.50 if strike==3 and active else .196)
 	pivot_angle = twist*.42*(1.-moving)
