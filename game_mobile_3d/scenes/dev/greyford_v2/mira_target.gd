@@ -2,7 +2,7 @@ extends Node3D
 ## A removable, visual practice target. No physics bodies are added to town.
 var pivot := Node3D.new()
 var neck := Node3D.new()
-var burst := MeshInstance3D.new()
+var burst: MeshInstance3D
 var pause := 0.
 var impulse := Vector3.ZERO
 var flash := StandardMaterial3D.new()
