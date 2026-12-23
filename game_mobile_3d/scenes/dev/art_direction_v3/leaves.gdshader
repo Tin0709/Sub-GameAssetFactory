@@ -22,10 +22,10 @@ void fragment(){
 	float tuft=noise_cell(floor(id*.5));
 	float bit=noise_cell(id);
 	float margin=abs(p.x*2.-1.)+1.54*pow(abs(p.y-.46),2.);
-	if(margin>.58+.38*tuft+.28*bit || (bit<.105 && p.y>.22) || (p.y>.86 && tuft<.52)) discard;
+	if(margin>.46+.42*tuft+.29*bit || (bit<.19 && p.y>.22) || (p.y>.86 && tuft<.52)) discard;
 	if(!FRONT_FACING) NORMAL=-NORMAL;
 	vec3 base=pow(COLOR.rgb,vec3(2.1))*(.68+.38*tuft+.29*bit+.18*p.y);
 	ALBEDO=base;
-	EMISSION=base*vec3(.19,.26,.23)+vec3(.003,.008,.007);
+	EMISSION=base*vec3(.075,.11,.07)+vec3(.002,.005,.003);
 	ROUGHNESS=1.;
 }

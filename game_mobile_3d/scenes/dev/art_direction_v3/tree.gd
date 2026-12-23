@@ -11,11 +11,11 @@ func spray(base:Vector3,angle:float,r:float,col:Color) -> void:
 	var u:=v.cross(UP)
 	var pitch:=rng.randf_range(-.23,.23)
 	var seed:=Vector2(rng.randi_range(1,900),0)
-	var width:=r*rng.randf_range(.45,.65)
-	var drop:=rng.randf_range(.21,.53)
+	var width:=r*rng.randf_range(.35,.51)
+	var drop:=rng.randf_range(.19,.41)
 	for j in 2:
 		var n:Vector3=(UP+v*(drop if j else .05)-u*pitch).normalized()
-		for index in [0,1,2,2,1,3]:
+		for index in [0,2,1,2,3,1]:
 			var uv:=Vector2(float(index%2),float(j+(index>>1))*.5)
 			var t:=uv.y
 			var x:float=(uv.x*2.-1.)*width
@@ -51,7 +51,7 @@ func limb(a:Vector3,b:Vector3,r:float,s:float) -> void:
 func oak(x:float,z:float,k:float,phase:float) -> void:
 	var base:=Vector3(x,0,z)
 	var trunk:=start("Heartwood")
-	var top:=base+Vector3(.08,2.16,0)*k
+	var top:=base+Vector3(.08,2.28,0)*k
 	limb(base-UP*.1,base+Vector3(-.12,1.05,.08)*k,.73*k,.51*k)
 	limb(base+Vector3(-.12,.87,.08)*k,top,.54*k,.43*k)
 	var tips:Array[Dictionary]=[]
@@ -69,18 +69,19 @@ func oak(x:float,z:float,k:float,phase:float) -> void:
 			var a:=phase+1.97*j+TAU*i/(4 if j<2 else 3)+rng.randf_range(-.14,.14)
 			var v:=Vector3(cos(a),0,sin(a))
 			var arm:=joint.lerp(next,.13+.1*i)
-			var length:float=(3.27-.83*j)*k*rng.randf_range(.91,1.09)
+			var length:float=(3.39-.87*j)*k*rng.randf_range(.91,1.09)
 			var fork:=arm+v*length*.52+UP*.53*k
-			var radius:=k*(.24-.053*j)
+			var radius:=k*(.214-.044*j)
 			limb(arm,fork,radius,radius*.78)
 			var elbow:=fork+v*length*.28+UP*.79*k
 			limb(fork-v*.06*k,elbow,radius*.82,radius*.59)
-			var tip:=elbow+v*length*.2+UP*rng.randf_range(.27,.88)*k
+			var tip:=elbow+v*length*.2+UP*rng.randf_range(.49,1.04)*k
 			limb(elbow,tip,radius*.62,.048*k)
-			tips.append({"p":tip,"r":rng.randf_range(1.44,1.92)*k,"light":.27+.24*j})
-			var twig:=fork+v.rotated(UP,1.04)*1.16*k+UP*k*.74
+			limb(elbow.lerp(tip,.26),tip+v.rotated(UP,1.44)*k*.64,radius*.29,.029*k)
+			tips.append({"p":tip,"r":rng.randf_range(1.32,1.82)*k,"light":.214+.234*j})
+			var twig:=fork+v.rotated(UP,1.04)*1.34*k+UP*k*.87
 			limb(fork,twig,radius*.58,.048*k)
-			tips.append({"p":twig,"r":k*1.04,"light":.19+.21*j})
+			tips.append({"p":twig,"r":k*1.04,"light":.159+.195*j})
 		joint=next
 	tips.append({"p":joint,"r":k*1.38,"light":.93})
 	hit(x,0,z,.98*k,5*k,.98*k)
@@ -93,15 +94,18 @@ func oak(x:float,z:float,k:float,phase:float) -> void:
 	mat=regular
 	groves.append({"wood":trunk,"leaves":foliage,"p":base,"scale":k})
 
+var grass_sites:Array[Vector3]=[]
+
 func grass_patch(x:float,z:float,k:float,flowers:bool) -> void:
+	grass_sites.append(Vector3(x,k,z))
 	for i in 8:
 		var a:float=i*2.4
 		var h:=rng.randf_range(.14,.43)*k
 		var v:=Vector3(cos(a),0,sin(a))
 		var p:=Vector3(x,-.015,z)+v*k*rng.randf_range(.02,.29)
 		var tip:=p+(UP+v*.43)*h
-		rod(p,tip,.063*k,Color(LEAF[i%4]),.096*k)
 		if flowers and i%3==0:
+			rod(p,tip,.038*k,Color(LEAF[2]))
 			var bloom:=tip+UP*.08*k
 			rod(tip,bloom,.038*k,Color(LEAF[2]))
 			block(bloom,Vector3(.16,.099,.16)*k,Color("fdf0ca" if i else "ffa33a"))

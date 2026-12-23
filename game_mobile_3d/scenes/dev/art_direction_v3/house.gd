@@ -131,6 +131,19 @@ func tv_unit(x,z) -> void:
 	for j in 3:box(x+.439,.768+j*.192,z+.278,.099,.093,.055,STEEL)
 	for side in [-1,1]:rod(Vector3(x,1.4,z),Vector3(x+.288*side,1.704,z),.038,Color(FRAME))
 
+# Rotate a furnishing and its solid together about the footprint centre.
+func furnish(anchor:Vector3,yaw:float,draw:Callable) -> void:
+	var solids:=world.get_node("Solids")
+	var first:=solids.get_child_count()
+	var node:=start("Furniture")
+	draw.call()
+	flush()
+	node.transform=Transform3D(Basis(UP,yaw),anchor)
+	for i in range(first,solids.get_child_count()):
+		var part:CollisionShape3D=solids.get_child(i)
+		part.transform=node.transform*part.transform
+	start("Interior")
+
 func home_interior() -> void:
 	start("HoneyOak")
 	for i in 29:
@@ -145,23 +158,26 @@ func home_interior() -> void:
 	pantry(-6.218,-14.405)
 	dining_set(-3.77,-12.43)
 	lounge(-4.07,-10.338,3)
-	lounge(-6.09,-8.632,1)
+	furnish(Vector3(-6.11,0,-8.691),1.27,lounge.bind(0.,0.,1))
 	low_table(-4.07,-8.886)
 	reading_light(-5.88,0,-10.55,1.865)
-	tv_unit(-3.828,-6.533)
-	library_case(-1.206,-10.547)
+	furnish(Vector3(-3.828,0,-6.533),PI,tv_unit.bind(0.,0.))
+	furnish(Vector3(-6.439,0,-12.178),PI*.5,library_case.bind(0.,0.))
 	pot(-6.353,0,-6.665,1.59)
 	bedding(2.702,-13.51,2.064)
 	box(2.702,.009,-11.523,2.794,.028,.865,"799885",.013)
 	for x in [1.151,4.236]:
 		dresser(x,-14.337,.783,.719,1,PINE)
 		reading_light(x,.719,-14.337,.602)
-	dresser(1.812,-9.763,1.898,2.08,3,PINE)
-	dresser(3.919,-9.763,1.464,.942,2,PINE)
-	pot(4.138,.945,-9.776,.81)
-	library_case(1.694,-8.828)
-	pot(4.23,0,-6.738,1.73)
+	furnish(Vector3(.99,0,-9.104),PI*.5,dresser.bind(0.,0.,1.898,2.08,3,PINE))
+	furnish(Vector3(4.395,0,-9.429),-PI*.5,dresser.bind(0.,0.,1.464,.942,2,PINE))
+	pot(4.39,.945,-9.776,.81)
+	furnish(Vector3(4.468,0,-7.582),-PI*.5,library_case.bind(0.,0.))
+	pot(1.329,0,-6.738,1.73)
+	for z in [-13.6,-8.154]:
+		box(.516,0,z,.188,.394,2.8 if z< -10. else 4.31,"ebc99a")
+		box(.516,.394,z,.201,.034,2.81 if z< -10. else 4.31,WALNUT)
 	divider=start("BedroomPartition")
 	for z in [-13.6,-8.154]:
-		barrier(.516,0,z,.16,2.982,2.8 if z< -10. else 4.31,"ebc99a")
+		barrier(.516,.42,z,.16,2.562,2.8 if z< -10. else 4.31,"ebc99a")
 	barrier(.516,2.475,-11.25,.17,.513,1.91,PINE)

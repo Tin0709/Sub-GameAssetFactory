@@ -1,0 +1,261 @@
+extends "res://scenes/dev/art_direction_v3/study.gd"
+const Town=preload("res://scenes/dev/greyford_v2/town.gd")
+const CoverStream=preload("res://scenes/dev/greyford_v2/cover.gd")
+const Atlas=preload("res://scenes/dev/greyford_v2/atlas.gd")
+var town:=Town.new()
+var cover:=CoverStream.new()
+var atlas:Control
+var hidden_trees:Array=[]
+var nearby:Array=[]
+var street_pool:Array[OmniLight3D]=[]
+var region:Vector2i=Vector2i(999,999)
+var current_lot:=""
+var room_lamps:Array[OmniLight3D]=[]
+var lit_site:Node3D
+
+func _ready() -> void:
+	DisplayServer.window_set_title("Greyford V2   /   Orchard Lane")
+	district=town
+	add_child(presentation)
+	presentation.begin(self)
+	lighting()
+	camera.far=135.
+	add_child(town.build(1))
+	shops.append(town)
+	ui()
+	player=Factory.create(true)
+	player.name="Jade"
+	player.position=Vector3(17,.08,6)
+	$Actors.add_child(player)
+	player.set_process_input(false)
+	player.set_process_unhandled_input(false)
+	if not player.get("primary_ready"):
+		failure()
+		return
+	presentation.setup()
+	for mesh in player.find_children("*","MeshInstance3D",true,false):mesh.hide()
+	jade=Appearance.new()
+	if not jade.setup(player,"Jade"):
+		jade.free()
+		jade=null
+		failure()
+		return
+	jade.show_skin(true)
+	portrait=OmniLight3D.new()
+	portrait.light_cull_mask=2
+	portrait.light_color=Color("ffdeb8")
+	portrait.omni_range=4.8
+	portrait.light_specular=0.
+	for piece in jade.meshes:piece.set_layer_mask_value(2,true)
+	add_child(portrait)
+	turf=cover
+	cover.town=town
+	add_child(cover)
+	if not cover.grow(player,town.grass_sites):push_warning("ForestA1 unavailable")
+	for i in 6:
+		var light:=OmniLight3D.new()
+		light.light_color=Color("ffbf79")
+		light.omni_attenuation=1.18
+		add_child(light)
+		street_pool.append(light)
+	for i in 4:
+		var lamp_node:=OmniLight3D.new()
+		lamp_node.light_specular=.13
+		lamp_node.omni_attenuation=1.27
+		lamp_node.hide()
+		add_child(lamp_node)
+		room_lamps.append(lamp_node)
+	travel(0)
+	print("GREYFORD_V2_READY")
+
+func weather() -> void:
+	super.weather()
+	if fog_mode==0:
+		sun.light_energy=1.68
+		sun.light_color=Color("ffdda9")
+		env.ambient_light_color=Color("a8c2dc")
+		env.ambient_light_energy=.44
+		mist.set_shader_parameter("strength",.5)
+
+func travel(k:int) -> void:
+	stage=k
+	var point:Array=Town.STOPS[k]
+	entry=Vector3(point[1],.096,point[2])
+	player._reset_map_actor_at(entry,.15)
+	manual=false
+	inside=false
+	door=0.
+	overview=0.
+	heading=.28
+	tilt=.54
+	zoom=15.6 if k<3 else 21.
+	if k==7:heading=.33
+	if k==8:
+		zoom=30.
+		overview=1.
+	if k==10:heading=PI+.19
+	if k==8:tilt=.44
+	if k==11:heading=-1.13
+	camera.size=zoom
+	pivot=focus(entry)
+	aim()
+	cover.refresh(entry,true)
+	update_view(1.)
+	mist.set_shader_parameter("focus",entry)
+	atlas.hide()
+
+func focus(p:Vector3) -> Vector3:
+	if stage==8:return (p+Vector3.UP*1.46).lerp(Vector3(62,8.5,-279),overview)
+	return p+Vector3.UP*1.46
+
+func _unhandled_input(event:InputEvent) -> void:
+	if event is InputEventKey and event.pressed and not event.echo:
+		if event.keycode>=KEY_1 and event.keycode<=KEY_9:
+			travel(event.keycode-KEY_1)
+			return
+		match event.keycode:
+			KEY_M:
+				$HUD.show()
+				atlas.visible=not atlas.visible
+				return
+			KEY_ESCAPE:
+				atlas.hide()
+				return
+			KEY_TAB:
+				travel(posmod(stage+(-1 if event.shift_pressed else 1),Town.STOPS.size()))
+				return
+			KEY_L:
+				illuminated=not illuminated
+				for light in practicals:light.visible=illuminated
+				for light in street_pool:light.visible=illuminated
+				for light in room_lamps:light.visible=illuminated and lit_site!=null
+				mist.set_shader_parameter("lamp_power",float(illuminated))
+				for mesh in town.world.find_children("*","MeshInstance3D",true,false):
+					if mesh.material_override and mesh.material_override.shader==Town.Surface:
+						mesh.material_override.set_shader_parameter("power",float(illuminated))
+				return
+	super._unhandled_input(event)
+
+func fade(node:Node3D,hidden:bool,dt:float) -> void:
+	# Both anchor partitions belong to one cutaway, even from the east bedroom.
+	if node==town.divider and not town.rooms.is_empty():
+		hidden=hidden or town.rooms[0].bounds.has_point(player.position+Vector3.UP)
+	super.fade(node,hidden,dt)
+
+func update_view(dt:float,switching:=false) -> void:
+	super.update_view(dt,switching)
+	fade(town.world.get_node("MartBoards"),cut,dt)
+	var p:=player.position
+	var eye:=p+Vector3.UP*1.18
+	var dir:=camera.global_basis.z
+	current_lot=("Quick Mart" if eye.x>8 else "Orchard Lane") if inside else ""
+	var cell:=Vector2i(floori(p.x/24),floori(p.z/24))
+	if cell!=region:
+		region=cell
+		nearby.clear()
+		for x in range(-2,3):
+			for z in range(-2,3):
+				nearby.append_array(town.forest.get(cell+Vector2i(x,z),[]))
+		var points:=town.fixed_lamps+town.furniture_lights
+		points.sort_custom(func(a:Vector3,b:Vector3):return a.distance_squared_to(p)<b.distance_squared_to(p))
+		for i in street_pool.size():
+			var light:=street_pool[i]
+			light.position=points[i]
+			light.omni_range=9. if light.position.y>5 else 5.
+			light.light_energy=5. if light.position.y>5 else 2.2
+	var entered:=false
+	for site in town.sites:
+		var bounds:AABB=site.bounds
+		if bounds.get_center().distance_squared_to(p)>3600. and not site.get("open",false):continue
+		var occupied:=bounds.has_point(eye)
+		if occupied:
+			inside=true
+			current_lot=site.kind.capitalize()
+			entered=true
+			if lit_site!=site.node:light_interior(site)
+		var open:=occupied or bounds.intersects_segment(eye,eye+dir*32)!=null or (manual and bounds.grow(5).has_point(eye))
+		if not open and not site.get("open",false):continue
+		var active:=false
+		var s:float=site.sign
+		for i in site.parts.size():
+			var hide_piece:bool=open
+			if i<4:hide_piece=open and dir.dot([Vector3.LEFT,Vector3.RIGHT,Vector3.FORWARD,Vector3.BACK][i])*s>.01
+			if i==5:hide_piece=open
+			var paint:ShaderMaterial=site.parts[i].material_override
+			var alpha:=move_toward(float(paint.get_shader_parameter("fade")),0. if hide_piece else 1.,dt*7.)
+			paint.set_shader_parameter("fade",alpha)
+			active=active or alpha<1.
+		site.open=active
+	if not entered and lit_site:
+		lit_site=null
+		for light in room_lamps:light.hide()
+	for item in town.occluders:
+		var blocked:bool=item.bounds.intersects_segment(eye,eye+dir*32)!=null or item.bounds.has_point(eye)
+		item.mesh.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY if blocked else GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+	var next:Array=[]
+	for tree_data in nearby:
+		var base:Vector3=tree_data.point
+		var k:float=tree_data.size
+		var offset:=base+Vector3.UP*5.2*k-eye
+		if offset.length_squared()>950.:continue
+		var nearest:=offset-dir*maxf(offset.dot(dir),0.)
+		var obstructs:bool=(nearest*Vector3(1,1.25,1)).length_squared()<20.*k*k
+		if not obstructs and AABB(base-Vector3(.71,0,.71)*k,Vector3(1.42,4.3,1.42)*k).intersects_segment(eye,eye+dir*30)==null:continue
+		for mesh in tree_data.meshes:
+			next.append(mesh)
+			mesh.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
+	for mesh in hidden_trees:
+		if not next.has(mesh):mesh.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+	hidden_trees=next
+
+func _process(dt:float) -> void:
+	super._process(dt)
+	var p:=player.position
+	cover.refresh(p,false)
+	if atlas.visible:atlas.queue_redraw()
+	var distance:=INF
+	var label:=""
+	for point in Town.STOPS:
+		var d:=Vector2(p.x-point[1],p.z-point[2]).length_squared()
+		if d<distance:
+			distance=d
+			label=point[0]
+	if current_lot!="":label=current_lot
+	status_text.text="  GREYFORD  /  "+label+"     ·     "+["Nắng muộn","Nhiều mây","Sương tối"][fog_mode]+"     ·     M   Bản đồ  "
+
+func ui() -> void:
+	status_text=Label.new()
+	status_text.position=Vector2(18,16)
+	status_text.add_theme_stylebox_override("normal",plate("152329e8",11))
+	status_text.add_theme_color_override("font_color",Color("ffe4ae"))
+	$HUD.add_child(status_text)
+	var keys:=Label.new()
+	keys.text="WASD   Di chuyển      Shift   Đi chậm      Chuột phải   Xoay      Cuộn   Zoom      Tab   Đổi khu      G   Thời tiết      L   Đèn      F   Mái      R   Về điểm      H   Ẩn"
+	keys.add_theme_font_size_override("font_size",14)
+	keys.add_theme_stylebox_override("normal",plate("101b22da",13))
+	$HUD.add_child(keys)
+	keys.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
+	keys.position.y-=14
+	atlas=Atlas.new()
+	atlas.lab=self
+	$HUD.add_child(atlas)
+	atlas.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	atlas.hide()
+
+# Four shared soft pools, in local metres, reused as Jade changes buildings.
+func light_interior(site:Dictionary) -> void:
+	lit_site=site.node
+	var size:Vector3=site.bounds.size
+	var home:bool=site.kind in ["HOUSE","CABIN","RANGER","HOTEL"]
+	var sterile:bool=site.kind in ["CLINIC","PHARMA","DENTAL"]
+	var width:=maxf(size.x,size.z)
+	for i in room_lamps.size():
+		var light:=room_lamps[i]
+		var h:=2.47 if home else (3.21 if size.y<6 else 4.16)
+		var at:=Vector3(size.x*(.26 if i%2 else -.26),h,size.z*(.256 if i>=2 else -.256))
+		light.position=lit_site.to_global(at)
+		light.omni_range=clampf(width*.35,5.6,12.)
+		light.light_color=Color("d8f3ff" if sterile else ("ffca92" if home else "ffe2ba"))
+		light.light_energy=(2.12 if home else (2.87 if size.y<6. else 3.51))*(.38 if site.kind=="CINEMA" else 1.)
+		light.visible=illuminated
+

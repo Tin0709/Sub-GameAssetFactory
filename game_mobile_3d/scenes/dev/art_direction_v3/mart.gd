@@ -120,10 +120,12 @@ func shop_inside() -> void:
 	carton(11.04,0,-7.21,.89)
 	carton(11.031,.722,-7.187,.697,true)
 	carton(12.09,0,-7.347,.747)
+
+func ceiling_lights() -> void:
 	for x in [12.,17.,22.]:
 		for z in [-1.91,-5.88]:
-			box(x,3.55,z,1.895,.101,.476,FRAME)
-			box(x,3.514,z,1.776,.084,.341,GLOW)
+			box(x,4.234,z,1.895,.101,.476,FRAME)
+			box(x,4.198,z,1.776,.084,.341,GLOW)
 
 func soda(x,z) -> void:
 	barrier(x,.012,z,1.24,2.19,.925,"bc402b")
@@ -158,6 +160,10 @@ func trolley(x,z) -> void:
 func forecourt() -> void:
 	start("Kerbside")
 	box(17,-.048,5.789,17.51,.059,7.62,"686161")
+	box(17,-.042,11.803,17.51,.054,4.414,"686161")
+	for x in [8.273,25.727]:
+		for j in 11:box(x,.012,3.+j, .204,.095,.994,"bbaa91",.018)
+	for x in [11.42,22.58]:box(x,.012,13.94,6.53,.104,.244,"bbaa91",.016)
 	for i in 18:
 		for j in 2:box(8.5+i,.001,.49+j, .991,.062,.988,shade(Color("d9bea3"),rng.randf_range(.91,1.06)),.016)
 		box(8.5+i,0,2.074,.994,.065,.163,"c6a777",.018)
@@ -175,11 +181,13 @@ func forecourt() -> void:
 	for x in [14.14,15.337,18.663,19.86]:
 		barrier(x,.064,1.628,.157,.923,.157,"f4ae24")
 		box(x,.868,1.628,.163,.068,.163,"ffe095")
-	trolley(12.226,4.374)
+	furnish(Vector3(12.226,0,4.374),-.47,trolley.bind(0.,0.))
 	for x in [9.644,20.967]:
 		barrier(x,.064,.61,.806,.48,.818,"ad8b68")
 		for i in 13:
 			box(x+rng.randf_range(-.268,.268),.527,.61+rng.randf_range(-.268,.268),.221,rng.randf_range(.15,.468),.223,LEAF[i%4],.02)
+	for j in 16:
+		grass_patch(24.23+.27*sin(j*1.9),-.44-j*.452,.66,j%5==1)
 	for i in 7:
 		var a:=Vector3(rng.randf_range(9,24),.017,rng.randf_range(3.6,8.7))
 		for j in 5:
