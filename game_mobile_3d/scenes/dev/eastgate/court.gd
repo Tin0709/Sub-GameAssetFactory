@@ -60,6 +60,28 @@ func fountain() -> void:
 			facing(180+s*6.5,78+t*6.7,0 if t>0 else 2,bench_row.bind(0.,0.,3.,PINE))
 		bulb(180+s*2,3.,78,"a2e6d3",1.47,6.)
 	scatter(178,84,19)
+	# Roots have burst through two of the planter beds below the broken roof.
+	var common:=mat
+	for s in [-1,1]:
+		part("plant")
+		oak(180+s*9,78,.86 if s==1 else .94,s*1.9)
+		mat=common
+		part("gallery")
+		for j in 70:
+			var x:float=180+s*9+rng.randfn(0.,1.78)
+			var z:float=78+rng.randfn(0.,1.15)
+			block(Vector3(x,.047,z),Vector3(.146,.014,.087),Color(["b5803a","867448","aa6334","627340"][j%4]),Basis(UP,j*1.4))
+		for t in [-1.,1.]:
+			var x:float=180+11.7*s
+			var z:float=78+7*t
+			post(x,0,z,.16,3.18,TEAL)
+			post(x,0,z,.31,.53,BRONZE)
+			hit(x,0,z,.4,3.,.4)
+			for d in [-1.,1.]:
+				rod(Vector3(x,2.64,z),Vector3(x+d*.58,3.12,z),.08,Color(BRONZE))
+				box(x+d*.58,3.11,z,.43,.58,.43,GLOW,.08)
+				box(x+d*.58,3.69,z,.5,.07,.5,DARK)
+			bulb(x,3.4,z,"ffb658",3.6,6.)
 	part("overhead")
 	clock_face()
 

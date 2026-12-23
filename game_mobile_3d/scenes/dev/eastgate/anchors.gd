@@ -111,6 +111,22 @@ func north_anchor() -> void:
 					box(x-1.,.84,51.,.8,.074,3.64,BLACK)
 					hit(x-1.,0,51.,.8,.94,3.6)
 					trolley(x,55)
+			for z in [22.,29.,36.,43.]:
+				part("stock")
+				barrier(179.,0,z,2.72,.69,2.53,TEAL)
+				for i in 4:
+					box(177.68+.88*i,.69,z,.072,.27,2.54,PINE)
+				for k in 3:
+					for i in 6:
+						for j in 2:
+							if rng.randf()>.67:continue
+							box(178.12+.88*k+.36*(j-.5),.69,z-1.+i*.39,.33,rng.randf_range(.18,.46),.34,["b4492e","ca9535","7e9649"][k],.051)
+				for d in [-1.,1.]:box(179.,.69,z+d*1.24,2.74,.23,.07,PINE)
+				post(179.,.75,z,.048,1.73,STEEL)
+				marquee("SALE",179.,2.13,z,2.52,"a4412b")
+				panel_light(179.,z)
+			trolley(181.88,35.)
+			scatter(177.,39.,17)
 			for x in [152,167,193,208]:
 				scatter(x,48,22)
 				trolley(x,46)
@@ -137,10 +153,19 @@ func north_anchor() -> void:
 			part("shop")
 			for i in 4:
 				var z:=31.+6.7*i
-				if absf(x-180)<5. or absf(x-162)<1. or absf(x-198)<1.:continue
+				if absf(x-162)<1. or absf(x-198)<1.:continue
 				dining_set(x,z)
 				if i==2:scatter(x-1.,z,8)
 				if i%2==0:panel_light(x,z,2.3)
+		for x in [161,199]:
+			for z in [37.,52.]:
+				part("shop")
+				barrier(x,0,z,2.3,1.03,.92,TEAL)
+				box(x,1.03,z,2.44,.055,1.,TRIM)
+				for s in [-1.,1.]:
+					box(x+.68*s,.62,z+.47,.46,.26,.03,BLACK)
+					for i in 5:box(x+.56*s,1.1+.033*i,z,.53,.023,.4,"944637")
+				post(x,1.09,z,.24,.26,IVORY)
 		for x in [157,203]:
 			for z in [34,46,54]:island(x,z)
 		part("gallery")

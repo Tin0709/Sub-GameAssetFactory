@@ -5,7 +5,7 @@ const ROUTES=[
 	["Đài phun nước",Vector3(180,0,86.6),.26,.435,13.8,[Vector2(171,85),Vector2(191,83),Vector2(185,72)]],
 	["Cửa nam",Vector3(180,0,154),.29,.34,17.6,[Vector2(175,146),Vector2(189,157),Vector2(183,165)]],
 	["Nhà thuốc",Vector3(69,0,66),-.21,.39,8.8,[Vector2(69,59),Vector2(77,67),Vector2(67,73)]],
-	["Siêu thị",Vector3(179,0,42),.34,.49,10.5,[Vector2(180,46),Vector2(171,57),Vector2(188,57)]],
+	["Siêu thị",Vector3(181.7,0,41.7),.34,.49,10.5,[Vector2(180,46),Vector2(171,57),Vector2(188,57)]],
 	["Khu ăn uống",Vector3(174,5.4,32),-.35,.4,9.7,[Vector2(180,29),Vector2(177,44),Vector2(184,49)]],
 	["Rạp phim",Vector3(310,5.4,43),.14,.4,12.8,[Vector2(316,68),Vector2(330,74),Vector2(307,77)]],
 	["Gia dụng",Vector3(24,5.4,54),.42,.46,10.2,[Vector2(24,44),Vector2(15,51),Vector2(24,60)]],
