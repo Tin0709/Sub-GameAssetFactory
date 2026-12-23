@@ -557,6 +557,23 @@ class DesktopTests(unittest.TestCase):
             self.assertEqual(launch.call_args.args[0][-1], 'res://scenes/dev/art_direction_v2/ArtDirectionLabV2.tscn')
             self.assertIs(self.app.art_direction_v2_process, lab)
 
+    def test_eastgate_shortcut_reuses_the_running_scene(self):
+        godot = self.base / 'Godot.exe'
+        godot.touch()
+        lab = Mock(pid=2345)
+        lab.poll.return_value = None
+        with patch('checkpoint_manager.desktop.find_tool', return_value=godot), patch(
+            'checkpoint_manager.desktop.Popen', return_value=lab
+        ) as launch:
+            WebWindow._dispatch(Mock(app=self.app), {'action': 'eastgate'})
+            launch.assert_called_once()
+            with patch.object(self.app.notifications, 'show') as notice:
+                self.app.eastgate_button.invoke()
+                notice.assert_called_once()
+            launch.assert_called_once()
+            self.assertEqual(launch.call_args.args[0][-1], 'res://scenes/dev/eastgate/EastgateMall.tscn')
+            self.assertIs(self.app.eastgate_process, lab)
+
     def test_greyford_v2_shortcut_reuses_the_running_scene(self):
         godot = self.base / 'Godot.exe'
         godot.touch()

@@ -158,7 +158,7 @@ func structure() -> void:
 			part("rim")
 			var p:=r.get_center()
 			rail(p.x,p.y+s*r.size.y,r.size.x,.12)
-			
+
 			box(p.x,-.42,p.y+s*r.size.y,r.size.x,.42,.21,TEAL)
 			box(p.x,-.32,p.y+s*r.size.y,r.size.x,.073,.25,BRONZE)
 			if r in VOID_RECTS or s<0:
