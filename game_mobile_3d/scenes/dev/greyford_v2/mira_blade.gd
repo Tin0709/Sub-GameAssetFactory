@@ -171,7 +171,9 @@ func ground_pulse(tip: Vector3, token: int) -> void:
 	shock.show()
 	if dust:
 		var tick := Engine.get_physics_frames()
-		dust.emit_combat_puff(point,surface,tick)
+		# Kick up the large puff at the trailing foot; only small chips
+		# at the steel, so the actual contact stays readable from the side.
+		dust.emit_combat_puff(global_position,surface,tick)
 		dust.emit_combat_debris(point,surface,tick,false,shock.global_basis)
 
 func _process(dt: float) -> void:

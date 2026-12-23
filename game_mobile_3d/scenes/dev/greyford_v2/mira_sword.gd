@@ -368,8 +368,8 @@ func animate(m, dt: float) -> Vector3:
 		if aerial:
 			cutting = cutting and combo.air_landing_started
 			if combo.air_landing_started:
-				press = smoothstep(-.057,-.003,t)*(1.-smoothstep(.193,.36,t))
-				floor_weight = smoothstep(-.017,-.004,t)*(1.-smoothstep(.201,.288,t))
+				press = smoothstep(-.044,-.003,t)*(1.-smoothstep(.229,.37,t))
+				floor_weight = smoothstep(-.017,-.004,t)*(1.-smoothstep(.232,.306,t))
 				pulse_pending = t >= -.005 and not shock.visible and t < .115
 	carry_weight = moving*(1.-strength)*(1.-float(m.air))
 	# Brief smear on the cutting edge only. Keep the hilt pinned in the hand.
@@ -382,7 +382,7 @@ func animate(m, dt: float) -> Vector3:
 	var lean := pose.w*(.45 if aerial else .272)
 	# Fold over the leading thigh. The locomotion clip already contributes
 	# a variable landing dip. Blend to one shoulder height for runs and jumps.
-	lean += .52*press
+	lean += .62*press
 	# Lead with the supporting foot. Shift the pivot through contact while
 	# retaining the same orbit for the free leg and the same fixed toe.
 	turn_time = age+.052*smoothstep(0.,.153,age) if active and strike == 2 else -1.
@@ -407,7 +407,7 @@ func animate(m, dt: float) -> Vector3:
 	var shoulders := twist-pivot_angle
 	m.add_turn(m.joints.Spine,lean*.60,bank*.58,shoulders*.55)
 	m.add_turn(m.joints.Chest,lean*.40,bank*.42,shoulders*.45)
-	m.add_turn(m.joints.Head,-lean*.74+.33*press,-bank*.67,-twist*.74)
+	m.add_turn(m.joints.Head,-lean*.74+.21*press,-bank*.67,-twist*.74)
 	m.add_turn(m.joints.Bag,-lean*.36,-bank*.53,-twist*.23-side*.13*(drive-brake))
 	m.add_turn(m.joints.Tips,-lean*.37,-bank*.36,-twist*.35-side*.21*(drive-brake))
 	# Release the counterweight with the cut, so the off hand doesn't
@@ -425,12 +425,12 @@ func animate(m, dt: float) -> Vector3:
 		# Open into a staggered stance before landing. Keep the front boot
 		# loaded through the follow-through, then step back into guard.
 		var t := age-contact
-		var catch := smoothstep(lift_start,-.079,t)*(1.-smoothstep(.235,.434,t))
+		var catch := smoothstep(lift_start,-.079,t)*(1.-smoothstep(.255,.434,t))
 		bracing = catch
 		plant_weight = maxf(plant_weight,catch)
 		var sink := smoothstep(-.086,.027,t)*(1.-smoothstep(.061,.287,t))
 		var shift := Vector3(.038*catch,-.039*catch-.109*sink,.115*sink-.021*load)
-		return shift.lerp(Vector3(.015,shift.y,.139),press)
+		return shift.lerp(Vector3(.015,shift.y,.164),press)
 	var shift := Vector3(.021*twist,-.061*pose.w-.031*draw,.044*pose.w)
 	shift += Vector3(side*(.05*brake-.041*load),-.042*load-.025*brake,.035*drive-.034*load)
 	if strike == 1: shift.y += .028*drive
@@ -455,10 +455,10 @@ func foot_target(id: int, left: bool) -> Transform3D:
 		var slide := smoothstep(.0,1.,bracing)
 		var tuck := 1.-smoothstep(-.157,-.077,age-contact)
 		yaw = (.12 if left else -.35)*slide
-		pos += Vector3(.071 if left else -.04,0.,.276 if left else -.302)*slide
+		pos += Vector3(.071 if left else -.04,0.,.304 if left else -.491)*slide
 		pos += (Vector3(0.,.195,-.06) if left else Vector3(0.,.103,-.154))*tuck
 		if not left:
-			pitch = .56*slide+.28*tuck
+			pitch = .81*slide+.21*tuck
 			pos += left_toe-Basis(Vector3.RIGHT,pitch)*left_toe
 		if age > contact+.19: pos.y += .057*sin(PI*slide)
 	elif t >= 0. and left:
@@ -507,7 +507,7 @@ func place(dt: float) -> void:
 	var b := palm.origin - elbow.origin
 	var goal := wrist.rotated(Vector3.UP,-pivot_angle)
 	if press > 0.:
-		var catch_wrist := Vector3(-.06,.251,.572).rotated(Vector3.UP,-pivot_angle)
+		var catch_wrist := Vector3(-.063,.249,.584).rotated(Vector3.UP,-pivot_angle)
 		goal = goal.lerp(catch_wrist-shoulder.origin,press)
 	# Let the elbow absorb most of the shoulder swing. Follow enough of
 	# the vertical bounce for the grip to stay connected to the stride.
@@ -525,6 +525,10 @@ func place(dt: float) -> void:
 	var heading := Basis(Vector3.UP,deg_to_rad(pose.z)*.8-pivot_angle-.35+.19*pace*carry_weight)
 	var neutral := heading*Vector3(0,-.70710678,.70710678)
 	var hinge := (Quaternion(neutral,axis)*heading.x).normalized()
+	# Allow the elbow to open to the outside of the knee. A strictly
+	# sagittal hinge sends the forearm forwards and bends the wrist back.
+	if press > 0.:
+		hinge = hinge.rotated(axis,-.93*press)
 	var pole := hinge.cross(axis)
 	var k := (a.length_squared()-b.length_squared()+d*d)/(2.*d)
 	var bend := axis*k+pole*sqrt(maxf(.0,a.length_squared()-k*k))
@@ -547,7 +551,7 @@ func place(dt: float) -> void:
 	var grip := forearm_frame * Basis.from_euler(Vector3(flex,.29*local_point.x,deviation))
 	if press > 0.:
 		# Lock the knuckles across the handle, with the thumb behind the guard.
-		var handle := Basis(Vector3.UP,deg_to_rad(pose.x)-pivot_angle)*Basis(Vector3.RIGHT,.232)
+		var handle := Basis(Vector3.UP,deg_to_rad(pose.x)-pivot_angle)*Basis(Vector3.RIGHT,-.22)
 		grip = grip.slerp(handle,press)
 	var fist := grip * rig.get_bone_global_rest(hand).basis
 	rig.set_bone_pose_rotation(hand,(lower_basis.inverse()*fist).get_rotation_quaternion())
