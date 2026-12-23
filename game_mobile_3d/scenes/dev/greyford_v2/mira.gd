@@ -360,7 +360,12 @@ func _stride_pose(pace: float, ground: float, motion: float, flight: float, t: f
 		var roll := smoothstep(0.53, 0.63, local) * (1.0 - smoothstep(0.63, 0.81, local))
 		add_turn(chain[2], 0.13 * roll * ground * (1.0 - pace), 0., 0.)
 		if flight <= 0.0: continue
-		if (j == 0) == (strike_phase == 0.0):
+		# Counter-swing the opposite arm, then open the elbow on descent.
+		# The loaded hand is solved separately by Kestrel's grip IK.
+		var ahead := (j == 0) == (strike_phase == 0.0)
+		add_turn(arm_bones[j*3], (0.21 if ahead else -0.54) * drive, 0., 0.)
+		add_turn(arm_bones[j*3+1], (0.27 if ahead else 0.13) * drive + 0.13 * recover, 0., 0.)
+		if ahead:
 			add_turn(chain[0], -0.13 * drive + 0.075 * reach, 0., 0.)
 			add_turn(chain[1], 0.46 * drive + 0.27 * fold - 0.39 * reach, 0., 0.)
 			add_turn(chain[2], -0.21 * drive - 0.13 * fold + 0.17 * reach, 0., 0.)
@@ -537,7 +542,7 @@ func advance(delta: float, speed: float, yaw: float, jumping: bool) -> void:
 	var depth := lerpf(0.155, 0.068, landing_run) * compression * impact
 	depth -= 0.012 * rebound * (1.0 - landing_run) * impact
 	var shift := Vector3.ZERO
-	if spring_mix > 0.0 and not attacking:
+	if spring_mix > 0.0 and not attacking and (moving > 0. or landing > 0. or recoil > 0.001 or airborne):
 		var ground := spring_mix * weight * (1.0 - leap) * (1.0 - brake) * (1.0 - landing)
 		shift = _stride_pose(pace, ground, spring_mix, sprint * leap * spring_mix, leap_t, lag)
 		depth += spring_mix * landing_run * (0.014 * compression - 0.012 * rebound) * impact

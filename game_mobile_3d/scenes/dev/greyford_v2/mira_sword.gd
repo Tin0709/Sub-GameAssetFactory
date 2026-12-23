@@ -271,7 +271,7 @@ func animate(m, dt: float) -> Vector3:
 		var stride_air := spring * float(m.air) * float(m.jump_entry) * sin(PI*arc)
 		var lead := 1.0 if m.strike_phase == 0.0 else -1.0
 		carry_hand.z += .066 * lead * stride_air
-		carry_hand.y += .036 * stride_air + .009 * spring * run * sin(2.*stride-1.8)
+		carry_hand.y += (.046 + .054 * lead) * stride_air + .009 * spring * run * sin(2.*stride-1.8)
 		carry.y += 6.0 * stride_air * cos(PI*arc) - 4.0 * spring * float(m.recoil)
 	if not active:
 		var ease := 1.-exp(-dt*27.)
