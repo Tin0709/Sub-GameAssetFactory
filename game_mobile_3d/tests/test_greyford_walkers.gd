@@ -9,6 +9,7 @@ var hit_feedback := false
 var tumble := 0.
 var landed := false
 var saw_player_flash := false
+var heard := {}
 var attack_extent := 0.
 var walk_range := Vector2(10.,-10.)
 
@@ -30,6 +31,10 @@ func frames(n: int) -> void:
 	for i in n:
 		await physics_frame
 		saw_player_flash = saw_player_flash or not pack.red_meshes.is_empty()
+		for name in pack.audio._voice_groups:
+			if name != &"": heard[name] = true
+		for voice in pack.audio._corpse_impact_voices:
+			if voice.stream: heard[&"body_fall"] = true
 		for mob in pack.get_children():
 			var skin = mob.skin
 			moves[skin.mode] = true
@@ -79,6 +84,10 @@ func run() -> void:
 	await frames(108)
 	check(pack.kills==3 and hit_feedback,"Ground combo and impact flash")
 	check(tumble>1. and landed,"No physical launch or landing")
+	check(pack.movement and pack.movement.rejected_count==0 and pack.movement.loaded_count>0,"Surface bank")
+	check(p.reference_audio.played_count>=3,"Missing Sabre swing")
+	for group in [&"hit",&"hurt",&"death",&"zombie_step_stone",&"zombie_hit",&"zombie_windup",&"body_fall"]:
+		check(heard.has(group),"Missing audio cue "+group)
 	for clip in ["Attack1","Attack2","NativeFinisher"]:
 		check(hits.has(clip),"Missing "+clip)
 	for mode in ["idle","walk","run","attack","stagger","ragdoll"]:
@@ -116,5 +125,5 @@ func run() -> void:
 	key(KEY_R)
 	await frames(6)
 	check(not p.is_dead and pack.hp==100 and pack.get_child_count()==3,"Respawn")
-	print("GREYFORD WALKERS ", "FAIL" if failed else "PASS"," ",moves," ",hits," reach=",attack_extent," throw=",tumble," bounce=",walk_range)
+	print("GREYFORD WALKERS ", "FAIL" if failed else "PASS"," ",moves," ",hits," reach=",attack_extent," throw=",tumble," bounce=",walk_range," audio=",heard.keys())
 	quit(int(failed))
