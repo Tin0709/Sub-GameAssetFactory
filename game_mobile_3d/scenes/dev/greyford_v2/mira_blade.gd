@@ -1,6 +1,9 @@
 extends Node3D
 ## Original one-handed sword, in metres. The palm is at zero, +Z is the point.
-const TIP := 1.15
+const TIP := 1.21
+const EDGE_START := .17
+var edge_mesh := Node3D.new()
+var last_sample := {}
 const HISTORY := 0.14
 const Target := preload("res://scenes/dev/greyford_v2/mira_target.gd")
 var target: Target
@@ -45,14 +48,16 @@ func _ready() -> void:
 		block(steel,Vector3(0,-.073,.123*end),Vector3(.052,.095,.037),"dd9e51")
 	block(steel,Vector3(0,0,.144),Vector3(.093,.096,.070),"593b32")
 	block(steel,Vector3(0,0,.144),Vector3(.102,.041,.041),"74dbd4").rotation.x=PI*.25
-	for step in [[.17,.58,.0,.096],[.58,.79,.013,.099],[.79,.91,.039,.098],[.91,1.01,.071,.094],[1.01,1.085,.115,.081],[1.085,TIP,.159,.047]]:
-		var z: float = (step[0]+step[1])*.5
+	steel.add_child(edge_mesh)
+	edge_mesh.position.z = EDGE_START
+	for step in [[EDGE_START,.64,.0,.096],[.64,.85,.013,.099],[.85,.97,.039,.098],[.97,1.07,.071,.094],[1.07,1.145,.115,.081],[1.145,TIP,.159,.047]]:
+		var z: float = (step[0]+step[1])*.5-EDGE_START
 		var length: float = step[1]-step[0]
 		var y: float = step[2]
 		var width: float = step[3]
-		block(steel,Vector3(0,y,z),Vector3(.032,width,length),"384555")
-		block(steel,Vector3(0,y-width*.16,z),Vector3(.036,width*.50,length),"93a9be")
-		block(steel,Vector3(0,y-width*.425,z),Vector3(.037,width*.19,length),"f2f9ff")
+		block(edge_mesh,Vector3(0,y,z),Vector3(.032,width,length),"384555")
+		block(edge_mesh,Vector3(0,y-width*.16,z),Vector3(.036,width*.50,length),"93a9be")
+		block(edge_mesh,Vector3(0,y-width*.425,z),Vector3(.037,width*.19,length),"f2f9ff")
 	ribbon.mesh = trail
 	add_child(ribbon)
 	ribbon.top_level = true
@@ -93,6 +98,8 @@ func _process(dt: float) -> void:
 	if t >= 1.: shock.hide()
 
 func clear() -> void:
+	last_sample = {}
+	edge_mesh.scale.z = 1.
 	history.clear()
 	trail.clear_surfaces()
 	shock.hide()
@@ -122,23 +129,31 @@ func toggle_target(actor: CharacterBody3D) -> void:
 	target.global_position = hit.position
 	target.global_rotation.y = actor.visual.global_rotation.y + PI
 
+func tip_position() -> Vector3:
+	return edge_mesh.to_global(Vector3(0,.159,TIP-EDGE_START))
+
 func sweep(dt: float, cutting: bool, serial: int, strike: int) -> void:
 	elapsed += dt
+	var origin := steel.global_position
+	var offset := tip_position()-origin
+	var edge := offset.normalized()
+	var current := {"at":elapsed,"origin":origin,"axis":edge,"radius":offset.length()}
+	var prev := last_sample if not last_sample.is_empty() else current
+	last_sample = current
 	if not cutting and history.is_empty(): return
 	while not history.is_empty() and elapsed-history[0].at > HISTORY:
 		history.pop_front()
 	if cutting:
-		var edge := (steel.global_basis.z*TIP + steel.global_basis.y*.159).normalized()
-		var origin := steel.global_position
-		var prev: Dictionary = history.back() if not history.is_empty() else {"at":elapsed,"origin":origin,"axis":edge}
+		if history.is_empty(): history.append(prev)
 		var count := clampi(ceili(edge.angle_to(prev.axis)/.11),1,18)
 		for i in range(1,count+1):
 			var u := float(i)/count
 			var pivot: Vector3 = prev.origin.lerp(origin,u)
 			var axis: Vector3 = prev.axis.slerp(edge,u)
-			history.append({"at":lerpf(prev.at,elapsed,u), "origin":pivot, "axis":axis})
+			var length := lerpf(prev.radius,current.radius,u)
+			history.append({"at":lerpf(prev.at,elapsed,u), "origin":pivot, "axis":axis,"radius":length})
 			if target and target.last_serial != serial:
-				target.check_hit(pivot+axis*.19,pivot+axis*TIP,serial,strike)
+				target.check_hit(pivot+axis*.19,pivot+axis*length,serial,strike)
 	trail.clear_surfaces()
 	if history.size()<2: return
 	# A cool, narrow crescent with a tapered tail. Keep the distance to
@@ -156,6 +171,6 @@ func sweep(dt: float, cutting: bool, serial: int, strike: int) -> void:
 				var ink := Color("49c6ff") if k!=2 else Color(1.8,2.2,2.5)
 				ink.a = fade * [0.,.52,1.,.48,0.][k]
 				trail.surface_set_color(ink)
-				var radius: float = TIP+.055+width*[-.145,-.052,.0,.043,.13][k]
+				var radius: float = frame.radius+.055+width*[-.145,-.052,.0,.043,.13][k]
 				trail.surface_add_vertex(frame.origin + frame.axis * radius)
 		trail.surface_end()

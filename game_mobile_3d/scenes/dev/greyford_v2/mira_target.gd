@@ -47,9 +47,10 @@ func _flash(on: bool) -> void:
 
 func check_hit(origin: Vector3, tip: Vector3, serial: int, which: int) -> void:
 	if serial == last_serial: return
-	var center := global_position+Vector3.UP*.94
-	var point := Geometry3D.get_closest_point_to_segment(center,origin,tip)
-	if point.distance_squared_to(center) > .34*.34: return
+	var near := Geometry3D.get_closest_points_between_segments(origin,tip,
+		global_position+Vector3.UP*.78,global_position+Vector3.UP*1.39)
+	var point := near[0]
+	if point.distance_squared_to(near[1]) > .26*.26: return
 	last_serial = serial
 	hits += 1
 	heavy = which >= 2
