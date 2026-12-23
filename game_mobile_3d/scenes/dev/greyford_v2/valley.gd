@@ -54,6 +54,7 @@ func landscape() -> void:
 	# Reuse the exact render triangles so Jade can walk on the slopes.
 	flush()
 	var terrain:=CollisionShape3D.new()
+	terrain.name="Terrain"
 	terrain.shape=group.get_child(0).mesh.create_trimesh_shape()
 	world.get_node("Solids").add_child(terrain)
 	start("River")

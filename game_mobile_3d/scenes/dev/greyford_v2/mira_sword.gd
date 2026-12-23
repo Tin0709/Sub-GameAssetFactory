@@ -63,6 +63,13 @@ var contact := 0.0
 var age := 0.0
 var held_at := -1.
 var held_since := -1.
+var confirmed := -1
+
+func confirm_hit(token: int, move_index: int, direction: Vector3) -> void:
+	confirmed = token
+	recoil_time = .008
+	recoil_span = .145 if move_index < 2 else .21
+	recoil = direction * float([.057,.048,.105,.135][move_index])
 var source_age := 0.
 var last_audio := -1
 var saved_audio := false
@@ -121,6 +128,7 @@ func reset() -> void:
 	return_time = 1.
 	held_at = -1.
 	held_since = -1.
+	confirmed = -1
 	last_audio = -1
 	reset_feedback()
 	pose = Vector4.ZERO
@@ -263,6 +271,10 @@ func animate(m, dt: float) -> Vector3:
 			var delay := float(STOP[strike])
 			var settle := float([.206,.142,.389,.285][strike])
 			age = held_at if since < delay else raw-(held_since-held_at+delay)*(1.-smoothstep(delay,settle,since))
+		elif confirmed == serial and raw >= contact:
+			held_at = contact
+			held_since = raw
+			age = contact
 		elif target and crossed and target.global_position.distance_squared_to(m.global_position)<3.24:
 			age = contact
 		source_age = raw

@@ -25,9 +25,7 @@ var room_lamps:Array[OmniLight3D]=[]
 var lit_site:Node3D
 var lit_upper:=false
 var follow_floor := 0.
-const Walker := preload("res://scenes/dev/greyford_v2/quick_mart_walker.gd")
-var walkers: Array[Walker] = []
-var show_walkers := true
+var encounter := preload("res://scenes/dev/greyford_v2/mart_encounter.gd").new()
 
 func _ready() -> void:
 	DisplayServer.window_set_title("Greyford V2   /   Orchard Lane")
@@ -82,11 +80,14 @@ func _ready() -> void:
 		lamp_node.hide()
 		add_child(lamp_node)
 		room_lamps.append(lamp_node)
-	for k in Walker.ROUTES.size():
-		var walker := Walker.new()
-		walker.setup(k)
-		$Actors.add_child(walker)
-		walkers.append(walker)
+	# Lab path sweeps exclude the supporting body. Keep walls on Solids.
+	var ground := StaticBody3D.new()
+	ground.name = "Ground"
+	add_child(ground)
+	$Greyford/Solids/Terrain.reparent(ground)
+	$Ground/Terrain.name = "Collision"
+	add_child(encounter)
+	encounter.setup(self)
 	travel(0)
 	print("GREYFORD_V2_READY")
 
@@ -116,6 +117,7 @@ func travel(k:int) -> void:
 	entry=Vector3(point[1],.096,point[2])
 	follow_floor=entry.y
 	player._reset_map_actor_at(entry,.15)
+	encounter.restart()
 	manual=false
 	inside=false
 	door=0.
@@ -203,6 +205,7 @@ func _set_mira_active(active: bool) -> void:
 	if jump.has("normal_air_speed_m_s"):
 		jump.normal_air_speed_m_s = Mira.RUN_SPEED if active else previous_air_speed
 	mira.visible = active
+	encounter.refresh()
 
 func _armed() -> bool:
 	return mira != null and mira.visible and mira.sword.visible
@@ -215,7 +218,11 @@ func _release_sword() -> void:
 		player.grounded_melee_aim = Callable()
 
 func _sword_aim(_strike: int, _serial: int, stick: Vector3) -> Vector3:
-	if not sword_aim_mouse: return stick
+	if not sword_aim_mouse:
+		if encounter.hunting:
+			var auto := encounter.aim_sabre(_strike,_serial,stick)
+			if not auto.is_zero_approx(): return auto.normalized()
+		return stick
 	var point := sword_cursor
 	if mira.sword.target:
 		var center: Vector3 = mira.sword.target.global_position
@@ -241,6 +248,9 @@ func _input(event: InputEvent) -> void:
 		player.attack(sword_mouse)
 
 func _unhandled_input(event:InputEvent) -> void:
+	if player.is_dead:
+		if event is InputEventKey and event.pressed and event.keycode == KEY_R: travel(stage)
+		return
 	if mira and mira.visible and not atlas.visible:
 		if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_X:
 			_release_sword()
@@ -249,6 +259,7 @@ func _unhandled_input(event:InputEvent) -> void:
 		if _armed():
 			if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_T:
 				mira.sword.toggle_target(player)
+				encounter.refresh()
 				return
 			var click: bool = event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and event.pressed
 			var key: bool = event is InputEventKey and event.keycode == KEY_E and event.pressed and not event.echo
@@ -267,7 +278,9 @@ func _unhandled_input(event:InputEvent) -> void:
 			return
 		match event.keycode:
 			KEY_Z:
-				if not atlas.visible: show_walkers = not show_walkers
+				if not atlas.visible:
+					encounter.enabled = not encounter.enabled
+					encounter.restart()
 				return
 			KEY_P:
 				travel(12)
@@ -418,8 +431,7 @@ func _process(dt:float) -> void:
 		pivot += mira.planar_travel(presentation.player_position()) * 0.74
 	super._process(dt)
 	var p:=player.position
-	for walker in walkers:
-		walker.visible = show_walkers and p.distance_squared_to(walker.center)<90.*90.
+	encounter.present(dt)
 	if mira and mira.visible:
 		mira.present(dt, presentation.player_position())
 	# Short screen-plane impulse. Never move the player or the follow pivot.
