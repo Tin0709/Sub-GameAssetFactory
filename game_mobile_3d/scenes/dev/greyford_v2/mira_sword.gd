@@ -28,14 +28,18 @@ const CUTS := [
 		[.387,Vector4(-46,-32,32,.87),Vector3(-.058,-.244,.216)],
 		[.524,Vector4(-55,-12,6,.39),Vector3(-.06,-.269,.142)],
 		[.65,Vector4(-31,4,-9,.22),Vector3(-.145,-.273,.04)]],
-	[ # Diving cut. Keep the sword lifted until a real floor contact.
-		[-.145,Vector4(-139,65,-42,.11),Vector3(-.32,.045,-.135)],
-		[-.062,Vector4(-89,76,-28,.14),Vector3(-.279,.127,.195)],
-		[.0,Vector4(-1,-10,32,1.02),Vector3(.087,.086,.349)],
-		[.065,Vector4(14,-47,53,1.36),Vector3(.174,-.099,.303)],
-		[.165,Vector4(3,-51,42,1.14),Vector3(.043,-.19,.247)],
-		[.30,Vector4(-43,-38,14,.61),Vector3(-.044,-.197,.208)],
-		[.413,Vector4(-73,-37,4,.35),Vector3(-.014,-.207,.208)]]
+	[ # Lift outside the right shoulder, cock the point behind the head,
+		# then drive the elbow through before rolling the edge down.
+		[-.224,Vector4(-49,47,-22,.03),Vector3(-.293,-.044,.17)],
+		[-.156,Vector4(21,126,-42,-.17),Vector3(-.207,.242,.088)],
+		[-.104,Vector4(17,114,-36,-.08),Vector3(-.164,.237,.194)],
+		[-.067,Vector4(-4,77,-19,.23),Vector3(-.081,.16,.32)],
+		[.0,Vector4(9,-54,35,1.23),Vector3(.14,-.237,.362)],
+		[.051,Vector4(14,-57,45,1.32),Vector3(.17,-.247,.337)],
+		[.118,Vector4(13,-45,43,1.12),Vector3(.154,-.215,.288)],
+		[.213,Vector4(4,-42,33,.96),Vector3(.076,-.241,.256)],
+		[.329,Vector4(-32,-29,9,.52),Vector3(-.05,-.242,.216)],
+		[.426,Vector4(-48,-19,-5,.24),Vector3(-.138,-.258,.139)]]
 ]
 
 var rig: Skeleton3D
@@ -87,6 +91,11 @@ const TURN_END := .403
 var turn_time := -1.
 var draw := 0.
 var trail_gate := Vector2.ZERO
+var dive_time := 0.
+var bracing := 0.
+var floor_weight := 0.
+var pulse_pending := false
+var plunge := false
 
 var old_sections := false
 var old_buffer := 0.0
@@ -109,6 +118,9 @@ func setup(skeleton: Skeleton3D, soles: Dictionary) -> void:
 
 func reset() -> void:
 	clear()
+	bracing = 0.
+	plunge = false
+	pulse_pending = false
 	remove_target()
 	serial = -1
 	strike = -1
@@ -172,8 +184,9 @@ func _sample(t: float, start: float) -> void:
 			elif strike == 2 and earlier >= -.036 and key[0] <= .081:
 				s = u
 			elif strike == 3:
-				if key[0] == 0.: s = u*u*(2.-u)
-				if earlier == 0.: s = 1.-(1.-u)*(1.-u)
+				# Carry momentum across the last two keys, with no pause at vertical.
+				if key[0] == -.067: s = u*u
+				if key[0] == 0.: s = u*(1.+.75*u*(1.-u))
 			pose = prev.lerp(key[1],s)
 			# Lead with the elbow. The point takes an extra beat to catch up.
 			var arm_s := s
@@ -182,7 +195,7 @@ func _sample(t: float, start: float) -> void:
 			elif strike == 0 and key[0] == CUTS[0][2][0]:
 				arm_s = u*(.78+.22*u)
 			elif strike == 3 and key[0] == 0.:
-				arm_s = smoothstep(0.,.82,u)
+				arm_s = 1.-pow(1.-u,1.52)
 			wrist = prev_wrist.slerp(key[2],arm_s)
 			return
 		earlier = key[0]
@@ -195,6 +208,9 @@ func animate(m, dt: float) -> Vector3:
 	var combo = m.actor.combo
 	var aerial: bool = combo.phase == &"air_attack"
 	var active: bool = aerial or combo.phase == &"attack"
+	plunge = aerial
+	floor_weight = 0.
+	pulse_pending = false
 	var moving: float = m.moving
 	# Raise the hand first, then let the point follow as the stride opens.
 	# On braking the hand drops back to the hip ahead of the blade.
@@ -252,16 +268,28 @@ func animate(m, dt: float) -> Vector3:
 			if not aerial and combo.native_enabled:
 				contact = float(combo.native_windows[strike].melee)/combo.playback_rate()
 			age = 0.
+			dive_time = 0.
 			spin = 0.
 			held_at = -1.
 			held_since = -1.
 			trail_gate = Vector2(contact,contact) + [Vector2(-.034,.084),Vector2(-.034,.083),
-				Vector2(-.052,.19),Vector2(-.046,.075)][strike]
+				Vector2(-.052,.19),Vector2(-.088,.032)][strike]
 			clear()
 		# Effect clock resets independently on equip. Use the same fractional
 		# physics tick as Mira's heading, even after a travel or skin change.
 		var behind: float = (1.-m.actor.render_presenter.render_alpha)/Engine.physics_ticks_per_second
 		var raw := maxf(0.,combo.time/combo.playback_rate()-behind)
+		if aerial and not combo.air_landing_started:
+			# The controller loops the airborne section on long drops. The arm
+			# holds its load instead of rewinding through the lift every loop.
+			dive_time += dt
+			var remaining := maxf(0.,float(m.jump_length)-float(m.hang_time))
+			var prepare := smoothstep(.16,.01,remaining) if not m.stepped_off else 0.
+			var apex := contact-lerpf(.156,.075,prepare)
+			raw = maxf(age,minf(dive_time*lerpf(1.,1.72,prepare),apex))
+		elif aerial:
+			# A last-moment tap uses a shorter lift, never a one-frame teleport.
+			raw = maxf(age,minf(raw,age+dt*maxf(1.,(contact-age)/maxf(contact-raw+dt,dt))))
 		# Sample the contact pose even if a slow render frame spans the whole cut.
 		# Only a confirmed overlap holds it. The input and movement clocks stay live.
 		var crossed := age < contact and raw >= contact
@@ -279,8 +307,6 @@ func animate(m, dt: float) -> Vector3:
 			age = contact
 		source_age = raw
 		var t := age-contact
-		if aerial and not combo.air_landing_started:
-			t = minf(t,-.069)
 		if last_audio != serial and t >= float([-.084,-.071,-.096,-.057][strike]):
 			last_audio = serial
 			# Use the native timed swing, reserving the generated cue for
@@ -306,8 +332,9 @@ func animate(m, dt: float) -> Vector3:
 		cutting = age >= trail_gate.x and age <= trail_gate.y
 		if aerial:
 			cutting = cutting and combo.air_landing_started
-			if combo.air_landing_started and (held_at >= 0. or t >= -.009) and t < .095 and not shock.visible:
-				ground_pulse(m.actor.global_position + m.actor.visual.global_basis.z.normalized()*1.28)
+			if combo.air_landing_started:
+				floor_weight = smoothstep(-.033,.0,t)*(1.-smoothstep(.044,.103,t))
+				pulse_pending = t >= 0. and not shock.visible and t < .115
 	carry_weight = moving*(1.-strength)*(1.-float(m.air))
 	# Brief smear on the cutting edge only. Keep the hilt pinned in the hand.
 	var stretch := 0.
@@ -316,7 +343,7 @@ func animate(m, dt: float) -> Vector3:
 		stretch = (.13 if strike == 0 else .29)*smoothstep(-.042,.006,offset)*(1.-smoothstep(.006,.068,offset))
 	edge_mesh.scale.z = 1.+stretch
 	var twist := deg_to_rad(pose.z)
-	var lean := pose.w*(.50 if strike==3 and active else .272)
+	var lean := pose.w*(.45 if aerial else .272)
 	# Lead with the supporting foot. Shift the pivot through contact while
 	# retaining the same orbit for the free leg and the same fixed toe.
 	turn_time = age+.052*smoothstep(0.,.153,age) if active and strike == 2 else -1.
@@ -352,6 +379,16 @@ func animate(m, dt: float) -> Vector3:
 	var grounded := (1.-moving)*(1.-float(m.air))
 	draw = move_toward(draw,float(active or guard_age>.44),dt*7.)
 	plant_weight = smoothstep(0.,.55,draw)*grounded
+	bracing = move_toward(bracing,float(aerial and combo.air_landing_started),dt*8.)
+	if aerial:
+		# Open into a staggered stance before landing. Keep the front boot
+		# loaded through the follow-through, then step back into guard.
+		var t := age-contact
+		var catch := smoothstep(-.136,-.022,t)*(1.-smoothstep(.199,.41,t))
+		bracing = catch
+		plant_weight = maxf(plant_weight,catch)
+		var sink := smoothstep(-.086,.027,t)*(1.-smoothstep(.061,.287,t))
+		return Vector3(.038*catch,-.039*catch-.109*sink,.115*sink-.021*load)
 	var shift := Vector3(.021*twist,-.061*pose.w-.031*draw,.044*pose.w)
 	shift += Vector3(side*(.05*brake-.041*load),-.042*load-.025*brake,.035*drive-.034*load)
 	if strike == 1: shift.y += .028*drive
@@ -372,7 +409,15 @@ func foot_target(id: int, left: bool) -> Transform3D:
 	var pitch := 0.
 	var yaw := 0.
 	var t := turn_time
-	if t >= 0. and left:
+	if bracing > 0.:
+		var slide := smoothstep(.0,1.,bracing)
+		yaw = (.12 if left else -.35)*slide
+		pos += Vector3(.058 if left else -.06,0.,.244 if left else -.156)*slide
+		if not left:
+			pitch = .37*slide
+			pos += left_toe-Basis(Vector3.RIGHT,pitch)*left_toe
+		if age > contact+.19: pos.y += .057*sin(PI*slide)
+	elif t >= 0. and left:
 		# Step in before rotating. Pin the front edge to one point on the
 		# ground as the heel lifts, then step back after the other foot lands.
 		var enter := smoothstep(.006,.121,t)
@@ -456,12 +501,22 @@ func place(dt: float) -> void:
 	var fist := grip * rig.get_bone_global_rest(hand).basis
 	rig.set_bone_pose_rotation(hand,(lower_basis.inverse()*fist).get_rotation_quaternion())
 	var socket := rig.get_bone_global_pose(hand)*Vector3(-.012,-.003,-.079)
+	if plunge:
+		# Resolve the curved tip from the actual grip after IK, including
+		# the rise of the point and the body compression on the landing.
+		var limit := asin(clampf((.047-socket.y)/Vector2(TIP,RISE).length(),-1.,0.))-atan2(RISE,TIP)
+		pitch = lerpf(maxf(deg_to_rad(pose.y),limit),limit,floor_weight)
+		blade = Basis(Vector3.UP,deg_to_rad(pose.x)-pivot_angle)*Basis(Vector3.RIGHT,-pitch)
 	steel.global_transform = rig.global_transform * Transform3D(blade,socket)
+	if pulse_pending:
+		var at := tip_position()
+		at.y = global_position.y
+		ground_pulse(at)
 	# Keep the arc at impact. Repeated identical samples during the hold
 	# would collapse the ribbon into a translucent dot at the guard.
-	if not (cutting and held_at >= 0. and age == held_at):
+	if not (cutting and held_at >= 0. and age == held_at and not pulse_pending):
 		sweep(dt,cutting,serial,strike)
 	if target and held_at < 0. and target.last_serial == serial and serial >= 0:
-		held_at = age
+		held_at = maxf(age,contact) if plunge else age
 		held_since = source_age
 
