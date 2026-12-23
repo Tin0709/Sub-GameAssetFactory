@@ -88,6 +88,7 @@ func bind_actor(body: CharacterBody3D) -> void:
 	sword.name = "MiraSword"
 	add_child(sword)
 	sword.setup(rig,soles)
+	sword.setup_impact(actor)
 	sword.hide()
 	jump_length = sqrt(8.0 * actor.jump_height / actor.gravity)
 	actor.physics_pose_ready.connect(_sample_heading)
@@ -97,6 +98,8 @@ func bind_actor(body: CharacterBody3D) -> void:
 func _sample_heading() -> void:
 	previous_heading = current_heading
 	current_heading = actor.visual.rotation.y
+	if sword.visible and actor.combo.phase == &"air_attack" and not actor.combo.air_landing_started:
+		sword.predict_floor(actor)
 
 func _reset_display() -> void:
 	reset_motion(actor.visual.rotation.y)

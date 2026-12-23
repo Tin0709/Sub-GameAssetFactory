@@ -200,6 +200,7 @@ func toggle_mira() -> void:
 		mira.scale = Vector3.ONE / player.visual.scale
 		player.visual.add_child(mira)
 		mira.bind_actor(player)
+		mira.sword.surface_at = encounter.surface
 		mira.hide()
 	if forager: forager.hide()
 	_set_mira_active(not mira.visible)

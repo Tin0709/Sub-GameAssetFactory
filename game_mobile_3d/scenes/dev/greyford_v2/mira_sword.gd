@@ -96,6 +96,19 @@ var bracing := 0.
 var floor_weight := 0.
 var pulse_pending := false
 var plunge := false
+var fall_time := INF
+
+func predict_floor(actor: CharacterBody3D) -> void:
+	# Physics tick only. A heavy attack doubles gravity even during ascent.
+	var p := actor.global_position
+	var ray := PhysicsRayQueryParameters3D.create(p+Vector3.UP*.08,p+Vector3.DOWN*6.,1,[actor.get_rid()])
+	var floor_hit := actor.get_world_3d().direct_space_state.intersect_ray(ray)
+	fall_time = INF
+	if floor_hit.is_empty(): return
+	var g := 2.*float(actor.gravity)
+	var v := actor.velocity.y
+	var height := maxf(0.,p.y-floor_hit.position.y)
+	fall_time = (v+sqrt(v*v+2.*g*height))/g
 
 var old_sections := false
 var old_buffer := 0.0
@@ -119,6 +132,7 @@ func setup(skeleton: Skeleton3D, soles: Dictionary) -> void:
 func reset() -> void:
 	clear()
 	bracing = 0.
+	fall_time = INF
 	plunge = false
 	pulse_pending = false
 	remove_target()
@@ -283,10 +297,9 @@ func animate(m, dt: float) -> Vector3:
 			# The controller loops the airborne section on long drops. The arm
 			# holds its load instead of rewinding through the lift every loop.
 			dive_time += dt
-			var remaining := maxf(0.,float(m.jump_length)-float(m.hang_time))
-			var prepare := smoothstep(.16,.01,remaining) if not m.stepped_off else 0.
-			var apex := contact-lerpf(.156,.075,prepare)
-			raw = maxf(age,minf(dive_time*lerpf(1.,1.72,prepare),apex))
+			var prepare := 1.-smoothstep(.0,.115,fall_time)
+			var apex := contact-lerpf(.156,.071,prepare)
+			raw = maxf(age,minf(dive_time*lerpf(1.,1.7,prepare),apex))
 		elif aerial:
 			# A last-moment tap uses a shorter lift, never a one-frame teleport.
 			raw = maxf(age,minf(raw,age+dt*maxf(1.,(contact-age)/maxf(contact-raw+dt,dt))))
@@ -379,7 +392,7 @@ func animate(m, dt: float) -> Vector3:
 	var grounded := (1.-moving)*(1.-float(m.air))
 	draw = move_toward(draw,float(active or guard_age>.44),dt*7.)
 	plant_weight = smoothstep(0.,.55,draw)*grounded
-	bracing = move_toward(bracing,float(aerial and combo.air_landing_started),dt*8.)
+	bracing = 0.
 	if aerial:
 		# Open into a staggered stance before landing. Keep the front boot
 		# loaded through the follow-through, then step back into guard.
@@ -509,14 +522,12 @@ func place(dt: float) -> void:
 		blade = Basis(Vector3.UP,deg_to_rad(pose.x)-pivot_angle)*Basis(Vector3.RIGHT,-pitch)
 	steel.global_transform = rig.global_transform * Transform3D(blade,socket)
 	if pulse_pending:
-		var at := tip_position()
-		at.y = global_position.y
-		ground_pulse(at)
+		ground_pulse(tip_position(),serial)
 	# Keep the arc at impact. Repeated identical samples during the hold
 	# would collapse the ribbon into a translucent dot at the guard.
 	if not (cutting and held_at >= 0. and age == held_at and not pulse_pending):
 		sweep(dt,cutting,serial,strike)
 	if target and held_at < 0. and target.last_serial == serial and serial >= 0:
-		held_at = maxf(age,contact) if plunge else age
+		held_at = age
 		held_since = source_age
 
