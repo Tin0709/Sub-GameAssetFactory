@@ -220,8 +220,8 @@ func _unhandled_input(event:InputEvent) -> void:
 			mira.sword.equip(player,not mira.sword.visible)
 			return
 		if _armed():
-			var click := event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and event.pressed
-			var key := event is InputEventKey and event.keycode == KEY_E and event.pressed and not event.echo
+			var click: bool = event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and event.pressed
+			var key: bool = event is InputEventKey and event.keycode == KEY_E and event.pressed and not event.echo
 			if click or key:
 				sword_mouse = sword_mouse or click
 				sword_key = sword_key or key
@@ -451,4 +451,5 @@ func light_interior(site:Dictionary,upstairs:bool) -> void:
 		light.light_color=Color("d8f3ff" if sterile else ("ffca92" if home else "ffe2ba"))
 		light.light_energy=(2.12 if home else (2.87 if size.y<6. else 3.51))*(.38 if site.kind=="CINEMA" else 1.)
 		light.visible=illuminated
+
 
