@@ -265,7 +265,8 @@ func animate(m, dt: float) -> Vector3:
 		_sample(t,-contact)
 		var relax := smoothstep(.52,.66,t) if strike == 2 else smoothstep(.31,.52,t) if aerial else 0.
 		pose = pose.lerp(carry,relax)
-		wrist = wrist.lerp(carry_hand,relax)
+		# Retract the hand before lifting the point out of the low guard.
+		wrist = wrist.lerp(carry_hand,smoothstep(.29,.432,t) if aerial else relax)
 		if strike < 2:
 			return_pose = pose
 			return_wrist = wrist
@@ -278,7 +279,7 @@ func animate(m, dt: float) -> Vector3:
 		cutting = age >= trail_gate.x and age <= trail_gate.y
 		if aerial:
 			cutting = cutting and combo.air_landing_started
-			if combo.air_landing_started and t >= -.009 and t < .095 and not shock.visible:
+			if combo.air_landing_started and (held_at >= 0. or t >= -.009) and t < .095 and not shock.visible:
 				ground_pulse(m.actor.global_position + m.actor.visual.global_basis.z.normalized()*1.28)
 	carry_weight = moving*(1.-strength)*(1.-float(m.air))
 	# Brief smear on the cutting edge only. Keep the hilt pinned in the hand.
@@ -308,7 +309,7 @@ func animate(m, dt: float) -> Vector3:
 	var bank := side*(.105*load-.116*drive-.14*brake)
 	pivot_angle = (twist*(.12+.08*strength)+side*.17*drive)*(1.-moving)
 	if turn_time >= 0.:
-		pivot_angle += (TAU*smoothstep(TURN_START,TURN_END,age)-spin)*(1.-moving)
+		pivot_angle += (TAU*smoothstep(TURN_START,TURN_END,turn_time)-spin)*(1.-moving)
 	m.rotation.y += spin+pivot_angle
 	var shoulders := twist-pivot_angle
 	m.add_turn(m.joints.Spine,lean*.60,bank*.58,shoulders*.55)
