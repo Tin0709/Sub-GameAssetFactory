@@ -45,6 +45,8 @@ var serial := -1
 var strike := -1
 var pose := Vector4.ZERO
 var wrist := Vector3.ZERO
+var carry_weight := 0.
+var pace := 0.
 var entry := Vector4.ZERO
 var entry_wrist := Vector3.ZERO
 var contact := 0.0
@@ -95,6 +97,8 @@ func reset() -> void:
 	turn_time = -1.
 	draw = 0.
 	wrist = Vector3.ZERO
+	carry_weight = 0.
+	pace = 0.
 	pose = Vector4.ZERO
 
 func equip(actor: CharacterBody3D, value: bool) -> void:
@@ -146,14 +150,23 @@ func animate(m, dt: float) -> Vector3:
 	var aerial: bool = combo.phase == &"air_attack"
 	var active: bool = aerial or combo.phase == &"attack"
 	var moving: float = m.moving
-	var beat := float(sin(TAU * m.phase))
-	var carry := Vector4(-36.,-13.,-8.,.0).lerp(Vector4(-34.,-2.+beat*7.,0.,0.),moving)
-	var carry_hand := Vector3(-.231,-.248,-.185).lerp(Vector3(-.207,-.182,.088+beat*.182),moving)
+	# Low outside guard at a walk. Bring the forearm up and forward at
+	# speed, with a little delayed lift from each footfall, not an arm pump.
+	pace = lerpf(pace,smoothstep(.0,1.,m.running)*moving,1.-exp(-dt*12.))
+	var stride := TAU*float(m.phase)
+	var carry := Vector4(-33.,-32.,-8.,.0).lerp(Vector4(-27.,-40.,-5.,0.),moving)
+	carry = carry.lerp(Vector4(-24.,-23.,-4.,0.),pace)
+	var carry_hand := Vector3(-.176,-.302,-.076).lerp(Vector3(-.169,-.312,.045),moving)
+	carry_hand = carry_hand.lerp(Vector3(-.174,-.224,.176),pace)
+	carry_hand.z += .019*sin(stride-.43)*moving
+	carry_hand.y += .009*sin(2.*stride-.78)*moving
+	carry.x += 1.4*sin(stride-.76)*moving
+	carry.y += (1.45+.48*pace)*sin(2.*stride-1.18)*moving
 	guard_age = 1. if active else move_toward(guard_age,0.,dt*.79)
 	var guard := smoothstep(0.,.65,guard_age) * (1.-moving*.65)
 	carry = carry.lerp(Vector4(-41,-12,-9,.22),guard)
 	carry_hand = carry_hand.lerp(Vector3(-.242,-.202,-.142),guard)
-	carry.y += 2.7*sin(m.hand_time*3.1) + m.air*23.
+	carry.y += 1.7*sin(m.hand_time*3.1)*(1.-moving) + m.air*30.
 	if not active:
 		strength = move_toward(strength,0.,dt*5.4)
 		var ease := 1.-exp(-dt*lerpf(34.,9.,strength))
@@ -197,6 +210,7 @@ func animate(m, dt: float) -> Vector3:
 			cutting = combo.air_landing_started and t > -.038 and t < .046
 			if combo.air_landing_started and t >= -.009 and t < .095 and not shock.visible:
 				ground_pulse(m.actor.global_position + m.actor.visual.global_basis.z.normalized()*1.28)
+	carry_weight = moving*(1.-strength)*(1.-float(m.air))
 	# Brief smear on the cutting edge only. Keep the hilt pinned in the hand.
 	var stretch := 0.
 	if active and strike < 2:
@@ -278,9 +292,16 @@ func place(dt: float) -> void:
 	var palm := rig.get_bone_global_pose(hand)
 	var a := elbow.origin - shoulder.origin
 	var b := palm.origin - elbow.origin
-	var d := clampf(wrist.length(),.092,a.length()+b.length()-.0003)
-	var axis := wrist.normalized().rotated(Vector3.UP,-pivot_angle)
-	var pole := Vector3(-.95,-.84,-.55).slide(axis).normalized()
+	var goal := wrist.rotated(Vector3.UP,-pivot_angle)
+	# Let the elbow absorb most of the shoulder swing. Follow enough of
+	# the vertical bounce for the grip to stay connected to the stride.
+	var sway := shoulder.origin-rig.get_bone_global_rest(upper).origin
+	sway.z -= .018+.045*pace
+	sway.y += .07
+	goal -= sway*Vector3(.48,.44,.76)*carry_weight
+	var d := clampf(goal.length(),.092,a.length()+b.length()-.0003)
+	var axis := goal.normalized()
+	var pole := Vector3(-.95,-.84,-.55).lerp(Vector3(-.54,-.79,-1.),carry_weight).slide(axis).normalized()
 	var k := (a.length_squared()-b.length_squared()+d*d)/(2.*d)
 	var bend := axis*k+pole*sqrt(maxf(.0,a.length_squared()-k*k))
 	var upper_basis := Basis(Quaternion(a.normalized(),bend.normalized()))*shoulder.basis

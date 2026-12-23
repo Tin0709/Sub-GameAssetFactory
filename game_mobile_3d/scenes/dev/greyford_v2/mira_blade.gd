@@ -33,7 +33,7 @@ func block(parent: Node3D, at: Vector3, size: Vector3, color: String) -> MeshIns
 	parent.add_child(part)
 	return part
 
-# Six facets across the section. Keep a dark spine and a broad bright bevel
+# Eight facets across the section. Keep a dark spine and a broad bright bevel
 # so the cutting edge stays legible on the small silhouette at gameplay zoom.
 func _blade() -> MeshInstance3D:
 	var mesh := SurfaceTool.new()
@@ -85,7 +85,7 @@ func _ready() -> void:
 	block(steel,Vector3(0,.083,.10),Vector3(.052,.046,.028),"ffce7d").rotation.x = .46
 	block(steel,Vector3(0,-.094,.062),Vector3(.036,.023,.080),"e5a14f").rotation.x = -.54
 	block(steel,Vector3(0,-.114,-.02),Vector3(.032,.022,.104),"e9ab5c")
-	block(steel,Vector3(0,-.066,-.091),Vector3(.034,.023,.110),"b66a37").rotation.x = .41
+	block(steel,Vector3(0,-.066,-.091),Vector3(.034,.023,.110),"b66a37").rotation.x = 1.16
 	block(steel,Vector3(0,.0,.12),Vector3(.065,.084,.044),"354454")
 	block(steel,Vector3(0,.0,.139),Vector3(.051,.08,.012),"eab268")
 	block(steel,Vector3(0,.0,.102),Vector3(.071,.036,.036),"6fddd0").rotation.x = PI*.25
