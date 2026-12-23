@@ -1,7 +1,8 @@
 extends Node3D
 ## Original one-handed sword, in metres. The palm is at zero, +Z is the point.
-const TIP := 1.21
-const EDGE_START := .17
+const TIP := .866
+const RISE := .092
+const EDGE_START := .133
 var edge_mesh := Node3D.new()
 var last_sample := {}
 const HISTORY := 0.14
@@ -32,32 +33,65 @@ func block(parent: Node3D, at: Vector3, size: Vector3, color: String) -> MeshIns
 	parent.add_child(part)
 	return part
 
+# Six facets across the section. Keep a dark spine and a broad bright bevel
+# so the cutting edge stays legible on the small silhouette at gameplay zoom.
+func _blade() -> MeshInstance3D:
+	var mesh := SurfaceTool.new()
+	mesh.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var finish := ["56687b","859bb0","c8deea","f7fbff","f7fbff","c8deea","859bb0","56687b"]
+	var previous: Array[Vector3] = []
+	# Distance from grip, centreline rise, blade width and half thickness.
+	for station in [[EDGE_START,0.,.073,.016],[.224,.0,.068,.015],
+			[.453,.004,.064,.013],[.611,.016,.068,.012],
+			[.731,.036,.072,.011],[.798,.058,.053,.008],[TIP,RISE,0.,0.]]:
+		var ring: Array[Vector3] = []
+		for uv: Vector2 in [Vector2(0,.5),Vector2(.92,.38),Vector2(1,.13),Vector2(.90,-.24),
+				Vector2(0,-.5),Vector2(-.90,-.24),Vector2(-1,.13),Vector2(-.92,.38)]:
+			ring.append(Vector3(uv.x*station[3],station[1]+uv.y*station[2],station[0]-EDGE_START))
+		if not previous.is_empty():
+			for i in 8:
+				var j := (i+1)%8
+				mesh.set_color(Color(finish[i]))
+				mesh.add_vertex(previous[i])
+				mesh.add_vertex(previous[j])
+				mesh.add_vertex(ring[j])
+				if station[0] < TIP:
+					mesh.add_vertex(previous[i])
+					mesh.add_vertex(ring[j])
+					mesh.add_vertex(ring[i])
+		previous = ring
+	mesh.generate_normals()
+	var blade := MeshInstance3D.new()
+	blade.mesh = mesh.commit()
+	var steel_finish := StandardMaterial3D.new()
+	steel_finish.vertex_color_use_as_albedo = true
+	steel_finish.vertex_color_is_srgb = true
+	steel_finish.roughness = .37
+	steel_finish.metallic = .23
+	blade.material_override = steel_finish
+	blade.set_layer_mask_value(2,true)
+	return blade
+
 func _ready() -> void:
 	steel.name = "Kestrel"
 	add_child(steel)
-	block(steel, Vector3.ZERO, Vector3(.054,.057,.30), "442934")
-	for i in 6:
-		block(steel, Vector3(0,0,-.109+i*.041), Vector3(.06,.062,.018), "905439")
-	block(steel, Vector3(0,0,-.151), Vector3(.087,.087,.052), "ce8041")
-	block(steel, Vector3(0,0,-.184), Vector3(.06,.061,.024), "5b393a")
-	# Brass knuckle bow and a stepped, upswept cutting edge.
-	block(steel,Vector3(0,0,.121),Vector3(.076,.215,.048),"aa6434")
-	block(steel,Vector3(0,0,.14),Vector3(.08,.213,.018),"ecb867")
-	block(steel,Vector3(0,-.108,-.01),Vector3(.045,.035,.224),"c77f3c")
-	for end in [-1.,1.]:
-		block(steel,Vector3(0,-.073,.123*end),Vector3(.052,.095,.037),"dd9e51")
-	block(steel,Vector3(0,0,.144),Vector3(.093,.096,.070),"593b32")
-	block(steel,Vector3(0,0,.144),Vector3(.102,.041,.041),"74dbd4").rotation.x=PI*.25
+	block(steel,Vector3(0,0,-.007),Vector3(.049,.052,.204),"382833")
+	for i in 5:
+		block(steel,Vector3(0,0,-.078+i*.034),Vector3(.053,.055,.022),"80412e").rotation.x = .16
+	block(steel,Vector3(0,0,-.112),Vector3(.067,.074,.036),"b56a35")
+	block(steel,Vector3(0,0,-.135),Vector3(.056,.057,.018),"f2bf72")
+	# A short turned quillon and a brass bow around the knuckles.
+	block(steel,Vector3(0,0,.091),Vector3(.063,.165,.034),"bc7135")
+	block(steel,Vector3(0,.083,.10),Vector3(.052,.046,.028),"ffce7d").rotation.x = .46
+	block(steel,Vector3(0,-.094,.062),Vector3(.036,.023,.080),"e5a14f").rotation.x = -.54
+	block(steel,Vector3(0,-.114,-.02),Vector3(.032,.022,.104),"e9ab5c")
+	block(steel,Vector3(0,-.066,-.091),Vector3(.034,.023,.110),"b66a37").rotation.x = .41
+	block(steel,Vector3(0,.0,.12),Vector3(.065,.084,.044),"354454")
+	block(steel,Vector3(0,.0,.139),Vector3(.051,.08,.012),"eab268")
+	block(steel,Vector3(0,.0,.102),Vector3(.071,.036,.036),"6fddd0").rotation.x = PI*.25
 	steel.add_child(edge_mesh)
 	edge_mesh.position.z = EDGE_START
-	for step in [[EDGE_START,.64,.0,.096],[.64,.85,.013,.099],[.85,.97,.039,.098],[.97,1.07,.071,.094],[1.07,1.145,.115,.081],[1.145,TIP,.159,.047]]:
-		var z: float = (step[0]+step[1])*.5-EDGE_START
-		var length: float = step[1]-step[0]
-		var y: float = step[2]
-		var width: float = step[3]
-		block(edge_mesh,Vector3(0,y,z),Vector3(.032,width,length),"384555")
-		block(edge_mesh,Vector3(0,y-width*.16,z),Vector3(.036,width*.50,length),"93a9be")
-		block(edge_mesh,Vector3(0,y-width*.425,z),Vector3(.037,width*.19,length),"f2f9ff")
+	edge_mesh.add_child(_blade())
 	ribbon.mesh = trail
 	add_child(ribbon)
 	ribbon.top_level = true
@@ -130,7 +164,7 @@ func toggle_target(actor: CharacterBody3D) -> void:
 	target.global_rotation.y = actor.visual.global_rotation.y + PI
 
 func tip_position() -> Vector3:
-	return edge_mesh.to_global(Vector3(0,.159,TIP-EDGE_START))
+	return edge_mesh.to_global(Vector3(0,RISE,TIP-EDGE_START))
 
 func sweep(dt: float, cutting: bool, serial: int, strike: int) -> void:
 	elapsed += dt
@@ -172,7 +206,7 @@ func sweep(dt: float, cutting: bool, serial: int, strike: int) -> void:
 				streak.z = center.z+radial.y*distance
 			history.append({"at":lerpf(prev.at,elapsed,u),"origin":streak-axis*length,"axis":axis,"radius":length})
 			if target and target.last_serial != serial:
-				target.check_hit(pivot+axis*.19,tip,serial,strike)
+				target.check_hit(pivot+axis*EDGE_START,tip,serial,strike)
 	trail.clear_surfaces()
 	if history.size()<2: return
 	# A cool, narrow crescent with a tapered tail. Keep the distance to
