@@ -3,30 +3,36 @@ extends "res://scenes/dev/greyford_v2/mira_blade.gd"
 ## contact event, in seconds. Angles in degrees, wrist relative to the shoulder.
 # time / blade yaw, elevation, chest yaw, load / wrist target (right = -X)
 const CUTS := [
-	[ # Forehand, high on the right to low on the left
-		[-.055,Vector4(-114,35,-46,.55),Vector3(-.34,.03,.13)],
-		[.0,Vector4(-4,4,17,1),Vector3(.066,-.05,.4)],
-		[.070,Vector4(92,-26,55,.57),Vector3(.29,-.18,.24)],
-		[.18,Vector4(79,-24,39,.32),Vector3(.23,-.21,.27)]],
-	[ # Backhand undercut
-		[-.073,Vector4(114,-34,56,.84),Vector3(.28,-.18,.22)],
-		[.0,Vector4(6,-2,15,1),Vector3(.07,-.12,.39)],
-		[.079,Vector4(-92,32,-33,.37),Vector3(-.34,.02,.20)],
-		[.132,Vector4(-106,42,-42,.25),Vector3(-.34,.07,.11)]],
-	[ # A high windup into a long diagonal cleave
-		[-.091,Vector4(-121,71,-41,.21),Vector3(-.22,.29,.12)],
-		[-.051,Vector4(-51,69,-24,.49),Vector3(-.18,.27,.23)],
-		[.0,Vector4(1,2,23,1.24),Vector3(.05,-.012,.404)],
-		[.081,Vector4(52,-46,47,1.22),Vector3(.225,-.161,.243)],
-		[.19,Vector4(60,-39,42,.94),Vector3(.204,-.195,.22)],
-		[.37,Vector4(25,-26,18,.51),Vector3(.046,-.177,.317)],
-		[.53,Vector4(-31,14,-7,.12),Vector3(-.172,-.116,.271)]],
-	[ # Descending strike, held overhead until the landing signal
-		[-.09,Vector4(-126,69,-27,.1),Vector3(-.26,.25,.12)],
-		[.0,Vector4(-3,-6,21,1.19),Vector3(.048,-.02,.398)],
-		[.075,Vector4(33,-48,41,1.14),Vector3(.13,-.17,.27)],
-		[.226,Vector4(48,-42,32,.79),Vector3(.156,-.20,.239)],
-		[.39,Vector4(-10,9,0,.27),Vector3(-.08,-.15,.29)]]
+	[ # Outside draw, cross-body cut, open the trailing shoulder.
+		[-.042,Vector4(-134,6,-24,.21),Vector3(-.34,.068,-.16)],
+		[.001,Vector4(-96,-7,-10,.36),Vector3(-.38,.092,.08)],
+		[.029,Vector4(-2,-12,46,1.12),Vector3(.043,-.04,.39)],
+		[.074,Vector4(95,2,108,.78),Vector3(.367,.018,.112)],
+		[.161,Vector4(111,5,105,.43),Vector3(.338,.0,.085)],
+		[.29,Vector4(97,5,89,.34),Vector3(.31,.0,.125)]],
+	[ # Return from the left, lift across the chest into the high guard.
+		[-.054,Vector4(122,11,112,.32),Vector3(.32,.03,.04)],
+		[.001,Vector4(73,7,76,.66),Vector3(.29,.015,.24)],
+		[.029,Vector4(0,4,14,.82),Vector3(.085,.074,.38)],
+		[.083,Vector4(-119,16,-42,.29),Vector3(-.35,.092,-.124)],
+		[.137,Vector4(-146,18,-46,.17),Vector3(-.29,.123,-.219)]],
+	[ # Wind back, pivot through one complete turn, then brake across the body.
+		[-.069,Vector4(-151,21,-43,.25),Vector3(-.273,.13,-.241)],
+		[.018,Vector4(-105,-1,-23,.70),Vector3(-.384,.042,-.088)],
+		[.072,Vector4(-79,-11,7,.98),Vector3(-.369,-.035,.121)],
+		[.146,Vector4(-76,1,10,.61),Vector3(-.375,.028,.126)],
+		[.224,Vector4(-77,10,0,.20),Vector3(-.369,.068,.121)],
+		[.30,Vector4(-48,4,26,.46),Vector3(-.26,.01,.285)],
+		[.384,Vector4(66,-17,82,1.04),Vector3(.308,-.122,.184)],
+		[.49,Vector4(68,-34,69,.70),Vector3(.213,-.167,.194)],
+		[.63,Vector4(-29,-14,1,.08),Vector3(-.191,-.254,-.128)]],
+	[ # Diving cut. Keep the sword lifted until a real floor contact.
+		[-.093,Vector4(-139,31,-42,.11),Vector3(-.295,.199,-.189)],
+		[-.054,Vector4(-116,56,-30,.23),Vector3(-.273,.249,.09)],
+		[.0,Vector4(-1,-22,32,1.15),Vector3(.048,-.043,.382)],
+		[.063,Vector4(6,-41,48,1.32),Vector3(.131,-.14,.32)],
+		[.215,Vector4(9,-40,47,1.27),Vector3(.142,-.16,.309)],
+		[.386,Vector4(22,-24,24,.27),Vector3(.017,-.171,.277)]]
 ]
 
 var rig: Skeleton3D
