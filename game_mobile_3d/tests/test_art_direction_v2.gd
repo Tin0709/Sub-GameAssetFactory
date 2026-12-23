@@ -52,7 +52,7 @@ func run() -> void:
 	await key(KEY_H)
 	for i in 3:
 		await key(KEY_1+i)
-		await frames(26)
+		await frames(68 if review else 26)
 		check(p.is_on_floor() and p.position.distance_to(lab.POINTS[i])<.3,"Spawn "+str(i))
 		await shot(["oak","home","garage"][i])
 		var roof=lab.district.roof if i==0 else lab.district.rooms[2 if i==1 else 0].roof
@@ -77,6 +77,7 @@ func run() -> void:
 	await key(KEY_G)
 	await frames(18)
 	check(not lab.practicals[0].visible and lab.fog_mode==1,"Lights and fog")
+	await shot("mist")
 	await key(KEY_R)
 	check(lab.stage==0 and lab.illuminated==false,"Preserve switches")
 	await key(KEY_L)

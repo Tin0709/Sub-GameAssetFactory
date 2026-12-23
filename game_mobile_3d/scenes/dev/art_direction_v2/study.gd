@@ -12,7 +12,7 @@ var stage:=0
 var entry:=Vector3.ZERO
 var sheltered:=0.
 var status_text: Label
-var portrait:=OmniLight3D.new()
+var portrait:OmniLight3D
 
 func _ready() -> void:
 	district=Block.new()
@@ -20,8 +20,9 @@ func _ready() -> void:
 	DisplayServer.window_set_title("Art Direction Lab V2    /    Greyford")
 	if jade:
 		# A camera-facing bounce for the actor only. Leave the street in shadow.
+		portrait=OmniLight3D.new()
 		portrait.light_cull_mask=2
-		portrait.light_energy=3.25
+		portrait.light_energy=1.46
 		portrait.light_color=Color("ffddb4")
 		portrait.omni_attenuation=1.
 		portrait.omni_range=4.8
@@ -52,8 +53,8 @@ func lighting() -> void:
 	mist.shader=Air
 	mist.set_shader_parameter("lights",PackedVector3Array(SOURCES))
 	mist.set_shader_parameter("lamp_power",1.)
-	lamp(Vector3(3.,2.53,5.78),Color("ff922e"),5.6,5.9)
-	lamp(Vector3(2.87,1.76,7.36),Color("ffa039"),3.62,4.6)
+	lamp(Vector3(3.,2.41,6.14),Color("ff922e"),5.6,5.9)
+	lamp(Vector3(2.87,1.76,7.64),Color("ffa039"),3.84,4.9)
 	lamp(SOURCES[1]-Vector3.UP*.25,Color("ffb566"),7.,7.3)
 	lamp(SOURCES[2],Color("ffba68"),4.,5.)
 	lamp(Vector3(-4.6,2.24,-18.72),Color("ffb459"),4.2,5.7)
@@ -146,7 +147,7 @@ func _process(dt: float) -> void:
 	if player.position.distance_to(entry)>.53:overview=move_toward(overview,0.,dt*1.1)
 	var p: Vector3=presentation.player_position()
 	portrait.position=p+Vector3.UP*2.15+Vector3(.37,0.,1.68).rotated(Vector3.UP,heading)
-	portrait.light_energy=3.25 if illuminated else 1.85
+	portrait.light_energy=1.46 if illuminated else .95
 	camera.size=lerpf(camera.size,zoom,1.-exp(-14.*dt))
 	pivot=pivot.lerp(focus(p),1.-exp(-11.*dt))
 	aim()

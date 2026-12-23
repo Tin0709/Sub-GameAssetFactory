@@ -40,8 +40,8 @@ void fragment(){
 	}
 	ao=min(.61,ao*.145);
 	float d=length(p.xz-focus.xz);
-	float foot=(1.-smoothstep(.22,.64,d))*(1.-smoothstep(.04,.19,abs(p.y-focus.y)));
-	ao=max(ao,.59*foot);
+	float foot=(1.-smoothstep(.29,.69,d))*(1.-smoothstep(.04,.19,abs(p.y-focus.y)));
+	ao=max(ao,.68*foot);
 	float air=smoothstep(6.,24.,max(-dot(p-focus,ray),d*.78));
 	float cloudiness=0.;
 	for(int i=0;i<3;i++){
