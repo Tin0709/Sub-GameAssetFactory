@@ -19,23 +19,23 @@ const CUTS := [
 		[.19,Vector4(-157,32,-44,.34),Vector3(-.209,.025,-.284)]],
 	[ # Wind back, pivot through one complete turn, then brake across the body.
 		[-.090,Vector4(-165,32,-58,.80),Vector3(-.208,.018,-.28)],
-		[-.036,Vector4(-121,19,-28,.93),Vector3(-.348,-.071,-.096)],
-		[.0,Vector4(-71,15,4,1.11),Vector3(-.351,-.115,.127)],
-		[.081,Vector4(-65,6,19,1.03),Vector3(-.349,-.126,.13)],
-		[.185,Vector4(-81,-10,29,.78),Vector3(-.29,-.165,.147)],
+		[-.036,Vector4(-121,22,-28,.93),Vector3(-.359,-.10,-.041)],
+		[.0,Vector4(-71,15,4,1.11),Vector3(-.312,-.138,.196)],
+		[.081,Vector4(-65,6,19,1.03),Vector3(-.285,-.172,.219)],
+		[.185,Vector4(-81,-10,29,.78),Vector3(-.233,-.175,.237)],
 		# Brake below the ribs, outside the target. Don't draw a second cut.
-		[.273,Vector4(-57,-37,42,1.13),Vector3(-.20,-.229,.186)],
-		[.387,Vector4(-46,-32,32,.87),Vector3(-.186,-.243,.137)],
-		[.524,Vector4(-55,-12,6,.39),Vector3(-.165,-.232,.089)],
+		[.273,Vector4(-57,-37,42,1.13),Vector3(-.118,-.202,.261)],
+		[.387,Vector4(-46,-32,32,.87),Vector3(-.058,-.244,.216)],
+		[.524,Vector4(-55,-12,6,.39),Vector3(-.06,-.269,.142)],
 		[.65,Vector4(-31,4,-9,.22),Vector3(-.145,-.273,.04)]],
 	[ # Diving cut. Keep the sword lifted until a real floor contact.
-		[-.093,Vector4(-139,65,-42,.11),Vector3(-.295,.045,-.189)],
+		[-.145,Vector4(-139,65,-42,.11),Vector3(-.295,.045,-.189)],
 		[-.054,Vector4(-89,76,-28,.14),Vector3(-.279,.127,.195)],
 		[.0,Vector4(-1,-10,32,1.02),Vector3(.048,.061,.368)],
 		[.065,Vector4(14,-47,53,1.36),Vector3(.131,-.14,.32)],
 		[.165,Vector4(3,-51,42,1.14),Vector3(.043,-.19,.247)],
-		[.30,Vector4(-39,-38,14,.61),Vector3(-.118,-.232,.158)],
-		[.413,Vector4(-43,-24,4,.35),Vector3(-.16,-.212,.127)]]
+		[.30,Vector4(-43,-38,14,.61),Vector3(-.044,-.197,.208)],
+		[.413,Vector4(-60,-23,4,.35),Vector3(-.058,-.22,.169)]]
 ]
 
 var rig: Skeleton3D
@@ -171,6 +171,8 @@ func _sample(t: float, start: float) -> void:
 				arm_s = u*u*(1.65-.65*u)
 			elif strike == 0 and key[0] == CUTS[0][2][0]:
 				arm_s = u*(.78+.22*u)
+			elif strike == 3 and key[0] == 0.:
+				arm_s = smoothstep(0.,.82,u)
 			wrist = prev_wrist.slerp(key[2],arm_s)
 			return
 		earlier = key[0]
@@ -256,7 +258,7 @@ func animate(m, dt: float) -> Vector3:
 		source_age = raw
 		var t := age-contact
 		if aerial and not combo.air_landing_started:
-			t = minf(t,-.09)
+			t = minf(t,-.074)
 		if last_audio != serial and t >= float([-.084,-.071,-.096,-.057][strike]):
 			last_audio = serial
 			sound.swing(strike)
