@@ -174,45 +174,128 @@ func add_turn(id: int, pitch: float, roll: float, twist: float) -> void:
 	var q := Quaternion.from_euler(Vector3(pitch, roll, twist))
 	rig.set_bone_pose_rotation(id, rig.get_bone_pose_rotation(id) * q)
 
+# A brief dip in the pelvis under load. Re-solve both knees to the original
+# ankle transforms, so the weight shift doesn't push a planted boot underground.
+func absorb(depth: float) -> void:
+	if depth < 0.0001: return
+	var hips := rig.get_bone_pose_position(joints.Hips)
+	hips.z -= depth
+	rig.set_bone_pose_position(joints.Hips, hips)
+	for chain in leg_chains:
+		var thigh := rig.get_bone_global_pose(chain[0])
+		var knee := rig.get_bone_global_pose(chain[1])
+		var boot := rig.get_bone_global_pose(chain[2])
+		var upper := knee.origin - thigh.origin
+		var lower := boot.origin - knee.origin
+		var reach := boot.origin + Vector3.UP * depth - thigh.origin
+		var distance := clampf(reach.length(), 0.08, upper.length() + lower.length() - 0.00005)
+		var line := reach.normalized()
+		var axis := (upper - line * line.dot(upper)).normalized()
+		var along := (distance * distance + upper.length_squared() - lower.length_squared()) / (2.0 * distance)
+		var bent := line * along + axis * sqrt(maxf(0.0, upper.length_squared() - along * along))
+		var a := Basis(Quaternion(upper.normalized(), bent.normalized())) * thigh.basis
+		var b := Basis(Quaternion(lower.normalized(), (line * distance - bent).normalized())) * knee.basis
+		var pelvis := rig.get_bone_global_pose(joints.Hips).basis
+		rig.set_bone_pose_rotation(chain[0], (pelvis.inverse() * a).get_rotation_quaternion())
+		rig.set_bone_pose_rotation(chain[1], (a.inverse() * b).get_rotation_quaternion())
+		rig.set_bone_pose_rotation(chain[2], (b.inverse() * boot.basis).get_rotation_quaternion())
+
 func advance(delta: float, speed: float, yaw: float, jumping: bool) -> void:
 	var dt := clampf(delta, 0.0001, 0.08)
-	var yaw_rate := clampf(angle_difference(last_yaw, yaw) / dt, -7.0, 7.0)
+	var yaw_rate := clampf(angle_difference(last_yaw, yaw) / dt, -12.0, 12.0)
 	last_yaw = yaw
-	bank = lerpf(bank, yaw_rate * minf(speed / 5.0, 1.0), 1.0 - exp(-14.0 * dt))
-	thrust = clampf(thrust * exp(-9.0 * dt) + (speed - last_speed) * 0.020, -0.10, 0.105)
-	last_speed = speed
-	if airborne and not jumping: landing = 1.0
+	var turning := yaw_rate * smoothstep(0.25, 5.2, speed)
+	bank = lerpf(bank, clampf(turning, -6.0, 6.0), 1.0 - exp(-12.0 * dt))
+	look = lerpf(look, turning, 1.0 - exp(-25.0 * dt))
+	turn_load = lerpf(turn_load, smoothstep(2.0, 10.0, absf(turning)), 1.0 - exp(-16.0 * dt))
+	var starting := speed > 0.15 and last_speed <= 0.15
+	if starting and not jumping:
+		# Start on push-off, with the knee already travelling toward its first plant.
+		if moving < 0.1: phase = 0.255 if phase < 0.5 else 0.755
+	if speed > last_speed + 0.1 and not jumping:
+		launch = minf(1.0, launch + (speed - last_speed) / 7.0)
+	launch *= exp(-6.0 * dt)
+	thrust = lerpf(thrust, launch * 0.212, 1.0 - exp(-22.0 * dt))
+	if jumping and not airborne:
+		hang_time = 0.0
+		jump_entry = smoothstep(0.45, 4.8, speed)
+		jump_clip = actions.get("LeapL" if phase >= 0.5 else "LeapR")
+		landing = 0.0
+	if airborne and not jumping:
+		landing = 1.0
+		impact = 1.0 if hang_time > 0.18 else clampf(hang_time * 5.0, 0.08, 1.0)
+		phase = 0.0 if jump_clip == actions.get("LeapL") else 0.5
 	airborne = jumping
-	landing = move_toward(landing, 0.0, dt * 5.0)
-	air = move_toward(air, float(jumping), dt * 7.5)
+	if jumping: hang_time += dt
+	landing = move_toward(landing, 0.0, dt / 0.235)
+	air = move_toward(air, float(jumping), dt * (10.0 if jumping else 14.0))
+	var leap_t := clampf(hang_time / jump_length, 0.0, 1.0)
+	if last_speed > 3.6 and speed < 0.15 and not jumping and air < 0.1:
+		stop_clip = actions.get("BrakeL" if phase > 0.72 or phase < 0.22 else "BrakeR")
+		stop_age = 0.0
+	last_speed = speed
+	if stop_clip:
+		stop_age += dt
+		var stopping := speed < 0.15 and not jumping and stop_age < stop_clip.anim.length
+		stop_weight = move_toward(stop_weight, float(stopping), dt * (9.0 if stopping else 12.0))
+		if not stopping and stop_weight == 0.0: stop_clip = null
+	var brake := smoothstep(0.0, 1.0, stop_weight)
+	var stop_t := minf(stop_age, stop_clip.anim.length) if stop_clip else 0.0
 	clock = fmod(clock + dt, idle.anim.length)
-	moving = move_toward(moving, maxf(air, smoothstep(0.06, 1.48, speed)), dt * (8.5 if speed > 0.1 else 6.5))
-	# Ease out of the last stride without inserting a walk pose during a stop.
+	hand_time = fmod(hand_time + dt, TAU * 10.0)
+	moving = move_toward(moving, smoothstep(0.06, 1.48, speed), dt * (8.0 if speed > 0.1 else 4.8))
 	if speed > 0.12:
-		running = move_toward(running, smoothstep(2.2, 5.7, speed), dt * 6.8)
-	elif moving == 0.0:
-		running = 0.0
+		running = move_toward(running, smoothstep(2.2, 5.7, speed), dt * 7.8)
+	elif moving == 0.0: running = 0.0
 	var pace := smoothstep(0.0, 1.0, running)
 	var weight := smoothstep(0.0, 1.0, moving)
-	var hz := clampf(speed / lerpf(WALK_DISTANCE, RUN_DISTANCE, pace), 0.85, 2.35)
-	phase = fmod(phase + dt * hz * (1.0 - air * 0.84) * (1.0 if speed > 0.1 else moving), 1.0)
+	var stride := lerpf(walk.anim.length * 2.0, run.anim.length * 7.0, pace)
+	# Keep time by metres travelled. Slow a released stride as the brake takes over.
+	var hz := clampf(speed / stride, 0.0, 2.28)
+	if speed < 0.12: hz = moving * 0.64
+	if not jumping: phase = fmod(phase + dt * hz, 1.0)
 	var tw := phase * walk.anim.length
 	var tr := phase * run.anim.length
+	var leap := smoothstep(0.0, 1.0, air)
+	var jump_t := leap_t * jump_clip.anim.length if jump_clip else 0.0
+	var opposite: Clip = actions.get("LeapR") if jump_clip == actions.get("LeapL") else actions.get("LeapL")
+	var still_jump := (1.0 - jump_entry) * 0.46
 	for i in walk.rotations:
 		var q := walk.turn(i, tw).slerp(run.turn(i, tr), pace)
-		rig.set_bone_pose_rotation(i, idle.turn(i, clock).slerp(q, weight))
-	for i in [joints.Hips, joints.Bag]:
+		q = idle.turn(i, clock).slerp(q, weight)
+		if stop_clip: q = q.slerp(stop_clip.turn(i, stop_t), brake)
+		if jump_clip and leap > 0.0:
+			var flying := jump_clip.turn(i, jump_t)
+			if opposite and still_jump > 0.0: flying = flying.slerp(opposite.turn(i, jump_t), still_jump)
+			q = q.slerp(flying, leap)
+		rig.set_bone_pose_rotation(i, q)
+	for i in positions:
 		var rest := rig.get_bone_rest(i).origin
 		var gait := walk.offset(i, tw, rest).lerp(run.offset(i, tr, rest), pace)
-		rig.set_bone_pose_position(i, idle.offset(i, clock, rest).lerp(gait, weight))
+		var pos := idle.offset(i, clock, rest).lerp(gait, weight)
+		if stop_clip: pos = pos.lerp(stop_clip.offset(i, stop_t, rest), brake)
+		if jump_clip and leap > 0.0:
+			var jump_pos := jump_clip.offset(i, jump_t, rest)
+			if opposite and still_jump > 0.0: jump_pos = jump_pos.lerp(opposite.offset(i, jump_t, rest), still_jump)
+			pos = pos.lerp(jump_pos, leap)
+		rig.set_bone_pose_position(i, pos)
 	if idle.blink >= 0:
 		rig.set_bone_pose_scale(joints.Blink, idle.anim.scale_track_interpolate(idle.blink, clock))
-	var settle := sin(PI * landing) * landing
-	add_turn(joints.Spine, thrust + 0.12 * settle + air * 0.085, bank * 0.021, bank * 0.012)
-	add_turn(joints.Head, -thrust * 0.65 - 0.068 * settle, -bank * 0.01, bank * 0.019)
-	add_turn(joints.Bag, -thrust * 0.57 + 0.10 * settle, -bank * 0.009, -bank * 0.017)
-	add_turn(joints.Tips, -thrust * 0.63, -bank * 0.015, 0.0)
-	# Correct only penetration on the actor plane. Preserve the flight phase.
+	var settle := sin(PI * landing) * landing * 1.72 * impact
+	var drive := thrust + 0.169 * settle + 0.066 * turn_load
+	var exertion := pace * weight * (1.0 - leap) * (1.0 - brake)
+	# A fast glance into the bend, followed by shoulders, then the pack.
+	add_turn(joints.Spine, drive, bank * 0.031, bank * 0.009)
+	add_turn(joints.Chest, 0.016 * sin(hand_time * 4.4) * exertion, bank * 0.012, look * 0.013)
+	add_turn(joints.Head, -drive * 0.79, -bank * 0.025, 0.027 * look - 0.023 * bank)
+	add_turn(joints.Bag, -thrust * 0.64 + 0.13 * settle, -bank * 0.018, -bank * 0.033)
+	add_turn(joints.Tips, -thrust * 0.73 + 0.12 * settle, -bank * 0.023, -look * 0.012)
+	for j in 2:
+		var side := 1.0 if j == 0 else -1.0
+		var follow := sin(hand_time * 3.3 + side * 0.74) * exertion
+		add_turn(positions[2 + j], 0.046 * follow - 0.11 * settle, -side * 0.137 * (turn_load + settle), bank * 0.017)
+	absorb(0.084 * settle + (0.048 * turn_load + 0.032 * launch) * (1.0 - leap))
+	# Preserve authored flight, only lift penetrations.
 	var floor_error := 0.0
 	for id in soles:
 		var foot := rig.get_bone_global_pose(id)
@@ -220,10 +303,7 @@ func advance(delta: float, speed: float, yaw: float, jumping: bool) -> void:
 			floor_error = minf(floor_error, (foot * v).y)
 	if floor_error < 0.0:
 		var hips := rig.get_bone_pose_position(joints.Hips)
-		hips.z -= floor_error * (1.0 - air)
+		hips.z -= floor_error
 		rig.set_bone_pose_position(joints.Hips, hips)
-	if air > 0.0:
-		for side in ["L", "R"]:
-			add_turn(rig.find_bone("Thigh." + side), -0.31 * air, 0.0, 0.0)
-			add_turn(rig.find_bone("Shin." + side), 0.58 * air, 0.0, 0.0)
-			add_turn(rig.find_bone("Upper." + side), 0.34 * air, (0.44 if side == "R" else -0.44) * air, 0.0)
+
+
