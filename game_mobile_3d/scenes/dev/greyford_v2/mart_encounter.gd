@@ -5,7 +5,7 @@ const Infected := preload("res://scenes/dev/greyford_v2/infected.gd")
 const Audio := preload("res://scripts/mechanic_lab_combat_audio.gd")
 const Mix := preload("res://scripts/mechanic_lab_audio_mix.gd")
 const Bundle := preload("res://scenes/dev/actions_stuff_research/overworld_fidelity_v001/private_bundle.gd")
-var mix := Mix.new()
+var mix: Mix
 var movement: Mix.MovementAudio
 var slam_serial := -1
 var slam_frame := -1
@@ -14,11 +14,11 @@ var debris_frame := -1
 const Sparks := preload("res://scripts/mechanic_lab_contact_sparks.gd")
 const STARTS := [Vector3(13.35,.04,6.3),Vector3(21.42,.04,4.78),Vector3(17.93,.04,11.54)]
 var host
-var fx := Node3D.new()
-var audio := Audio.new()
+var fx: Node3D
+var audio: Audio
 var sparks: Sparks
-var pulse := OmniLight3D.new()
-var vitals := Label.new()
+var pulse: OmniLight3D
+var vitals: Label
 var hp := 100
 var enabled := true
 var hunting := false
@@ -26,7 +26,7 @@ var hurt := 0.
 var hurt_amount := 0
 var red := ShaderMaterial.new()
 var red_meshes := {}
-var red_numbers := Node3D.new()
+var red_numbers: Node3D
 var kills := 0
 var _flash_serial := -1
 var _contact_clock := -1.
@@ -44,6 +44,12 @@ func setup(lab) -> void:
 	if not _visual or _ragdoll_layout.is_empty():
 		push_warning("Greyford needs the local MechanicLab combat library.")
 		return
+	fx = Node3D.new()
+	audio = Audio.new()
+	mix = Mix.new()
+	pulse = OmniLight3D.new()
+	vitals = Label.new()
+	red_numbers = Node3D.new()
 	host.add_child(fx)
 	health_bars = HealthBars.new()
 	health_bars.crowd_anchor = _attacker
@@ -140,11 +146,23 @@ func _sole(point: Vector3) -> Dictionary:
 func _swing(index: int,clip: String,serial: int,at: float) -> void:
 	if clip != "AirAttack": host.player.reference_audio.trigger_attack(index,clip,serial,at)
 
-func restart() -> void:
-	if not is_instance_valid(health_bars): return
+func stop_audio() -> void:
+	if not is_instance_valid(audio): return
 	audio.reset()
+	if movement: movement.reset_contacts()
 	slam_serial = -1
 	debris_frame = -1
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_WM_CLOSE_REQUEST: stop_audio()
+
+func restart() -> void:
+	if not is_instance_valid(health_bars): return
+	stop_audio()
+	pulse.light_energy = 0.
+	# Flush both pending and already displayed damage digits on a new take.
+	damage_numbers.present(0.)
+	damage_numbers.present(10.)
 	for mob in get_children():
 		remove_child(mob)
 		mob.queue_free()

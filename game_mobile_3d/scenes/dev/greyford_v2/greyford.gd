@@ -25,7 +25,8 @@ var room_lamps:Array[OmniLight3D]=[]
 var lit_site:Node3D
 var lit_upper:=false
 var follow_floor := 0.
-var encounter := preload("res://scenes/dev/greyford_v2/mart_encounter.gd").new()
+const Encounter := preload("res://scenes/dev/greyford_v2/mart_encounter.gd")
+var encounter: Encounter
 const Field := preload("res://scripts/world_map_ambient_recipe.gd")
 var fill_sky: Sky
 
@@ -88,6 +89,7 @@ func _ready() -> void:
 	add_child(ground)
 	$Greyford/Solids/Terrain.reparent(ground)
 	$Ground/Terrain.name = "Collision"
+	encounter = Encounter.new()
 	add_child(encounter)
 	encounter.setup(self)
 	travel(0)
@@ -128,6 +130,7 @@ func travel(k:int) -> void:
 	entry=Vector3(point[1],.096,point[2])
 	follow_floor=entry.y
 	player._reset_map_actor_at(entry,.15)
+	if mira and mira.sword.visible: mira.sword.reset()
 	encounter.restart()
 	manual=false
 	inside=false
