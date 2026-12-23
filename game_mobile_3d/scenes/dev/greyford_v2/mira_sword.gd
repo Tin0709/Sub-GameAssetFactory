@@ -172,12 +172,12 @@ func animate(m, dt: float) -> Vector3:
 	point_pace = lerpf(point_pace,pace,1.-exp(-dt*15.))
 	var stride := TAU*float(m.phase)
 	var carry := Vector4(-33.,-29.,-8.,.0).lerp(Vector4(-24.,-26.,-5.,0.),moving)
-	carry = carry.lerp(Vector4(-26.,26.,-6.,0.),point_pace)
+	carry = carry.lerp(Vector4(-20.,27.,-6.,0.),point_pace)
 	var carry_hand := Vector3(-.145,-.324,-.066).lerp(Vector3(-.14,-.33,-.031),moving)
-	carry_hand = carry_hand.lerp(Vector3(-.112,-.207,.14),pace)
-	carry_hand.x -= .012*cos(stride-.3)*pace
-	carry_hand.z += (.015+.008*pace)*sin(stride-.43)*moving
-	carry_hand.y += .009*sin(2.*stride-.78)*moving+.012*sin(stride-1.1)*pace
+	carry_hand = carry_hand.lerp(Vector3(-.135,-.241,.118),pace)
+	carry_hand.x -= .007*cos(stride-.3)*pace
+	carry_hand.z += (.015+.003*pace)*sin(stride-.43)*moving
+	carry_hand.y += .009*sin(2.*stride-.78)*moving+.009*sin(stride-1.1)*pace
 	carry.x += (1.4+1.35*pace)*sin(stride-.76)*moving
 	carry.y += lerpf(1.45*sin(2.*stride-1.18),2.1*sin(2.*stride+.62)+1.3*sin(stride-1.4),pace)*moving
 	guard_age = 1. if active else move_toward(guard_age,0.,dt*.79)
@@ -350,7 +350,7 @@ func place(dt: float) -> void:
 	var axis := goal.normalized()
 	# Transport the elbow hinge with the chest from a neutral, bent arm.
 	# Projecting a fixed pole onto the wrist axis used to flip near guard.
-	var heading := Basis(Vector3.UP,deg_to_rad(pose.z)*.8-pivot_angle-.35)
+	var heading := Basis(Vector3.UP,deg_to_rad(pose.z)*.8-pivot_angle-.35+.19*pace*carry_weight)
 	var neutral := heading*Vector3(0,-.70710678,.70710678)
 	var hinge := (Quaternion(neutral,axis)*heading.x).normalized()
 	var pole := hinge.cross(axis)
