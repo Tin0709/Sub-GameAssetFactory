@@ -106,7 +106,7 @@ func toggle_target(actor: CharacterBody3D) -> void:
 	if target:
 		remove_target()
 		return
-	var forward := actor.visual.global_basis.z.normalized()
+	var forward: Vector3 = actor.visual.global_basis.z.normalized()
 	var from := actor.global_position + Vector3.UP*.95
 	var to := from + forward*1.27
 	var space := actor.get_world_3d().direct_space_state
