@@ -91,7 +91,7 @@ func arcade_column(x:float,z:float) -> void:
 	box(x,.53,z,1.12,.12,1.12,BRONZE)
 	box(x,.65,z,.92,4.04,.92,"d4b894",.08)
 	box(x,4.69,z,1.13,.12,1.13,BRONZE)
-	box(x,4.81,z,1.42,.61,1.42,TEAL)
+	box(x,4.81,z,1.42,.55,1.42,TEAL)
 	for s in [-1,1]:
 		box(x,2.29,z+s*.51,.32,.96,.19,DARK)
 		box(x,2.39,z+s*.612,.18,.75,.062,GLOW)
@@ -107,6 +107,7 @@ func gallery() -> void:
 		origin()
 		for x in [66,82,100,119,136,224,241,260,277,294]:
 			for z in [63,93]:
+				if x==66 and z==63:continue
 				arcade_column(x,z)
 				if (x+z)%3==0:ivy(Vector3(x-.32,4.98,z+.68),12)
 		for s in [-1.,1.]:

@@ -289,7 +289,12 @@ func cinema() -> void:
 			partition(x,z0+s*18,17,.24,"452c33",8.6)
 			partition(x,face,12,.24,"773c41",8.6)
 			part("shop")
-			box(x,0,z0,16.7,.02,35.8,"452837")
+			box(x,0,z0,16.7,.041,35.8,"452837")
+			for side in [-1,1]:
+				box(x+side*7.36,.042,z0,1.77,.018,35.46,"783242")
+				for dz in [-13,-6,1,8,15]:
+					box(x+side*8.28,.08,z0+dz,.29,6.,1.65,"612940")
+					for col in [-1,1]:box(x+side*8.125,.2,z0+dz+col*.8,.055,5.71,.08,BRONZE)
 			box(x,1.1,z0+s*17.6,14.45,6.1,.27,DARK)
 			box(x,1.29,z0+s*17.4,13.98,5.7,.23,"c7c3ae")
 			for sign_x in [-1.,1.]:
@@ -298,7 +303,7 @@ func cinema() -> void:
 				box(x+sign_x*6.7,.05,z0+s*16,1.1,1.,.9,DARK)
 				bulb(x+sign_x*4.,2.78,z0+s*15.8,"91bada",2.62,8.)
 			for k in [1,4,7,10]:
-				bulb(x,3.6,face+s*(4+k*1.7),"ff8045",1.6,6.5)
+				bulb(x,3.6,face+s*(4+k*1.7),"ffb576",3.,6.5)
 			for row in 11:
 				var z:float=face+s*(4+row*1.7)
 				var y:=1.65-.15*row
@@ -310,12 +315,16 @@ func cinema() -> void:
 					box(px,y,z,.76,.42,.76,"762f3b",.03)
 					box(px,y+.22,z-s*.34,.78,.86,.18,"a14243")
 					box(px+.4,y+.38,z,.108,.23,.75,BLACK)
+					box(px,y+.88,z-s*.34,.69,.19,.205,"b4574a",.036)
+					if (row*13+seat)%17==0:
+						post(px+.4,y+.61,z+.19,.069,.21,IVORY)
+						post(px+.4,y+.82,z+.19,.073,.024,RED)
 				for side in [-1,1]:
 					hit(x+3.17*side,y,z,5.59,1.,.82)
 					box(x+6.43*side,y-.13,z,.08,.062,.44,GLOW)
 			for k in 4:
 				for t in [-1,1]:
-					box(x+t*8.23,1.8,z0+7*k-9,.27,.75,.27,GLOW)
+					box(x+t*8.04,1.8,z0+7*k-9,.27,.75,.27,GLOW)
 					bulb(x+t*7.5,2.1,z0+7*k-9,"ff9553",1.55,5.)
 			facing(x,face,0 if s<0 else 2,marquee.bind(("A" if s<0 else "B")+str(j+1),0.,2.64,.25,4.,DARK))
 			bulb(x,3.,face-s*1.7,"ff8749",3.5,6.)

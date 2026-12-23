@@ -4,10 +4,10 @@ const Patrol=preload("res://scenes/dev/eastgate/patrol.gd")
 const ROUTES=[
 	["Đài phun nước",Vector3(180,0,86.6),.22,.39,15.8,[Vector2(171,85),Vector2(191,83),Vector2(185,72)]],
 	["Cửa nam",Vector3(180,0,154),.29,.34,17.6,[Vector2(175,146),Vector2(189,157),Vector2(183,165)]],
-	["Nhà thuốc",Vector3(69,0,65.5),-.25,.37,7.65,[Vector2(69,59),Vector2(77,67),Vector2(67,73)]],
+	["Nhà thuốc",Vector3(69,0,65.5),.24,.41,7.65,[Vector2(69,59),Vector2(77,67),Vector2(67,73)]],
 	["Siêu thị",Vector3(181.7,0,41.7),.34,.49,10.5,[Vector2(180,46),Vector2(171,57),Vector2(188,57)]],
 	["Khu ăn uống",Vector3(174,5.4,32),-.35,.4,9.7,[Vector2(180,29),Vector2(177,44),Vector2(184,49)]],
-	["Rạp phim",Vector3(310,5.4,41),.11,.375,13.7,[Vector2(316,68),Vector2(330,74),Vector2(307,77)]],
+	["Rạp phim",Vector3(310,6.45,54),.24,.48,10.9,[Vector2(317,54),Vector2(303,59),Vector2(310,40)]],
 	["Gia dụng",Vector3(24,5.4,54),.42,.46,10.2,[Vector2(24,44),Vector2(15,51),Vector2(24,60)]],
 	["Ban công",Vector3(180,5.4,92.2),.29,.55,18.,[Vector2(169,92),Vector2(190,92),Vector2(181,105)]],
 	["Nhận hàng",Vector3(180,0,-10),2.95,.51,15.,[Vector2(173,-13),Vector2(185,-18),Vector2(180,2)]],
@@ -270,8 +270,10 @@ func update_view(_dt:float,_switching:=false) -> void:
 		var mode:String=item[2]
 		var hidden:=false
 		var front:float=(item[4]-p).dot(flat)
-		if mode=="roof" or mode=="overhead" or b.position.y>11.:
-			hidden=inside and (mode!="overhead" or front>0.)
+		if mode=="facade":
+			hidden=inside and b.grow(.6).intersects_segment(eye,eye+dir*36.)!=null
+		elif mode=="roof" or mode=="overhead" or b.position.y>11.:
+			hidden=(inside and (mode!="overhead" or front>0.)) or b.grow(.4).intersects_segment(eye,eye+dir*36.)!=null
 		elif mode=="ceiling":
 			hidden=inside
 		elif item[3]==1 and not upstairs and inside:
