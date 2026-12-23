@@ -314,10 +314,62 @@ func flight_phase(t: float) -> float:
 	var drive := u * (1.08 + u * (0.84 - 0.92 * u))
 	var reach := lerpf(lift_phase, 0.89, drive)
 	var catch := pow(maxf(0.0, (t - 0.68) / 0.32), 2.5)
-	return fposmod(strike_phase + reach + 0.11 * catch, 1.0)
+	# Drive the knee early, keep moving through the apex, then bring the
+	# heel back under the hips before the next support phase.
+	var push := 1.0 - pow(1.0 - t, 3.4)
+	var swing := lerpf(lift_phase, 0.855, push) + 0.145 * pow(t, 2.4)
+	return fposmod(strike_phase + lerpf(reach + 0.11 * catch, swing, spring_mix * jump_entry), 1.0)
+
+func _stride_pose(pace: float, ground: float, motion: float, flight: float, t: float, lag: float) -> Vector3:
+	# Each step has a short catch and a softer arc over the supporting leg.
+	# Re-time only the pelvis, leaving the authored foot travel in metres.
+	var cycle := TAU * phase
+	var beat := 2.0 * cycle
+	var walk_load := pow(0.5 + 0.5 * cos(beat - 0.52), 1.22)
+	var run_load := pow(0.5 + 0.5 * cos(beat - 1.41), 1.22)
+	var support := pow(0.5 + 0.5 * cos(beat - 0.62), 1.42)
+	var catch := pow(0.5 + 0.5 * cos(beat - 1.19), 1.64)
+	var dip := lerpf(0.121 * (support - walk_load) + 0.007 * support,
+			0.182 * (catch - run_load) + 0.013 * catch, pace)
+	var side := cos(cycle - 0.94)
+	var wave := beat - lerpf(0.62, 1.19, pace)
+	var flex := (cos(wave - 0.43) + 0.18 * cos(2.0 * wave - 0.72)) * ground
+	var pitch := flex * lerpf(0.016, 0.043, pace) + motion * (0.26 * thrust - 0.115 * recoil)
+	var lean := 0.012 * bank * motion - 0.026 * side * ground
+	add_turn(joints.Spine, pitch, lean, 0.023 * ground * sin(cycle - 0.47))
+	add_turn(joints.Chest, 0.014 * flex, -0.32 * lean, 0.009 * motion * look)
+	add_turn(joints.Head, -0.78 * pitch - 0.017 * flex, -0.70 * lean, 0.014 * (look-bank) * motion)
+	# The pack lags the shoulders. Hair swings later and settles on landing.
+	var pull := ground * lerpf(0.46, 1.0, pace)
+	add_turn(joints.Bag, 0.062 * sin(wave - 0.62) * pull + motion * (0.11 * recoil + 0.06 * lag),
+			-0.015 * side * ground, -0.012 * bank * motion)
+	add_turn(joints.Tips, 0.105 * sin(wave - 1.03) * pull + motion * (0.19 * recoil + 0.10 * lag),
+			0.043 * ground * sin(cycle - 1.1), -0.012 * look * motion)
+	var drive := sin(PI * pow(t, 0.78)) * flight
+	var reach := smoothstep(0.40, 0.74, t) * (1.0 - smoothstep(0.74, 0.98, t)) * flight
+	for j in 2:
+		var chain: Array = leg_chains[j]
+		var local := fposmod(phase - 0.5 * j, 1.0)
+		var swing := sin(cycle - 0.52) * (1.0 if j == 0 else -1.0)
+		add_turn(arm_bones[j*3+1], -0.067 * swing * pull - 0.08 * drive, 0., 0.)
+		add_turn(arm_bones[j*3+2], 0.078 * side * pull * (1.0 if j == 0 else -1.0), 0., 0.)
+		# Lift the heel on release, then clear the toe as the boot swings past.
+		var roll := smoothstep(0.53, 0.63, local) * (1.0 - smoothstep(0.63, 0.81, local))
+		add_turn(chain[2], 0.13 * roll * ground * (1.0 - pace), 0., 0.)
+		if flight <= 0.0: continue
+		if (j == 0) == (strike_phase == 0.0):
+			add_turn(chain[0], -0.13 * drive + 0.075 * reach, 0., 0.)
+			add_turn(chain[1], 0.46 * drive - 0.22 * reach, 0., 0.)
+			add_turn(chain[2], -0.21 * drive + 0.065 * reach, 0., 0.)
+		else:
+			add_turn(chain[0], -0.15 * drive - 0.12 * reach, 0., 0.)
+			add_turn(chain[1], 0.35 * drive + 0.10 * reach, 0., 0.)
+			add_turn(chain[2], -0.08 * drive, 0., 0.)
+	return Vector3(lerpf(0.023, 0.013, pace) * side * ground, -dip * ground - 0.035 * recoil * motion, 0.)
 
 func advance(delta: float, speed: float, yaw: float, jumping: bool) -> void:
 	var dt := clampf(delta, 0.0001, 0.08)
+	spring_mix = move_toward(spring_mix, float(bouncy and enhanced), dt * 5.0)
 	var yaw_rate := clampf(angle_difference(last_yaw, yaw) / dt, -12.0, 12.0)
 	last_yaw = yaw
 	var turning := yaw_rate * smoothstep(0.25, 5.2, speed)
@@ -332,6 +384,10 @@ func advance(delta: float, speed: float, yaw: float, jumping: bool) -> void:
 		launch = minf(1.0, launch + (speed - last_speed) / RUN_SPEED)
 	launch *= exp(-6.0 * dt)
 	thrust = lerpf(thrust, launch * 0.212, 1.0 - exp(-22.0 * dt))
+	if not jumping and not airborne:
+		braking = minf(1.0, braking + maxf(last_speed - speed, 0.0) / RUN_SPEED)
+	braking *= exp(-7.0 * dt)
+	recoil = lerpf(recoil, braking, 1.0 - exp(-23.0 * dt))
 	if jumping and not airborne:
 		hang_time = 0.0
 		stepped_off = actor != null and actor.velocity.y <= 0.0
@@ -382,7 +438,7 @@ func advance(delta: float, speed: float, yaw: float, jumping: bool) -> void:
 	var stop_t := minf(stop_age, stop_clip.anim.length) if stop_clip else 0.0
 	clock = fmod(clock + dt, idle.anim.length)
 	hand_time = fmod(hand_time + dt, TAU * 10.0)
-	moving = move_toward(moving, smoothstep(0.06, 1.48, speed), dt * (8.0 if speed > 0.1 else 4.8))
+	moving = move_toward(moving, smoothstep(0.06, 1.48, speed), dt * (8.0 + 3.0 * spring_mix if speed > 0.1 else 4.8))
 	if speed > 0.12:
 		running = move_toward(running, smoothstep(2.2, RUN_SPEED, speed), dt * 7.8)
 	elif moving == 0.0: running = 0.0
@@ -419,7 +475,7 @@ func advance(delta: float, speed: float, yaw: float, jumping: bool) -> void:
 	var sprint := jump_entry * pace * weight
 	var extend := smoothstep(0.68, 1.0, leap_t)
 	var body_leap := leap * (1.0 - 0.76 * extend)
-	var leg_leap := body_leap * (1.0 - 0.88 * sprint)
+	var leg_leap := body_leap * (1.0 - (0.88 - 0.18 * spring_mix) * sprint)
 	var jump_t := leap_t * jump_clip.anim.length if jump_clip else 0.0
 	var opposite: Clip = actions.get("LeapR") if jump_clip == actions.get("LeapL") else actions.get("LeapL")
 	var still_jump := (1.0 - jump_entry) * 0.46
@@ -477,7 +533,12 @@ func advance(delta: float, speed: float, yaw: float, jumping: bool) -> void:
 			add_turn(leg_chains[j][0], tuck * lerpf(-0.14, -0.29 if ahead else 0.09, sprint), 0.0, 0.0)
 	var depth := lerpf(0.155, 0.068, landing_run) * compression * impact
 	depth -= 0.012 * rebound * (1.0 - landing_run) * impact
-	var shift := sword.animate(self,dt) if armed else Vector3.ZERO
+	var shift := Vector3.ZERO
+	if spring_mix > 0.0 and not attacking:
+		var ground := spring_mix * weight * (1.0 - leap) * (1.0 - brake) * (1.0 - landing)
+		shift = _stride_pose(pace, ground, spring_mix, sprint * leap * spring_mix, leap_t, lag)
+		depth += spring_mix * landing_run * (0.014 * compression - 0.012 * rebound) * impact
+	if armed: shift += sword.animate(self,dt)
 	var dip := depth - shift.y + (0.048 * turn_load + 0.032 * launch) * (1.0 - leap)
 	if armed and sword.press > 0.:
 		var hip_y := rig.get_bone_global_pose(joints.Hips).origin.y

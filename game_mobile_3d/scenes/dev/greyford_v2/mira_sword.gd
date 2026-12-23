@@ -266,6 +266,14 @@ func animate(m, dt: float) -> Vector3:
 	carry_hand = carry_hand.lerp(Vector3(-.145,-.273,.04),guard)
 	carry.y += 1.7*sin(m.hand_time*3.1)*(1.-moving) + m.air*30.
 	if not active:
+		var arc := clampf(float(m.hang_time)/float(m.jump_length),0.,1.)
+		var spring := float(m.spring_mix)
+		var stride_air := spring * float(m.air) * float(m.jump_entry) * sin(PI*arc)
+		var lead := 1.0 if m.strike_phase == 0.0 else -1.0
+		carry_hand.z += .066 * lead * stride_air
+		carry_hand.y += .036 * stride_air + .009 * spring * run * sin(2.*stride-1.8)
+		carry.y += 6.0 * stride_air * cos(PI*arc) - 4.0 * spring * float(m.recoil)
+	if not active:
 		var ease := 1.-exp(-dt*27.)
 		if wrist == Vector3.ZERO: ease = 1.
 		if return_time < .30:
