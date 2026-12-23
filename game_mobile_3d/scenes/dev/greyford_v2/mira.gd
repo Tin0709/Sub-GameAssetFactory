@@ -151,4 +151,3 @@ func advance(delta: float, speed: float, yaw: float, jumping: bool) -> void:
 			add_turn(rig.find_bone("Thigh." + side), -0.31 * air, 0.0, 0.0)
 			add_turn(rig.find_bone("Shin." + side), 0.58 * air, 0.0, 0.0)
 			add_turn(rig.find_bone("Upper." + side), 0.34 * air, (0.44 if side == "R" else -0.44) * air, 0.0)
-
