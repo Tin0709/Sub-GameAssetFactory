@@ -23,7 +23,7 @@ func _ready() -> void:
 	add_child(town.build(1))
 	shops.append(town)
 	ui()
-	player=Factory.create(true)
+	player=preload("res://scenes/dev/greyford_v2/jade_actor.gd").new()
 	player.name="Jade"
 	player.position=Vector3(17,.08,6)
 	$Actors.add_child(player)
@@ -146,7 +146,7 @@ func update_view(dt:float,switching:=false) -> void:
 	super.update_view(dt,switching)
 	fade(town.world.get_node("MartBoards"),cut,dt)
 	var p:=player.position
-	var eye:=p+Vector3.UP*1.18
+	var eye:=p+Vector3.UP*1.01
 	var dir:=camera.global_basis.z
 	current_lot=("Quick Mart" if eye.x>8 else "Orchard Lane") if inside else ""
 	var cell:=Vector2i(floori(p.x/24),floori(p.z/24))

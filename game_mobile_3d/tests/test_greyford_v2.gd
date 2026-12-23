@@ -42,7 +42,7 @@ func run() -> void:
 	var capsule:CapsuleShape3D
 	for part in p.find_children("*","CollisionShape3D",true,false):
 		if part.shape is CapsuleShape3D:capsule=part.shape
-	check(capsule!=null and is_equal_approx(capsule.height,2.),"Actual Jade height")
+	check(capsule!=null and is_equal_approx(capsule.height,1.7),"Actual Jade height")
 	print("JADE_CAPSULE ",capsule.height," by ",capsule.radius*2.)
 	var query:=PhysicsShapeQueryParameters3D.new()
 	query.shape=capsule
@@ -63,7 +63,7 @@ func run() -> void:
 			for step in [-.65,0.,.65]:
 				var at:=b.get_center()
 				at.z+=side*(b.size.z*.5+step)
-				at.y=1.07
+				at.y=capsule.height*.5+.05
 				query.transform=Transform3D(Basis.IDENTITY,at)
 				var found:=space.intersect_shape(query,1)
 				if found.size():check(false,"Door blocked "+str(i)+" "+str(at)+" "+str(found[0].collider.get_path()))
@@ -194,7 +194,7 @@ func audit_path(site:Dictionary,capsule:CapsuleShape3D,space:PhysicsDirectSpaceS
 				var cell:=at+Vector2i(i,j)
 				if blocked[cell.y*size.x+cell.x]!=2:continue
 				var pt:=Vector2(cell-half)*GRID+origin
-				var floor_point:=body.to_global(Vector3(pt.x,1.07,pt.y))
+				var floor_point:=body.to_global(Vector3(pt.x,capsule.height*.5+.05,pt.y))
 				query.transform=Transform3D(Basis.IDENTITY,floor_point)
 				if space.intersect_shape(query,1).is_empty():
 					arrived=true
@@ -278,5 +278,5 @@ func scale_shot() -> void:
 	lab.update_view(1.)
 	await frames(36)
 	print("JADE_BODY ",jade_bounds())
-	await shot("bedside")
+	await shot("bedside-new")
 
