@@ -205,7 +205,7 @@ func _sample(t: float, start: float) -> void:
 			elif strike == 3:
 				# Carry momentum across the last two keys, with no pause at vertical.
 				if key[0] == -.067: s = u*u
-				if key[0] == 0.: s = u*(1.+.75*u*(1.-u))
+				if key[0] == 0.: s = u*(.60+u*(1.30-.90*u))
 			pose = prev.lerp(key[1],s)
 			# Lead with the elbow. The point takes an extra beat to catch up.
 			var arm_s := s
@@ -214,7 +214,7 @@ func _sample(t: float, start: float) -> void:
 			elif strike == 0 and key[0] == CUTS[0][2][0]:
 				arm_s = u*(.78+.22*u)
 			elif strike == 3 and key[0] == 0.:
-				arm_s = 1.-pow(1.-u,1.52)
+				arm_s = 1.-pow(1.-u,1.19)
 			wrist = prev_wrist.slerp(key[2],arm_s)
 			return
 		earlier = key[0]
@@ -321,8 +321,11 @@ func animate(m, dt: float) -> Vector3:
 		age = raw
 		if held_at >= 0.:
 			var since := raw-held_since
-			var delay := float(STOP[strike])
+			# Let the edge pass through the practice target on its way down.
+			# A full stop at chest height would desync the floor and its cue.
+			var delay := .018 if aerial and held_at < contact else float(STOP[strike])
 			var settle := float([.206,.142,.389,.285][strike])
+			if aerial and held_at < contact: settle = maxf(delay+.002,contact-held_at)
 			age = held_at if since < delay else raw-(held_since-held_at+delay)*(1.-smoothstep(delay,settle,since))
 		elif confirmed == serial and raw >= contact:
 			held_at = contact
