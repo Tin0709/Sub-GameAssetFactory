@@ -13,6 +13,12 @@ const EXTRA={"Y":[5,5,2,2,2],"V":[5,5,5,5,2],"W":[17,17,21,21,10],"X":[5,5,2,5,5
 const GOODS=["b34738","f1bb64","64764d","4a8692","c98351","d8cfb8","683848","e7e4cb"]
 var catalogue:Dictionary={}
 
+func medical_box(x:float,y:float,z:float) -> void:
+	box(x,y,z,.598,.41,.323,IVORY,.027)
+	box(x,y+.41,z,.285,.05,.065,FRAME)
+	box(x,y+.085,z+.169,.085,.24,.016,RED)
+	box(x,y+.161,z+.17,.24,.086,.016,RED)
+
 func logo(word:String,x:float,y:float,z:float,u:float,color:String) -> void:
 	var advance:=0
 	for ch in word:advance+=6 if ch in ["M","W"] else (5 if ch=="N" else 4)
@@ -180,6 +186,7 @@ func shop_unit(w:float,word:String,idx:int,style_id:int) -> void:
 		soda(-half+1,-19.3)
 		return
 	for j in 4:
+		if j==3 and type==1:continue
 		for sign_x in [-1,1]:
 			display_case(sign_x*(half-.77),-7.3-3.41*j,type,1)
 	if type==1:
