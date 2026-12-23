@@ -44,7 +44,7 @@ func _draw() -> void:
 		var route:Array=lab.ROUTES[i]
 		var pos:Vector3=route[1]
 		var pin:=at(pos.x,pos.z)
-		var active:=i==hover
+		var active:bool=i==hover
 		var r:=Rect2(size.x-278,71+stride*i,246,stride-3.)
 		hits.append(r)
 		draw_rect(r,GOLD if active else Color("20383c"))
