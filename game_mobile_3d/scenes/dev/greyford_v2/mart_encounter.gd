@@ -1,0 +1,189 @@
+extends "res://scripts/mechanic_lab_zombies.gd"
+## Adult encounter only. Keep the inherited group's children exclusively
+## zombies, as required by the Lab strike and crowd queries.
+const Infected := preload("res://scenes/dev/greyford_v2/infected.gd")
+const Audio := preload("res://scripts/mechanic_lab_combat_audio.gd")
+const Sparks := preload("res://scripts/mechanic_lab_contact_sparks.gd")
+const STARTS := [Vector3(13.35,.04,6.3),Vector3(21.42,.04,4.78),Vector3(17.93,.04,11.54)]
+var host
+var fx := Node3D.new()
+var audio := Audio.new()
+var sparks: Sparks
+var pulse := OmniLight3D.new()
+var vitals := Label.new()
+var hp := 100
+var enabled := true
+var hunting := false
+var hurt := 0.
+var kills := 0
+var _flash_serial := -1
+var _contact_clock := -1.
+var _screen := PhysicsRayQueryParameters3D.create(Vector3.ZERO,Vector3.UP,1)
+
+func setup(lab) -> void:
+	host = lab
+	_attacker = host.player
+	_attacker_visual = _attacker.get("visual")
+	actor_script = Infected
+	set_lab_camera(host.camera)
+	# Do not claim the Lab's single-flat-floor optimization in town.
+	# Only adult assets are needed, no baby prewarm or arena skin preview.
+	_load_assets()
+	if not _visual or _ragdoll_layout.is_empty():
+		push_warning("Greyford needs the local MechanicLab combat library.")
+		return
+	host.add_child(fx)
+	health_bars = HealthBars.new()
+	health_bars.crowd_anchor = _attacker
+	fx.add_child(health_bars)
+	health_bars.set_focus_only(true)
+	damage_numbers = DamageNumbers.new()
+	damage_numbers.setup(damage_digits())
+	damage_numbers.health_bars = health_bars
+	fx.add_child(damage_numbers)
+	sparks = Sparks.new()
+	if sparks.setup(func() -> float: return host.player.render_presenter.display_clock):
+		fx.add_child(sparks)
+	else:
+		sparks.free()
+		sparks = null
+	pulse.light_color = Color("ffbf69")
+	pulse.omni_range = 2.35
+	pulse.light_energy = 0.
+	fx.add_child(pulse)
+	var listener := AudioListener3D.new()
+	_attacker.add_child(listener)
+	listener.position.y = 1.2
+	listener.make_current()
+	audio.zombie_listener = listener
+	fx.add_child(audio)
+	audio.queue_base_samples()
+	audio.set_enabled(true,_attacker.global_position)
+	corpse_impact_audio_enabled = true
+	zombie_telegraph_audio.connect(audio.zombie_telegraph)
+	zombie_attack_audio.connect(audio.zombie_attack)
+	zombie_idle_audio.connect(audio.queue_zombie_idle)
+	zombie_step_audio.connect(func(point,_mob): audio.queue_zombie_step(point,"stone"))
+	corpse_impact.connect(func(p,_receiver,impulse): audio.queue_corpse_impact(p,"stone",impulse))
+	sabre_contact.connect(_contact)
+	melee_contact_visual.connect(_feedback_hit)
+	player_hit.connect(_hurt)
+	host.player.grounded_sabre_impact.connect(_strike)
+	host.player.heavy_jump_landed.connect(_slam)
+	host.player.presentation_reset.connect(cancel_pending_landings)
+	vitals.position = Vector2(18,96)
+	vitals.add_theme_stylebox_override("normal",host.plate("171e27dc",8))
+	vitals.add_theme_font_size_override("font_size",15)
+	host.get_node("HUD").add_child(vitals)
+	_screen.hit_from_inside = true
+
+func restart() -> void:
+	if not is_instance_valid(health_bars): return
+	for mob in get_children():
+		remove_child(mob)
+		mob.queue_free()
+	cancel_pending_landings()
+	if sparks: sparks.clear()
+	_attack_serial = -1
+	_landing_serial = -1
+	_aim_serial = -1
+	_flash_serial = -1
+	_aim_target = null
+	_spawn_serial = 0
+	hp = 100
+	hurt = 0.
+	kills = 0
+	host.player.is_dead = false
+	hunting = false
+	_attacker.set_collision_mask_value(3,false)
+	if not enabled: return
+	set_lab_sight_percent(0)
+	for point in STARTS:
+		_spawn_at(point,Vector3(17,point.y,6),_attacker,fx,true)
+		get_child(-1).set_collision_mask_value(2,false)
+	refresh()
+
+func refresh() -> void:
+	if not is_instance_valid(health_bars): return
+	var active: bool = enabled and host.mira and host.mira.visible and not host.atlas.visible and not host.mira.sword.target
+	if active == hunting: return
+	hunting = active
+	set_lab_sight_percent(100 if active else 0)
+	_attacker.set_collision_mask_value(3,active)
+	for mob in get_children():
+		if mob.health > 0:
+			mob.set_collision_mask_value(2,active)
+			if not active:
+				mob._target_visible = false
+				mob._target_aggressive = false
+				mob._reset_roam()
+				mob._play_loop(Zombie.IDLE)
+
+func _strike(index: int,clip: String,serial: int,sample_time: float) -> void:
+	if not hunting or not host._armed() or hp<=0: return
+	_contact_clock = sample_time
+	strike_sabre(index,clip,serial,host.sword_aim_mouse)
+	_contact_clock = -1.
+
+func _slam(point: Vector3,forward: Vector3,serial: int,height: float) -> void:
+	if hunting and host._armed() and hp>0:
+		land_sabre(point,forward,serial,height)
+
+func _contact(point: Vector3,direction: Vector3,clip: String,index: int,serial: int,lethal: bool) -> void:
+	if lethal: kills += 1
+	audio.weapon_contact(point,serial,clip)
+	audio.zombie_reaction(point,lethal)
+	if _flash_serial == serial: return
+	_flash_serial = serial
+	pulse.global_position = point-direction*.38
+	pulse.light_energy = 2.25
+	host.mira.sword.confirm_hit(serial,3 if clip=="AirAttack" else index,direction)
+
+func _feedback_hit(mob: Zombie,point: Vector3,_serial: int,data: Dictionary) -> void:
+	mob.show_deferred_hit(data)
+	if not sparks: return
+	var forward := _attacker_visual.global_basis.z.normalized()
+	var center := mob.combat_center()
+	var capsule := mob.contact_capsule_dimensions()
+	var blade = host.mira.sword
+	var edge := PackedVector3Array([blade.global_position,blade.tip_position()])
+	var surface := Sparks.contact_surface_point(center,capsule,edge,forward)
+	sparks.queue_contact(surface,forward,point.distance_squared_to(_attacker.global_position),
+		_contact_clock,Vector3.ZERO,false,data.splash,Vector3.ZERO,.3,-1,Vector3.ZERO,false,center,capsule)
+
+func _hurt(amount: float) -> void:
+	if not hunting or hp<=0: return
+	hp = maxi(0,hp-roundi(amount))
+	hurt = .35
+	audio.player_hurt()
+	if hp == 0:
+		host._release_sword()
+		host.player.enter_lab_defeat()
+		audio.player_defeated()
+
+func present(dt: float) -> void:
+	if not is_instance_valid(health_bars): return
+	refresh()
+	present_lab_zombie_poses()
+	# Evergreen's eye-to-chest test keeps an opened facade from revealing
+	# a living enemy through an intact wall. Greyford has actual trimesh terrain.
+	_screen.from = _attacker.global_position+Vector3.UP*1.15
+	for mob in get_children():
+		_screen.to = mob.combat_center()
+		var obscure := _screen.from.distance_squared_to(_screen.to)>90.*90.
+		if not obscure and mob.health>0 and hunting:
+			obscure = not get_world_3d().direct_space_state.intersect_ray(_screen).is_empty()
+		mob.present_skin(obscure)
+	health_bars.advance_focus(dt)
+	damage_numbers.present(dt)
+	audio.flush_zombie_combat_cues()
+	audio.flush_zombie_steps()
+	audio.flush_zombie_idle()
+	pulse.light_energy = maxf(0.,pulse.light_energy-dt*23.)
+	hurt = maxf(0.,hurt-dt)
+	vitals.visible = not host.atlas.visible and host.stage == 0
+	vitals.modulate = Color("edfaf0").lerp(Color("ff6654"),hurt/.35)
+	if not enabled: vitals.text = "  Z   Bật zombie  "
+	elif hp<=0: vitals.text = "  Đã gục   ·   R   Chơi lại  "
+	elif hunting: vitals.text = "  HP   %d / 100    ·    Đã hạ   %d / 3    ·    R   Chơi lại    ·    Z   Tắt zombie  " % [hp,kills]
+	else: vitals.text = "  Quick Mart    ·    B   Chiến đấu với Mira    ·    Z   Tắt zombie  " if not host._armed() else "  Bia tập    ·    T   Trở lại chiến đấu  "
