@@ -130,16 +130,19 @@ func _ready() -> void:
 	add_child(shock)
 	shock.top_level = true
 
-func setup_impact(actor: CharacterBody3D) -> void:
+func setup_impact(actor: CharacterBody3D, stride: Node3D) -> void:
 	actor.heavy_jump_landed.connect(_impact_floor.bind(actor))
-	# No step resolver here. Greyford already owns regular footfalls.
+	# Share the existing pool with unarmed movement. The attack owns slam FX.
 	dust = Dust.new()
-	if dust.setup(actor):
-		add_child(dust)
+	if dust.setup(actor, null, stride.step_surface, Callable(), _skip_landing, stride.step_size):
+		stride.add_child(dust)
 		dust.use_gauntlet_debris(Callable())
 	else:
 		dust.free()
 		dust = null
+
+func _skip_landing(_point: Vector3) -> Dictionary:
+	return {}
 
 func _impact_floor(p: Vector3, forward: Vector3, token: int, _height: float, actor: CharacterBody3D) -> void:
 	if not visible: return

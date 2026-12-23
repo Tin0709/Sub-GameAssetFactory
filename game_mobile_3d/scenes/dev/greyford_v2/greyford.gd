@@ -220,6 +220,7 @@ func _set_mira_active(active: bool) -> void:
 	if jump.has("normal_air_speed_m_s"):
 		jump.normal_air_speed_m_s = Mira.RUN_SPEED if active else previous_air_speed
 	mira.visible = active
+	player.mira_contacts = active
 	encounter.refresh()
 
 func _armed() -> bool:
@@ -305,7 +306,7 @@ func _unhandled_input(event:InputEvent) -> void:
 				return
 			KEY_N:
 				if mira and mira.visible and mira.bounce_run:
-					mira.bouncy = not mira.bouncy
+					mira.cycle_stride()
 				return
 			KEY_V:
 				swap_survivor()
@@ -474,7 +475,7 @@ func _process(dt:float) -> void:
 			sword_hint.text += "  /  Trúng %d  " % mira.sword.target.hits
 	if mira and mira.visible:
 		survivor = "Mira"
-		if mira.bounce_run: survivor += "   ·   N   " + ("Bounce" if mira.bouncy else "V4")
+		if mira.bounce_run: survivor += "   ·   N   " + mira.stride_name()
 	status_text.text="  GREYFORD  /  "+label+"     ·     "+["Nắng muộn","Nhiều mây","Sương tối"][fog_mode]+"     ·     M   Bản đồ     ·     B   Mira    V   Forager     /     "+survivor+"  "
 
 func ui() -> void:

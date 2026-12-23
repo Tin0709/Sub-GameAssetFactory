@@ -43,6 +43,11 @@ var bounce_walk: Clip
 var bounce_run: Clip
 var bouncy := false
 var bounce_mix := 0.0
+var enhanced := true
+var spring_mix := 1.0
+var grounded_boot := [true, true]
+var braking := 0.0
+var recoil := 0.0
 var joints: Dictionary = {}
 var phase := 0.0
 var clock := 0.0
@@ -88,7 +93,7 @@ func bind_actor(body: CharacterBody3D) -> void:
 	sword.name = "MiraSword"
 	add_child(sword)
 	sword.setup(rig,soles)
-	sword.setup_impact(actor)
+	sword.setup_impact(actor, self)
 	sword.hide()
 	jump_length = sqrt(8.0 * actor.jump_height / actor.gravity)
 	actor.physics_pose_ready.connect(_sample_heading)
@@ -122,6 +127,47 @@ func present(dt: float, at: Vector3) -> void:
 	# The presenter can still be one physics sample above the floor on impact.
 	var finishing_drop: bool = airborne and not actor.jump_active and at.y > actor.global_position.y + 0.015
 	advance(dt, speed, heading, actor.jump_active or finishing_drop)
+	_report_steps()
+
+func stride_name() -> String:
+	if not bouncy: return "V4"
+	return "Bounce+" if enhanced else "Bounce"
+
+func cycle_stride() -> void:
+	if not bouncy:
+		bouncy = true
+		enhanced = true
+	elif enhanced:
+		enhanced = false
+	else:
+		bouncy = false
+
+func step_size() -> float:
+	return 0.24 * spring_mix * smoothstep(2.5, RUN_SPEED, last_speed) if visible else 0.0
+
+func step_surface(point: Vector3) -> Dictionary:
+	if step_size() < 0.06 or not sword.surface_at.is_valid(): return {}
+	var surface: String = sword.surface_at.call(point)
+	if surface == "stone": return {}
+	return {"position":point, "surface":surface}
+
+func _report_steps() -> void:
+	# Sample after IK and the floor clamp. A boot must actually lift before
+	# another strike, even while crossfading gaits or changing direction.
+	if airborne or last_speed <= 0.4 or actor.combo.active():
+		grounded_boot.fill(true)
+		return
+	for j in 2:
+		var id: int = leg_chains[j][2]
+		var foot := rig.get_bone_global_pose(id)
+		var low := Vector3.INF
+		for v: Vector3 in soles[id]:
+			var p := foot * v
+			if p.y < low.y: low = p
+		var down := low.y < (0.046 if grounded_boot[j] else 0.018)
+		if down and not grounded_boot[j]:
+			actor.mira_step(rig.to_global(low))
+		grounded_boot[j] = down
 
 func setup() -> bool:
 	var path := OS.get_environment("GREYFORD_MIRA_GLB")
@@ -180,6 +226,10 @@ func setup() -> bool:
 func reset_motion(yaw: float) -> void:
 	if sword: sword.reset()
 	bounce_mix = float(bouncy)
+	spring_mix = float(bouncy and enhanced)
+	grounded_boot.fill(true)
+	braking = 0.0
+	recoil = 0.0
 	last_display = Vector3.INF
 	previous_heading = yaw
 	current_heading = yaw
