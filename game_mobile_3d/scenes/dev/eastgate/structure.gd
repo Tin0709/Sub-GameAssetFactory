@@ -16,12 +16,14 @@ var level:=0
 var kinds:Dictionary={}
 var shop_count:=0
 var current_mode:="base"
+var batch_level:=0
 var stair_slots:Array[Rect2]=[]
 var glazing_mat:StandardMaterial3D
 
 func part(mode:String) -> void:
 	batch(mode)
 	current_mode=mode
+	batch_level=level
 
 func flush() -> void:
 	if count==0:return
@@ -31,7 +33,7 @@ func flush() -> void:
 		m.material_override=glazing_mat
 		m.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	var bounds:=m.get_aabb()
-	chunks.append([m,bounds,current_mode,level,bounds.get_center()])
+	chunks.append([m,bounds,current_mode,batch_level,bounds.get_center()])
 
 func origin(x:=0.,z:=0.,turn:=0) -> void:
 	fixture_frame=Transform3D(Basis(UP,turn*PI*.5),Vector3(x,H*level,z))
