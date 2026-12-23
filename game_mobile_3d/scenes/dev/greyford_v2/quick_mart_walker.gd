@@ -67,7 +67,8 @@ func advance(dt:float) -> void:
 	for i in 2: _step(i,fposmod(phase+i*.5,1.))
 	var lean:float = [.235,.305,.26][kind]
 	var stagger := sin(clock*1.58+kind)
-	chest.rotation = Vector3(lean+.065*cos(beat-.38)+.039*sin(t),-.14*cos(t-.313),-.077*sin(t+.57)-drag*.37)
+	var weight:float = [1.,1.22,.85][kind]
+	chest.rotation = Vector3(lean+.065*cos(beat-.38)+.039*sin(t)*weight,-.14*cos(t-.313),-.077*sin(t+.57)*weight-drag*.37)
 	head.rotation = Vector3(-lean+.07+.064*sin(beat-.82),.24*stagger+.11*cos(t),.083*sin(t-.92)+.089)
 	for i in 2:
 		var side := -1. if i==0 else 1.
@@ -76,14 +77,14 @@ func advance(dt:float) -> void:
 		var upper:Node3D = arms[i][0]
 		var lower:Node3D = arms[i][1]
 		var hand:Node3D = arms[i][2]
-		var pulse := beat-.32+side*.18
+		var pulse := beat-.32*weight+side*.18
 		var wave := cos(t-.46)*side
 		upper.position.y = .327+.011*sin(pulse)-.013*wave
 		upper.position.z = .017+.023*wave
-		upper.rotation = Vector3(-PI*.5-lean+.149-.125*sin(pulse)-.104*wave+side*.058,
-			side*.073+.105*sin(t-.44)+.041*stagger,.041*side)
-		lower.rotation = Vector3(-.182-.085*sin(pulse-.55)-.048*side*cos(t-.82),-.036*side,.042*side)
-		hand.rotation = Vector3(.48+.19*cos(pulse-.83)+side*.093*sin(t-.9),-.085*side,.09*sin(t-.8))
+		upper.rotation = Vector3(-PI*.5-lean+.118-.107*sin(pulse)/weight-.093*wave+side*.053,
+			side*.066+.099*sin(t-.44)+.032*stagger,.041*side)
+		lower.rotation = Vector3(-.182-.085*sin(pulse-.55*weight)-.048*side*cos(t-.82),-.036*side,.042*side)
+		hand.rotation = Vector3(.48+.19*cos(pulse-.83*weight)+side*.093*sin(t-.9),-.085*side,.09*sin(t-.8))
 
 # Signed offset along the path to a sole's planted location, in root space.
 func _plant(offset:float, side:float) -> Vector3:
