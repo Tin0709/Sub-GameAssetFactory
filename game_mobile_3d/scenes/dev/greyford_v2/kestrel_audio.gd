@@ -59,3 +59,8 @@ func impact(which: int) -> void:
 func reset() -> void:
 	for player in [wind,knock,ring]:
 		player.stop()
+
+func _exit_tree() -> void:
+	reset()
+	for player in [wind,knock,ring]:
+		player.stream = null
