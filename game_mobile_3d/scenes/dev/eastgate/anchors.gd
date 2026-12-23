@@ -6,6 +6,7 @@ func back_rooms() -> void:
 		level=f
 		origin()
 		for x in [32.5,327.5]:
+			if x>300 and f==1:continue # auditorium B occupies the south staff strip
 			for s in [-1.,1.]:
 				partition(x+s*17.5,26,30,.19,"8d988e")
 				partition(x+s*17.5,116,30,.19,"8d988e")
@@ -145,6 +146,29 @@ func north_anchor() -> void:
 			box(x,2.69,16,1.16,2.4,.91,"665e51")
 			marquee(["PIZZA","WOK","CAFE","BUN","SODA","TACO","RICE","DONUT","GRILL","CHAI"][j],x,3.2,24.7,6.96,c)
 			dispatch(x-.52,24,5.4,c)
+			# Order station, hot pass, patterned splashback and soda dispenser.
+			box(x,1.07,24,6.84,.10,.96,IVORY)
+			for side in [-1.,1.]:
+				box(x+side*3.27,0,24,.44,3.21,.7,c)
+				box(x+side*3.27,2.96,24,.47,.15,.8,BRONZE)
+			box(x,3.08,24.8,5.88,.07,.17,GLOW)
+			box(x,2.02,24.5,5.74,.08,.24,DARK)
+			box(x+1.95,1.17,24,.95,.72,.52,STEEL)
+			box(x+1.95,1.31,24.27,.85,.33,.04,BLACK)
+			for k in 4:
+				box(x+1.65+k*.2,1.61,24.31,.17,.19,.07,GOODS[(k+j)%8])
+				box(x+1.65+k*.2,1.48,24.32,.06,.12,.06,DARK)
+				box(x-2.27,1.17+.069*k,24,.76,.06,.52,c)
+			for k in 3:
+				post(x+.55+k*.223,1.17,24,.078,.32-k*.05,IVORY)
+			box(x,0,20.6,6.8,.87,.72,STEEL)
+			hit(x,0,20.6,6.8,.87,.72)
+			for k in 6:
+				box(x+(k-2.5)*1.1,.87,20.6,.98,.06,.64,DARK)
+			box(x+2.77,.94,20.63,1.,1.26,.59,c)
+			for k in 3:box(x+2.77,1.06+.4*k,20.946,.88,.29,.04,BLACK)
+			if j%3==1:ivy(Vector3(x-3.,3.75,25.04),11,1.11)
+			if j%2==0:scatter(x+.45,25.45,9,1.2)
 			for k in 3:
 				box(x-1.64+k*1.53,2.1,24.5,1.48,.97,.13,FRAME)
 				for v in 4:box(x-1.74+k*1.53,2.25+v*.166,24.574,.96-.125*v,.063,.025,CREAM)
@@ -155,8 +179,22 @@ func north_anchor() -> void:
 				var z:=31.+6.7*i
 				if absf(x-162)<1. or absf(x-198)<1.:continue
 				dining_set(x,z)
+				if (i+j)%4!=0:
+					box(x-.43,.875,z,.57,.022,.38,"954232")
+					mug(x-.58,.898,z-.056,IVORY)
+					box(x-.34,.898,z,.23,.077,.21,GOLD)
+				if (i+j)%3==1:notes(x+.46,.875,z)
+				if j%2:scatter(x-.78,z+.75,6,1.)
 				if i==2:scatter(x-1.,z,8)
 				if i%2==0:panel_light(x,z,2.3)
+		for x in [152.,166.,180.,194.,208.]:
+			for z in [29.,43.,54.]:
+				part("shop")
+				island(x,z,.83)
+				if z==29.:
+					post(x,.53,z,.054,1.58,TEAL)
+					box(x,1.57,z,.93,.71,.1,TEAL)
+					logo("EAT",x,1.79,z+.06,.063,IVORY)
 		for x in [161,199]:
 			for z in [37.,52.]:
 				part("shop")
@@ -204,6 +242,12 @@ func department_store() -> void:
 								facing(x,z+2.,2,tv_unit.bind(0.,0.))
 							2:
 								dining_set(x,z)
+				if (i+j)%4!=0:
+					box(x-.43,.875,z,.57,.022,.38,"954232")
+					mug(x-.58,.898,z-.056,IVORY)
+					box(x-.34,.898,z,.23,.077,.21,GOLD)
+				if (i+j)%3==1:notes(x+.46,.875,z)
+				if j%2:scatter(x-.78,z+.75,6,1.)
 								library_case(x,z-2)
 					elif side and (j+i)%4==0:
 						# Canvas ridge tent, timber deck and a stack of supplies.
@@ -253,6 +297,13 @@ func cinema() -> void:
 			box(x,0,z0,16.7,.02,35.8,"452837")
 			box(x,1.1,z0+s*17.6,14.45,6.1,.27,DARK)
 			box(x,1.29,z0+s*17.4,13.98,5.7,.23,"c7c3ae")
+			for sign_x in [-1.,1.]:
+				for i in 8:
+					box(x+sign_x*(7.12+.133*i),.18,z0+s*(17.-i*.24),.27,7.03,.42,"763042" if i%2 else "9e4047")
+				box(x+sign_x*6.7,.05,z0+s*16,1.1,1.,.9,DARK)
+				bulb(x+sign_x*4.,2.78,z0+s*15.8,"91bada",2.62,8.)
+			for k in [1,4,7,10]:
+				bulb(x,3.6,face+s*(4+k*1.7),"ff8045",1.6,6.5)
 			for row in 11:
 				var z:float=face+s*(4+row*1.7)
 				var y:=1.65-.15*row
