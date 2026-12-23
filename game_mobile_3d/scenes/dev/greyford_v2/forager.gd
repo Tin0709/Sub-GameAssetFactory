@@ -38,7 +38,7 @@ func setup() -> bool:
 	hook.bone_name="Lantern"
 	var lamp:=OmniLight3D.new()
 	hook.add_child(lamp)
-	lamp.position=Vector3(.018,-.066,-.142)
+	lamp.position=Vector3(.012,-.013,-.185)
 	lamp.light_color=Color("ffad58")
 	lamp.light_energy=.36
 	lamp.omni_range=1.12
@@ -57,8 +57,13 @@ func stride(side:String,a:float,phase:float,air:float) -> float:
 	var thigh:=-moving*(.40+.28*running)*swing-bend*.47-air*(.22+.22*a)
 	turn("Leg."+side,thigh,-a*.047,a*.09)
 	turn("Shin."+side,bend)
-	var foot:=thigh+bend
-	return .327*(cos(thigh)-1.)+.373*(cos(foot)-1.)+maxf(.21*sin(foot),-.10*sin(foot))
+	# Pivot-to-sole distances in the rebuilt model's 660-unit design grid.
+	var leg:=Basis.from_euler(Vector3(thigh,-a*.047,a*.09))
+	var foot:=leg*Basis(Vector3.RIGHT,bend)
+	var knee:=272.+(leg*Vector3(16.*a,0,-127)).z
+	var center:=Vector3(9. if a>0 else -18.,-10. if a>0 else -27.,-145.)
+	var low:=knee+(foot*center).z-44.5*absf(foot.x.z)-51.*absf(foot.y.z)
+	return -low*(1.7/660.)
 
 func advance(dt:float,speed:float,airborne:bool) -> void:
 	breath=fmod(breath+dt*2.25,TAU)
@@ -70,17 +75,17 @@ func advance(dt:float,speed:float,airborne:bool) -> void:
 	var sway:=sin(breath)*(1.-moving)
 	var lag:=sin(gait-.59)*moving
 	var lift:=maxf(stride("L",1.,gait,air),stride("R",-1.,gait+PI,air))
-	rig.set_bone_pose_position(joints.Hips,hip_rest+Vector3(.019*lag,0.,.005+lift*(1.-air)))
+	rig.set_bone_pose_position(joints.Hips,hip_rest+Vector3(.019*lag,0.,.002+lift*(1.-air)))
 	var lean:=.065*moving+.117*running+.016*sway
 	turn("Chest",lean,-.026*lag,.094*swing)
 	turn("Head",-lean*.6-.024+.012*sway,.012*lag,-.02-.058*swing)
 	turn("UpperArm.R",-.04-swing*(.42+.23*running),.06,.025)
 	turn("ForeArm.R",-.055-.39*running-.071*lag)
-	turn("UpperArm.L",-.02+.19*swing,-.025,.012)
-	turn("ForeArm.L",-.023-lean-.19*swing-.25*moving-.08*running+.032*lag,.02)
+	turn("UpperArm.L",-.008+.19*swing,-.025,.012)
+	turn("ForeArm.L",0.016-lean-.19*swing-.265*moving-.175*running+.032*lag,.02)
 	turn("Staff",-.046*moving-.043*lag,0.)
 	turn("Lantern",.045+.35*moving+.09*running+.14*lag,.065)
-	turn("Cloak",.027+.018*sway+.24*moving+.40*running+.052*lag,-.05*lag)
+	turn("Cloak",.012+.018*sway+.16*moving+.21*running+.075*lag,-.05*lag)
 	turn("Feather",.029*sway+.07*lag)
 	turn("Braid",-.042-.055*lag,.065*lag)
 	turn("Herbs",-.07-.143*lag,.071*lag)
