@@ -4,7 +4,7 @@ func kitchen() -> void:
 	# Back wall of the Pine Row house. Leave a clear strip between counter and rug.
 	for i in 15:
 		for j in 4:
-			box(-6.5+i*.49,1.13+j*.28,-20.24,.482,.271,.065,["f8dcb1","e7c8a7","e4bb98"][(i+j*2)%3])
+			box(-6.5+i*.49,1.13+j*.28,-20.158,.482,.271,.065,["f8dcb1","e7c8a7","e4bb98"][(i+j*2)%3])
 	for i in 5:
 		var x:float=-6.03+i*1.29
 		var body: String=MINT if i!=2 else INK
@@ -35,7 +35,7 @@ func kitchen() -> void:
 	# Sink, tap, herbs, plates.
 	box(-4.85,1.169,-19.73,.93,.036,.65,STEEL)
 	box(-4.85,1.21,-19.73,.78,.023,.54,"3d6673")
-	post(-4.85,1.16,-20.06,.053,.48,"d79b50")
+	post(-4.85,1.16,-20.025,.053,.48,"d79b50")
 	box(-4.85,1.59,-19.9,.108,.083,.39,"e6b05b")
 	pot(-5.86,1.16,-19.89,1.14)
 	for i in 5:post(-1.05,1.165+i*.061,-19.73,.313,.055,TRIM)
@@ -68,7 +68,7 @@ func lounge() -> void:
 	# Ink-blue three seat sofa with amber piping.
 	box(-6.09,.057,-15.92,3.92,.024,3.27,"662e38")
 	for i in range(7):box(-6.08,.082,-17.3+i*.46,3.7,.013,.444,"bf593e" if i in [0,6] else "994043")
-	for s in [-1,1]:box(-6.05,.097,-15.91,3.25,.013,.062,CREAM)
+	for s in [-1,1]:box(-6.05,.097,-15.91+s*1.26,3.25,.013,.062,CREAM)
 	for i in 3:
 		var z := -16.87+i*.96
 		box(-7.49,.22,z,1.214,.31,.95,"57342a")

@@ -33,23 +33,24 @@ void fragment(){
 	c=mix(vec3(lum),c,1.21);
 	if(green)c*=vec3(1.03,1.13,.91);
 	if(pos.y<-.15 && c.b>c.r){
-		c=vec3(.265,.285,.38);
+		c=vec3(.235,.261,.327);
 		mark=.96+.07*floor(value*3.);
 	}
 	if(pos.y<.003 && pos.y>-.02 && abs(pos.x-8.)<19. && pos.z<10. && pos.z> -8.){
-		c*=vec3(1.06,.942,1.04);
+		c*=vec3(.96,.877,.95);
 	}
 	if(pos.y>4. && face.y<.4 && c.r>.6 && c.g<.36 && abs(pos.x)<7.32){
 		if(value<.18)c=vec3(.77,.51,.37);
 	}
 	float skirt=mix(.64,1.,smoothstep(.0,.58,pos.y))*(1.-face.y)+face.y;
+	if(green && pos.y>1.8 && (abs(pos.x)>7.6 || abs(pos.z)>7.6)){ c*=vec3(.54,.75,.85); c.b+=.078; }
 	vec3 albedo=pow(max(c,vec3(.01)),vec3(2.12))*mark*skirt;
 	ALBEDO=albedo;
 	ROUGHNESS=.94;
 	// Cool bounce keeps readable blue and plum tones under the canopy.
-	EMISSION=albedo*vec3(.095,.083,.16)+vec3(.006,.004,.014);
+	EMISSION=albedo*vec3(.060,.052,.108)+vec3(.003,.002,.008);
 	if (c.r>=.99 && COLOR.g>.79 && COLOR.b<.765 && COLOR.b>.28 && COLOR.r>.998) {
-		EMISSION=vec3(4.6,2.4,.52)*power;
+		EMISSION=vec3(5.4,2.14,.26)*power;
 	}
 	if(COLOR.g>.86 && COLOR.b>.95 && COLOR.r<.55) EMISSION=vec3(.1,1.4,2.)*power;
 }

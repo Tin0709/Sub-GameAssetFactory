@@ -22,25 +22,27 @@ func _ready() -> void:
 func lighting() -> void:
 	super.lighting()
 	var env: Environment=find_children("*","WorldEnvironment",false,false)[0].environment
-	env.ambient_light_color=Color("9ca7ef")
-	env.ambient_light_energy=.46
-	env.tonemap_exposure=1.14
+	env.ambient_light_color=Color("8297e8")
+	env.ambient_light_energy=.31
+	env.tonemap_exposure=1.02
 	env.tonemap_white=4.
 	env.background_color=Color("335e77")
 	env.glow_bloom=.0
 	env.glow_intensity=.61
 	var sun: DirectionalLight3D=find_children("*","DirectionalLight3D",false,false)[0]
-	sun.rotation_degrees=Vector3(-49,34,0)
-	sun.light_energy=.93
-	sun.light_color=Color("ffddcc")
+	sun.rotation_degrees=Vector3(-42,-48,0)
+	sun.light_energy=.69
+	sun.shadow_bias=.024
+	sun.shadow_normal_bias=.32
+	sun.light_color=Color("ffccad")
 	sun.shadow_blur=1.65
 	for light in find_children("*","OmniLight3D",false,false):
 		light.free()
 	mist.shader=Air
 	mist.set_shader_parameter("lights",PackedVector3Array(SOURCES))
 	mist.set_shader_parameter("lamp_power",1.)
-	lamp(Vector3(3.,2.53,5.78),Color("ffad45"),6.6,5.6)
-	lamp(Vector3(2.71,1.52,7.29),Color("ffac53"),1.42,3.86)
+	lamp(Vector3(3.,2.53,5.78),Color("ff922e"),5.6,5.9)
+	lamp(Vector3(2.87,1.76,7.36),Color("ffa039"),3.62,4.6)
 	lamp(SOURCES[1]-Vector3.UP*.25,Color("ffb566"),7.,7.3)
 	lamp(SOURCES[2],Color("ffba68"),4.,5.)
 	lamp(Vector3(-4.6,2.24,-18.72),Color("ffb459"),4.2,5.7)
@@ -70,9 +72,9 @@ func travel(k: int) -> void:
 	inside=false
 	door=0.
 	overview=1.
-	heading=[.51,.43,.32][k]
-	tilt=[.50,.65,.71][k]
-	zoom=[16.5,8.48,10.54][k]
+	heading=[.47,.45,.31][k]
+	tilt=[.462,.64,.68][k]
+	zoom=[17.65,8.75,10.85][k]
 	camera.size=zoom
 	pivot=focus(entry)
 	aim()
@@ -81,7 +83,7 @@ func travel(k: int) -> void:
 	for i in buttons.size():buttons[i].button_pressed=i==stage
 
 func focus(p: Vector3) -> Vector3:
-	var view: Vector3=[Vector3(.33,2.14,2.06),Vector3(-4,1.26,-17.),Vector3(18,1.29,0.)][stage]
+	var view: Vector3=[Vector3(1.06,2.16,2.48),Vector3(-4,1.26,-17.),Vector3(18,1.29,0.)][stage]
 	return (p+Vector3.UP*1.16).lerp(view,overview)
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -100,6 +102,33 @@ func _unhandled_input(event: InputEvent) -> void:
 	else:
 		super._unhandled_input(event)
 		if event is InputEventMouseButton and event.pressed:overview=0.
+
+# Hide foreground objects across the width of an opened room, including the
+# furniture at the edges of the overview, before falling back to Jade's sightline.
+var foreground: Dictionary={}
+func update_view(dt:float,switching:=false) -> void:
+	foreground.clear()
+	var eye:=player.position+Vector3.UP
+	var dir:=camera.global_basis.z
+	var lateral:=camera.global_basis.x
+	var span:=0.
+	if absf(eye.x)<7. and absf(eye.z)<4.6:span=7.3
+	for room in district.rooms:
+		if room.bounds.has_point(eye):
+			span=room.bounds.size.x*.72
+			break
+	if span>0.:
+		for tree in district.trees:
+			var delta:Vector3=tree[1]-eye
+			if delta.dot(dir)>0. and absf(delta.dot(lateral))<span+2.5:
+				foreground[tree[0]]=true
+		for pole in district.poles:
+			var delta:Vector3=pole[1]-eye
+			if delta.dot(dir)>0. and delta.dot(dir)<21.:foreground[pole[0]]=true
+	super.update_view(dt,switching)
+
+func fade(node:Node3D,hidden:bool,dt:float) -> void:
+	super.fade(node,hidden or foreground.has(node),dt)
 
 func _process(dt: float) -> void:
 	if player.position.y< -3.:travel(stage)

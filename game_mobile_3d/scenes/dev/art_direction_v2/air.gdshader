@@ -38,9 +38,11 @@ void fragment(){
 		ao+=max(0.,dot(n,diff)/len-.13)*(1.-smoothstep(.08,.86,len));
 		delta=mat2(vec2(-.737,.676),vec2(-.676,-.737))*delta;
 	}
-	ao=min(.49,ao*.092);
+	ao=min(.61,ao*.145);
 	float d=length(p.xz-focus.xz);
-	float air=smoothstep(5.,28.,max(-dot(p-focus,ray),d*.78));
+	float foot=(1.-smoothstep(.22,.64,d))*(1.-smoothstep(.04,.19,abs(p.y-focus.y)));
+	ao=max(ao,.59*foot);
+	float air=smoothstep(6.,24.,max(-dot(p-focus,ray),d*.78));
 	float cloudiness=0.;
 	for(int i=0;i<3;i++){
 		float h=.45+float(i)*.82;
@@ -50,7 +52,7 @@ void fragment(){
 	}
 	float haze=strength*(.96*air+smoothstep(4.,22.,d)*(.052+cloudiness));
 	haze=clamp(haze*(1.-interior*(1.-smoothstep(5.,13.,d))),0.,.99);
-	vec3 fog=mix(vec3(.059,.177,.211),vec3(.056,.14,.214),air);
+	vec3 fog=mix(vec3(.041,.155,.18),vec3(.025,.102,.161),air);
 	vec3 halo=vec3(0.);
 	for(int i=0;i<5;i++){
 		if((i==0 && fixtures.x<.5) || (i==2 && fixtures.z<.5))continue;
@@ -58,7 +60,7 @@ void fragment(){
 		float along=dot(ray,to);
 		vec3 r=to-ray*along;
 		float r2=dot(r,r);
-		halo+=vec3(1.,.42,.068)*(.46*exp(-r2*3.6)+.057*exp(-r2*.48))*smoothstep(-.11,.15,along);
+		halo+=vec3(1.,.42,.068)*(.62*exp(-r2*3.6)+.061*exp(-r2*.48))*smoothstep(-.11,.15,along);
 	}
 	float edge=.33*smoothstep(.33,.74,length(SCREEN_UV-.5));
 	float alpha=1.-(1.-ao)*(1.-haze)*(1.-edge);
