@@ -88,13 +88,13 @@ func gallery() -> void:
 				arcade_column(x,z)
 				if (x+z)%3==0:ivy(Vector3(x-.32,4.98,z+.68),12)
 		for s in [-1.,1.]:
-			var z:=78+s*13.5
+			var z:float=78+s*13.5
 			for x in [103,257]:
 				part("gallery")
 				for off in [-1.6,-1.4,1.4,1.6]:
 					box(x,.018,z+off,74,.013,.116,BRONZE if absf(off)>1.45 else TEAL)
 				for j in 6:
-					var px:=x-30+j*12
+					var px:float=x-30+j*12
 					panel_light(px,z,3.,GLOW,j%4!=1)
 					if j%2:island(px,z-s*4.55)
 					else:facing(px,z-s*4.55,0 if s<0 else 2,bench_row.bind(0.,0.,2.75,WALNUT))
