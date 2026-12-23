@@ -22,8 +22,10 @@ func build(k:int) -> Node3D:
 	north_anchor()
 	department_store()
 	gallery()
+	var interior_material:=mat
 	outdoors()
 	flush()
+	mat=interior_material
 	occlusion(body)
 	print("EASTGATE shops=",shop_count," lights=",bulbs.size()," parts=",chunks.size()," solids=",body.get_child_count())
 	return world

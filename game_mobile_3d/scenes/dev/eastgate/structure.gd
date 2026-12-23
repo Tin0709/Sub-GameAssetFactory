@@ -155,11 +155,15 @@ func structure() -> void:
 	for r:Rect2 in holes:
 		part("rim")
 		for s in [-.5,.5]:
+			part("rim")
 			var p:=r.get_center()
 			rail(p.x,p.y+s*r.size.y,r.size.x,.12)
-			if r in VOID_RECTS or s<0:rail(p.x+s*r.size.x,p.y,.12,r.size.y)
+			
 			box(p.x,-.42,p.y+s*r.size.y,r.size.x,.42,.21,TEAL)
 			box(p.x,-.32,p.y+s*r.size.y,r.size.x,.073,.25,BRONZE)
+			if r in VOID_RECTS or s<0:
+				part("rim")
+				rail(p.x+s*r.size.x,p.y,.12,r.size.y)
 	# Open clerestory above the court. Opaque roof pieces continue to cast
 	# shadows when hidden so indoor lighting is independent of camera angle.
 	level=0

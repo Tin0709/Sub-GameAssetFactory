@@ -2,16 +2,16 @@ extends "res://scenes/dev/greyford_v2/greyford.gd"
 const Mall=preload("res://scenes/dev/eastgate/mall.gd")
 const Patrol=preload("res://scenes/dev/eastgate/patrol.gd")
 const ROUTES=[
-	["Đài phun nước",Vector3(180,0,86.6),.25,.52,16.8,[Vector2(171,85),Vector2(191,83),Vector2(185,72)]],
-	["Cửa nam",Vector3(180,0,154),.32,.38,20.,[Vector2(175,146),Vector2(189,157),Vector2(183,165)]],
-	["Nhà thuốc",Vector3(69,0,66),-.37,.48,10.,[Vector2(69,59),Vector2(77,67),Vector2(67,73)]],
-	["Siêu thị",Vector3(180,0,55),.27,.61,13.5,[Vector2(180,46),Vector2(171,57),Vector2(188,57)]],
-	["Khu ăn uống",Vector3(180,5.4,37),.34,.48,12.8,[Vector2(180,29),Vector2(177,44),Vector2(184,49)]],
-	["Rạp phim",Vector3(319,5.4,76),.37,.49,13.,[Vector2(316,68),Vector2(330,74),Vector2(307,77)]],
-	["Gia dụng",Vector3(24,5.4,51),-.36,.61,11.,[Vector2(24,44),Vector2(15,51),Vector2(24,60)]],
+	["Đài phun nước",Vector3(180,0,86.6),.26,.435,13.8,[Vector2(171,85),Vector2(191,83),Vector2(185,72)]],
+	["Cửa nam",Vector3(180,0,154),.29,.34,17.6,[Vector2(175,146),Vector2(189,157),Vector2(183,165)]],
+	["Nhà thuốc",Vector3(69,0,66),-.21,.39,8.8,[Vector2(69,59),Vector2(77,67),Vector2(67,73)]],
+	["Siêu thị",Vector3(179,0,42),.34,.49,10.5,[Vector2(180,46),Vector2(171,57),Vector2(188,57)]],
+	["Khu ăn uống",Vector3(174,5.4,32),-.35,.4,9.7,[Vector2(180,29),Vector2(177,44),Vector2(184,49)]],
+	["Rạp phim",Vector3(310,5.4,43),.14,.4,12.8,[Vector2(316,68),Vector2(330,74),Vector2(307,77)]],
+	["Gia dụng",Vector3(24,5.4,54),.42,.46,10.2,[Vector2(24,44),Vector2(15,51),Vector2(24,60)]],
 	["Ban công",Vector3(180,5.4,92.2),.21,.58,16.,[Vector2(169,92),Vector2(190,92),Vector2(181,105)]],
 	["Nhận hàng",Vector3(180,0,-10),2.95,.51,15.,[Vector2(173,-13),Vector2(185,-18),Vector2(180,2)]],
-	["Thể thao",Vector3(310,0,73),2.86,.57,13.,[Vector2(310,66),Vector2(318,74),Vector2(309,81)]],
+	["Thể thao",Vector3(307,0,55),.47,.47,11.,[Vector2(310,66),Vector2(318,74),Vector2(309,81)]],
 	["Khu trò chơi",Vector3(225,5.4,92),3.45,.54,12.,[Vector2(232,91),Vector2(217,89),Vector2(225,99)]],
 	["Bãi xe",Vector3(180,0,214),.27,.55,22.,[Vector2(180,207),Vector2(175,222),Vector2(188,214)]]
 ]
@@ -21,7 +21,9 @@ var active_parts:Array=[]
 var hud_help:Label
 var sky_light:=true
 var upstairs:=false
-var preview:=false
+func framing() -> Vector3:
+	var depth:=clampf(zoom*.31,1.,6.)
+	return (Vector3.FORWARD.rotated(Vector3.UP,heading)*depth+Vector3.UP*zoom*(.112 if stage==1 else .062))*overview
 
 func _ready() -> void:
 	DisplayServer.window_set_title("Eastgate Mall    /    Greyford")
@@ -165,7 +167,8 @@ func travel(k:int) -> void:
 	zoom=ROUTES[stage][4]
 	camera.size=zoom
 	last_cell=Vector3i(999,999,999)
-	pivot=entry+Vector3.UP*1.48
+	overview=1.
+	pivot=entry+Vector3.UP*1.25+framing()
 	aim()
 	update_view(0.,true)
 
@@ -198,7 +201,9 @@ func _process(dt:float) -> void:
 	var p:Vector3=presentation.player_position()
 	if player.global_position.y< -3.:travel(stage);return
 	if player.is_on_floor() or player.smooth_step_active:follow_floor=player.position.y
-	var target:=Vector3(p.x,follow_floor+1.25+smoothstep(11.,22.,zoom)*.72,p.z)
+	if p.distance_to(entry)>.45 or absf(heading-ROUTES[stage][2])>.05 or absf(zoom-ROUTES[stage][4])>.2:
+		overview=move_toward(overview,0.,dt*1.29)
+	var target:=Vector3(p.x,follow_floor+1.25+smoothstep(11.,22.,zoom)*.72,p.z)+framing()
 	pivot+=mira.planar_travel(p)*.74
 	pivot=pivot.lerp(target,1.-exp(-13.*dt))
 	camera.size=lerpf(camera.size,zoom,1.-exp(-12.*dt))
@@ -270,8 +275,11 @@ func update_view(_dt:float,_switching:=false) -> void:
 		elif mode=="ceiling":
 			hidden=inside
 		elif item[3]==1 and not upstairs and inside:
-			hidden=true
-		elif mode in ["wall","pane","stair","canopy","rim","stock","shop","gallery","facade"]:
+			# Across an atrium the far balcony remains visible behind the player.
+			hidden=not (absf(p.x-180)<22 and absf(p.z-78)<14 and (
+				(flat.z>.6 and b.end.z<66.5) or (flat.z<-.6 and b.position.z>89.5)
+				or (flat.x>.6 and b.end.x<158.5) or (flat.x<-.6 and b.position.x>201.5)))
+		elif mode in ["wall","pane","canopy","rim","plant"] or (mode in ["shop","stock","gallery"] and maxf(b.size.x,b.size.z)<6.):
 			hidden=b.grow(.33).intersects_segment(eye,eye+dir*32.)!=null
 		if mode=="pane":
 			m.visible=not hidden
