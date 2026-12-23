@@ -51,6 +51,7 @@ var wrist := Vector3.ZERO
 var carry_weight := 0.
 var pace := 0.
 var point_pace := 0.
+var blade_follow := 0.
 var entry := Vector4.ZERO
 var entry_wrist := Vector3.ZERO
 var return_time := 1.
@@ -116,6 +117,7 @@ func reset() -> void:
 	carry_weight = 0.
 	pace = 0.
 	point_pace = 0.
+	blade_follow = 0.
 	return_time = 1.
 	held_at = -1.
 	held_since = -1.
@@ -195,11 +197,19 @@ func animate(m, dt: float) -> Vector3:
 	carry = carry.lerp(Vector4(-20.,27.,-6.,0.),lerpf(point_pace,pace,.33))
 	var carry_hand := Vector3(-.145,-.324,-.066).lerp(Vector3(-.14,-.33,-.031),moving)
 	carry_hand = carry_hand.lerp(Vector3(-.135,-.241,.118),pace)
-	carry_hand.x -= .007*cos(stride-.3)*pace
-	carry_hand.z += (.015-.005*pace)*sin(stride-.43)*moving
-	carry_hand.y += .009*sin(2.*stride-.78)*moving+.009*sin(stride-1.1)*pace
-	carry.x += (1.4+1.35*pace)*sin(stride-.76)*moving
-	carry.y += lerpf(1.45*sin(2.*stride-1.18),2.1*sin(2.*stride+.62)+1.3*sin(stride-1.4),pace)*moving
+	# Sample the running arm before the sword IK replaces it. Keep its timing
+	# through speed changes, but use a smaller arc for the loaded hand.
+	var arm := rig.get_bone_global_pose(hand).origin - rig.get_bone_global_pose(upper).origin
+	var pump := clampf((arm.z-.04)/.215,-1.,1.)
+	var lift := clampf((arm.y+.18)/.12,-1.,1.)
+	var run := pace*moving*(1.-float(m.air))
+	var walk := moving*(1.-pace)
+	blade_follow = lerpf(blade_follow,pump*run,1.-exp(-dt*18.))
+	carry_hand.x += (.019*pump-.009*sin(stride))*run
+	carry_hand.z += .015*sin(stride-.43)*walk + .079*pump*run
+	carry_hand.y += .009*sin(2.*stride-.78)*walk + .051*lift*run
+	carry.x += 1.4*sin(stride-.76)*walk + 4.6*blade_follow
+	carry.y += 1.45*sin(2.*stride-1.18)*walk + 8.2*blade_follow - 2.6*cos(2.*stride-2.)*run
 	guard_age = 1. if active else move_toward(guard_age,0.,dt*.79)
 	var guard := smoothstep(0.,.65,guard_age) * (1.-moving*.65)
 	carry = carry.lerp(Vector4(-31,4,-9,.22),guard)
@@ -396,7 +406,7 @@ func place(dt: float) -> void:
 	var sway := shoulder.origin-rig.get_bone_global_rest(upper).origin
 	sway.z -= .018+.045*pace
 	sway.y += .07-.03*pace
-	goal -= sway*Vector3(.42,.22+.29*pace,.72)*carry_weight
+	goal -= sway*Vector3(.42,.22+.11*pace,.72-.48*pace)*carry_weight
 	# Preserve a soft bend even on the fastest part of a swing. Compensate
 	# for the stride with the arm direction instead of straightening the elbow.
 	var reach := lerpf(goal.length(),wrist.length(),carry_weight*(.88-.36*pace))
