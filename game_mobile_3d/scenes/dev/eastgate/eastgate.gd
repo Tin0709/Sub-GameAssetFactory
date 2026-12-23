@@ -79,9 +79,12 @@ func fail_lab() -> void:
 	set_process_unhandled_input(false)
 
 func ui() -> void:
-	atlas=Control.new()
+	atlas=preload("res://scenes/dev/eastgate/directory.gd").new()
+	atlas.lab=self
 	atlas.hide()
 	$HUD.add_child(atlas)
+	atlas.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	atlas.z_index=10
 	place=Label.new()
 	place.position=Vector2(17,15)
 	place.add_theme_font_size_override("font_size",15)
@@ -91,7 +94,7 @@ func ui() -> void:
 	hud_help=Label.new()
 	hud_help.add_theme_stylebox_override("normal",plate("102426dd",9))
 	hud_help.add_theme_font_size_override("font_size",14)
-	hud_help.text="  1–9 / Tab   Đổi khu      Chuột phải   Xoay      Cuộn   Zoom      G   Ánh sáng      Z   Zombie      X   Kiếm      E   Chém      H   Ẩn HUD  "
+	hud_help.text="  M   Bản đồ      1–9 / Tab   Đổi khu      Chuột phải   Xoay      Cuộn   Zoom      G   Ánh sáng      Z   Zombie      X   Kiếm      E   Chém      H   Ẩn HUD  "
 	$HUD.add_child(hud_help)
 	hud_help.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
 	hud_help.position.y-=16
@@ -154,6 +157,7 @@ func weather() -> void:
 	env.fog_light_color=Color("abbec2" if sky_light else "3b586a")
 
 func travel(k:int) -> void:
+	atlas.hide()
 	stage=posmod(k,ROUTES.size())
 	entry=ROUTES[stage][1]+Vector3.UP*.068
 	_release_sword()
@@ -174,6 +178,14 @@ func travel(k:int) -> void:
 
 func _unhandled_input(event:InputEvent) -> void:
 	if event is InputEventKey and event.pressed and not event.echo:
+		if event.keycode==KEY_M or (atlas.visible and event.keycode==KEY_ESCAPE):
+			_release_sword()
+			$HUD.show()
+			atlas.visible=not atlas.visible
+			encounter.refresh()
+			get_viewport().set_input_as_handled()
+			return
+		if atlas.visible and event.keycode==KEY_H:return
 		if event.keycode>=KEY_1 and event.keycode<=KEY_9:
 			travel(event.keycode-KEY_1)
 			return
@@ -216,6 +228,7 @@ func _process(dt:float) -> void:
 	var kick:=mira.sword.camera_kick() if _armed() else Vector3.ZERO
 	camera.h_offset=camera.global_basis.x.dot(kick)
 	camera.v_offset=camera.global_basis.y.dot(kick)
+	if atlas.visible:atlas.queue_redraw()
 	var nearest:=0
 	var distance:=INF
 	for i in ROUTES.size():
