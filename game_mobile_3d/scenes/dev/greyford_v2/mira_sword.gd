@@ -21,7 +21,7 @@ const CUTS := [
 		[-.090,Vector4(-165,32,-58,.80),Vector3(-.208,.018,-.28)],
 		[-.036,Vector4(-121,22,-28,.93),Vector3(-.359,-.10,-.041)],
 		[.0,Vector4(-71,15,4,1.11),Vector3(-.312,-.138,.196)],
-		[.081,Vector4(-65,6,19,1.03),Vector3(-.285,-.172,.219)],
+		[.081,Vector4(-65,6,19,1.03),Vector3(-.263,-.17,.236)],
 		[.185,Vector4(-81,-10,29,.78),Vector3(-.233,-.175,.237)],
 		# Brake below the ribs, outside the target. Don't draw a second cut.
 		[.273,Vector4(-57,-37,42,1.13),Vector3(-.118,-.202,.261)],
@@ -29,13 +29,13 @@ const CUTS := [
 		[.524,Vector4(-55,-12,6,.39),Vector3(-.06,-.269,.142)],
 		[.65,Vector4(-31,4,-9,.22),Vector3(-.145,-.273,.04)]],
 	[ # Diving cut. Keep the sword lifted until a real floor contact.
-		[-.145,Vector4(-139,65,-42,.11),Vector3(-.295,.045,-.189)],
-		[-.054,Vector4(-89,76,-28,.14),Vector3(-.279,.127,.195)],
-		[.0,Vector4(-1,-10,32,1.02),Vector3(.048,.061,.368)],
-		[.065,Vector4(14,-47,53,1.36),Vector3(.131,-.14,.32)],
+		[-.145,Vector4(-139,65,-42,.11),Vector3(-.32,.045,-.135)],
+		[-.062,Vector4(-89,76,-28,.14),Vector3(-.279,.127,.195)],
+		[.0,Vector4(-1,-10,32,1.02),Vector3(.087,.086,.349)],
+		[.065,Vector4(14,-47,53,1.36),Vector3(.174,-.099,.303)],
 		[.165,Vector4(3,-51,42,1.14),Vector3(.043,-.19,.247)],
 		[.30,Vector4(-43,-38,14,.61),Vector3(-.044,-.197,.208)],
-		[.413,Vector4(-60,-23,4,.35),Vector3(-.058,-.22,.169)]]
+		[.413,Vector4(-73,-37,4,.35),Vector3(-.014,-.207,.208)]]
 ]
 
 var rig: Skeleton3D
@@ -258,7 +258,7 @@ func animate(m, dt: float) -> Vector3:
 		source_age = raw
 		var t := age-contact
 		if aerial and not combo.air_landing_started:
-			t = minf(t,-.074)
+			t = minf(t,-.069)
 		if last_audio != serial and t >= float([-.084,-.071,-.096,-.057][strike]):
 			last_audio = serial
 			sound.swing(strike)
