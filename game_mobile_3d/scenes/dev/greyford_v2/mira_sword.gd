@@ -151,13 +151,13 @@ func animate(m, dt: float) -> Vector3:
 	var active: bool = aerial or combo.phase == &"attack"
 	var moving: float = m.moving
 	# Low outside guard at a walk. Bring the forearm up and forward at
-	# speed, with a little delayed lift from each footfall, not an arm pump.
+	# speed, with a little delayed lift from each footfall.
 	pace = lerpf(pace,smoothstep(.0,1.,m.running)*moving,1.-exp(-dt*12.))
 	var stride := TAU*float(m.phase)
-	var carry := Vector4(-33.,-32.,-8.,.0).lerp(Vector4(-27.,-40.,-5.,0.),moving)
-	carry = carry.lerp(Vector4(-24.,-23.,-4.,0.),pace)
-	var carry_hand := Vector3(-.176,-.302,-.076).lerp(Vector3(-.169,-.312,.045),moving)
-	carry_hand = carry_hand.lerp(Vector3(-.174,-.224,.176),pace)
+	var carry := Vector4(-33.,-32.,-8.,.0).lerp(Vector4(-24.,-33.,-5.,0.),moving)
+	carry = carry.lerp(Vector4(-21.,-12.,-4.,0.),pace)
+	var carry_hand := Vector3(-.176,-.302,-.076).lerp(Vector3(-.174,-.304,.063),moving)
+	carry_hand = carry_hand.lerp(Vector3(-.176,-.187,.174),pace)
 	carry_hand.z += .019*sin(stride-.43)*moving
 	carry_hand.y += .009*sin(2.*stride-.78)*moving
 	carry.x += 1.4*sin(stride-.76)*moving
@@ -301,7 +301,7 @@ func place(dt: float) -> void:
 	goal -= sway*Vector3(.48,.44,.76)*carry_weight
 	var d := clampf(goal.length(),.092,a.length()+b.length()-.0003)
 	var axis := goal.normalized()
-	var pole := Vector3(-.95,-.84,-.55).lerp(Vector3(-.54,-.79,-1.),carry_weight).slide(axis).normalized()
+	var pole := Vector3(-.95,-.84,-.55).lerp(Vector3(-.39,-.71,-1.2),carry_weight).slide(axis).normalized()
 	var k := (a.length_squared()-b.length_squared()+d*d)/(2.*d)
 	var bend := axis*k+pole*sqrt(maxf(.0,a.length_squared()-k*k))
 	var upper_basis := Basis(Quaternion(a.normalized(),bend.normalized()))*shoulder.basis
