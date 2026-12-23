@@ -36,8 +36,8 @@ const CUTS := [
 		[-.067,Vector4(-4,77,-19,.23),Vector3(-.081,.16,.32)],
 		[.0,Vector4(9,-54,35,1.23),Vector3(.14,-.237,.362)],
 		[.051,Vector4(14,-57,45,1.32),Vector3(.17,-.247,.337)],
-		[.118,Vector4(13,-45,43,1.12),Vector3(.154,-.215,.288)],
-		[.213,Vector4(4,-42,33,.96),Vector3(.076,-.241,.256)],
+		[.118,Vector4(13,-32,43,1.12),Vector3(.154,-.182,.288)],
+		[.213,Vector4(4,-37,33,.96),Vector3(.076,-.224,.256)],
 		[.329,Vector4(-32,-29,9,.52),Vector3(-.05,-.242,.216)],
 		[.426,Vector4(-48,-19,-5,.24),Vector3(-.138,-.258,.139)]]
 ]
@@ -92,6 +92,7 @@ var turn_time := -1.
 var draw := 0.
 var trail_gate := Vector2.ZERO
 var dive_time := 0.
+var lift_start := 0.
 var bracing := 0.
 var floor_weight := 0.
 var pulse_pending := false
@@ -131,6 +132,9 @@ func setup(skeleton: Skeleton3D, soles: Dictionary) -> void:
 
 func reset() -> void:
 	clear()
+	if dust: dust.clear()
+	impact_token = -1
+	receiver = {}
 	bracing = 0.
 	fall_time = INF
 	plunge = false
@@ -186,6 +190,7 @@ func _sample(t: float, start: float) -> void:
 	var prev_wrist := entry_wrist
 	var earlier := start
 	for key in CUTS[strike]:
+		if strike == 3 and key[0] <= start: continue
 		if t < key[0]:
 			var u := clampf((t-earlier)/maxf(.001,key[0]-earlier),0.,1.)
 			# Preserve speed through contact. The backswing and recovery ease out.
@@ -283,6 +288,13 @@ func animate(m, dt: float) -> Vector3:
 				contact = float(combo.native_windows[strike].melee)/combo.playback_rate()
 			age = 0.
 			dive_time = 0.
+			lift_start = -contact
+			if aerial:
+				# Skip the backswing when there is only time for a high guard.
+				var air_left := 0. if combo.air_landing_started else fall_time
+				if air_left < .083: lift_start = -.104
+				elif air_left < .132: lift_start = -.156
+				age = contact+lift_start
 			spin = 0.
 			held_at = -1.
 			held_since = -1.
@@ -299,8 +311,8 @@ func animate(m, dt: float) -> Vector3:
 			dive_time += dt
 			var prepare := 1.-smoothstep(.0,.115,fall_time)
 			var apex := contact-lerpf(.156,.071,prepare)
-			raw = maxf(age,minf(dive_time*lerpf(1.,1.7,prepare),apex))
-		elif aerial:
+			raw = maxf(age,minf(contact+lift_start+dive_time*lerpf(1.,1.7,prepare),apex))
+		elif aerial and held_at < 0. and raw < contact:
 			# A last-moment tap uses a shorter lift, never a one-frame teleport.
 			raw = maxf(age,minf(raw,age+dt*maxf(1.,(contact-age)/maxf(contact-raw+dt,dt))))
 		# Sample the contact pose even if a slow render frame spans the whole cut.
@@ -327,7 +339,7 @@ func animate(m, dt: float) -> Vector3:
 			var ref = m.actor.reference_audio
 			var key := ["Attack1","Attack2","Attack3","AirAttack"][strike] as String
 			if not ref or ref.groups.get(key,[]).is_empty(): sound.swing(strike)
-		_sample(t,-contact)
+		_sample(t,lift_start)
 		var relax := smoothstep(.52,.66,t) if strike == 2 else smoothstep(.31,.52,t) if aerial else 0.
 		pose = pose.lerp(carry,relax)
 		# Lift the point first so the pommel clears the returning forearm.
@@ -347,7 +359,7 @@ func animate(m, dt: float) -> Vector3:
 			cutting = cutting and combo.air_landing_started
 			if combo.air_landing_started:
 				floor_weight = smoothstep(-.033,.0,t)*(1.-smoothstep(.044,.103,t))
-				pulse_pending = t >= 0. and not shock.visible and t < .115
+				pulse_pending = t >= -.005 and not shock.visible and t < .115
 	carry_weight = moving*(1.-strength)*(1.-float(m.air))
 	# Brief smear on the cutting edge only. Keep the hilt pinned in the hand.
 	var stretch := 0.
@@ -387,6 +399,8 @@ func animate(m, dt: float) -> Vector3:
 	# Release the counterweight with the cut, so the off hand doesn't
 	# stay extended while the sword hand is already back at the hip.
 	var balance := lerpf(guard*.26,1.,strength)*smoothstep(0.,.40,draw)
+	if aerial:
+		balance = smoothstep(0.,.089,age-contact-lift_start)*(1.-smoothstep(.216,.48,age-contact))
 	_turn_arm(left_arm,Vector3(-.36+twist*.69,-.58-.28*pose.w-.24*drive,.1),balance)
 	_turn_arm(left_elbow,Vector3(-.71+twist*.14-.34*load+.28*drive,.01,-.19),balance)
 	var grounded := (1.-moving)*(1.-float(m.air))
@@ -397,7 +411,7 @@ func animate(m, dt: float) -> Vector3:
 		# Open into a staggered stance before landing. Keep the front boot
 		# loaded through the follow-through, then step back into guard.
 		var t := age-contact
-		var catch := smoothstep(-.136,-.022,t)*(1.-smoothstep(.199,.41,t))
+		var catch := smoothstep(lift_start,-.079,t)*(1.-smoothstep(.199,.41,t))
 		bracing = catch
 		plant_weight = maxf(plant_weight,catch)
 		var sink := smoothstep(-.086,.027,t)*(1.-smoothstep(.061,.287,t))
@@ -424,10 +438,12 @@ func foot_target(id: int, left: bool) -> Transform3D:
 	var t := turn_time
 	if bracing > 0.:
 		var slide := smoothstep(.0,1.,bracing)
+		var tuck := 1.-smoothstep(-.157,-.077,age-contact)
 		yaw = (.12 if left else -.35)*slide
 		pos += Vector3(.058 if left else -.06,0.,.244 if left else -.156)*slide
+		pos += (Vector3(0.,.195,-.06) if left else Vector3(0.,.103,-.154))*tuck
 		if not left:
-			pitch = .37*slide
+			pitch = .37*slide+.38*tuck
 			pos += left_toe-Basis(Vector3.RIGHT,pitch)*left_toe
 		if age > contact+.19: pos.y += .057*sin(PI*slide)
 	elif t >= 0. and left:
