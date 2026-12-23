@@ -1,38 +1,30 @@
 extends Node3D
-## A closed walking circuit in the level Quick Mart parking lot. One cycle
-## is two steps. Plant each foot at a fixed world point, even on a bend.
+## Mira-sized, +Z forward. Travel is owned by the lab CharacterBody3D.
 const Model := preload("res://scenes/dev/greyford_v2/walker_model.gd")
-const ROUTES := [
-	# Centre XZ, radius, starting angle, metres per cycle, metres per second
-	[13.85,6.58,1.42,-.55,1.04,1.04],
-	[20.65,5.68,1.50,2.05,1.13,.92],
-	[17.58,10.06,1.32,3.55,1.18,1.51]]
 var hips := Node3D.new()
-var chest:Node3D
-var head:Node3D
+var chest: Node3D
+var head: Node3D
 var arms := []
 var legs := []
-var kind:int
-var center:Vector3
-var radius:float
-var stride:float
-var speed:float
-var direction:float
-var angle:float
-var phase:float
-var clock:=0.
-var size_factor:float
+var kind: int
+var phase: float
+var clock := 0.
+var size_factor: float
+var move := 0.
+var run := 0.
+var guard := 0.
+var air := 0.
+var compression := 0.
+var down_speed := 0.
+var plants := [Vector3.INF, Vector3.INF]
+var mode := "idle"
+var lead := 0
+var swing := false
+var pieces: Array[MeshInstance3D] = []
 
-func setup(variant:int) -> void:
+func setup(variant: int) -> void:
 	kind = variant
 	name = ["Clerk","RoadCrew","Hood"][kind]
-	var path:Array = ROUTES[kind]
-	center = Vector3(path[0],.004,path[1])
-	radius = path[2]
-	angle = path[3]
-	stride = path[4]
-	speed = path[5]
-	direction = -1. if kind==1 else 1.
 	phase = [.15,.51,.82][kind]
 	size_factor = [1.,1.065,.96][kind]
 	scale = Vector3.ONE*size_factor
@@ -43,77 +35,109 @@ func setup(variant:int) -> void:
 	for s in [-1,1]:
 		arms.append(model.arm(chest,s))
 		legs.append(model.leg(hips,s))
-	advance(0.)
+	pieces.assign(find_children("*","MeshInstance3D",true,false))
 
-func _process(dt:float) -> void:
-	if visible: advance(dt)
-
-func advance(dt:float) -> void:
+func animate(dt: float, motion: Vector3, alert: bool, floor_contact: bool,
+		attack_time: float, flinch: float, rise: float) -> void:
 	clock += dt
-	# Slow briefly on the loaded side, then push off with the other leg.
-	var drag:float = [.13,.23,.08][kind]
-	var distance := dt*speed*(1.-drag*cos(TAU*(phase-.32)))
-	phase = fposmod(phase+distance/stride,1.)
-	angle = wrapf(angle+direction*distance/radius,-PI,PI)
-	position = center+Vector3(cos(angle),0,sin(angle))*radius
-	rotation.y = -angle+(PI if direction<0. else 0.)
+	var speed := motion.slide(Vector3.UP).length()
+	var moving := speed > .12 and floor_contact and attack_time < 0. and flinch < .01
+	move = move_toward(move, float(moving), dt*8.)
+	run = move_toward(run, smoothstep(1.55,2.85,speed) if moving else 0., dt*6.)
+	guard = move_toward(guard,float(alert),dt*5.)
+	if not floor_contact:
+		down_speed = maxf(down_speed,-motion.y)
+	else:
+		compression = maxf(compression,clampf(down_speed*.17,0.,1.))
+		down_speed = 0.
+	compression = move_toward(compression,0.,dt*5.5)
+	air = move_toward(air,float(not floor_contact),dt*8.)
+	var attacking := attack_time >= 0.
+	if attacking and not swing: lead = 1-lead
+	swing = attacking
+	mode = "idle"
+	if moving: mode = "run" if run > .5 else "walk"
+	elif alert: mode = "alert"
+	if air > .3: mode = "fall"
+	elif compression > .1: mode = "land"
+	if rise > .02: mode = "rise"
+	if swing: mode = "attack"
+	if flinch > .01: mode = "stagger"
+	# Sample the Lab notify clock, including its slower follow-through.
+	var a := attack_time
+	var wind := smoothstep(.0,.38,a)*(1.-smoothstep(.40,.56,a))
+	var slash := smoothstep(.39,.57,a)*(1.-smoothstep(.66,.96,a))
+	var drive := smoothstep(.43,.58,a)*(1.-smoothstep(.59,.84,a))
+	var side_attack := 1. if lead == 1 else -1.
+	var stride := lerpf(1.07,1.69,run)*size_factor
+	if moving: phase = fposmod(phase+speed*dt/stride,1.)
 	var t := TAU*phase
-	# Mira's BounceWalk catch and release, retimed by distance. The work
-	# boots take more weight on one leg, the hoodie has a quicker rebound.
+	var breath := sin(clock*2.57+kind*2.)
 	var beat := 2.*t-.52
 	var load := pow(.5+.5*cos(beat),1.22)
-	var spring:float = [.113,.096,.122][kind]
-	hips.position = Vector3(-.039*sin(t+.219),.761-spring*load-.007*sin(t),.007*cos(beat))
-	for i in 2: _step(i,fposmod(phase+i*.5,1.))
-	var lean:float = [.235,.305,.26][kind]
-	var stagger := sin(clock*1.58+kind)
-	var weight:float = [1.,1.22,.85][kind]
-	chest.rotation = Vector3(lean+.065*cos(beat-.38)+.039*sin(t)*weight,-.14*cos(t-.313),-.077*sin(t+.57)*weight-drag*.37)
-	head.rotation = Vector3(-lean+.07+.064*sin(beat-.82),.24*stagger+.11*cos(t),.083*sin(t-.92)+.089)
+	var spring: float = [.102,.087,.111][kind]
+	var bounce := (.043-(spring+.024*run)*load)*move
+	var tilt: float = [.16,.23,.19][kind]
+	var sway := sin(t+.20)*move
+	var h := .714+bounce+.009*breath-.056*wind-.074*slash-.06*flinch-.155*rise-.13*compression+.023*air
+	var push := .154*slash-.076*wind-.065*flinch
+	hips.position = Vector3(-.036*sway+.034*side_attack*(wind-slash),h,push+.006*cos(beat))
+	var lean := tilt+.10*run+.038*guard+.04*breath+.055*cos(beat-.38)*move
+	lean += .27*slash-.18*wind-.43*flinch+.38*rise+.16*compression
+	var twist := -.158*cos(t-.31)*move+side_attack*(-.61*wind+.57*slash)+.25*flinch
+	chest.rotation = Vector3(lean,twist,-.076*sway-.05+.12*side_attack*slash)
+	head.rotation = Vector3(-lean*.69+.096+.052*sin(beat-.8)*move+.28*flinch+.16*rise,
+		.24*sin(clock*1.56+kind)*(1.-guard)-.74*twist,.076*sin(t-.93)*move+.084)
 	for i in 2:
 		var side := -1. if i==0 else 1.
-		# Both arms reach forward. One long lateral sway per stride, two
-		# smaller vertical impulses. Let the elbow and the heavy hand trail.
+		var u := fposmod(phase+i*.5,1.)
+		_step(i,u,stride,moving)
+		# Loose, asymmetric hands. The shoulder on the support side swings
+		# back while the opposite knee comes through. Wrist trails elbow.
 		var upper:Node3D = arms[i][0]
 		var lower:Node3D = arms[i][1]
 		var hand:Node3D = arms[i][2]
-		var pulse := beat-.32*weight+side*.18
-		var wave := cos(t-.46)*side
-		upper.position.y = .327+.011*sin(pulse)-.013*wave
-		upper.position.z = .017+.023*wave
-		upper.rotation = Vector3(-PI*.5-lean+.118-.107*sin(pulse)/weight-.093*wave+side*.053,
-			side*.066+.099*sin(t-.44)+.032*stagger,.041*side)
-		lower.rotation = Vector3(-.182-.085*sin(pulse-.55*weight)-.048*side*cos(t-.82),-.036*side,.042*side)
-		hand.rotation = Vector3(.48+.19*cos(pulse-.83*weight)+side*.093*sin(t-.9),-.085*side,.09*sin(t-.8))
+		var wave := cos(t-.34)*side*move
+		var lag := cos(t-.81)*side*move
+		var lift := 1. if i==lead else 0.
+		upper.position.y = .327+.012*sin(beat-.4)*move+.028*wind*lift
+		upper.position.z = .011+.024*wave+.035*drive*lift
+		var pitch := -lean+.045+.074*side-wave*(.41+.35*run)+.06*breath
+		pitch += lift*(.77*wind-1.68*slash)+(1.-lift)*(-.52*wind+.76*slash)+.53*flinch
+		upper.rotation = Vector3(pitch,side*(.08+.28*wind-.47*slash*lift),
+			side*(.177+.086*run+.35*air+.45*wind*lift+.19*flinch))
+		lower.rotation = Vector3(-.26-.65*run-.16*guard+.14*lag-.67*wind*lift+.34*drive*lift,
+			-.06*side,-.068*side)
+		hand.rotation = Vector3(.155+.15*sin(t-.97)*side*move+.058*breath-.25*wind,.04*side,.1*side)
 
-# Signed offset along the path to a sole's planted location, in root space.
-func _plant(offset:float, side:float) -> Vector3:
-	var a := direction*offset/radius
-	var r := radius/size_factor
-	return Vector3(.098*side,0,0).rotated(Vector3.UP,-a) + Vector3(direction*r*(cos(a)-1.),0.,direction*r*sin(a))
-
-func _step(i:int,u:float) -> void:
+func _step(i:int,u:float,stride:float,moving:bool) -> void:
 	var side := -1. if i==0 else 1.
-	var old := (.25-u)*stride
-	var s := clampf((u-.5)*2.,0.,1.)
-	var transfer := smoothstep(0.,1.,s)
-	var along_path := old+stride*transfer
-	var foot := _plant(along_path,side)
-	var lift := sin(PI*s)
-	# Swing outside the stance leg instead of cutting across the curve.
-	foot.x += side*.046*lift
-	foot.y = .131+lift*(.144 if i==kind%2 else .097)
+	var support := lerpf(.52,.366,run)
+	var s := clampf((u-support)/(1.-support),0.,1.)
+	var along := (.5*support-u+smoothstep(0.,1.,s))*stride/size_factor
+	var lift := sin(PI*s)*move
+	var foot := Vector3(side*(.117+.042*lift),.131+lift*(.108+.115*run),
+		lerpf(.068*side,along,move))
+	foot.z += air*side*.19
+	foot.y += air*(.14+.06*side)
+	# Anchor the stance boot through turns. Limit reach on abrupt reversals.
+	if moving and move >= .99 and u < support:
+		if not plants[i].is_finite(): plants[i] = to_global(foot)
+		var lock := to_local(plants[i])
+		lock.y = .131
+		foot += (lock-foot).limit_length(.087)*(1.-smoothstep(support-.065,support,u))
+	else:
+		plants[i] = Vector3.INF
 	var thigh:Node3D = legs[i][0]
 	var shin:Node3D = legs[i][1]
 	var boot:Node3D = legs[i][2]
 	var delta := foot-hips.position-thigh.position
 	var d := clampf(delta.length(),.10,.662)
 	var down := delta.normalized()
-	var along := (.322*.322-.34*.34+d*d)/(2.*d)
-	var knee := down*along+Vector3.BACK.slide(down).normalized()*sqrt(maxf(0.,.322*.322-along*along))
+	var along_leg := (.322*.322-.34*.34+d*d)/(2.*d)
+	var knee := down*along_leg+Vector3.BACK.slide(down).normalized()*sqrt(maxf(0.,.322*.322-along_leg*along_leg))
 	var upper := Basis(Quaternion(Vector3.DOWN,knee.normalized()))
 	var lower := Basis(Quaternion(Vector3.DOWN,(delta-knee).normalized()))
 	thigh.basis = upper
 	shin.basis = upper.transposed()*lower
-	var roll := .37*lift*cos(s*PI)
-	boot.basis = lower.transposed()*Basis(Vector3.UP,-direction*along_path/radius)*Basis(Vector3.RIGHT,roll)
+	boot.basis = lower.transposed()*Basis(Vector3.UP,.07*side)*Basis(Vector3.RIGHT,.46*lift*cos(s*PI)+.26*air)
