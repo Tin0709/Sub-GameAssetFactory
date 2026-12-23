@@ -35,7 +35,7 @@ func household() -> void:
 	facing(table_x,table_z,variant%2,dining_set.bind(0.,0.))
 	mug(table_x-.53,.872,table_z,"849f9a")
 	visit("cook",-w+1.96,-d+3.33)
-	visit("dine",-1.,table_z)
+	visit("dine",-1.276,table_z)
 	if variant%2==0:
 		dresser(-1.69,-d+.53,1.36,.85,2,"967354")
 		notes(-1.81,.85,-d+.48)
@@ -43,12 +43,12 @@ func household() -> void:
 		pot(-1.27,.036,-d+.68,1.15)
 	# Older plans have an enclosed eat-in kitchen or a short serving counter.
 	if kind=="HOUSE" and variant in [1,3,6]:
-		var seam:=.33
+		var seam:=.859
 		divide_door(false,seam,-w,-.69,-2.99,1.58)
 		divide_door(true,-.69,-d,seam,-d+2.11,1.63)
 		visit("kitchen pass",-2.98,seam-.72)
 	elif kind=="HOUSE" and variant in [2,4,7]:
-		divide(-1.01,-d+1.96,.134,3.92)
+		divide(-.624,-d+1.96,.134,3.92)
 		dresser(-2.31,-.576,2.42,.903,3,"526c68")
 		box(-2.31,.903,-.576,2.55,.061,.847,LIP)
 		mug(-1.52,.964,-.61)
