@@ -113,7 +113,7 @@ func travel(k:int) -> void:
 
 func focus(p:Vector3) -> Vector3:
 	if stage==8:return (p+Vector3.UP*1.46).lerp(Vector3(62,8.5,-279),overview)
-	return p+Vector3.UP*1.46
+	return p+Vector3.UP*lerpf(.91,1.46,smoothstep(3.6,6.,zoom))
 
 func swap_survivor() -> void:
 	if not jade:return
@@ -160,6 +160,9 @@ func _unhandled_input(event:InputEvent) -> void:
 					if mesh.material_override and mesh.material_override.shader==Town.Surface:
 						mesh.material_override.set_shader_parameter("power",float(illuminated))
 				return
+	if event is InputEventMouseButton and event.pressed and event.button_index==MOUSE_BUTTON_WHEEL_UP:
+		zoom=maxf(3.45,zoom*.88)
+		return
 	super._unhandled_input(event)
 
 func fade(node:Node3D,hidden:bool,dt:float) -> void:
