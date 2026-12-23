@@ -4,12 +4,12 @@ extends "res://scenes/dev/greyford_v2/mira_blade.gd"
 # time / blade yaw, elevation, chest yaw, load / wrist target (right = -X)
 const CUTS := [
 	[ # Outside draw, cross-body cut, open the trailing shoulder.
-		[-.052,Vector4(-163,3,-29,.21),Vector3(-.22,.068,-.342)],
-		[-.018,Vector4(-108,-8,-12,.47),Vector3(-.38,.092,.045)],
-		[.009,Vector4(0,-12,46,1.12),Vector3(.043,-.04,.39)],
-		[.052,Vector4(103,-3,106,.78),Vector3(.367,.018,.112)],
-		[.161,Vector4(138,-2,105,.43),Vector3(.319,.0,.013)],
-		[.29,Vector4(144,0,94,.34),Vector3(.31,.0,.025)]],
+		[-.042,Vector4(-139,9,-29,.21),Vector3(-.277,-.109,-.115)],
+		[-.018,Vector4(-108,-8,-12,.47),Vector3(-.338,-.065,.119)],
+		[.009,Vector4(0,-12,46,1.12),Vector3(-.021,-.062,.377)],
+		[.052,Vector4(103,-3,106,.78),Vector3(.345,-.061,.126)],
+		[.161,Vector4(138,-2,105,.43),Vector3(.313,-.085,.072)],
+		[.29,Vector4(144,0,94,.34),Vector3(.283,-.103,.081)]],
 	[ # Return from the left, lift across the chest into the high guard.
 		[-.049,Vector4(155,1,108,.32),Vector3(.32,.03,-.04)],
 		[-.015,Vector4(104,5,76,.66),Vector3(.29,.015,.24)],
@@ -49,6 +49,11 @@ var carry_weight := 0.
 var pace := 0.
 var entry := Vector4.ZERO
 var entry_wrist := Vector3.ZERO
+var return_time := 1.
+var return_pose := Vector4.ZERO
+var return_wrist := Vector3.ZERO
+var upper_bind: Basis
+var lower_bind: Basis
 var contact := 0.0
 var age := 0.0
 
@@ -80,6 +85,8 @@ func setup(skeleton: Skeleton3D, soles: Dictionary) -> void:
 	upper = rig.find_bone("Upper.R")
 	lower = rig.find_bone("Lower.R")
 	hand = rig.find_bone("Hand.R")
+	upper_bind = _bind_frame(upper,lower)
+	lower_bind = _bind_frame(lower,hand)
 	left_arm = rig.find_bone("Upper.L")
 	left_elbow = rig.find_bone("Lower.L")
 
@@ -99,6 +106,7 @@ func reset() -> void:
 	wrist = Vector3.ZERO
 	carry_weight = 0.
 	pace = 0.
+	return_time = 1.
 	pose = Vector4.ZERO
 
 func equip(actor: CharacterBody3D, value: bool) -> void:
@@ -137,7 +145,7 @@ func _sample(t: float, start: float) -> void:
 				if key[0] == 0.: s = u*u*(2.-u)
 				if earlier == 0.: s = 1.-(1.-u)*(1.-u)
 			pose = prev.lerp(key[1],s)
-			wrist = prev_wrist.lerp(key[2],s)
+			wrist = prev_wrist.slerp(key[2],s)
 			return
 		earlier = key[0]
 		prev = key[1]
@@ -156,8 +164,8 @@ func animate(m, dt: float) -> Vector3:
 	var stride := TAU*float(m.phase)
 	var carry := Vector4(-33.,-32.,-8.,.0).lerp(Vector4(-24.,-33.,-5.,0.),moving)
 	carry = carry.lerp(Vector4(-22.,11.,-4.,0.),pace)
-	var carry_hand := Vector3(-.176,-.302,-.076).lerp(Vector3(-.174,-.304,.063),moving)
-	carry_hand = carry_hand.lerp(Vector3(-.176,-.187,.174),pace)
+	var carry_hand := Vector3(-.176,-.314,-.052).lerp(Vector3(-.175,-.318,.007),moving)
+	carry_hand = carry_hand.lerp(Vector3(-.176,-.202,.155),pace)
 	carry_hand.z += .019*sin(stride-.43)*moving
 	carry_hand.y += .009*sin(2.*stride-.78)*moving
 	carry.x += 1.4*sin(stride-.76)*moving
@@ -165,14 +173,25 @@ func animate(m, dt: float) -> Vector3:
 	guard_age = 1. if active else move_toward(guard_age,0.,dt*.79)
 	var guard := smoothstep(0.,.65,guard_age) * (1.-moving*.65)
 	carry = carry.lerp(Vector4(-41,-12,-9,.22),guard)
-	carry_hand = carry_hand.lerp(Vector3(-.242,-.202,-.142),guard)
+	carry_hand = carry_hand.lerp(Vector3(-.196,-.224,.121),guard)
 	carry.y += 1.7*sin(m.hand_time*3.1)*(1.-moving) + m.air*30.
 	if not active:
-		strength = move_toward(strength,0.,dt*5.4)
-		var ease := 1.-exp(-dt*lerpf(34.,9.,strength))
+		var ease := 1.-exp(-dt*27.)
 		if wrist == Vector3.ZERO: ease = 1.
-		pose = pose.lerp(carry,ease)
-		wrist = wrist.lerp(carry_hand,ease)
+		if return_time < .30:
+			# When the chain ends, let the elbow drop before opening the
+			# arm. Pass in front of the ribs on the way back to guard.
+			return_time += dt
+			var u := smoothstep(.0,.30,return_time)
+			var mid := Vector3(.02 if strike == 0 else -.203,-.215,.226)
+			wrist = return_wrist.slerp(mid,u).slerp(mid.slerp(carry_hand,u),u)
+			pose = return_pose.lerp(carry,u)
+			pose.y -= 17.*sin(PI*u)
+			strength = 1.-u
+		else:
+			strength = move_toward(strength,0.,dt*5.4)
+			pose = pose.lerp(carry,ease)
+			wrist = wrist.lerp(carry_hand,ease)
 		spin = lerp_angle(spin,0.,ease)
 		cutting = false
 	else:
@@ -203,6 +222,12 @@ func animate(m, dt: float) -> Vector3:
 		var relax := smoothstep(.52,.66,t) if strike == 2 else smoothstep(.31,.52,t) if aerial else 0.
 		pose = pose.lerp(carry,relax)
 		wrist = wrist.lerp(carry_hand,relax)
+		if strike < 2:
+			return_pose = pose
+			return_wrist = wrist
+			return_time = 0.
+		else:
+			return_time = 1.
 		strength = 1.-relax
 		cutting = age >= trail_gate.x and age <= trail_gate.y
 		if strike == 2: spin = TAU*smoothstep(.151,.381,age)
@@ -285,7 +310,16 @@ func foot_target(id: int, left: bool) -> Transform3D:
 func _turn_arm(id: int, radians: Vector3, amount: float) -> void:
 	rig.set_bone_pose_rotation(id,rig.get_bone_pose_rotation(id).slerp(Quaternion.from_euler(radians),amount))
 
-# Solve the two arm links against the grip target without stretching the rig.
+# Build both links around a single hinge. The authored rest axes slope
+# outwards, so the bone's local Z alone isn't the direction of the link.
+func _arm_frame(direction: Vector3, side: Vector3) -> Basis:
+	return Basis(side,-direction,direction.cross(side))
+
+func _bind_frame(id: int, child: int) -> Basis:
+	var rest := rig.get_bone_global_rest(id)
+	var link := (rig.get_bone_global_rest(child).origin-rest.origin).normalized()
+	return _arm_frame(link,Vector3.RIGHT.slide(link).normalized()).inverse()*rest.basis
+
 func place(dt: float) -> void:
 	var shoulder := rig.get_bone_global_pose(upper)
 	var elbow := rig.get_bone_global_pose(lower)
@@ -298,14 +332,24 @@ func place(dt: float) -> void:
 	var sway := shoulder.origin-rig.get_bone_global_rest(upper).origin
 	sway.z -= .018+.045*pace
 	sway.y += .07
-	goal -= sway*Vector3(.48,.44,.76)*carry_weight
-	var d := clampf(goal.length(),.092,a.length()+b.length()-.0003)
+	goal -= sway*Vector3(.42,.22,.72)*carry_weight
+	# Preserve a soft bend even on the fastest part of a swing. Compensate
+	# for the stride with the arm direction instead of straightening the elbow.
+	var reach := lerpf(goal.length(),wrist.length(),carry_weight*.88)
+	var d := clampf(reach,.241,(a.length()+b.length())*.973)
 	var axis := goal.normalized()
-	var pole := Vector3(-.95,-.84,-.55).lerp(Vector3(-.39,-.71,-1.2),carry_weight).slide(axis).normalized()
+	# Transport the elbow hinge with the chest from a neutral, bent arm.
+	# Projecting a fixed pole onto the wrist axis used to flip near guard.
+	var heading := Basis(Vector3.UP,deg_to_rad(pose.z)*.8-pivot_angle-.35)
+	var neutral := heading*Vector3(0,-.70710678,.70710678)
+	var hinge := (Quaternion(neutral,axis)*heading.x).normalized()
+	var pole := hinge.cross(axis)
 	var k := (a.length_squared()-b.length_squared()+d*d)/(2.*d)
 	var bend := axis*k+pole*sqrt(maxf(.0,a.length_squared()-k*k))
-	var upper_basis := Basis(Quaternion(a.normalized(),bend.normalized()))*shoulder.basis
-	var lower_basis := Basis(Quaternion(b.normalized(),(axis*d-bend).normalized()))*elbow.basis
+	var forearm := (axis*d-bend).normalized()
+	var upper_basis := _arm_frame(bend.normalized(),hinge)*upper_bind
+	var forearm_frame := _arm_frame(forearm,hinge)
+	var lower_basis := forearm_frame*lower_bind
 	var chest := rig.get_bone_global_pose(rig.get_bone_parent(upper))
 	rig.set_bone_pose_rotation(upper,(chest.basis.inverse()*upper_basis).get_rotation_quaternion())
 	rig.set_bone_pose_rotation(lower,(upper_basis.inverse()*lower_basis).get_rotation_quaternion())
@@ -313,7 +357,9 @@ func place(dt: float) -> void:
 	var height := shoulder.origin.y + axis.y*d
 	var pitch := maxf(deg_to_rad(pose.y),asin(clampf((.125-height)/TIP,-1.,0.)))
 	var blade := Basis(Vector3.UP,deg_to_rad(pose.x)-pivot_angle)*Basis(Vector3.RIGHT,-pitch)
-	var grip := blade * Basis(Vector3.BACK,deg_to_rad(-17.))
+	# Tilt the hilt in the palm. Forcing the hand perpendicular to the
+	# blade bends the wrist backwards when the point leads the arm.
+	var grip := forearm_frame.slerp(blade,.24)
 	var fist := grip * rig.get_bone_global_rest(hand).basis
 	rig.set_bone_pose_rotation(hand,(lower_basis.inverse()*fist).get_rotation_quaternion())
 	var socket := rig.get_bone_global_pose(hand)*Vector3(-.017,-.006,-.076)
