@@ -56,6 +56,10 @@ var cutting := false
 var pivot_angle := 0.
 var spin := 0.
 var plant_weight := 0.
+var left_toe := Vector3.ZERO
+const TURN_CENTER := Vector3(.076,0.,.052)
+const TURN_START := .128
+const TURN_END := .403
 var turn_time := -1.
 var draw := 0.
 var trail_gate := Vector2.ZERO
@@ -64,8 +68,13 @@ var old_sections := false
 var old_buffer := 0.0
 var was_visible := true
 
-func setup(skeleton: Skeleton3D) -> void:
+func setup(skeleton: Skeleton3D, soles: Dictionary) -> void:
 	rig = skeleton
+	var ankle := rig.find_bone("Foot.L")
+	var rest := rig.get_bone_global_rest(ankle)
+	left_toe = Vector3(0.,-rest.origin.y,0.)
+	for v: Vector3 in soles[ankle]:
+		left_toe.z = maxf(left_toe.z,(rest.basis*v).z)
 	upper = rig.find_bone("Upper.R")
 	lower = rig.find_bone("Lower.R")
 	hand = rig.find_bone("Hand.R")
@@ -202,7 +211,7 @@ func animate(m, dt: float) -> Vector3:
 	# the shoulders and settles back under them as the free foot catches.
 	pivot_angle = twist*.12*(1.-moving)
 	if turn_time >= 0.:
-		pivot_angle += (TAU*smoothstep(.128,.403,age)-spin)*(1.-moving)
+		pivot_angle += (TAU*smoothstep(TURN_START,TURN_END,age)-spin)*(1.-moving)
 	m.rotation.y += spin+pivot_angle
 	var shoulders := twist-pivot_angle
 	m.add_turn(m.joints.Spine,lean*.63,0.,shoulders*.52)
@@ -223,7 +232,7 @@ func animate(m, dt: float) -> Vector3:
 		var catch := sin(PI*smoothstep(.344,.528,age))
 		shift.x += -.043*push-.061*catch
 		shift.y -= .043*push+.062*catch
-		shift += Vector3(.055,0.,.018).rotated(Vector3.UP,-spin-pivot_angle)*support
+		shift += TURN_CENTER.rotated(Vector3.UP,-spin-pivot_angle)*(.72*support)
 	return shift*grounded
 
 # Ankle targets in the rig frame. Counter the body's yaw about a planted
@@ -240,20 +249,21 @@ func foot_target(id: int, left: bool) -> Transform3D:
 		var enter := smoothstep(.006,.121,t)
 		var exit := smoothstep(.414,.561,t)
 		var support := enter-exit
-		yaw = TAU*smoothstep(.128,.403,t)
+		yaw = TAU*smoothstep(TURN_START,TURN_END,t)
 		pitch = .33*(smoothstep(.093,.19,t)-smoothstep(.329,.417,t))
-		var toe := Vector3(0.,-rest.origin.y,.1725)
-		var pivot := Vector3(.076,0.,.052)
 		var foot := Basis(Vector3.UP,yaw)*Basis(Vector3.RIGHT,pitch)
-		pos = pos.lerp(pivot-foot*toe,support)
+		pos = pos.lerp(TURN_CENTER-foot*left_toe,support)
 		pos.y += .048*sin(PI*support)
 	elif t >= 0.:
 		var flight := smoothstep(.124,.41,t)
 		var lift := sin(PI*flight)
 		yaw = TAU*smoothstep(.144,.398,t)
 		pitch = .37*lift
-		pos += Vector3(-.067,.134,.105)*lift
-		pos = pos.rotated(Vector3.UP,yaw)
+		# Both feet turn about the same point. The free knee follows the
+		# pelvis, with a slight delay at the boot, clear of the planted shin.
+		var orbit := TAU*smoothstep(TURN_START,TURN_END,t)
+		pos += Vector3(-.062,.145,.052)*lift
+		pos = TURN_CENTER+(pos-TURN_CENTER).rotated(Vector3.UP,orbit)
 	var unturn := Basis(Vector3.UP,-spin-pivot_angle)
 	var facing := unturn*Basis(Vector3.UP,yaw)*Basis(Vector3.RIGHT,pitch)
 	return Transform3D(facing*rest.basis,unturn*pos)

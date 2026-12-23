@@ -87,7 +87,7 @@ func bind_actor(body: CharacterBody3D) -> void:
 	sword = Sword.new()
 	sword.name = "MiraSword"
 	add_child(sword)
-	sword.setup(rig)
+	sword.setup(rig,soles)
 	sword.hide()
 	jump_length = sqrt(8.0 * actor.jump_height / actor.gravity)
 	actor.physics_pose_ready.connect(_sample_heading)
