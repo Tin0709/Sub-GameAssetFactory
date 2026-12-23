@@ -67,12 +67,12 @@ func advance(dt:float) -> void:
 	for i in 2: _step(i,fposmod(phase+i*.5,1.))
 	# Fold on contact, then recover through the shoulders, head and loose jaw.
 	chest.rotation = Vector3(.26-.088*rise+.04*swing,.21*swing,-.105*cos(t)-drag*.55)
-	head.rotation = Vector3(.038-.103*cos(2.*t-1.19),.22*sin(clock*1.7+kind)-.16*swing,.097*sin(t-.92)+.085)
+	head.rotation = Vector3(-.24-.103*cos(2.*t-1.19),.29*sin(clock*1.7+kind)-.16*swing,.097*sin(t-.92)+.085)
 	jaw.rotation.x = .18+.17*sin(2.*t-1.73)
 	for i in 2:
 		var side := -1. if i==0 else 1.
 		var high:bool = i == kind%2
-		var reach := -1.26 if high else -.72
+		var reach := -1.46 if high else -.86
 		if kind==1 and not high: reach = -.38
 		var wave := side*sin(t-.31)
 		arms[i][0].rotation = Vector3(reach-.36*wave+.105*cos(2.*t-.93),-.11*side,side*(.11+.08*wave))
