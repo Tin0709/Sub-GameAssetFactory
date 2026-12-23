@@ -145,12 +145,13 @@ func _sample(t: float, start: float) -> void:
 				if key[0] == 0.: s = u*u*(2.-u)
 				if earlier == 0.: s = 1.-(1.-u)*(1.-u)
 			pose = prev.lerp(key[1],s)
-			wrist = prev_wrist.slerp(key[2],s)
 			# Lead with the elbow. The point takes an extra beat to catch up.
+			var arm_s := s
 			if strike == 0 and key[0] == CUTS[0][1][0]:
-				wrist = prev_wrist.slerp(key[2],u*u*(1.65-.65*u))
+				arm_s = u*u*(1.65-.65*u)
 			elif strike == 0 and key[0] == CUTS[0][2][0]:
-				wrist = prev_wrist.slerp(key[2],u*(.78+.22*u))
+				arm_s = u*(.78+.22*u)
+			wrist = prev_wrist.slerp(key[2],arm_s)
 			return
 		earlier = key[0]
 		prev = key[1]
@@ -167,18 +168,18 @@ func animate(m, dt: float) -> Vector3:
 	# speed, with a little delayed lift from each footfall.
 	pace = lerpf(pace,smoothstep(.0,1.,m.running)*moving,1.-exp(-dt*9.))
 	var stride := TAU*float(m.phase)
-	var carry := Vector4(-33.,-32.,-8.,.0).lerp(Vector4(-24.,-33.,-5.,0.),moving)
-	carry = carry.lerp(Vector4(-22.,11.,-4.,0.),pace)
+	var carry := Vector4(-33.,-29.,-8.,.0).lerp(Vector4(-24.,-26.,-5.,0.),moving)
+	carry = carry.lerp(Vector4(-22.,17.,-4.,0.),pace)
 	var carry_hand := Vector3(-.145,-.324,-.066).lerp(Vector3(-.14,-.33,-.031),moving)
 	carry_hand = carry_hand.lerp(Vector3(-.137,-.241,.138),pace)
-	carry_hand.z += .019*sin(stride-.43)*moving
+	carry_hand.z += .015*sin(stride-.43)*moving
 	carry_hand.y += .009*sin(2.*stride-.78)*moving
 	carry.x += 1.4*sin(stride-.76)*moving
 	carry.y += (1.45+.48*pace)*sin(2.*stride-1.18)*moving
 	guard_age = 1. if active else move_toward(guard_age,0.,dt*.79)
 	var guard := smoothstep(0.,.65,guard_age) * (1.-moving*.65)
-	carry = carry.lerp(Vector4(-41,-12,-9,.22),guard)
-	carry_hand = carry_hand.lerp(Vector3(-.157,-.252,.086),guard)
+	carry = carry.lerp(Vector4(-31,4,-9,.22),guard)
+	carry_hand = carry_hand.lerp(Vector3(-.145,-.273,.04),guard)
 	carry.y += 1.7*sin(m.hand_time*3.1)*(1.-moving) + m.air*30.
 	if not active:
 		var ease := 1.-exp(-dt*27.)
@@ -364,7 +365,10 @@ func place(dt: float) -> void:
 	var blade := Basis(Vector3.UP,deg_to_rad(pose.x)-pivot_angle)*Basis(Vector3.RIGHT,-pitch)
 	# Tilt the hilt in the palm. Forcing the hand perpendicular to the
 	# blade bends the wrist backwards when the point leads the arm.
-	var grip := forearm_frame * Basis(Vector3.RIGHT,.32)
+	var local_point := forearm_frame.transposed()*blade.z
+	var flex := .12+.45*local_point.z
+	var deviation := -.31*local_point.x
+	var grip := forearm_frame * Basis.from_euler(Vector3(flex,.29*local_point.x,deviation))
 	var fist := grip * rig.get_bone_global_rest(hand).basis
 	rig.set_bone_pose_rotation(hand,(lower_basis.inverse()*fist).get_rotation_quaternion())
 	var socket := rig.get_bone_global_pose(hand)*Vector3(-.017,-.006,-.076)
