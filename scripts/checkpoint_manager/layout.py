@@ -188,6 +188,16 @@ def build_layout(app):
     ttk.Label(art, text='Oak Mart · Nhà ở · Gara', style='Muted.TLabel').pack(anchor='w')
 
     art = row(card())
+    app.eastgate_button = Button(art, 'Mở Eastgate Mall', app.open_eastgate, kind='primary')
+    path = Button(art, 'Copy path', lambda: app.copy_godot_scene_path('eastgate'),
+                  kind='ghost', small=True)
+    app.godot_copy_buttons['eastgate'] = path
+    path.pack(side='right')
+    app.eastgate_button.pack(side='right', padx=8)
+    ttk.Label(art, text='Eastgate Mall · Greyford', style='CardTitle.TLabel').pack(anchor='w')
+    ttk.Label(art, text='Mira · Mall bỏ hoang hai tầng · Tab đổi khu', style='Muted.TLabel').pack(anchor='w')
+
+    art = row(card())
     app.greyford_v2_button = Button(art, 'Mở Greyford V2', app.open_greyford_v2, kind='primary')
     path = Button(art, 'Copy path', lambda: app.copy_godot_scene_path('greyford-v2'),
                   kind='ghost', small=True)

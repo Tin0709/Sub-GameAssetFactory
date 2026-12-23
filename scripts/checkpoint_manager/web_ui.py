@@ -29,9 +29,10 @@ GODOT_COPY_ACTIONS = {'copy-godot': 'godot', 'copy-mechanic-lab': 'mechanic-lab'
                       'copy-art-direction-lab': 'art-direction-lab',
                       'copy-art-direction-v3': 'art-direction-v3',
                       'copy-art-direction-v2': 'art-direction-v2',
+                      'copy-eastgate': 'eastgate',
                       'copy-greyford-v2': 'greyford-v2',
                       'copy-greyford-lab': 'greyford-lab'}
-SIMPLE_ACTIONS = {'godot', 'mechanic-lab', 'the-creek', 'building-lab', 'evergreen-lab', 'art-direction-lab', 'art-direction-v3', 'art-direction-v2', 'greyford-v2', 'greyford-lab', 'start-mcp', 'check-mcp', 'refresh', 'all-on', 'all-off'}
+SIMPLE_ACTIONS = {'godot', 'mechanic-lab', 'the-creek', 'building-lab', 'evergreen-lab', 'art-direction-lab', 'art-direction-v3', 'art-direction-v2', 'eastgate', 'greyford-v2', 'greyford-lab', 'start-mcp', 'check-mcp', 'refresh', 'all-on', 'all-off'}
 REPO_NAMES = {'gaf': 'GameAssetFactory', 'tacz': 'TaCZ Research'}
 
 
@@ -332,6 +333,7 @@ class WebWindow:
                   'art-direction-lab': app.open_art_direction_lab,
                   'art-direction-v3': app.open_art_direction_v3,
                   'art-direction-v2': app.open_art_direction_v2,
+                  'eastgate': app.open_eastgate,
                   'greyford-v2': app.open_greyford_v2,
                   'greyford-lab': app.open_greyford_lab,
                   'start-mcp': app.start_blender,

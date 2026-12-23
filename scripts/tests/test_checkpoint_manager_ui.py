@@ -664,6 +664,7 @@ class DesktopTests(unittest.TestCase):
             'art-direction-lab': project / 'scenes/dev/art_direction/ArtDirectionLab.tscn',
             'art-direction-v3': project / 'scenes/dev/art_direction_v3/ArtDirectionLabV3.tscn',
             'art-direction-v2': project / 'scenes/dev/art_direction_v2/ArtDirectionLabV2.tscn',
+            'eastgate': project / 'scenes/dev/eastgate/EastgateMall.tscn',
             'greyford-v2': project / 'scenes/dev/greyford_v2/GreyfordV2.tscn',
             'greyford-lab': project / 'scenes/dev/greyford/GreyfordLab.tscn',
         }

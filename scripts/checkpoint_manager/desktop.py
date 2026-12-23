@@ -25,7 +25,7 @@ from .blender_views import BlenderViewLauncher, VIEW_LABELS
 
 GODOT_SCENE_LABELS = {'godot': 'gameplay chính', 'mechanic-lab': 'MechanicLab', 'the-creek': 'The Creek', 'building-lab': 'Building',
                       'evergreen-lab': 'Evergreen Lab', 'art-direction-lab': 'Art Direction Lab',
-                      'art-direction-v3': 'Art Direction Lab V3', 'art-direction-v2': 'Art Direction Lab V2', 'greyford-v2': 'Greyford V2', 'greyford-lab': 'Greyford Lab'}
+                      'art-direction-v3': 'Art Direction Lab V3', 'art-direction-v2': 'Art Direction Lab V2', 'eastgate': 'Eastgate Mall', 'greyford-v2': 'Greyford V2', 'greyford-lab': 'Greyford Lab'}
 
 
 def godot_scene_path(key):
@@ -170,6 +170,7 @@ class CheckpointApp:
         self.art_direction_lab_process = None
         self.art_direction_v3_process = None
         self.art_direction_v2_process = None
+        self.eastgate_process = None
         self.greyford_v2_process = None
         self.greyford_lab_process = None
         self._build()
@@ -509,6 +510,11 @@ class CheckpointApp:
     def open_art_direction_v2(self):
         self.art_direction_v2_process = self._launch_godot(
             'art-direction-v2', GODOT_SCENE_LABELS['art-direction-v2'], 'godot-art-direction-v2.log', self.art_direction_v2_process
+        )
+
+    def open_eastgate(self):
+        self.eastgate_process = self._launch_godot(
+            'eastgate', GODOT_SCENE_LABELS['eastgate'], 'godot-eastgate.log', self.eastgate_process
         )
 
     def open_greyford_v2(self):
