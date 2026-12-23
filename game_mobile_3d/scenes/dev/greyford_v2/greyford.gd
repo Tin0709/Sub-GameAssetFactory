@@ -98,7 +98,6 @@ func travel(k:int) -> void:
 	var point:Array=Town.STOPS[k]
 	entry=Vector3(point[1],.096,point[2])
 	player._reset_map_actor_at(entry,.15)
-	if mira: mira.reset_motion(.15)
 	manual=false
 	inside=false
 	door=0.
@@ -158,6 +157,7 @@ func toggle_mira() -> void:
 		mira.name = "Mira"
 		mira.scale = Vector3.ONE / player.visual.scale
 		player.visual.add_child(mira)
+		mira.bind_actor(player)
 		mira.hide()
 	if forager: forager.hide()
 	mira.visible = not mira.visible
@@ -309,11 +309,14 @@ func covers_room(base:Vector3,k:float,room:AABB,dir:Vector3) -> bool:
 	return room.grow(4.11*k).intersects_segment(crown,crown-dir*29.)!=null
 
 func _process(dt:float) -> void:
+	# Carry most horizontal travel through the follow filter. Keep its original
+	# smoothing for stairs, jumps, scene changes and overview transitions.
+	if mira and mira.visible and stage != 8:
+		pivot += mira.planar_travel(presentation.player_position()) * 0.74
 	super._process(dt)
 	var p:=player.position
 	if mira and mira.visible:
-		var velocity: Vector3 = player.velocity
-		mira.advance(dt, Vector2(velocity.x, velocity.z).length(), player.visual.rotation.y, player.jump_active)
+		mira.present(dt, presentation.player_position())
 	if forager and forager.visible:
 		var v:Vector3=player.velocity
 		forager.advance(dt,Vector2(v.x,v.z).length(),player.jump_active)

@@ -47,6 +47,40 @@ var thrust := 0.0
 var last_speed := 0.0
 var landing := 0.0
 var airborne := false
+var actor: CharacterBody3D
+var previous_heading := 0.0
+var current_heading := 0.0
+var last_display := Vector3.INF
+
+func bind_actor(body: CharacterBody3D) -> void:
+	actor = body
+	actor.physics_pose_ready.connect(_sample_heading)
+	actor.presentation_reset.connect(_reset_display)
+	_reset_display()
+
+func _sample_heading() -> void:
+	previous_heading = current_heading
+	current_heading = actor.visual.rotation.y
+
+func _reset_display() -> void:
+	reset_motion(actor.visual.rotation.y)
+
+func planar_travel(at: Vector3) -> Vector3:
+	if not last_display.is_finite(): return Vector3.ZERO
+	var step := at - last_display
+	step.y = 0.0
+	return step if step.length_squared() < 1.0 else Vector3.ZERO
+
+func present(dt: float, at: Vector3) -> void:
+	# The camera already uses the presenter's interpolated snapshot. The
+	# alternate rig is outside its mesh list, so match that same render time.
+	var alpha: float = actor.render_presenter.render_alpha
+	var heading := lerp_angle(previous_heading, current_heading, alpha)
+	global_position = at
+	rotation.y = angle_difference(actor.visual.rotation.y, heading)
+	var speed := planar_travel(at).length() / maxf(dt, 0.0001)
+	last_display = at
+	advance(dt, speed, heading, actor.jump_active)
 
 func setup() -> bool:
 	var path := OS.get_environment("GREYFORD_MIRA_GLB")
@@ -87,6 +121,11 @@ func setup() -> bool:
 	return true
 
 func reset_motion(yaw: float) -> void:
+	last_display = Vector3.INF
+	previous_heading = yaw
+	current_heading = yaw
+	position = Vector3.ZERO
+	rotation.y = 0.0
 	last_yaw = yaw
 	bank = 0.0
 	thrust = 0.0
@@ -107,7 +146,7 @@ func advance(delta: float, speed: float, yaw: float, jumping: bool) -> void:
 	var yaw_rate := clampf(angle_difference(last_yaw, yaw) / dt, -7.0, 7.0)
 	last_yaw = yaw
 	bank = lerpf(bank, yaw_rate * minf(speed / 5.0, 1.0), 1.0 - exp(-14.0 * dt))
-	thrust = clampf(thrust * exp(-12.0 * dt) + (speed - last_speed) * 0.029, -0.145, 0.14)
+	thrust = clampf(thrust * exp(-9.0 * dt) + (speed - last_speed) * 0.020, -0.10, 0.105)
 	last_speed = speed
 	if airborne and not jumping: landing = 1.0
 	airborne = jumping
@@ -115,7 +154,11 @@ func advance(delta: float, speed: float, yaw: float, jumping: bool) -> void:
 	air = move_toward(air, float(jumping), dt * 7.5)
 	clock = fmod(clock + dt, idle.anim.length)
 	moving = move_toward(moving, maxf(air, smoothstep(0.06, 1.48, speed)), dt * (8.5 if speed > 0.1 else 6.5))
-	running = move_toward(running, smoothstep(2.2, 5.7, speed), dt * 6.0)
+	# Ease out of the last stride without inserting a walk pose during a stop.
+	if speed > 0.12:
+		running = move_toward(running, smoothstep(2.2, 5.7, speed), dt * 6.8)
+	elif moving == 0.0:
+		running = 0.0
 	var pace := smoothstep(0.0, 1.0, running)
 	var weight := smoothstep(0.0, 1.0, moving)
 	var hz := clampf(speed / lerpf(WALK_DISTANCE, RUN_DISTANCE, pace), 0.85, 2.35)
