@@ -61,13 +61,14 @@ func advance(dt:float) -> void:
 	rotation.y = -angle+(PI if direction<0. else 0.)
 	var t := TAU*phase
 	var swing := sin(t)
-	var rise := cos(2.*t-.56)
+	# Load the landing knee before springing up over the planted boot.
+	var rise := -cos(2.*t-.56)
 	var spring:float = [.044,.036,.051][kind]
 	hips.position = Vector3(.026*cos(t),.629+spring*rise-.012*swing,0.)
 	for i in 2: _step(i,fposmod(phase+i*.5,1.))
 	# Fold on contact, then recover through the shoulders, head and loose jaw.
 	chest.rotation = Vector3(.26-.088*rise+.04*swing,.21*swing,-.105*cos(t)-drag*.55)
-	head.rotation = Vector3(-.24-.103*cos(2.*t-1.19),.29*sin(clock*1.7+kind)-.16*swing,.097*sin(t-.92)+.085)
+	head.rotation = Vector3(-.24+.103*cos(2.*t-1.19),.29*sin(clock*1.7+kind)-.16*swing,.097*sin(t-.92)+.085)
 	jaw.rotation.x = .18+.17*sin(2.*t-1.73)
 	for i in 2:
 		var side := -1. if i==0 else 1.
@@ -75,8 +76,8 @@ func advance(dt:float) -> void:
 		var reach := -1.46 if high else -.86
 		if kind==1 and not high: reach = -.38
 		var wave := side*sin(t-.31)
-		arms[i][0].rotation = Vector3(reach-.36*wave+.105*cos(2.*t-.93),-.11*side,side*(.11+.08*wave))
-		arms[i][1].rotation = Vector3(-.47-.22*side*sin(t-.81)-.19*cos(2.*t-1.62),0.,-.12*side)
+		arms[i][0].rotation = Vector3(reach-.36*wave-.105*cos(2.*t-.93),-.11*side,side*(.11+.08*wave))
+		arms[i][1].rotation = Vector3(-.47-.22*side*sin(t-.81)+.19*cos(2.*t-1.62),0.,-.12*side)
 
 # Signed offset along the path to a sole's planted location, in root space.
 func _plant(offset:float, side:float) -> Vector3:
@@ -91,6 +92,8 @@ func _step(i:int,u:float) -> void:
 	var transfer := smoothstep(0.,1.,s)
 	var foot := _plant(old,side).lerp(_plant(old+stride,side),transfer)
 	var lift := sin(PI*s)
+	# Swing outside the stance leg instead of cutting across the curve.
+	foot.x += side*.046*lift
 	foot.y = .095+lift*(.151 if i==kind%2 else .105)
 	var thigh:Node3D = legs[i][0]
 	var shin:Node3D = legs[i][1]
