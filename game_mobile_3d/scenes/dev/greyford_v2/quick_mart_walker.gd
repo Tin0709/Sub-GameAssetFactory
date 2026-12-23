@@ -28,7 +28,7 @@ func setup(variant:int) -> void:
 	kind = variant
 	name = ["Clerk","RoadCrew","Hood"][kind]
 	var path:Array = ROUTES[kind]
-	center = Vector3(path[0],.022,path[1])
+	center = Vector3(path[0],.004,path[1])
 	radius = path[2]
 	angle = path[3]
 	stride = path[4]
@@ -60,11 +60,11 @@ func advance(dt:float) -> void:
 	position = center+Vector3(cos(angle),0,sin(angle))*radius
 	rotation.y = -angle+(PI if direction<0. else 0.)
 	var t := TAU*phase
-	var swing := sin(t)
+	var swing := -cos(t)
 	# Load the landing knee before springing up over the planted boot.
 	var rise := -cos(2.*t-.56)
 	var spring:float = [.044,.036,.051][kind]
-	hips.position = Vector3(.026*cos(t),.629+spring*rise-.012*swing,0.)
+	hips.position = Vector3(-.026*sin(t),.629+spring*rise-.012*sin(t),0.)
 	for i in 2: _step(i,fposmod(phase+i*.5,1.))
 	# Fold on contact, then recover through the shoulders, head and loose jaw.
 	chest.rotation = Vector3(.26-.088*rise+.04*swing,.21*swing,-.105*cos(t)-drag*.55)
@@ -75,9 +75,9 @@ func advance(dt:float) -> void:
 		var high:bool = i == kind%2
 		var reach := -1.46 if high else -.86
 		if kind==1 and not high: reach = -.38
-		var wave := side*sin(t-.31)
+		var wave := side*cos(t-.31)
 		arms[i][0].rotation = Vector3(reach-.36*wave-.105*cos(2.*t-.93),-.11*side,side*(.11+.08*wave))
-		arms[i][1].rotation = Vector3(-.47-.22*side*sin(t-.81)+.19*cos(2.*t-1.62),0.,-.12*side)
+		arms[i][1].rotation = Vector3(-.47-.22*side*cos(t-.81)+.19*cos(2.*t-1.62),0.,-.12*side)
 
 # Signed offset along the path to a sole's planted location, in root space.
 func _plant(offset:float, side:float) -> Vector3:
