@@ -89,7 +89,9 @@ func setup() -> bool:
 	var doc := GLTFDocument.new()
 	var state := GLTFState.new()
 	if not FileAccess.file_exists(path) or doc.append_from_file(path, state) != OK: return false
-	var model := doc.generate_scene(state)
+	# Preserve every authored contact key; the default 30 Hz bake skips
+	# alternating toe-off and heel-strike samples in the 60 Hz clips.
+	var model := doc.generate_scene(state, 60.0)
 	if not model: return false
 	add_child(model)
 	var rigs := model.find_children("*", "Skeleton3D", true, false)
