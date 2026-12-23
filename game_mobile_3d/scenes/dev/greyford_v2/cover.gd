@@ -5,12 +5,22 @@ var live:Dictionary={}
 var pending:Array[Vector2i]=[]
 var center:=Vector2i(999,999)
 var town
+var meadow_gain:Array[Vector3]=[]
+var market_mix:=0.
 
 func meadow(_x:float,_z:float) -> bool:
 	return false
 
 func refresh(pos:Vector3,immediate:bool) -> void:
 	if not _field:return
+	# Dry grass between paving stones. Keep the original meadow palette outside town.
+	var weight:=1.-smoothstep(17.,34.,Vector2(pos.x-36.,pos.z-199.).length())
+	if weight!=market_mix:
+		if meadow_gain.is_empty():
+			for mat in _plants:meadow_gain.append(mat.get_shader_parameter("grass_blade_gain"))
+		for i in _plants.size():
+			_plants[i].set_shader_parameter("grass_blade_gain",meadow_gain[i].lerp(Vector3(1.22,.90,.46),weight))
+		market_mix=weight
 	var at:=Vector2i(floori(pos.x/16),floori(pos.z/16))
 	if at!=center:
 		center=at

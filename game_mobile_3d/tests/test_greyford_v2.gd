@@ -20,6 +20,30 @@ func shot(label:String) -> void:
 	var folder:=OS.get_environment("GREYFORD_REVIEW")
 	check(not folder.is_empty() and root.get_texture().get_image().save_jpg(folder.path_join(label+".jpg"),.89)==OK,label)
 
+func check_market() -> void:
+	var key:=InputEventKey.new()
+	key.keycode=KEY_P
+	key.pressed=true
+	lab._unhandled_input(key)
+	check(lab.stage==12 and lab.town.occluders.size()==10,"Market stop / canopies")
+	var materials:Array=lab.town.market_materials
+	check(not materials.is_empty(),"Market contact batches")
+	if materials.is_empty():return
+	var paint:ShaderMaterial=materials[0]
+	check(paint.shader==lab.town.Weathered and paint.get_shader_parameter("contact_field").z>0.,"Market surface")
+	check(lab.cover.market_mix==1. and paint.get_shader_parameter("street_power")<.1,"Market daylight")
+	lab.fog_mode=2
+	lab.weather()
+	check(paint.get_shader_parameter("street_power")==1.,"Market street lights")
+	key.keycode=KEY_L
+	lab._unhandled_input(key)
+	check(paint.get_shader_parameter("power")==0.,"Market power off")
+	lab._unhandled_input(key)
+	lab.fog_mode=0
+	lab.weather()
+	lab.travel(0)
+	check(lab.cover.market_mix==0. and paint.get_shader_parameter("power")==1.,"Restore meadow / power")
+
 func run() -> void:
 	lab=load("res://scenes/dev/greyford_v2/GreyfordV2.tscn").instantiate()
 	root.add_child(lab)
@@ -80,6 +104,7 @@ func run() -> void:
 	print("INDOOR_CHECK sites=",sites.size()," destinations=",goals)
 	print("PLAN_CHECK lots=",sites.size()," homes=",homes," passages=",exits)
 	await stair_walk()
+	check_market()
 	if OS.get_cmdline_user_args().has("--street"):
 		lab.travel(12)
 		await frames(20)
