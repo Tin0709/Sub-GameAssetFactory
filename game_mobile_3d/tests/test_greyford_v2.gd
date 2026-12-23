@@ -324,7 +324,9 @@ func stair_walk() -> void:
 		lab.aim()
 		lab.update_view(1.)
 		await frames(22)
-		for heading in [-1.,1.]:
+		var legs:=[-1.,1.]
+		if OS.get_cmdline_user_args().has("--probe"):legs=legs+legs+legs+legs+legs
+		for heading in legs:
 			p.requested_direction=Vector2(0,heading*site.sign)
 			p.requested_run=true
 			var ticks:=0
