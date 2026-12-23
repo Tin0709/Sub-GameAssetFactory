@@ -158,7 +158,7 @@ func loft() -> void:
 	divide_door(false,.42,4.32,8,5.65)
 	divide(4.32,2.13,.15,3.42)
 	divide_door(false,3.84,1.22,8,5.71)
-	bathroom(2.77,2.12)
+	facing(2.77,2.12,2,bathroom.bind(0.,0.))
 	facing(7.24,1.38,-1,washer.bind())
 	facing(7.44,2.92,-1,dresser.bind(0.,0.,1.28,1.,2,STEEL))
 	visit("utility",5.82,2.4)
