@@ -427,7 +427,10 @@ func place(dt: float) -> void:
 	rig.set_bone_pose_rotation(hand,(lower_basis.inverse()*fist).get_rotation_quaternion())
 	var socket := rig.get_bone_global_pose(hand)*Vector3(-.012,-.003,-.079)
 	steel.global_transform = rig.global_transform * Transform3D(blade,socket)
-	sweep(dt,cutting,serial,strike)
+	# Keep the arc at impact. Repeated identical samples during the hold
+	# would collapse the ribbon into a translucent dot at the guard.
+	if not (cutting and held_at >= 0. and age == held_at):
+		sweep(dt,cutting,serial,strike)
 	if target and held_at < 0. and target.last_serial == serial and serial >= 0:
 		held_at = age
 		held_since = source_age

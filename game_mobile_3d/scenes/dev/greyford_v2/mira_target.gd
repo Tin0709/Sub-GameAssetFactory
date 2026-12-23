@@ -3,6 +3,7 @@ extends Node3D
 var pivot := Node3D.new()
 var neck := Node3D.new()
 var burst: MeshInstance3D
+var rays: Array[MeshInstance3D] = []
 var pause := 0.
 var impulse := Vector3.ZERO
 var flash := StandardMaterial3D.new()
@@ -44,6 +45,12 @@ func setup(builder) -> void:
 	burst.rotation.z = PI*.25
 	burst.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	burst.hide()
+	for i in 2:
+		var ray: MeshInstance3D = builder.block(self,Vector3.ZERO,Vector3(.025,.44,.023),"ffe880")
+		ray.material_override = flash
+		ray.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		ray.hide()
+		rays.append(ray)
 	for i in 12:
 		var spark: MeshInstance3D = builder.block(self,Vector3.ZERO,Vector3(.028,.135,.028),"ffaf45")
 		if i%2 == 0: spark.material_override = flash
@@ -72,6 +79,11 @@ func check_hit(origin: Vector3, tip: Vector3, serial: int, which: int, velocity:
 	contact.z = maxf(contact.z,.205)
 	burst.position = contact
 	burst.show()
+	for i in rays.size():
+		var ray := rays[i]
+		ray.position = contact+Vector3.BACK*.021
+		ray.rotation.z = atan2(impulse.y,impulse.x)+.32+i*PI*.5
+		ray.show()
 	pivot.rotation = Vector3(-.055,0.,-.054*impulse.x)
 	neck.rotation = Vector3.ZERO
 	_flash(true)
@@ -92,6 +104,10 @@ func _process(dt: float) -> void:
 		neck.rotation = Vector3.ZERO
 	burst.visible = age < .078
 	burst.scale = Vector3.ONE*maxf(.01,(1.-age/.078)*(1.8 if heavy else 1.25))
+	for i in rays.size():
+		rays[i].visible = age < .095
+		var size := (1.55 if heavy else 1.02)*(1.-smoothstep(.023,.095,age))
+		rays[i].scale = Vector3(1.,maxf(.01,size*(.67 if i else 1.)),1.)
 	var t := minf(age/.24,1.)
 	for i in dart.size():
 		var ray := dart[i]
