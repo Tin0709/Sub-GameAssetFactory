@@ -39,7 +39,7 @@ class Approach extends "res://scripts/mechanic_lab_step_up.gd":
 		var feet:=body.global_position
 		var wall:=_ray(space,feet+Vector3.UP*.05,feet+Vector3.UP*.05+dir*(capsule.radius*1.55+.03),mask,exclude)
 		if wall.is_empty() or not wall.collider.is_in_group(&"morning_ground") or wall.normal.dot(dir)>-.25:return 0.
-		var landing:=feet+dir*(capsule.radius*2.+.05)
+		var landing:=feet+dir*(capsule.radius*2.+.18)
 		var top:=_ray(space,landing+Vector3.UP*(maximum+.03),landing+Vector3.UP*(minimum-.01),mask,exclude)
 		if top.is_empty() or not top.collider.is_in_group(&"morning_ground") or top.normal.y<cos(body.floor_max_angle):return 0.
 		rise=top.position.y-feet.y
