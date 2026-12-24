@@ -11,7 +11,7 @@ const KEYS:=[
 	[5.45,5.,264.,"ef9f8d",.035,"95adee",.18,"485473","dc8c79","434377",0.],
 	[5.8,6.,94.,"ff9653",.42,"87b6ea",.20,"455e79","ffaf72","525a8d",.15],
 	[6.35,12.,102.,"ffb252",2.15,"7eb9e7",.24,"2c5874","ffbd70","5c88ac",.79],
-	[7.25,24.,114.,"ffd167",4.35,"6cbce8",.31,"1f5376","ffd38a","619dc6",1.],
+	[7.25,24.,114.,"ffd77d",4.35,"6cbce8",.31,"286281","ffd38a","619dc6",1.],
 	[9.5,48.,148.,"ffe2a4",3.04,"8bc5f4",.39,"43769a","f4deb2","579ed3",.51],
 	[12.,68.,180.,"fff0d0",2.54,"a0ccff",.45,"6597b4","e1eeeb","468ece",.15],
 	[15.,45.,218.,"ffe1a2",3.06,"98c1f9",.39,"517e9c","ffe0ae","6ba8d9",.44],
@@ -88,7 +88,7 @@ func apply(lab,value:int)->void:
 	lab.camp.smoke_opacity=.067-.036*night
 	lab.glow.light_color=Color("89adf6").lerp(Color("ffe8c2"),day)
 	lab.glow.light_energy=.25+.19*day
-	lab.forest.canopy.set_shader_parameter("gold",gold)
+	lab.forest.lighting("gold",gold)
 	adapt(lab,lab.player.position,true)
 
 func adapt(lab,pos:Vector3,force:=false)->void:
@@ -101,10 +101,10 @@ func adapt(lab,pos:Vector3,force:=false)->void:
 	if not force and absf(openness-meadow)<.013:return
 	meadow=openness
 	var env:Environment=lab.env
-	env.fog_depth_end=lerpf(165.,207.,meadow)-18.*night
+	env.fog_depth_end=lerpf(139.,195.,meadow)-18.*night
 	env.fog_light_color=fog.lerp(Color("ffe3a7"),meadow*day*(.19+.47*gold))
-	env.fog_depth_curve=lerpf(1.33,1.02,meadow)-.34*night
-	lab.sun.light_energy=base_energy*lerpf(1.-.18*gold,.94,meadow)
+	env.fog_depth_curve=lerpf(1.14,1.02,meadow)-.34*night
+	lab.sun.light_energy=base_energy*lerpf(1.-.09*gold,.94,meadow)
 	lab.land.surface.set_shader_parameter("gold",gold)
 	lab.land.surface.set_shader_parameter("night",night)
 	lab.cover.set_light(meadow,gold,night)

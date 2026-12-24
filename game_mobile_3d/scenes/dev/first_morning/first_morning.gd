@@ -21,6 +21,7 @@ var clock:=preload("clock.gd").new()
 var still:=false
 var aerial:=false
 var floor_height:=0.
+var floor_target:=0.
 var yaw:=0.
 var pitch:=.2
 var distance:=5.
@@ -105,6 +106,7 @@ func travel(index:int)->void:
 	still=false
 	player._reset_map_actor_at(at+Vector3.UP*.072,yaw+PI)
 	floor_height=at.y
+	floor_target=at.y
 	cover.refresh(at,true)
 	look(at,0.)
 
@@ -129,6 +131,7 @@ func _unhandled_input(e:InputEvent)->void:
 			KEY_F:still=not still
 			KEY_H:help.visible=not help.visible
 			KEY_Z:cap=120 if cap==60 else 60
+			KEY_V:forest.set_layers(not forest.use_layers)
 			KEY_B:aerial=not aerial
 
 func _process(dt:float)->void:
@@ -139,18 +142,19 @@ func _process(dt:float)->void:
 	var limit:=10 if not get_window().has_focus() else (30 if idle>6. else cap)
 	if Engine.max_fps!=limit:Engine.max_fps=limit
 	if player.is_on_floor() or player.smooth_step_active:
-		floor_height=lerpf(floor_height,p.y,1.-exp(-15.*dt))
+		floor_target=lerpf(floor_target,p.y,1.-exp(-20.*dt))
+		floor_height=lerpf(floor_height,floor_target,1.-exp(-20.*dt))
 	look(p,dt)
 	sky_dome.position=camera.position
 	if aerial or overview_active:
 		overview_active=aerial
-		forest.canopy.set_shader_parameter("overlook",p-camera.position if aerial else Vector3.ZERO)
+		forest.lighting("overlook",p-camera.position if aerial else Vector3.ZERO)
 	cycle.adapt(self,p)
 	land.surface.set_shader_parameter("walker",p if jade.visible else Vector3(0.,-100.,0.))
 	cover.refresh(p,false)
 	camp.tick(dt)
 	if help.visible:
-		help.text="FIRST MORNING    /    %d FPS\nWASD  Chạy     Shift  Đi bộ     Space  Nhảy\nChuột phải  Xoay     Lăn chuột  Thu phóng\n1  Trại     2  Lối mòn     3  Bìa rừng     4  Đồng hoa\nB  Toàn cảnh     F  Ẩn Jade     Z  60 / 120 FPS     H  Đóng\nT  Thanh giờ     ← / →  Chỉnh phút"%limit
+		help.text="FIRST MORNING    /    %d FPS\nWASD  Chạy     Shift  Đi bộ     Space  Nhảy\nChuột phải  Xoay     Lăn chuột  Thu phóng\n1  Trại     2  Lối mòn     3  Bìa rừng     4  Đồng hoa\nB  Toàn cảnh     F  Ẩn Jade     Z  60 / 120 FPS     H  Đóng\nV  Đổi tán thông     T  Thanh giờ     ← / →  Chỉnh phút"%limit
 
 func look(p:Vector3,dt:float)->void:
 	var orbit:=Basis(Vector3.UP,yaw)
@@ -191,7 +195,7 @@ func light()->void:
 	env.glow_enabled=true
 	sun.shadow_enabled=true
 	sun.directional_shadow_max_distance=86.
-	sun.shadow_blur=1.32
+	sun.shadow_blur=2.15
 	sun.shadow_normal_bias=.25
 	sun.shadow_bias=.04
 	sun.directional_shadow_blend_splits=true

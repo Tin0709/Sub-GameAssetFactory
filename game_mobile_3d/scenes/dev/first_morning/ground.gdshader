@@ -2,6 +2,7 @@ shader_type spatial;
 render_mode specular_disabled;
 uniform sampler2D data_map : filter_linear, repeat_disable;
 uniform sampler2D turf : source_color, filter_nearest_mipmap, repeat_enable;
+uniform sampler2D tree_cover : filter_linear, repeat_disable;
 uniform vec4 grid;
 uniform float gold;
 uniform float night;
@@ -51,12 +52,15 @@ void fragment(){
 	vec3 field=mix(vec3(.33,.46,.094),vec3(.68,.55,.147),1.-smoothstep(-1.,-.35,spray));
 	field=mix(field,vec3(.95,.78,.56),smoothstep(.55,1.45,wave)*step(.66,patch)*.69);
 	grass=mix(grass,field*grit,distant*.63);
-	ALBEDO=mix(grass,soil,trail)*(contact+edge);
+	float root=texture(tree_cover,uv).r;
+	contact*=1.-.76*root;
 	// Sky bounce from the open strip above the path keeps the tread readable.
 	vec3 step_delta=p*grid.w-walker;
 	float feet=1.-smoothstep(.035,.47,length(step_delta*vec3(1.,.84,1.22)));
 	contact*=1.-.5*feet;
 	float open_path=trail*smoothstep(2.2,6.,length(p.xz));
-	EMISSION=contact*open_path*(vec3(.047,.018,.004)*gold+vec3(.012,.022,.044)*night);
+	ALBEDO=mix(grass,soil,trail)*(contact+edge);
+	float break_light=.68+.25*sin(.67*p.z+.37*p.x)+.12*wave;
+	EMISSION=contact*open_path*(soil*vec3(.61,.49,.26)*gold*break_light+vec3(.003,.006,.009)*night);
 	ROUGHNESS=1.;
 }

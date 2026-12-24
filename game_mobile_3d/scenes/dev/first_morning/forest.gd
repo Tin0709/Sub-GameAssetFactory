@@ -6,6 +6,27 @@ var meshes:Array[Mesh]=[]
 var widths:Array[float]=[]
 var offsets:Array[Transform3D]=[]
 var canopy:=ShaderMaterial.new()
+var layered:=ShaderMaterial.new()
+var crowns:Array[Mesh]=[]
+var sites:={}
+var batches:={}
+var use_layers:=true
+var shade_map:=PackedByteArray()
+
+func set_layers(enabled:bool)->void:
+	use_layers=enabled
+	for key:Vector3i in batches:
+		var batch:MultiMeshInstance3D=batches[key]
+		var mm:=batch.multimesh
+		mm.mesh=crowns[key.z] if enabled else meshes[key.z]
+		batch.material_override=layered if enabled else canopy
+		for i in mm.instance_count:
+			var tf:Transform3D=sites[key][i]
+			mm.set_instance_transform(i,tf if enabled else tf*offsets[key.z])
+
+func lighting(param:StringName,value:Variant)->void:
+	layered.set_shader_parameter(param,value)
+	canopy.set_shader_parameter(param,value)
 
 func _read(root:String,loader:Grove)->bool:
 	var path:=root.path_join(Grove.SPRUCE_MANIFEST)
@@ -37,7 +58,11 @@ func grow(land:Valley,root:String)->bool:
 	if not ok:return false
 	var rng:=RandomNumberGenerator.new()
 	rng.seed=1337
-	var groups:={}
+	var groups:=sites
+	shade_map.resize(Valley.SIDE*Valley.SIDE)
+	layered.shader=preload("boughs.gdshader")
+	for id in meshes.size():
+		crowns.append(preload("boughs.gd").new().grow(id,widths[id]))
 	var trunks:={}
 	# Stratified sites with drifts of open forest and occasional meadow sentinels.
 	for j in 96:
@@ -57,15 +82,17 @@ func grow(land:Valley,root:String)->bool:
 	for key:Vector3i in groups:
 		var mm:=MultiMesh.new()
 		mm.transform_format=MultiMesh.TRANSFORM_3D
-		mm.mesh=meshes[key.z]
 		mm.instance_count=groups[key].size()
-		for i in mm.instance_count:mm.set_instance_transform(i,groups[key][i])
 		var batch:=MultiMeshInstance3D.new()
 		batch.multimesh=mm
-		batch.material_override=canopy
+		batches[key]=batch
 		batch.visibility_range_end=154.
 		batch.visibility_range_end_margin=8.
 		add_child(batch)
+	set_layers(true)
+	var map:=Image.create_from_data(Valley.SIDE,Valley.SIDE,false,Image.FORMAT_R8,shade_map)
+	land.surface.set_shader_parameter("tree_cover",ImageTexture.create_from_image(map))
+	shade_map.clear()
 	return true
 
 func _plant(land:Valley,groups:Dictionary,trunks:Dictionary,id:int,x:float,z:float,size:float,turn:int)->void:
@@ -76,7 +103,15 @@ func _plant(land:Valley,groups:Dictionary,trunks:Dictionary,id:int,x:float,z:flo
 	var pos:=land.point(x,z)
 	var width:=widths[id]*scale_m
 	var tf:=Transform3D(Basis(Vector3.UP,turn*PI*.5).scaled(Vector3.ONE*scale_m),pos-Vector3.UP*.29)
-	groups[key].append(tf*offsets[id])
+	groups[key].append(tf)
+	# Bake soft contact and canopy shelter once. No extra lights per tree.
+	for j in range(-5,6):
+		for i in range(-5,6):
+			var d:=Vector2(floorf(x)+i+.5-x,floorf(z)+j+.5-z).length()/size
+			if d>5.:continue
+			var k:=Valley.offset(x+i,z+j)>>2
+			var shade:=.57*(1.-smoothstep(.25,2.25,d))+.43*(1.-smoothstep(.6,5.,d))
+			shade_map[k]=maxi(shade_map[k],roundi(255.*shade))
 	if not trunks.has(cell):
 		var body:=StaticBody3D.new()
 		add_child(body)
