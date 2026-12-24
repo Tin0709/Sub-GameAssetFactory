@@ -1,0 +1,161 @@
+extends "res://scenes/dev/art_direction_v3/tree.gd"
+const SOIL=preload("res://scenes/dev/wilderness/pasture.gdshader")
+const GRAIN=preload("res://scenes/dev/wilderness/hearth.gdshader")
+const LIMIT:=60
+var noise:=FastNoiseLite.new()
+
+func rise(x:float,z:float)->float:
+	var r:=Vector2(x,z).length()
+	var y:float=smoothstep(12.,37.,r)*(.81*sin(x*.174+z*.074)+.72*cos(z*.19)+.52*sin((x+z)*.23)+.6)
+	if r<=65:return y
+	# A distant second ridge behind the near wooded foothills.
+	var n:=noise.get_noise_2d(x,z)
+	var angle:=atan2(z,x)
+	var shoulder:=exp(-pow((r-119.)/39.,2.))
+	var range_line:=exp(-pow((r-222.)/49.,2.))
+	return y+smoothstep(65.,91.,r)*(maxf(0.,shoulder*(18.+n*15.+9.*sin(angle*6.))+range_line*(67.+n*40.+21.*cos(7.*angle)+10.*sin(12.*angle))+5.5*n))
+
+func track(x:float,z:float)->float:
+	return absf(x-(10.7-.83*z+2.26*sin(z*.29)))*.81+maxf(0.,-z)
+
+func vacant(p:Vector2,_clearance:float)->bool:
+	if p.length_squared()>75.*75.:return false
+	if absf(p.x)<6.03 and absf(p.y)<4.3:return false
+	if p.x>5.4 and p.x<11.3 and absf(p.y)<1.4:return false
+	return track(p.x,p.y)>1.04
+
+func build_meadow()->Node3D:
+	noise.seed=510
+	noise.frequency=.034
+	noise.fractal_octaves=5
+	rng.seed=18697
+	world=Node3D.new()
+	world.name="Hollow"
+	var solids:=StaticBody3D.new()
+	solids.name="Solids"
+	world.add_child(solids)
+	land()
+	var timber:=ShaderMaterial.new()
+	timber.shader=GRAIN
+	mat=timber
+	batch("Wildflowers")
+	for j in 157:
+		var cx:=rng.randf_range(-28.,28.)
+		var cz:=rng.randf_range(-21.,31.)
+		var hue:=["f4ecd6","edc148","faf2dd","f2b42e","ddd1f9"][j%5]
+		if absf(cx)<5.9 and absf(cz)<4.65:continue
+		for i in rng.randi_range(3,11):
+			var x:=cx+rng.randfn(0.,.6)
+			var z:=cz+rng.randfn(0.,.48)
+			if not vacant(Vector2(x,z),.1):continue
+			var y:=rise(x,z)
+			var h:=rng.randf_range(.29,.55)
+			box(x,y-.044,z,.032,h+.044,.033,"537829")
+			for s in [-1.,1.]:
+				block(Vector3(x+s*.06,y+h*.54,z),Vector3(.155,.045,.06),Color("789533"),Basis(Vector3.BACK,.45*s))
+				box(x+s*.056,y+h,z,.05,.068,.07,hue)
+				box(x,y+h,z+s*.058,.07,.072,.047,hue)
+			box(x,y+h+.03,z,.073,.057,.073,"df9c35")
+	for i in 315:
+		var z:=rng.randf_range(0.,40.)
+		var x:=10.7-.83*z+2.26*sin(z*.29)+rng.randfn(0.,.8)
+		var k:=rng.randf_range(.045,.203)
+		if absf(x)<5.8 and z<5.2:continue
+		box(x,rise(x,z)-.022,z,k,.03+k*.136,k*.67,["997049","b79a76","997d62","bea67f"][i%4],.025)
+	for i in 4:
+		hit(0,-4.,(LIMIT+.4)*(1 if i==0 else -1),121,16,.45) if i<2 else hit((LIMIT+.4)*(1 if i==2 else -1),-4.,0,.45,16,121)
+	flush()
+	for pos in [Vector3(-13.3,1.22,-3.),Vector3(13.,1.05,8.5),Vector3(19.,1.32,-14.),Vector3(-21.,1.53,14.),Vector3(8.,1.2,23.),Vector3(-9.,1.49,-21.)]:
+		mat=timber
+		oak(pos.x,pos.z,pos.y,pos.x)
+		var dy:=rise(pos.x,pos.z)
+		groves.back().wood.position.y=dy
+		groves.back().leaves.position.y=dy
+		solids.get_child(-1).position.y+=dy
+	mat=timber
+	forest()
+	return world
+
+func land()->void:
+	var coords:=PackedFloat32Array()
+	for i in range(-300,-66,3):coords.append(i)
+	for i in range(-66,67):coords.append(i)
+	for i in range(69,301,3):coords.append(i)
+	var st:=SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var n:=coords.size()
+	var heights:=PackedFloat32Array()
+	for j in n:
+		var z:=coords[j]
+		for i in n:
+			var x:=coords[i]
+			var y:=rise(x,z)
+			st.add_vertex(Vector3(x,y,z))
+			if absf(x)<=62 and absf(z)<=62:heights.append(y)
+			if i>0 and j>0:
+				var v:=i+j*n
+				for id in [v-n-1,v-n,v,v-n-1,v,v-1]:st.add_index(id)
+	st.generate_normals()
+	var terrain:=MeshInstance3D.new()
+	terrain.mesh=st.commit()
+	var soil:=ShaderMaterial.new()
+	soil.shader=SOIL
+	terrain.material_override=soil
+	terrain.name="Meadow"
+	world.add_child(terrain)
+	var body:=StaticBody3D.new()
+	body.name="Ground"
+	var col:=CollisionShape3D.new()
+	col.name="Collision"
+	var field:=HeightMapShape3D.new()
+	field.map_width=125
+	field.map_depth=125
+	field.map_data=heights
+	col.shape=field
+	body.add_child(col)
+	world.add_child(body)
+
+func forest()->void:
+	# Nearest firs have branches with stepped silhouettes. Share meshes on distant slopes.
+	for family in 5:
+		batch("Fir")
+		var detail:=family<3
+		var layers:=11 if detail else 7
+		box(0,-.6,0,.46,9.7,.46,"4d3930")
+		for i in layers:
+			var t:=float(i)/layers
+			var w:float=(1.-t)*3.6+.36
+			var col:=Color(["245441","30583f","345941","1c4637","315342"][family]).lerp(Color("7e9c50"),.42*t)
+			var y:=1.62+8.12*t
+			var a:=Basis(UP, .41*i if detail else .27)
+			block(Vector3(0,y,0),Vector3(w,.99,w*.78),col,a)
+			if detail:
+				for k in 5:
+					var rot:=Basis(UP,TAU/5.*k+i*.8)
+					block(rot.z*w*.435+UP*(y-.29),Vector3(w*.31,.7,w*.42),shade(col,rng.randf_range(.78,1.17)),rot)
+		flush()
+		var m:MeshInstance3D=group.get_child(0)
+		var cloud:=MultiMesh.new()
+		cloud.transform_format=MultiMesh.TRANSFORM_3D
+		cloud.mesh=m.mesh
+		m.free()
+		var poses:Array[Transform3D]=[]
+		for j in (230 if detail else 5300):
+			var a:=rng.randf_range(0.,TAU)
+			var r:=rng.randf_range(31.,86.) if detail else rng.randf_range(80.,240.)
+			var x:=cos(a)*r
+			var z:=sin(a)*r
+			var y:=rise(x,z)
+			if y>50. or (r<51. and track(x,z)<3.) or (r<64. and sin(4.*a+r*.012)>.12):continue
+			if r<20.:continue
+			var s:=rng.randf_range(.63,1.52)
+			var b:=Basis(UP,a).scaled(Vector3(s*rng.randf_range(.7,1.),s,s))
+			poses.append(Transform3D(b,Vector3(x,y-.25 if detail else y-1.34,z)))
+			if r<63.:hit(x,y-.39,z,.54*s,6.*s,.54*s)
+		cloud.instance_count=poses.size()
+		for j in poses.size():cloud.set_instance_transform(j,poses[j])
+		var firs:=MultiMeshInstance3D.new()
+		firs.multimesh=cloud
+		firs.material_override=mat
+		if not detail:firs.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		group.add_child(firs)
