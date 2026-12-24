@@ -70,6 +70,18 @@ func build(land:Valley)->Node3D:
 			if i%3==1:box(p.x,p.y+h-.061,p.z,w-.016,.095,w-.025,"819038",.023)
 			hit(p.x,p.y-.34,p.z,w,h+.34,w)
 	flush()
+	# Keep the first marker out of the walking line, on the right bank.
+	batch("TrailMarker")
+	for tile in [[13.,-4.,1.27,1.1],[14.,-4.,1.15,.74],[13.,-5.,.86,.52],
+			[12.,-4.,.88,.61],[12.,-3.,.59,.33],[14.,-3.,.74,.43],[13.,-3.,.53,.27]]:
+		var pos:=land.point(tile[0]+.5,tile[1]+.5)
+		var w:float=tile[2]
+		var h:float=tile[3]
+		box(pos.x,pos.y-.21,pos.z,w,h+.21,w,"7e858e" if w>1. else "949494",.04)
+		if w>.77:
+			box(pos.x,pos.y+h-.032,pos.z,w*.91,.067,w*.94,"879743",.021)
+		hit(pos.x,pos.y-.21,pos.z,w,h+.21,w)
+	flush()
 	fire.position=Vector3(0.,1.04,0.)
 	fire.light_color=Color("ff9a37")
 	fire.omni_range=7.2
@@ -81,7 +93,7 @@ func build(land:Valley)->Node3D:
 		var m:=StandardMaterial3D.new()
 		m.shading_mode=BaseMaterial3D.SHADING_MODE_UNSHADED
 		if i<32:
-			m.albedo_color=Color(3.6,.64,.086) if i%3 else Color(5.,2.32,.61)
+			m.albedo_color=Color(4.1,.41,.042) if i%3 else Color(5.,2.32,.61)
 		else:
 			m.transparency=BaseMaterial3D.TRANSPARENCY_ALPHA
 			m.albedo_color=Color(.56,.59,.65,.14)
@@ -101,7 +113,7 @@ func tick(dt:float)->void:
 		var v:=embers[i]
 		if i<20:
 			var r:=(1.-f)*.284
-			v.position=Vector3(cos(phase)*r+.081*sin(clock*5.+f*4.),.34+f*(.75+.27*sin(phase)),sin(phase)*r)
+			v.position=Vector3(cos(phase)*r+.081*sin(clock*5.+f*4.),.34+f*(.89+.32*sin(phase)),sin(phase)*r)
 			v.scale=Vector3(.148,.278,.148)*(1.48-f)
 		else:
 			v.position=Vector3(.35*cos(phase+f*4.)-.53*f*f,.69+f*2.62,sin(phase+f*3.)*.28)

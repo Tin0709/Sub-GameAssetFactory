@@ -76,8 +76,14 @@ func grow(land:Valley,root:String)->bool:
 			if Vector2(x,z).length()<9.5 or (z<2. and z> -198. and absf(x-land.trail(-z))<5.4):continue
 			var size:=rng.randf_range(.66,1.08) if meadow<.5 else rng.randf_range(.49,.87)
 			var id:=rng.randi_range(0,meshes.size()-1)
-			_plant(land,groups,trunks,id,x,z,size,rng.randi()%4)
-	for tree in [[-6.,-6.,.83],[10.,-1.,.57],[3.,-10.,.62],[-8.,4.,.72],[4.,9.,.8],[-3.,9.,.88]]:
+			var turn:=rng.randi()%4
+			# A sunlit break in the east bank of the first bend. Keep the
+			# sequence for every other site independent of this small clearing.
+			var gap:=Vector2((x-26.)/14.,(z+17.)/13.).length()
+			if gap<.81 or (gap<1.26 and x>18. and turn!=0):continue
+			if gap<1.28:size*=.72
+			_plant(land,groups,trunks,id,x,z,size,turn)
+	for tree in [[-6.,-6.,.83],[10.,-1.,.51],[3.,-10.,.62],[-8.,4.,.72],[4.,9.,.8],[-3.,9.,.88]]:
 		_plant(land,groups,trunks,0,tree[0],tree[1],tree[2],0)
 	for key:Vector3i in groups:
 		var mm:=MultiMesh.new()

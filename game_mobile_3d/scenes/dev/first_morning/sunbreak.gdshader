@@ -20,5 +20,5 @@ void fragment(){
 	float across=UV.x+.009*sin(TIME*.38+UV.y*3.);
 	float beams=.29*exp(-pow(abs(across-.5)*5.2,2.))+.6*exp(-pow(abs(across-.47)*15.,2.))+.39*exp(-pow(abs(across-.70)*33.,2.))+.16*exp(-pow(abs(across-.235)*39.,2.));
 	ALBEDO=mix(glow_color,vec3(1.),.34);
-	ALPHA=fade*.18*strength*beams*smoothstep(0.,.27,UV.y)*(1.-smoothstep(.56,1.,UV.y))*smoothstep(1.,4.,length(VERTEX));
+	ALPHA=fade*.16*strength*beams*smoothstep(0.,.27,UV.y)*(1.-smoothstep(.56,1.,UV.y))*smoothstep(1.,4.,length(VERTEX));
 }

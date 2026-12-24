@@ -90,14 +90,16 @@ func seed_cell(cell:Vector2i)->void:
 		var k:=Valley.offset(bx,bz)
 		if land.field[k+1]>_random.randf_range(42.,134.):continue
 		var sun:=land.field[k+2]/255.
-		var density:=.55+.18*sun+.18*sin(x*.65+sin(z*1.31))+.24*cos(z*.93+.8*sin(x))
+		var glade:=1.-smoothstep(6.,15.,Vector2(bx-24.,bz+16.).length())
+		sun=maxf(sun,.81*glade)
+		var density:=.59+.19*sun+.18*sin(x*.65+sin(z*1.31))+.24*cos(z*.93+.8*sin(x))
 		if _random.randf()>density:continue
 		var h:=_random.randf_range(.16,.30)+.12*density
 		var p:=land.point(bx,bz)-Vector3.UP*.012
 		var angle:=_random.randf_range(0.,TAU)
 		var fan:=_meshes[Flora.FAN]!=null
 		var kind:=Flora.FAN if fan and _random.randf()<.68 else _random.randi_range(0,1)
-		_layout._add_patch(_batches[kind],_bounds[kind],p,angle,Vector2(h*1.92,h*1.34),angle,.08)
+		_layout._add_patch(_batches[kind],_bounds[kind],p,angle,Vector2(h*1.92,h*1.38),angle,.08)
 		var wave:=sin(.37*x+.7*sin(z*.4))+cos(z*.76+sin(x*.45))
 		if _random.randf()<.14+.09*sun:
 			_layout._add_patch(_batches[2],_bounds[2],p,angle,Vector2(.64,h*2.17),angle,.14)
@@ -107,7 +109,7 @@ func seed_cell(cell:Vector2i)->void:
 		if sun>.43 and _meshes.size()>14 and spray<-.52 and _random.randf()<.65:
 			species=14
 		elif wave>1.14-.57*sun and _random.randf()<.32+.52*sun:
-			species=[3,4,5,6,10][posmod(floori((x+z)*.09),5)]
+			species=[3,5,6,6,10][posmod(floori((x+z)*.09),5)]
 		elif sun<.4 and wave< -1.05 and _random.randf()<.36:species=11 if j%4 else 12
 		if Vector2(x,z).length()<6.4 and j%3==1:species=4 if j%5 else 3
 		if species and _meshes[species]:

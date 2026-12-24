@@ -1,6 +1,7 @@
 shader_type spatial;
 render_mode unshaded, cull_front, depth_draw_never, fog_disabled;
 uniform vec3 sun_ray;
+uniform vec3 haze : source_color;
 uniform vec3 horizon : source_color;
 uniform vec3 zenith : source_color;
 uniform vec3 solar : source_color;
@@ -14,13 +15,13 @@ void fragment(){
 	float s=max(0.,dot(ray,sun_ray));
 	vec3 sky=mix(horizon,zenith,smoothstep(-.04,.64,h));
 	// Two distant ridges. Integer harmonics wrap continuously at the seam.
-	float a=atan(ray.x,ray.z);
+	float a=atan(ray.x,ray.z+.00001);
 	float rock=.009*sin(73.*a)+.005*cos(162.*a)+.002*cos(311.*a);
-	float range=.176+.065*sin(a*6.)+.042*cos(a*11.)+.026*sin(29.*a)+rock;
+	float range=.149+.051*sin(a*6.)+.042*cos(a*11.)+.026*sin(29.*a)+rock;
 	float foothill=.104+.037*cos(9.*a)+.021*sin(21.*a)+rock*.55;
-	vec3 haze=mix(zenith,horizon,.38+.38*s);
-	vec3 rear=mix(haze,horizon,.37);
-	vec3 near_ridge=mix(haze*.64,horizon,.23);
+	float layers=smoothstep(-.085,.23,h);
+	vec3 rear=mix(haze,horizon,.42+.39*layers+.10*s);
+	vec3 near_ridge=mix(haze,horizon,.14+.34*layers+.16*s);
 	sky=mix(sky,rear,1.-smoothstep(range,range+.006,h));
 	sky=mix(sky,near_ridge,1.-smoothstep(foothill,foothill+.005,h));
 	float corona=pow(s,11.)*.39+pow(s,120.)*.66+pow(s,720.)*1.16;

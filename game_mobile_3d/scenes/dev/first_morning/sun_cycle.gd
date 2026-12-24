@@ -66,7 +66,7 @@ func apply(lab,value:int)->void:
 	SkyRecipe.update_sky(env.sky.sky_material,sky_color,radiance)
 	fog=_mix(a,b,7,w)
 	env.fog_depth_begin=3.+1.5*day
-	env.fog_sun_scatter=.017*day
+	env.fog_sun_scatter=.072*day
 	env.glow_hdr_threshold=.75
 	env.tonemap_exposure=1.12+.07*night
 	env.tonemap_white=5.8
@@ -101,9 +101,10 @@ func adapt(lab,pos:Vector3,force:=false)->void:
 	if not force and absf(openness-meadow)<.013:return
 	meadow=openness
 	var env:Environment=lab.env
-	env.fog_depth_end=lerpf(147.,168.,meadow)-18.*night
-	env.fog_light_color=fog.lerp(Color("ffe3a7"),smoothstep(.025,.67,meadow)*day*(.28+.47*gold))
-	env.fog_depth_curve=lerpf(1.20,.89,meadow)-.34*night
+	env.fog_depth_end=lerpf(146.,191.,meadow)-18.*night
+	env.fog_light_color=fog.lerp(Color("ffe3a7"),smoothstep(.0,.44,meadow)*day*(.19+.35*gold))
+	env.fog_depth_curve=lerpf(1.22,.86,meadow)-.34*night
+	lab.sky_dome.material_override.set_shader_parameter("haze",env.fog_light_color)
 	lab.sun.light_energy=base_energy*lerpf(1.-.09*gold,.94,meadow)
 	lab.land.surface.set_shader_parameter("gold",gold)
 	lab.land.surface.set_shader_parameter("night",night)

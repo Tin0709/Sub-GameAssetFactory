@@ -45,12 +45,12 @@ void fragment(){
 	if(leaf>.5){
 		float open=smoothstep(.18,1.,crown);
 		float tip=min(1.,length(local.xz)*(.25+.34*crown));
-		float ao=.48+.32*UV.y+.32*tip;
+		float ao=.41+.36*UV.y+.33*tip;
 		c=mix(vec3(.045,.245,.197),vec3(.148,.35,.157),open*.72+tip*.22);
 		c*=ao*(.58+.59*sky);
 		c+=vec3(.065,.096,.055)*rim;
 	}else{
-		c=vec3(.35,.141,.078)*(.5+.59*smoothstep(.0,1.9,local.y));
+		c=vec3(.35,.141,.078)*(.5+.59*smoothstep(.0,1.95,local.y));
 		c+=vec3(.09,.05,.015)*rim;
 	}
 	ALBEDO=c*age*patch;
@@ -61,7 +61,7 @@ void light(){
 	vec3 lift=vec3(1.);
 	if(LIGHT_IS_DIRECTIONAL){
 		float lit=leaf*gold*(.4+.6*crown);
-		lift=mix(lift,vec3(2.74,1.62,.93),lit);
+		lift=mix(lift,vec3(2.44,1.49,.96),lit);
 		incident+=lit*.16*sky;
 	}
 	DIFFUSE_LIGHT+=LIGHT_COLOR*lift*(ATTENUATION*incident/PI);
