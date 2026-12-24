@@ -47,7 +47,7 @@ void fragment(){
 	contact*=.56+.44*smoothstep(.0,.53,length(seat));
 	contact*=.58+.42*smoothstep(.62,1.03,max(abs(p.x),abs(p.z))*grid.w);
 	// Carry the palette of the streamed meadow cards across far slopes.
-	float distant=smoothstep(27.,44.,length(VERTEX))*data.b;
+	float distant=smoothstep(24.,39.,length(p.xz*grid.w-walker.xz))*data.b;
 	vec2 q=floor(p.xz*grid.w*3.)/3.;
 	float wave=sin(.37*q.x+.7*sin(q.y*.4))+cos(q.y*.76+sin(q.x*.45));
 	float spray=sin(.42*q.x+.19*q.y+.97*cos(q.y*.46))+cos(q.y*.38-.22*q.x+.41*sin(q.x*.81));
@@ -63,6 +63,6 @@ void fragment(){
 	float open_path=trail*smoothstep(2.2,6.,length(p.xz));
 	ALBEDO=mix(grass,soil,trail)*(contact+edge);
 	float break_light=.68+.25*sin(.67*p.z+.37*p.x)+.12*wave;
-	EMISSION=grass*glade*gold*vec3(.23,.17,.068)*contact+contact*open_path*(soil*vec3(.61,.49,.26)*gold*break_light+vec3(.003,.006,.009)*night);
+	EMISSION=grass*glade*gold*vec3(.35,.27,.084)*contact+contact*open_path*(soil*vec3(.61,.49,.26)*gold*break_light+vec3(.003,.006,.009)*night);
 	ROUGHNESS=1.;
 }

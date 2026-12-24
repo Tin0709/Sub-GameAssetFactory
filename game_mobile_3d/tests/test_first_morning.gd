@@ -45,7 +45,24 @@ func verify()->void:
 		if t>195.:break
 		await physics_frame
 	var ok:bool=airborne==0 and t>195. and max_error<.52 and lab.cover.live.size()<=25
-	print("First Morning | reached ",t," | unwanted jump frames ",airborne," | maximum height deviation ",max_error," | cover cells ",lab.cover.live.size())
+	# Return from the flower field. Near 234.5 the capsule meets two
+	# different risers at a corner. Near 221.5 the descents are contiguous.
+	lab.travel(3)
+	actor.requested_direction=Vector2.ZERO
+	actor.requested_run=true
+	for i in 24:await physics_frame
+	var back:float=lab.STOPS[3]
+	for i in 4600:
+		var next:Vector3=terrain.point(terrain.trail(back),-back)
+		var delta:Vector3=next-actor.position
+		var dir:=Vector2(delta.x,delta.z)
+		if dir.length()<.42:back-=.5
+		if back<3.:break
+		actor.requested_direction=dir.normalized()
+		await physics_frame
+		if actor._jump_stage in ["JumpTakeoff","JumpAirborne","JumpLanding"]:airborne+=1
+	ok=ok and back<3. and airborne==0 and lab.cover.live.size()<=25
+	print("First Morning | reached ",t," | back to ",back," | unwanted jump frames ",airborne," | maximum height deviation ",max_error," | cover cells ",lab.cover.live.size())
 	quit(0 if ok else 1)
 
 func _check_clock(lab)->bool:

@@ -80,6 +80,7 @@ func grow(land:Valley,root:String)->bool:
 			# A sunlit break in the east bank of the first bend. Keep the
 			# sequence for every other site independent of this small clearing.
 			var gap:=Vector2((x-26.)/14.,(z+17.)/13.).length()
+			if Vector2((x-42.)/13.,(z+23.)/11.).length()<1.:continue
 			if gap<.81 or (gap<1.26 and x>18. and turn!=0):continue
 			if gap<1.28:size*=.72
 			_plant(land,groups,trunks,id,x,z,size,turn)
