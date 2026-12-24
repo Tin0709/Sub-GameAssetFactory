@@ -43,7 +43,7 @@ func _check_clock(lab)->bool:
 	var clock=lab.clock
 	if lab.cycle.minutes!=435 or not clock.visible:return false
 	var start:Vector3=lab.player.position
-	var trees:=lab.forest.get_child_count()
+	var trees:int=lab.forest.get_child_count()
 	clock.slider.value=0
 	var midnight:Basis=lab.sun.basis
 	var midnight_color:Color=lab.env.fog_light_color
