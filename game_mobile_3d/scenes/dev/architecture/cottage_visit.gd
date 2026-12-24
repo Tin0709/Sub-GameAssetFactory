@@ -10,10 +10,10 @@ const PROFILES:=["A   Gốc","B   Chunky","C   Chunky Plus"]
 # Local Blender outputs, with a separate contact/edge map baked for each silhouette.
 const HASHES:=[
 	{},
-	{"Hearth":"e01d90ed11d5c70b1562fe02b1d220b5cb1abb78c1c320106d060e262651c25e",
-	"Meadow":"d432c680af17095d562faa306cb2285ef2c9b8b95dee2c2b2e22ee0b821d12f7"},
-	{"Hearth":"62baf822dcd5b308e762300fe3530705563ec6a38dfd254529870a33eef1303a",
-	"Meadow":"bcc5f306967bac7440b1dfeaf3b5bce83b9e2f1c16d674070cb0b2e4e26e4a95"}]
+	{"Hearth":"fd64ae2cff6fe8c4364d62f1546e1edfa3951263742a1548d3a1603ae4c53a13",
+	"Meadow":"fd4c010ea2bc9bcbec049b6c35dcbdc4d40720933ecf47f9a424abec82198251"},
+	{"Hearth":"2849bf76ce8b111e181a10464ab752cd059ddeb79f1c9ff360dd02018933b129",
+	"Meadow":"e6b7e1e5153eade5767c3c370621bcc6e3d5209dd07ab5039a01ed6dd033ee51"}]
 # Foot position and heading for the guided stops. Free movement is always available.
 const SPOTS:=[
 	[Vector3(0,.05,11.6),0.],

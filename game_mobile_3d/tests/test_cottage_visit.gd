@@ -42,20 +42,39 @@ func run()->void:
 	for i in 20:await physics_frame
 	if not home.walking:quit(1);return
 	check(home.house.roof.visible and home.jade.visible,"Spawn at path")
-	await drive("move_forward",2,-2.55)
-	await drive("move_backward",2,.49)
-	await drive("move_left",0,-2.98)
-	await drive("move_forward",2,-2.10)
-	await drive("move_backward",2,.49)
-	await drive("move_right",0,4.48)
-	await drive("move_forward",2,-2.3)
-	await drive("move_backward",2,.49)
-	await drive("move_left",0,0.)
-	await drive("move_backward",2,11.)
-	for i in 6:
-		lab.command("stop"+str(i))
-		for j in 18:await physics_frame
-		check(home.player.is_on_floor() and home.jade.visible and home.distance>1.7,"Stop "+str(i))
+	check(home.profile==1,"Chunky default")
+	for index in [0,1,2]:
+		lab.command("stop0")
+		var pinned:Vector3=home.player.position
+		var key:=InputEventKey.new()
+		key.keycode=KEY_F1+index
+		key.pressed=true
+		lab._unhandled_input(key)
+		check(home.profile==index and home.player.position==pinned,"In-place style switch")
+		check(home.installs.size()==29 and home.models.size()==22,"All pieces")
+		for model in home.models.values():
+			check(model.material_override.get_shader_parameter("has_joinery")==true,"Detail bake")
+		for cached in home.studies:
+			var shell=home.studies[cached][0]
+			check(shell.world.visible==(cached==index) and shell.world.get_node("Solids").collision_layer==int(cached==index),"Only one solid shell")
+		for i in 10:await physics_frame
+		await drive("move_forward",2,-2.55)
+		await drive("move_backward",2,.49)
+		await drive("move_left",0,-2.98)
+		await drive("move_forward",2,-2.10)
+		await drive("move_backward",2,.49)
+		await drive("move_right",0,4.48)
+		await drive("move_forward",2,-2.3)
+		await drive("move_backward",2,.49)
+		await drive("move_left",0,0.)
+		await drive("move_backward",2,11.)
+		await drive("move_forward",2,3.38)
+		await drive("move_right",0,1.75)
+		await drive("move_forward",2,1.02)
+		for i in 8:
+			lab.command("stop"+str(i))
+			for j in 18:await physics_frame
+			check(home.player.is_on_floor() and home.jade.visible and home.distance>1.7,"Stop "+str(i))
 	lab.command("eyes")
 	await process_frame
 	await process_frame
@@ -63,6 +82,8 @@ func run()->void:
 	lab.panel.clock.value=1320
 	lab.command("lamps")
 	lab.command("finish")
+	lab.command("scale0")
+	check(home.first_person and not home.lamps_on and not home.show_finish,"Retain viewing settings")
 	check(home.minutes==1320 and not home.house.lights[0].visible and not home.house.mat.get_shader_parameter("finish_on"),"Night switches")
 	lab.command("back")
 	check(lab.camera.current and lab.mill.visible and physics_interpolation==interp and is_equal_approx(jitter,Engine.physics_jitter_fix),"Restore viewer")
