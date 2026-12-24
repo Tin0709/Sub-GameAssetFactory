@@ -91,6 +91,11 @@ func build(root_path:String)->void:
 			add_child(body)
 
 func _quad(o:Vector3,u:Vector3,v:Vector3,n:Vector3)->void:
+	if n.y==0.:
+		var tmp:=u
+		u=v
+		v=tmp
+		n=-n
 	var k:=verts.size()
 	verts.push_back(o*B)
 	verts.push_back((o+u)*B)
