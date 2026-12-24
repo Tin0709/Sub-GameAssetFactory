@@ -12,6 +12,9 @@ var env:=Environment.new()
 var sun:DirectionalLight3D
 var active:=false
 var phase:=1
+var minutes:=720
+var exposure:=1.
+var lit:=true
 
 func setup(world:WorldEnvironment,light:DirectionalLight3D)->void:
 	sun=light
@@ -31,9 +34,21 @@ func setup(world:WorldEnvironment,light:DirectionalLight3D)->void:
 	set_phase(1)
 
 func set_phase(index:int)->void:
-	phase=index
-	var h:float=HOURS[index]
-	var p:=palette.sample(h)
+	set_minutes(roundi(HOURS[index]*60.))
+
+func next_phase()->void:
+	for i in HOURS.size():
+		if HOURS[i]*60.>minutes:
+			set_phase(i)
+			return
+	set_phase(0)
+
+func set_minutes(value:int)->void:
+	# Leave the thumb at the right endpoint, but sample midnight there.
+	minutes=clampi(value,0,1440)
+	var h:=(minutes%1440)/60.
+	phase=HOURS.find(h)
+	var p:=palette.sample(h,{},true)
 	var rgb:Vector3=Vector3(p.key.r,p.key.g,p.key.b)*p.energy
 	var ambient:Vector3=Vector3(p.ambient.r,p.ambient.g,p.ambient.b)*p.ambient_energy
 	var axis:=Basis.from_euler(Vector3(p.pitch,p.yaw,0)*PI/180.).z
@@ -63,18 +78,23 @@ func set_phase(index:int)->void:
 		env.glow_bloom=.009*phase_data.bloom_scale
 		env.adjustment_contrast=phase_data.contrast_scale*1.06
 		env.adjustment_saturation=phase_data.saturation_scale
+	if axis.is_zero_approx():axis=Vector3(-.79,.64,-.12).normalized()
 	sun.basis=Basis.looking_at(-axis,Vector3.UP)
 	var peak:=maxf(rgb.x,maxf(rgb.y,rgb.z))
 	sun.light_energy=peak
-	sun.light_color=Color(rgb.x/peak,rgb.y/peak,rgb.z/peak).linear_to_srgb()
+	sun.light_color=Color(rgb.x/peak,rgb.y/peak,rgb.z/peak).linear_to_srgb() if peak>0. else Color.WHITE
 	var energy:=maxf(ambient.x,maxf(ambient.y,ambient.z))
-	SkyRecipe.update_sky(env.sky.sky_material,Color(ambient.x/energy,ambient.y/energy,ambient.z/energy).linear_to_srgb(),energy)
-	env.tonemap_exposure=1.15*p.exposure
-	env.background_color=Color("273334") if index!=3 else Color("151c2b")
+	var sky_color:=Color(ambient.x/energy,ambient.y/energy,ambient.z/energy).linear_to_srgb() if energy>0. else Color.WHITE
+	SkyRecipe.update_sky(env.sky.sky_material,sky_color,energy)
+	exposure=1.15*p.exposure
+	env.tonemap_exposure=exposure if lit else 1.
+	var daylight:=smoothstep(5.,7.,h)*(1.-smoothstep(16.5,21.,h))
+	env.background_color=Color("151c2b").lerp(Color("273334"),daylight)
 
-func set_display(meadow:bool,lit:bool)->void:
+func set_display(meadow:bool,lit_display:bool)->void:
+	lit=lit_display
 	env.tonemap_mode=Environment.TONE_MAPPER_FILMIC if lit else Environment.TONE_MAPPER_LINEAR
-	env.tonemap_exposure=1.15*palette.sample(HOURS[phase]).exposure if lit else 1.
+	env.tonemap_exposure=exposure if lit else 1.
 	env.fog_enabled=meadow and lit
 	env.glow_enabled=lit
 	env.adjustment_enabled=lit

@@ -5,7 +5,10 @@ const WHITE:=Color("fff8e7")
 const MUTED:=Color("bbcec3")
 const ACCENT:=Color("89deba")
 const MODES:=["Ánh sáng","Màu gốc","Khối","Lưới UV"]
-const TIMES:=["07:00","12:00","16:30","22:00"]
+const TRACK:=Rect2(42,502,182,8)
+const THUMB:=16
+var clock:=HSlider.new()
+var gradient:=GradientTexture2D.new()
 var lab
 var targets:Dictionary={}
 var active:=""
@@ -15,6 +18,68 @@ var font:=ThemeDB.fallback_font
 func _ready()->void:
 	mouse_filter=Control.MOUSE_FILTER_IGNORE
 	texture_filter=CanvasItem.TEXTURE_FILTER_NEAREST
+	gradient.width=int(TRACK.size.x)
+	gradient.height=8
+	gradient.gradient=Gradient.new()
+	gradient.gradient.offsets=PackedFloat32Array([0.,.2,.29,.5,.69,.79,.9,1.])
+	gradient.gradient.colors=PackedColorArray([Color("53619b"),Color("9486aa"),Color("ffb45e"),
+		Color("fff3b2"),Color("f6c878"),Color("f58a5c"),Color("7b729f"),Color("53619b")])
+	clock.name="DaySlider"
+	clock.max_value=1440
+	clock.step=1
+	clock.scrollable=false
+	clock.mouse_filter=Control.MOUSE_FILTER_STOP
+	clock.mouse_force_pass_scroll_events=false
+	clock.mouse_default_cursor_shape=Control.CURSOR_POINTING_HAND
+	clock.tooltip_text="Kéo để đổi giờ  ·  ← / → chỉnh từng phút"
+	for style in ["slider","grabber_area","grabber_area_highlight"]:
+		clock.add_theme_stylebox_override(style,StyleBoxEmpty.new())
+	var knob:=GradientTexture2D.new()
+	knob.width=THUMB
+	knob.height=THUMB
+	knob.fill=GradientTexture2D.FILL_RADIAL
+	knob.fill_from=Vector2(.5,.5)
+	knob.fill_to=Vector2(1.,.5)
+	knob.gradient=Gradient.new()
+	knob.gradient.offsets=PackedFloat32Array([0.,.38,.42,.7,.74,.98,1.])
+	knob.gradient.colors=PackedColorArray([GOLD,GOLD,WHITE,WHITE,INK,INK,Color.TRANSPARENT])
+	clock.add_theme_icon_override("grabber",knob)
+	clock.add_theme_icon_override("grabber_highlight",knob)
+	clock.value_changed.connect(scrub)
+	add_child(clock)
+	get_viewport().size_changed.connect(layout_clock)
+	layout_clock()
+
+func layout_clock()->void:
+	var viewport:=get_viewport_rect().size
+	ratio=minf(viewport.x/1280.,viewport.y/720.)
+	clock.position=Vector2(TRACK.position.x-THUMB*.5,TRACK.get_center().y-16.)*ratio
+	clock.size=Vector2(TRACK.size.x+THUMB,32.)
+	clock.scale=Vector2.ONE*ratio
+
+func scrub(value:float)->void:
+	lab.lighting.set_minutes(roundi(value))
+	queue_redraw()
+
+func timestamp(minutes:int)->String:
+	return "%02d:%02d"%[minutes/60,minutes%60]
+
+func timeline()->void:
+	clock.set_value_no_signal(lab.lighting.minutes)
+	panel(Rect2(22,448,222,151),INK)
+	text(40,477,"ÁNH SÁNG    /    L",12,GOLD)
+	text(169,480,timestamp(lab.lighting.minutes),19,WHITE)
+	draw_texture_rect(gradient,TRACK,false)
+	for i in 25:
+		var x:=TRACK.position.x+TRACK.size.x*i/24.
+		var major:=i%6==0
+		draw_line(Vector2(x,513),Vector2(x,520 if major else 516),MUTED if major else Color("718679"))
+		if major:text(x-7,534,"%02d"%i,12,MUTED)
+	for i in lab.lighting.HOURS.size():
+		var caption:=timestamp(roundi(lab.lighting.HOURS[i]*60.))
+		button(Rect2(38+i*48,548,45,34),caption,"time"+str(i),lab.lighting.phase==i,13)
+	if not lab.grass_ready:text(28,620,"Thiếu texture cỏ MD2",13,GOLD)
+	elif not lab.lighting.active:text(28,620,"Ánh sáng dự phòng",13,GOLD)
 
 func panel(rect:Rect2,color:Color,radius:int=12)->void:
 	var style:=StyleBoxFlat.new()
@@ -34,7 +99,6 @@ func button(rect:Rect2,caption:String,action:String,on:=false,px:=14)->void:
 func _draw()->void:
 	targets.clear()
 	var viewport:=get_viewport_rect().size
-	ratio=minf(viewport.x/1280.,viewport.y/720.)
 	draw_set_transform(Vector2.ZERO,0.,Vector2.ONE*ratio)
 	var w:=viewport.x/ratio
 	var h:=viewport.y/ratio
@@ -50,11 +114,7 @@ func _draw()->void:
 	text(40,354,"%d tam giác"%lab.counts[lab.part],15)
 	text(40,377,"16 px / block  ·  0,896 m",13,MUTED)
 	button(Rect2(38,390,190,30),"Quay cánh   P" if lab.mill.paused else "Dừng cánh   P","motion",false,13)
-	panel(Rect2(22,448,222,103),INK)
-	text(40,475,"ÁNH SÁNG    /    L",12,GOLD)
-	for i in 4:button(Rect2(38+i*48,489,45,39),TIMES[i],"time"+str(i),lab.lighting.phase==i,13)
-	if not lab.lighting.active or not lab.grass_ready:
-		text(28,575,"Đang dùng cấu hình dự phòng",13,GOLD)
+	timeline()
 	var start:=(w-776.)*.5
 	panel(Rect2(start,h-99,776,56),INK)
 	for i in 4:button(Rect2(start+10+104*i,h-89,99,36),MODES[i],"mode"+str(i),lab.mode==i)
@@ -121,4 +181,4 @@ func press(p:Vector2)->bool:
 	if not action.is_empty():
 		lab.command(action)
 		return true
-	return Rect2(22,22,222,529).has_point(p/ratio) or (not lab.sample.is_empty() and Rect2(get_viewport_rect().size.x/ratio-306,22,284,518).has_point(p/ratio))
+	return Rect2(22,22,222,577).has_point(p/ratio) or (not lab.sample.is_empty() and Rect2(get_viewport_rect().size.x/ratio-306,22,284,518).has_point(p/ratio))

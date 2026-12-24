@@ -1,15 +1,16 @@
 extends Node3D
 const Mill=preload("res://scenes/dev/wilderness/windmill.gd")
 const Meadow=preload("res://scenes/dev/wilderness/meadow.gd")
-const Grass=preload("res://scenes/dev/wilderness/grass.gd")
+const Terrain=preload("res://scripts/world_map_distant_terrain.gd")
+const Turf=preload("res://scenes/dev/evergreen/evergreen_ground.gd")
+const BLOCKS:=768
 const PanelUI=preload("res://scenes/dev/architecture/inspector.gd")
 const PARTS:=["Toàn bộ","Chân tháp","Thân và mái","Cánh quạt"]
 const FOCUS:=[Vector3(.0,4.17,1.48),Vector3(0,1.4,0),Vector3(0,5.7,0),Vector3(0,6.5,3.)]
 const SPAN:=[12.6,7.25,9.65,9.6]
 var lighting:=preload("res://scenes/dev/architecture/study_light.gd").new()
 var mill:=Mill.new()
-var town:=Meadow.new()
-var grass:=Grass.new()
+var ground:=MeshInstance3D.new()
 var material:=ShaderMaterial.new()
 var atlas:Texture2D
 var panel:=PanelUI.new()
@@ -29,14 +30,14 @@ var grass_ready:=false
 
 func _ready()->void:
 	DisplayServer.window_set_title("Architecture Lab   /   01   •   Cối xay gió")
-	if not mill.setup():
+	if not mill.setup(false):
 		mill.free()
 		var notice:=Label.new()
 		notice.text="Thiếu bộ cối xay PlainsA1 trong MD2 Research.\nKiểm tra MD2_RESEARCH_ROOT và các tệp tham chiếu."
 		$Interface.add_child(notice)
 		notice.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
 		panel.free()
-		grass.free()
+		ground.free()
 		set_process_unhandled_input(false)
 		return
 	add_child(mill)
@@ -53,28 +54,8 @@ func _ready()->void:
 		geometry.append(arrays)
 		counts.append(arrays[Mesh.ARRAY_VERTEX].size()/3)
 		counts[0]+=counts.back()
-	# Seed only the meadow and its private cover. No house or gameplay dependencies.
-	town.has_mill=true
-	town.world=Node3D.new()
-	town.world.name="Meadow"
-	town.noise.seed=510
-	town.noise.frequency=.0165
-	town.land()
-	add_child(town.world)
-	var observer:=CharacterBody3D.new()
-	observer.position=mill.position
-	town.world.add_child(observer)
-	grass.town=town
-	town.world.add_child(grass)
-	var verge:Array[Vector3]=[]
-	var random:=RandomNumberGenerator.new()
-	random.seed=7202
-	for i in 2000:
-		var at:=Vector2(mill.position.x,mill.position.z)+Vector2.from_angle(random.randf()*TAU)*sqrt(random.randf())*11.4
-		if town.vacant(at,.1) and town.track(at.x,at.y)>1.23:
-			verge.append(Vector3(at.x,random.randf_range(.68,1.46),at.y))
-	grass_ready=grass.grow(observer,verge)
-	if grass_ready:grass.refresh(observer.position,true)
+	grass_ready=setup_ground()
+	add_child(ground)
 	var contact:=MeshInstance3D.new()
 	contact.mesh=PlaneMesh.new()
 	contact.mesh.size=Vector2(14,14)
@@ -89,6 +70,39 @@ func _ready()->void:
 	get_viewport().size_changed.connect(view)
 	reset()
 	print("ARCHITECTURE triangles=",counts," profiles=",lighting.active," grass=",grass_ready)
+
+# One flat surface. Each 16px repeat spans one mill block, with the grid
+# anchored at the mill origin. Extract before mip generation to avoid bleed.
+func setup_ground()->bool:
+	ground.name="GrassFloor"
+	ground.position=mill.position
+	ground.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var plane:=PlaneMesh.new()
+	plane.size=Vector2.ONE*BLOCKS*Meadow.BLOCK
+	ground.mesh=plane
+	var mat:=StandardMaterial3D.new()
+	ground.material_override=mat
+	mat.roughness=1.
+	mat.metallic_specular=0.
+	mat.albedo_color=Color("515955")
+	var source:=Mill.Bundle.new()
+	source.root=OS.get_environment("MD2_RESEARCH_ROOT")
+	if source.root.is_empty():source.root=OS.get_environment("USERPROFILE").path_join("Desktop/MD2 Research")
+	source.root=source.root.simplify_path().replace("\\","/").trim_suffix("/")
+	var path:=source.root.path_join(Terrain.ROOT).path_join(Terrain.ATLAS_PATH)
+	if not source.permitted(path) or not FileAccess.file_exists(path) or FileAccess.get_sha256(path)!=Turf.ATLAS_SHA:
+		push_warning("Grass floor unavailable: missing or changed private Overworld atlas.")
+		return false
+	var image:=Image.load_from_file(path)
+	if not image or image.get_size()!=Vector2i(1024,1024):return false
+	var tile:=image.get_region(Rect2i(Turf.TOP,Vector2i(16,16)))
+	tile.generate_mipmaps()
+	mat.albedo_color=Color.WHITE
+	mat.albedo_texture=ImageTexture.create_from_image(tile)
+	mat.texture_repeat=true
+	mat.texture_filter=BaseMaterial3D.TEXTURE_FILTER_NEAREST_WITH_MIPMAPS_ANISOTROPIC
+	mat.uv1_scale=Vector3(BLOCKS,BLOCKS,1.)
+	return true
 
 func reset()->void:
 	mode=0
@@ -110,7 +124,7 @@ func select(index:int)->void:
 
 func refresh()->void:
 	var landscape:=outdoors and part==0
-	town.world.visible=landscape
+	ground.visible=landscape
 	mill.get_node("Yard").visible=landscape
 	material.set_shader_parameter("mode",mode)
 	if sample.is_empty():match_tile=false
@@ -143,7 +157,7 @@ func command(action:String)->void:
 		"match":
 			if not sample.is_empty():match_tile=not match_tile
 		"material":mode=(mode+1)%4
-		"light":lighting.set_phase((lighting.phase+1)%4)
+		"light":lighting.next_phase()
 		_:
 			var index:=action.right(1).to_int()
 			if action.begins_with("part"):select(index)

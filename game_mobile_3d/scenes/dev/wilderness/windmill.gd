@@ -63,7 +63,7 @@ func read_mesh(path:String)->Mesh:
 	tree.free()
 	return mesh
 
-func setup()->bool:
+func setup(with_bank:=true)->bool:
 	var source:=Bundle.new()
 	source.root=OS.get_environment("MD2_RESEARCH_ROOT")
 	if source.root.is_empty():source.root=OS.get_environment("USERPROFILE").path_join("Desktop/MD2 Research")
@@ -107,7 +107,7 @@ func setup()->bool:
 			and FileAccess.get_sha256(plains.path_join(HAY))=="37a0c023dce72f40cec9097ac3cc842dc14f77206707b495be6c580078077b34"
 			and FileAccess.get_sha256(plains.path_join(FARM))=="5354674413a019082447df8e79692577fe032d763afbbc5394efbe2d7e07a313"):
 		hay=read_mesh(plains.path_join(HAY))
-	add_child(Yard.new().build(hay))
+	add_child(Yard.new().build(hay,with_bank))
 	return true
 
 func _process(delta:float)->void:

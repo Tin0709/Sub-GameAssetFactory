@@ -27,7 +27,12 @@ func test()->void:
 		print("MISSING SOURCE errors=",errors)
 		quit(errors)
 		return
-	check(lab.grass_ready and lab.counts==[1103,240,531,332],"Verified mill and meadow")
+	check(lab.grass_ready and lab.counts==[1103,240,531,332],"Verified mill and turf")
+	check(lab.ground.mesh is PlaneMesh and lab.ground.position==lab.mill.position,"Flat ground")
+	check(not lab.mill.has_node("Yard/Bank") and lab.mill.has_node("Yard/GrainBins"),"Level yard")
+	var floor_mat:StandardMaterial3D=lab.ground.material_override
+	check(floor_mat.albedo_texture.get_size()==Vector2(16,16) and floor_mat.texture_repeat,"Grass top tile")
+	check(is_equal_approx(lab.ground.mesh.size.x/floor_mat.uv1_scale.x,lab.mill.scale.x),"Grass block scale")
 	check(lab.atlas.get_size()==Vector2(128,128),"Private atlas")
 	check(lab.lighting.key.available() and lab.lighting.fill.available() and lab.lighting.direction.available(),"Capture tracks")
 	if DisplayServer.get_name()!="headless":check(lab.lighting.active,"Mobile profile")
@@ -57,7 +62,7 @@ func test()->void:
 		await process_frame
 	check(keys.max()>keys.min(),"Sun response")
 	press(KEY_G)
-	check(not lab.town.world.visible and not lab.mill.get_node("Yard").visible,"Studio background")
+	check(not lab.ground.visible and not lab.mill.get_node("Yard").visible,"Studio background")
 	press(KEY_P)
 	for i in 10:await process_frame
 	check(not is_equal_approx(lab.mill.fan.rotation.z,lab.Mill.PHOTO_ANGLE),"Rotor movement")

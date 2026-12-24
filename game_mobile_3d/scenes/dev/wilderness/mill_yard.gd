@@ -1,15 +1,7 @@
 extends "res://scenes/dev/art_direction/blockwork.gd"
 ## Staging only, in the windmill's local block coordinate system.
 
-func build(hay:Mesh)->Node3D:
-	world=Node3D.new()
-	world.name="Yard"
-	var body:=StaticBody3D.new()
-	body.name="Solids"
-	world.add_child(body)
-	var stone:=ShaderMaterial.new()
-	stone.shader=preload("res://scenes/dev/wilderness/hearth.gdshader")
-	mat=stone
+func build_bank()->void:
 	batch("Bank")
 	var heights:=[.5,1.,2.,2.,3.,3.,3.,3.,2.,1.,1.,.5]
 	for i in heights.size():
@@ -29,6 +21,17 @@ func build(hay:Mesh)->Node3D:
 				var w:=.075+.012*j
 				var tuft:=.12+.06*((i+j*2+row)%4)
 				box(x-.28+.23*j,level+.06,mid+.24*sin(i+j*4.),w,tuft,w,"92ad4b" if j==1 else "6d953b")
+
+func build(hay:Mesh,with_bank:=true)->Node3D:
+	world=Node3D.new()
+	world.name="Yard"
+	var body:=StaticBody3D.new()
+	body.name="Solids"
+	world.add_child(body)
+	var stone:=ShaderMaterial.new()
+	stone.shader=preload("res://scenes/dev/wilderness/hearth.gdshader")
+	mat=stone
+	if with_bank:build_bank()
 	batch("GrainBins")
 	for c in [Vector2(-2.49,1.69),Vector2(-3.2,1.72),Vector2(-2.91,2.44)]:
 		box(c.x,-.04,c.y,.61,.72,.61,"b57a35")
