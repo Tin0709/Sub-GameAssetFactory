@@ -34,7 +34,7 @@ void light(){
 	if(LIGHT_IS_DIRECTIONAL){
 		// Golden transmission confined to the lit, upper faces of each crown.
 		float lit=leaf*gold*smoothstep(.1,.54,incident)*smoothstep(.72,1.21,lightness);
-		lift=mix(lift,vec3(4.1,1.76,.65),lit);
+		lift=mix(lift,vec3(3.69,1.54,.85),lit);
 	}
 	DIFFUSE_LIGHT+=LIGHT_COLOR*lift*(ATTENUATION*incident/PI);
 }

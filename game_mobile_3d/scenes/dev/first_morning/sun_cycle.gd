@@ -52,7 +52,7 @@ func apply(lab,value:int)->void:
 	sun.light_color=_mix(a,b,3,w)
 	base_energy=lerpf(a[4],b[4],w)
 	var sky_color:=_mix(a,b,5,w)
-	var radiance:=lerpf(a[6],b[6],w)
+	var radiance:=lerpf(a[6],b[6],w)*(1.+.49*night+.18*(1.-day))
 	var profile:=forest.sample(h) if forest.available() else {}
 	# Retain the measured relative forest fill and glow in a small range.
 	# The horizon and orange key are art-directed for the glade.
@@ -65,14 +65,14 @@ func apply(lab,value:int)->void:
 		sky_color=sky_color.lerp(Color(sky_color.r*ratio.x,sky_color.g*ratio.y,sky_color.b*ratio.z),.09)
 	SkyRecipe.update_sky(env.sky.sky_material,sky_color,radiance)
 	fog=_mix(a,b,7,w)
-	env.fog_depth_begin=8.+5.*day
+	env.fog_depth_begin=4.+4.*day
 	env.fog_sun_scatter=.017*day
 	env.glow_hdr_threshold=.84
 	env.tonemap_exposure=1.12+.07*night
 	env.tonemap_white=5.8
 	env.adjustment_enabled=true
-	env.adjustment_contrast=1.04
-	env.adjustment_saturation=1.09
+	env.adjustment_contrast=lerpf(.995,1.04,day)
+	env.adjustment_saturation=1.055
 	var dome:ShaderMaterial=lab.sky_dome.material_override
 	dome.set_shader_parameter("sun_ray",sun.global_basis.z)
 	dome.set_shader_parameter("solar",sun.light_color)
@@ -83,9 +83,11 @@ func apply(lab,value:int)->void:
 	lab.camp.shafts.set_shader_parameter("sunlight",sun.global_basis.z)
 	lab.camp.shafts.set_shader_parameter("glow_color",sun.light_color)
 	lab.camp.shafts.set_shader_parameter("strength",gold)
-	lab.camp.heat=1.24-.43*night
+	lab.camp.beams.visible=gold>.001
+	lab.camp.heat=1.18-.46*night
+	lab.camp.smoke_opacity=.067-.036*night
 	lab.glow.light_color=Color("89adf6").lerp(Color("ffe8c2"),day)
-	lab.glow.light_energy=.19+.21*day
+	lab.glow.light_energy=.25+.19*day
 	lab.forest.canopy.set_shader_parameter("gold",gold)
 	adapt(lab,lab.player.position,true)
 
@@ -101,7 +103,8 @@ func adapt(lab,pos:Vector3,force:=false)->void:
 	var env:Environment=lab.env
 	env.fog_depth_end=lerpf(165.,207.,meadow)-18.*night
 	env.fog_light_color=fog.lerp(Color("ffe3a7"),meadow*day*(.19+.47*gold))
-	env.fog_depth_curve=lerpf(1.38,1.04,meadow)
-	lab.sun.light_energy=base_energy*lerpf(1.-.18*gold,1.03,meadow)
+	env.fog_depth_curve=lerpf(1.33,1.02,meadow)-.34*night
+	lab.sun.light_energy=base_energy*lerpf(1.-.18*gold,.94,meadow)
 	lab.land.surface.set_shader_parameter("gold",gold)
+	lab.land.surface.set_shader_parameter("night",night)
 	lab.cover.set_light(meadow,gold,night)

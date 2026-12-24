@@ -184,25 +184,11 @@ func light()->void:
 	env.sky=SkyField.create_sky()
 	env.ambient_light_sky_contribution=1.
 	env.reflected_light_source=Environment.REFLECTION_SOURCE_DISABLED
-	SkyField.update_sky(env.sky.sky_material,Color("b9d2fb"),.39)
 	env.tonemap_mode=Environment.TONE_MAPPER_FILMIC
-	env.tonemap_exposure=1.14
-	env.tonemap_white=4.4
 	env.fog_enabled=true
 	env.fog_mode=Environment.FOG_MODE_DEPTH
-	env.fog_depth_begin=13.
-	env.fog_depth_end=182.
-	env.fog_depth_curve=1.04
-	env.fog_light_color=Color("7b9eb8")
 	env.fog_light_energy=1.
-	env.fog_sun_scatter=.084
 	env.glow_enabled=true
-	env.glow_intensity=.55
-	env.glow_bloom=.021
-	env.glow_hdr_threshold=1.06
-	sun.rotation_degrees=Vector3(-31,112,0)
-	sun.light_color=Color("ffdb94")
-	sun.light_energy=3.02
 	sun.shadow_enabled=true
 	sun.directional_shadow_max_distance=86.
 	sun.shadow_blur=1.32
@@ -221,11 +207,8 @@ func light()->void:
 	dome.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	var sky_mat:=ShaderMaterial.new()
 	sky_mat.shader=preload("sky.gdshader")
-	sky_mat.set_shader_parameter("sun_ray",sun.global_basis.z)
 	dome.material_override=sky_mat
 	add_child(dome)
 	glow.light_cull_mask=2
-	glow.light_color=Color("ffe5c4")
-	glow.light_energy=.62
 	glow.omni_range=4.2
 	add_child(glow)

@@ -4,6 +4,8 @@ var fire:=OmniLight3D.new()
 var embers:Array[MeshInstance3D]=[]
 var clock:=0.
 var heat:=1.
+var smoke_opacity:=.067
+var beams:=Node3D.new()
 var shafts:=ShaderMaterial.new()
 
 func build(land:Valley)->Node3D:
@@ -104,9 +106,11 @@ func tick(dt:float)->void:
 		else:
 			v.position=Vector3(.35*cos(phase+f*4.)-.53*f*f,.69+f*2.62,sin(phase+f*3.)*.28)
 			v.scale=Vector3.ONE*(.045*(1.-.86*f) if i<32 else .21+.42*f)
-			if i>=32:v.material_override.albedo_color.a=.125*sin(f*PI)
+			if i>=32:v.material_override.albedo_color.a=smoke_opacity*sin(f*PI)
 
 func sunbreaks(land:Valley)->void:
+	beams.name="SunlitMist"
+	world.add_child(beams)
 	shafts.shader=preload("sunbreak.gdshader")
 	var sheet:=QuadMesh.new()
 	sheet.size=Vector2(4.,1.)
@@ -121,4 +125,4 @@ func sunbreaks(land:Valley)->void:
 		beam.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		beam.extra_cull_margin=25.
 		beam.visibility_range_end=68.
-		world.add_child(beam)
+		beams.add_child(beam)

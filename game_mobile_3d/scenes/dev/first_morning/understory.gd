@@ -120,8 +120,10 @@ func seed_cell(cell:Vector2i)->void:
 		if not buf.is_empty():node.add_child(_batch(_meshes[i],buf,false))
 
 func set_light(openness:float,gold:float,night:float)->void:
-	var gain:=Vector3(.86,1.11,1.04).lerp(Vector3(1.27,1.31,.90),openness)
+	var gain:=Vector3(.86,1.11,1.04).lerp(Vector3(1.17,1.24,.89),openness)
 	gain=gain.lerp(Vector3(.95,1.12,1.01),1.-gold)
 	for mat in _plants:
 		mat.set_shader_parameter("grass_blade_gain",gain)
-		mat.set_shader_parameter("study_grass_night_albedo",night)
+		mat.set_shader_parameter("study_grass_night_albedo",.52*night)
+		mat.set_shader_parameter("study_grass_ground_tone",Vector2(.21,.63))
+		mat.set_shader_parameter("study_grass_root_palette",Vector2(0.,.79))
