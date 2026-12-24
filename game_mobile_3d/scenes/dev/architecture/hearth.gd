@@ -1,6 +1,6 @@
 extends RefCounted
 ## User reference sheet translated to sixteen original, independently inspectable meshes.
-const SHA="fe85a1cb48898fe3ea153782b43b85ebb5daa68468089815e0e183891d4f16c7"
+const SHA="92793f9a8dcfdfe03166649063b2c39a87faff897ff588061854c61e4f6a842f"
 const SET:={"title":"Hearth · Nhà quê","area":"Tự thiết kế","note":"16 mẫu theo ảnh","items":[
 	{"title":"Sofa ba chỗ","file":"GEO-Sofa","atlas":-2,"turn":0,"pos":Vector3(-56,0,-61)/16.},
 	{"title":"Ghế bành","file":"GEO-Lounge","atlas":-2,"turn":0,"pos":Vector3(-14,0,-61)/16.},
