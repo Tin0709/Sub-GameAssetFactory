@@ -166,7 +166,9 @@ func wall(w:float,face:int)->void:
 		for j in 10:
 			var x:float=-5.06+j*1.125
 			box(x,3.93,.48,.22,.26,1.07,POST)
+			tile_override=RINGS
 			box(x,3.96,1.026,.17,.16,.036,END)
+			tile_override=PLAIN
 			if j%3==0:rod(Vector3(x,3.39,.17),Vector3(x,4.01,.89),.151,Color(FIR))
 	for x in [-w*.25,w*.25]:
 		box(x,.41,.103,.72,.53,.08,POST)
@@ -321,8 +323,10 @@ func logs(x:float,z:float,width:float,rows:int)->void:
 			var y:=.024+j*.225
 			var d:=rng.randf_range(.73,.89)
 			box(xx,y,z,.26,.216,d,pick([POST,FIR,LATH]),.068)
+			tile_override=RINGS
 			box(xx,y+.027,z+d*.5,.2,.165,.022,pick([OAK,"c9915b",END]),.054)
 			box(xx,y+.075,z+d*.5+.013,.089,.068,.016,LATH)
+			tile_override=PLAIN
 	hit(x,0,z,width,.22*rows,.87)
 
 func woodshed()->void:

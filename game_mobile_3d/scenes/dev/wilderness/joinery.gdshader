@@ -26,9 +26,11 @@ void fragment(){
 		if(tile.x==80.) mean=vec3(.544,.352,.123);
 		if(tile.x==32. && tile.y==0.) mean=vec3(.47,.296,.116);
 		// The cabin retains its existing walnut, limewash and dark slate palette.
-		vec3 dye=mix(c,mean,tile.x==32.?.26:.09);
+		vec3 dye=mix(c,mean,tile.x==32.?.16:.035);
 		if(tile.x==80.)dye=mix(c,mean,.38);
-		c=dye*ink/mean;
+		vec3 detail=ink/mean;
+		if(tile.x==0.)detail=mix(detail,vec3(dot(detail,vec3(.24,.65,.11))),.86);
+		c=dye*detail;
 		if(inspect==1)c=ink;
 		if(inspect==2){
 			c=mix(vec3(.055,.135,.17),vec3(.143,.46,.39),mod(floor(UV.x*4.)+floor(UV.y*4.),2.));

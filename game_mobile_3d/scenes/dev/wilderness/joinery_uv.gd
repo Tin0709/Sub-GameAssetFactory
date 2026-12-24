@@ -44,7 +44,7 @@ func tri(a:Vector3,b:Vector3,c:Vector3,col:Color)->void:
 			var i:=(normal_axis+1)%3
 			var j:=(normal_axis+2)%3
 			var span:=maxf(_size[i],_size[j])
-			var density:=maxf(1./BLOCK,minf(1./span,4./BLOCK))
+			var density:=maxf(1./BLOCK,minf(1./span,6./BLOCK))
 			u=_axes[i]*density
 			v=_axes[j]*density
 			uv_origin=Vector2(.5,.5)

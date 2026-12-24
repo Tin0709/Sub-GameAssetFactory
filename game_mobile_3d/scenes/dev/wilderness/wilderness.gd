@@ -29,7 +29,8 @@ const VIEWS=[
 	[Cover.CENTRE+Vector3(-1.65,.1,3.75),-.21,.16,5.35],
 	[Cover.CENTRE+Vector3(0.,.1,0.),PI*.25,.70,7.],
 	[Pasture.MILL+Vector3(4.4,.14,2.7)*Pasture.BLOCK,-.74,.675,11.4],
-	[Pasture.MILL+Vector3(-6.,.12,8.),-.6,-.11,6.2]]
+	[Pasture.MILL+Vector3(-6.,.12,8.),-.6,-.11,6.2],
+	[Vector3(-1.,.1,6.),-.14,-.094,3.85]]
 var presentation:=Presentation.new()
 var cottage:=Cottage.new()
 var town:=Pasture.new()
@@ -50,6 +51,9 @@ var flow_time:=0.
 var probe:=PhysicsShapeQueryParameters3D.new()
 var still:=false
 var bush_view:=false
+var sample_panel:PanelContainer
+var finish_label:Label
+var finish_timer:Timer
 @onready var camera:Camera3D=$View
 @onready var normal_fov:=camera.fov
 
@@ -155,7 +159,9 @@ func info()->void:
 	var help:=Label.new()
 	help.text="WASD  Di chuyển     Shift  Đi chậm     Space  Nhảy     Chuột phải  Xoay     Cuộn  Zoom     F  Ẩn Jade     H  Ẩn phím\n"
 	help.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
-	if cottage.atlas_material:help.text+="U  Nhà gỗ cũ / mới     I  Màu atlas / lưới UV / hoàn chỉnh\n"
+	if cottage.atlas_material:
+		help.text+="C  Cận cảnh nhà gỗ     U  Nhà cũ / mới     I  Màu atlas / lưới UV / hoàn chỉnh\n"
+		make_inspector()
 	help.text+="M  Góc ảnh cối xay     N  Đến sân     P  Dừng / quay cánh     T  Có sáng / không đổ bóng / khối\n" if mill else "Thiếu mô hình cối xay PlainsA1 trong MD2 Research\n"
 	help.text+="0  Bên bụi lá     B  Góc trên cao     R  Trở về nhà gỗ\n"
 	help.text+="1–4  Nhà gỗ     5 / 6  Cùng khoảng cách     7  Cửa nhà đỏ     8  Cả hai nhà     9  Cổng vườn     E  Mở / đóng cửa" if red else "1–4  Nhà gỗ     Thiếu dữ liệu Red Summer House trong MD2 Research"
@@ -169,6 +175,61 @@ func info()->void:
 	help.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
 	help.position.y-=14
 	$HUD.hide()
+
+func make_inspector()->void:
+	var layer:=CanvasLayer.new()
+	layer.name="JoineryReview"
+	add_child(layer)
+	var pad:=StyleBoxFlat.new()
+	pad.bg_color=Color("14211df2")
+	pad.set_corner_radius_all(6)
+	pad.set_content_margin_all(12)
+	finish_label=Label.new()
+	finish_label.position=Vector2(18,18)
+	finish_label.add_theme_stylebox_override("normal",pad)
+	layer.add_child(finish_label)
+	finish_label.hide()
+	finish_timer=Timer.new()
+	finish_timer.one_shot=true
+	finish_timer.timeout.connect(finish_label.hide)
+	layer.add_child(finish_timer)
+	sample_panel=PanelContainer.new()
+	sample_panel.position=Vector2(18,18)
+	sample_panel.add_theme_stylebox_override("panel",pad)
+	var rows:=VBoxContainer.new()
+	sample_panel.add_child(rows)
+	var title:=Label.new()
+	title.name="Mode"
+	rows.add_child(title)
+	for entry in [["Vân gỗ",Cottage.TIMBER],["Đầu dầm",Cottage.RINGS],["Đá",Cottage.STONE_TILE],["Tường sáng",Cottage.PLASTER],["Ván mái",Cottage.THATCH],["Gạch",Cottage.FIRED]]:
+		var row:=HBoxContainer.new()
+		rows.add_child(row)
+		var sample:=AtlasTexture.new()
+		sample.atlas=cottage.atlas_material.get_shader_parameter("atlas")
+		sample.region=Rect2(entry[1],Vector2(16,16))
+		var image:=TextureRect.new()
+		image.texture=sample
+		image.texture_filter=CanvasItem.TEXTURE_FILTER_NEAREST
+		image.custom_minimum_size=Vector2(32,32)
+		row.add_child(image)
+		var label:=Label.new()
+		label.text="  %s   %d, %d"%[entry[0],entry[1].x,entry[1].y]
+		label.add_theme_font_size_override("font_size",14)
+		row.add_child(label)
+	layer.add_child(sample_panel)
+	sample_panel.hide()
+
+func change_finish(index:int)->void:
+	if not cottage.atlas_material:return
+	cottage.set_finish(index)
+	sample_panel.visible=index>1
+	finish_label.visible=index<=1
+	if index<=1:
+		finish_label.text="Nhà gỗ   /   Vân cũ" if index==0 else "Nhà gỗ   /   UV theo thớ gỗ"
+		finish_timer.start(1.7)
+	else:
+		var title:=sample_panel.find_child("Mode",true,false) as Label
+		title.text="PlainsA1   /   128 × 128" if index==2 else "UV   /   16 px mỗi block"
 
 func light()->void:
 	var atmosphere:=WorldEnvironment.new()
@@ -250,13 +311,14 @@ func breeze(dt:float)->void:
 		m.transparency=1.-smoothstep(0.,.135,t)*(1.-smoothstep(.36,1.,t))
 
 func reset_view(index:int)->void:
-	if index>=11 and not mill:
+	if index in [11,12] and not mill:
 		$HUD.show()
 		return
 	if index in [4,5,6,7,8] and not red:
 		$HUD.show()
 		return
 	mill_view=index==11
+	if index in [5,6,8,9,10,11,12] and cottage.finish>=2:change_finish(1)
 	camera.fov=54. if index==12 else normal_fov
 	if mill:
 		mill.paused=mill_view
@@ -291,8 +353,9 @@ func _unhandled_input(e:InputEvent)->void:
 		if e.keycode==KEY_N:reset_view(12)
 		if e.keycode==KEY_P and mill:mill.paused=not mill.paused
 		if e.keycode==KEY_T and mill:mill.toggle_texture()
-		if e.keycode==KEY_U:cottage.set_finish(1 if cottage.finish==0 else 0)
-		if e.keycode==KEY_I:cottage.set_finish(cottage.finish%3+1)
+		if e.keycode==KEY_C:reset_view(13)
+		if e.keycode==KEY_U:change_finish(1 if cottage.finish==0 else 0)
+		if e.keycode==KEY_I:change_finish(1 if cottage.finish==3 else maxi(2,cottage.finish+1))
 		if e.keycode==KEY_E:toggle_doors()
 		if e.keycode==KEY_R:
 			still=false
