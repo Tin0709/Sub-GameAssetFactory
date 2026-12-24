@@ -5,6 +5,8 @@ uniform int mode=0;
 uniform bool highlight=false;
 uniform bool indexed_reference=false;
 uniform bool lit_shade=false;
+uniform bool has_joinery=false;
+uniform sampler2D joinery_map : filter_linear, repeat_disable;
 uniform vec2 tile_index;
 varying flat vec4 limits;
 varying float facing;
@@ -30,6 +32,19 @@ void fragment(){
 	}
 	ALBEDO=mode==1?vec3(0.):color*contact*mix(.65,.97,max(0.,facing));
 	EMISSION=mode==1?color:vec3(0.);
+	// UV0 is the original 128px pixel atlas. UV2 is unique to each face.
+	// Use the additional layer only for finished, locally authored props.
+	if (has_joinery && mode == 0) {
+		vec3 finish = texture(joinery_map, UV2).rgb;
+		float cavity = finish.r;
+		float nap = finish.b;
+		float roll = 1.0 - clamp(dot(NORMAL, VIEW), 0., 1.);
+		float edge = finish.g * (0.66 + 0.62 * roll);
+		vec3 fiber = vec3(1., .88, .72) * nap * (.011 + .065 * roll * roll);
+		vec3 accent = (sqrt(color) + vec3(.15)) * vec3(.47,.40,.31) * edge;
+		float fill = mix(.82, 1., max(0., facing));
+		ALBEDO = (color + fiber + accent) * cavity * fill * mix(.82, 1., smoothstep(0.,.34,height));
+	}
 	if(lit_shade && mode==0 && coord.x>=80./128. && coord.x<90./128. && coord.y>=37./128. && coord.y<54./128.){
 		EMISSION=color*.72;
 	}

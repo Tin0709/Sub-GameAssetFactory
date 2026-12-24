@@ -1,6 +1,6 @@
 extends RefCounted
 ## Original design. Kept separate from the verified research catalog.
-const SHA="8ba7b35fad419ec83f758d5eaa36f6f8976b3c0bca224f0f55f1ff0562f707d5"
+const SHA="336bff0c72f22a182de97171222b417808e4ff43ca2b6c386b2ec470e8d07b71"
 const SET:={"title":"Meadow · Nhà gỗ","area":"Tự thiết kế","note":"Gỗ mật ong và chăn dệt","items":[
 	{"title":"Giường chăn rêu","file":"GEO-Bed","atlas":-1,"turn":0,"pos":Vector3(-25,0,5)/16.},
 	{"title":"Tủ đầu giường","file":"GEO-Nightstand","atlas":-1,"turn":0,"pos":Vector3(-4,0,-7)/16.},
@@ -13,7 +13,7 @@ const SET:={"title":"Meadow · Nhà gỗ","area":"Tự thiết kế","note":"G�
 const PAIRS:=[Vector2i(0,0),Vector2i(0,1),Vector2i(1,0),Vector2i(1,1),Vector2i(5,0)]
 
 static func path()->String:
-	return OS.get_environment("USERPROFILE").path_join("Desktop/Dev/Blender BackUp/Architecture Lab/Meadow Bedroom/Meadow.glb")
+	return OS.get_environment("USERPROFILE").path_join("Desktop/Dev/Blender BackUp/Architecture Lab/Joinery/Meadow.glb")
 
 static func valid()->bool:
 	return OS.has_feature("editor") and FileAccess.file_exists(path()) and FileAccess.get_sha256(path())==SHA

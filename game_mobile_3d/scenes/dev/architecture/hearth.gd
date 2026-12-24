@@ -1,6 +1,6 @@
 extends RefCounted
 ## User reference sheet translated to sixteen original, independently inspectable meshes.
-const SHA="ddbd713e0d82b805971b27dbcb179fb16ec41b92f453421578a246af4e2020a3"
+const SHA="50fa694bf8546eacee7bf9629dedfce60835c2f3dc067b7cf24e9bb132b421be"
 const SET:={"title":"Hearth · Nhà quê","area":"Tự thiết kế","note":"16 mẫu theo ảnh","items":[
 	{"title":"Sofa ba chỗ","file":"GEO-Sofa","atlas":-2,"turn":0,"pos":Vector3(-56,0,-61)/16.},
 	{"title":"Ghế bành","file":"GEO-Lounge","atlas":-2,"turn":0,"pos":Vector3(-14,0,-61)/16.},
@@ -23,7 +23,7 @@ const PAIRS:={2:Vector2i(1,0),4:Vector2i(0,0),5:Vector2i(0,0),6:Vector2i(0,1),
 	8:Vector2i(1,0),9:Vector2i(1,1),10:Vector2i(5,0)}
 
 static func path()->String:
-	return OS.get_environment("USERPROFILE").path_join("Desktop/Dev/Blender BackUp/Architecture Lab/Hearth/Roomy/Hearth.glb")
+	return OS.get_environment("USERPROFILE").path_join("Desktop/Dev/Blender BackUp/Architecture Lab/Joinery/Hearth.glb")
 
 static func valid()->bool:
 	return OS.has_feature("editor") and FileAccess.file_exists(path()) and FileAccess.get_sha256(path())==SHA

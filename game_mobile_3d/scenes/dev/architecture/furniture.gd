@@ -197,6 +197,11 @@ func attach(models:Array[Mesh],mill:Mill,parent:Node3D,shader:Shader)->void:
 		var texture:Texture2D=mesh.surface_get_material(0).albedo_texture
 		mat.set_shader_parameter("atlas",texture)
 		mat.set_shader_parameter("indexed_reference",true)
+		if group in [HEARTH,ORIGINAL] and pair_row.is_empty():
+			var finish:Texture2D=mesh.surface_get_material(0).ao_texture
+			if finish:
+				mat.set_shader_parameter("joinery_map",finish)
+				mat.set_shader_parameter("has_joinery",true)
 		mat.set_shader_parameter("lit_shade",group==HEARTH and pieces.size() in [6,15])
 		piece.material_override=mat
 		parent.add_child(piece)
