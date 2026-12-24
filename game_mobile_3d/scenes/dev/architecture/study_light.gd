@@ -1,6 +1,6 @@
 extends RefCounted
 ## Use WorldMap's editor-only response tracks. Hours are review positions.
-const Sky=preload("res://scripts/world_map_ambient_recipe.gd")
+const SkyRecipe=preload("res://scripts/world_map_ambient_recipe.gd")
 const HOURS:=[7.,12.,16.5,22.]
 var forest:=preload("res://scripts/world_map_forest_atmosphere.gd").new()
 var key:=preload("res://scripts/world_map_key_response.gd").new()
@@ -16,7 +16,7 @@ func setup(world:WorldEnvironment,light:DirectionalLight3D)->void:
 	sun=light
 	world.environment=env
 	active=key.available() and direction.available() and fill.available() and forest.available()
-	env.sky=Sky.create_sky()
+	env.sky=SkyRecipe.create_sky()
 	env.ambient_light_source=Environment.AMBIENT_SOURCE_SKY
 	env.ambient_light_sky_contribution=1.
 	env.reflected_light_source=Environment.REFLECTION_SOURCE_DISABLED
@@ -33,8 +33,8 @@ func set_phase(index:int)->void:
 	phase=index
 	var h:float=HOURS[index]
 	var p:=palette.sample(h)
-	var rgb:=Vector3(p.key.r,p.key.g,p.key.b)*p.energy
-	var ambient:=Vector3(p.ambient.r,p.ambient.g,p.ambient.b)*p.ambient_energy
+	var rgb:Vector3=Vector3(p.key.r,p.key.g,p.key.b)*p.energy
+	var ambient:Vector3=Vector3(p.ambient.r,p.ambient.g,p.ambient.b)*p.ambient_energy
 	var axis:=Basis.from_euler(Vector3(p.pitch,p.yaw,0)*PI/180.).z
 	env.fog_light_color=p.fog
 	env.fog_depth_begin=15.
@@ -60,7 +60,7 @@ func set_phase(index:int)->void:
 	sun.light_energy=peak
 	sun.light_color=Color(rgb.x/peak,rgb.y/peak,rgb.z/peak).linear_to_srgb()
 	var energy:=maxf(ambient.x,maxf(ambient.y,ambient.z))
-	Sky.update_sky(env.sky.sky_material,Color(ambient.x/energy,ambient.y/energy,ambient.z/energy).linear_to_srgb(),energy)
+	SkyRecipe.update_sky(env.sky.sky_material,Color(ambient.x/energy,ambient.y/energy,ambient.z/energy).linear_to_srgb(),energy)
 	env.tonemap_exposure=1.15*p.exposure
 	env.background_color=Color("273334") if index!=3 else Color("151c2b")
 
