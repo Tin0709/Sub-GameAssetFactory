@@ -97,12 +97,12 @@ func tick(dt:float)->void:
 	fire.light_energy=heat*(6.7+.54*sin(clock*9.)+.32*cos(clock*17.))
 	for i in embers.size():
 		var phase:=i*2.4
-		var f:=fposmod(clock*(1.23 if i<20 else (.56 if i<32 else .29))+i*.38197,1.)
+		var f:=fposmod(clock*((1.04+.21*sin(i*1.9)) if i<20 else (.56 if i<32 else .29))+i*.4389,1.)
 		var v:=embers[i]
 		if i<20:
-			var r:=(1.-f)*.276
-			v.position=Vector3(cos(phase)*r+.081*sin(clock*5.+f*4.),.34+f*(.86+.26*sin(phase)),sin(phase)*r)
-			v.scale=Vector3(.16,.31,.16)*(1.44-f)
+			var r:=(1.-f)*.284
+			v.position=Vector3(cos(phase)*r+.081*sin(clock*5.+f*4.),.34+f*(.75+.27*sin(phase)),sin(phase)*r)
+			v.scale=Vector3(.148,.278,.148)*(1.48-f)
 		else:
 			v.position=Vector3(.35*cos(phase+f*4.)-.53*f*f,.69+f*2.62,sin(phase+f*3.)*.28)
 			v.scale=Vector3.ONE*(.045*(1.-.86*f) if i<32 else .21+.42*f)

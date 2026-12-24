@@ -5,6 +5,7 @@ uniform sampler2D turf : source_color, filter_nearest_mipmap, repeat_enable;
 uniform vec4 grid;
 uniform float gold;
 uniform float night;
+uniform vec3 walker;
 varying vec3 p;
 varying vec3 n;
 float hash(vec2 uv){
@@ -52,6 +53,9 @@ void fragment(){
 	grass=mix(grass,field*grit,distant*.63);
 	ALBEDO=mix(grass,soil,trail)*(contact+edge);
 	// Sky bounce from the open strip above the path keeps the tread readable.
+	vec3 step_delta=p*grid.w-walker;
+	float feet=1.-smoothstep(.035,.47,length(step_delta*vec3(1.,.84,1.22)));
+	contact*=1.-.5*feet;
 	float open_path=trail*smoothstep(2.2,6.,length(p.xz));
 	EMISSION=contact*open_path*(vec3(.047,.018,.004)*gold+vec3(.012,.022,.044)*night);
 	ROUGHNESS=1.;

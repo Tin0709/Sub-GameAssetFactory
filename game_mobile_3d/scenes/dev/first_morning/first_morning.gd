@@ -147,6 +147,7 @@ func _process(dt:float)->void:
 		overview_active=aerial
 		forest.canopy.set_shader_parameter("overlook",p-camera.position if aerial else Vector3.ZERO)
 	cycle.adapt(self,p)
+	land.surface.set_shader_parameter("walker",p if jade.visible else Vector3(0.,-100.,0.))
 	cover.refresh(p,false)
 	camp.tick(dt)
 	if help.visible:

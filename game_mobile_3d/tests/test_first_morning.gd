@@ -14,6 +14,10 @@ func verify()->void:
 		push_error("Missing player, grove or ground cover")
 		quit(1)
 		return
+	if not _check_clock(lab):
+		push_error("Daylight / time control regression")
+		quit(1)
+		return
 	var actor=lab.player
 	var terrain=lab.land
 	actor.scripted_input=true
@@ -34,3 +38,24 @@ func verify()->void:
 	var ok:bool=t>195. and max_error<.52 and lab.cover.live.size()<=25
 	print("First Morning | reached ",t," | maximum height deviation ",max_error," | cover cells ",lab.cover.live.size())
 	quit(0 if ok else 1)
+
+func _check_clock(lab)->bool:
+	var clock=lab.clock
+	if lab.cycle.minutes!=435 or not clock.visible:return false
+	var start:Vector3=lab.player.position
+	var trees:=lab.forest.get_child_count()
+	clock.slider.value=0
+	var midnight:Basis=lab.sun.basis
+	var midnight_color:Color=lab.env.fog_light_color
+	for minute in range(0,1441,15):
+		clock.slider.value=minute
+		if lab.cycle.minutes!=minute or not lab.sun.basis.is_finite():return false
+		if lab.sun.basis.z.y<=0. or not is_finite(lab.sun.light_energy):return false
+		if not lab.camp.shafts.get_shader_parameter("sunlight").is_equal_approx(lab.sun.basis.z):return false
+	if not midnight.is_equal_approx(lab.sun.basis) or not midnight_color.is_equal_approx(lab.env.fog_light_color):return false
+	clock.select(1)
+	var noon:float=lab.sun.light_energy
+	clock.select(3)
+	if lab.camp.beams.visible or lab.sun.light_energy>=noon:return false
+	clock.select(0)
+	return lab.camp.beams.visible and lab.player.position==start and trees==lab.forest.get_child_count()

@@ -49,9 +49,9 @@ func _ready()->void:
 		var b:=Button.new()
 		b.text=TITLES[i]
 		b.position=Vector2(13+85*i,86)
-		b.size=Vector2(82,28)
+		b.size=Vector2(79,28)
 		b.focus_mode=Control.FOCUS_NONE
-		b.add_theme_font_size_override("font_size",13)
+		b.add_theme_font_size_override("font_size",12)
 		b.mouse_default_cursor_shape=Control.CURSOR_POINTING_HAND
 		b.toggle_mode=true
 		b.pressed.connect(select.bind(i))
