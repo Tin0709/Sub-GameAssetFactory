@@ -26,7 +26,14 @@ func run()->void:
 		for patch in cell.get_children():cards+=patch.multimesh.instance_count
 	check(cards>2000,"Forest patches")
 	print("FOREST patches=",cards)
-	check(lab.red!=null and lab.red.scale==Vector3.ONE and lab.doors.assemblies.size()==4,"Native Red Summer House")
+	check(lab.red!=null and lab.doors.assemblies.size()==4,"Red Summer House")
+	var table:=lab.red.find_child("*crafting_table*",true,false) as MeshInstance3D
+	var block:Vector3=(table.global_transform*table.get_aabb()).size
+	print("Crafting table ",block," JadeBody in blocks ",1.68/block.y)
+	check(block.is_equal_approx(Vector3.ONE*(1.68/1.875)),"Standing visual scale on all axes")
+	check(lab.red.to_global(Vector3(-5.5,0.,3.)).is_equal_approx(Vector3(30.,0.,0.)),"Fixed ridge centre")
+	var gate:Vector3=lab.red.to_global(Vector3(11.5,0.,13.5))
+	check(lab.town.track(gate.x,gate.z+.5)<.05,"Path reaches the native gate")
 	var first_arm:=Vector3.ZERO
 	for j in lab.VIEWS.size():
 		lab.reset_view(j)
@@ -37,12 +44,15 @@ func run()->void:
 		if j==5:check(first_arm.distance_to(lab.camera.position-p.position)<.005,"Matched comparison cameras")
 	lab.reset_view(6)
 	await wait_frames(16)
+	var closed:=PhysicsRayQueryParameters3D.create(lab.red.to_global(Vector3(1.,1.,4.)),lab.red.to_global(Vector3(1.,1.,2.)),1,[p.get_rid()])
+	check(not lab.get_world_3d().direct_space_state.intersect_ray(closed).is_empty(),"Scaled closed door blocks entry")
 	lab.toggle_doors()
 	await wait_frames(22)
+	check(lab.get_world_3d().direct_space_state.intersect_ray(closed).is_empty(),"Open door clears the scaled entrance")
 	Input.action_press("move_forward")
 	await wait_frames(40)
 	Input.action_release("move_forward")
-	check(p.position.z<-.65 and p.is_on_floor(),"Walk inside through the original doors")
+	check(lab.red.to_local(p.position).z<2.35 and p.is_on_floor(),"Walk inside through the original doors")
 	for slow in [false,true]:
 		lab.reset_view(4)
 		await wait_frames(15)
