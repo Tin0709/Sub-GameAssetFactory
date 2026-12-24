@@ -279,8 +279,8 @@ func look(p:Vector3,dt:float)->void:
 		zoom=4.9
 	if bush_view:
 		camera.projection=Camera3D.PROJECTION_ORTHOGONAL
-		camera.size=zoom*.66
-		camera.global_position=Vector3(p.x,floor_height+.74,p.z)+arm*8.
+		camera.size=zoom*.77
+		camera.global_position=Vector3(p.x,floor_height+.66,p.z)+arm*8.+orbit*Vector3(-.4,0.,.72)
 		camera.global_transform.basis=orbit*Basis(Vector3.RIGHT,-pitch)
 		glow.position=p+arm*1.7+Vector3.UP*1.81
 		jade.visible=not still

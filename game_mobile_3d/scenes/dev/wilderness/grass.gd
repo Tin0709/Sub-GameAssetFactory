@@ -2,17 +2,17 @@ extends "res://scenes/dev/greyford_v2/cover.gd"
 
 const Plains=preload("res://scenes/dev/actions_stuff_research/overworld_fidelity_v001/plains_ground_planting.gd")
 const Pasture=preload("res://scenes/dev/wilderness/meadow.gd")
-const CENTRE:=Vector3(9.6,0.,8.7)
+const CENTRE:=Vector3(5.4,0.,11.45)
 const BUSHES:=[
 	["SM_PlainsBush_02",Vector2(-1.75,.45),0],
-	["SM_PlainsBush_03",Vector2(.78,-1.02),1],
-	["SM_PlainsBush_03",Vector2(1.25,1.69),3],
+	["SM_PlainsBush_03",Vector2(1.,-.78),2],
+	["SM_PlainsBush_03",Vector2(1.29,1.69),0],
 ]
 var shrubs:Array[MultiMeshInstance3D]=[]
 
 func _plant_local_species(bundle:Bundle)->void:
-	var names:=Plains.load_species(bundle,PackedStringArray(["SM_PlainsBush_02","SM_PlainsBush_03"]))
-	if names.size()!=2:
+	var names:=Plains.load_species(bundle,PackedStringArray(["SM_PlainsBush_02","SM_PlainsBush_03","SM_Plains_Strawgrass_M","SM_Plains_Strawgrass_S_D"]))
+	if not names.has("SM_PlainsBush_02") or not names.has("SM_PlainsBush_03"):
 		push_warning("PlainsA1 shrub sources unavailable or changed")
 		return
 	for row in BUSHES:
@@ -27,6 +27,21 @@ func _plant_local_species(bundle:Bundle)->void:
 		patch.name="Shrub_%d"%shrubs.size()
 		add_child(patch)
 		shrubs.append(patch)
+	var rng:=RandomNumberGenerator.new()
+	rng.seed=6627
+	for id in ["SM_Plains_Strawgrass_M","SM_Plains_Strawgrass_S_D"]:
+		if not names.has(id):continue
+		var mesh:Mesh=bundle.meshes[names[id]]
+		var bounds:=mesh.get_aabb()
+		var data:=PackedFloat32Array()
+		for i in 68:
+			var root:=Vector2(CENTRE.x,CENTRE.z)+Vector2.from_angle(rng.randf()*TAU)*rng.randf_range(1.55,5.35)
+			for k in 3:
+				var at:=root+Vector2(rng.randfn(0.,.24),rng.randfn(0.,.24))
+				if not town.vacant(at,.2):continue
+				var size:=Vector2(maxf(bounds.size.x,bounds.size.z),bounds.size.y)*Pasture.BLOCK
+				_layout._add_patch(data,bounds,Vector3(at.x,town.rise(at.x,at.y)-.02,at.y),rng.randf()*TAU,size,rng.randf()*TAU,.05)
+		add_child(_batch(mesh,data,false))
 
 # Use the original building's planting points with Wilderness' shared wind/interaction field.
 func plant_yard(path:String,site:Transform3D)->void:
