@@ -228,9 +228,9 @@ func roof_tiles()->void:
 				if x>=6.39:break
 				var width:=minf(6.4-x,.425 if tile==0 and row%2 else .85)
 				var patch:=((row in [3,4] and x> -2.7 and x<.62) or (row in [7,8] and x> -1.2 and x<2.5) or (row==1 and x>4.1))
-			if patch:tile_override=THATCH
-			box(x+width*.5,h-.016,z,width-.009,.313+rng.randf_range(-.012,.017),.509,pick(WOOD if patch else SLATE),.023)
-			tile_override=PLAIN
+				if patch:tile_override=THATCH
+				box(x+width*.5,h-.016,z,width-.009,.313+rng.randf_range(-.012,.017),.509,pick(WOOD if patch else SLATE),.023)
+				tile_override=PLAIN
 				if patch:box(x+width*.5,h+.098,z+s*.256,width-.014,.038,.024,FIR)
 				x+=width
 			for end in [-1.,1.]:

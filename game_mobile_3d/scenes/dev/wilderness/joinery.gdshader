@@ -31,7 +31,6 @@ void fragment(){
 		c=dye*ink/mean;
 		if(inspect==1)c=ink;
 		if(inspect==2){
-			vec2 tick=mod(texel,4.);
 			c=mix(vec3(.055,.135,.17),vec3(.143,.46,.39),mod(floor(UV.x*4.)+floor(UV.y*4.),2.));
 			if(texel.x==0.)c=vec3(.98,.46,.09);
 			if(texel.y==0.)c=vec3(.1,.74,.94);
