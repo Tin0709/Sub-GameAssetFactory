@@ -1,6 +1,6 @@
 extends RefCounted
 ## Original design. Kept separate from the verified research catalog.
-const SHA="0963d658762d20f8c12cbb944dc48ed21ca314c8757c34ec533ca23db69d7108"
+const SHA="8ba7b35fad419ec83f758d5eaa36f6f8976b3c0bca224f0f55f1ff0562f707d5"
 const SET:={"title":"Meadow · Nhà gỗ","area":"Tự thiết kế","note":"Gỗ mật ong và chăn dệt","items":[
 	{"title":"Giường chăn rêu","file":"GEO-Bed","atlas":-1,"turn":0,"pos":Vector3(-25,0,5)/16.},
 	{"title":"Tủ đầu giường","file":"GEO-Nightstand","atlas":-1,"turn":0,"pos":Vector3(-4,0,-7)/16.},
