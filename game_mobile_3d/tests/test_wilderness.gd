@@ -13,6 +13,46 @@ func check(ok:bool,msg:String)->void:
 func wait_frames(frames:int)->void:
 	for i in frames:await physics_frame
 
+func check_joinery()->void:
+	var house=lab.cottage
+	check(house.finish==1 and house.surfaces.size()==8,"Atlas default on all cottage batches")
+	check(house.atlas_material.get_shader_parameter("atlas")==lab.mill.surface.get_shader_parameter("atlas"),"Shared texture")
+	var regions:Dictionary={}
+	var mapped:=0.
+	var regular:=0.
+	var invalid:=0
+	var diagonal:=0
+	for batch in house.surfaces:
+		var arrays:Array=batch.mesh.surface_get_arrays(0)
+		var v:PackedVector3Array=arrays[Mesh.ARRAY_VERTEX]
+		var uv:PackedVector2Array=arrays[Mesh.ARRAY_TEX_UV]
+		var tile:PackedVector2Array=arrays[Mesh.ARRAY_TEX_UV2]
+		for i in range(0,v.size(),3):
+			if tile[i]==house.PLAIN:continue
+			var ab:=v[i+1]-v[i]
+			var ac:=v[i+2]-v[i]
+			var size:=ab.cross(ac).length()*.5
+			if size<.000001:continue
+			var area:=absf((uv[i+1]-uv[i]).cross(uv[i+2]-uv[i]))*.5
+			if area<=0. or tile[i]!=tile[i+1] or tile[i]!=tile[i+2]:invalid+=1
+			regions[tile[i]]=true
+			mapped+=size
+			if absf(area*house.BLOCK*house.BLOCK/size-1.)<.01:regular+=size
+			if tile[i]==house.TIMBER and absf(ab.y)>.25 and absf(ab.x)>.25 and absf(uv[i].x-uv[i+1].x)<.001:diagonal+=1
+	print("COTTAGE UV regions=",regions.size()," m2=",mapped," regular=",regular," degenerate=",invalid," diagonal=",diagonal)
+	check(invalid==0 and regions.size()==6 and regular>mapped*.93 and diagonal>0,"Local UV coverage and scale")
+	var event:=InputEventKey.new()
+	event.pressed=true
+	event.keycode=KEY_C
+	lab._unhandled_input(event)
+	var pos:Vector3=lab.camera.position
+	for mode in [0,1,2,3,1]:
+		event.keycode=KEY_U if mode==0 or house.finish==0 else KEY_I
+		lab._unhandled_input(event)
+		check(house.finish==mode and lab.camera.position==pos,"Stable comparison camera")
+		check(lab.sample_panel.visible==(mode>1),"UV inspector visibility")
+		for batch in house.surfaces:check(batch.material_override==(house.mat if mode==0 else house.atlas_material),"Cottage material toggle")
+
 func run()->void:
 	lab=load("res://scenes/dev/wilderness/WildernessLab.tscn").instantiate()
 	root.add_child(lab)
@@ -48,6 +88,7 @@ func run()->void:
 	print("BUSH PASS ",bush_start," -> ",p.position)
 	check(lab.mill!=null,"Local PlainsA1 windmill")
 	if lab.mill:
+		check_joinery()
 		var mill=lab.mill
 		lab.reset_view(11)
 		await wait_frames(16)

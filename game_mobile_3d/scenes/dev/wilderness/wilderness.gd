@@ -30,7 +30,7 @@ const VIEWS=[
 	[Cover.CENTRE+Vector3(0.,.1,0.),PI*.25,.70,7.],
 	[Pasture.MILL+Vector3(4.4,.14,2.7)*Pasture.BLOCK,-.74,.675,11.4],
 	[Pasture.MILL+Vector3(-6.,.12,8.),-.6,-.11,6.2],
-	[Vector3(-1.,.1,6.),-.14,-.094,3.85]]
+	[Vector3(-1.,.1,6.),-.14,-.094,4.48]]
 var presentation:=Presentation.new()
 var cottage:=Cottage.new()
 var town:=Pasture.new()
@@ -355,7 +355,7 @@ func _unhandled_input(e:InputEvent)->void:
 		if e.keycode==KEY_T and mill:mill.toggle_texture()
 		if e.keycode==KEY_C:reset_view(13)
 		if e.keycode==KEY_U:change_finish(1 if cottage.finish==0 else 0)
-		if e.keycode==KEY_I:change_finish(1 if cottage.finish==3 else maxi(2,cottage.finish+1))
+		if e.keycode==KEY_I:change_finish([2,2,3,1][cottage.finish])
 		if e.keycode==KEY_E:toggle_doors()
 		if e.keycode==KEY_R:
 			still=false
