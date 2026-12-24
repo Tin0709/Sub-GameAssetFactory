@@ -20,7 +20,12 @@ void vertex(){
 	if (overlook.y < -1.) {
 		vec3 target=CAMERA_POSITION_WORLD+overlook;
 		float amt=clamp((base.y+6.-target.y)/(-overlook.y),0.,1.);
-		if(distance(base.xz,target.xz-overlook.xz*amt)<6.45) VERTEX=vec3(0.);
+		vec2 sightline=target.xz-overlook.xz*amt;
+		// Preserve the opening past the fire in the high camp composition.
+		vec2 across=vec2(10.,-8.)*(1.-amt);
+		float u=clamp(dot(base.xz-sightline,across)/max(.001,dot(across,across)),0.,1.);
+		float camp=1.-smoothstep(6.,18.,length(target));
+		if(distance(base.xz,sightline+across*u*camp)<6.6) VERTEX=vec3(0.);
 	}
 	// Keep enough headroom below even the smaller trees beside the track.
 	float size=length(MODEL_MATRIX[1].xyz);

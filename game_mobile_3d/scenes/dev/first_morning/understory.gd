@@ -101,14 +101,14 @@ func seed_cell(cell:Vector2i)->void:
 		var kind:=Flora.FAN if fan and _random.randf()<.68 else _random.randi_range(0,1)
 		_layout._add_patch(_batches[kind],_bounds[kind],p,angle,Vector2(h*1.92,h*1.38),angle,.08)
 		var wave:=sin(.37*x+.7*sin(z*.4))+cos(z*.76+sin(x*.45))
-		if _random.randf()<.14+.09*sun:
+		if _random.randf()<.14+.09*sun+.21*glade:
 			_layout._add_patch(_batches[2],_bounds[2],p,angle,Vector2(.64,h*2.17),angle,.14)
 
 		var species:=0
 		var spray:=sin(.42*x+.19*z+.97*cos(z*.46))+cos(z*.38-.22*x+.41*sin(x*.81))
 		if sun>.43 and _meshes.size()>14 and spray<-.52 and _random.randf()<.65:
 			species=14
-		elif wave>1.14-.57*sun and _random.randf()<.32+.52*sun:
+		elif wave>1.14-.57*sun-.18*glade and _random.randf()<.32+.52*sun:
 			species=[3,5,6,6,10][posmod(floori((x+z)*.09),5)]
 		elif sun<.4 and wave< -1.05 and _random.randf()<.36:species=11 if j%4 else 12
 		if Vector2(x,z).length()<6.4 and j%3==1:species=4 if j%5 else 3

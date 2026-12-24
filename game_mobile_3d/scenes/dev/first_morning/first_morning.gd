@@ -162,7 +162,7 @@ func look(p:Vector3,dt:float)->void:
 	if aerial:
 		var clearing:=(1.-smoothstep(6.,18.,p.length()))*smoothstep(2.,4.6,zoom)
 		var tilt:=clampf(.69+pitch*.34-.16*clearing,.48,1.34)
-		camera.basis=Basis(Vector3.UP,yaw+.41*clearing)*Basis(Vector3.RIGHT,-tilt)
+		camera.basis=Basis(Vector3.UP,yaw+.26*clearing)*Basis(Vector3.RIGHT,-tilt)
 		var focus:=p+clearing*Vector3(9.5,1.25,-9.2)
 		camera.position=focus+camera.basis.z*(zoom*(8.3-2.22*clearing))
 		jade.visible=not still

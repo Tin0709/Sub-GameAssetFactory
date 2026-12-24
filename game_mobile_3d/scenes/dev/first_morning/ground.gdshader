@@ -21,6 +21,8 @@ void vertex(){
 void fragment(){
 	vec2 uv=(p.xz-grid.xy)/grid.z;
 	vec4 data=texture(data_map,uv);
+	float glade=1.-smoothstep(6.,15.,length(p.xz-vec2(24.,-16.)));
+	data.b=max(data.b,.8*glade);
 	vec2 face=n.y>.5?p.xz:vec2(p.x+p.z,p.y);
 	float fine=hash(floor(face*12.));
 	float patch=hash(floor(face*4.));
@@ -61,6 +63,6 @@ void fragment(){
 	float open_path=trail*smoothstep(2.2,6.,length(p.xz));
 	ALBEDO=mix(grass,soil,trail)*(contact+edge);
 	float break_light=.68+.25*sin(.67*p.z+.37*p.x)+.12*wave;
-	EMISSION=contact*open_path*(soil*vec3(.61,.49,.26)*gold*break_light+vec3(.003,.006,.009)*night);
+	EMISSION=grass*glade*gold*vec3(.23,.17,.068)*contact+contact*open_path*(soil*vec3(.61,.49,.26)*gold*break_light+vec3(.003,.006,.009)*night);
 	ROUGHNESS=1.;
 }

@@ -83,7 +83,7 @@ func grow(land:Valley,root:String)->bool:
 			if gap<.81 or (gap<1.26 and x>18. and turn!=0):continue
 			if gap<1.28:size*=.72
 			_plant(land,groups,trunks,id,x,z,size,turn)
-	for tree in [[-6.,-6.,.83],[10.,-1.,.51],[3.,-10.,.62],[-8.,4.,.72],[4.,9.,.8],[-3.,9.,.88]]:
+	for tree in [[22.,-9.8,.97],[-6.,-6.,.83],[10.,-1.,.51],[3.,-10.,.62],[-8.,4.,.72],[4.,9.,.8],[-3.,9.,.88]]:
 		_plant(land,groups,trunks,0,tree[0],tree[1],tree[2],0)
 	for key:Vector3i in groups:
 		var mm:=MultiMesh.new()
