@@ -67,6 +67,50 @@ func scrub_test()->void:
 		check(light.sun.basis.is_finite() and light.sun.basis.z.y>0. and is_finite(light.sun.light_energy),"Lighting at "+str(minute))
 	press(KEY_R)
 
+func catalog_test()->void:
+	var expected:=[1103,948,746,3240,2889,8734]
+	lab.panel.clock.value=935
+	press(KEY_T)
+	var base_atlas:Texture2D=lab.atlas
+	for index in range(1,6):
+		press(KEY_E)
+		await process_frame
+		check(lab.building==index and lab.preview.visible and not lab.mill.visible,"Open reference %d"%index)
+		if lab.building!=index:continue
+		check(lab.ref_count==expected[index],"Source triangle count")
+		check(lab.mode==1 and lab.lighting.minutes==935 and lab.lighting.env.tonemap_exposure==1.,"Retain light and material")
+		check(is_zero_approx(lab.preview.to_global(lab.bounds.position).y),"Level base")
+		check(lab.atlas.get_size()==Vector2(128,128) and lab.atlas==lab.material.get_shader_parameter("atlas"),"Bound atlas")
+		check(lab.sample.is_empty() and not lab.match_tile,"Cleared last selection")
+		var center:=root.get_visible_rect().get_center()
+		lab.pick(center)
+		check(not lab.sample.is_empty(),"Indexed hit on "+lab.title())
+		if not lab.sample.is_empty():
+			check(lab.sample.piece==lab.preview and lab.sample.triangle<lab.ref_count and lab.sample.density>0.,"Picked face")
+			check(lab.reference_pixels.get_pixelv(Vector2i(lab.sample.pixel)).a>=.5,"Visible texel")
+			press(KEY_A)
+			check(lab.material.get_shader_parameter("highlight"),"Tile match")
+			await process_frame
+		for i in [1,2,3,0]:
+			press(KEY_1+i)
+			check(lab.sample.is_empty() and lab.camera.global_transform.is_finite(),"Frame preset")
+			for vertex:Vector3 in lab.reference_arrays[Mesh.ARRAY_VERTEX]:
+				var at:Vector3=lab.preview.to_global(vertex)
+				if not root.get_visible_rect().has_point(lab.camera.unproject_position(at)) or lab.camera.is_position_behind(at):
+					check(false,"Camera clipping "+lab.title())
+					break
+		press(KEY_G)
+		check(not lab.ground.visible and lab.preview.visible,"Isolated model")
+		press(KEY_G)
+	press(KEY_E)
+	check(lab.building==0 and lab.mill.visible and not lab.preview.visible and lab.atlas==base_atlas,"Return to rotor")
+	lab.library.available[5]=false
+	press(KEY_Q)
+	check(lab.building==4,"Skip missing entry")
+	lab.library.available[5]=true
+	lab.command("item0")
+	press(KEY_R)
+
 func test()->void:
 	lab=load("res://scenes/dev/architecture/ArchitectureLab.tscn").instantiate()
 	root.add_child(lab)
@@ -123,5 +167,6 @@ func test()->void:
 	check(lab.mill.paused and lab.sample.index==2,"Moving rotor inspection")
 	press(KEY_R)
 	check(lab.part==0 and lab.outdoors and lab.mill.paused and lab.sample.is_empty(),"Restore scene")
+	await catalog_test()
 	print("ARCHITECTURE TEST errors=",errors," energy=",keys)
 	quit(errors)
