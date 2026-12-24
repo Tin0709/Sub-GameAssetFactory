@@ -124,8 +124,14 @@ func _draw()->void:
 			button(rect,"%02d    %s"%[i+1,item.title],("set" if props else "item")+str(i),selected==i,13)
 		else:text(42,rect.position.y+19,item.title+"  ·  thiếu tệp",12,MUTED)
 	var total:int=lab.ref_count if props or lab.building else lab.counts[lab.part]
-	text(40,396,"%d tam giác"%total,15)
-	if props or lab.building:
+	if not f.pair_row.is_empty():
+		for j in 2:
+			var piece:MeshInstance3D=f.pieces[f.solo if j==0 else -1]
+			var dims:Vector3=(piece.basis*piece.mesh.get_aabb().size).abs()/piece.scale
+			text(40,396+22*j,"%.2f × %.2f × %.2f   %s"%[dims.x,dims.z,dims.y,"Meadow" if j==0 else "MD2"],12,ACCENT if j==0 else GOLD)
+	else:text(40,396,"%d tam giác"%total,15)
+	if not f.pair_row.is_empty():pass
+	elif props or lab.building:
 		var b:Vector3=lab.bounds.size
 		text(40,418,("%.2f × %.2f × %.2f block" if props else "%.1f × %.1f × %.1f block")%[b.x,b.z,b.y],13,MUTED)
 	else:text(40,418,"16 px / block  ·  0,896 m",13,MUTED)

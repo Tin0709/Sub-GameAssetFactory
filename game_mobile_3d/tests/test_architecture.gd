@@ -111,6 +111,44 @@ func catalog_test()->void:
 	lab.command("item0")
 	press(KEY_R)
 
+func meadow_test()->void:
+	var f=lab.furniture
+	press(KEY_7)
+	check(f.group==f.ORIGINAL and f.pieces.size()==6,"Meadow shortcut")
+	if f.group!=f.ORIGINAL:return
+	var top:float=(f.pieces[1].global_transform*f.pieces[1].mesh.get_aabb()).end.y
+	check(is_equal_approx(top,(f.pieces[5].global_transform*f.pieces[5].mesh.get_aabb()).position.y),"Lamp on cabinet")
+	for i in 6:
+		lab.command("prop"+str(i+1))
+		check(f.solo==i and lab.atlas==f.textures[i],"Original single")
+		press(KEY_4)
+		lab.pick(root.get_visible_rect().get_center())
+		check(lab.sample.get("index",-1)==i and absf(lab.sample.get("density",0.)-16.)<.02,"Meadow UV "+str(i))
+		press(KEY_ESCAPE)
+		press(KEY_C)
+		if i==5:
+			check(f.pair_row.is_empty(),"Lamp has no peer")
+			continue
+		check(f.pieces.size()==7 and not f.pair_row.is_empty(),"Comparison loaded")
+		for j in 4:
+			press(KEY_1+j)
+			var left:MeshInstance3D=f.pieces[i]
+			var right:MeshInstance3D=f.pieces[-1]
+			var axis:Vector3=lab.camera.basis.x
+			var gap:=axis.dot(right.global_position-left.global_position)
+			for p:MeshInstance3D in [left,right]:
+				check(p.visible and p.scale.is_equal_approx(lab.mill.scale),"Equal scales")
+				gap-=p.mesh.get_aabb().size.dot((p.basis.transposed()*axis).abs())*.5
+			check(gap>0,"Comparison side order")
+		press(KEY_C)
+		check(f.pieces.size()==6 and f.arrays.size()==6 and f.textures.size()==6 and f.pixels.size()==6,"Detach peer")
+	lab.command("prop0")
+	press(KEY_C)
+	lab.command("prop4")
+	check(f.solo==3 and f.pieces.size()==7 and f.item(6).atlas==1,"Keep comparison when changing item")
+	check(lab.mode==1 and lab.lighting.minutes==861,"Meadow preserves clock / mode")
+	print("Meadow checked=6 pairs=5")
+
 func furniture_test()->void:
 	var f=lab.furniture
 	var expected:=[304,356,432,680,972,350]
@@ -164,7 +202,10 @@ func furniture_test()->void:
 			check(hit,"UV hit "+str(f.item(i).title))
 		lab.command("prop0")
 		press(KEY_E)
-	check(inspected==27 and f.group==0,"Every prop / wrap")
+	if f.available[f.ORIGINAL]:
+		meadow_test()
+		press(KEY_E)
+	check(inspected==27 and f.group==0 and f.pair_row.is_empty(),"Every prop / wrap")
 	f.available[1]=false
 	press(KEY_E)
 	check(f.group==2,"Skip missing furniture")
