@@ -240,7 +240,7 @@ func entrance()->void:
 	for side in [-1.,1.]:
 		var dx:float=1.186*side
 		for j in [0,4,9]:
-			var y:=1.67-.167*j
+			var y:float=1.67-.167*j
 			box(dx,y-.072,1.916+j*.36,.128,1.034,.13,POST)
 			box(dx,y+.93,1.916+j*.36,.16,.06,.16,OAK)
 			hit(dx,y-.161,1.916+j*.36,.12,1.12,.133)
