@@ -1,0 +1,236 @@
+extends Node3D
+const Cottage=preload("res://scenes/dev/wilderness/cottage.gd")
+const Pasture=preload("res://scenes/dev/wilderness/meadow.gd")
+const SkyField=preload("res://scripts/world_map_ambient_recipe.gd")
+const Skin=preload("res://scripts/mechanic_lab_player_skin.gd")
+const Hero=preload("res://scenes/dev/greyford_v2/jade_actor.gd")
+const Cover=preload("res://scenes/dev/greyford_v2/cover.gd")
+const Presentation=preload("res://scripts/world_map_presentation.gd")
+const VIEWS=[
+	[Vector3(-8.7,.1,11.6),-.54,-.057,4.95],
+	[Vector3(-4.,.1,8.),-.34,-.12,4.12],
+	[Vector3(12.5,.1,3.8),1.22,-.085,4.75],
+	[Vector3(4.1,.1,-10.8),2.86,-.06,5.25]]
+var presentation:=Presentation.new()
+var cottage:=Cottage.new()
+var town:=Pasture.new()
+var cover:=Cover.new()
+var player:Hero
+var jade:Skin
+var sun:=DirectionalLight3D.new()
+var env:=Environment.new()
+var glow:=OmniLight3D.new()
+var yaw:=0.
+var pitch:=0.
+var distance:=0.
+var zoom:=0.
+var floor_height:=0.
+var intro:=1.
+var smoke:Array[MeshInstance3D]=[]
+var flow_time:=0.
+var probe:=PhysicsShapeQueryParameters3D.new()
+var still:=false
+@onready var camera:Camera3D=$View
+
+func _ready()->void:
+	DisplayServer.window_set_title("Wilderness   /   The First Cottage")
+	add_child(presentation)
+	presentation.begin(self)
+	light()
+	add_child(town.build_meadow())
+	$Hollow/Ground.reparent(self)
+	add_child(cottage.build())
+	for p in cottage.lamps:
+		var l:=OmniLight3D.new()
+		l.position=p
+		l.light_color=Color("ffb152")
+		l.light_energy=2.2
+		l.omni_range=2.41
+		l.light_specular=.25
+		add_child(l)
+	chimneys()
+	player=Hero.new()
+	player.name="Jade"
+	player.position=VIEWS[0][0]
+	$Actors.add_child(player)
+	player.set_process_input(false)
+	player.set_process_unhandled_input(false)
+	if not player.primary_ready:
+		missing()
+		return
+	presentation.setup()
+	for m in player.find_children("*","MeshInstance3D",true,false):m.hide()
+	jade=Skin.new()
+	if not jade.setup(player,"Jade"):
+		jade.free()
+		missing()
+		return
+	jade.show_skin(true)
+	for m in jade.meshes:m.set_layer_mask_value(2,true)
+	cover.town=town
+	add_child(cover)
+	if not cover.grow(player,[]):push_warning("Check private ForestA1 bundle in MD2_RESEARCH_ROOT")
+	var sphere:=SphereShape3D.new()
+	sphere.radius=.22
+	probe.shape=sphere
+	probe.exclude=[player.get_rid()]
+	info()
+	reset_view(0)
+	print("WILDERNESS_READY Jade=",jade.meshes.size()," cover=",cover.live.size()," terrain=",town.groves.size())
+
+func missing()->void:
+	push_error("Missing local Jade / player data")
+	var label:=Label.new()
+	label.text="Thiếu dữ liệu Jade trong MD2 Research"
+	$HUD.add_child(label)
+	label.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
+	player.process_mode=Node.PROCESS_MODE_DISABLED
+	set_process(false)
+	set_process_unhandled_input(false)
+
+func info()->void:
+	var help:=Label.new()
+	help.text="WILDERNESS    /    WASD  Di chuyển     Shift  Đi chậm     Space  Nhảy     Chuột phải  Xoay     Cuộn  Zoom     1–4  Đổi góc     F  Ẩn Jade     H  Ẩn phím"
+	help.add_theme_font_size_override("font_size",14)
+	var pad:=StyleBoxFlat.new()
+	pad.bg_color=Color("16211bc9")
+	pad.set_content_margin_all(9)
+	pad.set_corner_radius_all(4)
+	help.add_theme_stylebox_override("normal",pad)
+	$HUD.add_child(help)
+	help.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
+	help.position.y-=14
+	$HUD.hide()
+
+func light()->void:
+	var atmosphere:=WorldEnvironment.new()
+	atmosphere.environment=env
+	add_child(atmosphere)
+	env.background_mode=Environment.BG_COLOR
+	env.background_color=Color("b9d2ef")
+	env.ambient_light_source=Environment.AMBIENT_SOURCE_SKY
+	env.sky=SkyField.create_sky()
+	env.ambient_light_sky_contribution=1.
+	env.reflected_light_source=Environment.REFLECTION_SOURCE_DISABLED
+	SkyField.update_sky(env.sky.sky_material,Color("c7d7fc"),.54)
+	env.tonemap_mode=Environment.TONE_MAPPER_FILMIC
+	env.tonemap_exposure=1.14
+	env.tonemap_white=4.4
+	env.fog_enabled=true
+	env.fog_mode=Environment.FOG_MODE_DEPTH
+	env.fog_depth_begin=13.
+	env.fog_depth_end=365.
+	env.fog_depth_curve=.91
+	env.fog_light_color=Color("bdcee0")
+	env.fog_light_energy=1.
+	env.fog_sun_scatter=.18
+	env.glow_enabled=true
+	env.glow_intensity=.55
+	env.glow_bloom=.021
+	env.glow_hdr_threshold=1.06
+	sun.rotation_degrees=Vector3(-26,-76,0)
+	sun.light_color=Color("ffe1b1")
+	sun.light_energy=1.97
+	sun.shadow_enabled=true
+	sun.directional_shadow_max_distance=73.
+	sun.shadow_blur=1.32
+	sun.shadow_normal_bias=.25
+	sun.shadow_bias=.04
+	sun.directional_shadow_blend_splits=true
+	add_child(sun)
+	get_viewport().msaa_3d=Viewport.MSAA_4X
+	RenderingServer.directional_shadow_atlas_set_size(4096,false)
+	RenderingServer.directional_soft_shadow_filter_set_quality(RenderingServer.SHADOW_QUALITY_SOFT_HIGH)
+	var dome:=MeshInstance3D.new()
+	var shell:=SphereMesh.new()
+	shell.radius=460
+	shell.height=920
+	dome.mesh=shell
+	dome.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var sky_mat:=ShaderMaterial.new()
+	sky_mat.shader=preload("res://scenes/dev/wilderness/haze.gdshader")
+	sky_mat.set_shader_parameter("sun_ray",sun.global_basis.z)
+	dome.material_override=sky_mat
+	add_child(dome)
+	glow.light_cull_mask=2
+	glow.light_color=Color("ffe5c4")
+	glow.light_energy=1.68
+	glow.omni_range=4.2
+	add_child(glow)
+
+func chimneys()->void:
+	var particle:=BoxMesh.new()
+	var soot:=StandardMaterial3D.new()
+	soot.transparency=BaseMaterial3D.TRANSPARENCY_ALPHA
+	soot.albedo_color=Color("ede8e2a9")
+	soot.roughness=1.
+	particle.material=soot
+	for j in Cottage.FLUES.size()*6:
+		var m:=MeshInstance3D.new()
+		m.mesh=particle
+		m.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(m)
+		smoke.append(m)
+
+func breeze(dt:float)->void:
+	flow_time+=dt
+	for i in smoke.size():
+		var t:=fposmod(flow_time*.198+i*.166667+.075*(i/6),1.)
+		var m:=smoke[i]
+		m.position=Cottage.FLUES[i/6]+Vector3(.86*t*t+.152*sin(t*13.+i),.06+3.05*t,.14*cos(i+7*t))
+		m.scale=Vector3.ONE*(.147+.41*t)*(.91+.15*sin(i*4.))
+		m.transparency=1.-smoothstep(0.,.135,t)*(1.-smoothstep(.36,1.,t))
+
+func reset_view(index:int)->void:
+	var v:Array=VIEWS[index]
+	yaw=v[1]
+	pitch=v[2]
+	zoom=v[3]
+	distance=zoom
+	var p:Vector3=v[0]
+	p.y+=town.rise(p.x,p.z)
+	player._reset_map_actor_at(p,yaw+PI)
+	floor_height=p.y-.1
+	intro=1.
+	cover.refresh(p,true)
+	look(p,0.)
+
+func _unhandled_input(e:InputEvent)->void:
+	if e is InputEventMouseMotion and e.button_mask&MOUSE_BUTTON_MASK_RIGHT:
+		yaw-=e.relative.x*.005
+		pitch=clampf(pitch+e.relative.y*.004,-.74,1.19)
+		intro=0.
+	elif e is InputEventMouseButton and e.pressed:
+		if e.button_index==MOUSE_BUTTON_WHEEL_UP:zoom=maxf(1.65,zoom*.895)
+		if e.button_index==MOUSE_BUTTON_WHEEL_DOWN:zoom=minf(12.,zoom/.895)
+	elif e is InputEventKey and e.pressed and not e.echo:
+		if e.keycode>=KEY_1 and e.keycode<=KEY_4:reset_view(e.keycode-KEY_1)
+		if e.keycode==KEY_R:reset_view(0)
+		if e.keycode==KEY_H:$HUD.visible=not $HUD.visible
+		if e.keycode==KEY_F:still=not still
+
+func look(p:Vector3,dt:float)->void:
+	var orbit:=Basis(Vector3.UP,yaw)
+	var arm:=orbit*Vector3(0.,sin(pitch),cos(pitch))
+	var eye:=Vector3(p.x,floor_height+1.43,p.z)
+	var motion:=arm*zoom+orbit.x*minf(.18*zoom,.86)
+	probe.transform=Transform3D(Basis.IDENTITY,eye)
+	probe.motion=motion
+	var space:=get_world_3d().direct_space_state
+	var max_arm:float=space.cast_motion(probe)[0]*motion.length()
+	var want:=minf(motion.length(),max_arm)
+	distance=minf(want,lerpf(distance,want,1.-exp(-9.*dt))) if dt>0. else want
+	camera.global_position=eye+motion.normalized()*distance
+	camera.global_transform.basis=orbit*Basis(Vector3.RIGHT,-pitch)
+	glow.position=p+arm*1.7+Vector3.UP*1.81
+	jade.visible=not still and distance>.79
+	glow.visible=jade.visible
+
+func _process(dt:float)->void:
+	if player.position.y< -10.:reset_view(0)
+	var p:=presentation.player_position()
+	if player.is_on_floor() or player.smooth_step_active:
+		floor_height=lerpf(floor_height,p.y,1.-exp(-15.*dt))
+	look(p,dt)
+	cover.refresh(p,false)
+	breeze(dt)
