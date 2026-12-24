@@ -119,7 +119,7 @@ func _draw()->void:
 	for i in catalog.size():
 		var item:Dictionary=catalog[i]
 		var rect:=Rect2(38,167+34*i,190,29)
-		if props:rect=Rect2(38,161+30*i,190,27)
+		if props:rect=Rect2(38,161+27*i,190,24)
 		if enabled[i]:
 			button(rect,"%02d    %s"%[i+1,item.title],("set" if props else "item")+str(i),selected==i,13)
 		else:text(42,rect.position.y+19,item.title+"  ·  thiếu tệp",12,MUTED)
@@ -128,7 +128,7 @@ func _draw()->void:
 		for j in 2:
 			var piece:MeshInstance3D=f.pieces[f.solo if j==0 else -1]
 			var dims:Vector3=(piece.basis*piece.mesh.get_aabb().size).abs()/piece.scale
-			text(40,396+22*j,"%.2f × %.2f × %.2f   %s"%[dims.x,dims.z,dims.y,"Meadow" if j==0 else "MD2"],12,ACCENT if j==0 else GOLD)
+			text(40,396+22*j,"%.2f × %.2f × %.2f   %s"%[dims.x,dims.z,dims.y,f.collection_name() if j==0 else "MD2"],12,ACCENT if j==0 else GOLD)
 	else:
 		text(40,396,"%d tam giác"%total,15)
 		if props or lab.building:
@@ -147,13 +147,16 @@ func _draw()->void:
 		if props:
 			var count:int=f.SETS[selected].items.size()
 			text(x+16,171,"TÁCH MÓN    /    %02d"%count,12,GOLD)
+			var grid:bool=selected==f.HEARTH
 			for j in range(count+1):
 				var name_tag:String="Xem cả bộ" if j==0 else f.item(j-1).title
-				button(Rect2(x+14,184+j*34,216,29),name_tag,"prop"+str(j),f.solo==j-1,13)
-			if selected==f.ORIGINAL:
-				if f.can_pair(maxi(0,f.solo)):
+				var rect:=Rect2(x+14,184+j*34,216,29)
+				if grid and j>0:rect=Rect2(x+14+((j-1)%2)*111,218+((j-1)/2)*34,105,29)
+				button(rect,name_tag,"prop"+str(j),f.solo==j-1,13)
+			if selected==f.ORIGINAL or grid:
+				if f.can_pair(f.solo if f.solo>=0 else (5 if grid else 0)):
 					var paired:bool=not f.pair_row.is_empty()
-					button(Rect2(x+14,184+(count+1)*34,216,31),"C    Tắt so sánh" if paired else "C    So với MD2", "compare",paired,13)
+					button(Rect2(x+14,490 if grid else 184+(count+1)*34,216,31),"C    Tắt so sánh" if paired else "C    So với MD2", "compare",paired,13)
 					if paired:note="MD2  ·  "+f.pair_row.title
 					elif f.solo>=0:note=f.item(f.solo).title
 				else:note="Chưa có mẫu đối chiếu"
@@ -164,7 +167,7 @@ func _draw()->void:
 		elif not note.is_empty():text(x+16,178,note,14,MUTED)
 	if not f.pair_row.is_empty():
 		panel(Rect2(w*.5-129,24,258,34),INK,9)
-		text(w*.5-113,46,"Trái   Meadow",14,ACCENT)
+		text(w*.5-113,46,"Trái   "+f.collection_name(),14,ACCENT)
 		text(w*.5+21,46,"Phải   MD2",14,GOLD)
 	timeline()
 	var start:=(w-776.)*.5
@@ -180,6 +183,7 @@ func _draw()->void:
 func right_height()->float:
 	if not lab.sample.is_empty():return 566. if lab.furniture.group>=0 else 518.
 	var f=lab.furniture
+	if f.group==f.HEARTH:return 546.
 	if f.group>=0:return 220.+34.*(f.SETS[f.group].items.size()+1)+(36. if f.group==f.ORIGINAL else 0.)
 	return 141. if lab.building!=0 and not lab.Library.ENTRIES[lab.building].has("note") else 176.
 
@@ -213,7 +217,7 @@ func detail(x:float)->void:
 	text(x+118,414,"%.2f px / block"%s.density,14,GOLD)
 	if props:
 		var idx:int=f.item(s.index).atlas
-		var sheet:String="Meadow.png" if idx<0 else f.ATLAS_LIST[idx][0]
+		var sheet:String=f.collection_name()+".png" if idx<0 else f.ATLAS_LIST[idx][0]
 		text(x+18,452,sheet.get_file(),13,WHITE)
 	else:text(x+18,454,"Tam giác %d    ·    %s"%[s.triangle+1,label],14)
 	var uv_size:Vector2=(uv[0].max(uv[1]).max(uv[2])-uv[0].min(uv[1]).min(uv[2]))*128.
