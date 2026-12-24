@@ -50,6 +50,63 @@ var shift:=Vector3.ZERO
 var grass_ready:=false
 @onready var camera:Camera3D=$Orbit
 
+# Limit redraws in this viewer only. Physics, asset sampling and light quality
+# are independent of this budget. Respect a stricter cap set by the caller.
+const ACTIVE_FPS:=60
+const ANIMATED_FPS:=30
+const STILL_FPS:=15
+const BACKGROUND_FPS:=10
+var saved_fps:=-1
+var foreground:=true
+var active_until:=0
+
+func _enter_tree()->void:
+	if DisplayServer.get_name()=="headless":
+		set_process(false)
+		set_process_input(false)
+		return
+	saved_fps=Engine.max_fps
+	var window:=get_window()
+	window.focus_entered.connect(set_foreground.bind(true))
+	window.focus_exited.connect(set_foreground.bind(false))
+	set_foreground(window.has_focus())
+
+func _exit_tree()->void:
+	if saved_fps<0:return
+	var window:=get_window()
+	window.focus_entered.disconnect(set_foreground.bind(true))
+	window.focus_exited.disconnect(set_foreground.bind(false))
+	Engine.max_fps=saved_fps
+	saved_fps=-1
+
+func set_foreground(focused:bool)->void:
+	foreground=focused
+	active_until=0
+	apply_budget()
+
+func _input(event:InputEvent)->void:
+	if not foreground:return
+	if event is InputEventMouseMotion and not event.button_mask:return
+	if event is InputEventMouse or event is InputEventKey or event is InputEventScreenDrag:
+		active_until=Time.get_ticks_msec()+650
+
+func frame_budget()->int:
+	if not foreground:return BACKGROUND_FPS
+	if Time.get_ticks_msec()<active_until:return ACTIVE_FPS
+	if home and home.walking:
+		if home.player.current_speed>.01 or not home.player.is_on_floor():return ACTIVE_FPS
+		return ANIMATED_FPS
+	if is_instance_valid(mill) and mill.visible and not mill.paused:return ANIMATED_FPS
+	return STILL_FPS
+
+func apply_budget()->void:
+	var limit:=frame_budget()
+	if saved_fps>0:limit=mini(limit,saved_fps)
+	if Engine.max_fps!=limit:Engine.max_fps=limit
+
+func _process(_delta:float)->void:
+	apply_budget()
+
 func _ready()->void:
 	DisplayServer.window_set_title("Architecture Lab   /   01   •   Cối xay gió")
 	jade.name="JadeScale"
