@@ -5,7 +5,7 @@ const Grass=preload("res://scenes/dev/wilderness/grass.gd")
 const PanelUI=preload("res://scenes/dev/architecture/inspector.gd")
 const PARTS:=["Toàn bộ","Chân tháp","Thân và mái","Cánh quạt"]
 const FOCUS:=[Vector3(.0,4.17,1.48),Vector3(0,1.4,0),Vector3(0,5.7,0),Vector3(0,6.5,3.)]
-const SPAN:=[12.45,6.6,9.,8.85]
+const SPAN:=[12.6,7.25,9.65,9.6]
 var lighting:=preload("res://scenes/dev/architecture/study_light.gd").new()
 var mill:=Mill.new()
 var town:=Meadow.new()
@@ -65,8 +65,24 @@ func _ready()->void:
 	town.world.add_child(observer)
 	grass.town=town
 	town.world.add_child(grass)
-	grass_ready=grass.grow(observer,[])
+	var verge:Array[Vector3]=[]
+	var random:=RandomNumberGenerator.new()
+	random.seed=7202
+	for i in 2000:
+		var at:=Vector2(mill.position.x,mill.position.z)+Vector2.from_angle(random.randf()*TAU)*sqrt(random.randf())*11.4
+		if town.vacant(at,.1) and town.track(at.x,at.y)>1.23:
+			verge.append(Vector3(at.x,random.randf_range(.68,1.46),at.y))
+	grass_ready=grass.grow(observer,verge)
 	if grass_ready:grass.refresh(observer.position,true)
+	var contact:=MeshInstance3D.new()
+	contact.mesh=PlaneMesh.new()
+	contact.mesh.size=Vector2(14,14)
+	contact.position=Vector3(0,.009,0)
+	contact.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var shadow:=ShaderMaterial.new()
+	shadow.shader=preload("res://scenes/dev/architecture/contact.gdshader")
+	contact.material_override=shadow
+	mill.get_node("Yard").add_child(contact)
 	panel.lab=self
 	$Interface.add_child(panel)
 	get_viewport().size_changed.connect(view)
@@ -104,15 +120,16 @@ func view()->void:
 	var basis:=Basis(Vector3.UP,yaw)*Basis(Vector3.RIGHT,-pitch)
 	var centre:=mill.to_global(FOCUS[part])+shift
 	var viewport:=get_viewport().get_visible_rect().size
-	var margin:float=panel.side_offset(viewport) if $Interface.visible else 0.
 	camera.size=size*maxf(1.,viewport.y*1.32/viewport.x)
-	camera.global_transform=Transform3D(basis,centre+basis.z*14.-basis.x*margin*camera.size/viewport.y)
+	camera.global_transform=Transform3D(basis,centre+basis.z*14.-basis.y*size*.035)
 	panel.queue_redraw()
 
 func command(action:String)->void:
 	match action:
 		"reset":reset()
-		"motion":mill.paused=not mill.paused
+		"motion":
+			mill.paused=not mill.paused
+			if not mill.paused and sample.get("index",-1)==2:sample.clear()
 		"yard":
 			if part!=0:
 				outdoors=true
@@ -180,11 +197,14 @@ func pick(point:Vector2)->void:
 			if dist>=nearest:continue
 			nearest=dist
 			var bary:=Geometry3D.get_triangle_barycentric_coords(hit,v[j],v[j+1],v[j+2])
-			var texel:=(uv[j]*bary.x+uv[j+1]*bary.y+uv[j+2]*bary.z).posmod(1.)*128.
+			var lower:=uv[j].min(uv[j+1]).min(uv[j+2])
+			var upper:=uv[j].max(uv[j+1]).max(uv[j+2])
+			var inset:=((upper-lower)*.25).min(Vector2.ONE*(.20/128.))
+			var texel:=(uv[j]*bary.x+uv[j+1]*bary.y+uv[j+2]*bary.z).clamp(lower+inset,upper-inset).posmod(1.)*128.
 			var area:=(v[j+1]-v[j]).cross(v[j+2]-v[j]).length()
 			var uv_area:=absf((uv[j+1]-uv[j]).cross(uv[j+2]-uv[j]))
 			sample={"index":i,"triangle":j/3,"position":Vector3(hit),"pixel":texel.floor(),
-				"density":128.*sqrt(uv_area/maxf(area,.0000001)),"uv":uv.slice(j,j+3)}
+				"density":128.*sqrt(uv_area/maxf(area,.0000001)),"uv":uv.slice(j,j+3),"face":v.slice(j,j+3)}
 	if not sample.is_empty():
 		mill.paused=true
 		$Interface.show()

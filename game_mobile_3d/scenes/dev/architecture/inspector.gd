@@ -16,9 +16,6 @@ func _ready()->void:
 	mouse_filter=Control.MOUSE_FILTER_IGNORE
 	texture_filter=CanvasItem.TEXTURE_FILTER_NEAREST
 
-func side_offset(viewport:Vector2)->float:
-	return minf(viewport.x/1280.,viewport.y/720.)*(100. if lab.sample.is_empty() else -25.)
-
 func panel(rect:Rect2,color:Color,radius:int=12)->void:
 	var style:=StyleBoxFlat.new()
 	style.bg_color=color
@@ -96,6 +93,12 @@ func detail(x:float)->void:
 	text(x+18,477,"Bấm lên mặt khác để so sánh",13,MUTED)
 	var world:Vector3=lab.mill.parts[s.index].to_global(s.position)
 	var point:Vector2=lab.camera.unproject_position(world)/ratio
+	var triangle:=PackedVector2Array()
+	for vertex:Vector3 in s.face:
+		triangle.append(lab.camera.unproject_position(lab.mill.parts[s.index].to_global(vertex))/ratio)
+	triangle.append(triangle[0])
+	draw_polyline(triangle,INK,3.,true)
+	draw_polyline(triangle,GOLD,1.4,true)
 	draw_circle(point,7.,INK)
 	draw_circle(point,5.,GOLD)
 	draw_circle(point,2.,INK)

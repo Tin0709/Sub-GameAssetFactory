@@ -2,6 +2,7 @@ extends RefCounted
 ## Use WorldMap's editor-only response tracks. Hours are review positions.
 const SkyRecipe=preload("res://scripts/world_map_ambient_recipe.gd")
 const HOURS:=[7.,12.,16.5,22.]
+const CLIMATE=preload("res://assets/graphics/biomes/evergreen.tres")
 var forest:=preload("res://scripts/world_map_forest_atmosphere.gd").new()
 var key:=preload("res://scripts/world_map_key_response.gd").new()
 var fill:=preload("res://scripts/world_map_sky_response.gd").new()
@@ -45,7 +46,14 @@ func set_phase(index:int)->void:
 		# Art-directed noon anchor for an open clearing. Keep the linear ratios.
 		rgb=Vector3(1.13,.79,.5)*noon.key_color_scale*noon.key_scale*key.sample_evening(h,1.)
 		ambient=Vector3(.66,.72,.83)*noon.ambient_tint*noon.ambient_energy_scale*fill.sample(h)
-		axis=direction.sample(h,Vector3(-.44,.81,.39).normalized())
+		axis=direction.sample(h,Vector3(-.79,.64,-.12).normalized())
+		var night:float=CLIMATE.moon_balance_weight(h,1.)
+		if night>0.:
+			var moon:=Color(p.key).srgb_to_linear()
+			var blue:=Vector3(moon.r,moon.g,moon.b)
+			var luma:=Vector3(.2126,.7152,.0722)
+			rgb=rgb.lerp(blue*(rgb.dot(luma)/blue.dot(luma)),night)
+			ambient=ambient.lerp(ambient*blue*3.5,night)
 		var tint:Vector3=phase_data.fog_color
 		env.fog_light_color=Color(tint.x,tint.y,tint.z)
 		env.fog_depth_begin=phase_data.fog_begin
@@ -65,6 +73,8 @@ func set_phase(index:int)->void:
 	env.background_color=Color("273334") if index!=3 else Color("151c2b")
 
 func set_display(meadow:bool,lit:bool)->void:
+	env.tonemap_mode=Environment.TONE_MAPPER_FILMIC if lit else Environment.TONE_MAPPER_LINEAR
+	env.tonemap_exposure=1.15*palette.sample(HOURS[phase]).exposure if lit else 1.
 	env.fog_enabled=meadow and lit
 	env.glow_enabled=lit
 	env.adjustment_enabled=lit
