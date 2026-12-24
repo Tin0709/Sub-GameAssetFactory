@@ -23,7 +23,7 @@ const SPOTS:=[
 	[Vector3(0,.34,-2.24),.0],
 	[Vector3(4.5,.34,-2.21),-.12],
 	[Vector3(0,.34,.04),.0],
-	[Vector3(1.75,.34,3.08),-1.24]]
+	[Vector3(1.75,.34,3.42),-1.48]]
 var house:=Builder.new()
 var presentation:=Presentation.new()
 var player:Hero
@@ -296,7 +296,7 @@ func go(index:int)->void:
 	pitch=.265 if index>=3 else .16 if index else -.075
 	zoom=2.53 if index>=3 else 3.25 if index else 5.3
 	if index>=6:
-		pitch=.135 if index==6 else .27
+		pitch=.135 if index==6 else .31
 		zoom=3.72 if index==6 else 3.13
 	player._reset_map_actor_at(p,yaw if index==6 else .15 if index==7 else yaw+PI)
 	floor_y=p.y-.04
@@ -327,7 +327,8 @@ func orbit()->void:
 func follow(p:Vector3,dt:float)->void:
 	var basis:=Basis(Vector3.UP,yaw)*Basis(Vector3.RIGHT,-pitch)
 	var target:=Vector3(p.x,floor_y+1.46,p.z)
-	var arm:=basis.z*zoom+basis.x*(0. if stop==6 else minf(.56,.157*zoom))
+	var shoulder:=0. if stop==6 else -.50 if stop==7 else minf(.56,.157*zoom)
+	var arm:=basis.z*zoom+basis.x*shoulder
 	probe.transform=Transform3D(Basis.IDENTITY,target)
 	probe.motion=arm
 	var limit:=get_world_3d().direct_space_state.cast_motion(probe)[0]*arm.length()
