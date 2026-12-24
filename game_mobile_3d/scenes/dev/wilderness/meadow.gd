@@ -2,6 +2,7 @@ extends "res://scenes/dev/art_direction_v3/tree.gd"
 const SOIL=preload("res://scenes/dev/wilderness/pasture.gdshader")
 const GRAIN=preload("res://scenes/dev/wilderness/hearth.gdshader")
 const LIMIT:=60
+const BRUSH:=Vector3(5.2,0.,13.2)
 # Native crafting_table spans one GLB unit. Match the standing model, not
 # the 1.8-block collision box. JadeBody is ~1.68 m sole to crown, without hair.
 const BLOCK:=1.68/1.875
@@ -18,6 +19,8 @@ func plot_edge(x:float,z:float)->float:
 func rise(x:float,z:float)->float:
 	var r:=Vector2(x,z).length()
 	var y:float=smoothstep(12.,37.,r)*(.81*sin(x*.174+z*.074)+.72*cos(z*.19)+.52*sin((x+z)*.23)+.6)
+	# Share a level root plane across the stepped leaf clusters by the bend.
+	y*=smoothstep(3.7,6.2,Vector2(x-BRUSH.x,z-BRUSH.z).length())
 	if summer_house and r<65.:
 		# Leave the original lawn, lower slabs and pond surface exposed.
 		var bed:=-.115*BLOCK

@@ -2,11 +2,11 @@ extends "res://scenes/dev/greyford_v2/cover.gd"
 
 const Plains=preload("res://scenes/dev/actions_stuff_research/overworld_fidelity_v001/plains_ground_planting.gd")
 const Pasture=preload("res://scenes/dev/wilderness/meadow.gd")
-const CENTRE:=Vector3(5.4,0.,11.45)
+const CENTRE:=Pasture.BRUSH
 const BUSHES:=[
-	["SM_PlainsBush_02",Vector2(-1.75,.45),0],
-	["SM_PlainsBush_03",Vector2(1.,-.78),2],
-	["SM_PlainsBush_03",Vector2(1.29,1.69),0],
+	["SM_PlainsBush_02",Vector2(-1.83,.5),0],
+	["SM_PlainsBush_03",Vector2(1.,-1.28),3],
+	["SM_PlainsBush_03",Vector2(1.53,1.87),2],
 ]
 var shrubs:Array[MultiMeshInstance3D]=[]
 
@@ -19,6 +19,8 @@ func _plant_local_species(bundle:Bundle)->void:
 		var mesh:Mesh=bundle.meshes[names[row[0]]]
 		var bounds:=mesh.get_aabb()
 		var base:=CENTRE+Vector3(row[1].x,0.,row[1].y)*Pasture.BLOCK
+		# Stiffer than grass. The lower vertices are pinned by the shared plant shader.
+		mesh.surface_get_material(0).set_shader_parameter("interaction_strength",.48)
 		base.y=town.rise(base.x,base.z)-.025
 		var data:=PackedFloat32Array()
 		var size:=Vector2(maxf(bounds.size.x,bounds.size.z),bounds.size.y)*Pasture.BLOCK
@@ -34,14 +36,23 @@ func _plant_local_species(bundle:Bundle)->void:
 		var mesh:Mesh=bundle.meshes[names[id]]
 		var bounds:=mesh.get_aabb()
 		var data:=PackedFloat32Array()
-		for i in 68:
+		for i in 32:
 			var root:=Vector2(CENTRE.x,CENTRE.z)+Vector2.from_angle(rng.randf()*TAU)*rng.randf_range(1.55,5.35)
-			for k in 3:
+			for k in 2:
 				var at:=root+Vector2(rng.randfn(0.,.24),rng.randfn(0.,.24))
 				if not town.vacant(at,.2):continue
 				var size:=Vector2(maxf(bounds.size.x,bounds.size.z),bounds.size.y)*Pasture.BLOCK
 				_layout._add_patch(data,bounds,Vector3(at.x,town.rise(at.x,at.y)-.02,at.y),rng.randf()*TAU,size,rng.randf()*TAU,.05)
 		add_child(_batch(mesh,data,false))
+	# Fill the verge with the same wind-reactive ground cover as the meadow.
+	for i in 2:
+		var data:=PackedFloat32Array()
+		for j in 235:
+			var at:=Vector2(CENTRE.x,CENTRE.z)+Vector2.from_angle(rng.randf()*TAU)*sqrt(rng.randf())*5.1
+			if not town.vacant(at,.1) or at.distance_to(Vector2(CENTRE.x,CENTRE.z))<.64:continue
+			var h:=rng.randf_range(.28,.54)
+			_layout._add_patch(data,_bounds[i],Vector3(at.x,town.rise(at.x,at.y)-.01,at.y),rng.randf()*TAU,Vector2(h*1.7,h),rng.randf()*TAU,.15)
+		add_child(_batch(_meshes[i],data,true))
 
 # Use the original building's planting points with Wilderness' shared wind/interaction field.
 func plant_yard(path:String,site:Transform3D)->void:

@@ -23,7 +23,7 @@ const VIEWS=[
 	[Pasture.SITE+Vector3(1.5,.18,4.62)*Pasture.BLOCK,0.,.54,3.45],
 	[Vector3(14.5,.1,35.),0.,-.028,9.],
 	[Vector3(Pasture.GATE.x,.1,Pasture.GATE.y+7.6),.66,-.172,6.25],
-	[Cover.CENTRE+Vector3(-.8,.1,3.6),-.41,.24,4.9],
+	[Cover.CENTRE+Vector3(-1.65,.1,3.75),-.21,.16,5.35],
 	[Cover.CENTRE+Vector3(0.,.1,0.),PI*.25,.70,7.]]
 var presentation:=Presentation.new()
 var cottage:=Cottage.new()
@@ -280,7 +280,7 @@ func look(p:Vector3,dt:float)->void:
 	if bush_view:
 		camera.projection=Camera3D.PROJECTION_ORTHOGONAL
 		camera.size=zoom*.77
-		camera.global_position=Vector3(p.x,floor_height+.66,p.z)+arm*8.+orbit*Vector3(-.4,0.,.72)
+		camera.global_position=Vector3(p.x,floor_height+.66,p.z)+arm*8.+orbit*Vector3(-.4,0.,.49)
 		camera.global_transform.basis=orbit*Basis(Vector3.RIGHT,-pitch)
 		glow.position=p+arm*1.7+Vector3.UP*1.81
 		jade.visible=not still
