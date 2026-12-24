@@ -2,6 +2,7 @@ extends RefCounted
 ## Private, read-only study sets. Offsets are display arrangements in blocks,
 ## not source level transforms. Keep only the active set in memory.
 const Mill=preload("res://scenes/dev/wilderness/windmill.gd")
+const Meadow=preload("res://scenes/dev/architecture/meadow.gd")
 const ATLAS_LIST:=[
 	["Generic/Props/Bed/T_BedsAtlas_D.png","69d75252f1a2dd5fbb68be967f92a7591218e64cceba3ccd6b2526349b339b93"],
 	["Generic/Props/Table/T_FurnitureAtlas_D.png","988ca6ee936d25324da6ddac45f8d5bc679af01654841592d4ac9c17b7b2cc9f"],
@@ -80,7 +81,10 @@ const SETS:=[
 		{"title":"Khay tổ ong","file":"PlainsA1/Props/Beekeeper_props/SM_Beehive_Tray.glb","atlas":8,"pos":Vector3(-1.92,0,0.38),"turn":0,
 			"sha":"6d3fa2b81f6fd79aa705089e811285af3236fc7e2fa685fedb3a1443384041c0"},
 	]},
+	Meadow.SET,
 ]
+const ORIGINAL:=SETS.size()-1
+var pair_row:Dictionary={}
 var source:=Mill.private_source()
 var available:Array[bool]=[]
 var group:=-1
@@ -99,6 +103,7 @@ func verified(file:String,sha:String)->bool:
 	return source.permitted(target) and FileAccess.file_exists(target) and FileAccess.get_sha256(target)==sha
 
 func valid(index:int)->bool:
+	if index==ORIGINAL:return Meadow.valid()
 	for item:Dictionary in SETS[index].items:
 		var tex:Array=ATLAS_LIST[item.atlas]
 		if not verified(item.file,item.sha) or not verified(tex[0],tex[1]):return false
@@ -110,6 +115,7 @@ func scan()->void:
 		available.append(valid(i))
 
 func clear()->void:
+	pair_row={}
 	for piece in pieces:piece.free()
 	pieces.clear()
 	arrays.clear()
@@ -118,22 +124,56 @@ func clear()->void:
 	group=-1
 	solo=-1
 
+func usable(mesh:Mesh)->bool:
+	if not mesh or mesh.get_surface_count()!=1:return false
+	var mat:=mesh.surface_get_material(0) as BaseMaterial3D
+	return mat!=null and mat.albedo_texture!=null and mat.albedo_texture.get_size()==Vector2(128,128)
+
+func can_pair(index:int)->bool:
+	return group==ORIGINAL and index>=0 and index<Meadow.PAIRS.size() and available[Meadow.PAIRS[index].x]
+
+func pair(index:int,mill:Mill,parent:Node3D,shader:Shader)->bool:
+	if not can_pair(index):return false
+	var ref:Vector2i=Meadow.PAIRS[index]
+	if not valid(ref.x):
+		available[ref.x]=false
+		return false
+	var row:Dictionary=SETS[ref.x].items[ref.y]
+	var mesh:=mill.read_mesh(path(row.file))
+	if not usable(mesh):return false
+	unpair()
+	pair_row=row
+	attach([mesh],mill,parent,shader)
+	return true
+
+func unpair()->void:
+	if pair_row.is_empty():return
+	pair_row={}
+	pieces.pop_back().free()
+	arrays.pop_back()
+	textures.pop_back()
+	pixels.pop_back()
+
 func open(index:int,mill:Mill,parent:Node3D,shader:Shader)->bool:
 	if not valid(index):
 		available[index]=false
 		return false
 	var models:Array[Mesh]=[]
-	for item:Dictionary in SETS[index].items:
-		var mesh:=mill.read_mesh(path(item.file))
-		var mat:BaseMaterial3D
-		if mesh and mesh.get_surface_count()==1:mat=mesh.surface_get_material(0) as BaseMaterial3D
-		if not mat or not mat.albedo_texture or mat.albedo_texture.get_size()!=Vector2(128,128):
-			available[index]=false
-			return false
-		models.append(mesh)
+	if index==ORIGINAL:
+		models=Meadow.read()
+	else:
+		for row:Dictionary in SETS[index].items:
+			models.append(mill.read_mesh(path(row.file)))
+	if models.size()!=SETS[index].items.size() or not models.all(usable):
+		available[index]=false
+		return false
 	clear()
 	group=index
 	last=group
+	attach(models,mill,parent,shader)
+	return true
+
+func attach(models:Array[Mesh],mill:Mill,parent:Node3D,shader:Shader)->void:
 	for mesh in models:
 		var piece:=MeshInstance3D.new()
 		piece.name="StudyProp"+str(pieces.size())
@@ -152,9 +192,9 @@ func open(index:int,mill:Mill,parent:Node3D,shader:Shader)->bool:
 		var image:=texture.get_image()
 		if image.is_compressed():image.decompress()
 		pixels.append(image)
-	return true
 
 func item(index:int)->Dictionary:
+	if not pair_row.is_empty() and index==pieces.size()-1:return pair_row
 	return SETS[group].items[index]
 
 func arrange(index:int,anchor:Vector3)->AABB:
@@ -163,15 +203,19 @@ func arrange(index:int,anchor:Vector3)->AABB:
 	var first:=true
 	for i in pieces.size():
 		var piece:=pieces[i]
-		piece.visible=solo<0 or solo==i
+		var reference:=not pair_row.is_empty() and i==pieces.size()-1
+		piece.visible=solo<0 or solo==i or reference
 		if not piece.visible:continue
 		var row:=item(i)
 		var box:=piece.mesh.get_aabb()
 		var base:=box.get_center()
 		base.y=box.position.y
-		piece.rotation.y=PI*.5*row.turn if solo<0 else 0.
+		piece.rotation.y=PI*.5*row.turn if solo<0 or (reference and solo==4) else 0.
 		piece.position=anchor-piece.basis*base
 		if solo<0:piece.position+=Vector3(row.pos)*piece.scale
+		if not pair_row.is_empty():
+			var width:float=(piece.basis*box.size).abs().x
+			piece.position.x+=(1. if reference else -1.)*(width*.5+.26*piece.scale.x)
 		var world:=piece.global_transform*box
 		result=world if first else result.merge(world)
 		first=false
