@@ -72,7 +72,7 @@ func run()->void:
 		lab.reset_view(12)
 		await wait_frames(14)
 		check(lab.camera.projection==Camera3D.PROJECTION_PERSPECTIVE and lab.distance>5.,"Mill yard")
-		print("MILL PASS ridge=",tower.end.y," arm=",lab.distance)
+		print("MILL ridge=",tower.end.y," arm=",lab.distance)
 	check(lab.red!=null and lab.doors.assemblies.size()==4,"Red Summer House")
 	var table:=lab.red.find_child("*crafting_table*",true,false) as MeshInstance3D
 	var block:Vector3=(table.global_transform*table.get_aabb()).size

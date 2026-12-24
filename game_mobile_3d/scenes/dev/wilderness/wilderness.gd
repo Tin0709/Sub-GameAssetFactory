@@ -29,7 +29,7 @@ const VIEWS=[
 	[Cover.CENTRE+Vector3(-1.65,.1,3.75),-.21,.16,5.35],
 	[Cover.CENTRE+Vector3(0.,.1,0.),PI*.25,.70,7.],
 	[Pasture.MILL+Vector3(4.4,.14,2.7)*Pasture.BLOCK,-.74,.675,11.4],
-	[Pasture.MILL+Vector3(-5.3,.12,8.),-.55,-.157,7.25]]
+	[Pasture.MILL+Vector3(-6.,.12,8.),-.6,-.11,6.2]]
 var presentation:=Presentation.new()
 var cottage:=Cottage.new()
 var town:=Pasture.new()
@@ -51,6 +51,7 @@ var probe:=PhysicsShapeQueryParameters3D.new()
 var still:=false
 var bush_view:=false
 @onready var camera:Camera3D=$View
+@onready var normal_fov:=camera.fov
 
 func _ready()->void:
 	DisplayServer.window_set_title("Wilderness   /   The First Cottage")
@@ -254,6 +255,7 @@ func reset_view(index:int)->void:
 		$HUD.show()
 		return
 	mill_view=index==11
+	camera.fov=54. if index==12 else normal_fov
 	if mill:
 		mill.paused=mill_view
 		if mill_view:mill.fan.rotation.z=Windmill.PHOTO_ANGLE
@@ -303,6 +305,8 @@ func look(p:Vector3,dt:float)->void:
 		pitch=.18
 		zoom=5.9
 	if mill_view:
+		pitch=maxf(pitch,.025)
+		arm=orbit*Vector3(0.,sin(pitch),cos(pitch))
 		camera.projection=Camera3D.PROJECTION_ORTHOGONAL
 		camera.size=zoom
 		var centre:=Vector3(.15,4.34,1.98).lerp(mill.fan.position,1.-smoothstep(2.,10.,zoom))

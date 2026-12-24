@@ -103,7 +103,9 @@ func setup()->bool:
 			part.create_trimesh_collision()
 	var plains:=folder.get_base_dir()
 	var hay:Mesh
-	if FileAccess.get_sha256(plains.path_join(HAY))=="37a0c023dce72f40cec9097ac3cc842dc14f77206707b495be6c580078077b34" and FileAccess.get_sha256(plains.path_join(FARM))=="5354674413a019082447df8e79692577fe032d763afbbc5394efbe2d7e07a313":
+	if (FileAccess.file_exists(plains.path_join(HAY)) and FileAccess.file_exists(plains.path_join(FARM))
+			and FileAccess.get_sha256(plains.path_join(HAY))=="37a0c023dce72f40cec9097ac3cc842dc14f77206707b495be6c580078077b34"
+			and FileAccess.get_sha256(plains.path_join(FARM))=="5354674413a019082447df8e79692577fe032d763afbbc5394efbe2d7e07a313"):
 		hay=read_mesh(plains.path_join(HAY))
 	add_child(Yard.new().build(hay))
 	return true
