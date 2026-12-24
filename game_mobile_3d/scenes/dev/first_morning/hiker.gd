@@ -21,14 +21,48 @@ class Approach extends "res://scripts/mechanic_lab_step_up.gd":
 			_duration+=smoothstep(.45,BLOCK,_target_y-_start_y)*(.096-.053*_approach_reach/.46)
 		return lifting
 
-	func _supported(space:PhysicsDirectSpaceState3D,point:Vector3,dir:Vector3,radius:float,
-			slope:float,mask:int,exclude:Array[RID])->bool:
-		# A terrace can meet two shorter steps at a corner. The foot centre
-		# still has solid ground there. The parent sweeps the full capsule.
-		var hit:=_ray(space,point+Vector3.UP*.06,point-Vector3.UP*.06,mask,exclude)
-		if not hit.is_empty() and hit.collider.is_in_group(&"morning_ground"):
-			return hit.normal.y>=slope and absf(hit.position.y-point.y)<.04
-		return super._supported(space,point,dir,radius,slope,mask,exclude)
+	var corner:=false
+	var corner_top:=Vector3.ZERO
+
+	func _probe(body:CharacterBody3D,dir:Vector3,dt:float,minimum:float,maximum:float)->float:
+		corner=false
+		var rise:=super._probe(body,dir,dt,minimum,maximum)
+		if rise>0. or not body.is_on_wall():return rise
+		# Inside corner between two different heights. Only follow a real
+		# blocking terrace and the actual heading, never a neighbouring prop.
+		var collision:=body.get_node(_shape_path) as CollisionShape3D
+		if not collision or collision.disabled or not collision.shape is CapsuleShape3D:return 0.
+		var capsule:=collision.shape as CapsuleShape3D
+		var space:=body.get_world_3d().direct_space_state
+		var mask:=body.collision_mask & 1
+		var exclude:Array[RID]=[body.get_rid()]
+		var feet:=body.global_position
+		var wall:=_ray(space,feet+Vector3.UP*.05,feet+Vector3.UP*.05+dir*(capsule.radius*1.55+.03),mask,exclude)
+		if wall.is_empty() or not wall.collider.is_in_group(&"morning_ground") or wall.normal.dot(dir)>-.25:return 0.
+		var landing:=feet+dir*(capsule.radius*2.+.05)
+		var top:=_ray(space,landing+Vector3.UP*(maximum+.03),landing+Vector3.UP*(minimum-.01),mask,exclude)
+		if top.is_empty() or not top.collider.is_in_group(&"morning_ground") or top.normal.y<cos(body.floor_max_angle):return 0.
+		rise=top.position.y-feet.y
+		if rise<minimum or rise>maximum:return 0.
+		var start:=collision.global_transform
+		start.origin+=Vector3.UP*.025-dir*.006
+		if not _clear_sweep(space,capsule,start,Vector3.UP*rise,mask,exclude):return 0.
+		start.origin+=Vector3.UP*rise
+		if not _clear_sweep(space,capsule,start,landing-feet+dir*.006,mask,exclude):return 0.
+		corner=true
+		corner_top=top.position
+		_front_normal=wall.normal
+		_front_point=wall.position
+		_support_y=corner_top.y
+		_capsule_radius=capsule.radius
+		_diagonal_landing=true
+		return rise
+
+	func _still_supported(body:CharacterBody3D)->bool:
+		if not corner:return super._still_supported(body)
+		var hit:=_ray(body.get_world_3d().direct_space_state,corner_top+Vector3.UP*.05,
+				corner_top-Vector3.UP*.05,body.collision_mask & 1,[body.get_rid()])
+		return not hit.is_empty() and hit.normal.y>=cos(body.floor_max_angle)
 
 	func _landing_rise(space:PhysicsDirectSpaceState3D,landing:Vector3,feet_y:float,
 			direction:Vector3,radius:float,minimum:float,maximum:float,
