@@ -30,6 +30,7 @@ SCENES = {
     'art-direction-v3': 'res://scenes/dev/art_direction_v3/ArtDirectionLabV3.tscn',
     'art-direction-v2': 'res://scenes/dev/art_direction_v2/ArtDirectionLabV2.tscn',
     'wilderness': 'res://scenes/dev/wilderness/WildernessLab.tscn',
+    'architecture': 'res://scenes/dev/architecture/ArchitectureLab.tscn',
     'eastgate': 'res://scenes/dev/eastgate/EastgateMall.tscn',
     'greyford-v2': 'res://scenes/dev/greyford_v2/GreyfordV2.tscn',
     'greyford-lab': 'res://scenes/dev/greyford/GreyfordLab.tscn',

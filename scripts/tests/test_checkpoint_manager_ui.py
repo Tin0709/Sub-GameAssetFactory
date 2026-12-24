@@ -574,6 +574,23 @@ class DesktopTests(unittest.TestCase):
             self.assertEqual(launch.call_args.args[0][-1], 'res://scenes/dev/wilderness/WildernessLab.tscn')
             self.assertIs(self.app.wilderness_process, lab)
 
+    def test_architecture_shortcut_reuses_the_running_scene(self):
+        godot = self.base / 'Godot.exe'
+        godot.touch()
+        lab = Mock(pid=2345)
+        lab.poll.return_value = None
+        with patch('checkpoint_manager.desktop.find_tool', return_value=godot), patch(
+            'checkpoint_manager.desktop.Popen', return_value=lab
+        ) as launch:
+            WebWindow._dispatch(Mock(app=self.app), {'action': 'architecture'})
+            launch.assert_called_once()
+            with patch.object(self.app.notifications, 'show') as notice:
+                self.app.architecture_button.invoke()
+                notice.assert_called_once()
+            launch.assert_called_once()
+            self.assertEqual(launch.call_args.args[0][-1], 'res://scenes/dev/architecture/ArchitectureLab.tscn')
+            self.assertIs(self.app.architecture_process, lab)
+
     def test_eastgate_shortcut_reuses_the_running_scene(self):
         godot = self.base / 'Godot.exe'
         godot.touch()
@@ -699,6 +716,7 @@ class DesktopTests(unittest.TestCase):
             'art-direction-v3': project / 'scenes/dev/art_direction_v3/ArtDirectionLabV3.tscn',
             'art-direction-v2': project / 'scenes/dev/art_direction_v2/ArtDirectionLabV2.tscn',
             'wilderness': project / 'scenes/dev/wilderness/WildernessLab.tscn',
+            'architecture': project / 'scenes/dev/architecture/ArchitectureLab.tscn',
             'eastgate': project / 'scenes/dev/eastgate/EastgateMall.tscn',
             'greyford-v2': project / 'scenes/dev/greyford_v2/GreyfordV2.tscn',
             'greyford-lab': project / 'scenes/dev/greyford/GreyfordLab.tscn',

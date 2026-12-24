@@ -198,6 +198,16 @@ def build_layout(app):
     ttk.Label(art, text='Jade · Góc nhìn thứ ba · H xem phím', style='Muted.TLabel').pack(anchor='w')
 
     art = row(card())
+    app.architecture_button = Button(art, 'Mở Architecture Lab', app.open_architecture, kind='primary')
+    path = Button(art, 'Copy path', lambda: app.copy_godot_scene_path('architecture'),
+                  kind='ghost', small=True)
+    app.godot_copy_buttons['architecture'] = path
+    path.pack(side='right')
+    app.architecture_button.pack(side='right', padx=8)
+    ttk.Label(art, text='Architecture · Nghiên cứu công trình', style='CardTitle.TLabel').pack(anchor='w')
+    ttk.Label(art, text='Cối xay gió · Ánh sáng · Texture và UV', style='Muted.TLabel').pack(anchor='w')
+
+    art = row(card())
     app.eastgate_button = Button(art, 'Mở Eastgate Mall', app.open_eastgate, kind='primary')
     path = Button(art, 'Copy path', lambda: app.copy_godot_scene_path('eastgate'),
                   kind='ghost', small=True)
