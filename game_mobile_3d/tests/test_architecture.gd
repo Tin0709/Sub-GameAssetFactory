@@ -111,6 +111,76 @@ func catalog_test()->void:
 	lab.command("item0")
 	press(KEY_R)
 
+func furniture_test()->void:
+	var f=lab.furniture
+	var expected:=[304,356,432,680,972,350]
+	var inspected:=0
+	lab.panel.clock.value=861
+	press(KEY_T)
+	press(KEY_F)
+	for group in expected.size():
+		await process_frame
+		check(f.group==group and not lab.mill.visible and not lab.preview.visible,"Set "+str(group))
+		if f.group!=group:return
+		check(lab.ref_count==expected[group] and lab.sample.is_empty(),"Set triangles / clean state")
+		check(lab.mode==1 and lab.lighting.minutes==861,"Keep display and clock")
+		for i in f.pieces.size():
+			var piece:MeshInstance3D=f.pieces[i]
+			check(is_equal_approx(piece.scale.x,lab.mill.scale.x),"Native scale")
+			var box:=piece.global_transform*piece.mesh.get_aabb()
+			check(absf(box.position.y-f.item(i).pos.y*lab.mill.scale.x)<.0001,"Display height")
+			for j in i:
+				var other:MeshInstance3D=f.pieces[j]
+				check(not box.grow(-.001).intersects(other.global_transform*other.mesh.get_aabb()),"Separate props")
+		if group==1:
+			var cup:MeshInstance3D=f.pieces[3]
+			lab.pick(lab.camera.unproject_position(cup.to_global(cup.mesh.get_aabb().get_center())))
+			check(lab.sample.get("index",-1)==3 and lab.atlas==f.textures[3],"Cup above table")
+			press(KEY_A)
+			check(cup.material_override.get_shader_parameter("highlight") and not f.pieces[0].material_override.get_shader_parameter("highlight"),"Only the matching atlas")
+			press(KEY_I)
+			check(f.solo==3 and lab.sample.is_empty(),"Isolate hit")
+			press(KEY_I)
+			check(f.solo==-1,"Return to set")
+		for i in f.pieces.size():
+			lab.command("prop"+str(i+1))
+			check(f.solo==i and lab.atlas==f.textures[i],"Atlas and solo")
+			for j in f.pieces.size():check(f.pieces[j].visible==(j==i),"Single visible item")
+			var piece:MeshInstance3D=f.pieces[i]
+			var hit:=false
+			for view in 4:
+				press(KEY_1+view)
+				for vertex:Vector3 in f.arrays[i][Mesh.ARRAY_VERTEX]:
+					var pos:=piece.to_global(vertex)
+					if not root.get_visible_rect().has_point(lab.camera.unproject_position(pos)) or lab.camera.is_position_behind(pos):
+						check(false,"Prop clipping "+piece.name)
+						break
+				if not hit:
+					lab.pick(root.get_visible_rect().get_center())
+					if not lab.sample.is_empty():
+						check(lab.sample.piece==piece and lab.sample.triangle<lab.ref_count and lab.sample.density>0.,"Valid prop triangle")
+						hit=true
+						inspected+=1
+			check(hit,"UV hit "+str(f.item(i).title))
+		lab.command("prop0")
+		press(KEY_E)
+	check(inspected==27 and f.group==0,"Every prop / wrap")
+	f.available[1]=false
+	press(KEY_E)
+	check(f.group==2,"Skip missing furniture")
+	f.available[1]=true
+	press(KEY_F)
+	check(f.group==-1 and f.pieces.is_empty() and lab.mill.visible,"Release set")
+	lab.command("item3")
+	press(KEY_F)
+	check(f.group==2,"Recall set")
+	press(KEY_R)
+	check(f.solo==-1 and lab.mode==0 and lab.lighting.minutes==720,"Reset furniture")
+	press(KEY_F)
+	check(lab.building==3 and lab.preview.visible and lab.ref_count==3240,"Restore building")
+	lab.command("item0")
+	print("Furniture checked=",inspected)
+
 func test()->void:
 	lab=load("res://scenes/dev/architecture/ArchitectureLab.tscn").instantiate()
 	root.add_child(lab)
@@ -168,5 +238,6 @@ func test()->void:
 	press(KEY_R)
 	check(lab.part==0 and lab.outdoors and lab.mill.paused and lab.sample.is_empty(),"Restore scene")
 	await catalog_test()
+	await furniture_test()
 	print("ARCHITECTURE TEST errors=",errors," energy=",keys)
 	quit(errors)

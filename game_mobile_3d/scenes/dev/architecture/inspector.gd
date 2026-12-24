@@ -142,7 +142,7 @@ func _draw()->void:
 			for j in range(f.pieces.size()+1):
 				var name_tag:String="Xem cả bộ" if j==0 else f.item(j-1).title
 				button(Rect2(x+14,184+j*34,216,29),name_tag,"prop"+str(j),f.solo==j-1,13)
-			text(x+16,right_height(),note,13,MUTED)
+			text(x+16,right_height(),f.item(f.solo).file.get_file().get_basename() if f.solo>=0 else note,13,MUTED)
 		elif lab.building==0:
 			button(Rect2(x+14,145,216,35),"Quay cánh   P" if lab.mill.paused else "Dừng cánh   P","motion",false,13)
 		elif not note.is_empty():text(x+16,178,note,14,MUTED)
@@ -186,10 +186,14 @@ func detail(x:float)->void:
 	draw_circle(origin+(pixel+Vector2(.5,.5))*(248./128.),4.,INK)
 	draw_circle(origin+(pixel+Vector2(.5,.5))*(248./128.),2.5,GOLD)
 	draw_texture_rect_region(lab.atlas,Rect2(x+18,341,84,84),Rect2((pixel/16.).floor()*16.,Vector2(16.,16.)))
-	text(x+118,361,"Mẫu 16 × 16",14,MUTED)
+	var cell:=String.chr(65+floori(pixel.x/16.))+str(1+floori(pixel.y/16.))
+	text(x+118,361,"Ô "+cell+"   ·   16 × 16",14,MUTED)
 	text(x+118,387,"X %d    Y %d"%[pixel.x,pixel.y],16)
 	text(x+118,414,"%.2f px / block"%s.density,14,GOLD)
-	text(x+18,454,"Tam giác %d    ·    %s"%[s.triangle+1,label],14)
+	if props:
+		var sheet:String=f.ATLAS_LIST[f.item(s.index).atlas][0]
+		text(x+18,452,sheet.get_file(),13,WHITE)
+	else:text(x+18,454,"Tam giác %d    ·    %s"%[s.triangle+1,label],14)
 	var uv_size:Vector2=(uv[0].max(uv[1]).max(uv[2])-uv[0].min(uv[1]).min(uv[2]))*128.
 	text(x+18,477,"Khung UV    %s × %s px"%[snappedf(uv_size.x,.01),snappedf(uv_size.y,.01)],13,MUTED)
 	button(Rect2(x+18,489,248,35),"Tô sáng cùng ô ảnh    A","match",lab.match_tile)

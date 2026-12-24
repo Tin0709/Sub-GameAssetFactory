@@ -308,8 +308,10 @@ func view()->void:
 func command(action:String)->void:
 	match action:
 		"category":switch_category()
+		"stay":return
 		"isolate":
-			if furniture.group>=0 and not sample.is_empty():isolate(sample.index if furniture.solo<0 else -1)
+			if furniture.solo>=0:isolate(-1)
+			elif furniture.group>=0 and not sample.is_empty():isolate(sample.index)
 		"reset":reset()
 		"motion":
 			if building!=0 or furniture.group>=0:return
