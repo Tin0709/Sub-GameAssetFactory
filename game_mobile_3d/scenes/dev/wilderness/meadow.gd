@@ -6,6 +6,8 @@ const BRUSH:=Vector3(5.2,0.,13.2)
 # Native crafting_table spans one GLB unit. Match the standing model, not
 # the 1.8-block collision box. JadeBody is ~1.68 m sole to crown, without hair.
 const BLOCK:=1.68/1.875
+const MILL:=Vector3(-25.,0.,1.)
+var has_mill:=false
 const RIDGE:=Vector3(30.,0.,0.)
 const SITE:=RIDGE+Vector3(5.5,0.,-3.)*BLOCK
 const GATE:=Vector2(SITE.x,SITE.z)+Vector2(11.5,13.5)*BLOCK
@@ -19,6 +21,7 @@ func plot_edge(x:float,z:float)->float:
 func rise(x:float,z:float)->float:
 	var r:=Vector2(x,z).length()
 	var y:float=smoothstep(12.,37.,r)*(.81*sin(x*.174+z*.074)+.72*cos(z*.19)+.52*sin((x+z)*.23)+.6)
+	if has_mill:y*=smoothstep(7.,12.,Vector2(x-MILL.x,z-MILL.z).length())
 	# Share a level root plane across the stepped leaf clusters by the bend.
 	y*=smoothstep(3.7,6.2,Vector2(x-BRUSH.x,z-BRUSH.z).length())
 	if summer_house and r<65.:
@@ -40,6 +43,9 @@ func rise(x:float,z:float)->float:
 
 func track(x:float,z:float)->float:
 	var old:=absf(x-(10.7-.83*z+2.26*sin(z*.29)))*.81+maxf(0.,-z)
+	if has_mill:
+		var lane:=absf(z-(4.+14.*smoothstep(-20.,-6.,x)))*.8+maxf(0.,maxf(-32.-x,x+5.))
+		old=minf(old,lane)
 	if not summer_house:return old
 	# Match pasture.gdshader. Bend into the opening in the front fence.
 	var branch:=absf(z-lerpf(6.,BEND.y+7.,smoothstep(8.,29.,x))-1.2*sin((x-8.)*TAU/(BEND.x-8.)))+maxf(0.,8.-x)
@@ -47,6 +53,9 @@ func track(x:float,z:float)->float:
 	return minf(old,branch)
 
 func vacant(p:Vector2,_clearance:float)->bool:
+	if has_mill:
+		var mill:=(p-Vector2(MILL.x,MILL.z))/BLOCK
+		if absf(mill.x)<2.15 and absf(mill.y)<2.1:return false
 	if summer_house and plot_edge(p.x,p.y)<.12:return false
 	if p.length_squared()>75.*75.:return false
 	if absf(p.x)<6.03 and absf(p.y)<4.3:return false
@@ -135,6 +144,7 @@ func land()->void:
 	var soil:=ShaderMaterial.new()
 	soil.shader=SOIL
 	soil.set_shader_parameter("summer_house",summer_house)
+	soil.set_shader_parameter("has_mill",has_mill)
 	soil.set_shader_parameter("bend",BEND)
 	terrain.material_override=soil
 	terrain.name="Meadow"
@@ -186,6 +196,7 @@ func forest()->void:
 			if r<55. and z>0. and x<0.:continue
 			var s:=rng.randf_range(.52,1.35)
 			var b:=Basis(UP,a).scaled(Vector3(s*rng.randf_range(.7,1.),s,s))
+			if has_mill and Vector2(x-MILL.x,z-MILL.z).length()<12.:continue
 			if summer_house and x> -7. and x<59. and z> -23. and z<56.:continue
 			poses.append(Transform3D(b,Vector3(x,y-.25 if detail else y-1.34,z)))
 			if r<63.:hit(x,y-.39,z,.54*s,6.*s,.54*s)
