@@ -405,7 +405,9 @@ func command(action:String)->void:
 		visit_command(action)
 		return
 	match action:
-		"home":enter_home()
+		"home":
+			enter_home()
+			return
 		"category":switch_category()
 		"stay":return
 		"jade":

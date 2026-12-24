@@ -9,11 +9,11 @@ const STOPS:=["Hiên nhà","Phòng khách","Bếp và bàn ăn","Phòng ngủ l�
 # Foot position and heading for the guided stops. Free movement is always available.
 const SPOTS:=[
 	[Vector3(0,.05,11.6),0.],
-	[Vector3(-3.17,.34,.51),2.59],
+	[Vector3(-1.08,.34,1.53),1.86],
 	[Vector3(1.13,.34,.76),-2.02],
-	[Vector3(-3.02,.34,-1.55),.58],
-	[Vector3(0,.34,-1.46),.0],
-	[Vector3(4.5,.34,-1.47),-.12]]
+	[Vector3(-3.28,.34,-2.27),.12],
+	[Vector3(0,.34,-2.24),.0],
+	[Vector3(4.5,.34,-2.21),-.12]]
 var house:=Builder.new()
 var presentation:=Presentation.new()
 var player:Hero
@@ -56,7 +56,7 @@ func prepare(lab)->bool:
 			models[key].hide()
 	add_child(house.construct(lab.mill.surface.get_shader_parameter("atlas")))
 	furnish()
-	for p in house.lamps:light(p+Vector3(0,0,5.6),1.4,3.55)
+	for p in house.lamps:light(p,1.4,3.55)
 	for point in [Vector2(3.24,2.38),Vector2(-4.,2.72),Vector2(0,-2.85),Vector2(-4.25,-2.76),Vector2(4.52,-2.84)]:
 		light(Vector3(point.x,2.49,point.y),1.8,4.95)
 	light(Vector3(-5.97,1.36,-4.81),.88,2.52)
@@ -86,6 +86,8 @@ func light(at:Vector3,energy:float,radius:float)->void:
 
 func update_lights()->void:
 	minutes=daylight.minutes
+	house.mat.set_shader_parameter("lamps_on",lamps_on)
+	for key in ["H6","H15"]:models[key].material_override.set_shader_parameter("lit_shade",lamps_on)
 	var day:=smoothstep(345.,500.,minutes)*(1.-smoothstep(948.,1130.,minutes))
 	for i in house.lights.size():
 		house.lights[i].visible=lamps_on
@@ -163,7 +165,7 @@ func furnish()->void:
 	place("H10",6.47,-1.84,-1.)
 	place("H14",2.84,-1.16,2.)
 
-func spawn()->bool:
+func spawn(index:=0)->bool:
 	if not player:
 		if not Appearance.source_available("Jade"):
 			error="Thiếu mẫu Jade"
@@ -188,15 +190,18 @@ func spawn()->bool:
 	player.process_mode=Node.PROCESS_MODE_INHERIT
 	player.show()
 	walking=true
+	daylight.env.fog_enabled=true
 	plan=false
 	house.roof.show()
 	view.projection=Camera3D.PROJECTION_PERSPECTIVE
 	first_person=false
-	go(0)
+	go(index)
 	return true
 
 func go(index:int)->void:
-	if not walking and not spawn():return
+	if not walking:
+		spawn(index)
+		return
 	stop=index
 	var p:Vector3=SPOTS[index][0]
 	yaw=SPOTS[index][1]
@@ -208,6 +213,7 @@ func go(index:int)->void:
 
 func overview(open:bool)->void:
 	walking=false
+	daylight.env.fog_enabled=false
 	if player:
 		player.process_mode=Node.PROCESS_MODE_DISABLED
 		player.hide()
@@ -216,12 +222,13 @@ func overview(open:bool)->void:
 	view.projection=Camera3D.PROJECTION_ORTHOGONAL
 	yaw=0. if open else -.51
 	pitch=1.39 if open else .392
-	zoom=16.3 if open else 16.4
+	zoom=16.3 if open else 17.3
 	orbit()
 
 func orbit()->void:
 	var center:=Vector3(0,1.1 if plan else 2.73,1.14)
 	var basis:=Basis(Vector3.UP,yaw)*Basis(Vector3.RIGHT,-pitch)
+	if not plan:center-=basis.x*zoom*.075
 	view.size=zoom*maxf(1.,1.57/get_viewport().get_visible_rect().size.aspect())
 	view.global_transform=Transform3D(basis,center+basis.z*30.)
 
@@ -233,7 +240,7 @@ func follow(p:Vector3,dt:float)->void:
 	probe.motion=arm
 	var limit:=get_world_3d().direct_space_state.cast_motion(probe)[0]*arm.length()
 	distance=minf(limit,lerpf(distance,limit,1.-exp(-8.*dt))) if dt>0. else limit
-	var close:=first_person or distance<.88
+	var close:=first_person or distance<(1.52 if jade.visible else 1.68)
 	jade.visible=not close
 	view.fov=69. if close else 58.
 	view.global_transform=Transform3D(basis,target+(Vector3.UP*.08 if close else arm.normalized()*distance))
@@ -244,7 +251,7 @@ func rotate_by(delta:Vector2)->void:
 	if not walking:orbit()
 
 func scroll(up:bool)->void:
-	zoom=clampf(zoom*(.89 if up else 1./.89),1.42 if walking else 3.,8. if walking else 31.)
+	zoom=clampf(zoom*(.89 if up else 1./.89),1.8 if walking else 3.,8. if walking else 31.)
 	if not walking:orbit()
 
 func _process(dt:float)->void:
