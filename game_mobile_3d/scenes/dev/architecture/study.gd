@@ -239,6 +239,9 @@ func frame_reference()->void:
 			if part==0:yaw=-.27
 			furniture_bounds=furniture.arrange(furniture.solo,mill.global_position,yaw)
 		pitch=[.52 if furniture.solo>=0 else .65,0.,0.,PI*.5][part]
+		if furniture.group==furniture.HEARTH and furniture.solo<0 and part==0:
+			yaw=0.
+			pitch=.76
 		var basis:=Basis(Vector3.UP,yaw)*Basis(Vector3.RIGHT,-pitch)
 		var origin:=furniture_bounds.get_center()
 		var projected_box:=AABB()
@@ -247,7 +250,7 @@ func frame_reference()->void:
 			if piece.visible:
 				for vertex:Vector3 in furniture.arrays[i][Mesh.ARRAY_VERTEX]:
 					projected_box=projected_box.expand((piece.to_global(vertex)-origin)*basis)
-		camera_distance=10.
+		camera_distance=16. if furniture.group==furniture.HEARTH and furniture.solo<0 else 10.
 		focus=origin+basis*projected_box.get_center()
 		size=maxf(.45,maxf(projected_box.size.y*1.47,projected_box.size.x*1.12))
 		zoom_limit=maxf(9.,size*1.75)
@@ -318,7 +321,7 @@ func command(action:String)->void:
 		"category":switch_category()
 		"stay":return
 		"compare":
-			var index:=maxi(0,furniture.solo)
+			var index:int=furniture.solo if furniture.solo>=0 else (5 if furniture.group==furniture.HEARTH else 0)
 			if furniture.can_pair(index):isolate(index,furniture.pair_row.is_empty())
 			return
 		"isolate":
@@ -341,7 +344,7 @@ func command(action:String)->void:
 		"material":mode=(mode+1)%4
 		"light":lighting.next_phase()
 		_:
-			var index:=action.right(1).to_int()
+			var index:=action.to_int()
 			if action.begins_with("set"):
 				show_set(index)
 				return
@@ -361,6 +364,7 @@ func _unhandled_input(event:InputEvent)->void:
 		match event.keycode:
 			KEY_F:command("category")
 			KEY_7:show_set(furniture.ORIGINAL)
+			KEY_8:show_set(furniture.HEARTH)
 			KEY_C:command("compare")
 			KEY_I:command("isolate")
 			KEY_1,KEY_2,KEY_3,KEY_4:select(event.keycode-KEY_1)

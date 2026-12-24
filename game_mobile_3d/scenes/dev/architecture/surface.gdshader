@@ -4,6 +4,7 @@ uniform sampler2D atlas : source_color, filter_nearest, repeat_enable;
 uniform int mode=0;
 uniform bool highlight=false;
 uniform bool indexed_reference=false;
+uniform bool lit_shade=false;
 uniform vec2 tile_index;
 varying flat vec4 limits;
 varying float facing;
@@ -29,6 +30,9 @@ void fragment(){
 	}
 	ALBEDO=mode==1?vec3(0.):color*contact*mix(.65,.97,max(0.,facing));
 	EMISSION=mode==1?color:vec3(0.);
+	if(lit_shade && mode==0 && coord.x>=80./128. && coord.x<90./128. && coord.y>=37./128. && coord.y<54./128.){
+		EMISSION=color*.72;
+	}
 	if(highlight){
 		bool match_tile=floor(fract(coord)*8.)==tile_index;
 		if(match_tile){

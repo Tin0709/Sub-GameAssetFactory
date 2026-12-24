@@ -18,14 +18,14 @@ static func path()->String:
 static func valid()->bool:
 	return OS.has_feature("editor") and FileAccess.file_exists(path()) and FileAccess.get_sha256(path())==SHA
 
-static func read()->Array[Mesh]:
+static func read(file:String,items:Array)->Array[Mesh]:
 	var doc:=GLTFDocument.new()
 	var state:=GLTFState.new()
-	if doc.append_from_file(path(),state)!=OK:return []
+	if doc.append_from_file(file,state)!=OK:return []
 	var root:=doc.generate_scene(state)
 	if not root:return []
 	var models:Array[Mesh]=[]
-	for row:Dictionary in SET.items:
+	for row:Dictionary in items:
 		var node:=root.find_child(row.file,true,false) as MeshInstance3D
 		if not node or not node.mesh:break
 		models.append(node.mesh)

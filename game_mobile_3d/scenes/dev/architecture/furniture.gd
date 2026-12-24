@@ -3,6 +3,7 @@ extends RefCounted
 ## not source level transforms. Keep only the active set in memory.
 const Mill=preload("res://scenes/dev/wilderness/windmill.gd")
 const Meadow=preload("res://scenes/dev/architecture/meadow.gd")
+const Hearth=preload("res://scenes/dev/architecture/hearth.gd")
 const ATLAS_LIST:=[
 	["Generic/Props/Bed/T_BedsAtlas_D.png","69d75252f1a2dd5fbb68be967f92a7591218e64cceba3ccd6b2526349b339b93"],
 	["Generic/Props/Table/T_FurnitureAtlas_D.png","988ca6ee936d25324da6ddac45f8d5bc679af01654841592d4ac9c17b7b2cc9f"],
@@ -82,8 +83,10 @@ const SETS:=[
 			"sha":"6d3fa2b81f6fd79aa705089e811285af3236fc7e2fa685fedb3a1443384041c0"},
 	]},
 	Meadow.SET,
+	Hearth.SET,
 ]
 const ORIGINAL:=6
+const HEARTH:=7
 var pair_row:Dictionary={}
 var source:=Mill.private_source()
 var available:Array[bool]=[]
@@ -104,6 +107,7 @@ func verified(file:String,sha:String)->bool:
 
 func valid(index:int)->bool:
 	if index==ORIGINAL:return Meadow.valid()
+	if index==HEARTH:return Hearth.valid()
 	for item:Dictionary in SETS[index].items:
 		var tex:Array=ATLAS_LIST[item.atlas]
 		if not verified(item.file,item.sha) or not verified(tex[0],tex[1]):return false
@@ -129,12 +133,21 @@ func usable(mesh:Mesh)->bool:
 	var mat:=mesh.surface_get_material(0) as BaseMaterial3D
 	return mat!=null and mat.albedo_texture!=null and mat.albedo_texture.get_size()==Vector2(128,128)
 
+func collection_name()->String:
+	return "Hearth" if group==HEARTH else "Meadow"
+
+func peer(index:int)->Vector2i:
+	if group==HEARTH:return Hearth.PAIRS.get(index,Vector2i(-1,-1))
+	if group==ORIGINAL and index>=0 and index<Meadow.PAIRS.size():return Meadow.PAIRS[index]
+	return Vector2i(-1,-1)
+
 func can_pair(index:int)->bool:
-	return group==ORIGINAL and index>=0 and index<Meadow.PAIRS.size() and available[Meadow.PAIRS[index].x]
+	var ref:=peer(index)
+	return ref.x>=0 and available[ref.x]
 
 func pair(index:int,mill:Mill,parent:Node3D,shader:Shader)->bool:
 	if not can_pair(index):return false
-	var ref:Vector2i=Meadow.PAIRS[index]
+	var ref:=peer(index)
 	if not valid(ref.x):
 		available[ref.x]=false
 		return false
@@ -159,8 +172,8 @@ func open(index:int,mill:Mill,parent:Node3D,shader:Shader)->bool:
 		available[index]=false
 		return false
 	var models:Array[Mesh]=[]
-	if index==ORIGINAL:
-		models=Meadow.read()
+	if index==ORIGINAL or index==HEARTH:
+		models=Meadow.read(Hearth.path() if index==HEARTH else Meadow.path(),SETS[index].items)
 	else:
 		for row:Dictionary in SETS[index].items:
 			models.append(mill.read_mesh(path(row.file)))
@@ -184,6 +197,7 @@ func attach(models:Array[Mesh],mill:Mill,parent:Node3D,shader:Shader)->void:
 		var texture:Texture2D=mesh.surface_get_material(0).albedo_texture
 		mat.set_shader_parameter("atlas",texture)
 		mat.set_shader_parameter("indexed_reference",true)
+		if group==HEARTH and pieces.size() in [6,15]:mat.set_shader_parameter("lit_shade",true)
 		piece.material_override=mat
 		parent.add_child(piece)
 		pieces.append(piece)
@@ -211,7 +225,8 @@ func arrange(index:int,anchor:Vector3,yaw:=0.)->AABB:
 		var box:=piece.mesh.get_aabb()
 		var base:=box.get_center()
 		base.y=box.position.y
-		piece.rotation.y=PI*.5*row.turn if solo<0 or (reference and solo==4) else 0.
+		piece.rotation.y=PI*.5*row.turn if solo<0 or (reference and peer(solo).x==5) else 0.
+		if solo<0 and group==HEARTH:piece.rotation.y=.28
 		piece.position=anchor-piece.basis*base
 		if solo<0:piece.position+=Vector3(row.pos)*piece.scale
 		if not pair_row.is_empty():
