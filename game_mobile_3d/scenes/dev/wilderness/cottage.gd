@@ -58,6 +58,12 @@ func build()->Node3D:
 				lamp(-.51,3.51)
 			1:
 				entrance()
+				for side in [-1.,1.]:
+					var x:float=side*2.47
+					box(x,2.85,.19,.61,.76,.19,POST)
+					box(x,2.94,.297,.48,.57,.044,"342c2b")
+					box(x,2.94,.32,.059,.57,.064,OAK)
+					box(x,2.79,.24,.78,.102,.41,END)
 			2:
 				window(-2.54,1.59,true)
 				window(2.63,1.18,false)
@@ -224,7 +230,22 @@ func entrance()->void:
 		var z:=1.916+j*.36
 		box(0,0,z,2.46,y-.09,.36,pick(STONE))
 		box(0,y-.099,z,2.52,.099,.363,"c4b7a0",.019)
-		hit(0,0,z,2.48,y,.36)
+	# Continuous contact under the individual treads keeps the stride smooth.
+	var ramp:=CollisionShape3D.new()
+	ramp.shape=BoxShape3D.new()
+	ramp.shape.size=Vector3(Vector2(3.6,1.67).length(),.17,2.46)
+	ramp.rotation.z=-atan2(1.67,3.6)
+	ramp.position=Vector3(9.036,.765,0.)
+	world.get_node("Solids").add_child(ramp)
+	for side in [-1.,1.]:
+		var dx:float=1.186*side
+		for j in [0,4,9]:
+			var y:=1.67-.167*j
+			box(dx,y-.072,1.916+j*.36,.128,1.034,.13,POST)
+			box(dx,y+.93,1.916+j*.36,.16,.06,.16,OAK)
+			hit(dx,y-.161,1.916+j*.36,.12,1.12,.133)
+		rod(Vector3(dx,2.55,1.42),Vector3(dx,1.025,5.21),.131,Color(END))
+		rod(Vector3(dx,2.116,1.73),Vector3(dx,.606,5.21),.073,Color(FIR))
 	lamp(-.994,3.48)
 	crate(2.13,.69,.94)
 	barrel(-2.49,.68)
@@ -279,10 +300,10 @@ func yard()->void:
 	for s in [-1.,1.]:
 		for i in 5:
 			var x:float=s*11.4
-			var z:float=-10.4+i*3.5
+			var z:float=-10.4+i*3.5-(1.8 if s>0 else 0.)
 			box(x,-.12,z,.206,1.38,.22,FIR)
 			box(x,1.23,z,.226,.07,.245,OAK)
 			if i==4 or (s>0 and i==3):continue
 			for y in [.45,.91]:box(x,y,z+1.75,.114,.147,3.52,END)
 			hit(x,0,z+1.75,.23,1.26,3.5)
-		hit(s*11.4,0,3.6,.26,1.37,.25)
+		hit(s*11.4,0,1.8 if s>0 else 3.6,.26,1.37,.25)
