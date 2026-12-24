@@ -6,11 +6,22 @@ const Appearance=preload("res://scripts/mechanic_lab_player_skin.gd")
 const Hero=preload("res://scenes/dev/greyford_v2/jade_actor.gd")
 const Cover=preload("res://scenes/dev/wilderness/grass.gd")
 const Presentation=preload("res://scripts/world_map_presentation.gd")
+const Catalog=preload("res://scenes/dev/building/building_lab.gd")
+const Building=preload("res://scenes/dev/building/building_lab_clinic.gd")
+const Doors=preload("res://scenes/dev/building/building_lab_doors.gd")
+var red:Building
+var doors:=Doors.new()
+var roots_path:=""
 const VIEWS=[
 	[Vector3(-8.7,.1,11.6),-.514,-.046,6.04],
 	[Vector3(-4.,.1,8.),-.29,-.073,5.32],
 	[Vector3(13.65,.1,4.1),1.22,-.064,5.62],
-	[Vector3(4.1,.1,-10.8),2.86,-.054,5.63]]
+	[Vector3(4.1,.1,-10.8),2.86,-.054,5.63],
+	# Matched marks, 22 m from each ridge centre. No auto-fit.
+	[Vector3(0.,.1,22.),0.,-.155,7.5],
+	[Vector3(30.,.1,22.),0.,-.155,7.5],
+	[Pasture.SITE+Vector3(1.5,.18,6.5),0.,-.1,4.2],
+	[Vector3(14.5,.1,39.),0.,-.073,10.]]
 var presentation:=Presentation.new()
 var cottage:=Cottage.new()
 var town:=Pasture.new()
@@ -37,6 +48,7 @@ func _ready()->void:
 	add_child(presentation)
 	presentation.begin(self)
 	light()
+	load_summer_house()
 	add_child(town.build_meadow())
 	$Hollow/Ground.reparent(self)
 	add_child(cottage.build())
@@ -70,13 +82,41 @@ func _ready()->void:
 	cover.town=town
 	add_child(cover)
 	if not cover.grow(player,[]):push_warning("Check private ForestA1 bundle in MD2_RESEARCH_ROOT")
+	elif red:cover.plant_yard(roots_path,red.position)
 	var sphere:=SphereShape3D.new()
 	sphere.radius=.22
 	probe.shape=sphere
+	probe.collision_mask=1
+	player.collision_mask=1
 	probe.exclude=[player.get_rid()]
 	info()
 	reset_view(0)
 	print("WILDERNESS_READY Jade=",jade.meshes.size()," cover=",cover.live.size()," terrain=",town.groves.size())
+
+func load_summer_house()->void:
+	for entry in Catalog.BUILDINGS:
+		if entry.id!="red_summer_house":continue
+		var model:=Building.new()
+		var result:=model.load_model(entry.file,[],false,3.42,[],2.78,[],entry.vertex_tints,PackedStringArray(),entry.private_md2)
+		if result!=OK:
+			model.free()
+			push_warning("Red Summer House: "+error_string(result))
+			return
+		red=model
+		red.name="RedSummerHouse"
+		red.position=Pasture.SITE
+		add_child(red)
+		add_child(doors)
+		doors.index_clinic(red)
+		town.summer_house=true
+		roots_path=Building.model_path(entry.file,entry.private_md2).get_base_dir().path_join(entry.grass_roots)
+		return
+
+func toggle_doors()->void:
+	if not red:return
+	for door in doors.assemblies.values():
+		if door.global_position.distance_to(player.global_position)<Doors.USE_REACH:
+			doors.use_pointed(player,{"object":door})
 
 func missing()->void:
 	push_error("Missing local Jade / player data")
@@ -90,7 +130,9 @@ func missing()->void:
 
 func info()->void:
 	var help:=Label.new()
-	help.text="WILDERNESS    /    WASD  Di chuyển     Shift  Đi chậm     Space  Nhảy     Chuột phải  Xoay     Cuộn  Zoom     1–4  Đổi góc     F  Ẩn Jade     H  Ẩn phím"
+	help.text="WASD  Di chuyển     Shift  Đi chậm     Space  Nhảy     Chuột phải  Xoay     Cuộn  Zoom     F  Ẩn Jade     H  Ẩn phím\n"
+	help.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+	help.text+="1–4  Nhà gỗ     5 / 6  Cùng khoảng cách     7  Cửa nhà đỏ     8  Cả hai nhà     E  Mở / đóng cửa nhà đỏ" if red else "1–4  Nhà gỗ     Thiếu dữ liệu Red Summer House trong MD2 Research"
 	help.add_theme_font_size_override("font_size",14)
 	var pad:=StyleBoxFlat.new()
 	pad.bg_color=Color("16211bc9")
@@ -182,13 +224,16 @@ func breeze(dt:float)->void:
 		m.transparency=1.-smoothstep(0.,.135,t)*(1.-smoothstep(.36,1.,t))
 
 func reset_view(index:int)->void:
+	if index>=4 and not red:
+		$HUD.show()
+		return
 	var v:Array=VIEWS[index]
 	yaw=v[1]
 	pitch=v[2]
 	zoom=v[3]
 	distance=zoom
 	var p:Vector3=v[0]
-	p.y+=town.rise(p.x,p.z)
+	if index!=6:p.y+=town.rise(p.x,p.z)
 	player._reset_map_actor_at(p,yaw+PI)
 	floor_height=p.y-.1
 
@@ -204,7 +249,8 @@ func _unhandled_input(e:InputEvent)->void:
 		if e.button_index==MOUSE_BUTTON_WHEEL_UP:zoom=maxf(1.65,zoom*.895)
 		if e.button_index==MOUSE_BUTTON_WHEEL_DOWN:zoom=minf(12.,zoom/.895)
 	elif e is InputEventKey and e.pressed and not e.echo:
-		if e.keycode>=KEY_1 and e.keycode<=KEY_4:reset_view(e.keycode-KEY_1)
+		if e.keycode>=KEY_1 and e.keycode<=KEY_8:reset_view(e.keycode-KEY_1)
+		if e.keycode==KEY_E:toggle_doors()
 		if e.keycode==KEY_R:
 			still=false
 			reset_view(0)
