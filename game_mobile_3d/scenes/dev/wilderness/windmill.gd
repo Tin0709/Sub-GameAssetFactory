@@ -10,7 +10,7 @@ const FILES := {
 	"SM_New_Windmill_Top.glb":"d3012b98e6f34b34434a147ccf8effc674a2cbfa8e0e83c56180cd536dead224",
 	"SM_New_Windmill_Fan.glb":"5232d3f788d3c9845cd518e8db589e90a8c45b2ce151b407df7fe3782c751d5f",
 }
-const PHOTO_ANGLE := .29
+const PHOTO_ANGLE := .33
 const HAY := "Props/Vegetables/SM_PlainsA1_HayBale.glb"
 const FARM := "Props/Vegetables/T_PlainsA1_FarmVeggies.png"
 const Yard=preload("res://scenes/dev/wilderness/mill_yard.gd")

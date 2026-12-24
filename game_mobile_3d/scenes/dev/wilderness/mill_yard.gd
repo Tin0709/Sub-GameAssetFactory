@@ -11,14 +11,24 @@ func build(hay:Mesh)->Node3D:
 	stone.shader=preload("res://scenes/dev/wilderness/hearth.gdshader")
 	mat=stone
 	batch("Bank")
-	var heights:=[1.,2.,3.,4.,4.,5.,5.,4.,4.,3.,2.,1.]
+	var heights:=[.5,1.,2.,2.,3.,3.,3.,3.,2.,1.,1.,.5]
 	for i in heights.size():
 		var x:=i-6.5
 		var h:float=heights[i]
 		var z:float=-5.+[.5,0.,-.5,0.][i%4]
-		box(x,-1.,z,1.,h+.94,2.,"536884" if i%3 else "556581")
-		box(x,h-.06,z,1.,.13,2.,"74834a")
-		hit(x,-1.,z,1.,h+1.07,2.)
+		for row in 3:
+			var level:=h
+			if row==1:level+=minf(2.,h)
+			if row==2:level=minf(2.,h)
+			var depth:=2. if row==0 else 1.5
+			var mid:=z if row==0 else z-1.75-1.5*(row-1)
+			box(x,-.1,mid,1.,level+.03,depth,"465970" if (i+row)%3 else "46556d")
+			box(x,level-.07,mid,1.,.13,depth,"688444")
+			hit(x,-.1,mid,1.,level+.16,depth)
+			for j in 3:
+				var w:=.075+.012*j
+				var tuft:=.12+.06*((i+j*2+row)%4)
+				box(x-.28+.23*j,level+.06,mid+.24*sin(i+j*4.),w,tuft,w,"92ad4b" if j==1 else "6d953b")
 	batch("GrainBins")
 	for c in [Vector2(-2.49,1.69),Vector2(-3.2,1.72),Vector2(-2.91,2.44)]:
 		box(c.x,-.04,c.y,.61,.72,.61,"b57a35")

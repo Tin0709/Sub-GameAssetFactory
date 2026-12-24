@@ -46,6 +46,33 @@ func run()->void:
 	check(p.position.distance_to(bush_start)>5. and p.is_on_floor(),"Walk through the foliage")
 	check(lab.camera.projection==Camera3D.PROJECTION_PERSPECTIVE,"Return to third person")
 	print("BUSH PASS ",bush_start," -> ",p.position)
+	check(lab.mill!=null,"Local PlainsA1 windmill")
+	if lab.mill:
+		var mill=lab.mill
+		lab.reset_view(11)
+		await wait_frames(16)
+		check(lab.mill_view and lab.camera.projection==Camera3D.PROJECTION_ORTHOGONAL,"Mill photo orbit")
+		check(mill.paused and is_equal_approx(mill.fan.rotation.z,mill.PHOTO_ANGLE),"Stable reference angle")
+		check(mill.parts.size()==3 and mill.surface.get_shader_parameter("atlas").get_size()==Vector2(128,128),"Three pieces and Plains building atlas")
+		var tower:AABB=mill.get_node("Top").global_transform*mill.get_node("Top").get_aabb()
+		check(absf(tower.end.y-8.5*lab.Pasture.BLOCK)<.001,"Mill ridge height")
+		var ray:=PhysicsRayQueryParameters3D.create(mill.to_global(Vector3(-1.8,1.,3.)),mill.to_global(Vector3(-1.8,1.,0.)))
+		check(not lab.get_world_3d().direct_space_state.intersect_ray(ray).is_empty(),"Solid windmill post")
+		var event:=InputEventKey.new()
+		event.pressed=true
+		event.keycode=KEY_T
+		for j in [1,2,0]:
+			lab._unhandled_input(event)
+			check(mill.mode==j and mill.surface.get_shader_parameter("raw")== (j==1),"Texture inspection")
+			for part in mill.parts:check(part.material_override==(mill.clay if j==2 else mill.surface),"Material on "+part.name)
+		event.keycode=KEY_P
+		lab._unhandled_input(event)
+		await wait_frames(18)
+		check(not mill.paused and mill.fan.rotation.z<mill.PHOTO_ANGLE,"Rotor turning")
+		lab.reset_view(12)
+		await wait_frames(14)
+		check(lab.camera.projection==Camera3D.PROJECTION_PERSPECTIVE and lab.distance>5.,"Mill yard")
+		print("MILL PASS ridge=",tower.end.y," arm=",lab.distance)
 	check(lab.red!=null and lab.doors.assemblies.size()==4,"Red Summer House")
 	var table:=lab.red.find_child("*crafting_table*",true,false) as MeshInstance3D
 	var block:Vector3=(table.global_transform*table.get_aabb()).size

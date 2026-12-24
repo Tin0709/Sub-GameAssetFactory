@@ -44,7 +44,7 @@ void fragment(){
 		float yard=0.;
 		if(has_mill){
 			vec2 local=(q-mill.xy)/mill.z;
-			edge=min(edge,max(abs(local.x)-3.6,abs(local.y-2.95)-1.7)*mill.z);
+			edge=min(edge,max(abs(local.x)-3.6,abs(local.y-2.75)-1.9)*mill.z);
 			yard=1.-smoothstep(4.5,10.,length(local-vec2(0.,3.)));
 		}
 		float dirt=1.-smoothstep(-.14,.19,edge+.48*(b-.5)+.25*(a-.5));
