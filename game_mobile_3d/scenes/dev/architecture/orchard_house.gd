@@ -10,6 +10,10 @@ const OIL:=["b0794c","b97f4e","ae7547","b47b50","aa7248"]
 var roof:Node3D
 var glass:=StandardMaterial3D.new()
 var lights:Array[OmniLight3D]=[]
+var profile:=0
+
+func dim(original:float,chunky:float,plus:float)->float:
+	return original if profile==0 else chunky if profile==1 else plus
 
 # One transient 16-cells/metre occupancy field for the static joinery.
 # Z slices hold XY rectangles. Only straight boards occlude, so diagonal
@@ -30,7 +34,7 @@ func block(p:Vector3,s:Vector3,col:Color,rot:=Basis.IDENTITY,edge:=0.)->void:
 			var rect:=Rect2i(lo.x,lo.y,hi.x-lo.x,hi.y-lo.y)
 			for z in range(lo.z,hi.z):slices[z].fill_rect(rect,Color.WHITE)
 	# The exposed lip on lintels and ceiling beams faces down.
-	if edge>0. and p.y>1.8 and p.y<3.5 and s.y<.25 and maxf(s.x,s.z)>.7:
+	if edge>0. and p.y>1.8 and p.y<3.5 and s.y<dim(.25,.34,.38) and maxf(s.x,s.z)>.7:
 		rot=rot*Basis(Vector3.RIGHT,PI)
 	super.block(p,s,col,rot,edge)
 
@@ -44,7 +48,8 @@ func pt(p:Vector3,n:Vector3,c:Color)->void:
 	c.a=clampf(_size[_size.min_axis_index()]*6.,.14,1.) if bevel else 0.
 	super.pt(p,n,c)
 
-func construct(atlas:Texture2D)->Node3D:
+func construct(atlas:Texture2D,version:=0)->Node3D:
+	profile=version
 	assign_tiles()
 	for hue in OIL+[SAGE,BEAM,"d8ae75","95653e","3b5848"]:tile_map[hue]=TIMBER
 	for hue in PAINT+[IVORY]:tile_map[hue]=PLASTER
@@ -58,6 +63,7 @@ func construct(atlas:Texture2D)->Node3D:
 	var finish_mat:=ShaderMaterial.new()
 	finish_mat.shader=preload("res://scenes/dev/architecture/orchard.gdshader")
 	finish_mat.set_shader_parameter("atlas",atlas)
+	finish_mat.set_shader_parameter("grain_size",dim(1.,1.,1.22))
 	for z in GRID.z:slices.append(Image.create_empty(GRID.x,GRID.y,false,Image.FORMAT_R8))
 	mat=finish_mat
 	glass.transparency=BaseMaterial3D.TRANSPARENCY_ALPHA
@@ -128,7 +134,7 @@ func siding(a:float,b:float,lo:float,hi:float,inside:bool)->void:
 	for y in [.31,1.008,3.19]:
 		if y<lo or y+.08>hi:continue
 		for s in [-1.,1.]:
-			box(x,y,.143*s,w,.085,.058,BEAM,.011)
+			box(x,y,.143*s,w,dim(.085,.135,.16),dim(.058,.084,.1),BEAM,dim(.011,.015,.018))
 
 func wall_run(half:float,spans:Array,inside:=false)->void:
 	var start:=-half
@@ -142,8 +148,13 @@ func wall_run(half:float,spans:Array,inside:=false)->void:
 		if not door:siding(x-w/2.,x+w/2.,DECK,bottom,inside)
 		siding(x-w/2.,x+w/2.,top,3.48,inside)
 		start=x+w/2.
-		for s in [-1.,1.]:box(x+s*w*.5,bottom,0,.115,top-bottom,.355,BEAM,.018)
-		box(x,top-.034,0,w+.33,.16,.38,POST,.022)
+		# Fixed inner reveal and underside of lintel across all three studies.
+		var jamb:=dim(.115,.21,.265) if door else dim(.115,.162,.195)
+		var depth:=dim(.355,.415,.457)
+		var lintel:=dim(.16,.255,.305) if door else dim(.16,.205,.24)
+		for s in [-1.,1.]:
+			box(x+s*(w+jamb-.115)*.5,bottom,0,jamb,top-bottom,depth,BEAM,dim(.018,.024,.029))
+		box(x,top-.034,0,w+.33+2.*(jamb-.115),lintel,depth+.025,POST,dim(.022,.028,.034))
 		if not door:casement(x,w,bottom,top)
 	if start<half:siding(start,half,DECK,3.48,inside)
 	if inside:return
@@ -169,14 +180,15 @@ func casement(x:float,w:float,bottom:float,top:float)->void:
 	pane.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	pane.transform=frame*Transform3D(Basis.IDENTITY,Vector3(x,(bottom+top)*.5,0))
 	group.add_child(pane)
-	box(x,bottom-.075,0,w+.34,.14,.54,"d8ae75",.018)
+	var sill:=dim(.14,.18,.205)
+	box(x,bottom+.065-sill,0,w+dim(.34,.45,.51),sill,.54,"d8ae75",.018)
 	for side in [-1.,1.]:
-		var sx:float=x+side*(w*.5+.305)
+		var sx:float=x+side*(w*.5+dim(.305,.34,.375))
 		box(sx,bottom,.19,.425,1.46,.081,"3b5848",.009)
 		for j in 3:box(sx+(j-1)*.135,bottom+.02,.248,.127,1.41,.055,SAGE,.01)
 		for y in [1.56,2.54]:box(sx,y,.294,.415,.079,.039,IRON,.007)
-	for dx in [-.25,0.,.25]:box(x+w*dx,bottom,0,.058 if dx else .081,1.51,.084,IVORY,.008)
-	for y in [1.81,2.33]:box(x,y,0,w,.057,.093,IVORY,.008)
+	for dx in [-.25,0.,.25]:box(x+w*dx,bottom,0,dim(.058,.084,.103) if dx else dim(.081,.109,.133),1.51,dim(.084,.115,.146),IVORY,.008)
+	for y in [1.81,2.33]:box(x,y,0,w,dim(.057,.08,.1),dim(.093,.126,.155),IVORY,.008)
 	if frame.origin.z< -5.:
 		box(x,2.908,-.237,w+.65,.054,.061,FIR,.011)
 		for s in [-1.,1.]:
@@ -204,12 +216,13 @@ func veranda()->void:
 	for s in [-1.,1.]:
 		for k in [1.56,3.12]:
 			var x:float=s*k
-			box(x,.3,7.46,.203,2.69,.21,BEAM,.026)
-			hit(x,.30,7.46,.208,2.69,.214)
-			box(x,.3,7.46,.282,.24,.28,pick(STONE),.017)
-			rod(Vector3(x,2.32,7.46),Vector3(x+.52*s*(1. if k<2. else -1.),2.91,7.46),.135,Color(FIR))
-		for i in 6:box(s*(1.77+i*.23),.31,7.46,.078,.82,.08,FIR,.012)
-		for y in [.44,1.12]:box(s*2.34,y,7.46,1.53,.1,.176,OAK,.017)
+			var post:=dim(.203,.267,.31)
+			box(x,.3,7.46,post,2.69,post+.007,BEAM,.026)
+			hit(x,.30,7.46,post+.005,2.69,post+.011)
+			box(x,.3,7.46,post+.079,.24,post+.077,pick(STONE),.017)
+			rod(Vector3(x,2.32,7.46),Vector3(x+.52*s*(1. if k<2. else -1.),2.91,7.46),dim(.135,.175,.21),Color(FIR))
+		for i in 6:box(s*(1.77+i*.23),.31,7.46,dim(.078,.103,.129),.82,dim(.08,.105,.13),FIR,.012)
+		for y in [.44,1.12]:box(s*2.34,y,7.46,1.53,dim(.1,.136,.16),dim(.176,.209,.23),OAK,.017)
 		hit(s*2.34,.3,7.46,1.53,.93,.15)
 		frame.origin.z=5.6
 		lamp(s*1.19,2.53)
@@ -230,7 +243,8 @@ func veranda()->void:
 func cover()->void:
 	box(0,3.48,0,14.45,.14,11.5,POST)
 	for i in 38:box(0,3.45,-5.55+i*.3,14.1,.058,.298,pick(OIL))
-	for i in 8:box(-6.3+i*1.8,3.27,0,.19,.194,11.22,FIR,.031)
+	var beam:=dim(.19,.275,.325)
+	for i in 8:box(-6.3+i*1.8,3.46-beam,0,beam,beam+.004,11.22,FIR,.031)
 	for row in 13:
 		var z:=6.14-row*.49
 		var y:=3.45+row*.239
@@ -316,9 +330,10 @@ func decorate()->void:
 	for i in 11:
 		for j in 3:box(6.831,1.265+.187*j,-.13+i*.188,.05,.182,.182,"c7d7c9",.008)
 	for y in [1.91,2.46]:
-		box(6.672,y,.804,.35,.084,1.995,BEAM,.012)
+		var shelf:=dim(.084,.119,.14)
+		box(6.672,y+.084-shelf,.804,.35,shelf,1.995,BEAM,.012)
 		for z in [.22,1.49]:
-			rod(Vector3(6.87,y-.21,z),Vector3(6.54,y,z),.052,Color(FIR))
+			rod(Vector3(6.87,y-.21,z),Vector3(6.54,y,z),dim(.052,.075,.091),Color(FIR))
 		for i in 5:
 			var z:=.061+i*.298
 			var h:=rng.randf_range(.18,.317)
@@ -339,7 +354,7 @@ func decorate()->void:
 	pot(6.29,.3,4.97,.59)
 	for s in [-1.,1.]:
 		var x:float=s*1.68
-		box(x,1.63,-3.28,.117,.96,1.48,BEAM,.016)
+		box(x,dim(1.63,1.6,1.588),-3.28,.117,dim(.96,1.02,1.044),dim(1.48,1.54,1.564),BEAM,.016)
 		box(x-s*.065,1.7,-3.28,.033,.819,1.34,"edd3a1")
 		for j in 12:
 			var h:=.11+.029*absf(6.-j)
@@ -347,14 +362,15 @@ func decorate()->void:
 	landscape(2.67,1.56,-.405)
 	landscape(-4.59,1.87,-5.404)
 	for u in [3.04,5.89]:
-		box(u,2.08,-5.403,.65,.69,.098,BEAM,.018)
+		box(u,dim(2.08,2.05,2.038),-5.403,dim(.65,.71,.734),dim(.69,.75,.774),.098,BEAM,.018)
 		box(u,2.14,-5.348,.534,.564,.044,"e6cba1")
 		for i in 4:
 			box(u,2.21+i*.083,-5.319,.38-.086*i,.085,.025,SAGE)
 		box(u,2.156,-5.319,.045,.063,.025,FIR)
 
 func landscape(x:float,y:float,z:float)->void:
-	box(x,y,z,1.57,.91,.094,BEAM,.024)
+	var lip:=dim(0.,.03,.042)
+	box(x,y-lip,z,1.57+lip*2.,.91+lip*2.,.094,BEAM,.024)
 	box(x,y+.058,z+.049,1.45,.79,.026,"e9b57c")
 	box(x+.29,y+.544,z+.068,.184,.178,.024,"ffe6b9",.012)
 	for i in 22:

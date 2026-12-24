@@ -8,6 +8,7 @@ uniform vec3 inv_span;
 uniform bool occlude=false;
 uniform bool lamps_on=true;
 uniform bool finish_on=true;
+uniform float grain_size=1.;
 varying flat vec2 tile;
 varying vec3 pos;
 varying vec3 normal_ws;
@@ -26,7 +27,10 @@ float ring(vec3 p,vec3 a,vec3 b,float r){
 }
 
 void fragment(){
-	vec3 ink=joinery_tile(pow(COLOR.rgb,vec3(2.18)),UV,tile,0);
+	// Leave the heart of the end grain centred on each sawn end.
+	vec2 pivot=tile==vec2(32.,0.)?vec2(.5):vec2(0.);
+	vec2 uv=grain_size==1.?UV:pivot+(UV-pivot)/grain_size;
+	vec3 ink=joinery_tile(pow(COLOR.rgb,vec3(2.18)),uv,tile,0);
 	vec3 n=normalize(normal_ws);
 	float cavity=1.;
 	if(finish_on && occlude){
