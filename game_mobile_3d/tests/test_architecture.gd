@@ -154,7 +154,12 @@ func hearth_test()->void:
 	press(KEY_8)
 	check(f.group==f.HEARTH and f.pieces.size()==16,"Hearth shortcut")
 	if f.group!=f.HEARTH:return
-	check(lab.ref_count==11072,"Hearth geometry")
+	check(lab.ref_count==10896,"Hearth geometry")
+	press(KEY_J)
+	check(f.solo==4 and lab.jade.visible,"Jade starts beside double bed")
+	press(KEY_J)
+	check(not lab.jade.visible and f.solo==4,"Hide scale without changing item")
+	press(KEY_J)
 	var pairs:=0
 	for i in 16:
 		lab.command("prop"+str(i+1))
@@ -164,21 +169,28 @@ func hearth_test()->void:
 		check(piece.material_override.get_shader_parameter("lit_shade")== (i in [6,15]),"Only lamps glow")
 		for j in 4:
 			press(KEY_1+j)
+			check(lab.jade.visible and is_zero_approx(lab.jade.global_position.y),"Jade on floor")
+			var box:AABB=piece.global_transform*piece.mesh.get_aabb()
+			var axis:Vector3=lab.camera.basis.x
+			check(axis.dot(lab.jade.global_position-box.get_center())>box.size.dot(axis.abs())*.5+.55,"Jade clearance")
+			for y in [0.,1.74]:
+				check(root.get_visible_rect().has_point(lab.camera.unproject_position(lab.jade.global_position+Vector3.UP*y)),"Jade in frame")
 			for vertex:Vector3 in f.arrays[i][Mesh.ARRAY_VERTEX]:
 				var pos:=piece.to_global(vertex)
 				if lab.camera.is_position_behind(pos) or not root.get_visible_rect().has_point(lab.camera.unproject_position(pos)):
 					check(false,"Hearth clipping "+piece.name)
 					break
-		lab.pick(root.get_visible_rect().get_center())
+		lab.pick(lab.camera.unproject_position(piece.to_global(piece.mesh.get_aabb().get_center())))
 		check(lab.sample.get("index",-1)==i and absf(lab.sample.get("density",0.)-16.)<.02,"Hearth UV "+str(i))
 		press(KEY_ESCAPE)
 		press(KEY_C)
 		if i in [2,4,5,6,8,9,10]:
-			check(not f.pair_row.is_empty() and f.pieces.size()==17,"Hearth peer")
+			check(not f.pair_row.is_empty() and f.pieces.size()==17 and not lab.jade.visible,"Hearth peer")
 			press(KEY_C)
 			pairs+=1
 		check(f.pieces.size()==16 and f.pair_row.is_empty(),"Restore Hearth")
 	lab.command("prop0")
+	check(not lab.jade.visible,"Hide Jade in full set")
 	press(KEY_C)
 	check(f.solo==5 and f.pieces.size()==17,"Hearth default pair")
 	print("Hearth checked=16 pairs=",pairs)
