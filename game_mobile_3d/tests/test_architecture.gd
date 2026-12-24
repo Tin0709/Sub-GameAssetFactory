@@ -16,6 +16,49 @@ func press(key:Key)->void:
 	event.pressed=true
 	lab._unhandled_input(event)
 
+func mouse(at:Vector2,down:bool)->void:
+	var event:=InputEventMouseButton.new()
+	event.position=at
+	event.button_index=MOUSE_BUTTON_LEFT
+	event.pressed=down
+	root.push_input(event,true)
+
+func scrub_test()->void:
+	var slider:HSlider=lab.panel.clock
+	var light=lab.lighting
+	check(slider.value==720 and light.minutes==720,"Opens at noon")
+	lab.pick(lab.camera.unproject_position(lab.mill.to_global(Vector3(0,6.5,3.3))))
+	var bar:=slider.get_global_rect()
+	var point:=bar.get_center()
+	var start:=point-Vector2(bar.size.x*.5-1.,0.)
+	var end:=point+Vector2(bar.size.x*.5-1.,0.)
+	mouse(start,true)
+	check(light.minutes==0,"Slider left edge")
+	var midnight:Basis=light.sun.basis
+	var night:float=light.sun.light_energy
+	var drag:=InputEventMouseMotion.new()
+	drag.button_mask=MOUSE_BUTTON_MASK_LEFT
+	drag.position=end
+	drag.relative=end-start
+	root.push_input(drag,true)
+	check(light.minutes==1440 and light.sun.basis.is_equal_approx(midnight) and is_equal_approx(light.sun.light_energy,night),"Wrap midnight")
+	drag.position=point
+	drag.relative=point-end
+	root.push_input(drag,true)
+	mouse(point,false)
+	check(absi(light.minutes-720)<10 and not lab.sample.is_empty(),"Drag back without disturbing UV pick")
+	slider.value=593
+	check(light.minutes==593 and light.phase==-1 and lab.panel.timestamp(light.minutes)=="09:53","Custom time")
+	press(KEY_T)
+	slider.value=597
+	check(light.env.tonemap_exposure==1.,"Raw view stays neutral")
+	press(KEY_L)
+	check(light.minutes==720 and light.phase==1,"Next preset from custom time")
+	for minute in range(0,1441,5):
+		slider.value=minute
+		check(light.sun.basis.is_finite() and light.sun.basis.z.y>0. and is_finite(light.sun.light_energy),"Lighting at "+str(minute))
+	press(KEY_R)
+
 func test()->void:
 	lab=load("res://scenes/dev/architecture/ArchitectureLab.tscn").instantiate()
 	root.add_child(lab)
@@ -36,6 +79,8 @@ func test()->void:
 	check(lab.atlas.get_size()==Vector2(128,128),"Private atlas")
 	check(lab.lighting.key.available() and lab.lighting.fill.available() and lab.lighting.direction.available(),"Capture tracks")
 	if DisplayServer.get_name()!="headless":check(lab.lighting.active,"Mobile profile")
+	scrub_test()
+	await process_frame
 	var initial:Transform3D=lab.camera.global_transform
 	var positions:=[Vector3(0,6.5,3.3),Vector3(0,1.,1.6),Vector3(0,6.,1.7),Vector3(0,6.5,3.3)]
 	for i in 4:
