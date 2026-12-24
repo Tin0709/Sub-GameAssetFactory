@@ -58,7 +58,7 @@ func _ready()->void:
 	$Actors.add_child(player)
 	player.run_speed=4.8
 	player.walk_speed=1.55
-	player.floor_snap_length=.265
+	player.floor_snap_length=Hero.SNAP
 	player.set_process_input(false)
 	player.set_process_unhandled_input(false)
 	player.collision_mask=1
@@ -103,7 +103,6 @@ func travel(index:int)->void:
 	zoom=4.45 if index else 4.65
 	aerial=false
 	still=false
-	player.steps.reset()
 	player._reset_map_actor_at(at+Vector3.UP*.072,yaw+PI)
 	floor_height=at.y
 	cover.refresh(at,true)

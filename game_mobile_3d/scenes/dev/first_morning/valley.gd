@@ -129,3 +129,4 @@ func _chunk(cx:int,cz:int)->void:
 	terrain.material_override=surface
 	add_child(terrain)
 	terrain.create_trimesh_collision()
+	terrain.get_child(0).add_to_group(&"morning_ground")
