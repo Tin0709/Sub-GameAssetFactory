@@ -26,4 +26,7 @@ func _scatter(x:float,z:float,h:float,tall:bool)->void:
 	var drift:=sin(.43*x+.8*sin(z*.52))*cos(.54*z)
 	var blade:=clampf(h*.89+.053*drift,.153,.371)
 	var keep_tall:=tall and drift>.24 and verge>.95 and Vector2(x,z).length()>17.
+	if town.summer_house and z>22. and z<35. and minf(absf(x),absf(x-30.))<4.:
+		keep_tall=false
+		blade*=.68
 	super._scatter(x,z,blade*(.65+.35*verge),keep_tall)

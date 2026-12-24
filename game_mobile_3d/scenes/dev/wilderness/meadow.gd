@@ -20,7 +20,7 @@ func rise(x:float,z:float)->float:
 		y=lerpf(bed,y,smoothstep(1.,7.,plot_edge(x,z)))
 		# A broad, gently rising observation hill behind the level comparison strip.
 		var clearing:=smoothstep(12.,19.,z)*(1.-smoothstep(50.,57.,z))*(1.-smoothstep(18.,29.,absf(x-15.)))
-		y=lerpf(y,3.25*smoothstep(30.,39.,z),clearing)
+		y=lerpf(y,3.65*smoothstep(28.,36.,z)*smoothstep(5.,12.,x)*(1.-smoothstep(18.,25.,x)),clearing)
 	if r<=65:return y
 	# A distant second ridge behind the near wooded foothills.
 	var n:=noise.get_noise_2d(x,z)
@@ -87,7 +87,10 @@ func build_meadow()->Node3D:
 		hit((LIMIT+.4)*i,-4.,0,.45,16,121)
 	flush()
 	for pos in [Vector3(-13.3,1.22,-3.),Vector3(13.,1.05,8.5),Vector3(19.,1.32,-14.),Vector3(-21.,1.53,14.),Vector3(8.,1.2,23.),Vector3(-9.,1.49,-21.)]:
-		if summer_house and pos.x>0.:pos=Vector3(11.,1.32,-17.) if pos.z<0. else (Vector3(11.8,1.05,14.) if pos.z<15. else Vector3(-9.,1.2,30.))
+		if summer_house and pos.x>0.:
+			if pos.z<0.:pos=Vector3(11.,1.32,-17.)
+			elif pos.z<15.:pos=Vector3(13.3,1.05,4.2)
+			else:pos=Vector3(-9.,1.2,30.)
 		mat=timber
 		oak(pos.x,pos.z,pos.y,pos.x)
 		var dy:=rise(pos.x,pos.z)

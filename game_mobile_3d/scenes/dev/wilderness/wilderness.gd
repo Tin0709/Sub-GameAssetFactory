@@ -17,11 +17,11 @@ const VIEWS=[
 	[Vector3(-4.,.1,8.),-.29,-.073,5.32],
 	[Vector3(13.65,.1,4.1),1.22,-.064,5.62],
 	[Vector3(4.1,.1,-10.8),2.86,-.054,5.63],
-	# Matched marks, 22 m from each ridge centre. No auto-fit.
-	[Vector3(0.,.1,22.),0.,-.155,7.5],
-	[Vector3(30.,.1,22.),0.,-.155,7.5],
-	[Pasture.SITE+Vector3(1.5,.18,4.95),-.36,.075,2.44],
-	[Vector3(14.5,.1,39.),0.,-.028,10.]]
+	# Matched marks, 26.5 m from each ridge centre. No auto-fit.
+	[Vector3(0.,.1,26.5),0.,-.129,6.8],
+	[Vector3(30.,.1,26.5),0.,-.129,6.8],
+	[Pasture.SITE+Vector3(1.5,.18,4.95),0.,.36,3.15],
+	[Vector3(14.5,.1,35.),0.,-.028,9.]]
 var presentation:=Presentation.new()
 var cottage:=Cottage.new()
 var town:=Pasture.new()
