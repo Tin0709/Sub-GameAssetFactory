@@ -42,7 +42,7 @@ func build_meadow()->Node3D:
 	for j in 157:
 		var cx:=rng.randf_range(-28.,28.)
 		var cz:=rng.randf_range(-21.,31.)
-		var hue:=["f4ecd6","edc148","faf2dd","f2b42e","ddd1f9"][j%5]
+		var hue:String=["f4ecd6","edc148","faf2dd","f2b42e","ddd1f9"][j%5]
 		if absf(cx)<5.9 and absf(cz)<4.65:continue
 		for i in rng.randi_range(3,11):
 			var x:=cx+rng.randfn(0.,.6)
@@ -62,8 +62,9 @@ func build_meadow()->Node3D:
 		var k:=rng.randf_range(.045,.203)
 		if absf(x)<5.8 and z<5.2:continue
 		box(x,rise(x,z)-.022,z,k,.03+k*.136,k*.67,["997049","b79a76","997d62","bea67f"][i%4],.025)
-	for i in 4:
-		hit(0,-4.,(LIMIT+.4)*(1 if i==0 else -1),121,16,.45) if i<2 else hit((LIMIT+.4)*(1 if i==2 else -1),-4.,0,.45,16,121)
+	for i in [-1.,1.]:
+		hit(0,-4.,(LIMIT+.4)*i,121,16,.45)
+		hit((LIMIT+.4)*i,-4.,0,.45,16,121)
 	flush()
 	for pos in [Vector3(-13.3,1.22,-3.),Vector3(13.,1.05,8.5),Vector3(19.,1.32,-14.),Vector3(-21.,1.53,14.),Vector3(8.,1.2,23.),Vector3(-9.,1.49,-21.)]:
 		mat=timber
