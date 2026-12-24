@@ -228,7 +228,11 @@ func arrange(index:int,anchor:Vector3,yaw:=0.)->AABB:
 		piece.rotation.y=PI*.5*row.turn if solo<0 or (reference and peer(solo).x==5) else 0.
 		if solo<0 and group==HEARTH:piece.rotation.y=.28
 		piece.position=anchor-piece.basis*base
-		if solo<0:piece.position+=Vector3(row.pos)*piece.scale
+		if solo<0:
+			var offset:=Vector3(row.pos)
+			# Leave enough sightline past the lamp, wardrobe and headboards.
+			if group==HEARTH:offset.z*=1.36
+			piece.position+=offset*piece.scale
 		if not pair_row.is_empty():
 			# Align the two footprints with screen right even in the side view.
 			var width:=box.size.dot((piece.basis.transposed()*right).abs())

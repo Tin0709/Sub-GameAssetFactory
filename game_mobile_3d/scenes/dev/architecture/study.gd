@@ -344,7 +344,7 @@ func command(action:String)->void:
 		"material":mode=(mode+1)%4
 		"light":lighting.next_phase()
 		_:
-			var index:=action.to_int()
+			var index:=action.trim_prefix("prop").to_int() if action.begins_with("prop") else action.right(1).to_int()
 			if action.begins_with("set"):
 				show_set(index)
 				return

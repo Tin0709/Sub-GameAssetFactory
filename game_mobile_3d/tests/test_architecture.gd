@@ -149,6 +149,40 @@ func meadow_test()->void:
 	check(lab.mode==1 and lab.lighting.minutes==861,"Meadow preserves clock / mode")
 	print("Meadow checked=6 pairs=5")
 
+func hearth_test()->void:
+	var f=lab.furniture
+	press(KEY_8)
+	check(f.group==f.HEARTH and f.pieces.size()==16,"Hearth shortcut")
+	if f.group!=f.HEARTH:return
+	check(lab.ref_count==11072,"Hearth geometry")
+	var pairs:=0
+	for i in 16:
+		lab.command("prop"+str(i+1))
+		check(f.solo==i and lab.atlas==f.textures[i],"Hearth solo "+str(i))
+		var piece:MeshInstance3D=f.pieces[i]
+		check(piece.scale.is_equal_approx(lab.mill.scale),"Block units")
+		check(piece.material_override.get_shader_parameter("lit_shade")== (i in [6,15]),"Only lamps glow")
+		for j in 4:
+			press(KEY_1+j)
+			for vertex:Vector3 in f.arrays[i][Mesh.ARRAY_VERTEX]:
+				var pos:=piece.to_global(vertex)
+				if lab.camera.is_position_behind(pos) or not root.get_visible_rect().has_point(lab.camera.unproject_position(pos)):
+					check(false,"Hearth clipping "+piece.name)
+					break
+		lab.pick(root.get_visible_rect().get_center())
+		check(lab.sample.get("index",-1)==i and absf(lab.sample.get("density",0.)-16.)<.02,"Hearth UV "+str(i))
+		press(KEY_ESCAPE)
+		press(KEY_C)
+		if i in [2,4,5,6,8,9,10]:
+			check(not f.pair_row.is_empty() and f.pieces.size()==17,"Hearth peer")
+			press(KEY_C)
+			pairs+=1
+		check(f.pieces.size()==16 and f.pair_row.is_empty(),"Restore Hearth")
+	lab.command("prop0")
+	press(KEY_C)
+	check(f.solo==5 and f.pieces.size()==17,"Hearth default pair")
+	print("Hearth checked=16 pairs=",pairs)
+
 func furniture_test()->void:
 	var f=lab.furniture
 	var expected:=[304,356,432,680,972,350]
@@ -204,6 +238,9 @@ func furniture_test()->void:
 		press(KEY_E)
 	if f.available[f.ORIGINAL]:
 		meadow_test()
+		press(KEY_E)
+	if f.available[f.HEARTH]:
+		hearth_test()
 		press(KEY_E)
 	check(inspected==27 and f.group==0 and f.pair_row.is_empty(),"Every prop / wrap")
 	f.available[1]=false
