@@ -4,7 +4,7 @@ const Meadow=preload("res://scenes/dev/wilderness/meadow.gd")
 const Terrain=preload("res://scripts/world_map_distant_terrain.gd")
 # UV0 of the upward faces in overworld_fidelity_v001, Grass block 1 and 2.
 const GRASS_TOPS:=[Vector2i(832,656),Vector2i(912,656)]
-const PATCH:=8
+const PATCH:=32
 const BLOCKS:=768
 const PanelUI=preload("res://scenes/dev/architecture/inspector.gd")
 const PARTS:=["Toàn bộ","Chân tháp","Thân và mái","Cánh quạt"]

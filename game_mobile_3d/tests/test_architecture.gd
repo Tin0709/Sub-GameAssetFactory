@@ -50,6 +50,13 @@ func scrub_test()->void:
 	check(absi(light.minutes-720)<10 and not lab.sample.is_empty(),"Drag back without disturbing UV pick")
 	slider.value=593
 	check(light.minutes==593 and light.phase==-1 and lab.panel.timestamp(light.minutes)=="09:53","Custom time")
+	var key:=InputEventKey.new()
+	key.keycode=KEY_RIGHT
+	key.pressed=true
+	root.push_input(key,true)
+	check(light.minutes==594,"Fine adjustment with arrow key")
+	key.pressed=false
+	root.push_input(key,true)
 	press(KEY_T)
 	slider.value=597
 	check(light.env.tonemap_exposure==1.,"Raw view stays neutral")
