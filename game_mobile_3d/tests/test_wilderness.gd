@@ -38,7 +38,12 @@ func check_joinery()->void:
 			regions[tile[i]]=true
 			mapped+=size
 			if absf(area*house.BLOCK*house.BLOCK/size-1.)<.01:regular+=size
-			if tile[i]==house.TIMBER and absf(ab.y)>.25 and absf(ab.x)>.25 and absf(uv[i].x-uv[i+1].x)<.001:diagonal+=1
+			if tile[i]==house.TIMBER:
+				for j in 3:
+					var start:=i+j
+					var end:=i+(j+1)%3
+					var edge:Vector3=(v[start]-v[end]).abs()
+					if edge.y>.25 and edge.x>.25 and absf(uv[start].x-uv[end].x)<.001:diagonal+=1
 	print("COTTAGE UV regions=",regions.size()," m2=",mapped," regular=",regular," degenerate=",invalid," diagonal=",diagonal)
 	check(invalid==0 and regions.size()==6 and regular>mapped*.93 and diagonal>0,"Local UV coverage and scale")
 	var event:=InputEventKey.new()

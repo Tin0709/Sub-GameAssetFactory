@@ -52,7 +52,7 @@ func tri(a:Vector3,b:Vector3,c:Vector3,col:Color)->void:
 			var length_axis:=_along if normal_axis!=_along else (_along+1)%3
 			var grain:=_axes[length_axis]
 			u=n.cross(grain).normalized()/BLOCK
-			v=u.cross(n)/BLOCK
+			v=u.cross(n)
 			uv_origin=_phase
 		else:
 			# Keep masonry courses level across independent blocks on each facade.
