@@ -1,5 +1,6 @@
 extends "res://scenes/dev/evergreen/evergreen_grass.gd"
 const MeadowPlants=preload("res://scenes/dev/actions_stuff_research/overworld_fidelity_v001/world_map_plants.gd")
+const Plains=preload("res://scenes/dev/actions_stuff_research/overworld_fidelity_v001/plains_ground_planting.gd")
 const CELLS:=2
 var live:Dictionary={}
 var pending:Array[Vector2i]=[]
@@ -31,6 +32,11 @@ func grow(actor:CharacterBody3D)->bool:
 		if not mesh and i<3:return false
 		_meshes.append(mesh)
 		_bounds.append(mesh.get_aabb() if mesh else AABB())
+	var straw:=Plains.load_species(grass,PackedStringArray(["SM_Plains_Strawgrass_M"]))
+	if straw.has("SM_Plains_Strawgrass_M"):
+		var wheat:Mesh=grass.meshes[straw["SM_Plains_Strawgrass_M"]]
+		_meshes.append(wheat)
+		_bounds.append(wheat.get_aabb())
 	_actor=actor
 	_plants=grass.materials
 	_material=_plants[0]
@@ -45,7 +51,7 @@ func grow(actor:CharacterBody3D)->bool:
 		mat.set_shader_parameter("ground_atlas",source.textures[source.data.materials[GROUND].texture])
 		mat.set_shader_parameter("ground_uv",source.grass_top_uv())
 		mat.set_shader_parameter("study_grass_root_palette",Vector2(0.,.52))
-		mat.set_shader_parameter("grass_blade_gain",Vector3(1.21,1.56,1.18) if mat==_material else Vector3(1.12,1.27,1.06))
+		mat.set_shader_parameter("grass_blade_gain",Vector3(1.19,1.43,1.02) if mat==_material else Vector3(1.10,1.17,.94))
 		mat.set_shader_parameter("field_extent",_field.extent)
 	_bind_field()
 	return true
@@ -86,24 +92,27 @@ func seed_cell(cell:Vector2i)->void:
 		var sun:=land.field[k+2]/255.
 		var density:=.55+.18*sun+.18*sin(x*.65+sin(z*1.31))+.24*cos(z*.93+.8*sin(x))
 		if _random.randf()>density:continue
-		var h:=_random.randf_range(.17,.31)+.16*density
+		var h:=_random.randf_range(.16,.30)+.12*density
 		var p:=land.point(bx,bz)-Vector3.UP*.012
 		var angle:=_random.randf_range(0.,TAU)
 		var fan:=_meshes[Flora.FAN]!=null
 		var kind:=Flora.FAN if fan and _random.randf()<.68 else _random.randi_range(0,1)
 		_layout._add_patch(_batches[kind],_bounds[kind],p,angle,Vector2(h*2.15,h*1.29),angle,.08)
 		var wave:=sin(.37*x+.7*sin(z*.4))+cos(z*.76+sin(x*.45))
-		if _random.randf()<.17+.12*sun:
+		if _random.randf()<.14+.09*sun:
 			_layout._add_patch(_batches[2],_bounds[2],p,angle,Vector2(.77,h*2.38),angle,.14)
 		
 		var species:=0
-		if wave>1.14 and _random.randf()<.32+.39*sun:
+		var spray:=sin(.42*x+.19*z+.97*cos(z*.46))+cos(z*.38-.22*x+.41*sin(x*.81))
+		if sun>.43 and _meshes.size()>14 and spray<-.52 and _random.randf()<.65:
+			species=14
+		elif wave>1.14-.57*sun and _random.randf()<.32+.52*sun:
 			species=[3,4,5,6,10][posmod(floori((x+z)*.09),5)]
 		elif sun<.4 and wave< -1.05 and _random.randf()<.36:species=11 if j%4 else 12
 		if Vector2(x,z).length()<6.4 and j%3==1:species=4 if j%5 else 3
 		if species and _meshes[species]:
 			var s:=species
-			var high:=h*(1.51 if s<12 else 2.18)
+			var high:=h*(1.57 if s<12 else 1.97)+.23*sun
 			var bounds:=_bounds[s]
 			_layout._add_patch(_batches[s],bounds,p,angle,Vector2(high*maxf(bounds.size.x,bounds.size.z)/bounds.size.y,high),angle,.03)
 	for i in _meshes.size():

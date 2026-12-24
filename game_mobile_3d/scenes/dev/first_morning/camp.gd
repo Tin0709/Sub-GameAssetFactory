@@ -50,10 +50,10 @@ func build(land:Valley)->Node3D:
 		box(cos(a)*r,-.01,sin(a)*r,s,.018+.13*s,s*.82,["967057","ae8961","c19565","806859"][j%4],.008)
 	flush()
 	for j in 125:
-		var t:=rng.randf_range(6.,203.)
+		var t:=rng.randf_range(14.,203.)
 		var side:=1 if j%2 else -1
 		var x:=land.trail(t)+side*(rng.randf_range(7.,30.) if j%3 else rng.randf_range(5.9,9.))
-		if j>64:
+		if j>36:
 			x=rng.randf_range(-238.,412.)
 			t=rng.randf_range(-244.,443.)
 		if Vector2(x,t).length()<11. or (t>0. and t<194. and absf(x-land.trail(t))<5.6):continue
@@ -90,7 +90,7 @@ func build(land:Valley)->Node3D:
 
 func tick(dt:float)->void:
 	clock+=dt
-	fire.light_energy=5.6+.54*sin(clock*9.)+.32*cos(clock*17.)
+	fire.light_energy=6.7+.54*sin(clock*9.)+.32*cos(clock*17.)
 	for i in embers.size():
 		var phase:=i*2.4
 		var f:=fposmod(clock*(1.23 if i<20 else (.56 if i<32 else .29))+i*.38197,1.)

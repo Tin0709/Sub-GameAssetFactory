@@ -23,7 +23,7 @@ void fragment(){
 	float grit=.78+.26*patch+.18*fine;
 	float trail=smoothstep(.27,.69,data.g+patch*.28+fine*.17-.22);
 	vec3 soil=mix(vec3(.30,.127,.046),vec3(.49,.269,.105),data.g)*grit;
-	vec3 grass=texture(turf,face).rgb*mix(vec3(.62,.89,.85),vec3(1.26,1.19,.68),data.b);
+	vec3 grass=texture(turf,face).rgb*mix(vec3(.62,.89,.85),vec3(1.57,1.29,.67),data.b);
 	grass*=.66+.65*data.a;
 	float top=(texture(data_map,uv-n.xz*.5/grid.z).r*255.-80.)*.25;
 	if(n.y<.5){
@@ -35,6 +35,9 @@ void fragment(){
 	float delta=(data.r*255.-80.)*.25-p.y;
 	float contact=1.-.34*smoothstep(.0,.135,delta);
 	float edge=smoothstep(.045,.125,-delta)*(.08+.19*step(.64,fine));
+	vec2 seat=max(abs(p.xz*grid.w-vec2(-2.32,0.))-vec2(.24,1.68),vec2(0.));
+	contact*=.56+.44*smoothstep(.0,.53,length(seat));
+	contact*=.58+.42*smoothstep(.62,1.03,max(abs(p.x),abs(p.z))*grid.w);
 	ALBEDO=mix(grass,soil,trail)*(contact+edge);
 	ROUGHNESS=1.;
 }

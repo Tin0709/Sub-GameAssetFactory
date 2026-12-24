@@ -47,12 +47,12 @@ func grow(land:Valley,root:String)->bool:
 			var k:=land.offset(x,z)
 			var meadow:=land.field[k+2]/255.
 			var shade:=land.field[k+3]/255.
-			if rng.randf()>lerpf(.59+.44*shade,.024,meadow):continue
+			if rng.randf()>lerpf(.59+.44*shade,.041,meadow):continue
 			if Vector2(x,z).length()<9.5 or (z<2. and z> -198. and absf(x-land.trail(-z))<5.4):continue
 			var size:=rng.randf_range(.66,1.08) if meadow<.5 else rng.randf_range(.49,.87)
 			var id:=rng.randi_range(0,meshes.size()-1)
 			_plant(land,groups,trunks,id,x,z,size,rng.randi()%4)
-	for tree in [[-6.,-6.,.83],[8.,-3.,.62],[3.,-10.,.62],[-8.,4.,.72],[4.,9.,.8],[-3.,9.,.88]]:
+	for tree in [[-6.,-6.,.83],[10.,-1.,.57],[3.,-10.,.62],[-8.,4.,.72],[4.,9.,.8],[-3.,9.,.88]]:
 		_plant(land,groups,trunks,0,tree[0],tree[1],tree[2],0)
 	for key:Vector3i in groups:
 		var mm:=MultiMesh.new()
@@ -63,7 +63,7 @@ func grow(land:Valley,root:String)->bool:
 		var batch:=MultiMeshInstance3D.new()
 		batch.multimesh=mm
 		batch.material_override=canopy
-		batch.visibility_range_end=196.
+		batch.visibility_range_end=154.
 		batch.visibility_range_end_margin=8.
 		add_child(batch)
 	return true
