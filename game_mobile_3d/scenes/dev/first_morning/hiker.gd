@@ -14,7 +14,12 @@ class Approach extends "res://scripts/mechanic_lab_step_up.gd":
 		if not active:
 			var speed:=Vector2(body.velocity.x,body.velocity.z).length()
 			_approach_reach=clampf(speed*.141-.246,.065,.46)
-		return before_move(body,dir,dt,enabled,.09,STEP_LIMIT,.166)
+		var starting:=not active
+		var lifting:=before_move(body,dir,dt,enabled,.09,STEP_LIMIT,.166)
+		if lifting and starting:
+			# Give a full block more time without dragging out shallow steps.
+			_duration+=smoothstep(.45,BLOCK,_target_y-_start_y)*(.096-.053*_approach_reach/.46)
+		return lifting
 
 	func _landing_rise(space:PhysicsDirectSpaceState3D,landing:Vector3,feet_y:float,
 			direction:Vector3,radius:float,minimum:float,maximum:float,
