@@ -19,6 +19,7 @@ func setup()->bool:
 	var source:=Bundle.new()
 	source.root=OS.get_environment("MD2_RESEARCH_ROOT")
 	if source.root.is_empty():source.root=OS.get_environment("USERPROFILE").path_join("Desktop/MD2 Research")
+	source.root=source.root.simplify_path().replace("\\","/").trim_suffix("/")
 	var folder:=source.root.path_join(DIRECTORY)
 	for file:String in FILES:
 		var path:=folder.path_join(file)
@@ -40,7 +41,17 @@ func setup()->bool:
 		var gltf:=GLTFDocument.new()
 		var state:=GLTFState.new()
 		if gltf.append_from_file(folder.path_join("SM_New_Windmill_"+kind+".glb"),state)!=OK:return false
-		var part:=gltf.generate_scene(state) as MeshInstance3D
+		var tree:=gltf.generate_scene(state)
+		if tree==null:return false
+		var part:=tree as MeshInstance3D
+		if part==null:
+			var nodes:=tree.find_children("*","MeshInstance3D",true,false)
+			if nodes.size()!=1:
+				tree.free()
+				return false
+			part=nodes[0]
+			part.get_parent().remove_child(part)
+			tree.free()
 		if part==null or part.mesh==null:return false
 		part.name=kind
 		part.material_override=surface
