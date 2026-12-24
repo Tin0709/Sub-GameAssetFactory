@@ -43,6 +43,15 @@ func _plant_local_species(bundle:Bundle)->void:
 				if not town.vacant(at,.2):continue
 				var size:=Vector2(maxf(bounds.size.x,bounds.size.z),bounds.size.y)*Pasture.BLOCK
 				_layout._add_patch(data,bounds,Vector3(at.x,town.rise(at.x,at.y)-.02,at.y),rng.randf()*TAU,size,rng.randf()*TAU,.05)
+		if town.has_mill:
+			var grain:=RandomNumberGenerator.new()
+			grain.seed=821+id.length()
+			for i in 104:
+				var offset:=Vector2(grain.randf_range(-6.,6.),grain.randf_range(-3.4,7.))
+				var at:=Vector2(Pasture.MILL.x,Pasture.MILL.z)+offset*Pasture.BLOCK
+				if not town.vacant(at,.2):continue
+				var size:=Vector2(maxf(bounds.size.x,bounds.size.z),bounds.size.y)*Pasture.BLOCK
+				_layout._add_patch(data,bounds,Vector3(at.x,town.rise(at.x,at.y)-.02,at.y),grain.randf()*TAU,size,grain.randf()*TAU,.05)
 		add_child(_batch(mesh,data,false))
 	# Fill the verge with the same wind-reactive ground cover as the meadow.
 	for i in 2:
