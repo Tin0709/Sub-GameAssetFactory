@@ -19,6 +19,7 @@ var mode:=0
 var part:=0
 var outdoors:=true
 var sample:Dictionary={}
+var match_tile:=false
 var yaw:=-.74
 var pitch:=.675
 var size:=12.45
@@ -112,6 +113,8 @@ func refresh()->void:
 	town.world.visible=landscape
 	mill.get_node("Yard").visible=landscape
 	material.set_shader_parameter("mode",mode)
+	if sample.is_empty():match_tile=false
+	material.set_shader_parameter("highlight",match_tile)
 	lighting.set_display(landscape,mode!=1)
 	view()
 	panel.queue_redraw()
@@ -137,6 +140,8 @@ func command(action:String)->void:
 			else:outdoors=not outdoors
 		"hide":$Interface.visible=not $Interface.visible
 		"close":sample.clear()
+		"match":
+			if not sample.is_empty():match_tile=not match_tile
 		"material":mode=(mode+1)%4
 		"light":lighting.set_phase((lighting.phase+1)%4)
 		_:
@@ -157,6 +162,7 @@ func _unhandled_input(event:InputEvent)->void:
 			KEY_H:command("hide")
 			KEY_R:command("reset")
 			KEY_ESCAPE:command("close")
+			KEY_A:command("match")
 	elif event is InputEventMouseMotion:
 		if event.button_mask&MOUSE_BUTTON_MASK_RIGHT:
 			yaw-=event.relative.x*.006
@@ -208,4 +214,5 @@ func pick(point:Vector2)->void:
 	if not sample.is_empty():
 		mill.paused=true
 		$Interface.show()
-	view()
+		material.set_shader_parameter("tile_index",(sample.pixel/16.).floor())
+	refresh()

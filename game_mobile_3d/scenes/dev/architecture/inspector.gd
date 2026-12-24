@@ -67,7 +67,7 @@ func _draw()->void:
 
 func detail(x:float)->void:
 	var s:Dictionary=lab.sample
-	panel(Rect2(x,22,284,473),INK)
+	panel(Rect2(x,22,284,518),INK)
 	text(x+18,51,"UV0    /    "+lab.PARTS[s.index+1],15,ACCENT)
 	button(Rect2(x+222,33,46,26),"Esc","close",false,12)
 	var origin:=Vector2(x+18,74)
@@ -90,7 +90,9 @@ func detail(x:float)->void:
 	text(x+118,387,"X %d    Y %d"%[pixel.x,pixel.y],16)
 	text(x+118,414,"%.2f px / block"%s.density,14,GOLD)
 	text(x+18,454,"Tam giác %d    ·    %s"%[s.triangle+1,lab.mill.parts[s.index].name],14)
-	text(x+18,477,"Bấm lên mặt khác để so sánh",13,MUTED)
+	var uv_size:Vector2=(uv[0].max(uv[1]).max(uv[2])-uv[0].min(uv[1]).min(uv[2]))*128.
+	text(x+18,477,"Khung UV    %s × %s px"%[snappedf(uv_size.x,.01),snappedf(uv_size.y,.01)],13,MUTED)
+	button(Rect2(x+18,489,248,35),"Tô sáng cùng ô ảnh    A","match",lab.match_tile)
 	var world:Vector3=lab.mill.parts[s.index].to_global(s.position)
 	var point:Vector2=lab.camera.unproject_position(world)/ratio
 	var triangle:=PackedVector2Array()
@@ -119,4 +121,4 @@ func press(p:Vector2)->bool:
 	if not action.is_empty():
 		lab.command(action)
 		return true
-	return Rect2(22,22,222,529).has_point(p/ratio) or (not lab.sample.is_empty() and Rect2(get_viewport_rect().size.x/ratio-306,22,284,473).has_point(p/ratio))
+	return Rect2(22,22,222,529).has_point(p/ratio) or (not lab.sample.is_empty() and Rect2(get_viewport_rect().size.x/ratio-306,22,284,518).has_point(p/ratio))

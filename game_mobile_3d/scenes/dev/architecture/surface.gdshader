@@ -2,6 +2,8 @@ shader_type spatial;
 render_mode diffuse_lambert, specular_disabled;
 uniform sampler2D atlas : source_color, filter_nearest, repeat_enable;
 uniform int mode=0;
+uniform bool highlight=false;
+uniform vec2 tile_index;
 varying flat vec4 limits;
 varying float facing;
 varying float height;
@@ -24,5 +26,14 @@ void fragment(){
 	}
 	ALBEDO=mode==1?vec3(0.):color*contact*mix(.65,.97,max(0.,facing));
 	EMISSION=mode==1?color:vec3(0.);
+	if(highlight){
+		bool match_tile=floor(fract(coord)*8.)==tile_index;
+		if(match_tile){
+			EMISSION+=vec3(.52,.21,.04);
+		}else{
+			ALBEDO=vec3(dot(color,vec3(.18,.6,.22))*.12);
+			EMISSION=vec3(.018,.028,.032);
+		}
+	}
 	ROUGHNESS=1.;
 }
