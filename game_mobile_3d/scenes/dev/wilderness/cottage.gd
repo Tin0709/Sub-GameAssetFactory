@@ -210,6 +210,7 @@ func chimney(p:Vector3)->void:
 
 func entrance()->void:
 	box(0,1.61,.159,1.42,2.39,.17,POST)
+	hit(0,1.67,.196,1.46,2.38,.359)
 	for j in 6:box(-.47+j*.188,1.67,.26,.181,2.15,.1,pick(WOOD))
 	for y in [1.91,3.49]:
 		box(-.37,y,.327,.39,.087,.055,IRON)

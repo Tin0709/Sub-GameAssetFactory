@@ -69,7 +69,7 @@ func run()->void:
 	check(lab.camera.position.x>5.57 and lab.distance<1.32,"Camera obstruction")
 	lab.yaw=PI*.5
 	for i in 98:
-		p.requested_direction=Vector2(1,.235)
+		p.requested_direction=Vector2.RIGHT
 		await physics_frame
 	p.requested_direction=Vector2.ZERO
 	await wait_frames(22)
