@@ -3,6 +3,7 @@ render_mode diffuse_lambert,specular_disabled;
 varying vec3 p;
 varying vec3 n;
 uniform bool summer_house = false;
+uniform vec2 bend;
 float h(vec2 id){
 	vec3 t=fract(id.xyx*vec3(.1132,.1731,.1031));
 	t+=dot(t,t.yxz+31.32);
@@ -26,8 +27,8 @@ void fragment(){
 		float foot=q.x-(10.7-.83*q.y+2.26*sin(q.y*.29));
 		float track=abs(foot)*.81+max(0.,-q.y);
 		if(summer_house){
-			float branch=abs(q.y-mix(6.,18.,smoothstep(8.,29.,q.x))-1.2*sin((q.x-8.)*PI/16.))+max(0.,8.-q.x);
-			if(q.x>40.) branch=abs(length(q-vec2(40.,11.))-7.)+max(0.,11.-q.y);
+			float branch=abs(q.y-mix(6.,bend.y+7.,smoothstep(8.,29.,q.x))-1.2*sin((q.x-8.)*TAU/(bend.x-8.)))+max(0.,8.-q.x);
+			if(q.x>bend.x) branch=abs(length(q-bend)-7.)+max(0.,bend.y-q.y);
 			track=min(track,branch);
 		}
 

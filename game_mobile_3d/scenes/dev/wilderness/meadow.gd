@@ -2,21 +2,27 @@ extends "res://scenes/dev/art_direction_v3/tree.gd"
 const SOIL=preload("res://scenes/dev/wilderness/pasture.gdshader")
 const GRAIN=preload("res://scenes/dev/wilderness/hearth.gdshader")
 const LIMIT:=60
-# Building Lab uses metres. The roof ridge is 5.5 m west of the site centre.
-const SITE:=Vector3(35.5,0.,-3.)
+# Native crafting_table spans one GLB unit. Match the standing model, not
+# the 1.8-block collision box. JadeBody is ~1.68 m sole to crown, without hair.
+const BLOCK:=1.68/1.875
+const RIDGE:=Vector3(30.,0.,0.)
+const SITE:=RIDGE+Vector3(5.5,0.,-3.)*BLOCK
+const GATE:=Vector2(SITE.x,SITE.z)+Vector2(11.5,13.5)*BLOCK
+const BEND:=GATE+Vector2(-7.,.5)
 var summer_house:=false
 var noise:=FastNoiseLite.new()
 
 func plot_edge(x:float,z:float)->float:
-	return maxf(absf(x-SITE.x)-20.5,absf(z-SITE.z)-16.)
+	return maxf(absf(x-SITE.x)-20.5*BLOCK,absf(z-SITE.z)-16.*BLOCK)
 
 func rise(x:float,z:float)->float:
 	var r:=Vector2(x,z).length()
 	var y:float=smoothstep(12.,37.,r)*(.81*sin(x*.174+z*.074)+.72*cos(z*.19)+.52*sin((x+z)*.23)+.6)
 	if summer_house and r<65.:
 		# Leave the original lawn, lower slabs and pond surface exposed.
-		var bed:=-.115
-		if x>=26. and x<=35. and z>=-15. and z<=-10.:bed=-.95
+		var bed:=-.115*BLOCK
+		var local:=Vector2(x-SITE.x,z-SITE.z)/BLOCK
+		if local.x>=-10. and local.x<=0. and local.y>=-12.5 and local.y<=-6.5:bed=-.95*BLOCK
 		y=lerpf(bed,y,smoothstep(1.,7.,plot_edge(x,z)))
 		# A broad, gently rising observation hill behind the level comparison strip.
 		var clearing:=smoothstep(12.,19.,z)*(1.-smoothstep(50.,57.,z))*(1.-smoothstep(18.,29.,absf(x-15.)))
@@ -33,8 +39,8 @@ func track(x:float,z:float)->float:
 	var old:=absf(x-(10.7-.83*z+2.26*sin(z*.29)))*.81+maxf(0.,-z)
 	if not summer_house:return old
 	# Match pasture.gdshader. Bend into the opening in the front fence.
-	var branch:=absf(z-lerpf(6.,18.,smoothstep(8.,29.,x))-1.2*sin((x-8.)*PI/16.))+maxf(0.,8.-x)
-	if x>40.:branch=absf(Vector2(x-40.,z-11.).length()-7.)+maxf(0.,11.-z)
+	var branch:=absf(z-lerpf(6.,BEND.y+7.,smoothstep(8.,29.,x))-1.2*sin((x-8.)*TAU/(BEND.x-8.)))+maxf(0.,8.-x)
+	if x>BEND.x:branch=absf((Vector2(x,z)-BEND).length()-7.)+maxf(0.,BEND.y-z)
 	return minf(old,branch)
 
 func vacant(p:Vector2,_clearance:float)->bool:
@@ -126,6 +132,7 @@ func land()->void:
 	var soil:=ShaderMaterial.new()
 	soil.shader=SOIL
 	soil.set_shader_parameter("summer_house",summer_house)
+	soil.set_shader_parameter("bend",BEND)
 	terrain.material_override=soil
 	terrain.name="Meadow"
 	world.add_child(terrain)

@@ -19,10 +19,10 @@ const VIEWS=[
 	[Vector3(4.1,.1,-10.8),2.86,-.054,5.63],
 	# Matched marks, 26.5 m from each ridge centre. No auto-fit.
 	[Vector3(0.,.1,26.5),0.,-.129,6.8],
-	[Vector3(30.,.1,26.5),0.,-.129,6.8],
-	[Pasture.SITE+Vector3(1.5,.18,4.95),0.,.54,3.45],
+	[Pasture.RIDGE+Vector3(0.,.1,26.5),0.,-.129,6.8],
+	[Pasture.SITE+Vector3(1.5,.18,4.95)*Pasture.BLOCK,0.,.54,3.45],
 	[Vector3(14.5,.1,35.),0.,-.028,9.],
-	[Vector3(47.,.1,18.1),.66,-.172,6.25]]
+	[Vector3(Pasture.GATE.x,.1,Pasture.GATE.y+7.6),.66,-.172,6.25]]
 var presentation:=Presentation.new()
 var cottage:=Cottage.new()
 var town:=Pasture.new()
@@ -87,7 +87,7 @@ func _ready()->void:
 	cover.town=town
 	add_child(cover)
 	if not cover.grow(player,[]):push_warning("Check private ForestA1 bundle in MD2_RESEARCH_ROOT")
-	elif red:cover.plant_yard(roots_path,red.position)
+	elif red:cover.plant_yard(roots_path,red.global_transform)
 	var sphere:=SphereShape3D.new()
 	sphere.radius=.22
 	probe.shape=sphere
@@ -109,6 +109,7 @@ func load_summer_house()->void:
 			return
 		red=model
 		red.name="RedSummerHouse"
+		red.scale=Vector3.ONE*Pasture.BLOCK
 		red.position=Pasture.SITE
 		add_child(red)
 		add_child(doors)
@@ -120,7 +121,7 @@ func load_summer_house()->void:
 func toggle_doors()->void:
 	if not red:return
 	for door in doors.assemblies.values():
-		if door.global_position.distance_to(player.global_position)<Doors.USE_REACH:
+		if door.global_position.distance_to(player.global_position)<Doors.USE_REACH*Pasture.BLOCK:
 			doors.use_pointed(player,{"object":door})
 
 func missing()->void:
