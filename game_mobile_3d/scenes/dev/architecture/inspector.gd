@@ -78,8 +78,8 @@ func timeline()->void:
 	for i in lab.lighting.HOURS.size():
 		var caption:=timestamp(roundi(lab.lighting.HOURS[i]*60.))
 		button(Rect2(38+i*48,548,45,34),caption,"time"+str(i),lab.lighting.phase==i,13)
-	if not lab.grass_ready:text(28,620,"Thiếu texture cỏ MD2",13,GOLD)
-	elif not lab.lighting.active:text(28,620,"Ánh sáng dự phòng",13,GOLD)
+	if not lab.grass_ready:text(28,673,"Thiếu texture cỏ MD2",13,GOLD)
+	elif not lab.lighting.active:text(28,673,"Ánh sáng dự phòng",13,GOLD)
 
 func panel(rect:Rect2,color:Color,radius:int=12)->void:
 	var style:=StyleBoxFlat.new()
@@ -116,7 +116,7 @@ func tour(w:float,h:float)->void:
 		button(Rect2(36,181+i*30,194,26),str(i+1)+"    "+visit.STOPS[i],"stop"+str(i),visit.walking and visit.stop==i,13)
 	button(Rect2(36,368,194,31),"K    Tắt đèn" if visit.lamps_on else "K    Bật đèn","lamps",false,13)
 	button(Rect2(36,403,194,30),"T    Bóng khe và viền  ·  "+("Bật" if visit.show_finish else "Tắt"),"finish",visit.show_finish,13)
-	if visit.error!="":text(36,625,visit.error,14,GOLD)
+	if visit.error!="":text(w-205,214,visit.error,13,GOLD)
 	panel(Rect2(w-208,22,186,53),INK)
 	button(Rect2(w-198,32,166,33),"Esc    Về thư viện","back",false,13)
 	timeline()
