@@ -1,5 +1,33 @@
 extends "res://scenes/dev/greyford_v2/cover.gd"
 
+const Plains=preload("res://scenes/dev/actions_stuff_research/overworld_fidelity_v001/plains_ground_planting.gd")
+const Pasture=preload("res://scenes/dev/wilderness/meadow.gd")
+const CENTRE:=Vector3(9.6,0.,8.7)
+const BUSHES:=[
+	["SM_PlainsBush_02",Vector2(-1.75,.45),0],
+	["SM_PlainsBush_03",Vector2(.78,-1.02),1],
+	["SM_PlainsBush_03",Vector2(1.25,1.69),3],
+]
+var shrubs:Array[MultiMeshInstance3D]=[]
+
+func _plant_local_species(bundle:Bundle)->void:
+	var names:=Plains.load_species(bundle,PackedStringArray(["SM_PlainsBush_02","SM_PlainsBush_03"]))
+	if names.size()!=2:
+		push_warning("PlainsA1 shrub sources unavailable or changed")
+		return
+	for row in BUSHES:
+		var mesh:Mesh=bundle.meshes[names[row[0]]]
+		var bounds:=mesh.get_aabb()
+		var base:=CENTRE+Vector3(row[1].x,0.,row[1].y)*Pasture.BLOCK
+		base.y=town.rise(base.x,base.z)-.025
+		var data:=PackedFloat32Array()
+		var size:=Vector2(maxf(bounds.size.x,bounds.size.z),bounds.size.y)*Pasture.BLOCK
+		_layout._add_patch(data,bounds,base,row[2]*PI*.5,size,shrubs.size()*2.4,0.)
+		var patch:=_batch(mesh,data,true)
+		patch.name="Shrub_%d"%shrubs.size()
+		add_child(patch)
+		shrubs.append(patch)
+
 # Use the original building's planting points with Wilderness' shared wind/interaction field.
 func plant_yard(path:String,site:Transform3D)->void:
 	if not FileAccess.file_exists(path):return

@@ -8,6 +8,10 @@ var _batches:=[PackedFloat32Array(),PackedFloat32Array(),PackedFloat32Array(),Pa
 var _random:=RandomNumberGenerator.new()
 var _layout:=Planting.new()
 
+# Let a scene register its own plants before binding the common wind and spring field.
+func _plant_local_species(_bundle:Bundle)->void:
+	pass
+
 func grow(actor:CharacterBody3D, patches:Array[Vector3]) -> bool:
 	var source:=Bundle.new()
 	var path:=Bundle.default_path()
@@ -39,6 +43,7 @@ func grow(actor:CharacterBody3D, patches:Array[Vector3]) -> bool:
 		_meshes.append(fan)
 		_bounds.append(fan.get_aabb())
 	meadow_source.free()
+	_plant_local_species(grass)
 	_actor=actor
 	_plants=grass.materials
 	_material=_plants[0]

@@ -22,7 +22,9 @@ const VIEWS=[
 	[Pasture.RIDGE+Vector3(0.,.1,26.5),0.,-.129,6.8],
 	[Pasture.SITE+Vector3(1.5,.18,4.62)*Pasture.BLOCK,0.,.54,3.45],
 	[Vector3(14.5,.1,35.),0.,-.028,9.],
-	[Vector3(Pasture.GATE.x,.1,Pasture.GATE.y+7.6),.66,-.172,6.25]]
+	[Vector3(Pasture.GATE.x,.1,Pasture.GATE.y+7.6),.66,-.172,6.25],
+	[Cover.CENTRE+Vector3(-.8,.1,3.6),-.41,.24,4.9],
+	[Cover.CENTRE+Vector3(0.,.1,0.),PI*.25,.70,7.]]
 var presentation:=Presentation.new()
 var cottage:=Cottage.new()
 var town:=Pasture.new()
@@ -42,6 +44,7 @@ var smoke:Array[MeshInstance3D]=[]
 var flow_time:=0.
 var probe:=PhysicsShapeQueryParameters3D.new()
 var still:=false
+var bush_view:=false
 @onready var camera:Camera3D=$View
 
 func _ready()->void:
@@ -138,6 +141,7 @@ func info()->void:
 	var help:=Label.new()
 	help.text="WASD  Di chuyển     Shift  Đi chậm     Space  Nhảy     Chuột phải  Xoay     Cuộn  Zoom     F  Ẩn Jade     H  Ẩn phím\n"
 	help.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+	help.text+="0  Bên bụi lá     B  Góc trên cao     R  Trở về nhà gỗ\n"
 	help.text+="1–4  Nhà gỗ     5 / 6  Cùng khoảng cách     7  Cửa nhà đỏ     8  Cả hai nhà     9  Cổng vườn     E  Mở / đóng cửa" if red else "1–4  Nhà gỗ     Thiếu dữ liệu Red Summer House trong MD2 Research"
 	help.add_theme_font_size_override("font_size",14)
 	var pad:=StyleBoxFlat.new()
@@ -230,9 +234,10 @@ func breeze(dt:float)->void:
 		m.transparency=1.-smoothstep(0.,.135,t)*(1.-smoothstep(.36,1.,t))
 
 func reset_view(index:int)->void:
-	if index>=4 and not red:
+	if index in [4,5,6,7,8] and not red:
 		$HUD.show()
 		return
+	bush_view=index==10
 	var v:Array=VIEWS[index]
 	yaw=v[1]
 	pitch=v[2]
@@ -256,6 +261,8 @@ func _unhandled_input(e:InputEvent)->void:
 		if e.button_index==MOUSE_BUTTON_WHEEL_DOWN:zoom=minf(12.,zoom/.895)
 	elif e is InputEventKey and e.pressed and not e.echo:
 		if e.keycode>=KEY_1 and e.keycode<=KEY_9:reset_view(e.keycode-KEY_1)
+		if e.keycode==KEY_0:reset_view(9)
+		if e.keycode==KEY_B:reset_view(9 if bush_view else 10)
 		if e.keycode==KEY_E:toggle_doors()
 		if e.keycode==KEY_R:
 			still=false
@@ -266,6 +273,20 @@ func _unhandled_input(e:InputEvent)->void:
 func look(p:Vector3,dt:float)->void:
 	var orbit:=Basis(Vector3.UP,yaw)
 	var arm:=orbit*Vector3(0.,sin(pitch),cos(pitch))
+	if bush_view and p.distance_to(Cover.CENTRE)>4.5:
+		bush_view=false
+		pitch=.24
+		zoom=4.9
+	if bush_view:
+		camera.projection=Camera3D.PROJECTION_ORTHOGONAL
+		camera.size=zoom*.66
+		camera.global_position=Vector3(p.x,floor_height+.74,p.z)+arm*8.
+		camera.global_transform.basis=orbit*Basis(Vector3.RIGHT,-pitch)
+		glow.position=p+arm*1.7+Vector3.UP*1.81
+		jade.visible=not still
+		glow.visible=jade.visible
+		return
+	camera.projection=Camera3D.PROJECTION_PERSPECTIVE
 	var eye:=Vector3(p.x,floor_height+1.65,p.z)
 	var motion:=arm*zoom+orbit.x*minf(.235*zoom,1.47)
 	probe.transform=Transform3D(Basis.IDENTITY,eye)
