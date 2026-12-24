@@ -2,7 +2,7 @@ extends Node3D
 const Cottage=preload("res://scenes/dev/wilderness/cottage.gd")
 const Pasture=preload("res://scenes/dev/wilderness/meadow.gd")
 const SkyField=preload("res://scripts/world_map_ambient_recipe.gd")
-const Skin=preload("res://scripts/mechanic_lab_player_skin.gd")
+const Appearance=preload("res://scripts/mechanic_lab_player_skin.gd")
 const Hero=preload("res://scenes/dev/greyford_v2/jade_actor.gd")
 const Cover=preload("res://scenes/dev/greyford_v2/cover.gd")
 const Presentation=preload("res://scripts/world_map_presentation.gd")
@@ -16,7 +16,7 @@ var cottage:=Cottage.new()
 var town:=Pasture.new()
 var cover:=Cover.new()
 var player:Hero
-var jade:Skin
+var jade:Appearance
 var sun:=DirectionalLight3D.new()
 var env:=Environment.new()
 var glow:=OmniLight3D.new()
@@ -25,7 +25,7 @@ var pitch:=0.
 var distance:=0.
 var zoom:=0.
 var floor_height:=0.
-var intro:=1.
+
 var smoke:Array[MeshInstance3D]=[]
 var flow_time:=0.
 var probe:=PhysicsShapeQueryParameters3D.new()
@@ -60,7 +60,7 @@ func _ready()->void:
 		return
 	presentation.setup()
 	for m in player.find_children("*","MeshInstance3D",true,false):m.hide()
-	jade=Skin.new()
+	jade=Appearance.new()
 	if not jade.setup(player,"Jade"):
 		jade.free()
 		missing()
@@ -191,7 +191,7 @@ func reset_view(index:int)->void:
 	p.y+=town.rise(p.x,p.z)
 	player._reset_map_actor_at(p,yaw+PI)
 	floor_height=p.y-.1
-	intro=1.
+
 	cover.refresh(p,true)
 	look(p,0.)
 
@@ -199,7 +199,7 @@ func _unhandled_input(e:InputEvent)->void:
 	if e is InputEventMouseMotion and e.button_mask&MOUSE_BUTTON_MASK_RIGHT:
 		yaw-=e.relative.x*.005
 		pitch=clampf(pitch+e.relative.y*.004,-.74,1.19)
-		intro=0.
+
 	elif e is InputEventMouseButton and e.pressed:
 		if e.button_index==MOUSE_BUTTON_WHEEL_UP:zoom=maxf(1.65,zoom*.895)
 		if e.button_index==MOUSE_BUTTON_WHEEL_DOWN:zoom=minf(12.,zoom/.895)
