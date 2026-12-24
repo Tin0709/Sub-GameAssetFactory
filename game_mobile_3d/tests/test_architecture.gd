@@ -160,6 +160,10 @@ func hearth_test()->void:
 	press(KEY_J)
 	check(not lab.jade.visible and f.solo==4,"Hide scale without changing item")
 	press(KEY_J)
+	press(KEY_2)
+	var zoom:float=lab.camera.size
+	lab.command("prop6")
+	check(lab.part==1 and is_equal_approx(lab.camera.size,zoom),"Keep front scale")
 	var pairs:=0
 	for i in 16:
 		lab.command("prop"+str(i+1))

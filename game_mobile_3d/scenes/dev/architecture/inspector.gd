@@ -129,6 +129,10 @@ func _draw()->void:
 			var piece:MeshInstance3D=f.pieces[f.solo if j==0 else -1]
 			var dims:Vector3=(piece.basis*piece.mesh.get_aabb().size).abs()/piece.scale
 			text(40,396+22*j,"%.2f × %.2f × %.2f   %s"%[dims.x,dims.z,dims.y,f.collection_name() if j==0 else "MD2"],12,ACCENT if j==0 else GOLD)
+	elif lab.jade.visible:
+		var d:Vector3=lab.furniture_bounds.size
+		text(40,396,"Rộng × sâu × cao",13,ACCENT)
+		text(40,418,"%.2f × %.2f × %.2f m"%[d.x,d.z,d.y],14)
 	else:
 		text(40,396,"%d tam giác"%total,15)
 		if props or lab.building:

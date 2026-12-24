@@ -171,6 +171,8 @@ func show_set(index:int)->bool:
 
 func isolate(index:int,compare:=false)->void:
 	if furniture.group<0 or index< -1 or index>=furniture.SETS[furniture.group].items.size():return
+	var keep_frame:=jade.visible and furniture.group==furniture.HEARTH and index>=0 and not compare
+	var previous_size:=size
 	if compare and furniture.can_pair(index):
 		if not furniture.pair(index,mill,self,material.shader):
 			panel.queue_redraw()
@@ -182,7 +184,10 @@ func isolate(index:int,compare:=false)->void:
 	for i in furniture.pieces.size():
 		if furniture.pieces[i].visible:ref_count+=furniture.arrays[i][Mesh.ARRAY_INDEX].size()/3
 	atlas=furniture.textures[maxi(0,index)]
-	select(0)
+	select(part if keep_frame else 0)
+	if keep_frame:
+		size=previous_size
+		view()
 
 func change_building(index:int)->void:
 	if (index==building and furniture.group<0) or index<0 or index>=library.available.size() or not library.available[index]:return
@@ -269,7 +274,7 @@ func frame_reference()->void:
 			projected_box=projected_box.expand(feet+Vector3(0,-.46*sin(pitch),0))
 		focus=origin+basis*projected_box.get_center()
 		size=maxf(.45,maxf(projected_box.size.y*1.47,projected_box.size.x*1.12))
-		if jade.visible:size=maxf(4.05,size)
+		if jade.visible:size=4.25
 		zoom_limit=maxf(9.,size*1.75)
 		return
 	var row:Dictionary=Library.ENTRIES[building]
