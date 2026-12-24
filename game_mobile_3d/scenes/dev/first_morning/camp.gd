@@ -3,6 +3,8 @@ const Valley=preload("valley.gd")
 var fire:=OmniLight3D.new()
 var embers:Array[MeshInstance3D]=[]
 var clock:=0.
+var heat:=1.
+var shafts:=ShaderMaterial.new()
 
 func build(land:Valley)->Node3D:
 	world=Node3D.new()
@@ -67,8 +69,8 @@ func build(land:Valley)->Node3D:
 			hit(p.x,p.y-.34,p.z,w,h+.34,w)
 	flush()
 	fire.position=Vector3(0.,1.04,0.)
-	fire.light_color=Color("ff8c31")
-	fire.omni_range=6.6
+	fire.light_color=Color("ff9a37")
+	fire.omni_range=7.2
 	fire.omni_attenuation=1.32
 	world.add_child(fire)
 	for i in 40:
@@ -77,7 +79,7 @@ func build(land:Valley)->Node3D:
 		var m:=StandardMaterial3D.new()
 		m.shading_mode=BaseMaterial3D.SHADING_MODE_UNSHADED
 		if i<32:
-			m.albedo_color=Color(4.,.42,.02) if i%3 else Color(5.,2.3,.31)
+			m.albedo_color=Color(3.6,.64,.086) if i%3 else Color(5.,2.32,.61)
 		else:
 			m.transparency=BaseMaterial3D.TRANSPARENCY_ALPHA
 			m.albedo_color=Color(.56,.59,.65,.14)
@@ -90,24 +92,22 @@ func build(land:Valley)->Node3D:
 
 func tick(dt:float)->void:
 	clock+=dt
-	fire.light_energy=6.7+.54*sin(clock*9.)+.32*cos(clock*17.)
+	fire.light_energy=heat*(6.7+.54*sin(clock*9.)+.32*cos(clock*17.))
 	for i in embers.size():
 		var phase:=i*2.4
 		var f:=fposmod(clock*(1.23 if i<20 else (.56 if i<32 else .29))+i*.38197,1.)
 		var v:=embers[i]
 		if i<20:
-			var r:=(1.-f)*.34
+			var r:=(1.-f)*.276
 			v.position=Vector3(cos(phase)*r+.081*sin(clock*5.+f*4.),.34+f*(.86+.26*sin(phase)),sin(phase)*r)
-			v.scale=Vector3(.178,.341,.178)*(1.36-f)
+			v.scale=Vector3(.16,.31,.16)*(1.44-f)
 		else:
 			v.position=Vector3(.35*cos(phase+f*4.)-.53*f*f,.69+f*2.62,sin(phase+f*3.)*.28)
 			v.scale=Vector3.ONE*(.045*(1.-.86*f) if i<32 else .21+.42*f)
 			if i>=32:v.material_override.albedo_color.a=.125*sin(f*PI)
 
-func sunbreaks(land:Valley,sunlight:Vector3)->void:
-	var shafts:=ShaderMaterial.new()
+func sunbreaks(land:Valley)->void:
 	shafts.shader=preload("sunbreak.gdshader")
-	shafts.set_shader_parameter("sunlight",sunlight)
 	var sheet:=QuadMesh.new()
 	sheet.size=Vector2(4.,1.)
 	var sites:=[Vector2(-6.,-5.),Vector2(4.,-6.),Vector2(1.,-16.),Vector2(-14.,3.)]

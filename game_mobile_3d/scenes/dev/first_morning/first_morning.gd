@@ -16,6 +16,8 @@ var env:=Environment.new()
 var glow:=OmniLight3D.new()
 var sky_dome:=MeshInstance3D.new()
 var probe:=PhysicsShapeQueryParameters3D.new()
+var cycle:=preload("sun_cycle.gd").new()
+var clock:=preload("clock.gd").new()
 var still:=false
 var aerial:=false
 var floor_height:=0.
@@ -42,7 +44,7 @@ func _ready()->void:
 	land.build(source.root)
 	add_child(forest)
 	add_child(camp.build(land))
-	camp.sunbreaks(land,sun.global_basis.z)
+	camp.sunbreaks(land)
 	add_child(cover)
 	$HUD.add_child(help)
 	help.position=Vector2(22.,20.)
@@ -77,9 +79,16 @@ func _ready()->void:
 	probe.collision_mask=1
 	probe.exclude=[player.get_rid()]
 	help.hide()
+	$HUD.add_child(clock)
+	clock.changed.connect(_set_time)
+	clock.select(0)
 	ready_to_walk=true
 	travel(0)
 	print("FIRST_MORNING blocks=",Valley.SIDE," trees=",forest.count," species=",cover._meshes.size()," lighting=",cover._lighting.active)
+
+func _set_time(value:int)->void:
+	idle=0.
+	cycle.apply(self,value)
 
 func _exit_tree()->void:
 	Engine.max_fps=saved_fps
@@ -114,6 +123,9 @@ func _unhandled_input(e:InputEvent)->void:
 		idle=0.
 		if e.keycode>=KEY_1 and e.keycode<=KEY_4:travel(e.keycode-KEY_1)
 		match e.keycode:
+			KEY_T:clock.visible=not clock.visible
+			KEY_LEFT:clock.slider.value-=1
+			KEY_RIGHT:clock.slider.value+=1
 			KEY_R:travel(0)
 			KEY_F:still=not still
 			KEY_H:help.visible=not help.visible
@@ -134,10 +146,11 @@ func _process(dt:float)->void:
 	if aerial or overview_active:
 		overview_active=aerial
 		forest.canopy.set_shader_parameter("overlook",p-camera.position if aerial else Vector3.ZERO)
+	cycle.adapt(self,p)
 	cover.refresh(p,false)
 	camp.tick(dt)
 	if help.visible:
-		help.text="FIRST MORNING    /    %d FPS\nWASD  Chạy     Shift  Đi bộ     Space  Nhảy\nChuột phải  Xoay     Lăn chuột  Thu phóng\n1  Trại     2  Lối mòn     3  Bìa rừng     4  Đồng hoa\nB  Toàn cảnh     F  Ẩn Jade     Z  60 / 120 FPS     H  Đóng"%limit
+		help.text="FIRST MORNING    /    %d FPS\nWASD  Chạy     Shift  Đi bộ     Space  Nhảy\nChuột phải  Xoay     Lăn chuột  Thu phóng\n1  Trại     2  Lối mòn     3  Bìa rừng     4  Đồng hoa\nB  Toàn cảnh     F  Ẩn Jade     Z  60 / 120 FPS     H  Đóng\nT  Thanh giờ     ← / →  Chỉnh phút"%limit
 
 func look(p:Vector3,dt:float)->void:
 	var orbit:=Basis(Vector3.UP,yaw)
@@ -207,7 +220,7 @@ func light()->void:
 	dome.mesh=shell
 	dome.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	var sky_mat:=ShaderMaterial.new()
-	sky_mat.shader=preload("res://scenes/dev/wilderness/haze.gdshader")
+	sky_mat.shader=preload("sky.gdshader")
 	sky_mat.set_shader_parameter("sun_ray",sun.global_basis.z)
 	dome.material_override=sky_mat
 	add_child(dome)

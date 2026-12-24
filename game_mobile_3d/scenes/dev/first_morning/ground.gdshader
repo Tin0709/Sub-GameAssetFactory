@@ -3,6 +3,7 @@ render_mode specular_disabled;
 uniform sampler2D data_map : filter_linear, repeat_disable;
 uniform sampler2D turf : source_color, filter_nearest_mipmap, repeat_enable;
 uniform vec4 grid;
+uniform float gold;
 varying vec3 p;
 varying vec3 n;
 float hash(vec2 uv){
@@ -25,6 +26,8 @@ void fragment(){
 	vec3 soil=mix(vec3(.30,.127,.046),vec3(.49,.269,.105),data.g)*grit;
 	vec3 grass=texture(turf,face).rgb*mix(vec3(.62,.89,.85),vec3(1.57,1.29,.67),data.b);
 	grass*=.66+.65*data.a;
+	grass*=mix(vec3(1.),mix(vec3(.82,.93,1.27),vec3(1.24,1.07,.74),data.b),gold);
+	soil*=vec3(.92,.86,.72);
 	float top;
 	if(n.y<.5){
 		top=(texelFetch(data_map,ivec2(floor(p.xz-grid.xy-n.xz*.48)),0).r*255.-80.)*.25;

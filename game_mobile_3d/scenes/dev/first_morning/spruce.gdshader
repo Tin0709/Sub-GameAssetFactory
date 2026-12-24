@@ -2,6 +2,8 @@ shader_type spatial;
 render_mode cull_disabled,specular_disabled;
 uniform sampler2D atlas : source_color, filter_nearest_mipmap, repeat_disable;
 uniform vec3 overlook;
+uniform float gold;
+varying float leaf;
 varying float lightness;
 varying float sway;
 void vertex(){
@@ -19,9 +21,20 @@ void vertex(){
 }
 void fragment(){
 	vec4 t=texture(atlas,UV);
-	bool leaf=UV.x<.5;
-	if(t.a<.345 || (leaf && length(VERTEX)<1.35))discard;
-	vec3 c=leaf?t.rgb*vec3(.90,1.97,1.85):t.rgb*vec3(1.2,.94,.77);
+	leaf=1.-step(.5,UV.x);
+	if(t.a<.345 || (leaf>.5 && length(VERTEX)<1.35))discard;
+	vec3 c=leaf>.5?t.rgb*vec3(.73,1.84,2.15):t.rgb*vec3(1.02,.89,.81);
 	ALBEDO=c*lightness;
 	ROUGHNESS=1.;
+}
+
+void light(){
+	float incident=max(0.,dot(NORMAL,LIGHT));
+	vec3 lift=vec3(1.);
+	if(LIGHT_IS_DIRECTIONAL){
+		// Golden transmission confined to the lit, upper faces of each crown.
+		float lit=leaf*gold*smoothstep(.1,.54,incident)*smoothstep(.72,1.21,lightness);
+		lift=mix(lift,vec3(4.1,1.76,.65),lit);
+	}
+	DIFFUSE_LIGHT+=LIGHT_COLOR*lift*(ATTENUATION*incident/PI);
 }
