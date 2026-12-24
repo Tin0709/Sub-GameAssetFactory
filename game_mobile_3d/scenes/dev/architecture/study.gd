@@ -12,6 +12,8 @@ const VIEWS:=["Toàn cảnh","Mặt đứng","Mặt bên","Mái"]
 var library:=Library.new()
 var furniture:=preload("res://scenes/dev/architecture/furniture.gd").new()
 var furniture_bounds:AABB
+var jade:=preload("res://scenes/dev/architecture/jade_scale.gd").new()
+var jade_enabled:=true
 var building:=0
 var preview:MeshInstance3D
 var bounds:AABB
@@ -47,6 +49,9 @@ var grass_ready:=false
 
 func _ready()->void:
 	DisplayServer.window_set_title("Architecture Lab   /   01   •   Cối xay gió")
+	jade.name="JadeScale"
+	jade.hide()
+	add_child(jade)
 	if not mill.setup(false):
 		mill.free()
 		var notice:=Label.new()
@@ -233,12 +238,19 @@ func cycle(direction:int)->void:
 			return
 
 func frame_reference()->void:
+	jade.hide()
 	if furniture.group>=0:
 		yaw=[-.52,0.,-PI*.5,0.][part]
 		if not furniture.pair_row.is_empty():
 			if part==0:yaw=-.27
 			furniture_bounds=furniture.arrange(furniture.solo,mill.global_position,yaw)
 		pitch=[.52 if furniture.solo>=0 else .65,0.,0.,PI*.5][part]
+		if furniture.group==furniture.HEARTH and jade_enabled and furniture.solo>=0 and furniture.pair_row.is_empty() and jade.prepare():
+			if part==0:
+				yaw=-.39
+				pitch=.29
+			jade.show()
+			jade.beside(furniture_bounds,yaw)
 		if furniture.group==furniture.HEARTH and furniture.solo<0 and part==0:
 			yaw=0.
 			pitch=.76
@@ -251,8 +263,13 @@ func frame_reference()->void:
 				for vertex:Vector3 in furniture.arrays[i][Mesh.ARRAY_VERTEX]:
 					projected_box=projected_box.expand((piece.to_global(vertex)-origin)*basis)
 		camera_distance=16. if furniture.group==furniture.HEARTH and furniture.solo<0 else 10.
+		if jade.visible:
+			var feet:Vector3=(jade.global_position-origin)*basis
+			projected_box=projected_box.expand(feet+Vector3(.53,1.74*cos(pitch)+.46*sin(pitch),0))
+			projected_box=projected_box.expand(feet+Vector3(0,-.46*sin(pitch),0))
 		focus=origin+basis*projected_box.get_center()
 		size=maxf(.45,maxf(projected_box.size.y*1.47,projected_box.size.x*1.12))
+		if jade.visible:size=maxf(4.05,size)
 		zoom_limit=maxf(9.,size*1.75)
 		return
 	var row:Dictionary=Library.ENTRIES[building]
@@ -281,6 +298,7 @@ func reset()->void:
 
 func select(index:int)->void:
 	part=index
+	jade.hide()
 	sample.clear()
 	shift=Vector3.ZERO
 	if furniture.group>=0 or building!=0:
@@ -320,6 +338,15 @@ func command(action:String)->void:
 	match action:
 		"category":switch_category()
 		"stay":return
+		"jade":
+			if furniture.group!=furniture.HEARTH:return
+			if furniture.solo<0 or not furniture.pair_row.is_empty():
+				jade_enabled=true
+				isolate(4 if furniture.solo<0 else furniture.solo)
+			else:
+				jade_enabled=not jade_enabled
+				select(part)
+			return
 		"compare":
 			var index:int=furniture.solo if furniture.solo>=0 else (5 if furniture.group==furniture.HEARTH else 0)
 			if furniture.can_pair(index):isolate(index,furniture.pair_row.is_empty())
@@ -365,6 +392,7 @@ func _unhandled_input(event:InputEvent)->void:
 			KEY_F:command("category")
 			KEY_7:show_set(furniture.ORIGINAL)
 			KEY_8:show_set(furniture.HEARTH)
+			KEY_J:command("jade")
 			KEY_C:command("compare")
 			KEY_I:command("isolate")
 			KEY_1,KEY_2,KEY_3,KEY_4:select(event.keycode-KEY_1)
@@ -382,6 +410,10 @@ func _unhandled_input(event:InputEvent)->void:
 		if event.button_mask&MOUSE_BUTTON_MASK_RIGHT:
 			yaw-=event.relative.x*.006
 			pitch=clampf(pitch+event.relative.y*.005,.02 if part==0 and outdoors else -1.47,1.52)
+			if jade.visible:
+				var old:=jade.global_position
+				jade.beside(furniture_bounds,yaw)
+				focus+=(jade.global_position-old)*.5
 			if not furniture.pair_row.is_empty():
 				furniture_bounds=furniture.arrange(furniture.solo,mill.global_position,yaw)
 				focus=furniture_bounds.get_center()

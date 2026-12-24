@@ -154,6 +154,11 @@ func _draw()->void:
 				if grid and j>0:rect=Rect2(x+14+((j-1)%2)*111,218+((j-1)/2)*34,105,29)
 				button(rect,name_tag,"prop"+str(j),f.solo==j-1,13)
 			if selected==f.ORIGINAL or grid:
+				if grid:
+					if lab.jade.attempted and not lab.jade.ready_to_show:
+						text(x+15,549,"Thiếu mẫu Jade",13,MUTED)
+					else:
+						button(Rect2(x+14,528,216,31),"J    Ẩn Jade" if lab.jade.visible else "J    Xem cùng Jade","jade",lab.jade.visible,13)
 				if f.can_pair(f.solo if f.solo>=0 else (5 if grid else 0)):
 					var paired:bool=not f.pair_row.is_empty()
 					button(Rect2(x+14,490 if grid else 184+(count+1)*34,216,31),"C    Tắt so sánh" if paired else "C    So với MD2", "compare",paired,13)
@@ -183,7 +188,7 @@ func _draw()->void:
 func right_height()->float:
 	if not lab.sample.is_empty():return 566. if lab.furniture.group>=0 else 518.
 	var f=lab.furniture
-	if f.group==f.HEARTH:return 546.
+	if f.group==f.HEARTH:return 584.
 	if f.group>=0:return 220.+34.*(f.SETS[f.group].items.size()+1)+(36. if f.group==f.ORIGINAL else 0.)
 	return 141. if lab.building!=0 and not lab.Library.ENTRIES[lab.building].has("note") else 176.
 
