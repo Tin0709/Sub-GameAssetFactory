@@ -1,7 +1,7 @@
 extends RefCounted
 ## Authored First Morning times, in minutes. The profile samples are responses,
 ## not wall-clock timestamps from the reference game.
-const Sky=preload("res://scripts/world_map_ambient_recipe.gd")
+const SkyRecipe=preload("res://scripts/world_map_ambient_recipe.gd")
 const Valley=preload("valley.gd")
 const DAWN:=435
 # Hour, elevation, bearing, key, power, sky fill, strength, forest mist, horizon, zenith, shafts.
@@ -63,7 +63,7 @@ func apply(lab,value:int)->void:
 	if fill.available():
 		var ratio:=fill.sample(h)
 		sky_color=sky_color.lerp(Color(sky_color.r*ratio.x,sky_color.g*ratio.y,sky_color.b*ratio.z),.09)
-	Sky.update_sky(env.sky.sky_material,sky_color,radiance)
+	SkyRecipe.update_sky(env.sky.sky_material,sky_color,radiance)
 	fog=_mix(a,b,7,w)
 	env.fog_depth_begin=8.+5.*day
 	env.fog_sun_scatter=.017*day
