@@ -10,6 +10,8 @@ const PanelUI=preload("res://scenes/dev/architecture/inspector.gd")
 const Library=preload("res://scenes/dev/architecture/references.gd")
 const VIEWS:=["Toàn cảnh","Mặt đứng","Mặt bên","Mái"]
 var library:=Library.new()
+var furniture:=preload("res://scenes/dev/architecture/furniture.gd").new()
+var furniture_bounds:AABB
 var building:=0
 var preview:MeshInstance3D
 var bounds:AABB
@@ -58,6 +60,7 @@ func _ready()->void:
 	add_child(mill)
 	base_render_scale=get_viewport().scaling_3d_scale
 	library.scan()
+	furniture.scan()
 	preview=MeshInstance3D.new()
 	preview.name="LocalReference"
 	preview.visible=false
@@ -132,10 +135,47 @@ func setup_ground()->bool:
 	return true
 
 func title()->String:
+	if furniture.group>=0:return furniture.SETS[furniture.group].title
 	return Library.ENTRIES[building].title
 
+func switch_category()->void:
+	if furniture.group>=0:
+		change_building(building)
+		return
+	for step in furniture.SETS.size():
+		var i:=posmod(furniture.last+step,furniture.SETS.size())
+		if furniture.available[i] and show_set(i):return
+	push_warning("No verified furniture set available in MD2 Research.")
+	panel.queue_redraw()
+
+func show_set(index:int)->bool:
+	if index<0 or index>=furniture.available.size() or not furniture.available[index]:return false
+	if index!=furniture.group and not furniture.open(index,mill,self,material.shader):
+		panel.queue_redraw()
+		return false
+	mill.visible=false
+	mill.paused=true
+	preview.visible=false
+	preview.mesh=null
+	reference_arrays=[]
+	reference_pixels=null
+	preview_quality(true)
+	DisplayServer.window_set_title("Architecture Lab   /   Nội thất   •   "+title())
+	isolate(-1)
+	return true
+
+func isolate(index:int)->void:
+	if furniture.group<0 or index< -1 or index>=furniture.pieces.size():return
+	furniture_bounds=furniture.arrange(index,mill.global_position)
+	bounds=AABB(Vector3.ZERO,furniture_bounds.size/mill.scale)
+	ref_count=0
+	for i in furniture.pieces.size():
+		if furniture.pieces[i].visible:ref_count+=furniture.arrays[i][Mesh.ARRAY_INDEX].size()/3
+	atlas=furniture.textures[maxi(0,index)]
+	select(0)
+
 func change_building(index:int)->void:
-	if index==building or index<0 or index>=library.available.size() or not library.available[index]:return
+	if (index==building and furniture.group<0) or index<0 or index>=library.available.size() or not library.available[index]:return
 	if index>0:
 		var mesh:=library.read(index,mill)
 		if mesh==null:
@@ -159,11 +199,9 @@ func change_building(index:int)->void:
 		reference_arrays=[]
 		reference_pixels=null
 		atlas=mill.surface.get_shader_parameter("atlas")
+	furniture.clear()
 	building=index
-	# MSAA samples outside UV islands at shared edges on indexed models.
-	# Supersample these previews without changing their vertex or UV data.
-	get_viewport().msaa_3d=Viewport.MSAA_4X if index==0 else Viewport.MSAA_DISABLED
-	get_viewport().scaling_3d_scale=base_render_scale if index==0 else clampf(2160./get_viewport().size.x,1.,1.5)
+	preview_quality(index!=0)
 	mill.visible=index==0
 	mill.paused=true
 	preview.visible=index!=0
@@ -172,7 +210,17 @@ func change_building(index:int)->void:
 	DisplayServer.window_set_title("Architecture Lab   /   %02d   •   %s"%[index+1,title()])
 	select(0)
 
+func preview_quality(indexed:bool)->void:
+	# Avoid MSAA crossing adjacent UV islands on indexed references.
+	get_viewport().msaa_3d=Viewport.MSAA_DISABLED if indexed else Viewport.MSAA_4X
+	get_viewport().scaling_3d_scale=clampf(2160./get_viewport().size.x,1.,1.5) if indexed else base_render_scale
+
 func cycle(direction:int)->void:
+	if furniture.group>=0:
+		for j in range(1,furniture.available.size()):
+			var i:=posmod(furniture.group+j*direction,furniture.available.size())
+			if furniture.available[i] and show_set(i):return
+		return
 	for j in range(1,library.available.size()):
 		var i:=posmod(building+j*direction,library.available.size())
 		if library.available[i]:
@@ -180,6 +228,22 @@ func cycle(direction:int)->void:
 			return
 
 func frame_reference()->void:
+	if furniture.group>=0:
+		yaw=[-.52,0.,-PI*.5,0.][part]
+		pitch=[.52 if furniture.solo>=0 else .65,0.,0.,PI*.5][part]
+		var basis:=Basis(Vector3.UP,yaw)*Basis(Vector3.RIGHT,-pitch)
+		var origin:=furniture_bounds.get_center()
+		var projected_box:=AABB()
+		for i in furniture.pieces.size():
+			var piece:=furniture.pieces[i]
+			if piece.visible:
+				for vertex:Vector3 in furniture.arrays[i][Mesh.ARRAY_VERTEX]:
+					projected_box=projected_box.expand((piece.to_global(vertex)-origin)*basis)
+		camera_distance=10.
+		focus=origin+basis*projected_box.get_center()
+		size=maxf(.45,maxf(projected_box.size.y*1.47,projected_box.size.x*1.12))
+		zoom_limit=maxf(9.,size*1.75)
+		return
 	var row:Dictionary=Library.ENTRIES[building]
 	yaw=[row.yaw,row.front,row.front-PI*.5,0.][part]
 	pitch=[.48,.0,.0,PI*.5][part]
@@ -199,13 +263,16 @@ func reset()->void:
 	mill.paused=true
 	mill.fan.rotation.z=Mill.PHOTO_ANGLE
 	lighting.set_phase(1)
+	if furniture.group>=0:
+		isolate(-1)
+		return
 	select(0)
 
 func select(index:int)->void:
 	part=index
 	sample.clear()
 	shift=Vector3.ZERO
-	if building!=0:
+	if furniture.group>=0 or building!=0:
 		frame_reference()
 		refresh()
 		return
@@ -219,11 +286,12 @@ func select(index:int)->void:
 	refresh()
 
 func refresh()->void:
-	var landscape:=outdoors and (part==0 or building!=0)
+	var landscape:=outdoors and (part==0 or building!=0 or furniture.group>=0)
 	ground.visible=landscape
 	mill.get_node("Yard").visible=landscape
 	material.set_shader_parameter("mode",mode)
 	if sample.is_empty():match_tile=false
+	furniture.shade(mode,match_tile,sample)
 	material.set_shader_parameter("highlight",match_tile)
 	lighting.set_display(landscape,mode!=1)
 	view()
@@ -239,13 +307,16 @@ func view()->void:
 
 func command(action:String)->void:
 	match action:
+		"category":switch_category()
+		"isolate":
+			if furniture.group>=0 and not sample.is_empty():isolate(sample.index if furniture.solo<0 else -1)
 		"reset":reset()
 		"motion":
-			if building!=0:return
+			if building!=0 or furniture.group>=0:return
 			mill.paused=not mill.paused
 			if not mill.paused and sample.get("index",-1)==2:sample.clear()
 		"yard":
-			if building==0 and part!=0:
+			if furniture.group<0 and building==0 and part!=0:
 				outdoors=true
 				select(0)
 			else:outdoors=not outdoors
@@ -257,6 +328,12 @@ func command(action:String)->void:
 		"light":lighting.next_phase()
 		_:
 			var index:=action.right(1).to_int()
+			if action.begins_with("set"):
+				show_set(index)
+				return
+			if action.begins_with("prop"):
+				isolate(index-1)
+				return
 			if action.begins_with("item"):
 				change_building(index)
 				return
@@ -268,6 +345,8 @@ func command(action:String)->void:
 func _unhandled_input(event:InputEvent)->void:
 	if event is InputEventKey and event.pressed and not event.echo:
 		match event.keycode:
+			KEY_F:command("category")
+			KEY_I:command("isolate")
 			KEY_1,KEY_2,KEY_3,KEY_4:select(event.keycode-KEY_1)
 			KEY_Q:cycle(-1)
 			KEY_E:cycle(1)
@@ -291,7 +370,7 @@ func _unhandled_input(event:InputEvent)->void:
 	elif event is InputEventMouseButton and event.pressed:
 		match event.button_index:
 			MOUSE_BUTTON_WHEEL_UP,MOUSE_BUTTON_WHEEL_DOWN:
-				size=clampf(size*(.88 if event.button_index==MOUSE_BUTTON_WHEEL_UP else 1./.88),1.,zoom_limit)
+				size=clampf(size*(.88 if event.button_index==MOUSE_BUTTON_WHEEL_UP else 1./.88),.14 if furniture.group>=0 else 1.,zoom_limit)
 				view()
 			MOUSE_BUTTON_LEFT:
 				if $Interface.visible and panel.press(event.position):return
@@ -305,34 +384,39 @@ func pick(point:Vector2)->void:
 	sample.clear()
 	var nearest:=INF
 	var pieces:Array=[preview] if building!=0 else mill.parts
+	var props:=furniture.group>=0
+	if props:pieces=furniture.pieces
+	var indexed:=props or building!=0
 	for i in pieces.size():
 		var piece:MeshInstance3D=pieces[i]
 		if not piece.visible:continue
 		var inverse:=piece.global_transform.affine_inverse()
 		var start:=inverse*origin
 		var ray:=inverse.basis*direction
-		var arrays:Array=geometry[i] if building==0 else reference_arrays
+		var arrays:Array=furniture.arrays[i] if props else (geometry[i] if building==0 else reference_arrays)
 		var v:PackedVector3Array=arrays[Mesh.ARRAY_VERTEX]
 		var uv:PackedVector2Array=arrays[Mesh.ARRAY_TEX_UV]
-		var ids:PackedInt32Array=arrays[Mesh.ARRAY_INDEX] if building!=0 else PackedInt32Array()
+		var ids:PackedInt32Array=arrays[Mesh.ARRAY_INDEX] if indexed else PackedInt32Array()
 		for j in range(0,v.size() if building==0 else ids.size(),3):
 			var a:=j if building==0 else ids[j]
 			var b:=j+1 if building==0 else ids[j+1]
 			var c:=j+2 if building==0 else ids[j+2]
-			if building!=0 and (v[b]-v[a]).cross(v[c]-v[a]).dot(ray)<=0.:continue
+			if indexed and (v[b]-v[a]).cross(v[c]-v[a]).dot(ray)<=0.:continue
 			var hit:Variant=Geometry3D.ray_intersects_triangle(start,ray,v[a],v[b],v[c])
 			if hit==null:continue
 			var dist:=start.distance_squared_to(hit)
 			if dist>=nearest:continue
 			var bary:=Geometry3D.get_triangle_barycentric_coords(hit,v[a],v[b],v[c])
 			var coord:=uv[a]*bary.x+uv[b]*bary.y+uv[c]*bary.z
-			if building==0:
+			if not indexed:
 				var lower:=uv[a].min(uv[b]).min(uv[c])
 				var upper:=uv[a].max(uv[b]).max(uv[c])
 				var inset:=((upper-lower)*.25).min(Vector2.ONE*(.20/128.))
 				coord=coord.clamp(lower+inset,upper-inset)
 			var texel:=(coord.posmod(1.)*128.).floor().min(Vector2(127,127))
-			if building!=0 and reference_pixels.get_pixelv(Vector2i(texel)).a<.5:continue
+			if indexed:
+				var pixels:Image=furniture.pixels[i] if props else reference_pixels
+				if pixels.get_pixelv(Vector2i(texel)).a<.5:continue
 			nearest=dist
 			var area:=(v[b]-v[a]).cross(v[c]-v[a]).length()
 			var uv_area:=absf((uv[b]-uv[a]).cross(uv[c]-uv[a]))
@@ -340,6 +424,7 @@ func pick(point:Vector2)->void:
 				"density":128.*sqrt(uv_area/maxf(area,.0000001)),"uv":PackedVector2Array([uv[a],uv[b],uv[c]]),
 				"face":PackedVector3Array([v[a],v[b],v[c]])}
 	if not sample.is_empty():
+		if props:atlas=furniture.textures[sample.index]
 		mill.paused=true
 		$Interface.show()
 		material.set_shader_parameter("tile_index",(sample.pixel/16.).floor())
