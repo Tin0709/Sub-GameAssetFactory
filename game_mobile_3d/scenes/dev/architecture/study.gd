@@ -19,6 +19,7 @@ var ref_count:=0
 var focus:=Vector3.ZERO
 var camera_distance:=14.
 var zoom_limit:=21.
+var base_render_scale:=1.
 const PARTS:=["Toàn bộ","Chân tháp","Thân và mái","Cánh quạt"]
 const FOCUS:=[Vector3(.0,4.17,1.48),Vector3(0,1.4,0),Vector3(0,5.7,0),Vector3(0,6.5,3.)]
 const SPAN:=[12.6,7.25,9.65,9.6]
@@ -55,6 +56,7 @@ func _ready()->void:
 		set_process_unhandled_input(false)
 		return
 	add_child(mill)
+	base_render_scale=get_viewport().scaling_3d_scale
 	library.scan()
 	preview=MeshInstance3D.new()
 	preview.name="LocalReference"
@@ -158,6 +160,10 @@ func change_building(index:int)->void:
 		reference_pixels=null
 		atlas=mill.surface.get_shader_parameter("atlas")
 	building=index
+	# MSAA samples outside UV islands at shared edges on indexed models.
+	# Supersample these previews without changing their vertex or UV data.
+	get_viewport().msaa_3d=Viewport.MSAA_4X if index==0 else Viewport.MSAA_DISABLED
+	get_viewport().scaling_3d_scale=base_render_scale if index==0 else clampf(2160./get_viewport().size.x,1.,1.5)
 	mill.visible=index==0
 	mill.paused=true
 	preview.visible=index!=0
@@ -174,15 +180,17 @@ func cycle(direction:int)->void:
 			return
 
 func frame_reference()->void:
-	yaw=[-.74,0.,-PI*.5,0.][part]
-	pitch=[.58,.0,.0,PI*.5][part]
+	var row:Dictionary=Library.ENTRIES[building]
+	yaw=[row.yaw,row.front,row.front-PI*.5,0.][part]
+	pitch=[.48,.0,.0,PI*.5][part]
 	var rot:=Basis(Vector3.UP,yaw)*Basis(Vector3.RIGHT,-pitch)
-	var half:=bounds.size*mill.scale*.5
-	var width:=2.*rot.x.abs().dot(half)
-	var height:=2.*rot.y.abs().dot(half)
-	camera_distance=maxf(14.,half.length()+3.)
-	focus=preview.to_global(bounds.get_center())
-	size=maxf(height*1.31,width*1.08)
+	var center:=preview.to_global(bounds.get_center())
+	var projected:=AABB()
+	for vertex:Vector3 in reference_arrays[Mesh.ARRAY_VERTEX]:
+		projected=projected.expand((preview.to_global(vertex)-center)*rot)
+	camera_distance=maxf(14.,(bounds.size*mill.scale).length()*.5+3.)
+	focus=center+rot*projected.get_center()
+	size=maxf(projected.size.y*1.39,projected.size.x*1.04)
 	zoom_limit=maxf(21.,size*1.6)
 
 func reset()->void:
@@ -311,6 +319,7 @@ func pick(point:Vector2)->void:
 			var a:=j if building==0 else ids[j]
 			var b:=j+1 if building==0 else ids[j+1]
 			var c:=j+2 if building==0 else ids[j+2]
+			if building!=0 and (v[b]-v[a]).cross(v[c]-v[a]).dot(ray)<=0.:continue
 			var hit:Variant=Geometry3D.ray_intersects_triangle(start,ray,v[a],v[b],v[c])
 			if hit==null:continue
 			var dist:=start.distance_squared_to(hit)

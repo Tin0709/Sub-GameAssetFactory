@@ -123,13 +123,15 @@ func _draw()->void:
 	else:text(40,418,"16 px / block  ·  0,896 m",13,MUTED)
 	if lab.sample.is_empty():
 		var x:=w-266.
-		panel(Rect2(x,22,244,141 if lab.building else 176),INK)
+		var note:String=lab.Library.ENTRIES[lab.building].get("note","")
+		panel(Rect2(x,22,244,141 if lab.building and note.is_empty() else 176),INK)
 		text(x+16,50,"GÓC NHÌN" if lab.building else "BỘ PHẬN",12,GOLD)
 		for i in 4:
 			var caption:String=lab.VIEWS[i] if lab.building else lab.PARTS[i]
 			button(Rect2(x+14+(i%2)*111,64+40*(i/2),105,34),str(i+1)+"  "+caption,"part"+str(i),lab.part==i,12)
 		if lab.building==0:
 			button(Rect2(x+14,145,216,35),"Quay cánh   P" if lab.mill.paused else "Dừng cánh   P","motion",false,13)
+		elif not note.is_empty():text(x+16,178,note,14,MUTED)
 	timeline()
 	var start:=(w-776.)*.5
 	panel(Rect2(start,h-99,776,56),INK)
@@ -199,5 +201,6 @@ func press(p:Vector2)->bool:
 		lab.command(action)
 		return true
 	var w:=get_viewport_rect().size.x/ratio
-	var right:=Rect2(w-306,22,284,518) if not lab.sample.is_empty() else Rect2(w-266,22,244,141 if lab.building else 176)
+	var short_panel:bool=lab.building!=0 and not lab.Library.ENTRIES[lab.building].has("note")
+	var right:=Rect2(w-306,22,284,518) if not lab.sample.is_empty() else Rect2(w-266,22,244,141 if short_panel else 176)
 	return Rect2(22,22,222,577).has_point(p/ratio) or right.has_point(p/ratio)
