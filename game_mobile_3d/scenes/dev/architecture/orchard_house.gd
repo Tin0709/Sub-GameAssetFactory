@@ -11,6 +11,33 @@ var roof:Node3D
 var glass:=StandardMaterial3D.new()
 var lights:Array[OmniLight3D]=[]
 
+# One transient 16-cells/metre occupancy field for the static joinery.
+# Z slices hold XY rectangles. Only straight boards occlude, so diagonal
+# braces never cast box-shaped shadows into empty space.
+const GRID:=Vector3i(256,144,256)
+const LOW:=Vector3(-8.,-.5,-6.75)
+const RATE:=16.
+var slices:Array[Image]=[]
+
+func block(p:Vector3,s:Vector3,col:Color,rot:=Basis.IDENTITY,edge:=0.)->void:
+	var axes:=frame.basis*rot
+	if axes.x.abs().maxf()>.999 and axes.y.abs().maxf()>.999 and axes.z.abs().maxf()>.999:
+		var center:=frame*p-LOW
+		var half:=(axes*s).abs()*.5
+		var lo:=Vector3i(((center-half)*RATE).round()).clamp(Vector3i.ZERO,GRID)
+		var hi:=Vector3i(((center+half)*RATE).round()).clamp(Vector3i.ZERO,GRID)
+		if hi.x>lo.x and hi.y>lo.y:
+			var rect:=Rect2i(lo.x,lo.y,hi.x-lo.x,hi.y-lo.y)
+			for z in range(lo.z,hi.z):slices[z].fill_rect(rect,Color.WHITE)
+	super.block(p,s,col,rot,edge)
+
+# Spare vertex channel identifies bevels in the board's own frame, even
+# on turned posts. Broad flat faces retain the existing grain projection.
+func pt(p:Vector3,n:Vector3,c:Color)->void:
+	var bevel:=(_axes.transposed()*n).abs().maxf()<.95
+	c.a=clampf(_size[_size.min_axis_index()]*6.,.14,1.) if bevel else 0.
+	super.pt(p,n,c)
+
 func construct(atlas:Texture2D)->Node3D:
 	assign_tiles()
 	for hue in OIL+[SAGE,BEAM,"d8ae75","95653e","3b5848"]:tile_map[hue]=TIMBER
@@ -23,8 +50,9 @@ func construct(atlas:Texture2D)->Node3D:
 	solid.name="Solids"
 	world.add_child(solid)
 	var finish_mat:=ShaderMaterial.new()
-	finish_mat.shader=preload("res://scenes/dev/wilderness/joinery.gdshader")
+	finish_mat.shader=preload("res://scenes/dev/architecture/orchard.gdshader")
 	finish_mat.set_shader_parameter("atlas",atlas)
+	for z in GRID.z:slices.append(Image.create_empty(GRID.x,GRID.y,false,Image.FORMAT_R8))
 	mat=finish_mat
 	glass.transparency=BaseMaterial3D.TRANSPARENCY_ALPHA
 	glass.albedo_color=Color("95d0dc31")
@@ -64,6 +92,13 @@ func construct(atlas:Texture2D)->Node3D:
 	roof=batch("SlateAndTrusses")
 	cover()
 	flush()
+	var occupancy:=ImageTexture3D.new()
+	if occupancy.create(Image.FORMAT_R8,GRID.x,GRID.y,GRID.z,false,slices)==OK:
+		finish_mat.set_shader_parameter("field",occupancy)
+		finish_mat.set_shader_parameter("low",LOW)
+		finish_mat.set_shader_parameter("inv_span",Vector3.ONE*RATE/Vector3(GRID))
+		finish_mat.set_shader_parameter("occlude",true)
+	slices.clear()
 	return world
 
 func siding(a:float,b:float,lo:float,hi:float,inside:bool)->void:
