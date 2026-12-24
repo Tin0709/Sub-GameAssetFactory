@@ -22,7 +22,7 @@ const VIEWS=[
 	[Vector3(30.,.1,26.5),0.,-.129,6.8],
 	[Pasture.SITE+Vector3(1.5,.18,4.95),0.,.54,3.45],
 	[Vector3(14.5,.1,35.),0.,-.028,9.],
-	[Vector3(47.,.1,14.7),.50,-.158,7.1]]
+	[Vector3(47.,.1,18.1),.66,-.172,6.25]]
 var presentation:=Presentation.new()
 var cottage:=Cottage.new()
 var town:=Pasture.new()
