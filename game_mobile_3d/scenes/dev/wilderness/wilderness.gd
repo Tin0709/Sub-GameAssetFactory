@@ -20,8 +20,9 @@ const VIEWS=[
 	# Matched marks, 26.5 m from each ridge centre. No auto-fit.
 	[Vector3(0.,.1,26.5),0.,-.129,6.8],
 	[Vector3(30.,.1,26.5),0.,-.129,6.8],
-	[Pasture.SITE+Vector3(1.5,.18,4.95),0.,.36,3.15],
-	[Vector3(14.5,.1,35.),0.,-.028,9.]]
+	[Pasture.SITE+Vector3(1.5,.18,4.95),0.,.54,3.45],
+	[Vector3(14.5,.1,35.),0.,-.028,9.],
+	[Vector3(48.,.1,14.7),.86,-.174,7.7]]
 var presentation:=Presentation.new()
 var cottage:=Cottage.new()
 var town:=Pasture.new()
@@ -132,7 +133,7 @@ func info()->void:
 	var help:=Label.new()
 	help.text="WASD  Di chuyển     Shift  Đi chậm     Space  Nhảy     Chuột phải  Xoay     Cuộn  Zoom     F  Ẩn Jade     H  Ẩn phím\n"
 	help.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
-	help.text+="1–4  Nhà gỗ     5 / 6  Cùng khoảng cách     7  Cửa nhà đỏ     8  Cả hai nhà     E  Mở / đóng cửa nhà đỏ" if red else "1–4  Nhà gỗ     Thiếu dữ liệu Red Summer House trong MD2 Research"
+	help.text+="1–4  Nhà gỗ     5 / 6  Cùng khoảng cách     7  Cửa nhà đỏ     8  Cả hai nhà     9  Cổng vườn     E  Mở / đóng cửa" if red else "1–4  Nhà gỗ     Thiếu dữ liệu Red Summer House trong MD2 Research"
 	help.add_theme_font_size_override("font_size",14)
 	var pad:=StyleBoxFlat.new()
 	pad.bg_color=Color("16211bc9")
@@ -249,7 +250,7 @@ func _unhandled_input(e:InputEvent)->void:
 		if e.button_index==MOUSE_BUTTON_WHEEL_UP:zoom=maxf(1.65,zoom*.895)
 		if e.button_index==MOUSE_BUTTON_WHEEL_DOWN:zoom=minf(12.,zoom/.895)
 	elif e is InputEventKey and e.pressed and not e.echo:
-		if e.keycode>=KEY_1 and e.keycode<=KEY_8:reset_view(e.keycode-KEY_1)
+		if e.keycode>=KEY_1 and e.keycode<=KEY_9:reset_view(e.keycode-KEY_1)
 		if e.keycode==KEY_E:toggle_doors()
 		if e.keycode==KEY_R:
 			still=false
