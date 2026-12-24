@@ -7,6 +7,18 @@ const GRASS_TOPS:=[Vector2i(832,656),Vector2i(912,656)]
 const PATCH:=32
 const BLOCKS:=768
 const PanelUI=preload("res://scenes/dev/architecture/inspector.gd")
+const Library=preload("res://scenes/dev/architecture/references.gd")
+const VIEWS:=["Toàn cảnh","Mặt đứng","Mặt bên","Mái"]
+var library:=Library.new()
+var building:=0
+var preview:MeshInstance3D
+var bounds:AABB
+var reference_arrays:Array
+var reference_pixels:Image
+var ref_count:=0
+var focus:=Vector3.ZERO
+var camera_distance:=14.
+var zoom_limit:=21.
 const PARTS:=["Toàn bộ","Chân tháp","Thân và mái","Cánh quạt"]
 const FOCUS:=[Vector3(.0,4.17,1.48),Vector3(0,1.4,0),Vector3(0,5.7,0),Vector3(0,6.5,3.)]
 const SPAN:=[12.6,7.25,9.65,9.6]
@@ -43,6 +55,12 @@ func _ready()->void:
 		set_process_unhandled_input(false)
 		return
 	add_child(mill)
+	library.scan()
+	preview=MeshInstance3D.new()
+	preview.name="LocalReference"
+	preview.visible=false
+	preview.material_override=material
+	add_child(preview)
 	get_viewport().msaa_3d=Viewport.MSAA_4X
 	RenderingServer.directional_shadow_atlas_set_size(4096,false)
 	RenderingServer.directional_soft_shadow_filter_set_quality(RenderingServer.SHADOW_QUALITY_SOFT_HIGH)
@@ -111,6 +129,62 @@ func setup_ground()->bool:
 	mat.uv1_scale=Vector3(BLOCKS/PATCH,BLOCKS/PATCH,1.)
 	return true
 
+func title()->String:
+	return Library.ENTRIES[building].title
+
+func change_building(index:int)->void:
+	if index==building or index<0 or index>=library.available.size() or not library.available[index]:return
+	if index>0:
+		var mesh:=library.read(index,mill)
+		if mesh==null:
+			library.available[index]=false
+			push_warning("Could not open verified reference: "+Library.ENTRIES[index].file)
+			panel.queue_redraw()
+			return
+		preview.mesh=mesh
+		bounds=mesh.get_aabb()
+		preview.scale=mill.scale
+		var base:=bounds.get_center()
+		base.y=bounds.position.y
+		preview.position=mill.position-base*mill.scale
+		reference_arrays=mesh.surface_get_arrays(0)
+		ref_count=reference_arrays[Mesh.ARRAY_INDEX].size()/3
+		atlas=mesh.surface_get_material(0).albedo_texture
+		reference_pixels=atlas.get_image()
+		if reference_pixels.is_compressed():reference_pixels.decompress()
+	else:
+		preview.mesh=null
+		reference_arrays=[]
+		reference_pixels=null
+		atlas=mill.surface.get_shader_parameter("atlas")
+	building=index
+	mill.visible=index==0
+	mill.paused=true
+	preview.visible=index!=0
+	material.set_shader_parameter("indexed_reference",index!=0)
+	material.set_shader_parameter("atlas",atlas)
+	DisplayServer.window_set_title("Architecture Lab   /   %02d   •   %s"%[index+1,title()])
+	select(0)
+
+func cycle(direction:int)->void:
+	for j in range(1,library.available.size()):
+		var i:=posmod(building+j*direction,library.available.size())
+		if library.available[i]:
+			change_building(i)
+			return
+
+func frame_reference()->void:
+	yaw=[-.74,0.,-PI*.5,0.][part]
+	pitch=[.58,.0,.0,PI*.5][part]
+	var rot:=Basis(Vector3.UP,yaw)*Basis(Vector3.RIGHT,-pitch)
+	var half:=bounds.size*mill.scale*.5
+	var width:=2.*rot.x.abs().dot(half)
+	var height:=2.*rot.y.abs().dot(half)
+	camera_distance=maxf(14.,half.length()+3.)
+	focus=preview.to_global(bounds.get_center())
+	size=maxf(height*1.31,width*1.08)
+	zoom_limit=maxf(21.,size*1.6)
+
 func reset()->void:
 	mode=0
 	outdoors=true
@@ -123,6 +197,13 @@ func select(index:int)->void:
 	part=index
 	sample.clear()
 	shift=Vector3.ZERO
+	if building!=0:
+		frame_reference()
+		refresh()
+		return
+	focus=mill.to_global(FOCUS[part])
+	camera_distance=14.
+	zoom_limit=21.
 	size=SPAN[part]
 	yaw=-.26 if part==3 else -.74
 	pitch=.18 if part==3 else .675 if part==0 else .44
@@ -130,7 +211,7 @@ func select(index:int)->void:
 	refresh()
 
 func refresh()->void:
-	var landscape:=outdoors and part==0
+	var landscape:=outdoors and (part==0 or (building!=0 and part==3))
 	ground.visible=landscape
 	mill.get_node("Yard").visible=landscape
 	material.set_shader_parameter("mode",mode)
@@ -142,20 +223,21 @@ func refresh()->void:
 
 func view()->void:
 	var basis:=Basis(Vector3.UP,yaw)*Basis(Vector3.RIGHT,-pitch)
-	var centre:=mill.to_global(FOCUS[part])+shift
+	var centre:=focus+shift
 	var viewport:=get_viewport().get_visible_rect().size
 	camera.size=size*maxf(1.,viewport.y*1.32/viewport.x)
-	camera.global_transform=Transform3D(basis,centre+basis.z*14.-basis.y*size*.035)
+	camera.global_transform=Transform3D(basis,centre+basis.z*camera_distance-basis.y*size*.035)
 	panel.queue_redraw()
 
 func command(action:String)->void:
 	match action:
 		"reset":reset()
 		"motion":
+			if building!=0:return
 			mill.paused=not mill.paused
 			if not mill.paused and sample.get("index",-1)==2:sample.clear()
 		"yard":
-			if part!=0:
+			if building==0 and part!=0:
 				outdoors=true
 				select(0)
 			else:outdoors=not outdoors
@@ -167,6 +249,9 @@ func command(action:String)->void:
 		"light":lighting.next_phase()
 		_:
 			var index:=action.right(1).to_int()
+			if action.begins_with("item"):
+				change_building(index)
+				return
 			if action.begins_with("part"):select(index)
 			if action.begins_with("time"):lighting.set_phase(index)
 			if action.begins_with("mode"):mode=index
@@ -176,6 +261,8 @@ func _unhandled_input(event:InputEvent)->void:
 	if event is InputEventKey and event.pressed and not event.echo:
 		match event.keycode:
 			KEY_1,KEY_2,KEY_3,KEY_4:select(event.keycode-KEY_1)
+			KEY_Q:cycle(-1)
+			KEY_E:cycle(1)
 			KEY_P,KEY_SPACE:command("motion")
 			KEY_T:command("material")
 			KEY_L:command("light")
@@ -196,42 +283,53 @@ func _unhandled_input(event:InputEvent)->void:
 	elif event is InputEventMouseButton and event.pressed:
 		match event.button_index:
 			MOUSE_BUTTON_WHEEL_UP,MOUSE_BUTTON_WHEEL_DOWN:
-				size=clampf(size*(.88 if event.button_index==MOUSE_BUTTON_WHEEL_UP else 1./.88),1.,21.)
+				size=clampf(size*(.88 if event.button_index==MOUSE_BUTTON_WHEEL_UP else 1./.88),1.,zoom_limit)
 				view()
 			MOUSE_BUTTON_LEFT:
 				if $Interface.visible and panel.press(event.position):return
 				pick(event.position)
 
-# The GPU uses a triangle list with original UV0. Query the same faces, including
-# the animated rotor, without depending on physics proxies or baking a texture.
+# Inspect the source index buffer directly. Only the original mill has
+# a pre-expanded triangle list with atlas bounds.
 func pick(point:Vector2)->void:
 	var origin:=camera.project_ray_origin(point)
 	var direction:=camera.project_ray_normal(point)
 	sample.clear()
 	var nearest:=INF
-	for i in mill.parts.size():
-		var piece:=mill.parts[i]
+	var pieces:Array[MeshInstance3D]=[preview] if building!=0 else mill.parts
+	for i in pieces.size():
+		var piece:=pieces[i]
 		if not piece.visible:continue
 		var inverse:=piece.global_transform.affine_inverse()
 		var start:=inverse*origin
 		var ray:=inverse.basis*direction
-		var v:PackedVector3Array=geometry[i][Mesh.ARRAY_VERTEX]
-		var uv:PackedVector2Array=geometry[i][Mesh.ARRAY_TEX_UV]
-		for j in range(0,v.size(),3):
-			var hit:Variant=Geometry3D.ray_intersects_triangle(start,ray,v[j],v[j+1],v[j+2])
+		var arrays:Array=geometry[i] if building==0 else reference_arrays
+		var v:PackedVector3Array=arrays[Mesh.ARRAY_VERTEX]
+		var uv:PackedVector2Array=arrays[Mesh.ARRAY_TEX_UV]
+		var ids:PackedInt32Array=arrays[Mesh.ARRAY_INDEX] if building!=0 else PackedInt32Array()
+		for j in range(0,v.size() if building==0 else ids.size(),3):
+			var a:=j if building==0 else ids[j]
+			var b:=j+1 if building==0 else ids[j+1]
+			var c:=j+2 if building==0 else ids[j+2]
+			var hit:Variant=Geometry3D.ray_intersects_triangle(start,ray,v[a],v[b],v[c])
 			if hit==null:continue
 			var dist:=start.distance_squared_to(hit)
 			if dist>=nearest:continue
+			var bary:=Geometry3D.get_triangle_barycentric_coords(hit,v[a],v[b],v[c])
+			var coord:=uv[a]*bary.x+uv[b]*bary.y+uv[c]*bary.z
+			if building==0:
+				var lower:=uv[a].min(uv[b]).min(uv[c])
+				var upper:=uv[a].max(uv[b]).max(uv[c])
+				var inset:=((upper-lower)*.25).min(Vector2.ONE*(.20/128.))
+				coord=coord.clamp(lower+inset,upper-inset)
+			var texel:=(coord.posmod(1.)*128.).floor().min(Vector2(127,127))
+			if building!=0 and reference_pixels.get_pixelv(Vector2i(texel)).a<.5:continue
 			nearest=dist
-			var bary:=Geometry3D.get_triangle_barycentric_coords(hit,v[j],v[j+1],v[j+2])
-			var lower:=uv[j].min(uv[j+1]).min(uv[j+2])
-			var upper:=uv[j].max(uv[j+1]).max(uv[j+2])
-			var inset:=((upper-lower)*.25).min(Vector2.ONE*(.20/128.))
-			var texel:=(uv[j]*bary.x+uv[j+1]*bary.y+uv[j+2]*bary.z).clamp(lower+inset,upper-inset).posmod(1.)*128.
-			var area:=(v[j+1]-v[j]).cross(v[j+2]-v[j]).length()
-			var uv_area:=absf((uv[j+1]-uv[j]).cross(uv[j+2]-uv[j]))
-			sample={"index":i,"triangle":j/3,"position":Vector3(hit),"pixel":texel.floor(),
-				"density":128.*sqrt(uv_area/maxf(area,.0000001)),"uv":uv.slice(j,j+3),"face":v.slice(j,j+3)}
+			var area:=(v[b]-v[a]).cross(v[c]-v[a]).length()
+			var uv_area:=absf((uv[b]-uv[a]).cross(uv[c]-uv[a]))
+			sample={"index":i,"piece":piece,"triangle":j/3,"position":Vector3(hit),"pixel":texel,
+				"density":128.*sqrt(uv_area/maxf(area,.0000001)),"uv":PackedVector2Array([uv[a],uv[b],uv[c]]),
+				"face":PackedVector3Array([v[a],v[b],v[c]])}
 	if not sample.is_empty():
 		mill.paused=true
 		$Interface.show()
