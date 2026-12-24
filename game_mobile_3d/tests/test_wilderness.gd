@@ -26,10 +26,40 @@ func run()->void:
 		for patch in cell.get_children():cards+=patch.multimesh.instance_count
 	check(cards>2000,"Forest patches")
 	print("FOREST patches=",cards)
-	for j in 4:
+	check(lab.red!=null and lab.red.scale==Vector3.ONE and lab.doors.assemblies.size()==4,"Native Red Summer House")
+	var first_arm:=Vector3.ZERO
+	for j in lab.VIEWS.size():
 		lab.reset_view(j)
 		await wait_frames(17)
-		check(p.is_on_floor() and lab.distance>3.5,"View "+str(j))
+		check(p.is_on_floor() and lab.distance>2.9,"View "+str(j))
+		check(Vector2(p.position.x,p.position.z).distance_to(Vector2(lab.VIEWS[j][0].x,lab.VIEWS[j][0].z))<.05,"Clear spawn "+str(j))
+		if j==4:first_arm=lab.camera.position-p.position
+		if j==5:check(first_arm.distance_to(lab.camera.position-p.position)<.005,"Matched comparison cameras")
+	lab.reset_view(6)
+	await wait_frames(16)
+	lab.toggle_doors()
+	await wait_frames(22)
+	Input.action_press("move_forward")
+	await wait_frames(40)
+	Input.action_release("move_forward")
+	check(p.position.z<-.65 and p.is_on_floor(),"Walk inside through the original doors")
+	for slow in [false,true]:
+		lab.reset_view(4)
+		await wait_frames(15)
+		if slow:Input.action_press("sprint")
+		Input.action_press("move_forward")
+		await wait_frames(24)
+		var mark:Vector3=p.position
+		var phase:=0.
+		for tick in 60:
+			await physics_frame
+			phase+=p.hybrid_motion.phase_advanced
+		Input.action_release("move_forward")
+		Input.action_release("sprint")
+		var travel:=mark.distance_to(p.position)
+		print("GAIT slow=",slow," m/s=",travel," cycles=",phase)
+		check(absf(travel-(1.55 if slow else 4.8))<.04,"Wilderness speed")
+		check(absf(phase*p.hybrid_motion.period(1.,float(not slow))-travel)<.04,"Stride clock")
 	lab.reset_view(0)
 	await wait_frames(20)
 	var start:Vector3=p.position
@@ -68,7 +98,7 @@ func run()->void:
 	print("ARM ",lab.distance)
 	check(lab.camera.position.x>5.57 and lab.distance<1.32,"Camera obstruction")
 	lab.yaw=PI*.5
-	for i in 98:
+	for i in 112:
 		p.requested_direction=Vector2.RIGHT
 		await physics_frame
 	p.requested_direction=Vector2.ZERO

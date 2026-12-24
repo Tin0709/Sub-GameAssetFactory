@@ -89,7 +89,7 @@ func build_meadow()->Node3D:
 	for pos in [Vector3(-13.3,1.22,-3.),Vector3(13.,1.05,8.5),Vector3(19.,1.32,-14.),Vector3(-21.,1.53,14.),Vector3(8.,1.2,23.),Vector3(-9.,1.49,-21.)]:
 		if summer_house and pos.x>0.:
 			if pos.z<0.:pos=Vector3(11.,1.32,-17.)
-			elif pos.z<15.:pos=Vector3(13.3,1.05,4.2)
+			elif pos.z<15.:pos=Vector3(13.3,1.05,-6.5)
 			else:pos=Vector3(-9.,1.2,30.)
 		mat=timber
 		oak(pos.x,pos.z,pos.y,pos.x)
