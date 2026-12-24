@@ -5,7 +5,15 @@ const Furniture=preload("res://scenes/dev/architecture/furniture.gd")
 const Hero=preload("res://scenes/dev/greyford_v2/jade_actor.gd")
 const Appearance=preload("res://scripts/mechanic_lab_player_skin.gd")
 const Presentation=preload("res://scripts/world_map_presentation.gd")
-const STOPS:=["Hiên nhà","Phòng khách","Bếp và bàn ăn","Phòng ngủ lớn","Phòng làm việc","Phòng hai giường"]
+const STOPS:=["Hiên nhà","Phòng khách","Bếp và bàn ăn","Phòng ngủ lớn","Phòng làm việc","Phòng hai giường","Khung cửa","Bàn và ghế"]
+const PROFILES:=["A   Gốc","B   Chunky","C   Chunky Plus"]
+# Local Blender outputs, with a separate contact/edge map baked for each silhouette.
+const HASHES:=[
+	{},
+	{"Hearth":"e01d90ed11d5c70b1562fe02b1d220b5cb1abb78c1c320106d060e262651c25e",
+	"Meadow":"d432c680af17095d562faa306cb2285ef2c9b8b95dee2c2b2e22ee0b821d12f7"},
+	{"Hearth":"62baf822dcd5b308e762300fe3530705563ec6a38dfd254529870a33eef1303a",
+	"Meadow":"bcc5f306967bac7440b1dfeaf3b5bce83b9e2f1c16d674070cb0b2e4e26e4a95"}]
 # Foot position and heading for the guided stops. Free movement is always available.
 const SPOTS:=[
 	[Vector3(0,.05,11.6),0.],
@@ -13,7 +21,9 @@ const SPOTS:=[
 	[Vector3(1.13,.34,.76),-2.02],
 	[Vector3(-3.28,.34,-2.27),.12],
 	[Vector3(0,.34,-2.24),.0],
-	[Vector3(4.5,.34,-2.21),-.12]]
+	[Vector3(4.5,.34,-2.21),-.12],
+	[Vector3(0,.34,.04),.0],
+	[Vector3(1.75,.34,3.08),-1.24]]
 var house:=Builder.new()
 var presentation:=Presentation.new()
 var player:Hero
@@ -39,9 +49,15 @@ var daylight
 var installs:Array[MeshInstance3D]=[]
 var models:={}
 var light_strengths:Array[float]=[]
+var profile:=0
+var studies:={}
+var mill:Node3D
+var surface:Shader
 
 func prepare(lab)->bool:
 	daylight=lab.lighting
+	mill=lab.mill
+	surface=lab.material.shader
 	name="CountryHome"
 	actors.name="Actors"
 	add_child(actors)
@@ -66,6 +82,8 @@ func prepare(lab)->bool:
 	light(Vector3(4.51,1.35,-4.83),1.,2.62)
 	light(Vector3(-2.62,1.85,4.78),1.13,3.14)
 	light(Vector3(-5.25,.92,.64),.65,2.)
+	studies[0]=[house,models,installs]
+	switch_profile(1)
 	var sphere:=SphereShape3D.new()
 	sphere.radius=.145
 	probe.shape=sphere
@@ -74,6 +92,64 @@ func prepare(lab)->bool:
 	overview(false)
 	update_lights()
 	return true
+
+func load_models(index:int)->Dictionary:
+	var loaded:={}
+	var library:={}
+	for idx in [Furniture.HEARTH,Furniture.ORIGINAL]:
+		var catalog:=Furniture.new()
+		catalog.group=idx
+		var label:=catalog.collection_name()
+		var path:=Furniture.Hearth.path().get_base_dir().get_base_dir().path_join("Orchard/Scale/%s/%s.glb"%[PROFILES[index].left(1),label])
+		if not OS.has_feature("editor") or not FileAccess.file_exists(path) or FileAccess.get_sha256(path)!=HASHES[index][label]:
+			return {}
+		var items:Array=Furniture.SETS[idx].items
+		var meshes:=Furniture.Meadow.read(path,items)
+		if meshes.size()!=items.size() or not meshes.all(catalog.usable):return {}
+		library[idx]=meshes
+	for idx in library:
+		var catalog:=Furniture.new()
+		catalog.group=idx
+		catalog.attach(library[idx],mill,self,surface)
+		for i in catalog.pieces.size():
+			var key:String=("H" if idx==Furniture.HEARTH else "M")+str(i)
+			loaded[key]=catalog.pieces[i]
+			loaded[key].hide()
+	return loaded
+
+# Keep one shared actor, light rig and camera. Only the displayed shell
+# participates in collision queries. Repeated A/B switches reuse its geometry.
+func switch_profile(index:int)->void:
+	if index<0 or index>=PROFILES.size():return
+	error=""
+	if profile==index:return
+	var previous:=house
+	if not studies.has(index):
+		var fresh:=load_models(index)
+		if fresh.is_empty():
+			error="Thiếu dữ liệu "+PROFILES[index]
+			return
+		house=Builder.new()
+		house.lights=previous.lights
+		models=fresh
+		installs=[]
+		add_child(house.construct(previous.mat.get_shader_parameter("atlas"),index))
+		furnish()
+		studies[index]=[house,models,installs]
+	else:
+		house=studies[index][0]
+		models=studies[index][1]
+		installs=studies[index][2]
+	profile=index
+	for shell in [previous,house]:
+		var active:bool=shell==house
+		shell.world.visible=active
+		var solid:StaticBody3D=shell.world.get_node("Solids")
+		solid.collision_layer=1 if active else 0
+		solid.collision_mask=solid.collision_layer
+	house.roof.visible=not plan
+	house.mat.set_shader_parameter("finish_on",show_finish)
+	update_lights()
 
 func light(at:Vector3,energy:float,radius:float)->void:
 	var bulb:=OmniLight3D.new()
@@ -107,7 +183,7 @@ func place(key:String,x:float,z:float,turn:=0.,base:=Builder.DECK)->float:
 	var foot:=bounds.get_center()
 	foot.y=bounds.position.y
 	obj.position=Vector3(x,base,z)-obj.basis*foot
-	add_child(obj)
+	house.world.add_child(obj)
 	installs.append(obj)
 	var span:=bounds.size*source.scale
 	if base==Builder.DECK:
@@ -130,7 +206,7 @@ func place(key:String,x:float,z:float,turn:=0.,base:=Builder.DECK)->float:
 		shade_material.shader=preload("res://scenes/dev/architecture/under_prop.gdshader")
 		patch.material_override=shade_material
 		patch.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		add_child(patch)
+		house.world.add_child(patch)
 	return base+span.y
 
 func furnish()->void:
@@ -219,7 +295,10 @@ func go(index:int)->void:
 	yaw=SPOTS[index][1]
 	pitch=.265 if index>=3 else .16 if index else -.075
 	zoom=2.53 if index>=3 else 3.25 if index else 5.3
-	player._reset_map_actor_at(p,yaw+PI)
+	if index>=6:
+		pitch=.135 if index==6 else .27
+		zoom=3.72 if index==6 else 3.13
+	player._reset_map_actor_at(p,yaw if index==6 else .15 if index==7 else yaw+PI)
 	floor_y=p.y-.04
 	follow(p,0.)
 
@@ -248,7 +327,7 @@ func orbit()->void:
 func follow(p:Vector3,dt:float)->void:
 	var basis:=Basis(Vector3.UP,yaw)*Basis(Vector3.RIGHT,-pitch)
 	var target:=Vector3(p.x,floor_y+1.46,p.z)
-	var arm:=basis.z*zoom+basis.x*minf(.56,.157*zoom)
+	var arm:=basis.z*zoom+basis.x*(0. if stop==6 else minf(.56,.157*zoom))
 	probe.transform=Transform3D(Basis.IDENTITY,target)
 	probe.motion=arm
 	var limit:=get_world_3d().direct_space_state.cast_motion(probe)[0]*arm.length()

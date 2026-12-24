@@ -98,12 +98,20 @@ func button(rect:Rect2,caption:String,action:String,on:=false,px:=14)->void:
 
 func tour(w:float,h:float)->void:
 	var visit=lab.home
+	var x:=w*.5-216.
+	panel(Rect2(x,22,432,55),INK)
+	for i in 3:
+		button(Rect2(x+10+i*139,32,134,34),"F%d   %s"%[i+1,visit.PROFILES[i]],"scale"+str(i),visit.profile==i,13)
+	panel(Rect2(w-208,82,186,107),INK)
+	text(w-190,106,"SO TỈ LỆ VỚI JADE",12,ACCENT)
+	for i in [6,7]:
+		button(Rect2(w-198,114+(i-6)*33,166,29),str(i+1)+"    "+visit.STOPS[i],"stop"+str(i),visit.walking and visit.stop==i,13)
 	panel(Rect2(22,22,222,421),INK)
 	text(39,50,"NHÀ GỖ ĐỒNG QUÊ",15,GOLD)
 	button(Rect2(36,66,194,38),"J    Dừng đi bộ" if visit.walking else "J    Đưa Jade vào nhà","walk",true)
 	button(Rect2(36,112,194,32),"V    Góc thứ ba" if visit.first_person and visit.walking else "V    Góc thứ nhất" if visit.walking else "B    Hiện mái" if visit.plan else "B    Xem mặt bằng","eyes" if visit.walking else "plan")
 	text(39,171,"ĐẾN TỪNG PHÒNG",12,ACCENT)
-	for i in visit.STOPS.size():
+	for i in 6:
 		button(Rect2(36,181+i*30,194,26),str(i+1)+"    "+visit.STOPS[i],"stop"+str(i),visit.walking and visit.stop==i,13)
 	button(Rect2(36,368,194,31),"K    Tắt đèn" if visit.lamps_on else "K    Bật đèn","lamps",false,13)
 	button(Rect2(36,403,194,30),"T    Bóng khe và viền  ·  "+("Bật" if visit.show_finish else "Tắt"),"finish",visit.show_finish,13)
