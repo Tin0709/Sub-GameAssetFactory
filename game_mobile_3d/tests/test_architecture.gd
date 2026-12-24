@@ -111,6 +111,19 @@ func catalog_test()->void:
 	lab.command("item0")
 	press(KEY_R)
 
+func check_finish(piece:MeshInstance3D)->void:
+	var source:=piece.mesh.surface_get_material(0) as BaseMaterial3D
+	var shader:=piece.material_override as ShaderMaterial
+	check(source.ao_enabled and source.ao_on_uv2 and source.ao_texture!=null,"Embedded contact layer")
+	check(shader.get_shader_parameter("has_joinery")==true and shader.get_shader_parameter("joinery_map")==source.ao_texture,"Detail map binding")
+	var arrays:=piece.mesh.surface_get_arrays(0)
+	var detail:PackedVector2Array=arrays[Mesh.ARRAY_TEX_UV2]
+	check(detail.size()==arrays[Mesh.ARRAY_VERTEX].size(),"UV2 coverage")
+	for point in detail:
+		if not Rect2(0,0,1,1).has_point(point):
+			check(false,"Out-of-bounds detail address")
+			break
+
 func meadow_test()->void:
 	var f=lab.furniture
 	press(KEY_7)
@@ -121,6 +134,7 @@ func meadow_test()->void:
 	for i in 6:
 		lab.command("prop"+str(i+1))
 		check(f.solo==i and lab.atlas==f.textures[i],"Original single")
+		check_finish(f.pieces[i])
 		press(KEY_4)
 		lab.pick(root.get_visible_rect().get_center())
 		check(lab.sample.get("index",-1)==i and absf(lab.sample.get("density",0.)-16.)<.02,"Meadow UV "+str(i))
@@ -130,6 +144,7 @@ func meadow_test()->void:
 			check(f.pair_row.is_empty(),"Lamp has no peer")
 			continue
 		check(f.pieces.size()==7 and not f.pair_row.is_empty(),"Comparison loaded")
+		check(not f.pieces[-1].material_override.get_shader_parameter("has_joinery"),"Reference stays unchanged")
 		for j in 4:
 			press(KEY_1+j)
 			var left:MeshInstance3D=f.pieces[i]
@@ -168,6 +183,7 @@ func hearth_test()->void:
 	for i in 16:
 		lab.command("prop"+str(i+1))
 		check(f.solo==i and lab.atlas==f.textures[i],"Hearth solo "+str(i))
+		check_finish(f.pieces[i])
 		var piece:MeshInstance3D=f.pieces[i]
 		check(piece.scale.is_equal_approx(lab.mill.scale),"Block units")
 		check(piece.material_override.get_shader_parameter("lit_shade")== (i in [6,15]),"Only lamps glow")
@@ -190,6 +206,7 @@ func hearth_test()->void:
 		press(KEY_C)
 		if i in [2,4,5,6,8,9,10]:
 			check(not f.pair_row.is_empty() and f.pieces.size()==17 and not lab.jade.visible,"Hearth peer")
+			check(not f.pieces[-1].material_override.get_shader_parameter("has_joinery"),"Hearth peer stays unchanged")
 			press(KEY_C)
 			pairs+=1
 		check(f.pieces.size()==16 and f.pair_row.is_empty(),"Restore Hearth")
