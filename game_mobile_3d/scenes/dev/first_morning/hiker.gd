@@ -21,6 +21,15 @@ class Approach extends "res://scripts/mechanic_lab_step_up.gd":
 			_duration+=smoothstep(.45,BLOCK,_target_y-_start_y)*(.096-.053*_approach_reach/.46)
 		return lifting
 
+	func _supported(space:PhysicsDirectSpaceState3D,point:Vector3,dir:Vector3,radius:float,
+			slope:float,mask:int,exclude:Array[RID])->bool:
+		# A terrace can meet two shorter steps at a corner. The foot centre
+		# still has solid ground there. The parent sweeps the full capsule.
+		var hit:=_ray(space,point+Vector3.UP*.06,point-Vector3.UP*.06,mask,exclude)
+		if not hit.is_empty() and hit.collider.is_in_group(&"morning_ground"):
+			return hit.normal.y>=slope and absf(hit.position.y-point.y)<.04
+		return super._supported(space,point,dir,radius,slope,mask,exclude)
+
 	func _landing_rise(space:PhysicsDirectSpaceState3D,landing:Vector3,feet_y:float,
 			direction:Vector3,radius:float,minimum:float,maximum:float,
 			floor_normal_minimum:float,mask:int,exclude:Array[RID])->float:
