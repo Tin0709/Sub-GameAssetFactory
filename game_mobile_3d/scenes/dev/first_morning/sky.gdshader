@@ -13,6 +13,16 @@ void fragment(){
 	float h=clamp(ray.y,0.,1.);
 	float s=max(0.,dot(ray,sun_ray));
 	vec3 sky=mix(horizon,zenith,smoothstep(-.04,.64,h));
+	// Two distant ridges. Integer harmonics wrap continuously at the seam.
+	float a=atan(ray.x,ray.z);
+	float rock=.009*sin(73.*a)+.005*cos(162.*a)+.002*cos(311.*a);
+	float range=.176+.065*sin(a*6.)+.042*cos(a*11.)+.026*sin(29.*a)+rock;
+	float foothill=.104+.037*cos(9.*a)+.021*sin(21.*a)+rock*.55;
+	vec3 haze=mix(zenith,horizon,.38+.38*s);
+	vec3 rear=mix(haze,horizon,.37);
+	vec3 near_ridge=mix(haze*.64,horizon,.23);
+	sky=mix(sky,rear,1.-smoothstep(range,range+.006,h));
+	sky=mix(sky,near_ridge,1.-smoothstep(foothill,foothill+.005,h));
 	float corona=pow(s,11.)*.39+pow(s,120.)*.66+pow(s,720.)*1.16;
 	float disk=smoothstep(.99953,.99969,s);
 	sky+=solar*disc*((1.-night*.92)*corona+disk*3.8);
