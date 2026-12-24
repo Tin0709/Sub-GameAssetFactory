@@ -574,6 +574,17 @@ class DesktopTests(unittest.TestCase):
             self.assertEqual(launch.call_args.args[0][-1], 'res://scenes/dev/wilderness/WildernessLab.tscn')
             self.assertIs(self.app.wilderness_process, lab)
 
+    def test_architecture_stays_visible_when_other_labs_are_collapsed(self):
+        section = self.app.other_labs
+        self.assertFalse(section.expanded)
+        for expanded in (False, True, False):
+            if section.expanded != expanded:
+                section.button.invoke()
+            self.assertEqual(bool(section.content.winfo_manager()), expanded)
+            self.assertTrue(self.app.architecture_button.winfo_manager())
+            self.assertTrue(self.app.godot_copy_buttons['architecture'].winfo_manager())
+            self.assertEqual(len(section.content.winfo_children()), 7)
+
     def test_architecture_shortcut_reuses_the_running_scene(self):
         godot = self.base / 'Godot.exe'
         godot.touch()

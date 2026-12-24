@@ -65,6 +65,21 @@ class LocalUITests(unittest.TestCase):
                     self.assertEqual(self.request('POST', '/action', headers, payload)[0], 202)
                     self.assertEqual(self.ui.actions.get_nowait(), payload)
 
+    def test_only_architecture_is_outside_the_collapsed_lab_list(self):
+        status, html = self.request('GET', '/')
+        self.assertEqual(status, 200)
+        panel = html.decode().split('aria-labelledby="architecture-title">', 1)[1].split('</section>', 1)[0]
+        featured, other = panel.split('<details class="other-labs">')
+        self.assertIn('data-action="architecture"', featured)
+        self.assertIn('data-action="copy-architecture"', featured)
+        self.assertEqual(featured.count('data-action='), 2)
+        folded = other.split('</details>')[0]
+        for key in ('art-direction-lab', 'art-direction-v2', 'art-direction-v3', 'wilderness',
+                    'eastgate', 'greyford-v2', 'greyford-lab'):
+            for action in (key, 'copy-' + key):
+                self.assertIn(f'data-action="{action}"', folded)
+                self.assertEqual(html.count(f'data-action="{action}"'.encode()), 1)
+
     def test_assets_do_not_include_the_session_token(self):
         status, body = self.request('GET', '/')
         self.assertEqual(status, 200)
