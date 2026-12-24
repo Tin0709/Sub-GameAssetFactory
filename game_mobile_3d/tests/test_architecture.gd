@@ -31,8 +31,8 @@ func test()->void:
 	check(lab.ground.mesh is PlaneMesh and lab.ground.position==lab.mill.position,"Flat ground")
 	check(not lab.mill.has_node("Yard/Bank") and lab.mill.has_node("Yard/GrainBins"),"Level yard")
 	var floor_mat:StandardMaterial3D=lab.ground.material_override
-	check(floor_mat.albedo_texture.get_size()==Vector2(16,16) and floor_mat.texture_repeat,"Grass top tile")
-	check(is_equal_approx(lab.ground.mesh.size.x/floor_mat.uv1_scale.x,lab.mill.scale.x),"Grass block scale")
+	check(floor_mat.albedo_texture.get_size()==Vector2.ONE*16*lab.PATCH and floor_mat.texture_repeat,"Grass patch")
+	check(is_equal_approx(lab.ground.mesh.size.x/floor_mat.uv1_scale.x/lab.PATCH,lab.mill.scale.x),"Grass block scale")
 	check(lab.atlas.get_size()==Vector2(128,128),"Private atlas")
 	check(lab.lighting.key.available() and lab.lighting.fill.available() and lab.lighting.direction.available(),"Capture tracks")
 	if DisplayServer.get_name()!="headless":check(lab.lighting.active,"Mobile profile")

@@ -2,7 +2,9 @@ extends Node3D
 const Mill=preload("res://scenes/dev/wilderness/windmill.gd")
 const Meadow=preload("res://scenes/dev/wilderness/meadow.gd")
 const Terrain=preload("res://scripts/world_map_distant_terrain.gd")
-const Turf=preload("res://scenes/dev/evergreen/evergreen_ground.gd")
+# UV0 of the upward faces in overworld_fidelity_v001, Grass block 1 and 2.
+const GRASS_TOPS:=[Vector2i(832,656),Vector2i(912,656)]
+const PATCH:=8
 const BLOCKS:=768
 const PanelUI=preload("res://scenes/dev/architecture/inspector.gd")
 const PARTS:=["Toàn bộ","Chân tháp","Thân và mái","Cánh quạt"]
@@ -85,23 +87,28 @@ func setup_ground()->bool:
 	mat.roughness=1.
 	mat.metallic_specular=0.
 	mat.albedo_color=Color("515955")
-	var source:=Mill.Bundle.new()
-	source.root=OS.get_environment("MD2_RESEARCH_ROOT")
-	if source.root.is_empty():source.root=OS.get_environment("USERPROFILE").path_join("Desktop/MD2 Research")
-	source.root=source.root.simplify_path().replace("\\","/").trim_suffix("/")
+	var source:=Mill.private_source()
 	var path:=source.root.path_join(Terrain.ROOT).path_join(Terrain.ATLAS_PATH)
-	if not source.permitted(path) or not FileAccess.file_exists(path) or FileAccess.get_sha256(path)!=Turf.ATLAS_SHA:
+	if not source.permitted(path) or not FileAccess.file_exists(path) or FileAccess.get_sha256(path)!=Terrain.ATLAS_SHA:
 		push_warning("Grass floor unavailable: missing or changed private Overworld atlas.")
 		return false
 	var image:=Image.load_from_file(path)
 	if not image or image.get_size()!=Vector2i(1024,1024):return false
-	var tile:=image.get_region(Rect2i(Turf.TOP,Vector2i(16,16)))
+	# The private Overworld meadow uses 82% primary turf. Keep the pattern
+	# deterministic when switching parts, hour or zoom.
+	var tile:=Image.create_empty(PATCH*16,PATCH*16,false,image.get_format())
+	var rng:=RandomNumberGenerator.new()
+	rng.seed=7202
+	for z in PATCH:
+		for x in PATCH:
+			var corner:Vector2i=GRASS_TOPS[0 if rng.randf()<.82 else 1]
+			tile.blit_rect(image,Rect2i(corner,Vector2i(16,16)),Vector2i(x,z)*16)
 	tile.generate_mipmaps()
 	mat.albedo_color=Color.WHITE
 	mat.albedo_texture=ImageTexture.create_from_image(tile)
 	mat.texture_repeat=true
 	mat.texture_filter=BaseMaterial3D.TEXTURE_FILTER_NEAREST_WITH_MIPMAPS_ANISOTROPIC
-	mat.uv1_scale=Vector3(BLOCKS,BLOCKS,1.)
+	mat.uv1_scale=Vector3(BLOCKS/PATCH,BLOCKS/PATCH,1.)
 	return true
 
 func reset()->void:

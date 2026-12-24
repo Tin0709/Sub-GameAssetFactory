@@ -63,11 +63,15 @@ func read_mesh(path:String)->Mesh:
 	tree.free()
 	return mesh
 
-func setup(with_bank:=true)->bool:
+static func private_source()->Bundle:
 	var source:=Bundle.new()
 	source.root=OS.get_environment("MD2_RESEARCH_ROOT")
 	if source.root.is_empty():source.root=OS.get_environment("USERPROFILE").path_join("Desktop/MD2 Research")
 	source.root=source.root.simplify_path().replace("\\","/").trim_suffix("/")
+	return source
+
+func setup(with_bank:=true)->bool:
+	var source:=private_source()
 	var folder:=source.root.path_join(DIRECTORY)
 	for file:String in FILES:
 		var path:=folder.path_join(file)
