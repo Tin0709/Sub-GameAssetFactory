@@ -40,10 +40,11 @@ void fragment(){
 		float nap = finish.b;
 		float roll = 1.0 - clamp(dot(NORMAL, VIEW), 0., 1.);
 		float edge = finish.g * (0.66 + 0.62 * roll);
-		vec3 fiber = vec3(1., .88, .72) * nap * (.011 + .065 * roll * roll);
-		vec3 accent = (sqrt(color) + vec3(.15)) * vec3(.47,.40,.31) * edge;
-		float fill = mix(.82, 1., max(0., facing));
-		ALBEDO = (color + fiber + accent) * cavity * fill * mix(.82, 1., smoothstep(0.,.34,height));
+		vec3 fiber = vec3(1., .88, .72) * nap * (.016 + .04 * roll * roll);
+		vec3 accent = (sqrt(color) + vec3(.15)) * vec3(.54,.46,.39) * edge;
+		float fill = mix(.94, 1., max(0., facing));
+		vec3 bounce = vec3(1., .74, .46) * sqrt(color) * .086 * (1. - max(0., facing));
+		ALBEDO = (color + fiber + accent + bounce) * cavity * fill * mix(.82, 1., smoothstep(0.,.34,height));
 	}
 	if(lit_shade && mode==0 && coord.x>=80./128. && coord.x<90./128. && coord.y>=37./128. && coord.y<54./128.){
 		EMISSION=color*.72;
