@@ -181,7 +181,7 @@ func casement(x:float,w:float,bottom:float,top:float)->void:
 		box(x,2.908,-.237,w+.65,.054,.061,FIR,.011)
 		for s in [-1.,1.]:
 			for i in 4:
-				var offset:=s*(w*.5+.04-i*.072)
+				var offset:float=s*(w*.5+.04-i*.072)
 				var depth:=-.235-.043*(i%2)
 				box(x+offset,1.408,depth,.085,1.516,.068,"b77154" if i%2 else "944535",.012)
 				box(x+offset,1.52,depth-.037,.084,.057,.012,IVORY)
