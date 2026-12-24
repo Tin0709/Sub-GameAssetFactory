@@ -83,7 +83,7 @@ const SETS:=[
 	]},
 	Meadow.SET,
 ]
-const ORIGINAL:=SETS.size()-1
+const ORIGINAL:=6
 var pair_row:Dictionary={}
 var source:=Mill.private_source()
 var available:Array[bool]=[]
