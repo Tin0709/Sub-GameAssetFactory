@@ -19,7 +19,7 @@ var presentation:=Presentation.new()
 var player:Hero
 var jade:Appearance
 var actors:=Node3D.new()
-var foot_shadow:=MeshInstance3D.new()
+var foot_shadow:MeshInstance3D
 var view:=Camera3D.new()
 var probe:=PhysicsShapeQueryParameters3D.new()
 var stop:=0
@@ -189,6 +189,7 @@ func spawn(index:=0)->bool:
 		presentation.begin(self)
 		presentation.setup()
 		jade.show_skin(true)
+		foot_shadow=MeshInstance3D.new()
 		var floor_patch:=PlaneMesh.new()
 		floor_patch.size=Vector2(1.03,.81)
 		foot_shadow.mesh=floor_patch
