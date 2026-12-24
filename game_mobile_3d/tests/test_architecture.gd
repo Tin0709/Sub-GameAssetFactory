@@ -297,7 +297,8 @@ func test_frame_budget()->void:
 		check(lab.saved_fps==-1,"No render cap in headless tests")
 		return
 	root.focus_entered.emit()
-	check(Engine.max_fps==15,"Static viewer")
+	check(Engine.max_fps==15 and OS.low_processor_usage_mode,"Static viewer draws on change")
+	check(lab.panel.targets.has("fps"),"FPS switch")
 	press(KEY_P)
 	lab.apply_budget()
 	check(Engine.max_fps==30,"Rotor animation")
@@ -307,6 +308,10 @@ func test_frame_budget()->void:
 	lab._input(drag)
 	lab.apply_budget()
 	check(Engine.max_fps==48,"Drag respects lower initial frame cap")
+	var initial:int=lab.active_fps
+	lab.toggle_fps()
+	check(lab.frame_budget()==(120 if initial==60 else 60) and Engine.max_fps==48,"Fast mode respects external cap")
+	lab.toggle_fps()
 	root.focus_exited.emit()
 	check(Engine.max_fps==10,"Focus loss overrides active drag")
 	root.focus_entered.emit()
@@ -314,6 +319,7 @@ func test_frame_budget()->void:
 
 func test()->void:
 	var saved:=Engine.max_fps
+	var previous_low_power:=OS.low_processor_usage_mode
 	if DisplayServer.get_name()!="headless":Engine.max_fps=48
 	lab=load("res://scenes/dev/architecture/ArchitectureLab.tscn").instantiate()
 	root.add_child(lab)
@@ -377,6 +383,7 @@ func test()->void:
 	await process_frame
 	if DisplayServer.get_name()!="headless":
 		check(Engine.max_fps==48,"Restore incoming cap after leaving lab")
+		check(OS.low_processor_usage_mode==previous_low_power,"Restore redraw mode after leaving lab")
 		Engine.max_fps=saved
 	print("ARCHITECTURE TEST errors=",errors," energy=",keys)
 	quit(errors)

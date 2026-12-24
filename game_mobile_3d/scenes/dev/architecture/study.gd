@@ -52,12 +52,12 @@ var grass_ready:=false
 
 # Limit redraws in this viewer only. Physics, asset sampling and light quality
 # are independent of this budget. Respect a stricter cap set by the caller.
-const FPS_SETTINGS:="user://architecture_lab_fps.cfg"
-var active_fps:=60
-var saved_low_power:=false
 const ANIMATED_FPS:=30
 const STILL_FPS:=15
 const BACKGROUND_FPS:=10
+var fps_settings_path:="user://architecture_lab_fps.cfg"
+var active_fps:=60
+var saved_low_power:=false
 var saved_fps:=-1
 var foreground:=true
 var active_until:=0
@@ -70,7 +70,7 @@ func _enter_tree()->void:
 	saved_fps=Engine.max_fps
 	saved_low_power=OS.low_processor_usage_mode
 	var config:=ConfigFile.new()
-	if config.load(FPS_SETTINGS)==OK and config.get_value("viewer","fps",60)==120:
+	if config.load(fps_settings_path)==OK and config.get_value("viewer","fps",60)==120:
 		active_fps=120
 	var window:=get_window()
 	window.focus_entered.connect(set_foreground.bind(true))
@@ -483,7 +483,7 @@ func command(action:String)->void:
 		toggle_fps()
 		var config:=ConfigFile.new()
 		config.set_value("viewer","fps",active_fps)
-		if config.save(FPS_SETTINGS)!=OK:push_warning("Không lưu được giới hạn FPS của Architecture Lab.")
+		if config.save(fps_settings_path)!=OK:push_warning("Không lưu được giới hạn FPS của Architecture Lab.")
 		return
 	if home:
 		visit_command(action)

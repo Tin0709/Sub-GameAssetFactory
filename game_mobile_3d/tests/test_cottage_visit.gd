@@ -18,7 +18,7 @@ func drive(action:String,axis:int,goal:float)->void:
 	Input.action_press(action)
 	for i in 360:
 		await physics_frame
-		if i==10 and player.current_speed>.01:check(lab.frame_budget()==60,"Moving Jade")
+		if i==10 and player.current_speed>.01:check(lab.frame_budget()==lab.active_fps,"Moving Jade")
 		if (goal-player.position[axis])*sign_move<.08:break
 	Input.action_release(action)
 	for i in 12:await physics_frame
@@ -35,6 +35,7 @@ func run()->void:
 	lab.command("home")
 	home=lab.home
 	if not home:quit(1);return
+	check(home.studies.keys()==[3] and home.model_sets.keys()==[1],"Load only the default home")
 	check(home.installs.size()==29 and home.models.size()==22,"Furnishing count")
 	check(home.house.mat.get_shader_parameter("occlude")==true,"Joinery volume")
 	lab.command("plan")
@@ -48,6 +49,8 @@ func run()->void:
 	check(is_equal_approx(home.house.mat.get_shader_parameter("grain_size"),1.22),"C grain scale")
 	var default_models:Dictionary=home.models
 	for index in [0,1,2,3]:
+		if index==2:lab.toggle_fps()
+		check(lab.frame_budget()==30,"Resting Jade stays capped across modes")
 		lab.command("stop0")
 		var pinned:Vector3=home.player.position
 		var key:=InputEventKey.new()
