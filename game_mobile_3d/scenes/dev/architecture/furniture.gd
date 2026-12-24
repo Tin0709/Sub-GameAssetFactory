@@ -197,8 +197,9 @@ func item(index:int)->Dictionary:
 	if not pair_row.is_empty() and index==pieces.size()-1:return pair_row
 	return SETS[group].items[index]
 
-func arrange(index:int,anchor:Vector3)->AABB:
+func arrange(index:int,anchor:Vector3,yaw:=0.)->AABB:
 	solo=index
+	var right:=Basis(Vector3.UP,yaw).x
 	var result:=AABB()
 	var first:=true
 	for i in pieces.size():
@@ -214,8 +215,9 @@ func arrange(index:int,anchor:Vector3)->AABB:
 		piece.position=anchor-piece.basis*base
 		if solo<0:piece.position+=Vector3(row.pos)*piece.scale
 		if not pair_row.is_empty():
-			var width:float=(piece.basis*box.size).abs().x
-			piece.position.x+=(1. if reference else -1.)*(width*.5+.26*piece.scale.x)
+			# Align the two footprints with screen right even in the side view.
+			var width:=box.size.dot((piece.basis.transposed()*right).abs())
+			piece.position+=right*(1. if reference else -1.)*(width*.5+.16*piece.scale.x)
 		var world:=piece.global_transform*box
 		result=world if first else result.merge(world)
 		first=false

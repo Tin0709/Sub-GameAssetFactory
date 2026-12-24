@@ -235,7 +235,9 @@ func cycle(direction:int)->void:
 func frame_reference()->void:
 	if furniture.group>=0:
 		yaw=[-.52,0.,-PI*.5,0.][part]
-		if not furniture.pair_row.is_empty() and part==0:yaw=-.27
+		if not furniture.pair_row.is_empty():
+			if part==0:yaw=-.27
+			furniture_bounds=furniture.arrange(furniture.solo,mill.global_position,yaw)
 		pitch=[.52 if furniture.solo>=0 else .65,0.,0.,PI*.5][part]
 		var basis:=Basis(Vector3.UP,yaw)*Basis(Vector3.RIGHT,-pitch)
 		var origin:=furniture_bounds.get_center()
@@ -376,6 +378,9 @@ func _unhandled_input(event:InputEvent)->void:
 		if event.button_mask&MOUSE_BUTTON_MASK_RIGHT:
 			yaw-=event.relative.x*.006
 			pitch=clampf(pitch+event.relative.y*.005,.02 if part==0 and outdoors else -1.47,1.52)
+			if not furniture.pair_row.is_empty():
+				furniture_bounds=furniture.arrange(furniture.solo,mill.global_position,yaw)
+				focus=furniture_bounds.get_center()
 			view()
 		elif event.button_mask&MOUSE_BUTTON_MASK_MIDDLE:
 			shift+=camera.basis*Vector3(-event.relative.x,event.relative.y,0)*camera.size/get_viewport().get_visible_rect().size.y
