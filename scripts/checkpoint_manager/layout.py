@@ -157,6 +157,17 @@ def build_layout(app):
     ttk.Label(title, text='Godot', style='CardTitle.TLabel').pack(anchor='w')
     ttk.Label(title, text='Cảnh mặc định của Cyan Sanctum (F5)', style='Muted.TLabel').pack(anchor='w', pady=(4, 0))
 
+    first_morning = card()
+    art = row(first_morning)
+    app.first_morning_button = Button(art, 'Mở First Morning', app.open_first_morning, kind='primary')
+    path = Button(art, 'Copy path', lambda: app.copy_godot_scene_path('first-morning'),
+                  kind='ghost', small=True)
+    app.godot_copy_buttons['first-morning'] = path
+    path.pack(side='right')
+    app.first_morning_button.pack(side='right', padx=8)
+    ttk.Label(art, text='First Morning', style='CardTitle.TLabel').pack(anchor='w')
+    ttk.Label(art, text='Jade · Rừng vân sam · Đồng hoa', style='Muted.TLabel').pack(anchor='w')
+
     architecture = card()
     art = row(architecture)
     app.architecture_button = Button(art, 'Mở Architecture Lab', app.open_architecture, kind='primary')

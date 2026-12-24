@@ -39,11 +39,11 @@ class LocalUITests(unittest.TestCase):
             self.assertEqual(self.request('POST', '/action', headers, {'action': action, 'repo': 'MD2 Research'})[0], 400)
         self.assertEqual(self.request('POST', '/action', headers, payload)[0], 202)
         self.assertEqual(self.ui.actions.get_nowait(), payload)
-        for action in ('mechanic-lab', 'the-creek', 'building-lab', 'evergreen-lab', 'art-direction-lab', 'art-direction-v3', 'art-direction-v2', 'wilderness', 'architecture', 'eastgate', 'greyford-v2', 'greyford-lab'):
+        for action in ('mechanic-lab', 'the-creek', 'building-lab', 'evergreen-lab', 'art-direction-lab', 'art-direction-v3', 'art-direction-v2', 'wilderness', 'first-morning', 'architecture', 'eastgate', 'greyford-v2', 'greyford-lab'):
             payload = {'action': action}
             self.assertEqual(self.request('POST', '/action', headers, payload)[0], 202)
             self.assertEqual(self.ui.actions.get_nowait(), payload)
-        for action in ('copy-godot', 'copy-mechanic-lab', 'copy-the-creek', 'copy-building-lab', 'copy-evergreen-lab', 'copy-art-direction-lab', 'copy-art-direction-v3', 'copy-art-direction-v2', 'copy-wilderness', 'copy-architecture', 'copy-eastgate', 'copy-greyford-v2', 'copy-greyford-lab'):
+        for action in ('copy-godot', 'copy-mechanic-lab', 'copy-the-creek', 'copy-building-lab', 'copy-evergreen-lab', 'copy-art-direction-lab', 'copy-art-direction-v3', 'copy-art-direction-v2', 'copy-wilderness', 'copy-first-morning', 'copy-architecture', 'copy-eastgate', 'copy-greyford-v2', 'copy-greyford-lab'):
             payload = {'action': action}
             self.assertEqual(self.request('POST', '/action', headers, dict(payload, path='ignored'))[0], 400)
             self.assertEqual(self.request('POST', '/action', headers, payload)[0], 202)
@@ -65,7 +65,7 @@ class LocalUITests(unittest.TestCase):
                     self.assertEqual(self.request('POST', '/action', headers, payload)[0], 202)
                     self.assertEqual(self.ui.actions.get_nowait(), payload)
 
-    def test_only_architecture_is_outside_the_collapsed_lab_list(self):
+    def test_architecture_is_outside_the_collapsed_lab_list(self):
         status, html = self.request('GET', '/')
         self.assertEqual(status, 200)
         panel = html.decode().split('aria-labelledby="architecture-title">', 1)[1].split('</section>', 1)[0]
