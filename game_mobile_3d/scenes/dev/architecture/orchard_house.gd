@@ -151,6 +151,7 @@ func wall_run(half:float,spans:Array,inside:=false)->void:
 		box(-half+i,3.22,.38,.135,.17,.68,FIR,.012)
 
 func casement(x:float,w:float,bottom:float,top:float)->void:
+	hit(x,bottom,0,w,top-bottom,.052)
 	var pane:=MeshInstance3D.new()
 	var cube:=BoxMesh.new()
 	cube.size=Vector3(w,top-bottom,.019)
@@ -205,6 +206,7 @@ func veranda()->void:
 		for j in 3:
 			box((j-1)*.803+rng.randf_range(-.025,.025),-.02,8.8+i*.586,.78,.039,.558,pick(STONE),.017)
 	logs(-5.92,6.36,1.56,4)
+	hit(-5.92,0,6.36,1.49,.92,.82)
 	barrel(5.94,6.25)
 	crate(5.,6.34,.77)
 
@@ -265,6 +267,7 @@ func rug(x:float,z:float,w:float,d:float,c:String,trim:String)->void:
 			box(x+s*(w*.5-.29),.314,z+t*(d*.5-.29),.15,.005,.15,trim)
 
 func pot(x:float,y:float,z:float,k:float)->void:
+	if y==DECK:hit(x,y,z,k*.69,k*1.16,k*.69)
 	box(x,y,z,k*.65,k*.7,k*.65,"ad593e",.027)
 	box(x,y+.59*k,z,k*.76,k*.18,k*.76,"d88858",.021)
 	for j in 6:
@@ -297,6 +300,8 @@ func decorate()->void:
 		for j in 3:box(6.831,1.265+.187*j,-.13+i*.188,.05,.182,.182,"c7d7c9",.008)
 	for y in [1.91,2.46]:
 		box(6.672,y,.804,.35,.084,1.995,BEAM,.012)
+		for z in [.22,1.49]:
+			rod(Vector3(6.87,y-.21,z),Vector3(6.54,y,z),.052,Color(FIR))
 		for i in 5:
 			var z:=.061+i*.298
 			var h:=rng.randf_range(.18,.317)

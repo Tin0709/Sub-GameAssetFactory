@@ -98,7 +98,7 @@ func button(rect:Rect2,caption:String,action:String,on:=false,px:=14)->void:
 
 func tour(w:float,h:float)->void:
 	var visit=lab.home
-	panel(Rect2(22,22,222,388),INK)
+	panel(Rect2(22,22,222,421),INK)
 	text(39,50,"NHÀ GỖ ĐỒNG QUÊ",15,GOLD)
 	button(Rect2(36,66,194,38),"J    Dừng đi bộ" if visit.walking else "J    Đưa Jade vào nhà","walk",true)
 	button(Rect2(36,112,194,32),"V    Góc thứ ba" if visit.first_person and visit.walking else "V    Góc thứ nhất" if visit.walking else "B    Hiện mái" if visit.plan else "B    Xem mặt bằng","eyes" if visit.walking else "plan")
@@ -106,7 +106,8 @@ func tour(w:float,h:float)->void:
 	for i in visit.STOPS.size():
 		button(Rect2(36,181+i*30,194,26),str(i+1)+"    "+visit.STOPS[i],"stop"+str(i),visit.walking and visit.stop==i,13)
 	button(Rect2(36,368,194,31),"K    Tắt đèn" if visit.lamps_on else "K    Bật đèn","lamps",false,13)
-	if visit.error!="":text(36,428,visit.error,14,GOLD)
+	button(Rect2(36,403,194,30),"T    Bóng khe và viền  ·  "+("Bật" if visit.show_finish else "Tắt"),"finish",visit.show_finish,13)
+	if visit.error!="":text(36,625,visit.error,14,GOLD)
 	panel(Rect2(w-208,22,186,53),INK)
 	button(Rect2(w-198,32,166,33),"Esc    Về thư viện","back",false,13)
 	timeline()

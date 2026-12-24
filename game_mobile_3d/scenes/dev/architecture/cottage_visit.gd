@@ -32,6 +32,7 @@ var distance:=0.
 var floor_y:=0.
 var error:=""
 var lamps_on:=true
+var show_finish:=true
 var minutes:=-1
 var daylight
 var installs:Array[MeshInstance3D]=[]
@@ -205,8 +206,8 @@ func go(index:int)->void:
 	stop=index
 	var p:Vector3=SPOTS[index][0]
 	yaw=SPOTS[index][1]
-	pitch=.16 if index else -.075
-	zoom=3.25 if index else 5.3
+	pitch=.265 if index>=3 else .16 if index else -.075
+	zoom=2.53 if index>=3 else 3.25 if index else 5.3
 	player._reset_map_actor_at(p,yaw+PI)
 	floor_y=p.y-.04
 	follow(p,0.)

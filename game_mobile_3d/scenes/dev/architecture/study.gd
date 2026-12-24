@@ -361,7 +361,7 @@ func enter_home()->void:
 	jade.hide()
 	for piece in furniture.pieces:piece.hide()
 	ground.show()
-	lighting.set_display(true,true)
+	lighting.set_display(false,true)
 	preview_quality(true)
 	DisplayServer.window_set_title("Architecture Lab   /   Nhà gỗ đồng quê")
 	panel.queue_redraw()
@@ -390,6 +390,9 @@ func visit_command(action:String)->void:
 		"lamps":
 			home.lamps_on=not home.lamps_on
 			home.update_lights()
+		"finish":
+			home.show_finish=not home.show_finish
+			home.house.mat.set_shader_parameter("finish_on",home.show_finish)
 		"light":lighting.next_phase()
 		"hide":$Interface.visible=not $Interface.visible
 		"reset":
@@ -470,6 +473,7 @@ func _unhandled_input(event:InputEvent)->void:
 				KEY_H:command("hide")
 				KEY_L:command("light")
 				KEY_K:command("lamps")
+				KEY_T:command("finish")
 				KEY_1,KEY_2,KEY_3,KEY_4,KEY_5,KEY_6:command("stop"+str(event.keycode-KEY_1))
 		elif event is InputEventMouseMotion:
 			if event.button_mask&MOUSE_BUTTON_MASK_RIGHT:home.rotate_by(event.relative)
