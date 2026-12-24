@@ -71,14 +71,19 @@ func prepare(lab)->bool:
 	add_child(view)
 	view.near=.038
 	view.far=160.
-	for idx in [Furniture.HEARTH,Furniture.ORIGINAL]:
-		var catalog:=Furniture.new()
-		if not catalog.open(idx,lab.mill,self,lab.material.shader):return false
-		for i in catalog.pieces.size():
-			var key:String=("H" if idx==Furniture.HEARTH else "M")+str(i)
-			models[key]=catalog.pieces[i]
-			models[key].hide()
-	add_child(house.construct(lab.mill.surface.get_shader_parameter("atlas")))
+	# Build just the selected house. Keep A available as a fallback if the
+	# approved local set is missing or has changed since verification.
+	profile=DEFAULT_PROFILE
+	var furniture:int=PROFILES[profile].furniture
+	models=load_models(furniture)
+	if models.is_empty():
+		error="Thiếu dữ liệu "+PROFILES[furniture].title
+		profile=0
+		furniture=0
+		models=load_models(furniture)
+		if models.is_empty():return false
+	model_sets[furniture]=models
+	add_child(house.construct(lab.mill.surface.get_shader_parameter("atlas"),PROFILES[profile].frame))
 	furnish()
 	for p in house.lamps:light(p,1.4,3.55)
 	for point in [Vector2(3.24,2.38),Vector2(-4.,2.72),Vector2(0,-2.85),Vector2(-4.25,-2.76),Vector2(4.52,-2.84)]:
@@ -88,8 +93,7 @@ func prepare(lab)->bool:
 	light(Vector3(4.51,1.35,-4.83),1.,2.62)
 	light(Vector3(-2.62,1.85,4.78),1.13,3.14)
 	light(Vector3(-5.25,.92,.64),.65,2.)
-	studies[0]=[house,models,installs]
-	switch_profile(DEFAULT_PROFILE)
+	studies[profile]=[house,models,installs]
 	var sphere:=SphereShape3D.new()
 	sphere.radius=.145
 	probe.shape=sphere
@@ -106,9 +110,13 @@ func load_models(index:int)->Dictionary:
 		var catalog:=Furniture.new()
 		catalog.group=idx
 		var label:=catalog.collection_name()
-		var path:=Furniture.Hearth.path().get_base_dir().get_base_dir().path_join("Orchard/Scale/%s/%s.glb"%["ABC"[index],label])
-		if not OS.has_feature("editor") or not FileAccess.file_exists(path) or FileAccess.get_sha256(path)!=HASHES[index][label]:
-			return {}
+		var path:=Furniture.Hearth.path() if idx==Furniture.HEARTH else Furniture.Meadow.path()
+		if index==0:
+			if not catalog.valid(idx):return {}
+		else:
+			path=path.get_base_dir().get_base_dir().path_join("Orchard/Scale/%s/%s.glb"%["ABC"[index],label])
+			if not OS.has_feature("editor") or not FileAccess.file_exists(path) or FileAccess.get_sha256(path)!=HASHES[index][label]:
+				return {}
 		var items:Array=Furniture.SETS[idx].items
 		var meshes:=Furniture.Meadow.read(path,items)
 		if meshes.size()!=items.size() or not meshes.all(catalog.usable):return {}
@@ -116,7 +124,7 @@ func load_models(index:int)->Dictionary:
 	for idx in library:
 		var catalog:=Furniture.new()
 		catalog.group=idx
-		catalog.attach(library[idx],mill,self,surface)
+		catalog.attach(library[idx],mill,self,surface,false)
 		for i in catalog.pieces.size():
 			var key:String=("H" if idx==Furniture.HEARTH else "M")+str(i)
 			loaded[key]=catalog.pieces[i]

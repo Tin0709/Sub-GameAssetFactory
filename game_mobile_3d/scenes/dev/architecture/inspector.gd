@@ -132,6 +132,8 @@ func _draw()->void:
 	draw_set_transform(Vector2.ZERO,0.,Vector2.ONE*ratio)
 	var w:=viewport.x/ratio
 	var h:=viewport.y/ratio
+	panel(Rect2(22,605,222,49),INK)
+	button(Rect2(35,613,196,33),"Z    Giới hạn    %d FPS"%lab.active_fps,"fps",lab.active_fps==120,13)
 	if lab.home:
 		tour(w,h)
 		return
@@ -299,4 +301,4 @@ func press(p:Vector2)->bool:
 		return true
 	var w:=get_viewport_rect().size.x/ratio
 	var right:=Rect2(w-306,22,284,right_height()) if not lab.sample.is_empty() else Rect2(w-266,22,244,right_height())
-	return Rect2(22,22,222,577).has_point(p/ratio) or right.has_point(p/ratio)
+	return Rect2(22,22,222,632).has_point(p/ratio) or right.has_point(p/ratio)

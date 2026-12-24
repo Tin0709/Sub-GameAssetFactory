@@ -52,7 +52,9 @@ var grass_ready:=false
 
 # Limit redraws in this viewer only. Physics, asset sampling and light quality
 # are independent of this budget. Respect a stricter cap set by the caller.
-const ACTIVE_FPS:=60
+const FPS_SETTINGS:="user://architecture_lab_fps.cfg"
+var active_fps:=60
+var saved_low_power:=false
 const ANIMATED_FPS:=30
 const STILL_FPS:=15
 const BACKGROUND_FPS:=10
@@ -66,6 +68,10 @@ func _enter_tree()->void:
 		set_process_input(false)
 		return
 	saved_fps=Engine.max_fps
+	saved_low_power=OS.low_processor_usage_mode
+	var config:=ConfigFile.new()
+	if config.load(FPS_SETTINGS)==OK and config.get_value("viewer","fps",60)==120:
+		active_fps=120
 	var window:=get_window()
 	window.focus_entered.connect(set_foreground.bind(true))
 	window.focus_exited.connect(set_foreground.bind(false))
@@ -77,6 +83,7 @@ func _exit_tree()->void:
 	window.focus_entered.disconnect(set_foreground.bind(true))
 	window.focus_exited.disconnect(set_foreground.bind(false))
 	Engine.max_fps=saved_fps
+	OS.low_processor_usage_mode=saved_low_power
 	saved_fps=-1
 
 func set_foreground(focused:bool)->void:
@@ -88,19 +95,28 @@ func _input(event:InputEvent)->void:
 	if not foreground:return
 	if event is InputEventMouseMotion and not event.button_mask:return
 	if event is InputEventMouse or event is InputEventKey or event is InputEventScreenDrag:
-		active_until=Time.get_ticks_msec()+650
+		active_until=Time.get_ticks_msec()+300
+
+func toggle_fps()->void:
+	active_fps=120 if active_fps==60 else 60
+	if saved_fps>=0:apply_budget()
+	panel.queue_redraw()
 
 func frame_budget()->int:
 	if not foreground:return BACKGROUND_FPS
-	if Time.get_ticks_msec()<active_until:return ACTIVE_FPS
+	if Time.get_ticks_msec()<active_until:return active_fps
 	if home and home.walking:
-		if home.player.current_speed>.01 or not home.player.is_on_floor():return ACTIVE_FPS
+		if home.player.current_speed>.01 or not home.player.is_on_floor():return active_fps
 		return ANIMATED_FPS
 	if is_instance_valid(mill) and mill.visible and not mill.paused:return ANIMATED_FPS
 	return STILL_FPS
 
 func apply_budget()->void:
 	var limit:=frame_budget()
+	# Let Godot skip unchanged frames, including idle UI, while still polling
+	# for hover, slider input and window resizes. Keep animated views live.
+	var on_demand:=saved_low_power or limit==STILL_FPS or not foreground
+	if OS.low_processor_usage_mode!=on_demand:OS.low_processor_usage_mode=on_demand
 	if saved_fps>0:limit=mini(limit,saved_fps)
 	if Engine.max_fps!=limit:Engine.max_fps=limit
 
@@ -463,6 +479,12 @@ func visit_command(action:String)->void:
 	panel.queue_redraw()
 
 func command(action:String)->void:
+	if action=="fps":
+		toggle_fps()
+		var config:=ConfigFile.new()
+		config.set_value("viewer","fps",active_fps)
+		if config.save(FPS_SETTINGS)!=OK:push_warning("Không lưu được giới hạn FPS của Architecture Lab.")
+		return
 	if home:
 		visit_command(action)
 		return
@@ -521,6 +543,9 @@ func command(action:String)->void:
 	refresh()
 
 func _unhandled_input(event:InputEvent)->void:
+	if event is InputEventKey and event.pressed and not event.echo and event.keycode==KEY_Z:
+		command("fps")
+		return
 	if home:
 		if event is InputEventKey and event.pressed and not event.echo:
 			match event.keycode:

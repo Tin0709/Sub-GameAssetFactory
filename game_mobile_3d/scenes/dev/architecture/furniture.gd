@@ -186,7 +186,7 @@ func open(index:int,mill:Mill,parent:Node3D,shader:Shader)->bool:
 	attach(models,mill,parent,shader)
 	return true
 
-func attach(models:Array[Mesh],mill:Mill,parent:Node3D,shader:Shader)->void:
+func attach(models:Array[Mesh],mill:Mill,parent:Node3D,shader:Shader,inspect_uv:=true)->void:
 	for mesh in models:
 		var piece:=MeshInstance3D.new()
 		piece.name="StudyProp"+str(pieces.size())
@@ -206,6 +206,9 @@ func attach(models:Array[Mesh],mill:Mill,parent:Node3D,shader:Shader)->void:
 		piece.material_override=mat
 		parent.add_child(piece)
 		pieces.append(piece)
+		# The cottage uses the materials directly. Only the UV inspector
+		# needs a CPU copy of every mesh and a texture readback.
+		if not inspect_uv:continue
 		arrays.append(mesh.surface_get_arrays(0))
 		textures.append(texture)
 		var image:=texture.get_image()
