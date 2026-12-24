@@ -56,6 +56,9 @@ func vacant(p:Vector2,_clearance:float)->bool:
 	if has_mill:
 		var mill:=(p-Vector2(MILL.x,MILL.z))/BLOCK
 		if absf(mill.x)<2.15 and absf(mill.y)<2.1:return false
+		if absf(mill.x)<3.6 and mill.y>1.28 and mill.y<4.65:return false
+		if absf(mill.x-1.55)<.65 and absf(mill.y-5.35)<.65:return false
+		if absf(mill.x+1.)<6. and mill.y< -3.4 and mill.y> -6.6:return false
 	if summer_house and plot_edge(p.x,p.y)<.12:return false
 	if p.length_squared()>75.*75.:return false
 	if absf(p.x)<6.03 and absf(p.y)<4.3:return false
@@ -105,6 +108,7 @@ func build_meadow()->Node3D:
 		hit((LIMIT+.4)*i,-4.,0,.45,16,121)
 	flush()
 	for pos in [Vector3(-13.3,1.22,-3.),Vector3(13.,1.05,8.5),Vector3(19.,1.32,-14.),Vector3(-21.,1.53,14.),Vector3(8.,1.2,23.),Vector3(-9.,1.49,-21.)]:
+		if has_mill and pos.x==-21.:pos=Vector3(-18.,1.53,21.)
 		if summer_house and pos.x>0.:
 			if pos.z<0.:pos=Vector3(11.,1.32,-17.)
 			elif pos.z<15.:pos=Vector3(13.3,1.05,-6.5)
@@ -145,6 +149,7 @@ func land()->void:
 	soil.shader=SOIL
 	soil.set_shader_parameter("summer_house",summer_house)
 	soil.set_shader_parameter("has_mill",has_mill)
+	soil.set_shader_parameter("mill",Vector3(MILL.x,MILL.z,BLOCK))
 	soil.set_shader_parameter("bend",BEND)
 	terrain.material_override=soil
 	terrain.name="Meadow"

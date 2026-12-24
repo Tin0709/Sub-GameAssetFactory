@@ -4,6 +4,7 @@ varying vec3 p;
 varying vec3 n;
 uniform bool summer_house = false;
 uniform bool has_mill = false;
+uniform vec3 mill;
 uniform vec2 bend;
 float h(vec2 id){
 	vec3 t=fract(id.xyx*vec3(.1132,.1731,.1031));
@@ -40,8 +41,15 @@ void fragment(){
 		float apron=max(abs(q.x)-5.9,abs(q.y)-4.28);
 		float edge=min(track-1.08,apron-.32);
 		edge=min(edge,length(q-vec2(10.8,0.))-1.38);
+		float yard=0.;
+		if(has_mill){
+			vec2 local=(q-mill.xy)/mill.z;
+			edge=min(edge,max(abs(local.x)-3.6,abs(local.y-2.95)-1.7)*mill.z);
+			yard=1.-smoothstep(4.5,10.,length(local-vec2(0.,3.)));
+		}
 		float dirt=1.-smoothstep(-.14,.19,edge+.48*(b-.5)+.25*(a-.5));
 		base=mix(base,mix(vec3(.218,.116,.056),vec3(.469,.282,.137),c*.46+b*.48),dirt);
+		base=mix(base,vec3(.5,.276,.093)*(.91+.13*b+.11*c),yard*dirt);
 		base*=mix(.43,1.,smoothstep(.04,1.,apron+.18));
 	}
 	ALBEDO=base*(.71+.26*a+.21*b+.14*c);

@@ -10,10 +10,31 @@ const FILES := {
 	"SM_New_Windmill_Top.glb":"d3012b98e6f34b34434a147ccf8effc674a2cbfa8e0e83c56180cd536dead224",
 	"SM_New_Windmill_Fan.glb":"5232d3f788d3c9845cd518e8db589e90a8c45b2ce151b407df7fe3782c751d5f",
 }
-const PHOTO_ANGLE := .23
+const PHOTO_ANGLE := .29
+const HAY := "Props/Vegetables/SM_PlainsA1_HayBale.glb"
+const FARM := "Props/Vegetables/T_PlainsA1_FarmVeggies.png"
+const Yard=preload("res://scenes/dev/wilderness/mill_yard.gd")
 var fan:MeshInstance3D
 var paused:=false
 var surface:=StandardMaterial3D.new()
+var clay:=StandardMaterial3D.new()
+var parts:Array[MeshInstance3D]=[]
+
+func toggle_texture()->void:
+	var material:=clay if fan.material_override==surface else surface
+	for part in parts:part.material_override=material
+
+func read_mesh(path:String)->Mesh:
+	var gltf:=GLTFDocument.new()
+	var state:=GLTFState.new()
+	if gltf.append_from_file(path,state)!=OK:return null
+	var tree:=gltf.generate_scene(state)
+	if tree==null:return null
+	var nodes:=tree.find_children("*","MeshInstance3D",true,false)
+	if tree is MeshInstance3D:nodes.append(tree)
+	var mesh:Mesh=nodes[0].mesh if nodes.size()==1 else null
+	tree.free()
+	return mesh
 
 func setup()->bool:
 	var source:=Bundle.new()
@@ -28,9 +49,10 @@ func setup()->bool:
 			return false
 	var atlas:=Image.load_from_file(folder.path_join(ATLAS))
 	if atlas==null or atlas.get_size()!=Vector2i(128,128):return false
-	atlas.generate_mipmaps()
+	clay.albedo_color=Color("b8ac9c")
+	clay.roughness=1.
 	surface.albedo_texture=ImageTexture.create_from_image(atlas)
-	surface.texture_filter=BaseMaterial3D.TEXTURE_FILTER_NEAREST_WITH_MIPMAPS_ANISOTROPIC
+	surface.texture_filter=BaseMaterial3D.TEXTURE_FILTER_NEAREST
 	surface.texture_repeat=true
 	surface.roughness=1.
 	surface.metallic_specular=0.
@@ -38,21 +60,11 @@ func setup()->bool:
 	position=Meadow.MILL
 	scale=Vector3.ONE*Meadow.BLOCK
 	for kind in ["Base","Top","Fan"]:
-		var gltf:=GLTFDocument.new()
-		var state:=GLTFState.new()
-		if gltf.append_from_file(folder.path_join("SM_New_Windmill_"+kind+".glb"),state)!=OK:return false
-		var tree:=gltf.generate_scene(state)
-		if tree==null:return false
-		var part:=tree as MeshInstance3D
-		if part==null:
-			var nodes:=tree.find_children("*","MeshInstance3D",true,false)
-			if nodes.size()!=1:
-				tree.free()
-				return false
-			part=nodes[0]
-			part.get_parent().remove_child(part)
-			tree.free()
-		if part==null or part.mesh==null:return false
+		var mesh:=read_mesh(folder.path_join("SM_New_Windmill_"+kind+".glb"))
+		if not mesh:return false
+		var part:=MeshInstance3D.new()
+		part.mesh=mesh
+		parts.append(part)
 		part.name=kind
 		part.material_override=surface
 		add_child(part)
@@ -65,6 +77,11 @@ func setup()->bool:
 			part.rotation.y=PI
 			part.position=Vector3(-2,0,2)
 			part.create_trimesh_collision()
+	var plains:=folder.get_base_dir()
+	var hay:Mesh
+	if FileAccess.get_sha256(plains.path_join(HAY))=="37a0c023dce72f40cec9097ac3cc842dc14f77206707b495be6c580078077b34" and FileAccess.get_sha256(plains.path_join(FARM))=="5354674413a019082447df8e79692577fe032d763afbbc5394efbe2d7e07a313":
+		hay=read_mesh(plains.path_join(HAY))
+	add_child(Yard.new().build(hay))
 	return true
 
 func _process(delta:float)->void:

@@ -28,8 +28,8 @@ const VIEWS=[
 	[Vector3(Pasture.GATE.x,.1,Pasture.GATE.y+7.6),.66,-.172,6.25],
 	[Cover.CENTRE+Vector3(-1.65,.1,3.75),-.21,.16,5.35],
 	[Cover.CENTRE+Vector3(0.,.1,0.),PI*.25,.70,7.],
-	[Pasture.MILL+Vector3(4.4,.14,2.7)*Pasture.BLOCK,-.71,.675,10.95],
-	[Pasture.MILL+Vector3(-4.2,.12,5.6),-.57,-.24,5.9]]
+	[Pasture.MILL+Vector3(4.4,.14,2.7)*Pasture.BLOCK,-.74,.675,11.4],
+	[Pasture.MILL+Vector3(-4.2,.12,5.4),-.57,-.146,7.]]
 var presentation:=Presentation.new()
 var cottage:=Cottage.new()
 var town:=Pasture.new()
@@ -153,7 +153,7 @@ func info()->void:
 	var help:=Label.new()
 	help.text="WASD  Di chuyển     Shift  Đi chậm     Space  Nhảy     Chuột phải  Xoay     Cuộn  Zoom     F  Ẩn Jade     H  Ẩn phím\n"
 	help.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
-	help.text+="M  Cối xay từ trên cao     N  Đến sân cối xay     P  Dừng / quay cánh\n" if mill else "Thiếu mô hình cối xay PlainsA1 trong MD2 Research\n"
+	help.text+="M  Góc ảnh cối xay     N  Đến sân     P  Dừng / quay cánh     T  Bật / tắt texture cối xay\n" if mill else "Thiếu mô hình cối xay PlainsA1 trong MD2 Research\n"
 	help.text+="0  Bên bụi lá     B  Góc trên cao     R  Trở về nhà gỗ\n"
 	help.text+="1–4  Nhà gỗ     5 / 6  Cùng khoảng cách     7  Cửa nhà đỏ     8  Cả hai nhà     9  Cổng vườn     E  Mở / đóng cửa" if red else "1–4  Nhà gỗ     Thiếu dữ liệu Red Summer House trong MD2 Research"
 	help.add_theme_font_size_override("font_size",14)
@@ -250,11 +250,13 @@ func reset_view(index:int)->void:
 	if index>=11 and not mill:
 		$HUD.show()
 		return
-	mill_view=index==11
-	if mill_view:mill.fan.rotation.z=Windmill.PHOTO_ANGLE
 	if index in [4,5,6,7,8] and not red:
 		$HUD.show()
 		return
+	mill_view=index==11
+	if mill:
+		mill.paused=mill_view
+		if mill_view:mill.fan.rotation.z=Windmill.PHOTO_ANGLE
 	bush_view=index==10
 	var v:Array=VIEWS[index]
 	yaw=v[1]
@@ -284,6 +286,7 @@ func _unhandled_input(e:InputEvent)->void:
 		if e.keycode==KEY_M:reset_view(11)
 		if e.keycode==KEY_N:reset_view(12)
 		if e.keycode==KEY_P and mill:mill.paused=not mill.paused
+		if e.keycode==KEY_T and mill:mill.toggle_texture()
 		if e.keycode==KEY_E:toggle_doors()
 		if e.keycode==KEY_R:
 			still=false
@@ -296,12 +299,14 @@ func look(p:Vector3,dt:float)->void:
 	var arm:=orbit*Vector3(0.,sin(pitch),cos(pitch))
 	if mill_view and p.distance_to(Pasture.MILL)>8.:
 		mill_view=false
+		mill.paused=false
 		pitch=.18
 		zoom=5.9
 	if mill_view:
 		camera.projection=Camera3D.PROJECTION_ORTHOGONAL
 		camera.size=zoom
-		camera.global_position=Pasture.MILL+Vector3(.15,4.15,1.98)*Pasture.BLOCK+arm*16.
+		var centre:=Vector3(.15,4.34,1.98).lerp(mill.fan.position,1.-smoothstep(2.,10.,zoom))
+		camera.global_position=Pasture.MILL+centre*Pasture.BLOCK+arm*13.
 		camera.global_transform.basis=orbit*Basis(Vector3.RIGHT,-pitch)
 		glow.position=p+arm*1.7+Vector3.UP*1.81
 		jade.visible=not still
