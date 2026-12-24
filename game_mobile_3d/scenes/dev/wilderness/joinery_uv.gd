@@ -10,6 +10,7 @@ const PLASTER:=Vector2(16,0)
 const FIRED:=Vector2(16,16)
 const THATCH:=Vector2(80,64)
 var tile_map:Dictionary={}
+var tile_override:=PLAIN
 var _tile:=PLAIN
 var _axes:=Basis.IDENTITY
 var _pivot:=Vector3.ZERO
@@ -18,7 +19,7 @@ var _along:=0
 var _phase:=Vector2.ZERO
 
 func block(p:Vector3,s:Vector3,col:Color,rot:=Basis.IDENTITY,edge:=0.)->void:
-	_tile=tile_map.get(col.to_html(false),PLAIN)
+	_tile=tile_map.get(col.to_html(false),PLAIN) if tile_override==PLAIN else tile_override
 	_axes=rot
 	_pivot=p
 	_size=s

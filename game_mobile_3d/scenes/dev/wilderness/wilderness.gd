@@ -69,6 +69,7 @@ func _ready()->void:
 	add_child(town.build_meadow())
 	$Hollow/Ground.reparent(self)
 	add_child(cottage.build())
+	if mill:cottage.use_atlas(mill.surface.get_shader_parameter("atlas"))
 	for p in cottage.lamps:
 		var l:=OmniLight3D.new()
 		l.position=p
@@ -154,6 +155,7 @@ func info()->void:
 	var help:=Label.new()
 	help.text="WASD  Di chuyển     Shift  Đi chậm     Space  Nhảy     Chuột phải  Xoay     Cuộn  Zoom     F  Ẩn Jade     H  Ẩn phím\n"
 	help.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+	if cottage.atlas_material:help.text+="U  Nhà gỗ cũ / mới     I  Màu atlas / lưới UV / hoàn chỉnh\n"
 	help.text+="M  Góc ảnh cối xay     N  Đến sân     P  Dừng / quay cánh     T  Có sáng / không đổ bóng / khối\n" if mill else "Thiếu mô hình cối xay PlainsA1 trong MD2 Research\n"
 	help.text+="0  Bên bụi lá     B  Góc trên cao     R  Trở về nhà gỗ\n"
 	help.text+="1–4  Nhà gỗ     5 / 6  Cùng khoảng cách     7  Cửa nhà đỏ     8  Cả hai nhà     9  Cổng vườn     E  Mở / đóng cửa" if red else "1–4  Nhà gỗ     Thiếu dữ liệu Red Summer House trong MD2 Research"
@@ -289,6 +291,8 @@ func _unhandled_input(e:InputEvent)->void:
 		if e.keycode==KEY_N:reset_view(12)
 		if e.keycode==KEY_P and mill:mill.paused=not mill.paused
 		if e.keycode==KEY_T and mill:mill.toggle_texture()
+		if e.keycode==KEY_U:cottage.set_finish(1 if cottage.finish==0 else 0)
+		if e.keycode==KEY_I:cottage.set_finish(cottage.finish%3+1)
 		if e.keycode==KEY_E:toggle_doors()
 		if e.keycode==KEY_R:
 			still=false
