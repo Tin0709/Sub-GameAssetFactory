@@ -1,0 +1,28 @@
+shader_type spatial;
+render_mode diffuse_lambert, specular_disabled;
+uniform sampler2D atlas : source_color, filter_nearest, repeat_enable;
+uniform int mode=0;
+varying flat vec4 limits;
+varying float facing;
+varying float height;
+void vertex(){
+	limits=CUSTOM0;
+	facing=normalize(MODEL_NORMAL_MATRIX*NORMAL).y;
+	height=(MODEL_MATRIX*vec4(VERTEX,1.)).y;
+}
+void fragment(){
+	vec2 margin=min((limits.zw-limits.xy)*.25,vec2(.20/128.));
+	vec2 coord=clamp(UV,limits.xy+margin,limits.zw-margin);
+	vec3 color=texture(atlas,coord).rgb;
+	float contact=mix(.60,1.,smoothstep(0.,.65,height));
+	if(mode==2)color=vec3(.63,.58,.51);
+	if(mode==3){
+		vec2 px=floor(fract(coord)*128.);
+		color=mix(vec3(.05,.16,.21),vec3(.22,.52,.48),mod(floor(px.x/4.)+floor(px.y/4.),2.));
+		if(mod(px.x,16.)==0.)color=vec3(.99,.49,.08);
+		if(mod(px.y,16.)==0.)color=vec3(.22,.84,.97);
+	}
+	ALBEDO=mode==1?vec3(0.):color*contact*mix(.65,.97,max(0.,facing));
+	EMISSION=mode==1?color:vec3(0.);
+	ROUGHNESS=1.;
+}

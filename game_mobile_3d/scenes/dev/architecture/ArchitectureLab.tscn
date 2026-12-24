@@ -1,0 +1,24 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scenes/dev/architecture/study.gd" id="1"]
+
+[node name="ArchitectureLab" type="Node3D"]
+script = ExtResource("1")
+
+[node name="Orbit" type="Camera3D" parent="."]
+projection = 1
+near = 0.04
+far = 320.0
+current = true
+
+[node name="Daylight" type="DirectionalLight3D" parent="."]
+shadow_enabled = true
+shadow_normal_bias = 0.17
+shadow_bias = 0.035
+shadow_blur = 1.45
+directional_shadow_max_distance = 48.0
+directional_shadow_blend_splits = true
+
+[node name="Atmosphere" type="WorldEnvironment" parent="."]
+
+[node name="Interface" type="CanvasLayer" parent="."]
