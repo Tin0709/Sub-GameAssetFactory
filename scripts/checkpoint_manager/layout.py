@@ -157,85 +157,37 @@ def build_layout(app):
     ttk.Label(title, text='Godot', style='CardTitle.TLabel').pack(anchor='w')
     ttk.Label(title, text='Cảnh mặc định của Cyan Sanctum (F5)', style='Muted.TLabel').pack(anchor='w', pady=(4, 0))
 
-    art = row(card())
-    app.art_direction_lab_button = Button(art, 'Mở Art Direction Lab', app.open_art_direction_lab, kind='primary')
-    path = Button(art, 'Copy path', lambda: app.copy_godot_scene_path('art-direction-lab'),
-                  kind='ghost', small=True)
-    app.godot_copy_buttons['art-direction-lab'] = path
-    path.pack(side='right')
-    app.art_direction_lab_button.pack(side='right', padx=8)
-    ttk.Label(art, text='Phong cách đồ họa', style='CardTitle.TLabel').pack(anchor='w')
-    ttk.Label(art, text='Oak Mart · So sánh ba phương án cùng Jade', style='Muted.TLabel').pack(anchor='w')
-
-    art = row(card())
-    app.art_direction_v3_button = Button(art, 'Mở Art Direction Lab V3', app.open_art_direction_v3, kind='primary')
-    path = Button(art, 'Copy path', lambda: app.copy_godot_scene_path('art-direction-v3'),
-                  kind='ghost', small=True)
-    app.godot_copy_buttons['art-direction-v3'] = path
-    path.pack(side='right')
-    app.art_direction_v3_button.pack(side='right', padx=8)
-    ttk.Label(art, text='Art Direction V3 · Voxel Low Poly', style='CardTitle.TLabel').pack(anchor='w')
-    ttk.Label(art, text='Tán lá 2D · Nhà ngoại ô · Quick Mart', style='Muted.TLabel').pack(anchor='w')
-
-    art = row(card())
-    app.art_direction_v2_button = Button(art, 'Mở Art Direction Lab V2', app.open_art_direction_v2, kind='primary')
-    path = Button(art, 'Copy path', lambda: app.copy_godot_scene_path('art-direction-v2'),
-                  kind='ghost', small=True)
-    app.godot_copy_buttons['art-direction-v2'] = path
-    path.pack(side='right')
-    app.art_direction_v2_button.pack(side='right', padx=8)
-    ttk.Label(art, text='Art Direction V2 · Stylized Voxel', style='CardTitle.TLabel').pack(anchor='w')
-    ttk.Label(art, text='Oak Mart · Nhà ở · Gara', style='Muted.TLabel').pack(anchor='w')
-
-    art = row(card())
-    app.wilderness_button = Button(art, 'Mở Wilderness Lab', app.open_wilderness, kind='primary')
-    path = Button(art, 'Copy path', lambda: app.copy_godot_scene_path('wilderness'),
-                  kind='ghost', small=True)
-    app.godot_copy_buttons['wilderness'] = path
-    path.pack(side='right')
-    app.wilderness_button.pack(side='right', padx=8)
-    ttk.Label(art, text='Wilderness · The First Cottage', style='CardTitle.TLabel').pack(anchor='w')
-    ttk.Label(art, text='Jade · Góc nhìn thứ ba · H xem phím', style='Muted.TLabel').pack(anchor='w')
-
-    art = row(card())
+    architecture = card()
+    art = row(architecture)
     app.architecture_button = Button(art, 'Mở Architecture Lab', app.open_architecture, kind='primary')
     path = Button(art, 'Copy path', lambda: app.copy_godot_scene_path('architecture'),
                   kind='ghost', small=True)
     app.godot_copy_buttons['architecture'] = path
     path.pack(side='right')
     app.architecture_button.pack(side='right', padx=8)
-    ttk.Label(art, text='Architecture · Nghiên cứu công trình', style='CardTitle.TLabel').pack(anchor='w')
+    ttk.Label(art, text='Architecture Lab', style='CardTitle.TLabel').pack(anchor='w')
     ttk.Label(art, text='Cối xay gió · Ánh sáng · Texture và UV', style='Muted.TLabel').pack(anchor='w')
 
-    art = row(card())
-    app.eastgate_button = Button(art, 'Mở Eastgate Mall', app.open_eastgate, kind='primary')
-    path = Button(art, 'Copy path', lambda: app.copy_godot_scene_path('eastgate'),
-                  kind='ghost', small=True)
-    app.godot_copy_buttons['eastgate'] = path
-    path.pack(side='right')
-    app.eastgate_button.pack(side='right', padx=8)
-    ttk.Label(art, text='Eastgate Mall · Greyford', style='CardTitle.TLabel').pack(anchor='w')
-    ttk.Label(art, text='Mira · Mall bỏ hoang hai tầng · Tab đổi khu', style='Muted.TLabel').pack(anchor='w')
-
-    art = row(card())
-    app.greyford_v2_button = Button(art, 'Mở Greyford V2', app.open_greyford_v2, kind='primary')
-    path = Button(art, 'Copy path', lambda: app.copy_godot_scene_path('greyford-v2'),
-                  kind='ghost', small=True)
-    app.godot_copy_buttons['greyford-v2'] = path
-    path.pack(side='right')
-    app.greyford_v2_button.pack(side='right', padx=8)
-    ttk.Label(art, text='Greyford V2 · Orchard Lane', style='CardTitle.TLabel').pack(anchor='w')
-    ttk.Label(art, text='Thị trấn bỏ hoang · Jade · M mở bản đồ', style='Muted.TLabel').pack(anchor='w')
-
-    art = row(card())
-    app.greyford_lab_button = Button(art, 'Mở Greyford Lab', app.open_greyford_lab, kind='primary')
-    path = Button(art, 'Copy path', lambda: app.copy_godot_scene_path('greyford-lab'),
-                  kind='ghost', small=True)
-    app.godot_copy_buttons['greyford-lab'] = path
-    path.pack(side='right')
-    app.greyford_lab_button.pack(side='right', padx=8)
-    ttk.Label(art, text='Greyford · Sinh tồn', style='CardTitle.TLabel').pack(anchor='w')
-    ttk.Label(art, text='Phố bỏ hoang · Blocky Realism', style='Muted.TLabel').pack(anchor='w')
+    other_labs = (
+        ('art-direction-lab', 'Art Direction Lab', app.open_art_direction_lab),
+        ('art-direction-v2', 'Art Direction Lab V2', app.open_art_direction_v2),
+        ('art-direction-v3', 'Art Direction Lab V3', app.open_art_direction_v3),
+        ('wilderness', 'Wilderness Lab', app.open_wilderness),
+        ('eastgate', 'Eastgate Mall', app.open_eastgate),
+        ('greyford-v2', 'Greyford V2', app.open_greyford_v2),
+        ('greyford-lab', 'Greyford Lab', app.open_greyford_lab),
+    )
+    app.other_labs = Disclosure(architecture, f'{len(other_labs)} lab khác', None)
+    for index, (key, label, callback) in enumerate(other_labs):
+        group = ttk.Frame(app.other_labs.content, style='Card.TFrame')
+        group.grid(row=index // 2, column=index % 2, padx=(0, 16), pady=3, sticky='ew')
+        launch = Button(group, 'Mở ' + label, callback, small=True)
+        launch.pack(side='left', padx=(0, 4))
+        setattr(app, key.replace('-', '_') + '_button', launch)
+        copy = Button(group, 'Copy path', lambda scene=key: app.copy_godot_scene_path(scene),
+                      kind='ghost', small=True)
+        copy.pack(side='right')
+        app.godot_copy_buttons[key] = copy
 
     bridge = card()
     title = row(bridge)

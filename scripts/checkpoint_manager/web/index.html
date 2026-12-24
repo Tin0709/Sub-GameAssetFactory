@@ -192,6 +192,15 @@
     .shortcut-head h3 {font-size:13px;font-weight:690;letter-spacing:-.15px;display:flex;gap:9px;align-items:center;}
     .shortcut-head h3 .ico {color:var(--accent);}
     .shortcut-head span {font-size:11px;color:var(--subtle);}
+    .lab-panel {padding-bottom:12px;}
+    .lab-panel .shortcut-head {flex-wrap:wrap;margin:0;}
+    .other-labs {border-top:1px solid var(--line);margin-top:13px;padding-top:6px;}
+    .other-labs summary {display:flex;align-items:center;gap:7px;width:fit-content;padding:6px 0;cursor:pointer;user-select:none;color:var(--muted);font-size:12px;font-weight:600;}
+    .other-labs summary::-webkit-details-marker {display:none;}
+    .other-labs summary:hover {color:var(--accent);}
+    .other-labs summary .ico {transform:rotate(-90deg);}
+    .other-labs[open] summary .ico {transform:none;}
+    .other-labs .shortcut-grid {grid-template-columns:repeat(auto-fit,minmax(min(100%,200px),1fr));margin:6px 0;}
     .shortcut-grid {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px;}
     .shortcut-item {display:flex;align-items:center;gap:3px;min-width:0;background:rgba(125,151,183,.06);border:1px solid var(--line);border-radius:14px;padding:3px;}
     .shortcut-open {min-width:0;display:flex;align-items:center;gap:9px;flex:1;border:0;padding:8px;color:var(--text);background:transparent;text-align:left;border-radius:11px;font-size:12px;font-weight:555;}
@@ -498,58 +507,10 @@
             </div>
           </article>
         </div>
-        <section class="shortcut-panel" aria-labelledby="art-direction-title">
-          <div class="shortcut-head" style="flex-wrap:wrap;gap:12px;margin:0">
+        <section class="shortcut-panel lab-panel" aria-labelledby="architecture-title">
+          <div class="shortcut-head">
             <div>
-              <h3 id="art-direction-title"><svg class="ico"><use href="#i-cube"/></svg> Phong cách đồ họa</h3>
-              <p class="tool-caption">Oak Mart · So sánh ba phương án cùng Jade</p>
-            </div>
-            <div class="godot-action">
-              <button class="btn primary" type="button" data-action="art-direction-lab"><svg class="ico"><use href="#i-play"/></svg>Mở Art Direction Lab</button>
-              <button class="copy-btn" type="button" data-action="copy-art-direction-lab" aria-label="Copy path Art Direction Lab" title="Copy path Art Direction Lab"><svg class="ico xs"><use href="#i-copy"/></svg></button>
-            </div>
-          </div>
-        </section>
-        <section class="shortcut-panel" aria-labelledby="art-v3-title">
-          <div class="shortcut-head" style="flex-wrap:wrap;gap:12px;margin:0">
-            <div>
-              <h3 id="art-v3-title"><svg class="ico"><use href="#i-cube"/></svg> Art Direction V3 · Voxel Low Poly</h3>
-              <p class="tool-caption">Tán lá 2D · Nhà ngoại ô · Quick Mart</p>
-            </div>
-            <div class="godot-action">
-              <button class="btn primary" type="button" data-action="art-direction-v3"><svg class="ico"><use href="#i-play"/></svg>Mở Art Direction Lab V3</button>
-              <button class="copy-btn" type="button" data-action="copy-art-direction-v3" aria-label="Copy path Art Direction Lab V3" title="Copy path Art Direction Lab V3"><svg class="ico xs"><use href="#i-copy"/></svg></button>
-            </div>
-          </div>
-        </section>
-        <section class="shortcut-panel" aria-labelledby="art-v2-title">
-          <div class="shortcut-head" style="flex-wrap:wrap;gap:12px;margin:0">
-            <div>
-              <h3 id="art-v2-title"><svg class="ico"><use href="#i-cube"/></svg> Art Direction V2 · Stylized Voxel</h3>
-              <p class="tool-caption">Oak Mart · Nhà ở · Gara</p>
-            </div>
-            <div class="godot-action">
-              <button class="btn primary" type="button" data-action="art-direction-v2"><svg class="ico"><use href="#i-play"/></svg>Mở Art Direction Lab V2</button>
-              <button class="copy-btn" type="button" data-action="copy-art-direction-v2" aria-label="Copy path Art Direction Lab V2" title="Copy path Art Direction Lab V2"><svg class="ico xs"><use href="#i-copy"/></svg></button>
-            </div>
-          </div>
-        </section>
-        <section class="shortcut-panel" aria-labelledby="wilderness-title">
-          <div class="shortcut-head" style="flex-wrap:wrap;gap:12px;margin:0">
-            <div>
-              <h3 id="wilderness-title"><svg class="ico"><use href="#i-cube"/></svg> Wilderness · The First Cottage</h3>
-              <p class="tool-caption">Jade · Góc nhìn thứ ba · H xem phím</p>
-            </div>
-            <div class="godot-action">
-              <button class="btn primary" type="button" data-action="wilderness"><svg class="ico"><use href="#i-play"/></svg>Mở Wilderness Lab</button>
-              <button class="copy-btn" type="button" data-action="copy-wilderness" aria-label="Copy path Wilderness Lab" title="Copy path Wilderness Lab"><svg class="ico xs"><use href="#i-copy"/></svg></button>
-            </div>
-          </div>
-        </section>
-        <section class="shortcut-panel" aria-labelledby="architecture-title">
-          <div class="shortcut-head" style="flex-wrap:wrap;gap:12px;margin:0">
-            <div>
-              <h3 id="architecture-title"><svg class="ico"><use href="#i-cube"/></svg> Architecture · Nghiên cứu công trình</h3>
+              <h3 id="architecture-title"><svg class="ico"><use href="#i-cube"/></svg> Architecture Lab</h3>
               <p class="tool-caption">Cối xay gió · Ánh sáng · Texture và UV</p>
             </div>
             <div class="godot-action">
@@ -557,42 +518,39 @@
               <button class="copy-btn" type="button" data-action="copy-architecture" aria-label="Copy path Architecture Lab" title="Copy path Architecture Lab"><svg class="ico xs"><use href="#i-copy"/></svg></button>
             </div>
           </div>
-        </section>
-        <section class="shortcut-panel" aria-labelledby="eastgate-title">
-          <div class="shortcut-head" style="flex-wrap:wrap;gap:12px;margin:0">
-            <div>
-              <h3 id="eastgate-title"><svg class="ico"><use href="#i-cube"/></svg> Eastgate Mall · Greyford</h3>
-              <p class="tool-caption">Mira · Mall bỏ hoang hai tầng · Tab đổi khu</p>
+          <details class="other-labs">
+            <summary><svg class="ico sm" aria-hidden="true"><use href="#i-chevron"/></svg>7 lab khác</summary>
+            <div class="shortcut-grid">
+              <div class="shortcut-item">
+                <button class="shortcut-open" type="button" data-action="art-direction-lab" aria-label="Mở Art Direction Lab" title="Art Direction Lab · Oak Mart · So sánh ba phương án cùng Jade"><svg class="ico"><use href="#i-play"/></svg><span>Art Direction Lab</span></button>
+                <button class="copy-btn" type="button" data-action="copy-art-direction-lab" aria-label="Copy path Art Direction Lab" title="Copy path Art Direction Lab"><svg class="ico xs"><use href="#i-copy"/></svg></button>
+              </div>
+              <div class="shortcut-item">
+                <button class="shortcut-open" type="button" data-action="art-direction-v2" aria-label="Mở Art Direction Lab V2" title="Art Direction Lab V2 · Oak Mart · Nhà ở · Gara"><svg class="ico"><use href="#i-play"/></svg><span>Art Direction Lab V2</span></button>
+                <button class="copy-btn" type="button" data-action="copy-art-direction-v2" aria-label="Copy path Art Direction Lab V2" title="Copy path Art Direction Lab V2"><svg class="ico xs"><use href="#i-copy"/></svg></button>
+              </div>
+              <div class="shortcut-item">
+                <button class="shortcut-open" type="button" data-action="art-direction-v3" aria-label="Mở Art Direction Lab V3" title="Art Direction Lab V3 · Tán lá 2D · Nhà ngoại ô · Quick Mart"><svg class="ico"><use href="#i-play"/></svg><span>Art Direction Lab V3</span></button>
+                <button class="copy-btn" type="button" data-action="copy-art-direction-v3" aria-label="Copy path Art Direction Lab V3" title="Copy path Art Direction Lab V3"><svg class="ico xs"><use href="#i-copy"/></svg></button>
+              </div>
+              <div class="shortcut-item">
+                <button class="shortcut-open" type="button" data-action="wilderness" aria-label="Mở Wilderness Lab" title="Wilderness Lab · Jade · Góc nhìn thứ ba · H xem phím"><svg class="ico"><use href="#i-play"/></svg><span>Wilderness Lab</span></button>
+                <button class="copy-btn" type="button" data-action="copy-wilderness" aria-label="Copy path Wilderness Lab" title="Copy path Wilderness Lab"><svg class="ico xs"><use href="#i-copy"/></svg></button>
+              </div>
+              <div class="shortcut-item">
+                <button class="shortcut-open" type="button" data-action="eastgate" aria-label="Mở Eastgate Mall" title="Eastgate Mall · Mira · Mall bỏ hoang hai tầng · Tab đổi khu"><svg class="ico"><use href="#i-play"/></svg><span>Eastgate Mall</span></button>
+                <button class="copy-btn" type="button" data-action="copy-eastgate" aria-label="Copy path Eastgate Mall" title="Copy path Eastgate Mall"><svg class="ico xs"><use href="#i-copy"/></svg></button>
+              </div>
+              <div class="shortcut-item">
+                <button class="shortcut-open" type="button" data-action="greyford-v2" aria-label="Mở Greyford V2" title="Greyford V2 · Thị trấn bỏ hoang · Jade · M mở bản đồ"><svg class="ico"><use href="#i-play"/></svg><span>Greyford V2</span></button>
+                <button class="copy-btn" type="button" data-action="copy-greyford-v2" aria-label="Copy path Greyford V2" title="Copy path Greyford V2"><svg class="ico xs"><use href="#i-copy"/></svg></button>
+              </div>
+              <div class="shortcut-item">
+                <button class="shortcut-open" type="button" data-action="greyford-lab" aria-label="Mở Greyford Lab" title="Greyford Lab · Phố bỏ hoang · Blocky Realism"><svg class="ico"><use href="#i-play"/></svg><span>Greyford Lab</span></button>
+                <button class="copy-btn" type="button" data-action="copy-greyford-lab" aria-label="Copy path Greyford Lab" title="Copy path Greyford Lab"><svg class="ico xs"><use href="#i-copy"/></svg></button>
+              </div>
             </div>
-            <div class="godot-action">
-              <button class="btn primary" type="button" data-action="eastgate"><svg class="ico"><use href="#i-play"/></svg>Mở Eastgate Mall</button>
-              <button class="copy-btn" type="button" data-action="copy-eastgate" aria-label="Copy path Eastgate Mall" title="Copy path Eastgate Mall"><svg class="ico xs"><use href="#i-copy"/></svg></button>
-            </div>
-          </div>
-        </section>
-        <section class="shortcut-panel" aria-labelledby="greyford-v2-title">
-          <div class="shortcut-head" style="flex-wrap:wrap;gap:12px;margin:0">
-            <div>
-              <h3 id="greyford-v2-title"><svg class="ico"><use href="#i-cube"/></svg> Greyford V2 · Orchard Lane</h3>
-              <p class="tool-caption">Thị trấn bỏ hoang · Jade · M mở bản đồ</p>
-            </div>
-            <div class="godot-action">
-              <button class="btn primary" type="button" data-action="greyford-v2"><svg class="ico"><use href="#i-play"/></svg>Mở Greyford V2</button>
-              <button class="copy-btn" type="button" data-action="copy-greyford-v2" aria-label="Copy path Greyford V2" title="Copy path Greyford V2"><svg class="ico xs"><use href="#i-copy"/></svg></button>
-            </div>
-          </div>
-        </section>
-        <section class="shortcut-panel" aria-labelledby="greyford-title">
-          <div class="shortcut-head" style="flex-wrap:wrap;gap:12px;margin:0">
-            <div>
-              <h3 id="greyford-title"><svg class="ico"><use href="#i-cube"/></svg> Greyford · Sinh tồn</h3>
-              <p class="tool-caption">Phố bỏ hoang · Blocky Realism</p>
-            </div>
-            <div class="godot-action">
-              <button class="btn primary" type="button" data-action="greyford-lab"><svg class="ico"><use href="#i-play"/></svg>Mở Greyford Lab</button>
-              <button class="copy-btn" type="button" data-action="copy-greyford-lab" aria-label="Copy path Greyford Lab" title="Copy path Greyford Lab"><svg class="ico xs"><use href="#i-copy"/></svg></button>
-            </div>
-          </div>
+          </details>
         </section>
         <div class="shortcut-panel">
           <div class="shortcut-head"><h3><svg class="ico"><use href="#i-folder"/></svg> Mở nhanh file Blender</h3><span>12 shortcuts · MCP kiểm tra mỗi 3 giây</span></div>
