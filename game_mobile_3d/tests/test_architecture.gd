@@ -135,7 +135,7 @@ func meadow_test()->void:
 			var left:MeshInstance3D=f.pieces[i]
 			var right:MeshInstance3D=f.pieces[-1]
 			var axis:Vector3=lab.camera.basis.x
-			var gap:=axis.dot(right.global_position-left.global_position)
+			var gap:=axis.dot(right.to_global(right.mesh.get_aabb().get_center())-left.to_global(left.mesh.get_aabb().get_center()))
 			for p:MeshInstance3D in [left,right]:
 				check(p.visible and p.scale.is_equal_approx(lab.mill.scale),"Equal scales")
 				gap-=p.mesh.get_aabb().size.dot((p.basis.transposed()*axis).abs())*.5
