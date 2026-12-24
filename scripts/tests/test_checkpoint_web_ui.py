@@ -39,11 +39,11 @@ class LocalUITests(unittest.TestCase):
             self.assertEqual(self.request('POST', '/action', headers, {'action': action, 'repo': 'MD2 Research'})[0], 400)
         self.assertEqual(self.request('POST', '/action', headers, payload)[0], 202)
         self.assertEqual(self.ui.actions.get_nowait(), payload)
-        for action in ('mechanic-lab', 'the-creek', 'building-lab', 'evergreen-lab', 'art-direction-lab', 'art-direction-v3', 'art-direction-v2', 'eastgate', 'greyford-v2', 'greyford-lab'):
+        for action in ('mechanic-lab', 'the-creek', 'building-lab', 'evergreen-lab', 'art-direction-lab', 'art-direction-v3', 'art-direction-v2', 'wilderness', 'eastgate', 'greyford-v2', 'greyford-lab'):
             payload = {'action': action}
             self.assertEqual(self.request('POST', '/action', headers, payload)[0], 202)
             self.assertEqual(self.ui.actions.get_nowait(), payload)
-        for action in ('copy-godot', 'copy-mechanic-lab', 'copy-the-creek', 'copy-building-lab', 'copy-evergreen-lab', 'copy-art-direction-lab', 'copy-art-direction-v3', 'copy-art-direction-v2', 'copy-eastgate', 'copy-greyford-v2', 'copy-greyford-lab'):
+        for action in ('copy-godot', 'copy-mechanic-lab', 'copy-the-creek', 'copy-building-lab', 'copy-evergreen-lab', 'copy-art-direction-lab', 'copy-art-direction-v3', 'copy-art-direction-v2', 'copy-wilderness', 'copy-eastgate', 'copy-greyford-v2', 'copy-greyford-lab'):
             payload = {'action': action}
             self.assertEqual(self.request('POST', '/action', headers, dict(payload, path='ignored'))[0], 400)
             self.assertEqual(self.request('POST', '/action', headers, payload)[0], 202)
@@ -78,6 +78,7 @@ class LocalUITests(unittest.TestCase):
         self.assertIn(b'data-action="art-direction-lab"', body)
         self.assertIn(b'data-action="art-direction-v3"', body)
         self.assertIn(b'data-action="art-direction-v2"', body)
+        self.assertIn(b'data-action="wilderness"', body)
         self.assertIn(b'data-action="eastgate"', body)
         self.assertIn(b'data-action="greyford-v2"', body)
         self.assertIn(b'data-action="greyford-lab"', body)
@@ -85,6 +86,7 @@ class LocalUITests(unittest.TestCase):
         self.assertIn(b'data-action="copy-art-direction-lab"', body)
         self.assertIn(b'data-action="copy-art-direction-v3"', body)
         self.assertIn(b'data-action="copy-art-direction-v2"', body)
+        self.assertIn(b'data-action="copy-wilderness"', body)
         self.assertIn(b'data-action="copy-eastgate"', body)
         self.assertIn(b'data-action="copy-greyford-v2"', body)
         self.assertIn(b'data-action="copy-greyford-lab"', body)

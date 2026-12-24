@@ -188,6 +188,16 @@ def build_layout(app):
     ttk.Label(art, text='Oak Mart · Nhà ở · Gara', style='Muted.TLabel').pack(anchor='w')
 
     art = row(card())
+    app.wilderness_button = Button(art, 'Mở Wilderness Lab', app.open_wilderness, kind='primary')
+    path = Button(art, 'Copy path', lambda: app.copy_godot_scene_path('wilderness'),
+                  kind='ghost', small=True)
+    app.godot_copy_buttons['wilderness'] = path
+    path.pack(side='right')
+    app.wilderness_button.pack(side='right', padx=8)
+    ttk.Label(art, text='Wilderness · The First Cottage', style='CardTitle.TLabel').pack(anchor='w')
+    ttk.Label(art, text='Jade · Góc nhìn thứ ba · H xem phím', style='Muted.TLabel').pack(anchor='w')
+
+    art = row(card())
     app.eastgate_button = Button(art, 'Mở Eastgate Mall', app.open_eastgate, kind='primary')
     path = Button(art, 'Copy path', lambda: app.copy_godot_scene_path('eastgate'),
                   kind='ghost', small=True)
