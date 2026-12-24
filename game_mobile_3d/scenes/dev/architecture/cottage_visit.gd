@@ -3,7 +3,7 @@ extends Node3D
 const Builder=preload("res://scenes/dev/architecture/orchard_house.gd")
 const Furniture=preload("res://scenes/dev/architecture/furniture.gd")
 const Hero=preload("res://scenes/dev/greyford_v2/jade_actor.gd")
-const Skin=preload("res://scripts/mechanic_lab_player_skin.gd")
+const Appearance=preload("res://scripts/mechanic_lab_player_skin.gd")
 const Presentation=preload("res://scripts/world_map_presentation.gd")
 const STOPS:=["Hiên nhà","Phòng khách","Bếp và bàn ăn","Phòng ngủ lớn","Phòng làm việc","Phòng hai giường"]
 # Foot position and heading for the guided stops. Free movement is always available.
@@ -17,7 +17,7 @@ const SPOTS:=[
 var house:=Builder.new()
 var presentation:=Presentation.new()
 var player:Hero
-var jade:Skin
+var jade:Appearance
 var actors:=Node3D.new()
 var view:=Camera3D.new()
 var probe:=PhysicsShapeQueryParameters3D.new()
@@ -165,7 +165,7 @@ func furnish()->void:
 
 func spawn()->bool:
 	if not player:
-		if not Skin.source_available("Jade"):
+		if not Appearance.source_available("Jade"):
 			error="Thiếu mẫu Jade"
 			return false
 		player=Hero.new()
@@ -176,7 +176,7 @@ func spawn()->bool:
 		player.set_process_input(false)
 		player.set_process_unhandled_input(false)
 		for m in player.find_children("*","MeshInstance3D",true,false):m.hide()
-		jade=Skin.new()
+		jade=Appearance.new()
 		if not player.primary_ready or not jade.setup(player,"Jade"):
 			jade.free()
 			player.free()
