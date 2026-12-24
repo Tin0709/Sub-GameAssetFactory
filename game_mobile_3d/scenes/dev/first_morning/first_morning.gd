@@ -68,7 +68,7 @@ func _ready()->void:
 	jade.show_skin(true)
 	for m in jade.meshes:m.set_layer_mask_value(2,true)
 	cover.land=land
-	if not cover.grow(player,[]):push_warning("Missing private Forest cover")
+	if not cover.grow(player):push_warning("Missing private Forest cover")
 	var sphere:=SphereShape3D.new()
 	sphere.radius=.21
 	probe.shape=sphere
