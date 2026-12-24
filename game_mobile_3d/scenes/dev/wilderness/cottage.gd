@@ -1,4 +1,4 @@
-extends "res://scenes/dev/art_direction/blockwork.gd"
+extends "res://scenes/dev/wilderness/joinery_uv.gd"
 ## All joinery is dimensioned in metres. Face frames have local +Z facing out.
 const POST="583727"
 const END="93613b"
@@ -15,6 +15,33 @@ const SLATE=["413941","51484a","453f43","4e4546","393339","494248","54494b"]
 const FLUES=[Vector3(2.26,7.78,1.53),Vector3(2.92,8.18,1.53),Vector3(-4.37,7.14,-.76)]
 var frame:=Transform3D.IDENTITY
 var lamps:Array[Vector3]=[]
+var finish:=0
+var atlas_material:ShaderMaterial
+var surfaces:Array[MeshInstance3D]=[]
+
+func set_finish(index:int)->void:
+	if not atlas_material:return
+	finish=index
+	atlas_material.set_shader_parameter("inspect",maxi(0,index-1))
+	for surface in surfaces:surface.material_override=mat if index==0 else atlas_material
+
+func use_atlas(atlas:Texture2D)->void:
+	if not atlas or atlas.get_size()!=Vector2(128,128):return
+	atlas_material=ShaderMaterial.new()
+	atlas_material.shader=preload("res://scenes/dev/wilderness/joinery.gdshader")
+	atlas_material.set_shader_parameter("atlas",atlas)
+	for surface in world.find_children("*","MeshInstance3D",true,false):
+		if surface.material_override==mat:surfaces.append(surface)
+	set_finish(1)
+
+func assign_tiles()->void:
+	for hue in WOOD+[POST,FIR,LATH,END,OAK,"633f33"]:tile_map[hue]=TIMBER
+	for hue in LIME:tile_map[hue]=PLASTER
+	for hue in STONE+SLATE+["85796b","908577","b3a493","8a7970","968e7d","c4b7a0","312932","655b59"]:tile_map[hue]=STONE_TILE
+	tile_map["8e5340"]=FIRED
+	tile_map["c9915b"]=RINGS
+	tile_map["c98b56"]=RINGS
+
 func pick(colors:Array)->String:
 	return colors[rng.randi_range(0,colors.size()-1)]
 
@@ -27,6 +54,7 @@ func hit(x,y,z,w,h,d,slope:=0.)->void:
 	super.hit(p.x,p.y,p.z,s.x,h,s.z,slope)
 
 func build()->Node3D:
+	assign_tiles()
 	rng.seed=892435
 	world=Node3D.new()
 	world.name="Hearth"
@@ -200,7 +228,10 @@ func roof_tiles()->void:
 				if x>=6.39:break
 				var width:=minf(6.4-x,.425 if tile==0 and row%2 else .85)
 				var patch:=((row in [3,4] and x> -2.7 and x<.62) or (row in [7,8] and x> -1.2 and x<2.5) or (row==1 and x>4.1))
-				box(x+width*.5,h-.016,z,width-.009,.313+rng.randf_range(-.012,.017),.509,pick(WOOD if patch else SLATE),.023)
+			var plank:=pick(WOOD if patch else SLATE)
+			if patch:tile_map[plank]=THATCH
+			box(x+width*.5,h-.016,z,width-.009,.313+rng.randf_range(-.012,.017),.509,plank,.023)
+			if patch:tile_map[plank]=TIMBER
 				if patch:box(x+width*.5,h+.098,z+s*.256,width-.014,.038,.024,FIR)
 				x+=width
 			for end in [-1.,1.]:
