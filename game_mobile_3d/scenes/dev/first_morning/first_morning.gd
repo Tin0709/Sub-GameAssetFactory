@@ -149,6 +149,7 @@ func _process(dt:float)->void:
 	if aerial or overview_active:
 		overview_active=aerial
 		forest.lighting("overlook",p-camera.position if aerial else Vector3.ZERO)
+	forest.update_detail(camera.position)
 	cycle.adapt(self,p)
 	land.surface.set_shader_parameter("walker",p if jade.visible else Vector3(p.x,-100.,p.z))
 	cover.refresh(p,false)

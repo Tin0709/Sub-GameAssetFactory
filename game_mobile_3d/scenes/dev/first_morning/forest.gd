@@ -8,6 +8,10 @@ var offsets:Array[Transform3D]=[]
 var canopy:=ShaderMaterial.new()
 var layered:=ShaderMaterial.new()
 var crowns:Array[Mesh]=[]
+var silhouettes:Array[Mesh]=[]
+var observer:=Vector2.INF
+var close_sites:={}
+const CELL:=48.
 var sites:={}
 var batches:={}
 var use_layers:=true
@@ -18,11 +22,29 @@ func set_layers(enabled:bool)->void:
 	for key:Vector3i in batches:
 		var batch:MultiMeshInstance3D=batches[key]
 		var mm:=batch.multimesh
-		mm.mesh=crowns[key.z] if enabled else meshes[key.z]
+		mm.mesh=(crowns[key.z] if close_sites.has(key) else silhouettes[key.z]) if enabled else meshes[key.z]
 		batch.material_override=layered if enabled else canopy
 		for i in mm.instance_count:
 			var tf:Transform3D=sites[key][i]
 			mm.set_instance_transform(i,tf if enabled else tf*offsets[key.z])
+
+func update_detail(at:Vector3)->void:
+	var point:=Vector2(at.x,at.z)
+	if observer.distance_squared_to(point)<36.:return
+	observer=point
+	# Distance to each batch's nearest cell edge. A separate release
+	# distance avoids repeated mesh changes while walking along a boundary.
+	var half_extent:=Vector2.ONE*(CELL*Valley.B*.5)
+	for key:Vector3i in batches:
+		var center:=Vector2(key.x,key.y)*CELL*Valley.B+half_extent
+		var dist:=((center-point).abs()-half_extent).max(Vector2.ZERO).length_squared()
+		var was_near:=close_sites.has(key)
+		var near_cell:=dist<(66.*66. if was_near else 54.*54.)
+		if was_near==near_cell:continue
+		if near_cell:close_sites[key]=true
+		else:close_sites.erase(key)
+		if use_layers:
+			batches[key].multimesh.mesh=crowns[key.z] if near_cell else silhouettes[key.z]
 
 func lighting(param:StringName,value:Variant)->void:
 	layered.set_shader_parameter(param,value)
@@ -63,6 +85,7 @@ func grow(land:Valley,root:String)->bool:
 	layered.shader=preload("boughs.gdshader")
 	for id in meshes.size():
 		crowns.append(preload("boughs.gd").new().grow(id,widths[id]))
+		silhouettes.append(preload("boughs.gd").new().grow(id,widths[id],true))
 	var trunks:={}
 	# Stratified sites with drifts of open forest and occasional meadow sentinels.
 	for j in 96:
@@ -103,7 +126,7 @@ func grow(land:Valley,root:String)->bool:
 	return true
 
 func _plant(land:Valley,groups:Dictionary,trunks:Dictionary,id:int,x:float,z:float,size:float,turn:int)->void:
-	var cell:=Vector2i(floori(x/48.),floori(z/48.))
+	var cell:=Vector2i(floori(x/CELL),floori(z/CELL))
 	var key:=Vector3i(cell.x,cell.y,id)
 	if not groups.has(key):groups[key]=[]
 	var scale_m:=size*Valley.B
