@@ -17,8 +17,8 @@ void fragment(){
 	float mix1=.5+.29*sin(q.x*.53+sin(q.y*.4))+.21*sin(q.y*.43+sin(q.x*.25));
 	vec3 grass=mix(vec3(.085,.168,.036),vec3(.28,.356,.082),mix1);
 	float stone=max(smoothstep(.48,.85,1.-n.y+.19*b),smoothstep(38.,59.,p.y));
-	float snow=smoothstep(70.,78.,p.y+sin(q.x*.13)*5.+5.*c+8.*n.y);
-	snow*=smoothstep(.13,.66,n.y+.19*b);
+	float snow=smoothstep(74.,80.,p.y+sin(q.x*.13)*5.+5.*c+8.*n.y);
+	snow*=smoothstep(.3,.86,n.y+.19*b);
 	vec3 base=mix(grass,vec3(.18,.16,.17),stone);
 	base=mix(base,vec3(.65,.65,.69),snow);
 	if(length(p.xz)<80.){

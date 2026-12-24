@@ -52,6 +52,14 @@ func build()->Node3D:
 				window(2.72,1.49,true)
 				ladder(-2.1)
 				logs(-4.11,.54,1.68,4)
+				for s in [-1.,1.]:
+					var x:float=-2.34+s*.51
+					box(x,1.78,.3,.123,.44,.41,FIR)
+					rod(Vector3(x,1.74,.11),Vector3(x,2.11,.53),.11,Color(POST))
+				for i in 3:box(-2.34,2.02,.49+i*.167,1.91,.105,.16,pick(WOOD))
+				for j in 3:
+					box(-1.07+.105*j,2.97,.14,.086,.48,.1,FIR)
+				for y in [2.86,3.18,3.5]:box(-.965,y,.194,.48,.084,.09,OAK)
 				crate(1.92,.51,.78)
 				barrel(2.94,.59)
 				crate(3.82,.58,.71)
@@ -109,6 +117,10 @@ func wall(w:float,face:int)->void:
 		box(x,1.52,.05,.27,2.78,.29,POST)
 		for j in 5:box(x,1.79+j*.49,.19,.26,.204,.105,END,.018)
 		for j in 3:box(x,.06+j*.5,.014,.31,.45,.24,pick(STONE))
+		for i in 14:
+			var qx:float=x-dx*rng.randf_range(.028,1.23)
+			var qy:=floorf(rng.randf_range(.0,.74)*10.)*.1
+			box(qx,qy,.093,.095*rng.randi_range(1,3),.101,.043,pick(["958e7d","9b9b80","b6af9e","767345"]))
 	box(0,3.96,.07,w+.17,.29,.31,POST)
 	if face%2==1:
 		for row in 10:
@@ -196,7 +208,15 @@ func roof_tiles()->void:
 				box(end*6.25,h-.229,z,.23,.154,.47,POST)
 			hit(0,h-.119,z,13.,.43,.52)
 	for j in 16:
-		box(-6.+.8*j,6.58,0,.793,.248,.49,pick(SLATE),.025)
+		box(-6.+.8*j,6.58,0,.793,.248,.49,OAK if j in [1,2,3,4] else pick(SLATE),.025)
+	for x in [-4.65,-1.26,2.67,5.1]:
+		for s in [-1.,1.]:
+			for i in 3:
+				box(x+.3*i,4.185,4.635*s,.25,.16,.12,pick(SLATE),.022)
+			box(x+.32,4.34,s*4.632,.91,.093,.138,"655b59")
+	box(2.59,5.93,1.53,1.69,.46,1.08,"908577")
+	box(2.59,6.38,1.53,1.43,.23,.86,"b3a493")
+	box(2.59,6.59,1.53,1.37,.13,.75,"8a7970")
 
 func chimney(p:Vector3)->void:
 	var h:=5.52
@@ -287,6 +307,20 @@ func woodshed()->void:
 
 func yard()->void:
 	# Split rails, sawing block, axe and a rest beside the house.
+	# Washing line between the west fence and the woodshed.
+	for x in [-9.7,-4.6]:
+		box(x,-.04,-6.63,.127,2.37,.127,END)
+		hit(x,0,-6.63,.137,2.33,.137)
+	for i in 9:
+		var x:float=-9.7+i*.5667
+		var y:=2.187-.19*sin(i*PI/9.)
+		rod(Vector3(x,y,-6.63),Vector3(x+.5667,2.187-.19*sin((i+1)*PI/9.),-6.63),.029,Color(FIR))
+		if i not in [1,2,4,6,7]:continue
+		var h:=.748 if i<4 else 1.14
+		var hue:String="8ca3af" if i<4 else "c18055" if i==4 else "eddfba"
+		box(x+.281,y-h,-6.63,.493,h,.038,hue)
+		box(x+.281,y-h+.076,-6.63,.493,.059,.048,FIR if i==4 else "dbd2bf")
+		for offset in [.084,.44]:box(x+offset,y-.06,-6.63,.05,.13,.069,END)
 	for x in [-5.65,-4.1]:
 		for z in [5.53,5.91]:box(x,0,z,.13,.49,.13,FIR)
 		box(x,.46,5.56,.109,.53,.11,FIR)

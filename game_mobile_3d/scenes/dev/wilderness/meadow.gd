@@ -13,7 +13,7 @@ func rise(x:float,z:float)->float:
 	var angle:=atan2(z,x)
 	var shoulder:=exp(-pow((r-119.)/39.,2.))
 	var range_line:=exp(-pow((r-222.)/49.,2.))
-	return y+smoothstep(65.,91.,r)*(maxf(0.,shoulder*(18.+n*15.+9.*sin(angle*6.))+range_line*(72.+n*30.+15.*cos(7.*angle)+8.*sin(12.*angle))+5.5*n))
+	return y+smoothstep(65.,91.,r)*(maxf(0.,shoulder*(18.+n*15.+9.*sin(angle*6.))+range_line*(79.+n*30.+14.*cos(7.*angle)+9.*sin(12.*angle))+5.5*n))
 
 func track(x:float,z:float)->float:
 	return absf(x-(10.7-.83*z+2.26*sin(z*.29)))*.81+maxf(0.,-z)
@@ -26,7 +26,7 @@ func vacant(p:Vector2,_clearance:float)->bool:
 
 func build_meadow()->Node3D:
 	noise.seed=510
-	noise.frequency=.018
+	noise.frequency=.0165
 	noise.fractal_octaves=5
 	rng.seed=18697
 	world=Node3D.new()
@@ -148,7 +148,7 @@ func forest()->void:
 			var z:=sin(a)*r
 			var y:=rise(x,z)
 			if y>50. or (r<57. and track(x,z)<3.) or (r<64. and sin(4.*a+r*.012)>.12 or r<53. and z<0. and x> -19. and x<39.):continue
-			if r<20.:continue
+			if r<55. and z>0. and x<0.:continue
 			var s:=rng.randf_range(.52,1.35)
 			var b:=Basis(UP,a).scaled(Vector3(s*rng.randf_range(.7,1.),s,s))
 			poses.append(Transform3D(b,Vector3(x,y-.25 if detail else y-1.34,z)))

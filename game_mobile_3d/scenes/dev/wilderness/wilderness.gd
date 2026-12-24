@@ -205,7 +205,9 @@ func _unhandled_input(e:InputEvent)->void:
 		if e.button_index==MOUSE_BUTTON_WHEEL_DOWN:zoom=minf(12.,zoom/.895)
 	elif e is InputEventKey and e.pressed and not e.echo:
 		if e.keycode>=KEY_1 and e.keycode<=KEY_4:reset_view(e.keycode-KEY_1)
-		if e.keycode==KEY_R:reset_view(0)
+		if e.keycode==KEY_R:
+			still=false
+			reset_view(0)
 		if e.keycode==KEY_H:$HUD.visible=not $HUD.visible
 		if e.keycode==KEY_F:still=not still
 
@@ -213,7 +215,7 @@ func look(p:Vector3,dt:float)->void:
 	var orbit:=Basis(Vector3.UP,yaw)
 	var arm:=orbit*Vector3(0.,sin(pitch),cos(pitch))
 	var eye:=Vector3(p.x,floor_height+1.65,p.z)
-	var motion:=arm*zoom+orbit.x*minf(.214*zoom,1.29)
+	var motion:=arm*zoom+orbit.x*minf(.235*zoom,1.47)
 	probe.transform=Transform3D(Basis.IDENTITY,eye)
 	probe.motion=motion
 	var space:=get_world_3d().direct_space_state
