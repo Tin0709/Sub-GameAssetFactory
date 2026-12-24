@@ -41,9 +41,9 @@ void fragment(){
 	if(finish_on && COLOR.a>.001){
 		vec3 cell=floor(pos*16.+.001);
 		float grain=fract(dot(cell,vec3(.319,.713,.434)));
-		float fleck=mix(.043,.24,step(.74,grain));
+		float fleck=mix(.066,.36,step(.72,grain));
 		float rim=1.-clamp(dot(NORMAL,VIEW),0.,1.);
-		ink+=(sqrt(ink)+.09)*vec3(1.,.91,.76)*fleck*COLOR.a*(.72+.35*rim+.4*max(0.,n.y));
+		ink+=(sqrt(ink)+.13)*vec3(1.,.91,.76)*fleck*COLOR.a*(.74+.40*rim+.4*max(0.,n.y));
 	}
 	ink*=mix(.60,1.,smoothstep(-.12,.88,pos.y));
 	ALBEDO=ink*cavity;

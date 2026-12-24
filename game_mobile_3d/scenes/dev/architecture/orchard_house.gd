@@ -29,6 +29,9 @@ func block(p:Vector3,s:Vector3,col:Color,rot:=Basis.IDENTITY,edge:=0.)->void:
 		if hi.x>lo.x and hi.y>lo.y:
 			var rect:=Rect2i(lo.x,lo.y,hi.x-lo.x,hi.y-lo.y)
 			for z in range(lo.z,hi.z):slices[z].fill_rect(rect,Color.WHITE)
+	# The exposed lip on lintels and ceiling beams faces down.
+	if edge>0. and p.y>1.8 and p.y<3.5 and s.y<.25 and maxf(s.x,s.z)>.7:
+		rot=rot*Basis(Vector3.RIGHT,PI)
 	super.block(p,s,col,rot,edge)
 
 func aligned(axis:Vector3)->bool:
@@ -114,9 +117,14 @@ func siding(a:float,b:float,lo:float,hi:float,inside:bool)->void:
 	for j in n:
 		var y:=lo+j*rise
 		if not inside:box(x,y,.096,w,rise-.002,.085,pick(WOOD),.015)
+		if y<1.02:
+			for s in ([-1.,1.] if inside else [-1.]):
+				box(x,y,s*.105,w,minf(rise,1.035-y),.052,pick(OIL),.006)
+	# Limewash above the chair rail is continuous across each wall bay.
+	var split:=maxf(lo,1.025)
+	if hi>split:
 		for s in ([-1.,1.] if inside else [-1.]):
-			var timber:=y<1.02
-			box(x,y,s*.105,w,rise-.001,.052,pick(OIL if timber else PAINT),.006)
+			box(x,split,s*.105,w,hi-split,.052,pick(PAINT))
 	for y in [.31,1.008,3.19]:
 		if y<lo or y+.08>hi:continue
 		for s in [-1.,1.]:
@@ -141,10 +149,11 @@ func wall_run(half:float,spans:Array,inside:=false)->void:
 	if inside:return
 	box(0,3.16,.15,2.*half,.29,.22,POST,.025)
 	for s in [-1.,1.]:
-		box(s*half,.17,0,.392,3.34,.392,BEAM,.026)
-		box(s*half,.06,0,.49,.46,.49,pick(STONE),.036)
-		box(s*half,.52,0,.43,.115,.43,END,.019)
-		for y in [.79,2.99]:box(s*half,y,0,.418,.086,.418,IRON)
+		if absf(frame.origin.z)>5.:
+			box(s*half,.17,0,.392,3.34,.392,BEAM,.026)
+			box(s*half,.06,0,.49,.46,.49,pick(STONE),.036)
+			box(s*half,.52,0,.43,.115,.43,END,.019)
+			for y in [.79,2.99]:box(s*half,y,0,.418,.086,.418,IRON)
 		for i in 3:
 			box(s*(half-.52),2.71+i*.14,.148,.075,.081,.061,OAK)
 	for i in range(1,ceili(half*2)):
@@ -168,6 +177,14 @@ func casement(x:float,w:float,bottom:float,top:float)->void:
 		for y in [1.56,2.54]:box(sx,y,.294,.415,.079,.039,IRON,.007)
 	for dx in [-.25,0.,.25]:box(x+w*dx,bottom,0,.058 if dx else .081,1.51,.084,IVORY,.008)
 	for y in [1.81,2.33]:box(x,y,0,w,.057,.093,IVORY,.008)
+	if frame.origin.z< -5.:
+		box(x,2.908,-.237,w+.65,.054,.061,FIR,.011)
+		for s in [-1.,1.]:
+			for i in 4:
+				var offset:=s*(w*.5+.04-i*.072)
+				var depth:=-.235-.043*(i%2)
+				box(x+offset,1.408,depth,.085,1.516,.068,"b77154" if i%2 else "944535",.012)
+				box(x+offset,1.52,depth-.037,.084,.057,.012,IVORY)
 	if frame.origin.z>5. or frame.origin.x< -6.:
 		box(x,.98,.349,w+.04,.253,.39,FIR,.024)
 		box(x,1.18,.349,w+.09,.063,.45,OAK,.014)
@@ -213,7 +230,7 @@ func veranda()->void:
 func cover()->void:
 	box(0,3.48,0,14.45,.14,11.5,POST)
 	for i in 38:box(0,3.45,-5.55+i*.3,14.1,.058,.298,pick(OIL))
-	for i in 8:box(-6.3+i*1.8,3.27,0,.19,.194,11.22,FIR,.017)
+	for i in 8:box(-6.3+i*1.8,3.27,0,.19,.194,11.22,FIR,.031)
 	for row in 13:
 		var z:=6.14-row*.49
 		var y:=3.45+row*.239
@@ -241,7 +258,7 @@ func cover()->void:
 		var y:=3.+row*.22
 		box(0,y,7.45,2.*w,.224,.24,pick(WOOD))
 		for s in [-1.,1.]:
-			box(s*w,y,6.58,.493,.268,2.92,pick(TILE),.022)
+			box(s*w,y,6.81,.493,.268,2.46,pick(TILE),.022)
 			box(s*w,y-.041,8.07,.493,.28,.15,"d8ae75",.018)
 	box(0,4.76,6.38,.38,.2,3.52,BEAM)
 	box(0,3.09,7.61,.15,1.57,.135,POST)
@@ -327,7 +344,22 @@ func decorate()->void:
 		for j in 12:
 			var h:=.11+.029*absf(6.-j)
 			box(x-s*.089,1.756,-3.873+j*.107,.022,h,.11,"608179")
-	for i in 5:
-		var u:=2.08+i*.415
-		box(u,1.68,-.411,.28,.52,.072,BEAM,.02)
-		box(u,1.776,-.366,.196,.314,.037,pick(["dba763","91a48b","ead5b6"]))
+	landscape(2.67,1.56,-.405)
+	landscape(-4.59,1.87,-5.404)
+	for u in [3.04,5.89]:
+		box(u,2.08,-5.403,.65,.69,.098,BEAM,.018)
+		box(u,2.14,-5.348,.534,.564,.044,"e6cba1")
+		for i in 4:
+			box(u,2.21+i*.083,-5.319,.38-.086*i,.085,.025,SAGE)
+		box(u,2.156,-5.319,.045,.063,.025,FIR)
+
+func landscape(x:float,y:float,z:float)->void:
+	box(x,y,z,1.57,.91,.094,BEAM,.024)
+	box(x,y+.058,z+.049,1.45,.79,.026,"e9b57c")
+	box(x+.29,y+.544,z+.068,.184,.178,.024,"ffe6b9",.012)
+	for i in 22:
+		var dx:=(i-10.5)*.061
+		var far_h:=.374+.128*cos(6.7*dx+1.)
+		var near_h:=.202+.091*cos(5.6*dx-2.)
+		box(x+dx,y+.111,z+.066,.062,far_h,.016,"709090")
+		box(x+dx,y+.111,z+.081,.062,near_h,.016,"3e6060")
