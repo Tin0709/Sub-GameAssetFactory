@@ -164,8 +164,13 @@ func show_set(index:int)->bool:
 	isolate(-1)
 	return true
 
-func isolate(index:int)->void:
-	if furniture.group<0 or index< -1 or index>=furniture.pieces.size():return
+func isolate(index:int,compare:=false)->void:
+	if furniture.group<0 or index< -1 or index>=furniture.SETS[furniture.group].items.size():return
+	if compare and furniture.can_pair(index):
+		if not furniture.pair(index,mill,self,material.shader):
+			panel.queue_redraw()
+			return
+	else:furniture.unpair()
 	furniture_bounds=furniture.arrange(index,mill.global_position)
 	bounds=AABB(Vector3.ZERO,furniture_bounds.size/mill.scale)
 	ref_count=0
@@ -230,6 +235,7 @@ func cycle(direction:int)->void:
 func frame_reference()->void:
 	if furniture.group>=0:
 		yaw=[-.52,0.,-PI*.5,0.][part]
+		if not furniture.pair_row.is_empty() and part==0:yaw=-.27
 		pitch=[.52 if furniture.solo>=0 else .65,0.,0.,PI*.5][part]
 		var basis:=Basis(Vector3.UP,yaw)*Basis(Vector3.RIGHT,-pitch)
 		var origin:=furniture_bounds.get_center()
@@ -309,6 +315,10 @@ func command(action:String)->void:
 	match action:
 		"category":switch_category()
 		"stay":return
+		"compare":
+			var index:=maxi(0,furniture.solo)
+			if furniture.can_pair(index):isolate(index,furniture.pair_row.is_empty())
+			return
 		"isolate":
 			if furniture.solo>=0:isolate(-1)
 			elif furniture.group>=0 and not sample.is_empty():isolate(sample.index)
@@ -334,7 +344,7 @@ func command(action:String)->void:
 				show_set(index)
 				return
 			if action.begins_with("prop"):
-				isolate(index-1)
+				isolate(index-1,not furniture.pair_row.is_empty())
 				return
 			if action.begins_with("item"):
 				change_building(index)
@@ -348,6 +358,8 @@ func _unhandled_input(event:InputEvent)->void:
 	if event is InputEventKey and event.pressed and not event.echo:
 		match event.keycode:
 			KEY_F:command("category")
+			KEY_7:show_set(furniture.ORIGINAL)
+			KEY_C:command("compare")
 			KEY_I:command("isolate")
 			KEY_1,KEY_2,KEY_3,KEY_4:select(event.keycode-KEY_1)
 			KEY_Q:cycle(-1)
