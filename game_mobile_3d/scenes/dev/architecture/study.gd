@@ -397,10 +397,10 @@ func pick(point:Vector2)->void:
 		var v:PackedVector3Array=arrays[Mesh.ARRAY_VERTEX]
 		var uv:PackedVector2Array=arrays[Mesh.ARRAY_TEX_UV]
 		var ids:PackedInt32Array=arrays[Mesh.ARRAY_INDEX] if indexed else PackedInt32Array()
-		for j in range(0,v.size() if building==0 else ids.size(),3):
-			var a:=j if building==0 else ids[j]
-			var b:=j+1 if building==0 else ids[j+1]
-			var c:=j+2 if building==0 else ids[j+2]
+		for j in range(0,ids.size() if indexed else v.size(),3):
+			var a:=ids[j] if indexed else j
+			var b:=ids[j+1] if indexed else j+1
+			var c:=ids[j+2] if indexed else j+2
 			if indexed and (v[b]-v[a]).cross(v[c]-v[a]).dot(ray)<=0.:continue
 			var hit:Variant=Geometry3D.ray_intersects_triangle(start,ray,v[a],v[b],v[c])
 			if hit==null:continue
