@@ -18,9 +18,9 @@ func rise(x:float,z:float)->float:
 		var bed:=-.115
 		if x>=26. and x<=35. and z>=-15. and z<=-10.:bed=-.95
 		y=lerpf(bed,y,smoothstep(1.,7.,plot_edge(x,z)))
-		# Both camera marks stand on level ground at the same elevation.
-		y*=smoothstep(2.,7.,Vector2(x-30.,z-22.).length())
-		y*=smoothstep(2.,7.,Vector2(x,z-22.).length())
+		# A broad, gently rising observation hill behind the level comparison strip.
+		var clearing:=smoothstep(12.,19.,z)*(1.-smoothstep(50.,57.,z))*(1.-smoothstep(18.,29.,absf(x-15.)))
+		y=lerpf(y,3.25*smoothstep(30.,39.,z),clearing)
 	if r<=65:return y
 	# A distant second ridge behind the near wooded foothills.
 	var n:=noise.get_noise_2d(x,z)
@@ -173,7 +173,7 @@ func forest()->void:
 			if r<55. and z>0. and x<0.:continue
 			var s:=rng.randf_range(.52,1.35)
 			var b:=Basis(UP,a).scaled(Vector3(s*rng.randf_range(.7,1.),s,s))
-			if summer_house and x> -7. and x<59. and z> -23. and z<48.:continue
+			if summer_house and x> -7. and x<59. and z> -23. and z<56.:continue
 			poses.append(Transform3D(b,Vector3(x,y-.25 if detail else y-1.34,z)))
 			if r<63.:hit(x,y-.39,z,.54*s,6.*s,.54*s)
 		cloud.instance_count=poses.size()

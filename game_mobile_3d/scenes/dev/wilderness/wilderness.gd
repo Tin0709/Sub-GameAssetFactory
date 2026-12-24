@@ -20,8 +20,8 @@ const VIEWS=[
 	# Matched marks, 22 m from each ridge centre. No auto-fit.
 	[Vector3(0.,.1,22.),0.,-.155,7.5],
 	[Vector3(30.,.1,22.),0.,-.155,7.5],
-	[Pasture.SITE+Vector3(1.5,.18,6.5),0.,-.1,4.2],
-	[Vector3(14.5,.1,39.),0.,-.073,10.]]
+	[Pasture.SITE+Vector3(1.5,.18,4.95),-.36,.075,2.44],
+	[Vector3(14.5,.1,39.),0.,-.028,10.]]
 var presentation:=Presentation.new()
 var cottage:=Cottage.new()
 var town:=Pasture.new()
