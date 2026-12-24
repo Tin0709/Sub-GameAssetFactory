@@ -18,6 +18,7 @@ func drive(action:String,axis:int,goal:float)->void:
 	Input.action_press(action)
 	for i in 360:
 		await physics_frame
+		if i==10 and player.current_speed>.01:check(lab.frame_budget()==60,"Moving Jade")
 		if (goal-player.position[axis])*sign_move<.08:break
 	Input.action_release(action)
 	for i in 12:await physics_frame
@@ -42,6 +43,7 @@ func run()->void:
 	for i in 20:await physics_frame
 	if not home.walking:quit(1);return
 	check(home.house.roof.visible and home.jade.visible,"Spawn at path")
+	check(lab.frame_budget()==30,"Resting Jade keeps animated budget")
 	check(home.profile==3 and home.house.profile==2,"Chunky Plus framing by default")
 	check(is_equal_approx(home.house.mat.get_shader_parameter("grain_size"),1.22),"C grain scale")
 	var default_models:Dictionary=home.models

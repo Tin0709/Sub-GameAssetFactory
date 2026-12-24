@@ -292,7 +292,29 @@ func furniture_test()->void:
 	lab.command("item0")
 	print("Furniture checked=",inspected)
 
+func test_frame_budget()->void:
+	if DisplayServer.get_name()=="headless":
+		check(lab.saved_fps==-1,"No render cap in headless tests")
+		return
+	root.focus_entered.emit()
+	check(Engine.max_fps==15,"Static viewer")
+	press(KEY_P)
+	lab.apply_budget()
+	check(Engine.max_fps==30,"Rotor animation")
+	press(KEY_P)
+	var drag:=InputEventMouseMotion.new()
+	drag.button_mask=MOUSE_BUTTON_MASK_RIGHT
+	lab._input(drag)
+	lab.apply_budget()
+	check(Engine.max_fps==48,"Drag respects lower initial frame cap")
+	root.focus_exited.emit()
+	check(Engine.max_fps==10,"Focus loss overrides active drag")
+	root.focus_entered.emit()
+	check(Engine.max_fps==15,"Idle on return")
+
 func test()->void:
+	var saved:=Engine.max_fps
+	if DisplayServer.get_name()!="headless":Engine.max_fps=48
 	lab=load("res://scenes/dev/architecture/ArchitectureLab.tscn").instantiate()
 	root.add_child(lab)
 	current_scene=lab
@@ -303,6 +325,7 @@ func test()->void:
 		print("MISSING SOURCE errors=",errors)
 		quit(errors)
 		return
+	test_frame_budget()
 	check(lab.grass_ready and lab.counts==[1103,240,531,332],"Verified mill and turf")
 	check(lab.ground.mesh is PlaneMesh and lab.ground.position==lab.mill.position,"Flat ground")
 	check(not lab.mill.has_node("Yard/Bank") and lab.mill.has_node("Yard/GrainBins"),"Level yard")
@@ -350,5 +373,10 @@ func test()->void:
 	check(lab.part==0 and lab.outdoors and lab.mill.paused and lab.sample.is_empty(),"Restore scene")
 	await catalog_test()
 	await furniture_test()
+	lab.queue_free()
+	await process_frame
+	if DisplayServer.get_name()!="headless":
+		check(Engine.max_fps==48,"Restore incoming cap after leaving lab")
+		Engine.max_fps=saved
 	print("ARCHITECTURE TEST errors=",errors," energy=",keys)
 	quit(errors)
