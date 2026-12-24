@@ -16,13 +16,40 @@ const FARM := "Props/Vegetables/T_PlainsA1_FarmVeggies.png"
 const Yard=preload("res://scenes/dev/wilderness/mill_yard.gd")
 var fan:MeshInstance3D
 var paused:=false
-var surface:=StandardMaterial3D.new()
+var surface:=ShaderMaterial.new()
 var clay:=StandardMaterial3D.new()
 var parts:Array[MeshInstance3D]=[]
+var mode:=0
 
 func toggle_texture()->void:
-	var material:=clay if fan.material_override==surface else surface
-	for part in parts:part.material_override=material
+	mode=(mode+1)%3
+	surface.set_shader_parameter("raw",mode==1)
+	for part in parts:part.material_override=clay if mode==2 else surface
+
+# MSAA shades samples just outside some narrow atlas islands. Pass their bounds
+# with each triangle so the shader never fetches the adjacent tile at a seam.
+func atlas_mesh(mesh:Mesh)->ArrayMesh:
+	var arrays:=mesh.surface_get_arrays(0)
+	var points:PackedVector3Array=arrays[Mesh.ARRAY_VERTEX]
+	var normals:PackedVector3Array=arrays[Mesh.ARRAY_NORMAL]
+	var uv:PackedVector2Array=arrays[Mesh.ARRAY_TEX_UV]
+	var ids:PackedInt32Array=arrays[Mesh.ARRAY_INDEX]
+	var st:=SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	st.set_custom_format(0,SurfaceTool.CUSTOM_RGBA_FLOAT)
+	for i in range(0,ids.size(),3):
+		var a:=uv[ids[i]]
+		var b:=uv[ids[i+1]]
+		var c:=uv[ids[i+2]]
+		var lo:=a.min(b).min(c)
+		var hi:=a.max(b).max(c)
+		for j in 3:
+			var v:=ids[i+j]
+			st.set_custom(0,Color(lo.x,lo.y,hi.x,hi.y))
+			st.set_uv(uv[v])
+			st.set_normal(normals[v])
+			st.add_vertex(points[v])
+	return st.commit()
 
 func read_mesh(path:String)->Mesh:
 	var gltf:=GLTFDocument.new()
@@ -51,11 +78,8 @@ func setup()->bool:
 	if atlas==null or atlas.get_size()!=Vector2i(128,128):return false
 	clay.albedo_color=Color("b8ac9c")
 	clay.roughness=1.
-	surface.albedo_texture=ImageTexture.create_from_image(atlas)
-	surface.texture_filter=BaseMaterial3D.TEXTURE_FILTER_NEAREST
-	surface.texture_repeat=true
-	surface.roughness=1.
-	surface.metallic_specular=0.
+	surface.shader=preload("res://scenes/dev/wilderness/mill.gdshader")
+	surface.set_shader_parameter("atlas",ImageTexture.create_from_image(atlas))
 	name="PlainsWindmill"
 	position=Meadow.MILL
 	scale=Vector3.ONE*Meadow.BLOCK
@@ -63,7 +87,7 @@ func setup()->bool:
 		var mesh:=read_mesh(folder.path_join("SM_New_Windmill_"+kind+".glb"))
 		if not mesh:return false
 		var part:=MeshInstance3D.new()
-		part.mesh=mesh
+		part.mesh=atlas_mesh(mesh)
 		parts.append(part)
 		part.name=kind
 		part.material_override=surface

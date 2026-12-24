@@ -29,7 +29,7 @@ const VIEWS=[
 	[Cover.CENTRE+Vector3(-1.65,.1,3.75),-.21,.16,5.35],
 	[Cover.CENTRE+Vector3(0.,.1,0.),PI*.25,.70,7.],
 	[Pasture.MILL+Vector3(4.4,.14,2.7)*Pasture.BLOCK,-.74,.675,11.4],
-	[Pasture.MILL+Vector3(-4.2,.12,5.4),-.57,-.146,7.]]
+	[Pasture.MILL+Vector3(-4.6,.12,6.8),-.54,-.136,7.45]]
 var presentation:=Presentation.new()
 var cottage:=Cottage.new()
 var town:=Pasture.new()
@@ -153,7 +153,7 @@ func info()->void:
 	var help:=Label.new()
 	help.text="WASD  Di chuyển     Shift  Đi chậm     Space  Nhảy     Chuột phải  Xoay     Cuộn  Zoom     F  Ẩn Jade     H  Ẩn phím\n"
 	help.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
-	help.text+="M  Góc ảnh cối xay     N  Đến sân     P  Dừng / quay cánh     T  Bật / tắt texture cối xay\n" if mill else "Thiếu mô hình cối xay PlainsA1 trong MD2 Research\n"
+	help.text+="M  Góc ảnh cối xay     N  Đến sân     P  Dừng / quay cánh     T  Ánh sáng / màu gốc / khối\n" if mill else "Thiếu mô hình cối xay PlainsA1 trong MD2 Research\n"
 	help.text+="0  Bên bụi lá     B  Góc trên cao     R  Trở về nhà gỗ\n"
 	help.text+="1–4  Nhà gỗ     5 / 6  Cùng khoảng cách     7  Cửa nhà đỏ     8  Cả hai nhà     9  Cổng vườn     E  Mở / đóng cửa" if red else "1–4  Nhà gỗ     Thiếu dữ liệu Red Summer House trong MD2 Research"
 	help.add_theme_font_size_override("font_size",14)

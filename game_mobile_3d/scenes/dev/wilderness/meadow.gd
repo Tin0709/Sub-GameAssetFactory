@@ -21,7 +21,7 @@ func plot_edge(x:float,z:float)->float:
 func rise(x:float,z:float)->float:
 	var r:=Vector2(x,z).length()
 	var y:float=smoothstep(12.,37.,r)*(.81*sin(x*.174+z*.074)+.72*cos(z*.19)+.52*sin((x+z)*.23)+.6)
-	if has_mill:y*=smoothstep(7.,12.,Vector2(x-MILL.x,z-MILL.z).length())
+	if has_mill:y*=smoothstep(10.,17.,Vector2(x-MILL.x,z-MILL.z).length())
 	# Share a level root plane across the stepped leaf clusters by the bend.
 	y*=smoothstep(3.7,6.2,Vector2(x-BRUSH.x,z-BRUSH.z).length())
 	if summer_house and r<65.:
