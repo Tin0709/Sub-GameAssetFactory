@@ -182,6 +182,6 @@ func shade(mode:int,highlight:bool,sample:Dictionary)->void:
 		var mat:=pieces[i].material_override as ShaderMaterial
 		mat.set_shader_parameter("mode",mode)
 		# The same UV coordinate on a different texture is unrelated.
-		var same:=highlight and not sample.is_empty() and item(i).atlas==item(sample.index).atlas
+		var same:bool=highlight and not sample.is_empty() and item(i).atlas==item(sample.index).atlas
 		mat.set_shader_parameter("highlight",same)
 		if same:mat.set_shader_parameter("tile_index",(sample.pixel/16.).floor())

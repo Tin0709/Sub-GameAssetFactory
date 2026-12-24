@@ -103,33 +103,47 @@ func _draw()->void:
 	var w:=viewport.x/ratio
 	var h:=viewport.y/ratio
 	panel(Rect2(22,22,222,412),INK)
-	text(40,52,"ARCHITECTURE    /    %02d"%[lab.building+1],13,ACCENT)
-	text(39,90,lab.title(),25)
-	text(40,114,"PlainsA1    ·    128 × 128 px",14,MUTED)
-	draw_line(Vector2(40,132),Vector2(226,132),Color("41534b"))
-	text(40,156,"CÔNG TRÌNH",12,GOLD)
+	var f=lab.furniture
+	var props:bool=f.group>=0
+	var catalog:Array=f.SETS if props else lab.Library.ENTRIES
+	var enabled:Array=f.available if props else lab.library.available
+	var selected:int=f.group if props else lab.building
+	button(Rect2(35,34,95,31),"Công trình","category" if props else "stay",not props,13)
+	button(Rect2(134,34,96,31),"Nội thất   F","stay" if props else "category",props,13)
+	text(39,94,lab.title(),22)
+	var region:String=catalog[selected].area if props else "PlainsA1"
+	text(40,117,region+"    ·    128 × 128 px",13,MUTED)
+	draw_line(Vector2(40,130),Vector2(226,130),Color("41534b"))
+	text(40,156,"BỘ NỘI THẤT" if props else "CÔNG TRÌNH",12,GOLD)
 	text(176,156,"Q  /  E",12,ACCENT)
-	for i in lab.Library.ENTRIES.size():
-		var item:Dictionary=lab.Library.ENTRIES[i]
+	for i in catalog.size():
+		var item:Dictionary=catalog[i]
 		var rect:=Rect2(38,167+34*i,190,29)
-		if lab.library.available[i]:
-			button(rect,"%02d    %s"%[i+1,item.title],"item"+str(i),lab.building==i,13)
+		if enabled[i]:
+			button(rect,"%02d    %s"%[i+1,item.title],("set" if props else "item")+str(i),selected==i,13)
 		else:text(42,rect.position.y+19,item.title+"  ·  thiếu tệp",12,MUTED)
-	var total:int=lab.ref_count if lab.building else lab.counts[lab.part]
+	var total:int=lab.ref_count if props or lab.building else lab.counts[lab.part]
 	text(40,396,"%d tam giác"%total,15)
-	if lab.building:
+	if props or lab.building:
 		var b:Vector3=lab.bounds.size
-		text(40,418,"%.1f × %.1f × %.1f block"%[b.x,b.z,b.y],13,MUTED)
+		text(40,418,("%.2f × %.2f × %.2f block" if props else "%.1f × %.1f × %.1f block")%[b.x,b.z,b.y],13,MUTED)
 	else:text(40,418,"16 px / block  ·  0,896 m",13,MUTED)
 	if lab.sample.is_empty():
 		var x:=w-266.
-		var note:String=lab.Library.ENTRIES[lab.building].get("note","")
-		panel(Rect2(x,22,244,141 if lab.building and note.is_empty() else 176),INK)
-		text(x+16,50,"GÓC NHÌN" if lab.building else "BỘ PHẬN",12,GOLD)
+		var note:String=catalog[selected].get("note","")
+		panel(Rect2(x,22,244,right_height()),INK)
+		text(x+16,50,"GÓC NHÌN" if props or lab.building else "BỘ PHẬN",12,GOLD)
 		for i in 4:
-			var caption:String=lab.VIEWS[i] if lab.building else lab.PARTS[i]
+			var caption:String=lab.VIEWS[i] if props or lab.building else lab.PARTS[i]
+			if props and i==3:caption="Từ trên"
 			button(Rect2(x+14+(i%2)*111,64+40*(i/2),105,34),str(i+1)+"  "+caption,"part"+str(i),lab.part==i,12)
-		if lab.building==0:
+		if props:
+			text(x+16,171,"TÁCH MÓN    /    %02d"%f.pieces.size(),12,GOLD)
+			for j in range(f.pieces.size()+1):
+				var name_tag:String="Xem cả bộ" if j==0 else f.item(j-1).title
+				button(Rect2(x+14,184+j*34,216,29),name_tag,"prop"+str(j),f.solo==j-1,13)
+			text(x+16,right_height(),note,13,MUTED)
+		elif lab.building==0:
 			button(Rect2(x+14,145,216,35),"Quay cánh   P" if lab.mill.paused else "Dừng cánh   P","motion",false,13)
 		elif not note.is_empty():text(x+16,178,note,14,MUTED)
 	timeline()
@@ -143,10 +157,18 @@ func _draw()->void:
 	text(start+57,h-17,"Trái  Chọn mặt      •      Phải  Xoay      •      Giữa  Dịch      •      Cuộn  Thu phóng      •      T  Vật liệu",14)
 	if not lab.sample.is_empty():detail(w-306)
 
+func right_height()->float:
+	if not lab.sample.is_empty():return 566. if lab.furniture.group>=0 else 518.
+	if lab.furniture.group>=0:return 220.+34.*(lab.furniture.pieces.size()+1)
+	return 141. if lab.building!=0 and not lab.Library.ENTRIES[lab.building].has("note") else 176.
+
 func detail(x:float)->void:
 	var s:Dictionary=lab.sample
-	panel(Rect2(x,22,284,518),INK)
-	text(x+18,51,"UV0    /    "+(lab.title() if lab.building else lab.PARTS[s.index+1]),15,ACCENT)
+	var f=lab.furniture
+	var props:bool=f.group>=0
+	var label:String=f.item(s.index).title if props else (lab.title() if lab.building else lab.PARTS[s.index+1])
+	panel(Rect2(x,22,284,right_height()),INK)
+	text(x+18,51,"UV0    /    "+label,15,ACCENT)
 	button(Rect2(x+222,33,46,26),"Esc","close",false,12)
 	var origin:=Vector2(x+18,74)
 	draw_texture_rect(lab.atlas,Rect2(origin,Vector2(248,248)),false)
@@ -167,11 +189,11 @@ func detail(x:float)->void:
 	text(x+118,361,"Mẫu 16 × 16",14,MUTED)
 	text(x+118,387,"X %d    Y %d"%[pixel.x,pixel.y],16)
 	text(x+118,414,"%.2f px / block"%s.density,14,GOLD)
-	var label:String=s.piece.name if lab.building==0 else lab.title()
 	text(x+18,454,"Tam giác %d    ·    %s"%[s.triangle+1,label],14)
 	var uv_size:Vector2=(uv[0].max(uv[1]).max(uv[2])-uv[0].min(uv[1]).min(uv[2]))*128.
 	text(x+18,477,"Khung UV    %s × %s px"%[snappedf(uv_size.x,.01),snappedf(uv_size.y,.01)],13,MUTED)
 	button(Rect2(x+18,489,248,35),"Tô sáng cùng ô ảnh    A","match",lab.match_tile)
+	if props:button(Rect2(x+18,534,248,36),"Tách món này    I" if f.solo<0 else "Xem cả bộ    I","isolate",false)
 	var world:Vector3=s.piece.to_global(s.position)
 	var point:Vector2=lab.camera.unproject_position(world)/ratio
 	var triangle:=PackedVector2Array()
@@ -201,6 +223,5 @@ func press(p:Vector2)->bool:
 		lab.command(action)
 		return true
 	var w:=get_viewport_rect().size.x/ratio
-	var short_panel:bool=lab.building!=0 and not lab.Library.ENTRIES[lab.building].has("note")
-	var right:=Rect2(w-306,22,284,518) if not lab.sample.is_empty() else Rect2(w-266,22,244,141 if short_panel else 176)
+	var right:=Rect2(w-306,22,284,right_height()) if not lab.sample.is_empty() else Rect2(w-266,22,244,right_height())
 	return Rect2(22,22,222,577).has_point(p/ratio) or right.has_point(p/ratio)
