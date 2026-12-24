@@ -197,7 +197,7 @@ func attach(models:Array[Mesh],mill:Mill,parent:Node3D,shader:Shader)->void:
 		var texture:Texture2D=mesh.surface_get_material(0).albedo_texture
 		mat.set_shader_parameter("atlas",texture)
 		mat.set_shader_parameter("indexed_reference",true)
-		if group==HEARTH and pieces.size() in [6,15]:mat.set_shader_parameter("lit_shade",true)
+		mat.set_shader_parameter("lit_shade",group==HEARTH and pieces.size() in [6,15])
 		piece.material_override=mat
 		parent.add_child(piece)
 		pieces.append(piece)

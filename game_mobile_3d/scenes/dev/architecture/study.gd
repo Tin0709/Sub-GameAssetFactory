@@ -344,12 +344,12 @@ func command(action:String)->void:
 		"material":mode=(mode+1)%4
 		"light":lighting.next_phase()
 		_:
-			var index:=action.trim_prefix("prop").to_int() if action.begins_with("prop") else action.right(1).to_int()
+			var index:=action.right(1).to_int()
 			if action.begins_with("set"):
 				show_set(index)
 				return
 			if action.begins_with("prop"):
-				isolate(index-1,not furniture.pair_row.is_empty())
+				isolate(action.trim_prefix("prop").to_int()-1,not furniture.pair_row.is_empty())
 				return
 			if action.begins_with("item"):
 				change_building(index)
