@@ -211,7 +211,7 @@ func select(index:int)->void:
 	refresh()
 
 func refresh()->void:
-	var landscape:=outdoors and (part==0 or (building!=0 and part==3))
+	var landscape:=outdoors and (part==0 or building!=0)
 	ground.visible=landscape
 	mill.get_node("Yard").visible=landscape
 	material.set_shader_parameter("mode",mode)
@@ -296,9 +296,9 @@ func pick(point:Vector2)->void:
 	var direction:=camera.project_ray_normal(point)
 	sample.clear()
 	var nearest:=INF
-	var pieces:Array[MeshInstance3D]=[preview] if building!=0 else mill.parts
+	var pieces:Array=[preview] if building!=0 else mill.parts
 	for i in pieces.size():
-		var piece:=pieces[i]
+		var piece:MeshInstance3D=pieces[i]
 		if not piece.visible:continue
 		var inverse:=piece.global_transform.affine_inverse()
 		var start:=inverse*origin
