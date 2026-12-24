@@ -130,6 +130,10 @@ func _move_actor(dt:float,intent:Vector2,allow_step:bool)->bool:
 	elif not traversing:descending=false
 	move_and_slide()
 	steps.after_move(self,up)
+	# At the end of a descent the easing curve can end exactly on the
+	# surface, without move_and_slide registering the contact until next tick.
+	if descending and _elapsed>=_duration and not is_on_floor():
+		apply_floor_snap()
 	if is_on_floor():
 		descending=false
 		if not steps.active and traversing:velocity.y=0.
