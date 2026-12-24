@@ -26,6 +26,26 @@ func run()->void:
 		for patch in cell.get_children():cards+=patch.multimesh.instance_count
 	check(cards>2000,"Forest patches")
 	print("FOREST patches=",cards)
+	check(lab.cover.shrubs.size()==3,"PlainsA1 cluster")
+	for shrub in lab.cover.shrubs:
+		var mm:MultiMesh=shrub.multimesh
+		var mat:ShaderMaterial=mm.mesh.surface_get_material(0)
+		check(mat.get_meta("plains_shrub",false) and mat in lab.cover._plants,"Plains shader shares the wind and contact field")
+		check(mat.get_shader_parameter("interaction_field")==lab.cover._field.texture,"Live vegetation texture")
+		if DisplayServer.get_name()!="headless":
+			var bounds:AABB=mm.get_instance_transform(0)*mm.mesh.get_aabb()
+			check(absf(bounds.size.y-2.*lab.Pasture.BLOCK)<.001 and absf(bounds.position.y)<.035,"Bush root and two-block canopy")
+	lab.reset_view(10)
+	await wait_frames(16)
+	check(lab.camera.projection==Camera3D.PROJECTION_ORTHOGONAL,"Bush comparison")
+	var bush_start:Vector3=p.position
+	Input.action_press("move_forward")
+	await wait_frames(78)
+	Input.action_release("move_forward")
+	await wait_frames(8)
+	check(p.position.distance_to(bush_start)>5. and p.is_on_floor(),"Walk through the foliage")
+	check(lab.camera.projection==Camera3D.PROJECTION_PERSPECTIVE,"Return to third person")
+	print("BUSH PASS ",bush_start," -> ",p.position)
 	check(lab.red!=null and lab.doors.assemblies.size()==4,"Red Summer House")
 	var table:=lab.red.find_child("*crafting_table*",true,false) as MeshInstance3D
 	var block:Vector3=(table.global_transform*table.get_aabb()).size

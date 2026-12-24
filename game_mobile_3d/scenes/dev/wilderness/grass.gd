@@ -4,9 +4,9 @@ const Plains=preload("res://scenes/dev/actions_stuff_research/overworld_fidelity
 const Pasture=preload("res://scenes/dev/wilderness/meadow.gd")
 const CENTRE:=Pasture.BRUSH
 const BUSHES:=[
-	["SM_PlainsBush_02",Vector2(-1.83,.5),0],
-	["SM_PlainsBush_03",Vector2(1.,-1.28),3],
-	["SM_PlainsBush_03",Vector2(1.53,1.87),2],
+	["SM_PlainsBush_02",Vector2(-2.01,.69),0],
+	["SM_PlainsBush_03",Vector2(1.44,-1.39),3],
+	["SM_PlainsBush_03",Vector2(1.57,1.98),2],
 ]
 var shrubs:Array[MultiMeshInstance3D]=[]
 
@@ -47,7 +47,7 @@ func _plant_local_species(bundle:Bundle)->void:
 	# Fill the verge with the same wind-reactive ground cover as the meadow.
 	for i in 2:
 		var data:=PackedFloat32Array()
-		for j in 235:
+		for j in 178:
 			var at:=Vector2(CENTRE.x,CENTRE.z)+Vector2.from_angle(rng.randf()*TAU)*sqrt(rng.randf())*5.1
 			if not town.vacant(at,.1) or at.distance_to(Vector2(CENTRE.x,CENTRE.z))<.64:continue
 			var h:=rng.randf_range(.28,.54)
