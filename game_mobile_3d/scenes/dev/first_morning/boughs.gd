@@ -18,8 +18,8 @@ func grow(id:int,width:float)->ArrayMesh:
 	rng.seed=311+73*id
 	style=2
 	var levels:=4+id%3
-	var base:=5.6+.45*(id%2)
-	var step:=(15.7-base)/float(levels-1)
+	var base:=6.7+.4*(id%2)
+	var step:=(16.3-base)/float(levels-1)
 	var broad:=rng.randf_range(3.62,4.38)
 	mass(0.,9.7,0.,width,9.7,width,.81,true,.045)
 	mass(0.,16.,0.,width*.7,7.,width*.7,.79,true)
@@ -51,7 +51,7 @@ func grow(id:int,width:float)->ArrayMesh:
 					var tip:=axis+side*length*.52+tangent*w*.18
 					var s:=w*rng.randf_range(.38,.61)
 					mass(tip.x,top-.34,tip.z,s,drop*.92,s,value*.95)
-	mass(0.,17.14,0.,.87,1.25,.87,.84,false,.043)
-	mass(0.,17.83,0.,.48,.78,.48,.95,false,.035)
+	mass(0.,17.67,0.,.87,1.25,.87,.84,false,.043)
+	mass(0.,18.39,0.,.48,.78,.48,.95,false,.035)
 	geo.index()
 	return geo.commit()

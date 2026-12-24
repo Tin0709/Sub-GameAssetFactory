@@ -11,7 +11,7 @@ const KEYS:=[
 	[5.45,5.,264.,"ef9f8d",.035,"95adee",.18,"485473","dc8c79","434377",0.],
 	[5.8,6.,94.,"ff9653",.42,"87b6ea",.20,"455e79","ffaf72","525a8d",.15],
 	[6.35,12.,102.,"ffb252",2.15,"7eb9e7",.24,"2c5874","ffbd70","5c88ac",.79],
-	[7.25,24.,114.,"ffd77d",4.35,"6cbce8",.31,"286281","ffd38a","619dc6",1.],
+	[7.25,24.,114.,"ffd77d",4.35,"6cbce8",.31,"306989","ffd38a","619dc6",1.],
 	[9.5,48.,148.,"ffe2a4",3.04,"8bc5f4",.39,"43769a","f4deb2","579ed3",.51],
 	[12.,68.,180.,"fff0d0",2.54,"a0ccff",.45,"6597b4","e1eeeb","468ece",.15],
 	[15.,45.,218.,"ffe1a2",3.06,"98c1f9",.39,"517e9c","ffe0ae","6ba8d9",.44],
@@ -65,14 +65,14 @@ func apply(lab,value:int)->void:
 		sky_color=sky_color.lerp(Color(sky_color.r*ratio.x,sky_color.g*ratio.y,sky_color.b*ratio.z),.09)
 	SkyRecipe.update_sky(env.sky.sky_material,sky_color,radiance)
 	fog=_mix(a,b,7,w)
-	env.fog_depth_begin=4.+4.*day
+	env.fog_depth_begin=3.+1.5*day
 	env.fog_sun_scatter=.017*day
-	env.glow_hdr_threshold=.84
+	env.glow_hdr_threshold=.75
 	env.tonemap_exposure=1.12+.07*night
 	env.tonemap_white=5.8
 	env.adjustment_enabled=true
 	env.adjustment_contrast=lerpf(.995,1.04,day)
-	env.adjustment_saturation=1.055
+	env.adjustment_saturation=1.025
 	var dome:ShaderMaterial=lab.sky_dome.material_override
 	dome.set_shader_parameter("sun_ray",sun.global_basis.z)
 	dome.set_shader_parameter("solar",sun.light_color)
@@ -101,9 +101,9 @@ func adapt(lab,pos:Vector3,force:=false)->void:
 	if not force and absf(openness-meadow)<.013:return
 	meadow=openness
 	var env:Environment=lab.env
-	env.fog_depth_end=lerpf(139.,195.,meadow)-18.*night
-	env.fog_light_color=fog.lerp(Color("ffe3a7"),meadow*day*(.19+.47*gold))
-	env.fog_depth_curve=lerpf(1.14,1.02,meadow)-.34*night
+	env.fog_depth_end=lerpf(147.,168.,meadow)-18.*night
+	env.fog_light_color=fog.lerp(Color("ffe3a7"),smoothstep(.025,.67,meadow)*day*(.28+.47*gold))
+	env.fog_depth_curve=lerpf(1.20,.89,meadow)-.34*night
 	lab.sun.light_energy=base_energy*lerpf(1.-.09*gold,.94,meadow)
 	lab.land.surface.set_shader_parameter("gold",gold)
 	lab.land.surface.set_shader_parameter("night",night)

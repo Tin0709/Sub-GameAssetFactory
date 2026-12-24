@@ -20,8 +20,11 @@ void vertex(){
 	if (overlook.y < -1.) {
 		vec3 target=CAMERA_POSITION_WORLD+overlook;
 		float amt=clamp((base.y+6.-target.y)/(-overlook.y),0.,1.);
-		if(distance(base.xz,target.xz-overlook.xz*amt)<7.6) VERTEX=vec3(0.);
+		if(distance(base.xz,target.xz-overlook.xz*amt)<6.45) VERTEX=vec3(0.);
 	}
+	// Keep enough headroom below even the smaller trees beside the track.
+	float size=length(MODEL_MATRIX[1].xyz);
+	VERTEX.y+=max(0.,3.72/size-4.45)*smoothstep(0.,3.8,VERTEX.y);
 	local=VERTEX;
 	axis=NORMAL;
 	leaf=1.-step(.5,COLOR.g);
@@ -36,18 +39,18 @@ void fragment(){
 	vec2 texel=face*mix(vec2(7.,1.8),vec2(3.5),leaf);
 	float fine=noise_cell(floor(texel));
 	float wide=noise_cell(floor(texel*.5));
-	float patch=.63+.46*wide+.28*fine;
+	float patch=.48+.56*wide+.41*fine;
 	float rim=smoothstep(.91,.998,UV.y)*(1.-abs(axis.y))*step(.53,fine);
 	vec3 c;
 	if(leaf>.5){
 		float open=smoothstep(.18,1.,crown);
 		float tip=min(1.,length(local.xz)*(.25+.34*crown));
 		float ao=.48+.32*UV.y+.32*tip;
-		c=mix(vec3(.033,.192,.157),vec3(.148,.35,.157),open*.72+tip*.22);
-		c*=ao*(.41+.72*sky);
+		c=mix(vec3(.045,.245,.197),vec3(.148,.35,.157),open*.72+tip*.22);
+		c*=ao*(.58+.59*sky);
 		c+=vec3(.065,.096,.055)*rim;
 	}else{
-		c=vec3(.244,.098,.053)*(.5+.59*smoothstep(.0,1.9,local.y));
+		c=vec3(.35,.141,.078)*(.5+.59*smoothstep(.0,1.9,local.y));
 		c+=vec3(.09,.05,.015)*rim;
 	}
 	ALBEDO=c*age*patch;
@@ -58,7 +61,7 @@ void light(){
 	vec3 lift=vec3(1.);
 	if(LIGHT_IS_DIRECTIONAL){
 		float lit=leaf*gold*(.4+.6*crown);
-		lift=mix(lift,vec3(3.6,1.94,.96),lit);
+		lift=mix(lift,vec3(2.74,1.62,.93),lit);
 		incident+=lit*.16*sky;
 	}
 	DIFFUSE_LIGHT+=LIGHT_COLOR*lift*(ATTENUATION*incident/PI);

@@ -97,10 +97,10 @@ func seed_cell(cell:Vector2i)->void:
 		var angle:=_random.randf_range(0.,TAU)
 		var fan:=_meshes[Flora.FAN]!=null
 		var kind:=Flora.FAN if fan and _random.randf()<.68 else _random.randi_range(0,1)
-		_layout._add_patch(_batches[kind],_bounds[kind],p,angle,Vector2(h*2.15,h*1.29),angle,.08)
+		_layout._add_patch(_batches[kind],_bounds[kind],p,angle,Vector2(h*1.92,h*1.34),angle,.08)
 		var wave:=sin(.37*x+.7*sin(z*.4))+cos(z*.76+sin(x*.45))
 		if _random.randf()<.14+.09*sun:
-			_layout._add_patch(_batches[2],_bounds[2],p,angle,Vector2(.77,h*2.38),angle,.14)
+			_layout._add_patch(_batches[2],_bounds[2],p,angle,Vector2(.64,h*2.17),angle,.14)
 
 		var species:=0
 		var spray:=sin(.42*x+.19*z+.97*cos(z*.46))+cos(z*.38-.22*x+.41*sin(x*.81))
@@ -112,18 +112,20 @@ func seed_cell(cell:Vector2i)->void:
 		if Vector2(x,z).length()<6.4 and j%3==1:species=4 if j%5 else 3
 		if species and _meshes[species]:
 			var s:=species
-			var high:=h*(1.57 if s<12 else 1.97)+.23*sun
+			var high:=h*(1.53 if s<12 else 1.76)+.125*sun
 			var bounds:=_bounds[s]
 			_layout._add_patch(_batches[s],bounds,p,angle,Vector2(high*maxf(bounds.size.x,bounds.size.z)/bounds.size.y,high),angle,.03)
 	for i in _meshes.size():
 		var buf:PackedFloat32Array=_batches[i]
-		if not buf.is_empty():node.add_child(_batch(_meshes[i],buf,false))
+		if not buf.is_empty():node.add_child(_batch(_meshes[i],buf,i>=2 and i!=Flora.FAN))
 
 func set_light(openness:float,gold:float,night:float)->void:
-	var gain:=Vector3(.86,1.11,1.04).lerp(Vector3(1.17,1.24,.89),openness)
+	var gain:=Vector3(.86,1.11,1.04).lerp(Vector3(.98,1.03,.95),openness)
 	gain=gain.lerp(Vector3(.95,1.12,1.01),1.-gold)
 	for mat in _plants:
 		mat.set_shader_parameter("grass_blade_gain",gain)
 		mat.set_shader_parameter("study_grass_night_albedo",.52*night)
-		mat.set_shader_parameter("study_grass_ground_tone",Vector2(.21,.63))
-		mat.set_shader_parameter("study_grass_root_palette",Vector2(0.,.79))
+		mat.set_shader_parameter("study_grass_ground_tone",Vector2(.19,.88))
+		mat.set_shader_parameter("study_grass_root_palette",Vector2(0.,.86))
+		mat.set_shader_parameter("study_grass_sky_height",.68)
+		mat.set_shader_parameter("study_grass_shadow_height",.58)

@@ -27,15 +27,15 @@ void fragment(){
 	float grit=.78+.26*patch+.18*fine;
 	float trail=smoothstep(.27,.69,data.g+patch*.28+fine*.17-.22);
 	vec3 soil=mix(vec3(.30,.127,.046),vec3(.49,.269,.105),data.g)*grit;
-	vec3 grass=texture(turf,face).rgb*mix(vec3(.62,.89,.85),vec3(1.57,1.29,.67),data.b);
+	vec3 grass=texture(turf,face).rgb*mix(vec3(.62,.89,.85),vec3(1.27,1.11,.77),data.b);
 	grass*=.66+.65*data.a;
 	grass*=mix(vec3(1.),mix(vec3(.82,.93,1.27),vec3(1.24,1.07,.74),data.b),gold);
 	soil*=vec3(.92,.86,.72);
 	float top;
 	if(n.y<.5){
 		top=(texelFetch(data_map,ivec2(floor(p.xz-grid.xy-n.xz*.48)),0).r*255.-80.)*.25;
-		float lip=1.-smoothstep(.095,.18,top-p.y-.085*patch);
-		grass=mix(vec3(.195,.088,.038)*grit,grass*.93,lip);
+		float lip=1.-smoothstep(.068,.124,top-p.y-.065*patch);
+		grass=mix(vec3(.302,.141,.054)*grit,grass*.77,lip);
 		soil*=.86;
 	}
 	float delta=(data.r*255.-80.)*.25-p.y;
