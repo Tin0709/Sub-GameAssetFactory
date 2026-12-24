@@ -21,7 +21,7 @@ var slices:Array[Image]=[]
 
 func block(p:Vector3,s:Vector3,col:Color,rot:=Basis.IDENTITY,edge:=0.)->void:
 	var axes:=frame.basis*rot
-	if axes.x.abs().maxf()>.999 and axes.y.abs().maxf()>.999 and axes.z.abs().maxf()>.999:
+	if aligned(axes.x) and aligned(axes.y) and aligned(axes.z):
 		var center:=frame*p-LOW
 		var half:=(axes*s).abs()*.5
 		var lo:=Vector3i(((center-half)*RATE).round()).clamp(Vector3i.ZERO,GRID)
@@ -31,10 +31,13 @@ func block(p:Vector3,s:Vector3,col:Color,rot:=Basis.IDENTITY,edge:=0.)->void:
 			for z in range(lo.z,hi.z):slices[z].fill_rect(rect,Color.WHITE)
 	super.block(p,s,col,rot,edge)
 
+func aligned(axis:Vector3)->bool:
+	return absf(axis[axis.abs().max_axis_index()])>.999
+
 # Spare vertex channel identifies bevels in the board's own frame, even
 # on turned posts. Broad flat faces retain the existing grain projection.
 func pt(p:Vector3,n:Vector3,c:Color)->void:
-	var bevel:=(_axes.transposed()*n).abs().maxf()<.95
+	var bevel:=not aligned(_axes.transposed()*n)
 	c.a=clampf(_size[_size.min_axis_index()]*6.,.14,1.) if bevel else 0.
 	super.pt(p,n,c)
 
