@@ -11,6 +11,6 @@ script = ExtResource("1")
 current = true
 near = 0.044
 far = 650.0
-fov = 50.0
+fov = 44.0
 
 [node name="HUD" type="CanvasLayer" parent="."]

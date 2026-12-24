@@ -4,13 +4,13 @@ const Pasture=preload("res://scenes/dev/wilderness/meadow.gd")
 const SkyField=preload("res://scripts/world_map_ambient_recipe.gd")
 const Appearance=preload("res://scripts/mechanic_lab_player_skin.gd")
 const Hero=preload("res://scenes/dev/greyford_v2/jade_actor.gd")
-const Cover=preload("res://scenes/dev/greyford_v2/cover.gd")
+const Cover=preload("res://scenes/dev/wilderness/grass.gd")
 const Presentation=preload("res://scripts/world_map_presentation.gd")
 const VIEWS=[
-	[Vector3(-8.7,.1,11.6),-.54,-.057,4.95],
-	[Vector3(-4.,.1,8.),-.34,-.12,4.12],
-	[Vector3(12.5,.1,3.8),1.22,-.085,4.75],
-	[Vector3(4.1,.1,-10.8),2.86,-.06,5.25]]
+	[Vector3(-8.7,.1,11.6),-.514,-.046,6.04],
+	[Vector3(-4.,.1,8.),-.29,-.073,5.32],
+	[Vector3(13.65,.1,4.1),1.22,-.064,5.62],
+	[Vector3(4.1,.1,-10.8),2.86,-.054,5.63]]
 var presentation:=Presentation.new()
 var cottage:=Cottage.new()
 var town:=Pasture.new()
@@ -44,8 +44,8 @@ func _ready()->void:
 		var l:=OmniLight3D.new()
 		l.position=p
 		l.light_color=Color("ffb152")
-		l.light_energy=2.2
-		l.omni_range=2.41
+		l.light_energy=1.27
+		l.omni_range=2.12
 		l.light_specular=.25
 		add_child(l)
 	chimneys()
@@ -112,24 +112,24 @@ func light()->void:
 	env.sky=SkyField.create_sky()
 	env.ambient_light_sky_contribution=1.
 	env.reflected_light_source=Environment.REFLECTION_SOURCE_DISABLED
-	SkyField.update_sky(env.sky.sky_material,Color("c7d7fc"),.54)
+	SkyField.update_sky(env.sky.sky_material,Color("c3d5f6"),.47)
 	env.tonemap_mode=Environment.TONE_MAPPER_FILMIC
 	env.tonemap_exposure=1.14
 	env.tonemap_white=4.4
 	env.fog_enabled=true
 	env.fog_mode=Environment.FOG_MODE_DEPTH
 	env.fog_depth_begin=13.
-	env.fog_depth_end=365.
-	env.fog_depth_curve=.91
-	env.fog_light_color=Color("bdcee0")
+	env.fog_depth_end=372.
+	env.fog_depth_curve=.86
+	env.fog_light_color=Color("adbfdc")
 	env.fog_light_energy=1.
 	env.fog_sun_scatter=.18
 	env.glow_enabled=true
 	env.glow_intensity=.55
 	env.glow_bloom=.021
 	env.glow_hdr_threshold=1.06
-	sun.rotation_degrees=Vector3(-26,-76,0)
-	sun.light_color=Color("ffe1b1")
+	sun.rotation_degrees=Vector3(-28,-84,0)
+	sun.light_color=Color("ffdbad")
 	sun.light_energy=1.97
 	sun.shadow_enabled=true
 	sun.directional_shadow_max_distance=73.
@@ -154,7 +154,7 @@ func light()->void:
 	add_child(dome)
 	glow.light_cull_mask=2
 	glow.light_color=Color("ffe5c4")
-	glow.light_energy=1.68
+	glow.light_energy=.62
 	glow.omni_range=4.2
 	add_child(glow)
 
@@ -212,8 +212,8 @@ func _unhandled_input(e:InputEvent)->void:
 func look(p:Vector3,dt:float)->void:
 	var orbit:=Basis(Vector3.UP,yaw)
 	var arm:=orbit*Vector3(0.,sin(pitch),cos(pitch))
-	var eye:=Vector3(p.x,floor_height+1.43,p.z)
-	var motion:=arm*zoom+orbit.x*minf(.18*zoom,.86)
+	var eye:=Vector3(p.x,floor_height+1.65,p.z)
+	var motion:=arm*zoom+orbit.x*minf(.214*zoom,1.29)
 	probe.transform=Transform3D(Basis.IDENTITY,eye)
 	probe.motion=motion
 	var space:=get_world_3d().direct_space_state

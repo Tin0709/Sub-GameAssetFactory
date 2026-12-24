@@ -87,7 +87,7 @@ func wall(w:float,face:int)->void:
 		var x:float=-w*.5
 		while x<w*.5-.01:
 			var span:=minf(w*.5-x,rng.randi_range(2,5)*.25)
-			var wear:=.44+.26*cos(1.9*x+face*1.5)-.15*row
+			var wear:=.49+.31*cos(1.9*x+face*1.5)-.123*row
 			var stone:=rng.randf()<wear or row==0
 			box(x+span*.5,row*.4-.014,0,span-.002,.401,rng.randf_range(.11,.17),pick(STONE if stone else LIME),.016)
 			x+=span
@@ -282,6 +282,7 @@ func yard()->void:
 			var z:float=-10.4+i*3.5
 			box(x,-.12,z,.206,1.38,.22,FIR)
 			box(x,1.23,z,.226,.07,.245,OAK)
-			if i==4:continue
+			if i==4 or (s>0 and i==3):continue
 			for y in [.45,.91]:box(x,y,z+1.75,.114,.147,3.52,END)
-		hit(s*11.4,0,-3.4,.23,1.26,14.19)
+			hit(x,0,z+1.75,.23,1.26,3.5)
+		hit(s*11.4,0,3.6,.26,1.37,.25)

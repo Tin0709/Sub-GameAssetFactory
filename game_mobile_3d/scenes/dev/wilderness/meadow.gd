@@ -13,7 +13,7 @@ func rise(x:float,z:float)->float:
 	var angle:=atan2(z,x)
 	var shoulder:=exp(-pow((r-119.)/39.,2.))
 	var range_line:=exp(-pow((r-222.)/49.,2.))
-	return y+smoothstep(65.,91.,r)*(maxf(0.,shoulder*(18.+n*15.+9.*sin(angle*6.))+range_line*(67.+n*40.+21.*cos(7.*angle)+10.*sin(12.*angle))+5.5*n))
+	return y+smoothstep(65.,91.,r)*(maxf(0.,shoulder*(18.+n*15.+9.*sin(angle*6.))+range_line*(72.+n*30.+15.*cos(7.*angle)+8.*sin(12.*angle))+5.5*n))
 
 func track(x:float,z:float)->float:
 	return absf(x-(10.7-.83*z+2.26*sin(z*.29)))*.81+maxf(0.,-z)
@@ -26,7 +26,7 @@ func vacant(p:Vector2,_clearance:float)->bool:
 
 func build_meadow()->Node3D:
 	noise.seed=510
-	noise.frequency=.034
+	noise.frequency=.018
 	noise.fractal_octaves=5
 	rng.seed=18697
 	world=Node3D.new()
@@ -121,19 +121,19 @@ func forest()->void:
 	for family in 5:
 		batch("Fir")
 		var detail:=family<3
-		var layers:=11 if detail else 7
+		var layers:=10 if detail else 7
 		box(0,-.6,0,.46,9.7,.46,"4d3930")
 		for i in layers:
 			var t:=float(i)/layers
-			var w:float=(1.-t)*3.6+.36
-			var col:=Color(["245441","30583f","345941","1c4637","315342"][family]).lerp(Color("7e9c50"),.42*t)
-			var y:=1.62+8.12*t
+			var w:float=(1.-t)*3.05+.33
+			var col:=Color(["23433a","2f5238","344732","193d34","2b4739"][family]).lerp(Color("7e9c50"),.42*t)
+			var y:=1.77+8.22*t
 			var a:=Basis(UP, .41*i if detail else .27)
-			block(Vector3(0,y,0),Vector3(w,.99,w*.78),col,a)
+			block(Vector3(0,y,0),Vector3(w,.83 if detail else 1.36,w*.76),col,a)
 			if detail:
 				for k in 5:
 					var rot:=Basis(UP,TAU/5.*k+i*.8)
-					block(rot.z*w*.435+UP*(y-.29),Vector3(w*.31,.7,w*.42),shade(col,rng.randf_range(.78,1.17)),rot)
+					block(rot.z*w*.435+UP*(y-.29),Vector3(w*.39,.52,w*.58),shade(col,rng.randf_range(.78,1.17)),rot)
 		flush()
 		var m:MeshInstance3D=group.get_child(0)
 		var cloud:=MultiMesh.new()
@@ -147,9 +147,9 @@ func forest()->void:
 			var x:=cos(a)*r
 			var z:=sin(a)*r
 			var y:=rise(x,z)
-			if y>50. or (r<51. and track(x,z)<3.) or (r<64. and sin(4.*a+r*.012)>.12):continue
+			if y>50. or (r<57. and track(x,z)<3.) or (r<64. and sin(4.*a+r*.012)>.12 or r<53. and z<0. and x> -19. and x<39.):continue
 			if r<20.:continue
-			var s:=rng.randf_range(.63,1.52)
+			var s:=rng.randf_range(.52,1.35)
 			var b:=Basis(UP,a).scaled(Vector3(s*rng.randf_range(.7,1.),s,s))
 			poses.append(Transform3D(b,Vector3(x,y-.25 if detail else y-1.34,z)))
 			if r<63.:hit(x,y-.39,z,.54*s,6.*s,.54*s)

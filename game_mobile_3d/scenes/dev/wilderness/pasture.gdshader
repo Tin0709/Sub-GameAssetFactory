@@ -16,14 +16,15 @@ void fragment(){
 	float a=h(q*16.), b=h(floor(q*3.)), c=h(floor(q*.77));
 	float mix1=.5+.29*sin(q.x*.53+sin(q.y*.4))+.21*sin(q.y*.43+sin(q.x*.25));
 	vec3 grass=mix(vec3(.085,.168,.036),vec3(.28,.356,.082),mix1);
-	float stone=smoothstep(.56,.85,1.-n.y+.19*b);
-	float snow=smoothstep(59.,70.,p.y+sin(q.x*.13)*5.+5.*c+9.*n.y);
-	vec3 base=mix(grass,vec3(.26,.227,.204),stone);
-	base=mix(base,vec3(.88,.87,.861),snow);
+	float stone=max(smoothstep(.48,.85,1.-n.y+.19*b),smoothstep(38.,59.,p.y));
+	float snow=smoothstep(70.,78.,p.y+sin(q.x*.13)*5.+5.*c+8.*n.y);
+	snow*=smoothstep(.13,.66,n.y+.19*b);
+	vec3 base=mix(grass,vec3(.18,.16,.17),stone);
+	base=mix(base,vec3(.65,.65,.69),snow);
 	if(length(p.xz)<80.){
 		float foot=q.x-(10.7-.83*q.y+2.26*sin(q.y*.29));
 		float track=abs(foot)*.81+max(0.,-q.y);
-		float d=length(vec2(q.x,1.28*q.y));
+
 		float apron=max(abs(q.x)-5.9,abs(q.y)-4.28);
 		float edge=min(track-1.08,apron-.32);
 		edge=min(edge,length(q-vec2(10.8,0.))-1.38);
