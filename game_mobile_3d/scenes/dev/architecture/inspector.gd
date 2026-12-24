@@ -98,8 +98,8 @@ func button(rect:Rect2,caption:String,action:String,on:=false,px:=14)->void:
 
 func tour(w:float,h:float)->void:
 	var visit=lab.home
-	var x:=w*.5-307.
-	panel(Rect2(x,22,614,55),INK)
+	var x:=w*.5-312.
+	panel(Rect2(x,22,624,55),INK)
 	for i in visit.PROFILES.size():
 		var width:=187 if i==visit.DEFAULT_PROFILE else 134
 		button(Rect2(x+10+i*139,32,width,34),"F%d   %s"%[i+1,visit.PROFILES[i].title],"scale"+str(i),visit.profile==i,13)
