@@ -19,6 +19,7 @@ var presentation:=Presentation.new()
 var player:Hero
 var jade:Appearance
 var actors:=Node3D.new()
+var foot_shadow:=MeshInstance3D.new()
 var view:=Camera3D.new()
 var probe:=PhysicsShapeQueryParameters3D.new()
 var stop:=0
@@ -63,7 +64,7 @@ func prepare(lab)->bool:
 	light(Vector3(-5.97,1.36,-4.81),.88,2.52)
 	light(Vector3(-3.05,1.36,-4.81),.88,2.52)
 	light(Vector3(4.51,1.35,-4.83),1.,2.62)
-	light(Vector3(-2.36,1.85,4.78),1.13,3.14)
+	light(Vector3(-2.62,1.85,4.78),1.13,3.14)
 	light(Vector3(-5.25,.92,.64),.65,2.)
 	var sphere:=SphereShape3D.new()
 	sphere.radius=.145
@@ -138,7 +139,7 @@ func furnish()->void:
 	place("H1",-4.64,4.61,2.24)
 	place("H2",-4.16,2.72,1.)
 	place("H3",-6.39,2.61,1.)
-	place("H15",-2.36,4.78)
+	place("H15",-2.62,4.78)
 	place("H10",-1.65,5.12,2.)
 	# Kitchen work run, dining table and four chairs.
 	place("H12",6.36,.13,-1.)
@@ -188,6 +189,15 @@ func spawn(index:=0)->bool:
 		presentation.begin(self)
 		presentation.setup()
 		jade.show_skin(true)
+		var floor_patch:=PlaneMesh.new()
+		floor_patch.size=Vector2(1.03,.81)
+		foot_shadow.mesh=floor_patch
+		foot_shadow.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		var contact:=ShaderMaterial.new()
+		contact.shader=preload("res://scenes/dev/architecture/under_prop.gdshader")
+		contact.set_shader_parameter("foot",true)
+		foot_shadow.material_override=contact
+		actors.add_child(foot_shadow)
 	player.process_mode=Node.PROCESS_MODE_INHERIT
 	player.show()
 	walking=true
@@ -218,6 +228,7 @@ func overview(open:bool)->void:
 	if player:
 		player.process_mode=Node.PROCESS_MODE_DISABLED
 		player.hide()
+		foot_shadow.hide()
 	plan=open
 	house.roof.visible=not open
 	view.projection=Camera3D.PROJECTION_ORTHOGONAL
@@ -243,6 +254,8 @@ func follow(p:Vector3,dt:float)->void:
 	distance=minf(limit,lerpf(distance,limit,1.-exp(-8.*dt))) if dt>0. else limit
 	var close:=first_person or distance<(1.52 if jade.visible else 1.68)
 	jade.visible=not close
+	foot_shadow.visible=not close and player.is_on_floor()
+	foot_shadow.position=p+Vector3.UP*.024
 	view.fov=69. if close else 58.
 	view.global_transform=Transform3D(basis,target+(Vector3.UP*.08 if close else arm.normalized()*distance))
 

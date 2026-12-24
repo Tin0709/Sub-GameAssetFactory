@@ -80,7 +80,7 @@ func construct(atlas:Texture2D)->Node3D:
 		batch("Facade"+str(side))
 		match side:
 			0:wall_run(7.,[[-4.55,2.12], [0.,1.65,true], [4.4,2.12]])
-			1:wall_run(5.6,[[-3.35,1.8],[1.16,1.75]])
+			1:wall_run(5.6,[[-3.35,1.8],[3.03,1.75]])
 			2:wall_run(7.,[[-4.48,1.75],[0.,1.93],[2.98,1.24]])
 			3:wall_run(5.6,[[-3.42,1.72],[4.02,1.64]])
 	frame=Transform3D.IDENTITY

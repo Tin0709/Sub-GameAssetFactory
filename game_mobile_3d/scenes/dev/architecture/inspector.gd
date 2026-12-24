@@ -111,7 +111,7 @@ func tour(w:float,h:float)->void:
 	panel(Rect2(w-208,22,186,53),INK)
 	button(Rect2(w-198,32,166,33),"Esc    Về thư viện","back",false,13)
 	timeline()
-	var help:="WASD  Di chuyển    ·    Shift  Chậm    ·    V  Góc nhìn    ·    " if visit.walking else "J  Đưa Jade vào    ·    B  Mái nhà    ·    "
+	var help:="WASD  Di chuyển    ·    Shift  Chậm    ·    V  Góc nhìn    ·    B  Mặt bằng    ·    " if visit.walking else "J  Đưa Jade vào    ·    B  Mái nhà    ·    "
 	help+="Chuột phải  Xoay    ·    Cuộn  Zoom    ·    R  Về sân    ·    H  Ẩn"
 	var span:=font.get_string_size(help,HORIZONTAL_ALIGNMENT_LEFT,-1,14).x
 	panel(Rect2((w-span)*.5-18,h-57,span+36,38),INK)

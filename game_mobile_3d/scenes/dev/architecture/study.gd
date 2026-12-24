@@ -370,6 +370,7 @@ func leave_home()->void:
 	if not home:return
 	home.free()
 	home=null
+	$Interface.show()
 	camera.make_current()
 	mill.visible=furniture.group<0 and building==0
 	preview.visible=furniture.group<0 and building!=0
