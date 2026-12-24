@@ -48,8 +48,9 @@ func _ready()->void:
 	for i in 4:
 		var b:=Button.new()
 		b.text=TITLES[i]
-		b.position=Vector2(13+85*i,86)
-		b.size=Vector2(79,28)
+		b.position=Vector2([13,90,180,277][i],86)
+		b.size=Vector2([71,84,91,74][i],28)
+		b.clip_text=true
 		b.focus_mode=Control.FOCUS_NONE
 		b.add_theme_font_size_override("font_size",12)
 		b.mouse_default_cursor_shape=Control.CURSOR_POINTING_HAND
@@ -58,6 +59,7 @@ func _ready()->void:
 		b.add_theme_stylebox_override("normal",_panel(Color("23383e")))
 		b.add_theme_stylebox_override("hover",_panel(Color("395158")))
 		b.add_theme_stylebox_override("pressed",_panel(GOLD))
+		b.add_theme_stylebox_override("hover_pressed",_panel(PAPER))
 		b.add_theme_color_override("font_pressed_color",INK)
 		b.add_theme_color_override("font_hover_pressed_color",INK)
 		add_child(b)
@@ -73,6 +75,7 @@ func _place()->void:
 func _panel(color:Color)->StyleBoxFlat:
 	var panel:=StyleBoxFlat.new()
 	panel.bg_color=color
+	panel.set_content_margin_all(1.)
 	panel.set_corner_radius_all(5)
 	return panel
 
