@@ -2,11 +2,25 @@ extends "res://scenes/dev/art_direction_v3/tree.gd"
 const SOIL=preload("res://scenes/dev/wilderness/pasture.gdshader")
 const GRAIN=preload("res://scenes/dev/wilderness/hearth.gdshader")
 const LIMIT:=60
+# Building Lab uses metres. The roof ridge is 5.5 m west of the site centre.
+const SITE:=Vector3(35.5,0.,-3.)
+var summer_house:=false
 var noise:=FastNoiseLite.new()
+
+func plot_edge(x:float,z:float)->float:
+	return maxf(absf(x-SITE.x)-20.5,absf(z-SITE.z)-16.)
 
 func rise(x:float,z:float)->float:
 	var r:=Vector2(x,z).length()
 	var y:float=smoothstep(12.,37.,r)*(.81*sin(x*.174+z*.074)+.72*cos(z*.19)+.52*sin((x+z)*.23)+.6)
+	if summer_house and r<65.:
+		# Leave the original lawn, lower slabs and pond surface exposed.
+		var bed:=-.115
+		if x>=26. and x<=35. and z>=-15. and z<=-10.:bed=-.95
+		y=lerpf(bed,y,smoothstep(1.,7.,plot_edge(x,z)))
+		# Both camera marks stand on level ground at the same elevation.
+		y*=smoothstep(2.,7.,Vector2(x-30.,z-22.).length())
+		y*=smoothstep(2.,7.,Vector2(x,z-22.).length())
 	if r<=65:return y
 	# A distant second ridge behind the near wooded foothills.
 	var n:=noise.get_noise_2d(x,z)
@@ -16,9 +30,15 @@ func rise(x:float,z:float)->float:
 	return y+smoothstep(65.,91.,r)*(maxf(0.,shoulder*(18.+n*15.+9.*sin(angle*6.))+range_line*(79.+n*30.+14.*cos(7.*angle)+9.*sin(12.*angle))+5.5*n))
 
 func track(x:float,z:float)->float:
-	return absf(x-(10.7-.83*z+2.26*sin(z*.29)))*.81+maxf(0.,-z)
+	var old:=absf(x-(10.7-.83*z+2.26*sin(z*.29)))*.81+maxf(0.,-z)
+	if not summer_house:return old
+	# Match pasture.gdshader. Bend into the opening in the front fence.
+	var branch:=absf(z-lerpf(6.,18.,smoothstep(8.,29.,x))-1.2*sin((x-8.)*PI/16.))+maxf(0.,8.-x)
+	if x>40.:branch=absf(Vector2(x-40.,z-11.).length()-7.)+maxf(0.,11.-z)
+	return minf(old,branch)
 
 func vacant(p:Vector2,_clearance:float)->bool:
+	if summer_house and plot_edge(p.x,p.y)<.12:return false
 	if p.length_squared()>75.*75.:return false
 	if absf(p.x)<6.03 and absf(p.y)<4.3:return false
 	if p.x>5.4 and p.x<11.3 and absf(p.y)<1.4:return false
@@ -67,6 +87,7 @@ func build_meadow()->Node3D:
 		hit((LIMIT+.4)*i,-4.,0,.45,16,121)
 	flush()
 	for pos in [Vector3(-13.3,1.22,-3.),Vector3(13.,1.05,8.5),Vector3(19.,1.32,-14.),Vector3(-21.,1.53,14.),Vector3(8.,1.2,23.),Vector3(-9.,1.49,-21.)]:
+		if summer_house and pos.x>0.:pos=Vector3(11.,1.32,-17.) if pos.z<0. else (Vector3(11.8,1.05,14.) if pos.z<15. else Vector3(-9.,1.2,30.))
 		mat=timber
 		oak(pos.x,pos.z,pos.y,pos.x)
 		var dy:=rise(pos.x,pos.z)
@@ -101,6 +122,7 @@ func land()->void:
 	terrain.mesh=st.commit()
 	var soil:=ShaderMaterial.new()
 	soil.shader=SOIL
+	soil.set_shader_parameter("summer_house",summer_house)
 	terrain.material_override=soil
 	terrain.name="Meadow"
 	world.add_child(terrain)
@@ -151,6 +173,7 @@ func forest()->void:
 			if r<55. and z>0. and x<0.:continue
 			var s:=rng.randf_range(.52,1.35)
 			var b:=Basis(UP,a).scaled(Vector3(s*rng.randf_range(.7,1.),s,s))
+			if summer_house and x> -7. and x<59. and z> -23. and z<48.:continue
 			poses.append(Transform3D(b,Vector3(x,y-.25 if detail else y-1.34,z)))
 			if r<63.:hit(x,y-.39,z,.54*s,6.*s,.54*s)
 		cloud.instance_count=poses.size()
