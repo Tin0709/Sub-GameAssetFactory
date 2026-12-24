@@ -96,12 +96,38 @@ func button(rect:Rect2,caption:String,action:String,on:=false,px:=14)->void:
 	var shift:=(rect.size.y+font.get_ascent(px)-font.get_descent(px))*.5
 	draw_string(font,rect.position+Vector2(0,shift),caption,HORIZONTAL_ALIGNMENT_CENTER,rect.size.x,px,INK if on else WHITE)
 
+func tour(w:float,h:float)->void:
+	var visit=lab.home
+	panel(Rect2(22,22,222,388),INK)
+	text(39,50,"NHÀ GỖ ĐỒNG QUÊ",15,GOLD)
+	button(Rect2(36,66,194,38),"J    Dừng đi bộ" if visit.walking else "J    Đưa Jade vào nhà","walk",true)
+	button(Rect2(36,112,194,32),"V    Góc thứ ba" if visit.first_person and visit.walking else "V    Góc thứ nhất" if visit.walking else "B    Hiện mái" if visit.plan else "B    Xem mặt bằng","eyes" if visit.walking else "plan")
+	text(39,171,"ĐẾN TỪNG PHÒNG",12,ACCENT)
+	for i in visit.STOPS.size():
+		button(Rect2(36,181+i*30,194,26),str(i+1)+"    "+visit.STOPS[i],"stop"+str(i),visit.walking and visit.stop==i,13)
+	button(Rect2(36,368,194,31),"K    Tắt đèn" if visit.lamps_on else "K    Bật đèn","lamps",false,13)
+	if visit.error!="":text(36,428,visit.error,14,GOLD)
+	panel(Rect2(w-208,22,186,53),INK)
+	button(Rect2(w-198,32,166,33),"Esc    Về thư viện","back",false,13)
+	timeline()
+	var help:="WASD  Di chuyển    ·    Shift  Chậm    ·    V  Góc nhìn    ·    " if visit.walking else "J  Đưa Jade vào    ·    B  Mái nhà    ·    "
+	help+="Chuột phải  Xoay    ·    Cuộn  Zoom    ·    R  Về sân    ·    H  Ẩn"
+	var span:=font.get_string_size(help,HORIZONTAL_ALIGNMENT_LEFT,-1,14).x
+	panel(Rect2((w-span)*.5-18,h-57,span+36,38),INK)
+	text((w-span)*.5,h-32,help,14)
+
 func _draw()->void:
 	targets.clear()
 	var viewport:=get_viewport_rect().size
 	draw_set_transform(Vector2.ZERO,0.,Vector2.ONE*ratio)
 	var w:=viewport.x/ratio
 	var h:=viewport.y/ratio
+	if lab.home:
+		tour(w,h)
+		return
+	panel(Rect2(w*.5-130,22,260,54),INK)
+	button(Rect2(w*.5-119,32,238,34),"9    Nhà gỗ đồng quê    →","home",false,14)
+	if lab.home_error!="":text(w*.5-106,95,lab.home_error,13,GOLD)
 	panel(Rect2(22,22,222,412),INK)
 	var f=lab.furniture
 	var props:bool=f.group>=0
@@ -175,9 +201,9 @@ func _draw()->void:
 			button(Rect2(x+14,145,216,35),"Quay cánh   P" if lab.mill.paused else "Dừng cánh   P","motion",false,13)
 		elif not note.is_empty():text(x+16,178,note,14,MUTED)
 	if not f.pair_row.is_empty():
-		panel(Rect2(w*.5-129,24,258,34),INK,9)
-		text(w*.5-113,46,"Trái   "+f.collection_name(),14,ACCENT)
-		text(w*.5+21,46,"Phải   MD2",14,GOLD)
+		panel(Rect2(w*.5-129,83,258,34),INK,9)
+		text(w*.5-113,105,"Trái   "+f.collection_name(),14,ACCENT)
+		text(w*.5+21,105,"Phải   MD2",14,GOLD)
 	timeline()
 	var start:=(w-776.)*.5
 	panel(Rect2(start,h-99,776,56),INK)

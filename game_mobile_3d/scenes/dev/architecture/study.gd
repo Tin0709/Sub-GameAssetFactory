@@ -14,6 +14,9 @@ var furniture:=preload("res://scenes/dev/architecture/furniture.gd").new()
 var furniture_bounds:AABB
 var jade:=preload("res://scenes/dev/architecture/jade_scale.gd").new()
 var jade_enabled:=true
+const Visit=preload("res://scenes/dev/architecture/cottage_visit.gd")
+var home:Visit
+var home_error:=""
 var building:=0
 var preview:MeshInstance3D
 var bounds:AABB
@@ -332,6 +335,9 @@ func refresh()->void:
 	panel.queue_redraw()
 
 func view()->void:
+	if home:
+		if not home.walking:home.orbit()
+		return
 	var basis:=Basis(Vector3.UP,yaw)*Basis(Vector3.RIGHT,-pitch)
 	var centre:=focus+shift
 	var viewport:=get_viewport().get_visible_rect().size
@@ -339,8 +345,67 @@ func view()->void:
 	camera.global_transform=Transform3D(basis,centre+basis.z*camera_distance-basis.y*size*.035)
 	panel.queue_redraw()
 
-func command(action:String)->void:
+func enter_home()->void:
+	if home:return
+	home=Visit.new()
+	add_child(home)
+	if not home.prepare(self):
+		home.free()
+		home=null
+		home_error="Thiếu bộ Hearth hoặc Meadow"
+		panel.queue_redraw()
+		return
+	home_error=""
+	mill.hide()
+	preview.hide()
+	jade.hide()
+	for piece in furniture.pieces:piece.hide()
+	ground.show()
+	lighting.set_display(true,true)
+	preview_quality(true)
+	DisplayServer.window_set_title("Architecture Lab   /   Nhà gỗ đồng quê")
+	panel.queue_redraw()
+
+func leave_home()->void:
+	if not home:return
+	home.free()
+	home=null
+	camera.make_current()
+	mill.visible=furniture.group<0 and building==0
+	preview.visible=furniture.group<0 and building!=0
+	preview_quality(not mill.visible)
+	if furniture.group>=0:furniture.arrange(furniture.solo,mill.global_position,yaw)
+	DisplayServer.window_set_title("Architecture Lab   /   "+title())
+	select(part)
+
+func visit_command(action:String)->void:
 	match action:
+		"back":leave_home()
+		"walk":
+			if home.walking:home.overview(false)
+			else:home.spawn()
+		"plan":home.overview(not home.plan)
+		"eyes":
+			if home.walking:home.first_person=not home.first_person
+		"lamps":
+			home.lamps_on=not home.lamps_on
+			home.update_lights()
+		"light":lighting.next_phase()
+		"hide":$Interface.visible=not $Interface.visible
+		"reset":
+			if home.walking:home.go(0)
+			else:home.overview(false)
+		_:
+			if action.begins_with("time"):lighting.set_phase(action.right(1).to_int())
+			if action.begins_with("stop"):home.go(action.right(1).to_int())
+	panel.queue_redraw()
+
+func command(action:String)->void:
+	if home:
+		visit_command(action)
+		return
+	match action:
+		"home":enter_home()
 		"category":switch_category()
 		"stay":return
 		"jade":
@@ -392,8 +457,29 @@ func command(action:String)->void:
 	refresh()
 
 func _unhandled_input(event:InputEvent)->void:
+	if home:
+		if event is InputEventKey and event.pressed and not event.echo:
+			match event.keycode:
+				KEY_9,KEY_ESCAPE:command("back")
+				KEY_J:command("walk")
+				KEY_B:command("plan")
+				KEY_R:command("reset")
+				KEY_V:command("eyes")
+				KEY_H:command("hide")
+				KEY_L:command("light")
+				KEY_K:command("lamps")
+				KEY_1,KEY_2,KEY_3,KEY_4,KEY_5,KEY_6:command("stop"+str(event.keycode-KEY_1))
+		elif event is InputEventMouseMotion:
+			if event.button_mask&MOUSE_BUTTON_MASK_RIGHT:home.rotate_by(event.relative)
+			elif $Interface.visible:panel.hover(event.position)
+		elif event is InputEventMouseButton and event.pressed:
+			if event.button_index==MOUSE_BUTTON_LEFT and $Interface.visible:panel.press(event.position)
+			if event.button_index in [MOUSE_BUTTON_WHEEL_UP,MOUSE_BUTTON_WHEEL_DOWN]:
+				home.scroll(event.button_index==MOUSE_BUTTON_WHEEL_UP)
+		return
 	if event is InputEventKey and event.pressed and not event.echo:
 		match event.keycode:
+			KEY_9:command("home")
 			KEY_F:command("category")
 			KEY_7:show_set(furniture.ORIGINAL)
 			KEY_8:show_set(furniture.HEARTH)

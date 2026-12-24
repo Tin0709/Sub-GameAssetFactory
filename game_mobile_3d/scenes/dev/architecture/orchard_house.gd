@@ -10,7 +10,6 @@ const OIL:=["b0794c","b97f4e","ae7547","b47b50","aa7248"]
 var roof:Node3D
 var glass:=StandardMaterial3D.new()
 var lights:Array[OmniLight3D]=[]
-var glow_groups:Array[Node3D]=[]
 
 func construct(atlas:Texture2D)->Node3D:
 	assign_tiles()
@@ -156,7 +155,9 @@ func veranda()->void:
 		for i in 6:box(s*(1.77+i*.23),.31,7.46,.078,.82,.08,FIR,.012)
 		for y in [.44,1.12]:box(s*2.34,y,7.46,1.53,.1,.176,OAK,.017)
 		hit(s*2.34,.3,7.46,1.53,.93,.15)
+		frame.origin.z=5.6
 		lamp(s*1.19,2.53)
+		frame.origin.z=0.
 	# Propped open against the inner wall.
 	for i in 8:box(-.82,.31,5.43-i*.183,.084,2.297,.182,pick(WOOD),.009)
 	for y in [.54,2.23]:box(-.765,y,4.79,.056,.112,1.49,POST)
