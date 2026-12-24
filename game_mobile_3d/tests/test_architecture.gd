@@ -30,7 +30,8 @@ func scrub_test()->void:
 	lab.pick(lab.camera.unproject_position(lab.mill.to_global(Vector3(0,6.5,3.3))))
 	var bar:=slider.get_global_rect()
 	var point:=bar.get_center()
-	var start:=point-Vector2(bar.size.x*.5-1.,0.)
+	# The slider measures drag deltas from the initial grab point.
+	var start:=point-Vector2(lab.panel.TRACK.size.x*.5*lab.panel.ratio,0.)
 	var end:=point+Vector2(bar.size.x*.5-1.,0.)
 	mouse(start,true)
 	check(light.minutes==0,"Slider left edge")
