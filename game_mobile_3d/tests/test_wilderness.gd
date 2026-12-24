@@ -53,7 +53,8 @@ func run()->void:
 		var phase:=0.
 		for tick in 60:
 			await physics_frame
-			phase+=p.hybrid_motion.phase_advanced
+			# Sum both 120 Hz animation samples in each physics tick.
+			phase+=p._gait_cycles_this_tick
 		Input.action_release("move_forward")
 		Input.action_release("sprint")
 		var travel:=mark.distance_to(p.position)
