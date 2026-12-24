@@ -1,0 +1,256 @@
+extends Node3D
+## One isolated house study. Keep the inspector camera and subject intact on return.
+const Builder=preload("res://scenes/dev/architecture/orchard_house.gd")
+const Furniture=preload("res://scenes/dev/architecture/furniture.gd")
+const Hero=preload("res://scenes/dev/greyford_v2/jade_actor.gd")
+const Skin=preload("res://scripts/mechanic_lab_player_skin.gd")
+const Presentation=preload("res://scripts/world_map_presentation.gd")
+const STOPS:=["Hiên nhà","Phòng khách","Bếp và bàn ăn","Phòng ngủ lớn","Phòng làm việc","Phòng hai giường"]
+# Foot position and heading for the guided stops. Free movement is always available.
+const SPOTS:=[
+	[Vector3(0,.05,11.6),0.],
+	[Vector3(-3.17,.34,.51),2.59],
+	[Vector3(1.13,.34,.76),-2.02],
+	[Vector3(-3.02,.34,-1.55),.58],
+	[Vector3(0,.34,-1.46),.0],
+	[Vector3(4.5,.34,-1.47),-.12]]
+var house:=Builder.new()
+var presentation:=Presentation.new()
+var player:Hero
+var jade:Skin
+var actors:=Node3D.new()
+var view:=Camera3D.new()
+var probe:=PhysicsShapeQueryParameters3D.new()
+var stop:=0
+var walking:=false
+var first_person:=false
+var plan:=false
+var yaw:=0.
+var pitch:=0.
+var zoom:=0.
+var distance:=0.
+var floor_y:=0.
+var error:=""
+var lamps_on:=true
+var minutes:=-1
+var daylight
+var installs:Array[MeshInstance3D]=[]
+var models:={}
+var light_strengths:Array[float]=[]
+
+func prepare(lab)->bool:
+	daylight=lab.lighting
+	name="CountryHome"
+	actors.name="Actors"
+	add_child(actors)
+	add_child(presentation)
+	add_child(view)
+	view.near=.038
+	view.far=160.
+	for idx in [Furniture.HEARTH,Furniture.ORIGINAL]:
+		var catalog:=Furniture.new()
+		if not catalog.open(idx,lab.mill,self,lab.material.shader):return false
+		for i in catalog.pieces.size():
+			var key:String=("H" if idx==Furniture.HEARTH else "M")+str(i)
+			models[key]=catalog.pieces[i]
+			models[key].hide()
+	add_child(house.construct(lab.mill.surface.get_shader_parameter("atlas")))
+	furnish()
+	for p in house.lamps:light(p+Vector3(0,0,5.6),1.4,3.55)
+	for point in [Vector2(3.24,2.38),Vector2(-4.,2.72),Vector2(0,-2.85),Vector2(-4.25,-2.76),Vector2(4.52,-2.84)]:
+		light(Vector3(point.x,2.49,point.y),1.8,4.95)
+	light(Vector3(-5.97,1.36,-4.81),.88,2.52)
+	light(Vector3(-3.05,1.36,-4.81),.88,2.52)
+	light(Vector3(4.51,1.35,-4.83),1.,2.62)
+	light(Vector3(-2.36,1.85,4.78),1.13,3.14)
+	light(Vector3(-5.25,.92,.64),.65,2.)
+	var sphere:=SphereShape3D.new()
+	sphere.radius=.145
+	probe.shape=sphere
+	probe.collision_mask=1
+	view.make_current()
+	overview(false)
+	update_lights()
+	return true
+
+func light(at:Vector3,energy:float,radius:float)->void:
+	var bulb:=OmniLight3D.new()
+	bulb.position=at
+	bulb.light_color=Color("ffbd74")
+	bulb.light_specular=.12
+	bulb.omni_range=radius
+	bulb.omni_attenuation=1.24
+	house.lights.append(bulb)
+	light_strengths.append(energy)
+	add_child(bulb)
+
+func update_lights()->void:
+	minutes=daylight.minutes
+	var day:=smoothstep(345.,500.,minutes)*(1.-smoothstep(948.,1130.,minutes))
+	for i in house.lights.size():
+		house.lights[i].visible=lamps_on
+		house.lights[i].light_energy=light_strengths[i]*lerpf(1.,.36,day)
+
+func place(key:String,x:float,z:float,turn:=0.,base:=Builder.DECK)->float:
+	var source:MeshInstance3D=models[key]
+	var obj:=MeshInstance3D.new()
+	obj.name="Placed_"+key+"_"+str(installs.size())
+	obj.mesh=source.mesh
+	obj.material_override=source.material_override
+	obj.scale=source.scale
+	obj.rotation.y=turn*PI*.5
+	var bounds:=obj.mesh.get_aabb()
+	var foot:=bounds.get_center()
+	foot.y=bounds.position.y
+	obj.position=Vector3(x,base,z)-obj.basis*foot
+	add_child(obj)
+	installs.append(obj)
+	var span:=bounds.size*source.scale
+	if base==Builder.DECK:
+		var body:=CollisionShape3D.new()
+		var shape:=BoxShape3D.new()
+		shape.size=Vector3(span.x*.97,span.y,span.z*.97)
+		if key=="H15":shape.size=Vector3(.39,span.y,.39)
+		body.shape=shape
+		body.rotation.y=obj.rotation.y
+		body.position=Vector3(x,base+span.y*.5,z)
+		house.world.get_node("Solids").add_child(body)
+		# Tight foot shadows in the shade of the roof.
+		var patch:=MeshInstance3D.new()
+		var plane:=PlaneMesh.new()
+		plane.size=Vector2(span.x,span.z)*1.18
+		patch.mesh=plane
+		patch.rotation.y=obj.rotation.y
+		patch.position=Vector3(x,base+.022,z)
+		var shade_material:=ShaderMaterial.new()
+		shade_material.shader=preload("res://scenes/dev/architecture/under_prop.gdshader")
+		patch.material_override=shade_material
+		patch.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(patch)
+	return base+span.y
+
+func furnish()->void:
+	# Lounge, with a clear route behind the sofa to the sleeping wing.
+	place("H0",-2.54,2.72,-1.)
+	place("H1",-4.64,4.61,2.24)
+	place("H2",-4.16,2.72,1.)
+	place("H3",-6.39,2.61,1.)
+	place("H15",-2.36,4.78)
+	place("H10",-1.65,5.12,2.)
+	# Kitchen work run, dining table and four chairs.
+	place("H12",6.36,.13,-1.)
+	place("H13",6.36,1.02,-1.)
+	place("H11",6.36,2.62,-1.)
+	place("H8",3.24,2.55)
+	for x in [2.71,3.77]:
+		place("H9",x,1.64)
+		place("H9",x,3.47,2.)
+	place("H14",4.16,5.05,2.)
+	# Master bedroom.
+	place("H4",-4.51,-4.10)
+	place("H6",-5.99,-4.94)
+	place("H6",-3.03,-4.94)
+	place("H7",-6.33,-1.69,1.)
+	place("H14",-4.56,-1.14,2.)
+	# Study. The books in the cabinet and the open journal are part of the GLBs.
+	place("M2",0,-4.89)
+	place("M3",-.22,-4.04,2.)
+	place("M4",-1.40,-4.56,1.)
+	# Shared sleeping room. Two distinct bed styles and one reading lamp.
+	place("H5",3.08,-4.09)
+	place("M0",5.86,-4.14)
+	place("M5",4.51,-4.95,0.,place("M1",4.51,-4.95))
+	place("H10",6.47,-1.84,-1.)
+	place("H14",2.84,-1.16,2.)
+
+func spawn()->bool:
+	if not player:
+		if not Skin.source_available("Jade"):
+			error="Thiếu mẫu Jade"
+			return false
+		player=Hero.new()
+		player.name="Jade"
+		actors.add_child(player)
+		player.run_speed=3.65
+		player.walk_speed=1.52
+		player.set_process_input(false)
+		player.set_process_unhandled_input(false)
+		for m in player.find_children("*","MeshInstance3D",true,false):m.hide()
+		jade=Skin.new()
+		if not player.primary_ready or not jade.setup(player,"Jade"):
+			jade.free()
+			player.free()
+			error="Kiểm tra dữ liệu Jade"
+			return false
+		presentation.begin(self)
+		presentation.setup()
+		jade.show_skin(true)
+	player.process_mode=Node.PROCESS_MODE_INHERIT
+	player.show()
+	walking=true
+	plan=false
+	house.roof.show()
+	view.projection=Camera3D.PROJECTION_PERSPECTIVE
+	first_person=false
+	go(0)
+	return true
+
+func go(index:int)->void:
+	if not walking and not spawn():return
+	stop=index
+	var p:Vector3=SPOTS[index][0]
+	yaw=SPOTS[index][1]
+	pitch=.16 if index else -.075
+	zoom=3.25 if index else 5.3
+	player._reset_map_actor_at(p,yaw+PI)
+	floor_y=p.y-.04
+	follow(p,0.)
+
+func overview(open:bool)->void:
+	walking=false
+	if player:
+		player.process_mode=Node.PROCESS_MODE_DISABLED
+		player.hide()
+	plan=open
+	house.roof.visible=not open
+	view.projection=Camera3D.PROJECTION_ORTHOGONAL
+	yaw=0. if open else -.51
+	pitch=1.39 if open else .392
+	zoom=16.3 if open else 16.4
+	orbit()
+
+func orbit()->void:
+	var center:=Vector3(0,1.1 if plan else 2.73,1.14)
+	var basis:=Basis(Vector3.UP,yaw)*Basis(Vector3.RIGHT,-pitch)
+	view.size=zoom*maxf(1.,1.57/get_viewport().get_visible_rect().size.aspect())
+	view.global_transform=Transform3D(basis,center+basis.z*30.)
+
+func follow(p:Vector3,dt:float)->void:
+	var basis:=Basis(Vector3.UP,yaw)*Basis(Vector3.RIGHT,-pitch)
+	var target:=Vector3(p.x,floor_y+1.46,p.z)
+	var arm:=basis.z*zoom+basis.x*minf(.56,.157*zoom)
+	probe.transform=Transform3D(Basis.IDENTITY,target)
+	probe.motion=arm
+	var limit:=get_world_3d().direct_space_state.cast_motion(probe)[0]*arm.length()
+	distance=minf(limit,lerpf(distance,limit,1.-exp(-8.*dt))) if dt>0. else limit
+	var close:=first_person or distance<.88
+	jade.visible=not close
+	view.fov=69. if close else 58.
+	view.global_transform=Transform3D(basis,target+(Vector3.UP*.08 if close else arm.normalized()*distance))
+
+func rotate_by(delta:Vector2)->void:
+	yaw-=delta.x*.005
+	pitch=clampf(pitch+delta.y*.004,-1.05 if walking else .048,1.22 if walking else PI*.5)
+	if not walking:orbit()
+
+func scroll(up:bool)->void:
+	zoom=clampf(zoom*(.89 if up else 1./.89),1.42 if walking else 3.,8. if walking else 31.)
+	if not walking:orbit()
+
+func _process(dt:float)->void:
+	if minutes!=daylight.minutes:update_lights()
+	if not walking:return
+	if player.position.y< -3. or absf(player.position.x)>75. or absf(player.position.z)>75.:go(0)
+	var p:=presentation.player_position()
+	if player.is_on_floor() or player.smooth_step_active:floor_y=lerpf(floor_y,p.y,1.-exp(-16.*dt))
+	follow(p,dt)
