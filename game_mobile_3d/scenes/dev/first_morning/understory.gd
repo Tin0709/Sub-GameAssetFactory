@@ -101,7 +101,7 @@ func seed_cell(cell:Vector2i)->void:
 		var wave:=sin(.37*x+.7*sin(z*.4))+cos(z*.76+sin(x*.45))
 		if _random.randf()<.14+.09*sun:
 			_layout._add_patch(_batches[2],_bounds[2],p,angle,Vector2(.77,h*2.38),angle,.14)
-		
+
 		var species:=0
 		var spray:=sin(.42*x+.19*z+.97*cos(z*.46))+cos(z*.38-.22*x+.41*sin(x*.81))
 		if sun>.43 and _meshes.size()>14 and spray<-.52 and _random.randf()<.65:

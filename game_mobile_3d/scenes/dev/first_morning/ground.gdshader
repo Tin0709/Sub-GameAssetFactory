@@ -25,7 +25,7 @@ void fragment(){
 	vec3 soil=mix(vec3(.30,.127,.046),vec3(.49,.269,.105),data.g)*grit;
 	vec3 grass=texture(turf,face).rgb*mix(vec3(.62,.89,.85),vec3(1.57,1.29,.67),data.b);
 	grass*=.66+.65*data.a;
-	float top=(texture(data_map,uv-n.xz*.5/grid.z).r*255.-80.)*.25;
+	float top;
 	if(n.y<.5){
 		top=(texelFetch(data_map,ivec2(floor(p.xz-grid.xy-n.xz*.48)),0).r*255.-80.)*.25;
 		float lip=1.-smoothstep(.095,.18,top-p.y-.085*patch);
@@ -35,9 +35,17 @@ void fragment(){
 	float delta=(data.r*255.-80.)*.25-p.y;
 	float contact=1.-.34*smoothstep(.0,.135,delta);
 	float edge=smoothstep(.045,.125,-delta)*(.08+.19*step(.64,fine));
-	vec2 seat=max(abs(p.xz*grid.w-vec2(-2.32,0.))-vec2(.24,1.68),vec2(0.));
+	vec2 seat=max(abs(p.xz*grid.w-vec2(-3.35,0.))-vec2(.24,1.68),vec2(0.));
 	contact*=.56+.44*smoothstep(.0,.53,length(seat));
 	contact*=.58+.42*smoothstep(.62,1.03,max(abs(p.x),abs(p.z))*grid.w);
+	// Carry the palette of the streamed meadow cards across far slopes.
+	float distant=smoothstep(27.,44.,length(VERTEX))*data.b;
+	vec2 q=floor(p.xz*grid.w*3.)/3.;
+	float wave=sin(.37*q.x+.7*sin(q.y*.4))+cos(q.y*.76+sin(q.x*.45));
+	float spray=sin(.42*q.x+.19*q.y+.97*cos(q.y*.46))+cos(q.y*.38-.22*q.x+.41*sin(q.x*.81));
+	vec3 field=mix(vec3(.33,.46,.094),vec3(.68,.55,.147),1.-smoothstep(-1.,-.35,spray));
+	field=mix(field,vec3(.95,.78,.56),smoothstep(.55,1.45,wave)*step(.66,patch)*.69);
+	grass=mix(grass,field*grit,distant*.63);
 	ALBEDO=mix(grass,soil,trail)*(contact+edge);
 	ROUGHNESS=1.;
 }

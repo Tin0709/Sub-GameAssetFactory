@@ -18,18 +18,18 @@ func build(land:Valley)->Node3D:
 	batch("Bench")
 	# Cut spruce, inset rings, bark strips and a shadow at the two supports.
 	for i in [-1,1]:
-		box(-2.32,0.,i*1.21,.44,.19,.37,"442a1f",.022)
-		box(-2.32,.132,i*1.21,.46,.046,.4,"271910",.01)
-	box(-2.32,.161,0.,.56,.54,3.6,"784324",.033)
-	hit(-2.32,0.,0.,.56,.70,3.58)
+		box(-3.35,0.,i*1.21,.44,.19,.37,"442a1f",.022)
+		box(-3.35,.132,i*1.21,.46,.046,.4,"271910",.01)
+	box(-3.35,.161,0.,.56,.54,3.6,"784324",.033)
+	hit(-3.35,0.,0.,.56,.70,3.58)
 	for i in [-1,1]:
 		for j in 5:
 			var w:=.46-.084*j
-			box(-2.32,.43-w*.5,i*(1.802+.002*j),w,w,.008,["ce8d53","905d3b","e8ae72","c1824a","5c3622"][j])
+			box(-3.35,.43-w*.5,i*(1.802+.002*j),w,w,.008,["ce8d53","905d3b","e8ae72","c1824a","5c3622"][j])
 		for k in 13:
 			var length:=rng.randf_range(.18,.61)
-			box(-2.32+i*.28,.235+rng.randi_range(0,5)*.068,rng.randf_range(-1.44,1.44),.009,.054,length,["9c5c35","512d20","60331f"][k%3])
-		for k in 6:box(-2.32+i*.245,.695,k*.56-1.55,.04,.011,rng.randf_range(.08,.41),"bc7546")
+			box(-3.35+i*.28,.235+rng.randi_range(0,5)*.068,rng.randf_range(-1.44,1.44),.009,.054,length,["9c5c35","512d20","60331f"][k%3])
+		for k in 6:box(-3.35+i*.245,.695,k*.56-1.55,.04,.011,rng.randf_range(.08,.41),"bc7546")
 	batch("Cinders")
 	box(0.,.001,0.,1.17,.05,1.17,"302229",.01)
 	for i in [-1,1]:
@@ -96,10 +96,29 @@ func tick(dt:float)->void:
 		var f:=fposmod(clock*(1.23 if i<20 else (.56 if i<32 else .29))+i*.38197,1.)
 		var v:=embers[i]
 		if i<20:
-			var r:=(1.-f)*.288
-			v.position=Vector3(cos(phase)*r+.081*sin(clock*5.+f*4.),.34+f*(.73+.17*sin(phase)),sin(phase)*r)
+			var r:=(1.-f)*.34
+			v.position=Vector3(cos(phase)*r+.081*sin(clock*5.+f*4.),.34+f*(.86+.26*sin(phase)),sin(phase)*r)
 			v.scale=Vector3(.178,.341,.178)*(1.36-f)
 		else:
 			v.position=Vector3(.35*cos(phase+f*4.)-.53*f*f,.69+f*2.62,sin(phase+f*3.)*.28)
-			v.scale=Vector3.ONE*(.056*(1.-.86*f) if i<32 else .21+.42*f)
+			v.scale=Vector3.ONE*(.045*(1.-.86*f) if i<32 else .21+.42*f)
 			if i>=32:v.material_override.albedo_color.a=.125*sin(f*PI)
+
+func sunbreaks(land:Valley,sunlight:Vector3)->void:
+	var shafts:=ShaderMaterial.new()
+	shafts.shader=preload("sunbreak.gdshader")
+	shafts.set_shader_parameter("sunlight",sunlight)
+	var sheet:=QuadMesh.new()
+	sheet.size=Vector2(4.,1.)
+	var sites:=[Vector2(-6.,-5.),Vector2(4.,-6.),Vector2(1.,-16.),Vector2(-14.,3.)]
+	for t in range(20,154,13):
+		sites.append(Vector2(land.trail(t)+rng.randf_range(-6.,4.),-t))
+	for site:Vector2 in sites:
+		var beam:=MeshInstance3D.new()
+		beam.mesh=sheet
+		beam.material_override=shafts
+		beam.position=land.point(site.x,site.y)
+		beam.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		beam.extra_cull_margin=25.
+		beam.visibility_range_end=68.
+		world.add_child(beam)

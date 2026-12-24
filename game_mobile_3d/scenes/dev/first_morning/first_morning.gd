@@ -28,6 +28,7 @@ var cap:=60
 var idle:=0.
 var help:=Label.new()
 var ready_to_walk:=false
+var overview_active:=false
 @onready var camera:Camera3D=$View
 
 func _ready()->void:
@@ -41,6 +42,7 @@ func _ready()->void:
 	land.build(source.root)
 	add_child(forest)
 	add_child(camp.build(land))
+	camp.sunbreaks(land,sun.global_basis.z)
 	add_child(cover)
 	$HUD.add_child(help)
 	help.position=Vector2(22.,20.)
@@ -85,8 +87,8 @@ func _exit_tree()->void:
 func travel(index:int)->void:
 	var t:float=STOPS[index]
 	var x:=Valley.trail(t)
-	var at:=land.point(x,-t) if index else Vector3(-1.56,0.,3.61)
-	yaw=-atan2(Valley.trail(t+6.)-x,6.) if index else -.024
+	var at:=land.point(x,-t) if index else Vector3(-2.74,0.,3.48)
+	yaw=-atan2(Valley.trail(t+6.)-x,6.) if index else -.32
 	if index==3:yaw=.23
 	pitch=.27 if index else .278
 	zoom=4.45 if index else 4.65
@@ -129,7 +131,8 @@ func _process(dt:float)->void:
 		floor_height=lerpf(floor_height,p.y,1.-exp(-15.*dt))
 	look(p,dt)
 	sky_dome.position=camera.position
-	if aerial or forest.canopy.get_shader_parameter("overlook")!=Vector3.ZERO:
+	if aerial or overview_active:
+		overview_active=aerial
 		forest.canopy.set_shader_parameter("overlook",p-camera.position if aerial else Vector3.ZERO)
 	cover.refresh(p,false)
 	camp.tick(dt)

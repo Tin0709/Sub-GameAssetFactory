@@ -91,11 +91,6 @@ func build(root_path:String)->void:
 			add_child(body)
 
 func _quad(o:Vector3,u:Vector3,v:Vector3,n:Vector3)->void:
-	if n.y==0.:
-		var tmp:=u
-		u=v
-		v=tmp
-		n=-n
 	var k:=verts.size()
 	verts.push_back(o*B)
 	verts.push_back((o+u)*B)
@@ -118,10 +113,10 @@ func _chunk(cx:int,cz:int)->void:
 			if i==cx+TILE-1 or h!=field[k+4]:
 				_quad(o+Vector3.LEFT*(i-start),Vector3.RIGHT*(i-start+1),Vector3.BACK,Vector3.UP)
 				start=i+1
-			if i>0 and field[k-4]<h:_quad(o,Vector3.DOWN*((h-field[k-4])*.25),Vector3.BACK,Vector3.RIGHT)
-			if i<SIDE-1 and field[k+4]<h:_quad(o+Vector3.RIGHT,Vector3.BACK,Vector3.DOWN*((h-field[k+4])*.25),Vector3.LEFT)
-			if j>0 and field[k-4*SIDE]<h:_quad(o,Vector3.RIGHT,Vector3.DOWN*((h-field[k-4*SIDE])*.25),Vector3.BACK)
-			if j<SIDE-1 and field[k+4*SIDE]<h:_quad(o+Vector3.BACK,Vector3.DOWN*((h-field[k+4*SIDE])*.25),Vector3.RIGHT,Vector3.FORWARD)
+			if i>0 and field[k-4]<h:_quad(o,Vector3.BACK,Vector3.DOWN*((h-field[k-4])*.25),Vector3.LEFT)
+			if i<SIDE-1 and field[k+4]<h:_quad(o+Vector3.RIGHT,Vector3.DOWN*((h-field[k+4])*.25),Vector3.BACK,Vector3.RIGHT)
+			if j>0 and field[k-4*SIDE]<h:_quad(o,Vector3.DOWN*((h-field[k-4*SIDE])*.25),Vector3.RIGHT,Vector3.FORWARD)
+			if j<SIDE-1 and field[k+4*SIDE]<h:_quad(o+Vector3.BACK,Vector3.RIGHT,Vector3.DOWN*((h-field[k+4*SIDE])*.25),Vector3.BACK)
 	var arrays:=[]
 	arrays.resize(Mesh.ARRAY_MAX)
 	arrays[Mesh.ARRAY_VERTEX]=verts
