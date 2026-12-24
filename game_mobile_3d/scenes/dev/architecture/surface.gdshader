@@ -3,6 +3,7 @@ render_mode diffuse_lambert, specular_disabled;
 uniform sampler2D atlas : source_color, filter_nearest, repeat_enable;
 uniform int mode=0;
 uniform bool highlight=false;
+uniform bool indexed_reference=false;
 uniform vec2 tile_index;
 varying flat vec4 limits;
 varying float facing;
@@ -14,8 +15,10 @@ void vertex(){
 }
 void fragment(){
 	vec2 margin=min((limits.zw-limits.xy)*.25,vec2(.20/128.));
-	vec2 coord=clamp(UV,limits.xy+margin,limits.zw-margin);
-	vec3 color=texture(atlas,coord).rgb;
+	vec2 coord=indexed_reference?UV:clamp(UV,limits.xy+margin,limits.zw-margin);
+	vec4 texel=texture(atlas,coord);
+	if(indexed_reference && texel.a<.5)discard;
+	vec3 color=texel.rgb;
 	float contact=mix(.60,1.,smoothstep(0.,.65,height));
 	if(mode==2)color=vec3(.63,.58,.51);
 	if(mode==3){
