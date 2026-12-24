@@ -6,7 +6,12 @@ const Hero=preload("res://scenes/dev/greyford_v2/jade_actor.gd")
 const Appearance=preload("res://scripts/mechanic_lab_player_skin.gd")
 const Presentation=preload("res://scripts/world_map_presentation.gd")
 const STOPS:=["Hiên nhà","Phòng khách","Bếp và bàn ăn","Phòng ngủ lớn","Phòng làm việc","Phòng hai giường","Khung cửa","Bàn và ghế"]
-const PROFILES:=["A   Gốc","B   Chunky","C   Chunky Plus"]
+const PROFILES:=[
+	{"title":"A   Gốc","frame":0,"furniture":0},
+	{"title":"B   Chunky","frame":1,"furniture":1},
+	{"title":"C   Chunky Plus","frame":2,"furniture":2},
+	{"title":"Khung C · Nội thất B","frame":2,"furniture":1}]
+const DEFAULT_PROFILE:=3
 # Local Blender outputs, with a separate contact/edge map baked for each silhouette.
 const HASHES:=[
 	{},
@@ -51,6 +56,7 @@ var models:={}
 var light_strengths:Array[float]=[]
 var profile:=0
 var studies:={}
+var model_sets:={}
 var mill:Node3D
 var surface:Shader
 
@@ -83,7 +89,7 @@ func prepare(lab)->bool:
 	light(Vector3(-2.62,1.85,4.78),1.13,3.14)
 	light(Vector3(-5.25,.92,.64),.65,2.)
 	studies[0]=[house,models,installs]
-	switch_profile(1)
+	switch_profile(DEFAULT_PROFILE)
 	var sphere:=SphereShape3D.new()
 	sphere.radius=.145
 	probe.shape=sphere
@@ -100,7 +106,7 @@ func load_models(index:int)->Dictionary:
 		var catalog:=Furniture.new()
 		catalog.group=idx
 		var label:=catalog.collection_name()
-		var path:=Furniture.Hearth.path().get_base_dir().get_base_dir().path_join("Orchard/Scale/%s/%s.glb"%[PROFILES[index].left(1),label])
+		var path:=Furniture.Hearth.path().get_base_dir().get_base_dir().path_join("Orchard/Scale/%s/%s.glb"%["ABC"[index],label])
 		if not OS.has_feature("editor") or not FileAccess.file_exists(path) or FileAccess.get_sha256(path)!=HASHES[index][label]:
 			return {}
 		var items:Array=Furniture.SETS[idx].items
@@ -125,15 +131,19 @@ func switch_profile(index:int)->void:
 	if profile==index:return
 	var previous:=house
 	if not studies.has(index):
-		var fresh:=load_models(index)
-		if fresh.is_empty():
-			error="Thiếu dữ liệu "+PROFILES[index]
-			return
+		var preset:Dictionary=PROFILES[index]
+		var furniture:int=preset.furniture
+		if not model_sets.has(furniture):
+			var fresh:=load_models(furniture)
+			if fresh.is_empty():
+				error="Thiếu dữ liệu "+PROFILES[furniture].title
+				return
+			model_sets[furniture]=fresh
 		house=Builder.new()
 		house.lights=previous.lights
-		models=fresh
+		models=model_sets[furniture]
 		installs=[]
-		add_child(house.construct(previous.mat.get_shader_parameter("atlas"),index))
+		add_child(house.construct(previous.mat.get_shader_parameter("atlas"),preset.frame))
 		furnish()
 		studies[index]=[house,models,installs]
 	else:

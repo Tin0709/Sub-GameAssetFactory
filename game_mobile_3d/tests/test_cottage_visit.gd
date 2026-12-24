@@ -42,8 +42,10 @@ func run()->void:
 	for i in 20:await physics_frame
 	if not home.walking:quit(1);return
 	check(home.house.roof.visible and home.jade.visible,"Spawn at path")
-	check(home.profile==1,"Chunky default")
-	for index in [0,1,2]:
+	check(home.profile==3 and home.house.profile==2,"Chunky Plus framing by default")
+	check(is_equal_approx(home.house.mat.get_shader_parameter("grain_size"),1.22),"C grain scale")
+	var default_models:Dictionary=home.models
+	for index in [0,1,2,3]:
 		lab.command("stop0")
 		var pinned:Vector3=home.player.position
 		var key:=InputEventKey.new()
@@ -51,6 +53,9 @@ func run()->void:
 		key.pressed=true
 		lab._unhandled_input(key)
 		check(home.profile==index and home.player.position==pinned,"In-place style switch")
+		check(home.house.profile==mini(index,2),"Frame variant")
+		for id in default_models:
+			check((home.models[id].mesh==default_models[id].mesh)==(index in [1,3]),"Default uses B furniture "+id)
 		check(home.installs.size()==29 and home.models.size()==22,"All pieces")
 		for model in home.models.values():
 			check(model.material_override.get_shader_parameter("has_joinery")==true,"Detail bake")
@@ -90,6 +95,7 @@ func run()->void:
 	lab.show_set(lab.furniture.HEARTH)
 	lab.isolate(4)
 	lab.command("home")
+	check(lab.home.profile==3,"Return to approved preset on entry")
 	lab.command("stop4")
 	for i in 8:await physics_frame
 	check(lab.home.walking and lab.home.stop==4,"Spawn straight into study")

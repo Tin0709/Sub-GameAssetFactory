@@ -382,7 +382,7 @@ func leave_home()->void:
 func visit_command(action:String)->void:
 	match action:
 		"back":leave_home()
-		"scale0","scale1","scale2":home.switch_profile(action.right(1).to_int())
+		"scale0","scale1","scale2","scale3":home.switch_profile(action.right(1).to_int())
 		"walk":
 			if home.walking:home.overview(false)
 			else:home.spawn()
@@ -476,7 +476,7 @@ func _unhandled_input(event:InputEvent)->void:
 				KEY_L:command("light")
 				KEY_K:command("lamps")
 				KEY_T:command("finish")
-				KEY_F1,KEY_F2,KEY_F3:command("scale"+str(event.keycode-KEY_F1))
+				KEY_F1,KEY_F2,KEY_F3,KEY_F4:command("scale"+str(event.keycode-KEY_F1))
 				KEY_1,KEY_2,KEY_3,KEY_4,KEY_5,KEY_6,KEY_7,KEY_8:command("stop"+str(event.keycode-KEY_1))
 		elif event is InputEventMouseMotion:
 			if event.button_mask&MOUSE_BUTTON_MASK_RIGHT:home.rotate_by(event.relative)
