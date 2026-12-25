@@ -12,7 +12,7 @@ void vertex(){
 	vec3 base=INSTANCE_CUSTOM.xyz;
 	float height=INSTANCE_CUSTOM.w;
 	float h=clamp((VERTEX.y-base.y)/max(1.,height),0.,1.);
-	float drop=max(0.,base.y+.29-rim_height)*cutaway;
+	float drop=IN_SHADOW_PASS ? 0. : max(0.,base.y+.29-rim_height)*cutaway;
 	base.y-=drop;
 	VERTEX.y-=drop;
 	float gust=sin(base.x*.39+base.z*1.71);
@@ -31,7 +31,8 @@ void vertex(){
 void fragment(){
 	vec4 t=texture(atlas,UV);
 	if(t.a<.345)discard;
-	if(block>0.){
+	// Revealing the player must not punch holes in the canopy's shadow.
+	if(!IN_SHADOW_PASS && block>0.){
 		float screen=fract(52.982*fract(dot(floor(FRAGCOORD.xy),vec2(.06711056,.00583715))));
 		if(screen<block)discard;
 	}

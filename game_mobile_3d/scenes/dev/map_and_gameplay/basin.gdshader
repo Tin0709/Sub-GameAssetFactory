@@ -20,7 +20,7 @@ float grain(vec2 q) {
 void vertex(){
 	p=VERTEX/grid.w;
 	face=NORMAL;
-	VERTEX.y-=max(0.,VERTEX.y-rim_height)*cutaway;
+	if(!IN_SHADOW_PASS) VERTEX.y-=max(0.,VERTEX.y-rim_height)*cutaway;
 }
 
 void fragment(){

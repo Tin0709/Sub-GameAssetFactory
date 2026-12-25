@@ -6,6 +6,7 @@ const WAVE_SIZE := 8
 const MAX_ALIVE := 24
 const DEFAULT_SIZE := 14.5
 const ARM := CAMERA_OFFSET
+const CANOPY_BACKOFF := 23.0
 const QUICK_WEAPONS := {
 	KEY_1:Weapon.FLINT, KEY_2:Weapon.COPPER, KEY_3:Weapon.BIRCH, KEY_4:Weapon.MOSS, KEY_5:Weapon.SLATE,
 	KEY_6:Weapon.SABRE, KEY_7:Weapon.SWORD, KEY_8:Weapon.CURVED_GREATSWORD,
@@ -91,7 +92,6 @@ func _ready() -> void:
 	$Ground/Mesh.mesh = impact_floor
 	floor_box.size = Vector3(extent, 1., extent)
 	$Ground/Collision.shape = floor_box
-	camera.far = 500.
 	var root:=preload("res://scenes/dev/wilderness/windmill.gd").private_source().root
 	add_child(land)
 	land.build(root)
@@ -161,12 +161,19 @@ func _set_minutes(minutes:int)->void:
 	_sync_camera_light()
 
 func _sync_camera_light()->void:
-	sun.directional_shadow_max_distance=380. if overview else 76.
 	if overview:
+		camera.near=0.05
+		camera.far=500.
+		sun.directional_shadow_max_distance=380.
 		var aerial:=env.duplicate() as Environment
 		aerial.fog_enabled=false
 		camera.environment=aerial
 	else:
+		# Translate WorldMap's orthographic depth range with the camera. The
+		# overview's 500 m frustum spreads the shadow texels over the entire valley.
+		camera.near=-8.0+CANOPY_BACKOFF
+		camera.far=72.0+CANOPY_BACKOFF
+		sun.directional_shadow_max_distance=29.0+CANOPY_BACKOFF
 		camera.environment=null
 
 
@@ -369,11 +376,13 @@ func _encounter(dt:float)->void:
 	var busy:=pending>0 or _crowd_spawns_left>0
 	wave_button.disabled=busy or alive>=MAX_ALIVE or player_health<=0
 	$HUD/SpawnCrowd.disabled=wave_button.disabled
+	$HUD/CrowdSpawnCount.disabled=busy or player_health<=0
+	$HUD/CrowdComposition.disabled=busy or player_health<=0
 	$HUD/SpawnZombie.disabled=wave_button.disabled
 	$HUD/SpawnBabyZombie.disabled=wave_button.disabled
 	$HUD/SpawnMossy.disabled=wave_button.disabled
 	wave_button.text="Z   +8   ·   %d zombie" % alive if alive<=MAX_ALIVE-WAVE_SIZE else "Z   +%d   ·   %d zombie" % [MAX_ALIVE-alive,alive]
-	# Only Z or the HUD button queues a wave. Traversal and target practice stay quiet.
+	# Only manual requests queue a wave.
 	if player_health<=0 or pending==0:return
 	spawn_delay-=dt
 	if spawn_delay>0.:return
@@ -444,7 +453,8 @@ func _frame_player(p:Vector3,delta:float)->void:
 	if overview:return
 	# Keep the lab's support tracking and close-zoom headroom. Move the
 	# orthographic camera back along its view ray to clear the forest canopy.
-	var arm:=ARM.rotated(Vector3.UP,yaw)*1.92
+	var arm:=ARM.rotated(Vector3.UP,yaw).limit_length(ARM.length())
+	arm+=arm.normalized()*CANOPY_BACKOFF
 	camera.size=zoom
 	camera.basis=Basis.looking_at(-arm)
 	super._frame_player(p,delta)
