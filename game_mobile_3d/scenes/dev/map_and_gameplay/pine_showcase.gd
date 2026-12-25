@@ -65,6 +65,7 @@ func _build_ui()->void:
 	level.add_child(details)
 	details.setup(level)
 	super._build_ui()
+	_spruce_toggle=_switches.ForestSpruce
 	_fps_label.hide()
 	_hint.hide()
 	_settings._widgets["keys-help"].text="WASD di chuyển · Shift đi chậm · Space nhảy · F vũ khí · P đến thị trấn\nG cây và cỏ · Ctrl+G cây thông · T thanh giờ · Shift+T tự chuyển giờ · F6 thời tiết\nB toàn cảnh · Tab sơ đồ · H ẩn HUD · Esc đóng · B trong Cài đặt để so sánh."

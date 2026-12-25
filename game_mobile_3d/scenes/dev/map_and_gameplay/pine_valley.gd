@@ -168,6 +168,7 @@ func _missing(item:String) -> void:
 
 func _set_minutes(minutes:int)->void:
 	idle=0.
+	if live_graphics:showcase.cycle_enabled=false
 	showcase.set_hour((minutes%1440)/60.)
 	_update_time_label()
 	if not live_graphics:daylight.apply(self,minutes)
@@ -197,6 +198,27 @@ func _graphics_changed()->void:
 	if loaded:
 		player.release_inputs()
 		_sync_hud()
+
+func _follow_graphics_time()->void:
+	if env!=$WorldEnvironment.environment:
+		env=$WorldEnvironment.environment
+		_sync_camera_light()
+	var t:=roundi(showcase.hour*60.)%1440
+	if t!=roundi(clock.slider.value)%1440:
+		clock.slider.set_value_no_signal(t)
+		for i in clock.buttons.size():clock.buttons[i].set_pressed_no_signal(t==clock.PRESETS[i])
+		clock.queue_redraw()
+		_update_time_label()
+
+func _select_skin(id:int)->void:
+	if live_graphics:showcase.toolbar_skin(id)
+	super._select_skin(id)
+
+func _set_combat_audio(enabled:bool)->void:
+	super._set_combat_audio(enabled)
+	if live_graphics and showcase.panel:
+		showcase.audio_enabled=enabled
+		showcase._settings._widgets["enable-test-audio-default-off"].set_pressed_no_signal(enabled)
 
 func _sync_hud()->void:
 	var show_ui:=hud_visible and not plan.visible and not armory.visible
@@ -534,6 +556,22 @@ func _process(dt:float)->void:
 func _map_shortcut(e:InputEventKey)->void:
 	if not loaded:return
 	var code:=e.physical_keycode if e.physical_keycode!=0 else e.keycode
+	if live_graphics and showcase.panel.is_visible_in_tree():
+		if code==KEY_ESCAPE:showcase._settings.handle_escape()
+		elif get_viewport().gui_get_focus_owner() is LineEdit:return
+		elif code==KEY_B:showcase._compare_from_settings()
+		else:return
+		get_viewport().set_input_as_handled()
+		return
+	if live_graphics and not plan.visible and not overview and not armory.visible:
+		var action:CheckButton
+		if code==KEY_G and e.ctrl_pressed:action=showcase._spruce_toggle
+		elif code==KEY_T and e.shift_pressed:action=showcase._cycle_button
+		elif code==KEY_F6:action=showcase._weather_button
+		if action!=null:
+			action.button_pressed=not action.button_pressed
+			get_viewport().set_input_as_handled()
+			return
 	if QUICK_WEAPONS.has(code) and not plan.visible and not overview:
 		_choose_weapon(QUICK_WEAPONS[code])
 		get_viewport().set_input_as_handled()
@@ -585,6 +623,7 @@ func _map_shortcut(e:InputEventKey)->void:
 
 func _unhandled_input(event:InputEvent)->void:
 	if not loaded or plan.visible or overview or armory.visible:return
+	if live_graphics and showcase.panel.visible:return
 	if event is InputEventMouseMotion and event.button_mask&MOUSE_BUTTON_MASK_MIDDLE:
 		yaw-=event.relative.x*.005
 		player.get_node("CombatAudioListener").global_basis=camera.global_basis
