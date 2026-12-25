@@ -606,7 +606,13 @@ func _move_actor(delta: float, intent: Vector2, allow_step: bool) -> bool:
 		var probe := PhysicsRayQueryParameters3D.create(global_position + Vector3.UP * 0.03,
 			global_position - Vector3.UP * downhill_step_height, collision_mask & 1, [get_rid()])
 		var hit := get_world_3d().direct_space_state.intersect_ray(probe)
-		return not hit.is_empty() and hit.normal.y >= cos(floor_max_angle)
+		if not hit.is_empty() and hit.normal.y >= cos(floor_max_angle):
+			# Follow the lower tread within a stride, even on consecutive
+			# steps at running speed. The next sweep still resolves contact.
+			var drop: float = global_position.y - hit.position.y
+			var follow_time := clampf(0.58 / maxf(current_speed, 0.1), 0.08, 0.15)
+			velocity.y = minf(velocity.y, -drop / follow_time)
+			return true
 	return false
 
 func _needs_crowd_descent(delta: float, intent: Vector2) -> bool:
