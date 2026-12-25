@@ -98,7 +98,9 @@ func build(root_path:String) -> void:
 # a single ground receiver even across chunk seams.
 func _chunk(cx:int, cz:int) -> void:
 	super._chunk(cx,cz)
-	var body := get_child(-1).get_child(0) as StaticBody3D
+	var tile := get_child(-1) as MeshInstance3D
+	var body := tile.get_child(0) as StaticBody3D
+	tile.layers |= preload("res://scripts/mechanic_lab_impact_marks.gd").TERRAIN_LAYER
 	var faces := PackedVector3Array()
 	for i in range(0,indices.size(),3):
 		var a := verts[indices[i]]
@@ -113,3 +115,9 @@ func _chunk(cx:int, cz:int) -> void:
 	else:
 		var hull := body.get_child(0).shape as ConcavePolygonShape3D
 		hull.set_faces(faces)
+		# Match the lab's receiver paths for raised ground slams and decals.
+		body.get_child(0).name = "Collision"
+		body.reparent(self)
+		tile.reparent(body)
+		tile.name = "Mesh"
+		tile.layers |= 1 << preload("res://scripts/mechanic_lab_arena_fixtures.gd").FIRST_CAP_DECAL_BIT

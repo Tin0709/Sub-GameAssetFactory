@@ -8,7 +8,7 @@ const INK := Color("112128")
 const PAPER := Color("f4f5e8")
 var box := Panel.new()
 var items:Dictionary = {}
-var equipped := Label.new()
+var equipped:Label
 
 func _style(fill:Color, border:Color) -> StyleBoxFlat:
 	var style := StyleBoxFlat.new()

@@ -49,6 +49,9 @@ func _ready() -> void:
 	$Ground/Mesh.hide()
 	var floor_box := BoxShape3D.new()
 	var extent:float = land.HALF * land.B * 2.
+	var impact_floor := BoxMesh.new()
+	impact_floor.size = Vector3(extent, 1., extent)
+	$Ground/Mesh.mesh = impact_floor
 	floor_box.size = Vector3(extent, 1., extent)
 	$Ground/Collision.shape = floor_box
 	camera.far = 500.
