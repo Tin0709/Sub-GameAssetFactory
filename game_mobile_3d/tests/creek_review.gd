@@ -1,0 +1,112 @@
+extends "res://tests/review_alder.gd"
+## Repeatable CP02.5 path, native viewport only, GUI disabled.
+var m
+var vp:RID
+func setup():
+	var args:=OS.get_cmdline_user_args()
+	out=args[0]
+	mode=args[1]
+	DirAccess.make_dir_recursive_absolute(out)
+	lab=load("res://scenes/dev/architecture/ArchitectureLab.tscn").instantiate()
+	root.add_child(lab)
+	current_scene=lab
+	lab.set_process(false)
+	OS.low_processor_usage_mode=false
+	Engine.max_fps=60
+	await process_frame
+	lab.command("street")
+	s=lab.street
+	m=s.plan.market
+	lab.get_node("Interface").hide()
+	vp=root.get_viewport_rid()
+	RenderingServer.viewport_set_measure_render_time(vp,true)
+
+func counts(label):
+	var materials:={}
+	var shadows:=0
+	var instances:=0
+	for mesh in m.find_children("*","GeometryInstance3D",true,false):
+		if not mesh.is_visible_in_tree():continue
+		instances+=1
+		if mesh.material_override:materials[mesh.material_override.get_instance_id()]=1
+		if mesh.cast_shadow!=0:shadows+=1
+	print("COST ",label," ",[instances,materials.size(),shadows,Performance.get_monitor(Performance.MEMORY_STATIC),RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_VIDEO_MEM_USED)])
+
+func start():
+	s.set_lens(3)
+	s.orbit=deg_to_rad(31.)
+	s.pitch=.66
+	s.frame_view()
+
+func measure(label:String,walk:=false,n:=120):
+	for i in 24:await RenderingServer.frame_post_draw
+	if walk:Input.action_press("move_forward")
+	var data:=[[],[],[],[],[]]
+	var tick=Time.get_ticks_usec()
+	for i in n:
+		await RenderingServer.frame_post_draw
+		data[0].append(RenderingServer.viewport_get_measured_render_time_gpu(vp))
+		data[1].append(RenderingServer.viewport_get_measured_render_time_cpu(vp))
+		data[2].append(root.get_render_info(Viewport.RENDER_INFO_TYPE_VISIBLE,Viewport.RENDER_INFO_DRAW_CALLS_IN_FRAME))
+		data[3].append(root.get_render_info(Viewport.RENDER_INFO_TYPE_VISIBLE,Viewport.RENDER_INFO_PRIMITIVES_IN_FRAME))
+		data[4].append((Time.get_ticks_usec()-tick)*.001)
+		tick=Time.get_ticks_usec()
+	if walk:
+		Input.action_release("move_forward")
+		print("END ",m.to_local(s.player.position))
+	var summary:=[]
+	for series in data:
+		series.sort()
+		summary.append([snappedf(series[n/2],.001),snappedf(series[ceili(.95*n)-1],.001)])
+	print("STATS ",label," ",summary)
+	counts(label)
+
+func audit():
+	var f:=FileAccess.open(out.path_join("parts.csv"),FileAccess.WRITE)
+	for node in m.find_children("*","MultiMeshInstance3D",true,false):
+		var mm:MultiMesh=node.multimesh
+		for i in mm.instance_count:
+			var t:Transform3D=mm.get_instance_transform(i)
+			var size:Vector3=(t.basis*Vector3.ONE).abs()
+			if t.basis.orthonormalized().x.abs()[t.basis.x.abs().max_axis_index()]<.999:continue
+			var prop:=mm.get_instance_custom_data(i)
+			f.store_csv_line(PackedStringArray([node.get_parent().name,str(t.origin.x),str(t.origin.y),str(t.origin.z),str(size.x),str(size.y),str(size.z),str(prop.r),str(prop.g)]))
+	f.close()
+
+func route():
+	start()
+	for i in 12:await physics_frame
+	Input.action_press("move_forward")
+	for i in 160:
+		await physics_frame
+		if i in [0,12,20,25,30,39,55,75,107,151]:
+			await RenderingServer.frame_post_draw
+			var pic:=root.get_texture().get_image()
+			pic.convert(Image.FORMAT_RGB8)
+			pic.resize(576,324,Image.INTERPOLATE_LANCZOS)
+			images.append(pic)
+	Input.action_release("move_forward")
+	board("motion")
+
+func run():
+	await setup()
+	audit()
+	if mode in ["before","perf"]:
+		await measure("facade")
+		start()
+		await measure("walk",true,246)
+		s.set_lens(3)
+		s.command("stop")
+		s.command("stop")
+		await measure("inside")
+		lab.lighting.set_phase(3)
+		s.set_lens(2)
+		await measure("night")
+		lab.lighting.set_minutes(810)
+		s.lighting()
+	await more()
+	lab.command("back")
+	print("CP025 ",not fail)
+	quit(int(fail))
+func more():
+	await route()
