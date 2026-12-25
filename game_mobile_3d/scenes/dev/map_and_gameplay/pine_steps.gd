@@ -50,8 +50,18 @@ func before_move(body: CharacterBody3D, intent: Vector3, delta: float, enabled: 
 
 func _probe(body: CharacterBody3D, direction: Vector3, delta: float, minimum: float, maximum: float) -> float:
 	var rise := super._probe(body, direction, delta, minimum, maximum)
+	# An axis-aligned ray exactly on a triangle seam can miss the front
+	# or its top. Retry just inside either side, with all clearance sweeps.
 	if rise <= 0.0:
-		return 0.0
+		var grid := body.global_position / preload("basin.gd").B
+		var edge := (grid - grid.round()).abs()
+		if body.is_on_wall() or minf(edge.x, edge.z) < 0.015:
+			for angle: float in [-0.025, 0.025]:
+				rise = super._probe(body, direction.rotated(Vector3.UP, angle), delta, minimum, maximum)
+				if rise > 0.0:
+					break
+		if rise <= 0.0:
+			return 0.0
 	# A low curb needs less lead than a full block, especially at a glancing angle.
 	var inward := maxf(0.0, -body.velocity.dot(_front_normal))
 	var lead := inward * (delta + lerpf(0.045, 0.105, smoothstep(0.18, 0.9, rise)))
