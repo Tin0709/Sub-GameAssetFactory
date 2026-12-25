@@ -800,7 +800,9 @@ func setup(world:Node3D)->void:
 			and _lighting_scale(&"forest_replay_bounce") > 0. and _lighting_scale(&"forest_replay_surface_bounce") > 0.
 		forest_replay.prepare(level, prepare_surface)
 	phase_finish.prepare_lantern_shader()
-	level.get_node("HUD/Help").hide();level.get_node("HUD/Status").hide()
+	for id in ["Help","Status"]:
+		var helper := _settings_hud().get_node_or_null(id) as Control
+		if helper != null: helper.hide()
 	DisplayServer.window_set_title("GameAssetFactory · Overworld Showcase · A&S / MD2 Sabre · L HUD")
 	print("WORLD_MAP_SHOWCASE_READY ",JSON.stringify({"primary_ready":unavailable_reason.is_empty(),"private_external":true,"hour":hour,"experimental_terrain_sky":false}))
 
@@ -6051,6 +6053,9 @@ static func _mix_readout(effect: StringName, value: float) -> String:
 		return "Bật" if value == 1. else "Tắt"
 	return "%d%%" % roundi(value * 100.)
 
+func _preset_path(slot: int) -> String:
+	return LIGHTING_MIX_PATH if slot == 1 else "user://world_map_lighting_mix_%d.cfg" % slot
+
 func _build_lighting_presets(box: VBoxContainer, include_scene_presets: bool) -> void:
 	var header := HBoxContainer.new()
 	box.add_child(header)
@@ -6068,7 +6073,7 @@ func _build_lighting_presets(box: VBoxContainer, include_scene_presets: bool) ->
 	header.add_child(preset)
 	var preset_path := func() -> String:
 		var slot := preset.get_selected_id()
-		return LIGHTING_MIX_PATH if slot == 1 else "user://world_map_lighting_mix_%d.cfg" % slot
+		return _preset_path(slot)
 	var actions := HBoxContainer.new()
 	box.add_child(actions)
 	var save := Button.new()

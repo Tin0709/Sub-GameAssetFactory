@@ -1,4 +1,4 @@
-extends "res://scripts/mechanic_lab.gd"
+extends "pine_render.gd"
 ## The arena scene owns the actor, weapons, hit resolution, FX and audio.
 ## This level supplies its own terrain, camera, clock and encounter controls.
 const ACTIVE_FPS := 120
@@ -110,6 +110,9 @@ func _ready() -> void:
 	$Zombies.basin = land
 	$Zombies.trunks = forest.planted
 	tuning_preset_directory="user://pine_valley_presets"
+	add_child(cover)
+	cover.land = land
+	var grass_ready := trees_ready and cover.grow(player)
 	super._ready()
 	town.assemble(self)
 	if town.ready:
@@ -125,9 +128,7 @@ func _ready() -> void:
 	$CombatHUD/ViewMode.hide()
 	$MapHUD.shortcut.connect(_map_shortcut)
 	_hud()
-	add_child(cover)
-	cover.land = land
-	if not trees_ready or _combat_audio == null or not cover.grow(player):
+	if not grass_ready or _combat_audio == null:
 		_missing("địa hình, nhân vật hoặc bộ combat")
 		return
 	_select_skin(PlayerSkin.JADE)
@@ -143,9 +144,9 @@ func _ready() -> void:
 	# Silence the settings menu's test hit before the first draw.
 	_combat_audio.reset()
 	env = $WorldEnvironment.environment
-	showcase.set_lab_sky_profile(cover.Forest)
-	if not daylight.load_local():
-		push_warning("Dùng ánh sáng lab mặc định. Chạy sample_day.gd để cập nhật thông số WorldMap.")
+	if not live_graphics:
+		showcase.set_lab_sky_profile(cover.Forest)
+		daylight.load_local()
 	clock.changed.connect(_set_minutes)
 	clock.select(1)
 	loaded = true
@@ -169,9 +170,10 @@ func _set_minutes(minutes:int)->void:
 	idle=0.
 	showcase.set_hour((minutes%1440)/60.)
 	_update_time_label()
-	daylight.apply(self,minutes)
+	if not live_graphics:daylight.apply(self,minutes)
 	$DirectionalAmbient.refresh()
-	cover.sync_flowers(showcase)
+	if live_graphics:cover.grass_light.sync()
+	else:cover.sync_flowers(showcase)
 	_sync_camera_light()
 
 func _sync_camera_light()->void:

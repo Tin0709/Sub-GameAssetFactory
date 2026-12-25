@@ -1,0 +1,90 @@
+extends "res://scripts/mechanic_lab.gd"
+## Bind the WorldMap lighting services to the live lab viewport and combat actor.
+## No second map, camera, simulation or reference geometry is rendered.
+var graphics_hud:=CanvasLayer.new()
+var live_graphics:=false
+var ambient:Node
+var geometry
+var terrain_sky:Node
+var terrain_light:Node
+var actor_fill:Node
+var player_light:Node
+var far_shadow_review:Node
+var canopy_player_cue:Node
+var heavy_landing_audio:Node
+var runtime:Dictionary
+var columns:Dictionary={}
+var solid_intervals:Dictionary={}
+var map_ready:=false
+var vegetation_visible:=true
+var _graphics_properties:Dictionary={}
+
+func _get(key:StringName)->Variant:
+	return _graphics_properties.get(key)
+
+func _uses_portable_biome()->bool:return false
+func is_device_review()->bool:return false
+func validated_stone_shelf_corners()->Texture2D:return null
+
+func _load_graphics_profile()->void:
+	var defaults:=preload("res://scripts/world_map.gd").new()
+	var source:=preload("res://scenes/WorldMap.tscn").instantiate()
+	# Keep empty defaults for baked grids, SHA-locked terrain and authored positions.
+	for prop in defaults.get_property_list():
+		if prop.usage & PROPERTY_USAGE_SCRIPT_VARIABLE and prop.usage & PROPERTY_USAGE_STORAGE:
+			_graphics_properties[prop.name]=defaults.get(prop.name)
+	for id in [&"biome_graphics",&"scene_lighting_mix",&"additional_lighting_mixes",&"local_mist_region",&"alternate_mist_region",&"night_mist_region",&"additional_mist_region",&"regional_sky_region",&"local_diffuse_region",&"additional_local_diffuse_region"]:
+		_graphics_properties[id]=source.get(id)
+	_graphics_properties[&"map_layout_path"]="res://scenes/dev/map_and_gameplay/layout.gd"
+	defaults.free()
+	source.free()
+
+func _setup_world_look()->void:
+	if not PlayerFactory.uses_private_player() or not get("cover")._field:
+		super._setup_world_look()
+		return
+	live_graphics=true
+	_load_graphics_profile()
+	_previous_msaa=get_viewport().msaa_3d
+	get_viewport().msaa_3d=Viewport.MSAA_2X
+	graphics_hud.name="GraphicsHUD"
+	graphics_hud.layer=8
+	add_child(graphics_hud)
+	geometry=preload("res://scripts/world_map_geometry.gd").new()
+	add_child(geometry)
+	runtime={"source_bounds":{"min":[-130,0,-130],"max":[302,30,130]},"cells":[],"palette":[],"offset":[0,0,0]}
+	$Ground/Mesh.material_override=ShaderMaterial.new()
+	$Ground/Mesh.material_override.shader=WorldLook.PRESET.ground_shader
+	showcase=preload("pine_showcase.gd").new()
+	showcase.name="WorldTime"
+	showcase.private_primary=true
+	add_child(showcase)
+	look=WorldLook.new()
+	look.name="WorldLook"
+	add_child(look)
+	look.setup(self)
+	if look.atmosphere_review_available():look.toggle_day_composition()
+	if look.day_palette_available():look.toggle_day_finish()
+	ambient=WorldAmbient.new()
+	ambient.name="DirectionalAmbient"
+	add_child(ambient)
+	ambient.setup(self)
+	terrain_sky=preload("res://scripts/world_map_terrain_sky.gd").new()
+	add_child(terrain_sky)
+	terrain_sky.level=self
+	terrain_light=preload("res://scripts/world_map_terrain_transport.gd").new()
+	add_child(terrain_light)
+	terrain_light.level=self
+	map_ready=true
+	showcase.setup(self)
+	_update_time_label()
+
+func refresh_terrain_cutaway(_focus:Vector3,_delta:=0.,_jumping:=false)->void:
+	if map_ready:geometry.reset_cutaway_materials()
+
+func set_grove_visible(value:bool,_point:Vector3)->bool:
+	vegetation_visible=value
+	return true
+
+func sync_canopy_player_cue()->void:
+	if canopy_player_cue:canopy_player_cue.sync(self,showcase._lighting_scale(&"canopy_player_cue"))
