@@ -3,6 +3,7 @@ render_mode world_vertex_coords,cull_disabled,specular_disabled;
 uniform sampler2D atlas : source_color, filter_nearest_mipmap, repeat_disable;
 uniform vec3 focus;
 uniform float cutaway;
+uniform float rim_height;
 uniform vec3 view_ray;
 varying float lightness;
 varying float block;
@@ -11,7 +12,7 @@ void vertex(){
 	vec3 base=INSTANCE_CUSTOM.xyz;
 	float height=INSTANCE_CUSTOM.w;
 	float h=clamp((VERTEX.y-base.y)/max(1.,height),0.,1.);
-	float drop=max(0.,base.y+.29-1.12)*cutaway;
+	float drop=max(0.,base.y+.29-rim_height)*cutaway;
 	base.y-=drop;
 	VERTEX.y-=drop;
 	float gust=sin(base.x*.39+base.z*1.71);

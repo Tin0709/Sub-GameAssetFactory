@@ -4,6 +4,8 @@ const Layout = preload("layout.gd")
 const HALF := 144
 const N := HALF*2
 const CLIFF := 6.0
+const HALF_BLOCK := B * 0.5
+const RIM_HEIGHT := 3.0 * HALF_BLOCK
 var distances := PackedFloat32Array()
 var turf_verified := false
 
@@ -52,8 +54,8 @@ func _survey() -> void:
 			var b := patches.get_noise_2d(p.x,p.y)
 			var h := 0.
 			if d>0.:
-				# A continuous unjumpable rock seam behind the gentle lower steps.
-				h=roundf(d*.2/(.25*B))*.25*B
+				# Three half-block terraces with roughly two blocks of tread each.
+				h=minf(RIM_HEIGHT, floorf((d+B)/(2.*B))*HALF_BLOCK)
 				if d>=CLIFF:
 					var rise := smoothstep(CLIFF,Layout.RIDGE,d)
 					h=4.15+rise*(14.+a*7.+b*2.)
@@ -61,7 +63,9 @@ func _survey() -> void:
 					h=roundf(h/B)*B
 				if d>39.:h=-15.
 			var k := offset(x,z)
-			field[k]=clampi(80+roundi(h*4./B),0,255)
+			# Shared mesher and shaders store four units per block. Only write
+			# even values, including the far side of the mountains below zero.
+			field[k]=80+2*clampi(roundi(h/HALF_BLOCK),-40,87)
 			field[k+2]=clampi(roundi(136.+a*95.+b*46.-minf(d*12.,98.)),0,255)
 			field[k+3]=clampi(roundi(140.+a*55.+b*52.),0,255)
 	var routes:=Layout.trails()
@@ -82,6 +86,7 @@ func build(root_path:String) -> void:
 	_survey()
 	var path := root_path.path_join(Terrain.ROOT).path_join(Terrain.ATLAS_PATH)
 	surface.shader=preload("basin.gdshader")
+	surface.set_shader_parameter("rim_height",RIM_HEIGHT)
 	if OS.has_feature("editor") and FileAccess.file_exists(path) and FileAccess.get_sha256(path)==Terrain.ATLAS_SHA:
 		var tile := Image.load_from_file(path).get_region(Rect2i(832,656,16,16))
 		tile.generate_mipmaps()
@@ -108,15 +113,7 @@ func _chunk(cx:int, cz:int) -> void:
 		var c := verts[indices[i+2]]
 		var top := maxf(a.y,maxf(b.y,c.y))
 		if top > 0.0:
-			# Give the capsule continuous support on quarter-block treads.
-			# Only the collision face slopes. Keep the visible blocks and
-			# the high cliff barrier vertical, with no custom player physics.
-			var bottom := minf(a.y,minf(b.y,c.y))
-			if is_equal_approx(top-bottom,B*.25):
-				var toe := normals[indices[i]] * (B*.4)
-				if a.y==bottom:a+=toe
-				if b.y==bottom:b+=toe
-				if c.y==bottom:c+=toe
+			# PineSteps handles vertical risers. Collision matches the rendered faces.
 			faces.append(a)
 			faces.append(b)
 			faces.append(c)

@@ -389,7 +389,7 @@ func _frame_player(p:Vector3,delta:float)->void:
 		var probe:=at+axis*i
 		var h:=land.height(probe.x/land.B,probe.y/land.B)
 		if h>2.:
-			conceal=maxf(conceal,1.-clampf((ground.y+.75*i-2.5-1.12)/(h-1.12),.105,1.))
+			conceal=maxf(conceal,1.-clampf((ground.y+.75*i-2.5-land.RIM_HEIGHT)/(h-land.RIM_HEIGHT),.105,1.))
 	cutaway=lerpf(cutaway,conceal,1.-exp(-10.*delta))
 	_ridge_cutaway(cutaway)
 	forest.canopy.set_shader_parameter("focus",p+Vector3.UP)

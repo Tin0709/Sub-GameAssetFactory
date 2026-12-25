@@ -6,6 +6,7 @@ uniform sampler2D turf : source_color, filter_nearest_mipmap, repeat_enable;
 uniform vec4 grid;
 uniform vec3 walker;
 uniform float cutaway;
+uniform float rim_height;
 varying vec3 p;
 varying vec3 face;
 
@@ -18,7 +19,7 @@ float grain(vec2 q) {
 void vertex(){
 	p=VERTEX/grid.w;
 	face=NORMAL;
-	VERTEX.y-=max(0.,VERTEX.y-1.12)*cutaway;
+	VERTEX.y-=max(0.,VERTEX.y-rim_height)*cutaway;
 }
 
 void fragment(){

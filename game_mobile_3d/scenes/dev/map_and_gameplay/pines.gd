@@ -14,6 +14,7 @@ func populate(land:Basin, root:String) -> bool:
 	# Only use the verified source meshes, preserving the embedded mesh transforms.
 	var atlas: Texture2D=canopy.get_shader_parameter("atlas")
 	canopy.shader=preload("pine.gdshader")
+	canopy.set_shader_parameter("rim_height",Basin.RIM_HEIGHT)
 	canopy.set_shader_parameter("atlas",atlas)
 	var rng:=RandomNumberGenerator.new()
 	rng.seed=25477
