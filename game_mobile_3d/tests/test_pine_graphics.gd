@@ -147,6 +147,14 @@ func run()->void:
 			tree.button_pressed=true
 			for j in 2:await process_frame
 			check(frame_state(app).canopy.x>0.,"restore canopy shading")
+			var location:Vector3=app.player.position
+			Input.action_press("move_forward")
+			for j in 18:
+				await process_frame
+				var published:Vector3=sc.details._old.gaf_spruce_sky_camera
+				check(published.distance_to(app.camera.global_position)<.01,"canopy camera while walking")
+			Input.action_release("move_forward")
+			check(app.player.position.distance_to(location)>.1,"camera movement exercised")
 			check(app.forest.visible,"restore trees")
 			for idx in [0,1,2,3,2]:
 				sc._skin_picker.select(idx)
