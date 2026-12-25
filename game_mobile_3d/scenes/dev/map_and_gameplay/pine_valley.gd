@@ -21,13 +21,14 @@ var camera_floor := 0.
 var cutaway := 0.
 var previous_fps := Engine.max_fps
 var idle := 0.
+var hud_visible := true
 var panel := PanelContainer.new()
 var label := Label.new()
 @onready var camera:Camera3D = $Camera
 @onready var plan:Control = $HUD/Plan
 
 func _ready() -> void:
-	DisplayServer.window_set_title("Map and Gameplay   /   01   Rừng thông")
+	get_window().title="Map and Gameplay   /   01   Rừng thông"
 	Engine.max_fps=60
 	plan.process_mode=Node.PROCESS_MODE_DISABLED
 	_hud()
@@ -43,9 +44,9 @@ func _ready() -> void:
 		return
 	player=Hero.new()
 	player.name="Jade"
+	$Actors.add_child(player)
 	player.run_speed=4.8
 	player.walk_speed=1.55
-	$Actors.add_child(player)
 	player.set_process_input(false)
 	player.set_process_unhandled_input(false)
 	player.collision_mask=1
@@ -132,7 +133,14 @@ func _hud()->void:
 	label.add_theme_color_override("font_color",Color("edf4dc"))
 	label.add_theme_font_size_override("font_size",15)
 	label.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	get_viewport().size_changed.connect(_fit_hud)
+	_fit_hud()
 	label.text="RỪNG THÔNG    /    Đang chuẩn bị địa hình…"
+
+func _fit_hud()->void:
+	var size:=get_viewport().get_visible_rect().size
+	panel.scale=Vector2.ONE*minf(1.,(size.x-40.)/872.)
+	if overview:camera.size=maxf(188.,230./size.aspect())
 
 func _reset()->void:
 	zoom=DEFAULT_SIZE
@@ -147,12 +155,12 @@ func _reset()->void:
 func _view(wide:bool)->void:
 	overview=wide
 	env.fog_enabled=not wide
-	sun.directional_shadow_max_distance=380. if wide else 88.
+	sun.directional_shadow_max_distance=380. if wide else 76.
 	cover.visible=not wide
 	if wide:
 		camera.position=Vector3(0,240,108)
 		camera.look_at(Vector3(0,4,0))
-		camera.size=maxf(188.,230./get_viewport().get_visible_rect().size.aspect())
+		_fit_hud()
 		forest.canopy.set_shader_parameter("view_ray",Vector3.ZERO)
 		_ridge_cutaway(0.)
 		label.text="01   RỪNG THÔNG     /     Toàn cảnh     ·     B  Trở về     ·     Tab  Sơ đồ     ·     H  Ẩn"
@@ -177,7 +185,7 @@ func _follow(p:Vector3)->void:
 		var probe:=at+axis*i
 		var h:=land.height(probe.x/land.B,probe.y/land.B)
 		if h>2.:
-			conceal=maxf(conceal,1.-clampf((camera_floor+.75*i-2.5-1.12)/(h-1.12),.16,1.))
+			conceal=maxf(conceal,1.-clampf((camera_floor+.75*i-2.5-1.12)/(h-1.12),.105,1.))
 	cutaway=lerpf(cutaway,conceal,1.-exp(-10.*get_process_delta_time()))
 	_ridge_cutaway(cutaway)
 	camera.position=ground+arm
@@ -205,7 +213,7 @@ func _input(e:InputEvent)->void:
 		plan.visible=not plan.visible
 		plan.process_mode=Node.PROCESS_MODE_INHERIT if plan.visible else Node.PROCESS_MODE_DISABLED
 		get_viewport().disable_3d=plan.visible
-		panel.visible=not plan.visible
+		panel.visible=hud_visible and not plan.visible
 		if loaded:
 			player.process_mode=Node.PROCESS_MODE_DISABLED if plan.visible else Node.PROCESS_MODE_INHERIT
 			plan.focus=Vector2(player.position.x,player.position.z)
@@ -218,7 +226,9 @@ func _unhandled_input(e:InputEvent)->void:
 	if e is InputEventKey and e.pressed and not e.echo:
 		match e.keycode:
 			KEY_B:_view(not overview)
-			KEY_H:panel.visible=not panel.visible
+			KEY_H:
+				hud_visible=not hud_visible
+				panel.visible=hud_visible
 			KEY_R:_reset()
 			KEY_W,KEY_A,KEY_S,KEY_D:
 				if overview:_view(false)
