@@ -47,7 +47,7 @@ func run():
 						transitions+=1
 	print("Flat area ",total*b*b," m2, cliff edges ",transitions," min step ",low)
 	check(total*b*b>13500 and total*b*b<14000,"Unexpected basin area")
-	check(low>2.1 and transitions>450,"Ridge too low")
+	check(low>2.43 and transitions>450,"Ridge too low for the MechanicLab jump")
 	var dist:=100.
 	var min_floor:=100.
 	var paths:=0
@@ -132,8 +132,8 @@ func run():
 			apex_tick=i+1
 		if contact_tick==0 and app.player.active_clip=="JumpLanding":contact_tick=i+1
 	print("Jump ",peak," apex ",apex_tick," contact ",contact_tick," return ",app.player.position)
-	check(absf(peak-1.015)<.02 and app.player.position.y<.06,"Jump")
-	check(apex_tick in [13,14,15] and absi(contact_tick-2*apex_tick)<=2,"Balanced flight at 60 Hz")
+	check(absf(peak-2.428)<.02 and app.player.position.y<.06,"MechanicLab jump")
+	check(apex_tick==14 and contact_tick==32,"MechanicLab flight at 60 Hz")
 	key(KEY_B)
 	await process_frame
 	check(app.overview and not app.cover.visible,"Overview")

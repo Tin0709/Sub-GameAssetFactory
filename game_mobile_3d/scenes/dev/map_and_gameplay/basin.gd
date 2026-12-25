@@ -106,7 +106,17 @@ func _chunk(cx:int, cz:int) -> void:
 		var a := verts[indices[i]]
 		var b := verts[indices[i+1]]
 		var c := verts[indices[i+2]]
-		if maxf(a.y,maxf(b.y,c.y)) > 0.0:
+		var top := maxf(a.y,maxf(b.y,c.y))
+		if top > 0.0:
+			# Give the capsule continuous support on quarter-block treads.
+			# Only the collision face slopes. Keep the visible blocks and
+			# the high cliff barrier vertical, with no custom player physics.
+			var bottom := minf(a.y,minf(b.y,c.y))
+			if is_equal_approx(top-bottom,B*.25):
+				var toe := normals[indices[i]] * (B*.4)
+				if a.y==bottom:a+=toe
+				if b.y==bottom:b+=toe
+				if c.y==bottom:c+=toe
 			faces.append(a)
 			faces.append(b)
 			faces.append(c)

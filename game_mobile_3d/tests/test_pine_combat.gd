@@ -168,11 +168,12 @@ func run()->void:
 			if i==3:Input.action_release("jump")
 			if i==6 and firing:mouse(MOUSE_BUTTON_LEFT,true)
 			if i==20 and firing:mouse(MOUSE_BUTTON_LEFT,false)
-			if i==13:check(absf(actor.position.y-origin.y-1.015)<.02,"Running apex %d"%slot)
+			if i==13:check(absf(actor.position.y-origin.y-2.428)<.02,"Running apex %d"%slot)
 			if landed==0 and actor._grounded:landed=i+1
 		Input.action_release("move_right")
-		check(landed in [27,28,29] and actor.active_clip=="Run","Run after impact %d"%slot)
-		check(absf(actor.position.distance_to(origin)-7.*40./60.)<.03,"Keep horizontal pace %d"%slot)
+		check(landed==32 and actor.active_clip=="Run","Run after impact %d"%slot)
+		# MechanicLab accelerates from 7 m/s on the ground to 8 m/s in flight.
+		check(absf(actor.position.distance_to(origin)-5.2)<.03,"Keep MechanicLab air pace %d"%slot)
 		if firing:check(actor.rifle.shots>0,"Shoot while jumping")
 	key(KEY_R,true)
 	app._set_combat_audio(false)
