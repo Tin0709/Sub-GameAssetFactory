@@ -14,6 +14,8 @@ var lens:=1
 var covered:=true
 var player:Hero
 var actor:JadeSkin
+var presentation:=preload("res://scripts/world_map_presentation.gd").new()
+var actors:=Node3D.new()
 var orbit:=0.
 var pitch:=0.
 var zoom:=1.
@@ -35,6 +37,8 @@ func prepare(owner_lab)->void:
 	old_time=lab.lighting.minutes
 	lab.lighting.set_display(true,true)
 	lab.lighting.set_minutes(900)
+	add_child(actors)
+	add_child(presentation)
 	add_child(view)
 	view.make_current()
 	view.near=.075
@@ -42,7 +46,7 @@ func prepare(owner_lab)->void:
 	if JadeSkin.source_available("Jade"):
 		player=Hero.new()
 		player.name="Jade"
-		add_child(player)
+		actors.add_child(player)
 		player.run_speed=4.35
 		player.walk_speed=1.55
 		player.set_process_input(false)
@@ -50,6 +54,8 @@ func prepare(owner_lab)->void:
 		for m in player.find_children("*","MeshInstance3D",true,false):m.hide()
 		actor=JadeSkin.new()
 		if player.primary_ready and actor.setup(player,"Jade"):
+			presentation.begin(self)
+			presentation.setup()
 			actor.show_skin(true)
 		else:
 			actor.free()
@@ -81,8 +87,14 @@ func lighting()->void:
 	env.background_color=Color("19243e").lerp(Color("b5d4e6"),day)
 	env.fog_light_color=Color("223050").lerp(Color("b3c3ce"),day)
 	env.fog_enabled=lens!=0
-	env.fog_depth_begin=[0.,132.,20.,25.][lens]
-	env.fog_depth_end=[600.,340.,218.,200.][lens]
+	env.ambient_light_source=Environment.AMBIENT_SOURCE_COLOR
+	env.ambient_light_color=Color("7488ab").lerp(Color("bac6d2"),day)
+	env.ambient_light_energy=lerpf(.19,.41,day)
+	env.tonemap_exposure*=1.07
+	env.adjustment_contrast=1.12
+	env.adjustment_saturation=.88
+	env.fog_depth_begin=[0.,193.,46.,25.][lens]
+	env.fog_depth_end=[600.,385.,270.,200.][lens]
 	env.fog_depth_curve=1.7
 	env.fog_density=.65
 	lab.lighting.sun.directional_shadow_max_distance=[390.,300.,114.,46.][lens]
@@ -93,7 +105,9 @@ func set_lens(index:int)->void:
 	orbit=0.
 	pitch=0.
 	var pos:Vector2=Plans.FOOT[layout]
-	if player:player._reset_map_actor_at(Vector3(pos.x,.02,pos.y),.15)
+	if player:
+		player._reset_map_actor_at(Vector3(pos.x,.01,pos.y),.15)
+		player.set_physics_process(lens==3)
 	if lens==0:
 		target=Vector3.ZERO
 		pitch=PI*.5
@@ -101,7 +115,7 @@ func set_lens(index:int)->void:
 		var center:Vector2=Plans.CENTER[layout]
 		target=Vector3(center.x,2.,center.y)
 		orbit=Plans.ORBIT[layout]
-		pitch=.43
+		pitch=.36
 	elif lens==2:
 		var eye:Vector2=Plans.EYE[layout]
 		var back:Vector2=eye-Plans.LOOK[layout]
@@ -128,7 +142,7 @@ func frame_view()->void:
 		view.transform=Transform3D(basis_view,target+basis_view.z*distance)
 
 func moving()->bool:
-	return (player and player.current_speed>.01) or Input.is_physical_key_pressed(KEY_A) or Input.is_physical_key_pressed(KEY_W) or Input.is_physical_key_pressed(KEY_S) or Input.is_physical_key_pressed(KEY_D)
+	return (player and player.current_speed>.01) or not Input.get_vector("move_left","move_right","move_forward","move_backward").is_zero_approx()
 
 func _process(dt:float)->void:
 	if not plan:return
@@ -138,10 +152,9 @@ func _process(dt:float)->void:
 			target.y=0.
 			frame_view()
 		return
-	var dx:=float(Input.is_physical_key_pressed(KEY_D))-float(Input.is_physical_key_pressed(KEY_A))
-	var dz:=float(Input.is_physical_key_pressed(KEY_S))-float(Input.is_physical_key_pressed(KEY_W))
-	if dx==0 and dz==0:return
-	var move:=Vector3(dx,0,dz).normalized().rotated(Vector3.UP,orbit)
+	var input:=Input.get_vector("move_left","move_right","move_forward","move_backward")
+	if input.is_zero_approx():return
+	var move:=Vector3(input.x,0,input.y).rotated(Vector3.UP,orbit)
 	target+=move*dt*(6. if lens==2 else view.size*.49)
 	target.x=clampf(target.x,-98.,98.)
 	target.z=clampf(target.z,-98.,98.)
