@@ -1,0 +1,122 @@
+extends SceneTree
+## Run with the local Forest assets, --audio-driver Dummy --fixed-fps 60.
+## Compare actual runtime values. A serialized profile alone misses day/night transitions.
+const HOURS:=[12.,7.,16.5,18.75,19.5,22.,2.5,5.5,12.]
+var errors:=0
+var expected:Dictionary={}
+var controls:Dictionary={}
+var sliders:Dictionary={}
+var snapshots:Dictionary={}
+var review:=OS.get_environment("PINE_GRAPHICS_REVIEW")
+
+func _initialize()->void:
+	call_deferred("run")
+
+func check(ok:bool,label:String)->void:
+	if ok:return
+	errors+=1
+	printerr("FAIL ",label)
+
+func frame_state(app:Node)->Dictionary:
+	var sun:DirectionalLight3D=app.get_node("Sun")
+	var env:Environment=app.get_node("WorldEnvironment").environment
+	var camera:Camera3D=app.get_node("Camera3D")
+	var sc=app.showcase
+	return {"energy":sun.light_energy,"color":sun.light_color,"direction":sun.global_basis.z,
+		"shadow":sun.shadow_opacity,"bias":sun.shadow_bias,"normal":sun.shadow_normal_bias,
+		"reach":sun.directional_shadow_max_distance,"ambient":env.ambient_light_energy,
+		"sky":env.ambient_light_color,"exposure":env.tonemap_exposure,"contrast":env.adjustment_contrast,
+		"saturation":env.adjustment_saturation,"fog":env.fog_density,"lamp":sc._player_light.light_energy,
+		"grass":sc.plants.grass_light._ground_sky_state,"projection":Vector2(camera.near,camera.far)}
+
+func run()->void:
+	var cap:=Engine.max_fps
+	var mute:=AudioServer.is_bus_mute(0)
+	for pine in [false,true]:
+		var file:="dev/map_and_gameplay/MapAndGameplay" if pine else "WorldMap"
+		var app=load("res://scenes/"+file+".tscn").instantiate()
+		root.add_child(app)
+		current_scene=app
+		for i in 14:await process_frame
+		var sc=app.showcase
+		if not sc or not sc.get("_settings") or not sc.plants:
+			printerr("Forest graphics and verified assets required")
+			quit(2)
+			return
+		var menu=sc._settings
+		var types:Dictionary={}
+		var ranges:Dictionary={}
+		for key in menu._widgets:types[key]=menu._widgets[key].get_class()
+		for key in sc._lighting_sliders:
+			var s:HSlider=sc._lighting_sliders[key]
+			ranges[key]=Vector3(s.min_value,s.max_value,s.step)
+		if not pine:
+			controls=types
+			sliders=ranges
+		else:
+			check(app.live_graphics,"WorldMap renderer")
+			check(controls==types and controls.size()>350,"all settings and types")
+			check(sliders==ranges and sliders.size()>270,"lighting control ranges")
+			check(sc._preset_path(0).contains("pine_valley"),"separate preset paths")
+		if not review.is_empty():
+			app.get_node("HUD").hide()
+			if pine:
+				app.graphics_hud.hide()
+				app.get_node("MapHUD").hide()
+				app.get_node("CombatHUD").hide()
+		for h in HOURS:
+			sc.set_hour(h)
+			for j in 6:await process_frame
+			var measured:=frame_state(app)
+			if not pine:expected[h]=measured
+			else:
+				for k in measured:
+					var a=measured[k]
+					var b=expected[h][k]
+					var same:bool=is_equal_approx(a,b) if a is float else a.is_equal_approx(b)
+					check(same,"%s %s %s vs %s"%[h,k,a,b])
+			if not review.is_empty() and h in [12.,7.,22.]:
+				await RenderingServer.frame_post_draw
+				var img:=root.get_texture().get_image()
+				img.convert(Image.FORMAT_RGB8)
+				if root.use_hdr_2d:img.linear_to_srgb()
+				img.resize(640,386,Image.INTERPOLATE_LANCZOS)
+				if pine:
+					var pair:=Image.create_empty(1280,386,false,Image.FORMAT_RGB8)
+					pair.blit_rect(snapshots[h],Rect2i(0,0,640,386),Vector2i.ZERO)
+					pair.blit_rect(img,Rect2i(0,0,640,386),Vector2i(640,0))
+					pair.save_webp(review.path_join("pine-compare-%d.webp"%int(h)),false,.93)
+				else:snapshots[h]=img
+		if pine:
+			app.get_node("HUD").show()
+			app._sync_hud()
+			menu.gear.pressed.emit()
+			await process_frame
+			check(menu.panel.is_visible_in_tree(),"open gear")
+			menu.search.grab_focus()
+			menu.search.text="cỏ"
+			await process_frame
+			menu.search.text=""
+			menu.search.release_focus()
+			var tree:CheckButton=sc._spruce_toggle
+			tree.button_pressed=false
+			check(not app.forest.visible,"hide trees")
+			tree.button_pressed=true
+			check(app.forest.visible,"restore trees")
+			for idx in [0,1,2,3,2]:
+				sc._skin_picker.select(idx)
+				sc._skin_picker.item_selected.emit(idx)
+				await process_frame
+				check(sc._skin_picker.selected==idx,"skin %d"%idx)
+			menu._widgets["night"].pressed.emit()
+			for j in 30:await process_frame
+			check(sc.hour>=20. or sc.hour<5.,"night control %s"%sc.hour)
+			check(absf(app.clock.slider.value-sc.hour*60.)<=1.,"clock sync")
+			menu.handle_escape()
+			check(not menu.panel.visible,"escape")
+		app.queue_free()
+		for j in 5:await process_frame
+		AudioServer.set_bus_mute(0,mute)
+		Engine.max_fps=cap
+	print("PINE GRAPHICS | controls ",controls.size()," sliders ",sliders.size()," moments ",HOURS.size()," errors ",errors)
+	quit(1 if errors else 0)
