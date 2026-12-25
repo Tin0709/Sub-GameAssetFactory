@@ -82,7 +82,7 @@ func gondola(index:int)->void:
 	hit(0,.91,0,1.965,1.82,length+.06)
 	box(0,.85,0,1.13,1.7,length,IRON,METAL,.026)
 	box(0,.084,0,1.84,.18,length-.04,DARK,RIB)
-	box(0,.19,0,1.99,.064,length+.03,"b48148",METAL,.01)
+	box(0,.153,0,1.94,.052,length+.03,"b48148",METAL,.01)
 	# Inset cores avoid intersecting the stock.
 	for s in [-1,1]:
 		var last:=frame
@@ -110,9 +110,9 @@ func rack(w:float,levels:int,theme:int,standalone:bool):
 		box(0,1.99,0,w,.126,.94,OAK,WOOD,.015)
 	var depth:=.86 if standalone else .49
 	for j in levels:
-		var y:=.205+j*.414
-		box(0,y,.01,w,.085,depth,"d3c5aa",METAL,.012)
-		box(0,y,depth*.5+.026,w,.069,.045,RED if j%2==0 else GREEN)
+		var y:=(.205 if not standalone else .16)+j*.414
+		box(0,y,.01,w-(.21 if standalone else 0.),.085,depth-(.15 if standalone else 0.),"d3c5aa",METAL,.012)
+		box(0,y,depth*.5+(.026 if not standalone else -.049),w,.069,.045,RED if j%2==0 else GREEN)
 		products(w-.16,y+.04,depth*.5-.135,theme,j)
 
 func products(w:float,y:float,z:float,theme:int,row:int)->void:
@@ -176,7 +176,7 @@ func cold_wall(n:int,width:float):
 	for i in n:
 		frame=old.translated_local(Vector3((i-(n-1)*.5)*width,0,0))
 		hit(0,1.2,0,width,2.4,1.15)
-		box(0,1.32,-.46,width,2.63,.22,INK,METAL,.022)
+		box(0,.0+1.37,-.46,width,1.82,.22,INK,METAL,.022)
 		box(0,.22,0,width,.49,1.13,SILVER,RIB,.02,0.,true)
 		for j in 4:
 			box(0,.52+j*.424,.02,width,.06,.92,SILVER,METAL)

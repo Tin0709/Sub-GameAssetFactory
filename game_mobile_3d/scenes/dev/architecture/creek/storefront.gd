@@ -13,7 +13,7 @@ func store_window(left:float,right:float)->void:
 	pane(cx,1.86,0,w,2.56)
 	for h in [.65,2.54,3.03]:box(cx,h,0,w,.104,.24,DARK,METAL,.012)
 	var n:=ceili(w/2.4)
-	for i in n+1:box(left+w*i/n,1.83,0,.118,2.6,.24,DARK,METAL,.013)
+	for i in n+1:box(left+w*i/n,1.83,0,.118,2.6,.265,DARK,METAL,.013)
 	box(cx,1.23,.03,w,.097,.045,SUN)
 
 func sliding_entry(x:float)->void:
@@ -42,8 +42,8 @@ func condenser()->void:
 func parapet(s:float,width:float,depth:float)->void:
 	box(0,5.28,s*(depth*.5-.16),width+.24,.46,.42,"bcb09b",BLOCK)
 	box(0,5.53,s*(depth*.5-.16),width+.38,.12,.53,IRON,METAL,.024)
-	box((width*.5-.14)*s,5.28,0,.42,.46,depth-.35,BUFF,BLOCK)
-	box((width*.5-.14)*s,5.53,0,.53,.12,depth-.36,IRON,METAL,.018)
+	box((width*.5-.14)*s,5.28,0,.42,.46,depth-.74,BUFF,BLOCK)
+	box((width*.5-.14)*s,5.53,0,.53,.12,depth-.89,IRON,METAL,.018)
 
 func bollard(x,z)->void:
 	base(x,.53,z,.196,1.08,.198,SUN,METAL,.029)

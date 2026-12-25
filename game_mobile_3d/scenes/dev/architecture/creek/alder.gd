@@ -50,15 +50,15 @@ func envelope()->void:
 	for x in [-15.9,15.9]:box(x,.011,0,.28,.012,19.8,GREEN,TILE)
 	for s in [-1,1]:
 		at(s*16.82,0,0,s*90.)
-		base(0,2.53,0,20,5.1,.36,BUFF,BLOCK)
-		box(0,.72,.195,20,1.52,.12,CLAY,BRICK)
-		box(0,1.52,.24,20,.13,.21,TRIM,STONE,.022)
-		for i in [-9.7,-4.,2.,8.9]:
-			box(i,2.45,.24,.48,5.,.38,"9b503c",BRICK,.029)
+		base(0,2.53,0,19.24,5.1,.36,BUFF,BLOCK)
+		box(0,.72,.195,19.52,1.52,.12,CLAY,BRICK)
+		box(0,1.52,.24,19.54,.13,.21,TRIM,STONE,.022)
+		for i in [-9.76,-4.,2.,9.76]:
+			box(i,2.45,.24,.56,5.,.39,"9b503c",BRICK,.029)
 			box(i,.25,.29,.59,.53,.46,"968776",STONE,.03)
 		for h in [3.85,4.16]:
-			box(0,h,.218,20,.21,.132,RED if h<4 else SUN,METAL,.01)
-		box(0,4.85,.28,20,.52,.32,GREEN,RIB,.024)
+			box(0,h,.218,19.53,.21,.132,RED if h<4 else SUN,METAL,.01)
+		box(0,4.85,.28,19.85,.52,.32,GREEN,RIB,.024)
 		for x in [-6,4.9]:
 			box(x,2.43,.35,.165,4.92,.17,IRON,METAL,.018)
 			box(x,.22,.45,.21,.29,.37,IRON,METAL,.02)
@@ -134,11 +134,11 @@ func fascia()->void:
 func badge(x,y,z,s:float)->void:
 	for j in 9:
 		var width:float=[.72,1.4,1.78,1.98,2.,1.98,1.78,1.4,.72][j]
-		box(x,y+(.88-j*.22)*s,z,width*s,.221*s,.09,RED if j>5 else SUN,0,0.,.4)
+		box(x,y+(.88-j*.22)*s,z,width*s,.22*s,.09,RED if j>5 else SUN,0,0.,.4)
 	for i in 2:
 		var k:=s*(1.-i*.29)
 		for j in 4:
-			box(x+(-.23+i*.66)*s,y+(.51-.34*j)*k-i*s*.22,z+.07+i*.052,(.2+j*.31)*k,.35*k,.09,DARK)
+			box(x+(-.23+i*.66)*s,y+(.51-.34*j)*k-i*s*.22,z+.07+i*.052,(.2+j*.31)*k,.34*k,.09,DARK)
 
 func plant()->void:
 	layer="roof"
@@ -155,7 +155,7 @@ func plant()->void:
 		box(p[0],5.25,p[1],.88,.19,.88,IRON,METAL)
 		box(p[0],5.68,p[1],.42,.91,.42,SILVER,METAL,.04)
 		box(p[0],6.14,p[1],.65,.16,.65,"d8ceba",METAL,.027)
-	for patch in [[-12.,6.,3.,1.8],[-10.,6.,1.6,1.],[7.,-7.,3.,2.],[4.,-7.,.9,2.]]:
+	for patch in [[-12.,6.,3.,1.8],[-9.75,6.,1.5,1.],[7.,-7.,3.,2.],[4.,-7.,.9,2.]]:
 		box(patch[0],5.185,patch[1],patch[2],.013,patch[3],"746f67",TAR)
 	for i in 2:
 		box(.2,5.32,-7.4+i*.31,21.,.14,.136,"b4ac92",METAL,.018)

@@ -83,6 +83,7 @@ func attach(actor)->void:
 			if not src or not src.albedo_texture:continue
 			var copy:=src.duplicate() as StandardMaterial3D
 			mesh.set_surface_override_material(i,copy)
+			copy.emission_operator=BaseMaterial3D.EMISSION_OP_MULTIPLY
 			copy.emission_texture=src.albedo_texture
 			copy.emission_enabled=true
 			surfaces.append([src,copy])
