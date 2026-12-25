@@ -59,6 +59,7 @@ func partitions()->void:
 			box(gap,2.82,.14,2.07,.35,.17,GREEN,METAL)
 			word("STOCK" if gap<0 else "STAFF",gap,2.82,.24,.039)
 		lo=gap+.94
+	at(0,0,0)
 	for x in [-3.6,1.35,6.3,9.42,12.52]:
 		base(x,1.69,-7.87,.2,3.38,3.98,PAINT,BLOCK)
 	for item in [[-1.12,4.73,"BREAK"],[3.83,4.74,"OFFICE"],[7.86,2.93,"WC"],[14.59,3.91,"COLD"]]:
@@ -78,7 +79,10 @@ func partitions()->void:
 
 func gondola(index:int)->void:
 	var length:=3.32 if index==0 else 3.72
-	base(0,.85,0,1.13,1.7,length,IRON,METAL,.026)
+	hit(0,.91,0,1.965,1.82,length+.06)
+	box(0,.85,0,1.13,1.7,length,IRON,METAL,.026)
+	box(0,.084,0,1.84,.18,length-.04,DARK,RIB)
+	box(0,.19,0,1.99,.064,length+.03,"b48148",METAL,.01)
 	# Inset cores avoid intersecting the stock.
 	for s in [-1,1]:
 		var last:=frame
@@ -96,7 +100,7 @@ func gondola(index:int)->void:
 	word(["GRAIN","SOUP","TEA","SOAP","HOME"][index],0,1.32,length*.5+.086,.026)
 	for k in range(2):
 		for j in range(3):
-			box(-.59+k*1.17,1.865,-1.61+j*1.5,.043,.12,1.45,SAND,METAL)
+			box(-.59+k*1.17,1.87,(j-1)*length/3.,.043,.043,length/3.,SILVER,METAL)
 
 func rack(w:float,levels:int,theme:int,standalone:bool):
 	if standalone:
@@ -127,22 +131,34 @@ func products(w:float,y:float,z:float,theme:int,row:int)->void:
 		var x:float=-w*.5+(i+.5)*dx
 		var c:String=(TINS if theme<3 else PAPER)[hue]
 		var front:=z+rng.randf_range(-.024,.019)
-		box(x,y+h*.5,front,dx*.91,h,.207,c,PACK)
-		if theme==2 or theme==5:
-			box(x,y+h+.023,front,.092,.058,.105,CREAM)
-		box(x,y+h*.54,front+.106,dx*.77,h*.32,.012,CREAM if hue!=6 else RED)
+		var label:=CREAM if hue!=6 else RED
+		if theme==1:
+			box(x,y+.107,front,dx*.86,.214,.19,c,PACK,.021)
+			box(x,y+.221,front,dx*.84,.023,.185,SILVER,METAL)
+			box(x,y+.123,front+.098,dx*.58,.071,.016,label)
+		elif theme in [3,5]:
+			box(x,y+h*.45,front,dx*.81,h*.9,.201,c,PACK,.025)
+			box(x,y+h*.91,front,dx*.56,.054,.12,c)
+			box(x,y+h+.04,front,.081,.037,.091,RED if hue%2==0 else CREAM)
+			box(x,y+h*.39,front+.102,dx*.63,h*.39,.014,label)
+		else:
+			box(x,y+h*.5,front,dx*.91,h,.207,c,PACK)
+			box(x,y+h*.6,front+.106,dx*.77,h*.31,.012,label)
+			if theme in [0,2]:box(x,y+h*.27,front+.108,dx*.47,h*.116,.012,label)
 		if i%4==1:box(x,y-.045,z+.192,.15,.054,.018,"fff0c5")
 	stamp=true
 	layer=old
 
 func produce(x,z,c)->void:
-	base(x,.426,z,1.399,.85,2.18,"704831",WOOD,.046)
+	base(x,.486,z,1.399,.72,2.18,"704831",WOOD,.046)
+	box(x,.07,z,1.25,.14,2.03,DARK)
+	for h in [.2,.46,.71]:box(x,h,z,1.43,.063,2.21,OAK,WOOD,.013)
 	for s in [-1,1]:
 		box(x+.657*s,.99,z,.098,.36,2.14,OAK,WOOD,.013)
 		box(x,.966,z+1.046*s,1.38,.29,.08,"bd8a52",WOOD,.012)
 	box(x,.99,z,1.28,.23,.081,SAND,WOOD)
 	box(x,.83,z+1.105,.72,.38,.055,DARK,METAL,.012)
-	word(".69",x,.84,z+1.146,.041,CREAM)
+	word({RED:".89","7ba246":".49","8caa53":".79","d5532e":".59"}.get(c,".69"),x,.84,z+1.146,.041,CREAM)
 	var old:=layer
 	layer="fresh"
 	for j in 8:
@@ -193,11 +209,20 @@ func bakery():
 	word("BAKERY",0,2.7,-.54,.098)
 	layer="fresh"
 	for i in 17:
-		for j in 2:box(-3.04+i*.38,1.27,.39+j*.55,.35,.29,.51,"d39746" if i%3 else "b77839",0,.068)
+		for j in 2:
+			if (i+j*4)%7==0:continue
+			var x:float=-3.04+i*.38
+			var z:float=.39+j*.55
+			box(x,1.27,z,.35,.29,.51,"d39746" if i%3 else "b77839",0,.068)
+			for k in [-1,1]:box(x,1.419,z+k*.09,.187,.012,.046,"e7b871")
 	layer="fit"
 
 func register(i:int):
-	base(0,.49,0,1.18,.97,2.67,TEA,METAL,.031)
+	base(0,.54,0,1.18,.87,2.67,TEA,METAL,.031)
+	box(0,.061,0,1.1,.122,2.57,INK)
+	box(0,.32,1.335,1.11,.039,.028,SUN)
+	box(0,.62,1.335,.84,.4,.045,DARK,METAL,.011)
+	word("ALDER",0,.62,1.373,.023)
 	box(0,1.,0,1.31,B_TOP,2.81,SILVER,METAL,.022)
 	box(0,1.068,-.58,1.11,.04,1.53,INK,RIB)
 	box(.023,1.077,.41,.79,.034,.38,DARK,METAL)
@@ -223,7 +248,7 @@ func rooms()->void:
 	layer="staff"
 	# Reserve a through route between the exterior shutter, pallets and the shop.
 	for x in [-15.68,-8.13]:
-		at(x,0,-7.14,90.)
+		at(x,0,-7.62,90.)
 		hit(0,1.35,0,3.89,2.7,1.29)
 		for s in [-1,1]:
 			for t in [-1,1]:box(s*1.89,1.4,t*.57,.109,2.82,.111,GREEN,METAL,.014)
@@ -248,6 +273,8 @@ func rooms()->void:
 	base(1.46,.49,0,1.4,.98,.83,OAK,WOOD)
 	box(1.46,1.22,0,1.11,.47,.69,CREAM,METAL,.03)
 	box(1.31,1.22,.354,.67,.31,.029,INK)
+	box(-.18,.89,1.39,.29,.18,.29,CREAM,METAL,.034)
+	box(-.18,.984,1.39,.21,.018,.21,"5b402d")
 	base(-.12,.75,1.39,2.23,.114,.76,"c48e52",WOOD)
 	for s in [-1,1]:box(-.12+s*.91,.35,1.4,.141,.76,.69,OAK,WOOD)
 	stool(-1.7,1.89)
@@ -315,11 +342,12 @@ func age()->void:
 	for j in 3:
 		frame=Transform3D(Basis(Vector3.BACK,(-.094 if j%2 else .068)),Vector3(-11.,1.+.58*j,10.22))
 		box(0,0,0,5.7,.31,.13,"916439",WOOD,.017)
-	at(-5.92,1.19,10.14,-7.)
+	at(-3.44,1.64,10.09,-3.)
+	for s in [-1,1]:box(s*.51,.65,0,.024,.56,.023,IRON)
 	box(0,0,0,1.52,.82,.1,"845032",WOOD,.016)
 	word("CLOSED",0,0,.074,.036)
 	at(0,0,0)
-	for i in 5:carton(2.4+i*.43,.018,7.6+sin(i)*.57,.41,.37,.59)
+	for i in 3:carton(2.4+i*.43,.018,8.8+sin(i)*.57,.41,.37,.59)
 	layer="greenery"
 	for p in [Vector3(-16,0,12),Vector3(15.6,0,12.4),Vector3(11,0,10.4),Vector3(-14,0,-10.7),Vector3(-17.8,0,23.)]:
 		for j in 32:

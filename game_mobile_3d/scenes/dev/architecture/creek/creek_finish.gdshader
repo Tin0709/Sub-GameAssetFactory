@@ -45,7 +45,8 @@ void fragment(){
 	vec3 u=normalize(cross(normal,abs(normal.y)>.92?vec3(1,0,0):vec3(0,1,0)));
 	vec3 v=cross(normal,u);
 	vec3 q=p+normal*.158;
-	float ao=1.-clamp(.19*(occ(q+u*.19)+occ(q-u*.19)+occ(q+v*.19)+occ(q-v*.19)),0.,.58);
+	float ao=1.-clamp(.246*(occ(q+u*.19)+occ(q-u*.19)+occ(q+v*.19)+occ(q-v*.19)),0.,.58);
+	if(id==6.)ao*=1.-.113*(occ(q+u*.315)+occ(q-u*.315)+occ(q+v*.315)+occ(q-v*.315));
 	float grain=fract(dot(floor(p*16.),vec3(.319,.713,.434)));
 	float rim=mix(.038,.24,step(.74,grain))*(id==4.?1.3:id==3.?.8:.53);
 	col+=bevel*(sqrt(col)+.095)*vec3(1.,.95,.85)*rim;
@@ -55,8 +56,8 @@ void fragment(){
 	// Broad fluorescent bounce beneath the ceiling. Only shop surfaces receive it.
 	vec2 margin=vec2(16.95,9.98)-abs(p.xz);
 	float inside=smoothstep(-.4,.23,min(margin.x,margin.y))*(1.-smoothstep(4.6,5.,p.y));
-	float spill=inside*(.36+.26*night)*(.81+.19*cos(1.48*p.x)*cos(1.36*p.z));
+	float spill=inside*(.30+.28*night)*(.72+.28*cos(1.48*p.x)*cos(1.36*p.z));
 	float porch=smoothstep(9.9,10.3,p.z)*(1.-smoothstep(12.,15.,p.z))*(1.-smoothstep(15.,17.,abs(p.x)))*(1.-smoothstep(3.25,4.,p.y));
 	float energy=spec.z*(.43+night*1.45)+spill+porch*(.16+.38*night);
-	EMISSION=col*ao*(power?energy*vec3(1.,.91,.76):vec3(.04));
+	EMISSION=col*ao*(power?energy*vec3(1.,.944,.87):vec3(.04));
 }

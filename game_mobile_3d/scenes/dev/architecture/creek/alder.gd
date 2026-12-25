@@ -100,7 +100,8 @@ func envelope()->void:
 			box(x+sign_x*1.39,1.51,0,.21,3.06,.34,GREEN,METAL,.024)
 			box(x+sign_x*1.04,1.25,-.15,.47,2.49,.12,IRON,METAL,.014)
 		box(x,2.82,0,2.88,.52,.43,GREEN,METAL,.02)
-		word("IN" if x<0 else "OUT",x,2.82,.232,.05)
+		word("8 - 9" if x<0 else "THANK YOU",x,2.82,.232,.04)
+		for s in [-1,1]:hit(x+s*1.04,1.25,-.15,.47,2.49,.14)
 		box(x,.017,-1.24,2.93,.041,2.15,"40554b",RIB,.01)
 	at(0,0,0)
 
@@ -173,6 +174,8 @@ func plant()->void:
 		box(p[0],5.25,p[1],.88,.19,.88,IRON,METAL)
 		box(p[0],5.68,p[1],.42,.91,.42,SILVER,METAL,.04)
 		box(p[0],6.14,p[1],.65,.16,.65,"d8ceba",METAL,.027)
+	for patch in [[-12.,6.,3.,1.8],[-10.,6.,1.6,1.],[7.,-7.,3.,2.],[4.,-7.,.9,2.]]:
+		box(patch[0],5.185,patch[1],patch[2],.013,patch[3],"746f67",TAR)
 	for i in 2:
 		box(.2,5.32,-7.4+i*.31,21.,.14,.136,"b4ac92",METAL,.018)
 		box(-10.21+i*.32,5.32,-6.1,.15,.14,2.72,SILVER,METAL)
@@ -197,7 +200,12 @@ func yard()->void:
 	for i in range(-5,6):
 		var x:=i*2.86
 		box(x,-.012,21.61,.123,.025,5.53,"f0ce77")
-		if i<5:
+		if i==-3:
+			for j in 8:
+				at(-6.01,0,19.2+.68*j,-16.)
+				box(0,-.01,0,2.27,.028,.092,"efddb0")
+			at(0,0,0)
+		if i<5 and i!=-3:
 			box(x+1.43,.049,23.63,1.84,.15,.29,"c7ba96",STONE,.028)
 			for sign_x in [-1,1]:box(x+1.43+sign_x*.59,.124,23.63,.3,.018,.29,SUN)
 	for i in 6:box(-6.,-.012,14.12+i*.8,2.5,.024,.38,"dfd2ac")
@@ -216,6 +224,9 @@ func yard()->void:
 		for j in 2+i:box(.1,.33+j*.4,0,1.14,.38,.97,"b68c58",WOOD,.024)
 		hit(0,.6,0,1.35,1.22,1.2)
 	at(2.,0,-11.8,180.)
+	for side in [-1,1]:
+		base(side*2.12,.96,-.22,.22,1.94,2.99,"907f66",BLOCK)
+		box(side*2.12,1.94,-.22,.31,.11,3.05,"c7b598",STONE,.024)
 	base(0,.67,0,3.26,1.33,1.83,"395947",METAL,.075)
 	box(0,1.38,0,3.41,.18,2.,DARK,RIB,.03)
 	for x in [-1.44,0.,1.44]:box(x,.68,.91,.13,1.3,.14,GREEN,METAL)
@@ -238,12 +249,19 @@ func yard()->void:
 		box(0,3.33,.145,4.9,.97,.29,CREAM,METAL,.021,.38)
 		word("PEACHES .69",0,3.33,.31,.057,RED,0.)
 	at(0,0,0)
-	for x in [-14.55,-13.26]:
+	for x in [-14.28,-12.97]:
 		base(x,1.16,10.79,1.21,2.28,1.17,RED if x< -14 else GREEN,METAL,.043)
 		box(x,1.89,11.39,1.09,.56,.073,CREAM,METAL,0.,.55)
 		word("POP",x,1.9,11.445,.049,RED)
 		box(x,.46,11.4,.8,.29,.08,INK)
 		for k in 4:box(x+.27,.95+k*.16,11.42,.32,.104,.07,SUN)
+	at(-15.91,0,10.12)
+	box(0,1.84,0,1.74,1.67,.16,OAK,WOOD,.034)
+	box(0,1.84,.092,1.65,1.49,.029,DARK)
+	word("LOCAL",0,2.29,.13,.045,SUN)
+	word("ORCHARD",0,1.92,.13,.035)
+	word("PEACHES",0,1.53,.13,.035,SUN)
+	at(0,0,0)
 	for i in 4:cart(9.1+i*.91,11.14)
 	hit(10.48,.5,11.14,3.57,1.,1.15)
 	for j in 3:
@@ -260,7 +278,12 @@ func cart(x,z)->void:
 		for b in [-1,1]:
 			box(x+.32*a,.13,z+.409*b,.12,.21,.15,IRON,METAL,.022)
 			box(x+.32*a,.61,z+.409*b,.045,.94,.045,SILVER,METAL)
-		box(x,.81,z+.41*a,.66,.45,.043,"7d9392",RIB)
-		box(x+.32*a,.82,z,.04,.43,.84,SILVER,RIB)
+		for k in 4:
+			box(x,.651+k*.128,z+.41*a,.66,.032,.033,SILVER,METAL)
+			box(x+.32*a,.651+k*.128,z,.034,.034,.84,SILVER,METAL)
+		for k in range(-2,3):
+			box(x+k*.118,.812,z+.41*a,.022,.448,.023,IRON,METAL)
+			box(x+.32*a,.812,z+.151*k,.022,.448,.023,IRON,METAL)
+		box(x+.32*a,.26,z,.061,.053,.84,IRON,METAL)
 	box(x,.58,z,.7,.07,.9,DARK,METAL)
 	box(x,1.08,z+.46,.82,.09,.096,RED,METAL,.02)
