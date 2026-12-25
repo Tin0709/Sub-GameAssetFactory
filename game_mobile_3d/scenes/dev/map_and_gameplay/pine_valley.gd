@@ -25,7 +25,11 @@ var env:Environment
 var wave := 0
 var pending := 0
 var spawn_delay := 0.
-var gun_pending := Weapon.COPPER
+var weapon_pending := Weapon.COPPER
+var last_weapon := Weapon.SABRE
+var armory := preload("armory.gd").new()
+var armory_button := Button.new()
+var weapon_name := Label.new()
 var panel := PanelContainer.new()
 var label := Label.new()
 var toolbar := HBoxContainer.new()
@@ -56,12 +60,6 @@ func _ready() -> void:
 	$Zombies.basin = land
 	$Zombies.trunks = forest.planted
 	super._ready()
-	# Only the five field guns are reachable here. Avoid background imports
-	# of the arena's crossbow and gauntlet models while running through trees.
-	_pending_crossbow_clips.clear()
-	_pending_crossbow_mesh_loads.clear()
-	_pending_crossbow_action.clear()
-	_pending_gauntlet_clips.clear()
 	get_window().title = "Map and Gameplay   /   01   Rừng thông"
 	$HUD.hide()
 	$CombatHUD/ViewMode.hide()
@@ -102,7 +100,7 @@ func _ready() -> void:
 	print("PINE COMBAT | trees ",forest.count," Jade ",_selected_skin," audio ",_combat_audio.enabled)
 
 func _exit_tree() -> void:
-	if plan.visible or overview:get_tree().paused = false
+	if plan.visible or overview or armory.visible:get_tree().paused = false
 	get_viewport().disable_3d = false
 	super._exit_tree()
 	Engine.max_fps = previous_fps
@@ -132,11 +130,12 @@ func _sync_camera_light()->void:
 
 
 func _sync_hud()->void:
-	panel.visible=hud_visible and not plan.visible
+	panel.visible=hud_visible and not plan.visible and not armory.visible
 	clock.visible=panel.visible and clock_enabled and loaded
 	toolbar.visible=panel.visible and not overview and loaded
 	notice.visible=toolbar.visible
-	$CombatHUD.visible=(hud_visible or player_health<=0) and not plan.visible and not overview
+	weapon_name.visible=toolbar.visible and not $CombatHUD/CrossbowAmmo.visible
+	$CombatHUD.visible=(hud_visible or player_health<=0) and not plan.visible and not overview and not armory.visible
 
 func _hud()->void:
 	$MapHUD.add_child(clock)
@@ -158,11 +157,14 @@ func _hud()->void:
 	label.mouse_filter=Control.MOUSE_FILTER_IGNORE
 	$MapHUD.add_child(toolbar)
 	toolbar.add_theme_constant_override("separation",5)
+	armory_button.text="F   Vũ khí"
+	armory_button.pressed.connect(_toggle_armory)
+	toolbar.add_child(armory_button)
 	for slot:int in FIELD_SET:
 		var button:=Button.new()
 		button.text="%d  %s" % [slot-Weapon.FLINT+1,FIELD_SET[slot]]
 		button.toggle_mode=true
-		button.pressed.connect(_choose_gun.bind(slot))
+		button.pressed.connect(_choose_weapon.bind(slot))
 		gun_buttons.append(button)
 		toolbar.add_child(button)
 	wave_button.pressed.connect(_start_wave)
@@ -187,12 +189,29 @@ func _hud()->void:
 	ammo.add_theme_font_size_override("font_size",18)
 	ammo.add_theme_constant_override("outline_size",5)
 	ammo.add_theme_color_override("font_outline_color",Color("14251b"))
+	$MapHUD.add_child(weapon_name)
+	weapon_name.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	weapon_name.add_theme_font_size_override("font_size",18)
+	weapon_name.add_theme_constant_override("outline_size",5)
+	weapon_name.add_theme_color_override("font_outline_color",Color("14251b"))
+	$MapHUD.add_child(armory)
+	if _combat_audio!=null:
+		armory.setup($HUD/Weapon,{
+			"SÚNG":FIELD_SET.keys(),
+			"LƯỠI KIẾM & RÌU":[Weapon.SABRE,Weapon.SWORD,Weapon.CURVED_GREATSWORD,Weapon.CLEAVER,Weapon.AXE],
+			"GĂNG TAY & DỤNG CỤ":[Weapon.BASIC_GAUNTLETS,Weapon.GAUNTLETS,Weapon.PICKAXE,Weapon.SHOVEL],
+			"CUNG & NỎ":[Weapon.BOW,Weapon.CROSS_POLLINATOR]
+		})
+		armory.chosen.connect(_choose_weapon)
+		armory.dismissed.connect(_toggle_armory)
+	else:
+		armory.hide()
 	get_viewport().size_changed.connect(_fit_hud)
 	_fit_hud()
 
 func _fit_hud()->void:
 	var size:=get_viewport().get_visible_rect().size
-	var s:=minf(1.,(size.x-30.)/1160.)
+	var s:=minf(1.,(size.x-30.)/1250.)
 	panel.scale=Vector2.ONE*s
 	toolbar.scale=Vector2.ONE*s
 	toolbar.position=Vector2(18,size.y-64*s)
@@ -200,26 +219,60 @@ func _fit_hud()->void:
 	notice.scale=toolbar.scale
 	$CombatHUD/CrossbowAmmo.position=toolbar.position-Vector2(0,34*s)
 	$CombatHUD/CrossbowAmmo.scale=toolbar.scale
+	weapon_name.position=$CombatHUD/CrossbowAmmo.position+Vector2(0,4*s)
+	weapon_name.scale=toolbar.scale
 	$CombatHUD/LiveFPS.position=Vector2(size.x-110,44)
 	if overview:camera.size=maxf(188.,230./size.aspect())
 
-func _choose_gun(slot:int)->void:
+func _toggle_armory()->void:
+	if armory.visible:
+		armory.hide()
+	elif loaded and player_health>0 and not overview and not plan.visible:
+		armory.open(_equipped_weapon)
+	else:
+		return
+	_pause_review()
+
+func _choose_weapon(slot:int)->void:
 	if not loaded or player_health<=0:return
-	gun_pending=slot
+	if armory.visible:_toggle_armory()
+	weapon_pending=slot
 	_try_equip()
 
 func _try_equip()->void:
-	if gun_pending<0 or player_health<=0 or not player.has_ground_support() or player.smooth_step_active:return
-	var slot:=gun_pending
-	gun_pending=-1
+	if weapon_pending<0 or player_health<=0:return
+	if not player.has_ground_support() or player.smooth_step_active or player.combo.active() or player.combo.held or player.bow_busy():
+		notice.text="Chờ đổi sang "+$HUD/Weapon.get_item_text(weapon_pending)
+		return
+	var slot:=weapon_pending
+	weapon_pending=-1
+	var previous:int=_equipped_weapon
 	_select_weapon(slot)
+	if _equipped_weapon!=previous:last_weapon=previous
 	$HUD/Weapon.select(_equipped_weapon)
 	for i in gun_buttons.size():
 		gun_buttons[i].set_pressed_no_signal(_equipped_weapon==Weapon.FLINT+i)
 	notice.text="" if _equipped_weapon==slot else $HUD/SpawnStatus.text
+	weapon_name.text=$HUD/Weapon.get_item_text(_equipped_weapon)
+	_update_controls()
+	_sync_hud()
+
+func _update_controls()->void:
+	var action:="Trái  Đánh    ·    Phải  Hướng đánh    ·    Nhảy + đánh  Bổ xuống"
+	if player.rifle!=null:
+		action="Trái  Bắn    ·    Phải  Ngắm    ·    R  Nạp"
+		if _rifle.stats.modes.size()>1:action+="    ·    V  Chế độ"
+		if _rifle.motion.clips.has("inspect"):action+="    ·    I  Xem súng"
+	elif player.bow_equipped:
+		action="Giữ trái  Kéo cung    ·    Thả  Bắn    ·    Phải  Ngắm"
+	elif player.crossbow_equipped:
+		action="Trái  Bắn nỏ    ·    Phải  Ngắm"
+	elif not player.aerial_melee_enabled:
+		action="Trái  Đánh    ·    Phải  Hướng đánh"
+	label.text="RỪNG THÔNG    /    "+action+"    ·    F  Vũ khí    ·    X  Đổi nhanh\nWASD  Chạy    ·    Shift  Đi bộ    ·    Space  Nhảy    ·    B  Toàn cảnh    ·    Tab  Sơ đồ    ·    T  Giờ    ·    H  Ẩn    ·    Shift + R  Chơi lại"
 
 func _start_wave()->void:
-	if player_health<=0 or pending>0 or not loaded or overview or plan.visible or not player.rifle:return
+	if player_health<=0 or pending>0 or not loaded or overview or plan.visible or armory.visible:return
 	pending=mini(WAVE_SIZE,MAX_ALIVE-$Zombies.living())
 	if pending<=0:return
 	wave+=1
@@ -232,8 +285,8 @@ func _encounter(dt:float)->void:
 	var alive:int=$Zombies.living()
 	wave_button.disabled=pending>0 or alive>=MAX_ALIVE or player_health<=0
 	wave_button.text="Z   +8   ·   %d zombie" % alive if alive<=MAX_ALIVE-WAVE_SIZE else "Z   +%d   ·   %d zombie" % [MAX_ALIVE-alive,alive]
-	if player_health<=0 or player.rifle==null:return
-	if wave==0 and (player.current_speed>.5 or player.rifle.held or player.rifle.shots>0):
+	if player_health<=0:return
+	if wave==0 and (player.current_speed>.5 or player._left or player._e or player.combo.active() or player.bow_busy() or (player.rifle!=null and player.rifle.shots>0)):
 		_start_wave()
 	if pending==0:return
 	spawn_delay-=dt
@@ -253,6 +306,7 @@ func _restart()->void:
 	for mob in $Zombies.get_children():
 		mob.queue_free()
 	wave=0
+	weapon_pending=-1
 	pending=0
 	notice.text=""
 	player.release_inputs()
@@ -283,11 +337,11 @@ func _view(wide:bool)->void:
 		_ridge_cutaway(0.)
 		label.text="01   RỪNG THÔNG    /    Tạm dừng     ·     B  Trở về     ·     Tab  Sơ đồ     ·     H  Ẩn"
 	else:
-		label.text="RỪNG THÔNG    /    Trái  Bắn    ·    Phải  Ngắm    ·    R  Nạp    ·    V  Chế độ    ·    I  Xem súng    ·    Shift + R  Chơi lại\nWASD  Chạy    ·    Shift  Đi bộ    ·    Space  Nhảy    ·    B  Toàn cảnh    ·    Tab  Sơ đồ    ·    T  Giờ    ·    H  Ẩn"
+		_update_controls()
 		_follow(presentation.player_position())
 
 func _pause_review()->void:
-	var paused:=overview or plan.visible
+	var paused:=overview or plan.visible or armory.visible
 	if paused:player.release_inputs()
 	get_tree().paused=paused
 	_sync_hud()
@@ -332,7 +386,9 @@ func _frame_player(focus:Vector3,_delta:float)->void:
 func _process(dt:float)->void:
 	if not loaded:return
 	super._process(dt)
-	if player_health<=0 and not $CombatHUD.visible:_sync_hud()
+	if player_health<=0:
+		weapon_pending=-1
+		if not $CombatHUD.visible:_sync_hud()
 	_encounter(dt)
 	idle=idle+dt if player.velocity.length_squared()<.01 and pending==0 and $Zombies.living()==0 and (not player.rifle or not player.rifle.held) else 0.
 	var limit:=10 if not get_window().has_focus() else (30 if idle>6. else ACTIVE_FPS)
@@ -342,7 +398,18 @@ func _process(dt:float)->void:
 func _map_shortcut(e:InputEventKey)->void:
 	if not loaded:return
 	var code:=e.physical_keycode if e.physical_keycode!=0 else e.keycode
+	if armory.visible:
+		match code:
+			KEY_F,KEY_ESCAPE:_toggle_armory()
+			KEY_X:_choose_weapon(last_weapon)
+			KEY_1,KEY_2,KEY_3,KEY_4,KEY_5:_choose_weapon(Weapon.FLINT+code-KEY_1)
+			_:return
+		get_viewport().set_input_as_handled()
+		return
 	match code:
+		KEY_F:_toggle_armory()
+		KEY_X:
+			if not plan.visible and not overview:_choose_weapon(last_weapon)
 		KEY_TAB:
 			plan.visible=not plan.visible
 			plan.process_mode=Node.PROCESS_MODE_INHERIT if plan.visible else Node.PROCESS_MODE_DISABLED
@@ -358,7 +425,10 @@ func _map_shortcut(e:InputEventKey)->void:
 			if plan.visible or not overview:return
 			_view(false)
 		KEY_R:
-			if plan.visible or (not e.shift_pressed and player_health>0 and not overview):return
+			if plan.visible:return
+			if not e.shift_pressed and player_health>0 and not overview:
+				if player.rifle==null:get_viewport().set_input_as_handled()
+				return
 			_restart()
 		_:
 			if plan.visible:return
@@ -372,13 +442,13 @@ func _map_shortcut(e:InputEventKey)->void:
 				KEY_LEFT,KEY_RIGHT:
 					clock.nudge((60 if e.shift_pressed else 1)*(1 if code==KEY_RIGHT else -1))
 				KEY_1,KEY_2,KEY_3,KEY_4,KEY_5:
-					if not overview:_choose_gun(Weapon.FLINT+code-KEY_1)
+					if not overview:_choose_weapon(Weapon.FLINT+code-KEY_1)
 				KEY_Z:_start_wave()
 				_:return
 	get_viewport().set_input_as_handled()
 
 func _unhandled_input(event:InputEvent)->void:
-	if not loaded or plan.visible or overview:return
+	if not loaded or plan.visible or overview or armory.visible:return
 	if event is InputEventMouseMotion and event.button_mask&MOUSE_BUTTON_MASK_MIDDLE:
 		yaw-=event.relative.x*.005
 		player.get_node("CombatAudioListener").global_basis=camera.global_basis
