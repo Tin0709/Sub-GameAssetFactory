@@ -35,15 +35,17 @@ func bench(label:String):
 	var vp:=root.get_viewport_rid()
 	RenderingServer.viewport_set_measure_render_time(vp,true)
 	var stats:=[[],[],[],[]]
-	for i in 76:
+	var n:=240 if mode=="perf" else 60
+	var warm:=45 if mode=="perf" else 16
+	for i in n+warm:
 		await RenderingServer.frame_post_draw
-		if i<16:continue
+		if i<warm:continue
 		stats[0].append(RenderingServer.viewport_get_measured_render_time_gpu(vp))
 		stats[1].append(RenderingServer.viewport_get_measured_render_time_cpu(vp))
 		stats[2].append(root.get_render_info(Viewport.RENDER_INFO_TYPE_VISIBLE,Viewport.RENDER_INFO_DRAW_CALLS_IN_FRAME))
 		stats[3].append(root.get_render_info(Viewport.RENDER_INFO_TYPE_VISIBLE,Viewport.RENDER_INFO_PRIMITIVES_IN_FRAME))
 	for series in stats:series.sort()
-	print("BENCH ",label," median_gpu_ms=",stats[0][30]," p95=",stats[0][56]," cpu_render_ms=",stats[1][30]," draws=",stats[2][30]," primitives=",stats[3][30])
+	print("BENCH ",label," median_gpu_ms=",stats[0][n/2]," p95=",stats[0][ceili(.95*n)-1]," cpu_render_ms=",stats[1][n/2]," draws=",stats[2][n/2]," primitives=",stats[3][n/2])
 
 func eye(id:String,at:Vector3,to:Vector3,show:=false):
 	s.set_lens(2)
@@ -136,6 +138,29 @@ func run():
 	print("SUN ",lab.lighting.minutes," ",lab.lighting.sun.light_energy," ",lab.lighting.sun.basis.z)
 	s=lab.street
 	lab.get_node("Interface").hide()
+	if mode=="perf":
+		for index in [2,3]:
+			s.show_layout(index)
+			s.set_lens(1)
+			s.target=Vector3(-16,2,-20)
+			s.orbit=1.13
+			s.pitch=.43
+			s.zoom=28./float(s.Plans.SIZE[index])
+			s.frame_view()
+			await bench(str(index)+"-front")
+			s.set_lens(3)
+			s.player._reset_map_actor_at(Vector3(-12,.02,-5),.15)
+			await bench(str(index)+"-jade")
+		s.command("stop")
+		s.command("stop")
+		await bench("inside")
+		s.command("stop")
+		s.command("pov")
+		await bench("eyes")
+		lab.command("back")
+		print("PERF DONE ",not fail)
+		quit(1 if fail else 0)
+		return
 	if mode=="all":
 		s.show_layout(2)
 		s.set_lens(1)
