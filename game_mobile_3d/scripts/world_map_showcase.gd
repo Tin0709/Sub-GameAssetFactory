@@ -5939,15 +5939,7 @@ func _set_glass_mask(mat: Material, target: int, gain: float) -> void:
 		_glass_banks[mat] = LampMasks.new()
 	_glass_banks[mat].update(mat, target, gain)
 
-func _process(delta:float)->void:
-	if _flat_lab:
-		if _weather_profile != null and _weather.advance(delta):
-			apply_time()
-		_update_mist()
-		return
-	_update_shape_control()
-	if not private_primary or level==null:return
-	_update_glass_zoom()
+func _update_terrain_controls()->void:
 	var canopy_ground: HSlider = _lighting_sliders.get(&"canopy_ground_fill")
 	if canopy_ground != null:
 		canopy_ground.editable = _canopy_ground_fill_available()
@@ -5995,6 +5987,17 @@ func _process(delta:float)->void:
 		var slider: HSlider = _lighting_sliders.get(effect)
 		if slider != null:
 			slider.editable = night_editable
+
+func _process(delta:float)->void:
+	if _flat_lab:
+		if _weather_profile != null and _weather.advance(delta):
+			apply_time()
+		_update_mist()
+		return
+	_update_shape_control()
+	if not private_primary or level==null:return
+	_update_glass_zoom()
+	_update_terrain_controls()
 	_fps_elapsed+=delta
 	if _fps_label!=null and _fps_elapsed>=.5:
 		_fps_elapsed=0.
