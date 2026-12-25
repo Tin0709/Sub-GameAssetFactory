@@ -78,6 +78,26 @@ func interrupt_rise(reverse: bool, hz: int) -> void:
 		failures += 1
 		push_error("FAIL interrupted climb %dHz reverse=%s end=%s" % [hz, reverse, player.position])
 
+func corner_pass(origin: Vector2, heading: Vector2, fast: bool, hz: int, height: float) -> void:
+	player._reset_map_actor_at(Vector3(origin.x, 0.003, origin.y), 0.0)
+	player.scripted_input = true
+	player.requested_run = fast
+	await ticks(6)
+	player.requested_direction = heading
+	var ok := true
+	var previous: Vector3 = player.position
+	var frozen := 0
+	for i in ceili(hz * (0.64 if fast else 1.65)):
+		await physics_frame
+		frozen = frozen + 1 if player.position.distance_to(previous) < 0.001 else 0
+		ok = ok and frozen < 3 and not player.active_clip.begins_with("Jump")
+		previous = player.position
+	cases += 1
+	var travel := Vector2(previous.x, previous.z) - origin
+	if not ok or travel.dot(heading) < 2.1 or absf(previous.y - height) > 0.025:
+		failures += 1
+		push_error("FAIL corner %dHz from=%s dir=%s fast=%s end=%s" % [hz, origin, heading, fast, previous])
+
 func run() -> void:
 	var lab = load("res://scenes/dev/map_and_gameplay/MapAndGameplay.tscn").instantiate()
 	root.add_child(lab)
@@ -101,6 +121,16 @@ func run() -> void:
 					await cross_step(height, up, fast, hz)
 		await interrupt_rise(true, hz)
 		await interrupt_rise(false, hz)
+		# Put the convex corner at the origin and approach the very tip,
+		# just inside the face, and diagonally through the shared vertex.
+		for height in [B * 0.5, B]:
+			ledge.position = Vector3(3, height - 0.5, 3)
+			for fast in [true, false]:
+				for offset in [0.0, 0.12]:
+					await corner_pass(Vector2(-1.7, offset), Vector2.RIGHT, fast, hz, height)
+				var diagonal := Vector2.ONE.normalized()
+				await corner_pass(-diagonal * 1.7, diagonal, fast, hz, height)
+		ledge.position.z = 0
 	Engine.physics_ticks_per_second = original_hz
 	lab.queue_free()
 	await ticks(5)
