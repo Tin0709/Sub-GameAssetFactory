@@ -73,12 +73,26 @@ func _build_ui()->void:
 	_settings.search.focus_entered.connect(_search_focus.bind(true))
 	_settings.search.focus_exited.connect(_search_focus.bind(false))
 	_settings._widgets["player-skin"].tooltip_text="Đồng bộ với trang phục trên thanh chiến đấu."
-	for id in ["spruce_sky","tree_wind","bark_irradiance","spruce_leaf_filter","fixed_fixture_body","canopy_edge_fill","canopy_sky_color","canopy_edge_return"]:
-		if _lighting_sliders.has(id):_lighting_sliders[id].editable=true
+	_bind_local_controls()
 	_settings.gear.offset_top=74
 	_settings.gear.offset_bottom=112
 	_settings.gear.tooltip_text="Cài đặt đồ họa WorldMap"
 	_settings.panel.visibility_changed.connect(level._graphics_changed)
+
+func _bind_local_controls()->void:
+	for keys in [details.TERRAIN_CONTROLS,details.FOREST_CONTROLS]:
+		for id in keys:
+			var slider:HSlider=_lighting_sliders.get(id)
+			if slider:slider.editable=not _balanced_preview
+
+func _refresh_lighting_mix(effect:StringName=&"")->void:
+	super._refresh_lighting_mix(effect)
+	details.dirty=true
+	_bind_local_controls()
+
+func _update_shape_control()->void:
+	super._update_shape_control()
+	if panel and panel.visible:_bind_local_controls()
 
 func _search_focus(focused:bool)->void:
 	if not is_instance_valid(level.player):return

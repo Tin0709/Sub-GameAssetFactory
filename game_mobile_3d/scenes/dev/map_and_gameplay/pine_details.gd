@@ -7,7 +7,28 @@ var _roots:Texture2D
 var _lamp:=OmniLight3D.new()
 var _fixture:=Node3D.new()
 var _shrub:=Node3D.new()
+const TERRAIN_CONTROLS: Array[StringName]=[
+	&"regional_sky",&"daylight_bounce",&"day_stone_bounce_focus",
+	&"stone_diffuse_contrast",&"stone_day_face_fill",&"shadow_diffuse_return",
+	&"projected_shadow_fill",&"turf_cast_shade_fill",&"ground_shadow_fill_reduction",
+	&"stone_foot_fill",&"stone_top_shadow_fill",&"path_sun_response",
+	&"path_sun_core",&"path_projector_lift",&"path_shade_sky",
+	&"path_sky_chroma",&"stone_projector_lift",&"stone_twilight_sky",
+	&"stone_dusk_sky_chroma",&"night_spatial_sky",&"stone_day_sky",
+	&"stone_wall_sky",&"night_stone_fill_balance",&"night_stone_top_cool",
+	&"grass_terrace_shadow_fill",&"canopy_ground_fill",&"near_wall_fill",
+	&"stone_wall_shadow_fill",&"sunlit_mist",&"sunlit_mist_response",
+	&"basin_sunlit_mist",&"east_sunlit_mist",&"mist_rear_ambient",
+	&"mist_sky_scatter",&"mist_dusk_sky_scatter",]
+const FOREST_CONTROLS: Array[StringName]=[
+	&"spruce_sky",&"tree_wind",&"bark_irradiance",&"spruce_leaf_filter",&"fixed_fixture_body",
+	&"canopy_edge_fill",&"canopy_sky_color",&"canopy_edge_return",&"crown_ambient_depth",
+	&"dawn_canopy_response",&"night_leaf_lamp_shoulder",&"twilight_leaf_lamp_shoulder"]
 var _old:Dictionary={}
+var _last_stage:=-1
+var dirty:=true
+var _last_hour:=-1.
+var _last_zoom:=-1.
 var _materials:Dictionary={}
 
 func setup(lab:Node)->void:
@@ -109,6 +130,22 @@ func sync(sc:Node)->void:
 		_global("gaf_"+k,sc._lighting_scale(k) if active else 0.)
 	_shrub.visible=lab.cover.visible and sc._switches["ForestUnderstoryToggle"].button_pressed
 	var night:float=sc.moonlight_weight(sc.hour) if active else 0.
+	if dirty or lab.look.stage!=_last_stage:
+		for key in TERRAIN_CONTROLS:
+			lab.land.surface.set_shader_parameter(key,sc._lighting_scale(key) if active else 0.)
+	if dirty or lab.look.stage!=_last_stage or sc.hour!=_last_hour or lab.camera.size!=_last_zoom:
+		var dusk:float=sc.twilight_finish_weight() if active else 0.
+		var day:float=smoothstep(5.,7.,sc.hour)*(1.-smoothstep(17.,19.5,sc.hour)) if active else 0.
+		var dawn:float=day*(1.-smoothstep(7.,10.,sc.hour))
+		var spruce:ShaderMaterial=lab.forest.canopy
+		spruce.set_shader_parameter("crown_depth",.64+.36*sc._lighting_scale(&"crown_ambient_depth")+.24*dawn*sc._lighting_scale(&"dawn_canopy_response"))
+		spruce.set_shader_parameter("filter_strength",smoothstep(13.,38.,lab.camera.size)*sc._lighting_scale(&"spruce_leaf_filter")*.75)
+		spruce.set_shader_parameter("lamp_softness",minf(.65,.4*night*sc._lighting_scale(&"night_leaf_lamp_shoulder")+.32*dusk*sc._lighting_scale(&"twilight_leaf_lamp_shoulder")))
+		lab.land.surface.set_shader_parameter("phase",Vector3(day,dusk,night))
+		_last_stage=lab.look.stage
+		_last_hour=sc.hour
+		_last_zoom=lab.camera.size
+		dirty=false
 	_lamp.light_energy=night*sc._lighting_scale(&"forest_accents")*3.2
 	_fixture.visible=night>.01 or sc._lighting_scale(&"fixed_fixture_body")>.5
 	var ground:ShaderMaterial=lab.land.surface
