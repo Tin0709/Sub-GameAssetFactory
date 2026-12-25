@@ -4,6 +4,7 @@ const ENTRY:=-6.
 const EXIT:=5.
 var aged:=false
 var opened:=false
+var plants:=preload("res://scenes/dev/architecture/creek/foliage.gd").new()
 var cover:=preload("res://scenes/dev/architecture/creek/cover.gd").new()
 var ambient:=preload("res://scenes/dev/architecture/creek/daylight.gd").new()
 
@@ -22,6 +23,7 @@ func build()->void:
 	stamp=false
 	age()
 	finish()
+	plants.setup(self)
 	ambient.bind_alder(mat)
 	cover.setup(mat,[layers.roof,layers.crown,layers.ceiling])
 	condition(false)
@@ -253,19 +255,11 @@ func frontage()->void:
 	# Narrow curb gardens keep both driveways open. The lamps line up with the bay ends.
 	layer="yard"
 	at(0,0,0)
-	var landscaping:=RandomNumberGenerator.new()
-	landscaping.seed=871
 	for x in [-17.64,16.96]:
 		var z:=22.5 if x<0 else 23.59
 		var w:=4.12 if x<0 else 2.17
 		base(x,.08,z,w,.19,2.14,"beaf92",STONE,.037)
 		box(x,.183,z,w-.34,.04,1.83,"775638",TAR)
-		for i in 44:
-			var h:=landscaping.randf_range(.17,.59)
-			var dx:=landscaping.randf_range(-1.,1.)*(w*.5-.3)
-			var dz:=landscaping.randf_range(-.78,.78)
-			box(x+dx,.172+h*.5,z+dz,.39,h,.36,HERBS[i%4],CLOTH,.025)
-			if i%4==0:box(x+dx,.205+h,z+dz,.13,.119,.13,[SUN,CREAM][i%3%2])
 	for x in [-14.89,17.13]:
 		at(x,0,24.)
 		base(0,.51,0,.49,1.07,.5,"a8997f",STONE,.045)

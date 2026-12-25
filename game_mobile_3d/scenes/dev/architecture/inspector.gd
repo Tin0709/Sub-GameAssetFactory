@@ -131,7 +131,7 @@ func draw_street(w:float,h:float)->void:
 	var x:=w*.5-496.
 	panel(Rect2(x,16,992,58),INK)
 	text(x+15,42,"THE CREEK",15,GOLD)
-	text(x+15,60,"MAIN STREET   /   02",11,ACCENT)
+	text(x+15,60,"MAIN ST   /   02.5",11,ACCENT)
 	for i in 4:
 		button(Rect2(x+132+111*i,28,107,34),["A   Mill","B   Chapel","C   Sycamore","D   Alder Foods"][i],"layout"+str(i),visit.layout==i,13)
 	for i in 4:
@@ -139,7 +139,10 @@ func draw_street(w:float,h:float)->void:
 	button(Rect2(x+913,28,67,34),"Thoát","back",false,13)
 	if visit.plan.market:
 		var m=visit.plan.market
-		panel(Rect2(x+184,80,624,44),INK)
+		panel(Rect2(x,80,992,44),INK)
+		button(Rect2(x+10,86,86,32),"E  Cạnh "+["A","B","C","D"][m.finish_mode],"edges",false,12)
+		button(Rect2(x+102,86,84,32),"P  Lá "+["A","B","C"][m.plants.variant],"leaves",false,12)
+		button(Rect2(x+808,86,172,32),"O   "+["Dither","Mở theo vùng","Mở mềm"][m.cover.mode],"reveal",false,13)
 		button(Rect2(x+192,86,128,32),"F   Mắt Jade","pov",visit.eyes,13)
 		button(Rect2(x+326,86,118,32),"N   Sau dịch","age",m.aged,13)
 		for i in 3:

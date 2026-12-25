@@ -32,6 +32,7 @@ func update_cover()->void:
 	if not plan.market:return
 	var follow:=lens==3 and not eyes
 	plan.clay.set_shader_parameter("following",follow)
+	plan.market.plants.mat.set_shader_parameter("following",follow)
 	var foot:Vector3=plan.market.to_local(target)
 	var within:bool=plan.market.cover.crosses(foot)
 	if actor:
@@ -226,6 +227,17 @@ func _process(dt:float)->void:
 
 func command(action:String)->void:
 	match action:
+		"edges","leaves","reveal":
+			var m=plan.market
+			if not m:return
+			if action=="edges":
+				m.finish_mode=(m.finish_mode+1)%4
+				m.mat.set_shader_parameter("finish_mode",m.finish_mode)
+			elif action=="leaves":
+				m.plants.grow((m.plants.variant+1)%3)
+			else:
+				m.cover.mode=(m.cover.mode+1)%3
+				m.mat.set_shader_parameter("reveal_mode",m.cover.mode)
 		"age":
 			if plan.market:
 				plan.market.condition(not plan.market.aged)
@@ -252,6 +264,9 @@ func command(action:String)->void:
 func handle(event:InputEvent)->void:
 	if event is InputEventKey and event.pressed and not event.echo:
 		match event.keycode:
+			KEY_E:lab.command("edges")
+			KEY_P:lab.command("leaves")
+			KEY_O:lab.command("reveal")
 			KEY_F:lab.command("pov")
 			KEY_N:lab.command("age")
 			KEY_1,KEY_2,KEY_3,KEY_4:lab.command("layout"+str(event.keycode-KEY_1))

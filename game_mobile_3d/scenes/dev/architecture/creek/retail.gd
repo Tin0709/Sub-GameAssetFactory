@@ -246,7 +246,10 @@ func counter():
 	word("SERVICE",0,.63,.602,.065)
 	box(.98,1.43,0,.72,.51,.62,"d3bb96",METAL,.045)
 	box(.98,1.52,.323,.5,.22,.04,INK)
-	for i in 4:box(-1.5,1.23+i*.081,.1,.51,.079,.4,PAINT,CLOTH,.012)
+	box(-1.75,1.298,0,.314,.251,.31,"b35836",CHINA,.024)
+	box(-1.75,1.421,0,.359,.077,.359,"df9456",CHINA,.013)
+	box(-1.75,1.464,0,.308,.023,.309,"503925",TAR)
+	for i in 4:box(-.91,1.23+i*.081,.1,.51,.079,.4,PAINT,CLOTH,.012)
 
 func rooms()->void:
 	layer="staff"
@@ -352,13 +355,4 @@ func age()->void:
 	word("CLOSED",0,0,.074,.036)
 	at(0,0,0)
 	for i in 3:carton(2.4+i*.43,.018,8.8+sin(i)*.57,.41,.37,.59)
-	layer="greenery"
-	for p in [Vector3(-16,0,12),Vector3(15.6,0,12.4),Vector3(11,0,10.4),Vector3(-14,0,-10.7),Vector3(-17.8,0,23.)]:
-		for j in 32:
-			var h:=rng.randf_range(.23,1.)
-			box(p.x+rng.randf_range(-1.5,1.5),h*.46,p.z+rng.randf_range(-.61,.61),.28,h,.34,HERBS[j%4],CLOTH)
-	for j in 8:
-		var x:float=[-15.65,15.5,9.6,-9.6][j%4]
-		for k in rng.randi_range(4,14):
-			box(x+sin(k*.6)*.24+j*.07,3.23-k*.217,13.73,.47,.307,.25,HERBS[k%4],CLOTH)
 	stamp=true

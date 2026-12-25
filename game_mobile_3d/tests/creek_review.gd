@@ -130,7 +130,22 @@ func faults():
 	await eye("ceramic",Vector3(8.44,1.482,-7.36),Vector3(7.85,.75,-8.94))
 	board("faults")
 
+func leaves():
+	s.command("age")
+	for i in 3:
+		m.plants.grow(i)
+		await eye("vine"+str(i),Vector3(-11.8,1.76,15.41),Vector3(-9.73,1.37,12.67))
+		await eye("bed"+str(i),Vector3(-16.18,1.39,24.64),Vector3(-17.47,.59,22.51))
+	board("plants")
+	m.plants.grow(1)
+	s.command("age")
+
+func capture(label:String):
+	if mode!="before" and m.cover.amount!=float(m.opened):await wait_frames()
+	await super.capture(label)
+
 func more():
+	await leaves()
 	await faults()
 	await interiors()
 	await times()
