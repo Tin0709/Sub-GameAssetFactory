@@ -148,8 +148,8 @@ func produce(x,z,c)->void:
 	for j in 8:
 		for i in 5:
 			var y:=1.01+.08*sin(i*.8)+rng.randf_range(-.04,.05)
-			var px:=x+(i-2)*.226+rng.randf_range(-.034,.03)
-			var pz:=z+(j-3.5)*.237
+			var px:float=x+(i-2)*.226+rng.randf_range(-.034,.03)
+			var pz:float=z+(j-3.5)*.237
 			box(px,y,pz,.236,.227,.233,Color(c).lightened(rng.randf_range(.0,.17)),0,.057)
 			if (i+j)%3==0:box(px+.04,y+.123,pz,.088,.051,.08,"46602a")
 	layer=old
