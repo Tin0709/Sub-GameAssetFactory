@@ -6,6 +6,8 @@ const WAVE_SIZE := 8
 const MAX_ALIVE := 24
 const DEFAULT_SIZE := 14.5
 const ARM := CAMERA_OFFSET
+const JUMP_HEIGHT := 1.015
+const APEX_SECONDS := 0.232
 const QUICK_WEAPONS := {
 	KEY_1:Weapon.FLINT, KEY_2:Weapon.COPPER, KEY_3:Weapon.BIRCH, KEY_4:Weapon.MOSS, KEY_5:Weapon.SLATE,
 	KEY_6:Weapon.SABRE, KEY_7:Weapon.SWORD, KEY_8:Weapon.CURVED_GREATSWORD,
@@ -83,15 +85,23 @@ func _ready() -> void:
 		_missing("Jade")
 		return
 	player.auto_step_enabled = true
-	# Retain the short forest jump. The lab adds its own swept takeoff lift.
+	# Follow one arc for both halves. The arena's extra 70 cm lift would
+	# leave only 31.5 cm of ballistic rise to determine the forest gravity.
 	var jump:Dictionary = player.jump_runtime_profile.duplicate(true)
 	if not jump.is_empty():
-		var height:float = 1.015 - player.TAKEOFF_LIFT
-		jump.vertical_acceleration_m_s2 = 2.*height / (.238*.238)
-		jump.launch_speed_m_s = jump.vertical_acceleration_m_s2 * .238
+		player.takeoff_lift = 0.
+		jump.vertical_acceleration_m_s2 = 2.*JUMP_HEIGHT / (APEX_SECONDS*APEX_SECONDS)
+		jump.launch_speed_m_s = jump.vertical_acceleration_m_s2 * APEX_SECONDS
 		jump.normal_air_speed_m_s = player.run_speed
 		player.jump_runtime_profile = jump
 		player._apply_jump_settings(true)
+		# Catch the short impact pose before the 50 ms moving landing releases.
+		player.jump_blends = {
+			"JumpTakeoff":.075, "JumpAirborne":.080, "JumpLanding":.042,
+			"ResumeGait":.090, "Settle":.085
+		}
+	# A descending quarter-block is a step, not a fresh fall and landing.
+	player.floor_snap_length = land.B*.25 + .018
 	$HUD/CombatAudioToggle.set_pressed_no_signal(true)
 	_set_combat_audio(true)
 	# Silence the settings menu's test hit before the first draw.

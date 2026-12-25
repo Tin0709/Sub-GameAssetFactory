@@ -23,6 +23,8 @@ signal tool_recovery_landing_cue(serial: int, sample_time: float)
 # Native capsule peaks at 2.428 m, 0.70 m above the measured ballistic arc.
 const TAKEOFF_LIFT := 0.70
 const TAKEOFF_WINDOW := 0.12
+var takeoff_lift := TAKEOFF_LIFT
+var jump_blends: Dictionary = {}
 const BOW_MIN_DRAW_SECONDS := 0.10
 const BOW_DRAW_BLEND_SECONDS := 0.12
 const BOW_RECOVERY_TAP_SECONDS := 0.16
@@ -502,10 +504,10 @@ func has_ground_support() -> bool:
 func movement_measurements() -> Dictionary:
 	var report := super.movement_measurements()
 	if measured_jump_active and report.has("jump_physics"):
-		report.jump_physics.unexplained_root_advance_applied = true
-		report.jump_physics.scope = "Lab: measured arc plus collision-tested takeoff lift, native easing unknown."
-		report.jump_physics.takeoff_lift_m = TAKEOFF_LIFT
-		report.jump_physics.peak_m = jump_height + TAKEOFF_LIFT
+		report.jump_physics.unexplained_root_advance_applied = takeoff_lift > 0.0
+		report.jump_physics.scope = "Lab: measured arc plus collision-tested takeoff lift, native easing unknown." if takeoff_lift > 0.0 else "Ballistic jump, no extra takeoff lift."
+		report.jump_physics.takeoff_lift_m = takeoff_lift
+		report.jump_physics.peak_m = jump_height + takeoff_lift
 	return report
 
 func _move_actor(delta: float, intent: Vector2, allow_step: bool) -> bool:
@@ -545,7 +547,7 @@ func _move_actor(delta: float, intent: Vector2, allow_step: bool) -> bool:
 		rise_limit = velocity.y - gravity * delta * (1.0 if _heavy_slam_active else 0.5)
 		var remaining := 1.0 - _jump_time / TAKEOFF_WINDOW
 		var after := maxf(0.0, remaining - delta / TAKEOFF_WINDOW)
-		velocity.y += TAKEOFF_LIFT * (remaining * remaining - after * after) / delta
+		velocity.y += takeoff_lift * (remaining * remaining - after * after) / delta
 	var launching := _jump_stage == "JumpTakeoff" and velocity.y > 0.0 and not intent.is_zero_approx()
 	var planar_before := Vector2(velocity.x, velocity.z) if launching else Vector2.ZERO
 	var incoming_speed := Vector2(velocity.x, velocity.z).length()
@@ -1116,6 +1118,14 @@ func _outgoing_locomotion_sampler(key: String, phase: float) -> Callable:
 		return source_gait.compose(float(cursor.phase), speed)
 
 func _begin_pose_transition(key: String, seconds: float) -> void:
+	# Map overrides only affect locomotion. Attack and weapon clocks stay independent.
+	if not jump_blends.is_empty() and not combo.active() and active_clip != Bow.ACTION:
+		var stage := key
+		if active_clip == "JumpLanding" and (key in GAITS or key in ["Idle", "CombatReady"]):
+			stage = "ResumeGait" if key in GAITS else "Settle"
+		if jump_blends.has(stage):
+			source_transition.begin_evaluated(jump_blends[stage], Callable(), &"smoothstep")
+			return
 	if bow_equipped and active_clip == Bow.ACTION:
 		source_transition.begin_evaluated(0.25, Callable(), &"smoothstep")
 		return
