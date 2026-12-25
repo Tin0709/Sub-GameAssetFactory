@@ -59,6 +59,24 @@ func _probe(body: CharacterBody3D, direction: Vector3, delta: float, minimum: fl
 		return 0.0
 	return rise
 
+func _supported(space: PhysicsDirectSpaceState3D, point: Vector3, direction: Vector3,
+		radius: float, minimum_normal_y: float, mask: int, exclude: Array[RID]) -> bool:
+	if super._supported(space, point, direction, radius, minimum_normal_y, mask, exclude):
+		return true
+	# At a convex edge the outer heel can overhang a perfectly solid block.
+	# Validate an entire footprint just inside the same cell. A narrow post
+	# cannot pass. Keep the actual capsule and its swept path unchanged.
+	var block := preload("basin.gd").B
+	var pad := radius + 0.032
+	var origin := Vector2(point.x, point.z)
+	var center := ((origin / block).floor() + Vector2.ONE * 0.5) * block
+	var inset := Vector2.ONE * (block * 0.5 - pad)
+	var inside := origin.clamp(center - inset, center + inset)
+	if inside.distance_squared_to(origin) > pad * pad + 0.0001:
+		return false
+	return super._supported(space, Vector3(inside.x, point.y, inside.y), direction,
+			radius, minimum_normal_y, mask, exclude)
+
 func _still_supported(body: CharacterBody3D) -> bool:
 	if _elapsed == 0.0:
 		var scale := smoothstep(0.18, 1.0, _target_y - _start_y)
