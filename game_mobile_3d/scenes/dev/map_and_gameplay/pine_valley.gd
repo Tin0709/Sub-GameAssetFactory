@@ -68,10 +68,9 @@ func _ready() -> void:
 	if not cover.grow(player):
 		_missing("cỏ ForestA1")
 		return
-	cover.set_light(.19,.28,0.)
 	loaded=true
 	_reset()
-	print("PINE VALLEY  |  trees ",forest.count,"  clusters ",forest.groups_used,"  meshes ",forest.meshes.size(),"  grass ",cover._meshes.slice(0,3).size(),"  Jade ",jade.visible)
+	print("PINE VALLEY  |  trees ",forest.count,"  clusters ",forest.groups_used,"  meshes ",forest.meshes.size(),"  grass ",cover.FANS," fans  flowers ",cover.BLOOMS.size(),"  Jade ",jade.visible)
 
 func _exit_tree()->void:
 	get_viewport().disable_3d=false

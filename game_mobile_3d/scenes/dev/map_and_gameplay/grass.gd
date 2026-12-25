@@ -1,35 +1,111 @@
 extends "res://scenes/dev/first_morning/understory.gd"
-## Use the original Forest cover meshes at two blade heights. Keep the
-## Evergreen wind and interaction field, streaming only nearby 16 m cells.
+## Keep the WorldMap short / medium fan assemblies at their authored scale.
+## The 16 m streaming tiles own whole root cells even across negative X/Z.
+const FANS := 6
+const BLOOMS := ["SM_TulipPink_A","SM_CornflowerBlue_A","SM_OxeyeDaisy_A","SM_Dandelion_A"]
+const FIRST_FLOWER := 3+FANS
+var belt := FastNoiseLite.new()
+var drift := FastNoiseLite.new()
+
+func grow(actor:CharacterBody3D)->bool:
+	var bundle:=Bundle.new()
+	var root:=preload("res://scenes/dev/wilderness/windmill.gd").private_source().root
+	if bundle.read(root.path_join("godot_lab/overworld_fidelity_v001/bundle.private.json")).is_empty():
+		return false
+	var species:=Cover.load_into(bundle)
+	if species.size()!=3:return false
+	var carpet:=MeadowPlants.new()
+	carpet.bundle=bundle
+	carpet.grass_splay=MeadowPlants.GRASS_SPLAY.new()
+	carpet.grass_splay.setup(bundle)
+	carpet._build_native_patches()
+	for i in FANS:species.append(carpet._patch_name(i))
+	carpet.free()
+	var flowers:=Plains.load_species(bundle,PackedStringArray(BLOOMS))
+	for name in BLOOMS:
+		if not flowers.has(name):return false
+		species.append(flowers[name])
+	for name in species:
+		var mesh:Mesh=bundle.meshes[name]
+		_meshes.append(mesh)
+		_bounds.append(mesh.get_aabb())
+		_batches.append(PackedFloat32Array())
+		var mat:=mesh.surface_get_material(0) as ShaderMaterial
+		if not _plants.has(mat):_plants.append(mat)
+	_actor=actor
+	_material=_plants[0]
+	_lighting.setup(self,bundle)
+	_lighting.apply(_plants,true,get_viewport().msaa_3d!=Viewport.MSAA_DISABLED,Forest)
+	var wind:=Wind.new()
+	wind.setup(bundle)
+	wind.apply(_plants,true)
+	_field=Field.new(34.,true)
+	_field.reuse_previous_upload=true
+	for mat in _plants:
+		mat.set_shader_parameter("ground_atlas",bundle.textures[bundle.data.materials[GROUND].texture])
+		mat.set_shader_parameter("ground_uv",bundle.grass_top_uv())
+		mat.set_shader_parameter("field_extent",_field.extent)
+		mat.set_shader_parameter("cell_limited_motion",false)
+		if mat.get_shader_parameter("tinted_grass")==true:
+			mat.set_shader_parameter("splayed_rest_motion",mat.get_shader_parameter("native_grass_albedo")!=true)
+			mat.set_shader_parameter("grass_blade_gain",Vector3(.90,1.05,.78))
+			mat.set_shader_parameter("study_grass_root_palette",Vector2(0.,Forest.source_grass_root_contact_ev))
+			mat.set_shader_parameter("study_grass_ground_tone",Forest.grass_ground_tone)
+			mat.set_shader_parameter("study_grass_sky_height",Forest.grass_sky_height)
+			mat.set_shader_parameter("study_grass_shadow_height",.50)
+			mat.set_shader_parameter("study_grass_shadow_footprint",1.-Forest.day_grass_shadow_footprint_reduction)
+			mat.set_shader_parameter("study_grass_shadow_wind",1.-Forest.day_grass_shadow_wind_reduction)
+			mat.set_shader_parameter("study_grass_sunlight_stability",Forest.day_grass_sunlight_stability)
+	_bind_field()
+	belt.seed=183
+	belt.frequency=.074
+	belt.fractal_octaves=2
+	drift.seed=209
+	drift.frequency=.127
+	drift.fractal_octaves=2
+	return true
+
 func seed_cell(cell:Vector2i)->void:
 	var node:=Node3D.new()
 	add_child(node)
 	live[cell]=node
 	_random.seed=hash(cell)+2781
-	_batches.clear()
-	for i in 4:
-		_batches.append(PackedFloat32Array())
-	for i in 940:
-		var x:=cell.x*16.+_random.randf()*16.
-		var z:=cell.y*16.+_random.randf()*16.
-		var bx:=x/Valley.B
-		var bz:=z/Valley.B
-		var k:=Valley.offset(bx,bz)
-		if land.field[k]>86 or land.field[k]<80 or land.field[k+1]>_random.randf_range(20.,134.):
-			continue
-		var wave:=.5+.21*sin(.84*x+.85*sin(z*1.25))+.24*cos(.73*z+.62*sin(.45*x))
-		if _random.randf()>.47+.64*wave:
-			continue
-		var kind:=_random.randi_range(0,1)
-		var h:=_random.randf_range(.2,.33)+.12*wave
-		if _meshes[Flora.FAN] and _random.randf()<.7:
-			kind=3
-		if wave>.54 and _random.randf()<.34 and x*x+z*z>36.:
-			kind=2
-			h*=1.48
-		var p:=land.point(bx,bz)-Vector3.UP*.012
-		var angle:=_random.randf_range(0.,TAU)
-		_layout._add_patch(_batches[kind],_bounds[kind],p,angle,Vector2(h*(1.65 if kind==3 else 1.12),h*1.42),angle,.1)
-	for i in 4:
+	for i in _batches.size():_batches[i]=PackedFloat32Array()
+	var first:=Vector2i((Vector2(cell)*16./Valley.B).ceil())
+	var last:=Vector2i((Vector2(cell+Vector2i.ONE)*16./Valley.B).ceil())
+	for bz in range(first.y,last.y):
+		for bx in range(first.x,last.x):
+			var k:=Valley.offset(bx,bz)
+			if land.field[k]>86 or land.field[k]<80 or land.field[k+1]>_random.randf_range(60.,144.):
+				continue
+			var p:=land.point(bx+.5,bz+.5)
+			var wave:=belt.get_noise_2d(p.x,p.z)
+			var detail:=drift.get_noise_2d(p.x,p.z)
+			var angle:=_random.randf_range(0.,TAU)
+			var phase:=_random.randf_range(0.,TAU)
+			var kind:=3+_random.randi_range(0,FANS-1)
+			var height:=.88+.12*wave+_random.randf_range(-.08,.06)
+			var width:=1.02
+			if _random.randf() < (.028 if wave>.08 else .007) and p.length()>3.:
+				kind=mini(_random.randi_range(0,11)/5,2)
+				width=.68
+				height=.92 if kind==2 else .65
+			p.x+=_random.randf_range(-.085,.085)
+			p.z+=_random.randf_range(-.085,.085)
+			p.y-=.012
+			_layout._add_patch(_batches[kind],_bounds[kind],p,angle,Vector2(width*maxf(_bounds[kind].size.x,_bounds[kind].size.z),height*_bounds[kind].size.y),phase,0.)
+			if land.field[k+1]>44 or p.y>0.:continue
+			# Drifts span tile borders and mix at the edge of a colony.
+			var bloom:=wave+.28*detail
+			if bloom>.16 and _random.randf()<smoothstep(.16,.48,bloom)*.87:
+				var flower:=FIRST_FLOWER
+				var tint:=detail+_random.randf_range(-.16,.16)
+				if tint<-.13:flower+=1
+				elif tint>.38:flower+=2
+				elif tint>.25:flower+=3
+				var bounds:=_bounds[flower]
+				var h:=_random.randf_range(.68,.84)
+				_layout._add_patch(_batches[flower],bounds,p,angle,Vector2(h*maxf(bounds.size.x,bounds.size.z)/bounds.size.y,h),phase,0.)
+	for i in _meshes.size():
 		if not _batches[i].is_empty():
-			node.add_child(_batch(_meshes[Flora.FAN if i==3 else i],_batches[i],i==2))
+			node.add_child(_batch(_meshes[i],_batches[i],i<3))
