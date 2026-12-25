@@ -37,6 +37,7 @@ func setup(lab:Node)->void:
 	var shade:PackedByteArray=lab.forest.shade_map
 	var occlusion:=Image.create_empty(SIZE.x,SIZE.y,false,Image.FORMAT_R8)
 	var roots:=Image.create_empty(SIZE.x,SIZE.y,false,Image.FORMAT_RGBAH)
+	var paths:=Image.create_empty(SIZE.x,SIZE.y,false,Image.FORMAT_RGBAF)
 	# Measured open-ground sky RGB at WorldMap's ambient reference energy, 0.36.
 	var open:=Color(.1026,.1913,.3022)
 	for z in SIZE.y:
@@ -45,10 +46,18 @@ func setup(lab:Node)->void:
 			var bx:=floori((x+ORIGIN.x+.5)/basin.B)
 			var k:int=basin.offset(bx,bz)
 			var occ:=float(shade[k>>2])/255.
+			var height:float=(basin.field[k]-80)*.25*basin.B
+			var path:=float(basin.field[k+1])/255.
+			paths.set_pixel(x,z,Color(path,height,0. if height>3. else (2. if path>.5 else 1.),1.))
 			occlusion.set_pixel(x,z,Color(.72*occ,0,0))
 			var gain:=clampf(.91+.16*basin.field[k+3]/255.,.84,1.07)
 			roots.set_pixel(x,z,Color(open.r*gain,open.g*gain,open.b*gain))
 	_roots=ImageTexture.create_from_image(roots)
+	lab.look.path_map_image=paths
+	lab.look._planted_path_map_image=paths
+	lab.look.path_map_origin=Vector2(ORIGIN)
+	lab.look.path_map_size=Vector2(SIZE)
+	lab.look.path_map=ImageTexture.create_from_image(paths)
 	lab.cover.grass_light.set_runtime_sky(_roots,Vector2(ORIGIN))
 	lab.forest.shade_map.clear()
 	var strips:Array[Image]=[]

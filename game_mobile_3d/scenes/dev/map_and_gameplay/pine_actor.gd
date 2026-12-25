@@ -23,8 +23,8 @@ class Probe:
 		var shift:=mean/ maxf(mean.dot(Vector3.ONE)/3.,.0001)-Vector3.ONE
 		for axis:Vector3 in AXES:
 			var probe:=p+axis*1.25
-			var x:=clampi(floori(probe.x/basin.B)+basin.HALF,0,shade.get_width()-1)
-			var z:=clampi(floori(probe.z/basin.B)+basin.HALF,0,shade.get_height()-1)
+			var x:=clampi(floori(probe.x/basin.B)-basin.START.x,0,shade.get_width()-1)
+			var z:=clampi(floori(probe.z/basin.B)-basin.START.y,0,shade.get_height()-1)
 			var canopy:=shade.get_pixel(x,z).r if map.forest.visible else 0.
 			var ledge:=smoothstep(-.7,.85,map.surface_height(probe.x,probe.z)-p.y)
 			var openness:float=(1.-.52*canopy)*(1.-.51*ledge)

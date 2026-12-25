@@ -215,11 +215,14 @@ func _select_skin(id:int)->void:
 	var first_use:=live_graphics and CUSTOM_SKINS.has(id) and not _custom_skins.has(id)
 	if live_graphics:showcase.toolbar_skin(id)
 	super._select_skin(id)
+	if live_graphics:
+		showcase._active_skin=showcase._skin_picker.selected if id!=0 else 0
 	if first_use and _custom_skins.has(id):
 		look.register_alternate_materials(_custom_skins[id].meshes,CUSTOM_SKINS[id],showcase._skin_picker.selected)
 	if live_graphics and _custom_skins.has(_selected_skin):
 		var actor:Node3D=_custom_skins[_selected_skin]
 		canopy_player_cue.set_alternate(actor,actor.meshes)
+	if live_graphics:player_light.refresh(true)
 
 func _set_combat_audio(enabled:bool)->void:
 	super._set_combat_audio(enabled)

@@ -77,6 +77,7 @@ func _build_ui()->void:
 	_bind_local_controls()
 	_settings.gear.offset_top=74
 	_settings.gear.offset_bottom=112
+	_settings._resize()
 	_settings.gear.tooltip_text="Cài đặt đồ họa WorldMap"
 	_settings.panel.visibility_changed.connect(level._graphics_changed)
 

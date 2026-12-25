@@ -312,7 +312,7 @@ func _resize() -> void:
 	var bounds := _shield.get_viewport_rect().size
 	var available := (bounds - LEADING_INSET - TRAILING_INSET).max(Vector2.ONE)
 	var wanted := _preferred_size.clamp(MIN_MENU_SIZE.min(available), available)
-	var desired := _preferred_position if _moved else Vector2(bounds.x - wanted.x - TRAILING_INSET.x, 60.0)
+	var desired := _preferred_position if _moved else Vector2(bounds.x - wanted.x - TRAILING_INSET.x, maxf(60.0,gear.offset_top))
 	var position_limit := bounds - TRAILING_INSET - Vector2(wanted.x, minf(MIN_MENU_SIZE.y, available.y))
 	panel.position = desired.clamp(LEADING_INSET, position_limit.max(LEADING_INSET))
 	panel.size = wanted.min(bounds - panel.position - TRAILING_INSET)

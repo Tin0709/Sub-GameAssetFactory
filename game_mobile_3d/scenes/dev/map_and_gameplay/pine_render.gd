@@ -89,6 +89,9 @@ func _setup_world_look()->void:
 	showcase.afternoon_lighting=preload("pine_sun.gd").new()
 	showcase.setup(self)
 	showcase.afternoon_lighting.use_forest_course(self)
+	player_light=preload("pine_actor.gd").new()
+	add_child(player_light)
+	player_light.setup(self)
 	for m:ShaderMaterial in look.materials.values():
 		m.set_shader_parameter("clouds_enabled",look.direct_clouds_active())
 	_update_time_label()

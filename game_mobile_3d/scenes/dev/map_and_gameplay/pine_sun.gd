@@ -16,3 +16,5 @@ func use_forest_course(world:Node3D)->void:
 
 func air_slots(_hour:float,_direction:Vector3,_gain:float)->Vector4:return Vector4.ZERO
 func terrain_sample(_hour:float,_direction:Vector3)->Vector2:return Vector2.ZERO
+var _no_bake:=ActorBounce.new()
+func actor_field(_point:Vector3)->ActorBounce:return _no_bake
