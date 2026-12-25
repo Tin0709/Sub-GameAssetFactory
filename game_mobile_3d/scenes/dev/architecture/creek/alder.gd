@@ -292,3 +292,68 @@ func cart(x,z)->void:
 		box(x+.32*a,.26,z,.061,.053,.84,IRON,METAL)
 	box(x,.58,z,.7,.07,.9,DARK,METAL)
 	box(x,1.08,z+.46,.82,.09,.096,RED,METAL,.02)
+
+func frontage()->void:
+	# Narrow curb gardens keep both driveways open. The lamps line up with the bay ends.
+	layer="yard"
+	at(0,0,0)
+	var landscaping:=RandomNumberGenerator.new()
+	landscaping.seed=871
+	for x in [-17.64,16.96]:
+		var z:=22.5 if x<0 else 23.59
+		var w:=4.12 if x<0 else 2.17
+		base(x,.08,z,w,.19,2.14,"beaf92",STONE,.037)
+		box(x,.183,z,w-.34,.04,1.83,"775638",TAR)
+		for i in 44:
+			var h:=landscaping.randf_range(.17,.59)
+			var dx:=landscaping.randf_range(-1.,1.)*(w*.5-.3)
+			var dz:=landscaping.randf_range(-.78,.78)
+			box(x+dx,.172+h*.5,z+dz,.39,h,.36,HERBS[i%4],CLOTH,.025)
+			if i%4==0:box(x+dx,.205+h,z+dz,.13,.119,.13,[SUN,CREAM][i%3%2])
+	for x in [-14.89,17.13]:
+		at(x,0,24.)
+		base(0,.51,0,.49,1.07,.5,"a8997f",STONE,.045)
+		box(0,3.51,0,.185,5.46,.185,IRON,METAL,.015)
+		box(0,6.23,-.54,.18,.21,1.28,IRON,METAL,.013)
+		box(0,6.17,-1.41,.88,.327,1.21,"464439",METAL,.04)
+		box(0,6.0,-1.41,.76,.157,1.09,BULB,0,.019,1.13)
+		light(0,5.76,-1.53,9.15,2.44)
+	at(0,0,0)
+	# A storm grate and recessed tar repairs. Keep an uninterrupted threshold.
+	for x in [-11.41,13.12]:
+		box(x,-.014,14.39,1.18,.018,.75,DARK)
+		for i in 9:box(x-.52+.13*i,-.002,14.39,.068,.013,.7,IRON,METAL)
+	for x in [-13.8,9.7,16.6]:
+		for i in 3:
+			box(x+.23*i,-.022,16.3+.46*i,.78,.008,.52,"766e62",ROAD)
+	# Local notices in a glazed frame on the sheltered return.
+	at(15.51,0,10.14)
+	box(0,1.82,0,2.17,1.72,.165,OAK,WOOD,.032)
+	box(0,1.82,.092,1.96,1.53,.055,"966635",CLOTH)
+	box(0,2.32,.132,1.98,.441,.046,GREEN)
+	word("THE CREEK",0,2.34,.168,.031)
+	for i in 4:
+		box(-.684+i*.454,1.62+cos(i*2.)*.07,.15,.39,.69,.04,[CREAM,"e4ac66","a6c4ba","e4dec4"][i],CLOTH)
+		for j in 3:box(-.684+i*.454,1.81+cos(i*2.)*.07-j*.119,.184,.26,.045,.03,IRON)
+		box(-.684+i*.454,1.923+cos(i*2.)*.07,.182,.044,.047,.03,RED)
+	# Emergency door swung clear of the exit, conduit, meter boxes and downspout.
+	at(11.74,0,-10.94,90.)
+	base(0,1.27,0,1.64,2.57,.106,GREEN,METAL)
+	box(0,1.12,-.102,1.42,.13,.18,SILVER,METAL,.02)
+	box(0,1.84,-.06,.47,.4,.035,IRON,METAL)
+	at(0,0,0)
+	for x in [6,7.25,8.5]:
+		box(x,3.51,-10.15,.089,3.1,.104,IRON,METAL,.01)
+		box(x,1.09,-10.68,.42,.31,.04,SUN,METAL)
+		for j in [-1,0,1]:box(x+.099*j,1.09,-10.71,.03,.23,.029,INK)
+	box(7.25,4.67,-10.16,2.76,.14,.151,IRON,METAL)
+	for x in [-15.87,-1.67]:
+		box(x,2.62,-10.15,.21,5.18,.17,"938873",METAL,.024)
+		box(x,.172,-10.38,.22,.23,.61,IRON,METAL,.016)
+		for y in [.44,3.66]:box(x,y,-10.16,.278,.14,.209,DARK,METAL)
+	# Local closedown vignette behind checkout 3.
+	layer="story"
+	at(5.06,.021,8.68,-27.)
+	cart(0,0)
+	for j in 3:box(.17*cos(j*3.),.78,.216*sin(j*4.),.253,.34,.184,TINS[j],PACK,.016)
+	at(0,0,0)
