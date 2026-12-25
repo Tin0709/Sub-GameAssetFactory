@@ -24,6 +24,16 @@ func set_audio_enabled(value:bool)->void:
 
 func _has_fixed_fixture()->bool:return true
 
+func _sync_forest_night_lights()->void:
+	var lit:=forest_active() and atmosphere_review=="combined" and not _balanced_preview
+	var moon:=moonlight_weight(hour) if lit else 0.
+	var phase:=forest_replay.evening_weight(hour) if lit else 0.
+	forest_replay.update(level,phase,_lighting_scale(&"forest_replay_emission"),
+		_lighting_scale(&"forest_replay_placement")==1.,_lighting_scale(&"forest_replay_halo")*lerpf(1.,.67,_night_glare_weight()),
+		_lamp_compression(),lit and keep_unlit_fixtures(_biome_profile))
+	forest_replay.publish_bounce(_lighting_scale(&"forest_replay_bounce"))
+	sculk_surface.update(level,moon,_lighting_scale(&"sculk_surface"))
+
 func _add_level_controls(box:VBoxContainer)->void:
 	for row in [
 		["ForestSpruce","Forest · MD2 tall spruce (Ctrl+G)"],

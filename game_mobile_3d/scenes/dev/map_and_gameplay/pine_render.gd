@@ -41,6 +41,9 @@ func _load_graphics_profile()->void:
 	for id in [&"projected_sun_shift",&"projected_sun_local_region",&"projected_sun_local_shift",&"projected_path_recovery_region",&"afternoon_lighting_profile",&"afternoon_lighting_sha256"]:
 		_graphics_properties[id]=source.get(id)
 	_graphics_properties[&"map_layout_path"]="res://scenes/dev/map_and_gameplay/layout.gd"
+	_graphics_properties[&"forest_replay_site"]=Vector2(-12.5,-3.5)
+	_graphics_properties[&"forest_replay_steps_site"]=Vector2(8.5,-11.5)
+	_graphics_properties[&"sculk_surface_sites"]=PackedVector2Array([Vector2(-13,-6),Vector2(10,-11),Vector2(43,17)])
 	defaults.free()
 	source.free()
 

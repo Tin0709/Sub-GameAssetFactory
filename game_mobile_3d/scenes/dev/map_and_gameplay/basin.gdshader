@@ -8,6 +8,18 @@ uniform bool corner_response=true;
 uniform bool surface_response=true;
 // Runtime material response for the valley instead of WorldMap's static cell indices.
 uniform vec3 phase; // daylight, twilight, moonlight
+uniform vec2 low_sun;
+uniform vec4 replay;
+uniform float forest_replay_surface_bounce;
+uniform float stone_sunset_beam;
+uniform float night_stone_blue_softness;
+uniform float dawn_stone_sky_color;
+uniform float stone_wall_sky_balance;
+uniform float stone_top_sky_color;
+uniform float mist_canopy_ambient;
+uniform float distant_terrain;
+uniform float cliff_vista;
+uniform float cliff_vista_feather;
 uniform float regional_sky=0.;
 uniform float daylight_bounce=0.;
 uniform float day_stone_bounce_focus=0.;
@@ -137,7 +149,13 @@ void fragment(){
 	rock+=day*wall*.039*stone_day_face_fill;
 	rock+=dusk*wall*(.035*stone_twilight_sky+sky_tint*stone_dusk_sky_chroma);
 	rock+=night*(vec3(.011,.014,.018)*night_stone_fill_balance+sky_tint*top*night_stone_top_cool);
+	rock+=low_sun.x*vec3(.042,.018,.008)*dawn_stone_sky_color;
+	rock.b*=1.-.36*night*night_stone_blue_softness;
+	rock*=1.+wall*vec3(.18,.04,-.12)*stone_wall_sky_balance+top*vec3(-.06,.06,.19)*stone_top_sky_color;
 	EMISSION=ALBEDO*sky*(bounce+highland*rock);
+	vec3 source=replay.xyz-world;
+	float source_dist=dot(source,source);
+	EMISSION+=replay.w*forest_replay_surface_bounce*vec3(.17,.36,.51)*max(dot(source,face),0.)/(1.+source_dist);
 	ROUGHNESS=1.;
 	vec4 air=gaf_surface_mist(SCREEN_UV,-VERTEX.z,INV_VIEW_MATRIX[3].xyz,-INV_VIEW_MATRIX[2].xyz,vec2(PROJECTION_MATRIX[0][0],PROJECTION_MATRIX[1][1]));
 	// Sample the local openings and foothills instead of a fixed reference-map fog atlas.
@@ -145,6 +163,10 @@ void fragment(){
 	haze*=1.+.36*basin_sunlit_mist*highland+.32*east_sunlit_mist*smoothstep(50.,111.,world.x);
 	air.rgb+=haze*vec3(.041,.032,.016)+sky_tint*sky*(day*mist_sky_scatter+dusk*mist_dusk_sky_scatter);
 	air.a*=1.-mist_rear_ambient*.18*smoothstep(26.,39.,-VERTEX.z);
+	air.rgb*=1.-mist_canopy_ambient*.32*cover;
+	float far_band=smoothstep(3.,7.+6.*cliff_vista_feather,height);
+	air.rgb+=vec3(.025,.051,.083)*far_band*(dusk*distant_terrain+.47*cliff_vista*day);
+	air.a=mix(air.a,1.,far_band*(1.-cliff_vista)*.32);
 	FOG=air;
 }
 
@@ -166,6 +188,7 @@ void light(){
 		tone+=path*day*(path_sun_response*(beam-.68)*.35+path_projector_lift*patch*.60);
 		tone+=day*path*(vec3(.076,.027,-.072)*path_sun_core*beam+vec3(-.04,.015,.074)*path_sky_chroma);
 		tone+=day*stone*stone_projector_lift*patch*.6;
+		tone*=1.-.26*stone*low_sun.y*stone_sunset_beam;
 		tone+=turf_weight*day*projected_shadow_fill*(beam-.75)*.24;
 		irradiance*=transmission*tone;
 		float soft=shadow_diffuse_return*(1.-.36*ground_shadow_fill_reduction);
