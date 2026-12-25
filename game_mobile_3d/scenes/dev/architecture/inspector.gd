@@ -126,19 +126,40 @@ func tour(w:float,h:float)->void:
 	panel(Rect2((w-span)*.5-18,h-57,span+36,38),INK)
 	text((w-span)*.5,h-32,help,14)
 
+func draw_street(w:float,h:float)->void:
+	var visit=lab.street
+	var x:=w*.5-496.
+	panel(Rect2(x,16,992,58),INK)
+	text(x+15,42,"THE CREEK",15,GOLD)
+	text(x+15,60,"MAIN STREET   /   01",11,ACCENT)
+	for i in 3:
+		button(Rect2(x+144+142*i,28,137,34),visit.Plans.TITLES[i],"layout"+str(i),visit.layout==i,13)
+	for i in 4:
+		button(Rect2(x+582+81*i,28,77,34),visit.VIEWS[i],"lens"+str(i),visit.lens==i,12)
+	button(Rect2(x+913,28,67,34),"Thoát","back",false,13)
+	panel(Rect2(x,h-64,992,48),INK)
+	text(x+16,h-35,"1–3  Bố cục    ·    V  Góc nhìn    ·    WASD  Di chuyển    ·    Chuột phải  Xoay    ·    Cuộn  Zoom    ·    R  Đặt lại    ·    H  Ẩn",13)
+	button(Rect2(x+760,h-56,91,32),"B   Mái","roof",visit.covered,13)
+	button(Rect2(x+858,h-56,120,32),"L   "+timestamp(lab.lighting.minutes),"light",false,13)
+	if not visit.player:text(x,102,"Thiếu mẫu Jade cục bộ",15,GOLD)
+
 func _draw()->void:
 	targets.clear()
 	var viewport:=get_viewport_rect().size
 	draw_set_transform(Vector2.ZERO,0.,Vector2.ONE*ratio)
 	var w:=viewport.x/ratio
 	var h:=viewport.y/ratio
+	if lab.street:
+		draw_street(w,h)
+		return
 	panel(Rect2(22,605,222,49),INK)
 	button(Rect2(35,613,196,33),"Z    Giới hạn    %d FPS"%lab.active_fps,"fps",lab.active_fps==120,13)
 	if lab.home:
 		tour(w,h)
 		return
-	panel(Rect2(w*.5-130,22,260,54),INK)
-	button(Rect2(w*.5-119,32,238,34),"9    Nhà gỗ đồng quê    →","home",false,14)
+	panel(Rect2(w*.5-238,22,476,54),INK)
+	button(Rect2(w*.5-228,32,219,34),"9    Nhà gỗ đồng quê    →","home",false,14)
+	button(Rect2(w*.5,32,228,34),"M    The Creek · Main Street","street",true,14)
 	if lab.home_error!="":text(w*.5-106,95,lab.home_error,13,GOLD)
 	panel(Rect2(22,22,222,412),INK)
 	var f=lab.furniture
