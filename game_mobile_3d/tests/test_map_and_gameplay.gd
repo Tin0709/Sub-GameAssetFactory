@@ -95,6 +95,8 @@ func run():
 	check(app.player.run_speed==7. and app.player.walk_speed==2.,"MechanicLab speeds")
 	check(app.player.visual.scale.is_equal_approx(Vector3.ONE),"MechanicLab full-size Jade")
 	check(is_equal_approx(app.camera.size,14.5),"MechanicLab starting zoom")
+	var distance:float=app.ARM.length()+app.CANOPY_BACKOFF
+	check(is_equal_approx(distance-app.camera.near,33.) and is_equal_approx(app.camera.far-distance,47.),"WorldMap depth around player")
 	check(app.clock.visible and app.clock.slider.value==720,"Start at noon")
 	key(KEY_T)
 	check(not app.clock.visible and app.get_node("HUD").visible,"Hide clock only")
@@ -109,6 +111,8 @@ func run():
 		if not app.daylight.samples.is_empty():
 			var row=app.daylight.samples[minute%1440]
 			check(app.sun.basis.is_equal_approx(row[0][0]),"Sun direction %s"%minute)
+			check(is_equal_approx(app.sun.shadow_opacity,row[0][3]) and is_equal_approx(app.sun.shadow_blur,row[0][4]),"Shadow profile %s"%minute)
+			check(is_equal_approx(app.sun.directional_shadow_max_distance-distance,4.),"WorldMap shadow reach %s"%minute)
 			check(is_equal_approx(app.env.ambient_light_energy,row[1][1]),"Sky %s"%minute)
 	key(KEY_RIGHT)
 	check(app.clock.slider.value==1,"Wrap midnight")
@@ -156,6 +160,7 @@ func run():
 	key(KEY_B)
 	await process_frame
 	check(app.overview and not cover.visible and not app.forest.visible,"Overview keeps vegetation hidden")
+	check(app.camera.far>=380. and app.sun.directional_shadow_max_distance>=380.,"Wide shadow coverage")
 	key(KEY_G)
 	check(app.forest.visible and not cover.visible,"Overview shows trees without local cover tiles")
 	key(KEY_G)
@@ -169,6 +174,7 @@ func run():
 	key(KEY_R)
 	for i in 3:await physics_frame
 	check(not app.plan.visible and not root.disable_3d and not app.overview and app.player.position.length()<.1,"Reset")
+	check(is_equal_approx(app.camera.far-app.camera.near,80.) and is_equal_approx(app.sun.directional_shadow_max_distance-distance,4.),"Restore Gameplay shadows")
 	check(not cover.visible and not app.forest.visible and app.grass_button.is_visible_in_tree(),"Keep vegetation off after reset")
 	key(KEY_G)
 	await physics_frame

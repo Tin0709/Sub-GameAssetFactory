@@ -453,8 +453,7 @@ func _frame_player(p:Vector3,delta:float)->void:
 	if overview:return
 	# Keep the lab's support tracking and close-zoom headroom. Move the
 	# orthographic camera back along its view ray to clear the forest canopy.
-	var arm:=ARM.rotated(Vector3.UP,yaw).limit_length(ARM.length())
-	arm+=arm.normalized()*CANOPY_BACKOFF
+	var arm:=ARM.rotated(Vector3.UP,yaw)*(1.0+CANOPY_BACKOFF/ARM.length())
 	camera.size=zoom
 	camera.basis=Basis.looking_at(-arm)
 	super._frame_player(p,delta)
