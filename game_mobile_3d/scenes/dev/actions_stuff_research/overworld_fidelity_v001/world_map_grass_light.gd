@@ -12,6 +12,7 @@ var _records:Array[Dictionary]=[]
 var _variants:Dictionary={}
 var _edge_mipmaps: Dictionary[Texture2D, Texture2D] = {}
 var _ground_sky:Texture2D
+var _runtime_sky:Texture2D
 var _ground_sky_checked:=false
 var _ground_sky_state:=Vector4.INF
 var _grass_shade_color := Vector3.INF
@@ -358,11 +359,25 @@ func sync_root_palette() -> void:
 		row.material.set_shader_parameter("study_grass_root_palette", palette)
 		row.material.set_shader_parameter("grass_blade_gain", blades)
 
+func set_runtime_sky(field:Texture2D,origin:Vector2)->void:
+	# A procedural world owns its irradiance field. Never reuse another map's bake.
+	_runtime_sky=field
+	_ground_sky=field
+	_ground_sky_checked=false
+	_ground_sky_state=Vector4.INF
+	if field:field.set_meta("origin",origin)
+
 func _sync_ground_sky()->void:
 	var terrain: Node = world.get("terrain_light")
 	var blend:float=world.showcase.grass_sky_fill_mix_scale()
 	var state:=Vector4.ZERO
-	if blend>0. and terrain!=null and terrain.is_active():
+	if blend>0. and _runtime_sky!=null:
+		var env:Environment=world.get_node("WorldEnvironment").environment
+		var c:=env.ambient_light_color.srgb_to_linear()
+		var ref:=Color(.55,.71,.83).srgb_to_linear()
+		var tint:Vector3=Vector3(c.r/ref.r,c.g/ref.g,c.b/ref.b)*env.ambient_light_energy/.36*world.showcase.surface_sky_scale()
+		state=Vector4(tint.x,tint.y,tint.z,blend)
+	elif blend>0. and terrain!=null and terrain.is_active():
 		if not _ground_sky_checked:
 			_ground_sky_checked=true
 			if ResourceLoader.exists(GROUND_SKY_PATH):

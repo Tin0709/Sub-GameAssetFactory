@@ -38,6 +38,8 @@ func _load_graphics_profile()->void:
 			_graphics_properties[prop.name]=defaults.get(prop.name)
 	for id in [&"biome_graphics",&"scene_lighting_mix",&"additional_lighting_mixes",&"local_mist_region",&"alternate_mist_region",&"night_mist_region",&"additional_mist_region",&"regional_sky_region",&"local_diffuse_region",&"additional_local_diffuse_region"]:
 		_graphics_properties[id]=source.get(id)
+	for id in [&"projected_sun_shift",&"projected_sun_local_region",&"projected_sun_local_shift",&"projected_path_recovery_region"]:
+		_graphics_properties[id]=source.get(id)
 	_graphics_properties[&"map_layout_path"]="res://scenes/dev/map_and_gameplay/layout.gd"
 	defaults.free()
 	source.free()

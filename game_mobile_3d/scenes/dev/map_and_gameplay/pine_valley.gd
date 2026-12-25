@@ -116,6 +116,7 @@ func _ready() -> void:
 	super._ready()
 	town.assemble(self)
 	if town.ready:
+		if live_graphics:look.materials[&"pine_hollow"]=town.mat
 		var walls:Array[Node]=[town.world.get_node("Solids")]
 		$Zombies.set_lab_spawn_obstacles(town.bounds,walls)
 	get_window().title = "Map and Gameplay   /   Rừng thông  ·  Pine Hollow"

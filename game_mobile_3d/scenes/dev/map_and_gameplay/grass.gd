@@ -15,6 +15,11 @@ var forest_cover_enabled:=true
 var forest_cover_species:=[0,1,2]
 var wind_enabled:=true
 var interactions_enabled:=true
+	set(value):
+		interactions_enabled=value
+		reset()
+		for mat in _plants:
+			mat.set_shader_parameter("interaction_center",_origin if value else Vector2(10000.,10000.))
 var gusts:=Wind.new()
 var fern_index:=-1
 var forest_fern_enabled:=true

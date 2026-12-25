@@ -28,14 +28,18 @@ func setup(lab:Node)->void:
 			var gain:=clampf(.91+.16*basin.field[k+3]/255.,.84,1.07)
 			roots.set_pixel(x,z,Color(open.r*gain,open.g*gain,open.b*gain))
 	_roots=ImageTexture.create_from_image(roots)
+	lab.cover.grass_light.set_runtime_sky(_roots,Vector2(ORIGIN))
 	lab.forest.shade_map.clear()
 	var strips:Array[Image]=[]
+	var pixels:=occlusion.get_data()
+	var slice:=PackedByteArray()
+	slice.resize(SIZE.x*12)
 	for z in SIZE.y:
-		var strip:=Image.create_empty(SIZE.x,12,false,Image.FORMAT_R8)
 		for h in 12:
+			var weight:=1.-smoothstep(2.,11.,h)
 			for x in SIZE.x:
-				strip.set_pixel(x,h,Color(occlusion.get_pixel(x,z).r*(1.-smoothstep(2.,11.,h)),0,0))
-		strips.append(strip)
+				slice[h*SIZE.x+x]=roundi(pixels[z*SIZE.x+x]*weight)
+		strips.append(Image.create_from_data(SIZE.x,12,false,Image.FORMAT_R8,slice))
 	_volume.create(Image.FORMAT_R8,SIZE.x,12,SIZE.y,false,strips)
 	RenderingServer.global_shader_parameter_set("gaf_spruce_sky_volume",_volume)
 	RenderingServer.global_shader_parameter_set("gaf_spruce_sky_extent",Vector3(SIZE.x,12,SIZE.y))
@@ -120,22 +124,8 @@ func sync(sc:Node)->void:
 	tree.set_shader_parameter("wind_gain",sc._lighting_scale(&"tree_wind"))
 	tree.set_shader_parameter("bark_gain",.72+.28*sc._lighting_scale(&"bark_irradiance"))
 	tree.set_shader_parameter("leaf_gain",.84+.16*sc._lighting_scale(&"tree_shade"))
-	var mix:float=sc.grass_sky_fill_mix_scale()
-	var light=lab.cover.grass_light
-	if not light.active or mix<=0.:return
-	var env:Environment=lab.env
-	var c:=env.ambient_light_color.srgb_to_linear()
-	var ref:=Color(.55,.71,.83).srgb_to_linear()
-	var scale_rgb:Vector3=Vector3(c.r/ref.r,c.g/ref.g,c.b/ref.b)*env.ambient_light_energy/.36*sc.surface_sky_scale()
-	for entry in light._records:
-		var mat:ShaderMaterial=entry.material
-		mat.set_shader_parameter("study_ground_sky",_roots)
-		mat.set_shader_parameter("study_ground_sky_origin",Vector2(ORIGIN))
-		mat.set_shader_parameter("study_ground_sky_scale",scale_rgb)
-		mat.set_shader_parameter("study_ground_sky_mix",mix)
-		mat.set_shader_parameter("study_grass_sky_height",sc.grass_sky_height_mix())
-		mat.set_shader_parameter("study_grass_shade_color",sc.grass_shade_color_mix())
-		mat.set_shader_parameter("turf_ambient_color",sc.turf_ambient_color())
+	tree.set_shader_parameter("receive_mist",sc.grove_mist_enabled)
+	if lab.town.ready:lab.town.mat.set_shader_parameter("clouds_enabled",direct)
 
 func _exit_tree()->void:
 	RenderingServer.global_shader_parameter_set("gaf_spruce_sky_region",Vector4.ZERO)
