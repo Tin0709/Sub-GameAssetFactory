@@ -80,7 +80,8 @@ void fragment(){
 	ROUGHNESS=id==4.?.46:.91;
 	SPECULAR=id==4.?.34:.11;
 	// Local irradiance on the building only. Exterior sky and exposure stay untouched.
-	vec4 field=texture(irradiance,(p.xz+vec2(24.,20.))/vec2(48.,46.));
+	vec4 field=vec4(0.);
+	if(use_zones || (use_spill && night>.0))field=texture(irradiance,(p.xz+vec2(24.,20.))/vec2(48.,46.));
 	float inside=use_zones?field.a*(1.-smoothstep(4.6,5.,p.y)):0.;
 	AO=mix(1.,.13+.69*field.r,inside);
 	AO_LIGHT_AFFECT=0.;

@@ -91,6 +91,7 @@ func route():
 func run():
 	await setup()
 	audit()
+	validate_meshes()
 	if mode in ["before","perf"]:
 		await measure("facade")
 		start()
@@ -286,13 +287,14 @@ func film():
 		if i==321:Input.action_release("move_backward")
 		if i>=154:
 			s.zoom=lerpf(1.,.61,smoothstep(154.,287.,i))
-			s.orbit=deg_to_rad(31.+21.*sin((i-154.)*.019))
+			s.orbit=deg_to_rad(31.+29.*smoothstep(277.,356.,i))
 		if was!=m.opened:
 			changes+=1
 			print("CROSS ",i," ",m.to_local(s.player.position))
 			was=m.opened
 		if i%2==0:await record(i/2)
 	print("CROSSES ",changes)
+	check(changes==2,"entry and exit once each")
 	for i in 120:
 		await physics_frame
 		s.orbit=deg_to_rad(31.+i*.55)
@@ -313,7 +315,7 @@ func film():
 	for i in 3:
 		m.cover.mode=i
 		m.mat.set_shader_parameter("reveal_mode",i)
-		for reveal in [.11,.293]:
+		for reveal in [.295,.435]:
 			m.set_process(false)
 			start()
 			m.cover.amount=0.
@@ -326,3 +328,18 @@ func film():
 	board("modes")
 	for i in 60:
 		check(m.cover.crosses(Vector3(-6.,0.,13.2+sin(i)*.09)) or i==0,"hysteresis")
+
+func validate_meshes():
+	for mesh in [m.unit(false),m.unit(true)]:
+		var arr=mesh.surface_get_arrays(0)
+		var points:PackedVector3Array=arr[Mesh.ARRAY_VERTEX]
+		var normals:PackedVector3Array=arr[Mesh.ARRAY_NORMAL]
+		var idx:PackedInt32Array=arr[Mesh.ARRAY_INDEX]
+		for i in points.size():
+			var u:int=int(arr[Mesh.ARRAY_TEX_UV][i].x)
+			for d in 3:
+				if d!=u:points[i][d]*=.76
+		for j in range(0,idx.size(),3):
+			var a:=points[idx[j]]
+			var n:Vector3=(points[idx[j+2]]-a).cross(points[idx[j+1]]-a).normalized()
+			check(n.dot(normals[idx[j]])>.999,"face winding")
