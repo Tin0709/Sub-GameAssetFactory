@@ -61,3 +61,21 @@ godot --path . --audio-driver Dummy --rendering-method mobile --rendering-driver
 ```
 
 Kiểm tra cờ REVIEW DONE true cùng exit code. [Bài kiểm tra](../../../../tests/review_alder.gd) khởi tạo đúng scene của lab, lấy ảnh viewport sau draw, đi thật từ vạch vào kho và từ bến vào kho. Chín tuyến bổ sung đo tia ở hai bên thân và hai độ cao. Tia chỉ kiểm tra khoảng hở. Các bài headless test_architecture, test_cottage_visit, review_architecture_street kiểm tra hồi quy riêng. Giữ nguyên ngân sách FPS của lab trong bản chơi.
+
+## Đo tại CP02
+
+Godot 4.7.2, Windows D3D12, Forward Mobile, RTX 4070 Ti SUPER, cửa sổ 1440 × 810, MSAA 4×. Chạy cùng lệnh review với `--quit-after 2400 -- <folder>/bench perf --alder`. Không chụp ảnh khi đo. Bỏ 45 khung hình đầu rồi giữ 240 khung hình cho mỗi vị trí. So C → D trong cùng tiến trình, cùng camera thế giới, 13:30, HUD tắt. Mẫu nhân vật đứng yên. Số liệu viewport chỉ bao gồm thời gian render. D là cả điều chỉnh bố cục lẫn chi tiết cửa hàng.
+
+| Cảnh | GPU trung vị (ms) | GPU P95 (ms) | CPU render trung vị (ms) | Lệnh vẽ hiện | Primitive hiện |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| C mặt tiền | 1,97 | 3,17 | 0,167 | 29 | 46.550 |
+| D mặt tiền | 3,49 | 4,22 | 0,181 | 77 | 119.614 |
+| C Jade ngoài sân | 3,19 | 4,08 | 0,165 | 15 | 15.170 |
+| D Jade ngoài sân | 3,07 | 4,68 | 0,162 | 45 | 82.434 |
+| D giữa hai kệ | 3,13 | 4,67 | 0,168 | 64 | 140.854 |
+| D mắt Jade | 3,18 | 4,69 | 0,173 | 105 | 256.520 |
+
+Lượt chụp 60 mẫu trước đó ghi nhận P95 giữa kệ 13,38 ms. Kết quả thay đổi theo lượt, đặc biệt với xung GPU và tải chụp ảnh. Không diễn giải chênh lệch nhỏ ngoài sân thành tăng FPS. Chưa đo trên điện thoại thật và chưa đo chi phí nhiều cửa hàng đầy đủ cùng lúc.
+
+- Từ lượt 3 đến bản giao, thu gọn 168 nhóm MultiMesh xuống 56, tắt bóng chi tiết hàng hóa, gom theo khu, giới hạn nhóm sản phẩm ở xa, bỏ qua nội thất bị mái che ở góc cao. Lệnh vẽ mặt tiền 155 → 77. Va chạm gồm 119 khối đơn giản riêng cửa hàng. Cắt theo camera có thể lộ chuyển tiếp khi qua ngưỡng mái.
+- Đánh giá độc lập đã phát hiện các vách thừa ở bến hàng, bao bì đồng dạng và trùng chỉ dẫn. Đã sửa hệ tọa độ vách, tách nhóm hàng và chân đế, thêm bảng tin, đảo cây và đèn, căn vạch đường theo cửa. Kiểm lại bóng và góc cắt mái sau khi đi thử. Điều kiện duyệt tiếp theo là cảm giác của người chơi khi đi xuyên cửa hàng và khi quan sát từ góc gameplay.
