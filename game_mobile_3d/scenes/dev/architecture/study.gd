@@ -495,7 +495,8 @@ func command(action:String)->void:
 	if street:
 		if action=="back":
 			street.restore()
-			street.free()
+			remove_child(street)
+			street.queue_free()
 			street=null
 			camera.make_current()
 			panel.clock.show()
