@@ -6,6 +6,14 @@ const BLOOMS := ["SM_TulipPink_A","SM_CornflowerBlue_A","SM_OxeyeDaisy_A","SM_Da
 const FIRST_FLOWER := 3+FANS
 var belt := FastNoiseLite.new()
 var drift := FastNoiseLite.new()
+var grass_enabled := true
+
+func set_grass_enabled(enabled:bool)->void:
+	grass_enabled=enabled
+	for tile:Node3D in live.values():
+		for batch:MultiMeshInstance3D in tile.get_children():
+			if _meshes.find(batch.multimesh.mesh)<FIRST_FLOWER:
+				batch.visible=enabled
 
 func grow(actor:CharacterBody3D)->bool:
 	var bundle:=Bundle.new()
@@ -109,4 +117,6 @@ func seed_cell(cell:Vector2i)->void:
 				_layout._add_patch(_batches[flower],bounds,p,angle,Vector2(h*maxf(bounds.size.x,bounds.size.z)/bounds.size.y,h),phase,0.)
 	for i in _meshes.size():
 		if not _batches[i].is_empty():
-			node.add_child(_batch(_meshes[i],_batches[i],i<3))
+			var batch:=_batch(_meshes[i],_batches[i],i<3)
+			batch.visible=grass_enabled or i>=FIRST_FLOWER
+			node.add_child(batch)

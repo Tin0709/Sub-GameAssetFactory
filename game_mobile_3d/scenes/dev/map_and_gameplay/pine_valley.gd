@@ -39,6 +39,7 @@ var label := Label.new()
 var toolbar := HBoxContainer.new()
 var gun_buttons: Array[Button] = []
 var wave_button := Button.new()
+var grass_button := Button.new()
 var notice := Label.new()
 @onready var plan:Control = $MapHUD/Plan
 @onready var sun:DirectionalLight3D = $Sun
@@ -151,7 +152,18 @@ func _hud()->void:
 	panel.mouse_filter=Control.MOUSE_FILTER_IGNORE
 	panel.position=Vector2(18,16)
 	$MapHUD.add_child(panel)
-	panel.add_child(label)
+	var row:=HBoxContainer.new()
+	row.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	row.add_theme_constant_override("separation",16)
+	panel.add_child(row)
+	row.add_child(label)
+	grass_button.name="GrassToggle"
+	grass_button.focus_mode=Control.FOCUS_NONE
+	grass_button.custom_minimum_size=Vector2(100,40)
+	grass_button.add_theme_font_size_override("font_size",15)
+	grass_button.text="G   Tắt cỏ"
+	grass_button.pressed.connect(_toggle_grass)
+	row.add_child(grass_button)
 	label.add_theme_color_override("font_color",Color("edf4dc"))
 	label.add_theme_font_size_override("font_size",15)
 	label.mouse_filter=Control.MOUSE_FILTER_IGNORE
@@ -208,6 +220,10 @@ func _hud()->void:
 		armory.hide()
 	get_viewport().size_changed.connect(_fit_hud)
 	_fit_hud()
+
+func _toggle_grass()->void:
+	cover.set_grass_enabled(not cover.grass_enabled)
+	grass_button.text="G   Tắt cỏ" if cover.grass_enabled else "G   Bật cỏ"
 
 func _fit_hud()->void:
 	var size:=get_viewport().get_visible_rect().size
@@ -324,6 +340,7 @@ func _reset_view()->void:
 
 func _view(wide:bool)->void:
 	overview=wide
+	grass_button.visible=not wide
 	_pause_review()
 	_sync_camera_light()
 	cover.visible=not wide
@@ -439,6 +456,8 @@ func _map_shortcut(e:InputEventKey)->void:
 				KEY_T:
 					clock_enabled=not clock_enabled
 					_sync_hud()
+				KEY_G:
+					if not overview:_toggle_grass()
 				KEY_LEFT,KEY_RIGHT:
 					clock.nudge((60 if e.shift_pressed else 1)*(1 if code==KEY_RIGHT else -1))
 				KEY_Z:_start_wave()
