@@ -1,11 +1,7 @@
 extends "res://scenes/dev/architecture/creek/retail.gd"
 ## Alder Foods, c. 1996. Receiving and utility entrance on the north apron.
-const CLAY:="aa5941"
-const BUFF:="dbc398"
-const TRIM:="ede0bd"
 const ENTRY:=-6.
 const EXIT:=5.
-const BACK:=-4.35
 var aged:=false
 var opened:=false
 
@@ -90,24 +86,9 @@ func envelope()->void:
 	base(0,4.05,0,28,2.0,.4,BUFF,BLOCK)
 	layer="shell"
 	for section in [[-14.,-7.32],[-4.68,3.68],[6.32,14.]]:
-		var w:float=section[1]-section[0]
-		var cx:float=section[0]+w*.5
-		hit(cx,1.56,0,w,3.12,.33)
-		box(cx,.25,0,w,.53,.45,CLAY,BRICK)
-		box(cx,.56,0,w,.11,.54,TRIM,STONE,.02)
-		pane(cx,1.86,0,w,2.56)
-		for h in [.65,2.54,3.03]:box(cx,h,0,w,.104,.24,DARK,METAL,.012)
-		var n:=ceili(w/2.4)
-		for i in n+1:box(section[0]+w*i/n,1.83,0,.118,2.6,.24,DARK,METAL,.013)
-		box(cx,1.23,.03,w,.097,.045,SUN)
+		store_window(section[0],section[1])
 	for x in [ENTRY,EXIT]:
-		for sign_x in [-1,1]:
-			box(x+sign_x*1.39,1.51,0,.21,3.06,.34,GREEN,METAL,.024)
-			box(x+sign_x*1.04,1.25,-.15,.47,2.49,.12,IRON,METAL,.014)
-		box(x,2.82,0,2.88,.52,.43,GREEN,METAL,.02)
-		for i in 2:box(x+(-1.+i*2.),2.82,.226,.23,.078,.048,SUN,METAL)
-		for s in [-1,1]:hit(x+s*1.04,1.25,-.15,.47,2.49,.14)
-		box(x,.017,-1.24,2.93,.041,2.15,"40554b",RIB,.01)
+		sliding_entry(x)
 	at(0,0,0)
 
 func fascia()->void:
@@ -156,24 +137,10 @@ func plant()->void:
 	for i in range(-7,8):
 		box(i*2.15,5.181,0,.036,.014,19.8,"655f58")
 	for s in [-1,1]:
-		box(0,5.28,s*9.84,34.24,.46,.42,"bcb09b",BLOCK)
-		box(0,5.53,s*9.84,34.38,.12,.53,IRON,METAL,.024)
-		box(16.86*s,5.28,0,.42,.46,19.65,BUFF,BLOCK)
-		box(16.86*s,5.53,0,.53,.12,19.64,IRON,METAL,.018)
+		parapet(s,34.,20.)
 	for p in [[-10.,-4.,0.],[5.,-2.,90.],[11.,-5.,180.]]:
 		at(p[0],5.18,p[1],p[2])
-		box(0,.12,0,4.65,.26,2.73,IRON,METAL,.04)
-		box(0,.74,0,4.3,1.13,2.48,"b8b3a3",METAL,.048)
-		box(0,1.31,0,4.42,.13,2.58,"e3d8bd",METAL,.022)
-		for x in [-1.08,1.08]:
-			box(x,.77,1.25,1.83,.82,.087,DARK,METAL)
-			for i in 6:box(x,.43+i*.129,1.31,1.78,.048,.09,"8b8c82",METAL)
-			box(x,1.423,0,1.65,.12,1.65,IRON,METAL,.038)
-			box(x,1.494,0,1.37,.05,1.37,INK)
-			for i in range(-3,4):
-				box(x+i*.194,1.535,0,.044,.046,1.44,SILVER,METAL)
-			box(x,1.57,0,.4,.081,.4,"87877c",METAL,.024)
-		box(.88,.45,-1.86,.96,.68,1.6,SILVER,METAL,.035)
+		condenser()
 	at(0,0,0)
 	for p in [[-11.,-6.],[12.,4.],[14.,-1.],[-4.,3.],[-2.,-6.]]:
 		box(p[0],5.25,p[1],.88,.19,.88,IRON,METAL)
@@ -273,25 +240,6 @@ func yard()->void:
 		box(-11.,.24+j*.43,10.86,1.66,.415,1.12,OAK,WOOD,.024)
 		box(-11.,.33+j*.43,11.44,1.32,.09,.06,DARK)
 	hit(-11.,.65,10.86,1.65,1.32,1.11)
-
-func bollard(x,z)->void:
-	base(x,.53,z,.196,1.08,.198,SUN,METAL,.029)
-	box(x,.84,z,.202,.105,.21,INK,METAL)
-
-func cart(x,z)->void:
-	for a in [-1,1]:
-		for b in [-1,1]:
-			box(x+.32*a,.13,z+.409*b,.12,.21,.15,IRON,METAL,.022)
-			box(x+.32*a,.61,z+.409*b,.045,.94,.045,SILVER,METAL)
-		for k in 4:
-			box(x,.651+k*.128,z+.41*a,.66,.032,.033,SILVER,METAL)
-			box(x+.32*a,.651+k*.128,z,.034,.034,.84,SILVER,METAL)
-		for k in range(-2,3):
-			box(x+k*.118,.812,z+.41*a,.022,.448,.023,IRON,METAL)
-			box(x+.32*a,.812,z+.151*k,.022,.448,.023,IRON,METAL)
-		box(x+.32*a,.26,z,.061,.053,.84,IRON,METAL)
-	box(x,.58,z,.7,.07,.9,DARK,METAL)
-	box(x,1.08,z+.46,.82,.09,.096,RED,METAL,.02)
 
 func frontage()->void:
 	# Narrow curb gardens keep both driveways open. The lamps line up with the bay ends.

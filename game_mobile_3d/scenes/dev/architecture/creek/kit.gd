@@ -133,6 +133,17 @@ func box(x,y,z,w,h,d,c,kind:=0,edge:=.0,glow:=.0,vertical:=false)->void:
 	var pos:=frame*Vector3(x,y,z)
 	var beveled:=edge>.0001
 	var key:=Vector3i(floori(pos.x/12.),int(beveled),floori(pos.z/12.))
+	# The whole envelope and scattered details share one draw per mesh type.
+	# Keep fixture / stock bins local for moving through the store.
+	if layer not in ["goods","reserve","fit","yard"]:
+		key.x=0
+		key.z=0
+	elif layer=="yard":
+		key.x=int(pos.x>=0)
+		key.z=int(pos.z>9.)
+	else:
+		key.x=floori((pos.x+5.)/11.)
+		key.z=int(pos.z>1.)
 	if not batches.has(layer):batches[layer]={}
 	if not batches[layer].has(key):batches[layer][key]=[]
 	var parts:Array=batches[layer][key]
@@ -140,7 +151,7 @@ func box(x,y,z,w,h,d,c,kind:=0,edge:=.0,glow:=.0,vertical:=false)->void:
 	parts.append(Color(c).srgb_to_linear())
 	parts.append(Color(minf(edge,size[size.min_axis_index()]*.34),kind,glow,1. if vertical else 0.))
 	count+=1
-	if not stamp or absf(frame.basis.x[frame.basis.x.abs().max_axis_index()])<.999:return
+	if layer in ["reserve","fresh","story","ceiling"] or not stamp or absf(frame.basis.x[frame.basis.x.abs().max_axis_index()])<.999:return
 	var rad:=(frame.basis*size).abs()*.5
 	var center:=pos+Vector3(24,1,20)
 	var lo:=Vector3i(((center-rad)*STEP).round()).clamp(Vector3i.ZERO,Vector3i(48,12,48)*STEP)

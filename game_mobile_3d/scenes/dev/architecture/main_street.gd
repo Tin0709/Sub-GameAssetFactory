@@ -32,7 +32,7 @@ func update_cover()->void:
 	if not plan.market:return
 	var follow:=lens==3 and not eyes
 	var foot:Vector3=plan.market.to_local(target)
-	var within:=absf(foot.x)<21. and foot.z<14. and foot.z> -18.5
+	var within:=absf(foot.x)<21. and foot.z<14. and foot.z> -12.25
 	plan.market.open_roof(not covered or (follow and within))
 	plan.market.mat.set_shader_parameter("cutaway",follow)
 	plan.market.mat.set_shader_parameter("eye_distance",view.position.distance_to(target))
@@ -47,6 +47,8 @@ func next_stop()->void:
 	var p:Vector2=STOPS[point]
 	target=plan.market.to_global(Vector3(p.x,.01,p.y))
 	player._reset_map_actor_at(target,.54)
+	if not eyes:
+		orbit=atan2(ARM.x,ARM.z)+(PI if point in [5,6] else 0.)
 	if eyes:
 		orbit=deg_to_rad([70.,31.,-14.,-40.,31.,211.,211.,31.][point])
 		pitch=.065

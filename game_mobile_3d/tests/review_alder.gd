@@ -124,6 +124,18 @@ func run():
 	if not lab.street:lab.command("street")
 	s=lab.street
 	lab.get_node("Interface").hide()
+	if mode=="all":
+		s.show_layout(2)
+		s.set_lens(1)
+		s.target=Vector3(-16,2,-20)
+		s.orbit=1.13
+		s.pitch=.43
+		s.zoom=28./float(s.Plans.SIZE[s.layout])
+		s.frame_view()
+		await bench("C-front")
+		s.set_lens(3)
+		await bench("C-jade")
+		s.show_layout(3)
 	if mode=="base":s.show_layout(2)
 	s.set_lens(1)
 	s.target=Vector3(-16,2,-20)

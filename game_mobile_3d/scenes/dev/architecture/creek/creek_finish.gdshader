@@ -33,7 +33,7 @@ float occ(vec3 a){
 	return texture(joints,(a+vec3(24.,1.,20.))/vec3(48.,12.,48.)).r;
 }
 void fragment(){
-	if(cutaway && !IN_SHADOW_PASS && VERTEX.z > -eye_distance+.65){
+	if(cutaway && !IN_SHADOW_PASS && p.y>.22 && VERTEX.z > -eye_distance+.65){
 		// Dissolve only the player-facing occluder. Leave the floor and shadows intact.
 		float r=length((VERTEX.xy-vec2(0.,.66))*vec2(.84,.72));
 		float screen=fract(52.982*fract(dot(floor(FRAGCOORD.xy),vec2(.06711,.00584))));

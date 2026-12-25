@@ -1,4 +1,4 @@
-extends "res://scenes/dev/architecture/creek/kit.gd"
+extends "res://scenes/dev/architecture/creek/storefront.gd"
 ## Reusable neighbourhood grocer fixtures. Module faces +Z.
 const TINS:=["d64830","f1a540","55847a","d77643","8c352e","608040","eee0ae","d2b46a"]
 const PAPER:=["98b1ad","d4b76c","f8e9cd","587089","c05d37","8d503e","e9d39b","639290"]
