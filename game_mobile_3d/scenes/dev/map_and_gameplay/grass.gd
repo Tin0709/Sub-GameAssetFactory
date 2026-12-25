@@ -48,7 +48,7 @@ func grow(actor:CharacterBody3D)->bool:
 		mat.set_shader_parameter("cell_limited_motion",false)
 		if mat.get_shader_parameter("tinted_grass")==true:
 			mat.set_shader_parameter("splayed_rest_motion",mat.get_shader_parameter("native_grass_albedo")!=true)
-			mat.set_shader_parameter("grass_blade_gain",Vector3(.90,1.05,.78))
+			mat.set_shader_parameter("grass_blade_gain",Vector3(.88,.99,.90))
 			mat.set_shader_parameter("study_grass_root_palette",Vector2(0.,Forest.source_grass_root_contact_ev))
 			mat.set_shader_parameter("study_grass_ground_tone",Forest.grass_ground_tone)
 			mat.set_shader_parameter("study_grass_sky_height",Forest.grass_sky_height)
@@ -96,13 +96,14 @@ func seed_cell(cell:Vector2i)->void:
 			_layout._add_patch(_batches[kind],_bounds[kind],p,angle,Vector2(width*maxf(_bounds[kind].size.x,_bounds[kind].size.z),height*_bounds[kind].size.y),phase,0.)
 			if land.field[k+1]>44 or p.y>0.:continue
 			# Drifts span tile borders and mix at the edge of a colony.
-			var bloom:=wave+.28*detail
-			if bloom>.16 and _random.randf()<smoothstep(.16,.48,bloom)*.87:
+			var glade:=1.-smoothstep(1.8,5.6,Vector2(p.x-3.,p.z+4.7).length())
+			var bloom:=maxf(wave+.23*detail,glade*.55)
+			if bloom>.125 and _random.randf()<smoothstep(.125,.39,bloom)*.89:
 				var flower:=FIRST_FLOWER
-				var tint:=detail+_random.randf_range(-.16,.16)
-				if tint<-.13:flower+=1
-				elif tint>.38:flower+=2
-				elif tint>.25:flower+=3
+				var tint:=detail*(1.-.72*glade)+_random.randf_range(-.22,.20)-.07*glade
+				if tint<-.125:flower+=1
+				elif tint>.42:flower+=2
+				elif tint>.32:flower+=3
 				var bounds:=_bounds[flower]
 				var h:=_random.randf_range(.68,.84)
 				_layout._add_patch(_batches[flower],bounds,p,angle,Vector2(h*maxf(bounds.size.x,bounds.size.z)/bounds.size.y,h),phase,0.)
