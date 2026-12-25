@@ -43,10 +43,15 @@ func run():
 	await process_frame
 	var original=lab.lighting.minutes
 	var pos=lab.camera.transform
-	lab.command("street")
+	if render:
+		await RenderingServer.frame_post_draw
+		check(lab.panel.press(lab.panel.targets.street.get_center()*lab.panel.ratio),"open button")
+	else:lab.command("street")
 	var s=lab.street
 	check(s.player!=null,"Jade")
-	if render:await shot("ui")
+	if render:
+		await shot("ui")
+		check(lab.panel.press(lab.panel.targets.lens2.get_center()*lab.panel.ratio) and s.lens==2,"lens button")
 	lab.command("hide")
 	for i in 3:
 		if i:lab.command("layout"+str(i))
@@ -85,5 +90,15 @@ func run():
 	lab._unhandled_input(back)
 	await process_frame
 	check(lab.street==null and lab.mill.visible and lab.camera.current and lab.camera.transform==pos and lab.lighting.minutes==original and lab.panel.clock.visible,"return to lab")
+	back.keycode=KEY_M
+	lab._unhandled_input(back)
+	for i in 4:lab.command("light")
+	if render:
+		await process_frame
+		await RenderingServer.frame_post_draw
+		lab.panel.press(lab.panel.targets.back.get_center()*lab.panel.ratio)
+	else:lab.command("back")
+	await process_frame
+	check(lab.street==null and lab.lighting.minutes==original and lab.camera.current,"re-enter and leave")
 	print("MAIN_STREET ", "FAIL" if failed else "PASS")
 	quit(1 if failed else 0)

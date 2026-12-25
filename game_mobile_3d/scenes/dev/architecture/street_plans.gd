@@ -102,8 +102,8 @@ func crossing()->void:
 	house(-87,34,180,4)
 	house(-68,38,180,3)
 	house(70,34,180,4)
-	poles([Vector2(-91,10.5),Vector2(-61,10.5),Vector2(-32,10.5),Vector2(2,10.5),Vector2(30,10.5),Vector2(61,10.5),Vector2(92,10.5)])
-	poles([Vector2(3,-74),Vector2(3,-48),Vector2(3,-19),Vector2(2,10.5),Vector2(4.6,34),Vector2(4.6,60),Vector2(4.6,89)])
+	poles([Vector2(-91,10.5),Vector2(-61,10.5),Vector2(-32,10.5),Vector2(4.4,10.5),Vector2(30,10.5),Vector2(61,10.5),Vector2(92,10.5)])
+	poles([Vector2(3,-74),Vector2(3,-48),Vector2(3,-19),Vector2(4.4,10.5),Vector2(4.6,34),Vector2(4.6,60),Vector2(4.6,89)])
 
 func row()->void:
 	# A short enclosed shopping street terminating on the chapel. Offset side streets.
@@ -168,7 +168,7 @@ func row()->void:
 		house(-34,42+21*i,90,i+1)
 	house(54,-79,0,0)
 	house(76,-80,0,1)
-	poles([Vector2(-94,6.1),Vector2(-56,6.1),Vector2(-22,6.1),Vector2(10,6.1),Vector2(37,6.1),Vector2(65,6.1),Vector2(96,-1.5)])
+	poles([Vector2(-56,6.1),Vector2(-22,6.1),Vector2(10,6.1),Vector2(37,6.1),Vector2(65,6.1),Vector2(96,-1.5)])
 	poles([Vector2(18,-90),Vector2(18,-58),Vector2(18,-24),Vector2(18,6)])
 
 func fork()->void:

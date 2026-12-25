@@ -14,7 +14,7 @@ void vertex(){
 }
 void fragment(){
 	// Clear only an obstruction between the gameplay camera and Jade.
-	if(following && VERTEX.z > -23.45 && length((VERTEX.xy-vec2(0.,.68))*vec2(1.,.74)) < 1.2){
+	if(following && VERTEX.z > -23.45 && min(extent.x,min(extent.y,extent.z))>.06 && length((VERTEX.xy-vec2(0.,.68))*vec2(1.,.74)) < 1.2){
 		discard;
 	}
 	// Single clay material, no production surface maps. Keep the foot of a mass grounded.

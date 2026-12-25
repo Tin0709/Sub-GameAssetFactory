@@ -20,7 +20,7 @@ var buildings:=0
 var roofs:Array[MultiMeshInstance3D]=[]
 var roof:=false
 var frame:=Transform3D.IDENTITY
-var sites:Array[Rect2]=[]
+var pole_positions:Dictionary={}
 var streets:Array[PackedVector2Array]=[]
 var clay:=ShaderMaterial.new()
 var contacts:=Image.create_empty(896,896,false,Image.FORMAT_R8)
@@ -150,8 +150,10 @@ func poles(points:Array)->void:
 	var last:Vector2
 	for i in points.size():
 		var p:Vector2=points[i]
-		box(p.x,4.25,p.y,.23,8.5,.23,TIMBER)
-		wall(p.x,3,p.y,.24,6,.24)
+		if not pole_positions.has(p):
+			box(p.x,4.25,p.y,.23,8.5,.23,TIMBER)
+			wall(p.x,3,p.y,.24,6,.24)
+			pole_positions[p]=true
 		var dir:Vector2=(p-last if i else points[1]-p).normalized().orthogonal()
 		box(p.x,7.99,p.y,2.3,.17,.18,"996e42",-dir.angle())
 		reserve(p.x,p.y,1,1)
@@ -181,7 +183,6 @@ func mass(x,z,w,d,h,angle,kind:String,paint,accent,style:=0)->void:
 	buildings+=1
 	shade(0,0,w,d,2.,1.)
 	reserve(0,0,w,d,2.5)
-	sites.append(exclusions.back().grow(-2.5))
 	wall(0,h*.5,0,w,h,d)
 	var front:float=d*.5
 	box(0,h*.5,0,w,h,d,paint)
