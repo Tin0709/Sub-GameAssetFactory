@@ -63,24 +63,25 @@ func _supported(space: PhysicsDirectSpaceState3D, point: Vector3, direction: Vec
 		radius: float, minimum_normal_y: float, mask: int, exclude: Array[RID]) -> bool:
 	if super._supported(space, point, direction, radius, minimum_normal_y, mask, exclude):
 		return true
-	# At a convex edge the outer heel can overhang a perfectly solid block.
-	# Validate an entire footprint just inside the same cell. A narrow post
-	# cannot pass. Keep the actual capsule and its swept path unchanged.
-	var block := preload("basin.gd").B
-	var pad := radius + 0.032
-	var origin := Vector2(point.x, point.z)
-	var center := ((origin / block).floor() + Vector2.ONE * 0.5) * block
-	var inset := Vector2.ONE * (block * 0.5 - pad)
-	var inside := origin.clamp(center - inset, center + inset)
-	if inside.distance_squared_to(origin) > pad * pad + 0.0001:
-		return false
-	return super._supported(space, Vector3(inside.x, point.y, inside.y), direction,
-			radius, minimum_normal_y, mask, exclude)
+	# The contact can lie on either side of a block seam. Recheck the whole
+	# footprint just inside the tread, without moving the capsule or its sweep.
+	for axis in [Vector3.RIGHT, Vector3.LEFT, Vector3.BACK, Vector3.FORWARD]:
+		var inside: Vector3 = point + axis * (radius + 0.032)
+		if super._supported(space, inside, direction, radius, minimum_normal_y, mask, exclude):
+			return true
+	return false
 
 func _still_supported(body: CharacterBody3D) -> bool:
 	if _elapsed == 0.0:
 		var scale := smoothstep(0.18, 1.0, _target_y - _start_y)
 		_duration = lerpf(0.115, 0.235, scale) + 0.035 * (1.0 - smoothstep(2.0, 7.0, _approach_speed))
+	if super._still_supported(body):
+		return true
+	# On an oblique approach the normal projection can miss a convex
+	# corner even when the validated path crosses solid ground.
+	if _diagonal_landing or -_entry_direction.dot(_front_normal) < 0.25:
+		return false
+	_diagonal_landing = true
 	return super._still_supported(body)
 
 func _limit_approach(body: CharacterBody3D, progress: float, delta: float) -> void:
