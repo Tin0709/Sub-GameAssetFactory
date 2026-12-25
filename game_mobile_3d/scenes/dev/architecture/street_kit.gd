@@ -75,7 +75,7 @@ func finish()->void:
 
 func reserve(x,z,w,d,margin:=1.2)->void:
 	var pos:=frame*Vector3(x,0,z)
-	var span:=frame.basis.x.abs()*w+frame.basis.z.abs()*d
+	var span:Vector3=frame.basis.x.abs()*w+frame.basis.z.abs()*d
 	var size:=Vector2(span.x,span.z)
 	exclusions.append(Rect2(Vector2(pos.x,pos.z)-size*.5,size).grow(margin))
 
@@ -129,7 +129,7 @@ func poles(points:Array)->void:
 				var prev:=Vector3.ZERO
 				for j in 7:
 					var t:=j/6.
-					var s:=last.lerp(p,t)+dir*offset
+					var s:Vector2=last.lerp(p,t)+dir*offset
 					var q:=Vector3(s.x,8.1-3.2*t*(1-t),s.y)
 					if j>0:
 						var axis:=Basis.looking_at(q-prev).scaled_local(Vector3(.047,.047,q.distance_to(prev)+.01))

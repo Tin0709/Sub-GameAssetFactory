@@ -16,6 +16,8 @@ var jade:=preload("res://scenes/dev/architecture/jade_scale.gd").new()
 var jade_enabled:=true
 const Visit=preload("res://scenes/dev/architecture/cottage_visit.gd")
 var home:Visit
+const Street=preload("res://scenes/dev/architecture/main_street.gd")
+var street:Street
 var home_error:=""
 var building:=0
 var preview:MeshInstance3D
@@ -105,6 +107,7 @@ func toggle_fps()->void:
 func frame_budget()->int:
 	if not foreground:return BACKGROUND_FPS
 	if Time.get_ticks_msec()<active_until:return active_fps
+	if street:return active_fps if street.moving() else ANIMATED_FPS
 	if home and home.walking:
 		if home.player.current_speed>.01 or not home.player.is_on_floor():return active_fps
 		return ANIMATED_FPS
@@ -408,6 +411,10 @@ func refresh()->void:
 	panel.queue_redraw()
 
 func view()->void:
+	if street:
+		street.frame_view()
+		panel.queue_redraw()
+		return
 	if home:
 		if not home.walking:home.orbit()
 		return
@@ -485,10 +492,29 @@ func command(action:String)->void:
 		config.set_value("viewer","fps",active_fps)
 		if config.save(fps_settings_path)!=OK:push_warning("Không lưu được giới hạn FPS của Architecture Lab.")
 		return
+	if street:
+		if action=="back":
+			street.restore()
+			street.free()
+			street=null
+			camera.make_current()
+			panel.clock.show()
+			$Interface.show()
+			refresh()
+		else:street.command(action)
+		panel.queue_redraw()
+		return
 	if home:
 		visit_command(action)
 		return
 	match action:
+		"street":
+			street=Street.new()
+			add_child(street)
+			street.prepare(self)
+			panel.clock.hide()
+			panel.queue_redraw()
+			return
 		"home":
 			enter_home()
 			return
@@ -546,6 +572,9 @@ func _unhandled_input(event:InputEvent)->void:
 	if event is InputEventKey and event.pressed and not event.echo and event.keycode==KEY_Z:
 		command("fps")
 		return
+	if street:
+		street.handle(event)
+		return
 	if home:
 		if event is InputEventKey and event.pressed and not event.echo:
 			match event.keycode:
@@ -571,6 +600,7 @@ func _unhandled_input(event:InputEvent)->void:
 	if event is InputEventKey and event.pressed and not event.echo:
 		match event.keycode:
 			KEY_9:command("home")
+			KEY_M:command("street")
 			KEY_F:command("category")
 			KEY_7:show_set(furniture.ORIGINAL)
 			KEY_8:show_set(furniture.HEARTH)
