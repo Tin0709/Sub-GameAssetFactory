@@ -9,7 +9,12 @@ script = ExtResource("valley")
 
 [node name="Actors" type="Node3D" parent="."]
 
-[node name="Camera" type="Camera3D" parent="."]
+[node name="WorldEnvironment" type="WorldEnvironment" parent="."]
+
+[node name="Sun" type="DirectionalLight3D" parent="."]
+
+[node name="Camera3D" type="Camera3D" parent="."]
+position = Vector3(12, 15, 16)
 projection = 1
 size = 14.5
 far = 500.0

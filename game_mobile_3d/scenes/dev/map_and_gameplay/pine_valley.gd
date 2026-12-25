@@ -2,7 +2,17 @@ extends Node3D
 ## Level 01. Isolated traversal study with the same walking camera as MechanicLab.
 const Hero = preload("res://scenes/dev/first_morning/hiker.gd")
 const JadeSkin = preload("res://scripts/mechanic_lab_player_skin.gd")
-const SkyRecipe = preload("res://scripts/world_map_ambient_recipe.gd")
+var showcase:=preload("res://scripts/world_map_showcase.gd").new()
+var look:=preload("res://scripts/world_map_look.gd").new()
+var ambient:=preload("res://scripts/world_map_ambient.gd").new()
+var clock:=preload("forest_clock.gd").new()
+var clock_enabled:=true
+# Shared flat-lab lighting contract, as in MechanicLab.
+var grove:Node3D
+var biome_controller:Node
+var biome_lantern_shadow_yaw_degrees:=0.
+var view_mode:="gameplay"
+var spawn_position:=Vector3.ZERO
 const ARM := Vector3(12,15,16)
 const DEFAULT_SIZE := 14.5
 var presentation := preload("res://scripts/world_map_presentation.gd").new()
@@ -11,8 +21,9 @@ var forest := preload("pines.gd").new()
 var cover := preload("grass.gd").new()
 var player: Hero
 var jade: JadeSkin
-var sun := DirectionalLight3D.new()
-var env := Environment.new()
+@onready var sun:DirectionalLight3D=$Sun
+var env:Environment
+var previous_msaa:int
 var loaded := false
 var overview := false
 var zoom := DEFAULT_SIZE
@@ -24,7 +35,7 @@ var idle := 0.
 var hud_visible := true
 var panel := PanelContainer.new()
 var label := Label.new()
-@onready var camera:Camera3D = $Camera
+@onready var camera:Camera3D = $Camera3D
 @onready var plan:Control = $HUD/Plan
 
 func _ready() -> void:
@@ -34,7 +45,8 @@ func _ready() -> void:
 	_hud()
 	add_child(presentation)
 	presentation.begin(self)
-	_lighting()
+	previous_msaa=get_viewport().msaa_3d
+	get_viewport().msaa_3d=Viewport.MSAA_2X
 	var root:=preload("res://scenes/dev/wilderness/windmill.gd").private_source().root
 	add_child(land)
 	land.build(root)
@@ -68,11 +80,13 @@ func _ready() -> void:
 	if not cover.grow(player):
 		_missing("cỏ ForestA1")
 		return
+	_lighting()
 	loaded=true
 	_reset()
 	print("PINE VALLEY  |  trees ",forest.count,"  clusters ",forest.groups_used,"  meshes ",forest.meshes.size(),"  grass ",cover.FANS," fans  flowers ",cover.BLOOMS.size(),"  Jade ",jade.visible)
 
 func _exit_tree()->void:
+	get_viewport().msaa_3d=previous_msaa
 	get_viewport().disable_3d=false
 	Engine.max_fps=previous_fps
 
@@ -81,41 +95,39 @@ func _missing(item:String)->void:
 	push_warning(label.text)
 
 func _lighting()->void:
-	var world:=WorldEnvironment.new()
-	world.environment=env
-	add_child(world)
-	env.background_mode=Environment.BG_COLOR
-	env.background_color=Color("233f45")
-	env.ambient_light_source=Environment.AMBIENT_SOURCE_SKY
-	env.sky=SkyRecipe.create_sky()
-	SkyRecipe.update_sky(env.sky.sky_material,Color("94cafa"),.39)
-	env.ambient_light_sky_contribution=.52
-	env.ambient_light_color=Color("eef6d7")
-	env.reflected_light_source=Environment.REFLECTION_SOURCE_DISABLED
-	env.tonemap_mode=Environment.TONE_MAPPER_FILMIC
-	env.tonemap_exposure=1.13
-	env.tonemap_white=5.8
-	env.glow_enabled=true
-	env.glow_intensity=.77
-	env.glow_hdr_threshold=.89
-	env.fog_mode=Environment.FOG_MODE_DEPTH
-	env.fog_light_color=Color("92b7ba")
-	env.fog_depth_begin=50.
-	env.fog_depth_end=138.
-	env.fog_depth_curve=1.25
-	sun.rotation_degrees=Vector3(-39,126,0)
-	sun.light_energy=2.1
-	env.ambient_light_energy=.84
-	sun.light_color=Color("ffe5b9")
-	sun.shadow_enabled=true
-	sun.shadow_blur=1.8
-	sun.shadow_bias=.035
-	sun.shadow_normal_bias=.26
-	sun.directional_shadow_blend_splits=true
-	add_child(sun)
-	get_viewport().msaa_3d=Viewport.MSAA_2X
-	RenderingServer.directional_shadow_atlas_set_size(4096,false)
-	RenderingServer.directional_soft_shadow_filter_set_quality(RenderingServer.SHADOW_QUALITY_SOFT_MEDIUM)
+	# Use the gameplay time controller through its standalone terrain entry point.
+	add_child(showcase)
+	add_child(look)
+	showcase.private_primary=player.primary_ready
+	look.setup_flat_lab(self,ShaderMaterial.new())
+	env=$WorldEnvironment.environment
+	add_child(ambient)
+	ambient.setup(self)
+	showcase.setup_flat_lab(self)
+	showcase.set_lab_sky_profile(cover.Forest)
+	$HUD.add_child(clock)
+	clock.changed.connect(_set_minutes)
+	clock.select(1)
+
+func _set_minutes(minutes:int)->void:
+	idle=0.
+	showcase.set_hour((minutes%1440)/60.)
+	ambient.refresh()
+	cover.sync_flowers(showcase)
+	_sync_camera_light()
+
+func _sync_camera_light()->void:
+	sun.directional_shadow_max_distance=380. if overview else 76.
+	if overview:
+		var aerial:=env.duplicate() as Environment
+		aerial.fog_enabled=false
+		camera.environment=aerial
+	else:
+		camera.environment=null
+
+func _sync_hud()->void:
+	panel.visible=hud_visible and not plan.visible
+	clock.visible=panel.visible and clock_enabled
 
 func _hud()->void:
 	var card:=StyleBoxFlat.new()
@@ -154,8 +166,7 @@ func _reset()->void:
 
 func _view(wide:bool)->void:
 	overview=wide
-	env.fog_enabled=not wide
-	sun.directional_shadow_max_distance=380. if wide else 76.
+	_sync_camera_light()
 	cover.visible=not wide
 	if wide:
 		camera.position=Vector3(0,240,108)
@@ -213,7 +224,7 @@ func _input(e:InputEvent)->void:
 		plan.visible=not plan.visible
 		plan.process_mode=Node.PROCESS_MODE_INHERIT if plan.visible else Node.PROCESS_MODE_DISABLED
 		get_viewport().disable_3d=plan.visible
-		panel.visible=hud_visible and not plan.visible
+		_sync_hud()
 		if loaded:
 			player.process_mode=Node.PROCESS_MODE_DISABLED if plan.visible else Node.PROCESS_MODE_INHERIT
 			plan.focus=Vector2(player.position.x,player.position.z)
@@ -228,7 +239,12 @@ func _unhandled_input(e:InputEvent)->void:
 			KEY_B:_view(not overview)
 			KEY_H:
 				hud_visible=not hud_visible
-				panel.visible=hud_visible
+				_sync_hud()
+			KEY_T:
+				clock_enabled=not clock_enabled
+				_sync_hud()
+			KEY_LEFT,KEY_RIGHT:
+				clock.nudge((60 if e.shift_pressed else 1)*(1 if e.keycode==KEY_RIGHT else -1))
 			KEY_R:_reset()
 			KEY_W,KEY_A,KEY_S,KEY_D:
 				if overview:_view(false)
