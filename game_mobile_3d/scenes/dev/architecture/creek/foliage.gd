@@ -33,6 +33,7 @@ static func silhouette()->ImageTexture:
 func setup(root)->void:
 	if not masks:masks=silhouette()
 	mat.shader=preload("res://scenes/dev/architecture/creek/leaf.gdshader")
+	root.foliage_material=mat
 	mat.set_shader_parameter("silhouettes",masks)
 	var wild:=Node3D.new()
 	wild.name="greenery"
@@ -128,7 +129,8 @@ func shrub(p:Vector3,h:float,flower:bool)->void:
 			leaf(junction,dir,hue,.397)
 	if flower:
 		var tip:=p+Vector3(.177*cos(yaw),1.07,.127*sin(yaw))*h
-		if variant>0:stem(p,tip,h*.012)
+		if variant>0:stem(p,tip,h*.019)
+		else:card(p,tip,Vector3.RIGHT*h*.026,col)
 		for i in 5:
 			var a:=i*TAU*.2
 			var dir:=Vector3(cos(a),.47,sin(a))*h*.158

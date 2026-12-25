@@ -92,7 +92,7 @@ func envelope()->void:
 		box(i,3.46,.66,.69,.13,.28,BULB,0,.014,1.1)
 	layer="shell"
 	at(0,0,9.8)
-	for x in [-15.43,15.43]:base(x,2.52,0,3.06,5.06,.42,CLAY,BRICK,.025)
+	for x in [-15.43,15.43]:base(x,2.52,0,3.06,5.04,.42,CLAY,BRICK,.025)
 	layer="crown"
 	base(0,4.05,0,28.05,2.0,.4,BUFF,BLOCK)
 	layer="shell"

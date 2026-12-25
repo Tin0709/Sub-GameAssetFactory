@@ -16,10 +16,12 @@ const CHINA:=13
 const PLASTIC:=14
 const GLAZE:=15
 # Wood, metal, mineral, brick, ceramic, plastic, glass, cloth and leaf.
-var edge_gain:=PackedFloat32Array([.24,.34,.083,.064,.096,.12,0.,.033,0.])
+var edge_gain:=PackedFloat32Array([.39,.43,.083,.064,.096,.15,0.,.033,0.])
 var finish_mode:=2
+var foliage_material:ShaderMaterial
 func tune_edge(group:int,gain:float)->void:
 	edge_gain[group]=clampf(gain,0.,2.)
+	if group==8 and foliage_material:foliage_material.set_shader_parameter("edge_gain",edge_gain[8])
 	mat.set_shader_parameter("edge_gain",edge_gain)
 
 const DARK:="263532"

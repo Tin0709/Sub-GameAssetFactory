@@ -46,7 +46,7 @@ void fragment(){
 	float id=spec.y;
 	vec2 cell=plane*.25;
 	if(id==3.)cell/=1.22;
-	vec2 grid=vec2(mod(id,4.),floor(id/4.));
+	vec2 grid=id==16.?vec2(0.):vec2(mod(id,4.),floor(id/4.));
 	vec2 dx=dFdx(cell)*64.,dy=dFdy(cell)*64.;
 	float lod=clamp(.5*log2(max(1.,max(dot(dx,dx),dot(dy,dy)))),0.,5.);
 	float inset=.501*exp2(ceil(lod))/64.;

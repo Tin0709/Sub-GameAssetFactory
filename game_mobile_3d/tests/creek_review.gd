@@ -189,6 +189,16 @@ func shadow_pair():
 	board("shadow_test")
 
 func more():
+	if mode=="perf" or mode=="before":return
+	if mode=="stress":
+		await stress()
+		return
+	if mode=="costs":
+		await costs()
+		return
+	if mode=="film":
+		await film()
+		return
 	if mode=="full":
 		await exteriors()
 		await walkthrough()
@@ -201,3 +211,118 @@ func more():
 	await interiors()
 	await times()
 	await route()
+
+func costs():
+	s.set_lens(3)
+	s.command("stop")
+	s.command("stop")
+	await wait_frames()
+	await measure("reference")
+	s.set_process(false)
+	m.mat.set_shader_parameter("cutaway",false)
+	s.plan.clay.set_shader_parameter("following",false)
+	m.plants.mat.set_shader_parameter("following",false)
+	await measure("no_occlusion")
+	s.set_process(true)
+	m.mat.set_shader_parameter("use_zones",false)
+	await measure("no_zones")
+	m.mat.set_shader_parameter("use_zones",true)
+	for b in m.cover.batches:b.hide()
+	await measure("no_shadow")
+	for b in m.cover.batches:b.show()
+	await measure("repeat")
+	lab.lighting.set_phase(3)
+	s.set_lens(2)
+	await wait_frames()
+	await measure("spill")
+	m.mat.set_shader_parameter("use_spill",false)
+	await measure("no_spill")
+	m.mat.set_shader_parameter("use_spill",true)
+	await measure("repeat_spill")
+
+func stress():
+	# Identical lens and lighting, isolated beyond the street. Release on teardown.
+	var copies:=[]
+	s.set_lens(1)
+	s.target=Vector3(330.,1.,0.)
+	s.orbit=0.
+	s.zoom=71./28.
+	s.pitch=1.087
+	s.frame_view()
+	for i in 4:
+		var clone=load("res://scenes/dev/architecture/creek/alder.gd").new()
+		s.plan.add_child(clone)
+		clone.global_position=s.target+Vector3((i%2-.5)*48.,-1.,(i/2-.5)*47.-4.)
+		clone.build()
+		copies.append(clone)
+		if i==0 or i==3:
+			await wait_frames()
+			await measure("stores"+str(i+1))
+			await capture("stores"+str(i+1))
+	board("stress")
+	for clone in copies:clone.free()
+
+func record(i:int):
+	await RenderingServer.frame_post_draw
+	var pic:=root.get_texture().get_image()
+	pic.convert(Image.FORMAT_RGB8)
+	pic.resize(960,540,Image.INTERPOLATE_LANCZOS)
+	check(pic.save_jpg(out.path_join("f%04d.jpg"%i),.94)==OK,"film write")
+	if i in [7,15,23,36,81,131,158,196,229,254,285,315]:
+		pic.resize(576,324,Image.INTERPOLATE_LANCZOS)
+		images.append(pic)
+
+func film():
+	start()
+	await wait_frames()
+	var changes:=0
+	var was:=false
+	for i in 360:
+		await physics_frame
+		if i==0:Input.action_press("move_forward")
+		if i==157:
+			Input.action_release("move_forward")
+			Input.action_press("move_backward")
+		if i==321:Input.action_release("move_backward")
+		if i>=154:
+			s.zoom=lerpf(1.,.61,smoothstep(154.,287.,i))
+			s.orbit=deg_to_rad(31.+21.*sin((i-154.)*.019))
+		if was!=m.opened:
+			changes+=1
+			print("CROSS ",i," ",m.to_local(s.player.position))
+			was=m.opened
+		if i%2==0:await record(i/2)
+	print("CROSSES ",changes)
+	for i in 120:
+		await physics_frame
+		s.orbit=deg_to_rad(31.+i*.55)
+		s.zoom=.72
+		s.player._reset_map_actor_at(Vector3(-32,.01,6.)-Vector3(sin(s.orbit),0,cos(s.orbit))*4.7,.54)
+		if i%2==0:await record(180+i/2)
+	for i in 180:
+		await physics_frame
+		if i==0:
+			s.set_lens(2)
+			s.actor.hide()
+		var t:=i/179.
+		var p:=Vector3(-18.4-1.6*sin(t*PI),1.77+sin(t*TAU)*.34,12.-25.*t)
+		s.view.position=m.to_global(p)
+		s.view.look_at(m.to_global(Vector3(-16.98,2.15,9.94-19.94*t)))
+		if i%2==0:await record(240+i/2)
+	board("replay")
+	for i in 3:
+		m.cover.mode=i
+		m.mat.set_shader_parameter("reveal_mode",i)
+		for reveal in [.11,.293]:
+			m.set_process(false)
+			start()
+			m.cover.amount=0.
+			m.cover.advance(true,reveal*.46)
+			await wait_frames(3)
+			var img:=root.get_texture().get_image()
+			img.convert(Image.FORMAT_RGB8)
+			img.resize(576,324,Image.INTERPOLATE_LANCZOS)
+			images.append(img)
+	board("modes")
+	for i in 60:
+		check(m.cover.crosses(Vector3(-6.,0.,13.2+sin(i)*.09)) or i==0,"hysteresis")
