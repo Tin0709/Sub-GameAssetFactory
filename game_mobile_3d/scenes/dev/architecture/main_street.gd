@@ -23,6 +23,44 @@ var target:=Vector3.ZERO
 var old_time:=0
 var old_distance:=0.
 var paused:=false
+var eyes:=false
+var point:=-1
+const STOPS:=[Vector2(-6.,6.),Vector2(-2.36,1.8),Vector2(1.92,6.86),Vector2(9.,1.),Vector2(8.58,-5.12),Vector2(-10.8,-7.),Vector2(-10.8,-14.),Vector2(-6.,15.)]
+const NAMES:=["Rau quả","Dãy kệ","Thu ngân","Đông lạnh","Nhân viên","Trong kho","Nhập hàng","Lối vào"]
+
+func update_cover()->void:
+	if not plan.market:return
+	var follow:=lens==3 and not eyes
+	var foot:Vector3=plan.market.to_local(target)
+	var within:=absf(foot.x)<18.2 and foot.z<14. and foot.z> -11.4
+	plan.market.open_roof(not covered or (follow and within))
+	plan.market.mat.set_shader_parameter("cutaway",follow)
+	plan.market.mat.set_shader_parameter("eye_distance",view.position.distance_to(target))
+
+func next_stop()->void:
+	if not plan.market:
+		set_lens(3,true)
+		return
+	if not player:return
+	if lens!=3:set_lens(3)
+	point=(point+1)%STOPS.size()
+	var p:Vector2=STOPS[point]
+	target=plan.market.to_global(Vector3(p.x,.01,p.y))
+	player._reset_map_actor_at(target,.54)
+	if eyes:
+		orbit=deg_to_rad([70.,31.,-14.,-40.,31.,211.,211.,31.][point])
+		pitch=.065
+	frame_view()
+
+func pov()->void:
+	if not plan.market or not player:return
+	if lens!=3:set_lens(3)
+	eyes=not eyes
+	actor.visible=not eyes
+	zoom=1.
+	orbit=deg_to_rad(31.) if eyes else atan2(ARM.x,ARM.z)
+	pitch=.067 if eyes else asin(ARM.y/ARM.length())
+	frame_view()
 
 func prepare(owner_lab)->void:
 	name="MainStreet"
@@ -74,6 +112,7 @@ func show_layout(index:int)->void:
 	if plan:plan.free()
 	plan=Plans.new()
 	layout=index
+	point=-1
 	add_child(plan)
 	plan.build(index)
 	for part in plan.roofs:part.visible=covered
@@ -84,6 +123,7 @@ func lighting()->void:
 	var env:Environment=lab.lighting.env.duplicate()
 	view.environment=env
 	var day:=smoothstep(330.,460.,lab.lighting.minutes)*(1.-smoothstep(1000.,1230.,lab.lighting.minutes))
+	if plan.market:plan.market.mat.set_shader_parameter("night",1.-day)
 	env.background_color=Color("19243e").lerp(Color("b5d4e6"),day)
 	env.fog_light_color=Color("223050").lerp(Color("b3c3ce"),day)
 	env.fog_enabled=lens!=0
@@ -101,6 +141,9 @@ func lighting()->void:
 
 func set_lens(index:int,extra:=false)->void:
 	lens=index
+	eyes=false
+	point=-1
+	if actor:actor.show()
 	plan.clay.set_shader_parameter("following",lens==3)
 	zoom=1.
 	orbit=0.
@@ -132,7 +175,10 @@ func set_lens(index:int,extra:=false)->void:
 
 func frame_view()->void:
 	var basis_view:=Basis(Vector3.UP,orbit)*Basis(Vector3.RIGHT,-pitch)
-	if lens==2:
+	if eyes:
+		view.set_perspective(68.*zoom,.049,490.)
+		view.transform=Transform3D(basis_view,target+Vector3.UP*1.58)
+	elif lens==2:
 		view.set_perspective(57.*zoom,.06,500.)
 		view.transform=Transform3D(basis_view,target)
 	else:
@@ -141,6 +187,7 @@ func frame_view()->void:
 		var aspect:=get_viewport().get_visible_rect().size.aspect()
 		view.set_orthogonal(span*zoom*maxf(1.,1./aspect),-8. if lens==3 else .08,72. if lens==3 else 600.)
 		view.transform=Transform3D(basis_view,target+basis_view.z*distance)
+	update_cover()
 
 func moving()->bool:
 	return (player and player.current_speed>.01) or not Input.get_vector("move_left","move_right","move_forward","move_backward").is_zero_approx()
@@ -163,15 +210,23 @@ func _process(dt:float)->void:
 
 func command(action:String)->void:
 	match action:
+		"age":
+			if plan.market:plan.market.condition(not plan.market.aged)
+		"greenery","wear","story":
+			if plan.market:
+				var group:Node3D=plan.market.layers[action]
+				group.visible=not group.visible
+		"pov":pov()
 		"roof":
 			covered=not covered
 			for part in plan.roofs:part.visible=covered
+			update_cover()
 		"light":
 			lab.lighting.next_phase()
 			lighting()
 		"hide":lab.get_node("Interface").visible=not lab.get_node("Interface").visible
 		"reset":set_lens(lens)
-		"stop":set_lens(3,true)
+		"stop":next_stop()
 		_:
 			if action.begins_with("lens"):set_lens(action.right(1).to_int())
 			elif action.begins_with("layout"):show_layout(action.right(1).to_int())
@@ -179,7 +234,9 @@ func command(action:String)->void:
 func handle(event:InputEvent)->void:
 	if event is InputEventKey and event.pressed and not event.echo:
 		match event.keycode:
-			KEY_1,KEY_2,KEY_3:lab.command("layout"+str(event.keycode-KEY_1))
+			KEY_F:lab.command("pov")
+			KEY_N:lab.command("age")
+			KEY_1,KEY_2,KEY_3,KEY_4:lab.command("layout"+str(event.keycode-KEY_1))
 			KEY_ESCAPE,KEY_M:lab.command("back")
 			KEY_V:lab.command("lens"+str((lens+1)%4))
 			KEY_H:lab.command("hide")
@@ -190,7 +247,7 @@ func handle(event:InputEvent)->void:
 	elif event is InputEventMouseMotion:
 		if event.button_mask&MOUSE_BUTTON_MASK_RIGHT:
 			orbit-=event.relative.x*.005
-			pitch=clampf(pitch+event.relative.y*.004,-1. if lens==2 else .16,1.4 if lens==2 else PI*.5)
+			pitch=clampf(pitch+event.relative.y*.004,-1. if eyes or lens==2 else .16,1.4 if eyes or lens==2 else PI*.5)
 			frame_view()
 		elif lab.get_node("Interface").visible:lab.panel.hover(event.position)
 	elif event is InputEventMouseButton and event.pressed:

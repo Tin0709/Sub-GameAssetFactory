@@ -5,6 +5,7 @@ uniform sampler3D joints : filter_linear, repeat_disable;
 uniform mat4 to_store;
 uniform float night;
 uniform bool cutaway;
+uniform float eye_distance;
 uniform bool power = true;
 varying vec3 p;
 varying vec3 n;
@@ -32,7 +33,7 @@ float occ(vec3 a){
 	return texture(joints,(a+vec3(24.,1.,20.))/vec3(48.,12.,48.)).r;
 }
 void fragment(){
-	if(cutaway && VERTEX.z > -23.55 && length((VERTEX.xy-vec2(0.,.7))*vec2(1.,.78))<1.28){discard;}
+	if(cutaway && VERTEX.z > -eye_distance+1.15 && length((VERTEX.xy-vec2(0.,.7))*vec2(1.,.78))<1.28){discard;}
 	float id=spec.y;
 	vec2 cell=plane*.25;
 	if(id==3.)cell/=1.22;

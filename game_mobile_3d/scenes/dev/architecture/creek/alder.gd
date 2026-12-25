@@ -32,9 +32,10 @@ func condition(value:bool)->void:
 	mat.set_shader_parameter("power",not value)
 
 func open_roof(value:bool)->void:
+	if opened==value:return
 	opened=value
 	for key in ["roof","ceiling","crown"]:layers[key].visible=not value
-	layers.goods.visible=true
+	for batch in layers.goods.get_children():batch.visibility_range_end=0. if value else 68.
 
 func envelope()->void:
 	layer="shell"

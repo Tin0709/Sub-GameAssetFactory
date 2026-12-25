@@ -178,6 +178,7 @@ func _ready()->void:
 	$Interface.add_child(panel)
 	get_viewport().size_changed.connect(view)
 	reset()
+	if "--alder" in OS.get_cmdline_user_args():command("street")
 	print("ARCHITECTURE triangles=",counts," profiles=",lighting.active," grass=",grass_ready)
 
 # One flat surface. Each 16px repeat spans one mill block, with the grid

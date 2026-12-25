@@ -131,15 +131,23 @@ func draw_street(w:float,h:float)->void:
 	var x:=w*.5-496.
 	panel(Rect2(x,16,992,58),INK)
 	text(x+15,42,"THE CREEK",15,GOLD)
-	text(x+15,60,"MAIN STREET   /   01",11,ACCENT)
-	for i in 3:
-		button(Rect2(x+144+142*i,28,137,34),visit.Plans.TITLES[i],"layout"+str(i),visit.layout==i,13)
+	text(x+15,60,"MAIN STREET   /   02",11,ACCENT)
+	for i in 4:
+		button(Rect2(x+132+111*i,28,107,34),["A   Mill","B   Chapel","C   Sycamore","D   Alder Foods"][i],"layout"+str(i),visit.layout==i,13)
 	for i in 4:
 		button(Rect2(x+582+81*i,28,77,34),visit.VIEWS[i],"lens"+str(i),visit.lens==i,12)
 	button(Rect2(x+913,28,67,34),"Thoát","back",false,13)
+	if visit.plan.market:
+		var m=visit.plan.market
+		panel(Rect2(x+184,80,624,44),INK)
+		button(Rect2(x+192,86,128,32),"F   Mắt Jade","pov",visit.eyes,13)
+		button(Rect2(x+326,86,118,32),"N   Sau dịch","age",m.aged,13)
+		for i in 3:
+			var action:String=["wear","greenery","story"][i]
+			button(Rect2(x+451+118*i,86,112,32),["Bụi & lá khô","Cây dại","Dấu vết"][i],action,m.layers[action].visible,13)
 	panel(Rect2(x,h-64,992,48),INK)
-	text(x+16,h-35,"1–3  Bố cục   ·   V  Góc nhìn   ·   WASD  Đi   ·   Chuột phải  Xoay   ·   Cuộn  Zoom   ·   R  Đặt lại   ·   H  Ẩn",13)
-	button(Rect2(x+651,h-56,102,32),"J   "+["Trạm xăng","Nhà thờ","Cầu suối","Trong tiệm"][visit.layout],"stop",false,12)
+	text(x+16,h-35,"1–4  Bố cục   ·   V  Góc nhìn   ·   WASD  Đi   ·   Chuột phải  Xoay   ·   Cuộn  Zoom   ·   R  Đặt lại   ·   H  Ẩn",13)
+	button(Rect2(x+651,h-56,102,32),"J   "+["Trạm xăng","Nhà thờ","Cầu suối",visit.NAMES[(visit.point+1)%visit.STOPS.size()]][visit.layout],"stop",false,12)
 	button(Rect2(x+760,h-56,91,32),"B   Mái","roof",visit.covered,13)
 	button(Rect2(x+858,h-56,120,32),"L   "+timestamp(lab.lighting.minutes),"light",false,13)
 	if not visit.player:text(x,102,"Thiếu mẫu Jade cục bộ",15,GOLD)
