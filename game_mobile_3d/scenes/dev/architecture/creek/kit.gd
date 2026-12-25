@@ -207,3 +207,58 @@ func finish()->void:
 				node.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 				if group=="goods":node.visibility_range_end=68.
 	batches.clear()
+
+# Original five-column sign alphabet. Each continuous horizontal stroke shares one prism.
+const TYPE:={
+"A":[14,17,17,31,17,17,17],"B":[30,17,17,30,17,17,30],"C":[15,16,16,16,16,16,15],
+"D":[30,17,17,17,17,17,30],"E":[31,16,16,30,16,16,31],"F":[31,16,16,30,16,16,16],
+"G":[15,16,16,23,17,17,15],"H":[17,17,17,31,17,17,17],"I":[31,4,4,4,4,4,31],
+"J":[7,2,2,2,2,18,12],"K":[17,18,20,24,20,18,17],"L":[16,16,16,16,16,16,31],
+"M":[17,27,21,21,17,17,17],"N":[17,25,25,21,19,19,17],"O":[14,17,17,17,17,17,14],
+"P":[30,17,17,30,16,16,16],"Q":[14,17,17,17,21,18,13],"R":[30,17,17,30,20,18,17],
+"S":[15,16,16,14,1,1,30],"T":[31,4,4,4,4,4,4],"U":[17,17,17,17,17,17,14],
+"V":[17,17,17,17,17,10,4],"W":[17,17,17,21,21,27,17],"X":[17,17,10,4,10,17,17],
+"Y":[17,17,10,4,4,4,4],"Z":[31,1,2,4,8,16,31],
+"0":[14,17,19,21,25,17,14],"1":[4,12,4,4,4,4,14],"2":[14,17,1,2,4,8,31],
+"3":[30,1,1,14,1,1,30],"4":[2,6,10,18,31,2,2],"5":[31,16,16,30,1,1,30],
+"6":[14,16,16,30,17,17,14],"7":[31,1,2,4,8,8,8],"8":[14,17,17,14,17,17,14],
+"9":[14,17,17,15,1,1,14],"-":[0,0,0,31,0,0,0],".":[0,0,0,0,0,6,6]}
+func word(text:String,x,y,z,pixel:float,c=CREAM,glow:=.18)->void:
+	var old:=stamp
+	stamp=false
+	var start:float=x-(text.length()*6-1)*pixel*.5
+	for i in text.length():
+		if not TYPE.has(text[i]):continue
+		for j in 7:
+			var bits:int=TYPE[text[i]][j]
+			var run:=0
+			for k in 6:
+				if k<5 and (bits & (16>>k)):
+					run+=1
+				elif run:
+					box(start+(i*6+k-run*.5)*pixel,y+(3-j)*pixel,z,pixel*run,pixel*1.008,maxf(.012,pixel*.61),c,0,0.,glow)
+					run=0
+	stamp=old
+
+func pane(x,y,z,w,h)->void:
+	var glass:=MeshInstance3D.new()
+	var mesh:=BoxMesh.new()
+	mesh.size=Vector3(w,h,.025)
+	glass.mesh=mesh
+	if not layers.has("glass"):
+		var windows:=Node3D.new()
+		add_child(windows)
+		layers.glass=windows
+	glass.transform=frame.translated_local(Vector3(x,y,z))
+	glass.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	glass.material_override=glazing()
+	layers.glass.add_child(glass)
+
+static var glass_mat:StandardMaterial3D
+static func glazing()->StandardMaterial3D:
+	if glass_mat:return glass_mat
+	glass_mat=StandardMaterial3D.new()
+	glass_mat.transparency=BaseMaterial3D.TRANSPARENCY_ALPHA
+	glass_mat.albedo_color=Color("8bc3ca4e")
+	glass_mat.roughness=.18
+	return glass_mat
