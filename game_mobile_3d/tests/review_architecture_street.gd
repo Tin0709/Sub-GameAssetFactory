@@ -48,6 +48,7 @@ func run():
 		check(lab.panel.press(lab.panel.targets.street.get_center()*lab.panel.ratio),"open button")
 	else:lab.command("street")
 	var s=lab.street
+	s.show_layout(0)
 	check(s.player!=null,"Jade")
 	if render:
 		await shot("ui")

@@ -61,7 +61,7 @@ func prepare(owner_lab)->void:
 			actor.free()
 			player.free()
 			player=null
-	show_layout(0)
+	show_layout(3)
 
 func restore()->void:
 	for node in saved:node.visible=saved[node]
@@ -116,7 +116,7 @@ func set_lens(index:int,extra:=false)->void:
 		var center:Vector2=Plans.CENTER[layout]
 		target=Vector3(center.x,2.,center.y)
 		orbit=Plans.ORBIT[layout]
-		pitch=[.35,.36,.49][layout]
+		pitch=[.35,.36,.49,.42][layout]
 	elif lens==2:
 		var eye:Vector2=Plans.EYE[layout]
 		var back:Vector2=eye-Plans.LOOK[layout]

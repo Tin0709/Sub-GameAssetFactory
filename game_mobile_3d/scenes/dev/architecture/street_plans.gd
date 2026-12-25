@@ -1,22 +1,25 @@
 extends "res://scenes/dev/architecture/street_kit.gd"
-const TITLES:=["A    Mill Crossing","B    Chapel Row","C    Sycamore Fork"]
+const Market=preload("res://scenes/dev/architecture/creek/alder.gd")
+var market:Market
+const TITLES:=["A    Mill Crossing","B    Chapel Row","C    Sycamore Fork","D    Alder Foods"]
 # Each route has its own street viewpoint and a playable starting point.
-const FOOT:=[Vector2(-31,-2.8),Vector2(-25,-4.7),Vector2(-12,-5)]
-const EXTRA:=[Vector2(30,3),Vector2(-62,1),Vector2(36,64)]
-const EYE:=[Vector2(5,19),Vector2(5,2.6),Vector2(-32,24)]
-const LOOK:=[Vector2(-17,-9),Vector2(-63,0),Vector2(4,7)]
-const CENTER:=[Vector2(-12,-9),Vector2(-11,-2),Vector2(3,18)]
-const ORBIT:=[.78,.77,2.68]
-const SIZE:=[73.,65.,89.]
+const FOOT:=[Vector2(-31,-2.8),Vector2(-25,-4.7),Vector2(-12,-5),Vector2(-13.36,-8.12)]
+const EXTRA:=[Vector2(30,3),Vector2(-62,1),Vector2(36,64),Vector2(-16,-24)]
+const EYE:=[Vector2(5,19),Vector2(5,2.6),Vector2(-32,24),Vector2(4.,-5.)]
+const LOOK:=[Vector2(-17,-9),Vector2(-63,0),Vector2(4,7),Vector2(-14.,-14.)]
+const CENTER:=[Vector2(-12,-9),Vector2(-11,-2),Vector2(3,18),Vector2(-13,-19)]
+const ORBIT:=[.78,.77,2.68,1.14]
+const SIZE:=[73.,65.,89.,28.]
 const HOMES:=["d6ba89","d6d0b7","9aaba3","ba8160","e2cfa9","9b5945"]
 const SHINGLES:=["635047","4d5050","654339","88453c","484a52","645346"]
 
 func build(index:int)->void:
-	start(427+index)
+	start(427+mini(index,2))
 	match index:
 		0:crossing()
 		1:row()
 		2:fork()
+		3:fork(true)
 	woodland()
 
 func house(x,z,angle,k:int)->void:
@@ -171,7 +174,7 @@ func row()->void:
 	poles([Vector2(-56,6.1),Vector2(-22,6.1),Vector2(10,6.1),Vector2(37,6.1),Vector2(65,6.1),Vector2(96,-1.5)])
 	poles([Vector2(18,-90),Vector2(18,-58),Vector2(18,-24),Vector2(18,6)])
 
-func fork()->void:
+func fork(upgrade:=false)->void:
 	# Mill road bends up the valley. The old alignment follows the creek.
 	road(-114,24,-41,24)
 	road(-41,24,-25,24,8.5,"main",false)
@@ -199,9 +202,25 @@ func fork()->void:
 		for s in [-1,1]:
 			box(x+4*s,.48,62,.4,1,23,PAVING)
 			wall(x+4*s,.5,62,.4,1,23)
-	lot(-13,-18,44,43,31.)
-	mass(-14,-20,34,20,5.6,31,"market","ddc391",RUST)
-	parking(-5,-5,8,31.)
+	if upgrade:
+		place(-16,-24,31)
+		reserve(0,4,43,45)
+		shade(0,0,34,20,2.,1.)
+		market=Market.new()
+		add_child(market)
+		market.transform=frame
+		market.build()
+		frame=Transform3D.IDENTITY
+		buildings+=1
+		road(-46,-31,-29,-39,5,"lane")
+		road(-29,-39,-14,-49,5,"lane")
+		lot(-39,-6,8,24)
+		parking(-40,-6,7,90.)
+		road(-40,1,-22,11,5,"lane")
+	else:
+		lot(-13,-18,44,43,31.)
+		mass(-14,-20,34,20,5.6,31,"market","ddc391",RUST)
+		parking(-5,-5,8,31.)
 	lot(47,1,24,38)
 	fuel(46,-7,0)
 	lot(79,2,30,37)
@@ -210,9 +229,13 @@ func fork()->void:
 	mass(-65,5,18,11,4.4,180,"diner",TRIM,RUST)
 	parking(-63,15,7)
 	lot(-37,41,60,24)
-	shops(-34,39,180,5)
+	if upgrade:
+		shops(-44,39,180,3)
+		road(-27,50,-27,24,3.6,"lane")
+		mass(-18,39,13.8,14.,7.2,180,"shop","c3956a",TEAL,1)
+	else:shops(-34,39,180,5)
 	parking(-63,42,5,90.)
-	mass(12,40,11,17,6.,180,"chapel","dec798",SLATE)
+	mass(12,40,11,17,6.,196 if upgrade else 180,"chapel","dec798",SLATE)
 	for i in 4:
 		house(-31+i*19,-66-i%2*4,0,i)
 		house(-60+i*22,96,180,i+4)
@@ -222,8 +245,12 @@ func fork()->void:
 		house([13,27,53][i],[-29,-38,-53][i],31,i+2)
 	for p in [Vector2(-61,53),Vector2(-44,54),Vector2(-12,53),Vector2(-3,49),Vector2(21,52),Vector2(26,53),Vector2(-53,71),Vector2(-21,70),Vector2(16,74),Vector2(60,69),Vector2(64,70)]:
 		tree(p.x,p.y,rng.randf_range(5,10))
-	tree(-29,-3,8)
-	tree(4,-11,7)
+	if upgrade:
+		tree(-32,6,9)
+		tree(6,-16,8)
+	else:
+		tree(-29,-3,8)
+		tree(4,-11,7)
 	tree(31,13,8)
 	tree(26,15,7)
 	tree(-5,14,9)
