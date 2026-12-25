@@ -7,6 +7,7 @@ var look:=preload("res://scripts/world_map_look.gd").new()
 var ambient:=preload("res://scripts/world_map_ambient.gd").new()
 var clock:=preload("forest_clock.gd").new()
 var clock_enabled:=true
+var daylight:=preload("forest_track.gd").new()
 # Shared flat-lab lighting contract, as in MechanicLab.
 var grove:Node3D
 var biome_controller:Node
@@ -57,8 +58,7 @@ func _ready() -> void:
 	player=Hero.new()
 	player.name="Jade"
 	$Actors.add_child(player)
-	player.run_speed=4.8
-	player.walk_speed=1.55
+	# Retain the shared actor profile used by MechanicLab for running and walking.
 	player.set_process_input(false)
 	player.set_process_unhandled_input(false)
 	player.collision_mask=1
@@ -105,6 +105,8 @@ func _lighting()->void:
 	ambient.setup(self)
 	showcase.setup_flat_lab(self)
 	showcase.set_lab_sky_profile(cover.Forest)
+	if not daylight.load_local():
+		push_warning("Dùng ánh sáng lab mặc định. Chạy sample_day.gd để cập nhật thông số WorldMap.")
 	$HUD.add_child(clock)
 	clock.changed.connect(_set_minutes)
 	clock.select(1)
@@ -112,6 +114,7 @@ func _lighting()->void:
 func _set_minutes(minutes:int)->void:
 	idle=0.
 	showcase.set_hour((minutes%1440)/60.)
+	daylight.apply(self,minutes)
 	ambient.refresh()
 	cover.sync_flowers(showcase)
 	_sync_camera_light()
@@ -127,7 +130,7 @@ func _sync_camera_light()->void:
 
 func _sync_hud()->void:
 	panel.visible=hud_visible and not plan.visible
-	clock.visible=panel.visible and clock_enabled
+	clock.visible=panel.visible and clock_enabled and loaded
 
 func _hud()->void:
 	var card:=StyleBoxFlat.new()
