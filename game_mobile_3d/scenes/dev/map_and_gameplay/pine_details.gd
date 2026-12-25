@@ -2,6 +2,9 @@ extends Node3D
 ## Field positions are in metres, independent of the block atlas and of WorldMap's baked layout.
 const ORIGIN:=Vector2i(-130,-130)
 const SIZE:=Vector2i(432,260)
+const HEIGHT:=12
+const PHASE:=preload("res://scripts/world_map_phase_finish.gd")
+var field_ready:=false
 var _volume:=ImageTexture3D.new()
 var _roots:Texture2D
 var _lamp:=OmniLight3D.new()
@@ -36,11 +39,80 @@ var _last_hour:=-1.
 var _last_zoom:=-1.
 var _materials:Dictionary={}
 
+# A small irradiance footprint per mesh, in unscaled local metres. The lower
+# faces of the leaf blocks project more sky cover than the upper tiers.
+const RADIUS:=8
+func _crown_field(forest:Node,id:int)->Image:
+	var arrays:Array=forest.meshes[id].surface_get_arrays(0)
+	var vertices:PackedVector3Array=arrays[Mesh.ARRAY_VERTEX]
+	var uv:PackedVector2Array=arrays[Mesh.ARRAY_TEX_UV]
+	var idx:PackedInt32Array=arrays[Mesh.ARRAY_INDEX]
+	var offset:Transform3D=forest.offsets[id]
+	var faces:=PackedVector4Array()
+	for i in range(0,idx.size(),3):
+		if uv[idx[i]].x>=.5:continue
+		var a:=offset*vertices[idx[i]]
+		var b:=offset*vertices[idx[i+1]]
+		var c:=offset*vertices[idx[i+2]]
+		# Clockwise Godot triangles. Ignore edge-on and upward faces.
+		var area:=.5*(b-a).cross(c-a).y
+		if area<.01:continue
+		var center:Vector3=(a+b+c)/3.
+		faces.append(Vector4(center.x,center.z,center.y*center.y,area/PI))
+	var field:=Image.create_empty(2*RADIUS+1,2*RADIUS+1,false,Image.FORMAT_RF)
+	for z in range(-RADIUS,RADIUS+1):
+		for x in range(-RADIUS,RADIUS+1):
+			var obscured:=0.
+			for face in faces:
+				var d2:=(x-face.x)*(x-face.x)+(z-face.y)*(z-face.y)+face.z
+				obscured+=face.w*face.z/(d2*d2)
+			var r:=Vector2(x,z).length()
+			var core:=.38*(1.-smoothstep(.15,1.9,r))
+			field.set_pixel(x+RADIUS,z+RADIUS,Color(minf(1.,core+obscured)*(1.-smoothstep(4.,8.,r)),0,0))
+	return field
+
+func _bake_canopy(forest:Node)->PackedByteArray:
+	var footprints:Array[Image]=[]
+	for i in forest.meshes.size():footprints.append(_crown_field(forest,i))
+	var data:=PackedByteArray()
+	data.resize(SIZE.x*SIZE.y*HEIGHT)
+	for key:Vector3i in forest.sites:
+		var field:=footprints[key.z]
+		var bounds:AABB=forest.offsets[key.z]*forest.meshes[key.z].get_aabb()
+		for tf:Transform3D in forest.sites[key]:
+			var scale_m:=tf.basis.x.length()
+			var top:=bounds.end.y*scale_m
+			var radius:=ceili(scale_m*RADIUS)
+			var base:=Vector2(tf.origin.x,tf.origin.z)-Vector2(ORIGIN)
+			var inv:=tf.basis.inverse()
+			var low:=maxi(0,floori(tf.origin.y-2.))
+			var high:=mini(HEIGHT,ceili(tf.origin.y+top))
+			if low>=high:continue
+			for z in range(maxi(0,int(base.y)-radius),mini(SIZE.y,int(base.y)+radius+1)):
+				for x in range(maxi(0,int(base.x)-radius),mini(SIZE.x,int(base.x)+radius+1)):
+					var local:=inv*Vector3(x-base.x,0.,z-base.y)
+					var fx:=floori(local.x)+RADIUS
+					var fz:=floori(local.z)+RADIUS
+					if fx<0 or fz<0 or fx>=2*RADIUS or fz>=2*RADIUS:continue
+					var dx:=local.x-floorf(local.x)
+					var dz:=local.z-floorf(local.z)
+					var a:=lerpf(field.get_pixel(fx,fz).r,field.get_pixel(fx+1,fz).r,dx)
+					var b:=lerpf(field.get_pixel(fx,fz+1).r,field.get_pixel(fx+1,fz+1).r,dx)
+					var density:=lerpf(a,b,dz)
+					if density<.003:continue
+					var index:=(z*HEIGHT+low)*SIZE.x+x
+					for y in range(low,high):
+						var h:=(y-tf.origin.y)/top
+						var coverage:=density*(1.-smoothstep(.35,1.,h))
+						# Multiply remaining sky visibility where multiple trees overlap.
+						data[index]+=roundi((255-data[index])*coverage)
+						index+=SIZE.x
+	return data
+
 func setup(lab:Node)->void:
 	name="PineDetails"
 	var basin=lab.land
-	var shade:PackedByteArray=lab.forest.shade_map
-	var occlusion:=Image.create_empty(SIZE.x,SIZE.y,false,Image.FORMAT_R8)
+	var pixels:=_bake_canopy(lab.forest)
 	var roots:=Image.create_empty(SIZE.x,SIZE.y,false,Image.FORMAT_RGBAH)
 	var paths:=Image.create_empty(SIZE.x,SIZE.y,false,Image.FORMAT_RGBAF)
 	# Measured open-ground sky RGB at WorldMap's ambient reference energy, 0.36.
@@ -50,11 +122,9 @@ func setup(lab:Node)->void:
 		for x in SIZE.x:
 			var bx:=floori((x+ORIGIN.x+.5)/basin.B)
 			var k:int=basin.offset(bx,bz)
-			var occ:=float(shade[k>>2])/255.
 			var height:float=(basin.field[k]-80)*.25*basin.B
 			var path:=float(basin.field[k+1])/255.
 			paths.set_pixel(x,z,Color(path,height,0. if height>3. else (2. if path>.5 else 1.),1.))
-			occlusion.set_pixel(x,z,Color(.72*occ,0,0))
 			var gain:=clampf(.91+.16*basin.field[k+3]/255.,.84,1.07)
 			roots.set_pixel(x,z,Color(open.r*gain,open.g*gain,open.b*gain))
 	_roots=ImageTexture.create_from_image(roots)
@@ -66,18 +136,12 @@ func setup(lab:Node)->void:
 	lab.cover.grass_light.set_runtime_sky(_roots,Vector2(ORIGIN))
 	lab.forest.shade_map.clear()
 	var strips:Array[Image]=[]
-	var pixels:=occlusion.get_data()
-	var slice:=PackedByteArray()
-	slice.resize(SIZE.x*12)
+	var stride:=SIZE.x*HEIGHT
 	for z in SIZE.y:
-		for h in 12:
-			var weight:=1.-smoothstep(2.,11.,h)
-			for x in SIZE.x:
-				slice[h*SIZE.x+x]=roundi(pixels[z*SIZE.x+x]*weight)
-		strips.append(Image.create_from_data(SIZE.x,12,false,Image.FORMAT_R8,slice))
-	_volume.create(Image.FORMAT_R8,SIZE.x,12,SIZE.y,false,strips)
+		strips.append(Image.create_from_data(SIZE.x,HEIGHT,false,Image.FORMAT_R8,pixels.slice(z*stride,(z+1)*stride)))
+	field_ready=_volume.create(Image.FORMAT_R8,SIZE.x,HEIGHT,SIZE.y,false,strips)==OK
 	RenderingServer.global_shader_parameter_set("gaf_spruce_sky_volume",_volume)
-	RenderingServer.global_shader_parameter_set("gaf_spruce_sky_extent",Vector3(SIZE.x,12,SIZE.y))
+	RenderingServer.global_shader_parameter_set("gaf_spruce_sky_extent",Vector3(SIZE.x,HEIGHT,SIZE.y))
 	add_child(_fixture)
 	add_child(_lamp)
 	_lamp.omni_range=5.8
@@ -137,11 +201,20 @@ func _global(key:StringName,value:Variant)->void:
 func sync(sc:Node)->void:
 	var lab=sc.level
 	var active:bool=lab.look.stage==2
-	var gain:float=sc._lighting_scale(&"spruce_sky") if lab.forest.visible and active else 0.
+	var sky_on:bool=field_ready and active and lab.forest.visible and not lab.overview and sc.forest_spatial_sky_context()
+	var weight:=PHASE.phase_weight(sc.hour)
+	var gain:float=sc._lighting_scale(&"spruce_sky")*weight if sky_on else 0.
 	_global(&"gaf_spruce_sky_camera",lab.camera.global_position)
 	_global(&"gaf_spruce_sky_region",Vector4(ORIGIN.x,0.,ORIGIN.y,gain))
-	for k in [&"canopy_edge_fill",&"canopy_sky_color",&"canopy_edge_return"]:
-		_global("gaf_"+k,sc._lighting_scale(k) if active else 0.)
+	var daylight:float=sc._balanced_daylight_weight() if gain>0. else 0.
+	var edge:float=daylight*sc._lighting_scale(&"canopy_edge_fill") if not sc._balanced_preview else 0.
+	var tint:float=daylight*weight*sc._lighting_scale(&"canopy_sky_color") if not sc._balanced_preview and sc.atmosphere_review=="combined" else 0.
+	var shoulder:=maxf(1.-smoothstep(7.,11.5,sc.hour),smoothstep(12.5,16.5,sc.hour)*(1.-smoothstep(16.5,18.5,sc.hour)))
+	_global(&"gaf_canopy_edge_fill",edge)
+	_global(&"gaf_canopy_sky_color",tint)
+	_global(&"gaf_canopy_edge_return",shoulder*sc._lighting_scale(&"canopy_edge_return") if tint>0. else 0.)
+	_global(&"gaf_grove_sky_strength",daylight*sc._lighting_scale(&"tree_shade"))
+	_global(&"gaf_canopy_ground_fill",sc.canopy_ground_fill_strength() if gain>0. else Vector2.ZERO)
 	_shrub.visible=lab.cover.visible and sc._switches["ForestUnderstoryToggle"].button_pressed
 	var night:float=sc.moonlight_weight(sc.hour) if active else 0.
 	if dirty or lab.look.stage!=_last_stage:
@@ -196,5 +269,6 @@ func sync(sc:Node)->void:
 func _exit_tree()->void:
 	RenderingServer.global_shader_parameter_set("gaf_spruce_sky_region",Vector4.ZERO)
 	RenderingServer.global_shader_parameter_set("gaf_spruce_sky_volume",null)
-	for key in [&"gaf_canopy_edge_fill",&"gaf_canopy_sky_color",&"gaf_canopy_edge_return"]:
+	RenderingServer.global_shader_parameter_set("gaf_canopy_ground_fill",Vector2.ZERO)
+	for key in [&"gaf_canopy_edge_fill",&"gaf_canopy_sky_color",&"gaf_canopy_edge_return",&"gaf_grove_sky_strength"]:
 		RenderingServer.global_shader_parameter_set(key,0.)

@@ -55,6 +55,13 @@ func populate(land:Basin, root:String) -> bool:
 			_place(land,trunks,rng,p,rng.randf_range(.72,1.17) if d<6. else rng.randf_range(.46,.78))
 	for p:Vector2 in land.Hollow.TREES:
 		if _room(land,p):_place(land,trunks,rng,p,rng.randf_range(.53,.76))
+	# Frame the clearing from the sunward edge. Keep the 16 m arena, trails
+	# and the procedural sequence intact, including all existing trunk sites.
+	for p in [Vector2(-15.32,5.57),Vector2(-16.3,.65)]:
+		if p.length()>=Layout.CLEARING and _room(land,p):
+			var variant:=4 if p.y>4. else 1
+			_plant(land,sites,trunks,variant,p.x/Valley.B,p.y/Valley.B,1.06,1)
+			planted.append(p)
 	var cover:=Image.create_from_data(Valley.SIDE,Valley.SIDE,false,Image.FORMAT_R8,shade_map)
 	land.surface.set_shader_parameter("tree_cover",ImageTexture.create_from_image(cover))
 	# Retain the R8 footprint for the per-metre canopy field during setup.

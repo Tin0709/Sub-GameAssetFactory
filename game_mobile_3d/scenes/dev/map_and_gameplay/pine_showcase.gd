@@ -39,6 +39,11 @@ func set_audio_enabled(value:bool)->void:
 
 func _has_fixed_fixture()->bool:return true
 
+func _canopy_ground_fill_available()->bool:
+	# The valley supplies its own canopy field and terrain receiver.
+	return details.field_ready and source_terrain_active and forest_active() and not _balanced_preview \
+		and atmosphere_review=="combined" and _biome_profile.canopy_ground_fill.is_finite()
+
 func _sync_forest_night_lights()->void:
 	var lit:=forest_active() and atmosphere_review=="combined" and not _balanced_preview
 	var moon:=moonlight_weight(hour) if lit else 0.
