@@ -2,6 +2,7 @@ shader_type spatial;
 render_mode specular_disabled;
 uniform sampler2D data_map : filter_linear, repeat_disable;
 uniform sampler2D tree_cover : filter_linear, repeat_disable;
+uniform bool trees_visible = true;
 uniform sampler2D turf : source_color, filter_nearest_mipmap, repeat_enable;
 uniform vec4 grid;
 uniform vec3 walker;
@@ -26,7 +27,7 @@ void fragment(){
 	if (p.y < -4.) discard;
 	vec2 uv=(p.xz-grid.xy)/grid.z;
 	vec4 cell=texture(data_map,uv);
-	float cover=texture(tree_cover,uv).r;
+	float cover=trees_visible ? texture(tree_cover,uv).r : 0.;
 	vec2 tex=face.y>.5?p.xz:vec2(p.x+p.z,p.y);
 	float px=grain(floor(tex*14.));
 	float group=grain(floor(tex*4.));

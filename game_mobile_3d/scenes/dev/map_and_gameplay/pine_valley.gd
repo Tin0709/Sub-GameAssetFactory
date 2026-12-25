@@ -159,10 +159,11 @@ func _hud()->void:
 	row.add_child(label)
 	grass_button.name="GrassToggle"
 	grass_button.focus_mode=Control.FOCUS_NONE
-	grass_button.custom_minimum_size=Vector2(100,40)
+	grass_button.custom_minimum_size=Vector2(144,40)
 	grass_button.add_theme_font_size_override("font_size",15)
-	grass_button.text="G   Tắt cỏ"
-	grass_button.pressed.connect(_toggle_grass)
+	grass_button.text="G   Ẩn cây cỏ"
+	grass_button.tooltip_text="Bật hoặc tắt cây thông, cỏ và hoa"
+	grass_button.pressed.connect(_toggle_vegetation)
 	row.add_child(grass_button)
 	label.add_theme_color_override("font_color",Color("edf4dc"))
 	label.add_theme_font_size_override("font_size",15)
@@ -221,9 +222,15 @@ func _hud()->void:
 	get_viewport().size_changed.connect(_fit_hud)
 	_fit_hud()
 
-func _toggle_grass()->void:
-	cover.set_grass_enabled(not cover.grass_enabled)
-	grass_button.text="G   Tắt cỏ" if cover.grass_enabled else "G   Bật cỏ"
+func _toggle_vegetation()->void:
+	var enabled:=not forest.visible
+	forest.visible=enabled
+	# The forest owns the static trunk colliders. Remove them from physics
+	# while hidden so movement and shots cannot hit invisible trees.
+	forest.process_mode=Node.PROCESS_MODE_INHERIT if enabled else Node.PROCESS_MODE_DISABLED
+	land.surface.set_shader_parameter("trees_visible",enabled)
+	cover.visible=enabled and not overview
+	grass_button.text="G   Ẩn cây cỏ" if enabled else "G   Hiện cây cỏ"
 
 func _fit_hud()->void:
 	var size:=get_viewport().get_visible_rect().size
@@ -340,10 +347,9 @@ func _reset_view()->void:
 
 func _view(wide:bool)->void:
 	overview=wide
-	grass_button.visible=not wide
 	_pause_review()
 	_sync_camera_light()
-	cover.visible=not wide
+	cover.visible=forest.visible and not wide
 	if wide:
 		camera.position=Vector3(0,240,108)
 		camera.look_at(Vector3(0,4,0))
@@ -456,8 +462,7 @@ func _map_shortcut(e:InputEventKey)->void:
 				KEY_T:
 					clock_enabled=not clock_enabled
 					_sync_hud()
-				KEY_G:
-					if not overview:_toggle_grass()
+				KEY_G:_toggle_vegetation()
 				KEY_LEFT,KEY_RIGHT:
 					clock.nudge((60 if e.shift_pressed else 1)*(1 if code==KEY_RIGHT else -1))
 				KEY_Z:_start_wave()
