@@ -6,8 +6,46 @@ render_mode specular_disabled;
 uniform bool atlas_enabled=true;
 uniform bool corner_response=true;
 uniform bool surface_response=true;
-uniform float path_gain=1.;
-uniform float stone_gain=1.;
+// Runtime material response for the valley instead of WorldMap's static cell indices.
+uniform vec3 phase; // daylight, twilight, moonlight
+uniform float regional_sky=0.;
+uniform float daylight_bounce=0.;
+uniform float day_stone_bounce_focus=0.;
+uniform float stone_diffuse_contrast=0.;
+uniform float stone_day_face_fill=0.;
+uniform float shadow_diffuse_return=0.;
+uniform float projected_shadow_fill=0.;
+uniform float turf_cast_shade_fill=0.;
+uniform float ground_shadow_fill_reduction=0.;
+uniform float stone_foot_fill=0.;
+uniform float stone_top_shadow_fill=0.;
+uniform float path_sun_response=0.;
+uniform float path_sun_core=0.;
+uniform float path_projector_lift=0.;
+uniform float path_shade_sky=0.;
+uniform float path_sky_chroma=0.;
+uniform float stone_projector_lift=0.;
+uniform float stone_twilight_sky=0.;
+uniform float stone_dusk_sky_chroma=0.;
+uniform float night_spatial_sky=0.;
+uniform float stone_day_sky=0.;
+uniform float stone_wall_sky=0.;
+uniform float night_stone_fill_balance=0.;
+uniform float night_stone_top_cool=0.;
+uniform float grass_terrace_shadow_fill=0.;
+uniform float canopy_ground_fill=0.;
+uniform float near_wall_fill=0.;
+uniform float stone_wall_shadow_fill=0.;
+uniform float sunlit_mist=0.;
+uniform float sunlit_mist_response=0.;
+uniform float basin_sunlit_mist=0.;
+uniform float east_sunlit_mist=0.;
+uniform float mist_rear_ambient=0.;
+uniform float mist_sky_scatter=0.;
+uniform float mist_dusk_sky_scatter=0.;
+varying vec4 surface_light; // path, stone, horizontal face, cloud transmission
+varying vec3 indirect; // sky, near-wall contact, canopy
+
 uniform float direct_gain=1.;
 uniform float moss=1.;
 uniform float vines=1.;
@@ -60,7 +98,7 @@ void fragment(){
 	float rim=smoothstep(.04,.18,-fold)*(.06+.14*step(.67,px));
 	float highland=smoothstep(3.2,12.,height+6.*(cell.a-.6));
 	vec3 stone=mix(vec3(.119,.153,.167),vec3(.33,.36,.351),.53*cell.a+.27*grain(floor(tex))+.2*group)*fine;
-	stone*=stone_gain;
+	stone*=1.+stone_diffuse_contrast*.23*(cell.a-.5);
 	vec3 surface=mix(grass,stone,highland);
 	float growth=smoothstep(.42,.74,cell.b+.25*group)*smoothstep(1.,4.,height)*(1.-smoothstep(8.,12.,height));
 	surface=mix(surface,grass*.64,growth*moss*.85);
@@ -77,10 +115,62 @@ void fragment(){
 	vec3 world=p*grid.w;
 	float cloud=world_cloud_shade(world);
 	float sky=gaf_ground_canopy_sky(gaf_spruce_sky(world,CAMERA_POSITION_WORLD));
-	ALBEDO=mix(surface,earth*path_gain,path)*(contact+rim)*(1.-.43*cover)*(1.-.48*foot);
-	ALBEDO*=mix(1.,cloud,direct_gain);
+	float top=step(.5,face.y);
+	float wall=1.-top;
+	float foot_zone=smoothstep(.01,.23,fold);
+	float day=phase.x;
+	float dusk=phase.y;
+	float night=phase.z;
+	// Ground contact is spatial. Cloud cover modulates direct sunlight only.
+	surface_light=vec4(path,highland,top,mix(1.,cloud,direct_gain));
+	indirect=vec3(sky,foot_zone,cover);
+	ALBEDO=mix(surface,earth,path)*(contact+rim)*(1.-.43*cover)*(1.-.48*foot);
 	AO=sky*mix(1.,.6+.4*cell.a,legacy_sky);
-	if(surface_response)EMISSION=ALBEDO*.025*sky;
+	AO*=1.-.22*cover*canopy_ground_fill-.19*foot_zone*near_wall_fill;
+	AO*=1.-.26*stone_foot_fill*highland*foot_zone;
+	AO*=1.-.12*grass_terrace_shadow_fill*foot_zone*(1.-highland);
+	vec3 bounce=vec3(surface_response?.015:0.);
+	bounce+=vec3(.049,.039,.024)*day*daylight_bounce*(.25+wall*day_stone_bounce_focus);
+	bounce+=night*night_spatial_sky*vec3(.006,.009,.021)*cell.a;
+	vec3 sky_tint=vec3(.012,.025,.044);
+	vec3 rock=sky_tint*(regional_sky*cell.a+stone_day_sky*day+stone_wall_sky*wall);
+	rock+=day*wall*.039*stone_day_face_fill;
+	rock+=dusk*wall*(.035*stone_twilight_sky+sky_tint*stone_dusk_sky_chroma);
+	rock+=night*(vec3(.011,.014,.018)*night_stone_fill_balance+sky_tint*top*night_stone_top_cool);
+	EMISSION=ALBEDO*sky*(bounce+highland*rock);
 	ROUGHNESS=1.;
-	FOG=gaf_surface_mist(SCREEN_UV,-VERTEX.z,INV_VIEW_MATRIX[3].xyz,-INV_VIEW_MATRIX[2].xyz,vec2(PROJECTION_MATRIX[0][0],PROJECTION_MATRIX[1][1]));
+	vec4 air=gaf_surface_mist(SCREEN_UV,-VERTEX.z,INV_VIEW_MATRIX[3].xyz,-INV_VIEW_MATRIX[2].xyz,vec2(PROJECTION_MATRIX[0][0],PROJECTION_MATRIX[1][1]));
+	// Sample the local openings and foothills instead of a fixed reference-map fog atlas.
+	float haze=day*sunlit_mist*mix(1.,sky,sunlit_mist_response)*cloud;
+	haze*=1.+.36*basin_sunlit_mist*highland+.32*east_sunlit_mist*smoothstep(50.,111.,world.x);
+	air.rgb+=haze*vec3(.041,.032,.016)+sky_tint*sky*(day*mist_sky_scatter+dusk*mist_dusk_sky_scatter);
+	air.a*=1.-mist_rear_ambient*.18*smoothstep(26.,39.,-VERTEX.z);
+	FOG=air;
+}
+
+void light(){
+	float lambert=max(dot(NORMAL,LIGHT),0.);
+	vec3 irradiance=LIGHT_COLOR*(lambert*ATTENUATION/PI);
+	if(LIGHT_IS_DIRECTIONAL){
+		float path=surface_light.x;
+		float stone=surface_light.y;
+		float top=surface_light.z;
+		float sky=indirect.x;
+		float transmission=surface_light.w;
+		float beam=transmission*ATTENUATION;
+		float shade=1.-beam;
+		float turf=(1.-stone)*(1.-path);
+		float patch=transmission*(1.-transmission);
+		float day=phase.x;
+		vec3 tone=vec3(1.);
+		tone+=path*day*(path_sun_response*(beam-.68)*.35+path_projector_lift*patch*.60);
+		tone+=day*path*(vec3(.076,.027,-.072)*path_sun_core*beam+vec3(-.04,.015,.074)*path_sky_chroma);
+		tone+=day*stone*stone_projector_lift*patch*.6;
+		tone+=turf*day*projected_shadow_fill*(beam-.75)*.24;
+		irradiance*=transmission*tone;
+		float soft=shadow_diffuse_return*(1.-.36*ground_shadow_fill_reduction);
+		soft*=1.-.28*turf_cast_shade_fill*turf-.28*stone*mix(stone_wall_shadow_fill,stone_top_shadow_fill,top);
+		irradiance+=day*shade*sky*(vec3(.028,.040,.059)*soft+vec3(.029,.043,.079)*path*path_shade_sky);
+	}
+	DIFFUSE_LIGHT+=irradiance;
 }
