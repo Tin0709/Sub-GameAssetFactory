@@ -1,0 +1,37 @@
+shader_type spatial;
+render_mode cull_disabled,specular_disabled;
+uniform sampler2D atlas : source_color, filter_nearest_mipmap, repeat_disable;
+uniform vec3 focus;
+uniform vec3 view_ray;
+varying float lightness;
+varying float block;
+
+void vertex(){
+	vec3 base=INSTANCE_CUSTOM.xyz;
+	float height=INSTANCE_CUSTOM.w;
+	float h=clamp(((MODEL_MATRIX*vec4(VERTEX,1.)).y-base.y)/max(1.,height),0.,1.);
+	float gust=sin(base.x*.39+base.z*1.71);
+	lightness=(.78+h*.51)*(.99+.11*gust);
+	VERTEX.x+=sin(TIME*1.47+gust*3.+VERTEX.y*.2)*.083*h*h;
+	// Project the trunk and crown against the sightline, independently of zoom.
+	vec2 axis=view_ray.xz/max(length(view_ray.xz),.001);
+	vec2 rel=base.xz-focus.xz;
+	float along=dot(rel,axis);
+	float side=abs(dot(rel,vec2(-axis.y,axis.x)));
+	float y=focus.y+along*view_ray.y/max(length(view_ray.xz),.001)-base.y;
+	float radius=height*.21*(1.-.75*smoothstep(.42,1.,y/max(1.,height)));
+	block=(1.-smoothstep(radius+.32,radius+1.22,side))*smoothstep(-1.3,.12,along)
+		*(1.-smoothstep(height+.4,height+1.9,y))*smoothstep(-2.,.1,y)*step(.01,view_ray.y);
+}
+void fragment(){
+	vec4 t=texture(atlas,UV);
+	if(t.a<.345)discard;
+	if(block>0.){
+		float screen=fract(52.982*fract(dot(floor(FRAGCOORD.xy),vec2(.06711056,.00583715))));
+		if(screen<block)discard;
+	}
+	float leaf=1.-step(.5,UV.x);
+	vec3 c=mix(t.rgb*vec3(.98,.87,.77),t.rgb*vec3(.73,1.72,1.95),leaf);
+	ALBEDO=c*lightness;
+	ROUGHNESS=1.;
+}

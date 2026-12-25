@@ -1,0 +1,78 @@
+extends "res://scenes/dev/first_morning/forest.gd"
+const Layout = preload("layout.gd")
+const Basin = preload("basin.gd")
+var interior := 0
+var groups_used := PackedInt32Array()
+var planted: Array[Vector2] = []
+
+func populate(land:Basin, root:String) -> bool:
+	var reader := Grove.new()
+	var loaded := _read(root,reader)
+	reader.free()
+	if not loaded or meshes.size()!=5:
+		return false
+	# Only use the verified source meshes, preserving the embedded mesh transforms.
+	var atlas: Texture2D=canopy.get_shader_parameter("atlas")
+	canopy.shader=preload("pine.gdshader")
+	canopy.set_shader_parameter("atlas",atlas)
+	var rng:=RandomNumberGenerator.new()
+	rng.seed=25477
+	var trunks := {}
+	shade_map.resize(Valley.SIDE*Valley.SIDE)
+	for i in Layout.FOREST.size():
+		var first := count
+		for j in 115:
+			var r := Vector2(14-i%4,6+i%4)*sqrt(rng.randf())
+			var p:Vector2=Layout.FOREST[i]+(Vector2.from_angle(rng.randf()*TAU)*r).rotated(i*.73)
+			if p.length()<Layout.CLEARING or land.outside(p)>0. or not _room(land,p):
+				continue
+			_place(land,trunks,rng,p,rng.randf_range(.61,1.02))
+		groups_used.append(count-first)
+	interior=count
+	# Stagger sites along the irregular foothills, leaving the open loop clear.
+	for j in range(-17,18):
+		for i in range(-21,22):
+			var p := Vector2(i*4.6+rng.randf_range(-1.4,1.4),j*4.6+rng.randf_range(-1.4,1.4))
+			var d := land.outside(p)
+			if d<.1 or d>13. or (d>=5.1 and d<7.4) or (d>8. and rng.randf()<.46):
+				continue
+			if not _room(land,p):
+				continue
+			_place(land,trunks,rng,p,rng.randf_range(.72,1.17) if d<6. else rng.randf_range(.46,.78))
+	var cover:=Image.create_from_data(Valley.SIDE,Valley.SIDE,false,Image.FORMAT_R8,shade_map)
+	land.surface.set_shader_parameter("tree_cover",ImageTexture.create_from_image(cover))
+	shade_map.clear()
+	for key:Vector3i in sites:
+		var mm := MultiMesh.new()
+		mm.transform_format=MultiMesh.TRANSFORM_3D
+		mm.use_custom_data=true
+		mm.mesh=meshes[key.z]
+		mm.instance_count=sites[key].size()
+		var box: AABB = offsets[key.z]*mm.mesh.get_aabb()
+		for i in mm.instance_count:
+			var tf:Transform3D=sites[key][i]
+			mm.set_instance_transform(i,tf*offsets[key.z])
+			var top := box.end.y*tf.basis.x.length()
+			mm.set_instance_custom_data(i,Color(tf.origin.x,tf.origin.y,tf.origin.z,top))
+		var batch:=MultiMeshInstance3D.new()
+		batch.multimesh=mm
+		batch.material_override=canopy
+		batch.extra_cull_margin=.35
+		add_child(batch)
+		batches[key]=batch
+	return true
+
+func _room(land:Basin,p:Vector2)->bool:
+	for q in planted:
+		if p.distance_squared_to(q)<14.44:
+			return false
+	for j in range(-3,4):
+		for i in range(-3,4):
+			if land.field[Valley.offset(p.x/Valley.B+i,p.y/Valley.B+j)+1]>90:
+				return false
+	return true
+
+func _place(land:Basin,trunks:Dictionary,rng:RandomNumberGenerator,p:Vector2,factor:float)->void:
+	var variant := rng.randi_range(0,3) if rng.randf()<.89 else 4
+	_plant(land,sites,trunks,variant,p.x/Valley.B,p.y/Valley.B,factor,rng.randi()%4)
+	planted.append(p)
