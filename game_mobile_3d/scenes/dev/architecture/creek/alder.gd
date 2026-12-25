@@ -25,7 +25,7 @@ func build()->void:
 	finish()
 	plants.setup(self)
 	ambient.bind_alder(mat)
-	cover.setup(mat,[layers.roof,layers.crown,layers.ceiling])
+	cover.setup(mat,[layers.roof,layers.crown,layers.ceiling,layers.sign])
 	condition(false)
 	open_roof(false)
 	print("ALDER modules=",count," batches=",find_children("*","MultiMeshInstance3D",true,false).size()," colliders=",solid.get_child_count())
@@ -61,7 +61,7 @@ func envelope()->void:
 		for h in [3.85,4.16]:
 			box(0,h,.218,19.53,.21,.132,RED if h<4 else SUN,METAL,.01)
 		box(0,4.85,.28,19.85,.52,.32,GREEN,RIB,.024)
-		for x in [-5.11,4.9]:
+		for x in [-2.91,4.9]:
 			box(x,2.43,.35,.165,4.92,.17,IRON,METAL,.018)
 			box(x,.22,.466,.21,.29,.37,IRON,METAL,.02)
 			for h in [.64,2.6,4.4]:box(x,h,.365,.245,.11,.209,SILVER,METAL)
@@ -92,9 +92,9 @@ func envelope()->void:
 		box(i,3.46,.66,.69,.13,.28,BULB,0,.014,1.1)
 	layer="shell"
 	at(0,0,9.8)
-	for x in [-15.43,15.43]:base(x,2.52,0,3.06,5.08,.42,CLAY,BRICK,.025)
+	for x in [-15.43,15.43]:base(x,2.52,0,3.06,5.06,.42,CLAY,BRICK,.025)
 	layer="crown"
-	base(0,4.05,0,28,2.0,.4,BUFF,BLOCK)
+	base(0,4.05,0,28.05,2.0,.4,BUFF,BLOCK)
 	layer="shell"
 	for section in [[-14.,-7.32],[-4.68,3.68],[6.32,14.]]:
 		store_window(section[0],section[1])
@@ -117,6 +117,7 @@ func fascia()->void:
 	box(0,3.379,13.28,33.35,.13,.69,SUN,METAL,.017)
 	box(0,3.251,13.28,33.35,.15,.64,RED,METAL,.015)
 	for i in 9:box(-14+i*3.5,3.33,11.6,2.48,.092,.24,BULB,0,.016,1.45)
+	layer="sign"
 	# Enamel sign, stepped sunset and two firs.
 	box(-2.,5.41,10.4,16.4,3.06,.58,DARK,METAL,.082)
 	box(-2.,5.41,10.73,16.18,2.85,.18,CREAM,METAL,.025)
@@ -208,7 +209,7 @@ func yard()->void:
 		hit(0,.6,0,1.35,1.22,1.2)
 	at(2.,0,-11.8,180.)
 	for side in [-1,1]:
-		base(side*2.12,.96,-.22,.22,1.94,2.99,"907f66",BLOCK)
+		base(side*2.12,.97,-.22,.22,1.94,2.99,"907f66",BLOCK)
 		box(side*2.12,1.94,-.22,.31,.11,3.05,"c7b598",STONE,.024)
 	base(0,.67,0,3.26,1.33,1.83,"395947",METAL,.075)
 	box(0,1.38,0,3.41,.18,2.,DARK,RIB,.03)

@@ -37,19 +37,19 @@ static func alder(x:float,z:float)->Color:
 		var dock:=exp(-Vector2((x+10.8)*.56,(z+10.)*.39).length_squared())
 		var exit_light:=exp(-Vector2((x-10.9)*1.08,(z+10.)*.48).length_squared())
 		sky=.039+.93*dock+.95*exit_light
-		bounce*=.49
+		bounce*=.68
 		if z> -5.93:
 			sky+=.09*exp(-pow((x-8.58)*.49,2))
-			bounce*=.74
+			bounce*=.79
 		elif x> -3.6:
-			if x<1.35:bounce=.72+.23*exp(-pow(x-.4,2))
+			if x<1.35:bounce=.82+.18*exp(-pow(x-.4,2))
 			elif x<6.3:bounce=.64+.35*exp(-Vector2(x-4.1,z+8.9).length_squared()*.55)
 			elif x<9.42:bounce=.56+.37*exp(-Vector2(x-8.52,z+9.2).length_squared())
-			elif x>12.52:bounce*=1.26
+			elif x>12.52:bounce*=1.2
 	else:
 		var dist:=Vector2(maxf(0.,absf(x)-13.),maxf(0.,10.-z)).length()
 		sky+=.85*exp(-dist*.294)
-		bounce*=1.-.54*smoothstep(6.,10.,z)
+		bounce*=1.-.29*smoothstep(6.,10.,z)
 	var spill:=0.
 	if z>9.75 and z<24. and absf(x)<21.:
 		# Three samples across a luminous aperture. Trace to each post at the awning line.

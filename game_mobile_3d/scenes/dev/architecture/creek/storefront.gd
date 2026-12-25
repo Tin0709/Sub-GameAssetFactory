@@ -20,8 +20,11 @@ func sliding_entry(x:float)->void:
 	for sign_x in [-1,1]:
 		box(x+sign_x*1.39,1.51,0,C_JAMB,3.06,.34,GREEN,METAL,.024)
 		box(x+sign_x*1.04,1.25,-.15,.47,2.49,.12,IRON,METAL,.014)
+	var old:=layer
+	layer="crown"
 	box(x,2.82,0,2.88,.52,.43,GREEN,METAL,.02)
 	for i in 2:box(x+(-1.+i*2.),2.82,.226,.23,.078,.048,SUN,METAL)
+	layer=old
 	for s in [-1,1]:hit(x+s*1.04,1.25,-.15,.47,2.49,.14)
 	box(x,.017,-1.24,2.93,.041,2.15,"40554b",RIB,.01)
 

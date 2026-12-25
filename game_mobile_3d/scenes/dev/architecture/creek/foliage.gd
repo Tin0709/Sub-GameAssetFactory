@@ -17,7 +17,7 @@ static func silhouette()->ImageTexture:
 			var u:float=(i/2*2.-15.)/15.
 			var v:float=j/2*2./31.
 			var a:=absf(u+.14*sin(v*6.))
-			if a<.83*pow(sin(v*PI),.82)*(1.-.34*v):
+			if a<.116+.725*pow(sin(v*PI),.82)*(1.-.34*v):
 				img.set_pixel(i,j,Color(.98 if a<.086 else .71,0,0))
 			# Cross card includes its own arching stalks, with daylight between fronds.
 			for k in range(-3,4):
@@ -25,7 +25,7 @@ static func silhouette()->ImageTexture:
 				var f:=v/h
 				if f>1.:continue
 				var dist:=absf(u-k*.289*pow(f,1.31))
-				if dist<.038+.109*sin(PI*f*f):
+				if dist<.076+.045*sin(PI*f*f):
 					img.set_pixel(i+32,j,Color(.71+.08*float(k%2),0,0))
 	img.generate_mipmaps()
 	return ImageTexture.create_from_image(img)
@@ -56,7 +56,8 @@ func grow(style:int)->void:
 				for i in (15 if x<0. else 8):
 					var p:=Vector3(x+((i%3)-1)*.042+float(i/3-2)*.741,.202,z+(i%3-1)*.52) if x<0. else Vector3(x+(i%3-1)*.53,.202,z+(i/3-1)*.52)
 					if p.distance_to(Vector3(x,.2,z))<.26:continue
-					shrub(p,generator.randf_range(.42,.78),i%3==0)
+					shrub(p,generator.randf_range(.49,.81),i%3==0)
+					if i%3==1 or i%4==2:shrub(p+Vector3(.192,0,.157),.32,i%2==0)
 			shrub(Vector3(14.67,1.472,7.04),.399,true)
 		else:
 			for x in [-15.65,-9.65,9.62,15.55]:
@@ -113,19 +114,24 @@ func shrub(p:Vector3,h:float,flower:bool)->void:
 	if variant==0:
 		for j in 2:card(p,p+Vector3.UP*h,Vector3.RIGHT.rotated(Vector3.UP,yaw+PI*.5*j)*h*.64,col,true)
 	else:
-		var root:=p+Vector3(.081*cos(yaw),.69,.104*sin(yaw))*h
+		var root:=p+Vector3(.081*cos(yaw),.66,.104*sin(yaw))*h
 		stem(p,root,.013*h)
 		for i in 11:
 			var a:=yaw+i*2.397
 			var f:=i*.062
 			var dir:=Vector3(cos(a)*(.64-f*.61),.19+f*.294+.13*sin(a*4.),sin(a)*(.64-f*.61))*h
-			leaf(p.lerp(root,f*1.39),dir,Color(COLORS[(i+int(yaw))%6]).srgb_to_linear())
+			var junction:=p.lerp(root,f*1.39)
+			var hue:=Color(COLORS[(i+int(yaw))%6]).srgb_to_linear()
+			if variant==1 and i%3==1:
+				stem(junction,junction+dir*.69,h*.008)
+				leaf(junction+dir*.34,dir.rotated(Vector3.UP,1.12)*.56,hue,.44)
+			leaf(junction,dir,hue,.397)
 	if flower:
-		var tip:=p+Vector3(.177*cos(yaw),1.05,.127*sin(yaw))*h
+		var tip:=p+Vector3(.177*cos(yaw),1.07,.127*sin(yaw))*h
 		if variant>0:stem(p,tip,h*.012)
 		for i in 5:
 			var a:=i*TAU*.2
-			var dir:=Vector3(cos(a),.47,sin(a))*h*.115
+			var dir:=Vector3(cos(a),.47,sin(a))*h*.158
 			var c:=Color(FLOWERS[int(yaw)%4]).srgb_to_linear()
 			if variant==0:card(tip,tip+dir,dir.cross(Vector3.UP)*.58,c)
 			else:leaf(tip,dir,c,.58)
@@ -141,6 +147,12 @@ func vine(x:float,h:float)->void:
 		if variant==0:
 			if i%2==0:card(p-Vector3.UP*.137,p+Vector3.UP*.291,Vector3.RIGHT*.31,Color(COLORS[i%6]).srgb_to_linear(),true)
 		else:
-			var dir:=Vector3((1. if i%2 else -1.)*(.236+.138*sin(a*2.)),.157*cos(a*4.)-.11,.14+.082*sin(a))
-			leaf(p,dir,Color(COLORS[(i*5)%6]).srgb_to_linear(),.48)
+			var dir:=Vector3((1. if i%2 else -1.)*(.306+.148*sin(a*2.)),.157*cos(a*4.)-.11,.14+.082*sin(a))
+			leaf(p,dir,Color(COLORS[(i*5)%6]).srgb_to_linear(),.56)
+			if i%3==0 and variant==1:
+				stem(p,p+dir*.78,.009)
+				leaf(p+dir*.44,dir.rotated(Vector3.FORWARD,.93)*.69,col_for_tip(i),.55)
 		last=p
+
+func col_for_tip(index:int)->Color:
+	return Color(COLORS[(index+4)%6]).srgb_to_linear()

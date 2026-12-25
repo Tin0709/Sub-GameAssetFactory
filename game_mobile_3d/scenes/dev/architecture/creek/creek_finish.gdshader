@@ -39,7 +39,8 @@ float occ(vec3 a){
 }
 void fragment(){
 	if(!IN_SHADOW_PASS){
-		if(spec.w>=2. && uncover(VERTEX,FRAGCOORD.xy))discard;
+		if(spec.w>=4. && threshold(FRAGCOORD.xy)<smoothstep(.02,.69,reveal))discard;
+		if(spec.w>=2. && spec.w<4. && uncover(VERTEX,FRAGCOORD.xy))discard;
 		if(cutaway && p.y>.14 && obstructs(VERTEX,FRAGCOORD.xy))discard;
 	}
 	float id=spec.y;
@@ -85,9 +86,9 @@ void fragment(){
 	AO_LIGHT_AFFECT=0.;
 	float upward=clamp(normal.y*.45+.85,.45,1.27);
 	vec3 lamp=mix(vec3(1.,.947,.82),vec3(1.,.71,.41),night);
-	vec3 bounce=inside*field.r*(1.-night)*vec3(.152,.164,.178);
+	vec3 bounce=inside*field.r*(1.-night)*vec3(.21,.226,.245);
 	if(power){
-		bounce+=lamp*(spec.z*(.53+night*1.82)+inside*field.g*upward*(.18+night*.28));
+		bounce+=lamp*(spec.z*(.53+night*1.82)+inside*field.g*upward*(.208+night*.177));
 		if(use_spill && night>.0 && p.z>9.7){
 			float projection=field.b*night*(1.-smoothstep(1.1,3.8,p.y));
 			bounce+=vec3(1.,.58,.24)*projection*(1.24+.65*max(0.,-normal.z));
