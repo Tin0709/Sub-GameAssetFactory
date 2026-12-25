@@ -132,7 +132,7 @@ func run():
 		await process_frame
 		check(lab.street!=null,"shortcut")
 	if not lab.street:lab.command("street")
-	lab.lighting.set_minutes(810)
+	check(lab.lighting.minutes==810,"13:30 launch")
 	print("SUN ",lab.lighting.minutes," ",lab.lighting.sun.light_energy," ",lab.lighting.sun.basis.z)
 	s=lab.street
 	lab.get_node("Interface").hide()

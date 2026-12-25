@@ -121,6 +121,7 @@ func show_layout(index:int)->void:
 	point=-1
 	add_child(plan)
 	plan.build(index)
+	if plan.market:plan.clay.set_shader_parameter("preserve_shadows",true)
 	for part in plan.roofs:part.visible=covered
 	DisplayServer.window_set_title("Architecture Lab   /   The Creek   •   "+Plans.TITLES[index])
 	set_lens(lens)
