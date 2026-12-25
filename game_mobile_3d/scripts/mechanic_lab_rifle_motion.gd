@@ -230,11 +230,6 @@ func _advance_step(actor, action: String, delta: float, period: float) -> void:
 func apply(actor, delta: float, action: String, frame: float) -> void:
 	_clock += delta
 	var moving: bool = actor._grounded and actor.current_speed > 0.025 and actor._move_requested
-	# Keep the locomotion rig's receiving pose for the brief impact. The
-	# normal run overlay would otherwise replace the legs on the first tick.
-	var receiving: bool = actor.active_clip == "JumpLanding" and not actor.jump_blends.is_empty()
-	if receiving:
-		moving = false
 	var gait := "run" if actor._run_requested else "walk"
 	if moving:
 		var period: float = duration("walk") * actor.walk_stride_speed / actor.current_speed
@@ -273,7 +268,7 @@ func apply(actor, delta: float, action: String, frame: float) -> void:
 			frame = fposmod(_clock, duration("aim")) * clips.aim.fps
 		var overlay := sample(action, frame)
 		# Keep stepping during aim, fire and reload. Standing uses the entire take.
-		for i in range(_spine if moving or receiving or not actor._grounded else 0, ids.size()):
+		for i in range(_spine if moving or not actor._grounded else 0, ids.size()):
 			pose[i] = overlay[i]
 	var mode := base + "/" + ("inspect" if inspect_time >= 0.0 else action)
 	if mode != _mode:
@@ -284,8 +279,6 @@ func apply(actor, delta: float, action: String, frame: float) -> void:
 		_mode = mode
 	_blend_age += delta
 	var transition := aim_seconds if action == "aim" else 0.14
-	if not actor.jump_blends.is_empty() and (receiving or base == "air") and action == "":
-		transition = 0.055 if receiving else 0.075
 	if inspect_time >= 0.0:
 		transition = 0.22
 	var mix := smoothstep(0.0, 0.055 if action == "fire" else transition, _blend_age)

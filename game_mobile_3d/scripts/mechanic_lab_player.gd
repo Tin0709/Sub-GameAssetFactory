@@ -73,10 +73,6 @@ var _crowd_descent_active := false
 var _crowd_descent_probe: PhysicsShapeQueryParameters3D
 var _step_attack_left := -1.0
 var _step_attack_held := false
-# Per-level overrides. Leave the arena's measured jump and clip handoffs intact.
-var takeoff_lift := TAKEOFF_LIFT
-var jump_blends: Dictionary = {}
-var downhill_step_height := 0.0
 var crossbow_equipped := false
 var rifle: Rifle
 var crossbow_can_fire: Callable
@@ -506,10 +502,10 @@ func has_ground_support() -> bool:
 func movement_measurements() -> Dictionary:
 	var report := super.movement_measurements()
 	if measured_jump_active and report.has("jump_physics"):
-		report.jump_physics.unexplained_root_advance_applied = takeoff_lift > 0.0
-		report.jump_physics.scope = "Lab: measured arc plus collision-tested takeoff lift, native easing unknown." if takeoff_lift > 0.0 else "Ballistic jump, no extra takeoff lift."
-		report.jump_physics.takeoff_lift_m = takeoff_lift
-		report.jump_physics.peak_m = jump_height + takeoff_lift
+		report.jump_physics.unexplained_root_advance_applied = true
+		report.jump_physics.scope = "Lab: measured arc plus collision-tested takeoff lift, native easing unknown."
+		report.jump_physics.takeoff_lift_m = TAKEOFF_LIFT
+		report.jump_physics.peak_m = jump_height + TAKEOFF_LIFT
 	return report
 
 func _move_actor(delta: float, intent: Vector2, allow_step: bool) -> bool:
@@ -549,7 +545,7 @@ func _move_actor(delta: float, intent: Vector2, allow_step: bool) -> bool:
 		rise_limit = velocity.y - gravity * delta * (1.0 if _heavy_slam_active else 0.5)
 		var remaining := 1.0 - _jump_time / TAKEOFF_WINDOW
 		var after := maxf(0.0, remaining - delta / TAKEOFF_WINDOW)
-		velocity.y += takeoff_lift * (remaining * remaining - after * after) / delta
+		velocity.y += TAKEOFF_LIFT * (remaining * remaining - after * after) / delta
 	var launching := _jump_stage == "JumpTakeoff" and velocity.y > 0.0 and not intent.is_zero_approx()
 	var planar_before := Vector2(velocity.x, velocity.z) if launching else Vector2.ZERO
 	var incoming_speed := Vector2(velocity.x, velocity.z).length()
@@ -598,23 +594,7 @@ func _move_actor(delta: float, intent: Vector2, allow_step: bool) -> bool:
 		_clear_crowd_slide()
 	if stepping and not _auto_step.active and is_on_floor():
 		velocity.y = minf(0.0, velocity.y)
-	if stepping and _auto_step.active:
-		return true
-	# A capsule can briefly lose floor contact while rolling off a square
-	# edge. Keep the gait through that short descent without teleporting it.
-	if downhill_step_height > 0.0 and _grounded and not is_on_floor() and velocity.y <= 0.0 \
-			and _jump_stage.is_empty() and allow_step and not free_descent and not on_crowd:
-		var probe := PhysicsRayQueryParameters3D.create(global_position + Vector3.UP * 0.03,
-			global_position - Vector3.UP * downhill_step_height, collision_mask & 1, [get_rid()])
-		var hit := get_world_3d().direct_space_state.intersect_ray(probe)
-		if not hit.is_empty() and hit.normal.y >= cos(floor_max_angle):
-			# Follow the lower tread within a stride, even on consecutive
-			# steps at running speed. The next sweep still resolves contact.
-			var drop: float = global_position.y - hit.position.y
-			var follow_time := clampf(0.58 / maxf(current_speed, 0.1), 0.08, 0.15)
-			velocity.y = minf(velocity.y, -drop / follow_time)
-			return true
-	return false
+	return stepping and _auto_step.active
 
 func _needs_crowd_descent(delta: float, intent: Vector2) -> bool:
 	# Complete an escaping fall so adjacent capsules cannot catch it again.
@@ -1136,14 +1116,6 @@ func _outgoing_locomotion_sampler(key: String, phase: float) -> Callable:
 		return source_gait.compose(float(cursor.phase), speed)
 
 func _begin_pose_transition(key: String, seconds: float) -> void:
-	# Map overrides only affect locomotion. Attack and weapon clocks stay independent.
-	if not jump_blends.is_empty() and not combo.active() and active_clip != Bow.ACTION:
-		var stage := key
-		if active_clip == "JumpLanding" and (key in GAITS or key in ["Idle", "CombatReady"]):
-			stage = "ResumeGait" if key in GAITS else "Settle"
-		if jump_blends.has(stage):
-			source_transition.begin_evaluated(jump_blends[stage], Callable(), &"smoothstep")
-			return
 	if bow_equipped and active_clip == Bow.ACTION:
 		source_transition.begin_evaluated(0.25, Callable(), &"smoothstep")
 		return

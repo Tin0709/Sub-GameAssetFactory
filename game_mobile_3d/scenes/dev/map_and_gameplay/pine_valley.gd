@@ -6,8 +6,6 @@ const WAVE_SIZE := 8
 const MAX_ALIVE := 24
 const DEFAULT_SIZE := 14.5
 const ARM := CAMERA_OFFSET
-const JUMP_HEIGHT := 1.015
-const APEX_SECONDS := 0.232
 const QUICK_WEAPONS := {
 	KEY_1:Weapon.FLINT, KEY_2:Weapon.COPPER, KEY_3:Weapon.BIRCH, KEY_4:Weapon.MOSS, KEY_5:Weapon.SLATE,
 	KEY_6:Weapon.SABRE, KEY_7:Weapon.SWORD, KEY_8:Weapon.CURVED_GREATSWORD,
@@ -24,7 +22,6 @@ var loaded := false
 var overview := false
 var zoom := DEFAULT_SIZE
 var yaw := 0.
-var camera_floor := 0.
 var cutaway := 0.
 var previous_fps := Engine.max_fps
 var idle := 0.
@@ -84,24 +81,8 @@ func _ready() -> void:
 	if _selected_skin != PlayerSkin.JADE:
 		_missing("Jade")
 		return
+	# Use MechanicLab's stepped layout controller with its unmodified jump and gait.
 	player.auto_step_enabled = true
-	# Follow one arc for both halves. The arena's extra 70 cm lift would
-	# leave only 31.5 cm of ballistic rise to determine the forest gravity.
-	var jump:Dictionary = player.jump_runtime_profile.duplicate(true)
-	if not jump.is_empty():
-		player.takeoff_lift = 0.
-		jump.vertical_acceleration_m_s2 = 2.*JUMP_HEIGHT / (APEX_SECONDS*APEX_SECONDS)
-		jump.launch_speed_m_s = jump.vertical_acceleration_m_s2 * APEX_SECONDS
-		jump.normal_air_speed_m_s = player.run_speed
-		player.jump_runtime_profile = jump
-		player._apply_jump_settings(true)
-		# Catch the short impact pose before the 50 ms moving landing releases.
-		player.jump_blends = {
-			"JumpTakeoff":.075, "JumpAirborne":.080, "JumpLanding":.042,
-			"ResumeGait":.090, "Settle":.085
-		}
-	# A descending quarter-block is a step, not a fresh fall and landing.
-	player.downhill_step_height = land.B*.25 + .018
 	$HUD/CombatAudioToggle.set_pressed_no_signal(true)
 	_set_combat_audio(true)
 	# Silence the settings menu's test hit before the first draw.
@@ -336,11 +317,9 @@ func _restart()->void:
 func _reset_view()->void:
 	zoom=DEFAULT_SIZE
 	yaw=0.
-	camera_floor=0.
 	cutaway=0.
 	cover.refresh(Vector3.ZERO,true)
 	_view(false)
-	_follow(Vector3.ZERO)
 
 func _view(wide:bool)->void:
 	overview=wide
@@ -356,7 +335,7 @@ func _view(wide:bool)->void:
 		label.text="01   RỪNG THÔNG    /    Tạm dừng     ·     B  Trở về     ·     Tab  Sơ đồ     ·     H  Ẩn"
 	else:
 		_update_controls()
-		_follow(presentation.player_position())
+		_frame_player(presentation.player_position(),0.)
 
 func _pause_review()->void:
 	var paused:=overview or plan.visible or armory.visible
@@ -373,11 +352,16 @@ func _ridge_cutaway(amount:float)->void:
 	land.surface.set_shader_parameter("cutaway",amount)
 	forest.canopy.set_shader_parameter("cutaway",amount)
 
-func _follow(p:Vector3)->void:
-	var floor_height:=clampf(land.height(p.x/land.B,p.z/land.B),0.,1.6)
-	camera_floor=lerpf(camera_floor,floor_height,1.-exp(-12.*get_process_delta_time()))
-	var ground:=Vector3(p.x,camera_floor,p.z)
+func _frame_player(p:Vector3,delta:float)->void:
+	if overview:return
+	# Keep the lab's support tracking and close-zoom headroom. Move the
+	# orthographic camera back along its view ray to clear the forest canopy.
 	var arm:=ARM.rotated(Vector3.UP,yaw)*1.92
+	camera.size=zoom
+	camera.basis=Basis.looking_at(-arm)
+	super._frame_player(p,delta)
+	var ground:=camera.position-CAMERA_OFFSET
+	camera.position=ground+arm
 	# When looking through the ridge, lower the non-walkable tier and its
 	# planting together. Leave all collision and the walkable steps intact.
 	var axis:=Vector2(arm.x,arm.z).normalized()
@@ -387,19 +371,13 @@ func _follow(p:Vector3)->void:
 		var probe:=at+axis*i
 		var h:=land.height(probe.x/land.B,probe.y/land.B)
 		if h>2.:
-			conceal=maxf(conceal,1.-clampf((camera_floor+.75*i-2.5-1.12)/(h-1.12),.105,1.))
-	cutaway=lerpf(cutaway,conceal,1.-exp(-10.*get_process_delta_time()))
+			conceal=maxf(conceal,1.-clampf((ground.y+.75*i-2.5-1.12)/(h-1.12),.105,1.))
+	cutaway=lerpf(cutaway,conceal,1.-exp(-10.*delta))
 	_ridge_cutaway(cutaway)
-	camera.position=ground+arm
-	camera.look_at(ground)
-	camera.size=zoom
 	forest.canopy.set_shader_parameter("focus",p+Vector3.UP)
 	forest.canopy.set_shader_parameter("view_ray",arm.normalized())
 	land.surface.set_shader_parameter("walker",p)
 
-
-func _frame_player(focus:Vector3,_delta:float)->void:
-	if not overview:_follow(focus)
 
 func _process(dt:float)->void:
 	if not loaded:return
