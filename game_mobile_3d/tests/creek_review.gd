@@ -144,7 +144,58 @@ func capture(label:String):
 	if mode!="before" and m.cover.amount!=float(m.opened):await wait_frames()
 	await super.capture(label)
 
+func edges():
+	for i in 4:
+		m.mat.set_shader_parameter("finish_mode",i)
+		await eye("edge"+str(i),Vector3(2.97,1.392,-7.811),Vector3(3.77,1.065,-9.033))
+	board("edges")
+	var kit=load("res://scenes/dev/architecture/creek/kit.gd").new()
+	s.plan.add_child(kit)
+	kit.global_transform=m.global_transform.translated(Vector3(310,0,0))
+	kit.begin()
+	kit.box(0,.6,-.72,12,8,.15,"a59584")
+	kit.box(0,-.108,0,11,.21,7,"b9ae9b")
+	for i in 9:
+		var x:float=(i%3-1)*1.37
+		var y:float=1.691-.66*(i/3)
+		var c:String=["ae7244","52686a","ae9f8d","b55035","fff3d8","b8b198","7596ac","437968","66853c"][i]
+		var id:int=[3,4,8,1,13,14,15,11,16][i]
+		kit.box(x,y,-.207,1.14,.456,.668,c,id,.041)
+		kit.box(x-.36,y+.011,.157,.245,.388,.23,c,id,.032)
+	kit.finish()
+	for i in 4:
+		kit.mat.set_shader_parameter("finish_mode",i)
+		s.set_lens(2)
+		s.view.fov=37.
+		s.view.position=kit.to_global(Vector3(1.02,1.89,3.91))
+		s.view.look_at(kit.to_global(Vector3(0,1.,0)))
+		await capture("swatch"+str(i))
+	board("materials")
+	kit.free()
+	m.mat.set_shader_parameter("finish_mode",2)
+
+func shadow_pair():
+	if not s.covered:s.command("roof")
+	await eye("lid",Vector3(-2.41,1.63,5.43),Vector3(-2.41,1.3,-3.))
+	s.command("roof")
+	await eye("shadow",Vector3(-2.41,1.63,5.43),Vector3(-2.41,1.3,-3.))
+	for batch in m.cover.batches:batch.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	m.mat.set_shader_parameter("reveal",1.)
+	await capture("leak")
+	for batch in m.cover.batches:batch.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
+	s.command("roof")
+	await wait_frames()
+	await eye("exit",Vector3(10.88,1.53,-6.22),Vector3(10.85,.78,-10.15))
+	board("shadow_test")
+
 func more():
+	if mode=="full":
+		await exteriors()
+		await walkthrough()
+		lab.lighting.set_minutes(810)
+		s.lighting()
+	await shadow_pair()
+	await edges()
 	await leaves()
 	await faults()
 	await interiors()
