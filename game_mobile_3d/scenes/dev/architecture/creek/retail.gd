@@ -16,7 +16,7 @@ func interior()->void:
 	layer="fit"
 	partitions()
 	for i in 5:
-		at(-7.6+3.52*i,0,-.5)
+		at(-7.6+3.52*i,0,.83)
 		gondola(i)
 	at(-13.4,0,1.15)
 	for i in 3:produce(-.8+i*1.47,0,[RED,"7ba246","e69430"][i])
@@ -61,7 +61,7 @@ func partitions()->void:
 		lo=gap+.94
 	for x in [-3.6,1.35,6.3,9.42,12.52]:
 		base(x,1.69,-7.87,.2,3.38,3.98,PAINT,BLOCK)
-	for item in [[-1.12,4.73,"BREAK"],[3.83,4.74,"OFFICE"],[7.86,2.93,"WC"],[10.97,2.91,"WC"],[14.59,3.91,"COLD"]]:
+	for item in [[-1.12,4.73,"BREAK"],[3.83,4.74,"OFFICE"],[7.86,2.93,"WC"],[14.59,3.91,"COLD"]]:
 		at(item[0],0,-5.93)
 		var w:float=item[1]
 		for s in [-1,1]:
@@ -77,7 +77,7 @@ func partitions()->void:
 			for k in 7:box(1.46,1.26+k*.15,.16,1.08,.063,.073,SAND)
 
 func gondola(index:int)->void:
-	var length:=3.94 if index==0 else 4.36
+	var length:=3.32 if index==0 else 3.72
 	base(0,.85,0,1.13,1.7,length,IRON,METAL,.026)
 	# Inset cores avoid intersecting the stock.
 	for s in [-1,1]:
@@ -218,3 +218,115 @@ func counter():
 	box(.98,1.43,0,.72,.51,.62,"d3bb96",METAL,.045)
 	box(.98,1.52,.323,.5,.22,.04,INK)
 	for i in 4:box(-1.5,1.23+i*.081,.1,.51,.079,.4,PAINT,CLOTH,.012)
+
+func rooms()->void:
+	layer="staff"
+	# Reserve a through route between the exterior shutter, pallets and the shop.
+	for x in [-15.68,-8.13]:
+		at(x,0,-7.14,90.)
+		hit(0,1.35,0,3.89,2.7,1.29)
+		for s in [-1,1]:
+			for t in [-1,1]:box(s*1.89,1.4,t*.57,.109,2.82,.111,GREEN,METAL,.014)
+		for h in [.23,1.17,2.14]:
+			box(0,h,0,3.91,.11,1.23,RED,METAL,.017)
+			for j in 4:carton(-1.38+j*.91,h+.062,.04,.84,.65,.79)
+	at(0,0,0)
+	pallet(-12.83,0.,-6.67)
+	hit(-12.83,.52,-6.67,1.46,1.05,1.29)
+	for i in 2:
+		for j in 2:carton(-13.12+i*.59,.19+j*.49,-6.67,.58,.48,1.)
+	base(-4.4,.46,-8.38,1.34,.93,1.87,SILVER,METAL)
+	box(-4.4,1.,-8.38,1.39,.11,1.96,CREAM,STONE)
+	box(-4.4,1.06,-8.78,.89,.02,.77,IRON,METAL)
+	faucet(-4.4,1.06,-9.26)
+	at(-1.13,0,-9.21)
+	for i in 4:
+		var x:float=-1.78+i*.55
+		base(x,1.04,0,.54,2.08,.67,"66827b",METAL,.021)
+		for j in 3:box(x,1.69+j*.11,.344,.33,.051,.018,DARK)
+		box(x+.14,1.12,.358,.081,.21,.069,SILVER,METAL)
+	base(1.46,.49,0,1.4,.98,.83,OAK,WOOD)
+	box(1.46,1.22,0,1.11,.47,.69,CREAM,METAL,.03)
+	box(1.31,1.22,.354,.67,.31,.029,INK)
+	base(-.12,.75,1.39,2.23,.114,.76,"c48e52",WOOD)
+	for s in [-1,1]:box(-.12+s*.91,.35,1.4,.141,.76,.69,OAK,WOOD)
+	stool(-1.7,1.89)
+	at(3.84,0,-9.12)
+	base(.27,.75,0,2.74,.14,1.08,OAK,WOOD,.028)
+	for side in [-1,1]:box(.28+side*1.15,.36,0,.19,.74,.99,"805131",WOOD)
+	box(-.22,1.19,0,.84,.74,.78,"d6c6a7",METAL,.057)
+	box(-.22,1.23,.392,.638,.463,.04,DARK,METAL,.012)
+	for j in 4:box(-.32,1.32-j*.06,.42,.31,.021,.012,"93c17e",0,.0,.47)
+	box(-.22,.867,.49,.84,.057,.29,SAND,RIB)
+	for i in 4:box(.94,.855+i*.067,.12,.61,.072,.42,CREAM if i%2 else SAND)
+	stool(-.13,1.21)
+	base(-1.94,1.,.44,.71,2.02,.89,IRON,METAL,.026)
+	for i in 4:
+		box(-1.94,.31+i*.46,.89,.68,.421,.069,"7b8b87",METAL,.013)
+		box(-1.94,.33+i*.46,.937,.31,.085,.058,CREAM)
+	box(1.66,1.95,-.52,1.13,1.22,.095,OAK,WOOD)
+	for i in 3:box(1.32+.33*i,1.93+.074*i,-.46,.28,.51,.021,PAINT)
+	at(7.89,0,-8.51)
+	base(-.62,.29,-.18,.62,.54,.96,PAINT,METAL,.081)
+	box(-.62,.55,-.11,.72,.16,.83,"f1ebd4",METAL,.05)
+	box(-.62,.64,-.11,.42,.046,.56,"807e73",METAL,.013)
+	box(-.62,.85,-.77,.75,.86,.39,PAINT,METAL,.038)
+	base(.73,.54,-.69,.7,1.07,.83,SILVER,METAL,.02)
+	box(.73,1.09,-.69,.81,.134,.86,CREAM,STONE,.044)
+	box(.73,1.165,-.59,.54,.025,.51,IRON)
+	faucet(.73,1.16,-.99)
+	box(.73,1.97,-1.103,.88,1.11,.058,COOL,METAL,.02)
+	at(14.6,0,-9.09)
+	rack(3.38,4,5,true)
+	box(0,2.56,-.19,2.74,.68,.74,IRON,RIB,.031)
+	for s in [-1,1]:box(s*.67,2.55,.21,.51,.52,.1,DARK,RIB)
+	frame=Transform3D.IDENTITY
+	light(-10.8,3.3,-6.7,5.,1.13)
+	light(0.,3.13,2.37,6.,.92)
+	light(-13.,3.52,1.,5.,1.5)
+
+func carton(x,y,z,w,h,d)->void:
+	box(x,y+h*.5,z,w,h,d,SAND,WOOD,.017)
+	box(x,y+h*.5,z,w*.14,h+.009,d+.012,"d8bd87")
+	box(x-w*.22,y+h*.39,z+d*.508,w*.22,h*.19,.014,CREAM)
+
+func stool(x,z)->void:
+	base(x,.49,z,.66,.124,.64,"7b4a33",WOOD,.02)
+	for s in [-1,1]:
+		for t in [-1,1]:box(x+s*.24,.21,z+t*.24,.105,.47,.107,OAK,WOOD,.017)
+	box(x,.83,z+.256,.63,.56,.12,OAK,WOOD,.026)
+
+func faucet(x,y,z)->void:
+	box(x,y+.16,z,.075,.34,.075,SILVER,METAL)
+	box(x,y+.31,z+.1,.07,.07,.271,SILVER,METAL,.014)
+
+func age()->void:
+	# Distinct seasonal overlay. No changes to collision or permanent shop geometry.
+	stamp=false
+	layer="wear"
+	for i in 75:
+		at(rng.randf_range(-16,16),.038,rng.randf_range(11.2,23.2),rng.randf_range(-24.,24.))
+		box(0,0,0,rng.randf_range(.14,.51),.012,rng.randf_range(.1,.31),["8d7958","736046","9b824e"][i%3],CLOTH)
+	for i in 32:
+		at(rng.randf_range(-15,15),.025,rng.randf_range(-3,8),rng.randf_range(-60.,60.))
+		box(0,0,0,.33,.01,.22,"d8c89a",CLOTH)
+	layer="story"
+	at(0,0,0)
+	for j in 3:
+		frame=Transform3D(Basis(Vector3.BACK,(-.094 if j%2 else .068)),Vector3(-11.,1.+.58*j,10.22))
+		box(0,0,0,5.7,.31,.13,"916439",WOOD,.017)
+	at(-5.92,1.19,10.14,-7.)
+	box(0,0,0,1.52,.82,.1,"845032",WOOD,.016)
+	word("CLOSED",0,0,.074,.036)
+	at(0,0,0)
+	for i in 5:carton(2.4+i*.43,.018,7.6+sin(i)*.57,.41,.37,.59)
+	layer="greenery"
+	for p in [Vector3(-16,0,12),Vector3(15.6,0,12.4),Vector3(11,0,10.4),Vector3(-14,0,-10.7),Vector3(-17.8,0,23.)]:
+		for j in 32:
+			var h:=rng.randf_range(.23,1.)
+			box(p.x+rng.randf_range(-1.5,1.5),h*.46,p.z+rng.randf_range(-.61,.61),.28,h,.34,HERBS[j%4],CLOTH)
+	for j in 8:
+		var x:float=[-15.65,15.5,9.6,-9.6][j%4]
+		for k in rng.randi_range(4,14):
+			box(x+sin(k*.6)*.24+j*.07,3.23-k*.217,13.73,.47,.307,.25,HERBS[k%4],CLOTH)
+	stamp=true
