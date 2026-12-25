@@ -136,16 +136,11 @@ def build_layout(app):
     godot = card()
     title = row(godot)
     app.godot_copy_buttons = {}
-    labs = row(godot, pady=(8, 0))
     for key, attr, label, callback, kind in (
         ('godot', 'gameplay_button', 'Chạy gameplay chính', app.open_main_gameplay, 'primary'),
         ('mechanic-lab', 'mechanic_lab_button', 'Mở MechanicLab', app.open_mechanic_lab, 'normal'),
-        ('the-creek', 'the_creek_button', 'Mở The Creek', app.open_the_creek, 'normal'),
-        ('building-lab', 'building_lab_button', 'Mở Building', app.open_building_lab, 'normal'),
-        ('evergreen-lab', 'evergreen_lab_button', 'Mở Evergreen Lab', app.open_evergreen_lab, 'normal'),
     ):
-        parent = labs if key in ('building-lab', 'evergreen-lab') else title
-        group = ttk.Frame(parent, style='Card.TFrame')
+        group = ttk.Frame(title, style='Card.TFrame')
         group.pack(side='right', padx=(12, 0))
         launch = Button(group, label, callback, kind=kind)
         launch.pack(side='left', padx=(0, 3))
@@ -180,6 +175,9 @@ def build_layout(app):
     ttk.Label(art, text='Cối xay gió · Ánh sáng · Texture và UV', style='Muted.TLabel').pack(anchor='w')
 
     other_labs = (
+        ('evergreen-lab', 'Evergreen Lab', app.open_evergreen_lab),
+        ('building-lab', 'Building', app.open_building_lab),
+        ('the-creek', 'The Creek', app.open_the_creek),
         ('art-direction-lab', 'Art Direction Lab', app.open_art_direction_lab),
         ('art-direction-v2', 'Art Direction Lab V2', app.open_art_direction_v2),
         ('art-direction-v3', 'Art Direction Lab V3', app.open_art_direction_v3),
