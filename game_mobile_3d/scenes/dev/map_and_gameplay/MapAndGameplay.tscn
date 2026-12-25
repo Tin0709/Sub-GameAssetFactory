@@ -1,28 +1,21 @@
 [gd_scene format=3]
 
-[ext_resource type="Script" path="res://scenes/dev/map_and_gameplay/planner.gd" id="plan"]
-
+[ext_resource type="PackedScene" path="res://scenes/dev/MechanicLab.tscn" id="combat"]
 [ext_resource type="Script" path="res://scenes/dev/map_and_gameplay/pine_valley.gd" id="valley"]
+[ext_resource type="Script" path="res://scenes/dev/map_and_gameplay/planner.gd" id="plan"]
+[ext_resource type="Script" path="res://scenes/dev/map_and_gameplay/forest_zombies.gd" id="mob"]
 
-[node name="Map and Gameplay" type="Node3D"]
+[node name="Map and Gameplay" instance=ExtResource("combat")]
 script = ExtResource("valley")
 
-[node name="Actors" type="Node3D" parent="."]
+[node name="Zombies" parent="." index="5"]
+script = ExtResource("mob")
 
-[node name="WorldEnvironment" type="WorldEnvironment" parent="."]
+[node name="MapHUD" type="CanvasLayer" parent="."]
+layer = 3
+process_mode = 3
 
-[node name="Sun" type="DirectionalLight3D" parent="."]
-
-[node name="Camera3D" type="Camera3D" parent="."]
-position = Vector3(12, 15, 16)
-projection = 1
-size = 14.5
-far = 500.0
-current = true
-
-[node name="HUD" type="CanvasLayer" parent="."]
-
-[node name="Plan" type="Control" parent="HUD"]
+[node name="Plan" type="Control" parent="MapHUD"]
 visible = false
 layout_mode = 3
 anchors_preset = 15
@@ -32,7 +25,7 @@ grow_horizontal = 2
 grow_vertical = 2
 script = ExtResource("plan")
 
-[node name="Board" type="Control" parent="HUD/Plan"]
+[node name="Board" type="Control" parent="MapHUD/Plan"]
 layout_mode = 0
 offset_right = 1280.0
 offset_bottom = 720.0
