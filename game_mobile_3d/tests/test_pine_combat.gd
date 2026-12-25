@@ -45,6 +45,27 @@ func run()->void:
 	var gun=actor.rifle
 	check(gun._selected=="Copper" and gun.ammo==30 and app._combat_audio.enabled,"Copper and audio")
 	check(mobs.living()==0,"Quiet spawn")
+	var hud=app.get_node("HUD")
+	check(hud.visible and hud.get_node("PlayerSkin").get_selected_id()==app.PlayerSkin.JADE,"Forest toolbar skin")
+	var picker:OptionButton=hud.get_node("Weapon")
+	check(picker.selected==app.Weapon.COPPER,"Default toolbar weapon")
+	picker.item_selected.emit(app.Weapon.SABRE)
+	await ticks(3)
+	check(app._equipped_weapon==app.Weapon.SABRE and picker.selected==app.Weapon.SABRE,"Toolbar switch")
+	key(KEY_X)
+	await ticks(5)
+	check(app._equipped_weapon==app.Weapon.COPPER and picker.selected==app.Weapon.COPPER,"Sync hotkey")
+	hud.get_node("Settings").button_pressed=true
+	check(hud.get_node("MD2GrassToggle").visible and not app.toolbar.visible,"Forest settings drawer")
+	hud.get_node("Settings").button_pressed=false
+	check(app.toolbar.visible and app.clock.visible,"Restore quick controls")
+	for button in ["SpawnZombie","SpawnBabyZombie","SpawnMossy"]:
+		hud.get_node(button).pressed.emit()
+		await ticks(3)
+	check(mobs.living()==3 and mobs.get_child(1).is_baby and mobs.get_child(2).is_mossy,"Three individual spawn buttons")
+	key(KEY_R,true)
+	await ticks(8)
+	check(mobs.living()==0,"Manual spawn reset")
 	Input.action_press("move_right")
 	await ticks(12)
 	Input.action_release("move_right")

@@ -97,10 +97,10 @@ func run():
 	check(is_equal_approx(app.camera.size,14.5),"MechanicLab starting zoom")
 	check(app.clock.visible and app.clock.slider.value==720,"Start at noon")
 	key(KEY_T)
-	check(not app.clock.visible and app.panel.visible,"Hide clock only")
+	check(not app.clock.visible and app.get_node("HUD").visible,"Hide clock only")
 	key(KEY_T)
 	key(KEY_H)
-	check(not app.clock.visible and not app.panel.visible,"Hide HUD")
+	check(not app.clock.visible and not app.get_node("HUD").visible,"Hide HUD")
 	key(KEY_H)
 	check(app.clock.visible,"Restore clock")
 	for minute in [0,315,435,720,1020,1160,1320,1440]:
