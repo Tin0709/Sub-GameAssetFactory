@@ -31,7 +31,7 @@ const LOTS := [
 	["Hickory",Rect2(226,10,11,8),"home","bf704e","455060",true],
 	["Laurel",Rect2(189,-49,11,8),"home","dbc9a1","695044",false],
 	["Cedar",Rect2(210,-47,12,8),"home","859192","484450",false]]
-const TREES := [Vector2(110,-30),Vector2(131,-26),Vector2(130,-49),Vector2(112,30),Vector2(139,15),Vector2(152,32),Vector2(186,24),Vector2(201,15),Vector2(221,10),Vector2(227,25),Vector2(220,-33),Vector2(204,-43),Vector2(195,-31),Vector2(165,-45),Vector2(144,-47),Vector2(121,46),Vector2(213,40),Vector2(163,45),Vector2(232,36),Vector2(243,12),Vector2(206,28),Vector2(185,-28),Vector2(236,-37),Vector2(110,20),Vector2(108,-12),Vector2(104,-15)]
+const TREES := [Vector2(110,-30),Vector2(131,-26),Vector2(130,-49),Vector2(112,30),Vector2(139,15),Vector2(152,32),Vector2(186,24),Vector2(202,21),Vector2(221,10),Vector2(227,25),Vector2(220,-33),Vector2(204,-43),Vector2(195,-31),Vector2(165,-45),Vector2(144,-47),Vector2(121,46),Vector2(213,40),Vector2(163,45),Vector2(232,36),Vector2(243,12),Vector2(206,28),Vector2(185,-28),Vector2(236,-37),Vector2(110,20),Vector2(108,-12),Vector2(104,-15)]
 const YARDS := [Rect2(136,-35,40,32),Rect2(111,-25,19,22),Rect2(112,3,29,28),Rect2(146,3,29,28),Rect2(185,-24,51,21),Rect2(116,-51,14,24)]
 static func on_paving(p:Vector2)->bool:
 	if p.x<62.:return false

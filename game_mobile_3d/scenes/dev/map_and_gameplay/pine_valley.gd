@@ -88,13 +88,20 @@ func _ready() -> void:
 	plan.process_mode = Node.PROCESS_MODE_DISABLED
 	$Ground/Mesh.hide()
 	var floor_box := BoxShape3D.new()
-	var extent:float = land.WIDTH * land.B
+	var extent:float = land.N * land.B
 	var impact_floor := BoxMesh.new()
-	impact_floor.size = Vector3(extent, 1., land.N*land.B)
-	$Ground.position.x=(land.EAST-land.HALF)*land.B*.5
+	impact_floor.size = Vector3(land.WIDTH*land.B,1.,extent)
+	$Ground/Mesh.position.x=(land.EAST-land.HALF)*land.B*.5
 	$Ground/Mesh.mesh = impact_floor
-	floor_box.size = impact_floor.size
+	# Keep the tested forest floor at its original origin and precision.
+	floor_box.size = Vector3(extent,1.,extent)
 	$Ground/Collision.shape = floor_box
+	var east_floor:=CollisionShape3D.new()
+	var east_box:=BoxShape3D.new()
+	east_box.size=Vector3((land.EAST-land.HALF)*land.B,1.,extent)
+	east_floor.shape=east_box
+	east_floor.position.x=(extent+east_box.size.x)*.5
+	$Ground.add_child(east_floor)
 	var root:=preload("res://scenes/dev/wilderness/windmill.gd").private_source().root
 	add_child(land)
 	land.build(root)
@@ -293,6 +300,7 @@ func _toggle_vegetation()->void:
 func _set_vegetation(enabled:bool)->void:
 	$HUD/MD2GrassToggle.set_pressed_no_signal(enabled)
 	forest.visible=enabled
+	$Zombies.trunks=forest.planted if enabled else ([] as Array[Vector2])
 	# The forest owns the static trunk colliders. Remove them from physics
 	# while hidden so movement and shots cannot hit invisible trees.
 	forest.process_mode=Node.PROCESS_MODE_INHERIT if enabled else Node.PROCESS_MODE_DISABLED

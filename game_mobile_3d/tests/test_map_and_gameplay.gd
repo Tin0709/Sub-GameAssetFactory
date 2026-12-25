@@ -35,7 +35,7 @@ func run():
 	var off_grid:=0
 	var terraces:Dictionary={}
 	for z in range(-land.HALF,land.HALF):
-		for x in range(-land.HALF,land.HALF):
+		for x in range(-land.HALF,land.EAST):
 			var p:=Vector2(x+.5,z+.5)*b
 			var d:float=land.outside(p)
 			var h:float=land.height(x,z)
@@ -50,11 +50,11 @@ func run():
 					if land.outside(p+n*b)>=land.CLIFF:
 						low=minf(low,land.height(x+n.x,z+n.y)-h)
 						transitions+=1
-	print("Terrain columns ",land.N*land.N," off grid ",off_grid," terraces ",terraces.keys())
+	print("Terrain columns ",land.WIDTH*land.N," off grid ",off_grid," terraces ",terraces.keys())
 	check(off_grid==0,"Every terrain column must use half or whole blocks")
 	check(terraces.size()==3 and terraces.has_all([1,2,3]),"Missing half-block terraces")
 	print("Flat area ",total*b*b," m2, cliff edges ",transitions," min step ",low)
-	check(total*b*b>13500 and total*b*b<14000,"Unexpected basin area")
+	check(total*b*b>29500 and total*b*b<29900,"Unexpected combined forest and town area")
 	check(low>2.43 and transitions>450,"Ridge too low for the MechanicLab jump")
 	var dist:=100.
 	var min_floor:=100.
@@ -200,9 +200,8 @@ func run():
 	print("Ridge stop ",app.player.position)
 	check(cover.live.size()==25 and not cover.live.has(Vector2i.ZERO),"Remote tiles must unload")
 	check(app.player.position.z>64.9 and absf(app.player.position.y-land.RIM_HEIGHT)<.01,"Did not reach foot of cliff")
-	# The southern descent meets a trunk on the last tread. Cross all
-	# three terraces in both directions along a clear eastern transect.
-	app.player._reset_map_actor_at(Vector3(78.,.003,-10.4),0.)
+	# The old transect now runs into the pass. Check the intact ridge north of it.
+	app.player._reset_map_actor_at(Vector3(78.,.003,-18.4),0.)
 	for i in 6:await physics_frame
 	var false_falls:=0
 	for action in ["move_right","move_left"]:
