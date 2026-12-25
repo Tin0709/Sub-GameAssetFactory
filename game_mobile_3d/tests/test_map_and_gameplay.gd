@@ -122,12 +122,18 @@ func run():
 	check(fans>5000 and flowers>100,"Sparse carpet near spawn")
 	Input.action_press("jump")
 	var peak=0.
+	var apex_tick:=0
+	var contact_tick:=0
 	for i in 52:
 		await physics_frame
 		if i==4:Input.action_release("jump")
-		peak=maxf(peak,app.player.position.y)
-	print("Jump ",peak," return ",app.player.position)
-	check(peak>.5 and peak<1.3 and app.player.position.y<.06,"Jump")
+		if app.player.position.y>peak:
+			peak=app.player.position.y
+			apex_tick=i+1
+		if contact_tick==0 and app.player.active_clip=="JumpLanding":contact_tick=i+1
+	print("Jump ",peak," apex ",apex_tick," contact ",contact_tick," return ",app.player.position)
+	check(absf(peak-1.015)<.02 and app.player.position.y<.06,"Jump")
+	check(apex_tick in [13,14,15] and absi(contact_tick-2*apex_tick)<=2,"Balanced flight at 60 Hz")
 	key(KEY_B)
 	await process_frame
 	check(app.overview and not app.cover.visible,"Overview")
@@ -156,6 +162,15 @@ func run():
 	print("Ridge stop ",app.player.position)
 	check(cover.live.size()==25 and not cover.live.has(Vector2i.ZERO),"Remote tiles must unload")
 	check(app.player.position.z>64.9 and app.player.position.y<1.3,"Did not reach foot of cliff")
+	app.player._reset_map_actor_at(Vector3(0.,1.18,64.7),0.)
+	for i in 6:await physics_frame
+	Input.action_press("move_forward")
+	var false_falls:=0
+	for i in 23:
+		await physics_frame
+		if app.player.active_clip in ["JumpAirborne","JumpLanding"]:false_falls+=1
+	Input.action_release("move_forward")
+	check(false_falls==0 and app.player.position.y<.55,"Run down three small steps without a fall")
 	# Let Godot release active combat and landing voices before ending the tree.
 	app._set_combat_audio(false)
 	app.queue_free()

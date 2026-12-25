@@ -149,6 +149,31 @@ func run()->void:
 	check(actor.position.y>start,"Air strike on ridge")
 	await ticks(65)
 	check(actor.has_ground_support(),"Land on ridge")
+	# Keep zombies off this straight stretch to measure identical running jumps.
+	for slot in app.armory.items:
+		key(KEY_R,true)
+		app.wave=1
+		await ticks(6)
+		app._choose_weapon(slot)
+		await ticks(4)
+		check(app._equipped_weapon==slot,"Jump loadout %d"%slot)
+		Input.action_press("move_right")
+		await ticks(10)
+		var origin:Vector3=actor.position
+		var firing:bool=slot==app.Weapon.COPPER
+		var landed:=0
+		Input.action_press("jump")
+		for i in 40:
+			await physics_frame
+			if i==3:Input.action_release("jump")
+			if i==6 and firing:mouse(MOUSE_BUTTON_LEFT,true)
+			if i==20 and firing:mouse(MOUSE_BUTTON_LEFT,false)
+			if i==13:check(absf(actor.position.y-origin.y-1.015)<.02,"Running apex %d"%slot)
+			if landed==0 and actor._grounded:landed=i+1
+		Input.action_release("move_right")
+		check(landed in [27,28,29] and actor.active_clip=="Run","Run after impact %d"%slot)
+		check(absf(actor.position.distance_to(origin)-7.*40./60.)<.03,"Keep horizontal pace %d"%slot)
+		if firing:check(actor.rifle.shots>0,"Shoot while jumping")
 	app._set_combat_audio(false)
 	app.queue_free()
 	await ticks(8)

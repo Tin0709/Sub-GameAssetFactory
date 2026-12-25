@@ -73,12 +73,13 @@ var _crowd_descent_active := false
 var _crowd_descent_probe: PhysicsShapeQueryParameters3D
 var _step_attack_left := -1.0
 var _step_attack_held := false
-var crossbow_equipped := false
-var rifle: Rifle
-var crossbow_can_fire: Callable
+# Per-level overrides. Leave the arena's measured jump and clip handoffs intact.
 var takeoff_lift := TAKEOFF_LIFT
 var jump_blends: Dictionary = {}
 var downhill_step_height := 0.0
+var crossbow_equipped := false
+var rifle: Rifle
+var crossbow_can_fire: Callable
 var crossbow_release_pose_time := 0.0
 var gauntlets_equipped := false
 var basic_gauntlets_equipped := false
