@@ -171,4 +171,3 @@ func _process(delta:float)->void:
 	_hint.hide()
 	if not level.loaded:return
 	level._follow_graphics_time()
-	details.sync(self)

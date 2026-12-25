@@ -112,6 +112,9 @@ func _bake_canopy(forest:Node)->PackedByteArray:
 
 func setup(lab:Node)->void:
 	name="PineDetails"
+	# Publish after MechanicLab moves the gameplay camera. The shared shaders
+	# reject a field whose camera differs from the draw by more than 1 cm.
+	process_priority=90
 	var basin=lab.land
 	var pixels:=_bake_canopy(lab.forest)
 	var roots:=Image.create_empty(SIZE.x,SIZE.y,false,Image.FORMAT_RGBAH)
@@ -198,6 +201,10 @@ func _global(key:StringName,value:Variant)->void:
 	if _old.get(key)==value:return
 	RenderingServer.global_shader_parameter_set(key,value)
 	_old[key]=value
+
+func _process(_delta:float)->void:
+	var lab:=get_parent()
+	if lab.loaded:sync(lab.showcase)
 
 func sync(sc:Node)->void:
 	var lab=sc.level
