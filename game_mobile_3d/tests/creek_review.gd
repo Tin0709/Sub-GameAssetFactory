@@ -123,6 +123,15 @@ func times():
 	lab.lighting.set_minutes(810)
 	s.lighting()
 
+func faults():
+	await eye("sign",Vector3(-18.6,1.41,12.1),Vector3(-16.6,2.37,9.9))
+	await eye("pipe",Vector3(-20.84,2.46,-13.51),Vector3(-16.9,2.19,-9.81))
+	await eye("desk",Vector3(2.78,1.529,-7.43),Vector3(4.21,1.173,-9.1))
+	await eye("ceramic",Vector3(8.44,1.482,-7.36),Vector3(7.85,.75,-8.94))
+	board("faults")
+
 func more():
+	await faults()
+	await interiors()
 	await times()
 	await route()

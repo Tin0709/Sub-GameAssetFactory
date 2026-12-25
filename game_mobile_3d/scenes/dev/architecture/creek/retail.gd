@@ -1,4 +1,4 @@
-extends "res://scenes/dev/architecture/creek/storefront.gd"
+extends "res://scenes/dev/architecture/creek/fixtures.gd"
 ## Reusable neighbourhood grocer fixtures. Module faces +Z.
 const TINS:=["d64830","f1a540","55847a","d77643","8c352e","608040","eee0ae","d2b46a"]
 const PAPER:=["98b1ad","d4b76c","f8e9cd","587089","c05d37","8d503e","e9d39b","639290"]
@@ -176,7 +176,7 @@ func cold_wall(n:int,width:float):
 	for i in n:
 		frame=old.translated_local(Vector3((i-(n-1)*.5)*width,0,0))
 		hit(0,1.2,0,width,2.4,1.15)
-		box(0,.0+1.37,-.46,width,1.82,.22,INK,METAL,.022)
+		box(0,1.37,-.46,width,1.82,.22,INK,METAL,.022)
 		box(0,.22,0,width,.49,1.13,SILVER,RIB,.02,0.,true)
 		for j in 4:
 			box(0,.52+j*.424,.02,width,.06,.92,SILVER,METAL)
@@ -266,6 +266,9 @@ func rooms()->void:
 	box(-13.49,1.21,-4.96,.89,.32,.75,CREAM,METAL,.036)
 	box(-13.49,1.385,-4.96,.84,.066,.71,IRON,METAL,.011)
 	box(-13.49,1.22,-5.345,.51,.15,.028,DARK)
+	at(-13.49,1.216,-5.37,180.)
+	word("1.25",0,0,0,.015,"8bda92",.65)
+	at(0,0,0)
 	for i in 6:box(-15.+sin(i)*.036,1.102+.078*i,-4.94,.68,.075,.52,SAND if i%2 else PAINT,CLOTH,.01)
 	for i in 3:box(-14.64+i*.58,.526,-5.415,.48,.39,.08,"937652",WOOD,.018)
 	at(-13.71,2.12,-4.52,180)
@@ -284,41 +287,28 @@ func rooms()->void:
 	for i in 4:
 		var x:float=-1.78+i*.55
 		base(x,1.04,0,.54,2.08,.67,"66827b",METAL,.021)
-		for j in 3:box(x,1.69+j*.11,.344,.33,.051,.018,DARK)
+		box(x,1.053,.328,.479,1.944,.043,"5d736f",METAL,.012)
+		for j in 3:box(x,1.69+j*.11,.354,.33,.051,.018,DARK)
 		box(x+.14,1.12,.358,.081,.21,.069,SILVER,METAL)
 	base(1.46,.49,0,1.4,.98,.83,OAK,WOOD)
 	box(1.46,1.22,0,1.11,.47,.69,CREAM,METAL,.03)
-	box(1.31,1.22,.354,.67,.31,.029,INK)
+	box(1.31,1.22,.354,.67,.31,.029,INK,GLAZE)
+	box(1.31,1.22,.373,.534,.189,.016,"354348",RIB)
+	box(1.714,1.22,.394,.061,.351,.073,IRON,METAL,.012)
+	box(1.868,1.343,.352,.178,.081,.03,DARK)
+	for j in 3:
+		for t in 3:box(1.811+j*.055,1.245-t*.06,.359,.044,.046,.031,IRON if t!=2 else RED,PLASTIC)
+	for i in 2:drawer(1.138+.654*i,.49,.418,.632,.804,OAK)
+	box(1.46,.951,0,1.472,.08,.866,"8d653e",WOOD,.019)
 	box(-.18,.89,1.39,.29,.18,.29,CREAM,METAL,.034)
 	box(-.18,.984,1.39,.21,.018,.21,"5b402d")
 	base(-.12,.75,1.39,2.23,.114,.76,"c48e52",WOOD)
 	for s in [-1,1]:box(-.12+s*.91,.35,1.4,.141,.76,.69,OAK,WOOD)
-	stool(-1.7,1.89)
+	chair(-1.613,1.65)
 	at(3.84,0,-9.12)
-	base(.27,.75,0,2.74,.14,1.08,OAK,WOOD,.028)
-	for side in [-1,1]:box(.28+side*1.15,.36,0,.19,.74,.99,"805131",WOOD)
-	box(-.22,1.19,0,.84,.74,.78,"d6c6a7",METAL,.057)
-	box(-.22,1.23,.392,.638,.463,.04,DARK,METAL,.012)
-	for j in 4:box(-.32,1.32-j*.06,.42,.31,.021,.012,"93c17e",0,.0,.47)
-	box(-.22,.867,.49,.84,.057,.29,SAND,RIB)
-	for i in 4:box(.94,.855+i*.067,.12,.61,.072,.42,CREAM if i%2 else SAND)
-	stool(-.13,1.21)
-	base(-1.94,1.,.44,.71,2.02,.89,IRON,METAL,.026)
-	for i in 4:
-		box(-1.94,.31+i*.46,.89,.68,.421,.069,"7b8b87",METAL,.013)
-		box(-1.94,.33+i*.46,.937,.31,.085,.058,CREAM)
-	box(1.66,1.95,-.52,1.13,1.22,.095,OAK,WOOD)
-	for i in 3:box(1.32+.33*i,1.93+.074*i,-.46,.28,.51,.021,PAINT)
+	desk()
 	at(7.89,0,-8.51)
-	base(-.62,.29,-.18,.62,.54,.96,PAINT,METAL,.081)
-	box(-.62,.55,-.11,.72,.16,.83,"f1ebd4",METAL,.05)
-	box(-.62,.64,-.11,.42,.046,.56,"807e73",METAL,.013)
-	box(-.62,.85,-.77,.75,.86,.39,PAINT,METAL,.038)
-	base(.73,.54,-.69,.7,1.07,.83,SILVER,METAL,.02)
-	box(.73,1.09,-.69,.81,.134,.86,CREAM,STONE,.044)
-	box(.73,1.165,-.59,.54,.025,.51,IRON)
-	faucet(.73,1.16,-.99)
-	box(.73,1.97,-1.103,.88,1.11,.058,COOL,METAL,.02)
+	washroom()
 	at(14.6,0,-9.09)
 	rack(3.38,4,5,true)
 	box(0,2.56,-.19,2.74,.68,.74,IRON,RIB,.031)
@@ -333,12 +323,6 @@ func carton(x,y,z,w,h,d)->void:
 	box(x,y+h*.5,z,w*.14,h+.009,d+.012,"d8bd87")
 	box(x-w*.22,y+h*.39,z+d*.508,w*.22,h*.19,.014,CREAM)
 
-func stool(x,z)->void:
-	base(x,.49,z,.66,.124,.64,"7b4a33",WOOD,.02)
-	for s in [-1,1]:
-		for t in [-1,1]:box(x+s*.24,.21,z+t*.24,.105,.47,.107,OAK,WOOD,.017)
-	box(x,.83,z+.256,.63,.56,.12,OAK,WOOD,.026)
-
 func faucet(x,y,z)->void:
 	box(x,y+.16,z,.075,.34,.075,SILVER,METAL)
 	box(x,y+.31,z+.1,.07,.07,.271,SILVER,METAL,.014)
@@ -348,7 +332,9 @@ func age()->void:
 	stamp=false
 	layer="wear"
 	for i in 75:
-		at(rng.randf_range(-16,16),.038,rng.randf_range(11.2,23.2),rng.randf_range(-24.,24.))
+		var x:=rng.randf_range(-16,16)
+		var z:=rng.randf_range(11.2,23.2)
+		at(x,.036 if z<13.62 else (-.019 if absf(x+6.)>1.25 or z>18.38 else .006),z,rng.randf_range(-24.,24.))
 		box(0,0,0,rng.randf_range(.14,.51),.012,rng.randf_range(.1,.31),["8d7958","736046","9b824e"][i%3],CLOTH)
 	for i in 32:
 		at(rng.randf_range(-15,15),.025,rng.randf_range(-3,8),rng.randf_range(-60.,60.))
