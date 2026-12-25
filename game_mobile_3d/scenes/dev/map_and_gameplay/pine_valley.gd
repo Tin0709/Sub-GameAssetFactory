@@ -6,6 +6,11 @@ const WAVE_SIZE := 8
 const MAX_ALIVE := 24
 const DEFAULT_SIZE := 14.5
 const ARM := CAMERA_OFFSET
+const QUICK_WEAPONS := {
+	KEY_1:Weapon.FLINT, KEY_2:Weapon.COPPER, KEY_3:Weapon.BIRCH, KEY_4:Weapon.MOSS, KEY_5:Weapon.SLATE,
+	KEY_6:Weapon.SABRE, KEY_7:Weapon.SWORD, KEY_8:Weapon.CURVED_GREATSWORD,
+	KEY_9:Weapon.BOW, KEY_0:Weapon.CROSS_POLLINATOR
+}
 var land := preload("basin.gd").new()
 var forest := preload("pines.gd").new()
 var cover := preload("grass.gd").new()
@@ -204,7 +209,7 @@ func _hud()->void:
 			"LƯỠI KIẾM & RÌU":[Weapon.SABRE,Weapon.SWORD,Weapon.CURVED_GREATSWORD,Weapon.CLEAVER,Weapon.AXE],
 			"GĂNG TAY & DỤNG CỤ":[Weapon.BASIC_GAUNTLETS,Weapon.GAUNTLETS,Weapon.PICKAXE,Weapon.SHOVEL],
 			"CUNG & NỎ":[Weapon.BOW,Weapon.CROSS_POLLINATOR]
-		})
+		},QUICK_WEAPONS)
 		armory.chosen.connect(_choose_weapon)
 		armory.dismissed.connect(_toggle_armory)
 	else:
@@ -401,11 +406,14 @@ func _process(dt:float)->void:
 func _map_shortcut(e:InputEventKey)->void:
 	if not loaded:return
 	var code:=e.physical_keycode if e.physical_keycode!=0 else e.keycode
+	if QUICK_WEAPONS.has(code) and not plan.visible and not overview:
+		_choose_weapon(QUICK_WEAPONS[code])
+		get_viewport().set_input_as_handled()
+		return
 	if armory.visible:
 		match code:
 			KEY_F,KEY_ESCAPE:_toggle_armory()
 			KEY_X:_choose_weapon(last_weapon)
-			KEY_1,KEY_2,KEY_3,KEY_4,KEY_5:_choose_weapon(Weapon.FLINT+code-KEY_1)
 			_:return
 		get_viewport().set_input_as_handled()
 		return
@@ -444,8 +452,6 @@ func _map_shortcut(e:InputEventKey)->void:
 					_sync_hud()
 				KEY_LEFT,KEY_RIGHT:
 					clock.nudge((60 if e.shift_pressed else 1)*(1 if code==KEY_RIGHT else -1))
-				KEY_1,KEY_2,KEY_3,KEY_4,KEY_5:
-					if not overview:_choose_weapon(Weapon.FLINT+code-KEY_1)
 				KEY_Z:_start_wave()
 				_:return
 	get_viewport().set_input_as_handled()

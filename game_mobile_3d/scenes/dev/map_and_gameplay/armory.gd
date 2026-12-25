@@ -28,7 +28,22 @@ func _caption(title:String, pt:Vector2, font_size:int, tint:Color) -> Label:
 	box.add_child(caption)
 	return caption
 
-func setup(source:OptionButton, groups:Dictionary) -> void:
+# The three blades are text-only in the original picker.
+func _blade_icon(title:String) -> ImageTexture:
+	var image := Image.create(24,24,false,Image.FORMAT_RGBA8)
+	var width := 5 if title=="Curved Greatsword" else (2 if title=="Sabre" else 3)
+	for i in 16:
+		var curve := maxi(0,i-10)/2 if title!="Sword" else 0
+		var edge := 5+i-curve
+		for j in mini(width,16-i):
+			image.set_pixel(edge+j,17-i,Color("fdf6d5") if j==0 else Color("8aafc1"))
+	for i in 5:
+		image.fill_rect(Rect2i(1+i,21-i,2,2),Color("b77951"))
+	for i in 7:
+		image.fill_rect(Rect2i(2+i,14+i,2,2),GOLD)
+	return ImageTexture.create_from_image(image)
+
+func setup(source:OptionButton, groups:Dictionary, shortcuts:Dictionary) -> void:
 	hide()
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	color = Color("051117a8")
@@ -60,6 +75,8 @@ func setup(source:OptionButton, groups:Dictionary) -> void:
 			button.add_theme_constant_override("icon_max_width",36)
 			button.add_theme_constant_override("h_separation",9)
 			var title := source.get_item_text(slot)
+			if button.icon==null and title in ["Sabre","Sword","Curved Greatsword"]:
+				button.icon = _blade_icon(title)
 			button.text = title.replace("Prime Enchanter's Gauntlets","Prime Enchanter's\nGauntlets")
 			button.tooltip_text = title
 			button.add_theme_font_size_override("font_size",15)
@@ -67,6 +84,20 @@ func setup(source:OptionButton, groups:Dictionary) -> void:
 			button.add_theme_color_override("font_color",PAPER)
 			button.add_theme_color_override("font_pressed_color",INK)
 			button.add_theme_color_override("font_hover_pressed_color",INK)
+			var focus := _style(Color.TRANSPARENT,Color("a9d4c8"))
+			focus.set_expand_margin_all(2.)
+			button.add_theme_stylebox_override("focus",focus)
+			var key:Variant = shortcuts.find_key(slot)
+			if key!=null:
+				var hint := Label.new()
+				hint.text = OS.get_keycode_string(key)
+				hint.mouse_filter = Control.MOUSE_FILTER_IGNORE
+				hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+				hint.position = Vector2(188,15)
+				hint.size = Vector2(27,26)
+				hint.add_theme_font_size_override("font_size",14)
+				hint.add_theme_stylebox_override("normal",_style(Color("15262b"),Color("557470")))
+				button.add_child(hint)
 			for state in ["normal","hover","pressed","hover_pressed"]:
 				var active:bool = state.ends_with("pressed")
 				var fill := GOLD if active else (Color("35544f") if state=="hover" else Color("20353b"))
@@ -80,7 +111,7 @@ func setup(source:OptionButton, groups:Dictionary) -> void:
 			row+=1
 		column+=1
 	equipped = _caption("",Vector2(30,464),16,PAPER)
-	_caption("X   Đổi về món trước      ·      1–5   Súng      ·      F   Đóng",Vector2(532,466),14,Color("bdd2ca"))
+	_caption("X   Đổi về món trước      ·      1–0   Chọn nhanh      ·      F   Đóng",Vector2(496,466),14,Color("bdd2ca"))
 	get_viewport().size_changed.connect(_fit)
 	_fit()
 
