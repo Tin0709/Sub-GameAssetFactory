@@ -1,16 +1,14 @@
 extends Control
 ## Design study only. Map coordinates are in metres on the Godot XZ plane.
 const LEVELS := ["Rừng thông", "Thảo nguyên", "Thị trấn"]
-const HALF := Vector2(80, 60)
-const CORNER := 23.0
 const RIDGE := 24.0
 const CLEARING := 16.0
 const ORIGIN := Vector2(439, 389)
 const SCALE := 3.54
 # MechanicLab Camera3D at (12, 15, 16), KEEP_HEIGHT 14.5, 16:9.
 const VIEW := Vector2(14.5 * 16 / 9, 14.5 * 25 / 15)
-const FOREST := [Vector2(-39,-23), Vector2(3,-33), Vector2(40,-20),
-	Vector2(37,21), Vector2(-5,34), Vector2(-43,18)]
+const FOREST := [Vector2(-40,-26), Vector2(2,-29), Vector2(48,-18),
+	Vector2(35,19), Vector2(-6,30), Vector2(-40,13)]
 const PAPER := Color("e5eeda")
 const MINT := Color("b8df88")
 const MUTED := Color("a1b9b1")
@@ -25,6 +23,7 @@ var overlay := Control.new()
 var dragging := false
 
 func _ready() -> void:
+	_survey()
 	DisplayServer.window_set_title("Map and Gameplay")
 	Engine.max_fps = 60
 	board.draw.connect(_draw_board)
@@ -99,18 +98,12 @@ func _gui_input(e: InputEvent) -> void:
 		return
 	var point := (board.get_local_mouse_position() - ORIGIN) / SCALE
 	if e is InputEventMouseButton and e.button_index == MOUSE_BUTTON_LEFT:
-		dragging = e.pressed and _distance(point) <= 0
+		dragging = e.pressed and Geometry2D.is_point_in_polygon(point,boundary)
 	if e is InputEventMouseMotion and not (e.button_mask & MOUSE_BUTTON_MASK_LEFT):
 		dragging = false
 	if dragging:
-		var core := HALF - Vector2.ONE * CORNER
-		var nearest := point.clamp(-core, core)
-		focus = nearest + (point - nearest).limit_length(CORNER)
+		focus = point if Geometry2D.is_point_in_polygon(point,boundary) else _closest(point)
 		overlay.queue_redraw()
-
-static func _distance(p: Vector2) -> float:
-	var q := p.abs() - HALF + Vector2.ONE * CORNER
-	return q.max(Vector2.ZERO).length() + minf(maxf(q.x,q.y), 0.0) - CORNER
 
 func _draw_view() -> void:
 	if level or not layers[2].button_pressed:
@@ -149,13 +142,13 @@ func _panel() -> void:
 	_text(896,169,"Rừng thông",34,PAPER,true)
 	_text(898,201,"Mặt sân phẳng, rộng để vừa chạy vừa bắn.",15)
 	_text(898,225,"Sáu cụm thông chia hướng truy đuổi.",15)
-	_text(898,249,"Vòng ngoài luôn có lối thoát về giữa.",15)
+	_text(898,249,"Men theo chân núi hoặc cắt qua tâm.",15)
 	board.draw_line(Vector2(898,272),Vector2(1228,272),Color("365055"))
 	_text(898,308,"160 × 120 m",22,GOLD,true)
 	_text(1085,308,"208 × 168 m",22,PAPER,true)
-	_text(898,331,"Sân phẳng",14,MUTED)
+	_text(898,331,"Sải rộng tối đa",14,MUTED)
 	_text(1085,331,"Tính cả núi",14,MUTED)
-	_text(898,375,"MẶT CẮT TỪ TÂM RA RÌA",14,MINT)
+	_text(898,375,"MẶT CẮT MINH HỌA  ·  TỪ TÂM RA RÌA",14,MINT)
 	_poly([Vector2(900,451),Vector2(1010,451),Vector2(1062,444),Vector2(1112,419),Vector2(1160,411),Vector2(1201,385),Vector2(1225,400),Vector2(1225,459),Vector2(900,459)],Color("48665b"))
 	board.draw_line(Vector2(900,450),Vector2(1010,450),GOLD,3)
 	board.draw_dashed_line(Vector2(1010,408),Vector2(1010,466),PAPER,1.5,4)
@@ -163,20 +156,77 @@ func _panel() -> void:
 	_text(1085,402,"+18 m",15)
 	_text(900,483,"Lòng chảo",14,MUTED)
 	_text(1033,483,"Sườn núi rộng 24 m",14,MUTED)
-	_text(898,521,"Khung sáng mô phỏng camera 16:9",15)
-	_text(898,544,"của MechanicLab trên mặt đất.",15)
+	_text(898,521,"Camera MechanicLab  ·  16:9",15)
+	_text(898,544,"Khoảng 25,8 × 24,2 m trên mặt đất.",15)
 	_text(898,570,"LỚP HIỂN THỊ",13,MINT)
 	_text(898,658,"Kéo khung nhìn    ·    R  Về tâm",15,MUTED)
 
-func _contour(d: float) -> PackedVector2Array:
-	var path := PackedVector2Array()
-	for i in 4:
-		var center: Vector2 = (HALF-Vector2.ONE*CORNER) * [Vector2(1,1),Vector2(-1,1),Vector2(-1,-1),Vector2(1,-1)][i]
-		for j in 17:
-			var a := (i+j/16.)*PI*.5
-			path.append(ORIGIN + (center + Vector2.from_angle(a)*(CORNER+d))*SCALE)
-	path.append(path[0])
-	return path
+# Metres on the XZ plane, from the western shelf around the north ridge.
+const FOOT := [
+	Vector2(-80,-11),Vector2(-74,-23),Vector2(-59,-27),Vector2(-51,-43),
+	Vector2(-35,-51),Vector2(-17,-47),Vector2(-8,-49),Vector2(5,-59),
+	Vector2(23,-60),Vector2(34,-51),Vector2(36,-42),Vector2(49,-35),
+	Vector2(64,-36),Vector2(77,-24),Vector2(80,-8),Vector2(70,5),
+	Vector2(68,13),Vector2(73,25),Vector2(65,41),Vector2(47,51),
+	Vector2(31,47),Vector2(20,50),Vector2(5,60),Vector2(-13,58),
+	Vector2(-27,47),Vector2(-38,42),Vector2(-57,45),Vector2(-72,36),
+	Vector2(-74,25),Vector2(-68,12),Vector2(-77,1)]
+var boundary := PackedVector2Array()
+var contours: Array[PackedVector2Array] = []
+
+func _smooth(points: Array, loop: bool) -> PackedVector2Array:
+	var line := PackedVector2Array()
+	var n := points.size()
+	for i in (n if loop else n-1):
+		var a: Vector2 = points[i]
+		var b: Vector2 = points[(i+1)%n]
+		var before: Vector2 = points[(i+n-1)%n] if loop or i>0 else a
+		var after: Vector2 = points[(i+2)%n] if loop or i+2<n else b
+		for step in 6:
+			line.append(a.cubic_interpolate(b,before,after,step/6.))
+	if not loop:
+		line.append(points[-1])
+	return line
+
+func _project(path: PackedVector2Array) -> PackedVector2Array:
+	var result := PackedVector2Array()
+	for p in path:
+		result.append(ORIGIN+p*SCALE)
+	return result
+
+func _survey() -> void:
+	boundary = _smooth(FOOT,true)
+	for i in 7:
+		var d := RIDGE*(1.-i/6.)
+		var outline := boundary
+		if i < 6:
+			outline = Geometry2D.offset_polygon(boundary,d,Geometry2D.JOIN_ROUND)[0]
+		var projected := _project(outline)
+		projected.append(projected[0])
+		contours.append(projected)
+
+func _closest(p: Vector2) -> Vector2:
+	var best := boundary[0]
+	for i in boundary.size():
+		var q := Geometry2D.get_closest_point_to_segment(p,boundary[i-1],boundary[i])
+		if q.distance_squared_to(p) < best.distance_squared_to(p):
+			best = q
+	return best
+
+func _trails() -> Array[PackedVector2Array]:
+	# Offset loops are movement possibilities. Only these worn paths are marked.
+	var paths: Array[PackedVector2Array] = []
+	for points in [
+		[Vector2(-69,-10),Vector2(-52,-7),Vector2(-31,-10),Vector2(-18,-5),Vector2.ZERO,
+			Vector2(19,3),Vector2(36,0),Vector2(50,4),Vector2(63,-7)],
+		[Vector2(-52,-7),Vector2(-57,12),Vector2(-58,27),Vector2(-49,34),Vector2(-33,31),
+			Vector2(-20,18),Vector2.ZERO,Vector2(16,-13),Vector2(25,-29),Vector2(21,-46)],
+		[Vector2(-18,-5),Vector2(-24,-22),Vector2(-17,-35),Vector2(2,-44),Vector2(21,-46)],
+		[Vector2(19,3),Vector2(15,17),Vector2(24,30),Vector2(43,39),Vector2(58,29),Vector2(50,4)],
+		[Vector2(15,17),Vector2(9,34),Vector2(-2,47),Vector2(-20,39),Vector2(-33,31)]
+	]:
+		paths.append(_project(_smooth(points,false)))
+	return paths
 
 func _pine(p: Vector2, r: float, light: float) -> void:
 	board.draw_circle(p+Vector2(-.25,.35)*r,r*.63,Color("192e2e88"))
@@ -193,13 +243,13 @@ func _map() -> void:
 	rng.seed = 427
 	var tones := ["607075","647f7b","608275","568069","47785b","407454","709454"]
 	for i in tones.size():
-		board.draw_colored_polygon(_contour(RIDGE-i*4), Color(tones[i]))
+		board.draw_colored_polygon(contours[i], Color(tones[i]))
 	# Irregular faceted peaks outside the flat arena. Higher ground sits behind the trees.
 	var summits: Array[Vector2] = []
 	var trees: Array[Vector2] = []
 	for i in 5400:
 		var p := Vector2(rng.randf_range(-100,100),rng.randf_range(-78,79))
-		var d := _distance(p)
+		var d := -1. if Geometry2D.is_point_in_polygon(p,boundary) else _closest(p).distance_to(p)
 		if d>11 and d<20 and rng.randf()<.4:
 			summits.append(p)
 		elif d>=1 and d<12:
@@ -218,29 +268,25 @@ func _map() -> void:
 		if r>21:
 			_poly([tip,p+Vector2(-.31,-.50)*r,p+Vector2(.03,-.61)*r,p+Vector2(.45,-.56)*r],Color("ced5bd"))
 	if layers[0].button_pressed:
-		for center in FOREST:
-			board.draw_circle(ORIGIN+center*SCALE,11*SCALE,Color("477853"))
-			for i in 31:
+		for j in FOREST.size():
+			var center: Vector2 = FOREST[j]
+			for i in 27+j:
 				var a := rng.randf()*TAU
-				trees.append(center + Vector2.from_angle(a)*sqrt(rng.randf())*10.2)
+				var offset := Vector2.from_angle(a)*sqrt(rng.randf())*Vector2(12,7+j%3)
+				var tree := center+offset.rotated(j*.73)
+				board.draw_circle(ORIGIN+tree*SCALE,10,Color("35664288"))
+				trees.append(tree)
 		trees.sort_custom(func(a,b):return a.y<b.y)
 		for t in trees:
 			_pine(ORIGIN+t*SCALE,rng.randf_range(8,15),rng.randf())
-	board.draw_polyline(_contour(0),Color("f6db96"),2,true)
+	board.draw_polyline(contours.back(),Color("f6db96"),2,true)
 	if layers[1].button_pressed:
-		var roads: Array[PackedVector2Array] = [_contour(-9)]
-		for i in 6:
-			var mid: Vector2 = (FOREST[i]+FOREST[(i+1)%6])*.5
-			var direction := mid.normalized()
-			var end := mid
-			while _distance(end)<-9:
-				end+=direction*.25
-			roads.append(PackedVector2Array([ORIGIN,ORIGIN+mid*SCALE,ORIGIN+end*SCALE]))
+		var roads := _trails()
 		for road in roads:
-			board.draw_polyline(road,Color("d6b571"),10,true)
+			board.draw_polyline(road,Color("cfa85ec9"),9,true)
 		for road in roads:
-			board.draw_polyline(road,Color("edcf8d"),4,true)
-	board.draw_circle(ORIGIN,CLEARING*SCALE,Color("9fb85f"))
+			board.draw_polyline(road,Color("efd99cb7"),4,true)
+	board.draw_circle(ORIGIN,CLEARING*SCALE,Color("9fb85f99"))
 	board.draw_arc(ORIGIN,CLEARING*SCALE,0,TAU,64,Color("e1dd8c"),1.8,true)
 	board.draw_circle(ORIGIN,10,NIGHT)
 	board.draw_circle(ORIGIN,6,GOLD)
