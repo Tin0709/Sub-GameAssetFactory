@@ -75,6 +75,8 @@ func run():
 	check(cover._meshes.size()==13 and cover._meshes.count(null)==0,"Missing grass fans or flowers")
 	var spawn_tile=cover.live[Vector2i.ZERO]
 	check(app.player.run_speed==7. and app.player.walk_speed==2.,"MechanicLab speeds")
+	check(app.player.visual.scale.is_equal_approx(Vector3.ONE),"MechanicLab full-size Jade")
+	check(is_equal_approx(app.camera.size,14.5),"MechanicLab starting zoom")
 	check(app.clock.visible and app.clock.slider.value==720,"Start at noon")
 	key(KEY_T)
 	check(not app.clock.visible and app.panel.visible,"Hide clock only")
@@ -93,10 +95,18 @@ func run():
 	key(KEY_RIGHT)
 	check(app.clock.slider.value==1,"Wrap midnight")
 	app.clock.select(1)
+	var start:Vector3=app.player.position
 	Input.action_press("move_forward")
-	for i in 40:await physics_frame
+	var cycles:=0.
+	for i in 40:
+		await physics_frame
+		if i>=10:cycles+=app.player._gait_cycles_this_tick
 	Input.action_release("move_forward")
 	var p0=app.player.position
+	var travelled:=Vector2(p0.x-start.x,p0.z-start.z).length()
+	check(absf(travelled-7.*40./60.)<.01,"Run distance at 60 Hz")
+	check(absf(cycles-1.)<.04,"MechanicLab steady run cadence")
+	print("Run ",travelled," m in 40 ticks, steady cadence ",cycles*2.," cycles/s")
 	print("Move ",p0)
 	check(p0.length()>1.8 and p0.x<0 and p0.z<0,"Forward")
 	check(cover.center==Vector2i(-1,-1) and cover.live.size()==25,"Grass streaming boundary")
