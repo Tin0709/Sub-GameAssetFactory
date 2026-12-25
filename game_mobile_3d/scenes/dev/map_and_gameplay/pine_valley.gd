@@ -1,62 +1,18 @@
-extends Node3D
-## Level 01. Isolated traversal study with the same walking camera as MechanicLab.
+extends "res://scripts/mechanic_lab.gd"
+## The arena scene owns the actor, weapons, hit resolution, FX and audio.
+## This level supplies its own terrain, camera, clock and encounter controls.
 const ACTIVE_FPS := 120
-const ZOOM_STEP := 1.15
-
-# Keep the valley step and jump solver. Greyford's shorter silhouette and
-# shortened stride are specific to its buildings, not the MechanicLab arena.
-class Hero extends "res://scenes/dev/first_morning/hiker.gd":
-	const Motion = preload("res://scripts/mechanic_lab_locomotion.gd")
-	# The map uses the basic locomotion branch without weapon overrides.
-	const bow_equipped := false
-	const crossbow_equipped := false
-	const basic_gauntlets_equipped := false
-
-	func _create_hybrid_motion() -> RefCounted:
-		return Motion.new()
-
-	func _use_composed_gait(key: String) -> bool:
-		return key not in Motion.WALKS and super._use_composed_gait(key)
-
-	func _outgoing_locomotion_sampler(key: String, phase: float) -> Callable:
-		if key in Motion.WALKS:
-			_outgoing_locomotion_state.clear()
-			return Callable()
-		return super._outgoing_locomotion_sampler(key, phase)
-
-	func _ready() -> void:
-		super._ready()
-		if not primary_ready:return
-		visual.scale = Vector3.ONE
-		var capsule := $BodyCollision.shape as CapsuleShape3D
-		capsule.height = 2.0
-		$BodyCollision.position.y = capsule.height * 0.5
-		render_presenter.reset_history()
-
-const JadeSkin = preload("res://scripts/mechanic_lab_player_skin.gd")
-var showcase:=preload("res://scripts/world_map_showcase.gd").new()
-var look:=preload("res://scripts/world_map_look.gd").new()
-var ambient:=preload("res://scripts/world_map_ambient.gd").new()
-var clock:=preload("forest_clock.gd").new()
-var clock_enabled:=true
-var daylight:=preload("forest_track.gd").new()
-# Shared flat-lab lighting contract, as in MechanicLab.
-var grove:Node3D
-var biome_controller:Node
-var biome_lantern_shadow_yaw_degrees:=0.
-var view_mode:="gameplay"
-var spawn_position:=Vector3.ZERO
-const ARM := Vector3(12,15,16)
+const WAVE_SIZE := 8
+const MAX_ALIVE := 24
 const DEFAULT_SIZE := 14.5
-var presentation := preload("res://scripts/world_map_presentation.gd").new()
+const ARM := CAMERA_OFFSET
 var land := preload("basin.gd").new()
 var forest := preload("pines.gd").new()
 var cover := preload("grass.gd").new()
-var player: Hero
-var jade: JadeSkin
-@onready var sun:DirectionalLight3D=$Sun
-var env:Environment
-var previous_msaa:int
+var clock := preload("forest_clock.gd").new()
+var daylight := preload("forest_track.gd").new()
+var clock_enabled := true
+var hud_visible := true
 var loaded := false
 var overview := false
 var zoom := DEFAULT_SIZE
@@ -65,91 +21,95 @@ var camera_floor := 0.
 var cutaway := 0.
 var previous_fps := Engine.max_fps
 var idle := 0.
-var hud_visible := true
+var env:Environment
+var wave := 0
+var pending := 0
+var spawn_delay := 0.
+var gun_pending := Weapon.COPPER
 var panel := PanelContainer.new()
 var label := Label.new()
-@onready var camera:Camera3D = $Camera3D
-@onready var plan:Control = $HUD/Plan
+var toolbar := HBoxContainer.new()
+var gun_buttons: Array[Button] = []
+var wave_button := Button.new()
+var notice := Label.new()
+@onready var plan:Control = $MapHUD/Plan
+@onready var sun:DirectionalLight3D = $Sun
+
+func _setup_md2_grass() -> void:
+	# The forest already streams its own grass and flowers.
+	pass
 
 func _ready() -> void:
-	get_window().title="Map and Gameplay   /   01   Rừng thông"
-	Engine.max_fps=ACTIVE_FPS
-	plan.process_mode=Node.PROCESS_MODE_DISABLED
-	_hud()
-	add_child(presentation)
-	presentation.begin(self)
-	previous_msaa=get_viewport().msaa_3d
-	get_viewport().msaa_3d=Viewport.MSAA_2X
+	Engine.max_fps = ACTIVE_FPS
+	plan.process_mode = Node.PROCESS_MODE_DISABLED
+	$Ground/Mesh.hide()
+	var floor_box := BoxShape3D.new()
+	var extent:float = land.HALF * land.B * 2.
+	floor_box.size = Vector3(extent, 1., extent)
+	$Ground/Collision.shape = floor_box
+	camera.far = 500.
 	var root:=preload("res://scenes/dev/wilderness/windmill.gd").private_source().root
 	add_child(land)
 	land.build(root)
 	add_child(forest)
-	if not land.turf_verified or not forest.populate(land,root):
-		_missing("địa hình hoặc thông ForestA1")
+	var trees_ready := land.turf_verified and forest.populate(land,root)
+	$Zombies.basin = land
+	$Zombies.trunks = forest.planted
+	super._ready()
+	get_window().title = "Map and Gameplay   /   01   Rừng thông"
+	$HUD.hide()
+	$CombatHUD/ViewMode.hide()
+	$MapHUD.shortcut.connect(_map_shortcut)
+	_hud()
+	add_child(cover)
+	cover.land = land
+	if not trees_ready or _combat_audio == null or not cover.grow(player):
+		_missing("địa hình, nhân vật hoặc bộ combat")
 		return
-	player=Hero.new()
-	player.name="Jade"
-	$Actors.add_child(player)
-	# Retain the shared actor profile used by MechanicLab for running and walking.
-	player.set_process_input(false)
-	player.set_process_unhandled_input(false)
-	player.collision_mask=1
-	player.floor_snap_length=Hero.SNAP
-	if not player.primary_ready:
-		_missing("nhân vật")
-		return
-	presentation.setup()
-	for m in player.find_children("*","MeshInstance3D",true,false):
-		m.hide()
-	jade=JadeSkin.new()
-	if not jade.setup(player,"Jade"):
-		jade.free()
+	_select_skin(PlayerSkin.JADE)
+	if _selected_skin != PlayerSkin.JADE:
 		_missing("Jade")
 		return
-	jade.show_skin(true)
-	cover.land=land
-	add_child(cover)
-	if not cover.grow(player):
-		_missing("cỏ ForestA1")
-		return
-	_lighting()
-	loaded=true
-	_reset()
-	print("PINE VALLEY  |  trees ",forest.count,"  clusters ",forest.groups_used,"  meshes ",forest.meshes.size(),"  grass ",cover.FANS," fans  flowers ",cover.BLOOMS.size(),"  Jade ",jade.visible)
-
-func _exit_tree()->void:
-	get_viewport().msaa_3d=previous_msaa
-	get_viewport().disable_3d=false
-	Engine.max_fps=previous_fps
-
-func _missing(item:String)->void:
-	for component in [showcase,look,ambient,cover]:
-		if not component.get_parent():component.free()
-	label.text="Thiếu dữ liệu riêng cho "+item+"    ·    Kiểm tra MD2_RESEARCH_ROOT    ·    Tab  Sơ đồ"
-	push_warning(label.text)
-
-func _lighting()->void:
-	# Use the gameplay time controller through its standalone terrain entry point.
-	add_child(showcase)
-	add_child(look)
-	showcase.private_primary=player.primary_ready
-	look.setup_flat_lab(self,ShaderMaterial.new())
-	env=$WorldEnvironment.environment
-	add_child(ambient)
-	ambient.setup(self)
-	showcase.setup_flat_lab(self)
+	player.auto_step_enabled = true
+	# Retain the short forest jump. The lab adds its own swept takeoff lift.
+	var jump:Dictionary = player.jump_runtime_profile.duplicate(true)
+	if not jump.is_empty():
+		var height:float = 1.015 - player.TAKEOFF_LIFT
+		jump.vertical_acceleration_m_s2 = 2.*height / (.238*.238)
+		jump.launch_speed_m_s = jump.vertical_acceleration_m_s2 * .238
+		jump.normal_air_speed_m_s = player.run_speed
+		player.jump_runtime_profile = jump
+		player._apply_jump_settings(true)
+	$HUD/CombatAudioToggle.set_pressed_no_signal(true)
+	_set_combat_audio(true)
+	env = $WorldEnvironment.environment
 	showcase.set_lab_sky_profile(cover.Forest)
 	if not daylight.load_local():
 		push_warning("Dùng ánh sáng lab mặc định. Chạy sample_day.gd để cập nhật thông số WorldMap.")
-	clock.show()
 	clock.changed.connect(_set_minutes)
 	clock.select(1)
+	loaded = true
+	_sync_hud()
+	_reset_view()
+	print("PINE COMBAT | trees ",forest.count," Jade ",_selected_skin," audio ",_combat_audio.enabled)
+
+func _exit_tree() -> void:
+	if plan.visible or overview:get_tree().paused = false
+	get_viewport().disable_3d = false
+	super._exit_tree()
+	Engine.max_fps = previous_fps
+
+func _missing(item:String) -> void:
+	label.text = "Thiếu dữ liệu riêng cho " + item + "   ·   Kiểm tra MD2_RESEARCH_ROOT"
+	push_warning(label.text)
+	toolbar.hide()
+	player.set_process_unhandled_input(false)
 
 func _set_minutes(minutes:int)->void:
 	idle=0.
 	showcase.set_hour((minutes%1440)/60.)
 	daylight.apply(self,minutes)
-	ambient.refresh()
+	$DirectionalAmbient.refresh()
 	cover.sync_flowers(showcase)
 	_sync_camera_light()
 
@@ -162,49 +122,147 @@ func _sync_camera_light()->void:
 	else:
 		camera.environment=null
 
+
 func _sync_hud()->void:
 	panel.visible=hud_visible and not plan.visible
 	clock.visible=panel.visible and clock_enabled and loaded
+	toolbar.visible=panel.visible and not overview and loaded
+	notice.visible=toolbar.visible
+	$CombatHUD.visible=(hud_visible or player_health<=0) and not plan.visible and not overview
 
 func _hud()->void:
-	$HUD.add_child(clock)
+	$MapHUD.add_child(clock)
 	clock.hide()
 	var card:=StyleBoxFlat.new()
-	card.bg_color=Color("102327df")
+	card.bg_color=Color("102327ed")
 	card.set_corner_radius_all(10)
-	card.content_margin_left=16
-	card.content_margin_right=16
+	card.content_margin_left=14
+	card.content_margin_right=14
 	card.content_margin_top=10
 	card.content_margin_bottom=10
 	panel.add_theme_stylebox_override("panel",card)
 	panel.mouse_filter=Control.MOUSE_FILTER_IGNORE
-	panel.position=Vector2(20,18)
-	$HUD.add_child(panel)
+	panel.position=Vector2(18,16)
+	$MapHUD.add_child(panel)
 	panel.add_child(label)
 	label.add_theme_color_override("font_color",Color("edf4dc"))
 	label.add_theme_font_size_override("font_size",15)
 	label.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	$MapHUD.add_child(toolbar)
+	toolbar.add_theme_constant_override("separation",5)
+	for slot:int in FIELD_SET:
+		var button:=Button.new()
+		button.text="%d  %s" % [slot-Weapon.FLINT+1,FIELD_SET[slot]]
+		button.toggle_mode=true
+		button.pressed.connect(_choose_gun.bind(slot))
+		gun_buttons.append(button)
+		toolbar.add_child(button)
+	wave_button.pressed.connect(_start_wave)
+	toolbar.add_child(wave_button)
+	for b:Button in toolbar.get_children():
+		b.focus_mode=Control.FOCUS_NONE
+		b.custom_minimum_size=Vector2(94,40)
+		b.add_theme_font_size_override("font_size",15)
+		b.add_theme_stylebox_override("normal",card)
+		var selected:=card.duplicate() as StyleBoxFlat
+		selected.bg_color=Color("f6c66a")
+		b.add_theme_stylebox_override("pressed",selected)
+		b.add_theme_color_override("font_pressed_color",Color("192823"))
+	wave_button.custom_minimum_size.x=164
+	wave_button.text="Z   Thêm zombie"
+	$MapHUD.add_child(notice)
+	notice.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	notice.add_theme_constant_override("outline_size",5)
+	notice.add_theme_color_override("font_outline_color",Color("14251b"))
+	var ammo:Label=$CombatHUD/CrossbowAmmo
+	ammo.horizontal_alignment=HORIZONTAL_ALIGNMENT_LEFT
+	ammo.add_theme_font_size_override("font_size",18)
+	ammo.add_theme_constant_override("outline_size",5)
+	ammo.add_theme_color_override("font_outline_color",Color("14251b"))
 	get_viewport().size_changed.connect(_fit_hud)
 	_fit_hud()
-	label.text="RỪNG THÔNG    /    Đang chuẩn bị địa hình…"
 
 func _fit_hud()->void:
 	var size:=get_viewport().get_visible_rect().size
-	panel.scale=Vector2.ONE*minf(1.,(size.x-40.)/872.)
+	var s:=minf(1.,(size.x-30.)/1160.)
+	panel.scale=Vector2.ONE*s
+	toolbar.scale=Vector2.ONE*s
+	toolbar.position=Vector2(18,size.y-64*s)
+	notice.position=toolbar.position-Vector2(0,69*s)
+	notice.scale=toolbar.scale
+	$CombatHUD/CrossbowAmmo.position=toolbar.position-Vector2(0,34*s)
+	$CombatHUD/CrossbowAmmo.scale=toolbar.scale
+	$CombatHUD/LiveFPS.position=Vector2(size.x-110,44)
 	if overview:camera.size=maxf(188.,230./size.aspect())
 
-func _reset()->void:
+func _choose_gun(slot:int)->void:
+	if not loaded or player_health<=0:return
+	gun_pending=slot
+	_try_equip()
+
+func _try_equip()->void:
+	if gun_pending<0 or player_health<=0 or not player.has_ground_support() or player.smooth_step_active:return
+	var slot:=gun_pending
+	gun_pending=-1
+	_select_weapon(slot)
+	$HUD/Weapon.select(_equipped_weapon)
+	for i in gun_buttons.size():
+		gun_buttons[i].set_pressed_no_signal(_equipped_weapon==Weapon.FLINT+i)
+	notice.text="" if _equipped_weapon==slot else $HUD/SpawnStatus.text
+
+func _start_wave()->void:
+	if player_health<=0 or pending>0 or not loaded or overview or plan.visible:return
+	pending=mini(WAVE_SIZE,MAX_ALIVE-$Zombies.living())
+	if pending<=0:return
+	wave+=1
+	spawn_delay=0.
+	_combat_audio.queue_mossy()
+
+func _encounter(dt:float)->void:
+	_try_equip()
+	var alive:int=$Zombies.living()
+	wave_button.disabled=pending>0 or alive>=MAX_ALIVE or player_health<=0
+	wave_button.text="Z   + Zombie   ·   %d" % alive
+	if player_health<=0 or player.rifle==null:return
+	if wave==0 and (player.velocity.length_squared()>.5 or player.rifle.held or player.rifle.shots>0):
+		_start_wave()
+	if pending==0:return
+	spawn_delay-=dt
+	if spawn_delay>0.:return
+	var baby:=pending==4
+	var mossy:=pending==2
+	if mossy:_combat_audio.prepare_mossy()
+	var ok:bool=$Zombies.spawn(player, Basis(Vector3.UP,player.visual.rotation.y),$CombatEffects,true,baby,mossy)
+	if not ok:
+		notice.text="Không tạo được zombie. Kiểm tra dữ liệu hoặc thử ở chỗ trống."
+		pending=0
+		return
+	pending-=1
+	spawn_delay=.12
+
+func _restart()->void:
+	for mob in $Zombies.get_children():
+		mob.queue_free()
+	wave=0
+	pending=0
+	notice.text=""
+	player.release_inputs()
+	reset_player()
+	_reset_view()
+	_sync_hud()
+
+func _reset_view()->void:
 	zoom=DEFAULT_SIZE
 	yaw=0.
 	camera_floor=0.
 	cutaway=0.
-	player._reset_map_actor_at(Vector3(0,.06,0),.55)
 	cover.refresh(Vector3.ZERO,true)
 	_view(false)
 	_follow(Vector3.ZERO)
 
 func _view(wide:bool)->void:
 	overview=wide
+	_pause_review()
 	_sync_camera_light()
 	cover.visible=not wide
 	if wide:
@@ -213,9 +271,16 @@ func _view(wide:bool)->void:
 		_fit_hud()
 		forest.canopy.set_shader_parameter("view_ray",Vector3.ZERO)
 		_ridge_cutaway(0.)
-		label.text="01   RỪNG THÔNG     /     Toàn cảnh     ·     B  Trở về     ·     Tab  Sơ đồ     ·     H  Ẩn"
+		label.text="01   RỪNG THÔNG    /    Tạm dừng     ·     B  Trở về     ·     Tab  Sơ đồ     ·     H  Ẩn"
 	else:
-		label.text="01   RỪNG THÔNG     /     WASD  Chạy    ·    Shift  Đi bộ    ·    Space  Nhảy    ·    B  Toàn cảnh    ·    Tab  Sơ đồ    ·    H  Ẩn"
+		label.text="RỪNG THÔNG    /    Trái  Bắn    ·    Phải  Ngắm    ·    R  Nạp    ·    V  Chế độ    ·    I  Xem súng    ·    Shift + R  Chơi lại\nWASD  Chạy    ·    Shift  Đi bộ    ·    Space  Nhảy    ·    B  Toàn cảnh    ·    Tab  Sơ đồ    ·    T  Giờ    ·    H  Ẩn"
+		_follow(presentation.player_position())
+
+func _pause_review()->void:
+	var paused:=overview or plan.visible
+	if paused:player.release_inputs()
+	get_tree().paused=paused
+	_sync_hud()
 
 func _ridge_cutaway(amount:float)->void:
 	land.surface.set_shader_parameter("cutaway",amount)
@@ -245,50 +310,61 @@ func _follow(p:Vector3)->void:
 	forest.canopy.set_shader_parameter("view_ray",arm.normalized())
 	land.surface.set_shader_parameter("walker",p)
 
+
+func _frame_player(focus:Vector3,_delta:float)->void:
+	if not overview:_follow(focus)
+
 func _process(dt:float)->void:
 	if not loaded:return
-	var p:=presentation.player_position()
-	if p.y < -3.:
-		_reset()
-		return
-	idle=idle+dt if player.velocity.length_squared()<.01 else 0.
+	super._process(dt)
+	_encounter(dt)
+	idle=idle+dt if player.velocity.length_squared()<.01 and pending==0 and $Zombies.living()==0 and (not player.rifle or not player.rifle.held) else 0.
 	var limit:=10 if not get_window().has_focus() else (30 if idle>6. else ACTIVE_FPS)
 	if Engine.max_fps!=limit:Engine.max_fps=limit
-	if overview or plan.visible:return
-	_follow(p)
-	cover.refresh(p,false)
+	cover.refresh(presentation.player_position(),false)
 
-func _input(e:InputEvent)->void:
-	if e is InputEventKey and e.pressed and not e.echo and e.keycode==KEY_TAB:
-		plan.visible=not plan.visible
-		plan.process_mode=Node.PROCESS_MODE_INHERIT if plan.visible else Node.PROCESS_MODE_DISABLED
-		get_viewport().disable_3d=plan.visible
-		_sync_hud()
-		if loaded:
-			player.process_mode=Node.PROCESS_MODE_DISABLED if plan.visible else Node.PROCESS_MODE_INHERIT
-			plan.focus=Vector2(player.position.x,player.position.z)
-			plan._select(0)
-		get_viewport().set_input_as_handled()
+func _map_shortcut(e:InputEventKey)->void:
+	if not loaded:return
+	match e.keycode:
+		KEY_TAB:
+			plan.visible=not plan.visible
+			plan.process_mode=Node.PROCESS_MODE_INHERIT if plan.visible else Node.PROCESS_MODE_DISABLED
+			get_viewport().disable_3d=plan.visible
+			_pause_review()
+			if plan.visible:
+				plan.focus=Vector2(player.position.x,player.position.z)
+				plan._select(0)
+		KEY_B:
+			if plan.visible:return
+			_view(not overview)
+		KEY_W,KEY_A,KEY_S,KEY_D:
+			if plan.visible or not overview:return
+			_view(false)
+		KEY_R:
+			if plan.visible or (not e.shift_pressed and player_health>0 and not overview):return
+			_restart()
+		_:
+			if plan.visible:return
+			match e.keycode:
+				KEY_H,KEY_F1:
+					hud_visible=not hud_visible
+					_sync_hud()
+				KEY_T:
+					clock_enabled=not clock_enabled
+					_sync_hud()
+				KEY_LEFT,KEY_RIGHT:
+					clock.nudge((60 if e.shift_pressed else 1)*(1 if e.keycode==KEY_RIGHT else -1))
+				KEY_1,KEY_2,KEY_3,KEY_4,KEY_5:
+					if not overview:_choose_gun(Weapon.FLINT+e.keycode-KEY_1)
+				KEY_Z:_start_wave()
+				_:return
+	get_viewport().set_input_as_handled()
 
-func _unhandled_input(e:InputEvent)->void:
-	if plan.visible or not loaded:return
-	idle=0.
-	if e is InputEventKey and e.pressed and not e.echo:
-		match e.keycode:
-			KEY_B:_view(not overview)
-			KEY_H:
-				hud_visible=not hud_visible
-				_sync_hud()
-			KEY_T:
-				clock_enabled=not clock_enabled
-				_sync_hud()
-			KEY_LEFT,KEY_RIGHT:
-				clock.nudge((60 if e.shift_pressed else 1)*(1 if e.keycode==KEY_RIGHT else -1))
-			KEY_R:_reset()
-			KEY_W,KEY_A,KEY_S,KEY_D:
-				if overview:_view(false)
-	elif not overview and e is InputEventMouseButton and e.pressed:
-		if e.button_index==MOUSE_BUTTON_WHEEL_UP:zoom=maxf(4.5,zoom/ZOOM_STEP)
-		if e.button_index==MOUSE_BUTTON_WHEEL_DOWN:zoom=minf(30.,zoom*ZOOM_STEP)
-	elif not overview and e is InputEventMouseMotion and e.button_mask&MOUSE_BUTTON_MASK_RIGHT:
-		yaw-=e.relative.x*.005
+func _unhandled_input(event:InputEvent)->void:
+	if not loaded or plan.visible or overview:return
+	if event is InputEventMouseMotion and event.button_mask&MOUSE_BUTTON_MASK_MIDDLE:
+		yaw-=event.relative.x*.005
+		player.get_node("CombatAudioListener").global_basis=camera.global_basis
+		return
+	super._unhandled_input(event)
+	if event is InputEventMouseButton:zoom=camera.size

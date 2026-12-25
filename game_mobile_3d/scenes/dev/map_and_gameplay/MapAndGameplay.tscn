@@ -4,6 +4,7 @@
 [ext_resource type="Script" path="res://scenes/dev/map_and_gameplay/pine_valley.gd" id="valley"]
 [ext_resource type="Script" path="res://scenes/dev/map_and_gameplay/planner.gd" id="plan"]
 [ext_resource type="Script" path="res://scenes/dev/map_and_gameplay/forest_zombies.gd" id="mob"]
+[ext_resource type="Script" path="res://scenes/dev/map_and_gameplay/map_hud.gd" id="keys"]
 
 [node name="Map and Gameplay" instance=ExtResource("combat")]
 script = ExtResource("valley")
@@ -12,6 +13,7 @@ script = ExtResource("valley")
 script = ExtResource("mob")
 
 [node name="MapHUD" type="CanvasLayer" parent="."]
+script = ExtResource("keys")
 layer = 3
 process_mode = 3
 
