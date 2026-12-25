@@ -1,0 +1,186 @@
+extends Node3D
+## An inspection mode of ArchitectureLab, sharing its sun, time tracks and UI.
+const Plans=preload("res://scenes/dev/architecture/street_plans.gd")
+const Hero=preload("res://scenes/dev/greyford_v2/jade_actor.gd")
+const Skin=preload("res://scripts/mechanic_lab_player_skin.gd")
+const VIEWS:=["Từ trên","Góc ¾","Mặt phố","Gameplay"]
+const ARM:=Vector3(12,15,16)
+var lab
+var saved:Dictionary={}
+var view:=Camera3D.new()
+var plan:Plans
+var layout:=-1
+var lens:=1
+var covered:=true
+var player:Hero
+var actor:Skin
+var orbit:=0.
+var pitch:=0.
+var zoom:=1.
+var target:=Vector3.ZERO
+var old_time:=0
+var old_distance:=0.
+var paused:=false
+
+func prepare(owner_lab)->void:
+	name="MainStreet"
+	lab=owner_lab
+	for node in lab.get_children():
+		if node is Node3D and node!=self and node!=lab.lighting.sun:
+			saved[node]=node.visible
+			node.hide()
+	paused=lab.mill.paused
+	lab.mill.paused=true
+	old_distance=lab.lighting.sun.directional_shadow_max_distance
+	old_time=lab.lighting.minutes
+	lab.lighting.set_display(true,true)
+	lab.lighting.set_minutes(900)
+	add_child(view)
+	view.make_current()
+	view.near=.075
+	view.far=620.
+	if Skin.source_available("Jade"):
+		player=Hero.new()
+		player.name="Jade"
+		add_child(player)
+		player.run_speed=4.35
+		player.walk_speed=1.55
+		player.set_process_input(false)
+		player.set_process_unhandled_input(false)
+		for m in player.find_children("*","MeshInstance3D",true,false):m.hide()
+		actor=Skin.new()
+		if player.primary_ready and actor.setup(player,"Jade"):
+			actor.show_skin(true)
+		else:
+			actor.free()
+			player.free()
+			player=null
+	show_layout(0)
+
+func restore()->void:
+	for node in saved:node.visible=saved[node]
+	lab.mill.paused=paused
+	lab.lighting.sun.directional_shadow_max_distance=old_distance
+	lab.lighting.set_minutes(old_time)
+	DisplayServer.window_set_title("Architecture Lab   /   "+lab.title())
+
+func show_layout(index:int)->void:
+	if plan:plan.free()
+	plan=Plans.new()
+	layout=index
+	add_child(plan)
+	plan.build(index)
+	for part in plan.roofs:part.visible=covered
+	DisplayServer.window_set_title("Architecture Lab   /   The Creek   •   "+Plans.TITLES[index])
+	set_lens(lens)
+
+func lighting()->void:
+	var env:Environment=lab.lighting.env.duplicate()
+	view.environment=env
+	var day:=smoothstep(330.,460.,lab.lighting.minutes)*(1.-smoothstep(1000.,1230.,lab.lighting.minutes))
+	env.background_color=Color("19243e").lerp(Color("b5d4e6"),day)
+	env.fog_light_color=Color("223050").lerp(Color("b3c3ce"),day)
+	env.fog_enabled=lens!=0
+	env.fog_depth_begin=[0.,132.,20.,25.][lens]
+	env.fog_depth_end=[600.,340.,218.,200.][lens]
+	env.fog_depth_curve=1.7
+	env.fog_density=.65
+	lab.lighting.sun.directional_shadow_max_distance=[390.,300.,114.,46.][lens]
+
+func set_lens(index:int)->void:
+	lens=index
+	zoom=1.
+	orbit=0.
+	pitch=0.
+	var pos:Vector2=Plans.FOOT[layout]
+	if player:player._reset_map_actor_at(Vector3(pos.x,.02,pos.y),.15)
+	if lens==0:
+		target=Vector3.ZERO
+		pitch=PI*.5
+	elif lens==1:
+		var center:Vector2=Plans.CENTER[layout]
+		target=Vector3(center.x,2.,center.y)
+		orbit=Plans.ORBIT[layout]
+		pitch=.43
+	elif lens==2:
+		var eye:Vector2=Plans.EYE[layout]
+		var back:Vector2=eye-Plans.LOOK[layout]
+		target=Vector3(eye.x,1.65,eye.y)
+		orbit=atan2(back.x,back.y)
+		pitch=-.087
+	else:
+		orbit=atan2(ARM.x,ARM.z)
+		pitch=asin(ARM.y/ARM.length())
+		target=Vector3(pos.x,0,pos.y)
+	lighting()
+	frame_view()
+
+func frame_view()->void:
+	var basis_view:=Basis(Vector3.UP,orbit)*Basis(Vector3.RIGHT,-pitch)
+	if lens==2:
+		view.set_perspective(57.*zoom,.06,500.)
+		view.transform=Transform3D(basis_view,target)
+	else:
+		var span:float=[212.,Plans.SIZE[layout],0.,14.5][lens]
+		var distance:float=[240.,175.,0.,ARM.length()][lens]
+		var aspect:=get_viewport().get_visible_rect().size.aspect()
+		view.set_orthogonal(span*zoom*maxf(1.,1./aspect),-8. if lens==3 else .08,72. if lens==3 else 600.)
+		view.transform=Transform3D(basis_view,target+basis_view.z*distance)
+
+func moving()->bool:
+	return (player and player.current_speed>.01) or Input.is_physical_key_pressed(KEY_A) or Input.is_physical_key_pressed(KEY_W) or Input.is_physical_key_pressed(KEY_S) or Input.is_physical_key_pressed(KEY_D)
+
+func _process(dt:float)->void:
+	if not plan:return
+	if lens==3:
+		if player:
+			target=player.showcase_display_position()
+			target.y=0.
+			frame_view()
+		return
+	var dx:=float(Input.is_physical_key_pressed(KEY_D))-float(Input.is_physical_key_pressed(KEY_A))
+	var dz:=float(Input.is_physical_key_pressed(KEY_S))-float(Input.is_physical_key_pressed(KEY_W))
+	if dx==0 and dz==0:return
+	var move:=Vector3(dx,0,dz).normalized().rotated(Vector3.UP,orbit)
+	target+=move*dt*(6. if lens==2 else view.size*.49)
+	target.x=clampf(target.x,-98.,98.)
+	target.z=clampf(target.z,-98.,98.)
+	frame_view()
+
+func command(action:String)->void:
+	match action:
+		"roof":
+			covered=not covered
+			for part in plan.roofs:part.visible=covered
+		"light":
+			lab.lighting.next_phase()
+			lighting()
+		"hide":lab.get_node("Interface").visible=not lab.get_node("Interface").visible
+		"reset":set_lens(lens)
+		_:
+			if action.begins_with("lens"):set_lens(action.right(1).to_int())
+			elif action.begins_with("layout"):show_layout(action.right(1).to_int())
+
+func handle(event:InputEvent)->void:
+	if event is InputEventKey and event.pressed and not event.echo:
+		match event.keycode:
+			KEY_1,KEY_2,KEY_3:lab.command("layout"+str(event.keycode-KEY_1))
+			KEY_ESCAPE,KEY_M:lab.command("back")
+			KEY_V:lab.command("lens"+str((lens+1)%4))
+			KEY_H:lab.command("hide")
+			KEY_B:lab.command("roof")
+			KEY_L:lab.command("light")
+			KEY_R:lab.command("reset")
+	elif event is InputEventMouseMotion:
+		if event.button_mask&MOUSE_BUTTON_MASK_RIGHT:
+			orbit-=event.relative.x*.005
+			pitch=clampf(pitch+event.relative.y*.004,-1. if lens==2 else .16,1.4 if lens==2 else PI*.5)
+			frame_view()
+		elif lab.get_node("Interface").visible:lab.panel.hover(event.position)
+	elif event is InputEventMouseButton and event.pressed:
+		if event.button_index in [MOUSE_BUTTON_WHEEL_UP,MOUSE_BUTTON_WHEEL_DOWN]:
+			zoom=clampf(zoom*(.88 if event.button_index==MOUSE_BUTTON_WHEEL_UP else 1./.88),.5 if lens>=2 else .09,1.55 if lens>=2 else 2.)
+			frame_view()
+		elif event.button_index==MOUSE_BUTTON_LEFT and lab.get_node("Interface").visible:
+			lab.panel.press(event.position)
+
