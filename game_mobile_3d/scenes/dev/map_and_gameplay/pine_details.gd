@@ -1,7 +1,7 @@
 extends Node3D
 ## Field positions are in metres, independent of the block atlas and of WorldMap's baked layout.
 const ORIGIN:=Vector2i(-130,-130)
-const SIZE:=Vector2i(432,260)
+var field_size:=Vector2i(260,260)
 const HEIGHT:=12
 const PHASE:=preload("res://scripts/world_map_phase_finish.gd")
 const DayNight:=preload("res://scripts/biome_day_night.gd")
@@ -76,7 +76,7 @@ func _bake_canopy(forest:Node)->PackedByteArray:
 	var footprints:Array[Image]=[]
 	for i in forest.meshes.size():footprints.append(_crown_field(forest,i))
 	var data:=PackedByteArray()
-	data.resize(SIZE.x*SIZE.y*HEIGHT)
+	data.resize(field_size.x*field_size.y*HEIGHT)
 	for key:Vector3i in forest.sites:
 		var field:=footprints[key.z]
 		var bounds:AABB=forest.offsets[key.z]*forest.meshes[key.z].get_aabb()
@@ -89,8 +89,8 @@ func _bake_canopy(forest:Node)->PackedByteArray:
 			var low:=maxi(0,floori(tf.origin.y-2.))
 			var high:=mini(HEIGHT,ceili(tf.origin.y+top))
 			if low>=high:continue
-			for z in range(maxi(0,int(base.y)-radius),mini(SIZE.y,int(base.y)+radius+1)):
-				for x in range(maxi(0,int(base.x)-radius),mini(SIZE.x,int(base.x)+radius+1)):
+			for z in range(maxi(0,int(base.y)-radius),mini(field_size.y,int(base.y)+radius+1)):
+				for x in range(maxi(0,int(base.x)-radius),mini(field_size.x,int(base.x)+radius+1)):
 					var local:=inv*Vector3(x-base.x,0.,z-base.y)
 					var fx:=floori(local.x)+RADIUS
 					var fz:=floori(local.z)+RADIUS
@@ -101,13 +101,13 @@ func _bake_canopy(forest:Node)->PackedByteArray:
 					var b:=lerpf(field.get_pixel(fx,fz+1).r,field.get_pixel(fx+1,fz+1).r,dx)
 					var density:=lerpf(a,b,dz)
 					if density<.003:continue
-					var index:=(z*HEIGHT+low)*SIZE.x+x
+					var index:=(z*HEIGHT+low)*field_size.x+x
 					for y in range(low,high):
 						var h:=(y-tf.origin.y)/top
 						var coverage:=density*(1.-smoothstep(.35,1.,h))
 						# Multiply remaining sky visibility where multiple trees overlap.
 						data[index]+=roundi((255-data[index])*coverage)
-						index+=SIZE.x
+						index+=field_size.x
 	return data
 
 func setup(lab:Node)->void:
@@ -115,15 +115,16 @@ func setup(lab:Node)->void:
 	# Publish after MechanicLab moves the gameplay camera. The shared shaders
 	# reject a field whose camera differs from the draw by more than 1 cm.
 	process_priority=90
+	field_size.x=lab.runtime.source_bounds.max[0]-ORIGIN.x
 	var basin=lab.land
 	var pixels:=_bake_canopy(lab.forest)
-	var roots:=Image.create_empty(SIZE.x,SIZE.y,false,Image.FORMAT_RGBAH)
-	var paths:=Image.create_empty(SIZE.x,SIZE.y,false,Image.FORMAT_RGBAF)
+	var roots:=Image.create_empty(field_size.x,field_size.y,false,Image.FORMAT_RGBAH)
+	var paths:=Image.create_empty(field_size.x,field_size.y,false,Image.FORMAT_RGBAF)
 	# Measured open-ground sky RGB at WorldMap's ambient reference energy, 0.36.
 	var open:=Color(.1026,.1913,.3022)
-	for z in SIZE.y:
+	for z in field_size.y:
 		var bz:=floori((z+ORIGIN.y+.5)/basin.B)
-		for x in SIZE.x:
+		for x in field_size.x:
 			var bx:=floori((x+ORIGIN.x+.5)/basin.B)
 			var k:int=basin.offset(bx,bz)
 			var height:float=(basin.field[k]-80)*.25*basin.B
@@ -135,17 +136,17 @@ func setup(lab:Node)->void:
 	lab.look.path_map_image=paths
 	lab.look._planted_path_map_image=paths
 	lab.look.path_map_origin=Vector2(ORIGIN)
-	lab.look.path_map_size=Vector2(SIZE)
+	lab.look.path_map_size=Vector2(field_size)
 	lab.look.path_map=ImageTexture.create_from_image(paths)
 	lab.cover.grass_light.set_runtime_sky(_roots,Vector2(ORIGIN))
 	lab.forest.shade_map.clear()
 	var strips:Array[Image]=[]
-	var stride:=SIZE.x*HEIGHT
-	for z in SIZE.y:
-		strips.append(Image.create_from_data(SIZE.x,HEIGHT,false,Image.FORMAT_R8,pixels.slice(z*stride,(z+1)*stride)))
-	field_ready=_volume.create(Image.FORMAT_R8,SIZE.x,HEIGHT,SIZE.y,false,strips)==OK
+	var stride:=field_size.x*HEIGHT
+	for z in field_size.y:
+		strips.append(Image.create_from_data(field_size.x,HEIGHT,false,Image.FORMAT_R8,pixels.slice(z*stride,(z+1)*stride)))
+	field_ready=_volume.create(Image.FORMAT_R8,field_size.x,HEIGHT,field_size.y,false,strips)==OK
 	RenderingServer.global_shader_parameter_set("gaf_spruce_sky_volume",_volume)
-	RenderingServer.global_shader_parameter_set("gaf_spruce_sky_extent",Vector3(SIZE.x,HEIGHT,SIZE.y))
+	RenderingServer.global_shader_parameter_set("gaf_spruce_sky_extent",Vector3(field_size.x,HEIGHT,field_size.y))
 	add_child(_fixture)
 	add_child(_lamp)
 	_lamp.omni_range=5.8
@@ -255,6 +256,8 @@ func sync(sc:Node)->void:
 		dirty=false
 	var pole:bool=sc._lighting_scale(&"forest_path_lamppost")>.5
 	var base:=Vector3(111.,0.,-5.7) if sc._lighting_scale(&"forest_path_placement")<.5 else Vector3(96.,0.,4.1)
+	if not lab.land.include_town:
+		base=Vector3(60.,0.,-2.5) if sc._lighting_scale(&"forest_path_placement")<.5 else Vector3(52.,0.,2.4)
 	_fixture.position=base
 	_fixture.scale.y=1. if pole else .5
 	_lamp.position=base+Vector3.UP*1.43*_fixture.scale.y

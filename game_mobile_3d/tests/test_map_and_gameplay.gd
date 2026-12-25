@@ -208,8 +208,8 @@ func run():
 	print("Ridge stop ",app.player.position)
 	check(cover.live.size()==25 and not cover.live.has(Vector2i.ZERO),"Remote tiles must unload")
 	check(app.player.position.z>64.9 and absf(app.player.position.y-land.RIM_HEIGHT)<.01,"Did not reach foot of cliff")
-	# Cross the eastern ridge north of the former pass.
-	app.player._reset_map_actor_at(Vector3(78.,.003,-18.4),0.)
+	# The closed pass restores the original forest transect across all three terraces.
+	app.player._reset_map_actor_at(Vector3(78.,.003,-10.4),0.)
 	for i in 6:await physics_frame
 	var false_falls:=0
 	for action in ["move_right","move_left"]:

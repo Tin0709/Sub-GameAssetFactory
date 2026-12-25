@@ -60,7 +60,8 @@ func _setup_world_look()->void:
 	add_child(graphics_hud)
 	geometry=preload("res://scripts/world_map_geometry.gd").new()
 	add_child(geometry)
-	runtime={"source_bounds":{"min":[-130,0,-130],"max":[302,30,130]},"cells":[],"palette":[],"offset":[0,0,0]}
+	var east_bound:=302 if get("land").include_town else 130
+	runtime={"source_bounds":{"min":[-130,0,-130],"max":[east_bound,30,130]},"cells":[],"palette":[],"offset":[0,0,0]}
 	$Ground/Mesh.material_override=ShaderMaterial.new()
 	$Ground/Mesh.material_override.shader=WorldLook.PRESET.ground_shader
 	showcase=preload("pine_showcase.gd").new()
