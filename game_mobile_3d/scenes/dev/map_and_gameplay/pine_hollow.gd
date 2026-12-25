@@ -18,6 +18,17 @@ func assemble(parent:Node3D)->void:
 	flush()
 	ready=true
 
+func entrances(kind:String,face:int)->Array:
+	var openings:Array=[]
+	if face==0:
+		if kind=="garage":openings=[[-3.2,4.52],[3.2,4.52]]
+		elif kind=="motel":openings=[[-7.6,OPENING],[0.,OPENING],[7.6,OPENING]]
+		else:openings=[[0.,3.04 if kind=="market" else (2.18 if commercial else OPENING)]]
+	elif face==2:
+		openings=[[0.,OPENING]]
+	elif face==1 and kind=="market":openings=[[0.,2.4]]
+	return openings
+
 func build_lot(item:Array)->void:
 	var site:Rect2=item[1]
 	var kind:String=item[2]
@@ -39,14 +50,7 @@ func build_lot(item:Array)->void:
 		var span:=d if side else w
 		var rot:=Basis(UP,face*PI*.5)
 		frame=base*Transform3D(rot,rot.z*(half if side else depth))
-		var openings:Array=[]
-		if face==0:
-			if kind=="garage":openings=[[-3.2,4.52],[3.2,4.52]]
-			elif kind=="motel":openings=[[-7.6,OPENING],[0.,OPENING],[7.6,OPENING]]
-			else:openings=[[0.,3.04 if kind=="market" else (2.18 if commercial else OPENING)]]
-		elif face==2:
-			openings=[[0.,OPENING]]
-		elif face==1 and kind=="market":openings=[[0.,2.4]]
+		var openings:=entrances(kind,face)
 		for entry in openings:doors.append(frame*Vector3(entry[0],0,0))
 		# Continuous low walls remain legible in the top-down room view.
 		var at:=-span*.5
@@ -67,13 +71,7 @@ func build_lot(item:Array)->void:
 		var span:=d if side else w
 		var rot:=Basis(UP,face*PI*.5)
 		frame=base*Transform3D(rot,rot.z*(half if side else depth))
-		var portals:Array=[]
-		if face==0:
-			if kind=="garage":portals=[[-3.2,4.52],[3.2,4.52]]
-			elif kind=="motel":portals=[[-7.6,OPENING],[0.,OPENING],[7.6,OPENING]]
-			else:portals=[[0.,3.04 if kind=="market" else (2.18 if commercial else OPENING)]]
-		elif face==2:portals=[[0.,OPENING]]
-		elif face==1 and kind=="market":portals=[[0.,2.4]]
+		var portals:=entrances(kind,face)
 		var left:=-span*.5
 		for gate in portals+[[span*.5,0.]]:
 			var right:float=gate[0]-gate[1]*.5
@@ -83,7 +81,7 @@ func build_lot(item:Array)->void:
 				box(mid,.622,0,run,h-.622,.32,item[3])
 				if home or kind=="motel":
 					for n in range(1,9):box(mid,.65+n*.282,.164,run,.023,.019,DARK)
-				if run>2.5 and (face==0 or home or kind=="chapel" or (kind=="diner" and side)):
+				if run>2.5 and (face==0 or home or kind=="chapel" or (kind=="diner" and side) or (face==2 and kind=="motel")):
 					var bays:=maxi(1,floori(run/3.45))
 					for n in bays:
 						var cx:=left+(n+.5)*run/bays
@@ -122,7 +120,7 @@ func build_lot(item:Array)->void:
 	var roof_height:=h+(.92 if flat else d*.38)
 	if kind=="chapel":
 		steeple(h,depth)
-		roof_height=h+7.8
+		roof_height=h+9.2
 	rooms.append({"rect":site,"top":top,"height":roof_height,"name":item[0]})
 	frame=Transform3D.IDENTITY
 

@@ -1,7 +1,7 @@
 extends "hollow_kit.gd"
 const ASPHALT="67666a"
 const SIDEWALK="b3aba0"
-const CARS=[[141.,-8.,RUST],[163.,-8.,NAVY],[152.,-16.,"69958a"],[154.,10.,OAK],[193.,-8.,NAVY],[133.,15.,RUST],[117.,-10.,SILVER],[215.,6.,RUST]]
+const CARS=[[141.,-8.,RUST],[163.,-8.,NAVY],[152.,-16.,"69958a"],[154.,10.,OAK],[193.,-8.,NAVY],[133.,15.,RUST],[115.,-8.,SILVER],[215.,6.,RUST]]
 
 func streets()->void:
 	batch("Yards")
@@ -33,7 +33,7 @@ func streets()->void:
 			var extra:=.65+float(j%3)*.1
 			# Mitered overlaps stay on different planes at bends.
 			var lift:=.00045*(j%2)
-			box(0,.013+lift,0,span+extra*2.,.001+i*.0005,w+2.9,SIDEWALK)
+			box(0,.013+lift,0,span+extra*2.,.001+i*.00063,w+2.9,SIDEWALK)
 			box(0,y+lift,0,span+extra,.001,w,ASPHALT)
 			if i in [0,2]:
 				for side in [-1.,1.]:
@@ -53,8 +53,9 @@ func streets()->void:
 		for k in row[2]:
 			box(row[0]+k*2.86,.012,row[1],.106,.003,4.48,STRIPE)
 	for i in 14:
+		if i in [6,7]:continue
 		box(143.+i*1.92,.014,-19.,1.87,.11,.38,"b3a493",.016)
-	for x in [146.,149.,152.,155.,165.,168.]:
+	for x in [146.,149.,152.,159.,165.,168.]:
 		box(x,0,-18.65,.2,.94,.2,AMBER,.025)
 		box(x,.7,-18.65,.209,.1,.209,CHARCOAL)
 		hit(x,0,-18.65,.2,.94,.2)
