@@ -65,6 +65,8 @@ func _setup_world_look()->void:
 	look=WorldLook.new()
 	look.name="WorldLook"
 	add_child(look)
+	look.materials[&"grass_block"]=get("land").surface
+	look.materials[&"pine_needles"]=get("forest").canopy
 	look.setup(self)
 	if look.atmosphere_review_available():look.toggle_day_composition()
 	if look.day_palette_available():look.toggle_day_finish()
@@ -82,7 +84,13 @@ func _setup_world_look()->void:
 	add_child(canopy_player_cue)
 	map_ready=true
 	showcase.setup(self)
+	for m:ShaderMaterial in look.materials.values():
+		m.set_shader_parameter("clouds_enabled",look.direct_clouds_active())
 	_update_time_label()
+
+func surface_height(x:float,z:float)->float:
+	var basin=get("land")
+	return basin.height(x/basin.B,z/basin.B)
 
 func refresh_terrain_cutaway(_focus:Vector3,_delta:=0.,_jumping:=false)->void:
 	if map_ready:geometry.reset_cutaway_materials()

@@ -6,7 +6,7 @@ const WAVE_SIZE := 8
 const MAX_ALIVE := 24
 const DEFAULT_SIZE := 14.5
 const ARM := CAMERA_OFFSET
-const CANOPY_BACKOFF := 23.0
+const CANOPY_BACKOFF := 0.0
 const QUICK_WEAPONS := {
 	KEY_1:Weapon.FLINT, KEY_2:Weapon.COPPER, KEY_3:Weapon.BIRCH, KEY_4:Weapon.MOSS, KEY_5:Weapon.SLATE,
 	KEY_6:Weapon.SABRE, KEY_7:Weapon.SWORD, KEY_8:Weapon.CURVED_GREATSWORD,
@@ -490,8 +490,7 @@ func _ridge_cutaway(amount:float)->void:
 
 func _frame_player(p:Vector3,delta:float)->void:
 	if overview:return
-	# Keep the lab's support tracking and close-zoom headroom. Move the
-	# orthographic camera back along its view ray to clear the forest canopy.
+	# Match WorldMap depth at the player. Moving back adds 23 m of false mist.
 	var arm:=ARM.rotated(Vector3.UP,yaw)*(1.0+CANOPY_BACKOFF/ARM.length())
 	camera.size=zoom
 	camera.basis=Basis.looking_at(-arm)

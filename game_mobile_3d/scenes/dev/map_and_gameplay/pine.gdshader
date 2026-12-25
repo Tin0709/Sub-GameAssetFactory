@@ -1,5 +1,12 @@
 shader_type spatial;
 render_mode world_vertex_coords,cull_disabled,specular_disabled;
+#include "res://materials/world_map_clouds.gdshaderinc"
+uniform bool soft_cut=true;
+uniform bool fill_gaps=true;
+uniform float wind_gain=1.;
+uniform float leaf_gain=1.;
+uniform float bark_gain=1.;
+varying vec3 world;
 uniform sampler2D atlas : source_color, filter_nearest_mipmap, repeat_disable;
 uniform vec3 focus;
 uniform float cutaway;
@@ -17,7 +24,8 @@ void vertex(){
 	VERTEX.y-=drop;
 	float gust=sin(base.x*.39+base.z*1.71);
 	lightness=(.78+h*.51)*(.99+.11*gust);
-	VERTEX.x+=sin(TIME*1.47+gust*3.+VERTEX.y*.2)*.083*h*h;
+	VERTEX.x+=sin(TIME*1.47+gust*3.+VERTEX.y*.2)*.083*h*h*wind_gain;
+	world=VERTEX;
 	// Project the trunk and crown against the sightline, independently of zoom.
 	vec2 axis=view_ray.xz/max(length(view_ray.xz),.001);
 	vec2 rel=base.xz-focus.xz;
@@ -30,14 +38,14 @@ void vertex(){
 }
 void fragment(){
 	vec4 t=texture(atlas,UV);
-	if(t.a<.345)discard;
+	if(t.a<(fill_gaps?.345:.60))discard;
 	// Revealing the player must not punch holes in the canopy's shadow.
 	if(!IN_SHADOW_PASS && block>0.){
 		float screen=fract(52.982*fract(dot(floor(FRAGCOORD.xy),vec2(.06711056,.00583715))));
-		if(screen<block)discard;
+		if((soft_cut ? screen:.5)<block)discard;
 	}
 	float leaf=1.-step(.5,UV.x);
-	vec3 c=mix(t.rgb*vec3(.98,.87,.77),t.rgb*vec3(.99,1.76,1.52),leaf);
-	ALBEDO=c*lightness;
+	vec3 c=mix(t.rgb*vec3(.98,.87,.77)*bark_gain,t.rgb*vec3(1.57,1.82,.87)*leaf_gain,leaf);
+	ALBEDO=c*lightness*world_cloud_shade(world);
 	ROUGHNESS=1.;
 }

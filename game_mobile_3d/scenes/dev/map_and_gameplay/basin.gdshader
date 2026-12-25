@@ -1,5 +1,16 @@
 shader_type spatial;
 render_mode specular_disabled;
+#include "res://materials/world_map_clouds.gdshaderinc"
+#include "res://materials/world_map_spruce_sky.gdshaderinc"
+uniform bool atlas_enabled=true;
+uniform bool corner_response=true;
+uniform bool surface_response=true;
+uniform float path_gain=1.;
+uniform float stone_gain=1.;
+uniform float direct_gain=1.;
+uniform float moss=1.;
+uniform float vines=1.;
+uniform float legacy_sky=0.;
 uniform sampler2D data_map : filter_linear, repeat_disable;
 uniform sampler2D tree_cover : filter_linear, repeat_disable;
 uniform bool trees_visible = true;
@@ -39,20 +50,31 @@ void fragment(){
 	vec3 grass=texture(turf,p.xz).rgb*mix(vec3(.57,.86,.83),vec3(1.20,1.04,.87),cell.b)*(.72+.55*cell.a);
 	float height=p.y*grid.w;
 	float fold=(cell.r*255.-80.)*.25-p.y;
-	float contact=1.-.37*smoothstep(.0,.18,fold);
+	if(!atlas_enabled) grass=vec3(.19,.38,.072)*fine;
+	float contact=corner_response ? 1.-.37*smoothstep(.0,.18,fold) : 1.;
 	float rim=smoothstep(.04,.18,-fold)*(.06+.14*step(.67,px));
 	float highland=smoothstep(3.2,12.,height+6.*(cell.a-.6));
 	vec3 stone=mix(vec3(.119,.153,.167),vec3(.33,.36,.351),.53*cell.a+.27*grain(floor(tex))+.2*group)*fine;
+	stone*=stone_gain;
 	vec3 surface=mix(grass,stone,highland);
+	float growth=smoothstep(.42,.74,cell.b+.25*group)*smoothstep(1.,4.,height)*(1.-smoothstep(8.,12.,height));
+	surface=mix(surface,grass*.64,growth*moss*.85);
 	if(face.y<.5){
 		float top=(texelFetch(data_map,ivec2(floor(p.xz-grid.xy-face.xz*.48)),0).r*255.-80.)*.25;
 		float lip=1.-smoothstep(.09,.18,top-p.y-.1*group);
 		vec3 bank=mix(vec3(.22,.113,.044)*fine,stone,smoothstep(.8,3.7,top));
 		surface=mix(bank,surface*.84,lip);
+		surface=mix(surface,grass*.54,growth*vines*step(.36,grain(floor(tex*vec2(4.,.65)))));
 	}
 	surface=mix(surface,vec3(.78,.84,.88)*fine,smoothstep(17.,19.,height+cell.a*2.7+px*.5));
 	vec3 delta=p*grid.w-walker;
 	float foot=1.-smoothstep(.04,.52,length(delta*vec3(1.,.84,1.15)));
-	ALBEDO=mix(surface,earth,path)*(contact+rim)*(1.-.68*cover)*(1.-.48*foot);
+	vec3 world=p*grid.w;
+	float cloud=world_cloud_shade(world);
+	float sky=gaf_ground_canopy_sky(gaf_spruce_sky(world,CAMERA_POSITION_WORLD));
+	ALBEDO=mix(surface,earth*path_gain,path)*(contact+rim)*(1.-.43*cover)*(1.-.48*foot);
+	ALBEDO*=mix(1.,cloud,direct_gain);
+	AO=sky*mix(1.,.6+.4*cell.a,legacy_sky);
+	if(surface_response)EMISSION=ALBEDO*.025*sky;
 	ROUGHNESS=1.;
 }
