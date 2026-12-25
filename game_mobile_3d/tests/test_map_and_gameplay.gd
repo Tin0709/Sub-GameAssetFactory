@@ -74,6 +74,9 @@ func run():
 	var cover=app.cover
 	check(cover._meshes.size()==13 and cover._meshes.count(null)==0,"Missing grass fans or flowers")
 	var spawn_tile=cover.live[Vector2i.ZERO]
+	check(cover.grass_enabled and app.grass_button.is_visible_in_tree(),"Grass on by default")
+	app.grass_button.pressed.emit()
+	check(not cover.grass_enabled,"Grass button switches off")
 	check(app.player.run_speed==7. and app.player.walk_speed==2.,"MechanicLab speeds")
 	check(app.player.visual.scale.is_equal_approx(Vector3.ONE),"MechanicLab full-size Jade")
 	check(is_equal_approx(app.camera.size,14.5),"MechanicLab starting zoom")
@@ -116,6 +119,7 @@ func run():
 	for tile in cover.live.values():
 		for batch in tile.get_children():
 			var i=cover._meshes.find(batch.multimesh.mesh)
+			check(batch.is_visible_in_tree()==(i>=cover.FIRST_FLOWER),"Hide grass only, including newly streamed tiles")
 			if i>=cover.FIRST_FLOWER:flowers+=batch.multimesh.instance_count
 			elif i>=3:fans+=batch.multimesh.instance_count
 	print("Streamed carpet ",fans," flower clusters ",flowers)
@@ -147,6 +151,12 @@ func run():
 	key(KEY_R)
 	for i in 3:await physics_frame
 	check(not app.plan.visible and not root.disable_3d and not app.overview and app.player.position.length()<.1,"Reset")
+	check(not cover.grass_enabled and app.grass_button.is_visible_in_tree(),"Keep grass off after overview and reset")
+	key(KEY_G)
+	check(cover.grass_enabled,"G restores grass")
+	for tile in cover.live.values():
+		for batch in tile.get_children():
+			check(batch.is_visible_in_tree(),"Restore all streamed batches")
 	# Push directly against the southern rim with a running jump.
 	app.yaw=-atan2(12.,16.)
 	app.player._reset_map_actor_at(Vector3(0.,1.18,64.7),0.)
