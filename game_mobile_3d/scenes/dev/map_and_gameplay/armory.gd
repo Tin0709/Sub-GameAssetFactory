@@ -48,13 +48,13 @@ func setup(source:OptionButton, groups:Dictionary, shortcuts:Dictionary) -> void
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	color = Color("051117a8")
 	add_child(box)
-	box.size = Vector2(988,520)
+	box.size = Vector2(1052,520)
 	box.add_theme_stylebox_override("panel",_style(INK, Color("52726d")))
 	_caption("Kho vũ khí",Vector2(28,18),27,PAPER)
 	_caption("RỪNG THÔNG    /    TẠM DỪNG",Vector2(30,58),12,Color("97c6b8"))
 	var close := Button.new()
 	close.text = "Đóng   ·   Esc"
-	close.position = Vector2(826,26)
+	close.position = Vector2(890,26)
 	close.size = Vector2(132,40)
 	close.focus_mode = Control.FOCUS_NONE
 	close.add_theme_stylebox_override("normal",_style(Color("253b41"),Color("3a5155")))
@@ -62,13 +62,13 @@ func setup(source:OptionButton, groups:Dictionary, shortcuts:Dictionary) -> void
 	box.add_child(close)
 	var column := 0
 	for group:String in groups:
-		var x := 28+column*236
+		var x := 28+column*252
 		_caption(group,Vector2(x+2,93),14,GOLD)
 		var row := 0
 		for slot:int in groups[group]:
 			var button := Button.new()
 			button.position = Vector2(x,126+row*64)
-			button.size = Vector2(224,56)
+			button.size = Vector2(240,56)
 			button.toggle_mode = true
 			button.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 			button.icon = source.get_item_icon(slot)
@@ -93,7 +93,7 @@ func setup(source:OptionButton, groups:Dictionary, shortcuts:Dictionary) -> void
 				hint.text = OS.get_keycode_string(key)
 				hint.mouse_filter = Control.MOUSE_FILTER_IGNORE
 				hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-				hint.position = Vector2(188,15)
+				hint.position = Vector2(204,15)
 				hint.size = Vector2(27,26)
 				hint.add_theme_font_size_override("font_size",14)
 				hint.add_theme_stylebox_override("normal",_style(Color("15262b"),Color("557470")))
@@ -111,7 +111,7 @@ func setup(source:OptionButton, groups:Dictionary, shortcuts:Dictionary) -> void
 			row+=1
 		column+=1
 	equipped = _caption("",Vector2(30,464),16,PAPER)
-	_caption("X   Đổi về món trước      ·      1–0   Chọn nhanh      ·      F   Đóng",Vector2(496,466),14,Color("bdd2ca"))
+	_caption("X   Đổi về món trước      ·      1–0   Chọn nhanh      ·      F   Đóng",Vector2(560,466),14,Color("bdd2ca"))
 	get_viewport().size_changed.connect(_fit)
 	_fit()
 
