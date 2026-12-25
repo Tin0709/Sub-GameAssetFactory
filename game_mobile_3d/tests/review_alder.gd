@@ -78,21 +78,20 @@ func exteriors():
 	board("detail")
 
 func interiors():
-	var market=s.plan.market
-	market.open_roof(true)
+	s.command("roof")
 	await orbit("plan",0,89,24,Vector3.ZERO)
 	await orbit("cut",21,49,28,Vector3.ZERO)
-	market.open_roof(false)
+	s.command("roof")
 	await eye("checkout",Vector3(-3,1.68,8.4),Vector3(4,1.45,5.1))
 	await eye("aisle",Vector3(-2.41,1.63,5.43),Vector3(-2.41,1.3,-3.))
 	await eye("fruit",Vector3(-9.56,1.67,4.13),Vector3(-13.5,1.,.63))
 	await eye("coolers",Vector3(13.47,1.67,5.42),Vector3(15.4,1.42,.12))
 	board("shop")
 	await eye("stock",Vector3(-10.5,1.65,-10.1),Vector3(-9.8,1.1,-5.))
-	await eye("staff",Vector3(-1.23,1.64,-5.37),Vector3(-1.,1.27,-9.14))
-	await eye("wc",Vector3(7.86,1.63,-5.74),Vector3(7.86,1.11,-8.71))
-	await eye("office",Vector3(3.86,1.68,-5.88),Vector3(3.63,1.16,-8.64))
-	await eye("cold",Vector3(14.63,1.67,-5.64),Vector3(14.58,1.47,-9.1))
+	await eye("staff",Vector3(-1.23,1.63,-6.14),Vector3(-1.,1.27,-9.14))
+	await eye("wc",Vector3(7.86,1.58,-6.41),Vector3(7.86,1.11,-8.71))
+	await eye("office",Vector3(3.86,1.59,-6.48),Vector3(3.63,1.16,-8.64))
+	await eye("cold",Vector3(14.63,1.59,-6.38),Vector3(14.58,1.47,-9.1))
 	await eye("bakery",Vector3(-10.44,1.67,-.61),Vector3(-12.3,1.5,-3.))
 	board("rooms")
 
@@ -122,7 +121,7 @@ func run():
 		board("approved")
 		lab.command("back")
 		await process_frame
-	lab.command("street")
+	if not lab.street:lab.command("street")
 	s=lab.street
 	lab.get_node("Interface").hide()
 	if mode=="base":s.show_layout(2)
@@ -140,8 +139,80 @@ func run():
 	if mode!="draft":await bench("jade")
 	board("matched")
 	if mode!="base":
+		for id in ["lot","walk"]:
+			for prefix in [out.get_base_dir().path_join("approved"),out]:
+				var path:String=prefix.path_join(id+".webp")
+				if not FileAccess.file_exists(path):continue
+				var pic:=Image.load_from_file(path)
+				pic.resize(576,324,Image.INTERPOLATE_LANCZOS)
+				images.append(pic)
+		if images.size()==4:board("compare")
+		images.clear()
+	if mode!="base":
 		await exteriors()
 		await interiors()
+		await walkthrough()
 	lab.command("back")
 	print("REVIEW DONE ",not fail)
 	quit(1 if fail else 0)
+
+func walkthrough():
+	var m=s.plan.market
+	s.set_lens(1)
+	lab.get_node("Interface").show()
+	await capture("ui")
+	check(lab.panel.targets.has("pov") and lab.panel.targets.has("layout3"),"controls")
+	lab.get_node("Interface").hide()
+	s.set_lens(0)
+	await capture("map")
+	s.set_lens(3)
+	for i in 3:
+		s.command("stop")
+		await capture("play"+str(i))
+		check(m.opened,"auto roof")
+	s.command("pov")
+	await capture("eyes")
+	board("playing")
+	s.command("pov")
+	for i in 4:
+		s.command("stop")
+		await capture("play"+str(i+3))
+	board("route")
+	for i in 4:
+		lab.lighting.set_phase(i)
+		await orbit("sun"+str(i),22,21,25,Vector3(0,2,4))
+	board("time")
+	await eye("night",Vector3(-13,1.57,21),Vector3(-1.,3,10),true)
+	await eye("late",Vector3(-5.97,1.59,9),Vector3(-2,1.41,2))
+	lab.lighting.set_phase(2)
+	s.command("age")
+	for item in ["wear","greenery","story"]:
+		s.command(item)
+		check(not m.layers[item].visible,item)
+		s.command(item)
+	check(m.aged and not m.layers.fresh.visible,"aged")
+	await eye("closed",Vector3(-8.8,1.59,14.6),Vector3(-4.,1.57,10.))
+	await eye("empty",Vector3(-5.97,1.59,9),Vector3(-2,1.41,2))
+	await orbit("autumn",22,21,25,Vector3(0,2,4))
+	s.command("age")
+	await eye("open",Vector3(-8.8,1.59,14.6),Vector3(-4.,1.57,10.))
+	board("season")
+	s.set_lens(3)
+	s.command("pov")
+	print("START ",m.to_local(s.player.position))
+	Input.action_press("move_forward")
+	for i in 332:await physics_frame
+	Input.action_release("move_forward")
+	var foot=m.to_local(s.player.position)
+	print("WALK ",foot)
+	check(foot.z< -5. and foot.z> -10.,"traverse front and stock")
+	s.player._reset_map_actor_at(m.to_global(Vector3(-10.8,.01,-14.)),.54)
+	s.orbit=deg_to_rad(211.)
+	s.frame_view()
+	Input.action_press("move_forward")
+	for i in 92:await physics_frame
+	Input.action_release("move_forward")
+	foot=m.to_local(s.player.position)
+	print("RECEIVING ",foot)
+	check(foot.z> -9.8,"traverse loading bay")
+
