@@ -1,12 +1,12 @@
 extends "res://scenes/dev/architecture/street_kit.gd"
 const TITLES:=["A    Mill Crossing","B    Chapel Row","C    Sycamore Fork"]
 # Each route has its own street viewpoint and a playable starting point.
-const FOOT:=[Vector2(-19,6),Vector2(-25,-4.7),Vector2(-12,8)]
-const EYE:=[Vector2(6,25),Vector2(16,5.7),Vector2(-44,22)]
-const LOOK:=[Vector2(-14,-5),Vector2(-55,0),Vector2(-7,6)]
-const CENTER:=[Vector2(-4,5),Vector2(-12,0),Vector2(-2,6)]
-const ORBIT:=[.68,.85,.56]
-const SIZE:=[64.,59.,72.]
+const FOOT:=[Vector2(-31,-2.8),Vector2(-25,-4.7),Vector2(-15,4.)]
+const EYE:=[Vector2(-6,12),Vector2(3,1.2),Vector2(-34,18)]
+const LOOK:=[Vector2(-30,-12),Vector2(-65,2),Vector2(-5,7)]
+const CENTER:=[Vector2(-10,0),Vector2(-11,0),Vector2(0,14)]
+const ORBIT:=[.77,.85,-.87]
+const SIZE:=[69.,63.,78.]
 const HOMES:=["d6ba89","d6d0b7","9aaba3","ba8160","e2cfa9","9b5945"]
 const SHINGLES:=["635047","4d5050","654339","88453c","484a52","645346"]
 
@@ -19,6 +19,14 @@ func build(index:int)->void:
 	woodland()
 
 func house(x,z,angle,k:int)->void:
+	place(x,z,angle)
+	patch(3.,9.,3.5,9.,"a59b87",-.084)
+	reserve(3.,9.,3.5,9.,.07)
+	if k%3==0:
+		box(-6.6,1.52,-1,4,3.1,6,HOMES[k%6])
+		wall(-6.6,1.52,-1,4,3.1,6)
+		gable(-6.6,-1,4,6,3.,1.5,SHINGLES[k%6],true)
+		reserve(-6.6,-1,4,6)
 	mass(x,z,10+k%3,9+k%4,6. if k%3==1 else 3.5,angle,"house",HOMES[k%6],SHINGLES[k%6],k%3)
 
 func shops(x,z,angle,count:int)->void:
@@ -46,26 +54,35 @@ func crossing()->void:
 	road(9,58,99,58,6,"side")
 	road(-100,71,-50,65,6,"side")
 	road(-50,65,9,65,6,"side")
-	lot(-30,-15,65,55)
+	lot(-30,-12,60,48)
 	mass(-27,-18,38,23,5.7,0,"market","d2b581","9d3e31",1)
 	parking(-26,6,13)
 	parking(-54,-13,9,90.)
-	lot(-29,-40,43,24)
-	lot(36,-8,45,43)
+	lot(-22,-42,26,21)
+	lot(35,-8,42,43)
 	fuel(33,-15,0)
 	parking(52,-8,6,90.)
 	lot(37,-32,42,19)
 	mass(37,-32,21,12,5.,180,"garage","c1b69e",TEAL)
-	lot(-29,39,69,32)
+	lot(-29,36,63,26)
 	shops(-35,34,180,4)
-	mass(-4,38,12,21,5,90,"shop",BRICK,"784b40")
-	lot(34,36,40,30)
+	mass(-5,33,12,16,5,90,"shop",BRICK,"784b40")
+	lot(33,36,36,27)
 	mass(35,37,19,11,4.5,180,"diner","efd4a6",RUST)
 	parking(20,36,5,90.)
 	road(-60,46,9,46,4,"lane")
+	house(-59,-67,0,4)
+	house(-66,-18,90,5)
+	tree(-58.,9.,8.)
+	tree(-4.,9.,7.)
+	tree(18.,8.,8.)
+	tree(-16.,27.,7.)
+	tree(47.,26.,9.)
+	tree(-45.,-40.,11.)
+	tree(-51.,-38.,8.)
 	mass(-62,-43,12,17,6.5,90,"chapel","d1bd98",SLATE)
 	for i in 4:
-		house(-56+i*18,-68-i%2*5,0,i)
+		if i>0:house(-56+i*18,-68-i%2*5,0,i)
 		house(-69+i*20,82-i%2*3,180,i+2)
 		house(23+i*19,74+i%2*4,180,i+4)
 	for i in 3:
@@ -75,7 +92,7 @@ func crossing()->void:
 	house(-68,38,180,3)
 	house(70,34,180,4)
 	poles([Vector2(-91,10.5),Vector2(-61,10.5),Vector2(-32,10.5),Vector2(2,10.5),Vector2(30,10.5),Vector2(61,10.5),Vector2(92,10.5)])
-	poles([Vector2(3,-74),Vector2(3,-48),Vector2(3,-19),Vector2(3,10.5),Vector2(3,34),Vector2(3,60),Vector2(3,89)])
+	poles([Vector2(3,-74),Vector2(3,-48),Vector2(3,-19),Vector2(2,10.5),Vector2(3,34),Vector2(3,60),Vector2(3,89)])
 
 func row()->void:
 	# A short enclosed shopping street terminating on the chapel. Offset side streets.
@@ -94,14 +111,25 @@ func row()->void:
 	road(-15,46,105,46,6.,"side")
 	road(-60,-63,87,-63,6.,"side")
 	lot(-19,-16,76,24)
-	shops(-30,-14.,0,5)
-	shops(7,-14.,0,2)
+	shops(-40,-14.,0,3)
+	mass(-17,-14.,15.5,14.,7.6,0,"shop","a67958","b08249")
+	road(-7,-29,-7,-4,3.6,"lane")
+	mass(0,-14,10,14,4.8,0,"shop",BRICK,TEAL)
+	mass(11,-15,11.8,15.5,6.95,0,"shop","d1b88b","773a2a")
 	lot(-36,16,37,22)
 	shops(-37,16.,180,3)
 	mass(-76,1,13,21,6.,90,"chapel","ede1b9",SLATE)
 	lot(-73,2,23,34)
 	lot(-18,-45,70,34)
 	mass(-31,-44,34,21,5.4,0,"market","d1af74",TEAL)
+	tree(-54,-38,11)
+	tree(-12,-32,9)
+	tree(12,-30,10)
+	tree(-54,12,9)
+	tree(-19,17,7)
+	tree(18,11,8)
+	tree(-8,16,6)
+	tree(33,-13,10)
 	parking(5,-40,7,90.)
 	parking(-23,-58,11)
 	lot(53,-29,53,48)
@@ -115,7 +143,7 @@ func row()->void:
 	for i in 4:
 		house(-79,-21-i*17,90,i)
 		house(-47+i*19,-81+i%2*4,0,i+2)
-		house(43+i*16,22+i%2*3,180,i+4)
+		house(44+i*16,16+i%2*3,180,i+4)
 		house(6+i*21,65-i%2*4,180,i+1)
 	for i in 3:
 		house(-76,25+16*i,90,i+3)
@@ -133,7 +161,7 @@ func fork()->void:
 	road(-38,24,98,-58,7.5,"side")
 	road(-46,-92,-46,24,6.5,"side")
 	road(-46,-49,38,-49,5,"lane")
-	road(38,-49,47,-27,5,"lane")
+	road(38,-49,39,-22,5,"lane")
 	road(60,-35,60,24,6,"side")
 	road(-75,24,-75,84,6,"side")
 	road(37,24,37,104,7.,"side")
@@ -149,7 +177,7 @@ func fork()->void:
 		for s in [-1,1]:
 			box(x+4*s,.48,62,.4,1,23,PAVING)
 			wall(x+4*s,.5,62,.4,1,23)
-	lot(-14,-21,51,40,31.)
+	lot(-14,-20,43,38,31.)
 	mass(-14,-20,34,20,5.6,31,"market","ddc391",RUST)
 	parking(-7,-7,10,31.)
 	lot(47,1,24,38)
@@ -159,8 +187,8 @@ func fork()->void:
 	lot(-68,1,35,36)
 	mass(-65,5,18,11,4.4,180,"diner",TRIM,RUST)
 	parking(-63,15,7)
-	lot(-40,41,56,24)
-	shops(-38,39,180,4)
+	lot(-37,41,60,24)
+	shops(-34,39,180,5)
 	parking(-63,42,5,90.)
 	mass(12,40,11,17,6.,180,"chapel","dec798",SLATE)
 	for i in 4:
@@ -169,7 +197,13 @@ func fork()->void:
 		house(-63-i%2*4,-28-17*i,90,i+3)
 	for i in 3:
 		house(53+17*i,41,180,i+1)
-		house(19+15*i,-31-9*i,31,i+2)
+		house([13,27,53][i],[-29,-38,-53][i],31,i+2)
+	for p in [Vector2(-61,52),Vector2(-44,54),Vector2(-12,51),Vector2(-3,49),Vector2(21,52),Vector2(26,53),Vector2(-53,71),Vector2(-21,70),Vector2(16,74),Vector2(60,69),Vector2(64,70)]:
+		tree(p.x,p.y,rng.randf_range(5,10))
+	tree(-29,-3,8)
+	tree(4,-11,7)
+	tree(31,13,8)
+	tree(26,15,7)
 	tree(-9,14,10)
 	tree(5,11,8)
 	tree(25,6,12)
