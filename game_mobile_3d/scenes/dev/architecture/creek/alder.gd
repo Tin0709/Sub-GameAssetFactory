@@ -14,6 +14,7 @@ func build()->void:
 	yard()
 	interior()
 	frontage()
+	stamp=false
 	age()
 	finish()
 	condition(false)
@@ -301,7 +302,7 @@ func frontage()->void:
 		for y in [.44,3.66]:box(x,y,-10.16,.278,.14,.209,DARK,METAL)
 	# Local closedown vignette behind checkout 3.
 	layer="story"
-	at(5.06,.021,8.68,-27.)
+	at(7.64,.021,8.68,-27.)
 	cart(0,0)
 	for j in 3:box(.17*cos(j*3.),.78,.216*sin(j*4.),.253,.34,.184,TINS[j],PACK,.016)
 	at(0,0,0)

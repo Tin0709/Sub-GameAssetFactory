@@ -202,9 +202,12 @@ func freezer():
 func bakery():
 	base(0,.51,.68,6.84,1.04,1.38,OAK,WOOD,.031)
 	box(0,1.08,.68,6.98,B_TOP,1.45,CREAM,STONE,.021)
+	box(0,.644,1.401,3.74,.516,.09,GREEN,METAL,.014)
+	word("FRESH DAILY",0,.643,1.46,.046)
 	for i in 3:
 		box(-2.25+i*2.25,1.75,.72,2.23,.099,1.28,GREEN,METAL,.02)
 		pane(-2.25+i*2.25,1.42,1.33,2.18,.59)
+	for x in [-2.25,0.,2.25]:box(x,1.641,1.385,.46,.051,.089,IRON,METAL,.012)
 	for i in 4:box(-3.38+2.25*i,1.42,1.34,.078,.72,.085,SILVER,METAL)
 	box(0,2.7,-.66,6.9,1.01,.21,RED,WOOD,.018)
 	word("BAKERY",0,2.7,-.54,.098)
@@ -256,6 +259,18 @@ func rooms()->void:
 		for h in [.23,1.17,2.14]:
 			box(0,h,0,3.91,.11,1.23,RED,METAL,.017)
 			for j in 4:carton(-1.38+j*.91,h+.062,.04,.84,.65,.79)
+	at(0,0,0)
+	# Date stamp, scale, kraft bags and bins on the receiving bench.
+	base(-14.19,.48,-4.96,4.34,.94,.885,"78654e",WOOD,.022)
+	box(-14.19,.99,-4.96,4.46,.118,.959,SILVER,METAL,.026)
+	box(-13.49,1.21,-4.96,.89,.32,.75,CREAM,METAL,.036)
+	box(-13.49,1.385,-4.96,.84,.066,.71,IRON,METAL,.011)
+	box(-13.49,1.22,-5.345,.51,.15,.028,DARK)
+	for i in 6:box(-15.+sin(i)*.036,1.102+.078*i,-4.94,.68,.075,.52,SAND if i%2 else PAINT,CLOTH,.01)
+	for i in 3:box(-14.64+i*.58,.526,-5.415,.48,.39,.08,"937652",WOOD,.018)
+	at(-13.71,2.12,-4.52,180)
+	box(0,0,0,3.55,.82,.104,GREEN,METAL,.017)
+	word("PACKING",0,0,.072,.058)
 	at(0,0,0)
 	pallet(-12.83,0.,-6.67)
 	hit(-12.83,.52,-6.67,1.46,1.05,1.29)
