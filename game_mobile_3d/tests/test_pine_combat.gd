@@ -49,7 +49,10 @@ func run()->void:
 	await ticks(12)
 	Input.action_release("move_right")
 	await ticks(55)
-	check(mobs.living()==8,"First encounter")
+	check(mobs.living()==0 and app.pending==0 and app.wave==0,"Movement must not start a wave")
+	app.wave_button.pressed.emit()
+	await ticks(65)
+	check(mobs.living()==8 and app.wave==1,"First encounter from HUD button")
 	var baby:=0
 	var mossy:=0
 	for z in mobs.get_children():
@@ -87,6 +90,7 @@ func run()->void:
 		mouse(MOUSE_BUTTON_LEFT,false)
 		check(gun.ammo<ammo,"Shoot gun %d"%i)
 		await ticks(12)
+		check(mobs.living()==0 and app.pending==0,"No automatic wave from gun %d"%i)
 	key(KEY_R,true)
 	await ticks(8)
 	actor._reset_map_actor_at(Vector3(0,.12,62.5))
@@ -119,7 +123,7 @@ func run()->void:
 			check(app._crossbow.ammo<25,"Fire crossbow")
 		else:
 			check(actor.combo.serial>serial,"Strike slot %d"%slot)
-		check(mobs.living()>0,"Encounter from slot %d"%slot)
+		check(mobs.living()==0 and app.pending==0,"No automatic wave from slot %d"%slot)
 		key(KEY_R,true)
 		await ticks(6)
 	key(KEY_6)
@@ -149,11 +153,9 @@ func run()->void:
 	check(actor.position.y>start,"Air strike on ridge")
 	await ticks(65)
 	check(actor.has_ground_support(),"Land on ridge")
-	# Keep zombies off this straight stretch to measure identical running jumps.
 	app._set_combat_audio(false)
 	for slot in app.armory.items:
 		key(KEY_R,true)
-		app.wave=1
 		await ticks(6)
 		app._choose_weapon(slot)
 		await ticks(4)
@@ -176,6 +178,7 @@ func run()->void:
 		# MechanicLab accelerates from 7 m/s on the ground to 8 m/s in flight.
 		check(absf(actor.position.distance_to(origin)-5.2)<.03,"Keep MechanicLab air pace %d"%slot)
 		if firing:check(actor.rifle.shots>0,"Shoot while jumping")
+		check(mobs.living()==0 and app.pending==0,"Quiet running jump %d"%slot)
 	key(KEY_R,true)
 	await ticks(12)
 	app.queue_free()

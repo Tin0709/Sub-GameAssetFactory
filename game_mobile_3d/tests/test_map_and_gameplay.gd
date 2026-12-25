@@ -178,7 +178,6 @@ func run():
 		for batch in tile.get_children():
 			check(batch.is_visible_in_tree(),"Restore all streamed batches")
 	# Push directly against the southern rim with a running jump.
-	app.wave=1 # Keep this terrain check clear of the automatic opening wave.
 	app._set_combat_audio(false)
 	app.yaw=-atan2(12.,16.)
 	var rim_spawn:=Vector3(0.,land.RIM_HEIGHT+.003,64.7)

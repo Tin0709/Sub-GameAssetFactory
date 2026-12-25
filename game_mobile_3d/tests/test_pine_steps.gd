@@ -82,7 +82,6 @@ func run() -> void:
 	var lab = load("res://scenes/dev/map_and_gameplay/MapAndGameplay.tscn").instantiate()
 	root.add_child(lab)
 	current_scene = lab
-	lab.wave = 1
 	lab._set_combat_audio(false)
 	player = lab.player
 	var collision := CollisionShape3D.new()

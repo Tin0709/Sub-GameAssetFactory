@@ -19,7 +19,6 @@ func run() -> void:
 		root.add_child(lab)
 		current_scene = lab
 		var forest: bool = lab.has_method("_choose_weapon")
-		if forest: lab.wave = 1
 		await ticks(16)
 		lab._set_combat_audio(false)
 		var actor = lab.player

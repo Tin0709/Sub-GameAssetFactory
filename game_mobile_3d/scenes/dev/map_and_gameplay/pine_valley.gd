@@ -308,10 +308,8 @@ func _encounter(dt:float)->void:
 	var alive:int=$Zombies.living()
 	wave_button.disabled=pending>0 or alive>=MAX_ALIVE or player_health<=0
 	wave_button.text="Z   +8   ·   %d zombie" % alive if alive<=MAX_ALIVE-WAVE_SIZE else "Z   +%d   ·   %d zombie" % [MAX_ALIVE-alive,alive]
-	if player_health<=0:return
-	if wave==0 and (player.current_speed>.5 or player._left or player._e or player.combo.active() or player.bow_busy() or (player.rifle!=null and player.rifle.shots>0)):
-		_start_wave()
-	if pending==0:return
+	# Only Z or the HUD button queues a wave. Traversal and target practice stay quiet.
+	if player_health<=0 or pending==0:return
 	spawn_delay-=dt
 	if spawn_delay>0.:return
 	var baby:=pending==4
