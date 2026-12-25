@@ -583,7 +583,12 @@ class DesktopTests(unittest.TestCase):
             self.assertEqual(bool(section.content.winfo_manager()), expanded)
             self.assertTrue(self.app.architecture_button.winfo_manager())
             self.assertTrue(self.app.godot_copy_buttons['architecture'].winfo_manager())
-            self.assertEqual(len(section.content.winfo_children()), 7)
+            self.assertEqual(section.title, '10 lab khác')
+            self.assertEqual(len(section.content.winfo_children()), 10)
+            for key in ('evergreen-lab', 'building-lab', 'the-creek'):
+                launch = getattr(self.app, key.replace('-', '_') + '_button')
+                self.assertIs(launch.master.master, section.content)
+                self.assertIs(self.app.godot_copy_buttons[key].master, launch.master)
 
     def test_first_morning_shortcut_reuses_the_running_scene(self):
         godot = self.base / 'Godot.exe'

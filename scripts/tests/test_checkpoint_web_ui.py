@@ -65,17 +65,25 @@ class LocalUITests(unittest.TestCase):
                     self.assertEqual(self.request('POST', '/action', headers, payload)[0], 202)
                     self.assertEqual(self.ui.actions.get_nowait(), payload)
 
-    def test_architecture_is_outside_the_collapsed_lab_list(self):
+    def test_godot_and_architecture_shortcuts_outside_collapsed_labs(self):
         status, html = self.request('GET', '/')
         self.assertEqual(status, 200)
+        godot = html.decode().split('<article class="launch-card godot">', 1)[1].split('</article>', 1)[0]
+        self.assertEqual(godot.count('data-action='), 4)
+        for key in ('mechanic-lab', 'godot'):
+            self.assertIn(f'data-action="{key}"', godot)
+            self.assertIn(f'data-action="copy-{key}"', godot)
         panel = html.decode().split('aria-labelledby="architecture-title">', 1)[1].split('</section>', 1)[0]
         featured, other = panel.split('<details class="other-labs">')
         self.assertIn('data-action="architecture"', featured)
         self.assertIn('data-action="copy-architecture"', featured)
         self.assertEqual(featured.count('data-action='), 2)
         folded = other.split('</details>')[0]
-        for key in ('art-direction-lab', 'art-direction-v2', 'art-direction-v3', 'wilderness',
-                    'eastgate', 'greyford-v2', 'greyford-lab'):
+        labs = ('evergreen-lab', 'building-lab', 'the-creek', 'art-direction-lab', 'art-direction-v2',
+                'art-direction-v3', 'wilderness', 'eastgate', 'greyford-v2', 'greyford-lab')
+        self.assertIn(f'{len(labs)} lab khác</summary>', folded)
+        self.assertEqual(folded.count('class="shortcut-item"'), len(labs))
+        for key in labs:
             for action in (key, 'copy-' + key):
                 self.assertIn(f'data-action="{action}"', folded)
                 self.assertEqual(html.count(f'data-action="{action}"'.encode()), 1)
