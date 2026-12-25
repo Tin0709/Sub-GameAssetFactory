@@ -29,6 +29,9 @@ func validated_stone_shelf_corners()->Texture2D:return null
 func _load_graphics_profile()->void:
 	var defaults:=preload("res://scripts/world_map.gd").new()
 	var source:=preload("res://scenes/WorldMap.tscn").instantiate()
+	$WorldEnvironment.environment=source.get_node("WorldEnvironment").environment.duplicate()
+	for key:String in WorldLook.PRESET.sun_settings:
+		$Sun.set(key,source.get_node("Sun").get(key))
 	# Keep empty defaults for baked grids, SHA-locked terrain and authored positions.
 	for prop in defaults.get_property_list():
 		if prop.usage & PROPERTY_USAGE_SCRIPT_VARIABLE and prop.usage & PROPERTY_USAGE_STORAGE:
@@ -75,6 +78,8 @@ func _setup_world_look()->void:
 	terrain_light=preload("res://scripts/world_map_terrain_transport.gd").new()
 	add_child(terrain_light)
 	terrain_light.level=self
+	canopy_player_cue=preload("res://scripts/world_map_canopy_player_cue.gd").new()
+	add_child(canopy_player_cue)
 	map_ready=true
 	showcase.setup(self)
 	_update_time_label()
@@ -87,4 +92,8 @@ func set_grove_visible(value:bool,_point:Vector3)->bool:
 	return true
 
 func sync_canopy_player_cue()->void:
-	if canopy_player_cue:canopy_player_cue.sync(self,showcase._lighting_scale(&"canopy_player_cue"))
+	if canopy_player_cue:
+		canopy_player_cue.sync(self,showcase._lighting_scale(&"canopy_player_cue"),
+			showcase.canopy_cue_day_tone_weight(),showcase.canopy_cue_clarity_weight(),
+			showcase.canopy_cue_opacity_scale(camera.size),showcase.canopy_cue_shape_weight(),
+			showcase.canopy_cue_shape_weight(true))
