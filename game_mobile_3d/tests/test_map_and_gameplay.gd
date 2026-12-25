@@ -32,11 +32,16 @@ func run():
 	var total:=0
 	var transitions:=0
 	var low:=100.
-	for z in range(-108,108):
-		for x in range(-121,121):
+	var off_grid:=0
+	var terraces:Dictionary={}
+	for z in range(-land.HALF,land.HALF):
+		for x in range(-land.HALF,land.HALF):
 			var p:=Vector2(x+.5,z+.5)*b
 			var d:float=land.outside(p)
 			var h:float=land.height(x,z)
+			var half_steps:=roundi(h/(b*.5))
+			if not is_equal_approx(h,half_steps*b*.5):off_grid+=1
+			if d>0. and d<land.CLIFF:terraces[half_steps]=true
 			if d==0:
 				check(is_zero_approx(h),"Uneven floor")
 				total+=1
@@ -45,6 +50,9 @@ func run():
 					if land.outside(p+n*b)>=land.CLIFF:
 						low=minf(low,land.height(x+n.x,z+n.y)-h)
 						transitions+=1
+	print("Terrain columns ",land.N*land.N," off grid ",off_grid," terraces ",terraces.keys())
+	check(off_grid==0,"Every terrain column must use half or whole blocks")
+	check(terraces.size()==3 and terraces.has_all([1,2,3]),"Missing half-block terraces")
 	print("Flat area ",total*b*b," m2, cliff edges ",transitions," min step ",low)
 	check(total*b*b>13500 and total*b*b<14000,"Unexpected basin area")
 	check(low>2.43 and transitions>450,"Ridge too low for the MechanicLab jump")
@@ -159,7 +167,8 @@ func run():
 			check(batch.is_visible_in_tree(),"Restore all streamed batches")
 	# Push directly against the southern rim with a running jump.
 	app.yaw=-atan2(12.,16.)
-	app.player._reset_map_actor_at(Vector3(0.,1.18,64.7),0.)
+	var rim_spawn:=Vector3(0.,land.RIM_HEIGHT+.003,64.7)
+	app.player._reset_map_actor_at(rim_spawn,0.)
 	for i in 5:await physics_frame
 	Input.action_press("move_backward")
 	Input.action_press("jump")
@@ -171,16 +180,16 @@ func run():
 	Input.action_release("move_backward")
 	print("Ridge stop ",app.player.position)
 	check(cover.live.size()==25 and not cover.live.has(Vector2i.ZERO),"Remote tiles must unload")
-	check(app.player.position.z>64.9 and app.player.position.y<1.3,"Did not reach foot of cliff")
-	app.player._reset_map_actor_at(Vector3(0.,1.18,64.7),0.)
+	check(app.player.position.z>64.9 and absf(app.player.position.y-land.RIM_HEIGHT)<.01,"Did not reach foot of cliff")
+	app.player._reset_map_actor_at(rim_spawn,0.)
 	for i in 6:await physics_frame
 	Input.action_press("move_forward")
 	var false_falls:=0
-	for i in 23:
+	for i in 50:
 		await physics_frame
 		if app.player.active_clip in ["JumpAirborne","JumpLanding"]:false_falls+=1
 	Input.action_release("move_forward")
-	check(false_falls==0 and app.player.position.y<.55,"Run down three small steps without a fall")
+	check(false_falls==0 and app.player.position.y<.01,"Run down three half blocks without a fall")
 	# Let Godot release active combat and landing voices before ending the tree.
 	app._set_combat_audio(false)
 	app.queue_free()

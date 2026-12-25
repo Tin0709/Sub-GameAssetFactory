@@ -135,7 +135,7 @@ func run()->void:
 	check(app._equipped_weapon==app.Weapon.SABRE,"Swap back")
 	key(KEY_R,true)
 	await ticks(5)
-	actor._reset_map_actor_at(Vector3(0.,1.18,64.7),0.)
+	actor._reset_map_actor_at(Vector3(0.,app.land.RIM_HEIGHT+.003,64.7),0.)
 	await ticks(10)
 	var contact:Dictionary=app._floor_contact_at(actor.position,true)
 	check(contact.has("receiver") and contact.receiver.has_node("Mesh") and actor.position.y>.3,"Ridge impact receiver")
