@@ -12,6 +12,8 @@ const QUICK_WEAPONS := {
 	KEY_6:Weapon.SABRE, KEY_7:Weapon.SWORD, KEY_8:Weapon.CURVED_GREATSWORD,
 	KEY_9:Weapon.BOW, KEY_0:Weapon.CROSS_POLLINATOR
 }
+var town := preload("pine_hollow.gd").new()
+var town_button:=Button.new()
 var land := preload("basin.gd").new()
 var forest := preload("pines.gd").new()
 var cover := preload("grass.gd").new()
@@ -86,11 +88,12 @@ func _ready() -> void:
 	plan.process_mode = Node.PROCESS_MODE_DISABLED
 	$Ground/Mesh.hide()
 	var floor_box := BoxShape3D.new()
-	var extent:float = land.HALF * land.B * 2.
+	var extent:float = land.WIDTH * land.B
 	var impact_floor := BoxMesh.new()
-	impact_floor.size = Vector3(extent, 1., extent)
+	impact_floor.size = Vector3(extent, 1., land.N*land.B)
+	$Ground.position.x=(land.EAST-land.HALF)*land.B*.5
 	$Ground/Mesh.mesh = impact_floor
-	floor_box.size = Vector3(extent, 1., extent)
+	floor_box.size = impact_floor.size
 	$Ground/Collision.shape = floor_box
 	var root:=preload("res://scenes/dev/wilderness/windmill.gd").private_source().root
 	add_child(land)
@@ -101,7 +104,11 @@ func _ready() -> void:
 	$Zombies.trunks = forest.planted
 	tuning_preset_directory="user://pine_valley_presets"
 	super._ready()
-	get_window().title = "Map and Gameplay   /   01   Rừng thông"
+	town.assemble(self)
+	if town.ready:
+		var walls:Array[Node]=[town.world.get_node("Solids")]
+		$Zombies.set_lab_spawn_obstacles(town.bounds,walls)
+	get_window().title = "Map and Gameplay   /   Rừng thông  ·  Pine Hollow"
 	$HUD/Title.text="Rừng thông"
 	$HUD/Title.tooltip_text="Map and Gameplay"
 	$HUD/Settings.toggled.connect(func(_open:bool):_sync_hud())
@@ -184,6 +191,7 @@ func _sync_hud()->void:
 	var drawer:bool=$HUD.visible and $HUD/Settings.button_pressed
 	clock.visible=show_ui and clock_enabled and loaded and not drawer
 	toolbar.visible=$HUD.visible and not drawer
+	town_button.visible=toolbar.visible and town.ready
 	notice.visible=toolbar.visible
 	weapon_name.visible=toolbar.visible and not $CombatHUD/CrossbowAmmo.visible
 	$CombatHUD.visible=(hud_visible or player_health<=0) and not plan.visible and not overview and not armory.visible
@@ -218,6 +226,12 @@ func _hud()->void:
 	label.add_theme_font_size_override("font_size",15)
 	label.mouse_filter=Control.MOUSE_FILTER_IGNORE
 	$MapHUD.add_child(toolbar)
+	town_button.text="P   Pine Hollow"
+	town_button.tooltip_text="Đến trạm xăng · Shift + R về rừng"
+	town_button.focus_mode=Control.FOCUS_NONE
+	town_button.add_theme_stylebox_override("normal",card)
+	town_button.pressed.connect(_visit_town)
+	$MapHUD.add_child(town_button)
 	toolbar.add_theme_constant_override("separation",5)
 	armory_button.text="F   Vũ khí"
 	armory_button.pressed.connect(_toggle_armory)
@@ -296,6 +310,8 @@ func _fit_hud()->void:
 	panel.scale=Vector2.ONE*s
 	toolbar.scale=Vector2.ONE*s
 	toolbar.position=Vector2(18,size.y-64*s)
+	town_button.position=Vector2(18,79*s)
+	town_button.scale=toolbar.scale
 	notice.position=toolbar.position-Vector2(0,69*s)
 	notice.scale=toolbar.scale
 	$CombatHUD/CrossbowAmmo.position=toolbar.position-Vector2(0,34*s)
@@ -303,7 +319,7 @@ func _fit_hud()->void:
 	weapon_name.position=$CombatHUD/CrossbowAmmo.position+Vector2(0,4*s)
 	weapon_name.scale=toolbar.scale
 	$CombatHUD/LiveFPS.position=Vector2(size.x-110,76*s)
-	if overview:camera.size=maxf(188.,230./size.aspect())
+	if overview:camera.size=maxf(197.,405./size.aspect())
 
 func _toggle_armory()->void:
 	if armory.visible:
@@ -397,6 +413,12 @@ func _encounter(dt:float)->void:
 	pending-=1
 	spawn_delay=.12
 
+func _visit_town()->void:
+	if not town.ready or plan.visible or armory.visible or not loaded or player_health<=0:return
+	player.release_inputs()
+	player._reset_map_actor_at(town.Plan.ARRIVAL,0.)
+	_reset_view()
+
 func _restart()->void:
 	for mob in $Zombies.get_children():
 		mob.queue_free()
@@ -415,7 +437,7 @@ func _reset_view()->void:
 	zoom=DEFAULT_SIZE
 	yaw=0.
 	cutaway=0.
-	cover.refresh(Vector3.ZERO,true)
+	cover.refresh(player.position,true)
 	_view(false)
 
 func _view(wide:bool)->void:
@@ -424,8 +446,9 @@ func _view(wide:bool)->void:
 	_sync_camera_light()
 	cover.visible=forest.visible and not wide
 	if wide:
-		camera.position=Vector3(0,240,108)
-		camera.look_at(Vector3(0,4,0))
+		camera.position=town.Plan.CENTER+Vector3(0,240,108)
+		camera.look_at(town.Plan.CENTER+Vector3(0,4,0))
+		town.reveal(Vector3.ZERO,Vector3.ZERO,true)
 		_fit_hud()
 		forest.canopy.set_shader_parameter("view_ray",Vector3.ZERO)
 		_ridge_cutaway(0.)
@@ -459,6 +482,7 @@ func _frame_player(p:Vector3,delta:float)->void:
 	super._frame_player(p,delta)
 	var ground:=camera.position-CAMERA_OFFSET
 	camera.position=ground+arm
+	town.reveal(p,arm,false)
 	# When looking through the ridge, lower the non-walkable tier and its
 	# planting together. Leave all collision and the walkable steps intact.
 	var axis:=Vector2(arm.x,arm.z).normalized()
@@ -504,6 +528,7 @@ func _map_shortcut(e:InputEventKey)->void:
 		get_viewport().set_input_as_handled()
 		return
 	match code:
+		KEY_P:_visit_town()
 		KEY_F:_toggle_armory()
 		KEY_X:
 			if not plan.visible and not overview:_choose_weapon(last_weapon)
