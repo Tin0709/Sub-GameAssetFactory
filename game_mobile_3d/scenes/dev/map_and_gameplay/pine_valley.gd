@@ -303,18 +303,21 @@ func _hud()->void:
 	_fit_hud()
 
 func _toggle_vegetation()->void:
-	_set_vegetation(not forest.visible)
+	_set_vegetation(not $HUD/MD2GrassToggle.button_pressed)
 
 func _set_vegetation(enabled:bool)->void:
 	$HUD/MD2GrassToggle.set_pressed_no_signal(enabled)
+	_set_trees(enabled and (not live_graphics or showcase.tree_enabled))
+	cover.visible=enabled and not overview
+	grass_button.text="G   Ẩn cây cỏ" if enabled else "G   Hiện cây cỏ"
+
+func _set_trees(enabled:bool)->void:
 	forest.visible=enabled
 	$Zombies.trunks=forest.planted if enabled else ([] as Array[Vector2])
 	# The forest owns the static trunk colliders. Remove them from physics
 	# while hidden so movement and shots cannot hit invisible trees.
 	forest.process_mode=Node.PROCESS_MODE_INHERIT if enabled else Node.PROCESS_MODE_DISABLED
 	land.surface.set_shader_parameter("trees_visible",enabled)
-	cover.visible=enabled and not overview
-	grass_button.text="G   Ẩn cây cỏ" if enabled else "G   Hiện cây cỏ"
 
 func _fit_hud()->void:
 	var size:=get_viewport().get_visible_rect().size
@@ -460,7 +463,7 @@ func _view(wide:bool)->void:
 	overview=wide
 	_pause_review()
 	_sync_camera_light()
-	cover.visible=forest.visible and not wide
+	cover.visible=$HUD/MD2GrassToggle.button_pressed and not wide
 	if wide:
 		camera.position=town.Plan.CENTER+Vector3(0,240,108)
 		camera.look_at(town.Plan.CENTER+Vector3(0,4,0))

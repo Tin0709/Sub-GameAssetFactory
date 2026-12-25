@@ -11,6 +11,8 @@ uniform float direct_gain=1.;
 uniform float moss=1.;
 uniform float vines=1.;
 uniform float legacy_sky=0.;
+uniform bool ridge_enabled=true;
+uniform bool exterior_enabled=true;
 uniform sampler2D data_map : filter_linear, repeat_disable;
 uniform sampler2D tree_cover : filter_linear, repeat_disable;
 uniform bool trees_visible = true;
@@ -49,6 +51,8 @@ void fragment(){
 	vec3 earth=mix(vec3(.22,.112,.04),vec3(.35,.184,.07),cell.g)*fine;
 	vec3 grass=texture(turf,p.xz).rgb*mix(vec3(.57,.86,.83),vec3(1.20,1.04,.87),cell.b)*(.72+.55*cell.a);
 	float height=p.y*grid.w;
+	if(!ridge_enabled && height>3.0 && p.z<0.)discard;
+	if(!exterior_enabled && height>3.0 && p.z>=0.)discard;
 	float fold=(cell.r*255.-80.)*.25-p.y;
 	if(!atlas_enabled) grass=vec3(.19,.38,.072)*fine;
 	float contact=corner_response ? 1.-.37*smoothstep(.0,.18,fold) : 1.;

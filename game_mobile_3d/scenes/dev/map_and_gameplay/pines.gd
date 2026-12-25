@@ -46,7 +46,7 @@ func populate(land:Basin, root:String) -> bool:
 		if _room(land,p):_place(land,trunks,rng,p,rng.randf_range(.53,.76))
 	var cover:=Image.create_from_data(Valley.SIDE,Valley.SIDE,false,Image.FORMAT_R8,shade_map)
 	land.surface.set_shader_parameter("tree_cover",ImageTexture.create_from_image(cover))
-	shade_map.clear()
+	# Retain the R8 footprint for the per-metre canopy field during setup.
 	for key:Vector3i in sites:
 		var mm := MultiMesh.new()
 		mm.transform_format=MultiMesh.TRANSFORM_3D

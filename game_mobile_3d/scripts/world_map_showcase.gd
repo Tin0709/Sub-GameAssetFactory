@@ -6135,6 +6135,9 @@ func _build_lighting_presets(box: VBoxContainer, include_scene_presets: bool) ->
 			message.text = "Could not load mix: " + error_string(error)
 		message.show())
 
+func _has_fixed_fixture() -> bool:
+	return not _flat_lab and forest_replay.available(level)
+
 func _build_lighting_mix(box: VBoxContainer) -> void:
 	_build_lighting_presets(box, true)
 	for effect: StringName in LIGHTING_MIX_CONTROLS:
@@ -6142,7 +6145,7 @@ func _build_lighting_mix(box: VBoxContainer) -> void:
 				or not level.biome_path_lamp_xz.is_finite() or not is_finite(level.biome_path_lamp_probe_y)):
 			continue
 		if effect == &"fixed_fixture_body" and (_biome_profile == null or not _biome_profile.keep_unlit_fixtures \
-				or _flat_lab or not forest_replay.available(level)):
+				or not _has_fixed_fixture()):
 			continue
 		if effect == &"lamp_highlights" and (_biome_profile == null or _biome_profile.lamp_highlight_compression <= 0. \
 				or _flat_lab or RenderingServer.get_current_rendering_method() != &"mobile"):

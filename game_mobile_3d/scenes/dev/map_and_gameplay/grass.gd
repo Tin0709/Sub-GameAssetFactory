@@ -16,6 +16,8 @@ var forest_cover_species:=[0,1,2]
 var wind_enabled:=true
 var interactions_enabled:=true
 var gusts:=Wind.new()
+var fern_index:=-1
+var forest_fern_enabled:=true
 var belt := FastNoiseLite.new()
 var drift := FastNoiseLite.new()
 
@@ -37,6 +39,10 @@ func grow(actor:CharacterBody3D)->bool:
 	for asset in BLOOMS:
 		if not flowers.has(asset):return false
 		species.append(flowers[asset])
+	var fern:=Cover.load_forest_fern(bundle)
+	if not fern.is_empty():
+		fern_index=species.size()
+		species.append(fern)
 	for asset in species:
 		var mesh:Mesh=bundle.meshes[asset]
 		_meshes.append(mesh)
@@ -106,6 +112,8 @@ func seed_cell(cell:Vector2i)->void:
 			p.z+=_random.randf_range(-.085,.085)
 			p.y-=.012
 			_layout._add_patch(_batches[kind],_bounds[kind],p,angle,Vector2(width*maxf(_bounds[kind].size.x,_bounds[kind].size.z),height*_bounds[kind].size.y),phase,0.)
+			if fern_index>=0 and detail<-.12 and wave<-.07 and posmod(hash(Vector2i(bx,bz)),10)==0:
+				_layout._add_patch(_batches[fern_index],_bounds[fern_index],p,angle,Vector2(1.1,.93),phase,0.)
 			if land.field[k+1]>44 or p.y>0.:continue
 			# Drifts span tile borders and mix at the edge of a colony.
 			var glade:=1.-smoothstep(1.8,5.6,Vector2(p.x-3.,p.z+4.7).length())
@@ -153,6 +161,7 @@ func _configure_batches(node:Node)->void:
 	for plant in node.get_children():
 		var kind:int=plant.get_meta("kind")
 		plant.visible=forest_cover_enabled if kind<3 else (dense_grass_review or kind>=FIRST_FLOWER)
+		if kind==fern_index:plant.visible=forest_fern_enabled
 
 func set_dense_review(value:bool)->void:
 	dense_grass_review=value
@@ -162,7 +171,11 @@ func set_forest_cover(value:bool)->void:
 	forest_cover_enabled=value
 	for node in live.values():_configure_batches(node)
 
-func has_forest_ferns()->bool:return false
+func has_forest_ferns()->bool:return fern_index>=0
+
+func set_forest_fern(value:bool)->void:
+	forest_fern_enabled=value
+	for node in live.values():_configure_batches(node)
 
 func reset()->void:
 	if _field:_field.reset()
@@ -178,4 +191,5 @@ func _process(delta:float)->void:
 		for mat in _plants:
 			if not wind_enabled:mat.set_shader_parameter("wind_time",0.)
 			if not interactions_enabled:mat.set_shader_parameter("interaction_center",Vector2(10000.,10000.))
+			else:mat.set_shader_parameter("interaction_center",_origin)
 	if _lighting.world!=self:_lighting.sync()
