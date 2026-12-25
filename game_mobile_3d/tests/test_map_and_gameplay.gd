@@ -156,5 +156,9 @@ func run():
 	print("Ridge stop ",app.player.position)
 	check(cover.live.size()==25 and not cover.live.has(Vector2i.ZERO),"Remote tiles must unload")
 	check(app.player.position.z>64.9 and app.player.position.y<1.3,"Did not reach foot of cliff")
+	# Let Godot release active combat and landing voices before ending the tree.
+	app._set_combat_audio(false)
+	app.queue_free()
+	for i in 8:await physics_frame
 	print("Checks failed ",failures)
 	quit(1 if failures else 0)
