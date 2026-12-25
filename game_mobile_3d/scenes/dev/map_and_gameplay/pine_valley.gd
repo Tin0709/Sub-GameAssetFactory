@@ -56,6 +56,12 @@ func _ready() -> void:
 	$Zombies.basin = land
 	$Zombies.trunks = forest.planted
 	super._ready()
+	# Only the five field guns are reachable here. Avoid background imports
+	# of the arena's crossbow and gauntlet models while running through trees.
+	_pending_crossbow_clips.clear()
+	_pending_crossbow_mesh_loads.clear()
+	_pending_crossbow_action.clear()
+	_pending_gauntlet_clips.clear()
 	get_window().title = "Map and Gameplay   /   01   Rừng thông"
 	$HUD.hide()
 	$CombatHUD/ViewMode.hide()
@@ -82,6 +88,8 @@ func _ready() -> void:
 		player._apply_jump_settings(true)
 	$HUD/CombatAudioToggle.set_pressed_no_signal(true)
 	_set_combat_audio(true)
+	# Silence the settings menu's test hit before the first draw.
+	_combat_audio.reset()
 	env = $WorldEnvironment.environment
 	showcase.set_lab_sky_profile(cover.Forest)
 	if not daylight.load_local():
@@ -211,10 +219,11 @@ func _try_equip()->void:
 	notice.text="" if _equipped_weapon==slot else $HUD/SpawnStatus.text
 
 func _start_wave()->void:
-	if player_health<=0 or pending>0 or not loaded or overview or plan.visible:return
+	if player_health<=0 or pending>0 or not loaded or overview or plan.visible or not player.rifle:return
 	pending=mini(WAVE_SIZE,MAX_ALIVE-$Zombies.living())
 	if pending<=0:return
 	wave+=1
+	notice.text=""
 	spawn_delay=0.
 	_combat_audio.queue_mossy()
 
@@ -222,9 +231,9 @@ func _encounter(dt:float)->void:
 	_try_equip()
 	var alive:int=$Zombies.living()
 	wave_button.disabled=pending>0 or alive>=MAX_ALIVE or player_health<=0
-	wave_button.text="Z   + Zombie   ·   %d" % alive
+	wave_button.text="Z   +8   ·   %d zombie" % alive if alive<=MAX_ALIVE-WAVE_SIZE else "Z   +%d   ·   %d zombie" % [MAX_ALIVE-alive,alive]
 	if player_health<=0 or player.rifle==null:return
-	if wave==0 and (player.velocity.length_squared()>.5 or player.rifle.held or player.rifle.shots>0):
+	if wave==0 and (player.current_speed>.5 or player.rifle.held or player.rifle.shots>0):
 		_start_wave()
 	if pending==0:return
 	spawn_delay-=dt
@@ -248,6 +257,7 @@ func _restart()->void:
 	notice.text=""
 	player.release_inputs()
 	reset_player()
+	player._reset_map_actor_at(SPAWN,0.)
 	_reset_view()
 	_sync_hud()
 
@@ -281,6 +291,11 @@ func _pause_review()->void:
 	if paused:player.release_inputs()
 	get_tree().paused=paused
 	_sync_hud()
+
+func _ground_surface_contact(body:CollisionObject3D, point:Vector3, normal:Vector3)->Dictionary:
+	if body != null and body.is_in_group(&"morning_ground"):
+		return {"position":point, "normal":normal, "surface":"grass", "receiver":body}
+	return super._ground_surface_contact(body,point,normal)
 
 func _ridge_cutaway(amount:float)->void:
 	land.surface.set_shader_parameter("cutaway",amount)
@@ -317,6 +332,7 @@ func _frame_player(focus:Vector3,_delta:float)->void:
 func _process(dt:float)->void:
 	if not loaded:return
 	super._process(dt)
+	if player_health<=0 and not $CombatHUD.visible:_sync_hud()
 	_encounter(dt)
 	idle=idle+dt if player.velocity.length_squared()<.01 and pending==0 and $Zombies.living()==0 and (not player.rifle or not player.rifle.held) else 0.
 	var limit:=10 if not get_window().has_focus() else (30 if idle>6. else ACTIVE_FPS)
@@ -325,7 +341,8 @@ func _process(dt:float)->void:
 
 func _map_shortcut(e:InputEventKey)->void:
 	if not loaded:return
-	match e.keycode:
+	var code:=e.physical_keycode if e.physical_keycode!=0 else e.keycode
+	match code:
 		KEY_TAB:
 			plan.visible=not plan.visible
 			plan.process_mode=Node.PROCESS_MODE_INHERIT if plan.visible else Node.PROCESS_MODE_DISABLED
@@ -345,7 +362,7 @@ func _map_shortcut(e:InputEventKey)->void:
 			_restart()
 		_:
 			if plan.visible:return
-			match e.keycode:
+			match code:
 				KEY_H,KEY_F1:
 					hud_visible=not hud_visible
 					_sync_hud()
@@ -353,9 +370,9 @@ func _map_shortcut(e:InputEventKey)->void:
 					clock_enabled=not clock_enabled
 					_sync_hud()
 				KEY_LEFT,KEY_RIGHT:
-					clock.nudge((60 if e.shift_pressed else 1)*(1 if e.keycode==KEY_RIGHT else -1))
+					clock.nudge((60 if e.shift_pressed else 1)*(1 if code==KEY_RIGHT else -1))
 				KEY_1,KEY_2,KEY_3,KEY_4,KEY_5:
-					if not overview:_choose_gun(Weapon.FLINT+e.keycode-KEY_1)
+					if not overview:_choose_gun(Weapon.FLINT+code-KEY_1)
 				KEY_Z:_start_wave()
 				_:return
 	get_viewport().set_input_as_handled()
