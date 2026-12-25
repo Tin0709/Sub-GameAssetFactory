@@ -101,7 +101,7 @@ func _ready() -> void:
 			"ResumeGait":.090, "Settle":.085
 		}
 	# A descending quarter-block is a step, not a fresh fall and landing.
-	player.floor_snap_length = land.B*.25 + .018
+	player.downhill_step_height = land.B*.25 + .018
 	$HUD/CombatAudioToggle.set_pressed_no_signal(true)
 	_set_combat_audio(true)
 	# Silence the settings menu's test hit before the first draw.

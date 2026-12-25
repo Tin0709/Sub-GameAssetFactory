@@ -23,8 +23,6 @@ signal tool_recovery_landing_cue(serial: int, sample_time: float)
 # Native capsule peaks at 2.428 m, 0.70 m above the measured ballistic arc.
 const TAKEOFF_LIFT := 0.70
 const TAKEOFF_WINDOW := 0.12
-var takeoff_lift := TAKEOFF_LIFT
-var jump_blends: Dictionary = {}
 const BOW_MIN_DRAW_SECONDS := 0.10
 const BOW_DRAW_BLEND_SECONDS := 0.12
 const BOW_RECOVERY_TAP_SECONDS := 0.16
@@ -78,6 +76,9 @@ var _step_attack_held := false
 var crossbow_equipped := false
 var rifle: Rifle
 var crossbow_can_fire: Callable
+var takeoff_lift := TAKEOFF_LIFT
+var jump_blends: Dictionary = {}
+var downhill_step_height := 0.0
 var crossbow_release_pose_time := 0.0
 var gauntlets_equipped := false
 var basic_gauntlets_equipped := false
@@ -596,7 +597,17 @@ func _move_actor(delta: float, intent: Vector2, allow_step: bool) -> bool:
 		_clear_crowd_slide()
 	if stepping and not _auto_step.active and is_on_floor():
 		velocity.y = minf(0.0, velocity.y)
-	return stepping and _auto_step.active
+	if stepping and _auto_step.active:
+		return true
+	# A capsule can briefly lose floor contact while rolling off a square
+	# edge. Keep the gait through that short descent without teleporting it.
+	if downhill_step_height > 0.0 and _grounded and not is_on_floor() and velocity.y <= 0.0 \
+			and _jump_stage.is_empty() and allow_step and not free_descent and not on_crowd:
+		var probe := PhysicsRayQueryParameters3D.create(global_position + Vector3.UP * 0.03,
+			global_position - Vector3.UP * downhill_step_height, collision_mask & 1, [get_rid()])
+		var hit := get_world_3d().direct_space_state.intersect_ray(probe)
+		return not hit.is_empty() and hit.normal.y >= cos(floor_max_angle)
+	return false
 
 func _needs_crowd_descent(delta: float, intent: Vector2) -> bool:
 	# Complete an escaping fall so adjacent capsules cannot catch it again.
