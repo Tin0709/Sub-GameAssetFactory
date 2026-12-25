@@ -19,6 +19,8 @@ var _items: Array[Control] = []
 var _pages: Array[int] = []
 var _heights: Array[float] = []
 var _page := 0
+# A level can supply its own world controls while sharing the combat and system tabs.
+var world_rows: Array = PAGES[0]
 
 func _box(color: Color, radius := 8, padding := 10) -> StyleBoxFlat:
 	var style := StyleBoxFlat.new()
@@ -131,7 +133,8 @@ func setup(ready_player: bool) -> void:
 
 func _build_page(page: int) -> void:
 	var y := 148
-	for row: Array in PAGES[page]:
+	var rows: Array = world_rows if page == 0 else PAGES[page]
+	for row: Array in rows:
 		var heading: bool = row[0] == row[0].to_upper()
 		var height := 27 if heading else (74 if row[0] == "RagdollTuning" else 40)
 		var width := 374 if row.size() == 1 else 183
