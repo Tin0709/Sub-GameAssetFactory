@@ -1,6 +1,38 @@
 extends Node3D
 ## Level 01. Isolated traversal study with the same walking camera as MechanicLab.
-const Hero = preload("res://scenes/dev/first_morning/hiker.gd")
+const ACTIVE_FPS := 120
+const ZOOM_STEP := 1.15
+
+# Keep the valley step and jump solver. Greyford's shorter silhouette and
+# shortened stride are specific to its buildings, not the MechanicLab arena.
+class Hero extends "res://scenes/dev/first_morning/hiker.gd":
+	const Motion = preload("res://scripts/mechanic_lab_locomotion.gd")
+	# The map uses the basic locomotion branch without weapon overrides.
+	const bow_equipped := false
+	const crossbow_equipped := false
+	const basic_gauntlets_equipped := false
+
+	func _create_hybrid_motion() -> RefCounted:
+		return Motion.new()
+
+	func _use_composed_gait(key: String) -> bool:
+		return key not in Motion.WALKS and super._use_composed_gait(key)
+
+	func _outgoing_locomotion_sampler(key: String, phase: float) -> Callable:
+		if key in Motion.WALKS:
+			_outgoing_locomotion_state.clear()
+			return Callable()
+		return super._outgoing_locomotion_sampler(key, phase)
+
+	func _ready() -> void:
+		super._ready()
+		if not primary_ready:return
+		visual.scale = Vector3.ONE
+		var capsule := $BodyCollision.shape as CapsuleShape3D
+		capsule.height = 2.0
+		$BodyCollision.position.y = capsule.height * 0.5
+		render_presenter.reset_history()
+
 const JadeSkin = preload("res://scripts/mechanic_lab_player_skin.gd")
 var showcase:=preload("res://scripts/world_map_showcase.gd").new()
 var look:=preload("res://scripts/world_map_look.gd").new()
@@ -41,7 +73,7 @@ var label := Label.new()
 
 func _ready() -> void:
 	get_window().title="Map and Gameplay   /   01   Rừng thông"
-	Engine.max_fps=60
+	Engine.max_fps=ACTIVE_FPS
 	plan.process_mode=Node.PROCESS_MODE_DISABLED
 	_hud()
 	add_child(presentation)
@@ -220,7 +252,7 @@ func _process(dt:float)->void:
 		_reset()
 		return
 	idle=idle+dt if player.velocity.length_squared()<.01 else 0.
-	var limit:=10 if not get_window().has_focus() else (30 if idle>6. else 60)
+	var limit:=10 if not get_window().has_focus() else (30 if idle>6. else ACTIVE_FPS)
 	if Engine.max_fps!=limit:Engine.max_fps=limit
 	if overview or plan.visible:return
 	_follow(p)
@@ -256,7 +288,7 @@ func _unhandled_input(e:InputEvent)->void:
 			KEY_W,KEY_A,KEY_S,KEY_D:
 				if overview:_view(false)
 	elif not overview and e is InputEventMouseButton and e.pressed:
-		if e.button_index==MOUSE_BUTTON_WHEEL_UP:zoom=maxf(6.,zoom/1.14)
-		if e.button_index==MOUSE_BUTTON_WHEEL_DOWN:zoom=minf(39.,zoom*1.14)
+		if e.button_index==MOUSE_BUTTON_WHEEL_UP:zoom=maxf(4.5,zoom/ZOOM_STEP)
+		if e.button_index==MOUSE_BUTTON_WHEEL_DOWN:zoom=minf(30.,zoom*ZOOM_STEP)
 	elif not overview and e is InputEventMouseMotion and e.button_mask&MOUSE_BUTTON_MASK_RIGHT:
 		yaw-=e.relative.x*.005
