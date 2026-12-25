@@ -150,6 +150,7 @@ func run()->void:
 	await ticks(65)
 	check(actor.has_ground_support(),"Land on ridge")
 	# Keep zombies off this straight stretch to measure identical running jumps.
+	app._set_combat_audio(false)
 	for slot in app.armory.items:
 		key(KEY_R,true)
 		app.wave=1
@@ -176,7 +177,6 @@ func run()->void:
 		check(absf(actor.position.distance_to(origin)-5.2)<.03,"Keep MechanicLab air pace %d"%slot)
 		if firing:check(actor.rifle.shots>0,"Shoot while jumping")
 	key(KEY_R,true)
-	app._set_combat_audio(false)
 	await ticks(12)
 	app.queue_free()
 	await ticks(8)
