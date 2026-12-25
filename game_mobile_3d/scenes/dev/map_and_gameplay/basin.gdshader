@@ -168,7 +168,7 @@ void fragment(){
 	rock+=low_sun.x*vec3(.042,.018,.008)*dawn_stone_sky_color;
 	rock.b*=1.-.36*night*night_stone_blue_softness;
 	rock*=1.+wall*vec3(.18,.04,-.12)*stone_wall_sky_balance+top*vec3(-.06,.06,.19)*stone_top_sky_color;
-	EMISSION=ALBEDO*sky*(bounce+highland*rock);
+	EMISSION=ALBEDO*gaf_canopy_diffuse_color(sky*(bounce+highland*rock),sky,gaf_canopy_sky_color);
 	vec3 source=replay.xyz-world;
 	float source_dist=dot(source,source);
 	EMISSION+=replay.w*forest_replay_surface_bounce*vec3(.17,.36,.51)*max(dot(source,face),0.)/(1.+source_dist);

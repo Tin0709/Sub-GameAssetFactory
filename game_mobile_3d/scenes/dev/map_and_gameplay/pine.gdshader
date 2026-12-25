@@ -4,6 +4,9 @@ stencil_mode write, compare_always, 122;
 #include "res://materials/world_map_mist.gdshaderinc"
 uniform bool receive_mist=true;
 #include "res://materials/world_map_clouds.gdshaderinc"
+#include "res://materials/world_map_spruce_sky.gdshaderinc"
+global uniform float gaf_grove_sky_strength;
+varying float tree_sky;
 uniform bool soft_cut=true;
 uniform bool fill_gaps=true;
 uniform float wind_gain=1.;
@@ -36,6 +39,12 @@ void vertex(){
 	lightness=(1.29-(1.-h)*.51*crown_depth)*(.99+.11*gust);
 	VERTEX.x+=sin(TIME*1.47+gust*3.+VERTEX.y*.2)*.083*h*h*wind_gain;
 	world=VERTEX;
+	tree_sky=1.;
+	if(!IN_SHADOW_PASS && gaf_grove_sky_strength>0.){
+		float end_y=gaf_spruce_sky_region.y+gaf_spruce_sky_extent.y-1.;
+		float fade=1.-smoothstep(end_y-2.,end_y,world.y);
+		tree_sky=mix(1.,gaf_spruce_sky(world,INV_VIEW_MATRIX[3].xyz),fade);
+	}
 	// Project the trunk and crown against the sightline, independently of zoom.
 	vec2 axis=view_ray.xz/max(length(view_ray.xz),.001);
 	vec2 rel=base.xz-focus.xz;
@@ -49,14 +58,20 @@ void vertex(){
 void fragment(){
 	float leaf=1.-step(.5,UV.x);
 	vec4 t=texture(atlas,UV,leaf*filter_strength);
-	if(t.a<(fill_gaps?.345:.60)-.18*cue.z*block*leaf)discard;
+	float cutoff=fill_gaps?.3333:.60;
+	if(!IN_SHADOW_PASS)cutoff-=.18*cue.z*block*leaf;
+	if(t.a<cutoff)discard;
 	// Revealing the player must not punch holes in the canopy's shadow.
 	if(!IN_SHADOW_PASS && block>0.){
 		float screen=fract(52.982*fract(dot(floor(FRAGCOORD.xy),vec2(.06711056,.00583715))));
 		float fade=mix(.84+.16*cue.y,.89-.08*cue.z,leaf);
 		if((soft_cut ? screen:.5)<block*mix(1.,fade,cue.x*(1.-cue.w)))discard;
 	}
-	vec3 c=mix(t.rgb*vec3(.98,.87,.77)*bark_gain,t.rgb*vec3(1.57,1.82,.87)*leaf_gain,leaf);
+	vec3 c=mix(t.rgb*vec3(.98,.87,.77)*bark_gain,t.rgb*vec3(1.48,1.66,.97)*leaf_gain,leaf);
+	float up=clamp((mat3(INV_VIEW_MATRIX)*NORMAL).y,0.,1.);
+	AO=mix(1.,tree_sky,gaf_grove_sky_strength*mix(1.,.29412,leaf));
+	AO*=1.-.32*crown_depth*leaf*mix(1.,.45,up);
+	AO_LIGHT_AFFECT=0.;
 	ALBEDO=c*lightness;
 	cloud_transmission=world_cloud_shade(world);
 	leaf_response=leaf;
