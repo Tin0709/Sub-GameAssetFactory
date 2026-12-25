@@ -92,3 +92,24 @@ func build(root_path:String) -> void:
 	for z in range(-HALF,HALF,TILE):
 		for x in range(-HALF,HALF,TILE):
 			_chunk(x-START.x,z-START.y)
+
+# The inherited combat floor handles the entire level plain. Keep only
+# risers and elevated faces in chunk collision so a shot or footstep has
+# a single ground receiver even across chunk seams.
+func _chunk(cx:int, cz:int) -> void:
+	super._chunk(cx,cz)
+	var body := get_child(-1).get_child(0) as StaticBody3D
+	var faces := PackedVector3Array()
+	for i in range(0,indices.size(),3):
+		var a := verts[indices[i]]
+		var b := verts[indices[i+1]]
+		var c := verts[indices[i+2]]
+		if maxf(a.y,maxf(b.y,c.y)) > 0.0:
+			faces.append(a)
+			faces.append(b)
+			faces.append(c)
+	if faces.is_empty():
+		body.free()
+	else:
+		var hull := body.get_child(0).shape as ConcavePolygonShape3D
+		hull.set_faces(faces)
