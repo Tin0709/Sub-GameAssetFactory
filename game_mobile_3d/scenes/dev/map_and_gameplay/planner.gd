@@ -7,8 +7,8 @@ const ORIGIN := Vector2(439, 389)
 const SCALE := 3.54
 # MechanicLab Camera3D at (12, 15, 16), KEEP_HEIGHT 14.5, 16:9.
 const VIEW := Vector2(14.5 * 16 / 9, 14.5 * 25 / 15)
-const FOREST := [Vector2(-40,-26), Vector2(2,-29), Vector2(48,-18),
-	Vector2(35,19), Vector2(-6,30), Vector2(-40,13)]
+const FOREST := [Vector2(-40,-26), Vector2(2,-29), Vector2(47,-16),
+	Vector2(35,19), Vector2(-6,30), Vector2(-39,15)]
 const PAPER := Color("e5eeda")
 const MINT := Color("b8df88")
 const MUTED := Color("a1b9b1")
@@ -146,7 +146,7 @@ func _panel() -> void:
 	board.draw_line(Vector2(898,272),Vector2(1228,272),Color("365055"))
 	_text(898,308,"160 × 120 m",22,GOLD,true)
 	_text(1085,308,"208 × 168 m",22,PAPER,true)
-	_text(898,331,"Sải rộng tối đa",14,MUTED)
+	_text(898,331,"Khung sân phẳng",14,MUTED)
 	_text(1085,331,"Tính cả núi",14,MUTED)
 	_text(898,375,"MẶT CẮT MINH HỌA  ·  TỪ TÂM RA RÌA",14,MINT)
 	_poly([Vector2(900,451),Vector2(1010,451),Vector2(1062,444),Vector2(1112,419),Vector2(1160,411),Vector2(1201,385),Vector2(1225,400),Vector2(1225,459),Vector2(900,459)],Color("48665b"))
@@ -163,14 +163,14 @@ func _panel() -> void:
 
 # Metres on the XZ plane, from the western shelf around the north ridge.
 const FOOT := [
-	Vector2(-80,-11),Vector2(-74,-23),Vector2(-59,-27),Vector2(-51,-43),
-	Vector2(-35,-51),Vector2(-17,-47),Vector2(-8,-49),Vector2(5,-59),
-	Vector2(23,-60),Vector2(34,-51),Vector2(36,-42),Vector2(49,-35),
-	Vector2(64,-36),Vector2(77,-24),Vector2(80,-8),Vector2(70,5),
-	Vector2(68,13),Vector2(73,25),Vector2(65,41),Vector2(47,51),
-	Vector2(31,47),Vector2(20,50),Vector2(5,60),Vector2(-13,58),
-	Vector2(-27,47),Vector2(-38,42),Vector2(-57,45),Vector2(-72,36),
-	Vector2(-74,25),Vector2(-68,12),Vector2(-77,1)]
+	Vector2(-80,-11),Vector2(-74,-23),Vector2(-60,-36),Vector2(-51,-41),
+	Vector2(-35,-53),Vector2(-23,-52),Vector2(-8,-55),Vector2(5,-59),
+	Vector2(23,-60),Vector2(31,-51),Vector2(35,-32),Vector2(48,-32),
+	Vector2(64,-36),Vector2(77,-24),Vector2(80,-8),Vector2(77,5),
+	Vector2(65,16),Vector2(64,30),Vector2(60,40),Vector2(48,48),
+	Vector2(33,52),Vector2(11,53),Vector2(0,60),Vector2(-13,58),
+	Vector2(-29,43),Vector2(-38,41),Vector2(-58,51),Vector2(-72,36),
+	Vector2(-69,21),Vector2(-62,12),Vector2(-77,1)]
 var boundary := PackedVector2Array()
 var contours: Array[PackedVector2Array] = []
 
@@ -217,12 +217,12 @@ func _trails() -> Array[PackedVector2Array]:
 	# Offset loops are movement possibilities. Only these worn paths are marked.
 	var paths: Array[PackedVector2Array] = []
 	for points in [
-		[Vector2(-69,-10),Vector2(-52,-7),Vector2(-31,-10),Vector2(-18,-5),Vector2.ZERO,
-			Vector2(19,3),Vector2(36,0),Vector2(50,4),Vector2(63,-7)],
+		[Vector2(-54,-27),Vector2(-63,-16),Vector2(-60,-10),Vector2(-52,-7),Vector2(-31,-10),Vector2(-18,-5),Vector2.ZERO,
+			Vector2(19,3),Vector2(36,0),Vector2(50,4),Vector2(62,-1),Vector2(68,-12),Vector2(60,-24)],
 		[Vector2(-52,-7),Vector2(-57,12),Vector2(-58,27),Vector2(-49,34),Vector2(-33,31),
-			Vector2(-20,18),Vector2.ZERO,Vector2(16,-13),Vector2(25,-29),Vector2(21,-46)],
-		[Vector2(-18,-5),Vector2(-24,-22),Vector2(-17,-35),Vector2(2,-44),Vector2(21,-46)],
-		[Vector2(19,3),Vector2(15,17),Vector2(24,30),Vector2(43,39),Vector2(58,29),Vector2(50,4)],
+			Vector2(-20,18),Vector2.ZERO,Vector2(16,-13),Vector2(24,-29),Vector2(20,-43),Vector2(10,-46),Vector2(2,-44)],
+		[Vector2(-18,-5),Vector2(-24,-22),Vector2(-17,-35),Vector2(-5,-42),Vector2(2,-44)],
+		[Vector2(19,3),Vector2(15,17),Vector2(24,30),Vector2(43,39),Vector2(54,29),Vector2(50,4)],
 		[Vector2(15,17),Vector2(9,34),Vector2(-2,47),Vector2(-20,39),Vector2(-33,31)]
 	]:
 		paths.append(_project(_smooth(points,false)))
@@ -270,9 +270,9 @@ func _map() -> void:
 	if layers[0].button_pressed:
 		for j in FOREST.size():
 			var center: Vector2 = FOREST[j]
-			for i in 27+j:
+			for i in 22+j*2:
 				var a := rng.randf()*TAU
-				var offset := Vector2.from_angle(a)*sqrt(rng.randf())*Vector2(12,7+j%3)
+				var offset := Vector2.from_angle(a)*sqrt(rng.randf())*Vector2(14-j%4,6+j%4)
 				var tree := center+offset.rotated(j*.73)
 				board.draw_circle(ORIGIN+tree*SCALE,10,Color("35664288"))
 				trees.append(tree)
@@ -283,9 +283,9 @@ func _map() -> void:
 	if layers[1].button_pressed:
 		var roads := _trails()
 		for road in roads:
-			board.draw_polyline(road,Color("cfa85ec9"),9,true)
+			board.draw_polyline(road,Color("cfa85e99"),8,true)
 		for road in roads:
-			board.draw_polyline(road,Color("efd99cb7"),4,true)
+			board.draw_polyline(road,Color("efd99c99"),4,true)
 	board.draw_circle(ORIGIN,CLEARING*SCALE,Color("9fb85f99"))
 	board.draw_arc(ORIGIN,CLEARING*SCALE,0,TAU,64,Color("e1dd8c"),1.8,true)
 	board.draw_circle(ORIGIN,10,NIGHT)
