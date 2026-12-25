@@ -14,7 +14,7 @@ var dense_grass_review:=true
 var forest_cover_enabled:=true
 var forest_cover_species:=[0,1,2]
 var wind_enabled:=true
-var interactions_enabled:=true
+var interactions_enabled:=true:
 	set(value):
 		interactions_enabled=value
 		reset()
