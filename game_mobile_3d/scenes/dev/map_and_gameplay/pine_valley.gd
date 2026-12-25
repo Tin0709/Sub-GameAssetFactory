@@ -17,6 +17,7 @@ var loaded := false
 var overview := false
 var zoom := DEFAULT_SIZE
 var yaw := 0.
+var camera_floor := 0.
 var previous_fps := Engine.max_fps
 var idle := 0.
 var panel := PanelContainer.new()
@@ -41,6 +42,8 @@ func _ready() -> void:
 		return
 	player=Hero.new()
 	player.name="Jade"
+	player.run_speed=4.8
+	player.walk_speed=1.55
 	$Actors.add_child(player)
 	player.set_process_input(false)
 	player.set_process_unhandled_input(false)
@@ -63,12 +66,13 @@ func _ready() -> void:
 	if not cover.grow(player):
 		_missing("cỏ ForestA1")
 		return
-	cover.set_light(.43,.62,0.)
+	cover.set_light(.19,.28,0.)
 	loaded=true
 	_reset()
 	print("PINE VALLEY  |  trees ",forest.count,"  clusters ",forest.groups_used,"  meshes ",forest.meshes.size(),"  grass ",cover._meshes.slice(0,3).size(),"  Jade ",jade.visible)
 
 func _exit_tree()->void:
+	get_viewport().disable_3d=false
 	Engine.max_fps=previous_fps
 
 func _missing(item:String)->void:
@@ -94,11 +98,12 @@ func _lighting()->void:
 	env.glow_hdr_threshold=.89
 	env.fog_mode=Environment.FOG_MODE_DEPTH
 	env.fog_light_color=Color("92b7ba")
-	env.fog_depth_begin=29.
-	env.fog_depth_end=114.
+	env.fog_depth_begin=50.
+	env.fog_depth_end=138.
 	env.fog_depth_curve=1.25
 	sun.rotation_degrees=Vector3(-39,126,0)
-	sun.light_energy=3.18
+	sun.light_energy=2.72
+	env.ambient_light_energy=1.3
 	sun.light_color=Color("ffdea2")
 	sun.shadow_enabled=true
 	sun.shadow_blur=1.8
@@ -131,6 +136,7 @@ func _hud()->void:
 func _reset()->void:
 	zoom=DEFAULT_SIZE
 	yaw=0.
+	camera_floor=0.
 	player._reset_map_actor_at(Vector3(0,.06,0),.55)
 	cover.refresh(Vector3.ZERO,true)
 	_view(false)
@@ -144,20 +150,24 @@ func _view(wide:bool)->void:
 	if wide:
 		camera.position=Vector3(0,240,108)
 		camera.look_at(Vector3(0,4,0))
-		camera.size=maxf(170.,222./get_viewport().get_visible_rect().size.aspect())
+		camera.size=maxf(188.,230./get_viewport().get_visible_rect().size.aspect())
 		forest.canopy.set_shader_parameter("view_ray",Vector3.ZERO)
+		land.surface.set_shader_parameter("view_ray",Vector3.ZERO)
 		label.text="01   RỪNG THÔNG     /     Toàn cảnh     ·     B  Trở về     ·     Tab  Sơ đồ     ·     H  Ẩn"
 	else:
 		label.text="01   RỪNG THÔNG     /     WASD  Chạy    ·    Shift  Đi bộ    ·    Space  Nhảy    ·    B  Toàn cảnh    ·    Tab  Sơ đồ    ·    H  Ẩn"
 
 func _follow(p:Vector3)->void:
-	var ground:=Vector3(p.x,clampf(land.height(p.x/land.B,p.z/land.B),0.,1.6),p.z)
-	var arm:=ARM.rotated(Vector3.UP,yaw)
+	var floor_height:=clampf(land.height(p.x/land.B,p.z/land.B),0.,1.6)
+	camera_floor=lerpf(camera_floor,floor_height,1.-exp(-12.*get_process_delta_time()))
+	var ground:=Vector3(p.x,camera_floor,p.z)
+	var arm:=ARM.rotated(Vector3.UP,yaw)*1.92
 	camera.position=ground+arm
 	camera.look_at(ground)
 	camera.size=zoom
 	forest.canopy.set_shader_parameter("focus",p+Vector3.UP)
 	forest.canopy.set_shader_parameter("view_ray",arm.normalized())
+	land.surface.set_shader_parameter("view_ray",arm.normalized())
 	land.surface.set_shader_parameter("walker",p)
 
 func _process(dt:float)->void:

@@ -64,12 +64,14 @@ func _survey() -> void:
 			field[k]=clampi(80+roundi(h*4./B),0,255)
 			field[k+2]=clampi(roundi(136.+a*95.+b*46.-minf(d*12.,98.)),0,255)
 			field[k+3]=clampi(roundi(140.+a*55.+b*52.),0,255)
-	for path in Layout.trails():
+	var routes:=Layout.trails()
+	for path in routes:
 		for i in range(1,path.size()):
 			var n := ceili(path[i].distance_to(path[i-1])/.43)
 			for j in n:
 				var p := path[i-1].lerp(path[i],float(j)/n)
-				var width := 1.46+patches.get_noise_2d(p.x,p.y)*.56
+				var width := 1.20+patches.get_noise_2d(p.x,p.y)*.72
+				if path==routes[0]:width*=smoothstep(-1.,6.,minf(p.distance_to(path[0]),p.distance_to(path[-1])))
 				for z in range(floori(p.y/B)-3,floori(p.y/B)+4):
 					for x in range(floori(p.x/B)-3,floori(p.x/B)+4):
 						var k := offset(x,z)+1

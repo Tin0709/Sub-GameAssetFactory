@@ -20,8 +20,8 @@ void vertex(){
 	float side=abs(dot(rel,vec2(-axis.y,axis.x)));
 	float y=focus.y+along*view_ray.y/max(length(view_ray.xz),.001)-base.y;
 	float radius=height*.21*(1.-.75*smoothstep(.42,1.,y/max(1.,height)));
-	block=(1.-smoothstep(radius+.32,radius+1.22,side))*smoothstep(-1.3,.12,along)
-		*(1.-smoothstep(height+.4,height+1.9,y))*smoothstep(-2.,.1,y)*step(.01,view_ray.y);
+	block=(1.-smoothstep(radius+.30,radius+.84,side))*smoothstep(-1.3,.12,along)
+		*(1.-smoothstep(height+.4,height+1.13,y))*smoothstep(-2.,.1,y)*step(.01,view_ray.y);
 }
 void fragment(){
 	vec4 t=texture(atlas,UV);
@@ -31,7 +31,7 @@ void fragment(){
 		if(screen<block)discard;
 	}
 	float leaf=1.-step(.5,UV.x);
-	vec3 c=mix(t.rgb*vec3(.98,.87,.77),t.rgb*vec3(.73,1.72,1.95),leaf);
+	vec3 c=mix(t.rgb*vec3(.98,.87,.77),t.rgb*vec3(.99,1.76,1.52),leaf);
 	ALBEDO=c*lightness;
 	ROUGHNESS=1.;
 }

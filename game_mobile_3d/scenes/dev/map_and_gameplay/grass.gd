@@ -7,9 +7,9 @@ func seed_cell(cell:Vector2i)->void:
 	live[cell]=node
 	_random.seed=hash(cell)+2781
 	_batches.clear()
-	for i in 3:
+	for i in 4:
 		_batches.append(PackedFloat32Array())
-	for i in 1070:
+	for i in 940:
 		var x:=cell.x*16.+_random.randf()*16.
 		var z:=cell.y*16.+_random.randf()*16.
 		var bx:=x/Valley.B
@@ -22,12 +22,14 @@ func seed_cell(cell:Vector2i)->void:
 			continue
 		var kind:=_random.randi_range(0,1)
 		var h:=_random.randf_range(.2,.33)+.12*wave
+		if _meshes[Flora.FAN] and _random.randf()<.7:
+			kind=3
 		if wave>.54 and _random.randf()<.34 and x*x+z*z>36.:
 			kind=2
-			h*=1.68
+			h*=1.48
 		var p:=land.point(bx,bz)-Vector3.UP*.012
 		var angle:=_random.randf_range(0.,TAU)
-		_layout._add_patch(_batches[kind],_bounds[kind],p,angle,Vector2(h*1.72,h*1.33),angle,.1)
-	for i in 3:
+		_layout._add_patch(_batches[kind],_bounds[kind],p,angle,Vector2(h*(1.65 if kind==3 else 1.12),h*1.42),angle,.1)
+	for i in 4:
 		if not _batches[i].is_empty():
-			node.add_child(_batch(_meshes[i],_batches[i],i==2))
+			node.add_child(_batch(_meshes[Flora.FAN if i==3 else i],_batches[i],i==2))

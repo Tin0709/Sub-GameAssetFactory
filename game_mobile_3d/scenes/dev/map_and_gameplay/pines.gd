@@ -21,22 +21,23 @@ func populate(land:Basin, root:String) -> bool:
 	shade_map.resize(Valley.SIDE*Valley.SIDE)
 	for i in Layout.FOREST.size():
 		var first := count
-		for j in 115:
-			var r := Vector2(14-i%4,6+i%4)*sqrt(rng.randf())
+		for j in 172:
+			var r := Vector2(17-i%4,9+i%4)*sqrt(rng.randf())
+			if j%4==1:r*=1.5
 			var p:Vector2=Layout.FOREST[i]+(Vector2.from_angle(rng.randf()*TAU)*r).rotated(i*.73)
 			if p.length()<Layout.CLEARING or land.outside(p)>0. or not _room(land,p):
 				continue
-			_place(land,trunks,rng,p,rng.randf_range(.61,1.02))
+			_place(land,trunks,rng,p,rng.randf_range(.57,1.02))
 		groups_used.append(count-first)
 	interior=count
 	# Stagger sites along the irregular foothills, leaving the open loop clear.
-	for j in range(-17,18):
-		for i in range(-21,22):
-			var p := Vector2(i*4.6+rng.randf_range(-1.4,1.4),j*4.6+rng.randf_range(-1.4,1.4))
+	for j in range(-20,21):
+		for i in range(-25,26):
+			var p := Vector2(i*3.97+rng.randf_range(-1.4,1.4),j*3.97+rng.randf_range(-1.4,1.4))
 			var d := land.outside(p)
-			if d<.1 or d>13. or (d>=5.1 and d<7.4) or (d>8. and rng.randf()<.46):
+			if d>15. or (d>=5.1 and d<7.4) or (d>8. and rng.randf()<.46):
 				continue
-			if not _room(land,p):
+			if (d==0. and land.outside(p+p.normalized()*rng.randf_range(1.,9.))==0.) or not _room(land,p):
 				continue
 			_place(land,trunks,rng,p,rng.randf_range(.72,1.17) if d<6. else rng.randf_range(.46,.78))
 	var cover:=Image.create_from_data(Valley.SIDE,Valley.SIDE,false,Image.FORMAT_R8,shade_map)
