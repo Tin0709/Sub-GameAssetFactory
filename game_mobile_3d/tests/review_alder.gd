@@ -53,6 +53,9 @@ func run():
 	lab=load("res://scenes/dev/architecture/ArchitectureLab.tscn").instantiate()
 	root.add_child(lab)
 	current_scene=lab
+	lab.set_process(false)
+	OS.low_processor_usage_mode=false
+	Engine.max_fps=60
 	await process_frame
 	if mode=="base":
 		lab.command("home")
