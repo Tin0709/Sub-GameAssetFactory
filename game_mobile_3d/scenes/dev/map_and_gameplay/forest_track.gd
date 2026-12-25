@@ -41,7 +41,8 @@ func apply(lab:Node,minutes:int)->void:
 	var row:Array=samples[minutes%SAMPLE_COUNT]
 	write_values(lab.sun,LIGHT,row[0])
 	write_values(lab.env,SKY,row[1])
-	write_values(lab.showcase._player_light,LAMP,row[2])
+	if is_instance_valid(lab.showcase._player_light):
+		write_values(lab.showcase._player_light,LAMP,row[2])
 	lab.showcase._forest_medium_key_energy=row[11]
 	for mat in lab.cover._plants:
 		if not mat.get_shader_parameter("tinted_grass"):continue
