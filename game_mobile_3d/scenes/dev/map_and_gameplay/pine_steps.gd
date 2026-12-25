@@ -56,7 +56,11 @@ func _probe(body: CharacterBody3D, direction: Vector3, delta: float, minimum: fl
 		var grid := body.global_position / preload("basin.gd").B
 		var edge := (grid - grid.round()).abs()
 		if body.is_on_wall() or minf(edge.x, edge.z) < 0.015:
-			for angle: float in [-0.025, 0.025]:
+			var angles := [-0.025, 0.025]
+			if body.is_on_wall():
+				# A grazing capsule can catch even when its centre line misses the lip.
+				angles.append_array([-0.24, 0.24])
+			for angle: float in angles:
 				rise = super._probe(body, direction.rotated(Vector3.UP, angle), delta, minimum, maximum)
 				if rise > 0.0:
 					break
