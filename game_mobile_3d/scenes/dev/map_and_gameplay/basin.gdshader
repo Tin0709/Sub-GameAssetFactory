@@ -1,5 +1,6 @@
 shader_type spatial;
 render_mode specular_disabled;
+#include "res://materials/world_map_mist.gdshaderinc"
 #include "res://materials/world_map_clouds.gdshaderinc"
 #include "res://materials/world_map_spruce_sky.gdshaderinc"
 uniform bool atlas_enabled=true;
@@ -81,4 +82,5 @@ void fragment(){
 	AO=sky*mix(1.,.6+.4*cell.a,legacy_sky);
 	if(surface_response)EMISSION=ALBEDO*.025*sky;
 	ROUGHNESS=1.;
+	FOG=gaf_surface_mist(SCREEN_UV,-VERTEX.z,INV_VIEW_MATRIX[3].xyz,-INV_VIEW_MATRIX[2].xyz,vec2(PROJECTION_MATRIX[0][0],PROJECTION_MATRIX[1][1]));
 }

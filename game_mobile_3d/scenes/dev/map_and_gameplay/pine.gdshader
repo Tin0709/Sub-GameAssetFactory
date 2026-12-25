@@ -1,5 +1,7 @@
 shader_type spatial;
 render_mode world_vertex_coords,cull_disabled,specular_disabled;
+#include "res://materials/world_map_mist.gdshaderinc"
+uniform bool receive_mist=true;
 #include "res://materials/world_map_clouds.gdshaderinc"
 uniform bool soft_cut=true;
 uniform bool fill_gaps=true;
@@ -48,4 +50,5 @@ void fragment(){
 	vec3 c=mix(t.rgb*vec3(.98,.87,.77)*bark_gain,t.rgb*vec3(1.57,1.82,.87)*leaf_gain,leaf);
 	ALBEDO=c*lightness*world_cloud_shade(world);
 	ROUGHNESS=1.;
+	if(receive_mist) FOG=gaf_surface_mist(SCREEN_UV,-VERTEX.z,INV_VIEW_MATRIX[3].xyz,-INV_VIEW_MATRIX[2].xyz,vec2(PROJECTION_MATRIX[0][0],PROJECTION_MATRIX[1][1]));
 }

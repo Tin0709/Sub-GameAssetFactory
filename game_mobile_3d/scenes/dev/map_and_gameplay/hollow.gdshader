@@ -1,5 +1,7 @@
 shader_type spatial;
 render_mode diffuse_burley, specular_disabled;
+#include "res://materials/world_map_mist.gdshaderinc"
+#include "res://materials/world_map_clouds.gdshaderinc"
 uniform sampler2D atlas : source_color, filter_nearest, repeat_disable;
 #include "../wilderness/joinery_tiles.gdshaderinc"
 varying flat vec2 tile;
@@ -28,8 +30,9 @@ void fragment(){
 	}
 	if(COLOR.a>.01)c+=(.055+sqrt(c))*COLOR.a*(.055+.18*step(.76,noise));
 	c*=mix(.67,1.,smoothstep(.06,.72,p.y)+1.-step(.065,p.y));
-	ALBEDO=c;
+	ALBEDO=c*world_cloud_shade((INV_VIEW_MATRIX*vec4(VERTEX,1.)).xyz);
 	ROUGHNESS=.93;
 	if(COLOR.r>.98 && COLOR.g>.69 && COLOR.b<.49)EMISSION=vec3(2.4,1.35,.31);
 	else EMISSION=c*.047;
+	FOG=gaf_surface_mist(SCREEN_UV,-VERTEX.z,INV_VIEW_MATRIX[3].xyz,-INV_VIEW_MATRIX[2].xyz,vec2(PROJECTION_MATRIX[0][0],PROJECTION_MATRIX[1][1]));
 }
