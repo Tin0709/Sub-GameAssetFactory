@@ -2,7 +2,7 @@ extends Node3D
 ## An inspection mode of ArchitectureLab, sharing its sun, time tracks and UI.
 const Plans=preload("res://scenes/dev/architecture/street_plans.gd")
 const Hero=preload("res://scenes/dev/greyford_v2/jade_actor.gd")
-const Skin=preload("res://scripts/mechanic_lab_player_skin.gd")
+const JadeSkin=preload("res://scripts/mechanic_lab_player_skin.gd")
 const VIEWS:=["Từ trên","Góc ¾","Mặt phố","Gameplay"]
 const ARM:=Vector3(12,15,16)
 var lab
@@ -13,7 +13,7 @@ var layout:=-1
 var lens:=1
 var covered:=true
 var player:Hero
-var actor:Skin
+var actor:JadeSkin
 var orbit:=0.
 var pitch:=0.
 var zoom:=1.
@@ -39,7 +39,7 @@ func prepare(owner_lab)->void:
 	view.make_current()
 	view.near=.075
 	view.far=620.
-	if Skin.source_available("Jade"):
+	if JadeSkin.source_available("Jade"):
 		player=Hero.new()
 		player.name="Jade"
 		add_child(player)
@@ -48,7 +48,7 @@ func prepare(owner_lab)->void:
 		player.set_process_input(false)
 		player.set_process_unhandled_input(false)
 		for m in player.find_children("*","MeshInstance3D",true,false):m.hide()
-		actor=Skin.new()
+		actor=JadeSkin.new()
 		if player.primary_ready and actor.setup(player,"Jade"):
 			actor.show_skin(true)
 		else:
@@ -183,4 +183,5 @@ func handle(event:InputEvent)->void:
 			frame_view()
 		elif event.button_index==MOUSE_BUTTON_LEFT and lab.get_node("Interface").visible:
 			lab.panel.press(event.position)
+
 
