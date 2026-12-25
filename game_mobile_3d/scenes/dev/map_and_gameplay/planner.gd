@@ -96,7 +96,9 @@ func _unhandled_key_input(e: InputEvent) -> void:
 func _gui_input(e: InputEvent) -> void:
 	if level != 0 or not layers[2].button_pressed:
 		return
-	var point := (board.get_local_mouse_position() - ORIGIN) / SCALE
+	if not (e is InputEventMouseButton or e is InputEventMouseMotion):
+		return
+	var point: Vector2 = (board.get_transform().affine_inverse() * e.position - ORIGIN) / SCALE
 	if e is InputEventMouseButton and e.button_index == MOUSE_BUTTON_LEFT:
 		dragging = e.pressed and Geometry2D.is_point_in_polygon(point,boundary)
 	if e is InputEventMouseMotion and not (e.button_mask & MOUSE_BUTTON_MASK_LEFT):
