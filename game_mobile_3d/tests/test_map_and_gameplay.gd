@@ -181,15 +181,20 @@ func run():
 	print("Ridge stop ",app.player.position)
 	check(cover.live.size()==25 and not cover.live.has(Vector2i.ZERO),"Remote tiles must unload")
 	check(app.player.position.z>64.9 and absf(app.player.position.y-land.RIM_HEIGHT)<.01,"Did not reach foot of cliff")
-	app.player._reset_map_actor_at(rim_spawn,0.)
+	# The southern descent meets a trunk on the last tread. Cross all
+	# three terraces in both directions along a clear eastern transect.
+	app.player._reset_map_actor_at(Vector3(78.,.003,-10.4),0.)
 	for i in 6:await physics_frame
-	Input.action_press("move_forward")
 	var false_falls:=0
-	for i in 50:
-		await physics_frame
-		if app.player.active_clip in ["JumpAirborne","JumpLanding"]:false_falls+=1
-	Input.action_release("move_forward")
-	check(false_falls==0 and app.player.position.y<.01,"Run down three half blocks without a fall")
+	for action in ["move_right","move_left"]:
+		Input.action_press(action)
+		for i in 72:
+			await physics_frame
+			if app.player.active_clip.begins_with("Jump"):false_falls+=1
+		Input.action_release(action)
+		var expected:float=land.RIM_HEIGHT if action=="move_right" else 0.
+		check(absf(app.player.position.y-expected)<.01,"Cross three half blocks "+action)
+	check(false_falls==0,"Keep running across the terraces without a fall animation")
 	# Let Godot release active combat and landing voices before ending the tree.
 	app._set_combat_audio(false)
 	app.queue_free()
