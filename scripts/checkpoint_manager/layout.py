@@ -175,6 +175,7 @@ def build_layout(app):
     ttk.Label(art, text='Cối xay gió · Ánh sáng · Texture và UV', style='Muted.TLabel').pack(anchor='w')
 
     other_labs = (
+        ('map-and-gameplay', 'Map and Gameplay', app.open_map_and_gameplay),
         ('evergreen-lab', 'Evergreen Lab', app.open_evergreen_lab),
         ('building-lab', 'Building', app.open_building_lab),
         ('the-creek', 'The Creek', app.open_the_creek),

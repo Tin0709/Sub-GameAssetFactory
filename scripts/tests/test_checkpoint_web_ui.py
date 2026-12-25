@@ -79,7 +79,7 @@ class LocalUITests(unittest.TestCase):
         self.assertIn('data-action="copy-architecture"', featured)
         self.assertEqual(featured.count('data-action='), 2)
         folded = other.split('</details>')[0]
-        labs = ('evergreen-lab', 'building-lab', 'the-creek', 'art-direction-lab', 'art-direction-v2',
+        labs = ('map-and-gameplay', 'evergreen-lab', 'building-lab', 'the-creek', 'art-direction-lab', 'art-direction-v2',
                 'art-direction-v3', 'wilderness', 'eastgate', 'greyford-v2', 'greyford-lab')
         self.assertIn(f'{len(labs)} lab khác</summary>', folded)
         self.assertEqual(folded.count('class="shortcut-item"'), len(labs))

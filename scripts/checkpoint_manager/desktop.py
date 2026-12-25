@@ -24,6 +24,7 @@ from .blender_views import BlenderViewLauncher, VIEW_LABELS
 
 
 GODOT_SCENE_LABELS = {'godot': 'gameplay chính', 'mechanic-lab': 'MechanicLab', 'the-creek': 'The Creek', 'building-lab': 'Building',
+                      'map-and-gameplay': 'Map and Gameplay',
                       'evergreen-lab': 'Evergreen Lab', 'art-direction-lab': 'Art Direction Lab',
                       'art-direction-v3': 'Art Direction Lab V3', 'art-direction-v2': 'Art Direction Lab V2', 'wilderness': 'Wilderness Lab', 'first-morning': 'First Morning', 'architecture': 'Architecture Lab', 'eastgate': 'Eastgate Mall', 'greyford-v2': 'Greyford V2', 'greyford-lab': 'Greyford Lab'}
 
@@ -164,6 +165,7 @@ class CheckpointApp:
         self.view_copy_buttons = {}
         self.gameplay_process = None
         self.mechanic_lab_process = None
+        self.map_and_gameplay_process = None
         self.the_creek_process = None
         self.building_lab_process = None
         self.evergreen_lab_process = None
@@ -518,6 +520,12 @@ class CheckpointApp:
     def open_wilderness(self):
         self.wilderness_process = self._launch_godot(
             'wilderness', GODOT_SCENE_LABELS['wilderness'], 'godot-wilderness.log', self.wilderness_process
+        )
+
+    def open_map_and_gameplay(self):
+        self.map_and_gameplay_process = self._launch_godot(
+            'map-and-gameplay', GODOT_SCENE_LABELS['map-and-gameplay'], 'godot-map-and-gameplay.log',
+            self.map_and_gameplay_process
         )
 
     def open_first_morning(self):

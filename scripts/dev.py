@@ -23,6 +23,7 @@ VIEWERS = {
 }
 SCENES = {
     'mechanic-lab': 'res://scenes/dev/MechanicLab.tscn',
+    'map-and-gameplay': 'res://scenes/dev/map_and_gameplay/MapAndGameplay.tscn',
     'the-creek': 'res://scenes/maps/the_creek/TheCreek.tscn',
     'building-lab': 'res://scenes/dev/building/Building.tscn',
     'evergreen-lab': 'res://scenes/dev/evergreen/EvergreenLab.tscn',

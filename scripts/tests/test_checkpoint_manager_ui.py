@@ -583,12 +583,24 @@ class DesktopTests(unittest.TestCase):
             self.assertEqual(bool(section.content.winfo_manager()), expanded)
             self.assertTrue(self.app.architecture_button.winfo_manager())
             self.assertTrue(self.app.godot_copy_buttons['architecture'].winfo_manager())
-            self.assertEqual(section.title, '10 lab khác')
-            self.assertEqual(len(section.content.winfo_children()), 10)
-            for key in ('evergreen-lab', 'building-lab', 'the-creek'):
+            self.assertEqual(section.title, '11 lab khác')
+            self.assertEqual(len(section.content.winfo_children()), 11)
+            for key in ('map-and-gameplay', 'evergreen-lab', 'building-lab', 'the-creek'):
                 launch = getattr(self.app, key.replace('-', '_') + '_button')
                 self.assertIs(launch.master.master, section.content)
                 self.assertIs(self.app.godot_copy_buttons[key].master, launch.master)
+
+    def test_map_and_gameplay_uses_separate_lab(self):
+        godot = self.base / 'Godot.exe'
+        godot.touch()
+        with patch('checkpoint_manager.desktop.find_tool', return_value=godot), patch(
+            'checkpoint_manager.desktop.Popen'
+        ) as launch:
+            launch.return_value.poll.return_value = None
+            WebWindow._dispatch(Mock(app=self.app), {'action': 'map-and-gameplay'})
+            self.app.map_and_gameplay_button.invoke()
+            launch.assert_called_once()
+            self.assertEqual(launch.call_args.args[0][-1], 'res://scenes/dev/map_and_gameplay/MapAndGameplay.tscn')
 
     def test_first_morning_shortcut_reuses_the_running_scene(self):
         godot = self.base / 'Godot.exe'
@@ -750,6 +762,7 @@ class DesktopTests(unittest.TestCase):
             'art-direction-v2': project / 'scenes/dev/art_direction_v2/ArtDirectionLabV2.tscn',
             'wilderness': project / 'scenes/dev/wilderness/WildernessLab.tscn',
             'first-morning': project / 'scenes/dev/first_morning/FirstMorning.tscn',
+            'map-and-gameplay': project / 'scenes/dev/map_and_gameplay/MapAndGameplay.tscn',
             'architecture': project / 'scenes/dev/architecture/ArchitectureLab.tscn',
             'eastgate': project / 'scenes/dev/eastgate/EastgateMall.tscn',
             'greyford-v2': project / 'scenes/dev/greyford_v2/GreyfordV2.tscn',
