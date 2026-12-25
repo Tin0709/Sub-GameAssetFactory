@@ -4,6 +4,11 @@ const ENTRY:=-6.
 const EXIT:=5.
 var aged:=false
 var opened:=false
+var cover:=preload("res://scenes/dev/architecture/creek/cover.gd").new()
+var ambient:=preload("res://scenes/dev/architecture/creek/daylight.gd").new()
+
+func _process(dt:float)->void:
+	cover.advance(opened,dt)
 
 func build()->void:
 	name="AlderFoods"
@@ -17,6 +22,8 @@ func build()->void:
 	stamp=false
 	age()
 	finish()
+	ambient.bind_alder(mat)
+	cover.setup(mat,[layers.roof,layers.crown,layers.ceiling])
 	condition(false)
 	open_roof(false)
 	print("ALDER modules=",count," batches=",find_children("*","MultiMeshInstance3D",true,false).size()," colliders=",solid.get_child_count())
@@ -33,7 +40,6 @@ func condition(value:bool)->void:
 func open_roof(value:bool)->void:
 	if opened==value:return
 	opened=value
-	for key in ["roof","ceiling","crown"]:layers[key].visible=not value
 	for key in ["goods","reserve"]:
 		for batch in layers[key].get_children():batch.visibility_range_end=0. if value else 68.
 
@@ -212,7 +218,6 @@ func yard()->void:
 		box(x,.38,-10.33,.14,.82,.16,IRON,METAL)
 	for x in [14.5,15.32]:box(x,3.,-10.37,.09,6.,.11,SILVER,METAL)
 	for i in 16:box(14.91,.4+i*.35,-10.38,.84,.059,.1,IRON,METAL)
-	for x in [-13.,-4.,6.,13.]:light(x,3.06,11.04,5.8,1.4)
 	light(-10.8,3.13,-10.7,5.5,1.3)
 	at(-17.65,0,22.5,-14.)
 	base(0,2.7,0,.36,5.4,.36,DARK,METAL,.034)

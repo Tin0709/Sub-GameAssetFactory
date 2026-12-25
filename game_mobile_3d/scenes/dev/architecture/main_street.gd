@@ -31,13 +31,17 @@ const NAMES:=["Rau quả","Dãy kệ","Thu ngân","Đông lạnh","Nhân viên",
 func update_cover()->void:
 	if not plan.market:return
 	var follow:=lens==3 and not eyes
+	plan.clay.set_shader_parameter("following",follow)
 	var foot:Vector3=plan.market.to_local(target)
-	var within:=absf(foot.x)<21. and foot.z<14. and foot.z> -12.25
+	var within:bool=plan.market.cover.crosses(foot)
+	if actor:
+		var m=plan.market
+		m.ambient.shade(m.to_local(player.global_position),m.mat.get_shader_parameter("night"),not m.aged)
 	plan.market.open_roof(not covered or (follow and within))
 	# Far orthographic shots can never see those fixtures through the closed roof.
-	var interior_visible:bool=plan.market.opened or lens==2 or eyes or pitch<.42
-	for key in ["staff","ceiling","fresh","goods","reserve"]:
-		plan.market.layers[key].visible=interior_visible and (key not in ["fresh","reserve"] or not plan.market.aged) and (key!="ceiling" or not plan.market.opened)
+	var interior_visible:bool=plan.market.opened or plan.market.cover.amount>0. or lens==2 or eyes or pitch<.42
+	for key in ["staff","fresh","goods","reserve"]:
+		plan.market.layers[key].visible=interior_visible and (key not in ["fresh","reserve"] or not plan.market.aged)
 	plan.market.mat.set_shader_parameter("cutaway",follow)
 	plan.market.mat.set_shader_parameter("eye_distance",view.position.distance_to(target))
 
@@ -121,7 +125,12 @@ func show_layout(index:int)->void:
 	point=-1
 	add_child(plan)
 	plan.build(index)
-	if plan.market:plan.clay.set_shader_parameter("preserve_shadows",true)
+	if plan.market:
+		plan.clay.set_shader_parameter("preserve_shadows",true)
+		if actor:plan.market.ambient.attach(actor)
+	elif actor:
+		for mesh in actor.meshes:
+			for i in mesh.mesh.get_surface_count():mesh.set_surface_override_material(i,null)
 	for part in plan.roofs:part.visible=covered
 	DisplayServer.window_set_title("Architecture Lab   /   The Creek   •   "+Plans.TITLES[index])
 	set_lens(lens)
