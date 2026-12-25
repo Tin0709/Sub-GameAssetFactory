@@ -63,6 +63,8 @@ func run()->void:
 			check(controls==types and controls.size()>350,"all settings and types")
 			check(sliders==ranges and sliders.size()>270,"lighting control ranges")
 			check(sc._preset_path(0).contains("pine_valley"),"separate preset paths")
+			check(app.land.surface.get_shader_parameter("source_terrain_tiles")==sc._source_terrain_tiles and sc._source_terrain_tiles!=null,"live terrain atlas")
+			check(app.player_light.is_active() and app.player_light._sky.size()==18,"actor probe coverage")
 		if not review.is_empty():
 			app.get_node("HUD").hide()
 			if pine:
@@ -98,6 +100,16 @@ func run()->void:
 			menu.gear.pressed.emit()
 			await process_frame
 			check(menu.panel.is_visible_in_tree(),"open gear")
+			for k in [0,2]:
+				menu._widgets["compare-original-combined-graphics-b"].pressed.emit()
+				await process_frame
+				check(app.look.stage==k,"graphics comparison")
+			var gain:HSlider=sc._lighting_sliders["daylight_bounce"]
+			var saved:=gain.value
+			gain.value=1. if saved<.5 else 0.
+			for j in 2:await process_frame
+			check(is_equal_approx(app.land.surface.get_shader_parameter("daylight_bounce"),gain.value),"terrain receives edits")
+			gain.value=saved
 			menu.search.grab_focus()
 			check(app.player.scripted_input,"no movement during search")
 			menu.search.text="cỏ"
@@ -119,6 +131,12 @@ func run()->void:
 			for j in 30:await process_frame
 			check(sc.hour>=20. or sc.hour<5.,"night control %s"%sc.hour)
 			check(absf(app.clock.slider.value-sc.hour*60.)<=1.,"clock sync")
+			app.player_light.set_source_field(true)
+			check(app.player_light.source_field_active,"dynamic sky on Jade")
+			app.player_light.set_source_field(false)
+			app._visit_town()
+			for j in 6:await process_frame
+			check(app.town.ready and app.town.mat.get_shader_parameter("clouds_enabled")==app.look.direct_clouds_active(),"Pine Hollow illumination")
 			menu.handle_escape()
 			check(not menu.panel.visible,"escape")
 		app.queue_free()
