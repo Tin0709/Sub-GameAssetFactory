@@ -170,8 +170,10 @@ func walkthrough():
 		s.command("stop")
 		await capture("play"+str(i))
 		check(m.opened,"auto roof")
+		if mode=="all" and i==1:await bench("inside")
 	s.command("pov")
 	await capture("eyes")
+	if mode=="all":await bench("eyes")
 	board("playing")
 	s.command("pov")
 	for i in 4:
@@ -215,4 +217,12 @@ func walkthrough():
 	foot=m.to_local(s.player.position)
 	print("RECEIVING ",foot)
 	check(foot.z> -9.8,"traverse loading bay")
-
+	var space=m.get_world_3d().direct_space_state
+	# Capsule clearance for each room, entry and checkout. Probe at knee and shoulder.
+	for path in [[-1.12,-5.16,-6.94],[3.84,-5.16,-7.],[7.86,-5.16,-7.31],[14.59,-5.16,-7.64],[10.9,-5.16,-11.1],[8.58,-.45,-5.17],[5.,6.,12.],[-2.32,4.,-2.],[-10.8,-13.,-5.21]]:
+		for off in [-.28,.28]:
+			for h in [.52,1.49]:
+				var from:Vector3=m.to_global(Vector3(path[0]+off,h,path[1]))
+				var to:Vector3=m.to_global(Vector3(path[0]+off,h,path[2]))
+				var ray:=PhysicsRayQueryParameters3D.create(from,to,1,[s.player.get_rid()])
+				check(space.intersect_ray(ray).is_empty(),"clear "+str(path))
