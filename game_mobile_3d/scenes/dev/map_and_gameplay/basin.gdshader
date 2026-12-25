@@ -5,12 +5,7 @@ render_mode specular_disabled;
 #include "res://materials/world_map_spruce_sky.gdshaderinc"
 // Use the same phase-aware tiles as WorldMap. Path edges use the continuous
 // coverage field below because this map has no baked 8-neighbour trail masks.
-const int ground_grade=1;
-const bool path_blending=false;
-const float path_verge=0.;
-const vec2 path_map_origin=vec2(0.);
-const vec2 path_map_size=vec2(1.);
-uniform sampler2D path_surface_map : filter_nearest, repeat_disable;
+#include "res://materials/world_map_surface_v5.gdshaderinc"
 #include "res://materials/world_map_source_terrain.gdshaderinc"
 uniform bool atlas_enabled=true;
 uniform bool corner_response=true;
@@ -124,7 +119,7 @@ void fragment(){
 	if(atlas_enabled && use_source_terrain){
 		vec2 tile_uv=vec2(p.x,-p.z);
 		float side_edge;
-		grass=source_terrain_color(p,vec3(0.,1.,0.),side_edge)*(.88+.20*cell.a);
+		grass=vary_grass_surface(source_terrain_color(p,vec3(0.,1.,0.),side_edge),p)*(.88+.20*cell.a);
 		earth=grade_source_path(source_terrain_sample(tile_uv,3.))*(.91+.11*cell.a);
 		vec2 mineral_uv=face.y>.5?tile_uv:vec2(abs(face.x)>.9?-p.z*sign(face.x):p.x*sign(face.z),p.y);
 		stone=source_terrain_sample(mineral_uv,4.);

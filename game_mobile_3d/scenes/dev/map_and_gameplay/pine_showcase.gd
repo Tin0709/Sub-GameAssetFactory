@@ -21,6 +21,8 @@ func _setup_world_audio()->void:
 func set_source_terrain(enabled:bool)->bool:
 	var result:=super.set_source_terrain(enabled)
 	var ground:ShaderMaterial=level.land.surface
+	ground.set_shader_parameter("ground_grade",1)
+	ground.set_shader_parameter("path_blending",false)
 	ground.set_shader_parameter("use_source_terrain",source_terrain_active)
 	ground.set_shader_parameter("source_terrain_tiles",_source_terrain_tiles)
 	if _source_terrain_tiles:
