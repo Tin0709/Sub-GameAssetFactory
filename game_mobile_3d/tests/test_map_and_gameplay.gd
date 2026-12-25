@@ -96,7 +96,7 @@ func run():
 	check(app.player.visual.scale.is_equal_approx(Vector3.ONE),"MechanicLab full-size Jade")
 	check(is_equal_approx(app.camera.size,14.5),"MechanicLab starting zoom")
 	var distance:float=app.ARM.length()+app.CANOPY_BACKOFF
-	check(is_equal_approx(distance-app.camera.near,33.) and is_equal_approx(app.camera.far-distance,47.),"WorldMap depth around player")
+	check(is_equal_approx(app.camera.near,-8.) and is_equal_approx(app.camera.far,72.),"WorldMap camera depth with ridge headroom")
 	check(app.clock.visible and app.clock.slider.value==720,"Start at noon")
 	key(KEY_T)
 	check(not app.clock.visible and app.get_node("HUD").visible,"Hide clock only")

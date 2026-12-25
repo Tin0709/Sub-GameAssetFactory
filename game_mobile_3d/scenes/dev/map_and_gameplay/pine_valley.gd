@@ -169,10 +169,10 @@ func _sync_camera_light()->void:
 		aerial.fog_enabled=false
 		camera.environment=aerial
 	else:
-		# Translate WorldMap's orthographic depth range with the camera. The
-		# overview's 500 m frustum spreads the shadow texels over the entire valley.
-		camera.near=-8.0+CANOPY_BACKOFF
-		camera.far=72.0+CANOPY_BACKOFF
+		# WorldMap's 80 m depth range keeps shadow texels local to the play
+		# area. Keep the near plane behind the camera for foreground peaks.
+		camera.near=-8.0
+		camera.far=72.0
 		sun.directional_shadow_max_distance=29.0+CANOPY_BACKOFF
 		camera.environment=null
 
