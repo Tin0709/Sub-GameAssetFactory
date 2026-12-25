@@ -1,0 +1,117 @@
+extends SceneTree
+## Local Godot check. Requires the private research bundle used by the scene.
+## Run with --headless --fixed-fps 60 --script res://tests/test_map_and_gameplay.gd
+const Layout = preload("res://scenes/dev/map_and_gameplay/layout.gd")
+var app
+var failures := 0
+
+func _initialize():
+	call_deferred("run")
+
+func check(ok, msg):
+	if not ok:
+		push_error(msg)
+		failures+=1
+
+func key(k):
+	var e:=InputEventKey.new()
+	e.keycode=k
+	e.pressed=true
+	root.push_input(e,true)
+	e.pressed=false
+	root.push_input(e,true)
+
+func run():
+	app=load("res://scenes/dev/map_and_gameplay/MapAndGameplay.tscn").instantiate()
+	root.add_child(app)
+	current_scene=app
+	for i in 6:await physics_frame
+	if not app.loaded:quit(1);return
+	var land=app.land
+	var b:float=land.B
+	var total:=0
+	var transitions:=0
+	var low:=100.
+	for z in range(-108,108):
+		for x in range(-121,121):
+			var p:=Vector2(x+.5,z+.5)*b
+			var d:float=land.outside(p)
+			var h:float=land.height(x,z)
+			if d==0:
+				check(is_zero_approx(h),"Uneven floor")
+				total+=1
+			if d<land.CLIFF:
+				for n in [Vector2.LEFT,Vector2.RIGHT,Vector2.UP,Vector2.DOWN]:
+					if land.outside(p+n*b)>=land.CLIFF:
+						low=minf(low,land.height(x+n.x,z+n.y)-h)
+						transitions+=1
+	print("Flat area ",total*b*b," m2, cliff edges ",transitions," min step ",low)
+	check(total*b*b>13500 and total*b*b<14000,"Unexpected basin area")
+	check(low>2.1 and transitions>450,"Ridge too low")
+	var dist:=100.
+	var min_floor:=100.
+	var paths:=0
+	var blocked:=0
+	var space=app.player.get_world_3d().direct_space_state
+	var exclude:Array[RID]=[app.player.get_rid()]
+	for route in Layout.trails():
+		for j in range(1,route.size()):
+			var a:Vector2=route[j-1]
+			var c:Vector2=route[j]
+			var nsteps=ceili(a.distance_to(c)/.45)
+			for k in nsteps:
+				var p:=a.lerp(c,float(k)/nsteps)
+				for q in app.forest.planted:
+					dist=minf(dist,p.distance_to(q))
+				var at:=Vector3(p.x,0.,p.y)
+				var hit=space.intersect_ray(PhysicsRayQueryParameters3D.create(at+Vector3.UP*1.5,at+Vector3.DOWN,1,exclude))
+				if hit.is_empty() or absf(hit.position.y)>.01:blocked+=1
+				paths+=1
+	for p in app.forest.planted:min_floor=minf(min_floor,p.length())
+	print("Trail probes ",paths," failed ",blocked," shortest trunk distance ",dist," center ",min_floor)
+	check(blocked==0 and dist>2. and min_floor>=16.,"Footpath or clearing blocked")
+	check(app.forest.groups_used.size()==6 and app.forest.meshes.size()==5,"Missing trees")
+	check(app.cover._meshes.slice(0,3).count(null)==0,"Missing grass")
+	Input.action_press("move_forward")
+	for i in 40:await physics_frame
+	Input.action_release("move_forward")
+	var p0=app.player.position
+	print("Move ",p0)
+	check(p0.length()>1.8 and p0.x<0 and p0.z<0,"Forward")
+	Input.action_press("jump")
+	var peak=0.
+	for i in 52:
+		await physics_frame
+		if i==4:Input.action_release("jump")
+		peak=maxf(peak,app.player.position.y)
+	print("Jump ",peak," return ",app.player.position)
+	check(peak>.5 and peak<1.3 and app.player.position.y<.06,"Jump")
+	key(KEY_B)
+	await process_frame
+	check(app.overview and not app.cover.visible,"Overview")
+	key(KEY_TAB)
+	await process_frame
+	check(app.plan.visible and root.disable_3d,"Tab")
+	key(KEY_2)
+	await process_frame
+	check(app.plan.level==1,"Plan 2")
+	key(KEY_TAB)
+	key(KEY_R)
+	for i in 3:await physics_frame
+	check(not app.plan.visible and not root.disable_3d and not app.overview and app.player.position.length()<.1,"Reset")
+	# Push directly against the southern rim with a running jump.
+	app.yaw=-atan2(12.,16.)
+	app.player._reset_map_actor_at(Vector3(0.,1.18,64.7),0.)
+	for i in 5:await physics_frame
+	Input.action_press("move_backward")
+	Input.action_press("jump")
+	for i in 70:
+		await physics_frame
+		if i==5:Input.action_release("jump")
+		var v=app.player.position
+		check(land.outside(Vector2(v.x,v.z))<land.CLIFF,"Escaped the mountain barrier")
+	Input.action_release("move_backward")
+	print("Ridge stop ",app.player.position)
+	check(app.player.position.z>64.9 and app.player.position.y<1.3,"Did not reach foot of cliff")
+	print("Checks failed ",failures)
+	quit(1 if failures else 0)
