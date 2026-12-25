@@ -12,6 +12,16 @@ const RIB:=9
 const PACK:=10
 const CLOTH:=11
 const END:=12
+const CHINA:=13
+const PLASTIC:=14
+const GLAZE:=15
+# Wood, metal, mineral, brick, ceramic, plastic, glass, cloth and leaf.
+var edge_gain:=PackedFloat32Array([.24,.34,.083,.064,.096,.12,0.,.033,0.])
+var finish_mode:=2
+func tune_edge(group:int,gain:float)->void:
+	edge_gain[group]=clampf(gain,0.,2.)
+	mat.set_shader_parameter("edge_gain",edge_gain)
+
 const DARK:="263532"
 const GREEN:="236355"
 const RED:="b74630"
@@ -124,6 +134,7 @@ func begin()->void:
 	if not atlas:atlas=swatches()
 	mat.shader=preload("res://scenes/dev/architecture/creek/creek_finish.gdshader")
 	mat.set_shader_parameter("patterns",atlas)
+	mat.set_shader_parameter("edge_gain",edge_gain)
 	mat.set_shader_parameter("to_store",global_transform.affine_inverse())
 	for i in 48*STEP:slices.append(Image.create_empty(48*STEP,12*STEP,false,Image.FORMAT_R8))
 
@@ -151,7 +162,7 @@ func box(x,y,z,w,h,d,c,kind:=0,edge:=.0,glow:=.0,vertical:=false)->void:
 	var parts:Array=batches[layer][key]
 	parts.append(Transform3D(frame.basis.scaled_local(size),pos))
 	parts.append(Color(c).srgb_to_linear())
-	parts.append(Color(minf(edge,size[size.min_axis_index()]*.34),kind,glow,1. if vertical else 0.))
+	parts.append(Color(minf(edge,size[size.min_axis_index()]*.34),kind,glow,float(vertical)+(2. if layer in ["roof","crown","ceiling"] else 0.)))
 	count+=1
 	if layer in ["reserve","fresh","story","ceiling"] or not stamp or absf(frame.basis.x[frame.basis.x.abs().max_axis_index()])<.999:return
 	var rad:=(frame.basis*size).abs()*.5
@@ -249,7 +260,7 @@ func word(text:String,x,y,z,pixel:float,c=CREAM,glow:=.18)->void:
 				if k<5 and (bits & (16>>k)):
 					run+=1
 				elif run:
-					box(start+(i*6+k-run*.5)*pixel,y+(3-j)*pixel,z,pixel*run,pixel*1.008,maxf(.012,pixel*.61),c,0,0.,glow)
+					box(start+(i*6+k-run*.5)*pixel,y+(3-j)*pixel,z,pixel*run,pixel,maxf(.012,pixel*.61),c,0,0.,glow)
 					run=0
 	stamp=old
 

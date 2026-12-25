@@ -1,6 +1,7 @@
 shader_type spatial;
 render_mode specular_disabled;
 uniform sampler2D contacts : filter_linear, repeat_disable;
+#include "res://scenes/dev/architecture/creek/sightline.gdshaderinc"
 uniform bool following=false;
 uniform bool preserve_shadows=false;
 varying vec3 world;
@@ -15,7 +16,8 @@ void vertex(){
 }
 void fragment(){
 	// Clear only an obstruction between the gameplay camera and Jade.
-	if(following && (!preserve_shadows || !IN_SHADOW_PASS) && VERTEX.z > -23.45 && min(extent.x,min(extent.y,extent.z))>.06 && length((VERTEX.xy-vec2(0.,.68))*vec2(1.,.74)) < 1.2){
+	if(following && preserve_shadows && !IN_SHADOW_PASS && world.y>.18 && obstructs(VERTEX,FRAGCOORD.xy))discard;
+	if(following && !preserve_shadows && VERTEX.z > -23.45 && min(extent.x,min(extent.y,extent.z))>.06 && length((VERTEX.xy-vec2(0.,.68))*vec2(1.,.74)) < 1.2){
 		discard;
 	}
 	// Single clay material, no production surface maps. Keep the foot of a mass grounded.
