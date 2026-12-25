@@ -4,6 +4,17 @@ const Basin = preload("basin.gd")
 var interior := 0
 var groups_used := PackedInt32Array()
 var planted: Array[Vector2] = []
+var player_cue_transition:=Vector3.ZERO
+var trunk_reveal:=0.
+var cue_leaf_fill:=0.
+
+func spruce_visible()->bool:return visible
+
+func set_player_cue_weight(target:float,transition:Vector3,reveal:float,fill:float)->void:
+	player_cue_transition=transition
+	trunk_reveal=reveal
+	cue_leaf_fill=fill
+	canopy.set_shader_parameter("cue",Vector4(target,reveal,fill,transition.x*transition.z))
 
 func populate(land:Basin, root:String) -> bool:
 	var reader := Grove.new()

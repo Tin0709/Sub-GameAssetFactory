@@ -6,6 +6,8 @@ const CuePass := preload("res://materials/world_map_canopy_player_cue.gdshader")
 var meshes: Array[MeshInstance3D] = []
 var weight := 0.0
 var tree_stencil_enabled := false
+# Procedural trees can provide the same stencil receiver as the Forest grove.
+var tree_receiver: Node
 var opacity_weight := 0.0
 var day_tone_weight := 0.0
 var cue_tint := Vector3.ONE
@@ -33,7 +35,7 @@ static func supported() -> bool:
 
 
 func available(level: Node) -> bool:
-	return supported() and is_instance_valid(level.grove) and level.grove.source_oaks \
+	return supported() and (is_instance_valid(tree_receiver) or (is_instance_valid(level.grove) and level.grove.source_oaks)) \
 		and level.player.get("using_original_source") == true and level.player.get("primary_ready") == true
 
 func _behind_canopy(level: Node) -> bool:
@@ -49,6 +51,7 @@ func _behind_canopy(level: Node) -> bool:
 
 func sync(level: Node, strength: float, day_tone: float, clarity: float, opacity_scale: float, shape: float = 0., night: float = 0.) -> void:
 	var target := 0.0
+	var trees: Node = tree_receiver if is_instance_valid(tree_receiver) else level.grove
 	var opening := 0.0
 	var gain := 1.
 	# Keep the tree writer bound while the cue is configured, even when its Noon weight is zero.
@@ -65,7 +68,7 @@ func sync(level: Node, strength: float, day_tone: float, clarity: float, opacity
 		tree_stencil_enabled = configured
 		level.look.refresh_grove_lighting()
 	if configured and not level.player.is_dead \
-			and level.player.is_visible_in_tree() and (level.grove.visible or level.grove.spruce_visible()):
+			and level.player.is_visible_in_tree() and (trees.visible or trees.spruce_visible()):
 		var noon_distance: float = absf(level.showcase.hour - 12.0)
 		var coverage := smoothstep(0.0, 0.5, noon_distance)
 		target = strength * coverage
@@ -110,12 +113,12 @@ func sync(level: Node, strength: float, day_tone: float, clarity: float, opacity
 		var blend: float = level.showcase.canopy_cue_transition_weight()
 		if blend > 0.0:
 			transition = Vector3(opening, strength, blend)
-	if is_instance_valid(level.grove):
+	if is_instance_valid(trees):
 		var reveal: float = level.showcase.trunk_reveal_weight() if configured and target > 0.0 else 0.0
 		var fill: float = level.showcase.cue_leaf_fill_weight() * target if configured and target > 0. else 0.
-		if target != weight or level.grove.player_cue_transition != transition \
-				or level.grove.trunk_reveal != reveal or level.grove.cue_leaf_fill != fill:
-			level.grove.set_player_cue_weight(target, transition, reveal, fill)
+		if target != weight or trees.player_cue_transition != transition \
+				or trees.trunk_reveal != reveal or trees.cue_leaf_fill != fill:
+			trees.set_player_cue_weight(target, transition, reveal, fill)
 	var tone := day_tone if target > 0.0 else 0.0
 	var clarity_target := clarity if target > 0.0 else 0.0
 	var shape_target := shape if target > 0.0 else 0.0

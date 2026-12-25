@@ -217,6 +217,9 @@ func _select_skin(id:int)->void:
 	super._select_skin(id)
 	if first_use and _custom_skins.has(id):
 		look.register_alternate_materials(_custom_skins[id].meshes,CUSTOM_SKINS[id],showcase._skin_picker.selected)
+	if live_graphics and _custom_skins.has(_selected_skin):
+		var actor:Node3D=_custom_skins[_selected_skin]
+		canopy_player_cue.set_alternate(actor,actor.meshes)
 
 func _set_combat_audio(enabled:bool)->void:
 	super._set_combat_audio(enabled)
@@ -547,6 +550,7 @@ func _frame_player(p:Vector3,delta:float)->void:
 func _process(dt:float)->void:
 	if not loaded:return
 	super._process(dt)
+	if live_graphics:sync_canopy_player_cue()
 	if player_health<=0:
 		weapon_pending=-1
 		if not $CombatHUD.visible:_sync_hud()

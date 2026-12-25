@@ -83,6 +83,7 @@ func _setup_world_look()->void:
 	add_child(terrain_light)
 	terrain_light.level=self
 	canopy_player_cue=preload("res://scripts/world_map_canopy_player_cue.gd").new()
+	canopy_player_cue.tree_receiver=get("forest")
 	add_child(canopy_player_cue)
 	map_ready=true
 	showcase.afternoon_lighting=preload("pine_sun.gd").new()
