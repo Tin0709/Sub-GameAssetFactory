@@ -18,6 +18,19 @@ func _setup_world_plants()->void:
 func _setup_world_audio()->void:
 	audio_enabled=true
 
+func set_source_terrain(enabled:bool)->bool:
+	var result:=super.set_source_terrain(enabled)
+	var ground:ShaderMaterial=level.land.surface
+	ground.set_shader_parameter("use_source_terrain",source_terrain_active)
+	ground.set_shader_parameter("source_terrain_tiles",_source_terrain_tiles)
+	if _source_terrain_tiles:
+		var side:Texture2D=_source_terrain_tiles.get_meta(&"grass_side_clamped",null)
+		ground.set_shader_parameter("source_grass_side",side)
+		ground.set_shader_parameter("source_alternate_grass_side",_source_terrain_tiles.get_meta(&"alternate_grass_side",side))
+		ground.set_shader_parameter("use_clamped_grass_side",side!=null)
+	details.dirty=true
+	return result
+
 func set_audio_enabled(value:bool)->void:
 	audio_enabled=value
 	level.get_node("HUD/CombatAudioToggle").button_pressed=value

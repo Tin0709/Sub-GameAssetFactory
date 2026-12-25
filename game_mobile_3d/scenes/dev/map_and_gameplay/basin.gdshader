@@ -3,6 +3,15 @@ render_mode specular_disabled;
 #include "res://materials/world_map_mist.gdshaderinc"
 #include "res://materials/world_map_clouds.gdshaderinc"
 #include "res://materials/world_map_spruce_sky.gdshaderinc"
+// Use the same phase-aware tiles as WorldMap. Path edges use the continuous
+// coverage field below because this map has no baked 8-neighbour trail masks.
+const int ground_grade=1;
+const bool path_blending=false;
+const float path_verge=0.;
+const vec2 path_map_origin=vec2(0.);
+const vec2 path_map_size=vec2(1.);
+uniform sampler2D path_surface_map : filter_nearest, repeat_disable;
+#include "res://materials/world_map_source_terrain.gdshaderinc"
 uniform bool atlas_enabled=true;
 uniform bool corner_response=true;
 uniform bool surface_response=true;
@@ -97,7 +106,8 @@ void fragment(){
 	float group=grain(floor(tex*4.));
 	float fine=.80+.19*group+.16*px;
 	float scatter=grain(floor(tex*2.))-.5;
-	float path=smoothstep(.14,.85,cell.g+.37*group+.23*px-.33+.23*scatter);
+	float edge=source_path_edge_filter*.09;
+	float path=smoothstep(.14-edge,.85+edge,cell.g+.37*group+.23*px-.33+.23*scatter);
 	path*=.85+.14*group;
 	vec3 earth=mix(vec3(.22,.112,.04),vec3(.35,.184,.07),cell.g)*fine;
 	vec3 grass=texture(turf,p.xz).rgb*mix(vec3(.57,.86,.83),vec3(1.20,1.04,.87),cell.b)*(.72+.55*cell.a);
@@ -110,6 +120,17 @@ void fragment(){
 	float rim=smoothstep(.04,.18,-fold)*(.06+.14*step(.67,px));
 	float highland=smoothstep(3.2,12.,height+6.*(cell.a-.6));
 	vec3 stone=mix(vec3(.119,.153,.167),vec3(.33,.36,.351),.53*cell.a+.27*grain(floor(tex))+.2*group)*fine;
+	vec3 side_color=vec3(.22,.113,.044)*fine;
+	if(atlas_enabled && use_source_terrain){
+		vec2 tile_uv=vec2(p.x,-p.z);
+		float side_edge;
+		grass=source_terrain_color(p,vec3(0.,1.,0.),side_edge)*(.88+.20*cell.a);
+		earth=grade_source_path(source_terrain_sample(tile_uv,3.))*(.91+.11*cell.a);
+		vec2 mineral_uv=face.y>.5?tile_uv:vec2(abs(face.x)>.9?-p.z*sign(face.x):p.x*sign(face.z),p.y);
+		stone=source_terrain_sample(mineral_uv,4.);
+		stone=mix(stone,vec3(dot(stone,vec3(.2126,.7152,.0722))),stone_twilight_color);
+		if(face.y<.5)side_color=source_terrain_color(p,face,side_edge);
+	}
 	stone*=1.+stone_diffuse_contrast*.23*(cell.a-.5);
 	vec3 surface=mix(grass,stone,highland);
 	float growth=smoothstep(.42,.74,cell.b+.25*group)*smoothstep(1.,4.,height)*(1.-smoothstep(8.,12.,height));
@@ -117,7 +138,7 @@ void fragment(){
 	if(face.y<.5){
 		float top=(texelFetch(data_map,ivec2(floor(p.xz-grid.xy-face.xz*.48)),0).r*255.-80.)*.25;
 		float lip=1.-smoothstep(.09,.18,top-p.y-.1*group);
-		vec3 bank=mix(vec3(.22,.113,.044)*fine,stone,smoothstep(.8,3.7,top));
+		vec3 bank=mix(side_color,stone,smoothstep(.8,3.7,top));
 		surface=mix(bank,surface*.84,lip);
 		surface=mix(surface,grass*.54,growth*vines*step(.36,grain(floor(tex*vec2(4.,.65)))));
 	}
@@ -141,7 +162,7 @@ void fragment(){
 	AO*=1.-.22*cover*canopy_ground_fill-.19*foot_zone*near_wall_fill;
 	AO*=1.-.26*stone_foot_fill*highland*foot_zone;
 	AO*=1.-.12*grass_terrace_shadow_fill*foot_zone*(1.-highland);
-	vec3 bounce=vec3(surface_response?.015:0.);
+	vec3 bounce=vec3(surface_response ? .015 : 0.);
 	bounce+=vec3(.049,.039,.024)*day*daylight_bounce*(.25+wall*day_stone_bounce_focus);
 	bounce+=night*night_spatial_sky*vec3(.006,.009,.021)*cell.a;
 	vec3 sky_tint=vec3(.012,.025,.044);

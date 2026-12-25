@@ -156,6 +156,10 @@ func sync(sc:Node)->void:
 		spruce.set_shader_parameter("pine_atmosphere",Vector3(sc._lighting_scale(&"grove_mist_coherence"),
 			sc._lighting_scale(&"canopy_direct_softness"),late*sc._lighting_scale(&"late_canopy_sun")))
 		lab.land.surface.set_shader_parameter("low_sun",Vector2(dawn,late))
+		for parameter in [&"source_grass_atlas_blend",&"source_grass_top_atlas_blend",&"source_ground_atlas_blend",
+				&"source_path_edge_filter",&"source_path_chroma",&"stone_twilight_color"]:
+			lab.land.surface.set_shader_parameter(parameter,lab.look.get("_"+parameter))
+		lab.land.surface.set_shader_parameter("stone_detail_mip",lab.look._stone_detail_softness*.9)
 		spruce.set_shader_parameter("crown_depth",.64+.36*sc._lighting_scale(&"crown_ambient_depth")+.24*dawn*sc._lighting_scale(&"dawn_canopy_response"))
 		spruce.set_shader_parameter("filter_strength",smoothstep(13.,38.,lab.camera.size)*sc._lighting_scale(&"spruce_leaf_filter")*.75)
 		spruce.set_shader_parameter("lamp_softness",minf(.65,.4*night*sc._lighting_scale(&"night_leaf_lamp_shoulder")+.32*dusk*sc._lighting_scale(&"twilight_leaf_lamp_shoulder")))

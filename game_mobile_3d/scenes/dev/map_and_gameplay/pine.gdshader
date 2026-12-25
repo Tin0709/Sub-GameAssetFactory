@@ -53,7 +53,7 @@ void fragment(){
 	// Revealing the player must not punch holes in the canopy's shadow.
 	if(!IN_SHADOW_PASS && block>0.){
 		float screen=fract(52.982*fract(dot(floor(FRAGCOORD.xy),vec2(.06711056,.00583715))));
-		float fade=mix(.58+.42*cue.y,.65-.18*cue.z,leaf);
+		float fade=mix(.84+.16*cue.y,.89-.08*cue.z,leaf);
 		if((soft_cut ? screen:.5)<block*mix(1.,fade,cue.x*(1.-cue.w)))discard;
 	}
 	vec3 c=mix(t.rgb*vec3(.98,.87,.77)*bark_gain,t.rgb*vec3(1.57,1.82,.87)*leaf_gain,leaf);
