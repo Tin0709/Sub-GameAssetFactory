@@ -45,8 +45,40 @@ var notice := Label.new()
 @onready var sun:DirectionalLight3D = $Sun
 
 func _setup_md2_grass() -> void:
-	# The forest already streams its own grass and flowers.
-	pass
+	# Replace the arena-only controls before MechanicLab builds the drawer.
+	$HUD/ArenaLayout.hide()
+	$HUD/FloorSurface.hide()
+	$HUD.world_rows=[
+		["ZOMBIE"], ["ZombieGait"], ["ZombieSight"], ["BaseZombieToggle"],
+		["CrowdComposition"], ["CrowdSpawnCount","SpawnCrowd"],
+		["RỪNG THÔNG"], ["MD2GrassToggle"], ["MapClock"]
+	]
+	var toggle:CheckButton=$HUD/MD2GrassToggle
+	toggle.text="G   Cây, cỏ và hoa"
+	toggle.tooltip_text="Hiện hoặc ẩn thực vật và va chạm thân cây."
+	toggle.set_pressed_no_signal(true)
+	toggle.toggled.connect(_set_vegetation)
+	var time_toggle:=CheckButton.new()
+	time_toggle.name="MapClock"
+	time_toggle.text="T   Thanh thời gian"
+	time_toggle.set_pressed_no_signal(clock_enabled)
+	time_toggle.toggled.connect(_set_clock_visible)
+	$HUD.add_child(time_toggle)
+	var count:OptionButton=$HUD/CrowdSpawnCount
+	count.clear()
+	for n in [1,5,8,10,16,MAX_ALIVE]:count.add_item(str(n),n)
+	count.select(count.get_item_index(WAVE_SIZE))
+	_set_crowd_spawn_label(count.selected)
+
+func _apply_tuning(settings:Dictionary)->bool:
+	if not super._apply_tuning(settings):return false
+	$HUD/MD2GrassToggle.button_pressed=settings.get("md2_grass",true)
+	return true
+
+func _set_clock_visible(enabled:bool)->void:
+	clock_enabled=enabled
+	$HUD/MapClock.set_pressed_no_signal(enabled)
+	_sync_hud()
 
 func _ready() -> void:
 	Engine.max_fps = ACTIVE_FPS
@@ -67,9 +99,15 @@ func _ready() -> void:
 	var trees_ready := land.turf_verified and forest.populate(land,root)
 	$Zombies.basin = land
 	$Zombies.trunks = forest.planted
+	tuning_preset_directory="user://pine_valley_presets"
 	super._ready()
 	get_window().title = "Map and Gameplay   /   01   Rừng thông"
-	$HUD.hide()
+	$HUD/Title.text="Rừng thông"
+	$HUD/Title.tooltip_text="Map and Gameplay"
+	$HUD/Settings.toggled.connect(func(_open:bool):_sync_hud())
+	if $HUD/Weapon.item_selected.is_connected(_select_weapon):
+		$HUD/Weapon.item_selected.disconnect(_select_weapon)
+		$HUD/Weapon.item_selected.connect(_choose_weapon)
 	$CombatHUD/ViewMode.hide()
 	$MapHUD.shortcut.connect(_map_shortcut)
 	_hud()
@@ -79,6 +117,7 @@ func _ready() -> void:
 		_missing("địa hình, nhân vật hoặc bộ combat")
 		return
 	_select_skin(PlayerSkin.JADE)
+	$HUD/PlayerSkin.select($HUD/PlayerSkin.get_item_index(_selected_skin))
 	if _selected_skin != PlayerSkin.JADE:
 		_missing("Jade")
 		return
@@ -115,6 +154,7 @@ func _missing(item:String) -> void:
 func _set_minutes(minutes:int)->void:
 	idle=0.
 	showcase.set_hour((minutes%1440)/60.)
+	_update_time_label()
 	daylight.apply(self,minutes)
 	$DirectionalAmbient.refresh()
 	cover.sync_flowers(showcase)
@@ -131,12 +171,22 @@ func _sync_camera_light()->void:
 
 
 func _sync_hud()->void:
-	panel.visible=hud_visible and not plan.visible and not armory.visible
-	clock.visible=panel.visible and clock_enabled and loaded
-	toolbar.visible=panel.visible and not overview and loaded
+	var show_ui:=hud_visible and not plan.visible and not armory.visible
+	panel.visible=show_ui and (overview or not loaded)
+	$HUD.visible=show_ui and not overview and loaded
+	var drawer:bool=$HUD.visible and $HUD/Settings.button_pressed
+	clock.visible=show_ui and clock_enabled and loaded and not drawer
+	toolbar.visible=$HUD.visible and not drawer
 	notice.visible=toolbar.visible
 	weapon_name.visible=toolbar.visible and not $CombatHUD/CrossbowAmmo.visible
 	$CombatHUD.visible=(hud_visible or player_health<=0) and not plan.visible and not overview and not armory.visible
+	$CombatHUD/CrossbowAmmo.modulate.a=0. if drawer else 1.
+
+func _toggle_combat_view()->void:
+	for popup in _combat_view_popups:
+		if popup.visible:popup.hide()
+	hud_visible=not hud_visible
+	_sync_hud()
 
 func _hud()->void:
 	$MapHUD.add_child(clock)
@@ -152,19 +202,11 @@ func _hud()->void:
 	panel.mouse_filter=Control.MOUSE_FILTER_IGNORE
 	panel.position=Vector2(18,16)
 	$MapHUD.add_child(panel)
-	var row:=HBoxContainer.new()
-	row.mouse_filter=Control.MOUSE_FILTER_IGNORE
-	row.add_theme_constant_override("separation",16)
-	panel.add_child(row)
-	row.add_child(label)
+	panel.add_child(label)
 	grass_button.name="GrassToggle"
-	grass_button.focus_mode=Control.FOCUS_NONE
-	grass_button.custom_minimum_size=Vector2(144,40)
-	grass_button.add_theme_font_size_override("font_size",15)
 	grass_button.text="G   Ẩn cây cỏ"
 	grass_button.tooltip_text="Bật hoặc tắt cây thông, cỏ và hoa"
 	grass_button.pressed.connect(_toggle_vegetation)
-	row.add_child(grass_button)
 	label.add_theme_color_override("font_color",Color("edf4dc"))
 	label.add_theme_font_size_override("font_size",15)
 	label.mouse_filter=Control.MOUSE_FILTER_IGNORE
@@ -182,16 +224,18 @@ func _hud()->void:
 		toolbar.add_child(button)
 	wave_button.pressed.connect(_start_wave)
 	toolbar.add_child(wave_button)
+	toolbar.add_child(grass_button)
 	for b:Button in toolbar.get_children():
 		b.focus_mode=Control.FOCUS_NONE
-		b.custom_minimum_size=Vector2(94,40)
+		b.custom_minimum_size=Vector2(78,40)
 		b.add_theme_font_size_override("font_size",15)
 		b.add_theme_stylebox_override("normal",card)
 		var selected:=card.duplicate() as StyleBoxFlat
 		selected.bg_color=Color("f6c66a")
 		b.add_theme_stylebox_override("pressed",selected)
 		b.add_theme_color_override("font_pressed_color",Color("192823"))
-	wave_button.custom_minimum_size.x=164
+	grass_button.custom_minimum_size.x=135
+	wave_button.custom_minimum_size.x=160
 	wave_button.text="Z   Thêm zombie"
 	$MapHUD.add_child(notice)
 	notice.mouse_filter=Control.MOUSE_FILTER_IGNORE
@@ -223,7 +267,10 @@ func _hud()->void:
 	_fit_hud()
 
 func _toggle_vegetation()->void:
-	var enabled:=not forest.visible
+	_set_vegetation(not forest.visible)
+
+func _set_vegetation(enabled:bool)->void:
+	$HUD/MD2GrassToggle.set_pressed_no_signal(enabled)
 	forest.visible=enabled
 	# The forest owns the static trunk colliders. Remove them from physics
 	# while hidden so movement and shots cannot hit invisible trees.
@@ -234,7 +281,11 @@ func _toggle_vegetation()->void:
 
 func _fit_hud()->void:
 	var size:=get_viewport().get_visible_rect().size
-	var s:=minf(1.,(size.x-30.)/1250.)
+	var s:=minf(1.,minf(size.x/1280.,size.y/720.))
+	$HUD.scale=Vector2.ONE*s
+	$HUD.offset=Vector2(roundf((size.x-1280.*s)*.5),0.)
+	$CombatHUD/PlayerHealth.scale=$HUD.scale
+	$CombatHUD/PlayerHealth.position=$HUD.offset+Vector2(1086,17)*s
 	panel.scale=Vector2.ONE*s
 	toolbar.scale=Vector2.ONE*s
 	toolbar.position=Vector2(18,size.y-64*s)
@@ -244,7 +295,7 @@ func _fit_hud()->void:
 	$CombatHUD/CrossbowAmmo.scale=toolbar.scale
 	weapon_name.position=$CombatHUD/CrossbowAmmo.position+Vector2(0,4*s)
 	weapon_name.scale=toolbar.scale
-	$CombatHUD/LiveFPS.position=Vector2(size.x-110,44)
+	$CombatHUD/LiveFPS.position=Vector2(size.x-110,76*s)
 	if overview:camera.size=maxf(188.,230./size.aspect())
 
 func _toggle_armory()->void:
@@ -258,6 +309,7 @@ func _toggle_armory()->void:
 
 func _choose_weapon(slot:int)->void:
 	if not loaded or player_health<=0:return
+	$HUD/Weapon.select(_equipped_weapon)
 	if armory.visible:_toggle_armory()
 	weapon_pending=slot
 	_try_equip()
@@ -292,10 +344,18 @@ func _update_controls()->void:
 		action="Trái  Bắn nỏ    ·    Phải  Ngắm"
 	elif not player.aerial_melee_enabled:
 		action="Trái  Đánh    ·    Phải  Hướng đánh"
-	label.text="RỪNG THÔNG    /    "+action+"    ·    F  Vũ khí    ·    X  Đổi nhanh\nWASD  Chạy    ·    Shift  Đi bộ    ·    Space  Nhảy    ·    B  Toàn cảnh    ·    Tab  Sơ đồ    ·    T  Giờ    ·    H  Ẩn    ·    Shift + R  Chơi lại"
+	$HUD/Controls.text=action+"    ·    F  Vũ khí    ·    X  Đổi nhanh    ·    Z  Thêm zombie\nWASD  Chạy    ·    Shift  Đi bộ    ·    Space  Nhảy    ·    B  Toàn cảnh    ·    Tab  Sơ đồ    ·    H  Ẩn    ·    Shift + R  Chơi lại"
+
+func _start_crowd_spawn()->void:
+	if pending>0 or _crowd_spawns_left>0:return
+	var room:int=MAX_ALIVE-$Zombies.living()
+	if $HUD/CrowdSpawnCount.get_selected_id()>room:
+		$HUD/SpawnStatus.text="Còn chỗ cho %d zombie. Hãy chọn nhóm nhỏ hơn." % room
+		return
+	super._start_crowd_spawn()
 
 func _start_wave()->void:
-	if player_health<=0 or pending>0 or not loaded or overview or plan.visible or armory.visible:return
+	if player_health<=0 or pending>0 or _crowd_spawns_left>0 or not loaded or overview or plan.visible or armory.visible:return
 	pending=mini(WAVE_SIZE,MAX_ALIVE-$Zombies.living())
 	if pending<=0:return
 	wave+=1
@@ -306,7 +366,12 @@ func _start_wave()->void:
 func _encounter(dt:float)->void:
 	_try_equip()
 	var alive:int=$Zombies.living()
-	wave_button.disabled=pending>0 or alive>=MAX_ALIVE or player_health<=0
+	var busy:=pending>0 or _crowd_spawns_left>0
+	wave_button.disabled=busy or alive>=MAX_ALIVE or player_health<=0
+	$HUD/SpawnCrowd.disabled=wave_button.disabled
+	$HUD/SpawnZombie.disabled=wave_button.disabled
+	$HUD/SpawnBabyZombie.disabled=wave_button.disabled
+	$HUD/SpawnMossy.disabled=wave_button.disabled
 	wave_button.text="Z   +8   ·   %d zombie" % alive if alive<=MAX_ALIVE-WAVE_SIZE else "Z   +%d   ·   %d zombie" % [MAX_ALIVE-alive,alive]
 	# Only Z or the HUD button queues a wave. Traversal and target practice stay quiet.
 	if player_health<=0 or pending==0:return
@@ -327,6 +392,7 @@ func _restart()->void:
 	for mob in $Zombies.get_children():
 		mob.queue_free()
 	wave=0
+	$HUD/SpawnStatus.text=""
 	weapon_pending=-1
 	pending=0
 	notice.text=""
@@ -409,7 +475,8 @@ func _process(dt:float)->void:
 		if not $CombatHUD.visible:_sync_hud()
 	_encounter(dt)
 	idle=idle+dt if player.velocity.length_squared()<.01 and pending==0 and $Zombies.living()==0 and (not player.rifle or not player.rifle.held) else 0.
-	var limit:=10 if not get_window().has_focus() else (30 if idle>6. else ACTIVE_FPS)
+	var cap:=_frame_rate_override if _frame_rate_override>0 else ACTIVE_FPS
+	var limit:=10 if not get_window().has_focus() else (30 if idle>6. else cap)
 	if Engine.max_fps!=limit:Engine.max_fps=limit
 	cover.refresh(presentation.player_position(),false)
 
@@ -454,12 +521,8 @@ func _map_shortcut(e:InputEventKey)->void:
 		_:
 			if plan.visible:return
 			match code:
-				KEY_H,KEY_F1:
-					hud_visible=not hud_visible
-					_sync_hud()
-				KEY_T:
-					clock_enabled=not clock_enabled
-					_sync_hud()
+				KEY_H,KEY_F1:_toggle_combat_view()
+				KEY_T:_set_clock_visible(not clock_enabled)
 				KEY_G:_toggle_vegetation()
 				KEY_LEFT,KEY_RIGHT:
 					clock.nudge((60 if e.shift_pressed else 1)*(1 if code==KEY_RIGHT else -1))
