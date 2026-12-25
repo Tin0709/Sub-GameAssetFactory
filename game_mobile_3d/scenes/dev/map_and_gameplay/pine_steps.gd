@@ -8,6 +8,7 @@ var _max_drop := 0.0
 var _fall_speed := 0.0
 var _fall_age := 0.0
 var _approach_speed := 0.0
+var _corner_heading := Vector3.ZERO
 
 func reset() -> void:
 	super.reset()
@@ -44,11 +45,19 @@ func before_move(body: CharacterBody3D, intent: Vector3, delta: float, enabled: 
 		_eligible = true
 		_lip_y = body.global_position.y
 		return false
+	if lifting and not _corner_heading.is_zero_approx():
+		# Track the tested side of a grazing corner until the heel is clear.
+		var side := _front_normal.cross(Vector3.UP)
+		var gap := (_front_point - body.global_position).dot(side)
+		var correction := clampf(gap / maxf(delta, 0.06), -1.0, 1.0)
+		if correction * body.velocity.dot(side) < correction * correction:
+			body.velocity += side * (correction - body.velocity.dot(side))
 	if _eligible and (body.get_floor_normal().y > 0.999 or not is_finite(_lip_y)):
 		_lip_y = body.global_position.y
 	return lifting
 
 func _probe(body: CharacterBody3D, direction: Vector3, delta: float, minimum: float, maximum: float) -> float:
+	_corner_heading = Vector3.ZERO
 	var rise := super._probe(body, direction, delta, minimum, maximum)
 	# An axis-aligned ray exactly on a triangle seam can miss the front
 	# or its top. Retry just inside either side, with all clearance sweeps.
@@ -61,8 +70,10 @@ func _probe(body: CharacterBody3D, direction: Vector3, delta: float, minimum: fl
 				# A grazing capsule can catch even when its centre line misses the lip.
 				angles.append_array([-0.24, 0.24])
 			for angle: float in angles:
-				rise = super._probe(body, direction.rotated(Vector3.UP, angle), delta, minimum, maximum)
+				var heading := direction.rotated(Vector3.UP, angle)
+				rise = super._probe(body, heading, delta, minimum, maximum)
 				if rise > 0.0:
+					_corner_heading = heading
 					break
 		if rise <= 0.0:
 			return 0.0
@@ -87,6 +98,9 @@ func _supported(space: PhysicsDirectSpaceState3D, point: Vector3, direction: Vec
 
 func _still_supported(body: CharacterBody3D) -> bool:
 	if _elapsed == 0.0:
+		if not _corner_heading.is_zero_approx():
+			_entry_direction = _corner_heading
+			_diagonal_landing = true
 		var scale := smoothstep(0.18, 1.0, _target_y - _start_y)
 		_duration = lerpf(0.115, 0.235, scale) + 0.035 * (1.0 - smoothstep(2.0, 7.0, _approach_speed))
 	if super._still_supported(body):
