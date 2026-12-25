@@ -1,6 +1,7 @@
 shader_type spatial;
 render_mode specular_disabled;
 uniform sampler2D contacts : filter_linear, repeat_disable;
+uniform bool following=false;
 varying vec3 world;
 varying vec3 n;
 varying vec3 local;
@@ -12,6 +13,10 @@ void vertex(){
 	extent=vec3(length(MODEL_MATRIX[0].xyz),length(MODEL_MATRIX[1].xyz),length(MODEL_MATRIX[2].xyz));
 }
 void fragment(){
+	// Clear only an obstruction between the gameplay camera and Jade.
+	if(following && VERTEX.z > -23.45 && length((VERTEX.xy-vec2(0.,.68))*vec2(1.,.74)) < 1.2){
+		discard;
+	}
 	// Single clay material, no production surface maps. Keep the foot of a mass grounded.
 	float visibility=1.;
 	if(world.y<0.12){

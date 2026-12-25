@@ -1,17 +1,17 @@
 extends Node3D
 ## The Creek • composition masses only. Local façades look down +Z. Units = metres.
 ## Group by 32 m sectors so the player camera can reject off-screen geometry.
-const PAVING="a89f8f"
-const ROAD="777573"
-const LOT="918b82"
+const PAVING="bbb6ab"
+const ROAD="807f7d"
+const LOT="9d9c97"
 const TIMBER="785136"
-const GLASS="42525a"
+const GLASS="596568"
 const TRIM="eee0c2"
 const TEAL="386367"
-const RUST="a74731"
+const RUST="984c37"
 const SLATE="444549"
 const INK="272834"
-const BRICK="985041"
+const BRICK="905744"
 var rng:=RandomNumberGenerator.new()
 var sectors:Dictionary={}
 var exclusions:Array[Rect2]=[]
@@ -21,6 +21,8 @@ var roofs:Array[MultiMeshInstance3D]=[]
 var roof:=false
 var frame:=Transform3D.IDENTITY
 var sites:Array[Rect2]=[]
+var streets:Array[PackedVector2Array]=[]
+var paint:=ShaderMaterial.new()
 var contacts:=Image.create_empty(896,896,false,Image.FORMAT_R8)
 
 func shade(x,z,w,d,fade:float,strength:float)->void:
@@ -38,7 +40,7 @@ func shade(x,z,w,d,fade:float,strength:float)->void:
 func start(seed_id:int)->void:
 	rng.seed=seed_id
 	add_child(solid)
-	box(0,-.62,0,440,1,440,"838f54")
+	box(0,-.62,0,440,1,440,"76854f")
 	wall(0,-.5,0,200,1,200)
 	for s in [-1,1]:
 		wall(s*100,3,0,1,8,201)
@@ -64,7 +66,6 @@ func batch(t:Transform3D,c:Color)->void:
 
 func finish()->void:
 	var mesh:=BoxMesh.new()
-	var paint:=ShaderMaterial.new()
 	paint.shader=preload("res://scenes/dev/architecture/street_massing.gdshader")
 	paint.set_shader_parameter("contacts",ImageTexture.create_from_image(contacts))
 	mesh.material=paint
@@ -109,6 +110,7 @@ func parking(x,z,n:int,angle:=0.)->void:
 	frame=Transform3D.IDENTITY
 
 func strip(a:Vector2,b:Vector2,width:float,kind:="main",lines:=true)->void:
+	streets.append(PackedVector2Array([a,b]))
 	var mid:=(a+b)*.5
 	var run:=a.distance_to(b)
 	place(mid.x,mid.y,-rad_to_deg((b-a).angle()))
@@ -121,6 +123,23 @@ func strip(a:Vector2,b:Vector2,width:float,kind:="main",lines:=true)->void:
 	if main and lines:
 		for off in [-.145,.145]:
 			box(0,-.014,off,run,.012,.105,"d6aa54")
+	frame=Transform3D.IDENTITY
+
+func driveway(local_x:float,front:float,width:float)->void:
+	var p:=frame*Vector3(local_x,0,front)
+	var origin:=Vector2(p.x,p.z)
+	var ray:=origin+Vector2(frame.basis.z.x,frame.basis.z.z)*30.
+	var length:=INF
+	for seg in streets:
+		var hit=Geometry2D.segment_intersects_segment(origin,ray,seg[0],seg[1])
+		if hit!=null:length=minf(length,origin.distance_to(hit))
+	if is_inf(length) or length<1.:return
+	patch(local_x,front+length*.5,width,length,"a09a90",-.073)
+	reserve(local_x,front+length*.5,width,length,.1)
+
+func crossing_paint(x,z,angle:=0.)->void:
+	place(x,z,angle)
+	for i in range(-4,5):box(0,-.004,i*.88,2.4,.014,.37,"d7d1b9")
 	frame=Transform3D.IDENTITY
 
 func road(x,z,u,v,width:=8.5,kind:="main",lines:=true)->void:
@@ -195,7 +214,7 @@ func mass(x,z,w,d,h,angle,kind:String,paint,accent,style:=0)->void:
 					box((w*.5+.035)*s,1.89+i*2.96,d*.27*k,.1,1.6,1.34,GLASS)
 	else:
 		roof=true
-		box(0,h+.09,0,w+.4,.3,d+.4,SLATE)
+		box(0,h+.09,0,w+.4,.3,d+.4,"85827c" if kind=="market" else "645f57")
 		for side in [-1,1]:
 			box(0,h+.31,side*front,w+.45,.54,.4,paint)
 			box(w*.5*side,h+.31,0,.4,.54,d,paint)
@@ -206,6 +225,14 @@ func mass(x,z,w,d,h,angle,kind:String,paint,accent,style:=0)->void:
 		elif buildings%3==0:box(w*.31,h+.73,-d*.27,1.,1.28,.84,BRICK)
 		roof=false
 		var height:=minf(4.0,h-.52)
+		if kind=="shop":
+			# Service volume leaves a usable rear lane and breaks up the back elevation.
+			box(-w*.16,1.48,-front-.78,w*.54,3.,1.62,TIMBER)
+			wall(-w*.16,1.48,-front-.78,w*.54,3.,1.62)
+			box(-w*.16,3.,-front-.8,w*.58,.26,1.95,SLATE)
+			if h>6.8:
+				for i in [-1,1]:
+					box(i*w*.265,5.13,-front-.04,1.15,1.4,.13,GLASS)
 		if kind=="garage":
 			gable(0,0,w,d,h+.23,1.5,"53635b")
 			for i in 3:
@@ -221,7 +248,7 @@ func mass(x,z,w,d,h,angle,kind:String,paint,accent,style:=0)->void:
 				box(entry+k*1.14,1.42,front+.16,.18,2.84,.28,TRIM)
 			box(entry,1.28,front+.15,2.1,2.62,.2,"303d42")
 			if diner or kind=="gas":
-				if diner:gable(0,0,w+.4,d+.4,h+.24,1.5,"964733")
+				if diner:gable(0,0,w+.4,d+.4,h+.24,1.5,"864d3f")
 				for k in [-1,1]:box(k*w*.5,1.62,0,.19,1.9,d*.84,GLASS)
 				box(0,height,0,w+1.55,.71,d+1.55,accent)
 			else:
@@ -231,6 +258,11 @@ func mass(x,z,w,d,h,angle,kind:String,paint,accent,style:=0)->void:
 				for k in 3:box(w*.28*(k-1),5.56,front+.055,1.37,1.93,.17,GLASS)
 				box(0,h-.19,front+.1,w+.22,.43,.66,"d9ba92")
 			if kind=="market":
+				for i in range(-3,4):
+					box(i*w*.104,1.61,front+.14,.27,2.65,.26,paint)
+				box(w*.5+.03,2.4,0,.14,.48,d,accent)
+				driveway(-w*.418,front+1.,5.)
+				driveway(w*.418,front+1.,5.)
 				box(0,h-.5,front+.14,w,1.25,.45,accent)
 				box(entry,h-.38,front+.5,w*.42,1.98,.5,TRIM)
 				for k in [-1,1]:box(k*w*.42,1.8,front+1.52,.36,3.6,.36,TRIM)
@@ -243,6 +275,7 @@ func pumps(x,z,angle:=0.)->void:
 	box(0,5.34,0,17.8,.24,7.9,TRIM)
 	box(0,4.4,0,17.8,.22,7.9,TRIM)
 	for i in [-1,0,1]:
+		shade(i*6,0,1.8,4.6,1.8,.84)
 		box(i*6,2.25,0,.51,4.5,.61,TRIM)
 		box(i*6,.16,0,1.85,.34,4.6,PAVING)
 		box(i*6,1.18,.78,1.12,1.8,.89,"395472")
@@ -252,15 +285,18 @@ func pumps(x,z,angle:=0.)->void:
 func tree(x:float,z:float,h:float,y:=0.,street:=true)->void:
 	if street:shade(x,z,1.,1.,h*.42,.76)
 	var v:=rng.randf_range(.85,1.15)
-	var leaf:=Color(["456339","607838","395837","65793c","506939","375744"][rng.randi()%6])
+	var leaf:=Color(["475d38","5c733c","3b5539","63773f","546739","375744"][rng.randi()%6])
 	var r:=h*.64*v
 	box(x,y+h*.28,z,.48,h*.57,.54,"584231")
 	if street:wall(x,2.,z,.52,4,.52)
-	box(x,y+h*.58,z,r,h*.39,r*.93,leaf.darkened(.11))
-	box(x+h*.038,y+h*.805,z,r*.72,h*.28,r*.7,leaf)
+	box(x,y+h*.58,z,r*.85,h*.34,r*.83,leaf.darkened(.11))
+	box(x+h*.038,y+h*.805,z,r*.63,h*.28,r*.61,leaf)
 	for j in (11 if street else 3):
 		var pos:=Vector2.from_angle(j*2.4+v)*r*.396
-		box(x+pos.x,y+h*rng.randf_range(.48,.81),z+pos.y,r*.4,h*.27,r*.43,leaf.lightened(.014*(j%4)))
+		var offset:=rng.randf_range(.48,.81)
+		box(x+pos.x,y+h*offset,z+pos.y,r*.4,h*.27,r*.43,leaf.lightened(.014*(j%4)))
+		if street:
+			box(x+pos.x*1.27,y+h*(offset+.07),z+pos.y*1.27,r*.24,h*.22,r*.23,leaf.lightened(.019*(j%5)))
 
 func woodland()->void:
 	# Ridgelines continue beyond the 200 m playable survey.
@@ -284,6 +320,6 @@ func woodland()->void:
 			if r.has_point(p):
 				safe=false
 				break
-		if safe:tree(p.x,p.y,rng.randf_range(6.,14.) if fringe>80 else rng.randf_range(5.,9.))
+		if safe:tree(p.x,p.y,rng.randf_range(7.,15.) if fringe>80 else rng.randf_range(5.,9.))
 	finish()
 

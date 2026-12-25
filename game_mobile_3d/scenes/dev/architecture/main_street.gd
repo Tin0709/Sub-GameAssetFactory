@@ -36,7 +36,7 @@ func prepare(owner_lab)->void:
 	old_distance=lab.lighting.sun.directional_shadow_max_distance
 	old_time=lab.lighting.minutes
 	lab.lighting.set_display(true,true)
-	lab.lighting.set_minutes(900)
+	lab.lighting.set_minutes(810)
 	add_child(actors)
 	add_child(presentation)
 	add_child(view)
@@ -89,9 +89,9 @@ func lighting()->void:
 	env.fog_enabled=lens!=0
 	env.ambient_light_source=Environment.AMBIENT_SOURCE_COLOR
 	env.ambient_light_color=Color("7488ab").lerp(Color("bac6d2"),day)
-	env.ambient_light_energy=lerpf(.19,.41,day)
+	env.ambient_light_energy=lerpf(.19,.54,day)
 	env.tonemap_exposure*=1.07
-	env.adjustment_contrast=1.12
+	env.adjustment_contrast=1.09
 	env.adjustment_saturation=.88
 	env.fog_depth_begin=[0.,193.,46.,25.][lens]
 	env.fog_depth_end=[600.,385.,270.,200.][lens]
@@ -101,6 +101,7 @@ func lighting()->void:
 
 func set_lens(index:int)->void:
 	lens=index
+	plan.paint.set_shader_parameter("following",lens==3)
 	zoom=1.
 	orbit=0.
 	pitch=0.
@@ -115,7 +116,7 @@ func set_lens(index:int)->void:
 		var center:Vector2=Plans.CENTER[layout]
 		target=Vector3(center.x,2.,center.y)
 		orbit=Plans.ORBIT[layout]
-		pitch=.36
+		pitch=[.34,.36,.435][layout]
 	elif lens==2:
 		var eye:Vector2=Plans.EYE[layout]
 		var back:Vector2=eye-Plans.LOOK[layout]
