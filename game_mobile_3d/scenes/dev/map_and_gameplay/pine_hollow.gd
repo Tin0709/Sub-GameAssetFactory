@@ -2,6 +2,7 @@ extends "hollow_streets.gd"
 ## One shared floor and lighting rig with the valley. The cutaway changes only
 ## visual batches, so projectiles, walkers and zombies still meet the walls.
 const SIGNS:={"market":"HOLLOW MARKET","garage":"GARAGE","post":"POST","diner":"JUNE DINER","fuel":"PINE FUEL","store":"SUPPLY","motel":"MOTEL"}
+const RETAIL:=["market","diner","fuel","post","store"]
 const OPENING:=1.68
 const CLEAR_HEIGHT:=2.48
 var doors:Array[Vector3]=[]
@@ -23,7 +24,7 @@ func entrances(kind:String,face:int)->Array:
 	if face==0:
 		if kind=="garage":openings=[[-3.2,4.52],[3.2,4.52]]
 		elif kind=="motel":openings=[[-7.6,OPENING],[0.,OPENING],[7.6,OPENING]]
-		else:openings=[[0.,3.04 if kind=="market" else (2.18 if commercial else OPENING)]]
+		else:openings=[[0.,3.04 if kind=="market" else (2.18 if kind in RETAIL else OPENING)]]
 	elif face==2:
 		openings=[[0.,OPENING]]
 	elif face==1 and kind=="market":openings=[[0.,2.4]]
@@ -37,7 +38,7 @@ func build_lot(item:Array)->void:
 	var half:=w*.5
 	var depth:=d*.5
 	var home:=kind=="home"
-	var commercial:=kind in ["market","diner","fuel","post","store"]
+	var commercial:=kind in RETAIL
 	var h:=3.25 if home else (4.8 if kind=="chapel" else (4.16 if kind in ["market","garage"] else 3.56))
 	var base:=Transform3D(Basis(UP,PI if item[5] else 0.),Vector3(site.get_center().x,0.,site.get_center().y))
 	frame=base

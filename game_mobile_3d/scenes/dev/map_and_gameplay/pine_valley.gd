@@ -547,6 +547,7 @@ func _map_shortcut(e:InputEventKey)->void:
 			_pause_review()
 			if plan.visible:
 				plan.focus=Vector2(player.position.x,player.position.z)
+				plan.here=plan.focus
 				plan._select(0)
 		KEY_B:
 			if plan.visible:return
