@@ -1,4 +1,6 @@
-# The Creek · CP02 | Alder Foods
+# The Creek · Alder Foods
+
+**[CP02.5 · Ánh sáng, vật liệu và bộ phận dùng lại](CP025.md)** cập nhật các quy tắc dưới đây. Số đo và đánh giá CP02 ở cuối trang là mốc trước khi tinh chỉnh.
 
 Bản chuẩn đề xuất cho công trình thương mại trong [ArchitectureLab](../ArchitectureLab.tscn). Mở lab, nhấn **M**, chọn **D**. Có thể vào thẳng bằng đối số người dùng `-- --alder`. A, B và C vẫn dựng từ các phương án ban đầu. D dùng ngã ba, hai cầu và xóm bên suối của C, sân thoáng và bãi xe của A, nhịp dãy phố và tháp nhà thờ của B. Các nhà khác là khối thử bố cục. Mốc trước CP02 trong lịch sử cục bộ là `4e029e2c`.
 
@@ -11,6 +13,7 @@ Bản chuẩn đề xuất cho công trình thương mại trong [ArchitectureLa
 | J | Tám điểm theo vòng từ rau quả qua kệ, thu ngân, tủ đông, hành lang, kho, bến nhận hàng rồi về cửa chính. Nút hiện tên điểm sắp tới. |
 | B, L | Ẩn mái thủ công và chuyển qua 07:00, 12:00, 16:30, 22:00. Khi theo chân Jade, mái tự mở gần nhà. Dùng F để nhìn trần hoặc V để khảo sát mái. |
 | N | Chuyển toàn cảnh hoạt động và sau dịch. Tắt điện, cất thực phẩm tươi và một phần hàng dự trữ, bật ba lớp độc lập. |
+| E, P, O | So cạnh A–D, lá A–C và cách mở mái trong D. Xem dây leo bằng N hoặc Cây dại. |
 | Bụi & lá khô, Cây dại, Dấu vết | Bật từng nhóm riêng. N đặt lại ba nhóm theo trạng thái chung. |
 | R, H, Z, Esc | Đặt lại camera, ẩn giao diện, đổi giới hạn FPS của lab, trở ra bộ sưu tập. |
 
@@ -22,7 +25,7 @@ Cửa trượt, cửa phòng và cửa kho đặt sẵn ở tư thế mở. Đâ
 2. **Mẫu đã duyệt.** Mở lại nhà gỗ bằng 9 rồi F4. [CottageVisit](../cottage_visit.gd) dùng profile 3, khung 2 và nội thất 1. So Jade ở điểm 7 và 8. [Khung C](../orchard_house.gd) có trụ 310 mm, đố cửa 265 mm, đà trên 305 mm và dầm 325 mm. Giữ các mốc đầu cho mặt tiền. Khung nhôm, tay nắm và mép kệ có tiết diện nhỏ hơn. Đồ B giữ mặt bàn và chân chắc. Mặt quầy 104 mm là lựa chọn của Alder. Mặt băng chuyền cao khoảng 1,09 m.
 3. **Ba cấp hình.** Nhận ra mái bằng, khối tường và khoảng sân ở góc bản đồ. Đọc được vòm che ngang, biển men, ba dải kính, cửa giao hàng, các cụm máy và đường đi khi nhìn ¾. Chỉ khi đến gần mới cần tem giá, lưới xe đẩy, khe thông gió và giấy trên bảng tin. Những phần đổi đường bao, tạo bóng, có khe hở hoặc cần đọc ở nhiều góc dùng mesh. Vân, vữa, mép gạch và đốm màu dùng texture. Chữ khối nổi gộp nét ngang.
 4. **Màu và vật liệu.** Khối lớn dùng kem sa thạch #dbc398, gạch chân tường #aa5941 và mái xám. Xanh lá sẫm #236355 nối mái che với quầy thu ngân và phân khu. Giữ vàng #f5b544 và đỏ #b74630 cho chỉ hướng, giá, cảnh báo và logo. Kim loại bắt sáng hẹp, gạch và nhựa đường nhám, kính pha lam, giấy và gỗ ấm. Không phủ màu nhấn lên toàn bộ nền. Chừa khoảng nghỉ ở sân, mặt mái và lối đứng trước dãy kệ.
-5. **UV và độ sâu.** Hai mesh hộp chung, một loại vát 1 segment. Cạnh vát bị giới hạn ở 34% cạnh ngắn nhất. Cỡ thường dùng 12–24 mm trên kệ và đố, 28–48 mm trên cột, bệ và máy. Mặt phẳng có pháp tuyến riêng. Lấy UV cục bộ theo mét trước khi xoay, 16 px/m với nearest + mip. Chọn hướng vân theo thanh gỗ, dùng END cho khối đầu thớ. Gỗ ván lớn dùng pixel ×1,22 như C. Highlight đứt quãng chỉ trên bevel, mạnh hơn trên kim loại. Giữ độ mềm bằng khối, tương phản thấp và độ nhám khi làm vải.
+5. **UV và độ sâu.** Hai mesh hộp chung, một loại vát 1 segment. Cạnh vát bị giới hạn ở 34% cạnh ngắn nhất. Cỡ thường dùng 12–24 mm trên kệ và đố, 28–48 mm trên cột, bệ và máy. Mặt phẳng có pháp tuyến riêng. Lấy UV cục bộ theo mét trước khi xoay, 16 px/m với nearest + mip. Chọn hướng vân theo thanh gỗ, dùng END cho khối đầu thớ. Gỗ ván lớn dùng pixel ×1,22 như C. Dùng cạnh C theo vật liệu trên bevel và giảm sáng tại mối nối. Giữ A và B để đối chứng. Giữ độ mềm bằng khối, tương phản thấp và độ nhám khi làm vải.
 6. **Tiếp xúc.** Nhà gỗ mẫu dùng 16 ô/m. Cho cả siêu thị dùng trường R8 thưa hơn, 6 ô/m, 288 × 72 × 288, khoảng 5,7 MiB. Lấy mẫu quanh pháp tuyến ở mối nối, mở rộng trên sàn. Đây là xấp xỉ tĩnh. Bỏ qua chi tiết xoay chéo, chữ, thực phẩm có thể cất và lớp sau dịch. Tránh tô viền đen lên mọi cạnh. Kiểm tra chân tủ, cột trên bệ và vùng quanh gầm bàn ở cả sáng và tối.
 7. **Đời sống.** Nhịp cột thay đổi theo cửa, logo lệch về lối vào và đường ống gom về phía hậu cần. Một mảng vá trên mái, một giá đào cạnh đường, một bản tin địa phương và cốc trên bàn nghỉ kể về ngày thường. Hàng đổi loại theo cụm, độ đầy khác nhau, có chỗ trống. Khi đóng cửa, còn lại xe đẩy, thùng hàng, tờ rơi, ván và dây leo. Giữ đường thoát rõ và cấu trúc nguyên vẹn.
 
