@@ -231,3 +231,39 @@ func pumps(x,z,angle:=0.)->void:
 		wall(i*6,2,0,1.6,4.,3.)
 	frame=Transform3D.IDENTITY
 
+func tree(x:float,z:float,h:float,y:=0.,street:=true)->void:
+	var v:=rng.randf_range(.85,1.15)
+	var leaf:=Color(["456339","607838","395837","65793c","506939","375744"][rng.randi()%6])
+	var r:=h*.58*v
+	box(x,y+h*.28,z,.48,h*.57,.54,"584231")
+	if street:wall(x,2.,z,.52,4,.52)
+	box(x,y+h*.58,z,r,h*.39,r*.93,leaf.darkened(.11))
+	box(x+h*.038,y+h*.805,z,r*.72,h*.28,r*.7,leaf)
+	for j in (5 if street else 2):
+		var pos:=Vector2.from_angle(j*2.4+v)*r*.396
+		box(x+pos.x,y+h*rng.randf_range(.48,.76),z+pos.y,r*.48,h*.27,r*.52,leaf.lightened(.022*j))
+
+func woodland()->void:
+	# Ridgelines continue beyond the 200 m playable survey.
+	for iz in range(-186,187,12):
+		for ix in range(-186,187,12):
+			var edge:=maxi(absi(ix),absi(iz))
+			if edge<102:continue
+			var slope:=.47+.17*sin(ix*.044+iz*.057)+.086*cos(iz*.083-ix*.03)
+			var y:=maxf(0.,roundf((edge-102)*slope+rng.randf_range(-1,2)))
+			if edge<113 and (absi(ix)<95 or absi(iz)<95):y=0
+			box(ix,y*.5-1.,iz,12,y+2,12,"617144")
+			for j in (5 if edge<151 else 3):
+				tree(ix+rng.randf_range(-6,6),iz+rng.randf_range(-6,6),rng.randf_range(7,15),y,false)
+	for i in 1100:
+		var p:=Vector2(rng.randf_range(-99,99),rng.randf_range(-99,99))
+		var edge:=p.abs().max_axis_index()
+		if absf(p[edge])<86 and rng.randf()>.08+.098*cos(p.x*.092+p.y*.15):continue
+		var safe:=true
+		for r in exclusions:
+			if r.has_point(p):
+				safe=false
+				break
+		if safe:tree(p.x,p.y,rng.randf_range(5.,11.))
+	finish()
+
