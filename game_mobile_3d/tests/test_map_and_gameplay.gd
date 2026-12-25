@@ -166,6 +166,8 @@ func run():
 		for batch in tile.get_children():
 			check(batch.is_visible_in_tree(),"Restore all streamed batches")
 	# Push directly against the southern rim with a running jump.
+	app.wave=1 # Keep this terrain check clear of the automatic opening wave.
+	app._set_combat_audio(false)
 	app.yaw=-atan2(12.,16.)
 	var rim_spawn:=Vector3(0.,land.RIM_HEIGHT+.003,64.7)
 	app.player._reset_map_actor_at(rim_spawn,0.)
@@ -195,8 +197,6 @@ func run():
 		var expected:float=land.RIM_HEIGHT if action=="move_right" else 0.
 		check(absf(app.player.position.y-expected)<.01,"Cross three half blocks "+action)
 	check(false_falls==0,"Keep running across the terraces without a fall animation")
-	# Let Godot release active combat and landing voices before ending the tree.
-	app._set_combat_audio(false)
 	app.queue_free()
 	for i in 8:await physics_frame
 	print("Checks failed ",failures)
