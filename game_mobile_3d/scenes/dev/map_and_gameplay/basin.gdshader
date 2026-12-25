@@ -72,7 +72,7 @@ uniform sampler2D data_map : filter_linear, repeat_disable;
 uniform sampler2D tree_cover : filter_linear, repeat_disable;
 uniform bool trees_visible = true;
 uniform sampler2D turf : source_color, filter_nearest_mipmap, repeat_enable;
-uniform vec4 grid;
+uniform vec4 basin_grid;
 uniform vec3 walker;
 uniform float cutaway;
 uniform float rim_height;
@@ -86,14 +86,14 @@ float grain(vec2 q) {
 }
 
 void vertex(){
-	p=VERTEX/grid.w;
+	p=VERTEX/basin_grid.w;
 	face=NORMAL;
 	if(!IN_SHADOW_PASS) VERTEX.y-=max(0.,VERTEX.y-rim_height)*cutaway;
 }
 
 void fragment(){
 	if (p.y < -4.) discard;
-	vec2 uv=(p.xz-grid.xy)/grid.z;
+	vec2 uv=(p.xz-basin_grid.xy)/basin_grid.z;
 	vec4 cell=texture(data_map,uv);
 	float cover=trees_visible ? texture(tree_cover,uv).r : 0.;
 	vec2 tex=face.y>.5?p.xz:vec2(p.x+p.z,p.y);
@@ -106,7 +106,7 @@ void fragment(){
 	path*=.85+.14*group;
 	vec3 earth=mix(vec3(.22,.112,.04),vec3(.35,.184,.07),cell.g)*fine;
 	vec3 grass=texture(turf,p.xz).rgb*mix(vec3(.57,.86,.83),vec3(1.20,1.04,.87),cell.b)*(.72+.55*cell.a);
-	float height=p.y*grid.w;
+	float height=p.y*basin_grid.w;
 	if(!ridge_enabled && height>3.0 && p.z<0.)discard;
 	if(!exterior_enabled && height>3.0 && p.z>=0.)discard;
 	float fold=(cell.r*255.-80.)*.25-p.y;
@@ -131,16 +131,16 @@ void fragment(){
 	float growth=smoothstep(.42,.74,cell.b+.25*group)*smoothstep(1.,4.,height)*(1.-smoothstep(8.,12.,height));
 	surface=mix(surface,grass*.64,growth*moss*.85);
 	if(face.y<.5){
-		float top=(texelFetch(data_map,ivec2(floor(p.xz-grid.xy-face.xz*.48)),0).r*255.-80.)*.25;
+		float top=(texelFetch(data_map,ivec2(floor(p.xz-basin_grid.xy-face.xz*.48)),0).r*255.-80.)*.25;
 		float lip=1.-smoothstep(.09,.18,top-p.y-.1*group);
 		vec3 bank=mix(side_color,stone,smoothstep(.8,3.7,top));
 		surface=mix(bank,surface*.84,lip);
 		surface=mix(surface,grass*.54,growth*vines*step(.36,grain(floor(tex*vec2(4.,.65)))));
 	}
 	surface=mix(surface,vec3(.78,.84,.88)*fine,smoothstep(17.,19.,height+cell.a*2.7+px*.5));
-	vec3 delta=p*grid.w-walker;
+	vec3 delta=p*basin_grid.w-walker;
 	float foot=1.-smoothstep(.04,.52,length(delta*vec3(1.,.84,1.15)));
-	vec3 world=p*grid.w;
+	vec3 world=p*basin_grid.w;
 	float cloud=world_cloud_shade(world);
 	float sky=gaf_ground_canopy_sky(gaf_spruce_sky(world,CAMERA_POSITION_WORLD));
 	float top=step(.5,face.y);

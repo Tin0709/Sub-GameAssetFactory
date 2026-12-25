@@ -111,7 +111,7 @@ func build(root_path:String) -> void:
 		tile.generate_mipmaps()
 		surface.set_shader_parameter("turf",ImageTexture.create_from_image(tile))
 		turf_verified=true
-	surface.set_shader_parameter("grid",Vector4(START.x,START.y,SIDE,B))
+	surface.set_shader_parameter("basin_grid",Vector4(START.x,START.y,SIDE,B))
 	surface.set_shader_parameter("data_map",ImageTexture.create_from_image(Image.create_from_data(SIDE,SIDE,false,Image.FORMAT_RGBA8,field)))
 	for z in range(-HALF,HALF,TILE):
 		for x in range(-HALF,EAST,TILE):
