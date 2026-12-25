@@ -74,6 +74,25 @@ func run():
 	var cover=app.cover
 	check(cover._meshes.size()==13 and cover._meshes.count(null)==0,"Missing grass fans or flowers")
 	var spawn_tile=cover.live[Vector2i.ZERO]
+	check(app.player.run_speed==7. and app.player.walk_speed==2.,"MechanicLab speeds")
+	check(app.clock.visible and app.clock.slider.value==720,"Start at noon")
+	key(KEY_T)
+	check(not app.clock.visible and app.panel.visible,"Hide clock only")
+	key(KEY_T)
+	key(KEY_H)
+	check(not app.clock.visible and not app.panel.visible,"Hide HUD")
+	key(KEY_H)
+	check(app.clock.visible,"Restore clock")
+	for minute in [0,315,435,720,1020,1160,1320,1440]:
+		app.clock.slider.value=minute
+		check(is_equal_approx(app.showcase.hour,(minute%1440)/60.),"Clock sync %s"%minute)
+		if not app.daylight.samples.is_empty():
+			var row=app.daylight.samples[minute%1440]
+			check(app.sun.basis.is_equal_approx(row[0][0]),"Sun direction %s"%minute)
+			check(is_equal_approx(app.env.ambient_light_energy,row[1][1]),"Sky %s"%minute)
+	key(KEY_RIGHT)
+	check(app.clock.slider.value==1,"Wrap midnight")
+	app.clock.select(1)
 	Input.action_press("move_forward")
 	for i in 40:await physics_frame
 	Input.action_release("move_forward")
@@ -104,7 +123,7 @@ func run():
 	check(app.overview and not app.cover.visible,"Overview")
 	key(KEY_TAB)
 	await process_frame
-	check(app.plan.visible and root.disable_3d,"Tab")
+	check(app.plan.visible and root.disable_3d and not app.clock.visible,"Tab")
 	key(KEY_2)
 	await process_frame
 	check(app.plan.level==1,"Plan 2")

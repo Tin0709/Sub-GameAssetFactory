@@ -91,6 +91,8 @@ func _exit_tree()->void:
 	Engine.max_fps=previous_fps
 
 func _missing(item:String)->void:
+	for component in [showcase,look,ambient,cover]:
+		if not component.get_parent():component.free()
 	label.text="Thiếu dữ liệu riêng cho "+item+"    ·    Kiểm tra MD2_RESEARCH_ROOT    ·    Tab  Sơ đồ"
 	push_warning(label.text)
 
@@ -107,7 +109,7 @@ func _lighting()->void:
 	showcase.set_lab_sky_profile(cover.Forest)
 	if not daylight.load_local():
 		push_warning("Dùng ánh sáng lab mặc định. Chạy sample_day.gd để cập nhật thông số WorldMap.")
-	$HUD.add_child(clock)
+	clock.show()
 	clock.changed.connect(_set_minutes)
 	clock.select(1)
 
@@ -133,6 +135,8 @@ func _sync_hud()->void:
 	clock.visible=panel.visible and clock_enabled and loaded
 
 func _hud()->void:
+	$HUD.add_child(clock)
+	clock.hide()
 	var card:=StyleBoxFlat.new()
 	card.bg_color=Color("102327df")
 	card.set_corner_radius_all(10)
