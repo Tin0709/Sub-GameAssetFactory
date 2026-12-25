@@ -1,7 +1,7 @@
 extends Node3D
 ## Level 01. Isolated traversal study with the same walking camera as MechanicLab.
 const Hero = preload("res://scenes/dev/first_morning/hiker.gd")
-const Skin = preload("res://scripts/mechanic_lab_player_skin.gd")
+const JadeSkin = preload("res://scripts/mechanic_lab_player_skin.gd")
 const SkyRecipe = preload("res://scripts/world_map_ambient_recipe.gd")
 const ARM := Vector3(12,15,16)
 const DEFAULT_SIZE := 14.5
@@ -10,7 +10,7 @@ var land := preload("basin.gd").new()
 var forest := preload("pines.gd").new()
 var cover := preload("grass.gd").new()
 var player: Hero
-var jade: Skin
+var jade: JadeSkin
 var sun := DirectionalLight3D.new()
 var env := Environment.new()
 var loaded := false
@@ -52,7 +52,7 @@ func _ready() -> void:
 	presentation.setup()
 	for m in player.find_children("*","MeshInstance3D",true,false):
 		m.hide()
-	jade=Skin.new()
+	jade=JadeSkin.new()
 	if not jade.setup(player,"Jade"):
 		jade.free()
 		_missing("Jade")
