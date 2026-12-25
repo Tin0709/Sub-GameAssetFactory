@@ -45,6 +45,38 @@ func bench(label:String):
 	for series in stats:series.sort()
 	print("BENCH ",label," median_gpu_ms=",stats[0][30]," p95=",stats[0][56]," cpu_render_ms=",stats[1][30]," draws=",stats[2][30]," primitives=",stats[3][30])
 
+func eye(id:String,at:Vector3,to:Vector3,show:=false):
+	s.set_lens(2)
+	s.actor.visible=show
+	s.view.fov=63.
+	s.view.position=s.plan.market.to_global(at)
+	s.view.look_at(s.plan.market.to_global(to))
+	await capture(id)
+
+func orbit(id:String,a:float,p:float,width:float,focus:Vector3):
+	s.set_lens(1)
+	s.actor.show()
+	s.orbit=deg_to_rad(a+31)
+	s.pitch=deg_to_rad(p)
+	s.zoom=width/28.
+	s.target=s.plan.market.to_global(focus)
+	s.frame_view()
+	await capture(id)
+
+func exteriors():
+	await orbit("hero",32,23,24,Vector3(0,2.4,4))
+	await eye("arrival",Vector3(8,1.68,25),Vector3(-2,3,10),true)
+	await orbit("west",-67,24,25,Vector3(0,2,3))
+	await orbit("east",81,31,27,Vector3.ZERO)
+	await orbit("roof",0,72,29,Vector3(0,3,0))
+	await orbit("back",207,24,23,Vector3(0,2,-4))
+	board("tour")
+	await eye("dock",Vector3(-16,1.64,-16),Vector3(-8,1.7,-10))
+	await eye("service",Vector3(16,1.64,-16),Vector3(6,1.6,-10))
+	await eye("canopy",Vector3(-14,1.7,14),Vector3(0,1.95,10),true)
+	await orbit("district",124,33,99,Vector3(0,3,40))
+	board("detail")
+
 func run():
 	var args:=OS.get_cmdline_user_args()
 	out=args[0]
@@ -82,12 +114,13 @@ func run():
 	s.zoom=28./float(s.Plans.SIZE[s.layout])
 	s.frame_view()
 	await capture("lot")
-	await bench("front")
+	if mode!="draft":await bench("front")
 	s.set_lens(3)
 	s.player._reset_map_actor_at(Vector3(-12,.02,-5),.15)
 	await capture("walk")
-	await bench("jade")
+	if mode!="draft":await bench("jade")
 	board("matched")
+	if mode!="base":await exteriors()
 	lab.command("back")
 	print("REVIEW DONE ",not fail)
 	quit(1 if fail else 0)
