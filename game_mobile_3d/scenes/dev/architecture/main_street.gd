@@ -25,6 +25,7 @@ var old_distance:=0.
 var paused:=false
 var eyes:=false
 var point:=-1
+var settling:=false
 const STOPS:=[Vector2(-9.9,5.75),Vector2(-2.36,1.8),Vector2(1.92,5.81),Vector2(9.,1.),Vector2(8.58,-5.12),Vector2(-10.8,-7.),Vector2(-10.8,-14.),Vector2(-6.,15.)]
 const NAMES:=["Rau quả","Dãy kệ","Thu ngân","Đông lạnh","Nhân viên","Trong kho","Nhập hàng","Lối vào"]
 
@@ -40,6 +41,7 @@ func update_cover()->void:
 		m.ambient.shade(m.to_local(player.global_position),m.mat.get_shader_parameter("night"),not m.aged)
 	plan.market.open_roof(not covered or (follow and within))
 	# Far orthographic shots can never see those fixtures through the closed roof.
+	settling=not plan.market.opened and plan.market.cover.amount>0.
 	var interior_visible:bool=plan.market.opened or plan.market.cover.amount>0. or lens==2 or eyes or pitch<.42
 	for key in ["staff","fresh","goods","reserve"]:
 		plan.market.layers[key].visible=interior_visible and (key not in ["fresh","reserve"] or not plan.market.aged)
@@ -211,6 +213,7 @@ func moving()->bool:
 
 func _process(dt:float)->void:
 	if not plan:return
+	if settling and plan.market and plan.market.cover.amount==0.:update_cover()
 	if lens==3:
 		if player:
 			target=player.showcase_display_position()

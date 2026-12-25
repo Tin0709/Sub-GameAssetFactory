@@ -200,6 +200,9 @@ func more():
 	if mode=="film":
 		await film()
 		return
+	if mode=="review":
+		await compare()
+		return
 	if mode=="alpha":
 		await transparency()
 		return
@@ -371,3 +374,49 @@ func transparency():
 		transparent.set_shader_parameter("opacity",opacity)
 		await capture("transparent"+str(images.size()))
 	board("alpha")
+
+func compare():
+	var original:=out.get_base_dir().get_base_dir().path_join("release")
+	var now:=out.get_base_dir().path_join("final")
+	for name in ["office","wc","night","play1","closed","staff"]:
+		for folder in [original,now]:
+			var img:=Image.load_from_file(folder.path_join(name+".webp"))
+			check(img!=null,name)
+			img.convert(Image.FORMAT_RGB8)
+			img.resize(576,324,Image.INTERPOLATE_LANCZOS)
+			images.append(img)
+		if images.size()==6:board("before_after" if name=="night" else "before_after2")
+	for phase in 4:
+		lab.lighting.set_phase(phase)
+		await eye("loading"+str(phase),Vector3(-10.78,1.67,-6.78),Vector3(-10.81,.48,-10.55))
+		await eye("till"+str(phase),Vector3(-2.,1.64,2.52),Vector3(.27,1.,9.58))
+	board("daylight")
+	lab.lighting.set_minutes(810)
+	s.lighting()
+	for i in 3:
+		s.set_lens(3)
+		s.command("stop")
+		s.command("stop")
+		s.orbit=deg_to_rad([14,121,230][i])
+		s.zoom=[.56,.96,1.37][i]
+		s.pitch=[.49,.72,1.11][i]
+		s.frame_view()
+		await capture("yaw"+str(i))
+		s.command("pov")
+		check(s.eyes,"eyes")
+		await wait_frames()
+		check(not m.cover.hidden,"roof restored")
+		s.command("pov")
+		await wait_frames()
+		check(m.cover.hidden,"cutaway restored")
+	s.set_lens(3)
+	s.command("age")
+	s.command("leaves")
+	s.command("edges")
+	s.command("reveal")
+	check(m.finish_mode==3 and m.cover.mode==0 and m.plants.variant==2,"cycle")
+	s.show_layout(0)
+	s.show_layout(3)
+	s.set_lens(1)
+	await capture("restore")
+	board("rotation")
