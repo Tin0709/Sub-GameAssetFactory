@@ -59,6 +59,7 @@ func populate(land:Basin, root:String) -> bool:
 		batch.multimesh=mm
 		batch.material_override=canopy
 		batch.extra_cull_margin=.35
+		batch.custom_aabb=mm.get_aabb().expand(Vector3(mm.get_aabb().get_center().x,0.,mm.get_aabb().get_center().z))
 		add_child(batch)
 		batches[key]=batch
 	return true

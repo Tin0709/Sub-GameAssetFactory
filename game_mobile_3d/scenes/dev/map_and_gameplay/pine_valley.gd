@@ -18,6 +18,7 @@ var overview := false
 var zoom := DEFAULT_SIZE
 var yaw := 0.
 var camera_floor := 0.
+var cutaway := 0.
 var previous_fps := Engine.max_fps
 var idle := 0.
 var panel := PanelContainer.new()
@@ -137,6 +138,7 @@ func _reset()->void:
 	zoom=DEFAULT_SIZE
 	yaw=0.
 	camera_floor=0.
+	cutaway=0.
 	player._reset_map_actor_at(Vector3(0,.06,0),.55)
 	cover.refresh(Vector3.ZERO,true)
 	_view(false)
@@ -152,22 +154,37 @@ func _view(wide:bool)->void:
 		camera.look_at(Vector3(0,4,0))
 		camera.size=maxf(188.,230./get_viewport().get_visible_rect().size.aspect())
 		forest.canopy.set_shader_parameter("view_ray",Vector3.ZERO)
-		land.surface.set_shader_parameter("view_ray",Vector3.ZERO)
+		_ridge_cutaway(0.)
 		label.text="01   RỪNG THÔNG     /     Toàn cảnh     ·     B  Trở về     ·     Tab  Sơ đồ     ·     H  Ẩn"
 	else:
 		label.text="01   RỪNG THÔNG     /     WASD  Chạy    ·    Shift  Đi bộ    ·    Space  Nhảy    ·    B  Toàn cảnh    ·    Tab  Sơ đồ    ·    H  Ẩn"
+
+func _ridge_cutaway(amount:float)->void:
+	land.surface.set_shader_parameter("cutaway",amount)
+	forest.canopy.set_shader_parameter("cutaway",amount)
 
 func _follow(p:Vector3)->void:
 	var floor_height:=clampf(land.height(p.x/land.B,p.z/land.B),0.,1.6)
 	camera_floor=lerpf(camera_floor,floor_height,1.-exp(-12.*get_process_delta_time()))
 	var ground:=Vector3(p.x,camera_floor,p.z)
 	var arm:=ARM.rotated(Vector3.UP,yaw)*1.92
+	# When looking through the ridge, lower the non-walkable tier and its
+	# planting together. Leave all collision and the walkable steps intact.
+	var axis:=Vector2(arm.x,arm.z).normalized()
+	var at:=Vector2(p.x,p.z)
+	var conceal:=0.
+	for i in range(1,27):
+		var probe:=at+axis*i
+		var h:=land.height(probe.x/land.B,probe.y/land.B)
+		if h>2.:
+			conceal=maxf(conceal,1.-clampf((camera_floor+.75*i-2.5-1.12)/(h-1.12),.16,1.))
+	cutaway=lerpf(cutaway,conceal,1.-exp(-10.*get_process_delta_time()))
+	_ridge_cutaway(cutaway)
 	camera.position=ground+arm
 	camera.look_at(ground)
 	camera.size=zoom
 	forest.canopy.set_shader_parameter("focus",p+Vector3.UP)
 	forest.canopy.set_shader_parameter("view_ray",arm.normalized())
-	land.surface.set_shader_parameter("view_ray",arm.normalized())
 	land.surface.set_shader_parameter("walker",p)
 
 func _process(dt:float)->void:

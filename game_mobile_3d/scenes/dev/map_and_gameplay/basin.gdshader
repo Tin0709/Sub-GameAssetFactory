@@ -5,7 +5,7 @@ uniform sampler2D tree_cover : filter_linear, repeat_disable;
 uniform sampler2D turf : source_color, filter_nearest_mipmap, repeat_enable;
 uniform vec4 grid;
 uniform vec3 walker;
-uniform vec3 view_ray;
+uniform float cutaway;
 varying vec3 p;
 varying vec3 face;
 
@@ -18,6 +18,7 @@ float grain(vec2 q) {
 void vertex(){
 	p=VERTEX/grid.w;
 	face=NORMAL;
+	VERTEX.y-=max(0.,VERTEX.y-1.12)*cutaway;
 }
 
 void fragment(){
@@ -49,9 +50,6 @@ void fragment(){
 	}
 	surface=mix(surface,vec3(.78,.84,.88)*fine,smoothstep(17.,19.,height+cell.a*2.7+px*.5));
 	vec3 delta=p*grid.w-walker;
-	// Remove a foreground ridge when the camera looks through it at the foothills.
-	float front=dot(delta,view_ray);
-	if(height>2. && front>0. && length(delta-view_ray*front)<3.2) discard;
 	float foot=1.-smoothstep(.04,.52,length(delta*vec3(1.,.84,1.15)));
 	ALBEDO=mix(surface,earth,path)*(contact+rim)*(1.-.68*cover)*(1.-.48*foot);
 	ROUGHNESS=1.;
