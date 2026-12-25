@@ -242,12 +242,12 @@ func fork(upgrade:=false)->void:
 		house(-63-i%2*4,-28-17*i,90,i+3)
 	for i in 3:
 		house(53+17*i,41,180,i+1)
-		house([13,27,53][i],[-29,-38,-53][i],31,i+2)
+		if i>0 or not upgrade:house([13,27,53][i],[-29,-38,-53][i],31,i+2)
 	for p in [Vector2(-61,53),Vector2(-44,54),Vector2(-12,53),Vector2(-3,49),Vector2(21,52),Vector2(26,53),Vector2(-53,71),Vector2(-21,70),Vector2(16,74),Vector2(60,69),Vector2(64,70)]:
 		tree(p.x,p.y,rng.randf_range(5,10))
 	if upgrade:
 		tree(-32,6,9)
-		tree(6,-16,8)
+		tree(10,-11,7)
 	else:
 		tree(-29,-3,8)
 		tree(4,-11,7)
@@ -257,4 +257,6 @@ func fork(upgrade:=false)->void:
 	tree(5,11,8)
 	tree(22,4,10)
 	poles([Vector2(-87,29.25),Vector2(-58,29.25),Vector2(-27,29.25),Vector2(4,29.25),Vector2(31,29.25),Vector2(63,29.25),Vector2(92,29.25)])
-	poles([Vector2(-41,19),Vector2(-17,5),Vector2(6,-9),Vector2(29,-23),Vector2(57,-40),Vector2(81,-54)])
+	if upgrade:
+		poles([Vector2(-40,20),Vector2(-14,5),Vector2(11,-10),Vector2(29,-21),Vector2(57,-38),Vector2(81,-52)])
+	else:poles([Vector2(-41,19),Vector2(-17,5),Vector2(6,-9),Vector2(29,-23),Vector2(57,-40),Vector2(81,-54)])
