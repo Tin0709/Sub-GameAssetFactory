@@ -15,7 +15,7 @@ class Probe:
 		var k:int=basin.offset(floori(p.x/basin.B),floori(p.z/basin.B))
 		var path:=float(basin.field[k+1])/255.
 		var turf:=Vector3(.098,.16,.049).lerp(Vector3(.225,.131,.062),path)
-		if p.x>60. and basin.Hollow.on_paving(Vector2(p.x,p.z)):turf=Vector3(.15,.148,.14)
+		if basin.on_paving(Vector2(p.x,p.z)):turf=Vector3(.15,.148,.14)
 		var distance_to_ground:=maxf(.0,p.y-floor_level)
 		var direction:=Vector3(.616,0.,-.788)
 		var variation:=1.-smoothstep(0.,6.,absf(12.-hour))

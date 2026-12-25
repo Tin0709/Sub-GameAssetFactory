@@ -110,7 +110,7 @@ func seed_cell(cell:Vector2i)->void:
 			var fringe:=trail>_random.randf_range(60.,144.)
 			if trail>=183:continue
 			var p:=land.point(bx+.5,bz+.5)
-			if p.x>60. and land.Hollow.on_paving(Vector2(p.x,p.z)):continue
+			if land.on_paving(Vector2(p.x,p.z)):continue
 			var wave:=belt.get_noise_2d(p.x,p.z)
 			var detail:=drift.get_noise_2d(p.x,p.z)
 			# Use a separate stable seed along the verge. Keep the tread clear and
@@ -155,7 +155,7 @@ func seed_cell(cell:Vector2i)->void:
 				_layout._add_patch(_batches[fern_index],_bounds[fern_index],p,angle,Vector2(1.1,.93),phase,0.)
 			if land.field[k+1]>44 or p.y>0.:continue
 			# Short clusters stay off the trail. Leave line of fire and collision unchanged.
-			if shrub_start>=0 and p.x<75.:
+			if shrub_start>=0 and (not land.include_town or p.x<75.):
 				var seed_id:=posmod(hash(Vector2i(bx,bz)),157)
 				var glade_shrub:=Vector2i(bx,bz) in [Vector2i(-4,-5),Vector2i(4,-7),Vector2i(-9,-1),Vector2i(8,1)]
 				if glade_shrub or (p.length()>11. and seed_id<2 and detail<.12):

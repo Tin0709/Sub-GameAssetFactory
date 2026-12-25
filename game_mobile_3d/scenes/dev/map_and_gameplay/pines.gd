@@ -53,17 +53,18 @@ func populate(land:Basin, root:String) -> bool:
 	interior=count
 	# Stagger sites along the irregular foothills, leaving the open loop clear.
 	for j in range(-20,21):
-		for i in range(-25,70):
+		for i in range(-25,70 if land.include_town else 26):
 			var p := Vector2(i*3.97+rng.randf_range(-1.4,1.4),j*3.97+rng.randf_range(-1.4,1.4))
 			var d := land.outside(p)
-			if p.x>60. and land.Hollow.on_paving(p):continue
+			if land.on_paving(p):continue
 			if d>15. or (d>=5.1 and d<7.4) or (d>8. and rng.randf()<.46):
 				continue
 			if (d==0. and land.outside(p+p.normalized()*rng.randf_range(1.,9.))==0.) or not _room(land,p):
 				continue
 			_place(land,trunks,rng,p,rng.randf_range(.72,1.17) if d<6. else rng.randf_range(.46,.78))
-	for p:Vector2 in land.Hollow.TREES:
-		if _room(land,p):_place(land,trunks,rng,p,rng.randf_range(.53,.76))
+	if land.include_town:
+		for p:Vector2 in land.Hollow.TREES:
+			if _room(land,p):_place(land,trunks,rng,p,rng.randf_range(.53,.76))
 	# Frame the clearing from the sunward edge. Keep the 16 m arena, trails
 	# and the procedural sequence intact, including all existing trunk sites.
 	for p in [Vector2(-15.32,5.57),Vector2(-16.3,.65)]:
