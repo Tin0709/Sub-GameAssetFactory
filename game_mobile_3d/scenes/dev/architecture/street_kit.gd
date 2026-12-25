@@ -22,7 +22,7 @@ var roof:=false
 var frame:=Transform3D.IDENTITY
 var sites:Array[Rect2]=[]
 var streets:Array[PackedVector2Array]=[]
-var paint:=ShaderMaterial.new()
+var clay:=ShaderMaterial.new()
 var contacts:=Image.create_empty(896,896,false,Image.FORMAT_R8)
 
 func shade(x,z,w,d,fade:float,strength:float)->void:
@@ -66,9 +66,10 @@ func batch(t:Transform3D,c:Color)->void:
 
 func finish()->void:
 	var mesh:=BoxMesh.new()
-	paint.shader=preload("res://scenes/dev/architecture/street_massing.gdshader")
-	paint.set_shader_parameter("contacts",ImageTexture.create_from_image(contacts))
-	mesh.material=paint
+	clay.shader=preload("res://scenes/dev/architecture/street_massing.gdshader")
+	clay.set_shader_parameter("contacts",ImageTexture.create_from_image(contacts))
+	mesh.material=clay
+	contacts=null
 	for cell:Vector3i in sectors:
 		var data:Array=sectors[cell]
 		var mm:=MultiMesh.new()
@@ -322,4 +323,3 @@ func woodland()->void:
 				break
 		if safe:tree(p.x,p.y,rng.randf_range(7.,15.) if fringe>80 else rng.randf_range(5.,9.))
 	finish()
-

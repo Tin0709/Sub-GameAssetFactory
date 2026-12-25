@@ -2,11 +2,12 @@ extends "res://scenes/dev/architecture/street_kit.gd"
 const TITLES:=["A    Mill Crossing","B    Chapel Row","C    Sycamore Fork"]
 # Each route has its own street viewpoint and a playable starting point.
 const FOOT:=[Vector2(-31,-2.8),Vector2(-25,-4.7),Vector2(-12,-5)]
-const EYE:=[Vector2(-14,19),Vector2(5,2.6),Vector2(-36,21)]
-const LOOK:=[Vector2(2,-15),Vector2(-63,0),Vector2(-5,2)]
-const CENTER:=[Vector2(-9,-5),Vector2(-11,-2),Vector2(0,10)]
-const ORBIT:=[.78,.77,.33]
-const SIZE:=[72.,65.,90.]
+const EXTRA:=[Vector2(30,3),Vector2(-62,1),Vector2(36,64)]
+const EYE:=[Vector2(5,19),Vector2(5,2.6),Vector2(-32,24)]
+const LOOK:=[Vector2(-17,-9),Vector2(-63,0),Vector2(4,7)]
+const CENTER:=[Vector2(-12,-9),Vector2(-11,-2),Vector2(3,18)]
+const ORBIT:=[.78,.77,2.68]
+const SIZE:=[73.,65.,89.]
 const HOMES:=["d6ba89","d6d0b7","9aaba3","ba8160","e2cfa9","9b5945"]
 const SHINGLES:=["635047","4d5050","654339","88453c","484a52","645346"]
 
@@ -76,7 +77,7 @@ func crossing()->void:
 	house(-59,-67,0,4)
 	house(-66,-18,90,5)
 	tree(-58.,9.,8.)
-	tree(-3.,9.,6.)
+	tree(2.,2.,6.)
 	tree(18.,8.,8.)
 	tree(-16.,27.,7.)
 	tree(47.,26.,9.)
@@ -102,7 +103,7 @@ func crossing()->void:
 	house(-68,38,180,3)
 	house(70,34,180,4)
 	poles([Vector2(-91,10.5),Vector2(-61,10.5),Vector2(-32,10.5),Vector2(2,10.5),Vector2(30,10.5),Vector2(61,10.5),Vector2(92,10.5)])
-	poles([Vector2(3,-74),Vector2(3,-48),Vector2(3,-19),Vector2(2,10.5),Vector2(3,34),Vector2(3,60),Vector2(3,89)])
+	poles([Vector2(3,-74),Vector2(3,-48),Vector2(3,-19),Vector2(2,10.5),Vector2(4.6,34),Vector2(4.6,60),Vector2(4.6,89)])
 
 func row()->void:
 	# A short enclosed shopping street terminating on the chapel. Offset side streets.
@@ -167,7 +168,7 @@ func row()->void:
 		house(-34,42+21*i,90,i+1)
 	house(54,-79,0,0)
 	house(76,-80,0,1)
-	poles([Vector2(-85,6.1),Vector2(-56,6.1),Vector2(-22,6.1),Vector2(10,6.1),Vector2(37,6.1),Vector2(65,6.1),Vector2(96,-1.5)])
+	poles([Vector2(-94,6.1),Vector2(-56,6.1),Vector2(-22,6.1),Vector2(10,6.1),Vector2(37,6.1),Vector2(65,6.1),Vector2(96,-1.5)])
 	poles([Vector2(18,-90),Vector2(18,-58),Vector2(18,-24),Vector2(18,6)])
 
 func fork()->void:
@@ -183,6 +184,8 @@ func fork()->void:
 	road(-75,24,-75,84,6,"side")
 	road(37,24,37,104,7.,"side")
 	road(-75,84,103,84,6,"side")
+	road(-67,50,-7,50,3.7,"lane")
+	road(-7,50,-7,24,3.7,"lane")
 	crossing_paint(-23,24)
 	crossing_paint(31,24)
 	# Low banks and two bridge decks. Massing proxy, no water simulation.
@@ -217,7 +220,7 @@ func fork()->void:
 	for i in 3:
 		house(53+17*i,41,180,i+1)
 		house([13,27,53][i],[-29,-38,-53][i],31,i+2)
-	for p in [Vector2(-61,52),Vector2(-44,54),Vector2(-12,51),Vector2(-3,49),Vector2(21,52),Vector2(26,53),Vector2(-53,71),Vector2(-21,70),Vector2(16,74),Vector2(60,69),Vector2(64,70)]:
+	for p in [Vector2(-61,53),Vector2(-44,54),Vector2(-12,53),Vector2(-3,49),Vector2(21,52),Vector2(26,53),Vector2(-53,71),Vector2(-21,70),Vector2(16,74),Vector2(60,69),Vector2(64,70)]:
 		tree(p.x,p.y,rng.randf_range(5,10))
 	tree(-29,-3,8)
 	tree(4,-11,7)
@@ -228,4 +231,3 @@ func fork()->void:
 	tree(22,4,10)
 	poles([Vector2(-87,29.25),Vector2(-58,29.25),Vector2(-27,29.25),Vector2(4,29.25),Vector2(31,29.25),Vector2(63,29.25),Vector2(92,29.25)])
 	poles([Vector2(-41,19),Vector2(-17,5),Vector2(6,-9),Vector2(29,-23),Vector2(57,-40),Vector2(81,-54)])
-

@@ -65,6 +65,10 @@ func run():
 				tile(row,img,(j%2)*648,(j/2)*369,640,360)
 				if j==1:tile(board,img,((i+1)%2)*648,((i+1)/2)*369,640,360)
 		if render:row.save_webp(out.path_join(letter[i]+".webp"),false,.96)
+		lab.command("stop")
+		for k in 6:await physics_frame
+		if render:await shot(letter[i]+"4")
+		lab.command("reset")
 		if s.player:
 			var start=s.player.position
 			Input.action_press("move_forward")
@@ -75,9 +79,11 @@ func run():
 		check(not s.plan.roofs[0].visible,"roof")
 		lab.command("roof")
 	if render:board.save_webp(out.path_join("compare.webp"),false,.96)
-	lab.command("back")
+	var back:=InputEventKey.new()
+	back.keycode=KEY_ESCAPE
+	back.pressed=true
+	lab._unhandled_input(back)
 	await process_frame
 	check(lab.street==null and lab.mill.visible and lab.camera.current and lab.camera.transform==pos and lab.lighting.minutes==original and lab.panel.clock.visible,"return to lab")
 	print("MAIN_STREET ", "FAIL" if failed else "PASS")
 	quit(1 if failed else 0)
-

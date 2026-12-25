@@ -99,13 +99,13 @@ func lighting()->void:
 	env.fog_density=.65
 	lab.lighting.sun.directional_shadow_max_distance=[390.,300.,114.,46.][lens]
 
-func set_lens(index:int)->void:
+func set_lens(index:int,extra:=false)->void:
 	lens=index
-	plan.paint.set_shader_parameter("following",lens==3)
+	plan.clay.set_shader_parameter("following",lens==3)
 	zoom=1.
 	orbit=0.
 	pitch=0.
-	var pos:Vector2=Plans.FOOT[layout]
+	var pos:Vector2=Plans.EXTRA[layout] if extra else Plans.FOOT[layout]
 	if player:
 		player._reset_map_actor_at(Vector3(pos.x,.01,pos.y),.15)
 		player.set_physics_process(lens==3)
@@ -116,7 +116,7 @@ func set_lens(index:int)->void:
 		var center:Vector2=Plans.CENTER[layout]
 		target=Vector3(center.x,2.,center.y)
 		orbit=Plans.ORBIT[layout]
-		pitch=[.34,.36,.435][layout]
+		pitch=[.35,.36,.49][layout]
 	elif lens==2:
 		var eye:Vector2=Plans.EYE[layout]
 		var back:Vector2=eye-Plans.LOOK[layout]
@@ -171,6 +171,7 @@ func command(action:String)->void:
 			lighting()
 		"hide":lab.get_node("Interface").visible=not lab.get_node("Interface").visible
 		"reset":set_lens(lens)
+		"stop":set_lens(3,true)
 		_:
 			if action.begins_with("lens"):set_lens(action.right(1).to_int())
 			elif action.begins_with("layout"):show_layout(action.right(1).to_int())
@@ -182,6 +183,7 @@ func handle(event:InputEvent)->void:
 			KEY_ESCAPE,KEY_M:lab.command("back")
 			KEY_V:lab.command("lens"+str((lens+1)%4))
 			KEY_H:lab.command("hide")
+			KEY_J:lab.command("stop")
 			KEY_B:lab.command("roof")
 			KEY_L:lab.command("light")
 			KEY_R:lab.command("reset")
@@ -197,5 +199,3 @@ func handle(event:InputEvent)->void:
 			frame_view()
 		elif event.button_index==MOUSE_BUTTON_LEFT and lab.get_node("Interface").visible:
 			lab.panel.press(event.position)
-
-
