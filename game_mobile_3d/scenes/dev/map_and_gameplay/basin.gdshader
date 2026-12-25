@@ -159,17 +159,17 @@ void light(){
 		float transmission=surface_light.w;
 		float beam=transmission*ATTENUATION;
 		float shade=1.-beam;
-		float turf=(1.-stone)*(1.-path);
+		float turf_weight=(1.-stone)*(1.-path);
 		float patch=transmission*(1.-transmission);
 		float day=phase.x;
 		vec3 tone=vec3(1.);
 		tone+=path*day*(path_sun_response*(beam-.68)*.35+path_projector_lift*patch*.60);
 		tone+=day*path*(vec3(.076,.027,-.072)*path_sun_core*beam+vec3(-.04,.015,.074)*path_sky_chroma);
 		tone+=day*stone*stone_projector_lift*patch*.6;
-		tone+=turf*day*projected_shadow_fill*(beam-.75)*.24;
+		tone+=turf_weight*day*projected_shadow_fill*(beam-.75)*.24;
 		irradiance*=transmission*tone;
 		float soft=shadow_diffuse_return*(1.-.36*ground_shadow_fill_reduction);
-		soft*=1.-.28*turf_cast_shade_fill*turf-.28*stone*mix(stone_wall_shadow_fill,stone_top_shadow_fill,top);
+		soft*=1.-.28*turf_cast_shade_fill*turf_weight-.28*stone*mix(stone_wall_shadow_fill,stone_top_shadow_fill,top);
 		irradiance+=day*shade*sky*(vec3(.028,.040,.059)*soft+vec3(.029,.043,.079)*path*path_shade_sky);
 	}
 	DIFFUSE_LIGHT+=irradiance;
