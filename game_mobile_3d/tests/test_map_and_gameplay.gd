@@ -71,13 +71,26 @@ func run():
 	print("Trail probes ",paths," failed ",blocked," shortest trunk distance ",dist," center ",min_floor)
 	check(blocked==0 and dist>2. and min_floor>=16.,"Footpath or clearing blocked")
 	check(app.forest.groups_used.size()==6 and app.forest.meshes.size()==5,"Missing trees")
-	check(app.cover._meshes.slice(0,3).count(null)==0,"Missing grass")
+	var cover=app.cover
+	check(cover._meshes.size()==13 and cover._meshes.count(null)==0,"Missing grass fans or flowers")
+	var spawn_tile=cover.live[Vector2i.ZERO]
 	Input.action_press("move_forward")
 	for i in 40:await physics_frame
 	Input.action_release("move_forward")
 	var p0=app.player.position
 	print("Move ",p0)
 	check(p0.length()>1.8 and p0.x<0 and p0.z<0,"Forward")
+	check(cover.center==Vector2i(-1,-1) and cover.live.size()==25,"Grass streaming boundary")
+	check(cover.live[Vector2i.ZERO]==spawn_tile,"Overlapping grass tiles must be retained")
+	var fans:=0
+	var flowers:=0
+	for tile in cover.live.values():
+		for batch in tile.get_children():
+			var i=cover._meshes.find(batch.multimesh.mesh)
+			if i>=cover.FIRST_FLOWER:flowers+=batch.multimesh.instance_count
+			elif i>=3:fans+=batch.multimesh.instance_count
+	print("Streamed carpet ",fans," flower clusters ",flowers)
+	check(fans>5000 and flowers>100,"Sparse carpet near spawn")
 	Input.action_press("jump")
 	var peak=0.
 	for i in 52:
@@ -112,6 +125,7 @@ func run():
 		check(land.outside(Vector2(v.x,v.z))<land.CLIFF,"Escaped the mountain barrier")
 	Input.action_release("move_backward")
 	print("Ridge stop ",app.player.position)
+	check(cover.live.size()==25 and not cover.live.has(Vector2i.ZERO),"Remote tiles must unload")
 	check(app.player.position.z>64.9 and app.player.position.y<1.3,"Did not reach foot of cliff")
 	print("Checks failed ",failures)
 	quit(1 if failures else 0)
