@@ -594,7 +594,8 @@ func _move_actor(delta: float, intent: Vector2, allow_step: bool) -> bool:
 		_clear_crowd_slide()
 	if stepping and not _auto_step.active and is_on_floor():
 		velocity.y = minf(0.0, velocity.y)
-	return stepping and _auto_step.active
+	# A map may first detect a short step down after the collision sweep.
+	return _auto_step.active
 
 func _needs_crowd_descent(delta: float, intent: Vector2) -> bool:
 	# Complete an escaping fall so adjacent capsules cannot catch it again.

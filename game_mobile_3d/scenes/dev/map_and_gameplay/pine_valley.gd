@@ -81,7 +81,8 @@ func _ready() -> void:
 	if _selected_skin != PlayerSkin.JADE:
 		_missing("Jade")
 		return
-	# Use MechanicLab's stepped layout controller with its unmodified jump and gait.
+	# Keep the MechanicLab jump profile and rig. Adapt only supported terrain steps.
+	player._auto_step = preload("pine_steps.gd").new(^"BodyCollision", 0.5, 0.075, true)
 	player.auto_step_enabled = true
 	$HUD/CombatAudioToggle.set_pressed_no_signal(true)
 	_set_combat_audio(true)
