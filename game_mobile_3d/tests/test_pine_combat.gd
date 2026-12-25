@@ -47,6 +47,15 @@ func run()->void:
 	check(mobs.living()==0,"Quiet spawn")
 	var hud=app.get_node("HUD")
 	check(hud.visible and hud.get_node("PlayerSkin").get_selected_id()==app.PlayerSkin.JADE,"Forest toolbar skin")
+	var skins:OptionButton=hud.get_node("PlayerSkin")
+	for id in [app.PlayerSkin.MD2,app.PlayerSkin.JADE]:
+		skins.select(skins.get_item_index(id))
+		skins.item_selected.emit(skins.selected)
+		check(app._selected_skin==id,"Toolbar skin switch")
+	var bag:Button=hud.get_node("PinkDuffel")
+	bag.button_pressed=true
+	check(bag.button_pressed and hud._bag!=null,"Wear duffel")
+	bag.button_pressed=false
 	var picker:OptionButton=hud.get_node("Weapon")
 	check(picker.selected==app.Weapon.COPPER,"Default toolbar weapon")
 	picker.item_selected.emit(app.Weapon.SABRE)
@@ -63,6 +72,12 @@ func run()->void:
 		hud.get_node(button).pressed.emit()
 		await ticks(3)
 	check(mobs.living()==3 and mobs.get_child(1).is_baby and mobs.get_child(2).is_mossy,"Three individual spawn buttons")
+	var count:OptionButton=hud.get_node("CrowdSpawnCount")
+	count.select(count.get_item_index(5))
+	count.item_selected.emit(count.selected)
+	hud.get_node("SpawnCrowd").pressed.emit()
+	await ticks(25)
+	check(mobs.living()==8 and not count.disabled and not hud.get_node("CrowdComposition").disabled,"Spawn group and unlock settings")
 	key(KEY_R,true)
 	await ticks(8)
 	check(mobs.living()==0,"Manual spawn reset")
