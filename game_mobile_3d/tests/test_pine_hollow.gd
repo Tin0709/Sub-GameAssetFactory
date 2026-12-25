@@ -82,7 +82,7 @@ func run()->void:
 	var trigger:=InputEventMouseButton.new()
 	trigger.button_index=MOUSE_BUTTON_LEFT
 	trigger.pressed=true
-	trigger.position=root.size*.5
+	trigger.position=root.get_visible_rect().size*.5
 	root.push_input(trigger,true)
 	await ticks(95)
 	trigger.pressed=false
