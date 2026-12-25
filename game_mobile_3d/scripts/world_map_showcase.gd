@@ -623,6 +623,15 @@ func _setup_player_contact() -> void:
 	add_child(player_contact)
 	player_contact.setup(level)
 
+func _setup_world_plants() -> void:
+	if level.player.has_method("setup_world_vegetation"):
+		plants = level.player.setup_world_vegetation(level)
+
+func _setup_world_audio() -> void:
+	if level.player.has_method("setup_world_audio"):
+		level.player.setup_world_audio(level)
+	set_audio_enabled(false)
+
 func setup(world:Node3D)->void:
 	level=world;process_priority=-10
 	_biome_profile = world.get("biome_graphics")
@@ -693,12 +702,11 @@ func setup(world:Node3D)->void:
 	level.terrain_sky.set_enabled(false)
 	if level.grove == null or not level.grove.source_oaks:
 		level.set_grove_visible(false,level.player.global_position)
-	if level.player.has_method("setup_world_vegetation"):plants=level.player.setup_world_vegetation(level)
+	_setup_world_plants()
 	if level.look.local_exposure_available():
 		level.look.set_local_exposure(true)
 		level.look._exposure_effect.set_review_strength(bounded_exposure_strength())
-	if level.player.has_method("setup_world_audio"):level.player.setup_world_audio(level)
-	set_audio_enabled(false)
+	_setup_world_audio()
 	_capture_day()
 	_setup_atmosphere()
 	if mist != null:
@@ -6517,8 +6525,14 @@ func _select_player_skin(index: int) -> void:
 	if level.get("player_light") != null:
 		level.player_light.refresh(true)
 
+func _settings_hud() -> CanvasLayer:
+	return level.get_node("HUD")
+
+func _add_level_controls(_box: VBoxContainer) -> void:
+	pass
+
 func _build_ui()->void:
-	var hud:=level.get_node("HUD")
+	var hud:=_settings_hud()
 	_fps_label=Label.new();_fps_label.name="ShowcaseFPS";_fps_label.position=Vector2(18,6)
 	_fps_label.text="FPS: %d"%Engine.get_frames_per_second();_fps_label.mouse_filter=Control.MOUSE_FILTER_IGNORE
 	_fps_label.add_theme_font_size_override("font_size",18)
@@ -6850,6 +6864,7 @@ func _build_ui()->void:
 	if not unavailable_reason.is_empty():_hint.text=unavailable_reason;_hint.modulate=Color(1.,.6,.35)
 	hud.add_child(_hint)
 	_create_atmosphere_overlay(hud)
+	_add_level_controls(box)
 	_settings.setup(hud, panel, box, _lighting_sliders, status, true)
 	panel.visibility_changed.connect(func():
 		if not panel.is_visible_in_tree():
