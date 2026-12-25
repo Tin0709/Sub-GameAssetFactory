@@ -72,9 +72,10 @@ func _probe(body: CharacterBody3D, direction: Vector3, delta: float, minimum: fl
 			for angle: float in angles:
 				var heading := direction.rotated(Vector3.UP, angle)
 				rise = super._probe(body, heading, delta, minimum, maximum)
-				if rise > 0.0:
+				if rise > 0.0 and -direction.dot(_front_normal) >= 0.25:
 					_corner_heading = heading
 					break
+				rise = 0.0
 		if rise <= 0.0:
 			return 0.0
 	# A low curb needs less lead than a full block, especially at a glancing angle.
