@@ -79,6 +79,7 @@ func seed_cell(cell:Vector2i)->void:
 			if land.field[k]>86 or land.field[k]<80 or land.field[k+1]>_random.randf_range(60.,144.):
 				continue
 			var p:=land.point(bx+.5,bz+.5)
+			if p.x>60. and land.Hollow.on_paving(Vector2(p.x,p.z)):continue
 			var wave:=belt.get_noise_2d(p.x,p.z)
 			var detail:=drift.get_noise_2d(p.x,p.z)
 			var angle:=_random.randf_range(0.,TAU)

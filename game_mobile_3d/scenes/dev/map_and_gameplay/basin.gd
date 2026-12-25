@@ -1,7 +1,10 @@
 extends "res://scenes/dev/first_morning/valley.gd"
 ## Inherit the block mesher, collision and field encoding used by First Morning.
 const Layout = preload("layout.gd")
+const Hollow=preload("hollow_layout.gd")
 const HALF := 144
+const EAST := 336
+const WIDTH := HALF+EAST
 const N := HALF*2
 const CLIFF := 6.0
 const HALF_BLOCK := B * 0.5
@@ -13,19 +16,33 @@ func _distance_field() -> void:
 	# Two chamfer sweeps out from the continuous flat floor. This avoids testing
 	# every mountain column against every segment of the spline.
 	var edge := Layout.perimeter()
-	distances.resize(N*N)
+	var town:=Layout._smooth(Hollow.RIM,true)
+	distances.resize(WIDTH*N)
 	distances.fill(500.)
 	for z in N:
-		for x in N:
-			if Geometry2D.is_point_in_polygon((Vector2(x,z)+Vector2.ONE*(.5-HALF))*B,edge):
-				distances[x+N*z]=0.
+		for x in WIDTH:
+			var p:=(Vector2(x,z)+Vector2.ONE*(.5-HALF))*B
+			if (p.x<82. and Geometry2D.is_point_in_polygon(p,edge)) or (p.x>97. and Geometry2D.is_point_in_polygon(p,town)):
+				distances[x+WIDTH*z]=0.
+	# Cut two distinct passes through the ridge, retaining the spur between them.
+	for route in [Hollow.HIGHWAY,Hollow.TRAIL]:
+		var width:=8. if route==Hollow.HIGHWAY else 4.8
+		for j in range(1,5):
+			var a:Vector2=route[j-1]
+			var b:Vector2=route[j]
+			var bounds:=Rect2(a,Vector2.ZERO).expand(b).grow(width+B)
+			for z in range(floori(bounds.position.y/B),ceili(bounds.end.y/B)):
+				for x in range(floori(bounds.position.x/B),ceili(bounds.end.x/B)):
+					var p:=(Vector2(x,z)+Vector2.ONE*.5)*B
+					if p.distance_squared_to(Geometry2D.get_closest_point_to_segment(p,a,b))<width*width:
+						distances[x+HALF+WIDTH*(z+HALF)]=0.
 	for step in [1,-1]:
 		for j in range(1,N-1):
 			var z:int = j if step>0 else N-1-j
-			for i in range(1,N-1):
-				var x:int = i if step>0 else N-1-i
-				var k := x+z*N
-				var prev:int = k-step*N
+			for i in range(1,WIDTH-1):
+				var x:int = i if step>0 else WIDTH-1-i
+				var k := x+z*WIDTH
+				var prev:int = k-step*WIDTH
 				var straight := minf(distances[k-step],distances[prev])+B
 				var diag := minf(distances[prev+1],distances[prev-1])+B*sqrt(2.)
 				distances[k]=minf(distances[k],minf(straight,diag))
@@ -33,7 +50,7 @@ func _distance_field() -> void:
 func outside(p: Vector2) -> float:
 	var x := floori(p.x/B)+HALF
 	var z := floori(p.y/B)+HALF
-	return distances[x+z*N] if x>=0 and x<N and z>=0 and z<N else INF
+	return distances[x+z*WIDTH] if x>=0 and x<WIDTH and z>=0 and z<N else INF
 
 func _survey() -> void:
 	_distance_field()
@@ -47,7 +64,7 @@ func _survey() -> void:
 	patches.fractal_octaves=2
 	field.resize(SIDE*SIDE*4)
 	for z in range(-HALF,HALF):
-		for x in range(-HALF,HALF):
+		for x in range(-HALF,EAST):
 			var p := Vector2(x+.5,z+.5)*B
 			var d := outside(p)
 			var a := hills.get_noise_2d(p.x,p.y)
@@ -69,6 +86,8 @@ func _survey() -> void:
 			field[k+2]=clampi(roundi(136.+a*95.+b*46.-minf(d*12.,98.)),0,255)
 			field[k+3]=clampi(roundi(140.+a*55.+b*52.),0,255)
 	var routes:=Layout.trails()
+	routes.append(Layout._smooth(Hollow.TRAIL.slice(0,5),false))
+	routes.append(Layout._smooth(Hollow.HIGHWAY.slice(0,3),false))
 	for path in routes:
 		for i in range(1,path.size()):
 			var n := ceili(path[i].distance_to(path[i-1])/.43)
@@ -95,7 +114,7 @@ func build(root_path:String) -> void:
 	surface.set_shader_parameter("grid",Vector4(START.x,START.y,SIDE,B))
 	surface.set_shader_parameter("data_map",ImageTexture.create_from_image(Image.create_from_data(SIDE,SIDE,false,Image.FORMAT_RGBA8,field)))
 	for z in range(-HALF,HALF,TILE):
-		for x in range(-HALF,HALF,TILE):
+		for x in range(-HALF,EAST,TILE):
 			_chunk(x-START.x,z-START.y)
 
 # The inherited combat floor handles the entire level plain. Keep only

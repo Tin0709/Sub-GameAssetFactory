@@ -33,14 +33,17 @@ func populate(land:Basin, root:String) -> bool:
 	interior=count
 	# Stagger sites along the irregular foothills, leaving the open loop clear.
 	for j in range(-20,21):
-		for i in range(-25,26):
+		for i in range(-25,70):
 			var p := Vector2(i*3.97+rng.randf_range(-1.4,1.4),j*3.97+rng.randf_range(-1.4,1.4))
 			var d := land.outside(p)
+			if p.x>60. and land.Hollow.on_paving(p):continue
 			if d>15. or (d>=5.1 and d<7.4) or (d>8. and rng.randf()<.46):
 				continue
 			if (d==0. and land.outside(p+p.normalized()*rng.randf_range(1.,9.))==0.) or not _room(land,p):
 				continue
 			_place(land,trunks,rng,p,rng.randf_range(.72,1.17) if d<6. else rng.randf_range(.46,.78))
+	for p:Vector2 in land.Hollow.TREES:
+		if _room(land,p):_place(land,trunks,rng,p,rng.randf_range(.53,.76))
 	var cover:=Image.create_from_data(Valley.SIDE,Valley.SIDE,false,Image.FORMAT_R8,shade_map)
 	land.surface.set_shader_parameter("tree_cover",ImageTexture.create_from_image(cover))
 	shade_map.clear()
