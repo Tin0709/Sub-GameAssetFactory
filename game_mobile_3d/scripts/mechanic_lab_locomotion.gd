@@ -14,6 +14,7 @@ var _right_arm := -1
 var _crossbow_carry: Array[Transform3D] = []
 var _neck := -1
 var _bow_leg_weight := 0.0
+var _brace: Dictionary = {}
 
 func setup(skeleton: Skeleton3D, path: String, target_path: String) -> bool:
 	if not super.setup(skeleton, path, target_path):
@@ -31,6 +32,8 @@ func reset() -> void:
 	_bow_leg_weight = 0.0
 
 func apply(actor, key: String, delta: float) -> void:
+	if key == "JumpAirborne" and not actor.jump_blends.is_empty() and actor.review_clip.is_empty():
+		_prepare_touchdown(actor)
 	if actor.bow_equipped and actor.review_clip.is_empty() and key == Bow.ACTION and actor.combat_legs != null:
 		_apply_bow_stride(actor, delta)
 		return
@@ -75,6 +78,21 @@ func apply(actor, key: String, delta: float) -> void:
 	if actor.basic_gauntlets_equipped and key in RUNS and owns_pose:
 		var current := rig.get_bone_pose_rotation(_right_arm)
 		rig.set_bone_pose_rotation(_right_arm, _balanced_right_arm(current, phase, run_weight))
+
+func _prepare_touchdown(actor) -> void:
+	# Bring the extended leg under the hip before contact. Sample only the
+	# receiving stance, leaving the actual impact, events and recoil on contact.
+	var fall_ratio: float = -actor.velocity.y / sqrt(2.0 * actor.gravity * actor.jump_height)
+	var weight := smoothstep(0.26, 1.0, fall_ratio)
+	if weight <= 0.0:
+		return
+	if _brace.is_empty():
+		var contact := _native_worlds(actor, "JumpLanding", 0.0)
+		for bone: int in _leg_bones + _arm_bones + [_hip_bone, _body_bone]:
+			var parent := parents[bone]
+			_brace[bone] = contact[parent].affine_inverse() * contact[bone] if parent >= 0 else contact[bone]
+	for bone: int in _brace:
+		rig.set_bone_pose(bone, rig.get_bone_pose(bone).interpolate_with(_brace[bone], weight))
 
 func outgoing_pose(delta: float, cursor: Dictionary, speed: float) -> Array[Transform3D]:
 	var pose := super.outgoing_pose(delta, cursor, speed)
