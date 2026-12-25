@@ -128,7 +128,12 @@ func run():
 		board("approved")
 		lab.command("back")
 		await process_frame
+	if mode!="base" and "--alder" in args:
+		await process_frame
+		check(lab.street!=null,"shortcut")
 	if not lab.street:lab.command("street")
+	lab.lighting.set_minutes(810)
+	print("SUN ",lab.lighting.minutes," ",lab.lighting.sun.light_energy," ",lab.lighting.sun.basis.z)
 	s=lab.street
 	lab.get_node("Interface").hide()
 	if mode=="all":

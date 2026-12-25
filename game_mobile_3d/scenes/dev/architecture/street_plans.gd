@@ -249,8 +249,8 @@ func fork(upgrade:=false)->void:
 		tree(-32,6,9)
 		tree(14,-17,7)
 		tree(-30,-1,6)
-		tree(6,-33,7)
-		tree(6,-36,5)
+		tree(5,-39,6)
+		tree(8,-38,5)
 		tree(-29,-46,6)
 	else:
 		tree(-29,-3,8)

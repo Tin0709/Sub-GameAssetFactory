@@ -35,9 +35,9 @@ func update_cover()->void:
 	var within:=absf(foot.x)<21. and foot.z<14. and foot.z> -12.25
 	plan.market.open_roof(not covered or (follow and within))
 	# Far orthographic shots can never see those fixtures through the closed roof.
-	var interior_visible:bool=plan.market.opened or lens>=2
-	for key in ["staff","ceiling","fresh"]:
-		plan.market.layers[key].visible=interior_visible and (key!="fresh" or not plan.market.aged) and (key!="ceiling" or not plan.market.opened)
+	var interior_visible:bool=plan.market.opened or lens==2 or eyes or pitch<.42
+	for key in ["staff","ceiling","fresh","goods","reserve"]:
+		plan.market.layers[key].visible=interior_visible and (key not in ["fresh","reserve"] or not plan.market.aged) and (key!="ceiling" or not plan.market.opened)
 	plan.market.mat.set_shader_parameter("cutaway",follow)
 	plan.market.mat.set_shader_parameter("eye_distance",view.position.distance_to(target))
 
