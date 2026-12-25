@@ -108,5 +108,21 @@ func run():
 	lab.command("back")
 	print("CP025 ",not fail)
 	quit(int(fail))
+func wait_frames(n:=28):
+	for i in n:await RenderingServer.frame_post_draw
+
+func times():
+	for i in 4:
+		lab.lighting.set_phase(i)
+		await eye("in"+str(i),Vector3(-2.41,1.63,5.43),Vector3(-2.41,1.3,-3.))
+		await eye("out"+str(i),Vector3(8,1.68,25),Vector3(-2,3,10),true)
+	board("times")
+	await orbit("spill",6,44,21,Vector3(0,1,13))
+	await eye("threshold",Vector3(-6,1.58,6.),Vector3(-4,1.,13.))
+	board("dark")
+	lab.lighting.set_minutes(810)
+	s.lighting()
+
 func more():
+	await times()
 	await route()
