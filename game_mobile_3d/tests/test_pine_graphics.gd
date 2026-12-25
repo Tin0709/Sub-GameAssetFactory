@@ -1,12 +1,13 @@
 extends SceneTree
 ## Run with the local Forest assets, --audio-driver Dummy --fixed-fps 60.
 ## Compare actual runtime values. A serialized profile alone misses day/night transitions.
-const HOURS:=[12.,7.,16.5,18.75,19.5,22.,2.5,5.5,12.]
+const HOURS:=[12.,0.,1.,2.,2.5,3.,4.,5.,5.5,6.,7.,8.,9.,10.,11.,13.,14.,15.,16.,16.5,17.,18.,18.75,19.,19.5,20.,21.,22.,23.,12.]
 var errors:=0
 var expected:Dictionary={}
 var controls:Dictionary={}
 var sliders:Dictionary={}
 var snapshots:Dictionary={}
+var available:Array=[]
 var review:=OS.get_environment("PINE_GRAPHICS_REVIEW")
 
 func _initialize()->void:
@@ -53,7 +54,11 @@ func run()->void:
 		if not pine:
 			controls=types
 			sliders=ranges
+			for key in sc._lighting_sliders:
+				if sc._lighting_sliders[key].editable:available.append(key)
 		else:
+			for key in available:
+				check(sc._lighting_sliders.has(key) and sc._lighting_sliders[key].editable,"missing control %s"%key)
 			check(app.live_graphics,"WorldMap renderer")
 			check(controls==types and controls.size()>350,"all settings and types")
 			check(sliders==ranges and sliders.size()>270,"lighting control ranges")
@@ -66,7 +71,7 @@ func run()->void:
 				app.get_node("CombatHUD").hide()
 		for h in HOURS:
 			sc.set_hour(h)
-			for j in 6:await process_frame
+			for j in 4:await process_frame
 			var measured:=frame_state(app)
 			if not pine:expected[h]=measured
 			else:
@@ -94,10 +99,12 @@ func run()->void:
 			await process_frame
 			check(menu.panel.is_visible_in_tree(),"open gear")
 			menu.search.grab_focus()
+			check(app.player.scripted_input,"no movement during search")
 			menu.search.text="cỏ"
 			await process_frame
 			menu.search.text=""
 			menu.search.release_focus()
+			check(not app.player.scripted_input,"release movement after search")
 			var tree:CheckButton=sc._spruce_toggle
 			tree.button_pressed=false
 			check(not app.forest.visible,"hide trees")
