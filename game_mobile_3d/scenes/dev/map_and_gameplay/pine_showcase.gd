@@ -57,6 +57,7 @@ func _toggle_detail(on:bool,key:String)->void:
 		"Reveal":canopy.set_shader_parameter("soft_cut",on)
 		"SpruceGapCoverageToggle":canopy.set_shader_parameter("fill_gaps",on)
 		"ForestLedgeMossToggle":terrain.set_shader_parameter("moss",float(on))
+		"ForestUnderstoryToggle":level.cover.set_shrubs(on)
 		"ForestWallVinesToggle":terrain.set_shader_parameter("vines",float(on))
 		"ExteriorGroundToggle":terrain.set_shader_parameter("exterior_enabled",on)
 		"NorthernRidgelineToggle":terrain.set_shader_parameter("ridge_enabled",on)
@@ -90,9 +91,15 @@ func _refresh_lighting_mix(effect:StringName=&"")->void:
 	details.dirty=true
 	_bind_local_controls()
 
-func _update_shape_control()->void:
-	super._update_shape_control()
-	if panel and panel.visible:_bind_local_controls()
+func _update_terrain_controls()->void:
+	# The local terrain shader works independently of the WorldMap tile bake.
+	for key in [&"day_grass_ground_tone",&"day_grass_sky_height"]:
+		if _lighting_sliders.has(key):
+			_lighting_sliders[key].editable=_grass_ground_tone_editable() if key==&"day_grass_ground_tone" else _grass_sky_height_editable()
+	if details.dirty:_bind_local_controls()
+
+func _refresh_terrain_shadow_sliders()->void:
+	_bind_local_controls()
 
 func _search_focus(focused:bool)->void:
 	if not is_instance_valid(level.player):return

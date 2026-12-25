@@ -22,6 +22,8 @@ var interactions_enabled:=true:
 			mat.set_shader_parameter("interaction_center",_origin if value else Vector2(10000.,10000.))
 var gusts:=Wind.new()
 var fern_index:=-1
+var shrub_start:=-1
+var shrubs_enabled:=true
 var forest_fern_enabled:=true
 var belt := FastNoiseLite.new()
 var drift := FastNoiseLite.new()
@@ -48,6 +50,11 @@ func grow(actor:CharacterBody3D)->bool:
 	if not fern.is_empty():
 		fern_index=species.size()
 		species.append(fern)
+		var shrubs:=Plains.load_species(bundle,PackedStringArray(["SM_PlainsBush_02","SM_PlainsBush_03"]))
+		if shrubs.size()==2:
+			shrub_start=species.size()
+			species.append(shrubs["SM_PlainsBush_02"])
+			species.append(shrubs["SM_PlainsBush_03"])
 	for asset in species:
 		var mesh:Mesh=bundle.meshes[asset]
 		_meshes.append(mesh)
@@ -120,6 +127,15 @@ func seed_cell(cell:Vector2i)->void:
 			if fern_index>=0 and detail<-.12 and wave<-.07 and posmod(hash(Vector2i(bx,bz)),10)==0:
 				_layout._add_patch(_batches[fern_index],_bounds[fern_index],p,angle,Vector2(1.1,.93),phase,0.)
 			if land.field[k+1]>44 or p.y>0.:continue
+			# Short clusters stay off the trail. Leave line of fire and collision unchanged.
+			if shrub_start>=0 and p.x<75.:
+				var seed_id:=posmod(hash(Vector2i(bx,bz)),157)
+				var glade_shrub:=Vector2i(bx,bz) in [Vector2i(-4,-5),Vector2i(4,-7),Vector2i(-9,-1),Vector2i(8,1)]
+				if glade_shrub or (p.length()>11. and seed_id<2 and detail<.12):
+					var shrub:=shrub_start+seed_id%2
+					var bounds:=_bounds[shrub]
+					var size:=Vector2(maxf(bounds.size.x,bounds.size.z),bounds.size.y)*Valley.B
+					_layout._add_patch(_batches[shrub],bounds,p,(seed_id%4)*PI*.5,size,phase,0.)
 			# Drifts span tile borders and mix at the edge of a colony.
 			var glade:=1.-smoothstep(1.8,5.6,Vector2(p.x-3.,p.z+4.7).length())
 			var bloom:=maxf(wave+.23*detail,glade*.55)
@@ -134,7 +150,7 @@ func seed_cell(cell:Vector2i)->void:
 				_layout._add_patch(_batches[flower],bounds,p,angle,Vector2(h*maxf(bounds.size.x,bounds.size.z)/bounds.size.y,h),phase,0.)
 	for i in _meshes.size():
 		if not _batches[i].is_empty():
-			var plant:=_batch(_meshes[i],_batches[i],i<3)
+			var plant:=_batch(_meshes[i],_batches[i],i<3 or (shrub_start>=0 and i>=shrub_start))
 			plant.set_meta("kind",i)
 			node.add_child(plant)
 	_configure_batches(node)
@@ -167,6 +183,11 @@ func _configure_batches(node:Node)->void:
 		var kind:int=plant.get_meta("kind")
 		plant.visible=forest_cover_enabled if kind<3 else (dense_grass_review or kind>=FIRST_FLOWER)
 		if kind==fern_index:plant.visible=forest_fern_enabled
+		if shrub_start>=0 and kind>=shrub_start:plant.visible=shrubs_enabled
+
+func set_shrubs(value:bool)->void:
+	shrubs_enabled=value
+	for node in live.values():_configure_batches(node)
 
 func set_dense_review(value:bool)->void:
 	dense_grass_review=value
