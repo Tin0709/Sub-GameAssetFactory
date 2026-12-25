@@ -1,14 +1,13 @@
 extends Control
-## Design study only. Map coordinates are in metres on the Godot XZ plane.
+const Layout = preload("layout.gd")
 const LEVELS := ["Rừng thông", "Thảo nguyên", "Thị trấn"]
-const RIDGE := 24.0
-const CLEARING := 16.0
+const RIDGE := Layout.RIDGE
+const CLEARING := Layout.CLEARING
 const ORIGIN := Vector2(439, 389)
 const SCALE := 3.54
 # MechanicLab Camera3D at (12, 15, 16), KEEP_HEIGHT 14.5, 16:9.
 const VIEW := Vector2(14.5 * 16 / 9, 14.5 * 25 / 15)
-const FOREST := [Vector2(-40,-26), Vector2(2,-29), Vector2(47,-16),
-	Vector2(35,19), Vector2(-6,30), Vector2(-39,15)]
+const FOREST := Layout.FOREST
 const PAPER := Color("e5eeda")
 const MINT := Color("b8df88")
 const MUTED := Color("a1b9b1")
@@ -24,8 +23,6 @@ var dragging := false
 
 func _ready() -> void:
 	_survey()
-	DisplayServer.window_set_title("Map and Gameplay")
-	Engine.max_fps = 60
 	board.draw.connect(_draw_board)
 	overlay.size = board.size
 	overlay.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -130,7 +127,7 @@ func _poly(points: Array, color: Color) -> void:
 func _draw_board() -> void:
 	board.draw_rect(Rect2(-2000,-2000,5280,4720),NIGHT)
 	_text(35,41,"Map and Gameplay",27,PAPER,true)
-	_text(36,65,"BẢN THẢO ĐỊA HÌNH     /     01 – 03",13,MINT)
+	_text(36,65,"TAB    /    TRỞ LẠI RỪNG THÔNG",13,MINT)
 	board.draw_rect(Rect2(30,86,820,606),Color("1a3033"))
 	board.draw_rect(Rect2(872,86,378,606),Color("192d32"))
 	if level != 0:
@@ -164,31 +161,8 @@ func _panel() -> void:
 	_text(898,658,"Kéo khung nhìn    ·    R  Về tâm",15,MUTED)
 
 # Metres on the XZ plane, from the western shelf around the north ridge.
-const FOOT := [
-	Vector2(-80,-11),Vector2(-74,-23),Vector2(-60,-36),Vector2(-51,-41),
-	Vector2(-35,-53),Vector2(-23,-52),Vector2(-8,-55),Vector2(5,-59),
-	Vector2(23,-60),Vector2(31,-51),Vector2(35,-32),Vector2(48,-32),
-	Vector2(64,-36),Vector2(77,-24),Vector2(80,-8),Vector2(77,5),
-	Vector2(65,16),Vector2(64,30),Vector2(60,40),Vector2(48,48),
-	Vector2(33,52),Vector2(11,53),Vector2(0,60),Vector2(-13,58),
-	Vector2(-29,43),Vector2(-38,41),Vector2(-58,51),Vector2(-72,36),
-	Vector2(-69,21),Vector2(-62,12),Vector2(-77,1)]
 var boundary := PackedVector2Array()
 var contours: Array[PackedVector2Array] = []
-
-func _smooth(points: Array, loop: bool) -> PackedVector2Array:
-	var line := PackedVector2Array()
-	var n := points.size()
-	for i in (n if loop else n-1):
-		var a: Vector2 = points[i]
-		var b: Vector2 = points[(i+1)%n]
-		var before: Vector2 = points[(i+n-1)%n] if loop or i>0 else a
-		var after: Vector2 = points[(i+2)%n] if loop or i+2<n else b
-		for step in 6:
-			line.append(a.cubic_interpolate(b,before,after,step/6.))
-	if not loop:
-		line.append(points[-1])
-	return line
 
 func _project(path: PackedVector2Array) -> PackedVector2Array:
 	var result := PackedVector2Array()
@@ -197,7 +171,7 @@ func _project(path: PackedVector2Array) -> PackedVector2Array:
 	return result
 
 func _survey() -> void:
-	boundary = _smooth(FOOT,true)
+	boundary = Layout.perimeter()
 	for i in 7:
 		var d := RIDGE*(1.-i/6.)
 		var outline := boundary
@@ -216,19 +190,10 @@ func _closest(p: Vector2) -> Vector2:
 	return best
 
 func _trails() -> Array[PackedVector2Array]:
-	# Offset loops are movement possibilities. Only these worn paths are marked.
-	var paths: Array[PackedVector2Array] = []
-	for points in [
-		[Vector2(-54,-27),Vector2(-63,-16),Vector2(-60,-10),Vector2(-52,-7),Vector2(-31,-10),Vector2(-18,-5),Vector2.ZERO,
-			Vector2(19,3),Vector2(36,0),Vector2(50,4),Vector2(62,-1),Vector2(68,-12),Vector2(60,-24)],
-		[Vector2(-52,-7),Vector2(-57,12),Vector2(-58,27),Vector2(-49,34),Vector2(-33,31),
-			Vector2(-20,18),Vector2.ZERO,Vector2(16,-13),Vector2(24,-29),Vector2(20,-43),Vector2(10,-46),Vector2(2,-44)],
-		[Vector2(-18,-5),Vector2(-24,-22),Vector2(-17,-35),Vector2(-5,-42),Vector2(2,-44)],
-		[Vector2(19,3),Vector2(15,17),Vector2(24,30),Vector2(43,39),Vector2(54,29),Vector2(50,4)],
-		[Vector2(15,17),Vector2(9,34),Vector2(-2,47),Vector2(-20,39),Vector2(-33,31)]
-	]:
-		paths.append(_project(_smooth(points,false)))
-	return paths
+	var projected: Array[PackedVector2Array] = []
+	for line in Layout.trails():
+		projected.append(_project(line))
+	return projected
 
 func _pine(p: Vector2, r: float, light: float) -> void:
 	board.draw_circle(p+Vector2(-.25,.35)*r,r*.63,Color("192e2e88"))

@@ -2,7 +2,23 @@
 
 [ext_resource type="Script" path="res://scenes/dev/map_and_gameplay/planner.gd" id="plan"]
 
-[node name="Map and Gameplay" type="Control"]
+[ext_resource type="Script" path="res://scenes/dev/map_and_gameplay/pine_valley.gd" id="valley"]
+
+[node name="Map and Gameplay" type="Node3D"]
+script = ExtResource("valley")
+
+[node name="Actors" type="Node3D" parent="."]
+
+[node name="Camera" type="Camera3D" parent="."]
+projection = 1
+size = 14.5
+far = 500.0
+current = true
+
+[node name="HUD" type="CanvasLayer" parent="."]
+
+[node name="Plan" type="Control" parent="HUD"]
+visible = false
 layout_mode = 3
 anchors_preset = 15
 anchor_right = 1.0
@@ -11,7 +27,7 @@ grow_horizontal = 2
 grow_vertical = 2
 script = ExtResource("plan")
 
-[node name="Board" type="Control" parent="."]
+[node name="Board" type="Control" parent="HUD/Plan"]
 layout_mode = 0
 offset_right = 1280.0
 offset_bottom = 720.0
