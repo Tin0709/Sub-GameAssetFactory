@@ -212,10 +212,10 @@ func fork(upgrade:=false)->void:
 		market.build()
 		frame=Transform3D.IDENTITY
 		buildings+=1
-		road(-46,-31,-29,-39,5,"lane")
-		road(-29,-39,-14,-49,5,"lane")
+		road(-46,-27.45,-10.2,-49.,5.5,"lane")
 		lot(-39,-6,8,24)
 		parking(-40,-6,7,90.)
+		road(-38,-6,-25.3,-6,4.7,"lane")
 		road(-40,1,-22,11,5,"lane")
 	else:
 		lot(-13,-18,44,43,31.)
@@ -247,7 +247,11 @@ func fork(upgrade:=false)->void:
 		tree(p.x,p.y,rng.randf_range(5,10))
 	if upgrade:
 		tree(-32,6,9)
-		tree(10,-11,7)
+		tree(14,-17,7)
+		tree(-30,-1,6)
+		tree(6,-33,7)
+		tree(6,-36,5)
+		tree(-29,-46,6)
 	else:
 		tree(-29,-3,8)
 		tree(4,-11,7)

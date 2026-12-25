@@ -134,11 +134,11 @@ func products(w:float,y:float,z:float,theme:int,row:int)->void:
 		var front:=z+rng.randf_range(-.024,.019)
 		var label:=CREAM if hue!=6 else RED
 		if theme==1:
-			box(x,y+.107,front,dx*.86,.214,.19,c,PACK,.021)
+			box(x,y+.107,front,dx*.86,.214,.19,c,PACK)
 			box(x,y+.221,front,dx*.84,.023,.185,SILVER,METAL)
 			box(x,y+.123,front+.098,dx*.58,.071,.016,label)
 		elif theme in [3,5]:
-			box(x,y+h*.45,front,dx*.81,h*.9,.201,c,PACK,.025)
+			box(x,y+h*.45,front,dx*.81,h*.9,.201,c,PACK)
 			box(x,y+h*.91,front,dx*.56,.054,.12,c)
 			box(x,y+h+.04,front,.081,.037,.091,RED if hue%2==0 else CREAM)
 			box(x,y+h*.39,front+.102,dx*.63,h*.39,.014,label)
@@ -272,10 +272,10 @@ func rooms()->void:
 	box(0,0,0,3.55,.82,.104,GREEN,METAL,.017)
 	word("PACKING",0,0,.072,.058)
 	at(0,0,0)
-	pallet(-12.83,0.,-6.67)
-	hit(-12.83,.52,-6.67,1.46,1.05,1.29)
+	pallet(-12.83,0.,-7.63)
+	hit(-12.83,.52,-7.63,1.46,1.05,1.29)
 	for i in 2:
-		for j in 2:carton(-13.12+i*.59,.19+j*.49,-6.67,.58,.48,1.)
+		for j in 2:carton(-13.12+i*.59,.19+j*.49,-7.63,.58,.48,1.)
 	base(-4.4,.46,-8.38,1.34,.93,1.87,SILVER,METAL)
 	box(-4.4,1.,-8.38,1.39,.11,1.96,CREAM,STONE)
 	box(-4.4,1.06,-8.78,.89,.02,.77,IRON,METAL)

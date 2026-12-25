@@ -71,6 +71,7 @@ func envelope()->void:
 		var x:float=seg[0]+w*.5
 		base(x,2.5,0,w,5.,.36,"c1ad8a",BLOCK)
 		box(x,.63,.21,w,1.28,.12,CLAY,BRICK)
+	layer="crown"
 	for p in [[-10.9,1.6,2.6],[10.8,3.6,3.4]]:
 		base(p[0],(5.+p[2])*.5,0,p[1],5.-p[2],.36,BUFF,BLOCK)
 		for sign_x in [-1,1]:box(p[0]+sign_x*(p[1]*.5+.06),p[2]*.5,.2,.18,p[2],.27,IRON,METAL,.018)
@@ -81,6 +82,7 @@ func envelope()->void:
 	for i in [-13.,-4.,3.,10.8]:
 		box(i,3.58,.44,.87,.32,.6,IRON,METAL,.024)
 		box(i,3.46,.66,.69,.13,.28,BULB,0,.014,1.1)
+	layer="shell"
 	at(0,0,9.8)
 	for x in [-15.45,15.45]:base(x,2.52,0,3.1,5.08,.42,CLAY,BRICK,.025)
 	layer="crown"
@@ -186,7 +188,7 @@ func yard()->void:
 		bollard(x,13.06)
 	for x in [-18.8,18.8]:
 		box(x,-.082,-1.6,4.2,.12,25.,"aaa396",STONE)
-	box(-.5,-.096,-13.54,39.,.147,7.2,"978c79",ROAD)
+	box(-.5,-.096,-13.9,39.,.147,8.1,"978c79",ROAD)
 	for x in [-13.03,-8.5]:
 		bollard(x,-11.32)
 	for i in 3:

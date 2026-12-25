@@ -34,6 +34,10 @@ func update_cover()->void:
 	var foot:Vector3=plan.market.to_local(target)
 	var within:=absf(foot.x)<21. and foot.z<14. and foot.z> -12.25
 	plan.market.open_roof(not covered or (follow and within))
+	# Far orthographic shots can never see those fixtures through the closed roof.
+	var interior_visible:bool=plan.market.opened or lens>=2
+	for key in ["staff","ceiling","fresh"]:
+		plan.market.layers[key].visible=interior_visible and (key!="fresh" or not plan.market.aged) and (key!="ceiling" or not plan.market.opened)
 	plan.market.mat.set_shader_parameter("cutaway",follow)
 	plan.market.mat.set_shader_parameter("eye_distance",view.position.distance_to(target))
 
@@ -213,7 +217,9 @@ func _process(dt:float)->void:
 func command(action:String)->void:
 	match action:
 		"age":
-			if plan.market:plan.market.condition(not plan.market.aged)
+			if plan.market:
+				plan.market.condition(not plan.market.aged)
+				update_cover()
 		"greenery","wear","story":
 			if plan.market:
 				var group:Node3D=plan.market.layers[action]

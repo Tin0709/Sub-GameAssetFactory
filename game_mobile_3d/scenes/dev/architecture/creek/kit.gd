@@ -38,7 +38,6 @@ var slices:Array[Image]=[]
 var stamp:=true
 var count:=0
 var lamps:Array[OmniLight3D]=[]
-var tint:=Color.WHITE
 static var cube:ArrayMesh
 static var chamfer:ArrayMesh
 static var atlas:Texture2D
@@ -135,7 +134,10 @@ func box(x,y,z,w,h,d,c,kind:=0,edge:=.0,glow:=.0,vertical:=false)->void:
 	var key:=Vector3i(floori(pos.x/12.),int(beveled),floori(pos.z/12.))
 	# The whole envelope and scattered details share one draw per mesh type.
 	# Keep fixture / stock bins local for moving through the store.
-	if layer not in ["goods","reserve","fit","yard"]:
+	if layer in ["shell","roof","crown","ceiling","staff","fresh"]:
+		key.x=0
+		key.z=int(pos.z>2.8)
+	elif layer not in ["goods","reserve","fit","yard"]:
 		key.x=0
 		key.z=0
 	elif layer=="yard":
@@ -143,7 +145,7 @@ func box(x,y,z,w,h,d,c,kind:=0,edge:=.0,glow:=.0,vertical:=false)->void:
 		key.z=int(pos.z>9.)
 	else:
 		key.x=floori((pos.x+5.)/11.)
-		key.z=int(pos.z>1.)
+		key.z=int(pos.z>3.08)
 	if not batches.has(layer):batches[layer]={}
 	if not batches[layer].has(key):batches[layer][key]=[]
 	var parts:Array=batches[layer][key]
