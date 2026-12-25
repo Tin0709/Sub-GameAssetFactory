@@ -276,7 +276,7 @@ func sync(sc:Node)->void:
 	tree.set_shader_parameter("bark_gain",.72+.28*sc._lighting_scale(&"bark_irradiance"))
 	tree.set_shader_parameter("leaf_gain",.84+.16*sc._lighting_scale(&"tree_shade"))
 	tree.set_shader_parameter("receive_mist",sc.grove_mist_enabled)
-	if lab.town.ready:lab.town.mat.set_shader_parameter("clouds_enabled",direct)
+	if lab.town and lab.town.ready:lab.town.mat.set_shader_parameter("clouds_enabled",direct)
 
 func _exit_tree()->void:
 	RenderingServer.global_shader_parameter_set("gaf_spruce_sky_region",Vector4.ZERO)

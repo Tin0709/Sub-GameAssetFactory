@@ -100,7 +100,8 @@ func _build_ui()->void:
 	_spruce_toggle=_switches.ForestSpruce
 	_fps_label.hide()
 	_hint.hide()
-	_settings._widgets["keys-help"].text="WASD di chuyển · Shift đi chậm · Space nhảy · F vũ khí · P đến thị trấn\nG cây và cỏ · Ctrl+G cây thông · T thanh giờ · Shift+T tự chuyển giờ · F6 thời tiết\nB toàn cảnh · Tab sơ đồ · H ẩn HUD · Esc đóng · B trong Cài đặt để so sánh."
+	var travel:=" · P đến thị trấn" if level.include_town else ""
+	_settings._widgets["keys-help"].text="WASD di chuyển · Shift đi chậm · Space nhảy · F vũ khí%s\nG cây và cỏ · Ctrl+G cây thông · T thanh giờ · Shift+T tự chuyển giờ · F6 thời tiết\nB toàn cảnh · Tab sơ đồ · H ẩn HUD · Esc đóng · B trong Cài đặt để so sánh."%travel
 	_settings.search.focus_entered.connect(_search_focus.bind(true))
 	_settings.search.focus_exited.connect(_search_focus.bind(false))
 	_settings._widgets["player-skin"].tooltip_text="Đồng bộ với trang phục trên thanh chiến đấu."
