@@ -13,7 +13,7 @@ uniform vec4 cue=vec4(0.);
 uniform float crown_depth=1.;
 uniform float filter_strength=0.;
 uniform float lamp_softness=0.;
-uniform vec3 opening;
+uniform vec3 pine_atmosphere;
 varying float cloud_transmission;
 varying float leaf_response;
 varying vec3 world;
@@ -63,14 +63,14 @@ void fragment(){
 	ROUGHNESS=1.;
 	if(receive_mist){
 		vec4 air=gaf_surface_mist(SCREEN_UV,-VERTEX.z,INV_VIEW_MATRIX[3].xyz,-INV_VIEW_MATRIX[2].xyz,vec2(PROJECTION_MATRIX[0][0],PROJECTION_MATRIX[1][1]));
-		air.a*=mix(.67,1.,opening.x);
+		air.a*=mix(.67,1.,pine_atmosphere.x);
 		FOG=air;
 	}
 }
 
 void light(){
 	float key=max(dot(NORMAL,LIGHT),0.);
-	if(LIGHT_IS_DIRECTIONAL)key=mix(key,(key+.14)/1.14,opening.y*leaf_response)*(1.-.32*opening.z);
+	if(LIGHT_IS_DIRECTIONAL)key=mix(key,(key+.14)/1.14,pine_atmosphere.y*leaf_response)*(1.-.32*pine_atmosphere.z);
 	float gain=LIGHT_IS_DIRECTIONAL ? cloud_transmission : 1.-lamp_softness*leaf_response*smoothstep(.2,1.,ATTENUATION);
 	DIFFUSE_LIGHT+=LIGHT_COLOR*(ATTENUATION*key*gain/PI);
 }

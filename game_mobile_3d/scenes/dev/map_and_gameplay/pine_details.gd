@@ -153,7 +153,7 @@ func sync(sc:Node)->void:
 		var dawn:float=day*(1.-smoothstep(7.,10.,sc.hour))
 		var spruce:ShaderMaterial=lab.forest.canopy
 		var late:=smoothstep(16.,19.,float(sc.hour))*(1.-smoothstep(19.,20.,float(sc.hour)))
-		spruce.set_shader_parameter("opening",Vector3(sc._lighting_scale(&"grove_mist_coherence"),
+		spruce.set_shader_parameter("pine_atmosphere",Vector3(sc._lighting_scale(&"grove_mist_coherence"),
 			sc._lighting_scale(&"canopy_direct_softness"),late*sc._lighting_scale(&"late_canopy_sun")))
 		lab.land.surface.set_shader_parameter("low_sun",Vector2(dawn,late))
 		spruce.set_shader_parameter("crown_depth",.64+.36*sc._lighting_scale(&"crown_ambient_depth")+.24*dawn*sc._lighting_scale(&"dawn_canopy_response"))
