@@ -58,6 +58,7 @@ func _ready() -> void:
 		_missing("Jade")
 		return
 	jade.show_skin(true)
+	cover.land=land
 	add_child(cover)
 	if not cover.grow(player):
 		_missing("cỏ ForestA1")
