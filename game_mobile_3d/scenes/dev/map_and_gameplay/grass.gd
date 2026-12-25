@@ -105,25 +105,44 @@ func seed_cell(cell:Vector2i)->void:
 	for bz in range(first.y,last.y):
 		for bx in range(first.x,last.x):
 			var k:=Valley.offset(bx,bz)
-			if land.field[k]>86 or land.field[k]<80 or land.field[k+1]>_random.randf_range(60.,144.):
-				continue
+			if land.field[k]>86 or land.field[k]<80:continue
+			var trail:=int(land.field[k+1])
+			var fringe:=trail>_random.randf_range(60.,144.)
+			if trail>=183:continue
 			var p:=land.point(bx+.5,bz+.5)
 			if p.x>60. and land.Hollow.on_paving(Vector2(p.x,p.z)):continue
 			var wave:=belt.get_noise_2d(p.x,p.z)
 			var detail:=drift.get_noise_2d(p.x,p.z)
+			# Use a separate stable seed along the verge. Keep the tread clear and
+			# don't move existing flowers, ferns or shrubs as tiles stream in.
+			if fringe:
+				var seed_id:=hash(Vector2i(bx,bz))
+				var amount:=1.-smoothstep(84.,183.,trail)
+				if (seed_id&255)<255.*amount:
+					var edge_kind:=3+posmod(seed_id>>8,FANS)
+					var extent:=_bounds[edge_kind].size
+					var yaw:=TAU*float((seed_id>>16)&255)/256.
+					var size:=Vector2(maxf(extent.x,extent.z)*(.61+.31*amount),extent.y*(.40+.49*amount))
+					_layout._add_patch(_batches[edge_kind],_bounds[edge_kind],p,yaw,size,2.*yaw,0.)
+				continue
 			var angle:=_random.randf_range(0.,TAU)
 			var phase:=_random.randf_range(0.,TAU)
 			var kind:=3+_random.randi_range(0,FANS-1)
-			var height:=.88+.12*wave+_random.randf_range(-.08,.06)
-			var width:=1.04
+			var height:=1.01+.055*wave+_random.randf_range(-.045,.035)
+			var width:=1.
 			if _random.randf() < (.028 if wave>.08 else .007) and p.length()>3.:
 				kind=mini(_random.randi_range(0,11)/5,2)
-				width=.68
-				height=.66 if kind==2 else .65
+				width=.96
+				height=.76 if kind==2 else .97
 			p.x+=_random.randf_range(-.085,.085)
 			p.z+=_random.randf_range(-.085,.085)
 			p.y-=.012
-			_layout._add_patch(_batches[kind],_bounds[kind],p,angle,Vector2(width*maxf(_bounds[kind].size.x,_bounds[kind].size.z),height*_bounds[kind].size.y),phase,0.)
+			# Preserve WorldMap's root pivot on asymmetrical native fans.
+			var root:=p
+			if kind>=3:
+				var pivot:=_bounds[kind].get_center()
+				root+=Basis(Vector3.UP,angle)*Vector3(pivot.x,0.,pivot.z)
+			_layout._add_patch(_batches[kind],_bounds[kind],root,angle,Vector2(width*maxf(_bounds[kind].size.x,_bounds[kind].size.z),height*_bounds[kind].size.y),phase,0.)
 			if fern_index>=0 and detail<-.12 and wave<-.07 and posmod(hash(Vector2i(bx,bz)),10)==0:
 				_layout._add_patch(_batches[fern_index],_bounds[fern_index],p,angle,Vector2(1.1,.93),phase,0.)
 			if land.field[k+1]>44 or p.y>0.:continue
@@ -150,7 +169,9 @@ func seed_cell(cell:Vector2i)->void:
 				_layout._add_patch(_batches[flower],bounds,p,angle,Vector2(h*maxf(bounds.size.x,bounds.size.z)/bounds.size.y,h),phase,0.)
 	for i in _meshes.size():
 		if not _batches[i].is_empty():
-			var plant:=_batch(_meshes[i],_batches[i],i<3 or (shrub_start>=0 and i>=shrub_start))
+			var plant:=_batch(_meshes[i],_batches[i],false)
+			var mat:=_meshes[i].surface_get_material(0) as ShaderMaterial
+			plant.set_meta("plant_shadow",mat.get_shader_parameter("tinted_grass")==true or mat.get_meta("plains_shrub",false))
 			plant.set_meta("kind",i)
 			node.add_child(plant)
 	_configure_batches(node)
@@ -163,6 +184,7 @@ func activate_world_light(world:Node3D)->void:
 func set_grass_lighting(value:bool)->void:
 	grass_lighting_enabled=value
 	_lighting.apply(_plants,value,grass_edge_sampling_enabled and get_viewport().msaa_3d!=Viewport.MSAA_DISABLED)
+	for node in live.values():_configure_batches(node)
 
 func set_grass_edge_sampling(value:bool)->void:
 	grass_edge_sampling_enabled=value
@@ -181,6 +203,8 @@ func set_recovered_wind(value:bool)->void:
 func _configure_batches(node:Node)->void:
 	for plant in node.get_children():
 		var kind:int=plant.get_meta("kind")
+		var cast:bool=_lighting.active and plant.get_meta("plant_shadow")
+		plant.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_ON if cast else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		plant.visible=forest_cover_enabled if kind<3 else (dense_grass_review or kind>=FIRST_FLOWER)
 		if kind==fern_index:plant.visible=forest_fern_enabled
 		if shrub_start>=0 and kind>=shrub_start:plant.visible=shrubs_enabled
