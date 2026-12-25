@@ -52,6 +52,8 @@ func _limit_approach(body: CharacterBody3D, progress: float, delta: float) -> vo
 	# Slow both axes together at a corner so the validated heading stays valid.
 	var distance := (body.global_position - _front_point).dot(_front_normal)
 	var remaining := maxf(0.0, _target_y - body.global_position.y - body.velocity.y * delta)
+	if remaining <= 0.002:
+		return
 	var heel := maxf(0.0, _capsule_radius - remaining)
 	var rim := sqrt(maxf(0.0, _capsule_radius * _capsule_radius - heel * heel))
 	var reserve := _entry_clearance * maxf(0.0, 1.0 - progress / 0.78)
