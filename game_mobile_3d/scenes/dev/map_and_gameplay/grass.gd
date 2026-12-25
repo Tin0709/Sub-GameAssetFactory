@@ -4,6 +4,18 @@ extends "res://scenes/dev/first_morning/understory.gd"
 const FANS := 6
 const BLOOMS := ["SM_TulipPink_A","SM_CornflowerBlue_A","SM_OxeyeDaisy_A","SM_Dandelion_A"]
 const FIRST_FLOWER := 3+FANS
+var grass_light:=_lighting
+var materials:Array[ShaderMaterial]=[]
+var grass_lighting_enabled:=true
+var grass_edge_sampling_enabled:=true
+var grass_splay_enabled:=true
+var recovered_wind_enabled:=true
+var dense_grass_review:=true
+var forest_cover_enabled:=true
+var forest_cover_species:=[0,1,2]
+var wind_enabled:=true
+var interactions_enabled:=true
+var gusts:=Wind.new()
 var belt := FastNoiseLite.new()
 var drift := FastNoiseLite.new()
 
@@ -36,9 +48,8 @@ func grow(actor:CharacterBody3D)->bool:
 	_material=_plants[0]
 	_lighting.setup(self,bundle)
 	_lighting.apply(_plants,true,get_viewport().msaa_3d!=Viewport.MSAA_DISABLED,Forest)
-	var wind:=Wind.new()
-	wind.setup(bundle)
-	wind.apply(_plants,true)
+	gusts.setup(bundle)
+	gusts.apply(_plants,true)
 	_field=Field.new(34.,true)
 	_field.reuse_previous_upload=true
 	for mat in _plants:
@@ -110,4 +121,61 @@ func seed_cell(cell:Vector2i)->void:
 				_layout._add_patch(_batches[flower],bounds,p,angle,Vector2(h*maxf(bounds.size.x,bounds.size.z)/bounds.size.y,h),phase,0.)
 	for i in _meshes.size():
 		if not _batches[i].is_empty():
-			node.add_child(_batch(_meshes[i],_batches[i],i<3))
+			var plant:=_batch(_meshes[i],_batches[i],i<3)
+			plant.set_meta("kind",i)
+			node.add_child(plant)
+	_configure_batches(node)
+
+func activate_world_light(world:Node3D)->void:
+	materials=_plants
+	_lighting.world=world
+	set_grass_lighting(true)
+
+func set_grass_lighting(value:bool)->void:
+	grass_lighting_enabled=value
+	_lighting.apply(_plants,value,grass_edge_sampling_enabled and get_viewport().msaa_3d!=Viewport.MSAA_DISABLED)
+
+func set_grass_edge_sampling(value:bool)->void:
+	grass_edge_sampling_enabled=value
+	set_grass_lighting(grass_lighting_enabled)
+
+func set_grass_splay(value:bool)->void:
+	grass_splay_enabled=value
+	for mat in _plants:
+		if mat.get_shader_parameter("tinted_grass"):
+			mat.set_shader_parameter("splayed_rest_motion",value)
+
+func set_recovered_wind(value:bool)->void:
+	recovered_wind_enabled=value
+	gusts.apply(_plants,value)
+
+func _configure_batches(node:Node)->void:
+	for plant in node.get_children():
+		var kind:int=plant.get_meta("kind")
+		plant.visible=forest_cover_enabled if kind<3 else (dense_grass_review or kind>=FIRST_FLOWER)
+
+func set_dense_review(value:bool)->void:
+	dense_grass_review=value
+	for node in live.values():_configure_batches(node)
+
+func set_forest_cover(value:bool)->void:
+	forest_cover_enabled=value
+	for node in live.values():_configure_batches(node)
+
+func has_forest_ferns()->bool:return false
+
+func reset()->void:
+	if _field:_field.reset()
+
+func _physics_process(delta:float)->void:
+	if interactions_enabled:super._physics_process(delta)
+	elif wind_enabled:_clock+=delta
+
+func _process(delta:float)->void:
+	super._process(delta)
+	if not _field:return
+	if not wind_enabled or not interactions_enabled:
+		for mat in _plants:
+			if not wind_enabled:mat.set_shader_parameter("wind_time",0.)
+			if not interactions_enabled:mat.set_shader_parameter("interaction_center",Vector2(10000.,10000.))
+	if _lighting.world!=self:_lighting.sync()

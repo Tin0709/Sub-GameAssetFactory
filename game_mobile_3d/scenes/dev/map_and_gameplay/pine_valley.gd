@@ -193,11 +193,17 @@ func _sync_camera_light()->void:
 		camera.environment=null
 
 
+func _graphics_changed()->void:
+	if loaded:
+		player.release_inputs()
+		_sync_hud()
+
 func _sync_hud()->void:
 	var show_ui:=hud_visible and not plan.visible and not armory.visible
 	panel.visible=show_ui and (overview or not loaded)
 	$HUD.visible=show_ui and not overview and loaded
-	var drawer:bool=$HUD.visible and $HUD/Settings.button_pressed
+	if live_graphics:graphics_hud.visible=$HUD.visible and not $HUD/Settings.button_pressed
+	var drawer:bool=$HUD.visible and ($HUD/Settings.button_pressed or (live_graphics and showcase.panel.visible))
 	clock.visible=show_ui and clock_enabled and loaded and not drawer
 	toolbar.visible=$HUD.visible and not drawer
 	town_button.visible=toolbar.visible and town.ready
@@ -328,7 +334,7 @@ func _fit_hud()->void:
 	$CombatHUD/CrossbowAmmo.scale=toolbar.scale
 	weapon_name.position=$CombatHUD/CrossbowAmmo.position+Vector2(0,4*s)
 	weapon_name.scale=toolbar.scale
-	$CombatHUD/LiveFPS.position=Vector2(size.x-110,76*s)
+	$CombatHUD/LiveFPS.position=Vector2(size.x-110,119)
 	if overview:camera.size=maxf(197.,405./size.aspect())
 
 func _toggle_armory()->void:
