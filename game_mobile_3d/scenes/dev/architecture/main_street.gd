@@ -25,14 +25,14 @@ var old_distance:=0.
 var paused:=false
 var eyes:=false
 var point:=-1
-const STOPS:=[Vector2(-6.,6.),Vector2(-2.36,1.8),Vector2(1.92,6.86),Vector2(9.,1.),Vector2(8.58,-5.12),Vector2(-10.8,-7.),Vector2(-10.8,-14.),Vector2(-6.,15.)]
+const STOPS:=[Vector2(-9.9,5.75),Vector2(-2.36,1.8),Vector2(1.92,5.81),Vector2(9.,1.),Vector2(8.58,-5.12),Vector2(-10.8,-7.),Vector2(-10.8,-14.),Vector2(-6.,15.)]
 const NAMES:=["Rau quả","Dãy kệ","Thu ngân","Đông lạnh","Nhân viên","Trong kho","Nhập hàng","Lối vào"]
 
 func update_cover()->void:
 	if not plan.market:return
 	var follow:=lens==3 and not eyes
 	var foot:Vector3=plan.market.to_local(target)
-	var within:=absf(foot.x)<18.2 and foot.z<14. and foot.z> -11.4
+	var within:=absf(foot.x)<21. and foot.z<14. and foot.z> -18.5
 	plan.market.open_roof(not covered or (follow and within))
 	plan.market.mat.set_shader_parameter("cutaway",follow)
 	plan.market.mat.set_shader_parameter("eye_distance",view.position.distance_to(target))
@@ -143,7 +143,7 @@ func set_lens(index:int,extra:=false)->void:
 	lens=index
 	eyes=false
 	point=-1
-	if actor:actor.show()
+	if is_instance_valid(actor):actor.show()
 	plan.clay.set_shader_parameter("following",lens==3)
 	zoom=1.
 	orbit=0.

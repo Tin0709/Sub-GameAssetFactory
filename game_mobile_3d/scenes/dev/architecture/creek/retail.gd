@@ -71,7 +71,7 @@ func partitions()->void:
 		base(0,2.9,0,1.4,.96,.195,PAINT)
 		box(0,2.65,.108,1.55,.39,.09,GREEN)
 		word(item[2],0,2.65,.173,.036)
-		box(-.53,1.19,-.79,.093,2.37,1.35,TEA,WOOD,.018)
+		base(-.555,1.19,-.79,.093,2.37,1.35,TEA,WOOD,.018)
 		box(-.45,1.,-1.27,.09,.1,.22,SUN,METAL)
 		if item[2]=="OFFICE":
 			box(1.46,1.72,.112,1.18,1.26,.06,IRON,METAL)
@@ -129,6 +129,7 @@ func products(w:float,y:float,z:float,theme:int,row:int)->void:
 			h=rng.randf_range(.202,.318)
 		if i>0 and i<line-1 and rng.randf()<.058:continue
 		var x:float=-w*.5+(i+.5)*dx
+		layer="reserve" if ((i/3+row*7+theme*3)%5)<3 else "goods"
 		var c:String=(TINS if theme<3 else PAPER)[hue]
 		var front:=z+rng.randf_range(-.024,.019)
 		var label:=CREAM if hue!=6 else RED
@@ -337,11 +338,13 @@ func age()->void:
 	for i in 32:
 		at(rng.randf_range(-15,15),.025,rng.randf_range(-3,8),rng.randf_range(-60.,60.))
 		box(0,0,0,.33,.01,.22,"d8c89a",CLOTH)
+		box(.016,.006,0,.23,.003,.049,"af7f51")
 	layer="story"
 	at(0,0,0)
 	for j in 3:
 		frame=Transform3D(Basis(Vector3.BACK,(-.094 if j%2 else .068)),Vector3(-11.,1.+.58*j,10.22))
 		box(0,0,0,5.7,.31,.13,"916439",WOOD,.017)
+		for s in [-1,1]:box(2.56*s,0,.076,.058,.069,.032,IRON,METAL)
 	at(-3.44,1.64,10.09,-3.)
 	for s in [-1,1]:box(s*.51,.65,0,.024,.56,.023,IRON)
 	box(0,0,0,1.52,.82,.1,"845032",WOOD,.016)

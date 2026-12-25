@@ -203,9 +203,9 @@ func finish()->void:
 			node.multimesh=mm
 			node.material_override=mat
 			holder.add_child(node)
-			if group in ["goods","text","story","wear"]:
+			if group in ["goods","reserve","text","story","wear"]:
 				node.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-				if group=="goods":node.visibility_range_end=68.
+				if group in ["goods","reserve"]:node.visibility_range_end=68.
 	batches.clear()
 
 # Original five-column sign alphabet. Each continuous horizontal stroke shares one prism.

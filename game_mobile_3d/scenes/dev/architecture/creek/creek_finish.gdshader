@@ -33,7 +33,12 @@ float occ(vec3 a){
 	return texture(joints,(a+vec3(24.,1.,20.))/vec3(48.,12.,48.)).r;
 }
 void fragment(){
-	if(cutaway && VERTEX.z > -eye_distance+1.15 && length((VERTEX.xy-vec2(0.,.7))*vec2(1.,.78))<1.28){discard;}
+	if(cutaway && !IN_SHADOW_PASS && VERTEX.z > -eye_distance+.65){
+		// Dissolve only the player-facing occluder. Leave the floor and shadows intact.
+		float r=length((VERTEX.xy-vec2(0.,.66))*vec2(.84,.72));
+		float screen=fract(52.982*fract(dot(floor(FRAGCOORD.xy),vec2(.06711,.00584))));
+		if(r<.6 || (r<1.95 && screen>smoothstep(.6,1.95,r)))discard;
+	}
 	float id=spec.y;
 	vec2 cell=plane*.25;
 	if(id==3.)cell/=1.22;
@@ -50,6 +55,10 @@ void fragment(){
 	float grain=fract(dot(floor(p*16.),vec3(.319,.713,.434)));
 	float rim=mix(.038,.24,step(.74,grain))*(id==4.?1.3:id==3.?.8:.53);
 	col+=bevel*(sqrt(col)+.095)*vec3(1.,.95,.85)*rim;
+	if(id==7.){
+		vec2 t=abs(fract((p.xz+vec2(.46,.17))/vec2(2.86,8.))-.5);
+		col*=.89+.13*pat+.10*grain-.13*(1.-smoothstep(.04,.16,abs(t.x-.31)))*smoothstep(17.,21.,p.z);
+	}
 	ALBEDO=col*ao;
 	ROUGHNESS=id==4.?.46:.91;
 	SPECULAR=id==4.?.34:.11;

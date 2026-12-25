@@ -17,6 +17,7 @@ func build()->void:
 	plant()
 	yard()
 	interior()
+	frontage()
 	age()
 	finish()
 	condition(false)
@@ -27,7 +28,8 @@ func condition(value:bool)->void:
 	aged=value
 	for key in ["wear","story","greenery"]:
 		if layers.has(key):layers[key].visible=value
-	if layers.has("fresh"):layers.fresh.visible=not value
+	layers.fresh.visible=not value
+	layers.reserve.visible=not value
 	for lamp in lamps:lamp.visible=not value
 	mat.set_shader_parameter("power",not value)
 
@@ -35,7 +37,8 @@ func open_roof(value:bool)->void:
 	if opened==value:return
 	opened=value
 	for key in ["roof","ceiling","crown"]:layers[key].visible=not value
-	for batch in layers.goods.get_children():batch.visibility_range_end=0. if value else 68.
+	for key in ["goods","reserve"]:
+		for batch in layers[key].get_children():batch.visibility_range_end=0. if value else 68.
 
 func envelope()->void:
 	layer="shell"
@@ -83,7 +86,9 @@ func envelope()->void:
 		box(i,3.46,.66,.69,.13,.28,BULB,0,.014,1.1)
 	at(0,0,9.8)
 	for x in [-15.45,15.45]:base(x,2.52,0,3.1,5.08,.42,CLAY,BRICK,.025)
+	layer="crown"
 	base(0,4.05,0,28,2.0,.4,BUFF,BLOCK)
+	layer="shell"
 	for section in [[-14.,-7.32],[-4.68,3.68],[6.32,14.]]:
 		var w:float=section[1]-section[0]
 		var cx:float=section[0]+w*.5
@@ -100,7 +105,7 @@ func envelope()->void:
 			box(x+sign_x*1.39,1.51,0,.21,3.06,.34,GREEN,METAL,.024)
 			box(x+sign_x*1.04,1.25,-.15,.47,2.49,.12,IRON,METAL,.014)
 		box(x,2.82,0,2.88,.52,.43,GREEN,METAL,.02)
-		word("8 - 9" if x<0 else "THANK YOU",x,2.82,.232,.04)
+		for i in 2:box(x+(-1.+i*2.),2.82,.226,.23,.078,.048,SUN,METAL)
 		for s in [-1,1]:hit(x+s*1.04,1.25,-.15,.47,2.49,.14)
 		box(x,.017,-1.24,2.93,.041,2.15,"40554b",RIB,.01)
 	at(0,0,0)
@@ -198,7 +203,7 @@ func yard()->void:
 	for a in [-14.,-.5,13.]:
 		box(a,.061,13.58,6.1,.14,.23,"e8b43e",STONE,.024)
 	for i in range(-5,6):
-		var x:=i*2.86
+		var x:=i*2.86+1.15
 		box(x,-.012,21.61,.123,.025,5.53,"f0ce77")
 		if i==-3:
 			for j in 8:
@@ -219,9 +224,9 @@ func yard()->void:
 	for i in 3:
 		box(-10.8,-.012,-12.3-i*1.55,3.04,.016,.11,"f0c660")
 	for i in 2:
-		at(-5.7+i*1.81,0,-11.6,180.)
+		at(-5.7+i*1.81,0,-11.6,182.-i*7.)
 		pallet(0.,0.,0.)
-		for j in 2+i:box(.1,.33+j*.4,0,1.14,.38,.97,"b68c58",WOOD,.024)
+		for j in 2+i:carton(.075,.18+j*.4,0,1.14,.39,.97)
 		hit(0,.6,0,1.35,1.22,1.2)
 	at(2.,0,-11.8,180.)
 	for side in [-1,1]:
