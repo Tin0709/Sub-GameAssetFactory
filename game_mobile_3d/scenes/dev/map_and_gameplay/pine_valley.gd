@@ -89,7 +89,8 @@ func _lighting()->void:
 	env.ambient_light_source=Environment.AMBIENT_SOURCE_SKY
 	env.sky=SkyRecipe.create_sky()
 	SkyRecipe.update_sky(env.sky.sky_material,Color("94cafa"),.39)
-	env.ambient_light_sky_contribution=1.
+	env.ambient_light_sky_contribution=.52
+	env.ambient_light_color=Color("eef6d7")
 	env.reflected_light_source=Environment.REFLECTION_SOURCE_DISABLED
 	env.tonemap_mode=Environment.TONE_MAPPER_FILMIC
 	env.tonemap_exposure=1.13
@@ -103,9 +104,9 @@ func _lighting()->void:
 	env.fog_depth_end=138.
 	env.fog_depth_curve=1.25
 	sun.rotation_degrees=Vector3(-39,126,0)
-	sun.light_energy=2.72
-	env.ambient_light_energy=1.3
-	sun.light_color=Color("ffdea2")
+	sun.light_energy=2.1
+	env.ambient_light_energy=.84
+	sun.light_color=Color("ffe5b9")
 	sun.shadow_enabled=true
 	sun.shadow_blur=1.8
 	sun.shadow_bias=.035
