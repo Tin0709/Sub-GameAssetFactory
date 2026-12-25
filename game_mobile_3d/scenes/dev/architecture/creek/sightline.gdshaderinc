@@ -12,8 +12,8 @@ bool obstructs(vec3 v,vec2 pixel) {
 	float depth=v.z+eye_distance;
 	if(depth<.18) return false;
 	vec2 q=vec2(v.x,v.y-clamp(v.y,.12,1.13));
-	float outer=.87*smoothstep(.18,.89,depth);
-	return length(q)<outer-.17*threshold(pixel);
+	float outer=.975*smoothstep(.18,.89,depth);
+	return length(q)<outer-.295*threshold(pixel);
 }
 bool uncover(vec3 v,vec2 pixel){
 	if(reveal>=1.)return true;

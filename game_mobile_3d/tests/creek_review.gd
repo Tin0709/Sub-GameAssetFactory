@@ -191,7 +191,7 @@ func shadow_pair():
 
 func more():
 	if mode=="perf" or mode=="before":return
-	if mode=="stress":
+	if mode in ["stress","isolated"]:
 		await stress()
 		return
 	if mode=="costs":
@@ -199,6 +199,9 @@ func more():
 		return
 	if mode=="film":
 		await film()
+		return
+	if mode=="alpha":
+		await transparency()
 		return
 	if mode=="full":
 		await exteriors()
@@ -218,6 +221,7 @@ func costs():
 	s.command("stop")
 	s.command("stop")
 	await wait_frames()
+	await wait_frames(160)
 	await measure("reference")
 	s.set_process(false)
 	m.mat.set_shader_parameter("cutaway",false)
@@ -247,17 +251,19 @@ func stress():
 	s.set_lens(1)
 	s.target=Vector3(330.,1.,0.)
 	s.orbit=0.
-	s.zoom=71./28.
+	s.zoom=93./28.
 	s.pitch=1.087
 	s.frame_view()
 	for i in 4:
 		var clone=load("res://scenes/dev/architecture/creek/alder.gd").new()
 		s.plan.add_child(clone)
 		clone.global_position=s.target+Vector3((i%2-.5)*48.,-1.,(i/2-.5)*47.-4.)
+		if mode=="stress":clone.reuse_static_geometry(m)
 		clone.build()
 		copies.append(clone)
 		if i==0 or i==3:
 			await wait_frames()
+			await wait_frames(140)
 			await measure("stores"+str(i+1))
 			await capture("stores"+str(i+1))
 	board("stress")
@@ -343,3 +349,25 @@ func validate_meshes():
 			var a:=points[idx[j]]
 			var n:Vector3=(points[idx[j+2]]-a).cross(points[idx[j+1]]-a).normalized()
 			check(n.dot(normals[idx[j]])>.999,"face winding")
+
+func transparency():
+	# Control only. Same opaque casters, extra transparent color-pass copies.
+	start()
+	await wait_frames()
+	var transparent:ShaderMaterial=m.mat.duplicate()
+	var shader:=Shader.new()
+	shader.code=m.mat.shader.code.replace("void fragment(){","uniform float opacity=1.;\nvoid fragment(){\n ALPHA=opacity;")
+	transparent.shader=shader
+	for param in ["patterns","joints","irradiance","to_store","night","edge_gain","finish_mode","power"]:
+		transparent.set_shader_parameter(param,m.mat.get_shader_parameter(param))
+	for b in m.cover.batches:
+		var copy:=MultiMeshInstance3D.new()
+		m.add_child(copy)
+		copy.multimesh=b.multimesh
+		copy.material_override=transparent
+		copy.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		b.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
+	for opacity in [.79,.36]:
+		transparent.set_shader_parameter("opacity",opacity)
+		await capture("transparent"+str(images.size()))
+	board("alpha")

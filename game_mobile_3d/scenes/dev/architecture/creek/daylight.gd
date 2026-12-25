@@ -82,11 +82,16 @@ func attach(actor)->void:
 			var src:=mesh.get_active_material(i) as StandardMaterial3D
 			if not src or not src.albedo_texture:continue
 			var copy:=src.duplicate() as StandardMaterial3D
+			var original:Material=mesh.get_surface_override_material(i)
 			mesh.set_surface_override_material(i,copy)
 			copy.emission_operator=BaseMaterial3D.EMISSION_OP_MULTIPLY
 			copy.emission_texture=src.albedo_texture
 			copy.emission_enabled=true
-			surfaces.append([src,copy])
+			surfaces.append([src,copy,mesh,i,original])
+
+func detach()->void:
+	for pair in surfaces:pair[2].set_surface_override_material(pair[3],pair[4])
+	surfaces.clear()
 
 func shade(p:Vector3,night:float,power:bool)->void:
 	var f:=sample_at(p)

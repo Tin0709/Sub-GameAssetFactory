@@ -47,6 +47,12 @@ var batches:Dictionary={}
 var frame:=Transform3D.IDENTITY
 var mat:=ShaderMaterial.new()
 var slices:Array[Image]=[]
+# Explicit instance family, only for identical local-space geometry and seed.
+var shared_batches:Dictionary={}
+func reuse_static_geometry(template)->void:
+	assert(not is_inside_tree() or layers.is_empty())
+	assert(template.get_script()==get_script() and template.shared_batches.has("contacts"))
+	shared_batches=template.shared_batches
 var stamp:=true
 var count:=0
 var lamps:Array[OmniLight3D]=[]
@@ -138,6 +144,7 @@ func begin()->void:
 	mat.set_shader_parameter("patterns",atlas)
 	mat.set_shader_parameter("edge_gain",edge_gain)
 	mat.set_shader_parameter("to_store",global_transform.affine_inverse())
+	if shared_batches.has("contacts"):return
 	for i in 48*STEP:slices.append(Image.create_empty(48*STEP,12*STEP,false,Image.FORMAT_R8))
 
 func box(x,y,z,w,h,d,c,kind:=0,edge:=.0,glow:=.0,vertical:=false)->void:
@@ -166,7 +173,7 @@ func box(x,y,z,w,h,d,c,kind:=0,edge:=.0,glow:=.0,vertical:=false)->void:
 	parts.append(Color(c).srgb_to_linear())
 	parts.append(Color(minf(edge,size[size.min_axis_index()]*.34),kind,glow,float(vertical)+(4. if layer=="sign" else 2. if layer in ["roof","crown","ceiling"] else 0.)))
 	count+=1
-	if layer in ["reserve","fresh","story","ceiling"] or not stamp or absf(frame.basis.x[frame.basis.x.abs().max_axis_index()])<.999:return
+	if slices.is_empty() or layer in ["reserve","fresh","story","ceiling"] or not stamp or absf(frame.basis.x[frame.basis.x.abs().max_axis_index()])<.999:return
 	var rad:=(frame.basis*size).abs()*.5
 	var center:=pos+Vector3(24,1,20)
 	var lo:=Vector3i(((center-rad)*STEP).round()).clamp(Vector3i.ZERO,Vector3i(48,12,48)*STEP)
@@ -204,9 +211,11 @@ func light(x,y,z,r,watts:float)->void:
 	lamps.append(lamp)
 
 func finish()->void:
-	var field:=ImageTexture3D.new()
-	field.create(Image.FORMAT_R8,48*STEP,12*STEP,48*STEP,false,slices)
-	mat.set_shader_parameter("joints",field)
+	if not shared_batches.has("contacts"):
+		var field:=ImageTexture3D.new()
+		field.create(Image.FORMAT_R8,48*STEP,12*STEP,48*STEP,false,slices)
+		shared_batches.contacts=field
+	mat.set_shader_parameter("joints",shared_batches.contacts)
 	slices.clear()
 	for group in batches:
 		var holder:=Node3D.new()
@@ -215,18 +224,23 @@ func finish()->void:
 		layers[group]=holder
 		for key in batches[group]:
 			var raw:Array=batches[group][key]
-			var mm:=MultiMesh.new()
-			mm.mesh=chamfer if key.y==1 else cube
-			mm.transform_format=MultiMesh.TRANSFORM_3D
-			mm.use_custom_data=true
-			mm.use_colors=true
-			mm.instance_count=raw.size()/3
-			for i in mm.instance_count:
-				mm.set_instance_transform(i,raw[i*3])
-				mm.set_instance_color(i,raw[i*3+1])
-				mm.set_instance_custom_data(i,raw[i*3+2])
+			var id:=str(group,"/",key)
+			if shared_batches.has(id):
+				assert(shared_batches[id].instance_count==raw.size()/3)
+			else:
+				var mm:=MultiMesh.new()
+				mm.mesh=chamfer if key.y==1 else cube
+				mm.transform_format=MultiMesh.TRANSFORM_3D
+				mm.use_custom_data=true
+				mm.use_colors=true
+				mm.instance_count=raw.size()/3
+				for i in mm.instance_count:
+					mm.set_instance_transform(i,raw[i*3])
+					mm.set_instance_color(i,raw[i*3+1])
+					mm.set_instance_custom_data(i,raw[i*3+2])
+				shared_batches[id]=mm
 			var node:=MultiMeshInstance3D.new()
-			node.multimesh=mm
+			node.multimesh=shared_batches[id]
 			node.material_override=mat
 			holder.add_child(node)
 			if group in ["goods","reserve","text","story","wear"]:

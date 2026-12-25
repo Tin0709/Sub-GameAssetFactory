@@ -120,7 +120,9 @@ func restore()->void:
 	DisplayServer.window_set_title("Architecture Lab   /   "+lab.title())
 
 func show_layout(index:int)->void:
-	if plan:plan.free()
+	if plan:
+		if plan.market:plan.market.ambient.detach()
+		plan.free()
 	plan=Plans.new()
 	layout=index
 	point=-1
@@ -129,9 +131,7 @@ func show_layout(index:int)->void:
 	if plan.market:
 		plan.clay.set_shader_parameter("preserve_shadows",true)
 		if actor:plan.market.ambient.attach(actor)
-	elif actor:
-		for mesh in actor.meshes:
-			for i in mesh.mesh.get_surface_count():mesh.set_surface_override_material(i,null)
+
 	for part in plan.roofs:part.visible=covered
 	DisplayServer.window_set_title("Architecture Lab   /   The Creek   •   "+Plans.TITLES[index])
 	set_lens(lens)
