@@ -126,7 +126,7 @@ func sync(sc:Node)->void:
 	var env:Environment=lab.env
 	var c:=env.ambient_light_color.srgb_to_linear()
 	var ref:=Color(.55,.71,.83).srgb_to_linear()
-	var scale_rgb:=Vector3(c.r/ref.r,c.g/ref.g,c.b/ref.b)*env.ambient_light_energy/.36*sc.surface_sky_scale()
+	var scale_rgb:Vector3=Vector3(c.r/ref.r,c.g/ref.g,c.b/ref.b)*env.ambient_light_energy/.36*sc.surface_sky_scale()
 	for entry in light._records:
 		var mat:ShaderMaterial=entry.material
 		mat.set_shader_parameter("study_ground_sky",_roots)
