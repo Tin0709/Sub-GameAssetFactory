@@ -417,6 +417,7 @@ func compare():
 	check(m.finish_mode==3 and m.cover.mode==0 and m.plants.variant==2,"cycle")
 	s.show_layout(0)
 	s.show_layout(3)
+	m=s.plan.market
 	s.set_lens(1)
 	await capture("restore")
 	board("rotation")
