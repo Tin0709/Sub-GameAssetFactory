@@ -49,6 +49,9 @@ func run()->void:
 	actor=app.player
 	check(app.loaded and app.town.ready and app.town.pieces>=75,"Town sources")
 	check(app.town.rooms.size()==14 and app.town.doors.size()==30,"Town layout")
+	for mesh:MeshInstance3D in app.town.world.find_children("*","MeshInstance3D",true,false):
+		var aabb:AABB=mesh.global_transform*mesh.get_aabb()
+		check(aabb.position.x>78.,"Town mesh extends into the forest "+str(mesh.get_path()))
 	var mobs=app.get_node("Zombies")
 	check(mobs.living()==0,"No automatic wave")
 	await travel([Vector2.ZERO,Vector2(19,3),Vector2(36,0),Vector2(50,4)]+Plan.HIGHWAY.slice(0,7),"Highway")
@@ -76,6 +79,16 @@ func run()->void:
 	for zombie in mobs.get_children():
 		for box in app.town.bounds:
 			check(not box.has_point(zombie.position+Vector3.UP*.4),"Embedded zombie")
+	var trigger:=InputEventMouseButton.new()
+	trigger.button_index=MOUSE_BUTTON_LEFT
+	trigger.pressed=true
+	trigger.position=root.size*.5
+	root.push_input(trigger,true)
+	await ticks(95)
+	trigger.pressed=false
+	root.push_input(trigger,true)
+	print("HOLLOW shots ",actor.rifle.shots," remaining ",mobs.living())
+	check(actor.rifle.shots>0 and mobs.living()<8,"Street firefight")
 	app._restart()
 	await ticks(10)
 	check(mobs.living()==0 and actor.position.length()<.1,"Clear and return to the woods")

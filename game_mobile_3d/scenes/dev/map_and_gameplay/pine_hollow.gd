@@ -150,9 +150,9 @@ func flat_roof(w:float,d:float,h:float,col:String)->void:
 		box(x,h+.425,-1.,2.26,.13,1.97,CHARCOAL)
 		box(x,h+.55,-1.,2.14,.84,1.79,SILVER,.035)
 		for j in 4:box(x,h+.68+j*.16,-.09,1.8,.081,.08,CHARCOAL)
-		for j in 2:
-			post(x-.46+j*.94,h+1.39,-1.,.38,.075,CHARCOAL)
-			post(x-.46+j*.94,h+1.47,-1.,.21,.046,"837e78")
+		# Box joinery inherits the building frame, unlike the raw tube primitive.
+		box(x,h+1.39,-1.,1.79,.026,1.38,CHARCOAL)
+		for j in 6:box(x,h+1.416,-1.53+j*.21,1.73,.045,.082,SILVER)
 	for i in range(1,floori(w/2.)):
 		box(i*2.-w*.5,h+.425,0,.034,.012,d-.35,"655b59")
 
