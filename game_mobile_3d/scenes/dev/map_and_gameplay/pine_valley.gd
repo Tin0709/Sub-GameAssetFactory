@@ -212,8 +212,11 @@ func _follow_graphics_time()->void:
 		_update_time_label()
 
 func _select_skin(id:int)->void:
+	var first_use:=live_graphics and CUSTOM_SKINS.has(id) and not _custom_skins.has(id)
 	if live_graphics:showcase.toolbar_skin(id)
 	super._select_skin(id)
+	if first_use and _custom_skins.has(id):
+		look.register_alternate_materials(_custom_skins[id].meshes,CUSTOM_SKINS[id],showcase._skin_picker.selected)
 
 func _set_combat_audio(enabled:bool)->void:
 	super._set_combat_audio(enabled)

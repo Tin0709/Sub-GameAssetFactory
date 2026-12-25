@@ -4,6 +4,7 @@ var tree_enabled:=true
 var details:=preload("pine_details.gd").new()
 var _switches:Dictionary={}
 var _sync_skin:=false
+var _scripted_before_search:=false
 
 func _settings_hud()->CanvasLayer:return level.graphics_hud
 
@@ -69,7 +70,8 @@ func _build_ui()->void:
 	_fps_label.hide()
 	_hint.hide()
 	_settings._widgets["keys-help"].text="WASD di chuyển · Shift đi chậm · Space nhảy · F vũ khí · P đến thị trấn\nG cây và cỏ · Ctrl+G cây thông · T thanh giờ · Shift+T tự chuyển giờ · F6 thời tiết\nB toàn cảnh · Tab sơ đồ · H ẩn HUD · Esc đóng · B trong Cài đặt để so sánh."
-	_settings._preferred_position=Vector2(0,84)
+	_settings.search.focus_entered.connect(_search_focus.bind(true))
+	_settings.search.focus_exited.connect(_search_focus.bind(false))
 	_settings._widgets["player-skin"].tooltip_text="Đồng bộ với trang phục trên thanh chiến đấu."
 	for id in ["spruce_sky","tree_wind","bark_irradiance","spruce_leaf_filter","fixed_fixture_body","canopy_edge_fill","canopy_sky_color","canopy_edge_return"]:
 		if _lighting_sliders.has(id):_lighting_sliders[id].editable=true
@@ -77,6 +79,14 @@ func _build_ui()->void:
 	_settings.gear.offset_bottom=112
 	_settings.gear.tooltip_text="Cài đặt đồ họa WorldMap"
 	_settings.panel.visibility_changed.connect(level._graphics_changed)
+
+func _search_focus(focused:bool)->void:
+	if not is_instance_valid(level.player):return
+	if focused:
+		_scripted_before_search=level.player.scripted_input
+		level.player.release_inputs()
+		level.player.requested_direction=Vector2.ZERO
+	level.player.scripted_input=true if focused else _scripted_before_search
 
 func _select_player_skin(index:int)->void:
 	if _sync_skin:return

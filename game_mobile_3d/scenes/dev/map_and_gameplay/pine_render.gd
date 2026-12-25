@@ -38,7 +38,7 @@ func _load_graphics_profile()->void:
 			_graphics_properties[prop.name]=defaults.get(prop.name)
 	for id in [&"biome_graphics",&"scene_lighting_mix",&"additional_lighting_mixes",&"local_mist_region",&"alternate_mist_region",&"night_mist_region",&"additional_mist_region",&"regional_sky_region",&"local_diffuse_region",&"additional_local_diffuse_region"]:
 		_graphics_properties[id]=source.get(id)
-	for id in [&"projected_sun_shift",&"projected_sun_local_region",&"projected_sun_local_shift",&"projected_path_recovery_region"]:
+	for id in [&"projected_sun_shift",&"projected_sun_local_region",&"projected_sun_local_shift",&"projected_path_recovery_region",&"afternoon_lighting_profile",&"afternoon_lighting_sha256"]:
 		_graphics_properties[id]=source.get(id)
 	_graphics_properties[&"map_layout_path"]="res://scenes/dev/map_and_gameplay/layout.gd"
 	defaults.free()
@@ -85,7 +85,9 @@ func _setup_world_look()->void:
 	canopy_player_cue=preload("res://scripts/world_map_canopy_player_cue.gd").new()
 	add_child(canopy_player_cue)
 	map_ready=true
+	showcase.afternoon_lighting=preload("pine_sun.gd").new()
 	showcase.setup(self)
+	showcase.afternoon_lighting.use_forest_course(self)
 	for m:ShaderMaterial in look.materials.values():
 		m.set_shader_parameter("clouds_enabled",look.direct_clouds_active())
 	_update_time_label()
