@@ -21,7 +21,19 @@ var roofs:Array[MultiMeshInstance3D]=[]
 var roof:=false
 var frame:=Transform3D.IDENTITY
 var sites:Array[Rect2]=[]
-var creek:=false
+var contacts:=Image.create_empty(896,896,false,Image.FORMAT_R8)
+
+func shade(x,z,w,d,fade:float,strength:float)->void:
+	var p:=frame*Vector3(x,0,z)
+	var c:=(Vector2(p.x,p.z)+Vector2.ONE*112)*4.
+	var angle:=frame.basis.get_euler().y
+	var half_size:=Vector2(w,d)*2.
+	var r:=ceili(half_size.length()+fade*4)
+	for j in range(maxi(0,int(c.y)-r),mini(896,int(c.y)+r+1)):
+		for i in range(maxi(0,int(c.x)-r),mini(896,int(c.x)+r+1)):
+			var delta:=((Vector2(i+.5,j+.5)-c).rotated(angle).abs()-half_size).max(Vector2.ZERO)
+			var amount:=strength*(1.-smoothstep(0.,fade*4,delta.length()))
+			if amount>contacts.get_pixel(i,j).r:contacts.set_pixel(i,j,Color(amount,0,0))
 
 func start(seed_id:int)->void:
 	rng.seed=seed_id
@@ -52,10 +64,9 @@ func batch(t:Transform3D,c:Color)->void:
 
 func finish()->void:
 	var mesh:=BoxMesh.new()
-	var paint:=StandardMaterial3D.new()
-	paint.vertex_color_use_as_albedo=true
-	paint.roughness=1.
-	paint.metallic_specular=.04
+	var paint:=ShaderMaterial.new()
+	paint.shader=preload("res://scenes/dev/architecture/street_massing.gdshader")
+	paint.set_shader_parameter("contacts",ImageTexture.create_from_image(contacts))
 	mesh.material=paint
 	for cell:Vector3i in sectors:
 		var data:Array=sectors[cell]
@@ -148,6 +159,7 @@ func gable(x,z,w,d,base,rise,color,along:=false)->void:
 func mass(x,z,w,d,h,angle,kind:String,paint,accent,style:=0)->void:
 	place(x,z,angle)
 	buildings+=1
+	shade(0,0,w,d,2.,1.)
 	reserve(0,0,w,d,2.5)
 	sites.append(exclusions.back().grow(-2.5))
 	wall(0,h*.5,0,w,h,d)
@@ -187,10 +199,15 @@ func mass(x,z,w,d,h,angle,kind:String,paint,accent,style:=0)->void:
 		for side in [-1,1]:
 			box(0,h+.31,side*front,w+.45,.54,.4,paint)
 			box(w*.5*side,h+.31,0,.4,.54,d,paint)
-		box(-w*.23,h+.7,-d*.17,2.52,1.1,2.36,"aba89a")
+		if w>15:
+			box(-w*.23,h+.7,-d*.17,2.52,1.1,2.36,"aba89a")
+			if w>25:
+				box(w*.37,h+.57,d*.19,1.43,.8,2.01,"cac4b2")
+		elif buildings%3==0:box(w*.31,h+.73,-d*.27,1.,1.28,.84,BRICK)
 		roof=false
 		var height:=minf(4.0,h-.52)
 		if kind=="garage":
+			gable(0,0,w,d,h+.23,1.5,"53635b")
 			for i in 3:
 				var k:float=(i-1)*w*.266
 				box(k,1.9,front+.02,w*.221,3.85,.1,"393738")
@@ -204,6 +221,7 @@ func mass(x,z,w,d,h,angle,kind:String,paint,accent,style:=0)->void:
 				box(entry+k*1.14,1.42,front+.16,.18,2.84,.28,TRIM)
 			box(entry,1.28,front+.15,2.1,2.62,.2,"303d42")
 			if diner or kind=="gas":
+				if diner:gable(0,0,w+.4,d+.4,h+.24,1.5,"964733")
 				for k in [-1,1]:box(k*w*.5,1.62,0,.19,1.9,d*.84,GLASS)
 				box(0,height,0,w+1.55,.71,d+1.55,accent)
 			else:
@@ -232,16 +250,17 @@ func pumps(x,z,angle:=0.)->void:
 	frame=Transform3D.IDENTITY
 
 func tree(x:float,z:float,h:float,y:=0.,street:=true)->void:
+	if street:shade(x,z,1.,1.,h*.42,.76)
 	var v:=rng.randf_range(.85,1.15)
 	var leaf:=Color(["456339","607838","395837","65793c","506939","375744"][rng.randi()%6])
-	var r:=h*.58*v
+	var r:=h*.64*v
 	box(x,y+h*.28,z,.48,h*.57,.54,"584231")
 	if street:wall(x,2.,z,.52,4,.52)
 	box(x,y+h*.58,z,r,h*.39,r*.93,leaf.darkened(.11))
 	box(x+h*.038,y+h*.805,z,r*.72,h*.28,r*.7,leaf)
-	for j in (5 if street else 2):
+	for j in (11 if street else 3):
 		var pos:=Vector2.from_angle(j*2.4+v)*r*.396
-		box(x+pos.x,y+h*rng.randf_range(.48,.76),z+pos.y,r*.48,h*.27,r*.52,leaf.lightened(.022*j))
+		box(x+pos.x,y+h*rng.randf_range(.48,.81),z+pos.y,r*.4,h*.27,r*.43,leaf.lightened(.014*(j%4)))
 
 func woodland()->void:
 	# Ridgelines continue beyond the 200 m playable survey.
@@ -249,21 +268,22 @@ func woodland()->void:
 		for ix in range(-186,187,12):
 			var edge:=maxi(absi(ix),absi(iz))
 			if edge<102:continue
-			var slope:=.47+.17*sin(ix*.044+iz*.057)+.086*cos(iz*.083-ix*.03)
+			var slope:=.69+.27*sin(ix*.044+iz*.057)+.146*cos(iz*.083-ix*.03)
 			var y:=maxf(0.,roundf((edge-102)*slope+rng.randf_range(-1,2)))
 			if edge<113 and (absi(ix)<95 or absi(iz)<95):y=0
 			box(ix,y*.5-1.,iz,12,y+2,12,"617144")
 			for j in (5 if edge<151 else 3):
 				tree(ix+rng.randf_range(-6,6),iz+rng.randf_range(-6,6),rng.randf_range(7,15),y,false)
-	for i in 1100:
+	for i in 2150:
 		var p:=Vector2(rng.randf_range(-99,99),rng.randf_range(-99,99))
 		var edge:=p.abs().max_axis_index()
-		if absf(p[edge])<86 and rng.randf()>.08+.098*cos(p.x*.092+p.y*.15):continue
+		var fringe:=maxf(absf(p[edge]),-p.y*1.25+cos(.092*p.x)*14.)
+		if fringe<87 and rng.randf()>.24+.23*cos(p.x*.092+p.y*.15):continue
 		var safe:=true
 		for r in exclusions:
 			if r.has_point(p):
 				safe=false
 				break
-		if safe:tree(p.x,p.y,rng.randf_range(5.,11.))
+		if safe:tree(p.x,p.y,rng.randf_range(6.,14.) if fringe>80 else rng.randf_range(5.,9.))
 	finish()
 
