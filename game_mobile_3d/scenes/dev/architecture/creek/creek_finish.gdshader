@@ -83,10 +83,11 @@ void fragment(){
 	float inside=use_zones?field.a*(1.-smoothstep(4.6,5.,p.y)):0.;
 	AO=mix(1.,.13+.69*field.r,inside);
 	AO_LIGHT_AFFECT=0.;
+	float upward=clamp(normal.y*.45+.85,.45,1.27);
 	vec3 lamp=mix(vec3(1.,.947,.82),vec3(1.,.71,.41),night);
 	vec3 bounce=inside*field.r*(1.-night)*vec3(.152,.164,.178);
 	if(power){
-		bounce+=lamp*(spec.z*(.53+night*1.82)+inside*field.g*(.146+night*.406));
+		bounce+=lamp*(spec.z*(.53+night*1.82)+inside*field.g*upward*(.18+night*.28));
 		if(use_spill && night>.0 && p.z>9.7){
 			float projection=field.b*night*(1.-smoothstep(1.1,3.8,p.y));
 			bounce+=vec3(1.,.58,.24)*projection*(1.24+.65*max(0.,-normal.z));

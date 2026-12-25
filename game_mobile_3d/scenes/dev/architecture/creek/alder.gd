@@ -52,17 +52,17 @@ func envelope()->void:
 		at(s*16.82,0,0,s*90.)
 		base(0,2.53,0,19.28,5.1,.36,BUFF,BLOCK)
 		box(0,.72,.195,19.52,1.52,.12,CLAY,BRICK)
-		box(0,1.52,.24,19.52,.13,.21,TRIM,STONE,.022)
+		box(0,1.52,.24,19.50,.13,.19,TRIM,STONE,.022)
 		for i in [-9.76,-4.,2.,9.76]:
 			box(i,2.45,.24,.56,5.,.39,"9b503c",BRICK,.029)
 			box(i,.25,.29,.59,.53,.46,"968776",STONE,.03)
 		for h in [3.85,4.16]:
 			box(0,h,.218,19.53,.21,.132,RED if h<4 else SUN,METAL,.01)
 		box(0,4.85,.28,19.85,.52,.32,GREEN,RIB,.024)
-		for x in [-6,4.9]:
+		for x in [-5.11,4.9]:
 			box(x,2.43,.35,.165,4.92,.17,IRON,METAL,.018)
-			box(x,.22,.45,.21,.29,.37,IRON,METAL,.02)
-			for h in [.64,2.6,4.4]:box(x,h,.365,.245,.11,.22,SILVER,METAL)
+			box(x,.22,.466,.21,.29,.37,IRON,METAL,.02)
+			for h in [.64,2.6,4.4]:box(x,h,.365,.245,.11,.209,SILVER,METAL)
 		if s==1:
 			box(.5,2.74,.46,7.4,1.62,.14,GREEN,WOOD,.035)
 			word("ALDER FOODS",.5,2.79,.56,.095)
@@ -76,11 +76,11 @@ func envelope()->void:
 		var w:float=seg[1]-seg[0]
 		var x:float=seg[0]+w*.5
 		base(x,2.5,0,w,5.,.36,"c1ad8a",BLOCK)
-		box(x,.63,.21,w,1.28,.12,CLAY,BRICK)
+		box(x,.63,.227,w-.012,1.28,.12,CLAY,BRICK)
 	layer="crown"
 	for p in [[-10.9,1.6,2.6],[10.8,3.6,3.4]]:
 		base(p[0],(5.+p[2])*.5,0,p[1],5.-p[2],.36,BUFF,BLOCK)
-		for sign_x in [-1,1]:box(p[0]+sign_x*(p[1]*.5+.06),p[2]*.5,.2,.18,p[2],.27,IRON,METAL,.018)
+		for sign_x in [-1,1]:box(p[0]+sign_x*(p[1]*.5+.06),p[2]*.5+.014,.2,.18,p[2],.27,IRON,METAL,.018)
 	box(10.8,3.22,.21,3.65,.49,.26,SILVER,RIB,.02,0.,true)
 	box(10.8,3.98,.42,6.9,.48,1.5,GREEN,RIB,.04)
 	word("RECEIVING",10.8,4.025,1.193,.048,CREAM)
@@ -90,7 +90,7 @@ func envelope()->void:
 		box(i,3.46,.66,.69,.13,.28,BULB,0,.014,1.1)
 	layer="shell"
 	at(0,0,9.8)
-	for x in [-15.45,15.45]:base(x,2.52,0,3.1,5.08,.42,CLAY,BRICK,.025)
+	for x in [-15.43,15.43]:base(x,2.52,0,3.06,5.08,.42,CLAY,BRICK,.025)
 	layer="crown"
 	base(0,4.05,0,28,2.0,.4,BUFF,BLOCK)
 	layer="shell"
@@ -158,8 +158,8 @@ func plant()->void:
 	for patch in [[-12.,6.,3.,1.8],[-9.75,6.,1.5,1.],[7.,-7.,3.,2.],[4.,-7.,.9,2.]]:
 		box(patch[0],5.185,patch[1],patch[2],.013,patch[3],"746f67",TAR)
 	for i in 2:
-		box(.2,5.32,-7.4+i*.31,21.,.14,.136,"b4ac92",METAL,.018)
-		box(-10.21+i*.32,5.32,-6.1,.15,.14,2.72,SILVER,METAL)
+		box(.289+i*.16,5.32,-7.4+i*.31,20.873-i*.32,.14,.136,"b4ac92",METAL,.018)
+		box(-10.21+i*.32,5.32,-6.026+i*.155,.15,.14,2.611-i*.31,SILVER,METAL)
 	for i in 10:box(-9+i*2,5.24,-7.24,.27,.15,.92,DARK,METAL)
 	box(12.8,5.3,6.,2.2,.3,1.71,DARK,STONE,.041)
 	box(12.8,5.51,6.,2.,.23,1.5,SILVER,RIB,.043)
@@ -281,7 +281,7 @@ func frontage()->void:
 		for i in 9:box(x-.52+.13*i,-.002,14.39,.068,.013,.7,IRON,METAL)
 	for x in [-13.8,9.7,16.6]:
 		for i in 3:
-			box(x+.23*i,-.022,16.3+.46*i,.78,.008,.52,"766e62",ROAD)
+			box(x+.23*i,-.022,16.3+.46*i,.78,.008,.449,"766e62",ROAD)
 	# Local notices in a glazed frame on the sheltered return.
 	at(15.51,0,10.14)
 	box(0,1.82,0,2.17,1.72,.165,OAK,WOOD,.032)

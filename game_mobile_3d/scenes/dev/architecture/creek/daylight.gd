@@ -42,9 +42,9 @@ static func alder(x:float,z:float)->Color:
 			sky+=.09*exp(-pow((x-8.58)*.49,2))
 			bounce*=.74
 		elif x> -3.6:
-			if x<1.35:bounce*=1.71
-			elif x<6.3:bounce*=1.47
-			elif x<9.42:bounce*=1.13
+			if x<1.35:bounce=.72+.23*exp(-pow(x-.4,2))
+			elif x<6.3:bounce=.64+.35*exp(-Vector2(x-4.1,z+8.9).length_squared()*.55)
+			elif x<9.42:bounce=.56+.37*exp(-Vector2(x-8.52,z+9.2).length_squared())
 			elif x>12.52:bounce*=1.26
 	else:
 		var dist:=Vector2(maxf(0.,absf(x)-13.),maxf(0.,10.-z)).length()

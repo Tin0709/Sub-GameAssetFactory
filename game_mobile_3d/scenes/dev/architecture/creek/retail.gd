@@ -55,13 +55,13 @@ func partitions()->void:
 		box((lo+hi)*.5,3.22,.135,hi-lo,.33,.058,GREEN)
 		if gap<16.:
 			base(gap,3.65,0,1.88,1.9,.24,PAINT)
-			for s in [-1,1]:box(gap+.94*s,1.37,0,.15,2.74,.35,TEA,METAL,.02)
+			for s in [-1,1]:box(gap+.94*s,1.38,0,.15,2.74,.35,TEA,METAL,.02)
 			box(gap,2.82,.14,2.07,.35,.17,GREEN,METAL)
 			word("STOCK" if gap<0 else "STAFF",gap,2.82,.24,.039)
 		lo=gap+.94
 	at(0,0,0)
 	for x in [-3.6,1.35,6.3,9.42,12.52]:
-		base(x,1.69,-7.87,.2,3.38,3.98,PAINT,BLOCK)
+		base(x,1.69,-7.78,.2,3.38,3.72,PAINT,BLOCK)
 	for item in [[-1.12,4.73,"BREAK"],[3.83,4.74,"OFFICE"],[7.86,2.93,"WC"],[14.59,3.91,"COLD"]]:
 		at(item[0],0,-5.93)
 		var w:float=item[1]
@@ -80,7 +80,7 @@ func partitions()->void:
 func gondola(index:int)->void:
 	var length:=3.32 if index==0 else 3.72
 	hit(0,.91,0,1.965,1.82,length+.06)
-	box(0,.85,0,1.13,1.7,length,IRON,METAL,.026)
+	box(0,.9,0,1.13,1.8,length-.084,IRON,METAL,.026)
 	box(0,.084,0,1.84,.18,length-.04,DARK,RIB)
 	box(0,.153,0,1.94,.052,length+.03,"b48148",METAL,.01)
 	# Inset cores avoid intersecting the stock.
@@ -91,21 +91,21 @@ func gondola(index:int)->void:
 		rack(length,4,index,false)
 		frame=last
 	for s in [-1,1]:
-		box(0,.93,s*length*.5,1.13,1.84,.084,SAND,WOOD,.021)
+		box(0,.913,s*length*.5,1.13,1.79,.084,SAND,WOOD,.021)
 		box(0,1.32,s*(length*.5+.051),.98,.64,.048,TEA if index%2 else RED,METAL,.009)
-	box(0,1.79,0,1.91,.125,length+.08,"ede0bf",METAL,.014)
+	box(0,1.85,0,1.91,.125,length+.08,"ede0bf",METAL,.014)
 	box(0,2.17,length*.5-.32,.085,.83,.11,IRON,METAL)
 	box(0,2.56,length*.5-.23,1.41,.74,.14,GREEN,METAL,.022)
 	word("0"+str(index+1),0,2.56,length*.5-.139,.065)
 	word(["GRAIN","SOUP","TEA","SOAP","HOME"][index],0,1.32,length*.5+.086,.026)
 	for k in range(2):
 		for j in range(3):
-			box(-.59+k*1.17,1.87,(j-1)*length/3.,.043,.043,length/3.,SILVER,METAL)
+			box(-.59+k*1.17,1.931,(j-1)*length/3.,.043,.043,length/3.,SILVER,METAL)
 
 func rack(w:float,levels:int,theme:int,standalone:bool):
 	if standalone:
 		hit(0,.93,0,w,1.86,.84)
-		box(0,1.,-.36,w,2.,.12,"857357",WOOD,.018)
+		box(0,.973,-.36,w-.206,1.906,.12,"857357",WOOD,.018)
 		for s in [-1,1]:box(s*(w*.5-.057),1.,0,.103,2.,.87,OAK,WOOD,.017)
 		box(0,1.99,0,w,.126,.94,OAK,WOOD,.015)
 	var depth:=.86 if standalone else .49
@@ -126,7 +126,7 @@ func products(w:float,y:float,z:float,theme:int,row:int)->void:
 	for i in line:
 		if i%4==0:
 			hue=(theme*2+i/4+row*3+rng.randi_range(0,1))%8
-			h=rng.randf_range(.202,.318)
+			h=rng.randf_range(.2,.275)
 		if i>0 and i<line-1 and rng.randf()<.058:continue
 		var x:float=-w*.5+(i+.5)*dx
 		layer="reserve" if ((i/3+row*7+theme*3)%5)<3 else "goods"
@@ -179,7 +179,7 @@ func cold_wall(n:int,width:float):
 		box(0,1.37,-.46,width,1.82,.22,INK,METAL,.022)
 		box(0,.22,0,width,.49,1.13,SILVER,RIB,.02,0.,true)
 		for j in 4:
-			box(0,.52+j*.424,.02,width,.06,.92,SILVER,METAL)
+			box(0,.52+j*.424,.065,width-.03,.06,.83,SILVER,METAL)
 			products(width-.12,.55+j*.424,.24,5,j)
 		for k in [-1,0,1]:
 			box(width*.486*k,1.34,.51,.076,2.09,.115,IRON,METAL,.013)
