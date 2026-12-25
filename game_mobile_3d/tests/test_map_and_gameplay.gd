@@ -35,7 +35,7 @@ func run():
 	var off_grid:=0
 	var terraces:Dictionary={}
 	for z in range(-land.HALF,land.HALF):
-		for x in range(-land.HALF,land.EAST):
+		for x in range(-land.HALF,land.east):
 			var p:=Vector2(x+.5,z+.5)*b
 			var d:float=land.outside(p)
 			var h:float=land.height(x,z)
@@ -50,11 +50,16 @@ func run():
 					if land.outside(p+n*b)>=land.CLIFF:
 						low=minf(low,land.height(x+n.x,z+n.y)-h)
 						transitions+=1
-	print("Terrain columns ",land.WIDTH*land.N," off grid ",off_grid," terraces ",terraces.keys())
+	print("Terrain columns ",land.width*land.N," off grid ",off_grid," terraces ",terraces.keys())
 	check(off_grid==0,"Every terrain column must use half or whole blocks")
 	check(terraces.size()==3 and terraces.has_all([1,2,3]),"Missing half-block terraces")
 	print("Flat area ",total*b*b," m2, cliff edges ",transitions," min step ",low)
-	check(total*b*b>29500 and total*b*b<29900,"Unexpected combined forest and town area")
+	check(total*b*b>13500 and total*b*b<14000,"Unexpected forest area")
+	check(app.town==null and app.town_button==null and land.width==land.N,"Forest only by default")
+	for pass_point in [Vector2(98,-5),Vector2(90,37)]:
+		check(land.outside(pass_point)>=land.CLIFF,"Open town pass")
+	key(KEY_P)
+	check(app.player.position.length()<.1,"Town shortcut should be inactive")
 	check(low>2.43 and transitions>450,"Ridge too low for the MechanicLab jump")
 	var dist:=100.
 	var min_floor:=100.
@@ -160,6 +165,7 @@ func run():
 	key(KEY_B)
 	await process_frame
 	check(app.overview and not cover.visible and not app.forest.visible,"Overview keeps vegetation hidden")
+	check(is_zero_approx(app.camera.position.x),"Overview centered on forest")
 	check(app.camera.far>=380. and app.sun.directional_shadow_max_distance>=380.,"Wide shadow coverage")
 	key(KEY_G)
 	check(app.forest.visible and not cover.visible,"Overview shows trees without local cover tiles")
@@ -167,6 +173,8 @@ func run():
 	key(KEY_TAB)
 	await process_frame
 	check(app.plan.visible and root.disable_3d and not app.clock.visible,"Tab")
+	key(KEY_3)
+	check(app.plan.tabs.size()==2 and app.plan.level==0,"Town tab absent")
 	key(KEY_2)
 	await process_frame
 	check(app.plan.level==1,"Plan 2")
@@ -200,7 +208,7 @@ func run():
 	print("Ridge stop ",app.player.position)
 	check(cover.live.size()==25 and not cover.live.has(Vector2i.ZERO),"Remote tiles must unload")
 	check(app.player.position.z>64.9 and absf(app.player.position.y-land.RIM_HEIGHT)<.01,"Did not reach foot of cliff")
-	# The old transect now runs into the pass. Check the intact ridge north of it.
+	# Cross the eastern ridge north of the former pass.
 	app.player._reset_map_actor_at(Vector3(78.,.003,-18.4),0.)
 	for i in 6:await physics_frame
 	var false_falls:=0

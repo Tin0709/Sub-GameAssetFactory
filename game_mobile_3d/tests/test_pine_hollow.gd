@@ -43,6 +43,7 @@ func travel(route:Array,label:String)->void:
 
 func run()->void:
 	app=load("res://scenes/dev/map_and_gameplay/MapAndGameplay.tscn").instantiate()
+	app.include_town=true
 	root.add_child(app)
 	current_scene=app
 	await ticks(18)

@@ -50,6 +50,7 @@ func run()->void:
 	for pine in [false,true]:
 		var file:="dev/map_and_gameplay/MapAndGameplay" if pine else "WorldMap"
 		var app=load("res://scenes/"+file+".tscn").instantiate()
+		if pine and "--with-town" in OS.get_cmdline_user_args():app.include_town=true
 		root.add_child(app)
 		current_scene=app
 		for i in 14:await process_frame
@@ -170,7 +171,10 @@ func run()->void:
 			app.player_light.set_source_field(false)
 			app._visit_town()
 			for j in 6:await process_frame
-			check(app.town.ready and app.town.mat.get_shader_parameter("clouds_enabled")==app.look.direct_clouds_active(),"Pine Hollow illumination")
+			if app.include_town:
+				check(app.town.ready and app.town.mat.get_shader_parameter("clouds_enabled")==app.look.direct_clouds_active(),"Pine Hollow illumination")
+			else:
+				check(app.town==null and not menu._widgets["keys-help"].text.contains("thị trấn"),"Forest only")
 			menu.handle_escape()
 			check(not menu.panel.visible,"escape")
 		app.queue_free()
