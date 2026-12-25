@@ -82,9 +82,16 @@ func run():
 	var cover=app.cover
 	check(cover._meshes.size()==13 and cover._meshes.count(null)==0,"Missing grass fans or flowers")
 	var spawn_tile=cover.live[Vector2i.ZERO]
-	check(cover.grass_enabled and app.grass_button.is_visible_in_tree(),"Grass on by default")
+	var tree:Vector2=app.forest.planted[0]
+	var trunk:=Vector3(tree.x,1.,tree.y)
+	var probe:=PhysicsRayQueryParameters3D.create(trunk+Vector3.LEFT*1.8,trunk,1,exclude)
+	check(cover.visible and app.forest.visible and app.grass_button.is_visible_in_tree(),"Vegetation on by default")
+	check(not space.intersect_ray(probe).is_empty(),"Tree trunk is solid")
 	app.grass_button.pressed.emit()
-	check(not cover.grass_enabled,"Grass button switches off")
+	await physics_frame
+	check(not cover.visible and not app.forest.visible,"Button hides all vegetation")
+	check(space.intersect_ray(probe).is_empty(),"No invisible trunk collision")
+	check(land.surface.get_shader_parameter("trees_visible")==false,"No residual tree shading")
 	check(app.player.run_speed==7. and app.player.walk_speed==2.,"MechanicLab speeds")
 	check(app.player.visual.scale.is_equal_approx(Vector3.ONE),"MechanicLab full-size Jade")
 	check(is_equal_approx(app.camera.size,14.5),"MechanicLab starting zoom")
@@ -127,7 +134,7 @@ func run():
 	for tile in cover.live.values():
 		for batch in tile.get_children():
 			var i=cover._meshes.find(batch.multimesh.mesh)
-			check(batch.is_visible_in_tree()==(i>=cover.FIRST_FLOWER),"Hide grass only, including newly streamed tiles")
+			check(not batch.is_visible_in_tree(),"Hide grass and flowers on streamed tiles")
 			if i>=cover.FIRST_FLOWER:flowers+=batch.multimesh.instance_count
 			elif i>=3:fans+=batch.multimesh.instance_count
 	print("Streamed carpet ",fans," flower clusters ",flowers)
@@ -148,7 +155,10 @@ func run():
 	check(apex_tick==14 and contact_tick==32,"MechanicLab flight at 60 Hz")
 	key(KEY_B)
 	await process_frame
-	check(app.overview and not app.cover.visible,"Overview")
+	check(app.overview and not cover.visible and not app.forest.visible,"Overview keeps vegetation hidden")
+	key(KEY_G)
+	check(app.forest.visible and not cover.visible,"Overview shows trees without local cover tiles")
+	key(KEY_G)
 	key(KEY_TAB)
 	await process_frame
 	check(app.plan.visible and root.disable_3d and not app.clock.visible,"Tab")
@@ -159,9 +169,11 @@ func run():
 	key(KEY_R)
 	for i in 3:await physics_frame
 	check(not app.plan.visible and not root.disable_3d and not app.overview and app.player.position.length()<.1,"Reset")
-	check(not cover.grass_enabled and app.grass_button.is_visible_in_tree(),"Keep grass off after overview and reset")
+	check(not cover.visible and not app.forest.visible and app.grass_button.is_visible_in_tree(),"Keep vegetation off after reset")
 	key(KEY_G)
-	check(cover.grass_enabled,"G restores grass")
+	await physics_frame
+	check(cover.visible and app.forest.visible and land.surface.get_shader_parameter("trees_visible"),"G restores vegetation and shade")
+	check(not space.intersect_ray(probe).is_empty(),"Tree collision restored")
 	for tile in cover.live.values():
 		for batch in tile.get_children():
 			check(batch.is_visible_in_tree(),"Restore all streamed batches")
