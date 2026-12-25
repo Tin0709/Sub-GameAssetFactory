@@ -4,6 +4,7 @@ const ORIGIN:=Vector2i(-130,-130)
 const SIZE:=Vector2i(432,260)
 const HEIGHT:=12
 const PHASE:=preload("res://scripts/world_map_phase_finish.gd")
+const DayNight:=preload("res://scripts/biome_day_night.gd")
 var field_ready:=false
 var _volume:=ImageTexture3D.new()
 var _roots:Texture2D
@@ -234,7 +235,11 @@ func sync(sc:Node)->void:
 			lab.land.surface.set_shader_parameter(parameter,lab.look.get("_"+parameter))
 		lab.land.surface.set_shader_parameter("stone_detail_mip",lab.look._stone_detail_softness*.9)
 		spruce.set_shader_parameter("crown_depth",.64+.36*sc._lighting_scale(&"crown_ambient_depth")+.24*dawn*sc._lighting_scale(&"dawn_canopy_response"))
-		spruce.set_shader_parameter("filter_strength",smoothstep(13.,38.,lab.camera.size)*sc._lighting_scale(&"spruce_leaf_filter")*.75)
+		var biome=sc._biome_profile
+		var filtering:float=biome.spruce_leaf_filter*sc._lighting_scale(&"spruce_leaf_filter") if active and not sc._balanced_preview else 0.
+		var minify:=DayNight.sample_curve(biome.spruce_leaf_minification_by_hour,sc.hour/24.,0.)
+		var gaps:=DayNight.sample_curve(biome.spruce_gap_coverage_by_hour,sc.hour/24.,1.)
+		spruce.set_shader_parameter("leaf_filter",Vector3(filtering,clampf(minify*filtering,0.,1.),gaps))
 		spruce.set_shader_parameter("lamp_softness",minf(.65,.4*night*sc._lighting_scale(&"night_leaf_lamp_shoulder")+.32*dusk*sc._lighting_scale(&"twilight_leaf_lamp_shoulder")))
 		lab.land.surface.set_shader_parameter("phase",Vector3(day,dusk,night))
 		_last_stage=lab.look.stage

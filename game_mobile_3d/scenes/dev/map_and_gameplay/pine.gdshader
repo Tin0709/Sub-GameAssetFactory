@@ -14,7 +14,10 @@ uniform float leaf_gain=1.;
 uniform float bark_gain=1.;
 uniform vec4 cue=vec4(0.);
 uniform float crown_depth=1.;
-uniform float filter_strength=0.;
+uniform sampler2D leaves : source_color, filter_linear_mipmap, repeat_disable;
+uniform sampler2D gap_rank : filter_nearest, repeat_disable;
+uniform bool filtered_atlas=false;
+uniform vec3 leaf_filter;
 uniform float lamp_softness=0.;
 uniform vec3 pine_atmosphere;
 varying float cloud_transmission;
@@ -57,8 +60,36 @@ void vertex(){
 }
 void fragment(){
 	float leaf=1.-step(.5,UV.x);
-	vec4 t=texture(atlas,UV,leaf*filter_strength);
-	float cutoff=fill_gaps?.3333:.60;
+	vec4 t=texture(atlas,UV);
+	float cutoff=.3333;
+	vec2 leaf_uv=UV*vec2(2.,1.);
+	vec2 dx=dFdx(leaf_uv);
+	vec2 dy=dFdy(leaf_uv);
+	if(filtered_atlas && leaf>.5){
+		vec2 leaf_size=vec2(textureSize(leaves,0));
+		float span=max(length(dx*leaf_size),length(dy*leaf_size));
+		vec4 average=textureGrad(leaves,leaf_uv,dx,dy);
+		if(IN_SHADOW_PASS){
+			float mix_alpha=leaf_filter.y*smoothstep(.70,1.55,span);
+			t.a=mix(t.a,average.a,mix_alpha);
+			cutoff+=.18*mix_alpha;
+		}else{
+			float weight=leaf_filter.x*smoothstep(.48,1.16,span);
+			float outside=1.-smoothstep(.0,.25,block);
+			float edge=smoothstep(.75,1.70,span)*outside;
+			float alpha_mix=mix(weight*mix(.70,.46,smoothstep(1.15,2.,span)),.83*leaf_filter.x,edge);
+			cutoff+=.13*weight*smoothstep(1.,2.,span)*outside;
+			t.rgb=mix(t.a<.3333 ? average.rgb:t.rgb,average.rgb,mix(.65*weight,smoothstep(.41,1.12,span),leaf_filter.y*outside));
+			t.a=mix(t.a,average.a,alpha_mix);
+			if(fill_gaps && block==0. && t.a<cutoff){
+				float rank=texture(gap_rank,leaf_uv).r;
+				if(rank>0. && rank<=leaf_filter.z){
+					t.rgb=textureLod(leaves,leaf_uv,0.).rgb;
+					t.a=1.;
+				}
+			}
+		}
+	}
 	if(!IN_SHADOW_PASS)cutoff-=.18*cue.z*block*leaf;
 	if(t.a<cutoff)discard;
 	// Revealing the player must not punch holes in the canopy's shadow.

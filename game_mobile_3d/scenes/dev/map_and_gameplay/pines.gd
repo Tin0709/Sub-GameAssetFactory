@@ -27,6 +27,15 @@ func populate(land:Basin, root:String) -> bool:
 	canopy.shader=preload("pine.gdshader")
 	canopy.set_shader_parameter("rim_height",Basin.RIM_HEIGHT)
 	canopy.set_shader_parameter("atlas",atlas)
+	if RenderingServer.get_rendering_device()!=null:
+		# Keep bark out of the alpha mip chain. Both passes sample the same leaf half.
+		var image:=atlas.get_image()
+		var leaves:=image.get_region(Rect2i(0,0,image.get_width()/2,image.get_height()))
+		leaves.fix_alpha_edges()
+		if leaves.generate_mipmaps()==OK:
+			canopy.set_shader_parameter("leaves",ImageTexture.create_from_image(leaves))
+			canopy.set_shader_parameter("gap_rank",ImageTexture.create_from_image(Grove.small_leaf_gap_mask(leaves)))
+			canopy.set_shader_parameter("filtered_atlas",true)
 	var rng:=RandomNumberGenerator.new()
 	rng.seed=25477
 	var trunks := {}

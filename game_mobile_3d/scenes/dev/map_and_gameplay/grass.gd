@@ -143,6 +143,14 @@ func seed_cell(cell:Vector2i)->void:
 				var pivot:=_bounds[kind].get_center()
 				root+=Basis(Vector3.UP,angle)*Vector3(pivot.x,0.,pivot.z)
 			_layout._add_patch(_batches[kind],_bounds[kind],root,angle,Vector2(width*maxf(_bounds[kind].size.x,_bounds[kind].size.z),height*_bounds[kind].size.y),phase,0.)
+			# Shorter tufts in sheltered pockets share a fan batch. Offset the
+			# second root inside this block so it can't float across a step.
+			if trail<42 and p.y<0. and detail+wave*.48>.16 and (hash(Vector2i(bx,bz))&3)==0:
+				var under:=3+(kind+2)%FANS
+				var extent:=_bounds[under].size
+				var side:=Vector3(cos(angle),0.,sin(angle))*.31
+				var size:=Vector2(maxf(extent.x,extent.z)*.82,extent.y*.78)
+				_layout._add_patch(_batches[under],_bounds[under],p+side,angle+1.43,size,phase+1.9,0.)
 			if fern_index>=0 and detail<-.12 and wave<-.07 and posmod(hash(Vector2i(bx,bz)),10)==0:
 				_layout._add_patch(_batches[fern_index],_bounds[fern_index],p,angle,Vector2(1.1,.93),phase,0.)
 			if land.field[k+1]>44 or p.y>0.:continue
