@@ -23,7 +23,21 @@ func frame_state(app:Node)->Dictionary:
 	var env:Environment=app.get_node("WorldEnvironment").environment
 	var camera:Camera3D=app.get_node("Camera3D")
 	var sc=app.showcase
+	var sky=app.get_node_or_null("SpruceSkyVisibility")
+	var canopy:Vector4
+	var fill:Vector2
+	var tree:float
+	if sky:
+		canopy=Vector4(sky.applied_strength,sky.applied_edge_fill,sky.applied_sky_color,sky.applied_edge_return)
+		fill=sky.applied_ground_fill
+		tree=sky.applied_tree_strength
+	else:
+		var current:Dictionary=sc.details._old
+		canopy=Vector4(current.gaf_spruce_sky_region.w,current.gaf_canopy_edge_fill,current.gaf_canopy_sky_color,current.gaf_canopy_edge_return)
+		fill=current.gaf_canopy_ground_fill
+		tree=current.gaf_grove_sky_strength
 	return {"energy":sun.light_energy,"color":sun.light_color,"direction":sun.global_basis.z,
+		"canopy":canopy,"fill":fill,"tree":tree,
 		"shadow":sun.shadow_opacity,"bias":sun.shadow_bias,"normal":sun.shadow_normal_bias,
 		"reach":sun.directional_shadow_max_distance,"ambient":env.ambient_light_energy,
 		"sky":env.ambient_light_color,"exposure":env.tonemap_exposure,"contrast":env.adjustment_contrast,
@@ -65,6 +79,12 @@ func run()->void:
 			check(sc._preset_path(0).contains("pine_valley"),"separate preset paths")
 			check(app.land.surface.get_shader_parameter("source_terrain_tiles")==sc._source_terrain_tiles and sc._source_terrain_tiles!=null,"live terrain atlas")
 			check(app.player_light.is_active() and app.player_light._sky.size()==18,"actor probe coverage")
+			check(sc.details.field_ready and app.forest.canopy.get_shader_parameter("filtered_atlas"),"local shade field and filtered leaves")
+			check_grass(app.cover,true)
+			app.cover.set_grass_lighting(false)
+			check_grass(app.cover,false)
+			app.cover.set_grass_lighting(true)
+			check_grass(app.cover,true)
 		if not review.is_empty():
 			app.get_node("HUD").hide()
 			if pine:
@@ -118,9 +138,15 @@ func run()->void:
 			menu.search.release_focus()
 			check(not app.player.scripted_input,"release movement after search")
 			var tree:CheckButton=sc._spruce_toggle
+			sc.set_hour(16.5)
+			for j in 4:await process_frame
 			tree.button_pressed=false
+			for j in 2:await process_frame
 			check(not app.forest.visible,"hide trees")
+			check(frame_state(app).canopy==Vector4.ZERO,"no residual canopy shading")
 			tree.button_pressed=true
+			for j in 2:await process_frame
+			check(frame_state(app).canopy.x>0.,"restore canopy shading")
 			check(app.forest.visible,"restore trees")
 			for idx in [0,1,2,3,2]:
 				sc._skin_picker.select(idx)
@@ -145,3 +171,16 @@ func run()->void:
 		Engine.max_fps=cap
 	print("PINE GRAPHICS | controls ",controls.size()," sliders ",sliders.size()," moments ",HOURS.size()," errors ",errors)
 	quit(1 if errors else 0)
+
+func check_grass(cover:Node,lit:bool)->void:
+	var fans:=0
+	var casting:=0
+	for tile in cover.live.values():
+		for plant in tile.get_children():
+			var kind:int=plant.get_meta("kind")
+			if kind<3 or kind>=cover.FIRST_FLOWER:continue
+			fans+=plant.multimesh.instance_count
+			if plant.cast_shadow==GeometryInstance3D.SHADOW_CASTING_SETTING_ON:
+				casting+=plant.multimesh.instance_count
+	check(fans>0 and casting==(fans if lit else 0),"dense fan shadows %d of %d"%[casting,fans])
+	print("PINE CARPET | roots ",fans," casting ",casting)
