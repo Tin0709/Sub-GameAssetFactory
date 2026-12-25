@@ -36,10 +36,28 @@ func before_move(body: CharacterBody3D, intent: Vector3, delta: float, enabled: 
 		# Start early enough to travel forward during the lift instead of
 		# braking against the vertical face and restarting at the very top.
 		_approach_reach = clampf(_approach_speed * 0.125 - 0.18, 0.075, 0.68)
+	var was_lifting := active
 	var lifting := super.before_move(body, intent, delta, enabled, minimum, maximum, duration)
+	# Releasing or reversing input can interrupt a rise before the heel
+	# clears the face. Return to the floor using the same short drop rule.
+	if was_lifting and not lifting and body._jump_stage.is_empty() and not body.combo.active():
+		_eligible = true
+		_lip_y = body.global_position.y
+		return false
 	if _eligible and (body.get_floor_normal().y > 0.999 or not is_finite(_lip_y)):
 		_lip_y = body.global_position.y
 	return lifting
+
+func _probe(body: CharacterBody3D, direction: Vector3, delta: float, minimum: float, maximum: float) -> float:
+	var rise := super._probe(body, direction, delta, minimum, maximum)
+	if rise <= 0.0:
+		return 0.0
+	# A low curb needs less lead than a full block, especially at a glancing angle.
+	var inward := maxf(0.0, -body.velocity.dot(_front_normal))
+	var lead := inward * (delta + lerpf(0.045, 0.105, smoothstep(0.18, 0.9, rise)))
+	if (body.global_position - _front_point).dot(_front_normal) > _capsule_radius + 0.08 + lead:
+		return 0.0
+	return rise
 
 func _still_supported(body: CharacterBody3D) -> bool:
 	if _elapsed == 0.0:
