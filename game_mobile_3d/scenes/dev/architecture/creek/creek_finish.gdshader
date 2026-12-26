@@ -23,7 +23,7 @@ uniform sampler2D plates : source_color, filter_nearest, repeat_disable;
 uniform int circuit=0;
 uniform vec2 envelope=vec2(16.8,9.73);
 uniform sampler2D stitch : source_color, filter_linear_mipmap, repeat_disable;
-uniform vec2 panel_sizes[55];
+uniform vec2 panel_sizes[60];
 
 varying flat vec2 panel_face;
 varying vec3 unit_pos;
@@ -55,7 +55,7 @@ void vertex(){
 		bool paint=true;
 		bool coarse=print_id>=32. && print_id<64.;
 		if(tile>=20){
-			paint=(tile==28 || tile==29 || tile==35 || tile==36 || tile==39 || tile==47 || tile==53)?up:front;
+			paint=(tile==28 || tile==29 || tile==35 || tile==36 || tile==39 || tile==47 || tile==53 || tile==57)?up:front;
 			if(tile==24 || tile==27 || tile==45)paint=front || side;
 			if(tile>=25 && tile<=27 && front)coord.x*=max(1.,round(sides.x/.224));
 		}else if(tile==0){
@@ -132,7 +132,7 @@ void fragment(){
 		int tile=int(panel_face.x);
 		bool coarse=panel_face.y>0.;
 		bool lettering=print_id>=128.;
-		vec2 dim=lettering?vec2(spec.x,7.):panel_sizes[clamp(tile,0,54)];
+		vec2 dim=lettering?vec2(spec.x,7.):panel_sizes[clamp(tile,0,59)];
 		int label=int(print_id)-128;
 		vec2 origin=lettering?vec2(float(label%6)*84.,200.+float(label/6)*20.):vec2(float(tile%12),float(tile/12))*40.;
 		vec2 px=UV*dim;
@@ -233,7 +233,7 @@ void fragment(){
 	// before the filtered field so a roof or the outside face never inherits it.
 	vec2 margin=envelope-abs(p.xz);
 	float h=p.y-(loft?3.2:0.);
-	float ceiling=residence?3.01:(fuel_apron?3.29:4.6);
+	float ceiling=(residence || envelope.x==15.5)?3.01:(fuel_apron?3.29:4.6);
 	bool interior=min(margin.x,margin.y)>0. && h<=ceiling && h>=-.05;
 	float inside=(use_zones && interior)?field.a:0.;
 	AO=mix(1.,.13+.69*field.r,inside);

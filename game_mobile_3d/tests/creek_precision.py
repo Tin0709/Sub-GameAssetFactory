@@ -45,7 +45,7 @@ def scan(boxes):
     for a in boxes:
         # Shared compact material code. Letter quads are not structural boxes.
         page, material = divmod(a.kind, 32)
-        known = 0 <= page <= 8 or 10 <= page <= 29 or 42 <= page <= 61 or 64 <= page <= 98
+        known = 0 <= page <= 8 or 10 <= page <= 29 or 42 <= page <= 61 or 64 <= page <= 103
         if not a.valid or not a.kind.is_integer() or material > 16 or not known:
             flag('transform/UV',a,hard=True)
         if not a.axial:

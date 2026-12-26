@@ -10,8 +10,9 @@ const SIZES=[Vector2i(30,24),Vector2i(30,7),Vector2i(12,7),Vector2i(24,7),Vector
 	Vector2i(18,28),Vector2i(16,20),Vector2i(18,9),Vector2i(16,10),Vector2i(16,14),Vector2i(24,6),
 	Vector2i(12,12),Vector2i(16,8),Vector2i(16,20),Vector2i(12,20),Vector2i(20,16),Vector2i(16,14),
 	Vector2i(12,18),Vector2i(24,8),Vector2i(20,16),Vector2i(16,16),Vector2i(32,24),Vector2i(32,16),
-	Vector2i(17,11),Vector2i(17,11),Vector2i(17,11),Vector2i(12,12),Vector2i(16,16)]
-const LABELS=["0","1","2","3","4","5","6","7","8","9","10","01","02","03","04","05","GRAIN","SOUP","TEA","SOAP","HOME",".89",".49",".79",".59",".69","MILK","BUTTER","EGGS","CHEESE","JUICE","SODA","BEER","FRESH DAILY","BAKERY","ALDER","SERVICE","1.25","PACKING","CLOSED","PHONE","POP","FINCH","SELF","WASTE","ICE","AIR","PAY HERE","CASH","2.49","LOTTO","HOUSE","DECAF","DARK","FRESH COFFEE","CREEK","TROUT DERBY","LIVE","BAIT","RED","REG","PLUS","SUPER","1.19","1.29","1.39","OPEN  24 HRS","LOCAL","ORCHARD","PEACHES","PEACHES .69","STOCK","STAFF","BREAK","OFFICE","WC","COLD","EXIT","ENTER","RESTROOM","NO FUEL","WELCOME","32","34","36","38","40","42","44","46","48","50"]
+	Vector2i(17,11),Vector2i(17,11),Vector2i(17,11),Vector2i(12,12),Vector2i(16,16),
+	Vector2i(32,24),Vector2i(24,10),Vector2i(14,12),Vector2i(24,16),Vector2i(20,14)]
+const LABELS=["0","1","2","3","4","5","6","7","8","9","10","01","02","03","04","05","GRAIN","SOUP","TEA","SOAP","HOME",".89",".49",".79",".59",".69","MILK","BUTTER","EGGS","CHEESE","JUICE","SODA","BEER","FRESH DAILY","BAKERY","ALDER","SERVICE","1.25","PACKING","CLOSED","PHONE","POP","FINCH","SELF","WASTE","ICE","AIR","PAY HERE","CASH","2.49","LOTTO","HOUSE","DECAF","DARK","FRESH COFFEE","CREEK","TROUT DERBY","LIVE","BAIT","RED","REG","PLUS","SUPER","1.19","1.29","1.39","OPEN  24 HRS","LOCAL","ORCHARD","PEACHES","PEACHES .69","STOCK","STAFF","BREAK","OFFICE","WC","COLD","EXIT","ENTER","RESTROOM","NO FUEL","WELCOME","32","34","36","38","40","42","44","46","48","50","PINE HOLLOW","MOTEL","VACANCY","LAUNDRY"]
 var font
 func letters(label,x,y,c):
 	for i in label.length():
@@ -376,6 +377,54 @@ func stock(i):
 			outline(0,shine)
 			for k in range(2,14,2):bar(1,k,14,1,"536569")
 			bar(6,6,4,4,"85928c")
+
+		55: # Pine Hollow letterhead. Sunset over the two ridges.
+			page.fill(Color("255559"))
+			for y in 11:
+				var h=[2,4,5,5,6,6,6,5,5,4,2][y]
+				bar(20-h,y+3,h*2,1,"f5b54e")
+			for x in 32:
+				var y=9+absi(x-9)/2 if x<19 else 10+absi(x-26)/2
+				bar(x,y,1,24-y,"6aaca0")
+				var z=14+absi(x-22)/3
+				bar(x,z,1,24-z,"da8247")
+			for tree in [[10,3,5],[23,9,3],[4,12,2]]:
+				for h in range(tree[2]*3):
+					var radius=1+h/3
+					bar(tree[0]-radius,tree[1]+h,radius*2+1,1,"123737")
+				bar(tree[0]-1,tree[1]+tree[2]*3,3,4,"123737")
+			bar(0,21,32,3,"123737")
+			outline(0,ivory)
+		56: # Through-wall console, enamel face.
+			page.fill(Color("d9cab0"))
+			outline(0,"ac9e84")
+			for y in range(2,9,2):bar(2,y,15,1,"524942")
+			bar(18,2,4,5,ivory)
+			bar(19,3,2,1,"bc522d")
+			bar(19,5,2,1,"3e756d")
+		57:
+			page.fill(Color("b09268"))
+			bar(3,2,8,8,"edd6a6")
+			for x in range(4,10,2):
+				for y in range(3,10,2):bar(x,y,1,1,coal)
+		58: # Five hooks, two brass keys left.
+			wood()
+			outline(0,coal)
+			for x in range(3,22,4):
+				bar(x-1,2,3,2,ivory)
+				bar(x,6,1,2,coal)
+				if x==7 or x==19:
+					bar(x-1,7,3,4,"cc5736")
+					bar(x,10,1,4,"ffcc6e")
+					bar(x+1,12,1,1,"ffcc6e")
+		59:
+			page.fill(Color("874a33"))
+			outline(0,"61392c")
+			for x in [3,15]:
+				bar(x,0,2,14,"52372f")
+				bar(x,5,2,2,"ecbb58")
+			bar(7,8,6,4,ivory)
+			bar(8,9,4,1,"37736b")
 
 func numeral(d,x,y,c):
 	for j in 5:
