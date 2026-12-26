@@ -210,6 +210,7 @@ func box(x,y,z,w,h,d,c,kind:=0,edge:=.0,glow:=.0,vertical:=false)->void:
 	if not tagged.is_empty() and not tagged.has("recipe") and edge>0.:
 		var soft:=kind%32 in [CLOTH,CHINA] and edge>=.025
 		if (not soft and edge<.028) or size[size.min_axis_index()]<.074:edge=0.
+	if layer=="ceiling" and kind==METAL and not tagged.is_empty():edge=0.
 	var lettering:=kind>=4096
 	var beveled:=edge>.0001
 	var key:=Vector3i(floori(pos.x/12.),4 if kind==INFILL else 3 if kind==BASIN else 2 if lettering or kind in [SCENERY,SKY_MAP,TERMINAL,FACEPLATE] else int(beveled),floori(pos.z/12.))
@@ -229,7 +230,7 @@ func box(x,y,z,w,h,d,c,kind:=0,edge:=.0,glow:=.0,vertical:=false)->void:
 		key.z=int(pos.z>3.08)
 	# A house is one room-scale footprint. Keep independent visibility layers.
 	# Limit extra card draws to one per visibility group in each shop.
-	if joint_span==24 or key.y==2:
+	if layer=="ceiling" or layer=="staff" or joint_span==24 or key.y==2:
 		key.x=0
 		key.z=0
 	if not batches.has(layer):batches[layer]={}

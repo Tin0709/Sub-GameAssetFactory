@@ -185,9 +185,7 @@ func table(w,d,h)->void:
 
 func mug(x,y,z,c)->void:
 	tag_item("mug","Cốc sứ","kitchen",furnishing_slot,c,"living.gd::mug")
-	box(x,y+.073,z,.148,.143,.139,c,CHINA,.024)
-	box(x,y+.145,z,.101,.008,.099,CORD)
-	box(x+.1,y+.075,z,.068,.079,.036,c,CHINA,.01)
+	cup(x,y,z,.148,.145,c)
 	end_item()
 
 func dining()->void:

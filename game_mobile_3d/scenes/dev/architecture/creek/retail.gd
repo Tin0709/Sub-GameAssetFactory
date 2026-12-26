@@ -337,8 +337,7 @@ func rooms()->void:
 	box(1.46,.951,0,1.472,.08,.866,"8d653e",WOOD,.019)
 	end_item()
 	tag_item("bowl","Bát sứ","kitchen",furnishing_slot,"base","retail.gd::rooms")
-	box(-.18,.89,1.39,.29,.18,.29,CREAM,METAL,.034)
-	box(-.18,.984,1.39,.21,.018,.21,"5b402d")
+	box(-.18,.89,1.39,.29,.18,.29,CREAM,ink(53,CHINA),.034)
 	end_item()
 	tag_item("staff_table","Bàn nghỉ","living",furnishing_slot,"base","retail.gd::rooms")
 	base(-.12,.75,1.39,2.23,.114,.76,"c48e52",WOOD)
@@ -355,7 +354,7 @@ func rooms()->void:
 	end_item()
 	tag_item("fan","Quạt thông gió","utility","utility","base","retail.gd::rooms","Kỹ thuật")
 	box(0,2.56,-.19,2.74,.68,.74,IRON,RIB,.031)
-	for s in [-1,1]:box(s*.67,2.55,.21,.51,.52,.1,DARK,RIB)
+	for s in [-1,1]:box(s*.67,2.55,.21,.51,.52,.1,DARK,ink(54,RIB))
 	end_item()
 	frame=Transform3D.IDENTITY
 	light(-10.8,3.3,-6.7,5.,1.13)

@@ -55,14 +55,14 @@ func bollard(x,z)->void:
 func cart(x,z)->void:
 	for a in [-1,1]:
 		for b in [-1,1]:
-			box(x+.32*a,.13,z+.409*b,.12,.21,.15,IRON,METAL,.022)
+			box(x+.32*a,.115,z+.409*b,.12,.23,.15,IRON,METAL,.022)
 			box(x+.32*a,.61,z+.409*b,.045,.94,.045,SILVER,METAL)
-		for k in 4:
-			box(x,.651+k*.128,z+.41*a,.66,.032,.033,SILVER,METAL)
-			box(x+.32*a,.651+k*.128,z,.034,.034,.84,SILVER,METAL)
-		for k in range(-2,3):
-			box(x+k*.118,.812,z+.41*a,.022,.448,.023,IRON,METAL)
-			box(x+.32*a,.812,z+.151*k,.022,.448,.023,IRON,METAL)
+		for k in 3:
+			box(x,.651+k*.192,z+.41*a,.66,.032,.033,SILVER,METAL)
+			box(x+.32*a,.651+k*.192,z,.034,.034,.84,SILVER,METAL)
+		for k in range(-1,2):
+			box(x+k*.158,.812,z+.41*a,.022,.448,.023,IRON,METAL)
+			box(x+.32*a,.812,z+.209*k,.022,.448,.023,IRON,METAL)
 		box(x+.32*a,.26,z,.061,.053,.84,IRON,METAL)
 	box(x,.58,z,.7,.07,.9,DARK,METAL)
 	box(x,1.08,z+.46,.82,.09,.096,RED,METAL,.02)

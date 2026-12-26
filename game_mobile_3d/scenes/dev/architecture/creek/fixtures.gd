@@ -89,6 +89,11 @@ func computer_047():
 	box(.533,.052,.381,.117,.076,.179,PAPERWHITE,PLASTIC,.025)
 	box(.53,.091,.328,.008,.006,.054,IRON)
 
+func cup(x,y,z,w,h,c):
+	box(x,y+h*.5,z,w,h,w,c,ink(53,CHINA))
+	for t in [.25,.77]:box(x+w*.668,y+h*t,z,w*.34,h*.14,w*.212,c,CHINA)
+	box(x+w*.893,y+h*.51,z,w*.12,h*.657,w*.212,c,CHINA)
+
 func desk()->void:
 	furnishing_slot="office"
 	tag_item("desk","Bàn làm việc","office",furnishing_slot,"base","fixtures.gd::desk")
@@ -111,9 +116,7 @@ func desk()->void:
 		box(.994,.8805+.059*j,.285,.485,.045,.012,PAPERWHITE)
 	end_item()
 	tag_item("mug","Cốc sứ","kitchen",furnishing_slot,"green","fixtures.gd::desk")
-	box(1.29,.947,-.219,.161,.192,.161,GREEN,CHINA,.021)
-	box(1.29,1.043,-.219,.12,.008,.12,"423121")
-	box(1.392,.946,-.219,.081,.102,.043,GREEN,CHINA,.012)
+	cup(1.29,.851,-.219,.161,.192,GREEN)
 	end_item()
 	chair(-.23,1.21)
 	cabinet(-1.91,.32)

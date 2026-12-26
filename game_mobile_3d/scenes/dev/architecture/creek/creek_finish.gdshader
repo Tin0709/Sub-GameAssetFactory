@@ -23,7 +23,7 @@ uniform sampler2D plates : source_color, filter_nearest, repeat_disable;
 uniform int circuit=0;
 uniform vec2 envelope=vec2(16.8,9.73);
 uniform sampler2D stitch : source_color, filter_linear_mipmap, repeat_disable;
-uniform vec2 panel_sizes[50];
+uniform vec2 panel_sizes[55];
 
 varying flat vec2 panel_face;
 varying vec3 unit_pos;
@@ -55,7 +55,7 @@ void vertex(){
 		bool paint=true;
 		bool coarse=print_id>=32. && print_id<64.;
 		if(tile>=20){
-			paint=(tile==28 || tile==29 || tile==35 || tile==36 || tile==39 || tile==47)?up:front;
+			paint=(tile==28 || tile==29 || tile==35 || tile==36 || tile==39 || tile==47 || tile==53)?up:front;
 			if(tile==24 || tile==27 || tile==45)paint=front || side;
 			if(tile>=25 && tile<=27 && front)coord.x*=max(1.,round(sides.x/.224));
 		}else if(tile==0){
@@ -108,7 +108,7 @@ float occ(vec3 a){
 }
 void fragment(){
 	// Fabric diffusers transmit the bulb. The stem, body and room still occlude it.
-	if(IN_SHADOW_PASS && spec.y==11. && spec.z>.5)discard;
+	if(IN_SHADOW_PASS && mod(spec.y,32.)==11. && spec.z>.5)discard;
 	if(!IN_SHADOW_PASS){
 		if(loft && upper_fade>0. && (upper_fade>=1. || length(VERTEX.xy)<mix(-.5,27.,upper_fade)+.28*threshold(FRAGCOORD.xy)))discard;
 		if(spec.w>=6. && threshold(FRAGCOORD.xy)<canopy_reveal)discard;
@@ -128,11 +128,11 @@ void fragment(){
 	float pat=mix(textureLod(patterns,uv,floor(lod)).r,textureLod(patterns,uv,ceil(lod)).r,fract(lod));
 	vec3 col=COLOR.rgb*mix(.5,1.5,pat);
 	vec3 normal=n,u=tangent_u,v=tangent_v;
-	if(panel_face.x>=0.){
+	if(!IN_SHADOW_PASS && panel_face.x>=0.){
 		int tile=int(panel_face.x);
 		bool coarse=panel_face.y>0.;
 		bool lettering=print_id>=128.;
-		vec2 dim=lettering?vec2(spec.x,7.):panel_sizes[clamp(tile,0,49)];
+		vec2 dim=lettering?vec2(spec.x,7.):panel_sizes[clamp(tile,0,54)];
 		int label=int(print_id)-128;
 		vec2 origin=lettering?vec2(float(label%6)*84.,200.+float(label/6)*20.):vec2(float(tile%12),float(tile/12))*40.;
 		vec2 px=UV*dim;
