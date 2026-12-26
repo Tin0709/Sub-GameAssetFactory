@@ -37,11 +37,13 @@ func build(index:int)->void:
 		2:fork()
 		3:fork(true)
 	street_lights=index==3
-	woodland()
+	var forest_state:=rng.state
 	if index==3 and not "--cp03" in OS.get_cmdline_user_args():
 		# A staggered riparian strip, outside lots and bridge approaches.
 		for point in [Vector3(45,7,50),Vector3(52,6,50.86),Vector3(62,8,51),Vector3(76,7,51.21),Vector3(83,5,52.86),Vector3(94,8,51.64),Vector3(73,9,72),Vector3(80,11,74),Vector3(86,7,75)]:
 			tree(point.x,point.z,point.y)
+	rng.state=forest_state
+	woodland()
 
 func house(x,z,angle,k:int)->void:
 	place(x,z,angle)

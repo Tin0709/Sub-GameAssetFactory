@@ -2,7 +2,7 @@ extends "res://tests/creek_03.gd"
 func run():
 	await setup()
 	await wait_frames(6)
-	if mode in ["walk","perf","ram","light","clip","route"]:
+	if mode in ["walk","perf","ram","light","clip","route","eyes"]:
 		match mode:
 			"walk":await journey()
 			"perf":await performance()
@@ -10,6 +10,7 @@ func run():
 			"light":await daylight()
 			"clip":await replay()
 			"route":await access()
+			"eyes":await sight()
 		lab.command("back")
 		quit(int(fail))
 		return
@@ -204,3 +205,42 @@ func access():
 		f.store_string(JSON.stringify([rows,h.stops,h.rooms.size()]))
 		f.close()
 	await wait_frames(2)
+
+func sight():
+	for i in 3:
+		s.select_house(i)
+		m=s.home()
+		s.pov()
+		for j in 8:
+			s.next_stop(j)
+			await wait_frames(10)
+			await capture(m.name+"eye"+str(j))
+		board(m.name+"eyes")
+	s.focus_level(0)
+	await wait_frames(32)
+	check(m.storey.hidden,"inspecting ground")
+	s.next_stop(7)
+	await wait_frames(38)
+	check(not m.storey.hidden and m.floor_index==1,"resume upper")
+	s.command("roof")
+	s.next_stop(4)
+	Input.action_press("move_forward")
+	for j in 80:await physics_frame
+	Input.action_release("move_forward")
+	for j in 45:
+		s.orbit+=.066
+		s.zoom=.61+.14*sin(j*.14)
+		await physics_frame
+	check(absf(s.player.position.y-2.1)<.36,"stair rest")
+	await capture("turn")
+	s.orbit=PI
+	Input.action_press("move_backward")
+	for j in 86:await physics_frame
+	Input.action_release("move_backward")
+	check(s.player.position.y<.15,"reverse")
+	s.player._reset_map_actor_at(Vector3(62.,.01,48.65),.15)
+	for j in 4:
+		s.orbit=PI*.5*j
+		await wait_frames(20)
+		await capture("tree"+str(j))
+	board("occlusion")
