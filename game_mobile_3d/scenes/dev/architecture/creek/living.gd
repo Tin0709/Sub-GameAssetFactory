@@ -149,7 +149,7 @@ func kitchen(c)->void:
 		box(x,.495,.402,.411,.667,.064,c,WOOD,.013,0.,true)
 		box(x,.483,.431,.323,.556,.026,Color(c).darkened(.08),WOOD,.008,0.,true)
 		box(x-.099,.684,.471,.055,.178,.061,SILVER,METAL,.012)
-		if i in [0,3,4]:
+		if i==4:
 			box(x,1.995,-.158,.426,.832,.441,c,WOOD,.015)
 			box(x,1.995,.067,.409,.811,.054,Color(c).lightened(.09),WOOD,.01,0.,true)
 			box(x+.115,1.751,.104,.047,.17,.052,SILVER,METAL,.008)

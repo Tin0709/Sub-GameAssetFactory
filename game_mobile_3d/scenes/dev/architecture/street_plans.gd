@@ -8,7 +8,7 @@ var homes:Array[Home]=[]
 func add_home(i:int)->void:
 	var b:=Home.new()
 	place([54.8,70.,87.][i],41.,180.)
-	reserve(1.16 if i==0 else 0.,.62,18.23 if i==0 else 15.8,20.,.3)
+	reserve(1.16 if i==0 else 0.,.62,18.23 if i==0 else 16.3,20.,2.62)
 	shade(0,0,11.,9.,1.95,.89)
 	add_child(b)
 	b.transform=frame

@@ -39,6 +39,8 @@ const C_LINTEL:=.305
 const C_JAMB:=.265
 const B_TOP:=.104
 const STEP:=6
+var joint_span:=48
+var joint_origin:=Vector3(24,1,20)
 var rng:=RandomNumberGenerator.new()
 var solid:=StaticBody3D.new()
 var layer:="shell"
@@ -145,7 +147,7 @@ func begin()->void:
 	mat.set_shader_parameter("edge_gain",edge_gain)
 	mat.set_shader_parameter("to_store",global_transform.affine_inverse())
 	if shared_batches.has("contacts"):return
-	for i in 48*STEP:slices.append(Image.create_empty(48*STEP,12*STEP,false,Image.FORMAT_R8))
+	for i in joint_span*STEP:slices.append(Image.create_empty(joint_span*STEP,12*STEP,false,Image.FORMAT_R8))
 
 func box(x,y,z,w,h,d,c,kind:=0,edge:=.0,glow:=.0,vertical:=false)->void:
 	var size:=Vector3(w,h,d)
@@ -175,9 +177,9 @@ func box(x,y,z,w,h,d,c,kind:=0,edge:=.0,glow:=.0,vertical:=false)->void:
 	count+=1
 	if slices.is_empty() or layer in ["reserve","fresh","story","ceiling"] or not stamp or absf(frame.basis.x[frame.basis.x.abs().max_axis_index()])<.999:return
 	var rad:=(frame.basis*size).abs()*.5
-	var center:=pos+Vector3(24,1,20)
-	var lo:=Vector3i(((center-rad)*STEP).round()).clamp(Vector3i.ZERO,Vector3i(48,12,48)*STEP)
-	var hi:=Vector3i(((center+rad)*STEP).round()).clamp(Vector3i.ZERO,Vector3i(48,12,48)*STEP)
+	var center:=pos+joint_origin
+	var lo:=Vector3i(((center-rad)*STEP).round()).clamp(Vector3i.ZERO,Vector3i(joint_span,12,joint_span)*STEP)
+	var hi:=Vector3i(((center+rad)*STEP).round()).clamp(Vector3i.ZERO,Vector3i(joint_span,12,joint_span)*STEP)
 	if hi.x>lo.x and hi.y>lo.y:
 		var r:=Rect2i(lo.x,lo.y,hi.x-lo.x,hi.y-lo.y)
 		for iz in range(lo.z,hi.z):slices[iz].fill_rect(r,Color.WHITE)
@@ -213,7 +215,7 @@ func light(x,y,z,r,watts:float)->void:
 func finish()->void:
 	if not shared_batches.has("contacts"):
 		var field:=ImageTexture3D.new()
-		field.create(Image.FORMAT_R8,48*STEP,12*STEP,48*STEP,false,slices)
+		field.create(Image.FORMAT_R8,joint_span*STEP,12*STEP,joint_span*STEP,false,slices)
 		shared_batches.contacts=field
 	mat.set_shader_parameter("joints",shared_batches.contacts)
 	slices.clear()

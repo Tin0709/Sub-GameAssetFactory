@@ -45,11 +45,12 @@ void vertex(){
 	bevel=float(max(face.x,max(face.y,face.z))<.98);
 }
 float occ(vec3 a){
-	return texture(joints,(a+vec3(24.,1.,20.))/vec3(48.,12.,48.)).r;
+	vec3 uv=residence?(a+vec3(12.,1.,12.))/vec3(24.,12.,24.):(a+vec3(24.,1.,20.))/vec3(48.,12.,48.);
+	return texture(joints,uv).r;
 }
 void fragment(){
 	if(!IN_SHADOW_PASS){
-		if(loft && upper_fade>0. && threshold(FRAGCOORD.xy)<upper_fade)discard;
+		if(loft && upper_fade>0. && (upper_fade>=1. || length(VERTEX.xy)<mix(-.5,27.,upper_fade)+.28*threshold(FRAGCOORD.xy)))discard;
 		if(spec.w>=6. && threshold(FRAGCOORD.xy)<canopy_reveal)discard;
 		if(spec.w>=4. && spec.w<6. && threshold(FRAGCOORD.xy)<smoothstep(.02,.69,reveal))discard;
 		if(spec.w>=2. && spec.w<4. && uncover(VERTEX,FRAGCOORD.xy))discard;
@@ -66,6 +67,12 @@ void fragment(){
 	float pat=mix(textureLod(patterns,uv,floor(lod)).r,textureLod(patterns,uv,ceil(lod)).r,fract(lod));
 	vec3 col=COLOR.rgb*mix(.5,1.5,pat);
 	vec3 normal=n,u=tangent_u,v=tangent_v;
+	if(residence && abs(normal.y)<.6 && id==11. && abs(normal.z)+abs(normal.x)>.999){
+		// Woven wallpaper, viewed at room distance. Ease out before aliasing.
+		vec2 pattern=mod(floor(plane*16.),vec2(8.,12.));
+		float flower=step(abs(pattern.x-4.)+abs(pattern.y-6.),1.1);
+		col*=1.+(.036*step(pattern.x,1.)-.09*flower)*(1.-smoothstep(.22,1.54,lod));
+	}
 	vec3 q=p+normal*.158;
 	float ao=1.-clamp(.246*(occ(q+u*.19)+occ(q-u*.19)+occ(q+v*.19)+occ(q-v*.19)),0.,.58);
 	// Extra contact spread only at the foot of a fixture.
