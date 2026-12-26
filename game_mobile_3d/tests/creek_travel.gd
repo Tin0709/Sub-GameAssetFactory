@@ -16,6 +16,9 @@ func run():
 	for state in [false,true]:
 		s.command("aged" if state else "fresh")
 		lab.lighting.set_phase(1 if not state else 2)
+		if mode=="ruraltest":
+			await rural_routes()
+			continue
 		if mode=="farmtest":
 			await farm_routes()
 			continue
@@ -122,6 +125,7 @@ func run():
 					await stop_at("party",Vector3(2.97,0,4.216),"move_right",0,4.83)
 			if s.plan.homes.size()>8:await parish()
 			if s.plan.homes.size()>11:await farm_routes()
+			if s.plan.country:await rural_routes()
 		else:break
 	report.close()
 	print("WALK ",passed,"/",attempts)
@@ -155,10 +159,10 @@ func travel(label:String,route:Array):
 	var points:=[]
 	for pt in route:points.append(Vector3(pt[0],pt[2] if pt.size()>2 else 0.,pt[1]))
 	s.orbit=m.rotation.y
-	s.cam_y=points[0].y
+	s.cam_y=m.to_global(points[0]).y
 	s.player._reset_map_actor_at(m.to_global(points[0]+Vector3.UP*.012),PI)
 	for j in 12:await physics_frame
-	for turn in (1 if mode=="movie" and (m.name=="Sycamore Fork Church" or m.name.begins_with("Holloway")) else 2):
+	for turn in (1 if mode=="wind" or mode=="movie" and (m.name=="Sycamore Fork Church" or m.name.begins_with("Holloway")) else 2):
 		attempts+=1
 		var good:=true
 		for dest in points:
@@ -227,3 +231,31 @@ func farm_routes():
 	await travel("pen",[[-10.,47.48],[-21.,47.48]])
 	await travel("shed",[[-3.8,8.],[-3.8,1.],[-3.8,-1.11]])
 	await travel("tractor",[[3.,10.],[3.,5.]])
+
+
+func on_ground(points):
+	var route=[]
+	for p in points:
+		var h=m.v.elevation(p[0],p[1])
+		if absf(p[0]-56.)<1.2 and p[1]>=56 and p[1]<=76:h=.282
+		route.append([p[0],p[1],h])
+	return route
+
+func town_path():
+	return on_ground([[-126,24],[-113,24],[-100,24],[-87,24],[-74,24],[-63,24],[-63,11],[-63,5],[-52,5],[-42,5],[-31,5],[-31,-7],[-31,-20],[-31,-33],[-31,-45],[-31,-57],[-31,-69],[-31,-81]])
+
+func rural_routes():
+	m=s.plan.country
+	await travel("valley",town_path())
+	await travel("field gate",on_ground([[9,26],[9,17],[9,9],[21,9],[33,9],[33,-3],[33,-15],[33,-26]]))
+	await travel("corn",on_ground([[102,-16],[114,-16],[116,-16],[116,-5],[116,6],[116,17]]))
+	await travel("corn gate",on_ground([[121,-16],[131,-16],[143,-16],[155,-16]]))
+	await travel("brook",on_ground([[56,45],[56,54],[56,64],[56,74],[56,83],[56,93]]))
+	await travel("fishing",on_ground([[49,54],[39,54],[31,54],[31,57.9,.25]]))
+	await travel("meadow",on_ground([[83,97],[93,97],[105,97],[117,97],[129,97],[140,97]]))
+	await travel("trail",on_ground([[153,-62],[146,-62],[146,-74],[146,-86],[146,-94]]))
+	await travel("wood",on_ground([[155,94],[166,94],[166,107],[166,117]]))
+	m=s.plan.homes[12]
+	await travel("mercer",[[0,10.7],[0,4],[0,0],[-2.24,0],[-2.24,-3.7]])
+	await travel("camp",[[0,4],[0,-1.225],[1.85,-1.225],[1.85,-4.2]])
+
