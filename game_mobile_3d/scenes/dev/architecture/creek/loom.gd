@@ -4,7 +4,22 @@ extends RefCounted
 const SIZES=[Vector2i(30,24),Vector2i(30,7),Vector2i(12,7),Vector2i(24,7),Vector2i(24,7),
 	Vector2i(12,10),Vector2i(24,16),Vector2i(30,11),Vector2i(21,17),Vector2i(14,15),
 	Vector2i(21,8),Vector2i(4,6),Vector2i(9,10),Vector2i(17,12),Vector2i(20,16),
-	Vector2i(20,12),Vector2i(20,22),Vector2i(18,2),Vector2i(20,3),Vector2i(10,8)]
+	Vector2i(20,12),Vector2i(20,22),Vector2i(18,2),Vector2i(20,3),Vector2i(10,8),
+	Vector2i(32,32),Vector2i(32,14),Vector2i(24,6),Vector2i(12,24),Vector2i(16,9),Vector2i(12,15),
+	Vector2i(16,18),Vector2i(12,14),Vector2i(16,16),Vector2i(16,16),Vector2i(30,20),Vector2i(24,20),
+	Vector2i(18,28),Vector2i(16,20),Vector2i(18,9),Vector2i(16,10),Vector2i(16,14),Vector2i(24,6),
+	Vector2i(12,12),Vector2i(16,8),Vector2i(16,20),Vector2i(12,20),Vector2i(20,16),Vector2i(16,14),
+	Vector2i(12,18),Vector2i(24,8),Vector2i(20,16),Vector2i(16,16),Vector2i(18,14),Vector2i(16,12),
+	Vector2i(24,16),Vector2i(24,12),Vector2i(20,8),Vector2i(14,12),Vector2i(16,16),Vector2i(20,10)]
+const LABELS=["0","1","2","3","4","5","6","7","8","9","10","01","02","03","04","05","GRAIN","SOUP","TEA","SOAP","HOME",".89",".49",".79",".59",".69","MILK","BUTTER","EGGS","CHEESE","JUICE","SODA","BEER","FRESH DAILY","BAKERY","ALDER","SERVICE","1.25","PACKING","CLOSED","PHONE","POP","FINCH","SELF","WASTE","ICE","AIR","PAY HERE","CASH","2.49","LOTTO","HOUSE","DECAF","DARK","FRESH COFFEE","CREEK","TROUT DERBY","LIVE","BAIT","RED","REG","PLUS","SUPER","1.19","1.29","1.39","OPEN  24 HRS","LOCAL","ORCHARD","PEACHES","PEACHES .69","STOCK","STAFF","BREAK","OFFICE","WC","COLD","EXIT","ENTER","RESTROOM","NO FUEL","WELCOME","32","34","36","38","40","42","44","46","48","50"]
+var font
+func letters(label,x,y,c):
+	for i in label.length():
+		if not font.has(label[i]):continue
+		for j in 7:
+			for col in 5:
+				if font[label[i]][j] & (16>>col):bar(x+6*i+col,y+j,1,1,c)
+
 var page:Image
 var size:Vector2i
 
@@ -143,15 +158,21 @@ func art(i):
 			outline(0,"885030")
 			outline(1,"c37c4c")
 
-func bake():
-	var sheet=Image.create_empty(256,160,false,Image.FORMAT_RGBA8)
+		_:stock(i)
+
+func bake(glyphs):
+	font=glyphs
+	var sheet=Image.create_empty(512,512,false,Image.FORMAT_RGBA8)
 	for i in SIZES.size():
 		size=SIZES[i]
 		page=Image.create_empty(size.x,size.y,false,Image.FORMAT_RGBA8)
 		art(i)
-		var origin=Vector2i(i%6,i/6)*40
+		var origin=Vector2i(i%12,i/12)*40
 		for y in 40:
 			for x in 40:
 				sheet.set_pixelv(origin+Vector2i(x,y),page.get_pixel(clampi(x-4,0,size.x-1),clampi(y-4,0,size.y-1)))
+	# 84x20 pitches, padded by 4px. Only coverage matters on a decal.
+	page=sheet
+	for i in LABELS.size():letters(LABELS[i],4+(i%6)*84,204+(i/6)*20,"ffffff")
 	sheet.generate_mipmaps()
 	return ImageTexture.create_from_image(sheet)
