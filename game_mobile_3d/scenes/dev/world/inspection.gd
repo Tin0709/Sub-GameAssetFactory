@@ -8,7 +8,7 @@ const SPOTS={
  "forest":[333,9,-69,298,14,-103],"west":[-386,38,-103,-35,2,24],
  "barn":[160,6.,6,178,2,-16],"driver":[-248,1.54,26,-110,2,24],
  "station":[34,2.,19,49,2,-4],"motel":[66,2.,-39,83,2,-22],
- "hill":[225,20,121,26,2,35],"timber":[215,3.7,-122,214,2.,-150]}
+ "hill":[225,20,121,26,2,35],"timber":[215,3.7,-122,214,2.,-150],"pond":[-24,2.6,74,14,4,42],"crestrun":[226,23,95,14,5,40]}
 func wait_frames(n):
 	for i in n:await RenderingServer.frame_post_draw
 func snap(w,path,tag):
@@ -46,7 +46,7 @@ func run(w,path):
 		if "maponly" in w.args:return
 		for key in SPOTS:
 			pose(w,SPOTS[key])
-			for h in ([930] if "quick" in w.args else [390,480,720,930,1050,1260,0] if key in ["town","farm","shops","timber","elm","station","dairy"] else [480,1050]):
+			for h in ([930] if "quick" in w.args else [390,480,720,930,1050,1260,0] if key in ["town","farm","shops","timber","elm","station","dairy","pond"] else [480,1050]):
 				w.set_hour(h)
 				await snap(w,path,key+"-%04d"%h)
 		for i in [0,3,6,10,11,13,15,17,18,20]:

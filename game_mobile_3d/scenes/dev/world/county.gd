@@ -52,6 +52,7 @@ func build(plan):
 		lamp.distance_fade_length=15
 		p.streetlamps.append(lamp)
 	orchard()
+	mill_pond()
 	for a in [[310,18,29],[386,14,30],[332,45,41],[134,117,17],[-580,75,44],[-515,-2,38],[220,318,46],[872,81,32]]:
 		fence(a[0],a[1],a[2])
 	for x in [-535,-432,234]:
@@ -181,3 +182,39 @@ func orchard():
 		harvest.at(2.2*(j%4),0,(j/4)*2)
 		harvest.bale("run"+str(j),true)
 	harvest.finish()
+
+
+# Former mill impoundment south of Main Street. Retain both old crossings.
+func mill_pond():
+	p.frame=Transform3D.IDENTITY
+	for a in [[-102,-33,12],[-97,-42,11],[-94,-58,15],[-85,-31,8],[-80,-50,11],[-75,-72,13],[-97,-78,10],[-53,-64,9],[-38,-84,12],[-24,-79,8],[-5,-89,14],[11,-80,10],[26,-88,11],[55,-80,12],[66,-66,13],[86,-69,10],[96,-89,13],[-100,36,11],[-89,42,7],[-87,33,9],[-93,50,12],[-80,72,9],[-91,74,11],[-53,76,9],[-37,72,8],[-8,75,12],[28,73,10],[46,73,9],[56,71,7],[83,73,13],[95,74,9],[96,52,8],[94,33,9],[45,44,8]]:
+		p.tree(a[0],a[1],a[2])
+	for i in range(-99,100):
+		if abs(i+75)<6 or abs(i-37)<6:continue
+		var z=62.+roundf(3*sin(floorf(float(i)/4.)*4*.084))
+		for side in [-1,1]:
+			if sin(i*.4+side)<.13:continue
+			var b=z+side*(5.95+.542*cos(i*1.43))
+			p.box(i,.021,b,1.04,.24,.97,"718544")
+			for j in 3:
+				var h=.33+.257*cos(i*1.172+j)
+				p.box(i+.235*(j-1),h*.5+.133,b+sin(j*4.)*.32,.148,h,.178,"b9ad52" if j==0 else "758630")
+			if i%4==0:p.box(i,.157,b-side*.64,.706,.493,.785,"797766")
+	for x in [-99,99]:
+		for j in 14:
+			var b=56+j+(2 if x>0 else -2)
+			p.box(x+sin(j*.65),.21,b,2.7,.59+.24*sin(j*2.1),1.072,"71754c" if j%2 else "686862")
+	for a in [[-95,39],[-34,74],[64,74]]:
+		p.place(a[0],a[1],180 if a[1]>65 else 0)
+		p.patch(0,0,4,2.56,"ac966f",-.04)
+		for j in 4:p.box(0,.53,-.27+j*.169,2.5,.13,.142,"995e35")
+		for j in 2:p.box(0,.8+j*.226,-.39,2.49,.193,.11,"9a603a")
+		for s in [-1,1]:
+			p.box(s*.93,.26,0,.17,.52,.632,"363d38")
+			p.box(s*.93,.693,-.435,.145,.811,.128,"363d38")
+		p.wall(0,.53,0,2.5,1.06,.8)
+	p.frame=Transform3D.IDENTITY
+	p.patch(-91.,35,1.54,10,"b7aa8c",-.05)
+	p.patch(-93,39,4.22,1.5,"b7aa8c",-.044)
+	for x in [-32,64]:
+		p.patch(x,78,1.74,7.6,"b5a386",-.039)

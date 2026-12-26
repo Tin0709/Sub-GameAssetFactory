@@ -61,7 +61,7 @@ const PLACES={
 	"Nhà Miller":[55,32],"Elm Street":[-180,159],"Laurel":[-254,90],
 	"Cầu Mill":[654,24],"Cầu County 6":[-46,-189],"High Meadow":[602,456],
 	"Rừng thông":[-211,-420],"West Ridge":[-399,-118],"Đường mòn phía tây":[-379,171],
-	"Đường ra phía đông":[1023,24],"Đồi phía bắc":[-105,-543],"Đồng cỏ phía nam":[249,576]}
+	"Đường ra phía đông":[1023,24],"Đồi phía bắc":[-105,-543],"Đồng cỏ phía nam":[249,576],"Mill Pond":[-33,77]}
 var lens_id=0
 var hud
 var readout
