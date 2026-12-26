@@ -2,6 +2,7 @@ extends "res://scenes/dev/architecture/creek/residential.gd"
 ## Stable building recipes. Local +Z is always street side.
 ## Family, typology, half width/depth, ridge, rise, porch reach [west,east,depth],
 ## outbuilding, chimney side, front window pattern, second room, siding, shingle, entry X.
+const Pair=preload("oak_elm.gd")
 const Roofs=preload("valley_roofs.gd")
 const Summer=preload("summer_rooms.gd")
 const Frontage=preload("frontage.gd")
@@ -20,7 +21,7 @@ const LOTS = {
 	"Elm-1":["Wells","Ranch",7.1,4.67,"side",1.67,[1.51,4.67,1.84],"car",-1,0,"sew","cfc7a5","4b615b",.13],
 	"Elm-2":["Pearce","Craftsman",5.8,5.55,"front",3.61,[5.8,5.8,2.15],"woodshed",0,1,"den","8caa9c","563d31",-.22],
 	"Elm-3":["Sloan","Cape",6.54,4.96,"cross",3.89,[1.5,1.5,2.47],"none",-1,2,"child","ede0bc","4e4542",.13],
-	"Elm-4":["Gibson","Brick cottage",6.02,5.1,"hip",2.17,[4.55,1.58,2.44],"car",0,2,"sew","ab6454","5a5142",-.19],
+	"Elm-4":["Gibson","Screen ranch",6.02,5.1,"side",1.356,[5.68,1.48,2.44],"car",0,2,"sew","ab6454","5a5142",-.19],
 	"Elm-5":["Mann","Porch house",6.96,5.13,"front",3.45,[6.96,6.96,2.9],"none",1,0,"child","cfceb9","5c4543",.34],
 	"Elm-6":["Webb","Bungalow",6.19,5.82,"front",2.94,[1.5,5.3,2.23],"car",-1,1,"den","8b959e","434e5d",0.],
 	"Elm-7":["Boyd","Gable ranch",7.31,4.64,"cross",1.84,[5.71,1.65,1.64],"bay",-1,0,"sew","bd6c51","473a36",-.24],
@@ -35,7 +36,7 @@ const LOTS = {
 	"Ridge-6":["Trent","Hunting lodge",6.7,5.5,"cross",3.01,[1.63,6.7,2.66],"bay",-1,0,"den","936247","3d4d47",.24],
 	"Ridge-7":["Bishop","Timber house",6.6,6.54,"side",3.45,[5.73,1.55,2.32],"car",-1,1,"child","ad825a","603932",-.25],
 	"Oak-1":["Bowen","Millworker cottage",5.86,5.62,"salt",2.84,[1.67,4.44,2.16],"woodshed",-1,1,"study","c6c791","57493c",.22],
-	"Oak-2":["Hale","Hipped ranch",7.12,4.79,"hip",1.63,[4.92,1.7,1.78],"car",0,0,"child","ab6454","494953",-.23],
+	"Oak-2":["Hale","Brick Tudor",7.12,4.79,"cross",3.288,[7.12,1.93,1.78],"car",0,0,"child","ab6454","494953",-.23],
 	"Oak-3":["Parrish","Gable bungalow",6.08,5.35,"front",3.68,[6.08,6.08,2.81],"none",1,2,"sew","baad88","37554b",-.26],
 	"Oak-4":["Tyler","Dutch cottage",5.79,5.63,"barn",3.31,[1.68,1.68,1.73],"none",-1,0,"den","ede1ca","6a4039",.12],
 	"Oak-5":["Avery","Porch cottage",6.43,5.05,"barn",3.14,[6.43,4.84,2.38],"bay",0,1,"study","7d9b8f","424347",-.31],
@@ -309,8 +310,8 @@ func bedroom_door():
 func flex_door():
 	return (depth+split_z())*.5
 
-func flat_front(center,half,openings):
-	super.facade(center,depth,0.,half,openings)
+func flat_front(center,half,openings,forward:=0.):
+	super.facade(center,depth+forward,0.,half,openings)
 
 var window_spans={}
 var storm_shapes:Array[CollisionShape3D]=[]
@@ -329,7 +330,10 @@ func facade(x,z,yaw:float,half:float,holes:Array)->void:
 				depth+(bay[1]+.03 if projected else .245),
 				depth+(bay[1]-.064 if projected else 0.),
 				0. if projected or aperture[1]>2.2 else aperture[1]*.25]
-	if yaw==0. and address in Frontage.BAY:
+	if yaw==0. and address==Pair.OAK:
+		Pair.project(self,holes)
+		layer="walls"
+	elif yaw==0. and address in Frontage.BAY:
 		Frontage.front(self,holes)
 		layer="walls"
 	else:super.facade(x,z,yaw,half,holes)
@@ -354,7 +358,11 @@ func build_plan():
 		# The first opening on this wall is measured from the rear towards +Z
 		# in world projection, hence positive local X points to the garden.
 		east=[[depth-1.47,1.48,1.33]]
-	envelope([[guest,fl,1.],[entrance,1.56],[lounge,fr,1.12]],back,
+	var windows=[[guest,fl,1.],[entrance,1.56],[lounge,fr,1.12]]
+	if address==Pair.ELM:
+		windows[0]=[guest,2.647,1.16]
+		windows[2]=[3.799,3.473,.804]
+	envelope(windows,back,
 		[[center,1.45,1.],[depth*.56,1.37,1.04]],east)
 	if spec[10]=="study":
 		# Front reading room opens to the entrance hall, bedroom stays private.
@@ -376,7 +384,8 @@ func build_plan():
 	cap()
 	var extra="Phòng trẻ" if spec[10]=="child" else "Phòng may" if spec[10]=="sew" else "Thư phòng"
 	zone(guest,(-depth+split_z())*.5,width-1.96,depth+split_z(),extra if address in FRONT_BEDS else "Phòng ngủ")
-	zone(guest,flex_door(),width-1.96,depth-split_z(),"Phòng ngủ" if address in FRONT_BEDS else extra)
+	var extension=spec[6][2] if address==Pair.OAK else 0.
+	zone(guest,flex_door()+extension*.5,width-1.96,depth+extension-split_z(),"Phòng ngủ" if address in FRONT_BEDS else extra)
 	zone(-.35,-depth+1.55,3.13,3.11,"Phòng tắm")
 	zone((width+1.26)*.5,-depth*.5,width-1.26,depth,"Phòng khách" if address in STREET_KITCHENS else "Bếp")
 	zone((width-1.96)*.5,depth*.5,width+1.96,depth,"Bếp" if address in STREET_KITCHENS else "Phòng khách")
@@ -387,6 +396,12 @@ func illumination(x:float,z:float,level:int)->Color:
 		var d=depth-z
 		var light=.16+.56*exp(-.28*pow(d-4.,2.))
 		return Color(.22+.66*exp(-.36*d),light,.08*exp(-.32*d),smoothstep(.05,1.21,d))
+	if address==Pair.OAK and x<Pair.RETURN and z>0.:
+		var edge=minf(minf(x+width,Pair.RETURN-x),depth+spec[6][2]-z)
+		var shade=super.illumination(x,z,level)
+		shade.r=.18+.47*exp(-maxf(0.,edge)*.76)
+		shade.a=smoothstep(-.12,.25,edge)
+		return shade
 	return super.illumination(x,z,level)
 
 # Stepped shoulders use adjacent strips instead of coincident overlapping slabs.
@@ -398,6 +413,12 @@ func plate(y,h,r,c):
 			box(side*r*(spans[i]+spans[i+1])*.5,y,0,r*(spans[i+1]-spans[i]),h,2*r*spans[2-i],c,METAL)
 
 func build_roofs():
+	if address==Pair.ELM:
+		Pair.gibson_roof(self)
+		return
+	if address==Pair.OAK:
+		Pair.hale_roof(self)
+		return
 	if Roofs.roof(self):return
 	var front=spec[4]=="front"
 	var ridge=depth if front else width
@@ -444,6 +465,12 @@ func build_roofs():
 		box(.24*spec[8],top+.18,0,.586,.205,.83,"65382d",BRICK,.008)
 
 func build_entry():
+	if address==Pair.ELM:
+		Pair.gibson_porch(self)
+		return
+	if address==Pair.OAK:
+		Pair.arch(self)
+		return
 	if address=="Laurel-1":
 		Roofs.norton(self)
 		return
@@ -574,18 +601,21 @@ func fit():
 	fitted=true
 	layer="decor"
 	if address=="Laurel-1":Roofs.glider(self)
+	if address==Pair.ELM:Pair.seat(self)
 	if address=="Ridge-4":Summer.tea(self)
 	var swap=address in FRONT_BEDS
 	var face=180. if swap else 0.
 	var side=-1. if swap else 1.
 	furnishing_slot="master"
-	at(-width+1.565,0,side*(1.48-depth),face)
+	var bed_depth=depth+(spec[6][2] if address==Pair.OAK else 0.)
+	at(-width+1.565,0,side*(1.48-bed_depth),face)
 	bed(DENIM if spec[9] else MOSS)
-	at(-width+2.98,0,side*(.73-depth),face)
+	at(-width+2.98,0,side*(.73-bed_depth),face)
 	chest(.812,2)
 	lamp(.691)
 	at(-width+1.14,0,split_z()-.575*side,180.-face)
 	wardrobe()
+	if address==Pair.OAK:Pair.heirloom(self)
 	furnishing_slot=spec[10]
 	if spec[10]=="child":
 		preload("junior.gd").dress(self,side)

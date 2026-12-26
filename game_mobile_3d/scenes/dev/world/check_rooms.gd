@@ -24,6 +24,10 @@ func visit(p,b,route):
 			await physics_frame
 		p.requested_direction=Vector2.ZERO
 		for i in 3:await physics_frame
+		if b.address=="Oak-2" and pt.x<-2.6 and pt.y>b.depth:
+			if not b.cut or b.room(b.to_local(p.position))!="Phòng ngủ":
+				print("Lost bedroom cutaway at ",pt)
+				return false
 	return true
 
 func run():
@@ -54,6 +58,9 @@ func run():
 			var screen=Vector2(5.821,from_door.y)
 			var seat=Vector2(4.31,from_door.y)
 			if not await visit(p,b,[from_door,screen,seat,from_door]):quit(1);return
+		if b.address=="Elm-4":
+			var door=Vector2(b.entrance,b.depth+1.72)
+			if not await visit(p,b,[door,Vector2(-3.09,door.y),door]):quit(1);return
 		var hall=Vector2(-.28,.88)
 		var back=b.bedroom_door()
 		var front=b.flex_door()
@@ -67,6 +74,9 @@ func run():
 			var door=(b.width+1.064)*.5+.21
 			plan.append_array([Vector2(.58,.67),Vector2(.59,-.68),Vector2(1.94,-.74),
 				Vector2(door,-.62),Vector2(door,.87)])
+		if b.address=="Oak-2":
+			plan.insert(3,Vector2(-2.897,5.57))
+			plan.insert(4,Vector2(-2.88,front))
 		if b.address in b.GALLEYS and not b is HallHouse:
 			plan.append_array([Vector2(1.91,1.26-b.depth),Vector2(2.14,-b.depth),Vector2(2.14,-b.depth-2.49),Vector2(2.14,-b.depth),Vector2(1.91,1.26-b.depth)])
 		if b.spec[10]=="child" and not b is HallHouse:

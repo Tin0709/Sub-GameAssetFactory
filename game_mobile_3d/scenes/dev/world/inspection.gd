@@ -810,6 +810,13 @@ func run(w,path):
 					"sitting":[2.1,1.46,b.depth+3.41,4.44,.713,b.depth+.776],
 					"beam":[.12,1.61,b.depth+3.64,.0,2.88,b.depth+.64],
 					"right":[11.,2.8,14.,3.,2.8,1.]}
+				if b.address=="Oak-2":
+					marks["alcove"]=[-2.632,1.62,1.46,-5.71,1.244,5.76]
+					marks["wardrobe"]=[-2.6,1.673,5.89,-5.99,1.6,.55]
+				if b.address=="Elm-4":
+					marks["sitting"]=[-.746,1.28,b.depth+2.22,-3.305,.814,b.depth+.77]
+					marks["joint"]=[14.35,4.86,-6.21,5.51,3.294,-.98]
+					marks["parlor"]=[1.61,1.655,.695,3.91,1.08,5.43]
 				for angle in marks:
 					var view=marks[angle]
 					var eye=b.to_global(Vector3(view[0],view[1],view[2]))

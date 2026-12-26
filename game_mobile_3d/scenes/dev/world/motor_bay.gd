@@ -11,7 +11,10 @@ static func cover_bay(k,run,w):
 	# Continuous deck closes the old line of daylight at the rear and jambs.
 	k.box(w*.5,2.637,0,w+.012,.21,run+.311,k.trim,k.WOOD,.012)
 	k.box(w*.5,2.52,-run*.5,w,.08,.18,k.trim,k.WOOD)
-	if k.address in RIDGES:
+	if k.address=="Elm-4":
+		# The continuous street ridge is built with the residential shell.
+		k.box(w*.5,2.79,run*.5+.174,w+.189,.202,.215,k.trim,k.WOOD,.011)
+	elif k.address in RIDGES:
 		var args=RIDGES[k.address]
 		k.gable(cx,mid,run*.5+.32,w*.5+.209,2.885,args[0],roof,6,args[1],90.)
 		k.at(cx,0,k.depth+.321)
