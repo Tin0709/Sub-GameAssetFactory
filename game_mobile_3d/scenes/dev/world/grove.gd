@@ -17,6 +17,7 @@ var overview=Node3D.new()
 var plate=BoxMesh.new()
 var herbs=[]
 var batch=SurfaceTool.new()
+var bark_pass=false
 func setup(m,t):
 	map=m
 	add_child(overview)
@@ -24,10 +25,12 @@ func setup(m,t):
 	plate.material=mat
 	mat.shader=preload("leaves.gdshader")
 	canopy_mat.shader=preload("crown.gdshader")
+	canopy_mat.set_shader_parameter("leaf_print",Ecology.canopy_print())
 	var spray=Ecology.spray()
 	for material in [mat,canopy_mat]:
 		material.set_shader_parameter("fleck",t)
 		material.set_shader_parameter("spray",spray)
+	bark_pass=true
 	for i in 7:
 		var mesh=preload("canopy.gd").new().build(self,i)
 		mesh.surface_set_material(0,canopy_mat)
@@ -47,6 +50,7 @@ func setup(m,t):
 		var tree=preload("canopy.gd").new().build(self,i)
 		tree.surface_set_material(0,canopy_mat)
 		variants.append(tree)
+	bark_pass=false
 	for k in 18:
 		batch=SurfaceTool.new()
 		batch.begin(Mesh.PRIMITIVE_TRIANGLES)
@@ -117,7 +121,10 @@ func timber(x,y,z,w,h,d,col):
 	var arr=base.get_mesh_arrays()
 	var c=col.srgb_to_linear()
 	for i in arr[Mesh.ARRAY_INDEX]:
-		batch.set_normal(arr[Mesh.ARRAY_NORMAL][i])
+		var normal=arr[Mesh.ARRAY_NORMAL][i]
+		var point=arr[Mesh.ARRAY_VERTEX][i]
+		batch.set_normal(normal)
+		if bark_pass:batch.set_uv2(Vector2(point.x,point.z) if normal.y else Vector2(point.z if normal.x else point.x,point.y))
 		batch.set_color(c)
 		batch.set_uv(Vector2.ZERO)
 		batch.add_vertex(Vector3(x,y,z)+arr[Mesh.ARRAY_VERTEX][i]*Vector3(w,h,d))

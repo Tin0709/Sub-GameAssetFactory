@@ -13,6 +13,9 @@ varying vec3 tint;
 varying float blade;
 varying vec3 axis;
 
+#ifdef TREE_CROWN
+uniform sampler2D leaf_print:filter_nearest_mipmap,repeat_enable;
+#endif
 void vertex(){
  blade=UV.x;
  tint=COLOR.rgb;
@@ -50,6 +53,10 @@ void fragment(){
  if(!IN_SHADOW_PASS){
     // Keep the near lens clear when flying through a crown. Correlate
     // coverage across all layers, so nested leaf shells fade together.
+#ifdef TREE_CROWN
+    // Remove fruit a little ahead of its supporting leaves near the lens.
+    if(!follow && blade<-.36 && threshold(FRAGCOORD.xy)>smoothstep(2.52,3.44,-VERTEX.z))discard;
+#endif
     if(!follow && -VERTEX.z<2.65 && (blade>1.5 || (blade>-.5 && blade<.5 && (blade<-.1 || tint.g>tint.r*1.07)))){
        if(threshold(FRAGCOORD.xy)>smoothstep(1.48,2.65,-VERTEX.z))discard;
     }
@@ -81,8 +88,24 @@ void fragment(){
  }else if(blade>.5){
    NORMAL=normalize(mat3(VIEW_MATRIX)*vec3(.07,1.,.14));
    if(aged)ALBEDO*=vec3(1.06,.91,.76);
+#ifdef TREE_CROWN
+ }else if(blade<-.36){
+   ALBEDO*=.95+.17*axis.y;
+#endif
  }else if(blade<-.1 || tint.g>tint.r*1.15){
+#ifdef TREE_CROWN
+   vec2 motif=texture(leaf_print,q*.125).rg;
+   float leaf=mix(motif.r,motif.g,UV.y);
+   float rim=max(abs(UV2.x),abs(UV2.y));
+   float fine=1.-smoothstep(.06,.25,length(fwidth(q)));
+   float gap=.045+smoothstep(.32,.51,rim)*.178;
+   if(leaf<gap*fine)discard;
+   float accents=smoothstep(.66,.94,leaf);
+   ALBEDO*=.996+.17*axis.y+.24*tile+.57*(leaf-.45);
+   ALBEDO+=tint*vec3(.23,.19,.04)*accents;
+#else
    ALBEDO*=.93+.19*axis.y+.38*tile;
+#endif
  }else if(tint.r>tint.g*1.42 && abs(axis.y)<.2){
    ALBEDO*=.78+.44*texture(fleck,q*vec2(.125,.016)).r;
  }

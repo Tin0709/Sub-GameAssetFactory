@@ -34,8 +34,11 @@ func build(grove,id:int)->ArrayMesh:
 	for index in coords.size():
 		if coords[index].x>.5:continue
 		var c=colors[index]
-		if c.g>c.r or (id==5 and c.g>c.b*4.8) or (id>=8 and c.r>.46):
-			coords[index].x=-.25
+		if id>=8 and c.r>.32:
+			# All three shades of fruit, including the darker red apples.
+			coords[index]=Vector2(-.42,0.)
+		elif c.g>c.r or (id==5 and c.g>c.b*4.8):
+			coords[index]=Vector2(-.25,1. if id<2 else 0.)
 	data[Mesh.ARRAY_TEX_UV]=coords
 	var full=data[Mesh.ARRAY_INDEX]
 	var mesh=ArrayMesh.new()

@@ -1,6 +1,37 @@
 extends RefCounted
-## A local 16 px/m leaf spray. Mipmapped alpha test is shared by every tree,
-## no external atlas or additional material batch per species.
+# Two tileable 8 m leaf swatches: red broadleaf clusters, green needle
+# combs. Both channels share the same sampler and mip chain.
+static func canopy_print():
+	var sheet=Image.create_empty(128,128,false,Image.FORMAT_RG8)
+	sheet.fill(Color(.095,.082,0))
+	var rng=RandomNumberGenerator.new()
+	rng.seed=195807
+	for i in 1356:
+		var x=rng.randi_range(0,127)
+		var y=rng.randi_range(0,127)
+		var direction=1 if i%2 else -1
+		var tone=rng.randf_range(.32,.93)
+		# A stepped lozenge, rooted in the darker, overlapping lower pair.
+		for j in 4:
+			var breadth=[2,4,3,1][j]
+			for k in breadth:
+				var u=(x+direction*(k+int(j*.74)))&127
+				var v=(y+j)&127
+				var c=sheet.get_pixel(u,v)
+				c.r=tone*[.62,.89,1.,1.08][j]
+				sheet.set_pixel(u,v,c)
+		var height=rng.randi_range(2,4)
+		for j in height:
+			for k in 5-j:
+				var u=(x+k*direction)&127
+				var v=(y+j+int(k*.56))&127
+				var c=sheet.get_pixel(u,v)
+				c.g=tone*(.61+.129*k)
+				sheet.set_pixel(u,v,c)
+	sheet.generate_mipmaps()
+	return ImageTexture.create_from_image(sheet)
+
+## A local 16 px/m leaf spray shared by every tree.
 static func spray() -> ImageTexture:
 	var tex=Image.create_empty(32,32,false,Image.FORMAT_R8)
 	var rng=RandomNumberGenerator.new()
