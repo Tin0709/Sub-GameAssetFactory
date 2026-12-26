@@ -96,7 +96,7 @@ func lamp(y,c=LINEN)->void:
 func books(x,y,z,qty:int)->void:
 	for i in qty:
 		var h:=.227+.034*(i%3)
-		var a:=x+.083*i
+		var a:float=x+.083*i
 		var c:String=[MOSS,DENIM,WINE,LINEN,CORD][i%5]
 		box(a,y+h*.5,z,.078,h,.184,c,CLOTH,.005)
 		box(a,y+h*.67,z+.095,.058,.032,.014,LINEN)
