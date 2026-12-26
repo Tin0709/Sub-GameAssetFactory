@@ -160,7 +160,7 @@ func hours():
 		for hour in 24:
 			lab.lighting.set_minutes(hour*60)
 			s.lighting()
-			wide(22 if b.has_method("observe") else 203,38,20 if b.has_method("observe") else 39,Vector3(0,1,0))
+			wide(204 if b.has_method("observe") else 23,38,20 if b.has_method("observe") else 39,Vector3(0,1,0))
 			await wait_frames(3)
 			check(absf(b.mat.get_shader_parameter("night")-s.plan.market.mat.get_shader_parameter("night"))<.001,"clock")
 			if hour in [7,12,17,22]:await capture(str(b.name)+str(hour))
