@@ -23,6 +23,9 @@ func tree(x:float,z:float,h:float,y:=0.,street:=true)->void:
 		# Park Street library occupies the former south lawn.
 		x=-42.
 		z=68.
+	if not trial and x==211 and z==-11:
+		# Keep the crown clear of the grain silo and its service ladder.
+		x=215.
 	super.tree(x,z,h,y,street)
 
 func poles(points:Array)->void:

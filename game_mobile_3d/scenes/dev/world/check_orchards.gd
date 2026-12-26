@@ -6,6 +6,7 @@ func _initialize():
 
 func areas(b):
 	var boxes=[Rect2(-b.width,-b.depth,2*b.width,2*b.depth)]
+	if b.address=="Farm-S":boxes.append(Rect2(-3.26,-9.58,6.52,6.52))
 	if b.address=="Six-W":boxes.append(Rect2(-5.,-13.75,10.,10.))
 	var porch=b.spec[6]
 	boxes.append(Rect2(-porch[0],b.depth,porch[0]+porch[1],porch[2]))

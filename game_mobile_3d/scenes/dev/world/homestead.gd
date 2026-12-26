@@ -58,6 +58,7 @@ const BLOCKS=[
 	["Six-3",-63,-62,90,13.5],["Six-4",-67,-79,90,17.5]
 ]
 const CIVIC={
+	"Farm-S":["Holloway Feed Mill","Silo và gian cân",4.36,2.83,"side",1.61,[3.78,3.78,1.26],"none",0,0,"grain","a4513e","484b4c",0.],
 	"Park-L":["Mill Green Library","Thư viện cộng đồng",7.32,4.56,"hip",1.84,[2.68,2.68,2.74],"none",0,0,"books","a4513e","464859",0.],
 	"Mill-B":["Reed’s Bait & Ice","Tiệm đồ câu",4.76,3.81,"side",1.68,[4.76,4.76,2.31],"none",0,0,"angler","4c7973","9f4937",0.],
 	"Six-W":["Fork Water Works","Tháp nước và trạm bơm",4.15,3.12,"side",1.33,[1.62,1.62,1.75],"none",0,0,"booster","a4513e","365b5b",0.],
@@ -69,7 +70,7 @@ const CIVIC={
 	"Mill-G":["Pike Tire & Service","Xưởng sửa xe",10.62,6.7,"flat",.6,[10.55,-3.9,2.02],"none",0,0,"garage","ab6454","504f48",-7.],
 	"Mill-D":["June Diner","Quán ăn",7.9,5.,"flat",.62,[1.74,1.74,2.54],"none",0,0,"diner","ab6454","3c4449",0.],
 	"Oak-PO":["Sycamore Fork Post Office","Bưu điện",7.4,5.1,"hip",2.18,[2.63,2.63,2.47],"none",0,0,"postal","a4513e","394450",0.]}
-const CIVIC_SITES=[["Park-L",-19,70,0,11.],["Mill-B",674,47,180,19.],["Six-W",-64,-108,90,14.5],["Pine-R",-244,-522,0,11.],["Farm-H",-535,65,90,14.],["Farm-F",-432,65,180,14.],["Farm-P",234,297,0,14.],
+const CIVIC_SITES=[["Farm-S",200,-8.9,-90,11.],["Park-L",-19,70,0,11.],["Mill-B",674,47,180,19.],["Six-W",-64,-108,90,14.5],["Pine-R",-244,-522,0,11.],["Farm-H",-535,65,90,14.],["Farm-F",-432,65,180,14.],["Farm-P",234,297,0,14.],
 	["Main-W",-18,39,180,11.],["Mill-G",79,-3,0,23.],["Mill-D",-58.5,4,0,16.],["Oak-PO",34,-33,180,12.8]]
 static func recipe(id):
 	return CIVIC[id] if CIVIC.has(id) else LOTS[id]
@@ -373,6 +374,14 @@ func illumination(x:float,z:float,level:int)->Color:
 		var light=.16+.56*exp(-.28*pow(d-4.,2.))
 		return Color(.22+.66*exp(-.36*d),light,.08*exp(-.32*d),smoothstep(.05,1.21,d))
 	return super.illumination(x,z,level)
+
+# Stepped shoulders use adjacent strips instead of coincident overlapping slabs.
+func plate(y,h,r,c):
+	var spans=[.48,.75,.92,1.]
+	box(0,y,0,2*r*spans[0],h,2*r,c,METAL)
+	for i in 3:
+		for side in [-1,1]:
+			box(side*r*(spans[i]+spans[i+1])*.5,y,0,r*(spans[i+1]-spans[i]),h,2*r*spans[2-i],c,METAL)
 
 func build_roofs():
 	var front=spec[4]=="front"

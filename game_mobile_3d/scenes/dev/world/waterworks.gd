@@ -47,14 +47,6 @@ func build_entry():
 	emitter(0,2.36,.93,4.4,1.25,3)
 	for j in 6:box(0,-.055,j*.994+.502,2.78,.136,.974,"b3ab97",STONE,.012)
 
-# Stepped shoulders use adjacent strips instead of coincident overlapping slabs.
-func plate(y,h,r,c):
-	var spans=[.48,.75,.92,1.]
-	box(0,y,0,2*r*spans[0],h,2*r,c,METAL)
-	for i in 3:
-		for side in [-1,1]:
-			box(side*r*(spans[i]+spans[i+1])*.5,y,0,r*(spans[i+1]-spans[i]),h,2*r*spans[2-i],c,METAL)
-
 func build_wing():
 	layer="outside"
 	at(0,0,TANK)

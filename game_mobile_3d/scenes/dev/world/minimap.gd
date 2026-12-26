@@ -200,6 +200,8 @@ func paint_streets():
 		if spec[7]=="car":
 			var bay=Vector2(spec[2]+1.79,spec[3]-3.255)
 			roof(yard[1]+bay.rotated(angle),Vector2(3.58,6.51),angle)
+		if yard[0]=="Farm-S":
+			roof(yard[1]+Vector2(0,-6.31).rotated(angle),Vector2(5.62,5.62),angle)
 		if yard[0]=="Six-W":
 			roof(yard[1]+Vector2(0,-8.75).rotated(angle),Vector2(6.,6.),angle)
 	# Symbolic widths for the detailed lots, tied to their actual transforms.
