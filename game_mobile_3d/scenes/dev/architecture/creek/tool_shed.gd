@@ -29,7 +29,7 @@ func build(index:int):
 		box(x,4.097,0,.223,.194,8.12,OAK,WOOD)
 		pendant(x,3.621,0,4.04)
 	layer="yard"
-	at(0,0,5.401,8.)
+	at(0,-.033,5.401,8.)
 	preload("fieldmaster.gd").new().build(self)
 	layer="kit"
 	at(-4.986,0,-3.221)
@@ -84,7 +84,7 @@ func pallet():
 func yard():
 	layer="yard"
 	# Cabin gate and road sign face south, local +X.
-	at(12.994,0,49.,90)
+	at(12.994,-.098,49.,90)
 	tag_item("holloway","Biển trang trại","decor","road","1926","tool_shed.gd::yard")
 	for s in [-1.,1.]:
 		base(1.169*s,1.056,0,.178,2.112,.199,OAK,WOOD)
@@ -92,7 +92,7 @@ func yard():
 	box(0,1.401,.098,3.061,1.229,.123,PINE,WOOD)
 	box(0,2.053,.083,3.247,.149,.407,ROOFING,METAL)
 	end_item()
-	at(13.783,0,40.87,90)
+	at(13.783,-.098,40.87,90)
 	tag_item("ruralmail","Hộp thư đường làng","decor","road","blue","tool_shed.gd::yard")
 	base(0,.57,0,.162,1.14,.15,HONEY,WOOD)
 	box(0,1.262,0,.396,.323,.687,"3d5563",METAL,.058)
@@ -105,13 +105,13 @@ func yard():
 		rails(str(a[0],"_",a[1],"_",a[2]),a[3])
 	at(-13.,0,45.,-40.)
 	rails("gate",1,true)
-	at(-17.51,0,49.41)
+	at(-17.51,-.098,49.41)
 	tag_item("stocktank","Máng nước","utility","pen","zinc","tool_shed.gd::yard")
 	base(0,.349,0,2.624,.698,1.114,ZINC,METAL,.075)
 	box(0,.705,0,2.435,.022,.955,"527b78",GLAZE)
 	for s in [-1,1]:box(0,.717,.521*s,2.59,.094,.07,STEEL,METAL)
 	end_item()
-	at(-22.,0,67.)
+	at(-22.,-.098,67.)
 	for s in [-1,1]:base(.677*s,1.053,0,.146,2.116,.136,OAK,WOOD)
 	round_piece(0,2.532,0,1.757,1.781,ZINC)
 	for y in [1.871,3.106,3.44]:round_piece(0,y,0,1.866,.116,STEEL)

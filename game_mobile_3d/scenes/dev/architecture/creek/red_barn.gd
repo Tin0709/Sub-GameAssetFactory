@@ -52,9 +52,9 @@ func build(index:int):
 				base(s*x,2.61,z,.32,5.22,.324,OAK,WOOD)
 				box(s*x,.211,z,.429,.422,.43,"978b78",STONE)
 			layer="roof"
-			beam(Vector3(s*3.42,3.299,z),Vector3(s*1.924,5.022,z),.236,PINE)
-			layer="roof"
-			beam(Vector3(s*3.42,3.299,z),Vector3(s*5.139,5.021,z),.236,PINE)
+			var tie=5.684 if z==-5. else 5.024
+			beam(Vector3(s*3.42,3.299,z),Vector3(s*1.924,tie,z),.236,PINE)
+			beam(Vector3(s*3.42,3.299,z),Vector3(s*5.139,tie,z),.236,PINE)
 		if z==-5.:
 			box(0,5.694,z,13.86,.329,.354,OAK,WOOD)
 			for x in [-3.42,3.42]:
@@ -69,7 +69,7 @@ func build(index:int):
 	layer="yard"
 	at(0,0,0)
 	for j in 3:
-		at(9.618,0,2.+j*1.431,90)
+		at(9.618,-.09,2.+j*1.431,90)
 		bale("field"+str(j),true)
 	layer="wear"
 	at(0,0,0)
@@ -150,7 +150,7 @@ func gambrel():
 		box(0,8.973,s*10.167,1.417,.962,.124,IRON,METAL)
 		for j in 5:box(0,8.606+j*.182,s*10.261,1.482,.097,.132,PINE,WOOD)
 	box(0,10.791,0,.476,.224,21.48,STEEL,METAL)
-	box(0,10.261,0,.295,.287,19.923,OAK,WOOD)
+	box(0,10.442,0,.295,.599,19.923,OAK,WOOD)
 	for z in [0.,5.]:pendant(0,4.532,z,4.98)
 	pendant(0,2.491,-5.,2.776)
 	pendant(0,8.102,-5.,10.18)
@@ -185,7 +185,7 @@ func store():
 
 func damage(on:bool):
 	layers.crown.visible=not on
-	layers.slide.position=Vector3(-.944,-.112,.045) if on else Vector3.ZERO
+	layers.slide.position=Vector3(-.944,-.034,.045) if on else Vector3.ZERO
 
 func condition(value:bool):
 	super.condition(value)

@@ -96,7 +96,7 @@ func rails(slot,n,gated:=false):
 	var old=frame
 	tag_item("railrun","Rào gỗ","utility",slot,str(n,"g" if gated else "s"),FARM+"rails")
 	for j in n+1:
-		box(j*2.55,.69,0,.198,1.38,.196,OAK,WOOD)
+		box(j*2.55,.633,0,.198,1.494,.196,OAK,WOOD)
 		if j==n:continue
 		for y in [.51,1.018]:box(j*2.55+1.275,y,.106,2.55,.178,.09,HONEY,WOOD)
 		if gated:
