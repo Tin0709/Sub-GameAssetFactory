@@ -1,0 +1,99 @@
+extends "res://tests/creek_04.gd"
+# User references 01–13, fixed local coordinates. Never sample while benchmarking.
+func run():
+	await setup()
+	await wait_frames(9)
+	match mode:
+		"views","isolate":await views()
+		"data":dump()
+		"perf":await performance()
+	lab.command("back")
+	quit(int(fail))
+
+func eye(key:String,a:Vector3,b:Vector3,fov:=60.):
+	s.set_lens(2)
+	s.actor.hide()
+	s.target=m.to_global(a)
+	var back:Vector3=(s.target-m.to_global(b)).normalized()
+	s.orbit=atan2(back.x,back.z)
+	s.pitch=asin(back.y)
+	s.zoom=fov/57.
+	s.frame_view()
+	await capture(key)
+
+func views():
+	m=s.plan.station
+	lab.lighting.set_phase(1)
+	await eye("01",Vector3(-10.91,1.72,25.64),Vector3(-7.77,5.144,21.38),31.)
+	await eye("02",Vector3(-11.02,3.32,23.357),Vector3(-9.44,5.061,21.395),22.)
+	lab.lighting.set_phase(3)
+	wide(-2.,83.,12.7,Vector3(0,4.5,.85))
+	await capture("03")
+	if mode=="isolate":await ablate("roof")
+	await eye("06",Vector3(-.3,1.613,-18.15),Vector3(-.49,1.527,-4.1),39.)
+	if mode=="isolate":
+		await ablate("back")
+		board("ablation")
+		return
+	await eye("04",Vector3(3.732,1.573,3.219),Vector3(5.262,1.255,-.51),64.)
+	s.command("roof")
+	wide(-1.,86.,7.17,Vector3(3.878,1.,.404))
+	await wait_frames(32)
+	await capture("05")
+	s.command("roof")
+	await wait_frames(34)
+	m=s.plan.homes[2]
+	lab.lighting.set_phase(1)
+	await eye("07",Vector3(-2.379,4.64,-3.026),Vector3(-4.36,3.838,-1.585),37.)
+	await eye("08",Vector3(3.97,5.223,2.62),Vector3(3.867,5.17,.164),41.)
+	lab.lighting.set_phase(3)
+	await eye("09",Vector3(-2.294,4.841,3.928),Vector3(-3.835,4.957,.241),53.)
+	m=s.plan.homes[1]
+	await eye("10",Vector3(-11.86,2.317,.366),Vector3(-5.14,2.525,.68),49.)
+	await eye("11",Vector3(-1.747,1.57,-.024),Vector3(1.49,1.465,.466),54.)
+	m=s.plan.homes[0]
+	await eye("12",Vector3(2.639,1.52,.482),Vector3(.91,1.258,-1.988),53.)
+	await eye("13",Vector3(4.064,1.49,-2.441),Vector3(6.91,1.13,-2.361),56.)
+	board("sheet")
+
+func ablate(tag):
+	for option in ["use_zones","use_spill","power","omni","sun","shadow"]:
+		match option:
+			"omni":
+				for l in m.lamps:l.hide()
+			"sun":lab.lighting.sun.hide()
+			"shadow":lab.lighting.sun.shadow_enabled=false
+			_:m.mat.set_shader_parameter(option,false)
+		await capture(tag+"_"+option)
+		for l in m.lamps:l.show()
+		lab.lighting.sun.show()
+		lab.lighting.sun.shadow_enabled=true
+		if option in ["use_zones","use_spill","power"]:m.mat.set_shader_parameter(option,true)
+
+func dump():
+	for b in [s.plan.market,s.plan.station]+s.plan.homes:
+		var f:=FileAccess.open(out.path_join(str(b.name)+".csv"),FileAccess.WRITE)
+		var tris=0
+		for group in b.layers:
+			for node in b.layers[group].get_children():
+				if not node is MultiMeshInstance3D:continue
+				var mm:MultiMesh=node.multimesh
+				if not mm.use_custom_data:continue
+				if mm.mesh!=b.cube and mm.mesh!=b.chamfer:continue
+				tris+=mm.instance_count*mm.mesh.surface_get_array_index_len(0)/3
+				for i in mm.instance_count:
+					var t:=mm.get_instance_transform(i)
+					var p:=t.origin
+					var sz:Vector3=t.basis.x.abs()+t.basis.y.abs()+t.basis.z.abs()
+					var u:=mm.get_instance_custom_data(i)
+					f.store_csv_line([group,p.x,p.y,p.z,sz.x,sz.y,sz.z,u.r,u.g,t.basis.orthonormalized().x.abs().max_axis_index(),float(absf(t.basis.orthonormalized().determinant())),t.basis.orthonormalized().x.abs().length_squared(),t.basis.x.normalized().abs().dot(Vector3.ONE)+t.basis.y.normalized().abs().dot(Vector3.ONE)])
+		f.close()
+		print("GEOMETRY ",b.name," ",tris)
+		f=FileAccess.open(out.path_join(str(b.name)+".json"),FileAccess.WRITE)
+		var shapes:=[]
+		for body in b.solid.get_children():
+			var r:Vector3=(body.basis*body.shape.size).abs()*.5
+			var p:Vector3=body.position
+			shapes.append([p.x,p.y,p.z,r.x,r.y,r.z,body.basis.y.y])
+		f.store_string(JSON.stringify(shapes))
+		f.close()
