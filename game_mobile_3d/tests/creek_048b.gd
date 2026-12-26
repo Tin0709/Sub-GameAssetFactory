@@ -19,7 +19,7 @@ func run():
 	vp=root.get_viewport_rid()
 	RenderingServer.viewport_set_measure_render_time(vp,true)
 	await wait_frames(24)
-		lab.set_process(false)
+	lab.set_process(false)
 	OS.low_processor_usage_mode=false
 	Engine.max_fps=120
 	print("RESULT ",RenderingServer.get_video_adapter_name()," ",root.size)
