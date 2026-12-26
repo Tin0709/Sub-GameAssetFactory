@@ -360,6 +360,9 @@ func framed(id,title,art,w,h):
 	tag_item(id,title,"decor",str(art),str(art),SOURCE+"framed")
 	box(0,0,0,w,h,.078,BROWN if tenant==0 else INK,WOOD)
 	box(0,0,.044,w-.094,h-.094,.014,paper,plate(art) if art>=84 else ink(art,CLOTH))
+	if id=="benefit":
+		box(0,.698,0,w,.317,.078,CREAM,WOOD)
+		word("SFVFD",0,.698,.041,.041,RED)
 	end_item()
 
 func delivery():
@@ -479,8 +482,6 @@ func pharmacy():
 		chair(0,0)
 	at(-4.759,1.72,4.061,90)
 	framed("benefit","Quỹ tình nguyện SFVFD",70,1.255,1.081)
-	box(0,.698,0,1.255,.317,.078,CREAM,WOOD)
-	word("SFVFD",0,.698,.041,.041,RED)
 	at(2.935,0,6.193,180)
 	tag_item("aid_kits","Bộ sơ cứu Creek Clinic","shop","front","red",SOURCE+"pharmacy")
 	base(0,.451,0,2.493,.902,.756,TEAL_RX,print_face(88,WOOD))
@@ -526,7 +527,7 @@ func video_shop():
 	framed("film","Áp phích · "+FILMS[7],107,1.139,1.346)
 	at(-2.912,0,4.152,90)
 	word("MEMBERS",0,.728,.515,.029,GOLDEN,.38)
-	at(.586,.888,-6.124)
+	at(.586,.888,-5.87)
 	land_set(.255,CREAM,INK)
 	at(-.10,2.36,-6.787)
 	box(0,0,-.029,3.23,.818,.079,CREAM,WOOD)
