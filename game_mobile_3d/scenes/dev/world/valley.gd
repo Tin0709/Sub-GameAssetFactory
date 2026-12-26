@@ -1,0 +1,123 @@
+extends Node3D
+const DIR="res://scenes/dev/world/"
+var survey
+var file:FileAccess
+var sizes:Dictionary={}
+var far:Dictionary={}
+var near:Dictionary={}
+var hits:Dictionary={}
+var mat:=ShaderMaterial.new()
+var offset:Vector2i
+var span:Vector2i
+var land:PackedByteArray
+var top:PackedFloat32Array
+var mode:String
+var flora=preload("grove.gd").new()
+var anchor=Vector2.INF
+var queue:Array=[]
+var last_stream=0
+var indices:=PackedInt32Array.new()
+
+func read()->PackedByteArray:
+	var n=file.get_32()
+	return file.get_buffer(file.get_32()).decompress(n,FileAccess.COMPRESSION_DEFLATE)
+
+func setup(version:String):
+	mode=version
+	var path=DIR+("fork" if version=="World" else "trial")
+	file=FileAccess.open(path+("B" if version=="World" else version)+".cells",FileAccess.READ)
+	survey=JSON.parse_string(FileAccess.get_file_as_string(path+".json"))
+	var b=survey.bounds
+	offset=Vector2i(b[0],b[1])
+	span=Vector2i(b[2],b[3])
+	mat.shader=preload("earth.gdshader")
+	mat.set_shader_parameter("domain",Vector4(b[0],b[1],b[2],b[3]))
+	land=read()
+	top=read().to_float32_array()
+	mat.set_shader_parameter("survey",ImageTexture.create_from_image(Image.create_from_data(span.x,span.y,false,Image.FORMAT_RGB8,land)))
+	var noise:=PackedByteArray()
+	var rng=RandomNumberGenerator.new()
+	rng.seed=199607
+	for i in 16384:noise.append(rng.randi()%256)
+	var tex=Image.create_from_data(128,128,false,Image.FORMAT_R8,noise)
+	tex.generate_mipmaps()
+	mat.set_shader_parameter("fleck",ImageTexture.create_from_image(tex))
+	add_child(flora)
+	flora.setup(self,mat.get_shader_parameter("fleck"))
+	for z in range(offset.y,offset.y+span.y,50):
+		for x in range(offset.x,offset.x+span.x,50):
+			var key=Vector2i(x,z)
+			far[key]=surface()
+			sizes[key]=file.get_position()
+			for i in 2:
+				file.get_32()
+				var length=file.get_32()
+				file.seek(file.get_position()+length)
+			flora.canopy(key)
+	print("REGION ",mode," tiles ",sizes.size()," height ",survey.heights)
+
+func index(x,z)->int:
+	return clampi(floori(z)-offset.y,0,span.y-1)*span.x+clampi(floori(x)-offset.x,0,span.x-1)
+func ground(x,z)->float:
+	return top[index(x,z)]
+func kind(x,z)->int:
+	return land[3*index(x,z)]
+func surface():
+	var v=read().to_vector3_array()
+	var a=[]
+	a.resize(Mesh.ARRAY_MAX)
+	a[Mesh.ARRAY_VERTEX]=v
+	while indices.size()<v.size()*1.5:
+		var i=indices.size()/6*4
+		indices.append_array(PackedInt32Array([i,i+1,i+2,i+2,i+3,i]))
+	a[Mesh.ARRAY_INDEX]=indices.slice(0,v.size()/4*6)
+	var m=ArrayMesh.new()
+	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,a)
+	var node=MeshInstance3D.new()
+	node.mesh=m
+	node.material_override=mat
+	add_child(node)
+	return node
+
+func populate(key):
+	file.seek(sizes[key])
+	var n=surface()
+	near[key]=n
+	far[key].hide()
+	var body=StaticBody3D.new()
+	var col=CollisionShape3D.new()
+	var shape=HeightMapShape3D.new()
+	shape.map_width=51
+	shape.map_depth=51
+	shape.map_data=read().to_float32_array()
+	col.shape=shape
+	col.position=Vector3(key.x+25,0,key.y+25)
+	body.add_child(col)
+	n.add_child(body)
+	hits[key]=body
+	flora.nearby(key,n)
+
+func refresh(pos:Vector3,force=false):
+	var here=Vector2(pos.x,pos.z)
+	if force or anchor.distance_squared_to(here)>64.:
+		anchor=here
+		queue.clear()
+		for key in near.keys():
+			if here.distance_to(Vector2(key)+Vector2(25,25))>164:
+				near[key].free()
+				near.erase(key)
+				hits.erase(key)
+				far[key].show()
+		var origin=Vector2i((here/50.).floor())*50
+		for j in range(-3,4):
+			for i in range(-3,4):
+				var key=origin+Vector2i(i,j)*50
+				if not sizes.has(key) or near.has(key):continue
+				var dist=here.distance_to(Vector2(key)+Vector2(25,25))
+				if dist<139:queue.append([dist,key])
+		queue.sort_custom(func(a,b):return a[0]<b[0])
+	var start=Time.get_ticks_usec()
+	while queue.size()>0:
+		populate(queue.pop_front()[1])
+		if not force and Time.get_ticks_usec()-start>1900:break
+	last_stream=Time.get_ticks_usec()-start
