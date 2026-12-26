@@ -110,10 +110,10 @@ func art(i):
 			bar(0,12,14,1,"afa389")
 			bar(12,0,1,15,"b2a58f")
 		10:
-			page.fill(Color("80796b"))
+			page.fill(Color("948b7a"))
 			for y in range(0,8,2):
 				for x in range(0,21,2):
-					bar(x,y,1,1,"91b4ba" if x>=16 else "fff1d5")
+					bar(x,y,1,1,"94b2b4" if x>=16 else "e3d3b4")
 			bar(4,6,9,1,"fff1d5")
 			bar(14,4,2,1,"d09a69")
 		11:
@@ -131,11 +131,11 @@ func art(i):
 			for y in 12:
 				bar(10-y,y,2,1,"203e47")
 				bar(14-y,y,1,1,"213942")
-			for x in 9:bar(1+x,2+abs(x-4),1,1,"86e2c3")
-			for x in 7:bar(7+x,3+abs(x-3),1,1,"e8b975")
+			for x in 9:bar(1+x,2+abs(x-4),1,1,"79ceaf")
+			for x in 7:bar(7+x,3+abs(x-3),1,1,"d8a963")
 			bar(1,8,15,1,"579b9c")
-			bar(2,10,6,1,"aed8bb")
-			bar(10,10,2,1,"f6edba")
+			bar(2,10,6,1,"96cab1")
+			bar(10,10,2,1,"e6dba8")
 		14,15,16,17,18:
 			page.fill(Color("f4f1e3"))
 			if i==14:

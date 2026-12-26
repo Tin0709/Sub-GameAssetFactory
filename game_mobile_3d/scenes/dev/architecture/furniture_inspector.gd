@@ -111,9 +111,11 @@ func setup(owner_ui):
 	category=state.get("category","")
 	view.select(r)
 	s.lighting()
-	view.point=r.b.to_global(Vector3(0,3.2*(level-1),0))
-	view.extent={"alder":26.,"finch":14.}.get(place_id,15.)
-	if initial.lens in [2,3] and r.place==prior.destination:
+	view.point=r.b.to_global(Vector3(0,3.2*(r.floor-1),0))
+	view.extent={"alder":26.,"finch":14.}.get(r.place,15.)
+	if not state.is_empty():
+		view.reset()
+	elif initial.lens in [2,3] and r.place==prior.destination:
 		view.point=initial.target
 		view.extent=8.
 	view.context_camera()
@@ -125,9 +127,14 @@ func setup(owner_ui):
 	if not choices.is_empty():catalog.visit(r)
 	refresh()
 
+func _notification(what):
+	if what==NOTIFICATION_WM_CLOSE_REQUEST and r and not is_queued_for_deletion():
+		remember()
+		catalog.save()
+
 func leave():
-	remember()
 	if busy:return
+	remember()
 	comparison.restore()
 	if lab.lighting.minutes!=saved_minutes:
 		lab.lighting.set_minutes(saved_minutes)

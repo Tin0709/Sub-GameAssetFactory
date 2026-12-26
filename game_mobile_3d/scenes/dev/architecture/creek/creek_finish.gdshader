@@ -137,6 +137,7 @@ void fragment(){
 		vec2 px=UV*dim;
 		vec2 footprint=max(fwidth(px),vec2(.045));
 		float level=clamp(log2(max(1.,max(length(dFdx(px)),length(dFdy(px))))),coarse?1.:0.,2.);
+		if(tile==10 || tile==13)footprint=max(footprint,vec2(.23));
 		if(tile>=25 && tile<=27)px.x=fract(UV.x)*dim.x;
 		// Pixel centres stay sharp. Blend only across the projected edge of a texel.
 		vec2 pixel=floor(px+.5)+clamp((fract(px+.5)-.5)/min(footprint,vec2(1.)),-.5,.5);
