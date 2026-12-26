@@ -38,3 +38,7 @@ Xem [nhật ký và kiểm chứng](CP045.md). Kế tiếp trong cùng Goal là 
 - Dùng mô-đun prints cho hình phẳng. Mặt tranh và màn hình dùng một quad. Họa tiết trên chăn, thảm, sách, bao bì lấy theo tọa độ trên cùng mesh. Giữ hình khối B và C, điểm tiếp xúc và cạnh hắt sáng theo vật liệu.
 - Chụp cùng camera khi bật và tắt đèn, đo cả mặt nhận sáng. Đăng ký emitter theo tầng và nhóm, giới hạn nguồn gần bằng practicals. Tách trường sáng nền khỏi mặt ngoài. Giữ bóng vật cản khi cắt mái.
 - Trước khi đề nghị duyệt, thêm tuyến qua từng cửa vào creek_travel.gd. Đi xuyên cửa, quay, dùng thiết bị rồi về, cả hai trạng thái. Kiểm tra thêm bằng creek_precision.py và creek_light_check.py. Giữ ảnh, bảng số và video ở local.
+
+### 04.8A · Thử nghiệm nội thất
+
+Sau [Inspector CP04.7](CP047.md), đọc [quy tắc dựng, atlas và kiểm tra CP04.8A](CP048A.md). Mới thử bốn nhóm trong bố cục D. Chờ duyệt hình trước khi mở rộng các mẫu khác.
