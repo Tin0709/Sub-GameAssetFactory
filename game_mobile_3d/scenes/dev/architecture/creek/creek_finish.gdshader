@@ -149,7 +149,8 @@ void fragment(){
 		if(lettering && label>=142)origin.y+=320.;
 		else if(lettering && label>=108)origin.y+=240.;
 		else if(lettering && label>=96)origin.y+=88.;
-		if(!lettering && tile>=132)origin.y+=488.;
+		if(!lettering && tile>=144)origin.y+=576.;
+		else if(!lettering && tile>=132)origin.y+=488.;
 		else if(!lettering && tile>=84)origin.y+=360.;
 		else if(!lettering && tile>=60)origin.y+=320.;
 		vec2 px=UV*dim;

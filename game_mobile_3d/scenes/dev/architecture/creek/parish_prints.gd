@@ -1,16 +1,16 @@
 extends "res://scenes/dev/architecture/creek/retail_prints.gd"
-# Tiles 132–143. Leaded diamond panes, hand lettered stone, music and relief work.
+# Tiles 132–155. Leaded diamond panes, hand lettered stone, music and relief work.
 const MOSS="798060"
 func paint(loom,page):
-	for i in 12:
+	for i in 24:
 		p=Image.create_empty(32,24,false,Image.FORMAT_RGBA8)
 		loom.page=p
 		loom.size=Vector2i(32,24)
-		paint_one(loom,i)
-		for y in 40:
-			for x in 40:page.set_pixel(i*40+x,928+y,p.get_pixel(clampi(x-4,0,31),clampi(y-4,0,23)))
+		paint_one(loom,i if i<12 else 2+i%4,maxi(0,(i-8)/4))
+		for y in (40 if i<12 else 32):
+			for x in 40:page.set_pixel((i%12)*40+x,(928 if i<12 else 1056)+y,p.get_pixel(clampi(x-4,0,31),clampi(y-4,0,23)))
 
-func paint_one(l,i):
+func paint_one(l,i,rel):
 	if i<2:
 		p.fill(Color("302d41"))
 		for x in range(1,31):
@@ -31,7 +31,7 @@ func paint_one(l,i):
 		for j in 31:r(j*11%30,(j*9+i*j*j)%23,2,1,"918b80" if j%2 else "b4afa1")
 		for y in [1,22]:r(1,y,30,1,"d7cbb2")
 		l.letters(["HALL","REED","BELL","HALE"][i-2],4,4,"403b38")
-		l.letters(["1924","1911","1938","1956"][i-2],4,13,"585149")
+		l.letters(str([1924,1911,1938,1956][i-2]+[0,11,23,37][rel]),4,13,"585149")
 		for j in 8:r((j*j+i)%28,21+(j%2),4,2,MOSS)
 	elif i==6:
 		p.fill(Color("362322"))

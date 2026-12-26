@@ -15,11 +15,16 @@ if(p.y<2.45 && abs(p.x)<5.18 && p.z<5.8 && p.z> -8.22 && glass_gain>0.){
 	vec2 loc=vec2(4.+40.*mod(bay,2.),932.)+clamp(coord+.5,vec2(.025),vec2(.975))*vec2(32.,24.);
 	vec3 stain=textureLod(stitch,loc/vec2(512.,1088.),1.62).rgb;
 	float shafts=fade.x*fade.y*wing*smoothstep(.07,.37,sx)*smoothstep(.01,.27,parish_sun.y);
-	EMISSION+=glass_gain*(1.-night)*shafts*ao*max(0.,dot(n,parish_sun))*(vec3(.12,.068,.032)+stain*1.28)*(.51+col);
+	EMISSION+=glass_gain*(1.-night)*shafts*ao*max(0.,dot(n,parish_sun))*(vec3(.12,.068,.032)+stain*1.46)*(.51+col);
 }
 if(live && p.y<.25 && p.z>8.9 && p.z<12.){
 	EMISSION+=night*col*vec3(1.,.53,.21)*max(0.,1.-length((p.xz-vec2(0.,9.57))*vec2(.43,.48)));
 }
-if(!power && id==13. && spec.z>.5 && p.x< -5.4 && p.z< -3.){
+if(power && (circuit==0 || circuit==3) && p.z>5.76 && abs(p.x)<2.41){
+	// Backscatter at the bell and on the face above the porch.
+	float spill=max(0.,1.-abs(p.y-10.5)*.45)*.33+max(0.,1.-abs(p.y-4.4)*.29)*.18;
+	EMISSION+=col*vec3(1.,.63,.29)*night*spill;
+}
+if(!power && id==15. && circuit!=4 && spec.z>.5 && p.x< -5.4 && p.z< -3.){
 	EMISSION+=col*.68;
 }

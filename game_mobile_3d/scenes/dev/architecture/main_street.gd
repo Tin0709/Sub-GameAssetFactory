@@ -81,7 +81,7 @@ func focus_level(level:int)->void:
 	target=home().position+Vector3.UP*level*3.2
 	pitch=1.363
 	orbit=0. if residential==4 else PI
-	zoom=.734 if residential==4 else .803 if residential==3 else .572
+	zoom=.959 if residential==8 else .734 if residential==4 else .803 if residential==3 else .572
 	frame_view()
 
 var at_finch:=false
