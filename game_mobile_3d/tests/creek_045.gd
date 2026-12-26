@@ -24,7 +24,7 @@ func ref_cam(key:String,a:Vector3,b:Vector3,fov:=60.):
 func views():
 	m=s.plan.station
 	lab.lighting.set_phase(1)
-	await ref_cam("01",Vector3(-10.91,1.72,25.64),Vector3(-7.77,5.144,21.38),31.)
+	await ref_cam("01",Vector3(-10.66,2.53,23.43),Vector3(-8.49,5.144,21.38),34.)
 	await ref_cam("02",Vector3(-11.02,3.32,23.357),Vector3(-9.44,5.061,21.395),22.)
 	lab.lighting.set_phase(3)
 	wide(-2.,83.,12.7,Vector3(0,4.5,.85))
@@ -44,16 +44,16 @@ func views():
 	await wait_frames(34)
 	m=s.plan.homes[2]
 	lab.lighting.set_phase(1)
-	await ref_cam("07",Vector3(-2.379,4.64,-3.026),Vector3(-4.36,3.838,-1.585),37.)
+	await ref_cam("07",Vector3(-2.493,4.824,-3.566),Vector3(-4.34,3.805,-1.585),40.)
 	await ref_cam("08",Vector3(3.97,5.223,2.62),Vector3(3.867,5.17,.164),41.)
 	lab.lighting.set_phase(3)
-	await ref_cam("09",Vector3(-2.294,4.841,3.928),Vector3(-3.835,4.957,.241),53.)
+	await ref_cam("09",Vector3(-2.294,4.772,3.728),Vector3(-3.735,5.151,.241),66.)
 	m=s.plan.homes[1]
-	await ref_cam("10",Vector3(-11.86,2.317,.366),Vector3(-5.14,2.525,.68),49.)
+	await ref_cam("10",Vector3(-8.789,2.621,.7),Vector3(-5.14,2.895,.68),52.)
 	await ref_cam("11",Vector3(-1.747,1.57,-.024),Vector3(1.49,1.465,.466),54.)
 	m=s.plan.homes[0]
 	await ref_cam("12",Vector3(2.639,1.52,.482),Vector3(.91,1.258,-1.988),53.)
-	await ref_cam("13",Vector3(4.064,1.49,-2.441),Vector3(6.91,1.13,-2.361),56.)
+	await ref_cam("13",Vector3(4.857,1.56,-2.003),Vector3(6.91,1.13,-1.664),56.)
 	board("sheet")
 
 func ablate(tag):
