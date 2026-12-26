@@ -246,16 +246,53 @@ func brook_reserve()->void:
 			box(x+4*s,.48,62,.4,1,23,PAVING)
 			wall(x+4*s,.5,62,.4,1,23)
 
-func fork(upgrade:=false)->void:
-	# Mill road bends up the valley. The old alignment follows the creek.
-	road(-114,24,-41,24)
-	road(-41,24,-25,24,8.5,"main",false)
-	road(-25,24,116,24)
+func north_streets()->void:
 	road(-38,24,98,-58,7.5,"side")
 	road(-46,-92,-46,24,6.5,"side")
 	road(-46,-49,38,-49,5,"lane")
 	road(38,-49,39,-22,5,"lane")
 	road(60,-35,60,24,6,"side")
+
+func market_delivery()->void:
+	road(-46,-27.45,-10.2,-49.,5.5,"lane")
+	lot(-39,-6,8,24)
+	parking(-40,-6,7,90.)
+	road(-38,-6,-25.3,-6,4.7,"lane")
+	road(-40,1,-22,11,5,"lane")
+
+func market_grove()->void:
+	tree(-32,6,9)
+	tree(14,-17,7)
+	tree(-30,-1,6)
+	tree(5,-39,6)
+	tree(8,-38,5)
+	tree(-29,-46,6)
+
+func south_grove()->void:
+	tree(31,13,8)
+	tree(26,15,7)
+	tree(-5,14,9)
+	tree(5,11,8)
+	tree(22,4,10)
+
+func mill_pole_x()->float:
+	return -27.
+
+func market_line()->void:
+	poles([Vector2(-40,20),Vector2(-14,5),Vector2(11,-10),Vector2(29,-21),Vector2(57,-38),Vector2(81,-52)])
+
+func market_site()->void:
+	place(-16,-24,31)
+
+func ridge_house(i:int)->void:
+	house([13,27,53][i],[-29,-38,-53][i],31,i+2)
+
+func fork(upgrade:=false)->void:
+	# Mill road bends up the valley. The old alignment follows the creek.
+	road(-114,24,-41,24)
+	road(-41,24,-25,24,8.5,"main",false)
+	road(-25,24,116,24)
+	north_streets()
 	road(-75,24,-75,84,6,"side")
 	road(37,24,37,104,7.,"side")
 	road(-75,84,103,84,6,"side")
@@ -265,7 +302,7 @@ func fork(upgrade:=false)->void:
 	crossing_paint(31,24)
 	brook_reserve()
 	if upgrade:
-		place(-16,-24,31)
+		market_site()
 		reserve(0,4,43,45)
 		shade(0,0,34,20,2.,1.)
 		market=Market.new()
@@ -274,11 +311,7 @@ func fork(upgrade:=false)->void:
 		market.build()
 		frame=Transform3D.IDENTITY
 		buildings+=1
-		road(-46,-27.45,-10.2,-49.,5.5,"lane")
-		lot(-39,-6,8,24)
-		parking(-40,-6,7,90.)
-		road(-38,-6,-25.3,-6,4.7,"lane")
-		road(-40,1,-22,11,5,"lane")
+		market_delivery()
 	else:
 		lot(-13,-18,44,43,31.)
 		mass(-14,-20,34,20,5.6,31,"market","ddc391",RUST)
@@ -321,7 +354,7 @@ func fork(upgrade:=false)->void:
 			frame=Transform3D.IDENTITY
 		elif upgrade and not "--cp03" in OS.get_cmdline_user_args():add_home(i)
 		else:house(53+17*i,41,180,i+1)
-		if i>0 or not upgrade:house([13,27,53][i],[-29,-38,-53][i],31,i+2)
+		if i>0 or not upgrade:ridge_house(i)
 	if upgrade and homes.size()==3 and not "--cp048b" in OS.get_cmdline_user_args():
 		place(81.,-23.4,180.)
 		var prior_state:=rng.state
@@ -378,23 +411,14 @@ func fork(upgrade:=false)->void:
 	for p in [Vector2(-61,53),Vector2(-44,54),Vector2(-12,53),Vector2(-3,49),Vector2(21,52),Vector2(26,53),Vector2(-53,71),Vector2(-21,70),Vector2(16,74),Vector2(60,69),Vector2(64,70)]:
 		tree(p.x,p.y,rng.randf_range(5,10))
 	if upgrade:
-		tree(-32,6,9)
-		tree(14,-17,7)
-		tree(-30,-1,6)
-		tree(5,-39,6)
-		tree(8,-38,5)
-		tree(-29,-46,6)
+		market_grove()
 	else:
 		tree(-29,-3,8)
 		tree(4,-11,7)
-	tree(31,13,8)
-	tree(26,15,7)
-	tree(-5,14,9)
-	tree(5,11,8)
-	tree(22,4,10)
-	var mill_line=[Vector2(-58,29.25),Vector2(-27,29.25),Vector2(4,29.25),Vector2(31,29.25),Vector2(63,29.25),Vector2(92,29.25)]
+	south_grove()
+	var mill_line=[Vector2(-58,29.25),Vector2(mill_pole_x(),29.25),Vector2(4,29.25),Vector2(31,29.25),Vector2(63,29.25),Vector2(92,29.25)]
 	if not review_pad:mill_line.push_front(Vector2(-87,29.25))
 	poles(mill_line)
 	if upgrade:
-		poles([Vector2(-40,20),Vector2(-14,5),Vector2(11,-10),Vector2(29,-21),Vector2(57,-38),Vector2(81,-52)])
+		market_line()
 	else:poles([Vector2(-41,19),Vector2(-17,5),Vector2(6,-9),Vector2(29,-23),Vector2(57,-40),Vector2(81,-54)])

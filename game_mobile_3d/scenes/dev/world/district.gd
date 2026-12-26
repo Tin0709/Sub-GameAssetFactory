@@ -19,6 +19,68 @@ func mass(x,z,w,d,h,angle,kind:String,paint,accent,style:=0)->void:
 	map_roofs.append([Vector2(x,z),Vector2(w,d),-deg_to_rad(angle)])
 	super.mass(x,z,w,d,h,angle,kind,paint,accent,style)
 
+# The CP10 sample keeps its diagonal. World has a two-block loop north of Mill.
+func north_streets()->void:
+	road(-46,-92,-46,24,7.,"side")
+	road(-46,-49,86.1,-49,6.4,"side")
+	road(86.1,-49,86.1,-46,6.8,"lane")
+	road(14,-49,14,24,6.8,"side")
+	road(60,-49,60,24,6.,"side")
+	for x in [-46,14,60]:
+		for z in [-49,24]:
+			# Intersection aprons cover sidewalk ends without erasing Mill markings.
+			patch(x,z,7.2,7.6,ROAD,-.019)
+			var side=1 if z<0 else -1
+			box(x+side*1.48,-.006,z+side*5.8,2.67,.011,.3,"eee4c8")
+		for z in range(-41,16,7):
+			box(x,-.018,z,.102,.012,2.86,"dfb14d")
+
+func market_site()->void:
+	place(-16,-14,0)
+
+func market_delivery()->void:
+	# Separate receiving traffic from the pair of public driveways.
+	road(-46,-29,-34,-29,6.,"lane")
+	road(-27,-49,-27,-31,6.4,"lane")
+	road(-46,2,-36,2,5.6,"lane")
+	road(4,2,14,2,5.6,"lane")
+	road(-37.3,2,-37.3,20,4.45,"lane")
+	road(3.5,10,3.5,20,5.6,"lane")
+	patch(-16,15.2,25,1.92,"ccbfa9",-.046)
+	patch(-22,17.8,2.45,4.04,"ccbfa9",-.044)
+	patch(-22,12.61,2.64,3.29,"817d76",-.04)
+	for i in 5:
+		box(-22,-.007,11.87+i*.5,2.32,.012,.235,"e9e2cc")
+	for x in [-28,-12,-5]:
+		patch(x,12.94,3.27,1.17,"80694b",-.052)
+		for j in 5:box(x-1.2+j*.6,.28,12.94,.595,.59+.14*cos(j),.96,"608345")
+	for x in [-42.,8.]:
+		for z in [-22.,-10.,9.]:tree(x,z,6.6)
+	for x in [-38,4]:tree(x,-39,8.)
+	frame=Transform3D.IDENTITY
+
+func ridge_house(i:int)->void:
+	house(27+20*i,-67 if i==1 else -64,0,i+2)
+
+func south_grove()->void:
+	tree(31,13,8)
+	tree(26,15,7)
+	tree(22,4,10)
+	tree(-11.,-39.,6.)
+	tree(-4.,-39.,7.)
+
+func market_grove()->void:
+	for z in [-37,-23,-9,5]:
+		tree(21.,z,8.)
+		tree(30.,z+2.,6.)
+
+func mill_pole_x()->float:
+	return -29.6
+
+func market_line()->void:
+	poles([Vector2(-40,-44),Vector2(-17,-44),Vector2(8,-44),Vector2(21,-44),Vector2(43,-44),Vector2(55,-44)])
+	poles([Vector2(8,-44),Vector2(8,-28),Vector2(8,-15),Vector2(8,16)])
+
 func brook_reserve()->void:
 	if trial:
 		super.brook_reserve()

@@ -1,5 +1,7 @@
 extends RefCounted
 const SPOTS={
+ "maple":[13.6,1.77,16,14.,2.,-27.],"receiving":[-32.,4.7,-42.,-22.,2.,-26.],
+ "alder":[-7.,5.,22.,-19.,2.,-4.],"county":[-18.,147.,24.,-18.,0.,-15.],
  "town":[-32,73,117,-12,0,12],"shops":[-22,1.67,22,-46,2.9,39],
  "church":[23,1.84,20,14,6,41],"clinic":[-129,5.5,20,-150,2,-14],
  "elm":[-212,4.7,145,-180,2.6,171],"bridge":[635,2.1,21,669,1,24],
@@ -101,7 +103,7 @@ func measure(w,path):
 	 ["town",-43,27,1.,0.,false],["mill",624,25,1.,0.,false],["north",-46,-214,0.,1.,false],
 	 ["wood",214,-124,0.,-1.,false],["farm",144,15,0.,-1.,false],
 	 ["meadow",610,450,.7,.7,false],["elm",-180,149,0.,1.,false],
-	 ["jump",243,25,1.,0.,true],["up",235,56,.56,.78,false],["market",-9,-9,-.515,-.857,false],
+	 ["jump",243,25,1.,0.,true],["up",235,56,.56,.78,false],["market",-22,1,0.,-1.,false],
 	 ["forest",334,-69,-.91,-.36,false],["down",242,65,-.56,-.78,false],["bank",219,-119,0.,-1.,false],["corn",378,12,0.,-1.,false],["border",1093,24,1.,0.,false],["home",55.5,31.,0.,1.,false],["ford",665,390,1.,0.,false]]
 	if w.mode!="World":route=[route[4],route[8],route[10]]
 	if "perf" in w.args:

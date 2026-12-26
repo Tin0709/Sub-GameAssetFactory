@@ -1,0 +1,63 @@
+extends SceneTree
+## Check static clearance in the built scene. Samples swept boxes, not vehicle physics.
+var world
+var probe=PhysicsShapeQueryParameters3D.new()
+var hull=BoxShape3D.new()
+var count=0
+var failed=0
+
+func _initialize():
+	run.call_deferred()
+
+func section(label:String,points:Array,width:float,length:float,height:float):
+	hull.size=Vector3(width,height,length)
+	var first=null
+	var hits=0
+	for i in range(1,points.size()):
+		var a=points[i-1]
+		var b=points[i]
+		var steps=ceili(a.distance_to(b)/.45)
+		for n in steps+1:
+			var p=a.lerp(b,float(n)/steps)
+			probe.transform=Transform3D(Basis(Vector3.UP,-(b-a).angle()-PI*.5),Vector3(p.x,height*.5+.16,p.y))
+			var collisions=world.get_world_3d().direct_space_state.intersect_shape(probe,1)
+			count+=1
+			if collisions.is_empty():continue
+			hits+=1
+			if first==null:
+				var result=collisions[0]
+				var collider=result.collider
+				var shape=collider.shape_owner_get_owner(collider.shape_find_owner(result.shape))
+				first=[p,collider.get_parent().name,shape.global_position]
+	if first!=null:
+		failed+=1
+		print("BLOCKED ",label," ",hits," ",first)
+
+func run():
+	change_scene_to_file("res://scenes/dev/world/World.tscn")
+	await scene_changed
+	world=current_scene
+	world.teleport(-22.,2.)
+	for i in 10:await physics_frame
+	probe.shape=hull
+	probe.collision_mask=1
+	probe.exclude=[world.street.player.get_rid()]
+	for r in world.street.plan.map_roads:
+		var seg=r[1]-r[0]
+		if seg.length()<12:continue
+		var inset=seg.normalized()*2.5
+		for side in [-1,1]:
+			var offset=seg.normalized().orthogonal()*side*r[2]*.25 if r[2]>=6 else Vector2.ZERO
+			section(str(r[0])+" / "+str(r[1])+" "+str(side),[r[0]+inset+offset,r[1]-inset+offset],2.15,5.25,2.)
+	for x in [-92.15,-86.05]:
+		var path=[Vector2(x,11),Vector2(x,16)]
+		for i in range(1,20):
+			path.append(Vector2(x+10,16)+Vector2.from_angle(PI-i*PI/38.)*10)
+		path.append(Vector2(-49,26))
+		section("Engine 1 "+str(x),path,2.55,8.4,3.35)
+	for x in [-37.3,3.5]:
+		section("Customer "+str(x),[Vector2(x,22),Vector2(x,13),Vector2(x,2)],2.,4.7,1.85)
+	section("Freight",[Vector2(-27,-49),Vector2(-27,-31)],2.44,7.4,3.2)
+	section("Motel",[Vector2(86,-49),Vector2(86,-39)],2.,4.7,1.85)
+	print("ROAD CHECK ",count," collisions on ",failed," routes")
+	quit(1 if failed else 0)
