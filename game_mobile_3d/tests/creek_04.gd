@@ -18,6 +18,7 @@ func run():
 			s.update_cover()
 			h.set_process(true)
 			await wait_frames(35)
+			print("LEVEL ",h.low,h.storey.hidden,h.storey.amount,s.covered,h.layers.up.get_child(0).cast_shadow,s.inspect_lower,h.upper.get_shader_parameter("upper_fade"))
 			await capture(m.name+"-ground")
 			s.inspect_lower=false
 		s.command("roof")
