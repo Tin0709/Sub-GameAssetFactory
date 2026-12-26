@@ -64,6 +64,16 @@ func check():
 			assert(street.point==i%street.home().stops.size())
 		street.command("age")
 		assert(street.home().aged==street.plan.market.aged)
+		var b=street.home()
+		for state in [true,false,b.aged]:
+			b.condition(state)
+			for layer_name in ["wear","greenery","story"]:assert(b.layers[layer_name].visible==state)
+			for part in b.storm_shapes:assert(part.disabled!=state)
+		if not b.storm_shapes.is_empty():
+			var visible=b.layers.story.visible
+			b.layers.story.visible=not visible
+			for part in b.storm_shapes:assert(part.disabled==visible)
+			b.layers.story.visible=visible
 		route.orient("orbit")
 		tested+=1
 	bench.navigate("house0")

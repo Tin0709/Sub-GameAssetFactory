@@ -300,6 +300,19 @@ func run(w,path):
 						w.set_hour(h)
 						await snap(w,path,b.address+"-%d-%04d"%[i,h])
 			return
+		if "aftermath" in w.args:
+			w.set_hour(1005)
+			for row in w.street.plan.yards:
+				var b=row[2]
+				if not b.address in preload("homestead.gd").LOTS:continue
+				if "all" not in w.args and b.address not in ["Mill-0","Elm-1","Elm-2","Elm-3","Ridge-6","Oak-1","Ridge-7","Park-2","Six-4","Elm-5"]:continue
+				var eye=b.to_global(Vector3(-2.18,2.14,b.depth+9.6))
+				var aim=b.to_global(Vector3(-.81,1.31,b.depth))
+				pose(w,[eye.x,eye.y,eye.z,aim.x,aim.y,aim.z])
+				for season in ["clean","after"]:
+					if w.street.plan.market.aged!=(season=="after"):w.cycle_state()
+					await snap(w,path,b.address+"-"+season)
+			return
 		if "lawns" in w.args:
 			for key in ["elm","driver","mill_edge","laurel_walk","ridge_walk","traverse","elm_gate"]:
 				var marks={"mill_edge":[-255,2.,17.,-236,1.1,12.],"laurel_walk":[-287,1.71,89.,-256,1.02,106.],"ridge_walk":[-55,2.5,-350,-75,1.,-370],"traverse":[-200,44,122,-202,0,171],"elm_gate":[-182,1.65,149,-167,.48,166]}

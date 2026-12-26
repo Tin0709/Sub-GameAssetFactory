@@ -105,6 +105,9 @@ func build_lot(id:String,defer_fit:=false):
 	build_entry()
 	build_wing()
 	age_lot()
+	# Workbench can switch each layer independently, even on empty lots.
+	for key in ["story","greenery","wear"]:
+		if not batches.has(key):batches[key]={}
 	if address in LOTS:
 		preload("backyard.gd").dress(self)
 	batch_glass(layers.glass)
@@ -114,6 +117,8 @@ func build_lot(id:String,defer_fit:=false):
 		for child in group.get_children():
 			if child is MultiMeshInstance3D and child.multimesh.mesh==chamfer:
 				bevel_batches.append(child.multimesh)
+	if not storm_shapes.is_empty():
+		layers.story.visibility_changed.connect(sync_story)
 	condition(false)
 	field=SunMap.bake(illumination.bind(0),SunMap.RECT,2 if defer_fit else SunMap.PPM)
 	use_light(mat,field)
@@ -253,7 +258,23 @@ func flex_door():
 func flat_front(center,half,openings):
 	super.facade(center,depth,0.,half,openings)
 
+var window_spans={}
+var storm_shapes:Array[CollisionShape3D]=[]
+
+func sync_story()->void:
+	for part in storm_shapes:part.disabled=not layers.story.visible
+
 func facade(x,z,yaw:float,half:float,holes:Array)->void:
+	if yaw==0. and floor_y==0. and address in LOTS:
+		for aperture in holes:
+			if aperture.size()!=3:continue
+			var side=int(signf(aperture[0]))
+			var bay=Frontage.BAY.get(address,[])
+			var projected=not bay.is_empty() and bay[0]==side
+			window_spans[side]=[aperture[0],bay[2] if projected else aperture[1]+.335,
+				depth+(bay[1]+.03 if projected else .245),
+				depth+(bay[1]-.064 if projected else 0.),
+				0. if projected or aperture[1]>2.2 else aperture[1]*.25]
 	if yaw==0. and address in Frontage.BAY:
 		Frontage.front(self,holes)
 		layer="walls"
@@ -427,22 +448,7 @@ func build_wing():
 		hit(extension-.14,.44,0,.13,.88,run)
 
 func age_lot():
-	at(0,0,0)
-	layer="wear"
-	var board_offset=0.
-	if address in Frontage.BAY and Frontage.BAY[address][0]<0:board_offset=Frontage.BAY[address][1]-.245
-	for k in 2:
-		frame=Transform3D(Basis(Vector3.BACK,.116 if k==0 else -.147),Vector3((width+1.96)*-.5,1.42+.46*k,depth+.424+board_offset))
-		box(0,0,0,3.11,.225,.122,CEDAR,WOOD,.013)
-	at(0,0,0)
-	layer="greenery"
-	for k in 12:
-		box(width+.21+.132*sin(k*1.31),.111+k*.127,depth-.432,.241,.229,.304,[MOSS,"4a5c31","777438"][k%3],CLOTH,.03)
-	layer="story"
-	at(entrance-1.84,0,depth+spec[6][2]+.66)
-	box(0,.231,0,.701,.461,.53,"976737",WOOD,.02)
-	for k in 3:box(0,.098+k*.13,.269,.683,.078,.034,HONEY,WOOD)
-	for k in 2:box(.142-k*.33,.569,0,.177,.216,.179,WINE if k else DENIM,METAL,.027)
+	preload("home_story.gd").build(self)
 
 func fit():
 	fitted=true
