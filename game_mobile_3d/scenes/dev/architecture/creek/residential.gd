@@ -194,9 +194,11 @@ func zone(x,z,w,d,title,l:=0)->void:
 	var prev:=layer
 	layer="roof" if style<2 or l==1 else "up"
 	at(x,l*H,z)
+	tag_item("ceiling","Đèn trần","light",str(title,l,"a" if z>0 else "b"),"base","residential.gd::zone")
 	box(0,2.942,0,.528,.09,.525,CORD,WOOD,.012)
 	emitter(0,2.369,0,4.89,1.38,1)
 	box(0,2.856,0,.414,.133,.415,BULB,CHINA,.034,1.45)
+	end_item()
 	layer=prev
 
 func cladding(x:float,lo:float,hi:float,w:float)->void:
@@ -474,8 +476,10 @@ func furnish()->void:
 	if style==2:
 		stargazing()
 		return
+	furnishing_slot="hall"
 	at(-1.8415,1.748,2.939,90)
 	landscape()
+	furnishing_slot="lounge"
 	at(-3.697,1.816,-.1185,180)
 	landscape()
 	at(.44,0,3.96)
@@ -488,13 +492,17 @@ func furnish()->void:
 	at(3.055,0,2.602,90)
 	table(1.313,.666,.455)
 	mug(-.251,.456,0,LINEN)
+	tag_item("journal","Sổ tay","decor",furnishing_slot,"base","residential.gd::furnish")
 	box(.273,.475,.046,.353,.046,.239,DENIM,CLOTH,.009)
+	end_item()
 	at(5.07,0,2.69,-90)
 	crt()
+	furnishing_slot="kitchen"
 	at(3.829,0,-4.276)
 	kitchen(MOSS)
 	at(3.518,0,-1.264)
 	dining()
+	furnishing_slot="master"
 	at(-4.034,0,-3.43)
 	bed(DENIM)
 	at(-2.623,0,-4.187)
@@ -502,6 +510,7 @@ func furnish()->void:
 	lamp(.691)
 	at(-4.698,0,-.562,180)
 	wardrobe()
+	furnishing_slot="child"
 	at(-4.631,0,3.27,180)
 	bed("b75d44",1.201)
 	at(-3.146,0,4.052,180)
@@ -516,6 +525,7 @@ func furnish()->void:
 	washroom(true)
 	at(-1.423,0,-3.058,90)
 	tub()
+	furnishing_slot="garage"
 	at(9.047,0,-.584,-90)
 	laundry()
 	at(8.49,0,-1.879)
@@ -525,6 +535,8 @@ func mementos()->void:
 	if style!=0:return
 	layer="decor"
 	at(8.302,0,-1.993)
+	furnishing_slot="workbench"
+	tag_item("tools","Bảng dụng cụ","utility",furnishing_slot,"base","residential.gd::mementos")
 	box(0,1.725,-.25,2.278,1.246,.109,WALNUT,WOOD,.012)
 	for i in 5:
 		var x:=.16+i*.2
@@ -534,31 +546,40 @@ func mementos()->void:
 			for k in [-1,1]:box(x+.051*k,2.06-i*.021,-.135,.045,.099,.069,SILVER,METAL,.009)
 		else:box(x,2.045-i*.021,-.135,.029,.143,.036,SILVER,METAL,.006)
 		box(x,1.606+i*.021,-.135,.082,.214,.081,RED,METAL,.011)
+	end_item()
+	tag_item("toolbox","Hộp dụng cụ","utility",furnishing_slot,"base","residential.gd::mementos")
 	box(.574,1.087,.294,.682,.313,.391,WINE,METAL,.021)
 	box(.574,1.226,.294,.709,.073,.413,RED,METAL,.01)
 	for k in [-1,1]:box(.574+k*.136,1.302,.294,.048,.113,.056,IRON,METAL,.009)
 	box(.574,1.37,.294,.32,.061,.067,IRON,METAL,.01)
+	end_item()
 	# Half-repaired red radio, screws and open back on the workbench.
 	at(8.287,.928,-1.654)
+	tag_item("radio","Radio","utility",furnishing_slot,"base","residential.gd::mementos")
 	box(0,.128,0,.396,.251,.189,IRON,METAL,.014)
 	box(0,.139,.096,.341,.177,.019,INK)
 	for i in 4:box(-.122+i*.078,.12,.111,.043,.128,.029,"b79b5f",METAL,.007)
 	box(-.329,.012,0,.193,.018,.295,RED,METAL,.006)
+	end_item()
 	# Brass fish on a walnut plinth. Paired rods belong to two generations.
 	at(7.912,.93,-1.82)
+	tag_item("trophy","Cúp cá","decor",furnishing_slot,"base","residential.gd::mementos")
 	box(0,.053,0,.509,.103,.269,CORD,WOOD,.014)
 	box(0,.21,0,.081,.26,.079,SUN,METAL,.015)
 	box(0,.356,0,.393,.201,.104,SUN,METAL,.033)
 	box(-.182,.369,0,.164,.121,.087,SUN,METAL,.026)
 	for k in [-1,1]:box(.216,.351+.063*k,0,.099,.108,.106,SUN,METAL,.013)
 	box(-.165,.391,.059,.044,.041,.02,INK)
+	end_item()
 	for i in 2:
 		at(9.185+i*.164,0,-1.35)
+		tag_item("rod","Cần câu","utility",i,i,"residential.gd::mementos")
 		box(0,1.+i*.168,0,.038,2.+i*.336,.036,IRON,METAL)
 		box(0,.36,0,.068,.629,.074,HONEY,WOOD,.016)
 		box(0,.594,.085,.114,.122,.105,RED,METAL,.021)
 		box(0,.36,-.199,.096,.097,.407,CEDAR,WOOD,.009)
 		for j in 4:box(0,.851+.301*j,.033,.055,.051,.063,SILVER,METAL,.012)
+		end_item()
 
 
 
@@ -586,6 +607,7 @@ func porch_home()->void:
 		hit(k*3.28,.516,6.722,4.17,1.,.16)
 		for j in 15:box(k*(1.561+.249*j),.471,6.722,.077,.847,.083,trim,WOOD,.01,0.,true)
 		for j in [.175,.938]:box(k*3.287,j,6.722,4.103,.101,.146,accent,WOOD,.012)
+		furnishing_slot=str("entry",k)
 		planter(k*1.521,0.,7.375)
 	box(0,2.573,6.722,11.139,.203,.279,accent,WOOD,.017)
 	# Split porch with a bench, hand rail and two pots.
@@ -597,6 +619,7 @@ func porch_home()->void:
 		box(0,.649+i*.177,-.301,2.263,.15,.083,HONEY,WOOD,.009)
 	for k in [-1,1]:box(.963*k,.74,-.341,.106,.632,.098,CORD,WOOD,.009)
 	at(3.971,0,5.452)
+	furnishing_slot="porch"
 	planter(0,0,0)
 	# Separate wash house, approached from the backyard.
 	at(-3.34,0,-7.193)
@@ -618,6 +641,7 @@ func porch_home()->void:
 	shots=[["Hiên",-6.36,1.686,11.78,-.67,1.51,5.49],["Lò sưởi",-2.847,1.631,-.048,-3.258,1.068,2.567],["Bếp",-1.673,1.617,.116,-3.127,1.241,-4.188],["Phòng ngủ",1.94,1.449,-.235,3.862,.939,-3.792],["Phòng may",1.91,1.723,1.224,3.98,1.,3.717],["Phòng tắm",.287,1.515,-1.711,.18,.953,-3.874],["Chăn ghép",4.371,1.751,1.688,3.16,.752,2.965],["Ghế hiên",-1.222,1.46,6.079,-3.707,.966,5.386]]
 
 func quilting()->void:
+	furnishing_slot="lounge"
 	at(-4.501,0,1.867,90)
 	hearth()
 	at(-1.592,0,2.131,-90)
@@ -626,6 +650,7 @@ func quilting()->void:
 	quilt(0,0,2.32,2.828,"487879",BIRCH)
 	table(.745,.78,.503)
 	mug(0,.51,0,LINEN)
+	furnishing_slot="kitchen"
 	at(-2.64,0,-3.879)
 	kitchen("829580")
 	at(-3.464,0,-1.377,90)
@@ -633,7 +658,9 @@ func quilting()->void:
 	at(.031,0,-3.233)
 	washroom(true)
 	# Wet-room rail, hand spray and inset grate.
+	furnishing_slot="bath"
 	at(1.367,0,-2.407,-90)
+	tag_item("shower","Vòi sen","bath",furnishing_slot,"base","residential.gd::quilting")
 	box(0,1.437,0,.046,1.199,.05,SILVER,METAL,.008)
 	for y in [.903,1.971]:box(0,y,-.043,.085,.079,.093,IRON,METAL,.011)
 	box(0,1.977,.121,.064,.065,.228,SILVER,METAL,.01)
@@ -642,6 +669,8 @@ func quilting()->void:
 	box(.071,1.,.072,.215,.079,.123,SILVER,METAL,.012)
 	box(0,.015,.43,.169,.016,.193,IRON,METAL)
 	for i in 4:box(0,.026,.372+i*.04,.142,.01,.017,SILVER,METAL)
+	end_item()
+	furnishing_slot="master"
 	at(3.16,0,-2.923)
 	bed("538581")
 	at(4.566,0,-3.781)
@@ -649,11 +678,14 @@ func quilting()->void:
 	lamp(.691)
 	at(4.057,0,-.119,180)
 	wardrobe()
+	furnishing_slot="shed"
 	at(-3.879,0,-7.628)
 	laundry()
 	# A quilt from the same three fabrics as the bed, armchair and apron.
+	furnishing_slot="sewing"
 	at(3.341,0,3.433,180)
 	table(2.41,1.028,.793)
+	tag_item("sewing","Máy may","utility",furnishing_slot,"base","residential.gd::quilting")
 	box(.509,.806,.008,1.008,.022,.696,LINEN,PATCHWORK,.004)
 	box(-.566,.833,0,.893,.113,.481,INK,METAL,.02)
 	box(-.877,1.093,0,.206,.51,.354,TEA_COLOR,METAL,.034)
@@ -662,11 +694,14 @@ func quilting()->void:
 	box(-.26,.965,0,.025,.163,.04,SILVER,METAL)
 	box(-.983,1.191,0,.081,.368,.357,CORD,METAL,.021)
 	box(-.776,1.468,0,.096,.203,.1,WINE,CLOTH,.011)
+	end_item()
 	chair(-.441,1.026)
 	at(3.447,0,.936)
 	chest(1.9)
+	tag_item("fabric","Vải và chỉ","decor",furnishing_slot,"base","residential.gd::quilting")
 	for j in 4:box(.273,.976+j*.087,0,.781,.088,.454,[WINE,BIRCH,MOSS,LINEN][j],CLOTH,.028)
 	for j in 5:box(-.68+.111*j,1.014,0,.093,.171,.107,[WINE,MOSS,BIRCH,LINEN,DENIM][j],CLOTH,.012)
+	end_item()
 	at(3.471,1.96,.4765)
 	landscape()
 const TEA_COLOR:="2a615e"
@@ -739,6 +774,7 @@ func stairs()->void:
 		box(.782*k,-.147,0,.146,.213,span,CEDAR,WOOD,.013)
 
 func stargazing()->void:
+	furnishing_slot="lounge"
 	at(-3.491,0,1.022)
 	sofa("507578")
 	at(-3.59,0,2.67)
@@ -755,6 +791,7 @@ func stargazing()->void:
 	tub()
 	at(-2.089,0,-.715,180)
 	laundry()
+	furnishing_slot="kitchen"
 	at(3.819,0,-4.956)
 	kitchen("778ca0")
 	at(4.782,0,-1.42,-90)
@@ -762,9 +799,11 @@ func stargazing()->void:
 	books(-.5,.94,.04,5)
 	at(3.748,0,2.736)
 	dining()
+	furnishing_slot="dining"
 	at(4.816,0,4.917)
 	planter(0,0,0)
 	layer="decor_up"
+	furnishing_slot="master"
 	at(-3.352,H,1.52)
 	bed("b78553")
 	at(-4.792,H,.792)
@@ -774,6 +813,7 @@ func stargazing()->void:
 	wardrobe()
 	at(-3.524,H+1.71,.1185)
 	landscape()
+	furnishing_slot="child"
 	at(-4.39,H,-1.574,180)
 	bed(DENIM,1.22)
 	at(-2.613,H,-.704,180)
@@ -782,7 +822,10 @@ func stargazing()->void:
 	lamp(.691)
 	at(-3.616,H,-3.826)
 	quilt(0,0,1.814,1.251,MOSS,LINEN)
+	tag_item("toys","Đồ chơi","decor",furnishing_slot,"base","residential.gd::stargazing")
 	for i in 5:box(-.521+i*.163,.117,.231*sin(i*2.),.161,.168,.159,[WINE,MOSS,BIRCH,LINEN,DENIM][i],WOOD,.017)
+	end_item()
+	furnishing_slot="study"
 	at(3.929,H,-.641,180)
 	table(2.648,.811,.79)
 	computer(.538,.792,0)
@@ -790,6 +833,7 @@ func stargazing()->void:
 	chair(.391,.869)
 	at(4.669,H,-3.599,-90)
 	sofa(WINE,1)
+	furnishing_slot="observatory"
 	at(4.723,H,1.063,-90)
 	chest()
 	books(-.434,.941,0,5)
@@ -797,6 +841,7 @@ func stargazing()->void:
 	quilt(0,0,2.447,2.327,DENIM,BIRCH)
 	at(4.059,H,4.002)
 	# A brass telescope aimed out of the front bedroom over the gas station.
+	tag_item("telescope","Kính thiên văn","decor",furnishing_slot,"base","residential.gd::stargazing")
 	hit(0,.707,0,.888,1.562,.912)
 	var tripod:=frame
 	for k in 3:
@@ -810,9 +855,12 @@ func stargazing()->void:
 	for k in [-1,1]:box(0,0,k*.467,.283,.277,.091,IRON,METAL,.024)
 	box(0,0,.523,.204,.204,.043,SKY,GLAZE,.012)
 	box(0,0,-.62,.11,.11,.24,INK,METAL,.019)
+	end_item()
 	at(3.863,H+1.994,.138)
+	tag_item("stars","Bản đồ sao","decor",furnishing_slot,"base","residential.gd::stargazing")
 	box(0,0,0,2.27,1.479,.114,CEDAR,WOOD,.02)
 	box(0,0,.059,2.105,1.324,.002,"ffffff",SKY_MAP)
+	end_item()
 
 func planting(f,stage:int)->void:
 	for i in 22:
@@ -862,10 +910,13 @@ func yards()->void:
 			for k in [-1,1]:box(x+k*.235,1.916,0,.057,.171,.104,HONEY,WOOD,.009)
 	if style==0:
 		at(-3.623,0,-6.651)
+		furnishing_slot="picnic"
 		table(2.552,.892,.779)
 		for k in [-1,1]:
+			tag_item("bench","Ghế băng","living",k,"base","residential.gd::yards")
 			box(0,.448,k*.849,2.513,.117,.332,CEDAR,WOOD,.015)
 			for j in [-1,1]:box(.921*j,.224,k*.849,.107,.447,.233,HONEY,WOOD,.01)
+			end_item()
 		mug(-.62,.78,.16,CREAM)
 		planter(.218,.784,0)
 	if style==2:
