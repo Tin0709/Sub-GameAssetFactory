@@ -49,12 +49,13 @@ func run():
 	var v=panel.view
 	var poses={}
 	var restore_eyes=mode=="refEyes"
+	var reshoot="--inserts" in args
 	if restore_eyes:out=base_dir+"/proof0"
 	var original=base_dir+"/proof0/poses.json"
-	if mode!="proof0" and FileAccess.file_exists(original):poses=JSON.parse_string(FileAccess.get_file_as_string(original))
+	if (reshoot or mode!="proof0") and FileAccess.file_exists(original):poses=JSON.parse_string(FileAccess.get_file_as_string(original))
 	var seen={}
 	var book=[]
-	var targets="bowl sink microwave tissue folders checkout squeegee bin ice kitchen plate fridge trophy rod toolbox laundry radio journal rug tub planter fabric line deskphone landline desk_phone dial extinguisher ladder brewer percolator hydrant turnout claw saw spanner torch spade axe skip aid_kits rx_fridge bootrack feed vanity register service shop_till coffee trough mug cart hayfork waterbutt stocktank books post tools repair toys sewing bivouac ruralmail".split(" ")
+	var targets="produce bowl sink microwave tissue folders checkout squeegee bin ice kitchen plate fridge trophy rod toolbox laundry radio journal rug tub planter fabric line deskphone landline desk_phone dial extinguisher ladder brewer percolator hydrant turnout claw saw spanner torch spade axe skip aid_kits rx_fridge bootrack feed vanity register service shop_till coffee trough mug cart hayfork waterbutt stocktank books post tools repair toys sewing bivouac ruralmail".split(" ")
 	var records=cat.data.reviews.duplicate(true)
 	for uid in cat.ordered:
 		var r=cat.items[uid]
@@ -70,6 +71,7 @@ func run():
 	for row in book:
 		var r=cat.items[row[0]]
 		var key=row[1]
+		if reshoot and r.id.trim_prefix("creek.") not in ["fridge","line","ladder","toys","radio","produce","register","rx_fridge"]:continue
 		v.solo=true
 		v.mode=0
 		v.select(r)
@@ -132,8 +134,12 @@ func eye_camera(r,key,target):
 	if key=="s43":off=Vector3(1.123,0,2.448)
 	if key=="s60":target+=r.b.global_basis*r.frame.basis*Vector3(.73,.34,0)
 	if key in ["s84","s85"]:off=Vector3(-.98,0,.679)
-	if key=="s125":off=Vector3(.97,0,2.998)
-	if key=="s236":off=Vector3(-.35,0,1.74)
+	if key=="s125":off=Vector3(.97,0,-2.691)
+	if key=="s176":off=Vector3(-1.31,0,1.254)
+	if key=="s138":off=Vector3(-.28,0,-.78)
+	if key=="s80":off=Vector3(.73,0,1.735)
+	if key=="s188":off=Vector3(-.16,0,1.243)
+	if key=="s236":off=Vector3(-.35,0,1.965)
 	var pos=target+r.b.global_basis*r.frame.basis*off
 	pos.y=r.b.to_global(Vector3(0,1.58+3.2*(r.floor-1),0)).y
 	var aim=Transform3D(Basis.IDENTITY,pos).looking_at(target,Vector3.UP)
