@@ -13,7 +13,7 @@ const SIZES=[Vector2i(30,24),Vector2i(30,7),Vector2i(12,7),Vector2i(24,7),Vector
 	Vector2i(17,11),Vector2i(17,11),Vector2i(17,11),Vector2i(12,12),Vector2i(16,16),
 	Vector2i(32,24),Vector2i(24,10),Vector2i(14,12),Vector2i(24,16),Vector2i(20,14),
 	Vector2i(32,24),Vector2i(32,24),Vector2i(32,16),Vector2i(32,24),Vector2i(32,24),Vector2i(32,24),Vector2i(32,32),Vector2i(32,24),Vector2i(32,24),Vector2i(32,16),Vector2i(32,24),Vector2i(32,24),Vector2i(32,24),Vector2i(32,32),Vector2i(32,24),Vector2i(32,24),Vector2i(32,24),Vector2i(32,24),Vector2i(32,24),Vector2i(32,24),Vector2i(32,24),Vector2i(32,24),Vector2i(32,24),Vector2i(32,24)]
-const LABELS=["0","1","2","3","4","5","6","7","8","9","10","01","02","03","04","05","GRAIN","SOUP","TEA","SOAP","HOME",".89",".49",".79",".59",".69","MILK","BUTTER","EGGS","CHEESE","JUICE","SODA","BEER","FRESH DAILY","BAKERY","ALDER","SERVICE","1.25","PACKING","CLOSED","PHONE","POP","FINCH","SELF","WASTE","ICE","AIR","PAY HERE","CASH","2.49","LOTTO","HOUSE","DECAF","DARK","FRESH COFFEE","CREEK","TROUT DERBY","LIVE","BAIT","RED","REG","PLUS","SUPER","1.19","1.29","1.39","OPEN  24 HRS","LOCAL","ORCHARD","PEACHES","PEACHES .69","STOCK","STAFF","BREAK","OFFICE","WC","COLD","EXIT","ENTER","RESTROOM","NO FUEL","WELCOME","32","34","36","38","40","42","44","46","48","50","PINE HOLLOW","MOTEL","VACANCY","LAUNDRY","SYCAMORE","FORK","VOLUNTEER","FIRE DEPT","STATION 1","ENGINE 1","SFVFD","RESCUE","GEAR","CLINIC","FIRE","KEEP CLEAR","MILLER & SONS","HARDWARE","HOLLOW CREEK","PHARMACY","MOONLIGHT","VIDEO","TOOLS","PAINT","SUPPLIES","REPAIR","PICK UP","PRESCRIPTIONS","FIRST AID","CARE","FAMILY","HORROR","ACTION","SCI-FI","NEW RELEASES","RETURNS","RENTALS","MEMBERS","FILM","RX","NIGHTFALL","ORION","HIGHWAY ZERO","CAMP","BLACKWATER","SUMMER","RANGER","SIGNAL","STEEL PATROL","EST. 1948"]
+const LABELS=["0","1","2","3","4","5","6","7","8","9","10","01","02","03","04","05","GRAIN","SOUP","TEA","SOAP","HOME",".89",".49",".79",".59",".69","MILK","BUTTER","EGGS","CHEESE","JUICE","SODA","BEER","FRESH DAILY","BAKERY","ALDER","SERVICE","1.25","PACKING","CLOSED","PHONE","POP","FINCH","SELF","WASTE","ICE","AIR","PAY HERE","CASH","2.49","LOTTO","HOUSE","DECAF","DARK","FRESH COFFEE","CREEK","TROUT DERBY","LIVE","BAIT","RED","REG","PLUS","SUPER","1.19","1.29","1.39","OPEN  24 HRS","LOCAL","ORCHARD","PEACHES","PEACHES .69","STOCK","STAFF","BREAK","OFFICE","WC","COLD","EXIT","ENTER","RESTROOM","NO FUEL","WELCOME","32","34","36","38","40","42","44","46","48","50","PINE HOLLOW","MOTEL","VACANCY","LAUNDRY","SYCAMORE","FORK","VOLUNTEER","FIRE DEPT","STATION 1","ENGINE 1","SFVFD","RESCUE","GEAR","CLINIC","FIRE","KEEP CLEAR","MILLER & SONS","HARDWARE","HOLLOW CREEK","PHARMACY","MOONLIGHT","VIDEO","TOOLS","PAINT","SUPPLIES","REPAIR","PICK UP","PRESCRIPTIONS","FIRST AID","CARE","FAMILY","HORROR","ACTION","SCI-FI","NEW RELEASES","RETURNS","RENTALS","MEMBERS","FILM","RX","NIGHTFALL","ORION","HIGHWAY ZERO","CAMP","BLACKWATER","SUMMER","RANGER","SIGNAL","STEEL PATROL","EST. 1948","SYCAMORE","FORK","COMMUNITY","CHURCH","SUNDAY","10 AM","WELCOME","DINNER","OFFICE","RESTROOM","ALDER","HOLLOW RX","RELIEF","1912","STATION 1","SHELTER","MISSING","KITCHEN"]
 var font
 func letters(label,x,y,c):
 	for i in label.length():
@@ -166,7 +166,7 @@ func art(i):
 
 func bake(glyphs):
 	font=glyphs
-	var sheet=Image.create_empty(512,928,false,Image.FORMAT_RGBA8)
+	var sheet=Image.create_empty(512,1088,false,Image.FORMAT_RGBA8)
 	for i in SIZES.size():
 		size=SIZES[i]
 		page=Image.create_empty(size.x,size.y,false,Image.FORMAT_RGBA8)
@@ -177,9 +177,10 @@ func bake(glyphs):
 			for x in 40:
 				sheet.set_pixelv(origin+Vector2i(x,y),page.get_pixel(clampi(x-4,0,size.x-1),clampi(y-4,0,size.y-1)))
 	preload("retail_prints.gd").new().paint(self,sheet)
+	preload("parish_prints.gd").new().paint(self,sheet)
 	# 84x20 pitches, padded by 4px. Only coverage matters on a decal.
 	page=sheet
-	for i in LABELS.size():letters(LABELS[i],4+(i%6)*84,204+(i/6)*20+(240 if i>=108 else 88 if i>=96 else 0),"ffffff")
+	for i in LABELS.size():letters(LABELS[i],4+(i%6)*84,204+(i/6)*20+(320 if i>=142 else 240 if i>=108 else 88 if i>=96 else 0),"ffffff")
 	sheet.generate_mipmaps()
 	return ImageTexture.create_from_image(sheet)
 
