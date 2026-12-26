@@ -152,6 +152,10 @@ func lot_home(lot,urban:=false):
 		for side in [-1,1]:p.patch(side*.895,7.63,.313,7.137,"937853",-.044)
 		p.frame=Transform3D.IDENTITY
 		return
+	if id=="Park-S":
+		preload("school_grounds.gd").build(self)
+		p.frame=Transform3D.IDENTITY
+		return
 	if id=="Park-L":
 		# Drop-off lay-by beside the south walk. Vehicles enter from Park,
 		# and the reading garden retains a separate pedestrian route.

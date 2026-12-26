@@ -197,6 +197,22 @@ func run(w,path):
 				w.set_hour(m)
 				await snap(w,path,tag+"-%04d"%m)
 		return
+	if "school" in w.args:
+		var views={"campus":[52.,25.,64.,76.,0.,108.],"yard":[89.,12.,141.,74.,3.,105.],"bus":[59.,1.62,81.,75.,2.3,107.],"park":[81.,1.61,86.,76.,2.33,105.],"survey":[76.,63.,109.,76.,0.,110.]}
+		views.merge({"drop":[63.42,1.632,100.,69.,1.34,101.],"gate":[67.,1.63,86.,75.,1.28,94.],"court":[85.,1.51,121.,93.,2.12,130.],"play":[69.,1.602,128.,74.,1.47,123.],"staff":[115.,2.,103.,96.,1.71,107.]})
+		views.merge({"chalk":[73.814,1.56,110.3,78.85,1.54,112.8],"paint":[88.244,1.62,110.3,83.22,1.54,112.24],"shuttle":[56.,2.48,110.,64.,1.6,101.]})
+		var school=w.street.plan.yards.filter(func(row):return row[0]=="Park-S").front()[2]
+		for v in school.shots:
+			var eye=school.to_global(Vector3(v[1],v[2],v[3]))
+			var aim=school.to_global(Vector3(v[4],v[5],v[6]))
+			views["room"+str(school.shots.find(v))]=[eye.x,eye.y,eye.z,aim.x,aim.y,aim.z]
+		if "outbreak" in w.args:w.cycle_state()
+		for key in views:
+			pose(w,views[key])
+			for h in ([480,930,1050,1260] if "hours" in w.args else [930]):
+				w.set_hour(h)
+				await snap(w,path,key+"-%04d"%h)
+		return
 	if "riffles" in w.args:
 		var drops=[[-578,-289,-1.55,34.],[-164,-184,-2.05,19.],[260,-149,-2.55,-9.],[653,-19,-3.05,81.],[681,397,-3.55,101.]]
 		for i in drops.size():

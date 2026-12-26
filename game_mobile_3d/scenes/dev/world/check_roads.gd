@@ -120,6 +120,16 @@ func run():
 	world.teleport(234.,311.)
 	for frame in 4:await physics_frame
 	section("Price bypass",[Vector2(228.,314.),Vector2(235.,310.7),Vector2(240.,308.)],2.12,4.77,2.3)
+	world.teleport(81.,94.)
+	for frame in 12:await physics_frame
+	var shuttle=[Vector2(59.58,84.),Vector2(59.58,109.)]
+	for i in range(1,31):
+		shuttle.append(Vector2(54.04,109.)+Vector2.from_angle(i*PI/30.)*5.54)
+	shuttle.append(Vector2(48.5,84.))
+	section("School minibus",shuttle,2.43,6.74,3.14)
+	for j in 5:
+		var x=97.1+2.617*j
+		section("Faculty "+str(j),[Vector2(119.,104.23),Vector2(x,104.23),Vector2(x,110.98)],2.,4.7,1.85)
 	var homes=preload("homestead.gd")
 	var curb={}
 	for row in homes.BLOCKS:curb[row[0]]=row[4]

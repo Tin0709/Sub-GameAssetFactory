@@ -349,6 +349,11 @@ if not trial:
     # Restore the flat turn after grading the Oxbow through-lane. Its
     # gradual climb starts beyond the last Price Shed parking stall.
     level(box(233,312,12,7),0,15)
+    # Park Street school between the two existing walks. Keep the
+    # sidewalk and adjoining road atlas untouched outside its yard.
+    campus=box(78,112,33,24)
+    level(campus,0.,4.)
+    mat[(campus<=0)&(road>0)]=13
     # County recreation grounds on the low bench behind the clinic.
     # Home faces north. Preserve a riparian corridor and the west footpath.
     fx,fz=abs(x+159.),-z-77.

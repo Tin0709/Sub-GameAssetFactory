@@ -38,6 +38,10 @@ func check():
 		assert(route.snapshot().destination==id)
 		if tested in [0,5,12,22,28,31,40] or key in Home.CIVIC:await shot(key+"-lab")
 		for item in street.home().furniture_rows:
+			if not preload("../architecture/furniture_catalog.gd").CATEGORIES.has(item.category):
+				printerr("Missing Inspector category ",id," ",item.id," ",item.category)
+				quit(1)
+				return
 			var uid=id+"/"+item.id+"/"+item.slot
 			if instances.has(uid):
 				printerr("Duplicate key ",uid)
@@ -50,6 +54,8 @@ func check():
 			var inspector=bench.inspector
 			assert(inspector.r.place==id and inspector.r.uid.begins_with(id+"/"))
 			assert(inspector.catalog.buildings[id]==street.home())
+			for item in street.home().furniture_rows:
+				assert(inspector.catalog.items.has(id+"/"+item.id+"/"+item.slot))
 			for item in inspector.catalog.items.values():
 				if item.place==id:
 					assert(item.uid in instances)

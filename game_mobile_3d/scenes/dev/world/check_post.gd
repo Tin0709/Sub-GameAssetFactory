@@ -28,6 +28,14 @@ func tour(w,key):
 		route=[Vector2(0,10.5),Vector2(0,4.6),Vector2(-2.84,4.6),Vector2(2.84,4.6),Vector2(0,4.6),Vector2(0,.18),Vector2(-3.46,.18),Vector2(-3.46,-1.47),Vector2(-3.46,.18),Vector2(2.14,.18),Vector2(2.14,-1.47),Vector2(3.58,-1.47),Vector2(3.58,1.29),Vector2(3.58,.18),Vector2(0,.18),Vector2(0,6.45)]
 	if key=="Farm-S":
 		route=[Vector2(0,10.5),Vector2(0,3.2),Vector2(0,.91),Vector2(-2.5,.66),Vector2(-2.5,-.71),Vector2(0,-.74),Vector2(2.43,-.64),Vector2(2.43,.85),Vector2(0,.85),Vector2(0,5.)]
+	if key=="Park-S":
+		route=[Vector2(0,20.),Vector2(0,10.22),Vector2(0,2.62)]
+		for s in [-1,1]:
+			for door in [4.51,9.54]:
+				route.append_array([Vector2(s*door,2.62),Vector2(s*door,4.53),Vector2(s*door,2.62)])
+			route.append_array([Vector2(0,2.62),Vector2(0,.06),Vector2(6.89*s,.06),
+				Vector2(6.89*s,-5.35),Vector2(2.994*s,-5.35),Vector2(2.994*s,.06),Vector2(0,.06),Vector2(0,2.62)])
+		route.append_array([Vector2(0,-5.21),Vector2(0,-12.3)])
 	if key=="Park-L":
 		route=[Vector2(0,11.),Vector2(0,3.22),Vector2(-3.53,3.22),Vector2(-1.23,3.22),Vector2(-1.23,.81),Vector2(-6.56,.81),Vector2(-6.56,-1.2),Vector2(-1.14,-1.3),Vector2(-1.14,-3.04),Vector2(-4.14,-3.04),Vector2(0,-3.04),Vector2(0,-7.85),Vector2(0,-1.),Vector2(3.17,-1.),Vector2(3.22,-2.33),Vector2(5.52,-2.33),Vector2(5.52,.34),Vector2(2.,.34),Vector2(2.,3.26),Vector2(0,3.25),Vector2(0,8.9)]
 	if key=="Mill-B":
