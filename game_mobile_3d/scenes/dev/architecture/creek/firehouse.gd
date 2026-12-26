@@ -156,6 +156,10 @@ func shell():
 	masonry(3.675,6.812,3.)
 	at(0,0,-7.,180)
 	masonry(-10.462,-1.988,3.)
+	# Continue the interior finish across the deeper corner post and plinth.
+	box(-1.9405,1.78,-.201,.095,2.44,.026,"e6d5b4",BLOCK)
+	box(-1.956,.431,-.232,.126,.27,.026,"e6d5b4",BLOCK)
+	box(-1.956,.148,-.235,.126,.296,.032,STEEL,METAL)
 	masonry(-1.612,4.74,5.5)
 	passage(5.74,5.5,true)
 	masonry(6.74,10.462,5.5)

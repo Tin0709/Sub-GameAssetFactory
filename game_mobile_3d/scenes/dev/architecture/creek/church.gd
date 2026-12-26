@@ -510,8 +510,8 @@ func foyer():
 	furnishing_slot="leaflets"
 	table(1.78,.777,.857)
 	for j in 3:box((j-1)*.466,.903,0,.332,.089,.453,[LINEN,BRASS,WINE][j],CLOTH,.008)
-	box(0,1.695,-.461,1.89,.45,.076,SLATE,WOOD,.021)
-	word("WELCOME",0,1.697,-.414,.034)
+	box(0,1.695,-.3415,1.89,.45,.076,SLATE,WOOD,.021)
+	word("WELCOME",0,1.697,-.3005,.034)
 	at(-2.121,0,5.517,180)
 	tag_item("offering","Hòm quyên góp","decor","altar","maple",FILE+"foyer")
 	base(0,.487,0,.541,.974,.544,MAPLE,WOOD)

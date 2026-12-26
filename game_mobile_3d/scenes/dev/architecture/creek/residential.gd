@@ -488,7 +488,7 @@ func furnish()->void:
 	at(-1.8415,1.748,2.939,90)
 	landscape()
 	furnishing_slot="lounge"
-	at(-3.697,1.816,-.1185,180)
+	at(-2.99,1.816,-.1185,180)
 	landscape()
 	at(1.604,0,.906,90)
 	chest(.822,2)
@@ -737,7 +737,7 @@ func colonial()->void:
 	layer="up"
 	for k in [-1,1]:
 		box(k*5.559,3.05425,0,.351,.2915,11.49,trim,WOOD,.012)
-		box(0,3.042,k*5.619,11.445,.273,.343,trim,WOOD,.012)
+		box(0,3.05275,k*5.619,11.445,.2945,.343,trim,WOOD,.012)
 		box(k*5.453,3.069,5.671,.361,.263,.36,trim,WOOD)
 	front_porch()
 	stairs()
@@ -893,7 +893,9 @@ func planting(f,stage:int)->void:
 			f.shrub(Vector3(x,.012,z+.323*sin(1.37*i)),.544+.252*sin(4.49*i),i%3==0)
 		else:f.shrub(Vector3(x*.78,0,z+.734*cos(i*1.8)),.414,i%4==0)
 	for i in 12:
-		f.shrub(Vector3(-5.67+.491*i,0,-8.619+stage*.644),.56+.1*sin(i),i%2==1)
+		var rear_x:float=-5.67+.491*i
+		if style==1 and rear_x> -5.25 and rear_x< -1.42:continue
+		f.shrub(Vector3(rear_x,0,-8.619+stage*.644),.56+.1*sin(i),i%2==1)
 
 func yards()->void:
 	layer="yard"

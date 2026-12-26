@@ -301,8 +301,9 @@ func sales_rack(slot,w,island,j):
 		frame=root.rotated_local(Vector3.UP,PI if side<0 else 0.)
 		layer="decor"
 		part_name="Đầu kệ"
-		if side==1:box(0,h+.138,side*z,1.748,.278,.103,label,METAL)
-		word(title,0,h+.153,side*z+.055,.023,WHITE_INK,.09)
+		var head_z:=0. if island else .242
+		if side==1:box(0,h+.138,head_z,1.748,.278,.103,label,METAL)
+		word(title,0,h+.153,head_z+.055,.023,WHITE_INK,.09)
 		part_name="Hàng hóa"
 		for i in rows:
 			var count_run=3 if w>2.8 else 2
@@ -474,9 +475,10 @@ func pharmacy():
 		at(-4.26,0,3.662+i*1.039,-90)
 		furnishing_slot="wait"+str(i)
 		chair(0,0)
-	at(-4.745,1.965,4.061,90)
+	at(-4.745,1.72,4.061,90)
 	framed("benefit","Quỹ tình nguyện SFVFD",70,1.255,1.081)
-	word("SFVFD",0,.712,.041,.041,RED)
+	box(0,.698,0,1.255,.317,.078,CREAM,WOOD)
+	word("SFVFD",0,.698,.041,.041,RED)
 	at(2.935,0,6.193,180)
 	tag_item("aid_kits","Bộ sơ cứu Creek Clinic","shop","front","red",SOURCE+"pharmacy")
 	base(0,.451,0,2.493,.902,.756,TEAL_RX,print_face(88,WOOD))

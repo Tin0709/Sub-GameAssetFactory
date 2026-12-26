@@ -57,9 +57,13 @@ func front_porch():
 	layer="roof"
 	for j in 6:box(0,3.134-.065*j,5.929+.46*j,11.696,.229,.46,"435052",METAL)
 	box(0,2.707,8.421,11.792,.171,.149,trim,WOOD)
+	# The hanger belongs to the porch, even with the top sheets removed.
+	layer="outside"
 	for j in [-1.,1.]:
+		box(3.41+j*1.11,2.664,6.794,.157,.199,2.114,trim,WOOD)
 		box(3.41+j*.902,2.64575,6.851,.036,.2355,.04,IRON,METAL)
 	box(3.41,2.864,6.851,2.389,.201,.16,HONEY,WOOD)
+	layer="roof"
 	box(0,2.856,7.239,.41,.219,.397,BULB,CHINA,.026,1.22)
 	emitter(0,2.364,7.246,4.77,1.42,3)
 	layer="outside"

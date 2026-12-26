@@ -146,7 +146,7 @@ func wardrobe()->void:
 
 func lamp(y,c=LINEN)->void:
 	tag_item("lamp","Đèn bàn","light",furnishing_slot,c,"living.gd::lamp")
-	emitter(.052,y+.411,.033,2.92,.73,2)
+	emitter(.095,y+.426,.073,2.92,.73,2)
 	box(0,y+.034,0,.293,.068,.26,WALNUT,WOOD,.013)
 	box(0,y+.207,0,.099,.302,.098,HONEY,WOOD,.016)
 	for i in 3:box(0,y+.358+i*.108,0,.437-i*.043,.108,.428-i*.043,c,ink(45,CLOTH),0.,.67)

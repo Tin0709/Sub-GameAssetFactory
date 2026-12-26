@@ -90,7 +90,9 @@ func portal(x:float,caption:String):
 		box(x+s*.78,1.13,0,.26,2.26,.376,PINE,WOOD,.012,0.,true)
 		hit(x+s*.78,1.13,0,.26,2.26,.36)
 	box(x,2.39,0,1.82,.26,.397,PINE,WOOD,.012)
-	# Open panel parked against the inside face on the left.
+	# Bridge from the open leaf's back face to the inner jamb.
+	for h in [.412,1.877]:
+		box(x-.633,h,-.206,.082,.169,.065,IRON,METAL,.009)
 	box(x-.542,1.116,-.804,.104,2.232,1.268,RUSSET,ink(23,WOOD),.014,0.,true)
 	box(x-.457,1.051,-1.305,.085,.137,.126,SUN,METAL,.012)
 	hit(x-.542,1.116,-.804,.104,2.232,1.268)
@@ -98,8 +100,8 @@ func portal(x:float,caption:String):
 	if caption.is_valid_int():
 		for i in 3:word(caption[i],x+(i-1)*.164,2.416,.25,.027,BULB,1.41)
 	else:word(caption,x,2.416,.25,.023,BULB,1.25)
-	box(x,2.69,.221,.428,.166,.25,CORD,WOOD,.018)
-	box(x,2.558,.24,.358,.103,.197,BULB,CHINA,.023,1.1)
+	box(x,2.732,.221,.428,.166,.25,CORD,WOOD,.018)
+	box(x,2.600,.24,.358,.103,.197,BULB,CHINA,.023,1.1)
 	emitter(x,2.37,.63,3.72,1.28,3)
 
 func casement(x:float,w:float,curtain:String):
