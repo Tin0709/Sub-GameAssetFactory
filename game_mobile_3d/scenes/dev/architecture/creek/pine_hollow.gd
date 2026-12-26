@@ -232,7 +232,7 @@ func guest(i:int,x:float):
 	at(x+1.87,.006,-.695,-90.)
 	chest(.777,2)
 	lamp(.691,LINEN if i%2 else "edaa61")
-	at(x+2.17,1.952,.798,-90.)
+	at(x+2.1725,1.952,.798,-90.)
 	landscape()
 	at(x-1.879+(.067 if i==4 else 0.),.006,.803,90.)
 	var start:=furniture_rows.size()

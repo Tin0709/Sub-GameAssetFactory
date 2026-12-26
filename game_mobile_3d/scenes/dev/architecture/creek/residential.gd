@@ -523,7 +523,7 @@ func furnish()->void:
 	bed("b75d44",1.201)
 	at(-3.146,0,4.052,180)
 	chest()
-	books(-.451,.936,0,5)
+	books(-.451,.934,0,5)
 	at(-5.146,0,.919,90)
 	table(1.15,.661,.791)
 	computer(0,.791,0,true)
@@ -856,7 +856,7 @@ func upper_east()->void:
 	furnishing_slot="observatory"
 	at(4.723,H,1.063,-90)
 	chest()
-	books(-.434,.936,0,5)
+	books(-.434,.934,0,5)
 	at(3.96,H,2.467)
 	quilt(0,0,2.447,2.327,DENIM,BIRCH)
 	at(3.846,H+.0232,4.002)

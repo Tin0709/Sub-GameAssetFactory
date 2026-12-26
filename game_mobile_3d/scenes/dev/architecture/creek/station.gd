@@ -196,9 +196,9 @@ func equipment()->void:
 
 func inside()->void:
 	layer="fit"
-	at(-1.855,.04,-3.056)
+	at(-1.855,.0335,-3.056)
 	cold_wall(4,1.571,["SODA","MILK","JUICE","BEER"])
-	at(-6.812,.04,-3.12)
+	at(-6.812,.0335,-3.12)
 	tag_item("shelf","Kệ áp tường","shop","west","short","station.gd::inside")
 	rack(1.54,4,5,true)
 	end_item()
@@ -231,7 +231,7 @@ func inside()->void:
 	base(DOOR,2.817,FRONT,CLEAR,.87,.2,PAINT,BLOCK,0.)
 	box(DOOR,2.468,-.506,1.671,.391,.121,NAVY,METAL,.013)
 	word("RESTROOM",DOOR,2.47,-.43,.026,WHITE)
-	at(6.207,.036,-2.592)
+	at(6.207,.0335,-2.592)
 	emitter(0,2.85,.42,3.56,1.42,1)
 	washroom()
 	at(3.27,.034,-3.07)
@@ -242,7 +242,7 @@ func inside()->void:
 	at(2.754,.035,.065)
 	tag_item("checkout","Quầy thanh toán","gas",furnishing_slot,"base","station.gd::inside")
 	base(0,.517,0,3.749,.912,.973,TEA,RIB,.037)
-	box(0,.097,0,3.598,.181,.872,INK)
+	box(0,.093,0,3.598,.189,.872,INK)
 	box(0,1.015,0,3.886,B_TOP,1.052,OAK,WOOD,.024)
 	word("PAY HERE",-.301,.726,.507,.048,WHITE,.26)
 	for i in [-1,0,1]:
@@ -261,7 +261,7 @@ func inside()->void:
 	layer="staff"
 	at(7.153,.034,2.087,-90.)
 	tag_item("coffee","Quầy cà phê","gas",furnishing_slot,"base","station.gd::inside")
-	base(0,.511,0,2.947,.981,.995,NAVY,RIB,.026)
+	base(0,.5005,0,2.947,1.002,.995,NAVY,RIB,.026)
 	box(0,1.029,0,3.04,B_TOP,1.041,WHITE,STONE,.023)
 	for x in [-1.031,-.237,.557]:
 		box(x,1.1565,0,.702,.151,.836,IRON,METAL,.026)

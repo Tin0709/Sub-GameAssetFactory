@@ -574,7 +574,7 @@ func fellowship():
 					box(0,0,0,.042,.574,.041,IRON,METAL)
 				frame=start
 			end_item()
-	at(-9.38,0,-.696,180)
+	at(-9.38,0,-.6865,180)
 	box(0,1.618,0,1.519,1.014,.058,MAPLE,WOOD)
 	box(-.344,1.64,.046,.657,.812,.04,WHITE,print_tile(7))
 	box(.348,1.627,.046,.64,.49,.04,WHITE,print_tile(10))

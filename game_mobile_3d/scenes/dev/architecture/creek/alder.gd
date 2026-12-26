@@ -63,7 +63,7 @@ func envelope()->void:
 	box(10.8,3.22,.21,3.65,.49,.26,SILVER,RIB,.02,0.,true)
 	box(10.8,3.98,.42,6.9,.48,1.5,GREEN,RIB,.04)
 	word("RECEIVING",10.8,4.025,1.183,.048,CREAM)
-	word("EXIT",-10.9,2.99,.22,.063,RED)
+	word("EXIT",-10.9,2.99,.183,.063,RED)
 	for i in [-13.,-4.,3.,10.8]:
 		box(i,3.58,.44,.87,.32,.6,IRON,METAL,.024)
 		box(i,3.46,.66,.69,.13,.28,BULB,0,.014,1.1)
@@ -182,16 +182,18 @@ func yard()->void:
 		bollard(x,-11.32)
 	for i in 3:
 		box(-10.8,-.012,-12.3-i*1.55,3.04,.016,.11,"f0c660")
+	# Receiver's apron is 22.5 mm below the finished shop floor.
+	var apron:=-.096+.147*.5
 	for i in 2:
-		at(-5.7+i*1.81,0,-11.6,182.-i*7.)
+		at(-5.7+i*1.81,apron,-11.6,182.-i*7.)
 		pallet(0.,0.,0.)
 		for j in 2+i:carton(.075,.172+j*.39,0,1.14,.39,.97)
 		hit(0,.6,0,1.35,1.22,1.2)
-	at(2.,0,-11.8,180.)
+	at(2.,apron,-11.8,180.)
 	for side in [-1,1]:
 		base(side*2.12,.97,-.22,.22,1.94,2.99,"907f66",BLOCK)
 		box(side*2.12,1.94,-.22,.31,.11,3.05,"c7b598",STONE,.024)
-	base(0,.67,0,3.26,1.33,1.83,"395947",METAL,.075)
+	base(0,.665,0,3.26,1.33,1.83,"395947",METAL,.075)
 	box(0,1.38,0,3.41,.18,2.,DARK,RIB,.03)
 	for x in [-1.44,0.,1.44]:box(x,.68,.91,.13,1.3,.14,GREEN,METAL)
 	at(0,0,0)
@@ -208,7 +210,7 @@ func yard()->void:
 		at(-17.65,0,22.5,-14.+turn)
 		box(0,4.91,.151,5.21,2.07,.33,GREEN,METAL,.065)
 		word("ALDER",0,5.25,.351,.132,CREAM,.7)
-		word("FOODS",0,4.4,.349,.067,SUN,.62)
+		word("FOODS",0,4.4,.3355,.067,SUN,.62)
 		box(0,3.33,.145,4.9,.97,.29,CREAM,METAL,.021,.38)
 		word("PEACHES .69",0,3.33,.31,.057,RED,0.)
 	at(0,0,0)
@@ -273,11 +275,11 @@ func frontage()->void:
 	box(0,1.82,0,2.17,1.72,.165,OAK,WOOD,.032)
 	box(0,1.82,.092,1.96,1.53,.055,"966635",CLOTH)
 	box(0,2.32,.132,1.98,.441,.046,GREEN)
-	word("THE CREEK",0,2.34,.168,.031)
+	word("THE CREEK",0,2.34,.1635,.031)
 	for i in 4:
-		box(-.684+i*.454,1.62+cos(i*2.)*.07,.15,.39,.69,.04,[CREAM,"e4ac66","a6c4ba","e4dec4"][i],CLOTH)
-		for j in 3:box(-.684+i*.454,1.81+cos(i*2.)*.07-j*.119,.184,.26,.045,.03,IRON)
-		box(-.684+i*.454,1.923+cos(i*2.)*.07,.182,.044,.047,.03,RED)
+		box(-.684+i*.454,1.62+cos(i*2.)*.07,.139,.39,.69,.04,[CREAM,"e4ac66","a6c4ba","e4dec4"][i],CLOTH)
+		for j in 3:box(-.684+i*.454,1.81+cos(i*2.)*.07-j*.119,.173,.26,.045,.03,IRON)
+		box(-.684+i*.454,1.923+cos(i*2.)*.07,.171,.044,.047,.03,RED)
 	# Emergency door swung clear of the exit, conduit, meter boxes and downspout.
 	at(11.74,0,-10.94,90.)
 	base(0,1.27,0,1.64,2.57,.106,GREEN,METAL)

@@ -183,7 +183,7 @@ func washroom(compact:=false,bracket_offset:=0.)->void:
 	frame=start.translated_local(Vector3(.69,0.,-.688))
 	tag_item("vanity","Chậu rửa","bath",furnishing_slot,"base","fixtures.gd::washroom")
 	hit(0,.46,0,.86,.918,.82)
-	box(0,.074,0,.635,.14,.565,INK,METAL,.015)
+	box(0,.072,0,.635,.144,.565,INK,METAL,.015)
 	box(0,.426,0,.796,.655,.648,"4e756d",WOOD,.017)
 	for s in [-1,1]:
 		box(s*.188,.436,.336,.36,.571,.085,"699083",ink(23,WOOD),0.,0.,true)
@@ -194,7 +194,7 @@ func washroom(compact:=false,bracket_offset:=0.)->void:
 	tag_item("mirror","Gương và đèn","bath",furnishing_slot,"base","fixtures.gd::washroom")
 	box(0,1.911,-.425,.938,1.19,.081,"39645f",METAL,.014)
 	box(0,1.911,-.379,.839,1.081,.031,"9ebdca",GLAZE,.009)
-	box(0,2.559,-.32,.811,.101,.283,IRON,METAL,.019)
+	box(0,2.5565,-.32,.811,.101,.283,IRON,METAL,.019)
 	box(0,2.518,-.302,.748,.057,.224,BULB,0,.012,1.32)
 	end_item()
 	frame=start

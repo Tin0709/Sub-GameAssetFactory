@@ -350,7 +350,7 @@ func equipment():
 	box(0,1.983,-.546,2.187,1.217,.108,CORD,ink(72,WOOD))
 	box(.888,1.279,0,.554,.402,.368,BLUE,ink(61,METAL))
 	end_item()
-	at(-10.29,1.981,1.842,90)
+	at(-10.295,1.981,1.842,90)
 	tag_item("ladder","Thang treo tường","utility","wall","silver",SRC)
 	for s in [-1,1]:
 		box(0,s*.258,0,6.866,.089,.098,SILVER,print_face(18,METAL))

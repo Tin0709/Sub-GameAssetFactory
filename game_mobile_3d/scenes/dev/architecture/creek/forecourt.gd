@@ -153,19 +153,19 @@ func price_sign()->void:
 		frame=start.rotated_local(Vector3.UP,side*PI)
 		box(0,5.75,.235,3.33,1.186,.072,WHITE,0,.018,.45)
 		finch(-.906,6.075,.298,.096)
-		word("RED",.613,5.988,.297,.062,BIRD,.11)
-		word("FINCH",.615,5.495,.291,.057,NAVY,.06)
+		word("RED",.613,5.988,.274,.062,BIRD,.11)
+		word("FINCH",.615,5.495,.274,.057,NAVY,.06)
 		box(0,5.036,.22,3.58,.164,.093,BIRD,METAL,.011,.34)
 		for i in 3:
 			var h:float=4.58-.646*i
 			box(0,h,.234,3.302,.586,.081,WHITE,PLASTIC,.011,.43)
 			box(-.924,h,.286,1.357,.563,.043,[BIRD,NAVY,"356950"][i])
-			word(["REG","PLUS","SUPER"][i],-.927,h,.332,.037,WHITE,.57)
-			word(["1.19","1.29","1.39"][i],.54,h,.305,.059,NAVY,0.)
+			word(["REG","PLUS","SUPER"][i],-.927,h,.311,.037,WHITE,.57)
+			word(["1.19","1.29","1.39"][i],.54,h,.277,.059,NAVY,0.)
 			word("9",1.372,h+.106,.277,.026,NAVY,0.)
 			word("10",1.37,h-.123,.277,.022,NAVY,0.)
 			box(1.376,h-.009,.285,.247,.019,.023,NAVY)
-		word("OPEN  24 HRS",0,2.744,.252,.044,GOLD,.67)
+		word("OPEN  24 HRS",0,2.744,.22,.044,GOLD,.67)
 
 func paving()->void:
 	layer="yard"
