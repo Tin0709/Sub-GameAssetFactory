@@ -3,6 +3,7 @@ const Ecology=preload("ecology.gd")
 const OUTCROP=7
 var map
 var outcrops={}
+const FloorPrint=preload("woodland_floor.gd")
 const Cereal=preload("cereal.gd")
 var harvest=preload("haymaking.gd").new()
 var mat=ShaderMaterial.new()
@@ -25,8 +26,12 @@ func setup(m,t):
 	add_child(overview)
 	skyline.shader=preload("skyline.gdshader")
 	mat.shader=preload("leaves.gdshader")
+	var printed="--old-grass" not in OS.get_cmdline_user_args()
+	if printed:mat.set_shader_parameter("meadow",FloorPrint.new().bake())
 	canopy_mat.shader=preload("crown.gdshader")
-	canopy_mat.set_shader_parameter("leaf_print",Ecology.canopy_print())
+	var leaf_print=Ecology.canopy_print()
+	canopy_mat.set_shader_parameter("leaf_print",leaf_print)
+	mat.set_shader_parameter("leaf_print",leaf_print)
 	var spray=Ecology.spray()
 	for material in [mat,canopy_mat]:
 		material.set_shader_parameter("fleck",t)
@@ -53,11 +58,32 @@ func setup(m,t):
 		variants.append(tree)
 	bark_pass=false
 	for k in 18:
+		if printed and k in FloorPrint.SHAPES:
+			# Eight old sprigs consumed angle, radius, height and tone. Keep
+			# the cereal, cattail and shrub seeds identical for A/B reviews.
+			for unused in 8*4:rand()
+			var cluster=FloorPrint.clump(k)
+			cluster.surface_set_material(0,mat)
+			herbs.append(cluster)
+			continue
 		batch=SurfaceTool.new()
 		batch.begin(Mesh.PRIMITIVE_TRIANGLES)
 		var color=Color(["88ad32","608537","b5b648","96a840","6b832f","a79543","e5b957","87a127","d4be6b","ab8e4c","7d9834","718f36","82826b","573923","7b9543","907d68","65783e","7d943e"][k])
 		if k==11:
-			for j in 4:timber(rand()-.5,.22+rand()*.18,rand()-.5,.72,.58,.72,color.darkened(.27*rand()))
+			for j in 4:
+				var x=rand()-.5
+				var y=.22+rand()*.18
+				var z=rand()-.5
+				var tint=color.darkened(.27*rand())
+				if not printed:
+					timber(x,y,z,.72,.58,.72,tint)
+					continue
+				if j==0:timber(0,.247,0,.753,.622,.731,Color("466025"),true)
+				else:timber(x*.82,.31+y*.42,z*.79,.624,.512,.545,tint,true)
+			if printed:
+				for j in 4:
+					var a=j*PI*.5+.7
+					Ecology.frond(batch,Vector3(-sin(a)*.16,.61,cos(a)*.16),a,.97,.69,Color("698832"))
 		if k==12:
 			Ecology.chip(batch,Vector3.ZERO,Vector3(.66,.37,.49),color,Color("81874f"))
 			Ecology.chip(batch,Vector3(.21,0,.15),Vector3(.31,.154,.245),Color("726e63"),Color("928e79"))
@@ -113,16 +139,16 @@ func setup(m,t):
 	herbs.append(harvest.windrow(mat))
 
 func rand():return rng.randf()
-func timber(x,y,z,w,h,d,col):
+func timber(x,y,z,w,h,d,col,bush=false):
 	var arr=base.get_mesh_arrays()
 	var c=col.srgb_to_linear()
 	for i in arr[Mesh.ARRAY_INDEX]:
 		var normal=arr[Mesh.ARRAY_NORMAL][i]
 		var point=arr[Mesh.ARRAY_VERTEX][i]
 		batch.set_normal(normal)
-		if bark_pass:batch.set_uv2(Vector2(point.x,point.z) if normal.y else Vector2(point.z if normal.x else point.x,point.y))
+		if bark_pass or bush:batch.set_uv2(Vector2(point.x,point.z) if normal.y else Vector2(point.z if normal.x else point.x,point.y))
 		batch.set_color(c)
-		batch.set_uv(Vector2.ZERO)
+		batch.set_uv(Vector2(-.25,0.) if bush else Vector2.ZERO)
 		batch.add_vertex(Vector3(x,y,z)+arr[Mesh.ARRAY_VERTEX][i]*Vector3(w,h,d))
 func height_at(x,z):
 	if map.mode!="C" or map.kind(x,z) in [3,4,5,13,15]:return map.ground(x,z)

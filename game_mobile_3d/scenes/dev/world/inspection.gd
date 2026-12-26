@@ -151,6 +151,15 @@ func run(w,path):
 	if "audit" in w.args:
 		await audit(w,path)
 		return
+	if "glades" in w.args:
+		for mark in [["knob",331,-69],["willow",-465,205],["fern",-211,-420],["prairie",617,422],["hay",106,393],["maple",-143,142],["pines",-426,-514],["scrub",461,261],["ford",257,-132]]:
+			w.teleport(mark[1],mark[2])
+			w.street.orbit=deg_to_rad(90.)
+			await wait_frames(20)
+			for m in ([390,720,930,1050,1260] if "hours" in w.args else [930]):
+				w.set_hour(m)
+				await snap(w,path,"%s-%04d"%[mark[0],m])
+		return
 	if "understory" in w.args:
 		for mark in [["knob",331,-69],["willow",-465,205],["fern",-211,-420]]:
 			w.teleport(mark[1],mark[2])

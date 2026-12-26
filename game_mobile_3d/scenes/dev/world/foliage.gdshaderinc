@@ -15,8 +15,8 @@ varying vec3 axis;
 
 #ifdef TREE_CROWN
 #include "stand_range.gdshaderinc"
-uniform sampler2D leaf_print:filter_nearest_mipmap,repeat_enable;
 #endif
+uniform sampler2D leaf_print:filter_nearest_mipmap,repeat_enable;
 void vertex(){
  blade=UV.x;
  tint=COLOR.rgb;
@@ -86,6 +86,13 @@ void fragment(){
  float v=texture(fleck,q/8.).r-.5;
  float tile=texture(fleck,q/32.).r-.5;
  ALBEDO=tint*(1.+.216*v+.288*tile);
+#ifndef TREE_CROWN
+ if(blade>1.33 && blade<1.5){
+    vec4 patch=texture(meadow,UV2);
+    if(patch.a<.355)discard;
+    ALBEDO*=patch.rgb*mix(1.21,1.,smoothstep(.0,.37,UV.y));
+ }
+#endif
  if(blade<-.5){
     vec2 face=abs(axis.y)>.75?p.xz:vec2(abs(axis.x)>abs(axis.z)?p.z:p.x,p.y);
     float bed=texture(fleck,face*vec2(.028,.064)).r;
@@ -103,19 +110,17 @@ void fragment(){
    ALBEDO*=.95+.17*axis.y;
 #endif
  }else if(blade<-.1 || tint.g>tint.r*1.15){
-#ifdef TREE_CROWN
-   vec2 motif=texture(leaf_print,q*.125).rg;
-   float leaf=mix(motif.r,motif.g,UV.y);
-   float rim=max(abs(UV2.x),abs(UV2.y));
-   float fine=1.-smoothstep(.06,.25,length(fwidth(q)));
-   float gap=.045+smoothstep(.32,.51,rim)*.178;
-   if(leaf<gap*fine)discard;
-   float accents=smoothstep(.66,.94,leaf);
-   ALBEDO*=.996+.17*axis.y+.24*tile+.57*(leaf-.45);
-   ALBEDO+=tint*vec3(.23,.19,.04)*accents;
-#else
-   ALBEDO*=.93+.19*axis.y+.38*tile;
-#endif
+   if(blade<-.1){
+      vec2 motif=texture(leaf_print,q*.125).rg;
+      float leaf=mix(motif.r,motif.g,UV.y);
+      float rim=max(abs(UV2.x),abs(UV2.y));
+      float fine=1.-smoothstep(.06,.25,length(fwidth(q)));
+      float gap=.045+smoothstep(.32,.51,rim)*.178;
+      if(leaf<gap*fine)discard;
+      float accents=smoothstep(.66,.94,leaf);
+      ALBEDO*=.996+.17*axis.y+.24*tile+.57*(leaf-.45);
+      ALBEDO+=tint*vec3(.23,.19,.04)*accents;
+   }else ALBEDO*=.93+.19*axis.y+.38*tile;
  }else if(tint.r>tint.g*1.42 && abs(axis.y)<.2){
    ALBEDO*=.78+.44*texture(fleck,q*vec2(.125,.016)).r;
  }
