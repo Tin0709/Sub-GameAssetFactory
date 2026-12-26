@@ -252,7 +252,7 @@ func bay(x):
 		box(x+(j-2.5)*.74,3.969,-.238,.646,.269,.039,BLUE,ink(64,GLAZE))
 	layer="roof"
 	box(x,4.192,-2.291,4.6,.09,3.74,RESCUE,RIB)
-	for side in [-1,1]:box(x+side*2.16,4.902,-3.721,.083,1.223,.097,IRON,METAL)
+	for side in [-1,1]:box(x+side*2.354,4.902,-3.721,.083,1.223,.097,IRON,METAL)
 	box(x,4.57,.438,1.297,.128,.472,STEEL,METAL)
 	box(x,4.461,.495,1.143,.091,.314,BULB,CHINA,.012,.94)
 	emitter(x,3.57,1.069,7.,2.24,3)
@@ -408,7 +408,7 @@ func dispatch():
 	furnishing_slot="radio"
 	table(3.675,1.13,.821)
 	computer(-.18,.821,0.)
-	at(7.825,0,3.829,180)
+	at(7.825,0,3.829)
 	chair(0,0)
 	at(6.651,.821,2.647)
 	tag_item("radio","Máy bộ đàm trực ban","office","desk","VHF",OFFICE)
@@ -430,9 +430,9 @@ func dispatch():
 	print_at("duty","Bảng trực",73,1.55,1.293)
 	at(9.829,2.241,2.135)
 	print_at("calendar","Lịch 1996",68,.77,.665)
-	at(2.021,1.738,4.036,90)
+	at(1.94,1.738,4.036,90)
 	print_at("bbq","Tiệc gây quỹ",70,1.154,.931)
-	at(2.021,1.738,2.731,90)
+	at(1.94,1.738,2.731,90)
 	print_at("derby","Áp phích giải câu cá",48,1.154,.931)
 	at(3.37,1.868,-3.075)
 	box(0,.507,0,.424,.279,.073,SAND,METAL)
@@ -469,7 +469,7 @@ func dispatch():
 	table(1.78,1.,.793)
 	for side in [-1,1]:
 		furnishing_slot=str("seat",side)
-		at(7.765+side*1.32,0,-3.921,side*-90)
+		at(7.765+side*1.32,0,-3.921,side*90)
 		chair(0,0)
 		at(7.765+side*.541,.793,-3.839)
 		mug(0,0,0,BLUE if side==1 else RED)
@@ -478,7 +478,7 @@ func dispatch():
 	sofa("7f875e",3)
 	at(8.183,1.945,1.865,180)
 	print_at("crew","Đội tình nguyện 1978",67,1.739,1.125)
-	at(5.449,0,.913,90)
+	at(8.196,0,-1.396)
 	crt()
 
 func print_at(id,title,art,w,h):

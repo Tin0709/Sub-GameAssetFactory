@@ -157,13 +157,13 @@ func gambrel():
 
 func store():
 	layer="decor"
-	at(6.592,0,1.384,-90)
+	at(6.592,0,1.75,-90)
 	bench("barn")
 	for j in 4:
 		at(-6.144+j%2*.71,0,7.367+floor(j*.5)*.611,180)
 		feed(str(j))
 	for j in 3:
-		at(5.61,.66*(j/2),-6.968+j%2*.828)
+		at(5.61,.593*(j/2),-6.968+j%2*.828)
 		crate(str(j))
 	at(-5.231,0,-6.498)
 	barrel("rear")

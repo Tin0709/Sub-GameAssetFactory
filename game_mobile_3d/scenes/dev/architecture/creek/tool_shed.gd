@@ -16,7 +16,9 @@ func build(index:int):
 			base(x,1.94,z,.322,3.88,.318,OAK,WOOD)
 			box(x,.258,z,.441,.516,.44,"898376",STONE)
 		box(x,3.944,0,.287,.271,8.504,PINE,WOOD)
-		for d in [-1,1]:beam(Vector3(x,3.,3.911),Vector3(x+d*.741,3.921,3.911),.19,PINE)
+		for d in [-1,1]:
+			if j+d<0 or j+d>3:continue
+			beam(Vector3(x,3.,3.911),Vector3(x+d*.741,3.921,3.911),.19,PINE)
 	layer="roof"
 	for s in [-1,1]:
 		box(0,3.904,3.931*s,14.497,.311,.239,OAK,WOOD)
@@ -34,7 +36,7 @@ func build(index:int):
 	layer="kit"
 	at(-4.986,0,-3.221)
 	bench("shed")
-	at(-4.96,0,2.366)
+	at(-6.302,0,2.5)
 	barrel("bay")
 	at(5.,0,2.474)
 	barrel("right")
@@ -103,7 +105,7 @@ func yard():
 	for a in [[12.,52.,90,10],[12.,15.,90,9],[12.,-5.,90,5],[-13.,66.,90,7],[-13.,43.,-90,1],[-31.,43.,0,7],[-31.,66.,0,7],[-31.,66.,90,9]]:
 		at(a[0],0,a[1],a[2])
 		rails(str(a[0],"_",a[1],"_",a[2]),a[3])
-	at(-13.,0,45.,-40.)
+	at(-13.,0,45.55,-40.)
 	rails("gate",1,true)
 	at(-17.51,-.098,49.41)
 	tag_item("stocktank","Máng nước","utility","pen","zinc","tool_shed.gd::yard")

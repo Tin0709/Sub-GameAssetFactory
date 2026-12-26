@@ -194,7 +194,9 @@ func inside()->void:
 	tag_item("shelf","Kệ áp tường","shop","west","short","station.gd::inside")
 	rack(1.54,4,5,true)
 	end_item()
-	for x in [-4.175,-1.686]:
+	# Two modules in one continuous island, with a narrow reveal between end panels.
+	for x in [-4.041,-1.811]:
+		at(x,0,.378)
 		tag_item("double","Kệ hàng đôi","gas","west" if x<-3 else "east","base","station.gd::inside")
 		for facing in [0,180]:
 			at(x,.033,.378-.43*signf(facing-.5),facing)
@@ -229,7 +231,7 @@ func inside()->void:
 	tag_item("shelf","Kệ áp tường","shop","east","medium","station.gd::inside")
 	rack(2.316,4,2,true)
 	end_item()
-	at(2.831,.035,-.278)
+	at(2.754,.035,.065)
 	tag_item("checkout","Quầy thanh toán","gas",furnishing_slot,"base","station.gd::inside")
 	base(0,.517,0,3.749,.912,.973,TEA,RIB,.037)
 	box(0,.097,0,3.598,.181,.872,INK)
@@ -293,7 +295,7 @@ func remnants()->void:
 	pallet(0,0,0)
 	for i in 2:carton(.216*i, .19+i*.533,0,.823,.535,.804)
 	# An improvised radio watch. Batteries, folded route map and a pencil.
-	at(2.3,1.102,-.224)
+	at(2.223,1.102,.119)
 	box(0,.214,0,.674,.424,.298,"444937",METAL,.029)
 	box(-.123,.228,.159,.34,.295,.049,INK,RIB,.014)
 	for i in 5:box(-.122,.133+i*.047,.19,.302,.016,.014,IRON)

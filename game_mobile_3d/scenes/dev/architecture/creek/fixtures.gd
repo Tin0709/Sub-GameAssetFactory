@@ -166,7 +166,9 @@ func washroom(compact:=false)->void:
 	wc_parts(1)
 	end_item()
 	# Mount on the vanity side in a narrow room.
-	if compact:frame=frame.translated_local(Vector3(.887,0.,-.25)).rotated_local(Vector3.UP,PI).translated_local(Vector3(0.,0.,.02))
+	if compact:
+		# Vanity side x=.292. The outer face of the mounting plate sits .888 from the pivot.
+		frame=start.translated_local(Vector3(.292-.888,-.15,-.497)).rotated_local(Vector3.UP,PI)
 	tag_item("tissue","Giá giấy","bath",furnishing_slot,"base","fixtures.gd::washroom")
 	box(-.857,.815,.087,.062,.152,.251,IRON,print_face(18,METAL,Faces.WRAP))
 	for side in [-1,1]:box(-.762,.814,.087+side*.123,.19,.041,.021,SILVER,METAL)

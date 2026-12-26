@@ -143,15 +143,15 @@ func shop_shell():
 	box(0,h+.073,7.,9.996,.146,.604,TRIM,STONE,.016)
 	box(0,h-.143,7.204,9.997,.11,.142,trim,METAL)
 	for x in ([-4.894,4.894] if tenant==2 else [-4.894]):
-		box(x,3.77,-.185,.212,.38,13.61,paint,BRICK)
-		box(x,4.016,-.185,.218,.112,13.59,IRON,METAL)
+		box(x,3.77,-.076,.212,.38,13.768,paint,BRICK)
+		box(x,4.016,-.06525,.218,.112,13.7465,IRON,METAL)
 	box(0,3.769,-7.065,10.,.378,.21,paint,BRICK)
 	box(0,4.017,-7.065,10.,.118,.253,SILVER,METAL)
 	for unit in [-1.98,1.12]:
 		box(unit,3.919,-3.31,1.882,.678,1.427,"92948d",ink(56,METAL))
 		box(unit,4.313,-3.31,1.98,.11,1.543,SILVER,METAL)
 		box(unit,4.405,-3.31,1.087,.074,.921,IRON,RIB)
-	box(.04,3.71,-3.31,1.31,.226,.293,IRON,METAL)
+	box(-.43,3.71,-3.31,1.25,.226,.293,IRON,METAL)
 	front_sign()
 	for q in [Vector2(-2.46,4.13),Vector2(2.46,4.13),Vector2(-2.45,.024),Vector2(2.45,.024),Vector2(0,-2.217),Vector2(.58,-5.21)]:
 		at(q.x,0,q.y)
@@ -277,7 +277,7 @@ func fit_out():
 	at(-2.862,1.911,6.809)
 	box(0,0,0,1.025,.493,.075,label,METAL)
 	word(["REPAIR","RX","RENTALS"][tenant],0,0,.045,.022,CREAM,.922)
-	for x in [-.349,.349]:box(x,.69,0,.034,.928,.038,IRON,METAL)
+	for x in [-.349,.349]:box(x,.843,0,.034,1.234,.038,IRON,METAL)
 
 func sales_rack(slot,w,island,j):
 	var rows=3 if island else 5
@@ -343,7 +343,10 @@ func till(w):
 	end_item()
 	if tenant>=1:
 		furnishing_slot="service"
-		computer(.29,.994,0.)
+		var desk:=frame
+		frame=frame.translated_local(Vector3(.81 if tenant==1 else .60,0,0)).rotated_local(Vector3.UP,PI)
+		computer(0,.994,0.)
+		frame=desk
 	if tenant==2:
 		tag_item("snacks","Kẹo và đồ ăn vặt","shop","till","gum",SOURCE+"till")
 		for j in 2:
@@ -383,7 +386,7 @@ func delivery():
 		box(-.55,1.126,0,1.07,.476,.516,RED,ink(63,METAL))
 	else:
 		computer(-.206,.888,0.)
-	at(-.32,0,-4.333,180)
+	at(-.56,0,-5.083)
 	furnishing_slot="staff"
 	chair(0,0)
 	at(-4.724,1.716,-5.231,90)
@@ -468,7 +471,7 @@ func pharmacy():
 	box(-.368,1.14,.582,.067,.586,.081,IRON,METAL)
 	end_item()
 	for i in 2:
-		at(-4.26,0,3.662+i*1.039,90)
+		at(-4.26,0,3.662+i*1.039,-90)
 		furnishing_slot="wait"+str(i)
 		chair(0,0)
 	at(-4.745,1.965,4.061,90)
@@ -498,12 +501,12 @@ func video_shop():
 	for j in 4:
 		at(-.985+j*1.504,2.147,-3.333)
 		framed("film","Áp phích · "+FILMS[j],100+j,1.268,1.178)
-	at(2.89,0,6.187,180)
+	at(3.01,0,6.187,180)
 	tag_item("premieres","Phim mới trong tuần","shop","front","gold",SOURCE+"video_shop")
 	base(0,.948,0,2.805,1.896,.433,label,WOOD)
-	at(2.89,0,6.187)
+	at(3.01,0,6.187)
 	for i in 2:box((i-.5)*1.34,1.231,.231,1.184,1.195,.038,NAVY_CASE,plate(102+i*3))
-	at(2.89,0,6.187,180)
+	at(3.01,0,6.187,180)
 	for j in 2:
 		box(0,.452+j*.683,.314,2.863,.094,.297,trim,WOOD)
 		for i in 4:box((i-1.5)*.67,.792+j*.683,.281,.598,.583,.129,NAVY_CASE,plate(100+j*4+i))
@@ -545,12 +548,12 @@ func events():
 		box(0,0,.195,1.28,.767,.069,CREAM,ink(74,CLOTH))
 		word("CLINIC",0,.504,.237,.037,RED)
 		for j in 4:
-			at(.18+j*.179,1.093,-.943,j*36)
+			at(2.33+j*.33,1.093,-1.20)
 			box(0,0,0,.31,.198,.131,MILK,plate(96))
 	else:
 		for i in 9:
 			at(-1.694+.371*cos(i*2.39),.029,3.51+.29*i,i*53)
 			frame=frame.rotated_local(Vector3.RIGHT,-PI*.5)
 			box(0,0,0,.235,.143,.058,NAVY_CASE,plate(121))
-		at(1.239,1.052,-2.51)
+		at(1.239,1.052,-2.578)
 		box(0,0,0,.938,.535,.019,INK,GLAZE)

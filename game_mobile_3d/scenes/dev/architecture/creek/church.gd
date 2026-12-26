@@ -397,11 +397,14 @@ func sanctuary():
 	at(0,0,0)
 	box(0,.008,-1.13,1.96,.016,9.04,"82222b",CLOTH)
 	for s in [-1,1]:
+		# Both borders are in nave coordinates, independent of the previous pew.
+		at(0,0,0)
+		layer="decor"
 		box(.886*s,.018,-1.13,.035,.006,9.,BRASS,CLOTH)
 		box(.947*s,.018,-1.13,.017,.006,9.,BOARD,CLOTH)
 		for i in 5:
 			layer="fresh" if i==4 else "decor"
-			at(2.53*s,0,-2.56+1.177*i)
+			at(2.53*s,0,-3.19+1.355*i)
 			pew(str(i,"-",s))
 			if i==4:exchange.append(solid.get_child(-1))
 	layer="decor"
@@ -582,18 +585,18 @@ func fellowship():
 	at(-6.047,0,-5.989,-90)
 	furnishing_slot="utility"
 	cabinet(0,0)
-	at(-8.45,0,2.35,180)
+	at(-7.85,0,2.35,180)
 	furnishing_slot="pastor"
 	table(2.172,1.014,.82)
 	box(0,.837,.015,.886,.025,.562,FRAME,CLOTH)
 	box(.053,.875,.071,.324,.053,.438,WHITE,CLOTH)
-	at(-9.189,.821,2.35,180)
+	at(-8.589,.821,2.35,180)
 	tag_item("deskphone","Điện thoại bàn","office","study","cream",FILE+"fellowship")
 	land_set(.398,BOARD,INK)
 	end_item()
-	at(-7.732,0,2.355)
+	at(-7.132,0,2.355)
 	lamp(.82)
-	at(-8.528,0,1.307)
+	at(-7.928,0,1.307,180)
 	chair(0,0)
 	at(-9.827,0,.151,90)
 	cabinet(0,0)

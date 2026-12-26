@@ -145,7 +145,7 @@ func plant()->void:
 	box(12.8,5.51,6.,2.,.23,1.5,SILVER,RIB,.043)
 	layer="ceiling"
 	for x in [-12,-6,0,6,12]:
-		box(x,4.68,0,.22,.31,19.6,IRON,METAL,.022)
+		box(x,4.662,0,.22,.49,19.6,IRON,METAL,.022)
 		for z in [-7.,-2.,3.,7.]:
 			tag_item("strip","Đèn tuýp","light",str("row",[-12,-6,0,6,12].find(x),"-",[-7.,-2.,3.,7.].find(z)),"alder","alder.gd::plant")
 			box(x,4.32,z,3.84,.21,.56,"e8dcc1",METAL,.033)
