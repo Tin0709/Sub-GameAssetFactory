@@ -35,6 +35,11 @@ func run():
 	panel=u.inspector
 	dump_geometry()
 	await inventory()
+	if mode=="bench_active":
+		panel.switch_mode(true)
+		panel.pick("house7/creek.premieres/front")
+		await wait_frames(10)
+		await sample48("solo",panel.view.cam)
 	if pack=="" and not mode.begins_with("bench"):await inspect_props()
 	panel.leave()
 	await wait_frames(4)
