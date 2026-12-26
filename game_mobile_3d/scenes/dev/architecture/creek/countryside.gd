@@ -1,0 +1,113 @@
+extends Node3D
+const Survey=preload("valley.gd")
+const Sector=preload("../street_kit.gd")
+const Acre=preload("acre.gd")
+const LOOKS={
+	"rural":["Toàn vùng",41.,-14.,8.34,.87,.23],
+	"orchard":["Holloway và đồng", -20.,-32.,4.9,.75,-.48],
+	"wheat":["Lúa mì",34.,-8.,1.64,.456,-.72],
+	"corn":["Ruộng ngô",116.,-10.,1.44,.551,.432],
+	"stubble":["Sau thu hoạch", -34.,-82.,1.876,.421,-.522],
+	"mead":["Đồi hoa dại",97.,95.,2.866,.443,-.724],
+	"gravel":["Đường thung lũng",28.,24.,1.48,.421,-1.41],
+	"brook":["Bờ suối",56.,78.,1.59,.564,.837],
+	"grove":["Bìa rừng",166.,109.,1.617,.47,-1.75],
+	"terrace":["So địa hình",82.,87.,1.41,.451,.76],
+	"blades":["So cây trồng",94.,-16.,.571,.691,.176]}
+var v
+var field
+var terrain
+var props
+var wear
+var aged=false
+var mat=ShaderMaterial.new()
+
+func build(seed_id=1926):
+	v=Survey.new(seed_id)
+	mat.shader=preload("sward.gdshader")
+	mat.set_shader_parameter("offset",-v.LO)
+	mat.set_shader_parameter("mask",ImageTexture.create_from_image(v.land))
+	rebuild(2)
+
+func rebuild(kind):
+	var prefs=[2,2,1.]
+	if is_instance_valid(field):
+		prefs=[field.quality,field.technique,field.gust]
+		for node in [field,terrain,props,wear]:node.free()
+	v.configure(kind)
+	terrain=StaticBody3D.new()
+	add_child(terrain)
+	for j in range(0,v.NZ-1,20):
+		for i in range(0,v.NX-1,20):
+			var mesh=v.ground_mesh(Rect2i(i,j,mini(20,v.NX-1-i),mini(20,v.NZ-1-j)))
+			if not mesh:continue
+			var node=MeshInstance3D.new()
+			node.mesh=mesh
+			node.material_override=mat
+			terrain.add_child(node)
+			var hit=CollisionShape3D.new()
+			hit.shape=mesh.create_trimesh_shape()
+			hit.shape.backface_collision=true
+			terrain.add_child(hit)
+	field=Acre.new()
+	add_child(field)
+	field.quality=prefs[0]
+	field.technique=prefs[1]
+	field.gust=prefs[2]
+	field.plant(v)
+	props=Sector.new()
+	wear=Sector.new()
+	for sector in [props,wear]:
+		add_child(sector)
+		sector.add_child(sector.solid)
+		sector.rng.seed=v.seed_value
+	preload("verges.gd").new().fill(v,props,wear)
+	for sector in [props,wear]:sector.finish()
+	state(aged)
+	print("COUNTRY ",kind," clumps ",field.volume," batches ",field.get_child_count())
+
+func state(value):
+	aged=value
+	wear.visible=value
+	mat.set_shader_parameter("fallow",value)
+	field.material.set_shader_parameter("fallow",value)
+func point(key):
+	var a=LOOKS[key]
+	var x=a[1]
+	var z=a[2]
+	if key in ["rural","orchard"]:return Vector3.ZERO
+	if key=="gravel":z=v.main_z(x)
+	return Vector3(x,v.elevation(x,z),z)
+func settings():
+	return [v.kind,field.technique,field.quality,field.gust]
+func change(values):
+	if v.kind!=values[0]:rebuild(values[0])
+	field.technique=values[1]
+	field.quality=values[2]
+	field.gust=values[3]
+	field.apply()
+
+func frame(s,key):
+	var a=LOOKS[key]
+	var stand=to_global(point(key))
+	s.cam_y=stand.y
+	s.orbit=a[5]
+	s.target=stand
+	if s.lens==3 or s.lens==2:
+		s.zoom=.766 if s.lens==3 else 1.
+		if key=="corn":s.orbit=0.
+		if key=="blades":s.orbit=-PI*.5
+		if key=="brook":s.orbit=0.
+		s.pitch=.79 if s.lens==3 else .058
+		if s.player:s.player._reset_map_actor_at(stand+Vector3.UP*.04,PI)
+		if s.lens==2:s.target.y+=1.58
+	else:
+		s.wide_area=true
+		s.target=to_global(Vector3(a[1],v.elevation(a[1],a[2])+1.59,a[2]))
+		s.zoom=a[3]
+		s.pitch=a[4]
+		if s.lens==0:
+			s.orbit=0.
+			s.zoom=a[3]*.142
+			s.pitch=PI*.5
+	if s.actor:s.actor.visible=s.lens==3 and not s.eyes
