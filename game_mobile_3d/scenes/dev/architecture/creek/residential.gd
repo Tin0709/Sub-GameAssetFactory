@@ -146,14 +146,18 @@ func _process(dt:float)->void:
 func transitioning()->bool:
 	return cover.amount!=float(cut) or (upper!=null and storey.amount!=float(low))
 
-func observe(loc:Vector3,follow:bool,force:bool,inspect_lower:bool,dist:float,close:bool,eye:Vector3)->void:
-	var f:=to_local(loc)
-	if f.y>2.35:floor_index=1
-	if f.y<1.95:floor_index=0
+func under_roof(f:Vector3)->bool:
 	var inside:=cover.crosses(f)
 	if style==2 and absf(f.x)<1.932 and f.z>depth and f.z<8.1:inside=true
 	if style==0 and Rect2(5.5,-2.6,4.56,7.5).has_point(Vector2(f.x,f.z)):inside=true
 	if style==1 and (Rect2(-5.5,4.,11.,3.21).has_point(Vector2(f.x,f.z)) or Rect2(-4.92,-7.85,3.22,3.622).has_point(Vector2(f.x,f.z))):inside=true
+	return inside
+
+func observe(loc:Vector3,follow:bool,force:bool,inspect_lower:bool,dist:float,close:bool,eye:Vector3)->void:
+	var f:=to_local(loc)
+	if f.y>2.35:floor_index=1
+	if f.y<1.95:floor_index=0
+	var inside:=under_roof(f)
 	cut=force or (follow and inside)
 	low=upper!=null and ((follow and inside and floor_index==0) or (force and inspect_lower and not follow))
 	if transitioning():set_process(true)

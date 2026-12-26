@@ -106,8 +106,13 @@ func build_lot(id:String,defer_fit:=false):
 	field=SunMap.bake(illumination.bind(0),SunMap.RECT,2 if defer_fit else SunMap.PPM)
 	use_light(mat,field)
 	cover.setup(mat,[layers.roof])
-	stops=[["Hiên",entrance,depth+1.],["Phòng khách",.4,1.5],["Phòng ngủ",-3.,-1.5],["Bếp",2.,-1.4],["Phòng tắm",-.3,3.-depth]]
-	shots=[["Mặt tiền",11,5,21,0,2,1],["Phòng khách",.46,1.62,1.,4.,1.,3.],["Phòng ngủ",-2.54,1.58,-.58,-width+.9,.97,-depth+1.]]
+	var street_kitchen=address in STREET_KITCHENS
+	stops=[["Hiên",entrance,depth+1.],["Phòng khách",1.95 if street_kitchen else .4,-2.3 if street_kitchen else 1.5],["Phòng ngủ",-2.83,flex_door() if address in FRONT_BEDS else bedroom_door()],["Bếp",.55 if street_kitchen else 1.82,2.1 if street_kitchen else -1.4],["Phòng tắm",-.3,2.33-depth]]
+	var bed_sign=1. if address in FRONT_BEDS else -1.
+	shots=[["Mặt tiền",11,5,21,0,2,1],
+		["Phòng khách",1.83 if street_kitchen else .46,1.62,-1.03 if street_kitchen else 1.,4.,1.,-3. if street_kitchen else 3.],
+		["Phòng ngủ",-2.54,1.58,split_z()+bed_sign*.65,-width+.9,.97,bed_sign*(depth-1.)],
+		["Bếp",.46 if street_kitchen else 1.88,1.61,2. if street_kitchen else -.69,width-.7,1.2,depth-2. if street_kitchen else 1.-depth]]
 	if defer_fit:
 		if not "--split-shells" in OS.get_cmdline_user_args():pack_shell()
 		stream(false)
@@ -193,10 +198,42 @@ func light_windows()->void:
 	super.light_windows()
 	if not active:layers.glass.visible=dusk>.01 and not aged
 
+# The three original homes have hard-coded returns. On these parcels
+# use the authored porch and annex instead of a legacy style rectangle.
+func under_roof(f:Vector3)->bool:
+	var pt=Vector2(f.x,f.z)
+	var margin=.46 if cover.inside else .0
+	var under=Rect2(-width,-depth,2.*width,2.*depth).grow(margin).has_point(pt)
+	var porch=spec[6]
+	under=under or Rect2(-porch[0],depth,porch[0]+porch[1],porch[2]).grow(margin).has_point(pt)
+	if spec[7]!="none":
+		var extension=3.58 if spec[7]=="car" else 2.64 if spec[7]=="woodshed" else 2.
+		var run=6.51 if spec[7]=="car" else 3.84 if spec[7]=="woodshed" else 4.48
+		under=under or Rect2(width,-depth if spec[7]=="woodshed" else depth-run,extension,run).grow(margin).has_point(pt)
+	cover.inside=under
+	return under
+
 func room(p:Vector3)->String:
 	for entry in rooms:
 		if entry[0].has_point(Vector2(p.x,p.z)):return entry[2]
 	return "Sân"
+
+# Independently assigned street-side kitchens, screened dining rooms,
+# galley runs and family rooms. Keep address and furniture IDs unchanged.
+const STREET_KITCHENS=["Mill-1","Laurel-2","Elm-0","Elm-6","Ridge-0","Ridge-5","Oak-1","Oak-6","Six-4"]
+const GALLEYS=["Mill-0","Mill-3","Laurel-0","Laurel-4","Elm-2","Elm-5","Elm-9","Ridge-2","Ridge-7","Oak-4","Park-2","Six-2"]
+const DINING_ROOMS=["Mill-2","Mill-4","Laurel-1","Elm-1","Elm-3","Elm-7","Ridge-4","Oak-2","Park-1","Park-4","Six-3"]
+const FRONT_BEDS=["Mill-1","Laurel-4","Elm-3","Elm-5","Ridge-1","Ridge-4","Oak-2","Park-1","Six-2"]
+
+func split_z():
+	# The principal bedroom opens onto a hall, never into the bathroom.
+	return maxf(5.18-depth,[-.29,.23,.47][spec[9]])
+
+func bedroom_door():
+	return (-depth+3.19+split_z())*.5
+
+func flex_door():
+	return (depth+split_z())*.5
 
 func build_plan():
 	var guest=-(width+1.96)*.5
@@ -205,24 +242,39 @@ func build_plan():
 	var fr=[2.72,1.83,2.41][spec[9]]
 	var center=-(depth*.46)
 	var back=[[1.65-width,.88,1.38],[.88,.74,1.71],[width*.68,1.6,1.]]
-	envelope([[guest,fl,1.],[entrance,1.56],[lounge,fr,.926]],back,
-		[[center,1.45,1.],[depth*.56,1.37,1.04]],[[center,1.79,1.12],[depth*.55,1.35,1.71]])
+	var east=[[center,1.79,1.12],[depth*.55,1.35,1.71]]
+	if address in STREET_KITCHENS:
+		east[0]=[2.6-depth,1.02,1.23]
+		back[0]=[2.63-width,2.41,1.41]
+	elif address in GALLEYS:
+		east[1]=[depth-2.63,.94,1.24]
+		back[0]=[2.4-width,1.35,1.18]
+	envelope([[guest,fl,1.],[entrance,1.56],[lounge,fr,1.12]],back,
+		[[center,1.45,1.],[depth*.56,1.37,1.04]],east)
 	if spec[10]=="study":
 		# Front reading room opens to the entrance hall, bedroom stays private.
-		var length=depth+.19
-		wall_run(-1.96,-depth+.1655+length*.5,90,length,[depth*.45-length*.5+.1655])
+		var length=depth-.1655+split_z()+.185
+		var mid=-depth+.1655+length*.5
+		wall_run(-1.96,mid,90,length,[mid-bedroom_door()])
 		partition(-1.96,depth-.62,90,.909)
 	else:
-		wall_run(-1.96,0,90,2.*(depth-.1655),[-depth*.45,depth*.45])
-	partition((-width+.1655-2.041)*.5,0,0,width-.1655-2.041)
+		wall_run(-1.96,0,90,2.*(depth-.1655),[-flex_door(),-bedroom_door()])
+	partition((-width+.1655-2.041)*.5,split_z(),0,width-.1655-2.041)
 	wet_corner(-1.879,1.26,-depth+3.11)
-	if spec[10]=="den":partition(width-1.4,.06,0,2.469)
+	if address in DINING_ROOMS:
+		var end=width-.166
+		wall_run((end+1.23)*.5,0,0,end-1.23,[.21])
+	elif address in STREET_KITCHENS:
+		partition(width-1.76,0,0,3.188)
+	elif spec[10]=="den":
+		partition(width-1.4,.06,0,2.469)
 	cap()
-	zone(guest,-depth*.5,width-1.96,depth,"Phòng ngủ")
-	zone(guest,depth*.5,width-1.96,depth,"Phòng trẻ" if spec[10]=="child" else "Phòng may" if spec[10]=="sew" else "Thư phòng")
+	var extra="Phòng trẻ" if spec[10]=="child" else "Phòng may" if spec[10]=="sew" else "Thư phòng"
+	zone(guest,(-depth+split_z())*.5,width-1.96,depth+split_z(),extra if address in FRONT_BEDS else "Phòng ngủ")
+	zone(guest,flex_door(),width-1.96,depth-split_z(),"Phòng ngủ" if address in FRONT_BEDS else extra)
 	zone(-.35,-depth+1.55,3.13,3.11,"Phòng tắm")
-	zone((width+1.26)*.5,-depth*.5,width-1.26,depth,"Bếp")
-	zone((width-1.96)*.5,depth*.5,width+1.96,depth,"Phòng khách")
+	zone((width+1.26)*.5,-depth*.5,width-1.26,depth,"Phòng khách" if address in STREET_KITCHENS else "Bếp")
+	zone((width-1.96)*.5,depth*.5,width+1.96,depth,"Bếp" if address in STREET_KITCHENS else "Phòng khách")
 
 
 func build_roofs():
@@ -359,32 +411,35 @@ func age_lot():
 func fit():
 	fitted=true
 	layer="decor"
+	var swap=address in FRONT_BEDS
+	var face=180. if swap else 0.
+	var side=-1. if swap else 1.
 	furnishing_slot="master"
-	at(-width+1.565,0,-depth+1.48)
+	at(-width+1.565,0,side*(1.48-depth),face)
 	bed(DENIM if spec[9] else MOSS)
-	at(-width+2.98,0,-depth+.73)
+	at(-width+2.98,0,side*(.73-depth),face)
 	chest(.812,2)
 	lamp(.691)
-	at(-width+.99,0,-.59,180)
+	at(-width+1.14,0,split_z()-.575*side,180.-face)
 	wardrobe()
 	furnishing_slot=spec[10]
-	at(-width+1.35,0,depth-1.53,180)
+	at(-width+1.35,0,side*(depth-1.53),180.-face)
 	if spec[10]=="child":
 		bed("a55847",1.244)
-		at(-width+2.79,0,depth-.72,180)
+		at(-width+2.79,0,side*(depth-.72),180.-face)
 		chest(1.052)
 		books(-.36,.934,0,5)
 	else:
 		if spec[10]=="study":
 			at(-3.,0,depth-1.85,180.)
 			quilt(0,0,2.6,2.21,WINE,LINEN)
-			at(-2.46,0,depth-.69,180.)
+			at(-3.47,0,depth-.79,180.)
 			sofa(DENIM,2)
-		at(-width+.609,0,2.,90.)
+		at(-width+.66,0,split_z()+1.44,90.)
 		table(1.82,.796,.79)
 		if spec[10]=="den":computer(0,.79,0,true)
 		else:books(-.72,.792,0,5)
-		at(-width+1.48,0,2.,90.)
+		at(-width+1.56,0,split_z()+1.44,90.)
 		chair(0,0)
 		at(-width+.85 if spec[10]=="study" else -width+2.256,0,depth-.67,180)
 		chest(1.23 if spec[10]=="study" else 1.571)
@@ -394,17 +449,42 @@ func fit():
 	at(-1.423,0,-depth+1.842,90)
 	tub()
 	furnishing_slot="kitchen"
-	at(width-1.87,0,-depth+.624)
-	kitchen(MOSS,1.,.4585)
-	at((width+1.26)*.5,0,-depth*.38)
+	var front=address in STREET_KITCHENS
+	var galley=address in GALLEYS
+	if front or galley:
+		at(width-.69,0,maxf(2.64,depth-2.82) if front else -depth+2.82,-90)
+	else:
+		at(width-1.87,0,-depth+.661)
+	kitchen(MOSS if spec[9]==0 else CREAM if spec[9]==1 else DENIM,1.,.4585)
+	if front:
+		at(width*.515,0,depth*.49,90.)
+	elif galley:
+		at((width+.1)*.5,0,-depth*.49)
+	else:
+		at((width+1.26)*.5,0,-depth*(.43 if address in DINING_ROOMS else .355),90. if address in DINING_ROOMS else 0.)
 	dining()
 	furnishing_slot="lounge"
-	at(width*.54,0,depth*.531)
-	quilt(0,0,3.25,2.62,DENIM if spec[9] else WINE,LINEN)
-	at(1.764,0,depth*.531,90)
-	sofa(MOSS if spec[10]=="sew" else DENIM if spec[10]=="den" else WINE,2 if depth<5. else 3)
-	at((width+1.)*.5,0,depth*.531,90)
-	table(1.193,.639,.474)
-	mug(.171,.475,0,LINEN)
-	at(width-.635,0,depth*.531,-90)
-	crt()
+	var cloth=MOSS if spec[10]=="sew" else DENIM if spec[10]=="den" else WINE
+	if front:
+		var x=(width+1.26)*.5
+		at(x,0,-depth*.48)
+		quilt(0,0,2.92,3.46,WINE,LINEN)
+		at(x,0,.82-depth)
+		sofa(cloth,3)
+		at(x,0,-depth*.49)
+		table(1.193,.639,.474)
+		mug(.171,.475,0,LINEN)
+		at(x,0,-.673,180.)
+		crt()
+	else:
+		var wide=address in DINING_ROOMS
+		var x=width*.574
+		at(x,0,depth*.531)
+		quilt(0,0,3.25,2.62,DENIM if spec[9] else WINE,LINEN)
+		at(width-.79 if wide else 1.764,0,depth*.531,-90. if wide else 90.)
+		sofa(cloth,2 if depth<5. else 3)
+		at(x,0,depth*.531,90)
+		table(1.193,.639,.474)
+		mug(.171,.475,0,LINEN)
+		at(1.69 if wide else width-.718,0,depth*.531,90. if wide else -90.)
+		crt()

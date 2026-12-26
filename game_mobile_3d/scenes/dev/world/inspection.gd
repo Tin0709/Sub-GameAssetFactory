@@ -55,6 +55,20 @@ func run(w,path):
 	if "audit" in w.args:
 		await audit(w,path)
 		return
+	if "plans" in w.args:
+		w.manual=true
+		w.set_hour(930)
+		for row in w.street.plan.yards:
+			var b=row[2]
+			if "each" not in w.args and b.address not in ["Mill-0","Mill-1","Elm-2","Ridge-4","Ridge-7","Oak-1","Oak-4","Park-4","Six-4"]:continue
+			var loc=b.to_global(Vector3(b.entrance,0,b.depth-1.))
+			w.teleport(loc.x,loc.z)
+			w.camera.set_orthogonal(16.,.08,300.)
+			w.camera.transform=b.global_transform*Transform3D(Basis(Vector3.RIGHT,-PI*.5),Vector3(0,26,0))
+			w.street.plan.update_houses(loc,w.camera.position,true)
+			b.cover.advance(true,1.)
+			await snap(w,path,b.address)
+		return
 	if "corridor" in w.args:
 		var points={
 			"laurel":[95,14,87,127,0,83],
