@@ -89,9 +89,22 @@ static func windrow(material):
 			st.set_normal(Vector3.UP)
 			for delta in [Vector3(-.07,0.,0.),Vector3(.09,0.,0.),Vector3(.19,.041*i-.075,sign*.18)]:
 				st.add_vertex(point+delta)
-	var mesh=st.commit()
+	st.index()
+	var data=st.commit_to_arrays()
+	var mesh=ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,data,[],{.059:distant_row(data[Mesh.ARRAY_INDEX])})
 	mesh.surface_set_material(0,material)
 	return mesh
+
+static func distant_row(triangles):
+	# Keep both sealed ends but span the ridge in one interval.
+	var far=PackedInt32Array()
+	for i in 4:
+		for k in [0,1,2,3,4,5]:
+			var end_vertex=k in [2,4,5]
+			far.append(triangles[6*i+k+(48 if end_vertex else 0)])
+	for j in [72,93]:far.append_array(triangles.slice(j,j+9))
+	return far
 
 func store(map,x,z,angle):
 	var y=map.ground(x,z)

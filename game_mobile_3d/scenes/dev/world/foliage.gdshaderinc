@@ -42,8 +42,16 @@ void vertex(){
     tint*=canopy_gain*(1.+vec3(.52,.72,1.)*shade_lift*max(-axis.y,0.));
  }
  if(blade>.5){
-    vec2 d=p.xz-hero.xz;
-    float crest=sin(TIME*2.2-p.x*.45-p.z*.82);
+    vec2 stem=p.xz;
+#ifndef TREE_CROWN
+    if(blade>1.16 && blade<1.5){
+        stem=MODEL_MATRIX[3].xz;
+        float ripe=fract(dot(stem,vec2(.142,.275)));
+        tint*=mix(vec3(.83,.81,.71),vec3(1.08,1.04,1.16),ripe);
+    }
+#endif
+    vec2 d=stem-hero.xz;
+    float crest=sin(TIME*2.2-stem.x*.45-stem.y*.82);
     vec2 sway=vec2(.061,.027)*crest;
     if(blade<1.5)sway+=d*.69*(1.-smoothstep(.04,.73,length(d)));
     // Transform the prevailing wind into the rotated plant's own coordinates.

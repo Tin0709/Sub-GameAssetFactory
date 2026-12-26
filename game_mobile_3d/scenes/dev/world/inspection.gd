@@ -12,8 +12,15 @@ const TREELINE={"pasture":[-460,205,-495,185,2.,5.],"pine":[-426,-517,-404,-503,
 	"canal":[-47,-162,-55,-176,3.1,6.],"maples":[-248,145,-236,134,1.73,5.5],
 	"apples":[120,-36,127,-41,1.7,3.8],"sycamore":[196,-32,210,-31,1.78,4.6],
 	"rise":[-45,-511,-88,-489,10.,12.],"dairy":[278,-87,312,-64,3.,-3.]}
+const GRAIN={
+	"corn":[383,10,382,-24,1.68,1.28],"tassel":[380,-5,380,-8,1.84,1.5],
+	"end":[317,19,388,-8,5.62,1.9],"long":[346,52,422,-16,25.,1.1],
+	"stands":[202,106,208,178,2.18,1.15],"cobs":[202,151,212,149,1.24,1.43],
+	"wheat":[266,13,268,-16,1.63,1.16],"head":[260,-5,259,-8,1.01,.65],
+	"oakes":[-157,458,-265,409,7.63,2.8],"hyde":[-516,99,-563,147,3.14,1.9],
+	"willow":[-538,465,-474,448,4.3,1.48],"rolls":[177.84,462.07,180.5,463.5,1.56,.68]}
 func treeline(w,key):
-	var v=TREELINE[key]
+	var v=GRAIN[key] if key in GRAIN else TREELINE[key]
 	var y=w.valley.ground(v[0],v[1])
 	return [v[0],y+v[4],v[1],v[2],y+v[5],v[3]]
 const SPOTS={
@@ -55,6 +62,14 @@ func at_lamp(w,key):
 func run(w,path):
 	await wait_frames(14)
 	w.get_node("Interface").hide()
+	if "grain" in w.args and "perf" not in w.args:
+		for key in GRAIN:
+			pose(w,treeline(w,key))
+			await wait_frames(16)
+			for m in ([390,720,930,1050] if "hours" in w.args else [720]):
+				w.set_hour(m)
+				await snap(w,path,"%s-%04d"%[key,m])
+		return
 	if "harvest" in w.args:
 		var fields={
 			"willow":[-575,452,-439,486,33.],"windrow":[-538,465,-506,464,1.68],
@@ -852,6 +867,9 @@ func measure(w,path):
 		var shots=["town","farm","forest","elm","timber","station","dairy","meadow","night","travel"]
 		var crowns="crowns" in w.args
 		if crowns:shots=["pasture","pine","hardwood","birch","fork","rise"]
+		if "grain" in w.args:
+			crowns=true
+			shots=["corn","stands","long","wheat","oakes","hyde","willow","rolls"]
 		if "skyline" in w.args:shots=SKYLINE.keys()
 		if "lampspeed" in w.args:
 			shots=LANTERN.keys()

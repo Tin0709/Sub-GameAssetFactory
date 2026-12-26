@@ -3,6 +3,7 @@ const Ecology=preload("ecology.gd")
 const OUTCROP=7
 var map
 var outcrops={}
+const Cereal=preload("cereal.gd")
 var harvest=preload("haymaking.gd").new()
 var mat=ShaderMaterial.new()
 var canopy_mat=ShaderMaterial.new()
@@ -83,18 +84,20 @@ func setup(m,t):
 				timber(root.x,length,root.z,.067,.206,.067,Color("704526"))
 				timber(root.x,length+.115,root.z,.038,.044,.038,Color("d6ae68"))
 		if k==7:
-			maize()
+			Cereal.maize(batch)
 		for l in (0 if k in [7,11,12,13,15,16,17] else 10 if k==6 else 8):
 			var a=rand()*TAU
 			var u=Vector3(cos(a),0,sin(a))
 			var p=u*rand()*.395
 			var h=(.49+rand()*.51)*[.44,.39,.58,.97,.29,.36,.91,1.87,.28,.44,.28,.4,.4,.4,.74][k]
-			sprig(p,u*(.095 if k!=7 else .2),h,color.darkened(rand()*.16).srgb_to_linear())
-			if k==6 and l<4:sprig(p+Vector3.UP*h,u*.056,.19,Color("ffe182").srgb_to_linear())
+			var hue=color.darkened(rand()*.16).srgb_to_linear()
+			if k==6:Cereal.wheat(batch,p,u,h,hue,l)
+			else:sprig(p,u*.095,h,hue)
 		if k==0 or k==2:
 			sprig(Vector3.ZERO,Vector3(.02,0,.02),.55,Color("637a2b").srgb_to_linear())
 			for a in [0.,1.57]:sprig(Vector3.UP*.525,Vector3(.072,0,0).rotated(Vector3.UP,a),.09,Color("fff4cf" if k==0 else "b690f2").srgb_to_linear())
-		var mesh=batch.commit()
+		batch.index()
+		var mesh=Cereal.ranges(batch.commit(),k)
 		mesh.surface_set_material(0,mat)
 		herbs.append(mesh)
 	# Gravel breaks the surface only in shallow clusters. The bottom extends
@@ -108,25 +111,6 @@ func setup(m,t):
 	herbs.append(shingle)
 	harvest.survey(self)
 	herbs.append(harvest.windrow(mat))
-
-func maize():
-	# One stalk per metre. Two-sided tapered leaves share the crop wind mask.
-	for yaw in [0.,PI*.5]:
-		sprig(Vector3.ZERO,Vector3(.046,0,0).rotated(Vector3.UP,yaw),1.96,Color("839439").srgb_to_linear())
-		sprig(Vector3.UP*1.9,Vector3(.052,0,0).rotated(Vector3.UP,yaw),.234,Color("d3ab5a").srgb_to_linear())
-	for j in 7:
-		var root=Vector3.UP*(.27+.193*j)
-		var dir=Vector3.RIGHT.rotated(Vector3.UP,2.79*j)
-		var side=dir.cross(Vector3.UP)
-		var color=Color("486527").lerp(Color("97ae42"),j*.136).srgb_to_linear()
-		for i in [0,1,2,2,3,0,3,2,4]:
-			var reach=[0.,.36,.62][i/2]
-			var y=[0.,.285,.12][i/2]
-			var width=[.043,.114,0.][i/2]
-			batch.set_color(color*(.62+reach))
-			batch.set_normal(Vector3.UP)
-			batch.set_uv(Vector2(1.,reach+.1))
-			batch.add_vertex(root+Vector3.UP*y+dir*reach+side*width*(1 if i%2 else -1))
 
 func rand():return rng.randf()
 func timber(x,y,z,w,h,d,col):
