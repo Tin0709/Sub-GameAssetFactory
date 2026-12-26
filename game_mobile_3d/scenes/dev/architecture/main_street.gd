@@ -33,6 +33,40 @@ const NAMES:=["Rau quả","Dãy kệ","Thu ngân","Đông lạnh","Nhân viên",
 var inspect_lower:=false
 var residential:=-1
 var location:=""
+var cam_y:=0.
+func home():
+	return plan.homes[residential] if residential>=0 and residential<plan.homes.size() else null
+
+func select_house(i:int)->void:
+	if i>=plan.homes.size():return
+	residential=i
+	inspect_lower=false
+	at_finch=false
+	if not covered:command("roof")
+	review.tab=review.DETAIL
+	set_lens(1)
+
+func neighbourhood()->void:
+	if plan.homes.size()<2:return
+	select_house(1)
+	review.pair=true
+	target=Vector3(67.,1.5,33.)
+	zoom=1.48
+	orbit=deg_to_rad(202.)
+	pitch=.564
+	frame_view()
+
+func focus_level(level:int)->void:
+	if not home():return
+	inspect_lower=level==0
+	set_lens(1)
+	if covered:command("roof")
+	target=home().position+Vector3.UP*level*3.2
+	pitch=1.363
+	orbit=PI
+	zoom=.572
+	frame_view()
+
 var at_finch:=false
 const FINCH_POINTS:=[Vector2(3.44,18.96),Vector2(-3.21,10.21),Vector2(.04,4.95),Vector2(1.25,2.27),Vector2(-2.89,-1.584),Vector2(5.87,1.43),Vector2(9.96,3.06),Vector2(-.94,-5.88)]
 const FINCH_NAMES:=["Trụ bơm","Sân xe","Cửa tiệm","Thu ngân","Tủ lạnh","Cà phê","Bơm hơi","Nhập hàng"]
@@ -75,6 +109,18 @@ func update_cover()->void:
 	gas.canopy_open=not covered or (follow and (gas.canopy.crosses(f) or blocks))
 	if actor:
 		var loc:Vector3=player.global_position
+		var place:=""
+		for house in plan.homes:
+			var fpos:Vector3=house.to_local(loc)
+			if absf(fpos.x)>10.4 or absf(fpos.z)>11.2:continue
+			var field=house.high_field if house.floor_index==1 and house.high_field else house.field
+			plan.market.ambient.shade(fpos,house.mat.get_shader_parameter("night"),not house.aged,field)
+			place=house.name+"   /   T"+str(house.floor_index+1)+"   ·   "+house.room(fpos)
+			break
+		if location!=place:
+			location=place
+			lab.panel.queue_redraw()
+		if not place.is_empty():return
 		var near_station:=loc.distance_squared_to(gas.position)<loc.distance_squared_to(plan.market.position)
 		var b=gas if near_station else plan.market
 		plan.market.ambient.shade(b.to_local(loc),b.mat.get_shader_parameter("night"),not b.aged,gas.field if near_station else null)
@@ -86,6 +132,16 @@ func next_stop(index:=-1)->void:
 	if not player:return
 	if lens!=3:set_lens(3)
 	point=index if index>=0 and index<STOPS.size() else (point+1)%STOPS.size()
+	if home():
+		var stop:Array=home().stops[point]
+		cam_y=stop[3] if stop.size()>3 else 0.
+		target=home().to_global(Vector3(stop[1],cam_y+.01,stop[2]))
+		player._reset_map_actor_at(target,PI)
+		orbit=PI+(0. if eyes or (residential==2 and point==4) else .55)
+		pitch=.102 if eyes else .862
+		zoom=1. if eyes else .635
+		frame_view()
+		return
 	var p:Vector2=FINCH_POINTS[point] if at_finch else STOPS[point]
 	var b=plan.station if at_finch else plan.market
 	target=b.to_global(Vector3(p.x,.01,p.y))
@@ -104,7 +160,8 @@ func pov()->void:
 	eyes=not eyes
 	actor.visible=not eyes
 	zoom=1.
-	orbit=deg_to_rad(31.) if eyes else atan2(ARM.x,ARM.z)
+	orbit=(PI if eyes else PI+.49) if home() else (deg_to_rad(31.) if eyes else atan2(ARM.x,ARM.z))
+	if home() and not eyes:zoom=.66
 	pitch=.067 if eyes else asin(ARM.y/ARM.length())
 	frame_view()
 
@@ -159,6 +216,8 @@ func show_layout(index:int)->void:
 		if plan.market:plan.market.ambient.detach()
 		plan.free()
 	plan=Plans.new()
+	residential=-1
+	inspect_lower=false
 	layout=index
 	review.clear_pin()
 	at_finch=false
@@ -208,6 +267,8 @@ func set_lens(index:int,extra:=false)->void:
 	orbit=0.
 	pitch=0.
 	var pos:Vector2=Plans.EXTRA[layout] if extra else Plans.FOOT[layout]
+	cam_y=0.
+	if home():pos=Vector2(home().position.x-home().entrance,32.71)
 	if at_finch:pos=Vector2(48.31,15.7)
 	if player:
 		player._reset_map_actor_at(Vector3(pos.x,.01,pos.y),.15)
@@ -243,6 +304,23 @@ func set_lens(index:int,extra:=false)->void:
 		elif lens==3:
 			orbit=0.
 			pitch=.717
+	if home():
+		orbit=PI
+		if lens==0:
+			target=home().position
+			zoom=.093
+		if lens==1:
+			orbit=PI+.45
+			target=home().position+Vector3(0.,1.653,-1.)
+			zoom=.613
+			pitch=.483
+		if lens==2:
+			target=home().to_global(Vector3(4.,1.672,15.85))
+			orbit=PI+.378
+			pitch=-.105
+		if lens==3:
+			zoom=.721
+			pitch=.814
 	lighting()
 	frame_view()
 
@@ -271,7 +349,8 @@ func _process(dt:float)->void:
 	if lens==3:
 		if player:
 			target=player.showcase_display_position()
-			target.y=maxf(0.,target.y)
+			cam_y=lerpf(cam_y,maxf(0.,target.y),1.-exp(-dt*17.))
+			target.y=cam_y if not eyes else target.y
 			frame_view()
 		return
 	var input:=Input.get_vector("move_left","move_right","move_forward","move_backward")
@@ -284,6 +363,9 @@ func _process(dt:float)->void:
 
 func option(key:String,index:=-1)->void:
 	if not plan.market:return
+	for h in plan.homes:
+		if key=="edges":h.param("finish_mode",(plan.market.finish_mode+1)%4 if index<0 else index)
+		if key=="reveal":h.param("reveal_mode",(plan.market.cover.mode+1)%3 if index<0 else index)
 	for m in [plan.market,plan.station]:
 		match key:
 			"edges":
@@ -297,7 +379,9 @@ func option(key:String,index:=-1)->void:
 
 func command(action:String)->void:
 	match action:
+		"block":neighbourhood()
 		"pair":
+			residential=-1
 			if not plan.station:return
 			set_lens(1)
 			review.pair=true
@@ -308,17 +392,18 @@ func command(action:String)->void:
 			frame_view()
 		"fuel":
 			if plan.station:
+				residential=-1
 				at_finch=not at_finch
 				set_lens(1 if lens==0 else lens)
 		"edges","leaves","reveal":option(action)
 		"fresh","aged":
 			if plan.market:
-				for m in [plan.market,plan.station]:m.condition(action=="aged")
+				for m in [plan.market,plan.station]+plan.homes:m.condition(action=="aged")
 				lighting()
 				update_cover()
 		"age":
 			if plan.market:
-				for m in [plan.market,plan.station]:m.condition(not m.aged)
+				for m in [plan.market,plan.station]+plan.homes:m.condition(not m.aged)
 				lighting()
 				update_cover()
 		"greenery","wear","story":
@@ -326,6 +411,7 @@ func command(action:String)->void:
 				var group:Node3D=plan.market.layers[action]
 				group.visible=not group.visible
 				plan.station.layers[action].visible=group.visible
+				for h in plan.homes:h.layers[action].visible=group.visible
 		"pov":pov()
 		"roof":
 			covered=not covered
@@ -338,7 +424,9 @@ func command(action:String)->void:
 		"reset":set_lens(lens)
 		"stop":next_stop()
 		_:
-			if action.begins_with("lens"):set_lens(action.right(1).to_int())
+			if action.begins_with("house"):select_house(action.right(1).to_int())
+			elif action.begins_with("level"):focus_level(action.right(1).to_int())
+			elif action.begins_with("lens"):set_lens(action.right(1).to_int())
 			elif action.begins_with("layout"):
 				if layout!=action.right(1).to_int():show_layout(action.right(1).to_int())
 			else:review.action(self,action)
@@ -350,6 +438,8 @@ func handle(event:InputEvent)->void:
 			KEY_BRACKETRIGHT:lab.command("next")
 			KEY_X:lab.command("swap")
 			KEY_Q:lab.command("pair")
+			KEY_U:lab.command("block")
+			KEY_5,KEY_6,KEY_7:lab.command("house"+str(event.keycode-KEY_5))
 			KEY_K:lab.command("fuel")
 			KEY_E:lab.command("edges")
 			KEY_P:lab.command("leaves")
