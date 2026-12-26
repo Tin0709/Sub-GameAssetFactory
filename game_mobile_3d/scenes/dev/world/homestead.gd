@@ -588,6 +588,11 @@ func build_wing():
 func age_lot():
 	preload("home_story.gd").build(self)
 
+func kitchen(c,fit_x:=1.,back_depth:=.48)->void:
+	super.kitchen(c,fit_x,back_depth)
+	if address in LOTS:
+		preload("kitchen_life.gd").dress(self,c,fit_x,back_depth)
+
 func mug(x,y,z,c)->void:
 	# Keep the handles pointing outwards, away from both plate rims.
 	var table_frame=frame
