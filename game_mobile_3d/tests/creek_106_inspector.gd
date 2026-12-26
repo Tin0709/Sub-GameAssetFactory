@@ -24,6 +24,7 @@ func catalog_images():
 				if story!=only_story:
 					story=only_story
 					s.command("aged" if story else "fresh")
+			v.show_walls=not solo and r.id in ["creek.strip_lamp","creek.row_light","creek.ceiling"]
 			v.select(r)
 			if solo:
 				v.factor=.82

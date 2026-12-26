@@ -127,14 +127,14 @@ func approach(r):
 	var c:Vector3=r.center
 	match r.id:
 		"creek.tissue":return c+r.frame.basis.orthonormalized()*Vector3(.51,.21,.42)
-		"creek.headstone":return c+Vector3(.21,.63,1.95)
+		"creek.headstone":return c+(Vector3(-.42,.55,1.48) if r.slot=="2-3" else Vector3(.21,.63,1.95))
 		"creek.offering":return c+Vector3(1.22,.83,-1.31)
 		"creek.reliefcot":return c+Vector3(-c.x,1.17,-.25)
 		"creek.books":
 			if str(r.slot).begins_with("archive"):return c+Vector3(1.11,.05,-.07)
 		"creek.mains":return c+Vector3(.49,.62,-1.97)
 		"creek.bench":
-			if r.place=="house0":return c+Vector3(-.25,1.02,1.21)
+			if r.place=="house0":return c+Vector3(1.34,1.39,.25 if str(r.slot)=="1" else -.46)
 		"creek.lamp":
 			if r.slot=="pastor":return c+Vector3(-.43,.44,-1.43)
 		"creek.planter":
