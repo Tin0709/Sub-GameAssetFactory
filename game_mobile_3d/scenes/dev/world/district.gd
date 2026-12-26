@@ -4,7 +4,8 @@ var tractor
 var clinic
 var yards=[]
 var outbreak=Node3D.new()
-var residents={}
+var pool=[]
+var occupied=[null,null,null]
 var streetlamps=[]
 var trial=false
 func build(_index:int)->void:
@@ -41,6 +42,14 @@ func build(_index:int)->void:
 			for h in [.45,.94]:box(x+1.3,y+h,13.,2.61,.16,.098,"91683f")
 	if not trial:
 		preload("county.gd").new().build(self)
+		# Three mutable near instances. No regeneration in the middle of walking.
+		for i in 3:
+			var b=Home.new()
+			add_child(b)
+			b.build(i)
+			b.position=Vector3(0,-400.,0)
+			b.hide()
+			pool.append(b)
 	finish()
 	clay.set_shader_parameter("rural_finish",true)
 func patch(x,z,w,d,color,level:float)->void:
@@ -54,25 +63,29 @@ func update_houses(point:Vector3,eye:Vector3,follow:bool):
 	if clinic:
 		var inside=clinic.to_local(point)
 		clinic.set_cutaway(follow and absf(inside.x)<24 and inside.z<3 and inside.z> -40)
+	var best=[null,null,null]
+	var radii=[26.,26.,26.]
 	for row in yards:
-		var key=row[0]
 		var distance=p.distance_to(row[1])
-		if not residents.has(key) and distance<42.:
-			var b=Home.new()
-			add_child(b)
-			b.transform=row[2].transform
-			b.build(row[3])
-			b.name=key
-			b.condition(market.aged)
-			residents[key]=b
-			row[2].hide()
-		if not residents.has(key):continue
-		var b=residents[key]
-		if distance>61.:
-			b.queue_free()
-			residents.erase(key)
-			row[2].show()
-		else:
-			if b.aged!=market.aged:b.condition(market.aged)
-			b.param("night",market.mat.get_shader_parameter("night"))
-			b.observe(point,follow,false,false,point.distance_to(eye),distance<31.,eye)
+		var style=row[3]
+		if distance<radii[style]:
+			best[style]=row
+			radii[style]=distance
+	for i in 3:
+		var row=best[i]
+		var b=pool[i]
+		if row!=occupied[i]:
+			if occupied[i]:occupied[i][2].show()
+			occupied[i]=row
+			if row:
+				row[2].hide()
+				b.transform=row[2].transform
+				b.name=row[0]
+				b.show()
+			else:
+				b.hide()
+				b.position=Vector3(0,-400,0)
+		if not row:continue
+		if b.aged!=market.aged:b.condition(market.aged)
+		b.param("night",market.mat.get_shader_parameter("night"))
+		b.observe(point,follow,false,false,point.distance_to(eye),true,eye)
