@@ -451,10 +451,10 @@ func basin_top(x,z,w,d,top,depth,cx,cz,iw,id,stone=false):
 	box(cx,bottom+.014,cz,iw,.028,id,china,print_face(0 if stone else 1,deck,Faces.TOP))
 	if stone:
 		surround(cx,top+.006,cz,iw+.084,.012,id+.084,SILVER,METAL,cx,cz,iw-.044,id-.044)
-		surround(cx,(bottom+top)*.5,cz,iw,depth,id,"899fa4",METAL,cx,cz,iw-.042,id-.042)
+		surround(cx,(bottom+top+.028)*.5,cz,iw,depth-.028,id,"899fa4",METAL,cx,cz,iw-.042,id-.042)
 
 func tap(x,y,z):
-	box(x,y+.152,z,.07,.304,.068,SILVER,METAL)
+	box(x,y+.1455,z,.07,.291,.068,SILVER,METAL)
 	box(x,y+.317,z+.119,.077,.052,.306,"c3ceca",METAL)
 	box(x,y+.263,z+.237,.061,.056,.064,IRON,METAL)
 	for side in [-1,1]:

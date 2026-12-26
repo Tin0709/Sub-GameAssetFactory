@@ -413,7 +413,7 @@ func hardware():
 			box(0,-.164 if j==3 else -.084,0,.074,.862 if j==3 else (1.022 if big else .681),.074,WALNUT,print_face(61,WOOD,Faces.WRAP))
 			if j==0:
 				box(.081,.238,0,.276,.119,.142,IRON,print_face(81,METAL,Faces.PAIR))
-				for dz in [-.045,.045]:sculpt(Form.HOOK,-.129,.207,dz,.187,.181,.052,IRON,print_face(81,METAL,Faces.PAIR))
+				for dz in [-.038,.038]:sculpt(Form.HOOK,-.129,.206,dz,.187,.172,.048,IRON,print_face(81,METAL,Faces.PAIR))
 			if j==1:sculpt(Form.AXE,.094,.355,0,.409,.308,.137,RED,print_face(82,METAL,Faces.PAIR))
 			if j==3:
 				box(0,.27,0,.236,.048,.095,HONEY,WOOD)

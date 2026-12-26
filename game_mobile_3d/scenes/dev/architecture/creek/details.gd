@@ -442,7 +442,7 @@ func draw_panel(t):
 			r(13,8,6,7,M)
 			r(10,9,12,7,"d8dbd0")
 			text("12",10,9,K)
-			for y in [4,28-8]:r(1,y,30,1,P)
+			for y in [4,20]:r(1,y,30,1,P)
 		82:
 			p.fill(Color("954130"))
 			r(26,0,6,24,S)

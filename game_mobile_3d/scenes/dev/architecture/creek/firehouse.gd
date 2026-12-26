@@ -380,7 +380,7 @@ func locker(i):
 	box(0,1.122,-.328,.839,2.22,.091,STEEL,print_face(93,METAL))
 	for side in [-1,1]:box(side*.392,1.117,0,.067,2.234,.735,BLUE,METAL)
 	for y in [.111,.48,1.784,2.204]:box(0,y,0,.719,.064,.739,BLUE,print_face(93,METAL) if y==1.784 else METAL)
-	box(0,1.432,-.122,.156,.544,.407,IRON,METAL)
+	box(0,1.432,-.122,.156,.526,.407,IRON,METAL)
 	if i!=3:
 		part_name="Áo phản quang"
 		sculpt(Form.COAT,0,1.153,.026,.69,1.102,.324,STEEL,print_face(94,CLOTH,Faces.PAIR))
