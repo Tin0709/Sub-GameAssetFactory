@@ -111,6 +111,14 @@ var at_finch:=false
 const FINCH_POINTS:=[Vector2(3.44,18.96),Vector2(-3.21,10.21),Vector2(.04,4.95),Vector2(3.43,1.29),Vector2(-2.89,-1.584),Vector2(5.87,2.06),Vector2(9.96,3.06),Vector2(-.94,-5.88)]
 const FINCH_NAMES:=["Trụ bơm","Sân xe","Cửa tiệm","Thu ngân","Tủ lạnh","Cà phê","Bơm hơi","Nhập hàng"]
 
+func actor_house(loc:Vector3):
+	for house in plan.homes:
+		var fpos:Vector3=house.to_local(loc)
+		if house.style>=5 and house.style<8 and absf(fpos.x)>5.:continue
+		if absf(fpos.x)>maxf(10.4,house.width+1.) or absf(fpos.z)>11.2:continue
+		return house
+	return null
+
 func update_cover()->void:
 	if not plan.market:return
 	var follow:=lens==3 and not eyes
@@ -162,14 +170,12 @@ func update_cover()->void:
 	if actor:
 		var loc:Vector3=player.global_position
 		var place:=""
-		for house in plan.homes:
+		var house=actor_house(loc)
+		if house:
 			var fpos:Vector3=house.to_local(loc)
-			if house.style>=5 and house.style<8 and absf(fpos.x)>5.:continue
-			if absf(fpos.x)>maxf(10.4,house.width+1.) or absf(fpos.z)>11.2:continue
 			var field=house.high_field if house.floor_index==1 and house.high_field else house.field
-			plan.market.ambient.shade(fpos,house.mat.get_shader_parameter("night"),not house.aged and circuit in [0,1],field)
+			plan.market.ambient.shade(fpos,house.dusk,not house.aged and circuit in [0,1],field,house is CountyHome)
 			place=house.name+"   /   T"+str(house.floor_index+1)+"   ·   "+house.room(fpos)
-			break
 		if location!=place:
 			location=place
 			lab.panel.queue_redraw()

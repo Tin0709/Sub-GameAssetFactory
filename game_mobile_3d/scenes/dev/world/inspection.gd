@@ -41,6 +41,23 @@ func pose(w,entry):
 func run(w,path):
 	await wait_frames(14)
 	w.get_node("Interface").hide()
+	if "threshold" in w.args:
+		for spot in [["Mill-0",.85],["Six-P",.21],["Park-L",.83],["Oak-4",1.63]]:
+			var b=w.street.plan.yards.filter(func(row):return row[0]==spot[0]).front()[2]
+			for offset in [4.,.06,-1.36,spot[1]-b.depth]:
+				var pos=b.to_global(Vector3(b.entrance,0,b.depth+offset))
+				w.teleport(pos.x,pos.z)
+				w.street.orbit=b.rotation.y+.32
+				w.street.zoom=.357
+				await wait_frames(24)
+				for m in [720,1050,1320,0]:
+					if m==0:w.cycle_state()
+					w.set_hour(1320 if m==0 else m)
+					var id="%s_%d_%04d"%[spot[0],roundi(offset*100),m]
+					await snap(w,path,id)
+					print("ACTOR ",id," ",w.street.plan.market.ambient.previous," ",b.to_local(w.street.player.position))
+				w.cycle_state()
+		return
 	if "overflight" in w.args:
 		await flyby(w,path)
 		return

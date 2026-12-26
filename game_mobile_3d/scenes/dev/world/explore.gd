@@ -19,6 +19,19 @@ func show_layout(index:int,_review_pad:=false)->void:
 	lens=3
 	command("fresh")
 	print("JADE ",player.primary_ready," sites ",plan.homes.size()+2)
+func actor_house(loc:Vector3):
+	# Render and shade the same building. Streamed lots aren't in plan.homes.
+	# Keep the original Lab fallback at the market, station and civic sites.
+	var spot=Vector2(loc.x,loc.z)
+	for row in plan.yards:
+		if spot.distance_squared_to(row[1])>400.:continue
+		var b=row[2]
+		if not b.active:continue
+		var foot=b.to_local(loc)
+		if absf(foot.x)<=b.width+1. and absf(foot.z)<=b.depth+4.:return b
+		if b.spec[7]=="car" and foot.x>b.width and foot.x<b.width+3.58 and foot.z>b.depth-6.51 and foot.z<b.depth:return b
+	return super.actor_house(loc)
+
 func use_valley_sky()->bool:
 	# World owns the pass below, including the CP11 baseline.
 	return false

@@ -24,8 +24,11 @@ static func bind_alder(mat:ShaderMaterial)->void:
 
 static func sample_at(p:Vector3,field:Image=null)->Color:
 	if field==null:field=image
-	var uv:=(Vector2(p.x,p.z)-RECT.position)*PPM-Vector2(.5,.5)
-	if not Rect2(Vector2.ZERO,RECT.size*PPM-Vector2.ONE).has_point(uv):return Color(1,0,0,0)
+	# World shells bake 2 samples/metre, Studio and upstairs surfaces use 4.
+	# Match the normalized lookup in the building shader on both grids.
+	var size:=Vector2(field.get_size())
+	var uv:=(Vector2(p.x,p.z)-RECT.position)/RECT.size*size-Vector2(.5,.5)
+	if not Rect2(Vector2.ZERO,size-Vector2.ONE).has_point(uv):return Color(1,0,0,0)
 	var i:=floori(uv.x)
 	var j:=floori(uv.y)
 	return field.get_pixel(i,j).lerp(field.get_pixel(i+1,j),uv.x-i).lerp(field.get_pixel(i,j+1).lerp(field.get_pixel(i+1,j+1),uv.x-i),uv.y-j)
@@ -94,11 +97,23 @@ func detach()->void:
 	for pair in surfaces:pair[2].set_surface_override_material(pair[3],pair[4])
 	surfaces.clear()
 
-func shade(p:Vector3,night:float,power:bool,field:Image=null)->void:
-	var f:=sample_at(p,field)
+static func response(f:Color,night:float,power:bool,streamed:bool)->Color:
 	var trans:=lerpf(1.,.44+.56*f.r,f.a)
 	var lit:=(f.g*f.a*(.14+.28*night)+f.b*night*.55) if power else 0.
-	var key:=Color(trans,lit,night)
+	if streamed:
+		# Preserve some sky on the actor after a blackout (night shelter
+		# study). Door spill is additive in the field, so compress its peak
+		# where the same practical is already illuminating Jade directly.
+		# StandardMaterial albedo is supplied in sRGB, while the atlas
+		# stores a linear energy ratio. Avoid darkening twice in shadows.
+		trans=Color(lerpf(trans,1.,.4*night),0.,0.).linear_to_srgb().r
+		lit=lit/(1.+1.82*lit)
+	return Color(trans,lit,night)
+
+func shade(p:Vector3,night:float,power:bool,field:Image=null,streamed:=false)->void:
+	var key:=response(sample_at(p,field),night,power,streamed)
+	var trans:=key.r
+	var lit:=key.g
 	if previous.is_equal_approx(key):return
 	previous=key
 	for pair in surfaces:
