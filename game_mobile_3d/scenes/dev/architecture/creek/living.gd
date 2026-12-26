@@ -46,7 +46,7 @@ func sofa(c,n:=3)->void:
 
 func bed(c,w:=1.89)->void:
 	hit(0,.36,0,w,.72,2.29)
-	legs(w,2.25,.475,.18)
+	legs(w,2.23,.211,.18)
 	box(0,.327,0,w,.232,2.23,CEDAR,WOOD,.023)
 	for k in [-1,1]:box(k*(w*.5-.085),.808,-1.064,.185,.879,.184,CEDAR,WOOD,.021,0.,true)
 	for i in 7:box((i-3)*(w-.32)/7.,.828,-1.065,.092,.61,.102,WALNUT,WOOD,.012,0.,true)
@@ -62,7 +62,7 @@ func bed(c,w:=1.89)->void:
 func chest(w:=1.22,n:=3)->void:
 	var h:=.205+n*.243
 	hit(0,h*.5,0,w,h,.599)
-	legs(w-.082,.49,.16)
+	legs(w-.082,.49,.104)
 	box(0,h*.5+.029,0,w-.048,h-.15,.49,CORD,WOOD,.017)
 	for s in [-1,1]:box(s*(w*.5-.063),h*.5+.026,0,.087,h-.102,.55,CEDAR,WOOD,.011,0.,true)
 	for i in n:drawer(0,.26+.243*i,.256,w-.23,.222,HONEY)

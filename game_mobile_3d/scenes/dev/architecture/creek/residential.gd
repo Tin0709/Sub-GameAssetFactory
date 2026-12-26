@@ -291,16 +291,20 @@ func wall_run(x:float,z:float,yaw:float,w:float,doors:Array,return_end:=false)->
 		var end:float=doors[slot]-.745 if slot<doors.size() else w*.5
 		assert(end>start)
 		base((start+end)*.5,top*.5,0,end-start,top,.162,paper,CLOTH,0.)
-		var a:float=start+.106 if slot>0 else start
-		var b:float=end-.106 if slot<doors.size() else end+(.028 if return_end else 0.)
+		var a:float=start+.1065 if slot>0 else start
+		var b:float=end-.1065 if slot<doors.size() else end+(.028 if return_end else 0.)
+		# At a T the through skirting owns the final 28 mm.
+		if doors.is_empty():
+			a+=.028
+			b-=.028
 		if b>a:
 			for side in [-1,1]:
-				box((a+b)*.5,.093,side*.095,b-a,.186,.028,CEDAR,WOOD)
+				box((a+b)*.5,.095,side*.095,b-a,.182,.028,CEDAR,WOOD)
 		if slot==doors.size():break
 		var door:float=doors[slot]
 		for k in [-1,1]:
 			box(door+k*.745,1.133,0,.213,2.266,.28,CEDAR,WOOD,.014,0.,true)
-		box(door,(2.266+top)*.5,0,1.49,top-2.266,.162,paper,CLOTH)
+		box(door,(2.496+top)*.5,0,1.49,top-2.496,.162,paper,CLOTH)
 		box(door,2.381,0,1.821,.23,.322,HONEY,WOOD,.013)
 		start=door+.745
 
@@ -352,7 +356,7 @@ func ranch()->void:
 	gable(0,0,6.29,5.51,3.223,1.861,"514c49",10,1.04)
 	# Open carport tied into the eaves, shallow mono-pitch roof and masonry piers.
 	at(0,0,0)
-	for i in 5:box(6.247+.825*i,2.938-i*.07,1.05,.85,.197,7.434,"526568",RIB,.014)
+	for i in 5:box(6.247+.825*i,2.938-i*.07,1.05,.825,.197,7.434,"526568",RIB,.014)
 	layer="outside"
 	at(7.86,0,-.5)
 	box(0,2.622,0,.96,.127,.273,IRON,METAL,.014)
@@ -389,8 +393,8 @@ func garden()->void:
 	if style==0:
 		for i in 4:box(7.865,-.058,5.536+i*1.583,4.153,.12,1.559,"b2aba0",STONE,.016)
 	for i in 3:
-		var w:float=right-left if i==0 else 12.27
-		at((right+left)/2 if i==0 else (left if i==1 else right),0,-rear if i==0 else -3.1,0. if i==0 else 90.)
+		var w:float=right-left+.107 if i==0 else 12.2115
+		at((right+left)/2 if i==0 else (left if i==1 else right),0,-rear if i==0 else -3.07075,0. if i==0 else 90.)
 		hit(0,.488,0,w,1.,.14)
 		for k in 2:box(0,.31+.45*k,0,w,.119,.107,CEDAR,WOOD,.009)
 		var n:=ceili(w/.29)
@@ -557,7 +561,7 @@ func porch_home()->void:
 	cap()
 	gable(0,0,5.68,4.946,3.241,3.36,"456462",13)
 	at(0,0,0)
-	for i in 5:box(0,3.12-.1*i,4.89+i*.486,11.328,.151,.533,"41615d",RIB,.014)
+	for i in 5:box(0,3.12-.1*i,4.89+i*.486,11.328,.151,.486,"41615d",RIB,.014)
 	box(0,2.633,7.014,11.37,.179,.179,trim,WOOD,.009)
 	layer="outside"
 	base(-5.288,3.123,1.711,.819,6.31,1.25,"8f5844",BRICK)

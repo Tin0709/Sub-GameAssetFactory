@@ -8,6 +8,7 @@ func run():
 		"data":dump()
 		"bulbs","budget":await bulbs()
 		"hours":await hours()
+		"survey":await survey()
 		"perf":await performance()
 	lab.command("back")
 	quit(int(fail))
@@ -164,3 +165,25 @@ func hours():
 			check(absf(b.mat.get_shader_parameter("night")-s.plan.market.mat.get_shader_parameter("night"))<.001,"clock")
 			if hour in [7,12,17,22]:await capture(str(b.name)+str(hour))
 		board(str(b.name)+"sky")
+
+func survey():
+	for b in [s.plan.market,s.plan.station]:
+		m=b
+		for i in [1,3]:
+			lab.lighting.set_phase(i)
+			if b==s.plan.market:
+				await ref_cam("shelf"+str(i),Vector3(-5.81,1.51,2.02),Vector3(-7.32,1.25,.304))
+				await ref_cam("office"+str(i),Vector3(4.81,1.57,-6.42),Vector3(3.97,1.09,-9.13))
+				await ref_cam("cold"+str(i),Vector3(13.61,1.511,2.32),Vector3(15.9,1.35,.56))
+			else:
+				await ref_cam("staff"+str(i),Vector3(1.16,1.58,-1.7),Vector3(3.56,1.21,-.12))
+				await ref_cam("queue"+str(i),Vector3(.09,1.69,2.41),Vector3(4.96,1.014,.125))
+				await ref_cam("wc"+str(i),Vector3(5.79,1.6,-1.45),Vector3(6.38,.99,-3.08),76.)
+	board("retail")
+	for i in 3:
+		m=s.plan.homes[i]
+		lab.lighting.set_phase(1)
+		for idx in [2,3,5,7]:
+			var a=m.shots[idx]
+			await ref_cam(str(m.name)+str(idx),Vector3(a[1],a[2],a[3]),Vector3(a[4],a[5],a[6]),67.)
+	board("homes")
