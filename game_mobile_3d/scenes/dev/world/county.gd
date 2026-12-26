@@ -20,6 +20,7 @@ func build(plan):
 		p.clinic=null
 	else:
 		print("CLINIC ",p.clinic.geometry_count)
+		p.wire_clinic()
 		var exterior=preload("clinic_range.gd").new()
 		if exterior.build(p.clinic):p.clinic_range=exterior
 		else:exterior.free()

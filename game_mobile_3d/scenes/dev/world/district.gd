@@ -3,6 +3,31 @@ var terrain
 var tractor
 var clinic
 var clinic_range
+var clinic_lights={}
+var clinic_footprint=Rect2(-22.,-36.,44.,36.)
+func wire_clinic():
+	var floor_grid=clinic.find_child("Clinic floor - functional finish grid",true,false)
+	if floor_grid:
+		var bounds=clinic.global_transform.affine_inverse()*floor_grid.global_transform*floor_grid.get_aabb()
+		clinic_footprint=Rect2(bounds.position.x,bounds.position.z,bounds.size.x,bounds.size.z)
+	# One local copy of each powered material, reused on far and near geometry.
+	var copies={}
+	for n in clinic.find_children("*","MeshInstance3D",true,false):
+		for i in n.mesh.get_surface_count():
+			var original=n.get_active_material(i)
+			if not original is StandardMaterial3D or not original.emission_enabled:continue
+			if not copies.has(original):
+				var local=original.duplicate()
+				copies[original]=local
+				clinic_lights[local]=local.emission_energy_multiplier
+			n.set_surface_override_material(i,copies[original])
+
+func clinic_power(on:bool):
+	if not clinic:return
+	var room_lights=clinic.get_node_or_null("RoomLighting")
+	if room_lights:room_lights.visible=on
+	for m in clinic_lights:m.emission_energy_multiplier=clinic_lights[m] if on else 0.
+
 var yards=[]
 var outbreak=Node3D.new()
 var pool=[]
@@ -193,7 +218,7 @@ func update_houses(point:Vector3,eye:Vector3,follow:bool,overview:=false,warm:=f
 	var p=Vector2(point.x,point.z)
 	if clinic:
 		var inside=clinic.to_local(point)
-		var cut=follow and absf(inside.x)<24 and inside.z<3 and inside.z> -40
+		var cut=follow and clinic_footprint.grow_individual(2.,4.,2.,3.).has_point(Vector2(inside.x,inside.z))
 		clinic.set_cutaway(cut)
 		if clinic_range:clinic_range.observe(point if follow else eye,cut)
 	var night=market.mat.get_shader_parameter("night")

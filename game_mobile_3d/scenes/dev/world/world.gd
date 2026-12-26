@@ -262,6 +262,7 @@ func cycle_state():
 	street.command("age")
 	var aged=street.plan.market.aged
 	street.plan.outbreak.visible=aged
+	street.plan.clinic_power(not aged)
 	valley.mat.set_shader_parameter("aged",aged)
 	if valley.park.shader:valley.park.set_shader_parameter("aged",aged)
 	for material in [valley.flora.mat,valley.flora.canopy_mat]:material.set_shader_parameter("aged",aged)

@@ -99,6 +99,10 @@ func area_name():
 			title=row[0]+"  ·  "+(b.spec[0] if room=="Sân" else room)
 			nearest=d
 		if title=="" and world.mode=="World":
+			var district=world.street.plan
+			if district.clinic:
+				var relative=district.clinic.to_local(Vector3(location.x,0.,location.y))
+				if district.clinic_footprint.has_point(Vector2(relative.x,relative.z)):title="Creek Clinic"
 			if absf(location.y-24.)<5.:title="Cầu Mill" if absf(location.x-654.)<14. else "Mill Road"
 			elif absf(location.x+46.)<4. and absf(location.y+189.)<14.:title="Cầu County 6"
 			elif absf(location.y-62.)<3.4 and absf(location.x)<100.:title="Mill Green"
@@ -224,15 +228,16 @@ func paint_streets():
 			roof(yard[1]+Vector2(0,-6.31).rotated(angle),Vector2(5.62,5.62),angle)
 		if yard[0]=="Six-W":
 			roof(yard[1]+Vector2(0,-8.75).rotated(angle),Vector2(6.,6.),angle)
-	# Symbolic widths for the detailed lots, tied to their actual transforms.
-	var dimensions=[Vector2(13,10),Vector2(11,10),Vector2(11,9),Vector2(30,9),Vector2(21,14),
-		Vector2(9,14),Vector2(9,14),Vector2(9,14),Vector2(11,15),Vector2(13,10),Vector2(17,18),Vector2(10,8),Vector2(14,13)]
-	for i in plan.homes.size():
-		var item=plan.homes[i]
-		roof(Vector2(item.position.x,item.position.z),dimensions[i] if i<dimensions.size() else Vector2(12,10),-item.rotation.y)
-	for item in [plan.market,plan.station]:
-		roof(Vector2(item.position.x,item.position.z),Vector2(34,20) if item==plan.market else Vector2(19,10),-item.rotation.y)
-	if plan.clinic:roof(Vector2(-150,-16),Vector2(37,26))
+	# Project each actual cover, including offset footprints and pump canopy.
+	for item in plan.homes+[plan.market,plan.station]:
+		project_roof(item,item.cover.footprint)
+	project_roof(plan.station,plan.station.canopy.footprint)
+	if plan.clinic:project_roof(plan.clinic,plan.clinic_footprint)
+
+func project_roof(item,footprint:Rect2):
+	var center=footprint.get_center()
+	var anchor=item.to_global(Vector3(center.x,0.,center.y))
+	roof(Vector2(anchor.x,anchor.z),footprint.size,-item.rotation.y)
 
 static func barrier(canvas,pt,angle,ratio):
 	canvas.draw_set_transform(pt,angle,Vector2.ONE*ratio)

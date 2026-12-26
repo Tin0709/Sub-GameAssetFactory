@@ -38,6 +38,11 @@ func run():
 		assert(proxy.source.visible and not proxy.visible)
 		assert(physics.all(func(c):return is_instance_valid(c) and not c.disabled))
 		w.manual=false
+		w.set_hour(1260)
+		assert(district.clinic.get_node("RoomLighting").visible!=aged)
+		assert(not district.clinic_lights.is_empty())
+		for m in district.clinic_lights:assert((m.emission_energy_multiplier==0.)==aged)
+		assert(district.clinic_footprint.is_equal_approx(Rect2(-22.,-36.,44.,36.)))
 		var jade=w.street.player
 		jade.scripted_input=true
 		jade.requested_run=true
@@ -59,5 +64,8 @@ func run():
 				return
 		jade.scripted_input=false
 		w.manual=true
+	w.cycle_state()
+	assert(district.clinic.get_node("RoomLighting").visible)
+	for m in district.clinic_lights:assert(m.emission_energy_multiplier==district.clinic_lights[m])
 	print("PASS Clinic ",visible," source nodes, ",original," shapes, ",proxy.mesh.get_surface_count()," exterior surfaces")
 	quit()
