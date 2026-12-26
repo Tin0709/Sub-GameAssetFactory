@@ -114,7 +114,7 @@ void fragment(){
 			paint=side || up || panel_face.x==0.;
 		}else if(tile==16){
 			paint=panel_face.y==2.;
-			if(panel_face.y==1.)col=vec3(.83,.84,.78)*mix(.63,1.,smoothstep(-.48,-.42,unit_pos.y));
+			if(panel_face.y==1.)col=vec3(.78,.80,.74)*mix(.61,1.,smoothstep(.364,.42,unit_pos.y));
 			if(panel_face.y==3.)col=vec3(.57,.64,.61);
 			if(panel_face.y==4.)col=vec3(.16,.32,.36);
 		}
@@ -126,6 +126,7 @@ void fragment(){
 			vec3 pigment=mix(textureLod(stitch,loc,floor(level)).rgb,textureLod(stitch,loc,ceil(level)).rgb,fract(level));
 			if(tile<2)col= pigment.r>pigment.b+.09?pigment:COLOR.rgb*(pigment*1.51);
 			else col=pigment;
+			if(tile==10)col=mix(col,vec3(.79,.69,.54),.12);
 		}
 	}else if(print_id>0. && print_id<=4. && unit_pos.z>=-.001){
 		float idx=print_id-1.;

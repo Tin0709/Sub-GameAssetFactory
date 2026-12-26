@@ -37,6 +37,9 @@ func art(i):
 					bar(x,0,1,24,"b4b4b4")
 					bar(x+1,0,1,24,"ededed")
 				bar(0,0,30,3,"eeeeee")
+				for x in range(2,28,3):bar(x,1,2,1,"dadada")
+				for x in [6,23]:
+					for j in 3:bar(x-2+j,12-abs(j-1),1,1,"b6b6b6")
 				bar(0,3,30,1,"a6a6a6")
 			var j=size.y-4
 			bar(0,j,30,1,"a8a8a8")
@@ -47,7 +50,8 @@ func art(i):
 			page.fill(Color("fff4db"))
 			outline(0,"e4cdaf")
 			bar(1,1,10,1,"f6e1be")
-			bar(2,2,3,1,"ecd6b5")
+			bar(2,2,3,1,"e1c4a7")
+			bar(9,2,1,2,"e3c9a6")
 			bar(8,4,2,1,"f2dbbb")
 			bar(2,5,7,1,"fffcf2")
 		3,4:
@@ -64,8 +68,10 @@ func art(i):
 		5,6,7:
 			wood()
 			if i==5:
-				for y in [3,7]:bar(0,y,12,1,"8d502d")
-				outline(0,"c7804c")
+				for y in [3,7]:bar(0,y,12,1,"a36038")
+				outline(0,"bf7941")
+				bar(2,2,4,1,"b87543")
+				bar(8,6,3,1,"945831")
 			else:
 				outline(0,"8a492c")
 				outline(1,"cd854a")

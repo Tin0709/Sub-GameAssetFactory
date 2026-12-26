@@ -97,7 +97,10 @@ func setup(owner_ui):
 	refresh()
 
 	if OS.get_cmdline_user_args().has("--048"):
-		pick("house0/creek.bed/master")
+		choices=["house0/creek.bed/master","house0/creek.chest/master","house2/creek.computer/study","house0/creek.wc/bath","house0/creek.bed/child"]
+		scope=2
+		tab=1
+		pick(choices[0])
 		switch_mode(true)
 
 func leave():
@@ -364,7 +367,8 @@ func comparison_bar():
 	btn(row,options[1],compare_to.bind(second),comparison.selection==second)
 	var count=catalog.stats(r).triangles
 	var orig=comparison.baseline(catalog,catalog.items[r.uid])
-	var text=u.label(body,"%d → %d tam giác    ·    −%.1f%%"%[orig,count,100.*(orig-count)/orig],u.GOLD,14)
+	var caption="%d tam giác    ·    Bản gốc"%orig if comparison.selection==0 else "%d → %d tam giác    ·    −%.1f%%"%[orig,count,100.*(orig-count)/orig]
+	var text=u.label(body,caption,u.GOLD,14)
 	text.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
 
 func controls():
