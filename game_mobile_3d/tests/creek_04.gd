@@ -2,6 +2,11 @@ extends "res://tests/creek_03.gd"
 func run():
 	await setup()
 	await wait_frames(6)
+	if mode=="walk":
+		await journey()
+		lab.command("back")
+		quit(int(fail))
+		return
 	for h in s.plan.homes:
 		if mode=="C" and h.style!=2:continue
 		m=h
@@ -33,3 +38,40 @@ func run():
 func capture(label:String):
 	s.update_cover()
 	await capture_viewport(label)
+
+func journey():
+	lab.get_node("Interface").show()
+	await click_ui("block")
+	await capture("district")
+	for i in 3:
+		await click_ui("house"+str(i))
+		m=s.home()
+		await click_ui("tab1")
+		for j in 8:
+			await click_ui("visit"+str(j))
+			await wait_frames(34)
+			var v=m.to_local(s.player.position)
+			var p=m.stops[j]
+			print("GO ",m.name,j," ",v," ",s.location)
+			check(Vector2(v.x-p[1],v.z-p[2]).length()<.107 and abs(v.y-(p[3] if p.size()>3 else 0.))<.109,"spawn "+m.name+str(j))
+			await capture(m.name+"go"+str(j))
+		board(m.name+"walk")
+	await click_ui("visit4")
+	await wait_frames(36)
+	await capture("before")
+	Input.action_press("move_forward")
+	for i in 122:
+		await physics_frame
+		if i%12==0:print("CLIMB ",i," ",m.to_local(s.player.position)," ",s.location)
+	Input.action_release("move_forward")
+	await wait_frames(33)
+	await capture("after")
+	check(s.player.position.y>3.1,"stairs")
+	Input.action_press("move_backward")
+	for i in 131:await physics_frame
+	Input.action_release("move_backward")
+	await wait_frames(33)
+	print("DESCEND ",m.to_local(s.player.position))
+	check(s.player.position.y<.15,"descend")
+	await capture("down")
+	board("stairs")
