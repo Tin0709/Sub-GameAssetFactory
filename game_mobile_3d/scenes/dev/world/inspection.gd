@@ -107,6 +107,29 @@ func run(w,path):
 				w.set_hour(m)
 				await snap(w,path,tag+"-%04d"%m)
 		return
+	if "family" in w.args:
+		w.manual=true
+		w.set_hour(930)
+		for row in w.street.plan.yards:
+			var b=row[2]
+			if b.address not in b.LOTS or b is HallHouse or b.spec[10] not in w.args:continue
+			var swap=b.address in b.FRONT_BEDS
+			var center=b.bedroom_door() if swap else b.flex_door()
+			var loc=b.to_global(Vector3(-2.73,0,center))
+			w.teleport(loc.x,loc.z)
+			w.street.plan.update_houses(loc,loc+Vector3.UP*1.6,false)
+			b.cover.advance(false,1.)
+			w.camera.set_perspective(73.,.048,160.)
+			var shot=b.shots.back()
+			w.camera.position=b.to_global(Vector3(shot[1],shot[2],shot[3]))
+			w.camera.look_at(b.to_global(Vector3(shot[4],shot[5],shot[6])))
+			await snap(w,path,b.address+"-door")
+			w.camera.set_orthogonal(5.98,.08,300.)
+			w.camera.transform=b.global_transform*Transform3D(Basis(Vector3.RIGHT,-PI*.5),Vector3(-(b.width+2.)*.5,26,shot[6]))
+			w.street.plan.update_houses(loc,w.camera.position,true)
+			b.cover.advance(true,1.)
+			await snap(w,path,b.address+"-plan")
+		return
 	if "plans" in w.args:
 		w.manual=true
 		w.set_hour(930)

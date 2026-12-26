@@ -212,15 +212,4 @@ func receiver():
 	end_item()
 
 func sewing():
-	tag_item("treadle","Máy may và vải","decor","rowe-hem","enamel",SOURCE+"sewing")
-	box(.176,.832,0,.888,.082,.498,CREAM,METAL,.015)
-	box(.423,1.063,-.016,.301,.451,.322,CREAM,METAL,.02)
-	box(.154,1.273,-.016,.824,.203,.369,CREAM,METAL,.026)
-	box(-.181,1.11,0,.141,.217,.214,IRON,METAL,.014)
-	box(-.181,.938,.014,.023,.133,.024,SILVER,METAL)
-	box(.624,1.161,.0,.107,.248,.234,IRON,METAL,.021)
-	box(.441,1.445,-.034,.081,.173,.084,WINE,CLOTH,.009)
-	box(.19,1.265,.179,.508,.049,.024,"46716b",METAL,.004)
-	box(-.695,.814,0,.878,.041,.662,DENIM,CLOTH,.009)
-	box(-.856,.872,.03,.524,.079,.613,"ba7954",CLOTH,.011)
-	end_item()
+	needlework("rowe-hem","enamel",CREAM,WINE,DENIM,"ba7954")

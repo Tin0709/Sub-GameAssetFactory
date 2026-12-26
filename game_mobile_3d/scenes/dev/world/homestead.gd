@@ -131,6 +131,13 @@ func build_lot(id:String,defer_fit:=false):
 		["Phòng khách",1.83 if street_kitchen else .46,1.62,-1.03 if street_kitchen else 1.,4.,1.,-3. if street_kitchen else 3.],
 		["Phòng ngủ",-2.54,1.58,split_z()+bed_sign*.65,-width+.9,.97,bed_sign*(depth-1.)],
 		["Bếp",.46 if street_kitchen else 1.88,1.61,2. if street_kitchen else -.69,width-.7,1.2,depth-2. if street_kitchen else 1.-depth]]
+	if id in LOTS:
+		var rear=id in FRONT_BEDS
+		var z=bedroom_door() if rear else flex_door()
+		var title={"sew":"Phòng may","den":"Góc máy tính","study":"Phòng đọc","child":"Phòng trẻ"}[spec[10]]
+		stops.append([title,-2.86,z])
+		yaw_stops.append(70. if rear else 108.)
+		shots.append([title,-2.38,1.57,z+(-1.24 if rear else 1.23),.74-width,1.06,(split_z()-depth)*.5 if rear else z])
 	if defer_fit:
 		if not "--split-shells" in OS.get_cmdline_user_args():pack_shell()
 		stream(false)
@@ -451,6 +458,20 @@ func build_wing():
 func age_lot():
 	preload("home_story.gd").build(self)
 
+func needlework(slot,variant,casting,thread,cloth_a,cloth_b):
+	tag_item("treadle","Máy may và vải","decor",slot,variant,"../../world/homestead.gd::needlework")
+	box(.176,.832,0,.888,.082,.498,casting,METAL,.015)
+	box(.423,1.063,-.016,.301,.451,.322,casting,METAL,.02)
+	box(.154,1.273,-.016,.824,.203,.369,casting,METAL,.026)
+	box(-.181,1.11,0,.141,.217,.214,IRON,METAL,.014)
+	box(-.181,.938,.014,.023,.133,.024,SILVER,METAL)
+	box(.624,1.161,.0,.107,.248,.234,IRON,METAL,.021)
+	box(.441,1.445,-.034,.081,.173,.084,thread,CLOTH,.009)
+	box(.19,1.265,.179,.508,.049,.024,"46716b",METAL,.004)
+	box(-.695,.814,0,.878,.041,.662,cloth_a,CLOTH,.009)
+	box(-.856,.872,.03,.524,.079,.613,cloth_b,CLOTH,.011)
+	end_item()
+
 func fit():
 	fitted=true
 	layer="decor"
@@ -472,6 +493,8 @@ func fit():
 		at(-width+2.79,0,side*(depth-.72),180.-face)
 		chest(1.052)
 		books(-.36,.934,0,5)
+	elif spec[10]=="sew":
+		preload("workroom.gd").dress(self)
 	else:
 		if spec[10]=="study":
 			at(-3.,0,depth-1.85,180.)
