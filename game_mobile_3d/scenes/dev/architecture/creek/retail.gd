@@ -7,7 +7,6 @@ const SOURCE="retail.gd::"
 var tenant:int
 var label:String
 var lamp_tone:String
-var material_id:int
 
 func build(index:int)->void:
 	style=index
@@ -26,7 +25,7 @@ func build(index:int)->void:
 	cover.footprint=Rect2(-4.88,-7.05,9.76,14.22)
 	begin()
 	add_child(glass_above)
-	envelope()
+	shop_shell()
 	pavement()
 	fit_out()
 	events()
@@ -77,7 +76,7 @@ func observe(loc:Vector3,follow:bool,force:bool,lower:bool,dist:float,close:bool
 func plate(t:int,base_kind:=CLOTH)->int:
 	return (256+t-84)*32+base_kind
 
-func envelope():
+func shop_shell():
 	at(0,0,0)
 	layer="floor"
 	box(0,-.086,0,10.,.172,14.36,["a47750","e2ded2","574458"][tenant],[WOOD,TILE,CLOTH][tenant])
@@ -145,7 +144,7 @@ func envelope():
 	for q in [Vector2(-2.46,4.13),Vector2(2.46,4.13),Vector2(-2.45,.024),Vector2(2.45,.024),Vector2(0,-2.217),Vector2(.58,-5.21)]:
 		at(q.x,0,q.y)
 		lamps_at[0].append(q)
-		tag_item("row_light","Đèn dài cửa hiệu","light",str(q),tenant,SOURCE+"envelope","Kho" if q.y< -3 else "Gian hàng")
+		tag_item("row_light","Đèn dài cửa hiệu","light",str(q),tenant,SOURCE+"shop_shell","Kho" if q.y< -3 else "Gian hàng")
 		box(0,3.276,0,1.936,.168,.44,IRON,METAL)
 		box(0,3.132,0,1.827,.12,.359,lamp_tone,CHINA,.02,1.21)
 		emitter(0,2.861,0,4.83,1.56 if tenant!=2 else 1.29,1)
@@ -186,3 +185,55 @@ func front_sign():
 		box(x,2.819,8.078,1.129,.125,.212,lamp_tone,CHINA,0,1.26)
 		emitter(x,2.598,8.208,4.16,1.95,3)
 const GOLDEN="ffcd65"
+
+func pavement():
+	at(0,0,0)
+	layer="yard"
+	box(0,-.078,8.604,10.,.151,2.871,"cbbfa9",STONE)
+	for i in range(-2,3):box(i*2.,-.002,8.604,.024,.003,2.831,"887f70",STONE)
+	box(0,-.068,10.112,10.,.127,.136,"ede0b5",STONE)
+	at(4.364,0,7.619)
+	tag_item("trough","Bồn hoa phố","decor","entry",tenant,SOURCE+"pavement")
+	base(0,.222,0,.673,.444,.708,paint,BRICK,.025)
+	box(0,.473,0,.728,.081,.756,CREAM,STONE)
+	box(0,.522,0,.617,.03,.645,"51382a",TAR)
+	end_item()
+	at(-4.07,0,7.53)
+	if tenant==2:
+		tag_item("return_slot","Thùng trả băng","shop","sidewalk","night",SOURCE+"pavement")
+		base(0,.528,0,.88,1.056,.658,label,METAL,.036)
+		box(0,1.084,0,.959,.114,.764,trim,METAL,.017)
+		box(0,.765,.343,.75,.484,.043,label,plate(115))
+		box(0,.291,.344,.679,.348,.053,trim,ink(63,METAL))
+		end_item()
+	else:
+		tag_item("easel","Bảng quảng cáo","shop","sidewalk",tenant,SOURCE+"pavement")
+		hit(0,.587,0,.864,1.174,.57)
+		for side in [-1,1]:
+			for x in [-.36,.36]:box(x,.59,.216*side,.101,1.18,.104,HONEY,WOOD)
+			box(0,.716,side*.235,.877,.886,.078,CORD,WOOD)
+		box(0,.716,.284,.787,.78,.037,label,plate(118+tenant))
+		end_item()
+	at(0,0,-7.,180)
+	box(0,-.086,.81,10.,.134,1.317,"aa9784",STONE)
+	for x in [-4.543,4.483]:
+		box(x,1.938,.252,.149,3.861,.145,SILVER,METAL)
+		for y in [.344,2.81,3.812]:box(x,y,.19,.206,.099,.348,IRON,METAL)
+		box(x,.081,.382,.17,.16,.396,IRON,METAL)
+	box(.39,1.52,.279,.684,1.098,.235,IRON,ink(71,METAL))
+	box(.39,.487,.24,.095,.969,.077,SILVER,METAL)
+	box(2.9,2.693,.364,.821,.166,.431,IRON,METAL)
+	box(2.9,2.572,.38,.729,.084,.321,BULB,CHINA,0,.96)
+	word("STAFF",2.9,2.385,.227,.025,CREAM)
+	at(2.641,0,-7.968,180)
+	tag_item("skip","Thùng rác công nghiệp","utility","alley",tenant,SOURCE+"pavement")
+	base(0,.647,0,2.231,1.131,1.263,"476157",METAL,.054)
+	for i in [-1,1]:
+		box(.582*i,1.247,0,1.148,.102,1.341,INK,RIB,.013)
+		for d in [-1,1]:box(.897*i,.069,.46*d,.177,.138,.181,IRON,METAL)
+		box(.903*i,.64,.638,.108,.945,.093,IRON,METAL)
+	box(0,.777,.649,.717,.43,.037,SUN,ink(71,METAL))
+	end_item()
+
+func fit_out():pass
+func events():pass

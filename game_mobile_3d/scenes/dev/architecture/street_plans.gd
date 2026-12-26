@@ -278,20 +278,7 @@ func fork(upgrade:=false)->void:
 	parking(-58.5 if fire_plot else -63,15,5 if fire_plot else 7)
 	lot(-37,41,60,24)
 	if upgrade:
-		if fire_plot and not "--cp06" in OS.get_cmdline_user_args():
-			var before_row:=rng.state
-			for j in 3:
-				var store=preload("creek/retail.gd").new()
-				add_child(store)
-				store.position=Vector3(-34.-10.*j,0,39.)
-				store.rotation.y=PI
-				store.build(j+5)
-				homes.append(store)
-				buildings+=1
-			shade(-44,39,29.9,13.9,1.07,.95)
-			reserve(-44,39,30,17,1.)
-			rng.state=before_row
-		else:shops(-44,39,180,3)
+		if not fire_plot or "--cp06" in OS.get_cmdline_user_args():shops(-44,39,180,3)
 		road(-27,50,-27,24,3.6,"lane")
 		mass(-18,39,13.8,14.,7.2,180,"shop","c3956a",TEAL,1)
 	else:shops(-34,39,180,5)
@@ -337,6 +324,19 @@ func fork(upgrade:=false)->void:
 			for t in [Vector3(-98,7,-12),Vector3(-98,6,2),Vector3(-90,9,-15),Vector3(-72,7,-14),Vector3(-80,5,-15)]:
 				super.tree(t.x,t.z,t.y)
 			rng.state=prior_state
+		if fire_plot and not "--cp06" in OS.get_cmdline_user_args():
+			var before_row:=rng.state
+			for j in 3:
+				var store=preload("creek/retail.gd").new()
+				add_child(store)
+				store.position=Vector3(-34.-10.*j,0,39.)
+				store.rotation.y=PI
+				store.build(j+5)
+				homes.append(store)
+				buildings+=1
+			shade(-44,39,29.9,13.9,1.07,.95)
+			reserve(-44,39,30,17,1.)
+			rng.state=before_row
 	for p in [Vector2(-61,53),Vector2(-44,54),Vector2(-12,53),Vector2(-3,49),Vector2(21,52),Vector2(26,53),Vector2(-53,71),Vector2(-21,70),Vector2(16,74),Vector2(60,69),Vector2(64,70)]:
 		tree(p.x,p.y,rng.randf_range(5,10))
 	if upgrade:
