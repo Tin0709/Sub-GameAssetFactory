@@ -90,7 +90,7 @@ func computer_047():
 	box(.53,.091,.328,.008,.006,.054,IRON)
 
 func cup(x,y,z,w,h,c):
-	box(x,y+h*.5,z,w,h,w,c,ink(53,CHINA))
+	sculpt(Form.CUP,x,y+h*.5,z,w,h,w,c,print_face(31,CHINA,Faces.WRAP))
 	for t in [.25,.77]:box(x+w*.668,y+h*t,z,w*.34,h*.14,w*.212,c,CHINA)
 	box(x+w*.893,y+h*.51,z,w*.12,h*.657,w*.212,c,CHINA)
 
@@ -111,9 +111,7 @@ func desk()->void:
 	end_item()
 	computer(-.225,.851,-.06)
 	tag_item("folders","Tập hồ sơ","office",furnishing_slot,"base","fixtures.gd::desk")
-	for j in 3:
-		box(.994,.8805+.059*j,.089,.52,.059,.388,["99633a","538377","964431"][j],CLOTH,.009)
-		box(.994,.8805+.059*j,.285,.485,.045,.012,PAPERWHITE)
+	box(.994,.9395,.089,.52,.177,.4,"964431",print_face(22,CLOTH,Faces.STACK))
 	end_item()
 	tag_item("mug","Cốc sứ","kitchen",furnishing_slot,"green","fixtures.gd::desk")
 	cup(1.29,.851,-.219,.161,.192,GREEN)
@@ -170,9 +168,14 @@ func washroom(compact:=false)->void:
 	# Mount on the vanity side in a narrow room.
 	if compact:frame=frame.translated_local(Vector3(.887,0.,-.25)).rotated_local(Vector3.UP,PI).translated_local(Vector3(0.,0.,.02))
 	tag_item("tissue","Giá giấy","bath",furnishing_slot,"base","fixtures.gd::washroom")
-	box(-.794,.81,.087,.161,.065,.267,IRON,METAL,.012)
-	box(-.671,.804,.087,.184,.181,.207,MILK,CLOTH,.042)
-	box(-.578,.778,.087,.014,.212,.191,"efdfca",CLOTH)
+	box(-.857,.815,.087,.062,.152,.251,IRON,print_face(18,METAL,Faces.WRAP))
+		for side in [-1,1]:box(-.762,.814,.087+side*.123,.19,.041,.021,SILVER,METAL)
+		var pivot=frame
+		frame=frame.translated_local(Vector3(-.672,.814,.087)).rotated_local(Vector3.RIGHT,PI*.5)
+		sculpt(Form.ROLL,0,0,0,.222,.212,.222,MILK,print_face(32,CLOTH,Faces.ENDS))
+		frame=pivot
+		box(-.672,.814,.087,.032,.033,.273,IRON,METAL)
+		box(-.562,.736,.087,.009,.168,.202,"f2ead8",print_face(33,CLOTH,Faces.WRAP))
 	end_item()
 	frame=start.translated_local(Vector3(.69,0.,-.688))
 	tag_item("vanity","Chậu rửa","bath",furnishing_slot,"base","fixtures.gd::washroom")
@@ -182,19 +185,8 @@ func washroom(compact:=false)->void:
 	for s in [-1,1]:
 		box(s*.188,.436,.336,.36,.571,.085,"699083",ink(23,WOOD),0.,0.,true)
 		box(s*.074,.579,.405,.044,.146,.067,SILVER,METAL,.008)
-	box(0,.768,0,.89,.088,.811,"ded6be",CHINA,.022)
-	box(0,.817,.044,.568,.019,.482,"abbab5",CHINA)
-	box(0,.832,.021,.084,.014,.082,IRON,METAL)
-	for s in [-1,1]:
-		box(s*.366,.865,0,.154,.174,.837,MILK,CHINA)
-	box(0,.865,.349,.578,.174,.142,MILK,CHINA,.02)
-	box(0,.865,-.305,.578,.174,.227,MILK,CHINA,.02)
-	box(0,1.083,-.294,.079,.284,.079,SILVER,METAL,.011)
-	box(0,1.195,-.171,.087,.075,.286,"a7babd",METAL,.013)
-	box(0,1.15,-.064,.069,.088,.068,IRON,METAL,.009)
-	for s in [-1,1]:
-		box(.157*s,.982,-.294,.077,.089,.087,SILVER,METAL,.013)
-		box(.157*s,1.027,-.294,.042,.012,.042,RED if s<0 else "5989a7")
+	basin_top(0,0,.886,.837,.952,.2,0,.044,.578,.47)
+		tap(0,.952,-.306)
 	end_item()
 	tag_item("mirror","Gương và đèn","bath",furnishing_slot,"base","fixtures.gd::washroom")
 	box(0,1.911,-.425,.938,1.19,.081,"39645f",METAL,.014)

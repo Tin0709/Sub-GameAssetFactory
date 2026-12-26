@@ -263,11 +263,10 @@ func guest(i:int,x:float):
 	end_item()
 	at(x+1.588,.006,-3.72)
 	tag_item("vanity","Chậu rửa","bath",code,"pine",BAY_SRC)
-	base(0,.416,0,.924,.832,.61,SEA,ink(23,WOOD))
-	box(0,.877,.023,1.054,.09,.695,MILK,CHINA,.02)
-	box(0,.924,.072,.69,.018,.401,"90acac",GLAZE)
-	box(0,1.036,-.168,.069,.234,.072,IRON,METAL)
-	box(0,1.149,-.076,.067,.065,.184,SILVER,METAL)
+	hit(0,.416,0,.924,.832,.61)
+		box(0,.365,0,.924,.73,.61,SEA,ink(23,WOOD))
+		basin_top(0,.023,1.054,.695,.922,.192,0,.072,.679,.373)
+		tap(0,.922,-.195)
 	box(0,1.821,-.29,.892,1.046,.08,WALNUT,WOOD,.021)
 	box(0,1.821,-.24,.752,.898,.027,"81a5ac",GLAZE)
 	end_item()
@@ -295,7 +294,7 @@ func guest(i:int,x:float):
 		books(0,0,0,5)
 	if i==2:
 		at(x+1.24,.76,3.41,173.)
-		tag_item("post","Thư gửi về nhà","office",code,"postcard",BAY_SRC)
+	tag_item("post","Thư gửi về nhà","office",code,"postcard",BAY_SRC)
 		box(0,.012,0,.412,.024,.274,MILK,ink(47,CLOTH))
 		box(-.326,.012,0,.202,.024,.157,MILK,ink(55,CLOTH))
 		box(.116,.034,0,.023,.022,.221,RED,WOOD)
@@ -303,9 +302,7 @@ func guest(i:int,x:float):
 
 func telephone(code):
 	tag_item("dial","Điện thoại bàn","office",code,"ivory",BAY_SRC)
-	box(0,.067,0,.339,.134,.247,LINEN,ink(57,PLASTIC),.019)
-	box(0,.167,-.081,.39,.067,.085,CORD,PLASTIC,.02)
-	for s in [-1,1]:box(s*.138,.133,-.081,.088,.104,.117,CORD,PLASTIC)
+	land_set(.35,LINEN,CORD)
 	end_item()
 
 func suitcase(code):
@@ -429,12 +426,7 @@ func court():
 	end_item()
 	at(14.457,.007,4.962)
 	tag_item("ice","Tủ đá","gas","porch","lodge",LOT_SRC,"Hiên")
-	base(0,.719,0,1.693,1.438,1.061,MILK,METAL,.043)
-	box(0,1.516,0,1.751,.156,1.099,SEA,METAL,.022)
-	for s in [-1,1]:
-		box(s*.39,.637,.55,.725,.916,.083,SKY,METAL,.032)
-		box(s*.102,.622,.633,.064,.301,.083,IRON,METAL)
-	word("ICE",0,1.272,.54,.029,PINE,0.)
+	icebox(1.693,1.438,1.061,SEA)
 	end_item()
 	at(12.851,.007,4.966)
 	tag_item("soda","Máy bán nước","shop","porch","pine",LOT_SRC,"Hiên")

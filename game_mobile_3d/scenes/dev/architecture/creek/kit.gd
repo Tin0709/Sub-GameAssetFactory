@@ -93,6 +93,7 @@ const INFILL=30*32+WOOD
 const FACEPLATE=23*32+GLAZE
 const BASIN=26*32+CHINA
 func shape(index:int)->Mesh:
+	if index>=6:return Form.mesh(index)
 	return [cube,chamfer,card,porcelain,through][index]
 const SCENERY:=32+11
 const SKY_MAP:=64+11
@@ -203,7 +204,7 @@ func begin()->void:
 func ink(tile:int,material:int)->int:
 	return (tile+44)*32+material
 
-func box(x,y,z,w,h,d,c,kind:=0,edge:=.0,glow:=.0,vertical:=false)->void:
+func box(x,y,z,w,h,d,c,kind:=0,edge:=.0,glow:=.0,vertical:=false,profile:=0)->void:
 	var size:=Vector3(w,h,d)
 	var pos:=frame*Vector3(x,y,z)
 	# Preserve comparison recipes, soften load-bearing silhouettes only.
@@ -215,6 +216,7 @@ func box(x,y,z,w,h,d,c,kind:=0,edge:=.0,glow:=.0,vertical:=false)->void:
 	var beveled:=edge>.0001
 	var key:=Vector3i(floori(pos.x/12.),4 if kind==INFILL else 3 if kind==BASIN else 2 if lettering or kind in [SCENERY,SKY_MAP,TERMINAL,FACEPLATE] else int(beveled),floori(pos.z/12.))
 	if layer=="wheels":key.y=5
+	if profile:key.y=profile
 	# The whole envelope and scattered details share one draw per mesh type.
 	# Keep fixture / stock bins local for moving through the store.
 	if layer in ["shell","roof","crown","ceiling","sign","staff","fresh"]:
@@ -389,3 +391,93 @@ func trim_loop(hx:float,hz:float,y:float,h:float,t:float,color,kind:int,glow:=0.
 	for side in [-1,1]:
 		box(0,y,side*(hz-t*.5),2.*hx,h,t,color,kind,0.,glow)
 		box(side*(hx-t*.5),y,0,t,h,2.*(hz-t),color,kind,0.,glow)
+
+# CP10.5 • New drawings occupy the last six rows on Loom. A print can address
+# different faces without decal geometry or a new material.
+const Form=preload("profiles.gd")
+enum Faces {FRONT, TOP, WRAP, COVER, STACK, PAIR, ALL, ENDS, TILL}
+func print_face(tile:int,material:int,faces:=Faces.FRONT)->int:
+	return (372+tile+112*faces)*32+material
+
+func sculpt(id:int,x,y,z,w,h,d,c,material:int):
+	box(x,y,z,w,h,d,c,material,0.,0.,false,id)
+
+# All four runs stop at the clear opening. Also used for the lower cabinet
+# surround, so no solid cabinet top can plug the well.
+func surround(x,y,z,w,h,d,c,material:int,cx,cz,iw,id):
+	var x0=x-w*.5
+	var x1=x+w*.5
+	var z0=z-d*.5
+	var z1=z+d*.5
+	var a=cx-iw*.5
+	var b=cx+iw*.5
+	var e=cz-id*.5
+	var f=cz+id*.5
+	assert(a>x0 and b<x1 and e>z0 and f<z1)
+	box((x0+a)*.5,y,z,a-x0,h,d,c,material)
+	box((x1+b)*.5,y,z,x1-b,h,d,c,material)
+	box(cx,y,(z0+e)*.5,iw,h,e-z0,c,material)
+	box(cx,y,(z1+f)*.5,iw,h,z1-f,c,material)
+
+func basin_top(x,z,w,d,top,depth,cx,cz,iw,id,stone=false):
+	var china="eee9d8" if not stone else "c0cac8"
+	var deck=STONE if stone else CHINA
+	var bottom=top-depth
+	surround(x,(bottom+top)*.5,z,w,depth,d,CREAM if stone else china,deck,cx,cz,iw,id)
+	box(cx,bottom+.014,cz,iw,.028,id,china,print_face(0 if stone else 1,deck,Faces.TOP))
+	if stone:
+		surround(cx,top+.006,cz,iw+.084,.012,id+.084,SILVER,METAL,cx,cz,iw-.044,id-.044)
+		surround(cx,(bottom+top)*.5,cz,iw,depth,id,"899fa4",METAL,cx,cz,iw-.042,id-.042)
+
+func tap(x,y,z):
+	box(x,y+.152,z,.07,.304,.068,SILVER,METAL)
+	box(x,y+.317,z+.119,.077,.052,.306,"c3ceca",METAL)
+	box(x,y+.263,z+.237,.061,.056,.064,IRON,METAL)
+	for side in [-1,1]:
+		box(x+side*.144,y+.034,z,.084,.068,.083,SILVER,print_face(2 if side<0 else 3,METAL,Faces.TOP))
+
+func land_set(width,c,receiver,duty=false):
+	var saved=frame
+	frame=frame.scaled_local(Vector3.ONE*(width/.42))
+	box(0,.061,0,.403,.122,.292,c,print_face(4 if not duty else 5,PLASTIC,Faces.TOP))
+	box(0,.137,-.094,.34,.032,.098,c,PLASTIC)
+	sculpt(Form.HANDLE,0,.19,-.093,.456,.136,.119,receiver,print_face(6,PLASTIC,Faces.PAIR))
+	frame=saved
+
+func point_of_sale(x,y,z,width,reverse=false):
+	var saved=frame
+	frame=frame.translated_local(Vector3(x,y,z)).rotated_local(Vector3.UP,PI if reverse else 0.).scaled_local(Vector3.ONE*(width/.7))
+	box(0,.109,0,.7,.218,.618,"cfbfa3",print_face(7,PLASTIC,Faces.TILL))
+	box(.028,.427,-.126,.511,.418,.352,"eee2c5",print_face(10,PLASTIC,Faces.TILL))
+	frame=saved
+
+func icebox(w,h,d,c):
+	base(0,h*.5,0,w,h,d,"f4ead5",print_face(13,METAL),0.)
+	box(0,h+.071,0,w+.094,.142,d+.074,c,METAL)
+
+func bin_body(w,h,d,opened):
+	var skin="23564d"
+	var bottom=.12
+	box(0,.06,0,w-.12,bottom,d-.1,IRON,METAL)
+	var thick=.086
+	for sign_z in [-1,1]:
+		box(0,h*.5+.06,(d-thick)*sign_z*.5,w,h-bottom,thick,skin,print_face(14 if opened else 15,METAL))
+		box((w-thick)*sign_z*.5,h*.5+.06,0,thick,h-bottom,d-2*thick,skin,print_face(16,METAL,Faces.WRAP))
+		var saved=frame
+		frame=frame.translated_local(Vector3(w*.25*sign_z,h+.05,-d*.5))
+		if sign_z<0 and opened:frame=frame.rotated_local(Vector3.RIGHT,-1.41)
+		box(0,0,d*.51,w*.49,.1,d*1.06,INK,print_face(17,PLASTIC,Faces.ALL))
+		frame=saved
+	box(0,h*.754,d*.5+.046,w*.946,.092,.092,SILVER,print_face(18,METAL))
+	box(0,h,-d*.5,w+.036,.093,.091,IRON,print_face(18,METAL))
+
+func earthen(x,y,z,w,h,soil=true):
+	sculpt(Form.POT,x,y+h*.5,z,w,h,w,"af5237",print_face(19,CHINA,Faces.WRAP))
+	if soil:sculpt(Form.ROLL,x,y+h*.765,z,w*.744,h*.088,w*.744,"4d3325",print_face(20,TAR,Faces.TOP))
+
+func boot(x,y,z,w,h,d,c):
+	var saved=frame
+	frame=frame.translated_local(Vector3(x,y+h*.5,z)).rotated_local(Vector3.UP,-PI*.5)
+	sculpt(Form.BOOT,0,0,0,d,h,w,c,print_face(21,PLASTIC,Faces.PAIR))
+	frame=saved
+

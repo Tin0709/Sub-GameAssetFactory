@@ -21,8 +21,10 @@ func cushion(x,y,z,w,d,c,turn:=0.)->void:
 
 func quilt(x,z,w,d,c,trim)->void:
 	tag_item("rug","Thảm dệt","decor",furnishing_slot,str(c,"-",w,"x",d),"living.gd::quilt")
-	box(x,.018,z,w,.021,d,c,CARPET,.005)
-	for side in [-1,1]:box(x,.016,z+side*(d*.5+.039),w,.019,.078,trim,ink(39,CLOTH))
+	var prev=frame
+		frame=frame.translated_local(Vector3(x,.024,z)).rotated_local(Vector3.RIGHT,-PI*.5)
+		sculpt(2,0,0,0,w,d+.156,.005,c,print_face(34,CLOTH))
+		frame=prev
 	end_item()
 
 func sofa(c,n:=3)->void:
@@ -157,7 +159,7 @@ func books(x,y,z,qty:int)->void:
 		var h:=.227+.034*(i%3)
 		var a:float=x+.083*i
 		var c:String=[MOSS,DENIM,WINE,LINEN,CORD][i%5]
-		box(a,y+h*.5,z,.078,h,.184,c,SPINE)
+		box(a,y+h*.5,z,.078,h,.184,c,print_face(47,CLOTH,Faces.COVER))
 	end_item()
 
 func crt()->void:
@@ -194,8 +196,8 @@ func dining()->void:
 	for s in [-1,1]:
 		furnishing_slot="seat-a" if s<0 else "seat-b"
 		tag_item("plate","Bộ đĩa ăn","kitchen",furnishing_slot,"base","living.gd::dining")
-		box(.26*s,.801,s*.21,.627,.014,.37,MOSS,CLOTH)
-		box(.23*s,.825,s*.181,.27,.047,.24,MILK,CHINA,.014)
+	box(.26*s,.801,s*.21,.627,.014,.37,MOSS,print_face(35,CLOTH,Faces.TOP))
+			sculpt(Form.PLATE,.245*s,.836,s*.181,.31,.056,.31,MILK,print_face(36,CHINA,Faces.COVER))
 		end_item()
 		mug(-.014*s,.809,.274*s,WINE if s>0 else LINEN)
 		var save:=frame
@@ -207,7 +209,8 @@ func kitchen(c)->void:
 	# 3.92 m run. Range, sink and fridge.
 	part_name="Tủ bếp"
 	tag_item("kitchen","Bếp và bồn rửa","kitchen",furnishing_slot,c,"living.gd::kitchen")
-	base(0,.43,0,3.04,.856,.742,c,WOOD)
+	hit(0,.43,0,3.04,.856,.742)
+		box(0,.356,0,3.04,.708,.742,c,WOOD)
 	box(0,.092,.376,3.017,.101,.03,INK)
 	for i in 5:
 		var x:float=-.41+i*.425
@@ -217,12 +220,9 @@ func kitchen(c)->void:
 			box(x,1.995,-.158,.426,.832,.441,c,WOOD,.015)
 			box(x,1.995,.067,.409,.811,.054,Color(c).lightened(.09),WOOD,.01,0.,true)
 			box(x+.115,1.751,.104,.047,.17,.052,SILVER,METAL,.008)
-	box(0,.889,0,3.122,.109,.871,PAPERWHITE,STONE,.018)
 	part_name="Chậu rửa"
-	box(.226,.951,.047,.818,.023,.557,SILVER,METAL)
-	box(.226,.967,.052,.662,.016,.434,IRON,METAL)
-	box(.226,1.133,-.255,.077,.38,.077,SILVER,METAL,.011)
-	box(.226,1.306,-.124,.078,.079,.309,SILVER,METAL,.012)
+		basin_top(0,0,3.122,.871,.944,.234,.226,.047,.723,.478,true)
+		tap(.226,.944,-.293)
 	part_name="Bếp lò"
 	box(-1.081,.473,.41,.834,.765,.123,MILK,ink(30,METAL))
 	box(-1.081,.698,.509,.72,.052,.092,IRON,METAL)
@@ -233,30 +233,29 @@ func kitchen(c)->void:
 	box(-1.08,1.702,-.171,.693,.021,.321,IRON,RIB,.004)
 	end_item()
 	tag_item("fridge","Tủ lạnh","kitchen",furnishing_slot,"base","living.gd::kitchen")
-	base(-1.989,.949,0,.851,1.897,.782,"cdc6a9",METAL,.029)
-	for i in 2:
-		box(-1.989,.676+i*.951,.419,.858,1.251-i*.698,.107,MILK,ink(46,METAL) if i==1 else METAL,.029)
-		box(-1.716,1.033+i*.473,.501,.071,.333,.066,IRON,METAL,.01)
+	base(-1.989,.949,0,.851,1.897,.782,"bdb69f",METAL,0.)
+		for i in 2:
+			box(-1.989,.674+i*.938,.427,.858,1.253-i*.689,.092,MILK,print_face(38+i,METAL))
+			box(-1.672,1.033+i*.473,.506,.063,.333,.066,IRON,METAL)
 	end_item()
 
 func laundry()->void:
 	tag_item("laundry","Máy giặt","utility",furnishing_slot,"base","living.gd::laundry")
-	base(0,.474,0,.795,.948,.706,MILK,ink(31,METAL),.03)
-	box(0,.505,.359,.563,.564,.043,IRON,METAL,.013)
-	box(0,.502,.392,.429,.424,.052,"476777",GLAZE,.015)
-	for i in 3:box(.043,.9915+.087*i,0,.496,.087,.419,[MOSS,MILK,LINEN][i],ink(24,CLOTH),.026)
+	base(0,.474,0,.795,.948,.706,MILK,print_face(40,METAL),0.)
+		box(0,.417,.368,.564,.563,.04,IRON,print_face(41,GLAZE))
 	end_item()
 
 func tub()->void:
 	tag_item("tub","Bồn tắm","bath",furnishing_slot,"base","living.gd::tub")
 	hit(0,.305,0,1.75,.61,.807)
-	box(0,.162,0,1.717,.31,.797,MILK,CHINA,.042)
-	for s in [-1,1]:
-		box(0,.41,s*.365,1.751,.353,.116,MILK,CHINA,.027)
-		box(s*.817,.41,0,.134,.351,.647,MILK,CHINA,.023)
-	box(.636,.604,-.249,.069,.303,.066,SILVER,METAL,.012)
-	box(.558,.735,-.245,.209,.061,.071,SILVER,METAL,.012)
-	box(.812,.645,.041,.171,.124,.499,DENIM,ink(24,CLOTH),.031)
+	box(0,.046,0,1.75,.092,.807,MILK,print_face(42,CHINA,Faces.TOP))
+		surround(0,.32,0,1.75,.456,.807,"e8e2d1",CHINA,0,0,1.482,.582)
+		surround(0,.579,0,1.77,.062,.831,MILK,CHINA,0,0,1.477,.578)
+		var wall=frame
+		frame=frame.rotated_local(Vector3.UP,-PI*.5)
+		tap(0,.61,.0-.808)
+		frame=wall
+		box(-.807,.662,0,.154,.104,.412,DENIM,print_face(43,CLOTH,Faces.COVER))
 	end_item()
 
 func landscape()->void:
@@ -267,15 +266,13 @@ func landscape()->void:
 
 func planter(x,y,z,floral:=true)->void:
 	tag_item("planter","Chậu cây","decor",furnishing_slot,"base","living.gd::planter")
-	box(x,y+.17,z,.413,.364,.413,WINE,CHINA,.033)
-	box(x,y+.344,z,.489,.074,.487,"bf6944",CHINA,.016)
-	box(x,y+.385,z,.414,.023,.414,CORD)
-	var save:=frame
-	for i in 7:
-		frame=save.translated_local(Vector3(x,y+.378,z)).rotated_local(Vector3.UP,2.4*i).rotated_local(Vector3.RIGHT,.184+.137*i)
-		box(0,.19,0,.067,.392,.054,MOSS)
-		box(0,.356,0,.174,.279,.136,"597437" if i%2==0 else "829434",CLOTH,.033)
-		if floral and i%2==0:box(0,.496,0,.158,.136,.156,WINE if i%3==0 else LINEN,CLOTH,.033)
+	earthen(x,y,z,.477,.402)
+		var save:=frame
+		for i in 7:
+			frame=save.translated_local(Vector3(x,y+.306,z)).rotated_local(Vector3.UP,2.4*i).rotated_local(Vector3.RIGHT,.184+.137*i)
+			box(0,.165,0,.037,.34,.04,MOSS)
+		sculpt(Form.LEAF,0,.341,0,.192,.324,.077,"597437" if i%2==0 else "829434",print_face(45,CLOTH,Faces.PAIR))
+			if floral and i%2==0:box(0,.492,0,.142,.121,.13,WINE if i%3==0 else LINEN,print_face(46,CLOTH,Faces.ALL))
 	frame=save
 	end_item()
 

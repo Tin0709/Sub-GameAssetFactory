@@ -166,7 +166,7 @@ func art(i):
 
 func bake(glyphs):
 	font=glyphs
-	var sheet=Image.create_empty(512,1128,false,Image.FORMAT_RGBA8)
+	var sheet=Image.create_empty(512,1488,false,Image.FORMAT_RGBA8)
 	for i in SIZES.size():
 		size=SIZES[i]
 		page=Image.create_empty(size.x,size.y,false,Image.FORMAT_RGBA8)
@@ -182,6 +182,7 @@ func bake(glyphs):
 	# 84x20 pitches, padded by 4px. Only coverage matters on a decal.
 	page=sheet
 	for i in LABELS.size():letters(LABELS[i],4+(i%6)*84,204+(i/6)*20+(320 if i>=142 else 240 if i>=108 else 88 if i>=96 else 0),"ffffff")
+	preload("details.gd").new().paint(self,sheet)
 	sheet.generate_mipmaps()
 	return ImageTexture.create_from_image(sheet)
 

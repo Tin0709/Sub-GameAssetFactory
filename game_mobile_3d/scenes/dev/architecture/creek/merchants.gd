@@ -206,9 +206,10 @@ func pavement():
 	box(0,-.068,10.112,10.,.127,.136,"ede0b5",STONE)
 	at(4.364,0,7.619)
 	tag_item("trough","Bồn hoa phố","decor","entry",tenant,SOURCE+"pavement")
-	base(0,.222,0,.673,.444,.708,paint,BRICK,.025)
-	box(0,.473,0,.728,.081,.756,CREAM,STONE)
-	box(0,.522,0,.617,.03,.645,"51382a",TAR)
+	hit(0,.222,0,.673,.444,.708)
+		surround(0,.217,0,.673,.434,.708,paint,BRICK,0,0,.531,.573)
+		surround(0,.474,0,.725,.08,.756,CREAM,STONE,0,0,.531,.573)
+		box(0,.201,0,.531,.402,.573,"51382a",print_face(20,TAR,Faces.TOP))
 	end_item()
 	at(-4.07,0,7.53)
 	if tenant==2:
@@ -239,12 +240,8 @@ func pavement():
 	word("STAFF",2.9,2.385,.227,.025,CREAM)
 	at(2.641,0,-7.968,180)
 	tag_item("skip","Thùng rác công nghiệp","utility","alley",tenant,SOURCE+"pavement")
-	base(0,.647,0,2.231,1.131,1.263,"476157",METAL,.054)
-	for i in [-1,1]:
-		box(.582*i,1.247,0,1.148,.102,1.341,INK,RIB,.013)
-		for d in [-1,1]:box(.897*i,.069,.46*d,.177,.138,.181,IRON,METAL)
-		box(.903*i,.64,.638,.108,.945,.093,IRON,METAL)
-	box(0,.777,.649,.717,.43,.037,SUN,ink(71,METAL))
+	hit(0,.647,0,2.231,1.131,1.263)
+		bin_body(2.231,1.196,1.263,false)
 	end_item()
 
 func fit_out():
@@ -342,8 +339,7 @@ func till(w):
 	box(0,.334,.471,.596,.549,.064,label,plate(84+tenant))
 	if tenant!=2:
 		part_name="Máy tính tiền"
-		box(-.542,1.081,0,.778,.174,.59,IRON,METAL)
-		box(-.542,1.353,-.061,.691,.37,.413,INK,plate(116),.031)
+		point_of_sale(-.573,.994,0,.704,true)
 	end_item()
 	if tenant>=1:
 		furnishing_slot="service"
@@ -407,28 +403,21 @@ func hardware():
 		var big=j in [1,3]
 		at(.026+j*.649,2.03,-3.193)
 		tag_item(["claw","axe","saw","spade","spanner"][j],["Búa nhổ đinh","Rìu trại","Cưa tay","Xẻng","Cờ lê"][j],"utility","hook","mill",SOURCE+"hardware")
-		box(0,.283,-.047,.138,.091,.123,IRON,METAL)
-		if j==2:
-			box(0,-.093,0,.223,.772,.066,SILVER,RIB)
-			for tooth in 7:box(.124,.192-.103*tooth,0,.031,.043,.057,IRON,METAL)
-			box(0,.324,0,.382,.136,.143,RED,WOOD)
-		else:
-			box(0,-.084,0,.082,1.062 if big else .674,.078,SILVER if j==4 else WALNUT,METAL if j==4 else WOOD)
-			if j==0:
-				box(0,.238,0,.379,.142,.149,IRON,METAL,.024)
-				box(.215,.238,0,.064,.177,.169,SILVER,METAL,.014)
-				for dz in [-.05,.05]:box(-.226,.209,dz,.081,.089,.044,IRON,METAL)
-			if j==1:
-				box(.085,.374,0,.346,.226,.169,RED,METAL)
-				box(.253,.369,0,.108,.301,.154,SILVER,METAL,.025)
-			if j==3:
-				for edge in [-.092,.092]:box(edge,.347,0,.036,.131,.076,IRON,METAL)
-				box(0,-.503,0,.291,.371,.095,IRON,METAL,.042)
-				box(0,.451,0,.264,.088,.122,HONEY,WOOD)
-			if j==4:
-				for sign_y in [-1,1]:
-					box(0,-.084+.314*sign_y,0,.213,.089,.085,SILVER,METAL)
-					for sign_x in [-1,1]:box(sign_x*.074,-.084+.404*sign_y,0,.063,.101,.086,SILVER,METAL)
+		box(0,.235,-.073,.112,.055,.112,IRON,METAL)
+			if j==2:
+				sculpt(Form.SAW,0,-.114,0,.231,.731,.04,SILVER,print_face(78,METAL,Faces.PAIR))
+				sculpt(Form.HANDLE,0,.308,0,.35,.176,.092,RED,print_face(79,WOOD,Faces.PAIR))
+			elif j==4:
+				sculpt(Form.WRENCH,0,-.084,0,.237,.907,.072,SILVER,print_face(80,METAL,Faces.PAIR))
+			else:
+				box(0,-.084,0,.074,1.022 if big else .681,.074,WALNUT,print_face(61,WOOD,Faces.WRAP))
+				if j==0:
+					box(.081,.238,0,.276,.119,.142,IRON,print_face(81,METAL,Faces.PAIR))
+					for dz in [-.045,.045]:sculpt(Form.HOOK,-.129,.207,dz,.187,.181,.052,IRON,print_face(81,METAL,Faces.PAIR))
+				if j==1:sculpt(Form.AXE,.094,.355,0,.409,.308,.137,RED,print_face(82,METAL,Faces.PAIR))
+				if j==3:
+					sculpt(Form.HANDLE,0,.36,0,.243,.192,.108,HONEY,print_face(79,WOOD,Faces.PAIR))
+					sculpt(Form.SPADE,0,-.516,0,.298,.37,.097,IRON,print_face(83,METAL,Faces.PAIR))
 		end_item()
 	at(-1.328,2.01,-3.341)
 	framed("millers","Ảnh gia đình Miller",67,.82,.735)
@@ -445,9 +434,8 @@ func hardware():
 	at(-2.905,.994,4.141,90)
 	for j in 3:
 		tag_item("torch","Đèn pin dã ngoại","utility",str(j),"safety",SOURCE+"hardware")
-		box(.323+j*.218,.137,0,.135,.274,.135,trim,METAL,.032)
-		box(.323+j*.218,.319,0,.18,.09,.18,INK,PLASTIC,.034)
-		box(.323+j*.218,.371,0,.112,.014,.112,CREAM,GLAZE)
+		box(.323+j*.218,.137,0,.135,.274,.135,trim,print_face(84,METAL,Faces.WRAP))
+			box(.323+j*.218,.323,0,.186,.098,.186,INK,print_face(85,GLAZE,Faces.TOP))
 		end_item()
 
 func pharmacy():
@@ -455,8 +443,7 @@ func pharmacy():
 	till(4.736)
 	at(-.572,.994,-1.274)
 	tag_item("desk_phone","Điện thoại hiệu thuốc","office","rx","linen",SOURCE+"pharmacy")
-	box(0,.082,0,.433,.164,.281,CREAM,ink(57,PLASTIC))
-	box(0,.223,-.069,.491,.118,.123,IRON,PLASTIC,.03)
+	land_set(.435,CREAM,IRON)
 	end_item()
 	at(.943,0,-3.189)
 	tag_item("dispensary","Tủ cấp thuốc","shop","rx","mint",SOURCE+"pharmacy")
@@ -474,11 +461,9 @@ func pharmacy():
 	end_item()
 	at(4.163,0,-2.837)
 	tag_item("rx_fridge","Tủ lạnh y tế","shop","rx","white",SOURCE+"pharmacy")
-	base(0,.982,0,1.,1.964,.938,MILK,METAL,.034)
-	box(0,1.161,.506,.896,1.468,.085,"7aacab",GLAZE)
-	for j in 3:box(0,.711+.403*j,.558,.659,.296,.028,CREAM,plate(95))
-	box(0,.232,.491,.781,.213,.083,IRON,ink(71,METAL))
-	box(-.398,1.14,.592,.077,.586,.094,IRON,METAL)
+	base(0,.982,0,1.,1.964,.938,MILK,print_face(86,METAL),0.)
+		box(0,1.023,.503,.885,1.424,.081,"709496",print_face(87,GLAZE))
+		box(-.368,1.14,.582,.067,.586,.081,IRON,METAL)
 	end_item()
 	for i in 2:
 		at(-4.26,0,3.662+i*1.039,90)
@@ -489,15 +474,12 @@ func pharmacy():
 	word("SFVFD",0,.712,.041,.041,RED)
 	at(2.935,0,6.193,180)
 	tag_item("aid_kits","Bộ sơ cứu Creek Clinic","shop","front","red",SOURCE+"pharmacy")
-	base(0,.451,0,2.493,.902,.756,TEAL_RX,WOOD)
+	base(0,.451,0,2.493,.902,.756,TEAL_RX,print_face(88,WOOD))
 	box(0,.96,0,2.594,.116,.803,MILK,STONE)
 	for j in 3:
 		var x=(j-1)*.774
-		box(x,1.31,0,.692,.584,.328,"f7f4dd",PLASTIC,.042)
-		box(x,1.31,.172,.323,.321,.038,label,plate(85))
-		box(x,1.646,0,.31,.088,.132,RED,METAL)
-	word("CREEK",-.384,.665,.386,.037,CREAM)
-	word("CLINIC",.906,.665,.386,.031,CREAM)
+		box(x,1.31,0,.692,.584,.328,"f7f4dd",print_face(89,PLASTIC,Faces.PAIR))
+			sculpt(Form.HANDLE,x,1.662,0,.317,.122,.093,RED,METAL)
 	end_item()
 const TEAL_RX="538b7c"
 
@@ -536,7 +518,7 @@ func video_shop():
 	at(-2.912,0,4.152,90)
 	word("MEMBERS",0,.728,.515,.029,GOLDEN,.38)
 	at(.586,.888,-6.124)
-	box(0,.055,0,.263,.11,.174,CREAM,ink(57,CLOTH))
+	land_set(.255,CREAM,INK)
 	at(1.313,1.919,-6.787)
 	box(0,0,-.029,3.23,.818,.079,CREAM,WOOD)
 	word("PINE HOLLOW",0,.17,.02,.042,BROWN)

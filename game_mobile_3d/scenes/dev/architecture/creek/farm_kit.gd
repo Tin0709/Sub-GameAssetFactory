@@ -119,8 +119,9 @@ func bale(slot,roll:=false):
 
 func feed(slot):
 	tag_item("feed","Bao cám","utility",slot,"maize",FARM+"feed")
-	base(0,.38,0,.615,.76,.41,LINEN,361*32+CLOTH,.087)
-	box(0,.769,0,.541,.064,.184,LINEN,CLOTH,.022)
+	hit(0,.38,0,.615,.76,.41)
+		sculpt(Form.SACK,0,.391,0,.615,.782,.41,LINEN,print_face(96,CLOTH))
+		box(0,.79,0,.521,.044,.13,LINEN,print_face(43,CLOTH,Faces.WRAP))
 	end_item()
 
 func crate(slot):
@@ -137,9 +138,8 @@ const FRAME_WOOD="563521"
 func barrel(slot):
 	tag_item("waterbutt","Thùng nước","utility",slot,"galvanized",FARM+"barrel")
 	hit(0,.513,0,.813,1.026,.811)
-	round_piece(0,.507,0,.828,1.014,"568086")
-	for y in [.098,.654,.997]:round_piece(0,y,0,.883,.068,ZINC)
-	round_piece(0,1.034,0,.76,.017,"33515a",GLAZE)
+	sculpt(Form.DRUM,0,.507,0,.828,1.014,.828,"568086",print_face(97,METAL,Faces.WRAP))
+		sculpt(Form.ROLL,0,.84,0,.72,.057,.72,"33515a",GLAZE)
 	end_item()
 
 func bench(slot):
@@ -148,6 +148,6 @@ func bench(slot):
 	for s in [-1,1]:
 		for t in [-1,1]:box(1.071*s,.423,.316*t,.161,.846,.161,OAK,WOOD)
 	box(0,1.614,-.388,2.452,1.32,.101,OAK,371*32+WOOD)
-	box(.742,1.158,0,.642,.4,.492,BARN,METAL,.034)
-	box(.742,1.392,0,.251,.083,.113,IRON,METAL)
+	box(.742,1.158,0,.642,.4,.492,BARN,print_face(51,METAL,Faces.TILL))
+		sculpt(Form.HANDLE,.742,1.416,0,.266,.116,.089,IRON,METAL)
 	end_item()

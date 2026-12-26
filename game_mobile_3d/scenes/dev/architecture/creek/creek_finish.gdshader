@@ -60,7 +60,28 @@ void vertex(){
 		vec2 coord=(up?VERTEX.xz:side?vec2(VERTEX.z,-VERTEX.y):vec2(VERTEX.x,-VERTEX.y))+.5;
 		bool paint=true;
 		bool coarse=print_id>=32. && print_id<64.;
-		if(tile>=20){
+		if(print_id>=372.){
+			int key=int(print_id)-372;
+			int route=key/112;
+			tile=168+key%112;
+			bool vertical=face.y<.75;
+			bool both=face.z>.75;
+			if(route==0)paint=front;
+			if(route==1)paint=up;
+			if(route==2)paint=vertical;
+			if(route==3 || route==4){
+				paint=vertical || up;
+				if(up)tile+=route==3?1:2;
+				else if(route==4 && !front)tile++;
+			}
+			if(route==5)paint=both;
+			if(route==7)paint=top;
+			if(route==8){
+				paint=both || up;
+				if(up)tile++;
+				else if(!front)tile+=2;
+			}
+		}else if(tile>=20){
 			paint=(tile==28 || tile==29 || tile==35 || tile==36 || tile==39 || tile==47 || tile==53 || tile==57)?up:front;
 			if(tile==156 || tile==166)paint=true;
 			if(tile==24 || tile==27 || tile==45)paint=front || side;
@@ -154,7 +175,8 @@ void fragment(){
 		if(lettering && label>=142)origin.y+=320.;
 		else if(lettering && label>=108)origin.y+=240.;
 		else if(lettering && label>=96)origin.y+=88.;
-		if(!lettering && tile>=156)origin.y+=568.;
+		if(!lettering && tile>=168)origin.y+=568.;
+		else if(!lettering && tile>=156)origin.y+=568.;
 		else if(!lettering && tile>=144)origin.y+=576.;
 		else if(!lettering && tile>=132)origin.y+=488.;
 		else if(!lettering && tile>=84)origin.y+=360.;
@@ -166,7 +188,7 @@ void fragment(){
 		if(tile>=25 && tile<=27)px.x=fract(UV.x)*dim.x;
 		// Pixel centres stay sharp. Blend only across the projected edge of a texel.
 		vec2 pixel=floor(px+.5)+clamp((fract(px+.5)-.5)/min(footprint,vec2(1.)),-.5,.5);
-		vec2 loc=(origin+4.+clamp(pixel,vec2(.5),dim-.5))/vec2(512.,1128.);
+		vec2 loc=(origin+4.+clamp(pixel,vec2(.5),dim-.5))/vec2(textureSize(stitch,0));
 		vec4 sample_art=textureLod(stitch,loc,level);
 		if(lettering){
 			if(sample_art.a<.42)discard;
