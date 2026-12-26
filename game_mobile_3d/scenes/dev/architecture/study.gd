@@ -37,6 +37,7 @@ var mill:=Mill.new()
 var ground:=MeshInstance3D.new()
 var material:=ShaderMaterial.new()
 var atlas:Texture2D
+var original_aspect:=-1
 var workbench
 var panel:=PanelUI.new()
 var geometry:Array[Array]=[]
@@ -70,6 +71,9 @@ func _enter_tree()->void:
 		set_process(false)
 		set_process_input(false)
 		return
+	if not get_meta("legacy_inspector",false):
+		original_aspect=get_window().content_scale_aspect
+		get_window().content_scale_aspect=Window.CONTENT_SCALE_ASPECT_EXPAND
 	saved_fps=Engine.max_fps
 	saved_low_power=OS.low_processor_usage_mode
 	var config:=ConfigFile.new()
@@ -85,6 +89,7 @@ func _exit_tree()->void:
 	var window:=get_window()
 	window.focus_entered.disconnect(set_foreground.bind(true))
 	window.focus_exited.disconnect(set_foreground.bind(false))
+	if original_aspect>=0:window.content_scale_aspect=original_aspect
 	Engine.max_fps=saved_fps
 	OS.low_processor_usage_mode=saved_low_power
 	saved_fps=-1

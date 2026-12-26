@@ -138,7 +138,9 @@ func _draw()->void:
 	var w:=viewport.x/ratio
 	var h:=viewport.y/ratio
 	if lab.workbench:
-		if not lab.street and not lab.home and not lab.sample.is_empty():detail(w-306)
+		if not lab.street and not lab.home and not lab.sample.is_empty():
+			draw_set_transform(Vector2(0,54)*ratio,0.,Vector2.ONE*ratio)
+			detail(w-306)
 		return
 	if lab.street:
 		lab.street.review.draw(self,w,h)
@@ -284,6 +286,7 @@ func detail(x:float)->void:
 	text(x+18,477,"Khung UV    %s × %s px"%[snappedf(uv_size.x,.01),snappedf(uv_size.y,.01)],13,MUTED)
 	button(Rect2(x+18,489,248,35),"Tô sáng cùng ô ảnh    A","match",lab.match_tile)
 	if props:button(Rect2(x+18,534,248,36),"Tách món này    I" if f.solo<0 else "Xem cả bộ    I","isolate",false)
+	if lab.workbench:draw_set_transform(Vector2.ZERO,0.,Vector2.ONE*ratio)
 	var world:Vector3=s.piece.to_global(s.position)
 	var point:Vector2=lab.camera.unproject_position(world)/ratio
 	var triangle:=PackedVector2Array()
@@ -297,6 +300,7 @@ func detail(x:float)->void:
 	draw_circle(point,2.,INK)
 
 func at(p:Vector2)->String:
+	if lab.workbench:p.y-=54.*ratio
 	for action in targets:
 		if targets[action].has_point(p/ratio):return action
 	return ""
@@ -315,6 +319,6 @@ func press(p:Vector2)->bool:
 		lab.command(action)
 		return true
 	var w:=get_viewport_rect().size.x/ratio
-	if lab.workbench:return not lab.street and not lab.home and not lab.sample.is_empty() and Rect2(w-306,22,284,right_height()).has_point(p/ratio)
+	if lab.workbench:return not lab.street and not lab.home and not lab.sample.is_empty() and Rect2(w-306,76,284,right_height()).has_point(p/ratio)
 	var right:=Rect2(w-306,22,284,right_height()) if not lab.sample.is_empty() else Rect2(w-266,22,244,right_height())
 	return Rect2(22,22,222,632).has_point(p/ratio) or right.has_point(p/ratio)

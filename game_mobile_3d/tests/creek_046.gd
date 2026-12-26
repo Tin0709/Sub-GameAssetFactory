@@ -4,6 +4,10 @@ func run():
 	print("ARGS",OS.get_cmdline_user_args())
 	mode=OS.get_cmdline_user_args()[1]
 	DirAccess.make_dir_recursive_absolute(out)
+	if mode=="size" and OS.get_cmdline_user_args().size()>2:
+		root.borderless=true
+		root.size=Vector2i(int(OS.get_cmdline_user_args()[2]),1440)
+		await process_frame
 	lab=load("res://scenes/dev/architecture/ArchitectureLab.tscn").instantiate()
 	lab.set_meta("review_dir",out+"/local")
 	root.add_child(lab)
@@ -75,6 +79,7 @@ func validate_ui():
 
 func exercise():
 	print("SIZE ",root.size," ",root.get_visible_rect())
+	if mode=="size" and OS.get_cmdline_user_args().size()>2:check(root.size.y==1440,"height")
 	u.navigate("house2")
 	u.scrub(810)
 	s=lab.street
