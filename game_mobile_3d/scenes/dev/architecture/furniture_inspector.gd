@@ -97,6 +97,8 @@ func setup(owner_ui):
 
 func leave():
 	if busy:return
+	set_process(false)
+	get_viewport().size_changed.disconnect(place)
 	catalog.save()
 	s.view.h_offset=0.
 	view.clear_world()
@@ -124,7 +126,7 @@ func leave():
 	queue_free()
 
 func place():
-	if not is_instance_valid(dock):return
+	if is_queued_for_deletion() or not is_instance_valid(dock):return
 	var vp=get_viewport_rect().size/u.shell.scale
 	dock.size=Vector2(344,vp.y-28.)
 	dock.position=Vector2(vp.x-dock.size.x-14,14)

@@ -22,6 +22,7 @@ func run():
 	await wait_frames(24)
 	if mode.begins_with("ui"):await tour()
 	elif mode=="audit":await audit()
+	elif mode=="memory":await memory_test()
 	elif mode.begins_with("clip"):await clips()
 	elif mode=="reload":
 		await press(KEY_I)
@@ -382,3 +383,23 @@ func clips():
 		ui.style(i)
 		await record_frames(27)
 	ui.leave()
+
+func memory_test():
+	lab.set_process(false)
+	OS.low_processor_usage_mode=false
+	Engine.max_fps=120
+	for k in 5:
+		for i in 21:
+			if k==0:u.toggle("dest")
+			if k==1:
+				var reg=preload("res://scenes/dev/architecture/furniture_catalog.gd").new()
+				reg.setup(u.nav,s)
+			if k>=2:u.inspect_furniture()
+			if k>=3:u.inspector.switch_mode(true)
+			if k==4:
+				for n in 4:u.inspector.step(1)
+			await wait_frames(2)
+			if k==0:u.close()
+			if k>=2:u.inspector.leave()
+			await wait_frames(3)
+			if i in [0,10,20]:print("MEM ",k," ",i," ",footprint()," ",Performance.get_monitor(Performance.OBJECT_COUNT))
