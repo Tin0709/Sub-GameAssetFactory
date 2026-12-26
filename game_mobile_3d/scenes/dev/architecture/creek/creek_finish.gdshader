@@ -45,7 +45,43 @@ void vertex(){
 	bool top=face.y>.75;
 	plane=top?local.xz:face.x>.75?local.zy:local.xy;
 	if(mod(INSTANCE_CUSTOM.w,2.)>.5)plane=plane.yx;
-	panel_face=vec2(top?(NORMAL.y>0.?1.:-1.):face.x>.75?2.:NORMAL.z>.75?3.:0.,UV.y);
+	float print_id=floor(INSTANCE_CUSTOM.y/32.);
+	panel_face=vec2(-1.,0.);
+	if(print_id>=10.){
+		float orientation=top?(NORMAL.y>0.?1.:-1.):face.x>.75?2.:NORMAL.z>.75?3.:0.;
+		int tile=int(mod(print_id,32.))-10;
+		bool up=orientation==1., front=orientation==3., side=orientation==2.;
+		vec2 coord=(up?VERTEX.xz:side?vec2(VERTEX.z,-VERTEX.y):vec2(VERTEX.x,-VERTEX.y))+.5;
+		bool paint=true;
+		bool coarse=print_id>=32.;
+		if(tile==0){
+			if(!up)tile=1;
+			coarse=false;
+		}else if(tile==2){
+			paint=up;
+			coarse=false;
+		}else if(tile==3 || tile==4 || tile==8 || tile==14){
+			paint=front;
+		}else if(tile==5 || tile==10 || tile==11 || tile==12 || tile==15){
+			paint=up;
+			if(tile==5)coarse=false;
+		}else if(tile==6){
+			paint=side;
+			if(side){coord=coord.yx;tile=19;}
+		}else if(tile==7){
+			paint=!up && !side && orientation!=-1.;
+			coarse=false;
+		}else if(tile==9){
+			paint=side || up || orientation==0.;
+		}else if(tile==16){
+			paint=UV.y==2.;
+			panel_face.y=UV.y;
+		}
+		if(paint){
+			panel_face=vec2(float(tile),float(coarse));
+			UV=coord;
+		}
+	}
 	spec=INSTANCE_CUSTOM;
 	spec.w=mod(spec.w,8.);
 	vec3 dir=normalize(MODEL_MATRIX[0].xyz*NORMAL.x/sides.x+MODEL_MATRIX[1].xyz*NORMAL.y/sides.y+MODEL_MATRIX[2].xyz*NORMAL.z/sides.z);
@@ -87,47 +123,24 @@ void fragment(){
 	float pat=mix(textureLod(patterns,uv,floor(lod)).r,textureLod(patterns,uv,ceil(lod)).r,fract(lod));
 	vec3 col=COLOR.rgb*mix(.5,1.5,pat);
 	vec3 normal=n,u=tangent_u,v=tangent_v;
-	if(print_id>=10.){
-		int tile=int(mod(print_id,32.))-10;
-		bool up=panel_face.x==1., front=panel_face.x==3., side=panel_face.x==2.;
-		vec2 coord=(up?unit_pos.xz:side?vec2(unit_pos.z,-unit_pos.y):vec2(unit_pos.x,-unit_pos.y))+.5;
-		bool paint=true;
-		bool coarse=print_id>=32.;
-		if(tile==0){
-			if(!up)tile=1;
-			coarse=false;
-		}else if(tile==2){
-			paint=up;
-			coarse=false;
-		}else if(tile==3 || tile==4 || tile==8 || tile==14){
-			paint=front;
-		}else if(tile==5 || tile==10 || tile==11 || tile==12 || tile==15){
-			paint=up;
-			if(tile==5)coarse=false;
-		}else if(tile==6){
-			paint=side;
-			if(side){coord=coord.yx;tile=19;}
-		}else if(tile==7){
-			paint=!up && !side && panel_face.x!=-1.;
-			coarse=false;
-		}else if(tile==9){
-			paint=side || up || panel_face.x==0.;
-		}else if(tile==16){
-			paint=panel_face.y==2.;
-			if(panel_face.y==1.)col=vec3(.78,.80,.74)*mix(.61,1.,smoothstep(.364,.42,unit_pos.y));
-			if(panel_face.y==3.)col=vec3(.57,.64,.61);
-			if(panel_face.y==4.)col=vec3(.16,.32,.36);
-		}
+	if(panel_face.x>=0.){
+		int tile=int(panel_face.x);
+		bool coarse=panel_face.y>0.;
 		vec2 dim=panel_sizes[tile];
+		vec2 coord=UV;
 		vec2 pixel=clamp(coord*dim,vec2(.5),dim-.5);
 		vec2 loc=(vec2(float(tile%6),float(tile/6))*40.+4.+pixel)/vec2(256.,160.);
 		float level=clamp(log2(max(1.,max(length(dFdx(coord*dim)),length(dFdy(coord*dim))))),coarse?1.:0.,2.);
-		if(paint){
+		{
 			vec3 pigment=mix(textureLod(stitch,loc,floor(level)).rgb,textureLod(stitch,loc,ceil(level)).rgb,fract(level));
 			if(tile<2)col= pigment.r>pigment.b+.09?pigment:COLOR.rgb*(pigment*1.51);
 			else col=pigment;
 			if(tile==10)col=mix(col,vec3(.79,.69,.54),.06);
 		}
+	}else if(print_id>=10.){
+		if(panel_face.y==1.)col=vec3(.78,.80,.74)*mix(.61,1.,smoothstep(.364,.42,unit_pos.y));
+		if(panel_face.y==3.)col=vec3(.57,.64,.61);
+		if(panel_face.y==4.)col=vec3(.16,.32,.36);
 	}else if(print_id>0. && print_id<=4. && unit_pos.z>=-.001){
 		float idx=print_id-1.;
 		vec2 plate=vec2(mod(idx,2.),floor(idx*.5));

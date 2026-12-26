@@ -228,7 +228,8 @@ func highlight(uid=""):
 	overlay=Node3D.new()
 	add_child(overlay)
 	overlay.global_transform=r.b.global_transform
-	assembly(r,7 if uid!="" else 6,overlay)
+	if uid==active.uid:r=active
+	if uid!="" or not r.has("recipe"):assembly(r,7 if uid!="" else 6,overlay)
 	shapes(overlay,r)
 
 func redraw_view():
