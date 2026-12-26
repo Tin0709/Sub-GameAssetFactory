@@ -69,6 +69,17 @@ func run():
 			for i in 4:
 				var x:float=-5.84+i*3.52
 				await travel("aisle"+str(i),[[x,3.42],[x,-1.79]])
+			if s.plan.homes.size()>3:
+				m=s.plan.homes[3]
+				for i in 5:
+					var x=5.2-i*4.6
+					var door=x-1.19
+					await travel("room"+str(101+i),[[door,5.64],[door,2.3],[door,-1.98],[x-.09,-1.98],[x+1.245,-1.98]])
+					await travel("desk"+str(101+i),[[door,3.02],[door,2.52],[x+.335,2.52]])
+				await travel("reception",[[11.07,8.99],[11.07,2.72],[11.07,.57],[10.99,-1.57],[10.11,-1.57]])
+				await travel("wash",[[16.88,-1.2],[14.33,-1.2],[14.33,-2.49],[12.73,-2.49]])
+				await travel("porch",[[14.74,5.947],[-14.8,5.947]])
+				await travel("road",[[20.53,10.68],[16.8,10.68],[16.8,5.9],[11.06,5.9]])
 		else:break
 	report.close()
 	print("WALK ",passed,"/",attempts)
