@@ -390,7 +390,7 @@ func delivery():
 	at(-.56,0,-4.548)
 	furnishing_slot="staff"
 	chair(0,0)
-	at(-4.724,1.716,-5.231,90)
+	at(-4.759,1.716,-5.231,90)
 	framed("local_poster","Thông báo địa phương",[48,70,67][tenant],1.428,1.076)
 
 
@@ -426,7 +426,7 @@ func hardware():
 				sculpt(Form.HANDLE,0,.36,0,.243,.192,.108,HONEY,print_face(79,WOOD,Faces.PAIR))
 				sculpt(Form.SPADE,0,-.516,0,.298,.37,.097,IRON,print_face(83,METAL,Faces.PAIR))
 		end_item()
-	at(-1.328,2.01,-3.341)
+	at(-1.328,2.01,-3.3455)
 	framed("millers","Ảnh gia đình Miller",67,.82,.735)
 	at(2.991,0,5.969,180)
 	tag_item("timber","Giá gỗ sửa nhà","utility","front","oak",SOURCE+"hardware")
@@ -436,7 +436,7 @@ func hardware():
 		box((j-3)*.36,.428+h*.5,0,.317,h,.291,HONEY if j%2 else OAK,WOOD,0.,0.,true)
 	box(0,.852,.184,2.791,.11,.15,IRON,METAL)
 	end_item()
-	at(4.737,1.843,4.782,-90)
+	at(4.759,1.843,4.782,-90)
 	framed("derby_ad","Giải câu cá",48,1.059,.967)
 	at(-2.905,.994,4.141,90)
 	for j in 3:
@@ -477,7 +477,7 @@ func pharmacy():
 		at(-4.26,0,3.662+i*1.039,-90)
 		furnishing_slot="wait"+str(i)
 		chair(0,0)
-	at(-4.761,1.72,4.061,90)
+	at(-4.759,1.72,4.061,90)
 	framed("benefit","Quỹ tình nguyện SFVFD",70,1.255,1.081)
 	box(0,.698,0,1.255,.317,.078,CREAM,WOOD)
 	word("SFVFD",0,.698,.041,.041,RED)
@@ -503,7 +503,7 @@ func video_shop():
 	box(.287,.78,.303,.125,.049,.035,"70d4b1",GLAZE,0,.621)
 	end_item()
 	for j in 4:
-		at(-.985+j*1.504,2.147,-3.333)
+		at(-.985+j*1.504,2.147,-3.3455)
 		framed("film","Áp phích · "+FILMS[j],100+j,1.268,1.178)
 	at(3.01,0,6.187,180)
 	tag_item("premieres","Phim mới trong tuần","shop","front","gold",SOURCE+"video_shop")
@@ -518,11 +518,11 @@ func video_shop():
 	word("NEW RELEASES",0,1.964,.237,.034,GOLDEN,.619)
 	end_item()
 	for i in 2:
-		at(4.747,1.871,4.509+i*1.267,-90)
+		at(4.759,1.871,4.509+i*1.267,-90)
 		framed("film","Áp phích · "+FILMS[i+4],104+i,1.119,1.438)
-	at(-4.747,1.941,4.152,90)
+	at(-4.759,1.941,4.152,90)
 	framed("film","Áp phích · "+FILMS[6],106,1.292,1.535)
-	at(-4.734,1.836,5.477,90)
+	at(-4.759,1.836,5.477,90)
 	framed("film","Áp phích · "+FILMS[7],107,1.139,1.346)
 	at(-2.912,0,4.152,90)
 	word("MEMBERS",0,.728,.515,.029,GOLDEN,.38)
