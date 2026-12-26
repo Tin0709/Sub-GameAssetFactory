@@ -122,7 +122,7 @@ func tour_row():
 				await shot47(state+str(i)+"_"+str(j),9)
 		s.set_lens(2)
 		s.target=s.home().to_global(Vector3(-.724,1.45,3.55))
-		s.orbit=.734
+		s.orbit=-.732
 		s.pitch=.605
 		s.frame_view()
 		await shot47(state+"tapes",9)
@@ -200,8 +200,8 @@ func postcards():
 		s.set_lens(2)
 		s.actor.hide()
 		s.target=s.home().to_global(Vector3(-.724,1.45,3.55))
-		s.orbit=.734
-		s.pitch=.71
+		s.orbit=-.732
+		s.pitch=.87
 		s.frame_view()
 		await shot47(state+"tapes",12)
 	u.nav.go("row")
@@ -213,7 +213,7 @@ func postcards():
 		for i in 3:
 			s.orbit=PI+[0.,.212,-.242][i]
 			s.pitch=[.067,.114,.148][i]
-			s.zoom=[1.236,1.166,1.204][i]
+			s.zoom=[1.317,1.244,1.204][i]
 			s.target=[Vector3(-44.,3.011,19.82),Vector3(-47.3,4.256,17.85),Vector3(-40.7,4.329,18.84)][i]
 			s.frame_view()
 			await shot47("front"+str(i)+"_"+str(mins),9)
