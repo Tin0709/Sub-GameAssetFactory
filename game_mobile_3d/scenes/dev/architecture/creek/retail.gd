@@ -136,37 +136,37 @@ func products(w:float,y:float,z:float,theme:int,row:int)->void:
 	var dx:=w/line
 	var hue:=0
 	var h:=.3
-	var previous=""
+	var bottle=theme in [3,5]
+	var tile=27 if bottle else (26 if theme==1 else 25)
 	var start=0.
 	var depth=0.
 	var cells=0
-	for i in line:
-		if i%4==0:
-			hue=(theme*2+i/4+row*3+rng.randi_range(0,1))%8
-			h=rng.randf_range(.2,.275)
-		if i>0 and i<line-1 and rng.randf()<.058:continue
+	var height=0.
+	var color=""
+	# Use an empty sentinel to flush the final run. Preserve the old RNG sequence,
+	# stock gaps, product groups of four and independent reserve visibility.
+	for i in line+1:
+		var missing=i==line
+		if not missing:
+			if i%4==0:
+				hue=(theme*2+i/4+row*3+rng.randi_range(0,1))%8
+				h=rng.randf_range(.2,.275)
+			missing=i>0 and i<line-1 and rng.randf()<.058
+		var next_layer="reserve" if ((i/3+row*7+theme*3)%5)<3 else "goods"
+		if cells and (missing or i%4==0 or layer!=next_layer):
+			box(start+dx*(cells-1)*.5,y+height*.5,depth,dx*(cells-.08),height,.197,color,ink(tile,PACK))
+			cells=0
+		if missing:continue
 		var x:float=-w*.5+(i+.5)*dx
-		layer="reserve" if ((i/3+row*7+theme*3)%5)<3 else "goods"
-		var c:String=(TINS if theme<3 else PAPER)[hue]
 		var front:=z+rng.randf_range(-.024,.019)
-		var bottle=theme in [3,5]
-		var height=.236 if theme==1 else h
-		var tile=27 if bottle else (26 if theme==1 else 25)
-		var state=rng.state
-		var missing=rng.randf()<.058
-		rng.state=state
-		var run=str(i/4,layer)
-		if previous!=run:
+		if cells==0:
 			start=x
 			depth=front
-			cells=0
-		previous=run
+			height=.236 if theme==1 else h
+			layer=next_layer
+			color=(TINS if theme<3 else PAPER)[hue]
 		cells+=1
 		if bottle:box(x,y+height+.028,depth,.104,.058,.117,RED if hue%2==0 else CREAM,PLASTIC)
-		# Flush before changing SKU, stock layer, or reaching a missing unit.
-		if i==line-1 or (i+1)%4==0 or ((((i+1)/3+row*7+theme*3)%5<3) != (layer=="reserve")) or (i<line-2 and missing):
-			box((start+x)*.5,y+height*.5,depth,dx*(cells-.08),height,.197,c,ink(tile,PACK))
-			previous=""
 	stamp=true
 	layer=old
 
