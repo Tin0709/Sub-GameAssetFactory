@@ -45,4 +45,9 @@ Xem [nhật ký và kiểm chứng](CP045.md). Kế tiếp trong cùng Goal là 
 
 ### 05 · [Pine Hollow Motel](CP05.md)
 
-Bản chờ duyệt tại Sycamore Fork. Dùng chung bộ nội thất, atlas, bóng mái và Inspector. Kiểm tra khóa cũ, lối đi và ngân sách trước khi mở rộng sang công trình tiếp theo.
+Mốc CP05 đã được duyệt tại Sycamore Fork. Dùng chung bộ nội thất, atlas, bóng mái và Inspector. Kiểm tra khóa cũ, lối đi và ngân sách trước khi mở rộng sang công trình tiếp theo.
+
+### 06 · [Sycamore Fork Volunteer Fire Department](CP06.md)
+
+Chờ duyệt. Kiến trúc công cộng một tầng, hai chiều cao trần. Dùng [Engine 1](pumper.gd) cho quy ước trục, bánh và phân cụm xe môi trường. Atlas stitch 512 × 640 nối vùng mới sau CP05. Luôn kiểm tra tường biên khu đất, thể tích quay xe, va chạm đạo cụ khi đổi lớp và mái ở trạng thái ổn định.
+
