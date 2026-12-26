@@ -23,6 +23,11 @@ func run():
 	vp=root.get_viewport_rid()
 	RenderingServer.viewport_set_measure_render_time(vp,true)
 	await wait_frames(45)
+	if mode.ends_with("_active"):
+		lab.set_process(false)
+		OS.low_processor_usage_mode=false
+		Engine.max_fps=120
+		print("FIXED CAP ",Engine.max_fps)
 	if mode.begins_with("bench") or pack!="":await measure_row(pack)
 	else:await tour_row()
 	if s.lens==3:s.set_lens(1)
