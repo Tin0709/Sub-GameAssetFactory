@@ -56,8 +56,10 @@ func fascia_fuel()->void:
 		box(x,4.386,17,.57,.26,8.4,WHITE,METAL,.025)
 		for dx in [-1.13,1.13]:
 			for z in [14.43,19.56]:
+				tag_item("flood","Đèn mái trạm","light",str(ISLANDS.find(x),"-",int(sign(dx)),"-",int(z>17)),"base","forecourt.gd::fascia_fuel","Sân bơm")
 				box(x+dx,4.472,z,.95,.119,1.31,IRON,METAL,.025)
 				box(x+dx,4.402,z,.823,.081,1.18,BULB,0,.018,1.68)
+				end_item()
 		light(x,3.96,17,6.6,.84)
 
 func line(a:Vector3,b:Vector3,d:float,c:String,kind:=METAL)->void:

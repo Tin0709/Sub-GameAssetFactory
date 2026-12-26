@@ -352,7 +352,7 @@ func clips():
 	var ui=u.inspector
 	await record_frames(33)
 	await select_in_world(ui,"house2/creek.sofa/lounge")
-	await select_in_world(ui,"house2/creek.table/dining")
+	await select_in_world(ui,"house2/creek.plate/seat-b")
 	ui.set_tab(1)
 	await record_frames(10)
 	var level=ui.rows.find_children("*","Button",true,false).filter(func(b):return b.text=="Tầng 2")[0]

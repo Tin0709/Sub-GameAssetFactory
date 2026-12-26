@@ -103,8 +103,10 @@ func store()->void:
 	box(0,3.37,.907,16.8,.205,10.15,WHITE,RIB,.022)
 	for x in [-6.,-3.,0.,3.,6.]:
 		for z in [-2.26,1.489,5.12]:
+			tag_item("strip","Đèn tuýp","light",str("row",int(x/3),"-",[-2.26,1.489,5.12].find(z)),"finch","station.gd::store")
 			box(x,3.244,z,1.71,.094,.422,IRON,METAL,.017)
 			box(x,3.177,z,1.612,.068,.349,BULB,0,.016,1.12)
+			end_item()
 	for x in [-3.,3.]:emitter(x,2.9,1.489,4.2,.86,1)
 	layer="roof"
 	for i in 6:
@@ -379,6 +381,7 @@ func local_details()->void:
 	# Hand-painted local trout notice on the inside of the window.
 	layer="fit"
 	at(-4.941,1.838,3.826,180.)
+	tag_item("bait","Bảng câu cá","decor","window","base","station.gd::local_details")
 	for x in [-.601,.601]:box(x,.587,0,.031,.197,.033,IRON,METAL)
 	box(0,0,0,1.497,1.059,.088,OAK,WOOD,.022)
 	box(0,0,.057,1.351,.937,.061,"e1cd92",CLOTH,.009)
@@ -394,3 +397,4 @@ func local_details()->void:
 	box(0,0,.053,1.372,.939,.044,NAVY,METAL,.012)
 	word("LIVE",0,.179,.097,.033,GOLD,0.)
 	word("BAIT",0,-.147,.09,.039,WHITE,0.)
+	end_item()

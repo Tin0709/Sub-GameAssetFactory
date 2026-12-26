@@ -612,12 +612,14 @@ func porch_home()->void:
 	box(0,2.573,6.722,11.139,.203,.279,accent,WOOD,.017)
 	# Split porch with a bench, hand rail and two pots.
 	at(-3.369,0,5.355)
+	tag_item("bench","Ghế hiên","living","porch","back","residential.gd::porch_home")
 	legs(2.115,.651,.461)
 	hit(0,.45,0,2.13,.91,.709)
 	for i in 3:
 		box(0,.461,-.188+.227*i,2.28,.092,.211,CEDAR,WOOD,.01)
 		box(0,.649+i*.177,-.301,2.263,.15,.083,HONEY,WOOD,.009)
 	for k in [-1,1]:box(.963*k,.74,-.341,.106,.632,.098,CORD,WOOD,.009)
+	end_item()
 	at(3.971,0,5.452)
 	furnishing_slot="porch"
 	planter(0,0,0)
@@ -630,8 +632,10 @@ func porch_home()->void:
 	layer="roof"
 	box(0,2.452,0,3.268,.171,2.79,"4a6561",RIB,.021)
 	layer="outside"
+	tag_item("detergent","Kệ nước giặt","utility","shed","base","residential.gd::porch_home")
 	box(.599,1.361,-.877,1.078,.114,.451,CEDAR,WOOD,.011)
 	for i in 3:box(.363+i*.233,1.568,-.829,.189,.304,.213,[MOSS,WINE,LINEN][i],PLASTIC,.029)
+	end_item()
 	zone(-2.,2.316,6.954,4.286,"Phòng khách")
 	zone(-3.161,-2.329,4.19,4.911,"Bếp")
 	zone(.209,-3.,2.55,2.943,"Phòng tắm")
@@ -899,6 +903,7 @@ func yards()->void:
 			if (i+j)%3==0:box(x+.105,.357,z+.132,.146,.134,.138,WINE,CLOTH,.034)
 	if style==1:
 		at(2.72,0,-5.928)
+		tag_item("line","Dây phơi đồ","utility","yard","base","residential.gd::yards")
 		for s in [-1,1]:
 			base(2.146*s,.974,0,.119,2.154,.113,CEDAR,WOOD)
 		box(0,1.934,0,4.278,.029,.033,PAPERWHITE)
@@ -908,6 +913,7 @@ func yards()->void:
 			box(x,1.919-ht*.5,0,.653,ht,.068,[WINE,LINEN,DENIM,BIRCH,MOSS][i],CLOTH,.021)
 			box(x,2.014-ht,.042,.636,.081,.022,CREAM,CLOTH)
 			for k in [-1,1]:box(x+k*.235,1.916,0,.057,.171,.104,HONEY,WOOD,.009)
+		end_item()
 	if style==0:
 		at(-3.623,0,-6.651)
 		furnishing_slot="picnic"
@@ -921,11 +927,13 @@ func yards()->void:
 		planter(.218,.784,0)
 	if style==2:
 		at(-3.961,0,-7.11)
+		tag_item("swing","Xích đu","living","yard","base","residential.gd::yards")
 		for k in [-1,1]:
 			base(k*1.326,1.224,0,.14,2.471,.15,"597a74",METAL)
 			box(k*.613,1.716,0,.033,1.583,.041,CORD)
 		box(0,2.529,0,2.951,.169,.168,"415c57",METAL,.012)
 		box(0,.923,0,1.389,.11,.418,WINE,WOOD,.021)
+		end_item()
 	layer="story"
 	at([2.934,3.14,-3.26][style],0,depth+.399)
 	for i in 2:

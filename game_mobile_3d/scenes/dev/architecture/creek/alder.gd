@@ -147,8 +147,10 @@ func plant()->void:
 	for x in [-12,-6,0,6,12]:
 		box(x,4.68,0,.22,.31,19.6,IRON,METAL,.022)
 		for z in [-7.,-2.,3.,7.]:
+			tag_item("strip","Đèn tuýp","light",str("row",[-12,-6,0,6,12].find(x),"-",[-7.,-2.,3.,7.].find(z)),"alder","alder.gd::plant")
 			box(x,4.32,z,3.84,.21,.56,"e8dcc1",METAL,.033)
 			box(x,4.21,z,3.62,.081,.43,"fff4d4",0,.01,2.5)
+			end_item()
 	layer="shell"
 
 func yard()->void:
@@ -218,19 +220,23 @@ func yard()->void:
 		for k in 4:box(x+.27,.95+k*.16,11.42,.32,.104,.07,SUN)
 		end_item()
 	at(-15.91,0,10.12)
+	tag_item("orchard","Bảng trái cây","decor","front","base","alder.gd::yard","Sân trước")
 	box(0,1.84,0,1.74,1.67,.16,OAK,WOOD,.034)
 	box(0,1.84,.092,1.65,1.49,.029,DARK)
 	word("LOCAL",0,2.29,.13,.045,SUN)
 	word("ORCHARD",0,1.92,.13,.035)
 	word("PEACHES",0,1.53,.13,.035,SUN)
+	end_item()
 	at(0,0,0)
 	tag_item("cart","Dãy xe đẩy","market","front","row","alder.gd::yard","Sân trước")
 	for i in 4:cart(9.1+i*.91,11.14)
-	end_item()
 	hit(10.48,.5,11.14,3.57,1.,1.15)
+	end_item()
+	tag_item("crate","Chồng sọt hàng","market","front","base","alder.gd::yard","Sân trước")
 	for j in 3:
 		box(-11.,.24+j*.43,10.86,1.66,.415,1.12,OAK,WOOD,.024)
 		box(-11.,.33+j*.43,11.44,1.32,.09,.06,DARK)
+	end_item()
 	hit(-11.,.65,10.86,1.65,1.32,1.11)
 
 func frontage()->void:
@@ -244,12 +250,14 @@ func frontage()->void:
 		box(x,.183,z,w-.34,.04,1.83,"775638",TAR)
 	for x in [-14.89,17.13]:
 		at(x,0,24.)
+		tag_item("post","Đèn bãi xe","light","west" if x<0 else "east","base","alder.gd::frontage","Sân trước")
 		base(0,.51,0,.49,1.07,.5,"a8997f",STONE,.045)
 		box(0,3.51,0,.185,5.46,.185,IRON,METAL,.015)
 		box(0,6.23,-.54,.18,.21,1.28,IRON,METAL,.013)
 		box(0,6.17,-1.41,.88,.327,1.21,"464439",METAL,.04)
 		box(0,6.0,-1.41,.76,.157,1.09,BULB,0,.019,1.13)
 		light(0,5.76,-1.53,9.15,2.44)
+		end_item()
 	at(0,0,0)
 	# A storm grate and recessed tar repairs. Keep an uninterrupted threshold.
 	for x in [-11.41,13.12]:
