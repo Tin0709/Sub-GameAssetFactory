@@ -6,6 +6,8 @@ uniform mat4 to_store;
 uniform float night;
 uniform bool station_one=false;
 uniform int tenant=0;
+uniform vec3 parish_sun=vec3(0.,1.,0.);
+uniform float glass_gain=1.;
 uniform bool residence=false;
 uniform bool flat_lod=false;
 uniform bool loft=false;
@@ -106,7 +108,9 @@ void vertex(){
 }
 float occ(vec3 a){
 	vec3 uv=(a+vec3(24.,1.,20.))/vec3(48.,12.,48.);
-	if(tenant>0){
+	if(tenant==4){
+		uv=(a+vec3(15.,1.,11.))/vec3(24.,12.,24.);
+	}else if(tenant>0){
 		uv=(a+vec3(9.,1.,9.))/vec3(18.,12.,18.);
 	}else if(residence){
 		uv=textureSize(joints,0).x==144 ? (a+vec3(12.,1.,12.))/vec3(24.,12.,24.) : (a+vec3(18.,1.,10.))/vec3(36.,12.,36.);
@@ -142,9 +146,11 @@ void fragment(){
 		vec2 dim=lettering?vec2(spec.x,7.):tile>=84?vec2(32.,24.):panel_sizes[clamp(tile,0,83)];
 		int label=int(print_id)-128;
 		vec2 origin=lettering?vec2(float(label%6)*84.,200.+float(label/6)*20.):vec2(float(tile%12),float(tile/12))*40.;
-		if(lettering && label>=108)origin.y+=240.;
+		if(lettering && label>=142)origin.y+=320.;
+		else if(lettering && label>=108)origin.y+=240.;
 		else if(lettering && label>=96)origin.y+=88.;
-		if(!lettering && tile>=84)origin.y+=360.;
+		if(!lettering && tile>=132)origin.y+=488.;
+		else if(!lettering && tile>=84)origin.y+=360.;
 		else if(!lettering && tile>=60)origin.y+=320.;
 		vec2 px=UV*dim;
 		vec2 footprint=max(fwidth(px),vec2(.045));
@@ -153,7 +159,7 @@ void fragment(){
 		if(tile>=25 && tile<=27)px.x=fract(UV.x)*dim.x;
 		// Pixel centres stay sharp. Blend only across the projected edge of a texel.
 		vec2 pixel=floor(px+.5)+clamp((fract(px+.5)-.5)/min(footprint,vec2(1.)),-.5,.5);
-		vec2 loc=(origin+4.+clamp(pixel,vec2(.5),dim-.5))/vec2(512.,928.);
+		vec2 loc=(origin+4.+clamp(pixel,vec2(.5),dim-.5))/vec2(512.,1088.);
 		vec4 sample_art=textureLod(stitch,loc,level);
 		if(lettering){
 			if(sample_art.a<.42)discard;
@@ -234,6 +240,10 @@ void fragment(){
 		float tire=abs(lane-.88+.06*sin(p.z*1.43));
 		col*=1.-.14*(1.-smoothstep(.04,.253,tire))*smoothstep(11.8,14.,p.z)*(1.-smoothstep(19.8,22.23,p.z))*(.5+pat);
 	}
+	if(tenant==4 && id==3. && spec.w<2. && abs(n.y)<.1 && COLOR.g>.58){
+		float course=fract(p.y*4.);
+		col*=1.-(.14+.09*(1.-course))*(1.-smoothstep(.04,.12+min(fwidth(p.y)*2.,.2),course));
+	}
 	ALBEDO=col*ao;
 	ROUGHNESS=id==4.?.46:.91;
 	SPECULAR=id==4.?.34:.11;
@@ -244,7 +254,7 @@ void fragment(){
 	// before the filtered field so a roof or the outside face never inherits it.
 	vec2 margin=envelope-abs(p.xz);
 	float h=p.y-(loft?3.2:0.);
-	float ceiling=tenant>0?3.36:station_one && p.x<1.8?5.6:residence?3.01:(fuel_apron?3.29:4.6);
+	float ceiling=tenant==4?(p.x< -5.4?3.34:5.32):tenant>0?3.36:station_one && p.x<1.8?5.6:residence?3.01:(fuel_apron?3.29:4.6);
 	bool interior=min(margin.x,margin.y)>0. && h<=ceiling && h>=-.05;
 	float inside=(use_zones && interior)?field.a:0.;
 	AO=mix(1.,.13+.69*field.r,inside);
@@ -266,4 +276,7 @@ void fragment(){
 		}
 	}
 	EMISSION=col*ao*bounce;
+	if(tenant==4){
+		#include "res://scenes/dev/architecture/creek/parish_light.gdshaderinc"
+	}
 }
