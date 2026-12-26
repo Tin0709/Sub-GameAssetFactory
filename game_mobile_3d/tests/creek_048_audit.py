@@ -104,6 +104,9 @@ def validate(items):
         elif r['id']=='creek.computer':
             # Nominal desk bounds minus actual exterior bevel.
             x0,x1,z0,z1={'house0':(-.558,.558,-.3135,.3135),'house2':(-1.845,.769,-.3885,.3885),
+                         'house5':(-.95,1.35,-.526,.526),
+                         'house6':(-2.53,2.01,-.52,.52) if uid.endswith("/service") else (-.95,1.35,-.526,.526),
+                         'house7':(-1.35,.78,-.52,.52) if uid.endswith("/service") else (-.95,1.35,-.526,.526),
                          'house4':(-1.64,1.99,-.54,.54),'house3':(-1.031,1.385,-.532,.532),'alder':(-.841,1.751,-.401,.601)}[uid.split('/')[0]]
             for p in a:
                 assert p[3][0]>=x0 and p[4][0]<=x1 and p[3][2]>=z0 and p[4][2]<=z1,uid
