@@ -297,6 +297,20 @@ if not trial:
     mat[(station<3)&(mat==1)]=2
     mat[fringe<.55+.46*cos(z*.93)+.27*sin(x*1.63)]=13
     mat[box(-244,-514,1,3)<0]=9
+# Jointed sandstone crops out only on the existing rock cuts. The beds
+# follow a gentle regional dip, but the eroded face retreats in uneven
+# ribs. Fade back to the original survey beside paths, lots and summits.
+cliff=mat==15
+cz,cx=np.nonzero(cliff)
+u,v=x[cliff],z[cliff]
+height=h[cliff]
+inset=nd.distance_transform_edt(cliff)[cz,cx]
+dip=.052*u+.034*v+.32*sin(u*.21+v*.13)
+rib=.78*sin(u*.37+v*.22)+.55*cos(v*.46-u*.17)+.31*sin(u*.98+v*.51)
+bed=(height+rib-dip)/3.75
+shelf=np.floor(bed)+ease(((bed%1)-.34)/.32)
+face=dip+3.75*shelf
+h[cliff]+=ease((inset-.6)/2.1)*(.77*(face-height)+.15*rib)
 # A dry voxel next to a pool must reach its surface even after quantisation.
 wet=mat==4
 rim=nd.maximum_filter(np.where(wet,water,-100.),footprint=nd.generate_binary_structure(2,1))

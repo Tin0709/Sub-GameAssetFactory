@@ -85,12 +85,11 @@ func setup(m,t):
 		if k==11:
 			for j in 4:timber(rand()-.5,.22+rand()*.18,rand()-.5,.72,.58,.72,color.darkened(.27*rand()))
 		if k==12:
-			timber(0,.11,0,.64,.37,.53,color)
-			timber(.32,.09,.23,.43,.21,.48,color.darkened(.16))
-			timber(-.144,.306,.088,.334,.06,.31,Color("707b39"))
+			Ecology.chip(batch,Vector3.ZERO,Vector3(.66,.37,.49),color,Color("81874f"))
+			Ecology.chip(batch,Vector3(.21,0,.15),Vector3(.31,.154,.245),Color("726e63"),Color("928e79"))
 		if k==15:
-			timber(0,.072,0,.244,.206,.27,Color("908a77"))
-			timber(.204,.027,.12,.176,.142,.123,Color("71695c"))
+			Ecology.chip(batch,Vector3.ZERO,Vector3(.28,.165,.21),Color("726859"),Color("a49a83"))
+			Ecology.chip(batch,Vector3(.164,0,.119),Vector3(.13,.078,.17),Color("615c53"),Color("888675"))
 		if k==16:
 			timber(0,.146,0,.463,.583,.459,Color("543820"))
 			timber(0,.433,0,.371,.035,.367,Color("ba955d"))
@@ -295,9 +294,10 @@ func trunks_for(key):
 	for ledge in outcrops.get(key,[]):
 		var hit=CollisionShape3D.new()
 		var shape=BoxShape3D.new()
-		shape.size=Vector3(2.18,2.04,1.66)*ledge.basis.get_scale().x
+		var size=ledge.basis.get_scale().x
+		shape.size=Vector3(2.18,2.48,1.66)*size
 		hit.shape=shape
-		hit.transform=Transform3D(ledge.basis.orthonormalized(),ledge.origin+Vector3.UP*.12)
+		hit.transform=Transform3D(ledge.basis.orthonormalized(),ledge.origin+Vector3.UP*.06*size)
 		map.hits[key].add_child(hit)
 	for t in stands[key]:
 		var shape=BoxShape3D.new()
@@ -391,6 +391,22 @@ func seed_strip(key:Vector2i,state:Array):
 				elif choice>.989:k=16
 			var s=.66+rng.randf()*.62 if k!=13 else 1.
 			if k==7:s=lerpf(.84,1.09,(s-.66)/.62)
+			# Dry fragments tumble onto the lower, grassy ledges. Preserve
+			# the draw sequence even when replacing tufts with scree.
+			if pixels[3*idx]<=2 and pixels[3*idx+2]>188 and k!=13:
+				var fraction=(pixels[3*idx+2]-189)/42.
+				if choice<.74*fraction:k=12 if choice<.26*fraction else 15
+			if k==12 or k==15:
+				# Reuse the same two random draws even on bare shelves.
+				var size_bias=.57+.63*(.5+.5*cos(x*.51-z*.78+sin(z*.82)))
+				var angle=rng.randf()*PI
+				if pixels[3*idx]==15 and choice<.37 and size_bias<.94:continue
+				var radius=minf(size_bias,.905)
+				p.x=clampf(p.x,x+.456*radius,x+1.-.456*radius)
+				p.z=clampf(p.z,z+.456*radius,z+1.-.456*radius)
+				if not groups.has(k):groups[k]=[]
+				groups[k].append(Transform3D(Basis(Vector3.UP,angle).scaled(Vector3(radius,s*size_bias,radius)),p))
+				continue
 			if not groups.has(k):groups[k]=[]
 			groups[k].append(Transform3D(Basis(Vector3.UP,rng.randf()*PI if k!=13 else 0.).scaled(Vector3(1.,s,1.)),p))
 	state[1]+=10

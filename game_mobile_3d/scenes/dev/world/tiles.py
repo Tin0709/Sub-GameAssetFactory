@@ -68,6 +68,14 @@ def encode(style):
     # Top of the blue band is reserved for runtime tree contacts in grass.
     grass=mat<=2
     atlas[:,:,2][grass]=np.minimum(atlas[:,:,2][grass],188)
+    # Fans of scree below steep beds. 189..231 in grass blue is talus,
+    # leaving 255 for a tree root. Keep the collision survey untouched.
+    dist=cv2.distanceTransform((mat!=15).astype("uint8"),cv2.DIST_L2,5)
+    foot=grass&(dist<7)&(clearance>3.5)
+    rise=cv2.dilate(np.where(mat==15,y,-100.),np.ones((13,13),'uint8'))[foot]-y[foot]
+    tongues=sin(x[foot]*.78+z[foot]*.41)+cos(z[foot]*.73-x[foot]*.15)
+    scatter=ease((6.3-dist[foot]+tongues*1.47)/5.)*ease((rise-.4)/3.)
+    atlas[:,:,2][foot]=np.where(scatter>.12,189+np.round(scatter*42),atlas[:,:,2][foot])
     # Mown verge. Fade turf into the outer 4–7 m of residential lawns.
     # Only this land class uses blue as a verge amount. No new class or seed.
     atlas[:,:,2][mat==13]=0

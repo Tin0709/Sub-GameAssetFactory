@@ -38,11 +38,11 @@ static func stone(st:SurfaceTool,center:Vector3,extent:Vector3,paint:Color,cap:C
 		Vector2(.5,.36),Vector2(.32,.5),Vector2(-.42,.5),Vector2(-.5,.41)]
 	var base=paint.srgb_to_linear()
 	var crown=cap.srgb_to_linear()
-	st.set_uv(Vector2.ZERO)
+	st.set_uv(Vector2(-1.,0.))
 	for j in 8:
 		var a=Vector3(ring[j].x,0,ring[j].y)*extent
 		var b=Vector3(ring[(j+1)%8].x,0,ring[(j+1)%8].y)*extent
-		var normal=(b-a).cross(Vector3.UP).normalized()
+		var normal=Vector3.UP.cross(b-a).normalized()
 		for layer in 2:
 			st.set_normal(normal if layer==0 else (normal+Vector3.UP).normalized())
 			for i in [0,1,2,2,3,0]:
@@ -50,7 +50,33 @@ static func stone(st:SurfaceTool,center:Vector3,extent:Vector3,paint:Color,cap:C
 				var row=layer+int(i>=2)
 				st.set_color([base*.42,base,base.lerp(crown,.6)*1.17][row])
 				st.add_vertex(center+point*[1.,.96,.83][row]+Vector3.UP*extent.y*[-.67,.39,.5][row])
+		# Seal the bottom where the rock projects over a steep drop.
+		st.set_normal(Vector3.DOWN)
+		st.set_color(base*.36)
+		for v in [b,a,Vector3.ZERO]:
+			st.add_vertex(center+v-Vector3.UP*extent.y*.67)
 		st.set_normal(Vector3.UP)
 		st.set_color(crown)
 		for v in [a,b,Vector3.ZERO]:
 			st.add_vertex(center+v*.83+Vector3.UP*extent.y*.5)
+
+# Small scree stays under one cell across any rotation. Low, truncated
+# faces read differently from the sandstone beds and take no collision.
+static func chip(st:SurfaceTool,origin:Vector3,span:Vector3,rock:Color,top:Color):
+	var ring=[Vector3(-.51,0.,-.28),Vector3(.15,0.,-.47),Vector3(.55,0.,-.23),
+		Vector3(.45,0.,.38),Vector3(-.13,0.,.51),Vector3(-.48,0.,.22)]
+	st.set_uv(Vector2(-1.,0.))
+	for j in 6:
+		var a=ring[j]*span
+		var b=ring[(j+1)%6]*span
+		var base=rock.srgb_to_linear()
+		var crown=top.srgb_to_linear()
+		st.set_normal((Vector3.UP.cross(b-a).normalized()+Vector3.UP*.47).normalized())
+		for i in [0,1,2,2,3,0]:
+			var v=a if i in [0,3] else b
+			st.set_color(base*.47 if i<2 else base.lerp(crown,.55))
+			st.add_vertex(origin+v*(1. if i<2 else .68)+Vector3.UP*span.y*(-.44 if i<2 else .8))
+		st.set_normal(Vector3.UP)
+		st.set_color(crown)
+		for v in [a,b,Vector3.ZERO]:
+			st.add_vertex(origin+v*.68+Vector3.UP*span.y*.8)

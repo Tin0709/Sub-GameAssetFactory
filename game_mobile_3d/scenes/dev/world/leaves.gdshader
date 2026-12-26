@@ -59,7 +59,12 @@ void fragment(){
  float v=texture(fleck,q/8.).r-.5;
  float tile=texture(fleck,q/32.).r-.5;
  ALBEDO=tint*(1.+.216*v+.288*tile);
- if(blade>1.5){
+ if(blade<-.5){
+    vec2 face=abs(axis.y)>.75?p.xz:vec2(abs(axis.x)>abs(axis.z)?p.z:p.x,p.y);
+    float bed=texture(fleck,face*vec2(.028,.064)).r;
+    float stripe=texture(fleck,face*vec2(.016,.15)).r;
+    ALBEDO=tint*(.68+.45*bed+.26*stripe+.17*v);
+ }else if(blade>1.5){
     float fan=texture(spray,UV-vec2(2.,0.)).r;
     if(fan<.38)discard;
     ALBEDO*=.55+.69*fan;

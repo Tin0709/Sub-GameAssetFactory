@@ -50,6 +50,12 @@ void fragment(){
        dye=mix(dye,vec3(.714,.703,.319),smoothstep(.11,.5,broad+patchwork*.53)*.34);
     }
  }
+ if(k<=2 && loc.b>.738 && loc.b<.92){
+    float deposit=(loc.b*255.-189.)/42.;
+    float wash=smoothstep(.17,.92,deposit+grain*.28+mottled*.43+broad*.31);
+    vec3 scree=mix(vec3(.411,.346,.265),vec3(.537,.505,.429),smoothstep(-.28,.38,grain*.48+mottled*.84));
+    dye=mix(dye,scree,wash*(abs(n.y)>.52?.89:.65));
+ }
  if(k<=2 && loc.b>.92){
     float soil=1.-smoothstep(.25,.67,length(fract(p.xz)-.5)+mottled*.21);
     dye=mix(dye,vec3(.386,.275,.179),soil*.97);
@@ -122,8 +128,14 @@ void fragment(){
    float ledge=tex(abs(n.y)>.52 ? plane*vec2(2.,.5) : vec2((p.x+p.z)*.5,p.y*6.));
    variation+=ledge*.18;
    dye=mix(dye,vec3(.353,.404,.424),.31+patchwork*.31);
-   if(ledge>.37)variation+=.092;
-   dye=mix(dye,vec3(.355,.413,.23),smoothstep(.23,.48,mottled)*.67);
+   float dip=.052*p.x+.034*p.z+.32*sin(p.x*.21+p.z*.13);
+   float bed=fract((p.y-dip+mottled*.16)/3.75);
+   float chalk=smoothstep(.34,.44,bed)*(1.-smoothstep(.5,.63,bed));
+   dye=mix(dye,vec3(.659,.562,.417),chalk*(.43+.45*broad));
+   float seam=1.-smoothstep(.023,.074,abs(bed-.66));
+   variation+=.086*smoothstep(.27,.4,ledge)-.19*seam;
+   float lichen=mottled*.54+broad*.38+patchwork*.57+.11*max(n.y,0.);
+   dye=mix(dye,vec3(.414,.489,.232),smoothstep(.105,.339,lichen)*.79);
  }
  if(k==1 && grain>.37 && mottled>.09)dye=mix(dye,vec3(.58,.395,.165),.65);
  if(k==12){
