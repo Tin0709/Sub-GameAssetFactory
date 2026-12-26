@@ -19,6 +19,7 @@ func entries():
 	if "--cp03" in OS.get_cmdline_user_args():list.erase("district")
 	if list.has("district") and not "--cp048b" in OS.get_cmdline_user_args() and not "--meter-homes" in OS.get_cmdline_user_args():
 		list.house3=["Thương mại","Pine Hollow Motel"]
+		if not "--cp05" in OS.get_cmdline_user_args():list.house4=["Cộng đồng","SFVFD · Station 1"]
 	for i in (0 if "--cp03" in OS.get_cmdline_user_args() else Home.NAMES.size()):list["house"+str(i)]=["Nhà dân",Home.NAMES[i]]
 	for i in 3:list["layout"+str(i)]=["Bố cục",Plans.TITLES[i].replace("    "," · ")]
 	if lab.furniture.available[lab.furniture.HEARTH] and lab.furniture.available[lab.furniture.ORIGINAL]:
@@ -38,7 +39,7 @@ func track_walker():
 	for i in s.plan.homes.size():
 		var loc:Vector3=s.plan.homes[i].to_local(p)
 		var d=loc.x*loc.x+loc.z*loc.z
-		if (Rect2(-17.,-6.,35.,22.).has_point(Vector2(loc.x,loc.z)) if i==3 else absf(loc.x)<8.4 and absf(loc.z)<9.8) and d<distance:
+		if (Rect2(-14.,-10.,32.,31.).has_point(Vector2(loc.x,loc.z)) if i==4 else Rect2(-17.,-6.,35.,22.).has_point(Vector2(loc.x,loc.z)) if i==3 else absf(loc.x)<8.4 and absf(loc.z)<9.8) and d<distance:
 			nearest=i
 			distance=d
 	var gas:Vector3=s.plan.station.to_local(p)
@@ -71,11 +72,13 @@ func stage()->String:
 	if id.begins_with("item") or id=="cottage":return "Công trình"
 	if id=="alder":return "CP02"
 	if id=="finch":return "CP03"
+	if id=="house4":return "CP06"
 	if id=="house3":return "CP05"
 	return "CP04" if id=="district" or id.begins_with("house") else "Mới nhất"
 
 func presets():
-	var opts:={"town":"Mới nhất  ·  Toàn thị trấn","layout":"Bố cục  ·  Ba phương án","alder":"CP02  ·  Alder Foods","finch":"CP03  ·  Red Finch","district":"CP04  ·  Khu dân cư","house3":"CP05  ·  Pine Hollow Motel","item0":"Thư viện công trình"}
+	var opts:={"town":"Mới nhất  ·  Toàn thị trấn","layout":"Bố cục  ·  Ba phương án","alder":"CP02  ·  Alder Foods","finch":"CP03  ·  Red Finch","district":"CP04  ·  Khu dân cư","house3":"CP05  ·  Pine Hollow Motel","house4":"CP06  ·  SFVFD Station 1","item0":"Thư viện công trình"}
+	if not entries().has("house4"):opts.erase("house4")
 	if not entries().has("house3"):opts.erase("house3")
 	if not entries().has("district"):opts.erase("district")
 	var first:int=lab.furniture.available.find(true)
@@ -194,7 +197,7 @@ func orient(id:String):
 			s.orbit=b.rotation.y+(PI if id=="back" else 0.)
 			s.target=b.position+Vector3.UP*(3.1 if s.home() else 3.7)
 			s.pitch=.085
-			s.zoom=.81 if key=="house3" else (.54 if s.home() else .96)
+			s.zoom=.705 if key=="house4" else .81 if key=="house3" else (.54 if s.home() else .96)
 		parked=hold
 		if not hold.is_empty():s.player._reset_map_actor_at(v3(hold.pos),hold.yaw)
 		s.frame_view()

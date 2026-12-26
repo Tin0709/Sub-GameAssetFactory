@@ -69,8 +69,8 @@ func focus_level(level:int)->void:
 	if covered:command("roof")
 	target=home().position+Vector3.UP*level*3.2
 	pitch=1.363
-	orbit=PI
-	zoom=.803 if residential==3 else .572
+	orbit=0. if residential==4 else PI
+	zoom=.734 if residential==4 else .803 if residential==3 else .572
 	frame_view()
 
 var at_finch:=false
@@ -144,7 +144,7 @@ func next_stop(index:=-1)->void:
 		cam_y=stop[3] if stop.size()>3 else 0.
 		target=home().to_global(Vector3(stop[1],cam_y+.01,stop[2]))
 		player._reset_map_actor_at(target,PI)
-		orbit=home_yaw() if eyes else PI+(0. if residential==2 and point==4 else .55)
+		orbit=home_yaw() if eyes else .42 if residential==4 else PI+(0. if residential==2 and point==4 else .55)
 		pitch=.269 if eyes else .862
 		zoom=1. if eyes else .635
 		frame_view()
@@ -165,6 +165,7 @@ func next_stop(index:=-1)->void:
 func home_yaw()->float:
 	if point<0:return PI
 	var angles:Array=[[0.,-112.,-43.,27.,151.,7.,4.,92.],[0.,51.,42.,-19.,-148.,1.,0.,61.],[0.,46.,-45.,62.,0.,148.,23.,-141.]]
+	if residential==4:return deg_to_rad([23.,70.,0.,-35.,-27.,-33.,180.,0.][point])
 	if residential==3:return PI+deg_to_rad([0.,25.,-60.,-76.,-48.,0.,-34.,-86.][point])
 	return PI+deg_to_rad(angles[residential][point])
 
@@ -174,7 +175,7 @@ func pov()->void:
 	eyes=not eyes
 	actor.visible=not eyes
 	zoom=1.
-	orbit=(home_yaw() if eyes else PI+.49) if home() else (deg_to_rad(31.) if eyes else atan2(ARM.x,ARM.z))
+	orbit=(home_yaw() if eyes else .42 if residential==4 else PI+.49) if home() else (deg_to_rad(31.) if eyes else atan2(ARM.x,ARM.z))
 	if home() and not eyes:zoom=.66
 	pitch=(.269 if home() and point>=0 else .067) if eyes else asin(ARM.y/ARM.length())
 	frame_view()
@@ -300,6 +301,7 @@ func set_lens(index:int,extra:=false)->void:
 	var pos:Vector2=Plans.EXTRA[layout] if extra else Plans.FOOT[layout]
 	cam_y=0.
 	if home():pos=Vector2(home().position.x-home().entrance,32.71)
+	if residential==4:pos=Vector2(-81.37,9.)
 	if residential==3:pos=Vector2(69.95,-31.1)
 	if at_finch:pos=Vector2(48.31,15.7)
 	if player:
@@ -353,6 +355,17 @@ func set_lens(index:int,extra:=false)->void:
 		if lens==3:
 			zoom=.721
 			pitch=.814
+		if residential==4:
+			orbit=.434 if lens!=0 else 0.
+			target=home().to_global(Vector3(0,1.87,3.75))
+			if lens==0:zoom=.157
+			if lens==1:
+				zoom=.83
+				pitch=.523
+			if lens==2:
+				target=home().to_global(Vector3(12.,1.72,23.))
+				orbit=.555
+				pitch=-.057
 		if residential==3:
 			if lens==0:zoom=.14
 			if lens==1:
