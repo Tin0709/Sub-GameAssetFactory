@@ -2,6 +2,7 @@ extends "res://scenes/dev/architecture/creek/residential.gd"
 ## Stable building recipes. Local +Z is always street side.
 ## Family, typology, half width/depth, ridge, rise, porch reach [west,east,depth],
 ## outbuilding, chimney side, front window pattern, second room, siding, shingle, entry X.
+const Frontage=preload("frontage.gd")
 const LOTS = {
 	"Mill-0":["Baker","Ranch",6.65,4.45,"hip",1.76,[1.6,4.8,2.1],"bay",-1,2,"sew","b96850","524944",-.28],
 	"Mill-1":["Pruitt","Bungalow",5.95,5.15,"front",3.26,[5.95,5.95,2.46],"none",1,0,"child","e4c784","3e6157",.24],
@@ -238,6 +239,15 @@ func bedroom_door():
 func flex_door():
 	return (depth+split_z())*.5
 
+func flat_front(center,half,openings):
+	super.facade(center,depth,0.,half,openings)
+
+func facade(x,z,yaw:float,half:float,holes:Array)->void:
+	if yaw==0. and address in Frontage.BAY:
+		Frontage.front(self,holes)
+		layer="walls"
+	else:super.facade(x,z,yaw,half,holes)
+
 func build_plan():
 	var guest=-(width+1.96)*.5
 	var lounge=width*.61
@@ -315,6 +325,7 @@ func build_roofs():
 		at(-width*.61,0,depth+1.046)
 		box(0,3.66,.01,.621,.59,.093,trim,WOOD,.015)
 		for j in 4:box(0,3.49+j*.114,.061,.486,.07,.044,accent,WOOD,.007)
+	Frontage.roof_details(self)
 	if spec[8]!=0:
 		var flue=width*spec[8]
 		var top=3.85+rise*(.37 if front else .93)
@@ -365,6 +376,8 @@ func build_entry():
 		for j in slots:box((end+post)*.5+((j+.5)/slots-.5)*gap,.55,face-.185,.085,.54,.085,accent,WOOD)
 		hit((end+post)*.5,.48,face-.185,gap,.96,.129)
 
+	Frontage.porch(self)
+
 func build_wing():
 	var wing=spec[7]
 	if wing=="none":return
@@ -384,6 +397,8 @@ func build_wing():
 		box(extension-.14,.287,(run*.5-.14)*k,.427,.579,.427,paint,BRICK,.016)
 	box(extension-.14,2.433,0,.341,.19,run+.27,trim,WOOD,.02)
 	if car:
+		Frontage.motor_house(self,run,extension)
+		layer="outside"
 		base(extension*.5,1.153,-run*.5,extension,2.31,.159,paint,WOOD)
 		box(extension*.5,-.064,(11.08-depth+run)*.5,extension,.121,11.08-depth,"aaa18c",STONE)
 	elif wing=="woodshed":
@@ -398,8 +413,10 @@ func build_wing():
 func age_lot():
 	at(0,0,0)
 	layer="wear"
+	var board_offset=0.
+	if address in Frontage.BAY and Frontage.BAY[address][0]<0:board_offset=Frontage.BAY[address][1]-.245
 	for k in 2:
-		frame=Transform3D(Basis(Vector3.BACK,.116 if k==0 else -.147),Vector3((width+1.96)*-.5,1.42+.46*k,depth+.424))
+		frame=Transform3D(Basis(Vector3.BACK,.116 if k==0 else -.147),Vector3((width+1.96)*-.5,1.42+.46*k,depth+.424+board_offset))
 		box(0,0,0,3.11,.225,.122,CEDAR,WOOD,.013)
 	at(0,0,0)
 	layer="greenery"

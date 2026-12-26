@@ -210,6 +210,17 @@ func run(w,path):
 				await snap(w,path,key+"-%04d"%h)
 		return
 	if "gallery" in w.args:
+		if "fronts" in w.args:
+			for row in w.street.plan.yards:
+				var b=row[2]
+				if not b.address.begins_with(w.args[w.args.find("fronts")+1]):continue
+				for view in [[6.,5.,19.],[-6.,1.73,14.]]:
+					var eye=b.to_global(Vector3(view[0],view[1],view[2]))
+					var aim=b.to_global(Vector3(0,2.2,0))
+					pose(w,[eye.x,eye.y,eye.z,aim.x,aim.y,aim.z])
+					w.set_hour(930)
+					await snap(w,path,b.address+("-street" if view[0]>0 else "-porch"))
+			return
 		if "facades" in w.args:
 			await review_homes(w,path)
 			return
