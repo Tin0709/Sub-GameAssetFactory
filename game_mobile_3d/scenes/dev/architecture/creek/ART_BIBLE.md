@@ -19,3 +19,13 @@ ArchitectureLab → M → D · Sycamore Fork · bối cảnh Appalachia khoảng
 - Ẩn luôn node mái làm lọt nắng. Alpha toàn mái gây lỗi sắp lớp. Dither toàn mái lộ lưới. Dùng vùng chuyển hẹp và giữ caster. Lỗ tròn xuyên cây làm lộ đường cắt, CP03 giảm dần từng cụm tán cùng thân theo độ che trước Jade, vẫn còn hạt khi phóng lớn.
 - Tắt bóng hoặc trường tiếp xúc giúp giảm thời gian GPU nhưng mất độ sâu. Trên PC thử bỏ bóng mặt trời ở kệ cho trung vị 2,21 ms, bỏ trường tiếp xúc 2,63 ms so với 3,33 ms đối chứng. Không cộng dồn các chênh lệch. Tắt hàng bằng cách ẩn nhóm cha trong khi camera tự bật lại là phép đo vô hiệu. Kiểm tra số draw thực.
 - So sánh các mốc giờ và quay lại cùng điểm sau khi bật/tắt mái. Quan sát ảnh trong lab, ghi nhận phản biện độc lập rồi mới chốt. Giữ bản tốt trước đó và video cục bộ. Xem [quy trình CP03](CP03.md).
+
+## CP04 · Nhà ở trên Sycamore Fork
+
+Đọc [sổ nhà ở, tham chiếu và số đo](CP04.md). M dùng phố D. U xem khu dân cư, 5–7 chọn nhà, J đi cùng Jade, F xem hướng sử dụng của từng điểm dừng. Dùng thẻ Chi tiết để so sánh mặt tiền và từng phòng. Không thay đổi mốc 1 m hoặc hoạt ảnh để ép một phòng vừa nhân vật.
+
+- Chọn hộ gia đình, nghề, kỷ vật và đường đi trước khi đặt đồ. Đặt đồ theo hướng mắt nhìn từ ghế và cửa. Kiểm tra cả hướng nhìn ra ngoài cửa sổ. Chỉ gợi một mối liên kết qua đường, như cúp cá nhà Miller và áp phích Trout Derby ở Red Finch.
+- [living.gd](living.gd) bổ sung đồ B vào kit có sẵn. Giữ bề dày khung, chân giường, nẹp, cánh tủ, phần lõm và mép vải. Tách bóng khối và nét vải màu. Dùng cùng mặt cắt, thay cách sắp xếp theo căn. [residential.gd](residential.gd) chứa ba mặt bằng thủ công, các đoạn mặt đứng, mái, sân, vùng phòng, cầu thang và điểm kiểm tra. Dựng nhà nguyên vẹn trước. Tách lớp wear, greenery và story khỏi nội thất sinh hoạt.
+- Sàn trên dùng chung transform và trường tiếp xúc của nhà. Tách vật liệu tầng, nguồn sáng, kính và nhóm đồ theo sàn. Kiểm tra bóng sau khi ẩn mái, lúc đảo chiều trên thang và sau khi rời chế độ xem mặt bằng. Chỉ giản lược vát khi nhà ở xa và nội thất đã khuất. Không chia sẻ MultiMesh đang đổi LOD giữa những nhà ở khoảng cách khác nhau.
+- Bài học loại bỏ. Đứng lọt một điểm không đảm bảo đi tới đó được. Phòng ngủ Miller từng kẹt ở tủ, nhà giặt Laurel ép sát lối sau, Hawkins thiếu đường vòng giếng thang. Kiểm tra đường liên tục, rồi replay với nhân vật thật. Chỉ ẩn sàn để lại đồ lơ lửng. Tắt toàn bộ node làm mất bóng. Đổi riêng mesh sang khối phẳng mà vẫn thu đỉnh theo bevel gây hở cạnh. Luôn đổi mesh và cờ shader cùng lúc.
+- So cả phố, cả dãy và điểm ở trong nhà trước khi suy ra tác động hiệu năng. Một lượt đo P99 dao động chưa đủ quy nguyên nhân cho đèn đêm. Giữ tệp đo thô cùng ảnh ở local.
