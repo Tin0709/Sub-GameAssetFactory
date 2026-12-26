@@ -16,6 +16,9 @@ func run():
 	for state in [false,true]:
 		s.command("aged" if state else "fresh")
 		lab.lighting.set_phase(1 if not state else 2)
+		if mode=="farmtest":
+			await farm_routes()
+			continue
 		if mode=="parish":
 			await parish()
 			continue
@@ -118,6 +121,7 @@ func run():
 					await stop_at("glass",Vector3(2.974,0,9.22),"move_forward",2,7.08)
 					await stop_at("party",Vector3(2.97,0,4.216),"move_right",0,4.83)
 			if s.plan.homes.size()>8:await parish()
+			if s.plan.homes.size()>11:await farm_routes()
 		else:break
 	report.close()
 	print("WALK ",passed,"/",attempts)
@@ -154,7 +158,7 @@ func travel(label:String,route:Array):
 	s.cam_y=points[0].y
 	s.player._reset_map_actor_at(m.to_global(points[0]+Vector3.UP*.012),PI)
 	for j in 12:await physics_frame
-	for turn in (1 if mode=="movie" and m.name=="Sycamore Fork Church" else 2):
+	for turn in (1 if mode=="movie" and (m.name=="Sycamore Fork Church" or m.name.begins_with("Holloway")) else 2):
 		attempts+=1
 		var good:=true
 		for dest in points:
@@ -196,3 +200,31 @@ func parish():
 	await travel("bath",[[-7.23,-1.33],[-12.212,-1.33],[-12.212,.672]])
 	await travel("coffee",[[-7.13,-6.347],[-12.73,-6.347],[-12.73,-2.625],[-16.1,-2.625,-.5]])
 	await travel("yard",[[2.417,9.671,-.5],[10.21,9.671,-.5],[10.21,.123,-.5],[16.625,.123,-.5]])
+
+func farm_routes():
+	m=s.plan.homes[9]
+	await travel("mill",[[ -52.,19.],[-32.,19.],[-12.,19.],[6.,19.],[10.,19.]])
+	await travel("entry",[[0.,12.],[0.,3.46],[0.,-3.76,3.2]])
+	await travel("rear",[[0.,-11.],[0.,-3.72],[2.,-3.72]])
+	for h in [0.,3.2]:
+		for side in [-1,1]:
+			for end in [-1,1]:
+				await travel("door%.1f_%d_%d"%[h,side,end],[[0.,end*3.68,h],[side*(2.99 if h and side==1 else 2.26),end*3.68,h]])
+	await travel("sink",[[2.18,-3.61],[4.32,-3.61]])
+	await travel("sofa",[[-2.21,3.78],[-2.21,1.979],[-3.39,1.979]])
+	await travel("bath",[[-2.14,-3.68],[-2.14,-2.44],[-3.62,-2.44]])
+	await travel("guest",[[2.97,3.64,3.2],[2.97,1.2,3.2],[3.67,1.2,3.2]])
+	await travel("upstairs_bath",[[3.,-3.68,3.2],[3.,-1.86,3.2]])
+	await travel("toys",[[-2.41,-3.68,3.2],[-2.41,-1.68,3.2]])
+	await travel("pillow",[[-2.35,3.4,3.2],[-2.35,3.18,3.2],[-4.81,3.18,3.2],[-4.62,1.69,3.2]])
+	await travel("gallery",[[1.66,-3.67,3.2],[1.66,3.7,3.2]])
+
+	m=s.plan.homes[10]
+	await travel("center",[[0.,13.],[0.,1.],[0.,-12.]])
+	await travel("loft",[[-5.59,4.],[-5.59,-4.1,3.2],[-.1,-4.1,3.2]])
+	await travel("workshop",[[0.,2.76],[4.8,2.76]])
+	m=s.plan.homes[11]
+	await travel("pen",[[-10.,47.48],[-21.,47.48]])
+	await travel("shed",[[-3.8,8.],[-3.8,1.],[-3.8,-1.11]])
+	await travel("tractor",[[3.,10.],[3.,5.]])
+
