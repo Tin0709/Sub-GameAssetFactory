@@ -7,6 +7,10 @@ func run():
 	base_dir=args[0]
 	out=base_dir+"/"+mode
 	DirAccess.make_dir_recursive_absolute(out)
+	if mode.begins_with("base"):
+		if not ProjectSettings.load_resource_pack(base_dir+"/../cp047/CP047-source.zip"):
+			quit(1)
+			return
 	lab=load("res://scenes/dev/architecture/ArchitectureLab.tscn").instantiate()
 	lab.set_meta("review_dir",out+"/local" if mode!="reload" else base_dir+"/audit/local")
 	root.add_child(lab)
@@ -29,7 +33,7 @@ func run():
 	print("RESULT ",RenderingServer.get_video_adapter_name()," ",root.size)
 	panel.hide()
 	dump_geometry()
-	if mode in ["before","after","repeat"]:await profile48()
+	if mode in ["before","after","repeat"] or mode.begins_with("base") or mode.begins_with("perf"):await profile48()
 	else:await pictures()
 	panel.leave()
 	await wait_frames(5)

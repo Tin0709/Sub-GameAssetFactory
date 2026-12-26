@@ -88,10 +88,12 @@ static var card:QuadMesh
 const Loom=preload("loom.gd")
 static var stitch:Texture2D
 static var porcelain:ArrayMesh
+static var through:ArrayMesh
+const INFILL=30*32+WOOD
 const FACEPLATE=23*32+GLAZE
 const BASIN=26*32+CHINA
 func shape(index:int)->Mesh:
-	return [cube,chamfer,card,porcelain][index]
+	return [cube,chamfer,card,porcelain,through][index]
 const SCENERY:=32+11
 const SKY_MAP:=64+11
 const TERMINAL:=96+15
@@ -103,7 +105,7 @@ const PATCHWORK:=256+11
 
 # Project a cube corner onto each adjacent plane. UV.x records the axis
 # that stays fixed while the other two move inwards by a metric bevel.
-static func unit(edge:bool)->ArrayMesh:
+static func unit(edge:bool,open_ends:=false)->ArrayMesh:
 	var verts:=PackedVector3Array()
 	var norms:=PackedVector3Array()
 	var uv:=PackedVector2Array()
@@ -111,6 +113,7 @@ static func unit(edge:bool)->ArrayMesh:
 	for i in range(-1,2):
 		for j in range(-1,2):
 			for k in range(-1,2):
+				if open_ends and j!=0:continue
 				var axes:=Vector3(i,j,k)
 				if axes==Vector3.ZERO or (not edge and axes.length_squared()>1):continue
 				var n:=axes.normalized()
@@ -182,6 +185,7 @@ func begin()->void:
 	if not chamfer:chamfer=unit(true)
 	if not atlas:atlas=swatches()
 	if not card:card=QuadMesh.new()
+	if not through:through=unit(false,true)
 	if not porcelain:porcelain=preload("porcelain.gd").new().build()
 	if not stitch:stitch=Loom.new().bake()
 	if not prints:prints=preload("res://scenes/dev/architecture/creek/prints.gd").atlas()
@@ -199,7 +203,7 @@ func box(x,y,z,w,h,d,c,kind:=0,edge:=.0,glow:=.0,vertical:=false)->void:
 	var size:=Vector3(w,h,d)
 	var pos:=frame*Vector3(x,y,z)
 	var beveled:=edge>.0001
-	var key:=Vector3i(floori(pos.x/12.),3 if kind==BASIN else 2 if kind in [SCENERY,SKY_MAP,TERMINAL,FACEPLATE] else int(beveled),floori(pos.z/12.))
+	var key:=Vector3i(floori(pos.x/12.),4 if kind==INFILL else 3 if kind==BASIN else 2 if kind in [SCENERY,SKY_MAP,TERMINAL,FACEPLATE] else int(beveled),floori(pos.z/12.))
 	# The whole envelope and scattered details share one draw per mesh type.
 	# Keep fixture / stock bins local for moving through the store.
 	if layer in ["shell","roof","crown","ceiling","sign","staff","fresh"]:
@@ -219,7 +223,7 @@ func box(x,y,z,w,h,d,c,kind:=0,edge:=.0,glow:=.0,vertical:=false)->void:
 	var parts:Array=batches[layer][key]
 	parts.append(Transform3D(frame.basis.scaled_local(size),pos))
 	parts.append(Color(c).srgb_to_linear())
-	parts.append(Color(minf(edge,size[size.min_axis_index()]*.34),kind,glow,float(vertical)+(8. if layer in ["walls","up"] and kind in [WOOD,BRICK,CLOTH] else 0.)+(6. if layer=="canopy" else 4. if layer=="sign" else 2. if layer in ["roof","crown","ceiling"] else 0.)))
+	parts.append(Color(minf(edge,size[size.min_axis_index()]*.34),WOOD if kind==INFILL else kind,glow,float(vertical)+(8. if layer in ["walls","up"] and kind in [WOOD,BRICK,CLOTH] else 0.)+(6. if layer=="canopy" else 4. if layer=="sign" else 2. if layer in ["roof","crown","ceiling"] else 0.)))
 	count+=1
 	if not tagged.is_empty():
 		var bucket=str(layer,"/",key)

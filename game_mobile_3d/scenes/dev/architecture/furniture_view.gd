@@ -37,6 +37,7 @@ var azimuth=.32
 var elevation=1.12
 var show_walls=false
 var cut_front=false
+var eye_view=false
 var hover_id=""
 
 func setup(street,registry):
@@ -73,6 +74,7 @@ func clear_world():
 
 func select(r,close_up=true):
 	active=r
+	eye_view=false
 	component=""
 	s.residential=s.plan.homes.find(r.b) if r.place.begins_with("house") else -1
 	s.at_finch=r.place=="finch"
@@ -86,6 +88,7 @@ func select(r,close_up=true):
 	else:redraw_view()
 
 func reset():
+	eye_view=false
 	if solo:
 		angle=.56
 		tilt=.49
@@ -99,14 +102,26 @@ func reset():
 	redraw_view()
 
 func context_camera():
+	s.lens=1
 	s.target=point
 	s.orbit=azimuth
 	s.pitch=elevation
 	s.zoom=extent/s.Plans.SIZE[s.layout]
 	s.covered=show_walls
 	for roof in s.plan.roofs:roof.visible=show_walls
+	if eye_view:
+		var r=active
+		var reach={"creek.bed":2.63,"creek.chest":1.05,"creek.computer":1.14,"creek.wc":1.23}.get(r.id,1.25)
+		var height=1.58-r.frame.origin.y+3.2*(r.floor-1)
+		var pos=r.b.to_global(r.frame*Vector3(.08,height,reach))
+		var aim=Transform3D(Basis.IDENTITY,pos).looking_at(point,Vector3.UP)
+		s.lens=2
+		s.target=pos
+		s.orbit=aim.basis.get_euler().y
+		s.pitch=-aim.basis.get_euler().x
+		s.zoom=clampf(extent/(active.bounds.size.length()*2.35),.45,1.32)
 	s.frame_view()
-	if cut_front:s.view.near=175.-maxf(.44,active.bounds.size.length()*.58)
+	if cut_front and not eye_view:s.view.near=175.-maxf(.44,active.bounds.size.length()*.58)
 
 func material(src,style):
 	var mat=src.duplicate()
@@ -296,6 +311,7 @@ func move(delta,pan):
 			tilt=clampf(tilt+delta.y*.008,-PI*.5,PI*.5)
 		orbit()
 	else:
+		if not pan:eye_view=false
 		if pan:point+=(-s.view.basis.x*delta.x+s.view.basis.y*delta.y)*extent/get_viewport().size.y
 		else:
 			azimuth-=delta.x*.008

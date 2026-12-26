@@ -35,6 +35,7 @@ var restore_btn
 var old_mode
 var old_debug
 var previous_context={}
+var saved_minutes
 var comparison=preload("furniture_compare.gd").new()
 
 func setup(owner_ui):
@@ -66,6 +67,7 @@ func setup(owner_ui):
 	if s.actor:s.actor.hide()
 	mouse_filter=MOUSE_FILTER_IGNORE
 	lab.add_child(view)
+	saved_minutes=lab.lighting.minutes
 	catalog.setup(u.nav,s)
 	view.setup(s,catalog)
 	dock=u.panel(self)
@@ -106,6 +108,9 @@ func setup(owner_ui):
 func leave():
 	if busy:return
 	comparison.restore()
+	if lab.lighting.minutes!=saved_minutes:
+		lab.lighting.set_minutes(saved_minutes)
+		s.lighting()
 	set_process(false)
 	get_viewport().size_changed.disconnect(place)
 	catalog.save()
@@ -145,6 +150,7 @@ func align_camera():
 	# Keep the subject in the unobstructed part of the viewport.
 	var camera=view.cam if view.solo else s.view
 	var width=view.span*view.factor if view.solo else view.extent
+	if not view.solo and view.eye_view:width=2.*tan(deg_to_rad(camera.fov*.5))*camera.global_position.distance_to(view.point)
 	camera.h_offset=width*178.*u.shell.scale.x/get_viewport_rect().size.y if dock.visible else 0.
 
 func hide_ui():
@@ -371,6 +377,23 @@ func comparison_bar():
 	var text=u.label(body,caption,u.GOLD,14)
 	text.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
 
+func room_pose(index):
+	view.eye_view=index==2
+	view.point=r.b.to_global(r.center)
+	view.extent=r.bounds.size.length()*2.35 if view.eye_view else r.bounds.size.length()*1.55
+	view.elevation=1.565 if index==0 else .94
+	view.azimuth=(r.b.global_basis*r.frame.basis).get_euler().y+(-.25 if r.id=="creek.chest" else .21)
+	view.cut_front=index==1 and r.id=="creek.wc"
+	view.redraw_view()
+	s.lighting()
+	refresh()
+
+func clock_at(value):
+	lab.lighting.set_minutes(value)
+	s.lighting()
+	view.redraw_view()
+	refresh()
+
 func controls():
 	if r.id=="creek.chest" and r.has("recipe"):
 		btn(rows,"Thử tay nắm vẽ  ·  16 px/m",compare_to.bind(3),comparison.selection==3)
@@ -401,6 +424,11 @@ func controls():
 				btn(rows,"Toàn bộ",part.bind(""),view.component=="")
 				for name_part in r.parts:btn(rows,name_part,part.bind(name_part),view.component==name_part)
 	else:
+		if r.has("recipe"):
+			flow(rows,["Trên cao","Góc ¾","Tầm mắt"],2 if view.eye_view else 0 if view.elevation>1.5 else 1,room_pose,3)
+			row=u.stack(rows)
+			btn(row,"12h · Ngày",clock_at.bind(720),lab.lighting.minutes==720)
+			btn(row,"21h30 · Đêm",clock_at.bind(1290),lab.lighting.minutes==1290)
 		if r.place=="house2":
 			row=u.stack(rows)
 			for n in [1,2]:btn(row,"Tầng "+str(n),floor_to.bind(n),r.floor==n)

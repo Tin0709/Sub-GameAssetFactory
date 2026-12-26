@@ -70,14 +70,14 @@ func bed_parts(version,c,w):
 		box(x,.625,z,.18,1.25,.18,CEDAR,WOOD,0.,0.,true)
 		box(x,.105,.996,.18,.21,.18,WALNUT,WOOD,0.,0.,true)
 	box(0,(.21+rail)*.5,.07,w,rail-.21,2.088,CEDAR,WOOD)
-	box(0,(.21+rail)*.5,z,clear,rail-.21,.16,CEDAR,WOOD)
+	box(0,(.21+rail)*.5,z,clear,rail-.21,.18,CEDAR,WOOD)
 	box(0,(lintel+1.245)*.5,z,clear,1.245-lintel,.163,HONEY,WOOD)
 	if version==2:
 		box(0,(lintel+rail)*.5,z,clear,lintel-rail,.105,HONEY,17*32+WOOD)
 	else:
 		var n=6 if w>1.5 else 4
 		for i in n:
-			box(clear*((i+.5)/n-.5),(rail+lintel)*.5,z,.094,lintel-rail,.105,WALNUT,WOOD,0.,0.,true)
+			box(clear*((i+.5)/n-.5),(rail+lintel)*.5,z,.094,lintel-rail,.105,WALNUT,INFILL,0.,0.,true)
 	var fold=-.333
 	var sheet=.747
 	box(0,(rail+sheet)*.5,(back+fold)*.5,w-.022,sheet-rail,fold-back,LINEN,CLOTH)
