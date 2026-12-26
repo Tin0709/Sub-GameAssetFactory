@@ -17,7 +17,9 @@ func interior()->void:
 	partitions()
 	for i in 5:
 		at(-7.6+3.52*i,0,.83)
+		tag_item("aisle","Kệ hai mặt","market",i,i,"retail.gd::interior")
 		gondola(i)
+		end_item()
 	at(-13.4,0,1.15)
 	for i in 3:produce(-.8+i*1.47,0,[RED,"7ba246","e69430"][i])
 	at(-12.43,0,5.07,90.)
@@ -26,22 +28,34 @@ func interior()->void:
 	at(-15.95,0,.95,90.)
 	for i in range(-1,2):
 		frame.origin.z=.92+i*2.66
+		tag_item("shelf","Kệ áp tường","market",str("west",i),"wide","retail.gd::interior")
 		rack(2.57,4,3,true)
+		end_item()
 	at(15.99,0,.25,-90.)
 	cold_wall(5,2.45)
 	at(.62,0,-3.49)
 	cold_wall(4,2.52)
 	at(-12.,0,-3.39)
+	tag_item("bakery","Quầy bánh mì","market",furnishing_slot,"base","retail.gd::interior")
 	bakery()
+	end_item()
 	at(11.64,0,.34)
+	tag_item("freezer","Tủ đông","market","rear","base","retail.gd::interior")
 	freezer()
+	end_item()
 	at(11.64,0,3.82)
+	tag_item("freezer","Tủ đông","market","front","base","retail.gd::interior")
 	freezer()
+	end_item()
 	for i in 3:
 		at(.25+i*3.39,0,5.92)
+		tag_item("register","Quầy thu ngân","market",i,i,"retail.gd::interior")
 		register(i+1)
+		end_item()
 	at(12.92,0,7.04,180.)
+	tag_item("service","Quầy dịch vụ","market",furnishing_slot,"base","retail.gd::interior")
 	counter()
+	end_item()
 	rooms()
 	frame=Transform3D.IDENTITY
 
@@ -147,6 +161,7 @@ func products(w:float,y:float,z:float,theme:int,row:int)->void:
 	layer=old
 
 func produce(x,z,c)->void:
+	tag_item("produce","Quầy rau quả","market",c,c,"retail.gd::produce")
 	base(x,.486,z,1.399,.72,2.18,"704831",WOOD,.046)
 	box(x,.07,z,1.25,.14,2.03,DARK)
 	for h in [.2,.46,.71]:box(x,h,z,1.43,.063,2.21,OAK,WOOD,.013)
@@ -166,11 +181,13 @@ func produce(x,z,c)->void:
 			box(px,y,pz,.236,.227,.233,Color(c).lightened(rng.randf_range(.0,.17)),0,.057)
 			if (i+j)%3==0:box(px+.04,y+.123,pz,.088,.051,.08,"46602a")
 	layer=old
+	end_item()
 
 func cold_wall(n:int,width:float,labels:=["MILK","BUTTER","EGGS","CHEESE","JUICE"]):
 	var old:=frame
 	for i in n:
 		frame=old.translated_local(Vector3((i-(n-1)*.5)*width,0,0))
+		tag_item("cooler","Tủ mát","shop",str(n,"-",labels[i]),str(width,"-",labels[i]),"retail.gd::cold_wall")
 		hit(0,1.2,0,width,2.4,1.15)
 		box(0,1.37,-.46,width,1.82,.22,INK,METAL,.022)
 		box(0,.22,0,width,.49,1.13,SILVER,RIB,.02,0.,true)
@@ -188,6 +205,7 @@ func cold_wall(n:int,width:float,labels:=["MILK","BUTTER","EGGS","CHEESE","JUICE
 		box(0,2.45,0,width,.37,1.17,GREEN,METAL,.021)
 		box(0,2.27,.28,width-.24,.053,.47,COOL,0,0.,1.3)
 		word(labels[i],0,2.46,.607,.037)
+		end_item()
 	frame=old
 
 func freezer():
@@ -255,14 +273,17 @@ func rooms()->void:
 	# Reserve a through route between the exterior shutter, pallets and the shop.
 	for x in [-15.68,-8.13]:
 		at(x,0,-7.62,90.)
+		tag_item("storage","Kệ kho","utility","left" if x<-10 else "right","base","retail.gd::rooms","Kho")
 		hit(0,1.35,0,3.89,2.7,1.29)
 		for s in [-1,1]:
 			for t in [-1,1]:box(s*1.89,1.4,t*.57,.109,2.82,.111,GREEN,METAL,.014)
 		for h in [.23,1.17,2.14]:
 			box(0,h,0,3.91,.11,1.23,RED,METAL,.017)
 			for j in 4:carton(-1.38+j*.91,h+.062,.04,.84,.65,.79)
+		end_item()
 	at(0,0,0)
 	# Date stamp, scale, kraft bags and bins on the receiving bench.
+	tag_item("packing","Bàn đóng gói","utility","pack","base","retail.gd::rooms","Kho")
 	base(-14.19,.48,-4.96,4.34,.94,.885,"78654e",WOOD,.022)
 	box(-14.19,.99,-4.96,4.46,.118,.959,SILVER,METAL,.026)
 	box(-13.49,1.21,-4.96,.89,.32,.75,CREAM,METAL,.036)
@@ -276,22 +297,31 @@ func rooms()->void:
 	at(-13.71,2.12,-4.52,180)
 	box(0,0,0,3.55,.82,.104,GREEN,METAL,.017)
 	word("PACKING",0,0,.072,.058)
+	end_item()
 	at(0,0,0)
+	tag_item("pallet","Pallet hàng","utility","floor","base","retail.gd::rooms","Kho")
 	pallet(-12.83,0.,-7.63)
 	hit(-12.83,.52,-7.63,1.46,1.05,1.29)
 	for i in 2:
 		for j in 2:carton(-13.12+i*.59,.19+j*.49,-7.63,.58,.48,1.)
+	end_item()
+	tag_item("sink","Bồn rửa inox","kitchen","staff","base","retail.gd::rooms","Nhân viên")
 	base(-4.4,.46,-8.38,1.34,.93,1.87,SILVER,METAL)
 	box(-4.4,1.,-8.38,1.39,.11,1.96,CREAM,STONE)
 	box(-4.4,1.06,-8.78,.89,.02,.77,IRON,METAL)
 	faucet(-4.4,1.06,-9.26)
+	end_item()
 	at(-1.13,0,-9.21)
+	furnishing_slot="staff"
+	tag_item("locker","Dãy tủ đồ","utility",furnishing_slot,"base","retail.gd::rooms")
 	for i in 4:
 		var x:float=-1.78+i*.55
 		base(x,1.04,0,.54,2.08,.67,"66827b",METAL,.021)
 		box(x,1.053,.328,.479,1.944,.043,"5d736f",METAL,.012)
 		for j in 3:box(x,1.69+j*.11,.354,.33,.051,.018,DARK)
 		box(x+.14,1.12,.358,.081,.21,.069,SILVER,METAL)
+	end_item()
+	tag_item("microwave","Tủ và lò vi sóng","kitchen",furnishing_slot,"base","retail.gd::rooms")
 	base(1.46,.49,0,1.4,.98,.83,OAK,WOOD)
 	box(1.46,1.22,0,1.11,.47,.69,CREAM,METAL,.03)
 	box(1.31,1.22,.354,.67,.31,.029,INK,GLAZE)
@@ -302,19 +332,28 @@ func rooms()->void:
 		for t in 3:box(1.811+j*.055,1.245-t*.06,.359,.044,.046,.031,IRON if t!=2 else RED,PLASTIC)
 	for i in 2:drawer(1.138+.654*i,.49,.418,.632,.804,OAK)
 	box(1.46,.951,0,1.472,.08,.866,"8d653e",WOOD,.019)
+	end_item()
+	tag_item("bowl","Bát sứ","kitchen",furnishing_slot,"base","retail.gd::rooms")
 	box(-.18,.89,1.39,.29,.18,.29,CREAM,METAL,.034)
 	box(-.18,.984,1.39,.21,.018,.21,"5b402d")
+	end_item()
+	tag_item("staff_table","Bàn nghỉ","living",furnishing_slot,"base","retail.gd::rooms")
 	base(-.12,.75,1.39,2.23,.114,.76,"c48e52",WOOD)
 	for s in [-1,1]:box(-.12+s*.91,.35,1.4,.141,.76,.69,OAK,WOOD)
+	end_item()
 	chair(-1.613,1.65)
 	at(3.84,0,-9.12)
 	desk()
 	at(7.89,0,-8.51)
 	washroom()
 	at(14.6,0,-9.09)
+	tag_item("shelf","Kệ kho","market","utility","long","retail.gd::rooms","Kỹ thuật")
 	rack(3.38,4,5,true)
+	end_item()
+	tag_item("fan","Quạt thông gió","utility","utility","base","retail.gd::rooms","Kỹ thuật")
 	box(0,2.56,-.19,2.74,.68,.74,IRON,RIB,.031)
 	for s in [-1,1]:box(s*.67,2.55,.21,.51,.52,.1,DARK,RIB)
+	end_item()
 	frame=Transform3D.IDENTITY
 	light(-10.8,3.3,-6.7,5.,1.13)
 	light(0.,3.13,2.37,6.,.92)

@@ -131,6 +131,7 @@ func store()->void:
 func equipment()->void:
 	layer="yard"
 	at(-6.792,.075,4.858)
+	tag_item("soda","Máy bán nước","shop","entry","finch","station.gd::equipment","Sân trước")
 	base(0,1.034,0,1.227,2.062,1.106,BIRD,METAL,.052)
 	box(0,1.104,.561,1.093,1.676,.067,INK,PLASTIC,.021)
 	box(-.153,1.288,.602,.729,1.212,.044,"873127",METAL,.011)
@@ -144,7 +145,9 @@ func equipment()->void:
 	box(-.089,.491,.611,.765,.229,.053,BLACK,RIB,.021)
 	box(-.089,.608,.662,.787,.043,.149,SILVER,METAL,.009)
 	for i in 4:box(0,.087+i*.046,.554,1.069,.021,.035,NAVY)
+	end_item()
 	at(6.517,.074,4.832)
+	tag_item("ice","Tủ đá","gas","entry","base","station.gd::equipment","Sân trước")
 	base(0,.726,0,1.793,1.419,1.053,WHITE,METAL,.045)
 	box(0,1.494,0,1.909,.165,1.137,BIRD,METAL,.025)
 	for i in [-1,1]:
@@ -153,7 +156,9 @@ func equipment()->void:
 		box(i*.126,.758,.631,.075,.261,.074,IRON,METAL,.013)
 		for h in [.403,.951]:box(i*.79,h,.602,.164,.076,.046,SILVER,METAL,.011)
 	word("ICE",0,1.288,.55,.037,NAVY,0.)
+	end_item()
 	at(8.841,0,2.19,90)
+	tag_item("air","Máy bơm hơi","gas","east","base","station.gd::equipment","Sân trước")
 	base(0,.405,0,.239,.881,.24,NAVY,METAL)
 	box(0,1.122,0,.855,.807,.527,BIRD,METAL,.047)
 	word("AIR",0,1.294,.286,.035,WHITE,.14)
@@ -162,19 +167,23 @@ func equipment()->void:
 	for i in 19:
 		var a:=TAU*i/18.
 		line(Vector3(.484,.737+.4*sin(a),.299*cos(a)),Vector3(.484,.737+.4*sin(a+.35),.299*cos(a+.35)),.067,BLACK)
+	end_item()
 	for s in [-1,1]:
 		at(s*7.319,0,-4.142,180.)
 		box(0,1.782,0,.164,3.579,.157,SILVER,METAL,.024)
 		for y in [.345,2.94]:box(0,y,0,.235,.123,.224,IRON,METAL,.016)
 		box(0,.112,.175,.188,.19,.478,IRON,METAL,.019)
 	at(3.103,0,-4.143,180.)
+	tag_item("meter","Đồng hồ điện","utility","rear","base","station.gd::equipment","Sân sau")
 	for x in [-.75,0.,.75]:
 		box(x,1.497,.01,.639,1.05,.366,IRON,METAL,.034)
 		box(x,1.492,.197,.533,.938,.09,SILVER,METAL,.019)
 		box(x,1.672,.25,.259,.223,.053,WHITE,0,.023)
 		box(x,.521,.045,.094,1.12,.091,IRON,METAL)
 		for j in 3:box(x,1.118+j*.072,.249,.357,.029,.04,IRON,METAL)
+	end_item()
 	at(-4.98,0,-5.856,180.)
+	tag_item("bin","Thùng rác","utility","rear","base","station.gd::equipment","Sân sau")
 	base(0,.692,0,2.741,1.32,1.588,TEA,METAL,.061)
 	for x in [-.689,.689]:
 		box(x,1.409,0,1.354,.171,1.739,BLACK,RIB,.038)
@@ -182,6 +191,7 @@ func equipment()->void:
 		box(x,.966,.81,1.27,.093,.127,DARK,METAL)
 		box(x,.535,.802,.858,.417,.036,WHITE,METAL)
 		word("WASTE",x,.541,.841,.024,NAVY,0.)
+	end_item()
 	at(0,0,0)
 	base(-5.,.887,-7.143,4.75,1.832,.15,OAK,WOOD)
 	for i in 19:box(-7.25+i*.25,.9,-7.238,.236,1.846,.109,"926044",WOOD,.013,0.,true)
@@ -191,8 +201,11 @@ func inside()->void:
 	at(-1.855,.04,-3.056)
 	cold_wall(4,1.571,["SODA","MILK","JUICE","BEER"])
 	at(-6.812,.04,-3.12)
+	tag_item("shelf","Kệ áp tường","shop","west","short","station.gd::inside")
 	rack(1.54,4,5,true)
+	end_item()
 	for x in [-4.175,-1.686]:
+		tag_item("double","Kệ hàng đôi","gas","west" if x<-3 else "east","base","station.gd::inside")
 		for facing in [0,180]:
 			at(x,.033,.378-.43*signf(facing-.5),facing)
 			rack(2.067,3,1 if facing==0 else 3,false)
@@ -202,6 +215,7 @@ func inside()->void:
 			box(s*1.048,.708,0,.114,1.397,1.361,OAK,WOOD,.014,0.,true)
 		box(0,1.425,0,2.223,.102,1.393,"976540",WOOD,.016)
 		hit(0,.706,0,2.17,1.41,1.306)
+		end_item()
 	at(0,0,0)
 	# Left-hand WC entrance. The queue, coffee users and staff routes are separate.
 	const DOOR:=5.786
@@ -221,8 +235,12 @@ func inside()->void:
 	emitter(0,2.85,.42,3.56,1.42,1)
 	washroom()
 	at(3.27,.034,-3.07)
+	furnishing_slot="store"
+	tag_item("shelf","Kệ áp tường","shop","east","medium","station.gd::inside")
 	rack(2.316,4,2,true)
+	end_item()
 	at(2.831,.035,-.278)
+	tag_item("checkout","Quầy thanh toán","gas",furnishing_slot,"base","station.gd::inside")
 	base(0,.517,0,3.749,.912,.973,TEA,RIB,.037)
 	box(0,.097,0,3.598,.181,.872,INK)
 	box(0,1.015,0,3.886,B_TOP,1.052,OAK,WOOD,.024)
@@ -251,8 +269,10 @@ func inside()->void:
 	for i in 4:
 		box(-1.682+i*.224,1.146,.234,.197,.159,.272,TINS[i],PACK,.012)
 		box(-1.682+i*.224,1.175,.375,.109,.052,.016,WHITE)
+	end_item()
 	layer="staff"
 	at(7.153,.034,2.087,-90.)
+	tag_item("coffee","Quầy cà phê","gas",furnishing_slot,"base","station.gd::inside")
 	base(0,.511,0,2.947,.981,.995,NAVY,RIB,.026)
 	box(0,1.029,0,3.04,B_TOP,1.041,WHITE,STONE,.023)
 	for x in [-1.031,-.237,.557]:
@@ -271,6 +291,7 @@ func inside()->void:
 		box(1.166,1.646-j*.08,z,.213,.019,.203,"9b886b")
 	box(0,2.434,-.425,2.759,.461,.15,OAK,WOOD,.034)
 	word("FRESH COFFEE",0,2.436,-.332,.031,WHITE,.45)
+	end_item()
 
 func remnants()->void:
 	layer="wear"
@@ -339,6 +360,7 @@ func local_details()->void:
 	# Public payphone on the west brick return. Quarter tray, keypad and looped cord.
 	layer="yard"
 	at(-8.109,.023,2.848,-90)
+	tag_item("phone","Điện thoại công cộng","gas","west","base","station.gd::local_details","Sân trước")
 	box(0,1.651,.139,1.186,2.15,.19,SKY,METAL,.032)
 	box(0,2.744,.449,1.269,.152,1.013,NAVY,METAL,.023)
 	for x in [-.558,.558]:box(x,1.95,.477,.101,1.553,.688,NAVY,METAL,.017)
@@ -353,6 +375,7 @@ func local_details()->void:
 	hose([Vector2(-.202,1.49),Vector2(-.319,1.279),Vector2(-.284,.892),Vector2(-.133,.835),Vector2(-.032,.923),Vector2(.004,1.034)],.634,.039)
 	box(.15,1.188,.535,.238,.196,.072,IRON,METAL,.014)
 	box(.15,1.219,.577,.182,.081,.026,BLACK)
+	end_item()
 	# Hand-painted local trout notice on the inside of the window.
 	layer="fit"
 	at(-4.941,1.838,3.826,180.)

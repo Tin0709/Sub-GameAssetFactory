@@ -210,11 +210,13 @@ func yard()->void:
 		word("PEACHES .69",0,3.33,.31,.057,RED,0.)
 	at(0,0,0)
 	for x in [-14.28,-12.97]:
+		tag_item("soda","Máy bán nước","shop","red" if x<-14 else "green","red" if x<-14 else "green","alder.gd::yard","Sân trước")
 		base(x,1.16,10.79,1.21,2.28,1.17,RED if x< -14 else GREEN,METAL,.043)
 		box(x,1.89,11.39,1.09,.56,.073,CREAM,METAL,0.,.55)
 		word("POP",x,1.9,11.445,.049,RED)
 		box(x,.46,11.4,.8,.29,.08,INK)
 		for k in 4:box(x+.27,.95+k*.16,11.42,.32,.104,.07,SUN)
+		end_item()
 	at(-15.91,0,10.12)
 	box(0,1.84,0,1.74,1.67,.16,OAK,WOOD,.034)
 	box(0,1.84,.092,1.65,1.49,.029,DARK)
@@ -222,7 +224,9 @@ func yard()->void:
 	word("ORCHARD",0,1.92,.13,.035)
 	word("PEACHES",0,1.53,.13,.035,SUN)
 	at(0,0,0)
+	tag_item("cart","Dãy xe đẩy","market","front","row","alder.gd::yard","Sân trước")
 	for i in 4:cart(9.1+i*.91,11.14)
+	end_item()
 	hit(10.48,.5,11.14,3.57,1.,1.15)
 	for j in 3:
 		box(-11.,.24+j*.43,10.86,1.66,.415,1.12,OAK,WOOD,.024)
@@ -282,6 +286,8 @@ func frontage()->void:
 	# Local closedown vignette behind checkout 3.
 	layer="story"
 	at(7.64,.021,8.68,-27.)
+	tag_item("cart","Xe đẩy","market","story","single","alder.gd::frontage","Sảnh")
 	cart(0,0)
+	end_item()
 	for j in 3:box(.17*cos(j*3.),.78,.216*sin(j*4.),.253,.34,.184,TINS[j],PACK,.016)
 	at(0,0,0)

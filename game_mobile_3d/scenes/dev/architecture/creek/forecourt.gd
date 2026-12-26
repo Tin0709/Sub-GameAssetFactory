@@ -137,14 +137,18 @@ func island(x:float,index:int)->void:
 		for dx in [-.53,.53]:bollard(dx,0)
 		box(0,.609,0,1.055,.128,.129,GOLD,METAL,.025)
 	at(x,.228,PUMP_Z,90.)
+	tag_item("pump","Trụ bơm xăng","gas",index,"base","forecourt.gd::island","Sân bơm")
 	dispenser()
+	end_item()
 	at(x,.228,15.29)
+	tag_item("squeegee","Bộ lau kính","gas",index,"base","forecourt.gd::island","Sân bơm")
 	box(0,.406,0,.81,.806,.66,NAVY,RIB,.052)
 	box(0,.863,0,.874,.161,.734,SILVER,METAL,.025)
 	box(0,.947,0,.59,.021,.46,INK,TAR)
 	box(0,.658,-.399,.382,.41,.203,BLACK,PLASTIC,.02)
 	line(Vector3(0,.79,-.41),Vector3(.155,1.21,-.41),.05,IRON)
 	box(.15,1.21,-.41,.347,.058,.08,SUN,PLASTIC,.012)
+	end_item()
 
 func price_sign()->void:
 	layer="pylon"
