@@ -154,7 +154,7 @@ func travel(label:String,route:Array):
 	s.cam_y=points[0].y
 	s.player._reset_map_actor_at(m.to_global(points[0]+Vector3.UP*.012),PI)
 	for j in 12:await physics_frame
-	for turn in 2:
+	for turn in (1 if mode=="movie" and m.name=="Sycamore Fork Church" else 2):
 		attempts+=1
 		var good:=true
 		for dest in points:
@@ -196,4 +196,3 @@ func parish():
 	await travel("bath",[[-7.23,-1.33],[-12.212,-1.33],[-12.212,.672]])
 	await travel("coffee",[[-7.13,-6.347],[-12.73,-6.347],[-12.73,-2.625],[-16.1,-2.625,-.5]])
 	await travel("yard",[[2.417,9.671,-.5],[10.21,9.671,-.5],[10.21,.123,-.5],[16.625,.123,-.5]])
-

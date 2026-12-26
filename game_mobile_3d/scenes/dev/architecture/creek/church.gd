@@ -259,7 +259,7 @@ func crown():
 				box(-4.167,3.34+.083*j,z,.272,.166*j,.57,BOARD,WOOD)
 				box(-4.68,y+.073,z,.126,.201,.571,WHITE,WOOD)
 		box(-.196,3.29,s*6.16,9.,.156,.187,SEAM,METAL)
-	box(0,3.405,0,8.456,.13,11.56,BOARD,WOOD)
+	box(0,3.366,0,8.456,.13,11.56,BOARD,WOOD)
 	box(-.23,5.39,0,8.98,.134,.295,SEAM,METAL)
 
 func porch():
@@ -563,7 +563,7 @@ func fellowship():
 			for side in [-1,1]:
 				box(side*.232,.623,-.226,.038,.443,.041,IRON,METAL)
 				for d in [-1,1]:
-					frame=start.translated_local(Vector3(.226*side,.229,0)).rotated_local(Vector3.RIGHT,.655*d)
+					frame=start.translated_local(Vector3((.214+.023*d)*side,.229,0)).rotated_local(Vector3.RIGHT,.655*d)
 					box(0,0,0,.042,.574,.041,IRON,METAL)
 				frame=start
 			end_item()
@@ -638,7 +638,7 @@ func shelter():
 		var x=(j-1)*.824
 		box(x,1.032,0,.718,.47,.583,[MAPLE,BOARD,SLATE][j],CLOTH,.025)
 		box(x,1.031,.296,.673,.235,.022,INK,CLOTH)
-		word(["ALDER","HOLLOW RX","STATION 1"][j],x,1.047,.315,.0155)
+		word(["ALDER","HOLLOW RX","STATION 1"][j],x,1.047,.315,.0116)
 		box(x,1.276,0,.109,.022,.564,BRASS,CLOTH)
 	layer="wear"
 	at(0,0,9.443)

@@ -16,29 +16,36 @@ func run():
 	s.select_house(8)
 	s.set_lens(3)
 	s.zoom=.671
-	s.pitch=.945
+	s.pitch=.934
 	lab.lighting.set_minutes(720)
 	s.lighting()
 	await travel("entry",[[0.,11.71,-.5],[0.,6.43],[0.,.73],[0.,-3.708]])
 	s.pov()
-	s.pitch=.054
+	s.pitch=.021
 	lab.lighting.set_minutes(909)
 	s.lighting()
 	await travel("eyes",[[0.,5.345],[0.,-3.547]])
 	await look_around(.731)
 	s.pov()
 	s.zoom=.629
-	s.pitch=1.056
+	s.pitch=.913
 	await travel("hall",[[.02,-3.702],[-7.039,-3.702],[-7.039,-9.965,-.5]])
 	lab.lighting.set_minutes(1070)
 	s.lighting()
 	await travel("garden",[[10.21,8.77,-.5],[10.21,.123,-.5],[14.428,.123,-.5]])
 	s.pov()
-	s.pitch=.048
+	s.pitch=.019
 	lab.lighting.set_minutes(1260)
 	s.lighting()
 	await travel("eve",[[0.,11.736,-.5],[0.,6.43],[0.,.31]])
-	await look_around(.437)
+	await look_around(.69)
+	s.pov()
+	s.command("aged")
+	lab.lighting.set_minutes(853)
+	s.lighting()
+	s.pitch=.842
+	s.zoom=.532
+	await travel("relief",[[0.,5.476],[0.,-.31]])
 	writer.close()
 	report.close()
 	for i in 200:
