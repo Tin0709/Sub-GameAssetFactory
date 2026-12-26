@@ -230,3 +230,137 @@ func bay(x):
 	box(x,4.57,.438,1.297,.128,.472,STEEL,METAL)
 	box(x,4.461,.495,1.143,.091,.314,BULB,CHINA,.012,.94)
 	emitter(x,3.57,1.069,7.,2.24,3)
+
+func apron():
+	layer="court"
+	at(0,0,0)
+	box(-4.43,-.094,14.22,13.18,.173,14.106,"cfbf9e",STONE)
+	for x in BAYS:
+		for s in [-1,1]:
+			box(x+s*1.85,.003,.776,.09,.006,12.041,SUN,METAL)
+			box(x+s*2.198,-.003,14.2,.074,.012,13.912,"ebd296",STONE)
+		box(x,.004,8.186,4.892,.008,.269,STEEL,RIB)
+		box(x,.004,-1.11,.203,.008,10.177,IRON,RIB)
+	for z in [9.65,13.55,17.45]:box(-4.43,-.002,z,13.178,.01,.032,"827668",STONE)
+	box(3.594,-.09,14.22,2.868,.174,14.106,"c0b69c",STONE)
+	box(8.922,-.079,10.534,7.79,.141,1.699,"c0b69c",STONE)
+	box(14.087,-.083,4.59,6.536,.14,33.31,"8b8375",ROAD)
+	box(0,-.085,-9.61,21.64,.129,4.856,"a09783",ROAD)
+	for j in 5:
+		box(13.996,-.004,-3.+j*3.,5.354,.018,.092,CREAM,STONE)
+		if j<4:box(11.49,.075,-1.5+j*3.,.166,.172,1.802,SAND,STONE,.016)
+	box(7.85,-.069,8.43,5.65,.181,2.337,"73674a",TAR)
+	box(7.85,.059,9.519,5.69,.188,.159,SAND,STONE)
+	at(6.337,0,15.359)
+	tag_item("muster","Cột cờ","decor","lawn","stars",SITE,"Sân trước")
+	base(0,.132,0,.61,.412,.61,STEEL,STONE)
+	base(0,3.615,0,.112,6.675,.112,SILVER,METAL)
+	box(0,7.019,0,.153,.146,.153,SUN,METAL,.019)
+	for j in 13:box(1.05,6.813-j*.089,0,2.033,.089,.041,RED if j%2==0 else MILK,CLOTH)
+	box(.476,6.55,0,.844,.626,.057,"294865",CLOTH)
+	end_item()
+	at(10.117,-.106,16.618)
+	tag_item("hydrant","Trụ nước","utility","curb","red",SITE,"Sân trước")
+	base(0,.386,0,.336,.772,.336,RESCUE,METAL,.044)
+	box(0,.789,0,.427,.069,.427,IRON,METAL)
+	box(0,.907,0,.349,.177,.349,SUN,METAL,.056)
+	box(0,1.027,0,.123,.077,.123,STEEL,METAL)
+	box(0,.59,0,.656,.216,.223,RESCUE,METAL,.034)
+	for side in [-1,1]:box(side*.351,.595,0,.082,.251,.252,SUN,METAL,.018)
+	box(0,.492,.195,.253,.253,.116,IRON,METAL,.032)
+	end_item()
+	at(0,0,-7.,180.)
+	tag_item("mains","Tủ điện ngoài trời","utility","supply","gray",SITE,"Cửa sau")
+	box(6.811,1.336,.324,.69,.927,.339,IRON,ink(71,METAL))
+	box(6.811,.418,.313,.09,.908,.081,SILVER,METAL)
+	end_item()
+
+func equipment():
+	layer="decor"
+	rooms.append([Rect2(-10.65,-7.,12.45,14.),0,"Nhà xe"])
+	for x in BAYS:
+		for z in [-1.77,3.093]:
+			at(x,0,z)
+			layer="roof"
+			lamps_at[0].append(Vector2(x,z))
+			tag_item("strip_lamp","Đèn tuýp công nghiệp","light",str(x,"-",z),"pair",SRC,"Nhà xe")
+			box(0,5.403,0,2.522,.198,.422,IRON,METAL)
+			for side in [-1,1]:box(0,5.252,side*.094,2.393,.11,.116,BULB,CHINA,.019,1.36)
+			emitter(0,3.807,0,6.81,1.86,1)
+			end_item()
+	layer="decor"
+	zone(-8.79,-5.252,3.471,3.25,"Kho")
+	at(-8.79,0,-6.425)
+	rack("store")
+	at(-3.627,0,-6.432)
+	rack("gear")
+	for i in 4:
+		at(-1.947+i*.869,0,-6.388)
+		locker(i)
+	at(-.62,0,-4.48)
+	tag_item("bench","Ghế thay đồ","living","kits","ash",SRC,"Thay đồ")
+	base(0,.248,0,2.857,.496,.474,HONEY,WOOD,.024)
+	end_item()
+	at(1.109,0,-2.093,-90)
+	tag_item("tools","Bàn nguội","utility","shop","red",SRC)
+	base(0,.479,0,2.806,.958,.895,RESCUE,METAL,.014)
+	box(0,1.018,0,2.924,.12,.961,HONEY,WOOD,.022)
+	for side in [-1,1]:box(side*.692,.539,.462,1.323,.739,.066,RESCUE,ink(63,METAL))
+	box(0,1.983,-.546,2.187,1.217,.108,CORD,ink(72,WOOD))
+	box(.888,1.279,0,.554,.402,.368,BLUE,ink(61,METAL))
+	end_item()
+	at(-10.29,1.981,1.842,90)
+	tag_item("ladder","Thang treo tường","utility","wall","silver",SRC)
+	for s in [-1,1]:
+		box(0,s*.258,0,6.866,.089,.098,SILVER,METAL)
+		box(s*2.442,0,-.061,.114,.732,.212,STEEL,METAL)
+	for j in 19:box(-3.14+j*.349,0,0,.06,.427,.07,IRON,METAL)
+	end_item()
+	for x in [-4.4,1.441]:
+		at(x,1.25,6.654,180)
+		tag_item("extinguisher","Bình chữa cháy","utility",str(x),"red",SRC)
+		box(0,0,-.117,.266,.542,.11,STEEL,METAL)
+		box(0,0,0,.226,.62,.229,RESCUE,METAL,.059)
+		box(0,0,.12,.141,.267,.016,CREAM,METAL)
+		box(0,.339,0,.113,.081,.108,IRON,METAL)
+		box(.039,.413,0,.262,.075,.099,INK,METAL)
+		end_item()
+
+func rack(slot):
+	tag_item("hose","Giá vòi chữa cháy","utility",slot,"canvas",SRC,"Kho" if slot=="store" else "Nhà xe")
+	hit(0,1.042,0,2.328,2.084,.763)
+	for side in [-1,1]:box(side*1.108,1.051,0,.111,2.102,.752,STEEL,METAL)
+	for j in 4:
+		box(0,.179+j*.607,0,2.118,.092,.74,SILVER,METAL)
+		if j==3:continue
+		for side in [-1,1]:box(side*.515,.445+j*.607,0,.949,.44,.701,"c1ad85",ink(75,CLOTH),.035)
+	end_item()
+
+func locker(i):
+	tag_item("turnout","Tủ bảo hộ","utility",str(i),"scba" if i==3 else "coat",SRC,"Thay đồ")
+	hit(0,1.107,0,.846,2.214,.764)
+	box(0,1.122,-.328,.839,2.22,.091,STEEL,METAL)
+	for side in [-1,1]:box(side*.392,1.117,0,.067,2.234,.735,BLUE,METAL)
+	for y in [.111,.48,1.784,2.204]:box(0,y,0,.719,.064,.739,BLUE,METAL)
+	box(0,1.432,-.122,.156,.544,.407,IRON,METAL)
+	if i!=3:
+		part_name="Áo phản quang"
+		box(0,1.126,.026,.466,1.045,.366,STEEL,ink(69,CLOTH),.029)
+		for s in [-1,1]:
+			box(s*.288,1.191,0,.121,.808,.28,STEEL,CLOTH)
+			box(s*.288,.894,0,.129,.075,.288,SUN,CLOTH)
+	else:
+		part_name="Bình thở"
+		box(0,1.073,.027,.472,1.02,.373,"c2c2ac",METAL,.074)
+		box(0,1.073,.024,.492,.147,.415,INK,PLASTIC)
+		box(0,1.628,0,.139,.094,.143,IRON,METAL)
+	part_name="Mũ và ủng"
+	box(0,1.85,.061,.533,.068,.5,SUN,METAL,.015)
+	box(0,2.,.061,.377,.242,.392,SUN,ink(60,PLASTIC),.056)
+	for side in [-1,1]:
+		box(side*.144,.293,0,.193,.301,.232,INK,PLASTIC)
+		box(side*.144,.227,.174,.193,.168,.187,INK,PLASTIC)
+		box(side*.144,.371,0,.201,.058,.246,SUN,CLOTH)
+		box(side*.099,.563,.19,.147,.102,.299,HONEY,CLOTH)
+	end_item()
+
