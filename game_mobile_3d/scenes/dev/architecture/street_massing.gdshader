@@ -19,7 +19,7 @@ void vertex(){
 		vec3 c=MODELVIEW_MATRIX[3].xyz;
 		float r=.48*length(extent);
 		float near_axis=length(c.xy-vec2(0.,.62));
-		cluster=(1.-smoothstep(.49*r,r+1.32,near_axis))*smoothstep(.12,1.54,c.z+eye_distance);
+		cluster=(1.-smoothstep(.84*r,r+2.19,near_axis))*smoothstep(.12,1.54,c.z+eye_distance);
 	}
 }
 void fragment(){
@@ -31,7 +31,7 @@ void fragment(){
 			vec2 q=VERTEX.xy-vec2(0.,.61);
 			float noise=fract(dot(floor(q*5.),vec2(.428,.263)));
 			float d=length(q*vec2(1.,.79))+.16*(noise-.5);
-			float fade=max(.94*cluster,1.-smoothstep(.96,2.55,d));
+			float fade=max(.95*cluster,1.-smoothstep(.93,3.24,d));
 			if(threshold(FRAGCOORD.xy)<fade*smoothstep(.07,.88,VERTEX.z+eye_distance))discard;
 		}else if(obstructs(VERTEX,FRAGCOORD.xy))discard;
 	}

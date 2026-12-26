@@ -53,6 +53,16 @@ func run():
 		m.mat.shader=old
 		await probe("control")
 		log_file.close()
+	elif mode=="sun":
+		await roof_check(m,Vector3(-2.41,1.63,5.43),Vector3(-2.41,1.3,-3.))
+		start()
+		for i in 8:
+			s.orbit=deg_to_rad(45.*i)
+			s.pitch=.45+.175*(i%4)
+			s.zoom=.57
+			s.player._reset_map_actor_at(Vector3(-32,.01,6.)-Vector3(sin(s.orbit),0,cos(s.orbit))*5.4/tan(s.pitch),.54)
+			await capture("crown"+str(i))
+		board("tree")
 	elif mode=="film":await film()
 	else:
 		audit()
@@ -63,3 +73,20 @@ func run():
 	lab.command("back")
 	print("CP03 ",not fail)
 	quit(int(fail))
+
+func roof_check(b,cam:Vector3,focus:Vector3):
+	for i in 4:
+		lab.lighting.set_phase(i)
+		s.set_lens(2)
+		s.actor.hide()
+		s.view.position=b.to_global(cam)
+		s.view.look_at(b.to_global(focus))
+		for state in 2:
+			if s.covered!=(state==0):s.command("roof")
+			await wait_frames(32)
+			check(b.cover.hidden==bool(state),"shadow mode")
+			await capture("light%d_%d"%[i,state])
+	if not s.covered:s.command("roof")
+	board("sun")
+	lab.lighting.set_minutes(810)
+	s.lighting()
