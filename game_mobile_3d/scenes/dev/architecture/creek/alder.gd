@@ -297,7 +297,7 @@ func frontage()->void:
 		for y in [.44,3.66]:box(x,y,-10.16,.278,.14,.209,DARK,METAL)
 	# Local closedown vignette behind checkout 3.
 	layer="story"
-	at(7.64,.021,8.68,-27.)
+	at(7.64,-.055+.125*.5,8.68,-27.)
 	tag_item("cart","Xe đẩy","market","story","single","alder.gd::frontage","Sảnh")
 	cart(0,0)
 	end_item()

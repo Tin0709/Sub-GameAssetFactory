@@ -141,4 +141,5 @@ func yard():
 	beam(Vector3(0,1.,0),Vector3(.629,0,2.43),.168,PINE)
 	layer="story"
 	at(0,0,8.211)
-	for j in 4:box(.273*j,.033,j*.183,.197,.044,.163,LINEN,CLOTH)
+	# Rolled fabric lies on the last service lane at −.056 + .016, below the slab.
+	for j in 4:box(.273*j,-.04+.044*.5,j*.183,.197,.044,.163,LINEN,CLOTH)
