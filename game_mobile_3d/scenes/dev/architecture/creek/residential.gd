@@ -192,7 +192,7 @@ func zone(x,z,w,d,title,l:=0)->void:
 	rooms.append([Rect2(x-w*.5,z-d*.5,w,d),l,title])
 	lamps_at[l].append(Vector2(x,z))
 	var prev:=layer
-	layer="roof" if style<2 or l==1 else "up"
+	layer="roof" if style!=2 or l==1 else "up"
 	at(x,l*H,z)
 	tag_item("ceiling","Đèn trần","light",str(title,l,"a" if z>0 else "b"),"base","residential.gd::zone")
 	box(0,2.942,0,.528,.09,.525,CORD,WOOD,.012)
