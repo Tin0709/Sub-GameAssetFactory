@@ -146,8 +146,8 @@ func fit():
 		furnishing_slot="island-"+str(s)
 		table(3.66,1.19,.931)
 		tag_item("folding","Khăn sạch và giỏ","utility",furnishing_slot,"linen",SOURCE+"folding")
-		box(0,.951,0,3.72,.06,1.245,FOAM,PLASTIC,.013)
-		for j in 4:box(.895,.999+j*.083,.087,.721,.085,.509,SEA if j%2 else MILK,CLOTH,.021)
+		box(0,.956,0,3.72,.05,1.245,FOAM,PLASTIC,.013)
+		for j in 4:box(.895,1.0225+j*.083,.087,.721,.083,.509,SEA if j%2 else MILK,CLOTH,.021)
 		box(-1.,1.012,0,.76,.067,.48,POOL,PLASTIC,.011)
 		for k in [-1,1]:
 			box(-1.,1.321,.245*k,.827,.047,.045,SEA,PLASTIC,.009)

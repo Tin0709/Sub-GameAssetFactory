@@ -83,6 +83,7 @@ const SHELL_GROUPS=["walls","roof","outside"]
 
 func build_lot(id:String,defer_fit:=false):
 	address=id
+	television_lift=.0125
 	spec=recipe(id)
 	name=id
 	set_meta("review","pending")
@@ -134,7 +135,7 @@ func build_lot(id:String,defer_fit:=false):
 	if id in LOTS:
 		var rear=id in FRONT_BEDS
 		var z=bedroom_door() if rear else flex_door()
-		var title={"sew":"Phòng may","den":"Góc máy tính","study":"Phòng đọc","child":"Phòng trẻ"}[spec[10]]
+		var title={"sew":"Phòng may","den":"Phòng làm việc","study":"Phòng đọc","child":"Phòng trẻ"}[spec[10]]
 		stops.append([title,-2.86,z])
 		yaw_stops.append(70. if rear else 108.)
 		shots.append([title,-2.38,1.57,z+(-1.24 if rear else 1.23),.74-width,1.06,(split_z()-depth)*.5 if rear else z])
@@ -458,6 +459,16 @@ func build_wing():
 func age_lot():
 	preload("home_story.gd").build(self)
 
+func mug(x,y,z,c)->void:
+	# Keep the handles pointing outwards, away from both plate rims.
+	var table_frame=frame
+	if furnishing_slot=="seat-b":
+		frame=frame.rotated_local(Vector3.UP,PI)
+		x=-x
+		z=-z
+	super.mug(x,y,z,c)
+	frame=table_frame
+
 func needlework(slot,variant,casting,thread,cloth_a,cloth_b):
 	tag_item("treadle","Máy may và vải","decor",slot,variant,"../../world/homestead.gd::needlework")
 	box(.176,.832,0,.888,.082,.498,casting,METAL,.015)
@@ -492,20 +503,7 @@ func fit():
 	elif spec[10]=="sew":
 		preload("workroom.gd").dress(self)
 	else:
-		if spec[10]=="study":
-			at(-3.,0,depth-1.85,180.)
-			quilt(0,0,2.6,2.21,WINE,LINEN)
-			at(-3.47,0,depth-.79,180.)
-			sofa(DENIM,2)
-		at(-width+.66,0,split_z()+1.44,90.)
-		table(1.82,.796,.79)
-		if spec[10]=="den":computer(0,.79,0,true)
-		else:books(-.72,.792,0,5)
-		at(-width+1.56,0,split_z()+1.44,90.)
-		chair(0,0)
-		at(-width+.85 if spec[10]=="study" else -width+2.256,0,depth-.67,180)
-		chest(1.23 if spec[10]=="study" else 1.571)
-		lamp(.933)
+		preload("study.gd").dress(self)
 	at(.022,0,-depth+1.329)
 	washroom(true)
 	at(-1.423,0,-depth+1.842,90)

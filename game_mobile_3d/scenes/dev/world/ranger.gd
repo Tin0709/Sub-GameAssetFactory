@@ -81,7 +81,7 @@ func fit():
 	chest(.92,2)
 	lamp(.691)
 	at(3.72,0,0,-90.)
-	hearth()
+	hearth(.394)
 	at(2.67,0,-3.04)
 	wardrobe()
 	at(2.42,0,2.91,180.)

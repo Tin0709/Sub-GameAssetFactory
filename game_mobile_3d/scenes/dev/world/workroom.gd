@@ -28,7 +28,7 @@ static func dress(k):
 	k.needlework("sew",row[2],row[2],row[4],row[3],row[4])
 	k.books(.844,.792,-.239,4)
 	var desk=k.frame
-	k.frame=desk.translated_local(Vector3(.797,0,.16))
+	k.frame=desk.translated_local(Vector3(.911,0,.278))
 	supplies(k,row)
 	if row[0]=="front":k.at(left+1.47,0,back+.523)
 	elif row[0]=="board":k.at(left+.613,0,front-1.285,90.)
@@ -47,7 +47,7 @@ static func dress(k):
 
 static func supplies(k,row):
 	k.tag_item("bobbins","Khay chỉ","decor","sew",row[3],SOURCE+"supplies")
-	k.box(0,.827,0,.532,.071,.272,k.WALNUT,k.WOOD,.012)
+	k.box(0,.827,0,.509,.071,.224,k.WALNUT,k.WOOD,.012)
 	for j in 4:
 		var x=(j-1.5)*.116
 		k.box(x,.948,0,.091,.151,.096,[row[3],row[4],k.LINEN,k.DENIM][j],k.print_face(63,k.CLOTH,k.Faces.COVER),.01)

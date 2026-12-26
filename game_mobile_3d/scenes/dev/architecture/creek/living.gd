@@ -165,9 +165,13 @@ func books(x,y,z,qty:int)->void:
 		box(a,y+h*.5,z,.078,h,.184,c,print_face(47,CLOTH,Faces.COVER))
 	end_item()
 
+# Preserve approved furniture placements unless a new lot requests a flush fit.
+var television_lift:=0.
 func crt()->void:
 	furnishing_slot="media"
 	chest(1.62,2)
+	var cabinet:=frame
+	frame=frame.translated_local(Vector3.UP*television_lift)
 	tag_item("crt","TV đèn hình","living",furnishing_slot,"base","living.gd::crt")
 	box(0,1.044,0,1.085,.731,.599,CORD,WOOD,.047)
 	box(0,1.062,.304,1.012,.653,.092,"413e38",ink(21,PLASTIC))
@@ -176,7 +180,7 @@ func crt()->void:
 	for s in [-1,1]:
 		frame=was.translated_local(Vector3(s*.127,1.57,0)).rotated_local(Vector3.BACK,-s*.77)
 		box(0,0,0,.024,.396,.028,IRON,METAL)
-	frame=was
+	frame=cabinet
 	end_item()
 
 func table(w,d,h)->void:
@@ -283,7 +287,7 @@ func planter(x,y,z,floral:=true)->void:
 	frame=save
 	end_item()
 
-func hearth()->void:
+func hearth(art_depth:=.38)->void:
 	tag_item("hearth","Lò sưởi","living",furnishing_slot,"base","living.gd::hearth")
 	base(0,1.431,0,2.208,2.862,.713,"876052",BRICK)
 	box(0,.109,.421,2.582,.217,.79,"a98e7d",STONE,.018)
@@ -295,5 +299,5 @@ func hearth()->void:
 	box(0,1.321,.435,1.834,.228,.176,"bb7959",BRICK,.015)
 	box(0,1.543,.201,2.454,.171,.873,HONEY,WOOD,.021)
 	end_item()
-	frame=frame.translated_local(Vector3(0,2.245,.38))
+	frame=frame.translated_local(Vector3(0,2.245,art_depth))
 	landscape()
