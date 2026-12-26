@@ -7,6 +7,7 @@ func run():
 	await scene_changed
 	var w=current_scene
 	for key in preload("homestead.gd").CIVIC:
+		if "--select" in OS.get_cmdline_user_args() and not key in OS.get_cmdline_user_args():continue
 		await tour(w,key)
 		if failed:
 			quit(1)
@@ -42,6 +43,8 @@ func tour(w,key):
 		route=[Vector2(0,11.),Vector2(0,5.),Vector2(0,2.33),Vector2(-2.71,1.3),Vector2(-2.71,-1.),Vector2(-2.71,-2.6),Vector2(1.89,-2.6),Vector2(-2.71,-2.6),Vector2(-2.71,-.4),Vector2(2.44,-.4),Vector2(2.44,1.73),Vector2(0,1.73),Vector2(0,5.)]
 	if key=="Six-W":
 		route=[Vector2(0,13.),Vector2(0,1.62),Vector2(-2.28,1.62),Vector2(-1.65,.05),Vector2(1.47,.05),Vector2(1.63,1.06),Vector2(0,1.12),Vector2(0,5.6),Vector2(5.36,5.62),Vector2(5.36,-8.68),Vector2(1.3,-8.68),Vector2(.87,-10.27),Vector2(-1.2,-10.18),Vector2(-1.55,-5.52)]
+	if key=="Pond-F":
+		route=[Vector2(0,10.5),Vector2(0,4.32),Vector2(0,1.31),Vector2(-1.68,1.22),Vector2(-1.55,-1.37),Vector2(1.75,-1.43),Vector2(1.18,.28),Vector2(1.62,1.23),Vector2(0,.68),Vector2(0,-1.63),Vector2(0,-4.76),Vector2(0,-9.68),Vector2(0,-15.5),Vector2(-1.62,-15.56),Vector2(0,-15.5)]
 	if key=="Pine-R":
 		route=[Vector2(0,11.),Vector2(0,4.9),Vector2(0,2.9),Vector2(-2.11,2.12),Vector2(-1.6,.27),Vector2(.15,-1.83),Vector2(1.91,-1.81),Vector2(1.71,1.98),Vector2(0,2.73)]
 	if key=="Main-W":
@@ -59,6 +62,13 @@ func tour(w,key):
 		for i in 12:await physics_frame
 		player.scripted_input=true
 		player.requested_run=true
+		var view=OS.get_cmdline_user_args()
+		var record="--photos" in view and DisplayServer.get_name()!="headless"
+		if record:
+			w.set_hour(1260 if phase else 1050)
+			w.street.zoom=.49
+			w.street.orbit=b.rotation.y+.41+phase*PI
+		var index=0
 		for v in route:
 			var dest=b.to_global(Vector3(v.x,0,v.y))
 			var arrived=false
@@ -76,6 +86,17 @@ func tour(w,key):
 				return
 			player.requested_direction=Vector2.ZERO
 			for i in 6:await physics_frame
+			if record:
+				for i in 10:await process_frame
+				await RenderingServer.frame_post_draw
+				var img=root.get_texture().get_image()
+				assert(img.save_jpg(view[0].path_join("%s-%d-%02d.jpg"%[key,phase,index]),.92)==OK)
+				index+=1
+			if key=="Pond-F" and v.y< -10.:
+				if absf(player.position.y+1.35)>.08:
+					print(key," BELOW DECK ",phase," ",v," ",player.position)
+					failed=true
+					return
 			if absf(v.y)<4. and (b.cut==false or b.aged!=(phase==1)):
 				print(key," visibility mismatch ",phase," at ",v)
 				failed=true

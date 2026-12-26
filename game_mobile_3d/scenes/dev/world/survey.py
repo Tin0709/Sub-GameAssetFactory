@@ -338,6 +338,17 @@ if not trial:
     mat[(station<3)&(mat==1)]=2
     mat[fringe<.55+.46*cos(z*.93)+.27*sin(x*1.63)]=13
     mat[box(-244,-514,1,3)<0]=9
+    # West Pond: cut the bunkhouse into the upper bank. Keep the county
+    # wet edge intact below the timber steps. Grade a gravel lay-by
+    # through the bend, so a vehicle turning off does not straddle a lip.
+    level(box(-475,298,5.,3.),1.5,6.)
+    sill=box(-474,305.5,4.8,4.0)
+    flare=np.minimum(box(-474,301,1.34,2.6),box(-480,302.7,2.3,2.1))
+    taper=ease((z-299)/2.)*(1.-ease((z-309.5)/2.5))
+    weight=(1.-ease(sill/5.))*taper
+    h+=weight*(1.5-h)
+    mat[(sill<.6)&(z>301)&(mat==2)]=13
+    mat[(flare<.16*cos(x*1.9))&(mat==2)]=9
 # Gravel forecourt and level cabin sill. Keep the river bank to the west.
 if not trial:
     bait=box(674,47,6,5)

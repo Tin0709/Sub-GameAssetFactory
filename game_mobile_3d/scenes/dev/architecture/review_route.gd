@@ -21,7 +21,7 @@ static func county_group(lot:String)->String:
 	if CountyHome.LOTS.has(lot):return "Nhà dân"
 	if lot.begins_with("Farm-"):return "Nông nghiệp"
 	if lot=="Six-W":return "Hạ tầng"
-	if lot in ["Oak-PO","Pine-R","Six-P","Park-L","Park-S","Maple-H"]:return "Cộng đồng"
+	if lot in ["Oak-PO","Pond-F","Pine-R","Six-P","Park-L","Park-S","Maple-H"]:return "Cộng đồng"
 	return "Thương mại"
 
 func entries():

@@ -224,6 +224,9 @@ func paint_streets():
 		if spec[7]=="car":
 			var bay=Vector2(spec[2]+1.79,spec[3]-3.255)
 			roof(yard[1]+bay.rotated(angle),Vector2(3.58,6.51),angle)
+		if yard[0]=="Pond-F":
+			streets.draw_rect(Rect2(-475.08,309.,2.16,11.55),Color("ba9067"))
+			streets.draw_rect(Rect2(-476.79,320.55,5.58,2.8),Color("ba9067"))
 		if yard[0]=="Farm-S":
 			roof(yard[1]+Vector2(0,-6.31).rotated(angle),Vector2(5.62,5.62),angle)
 		if yard[0]=="Six-W":

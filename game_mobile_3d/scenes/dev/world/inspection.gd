@@ -229,6 +229,22 @@ func run(w,path):
 				w.set_hour(m)
 				await snap(w,path,tag+"-%04d"%m)
 		return
+	if "landinghouse" in w.args:
+		var views={"inlet":[-495,1.13,327,-474.,2.,306.],"road":[-490,5.2,297,-474,2.4,307],"plan":[-475,44,311,-475,1.,310.95],"catch":[-475.,.97,322,-474,2.7,305],"jetty":[-474.,2.98,311,-478,-1.,327],"opposite":[-481,1.,354,-474,2.,305],"drive":[-470,3.44,294,-474.,3.1,306.],"shore":[-462.,2.11,319,-475,1.,310.]}
+		var sites=w.street.plan.yards.filter(func(row):return row[0]=="Pond-F")
+		if not sites.is_empty():
+			var cabin=sites.front()[2]
+			for v in cabin.shots:
+				var eye=cabin.to_global(Vector3(v[1],v[2],v[3]))
+				var aim=cabin.to_global(Vector3(v[4],v[5],v[6]))
+				views["room"+str(cabin.shots.find(v))]=[eye.x,eye.y,eye.z,aim.x,aim.y,aim.z]
+		if "outbreak" in w.args:w.cycle_state()
+		for key in views:
+			pose(w,views[key])
+			for h in ([480,930,1050,1260] if "hours" in w.args else [930]):
+				w.set_hour(h)
+				await snap(w,path,key+"-%04d"%h)
+		return
 	if "townhall" in w.args:
 		var views={"alder":[4,3.,-2,26,2.,-11],"cross":[14.,1.66,8.,23.,2.14,-11.],"square":[8.,13.,-29.,29.,2.,-10.],"sky":[26.,43.,-10.,26.,0.,-10.05],"east":[45.,8.,-23.,26.,1.,-10.],"front":[12.,1.62,-10.5,23.,2.14,-10.5]}
 		var hall=w.street.plan.yards.filter(func(row):return row[0]=="Maple-H").front()[2]

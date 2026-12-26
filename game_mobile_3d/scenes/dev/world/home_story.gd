@@ -30,6 +30,16 @@ static func build(k):
 		k.at(0,0,k.depth+1.79)
 		k.box(0,2.382,0,2.226,.392,.044,"953e28",k.METAL)
 		k.word("BOIL WATER",0,2.391,.035,.032,"fff2b2",0.)
+	elif id=="Pond-F":
+		k.layer="story"
+		k.at(2.12,0,gap+.57,-9.)
+		cache(k)
+		k.at(-2.76,0,gap+.61)
+		barrel(k)
+		k.at(0.,0,gap+.08)
+		k.box(0,2.16,0,1.93,.329,.048,"843829",k.WOOD,.009)
+		k.word("NO SWIM",0,2.158,.031,.039,"ffecb4",0.)
+		for s in [-1,1]:k.box(.737*s,2.35,0,.03,.259,.03,k.IRON,k.METAL)
 	elif id=="Pine-R":
 		k.layer="story"
 		k.at(-2.86,0,gap+.62,-8.)

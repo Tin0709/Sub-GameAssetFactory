@@ -272,6 +272,15 @@ func canopy(key):
 		if not groups.has(id):groups[id]=[]
 		groups[id].append(tr)
 		trunks.append(tr)
+	# A pair of shade trees frame the pier from the far bank.
+	if key==Vector2i(-500,300):
+		for tree in [[-482.5,306.5,3,.87],[-466.5,309.5,4,.71],[-463.5,305.5,2,.48]]:
+			var root=Vector3(tree[0],map.ground(tree[0],tree[1])-.08,tree[1])
+			if trunks.any(func(t):return t.origin.distance_squared_to(root)<10.):continue
+			var tr=Transform3D(Basis.IDENTITY.scaled(Vector3.ONE*tree[3]),root)
+			if not groups.has(tree[2]):groups[tree[2]]=[]
+			groups[tree[2]].append(tr)
+			trunks.append(tr)
 	for t in trunks:
 		var idx=map.index(t.origin.x,t.origin.z)*3
 		if map.land[idx]<=2:
@@ -400,6 +409,7 @@ func seed_strip(key:Vector2i,state:Array):
 			if k==4:
 				var level:=pixels[3*idx+2]
 				if abs(z-390)<6 and abs(x-682)<21:continue
+				if absf(x+474.5)<1.92 and z>=314 and z<321:continue
 				var riffle:=pixels[3*idx+1]>>6
 				if riffle>0 and level<=226:
 					# Stand a few slabs in the current. Keep the central ford
@@ -471,6 +481,7 @@ func seed_strip(key:Vector2i,state:Array):
 				if swath<.77 and choice>.056:k=4
 				elif choice>.39:k=14
 			elif k==3 or k==5:
+				if absf(x+474.5)<1.92 and z>=310 and z<316:continue
 				var clump=sin(x*.37+z*.14)+cos(z*.46)
 				if clump>.43 and pixels[3*idx+2]>=86 and choice<.66:k=17
 				elif choice>.89:k=12

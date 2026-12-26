@@ -35,6 +35,7 @@ func run():
 						if valley.kind(edge.x,edge.z) in [9,10,11,12,13,14]:
 							print("VERGE ",p,edge)
 							errors+=1
+		var previous_errors=errors
 		var state=[{},0,0]
 		for step in 5:valley.flora.seed_strip(tile,state)
 		for id in [17,18]:
@@ -47,6 +48,9 @@ func run():
 				var depth=roundf((valley.land[index+2]-128.)/34.)*.5-(0. if still else .05)
 				var face=bed+depth
 				if abs(p.z-390.)<5. and abs(p.x-682.)<20.:errors+=1
+				if absf(p.x+474)<1.5 and p.z>=314 and p.z<321:
+					print("DECK ",p)
+					errors+=1
 				if id==18:
 					var size=t.basis.get_scale()
 					if p.y-.84*size.y>bed or p.y+.403*size.y<face or still:errors+=1
@@ -55,5 +59,6 @@ func run():
 					if absf(bed-p.y)>.001 or depth>.51:errors+=1
 					if still:pools+=1
 					else:reeds+=1
+		if errors>previous_errors:print("BANK FAULT ",tile)
 	print("BANKS ",clusters," stone ",rocks," pool ",pools," moving ",reeds," saplings ",saplings," errors ",errors)
 	quit(int(errors>0 or rocks<10 or pools<10 or saplings<20 or reeds<10))

@@ -149,6 +149,7 @@ func spawn_height(x,z):
 		if (abs(x-654)<14 and abs(z-24)<4) or (abs(x+46)<4 and abs(z+189)<14):y=0.
 		if abs(x-214)<1.9 and abs(z+138)<16:y=1.55
 		if abs(x+150)<36 and abs(z+16)<35:y=.28
+		if absf(x+474.)<3.:y=preload("pond_walk.gd").deck_height(x,z,y)
 	return y
 
 func submerged(x,z):

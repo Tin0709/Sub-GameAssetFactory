@@ -141,7 +141,7 @@ func run():
 	w.cycle_state()
 	await wait_view("bridge_restricted")
 	assert(w.street.plan.outbreak.visible)
-	for loc in [Vector2(-490,334),Vector2(399,319),Vector2(285,90),Vector2(372,-177),Vector2(654,24),Vector2(214,-138),Vector2(-46,-189),Vector2(682,390)]:
+	for loc in [Vector2(-474,321),Vector2(-474,313),Vector2(-490,334),Vector2(399,319),Vector2(285,90),Vector2(372,-177),Vector2(654,24),Vector2(214,-138),Vector2(-46,-189),Vector2(682,390)]:
 		w.teleport(loc.x,loc.y)
 		for tick in 29:await physics_frame
 		var pos=w.street.player.position
