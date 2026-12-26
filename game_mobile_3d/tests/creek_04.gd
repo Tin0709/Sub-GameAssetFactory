@@ -169,16 +169,16 @@ func replay():
 		s.zoom=.654
 		await wait_frames(40)
 		Input.action_press("move_forward")
-		for j in (310 if i==2 else 192):
+		for j in (351 if i==2 else 192):
 			await physics_frame
-			if j==[89,103,183][i]:Input.action_release("move_forward")
+			if j==[89,103,202][i]:Input.action_release("move_forward")
 			if i==2:
 				if j==111:Input.action_release("move_forward")
 				if j==125:Input.action_press("move_forward")
-				if j==193:Input.action_press("move_backward")
-				if j==298:Input.action_release("move_backward")
-				if j in [118,184,309]:print("STAIR ",j,m.to_local(s.player.position))
-				if j==185:check(s.player.position.y>3.16,"up")
+				if j==220:Input.action_press("move_backward")
+				if j==329:Input.action_release("move_backward")
+				if j in [118,209,349]:print("STAIR ",j,m.to_local(s.player.position))
+				if j==208:check(s.player.position.y>3.16,"up")
 			elif j>105:
 				s.orbit+=.015
 				s.zoom=.654-.11*sin((j-105)*.035)

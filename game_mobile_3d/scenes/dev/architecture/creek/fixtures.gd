@@ -93,7 +93,7 @@ func desk()->void:
 		for j in 4:box(a,b+.083-j*.058,-.401,.19-j*.017,.016,.01,"947d63")
 		box(a,b+.201,-.401,.028,.037,.024,RED,METAL)
 
-func washroom()->void:
+func washroom(compact:=false)->void:
 	var start:=frame
 	frame=start.translated_local(Vector3(-.62,0.,-.227))
 	hit(0,.35,-.131,.631,.7,1.111)
@@ -113,6 +113,8 @@ func washroom()->void:
 	box(0,.724,-.659,.618,.521,.354,"ebe5d5",CHINA,.042)
 	box(0,1.003,-.659,.653,.065,.391,MILK,CHINA,.021)
 	box(-.205,.915,-.469,.126,.037,.052,SILVER,METAL,.009)
+	# Mount on the vanity side in a narrow room.
+	if compact:frame=frame.translated_local(Vector3(1.654,0.,-.309)).rotated_local(Vector3.UP,PI).translated_local(Vector3(0.,0.,.174))
 	box(-.794,.81,.087,.161,.065,.267,IRON,METAL,.012)
 	box(-.671,.804,.087,.184,.181,.207,MILK,CLOTH,.042)
 	box(-.578,.778,.087,.014,.212,.191,"efdfca",CLOTH)

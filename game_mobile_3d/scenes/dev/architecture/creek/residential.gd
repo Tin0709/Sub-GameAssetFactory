@@ -53,6 +53,7 @@ func build(index:int)->void:
 		mementos()
 	decay()
 	yards()
+	for panes in [layers.glass,glass_above]:batch_glass(panes)
 	finish()
 	var wild:Node3D=layers.greenery
 	plants.planting=planting
@@ -74,6 +75,23 @@ func build(index:int)->void:
 		storey.setup(upper,[layers.up,layers.decor_up] if layers.has("decor_up") else [layers.up])
 	mat.set_shader_parameter("residence",true)
 	print("HOME ",name," parts=",count," batches=",shared_batches.size()-1," hit=",solid.get_child_count())
+
+func batch_glass(parent:Node3D)->void:
+	var panes:=parent.get_children()
+	if panes.is_empty():return
+	var batch:=MultiMesh.new()
+	batch.mesh=BoxMesh.new()
+	batch.transform_format=MultiMesh.TRANSFORM_3D
+	batch.instance_count=panes.size()
+	for i in panes.size():
+		var pane_node:MeshInstance3D=panes[i]
+		batch.set_instance_transform(i,pane_node.transform.scaled_local(pane_node.mesh.size))
+		pane_node.free()
+	var node:=MultiMeshInstance3D.new()
+	node.multimesh=batch
+	node.material_override=glass_mat
+	node.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	parent.add_child(node)
 
 func use_light(material,img)->void:
 	material.set_shader_parameter("irradiance",ImageTexture.create_from_image(img))
@@ -120,7 +138,7 @@ func observe(loc:Vector3,follow:bool,force:bool,inspect_lower:bool,dist:float,cl
 	if style==0 and Rect2(5.5,-2.6,4.56,7.5).has_point(Vector2(f.x,f.z)):inside=true
 	if style==1 and (Rect2(-5.5,4.,11.,3.21).has_point(Vector2(f.x,f.z)) or Rect2(-4.92,-7.85,3.22,3.622).has_point(Vector2(f.x,f.z))):inside=true
 	cut=force or (follow and inside)
-	low=upper!=null and ((follow and inside and floor_index==0) or (force and inspect_lower))
+	low=upper!=null and ((follow and inside and floor_index==0) or (force and inspect_lower and not follow))
 	if transitioning():set_process(true)
 	plants.mat.set_shader_parameter("following",follow)
 	plants.mat.set_shader_parameter("eye_distance",dist)
@@ -538,12 +556,22 @@ func quilting()->void:
 	quilt(0,0,2.32,2.828,"487879",BIRCH)
 	table(.745,.78,.503)
 	mug(0,.51,0,LINEN)
-	at(-2.484,0,-3.879)
+	at(-2.64,0,-3.879)
 	kitchen("829580")
 	at(-3.464,0,-1.377,90)
 	dining()
-	at(-.027,0,-3.233)
-	washroom()
+	at(.031,0,-3.233)
+	washroom(true)
+	# Wet-room rail, hand spray and inset grate.
+	at(1.367,0,-2.407,-90)
+	box(0,1.437,0,.046,1.199,.05,SILVER,METAL,.008)
+	for y in [.903,1.971]:box(0,y,-.043,.085,.079,.093,IRON,METAL,.011)
+	box(0,1.977,.121,.064,.065,.228,SILVER,METAL,.01)
+	box(0,1.921,.232,.233,.065,.193,IRON,METAL,.014)
+	box(0,1.894,.232,.183,.023,.148,MILK,CHINA,.005)
+	box(.071,1.,.072,.215,.079,.123,SILVER,METAL,.012)
+	box(0,.015,.43,.169,.016,.193,IRON,METAL)
+	for i in 4:box(0,.026,.372+i*.04,.142,.01,.017,SILVER,METAL)
 	at(3.16,0,-2.923)
 	bed("538581")
 	at(4.566,0,-3.781)
