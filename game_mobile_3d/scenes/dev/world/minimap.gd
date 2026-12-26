@@ -101,7 +101,10 @@ func roof(at,extent,angle=0.):
 	streets.draw_rect(Rect2(-extent*.5,extent).grow(-1.),Color("c68558"))
 
 static func paint_trail(canvas,survey,offset,scale_m):
-	var route=survey.get("bishop_trail",[])
+	for key in ["bishop_trail","reed_trail"]:
+		paint_route(canvas,survey.get(key,[]),offset,scale_m)
+
+static func paint_route(canvas,route,offset,scale_m):
 	if route.size()<2:return
 	var points=PackedVector2Array()
 	for pt in route:

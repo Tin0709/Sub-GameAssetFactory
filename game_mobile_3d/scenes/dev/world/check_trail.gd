@@ -8,7 +8,15 @@ func run():
 	await scene_changed
 	var world=current_scene
 	var p=world.street.player
-	var route=world.valley.survey.bishop_trail.duplicate()
+	var failed=false
+	for name in ["bishop_trail","reed_trail"]:
+		if await walk_trail(world,p,name):failed=true
+	world.cycle_state()
+	if await walk_trail(world,p,"reed_trail"):failed=true
+	quit(int(failed))
+
+func walk_trail(world,p,name):
+	var route=world.valley.survey[name].duplicate()
 	var failed=false
 	for way in ["up","down"]:
 		world.teleport(route[0][0],route[0][1])
@@ -34,7 +42,7 @@ func run():
 				break
 		p.requested_direction=Vector2.ZERO
 		p.scripted_input=false
-		print("Bishop ",way," frames ",steps," ground delta ",worst," end ",p.position)
+		print(name," ",way," frames ",steps," ground delta ",worst," end ",p.position)
 		if worst>1.05:failed=true
 		route.reverse()
-	quit(int(failed))
+	return failed

@@ -8,6 +8,7 @@ func build(owner):
 	county=owner
 	p=owner.p
 	if owner.land.survey.has("bishop_trail"):
+		waymark(667.5,39.5,170,"BANK ACCESS")
 		waymark(-175.5,-318.5,17,"BISHOP TRAIL")
 		waymark(-211.5,-417.5,-24,"")
 		waymark(-245.5,-465.5,5,"OVERLOOK")

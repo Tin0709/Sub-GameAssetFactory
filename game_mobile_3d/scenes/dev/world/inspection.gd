@@ -252,6 +252,19 @@ func run(w,path):
 				await snap(w,path,key+"-%04d"%h)
 		return
 	if "gallery" in w.args:
+		if "landing" in w.args:
+			if "outbreak" in w.args:w.cycle_state()
+			var marks={"mill":[652,2.13,24,674,2.1,47],"door":[666,3.1,31,674,1.75,47],
+				"shore":[647,1.15,43,666,.4,53],"beach":[656,-.12,50,647,-2.1,56],
+				"approach":[667,1.65,47,650,-1.6,55],"porch":[675.59,1.63,41.46,677,.98,42.58],"tank":[672.48,1.65,46.36,670.,.823,46.73],"fly":[674,1.72,49.15,673,1.37,50.7],
+				"shop":[674,1.69,44.75,672,1.,49],"gear":[674,1.61,48,678,1.26,46],
+				"county":[637,43,10,667,1,45],"high":[674,42,47,674,0,47.1]}
+			for tag in marks:
+				pose(w,marks[tag])
+				for h in [480,1050,1260]:
+					w.set_hour(h)
+					await snap(w,path,tag+"-%04d"%h)
+			return
 		if "crowns" in w.args:
 			for tag in TREELINE:
 				pose(w,treeline(w,tag))

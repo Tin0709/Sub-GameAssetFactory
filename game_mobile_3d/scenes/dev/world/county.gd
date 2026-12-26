@@ -123,6 +123,14 @@ func lot_home(lot,urban:=false):
 		p.reserve(0,1.,source.width*2.+1.,source.depth*2.+4.)
 		p.shade(0,0,source.width*2.,source.depth*2.,1.4,.74)
 		p.buildings+=1
+	if id=="Mill-B":
+		for i in 3:
+			p.box(-7.4+i*2.72,.013,11.99,.096,.019,5.08,"ece0bf")
+		for x0 in [-6.04,-3.32]:
+			p.box(x0,.074,9.69,1.67,.158,.24,"968a71")
+			p.wall(x0,.08,9.69,1.67,.16,.24)
+		p.frame=Transform3D.IDENTITY
+		return
 	if id=="Six-W":
 		p.reserve(0,-8.75,11.,11.)
 		p.shade(0,-8.75,6.,6.,2.1,.41)

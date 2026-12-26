@@ -150,11 +150,15 @@ bridle=[[-176,-314],[-184,-327],[-174,-342],[-183,-354],[-219,-370],
         [-264,-457],[-243,-464],[-222,-479],[-233,-496],[-244,-512]]
 trail_ids={3,6,7,len(routes)}
 routes.append(bridle)
+# Anglers leave Mill Road at Reed's. Meet the bank without paving the bar.
+angler=[[674,38],[669,40],[666,44],[665,48],[661,51],[658,51],[655,50]]
+trail_ids.add(len(routes))
+routes.append(angler)
 for j,path in enumerate(routes):
     line=np.zeros_like(mat)
     cv2.polylines(line,[(spline(path)-[x0,z0]).astype('int32')],False,1,1)
     delta=cv2.distanceTransform(1-line,cv2.DIST_L2,5)
-    width=1.1 if path is bridle else 1 if j in trail_ids else 2.45
+    width=1.1 if path is bridle or path is angler else 1 if j in trail_ids else 2.45
     mark=(delta<width)&(bank>0)&(pad>0)
     if path is bridle:mark&=(mat!=10)
     mat[mark]=9
@@ -297,6 +301,14 @@ if not trial:
     mat[(station<3)&(mat==1)]=2
     mat[fringe<.55+.46*cos(z*.93)+.27*sin(x*1.63)]=13
     mat[box(-244,-514,1,3)<0]=9
+# Gravel forecourt and level cabin sill. Keep the river bank to the west.
+if not trial:
+    bait=box(674,47,6,5)
+    pullout=np.minimum(box(676,37,7,5),box(681,32,2,4))
+    level(np.minimum(bait,pullout),0.,5.)
+    mat[bait<=0]=13
+    mat[pullout<=0]=11
+    meta_path=np.vstack((spline(angler)[::3],angler[-1])).round(2)
 # Jointed sandstone crops out only on the existing rock cuts. The beds
 # follow a gentle regional dip, but the eroded face retreats in uneven
 # ribs. Fade back to the original survey beside paths, lots and summits.
@@ -322,6 +334,7 @@ clipped=p[(p[:,0]>=x0)&(p[:,0]<x0+w)&(p[:,1]>=z0)&(p[:,1]<z0+d)]
 meta=dict(bounds=[x0,z0,w,d],lots=lots,fields=fields,roads=roads,creek_m=round(float(np.linalg.norm(np.diff(clipped,axis=0),axis=1).sum())),heights=[round(float(h.min()),2),round(float(h.max()),2)],coverage=np.bincount(mat.ravel()).tolist())
 name='trial' if trial else 'fork'
 if not trial:
+    meta["reed_trail"]=meta_path.tolist()
     meta["bishop_trail"]=np.vstack([trail[::8],bridle[-1]]).round(2).tolist()
     meta["bishop_m"]=round(float(np.linalg.norm(np.diff(trail,axis=0),axis=1).sum()))
 (out/(name+'.json')).write_text(json.dumps(meta,indent=1)+'\n')
