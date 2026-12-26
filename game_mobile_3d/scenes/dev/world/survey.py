@@ -120,17 +120,14 @@ mat[clinic<=0]=14
 mat[(abs(x-119)<3)&(z>28)&(z<60)]=12
 for i,X,Z,R,k in lots:
     mat[box(X,Z,14,16)<=0]=13
-    side=1 if R==0 else -1
     if R==90:
-        drive=(abs(z-(Z-3))<=2)&(x>X+4)&(x<X+32)
         walk=box(X+17,Z,17,12)
     else:
         dest=143 if i.startswith('Elm') else 84 if i.startswith('Laurel') else 24
-        drive=(abs(x-X-side*(8 if k%3==0 else 4))<=2)&((z-Z)*side>9)&((z-dest)*side<0)
         walk=box(X,(Z+dest)*.5,12,abs(Z-dest)*.5)
     level(walk,0,8)
     mat[walk<=0]=13
-    mat[drive&(road>=0)]=11
+    # The lot builder connects each actual parking bay to its road.
 
 mat[(road<=0)&(pad>0)&~cross]=12
 mat[(road<=0)&cross&(bank>3.5)]=12

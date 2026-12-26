@@ -126,10 +126,20 @@ func lot_home(lot):
 	p.yards.append([id,Vector2(x,z),source,p.pool.size()])
 	p.pool.append(source)
 	var dst=32. if yaw==90 else absf(z-(143. if id.begins_with("Elm") else 84. if id.begins_with("Laurel") else 24.))
-	var dist=dst-5.
+	var dist=dst-(3.5 if yaw==90 else 3. if id.begins_with("Elm") or id.begins_with("Laurel") else 4.)
 	var mid=(dist+11.)/2.
 	p.patch(source.entrance,mid,1.4,dist-11.,"bcb199",.012)
-	if source.spec[7]=="car":p.patch(source.width+1.79,mid,3.58,dist-11.,"aaa493",.013)
+	if source.spec[7]=="car":
+		p.patch(source.width+1.79,mid,3.58,dist-11.,"aaa493",.013)
+	else:
+		var start=source.depth+source.spec[6][2]+.62
+		var width=3.25 if int(lot[4])%2 else 3.86
+		var drive_x=source.width-.58
+		var tint="ac997d" if id.begins_with("Ridge") else "a19e8e"
+		p.patch(drive_x,(dist+start)*.5,width,dist-start,tint,.009)
+		for side in [-1,1]:
+			p.patch(drive_x+side*.82,(dist+start)*.5,.39,dist-start-.28,"958c77",.012)
+	dist-=1.3
 	p.box(-2.32,.59,dist,.174,1.24,.174,"735130")
 	p.box(-2.32,1.32,dist,.41,.323,.667,"394147")
 	p.box(-2.091,1.43,dist,.052,.21,.119,"ac4126")
