@@ -38,7 +38,7 @@ func build(index:int):
 				box(q*1.129,clear*.49,.12,.137,clear*.978,.097,IVORY,WOOD)
 				box(0,clear*(.487+q*.448),.12,2.219,.168,.096,IVORY,WOOD)
 				box(q*.81,clear+.058,.136,.12,.351,.08,IRON,METAL)
-				beam(Vector3(-1.074,.172,.124),Vector3(1.074,clear-.218,.124),.109,IVORY)
+			beam(Vector3(-1.074,.172,.124),Vector3(1.074,clear-.218,.124),.109,IVORY)
 			beam(Vector3(1.074,.172,.123),Vector3(-1.074,clear-.218,.123),.111,IVORY)
 			box(-k*.978,1.12,.211,.097,.381,.104,INK,METAL)
 	at(0,0,0)
@@ -132,7 +132,7 @@ func gambrel():
 		box(0,4.351,10.132*s,3.062,.181,.236,IVORY,WOOD)
 		box(0,8.973,s*10.167,1.417,.962,.124,IRON,METAL)
 		for j in 5:box(0,8.606+j*.182,s*10.261,1.482,.097,.132,PINE,WOOD)
-	box(0,10.864,0,.476,.224,21.48,STEEL,METAL)
+	box(0,10.791,0,.476,.224,21.48,STEEL,METAL)
 	box(0,10.261,0,.295,.287,19.923,OAK,WOOD)
 	for z in [0.,5.]:pendant(0,4.532,z,4.98)
 	pendant(0,2.491,-5.,2.776)
@@ -165,4 +165,3 @@ func damage(on:bool):
 func condition(value:bool):
 	super.condition(value)
 	if layers.has("crown"):damage(value)
-

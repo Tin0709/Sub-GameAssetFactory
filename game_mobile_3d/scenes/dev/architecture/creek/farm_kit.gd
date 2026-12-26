@@ -1,6 +1,6 @@
 extends "res://scenes/dev/architecture/creek/residential.gd"
 const FARM="farm_kit.gd::"
-const OAK="92613a"
+
 const PINE="c08b51"
 const STRAW="d3a04d"
 const BARN="b4402b"
@@ -147,4 +147,3 @@ func bench(slot):
 	box(.742,1.158,0,.642,.4,.492,BARN,METAL,.034)
 	box(.742,1.392,0,.251,.083,.113,IRON,METAL)
 	end_item()
-
