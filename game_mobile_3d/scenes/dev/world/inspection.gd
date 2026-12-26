@@ -214,6 +214,18 @@ func run(w,path):
 				await snap(w,path,key+"-%04d"%h)
 		return
 	if "gallery" in w.args:
+		if "ruts" in w.args:
+			for spot in [["price",226,315,261,301],["hyde",-521,54,-518,81],["finley",-435,42,-432,63],["rye",248,10,247,1],["mill",324,19,322,-4],["holloway",157,80,192,97],["south",197,329,222,317],["path",229,-103,218,-125]]:
+				var x=spot[1]
+				var z=spot[2]
+				var y=w.valley.ground(x,z)
+				for j in 3:
+					var direction=Vector2(x,z).direction_to(Vector2(spot[3],spot[4]))
+					var offset=Vector2(x,z)+direction*[3.21,10.,18.][j]
+					pose(w,[x,y+[1.67,5.71,27.][j],z,offset.x,y,offset.y])
+					w.set_hour(930)
+					await snap(w,path,spot[0]+str(j))
+			return
 		if "sheds" in w.args:
 			var stands={"hyde":[-535,65,90],"finley":[-432,65,180],"price":[234,297,0]}
 			for key in stands:

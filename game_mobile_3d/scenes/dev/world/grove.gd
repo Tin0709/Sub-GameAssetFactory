@@ -345,6 +345,15 @@ func seed_strip(key:Vector2i,state:Array):
 				else:
 					if choice>.42:continue
 					k=4
+			elif k==10 and pixels[3*idx+1]>0:
+				# Correct the tuft relative to the curve rather than the block edge.
+				# The correction consumes no random values from adjacent lots.
+				var lateral=Vector2.from_angle((pixels[3*idx+1]-1)*TAU/254.-PI)
+				var off=(pixels[3*idx+2]-128)/32.+lateral.dot(Vector2(p.x-x-.5,p.z-z-.5))
+				var shift=lateral*clampf(-off*.86,-.64,.64)
+				p.x=clampf(p.x+shift.x,x+.04,x+.96)
+				p.z=clampf(p.z+shift.y,z+.04,z+.96)
+				if sloped:p.y=height_at(p.x,p.z)-.04
 			elif k==16:k=0 if choice<.2 else 4
 			elif k==17:
 				if choice>.27:continue

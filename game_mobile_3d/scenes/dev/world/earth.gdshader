@@ -64,7 +64,31 @@ void fragment(){
  if(k==9 || k==10){
     float wear=clamp(.39+broad*.41+patchwork*.59,0.,1.);
     dye=mix(dye,vec3(.75,.616,.411),wear*.39);
-    if(k==9 && loc.b>.285)dye=mix(dye,vec3(.436,.335,.211),.29);
+    ao=1.;
+    if(loc.g>.001){
+        float angle=(loc.g*255.-1.)*(TAU/254.)-PI;
+        vec2 lateral=vec2(cos(angle),sin(angle));
+        vec2 pix=(floor(fract(p.xz)*16.)+.5)/16.-.5;
+        float axis=(loc.b*255.-128.)/32.+dot(pix,lateral);
+        float d=abs(axis+patchwork*.16+broad*.073);
+        float fade=1.-smoothstep(.05,.62,length(fwidth(p.xz)));
+        float rut=abs(d-.845);
+        float marks=1.-smoothstep(.14,.29,rut+mottled*.093);
+        float turf=1.-smoothstep(.21,.54,d+grain*.079+mottled*.18);
+        float stressed=smoothstep(-.12,.36,patchwork+broad*.52+mottled*.18);
+        turf*=.46+stressed*.52;
+        float verge=smoothstep(1.42,2.28,d+broad*.49+mottled*.34);
+        vec3 base=mix(vec3(.532,.394,.249),vec3(.723,.546,.355),wear);
+        base=mix(base,vec3(.51,.518,.234),max(turf*.93,verge*.64));
+        base=mix(base,vec3(.455,.308,.187),marks*(.29+.43*wear));
+        float chips=smoothstep(.411,.56,grain+.36*mottled)*(1.-turf);
+        base=mix(base,vec3(.79,.721,.54),chips*.31);
+        base=mix(base,vec3(.447,.369,.232),smoothstep(.27,.49,-grain-.37*mottled)*.32);
+        dye=mix(mix(dye,base,.35),base,fade);
+    }else{
+        dye=mix(vec3(.48,.357,.211),vec3(.704,.542,.348),wear);
+        dye=mix(dye,vec3(.75,.653,.481),smoothstep(.39,.57,grain+.34*mottled)*.41);
+    }
  }
 
  if(k==6 || k==7){

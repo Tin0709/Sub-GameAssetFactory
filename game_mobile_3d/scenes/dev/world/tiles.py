@@ -41,6 +41,30 @@ def encode(style):
     edge=cv2.distanceTransform((parcel>0).astype('uint8'),cv2.DIST_L2,5)
     belt=(edge<=2.56)&(clearance>4.5)&(sin(x*.064+z*.025)+cos(z*.073-x*.024)>.03)
     atlas[:,:,2][border]=np.where(belt[border],255,0)
+    # Store the local centre-line normal and signed offset in the two
+    # non-material channels of dirt track cells. A 1 m ramp then evaluates
+    # both tyre ruts at the same pixel pitch as the surrounding soil.
+    from scipy.spatial import cKDTree
+    paths=[spline(path) for j,path in enumerate(routes) if j not in (3,6,7)]
+    normals=[]
+    for path in paths:
+        along=np.gradient(path,axis=0)
+        normals.append(np.stack([-along[:,1],along[:,0]],axis=1)/np.maximum(np.linalg.norm(along,axis=1,keepdims=True),1e-6))
+    indices=np.where((mat==9)|(mat==10))
+    points=np.column_stack([x[indices],z[indices]])
+    samples=np.vstack(paths)
+    dist,near=cKDTree(samples).query(points)
+    normal=np.vstack(normals)[near]
+    delta=points-samples[near]
+    lateral=(normal*delta).sum(axis=1)
+    # A zero direction marks footpaths and bridge decks. Never let a
+    # centreline extend indefinitely along the tangent beyond a field gate.
+    use=(dist<3.4)&(dist**2-lateral**2<.36)&(wood[indices]>2.)
+    valid=tuple(axis[use] for axis in indices)
+    atlas[indices[0],indices[1],1:]=0
+    angle=np.arctan2(normal[use,1],normal[use,0])
+    atlas[valid[0],valid[1],1]=1+np.rint((angle+np.pi)*254/(2*np.pi)).astype('uint8')
+    atlas[valid[0],valid[1],2]=np.rint(128+lateral[use]*32).clip(0,255).astype('uint8')
     # Top of the blue band is reserved for runtime tree contacts in grass.
     grass=mat<=2
     atlas[:,:,2][grass]=np.minimum(atlas[:,:,2][grass],188)

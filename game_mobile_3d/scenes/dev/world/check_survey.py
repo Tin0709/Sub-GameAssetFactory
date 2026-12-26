@@ -13,7 +13,13 @@ def audit(stem):
         a=zlib.decompress(f.read(c))
         assert n==len(a)
         return a
-    surface=np.frombuffer(read(),np.uint8).reshape(h,w,3)[:,:,0]
+    atlas=np.frombuffer(read(),np.uint8).reshape(h,w,3)
+    surface=atlas[:,:,0]
+    wheel=(surface==10)
+    if wheel.any():
+        assert np.mean(atlas[:,:,1][wheel]>0)>.95
+        assert np.max(abs(atlas[:,:,2][wheel].astype(int)-128)[atlas[:,:,1][wheel]>0])<=32
+        print(stem,'centrelines',np.count_nonzero(wheel),'with normals',np.count_nonzero(atlas[:,:,1][wheel]))
     heights=np.frombuffer(read(),'<f4').reshape(h,w)
     seams=0
     overview=np.full((h//5+1,w//5+1),np.nan,'f')
