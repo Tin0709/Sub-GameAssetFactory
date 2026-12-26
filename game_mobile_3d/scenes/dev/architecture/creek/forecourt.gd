@@ -29,15 +29,15 @@ func fascia_fuel()->void:
 	at(0,0,17)
 	box(0,4.66,0,18.8,.31,8.74,WHITE,RIB,.042)
 	box(0,5.17,0,18.65,.78,8.62,"948a74",TAR)
+	trim_loop(9.506,4.506,5.18,1.2,.212,NAVY,METAL)
+	trim_loop(9.545,4.545,5.78,.083,.252,SILVER,METAL)
+	trim_loop(9.53,4.53,4.76,.29,.024,BIRD,METAL,.18)
+	trim_loop(9.535,4.535,4.963,.109,.029,GOLD,METAL,.27)
+	trim_loop(9.527,4.527,4.568,.082,.15,WHITE,METAL)
 	for s in [-1,1]:
 		for coord in [[0.,s*4.4,90.-s*90.,19.], [s*9.4,0.,s*90.,8.59]]:
 			at(coord[0],0,17.+coord[1],coord[2])
 			var w:float=coord[3]
-			box(0,5.18,0,w,1.2,.212,NAVY,METAL,.021)
-			box(0,5.78,.019,w+.04,.083,.252,SILVER,METAL,.014)
-			box(0,4.76,.109,w,.29,.042,BIRD,METAL,0.,.18)
-			box(0,4.963,.111,w,.109,.048,GOLD,METAL,0.,.27)
-			box(0,4.568,.052,w,.082,.15,WHITE,METAL,.01)
 			var cx:float= -w*.5+3.5 if w>10 else 0.
 			box(cx,5.32,.147,5.96,1.015,.13,NAVY,METAL,.035)
 			box(cx-2.19,5.32,.218,1.409,.955,.061,WHITE,0,.02,.39)

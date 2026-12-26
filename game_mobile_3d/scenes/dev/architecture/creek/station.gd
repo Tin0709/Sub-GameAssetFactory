@@ -191,7 +191,7 @@ func inside()->void:
 	cold_wall(4,1.571,["SODA","MILK","JUICE","BEER"])
 	at(-6.812,.04,-3.12)
 	rack(1.54,4,5,true)
-	for x in [-3.841,-1.352]:
+	for x in [-4.175,-1.686]:
 		for facing in [0,180]:
 			at(x,.033,.378-.43*signf(facing-.5),facing)
 			rack(2.067,3,1 if facing==0 else 3,false)
@@ -202,18 +202,25 @@ func inside()->void:
 		box(0,1.425,0,2.223,.102,1.393,"976540",WOOD,.016)
 		hit(0,.706,0,2.17,1.41,1.306)
 	at(0,0,0)
-	base(4.62,1.62,-2.22,.178,3.25,3.22,PAINT,BLOCK)
-	base(5.464,1.62,-.634,1.553,3.25,.188,PAINT,BLOCK)
-	base(7.519,1.62,-.634,.392,3.25,.188,PAINT,BLOCK)
-	for x in [6.19,7.38]:box(x,1.199,-.59,.117,2.36,.243,NAVY,METAL,.011)
-	base(6.78,2.748,-.634,1.167,1.052,.201,PAINT,BLOCK,.009)
-	box(6.81,2.404,-.509,1.326,.391,.121,NAVY,METAL,.013)
-	word("RESTROOM",6.807,2.402,-.433,.024,WHITE)
+	# Left-hand WC entrance. The queue, coffee users and staff routes are separate.
+	const DOOR:=5.786
+	const CLEAR:=1.478
+	const SPLIT:=4.62
+	const FRONT:=-.634
+	base(SPLIT,1.643,-2.227,.178,3.219,2.985,PAINT,BLOCK)
+	for side in [-1,1]:
+		var end:float=4.531 if side<0 else 7.7205
+		var edge:float=DOOR+side*CLEAR*.5
+		base((end+edge)*.5,1.643,FRONT,absf(end-edge),3.219,.2,PAINT,BLOCK,0.)
+		box(edge,1.228,FRONT,.137,2.39,.267,NAVY,METAL,.009)
+	base(DOOR,2.817,FRONT,CLEAR,.87,.2,PAINT,BLOCK,0.)
+	box(DOOR,2.468,-.506,1.671,.391,.121,NAVY,METAL,.013)
+	word("RESTROOM",DOOR,2.47,-.43,.026,WHITE)
 	at(6.207,.036,-2.592)
 	washroom()
 	at(3.27,.034,-3.07)
 	rack(2.316,4,2,true)
-	at(3.608,.035,.085)
+	at(2.831,.035,-.278)
 	base(0,.517,0,3.749,.912,.973,TEA,RIB,.037)
 	box(0,.097,0,3.598,.181,.872,INK)
 	box(0,1.015,0,3.886,B_TOP,1.052,OAK,WOOD,.024)
@@ -224,9 +231,9 @@ func inside()->void:
 	box(.768,1.231,0,.747,.352,.599,"b4a28a",PLASTIC,.036)
 	box(.766,1.55,0,.682,.378,.496,WHITE,PLASTIC,.031)
 	box(.772,1.549,-.258,.557,.237,.048,INK,GLAZE,.009)
-	at(4.38,1.59,-.213,180)
+	at(3.603,1.59,-.576,180)
 	word("CASH",0,.0,.085,.014,LCD,.32)
-	at(3.608,.035,.085)
+	at(2.831,.035,-.278)
 	box(.775,1.573,.25,.533,.206,.055,BLACK,GLAZE,.018)
 	word("2.49",.778,1.58,.288,.021,LCD,.74)
 	box(.746,1.237,-.372,.66,.113,.296,IRON,METAL,.016)
@@ -243,7 +250,7 @@ func inside()->void:
 		box(-1.682+i*.224,1.146,.234,.197,.159,.272,TINS[i],PACK,.012)
 		box(-1.682+i*.224,1.175,.375,.109,.052,.016,WHITE)
 	layer="staff"
-	at(7.086,.034,1.963,-90.)
+	at(7.153,.034,2.087,-90.)
 	base(0,.511,0,2.947,.981,.995,NAVY,RIB,.026)
 	box(0,1.029,0,3.04,B_TOP,1.041,WHITE,STONE,.023)
 	for x in [-1.031,-.237,.557]:
@@ -283,7 +290,7 @@ func remnants()->void:
 	pallet(0,0,0)
 	for i in 2:carton(.216*i, .19+i*.533,0,.823,.535,.804)
 	# An improvised radio watch. Batteries, folded route map and a pencil.
-	at(3.077,1.107,.139)
+	at(2.3,1.102,-.224)
 	box(0,.214,0,.674,.424,.298,"444937",METAL,.029)
 	box(-.123,.228,.159,.34,.295,.049,INK,RIB,.014)
 	for i in 5:box(-.122,.133+i*.047,.19,.302,.016,.014,IRON)

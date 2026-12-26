@@ -302,3 +302,11 @@ func glazing()->ShaderMaterial:
 	glass_mat=ShaderMaterial.new()
 	glass_mat.shader=preload("res://scenes/dev/architecture/creek/glass.gdshader")
 	return glass_mat
+
+# Shared endpoints in metres. The two broad faces own the corners, returns
+# meet the inside face exactly. Draw a bevel only on isolated profiles.
+func trim_loop(hx:float,hz:float,y:float,h:float,t:float,color,kind:int,glow:=0.)->void:
+	assert(minf(hx,hz)>t)
+	for side in [-1,1]:
+		box(0,y,side*(hz-t*.5),2.*hx,h,t,color,kind,0.,glow)
+		box(side*(hx-t*.5),y,0,t,h,2.*(hz-t),color,kind,0.,glow)
