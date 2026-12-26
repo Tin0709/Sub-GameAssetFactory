@@ -101,7 +101,7 @@ func run():
 		s.command("age")
 		await street_eye("empty",Vector3(2.73,1.66,12.51),Vector3(0.,1.73,4.5))
 		await street_eye("sold",Vector3(-.74,1.56,3.72),Vector3(-1.92,1.23,-2.3))
-		await street_eye("radio",Vector3(2.757,1.647,1.427),Vector3(3.01,1.229,.256),47.)
+		await street_eye("radio",Vector3(2.898,1.946,1.828),Vector3(3.145,1.324,.125),48.)
 		await street_eye("abandoned",Vector3(2.876,1.622,23.42),Vector3(0.,1.5,13.81))
 		board("after")
 		s.command("age")
@@ -212,11 +212,11 @@ func gallery():
 
 func extras():
 	lab.lighting.set_minutes(774)
-	await street_eye("phone",Vector3(-11.541,1.594,1.26),Vector3(-8.64,1.616,1.89),48.)
+	await street_eye("phone",Vector3(-11.541,1.594,1.32),Vector3(-8.64,1.616,2.74),48.)
 	await street_eye("deliver",Vector3(-2.61,1.68,-8.61),Vector3(-.131,1.819,-4.3))
 	await street_eye("poster",Vector3(-3.58,1.62,1.876),Vector3(-4.946,1.653,3.74))
 	await street_eye("cashier",Vector3(3.57,1.814,-1.077),Vector3(4.1,1.33,.084))
-	await street_eye("reverse",Vector3(-9.37,1.94,15.58),Vector3(-9.,3.262,24.3),55.)
+	await street_eye("reverse",Vector3(-9.37,1.94,14.7),Vector3(-9.,3.862,24.3),55.)
 	await street_eye("island",Vector3(-3.39,1.573,21.81),Vector3(-6.33,1.458,17.6),48.)
 	board("details")
 	wide(13.,69.,31.,Vector3(0,1.92,10.47))

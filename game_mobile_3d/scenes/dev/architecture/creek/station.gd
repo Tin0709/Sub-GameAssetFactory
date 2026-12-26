@@ -74,6 +74,7 @@ func store()->void:
 		box(0,.399,.304,8.111,.798,.057,"774034",BRICK)
 		box(0,.845,.299,8.147,.114,.117,WHITE,STONE,.012)
 		for x in [-3.83,3.83]:box(x,1.843,.294,.396,3.747,.279,"914330",BRICK,.018)
+		if s<0:frame=frame.translated_local(Vector3(-.52,0,0))
 		box(0,2.38,.319,4.606,1.22,.157,NAVY,METAL,.029)
 		word("RED FINCH",0,2.48,.429,.071,WHITE,.2)
 		box(0,1.967,.411,4.59,.119,.047,GOLD,METAL)
@@ -234,9 +235,9 @@ func inside()->void:
 	box(1.432,1.221,.028,.407,.307,.521,SILVER,PLASTIC,.018)
 	box(1.43,1.38,-.038,.315,.021,.071,INK)
 	box(1.431,1.477,-.04,.24,.188,.018,WHITE,CLOTH)
-	box(-1.367,1.354,.124,.127,.586,.132,SILVER,METAL)
-	box(-1.366,1.729,.124,.924,.335,.135,BIRD,METAL,.024)
-	word("LOTTO",-1.36,1.734,.21,.024,WHITE)
+	box(-1.367,1.354,.305,.127,.586,.132,SILVER,METAL)
+	box(-1.366,1.729,.305,.924,.335,.135,BIRD,METAL,.024)
+	word("LOTTO",-1.36,1.734,.391,.024,WHITE)
 	layer="fresh"
 	for i in 4:
 		box(-1.682+i*.224,1.146,.234,.197,.159,.272,TINS[i],PACK,.012)
@@ -293,8 +294,9 @@ func remnants()->void:
 		box(x,.102,.205,.108,.21,.101,BLACK,PLASTIC,.012)
 		box(x,.178,.205,.111,.061,.102,SUN,METAL,.006)
 		box(x,.219,.205,.054,.024,.051,IRON)
+	frame=frame.translated_local(Vector3(.039,0,-.185))
 	for i in 3:
-		box(-.534-.211*i,.011+.006*i,0,.213,.019,.668,"b1b291" if i==1 else "d1c5a2",CLOTH)
+		box(-.534-.211*i,.011+.006*i,0,.211,.019,.668,"b1b291" if i==1 else "d1c5a2",CLOTH)
 		box(-.534-.211*i,.025+.006*i,.203-i*.049,.209,.008,.046,SKY)
 	box(-.708,.045,-.22,.428,.016,.026,RED,WOOD)
 
@@ -325,7 +327,7 @@ func local_details()->void:
 		for y in [.766,2.581]:box(x,y,1.014,.212,.161,.205,BIRD,METAL,.021)
 	# Public payphone on the west brick return. Quarter tray, keypad and looped cord.
 	layer="yard"
-	at(-8.279,.023,1.919,-90)
+	at(-8.109,.023,2.848,-90)
 	box(0,1.651,.139,1.186,2.15,.19,SKY,METAL,.032)
 	box(0,2.744,.449,1.269,.152,1.013,NAVY,METAL,.023)
 	for x in [-.558,.558]:box(x,1.95,.477,.101,1.553,.688,NAVY,METAL,.017)
