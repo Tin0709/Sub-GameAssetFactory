@@ -38,7 +38,6 @@ func build(index:int)->void:
 	field=SunMap.bake(illumination.bind(0))
 	use_light(mat,field)
 	mat.set_shader_parameter("tenant",tenant+1)
-	mat.set_shader_parameter("residence",true)
 	cover.setup(mat,[layers.roof])
 	condition(false)
 	stops=[["Cửa chính",0,8.46],["Quầy bên trái",0,4.637],["Tủ bên phải",3.02,1.6],["Giữa cửa hàng",0,2.458],["Cuối lối đi",0,-.24 if tenant==1 else -1.218],["Kho hàng",-2.9,-5.22],["Nhận hàng",-2.9,-8.68],["Mặt phố",0,9.94]]
