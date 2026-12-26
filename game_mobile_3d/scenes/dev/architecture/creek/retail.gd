@@ -48,8 +48,8 @@ func interior()->void:
 func partitions()->void:
 	# Rooms share a rear cross-corridor. Leave 1.6 m clear at staff openings.
 	at(0,0,-4.35)
-	var lo:=-16.7
-	for gap in [-5.9,8.58,16.7]:
+	var lo:=-16.64
+	for gap in [-5.9,8.58,16.64]:
 		var hi:float=gap-.94 if gap<16. else gap
 		base((lo+hi)*.5,2.28,0,hi-lo,4.56,.24,PAINT,BLOCK)
 		box((lo+hi)*.5,3.22,.135,hi-lo,.33,.058,GREEN)
@@ -61,12 +61,13 @@ func partitions()->void:
 		lo=gap+.94
 	at(0,0,0)
 	for x in [-3.6,1.35,6.3,9.42,12.52]:
-		base(x,1.69,-7.78,.2,3.38,3.72,PAINT,BLOCK)
-	for item in [[-1.12,4.73,"BREAK"],[3.83,4.74,"OFFICE"],[7.86,2.93,"WC"],[14.59,3.91,"COLD"]]:
-		at(item[0],0,-5.93)
-		var w:float=item[1]
+		base(x,1.69,-7.73625,.2,3.38,3.8075,PAINT,BLOCK)
+	# Fit between actual jamb faces, including the east masonry return.
+	for item in [[-3.5,1.25,"BREAK"],[1.45,6.2,"OFFICE"],[6.4,9.32,"WC"],[12.62,16.64,"COLD"]]:
+		at((item[0]+item[1])*.5,0,-5.93)
+		var w:float=item[1]-item[0]
 		for s in [-1,1]:
-			base(s*(w+1.4)/4.,1.68,0,(w-1.4)*.5,3.36,.195,PAINT,BLOCK)
+			base(s*(w+1.4)/4.,1.69,0,(w-1.4)*.5,3.38,.195,PAINT,BLOCK)
 			box(.688*s,1.21,.055,.12,2.43,.245,TEA,METAL,.02)
 		base(0,2.9,0,1.4,.96,.195,PAINT)
 		box(0,2.65,.108,1.55,.39,.09,GREEN)

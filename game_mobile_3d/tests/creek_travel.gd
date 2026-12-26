@@ -49,12 +49,12 @@ func run():
 					for end in [-1,1]:
 						await travel("door%.1f_%d_%d"%[h,side,end],[[0.,end*3.68,h],[side*(2.99 if h and side==1 else 2.26),end*3.68,h]])
 			await travel("sink",[[2.18,-3.61],[4.32,-3.61]])
-			await travel("sofa",[[-2.21,3.78],[-2.21,1.36]])
+			await travel("sofa",[[-2.21,3.78],[-2.21,1.979],[-3.39,1.979]])
 			await travel("bath",[[-2.14,-3.68],[-2.14,-2.44],[-3.62,-2.44]])
 			await travel("telescope",[[2.97,3.64,3.2],[2.97,1.2,3.2],[3.67,1.2,3.2]])
 			await travel("reading",[[3.,-3.68,3.2],[3.,-1.86,3.2]])
 			await travel("toys",[[-2.41,-3.68,3.2],[-2.41,-1.68,3.2]])
-			await travel("pillow",[[-2.35,3.4,3.2],[-4.62,3.,3.2],[-4.62,1.69,3.2]])
+			await travel("pillow",[[-2.35,3.4,3.2],[-2.35,3.18,3.2],[-4.81,3.18,3.2],[-4.62,1.69,3.2]])
 			await travel("gallery",[[1.66,-3.67,3.2],[1.66,3.7,3.2]])
 			m=s.plan.market
 			for x in [-6.,5.]:await travel("entry"+str(x),[[x,11.3],[x,8.53]])
@@ -64,7 +64,7 @@ func run():
 			await travel("checkout",[[2.01,8.54],[2.01,3.53]])
 			await travel("checkout2",[[5.33,8.54],[5.33,3.53]])
 			await travel("employee",[[-5.9,-5.18],[8.56,-5.18]])
-			await travel("office desk",[[4.,-6.64],[4.,-7.57]])
+			await travel("office desk",[[4.,-6.64],[4.81,-6.64],[4.81,-8.02]])
 			await travel("dairy",[[14.34,3.77],[14.34,-2.12]])
 			for i in 4:
 				var x:float=-5.84+i*3.52
