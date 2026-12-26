@@ -327,7 +327,7 @@ func fork(upgrade:=false)->void:
 		if fire_plot and not "--cp06" in OS.get_cmdline_user_args():
 			var before_row:=rng.state
 			for j in 3:
-				var store=preload("creek/retail.gd").new()
+				var store=preload("creek/merchants.gd").new()
 				add_child(store)
 				store.position=Vector3(-34.-10.*j,0,39.)
 				store.rotation.y=PI
