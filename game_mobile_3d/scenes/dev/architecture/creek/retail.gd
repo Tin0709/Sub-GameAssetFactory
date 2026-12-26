@@ -132,20 +132,15 @@ func products(w:float,y:float,z:float,theme:int,row:int)->void:
 		layer="reserve" if ((i/3+row*7+theme*3)%5)<3 else "goods"
 		var c:String=(TINS if theme<3 else PAPER)[hue]
 		var front:=z+rng.randf_range(-.024,.019)
-		var label:=CREAM if hue!=6 else RED
 		if theme==1:
-			box(x,y+.107,front,dx*.86,.214,.19,c,PACK)
+			box(x,y+.107,front,dx*.86,.214,.19,c,LABEL)
 			box(x,y+.221,front,dx*.84,.023,.185,SILVER,METAL)
-			box(x,y+.123,front+.098,dx*.58,.071,.016,label)
 		elif theme in [3,5]:
-			box(x,y+h*.45,front,dx*.81,h*.9,.201,c,PACK)
+			box(x,y+h*.45,front,dx*.81,h*.9,.201,c,LABEL)
 			box(x,y+h*.91,front,dx*.56,.054,.12,c)
 			box(x,y+h+.04,front,.081,.037,.091,RED if hue%2==0 else CREAM)
-			box(x,y+h*.39,front+.102,dx*.63,h*.39,.014,label)
 		else:
-			box(x,y+h*.5,front,dx*.91,h,.207,c,PACK)
-			box(x,y+h*.6,front+.106,dx*.77,h*.31,.012,label)
-			if theme in [0,2]:box(x,y+h*.27,front+.108,dx*.47,h*.116,.012,label)
+			box(x,y+h*.5,front,dx*.91,h,.207,c,LABEL)
 		if i%4==1:box(x,y-.045,z+.192,.15,.054,.018,"fff0c5")
 	stamp=true
 	layer=old

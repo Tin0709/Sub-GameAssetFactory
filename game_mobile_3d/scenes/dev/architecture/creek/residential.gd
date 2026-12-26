@@ -228,7 +228,10 @@ func facade(x,z,yaw:float,half:float,holes:Array)->void:
 		box(cx,2.465,0,w+.488,.216,.486,trim,WOOD,.019)
 		if door:
 			var old:=frame
-			frame=old.translated_local(Vector3(a+.082,0.,0.)).rotated_local(Vector3.UP,-PI*.5)
+			# Hang service leaves on the jamb towards the blind wall.
+			if yaw==90.:
+				frame=old.translated_local(Vector3(b-.082,0.,0.)).rotated_local(Vector3.UP,-PI*.5)
+			else:frame=old.translated_local(Vector3(a+.082,0.,0.)).rotated_local(Vector3.UP,-PI*.5)
 			var dw:=w-.151
 			base(dw/2.,1.162,0,dw,2.315,.107,accent,WOOD)
 			for s in [-1,1]:
@@ -789,9 +792,7 @@ func stargazing()->void:
 	box(0,0,-.62,.11,.11,.24,INK,METAL,.019)
 	at(3.863,H+1.994,.132)
 	box(0,0,0,2.27,1.479,.114,CEDAR,WOOD,.02)
-	box(0,0,.071,2.105,1.324,.052,"203748",CLOTH)
-	for i in 26:box(.967*cos(i*4.31),.531*sin(i*1.731),.108,.047,.042,.033,LINEN,METAL,.006,.67)
-	for i in 4:box(-.669+i*.447,.186*sin(i*2.51),.137,.203-i*.036,.215-i*.037,.099,[BIRCH,SKY,WINE,LINEN][i],CLOTH,.028)
+	box(0,0,.059,2.105,1.324,.002,"ffffff",SKY_MAP)
 
 func planting(f,stage:int)->void:
 	for i in 22:

@@ -21,15 +21,10 @@ func cushion(x,y,z,w,d,c,turn:=0.)->void:
 	frame=home
 
 func quilt(x,z,w,d,c,trim)->void:
-	box(x,.018,z,w,.021,d,c,CLOTH,.005)
+	box(x,.018,z,w,.021,d,c,CARPET,.005)
 	for side in [-1,1]:
-		box(x+side*(w*.5-.081),.03,z,.055,.006,d-.112,trim,CLOTH)
-		box(x,.03,z+side*(d*.5-.08),w-.24,.006,.053,trim,CLOTH)
 		for i in int(w*8):
 			box(x-w*.5+.096+.125*i,.016,z+side*(d*.5+.039),.064,.019,.084,trim,CLOTH)
-	for i in [-1,0,1]:
-		for j in [-1,0,1]:
-			box(x+i*w*.23,.033,z+j*.11,.28-abs(j)*.14,.008,.104,trim,CLOTH)
 
 func sofa(c,n:=3)->void:
 	var w:=n*.714+.42
@@ -56,19 +51,13 @@ func bed(c,w:=1.89)->void:
 	for k in [-1,1]:box(k*(w*.5-.085),.808,-1.064,.185,.879,.184,CEDAR,WOOD,.021,0.,true)
 	for i in 7:box((i-3)*(w-.32)/7.,.828,-1.065,.092,.61,.102,WALNUT,WOOD,.012,0.,true)
 	box(0,1.152,-1.065,w-.16,.169,.144,HONEY,WOOD,.016)
-	box(0,.59,.055,w-.028,.315,2.09,LINEN,CLOTH,.074)
-	box(0,.72,.393,w+.042,.17,1.48,c,CLOTH,.052)
+	# Head of mattress meets a single wrapped duvet. Stripe uses metric height.
+	box(0,.59,-.668,w-.028,.315,.644,LINEN,CLOTH,.064)
+	box(0,.58,.407,w+.064,.45,1.506,c,THROW,.045)
 	box(0,.81,-.305,w+.055,.093,.21,Color(c).lightened(.19),CLOTH,.028)
-	box(0,.554,1.118,w+.044,.4,.084,c,CLOTH,.022)
-	box(0,.457,1.163,w+.045,.076,.014,LINEN,CLOTH)
 	for k in [-1,1]:
-		box(k*w/2,.549,.391,.063,.404,1.483,c,CLOTH,.019)
-		box(k*(w/2+.034),.457,.391,.012,.076,1.486,LINEN,CLOTH)
 		if w>1.5:cushion(k*w*.224,.851,-.678,w*.404,.451,MILK,k*.074)
 	if w<=1.5:cushion(0,.851,-.678,w*.72,.451,MILK)
-	for i in 5:
-		for j in 4:
-			if (i+j)%2==0:box((i-2)*w*.177,.807,-.031+j*.296,w*.175,.008,.292,Color(c).lightened(.043),CLOTH)
 
 func chest(w:=1.22,n:=3)->void:
 	var h:=.205+n*.243
@@ -98,9 +87,7 @@ func books(x,y,z,qty:int)->void:
 		var h:=.227+.034*(i%3)
 		var a:float=x+.083*i
 		var c:String=[MOSS,DENIM,WINE,LINEN,CORD][i%5]
-		box(a,y+h*.5,z,.078,h,.184,c,CLOTH,.005)
-		box(a,y+h*.67,z+.095,.058,.032,.014,LINEN)
-		box(a,y+h,z,.061,.005,.16,LINEN)
+		box(a,y+h*.5,z,.078,h,.184,c,SPINE,.005)
 
 func crt()->void:
 	chest(1.62,2)
@@ -191,14 +178,7 @@ func tub()->void:
 
 func landscape()->void:
 	box(0,0,0,1.548,.89,.075,CORD,WOOD,.016)
-	box(0,0,.037,1.385,.751,.025,"eba573",CLOTH)
-	box(.382,.208,.063,.204,.198,.028,LINEN)
-	for i in 15:
-		var h:=.29+.17*cos(i*.732)
-		var x:=.092*(i-7)
-		box(x,-.368+h*.5,.057,.093,h,.025,"53717a")
-		var land:=.173+.093*sin(i*.885)
-		box(x,-.368+land*.5,.081,.093,land,.025,"264844")
+	box(0,0,.04,1.385,.751,.002,"ffffff",SCENERY)
 
 func planter(x,y,z,floral:=true)->void:
 	box(x,y+.17,z,.413,.364,.413,WINE,CHINA,.033)
