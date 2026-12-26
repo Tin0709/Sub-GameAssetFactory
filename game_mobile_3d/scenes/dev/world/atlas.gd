@@ -48,7 +48,6 @@ func _draw():
 	if layer==2:pins=[]
 	elif w.atlas_zoom>=1.8 and w.mode=="World":
 		preload("minimap.gd").paint_trail(self,w.valley.survey,base,scale)
-		pins.append(["Pine Knob",-244,-512])
 	for a in pins:
 		var anchor=Vector2(a[1],a[2])
 		var pt=base+anchor*scale

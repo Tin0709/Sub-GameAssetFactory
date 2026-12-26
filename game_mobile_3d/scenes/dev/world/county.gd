@@ -121,6 +121,7 @@ func lot_home(lot,urban:=false):
 	var postal=id=="Oak-PO"
 	var source=preload("lot_factory.gd").create(id)
 	p.add_child(source)
+	if id=="Pine-R":p.frame.origin.y=land.ground(x,z)
 	source.transform=p.frame
 	source.build_lot(id,true)
 	p.yards.append([id,Vector2(x,z),source,p.pool.size()])
@@ -132,7 +133,7 @@ func lot_home(lot,urban:=false):
 		p.reserve(0,1.,source.width*2.+1.,source.depth*2.+4.)
 		p.shade(0,0,source.width*2.,source.depth*2.,1.4,.74)
 		p.buildings+=1
-	if id.begins_with("Farm-"):
+	if id=="Pine-R" or id.begins_with("Farm-"):
 		p.frame=Transform3D.IDENTITY
 		return
 	if id=="Main-W":

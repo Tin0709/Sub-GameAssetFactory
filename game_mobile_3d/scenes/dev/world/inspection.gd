@@ -238,6 +238,14 @@ func run(w,path):
 					w.set_hour(930)
 					await snap(w,path,spot[0]+str(j))
 			return
+		if "knob" in w.args:
+			var marks={"patrol":[-238,52.7,-506,-244,50.,-522],"summit":[-244,49.6,-511,-244,50,-522],"radio":[-243.8,49.62,-521,-247.4,49.11,-519.4],"cot":[-244.,49.58,-522,-246.,49.,-525.],"stove":[-245.,49.6,-521.45,-240.8,49.08,-522],"crest":[-258,72,-499,-244,48,-522]}
+			for tag in marks:
+				pose(w,marks[tag])
+				for h in [480,1050,1260]:
+					w.set_hour(h)
+					await snap(w,path,tag+"-%04d"%h)
+			return
 		if "sheds" in w.args:
 			var stands={"hyde":[-535,65,90],"finley":[-432,65,180],"price":[234,297,0]}
 			for key in stands:

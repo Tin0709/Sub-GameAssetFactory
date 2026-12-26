@@ -285,6 +285,13 @@ if not trial:
     opening+=1.6*np.sin(xx*.38+zz*.44)
     mat[sl][(opening<0)&(mat[sl]==1)]=2
     level(box(-243,-464,4,4),round(float(h[750-464,900-243])*2)/2,9)
+    # Pine Knob patrol cabin on the shoulder above the switchbacks.
+    station=box(-244,-522,7,8)
+    level(station,48.,13.)
+    fringe=box(-244,-521,5.5,5.5)
+    mat[(station<3)&(mat==1)]=2
+    mat[fringe<.55+.46*cos(z*.93)+.27*sin(x*1.63)]=13
+    mat[box(-244,-514,1,3)<0]=9
 # A dry voxel next to a pool must reach its surface even after quantisation.
 wet=mat==4
 rim=nd.maximum_filter(np.where(wet,water,-100.),footprint=nd.generate_binary_structure(2,1))
