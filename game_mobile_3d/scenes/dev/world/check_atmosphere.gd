@@ -34,6 +34,24 @@ func test():
 						return
 					records[key]=pass_data
 					count+=1
+	world.set_camera(2)
+	for h in [390,720,1050,1260]:
+		world.set_hour(h)
+		var air=world.street
+		var env=world.camera.environment
+		var start=env.fog_depth_begin
+		var end=env.fog_depth_end
+		for angle in [1.48,.78,.23,-.61]:
+			air.pitch=angle
+			var last=0.
+			for y in range(0,591,5):
+				var shift=air.flight_air(y)
+				assert(shift>=last and env.fog_depth_end>env.fog_depth_begin)
+				if angle<0 or y<=48:assert(shift==0.)
+				if angle>1.4 and y>510:assert(shift>365.)
+				last=shift
+			air.flight_air(5.)
+			assert(is_equal_approx(start,env.fog_depth_begin) and is_equal_approx(end,env.fog_depth_end))
 	print("CP12 light states ",records.size()," visits ",count," private ",world.lighting.active)
 	world.queue_free()
 	await process_frame

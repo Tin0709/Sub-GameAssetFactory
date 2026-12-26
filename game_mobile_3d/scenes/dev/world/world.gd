@@ -451,7 +451,8 @@ func _process(dt):
 		focus=fly
 		street.target=fly
 		if lens_id==2:
-			camera.set_perspective(59.,.065,710.)
+			var rise=street.flight_air(fly.y)
+			camera.set_perspective(59.,.065+rise*.0013,710.+rise*.76)
 			camera.transform=Transform3D(Basis(Vector3.UP,street.orbit)*Basis(Vector3.RIGHT,-street.pitch),fly)
 		else:
 			var scale=atlas_span() if lens_id==4 else street.zoom*168.

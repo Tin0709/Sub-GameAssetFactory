@@ -35,6 +35,22 @@ func actor_house(loc:Vector3):
 func use_valley_sky()->bool:
 	# World owns the pass below, including the CP11 baseline.
 	return false
+# Keep the original hourly transfer for every lens. An aerial look-down
+# crosses the valley air once, rather than through the full camera altitude.
+var valley_start:float
+var valley_end:float
+var last_shift=-1.
+var lift_air:=not "--deep-air" in OS.get_cmdline_user_args()
+func flight_air(altitude:float)->float:
+	if not creek_light or not lift_air:return 0.
+	var drop=maxf(0.,altitude-48.)
+	var shift=.83*drop*smoothstep(.13,.86,sin(pitch))
+	if absf(shift-last_shift)>.12 or (shift==0. and last_shift!=0.):
+		view.environment.fog_depth_begin=valley_start+shift
+		view.environment.fog_depth_end=valley_end+.76*shift
+		last_shift=shift
+	return shift
+
 func lighting()->void:
 	super.lighting()
 	for material in [terrain.flora.mat,terrain.flora.canopy_mat]:
@@ -50,5 +66,8 @@ func lighting()->void:
 		env.fog_sky_affect=.26
 		env.fog_depth_curve=1.24
 		env.fog_light_color=horizon.darkened(.139)
+	valley_start=env.fog_depth_begin
+	valley_end=env.fog_depth_end
+	last_shift=-1.
 	lab.lighting.sun.directional_shadow_max_distance=132. if lens==2 else 58.
 func _process(_dt):pass

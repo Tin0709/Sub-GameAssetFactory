@@ -117,6 +117,15 @@ func run(w,path):
 			w.set_hour(930)
 			await snap(w,path,mark[0])
 		return
+	if "altitudes" in w.args:
+		for altitude in [8,60,124,234,376,503,590]:
+			for shape in ["cross","plunge","level"]:
+				var aim=Vector3(0.,0.,-altitude*.62) if shape=="cross" else Vector3(0.,0.,-altitude*.023) if shape=="plunge" else Vector3(0.,altitude*.81,-400.)
+				pose(w,[-17.,altitude,14.,aim.x-17.,aim.y,aim.z+14.])
+				for h in [390,720,1050]:
+					w.set_hour(h)
+					await snap(w,path,shape+"_"+str(altitude)+"-%04d"%h)
+		return
 	if "plat" in w.args:
 		for spot in [["civic",-7,3,136],["church",18,90,124],["west",-153,25,141],["route",-72,-72,106],["south",-140,139,145]]:
 			w.set_camera(3)

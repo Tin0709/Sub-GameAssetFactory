@@ -23,7 +23,9 @@ void vertex(){
     vec3 center=root+vec3(0.,height*(.5+.11*top),0.);
     float projected=height*sqrt(max(0.,1.-slope*slope));
     vec2 span=vec2(side,mix(projected+.33*slope*side,side,top));
-    if(!atlas && (gate< -3. || gate>395.))span=vec2(0.);
+    // Maintain the same haze margin while a high flight looks down into the valley.
+    float lift=.83*max(0.,eye.y-48.)*smoothstep(.13,.86,back.y);
+    if(!atlas && (gate< -3. || gate>395.+.76*lift))span=vec2(0.);
     POSITION=PROJECTION_MATRIX*((VIEW_MATRIX*vec4(center,1.))+vec4(VERTEX.xy*span,0.,0.));
     tone=COLOR.rgb;
     shape=vec3(float(pine),top,.55/side);
