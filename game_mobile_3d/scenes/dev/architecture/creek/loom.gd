@@ -435,3 +435,131 @@ func numeral(d,x,y,c):
 		for k in 3:
 			if [31599,11415,29671,29647,23497,31183,31215,29257,31727,31695][d] & (1<<(14-j*3-k)):
 				bar(x+k,y+j,1,1,c)
+
+# Station 1 · the first 512 rows stay byte-compatible at mip zero.
+func fire_print(i):
+	var wine="a33326"
+	var ivory="fff0c5"
+	var steel="95a6ad"
+	var coal="223139"
+	var gold="ffbb46"
+	var cherry="d94728"
+	page.fill(Color(coal))
+	match i:
+		60: # brass Maltese cross
+			for j in 24:
+				var h=absi(j-12)
+				var w=8 if h>5 else 16-(5-h)/2
+				bar(16-w,j,w*2,1,gold)
+				if h<11:bar(18-w,j,w*2-4,1,wine)
+			for j in 7:
+				for k in 5:
+					if font["1"][j] & (16>>k):bar(9+k*3,5+j*2,3,2,ivory)
+		61: # pump manifold
+			outline(0,steel)
+			for x in [3,10,17,24]:
+				bar(x,3,5,5,ivory)
+				bar(x+1,4,3,3,coal)
+				bar(x+2,3,1,3,cherry)
+				for y in [10,17]:
+					bar(x,y,5,2,gold if y==17 else "81c4cd")
+					bar(x+1,y+3,3,2,steel)
+		62:
+			page.fill(Color(steel))
+			for j in range(2,30,3):bar(j,1,2,14,coal)
+			bar(0,7,32,2,steel)
+			bar(14,6,5,4,wine)
+		63:
+			page.fill(Color("bf392b"))
+			outline(0,"712723")
+			for j in range(2,23,3):bar(1,j,30,1,"a52c24")
+			bar(12,17,8,4,steel)
+			bar(13,18,6,2,coal)
+		64:
+			page.fill(Color("273b45"))
+			for j in 14:bar(j,14-j,6,1,"476270")
+			bar(1,1,30,4,"577884")
+			bar(0,21,32,2,coal)
+			bar(6,20,18,1,"16252c")
+			outline(0,coal)
+		65: # radio
+			outline(0,steel)
+			bar(2,3,15,7,"80a482")
+			for x in range(3,16,3):bar(x,5,2,3,coal)
+			for j in range(13,22,2):bar(2,j,16,1,"516673")
+			for x in [21,26]:
+				bar(x,5,4,4,gold if x==21 else cherry)
+				bar(x,13,4,5,steel)
+		66: # laminated map, west station, creek, forks, bridges
+			page.fill(Color("b1b289"))
+			for x in range(2,30,3):
+				for y in range(6,27,4):bar(x,y,2,2,"d0c59c")
+			for x in 32:
+				bar(x,25+roundi(sin(.6*x)),1,2,"5792a2")
+				if x>9:bar(x,19-int((x-9)*.61),1,1,ivory)
+			bar(0,19,32,1,ivory)
+			for x in [5,10,21,26]:bar(x,6,1,24 if x==21 else 14,ivory)
+			for x in [8,19,27]:bar(x,11,3,2,coal)
+			bar(1,14,3,4,wine)
+			bar(0,0,32,5,"386661")
+			outline(0,"61533e")
+		67: # 1978 crew print
+			page.fill(Color("aa7b57"))
+			bar(3,3,26,12,"664a3e")
+			bar(0,17,32,7,"cfab7c")
+			for x in range(3,28,5):
+				bar(x,9,4,3,"edbc84")
+				bar(x,12,4,7,"363137")
+				bar(x,15,4,1,"deb562")
+				bar(x-1,8,6,1,"dbad54")
+				bar(x,6,4,2,"c88f42")
+			outline(0,ivory)
+		68:
+			page.fill(Color(ivory))
+			bar(0,0,32,6,wine)
+			numeral(9,12,1,ivory)
+			numeral(6,17,1,ivory)
+			for x in range(3,31,4):
+				for y in range(8,23,3):bar(x,y,2,2,wine if x==3 else coal)
+			outline(0,coal)
+		69:
+			page.fill(Color("344149"))
+			for x in [4,15,25]:bar(x,3,4,7,"18222a")
+			for j in [10,14]:bar(0,j,32,1,gold)
+			bar(15,0,2,16,"716244")
+		70:
+			page.fill(Color(wine))
+			letters("BBQ",7,3,ivory)
+			for i2 in 3:bar(8+6*i2,12,4,4,gold)
+			bar(4,18,24,2,ivory)
+			outline(1,gold)
+		71:
+			page.fill(Color("50656a"))
+			for j in [3,5,7,19,21]:bar(6,j,20,1,coal)
+			bar(3,10,3,6,steel)
+			bar(12,11,9,2,ivory)
+			outline(0,coal)
+		72:
+			page.fill(Color("74533b"))
+			for x in range(2,30,5):
+				bar(x,3,4,11,steel)
+				bar(x+1,12,2,9,cherry if x%2 else gold)
+		73:
+			page.fill(Color("e2c68c"))
+			for y in range(3,29,5):
+				bar(3,y,26,4,ivory)
+				bar(5,y+1,5+y%7,2,"4c6e70")
+				bar(22,y+1,4,2,wine)
+		74:
+			page.fill(Color(ivory))
+			bar(12,2,7,14,wine)
+			bar(8,6,15,6,wine)
+			bar(4,18,23,2,coal)
+			for j in 7:bar(23+mini(j,6-j),16+j,3,1,coal)
+		75:
+			page.fill(Color("b4a886"))
+			for y in range(1,23,4):bar(2,y,28,2,"d9ceab")
+			for x in [5,24]:bar(x,0,3,24,"765238")
+		_:
+			page.fill(Color("ad3130"))
+			outline(0,coal)
