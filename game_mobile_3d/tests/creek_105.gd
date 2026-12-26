@@ -9,6 +9,10 @@ func keep_budget():
 
 func run():
 	process_frame.connect(keep_budget)
+	if "--cp10-reference" in OS.get_cmdline_user_args():
+		if not ProjectSettings.load_resource_pack(OS.get_cmdline_user_args()[0]+"/../CP10-before.zip"):
+			quit(1)
+			return
 	if OS.get_cmdline_user_args()[1] in ["final","measure","galleryJoined"]:
 		await super.run()
 		return
