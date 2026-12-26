@@ -786,7 +786,7 @@ func stargazing()->void:
 	var axis:=lounge_axis()
 	at(axis,0,1.022)
 	sofa("507578")
-	at(axis,0,2.67)
+	at(minf(axis,-3.326),0,2.67)
 	quilt(0,0,2.75,2.227,"665a67",LINEN)
 	table(1.452,.764,.43)
 	books(-.49,.433,.117,3)

@@ -262,14 +262,14 @@ func register(i:int):
 	box(.023,1.077,.41,.79,.034,.38,DARK,METAL)
 	box(.043,1.1,.41,.58,.02,.039,RED,0,0.,.8)
 	var counter_frame:=frame
-	frame=frame.translated_local(Vector3(.399,1.052,.723)).rotated_local(Vector3.UP,PI*.5)
+	frame=frame.translated_local(Vector3(.399,1.052,.858)).rotated_local(Vector3.UP,PI*.5)
 	point_of_sale(0,0,0,.48)
 	frame=counter_frame
 	box(-.44,1.87,-.19,.09,1.67,.09,IRON,METAL)
 	box(-.44,2.67,-.19,.59,.64,.47,RED if i==3 else GREEN,METAL,.04)
 	word(str(i),-.44,2.67,.049,.063,CREAM,.61)
 	box(-.44,2.99,-.19,.57,.097,.42,BULB,0,.016,.85)
-	for k in 3:box(-.32+k*.23,1.227,1.05,.21,.35,.28,SAND,WOOD,.013)
+	for k in 3:box(-.32+k*.23,1.227,1.25,.21,.35,.28,SAND,WOOD,.013)
 
 func counter():
 	base(0,.54,0,4.7,1.08,1.15,OAK,WOOD,.028)

@@ -386,7 +386,7 @@ func delivery():
 		box(-.55,1.126,0,1.07,.476,.516,RED,ink(63,METAL))
 	else:
 		computer(-.206,.888,0.)
-	at(-.56,0,-5.083)
+	at(-.56,0,-4.548)
 	furnishing_slot="staff"
 	chair(0,0)
 	at(-4.724,1.716,-5.231,90)

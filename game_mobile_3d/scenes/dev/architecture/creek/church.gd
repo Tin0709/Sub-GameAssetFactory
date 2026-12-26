@@ -404,7 +404,7 @@ func sanctuary():
 		box(.947*s,.018,-1.13,.017,.006,9.,BOARD,CLOTH)
 		for i in 5:
 			layer="fresh" if i==4 else "decor"
-			at(2.53*s,0,-3.19+1.355*i)
+			at(2.53*s,0,-2.96+1.39*i)
 			pew(str(i,"-",s))
 			if i==4:exchange.append(solid.get_child(-1))
 	layer="decor"

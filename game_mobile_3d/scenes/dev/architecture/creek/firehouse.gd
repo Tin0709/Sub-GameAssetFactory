@@ -478,7 +478,7 @@ func dispatch():
 	sofa("7f875e",3)
 	at(8.183,1.945,1.865,180)
 	print_at("crew","Đội tình nguyện 1978",67,1.739,1.125)
-	at(8.196,0,-1.396)
+	at(8.196,0,-.971)
 	crt()
 
 func print_at(id,title,art,w,h):
