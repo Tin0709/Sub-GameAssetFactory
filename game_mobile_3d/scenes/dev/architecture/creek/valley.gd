@@ -113,12 +113,13 @@ func form(x,z):
 	h=lerpf(h,2.64+sin(x*.054)*1.56,smoothstep(0.,1.,1.-(verge-2.)/12.))
 	h-=.684*(1.-smoothstep(.07,1.96,absf(verge-4.1)))
 	h=lerpf(h,6.,1.-smoothstep(11.,27.,Vector2(x,z).distance_to(MERCER)))
-	h=lerpf(h,4.,1.-smoothstep(5.,14.,Vector2(x+47.,z+86.).length()))
 	h*=smoothstep(0.,32.,fault)*smoothstep(0.,18.,x-X0)
+	h=lerpf(h,3.5,1.-smoothstep(5.,15.,Vector2(x+47.,z+86.).length()))
 	h=minf(h,maxf(0.,d-5.)*.319)
 	h*=lerpf(1.,smoothstep(13.,28.,d),1.-smoothstep(6.,22.,absf(x-56.)))
 	h*=lerpf(1.,smoothstep(8.,21.,d),1.-smoothstep(4.,16.,absf(x-31.)))
 	if x< -91. and z>0.:h=0.
+	if Vector2(x,z).distance_to(MERCER)<13.:h=6.
 	return maxf(0.,h)
 
 func configure(variant:int):

@@ -4,6 +4,8 @@ uniform sampler2D leaf:filter_nearest,repeat_disable;
 uniform float breeze=1.;
 uniform vec3 jade=vec3(-999.);
 uniform bool follow=false;
+uniform bool aerial=false;
+uniform vec3 focus;
 
 uniform float reach=62.;
 uniform bool fallow=false;
@@ -21,7 +23,7 @@ void vertex(){
 	float d=length(delta);
 	vec2 push=delta/max(.04,d)*(1.-smoothstep(.06,1.24,d))*(1.-smoothstep(.4,1.6,abs(root.y-jade.y)));
 	vec3 pos=VERTEX;
-	float view_dist=distance(root,CAMERA_POSITION_WORLD);
+	float view_dist=distance(root,aerial?focus:CAMERA_POSITION_WORLD);
 	float fade=1.-smoothstep(reach*.72,reach,view_dist);
 	float cover=0.;
 	if(follow){

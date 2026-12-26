@@ -10,6 +10,7 @@ var runs={}
 var rng=RandomNumberGenerator.new()
 var tiles=[]
 var last_eye=Vector3.INF
+var overview=false
 var pressed=0
 var active=true
 
@@ -168,7 +169,7 @@ func apply():
 		pressed+=child.multimesh.visible_instance_count
 	visible=active and quality!=0
 
-func look(cam,follow,who):
+func look(cam,target,follow,who):
 	var show_it=cam.projection==Camera3D.PROJECTION_PERSPECTIVE or cam.size<56.
 	if active!=show_it:
 		active=show_it
@@ -176,10 +177,16 @@ func look(cam,follow,who):
 	if active and quality:
 		material.set_shader_parameter("follow",follow)
 		material.set_shader_parameter("jade",who)
-		var eye=to_local(cam.global_position)
-		if technique and last_eye.distance_squared_to(eye)>36.:
+		var high=cam.projection==Camera3D.PROJECTION_ORTHOGONAL and cam.global_position.distance_to(target)>90.
+		var eye=to_local(target if high else cam.global_position)
+		material.set_shader_parameter("aerial",high)
+		material.set_shader_parameter("focus",target)
+		if overview!=high or last_eye.distance_squared_to(eye)>36.:
+			overview=high
 			last_eye=eye
 			for entry in tiles:
 				var mm=entry[0].multimesh
+				entry[0].visibility_range_end=0. if high else [0.,40.,65.,88.][quality]+18.
+				entry[0].visible=not high or entry[1].distance_squared_to(eye)<12000.
 				var desired=mats[0 if entry[1].distance_squared_to(eye)>2500. else technique]
 				if mm.mesh!=desired:mm.mesh=desired
