@@ -88,14 +88,15 @@ func navigate():
 			e.echo=true
 			e.keycode=KEY_RIGHT
 			panel.handle(e)
+		await wait_frames(3)
 		verify(n-1)
 		print("COVER scope ",k," ",n)
 	panel.pick(IDS[0])
 	var idx=panel.choices.find(panel.r.uid)
 	for version in [0,1,2,1]:
 		panel.compare_to(version)
+		await wait_frames(3)
 		verify(idx)
-		await wait_frames(2)
 	panel.set_scope(0)
 	check(panel.choices.all(func(id):return panel.catalog.items[id].room==panel.r.room and panel.catalog.items[id].place==panel.r.place),"room")
 	panel.set_scope(1)
@@ -105,6 +106,7 @@ func navigate():
 	check(panel.choices.all(func(id):return panel.catalog.items[id].category=="bedroom"),"category")
 	panel.change("category","")
 	panel.change("filter",5)
+	await wait_frames(3)
 	verify(-1)
 	panel.change("filter",4)
 	panel.search.grab_focus()
@@ -117,6 +119,7 @@ func navigate():
 	check(panel.search.has_focus(),"typing lost focus")
 	await shot47("empty")
 	panel.find_text("creek.phone")
+	await wait_frames(3)
 	verify(0)
 	await shot47("one")
 	panel.search.release_focus()

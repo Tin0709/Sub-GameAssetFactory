@@ -23,7 +23,7 @@ func build(r,version):
 	scratch.add_child(scratch.solid)
 	scratch.frame=r.frame
 	scratch.layer=r.bins.values()[0][3]
-	scratch.tagged={"bins":{}}
+	scratch.tagged={"bins":{},"recipe":r.recipe}
 	var args=r.recipe.duplicate()
 	var method=args.pop_front()
 	args.push_front(version)

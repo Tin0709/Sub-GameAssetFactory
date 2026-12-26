@@ -33,6 +33,7 @@ var counter
 var number
 var totals=""
 var was_empty=false
+var heading
 var filter=0
 var category=""
 var page=0
@@ -217,6 +218,7 @@ func refresh():
 	row=u.stack(body)
 	btn(row,"Tại chỗ",switch_mode.bind(false),not view.solo)
 	btn(row,"Studio",switch_mode.bind(true),view.solo)
+	heading=u.stack(body,true,5)
 	header()
 	if tab==0:
 		var summary=u.label(body,totals,u.MUTED,13)
@@ -252,16 +254,18 @@ func find_text(value):
 	query=value
 	section=""
 	page=0
-	var focused=is_instance_valid(search) and search.has_focus()
-	var cursor=search.caret_column if focused else 0
 	rebuild()
-	refresh()
-	if focused:
-		search.grab_focus()
-		search.caret_column=cursor
+	if is_instance_valid(search):
+		if search.text!=query:search.text=query
+		header()
+		listing(true)
+		place.call_deferred()
+	else:refresh()
 
 func first(_value):
-	if not choices.is_empty():pick(choices[0])
+	if not choices.is_empty():
+		search.release_focus()
+		page_to(0)
 
 func listing(reveal):
 	for child in rows.get_children():
@@ -392,6 +396,11 @@ func digits(i):
 	return str(i) if choices.size()<=1 else "%03d"%i
 
 func header():
+	for child in heading.get_children():
+		heading.remove_child(child)
+		child.queue_free()
+	var parent=body
+	body=heading
 	var row=u.stack(body)
 	var i=choices.find(r.uid)
 	prev=u.button(row,"‹",step.bind(-1),false,"","Món trước  ·  ←")
@@ -437,6 +446,7 @@ func header():
 			b.add_theme_font_size_override("font_size",13)
 			b.custom_minimum_size.y=29
 	if i>=0:flow(body,["Thư viện","Góc xem","Góp ý"],tab,set_tab,3)
+	body=parent
 
 func switch_mode(value):
 	if choices.is_empty():
@@ -656,7 +666,7 @@ func rate(n):
 	refresh()
 
 func _process(dt):
-	if view.auto and view.solo and not busy and not drag:
+	if not choices.is_empty() and view.auto and view.solo and not busy and not drag:
 		view.angle+=dt*.53
 		view.orbit()
 
