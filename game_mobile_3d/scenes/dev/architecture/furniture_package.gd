@@ -43,7 +43,7 @@ func run(owner_ui,kind):
 	source_camera.h_offset=ui.get_viewport().get_camera_3d().h_offset
 	source_camera.component=v.component
 	source_camera.mode=ui.Stage.MODES[v.mode] if v.solo else "context"
-	for field in ["solo","active","mode","component","auto","grid","axes","jade","collision","perspective","angle","tilt","factor","offset","point","extent","azimuth","elevation","show_walls"]:
+	for field in ["solo","active","mode","component","auto","grid","axes","jade","collision","perspective","angle","tilt","factor","offset","point","extent","azimuth","elevation","show_walls","cut_front"]:
 		saved[field]=v.get(field)
 	controls.hide()
 	v.auto=false
@@ -52,6 +52,7 @@ func run(owner_ui,kind):
 	v.jade=false
 	v.collision=false
 	v.show_walls=false
+	v.cut_front=false
 	v.perspective=false
 	v.mode=0
 	for id in ids:
@@ -74,7 +75,8 @@ func run(owner_ui,kind):
 		var path=r.id+"/"+r.place+"-"+r.slot.validate_filename()+"/" if archive else ""
 		v.solo=false
 		v.select(r)
-		if saved.active.uid==id and not saved.solo:
+		if saved.active.uid==id and not saved.solo and saved.point.distance_to(r.b.to_global(r.center))<saved.extent*.25:
+			v.cut_front=saved.cut_front
 			v.point=saved.point
 			v.extent=saved.extent
 			v.azimuth=saved.azimuth
@@ -87,6 +89,7 @@ func run(owner_ui,kind):
 			if not ui.s.settling and not ui.s.plan.homes.any(func(h):return h.transitioning()):break
 			await ui.get_tree().process_frame
 		entry.context=await capture(path+"context.webp")
+		v.cut_front=false
 		v.solo=true
 		v.reset()
 		if saved.active.uid==id and saved.solo:
@@ -120,6 +123,8 @@ func capture(path):
 	state.image=path
 	var camera=ui.get_viewport().get_camera_3d()
 	state.projection=camera.projection
+	state.near=camera.near
+	state.far=camera.far
 	state.h_offset=camera.h_offset
 	return state
 

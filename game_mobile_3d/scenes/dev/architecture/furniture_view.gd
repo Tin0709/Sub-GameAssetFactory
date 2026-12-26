@@ -35,6 +35,7 @@ var extent=13.
 var azimuth=.32
 var elevation=1.12
 var show_walls=false
+var cut_front=false
 var hover_id=""
 
 func setup(street,registry):
@@ -71,7 +72,7 @@ func clear_world():
 func select(r,close_up=true):
 	active=r
 	component=""
-	s.residential=s.plan.homes.find(r.b)
+	s.residential=s.plan.homes.find(r.b) if r.place.begins_with("house") else -1
 	s.at_finch=r.place=="finch"
 	s.review.pair=false
 	s.review.shot=-1
@@ -89,7 +90,7 @@ func reset():
 		factor=1.
 		offset=Vector2.ZERO
 	else:
-		azimuth=active.b.rotation.y+.29
+		azimuth=(active.b.global_basis*active.frame.basis).get_euler().y+.29
 		elevation=1.12
 		extent=clampf(active.bounds.size.length()*2.35,2.,16.)
 		point=active.b.to_global(active.center)
@@ -103,6 +104,7 @@ func context_camera():
 	s.covered=show_walls
 	for roof in s.plan.roofs:roof.visible=show_walls
 	s.frame_view()
+	if cut_front:s.view.near=175.-maxf(.44,active.bounds.size.length()*.58)
 
 func material(src,style):
 	var mat=src.duplicate()

@@ -354,7 +354,9 @@ func controls():
 		if r.place=="house2":
 			row=u.stack(rows)
 			for n in [1,2]:btn(row,"Tầng "+str(n),floor_to.bind(n),r.floor==n)
-		btn(rows,"Hiện mái" if not view.show_walls else "Ẩn mái",toggle_flag.bind("show_walls"),view.show_walls)
+		row=u.stack(rows)
+		btn(row,"Hiện mái",toggle_flag.bind("show_walls"),view.show_walls)
+		btn(row,"Cắt tiền cảnh",toggle_flag.bind("cut_front"),view.cut_front)
 		u.label(rows,"Trỏ vào món đồ để xem tên. Bấm để chọn, bấm đúp để căn giữa.",u.MUTED,14,true)
 	btn(rows,"Vị trí sử dụng   ·   "+str(catalog.uses[r.id].size())+"   ▾",show_section.bind("sites"),section=="sites")
 	if section=="sites":
@@ -362,7 +364,9 @@ func controls():
 			var item=catalog.items[uid]
 			btn(rows,location(item)+" · "+item.slot,pick.bind(uid),uid==r.uid).clip_text=true
 	btn(rows,"Thông số kỹ thuật   ▾",show_section.bind("info"),section=="info")
-	if section=="info":info()
+	if section=="info":
+		info()
+		scroll.set_deferred("scroll_vertical",1000)
 	footer.text="Kéo chuột phải để xoay  ·  Giữ nút giữa để dịch"
 
 func floor_to(level):
