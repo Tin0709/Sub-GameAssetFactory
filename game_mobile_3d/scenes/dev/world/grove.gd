@@ -1,6 +1,8 @@
 extends Node3D
 const Ecology=preload("ecology.gd")
 const OUTCROP=7
+const Deadfall=preload("deadfall.gd")
+var damp_wood=false
 var map
 var outcrops={}
 const FloorPrint=preload("woodland_floor.gd")
@@ -57,7 +59,12 @@ func setup(m,t):
 		tree.surface_set_material(0,canopy_mat)
 		variants.append(tree)
 	bark_pass=false
+	damp_wood=m.mode=="World" and "--plain-logs" not in OS.get_cmdline_user_args()
+	var wood=Deadfall.new() if damp_wood else null
 	for k in 18:
+		if damp_wood and k in [13,16]:
+			herbs.append(wood.build(k))
+			continue
 		if printed and k in FloorPrint.SHAPES:
 			# Eight old sprigs consumed angle, radius, height and tone. Keep
 			# the cereal, cattail and shrub seeds identical for A/B reviews.
@@ -510,6 +517,13 @@ func seed_strip(key:Vector2i,state:Array):
 				elif choice>.996 and map.kind(x+1,z)==1 and map.kind(x-1,z)==1 and map.ground(x+1,z)==y and map.ground(x-1,z)==y:k=13
 				elif choice>.989:k=16
 			var s=.66+rng.randf()*.62 if k!=13 else 1.
+			if damp_wood and k==13:
+				Deadfall.drop(map,x,z,y,groups)
+				continue
+			if damp_wood and k==16:
+				# Centre the root flare on a single terrace, even after yaw.
+				p.x=x+.5
+				p.z=z+.5
 			if k==8:
 				# Preserve the random stream for the rest of the 50 m cell.
 				var cross_row=z if pixels[3*idx+2]>127 else x
@@ -545,6 +559,7 @@ func seed_strip(key:Vector2i,state:Array):
 			groups[k].append(Transform3D(Basis(Vector3.UP,rng.randf()*PI if k!=13 else 0.).scaled(Vector3(1.,s,1.)),p))
 	state[1]+=10
 	state[2]=rng.state
+	if damp_wood and state[1]==50:Deadfall.space(groups)
 
 func plant(n,groups):
 	for id in groups:

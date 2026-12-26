@@ -1,0 +1,45 @@
+extends SceneTree
+## Recreate five strips per 50 m cell without instantiating near geometry.
+func _initialize():
+	run.call_deferred()
+
+func run():
+	change_scene_to_file("res://scenes/dev/world/World.tscn")
+	await scene_changed
+	var v=current_scene.valley
+	var flora=v.flora
+	var count=0
+	var stumps=0
+	var clipped=0
+	var tilted=0
+	var z_runs=0
+	var occupied={}
+	var shared=0
+	for cell in flora.stands:
+		if v.mode!="World":continue
+		var seeds=[{},0,0]
+		for i in 5:flora.seed_strip(cell,seeds)
+		for id in [13,16]:
+			for t in seeds[0].get(id,[]):
+				if id==13:
+					count+=1
+					if absf(t.basis.x.z)>.7:z_runs+=1
+				else:stumps+=1
+				var p=t.origin
+				for q in ([-1.,0.,1.] if id==13 else [0.]):
+					var loc=t*Vector3(q,0.,0.)
+					var address=v.index(loc.x,loc.z)
+					if occupied.has(address):shared+=1
+					occupied[address]=true
+				var clash=false
+				var high=false
+				for q in ([.0,.63,1.22,-.63,-1.22] if id==13 else [0.]):
+					for r in [-.225,.225]:
+						var pt=t*Vector3(q,0.,r)
+						var idx=v.index(pt.x,pt.z)
+						if v.land[3*idx+2]==255 or v.land[3*idx]!=1:clash=true
+						if not is_equal_approx(v.top[idx],p.y):high=true
+				if clash:clipped+=1
+				if high:tilted+=1
+	print("DEADFALL logs ",count," north-south ",z_runs," stumps ",stumps," off-shelf ",tilted," occupied ",clipped," shared wood slots ",shared)
+	quit(1 if tilted+clipped+shared or z_runs==0 or stumps==0 else 0)

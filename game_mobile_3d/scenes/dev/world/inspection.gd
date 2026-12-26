@@ -155,6 +155,20 @@ func run(w,path):
 	if "audit" in w.args:
 		await audit(w,path)
 		return
+	if "deadfall" in w.args:
+		for spot in [["pine",-218.5,40.5,-457.5],["ravine",-220.5,37.5,-446.5],
+				["fir",-201.5,34.,-436.5],["fern",-204.5,28.5,-407.5],["rise",-229.5,26.,-403.5],
+				["stump",-210.5,34.5,-437.5],["saw",-216.5,42.,-463.5],["cap",-203.5,32.5,-428.5]]:
+			var stump=spot[0] in ["stump","saw","cap"]
+			for i in 2:
+				var c=Vector3(spot[1],spot[2]+.246,spot[3])
+				var e=c+([Vector3(.98,.68,1.39),Vector3(-.94,1.52,-.53)] if stump else [Vector3(1.98,.94,1.87),Vector3(-1.81,2.68,-1.432)])[i]
+				pose(w,[e.x,e.y,e.z,c.x,c.y,c.z])
+				await wait_frames(14)
+				for m in ([480,930,1050] if "hours" in w.args else [930]):
+					w.set_hour(m)
+					await snap(w,path,"%s-%d-%04d"%[spot[0],i,m])
+		return
 	if "sediment" in w.args or "sides" in w.args:
 		var angles={
 			"rise":[617,415,617,427,1.6,.23], "north":[621,420,618,425,1.24,-.11],
