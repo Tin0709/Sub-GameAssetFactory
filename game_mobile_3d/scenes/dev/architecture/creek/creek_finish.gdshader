@@ -5,6 +5,7 @@ uniform sampler3D joints : filter_linear, repeat_disable;
 uniform mat4 to_store;
 uniform float night;
 uniform bool station_one=false;
+uniform int tenant=0;
 uniform bool residence=false;
 uniform bool flat_lod=false;
 uniform bool loft=false;
@@ -39,7 +40,7 @@ varying vec3 local;
 void vertex(){
 	vec3 sides=vec3(length(MODEL_MATRIX[0].xyz),length(MODEL_MATRIX[1].xyz),length(MODEL_MATRIX[2].xyz));
 	vec3 keep=vec3(UV.x==0.?1.:0.,UV.x==1.?1.:0.,UV.x==2.?1.:0.);
-	if(!flat_lod && INSTANCE_CUSTOM.y<4096.)VERTEX-=sign(VERTEX)*(1.-keep)*INSTANCE_CUSTOM.x/sides;
+	if(!flat_lod && (INSTANCE_CUSTOM.y<4096. || INSTANCE_CUSTOM.y>=8192.))VERTEX-=sign(VERTEX)*(1.-keep)*INSTANCE_CUSTOM.x/sides;
 	local=VERTEX*sides;
 	unit_pos=VERTEX;
 	vec3 face=abs(NORMAL);
@@ -50,7 +51,7 @@ void vertex(){
 	panel_face=vec2(-1.,0.);
 	if(print_id>=10.){
 		float orientation=top?(NORMAL.y>0.?1.:-1.):face.x>.75?2.:NORMAL.z>.75?3.:0.;
-		int tile=print_id>=64.?int(print_id)-44:int(mod(print_id,32.))-10;
+		int tile=print_id>=256.?int(print_id)-172:print_id>=64.?int(print_id)-44:int(mod(print_id,32.))-10;
 		bool up=orientation==1., front=orientation==3., side=orientation==2.;
 		vec2 coord=(up?VERTEX.xz:side?vec2(VERTEX.z,-VERTEX.y):vec2(VERTEX.x,-VERTEX.y))+.5;
 		bool paint=true;
@@ -88,7 +89,7 @@ void vertex(){
 		}
 	}
 	spec=INSTANCE_CUSTOM;
-	if(print_id>=128.)spec.x=round(7.*sides.x/sides.y);
+	if(print_id>=128. && print_id<256.)spec.x=round(7.*sides.x/sides.y);
 	spec.w=mod(spec.w,8.);
 	vec3 dir=normalize(MODEL_MATRIX[0].xyz*NORMAL.x/sides.x+MODEL_MATRIX[1].xyz*NORMAL.y/sides.y+MODEL_MATRIX[2].xyz*NORMAL.z/sides.z);
 	NORMAL=normalize(NORMAL*sides);
@@ -135,12 +136,14 @@ void fragment(){
 	if(!IN_SHADOW_PASS && panel_face.x>=0.){
 		int tile=int(panel_face.x);
 		bool coarse=panel_face.y>0.;
-		bool lettering=print_id>=128.;
-		vec2 dim=lettering?vec2(spec.x,7.):panel_sizes[clamp(tile,0,83)];
+		bool lettering=print_id>=128. && print_id<256.;
+		vec2 dim=lettering?vec2(spec.x,7.):tile>=84?vec2(32.,24.):panel_sizes[clamp(tile,0,83)];
 		int label=int(print_id)-128;
 		vec2 origin=lettering?vec2(float(label%6)*84.,200.+float(label/6)*20.):vec2(float(tile%12),float(tile/12))*40.;
-		if(lettering && label>=96)origin.y+=88.;
-		if(!lettering && tile>=60)origin.y+=320.;
+		if(lettering && label>=108)origin.y+=240.;
+		else if(lettering && label>=96)origin.y+=88.;
+		if(!lettering && tile>=84)origin.y+=360.;
+		else if(!lettering && tile>=60)origin.y+=320.;
 		vec2 px=UV*dim;
 		vec2 footprint=max(fwidth(px),vec2(.045));
 		float level=clamp(log2(max(1.,max(length(dFdx(px)),length(dFdy(px))))),coarse?1.:0.,2.);
@@ -148,7 +151,7 @@ void fragment(){
 		if(tile>=25 && tile<=27)px.x=fract(UV.x)*dim.x;
 		// Pixel centres stay sharp. Blend only across the projected edge of a texel.
 		vec2 pixel=floor(px+.5)+clamp((fract(px+.5)-.5)/min(footprint,vec2(1.)),-.5,.5);
-		vec2 loc=(origin+4.+clamp(pixel,vec2(.5),dim-.5))/vec2(512.,640.);
+		vec2 loc=(origin+4.+clamp(pixel,vec2(.5),dim-.5))/vec2(512.,928.);
 		vec4 sample_art=textureLod(stitch,loc,level);
 		if(lettering){
 			if(sample_art.a<.42)discard;
@@ -239,13 +242,15 @@ void fragment(){
 	// before the filtered field so a roof or the outside face never inherits it.
 	vec2 margin=envelope-abs(p.xz);
 	float h=p.y-(loft?3.2:0.);
-	float ceiling=station_one && p.x<1.8?5.6:residence?3.01:(fuel_apron?3.29:4.6);
+	float ceiling=tenant>0?3.36:station_one && p.x<1.8?5.6:residence?3.01:(fuel_apron?3.29:4.6);
 	bool interior=min(margin.x,margin.y)>0. && h<=ceiling && h>=-.05;
 	float inside=(use_zones && interior)?field.a:0.;
 	AO=mix(1.,.13+.69*field.r,inside);
 	AO_LIGHT_AFFECT=0.;
 	float upward=clamp(normal.y*.45+.85,.45,1.27);
 	vec3 lamp=mix(vec3(1.,.947,.82),vec3(1.,.71,.41),night);
+	if(tenant==2)lamp=mix(vec3(.92,1.,.96),vec3(.71,.97,1.),night);
+	if(tenant==3)lamp=mix(vec3(1.,.90,.96),vec3(.92,.54,1.),night);
 	vec3 bounce=inside*field.r*(1.-night)*vec3(.21,.226,.245);
 	if(power && circuit!=4){
 		bool overhead=circuit==0 || circuit==1;
@@ -255,7 +260,7 @@ void fragment(){
 		if(overhead)bounce+=lamp*inside*field.g*upward*(residence?.118+.076*night:.208+night*.177);
 		if(yard && use_spill && night>.0 && p.z>spill_start){
 			float projection=field.b*night*(1.-smoothstep(1.1,3.8,p.y));
-			bounce+=vec3(1.,.58,.24)*projection*(1.24+.65*max(0.,-normal.z));
+			bounce+=(tenant==3?vec3(.68,.31,1.):tenant==2?vec3(.56,.89,.87):vec3(1.,.58,.24))*projection*(1.24+.65*max(0.,-normal.z));
 		}
 	}
 	EMISSION=col*ao*bounce;

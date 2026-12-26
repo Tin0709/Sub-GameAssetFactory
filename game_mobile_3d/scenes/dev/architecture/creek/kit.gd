@@ -211,7 +211,7 @@ func box(x,y,z,w,h,d,c,kind:=0,edge:=.0,glow:=.0,vertical:=false)->void:
 		var soft:=kind%32 in [CLOTH,CHINA] and edge>=.025
 		if (not soft and edge<.028) or size[size.min_axis_index()]<.074:edge=0.
 	if layer=="ceiling" and kind==METAL and not tagged.is_empty():edge=0.
-	var lettering:=kind>=4096
+	var lettering:=kind>=4096 and kind<8192
 	var beveled:=edge>.0001
 	var key:=Vector3i(floori(pos.x/12.),4 if kind==INFILL else 3 if kind==BASIN else 2 if lettering or kind in [SCENERY,SKY_MAP,TERMINAL,FACEPLATE] else int(beveled),floori(pos.z/12.))
 	if layer=="wheels":key.y=5
@@ -337,7 +337,7 @@ const TYPE:={
 "0":[14,17,19,21,25,17,14],"1":[4,12,4,4,4,4,14],"2":[14,17,1,2,4,8,31],
 "3":[30,1,1,14,1,1,30],"4":[2,6,10,18,31,2,2],"5":[31,16,16,30,1,1,30],
 "6":[14,16,16,30,17,17,14],"7":[31,1,2,4,8,8,8],"8":[14,17,17,14,17,17,14],
-"9":[14,17,17,15,1,1,14],"-":[0,0,0,31,0,0,0],".":[0,0,0,0,0,6,6]}
+"&":[12,18,20,8,21,18,13],"9":[14,17,17,15,1,1,14],"-":[0,0,0,31,0,0,0],".":[0,0,0,0,0,6,6]}
 func word(text:String,x,y,z,pixel:float,c=CREAM,glow:=.18)->void:
 	var old:=stamp
 	stamp=false
