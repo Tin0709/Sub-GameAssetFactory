@@ -4,6 +4,7 @@ const SunMap=preload("res://scenes/dev/architecture/creek/daylight.gd")
 const Fade=preload("res://scenes/dev/architecture/creek/cover.gd")
 const H:=3.2
 const NAMES:=["Miller","Laurel","Hawkins"]
+var plants:=preload("res://scenes/dev/architecture/creek/foliage.gd").new()
 var style:=0
 var width:=5.7
 var depth:=4.9
@@ -51,7 +52,12 @@ func build(index:int)->void:
 		furnish()
 		mementos()
 	decay()
+	yards()
 	finish()
+	var wild:Node3D=layers.greenery
+	plants.planting=planting
+	plants.setup(self)
+	wild.reparent(layers.greenery)
 	condition(false)
 	field=SunMap.bake(illumination.bind(0))
 	use_light(mat,field)
@@ -115,6 +121,8 @@ func observe(loc:Vector3,follow:bool,force:bool,inspect_lower:bool,dist:float,cl
 	cut=force or (follow and inside)
 	low=upper!=null and ((follow and inside and floor_index==0) or (force and inspect_lower))
 	if transitioning():set_process(true)
+	plants.mat.set_shader_parameter("following",follow)
+	plants.mat.set_shader_parameter("eye_distance",dist)
 	param("cutaway",follow)
 	param("eye_distance",dist)
 	if glass_mat:
@@ -330,9 +338,9 @@ func garden()->void:
 			var x:float=entrance+s*(1.824+j*.736)
 			if absf(x)>width-.28:continue
 			var z:=depth+(2.83 if style==1 else .812)
-			for k in 5:
+			for k in 3:
 				box(x+cos(k*2.)*.236,.27+.05*sin(k*4),z+sin(k*2.)*.233,.497,.426+.246*cos(j+k),.452,["546535","6f8537","455e36","81923f","607639"][k],CLOTH,.043)
-				if k%2==0:box(x+cos(k*2.)*.342,.573,z+sin(k*2.)*.318,.132,.109,.142,["ecaa47","cd634d","faf4c9"][style],CLOTH,.029)
+
 	# Gutter, bent shoe, wall lamp and address plate.
 	for k in [-1,1]:
 		var x:float=k*(width-.165)
@@ -359,12 +367,12 @@ func decay()->void:
 		box(x,k*.139,depth+.289,.26,.252,.166,[MOSS,"476436","718742"][k%3],CLOTH,.029)
 	layer="story"
 	at(entrance-1.667,0,depth+1.21)
-	box(0,.215,0,.811,.59,.529,"966239",WOOD,.019)
-	for j in 3:box(0,.126+j*.144,.273,.829,.114,.036,HONEY,WOOD,.006)
+	box(0,.302,0,.811,.59,.529,"966239",WOOD,.019)
+	for j in 3:box(0,.149+j*.174,.273,.829,.114,.036,HONEY,WOOD,.006)
 	for j in 3:
-		box(-.26+j*.247,.631,0,.177,.268,.176,[WINE,MOSS,DENIM][j],METAL,.027)
-		box(-.26+j*.247,.777,0,.179,.028,.179,SILVER,METAL,.009)
-	box(.173,.524,.175,.397,.023,.179,PAPERWHITE,CLOTH,.005)
+		box(-.26+j*.247,.738,0,.177,.268,.176,[WINE,MOSS,DENIM][j],METAL,.027)
+		box(-.26+j*.247,.878,0,.179,.028,.179,SILVER,METAL,.009)
+	box(.173,.618,.175,.397,.023,.179,PAPERWHITE,CLOTH,.005)
 
 func furnish()->void:
 	layer="decor"
@@ -705,3 +713,73 @@ func stargazing()->void:
 	box(0,0,.071,2.105,1.324,.052,"203748",CLOTH)
 	for i in 26:box(.967*cos(i*4.31),.531*sin(i*1.731),.108,.047,.042,.033,LINEN,METAL,.006,.67)
 	for i in 4:box(-.669+i*.447,.186*sin(i*2.51),.137,.203-i*.036,.215-i*.037,.099,[BIRCH,SKY,WINE,LINEN][i],CLOTH,.028)
+
+func planting(f,stage:int)->void:
+	for i in 22:
+		var s:float=-1. if i%2 else 1.
+		var x:float=entrance+s*(1.475+.336*(i/2))
+		if absf(x)>width-.28:continue
+		var z:=depth+(2.83 if style==1 else .812)
+		if stage==0:
+			f.shrub(Vector3(x,.012,z+.323*sin(1.37*i)),.544+.252*sin(4.49*i),i%3==0)
+		else:f.shrub(Vector3(x*.78,0,z+.734*cos(i*1.8)),.414,i%4==0)
+	for i in 12:
+		f.shrub(Vector3(-5.67+.491*i,0,-8.619+stage*.644),.56+.1*sin(i),i%2==1)
+
+func yards()->void:
+	layer="yard"
+	at(0,0,0)
+	# Narrow porch approach, varied foundation planting, masonry bed edging.
+	for s in [-1,1]:
+		var z:=depth+(2.83 if style==1 else .812)
+		for j in 6:
+			var x:float=entrance+s*(1.642+j*.569)
+			if absf(x)>width-.182:continue
+			box(x,.038,z+.511,.548,.237,.169,"9c8064",STONE,.023)
+	# Small domestic plots beside the creek.
+	for j in 2:
+		at(2.181+2.128*j,0,-7.726)
+		box(0,.031,0,1.665,.159,1.743,"714834",STONE,.009)
+		for s in [-1,1]:
+			box(s*.817,.114,0,.108,.211,1.854,CEDAR,WOOD,.012)
+			box(0,.114,s*.871,1.533,.211,.094,CEDAR,WOOD,.012)
+		for i in 9:
+			var x:=.485*(i%3-1)
+			var z:=.487*(i/3-1)
+			box(x,.246,z,.314,.231,.305,"47672d",CLOTH,.061)
+			box(x-.046,.348,z,.251,.15,.248,"769139",CLOTH,.041)
+			if (i+j)%3==0:box(x+.105,.357,z+.132,.146,.134,.138,WINE,CLOTH,.034)
+	if style==1:
+		at(2.72,0,-5.928)
+		for s in [-1,1]:
+			base(2.146*s,.974,0,.119,2.154,.113,CEDAR,WOOD)
+		box(0,1.934,0,4.278,.029,.033,PAPERWHITE)
+		for i in 5:
+			var x:float=(i-2)*.753
+			var ht:float=.762+.177*(i%3)
+			box(x,1.919-ht*.5,0,.653,ht,.068,[WINE,LINEN,DENIM,BIRCH,MOSS][i],CLOTH,.021)
+			box(x,2.014-ht,.042,.636,.081,.022,CREAM,CLOTH)
+			for k in [-1,1]:box(x+k*.235,1.916,0,.057,.171,.104,HONEY,WOOD,.009)
+	if style==0:
+		at(-3.623,0,-6.651)
+		table(2.552,.892,.779)
+		for k in [-1,1]:
+			box(0,.448,k*.849,2.513,.117,.332,CEDAR,WOOD,.015)
+			for j in [-1,1]:box(.921*j,.224,k*.849,.107,.447,.233,HONEY,WOOD,.01)
+		mug(-.62,.78,.16,CREAM)
+		planter(.218,.784,0)
+	if style==2:
+		at(-3.961,0,-7.11)
+		for k in [-1,1]:
+			base(k*1.326,1.224,0,.14,2.471,.15,"597a74",METAL)
+			box(k*.613,1.716,0,.033,1.583,.041,CORD)
+		box(0,2.529,0,2.951,.169,.168,"415c57",METAL,.012)
+		box(0,.923,0,1.389,.11,.418,WINE,WOOD,.021)
+	layer="story"
+	at(entrance+1.89,0,depth+.399)
+	for i in 2:
+		var old:=frame
+		frame=old.translated_local(Vector3(.863,1.24+i*.555,0.)).rotated_local(Vector3.BACK,(-.125 if i==0 else .196))
+		box(0,0,0,2.506,.179,.084,CEDAR,WOOD,.011)
+		for k in [-1,1]:box(k*1.116,0,.046,.048,.053,.027,IRON,METAL)
+		frame=old

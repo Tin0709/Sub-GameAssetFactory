@@ -364,6 +364,7 @@ func _process(dt:float)->void:
 func option(key:String,index:=-1)->void:
 	if not plan.market:return
 	for h in plan.homes:
+		if key=="leaves" and h.plants.variant!=index:h.plants.grow((plan.market.plants.variant+1)%3 if index<0 else index)
 		if key=="edges":h.param("finish_mode",(plan.market.finish_mode+1)%4 if index<0 else index)
 		if key=="reveal":h.param("reveal_mode",(plan.market.cover.mode+1)%3 if index<0 else index)
 	for m in [plan.market,plan.station]:
