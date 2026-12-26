@@ -157,7 +157,7 @@ func stats(r):
 	var collider=[]
 	for i in range(r.first,r.last):collider.append(b.solid.get_child(i).shape.get_class())
 	return {"id":r.id,"instance":r.uid,"variant":r.variant,"title":r.title,"category":r.category,"building":r.building,
-		"floor":r.floor,"room":r.room,"source":r.source,"dimensions_m":nav.vec(r.bounds.size),"center_world":nav.vec(b.to_global(r.center)),
+		"floor":r.floor,"room":r.room,"source":r.source,"dimensions_m":nav.vec(r.get("measured",r.bounds).size),"center_world":nav.vec(b.to_global(r.frame*r.get("measured",r.bounds).get_center())),
 		"triangles":counts[0],"vertices":counts[1],"materials":materials.size(),"bindings":textures,"collision":collider,
 		"lod":"Chi tiết · khối xa" if r.place.begins_with("house") else "Chi tiết","uses":uses[r.id].size(),"sites":locs,
 		"components":r.parts,"submitted":"assembly / full detail, before visibility filters"}

@@ -83,6 +83,7 @@ func display(r,version):
 	var result=r.duplicate()
 	result.bins=sample.tagged.bins
 	result.parts=[]
+	var measured
 	result.preview=version
 	for group in sample.batches:
 		for k in sample.batches[group]:
@@ -90,6 +91,8 @@ func display(r,version):
 			var node=draw(drop.keys()[0],r.b.shape(k.y),raw.size()/3)
 			var mm=node.multimesh
 			for i in mm.instance_count:
+				var bounds=r.frame.affine_inverse()*raw[i*3]*AABB(-Vector3.ONE*.5,Vector3.ONE)
+				measured=bounds if measured==null else measured.merge(bounds)
 				mm.set_instance_transform(i,raw[i*3])
 				mm.set_instance_color(i,raw[i*3+1])
 				var spec=raw[i*3+2]
@@ -101,5 +104,6 @@ func display(r,version):
 	for span in result.bins.values():
 		span[4]="compare/"+span[4]
 		if span[5]!="" and not span[5] in result.parts:result.parts.append(span[5])
+	result.measured=measured
 	sample.free()
 	return result

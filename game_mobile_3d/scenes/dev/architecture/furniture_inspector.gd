@@ -312,11 +312,12 @@ func switch_mode(value):
 		set_tab(1)
 		return
 	if value:
-		previous_context={"uid":r.uid,"tab":tab,"section":section,"scroll":scroll.scroll_vertical}
+		previous_context={"uid":r.uid,"eye":view.eye_view,"tab":tab,"section":section,"scroll":scroll.scroll_vertical}
 	view.solo=value
 	view.auto=false
 	view.component=""
 	if not value and previous_context.get("uid")==r.uid:
+		view.eye_view=previous_context.eye
 		view.redraw_view()
 		tab=previous_context.tab
 		section=previous_context.section
@@ -575,6 +576,7 @@ func handle(e):
 	if e is InputEventMouseMotion:
 		if drag:
 			view.move(e.relative,drag==3 or e.shift_pressed)
+			align_camera()
 			return true
 		if not view.solo:
 			var uid="" if within else catalog.hit(s.view,e.position,r.place,r.floor)
