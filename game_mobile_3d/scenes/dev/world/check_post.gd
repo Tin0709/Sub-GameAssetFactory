@@ -49,6 +49,8 @@ func tour(w,key):
 		route=[Vector2(0,10.5),Vector2(0,4.32),Vector2(0,1.31),Vector2(-1.68,1.22),Vector2(-1.55,-1.37),Vector2(1.75,-1.43),Vector2(1.18,.28),Vector2(1.62,1.23),Vector2(0,.68),Vector2(0,-1.63),Vector2(0,-4.76),Vector2(0,-9.68),Vector2(0,-15.5),Vector2(-1.62,-15.56),Vector2(0,-15.5)]
 	if key=="Pine-R":
 		route=[Vector2(0,11.),Vector2(0,4.9),Vector2(0,2.9),Vector2(-2.11,2.12),Vector2(-1.6,.27),Vector2(.15,-1.83),Vector2(1.91,-1.81),Vector2(1.71,1.98),Vector2(0,2.73)]
+	if key=="Main-B":
+		route=[Vector2(0,7.67),Vector2(0,3.4),Vector2(1.5,3.41),Vector2(1.59,1.35),Vector2(.155,1.28),Vector2(0,.74),Vector2(-2.347,.74),Vector2(0,.74),Vector2(0,-1.41),Vector2(2.26,-1.41),Vector2(2.26,-2.85),Vector2(2.26,-1.41),Vector2(0,-1.41),Vector2(0,-3.34),Vector2(-1.34,-3.5),Vector2(0,-3.34),Vector2(0,-7.29)]
 	if key=="Main-W":
 		route=[Vector2(0,10.6),Vector2(0,4.1),Vector2(-4.52,4.1),Vector2(-4.52,-1.88),Vector2(.0,-1.88),Vector2(4.39,-1.88),Vector2(4.39,4.1),Vector2(0,4.1),Vector2(0,-4.71),Vector2(0,-8.61)]
 	if key=="Mill-D":

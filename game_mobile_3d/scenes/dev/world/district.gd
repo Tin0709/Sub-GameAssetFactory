@@ -60,6 +60,10 @@ func poles(points:Array)->void:
 	if not trial and points.has(Vector2(116,29.25)):
 		points=points.duplicate()
 		points[points.find(Vector2(116,29.25))]=Vector2(112.,29.25)
+	# Both adjoining runs must meet the same post beside Bell's awning.
+	if not trial and points.has(Vector2(-87,29.25)):
+		points=points.duplicate()
+		points[points.find(Vector2(-87,29.25))]=Vector2(-89.38,29.25)
 	if trial:super.poles(points)
 	else:utility.place(self,points)
 

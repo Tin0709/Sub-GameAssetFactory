@@ -343,6 +343,22 @@ func run(w,path):
 				w.set_hour(h)
 				await snap(w,path,key+"-%04d"%h)
 		return
+	if "barber" in w.args:
+		var views={"street":[-81.,1.58,20.,-84.8,2.01,33.],"survey":[-84.,42.,39.,-84.,0.,38.9],"forecourt":[-72.,4.24,22.,-85.,1.97,34.],"park":[-96.,2.02,44.,-86.,1.93,39.],"town":[-110.,24.,9.,-65.,1.324,28.]}
+		for row in w.street.plan.yards:
+			if row[0]!="Main-B":continue
+			var shop=row[2]
+			for v in shop.shots:
+				var eye=shop.to_global(Vector3(v[1],v[2],v[3]))
+				var aim=shop.to_global(Vector3(v[4],v[5],v[6]))
+				views["room"+str(shop.shots.find(v))]=[eye.x,eye.y,eye.z,aim.x,aim.y,aim.z]
+		if "outbreak" in w.args:w.cycle_state()
+		for key in views:
+			pose(w,views[key])
+			for h in ([480,930,1050,1260] if "hours" in w.args else [930]):
+				w.set_hour(h)
+				await snap(w,path,key+"-%04d"%h)
+		return
 	if "townhall" in w.args:
 		var views={"alder":[4,3.,-2,26,2.,-11],"cross":[14.,1.66,8.,23.,2.14,-11.],"square":[8.,13.,-29.,29.,2.,-10.],"sky":[26.,43.,-10.,26.,0.,-10.05],"east":[45.,8.,-23.,26.,1.,-10.],"front":[12.,1.62,-10.5,23.,2.14,-10.5]}
 		var hall=w.street.plan.yards.filter(func(row):return row[0]=="Maple-H").front()[2]
