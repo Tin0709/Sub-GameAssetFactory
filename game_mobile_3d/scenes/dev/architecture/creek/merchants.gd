@@ -380,3 +380,170 @@ func delivery():
 	at(-4.724,1.716,-5.231,90)
 	framed("local_poster","Thông báo địa phương",[48,70,67][tenant],1.428,1.076)
 
+
+func hardware():
+	at(1.289,0,-2.96)
+	tag_item("repair_bench","Bàn sửa của nhà Miller","utility","saw","mustard",SOURCE+"hardware")
+	base(0,.512,0,4.087,1.024,.837,BROWN,WOOD)
+	box(0,1.081,0,4.194,.114,.961,HONEY,WOOD,.028)
+	for i in 3:box((i-1)*1.318,.513,.448,1.279,.924,.091,RED,ink(63,METAL))
+	box(0,1.953,-.343,4.035,1.422,.106,HONEY,ink(72,WOOD))
+	word("REPAIR",0,2.785,-.337,.046,BROWN,0)
+	end_item()
+	for j in 5:
+		var big=j in [1,3]
+		at(.026+j*.649,2.03,-3.193)
+		tag_item(["claw","axe","saw","spade","spanner"][j],["Búa nhổ đinh","Rìu trại","Cưa tay","Xẻng","Cờ lê"][j],"utility","hook","mill",SOURCE+"hardware")
+		box(0,.283,-.047,.138,.091,.123,IRON,METAL)
+		if j==2:
+			box(0,-.093,0,.223,.772,.066,SILVER,RIB)
+			box(0,.324,0,.382,.136,.143,RED,WOOD)
+		else:
+			box(0,-.084,0,.082,1.062 if big else .674,.078,SILVER if j==4 else WALNUT,METAL if j==4 else WOOD)
+			if j==0:box(0,.238,0,.379,.142,.149,IRON,METAL,.024)
+			if j==1:
+				box(.085,.374,0,.346,.226,.169,RED,METAL)
+				box(.253,.369,0,.108,.301,.154,SILVER,METAL,.025)
+			if j==3:
+				box(0,-.503,0,.291,.371,.095,IRON,METAL,.042)
+				box(0,.451,0,.264,.088,.122,HONEY,WOOD)
+			if j==4:
+				for sign_y in [-1,1]:
+					box(0,-.084+.314*sign_y,0,.213,.089,.085,SILVER,METAL)
+					for sign_x in [-1,1]:box(sign_x*.074,-.084+.404*sign_y,0,.063,.101,.086,SILVER,METAL)
+		end_item()
+	at(-1.328,2.01,-3.341)
+	framed("millers","Ảnh gia đình Miller",67,.82,.735)
+	at(2.991,0,5.969,180)
+	tag_item("timber","Giá gỗ sửa nhà","utility","front","oak",SOURCE+"hardware")
+	base(0,.214,0,2.862,.428,.789,CORD,WOOD)
+	for j in 7:
+		var h=1.028+(.215*((j*4)%3))
+		box((j-3)*.36,.428+h*.5,0,.317,h,.291,HONEY if j%2 else OAK,WOOD,0.,0.,true)
+	box(0,.852,.184,2.791,.11,.15,IRON,METAL)
+	end_item()
+	at(4.737,1.843,4.782,-90)
+	framed("derby_ad","Giải câu cá",48,1.059,.967)
+	at(-2.905,.994,4.141,90)
+	for j in 3:
+		tag_item("torch","Đèn pin dã ngoại","utility",str(j),"safety",SOURCE+"hardware")
+		box(.323+j*.218,.137,0,.135,.274,.135,trim,METAL,.032)
+		box(.323+j*.218,.319,0,.18,.09,.18,INK,PLASTIC,.034)
+		box(.323+j*.218,.371,0,.112,.014,.112,CREAM,GLAZE)
+		end_item()
+
+func pharmacy():
+	at(1.159,0,-1.873)
+	till(4.736)
+	at(-.572,.994,-1.868)
+	tag_item("desk_phone","Điện thoại hiệu thuốc","office","rx","linen",SOURCE+"pharmacy")
+	box(0,.082,0,.433,.164,.281,CREAM,ink(57,PLASTIC))
+	box(0,.223,-.069,.491,.118,.123,IRON,PLASTIC,.03)
+	end_item()
+	at(.943,0,-3.189)
+	tag_item("dispensary","Tủ cấp thuốc","shop","rx","mint",SOURCE+"pharmacy")
+	base(0,.433,0,4.976,.866,.376,TEAL_RX,WOOD)
+	box(0,1.69,-.135,4.974,1.648,.095,label,WOOD)
+	for j in 4:
+		box(0,.897+j*.498,0,4.996,.071,.457,MILK,WOOD)
+		if j==3:continue
+		for i in 4:
+			layer="reserve" if (i+j)%2==0 else "goods"
+			box((i-1.5)*1.235,1.114+j*.498,.047,1.176,.363,.247,MILK,plate(94+(i+j)%6))
+	layer="decor"
+	box(0,2.694,0,4.989,.438,.286,label,WOOD)
+	word("PRESCRIPTIONS",0,2.694,.151,.047,CREAM,.437)
+	end_item()
+	at(4.163,0,-2.837)
+	tag_item("rx_fridge","Tủ lạnh y tế","shop","rx","white",SOURCE+"pharmacy")
+	base(0,.982,0,1.,1.964,.938,MILK,METAL,.034)
+	box(0,1.161,.506,.896,1.468,.085,"7aacab",GLAZE)
+	for j in 3:box(0,.711+.403*j,.558,.659,.296,.028,CREAM,plate(95))
+	box(0,.232,.491,.781,.213,.083,IRON,ink(71,METAL))
+	box(-.398,1.14,.592,.077,.586,.094,IRON,METAL)
+	end_item()
+	for i in 2:
+		at(-4.26,0,3.662+i*1.039,90)
+		furnishing_slot="wait"+str(i)
+		chair(0,0)
+	at(-4.745,1.965,4.061,90)
+	framed("benefit","Quỹ tình nguyện SFVFD",70,1.255,1.081)
+	word("SFVFD",0,.712,.041,.041,RED)
+	at(2.935,0,6.193,180)
+	tag_item("aid_kits","Bộ sơ cứu Creek Clinic","shop","front","red",SOURCE+"pharmacy")
+	base(0,.451,0,2.493,.902,.756,TEAL_RX,WOOD)
+	box(0,.96,0,2.594,.116,.803,MILK,STONE)
+	for j in 3:
+		var x=(j-1)*.774
+		box(x,1.31,0,.692,.584,.328,"f7f4dd",PLASTIC,.042)
+		box(x,1.31,.172,.323,.321,.038,label,plate(85))
+		box(x,1.646,0,.31,.088,.132,RED,METAL)
+	word("CREEK",-.384,.665,.386,.037,CREAM)
+	word("CLINIC",.906,.665,.386,.031,CREAM)
+	end_item()
+const TEAL_RX="538b7c"
+
+func video_shop():
+	at(1.239,0,-2.936)
+	crt()
+	at(2.663,0,-2.96)
+	tag_item("vcr","Đầu đọc VHS","living","tv","stereo",SOURCE+"video_shop")
+	base(0,.331,0,1.117,.662,.732,trim,WOOD)
+	box(0,.768,0,.932,.212,.574,INK,PLASTIC,.026)
+	box(-.119,.78,.292,.499,.061,.039,IRON,METAL)
+	box(.287,.78,.303,.125,.049,.035,"70d4b1",GLAZE,0,.621)
+	end_item()
+	for j in 4:
+		at(-.985+j*1.504,2.147,-3.333)
+		framed("film","Áp phích · "+FILMS[j],100+j,1.268,1.178)
+	at(2.89,0,6.187,180)
+	tag_item("premieres","Phim mới trong tuần","shop","front","gold",SOURCE+"video_shop")
+	base(0,.948,0,2.805,1.896,.433,label,WOOD)
+	for j in 2:
+		box(0,.452+j*.683,.314,2.863,.094,.297,trim,WOOD)
+		for i in 4:box((i-1.5)*.67,.792+j*.683,.281,.598,.583,.129,NAVY_CASE,plate(100+j*4+i))
+	box(0,1.965,0,2.87,.331,.448,trim,METAL)
+	word("NEW RELEASES",0,1.964,.237,.034,GOLDEN,.619)
+	end_item()
+	for i in 2:
+		at(4.747,1.871,4.509+i*1.267,-90)
+		framed("film","Áp phích · "+FILMS[i+4],104+i,1.119,1.438)
+	at(-4.747,1.941,4.152,90)
+	framed("film","Áp phích · "+FILMS[6],106,1.292,1.535)
+	at(-4.734,1.836,5.477,90)
+	framed("film","Áp phích · "+FILMS[7],107,1.139,1.346)
+	at(-2.912,0,4.152,90)
+	word("MEMBERS",0,.701,.515,.035,GOLDEN,.38)
+	at(.586,.888,-6.124)
+	box(0,.055,0,.263,.11,.174,CREAM,ink(57,CLOTH))
+	at(1.313,1.919,-6.787)
+	word("PINE HOLLOW",0,.17,.02,.042,BROWN)
+	word("MOTEL",0,-.17,.02,.045,BROWN)
+const NAVY_CASE="302536"
+const FILMS=["Nightfall '86","Highway Zero","Beyond Orion","The Last Ranger","Camp Blackwater","Summer at Willow Lake","Midnight Signal","Steel Patrol"]
+
+func events():
+	layer="wear"
+	for i in 8:
+		at(-4.36+i*.973,.007,7.496+sin(i*.915)*.707,i*57.)
+		box(0,0,0,.216,.009,.172,"a97852",CLOTH)
+	layer="story"
+	if tenant==0:
+		for i in 2:
+			frame=Transform3D(Basis(Vector3.BACK,.143-.282*i),Vector3(2.992,1.28+i*.654,7.153))
+			box(0,0,0,3.226,.178,.093,HONEY,WOOD)
+		at(-3.886,0,-2.251,24)
+		box(0,.338,0,.755,.676,.923,RED,ink(63,METAL))
+	elif tenant==1:
+		at(.149,1.596,-3.052)
+		box(0,0,.195,1.28,.767,.069,CREAM,ink(74,CLOTH))
+		word("CLINIC",0,.504,.237,.037,RED)
+		for j in 4:
+			at(.38+j*.193,1.093,-1.56,j*36)
+			box(0,0,0,.31,.198,.131,MILK,plate(96))
+	else:
+		for i in 9:
+			at(-2.138+.53*cos(i*2.39),.029,3.51+.263*i,i*53)
+			box(0,0,0,.235,.058,.143,NAVY_CASE,plate(121))
+		at(1.239,1.052,-2.51)
+		box(0,0,0,.938,.535,.019,INK,GLAZE)
