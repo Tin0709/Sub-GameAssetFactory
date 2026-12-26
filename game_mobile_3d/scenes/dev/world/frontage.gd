@@ -16,7 +16,7 @@ const DORMERS={
 	"Park-3":[[-2.28,1.67,1.04]],"Oak-6":[[3.46,1.13,1.24]],
 	"Laurel-0":[[2.48,1.82,1.21]],"Ridge-7":[[-2.05,1.91,1.18]]
 }
-const TRUSS={"Elm-2":5,"Elm-6":3,"Oak-3":5,"Mill-1":3,"Laurel-2":4,"Ridge-0":6,"Park-2":3,"Ridge-5":4}
+const Joinery=preload("joinery.gd")
 
 static func projection(k)->Rect2:
 	var bay=BAY[k.address]
@@ -93,19 +93,7 @@ static func roof_details(k):
 		k.box(0,.606,.191,.913,.063,.034,k.trim,k.WOOD)
 		k.box(0,.146,.153,1.241,.113,.202,k.trim,k.WOOD,.011)
 		k.gable(x,z-.7,1.041,half+.099,height+1.286,rise*.73,k.spec[12],6,0.,90.)
-	if k.address in TRUSS:
-		var n=2 if TRUSS[k.address]>=4 else 1
-		k.at(0,0,k.depth+.546)
-		var courses=ceili((k.width+.49)/.47)
-		var radius=k.width*(.46+.039*TRUSS[k.address])
-		k.box(0,3.479,0,2.*radius+.33,.209,.193,k.accent,k.WOOD,.015)
-		for j in range(1-n,n):
-			var q=float(j)/n
-			var end=3.063+k.spec[5]*(1.-floor((absf(radius*q)+.1)/(k.width+.49)*courses)/courses)
-			var h=end-3.57
-			k.box(radius*q,3.57+h*.5,0,.177,h,.185,k.accent,k.WOOD,.012)
-		k.box(0,4.196,.113,1.267,.901,.164,k.trim,k.WOOD,.014)
-		for i in 5:k.box(0,3.917+.142*i,.199,1.05,.086,.047,k.accent,k.WOOD,.005)
+	if k.spec[4]=="front":Joinery.gable_end(k)
 
 const SCREEN={"Mill-3":-1,"Ridge-6":1,"Elm-5":-1,"Ridge-4":1,"Park-3":-1,"Oak-5":1}
 static func porch(k):

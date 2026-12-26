@@ -447,6 +447,7 @@ func build_entry():
 	box(0,2.532,0,2.*half+.356,.251,.27,accent,WOOD,.017)
 	for side in [-1,1]:
 		var post=half*side
+		if Frontage.Joinery.pier(self,post,side,half,length):continue
 		base(post,.331,0,.414,.662,.414,"9a6f50" if style==1 else paint,BRICK)
 		box(post,.674,0,.473,.115,.473,trim,STONE,.012)
 		base(post,1.56,0,.259,1.72,.259,trim,WOOD)
@@ -460,9 +461,14 @@ func build_entry():
 		var end:float=porch[1] if side==1 else -porch[0]
 		var post=entrance+1.36*side
 		if absf(end-post)<2.:continue
-		base(post,1.211,face-.185,.226,2.4,.226,trim,WOOD)
+		var timber=address in Frontage.Joinery.TIMBER
+		var post_color=Frontage.Joinery.LOG if timber else trim
+		base(post,1.211,face-.185,.226,2.4,.226,post_color,WOOD)
+		if timber:
+			box(post,.137,face-.185,.329,.244,.349,"807360",STONE,.012)
+			box(post,2.349,face-.185,.347,.151,.34,post_color,WOOD,.013)
 		var gap=absf(end-post)-.255
-		for h in [.24,.86]:box((end+post)*.5,h,face-.185,gap,.104,.129,trim,WOOD,.008)
+		for h in [.24,.86]:box((end+post)*.5,h,face-.185,gap,.104,.129,post_color,WOOD,.008)
 		var slots=ceili(gap/.265)
 		for j in slots:box((end+post)*.5+((j+.5)/slots-.5)*gap,.55,face-.185,.085,.54,.085,accent,WOOD)
 		hit((end+post)*.5,.48,face-.185,gap,.96,.129)

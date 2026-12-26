@@ -481,6 +481,15 @@ func run(w,path):
 						await snap(w,path,b.address+"-late")
 			return
 		if "fronts" in w.args:
+			if "originals" in w.args:
+				for i in [0,1,2,9]:
+					var home=w.street.plan.homes[i]
+					var eye=home.to_global(Vector3(6.,5.,19.))
+					var aim=home.to_global(Vector3(0.,2.2,0.))
+					pose(w,[eye.x,eye.y,eye.z,aim.x,aim.y,aim.z])
+					w.set_hour(930)
+					await snap(w,path,("Legacy-%d-street"%i))
+				return
 			for row in w.street.plan.yards:
 				var b=row[2]
 				if b.address not in b.LOTS or ("all" not in w.args and not b.address.begins_with(w.args[w.args.find("fronts")+1])):continue
