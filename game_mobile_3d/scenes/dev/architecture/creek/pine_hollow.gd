@@ -305,7 +305,7 @@ func telephone(code):
 	tag_item("dial","Điện thoại bàn","office",code,"ivory",BAY_SRC)
 	box(0,.067,0,.339,.134,.247,LINEN,ink(57,PLASTIC),.019)
 	box(0,.167,-.081,.39,.067,.085,CORD,PLASTIC,.02)
-	for s in [-1,1]:box(s*.151,.133,-.081,.088,.104,.117,CORD,PLASTIC)
+	for s in [-1,1]:box(s*.138,.133,-.081,.088,.104,.117,CORD,PLASTIC)
 	end_item()
 
 func suitcase(code):

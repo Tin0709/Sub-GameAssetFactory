@@ -201,7 +201,8 @@ func audit():
 	await press(KEY_I,true)
 	u.nav.go("house2")
 	s.next_stop(6)
-	await wait_frames(20)
+	# Let the upstairs camera settle before comparing exact transforms at 120 Hz.
+	await wait_frames(110)
 	var old=s.view.global_transform
 	var player=s.player.position
 	var settings=s.review.settings(s)
@@ -284,6 +285,7 @@ func audit():
 			ui.switch_mode(true)
 			await wait_frames(2)
 		ui.leave()
+		print("RETURN ",cycle," delta ",s.view.global_transform.origin-old.origin," offset ",s.view.h_offset)
 		check(s.view.global_transform.is_equal_approx(old) and is_zero_approx(s.view.h_offset),"camera")
 		check(s.player.position.is_equal_approx(player) and s.review.settings(s)==settings,"world")
 		await wait_frames(5)
@@ -291,7 +293,7 @@ func audit():
 	print("PERF open_ms ",percent(timings)," before ",start)
 	lab.set_process(false)
 	OS.low_processor_usage_mode=false
-	for id in ["alder","finch","house0","house1","house2","district","town","pair","layout0","layout2","cottage","item0"]:
+	for id in ["alder","finch","house0","house1","house2","house3","district","town","pair","layout0","layout2","cottage","item0"]:
 		u.nav.go(id)
 		await wait_frames(6)
 		var state=u.nav.snapshot()
