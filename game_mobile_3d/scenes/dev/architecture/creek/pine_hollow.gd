@@ -303,7 +303,7 @@ func reception():
 	furnishing_slot="lobby"
 	sofa(MOSS,2)
 	at(14.795,.006,3.57)
-	planter(0,0)
+	planter(0,0,0)
 	at(9.09,.006,-3.394)
 	furnishing_slot="manager"
 	table(2.45,1.098,.788)
