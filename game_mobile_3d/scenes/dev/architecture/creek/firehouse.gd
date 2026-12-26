@@ -1,7 +1,7 @@
 extends "res://scenes/dev/architecture/creek/residential.gd"
 ## Sycamore Fork Station 1. Mill Road, south-facing single storey.
 const Vehicle=preload("pumper.gd")
-const CLAY="ad5040"
+const FIREBRICK="ad5040"
 const RESCUE="bc3023"
 const SAND="f3ddad"
 const STEEL="38464b"
@@ -86,7 +86,7 @@ func condition(value:bool)->void:
 func masonry(a,b,h,lo:=0.):
 	var x:float=(a+b)*.5
 	var y:float=(lo+h)*.5
-	base(x,y,0,b-a,h-lo,.324,CLAY,BRICK,0.)
+	base(x,y,0,b-a,h-lo,.324,FIREBRICK,BRICK,0.)
 	box(x,y,-.175,b-a,h-lo,.026,"e6d5b4",BLOCK)
 	if lo==0.:
 		box(x,.229,.171,b-a,.458,.072,"c4b9a2",BLOCK)
@@ -133,7 +133,7 @@ func shell():
 	for side in [-1,1]:
 		for x in [-10.65,1.8,10.65]:
 			var h:=3. if x>2 else 5.5
-			base(x,h/2,side*7.,.376,h,.376,CLAY,BRICK)
+			base(x,h/2,side*7.,.376,h,.376,FIREBRICK,BRICK)
 			box(x,.283,side*7.,.438,.566,.438,"cabea4",STONE,.015)
 	at(-10.65,0,0,-90)
 	masonry(-6.812,6.812,5.5)
@@ -160,7 +160,7 @@ func shell():
 	for x in BAYS:bay(x)
 	at(1.8,0,0,90)
 	divider(-6.812,6.812,-.53)
-	box(0,4.25,0,13.624,2.5,.324,CLAY,BRICK)
+	box(0,4.25,0,13.624,2.5,.324,FIREBRICK,BRICK)
 	at(5.,0,0,90)
 	divider(-6.812,-2.,-3.66)
 	divider(-2.,6.812,.413)
@@ -182,10 +182,10 @@ func shell():
 		var x:=6.42 if wing else -4.425
 		var w:=9.01 if wing else 13.02
 		for s in [-1,1]:
-			box(x,h+.124,s*7.123,w,.249,.195,CLAY,BRICK)
+			box(x,h+.124,s*7.123,w,.249,.195,FIREBRICK,BRICK)
 			box(x,h+.275,s*7.123,w+.061,.067,.296,SAND,STONE,.012)
 			if not wing or s==1:
-				box(x+s*(w*.5-.096),h+.124,0,.192,.249,14.05,CLAY,BRICK)
+				box(x+s*(w*.5-.096),h+.124,0,.192,.249,14.05,FIREBRICK,BRICK)
 				box(x+s*(w*.5-.096),h+.275,0,.252,.067,13.95,SAND,STONE)
 		for j in 2:
 			var px:=x-.64+j*2.47
@@ -474,4 +474,3 @@ func aftermath():
 	for i in 17:
 		at(-10.+fmod(i*4.72,11.5),.004,7.49+fmod(i*3.48,12.),i*66.)
 		box(0,0,0,.166,.009,.278,"a68052",CLOTH)
-

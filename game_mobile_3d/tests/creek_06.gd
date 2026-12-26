@@ -61,6 +61,49 @@ func measure6(pack):
 		lab.lighting.sun.shadow_enabled=shadows
 	if pack=="":await station6()
 
+func tour6():
+	check(u.nav.current()=="house4" and u.nav.stage()=="CP06","opening")
+	var b=s.home()
+	s.command("fresh")
+	for h in [780,1260]:
+		var k="day" if h==780 else "night"
+		lab.lighting.set_minutes(h)
+		s.lighting()
+		s.set_lens(1)
+		await shot47(k,36)
+		for i in b.shots.size():
+			u.action("shot"+str(i))
+			check(s.review.shot==i,"camera "+str(i))
+			await shot47(k+str(i),10)
+		s.next_stop(1)
+		await shot47(k+"play",64)
+		check(b.cover.hidden,"cover")
+		s.pov()
+		await shot47(k+"eyes",56)
+		check(not b.cover.hidden,"closed")
+		s.pov()
+		s.next_stop(3)
+		await shot47(k+"desk",48)
+		s.set_lens(1)
+		s.focus_level(0)
+		await shot47(k+"plan",64)
+		if not s.covered:s.command("roof")
+	for state in ["fresh","aged"]:
+		s.command(state)
+		for h in [922,1260]:
+			lab.lighting.set_minutes(h)
+			s.lighting()
+			for i in [0,1,12]:
+				u.action("shot"+str(i))
+				await shot47(state+str(h)+"_"+str(i),17)
+	s.command("fresh")
+
+func studio6():
+	panel.switch_mode(true)
+	for id in ["engine1/bay-a","turnout/0","radio/desk","district_map/framed","hose/store","tools/shop"]:
+		var uid="house4/creek."+id
+		panel.pick(uid)
+		check(panel.r.uid==uid,"pick "+uid)
+		await shot47(id.get_slice("/",0),10)
+
 func station6():pass
-func tour6():pass
-func studio6():pass
