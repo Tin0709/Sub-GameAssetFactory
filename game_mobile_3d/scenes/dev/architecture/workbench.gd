@@ -238,3 +238,235 @@ func toast(t):
 	expire=Time.get_ticks_msec()+2500
 	place()
 
+
+func sync():
+	var s=lab.street
+	var h=lab.home
+	var id=nav.current()
+	var floor_id=nav.floor_number()
+	var minutes=lab.lighting.minutes
+	hour.text=lab.panel.timestamp(minutes)
+	slider.set_value_no_signal(minutes)
+	roof.visible=s!=null or (h!=null and not h.walking)
+	if roof.visible:
+		roof.text=("Mái tự mở" if s.covered and s.lens==3 else "Mái hiện" if s.covered else "Mái ẩn") if s else ("Mái ẩn" if h.plan else "Mái hiện")
+	level.visible=s!=null and s.home()!=null and s.home().high_field!=null and not s.review.pair
+	level.text="Tầng "+str(floor_id) if floor_id else "Chọn tầng"
+	tabs.stage.text=nav.stage()
+	tabs.dest.text=nav.entries()[id][1]
+	tabs.cam.text=Route.CAMS[nav.lens()]
+	if s and s.review.shot>=0:tabs.cam.text="Cận cảnh"
+	if id!=last_id:
+		last_id=id
+		DisplayServer.window_set_title("Architecture Lab   /   "+tabs.dest.text)
+	for key in tabs:
+		tabs[key].get_theme_stylebox("normal").bg_color=Color("32594b") if key==menu else Color("1a3331")
+	signature=key_state()
+	place()
+	call_deferred("place")
+
+func key_state():
+	var s=lab.street
+	var h=lab.home
+	return [nav.current(),nav.lens(),nav.floor_number(),s.covered if s else false,s.review.shot if s else -1,
+		h.plan if h else false,lab.sample.is_empty(),lab.active_fps,lab.mode,lab.furniture.solo]
+
+func _process(_dt):
+	var now=Time.get_ticks_msec()
+	if message.visible and now>=expire:message.hide()
+	if lab.lighting.minutes!=int(slider.value):
+		hour.text=lab.panel.timestamp(lab.lighting.minutes)
+		slider.set_value_no_signal(lab.lighting.minutes)
+	if signature!=key_state():
+		sync()
+		if menu=="tools":rebuild()
+	if is_instance_valid(perf) and now>stats_tick:
+		stats_tick=now+400
+		var vp=get_viewport()
+		perf.text="%d FPS   ·   %d lượt vẽ\n%d tam giác   ·   %.1f MiB video"%[Engine.get_frames_per_second(),vp.get_render_info(Viewport.RENDER_INFO_TYPE_VISIBLE,Viewport.RENDER_INFO_DRAW_CALLS_IN_FRAME),vp.get_render_info(Viewport.RENDER_INFO_TYPE_VISIBLE,Viewport.RENDER_INFO_PRIMITIVES_IN_FRAME),RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_VIDEO_MEM_USED)/1048576.]
+	if debug_shapes:queue_redraw()
+	if sticky and now>=save_due and not snap_in_progress:
+		save_due=now+3500
+		remember()
+
+func remember():
+	if not sticky or not lab.is_inside_tree():return
+	var row=nav.snapshot()
+	var token=JSON.stringify(row)
+	if token!=stored and nav.save_view(session_path,row):stored=token
+
+func _notification(what):
+	if what==NOTIFICATION_WM_CLOSE_REQUEST and sticky:remember()
+
+func focus_mode_set(value):
+	close()
+	mode=value
+	header.visible=mode==0
+	tray.visible=mode==0
+	restore_button.visible=mode==1
+	lab.panel.visible=mode==0
+	message.hide()
+	queue_redraw()
+
+func close():
+	if is_instance_valid(sheet):
+		shell.remove_child(sheet)
+		sheet.queue_free()
+	sheet=null
+	search=null
+	perf=null
+	menu=""
+	section=""
+	panel_scroll=0
+	resume()
+	if is_instance_valid(lab.panel):lab.panel.visible=mode==0
+	sync()
+
+func resume():
+	if is_instance_valid(frozen):frozen.set_physics_process(true)
+	frozen=null
+	pause_motion=false
+
+func freeze():
+	pause_motion=true
+	var scene=lab.street if lab.street else lab.home
+	if scene and scene.player and scene.player.is_physics_processing():
+		frozen=scene.player
+		frozen.set_physics_process(false)
+
+func route_input(event)->bool:
+	if snap_in_progress:return true
+	if event is InputEventKey and event.pressed and not event.echo:
+		if event.keycode==KEY_ESCAPE and menu!="":
+			close()
+			return true
+		if event.keycode==KEY_F8:
+			record(true)
+			return true
+		var typing=get_viewport().gui_get_focus_owner() is LineEdit
+		if not typing and event.keycode==KEY_H:
+			focus_mode_set(2 if mode==0 else 0)
+			return true
+		if not typing and event.ctrl_pressed and event.keycode==KEY_F:
+			focus_mode_set(0)
+			toggle("dest")
+			return true
+	if menu!="" and event is InputEventMouseButton and event.pressed and event.button_index in [1,2,3]:
+		if not sheet.get_global_rect().has_point(event.position):
+			var on_bar=header.get_global_rect().has_point(event.position) or tray.get_global_rect().has_point(event.position)
+			if not on_bar:
+				close()
+				return true
+	return false
+
+func toggle(key):
+	var old=menu
+	close()
+	if old==key:return
+	menu=key
+	lab.panel.hide()
+	freeze()
+	sheet=panel(shell)
+	sheet_body=stack(sheet,true,7)
+	if key=="tools":
+		var row=stack(sheet_body)
+		label(row,"  Công cụ",TEXT,18)
+		button(row,"",focus_mode_set.bind(1),false,"small","Thu nhỏ giao diện")
+		button(row,"",close,false,"close","Đóng  ·  Esc")
+		row=stack(sheet_body)
+		button(row,"Lưu góc",record.bind(false),false,"pin","Lưu góc camera kèm trạng thái",true)
+		button(row,"Báo lỗi   F8",record.bind(true),false,"flag","Ảnh sạch kèm trạng thái và ghi chú",true)
+	elif key=="dest":
+		search=editor(sheet_body,"Tìm công trình…","")
+		search.text_changed.connect(filter_list)
+		search.text_submitted.connect(open_first)
+	elif key=="stage":label(sheet_body,"  MỐC NỘI DUNG",GOLD,13)
+	elif key=="cam":label(sheet_body,"  GÓC NHÌN",GOLD,13)
+	scroller=ScrollContainer.new()
+	scroller.horizontal_scroll_mode=ScrollContainer.SCROLL_MODE_DISABLED
+	scroller.size_flags_vertical=SIZE_EXPAND_FILL
+	scroller.mouse_force_pass_scroll_events=false
+	sheet_body.add_child(scroller)
+	rows=stack(scroller,true,4)
+	if key=="stage":
+		for id in nav.presets():
+			var go_layout=id=="layout"
+			var selected=nav.stage()=={"layout":"Bố cục","town":"Mới nhất","district":"CP04","alder":"CP02","finch":"CP03","item0":"Công trình"}.get(id,"Nội thất")
+			button(rows,nav.presets()[id],layouts if go_layout else navigate.bind(id),selected,"","Mở nội dung trong bản hiện tại",true)
+		label(sheet_body,"Mở khu vực trong bản hiện tại. Không đổi phiên bản dự án.",MUTED,13,true)
+	elif key=="cam":
+		for id in nav.cameras():button(rows,Route.CAMS[id],viewpoint.bind(id),id==nav.lens(),"","",true)
+		button(rows,"Đặt lại góc nhìn",reset_view,false,"","",true)
+	elif key=="dest":
+		filter_list("")
+		search.grab_focus()
+	else:rebuild()
+	sync()
+
+func editor(parent,placeholder:String,value:String):
+	var edit=LineEdit.new()
+	edit.text=value
+	edit.placeholder_text=placeholder
+	edit.clear_button_enabled=true
+	edit.custom_minimum_size.y=39
+	edit.add_theme_font_size_override("font_size",15)
+	edit.add_theme_stylebox_override("normal",surface(Color("0b1d1d"),7,8))
+	edit.add_theme_stylebox_override("focus",surface(Color("25423f"),7,8))
+	edit.add_theme_color_override("font_color",TEXT)
+	parent.add_child(edit)
+	return edit
+
+func clear_rows():
+	for node in rows.get_children():
+		rows.remove_child(node)
+		node.queue_free()
+
+func layouts():
+	clear_rows()
+	for i in 3:
+		var id="layout"+str(i)
+		button(rows,nav.entries()[id][1],navigate.bind(id),id==nav.current(),"","",true)
+
+func folded(t:String):
+	var result=t.to_lower()
+	var forms=["aàáạảãâầấậẩẫăằắặẳẵ","eèéẹẻẽêềếệểễ","iìíịỉĩ","oòóọỏõôồốộổỗơờớợởỡ","uùúụủũưừứựửữ","yỳýỵỷỹ","dđ"]
+	for group in forms:
+		for ch in group:result=result.replace(ch,group[0])
+	return result
+
+var first_match=""
+func filter_list(query:String):
+	clear_rows()
+	first_match=""
+	var group=""
+	var q=folded(query.strip_edges())
+	var catalog=nav.entries()
+	for id in catalog:
+		var row=catalog[id]
+		if not folded(row[1]+" "+row[0]).contains(q):continue
+		if first_match=="":first_match=id
+		if group!=row[0]:
+			group=row[0]
+			label(rows,"  "+group.to_upper(),GOLD,12).custom_minimum_size.y=26
+		button(rows,row[1],navigate.bind(id),id==nav.current(),"","",true)
+	if first_match=="":label(rows,"  Không tìm thấy công trình.")
+	scroller.scroll_vertical=0
+
+func open_first(_q):
+	if first_match!="":navigate(first_match)
+
+func navigate(id):
+	close()
+	nav.go(id)
+	sync()
+
+func viewpoint(id):
+	close()
+	nav.orient(id)
+	sync()
+
+func open_section(key):
+	if menu!="tools":toggle("tools")
+	section=key
+	rebuild(true)
+
