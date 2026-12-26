@@ -122,7 +122,8 @@ def survey(w, site, options, streams):
     axes = normals(basis)
     h = np.linalg.norm(basis, axis=2)*.5
     centre = np.array([p[6:9] for p in parts])
-    assert np.isfinite(hi).all() and (h > 1.e-8).all(), site
+    assert np.isfinite(hi).all() , site
+    degenerate = np.flatnonzero(h.min(1)<1.e-8)
     flat = np.abs(axes).max(2).min(1) > .99999999
     profiles = np.array([p[1] for p in parts])
     threshold = options.gap
@@ -138,6 +139,9 @@ def survey(w, site, options, streams):
         streams[which].writerow([site, a, b, round(val, 7), note, parts[a][0], parts[a][2],
                                 parts[b][0] if b >= 0 else '', parts[b][2] if b >= 0 else '',
                                 *centre[a].round(5)])
+    for j in degenerate:
+        stats['singular'] += 1
+        row('pairs',j,-1,0.,'singular')
     ids = {}
     for j,p in enumerate(parts):
         sig = (p[1], *np.round(p[6:18],5))
