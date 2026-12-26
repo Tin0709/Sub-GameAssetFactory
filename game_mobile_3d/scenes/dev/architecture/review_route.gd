@@ -201,3 +201,123 @@ func vec(p:Vector3):
 
 func v3(p):
 	return Vector3(p[0],p[1],p[2])
+
+func snapshot()->Dictionary:
+	var cam:Camera3D=lab.get_viewport().get_camera_3d()
+	var row={"version":1,"destination":current(),"title":entries()[current()][1],"minutes":lab.lighting.minutes,
+		"camera":lens(),"position":vec(cam.global_position),"rotation":vec(cam.global_rotation),"size":cam.size,"fov":cam.fov,
+		"viewport":[lab.get_viewport().size.x,lab.get_viewport().size.y],"parked":parked}
+	var s=lab.street
+	var h=lab.home
+	if s:
+		row.merge({"target":vec(s.target),"orbit":s.orbit,"pitch":s.pitch,"zoom":s.zoom,"lens":s.lens,"eyes":s.eyes,
+			"jade":actor_state(s.player),"lower":s.inspect_lower,"roof":s.covered,"point":s.point,"shot":s.review.shot,
+			"visible":s.actor.visible if s.actor else false,"height":s.cam_y,"floor":floor_number(),"tab":s.review.tab})
+		if s.plan.market:row.settings=s.review.settings(s)
+	elif h:
+		row.merge({"walk":h.walking,"eyes":h.first_person,"stop":h.stop,"jade":actor_state(h.player),"plan":h.plan,
+			"profile":h.profile,"yaw":h.yaw,"pitch":h.pitch,"height":h.floor_y,"zoom":h.zoom,"lamps":h.lamps_on,"finish":h.show_finish})
+	else:
+		row.merge({"part":lab.part,"solo":lab.furniture.solo,"pair":not lab.furniture.pair_row.is_empty(),"mode":lab.mode,
+			"yard":lab.outdoors,"scale_jade":lab.jade_enabled,"yaw":lab.yaw,"pitch":lab.pitch,"zoom":lab.size,
+			"shift":vec(lab.shift),"paused":lab.mill.paused,"fan":lab.mill.fan.rotation.z,"focus":vec(lab.focus)})
+	return row
+
+func floor_number()->int:
+	var s=lab.street
+	if not s or not s.home() or not s.home().high_field or s.review.pair:return 0
+	if s.lens==3:return 2 if s.player.position.y>1.85 else 1
+	if s.lens==2:return 2 if s.target.y>3.2 else 1
+	return 0 if s.covered else (1 if s.inspect_lower else 2)
+
+func restore(row)->bool:
+	if not row is Dictionary or row.get("version")!=1 or not entries().has(row.get("destination")):return false
+	go(row.destination)
+	if row.destination!=current():return false
+	parked=row.get("parked",{})
+	var s=lab.street
+	var h=lab.home
+	lab.lighting.set_minutes(row.minutes)
+	if s:
+		var pair:bool=s.review.pair
+		s.set_lens(int(row.lens))
+		s.review.pair=pair
+		s.wide_area=row.destination=="town"
+		if s.covered!=row.roof:s.command("roof")
+		if s.plan.market:
+			var saved=s.review.saved
+			var showing=s.review.showing_a
+			s.review.saved=row.settings
+			s.review.exchange(s)
+			s.review.saved=saved
+			s.review.showing_a=showing
+		s.inspect_lower=row.lower
+		s.eyes=row.eyes
+		s.orbit=row.orbit
+		s.pitch=row.pitch
+		s.zoom=row.zoom
+		s.cam_y=row.height
+		s.point=int(row.point)
+		s.review.shot=int(row.shot)
+		s.review.tab=int(row.tab)
+		s.target=v3(row.target)
+		if s.player and row.jade.has("pos"):
+			s.player._reset_map_actor_at(v3(row.jade.pos),row.jade.yaw)
+			s.actor.visible=row.visible
+		s.frame_view()
+	elif h:
+		if h.profile!=int(row.profile):h.switch_profile(int(row.profile))
+		if h.lamps_on!=row.lamps:lab.command("lamps")
+		if h.show_finish!=row.finish:lab.command("finish")
+		if row.walk:h.spawn(int(row.stop))
+		else:h.overview(row.plan)
+		h.first_person=row.eyes
+		h.yaw=row.yaw
+		h.pitch=row.pitch
+		h.zoom=row.zoom
+		h.floor_y=row.height
+		if h.walking:
+			h.player._reset_map_actor_at(v3(row.jade.pos),row.jade.yaw)
+			h.follow(h.player.position,0.)
+		else:h.orbit()
+	else:
+		lab.jade_enabled=row.scale_jade
+		if lab.furniture.group>=0:lab.isolate(int(row.solo),row.pair)
+		lab.select(int(row.part))
+		lab.mode=int(row.mode)
+		lab.outdoors=row.yard
+		lab.yaw=row.yaw
+		lab.pitch=row.pitch
+		lab.size=row.zoom
+		lab.shift=v3(row.shift)
+		lab.focus=v3(row.focus)
+		lab.mill.paused=row.paused
+		lab.mill.fan.rotation.z=row.fan
+		if lab.jade.visible:lab.jade.beside(lab.furniture_bounds,lab.yaw)
+		if row.pair:lab.furniture.arrange(lab.furniture.solo,lab.mill.global_position,lab.yaw)
+		lab.refresh()
+	angle=row.camera
+	last_pose=pose()
+	return true
+
+func load_view(path:String):
+	if not FileAccess.file_exists(path):return false
+	return restore(JSON.parse_string(FileAccess.get_file_as_string(path)))
+
+func save_view(path:String,row:Dictionary)->bool:
+	if DirAccess.make_dir_recursive_absolute(path.get_base_dir())!=OK:return false
+	var file=FileAccess.open(path,FileAccess.WRITE)
+	if not file:return false
+	file.store_string(JSON.stringify(row,"\t",true,true))
+	file.flush()
+	return file.get_error()==OK
+
+func recent():
+	var files=[]
+	for folder in DirAccess.get_directories_at(directory):
+		var path=directory.path_join(folder).path_join("camera_state.json")
+		if FileAccess.file_exists(path):files.append(path)
+	files.sort()
+	files.reverse()
+	return files
+
