@@ -31,12 +31,15 @@ func run():
 	await scene_changed
 	var world=current_scene
 	var p=world.street.player
+	var args=OS.get_cmdline_user_args()
+	if "--after" in args:world.cycle_state()
 	var pass_count=0
 	var count=0
 	for row in world.street.plan.yards:
 		var b=row[2]
 		if not b.address in preload("homestead.gd").LOTS:continue
-		if "halls" in OS.get_cmdline_user_args() and not b is HallHouse:continue
+		if "--select" in args and b.address not in args:continue
+		if "halls" in args and not b is HallHouse:continue
 		var start=b.to_global(Vector3(b.entrance,0,b.depth+1))
 		world.teleport(start.x,start.z)
 		for i in 10:await physics_frame
@@ -46,6 +49,11 @@ func run():
 			var door=Vector2(b.entrance,5.92)
 			var tea=Vector2(-3.01,5.92)
 			if not await visit(p,b,[door,tea,Vector2(-2.62,8.),tea,door]):quit(1);return
+		if b.address=="Laurel-1":
+			var from_door=Vector2(b.entrance,b.depth+1.665)
+			var screen=Vector2(5.821,from_door.y)
+			var seat=Vector2(4.31,from_door.y)
+			if not await visit(p,b,[from_door,screen,seat,from_door]):quit(1);return
 		var hall=Vector2(-.28,.88)
 		var back=b.bedroom_door()
 		var front=b.flex_door()
@@ -75,7 +83,7 @@ func run():
 		elif await visit(p,b,plan):pass_count+=1
 		p.scripted_input=false
 	print("HOME ROUTES ",pass_count," / ",count)
-	quit(int(pass_count!=count))
+	quit(int(count==0 or pass_count!=count))
 
 func stairs(p,b):
 	var landing=Vector2(0,-3.68)

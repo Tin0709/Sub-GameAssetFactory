@@ -48,7 +48,7 @@ func check():
 				quit(1)
 				return
 			instances[uid]=true
-		if tested in [0,5,28,31,40] or key in Home.CIVIC or street.home() is HallHouse:
+		if key in ["Mill-0","Elm-8","Laurel-1"] or tested in [0,5,28,31,40] or key in Home.CIVIC or street.home() is HallHouse:
 			bench.inspect_furniture()
 			await frames(3)
 			var inspector=bench.inspector

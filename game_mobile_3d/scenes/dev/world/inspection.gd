@@ -742,6 +742,25 @@ func run(w,path):
 						w.set_hour(h)
 						await snap(w,path,"tea-"+str(h))
 			return
+		if "eaves" in w.args:
+			if "outbreak" in w.args:w.cycle_state()
+			for row in w.street.plan.yards:
+				var b=row[2]
+				if b.address not in w.args:continue
+				var marks={"cross":[6.,5.,19.,0.,2.3,0.],"door":[-6.,1.72,14.,0.,2.37,0.],
+					"rear":[-13.,6.,-17.,0.,2.34,0.],"lot":[17.,17.,13.,0.,1.65,0.],
+					"sitting":[2.1,1.46,b.depth+3.41,4.44,.713,b.depth+.776],
+					"beam":[.12,1.61,b.depth+3.64,.0,2.88,b.depth+.64],
+					"right":[11.,2.8,14.,3.,2.8,1.]}
+				for angle in marks:
+					var view=marks[angle]
+					var eye=b.to_global(Vector3(view[0],view[1],view[2]))
+					var aim=b.to_global(Vector3(view[3],view[4],view[5]))
+					pose(w,[eye.x,eye.y,eye.z,aim.x,aim.y,aim.z])
+					for m in ([480,930,1050,1260] if "hours" in w.args else [930]):
+						w.set_hour(m)
+						await snap(w,path,b.address+"-"+angle+"-%04d"%m)
+			return
 		if "fronts" in w.args:
 			if "originals" in w.args:
 				for i in [0,1,2,9]:

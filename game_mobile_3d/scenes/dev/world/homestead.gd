@@ -2,16 +2,17 @@ extends "res://scenes/dev/architecture/creek/residential.gd"
 ## Stable building recipes. Local +Z is always street side.
 ## Family, typology, half width/depth, ridge, rise, porch reach [west,east,depth],
 ## outbuilding, chimney side, front window pattern, second room, siding, shingle, entry X.
+const Roofs=preload("valley_roofs.gd")
 const Summer=preload("summer_rooms.gd")
 const Frontage=preload("frontage.gd")
 const LOTS = {
-	"Mill-0":["Baker","Ranch",6.65,4.45,"hip",1.76,[1.6,4.8,2.1],"bay",-1,2,"sew","b96850","524944",-.28],
+	"Mill-0":["Baker","Clerestory ranch",6.65,4.45,"shed",2.42,[1.6,4.8,2.1],"bay",-1,2,"sew","b96850","524944",-.28],
 	"Mill-1":["Pruitt","Bungalow",5.95,5.15,"front",3.26,[5.95,5.95,2.46],"none",1,0,"child","e4c784","3e6157",.24],
 	"Mill-2":["Raines","Cape",6.1,4.95,"cross",3.65,[1.55,1.55,1.9],"car",0,1,"den","b6c4bb","45475a",0.],
 	"Mill-3":["Dalton","Tenant cottage",5.75,5.75,"front",2.55,[4.5,1.45,1.85],"woodshed",-1,2,"child","b58463","5c4336",-.46],
 	"Mill-4":["Wyatt","Ranch",7.45,4.45,"side",1.58,[1.4,1.4,1.48],"bay",0,0,"sew","a8503b","544c47",.21],
 	"Laurel-0":["Lowe","Cross gable",6.2,5.35,"cross",2.95,[4.6,4.6,2.52],"none",1,1,"child","adc8ce","395367",.22],
-	"Laurel-1":["Norton","Brick ranch",6.84,4.85,"hip",2.04,[1.56,1.56,2.05],"car",-1,0,"den","a4513e","504e4c",-.12],
+	"Laurel-1":["Norton","Breezeway ranch",6.84,4.85,"hip",2.04,[1.56,6.61,2.05],"car",-1,0,"den","a4513e","504e4c",-.12],
 	"Laurel-2":["Spence","Craftsman",6.4,5.62,"front",3.43,[6.4,1.65,2.6],"none",1,2,"sew","c1b97c","645340",-.41],
 	"Laurel-3":["Holt","Garden cottage",5.87,4.77,"side",2.93,[1.53,5.87,1.95],"woodshed",-1,1,"den","c4bcb2","7b423c",.35],
 	"Laurel-4":["Reed","Farm bungalow",6.06,6.11,"front",2.14,[1.6,1.6,2.55],"car",0,0,"child","d4b38c","484950",0.],
@@ -23,7 +24,7 @@ const LOTS = {
 	"Elm-5":["Mann","Porch house",6.96,5.13,"front",3.45,[6.96,6.96,2.9],"none",1,0,"child","cfceb9","5c4543",.34],
 	"Elm-6":["Webb","Bungalow",6.19,5.82,"front",2.94,[1.5,5.3,2.23],"car",-1,1,"den","8b959e","434e5d",0.],
 	"Elm-7":["Boyd","Gable ranch",7.31,4.64,"cross",1.84,[5.71,1.65,1.64],"bay",-1,0,"sew","bd6c51","473a36",-.24],
-	"Elm-8":["Reeves","Hip cottage",5.89,4.96,"hip",2.73,[1.74,1.74,1.81],"none",0,1,"child","a9b9a4","624139",0.],
+	"Elm-8":["Reeves","Clipped gable cottage",5.89,4.96,"clip",4.13,[1.74,1.74,1.81],"none",0,1,"child","a9b9a4","624139",0.],
 	"Elm-9":["Kerr","Cape",6.56,5.24,"side",3.43,[1.76,1.76,2.33],"woodshed",1,2,"den","e0c388","304d52",.22],
 	"Ridge-0":["Hyde","Timber cabin",5.94,6.65,"front",2.83,[5.94,5.94,2.58],"none",-1,2,"den","8f613f","3d5343",.12],
 	"Ridge-1":["Finley","Tenant house",6.28,4.67,"side",2.11,[6.28,1.48,1.86],"woodshed",0,2,"child","ba8b68","854535",-.43],
@@ -397,6 +398,7 @@ func plate(y,h,r,c):
 			box(side*r*(spans[i]+spans[i+1])*.5,y,0,r*(spans[i+1]-spans[i]),h,2*r*spans[2-i],c,METAL)
 
 func build_roofs():
+	if Roofs.roof(self):return
 	var front=spec[4]=="front"
 	var ridge=depth if front else width
 	var span=width if front else depth
@@ -442,6 +444,9 @@ func build_roofs():
 		box(.24*spec[8],top+.18,0,.586,.205,.83,"65382d",BRICK,.008)
 
 func build_entry():
+	if address=="Laurel-1":
+		Roofs.norton(self)
+		return
 	var porch=spec[6]
 	if address=="Ridge-4":
 		Summer.glaze(self)
@@ -490,6 +495,7 @@ func build_entry():
 		for j in slots:box((end+post)*.5+((j+.5)/slots-.5)*gap,.55,face-.185,.085,.54,.085,accent,WOOD)
 		hit((end+post)*.5,.48,face-.185,gap,.96,.129)
 
+	if address=="Elm-8":Roofs.cottage_frame(self,half,length)
 	Frontage.porch(self)
 	Frontage.wrap(self)
 	Summer.canopy(self)
@@ -567,6 +573,7 @@ func needlework(slot,variant,casting,thread,cloth_a,cloth_b):
 func fit():
 	fitted=true
 	layer="decor"
+	if address=="Laurel-1":Roofs.glider(self)
 	if address=="Ridge-4":Summer.tea(self)
 	var swap=address in FRONT_BEDS
 	var face=180. if swap else 0.
