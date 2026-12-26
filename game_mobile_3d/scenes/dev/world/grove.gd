@@ -90,6 +90,12 @@ func timber(x,y,z,w,h,d,col):
 		batch.set_color(c)
 		batch.set_uv(Vector2.ZERO)
 		batch.add_vertex(Vector3(x,y,z)+arr[Mesh.ARRAY_VERTEX][i]*Vector3(w,h,d))
+func height_at(x,z):
+	if map.mode!="C" or map.kind(x,z) in [3,4,5,13,15]:return map.ground(x,z)
+	var u=floorf(x-.5)
+	var v=floorf(z-.5)
+	var t=x-.5-u
+	return lerpf(lerpf(map.ground(u,v),map.ground(u+1,v),t),lerpf(map.ground(u,v+1),map.ground(u+1,v+1),t),z-.5-v)
 func canopy(key):
 	rng.seed=hash(key)+1971
 	var groups={}
@@ -111,7 +117,7 @@ func canopy(key):
 			if k==3:id=4
 			var s=.47+rand()*.9
 			if not groups.has(id):groups[id]=[]
-			var tr=Transform3D(Basis(Vector3.UP,round(rand()*4)*PI*.5).scaled(Vector3.ONE*s),Vector3(x,map.ground(x,z)-.08,z))
+			var tr=Transform3D(Basis(Vector3.UP,round(rand()*4)*PI*.5).scaled(Vector3.ONE*s),Vector3(x,height_at(x,z)-.08,z))
 			groups[id].append(tr)
 			trunks.append(tr)
 	stands[key]=trunks
@@ -202,6 +208,7 @@ func seed_strip(key,state):
 			if not row and rand()>.68+.27*sin(x*.24+cos(z*.315)):continue
 			var y=map.top[idx]
 			var p=Vector3(x+(.45 if row else .23+rand()*.54),y,z+.24+rand()*.52)
+			if map.mode=="C":p.y=height_at(p.x,p.z)-.04
 			var choice=rand()
 			if k in [0,2] and choice>.092:k=4
 			if k in [3,5] and choice>.56:k=12

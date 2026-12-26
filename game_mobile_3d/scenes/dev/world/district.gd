@@ -40,7 +40,11 @@ func build(_index:int)->void:
 		box(x,y+.576,13.,.18,1.34,.18,"684626")
 		if i not in [10,35]:
 			for h in [.45,.94]:box(x+1.3,y+h,13.,2.61,.16,.098,"91683f")
-	if trial:add_child(outbreak)
+	if trial:
+		add_child(outbreak)
+		# Non-playable underlay for the retained CP10 district behind the west edge.
+		box(-20,-1.116,0,240,2,300,"667944")
+		for i in 26:tree(-116+8*i,114,9.+rng.randf()*8.,0.,false)
 	if not trial:
 		preload("county.gd").new().build(self)
 		# Three mutable near instances. No regeneration in the middle of walking.
