@@ -30,6 +30,9 @@ var settling:=false
 const STOPS:=[Vector2(-9.9,5.75),Vector2(-2.36,1.8),Vector2(1.92,5.81),Vector2(9.,1.),Vector2(8.58,-5.12),Vector2(-10.8,-7.),Vector2(-10.8,-14.),Vector2(-6.,15.)]
 const NAMES:=["Rau quả","Dãy kệ","Thu ngân","Đông lạnh","Nhân viên","Trong kho","Nhập hàng","Lối vào"]
 
+var inspect_lower:=false
+var residential:=-1
+var location:=""
 var at_finch:=false
 const FINCH_POINTS:=[Vector2(3.44,18.96),Vector2(-3.21,10.21),Vector2(.04,4.95),Vector2(1.25,2.27),Vector2(-2.89,-1.584),Vector2(5.87,1.43),Vector2(9.96,3.06),Vector2(-.94,-5.88)]
 const FINCH_NAMES:=["Trụ bơm","Sân xe","Cửa tiệm","Thu ngân","Tủ lạnh","Cà phê","Bơm hơi","Nhập hàng"]
@@ -62,7 +65,7 @@ func update_cover()->void:
 		m.mat.set_shader_parameter("cutaway",follow)
 		m.mat.set_shader_parameter("eye_distance",distance)
 	for house in plan.homes:
-		house.observe(target,follow,not covered,true,distance,view.position.distance_to(house.position)<31. or (lens==1 and view.size<32. and target.distance_to(house.position)<25.))
+		house.observe(target,follow,not covered,inspect_lower,distance,view.position.distance_to(house.position)<31. or (lens==1 and view.size<32. and target.distance_to(house.position)<25.))
 		settling=settling or house.transitioning()
 	var gas=plan.station
 	var f:Vector3=gas.to_local(target)

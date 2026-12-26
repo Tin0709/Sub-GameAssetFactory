@@ -3,6 +3,7 @@ func run():
 	await setup()
 	await wait_frames(6)
 	for h in s.plan.homes:
+		if mode=="C" and h.style!=2:continue
 		m=h
 		lab.lighting.set_minutes(930)
 		wide(211,26,16.8,Vector3(0,1.31,1.4))
@@ -12,6 +13,13 @@ func run():
 		await wait_frames(33)
 		wide(177,80,15.2,Vector3(.48,0,0))
 		await capture(m.name+"-plan")
+		if h.style==2:
+			s.inspect_lower=true
+			s.update_cover()
+			h.set_process(true)
+			await wait_frames(35)
+			await capture(m.name+"-ground")
+			s.inspect_lower=false
 		s.command("roof")
 		await wait_frames(33)
 		for i in m.shots.size():
