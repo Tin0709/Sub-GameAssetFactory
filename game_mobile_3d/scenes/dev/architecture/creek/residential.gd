@@ -788,7 +788,7 @@ func stargazing()->void:
 	books(-.49,.433,.117,3)
 	at(-3.472,1.954,.1185)
 	landscape()
-	at(-4.797,0,3.272,90)
+	at(-4.797,0,tv_z(),90)
 	crt()
 	at(-3.373,0,-4.264)
 	washroom(true)
@@ -831,6 +831,8 @@ func stargazing()->void:
 	for i in 5:box(-.521+i*.163,.117,.231*sin(i*2.),.161,.168,.159,[WINE,MOSS,BIRCH,LINEN,DENIM][i],WOOD,.017)
 	end_item()
 	upper_east()
+
+func tv_z():return 3.272
 
 func upper_east()->void:
 	furnishing_slot="study"
