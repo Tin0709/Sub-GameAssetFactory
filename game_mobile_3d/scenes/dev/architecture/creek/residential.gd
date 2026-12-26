@@ -276,23 +276,37 @@ func envelope(front:Array,rear:Array,left:Array,right:Array)->void:
 			base(0,-.112,j*4.1,1.7,.224,3.,"bc966f",WOOD,.004)
 		for j in [-1,1]:box(0,-.113,j*depth,11.41,.241,.283,trim,WOOD,.01)
 
-func partition(x,z,yaw,w,door:=100.)->void:
+# A continuous run with any number of door openings. One panel between
+# consecutive jambs. All spans and skirting use the same signed endpoints.
+func wall_run(x:float,z:float,yaw:float,w:float,doors:Array,return_end:=false)->void:
 	at(x,floor_y,z,yaw)
-	var left:float=-w*.5
-	var right:float=w*.5
-	if door<90:
+	var top:=H-.224 if style==2 and floor_y==0 else 3.014-.097*.5
+	var start:float=-w*.5
+	for slot in doors.size()+1:
+		var end:float=doors[slot]-.745 if slot<doors.size() else w*.5
+		assert(end>start)
+		base((start+end)*.5,top*.5,0,end-start,top,.162,paper,CLOTH,0.)
+		var a:float=start+.106 if slot>0 else start
+		var b:float=end-.106 if slot<doors.size() else end+(.028 if return_end else 0.)
+		if b>a:box((a+b)*.5,.093,0,b-a,.186,.218,CEDAR,WOOD,0.)
+		if slot==doors.size():break
+		var door:float=doors[slot]
 		for k in [-1,1]:
-			var end:float=k*w*.5
-			var edge:float=door+k*.745
-			var span:=absf(end-edge)
-			base((edge+end)*.5,1.512,0,span,3.024,.162,paper,CLOTH,.004)
-			box((edge+end)*.5,.093,0,span,.186,.217,CEDAR,WOOD,.009)
-			box(door+k*.743,1.171,0,.213,2.349,.28,CEDAR,WOOD,.014,0.,true)
-		box(door,2.699,0,1.51,.658,.161,paper,CLOTH)
-		box(door,2.381,0,1.821,.229,.322,HONEY,WOOD,.013)
-	else:
-		base(0,1.51,0,right-left,3.02,.164,paper,CLOTH,.005)
-		box(0,.104,0,w,.208,.22,CEDAR,WOOD,.01)
+			box(door+k*.745,1.133,0,.213,2.266,.28,CEDAR,WOOD,.014,0.,true)
+		box(door,(2.266+top)*.5,0,1.49,top-2.266,.162,paper,CLOTH)
+		box(door,2.381,0,1.821,.23,.322,HONEY,WOOD,.013)
+		start=door+.745
+
+func partition(x,z,yaw,w,door:=100.)->void:
+	wall_run(x,z,yaw,w,[] if door>=90 else [door])
+
+# A perpendicular wall stops at the rear face of its continuous cross piece.
+func wet_corner(left:float,right:float,z:float)->void:
+	var back:float=-depth+.1655
+	var end:=z-.081
+	for x in [right]:
+		partition(x,(end+back)*.5,90,end-back)
+	wall_run((left+right+.081)*.5,z,0,right+.081-left,[0.],true)
 
 func gable(x,z,half,span,base_y,rise,c,steps:int,hip:=0.,yaw:=0.)->void:
 	layer="roof"
@@ -305,11 +319,16 @@ func gable(x,z,half,span,base_y,rise,c,steps:int,hip:=0.,yaw:=0.)->void:
 			var f:float=k*(span-run*(i+.5))
 			box(0,dy*i,f,2*a,dy+.085,run+.04,c,TAR,.014)
 			box(0,dy*i+.017,f+k*run*.5,2*a+.022,.076,.079,Color(c).lightened(.076),TAR,.011)
-			if i<steps-1:
-				for s in [-1,1]:
-					box(s*(a-.498),dy*i-.08,f,.184,dy+.052,run+.022,trim,WOOD,.009)
-		if i>0:
-			for s in [-1,1]:box(s*(a-.509),dy*i-.152,0,.151,dy+.036,(span-run*(i+1))*2+.02,paint,WOOD)
+		# Project solid stepped infill directly onto the ceiling edge.
+		# Small portico gables close to their own eave instead.
+		var sill:float=(floor_y+3.0625-base_y) if yaw==0. else -.19
+		var underside:float=dy*i-(dy+.085)*.5
+		var wall_x:float=width if yaw==0. else half-.162
+		if hip>0.:wall_x=minf(wall_x,a-.094)
+		if underside>sill:
+			for s in [-1,1]:
+				for k in [-1,1]:
+					box(s*wall_x,(sill+underside)*.5,k*(span-run*(i+.5)),.184,underside-sill,run,paint,WOOD)
 	for k in [-1,1]:box(0,-.181,k*(span-.094),half*2+.04,.199,.213,trim,WOOD,.016)
 	box(0,rise-dy*.54,0,(half-hip)*2+.134,.196,.319,Color(c).darkened(.142),TAR,.022)
 
@@ -320,11 +339,9 @@ func cap()->void:
 
 func ranch()->void:
 	envelope([[-3.764,1.78,.95],[entrance,1.48],[2.934,3.28,.689]],[[-3.87,.829,1.31],[.917,.867,1.7],[3.75,1.761,.894]],[[-2.35,1.447,1.13],[2.49,1.474,1.13]],[[-2.4,1.804,.91],[1.51,1.41]])
-	partition(-1.96,-2.45,90,4.9,-1.235)
-	partition(-1.96,2.45,90,4.9,1.218)
-	partition(-3.835,0,0,3.75)
-	partition(-.35,-1.923,0,3.22,0.)
-	partition(1.26,-3.4115,90,2.977)
+	wall_run(-1.96,0,90,2.*(depth-.1655),[-1.232,1.215])
+	partition(-3.78775,0,0,3.4935)
+	wet_corner(-1.879,1.26,-1.923)
 	cap()
 	gable(0,0,6.29,5.51,3.223,1.861,"514c49",10,1.04)
 	# Open carport tied into the eaves, shallow mono-pitch roof and masonry piers.
@@ -338,7 +355,7 @@ func ranch()->void:
 		base(9.679,1.756,z,.307,1.693,.307,trim,WOOD)
 		box(7.82,2.51,z,4.04,.231,.28,trim,WOOD,.013)
 	box(9.81,2.592,1.065,.23,.28,7.445,trim,WOOD,.015)
-	base(7.856,1.201,-2.399,3.418,2.49,.213,paint,BRICK)
+	base(7.62,1.222,-2.399,3.565,2.444,.213,paint,BRICK)
 	zone(2.21,2.586,7.912,4.58,"Phòng khách")
 	zone(3.57,-2.77,4.43,4.313,"Bếp")
 	zone(-.35,-3.411,3.212,2.97,"Phòng tắm")
@@ -450,7 +467,7 @@ func furnish()->void:
 	crt()
 	at(3.829,0,-4.276)
 	kitchen(MOSS)
-	at(4.12,0,-1.627,90)
+	at(3.518,0,-1.264)
 	dining()
 	at(-4.034,0,-3.43)
 	bed(DENIM)
@@ -473,9 +490,9 @@ func furnish()->void:
 	washroom(true)
 	at(-1.423,0,-3.058,90)
 	tub()
-	at(6.606,0,-1.853)
+	at(9.047,0,-.584,-90)
 	laundry()
-	at(8.317,0,-1.76)
+	at(8.317,0,-1.804)
 	table(2.235,.756,.924)
 
 func mementos()->void:
@@ -521,11 +538,10 @@ func mementos()->void:
 
 func porch_home()->void:
 	envelope([[-2.78,1.715,1.],[entrance,1.475],[3.14,1.576,1.]],[[-3.474,1.294,1.05],[.652,.633,1.71],[2.354,.883,1.32]],[[-2.34,1.32,.933]],[[-2.51,1.481,1.014],[2.39,1.441,1.]])
-	partition(1.497,-2.06,90,4.88,-1.349)
-	partition(1.497,2.486,90,4.028,.859)
-	partition(3.315,.358,0,3.66)
-	partition(-1.077,-3.02,90,2.96)
-	partition(.21,-1.542,0,2.574,0.)
+	wall_run(1.497,0,90,2.*(depth-.1655),[-1.627,.711])
+	partition(3.28125,.358,0,3.4065)
+	partition(-1.077,-3.01625,90,2.6365)
+	wall_run(.129,-1.617,180,2.574,[0.],true)
 	cap()
 	gable(0,0,5.68,4.946,3.241,3.36,"456462",13)
 	at(0,0,0)
@@ -638,11 +654,10 @@ func colonial()->void:
 		floor_y=j*H
 		envelope([[-3.26,1.96,.925],[0.,1.47] if j==0 else [0.,1.222,1.1],[3.26,1.96,.925]],[[-3.88,.824,1.305],[0.,1.16,.991],[3.912,.841,1.682]],[[-2.753,1.337,1.039],[2.617,1.545,.996]],[[-2.614,1.57,.983],[2.502,1.427,1.063]])
 		for k in [-1,1]:
-			for side in [-1,1]:
-				partition(2.394 if j and k==1 else k*1.235,side*2.797,90,5.579,-side*1.069)
-		partition(-3.391,0,0,4.194)
+			wall_run(2.394 if j and k==1 else k*1.235,0,90,2.*(depth-.1655),[-1.728,1.728])
+		partition(-3.32525,0,0,4.0185)
 		if j==1:
-			partition(3.916,0,0,3.061)
+			partition(3.90475,0,0,2.8595)
 			at(.918,H,0)
 			hit(0,.53,0,.14,1.06,5.188)
 			for n in 18:box(0,.513,(n-8.5)*.294,.099,1.07,.099,HONEY,WOOD,.013,0.,true)

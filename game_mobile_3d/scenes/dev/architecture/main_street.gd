@@ -68,7 +68,7 @@ func focus_level(level:int)->void:
 	frame_view()
 
 var at_finch:=false
-const FINCH_POINTS:=[Vector2(3.44,18.96),Vector2(-3.21,10.21),Vector2(.04,4.95),Vector2(1.25,2.27),Vector2(-2.89,-1.584),Vector2(5.87,1.43),Vector2(9.96,3.06),Vector2(-.94,-5.88)]
+const FINCH_POINTS:=[Vector2(3.44,18.96),Vector2(-3.21,10.21),Vector2(.04,4.95),Vector2(3.43,1.29),Vector2(-2.89,-1.584),Vector2(5.87,2.06),Vector2(9.96,3.06),Vector2(-.94,-5.88)]
 const FINCH_NAMES:=["Trụ bơm","Sân xe","Cửa tiệm","Thu ngân","Tủ lạnh","Cà phê","Bơm hơi","Nhập hàng"]
 
 func update_cover()->void:
