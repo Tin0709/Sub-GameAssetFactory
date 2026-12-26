@@ -32,12 +32,9 @@ var target=0
 var busy=false
 var drag=0
 var restore_btn
-var destination
 var old_mode
 var old_debug
-var focus_key=""
-var last_saved=0
-var storage
+var previous_context={}
 
 func setup(owner_ui):
 	u=owner_ui
@@ -89,6 +86,7 @@ func setup(owner_ui):
 	if not r:r=catalog.items.values()[0]
 	catalog.visit(r)
 	view.select(r)
+	s.lighting()
 	view.point=r.b.to_global(Vector3(0,3.2*(level-1),0))
 	view.extent={"alder":26.,"finch":14.}.get(place_id,15.)
 	if initial.lens in [2,3] and r.place==prior.destination:
@@ -115,6 +113,7 @@ func leave():
 		s.frame_view()
 		s.view.transform=initial.cam
 		s.view.h_offset=initial.h_offset
+		s.lighting()
 		s.update_cover()
 	u.inspector=null
 	u.debug_shapes=old_debug
@@ -289,11 +288,23 @@ func step(n):
 	pick(choices[posmod(i+n,choices.size())])
 
 func switch_mode(value):
+	if view.solo==value:
+		set_tab(1)
+		return
+	if value:
+		previous_context={"uid":r.uid,"tab":tab,"section":section,"scroll":scroll.scroll_vertical}
 	view.solo=value
 	view.auto=false
 	view.component=""
-	view.reset()
-	set_tab(1)
+	if not value and previous_context.get("uid")==r.uid:
+		view.redraw_view()
+		tab=previous_context.tab
+		section=previous_context.section
+		refresh()
+		scroll.set_deferred("scroll_vertical",previous_context.scroll)
+	else:
+		view.reset()
+		set_tab(1)
 
 func toggle_flag(field):
 	view.set(field,not view.get(field))
@@ -444,6 +455,9 @@ func _process(dt):
 
 func handle(e):
 	if busy:return true
+	if e is InputEventKey and e.pressed and e.keycode==KEY_F8:
+		if not e.echo:capture()
+		return true
 	var focus=get_viewport().gui_get_focus_owner()
 	if e is InputEventKey and e.pressed:
 		if focus is LineEdit or focus is TextEdit:
@@ -468,7 +482,6 @@ func handle(e):
 				KEY_R:reset()
 				KEY_SPACE:
 					if view.solo:toggle_flag("auto")
-				KEY_F8:capture()
 				_:return ListInput.handle(e,scroll)
 			return true
 		return ListInput.handle(e,scroll)

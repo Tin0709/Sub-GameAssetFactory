@@ -10,7 +10,7 @@ var cam=Camera3D.new()
 var neutral=Environment.new()
 var lighting=DirectionalLight3D.new()
 var saved_sun
-var shaders={}
+static var shaders={}
 var active={}
 var solo=false
 var auto=false

@@ -194,7 +194,6 @@ func audit():
 	var start=footprint()
 	var timings=[]
 	var switching=[]
-	var times=[]
 	var frames=[]
 	for cycle in 12:
 		var begin=Time.get_ticks_usec()
@@ -272,6 +271,8 @@ func audit():
 		await wait_frames(5)
 		if cycle in [0,1,5,11]:print("MEM ",cycle," ",footprint())
 	print("PERF open_ms ",percent(timings)," before ",start)
+	lab.set_process(false)
+	OS.low_processor_usage_mode=false
 	for id in ["alder","finch","house0","house1","house2","district","town","pair","layout0","layout2","cottage","item0"]:
 		u.nav.go(id)
 		await wait_frames(6)

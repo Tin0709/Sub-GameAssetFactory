@@ -12,7 +12,9 @@ static func handle(e,scroll,keys=true):
 	if buttons.is_empty():return true
 	var i=buttons.find(scroll.get_viewport().gui_get_focus_owner())
 	if e.keycode in [KEY_ENTER,KEY_KP_ENTER]:
-		if i<0:return false
+		if i<0:
+			if scroll.get_viewport().gui_get_focus_owner() is LineEdit:return false
+			i=maxi(0,buttons.find_custom(func(b):return b.get_meta("chosen",false)))
 		if not e.echo:buttons[i].pressed.emit()
 	else:
 		if i<0:
