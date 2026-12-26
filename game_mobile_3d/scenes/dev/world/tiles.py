@@ -121,6 +121,25 @@ def encode(style):
             weight=1.-ease((margin[sl]-.96+wav*.86)/5.7)
             target=atlas[sl][:,:,2]
             target[mask]=np.maximum(target[mask],np.rint(245.*weight[mask]).astype('uint8'))
+    # Meadow and field G is independent of the road, water and yard codes.
+    # Four ternary digits (flat, uphill, downhill), plus the height phase
+    # in half-metres. Reserve 243..250 for scarps taller than three steps.
+    # Sample before partitioning to preserve contacts at the HLOD borders.
+    if style!='C':
+        edge_cells=(mat<=2)|planted|((mat>=16)&(mat<=19))
+        flags=np.zeros_like(mat,dtype=np.uint8)
+        for dim,bit in [(1,1),(0,9)]:
+            left,right=(slice(None),slice(None,-1)),(slice(None),slice(1,None))
+            if dim==0:left,right=left[::-1],right[::-1]
+            diff=y[right]-y[left]
+            up,down=diff>.31,diff<-.31
+            flags[left]+=np.where(up,bit*3,np.where(down,bit*6,0)).astype(np.uint8)
+            flags[right]+=np.where(down,bit,np.where(up,bit*2,0)).astype(np.uint8)
+        phase=np.rint(y*2).astype(np.int16)
+        flags+=np.where(flags!=0,(phase%3)*81,0).astype(np.uint8)
+        scarp=y-nd.minimum_filter(y,footprint=nd.generate_binary_structure(2,1))>1.5
+        flags[scarp]=243+(phase[scarp]%8)
+        atlas[:,:,1][edge_cells]=flags[edge_cells]
     # Walk grid follows the visible top. Only town / farm paving has a physical level above it.
     walk=corners(np.where(pad<=0,0,y))
     stream=bytearray()

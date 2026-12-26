@@ -5,6 +5,7 @@ uniform sampler2D fleck : filter_nearest_mipmap, repeat_enable;
 uniform sampler2D plot_contact : filter_linear, repeat_disable;
 uniform vec4 domain;
 uniform bool aged=false;
+uniform bool banks=false;
 uniform bool yard_shading=true;
 varying vec3 p;
 const vec3 pigments[20]=vec3[20](
@@ -16,7 +17,8 @@ const vec3 pigments[20]=vec3[20](
 float tex(vec2 q){return texture(fleck,q/128.).r-.5;}
 void fragment(){
  vec3 n=normalize(cross(dFdx(p),dFdy(p)));
- if(dot(n,CAMERA_POSITION_WORLD-p)<0.)n=-n;
+ vec3 eye=PROJECTION_MATRIX[3].w>.5?INV_VIEW_MATRIX[2].xyz:CAMERA_POSITION_WORLD-p;
+ if(dot(n,eye)<0.)n=-n;
  NORMAL=mat3(VIEW_MATRIX)*n;
  vec3 loc=texture(survey,(p.xz-domain.xy-n.xz*.012)/domain.zw).rgb;
  int stored=int(round(loc.r*255.));
@@ -26,22 +28,59 @@ void fragment(){
  float mottled=tex(plane*4.);
  float broad=tex(plane*.5);
  vec3 dye=pigments[k];
- float ao=1.-loc.g*.23;
+ bool bank=banks && (k<=2 || (k>=6 && k<=8) || (k>=16 && k<=19));
+ float ao=bank?1.:1.-loc.g*.23;
+ float recess=0.;
+ float lip=0.;
+ float code=round(loc.g*255.);
+ if(bank && code>0. && code<243. && abs(n.y)>.52){
+    // Adjacent uphill faces absorb light, only the exposed shoulders catch it.
+    // Encoded before cutting into cells, so neither effect sees a chunk edge.
+    vec2 at=fract(p.xz);
+    vec4 edge=vec4(at.x,1.-at.x,at.y,1.-at.y);
+    vec4 mask=mod(floor(code/vec4(1.,3.,9.,27.)),3.);
+    vec4 foot=edge+abs(mask-1.);
+    vec4 rim=edge+abs(mask-2.);
+    float fade=1.-smoothstep(.095,.53,length(fwidth(p.xz)));
+    float occlusion=min(min(foot.x,foot.y),min(foot.z,foot.w));
+    float outside=min(min(rim.x,rim.y),min(rim.z,rim.w));
+    // Keep the contact footprint below half a metre. The colour breaks
+    // follow the existing soil pixels instead of a straight screen line.
+    recess=fade*(1.-smoothstep(.0,.432,occlusion+mottled*.14+grain*.068));
+    lip=fade*(1.-smoothstep(.026,.19,outside+.044*grain));
+    ao*=1.-.225*recess-.043*fade*(1.-smoothstep(.015,.094,occlusion));
+ }
+
  if(abs(n.y)<.42){
 
    if(k!=15 && k!=4){
     float band=fract(p.y*2.+.002);
     dye=mix(vec3(.49,.334,.201),vec3(.64,.452,.285),.5+mottled);
-    if(k<=2 && band>.58+grain*.39)dye=pigments[k]*.9;
+    if(bank){
+        // Wrapped half-metre height phase places turf only at the true
+        // surface, even on multi-step cuts. Deeper bands expose subsoil.
+        float phase=code>=243.?code-243.:floor(code/81.);
+        float down=mod(phase*.5-p.y+.00002,code>=243.?4.:1.5);
+        float layer=floor(down*16.)/16.;
+        float edge=.213+.184*mottled+.089*grain;
+        float tilt=1.-smoothstep(.028,.23,down);
+        float stone=smoothstep(.42,1.08,down-.31*mottled);
+        dye=mix(vec3(.57,.41,.25),vec3(.44,.38,.314),stone);
+        dye*=.87+.18*mottled+.12*smoothstep(.09,.38,down);
+        if(k==1)dye*=vec3(.87,.89,.78);
+        if(layer<edge)dye=mix(dye,pigments[k]*(.8+.252*tilt),.93);
+        else if(layer<edge+.07)dye*=.76;
+        NORMAL=mat3(VIEW_MATRIX)*normalize(n+vec3(0.,.095+tilt*.59,0.));
+    }else if(k<=2 && band>.58+grain*.39)dye=pigments[k]*.9;
     if(k==3 || k==5)dye=pigments[k]*.84;
-    ao=.76+.24*band;
+    ao=bank?.91:.76+.24*band;
    }else dye*=.86;
  }
  // Soft 8-20 metre colour families underneath the half-metre tufts.
  float patchwork=tex(plane*.097);
  float variation=grain*.112+mottled*.132+broad*.115+patchwork*.135;
  if(k<=2 && abs(n.y)>.52){
-    float damp=clamp(min(loc.b,.73)+loc.g*.4,0.,1.);
+    float damp=clamp(min(loc.b,.73)+(bank?recess*.27:loc.g*.4),0.,1.);
     dye=mix(dye,vec3(.37,.51,.22),damp*.46);
     if(k==1){
        float litter=smoothstep(.16,.4,mottled*.64+broad*.42+patchwork*.37);
@@ -270,6 +309,7 @@ void fragment(){
    ROUGHNESS=.51+.08*shallow;
    SPECULAR=.205;
  }else{ROUGHNESS=.94;SPECULAR=.08;}
+ variation+=lip*(.038+.069*smoothstep(.25,.47,grain+mottled*.38));
  ALBEDO=pow(max(vec3(.02),dye*(1.+variation)),vec3(2.2))*ao;
 }
 void vertex(){p=(MODEL_MATRIX*vec4(VERTEX,1.)).xyz;}

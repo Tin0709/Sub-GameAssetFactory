@@ -21,6 +21,24 @@ def audit(stem):
         assert np.max(abs(atlas[:,:,2][wheel].astype(int)-128)[atlas[:,:,1][wheel]>0])<=32
         print(stem,'centrelines',np.count_nonzero(wheel),'with normals',np.count_nonzero(atlas[:,:,1][wheel]))
     heights=np.frombuffer(read(),'<f4').reshape(h,w)
+    if stem!='trialC':
+        steep=np.isin(surface,[0,1,2,6,7,8,16,17,18,19])
+        flags=atlas[:,:,1]
+        normal=steep&(flags<243)
+        tall=steep&~normal
+        assert np.all((flags[tall]-243)==np.rint(heights[tall]*2)%8)
+        assert np.all((flags//81==np.rint(heights*2)%3)[normal&(flags>0)])
+        for bit,axis,delta in [(1,1,1),(3,1,-1),(9,0,1),(27,0,-1)]:
+            neighbor=np.roll(heights,delta,axis)
+            border=[slice(None),slice(None)]
+            border[axis]=0 if delta>0 else -1
+            neighbor[tuple(border)]=heights[tuple(border)]
+            gap=neighbor-heights
+            trit=(flags//bit)%3
+            assert np.all((trit==1)[normal]==(gap>.31)[normal])
+            assert np.all((trit==2)[normal]==(gap<-.31)[normal])
+            assert np.all(gap[normal]>=-1.5) and np.all(gap[tall]>=-4.)
+        print(stem,'terrace masks',np.count_nonzero(normal&(flags>0)),'scarps',tall.sum())
     seams=0
     overview=np.full((h//5+1,w//5+1),np.nan,'f')
     water=np.full((h,w),-100.,'f')

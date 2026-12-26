@@ -41,6 +41,7 @@ func setup(version:String):
 	offset=Vector2i(b[0],b[1])
 	span=Vector2i(b[2],b[3])
 	mat.shader=preload("earth.gdshader")
+	mat.set_shader_parameter("banks",mode!="C")
 	mat.set_shader_parameter("domain",Vector4(b[0],b[1],b[2],b[3]))
 	if mode=="World":
 		park.shader=Shader.new()
@@ -87,7 +88,7 @@ func upload_survey(plan):
 	mat.set_shader_parameter("survey",ImageTexture.create_from_image(Image.create_from_data(span.x,span.y,false,Image.FORMAT_RGB8,data)))
 
 	if park.shader:
-		for param in ["survey","domain","fleck","plot_contact","aged","yard_shading"]:
+		for param in ["survey","domain","fleck","plot_contact","aged","yard_shading","banks"]:
 			park.set_shader_parameter(param,mat.get_shader_parameter(param))
 
 func index(x,z)->int:

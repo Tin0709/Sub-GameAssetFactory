@@ -151,8 +151,25 @@ func run(w,path):
 	if "audit" in w.args:
 		await audit(w,path)
 		return
+	if "sides" in w.args:
+		var angles={
+			"rise":[617,415,617,427,1.6,.23], "north":[621,420,618,425,1.24,-.11],
+			"scrub":[463,263,463,256,1.44,-.28], "hay":[175,395,172,416,1.59,.2],
+			"west":[614,405,618,424,3.42,-.09], "bank":[248,-122,249,-138,2.48,-.26],
+			"pine":[-253,-443,-207,-430,6.,-.2], "path":[-211,-420,-242,-415,1.73,-.19],
+			"maple":[-502,232,-512,177,12.,-.26],"terrace":[246,460,249,441,1.12,-.13],
+			"briar":[-580,35,-566,42,2.32,-.33],"dairy":[311,-92,301,-56,4.4,-.21]}
+		for key in angles:
+			var a=angles[key]
+			var eye=w.valley.ground(a[0],a[1])+a[4]
+			pose(w,[a[0],eye,a[1],a[2],eye+a[5]*Vector2(a[0]-a[2],a[1]-a[3]).length(),a[3]])
+			await wait_frames(12)
+			for m in ([390,720,930,1050] if "hours" in w.args else [930]):
+				w.set_hour(m)
+				await snap(w,path,"%s-%04d"%[key,m])
+		return
 	if "glades" in w.args:
-		for mark in [["knob",331,-69],["willow",-465,205],["fern",-211,-420],["prairie",617,422],["hay",106,393],["maple",-143,142],["pines",-426,-514],["scrub",461,261],["ford",257,-132]]:
+		for mark in [["knob",331,-69],["willow",-465,205],["fern",-211,-420],["prairie",617,422],["hay-edge",106,393],["maple",-143,142],["pines",-426,-514],["scrub",461,261],["ford",257,-132]]:
 			w.teleport(mark[1],mark[2])
 			w.street.orbit=deg_to_rad(90.)
 			await wait_frames(20)
