@@ -13,7 +13,7 @@ if(night<1. && p.y<2.45 && abs(p.x)<5.18 && p.z<5.8 && p.z> -8.22 && glass_gain>
 	vec2 fade=1.-smoothstep(vec2(.39),vec2(.58),abs(coord));
 	float wing=parish_sun.x<0.?smoothstep(3.4,3.9,hit.y):1.;
 	vec2 loc=vec2(4.+40.*mod(bay,2.),932.)+clamp(coord+.5,vec2(.025),vec2(.975))*vec2(32.,24.);
-	vec3 stain=textureLod(stitch,loc/vec2(512.,1088.),1.62).rgb;
+	vec3 stain=textureLod(stitch,loc/vec2(512.,1128.),1.62).rgb;
 	if(!power && bay==3.)wing*=smoothstep(1.99,2.26,hit.y);
 	float shafts=fade.x*fade.y*wing*smoothstep(.07,.37,sx)*smoothstep(.01,.27,parish_sun.y);
 	EMISSION+=glass_gain*(1.-night)*shafts*ao*max(0.,dot(n,parish_sun))*(vec3(.12,.068,.032)+stain*1.46)*(.51+col);

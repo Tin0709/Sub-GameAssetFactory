@@ -166,7 +166,7 @@ func art(i):
 
 func bake(glyphs):
 	font=glyphs
-	var sheet=Image.create_empty(512,1088,false,Image.FORMAT_RGBA8)
+	var sheet=Image.create_empty(512,1128,false,Image.FORMAT_RGBA8)
 	for i in SIZES.size():
 		size=SIZES[i]
 		page=Image.create_empty(size.x,size.y,false,Image.FORMAT_RGBA8)
@@ -178,6 +178,7 @@ func bake(glyphs):
 				sheet.set_pixelv(origin+Vector2i(x,y),page.get_pixel(clampi(x-4,0,size.x-1),clampi(y-4,0,size.y-1)))
 	preload("retail_prints.gd").new().paint(self,sheet)
 	preload("parish_prints.gd").new().paint(self,sheet)
+	preload("farm_prints.gd").new().paint(self,sheet)
 	# 84x20 pitches, padded by 4px. Only coverage matters on a decal.
 	page=sheet
 	for i in LABELS.size():letters(LABELS[i],4+(i%6)*84,204+(i/6)*20+(320 if i>=142 else 240 if i>=108 else 88 if i>=96 else 0),"ffffff")

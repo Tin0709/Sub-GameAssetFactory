@@ -60,6 +60,7 @@ void vertex(){
 		bool coarse=print_id>=32. && print_id<64.;
 		if(tile>=20){
 			paint=(tile==28 || tile==29 || tile==35 || tile==36 || tile==39 || tile==47 || tile==53 || tile==57)?up:front;
+			if(tile==156 || tile==166)paint=true;
 			if(tile==24 || tile==27 || tile==45)paint=front || side;
 			if(tile>=25 && tile<=27 && front)coord.x*=max(1.,round(sides.x/.224));
 		}else if(tile==0){
@@ -108,7 +109,9 @@ void vertex(){
 }
 float occ(vec3 a){
 	vec3 uv=(a+vec3(24.,1.,20.))/vec3(48.,12.,48.);
-	if(tenant==4){
+	if(tenant>=5){
+		uv=(a+vec3(12.,1.,12.))/vec3(24.,12.,24.);
+	}else if(tenant==4){
 		uv=(a+vec3(15.,1.,11.))/vec3(24.,12.,24.);
 	}else if(tenant>0){
 		uv=(a+vec3(9.,1.,9.))/vec3(18.,12.,18.);
@@ -149,7 +152,8 @@ void fragment(){
 		if(lettering && label>=142)origin.y+=320.;
 		else if(lettering && label>=108)origin.y+=240.;
 		else if(lettering && label>=96)origin.y+=88.;
-		if(!lettering && tile>=144)origin.y+=576.;
+		if(!lettering && tile>=156)origin.y+=568.;
+		else if(!lettering && tile>=144)origin.y+=576.;
 		else if(!lettering && tile>=132)origin.y+=488.;
 		else if(!lettering && tile>=84)origin.y+=360.;
 		else if(!lettering && tile>=60)origin.y+=320.;
@@ -160,7 +164,7 @@ void fragment(){
 		if(tile>=25 && tile<=27)px.x=fract(UV.x)*dim.x;
 		// Pixel centres stay sharp. Blend only across the projected edge of a texel.
 		vec2 pixel=floor(px+.5)+clamp((fract(px+.5)-.5)/min(footprint,vec2(1.)),-.5,.5);
-		vec2 loc=(origin+4.+clamp(pixel,vec2(.5),dim-.5))/vec2(512.,1088.);
+		vec2 loc=(origin+4.+clamp(pixel,vec2(.5),dim-.5))/vec2(512.,1128.);
 		vec4 sample_art=textureLod(stitch,loc,level);
 		if(lettering){
 			if(sample_art.a<.42)discard;
@@ -245,6 +249,12 @@ void fragment(){
 		float course=fract(p.y*4.);
 		col*=1.-(.14+.09*(1.-course))*(1.-smoothstep(.04,.12+min(fwidth(p.y)*2.,.2),course));
 	}
+	if(tenant==5 && id==3. && COLOR.r>COLOR.g*2.8 && abs(n.y)<.1){
+		float q=abs(n.z)>.65?p.x:p.z;
+		float seam=fract(q*3.3);
+		col*=1.-.34*(1.-smoothstep(.03,.18,seam))*(1.-smoothstep(.04,.2,fwidth(q)));
+		col*=.84+.22*fract(sin(floor(q*3.3)*17.)*315.8);
+	}
 	ALBEDO=col*ao;
 	ROUGHNESS=id==4.?.46:.91;
 	SPECULAR=id==4.?.34:.11;
@@ -255,7 +265,7 @@ void fragment(){
 	// before the filtered field so a roof or the outside face never inherits it.
 	vec2 margin=envelope-abs(p.xz);
 	float h=p.y-(loft?3.2:0.);
-	float ceiling=tenant==4?(p.x< -5.4?3.34:5.32):tenant>0?3.36:station_one && p.x<1.8?5.6:residence?3.01:(fuel_apron?3.29:4.6);
+	float ceiling=tenant==5?9.:tenant==4?(p.x< -5.4?3.34:5.32):tenant>0?3.36:station_one && p.x<1.8?5.6:residence?3.01:(fuel_apron?3.29:4.6);
 	bool interior=min(margin.x,margin.y)>0. && h<=ceiling && h>=-.05;
 	float inside=(use_zones && interior)?field.a:0.;
 	AO=mix(1.,.13+.69*field.r,inside);
@@ -279,5 +289,17 @@ void fragment(){
 	EMISSION=col*ao*bounce;
 	if(tenant==4){
 		#include "res://scenes/dev/architecture/creek/parish_light.gdshaderinc"
+	}else if(tenant==5 && glass_gain>0. && night<1. && inside>.02 && p.y<4.7){
+		vec3 sun=parish_sun;
+		float k=(7.35-sign(sun.x)*p.x)/max(.14,abs(sun.x));
+		vec2 hole=p.zy+k*sun.zy;
+		float slot=abs(mod(hole.x+2.5,5.)-2.5);
+		float bars=1.-smoothstep(.063,.18,abs(fract(hole.x*3.)-.5));
+		float beam=(1.-smoothstep(1.19,1.36,slot))*smoothstep(1.42,1.63,hole.y)*(1.-smoothstep(3.5,3.78,hole.y))*(.31+.69*bars);
+		float t=(10.-sign(sun.z)*p.z)/max(.15,abs(sun.z));
+		vec2 door=p.xy+t*sun.xy;
+		beam*=smoothstep(.08,.28,abs(sun.x));
+		beam+=smoothstep(.1,.34,abs(sun.z))*(1.-smoothstep(2.16,2.58,abs(door.x)))*(1.-smoothstep(3.7,4.3,door.y));
+		EMISSION+=col*ao*beam*(1.-night)*max(0.,dot(sun,n))*vec3(2.65,1.72,.86)*glass_gain;
 	}
 }
