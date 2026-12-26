@@ -24,7 +24,8 @@ func run():
 	RenderingServer.viewport_set_measure_render_time(vp,true)
 	await wait_frames(45)
 	if mode=="shell":
-		await photo()
+		lab.get_node("Interface").hide()
+		await valley()
 		print("END shell")
 		quit(int(fail))
 		return
@@ -32,6 +33,20 @@ func run():
 		lab.set_process(false)
 		OS.low_processor_usage_mode=false
 		Engine.max_fps=120
+	if mode.contains("east_"):
+		u.nav.go("town")
+		lab.lighting.set_minutes(720)
+		s.command("fresh")
+		s.lighting()
+		s.target=Vector3(57.,1.,-16.)
+		s.orbit=2.54
+		s.pitch=.547
+		s.zoom=2.53
+		s.frame_view()
+		await sample48("east",s.view)
+		print("END east")
+		quit(int(fail))
+		return
 	if mode.begins_with("bench") or pack!="":await benchmark(pack)
 	else:await photo()
 	if s.lens==3:s.set_lens(1)
@@ -95,11 +110,17 @@ func photo():
 			await shot47("plan"+str(i)+"_"+str(j),45)
 			if i<11:check(s.home().storey.hidden==(j==0),"level"+str(i))
 		if not s.covered:s.command("roof")
+	await valley()
+
+func valley():
+	s.command("fresh")
+	lab.lighting.set_minutes(810)
 	u.nav.go("town")
-	s.zoom=7.93
-	s.orbit=.45
-	s.pitch=.794
-	s.target=Vector3(55.,0.,0.)
+	s.lighting()
+	s.zoom=7.527
+	s.orbit=.156
+	s.pitch=.899
+	s.target=Vector3(51.,0.,-3.)
 	s.frame_view()
 	await shot47("world",42)
 	lab.get_node("Interface").show()
