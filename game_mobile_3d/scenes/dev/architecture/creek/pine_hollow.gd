@@ -122,3 +122,74 @@ func partition(x,z,w,angle,door:=INF):
 		a=door+.83
 	base((a+w*.5)*.5,1.5,0,w*.5-a,3.,.18,"eacda4",CLOTH,0.)
 
+
+func exterior():
+	layer="walls"
+	at(0,0,0)
+	for side in [-1,1]:
+		for k in [-1,1]:pier(side*width,k*FRONT)
+	base(0,-.086,0,31.31,.16,8.714,"8f7865",STONE,0.)
+	at(0,0,-FRONT,180.)
+	run_panel(-15.312,15.312)
+	at(LEFT,0,0,-90.)
+	run_panel(-4.012,4.012)
+	at(width,0,0,90.)
+	run_panel(-4.012,.29)
+	portal(1.2,"LAUNDRY")
+	run_panel(2.11,4.012)
+	for j in 5:
+		var x:float=5.2-BAY*j
+		at(x,0,FRONT)
+		run_panel(-2.112 if j==4 else -2.3,-2.16 if j!=4 else -2.07)
+		portal(-1.25 if j!=4 else -1.16,ROOMS[j])
+		run_panel(-.34 if j!=4 else -.25,-.19)
+		casement(.91,2.2,"dba15b" if j%2==0 else "7b9a87")
+		run_panel(2.01,2.3)
+		partition(x+2.3,0.,8.086,90.)
+		partition(x,-1.42,4.42,0.,-1.18)
+	at(0,0,FRONT)
+	run_panel(BREAK,7.85)
+	casement(9.,2.3,"ba5e38")
+	portal(11.06,"OFFICE")
+	run_panel(11.97,15.312)
+	partition(11.5,-.55,7.686,0.,-.56)
+	partition(11.8,-2.341,3.402,90.)
+	at(0,0,0)
+	box(11.456,-.002,0.,7.774,.016,8.086,"d7b880",TILE)
+	# Continuous porch and rhythm of brick pier bases.
+	layer="yard"
+	box(0,-.051,5.634,31.8,.116,2.555,"c6ae8b",STONE)
+	for j in 6:
+		var x:float=LEFT+j*BAY
+		base(x,.396,6.48,.578,.778,.558,"a95c42",BRICK)
+		box(x,.837,6.48,.618,.104,.60,CHALK,STONE,.014)
+		base(x,1.817,6.48,C_POST,1.856,C_POST,SEA,WOOD,.016)
+		box(x,2.68,6.48,.602,.13,.385,PINE,WOOD,.013)
+	for x in [12.16,15.5]:
+		base(x,1.376,6.48,.34,2.738,.34,PINE,WOOD)
+	layer="roof"
+	at(0,0,0)
+	box(0,2.8975,6.48,31.82,C_LINTEL,.367,CORD,WOOD,.012)
+	box(0,3.083,1.07,31.9,.166,11.66,"f1ce92",WOOD)
+	# 1961 standing-seam main ridge and gabled reception cross wing.
+	for j in 10:
+		var d:float=11.92-j*1.16
+		box(0,3.277+j*.222,1.07,32.04,.222,d,SLATE if j==0 else PINE,RIB)
+		for side in [-1,1]:
+			box(side*15.53,3.278+j*.222,1.07,.28,.219,d-.41,"8a5733",WOOD)
+	box(0,5.427,1.07,32.17,.082,.68,"568876",METAL,.011)
+	box(0,3.257,7.058,32.13,.182,.103,SEA,METAL)
+	box(0,3.173,7.074,32.13,.041,.139,SUN,METAL)
+	for j in 8:
+		var w:float=9.48-j*1.126
+		box(11.47,3.528+j*.321,4.57,w,.321,5.81,RUSSET if j==0 else "914032",RIB)
+		box(11.47,3.53+j*.321,7.486,w-.43,.319,.091,"bb7946",WOOD)
+		for side in [-1,1]:box(11.47+side*(w*.5-.108),3.53+j*.321,7.49,.216,.319,.112,CHALK,WOOD)
+	box(11.47,6.016,4.57,.49,.162,5.95,RUSSET,METAL)
+	box(11.47,4.355,7.58,4.36,.978,.133,PINE,WOOD,.023)
+	word("PINE HOLLOW",11.47,4.36,7.651,.06,BULB,.42)
+	box(11.47,3.151,7.28,9.45,.462,.57,CORD,WOOD)
+	for x in [-11.5,-2.3,4.7]:
+		box(x,4.85,-.45,.44,1.08,.435,IRON,METAL)
+		box(x,5.417,-.45,.58,.104,.551,SILVER,METAL,.013)
+
