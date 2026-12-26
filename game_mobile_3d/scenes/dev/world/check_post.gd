@@ -48,6 +48,8 @@ func tour(w,key):
 		route=[Vector2(0,10.6),Vector2(0,4.1),Vector2(-4.52,4.1),Vector2(-4.52,-1.88),Vector2(.0,-1.88),Vector2(4.39,-1.88),Vector2(4.39,4.1),Vector2(0,4.1),Vector2(0,-4.71),Vector2(0,-8.61)]
 	if key=="Mill-D":
 		route=[Vector2(0,12.2),Vector2(0,2.),Vector2(-4.64,2.),Vector2(-6.16,2.),Vector2(-6.16,-2.21),Vector2(-6.16,2.),Vector2(-4.63,2.),Vector2(1.12,2.),Vector2(1.12,-2.21),Vector2(4.72,-2.21),Vector2(1.41,-2.21),Vector2(1.41,-7.82)]
+	if key=="Maple-H":
+		route=[Vector2(0,9.7),Vector2(0,3.22),Vector2(-3.43,3.22),Vector2(-3.43,1.97),Vector2(0,1.97),Vector2(0,3.22),Vector2(4.19,3.22),Vector2(6.,3.22),Vector2(6.,-2.37),Vector2(6.,3.22),Vector2(0,3.22),Vector2(0,-2.8),Vector2(-2.76,-2.8),Vector2(0,-2.8),Vector2(0,-6.48)]
 	if key=="Mill-G":
 		route=[Vector2(-7,11.5),Vector2(-7,3.3),Vector2(-5.67,3.3),Vector2(-5.67,-3.2),Vector2(-5.67,3.3),Vector2(-.53,3.3),Vector2(-.53,9.),Vector2(-.53,-3.6),Vector2(6.25,-3.6),Vector2(6.25,9.5),Vector2(6.25,2.7),Vector2(3.,2.7),Vector2(3.,-8.7)]
 	for phase in 2:

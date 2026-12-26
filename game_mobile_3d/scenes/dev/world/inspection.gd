@@ -206,6 +206,20 @@ func run(w,path):
 				w.set_hour(m)
 				await snap(w,path,tag+"-%04d"%m)
 		return
+	if "townhall" in w.args:
+		var views={"alder":[4,3.,-2,26,2.,-11],"cross":[14.,1.66,8.,23.,2.14,-11.],"square":[8.,13.,-29.,29.,2.,-10.],"sky":[26.,43.,-10.,26.,0.,-10.05],"east":[45.,8.,-23.,26.,1.,-10.],"front":[12.,1.62,-10.5,23.,2.14,-10.5]}
+		var hall=w.street.plan.yards.filter(func(row):return row[0]=="Maple-H").front()[2]
+		for v in hall.shots:
+			var eye=hall.to_global(Vector3(v[1],v[2],v[3]))
+			var aim=hall.to_global(Vector3(v[4],v[5],v[6]))
+			views["room"+str(hall.shots.find(v))]=[eye.x,eye.y,eye.z,aim.x,aim.y,aim.z]
+		if "outbreak" in w.args:w.cycle_state()
+		for key in views:
+			pose(w,views[key])
+			for h in ([480,930,1050,1260] if "hours" in w.args else [930]):
+				w.set_hour(h)
+				await snap(w,path,key+"-%04d"%h)
+		return
 	if "school" in w.args:
 		var views={"campus":[52.,25.,64.,76.,0.,108.],"yard":[89.,12.,141.,74.,3.,105.],"bus":[59.,1.62,81.,75.,2.3,107.],"park":[81.,1.61,86.,76.,2.33,105.],"survey":[76.,63.,109.,76.,0.,110.]}
 		views.merge({"drop":[63.42,1.632,100.,69.,1.34,101.],"gate":[67.,1.63,86.,75.,1.28,94.],"court":[85.,1.51,121.,93.,2.12,130.],"play":[69.,1.602,128.,74.,1.47,123.],"staff":[115.,2.,103.,96.,1.71,107.]})

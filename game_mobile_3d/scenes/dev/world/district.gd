@@ -99,6 +99,11 @@ func south_grove()->void:
 
 func market_grove()->void:
 	for z in [-37,-23,-9,5]:
+		if z==-9 and not trial:
+			# Keep the original two maples framing the public lawn.
+			tree(20.7,-1.54,8.)
+			tree(30.7,-.46,6.)
+			continue
 		tree(21.,z,8.)
 		if z>=-9 or trial:tree(30.,z+2.,6.)
 

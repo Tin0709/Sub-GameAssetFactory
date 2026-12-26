@@ -152,6 +152,17 @@ func lot_home(lot,urban:=false):
 		for side in [-1,1]:p.patch(side*.895,7.63,.313,7.137,"937853",-.044)
 		p.frame=Transform3D.IDENTITY
 		return
+	if id=="Maple-H":
+		p.patch(0,6.96,5.1,3.61,"bcae93",-.018)
+		for k in range(-2,3):
+			p.box(k*.872,-.002,7.49,.081,.019,2.22,"9e6548")
+		p.patch(-8.94,.21,4.13,15.83,"817974",-.027)
+		p.patch(-6.966,6.94,6.612,1.78,"bcae93",-.016)
+		p.patch(-2.95,6.94,1.42,1.782,"bcae93",-.019)
+		p.patch(-8.79,8.34,3.94,1.82,"89827a",-.022)
+		p.patch(-2.11,-6.448,9.91,1.71,"ad9b82",-.028)
+		p.frame=Transform3D.IDENTITY
+		return
 	if id=="Park-S":
 		preload("school_grounds.gd").build(self)
 		p.frame=Transform3D.IDENTITY
