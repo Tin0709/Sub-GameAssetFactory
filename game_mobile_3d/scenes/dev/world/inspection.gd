@@ -3,6 +3,7 @@ const HallHouse=preload("hall_house.gd")
 const WASH_SHOTS={"face":[-10,2.8,18,-18,2.,34],"entry":[-21.3,1.66,28,-18,1.55,34],"joint":[-7,29,3,-30,0,38],"rear":[-32,4,53,-19,2,44],"drums":[-17.7,1.6,35.5,-22.,1.17,40],"fold":[-19,1.59,40.7,-15,1.21,37.],"plant":[-17,1.61,42.86,-23,1.,44.]}
 const GARAGE_SHOTS={"face":[68,3.6,21,79,2,0],"entry":[71,1.69,9,72,1.6,3],"joint":[105,56,42,71,0,-5],"rear":[94,4,-14,79,2,-6],"office":[72.,1.62,2.89,70.4,1.3,-4],"lift":[80.7,1.74,2.6,78,1.49,-4],"tools":[78,1.69,-4.35,86,1.22,-6],"tires":[92,1.68,6.5,88,1.1,2]}
 const DINER_SHOTS={"face":[-52,2.3,21,-58,2.,7],"entry":[-59.7,1.65,13,-58.25,1.6,7],"joint":[-28,42,57,-48,1,5],"rear":[-65,5,-12,-58,2,5],"seats":[-58.7,1.58,7.9,-65,1.1,5.1],"bar":[-59.4,1.6,6,-53,1.2,4],"kitchen":[-58.7,1.6,1.7,-52,1.2,.5]}
+const SKYLINE={"slope":[-560,142,-520,-517,29,-441],"rim":[-187,38,-373,-388,17,-518],"ridge":[-4,67,-67,-221,34,-482],"lawn":[664,35,421,650,17,654],"knob":[-305,208,-85,-249,18,-507],"lookout":[100,376,0,143,0,-110]}
 const TREELINE={"pasture":[-460,205,-495,185,2.,5.],"pine":[-426,-517,-404,-503,8.,4.],
 	"edge":[-217,-420,-251,-414,1.8,6.],"oak":[-467,205,-494,195,6.,3.],
 	"larch":[-629,-493,-621,-502,1.6,6.],"hardwood":[-742,412,-714,397,10.,3.],
@@ -284,6 +285,17 @@ func run(w,path):
 				for h in [480,1050,1260]:
 					w.set_hour(h)
 					await snap(w,path,tag+"-%04d"%h)
+			return
+		if "skyline" in w.args:
+			for tag in ["slope","rim","ridge","lawn","knob","lookout"]:
+				var base=SKYLINE[tag]
+				for delta in [-32,0,32]:
+					var v=base.duplicate()
+					v[2]+=delta
+					pose(w,v)
+					for h in [720,1050]:
+						w.set_hour(h)
+						await snap(w,path,"%s_%d-%04d"%[tag,delta,h])
 			return
 		if "crowns" in w.args:
 			for tag in TREELINE:
@@ -633,11 +645,12 @@ func measure(w,path):
 		var shots=["town","farm","forest","elm","timber","station","dairy","meadow","night","travel"]
 		var crowns="crowns" in w.args
 		if crowns:shots=["pasture","pine","hardwood","birch","fork","rise"]
+		if "skyline" in w.args:shots=SKYLINE.keys()
 		if "sprint" in w.args:shots=["travel","boost"]
 		if "narrow" in w.args:w.valley.frame_budget_usec=640
 		if w.mode!="World":shots=["dairy","forest","farm"]
 		for key in shots:
-			var entry=treeline(w,key) if crowns else SPOTS["town" if key=="night" else "driver" if key in ["travel","boost"] else key]
+			var entry=SKYLINE[key] if "skyline" in w.args else treeline(w,key) if crowns else SPOTS["town" if key=="night" else "driver" if key in ["travel","boost"] else key]
 			pose(w,entry)
 			w.set_hour(1260 if key=="night" else 720)
 			await wait_frames(60)

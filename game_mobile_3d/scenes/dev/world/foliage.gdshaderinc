@@ -14,6 +14,7 @@ varying float blade;
 varying vec3 axis;
 
 #ifdef TREE_CROWN
+#include "stand_range.gdshaderinc"
 uniform sampler2D leaf_print:filter_nearest_mipmap,repeat_enable;
 #endif
 void vertex(){
@@ -22,6 +23,7 @@ void vertex(){
 #ifdef TREE_CROWN
  // Thin the outer branches independently of the height of the stand.
  // The collision-bearing trunk is unchanged below breast height.
+ if(stand_range(MODEL_MATRIX[3].xyz,MAIN_CAM_INV_VIEW_MATRIX[3].xyz)>0.)VERTEX=vec3(0.);
  float family=fract(dot(MODEL_MATRIX[3].xz,vec2(.731,.413)));
  float width=fract(dot(MODEL_MATRIX[3].xz,vec2(.175,.727)));
  float crown=smoothstep(1.5,3.2,VERTEX.y);

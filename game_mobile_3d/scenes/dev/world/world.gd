@@ -238,7 +238,9 @@ func set_camera(which):
 		fly=Vector3(valley.offset.x+valley.span.x*.5,0,valley.offset.y+valley.span.y*.5)
 	if which>=3 and mode=="World" and street.plan.clinic:
 		for ch in street.plan.clinic.find_children("*","MeshInstance3D",true,false):ch.visibility_range_end=0
-	valley.flora.overview.visible=which==4
+	# The gameplay orbit only renders the first 72 m.
+	valley.flora.overview.visible=which!=0
+	valley.flora.skyline.set_shader_parameter("atlas",which==4)
 	if labels:labels.visible=which==4
 	street.lighting()
 	if which==4 or which==3:camera.environment.fog_enabled=false

@@ -14,15 +14,14 @@ var active={}
 var waiting=[]
 var cursor=Vector2.INF
 var overview=Node3D.new()
-var plate=BoxMesh.new()
+var skyline=ShaderMaterial.new()
 var herbs=[]
 var batch=SurfaceTool.new()
 var bark_pass=false
 func setup(m,t):
 	map=m
 	add_child(overview)
-	overview.hide()
-	plate.material=mat
+	skyline.shader=preload("skyline.gdshader")
 	mat.shader=preload("leaves.gdshader")
 	canopy_mat.shader=preload("crown.gdshader")
 	canopy_mat.set_shader_parameter("leaf_print",Ecology.canopy_print())
@@ -135,7 +134,6 @@ func height_at(x,z):
 	var t=x-.5-u
 	return lerpf(lerpf(map.ground(u,v),map.ground(u+1,v),t),lerpf(map.ground(u,v+1),map.ground(u+1,v+1),t),z-.5-v)
 # These receive permanent collision from StreetKit. Only stream the visuals.
-var street_markers:Array[Transform3D]=[]
 func street_tree(point:Vector3,h:float,spread:float,fruit:=false):
 	# Group sparse streets from four neighbouring cells at their centre.
 	# Keep each rural cell separate where natural stands already use the batch.
@@ -155,22 +153,43 @@ func street_tree(point:Vector3,h:float,spread:float,fruit:=false):
 	var group=catalog[tile]
 	if not group.has(kind):group[kind]=[]
 	group[kind].append(transform_tree)
-	street_markers.append(Transform3D(Basis.from_scale(Vector3(5.6*reach,h*.58,5.4*reach)),point+Vector3.UP*h*.61))
 
+# Shared canopy silhouettes cover both the distant skyline and atlas.
+# Clusters are coarser than the near stand but keep the exact tree transforms.
 func finish_street_trees():
-	if street_markers.is_empty():return
-	var proxy=MultiMesh.new()
-	proxy.transform_format=MultiMesh.TRANSFORM_3D
-	proxy.use_colors=true
-	proxy.mesh=plate
-	proxy.instance_count=street_markers.size()
-	for i in proxy.instance_count:
-		proxy.set_instance_transform(i,street_markers[i])
-		proxy.set_instance_color(i,Color("506b34").srgb_to_linear())
-	var markers=MultiMeshInstance3D.new()
-	markers.multimesh=proxy
-	overview.add_child(markers)
-	street_markers.clear()
+	var mesh=QuadMesh.new()
+	mesh.material=skyline
+	var batches={}
+	var colors=[]
+	for code in ["315335","3a5c36","668338","496726","81994b","a87833","605041","ffffff","628133","61763b"]:
+		colors.append(Color(code).srgb_to_linear())
+	for key in catalog:
+		var cell=Vector2i((Vector2(key)/150.).floor())
+		for id in catalog[key]:
+			if id==OUTCROP:continue
+			if not batches.has(cell):batches[cell]=[]
+			batches[cell].append([id,catalog[key][id]])
+	for cell in batches:
+		var mm=MultiMesh.new()
+		mm.transform_format=MultiMesh.TRANSFORM_3D
+		mm.use_colors=true
+		mm.mesh=mesh
+		var count=0
+		for group in batches[cell]:count+=group[1].size()
+		mm.instance_count=count
+		var i=0
+		for group in batches[cell]:
+			var color=colors[group[0]]
+			color.a=group[0]*.1
+			for tr in group[1]:
+				mm.set_instance_transform(i,tr)
+				mm.set_instance_color(i,color)
+				i+=1
+		var layer=MultiMeshInstance3D.new()
+		layer.multimesh=mm
+		layer.extra_cull_margin=21.
+		layer.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		overview.add_child(layer)
 
 func canopy(key):
 	rng.seed=hash(key)+1971
@@ -222,20 +241,6 @@ func canopy(key):
 		if map.land[idx]<=2:
 			map.land[idx+2]=255
 	stands[key]=trunks
-	if trunks.size():
-		var crowns=MultiMesh.new()
-		crowns.transform_format=MultiMesh.TRANSFORM_3D
-		crowns.use_colors=true
-		crowns.mesh=plate
-		crowns.instance_count=trunks.size()
-		for i in trunks.size():
-			var t=trunks[i]
-			var size=t.basis.get_scale().x
-			crowns.set_instance_transform(i,Transform3D(Basis.from_scale(Vector3(5,5,5)*size),t.origin+Vector3.UP*6.7*size))
-			crowns.set_instance_color(i,Color("375937").lerp(Color("7e963d"),rand()).srgb_to_linear())
-		var layer=MultiMeshInstance3D.new()
-		layer.multimesh=crowns
-		overview.add_child(layer)
 	# Separate RNG stream, sparse ledges on exposed bedrock. Do not seed
 	# cliff props on the farm road, the playable ford, or the survey lookout.
 	rng.seed=hash(key)+4201
@@ -259,20 +264,20 @@ func canopy(key):
 		outcrops[key]=stone_rows
 	catalog[key]=groups
 
-# Keep only the seed placements resident. Full crowns come in ahead of
-# the far clip and are released outside a second radius on the return trip.
+# Full crowns are preloaded before the silhouette handoff. A wider
+# release radius keeps a turn at a cell boundary from reloading them.
 func stream(here:Vector2,force):
 	if force or cursor.distance_squared_to(here)>1024:
 		cursor=here
 		waiting.clear()
 		for key in active.keys():
-			if here.distance_squared_to(Vector2(key)+Vector2(25,25))>500.*500.:
+			if here.distance_squared_to(Vector2(key)+Vector2(25,25))>422.*422.:
 				active[key].free()
 				active.erase(key)
 		for key in catalog:
 			if active.has(key) or catalog[key].is_empty():continue
 			var d=here.distance_to(Vector2(key)+Vector2(25,25))
-			if d<458.:waiting.append([d,key])
+			if d<386.:waiting.append([d,key])
 		waiting.sort_custom(func(a,b):return a[0]<b[0])
 	var start=Time.get_ticks_usec()
 	while not waiting.is_empty():
@@ -294,7 +299,8 @@ func detail(key,groups):
 		n.multimesh=mm
 		cluster.add_child(n)
 		n.extra_cull_margin=.65
-		n.visibility_range_end=366.
+		# Allow an extra half diagonal for the grouped street blocks.
+		n.visibility_range_end=366. if id==OUTCROP or key.x%50!=0 else 312.
 		n.visibility_range_end_margin=20
 func sprig(p,axis,h,c):
 	var top=Vector3.UP*h
