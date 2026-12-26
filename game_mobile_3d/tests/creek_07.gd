@@ -97,5 +97,29 @@ func tour6():
 			await shot47(f+"plan",65)
 			if not s.covered:s.command("roof")
 			await wait_frames(60)
+func station6():
+	u.nav.go("house7")
+	s.command("fresh")
+	lab.lighting.set_minutes(1260)
+	s.lighting()
+	s.review.inspect(s,1)
+	await sample48("vhs",s.view)
+	for key in ["goods","reserve"]:s.home().layers[key].hide()
+	await sample48("empty",s.view)
+	for key in ["goods","reserve"]:s.home().layers[key].show()
+	s.practicals.shadows=false
+	s.practicals.last=Vector3.INF
+	s.frame_view()
+	await sample48("unshadowed",s.view)
+	s.practicals.shadows=true
+	s.practicals.last=Vector3.INF
+	s.review.inspect(s,0)
+	await sample48("glass",s.view)
+	for node in s.home().layers.glass.get_children():node.hide()
+	await sample48("bare",s.view)
+	for node in s.home().layers.glass.get_children():node.show()
+	s.next_stop(3)
+	await sample48("follow",s.view)
+	s.pov()
+	await sample48("eyes",s.view)
 func studio6():pass
-func station6():pass
