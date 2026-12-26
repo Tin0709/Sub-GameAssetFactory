@@ -45,25 +45,30 @@ void vertex(){
 	vec3 sides=vec3(length(MODEL_MATRIX[0].xyz),length(MODEL_MATRIX[1].xyz),length(MODEL_MATRIX[2].xyz));
 	vec3 keep=vec3(UV.x==0.?1.:0.,UV.x==1.?1.:0.,UV.x==2.?1.:0.);
 	if(!flat_lod && (INSTANCE_CUSTOM.y<4096. || INSTANCE_CUSTOM.y>=9216.))VERTEX-=sign(VERTEX)*(1.-keep)*INSTANCE_CUSTOM.x/sides;
-	local=VERTEX*sides;
-	unit_pos=VERTEX;
-	vec3 face=abs(NORMAL);
+	// Profile batches carry the unit projection and face frame explicitly.
+	bool joined=UV.x>8.;
+	vec3 point=joined?CUSTOM0.xyz:VERTEX;
+	vec3 axis=joined?CUSTOM1.xyz:NORMAL;
+	vec4 part=joined?vec4(0.,CUSTOM0.w,0.,CUSTOM1.w):INSTANCE_CUSTOM;
+	local=point*sides;
+	unit_pos=point;
+	vec3 face=abs(axis);
 	bool top=face.y>.75;
-	plane=top?local.xz:face.x>.75?local.zy:local.xy;
-	if(mod(INSTANCE_CUSTOM.w,2.)>.5)plane=plane.yx;
-	float print_id=floor(INSTANCE_CUSTOM.y/32.);
+	plane=joined?UV-vec2(16.,0.):top?local.xz:face.x>.75?local.zy:local.xy;
+	if(mod(part.w,2.)>.5)plane=plane.yx;
+	float print_id=floor(part.y/32.);
 	panel_face=vec2(-1.,0.);
 	if(print_id>=10.){
-		float orientation=top?(NORMAL.y>0.?1.:-1.):face.x>.75?2.:NORMAL.z>.75?3.:0.;
+		float orientation=top?(axis.y>0.?1.:-1.):face.x>.75?2.:axis.z>.75?3.:0.;
 		int tile=print_id>=288.?int(print_id)-204:print_id>=64.?int(print_id)-44:int(mod(print_id,32.))-10;
 		bool up=orientation==1., front=orientation==3., side=orientation==2.;
-		vec2 coord=(up?VERTEX.xz:side?vec2(VERTEX.z,-VERTEX.y):vec2(VERTEX.x,-VERTEX.y))+.5;
+		vec2 coord=(up?point.xz:side?vec2(point.z,-point.y):vec2(point.x,-point.y))+.5;
 		bool paint=true;
 		bool coarse=print_id>=32. && print_id<64.;
 		if(print_id>=372.){
 			int key=int(print_id)-372;
 			int route=key/112;
-			if((route==8 || (route==5 && (key%112==89 || key%112==80))) && NORMAL.z<-.75)coord.x=1.-coord.x;
+			if((route==8 || (route==5 && (key%112==89 || key%112==80))) && axis.z<-.75)coord.x=1.-coord.x;
 			tile=168+key%112;
 			bool vertical=face.y<.75;
 			bool both=face.z>.75;
@@ -83,14 +88,15 @@ void vertex(){
 				else if(!front)tile+=2;
 			}
 			// Project one label over the oblique side facets of the sack.
-			if(key%112==96 && NORMAL.z>.36){
+			if(key%112==96 && axis.z>.36){
 				paint=true;
-				coord=vec2(VERTEX.x,-VERTEX.y)+.5;
+				coord=vec2(point.x,-point.y)+.5;
 			}
-			if(key%112==21 && NORMAL.x>.28){
+			if(key%112==80 && both)coord=vec2(.5-(coord.y-.5)*2.8,coord.x);
+			if(key%112==21 && axis.x>.28){
 				paint=true;
 				tile=268;
-				coord=vec2(VERTEX.z,-VERTEX.y)+.5;
+				coord=vec2(point.z,-point.y)+.5;
 			}
 		}else if(tile>=20){
 			paint=(tile==28 || tile==29 || tile==35 || tile==36 || tile==39 || tile==47 || tile==53 || tile==57)?up:front;
@@ -125,7 +131,7 @@ void vertex(){
 			UV=coord;
 		}
 	}
-	spec=INSTANCE_CUSTOM;
+	spec=part;
 	if(print_id>=128. && print_id<288.)spec.x=round(7.*sides.x/sides.y);
 	spec.w=mod(spec.w,8.);
 	vec3 dir=normalize(MODEL_MATRIX[0].xyz*NORMAL.x/sides.x+MODEL_MATRIX[1].xyz*NORMAL.y/sides.y+MODEL_MATRIX[2].xyz*NORMAL.z/sides.z);
@@ -135,7 +141,7 @@ void vertex(){
 	tangent_v=cross(n,tangent_u);
 	p=(to_store*MODEL_MATRIX*vec4(VERTEX,1.)).xyz;
 	// Shared elevation origin through doors, returns and multi-part headers.
-	if(INSTANCE_CUSTOM.w>=8. && abs(n.y)<.75){
+	if(part.w>=8. && abs(n.y)<.75){
 		plane=vec2(abs(n.z)>.5?p.x:p.z,p.y);
 		if(mod(spec.w,2.)>.5)plane=plane.yx;
 	}

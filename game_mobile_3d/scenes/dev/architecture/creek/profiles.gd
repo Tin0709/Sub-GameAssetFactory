@@ -97,3 +97,59 @@ func build(id):
 	var result=ArrayMesh.new()
 	result.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,arr)
 	return result
+
+# No surface breaks between static profiles sharing a cell. Keep unmodified
+# instances available to Inspector without attaching invisible draw nodes.
+class Slice:
+	var multimesh:MultiMesh
+	var joined:MeshInstance3D
+	var material_override:Material:
+		get:return joined.material_override
+	func _init(source:MultiMesh,draw:MeshInstance3D):
+		multimesh=source
+		joined=draw
+
+static func join(list:Array)->Mesh:
+	var xyz=PackedVector3Array()
+	var nrm=PackedVector3Array()
+	var idx=PackedInt32Array()
+	var uv=PackedVector2Array()
+	var col=PackedColorArray()
+	var src=PackedFloat32Array()
+	var face_data=PackedFloat32Array()
+	for mm in list:
+		var arrays=mm.mesh.surface_get_arrays(0)
+		var verts=arrays[Mesh.ARRAY_VERTEX]
+		var ns=arrays[Mesh.ARRAY_NORMAL]
+		for i in mm.instance_count:
+			var xf=mm.get_instance_transform(i)
+			var size=xf.basis.get_scale()
+			var rot=xf.basis.orthonormalized()
+			var ink=mm.get_instance_custom_data(i)
+			var tint=mm.get_instance_color(i)
+			assert(ink.r==0. and ink.b==0.)
+			var start=xyz.size()
+			for j in verts.size():
+				var v=verts[j]
+				var n=ns[j]
+				xyz.append(xf*v)
+				nrm.append(rot*n)
+				col.append(tint)
+				src.append_array([v.x,v.y,v.z,ink.g])
+				face_data.append_array([n.x,n.y,n.z,ink.a])
+				var p=v*size
+				uv.append(Vector2(16.+(p.z if absf(n.x)>.75 else p.x),p.z if absf(n.y)>.75 else p.y))
+			for k in arrays[Mesh.ARRAY_INDEX]:idx.append(k+start)
+	var data=[]
+	data.resize(Mesh.ARRAY_MAX)
+	data[Mesh.ARRAY_VERTEX]=xyz
+	data[Mesh.ARRAY_NORMAL]=nrm
+	data[Mesh.ARRAY_INDEX]=idx
+	data[Mesh.ARRAY_COLOR]=col
+	data[Mesh.ARRAY_TEX_UV]=uv
+	data[Mesh.ARRAY_CUSTOM0]=src
+	data[Mesh.ARRAY_CUSTOM1]=face_data
+	var flags=(Mesh.ARRAY_CUSTOM_RGBA_FLOAT<<Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT)|(Mesh.ARRAY_CUSTOM_RGBA_FLOAT<<Mesh.ARRAY_FORMAT_CUSTOM1_SHIFT)
+	var mesh=ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,data,[],{},flags)
+	return mesh

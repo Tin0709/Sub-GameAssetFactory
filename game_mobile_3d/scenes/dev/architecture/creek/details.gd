@@ -441,11 +441,8 @@ func draw_panel(t):
 			p.fill(Color("a9b8be"))
 			r(13,8,6,7,M)
 			r(10,9,12,7,"d8dbd0")
-			for i in 2:
-				for j in 7:
-					for x in 5:
-						if loom_ref.font[str(i+1)][j] & (16>>x):r(11+j,17-i*6-x,1,1,K)
-			for x in [4,28]:r(x,1,1,20,P)
+			text("12",10,9,K)
+			for y in [4,28-8]:r(1,y,30,1,P)
 		82:
 			p.fill(Color("954130"))
 			r(26,0,6,24,S)

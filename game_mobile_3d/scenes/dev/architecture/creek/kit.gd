@@ -298,6 +298,12 @@ func finish()->void:
 		holder.name=group
 		add_child(holder)
 		layers[group]=holder
+		var cells={}
+		for key in batches[group]:
+			if key.y>=6:
+				var cell=Vector2i(key.x,key.z)
+				if not cells.has(cell):cells[cell]=[]
+				cells[cell].append(str(group,"/",key))
 		for key in batches[group]:
 			var raw:Array=batches[group][key]
 			var id:=str(group,"/",key)
@@ -315,6 +321,8 @@ func finish()->void:
 					mm.set_instance_color(i,raw[i*3+1])
 					mm.set_instance_custom_data(i,raw[i*3+2])
 				shared_batches[id]=mm
+			var cell_id:=Vector2i(key.x,key.z)
+			if key.y>=6 and cells[cell_id].size()>1:continue
 			var node:=MultiMeshInstance3D.new()
 			node.multimesh=shared_batches[id]
 			node.material_override=mat
@@ -323,6 +331,22 @@ func finish()->void:
 			if key.y==2 or group in ["goods","reserve","text","story","wear"]:
 				node.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 				if group in ["goods","reserve"]:node.visibility_range_end=68.
+		for cell in cells:
+			var ids=cells[cell]
+			if ids.size()<2:continue
+			var cache_key=str("profiles/",group,"/",cell)
+			if not shared_batches.has(cache_key):
+				var sources=[]
+				for id in ids:sources.append(shared_batches[id])
+				shared_batches[cache_key]=Form.join(sources)
+			var joined=MeshInstance3D.new()
+			joined.mesh=shared_batches[cache_key]
+			joined.material_override=mat
+			if group in ["goods","reserve","text","story","wear"]:
+				joined.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+				if group in ["goods","reserve"]:joined.visibility_range_end=68.
+			holder.add_child(joined)
+			for id in ids:batch_nodes[id]=Form.Slice.new(shared_batches[id],joined)
 	batches.clear()
 
 # Original five-column sign alphabet. Each continuous horizontal stroke shares one prism.
@@ -392,7 +416,7 @@ func trim_loop(hx:float,hz:float,y:float,h:float,t:float,color,kind:int,glow:=0.
 		box(0,y,side*(hz-t*.5),2.*hx,h,t,color,kind,0.,glow)
 		box(side*(hx-t*.5),y,0,t,h,2.*(hz-t),color,kind,0.,glow)
 
-# CP10.5 • New drawings occupy the last six rows on Loom. A print can address
+# CP10.5 • New drawings occupy the last nine rows on Loom. A print can address
 # different faces without decal geometry or a new material.
 const Form=preload("profiles.gd")
 enum Faces {FRONT, TOP, WRAP, COVER, STACK, PAIR, ALL, ENDS, TILL}
