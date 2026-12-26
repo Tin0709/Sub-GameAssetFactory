@@ -201,7 +201,7 @@ func setup(owner):
 	if explicit.size()>0:
 		if not nav.load_view(explicit[0].trim_prefix("--review-state=")):toast("Không mở được góc đã lưu")
 	elif sticky and not args.has("--homes") and not args.has("--fuel") and not args.has("--alder"):
-		nav.load_view(session_path)
+		if not nav.load_view(session_path) and args.has("--creek"):nav.go("district")
 	sync()
 	place()
 
