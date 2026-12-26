@@ -41,7 +41,7 @@ func shade(x,z,w,d,fade:float,strength:float)->void:
 var country
 var rural_exit:=false
 var east_exit:=false
-func start(seed_id:int,west_exit:=false)->void:
+func start(seed_id:int,west_exit:=false,wide_review:=false)->void:
 	rng.seed=seed_id
 	add_child(solid)
 	box(0,-.62,0,440,1,440,"76854f")
@@ -50,10 +50,18 @@ func start(seed_id:int,west_exit:=false)->void:
 		if s<0 and west_exit:
 			# Follow Mill Road to its actual end at -114, retaining the town edge elsewhere.
 			wall(-100,3,-41.25,1,8,118.5)
-			wall(-100,3,65.25,1,8,70.5)
-			wall(-107,-.5,24,14,1,12)
-			wall(-114,3,24,1,8,13)
-			for z in [18.,30.]:wall(-107,3,z,14,8,1)
+			if wide_review:
+				# Carry the road's floor around the corner. A wall through
+				# the review lot here used to split the larger buildings.
+				wall(-107,-.5,41.,14,1,46)
+				wall(-114,3,41.,1,8,47)
+				wall(-100,3,82.,1,8,37.)
+				for z in [18.,64.]:wall(-107,3,z,14,8,1)
+			else:
+				wall(-100,3,65.25,1,8,70.5)
+				wall(-107,-.5,24,14,1,12)
+				wall(-114,3,24,1,8,13)
+				for z in [18.,30.]:wall(-107,3,z,14,8,1)
 		elif s>0 and east_exit:
 			wall(100,3,-59,1,8,82)
 			wall(100,3,70.5,1,8,60)

@@ -30,11 +30,12 @@ const SIZE:=[73.,65.,89.,28.]
 const HOMES:=["d6ba89","d6d0b7","9aaba3","ba8160","e2cfa9","9b5945"]
 const SHINGLES:=["635047","4d5050","654339","88453c","484a52","645346"]
 
+const REVIEW_CENTER=Vector3(-96.,0.,44.5)
 var review_pad:=false
 func build(index:int)->void:
 	east_exit=has_fire_plot(index==3) and not Array(OS.get_cmdline_user_args()).any(func(a):return a in ["--cp06","--cp07","--cp08"])
 	rural_exit=east_exit and "--cp09" not in OS.get_cmdline_user_args()
-	start(427+mini(index,2),has_fire_plot(index==3))
+	start(427+mini(index,2),has_fire_plot(index==3),review_pad)
 	match index:
 		0:crossing()
 		1:row()
@@ -63,13 +64,13 @@ func build(index:int)->void:
 		rng.state=forest_state
 	if review_pad:
 		frame=Transform3D.IDENTITY
-		reserve(-88,41,23,24,8.)
-		patch(-88,41,21.,23.5,"869449",-.092)
+		reserve(REVIEW_CENTER.x,REVIEW_CENTER.z,35.,30.,2.)
+		patch(REVIEW_CENTER.x,REVIEW_CENTER.z,34.32,28.6,"869449",-.092)
 	woodland()
 
 # Keep woodland RNG stable outside the motel plot and sight triangle.
 func tree(x:float,z:float,h:float,y:=0.,street:=true)->void:
-	if (review_pad and Rect2(-112.,19.,46.,46.).has_point(Vector2(x,z))) or (homes.size()>8 and Rect2(-4.,30.,36.,22.).has_point(Vector2(x,z))) or (homes.size()>7 and Rect2(-59.7,29.,31.,20.).has_point(Vector2(x,z))) or (homes.size()>3 and Rect2(49.,-65.,55.,48.).has_point(Vector2(x,z))) or (homes.size()>4 and Rect2(-105.,-17.,39.,47.).has_point(Vector2(x,z))):
+	if (review_pad and Rect2(-119.,19.,53.,50.).has_point(Vector2(x,z))) or (homes.size()>8 and Rect2(-4.,30.,36.,22.).has_point(Vector2(x,z))) or (homes.size()>7 and Rect2(-59.7,29.,31.,20.).has_point(Vector2(x,z))) or (homes.size()>3 and Rect2(49.,-65.,55.,48.).has_point(Vector2(x,z))) or (homes.size()>4 and Rect2(-105.,-17.,39.,47.).has_point(Vector2(x,z))):
 		rng.randf_range(.85,1.15)
 		rng.randi()
 		for j in (11 if street else 3):rng.randf_range(.48,.81)
@@ -237,6 +238,7 @@ func brook_reserve()->void:
 	for i in range(-120,120,4):
 		if rural_exit and i>=100:continue
 		var z:=62.+roundf(3*sin(i*.084))
+		if review_pad and i< -80:z+=minf(10.,(-80.-i)*1.25)
 		patch(i+2,z,4,15,"a19b75",-.095)
 		patch(i+2,z,4,11,"497475",-.082)
 		reserve(i+2,z,4,16,0.)

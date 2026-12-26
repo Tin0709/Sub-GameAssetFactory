@@ -305,7 +305,7 @@ func preview_lot(lot:String)->void:
 		previous.free()
 	var sample=preload("../world/lot_factory.gd").create(lot)
 	plan.add_child(sample)
-	sample.position=Vector3(-88,0,41)
+	sample.position=plan.REVIEW_CENTER
 	sample.rotation.y=PI
 	sample.build_lot(lot)
 	sample.condition(aged)
@@ -424,7 +424,7 @@ func set_lens(index:int,extra:=false)->void:
 	if residential>=5:pos=Vector2(home().position.x-home().entrance,29.45)
 	if residential>=9:
 		cam_y=home().position.y
-		var door=home().to_global(Vector3(0,0,home().depth+4.))
+		var door=home().to_global(Vector3(home().entrance if home() is CountyHome else 0.,0,home().depth+4.))
 		pos=Vector2(door.x,door.z)
 	if residential==8:pos=Vector2(14.,29.64)
 	if residential==4:pos=Vector2(-81.37,9.)
@@ -617,7 +617,7 @@ func _process(dt:float)->void:
 	if input.is_zero_approx():return
 	var move:=Vector3(input.x,0,input.y).rotated(Vector3.UP,orbit)
 	target+=move*dt*(6. if lens==2 else view.size*.49)
-	target.x=clampf(target.x,-98.,418. if plan.country else 218. if plan.east_exit else 98.)
+	target.x=clampf(target.x,-113. if plan.review_pad else -98.,418. if plan.country else 218. if plan.east_exit else 98.)
 	target.z=clampf(target.z,-138. if plan.country else -98.,127. if plan.country else 98.)
 	if lens==2 and plan.country and target.x>100.:
 		var a=plan.country.to_local(target)
