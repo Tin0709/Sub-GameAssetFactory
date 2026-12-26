@@ -22,7 +22,7 @@ func cushion(x,y,z,w,d,c,turn:=0.)->void:
 func quilt(x,z,w,d,c,trim)->void:
 	tag_item("rug","Thảm dệt","decor",furnishing_slot,str(c,"-",w,"x",d),"living.gd::quilt")
 	box(x,.018,z,w,.021,d,c,CARPET,.005)
-	for side in [-1,1]:box(x,.016,z+side*(d*.5+.036),w,.019,.078,trim,ink(39,CLOTH))
+	for side in [-1,1]:box(x,.016,z+side*(d*.5+.039),w,.019,.078,trim,ink(39,CLOTH))
 	end_item()
 
 func sofa(c,n:=3)->void:
@@ -246,7 +246,7 @@ func laundry()->void:
 	base(0,.474,0,.795,.948,.706,MILK,ink(31,METAL),.03)
 	box(0,.505,.359,.563,.564,.043,IRON,METAL,.013)
 	box(0,.502,.392,.429,.424,.052,"476777",GLAZE,.015)
-	for i in 3:box(.043,.984+.08*i,0,.496,.087,.419,[MOSS,MILK,LINEN][i],ink(24,CLOTH),.026)
+	for i in 3:box(.043,.9915+.087*i,0,.496,.087,.419,[MOSS,MILK,LINEN][i],ink(24,CLOTH),.026)
 	end_item()
 
 func tub()->void:
@@ -258,7 +258,7 @@ func tub()->void:
 		box(s*.817,.41,0,.134,.351,.647,MILK,CHINA,.023)
 	box(.636,.604,-.249,.069,.303,.066,SILVER,METAL,.012)
 	box(.558,.735,-.245,.209,.061,.071,SILVER,METAL,.012)
-	box(.812,.647,.041,.171,.124,.499,DENIM,ink(24,CLOTH),.031)
+	box(.812,.645,.041,.171,.124,.499,DENIM,ink(24,CLOTH),.031)
 	end_item()
 
 func landscape()->void:

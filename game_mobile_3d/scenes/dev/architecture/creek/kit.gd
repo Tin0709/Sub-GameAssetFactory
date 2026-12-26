@@ -227,6 +227,11 @@ func box(x,y,z,w,h,d,c,kind:=0,edge:=.0,glow:=.0,vertical:=false)->void:
 	else:
 		key.x=floori((pos.x+5.)/11.)
 		key.z=int(pos.z>3.08)
+	# A house is one room-scale footprint. Keep independent visibility layers.
+	# Limit extra card draws to one per visibility group in each shop.
+	if joint_span==24 or key.y==2:
+		key.x=0
+		key.z=0
 	if not batches.has(layer):batches[layer]={}
 	if not batches[layer].has(key):batches[layer][key]=[]
 	var parts:Array=batches[layer][key]
@@ -311,7 +316,7 @@ func finish()->void:
 			node.material_override=mat
 			holder.add_child(node)
 			batch_nodes[id]=node
-			if group in ["goods","reserve","text","story","wear"]:
+			if key.y==2 or group in ["goods","reserve","text","story","wear"]:
 				node.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 				if group in ["goods","reserve"]:node.visibility_range_end=68.
 	batches.clear()

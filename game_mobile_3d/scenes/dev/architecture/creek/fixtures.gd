@@ -107,8 +107,8 @@ func desk()->void:
 	computer(-.225,.851,-.06)
 	tag_item("folders","Tập hồ sơ","office",furnishing_slot,"base","fixtures.gd::desk")
 	for j in 3:
-		box(.994,.879+.061*j,.089,.52,.059,.388,["99633a","538377","964431"][j],CLOTH,.009)
-		box(.994,.88+.061*j,.285,.485,.045,.012,PAPERWHITE)
+		box(.994,.8805+.059*j,.089,.52,.059,.388,["99633a","538377","964431"][j],CLOTH,.009)
+		box(.994,.8805+.059*j,.285,.485,.045,.012,PAPERWHITE)
 	end_item()
 	tag_item("mug","Cốc sứ","kitchen",furnishing_slot,"green","fixtures.gd::desk")
 	box(1.29,.947,-.219,.161,.192,.161,GREEN,CHINA,.021)
@@ -123,8 +123,7 @@ func desk()->void:
 	for i in 4:
 		var a:=.456+.37*i
 		var b:=1.8+sin(i*5.)*.097
-		box(a,b,-.418,.31,.453,.027,PAPERWHITE if i!=2 else "a1c4bd")
-		for j in 4:box(a,b+.083-j*.058,-.401,.19-j*.017,.016,.01,"947d63")
+		box(a,b,-.418,.31,.453,.027,PAPERWHITE if i!=2 else "a1c4bd",ink(41,CLOTH))
 		box(a,b+.201,-.401,.028,.037,.024,RED,METAL)
 	end_item()
 
@@ -178,16 +177,15 @@ func washroom(compact:=false)->void:
 	box(0,.074,0,.635,.14,.565,INK,METAL,.015)
 	box(0,.426,0,.796,.655,.648,"4e756d",WOOD,.017)
 	for s in [-1,1]:
-		box(s*.188,.436,.336,.36,.571,.06,"699083",WOOD,.009,0.,true)
-		box(s*.188,.436,.37,.278,.47,.024,"577c73",WOOD,.006,0.,true)
+		box(s*.188,.436,.336,.36,.571,.085,"699083",ink(23,WOOD),0.,0.,true)
 		box(s*.074,.579,.405,.044,.146,.067,SILVER,METAL,.008)
 	box(0,.768,0,.89,.088,.811,"ded6be",CHINA,.022)
 	box(0,.817,.044,.568,.019,.482,"abbab5",CHINA)
 	box(0,.832,.021,.084,.014,.082,IRON,METAL)
 	for s in [-1,1]:
-		box(s*.366,.865,0,.167,.174,.837,MILK,CHINA,.028)
-	box(0,.865,.349,.579,.174,.142,MILK,CHINA,.02)
-	box(0,.865,-.305,.579,.174,.227,MILK,CHINA,.02)
+		box(s*.366,.865,0,.154,.174,.837,MILK,CHINA)
+	box(0,.865,.349,.578,.174,.142,MILK,CHINA,.02)
+	box(0,.865,-.305,.578,.174,.227,MILK,CHINA,.02)
 	box(0,1.083,-.294,.079,.284,.079,SILVER,METAL,.011)
 	box(0,1.195,-.171,.087,.075,.286,"a7babd",METAL,.013)
 	box(0,1.15,-.064,.069,.088,.068,IRON,METAL,.009)

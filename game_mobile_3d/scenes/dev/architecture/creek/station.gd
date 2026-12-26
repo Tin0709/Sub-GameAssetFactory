@@ -137,7 +137,7 @@ func equipment()->void:
 	base(0,1.034,0,1.227,2.062,1.106,BIRD,METAL,.052)
 	box(0,1.104,.561,1.093,1.676,.067,INK,PLASTIC,.021)
 	box(-.153,1.288,.602,.729,1.212,.044,"873127",METAL,.011)
-	word("POP",-.152,1.695,.64,.036,WHITE,.68)
+	word("POP",-.152,1.695,.628,.036,WHITE,.68)
 	box(-.152,1.124,.641,.557,.771,.047,BIRD,ink(32,PLASTIC),0.,.23)
 	box(.359,1.336,.613,.293,.587,.069,IRON,METAL,.018)
 	box(.349,1.471,.654,.149,.044,.023,INK)
@@ -161,12 +161,14 @@ func equipment()->void:
 	tag_item("air","Máy bơm hơi","gas","east","base","station.gd::equipment","Sân trước")
 	base(0,.405,0,.239,.881,.24,NAVY,METAL)
 	box(0,1.122,0,.855,.807,.527,BIRD,METAL,.047)
-	word("AIR",0,1.294,.286,.035,WHITE,.14)
+	word("AIR",0,1.294,.268,.035,WHITE,.14)
 	box(0,1.041,.285,.448,.207,.069,WHITE,0,.019)
 	box(.12,1.047,.33,.071,.094,.048,BLACK)
-	for i in 19:
-		var a:=TAU*i/18.
-		line(Vector3(.484,.737+.4*sin(a),.299*cos(a)),Vector3(.484,.737+.4*sin(a+.35),.299*cos(a+.35)),.067,BLACK)
+	box(.48,1.124,0,.158,.091,.122,IRON,METAL)
+	for i in 12:
+		var a:=TAU*i/12.
+		var b:=TAU*(i+1)/12.
+		line(Vector3(.484,.737+.4*sin(a),.299*cos(a)),Vector3(.484,.737+.4*sin(b),.299*cos(b)),.067,BLACK)
 	end_item()
 	for s in [-1,1]:
 		at(s*7.319,0,-4.142,180.)
@@ -180,7 +182,7 @@ func equipment()->void:
 		box(x,1.492,.197,.533,.938,.09,SILVER,METAL,.019)
 		box(x,1.672,.25,.259,.223,.053,WHITE,0,.023)
 		box(x,.521,.045,.094,1.12,.091,IRON,METAL)
-		for j in 3:box(x,1.118+j*.072,.249,.357,.029,.04,IRON,METAL)
+		box(x,1.191,.243,.357,.207,.024,SILVER,ink(38,METAL))
 	end_item()
 	at(-4.98,0,-5.856,180.)
 	tag_item("bin","Thùng rác","utility","rear","base","station.gd::equipment","Sân sau")
@@ -265,8 +267,7 @@ func inside()->void:
 	word("LOTTO",-1.36,1.734,.391,.024,WHITE)
 	layer="fresh"
 	for i in 4:
-		box(-1.682+i*.224,1.146,.234,.197,.159,.272,TINS[i],PACK,.012)
-		box(-1.682+i*.224,1.175,.375,.109,.052,.016,WHITE)
+		box(-1.682+i*.224,1.146,.234,.197,.159,.272,TINS[i],ink(25,PACK))
 	end_item()
 	layer="staff"
 	at(7.153,.034,2.087,-90.)
@@ -274,21 +275,21 @@ func inside()->void:
 	base(0,.511,0,2.947,.981,.995,NAVY,RIB,.026)
 	box(0,1.029,0,3.04,B_TOP,1.041,WHITE,STONE,.023)
 	for x in [-1.031,-.237,.557]:
-		box(x,1.163,0,.702,.151,.836,IRON,METAL,.026)
+		box(x,1.1565,0,.702,.151,.836,IRON,METAL,.026)
 		box(x,1.537,-.283,.65,.822,.219,INK,METAL,.019)
 		box(x,1.948,-.066,.698,.303,.718,RED if x<-.5 else TEA if x<0. else NAVY,METAL,.033)
 		box(x,1.765,.161,.156,.108,.157,SILVER,METAL,.019)
-		box(x,1.423,.117,.365,.335,.379,"562e21",GLAZE,.049)
+		box(x,1.413,.117,.365,.362,.379,"562e21",GLAZE,.049)
 		box(x,1.623,.117,.38,.078,.385,IRON,METAL,.021)
 		box(x+.218,1.431,.184,.123,.215,.129,BLACK,PLASTIC,.021)
-		word("HOUSE" if x<-.5 else "DECAF" if x<0. else "DARK",x,1.963,.315,.019,WHITE,.19)
+		word("HOUSE" if x<-.5 else "DECAF" if x<0. else "DARK",x,1.963,.297,.019,WHITE,.19)
 	for j in 2:
 		var z:float=j*.356-.172
 		box(1.166,1.257,z,.261,.351,.256,RED,PLASTIC,.021)
-		for i in range(6-j*2):box(1.166,1.439+i*.04,z,.288,.024,.28,WHITE,0,.005)
-		box(1.166,1.646-j*.08,z,.213,.019,.203,"9b886b")
+		box(1.166,1.534-j*.04,z,.288,.224-j*.08,.28,WHITE,ink(45,PLASTIC))
+		box(1.166,1.651-j*.08,z,.213,.019,.203,"9b886b")
 	box(0,2.434,-.425,2.759,.461,.15,OAK,WOOD,.034)
-	word("FRESH COFFEE",0,2.436,-.332,.031,WHITE,.45)
+	word("FRESH COFFEE",0,2.436,-.346,.031,WHITE,.45)
 	end_item()
 
 func remnants()->void:

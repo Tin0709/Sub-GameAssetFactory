@@ -111,8 +111,8 @@ func gondola(index:int)->void:
 	box(0,1.85,0,1.91,.125,length+.08,"ede0bf",METAL,.014)
 	box(0,2.17,length*.5-.32,.085,.83,.11,IRON,METAL)
 	box(0,2.56,length*.5-.23,1.41,.74,.14,GREEN,METAL,.022)
-	word("0"+str(index+1),0,2.56,length*.5-.139,.065)
-	word(["GRAIN","SOUP","TEA","SOAP","HOME"][index],0,1.32,length*.5+.086,.026)
+	word("0"+str(index+1),0,2.56,length*.5-.156,.065)
+	word(["GRAIN","SOUP","TEA","SOAP","HOME"][index],0,1.32,length*.5+.078,.026)
 	for k in 2:box(-.59+k*1.17,1.931,0,.043,.043,length,SILVER,METAL)
 
 func rack(w:float,levels:int,theme:int,standalone:bool):
@@ -125,8 +125,8 @@ func rack(w:float,levels:int,theme:int,standalone:bool):
 	for j in levels:
 		var y:=(.205 if not standalone else .16)+j*.414
 		box(0,y,.01,w-(.21 if standalone else 0.),.085,depth-(.15 if standalone else 0.),"d3c5aa",METAL,.012)
-		box(0,y,depth*.5+(.026 if not standalone else -.049),w,.069,.045,RED if j%2==0 else GREEN)
-		products(w-.16,y+.04,depth*.5-.135,theme,j)
+		box(0,y,depth*.5+(.032 if not standalone else -.043),w-.018,.069,.045,RED if j%2==0 else GREEN)
+		products(w-.16,y+.0425,depth*.5-.135,theme,j)
 
 func products(w:float,y:float,z:float,theme:int,row:int)->void:
 	var old:=layer
@@ -180,15 +180,15 @@ func produce(x,z,c)->void:
 		box(x,.966,z+1.046*s,1.38,.29,.08,"bd8a52",WOOD,.012)
 	box(x,.99,z,1.28,.23,.081,SAND,WOOD)
 	box(x,.83,z+1.105,.72,.38,.055,DARK,METAL,.012)
-	word({RED:".89","7ba246":".49","8caa53":".79","d5532e":".59"}.get(c,".69"),x,.84,z+1.146,.041,CREAM)
+	word({RED:".89","7ba246":".49","8caa53":".79","d5532e":".59"}.get(c,".69"),x,.84,z+1.136,.041,CREAM)
 	var old:=layer
 	layer="fresh"
 	for j in 8:
 		for i in 5:
 			var y:=.239+.027*sin(i*.8)+rng.randf_range(-.012,.025)
-			var px:float=x+(i-2)*.226+rng.randf_range(-.034,.03)
-			var pz:float=z+(j-3.5)*.237
-			box(px,.845+y*.5,pz,.225,y,.229,Color(c).lightened(rng.randf_range(.0,.17)),ink(36,PACK),.035 if i in [0,4] or j in [0,7] else 0.)
+			var px:float=x+(i-2)*.234+rng.randf_range(-.004,.004)
+			var pz:float=z+(j-3.5)*.232+(-.038 if j<4 else .038)
+			box(px,.845+y*.5,pz,.224,y,.223,Color(c).lightened(rng.randf_range(.0,.17)),ink(36,PACK),.035 if i in [0,4] or j in [0,7] else 0.)
 
 	layer=old
 	end_item()
@@ -199,22 +199,22 @@ func cold_wall(n:int,width:float,labels:=["MILK","BUTTER","EGGS","CHEESE","JUICE
 		frame=old.translated_local(Vector3((i-(n-1)*.5)*width,0,0))
 		tag_item("cooler","Tủ mát","shop",str(n,"-",labels[i]),str(width,"-",labels[i]),"retail.gd::cold_wall")
 		hit(0,1.2,0,width,2.4,1.15)
-		box(0,1.37,-.46,width,1.82,.22,INK,METAL,.022)
+		box(0,1.37,-.46,width-.02,1.82,.22,INK,METAL,.022)
 		box(0,.232,0,width,.464,1.13,SILVER,RIB,.02,0.,true)
 		for j in 4:
-			box(0,.52+j*.424,.065,width-.03,.06,.83,SILVER,METAL)
+			box(0,.52+j*.424,.057,width-.03,.06,.842,SILVER,METAL)
 			products(width-.12,.55+j*.424,.24,5,j)
 		var margin:=minf(.486*width,width*.5-.043)
 		for k in [-1,0,1]:
 			box(margin*k,1.34,.51,.076,2.09,.115,IRON,METAL,.013)
 			box(margin*k+.036,1.34,.57,.023,2.01,.02,COOL,0,0.,.73)
 		for k in [-1,1]:
-			box(k*.124,1.38,.61,.058,.59,.097,SILVER,METAL,.013)
-			for y in [1.15,1.61]:box(k*.124,y,.555,.047,.052,.037,IRON,METAL,.004)
+			box(k*.124,1.38,.603,.058,.59,.097,SILVER,METAL,.013)
+			for y in [1.15,1.61]:box(k*.124,y,.54,.047,.052,.069,IRON,METAL,.004)
 		pane(0,1.36,.535,width-.08,2.04)
 		box(0,2.45,0,width,.37,1.17,GREEN,METAL,.021)
 		box(0,2.27,.28,width-.24,.053,.47,COOL,0,0.,1.3)
-		word(labels[i],0,2.46,.607,.037)
+		word(labels[i],0,2.46,.589,.037)
 		end_item()
 	frame=old
 
@@ -230,21 +230,21 @@ func bakery():
 	base(0,.51,.68,6.84,1.04,1.38,OAK,WOOD,.031)
 	box(0,1.08,.68,6.98,B_TOP,1.45,CREAM,STONE,.021)
 	box(0,.644,1.401,3.74,.516,.09,GREEN,METAL,.014)
-	word("FRESH DAILY",0,.643,1.46,.046)
+	word("FRESH DAILY",0,.643,1.45,.046)
 	for i in 3:
 		box(-2.25+i*2.25,1.75,.72,2.23,.099,1.28,GREEN,METAL,.02)
 		pane(-2.25+i*2.25,1.42,1.33,2.18,.59)
-	for x in [-2.25,0.,2.25]:box(x,1.641,1.385,.46,.051,.089,IRON,METAL,.012)
+	for x in [-2.25,0.,2.25]:box(x,1.641,1.36,.46,.051,.089,IRON,METAL,.012)
 	for i in 4:box(-3.38+2.25*i,1.42,1.34,.078,.72,.085,SILVER,METAL)
 	box(0,2.7,-.66,6.9,1.01,.21,RED,WOOD,.018)
-	word("BAKERY",0,2.7,-.54,.098)
+	word("BAKERY",0,2.7,-.552,.098)
 	layer="fresh"
 	for i in 17:
 		for j in 2:
 			if (i+j*4)%7==0:continue
 			var x:float=-3.04+i*.38
 			var z:float=.39+j*.55
-			box(x,1.27,z,.35,.29,.51,"d39746" if i%3 else "b77839",ink(28,PACK),.042 if j==1 else 0.)
+			box(x,1.277,z,.35,.29,.51,"d39746" if i%3 else "b77839",ink(28,PACK),.042 if j==1 else 0.)
 	layer="fit"
 
 func register(i:int):
@@ -252,29 +252,29 @@ func register(i:int):
 	box(0,.061,0,1.1,.122,2.57,INK)
 	box(0,.32,1.335,1.11,.039,.028,SUN)
 	box(0,.62,1.335,.84,.4,.045,DARK,METAL,.011)
-	word("ALDER",0,.62,1.373,.023)
+	word("ALDER",0,.62,1.361,.023)
 	box(0,1.,0,1.31,B_TOP,2.81,SILVER,METAL,.022)
 	box(0,1.068,-.58,1.11,.04,1.53,INK,RIB)
 	box(.023,1.077,.41,.79,.034,.38,DARK,METAL)
 	box(.043,1.1,.41,.58,.02,.039,RED,0,0.,.8)
-	box(.49,1.36,.59,.48,.59,.39,"d7c6a4",METAL,.043)
+	box(.49,1.347,.59,.48,.59,.39,"d7c6a4",METAL,.043)
 	box(.49,1.47,.79,.39,.24,.05,DARK,ink(37,GLAZE),0.,.28)
 	box(-.44,1.87,-.19,.09,1.67,.09,IRON,METAL)
 	box(-.44,2.67,-.19,.59,.64,.47,RED if i==3 else GREEN,METAL,.04)
-	word(str(i),-.44,2.67,.062,.063,CREAM,.61)
+	word(str(i),-.44,2.67,.049,.063,CREAM,.61)
 	box(-.44,2.99,-.19,.57,.097,.42,BULB,0,.016,.85)
-	for k in 3:box(-.32+k*.23,1.24,1.05,.21,.35,.28,SAND,WOOD,.013)
+	for k in 3:box(-.32+k*.23,1.227,1.05,.21,.35,.28,SAND,WOOD,.013)
 
 func counter():
 	base(0,.54,0,4.7,1.08,1.15,OAK,WOOD,.028)
 	box(0,1.12,0,4.79,B_TOP,1.23,CREAM,STONE,.026)
-	word("SERVICE",0,.63,.602,.065)
-	box(.98,1.43,0,.72,.51,.62,"d3bb96",METAL,.045)
+	word("SERVICE",0,.63,.579,.065)
+	box(.98,1.427,0,.72,.51,.62,"d3bb96",METAL,.045)
 	box(.98,1.52,.323,.5,.22,.04,INK)
 	box(-1.75,1.298,0,.314,.251,.31,"b35836",CHINA,.024)
 	box(-1.75,1.421,0,.359,.077,.359,"df9456",CHINA,.013)
 	box(-1.75,1.464,0,.308,.023,.309,"503925",TAR)
-	for i in 4:box(-.91,1.23+i*.081,.1,.51,.079,.4,PAINT,CLOTH,.012)
+	for i in 4:box(-.91,1.2115+i*.079,.1,.51,.079,.4,PAINT,CLOTH,.012)
 
 func rooms()->void:
 	layer="staff"
@@ -287,7 +287,7 @@ func rooms()->void:
 			for t in [-1,1]:box(s*1.89,1.4,t*.57,.109,2.82,.111,GREEN,METAL,.014)
 		for h in [.23,1.17,2.14]:
 			box(0,h,0,3.91,.11,1.23,RED,METAL,.017)
-			for j in 4:carton(-1.38+j*.91,h+.062,.04,.84,.65,.79)
+			for j in 4:carton(-1.38+j*.91,h+.055,.04,.84,.65,.79)
 		end_item()
 	at(0,0,0)
 	# Date stamp, scale, kraft bags and bins on the receiving bench.
@@ -300,7 +300,7 @@ func rooms()->void:
 	at(-13.49,1.216,-5.37,180.)
 	word("1.25",0,0,0,.015,"8bda92",.65)
 	at(0,0,0)
-	for i in 6:box(-15.+sin(i)*.036,1.102+.078*i,-4.94,.68,.075,.52,SAND if i%2 else PAINT,CLOTH,.01)
+	for i in 6:box(-15.+sin(i)*.036,1.0865+.075*i,-4.94,.68,.075,.52,SAND if i%2 else PAINT,CLOTH,.01)
 	for i in 3:box(-14.64+i*.58,.526,-5.415,.48,.39,.08,"937652",WOOD,.018)
 	at(-13.71,2.12,-4.52,180)
 	box(0,0,0,3.55,.82,.104,GREEN,METAL,.017)
@@ -311,7 +311,7 @@ func rooms()->void:
 	pallet(-12.83,0.,-7.63)
 	hit(-12.83,.52,-7.63,1.46,1.05,1.29)
 	for i in 2:
-		for j in 2:carton(-13.12+i*.59,.19+j*.49,-7.63,.58,.48,1.)
+		for j in 2:carton(-13.12+i*.59,.172+j*.48,-7.63,.58,.48,1.)
 	end_item()
 	tag_item("sink","Bồn rửa inox","kitchen","staff","base","retail.gd::rooms","Nhân viên")
 	base(-4.4,.46,-8.38,1.34,.93,1.87,SILVER,METAL)
@@ -363,9 +363,7 @@ func rooms()->void:
 	light(-13.,3.52,1.,5.,1.5)
 
 func carton(x,y,z,w,h,d)->void:
-	box(x,y+h*.5,z,w,h,d,SAND,WOOD,.017)
-	box(x,y+h*.5,z,w*.14,h+.009,d+.012,"d8bd87")
-	box(x-w*.22,y+h*.39,z+d*.508,w*.22,h*.19,.014,CREAM)
+	box(x,y+h*.5,z,w,h,d,SAND,ink(44,PACK))
 
 func faucet(x,y,z)->void:
 	box(x,y+.16,z,.075,.34,.075,SILVER,METAL)

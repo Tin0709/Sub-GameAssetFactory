@@ -102,9 +102,9 @@ func dispenser()->void:
 	for side in 2:
 		frame=saved.rotated_local(Vector3.UP,side*PI)
 		box(0,.41,.351,.872,.389,.045,WHITE,PLASTIC,.02,.18)
-		finch(-.249,.525,.385,.026)
-		word("FINCH",.189,.417,.383,.016,NAVY,0.)
-		word("SELF",0,1.885,.395,.021,WHITE,.32)
+		finch(-.249,.525,.38,.026)
+		word("FINCH",.189,.417,.377,.016,NAVY,0.)
+		word("SELF",0,1.885,.384,.021,WHITE,.32)
 		box(0,1.252,.326,.93,.94,.067,INK,ink(20,PLASTIC),0.,.15)
 		nozzle()
 	frame=saved
