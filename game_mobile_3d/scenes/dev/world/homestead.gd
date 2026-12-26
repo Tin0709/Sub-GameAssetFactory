@@ -63,6 +63,7 @@ const BLOCKS=[
 	["Six-3",-63,-62,90,13.5],["Six-4",-67,-79,90,17.5]
 ]
 const CIVIC={
+	"Mill-L":["County Sheriff Office","Văn phòng cảnh sát quận",4.08,6.2,"hip",1.44,[4.08,4.08,2.32],"none",0,0,"dispatch","a7644f","3e5058",2.29],
 	"Main-B":["Bell Barber Shop","Tiệm cắt tóc",3.56,5.,"flat",2.26,[3.56,3.56,1.817],"none",0,0,"barber","a4513e","4a4440",0.],
 	"Mill-Y":["Briar Run Hardwoods","Xưởng xẻ gỗ",10.6,6.44,"side",2.3,[10.6,-4.6,1.82],"none",0,0,"lumber","b9a487","405354",-7.6],
 	"Pond-F":["West Pond Fishing Club","Chòi câu cá",3.62,2.85,"side",1.72,[3.57,3.57,1.48],"none",0,0,"tackle","51746c","8e4430",0.],
@@ -82,7 +83,7 @@ const CIVIC={
 	"Mill-G":["Pike Tire & Service","Xưởng sửa xe",10.62,6.7,"flat",.6,[10.55,-3.9,2.02],"none",0,0,"garage","ab6454","504f48",-7.],
 	"Mill-D":["June Diner","Quán ăn",7.9,5.,"flat",.62,[1.74,1.74,2.54],"none",0,0,"diner","ab6454","3c4449",0.],
 	"Oak-PO":["Sycamore Fork Post Office","Bưu điện",7.4,5.1,"hip",2.18,[2.63,2.63,2.47],"none",0,0,"postal","a4513e","394450",0.]}
-const CIVIC_SITES=[["Main-B",-84.865,36.636,180,8.636],["Maple-H",26.25,-10.5,-90,8.85],["Park-S",81,108,180,21.],["Farm-G",110,-25,90,10.5],["Six-P",-114,-109,90,9.75],["Farm-S",200,-8.9,-90,11.],["Park-L",-19,70,0,11.],["Mill-B",674,47,180,19.],["Six-W",-64,-108,90,14.5],["Pine-R",-244,-522,0,11.],["Farm-H",-535,65,90,14.],["Farm-F",-432,65,180,14.],["Farm-P",234,297,0,14.],
+const CIVIC_SITES=[["Mill-L",-104.687,.0,0,20.],["Main-B",-84.865,36.636,180,8.636],["Maple-H",26.25,-10.5,-90,8.85],["Park-S",81,108,180,21.],["Farm-G",110,-25,90,10.5],["Six-P",-114,-109,90,9.75],["Farm-S",200,-8.9,-90,11.],["Park-L",-19,70,0,11.],["Mill-B",674,47,180,19.],["Six-W",-64,-108,90,14.5],["Pine-R",-244,-522,0,11.],["Farm-H",-535,65,90,14.],["Farm-F",-432,65,180,14.],["Farm-P",234,297,0,14.],
 	["Main-W",-18,39,180,11.],["Mill-G",79,-3,0,23.],["Mill-D",-58.5,4,0,16.],["Oak-PO",34,-33,180,12.8],["Pond-F",-474,306,180,10.5],["Mill-Y",-666,-9,0,29.]]
 static func recipe(id):
 	return CIVIC[id] if CIVIC.has(id) else LOTS[id]

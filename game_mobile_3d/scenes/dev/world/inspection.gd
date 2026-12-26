@@ -155,6 +155,30 @@ func run(w,path):
 	if "audit" in w.args:
 		await audit(w,path)
 		return
+	if "deputy" in w.args:
+		if "outbreak" in w.args:w.cycle_state()
+		var site={
+			"plot":[-111,58,3.,-111,0.,0.],
+			"division":[-139,19,45,-107,0,-4],
+			"clinic":[-124,1.7,22,-108,2.,1.],
+			"corner":[-86.,2.,18.,-106.,2.,-3.],
+			"departure":[-104.,1.45,27.,-107.,2.6,1.],
+			"behind":[-103.,25.,-45.,-101.,1.,3.],
+			"north":[-87.,72.,-57.,-82.,0.,-61.]}
+		for row in w.street.plan.yards:
+			if row[0]!="Mill-L":continue
+			var shop=row[2]
+			for v in shop.shots:
+				var eye=shop.to_global(Vector3(v[1],v[2],v[3]))
+				var aim=shop.to_global(Vector3(v[4],v[5],v[6]))
+				site["room"+str(shop.shots.find(v))]=[eye.x,eye.y,eye.z,aim.x,aim.y,aim.z]
+		for key in site:
+			pose(w,site[key])
+			await wait_frames(15)
+			for m in ([390,720,930,1050,1260] if "hours" in w.args else [930]):
+				w.set_hour(m)
+				await snap(w,path,"%s-%04d"%[key,m])
+		return
 	if "deadfall" in w.args:
 		for spot in [["pine",-218.5,40.5,-457.5],["ravine",-220.5,37.5,-446.5],
 				["fir",-201.5,34.,-436.5],["fern",-204.5,28.5,-407.5],["rise",-229.5,26.,-403.5],

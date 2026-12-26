@@ -213,6 +213,22 @@ func lot_home(lot,urban:=false):
 	if id=="Pine-R" or id.begins_with("Farm-"):
 		p.frame=Transform3D.IDENTITY
 		return
+	if id=="Mill-L":
+		# Public bays open toward Mill, never across the engine apron.
+		p.reserve(0,14.,9.39,12.)
+		# Foot connection to the east side of the clinic car park.
+		p.patch(-6.39,7.64,4.02,1.613,"c9bfa9",.002)
+		for i in 3:p.box(-7.808+1.424*i,.011,7.64,.019,.01,1.598,"948b7c")
+		p.patch(-1.239,14.167,6.648,11.688,"797776",-.038)
+		p.patch(2.428,14.217,1.857,11.571,"c9bfa9",.002)
+		for x0 in [-3.993,-1.291,1.411]:
+			p.box(x0,-.026,11.888,.091,.015,5.234,"e4d4b1")
+		for x0 in [-2.636,.054]:
+			p.box(x0,.039,9.481,1.756,.158,.244,"beafa1")
+			p.wall(x0,.039,9.481,1.756,.158,.244)
+		for i in 7:p.box(2.428,.011,9.01+i*1.713,1.81,.01,.019,"8f8673")
+		p.frame=Transform3D.IDENTITY
+		return
 	if id=="Main-B":
 		p.patch(0.,7.691,7.526,1.903,"cbb99c",.003)
 		for j in range(-2,3):p.box(j*1.427,.015,7.713,.019,.009,1.805,"82796b")
