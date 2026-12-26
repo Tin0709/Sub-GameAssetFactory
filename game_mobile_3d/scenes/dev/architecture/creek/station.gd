@@ -288,6 +288,8 @@ func inside()->void:
 		box(1.166,1.257,z,.261,.351,.256,RED,PLASTIC,.021)
 		box(1.166,1.534-j*.04,z,.288,.224-j*.08,.28,WHITE,ink(45,PLASTIC))
 		box(1.166,1.651-j*.08,z,.213,.019,.203,"9b886b")
+	# Seat the menu posts on the worktop, behind the machines.
+	for x in [-1.264,1.264]:box(x,1.644,-.436,.08,1.13,.09,NAVY,METAL)
 	box(0,2.434,-.425,2.759,.461,.15,OAK,WOOD,.034)
 	word("FRESH COFFEE",0,2.436,-.346,.031,WHITE,.45)
 	end_item()

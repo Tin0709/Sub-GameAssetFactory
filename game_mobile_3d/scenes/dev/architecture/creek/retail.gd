@@ -236,6 +236,10 @@ func bakery():
 		pane(-2.25+i*2.25,1.42,1.33,2.18,.59)
 	for x in [-2.25,0.,2.25]:box(x,1.641,1.36,.46,.051,.089,IRON,METAL,.012)
 	for i in 4:box(-3.38+2.25*i,1.42,1.34,.078,.72,.085,SILVER,METAL)
+	# Cantilever sign brackets from the rear edge of the display tops.
+	for x in [-3.12,3.12]:
+		box(x,2.156,.176,.101,.724,.112,GREEN,METAL)
+		box(x,2.463,-.221,.095,.096,.69,GREEN,METAL)
 	box(0,2.7,-.66,6.9,1.01,.21,RED,WOOD,.018)
 	word("BAKERY",0,2.7,-.552,.098)
 	layer="fresh"
