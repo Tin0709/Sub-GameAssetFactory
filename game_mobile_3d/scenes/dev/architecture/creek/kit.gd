@@ -199,6 +199,10 @@ func begin()->void:
 	if shared_batches.has("contacts"):return
 	for i in joint_span*STEP:slices.append(Image.create_empty(joint_span*STEP,12*STEP,false,Image.FORMAT_R8))
 
+# 20..47 on the shared page. Keep the physical surface in the low five bits.
+func ink(tile:int,material:int)->int:
+	return (tile+44)*32+material
+
 func box(x,y,z,w,h,d,c,kind:=0,edge:=.0,glow:=.0,vertical:=false)->void:
 	var size:=Vector3(w,h,d)
 	var pos:=frame*Vector3(x,y,z)

@@ -36,9 +36,8 @@ func sofa(c,n:=3)->void:
 	box(0,.272,0,w-.1,.24,.92,c,CLOTH,.043)
 	for i in n:
 		var x:float=(i-(n-1)*.5)*.714
-		box(x,.475,.116,.704,.221,.809,c,CLOTH,.047)
-		box(x,.79,-.35,.703,.92,.29,c,CLOTH,.061)
-		box(x,.521,.52,.663,.021,.012,Color(c).lightened(.08),CLOTH)
+		box(x,.475,.116,.704,.221,.809,c,ink(24,CLOTH),.047)
+		box(x,.79,-.35,.703,.92,.29,c,ink(24,CLOTH),.061)
 	var home:=frame
 	for k in [-1,1]:
 		box(k*(w/2-.103),.551,0,.218,.683,1.04,c,CLOTH,.05)
@@ -142,8 +141,7 @@ func wardrobe()->void:
 	base(0,1.02,0,1.5,2.04,.63,CORD,WOOD)
 	box(0,2.077,0,1.58,.108,.72,HONEY,WOOD,.017)
 	for s in [-1,1]:
-		box(.366*s,1.062,.352,.712,1.897,.096,CEDAR,WOOD,.017,0.,true)
-		box(.366*s,1.07,.404,.56,1.693,.038,HONEY,WOOD,.008,0.,true)
+		box(.366*s,1.062,.362,.712,1.897,.108,HONEY,ink(23,WOOD),0.,0.,true)
 		box(.101*s,1.06,.444,.064,.301,.077,SILVER,METAL,.012)
 	end_item()
 
@@ -170,11 +168,7 @@ func crt()->void:
 	chest(1.62,2)
 	tag_item("crt","TV đèn hình","living",furnishing_slot,"base","living.gd::crt")
 	box(0,1.044,0,1.085,.731,.599,CORD,WOOD,.047)
-	box(0,1.062,.304,1.012,.653,.074,"413e38",PLASTIC,.016)
-	box(-.072,1.072,.345,.772,.538,.075,"191e28",GLAZE,.022)
-	box(-.072,1.075,.38,.682,.446,.022,"384451",GLAZE,.006)
-	for i in 2:box(.399,1.248-.116*i,.352,.082,.081,.054,SILVER,METAL,.013)
-	for j in 5:box(.393,.852+j*.041,.345,.123,.019,.018,INK)
+	box(0,1.062,.304,1.012,.653,.092,"413e38",ink(21,PLASTIC))
 	box(0,1.44,0,.253,.09,.124,INK,PLASTIC,.012)
 	var was:=frame
 	for s in [-1,1]:
@@ -222,8 +216,7 @@ func kitchen(c)->void:
 	box(0,.092,.376,3.017,.101,.03,INK)
 	for i in 5:
 		var x:float=-.41+i*.425
-		box(x,.495,.402,.411,.667,.064,c,WOOD,.013,0.,true)
-		box(x,.483,.431,.323,.556,.026,Color(c).darkened(.08),WOOD,.008,0.,true)
+		box(x,.495,.405,.411,.667,.077,c,ink(23,WOOD),0.,0.,true)
 		box(x-.099,.684,.471,.055,.178,.061,SILVER,METAL,.012)
 		if i==4:
 			box(x,1.995,-.158,.426,.832,.441,c,WOOD,.015)
@@ -236,13 +229,10 @@ func kitchen(c)->void:
 	box(.226,1.133,-.255,.077,.38,.077,SILVER,METAL,.011)
 	box(.226,1.306,-.124,.078,.079,.309,SILVER,METAL,.012)
 	part_name="Bếp lò"
-	box(-1.081,.473,.41,.834,.765,.123,MILK,METAL,.012)
-	box(-1.081,.433,.48,.721,.46,.04,INK,GLAZE,.012)
-	box(-1.081,.698,.526,.72,.052,.092,IRON,METAL,.009)
+	box(-1.081,.473,.41,.834,.765,.123,MILK,ink(30,METAL))
+	box(-1.081,.698,.509,.72,.052,.092,IRON,METAL)
 	for i in 4:
-		box(-1.361+i*.185,.785,.492,.08,.081,.069,IRON,METAL,.013)
-		box(-1.276+i%2*.395,.957,-.19+floorf(i*.5)*.388,.312,.058,.292,INK,METAL,.014)
-		box(-1.276+i%2*.395,.989,-.19+floorf(i*.5)*.388,.212,.028,.182,IRON,METAL)
+		box(-1.276+i%2*.395,.96,-.19+floorf(i*.5)*.388,.312,.041,.292,INK,ink(29,METAL))
 	box(-1.08,1.795,-.164,.896,.174,.523,CREAM,METAL,.021)
 	box(-1.08,1.794,-.448,.842,.127,.057,IRON,METAL,.006)
 	box(-1.08,1.702,-.171,.693,.021,.321,IRON,RIB,.004)
@@ -250,18 +240,16 @@ func kitchen(c)->void:
 	tag_item("fridge","Tủ lạnh","kitchen",furnishing_slot,"base","living.gd::kitchen")
 	base(-1.989,.949,0,.851,1.897,.782,"cdc6a9",METAL,.029)
 	for i in 2:
-		box(-1.989,.676+i*.951,.419,.858,1.251-i*.698,.107,MILK,METAL,.029)
+		box(-1.989,.676+i*.951,.419,.858,1.251-i*.698,.107,MILK,ink(46,METAL) if i==1 else METAL,.029)
 		box(-1.716,1.033+i*.473,.501,.071,.333,.066,IRON,METAL,.01)
-	for i in 3:box(-2.243+.164*i,1.6+.062*(i%2),.48,.111,.124,.024,[WINE,MOSS,DENIM][i],PLASTIC,.005)
 	end_item()
 
 func laundry()->void:
 	tag_item("laundry","Máy giặt","utility",furnishing_slot,"base","living.gd::laundry")
-	base(0,.474,0,.795,.948,.706,MILK,METAL,.03)
+	base(0,.474,0,.795,.948,.706,MILK,ink(31,METAL),.03)
 	box(0,.505,.359,.563,.564,.043,IRON,METAL,.013)
 	box(0,.502,.392,.429,.424,.052,"476777",GLAZE,.015)
-	for i in 3:box(-.179+i*.17,.862,.369,.081,.066,.046,IRON,METAL,.011)
-	for i in 3:box(.043,.984+.08*i,0,.496,.087,.419,[MOSS,MILK,LINEN][i],CLOTH,.026)
+	for i in 3:box(.043,.984+.08*i,0,.496,.087,.419,[MOSS,MILK,LINEN][i],ink(24,CLOTH),.026)
 	end_item()
 
 func tub()->void:
@@ -273,7 +261,7 @@ func tub()->void:
 		box(s*.817,.41,0,.134,.351,.647,MILK,CHINA,.023)
 	box(.636,.604,-.249,.069,.303,.066,SILVER,METAL,.012)
 	box(.558,.735,-.245,.209,.061,.071,SILVER,METAL,.012)
-	box(.812,.647,.041,.171,.124,.499,DENIM,CLOTH,.031)
+	box(.812,.647,.041,.171,.124,.499,DENIM,ink(24,CLOTH),.031)
 	end_item()
 
 func landscape()->void:

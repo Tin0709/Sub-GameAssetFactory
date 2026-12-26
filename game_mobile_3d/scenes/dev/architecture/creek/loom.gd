@@ -9,8 +9,7 @@ const SIZES=[Vector2i(30,24),Vector2i(30,7),Vector2i(12,7),Vector2i(24,7),Vector
 	Vector2i(16,18),Vector2i(12,14),Vector2i(16,16),Vector2i(16,16),Vector2i(30,20),Vector2i(24,20),
 	Vector2i(18,28),Vector2i(16,20),Vector2i(18,9),Vector2i(16,10),Vector2i(16,14),Vector2i(24,6),
 	Vector2i(12,12),Vector2i(16,8),Vector2i(16,20),Vector2i(12,20),Vector2i(20,16),Vector2i(16,14),
-	Vector2i(12,18),Vector2i(24,8),Vector2i(20,16),Vector2i(16,16),Vector2i(18,14),Vector2i(16,12),
-	Vector2i(24,16),Vector2i(24,12),Vector2i(20,8),Vector2i(14,12),Vector2i(16,16),Vector2i(20,10)]
+	Vector2i(12,18),Vector2i(24,8),Vector2i(20,16),Vector2i(16,16)]
 const LABELS=["0","1","2","3","4","5","6","7","8","9","10","01","02","03","04","05","GRAIN","SOUP","TEA","SOAP","HOME",".89",".49",".79",".59",".69","MILK","BUTTER","EGGS","CHEESE","JUICE","SODA","BEER","FRESH DAILY","BAKERY","ALDER","SERVICE","1.25","PACKING","CLOSED","PHONE","POP","FINCH","SELF","WASTE","ICE","AIR","PAY HERE","CASH","2.49","LOTTO","HOUSE","DECAF","DARK","FRESH COFFEE","CREEK","TROUT DERBY","LIVE","BAIT","RED","REG","PLUS","SUPER","1.19","1.29","1.39","OPEN  24 HRS","LOCAL","ORCHARD","PEACHES","PEACHES .69","STOCK","STAFF","BREAK","OFFICE","WC","COLD","EXIT","ENTER","RESTROOM","NO FUEL","WELCOME","32","34","36","38","40","42","44","46","48","50"]
 var font
 func letters(label,x,y,c):
@@ -338,13 +337,9 @@ func stock(i):
 		47:
 			outline(1,sun)
 			for x in range(2,15,3):bar(x,3,1,10,shade)
-		48,49,50,51,52,53,54,55:
-			outline(0,shade)
-			for x in range(1,size.x-1,3):bar(x,1,1,1,ivory)
 
 func numeral(d,x,y,c):
 	for j in 5:
 		for k in 3:
 			if [31599,11415,29671,29647,23497,31183,31215,29257,31727,31695][d] & (1<<(14-j*3-k)):
 				bar(x+k,y+j,1,1,c)
-

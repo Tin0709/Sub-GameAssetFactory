@@ -6,10 +6,8 @@ const MILK:="f4edda"
 const PAPERWHITE:="e5d8ba"
 
 func drawer(x,y,z,w,h,c,kind:=WOOD)->void:
-	box(x,y,z,w,h,.068,c,kind,.013)
-	box(x,y,z+.039,w-.072,h-.066,.026,Color(c).darkened(.075),kind,.006)
-	box(x,y,z+.06,.247,.073,.024,INK,METAL,.006)
-	box(x,y+.014,z+.084,.222,.061,.049,"c6b493",METAL,.011)
+	box(x,y,z,w,h,.072,c,ink(33 if kind==METAL else 22,kind))
+	box(x,y+.012,z+.058,.222,.061,.055,"c6b493",METAL)
 
 func cabinet(x,z)->void:
 	tag_item("files","Tủ hồ sơ","office",furnishing_slot,"base","fixtures.gd::cabinet")
@@ -20,9 +18,6 @@ func cabinet(x,z)->void:
 	for j in 4:
 		var y:=.342+j*.414
 		drawer(x,y,z+.395,.717,.391,"63817c",METAL)
-		box(x,y+.105,z+.453,.28,.083,.02,IRON,METAL)
-		box(x,y+.105,z+.467,.244,.049,.013,PAPERWHITE)
-		box(x-.023,y+.106,z+.475,.124,.013,.008,IRON)
 	box(x+.28,1.761,z+.411,.056,.056,.042,SILVER,METAL,.011)
 	end_item()
 
@@ -31,12 +26,12 @@ func chair(x,z)->void:
 	hit(x,.46,z,.658,.91,.67)
 	for s in [-1,1]:
 		for t in [-1,1]:
-			box(x+s*.253,.232,z+t*.239,.111,.46,.114,WALNUT,WOOD,.012,0.,true)
+			box(x+s*.253,.224,z+t*.239,.111,.448,.114,WALNUT,WOOD,.012,0.,true)
 		box(x+s*.25,.21,z,.078,.086,.413,OAK,WOOD,.009)
 		box(x+s*.251,.727,z+.267,.099,.561,.104,HONEY,WOOD,.012,0.,true)
 	box(x,.145,z+.235,.42,.074,.076,OAK,WOOD,.009)
 	box(x,.438,z,.651,.106,.649,HONEY,WOOD,.017)
-	box(x,.516,z-.048,.603,.092,.51,"496858",CLOTH,.031)
+	box(x,.516,z-.048,.603,.092,.51,"496858",ink(24,CLOTH),.031)
 	for i in [-1,0,1]:box(x+i*.127,.741,z+.264,.07,.478,.068,OAK,WOOD,.009,0.,true)
 	box(x,1.024,z+.267,.65,.151,.133,OAK,WOOD,.019)
 	end_item()
