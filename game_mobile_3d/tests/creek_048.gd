@@ -139,7 +139,9 @@ func profile48():
 	grid.free()
 
 func pictures():
-	root.set_disable_input(true)
+	lab.set_process_input(false)
+	lab.set_process_unhandled_input(false)
+	u.set_process_input(false)
 	var v=panel.view
 	panel.pick(IDS[0])
 	panel.switch_mode(true)
