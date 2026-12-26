@@ -37,6 +37,7 @@ func shade(x,z,w,d,fade:float,strength:float)->void:
 			var amount:=strength*(1.-smoothstep(0.,fade*4,delta.length()))
 			if amount>contacts.get_pixel(i,j).r:contacts.set_pixel(i,j,Color(amount,0,0))
 
+var east_exit:=false
 func start(seed_id:int,west_exit:=false)->void:
 	rng.seed=seed_id
 	add_child(solid)
@@ -50,6 +51,12 @@ func start(seed_id:int,west_exit:=false)->void:
 			wall(-107,-.5,24,14,1,12)
 			wall(-114,3,24,1,8,13)
 			for z in [18.,30.]:wall(-107,3,z,14,8,1)
+		elif s>0 and east_exit:
+			wall(100,3,-59,1,8,82)
+			wall(100,3,70.5,1,8,60)
+			wall(159,-.5,-2,118,1,120)
+			for edge in [-62.,58.]:wall(159,3,edge,119,8,1)
+			wall(218,3,-2,1,8,121)
 		else:wall(s*100,3,0,1,8,201)
 		wall(0,3,s*100,201,8,1)
 
@@ -342,6 +349,15 @@ func woodland()->void:
 			var slope:=.69+.27*sin(ix*.044+iz*.057)+.146*cos(iz*.083-ix*.03)
 			var y:=maxf(0.,roundf((edge-102)*slope+rng.randf_range(-1,2)))
 			if edge<113 and (absi(ix)<95 or absi(iz)<95):y=0
+			if east_exit and ix>=102 and abs(iz)<=66:
+				if abs(iz)<=54:
+					# Consume the original woodland sequence even on cleared lots.
+					for j in (5 if edge<151 else 3):
+						for k in 4:rng.randf()
+						rng.randi()
+						for k in 3:rng.randf()
+					continue
+				y=3.+roundf(3.*cos(ix*.07))
 			box(ix,y*.5-1.,iz,12,y+2,12,"617144")
 			for j in (5 if edge<151 else 3):
 				tree(ix+rng.randf_range(-6,6),iz+rng.randf_range(-6,6),rng.randf_range(7,15),y,false)
