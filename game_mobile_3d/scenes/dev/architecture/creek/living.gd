@@ -196,7 +196,7 @@ func dining()->void:
 	for s in [-1,1]:
 		furnishing_slot="seat-a" if s<0 else "seat-b"
 		tag_item("plate","Bộ đĩa ăn","kitchen",furnishing_slot,"base","living.gd::dining")
-	box(.26*s,.801,s*.21,.627,.014,.37,MOSS,print_face(35,CLOTH,Faces.TOP))
+		box(.26*s,.801,s*.21,.627,.014,.37,MOSS,print_face(35,CLOTH,Faces.TOP))
 		sculpt(Form.PLATE,.245*s,.836,s*.181,.31,.056,.31,MILK,print_face(36,CHINA,Faces.COVER))
 		end_item()
 		mug(-.014*s,.809,.274*s,WINE if s>0 else LINEN)
