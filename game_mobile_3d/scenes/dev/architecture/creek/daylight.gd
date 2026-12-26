@@ -110,12 +110,17 @@ static func response(f:Color,night:float,power:bool,streamed:bool)->Color:
 		lit=lit/(1.+1.82*lit)
 	return Color(trans,lit,night)
 
-func shade(p:Vector3,night:float,power:bool,field:Image=null,streamed:=false)->void:
+var previous_bounce:=0.
+func shade(p:Vector3,night:float,power:bool,field:Image=null,streamed:=false,bounce:=0.)->void:
 	var key:=response(sample_at(p,field),night,power,streamed)
 	var trans:=key.r
 	var lit:=key.g
-	if previous.is_equal_approx(key):return
+	if previous.is_equal_approx(key) and is_equal_approx(previous_bounce,bounce):return
 	previous=key
+	previous_bounce=bounce
+	# Separate the belt light return from the house circuit. Compress
+	# it near working ceiling lights and keep the authored atlas intact.
+	lit+=bounce/(1.+lit*8.)
 	for pair in surfaces:
 		var copy:StandardMaterial3D=pair[1]
 		copy.albedo_color=pair[0].albedo_color*Color(trans,trans,trans)

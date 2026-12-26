@@ -4,6 +4,7 @@ var creek_light:=not "--cp11-light" in OS.get_cmdline_user_args()
 const Atmosphere=preload("creek_atmosphere.gd")
 func show_layout(index:int,_review_pad:=false)->void:
 	plan=preload("district.gd").new()
+	trail_light.enabled=not "--no-lamp" in OS.get_cmdline_user_args()
 	plan.terrain=terrain
 	plan.trial=terrain.mode!="World"
 	layout=index
@@ -31,6 +32,9 @@ func actor_house(loc:Vector3):
 		if absf(foot.x)<=b.width+1. and absf(foot.z)<=b.depth+4.:return b
 		if b.spec[7]=="car" and foot.x>b.width and foot.x<b.width+3.58 and foot.z>b.depth-6.51 and foot.z<b.depth:return b
 	return super.actor_house(loc)
+
+func walk_lighting()->bool:
+	return lens==3 and creek_light
 
 func use_valley_sky()->bool:
 	# World owns the pass below, including the CP11 baseline.

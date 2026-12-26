@@ -368,6 +368,11 @@ func _unhandled_input(e):
 				if lens_id==4:
 					atlas_zoom=1.
 					move_chart(Vector2.ZERO)
+			KEY_Y:
+				if lens_id<2:
+					street.trail_light.enabled=not street.trail_light.enabled
+					street.trail_light.sync(lighting,street.walk_lighting())
+					tick=1.
 			KEY_H:$Interface.visible=not $Interface.visible
 			KEY_TAB:set_camera((lens_id+1)%5)
 			KEY_F:set_camera(0 if lens_id==2 else 2)
@@ -471,6 +476,8 @@ func _process(dt):
 		tick=0.
 		var suffix="" if marker==Vector3.INF else "    Δ %.1f m"%focus.distance_to(marker)
 		var hint="WASD · Shift   /   Chuột phải xoay   /   F Bay   M Bản đồ   R Đo   P FPS   H Ẩn"
+		if lens_id<2 and street.trail_light.strength>.001:
+			hint+="   Y Đèn · "+("bật" if street.trail_light.enabled else "tắt")
 		if lens_id==2:
 			hint="WASD   Ctrl tăng tốc   Space lên   Shift xuống   /   J đưa Jade tới đây   F về Jade   M bản đồ   ·   %.0f m/s"%(rate*(4. if Input.is_key_pressed(KEY_CTRL) else 1.))
 		elif lens_id==3:hint="WASD   Ctrl tăng tốc   /   J đưa Jade tới đây   M bản đồ   Esc về Jade"

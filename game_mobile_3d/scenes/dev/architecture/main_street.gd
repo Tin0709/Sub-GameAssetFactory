@@ -29,9 +29,13 @@ var old_time:=0
 var old_atlas:=0
 var old_distance:=0.
 var old_shadows:=Vector2.ONE
+var trail_light=preload("../world/walking_light.gd").new()
 const ValleySky=preload("../world/creek_atmosphere.gd")
 func use_valley_sky()->bool:
 	return layout==3 and not "--cp11-light" in OS.get_cmdline_user_args()
+
+func walk_lighting()->bool:
+	return lens==3 and use_valley_sky()
 
 func restore_sun():
 	lab.lighting.sun.shadow_blur=old_shadows.x
@@ -121,6 +125,7 @@ func actor_house(loc:Vector3):
 
 func update_cover()->void:
 	if not plan.market:return
+	if player and trail_light.visible:trail_light.follow(player.showcase_display_position())
 	var follow:=lens==3 and not eyes
 	plan.clay.set_shader_parameter("following",follow)
 	var distance:=view.position.distance_to(target)
@@ -174,7 +179,7 @@ func update_cover()->void:
 		if house:
 			var fpos:Vector3=house.to_local(loc)
 			var field=house.high_field if house.floor_index==1 and house.high_field else house.field
-			plan.market.ambient.shade(fpos,house.dusk,not house.aged and circuit in [0,1],field,house is CountyHome)
+			plan.market.ambient.shade(fpos,house.dusk,not house.aged and circuit in [0,1],field,house is CountyHome,trail_light.bounce)
 			place=house.name+"   /   T"+str(house.floor_index+1)+"   ·   "+house.room(fpos)
 		if location!=place:
 			location=place
@@ -182,7 +187,7 @@ func update_cover()->void:
 		if not place.is_empty():return
 		var near_station:=loc.distance_squared_to(gas.position)<loc.distance_squared_to(plan.market.position)
 		var b=gas if near_station else plan.market
-		plan.market.ambient.shade(b.to_local(loc),b.mat.get_shader_parameter("night"),not b.aged and circuit in [0,1],gas.field if near_station else null)
+		plan.market.ambient.shade(b.to_local(loc),b.mat.get_shader_parameter("night"),not b.aged and circuit in [0,1],gas.field if near_station else null,false,trail_light.bounce)
 
 func next_stop(index:=-1)->void:
 	if vista!="":
@@ -252,7 +257,7 @@ func prepare(owner_lab)->void:
 			node.hide()
 	paused=lab.mill.paused
 	lab.mill.paused=true
-	# This inspection mode has at most three local shadow casters. Respect a
+	# This inspection mode has three room shadow slots and an optional walking light. Respect a
 	# smaller platform budget, and restore the caller's viewport on exit.
 	old_atlas=get_viewport().positional_shadow_atlas_size
 	get_viewport().positional_shadow_atlas_size=mini(old_atlas,2048)
@@ -262,6 +267,8 @@ func prepare(owner_lab)->void:
 	lab.lighting.set_display(true,true)
 	lab.lighting.set_minutes(810)
 	add_child(actors)
+	actors.add_child(trail_light)
+	trail_light.enabled=false
 	add_child(presentation)
 	add_child(view)
 	view.make_current()
@@ -280,6 +287,7 @@ func prepare(owner_lab)->void:
 		if player.primary_ready and actor.setup(player,"Jade"):
 			presentation.begin(self)
 			presentation.setup()
+			trail_light.bind_skin(actor)
 			actor.show_skin(true)
 		else:
 			actor.free()
@@ -371,6 +379,7 @@ func lighting()->void:
 	env.fog_light_color=Color("223050").lerp(Color("b3c3ce"),day)
 	env.fog_enabled=lens!=0
 	var valley_sky:=use_valley_sky()
+	trail_light.sync(lab.lighting,walk_lighting())
 	if not valley_sky and plan.country and (lens==2 or eyes):
 		var sky_color=ProceduralSkyMaterial.new()
 		sky_color.sky_top_color=Color("0a1026").lerp(Color("5589b7"),day)
@@ -726,6 +735,11 @@ func handle(event:InputEvent)->void:
 			KEY_BRACKETLEFT:lab.command("prev")
 			KEY_BRACKETRIGHT:lab.command("next")
 			KEY_X:lab.command("swap")
+			KEY_Y:
+				if walk_lighting():
+					trail_light.enabled=not trail_light.enabled
+					trail_light.sync(lab.lighting,true)
+					update_cover()
 			KEY_Q:lab.command("pair")
 			KEY_U:lab.command("block")
 			KEY_5,KEY_6,KEY_7:lab.command("house"+str(event.keycode-KEY_5))

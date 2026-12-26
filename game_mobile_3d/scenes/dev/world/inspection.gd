@@ -42,9 +42,33 @@ func pose(w,entry):
 	w.street.orbit=atan2(-diff.x,-diff.z)
 	w.street.pitch=-asin(diff.normalized().y)
 	w.valley.refresh(w.fly,true)
+const LANTERN={"timber":[-666.,-9.], "pine":[-244.,-505.], "street":[-20.,24.],
+	"farm":[151.,22.], "arcade":[-18.,35.6], "ford":[682.,390.], "post":[34.,-35.]}
+
+func at_lamp(w,key):
+	var loc=LANTERN[key]
+	w.teleport(loc[0],loc[1])
+	w.street.orbit=.54 if key!="post" else PI+.54
+	w.street.zoom=.49
+	w.street.pitch=.73
+
 func run(w,path):
 	await wait_frames(14)
 	w.get_node("Interface").hide()
+	if "lampstudy" in w.args:
+		for phase in 2:
+			if phase:w.cycle_state()
+			for key in LANTERN:
+				at_lamp(w,key)
+				await wait_frames(24)
+				for m in ([390,480,720,930,1050,1140,1170,1210,1260,0] if "hours" in w.args else [1260]):
+					w.set_hour(m)
+					await snap(w,path,"%s-%d-%04d"%[key,phase,m])
+				if key in ["street","post","pine"]:
+					w.set_hour(1260)
+					w.set_camera(1)
+					await snap(w,path,"%s-eye-%d"%[key,phase])
+		return
 	if "threshold" in w.args:
 		for spot in [["Mill-0",.85],["Six-P",.21],["Park-L",.83],["Oak-4",1.63]]:
 			var b=w.street.plan.yards.filter(func(row):return row[0]==spot[0]).front()[2]
@@ -793,13 +817,20 @@ func measure(w,path):
 		var crowns="crowns" in w.args
 		if crowns:shots=["pasture","pine","hardwood","birch","fork","rise"]
 		if "skyline" in w.args:shots=SKYLINE.keys()
+		if "lampspeed" in w.args:
+			shots=LANTERN.keys()
+			w.cycle_state()
 		if "sprint" in w.args:shots=["travel","boost"]
 		if "narrow" in w.args:w.valley.frame_budget_usec=640
 		if w.mode!="World":shots=["dairy","forest","farm"]
 		for key in shots:
-			var entry=SKYLINE[key] if "skyline" in w.args else treeline(w,key) if crowns else SPOTS["town" if key=="night" else "driver" if key in ["travel","boost"] else key]
-			pose(w,entry)
-			w.set_hour(1260 if key=="night" else 720)
+			var entry=[] if "lampspeed" in w.args else SKYLINE[key] if "skyline" in w.args else treeline(w,key) if crowns else SPOTS["town" if key=="night" else "driver" if key in ["travel","boost"] else key]
+			if "lampspeed" in w.args:
+				at_lamp(w,key)
+				w.set_hour(1260)
+			else:
+				pose(w,entry)
+				w.set_hour(1260 if key=="night" else 720)
 			await wait_frames(60)
 			var times=[]
 			var last=Time.get_ticks_usec()

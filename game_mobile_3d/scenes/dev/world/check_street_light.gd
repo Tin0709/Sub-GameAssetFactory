@@ -22,6 +22,21 @@ func run():
 			assert(env.glow_enabled and env.tonemap_exposure>0)
 			if DisplayServer.get_name()!="headless":
 				root.get_texture().get_image().save_jpg(OS.get_cmdline_user_args()[0]+"/"+id+"-%04d.jpg"%m,.93)
+	bench.navigate("cp12:Oak-PO")
+	var street=current_scene.street
+	light.set_minutes(1260)
+	street.set_lens(3)
+	street.next_stop(1)
+	var key=InputEventKey.new()
+	key.pressed=true
+	key.keycode=KEY_Y
+	for enabled in [false,true,false]:
+		if street.trail_light.enabled!=enabled:current_scene._unhandled_input(key)
+		for i in 12:await process_frame
+		assert(street.trail_light.visible==enabled)
+		assert(street.trail_light.bounce>0. if enabled else street.trail_light.bounce==0.)
+		if DisplayServer.get_name()!="headless":
+			root.get_texture().get_image().save_jpg(OS.get_cmdline_user_args()[0]+"/post-light-"+str(enabled)+".jpg",.94)
 	bench.navigate("layout0")
 	await process_frame
 	assert(original==Vector2(light.sun.shadow_blur,light.sun.shadow_opacity))
