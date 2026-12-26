@@ -4,6 +4,9 @@ uniform sampler2D patterns : filter_nearest_mipmap, repeat_enable;
 uniform sampler3D joints : filter_linear, repeat_disable;
 uniform mat4 to_store;
 uniform float night;
+uniform bool residence=false;
+uniform bool loft=false;
+uniform float upper_fade=0.;
 uniform bool cutaway;
 #include "res://scenes/dev/architecture/creek/sightline.gdshaderinc"
 uniform sampler2D irradiance : filter_linear, repeat_disable;
@@ -46,6 +49,7 @@ float occ(vec3 a){
 }
 void fragment(){
 	if(!IN_SHADOW_PASS){
+		if(loft && upper_fade>0. && threshold(FRAGCOORD.xy)<upper_fade)discard;
 		if(spec.w>=6. && threshold(FRAGCOORD.xy)<canopy_reveal)discard;
 		if(spec.w>=4. && spec.w<6. && threshold(FRAGCOORD.xy)<smoothstep(.02,.69,reveal))discard;
 		if(spec.w>=2. && spec.w<4. && uncover(VERTEX,FRAGCOORD.xy))discard;
@@ -100,7 +104,7 @@ void fragment(){
 	// Local irradiance on the building only. Exterior sky and exposure stay untouched.
 	vec4 field=vec4(0.);
 	if(use_zones || (use_spill && night>.0))field=texture(irradiance,(p.xz+vec2(24.,20.))/vec2(48.,46.));
-	float inside=use_zones?field.a*(1.-smoothstep(4.6,5.,p.y)):0.;
+	float inside=use_zones?field.a*(1.-smoothstep(4.6,5.,p.y-(loft?3.2:0.))):0.;
 	AO=mix(1.,.13+.69*field.r,inside);
 	AO_LIGHT_AFFECT=0.;
 	float upward=clamp(normal.y*.45+.85,.45,1.27);

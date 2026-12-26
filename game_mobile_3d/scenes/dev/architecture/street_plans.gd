@@ -3,6 +3,20 @@ const Market=preload("res://scenes/dev/architecture/creek/alder.gd")
 var market:Market
 const Station=preload("res://scenes/dev/architecture/creek/station.gd")
 var station:Station
+const Home=preload("res://scenes/dev/architecture/creek/residential.gd")
+var homes:Array[Home]=[]
+func add_home(i:int)->void:
+	var b:=Home.new()
+	place([54.8,70.,87.][i],41.,180.)
+	reserve(1.16 if i==0 else 0.,.62,18.23 if i==0 else 15.8,20.,.3)
+	shade(0,0,11.,9.,1.95,.89)
+	add_child(b)
+	b.transform=frame
+	b.build(i)
+	homes.append(b)
+	buildings+=1
+	frame=Transform3D.IDENTITY
+
 const TITLES:=["A    Mill Crossing","B    Chapel Row","C    Sycamore Fork","D    Alder Foods + Red Finch"]
 # Each route has its own street viewpoint and a playable starting point.
 const FOOT:=[Vector2(-31,-2.8),Vector2(-25,-4.7),Vector2(-12,-5),Vector2(-13.36,-8.12)]
@@ -254,7 +268,8 @@ func fork(upgrade:=false)->void:
 		house(-60+i*22,96,180,i+4)
 		house(-63-i%2*4,-28-17*i,90,i+3)
 	for i in 3:
-		house(53+17*i,41,180,i+1)
+		if upgrade and i<1 and not "--cp03" in OS.get_cmdline_user_args():add_home(i)
+		else:house(53+17*i,41,180,i+1)
 		if i>0 or not upgrade:house([13,27,53][i],[-29,-38,-53][i],31,i+2)
 	for p in [Vector2(-61,53),Vector2(-44,54),Vector2(-12,53),Vector2(-3,49),Vector2(21,52),Vector2(26,53),Vector2(-53,71),Vector2(-21,70),Vector2(16,74),Vector2(60,69),Vector2(64,70)]:
 		tree(p.x,p.y,rng.randf_range(5,10))

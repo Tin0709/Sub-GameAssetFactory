@@ -61,6 +61,9 @@ func update_cover()->void:
 			m.glass_mat.set_shader_parameter("eye_distance",distance)
 		m.mat.set_shader_parameter("cutaway",follow)
 		m.mat.set_shader_parameter("eye_distance",distance)
+	for house in plan.homes:
+		house.observe(target,follow,not covered,true,distance,view.position.distance_to(house.position)<31. or (lens==1 and view.size<32. and target.distance_to(house.position)<25.))
+		settling=settling or house.transitioning()
 	var gas=plan.station
 	var f:Vector3=gas.to_local(target)
 	# Include the projection of the high pump roof for oblique gameplay views.
@@ -173,6 +176,7 @@ func lighting()->void:
 	var day:=smoothstep(330.,460.,lab.lighting.minutes)*(1.-smoothstep(1000.,1230.,lab.lighting.minutes))
 	if plan.market:
 		for shop in [plan.market,plan.station]:shop.mat.set_shader_parameter("night",1.-day)
+		for house in plan.homes:house.param("night",1.-day)
 		plan.clay.set_shader_parameter("lamp_power",0. if plan.market.aged else 1.-day)
 	env.background_color=Color("19243e").lerp(Color("b5d4e6"),day)
 	env.fog_light_color=Color("223050").lerp(Color("b3c3ce"),day)
@@ -264,7 +268,7 @@ func _process(dt:float)->void:
 	if lens==3:
 		if player:
 			target=player.showcase_display_position()
-			target.y=0.
+			target.y=maxf(0.,target.y)
 			frame_view()
 		return
 	var input:=Input.get_vector("move_left","move_right","move_forward","move_backward")

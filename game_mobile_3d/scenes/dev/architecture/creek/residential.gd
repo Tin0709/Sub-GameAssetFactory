@@ -187,7 +187,7 @@ func facade(x,z,yaw:float,half:float,holes:Array)->void:
 			for j in range(1,n):box(a+w*j/n,(lo+2.36)*.5,0,.074,2.36-lo,.134,trim,WOOD,.008)
 			if yaw==0. and w<2.3:
 				for s in [-1,1]:
-					var tx:=cx+s*(w*.5+.396)
+					var tx:float=cx+s*(w*.5+.396)
 					box(tx,(lo+2.36)*.5,.207,.376,2.36-lo,.139,accent,WOOD,.016)
 					for k in 6:box(tx,lo+.16+k*(2.06-lo)/5.,.289,.291,.076,.048,Color(accent).lightened(.094),WOOD,.008)
 			if yaw==0.:
@@ -215,7 +215,7 @@ func envelope(front:Array,rear:Array,left:Array,right:Array)->void:
 		for j in [-1,1]:
 			base(j*3.175,-.112,0,4.65,.224,depth*2,"bc966f",WOOD,.004)
 			base(0,-.112,j*4.1,1.7,.224,3.,"bc966f",WOOD,.004)
-		box(0,-.154,0,11.41,.267,11.565,trim,WOOD,.01) # rim only below
+		for j in [-1,1]:box(0,-.113,j*depth,11.41,.241,.283,trim,WOOD,.01)
 
 func partition(x,z,yaw,w,door:=100.)->void:
 	at(x,floor_y,z,yaw)
@@ -272,7 +272,7 @@ func ranch()->void:
 	at(0,0,0)
 	for i in 5:box(6.247+.825*i,2.938-i*.07,1.05,.85,.197,7.434,"526568",RIB,.014)
 	layer="outside"
-	base(7.89,-.075,.982,4.021,.144,7.57,"aea398",STONE)
+	box(7.89,-.075,.982,4.021,.144,7.57,"aea398",STONE)
 	for z in [-2.39,1.05,4.52]:
 		base(9.679,.442,z,.476,.88,.476,paint,BRICK)
 		box(9.679,.904,z,.532,.101,.53,trim,STONE,.011)
