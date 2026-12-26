@@ -6,6 +6,8 @@ func run():
 	match mode:
 		"views","isolate":await views()
 		"data":dump()
+		"bulbs","budget":await bulbs()
+		"hours":await hours()
 		"perf":await performance()
 	lab.command("back")
 	quit(int(fail))
@@ -100,3 +102,61 @@ func dump():
 			shapes.append([p.x,p.y,p.z,r.x,r.y,r.z,body.basis.y.y])
 		f.store_string(JSON.stringify(shapes))
 		f.close()
+
+func toggle(which:int):
+	s.circuit=which
+	s.lighting()
+	s.update_cover()
+
+func bulbs():
+	m=s.plan.homes[2]
+	lab.lighting.set_phase(3)
+	s.select_house(2)
+	s.next_stop(6)
+	s.pitch=.787
+	s.zoom=.43
+	s.frame_view()
+	await wait_frames(54)
+	if mode=="budget":
+		log_file=FileAccess.open(out.path_join("timing.csv"),FileAccess.WRITE)
+		log_file.store_line("shot,frame,gpu,cpu,delta,draws,primitives")
+		for key in ["off","bounce","table","ceiling","bare","both","both2"]:
+			s.practicals.enabled=key!="bounce"
+			s.practicals.shadows=key!="bare"
+			toggle({"off":4,"ceiling":1,"table":2}.get(key,0))
+			print("ACTIVE ",key," ",s.practicals.owners.size())
+			await probe(key)
+		log_file.close()
+		return
+	for i in [4,2,1,0]:
+		toggle(i)
+		await capture("jade"+str(i))
+	for i in [4,2,1,0]:
+		toggle(i)
+		await ref_cam("room"+str(i),Vector3(-2.294,4.772,3.728),Vector3(-3.735,5.151,.241),66.)
+	for i in [4,2,1,0]:
+		toggle(i)
+		await ref_cam("lamp"+str(i),Vector3(-4.22,4.608,2.389),Vector3(-4.529,4.02,.62),61.)
+	m=s.plan.station
+	for i in [4,3]:
+		toggle(i)
+		await ref_cam("out"+str(i),Vector3(-.3,1.613,-13.15),Vector3(-.49,1.527,-4.1),39.)
+	board("compare")
+	lab.get_node("Interface").show()
+	toggle(0)
+	await click_ui("tab"+str(s.review.SUN))
+	await click_ui("lamps")
+	check(s.circuit==1,"circuit control")
+	await capture("controls")
+
+func hours():
+	for b in [s.plan.market,s.plan.station]+s.plan.homes:
+		m=b
+		for hour in 24:
+			lab.lighting.set_minutes(hour*60)
+			s.lighting()
+			wide(22 if b in s.plan.homes else 203,38,20 if b in s.plan.homes else 39,Vector3(0,1,0))
+			await wait_frames(3)
+			check(absf(b.mat.get_shader_parameter("night")-s.plan.market.mat.get_shader_parameter("night"))<.001,"clock")
+			if hour in [7,12,17,22]:await capture(str(b.name)+str(hour))
+		board(str(b.name)+"sky")
