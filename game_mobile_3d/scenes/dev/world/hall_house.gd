@@ -49,9 +49,13 @@ func build_plan():
 			if ridge:face=[[-5.,1.33,.94],[-2.91,1.33,.94],[0.,1.52,1.12],[4.09,2.61,1.]]
 			if rowe:face=[[-3.75,2.56,1.02],[3.75,2.56,1.02]]
 		facade(0,depth,0.,width,face)
-		facade(0,-depth,180.,width,[[-axis,1.53,1.19],[0.,1.35,1.] if j else [0.,1.56],[axis,1.39,1.5]])
+		var rear=[-axis,1.53,1.19]
+		if not j and not ridge:
+			rear=[-3.743-.226*.98,1.017,1.21] if address=="Oak-4" else [1.91-width-.226,1.073,1.24]
+		facade(0,-depth,180.,width,[rear,[0.,1.35,1.] if j else [0.,1.56],[axis,1.39,1.5]])
 		for s in [-1,1]:
-			facade(width*s,0,90.*s,depth,[[-2.74,1.57,1.09],[2.39,1.77,1.12]])
+			var sash=[2.81-.226,1.052,1.241] if ridge and not j and s>0 else [2.39,1.77,1.12]
+			facade(width*s,0,90.*s,depth,[[-2.74,1.57,1.09],sash])
 		at(0,floor_y,0)
 		for s in [-1,1]:
 			for k in [-1,1]:box(width*s,1.523,depth*k,.376,3.046,.376,trim,WOOD,.016)
@@ -128,7 +132,7 @@ func fit():
 	at(1.-width,H,.69)
 	chest(1.02,2)
 	lamp(.691,LINEN,true)
-	at(1.71-width,H,depth-.74,180.)
+	at(.624-width,H,depth-.916,90.)
 	wardrobe()
 	furnishing_slot="child"
 	if ridge:

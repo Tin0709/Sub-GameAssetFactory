@@ -346,20 +346,23 @@ func build_plan():
 	var fl=[1.65,1.86,1.29][spec[9]]
 	var fr=[2.72,1.83,2.41][spec[9]]
 	var center=-(depth*.46)
-	var back=[[1.65-width,.88,1.38],[.88,.74,1.71],[width*.68,1.6,1.]]
+	# On the rear face local +X goes west. On the right face local +X goes
+	# north. Reverse the appliance run to put the tap under the sash and
+	# keep the hood and upper cabinet outside both jambs.
+	var back=[[1.87-width-.226,1.066,1.24],[.88,.74,1.71],[width*.68,1.6,1.]]
 	var east=[[center,1.79,1.12],[depth*.55,1.35,1.71]]
 	if address in STREET_KITCHENS:
-		east[0]=[2.6-depth,1.02,1.23]
+		east[0]=[-maxf(2.64,depth-2.82)-.226,1.028,1.23]
 		back[0]=[2.63-width,2.41,1.41]
 	elif address in GALLEYS:
-		east[1]=[depth-2.63,.94,1.24]
+		east[1]=[depth-2.82-.226,1.094,1.24]
 		# Leave a direct service route between the galley and the yard.
 		back[0]=[-2.18,1.47]
 	if address in Frontage.ENCLOSED:
 		# The attached garage occupies the front 6.51 m of the east elevation.
 		# The first opening on this wall is measured from the rear towards +Z
 		# in world projection, hence positive local X points to the garden.
-		east=[[depth-1.47,1.48,1.33]]
+		east=[east[1]] if address in GALLEYS else [[depth-1.47,1.48,1.33]]
 	var windows=[[guest,fl,1.],[entrance,1.56],[lounge,fr,1.12]]
 	if address==Pair.ELM:
 		windows[0]=[guest,2.647,1.16]
@@ -575,8 +578,9 @@ func build_wing():
 	elif wing=="woodshed":
 		for j in 7:box(extension-.14,.205+.31*j,0,.131,.239,run-.545,accent,WOOD)
 		hit(extension-.14,1.07,0,.258,2.14,run)
+		# Keep the firewood at the closed end, crosswise to the viewing slit.
 		for j in 3:
-			for k in 5-j:base(.52+j*.34,.147+.292*k,0,.29,.288,1.897,CEDAR,WOOD,.03)
+			for k in 5-j:base(1.243,.147+.292*k,.341+j*.34-run*.5,1.897,.288,.29,CEDAR,WOOD,.03)
 	else:
 		for j in 2:box(extension-.14,.32+j*.39,0,.143,.108,run-.519,accent,WOOD,.009)
 		hit(extension-.14,.44,0,.13,.88,run)

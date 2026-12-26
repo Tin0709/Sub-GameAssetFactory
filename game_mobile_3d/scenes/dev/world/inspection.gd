@@ -870,6 +870,38 @@ func run(w,path):
 						w.set_hour(h)
 						await snap(w,path,"tea-"+str(h))
 			return
+		if "basins" in w.args:
+			w.set_hour(930)
+			for row in w.street.plan.yards:
+				var b=row[2]
+				if not b.address in b.LOTS or ("all" not in w.args and b.address not in w.args):continue
+				w.teleport(row[1].x,row[1].y)
+				await wait_frames(5)
+				for item in b.furniture_rows:
+					if item.id!="creek.kitchen":continue
+					var eye=b.to_global(item.frame*Vector3(.178,1.72,2.612))
+					var aim=b.to_global(item.frame*Vector3(-.356,1.398,-.453))
+					pose(w,[eye.x,eye.y,eye.z,aim.x,aim.y,aim.z])
+					await snap(w,path,b.address)
+			return
+		if "panes" in w.args:
+			w.set_hour(930)
+			for row in w.street.plan.yards:
+				var b=row[2]
+				if b.address not in w.args:continue
+				var g=b.address in ["Ridge-7","Six-4"]
+				var target=Vector3(1.72-b.width,4.7,b.depth-.07) if g else Vector3(b.width,1.54,2.64-b.depth)
+				var eyes=[Vector3(-2.235,4.87,3.674),target+Vector3(-1.,.27,5.)] if g else [Vector3(b.width-3.68,1.62,1.607-b.depth),Vector3(b.width+.947,1.57,.629)]
+				if b.address=="Laurel-4":eyes[1]=target+Vector3(3.,.21,-1.67)
+				if b.address=="Six-3":
+					target=Vector3(-b.width,2.37,0)
+					eyes=[Vector3(-b.width-3.29,2.19,3.4)]
+				for idx in eyes.size():
+					var eye=b.to_global(eyes[idx])
+					var aim=b.to_global(target)
+					pose(w,[eye.x,eye.y,eye.z,aim.x,aim.y,aim.z])
+					await snap(w,path,b.address+"-"+str(idx))
+			return
 		if "eaves" in w.args:
 			if "outbreak" in w.args:w.cycle_state()
 			for row in w.street.plan.yards:

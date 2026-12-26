@@ -17,7 +17,7 @@ func sample(b):
 		var label=item.id.trim_prefix("creek.")+"@"+str(item.slot)
 		var bounds=AABB()
 		for span in item.bins.values():
-			if span[3]!="decor":continue
+			if span[3] not in ["decor","decor_up"]:continue
 			var mm=b.shared_batches[span[4]]
 			for i in range(span[0],span[1]):
 				var tr=mm.get_instance_transform(i)
