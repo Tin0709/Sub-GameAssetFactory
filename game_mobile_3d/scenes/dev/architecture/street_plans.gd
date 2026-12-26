@@ -32,6 +32,7 @@ const SHINGLES:=["635047","4d5050","654339","88453c","484a52","645346"]
 
 func build(index:int)->void:
 	east_exit=has_fire_plot(index==3) and not Array(OS.get_cmdline_user_args()).any(func(a):return a in ["--cp06","--cp07","--cp08"])
+	rural_exit=east_exit and "--cp09" not in OS.get_cmdline_user_args()
 	start(427+mini(index,2),has_fire_plot(index==3))
 	match index:
 		0:crossing()
@@ -47,6 +48,17 @@ func build(index:int)->void:
 	rng.state=forest_state
 	if east_exit:
 		preload("creek/holloway_site.gd").new().build(self)
+		if rural_exit:
+			country=preload("creek/countryside.gd").new()
+			add_child(country)
+			country.position=Vector3(218,0,0)
+			country.build()
+			var mercer=preload("creek/mercer.gd").new()
+			add_child(mercer)
+			mercer.position=country.transform*Vector3(country.v.MERCER.x,6.,country.v.MERCER.y)
+			mercer.build(homes.size())
+			homes.append(mercer)
+			buildings+=1
 		rng.state=forest_state
 	woodland()
 

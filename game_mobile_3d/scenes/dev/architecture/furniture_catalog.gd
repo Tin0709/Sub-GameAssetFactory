@@ -61,7 +61,7 @@ func setup(route,s):
 
 func order(uid):
 	var a=items[uid]
-	var site="rural%02d"%int(a.place.trim_prefix("house")) if a.place in ["house9","house10","house11"] else a.place
+	var site="rural%02d"%int(a.place.trim_prefix("house")) if a.place in ["house9","house10","house11","house12"] else a.place
 	return str(site,a.floor,int(a.category=="light"),a.room,a.title,uid)
 
 func room_at(place,p,level):
