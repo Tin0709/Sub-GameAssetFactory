@@ -217,6 +217,9 @@ func patch(x,z,w,d,color,level:float)->void:
 		map_tracks.append([Vector2(left.x,left.z),Vector2(right.x,right.z),d])
 	# Match survey asphalt at the four boundaries of the authored street kit.
 	if not trial and color==ROAD:color="696867"
+	# The legacy kit drew driveway and collector surfaces on the same
+	# plane. Tuck the apron under asphalt, still above the concrete gutter.
+	if not trial and color==LOT and is_equal_approx(level,-.03):level=-.037
 	super.patch(x,z,w,d,color,level)
 
 

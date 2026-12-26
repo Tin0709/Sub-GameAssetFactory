@@ -23,7 +23,8 @@ func build(owner):
 		p.place(a[0],a[1],a[2])
 		var span=6.25 if a[1]==24 else 5.55
 		if a[1] in [84,143] and a[0] in [-75,37] and abs(a[2])==90:span=7.47
-		stop(a[3],span)
+		# Set signs behind the sidewalk, leaving the stop bar in its lane.
+		stop(a[3],span,5.623 if a[0]==-46 else 0.)
 	for a in [[-362,24,-90],[257,24,90],[-46,-145,180],[37,205,0]]:
 		p.place(a[0],a[1],a[2])
 		speed()
@@ -32,9 +33,23 @@ func build(owner):
 	for segment in [
 		[-316,-78.21,88.08],[-71.8,33.12,88.08],[40.87,99,88.08],
 		[-312,33.12,147.08],[40.87,111,147.08],
-		[-41,9,-53.26],[19,55,-53.26],[65,78,-53.26],
+		[-42.5,78,-53.26],
 		[-39,9.42,-44.83],[19,55,-44.83],[65,81,-44.83]]:
 		walk(segment[0],segment[1],segment[2])
+	# All six north-side homes face T intersections, not crossroads.
+	# Link Oak's uninterrupted north walk to the four County 6 houses.
+	p.place(-50.63,-46.75,90.)
+	walk(-40.25,40.25,0.)
+	# The original June sits almost at the curb. Pass its east windows
+	# on a narrower path and connect the entrance along the shop windows.
+	p.place(-49.704,7.775,90.)
+	walk(-12.05,12.05,0.,1.297)
+	p.frame=Transform3D.IDENTITY
+	p.patch(-50.242,-5.389,2.309,2.222,"c6b6a0",.042)
+	walk(-57.57,-50.352,10.117)
+	p.patch(-57.654,10.117,.244,1.536,"c6b6a0",.041)
+	zebra(-46.,-53.26,90.,7.)
+	p.patch(-49.682,-53.26,.364,1.611,"bcae99",.043)
 	# Two connecting walks along the through streets. Route pedestrians
 	# across Elm at the T instead of emptying a crossing into a back lawn.
 	for x in [-80.16,31.28]:
@@ -95,8 +110,8 @@ func waymark(x,z,yaw,title):
 		p.box(side,1.105,.173,.031,.031,.013,"aea082")
 	county.road_label(title,Vector3(0,1.105,.18),.00355)
 
-func stop(street,offset):
-	var x=6.78 if street=="ELM ST" else 5.64 if offset>7. else 4.64
+func stop(street,offset,setback:=0.):
+	var x=setback if setback>0. else 6.78 if street=="ELM ST" else 5.64 if offset>7. else 4.64
 	p.box(x,1.439,offset,.094,3.02,.083,"767971")
 	for i in 5:
 		var width=[.46,.739,.8,.739,.46][i]
@@ -116,12 +131,12 @@ func speed():
 	county.road_label("SPEED\nLIMIT",Vector3(5.42,2.26,.141),.0045).modulate=Color("272922")
 	county.road_label("25",Vector3(5.42,1.88,.141),.009).modulate=Color("272922")
 
-func walk(start,end,z):
+func walk(start,end,z,width:=1.55):
 	var n=ceili((end-start)/2.25)
 	var span=float(end-start)/n
-	p.patch((start+end)*.5,z,end-start,1.55,"827767",.015)
+	p.patch((start+end)*.5,z,end-start,width,"827767",.015)
 	for i in n:
-		p.patch(start+(i+.5)*span,z,span-.035,1.52,["b9ae9d","c0b6a4","c4b9a8"][(i+int(abs(z)))%3],.047)
+		p.patch(start+(i+.5)*span,z,span-.035,width-.03,["b9ae9d","c0b6a4","c4b9a8"][(i+int(abs(z)))%3],.047)
 
 func drain(x,z):
 	p.patch(x,z,.91,.545,"565552",.008)

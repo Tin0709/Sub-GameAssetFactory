@@ -279,14 +279,16 @@ func lot_home(lot,urban:=false):
 		p.patch(drive_x,(dist+start)*.5,width,dist-start,tint,.009)
 		for side in [-1,1]:
 			p.patch(drive_x+side*.82,(dist+start)*.5,.39,dist-start-.28,"958c77",.012)
-	dist-=1.3
-	p.box(-2.32,.59,dist,.174,1.24,.174,"735130")
-	p.box(-2.32,1.32,dist,.41,.323,.667,"394147")
-	p.box(-2.091,1.43,dist,.052,.21,.119,"ac4126")
+	var sidewalk=urban or id.begins_with("Elm-") or id.begins_with("Laurel-")
+	var setback=2.485 if sidewalk else 1.3
+	# Keep the Monroe planting bed and the short right-of-way separate.
+	var mail_x=-1.506 if id=="Oak-6" else -3.078 if id=="Park-2" else -2.32
+	mailbox(mail_x,dist-setback,id)
 	if urban:
 		# Tight sites have garden borders instead of rural paddock rails.
 		var edge=-source.width-.99
 		for j in 5:
+			if source.depth+1.+j*.79>dist-2.391:break
 			p.box(edge,.34,source.depth+1.+.79*j,.72,.58+.09*(j%3),.81,["597136","465d31","536c36"][j%3])
 		p.frame=Transform3D.IDENTITY
 		return
@@ -301,6 +303,30 @@ func lot_home(lot,urban:=false):
 		# exactly on their right-hand approach, across the car shelter.
 		if yaw==90:p.tree(x+9,z+10,8.7)
 		else:p.tree(x+11,z-9,8.7)
+
+# Shape, raised outgoing flags and painted finishes are stable per lot.
+# Keep all parts inside the original 32 m street batches.
+func mailbox(x,z,id):
+	var pattern=id.hash()%6
+	var enamel=["444f58","47645d","835244","b3b3a3","34495a","545957"][pattern]
+	var post="806044" if pattern%2 else "73543d"
+	var raised=pattern in [1,4]
+	p.box(x,.463,z-.169,.139,1.16,.138,post)
+	p.box(x,1.044,z,.165,.116,.732,post)
+	p.box(x,.913,z+.014,.12,.148,.247,post)
+	p.box(x,1.227,z,.324,.267,.598,enamel)
+	p.box(x,1.372,z,.276,.068,.596,enamel)
+	p.box(x,1.419,z,.199,.053,.595,enamel)
+	p.box(x,1.227,z+.301,.298,.231,.034,"28353c")
+	p.box(x,1.231,z+.325,.273,.205,.018,enamel)
+	p.box(x,1.352,z+.327,.089,.034,.077,"b9ad95")
+	p.box(x+.175,1.207,z+.086,.052,.079,.071,"a39173")
+	if raised:
+		p.box(x+.19,1.354,z+.086,.031,.296,.036,"bd4631")
+		p.box(x+.19,1.484,z+.037,.031,.084,.124,"cc462f")
+	else:
+		p.box(x+.19,1.207,z-.058,.033,.035,.291,"ac3928")
+		p.box(x+.19,1.226,z-.189,.033,.116,.071,"bc422d")
 
 func fence(x,z,count):
 	for j in count:

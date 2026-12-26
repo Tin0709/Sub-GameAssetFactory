@@ -55,6 +55,8 @@ func run():
 			path.append(Vector2(x+10,16)+Vector2.from_angle(PI-i*PI/38.)*10)
 		path.append(Vector2(-49,26))
 		section("Engine 1 "+str(x),path,2.55,8.4,3.35)
+	for x in [-107.323,-104.633]:
+		section("Sheriff "+str(x),[Vector2(x,23.),Vector2(x,12.31)],2.03,4.79,1.94)
 	for x in [-37.3,3.5]:
 		section("Customer "+str(x),[Vector2(x,22),Vector2(x,13),Vector2(x,2)],2.,4.7,1.85)
 	section("Freight",[Vector2(-27,-49),Vector2(-27,-31)],2.44,7.4,3.2)
