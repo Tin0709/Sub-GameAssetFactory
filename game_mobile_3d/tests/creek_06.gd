@@ -22,7 +22,8 @@ func run():
 	s=lab.street
 	vp=root.get_viewport_rid()
 	RenderingServer.viewport_set_measure_render_time(vp,true)
-	await wait_frames(45)
+	if mode=="clearance":await physics_frame
+	else:await wait_frames(45)
 	Engine.max_fps=120
 	lab.set_process(false)
 	OS.low_processor_usage_mode=false
