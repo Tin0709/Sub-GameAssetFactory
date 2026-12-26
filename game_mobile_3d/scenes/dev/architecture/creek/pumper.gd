@@ -34,7 +34,7 @@ func build(k):
 		for axle in [-2.486,2.09]:wheel(k,axle,side)
 		for seg in [[-3.62,.97],[-.208,3.25],[3.39,1.312]]:
 			k.box(1.061*side,.885,seg[0],.344,.561,seg[1],PAINT,M)
-			k.box(1.119*side,.582,seg[0],.365,.106,seg[1],STEEL,M)
+			k.box(1.119*side,.582,seg[0],.365,.106,seg[1]-.04,STEEL,M)
 		for axle in [-2.486,2.09]:k.box(1.177*side,1.136,axle,.276,.137,1.436,CHROME,M,.021)
 	k.part_name="Cabin"
 	k.box(0,1.494,2.713,2.464,.709,2.775,PAINT,M,.044)
@@ -88,7 +88,7 @@ func build(k):
 	k.frame=root
 	k.part_name="Thang và vòi"
 	for x in [-.581,.1,.698]:k.box(x,2.471,-2.126,.55,.408,3.811,"c8b185",k.ink(75,11),.027)
-	for z in [-3.806,-.42]:k.box(1.057,2.709,z,.396,.112,.126,STEEL,M)
+	for z in [-3.806,-.42]:k.box(1.057,2.656,z,.396,.436,.126,STEEL,M)
 	for y in [2.437,2.878]:k.box(1.268,y,-1.953,.091,.081,4.538,CHROME,M)
 	for j in 12:k.box(1.268,2.658,-4.054+j*.382,.065,.374,.056,STEEL,M)
 	for j in 2:k.box(-1.151,2.45+j*.235,-2.141,.224,.224,3.815,BLACK,14,.048)

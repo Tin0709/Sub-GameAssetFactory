@@ -385,7 +385,7 @@ func locker(i):
 	box(0,2.,.061,.377,.242,.392,SUN,ink(60,PLASTIC),.056)
 	for side in [-1,1]:
 		box(side*.144,.293,0,.193,.301,.232,INK,PLASTIC)
-		box(side*.144,.227,.174,.193,.168,.187,INK,PLASTIC)
+		box(side*.144,.227,.174,.201,.168,.187,INK,PLASTIC)
 		box(side*.144,.371,0,.201,.058,.246,SUN,CLOTH)
 		box(side*.099,.563,.19,.147,.102,.299,HONEY,CLOTH)
 	end_item()
@@ -443,7 +443,7 @@ func dispatch():
 	box(0,.858,0,1.026,.133,.714,MILK,CHINA,.029)
 	box(0,.931,.033,.723,.016,.412,SILVER,GLAZE)
 	box(0,1.032,-.216,.081,.217,.076,IRON,METAL)
-	box(0,1.136,-.126,.081,.063,.182,IRON,METAL)
+	box(0,1.136,-.126,.093,.063,.182,IRON,METAL)
 	box(0,1.877,-.292,.917,1.07,.085,STEEL,METAL)
 	box(0,1.877,-.231,.791,.911,.042,"97b6b9",GLAZE)
 	end_item()
@@ -452,7 +452,7 @@ func dispatch():
 	kitchen(BLUE)
 	at(8.991,.944,-6.327)
 	tag_item("brewer","Máy pha cà phê","kitchen","crew","steel",OFFICE)
-	box(0,.29,-.084,.476,.58,.234,STEEL,METAL)
+	box(0,.301,-.084,.476,.558,.234,STEEL,METAL)
 	box(0,.559,.09,.492,.148,.422,IRON,ink(65,METAL))
 	box(0,.04,.093,.483,.08,.456,INK,METAL)
 	box(0,.224,.148,.28,.288,.275,CORD,GLAZE,.042)
@@ -484,7 +484,8 @@ func print_at(id,title,art,w,h):
 func aftermath():
 	layer="ready"
 	at(1.234,0,3.28,90)
-	base(0,.276,0,.559,.552,.389,HONEY,ink(75,WOOD))
+	hit(0,.276,0,.559,.552,.389)
+	box(0,.276,0,.559,.552,.389,HONEY,ink(75,WOOD))
 	provision=solid.get_child(-1)
 	layer="story"
 	at(2.028,1.808,5.634,90)
