@@ -15,7 +15,8 @@ void fragment(){
 	vec2 p = center_m + (UV-.5)*span_m;
 	vec2 coord=(p-domain.xy)/domain.zw;
 	vec3 sample_data=texture(survey,coord).rgb;
-	vec3 dye=palette[clamp(int(round(sample_data.r*255.)),0,19)];
+	int soil=int(round(sample_data.r*255.));
+	vec3 dye=palette[soil==20 ? 13 : clamp(soil,0,19)];
 	if(any(lessThan(coord,vec2(0.))) || any(greaterThanEqual(coord,vec2(1.)))) dye=vec3(.09,.17,.17);
 	COLOR=vec4(dye*(1.-.29*dot(UV-.5,UV-.5)),1.);
 }

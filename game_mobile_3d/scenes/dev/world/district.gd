@@ -150,6 +150,7 @@ func build(_index:int)->void:
 		road(-46,-96,-46,-92,7.,"side")
 		road(37,104,37,106,7.,"side")
 		preload("county.gd").new().build(self)
+	terrain.upload_survey(self)
 	finish()
 	clay.set_shader_parameter("rural_finish",true)
 func patch(x,z,w,d,color,level:float)->void:

@@ -2,8 +2,10 @@ shader_type spatial;
 render_mode cull_disabled;
 uniform sampler2D survey : filter_nearest, repeat_disable;
 uniform sampler2D fleck : filter_nearest_mipmap, repeat_enable;
+uniform sampler2D plot_contact : filter_linear, repeat_disable;
 uniform vec4 domain;
 uniform bool aged=false;
+uniform bool yard_shading=true;
 varying vec3 p;
 const vec3 pigments[20]=vec3[20](
  vec3(.51,.63,.24),vec3(.305,.457,.205),vec3(.63,.659,.297),vec3(.57,.52,.363),
@@ -17,7 +19,8 @@ void fragment(){
  if(dot(n,CAMERA_POSITION_WORLD-p)<0.)n=-n;
  NORMAL=mat3(VIEW_MATRIX)*n;
  vec3 loc=texture(survey,(p.xz-domain.xy-n.xz*.012)/domain.zw).rgb;
- int k=clamp(int(round(loc.r*255.)),0,19);
+ int stored=int(round(loc.r*255.));
+ int k=stored==20 ? 13 : clamp(stored,0,19);
  vec2 plane=abs(n.y)>.52?p.xz:vec2(p.x+p.z,p.y);
  float grain=tex(plane*16.);
  float mottled=tex(plane*4.);
@@ -91,6 +94,14 @@ void fragment(){
     }
  }
 
+ if(stored==20)ao=1.;
+ if(stored==20 && yard_shading){
+    vec2 tile=round(loc.gb*255.)+fract(p.xz-n.xz*.012);
+    float contact=texture(plot_contact,tile/256.).r;
+    ao=1.-contact*.61;
+    float scuff=smoothstep(.045,.47,contact*(.76+mottled*.53+broad*.33));
+    dye=mix(dye,vec3(.526,.412,.251),scuff*.52);
+ }
  if(k==6 || k==7){
    float row=loc.b>.5?p.z:p.x;
    variation+=.064*(step(.54,fract(row))*2.-1.)*(1.-smoothstep(.14,.48,fwidth(row)));

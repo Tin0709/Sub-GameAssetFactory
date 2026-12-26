@@ -55,9 +55,14 @@ func setup(version:String):
 				var length=file.get_32()
 				file.seek(file.get_position()+length)
 			flora.canopy(key)
-	# Upload once after the canopy pass has stamped its root contacts.
-	mat.set_shader_parameter("survey",ImageTexture.create_from_image(Image.create_from_data(span.x,span.y,false,Image.FORMAT_RGB8,land)))
 	print("REGION ",mode," tiles ",sizes.size()," height ",survey.heights)
+
+func upload_survey(plan):
+	# Upload once, after both the canopy and building passes.
+	var data:PackedByteArray=land
+	if mode=="World" and "--no-plot-shade" not in OS.get_cmdline_user_args():
+		data=preload("plot_shade.gd").new().bake(plan,self)
+	mat.set_shader_parameter("survey",ImageTexture.create_from_image(Image.create_from_data(span.x,span.y,false,Image.FORMAT_RGB8,data)))
 
 func index(x,z)->int:
 	return clampi(floori(z)-offset.y,0,span.y-1)*span.x+clampi(floori(x)-offset.x,0,span.x-1)

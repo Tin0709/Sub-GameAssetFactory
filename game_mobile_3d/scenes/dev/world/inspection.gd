@@ -32,6 +32,9 @@ func pose(w,entry):
 func run(w,path):
 	await wait_frames(14)
 	w.get_node("Interface").hide()
+	if "shade_pair" in w.args:
+		await compare_contacts(w,path)
+		return
 	if "walk" in w.args or "perf" in w.args:
 		await measure(w,path)
 		return
@@ -489,3 +492,30 @@ func review_homes(w,path):
 			var aim=house.to_global(Vector3(0,2.2,0) if i==0 else Vector3(house.width-2.,1.,1.))
 			pose(w,[eye.x,eye.y,eye.z,aim.x,aim.y,aim.z])
 			await snap(w,path,row[0]+("-street" if i==0 else "-room"))
+
+# Alternate within the same process to limit shader warmup and clock drift.
+func compare_contacts(w,path):
+	var rid=w.get_viewport().get_viewport_rid()
+	for key in ["town","elm","yard","night"]:
+		pose(w,[-260,4.8,189,-257,.9,181] if key=="yard" else SPOTS["town" if key=="night" else key])
+		w.set_hour(1260 if key=="night" else 930)
+		await wait_frames(60)
+		var sample=[[[],[],[]],[[],[],[]]]
+		for i in [0,1,1,0,1,0,0,1]:
+			w.valley.mat.set_shader_parameter("yard_shading",i==1)
+			if sample[i][0].is_empty():await snap(w,path,key+"-"+str(i))
+			await wait_frames(12)
+			var last=Time.get_ticks_usec()
+			for frame in 74:
+				await RenderingServer.frame_post_draw
+				var tick=Time.get_ticks_usec()
+				sample[i][0].append((tick-last)*.001)
+				sample[i][1].append(RenderingServer.viewport_get_measured_render_time_gpu(rid))
+				sample[i][2].append(RenderingServer.viewport_get_measured_render_time_cpu(rid))
+				last=tick
+		for i in 2:
+			var stats=[]
+			for values in sample[i]:
+				values.sort()
+				stats.append([values[148],values[281],values[293]])
+			print("PAIRED ",key," ",i," frame/gpu/cpu median p95 p99 ",stats)
