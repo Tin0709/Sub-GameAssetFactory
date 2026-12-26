@@ -29,3 +29,12 @@ ArchitectureLab → M → D · Sycamore Fork · bối cảnh Appalachia khoảng
 - Sàn trên dùng chung transform và trường tiếp xúc của nhà. Tách vật liệu tầng, nguồn sáng, kính và nhóm đồ theo sàn. Kiểm tra bóng sau khi ẩn mái, lúc đảo chiều trên thang và sau khi rời chế độ xem mặt bằng. Chỉ giản lược vát khi nhà ở xa và nội thất đã khuất. Không chia sẻ MultiMesh đang đổi LOD giữa những nhà ở khoảng cách khác nhau.
 - Bài học loại bỏ. Đứng lọt một điểm không đảm bảo đi tới đó được. Phòng ngủ Miller từng kẹt ở tủ, nhà giặt Laurel ép sát lối sau, Hawkins thiếu đường vòng giếng thang. Kiểm tra đường liên tục, rồi replay với nhân vật thật. Chỉ ẩn sàn để lại đồ lơ lửng. Tắt toàn bộ node làm mất bóng. Đổi riêng mesh sang khối phẳng mà vẫn thu đỉnh theo bevel gây hở cạnh. Luôn đổi mesh và cờ shader cùng lúc.
 - So cả phố, cả dãy và điểm ở trong nhà trước khi suy ra tác động hiệu năng. Một lượt đo P99 dao động chưa đủ quy nguyên nhân cho đèn đêm. Giữ tệp đo thô cùng ảnh ở local.
+
+### 04.5 · Cấu kiện, nguồn sáng và đường đi
+
+Xem [nhật ký và kiểm chứng](CP045.md). Kế tiếp trong cùng Goal là [04.6 · giao diện review](CP046.md). Hai bản đều chờ người dùng duyệt.
+
+- Dùng trim_loop cho viền kín, wall_run cho vách nhiều cửa. Trụ góc giữ 376 mm, tấm ốp chạy giữa hai mặt trụ. Đồng bộ pha UV theo tọa độ nhà, giữ hướng thớ theo thanh. Khoét cửa và kiểm tra đường đi trước khi đặt thiết bị.
+- Dùng mô-đun prints cho hình phẳng. Mặt tranh và màn hình dùng một quad. Họa tiết trên chăn, thảm, sách, bao bì lấy theo tọa độ trên cùng mesh. Giữ hình khối B và C, điểm tiếp xúc và cạnh hắt sáng theo vật liệu.
+- Chụp cùng camera khi bật và tắt đèn, đo cả mặt nhận sáng. Đăng ký emitter theo tầng và nhóm, giới hạn nguồn gần bằng practicals. Tách trường sáng nền khỏi mặt ngoài. Giữ bóng vật cản khi cắt mái.
+- Trước khi đề nghị duyệt, thêm tuyến qua từng cửa vào creek_travel.gd. Đi xuyên cửa, quay, dùng thiết bị rồi về, cả hai trạng thái. Kiểm tra thêm bằng creek_precision.py và creek_light_check.py. Giữ ảnh, bảng số và video ở local.
