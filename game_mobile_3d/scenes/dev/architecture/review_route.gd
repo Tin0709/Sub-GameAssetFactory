@@ -17,9 +17,9 @@ func entries():
 	var list:={"town":["Tổng quan","Toàn thị trấn"],"pair":["Tổng quan","Khu thương mại"],"district":["Tổng quan","Khu dân cư"],
 		"alder":["Thương mại","Alder Foods"],"finch":["Thương mại","Red Finch"]}
 	if "--cp03" in OS.get_cmdline_user_args():list.erase("district")
-	for i in (0 if "--cp03" in OS.get_cmdline_user_args() else Home.NAMES.size()):list["house"+str(i)]=["Nhà dân",Home.NAMES[i]]
 	if list.has("district") and not "--cp048b" in OS.get_cmdline_user_args() and not "--meter-homes" in OS.get_cmdline_user_args():
 		list.house3=["Thương mại","Pine Hollow Motel"]
+	for i in (0 if "--cp03" in OS.get_cmdline_user_args() else Home.NAMES.size()):list["house"+str(i)]=["Nhà dân",Home.NAMES[i]]
 	for i in 3:list["layout"+str(i)]=["Bố cục",Plans.TITLES[i].replace("    "," · ")]
 	if lab.furniture.available[lab.furniture.HEARTH] and lab.furniture.available[lab.furniture.ORIGINAL]:
 		list["cottage"]=["Công trình","Nhà gỗ đồng quê"]

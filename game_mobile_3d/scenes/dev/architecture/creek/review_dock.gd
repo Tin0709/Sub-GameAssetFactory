@@ -93,7 +93,7 @@ func action(s,key:String)->void:
 		s.lighting()
 	elif s.plan.market:
 		if key=="lamps":s.command("lamps")
-		elif key.begins_with("shot"):inspect(s,key.right(1).to_int())
+		elif key.begins_with("shot"):inspect(s,key.trim_prefix("shot").to_int())
 		elif key.begins_with("visit"):s.next_stop(key.right(1).to_int())
 		elif key=="pin":
 			if saved.is_empty():saved=settings(s)

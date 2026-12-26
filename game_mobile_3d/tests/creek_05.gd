@@ -92,6 +92,7 @@ func measure5(old):
 func album():
 	check(u.nav.current()=="house3","opening")
 	var b=s.home()
+	check(u.nav.stage()=="CP05" and u.nav.entries().has("house3"),"route")
 	s.command("fresh")
 	lab.lighting.set_minutes(780)
 	s.lighting()
@@ -103,7 +104,7 @@ func album():
 		s.set_lens(1)
 		await shot47(k,50)
 		for i in b.shots.size():
-			s.review.inspect(s,i)
+			u.action("shot"+str(i))
 			check(s.review.shot==i,"camera "+str(i))
 			await shot47(k+str(i),12)
 		s.next_stop(0)
