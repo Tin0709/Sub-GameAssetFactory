@@ -43,7 +43,7 @@ func run(owner_ui,kind):
 	source_camera.h_offset=ui.get_viewport().get_camera_3d().h_offset
 	source_camera.component=v.component
 	source_camera.mode=ui.Stage.MODES[v.mode] if v.solo else "context"
-	for field in ["solo","active","mode","component","auto","grid","axes","jade","collision","perspective","angle","tilt","factor","offset","point","extent","azimuth","elevation","show_walls","cut_front"]:
+	for field in ["solo","active","mode","component","auto","grid","axes","jade","collision","perspective","angle","tilt","factor","offset","point","extent","azimuth","elevation","eye_view","show_walls","cut_front"]:
 		saved[field]=v.get(field)
 	controls.hide()
 	v.auto=false
@@ -82,6 +82,7 @@ func run(owner_ui,kind):
 		v.select(r)
 		if saved.active.uid==id and not saved.solo and saved.point.distance_to(r.b.to_global(r.center))<saved.extent*.25:
 			v.cut_front=saved.cut_front
+			v.eye_view=saved.eye_view
 			v.point=saved.point
 			v.extent=saved.extent
 			v.azimuth=saved.azimuth

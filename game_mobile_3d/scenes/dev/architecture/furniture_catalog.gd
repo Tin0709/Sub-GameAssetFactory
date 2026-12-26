@@ -132,7 +132,7 @@ func hit(camera,pos,place,level):
 	return picked
 
 func mesh_for(b,span):
-	return b.shape(span[2])
+	return [b.cube,b.chamfer,b.card][span[2]] if span[2]<3 else b.shape(span[2])
 
 func stats(r):
 	var b=r.b
