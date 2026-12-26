@@ -513,3 +513,129 @@ func foyer():
 			box(x,1.338,.17,.401,.98,.172,SLATE if j==1 else WINE,CLOTH,.052)
 			box(x,1.725,.216,.225,.183,.157,SHADOW,CLOTH,.033)
 
+
+func fellowship():
+	layer="roof"
+	for p in [Vector2(-12.2,1.47),Vector2(-8.03,1.47),Vector2(-9.847,-3.369),Vector2(-9.847,-6.202)]:
+		pendant(p.x,p.y,3.359,2.717)
+	layer="decor"
+	at(-10.75,0,-7.734)
+	furnishing_slot="supper"
+	kitchen(MOSS)
+	at(-8.656,0,-7.734)
+	tag_item("percolator","Bình cà phê cộng đồng","kitchen","urn","steel",FILE+"fellowship")
+	base(0,.445,0,.963,.89,.761,MOSS,WOOD)
+	box(0,.914,0,1.,.089,.769,LINEN,STONE,.014)
+	box(0,1.044,0,.388,.172,.383,INK,METAL,.019)
+	box(0,1.332,0,.417,.472,.406,"a9b6b1",METAL,.069)
+	box(0,1.566,0,.449,.069,.452,IRON,METAL,.027)
+	box(0,1.634,0,.089,.091,.093,INK,METAL)
+	box(0,1.188,.254,.054,.063,.135,INK,METAL)
+	for s in [-1,1]:
+		box(.242*s,1.491,0,.115,.081,.212,INK,METAL)
+		box(.319*s,1.05,.196,.125,.175,.129,LINEN,CHINA,.024)
+	end_item()
+	at(-9.885,0,-3.92,90)
+	for i in 2:
+		at(-9.885,0,-3.061-1.731*i,90)
+		furnishing_slot="supper"+str(i)
+		table(1.711,.941,.78)
+		box(0,.79,0,1.703,.023,.343,CARMINE,CLOTH)
+		box(.4,.898,0,.243,.21,.237,BOARD,CHINA,.042)
+	for i in 4:
+		for s in [-1,1]:
+			at(-9.885+s*.989,0,-2.636-i*.85,-90*s)
+			tag_item("foldseat","Ghế gấp","living",str(i,"-",s),"sage",FILE+"fellowship")
+			hit(0,.419,0,.547,.84,.516)
+			box(0,.463,0,.555,.093,.485,MOSS,METAL,.018)
+			box(0,.829,-.23,.557,.21,.076,MOSS,METAL,.013)
+			var start=frame
+			for side in [-1,1]:
+				box(side*.232,.623,-.226,.038,.443,.041,IRON,METAL)
+				for d in [-1,1]:
+					frame=start.translated_local(Vector3(.226*side,.229,0)).rotated_local(Vector3.RIGHT,.655*d)
+					box(0,0,0,.042,.574,.041,IRON,METAL)
+				frame=start
+			end_item()
+	at(-9.38,0,-.696,180)
+	box(0,1.618,0,1.519,1.014,.058,MAPLE,WOOD)
+	box(-.344,1.64,.046,.657,.812,.04,WHITE,print_tile(7))
+	box(.348,1.627,.046,.64,.49,.04,WHITE,print_tile(10))
+	for p in [[-12.212,"RESTROOM"],[-6.906,"OFFICE"]]:
+		at(p[0],0,-.699,180)
+		box(0,2.648,0,1.337,.317,.081,SLATE,WOOD)
+		word(p[1],0,2.65,.044,.031)
+	at(-12.21,0,1.87,180)
+	washroom()
+	at(-6.047,0,-5.989,-90)
+	furnishing_slot="utility"
+	cabinet(0,0)
+	at(-8.45,0,2.35,180)
+	furnishing_slot="pastor"
+	table(2.172,1.014,.82)
+	box(0,.837,.015,.886,.025,.562,FRAME,CLOTH)
+	box(.053,.875,.071,.324,.053,.438,WHITE,CLOTH)
+	at(-9.189,.821,2.35,180)
+	tag_item("deskphone","Điện thoại bàn","office","study","cream",FILE+"fellowship")
+	box(0,.089,0,.392,.174,.347,BOARD,CHINA,.037)
+	box(0,.169,.062,.216,.038,.168,IRON,METAL)
+	box(0,.245,-.096,.445,.087,.093,INK,METAL,.027)
+	for j in [-1,1]:box(j*.175,.211,-.096,.126,.121,.152,INK,METAL,.023)
+	end_item()
+	at(-7.732,0,2.355)
+	lamp(.82)
+	at(-8.528,0,1.307)
+	chair(0,0)
+	at(-9.827,0,.151,90)
+	cabinet(0,0)
+	at(-10.071,0,1.869,90)
+	tag_item("archive","Kệ sách giáo xứ","office","study","oak",FILE+"fellowship")
+	hit(0,1.,0,1.697,2.,.454)
+	for side in [-1,1]:box(.807*side,1.,0,.095,2.,.451,MAPLE,WOOD)
+	for i in 6:box(0,.108+i*.372,0,1.538,.072,.452,HONEY,WOOD,.01)
+	end_item()
+	for i in 4:
+		furnishing_slot="archive"+str(i)
+		books(-.627,.144+.372*i,0,6+i)
+	at(-5.69,0,1.56,-90)
+	box(0,1.62,0,.678,.836,.037,WHITE,print_tile(11))
+	at(-8.578,0,2.878,180)
+	box(0,1.675,0,1.037,.764,.092,FRAME,WOOD,.019)
+	box(0,1.682,.054,.912,.634,.019,WHITE,print_tile(10))
+
+func shelter():
+	layer="story"
+	for s in [-1,1]:
+		at(2.53*s,0,2.157)
+		tag_item("reliefcot","Giường cứu trợ","bedroom",str(s),"station",FILE+"shelter")
+		hit(0,.254,0,2.207,.508,.876)
+		extras.append(solid.get_child(-1))
+		for t in [-1,1]:
+			box(.902*t,.158,0,.074,.316,.831,IRON,METAL)
+		box(0,.351,0,2.21,.189,.899,LINEN,CLOTH,.047)
+		box(.817*s,.51,0,.427,.162,.682,WHITE,CLOTH,.067)
+		box(-.33*s,.426,0,1.561,.144,.926,DENIM,CLOTH,.025)
+		box(-.887*s,.427,0,.082,.152,.931,BOARD,CLOTH)
+		box(-.391*s,.233,.443,.854,.299,.1,DENIM,CLOTH,.016)
+		end_item()
+		at(2.827*s,0,3.201)
+		box(0,.256,0,.753,.512,.363,FRAME,WOOD,.044)
+		box(0,.514,0,.208,.098,.09,IRON,METAL)
+	at(5.002,0,4.737,-90)
+	box(-.439,1.56,.158,.823,1.063,.022,WHITE,print_tile(8))
+	at(-9.885,0,-3.897,90)
+	for j in 3:
+		var x=(j-1)*.824
+		box(x,1.032,0,.718,.47,.583,[MAPLE,BOARD,SLATE][j],CLOTH,.025)
+		box(x,1.031,.296,.673,.235,.022,INK,CLOTH)
+		word(["ALDER","HOLLOW RX","STATION 1"][j],x,1.047,.315,.0155)
+		box(x,1.276,0,.109,.022,.564,BRASS,CLOTH)
+	layer="wear"
+	at(0,0,9.443)
+	box(0,3.234,0,2.052,.449,.078,CARMINE,WOOD)
+	word("SHELTER",0,3.23,.048,.059)
+	at(5.714,0,1.294,90)
+	for i in [-1,1]:
+		frame=Transform3D(Basis(Vector3.UP,PI*.5)*Basis(Vector3.BACK,.134*i),Vector3(5.721,1.729+.35*i,1.294))
+		box(0,0,0,1.936,.24,.071,MAPLE,WOOD,.012)
+
