@@ -44,7 +44,7 @@ func _ready():
 	print("READY ",Time.get_ticks_msec()-started)
 	for a in args:
 		if a.begins_with("review="):
-			if "gallery" in args or "perf" in args or "walk" in args:
+			if "audit" in args or "gallery" in args or "perf" in args or "walk" in args:
 				await preload("inspection.gd").new().run(self,a.substr(7))
 				get_tree().quit()
 				return
@@ -75,11 +75,9 @@ var dropdown
 var clock
 var outbreak_button
 var hour_label
-var check_time=0.
 var stats=false
 var tick=0.
 var last_ok=Vector3.ZERO
-var skip_camera=false
 
 func teleport(x,z):
 	var y=valley.ground(x,z)

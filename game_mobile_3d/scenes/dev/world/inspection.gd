@@ -29,6 +29,9 @@ func run(w,path):
 	if "walk" in w.args or "perf" in w.args:
 		await measure(w,path)
 		return
+	if "audit" in w.args:
+		await audit(w,path)
+		return
 	if "gallery" in w.args:
 		w.set_camera(4)
 		w.set_hour(720)
@@ -140,3 +143,37 @@ func measure(w,path):
 		print("MOVE ",seg[0]," ",result)
 		r[seg[0]]=result
 	FileAccess.open(path+"/walk"+w.mode+".json",FileAccess.WRITE).store_string(JSON.stringify(r))
+
+
+func audit(w,path):
+	var p=w.street.player
+	var checks={}
+	for loc in w.PLACES:
+		var a=w.PLACES[loc]
+		w.teleport(a[0],a[1])
+		for i in 41:await w.get_tree().physics_frame
+		var results=[p.is_on_floor(),p.position,p.position.y-w.valley.ground(a[0],a[1]),w.valley.near.size(),w.valley.flora.active.size()]
+		print("AUDIT ",loc," ",results)
+		checks[loc]=results
+	for row in w.street.plan.yards:
+		var approach=row[2].to_global(Vector3(0,0,10))
+		w.teleport(approach.x,approach.z)
+		for i in 16:await w.get_tree().physics_frame
+		var b=w.street.plan.pool[row[3]]
+		checks[row[0]]=[p.is_on_floor(),b.visible and b.position==row[2].position, p.position]
+		if not p.is_on_floor() or not b.visible:print("REVISIT ",row[0]," ",p.position)
+	w.teleport(157,14)
+	w.cycle_state()
+	await wait_frames(6)
+	w.teleport(-180,163)
+	await wait_frames(8)
+	assert(w.street.plan.market.aged and w.street.plan.outbreak.visible)
+	w.cycle_state()
+	w.teleport(0,25)
+	w.set_camera(3)
+	w.fly=Vector3(-19,0,0)
+	w.street.zoom=1.14
+	w.set_hour(720)
+	await snap(w,path,"district")
+	FileAccess.open(path+"/audit.json",FileAccess.WRITE).store_string(JSON.stringify(checks))
+	print("AUDIT END ",checks.size())
