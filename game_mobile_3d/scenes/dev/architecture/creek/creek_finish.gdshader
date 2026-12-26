@@ -5,6 +5,7 @@ uniform sampler3D joints : filter_linear, repeat_disable;
 uniform mat4 to_store;
 uniform float night;
 uniform bool residence=false;
+uniform bool flat_lod=false;
 uniform bool loft=false;
 uniform float upper_fade=0.;
 uniform bool cutaway;
@@ -29,7 +30,7 @@ varying vec3 local;
 void vertex(){
 	vec3 sides=vec3(length(MODEL_MATRIX[0].xyz),length(MODEL_MATRIX[1].xyz),length(MODEL_MATRIX[2].xyz));
 	vec3 keep=vec3(UV.x==0.?1.:0.,UV.x==1.?1.:0.,UV.x==2.?1.:0.);
-	VERTEX-=sign(VERTEX)*(1.-keep)*INSTANCE_CUSTOM.x/sides;
+	if(!flat_lod)VERTEX-=sign(VERTEX)*(1.-keep)*INSTANCE_CUSTOM.x/sides;
 	local=VERTEX*sides;
 	vec3 face=abs(NORMAL);
 	bool top=face.y>.75;

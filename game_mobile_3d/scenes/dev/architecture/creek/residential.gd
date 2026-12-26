@@ -31,6 +31,8 @@ var entrance:=0.
 var glass_above:=Node3D.new()
 var floor_y:=0.
 var interior_shown:=true
+var bevel_batches:Array[MultiMesh]=[]
+var allow_lod:bool=not "--full-bevel" in OS.get_cmdline_user_args()
 
 func build(index:int)->void:
 	style=index
@@ -57,6 +59,11 @@ func build(index:int)->void:
 	yards()
 	for panes in [layers.glass,glass_above]:batch_glass(panes)
 	finish()
+	# Private batches, shared meshes. Switch only at the interior range boundary.
+	for group in layers.values():
+		for child in group.get_children():
+			if child is MultiMeshInstance3D and child.multimesh.mesh==chamfer:
+				bevel_batches.append(child.multimesh)
 	var wild:Node3D=layers.greenery
 	plants.planting=planting
 	plants.setup(self)
@@ -164,6 +171,9 @@ func observe(loc:Vector3,follow:bool,force:bool,inspect_lower:bool,dist:float,cl
 	var show_inside:=cut or close or cover.amount>0.
 	if interior_shown!=show_inside:
 		interior_shown=show_inside
+		if allow_lod:
+			param("flat_lod",not show_inside)
+			for batch in bevel_batches:batch.mesh=chamfer if show_inside else cube
 		if layers.has("decor"):layers.decor.visible=show_inside
 		if upper and layers.has("decor_up"):layers.decor_up.visible=show_inside
 
