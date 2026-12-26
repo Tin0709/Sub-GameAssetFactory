@@ -27,13 +27,18 @@ func build(p):
 	path(p,Vector2(187.,-34.),Vector2(176.,-34.),4.578,.021)
 	path(p,Vector2(176.,-34.),Vector2(176.,-27.),4.89,.027)
 	path(p,Vector2(144.,-4.),Vector2(158.,-6.),1.416,.003)
+	# Low verge, set back from the entrance and the feed truck loop.
+	for a in [[121,20,14],[150,20,4],[173,20,24],[200,20,25],[175,-44,37],[139,-33,18]]:
+		for j in a[2]:
+			var h=.171+.251*(.5+.5*cos(j*7.72))
+			p.box(a[0]+j-a[2]*.5,h*.5-.093,a[1]-.314*sin(j*.8)-.662,1.035,h,.404+.233*cos(j*9.),["727f36","687937","95a643"][j%3])
 	# Round over the valley behind the yard. Leave the back fields open.
 	for j in 5:
 		for k in 16:
 			var z=-80.+k*10
 			var y=roundf((j+1.)*(4.+1.54*cos(.1*z)))
 			p.box(223.+10*j,y*.5-1.,z,10.,y+2.,10.,"556536")
-			for i in 3:p.tree(223.+10*j+p.rng.randf_range(-5.,5.),z+p.rng.randf_range(-4.,4.),p.rng.randf_range(9.,16.),y,false)
+			for i in (2 if j<2 else 1):p.tree(223.+10*j+p.rng.randf_range(-5.,5.),z+p.rng.randf_range(-4.,4.),p.rng.randf_range(9.,16.),y,false)
 	for j in 2:
 		for k in 10:
 			var x=198.+10*j
@@ -41,11 +46,11 @@ func build(p):
 			for s in [-1,1]:
 				p.box(x,k*2-1,z*s,10,4*k+2,10,"677340")
 				p.tree(x,z*s,13.,4.*k,false)
-	for j in 124:
+	for j in 85:
 		var x=p.rng.randf_range(107.,216.)
 		var z=p.rng.randf_range(-58.,-48.) if j%2 else p.rng.randf_range(37.,56.)
 		p.tree(x,z,p.rng.randf_range(6.,14.),0.,false)
-	for a in [[114,9,11],[118,-6,12],[113,-17,10],[133,12,11],[150,-10,10],[127,18,8],[136,17,6],[163,-18,9],[207,14,9],[196,-20,11],[194,-23,8],[212,2,12],[121,34,10]]:
+	for a in [[114,9,11],[157,-34,12],[163,-38,11],[191,-41,10],[118,-6,12],[113,-17,10],[133,12,11],[132,-11,10],[127,18,8],[136,17,6],[163,-18,9],[207,14,9],[211,-11,11],[214,-23,8],[212,2,12],[121,34,10]]:
 		p.tree(a[0],a[1],a[2])
 
 func path(p,a,b,w,h):

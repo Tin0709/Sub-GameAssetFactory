@@ -60,6 +60,8 @@ func front_porch():
 	for j in [-1.,1.]:
 		box(3.41+j*.894,2.213,6.851,.036,1.657,.04,IRON,METAL)
 	box(3.41,2.864,6.851,2.389,.201,.16,HONEY,WOOD)
+	box(0,2.739,7.239,.41,.176,.397,BULB,CHINA,.026,1.22)
+	emitter(0,2.364,7.246,4.77,1.42,3)
 	layer="outside"
 	at(3.41,0,6.851)
 	tag_item("swing","Ghế đu hiên","living","east","oak",FILE+"front_porch")
@@ -154,6 +156,11 @@ func observe(loc:Vector3,follow:bool,force:bool,inspect_lower:bool,dist:float,cl
 	if back and follow and not low:
 		low=true
 		set_process(true)
+
+func illumination(x:float,z:float,level:int)->Color:
+	if not level and absf(x)<2.27 and z< -5.46 and z> -9.086:
+		return Color(.29,.246+.528*exp(-.68*Vector2(x,z+7.39).length_squared()),0.,1.)
+	return super.illumination(x,z,level)
 
 func garden():
 	layer="walls"

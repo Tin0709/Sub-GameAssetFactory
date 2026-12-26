@@ -216,7 +216,7 @@ func orient(id:String):
 			s.orbit=b.rotation.y+(PI if id=="back" else 0.)
 			s.target=b.position+Vector3.UP*(3.1 if s.home() else 3.7)
 			s.pitch=.085
-			s.zoom=.74 if key=="house8" else .351 if s.residential>=5 else .705 if key=="house4" else .81 if key=="house3" else (.54 if s.home() else .96)
+			s.zoom=.93 if s.residential>=9 else .74 if key=="house8" else .351 if s.residential>=5 else .705 if key=="house4" else .81 if key=="house3" else (.54 if s.home() else .96)
 		parked=hold
 		if not hold.is_empty():s.player._reset_map_actor_at(v3(hold.pos),hold.yaw)
 		s.frame_view()
@@ -296,7 +296,7 @@ func restore(row)->bool:
 		var pair:bool=s.review.pair
 		s.set_lens(int(row.lens))
 		s.review.pair=pair
-		s.wide_area=row.destination=="town"
+		s.wide_area=row.destination in ["town","farm"]
 		if s.covered!=row.roof:s.command("roof")
 		if s.plan.market:
 			var saved=s.review.saved

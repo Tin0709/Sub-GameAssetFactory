@@ -276,6 +276,7 @@ void fragment(){
 	float h=p.y-(loft?3.2:0.);
 	float ceiling=tenant==5?9.:tenant==4?(p.x< -5.4?3.34:5.32):tenant>0?3.36:station_one && p.x<1.8?5.6:residence?3.01:(fuel_apron?3.29:4.6);
 	bool interior=min(margin.x,margin.y)>0. && h<=ceiling && h>=-.05;
+	if(farmstead && !loft && abs(p.x)<2.27 && p.z< -5.46 && p.z> -9.086 && h<2.92)interior=true;
 	float inside=(use_zones && interior)?field.a:0.;
 	AO=mix(1.,.13+.69*field.r,inside);
 	AO_LIGHT_AFFECT=0.;

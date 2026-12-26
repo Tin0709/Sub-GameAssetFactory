@@ -89,8 +89,8 @@ func focus_level(level:int)->void:
 	if covered:command("roof")
 	target=home().position+Vector3.UP*level*3.2
 	pitch=1.363
-	orbit=0. if residential==4 else PI
-	zoom=.959 if residential==8 else .734 if residential==4 else .803 if residential==3 else .572
+	orbit=home().rotation.y if residential>=9 else 0. if residential==4 else PI
+	zoom=1.036 if residential==10 else .864 if residential==9 else .959 if residential==8 else .734 if residential==4 else .803 if residential==3 else .572
 	frame_view()
 
 var at_finch:=false
