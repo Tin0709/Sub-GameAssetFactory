@@ -23,22 +23,21 @@ func run():
 	vp=root.get_viewport_rid()
 	RenderingServer.viewport_set_measure_render_time(vp,true)
 	await wait_frames(45)
-	if mode.begins_with("bench") or pack!="":await measure6(pack)
-	else:await tour6()
+	if mode.begins_with("bench") or pack!="":await measure_row(pack)
+	else:await tour_row()
 	if s.lens==3:s.set_lens(1)
 	if not u.inspector:await press(KEY_I)
 	panel=u.inspector
 	dump_geometry()
 	await inventory()
-	if pack=="" and not mode.begins_with("bench"):await studio6()
+	if pack=="" and not mode.begins_with("bench"):await inspect_props()
 	panel.leave()
 	await wait_frames(4)
 	print("END ",mode," ",fail)
 	quit(int(fail))
 
-func measure6(pack):
+func measure_row(pack):
 	for k in ["town","night","dark","shadow","east","west","play","office","mill","dusk"]:
-		if pack=="CP048B" and k in ["west","play","office"]:continue
 		u.nav.go("house2" if k in ["play","office"] else "town")
 		lab.lighting.set_minutes(1290 if k in ["night","dark","shadow","office"] else 720)
 		s.command("fresh")
@@ -63,9 +62,9 @@ func measure6(pack):
 		if k=="shadow":lab.lighting.sun.shadow_enabled=false
 		await sample48(k,s.view)
 		lab.lighting.sun.shadow_enabled=shadows
-	if pack=="":await station6()
+	if pack=="":await profile_shop()
 
-func tour6():
+func tour_row():
 	check(u.nav.current()=="row" and u.nav.stage()=="CP07","entry")
 	s.command("fresh")
 	for h in [780,1095,1260]:
@@ -87,17 +86,55 @@ func tour6():
 				await shot47(f+"_"+str(j),5)
 			if mode=="shell" or h==1095:continue
 			s.next_stop(3)
-			await shot47(f+"play",64)
+			await shot47(f+"play",40)
 			for j in 3:check(s.plan.homes[5+j].cover.hidden==(i==j),"independent roof")
 			s.pov()
-			await shot47(f+"eyes",64)
+			await shot47(f+"eyes",40)
 			check(not b.cover.hidden,"restore")
 			s.pov()
 			s.focus_level(0)
-			await shot47(f+"plan",65)
+			await shot47(f+"plan",42)
 			if not s.covered:s.command("roof")
-			await wait_frames(60)
-func station6():
+			await wait_frames(38)
+	for state in ["fresh","aged"]:
+		s.command(state)
+		lab.lighting.set_minutes(850)
+		for i in 3:
+			u.nav.go("house"+str(i+5))
+			s.lighting()
+			for j in [[0,3],[2,4],[1,8]][i]:
+				u.action("shot"+str(j))
+				await shot47(state+str(i)+"_"+str(j),9)
+	s.command("fresh")
+	u.nav.go("row")
+	var interface_node=lab.get_node("Interface")
+	interface_node.hide()
+	for mins in [780,1095,1260]:
+		lab.lighting.set_minutes(mins)
+		s.lighting()
+		s.orbit=PI-.096
+		s.pitch=.181
+		s.zoom=.798
+		s.target=Vector3(-44.,2.26,31.37)
+		s.frame_view()
+		await shot47("street"+str(mins),16)
+	interface_node.show()
+	var atlas=s.home().mat.get_shader_parameter("stitch").get_image()
+	if atlas.has_mipmaps():atlas.clear_mipmaps()
+	var page=Image.create_empty(384,112,false,Image.FORMAT_RGBA8)
+	page.fill(Color("222330"))
+	for i in 38:
+		page.blit_rect(atlas,Rect2i(i%12*40+4,644+i/12*40,32,24),Vector2i(6+i%10*38,2+i/10*28))
+	page.resize(1536,448,Image.INTERPOLATE_NEAREST)
+	page.save_webp(out+"/prints.webp",false)
+
+func inspect_props():
+	panel.switch_mode(true)
+	for id in ["house5/creek.axe/hook","house5/creek.hardware_run/wall0","house6/creek.otc/aisle1","house6/creek.desk_phone/rx","house7/creek.premieres/front","house7/creek.return_slot/sidewalk"]:
+		panel.pick(id)
+		check(panel.r.uid==id,"pick "+id)
+		await shot47(id.get_slice("/",1),10)
+func profile_shop():
 	u.nav.go("house7")
 	s.command("fresh")
 	lab.lighting.set_minutes(1260)
@@ -122,4 +159,4 @@ func station6():
 	await sample48("follow",s.view)
 	s.pov()
 	await sample48("eyes",s.view)
-func studio6():pass
+
