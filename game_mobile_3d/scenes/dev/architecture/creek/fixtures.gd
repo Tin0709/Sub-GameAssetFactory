@@ -45,6 +45,27 @@ func computer(x,y,z)->void:
 	var start:=frame
 	frame=frame.translated_local(Vector3(x,y,z))
 	tag_item("computer","Máy tính","office",furnishing_slot,"base","fixtures.gd::computer")
+	tagged.recipe=["computer_parts"]
+	computer_parts(1)
+	end_item()
+	frame=start
+
+func computer_parts(version):
+	if version==0:
+		computer_047()
+		return
+	part_name="Màn hình"
+	box(0,.041,-.036,.467,.082,.397,"ac9f85",PLASTIC)
+	box(0,.316,-.147,.522,.45,.302,"d6caad",19*32+PLASTIC)
+	box(0,.34,.092,.665,.516,.176,PAPERWHITE,18*32+PLASTIC,.023)
+	box(0,.363,.182,.54,.357,.002,"ffffff",FACEPLATE,0.,.47)
+	part_name="Bàn phím"
+	box(0,.026,.43,.662,.052,.235,"cebf9f",20*32+PLASTIC)
+	part_name="Chuột"
+	box(.538,.008,.383,.272,.016,.302,"355859",22*32+CLOTH)
+	box(.533,.054,.381,.125,.076,.182,PAPERWHITE,21*32+PLASTIC,.018)
+
+func computer_047():
 	part_name="Màn hình"
 	box(0,.041,0,.467,.082,.397,"968a71",PLASTIC,.018)
 	box(0,.309,-.092,.521,.486,.425,"c6b69a",PLASTIC,.034)
@@ -67,8 +88,6 @@ func computer(x,y,z)->void:
 	box(.538,.009,.383,.272,.018,.302,"435c57",CLOTH,.006)
 	box(.533,.052,.381,.117,.076,.179,PAPERWHITE,PLASTIC,.025)
 	box(.53,.091,.328,.008,.006,.054,IRON)
-	end_item()
-	frame=start
 
 func desk()->void:
 	furnishing_slot="office"
@@ -109,12 +128,17 @@ func desk()->void:
 		box(a,b+.201,-.401,.028,.037,.024,RED,METAL)
 	end_item()
 
-func washroom(compact:=false)->void:
-	var start:=frame
-	frame=start.translated_local(Vector3(-.62,0.,-.227))
-	furnishing_slot="bath"
-	tag_item("wc","Bồn cầu","bath",furnishing_slot,"base","fixtures.gd::washroom")
-	hit(0,.35,-.131,.631,.7,1.111)
+func wc_parts(version):
+	if version==0:
+		wc_047()
+		return
+	box(0,.2775,.012,.595,.555,.696,"f1eddf",BASIN)
+	box(0,.425,-.515,.364,.11,.358,MILK,CHINA)
+	box(0,.725,-.659,.618,.49,.354,"eae5d8",24*32+CHINA)
+	box(0,1.0025,-.659,.653,.065,.391,MILK,25*32+CHINA)
+
+func wc_047():
+	var start=frame.translated_local(Vector3(.62,0,.227))
 	box(0,.057,0,.447,.108,.604,"d9d0bb",CHINA,.031)
 	box(0,.206,-.061,.366,.257,.485,MILK,CHINA,.07)
 	box(0,.343,.017,.515,.206,.608,"e2dac4",CHINA,.068)
@@ -131,6 +155,15 @@ func washroom(compact:=false)->void:
 	box(0,.724,-.659,.618,.521,.354,"ebe5d5",CHINA,.042)
 	box(0,1.003,-.659,.653,.065,.391,MILK,CHINA,.021)
 	box(-.205,.915,-.469,.126,.037,.052,SILVER,METAL,.009)
+
+func washroom(compact:=false)->void:
+	var start:=frame
+	frame=start.translated_local(Vector3(-.62,0.,-.227))
+	furnishing_slot="bath"
+	tag_item("wc","Bồn cầu","bath",furnishing_slot,"base","fixtures.gd::washroom")
+	hit(0,.35,-.131,.631,.7,1.111)
+	tagged.recipe=["wc_parts"]
+	wc_parts(1)
 	end_item()
 	# Mount on the vanity side in a narrow room.
 	if compact:frame=frame.translated_local(Vector3(.887,0.,-.25)).rotated_local(Vector3.UP,PI).translated_local(Vector3(0.,0.,.02))

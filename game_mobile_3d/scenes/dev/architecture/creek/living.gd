@@ -51,6 +51,42 @@ func sofa(c,n:=3)->void:
 func bed(c,w:=1.89)->void:
 	tag_item("bed","Giường ngủ","bedroom",furnishing_slot,str(c,"-",w),"living.gd::bed")
 	hit(0,.36,0,w,.72,2.29)
+	tagged.recipe=["bed_parts",c,w]
+	bed_parts(1,c,w)
+	end_item()
+
+func bed_parts(version,c,w):
+	if version==0:
+		bed_047(c,w)
+		return
+	var rail=.425
+	var lintel=1.081
+	var clear=w-.36
+	var back=-.974
+	var z=back-.09
+	# Rear posts are also the rear legs. Rails and slats share stop planes.
+	for sign_x in [-1,1]:
+		var x=sign_x*(w-.18)*.5
+		box(x,.625,z,.18,1.25,.18,CEDAR,WOOD,0.,0.,true)
+		box(x,.105,.996,.18,.21,.18,WALNUT,WOOD,0.,0.,true)
+	box(0,(.21+rail)*.5,.07,w,rail-.21,2.088,CEDAR,WOOD)
+	box(0,(.21+rail)*.5,z,clear,rail-.21,.16,CEDAR,WOOD)
+	box(0,(lintel+1.245)*.5,z,clear,1.245-lintel,.163,HONEY,WOOD)
+	if version==2:
+		box(0,(lintel+rail)*.5,z,clear,lintel-rail,.105,HONEY,17*32+WOOD)
+	else:
+		var n=6 if w>1.5 else 4
+		for i in n:
+			box(clear*((i+.5)/n-.5),(rail+lintel)*.5,z,.094,lintel-rail,.105,WALNUT,WOOD,0.,0.,true)
+	var fold=-.333
+	var sheet=.747
+	box(0,(rail+sheet)*.5,(back+fold)*.5,w-.022,sheet-rail,fold-back,LINEN,CLOTH)
+	box(0,(rail+.825)*.5,(fold+1.16)*.5,w+.064,.825-rail,1.16-fold,c,10*32+CLOTH,.044)
+	var pillows=2 if w>1.5 else 1
+	for i in pillows:
+		box((i-(pillows-1)*.5)*w*.446,sheet+.107,-.662,w*(.408 if pillows==2 else .745),.214,.468,MILK,12*32+CLOTH,.054)
+
+func bed_047(c,w):
 	legs(w,2.23,.211,.18)
 	box(0,.327,0,w,.232,2.23,CEDAR,WOOD,.023)
 	for k in [-1,1]:box(k*(w*.5-.085),.808,-1.064,.185,.879,.184,CEDAR,WOOD,.021,0.,true)
@@ -63,18 +99,43 @@ func bed(c,w:=1.89)->void:
 	for k in [-1,1]:
 		if w>1.5:cushion(k*w*.224,.851,-.678,w*.404,.451,MILK,k*.074)
 	if w<=1.5:cushion(0,.851,-.678,w*.72,.451,MILK)
-	end_item()
 
 func chest(w:=1.22,n:=3)->void:
 	tag_item("chest","Tủ ngăn kéo","bedroom",furnishing_slot,str(w,"-",n),"living.gd::chest")
 	var h:=.205+n*.243
 	hit(0,h*.5,0,w,h,.599)
+	if w<1. and n==2:
+		tagged.recipe=["nightstand",w,n]
+		nightstand(1,w,n)
+	else:chest_047(w,n)
+	end_item()
+
+func nightstand(version,w,n):
+	if version==0:
+		chest_047(w,n)
+		return
+	var top=.205+n*.243
+	var sill=.104
+	var cap=top-.086
+	for sx in [-1,1]:
+		for sz in [-1,1]:box(sx*(w*.5-.112),sill*.5,sz*.183,.13,sill,.13,WALNUT,WOOD,0.,0.,true)
+	box(0,(sill+cap)*.5,0,w-.056,cap-sill,.521,CEDAR,16*32+WOOD)
+	box(0,(cap+top)*.5,0,w,top-cap,.62,HONEY,15*32+WOOD)
+	var pitch=(cap-sill-.032)/n
+	for i in n:
+		# Single movable face per drawer, keep its optional pull in the same span.
+		part_name="Ngăn "+str(i+1)
+		var y=sill+.016+(i+.5)*pitch
+		box(0,y,.291,w-.142,pitch-.014,.061,HONEY,(12+version)*32+WOOD)
+		if version==2:box(0,y,.344,.234,.06,.045,"deb276",METAL)
+
+func chest_047(w,n):
+	var h=.205+n*.243
 	legs(w-.082,.49,.104)
 	box(0,h*.5+.029,0,w-.048,h-.15,.49,CORD,WOOD,.017)
 	for s in [-1,1]:box(s*(w*.5-.063),h*.5+.026,0,.087,h-.102,.55,CEDAR,WOOD,.011,0.,true)
 	for i in n:drawer(0,.26+.243*i,.256,w-.23,.222,HONEY)
 	box(0,h-.043,0,w,.086,.62,HONEY,WOOD,.014)
-	end_item()
 
 func wardrobe()->void:
 	tag_item("wardrobe","Tủ quần áo","bedroom",furnishing_slot,"base","living.gd::wardrobe")
