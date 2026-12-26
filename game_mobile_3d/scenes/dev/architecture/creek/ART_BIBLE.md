@@ -1,6 +1,8 @@
 # The Creek • Art Bible
 
-**CP10.5 · Nội thất và đạo cụ** — Dùng [Furniture Art Bible](CP048B.md) khi làm đồ rời, trang bị gắn tường hoặc vật trong cụm. Thử ẩn tên, kiểm lòng rỗng, vát cạnh chọn lọc, atlas theo mặt, tầm mắt và góc chơi trước khi chốt. Bản CP10.5 chờ người chơi đánh giá.
+**CP10.5 · Nội thất và đạo cụ** — Dùng [Furniture Art Bible](CP048B.md) khi làm đồ rời, trang bị gắn tường hoặc vật trong cụm. Thử ẩn tên, kiểm lòng rỗng, vát cạnh chọn lọc, atlas theo mặt, tầm mắt và góc chơi trước khi chốt. Người chơi đã duyệt tổng thể CP10.5, giữ nguyên đánh giá riêng của từng vật.
+
+**[CP10.6 · Bố trí, kết cấu và kiểm tra](CP106.md)** — Lấy mặt hoàn thiện làm chuẩn cho tiếp xúc và trục sử dụng làm chuẩn khi xếp đồ. Đo mút dầm sau vát, tách đợt kệ khỏi hàng, thử các lớp và mái với Jade. Khi vật đặt trên lô khác, chiếu các điểm đáy qua hệ tọa độ thế giới lên đúng tam giác chịu lực. Đối chiếu ở cùng máy, giờ và trạng thái. Chỉ thay nguồn sáng gây lỗi, giữ chuẩn màu và độ sáng chung. CP10.6 chờ người chơi xem.
 
 ArchitectureLab → M → D · Sycamore Fork · bối cảnh Appalachia khoảng năm 1996
 

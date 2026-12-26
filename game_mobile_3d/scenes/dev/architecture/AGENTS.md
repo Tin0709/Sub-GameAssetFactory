@@ -1,5 +1,9 @@
 # The Creek • ArchitectureLab
 
+## CP10.6 · Architecture and interior validation
+
+Use the [CP10.6 repeatable checks](creek/CP106.md) before changing room layouts, attachments or exterior supports. Preserve approved CP10.5 overall results and individual review states. Capture native matched views in an isolated directory before editing. Check intended contact after bevels, both ends of linear pieces, actual floor and lane heights across builders, register and furniture use axes and operating space. Replay both outbreak states with Jade, including all repeated rooms, both directions and upstairs. Investigate warnings visually. Keep the tools in tests and leave individual and checkpoint approval to the player.
+
 ## CP10.5 · Furniture and prop review
 
 Apply [Furniture Art Bible](creek/CP048B.md) to every prop, including nested and exterior assemblies. Check recognizability with labels hidden, true cavities through all supporting surfaces, purposeful pixel art on the correct faces, selective bevels and contact. Preserve stable keys, Inspector feedback, component separation and layer visibility. Compare Studio, Clay, Albedo and Wireframe against in-building gameplay and eye level after fades settle. Use private review directories and muted CP10.5 checks, both outbreak states, Jade routes, placement totals and paired render measurements. Leave approval to the user.
