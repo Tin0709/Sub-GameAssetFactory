@@ -20,6 +20,9 @@ func entries():
 	if list.has("district") and not "--cp048b" in OS.get_cmdline_user_args() and not "--meter-homes" in OS.get_cmdline_user_args():
 		list.house3=["Thương mại","Pine Hollow Motel"]
 		if not "--cp05" in OS.get_cmdline_user_args():list.house4=["Cộng đồng","SFVFD · Station 1"]
+	if list.has("house4") and not "--cp06" in OS.get_cmdline_user_args():
+		list.row=["Main Street","Main Street · Cả dãy"]
+		for i in 3:list["house"+str(i+5)]=["Main Street",["Miller & Sons Hardware","Hollow Creek Pharmacy","Moonlight Video"][i]]
 	for i in (0 if "--cp03" in OS.get_cmdline_user_args() else Home.NAMES.size()):list["house"+str(i)]=["Nhà dân",Home.NAMES[i]]
 	for i in 3:list["layout"+str(i)]=["Bố cục",Plans.TITLES[i].replace("    "," · ")]
 	if lab.furniture.available[lab.furniture.HEARTH] and lab.furniture.available[lab.furniture.ORIGINAL]:
@@ -39,7 +42,7 @@ func track_walker():
 	for i in s.plan.homes.size():
 		var loc:Vector3=s.plan.homes[i].to_local(p)
 		var d=loc.x*loc.x+loc.z*loc.z
-		if (Rect2(-14.,-10.,32.,31.).has_point(Vector2(loc.x,loc.z)) if i==4 else Rect2(-17.,-6.,35.,22.).has_point(Vector2(loc.x,loc.z)) if i==3 else absf(loc.x)<8.4 and absf(loc.z)<9.8) and d<distance:
+		if (absf(loc.x)<5. and absf(loc.z)<10.8 if i>=5 else Rect2(-14.,-10.,32.,31.).has_point(Vector2(loc.x,loc.z)) if i==4 else Rect2(-17.,-6.,35.,22.).has_point(Vector2(loc.x,loc.z)) if i==3 else absf(loc.x)<8.4 and absf(loc.z)<9.8) and d<distance:
 			nearest=i
 			distance=d
 	var gas:Vector3=s.plan.station.to_local(p)
@@ -58,6 +61,7 @@ func current()->String:
 	var s=lab.street
 	if s:
 		if s.layout!=3:return "layout"+str(s.layout)
+		if s.review.pair and s.residential>=5:return "row"
 		if s.review.pair:return "district" if s.home() else "pair"
 		if s.wide_area:return "town"
 		if s.home():return "house"+str(s.residential)
@@ -72,12 +76,14 @@ func stage()->String:
 	if id.begins_with("item") or id=="cottage":return "Công trình"
 	if id=="alder":return "CP02"
 	if id=="finch":return "CP03"
+	if id in ["house5","house6","house7","row"]:return "CP07"
 	if id=="house4":return "CP06"
 	if id=="house3":return "CP05"
 	return "CP04" if id=="district" or id.begins_with("house") else "Mới nhất"
 
 func presets():
-	var opts:={"town":"Mới nhất  ·  Toàn thị trấn","layout":"Bố cục  ·  Ba phương án","alder":"CP02  ·  Alder Foods","finch":"CP03  ·  Red Finch","district":"CP04  ·  Khu dân cư","house3":"CP05  ·  Pine Hollow Motel","house4":"CP06  ·  SFVFD Station 1","item0":"Thư viện công trình"}
+	var opts:={"town":"Mới nhất  ·  Toàn thị trấn","layout":"Bố cục  ·  Ba phương án","alder":"CP02  ·  Alder Foods","finch":"CP03  ·  Red Finch","district":"CP04  ·  Khu dân cư","house3":"CP05  ·  Pine Hollow Motel","house4":"CP06  ·  SFVFD Station 1","row":"CP07  ·  Main Street","item0":"Thư viện công trình"}
+	if not entries().has("row"):opts.erase("row")
 	if not entries().has("house4"):opts.erase("house4")
 	if not entries().has("house3"):opts.erase("house3")
 	if not entries().has("district"):opts.erase("district")
@@ -112,6 +118,7 @@ func go(id:String):
 	s.review.tab=s.review.DETAIL
 	if not s.covered:s.command("roof")
 	if id.begins_with("house"):s.select_house(id.trim_prefix("house").to_int())
+	elif id=="row":s.shop_row()
 	elif id=="district":s.neighbourhood()
 	elif id=="pair":s.command("pair")
 	elif id=="town":town(s,1)
@@ -153,7 +160,7 @@ func lens()->String:
 func cameras():
 	var ids=["top","orbit"]
 	if lab.street:
-		if lab.street.plan.market and current() not in ["town","pair","district"]:ids.append_array(["front","back"])
+		if lab.street.plan.market and current() not in ["town","pair","district","row"]:ids.append_array(["front","back"])
 		ids.append("street")
 		if lab.street.player:
 			ids.append("play")
@@ -178,6 +185,7 @@ func orient(id:String):
 			if not hold.is_empty():
 				s.target=v3(hold.pos)
 				s.cam_y=s.target.y
+		elif id in ["top","orbit"] and key=="row":s.shop_row(id=="top")
 		elif id in ["top","orbit"] and key in ["town","pair","district"]:
 			go(key)
 			if id=="top":
@@ -197,7 +205,7 @@ func orient(id:String):
 			s.orbit=b.rotation.y+(PI if id=="back" else 0.)
 			s.target=b.position+Vector3.UP*(3.1 if s.home() else 3.7)
 			s.pitch=.085
-			s.zoom=.705 if key=="house4" else .81 if key=="house3" else (.54 if s.home() else .96)
+			s.zoom=.351 if s.residential>=5 else .705 if key=="house4" else .81 if key=="house3" else (.54 if s.home() else .96)
 		parked=hold
 		if not hold.is_empty():s.player._reset_map_actor_at(v3(hold.pos),hold.yaw)
 		s.frame_view()

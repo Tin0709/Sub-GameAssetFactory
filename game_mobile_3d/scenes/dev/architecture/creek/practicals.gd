@@ -12,7 +12,7 @@ var enabled:=true
 func register(buildings:Array)->void:
 	for b in buildings:
 		for row in b.emitters:
-			fixtures.append([b.to_global(row[0]),row[1],row[2],row[3],row[4]])
+			fixtures.append([b.to_global(row[0]),row[1],row[2],row[3],row[4],b.get_meta("retail_bulb",Color.WHITE)])
 	for i in LIMIT:
 		var bulb:=OmniLight3D.new()
 		bulb.hide()
@@ -57,7 +57,7 @@ func focus(pos:Vector3,active:bool,circuit:int,dusk:float)->void:
 		var light:OmniLight3D=current[i]
 		var f:Array=fixtures[i]
 		light.global_position=f[0]
-		light.light_color=Color("ffbf76" if f[3]==2 else "ffdda2")
+		light.light_color=Color("ffbf76" if f[3]==2 else "ffdda2")*f[5]
 		light.omni_range=f[1]
 		light.light_energy=f[2]*row[2]*lerpf(.47,1.,dusk)
 		light.shadow_enabled=shadows

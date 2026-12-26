@@ -48,7 +48,7 @@ func build(index:int)->void:
 
 # Keep woodland RNG stable outside the motel plot and sight triangle.
 func tree(x:float,z:float,h:float,y:=0.,street:=true)->void:
-	if (homes.size()>3 and Rect2(49.,-65.,55.,48.).has_point(Vector2(x,z))) or (homes.size()>4 and Rect2(-105.,-17.,39.,47.).has_point(Vector2(x,z))):
+	if (homes.size()>7 and Rect2(-59.7,29.,31.,20.).has_point(Vector2(x,z))) or (homes.size()>3 and Rect2(49.,-65.,55.,48.).has_point(Vector2(x,z))) or (homes.size()>4 and Rect2(-105.,-17.,39.,47.).has_point(Vector2(x,z))):
 		rng.randf_range(.85,1.15)
 		rng.randi()
 		for j in (11 if street else 3):rng.randf_range(.48,.81)
@@ -278,7 +278,20 @@ func fork(upgrade:=false)->void:
 	parking(-58.5 if fire_plot else -63,15,5 if fire_plot else 7)
 	lot(-37,41,60,24)
 	if upgrade:
-		shops(-44,39,180,3)
+		if fire_plot and not "--cp06" in OS.get_cmdline_user_args():
+			var before_row:=rng.state
+			for j in 3:
+				var store=preload("creek/retail.gd").new()
+				add_child(store)
+				store.position=Vector3(-34.-10.*j,0,39.)
+				store.rotation.y=PI
+				store.build(j+5)
+				homes.append(store)
+				buildings+=1
+			shade(-44,39,29.9,13.9,1.07,.95)
+			reserve(-44,39,30,17,1.)
+			rng.state=before_row
+		else:shops(-44,39,180,3)
 		road(-27,50,-27,24,3.6,"lane")
 		mass(-18,39,13.8,14.,7.2,180,"shop","c3956a",TEAL,1)
 	else:shops(-34,39,180,5)
