@@ -359,6 +359,7 @@ func review_ui():
 	await capture("compact")
 	await click_ui("fold")
 	await click_ui("tab5")
+	check(s.lens==0,"layout overview from a closeup")
 	await capture("plans")
 	await click_ui("layout0")
 	await click_ui("layout3")

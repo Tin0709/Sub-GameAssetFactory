@@ -74,6 +74,7 @@ func action(s,key:String)->void:
 		folded=false
 		tab=key.right(1).to_int()
 		if tab==WALK and s.lens!=3:s.set_lens(3)
+		if tab==LAYOUT:s.set_lens(0)
 	elif key in ["prev","next"] and s.plan.market:
 		var delta:=1 if key=="next" else -1
 		if tab==WALK:s.next_stop(wrapi(s.point+delta if s.point>=0 else mini(delta,0),0,s.STOPS.size()))
@@ -131,9 +132,9 @@ func header(p,s,x:float)->void:
 	p.text(x+51,54,"MAIN ST.   /   03",10,AMBER)
 	var detailed:bool=s.plan.market!=null
 	if detailed:
-		chip(p,x+154,y,102,"Red Finch","finch",s.at_finch and not pair,true)
-		chip(p,x+261,y,108,"Alder Foods","alder",not s.at_finch and not pair,true)
-		chip(p,x+374,y,100,"Toàn phố  Q","pair",pair,true)
+		chip(p,x+154,y,102,"Red Finch","finch",s.at_finch and not pair and s.lens!=0,true)
+		chip(p,x+261,y,108,"Alder Foods","alder",not s.at_finch and not pair and s.lens!=0,true)
+		chip(p,x+374,y,100,"Toàn phố  Q","pair",pair or s.lens==0,true)
 	else:
 		p.text(x+159,47,s.Plans.TITLES[s.layout],15,AMBER)
 		chip(p,x+340,y,134,"Về phố CP03","layout3")
@@ -176,7 +177,7 @@ func draw(p,w:float,h:float)->void:
 		else:p.text(x+912,y+21,"H   Ẩn UI",13,SOFT)
 	chip(p,x+1005,y,71,"Mở" if folded else "Thu gọn","fold")
 	if folded:
-		hint(p,s)
+		hint(p)
 		p.clock.hide()
 		return
 	y+=49.
@@ -219,7 +220,7 @@ func draw(p,w:float,h:float)->void:
 				chip(p,x+461+i*206,y,200,["Bụi và lá khô","Cây dại","Dấu vết sinh tồn"][i],key,m.layers[key].visible)
 		LAYOUT:
 			row(p,left,y,width,s.Plans.TITLES,"layout",s.layout)
-	hint(p,s)
+	hint(p)
 
 const TIPS:={
 	"finch":"Red Finch  ·  K đổi công trình",
@@ -252,7 +253,7 @@ const TIPS:={
 	"reveal2":"C  ·  Mở dần từ Jade, chuyển tiếp mềm ở viền",
 	"fold":"Thu gọn bảng  ·  Nhấn H để ẩn hoặc hiện toàn bộ giao diện",
 }
-func hint(p,_s)->void:
+func hint(p)->void:
 	var key:String=p.active
 	if not p.targets.has(key):return
 	var tip:String=TIPS.get(key,"")
