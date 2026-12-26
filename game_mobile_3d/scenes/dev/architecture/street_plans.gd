@@ -347,7 +347,7 @@ func fork(upgrade:=false)->void:
 				buildings+=1
 				shade(14,42,11.,15.,1.44,.86)
 				reserve(10,42,37,24,1.)
-				for t in [Vector3(6.1,10.,33.38),Vector3(-2.,8.,38.),Vector3(29.9,8.,47.6),Vector3(24.,7.,53.1),Vector3(3.,8.,50.25),Vector3(32.,7.,31.7)]:
+				for t in [Vector3(3.81,8.5,32.396),Vector3(-2.,8.,38.),Vector3(29.9,8.,47.6),Vector3(24.,7.,53.1),Vector3(3.,8.,50.25),Vector3(32.,7.,31.7)]:
 					super.tree(t.x,t.z,t.y)
 			rng.state=before_row
 	for p in [Vector2(-61,53),Vector2(-44,54),Vector2(-12,53),Vector2(-3,49),Vector2(21,52),Vector2(26,53),Vector2(-53,71),Vector2(-21,70),Vector2(16,74),Vector2(60,69),Vector2(64,70)]:

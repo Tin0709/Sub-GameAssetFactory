@@ -80,7 +80,7 @@ func photo():
 	for state in ["fresh","aged"]:
 		s.command(state)
 		s.lighting()
-		for j in [4,5,6,10,18,12,1,14]:
+		for j in [4,5,6,10,18,12,1,14,24,25,26]:
 			u.action("shot"+str(j))
 			await shot47(state+str(j),8)
 	s.command("fresh")
@@ -95,7 +95,13 @@ func photo():
 	s.focus_level(0)
 	await shot47("plan",46)
 	if not s.covered:s.command("roof")
+	u.nav.go("house8")
 	lab.get_node("Interface").show()
+	await shot47("interface",42)
+	s.command("story")
+	check(b.refuge and b.exchange[0].disabled and not b.extras[0].disabled,"cots")
+	s.command("story")
+	check(not b.refuge and not b.exchange[0].disabled and b.extras[0].disabled,"pews")
 func benchmark(pack):
 	for k in ["town","night","shadow","east","mill","dusk"]:
 		if pack=="CP048B" and k in ["west","play","office"]:continue

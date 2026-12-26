@@ -515,7 +515,9 @@ func command(action:String)->void:
 				var group:Node3D=plan.market.layers[action]
 				group.visible=not group.visible
 				plan.station.layers[action].visible=group.visible
-				for h in plan.homes:h.layers[action].visible=group.visible
+				for h in plan.homes:
+					if action=="story" and h.has_method("set_refuge"):h.set_refuge(group.visible)
+					else:h.layers[action].visible=group.visible
 		"pov":pov()
 		"roof":
 			covered=not covered

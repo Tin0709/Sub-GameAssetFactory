@@ -13,6 +13,7 @@ const FILE="church.gd::"
 var exchange:Array=[]
 var extras:Array=[]
 var tint:=true
+var refuge:=false
 
 func build(index:int)->void:
 	style=index
@@ -53,12 +54,14 @@ func build(index:int)->void:
 		["Nhà cộng đồng",-6.148,1.69,-1.078,-10.,1.079,-5.09],["Văn phòng",-6.39,1.563,.191,-9.115,1.216,2.1],
 		["Bếp",-10.491,1.58,-5.902,-11.33,1.244,-8.],["Bên hông",-17.6,1.46,7.5,-6.7,3.142,1.85],
 		["Lối ra vườn",6.399,1.054,6.679,12.,.367,-1.14],["Bia gia đình",9.714,.527,.253,12.34,.302,-2.54],
-		["Nhìn từ nghĩa trang",17.,.848,-5.202,1.692,4.13,.213],["Mái và hậu sảnh",-5.618,3.163,-14.399,-5.,3.54,-5.],
+		["Nhìn từ nghĩa trang",17.,.848,-5.202,1.692,4.13,.213],["Mái và hậu sảnh",-2.122,2.39,-12.319,-6.79,2.46,-6.],
 		["Cửa đôi",3.403,1.071,14.,0.,1.562,8.91],["Bên đàn",1.224,1.97,-5.343,3.55,1.19,-7.43],
 		["Vệ sinh",-12.12,1.471,-.065,-12.251,1.008,2.416],["Hàng hiên",2.39,1.42,4.582,-3.391,1.497,4.751],
 		["Bữa tối",-11.997,1.498,-1.399,-8.528,.989,-3.692],["Từ Mill Road",-15.74,1.24,19.44,-.6,5.04,3.8],
 		["Cổng vườn",16.2,1.21,13.76,7.,1.996,.91],["Chiều Chủ nhật",1.864,1.187,1.611,-.611,1.574,-6.11],
-		["Tháp & rừng",11.031,3.397,29.11,-.523,6.75,3.091],["Từ bậc giảng",.11,1.953,-5.835,.519,1.462,2.715]]
+		["Tháp & rừng",5.35,7.47,23.52,-1.211,6.91,2.21],["Từ bậc giảng",.11,1.953,-5.835,.519,1.462,2.715],
+		["Hàng cuối",.183,1.42,3.263,2.513,.549,1.974],["Đồ quyên góp",-7.442,1.799,-2.688,-9.955,1.072,-3.984],
+		["Vườn tưởng niệm",11.168,1.11,7.241,13.4,.192,.118],["Gian chuông",4.618,10.399,13.109,0,10.651,7.568]]
 
 func sunlight(dir:Vector3):
 	mat.set_shader_parameter("parish_sun",global_basis.inverse()*dir)
@@ -84,8 +87,8 @@ func observe(loc:Vector3,follow:bool,force:bool,lower:bool,dist:float,close:bool
 	var ray=to_local(eye)-q
 	var blocked=follow and ray.y>0. and _tower_blocks(porch_zone,v,Vector2(ray.x,ray.z)*minf(1.,16./ray.y))
 	super.observe(loc,follow,force or (follow and (inside or blocked)),lower,dist,close,eye)
-	layers.fresh.visible=interior_shown and not aged
-	layers.story.visible=interior_shown and aged
+	layers.fresh.visible=interior_shown and not refuge
+	layers.story.visible=interior_shown and refuge
 	layers.glass.visible=interior_shown
 	floor_index=0
 
@@ -104,7 +107,12 @@ func _tower_blocks(rect:Rect2,start:Vector2,delta:Vector2)->bool:
 
 func condition(value:bool)->void:
 	super.condition(value)
+	set_refuge(value)
+
+func set_refuge(value:bool):
+	refuge=value
 	layers.fresh.visible=not value and interior_shown
+	layers.story.visible=value and interior_shown
 	layers.story.visible=value and interior_shown
 	for shape in exchange:shape.disabled=value
 	for shape in extras:shape.disabled=not value
