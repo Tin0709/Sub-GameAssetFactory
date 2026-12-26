@@ -156,7 +156,7 @@ func wc_047():
 	box(0,1.003,-.659,.653,.065,.391,MILK,CHINA,.021)
 	box(-.205,.915,-.469,.126,.037,.052,SILVER,METAL,.009)
 
-func washroom(compact:=false,bracket_offset:=0.)->void:
+func washroom(compact:=false,bracket_offset:=0.,mirror_recess:=0.)->void:
 	var start:=frame
 	frame=start.translated_local(Vector3(-.62,0.,-.227))
 	furnishing_slot="bath"
@@ -191,6 +191,7 @@ func washroom(compact:=false,bracket_offset:=0.)->void:
 	basin_top(0,0,.886,.837,.952,.2,0,.044,.578,.47)
 	tap(0,.952,-.306)
 	end_item()
+	frame=frame.translated_local(Vector3(0.,0.,-mirror_recess))
 	tag_item("mirror","Gương và đèn","bath",furnishing_slot,"base","fixtures.gd::washroom")
 	box(0,1.911,-.425,.938,1.19,.081,"39645f",METAL,.014)
 	box(0,1.911,-.379,.839,1.081,.031,"9ebdca",GLAZE,.009)

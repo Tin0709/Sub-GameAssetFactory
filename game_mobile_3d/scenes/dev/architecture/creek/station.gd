@@ -288,7 +288,7 @@ func remnants()->void:
 	at(0,0,0)
 	for i in 46:
 		var z:=rng.randf_range(7.21,20.82)
-		at(rng.randf_range(-9.41,9.41),.026 if z>11.9 else .003,z,rng.randf_range(-72.,72.))
+		at(rng.randf_range(-9.41,9.41),.021 if z>11.9 else .003,z,rng.randf_range(-72.,72.))
 		box(0,0,0,.226,.011,.142,["b99349","947346","927856","76624a"][i%4],CLOTH)
 	layer="story"
 	at(0,0,4.185)

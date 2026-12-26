@@ -271,7 +271,7 @@ func frontage()->void:
 		for i in 3:
 			box(x+.23*i,-.022,16.3+.46*i,.78,.008,.449,"766e62",ROAD)
 	# Local notices in a glazed frame on the sheltered return.
-	at(15.51,0,10.14)
+	at(15.51,0,10.0925)
 	box(0,1.82,0,2.17,1.72,.165,OAK,WOOD,.032)
 	box(0,1.82,.092,1.96,1.53,.055,"966635",CLOTH)
 	box(0,2.32,.132,1.98,.441,.046,GREEN)

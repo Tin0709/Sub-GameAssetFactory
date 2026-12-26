@@ -384,7 +384,7 @@ func age()->void:
 		at(x,.036 if z<13.62 else (-.019 if absf(x+6.)>1.25 or z>18.38 else .006),z,rng.randf_range(-24.,24.))
 		box(0,0,0,rng.randf_range(.14,.51),.012,rng.randf_range(.1,.31),["8d7958","736046","9b824e"][i%3],CLOTH)
 	for i in 32:
-		at(rng.randf_range(-15,15),.025,rng.randf_range(-3,8),rng.randf_range(-60.,60.))
+		at(rng.randf_range(-15,15),.014,rng.randf_range(-3,8),rng.randf_range(-60.,60.))
 		box(0,0,0,.33,.01,.22,"d8c89a",CLOTH)
 		box(.016,.006,0,.23,.003,.049,"af7f51")
 	layer="story"
@@ -398,5 +398,5 @@ func age()->void:
 	box(0,0,0,1.52,.82,.1,"845032",WOOD,.016)
 	word("CLOSED",0,0,.074,.036)
 	at(0,0,0)
-	for i in 3:carton(2.4+i*.43,.018,8.8+sin(i)*.57,.41,.37,.59)
+	for i in 3:carton(2.4+i*.43,.0075,8.8+sin(i)*.57,.41,.37,.59)
 	stamp=true

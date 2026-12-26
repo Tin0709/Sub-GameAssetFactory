@@ -498,7 +498,7 @@ func aftermath():
 	box(0,.276,0,.559,.552,.389,HONEY,ink(75,WOOD))
 	provision=solid.get_child(-1)
 	layer="story"
-	at(2.028,1.808,5.34,90)
+	at(1.9405,1.808,5.34,90)
 	box(0,0,0,.97,.711,.095,CREAM,ink(74,CLOTH))
 	box(0,.522,0,1.034,.352,.07,CREAM,CLOTH)
 	word("CLINIC",0,.522,.042,.046,RED,0.)

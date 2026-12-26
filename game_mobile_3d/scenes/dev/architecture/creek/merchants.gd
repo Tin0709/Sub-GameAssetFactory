@@ -460,6 +460,8 @@ func pharmacy():
 	base(0,.433,0,4.976,.866,.376,TEAL_RX,WOOD)
 	box(0,1.69,-.135,4.974,1.648,.095,label,WOOD)
 	for j in 4:
+		# Medicines can disappear in the outbreak layer. Never strip the shelf with them.
+		layer="decor"
 		box(0,.897+j*.498,0,4.996,.071,.457,MILK,WOOD)
 		if j==3:continue
 		for i in 4:

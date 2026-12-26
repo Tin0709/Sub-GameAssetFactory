@@ -801,7 +801,7 @@ func stargazing()->void:
 	at(axis,0,4.808,180)
 	crt()
 	at(-3.373,0,-4.264)
-	washroom(true)
+	washroom(true,0.,.017)
 	at(-4.859,0,-1.817,90)
 	tub()
 	at(-2.089,0,-.715,180)
