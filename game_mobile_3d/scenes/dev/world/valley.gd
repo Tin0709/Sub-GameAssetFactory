@@ -57,6 +57,10 @@ func setup(version:String):
 	mat.set_shader_parameter("fleck",ImageTexture.create_from_image(tex))
 	add_child(flora)
 	flora.setup(self,mat.get_shader_parameter("fleck"))
+	# Use the original R8 in the heavily sampled canopy shader.
+	if "--plain-ground" not in OS.get_cmdline_user_args():
+		mat.set_shader_parameter("fleck",preload("ground_print.gd").new().bake(noise))
+		mat.set_shader_parameter("aggregate",true)
 	grouped=mode=="World" and "--separate-ground" not in OS.get_cmdline_user_args()
 	var batches={}
 	for z in range(offset.y,offset.y+span.y,50):
@@ -88,7 +92,7 @@ func upload_survey(plan):
 	mat.set_shader_parameter("survey",ImageTexture.create_from_image(Image.create_from_data(span.x,span.y,false,Image.FORMAT_RGB8,data)))
 
 	if park.shader:
-		for param in ["survey","domain","fleck","plot_contact","aged","yard_shading","banks"]:
+		for param in ["survey","domain","fleck","plot_contact","aged","yard_shading","banks","aggregate"]:
 			park.set_shader_parameter(param,mat.get_shader_parameter(param))
 
 func index(x,z)->int:

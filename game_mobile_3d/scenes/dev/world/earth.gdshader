@@ -7,6 +7,7 @@ uniform sampler2D plot_contact : filter_linear, repeat_disable;
 uniform vec4 domain;
 uniform bool aged=false;
 uniform bool banks=false;
+uniform bool aggregate=false;
 uniform bool yard_shading=true;
 varying vec3 p;
 const vec3 pigments[20]=vec3[20](
@@ -25,7 +26,9 @@ void fragment(){
  int stored=int(round(loc.r*255.));
  int k=stored>=20 ? 13 : clamp(stored,0,19);
  vec2 plane=abs(n.y)>.52?p.xz:vec2(p.x+p.z,p.y);
- float grain=tex(plane*16.);
+ vec4 marks16=texture(fleck,plane*.125)-.5;
+ float grain=marks16.r;
+ float detail=aggregate?1.-smoothstep(.064,.28,length(fwidth(plane))):0.;
  float mottled=tex(plane*4.);
  float broad=tex(plane*.5);
  vec3 dye=pigments[k];
@@ -108,7 +111,27 @@ void fragment(){
  if(k==3 || k==5 || k==11){
     dye=mix(dye,vec3(.36,.298,.212),smoothstep(.14,.55,loc.b)*.75);
     float speck=smoothstep(.22,.41,grain+.44*mottled);
-    dye=mix(dye,vec3(.731,.696,.589),speck*.53);
+    dye=mix(dye,vec3(.731,.696,.589),speck*(.53-.4*detail));
+    if(aggregate){
+        // Bare shoulder, dry bar and wet shale share the pixel scale of the
+        // house trim. Matrix colour follows moisture instead of shadow.
+        float shingle=.722;
+        if(k!=11){
+            // A sand bar can span several survey squares. Break the boundary
+            // with the same broad shapes on both sides of a material change.
+            float sand=smoothstep(-.27,.39,broad*.49+patchwork*.86+mottled*.38+(k==5?.066:-.047));
+            float wet=smoothstep(.1,.47,loc.b+.078*mottled+.071*broad);
+            shingle=.962-.505*sand;
+            vec3 slip=mix(vec3(.419,.352,.284),vec3(.577,.474,.331),sand);
+            vec3 upper=mix(vec3(.558,.482,.359),vec3(.762,.667,.462),sand);
+            dye=mix(upper,slip,wet);
+            if(abs(n.y)>.52)ao=mix(ao,1.,.55);
+        }
+        float bed=shingle*(.56+.44*smoothstep(-.3,.25,broad+patchwork*.4+.34*mottled));
+        vec3 gravel=vec3(.63,.589,.513)+.54*marks16.g+marks16.a*vec3(.16,.069,-.042);
+        dye=mix(dye,gravel,detail*bed*smoothstep(.005,.102,abs(marks16.g)+.31*abs(marks16.a)));
+        variation*=1.-.51*detail;
+    }
  }
  if(k==9 || k==10){
     float wear=clamp(.39+broad*.41+patchwork*.59,0.,1.);
@@ -140,6 +163,24 @@ void fragment(){
     }
  }
 
+ if(aggregate && (k==1 || k==9 || k==10 || (k<3 && loc.b>.738))){
+    float trail=k==9 || k==10 ? (loc.g>.001?.25:.78) : 1.;
+    if(abs(n.y)<.52){
+        // Fine sediment continues through a trail cut. Leaves sit flat.
+        trail=.21;
+        dye=mix(dye,vec3(.49,.347,.215),.59);
+    }
+    float melt=smoothstep(-.36,.26,patchwork+broad*.74+.41*mottled);
+    float bleached=smoothstep(-.19,.4,patchwork-broad*.63+.21*grain);
+    if(abs(n.y)>.52 && (k==1 || (k==9 && loc.g<.001))){
+        float leaf=marks16.b;
+        vec3 mulch=mix(vec3(.506,.305,.121),vec3(.836,.66,.255),bleached);
+        float weight=detail*trail*(.57+.43*melt);
+        dye=mix(dye,mulch,weight*smoothstep(.04,.318,leaf)*.91);
+        dye=mix(dye,vec3(.235,.166,.087),weight*smoothstep(.027,.26,-leaf)*.79);
+    }
+    if(k!=1)dye+=detail*marks16.g*(.13+.32*melt)*trail;
+ }
  if(k==13){
     float verge=stored>=20?float(stored-20)/7.:loc.b;
     float warmth=smoothstep(.07,.51,broad+patchwork*.53);
@@ -286,7 +327,9 @@ void fragment(){
    // A gravel bed shows through the shallows. A calm oxbow carries
    // fewer froth streaks than the drop at a moving reach.
    float gravel=smoothstep(-.22,.43,mottled+.42*grain);
-   dye=mix(dye,vec3(.416,.39,.256)+vec3(.245,.254,.237)*gravel,shallow*(.55-.36*sheen));
+   vec3 under=vec3(.416,.39,.256)+vec3(.245,.254,.237)*gravel;
+   under+=detail*marks16.g*vec3(.56,.52,.46);
+   dye=mix(dye,under,shallow*(.55-.36*sheen));
    float foam=smoothstep(.28,.46,ripple)*(.12+.21*shallow)*(still?.16:1.);
    if(reach!=0){
       // A narrow broken crest and an irregular tongue of bubbles.
