@@ -23,8 +23,15 @@ void fragment(){
 	float furrow=fract((p.x+sin(p.y*.076)*.42)*.834);
 	vec3 c=mix(vec3(.122,.231,.049),vec3(.354,.483,.103),.26*wide+.27*band+.47*patch);
 	vec3 soil=vec3(.315,.186,.088);
+	if(p.x<=0.){
+		float yard=smoothstep(0.,9.,max(p.y-58.,-62.-p.y));
+		if(id==0)c=mix(vec3(.218,.296,.065),c,yard);
+	}
 	if(id==1)c=mix(vec3(.54,.305,.046),vec3(.886,.607,.146),.37*band+.343*patch+.24*furrow);
-	if(id==2)c=mix(vec3(.072,.134,.021),vec3(.254,.394,.041),.24*patch+.13*band+.51*smoothstep(.22,.43,abs(furrow-.5)));
+	if(id==2){
+		float row=abs(fract((p.x-.19*sin(p.y*.137))/1.44+.5)-.5);
+		c=mix(vec3(.145,.126,.042),vec3(.229,.343,.035),.18*patch+.13*band+.69*(1.-smoothstep(.21,.45,row)));
+	}
 	if(id==3||id==10)c=mix(soil,vec3(.677,.433,.149),.17*patch+.41*band+.29*furrow);
 	if(fallow&&id>0&&(id<=3||id==10))c=mix(c,vec3(.175,.197,.049),.45*patch);
 	if(id==4)c=vec3(.428,.362,.277)*(.76+.47*fine);

@@ -318,7 +318,6 @@ func restore(row)->bool:
 			var showing=s.review.showing_a
 			s.review.saved=row.settings
 			s.review.exchange(s)
-			if s.plan.country:s.plan.country.state(s.plan.market.aged)
 			s.review.saved=saved
 			s.review.showing_a=showing
 		s.inspect_lower=row.lower

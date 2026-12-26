@@ -85,6 +85,8 @@ func plant(v):
 		for i in range(v.X0+7,v.X0+v.W-5):
 			var p=Vector2(i,j)
 			if v.old(i,j):continue
+			if absf(i-56.)<2. and j>=55 and j<77:continue
+			if i>=29 and i<=32 and j>=62 and j<67:continue
 			if p.distance_squared_to(v.MERCER)<100.:continue
 			var x=i+rng.randf()
 			var z=j+rng.randf()

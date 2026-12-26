@@ -4,6 +4,7 @@ uniform sampler2D contacts : filter_linear, repeat_disable;
 #include "res://scenes/dev/architecture/creek/sightline.gdshaderinc"
 uniform float lamp_power=0.;
 uniform bool following=false;
+uniform bool rural_finish=false;
 uniform bool preserve_shadows=false;
 varying vec3 world;
 varying vec3 n;
@@ -47,6 +48,15 @@ void fragment(){
 	visibility*=1.-side*.33*(1.-smoothstep(0.,1.45,world.y));
 	float edge=extent.y*(.5-local.y);
 	visibility+=side*.105*(1.-smoothstep(.01,.062,edge));
+	if(rural_finish){
+		// Match leaf plates and exposed sawn timber to the field's grouped pixel scale.
+		vec3 grain=floor(world*(COLOR.a<.62?vec3(3.5):vec3(8.,4.,8.)));
+		float key=fract(dot(grain,vec3(.31821,.75478,.51947)));
+		float tint=fract(key*(key+25.31));
+		float amount=1.-smoothstep(.13,.43,length(fwidth(world)));
+		visibility*=1.+amount*(tint-.47)*(COLOR.a<.62?.218:.157);
+		visibility*=1.-.21*side*smoothstep(.23,.5,-local.y);
+	}
 	ALBEDO=COLOR.rgb*visibility;
 	if(lamp_power>0.){
 		if(world.y<.12){

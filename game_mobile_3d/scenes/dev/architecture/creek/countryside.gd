@@ -8,7 +8,7 @@ const LOOKS={
 	"wheat":["Lúa mì",34.,-8.,1.64,.456,-.72],
 	"corn":["Ruộng ngô",116.,-10.,1.33,.694,.582],
 	"stubble":["Sau thu hoạch", -47.,-84.,1.48,.594,-.522],
-	"mead":["Đồi hoa dại",97.,95.,1.517,.65,-.43],
+	"mead":["Đồi hoa dại",97.,95.,1.32,.665,.384],
 	"gravel":["Đường thung lũng",28.,24.,1.48,.421,-1.41],
 	"brook":["Bờ suối",56.,78.,1.37,.68,.568],
 	"grove":["Bìa rừng",160.,108.,1.32,.68,2.48],
@@ -67,11 +67,12 @@ func rebuild(kind):
 	for sector in [props,wear]:
 		sector.contacts=Image.create_empty(1,1,false,Image.FORMAT_R8)
 		sector.finish()
+		sector.clay.set_shader_parameter("rural_finish",true)
 	gear=preload("farm_kit.gd").new()
 	add_child(gear)
 	gear.position=Vector3(-47,v.elevation(-47,-86),-86)
-	gear.joint_span=10
-	gear.joint_origin=Vector3(5,1,5)
+	gear.joint_span=24
+	gear.joint_origin=Vector3(12,1,12)
 	gear.add_child(gear.glass_above)
 	gear.begin()
 	preload("fieldmaster.gd").new().build(gear)
@@ -82,15 +83,20 @@ func rebuild(kind):
 
 func state(value):
 	aged=value
-	wear.visible=value
+	encroach(value)
+	damage(value)
+func damage(value):
 	gear.rotation.y=.592 if value else .112
 	mat.set_shader_parameter("fallow",value)
+func encroach(value):
+	wear.visible=value
 	field.material.set_shader_parameter("fallow",value)
 func point(key):
 	var a=LOOKS[key]
 	var x=a[1]
 	var z=a[2]
-	if key in ["rural","orchard"]:return Vector3.ZERO
+	if key=="rural":return Vector3(1.,0.,24.)
+	if key=="orchard":return Vector3(-41.,0.,4.)
 	if key=="gravel":z=v.main_z(x)
 	if key=="stubble":z=-80.
 	return Vector3(x,v.elevation(x,z),z)

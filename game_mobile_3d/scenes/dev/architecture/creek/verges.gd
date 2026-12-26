@@ -39,7 +39,7 @@ func fill(site,sector,damage):
 	r=p.rng
 	# The deck sits on a flat bench across the two floodplain approaches.
 	for side in [-1.,1.]:
-		p.box(56+side*1.262,.072,66,.216,.231,20.66,"714a29")
+		p.box(56+side*1.262,-.077,66,.216,.231,20.66,"714a29")
 		p.wall(56+side*1.344,.653,66,.176,1.64,20.46)
 		for j in 6:post(56+side*1.344,56+j*4,1.34)
 		for h in [.679,1.198]:p.box(56+side*1.344,h,66,.147,.164,20.323,"aa7541")

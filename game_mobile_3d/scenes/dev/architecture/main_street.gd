@@ -324,6 +324,18 @@ func lighting()->void:
 	env.background_color=Color("19243e").lerp(Color("b5d4e6"),day)
 	env.fog_light_color=Color("223050").lerp(Color("b3c3ce"),day)
 	env.fog_enabled=lens!=0
+	if plan.country and (lens==2 or eyes):
+		var sky_color=ProceduralSkyMaterial.new()
+		sky_color.sky_top_color=Color("0a1026").lerp(Color("5589b7"),day)
+		var dusk=smoothstep(1000.,1100.,lab.lighting.minutes)*(1.-smoothstep(1110.,1220.,lab.lighting.minutes))
+		sky_color.sky_horizon_color=Color("20304a").lerp(Color("d8e6e5"),day).lerp(Color("ffb173"),dusk)
+		sky_color.sky_curve=.336
+		sky_color.sun_angle_max=4.
+		sky_color.ground_horizon_color=sky_color.sky_horizon_color
+		env.sky=Sky.new()
+		env.sky.radiance_size=Sky.RADIANCE_SIZE_32
+		env.sky.sky_material=sky_color
+		env.background_mode=Environment.BG_SKY
 	env.ambient_light_source=Environment.AMBIENT_SOURCE_COLOR
 	env.ambient_light_color=Color("7488ab").lerp(Color("bac6d2"),day)
 	env.ambient_light_energy=lerpf(.19,.54,day)
@@ -556,6 +568,7 @@ func command(action:String)->void:
 			update_cover()
 		"block":neighbourhood()
 		"pair":
+			vista=""
 			if not plan.station:return
 			residential=-1
 			at_finch=false
@@ -567,6 +580,7 @@ func command(action:String)->void:
 			zoom=2.
 			frame_view()
 		"fuel":
+			vista=""
 			if plan.station:
 				residential=-1
 				at_finch=not at_finch
@@ -588,6 +602,9 @@ func command(action:String)->void:
 			if plan.market:
 				var group:Node3D=plan.market.layers[action]
 				group.visible=not group.visible
+				if plan.country:
+					if action=="greenery":plan.country.encroach(group.visible)
+					if action=="wear":plan.country.damage(group.visible)
 				plan.station.layers[action].visible=group.visible
 				for h in plan.homes:
 					if action=="wear" and h.has_method("damage"):h.damage(group.visible)
