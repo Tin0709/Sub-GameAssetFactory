@@ -32,6 +32,7 @@ void fragment(){
 			float noise=fract(dot(floor(q*5.),vec2(.428,.263)));
 			float d=length(q*vec2(1.,.79))+.16*(noise-.5);
 			float fade=max(.95*cluster,1.-smoothstep(.93,3.24,d));
+			if(extent.x<.55)fade=max(fade,.79*cluster*smoothstep(.16,1.5,world.y));
 			if(threshold(FRAGCOORD.xy)<fade*smoothstep(.07,.88,VERTEX.z+eye_distance))discard;
 		}else if(obstructs(VERTEX,FRAGCOORD.xy))discard;
 	}

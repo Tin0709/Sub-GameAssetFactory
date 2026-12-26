@@ -291,9 +291,9 @@ func tree(x:float,z:float,h:float,y:=0.,street:=true)->void:
 	var v:=rng.randf_range(.85,1.15)
 	var leaf:=Color(["475d38","5c733c","3b5539","63773f","546739","375744"][rng.randi()%6])
 	var r:=h*.64*v
+	crown=true
 	box(x,y+h*.28,z,.48,h*.57,.54,"584231")
 	if street:wall(x,2.,z,.52,4,.52)
-	crown=true
 	box(x,y+h*.58,z,r*.85,h*.34,r*.83,leaf.darkened(.11))
 	box(x+h*.038,y+h*.805,z,r*.63,h*.28,r*.61,leaf)
 	for j in (11 if street else 3):
