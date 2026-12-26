@@ -171,6 +171,7 @@ func lighting()->void:
 	var day:=smoothstep(330.,460.,lab.lighting.minutes)*(1.-smoothstep(1000.,1230.,lab.lighting.minutes))
 	if plan.market:
 		for shop in [plan.market,plan.station]:shop.mat.set_shader_parameter("night",1.-day)
+		plan.clay.set_shader_parameter("lamp_power",0. if plan.market.aged else 1.-day)
 	env.background_color=Color("19243e").lerp(Color("b5d4e6"),day)
 	env.fog_light_color=Color("223050").lerp(Color("b3c3ce"),day)
 	env.fog_enabled=lens!=0
@@ -290,6 +291,7 @@ func command(action:String)->void:
 		"age":
 			if plan.market:
 				for m in [plan.market,plan.station]:m.condition(not m.aged)
+				lighting()
 				update_cover()
 		"greenery","wear","story":
 			if plan.market:

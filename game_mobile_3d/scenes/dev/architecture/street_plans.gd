@@ -22,6 +22,7 @@ func build(index:int)->void:
 		1:row()
 		2:fork()
 		3:fork(true)
+	street_lights=index==3
 	woodland()
 
 func house(x,z,angle,k:int)->void:

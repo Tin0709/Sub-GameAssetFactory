@@ -58,7 +58,7 @@ func run():
 		for j in 2:
 			lab.lighting.set_minutes([912,1230][j])
 			for i in 4:
-				wide([16.,-25.,54.,-44.][i],[24.,27.,24.,33.][i],[46.,49.,62.,64.][i],Vector3(-29.,2.,-2.))
+				wide([16.,-25.,38.,-2.][i],[24.,27.,27.,29.][i],[56.,58.,56.,59.][i],Vector3(-28.,2.,-2.))
 				await capture("block%d%d"%[j,i])
 		board("views")
 	elif mode=="drive":
@@ -213,8 +213,8 @@ func extras():
 	await street_eye("phone",Vector3(-11.541,1.594,1.26),Vector3(-8.64,1.616,1.89),48.)
 	await street_eye("deliver",Vector3(-2.61,1.68,-8.61),Vector3(-.131,1.819,-4.3))
 	await street_eye("poster",Vector3(-3.58,1.62,1.876),Vector3(-4.946,1.653,3.74))
-	await street_eye("cashier",Vector3(3.657,1.814,-1.587),Vector3(4.1,1.33,.084))
-	await street_eye("reverse",Vector3(-9.37,1.94,16.),Vector3(-9.,3.262,24.3),55.)
+	await street_eye("cashier",Vector3(3.57,1.814,-1.077),Vector3(4.1,1.33,.084))
+	await street_eye("reverse",Vector3(-9.37,1.94,15.58),Vector3(-9.,3.262,24.3),55.)
 	await street_eye("island",Vector3(-3.39,1.573,21.81),Vector3(-6.33,1.458,17.6),48.)
 	board("details")
 	wide(13.,69.,31.,Vector3(0,1.92,10.47))

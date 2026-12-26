@@ -2,6 +2,7 @@ shader_type spatial;
 render_mode specular_disabled;
 uniform sampler2D contacts : filter_linear, repeat_disable;
 #include "res://scenes/dev/architecture/creek/sightline.gdshaderinc"
+uniform float lamp_power=0.;
 uniform bool following=false;
 uniform bool preserve_shadows=false;
 varying vec3 world;
@@ -15,7 +16,7 @@ void vertex(){
 	local=VERTEX;
 	extent=vec3(length(MODEL_MATRIX[0].xyz),length(MODEL_MATRIX[1].xyz),length(MODEL_MATRIX[2].xyz));
 	cluster=0.;
-	if(COLOR.a<.8 && following && preserve_shadows && !IN_SHADOW_PASS){
+	if(COLOR.a<.62 && following && preserve_shadows && !IN_SHADOW_PASS){
 		vec3 c=MODELVIEW_MATRIX[3].xyz;
 		float r=.48*length(extent);
 		float near_axis=length(c.xy-vec2(0.,.62));
@@ -25,7 +26,7 @@ void vertex(){
 void fragment(){
 	// Clear only an obstruction between the gameplay camera and Jade.
 	if(following && preserve_shadows && !IN_SHADOW_PASS && world.y>.18){
-		if(COLOR.a<.8){
+		if(COLOR.a<.62){
 			// Fade whole foreground leaf clumps together. Correlated coverage
 			// prevents overlapping leaves from filling the opening back in.
 			vec2 q=VERTEX.xy-vec2(0.,.61);
@@ -49,5 +50,11 @@ void fragment(){
 	float edge=extent.y*(.5-local.y);
 	visibility+=side*.105*(1.-smoothstep(.01,.062,edge));
 	ALBEDO=COLOR.rgb*visibility;
+	if(lamp_power>0.){
+		if(world.y<.12){
+			float pool=texture(contacts,world.xz/224.+.5).g;
+			EMISSION=COLOR.rgb*vec3(.96,.533,.203)*visibility*pool*lamp_power;
+		}else if(COLOR.a>.68 && COLOR.a<.90)EMISSION=vec3(2.7,1.68,.64)*lamp_power;
+	}
 	ROUGHNESS=1.;
 }

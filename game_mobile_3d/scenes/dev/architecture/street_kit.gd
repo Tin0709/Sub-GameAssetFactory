@@ -66,7 +66,29 @@ func batch(t:Transform3D,c:Color)->void:
 	if crown:c.a=.5
 	sectors[cell].append(c.srgb_to_linear())
 
+var street_lights:=false
+func road_lighting()->void:
+	# Bake the pool once after all contact marks. Anchored to existing utility poles.
+	contacts.convert(Image.FORMAT_RG8)
+	for pole:Vector2 in pole_positions:
+		if pole.x< -40. or pole.x>63. or pole.y< -22.:continue
+		var along:=Vector2(0,-1) if pole.y>25. else Vector2(.52,.854)
+		place(pole.x,pole.y,rad_to_deg(atan2(along.x,along.y)))
+		box(0.,6.19,1.27,.114,.119,2.54,"667274")
+		box(0.,6.102,2.51,.647,.241,1.09,"49595a")
+		box(0.,5.951,2.51,.561,.139,.912,Color(1.,.904,.676,.79))
+		box(0.,6.13,0.,.293,.44,.296,"465152")
+		var center:=(pole+along*2.51+Vector2.ONE*112.)*4.
+		for j in range(int(center.y)-41,int(center.y)+42):
+			for i in range(int(center.x)-41,int(center.x)+42):
+				var c:=contacts.get_pixel(i,j)
+				var d:=Vector2(i+.5,j+.5).distance_to(center)*.25
+				c.g=maxf(c.g,(1.-smoothstep(1.2,10.,d))/(1.+d*d*.035))
+				contacts.set_pixel(i,j,c)
+	frame=Transform3D.IDENTITY
+
 func finish()->void:
+	if street_lights:road_lighting()
 	var mesh:=BoxMesh.new()
 	clay.shader=preload("res://scenes/dev/architecture/street_massing.gdshader")
 	clay.set_shader_parameter("contacts",ImageTexture.create_from_image(contacts))
