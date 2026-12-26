@@ -16,6 +16,9 @@ func check(ok:bool,reason:String):
 		fail=true
 
 func capture(label:String):
+	await capture_viewport(label)
+
+func capture_viewport(label:String):
 	for i in 4:await process_frame
 	await RenderingServer.frame_post_draw
 	var img:=root.get_texture().get_image()
