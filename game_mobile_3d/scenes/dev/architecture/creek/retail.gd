@@ -171,7 +171,7 @@ func produce(x,z,c)->void:
 			if (i+j)%3==0:box(px+.04,y+.123,pz,.088,.051,.08,"46602a")
 	layer=old
 
-func cold_wall(n:int,width:float):
+func cold_wall(n:int,width:float,labels:=["MILK","BUTTER","EGGS","CHEESE","JUICE"]):
 	var old:=frame
 	for i in n:
 		frame=old.translated_local(Vector3((i-(n-1)*.5)*width,0,0))
@@ -188,7 +188,7 @@ func cold_wall(n:int,width:float):
 		pane(0,1.36,.535,width-.08,2.04)
 		box(0,2.45,0,width,.37,1.17,GREEN,METAL,.021)
 		box(0,2.27,.28,width-.24,.053,.47,COOL,0,0.,1.3)
-		word(["MILK","BUTTER","EGGS","CHEESE","JUICE"][i],0,2.46,.607,.037)
+		word(labels[i],0,2.46,.607,.037)
 	frame=old
 
 func freezer():

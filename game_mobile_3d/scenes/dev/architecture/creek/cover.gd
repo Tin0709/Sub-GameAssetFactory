@@ -6,6 +6,8 @@ var inside:=false
 var mode:=2
 var mat:ShaderMaterial
 var hidden:=false
+var channel:="reveal"
+var footprint:=Rect2(-17.8,-11.8,35.6,25.04)
 
 func setup(material:ShaderMaterial,groups:Array)->void:
 	mat=material
@@ -13,14 +15,14 @@ func setup(material:ShaderMaterial,groups:Array)->void:
 
 func crosses(foot:Vector3)->bool:
 	var padding:=.74 if inside else 0.
-	inside=absf(foot.x)<17.8+padding and foot.z<13.24+padding and foot.z> -11.8-padding
+	inside=footprint.grow(padding).has_point(Vector2(foot.x,foot.z))
 	return inside
 
 func advance(open:bool,dt:float)->void:
 	var next:=move_toward(amount,float(open),dt/.46)
 	if amount==next:return
 	amount=next
-	mat.set_shader_parameter("reveal",smoothstep(0.,1.,amount))
+	mat.set_shader_parameter(channel,smoothstep(0.,1.,amount))
 	if hidden==(amount==1.):return
 	hidden=amount==1.
 	for batch in batches:

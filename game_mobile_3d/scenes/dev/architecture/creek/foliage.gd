@@ -3,6 +3,7 @@ extends RefCounted
 ## All geometry is generated locally, batched by seasonal visibility.
 var mat:=ShaderMaterial.new()
 var meshes:=[]
+var planting:Callable
 var variant:=1
 var generator:=RandomNumberGenerator.new()
 var st:=SurfaceTool.new()
@@ -51,7 +52,9 @@ func grow(style:int)->void:
 	generator.seed=24607
 	for stage in 2:
 		st.begin(Mesh.PRIMITIVE_TRIANGLES)
-		if stage==0:
+		if planting.is_valid():
+			planting.call(self,stage)
+		elif stage==0:
 			for x in [-17.64,16.96]:
 				var z:=22.5 if x<0. else 23.59
 				for i in (15 if x<0. else 8):

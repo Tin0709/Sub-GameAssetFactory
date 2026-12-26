@@ -11,6 +11,8 @@ uniform bool use_zones=false;
 uniform bool use_spill=false;
 uniform int finish_mode=2;
 uniform float edge_gain[9];
+uniform float spill_start=9.7;
+uniform float canopy_reveal=0.;
 uniform bool power = true;
 varying vec3 p;
 varying flat vec3 n;
@@ -43,7 +45,8 @@ float occ(vec3 a){
 }
 void fragment(){
 	if(!IN_SHADOW_PASS){
-		if(spec.w>=4. && threshold(FRAGCOORD.xy)<smoothstep(.02,.69,reveal))discard;
+		if(spec.w>=6. && threshold(FRAGCOORD.xy)<canopy_reveal)discard;
+		if(spec.w>=4. && spec.w<6. && threshold(FRAGCOORD.xy)<smoothstep(.02,.69,reveal))discard;
 		if(spec.w>=2. && spec.w<4. && uncover(VERTEX,FRAGCOORD.xy))discard;
 		if(cutaway && p.y>.14 && obstructs(VERTEX,FRAGCOORD.xy))discard;
 	}
@@ -99,7 +102,7 @@ void fragment(){
 	vec3 bounce=inside*field.r*(1.-night)*vec3(.21,.226,.245);
 	if(power){
 		bounce+=lamp*(spec.z*(.53+night*1.82)+inside*field.g*upward*(.208+night*.177));
-		if(use_spill && night>.0 && p.z>9.7){
+		if(use_spill && night>.0 && p.z>spill_start){
 			float projection=field.b*night*(1.-smoothstep(1.1,3.8,p.y));
 			bounce+=vec3(1.,.58,.24)*projection*(1.24+.65*max(0.,-normal.z));
 		}

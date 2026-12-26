@@ -22,12 +22,13 @@ static func bind_alder(mat:ShaderMaterial)->void:
 	mat.set_shader_parameter("use_zones",true)
 	mat.set_shader_parameter("use_spill",true)
 
-static func sample_at(p:Vector3)->Color:
+static func sample_at(p:Vector3,field:Image=null)->Color:
+	if field==null:field=image
 	var uv:=(Vector2(p.x,p.z)-RECT.position)*PPM-Vector2(.5,.5)
 	if not Rect2(Vector2.ZERO,RECT.size*PPM-Vector2.ONE).has_point(uv):return Color(1,0,0,0)
 	var i:=floori(uv.x)
 	var j:=floori(uv.y)
-	return image.get_pixel(i,j).lerp(image.get_pixel(i+1,j),uv.x-i).lerp(image.get_pixel(i,j+1).lerp(image.get_pixel(i+1,j+1),uv.x-i),uv.y-j)
+	return field.get_pixel(i,j).lerp(field.get_pixel(i+1,j),uv.x-i).lerp(field.get_pixel(i,j+1).lerp(field.get_pixel(i+1,j+1),uv.x-i),uv.y-j)
 
 static func alder(x:float,z:float)->Color:
 	var enclosure:=smoothstep(-.18,.28,minf(16.93-absf(x),9.99-absf(z)))
@@ -93,8 +94,8 @@ func detach()->void:
 	for pair in surfaces:pair[2].set_surface_override_material(pair[3],pair[4])
 	surfaces.clear()
 
-func shade(p:Vector3,night:float,power:bool)->void:
-	var f:=sample_at(p)
+func shade(p:Vector3,night:float,power:bool,field:Image=null)->void:
+	var f:=sample_at(p,field)
 	var trans:=lerpf(1.,.44+.56*f.r,f.a)
 	var lit:=(f.g*f.a*(.14+.28*night)+f.b*night*.55) if power else 0.
 	var key:=Color(trans,lit,night)
