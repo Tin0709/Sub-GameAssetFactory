@@ -69,7 +69,7 @@ func run():
 			if j<2:
 				v.span=pose[0]
 				v.focus=Vector3(pose[1],pose[2],pose[3])
-			v.factor=.94 if j<2 else .83
+			v.factor=(1.58 if r.id=="creek.bin" else .94) if j<2 else .83
 			v.orbit()
 			v.cam.h_offset=0.
 			await snap(key+"_"+str(j))
@@ -100,4 +100,3 @@ func snap(label):
 	var im=root.get_texture().get_image()
 	im.resize(800,450,Image.INTERPOLATE_LANCZOS)
 	im.save_webp(out+"/"+label+".webp",true,.93)
-
