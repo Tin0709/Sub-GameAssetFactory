@@ -6,7 +6,8 @@ var unit_shapes={}
 var meta={}
 var table={}
 var files=[]
-var snapshot={}
+var installed:=false
+var story:=false
 var previous_set=""
 var last_time=-1
 var last_state=-1
@@ -51,6 +52,11 @@ func run():
 	sites["valley"]=s.plan.country
 	await wait_frames(10)
 	if args[2]=="survey":
+		installed="--installed" in args
+		story="--outbreak" in args
+		if installed:
+			s.command("aged" if story else "fresh")
+			await wait_frames(8)
 		survey106(catalog)
 	else:
 		var path=base_dir.path_join(args[2]+".json")
@@ -115,6 +121,7 @@ func survey106(cat):
 		if k in ["street","valley"]:
 			var sector_list=[s.plan] if k=="street" else [b.props,b.wear]
 			for sector in sector_list:
+				if installed and k=="valley" and sector==b.wear and not story:continue
 				for n in sector.get_children():
 					if n is MultiMeshInstance3D:
 						var mm=n.multimesh
@@ -135,10 +142,14 @@ func survey106(cat):
 		for bucket in b.batch_nodes:
 			var mm=b.batch_nodes[bucket].multimesh
 			var layer=bucket.get_slice("/",0)
+			if installed:
+				if story and (layer in ["fresh","reserve","ready"] or (k=="house10" and layer=="crown")):continue
+				if not story and layer in ["story","wear","greenery"]:continue
 			var shape_id=int(bucket.get_slice(",",1))
 			remember(shape_id,b.chamfer if shape_id==1 else mm.mesh)
 			for j in mm.instance_count:
 				var t=mm.get_instance_transform(j)
+				if installed:t=(b.global_transform.affine_inverse()*b.batch_nodes[bucket].global_transform)*t
 				var ink=mm.get_instance_custom_data(j)
 				var uid=ids.get(str(k,bucket,":",j),"")
 				entries.append([layer,shape_id,uid,ink.r,ink.g,ink.a]+array_of(t)+[mm.get_instance_color(j).to_html(false)])
@@ -147,6 +158,15 @@ func survey106(cat):
 				var t=b.global_transform.affine_inverse()*node.global_transform
 				t.basis=t.basis.scaled_local(node.mesh.size)
 				entries.append(["glass",0,glass.get(node,""),0,-1,0]+array_of(t)+["glass"])
+		if installed:
+			# Residential panes are grouped after construction. The front/back
+			# transforms in these groups already include the original mesh size.
+			for group in b.find_children("*","MultiMeshInstance3D",true,false):
+				if group in b.batch_nodes.values() or group.material_override!=b.glass_mat or not b.glass_mat:continue
+				var local=b.global_transform.affine_inverse()*group.global_transform
+				for j in group.multimesh.instance_count:
+					var t=local*group.multimesh.get_instance_transform(j)
+					entries.append(["glass",0,"",0,-1,0]+array_of(t)+["glass"])
 		print("SURVEY ",k," ",entries.size()," shapes ",site.hits0.size())
 	write_data("world",{"buildings":s.plan.buildings,"sites":meta,"meshes":unit_shapes,"items":props,"jade":hit,"speeds":[s.player.walk_speed,s.player.run_speed]})
 
