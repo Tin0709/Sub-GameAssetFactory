@@ -5,6 +5,7 @@ var variants=[]
 var rng=RandomNumberGenerator.new()
 var base=BoxMesh.new()
 var stands={}
+var herbs=[]
 var batch=SurfaceTool.new()
 func setup(m,t):
 	map=m
@@ -35,9 +36,32 @@ func setup(m,t):
 			timber(0,9.8,0,3.,2.,3.,col)
 		else:
 			for j in 4:timber(-.5+j%2,2.+j,0,1.2,.29,.32,Color("594631"))
+		if i!=6:
+			for j in 13:
+				var a=j*2.4
+				var r=(2.4-j*.131 if i<2 else 3.43-.088*j)
+				var v=3.38+j*.51 if i<2 else 4.84+j*.35
+				timber(r*cos(a),v,r*sin(a),1.22,.72+rand()*.76,1.06,Color(["315838","466b31","648330","485f1d","8fa448","ba8234"][i]).lightened(.07*rand()))
 		var mesh=batch.commit()
 		mesh.surface_set_material(0,mat)
 		variants.append(mesh)
+	for k in 11:
+		batch=SurfaceTool.new()
+		batch.begin(Mesh.PRIMITIVE_TRIANGLES)
+		var color=Color(["88ad32","608537","b5b648","96a840","6b832f","a79543","e5b957","87a127","d4be6b","ab8e4c","7d9834"][k])
+		for l in (10 if k in [6,7] else 8):
+			var a=rand()*TAU
+			var u=Vector3(cos(a),0,sin(a))
+			var p=u*rand()*.395
+			var h=(.49+rand()*.51)*[.44,.39,.58,.97,.29,.36,.91,1.87,.28,.44,.28][k]
+			sprig(p,u*(.095 if k!=7 else .2),h,color.darkened(rand()*.16).srgb_to_linear())
+			if k==6 and l<4:sprig(p+Vector3.UP*h,u*.056,.19,Color("ffe182").srgb_to_linear())
+		if k==0 or k==2:
+			sprig(Vector3.ZERO,Vector3(.02,0,.02),.55,Color("637a2b").srgb_to_linear())
+			for a in [0.,1.57]:sprig(Vector3.UP*.525,Vector3(.072,0,0).rotated(Vector3.UP,a),.09,Color("fff4cf" if k==0 else "b690f2").srgb_to_linear())
+		var mesh=batch.commit()
+		mesh.surface_set_material(0,mat)
+		herbs.append(mesh)
 func rand():return rng.randf()
 func timber(x,y,z,w,h,d,col):
 	var arr=base.get_mesh_arrays()
@@ -62,6 +86,7 @@ func canopy(key):
 			for side in [Vector2(3,0),Vector2(-3,0),Vector2(0,3),Vector2(0,-3)]:
 				if map.kind(x+side.x,z+side.y) in [9,10,11,12,13,14]:valid=false
 			if not valid:continue
+			if x>226 and x<300 and z> -95 and z< -42:continue
 			var r=rand()
 			var id=(0 if z< -214 else 1) if r<(.71 if z< -214 else .25) else 2 if r<.52 else 3 if r<.78 else 4 if r<.94 else 5 if r<.985 else 6
 			if k==3:id=4
@@ -101,45 +126,31 @@ func nearby(key,n):
 		hit.shape=shape
 		hit.position=t.origin+Vector3.UP*2.
 		map.hits[key].add_child(hit)
-	batch=SurfaceTool.new()
-	batch.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var count=0
+	var groups={}
 	for j in 50:
 		for i in 50:
 			var x=key.x+i
 			var z=key.y+j
-			var k=map.kind(x,z)
+			var idx=map.index(x,z)
+			var k=map.land[3*idx]
 			if k in [4,9,11,12,13,14,15]:continue
 			var row=k in [6,7,8]
-			if not row and rand()>.52+.27*sin(x*.24+cos(z*.315)):continue
-			var y=map.ground(x,z)
-			var p=Vector3(x+(.45 if row else rand()),y,z+rand())
-			var h=.17+rand()*.3
-			var c=Color("93b333").lerp(Color("d9cb62"),rand()*.62)
-			if k==1:c=Color("53762b")
-			if k==3:h*=2.2
-			if k==6 or k==8:
-				c=Color("dcb058").lerp(Color("f6da83"),rand())
-				h=.77+rand()*.26 if k==6 else .19
-			if k==7:
-				c=Color("8f9e27")
-				h=1.68+rand()*.37
-			for l in (5 if row else 3):
-				var a=rand()*TAU
-				var u=Vector3(cos(a),0,sin(a))
-				var origin=p+u*rand()*.32
-				var stalk=h*(.59+rand()*.53)
-				sprig(origin,u*(.12 if k!=7 else .25),stalk,c.srgb_to_linear())
-				if (k==6 and l<2) or (k<3 and rand()<.034):
-					sprig(origin+Vector3.UP*stalk,u*.084,.092,Color("f6df89" if row else ["fff3dc","b79af2","ffbe39"][rng.randi()%3]).srgb_to_linear())
-			if rand()<.018 and k in [0,1,3,5]:
-				timber(p.x,y+.13,p.z,.7+rand(),.49,.76,Color("868270" if k!=1 else "476b24"))
-			count+=1
-	if count:
-		var node=MeshInstance3D.new()
-		node.mesh=batch.commit()
-		node.material_override=mat
+			if not row and rand()>.68+.27*sin(x*.24+cos(z*.315)):continue
+			var y=map.top[idx]
+			var p=Vector3(x+(.45 if row else .23+rand()*.54),y,z+.24+rand()*.52)
+			if k in [0,2] and rand()>.092:k=4
+			var s=.66+rand()*.62
+			if not groups.has(k):groups[k]=[]
+			groups[k].append(Transform3D(Basis(Vector3.UP,rand()*PI).scaled(Vector3(1.,s,1.)),p))
+	for id in groups:
+		var mm=MultiMesh.new()
+		mm.transform_format=MultiMesh.TRANSFORM_3D
+		mm.mesh=herbs[id]
+		mm.instance_count=groups[id].size()
+		for i in mm.instance_count:mm.set_instance_transform(i,groups[id][i])
+		var node=MultiMeshInstance3D.new()
+		node.multimesh=mm
 		node.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		node.visibility_range_end=87
-		node.visibility_range_end_margin=10
+		node.visibility_range_end=95.
+		node.visibility_range_end_margin=10.
 		n.add_child(node)
