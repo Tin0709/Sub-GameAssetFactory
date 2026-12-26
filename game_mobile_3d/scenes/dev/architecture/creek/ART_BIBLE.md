@@ -50,4 +50,3 @@ Mốc CP05 đã được duyệt tại Sycamore Fork. Dùng chung bộ nội th�
 ### 06 · [Sycamore Fork Volunteer Fire Department](CP06.md)
 
 Chờ duyệt. Kiến trúc công cộng một tầng, hai chiều cao trần. Dùng [Engine 1](pumper.gd) cho quy ước trục, bánh và phân cụm xe môi trường. Atlas stitch 512 × 640 nối vùng mới sau CP05. Luôn kiểm tra tường biên khu đất, thể tích quay xe, va chạm đạo cụ khi đổi lớp và mái ở trạng thái ổn định.
-
