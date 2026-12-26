@@ -115,11 +115,14 @@ func profile48():
 	await sample48("room",s.view)
 	panel.switch_mode(true)
 	v.world.hide()
+	await stress48(v,IDS,"repeat36")
+
+func stress48(v,group,label):
 	var grid=Node3D.new()
 	v.add_child(grid)
 	grid.global_transform=panel.r.b.global_transform*panel.r.frame
 	for j in 4:
-		var r=panel.catalog.items[IDS[j]]
+		var r=panel.catalog.items[group[j]]
 		var holder=Node3D.new()
 		grid.add_child(holder)
 		holder.transform=Transform3D(Basis.IDENTITY,Vector3([0,1.46,1.52,2.6][j],0,[0,-.65,.56,.15][j]))*r.frame.affine_inverse()
@@ -139,7 +142,7 @@ func profile48():
 			node.multimesh=copies
 	v.cam.set_orthogonal(22.,.01,90.)
 	v.cam.global_transform=grid.global_transform*Transform3D(Basis(Vector3.RIGHT,-1.16),Vector3(1,30,13))
-	await sample48("repeat36",v.cam)
+	await sample48(label,v.cam)
 	grid.free()
 
 func pictures():

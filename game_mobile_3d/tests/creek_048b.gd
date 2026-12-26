@@ -45,7 +45,9 @@ func run():
 		panel.hide()
 		panel.switch_mode(false)
 	if mode!="quick" and not mode.begins_with("gallery"):await profile48()
-	if mode in ["before","after","quick"] or mode.begins_with("gallery"):
+	if mode in ["base2","final","base3","measure"]:
+		await stress48(panel.view,["house0/creek.table/dining","house0/creek.chair/seat-a","house0/creek.radio/workbench","finch/creek.pump/0"],"mixed36")
+	if mode in ["before","after","quick","final"] or mode.begins_with("gallery"):
 		await catalog_images()
 	panel.leave()
 	await wait_frames(5)
