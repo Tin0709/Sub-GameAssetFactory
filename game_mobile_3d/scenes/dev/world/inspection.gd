@@ -297,6 +297,16 @@ func run(w,path):
 						w.set_hour(h)
 						await snap(w,path,b.address+"-%d-%04d"%[i,h])
 			return
+		if "gardens" in w.args:
+			for row in w.street.plan.yards:
+				var b=row[2]
+				if not b.address in preload("homestead.gd").LOTS:continue
+				var eye=b.to_global(Vector3(-3.,4.8,-15.))
+				var aim=b.to_global(Vector3(.0,.92,-b.depth-1.36))
+				pose(w,[eye.x,eye.y,eye.z,aim.x,aim.y,aim.z])
+				w.set_hour(930)
+				await snap(w,path,b.address+"-garden")
+			return
 		if "fronts" in w.args:
 			for row in w.street.plan.yards:
 				var b=row[2]

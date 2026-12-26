@@ -53,6 +53,8 @@ func run():
 			var door=(b.width+1.064)*.5+.21
 			plan.append_array([Vector2(.58,.67),Vector2(.59,-.68),Vector2(1.94,-.74),
 				Vector2(door,-.62),Vector2(door,.87)])
+		if b.address in b.GALLEYS and not b is HallHouse:
+			plan.append_array([Vector2(1.91,1.26-b.depth),Vector2(2.14,-b.depth),Vector2(2.14,-b.depth-2.49),Vector2(2.14,-b.depth),Vector2(1.91,1.26-b.depth)])
 		p.scripted_input=true
 		p.requested_run=true
 		count+=1

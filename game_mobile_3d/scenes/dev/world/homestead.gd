@@ -105,6 +105,8 @@ func build_lot(id:String,defer_fit:=false):
 	build_entry()
 	build_wing()
 	age_lot()
+	if address in LOTS:
+		preload("backyard.gd").dress(self)
 	batch_glass(layers.glass)
 	if not defer_fit:fit()
 	finish()
@@ -270,7 +272,8 @@ func build_plan():
 		back[0]=[2.63-width,2.41,1.41]
 	elif address in GALLEYS:
 		east[1]=[depth-2.63,.94,1.24]
-		back[0]=[2.4-width,1.35,1.18]
+		# Leave a direct service route between the galley and the yard.
+		back[0]=[-2.18,1.47]
 	envelope([[guest,fl,1.],[entrance,1.56],[lounge,fr,1.12]],back,
 		[[center,1.45,1.],[depth*.56,1.37,1.04]],east)
 	if spec[10]=="study":
@@ -492,7 +495,7 @@ func fit():
 	if front:
 		at(width*.515,0,depth*.49,90.)
 	elif galley:
-		at((width+.1)*.5,0,-depth*.49)
+		at(maxf(3.267,(width+.1)*.5),0,-depth*.49)
 	else:
 		at((width+1.26)*.5,0,-depth*(.43 if address in DINING_ROOMS else .355),90. if address in DINING_ROOMS else 0.)
 	dining()
