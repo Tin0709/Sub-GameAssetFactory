@@ -24,6 +24,10 @@ func visit(p,b,route):
 			await physics_frame
 		p.requested_direction=Vector2.ZERO
 		for i in 3:await physics_frame
+		if b.address=="Ridge-1" and pt.x>2. and pt.y>b.depth:
+			if not b.cut or b.room(b.to_local(p.position))!="Góc đàn":
+				print("Lost spinet room at ",pt)
+				return false
 		if b.address=="Oak-2" and pt.x<-2.6 and pt.y>b.depth:
 			if not b.cut or b.room(b.to_local(p.position))!="Phòng ngủ":
 				print("Lost bedroom cutaway at ",pt)
@@ -74,6 +78,12 @@ func run():
 			var door=(b.width+1.064)*.5+.21
 			plan.append_array([Vector2(.58,.67),Vector2(.59,-.68),Vector2(1.94,-.74),
 				Vector2(door,-.62),Vector2(door,.87)])
+		if b.address=="Ridge-1":
+			plan.insert(1,Vector2(.09,4.097))
+			plan.insert(2,Vector2(3.347,4.146))
+			plan.insert(3,Vector2(3.704,5.528))
+			plan.insert(4,Vector2(3.347,4.146))
+			plan.insert(5,Vector2(.09,4.097))
 		if b.address=="Oak-2":
 			plan.insert(3,Vector2(-2.897,5.57))
 			plan.insert(4,Vector2(-2.88,front))
@@ -82,7 +92,7 @@ func run():
 		if b.spec[10]=="child" and not b is HallHouse:
 			var rear=b.address in b.FRONT_BEDS
 			var middle=(b.split_z()-b.depth)*.5 if rear else front
-			var start_index=7 if rear else 3
+			var start_index=plan.find(Vector2(-2.89,back)) + 1 if rear else 3
 			plan.insert(start_index,Vector2(-2.89,middle))
 			plan.insert(start_index+1,Vector2(-3.45,middle))
 			plan.insert(start_index+2,Vector2(-2.89,middle))

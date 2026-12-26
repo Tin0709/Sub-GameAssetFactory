@@ -916,6 +916,15 @@ func run(w,path):
 					marks["flue"]=[b.spec[8]*(b.width+8.),3.29,2.56,b.spec[8]*b.width,2.72,0.]
 					marks["porch"]=[b.entrance,1.66,b.depth+5.253,b.entrance,2.,b.depth]
 					marks["rearway"]=[-.26,3.26,-15.7,0.,2.62,-1.]
+				if b.address=="Ridge-1":
+					marks["score"]=[4.487,1.38,5.585,5.39,.91,5.583]
+					marks["ceiling"]=[3.96,1.43,3.275,3.98,2.807,5.716]
+					marks["ridge"]=[7.484,7.08,-5.69,4.1,5.18,-.22]
+					marks["spinet"]=[2.385,1.46,5.369,5.622,.816,5.612]
+					marks["lounge"]=[1.193,1.55,3.854,4.732,1.18,5.789]
+					marks["peak"]=[8.3,5.476,12.626,4.12,4.11,6.715]
+				if b.address=="Six-2":
+					marks["peak"]=[5.01,6.984,10.401,1.29,4.732,4.843]
 				if b.address=="Oak-2":
 					marks["alcove"]=[-2.632,1.62,1.46,-5.71,1.244,5.76]
 					marks["wardrobe"]=[-2.6,1.673,5.89,-5.99,1.6,.55]

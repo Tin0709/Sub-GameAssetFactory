@@ -2,6 +2,7 @@ extends "res://scenes/dev/architecture/creek/residential.gd"
 ## Stable building recipes. Local +Z is always street side.
 ## Family, typology, half width/depth, ridge, rise, porch reach [west,east,depth],
 ## outbuilding, chimney side, front window pattern, second room, siding, shingle, entry X.
+const Music=preload("porch_music.gd")
 const Porch=preload("porch_houses.gd")
 const Pair=preload("oak_elm.gd")
 const Roofs=preload("valley_roofs.gd")
@@ -29,7 +30,7 @@ const LOTS = {
 	"Elm-8":["Reeves","Clipped gable cottage",5.89,4.96,"clip",4.13,[1.74,1.74,1.81],"none",0,1,"child","a9b9a4","624139",0.],
 	"Elm-9":["Kerr","Cape",6.56,5.24,"side",3.43,[1.76,1.76,2.33],"woodshed",1,2,"den","e0c388","304d52",.22],
 	"Ridge-0":["Hyde","Timber cabin",5.94,6.65,"front",2.83,[5.94,5.94,2.58],"none",-1,2,"den","8f613f","3d5343",.12],
-	"Ridge-1":["Finley","Tenant house",6.28,4.67,"side",2.11,[6.28,1.48,1.86],"woodshed",0,2,"child","ba8b68","854535",-.43],
+	"Ridge-1":["Finley","Tenant cottage with music room",6.28,4.67,"side",2.11,[6.28,1.48,1.86],"woodshed",0,2,"child","ba8b68","854535",-.43],
 	"Ridge-2":["Justice","Orchard ranch",7.36,5.15,"hip",1.96,[1.61,5.8,2.43],"car",-1,0,"child","a7644f","5d5247",.31],
 	"Ridge-3":["Tate","Field cottage",5.86,5.34,"cross",2.52,[5.86,5.86,2.93],"woodshed",0,1,"sew","efdbb8","556777",0.],
 	"Ridge-4":["Oakes","Sunroom ranch",7.76,4.72,"side",1.67,[7.76,7.76,2.26],"bay",-1,1,"child","bf8862","514336",-.2],
@@ -47,7 +48,7 @@ const LOTS = {
 	"Park-3":["Ellison","Hipped cottage",6.13,5.02,"hip",2.85,[6.13,6.13,2.23],"bay",-1,0,"sew","e1cd94","415861",.04],
 	"Park-4":["Foster","L ranch",7.45,4.59,"cross",2.04,[1.68,4.74,1.66],"none",1,1,"den","a4513e","4e4843",-.14],
 	"Six-1":["Cobb","Railyard cabin",5.93,5.96,"front",2.57,[5.93,1.73,2.54],"none",-1,0,"study","976446","5c3932",.12],
-	"Six-2":["Dunbar","Saltbox",6.83,4.99,"salt",3.65,[1.64,1.64,1.81],"none",1,2,"child","e2d1b6","455964",0.],
+	"Six-2":["Dunbar","Three-dormer Saltbox",6.83,4.99,"salt",3.65,[1.64,1.64,1.81],"none",1,2,"child","e2d1b6","455964",0.],
 	"Six-3":["Barton","Craftsman bungalow",6.44,4.63,"side",1.81,[1.68,5.36,2.49],"bay",-1,1,"sew","a8503b","5b5044",.11],
 	"Six-4":["Rowe","Gambrel house",6.06,5.74,"barn",3.64,[6.06,6.06,2.35],"woodshed",0,2,"study","82969e","454647",-.16]
 }
@@ -156,6 +157,10 @@ func build_lot(id:String,defer_fit:=false):
 		yaw_stops.append(70. if rear else 108.)
 		shots.append([title,-2.38,1.57,z+(-1.24 if rear else 1.23),.74-width,1.06,(split_z()-depth)*.5 if rear else z])
 	add_bay_stop()
+	if address==Music.FINLEY:
+		stops.append(["Góc đàn",3.704,5.528])
+		yaw_stops.append(-90.)
+		shots.append(["Góc đàn",2.385,1.46,5.369,5.622,.816,5.612])
 	if address=="Ridge-4":
 		stops.append(["Hiên kính",-3.14,6.04])
 		yaw_stops.append(103.)
@@ -284,6 +289,8 @@ func under_roof(f:Vector3)->bool:
 	if address in Frontage.RETURN:
 		var size=Frontage.RETURN[address]
 		under=under or Rect2(-width-size[0],depth-size[1],size[0],size[1]+porch[2]).grow(margin).has_point(pt)
+	if address==Music.FINLEY:
+		under=under or Rect2(Music.JAMB,depth,width-Music.JAMB,porch[2]).grow(margin).has_point(pt)
 	if address=="Ridge-4":under=under or Summer.ROOM.grow(margin).has_point(pt)
 	cover.inside=under
 	return under
@@ -332,7 +339,10 @@ func facade(x,z,yaw:float,half:float,holes:Array)->void:
 				depth+(bay[1]+.03 if projected else .245),
 				depth+(bay[1]-.064 if projected else 0.),
 				0. if projected or aperture[1]>2.2 else aperture[1]*.25]
-	if yaw==0. and address==Pair.OAK:
+	if yaw==0. and address==Music.FINLEY:
+		Music.music_room(self,holes)
+		layer="walls"
+	elif yaw==0. and address==Pair.OAK:
 		Pair.project(self,holes)
 		layer="walls"
 	elif yaw==0. and address in Frontage.BAY:
@@ -401,6 +411,12 @@ func illumination(x:float,z:float,level:int)->Color:
 		var d=depth-z
 		var light=.16+.56*exp(-.28*pow(d-4.,2.))
 		return Color(.22+.66*exp(-.36*d),light,.08*exp(-.32*d),smoothstep(.05,1.21,d))
+	if address==Music.FINLEY and x>Music.JAMB and z>0.:
+		var edge=minf(minf(x-Music.JAMB,width-x),depth+spec[6][2]-z)
+		var shade=super.illumination(x,z,level)
+		shade.r=.18+.47*exp(-maxf(0.,edge)*.76)
+		shade.a=smoothstep(-.12,.25,edge)
+		return shade
 	if address==Pair.OAK and x<Pair.RETURN and z>0.:
 		var edge=minf(minf(x+width,Pair.RETURN-x),depth+spec[6][2]-z)
 		var shade=super.illumination(x,z,level)
@@ -463,6 +479,8 @@ func build_roofs():
 		box(0,3.66,.01,.621,.59,.093,trim,WOOD,.015)
 		for j in 4:box(0,3.49+j*.114,.061,.486,.07,.044,accent,WOOD,.007)
 	Frontage.roof_details(self)
+	if address==Music.DUNBAR:Music.dunbar(self)
+	if address==Music.FINLEY:Music.finley_gable(self)
 	if spec[8]!=0:
 		var flue=width*spec[8]
 		var top=floor_y+3.85+rise*(.37 if front else .93)
@@ -620,6 +638,7 @@ func needlework(slot,variant,casting,thread,cloth_a,cloth_b):
 func fit():
 	fitted=true
 	layer="decor"
+	if address==Music.FINLEY:Music.piano(self)
 	if address=="Laurel-1":Roofs.glider(self)
 	if address==Pair.ELM:Pair.seat(self)
 	if address=="Ridge-4":Summer.tea(self)
