@@ -56,7 +56,7 @@ def lot(i,X,Z,rot,style):
     lots.append([i,X,Z,rot,style])
     level(box(X,Z,14,16),0,16)
 for j,X in enumerate([-295,-258,-211,-168,-131]):
-    lot('Mill-'+str(j),X,[-1,4,-5,2,-3][j],0,2*j+1)
+    lot('Mill-'+str(j),X if j<3 else -390-j*32,[-1,4,-5,2,-3][j],0,2*j+1)
     lot('Laurel-'+str(j),X,[107,110,106,112,108][j],180,5*j+2)
 for j,X in enumerate([-257,-217,-180,-140,-102,-64,-20,22,67,103]):
     lot('Elm-'+str(j),X,174+j%3*4,180,j*5)
@@ -64,9 +64,9 @@ for j,(X,Z,R) in enumerate([(-572,54,180),(-720,-7,0),(512,55,180),(882,-12,0),(
     # West side of the county highway, front towards +X.
     if j>=4:X=(37 if Z>0 else -46)-32
     lot('Ridge-'+str(j),X,Z,R,j+2)
-clinic=box(-145,62,30,22)
+clinic=box(-150,-16,37,36)
 level(clinic,0,21)
-roads=[(-900,24,1100,24,8),(-46,-750,-46,-92,7),(37,104,37,750,7),(-323,84,-75,84,6),(-323,24,-323,143,6),(-323,143,119,143,6),(119,143,119,24,6),(-75,84,-75,143,6),(37,24,37,104,7),(-46,-92,-46,24,7),(-145,24,-145,44,5)]
+roads=[(-900,24,1100,24,8),(-46,-750,-46,-92,7),(37,104,37,750,7),(-323,84,-75,84,6),(-323,24,-323,143,6),(-323,143,119,143,6),(119,143,119,24,6),(-75,84,-75,143,6),(37,24,37,104,7),(-46,-92,-46,24,7)]
 road=np.full_like(x,500)
 for u,v,U,V,b in roads:
     road=np.minimum(road,box((u+U)/2,(v+V)/2,abs(U-u)/2,abs(V-v)/2)-b*.5)
@@ -99,10 +99,18 @@ for j,path in enumerate(routes):
     if j not in (3,6,7):mat[(delta<.52)&(bank>0)&(pad>0)]=10
 mat[road<1.6]=11
 mat[road<0]=12
-mat[cross&(bank<3.5)]=4
+mat[cross&(bank<3.5)]=3
 # Protect the creek corridor against highway grading and raised fields.
+h[cross&(road<1)&(bank>0)]=np.minimum(0,h[cross&(road<1)&(bank>0)])
 h[bank<=0]=np.minimum(h[bank<=0],water[bank<=0]-.54)
 mat[bank<=0]=4
+wood=box(214,-138,3,14)
+h[(wood<=0)&(bank>0)]=np.minimum(1.5,h[(wood<=0)&(bank>0)])
+level(np.minimum(box(214,-153,3,2),box(214,-123,3,2)),1.5,6)
+mat[(wood<2)&(bank>0)]=9
+# Fourth crossing through a shallow riffle.
+ford=box(682,390,11,3)
+h[(ford<0)&(bank<=0)]=water[(ford<0)&(bank<=0)]-.21
 mat[pad<=0]=13
 mat[clinic<=0]=14
 mat[(abs(x-119)<3)&(z>28)&(z<60)]=12
@@ -114,6 +122,7 @@ for i,X,Z,R,k in lots:
         dest=143 if i.startswith('Elm') else 84 if i.startswith('Laurel') else 24
         drive=(abs(x-X-side*3)<=2)&((z-Z)*side>4)&((z-dest)*side<0)
     mat[drive&(road>=0)]=11
+    level(np.where(drive,0,50),0,1)
 mat[(road<=0)&(pad>0)&~cross]=12
 mat[(road<=0)&cross&(bank>3.5)]=12
 mat[(road<=0)&(clinic>0)&(pad>0)&~cross]=12
@@ -125,6 +134,7 @@ for i,X,Z,R,k in lots:
     h[box(X,Z,14,16)<=0]=0
 h[clinic<=0]=0
 h[box(364,-98,12,12)<=0]=6
+mat[(h>=water)&(mat==4)]=3
 meta=dict(bounds=[x0,z0,w,d],lots=lots,fields=fields,roads=roads,creek_m=round(float(s[-1]-98)),heights=[round(float(h.min()),2),round(float(h.max()),2)],coverage=np.bincount(mat.ravel()).tolist())
 name='trial' if trial else 'fork'
 (out/(name+'.json')).write_text(json.dumps(meta,indent=1)+'\n')
