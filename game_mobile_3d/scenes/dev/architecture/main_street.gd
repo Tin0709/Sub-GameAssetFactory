@@ -99,7 +99,7 @@ func update_cover()->void:
 		m.mat.set_shader_parameter("cutaway",follow)
 		m.mat.set_shader_parameter("eye_distance",distance)
 	for house in plan.homes:
-		house.observe(target,follow,not covered,inspect_lower,distance,view.position.distance_to(house.position)<31. or (lens==1 and view.size<32. and target.distance_to(house.position)<25.))
+		house.observe(target,follow,not covered,inspect_lower,distance,view.position.distance_to(house.position)<31. or (lens==1 and view.size<32. and target.distance_to(house.position)<25.),view.position)
 		settling=settling or house.transitioning()
 	var gas=plan.station
 	var f:Vector3=gas.to_local(target)

@@ -18,6 +18,8 @@ var upper:ShaderMaterial
 var field:Image
 var high_field:Image
 var aged:=false
+var window_exposed:=false
+var dusk:=0.
 var cut:=false
 var low:=false
 var floor_index:=0
@@ -109,7 +111,13 @@ func illumination(x:float,z:float,level:int)->Color:
 	var spill:=exp(-.44*(z-depth)*(z-depth)-.48*(x-entrance)*(x-entrance))
 	return Color(sky,minf(.89,fill),spill,smoothstep(-.12,.25,edge))
 
+func light_windows()->void:
+	glass_mat.set_shader_parameter("room_glow",dusk if window_exposed and not aged else 0.)
+
 func param(key:String,value)->void:
+	if key=="night":
+		dusk=value
+		light_windows()
 	mat.set_shader_parameter(key,value)
 	if upper:upper.set_shader_parameter(key,value)
 
@@ -117,6 +125,7 @@ func condition(value:bool)->void:
 	aged=value
 	for key in ["wear","greenery","story"]:layers[key].visible=value
 	param("power",not aged)
+	light_windows()
 
 func _process(dt:float)->void:
 	cover.advance(cut,dt)
@@ -129,7 +138,7 @@ func _process(dt:float)->void:
 func transitioning()->bool:
 	return cover.amount!=float(cut) or (upper!=null and storey.amount!=float(low))
 
-func observe(loc:Vector3,follow:bool,force:bool,inspect_lower:bool,dist:float,close:bool)->void:
+func observe(loc:Vector3,follow:bool,force:bool,inspect_lower:bool,dist:float,close:bool,eye:Vector3)->void:
 	var f:=to_local(loc)
 	if f.y>2.35:floor_index=1
 	if f.y<1.95:floor_index=0
@@ -145,8 +154,11 @@ func observe(loc:Vector3,follow:bool,force:bool,inspect_lower:bool,dist:float,cl
 	param("cutaway",follow)
 	param("eye_distance",dist)
 	if glass_mat:
-		var outside:=absf(f.x)>width or absf(f.z)>depth
-		glass_mat.set_shader_parameter("room_glow",mat.get_shader_parameter("night") if outside and not aged and not cut else 0.)
+		var local_eye:=to_local(eye)
+		var exposed:=not cut and (absf(local_eye.x)>width or absf(local_eye.z)>depth)
+		if exposed!=window_exposed:
+			window_exposed=exposed
+			light_windows()
 		glass_mat.set_shader_parameter("following",follow)
 		glass_mat.set_shader_parameter("eye_distance",dist)
 	var show_inside:=cut or close or cover.amount>0.
