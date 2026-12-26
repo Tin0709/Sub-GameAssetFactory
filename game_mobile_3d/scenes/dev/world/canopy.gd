@@ -10,9 +10,10 @@ func build(grove,id:int)->ArrayMesh:
 	g=grove
 	g.batch=SurfaceTool.new()
 	g.batch.begin(Mesh.PRIMITIVE_TRIANGLES)
-	bark=Color(["60412f","70442a","674932","5f4531","ad9d78","6a4932","645043"][id])
-	g.timber(0,3.,0,.55,7.39,.55,bark)
-	if id<2:pine(id)
+	bark=Color("70452f") if id>=8 else Color(["60412f","70442a","674932","5f4531","ad9d78","6a4932","645043"][id])
+	if id<8:g.timber(0,3.,0,.55,7.39,.55,bark)
+	if id>=8:fruit_tree(id)
+	elif id<2:pine(id)
 	elif id<6:hardwood(id)
 	else:
 		g.timber(.04,7.,0,.31,1.85,.38,bark.lightened(.07))
@@ -22,8 +23,9 @@ func build(grove,id:int)->ArrayMesh:
 			g.timber(.97*s,2.48+j,.08,.21,.53,.23,bark)
 		core=0
 	g.timber(0,.17,0,.77,.65,.74,bark.darkened(.24))
-	g.timber(.218,1.62,.21,.215,3.08,.195,bark.darkened(.16))
-	g.timber(-.219,.79,-.219,.222,1.78,.219,bark.darkened(.12))
+	if id<8:
+		g.timber(.218,1.62,.21,.215,3.08,.195,bark.darkened(.16))
+		g.timber(-.219,.79,-.219,.222,1.78,.219,bark.darkened(.12))
 	g.batch.index()
 	var data=g.batch.commit_to_arrays()
 	# Keep warm autumn foliage eligible for cutaway regardless of green ratio.
@@ -32,7 +34,7 @@ func build(grove,id:int)->ArrayMesh:
 	for index in coords.size():
 		if coords[index].x>.5:continue
 		var c=colors[index]
-		if c.g>c.r or (id==5 and c.g>c.b*4.8):
+		if c.g>c.r or (id==5 and c.g>c.b*4.8) or (id>=8 and c.r>.46):
 			coords[index].x=-.25
 	data[Mesh.ARRAY_TEX_UV]=coords
 	var full=data[Mesh.ARRAY_INDEX]
@@ -41,6 +43,36 @@ func build(grove,id:int)->ArrayMesh:
 	if core>0:lods[.18]=full.slice(0,core*36)
 	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,data,[],lods)
 	return mesh
+
+func fruit_tree(id:int):
+	# Low open centre, with four fruiting limbs and a pruned leader.
+	var leaf=Color("6b9038" if id==8 else "648645")
+	var flesh=Color("c93722" if id==8 else "ed8c43")
+	g.timber(0,1.26,0,.493,2.86,.492,bark)
+	g.timber(0,3.21,0,2.21,2.02,2.15,leaf.darkened(.18))
+	g.timber(.16,4.28,-.05,1.61,1.,1.64,leaf)
+	for i in 4:
+		var a=i*PI*.5
+		var x=cos(a)
+		var z=sin(a)
+		var h=2.65+.19*((i+id)%3)
+		g.timber(x*.518,1.79,z*.518,.238+absf(x)*1.03,.28,.237+absf(z)*1.03,bark)
+		g.timber(x*.956,2.04,z*.956,.262,.73,.265,bark.darkened(.07))
+		g.timber(x*1.386,h,z*1.386,1.81,1.357,1.82,leaf.darkened(.17-.036*i))
+		g.timber(x*1.187-z*.514,h+.728,z*1.187+x*.514,1.428,1.14,1.39,leaf)
+	core=19
+	for i in 4:
+		var a=i*PI*.5
+		var v=Vector3(cos(a),0,sin(a))
+		var b=Vector3(-v.z,0,v.x)
+		var h=2.65+.19*((i+id)%3)
+		var p=v*1.386+Vector3.UP*h
+		g.timber((p+b*.813).x,h-.128,(p+b*.813).z,.946,1.032,.913,leaf.darkened(.21))
+		for j in 3:
+			var spot=p+v*(.907 if j!=1 else .443)+b*(.513*j-.57)
+			spot.y+=(-.706 if j==1 else .192*sin(i+j)-.317)
+			g.timber(spot.x,spot.y,spot.z,.178,.194,.181,flesh.darkened(.054*((i+j)%3)))
+		for s in [-1,1]:Ecology.frond(g.batch,p+v*.648+b*.584*s,a+s*.394,1.097,.871,leaf.lightened(.068))
 
 func pine(id:int):
 	var shadow=Color("234c39" if id==0 else "2c5342")

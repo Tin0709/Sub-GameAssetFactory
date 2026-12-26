@@ -78,6 +78,11 @@ func run():
 			for side in [-1,1]:
 				var d=tangent.orthogonal()*route[4]*.25*side
 				section(str(a)+" toward "+str(b)+" lane "+str(side),[start+d,end+d],2.18,5.12,2.42)
+	world.teleport(141.,-32.)
+	for i in 5:await physics_frame
+	for z in [-41.,-35.,-29.]:
+		section("Orchard "+str(z),[Vector2(120,z),Vector2(151,z)],2.16,4.35,2.21)
+	section("Paddock",[Vector2(138,-22.),Vector2(138,-11.)],2.08,4.02,2.)
 	world.teleport(72.,8.5)
 	for i in 10:await physics_frame
 	for x in [78.47,85.25]:

@@ -43,6 +43,10 @@ func setup(m,t):
 	var rock=batch.commit()
 	rock.surface_set_material(0,mat)
 	variants.append(rock)
+	for i in [8,9]:
+		var tree=preload("canopy.gd").new().build(self,i)
+		tree.surface_set_material(0,canopy_mat)
+		variants.append(tree)
 	for k in 18:
 		batch=SurfaceTool.new()
 		batch.begin(Mesh.PRIMITIVE_TRIANGLES)
@@ -125,7 +129,7 @@ func height_at(x,z):
 	return lerpf(lerpf(map.ground(u,v),map.ground(u+1,v),t),lerpf(map.ground(u,v+1),map.ground(u+1,v+1),t),z-.5-v)
 # These receive permanent collision from StreetKit. Only stream the visuals.
 var street_markers:Array[Transform3D]=[]
-func street_tree(point:Vector3,h:float,spread:float):
+func street_tree(point:Vector3,h:float,spread:float,fruit:=false):
 	# Group sparse streets from four neighbouring cells at their centre.
 	# Keep each rural cell separate where natural stands already use the batch.
 	var tile=Vector2i(floori(point.x/50.),floori(point.z/50.))*50
@@ -136,6 +140,10 @@ func street_tree(point:Vector3,h:float,spread:float):
 	var kind=[2,3,2,4,3,2,3,5,4,3,2][seed_id%11]
 	var height=h/[11.11,10.19,11.96,10.44][kind-2]
 	var reach=clampf(height*spread*.94,.48,1.05)
+	if fruit:
+		kind=8 if point.z< -34. else 9
+		reach=clampf(spread,.83,1.06)
+		height=h/5.21
 	var transform_tree=Transform3D(Basis(Vector3.UP,(seed_id/11%4)*PI*.5).scaled(Vector3(reach,height,reach)),point)
 	var group=catalog[tile]
 	if not group.has(kind):group[kind]=[]

@@ -8,7 +8,7 @@ func run():
 	root.add_child(grove)
 	grove.add_child(grove.overview)
 	var faults=0
-	for id in 7:
+	for id in range(7)+[8,9]:
 		var kit=preload("canopy.gd").new()
 		var data=kit.build(grove,id).surface_get_arrays(0)
 		var ids=data[Mesh.ARRAY_INDEX]

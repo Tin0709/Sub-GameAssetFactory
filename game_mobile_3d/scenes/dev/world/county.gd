@@ -238,13 +238,13 @@ func blocked_rail(u,z):
 	return false
 
 func orchard():
+	var old_tree=p.street_canopy
+	if old_tree.is_valid():p.street_canopy=land.flora.street_tree.bind(true)
 	for j in 3:
 		for i in 5:
-			p.tree(137+i*6,-26+j*6,5.3+.4*sin(i+j))
-	for j in 5:
-		p.box(121,.014,-17+j*1.24,8,.17,1.09,"66452f")
-		for i in 11:
-			p.box(117.5+i*.68,.234,-17+j*1.24,.53,.436,.58,"588035" if j%2==0 else "859441")
+			p.tree(123+i*6,-44+j*6,5.3+.4*sin(i+j))
+	p.street_canopy=old_tree
+	preload("truck_patch.gd").build(p)
 	var harvest=preload("../architecture/creek/farm_kit.gd").new()
 	p.add_child(harvest)
 	harvest.position=Vector3(167,0,-43)
