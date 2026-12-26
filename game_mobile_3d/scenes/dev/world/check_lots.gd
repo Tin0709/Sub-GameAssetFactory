@@ -32,7 +32,7 @@ func check():
 		await frames(2)
 		assert(route.current()==id and street.home().address==key)
 		assert(route.snapshot().destination==id)
-		if tested in [0,5,12,22]:await shot(key+"-lab")
+		if tested in [0,5,12,22,28,31,40]:await shot(key+"-lab")
 		route.orient("eyes")
 		for i in street.home().stops.size()+1:
 			street.next_stop()

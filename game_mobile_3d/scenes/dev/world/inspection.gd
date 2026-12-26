@@ -55,6 +55,14 @@ func run(w,path):
 	if "audit" in w.args:
 		await audit(w,path)
 		return
+	if "neighborhood" in w.args:
+		var data={"oak":[-43,3,-46,-20,3,-70],"sycamore":[23,5,80,-12,2,99],"county":[-47,4,-26,-63,2,-55],"lanes":[-17,115,-12,-17,0,-32],"north":[30,2,-48,53,2,-63]}
+		for spot in data:
+			pose(w,data[spot])
+			for m in [480,930,1170]:
+				w.set_hour(m)
+				await snap(w,path,spot+"-%04d"%m)
+		return
 	if "lightstudy" in w.args:
 		for key in ["shops","station","forest","farm","town","bridge","elm","church"]:
 			pose(w,SPOTS[key])

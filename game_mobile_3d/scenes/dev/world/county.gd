@@ -8,6 +8,7 @@ func build(plan):
 	p.add_child(p.outbreak)
 	p.frame=Transform3D.IDENTITY
 	for lot in land.survey.lots:lot_home(lot)
+	for parcel in preload("homestead.gd").BLOCKS:lot_home(parcel,true)
 	p.clinic=preload("../building/building_lab_clinic.gd").new()
 	p.add_child(p.clinic)
 	p.clinic.position=Vector3(-150,.015,-10)
@@ -113,7 +114,7 @@ func bridge(x,z,rot,wood):
 			p.box(end*8.,y-3.2,s*(w*.5-.6),.85,5.7,.94,"66503c" if wood else "817970")
 	p.frame=Transform3D.IDENTITY
 
-func lot_home(lot):
+func lot_home(lot,urban:=false):
 	var id=lot[0]
 	var x=lot[1]
 	var z=lot[2]
@@ -127,6 +128,11 @@ func lot_home(lot):
 	p.pool.append(source)
 	var dst=32. if yaw==90 else absf(z-(143. if id.begins_with("Elm") else 84. if id.begins_with("Laurel") else 24.))
 	var dist=dst-(3.5 if yaw==90 else 3. if id.begins_with("Elm") or id.begins_with("Laurel") else 4.)
+	if urban:
+		dist=lot[4]
+		p.reserve(0,1.,source.width*2.+1.,source.depth*2.+4.)
+		p.shade(0,0,source.width*2.,source.depth*2.,1.4,.74)
+		p.buildings+=1
 	var mid=(dist+11.)/2.
 	p.patch(source.entrance,mid,1.77,dist-11.,"c3b598",.006)
 	if source.spec[7]=="car":
@@ -143,6 +149,13 @@ func lot_home(lot):
 	p.box(-2.32,.59,dist,.174,1.24,.174,"735130")
 	p.box(-2.32,1.32,dist,.41,.323,.667,"394147")
 	p.box(-2.091,1.43,dist,.052,.21,.119,"ac4126")
+	if urban:
+		# Tight sites have garden borders instead of rural paddock rails.
+		var edge=-source.width-.99
+		for j in 5:
+			p.box(edge,.34,source.depth+1.+.79*j,.72,.58+.09*(j%3),.81,["597136","465d31","536c36"][j%3])
+		p.frame=Transform3D.IDENTITY
+		return
 	for j in 7:
 		p.box(-11,.61,j*2.3-9,.17,1.32,.17,"806345")
 		if j<6:

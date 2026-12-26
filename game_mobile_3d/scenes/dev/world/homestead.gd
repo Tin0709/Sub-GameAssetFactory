@@ -30,8 +30,32 @@ const LOTS = {
 	"Ridge-4":["Oakes","Porch ranch",7.76,4.72,"side",1.67,[7.76,7.76,2.26],"bay",-1,1,"child","bf8862","514336",-.2],
 	"Ridge-5":["Price","Farm cottage",6.15,6.21,"front",3.24,[1.49,4.62,2.78],"woodshed",1,2,"sew","bcc9b4","674339",0.],
 	"Ridge-6":["Trent","Hunting lodge",6.7,5.5,"cross",3.01,[1.63,6.7,2.66],"bay",-1,0,"den","936247","3d4d47",.24],
-	"Ridge-7":["Bishop","Timber house",6.6,6.54,"side",3.45,[5.73,1.55,2.32],"car",-1,1,"child","ad825a","603932",-.25]
+	"Ridge-7":["Bishop","Timber house",6.6,6.54,"side",3.45,[5.73,1.55,2.32],"car",-1,1,"child","ad825a","603932",-.25],
+	"Oak-1":["Bowen","Millworker cottage",5.86,5.62,"salt",2.84,[1.67,4.44,2.16],"woodshed",-1,1,"study","c6c791","57493c",.22],
+	"Oak-2":["Hale","Hipped ranch",7.12,4.79,"hip",1.63,[4.92,1.7,1.78],"car",0,0,"child","ab6454","494953",-.23],
+	"Oak-3":["Parrish","Gable bungalow",6.08,5.35,"front",3.68,[6.08,6.08,2.81],"none",1,2,"sew","baad88","37554b",-.26],
+	"Oak-4":["Tyler","Dutch cottage",5.79,5.63,"barn",3.31,[1.68,1.68,1.73],"none",-1,0,"den","ede1ca","6a4039",.12],
+	"Oak-5":["Avery","Porch cottage",6.43,5.05,"side",2.13,[6.43,4.84,2.38],"bay",0,1,"study","7d9b8f","424347",-.31],
+	"Oak-6":["Monroe","Cross gable",6.56,5.88,"cross",3.48,[1.55,5.27,2.62],"car",-1,2,"child","c58058","474141",.24],
+	"Park-1":["Vaughn","Colonial revival",6.45,4.96,"barn",3.27,[5.12,1.61,1.53],"none",1,1,"child","aec5c7","4e4642",-.14],
+	"Park-2":["Mays","Setback bungalow",5.97,5.24,"front",2.91,[1.61,1.61,2.09],"woodshed",0,2,"study","b96850","574139",.1],
+	"Park-3":["Ellison","Hipped cottage",6.13,5.02,"hip",2.85,[6.13,6.13,2.23],"bay",-1,0,"sew","e1cd94","415861",.04],
+	"Park-4":["Foster","L ranch",7.45,4.59,"cross",2.04,[1.68,4.74,1.66],"none",1,1,"den","a4513e","4e4843",-.14],
+	"Six-1":["Cobb","Railyard cabin",5.93,5.96,"front",2.57,[4.65,1.73,2.54],"none",-1,0,"study","976446","5c3932",.12],
+	"Six-2":["Dunbar","Saltbox",6.83,4.99,"salt",3.65,[1.64,1.64,1.81],"none",1,2,"child","e2d1b6","455964",0.],
+	"Six-3":["Barton","Ranch",6.44,4.63,"side",1.59,[1.68,4.66,1.73],"bay",-1,1,"sew","a8503b","5b5044",.11],
+	"Six-4":["Rowe","Gambrel bungalow",6.06,5.74,"barn",3.64,[6.06,6.06,2.35],"woodshed",0,2,"study","82969e","454647",-.16]
 }
+# Main blocks replace the 14 non-enterable draft shapes in World only.
+# [stable ID, centre X/Z, front yaw, centre-to-curb distance].
+const BLOCKS=[
+	["Oak-1",-31,-66,0,13.8],["Oak-2",-12,-70,0,17.8],["Oak-3",7,-66,0,13.8],
+	["Oak-4",26,-70,0,17.8],["Oak-5",47,-67,0,14.8],["Oak-6",67,-64,0,11.8],
+	["Park-1",-60,99,180,12.],["Park-2",-38,100,180,13.],
+	["Park-3",-16,99,180,12.],["Park-4",6,100,180,13.],
+	["Six-1",-63,-28,90,13.5],["Six-2",-67,-45,90,17.5],
+	["Six-3",-63,-62,90,13.5],["Six-4",-67,-79,90,17.5]
+]
 var yaw_stops=[0.,-55.,72.,-60.,180.]
 var address:String
 var spec:Array
@@ -107,7 +131,13 @@ func build_plan():
 	var back=[[1.65-width,.88,1.38],[.88,.74,1.71],[width*.68,1.6,1.]]
 	envelope([[guest,fl,1.],[entrance,1.56],[lounge,fr,.926]],back,
 		[[center,1.45,1.],[depth*.56,1.37,1.04]],[[center,1.79,1.12],[depth*.55,1.35,1.71]])
-	wall_run(-1.96,0,90,2.*(depth-.1655),[-depth*.45,depth*.45])
+	if spec[10]=="study":
+		# Front reading room opens to the entrance hall, bedroom stays private.
+		var length=depth+.19
+		wall_run(-1.96,-depth+.1655+length*.5,90,length,[depth*.45-length*.5+.1655])
+		partition(-1.96,depth-.62,90,.909)
+	else:
+		wall_run(-1.96,0,90,2.*(depth-.1655),[-depth*.45,depth*.45])
 	partition((-width+.1655-2.041)*.5,0,0,width-.1655-2.041)
 	wet_corner(-1.879,1.26,-depth+3.11)
 	if spec[10]=="den":partition(width-1.4,.06,0,2.469)
@@ -126,23 +156,29 @@ func build_roofs():
 	var rise:float=spec[5]
 	var hip=spec[4]=="hip"
 	var tiles=ceili((span+.49)/.47)
-	var dy=rise/tiles
 	var stride=(span+.49)/tiles
 	at(0,0,0,90. if front else 0.)
 	layer="roof"
 	for i in tiles:
 		var end=ridge+.49-(span*.68*i/tiles if hip else 0.)
 		var shoulder=(tiles-i)*stride
-		var base_y=3.063+dy*i
-		box(0,base_y+dy*.5,0,end*2,dy,shoulder*2,spec[12],TAR,.009)
+		var progress=float(i)/tiles
+		var next=float(i+1)/tiles
+		if spec[4]=="barn":
+			progress=minf(progress*1.57,.27+progress*.73)
+			next=minf(next*1.57,.27+next*.73)
+		var base_y=3.063+rise*progress
+		var dy=rise*(next-progress)
+		var shift=i*stride*.32 if spec[4]=="salt" else 0.
+		box(0,base_y+dy*.5,shift,end*2,dy,shoulder*2,spec[12],TAR,.009)
 		for side in [-1,1]:
-			box(0,base_y+.046,side*(shoulder+.026),end*2+.014,.092,.056,Color(spec[12]).lightened(.074),TAR,.007)
+			box(0,base_y+.046,shift+side*(shoulder+.026),end*2+.014,.092,.056,Color(spec[12]).lightened(.074),TAR,.007)
 			if not hip and i>0:
-				box(side*(ridge+.498),base_y+dy*.5,0,.044,dy,shoulder*2-.22,paint,WOOD)
+				box(side*(ridge+.498),base_y+dy*.5,shift,.044,dy,shoulder*2-.22,paint,WOOD)
 		if i==0:
 			for side in [-1,1]:
 				box(0,3.015,side*(shoulder-.08),2.*end,.167,.167,trim,WOOD,.015)
-	box(0,3.11+rise,0,2.*(ridge+.51-(span*.68 if hip else 0.)),.17,.29,Color(spec[12]).darkened(.18),TAR,.016)
+	box(0,3.11+rise,(span+.49)*.32 if spec[4]=="salt" else 0.,2.*(ridge+.51-(span*.68 if hip else 0.)),.17,.29,Color(spec[12]).darkened(.18),TAR,.016)
 	if spec[4]=="cross":
 		gable(-width*.61,depth-.73,1.86,2.32,3.25,rise*.54,spec[12],8,0.,90.)
 		at(-width*.61,0,depth+1.046)
@@ -263,14 +299,19 @@ func fit():
 		chest(1.052)
 		books(-.36,.934,0,5)
 	else:
+		if spec[10]=="study":
+			at(-3.,0,depth-1.85,180.)
+			quilt(0,0,2.6,2.21,WINE,LINEN)
+			at(-2.46,0,depth-.69,180.)
+			sofa(DENIM,2)
 		at(-width+.609,0,2.,90.)
 		table(1.82,.796,.79)
 		if spec[10]=="den":computer(0,.79,0,true)
 		else:books(-.72,.792,0,5)
 		at(-width+1.48,0,2.,90.)
 		chair(0,0)
-		at(-width+2.256,0,depth-.67,180)
-		chest(1.571)
+		at(-width+.85 if spec[10]=="study" else -width+2.256,0,depth-.67,180)
+		chest(1.23 if spec[10]=="study" else 1.571)
 		lamp(.933)
 	at(.022,0,-depth+1.329)
 	washroom(true)

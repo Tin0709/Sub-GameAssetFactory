@@ -59,6 +59,10 @@ func market_delivery()->void:
 	for x in [-38,4]:tree(x,-39,8.)
 	frame=Transform3D.IDENTITY
 
+func house(x,z,angle,k:int)->void:
+	if trial:super.house(x,z,angle,k)
+	# On the full map County builds and reserves these lots via BLOCKS.
+
 func ridge_house(i:int)->void:
 	house(27+20*i,-67 if i==1 else -64,0,i+2)
 
