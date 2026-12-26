@@ -6,7 +6,7 @@ func run():
 	change_scene_to_file("res://scenes/dev/world/World.tscn")
 	await scene_changed
 	var w=current_scene
-	for key in ["Oak-PO","Mill-D","Mill-G"]:
+	for key in ["Main-W","Oak-PO","Mill-D","Mill-G"]:
 		await tour(w,key)
 		if failed:
 			quit(1)
@@ -20,6 +20,8 @@ func tour(w,key):
 	var player=w.street.player
 	w.set_hour(1260)
 	var route=[Vector2(0,10.5),Vector2(0,3.25),Vector2(2.5,2.88),Vector2(-3.8,2.91),Vector2(-.32,2.86),Vector2(-.32,-1.58),Vector2(-3.45,-1.58),Vector2(-3.45,-7.82)]
+	if key=="Main-W":
+		route=[Vector2(0,10.6),Vector2(0,4.1),Vector2(-4.52,4.1),Vector2(-4.52,-1.88),Vector2(.0,-1.88),Vector2(4.39,-1.88),Vector2(4.39,4.1),Vector2(0,4.1),Vector2(0,-4.71),Vector2(0,-8.61)]
 	if key=="Mill-D":
 		route=[Vector2(0,12.2),Vector2(0,2.),Vector2(-4.64,2.),Vector2(-6.16,2.),Vector2(-6.16,-2.21),Vector2(-6.16,2.),Vector2(-4.63,2.),Vector2(1.12,2.),Vector2(1.12,-2.21),Vector2(4.72,-2.21),Vector2(1.41,-2.21),Vector2(1.41,-7.82)]
 	if key=="Mill-G":

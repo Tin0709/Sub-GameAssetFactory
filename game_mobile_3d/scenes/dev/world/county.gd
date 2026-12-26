@@ -141,6 +141,11 @@ func lot_home(lot,urban:=false):
 		p.reserve(0,1.,source.width*2.+1.,source.depth*2.+4.)
 		p.shade(0,0,source.width*2.,source.depth*2.,1.4,.74)
 		p.buildings+=1
+	if id=="Main-W":
+		p.patch(0.,9.61,13.58,2.87,"c8bba2",.009)
+		for j in 7:p.box(-5.89+j*1.973,.018,9.66,.021,.009,2.71,"7b766e")
+		p.frame=Transform3D.IDENTITY
+		return
 	if id=="Mill-G":
 		p.patch(-7.,14.64,1.848,11.62,"bfb69f",.003)
 		for stripe in [-13.65,-10.91,-8.17,-5.91,-3.17]:
