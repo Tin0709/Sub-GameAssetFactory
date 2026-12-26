@@ -5,7 +5,7 @@ func run():
 	base_dir=args[0]
 	out=base_dir+"/"+mode
 	DirAccess.make_dir_recursive_absolute(out)
-	if mode.begins_with("base") and not ProjectSettings.load_resource_pack(base_dir+"/CP048A.zip"):
+	if (mode.begins_with("base") or mode=="galleryBase") and not ProjectSettings.load_resource_pack(base_dir+"/CP048A.zip"):
 		quit(1)
 		return
 	lab=load("res://scenes/dev/architecture/ArchitectureLab.tscn").instantiate()
@@ -80,6 +80,7 @@ func streets():
 func catalog_images():
 	var book=[]
 	var variants={}
+	var last_site=""
 	var v=panel.view
 	var cat=panel.catalog
 	for solo in [true,false]:
@@ -92,14 +93,19 @@ func catalog_images():
 			if solo:variants[key]=stem
 			else:book.append([uid,variants[key],stem,r.title,r.category,r.building,r.room,r.variant])
 			if mode=="quick" and not solo:continue
+			if mode=="galleryBase" and solo:continue
 			v.select(r)
 			if solo:
 				v.factor=.82
 				v.orbit()
 				v.cam.h_offset=0.
 			else:
+				s.view.h_offset=0.
 				v.overlay.hide()
 				s.lighting()
+				var site=str(r.place,r.floor)
+				if site!=last_site:await wait_frames(40)
+				last_site=site
 			await wait_frames(2)
 			await RenderingServer.frame_post_draw
 			var im=root.get_texture().get_image()
