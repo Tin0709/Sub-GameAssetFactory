@@ -126,7 +126,7 @@ void fragment(){
 			vec3 pigment=mix(textureLod(stitch,loc,floor(level)).rgb,textureLod(stitch,loc,ceil(level)).rgb,fract(level));
 			if(tile<2)col= pigment.r>pigment.b+.09?pigment:COLOR.rgb*(pigment*1.51);
 			else col=pigment;
-			if(tile==10)col=mix(col,vec3(.79,.69,.54),.12);
+			if(tile==10)col=mix(col,vec3(.79,.69,.54),.06);
 		}
 	}else if(print_id>0. && print_id<=4. && unit_pos.z>=-.001){
 		float idx=print_id-1.;

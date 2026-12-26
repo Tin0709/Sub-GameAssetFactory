@@ -96,7 +96,7 @@ func art(i):
 			bar(0,12,14,1,"afa389")
 			bar(12,0,1,15,"b2a58f")
 		10:
-			page.fill(Color("897f70"))
+			page.fill(Color("80796b"))
 			for y in range(0,8,2):
 				for x in range(0,21,2):
 					bar(x,y,1,1,"91b4ba" if x>=16 else "fff1d5")

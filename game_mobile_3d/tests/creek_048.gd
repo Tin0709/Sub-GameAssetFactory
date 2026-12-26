@@ -190,20 +190,22 @@ func pictures():
 				panel.part("")
 		if j==4:break
 		panel.switch_mode(false)
+		v.cut_front=false
 		v.reset()
 		await wait_frames(42)
 		for pose48 in (["day","night","top","eye"] if mode=="gallery" else ["day","eye","night"]):
 			lab.lighting.set_minutes(1290 if pose48=="night" else 720)
 			v.extent=[4.45,2.25,2.12,2.52][j]
-			v.azimuth=(r.b.global_basis*r.frame.basis).get_euler().y+[.28,.32,-.35,.22][j]
-			v.elevation=1.559 if pose48=="top" else .86
+			v.azimuth=(r.b.global_basis*r.frame.basis).get_euler().y+[.19,-.18,-.35,.08][j]
+			v.elevation=1.559 if pose48=="top" else [.92,.94,.86,1.13][j]
+			v.cut_front=j in [1,3] and pose48!="top"
 			v.point=r.b.to_global(r.center)
 			var cam48
 			for version in [0,1]:
 				panel.compare_to(version)
 				v.overlay.hide()
 				if pose48=="eye":
-					var pos=r.b.to_global(r.frame*Vector3([.28,.11,-.22,.07][j],1.58-r.frame.origin.y+3.2*(r.floor-1),[2.4,1.05,1.04,1.14][j]))
+					var pos=r.b.to_global(r.frame*Vector3([.28,.11,-.22,.07][j],1.58-r.frame.origin.y+3.2*(r.floor-1),[2.63,1.05,1.14,1.23][j]))
 					var aim=Transform3D(Basis.IDENTITY,pos).looking_at(v.point,Vector3.UP)
 					s.lens=2
 					s.target=pos

@@ -518,7 +518,7 @@ func furnish()->void:
 	books(-.451,.941,0,5)
 	at(-4.813,0,.724)
 	table(1.15,.661,.791)
-	computer(0,.796,0)
+	computer(0,.791,0,true)
 	at(-4.7,0,1.48)
 	chair(0,0)
 	at(.022,0,-3.571)
@@ -832,7 +832,7 @@ func stargazing()->void:
 	furnishing_slot="study"
 	at(3.929,H,-.641,180)
 	table(2.648,.811,.79)
-	computer(.538,.792,0)
+	computer(.538,.79,0)
 	books(-.991,.795,0,6)
 	chair(.391,.869)
 	at(4.669,H,-3.599,-90)

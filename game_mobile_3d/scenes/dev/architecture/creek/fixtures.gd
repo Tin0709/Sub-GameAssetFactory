@@ -41,29 +41,34 @@ func chair(x,z)->void:
 	box(x,1.024,z+.267,.65,.151,.133,OAK,WOOD,.019)
 	end_item()
 
-func computer(x,y,z)->void:
+func computer(x,y,z,compact:=false)->void:
 	var start:=frame
 	frame=frame.translated_local(Vector3(x,y,z))
 	tag_item("computer","Máy tính","office",furnishing_slot,"base","fixtures.gd::computer")
-	tagged.recipe=["computer_parts"]
-	computer_parts(1)
+	tagged.recipe=["computer_parts",compact]
+	computer_parts(1,compact)
 	end_item()
 	frame=start
 
-func computer_parts(version):
+func computer_parts(version,compact):
 	if version==0:
 		computer_047()
 		return
 	part_name="Màn hình"
-	box(0,.041,-.036,.467,.082,.397,"ac9f85",PLASTIC)
+	var home=frame
+	# Small writing desk has a shallower stand and a keyboard under the lip of the screen.
+	if compact:frame=home.translated_local(Vector3(-.145,0,0))
+	box(0,.041,-.067,.467,.082,.325 if compact else .381,"ac9f85",PLASTIC)
 	box(0,.307,-.147,.522,.45,.302,"d6caad",19*32+PLASTIC)
 	box(0,.34,.092,.665,.516,.176,PAPERWHITE,18*32+PLASTIC,.023)
 	box(0,.363,.182,.54,.357,.002,"ffffff",FACEPLATE,0.,.47)
 	part_name="Bàn phím"
-	box(0,.026,.43,.662,.052,.235,"cebf9f",20*32+PLASTIC)
+	box(0,.026,.21 if compact else .267,.662,.052,.198 if compact else .229,"cebf9f",20*32+PLASTIC)
 	part_name="Chuột"
-	box(.538,.008,.383,.272,.016,.302,"355859",22*32+CLOTH)
-	box(.533,.054,.381,.125,.076,.182,PAPERWHITE,21*32+PLASTIC,.018)
+	var pad_z=.155 if compact else .229
+	box(.538,.008,pad_z,.272,.016,.302,"355859",22*32+CLOTH)
+	box(.533,.054,pad_z,.125,.076,.182,PAPERWHITE,21*32+PLASTIC,.018)
+	frame=home
 
 func computer_047():
 	part_name="Màn hình"
