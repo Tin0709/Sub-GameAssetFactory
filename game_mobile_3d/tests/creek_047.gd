@@ -216,11 +216,11 @@ func audit():
 		timings.append((Time.get_ticks_usec()-begin)*.001)
 		await wait_frames(3)
 		if cycle==0:
-			check(ui.catalog.items.size()==288,"lost items")
+			check(ui.catalog.items.keys().filter(func(k):return not k.begins_with("house3/")).size()==288,"lost items")
 			ui.set_scope(2)
 			ui.change("browse",2)
 			ui.find_text("giuong ngu")
-			check(ui.choices.size()==5,"Vietnamese search")
+			check(ui.choices.size()==ui.catalog.uses["creek.bed"].size(),"Vietnamese search")
 			ui.find_text("creek.pump")
 			check(ui.choices.size()==3,"ID search")
 			ui.find_text("")

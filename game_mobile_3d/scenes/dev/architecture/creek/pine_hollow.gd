@@ -40,7 +40,7 @@ func build(index:int)->void:
 	cover.setup(mat,[layers.roof])
 	condition(false)
 	stops=[["Nhận phòng",11.05,7.5],["Sổ khách",10.9,3.03],["Phòng 101",4.18,2.24],["Phòng 103",-5.1,1.59],["Phòng tắm",-5.13,-2.05],["Giặt ủi",13.8,-1.25],["Biển đường",8.,11.],["Hiên",-11.,5.22]]
-	shots=[["Sân xe",18,2.5,19,2,1.82,4],["Lễ tân",11.6,1.59,3.84,9.3,1.21,1.15],["Phòng 101",3.26,1.61,3.44,6.2,.91,.51],["Bàn viết",-4.5,1.57,.05,-3.1,1.05,3.59],["Phòng tắm",-5.2,1.59,-1.13,-3.8,1.02,-3.72],["Giặt ủi",15.,1.62,-.1,13.5,1.03,-3.26],["Biển hiệu",16.,2.08,20.,5.,4.,15.],["Dãy hiên",-13.,1.57,5.64,1.,1.47,5.26]]
+	shots=[["Sân xe",18.5,2.24,20.5,2,2.64,4],["Lễ tân",11.83,1.576,2.594,9.02,1.275,1.23],["Phòng 101",4.028,1.561,2.92,6.11,1.072,.52],["Bàn viết",-4.5,1.57,.05,-3.1,1.05,3.59],["Phòng tắm",-5.2,1.59,-1.13,-3.8,1.02,-3.72],["Giặt ủi",15.04,1.59,-1.125,13.33,1.035,-3.46],["Biển hiệu",11.24,1.52,22.61,5.5,4.42,15.44],["Dãy hiên",-13.,1.57,5.64,1.,1.47,5.26]]
 
 func illumination(x:float,z:float,_level:int)->Color:
 	var edge:=minf(width-absf(x),depth-absf(z))
@@ -157,8 +157,9 @@ func exterior():
 	at(0,0,0)
 	box(11.456,-.002,0.,7.774,.016,8.086,"d7b880",TILE)
 	# Continuous porch and rhythm of brick pier bases.
-	layer="yard"
+	layer="court"
 	box(0,-.051,5.634,31.8,.116,2.555,"c6ae8b",STONE)
+	layer="yard"
 	for j in 6:
 		var x:float=LEFT+j*BAY
 		base(x,.396,6.48,.578,.778,.558,"a95c42",BRICK)
@@ -197,11 +198,12 @@ func exterior():
 func guest(i:int,x:float):
 	var code:String=ROOMS[i]
 	var title:="Phòng "+code
-	layer="decor"
+	layer="floor"
 	furnishing_slot=code
 	at(x,0,0)
 	box(0,0,1.356,4.42,.012,5.373,["947353","957259","826044","926549","ac7450"][i],CLOTH)
 	box(0,0,-2.776,4.419,.012,2.532,"e3cfaa",TILE)
+	layer="decor"
 	zone(x,1.31,4.6,5.46,title)
 	zone(x,-2.8,4.6,2.76,"Tắm "+code)
 	at(x+1.05,.006,.98,-90.)
@@ -346,7 +348,7 @@ func court():
 			box(x+1.53,.073,7.429,1.981,.166,.208,"d5c6a5",STONE,.025)
 	for x in [-15.8,15.84]:box(x,.07,9.04,.176,.16,4.42,CREAM,STONE)
 	for j in 6:box(-13.46+j*5.02,.013,5.6,.033,.014,2.47,"7e6853",STONE)
-	at(5.5,0,15.68,32.)
+	at(5.5,0,15.29,32.)
 	tag_item("pine_sign","Biển Pine Hollow","shop","approach","sunset",LOT_SRC,"Lối xe vào")
 	base(0,.179,0,2.05,.411,.73,"974433",BRICK)
 	box(0,.419,0,2.266,.069,.805,CHALK,STONE)

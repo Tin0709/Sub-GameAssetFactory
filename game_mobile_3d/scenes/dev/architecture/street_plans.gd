@@ -46,6 +46,15 @@ func build(index:int)->void:
 	rng.state=forest_state
 	woodland()
 
+# Keep woodland RNG stable outside the motel plot and sight triangle.
+func tree(x:float,z:float,h:float,y:=0.,street:=true)->void:
+	if homes.size()>3 and street and Rect2(52.,-61.,47.,44.).has_point(Vector2(x,z)):
+		rng.randf_range(.85,1.15)
+		rng.randi()
+		for j in 11:rng.randf_range(.48,.81)
+		return
+	super.tree(x,z,h,y,street)
+
 func house(x,z,angle,k:int)->void:
 	place(x,z,angle)
 	driveway(3.,4.5,3.5)
@@ -284,7 +293,7 @@ func fork(upgrade:=false)->void:
 		if i>0 or not upgrade:house([13,27,53][i],[-29,-38,-53][i],31,i+2)
 	if upgrade and homes.size()==3 and not "--cp048b" in OS.get_cmdline_user_args():
 		place(81.,-23.4,180.)
-		reserve(1.,6.,37.,23.,1.1)
+		var prior_state:=rng.state
 		var lodge:=Motel.new()
 		add_child(lodge)
 		lodge.transform=frame
@@ -293,9 +302,12 @@ func fork(upgrade:=false)->void:
 		buildings+=1
 		frame=Transform3D.IDENTITY
 		# Approach off the old highway. Leave the main road markings exposed.
+		var old_bounds:=exclusions.size()
 		road(60.,-34.,64.,-34.,5.1,"lane")
-		for t in [Vector3(64,7,-20),Vector3(97,10,-27),Vector3(95,8,-42),Vector3(89,7,-44),Vector3(79,9,-43)]:
-			tree(t.x,t.z,t.y)
+		exclusions.resize(old_bounds)
+		for t in [Vector3(64,5,-19),Vector3(98,7,-24),Vector3(98,8,-36),Vector3(96,6,-39),Vector3(89,6,-43)]:
+			super.tree(t.x,t.z,t.y)
+		rng.state=prior_state
 	for p in [Vector2(-61,53),Vector2(-44,54),Vector2(-12,53),Vector2(-3,49),Vector2(21,52),Vector2(26,53),Vector2(-53,71),Vector2(-21,70),Vector2(16,74),Vector2(60,69),Vector2(64,70)]:
 		tree(p.x,p.y,rng.randf_range(5,10))
 	if upgrade:
