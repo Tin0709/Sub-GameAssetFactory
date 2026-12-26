@@ -30,9 +30,9 @@ func build(plan):
 		p.place(a[0],a[1],a[2])
 		p.box(5.7,1.26,6,.106,2.61,.112,"827e71")
 		p.box(5.7,2.29,6,.729,.732,.108,"bb4732")
-		sign("STOP",Vector3(5.7,2.3,6.066),.0052)
+		road_label("STOP",Vector3(5.7,2.3,6.066),.0052)
 		p.box(5.7,2.89,6,1.77,.33,.108,"23524a")
-		sign("MILL RD" if a[1]==24 else "ELM ST" if a[1]==143 else "COUNTY 6",Vector3(5.7,2.89,6.06),.0049)
+		road_label("MILL RD" if a[1]==24 else "ELM ST" if a[1]==143 else "COUNTY 6",Vector3(5.7,2.89,6.06),.0049)
 	p.frame=Transform3D.IDENTITY
 	for pair in [[-890,-115],[242,623],[678,1095]]:
 		var line=[]
@@ -77,11 +77,11 @@ func build(plan):
 			b.material_override=StandardMaterial3D.new()
 			b.material_override.albedo_color=Color("cd793d" if j==0 else "674636")
 			n.add_child(b)
-		sign("ROAD CLOSED",Vector3(0,.76,.072),.005,n)
+		road_label("ROAD CLOSED",Vector3(0,.76,.072),.005,n)
 	p.frame=Transform3D.IDENTITY
 	p.outbreak.hide()
 
-func sign(words,xyz,sz,parent=null):
+func road_label(words,xyz,sz,parent=null):
 	var l=Label3D.new()
 	var node=parent if parent else p
 	node.add_child(l)
