@@ -204,3 +204,181 @@ func steps(w,n,h):
 	frame=old.translated_local(Vector3(0,-h*.5,stair*.5)).rotated_local(Vector3.RIGHT,atan2(h,stair))
 	hit(0,-.046,0,w,.092,Vector2(h,stair).length())
 	frame=old
+
+func crown():
+	layer="roof"
+	at(0,0,0)
+	# Stepped roofs with solid returns and timber ties. Keep the tower recess open.
+	for s in [-1,1]:
+		for j in 12:
+			var x=s*(5.75-.5*j)
+			var y=5.32+.319*j
+			var end=6.618 if j<7 else 5.82
+			box(x,y+.185,(end-8.968)*.5,.5,.37,end+8.968,SLATE,METAL)
+			box(x+s*.225,y+.37,(end-8.968)*.5,.052,.05,end+8.968,SEAM,METAL)
+			if j>0:
+				box(x,y-.163,-1.199,.5,.327,14.4,FRAME,WOOD)
+				for z in [-8.4,6.]:
+					if z>0 and j>=8:continue
+					box(x,5.32+.1595*j,z,.5,.319*j,.332,BOARD,WOOD)
+			for z in [-8.94,end-.028]:
+				if z>0 and j>=8:continue
+				box(x,y+.035,z,.507,.242,.128,WHITE,WOOD)
+		box(s*5.91,5.206,-1.166,.182,.202,15.622,SEAM,METAL)
+		for z in [-8.17,5.73]:
+			box(s*5.749,2.382,z,.162,5.622,.154,SEAM,METAL)
+			box(s*5.84,5.073,z,.341,.136,.157,SEAM,METAL)
+			box(s*5.846,-.353,z,.367,.212,.174,SEAM,METAL)
+	box(0,9.268,-1.557,.366,.269,14.831,SEAM,METAL)
+	for z in [-7.45,-4.95,-2.45,.05,2.55,5.05]:
+		box(0,5.135,z,10.55,.287,.288,FRAME,WOOD)
+		box(0,6.735,z,.224,2.918,.21,MAPLE,WOOD)
+		for s in [-1,1]:
+			frame=Transform3D(Basis(Vector3.BACK,-s*.573),Vector3(s*2.426,6.762,z))
+			box(0,0,0,5.835,.252,.275,MAPLE,WOOD)
+			at(0,0,0)
+	box(0,8.028,-1.18,.303,.338,14.41,FRAME,WOOD)
+	# Lower transverse gable across fellowship room.
+	at(-9.829,0,-2.625)
+	for s in [-1,1]:
+		for j in 11:
+			var z=s*(5.985-j*.57)
+			var y=3.34+j*.166
+			box(-.23,y+.182,z,8.947,.364,.57,SLATE,METAL)
+			if j:
+				box(-4.167,3.34+.083*j,z,.272,.166*j,.57,BOARD,WOOD)
+				box(-4.68,y+.073,z,.126,.201,.571,WHITE,WOOD)
+		box(-.196,3.29,s*6.16,9.,.156,.187,SEAM,METAL)
+	box(0,3.405,0,8.456,.13,11.56,BOARD,WOOD)
+	box(-.23,5.39,0,8.98,.134,.295,SEAM,METAL)
+
+func porch():
+	at(0,0,0)
+	layer="walls"
+	for s in [-1,1]:
+		base(s*2.032,1.88,7.68,.31,3.76,3.02,BOARD,WOOD,0.)
+		box(s*1.964,1.886,9.277,.315,3.772,.236,WHITE,WOOD,.024)
+		at(s*1.309,0,9.167,s*83.)
+		base(0,1.335,.639,.132,2.67,1.278,FRAME,WOOD)
+		for k in [-1,1]:
+			for y in [.721,1.903]:
+				box(k*.081,y,.649,.048,.991,.987,MAPLE,WOOD)
+				box(k*.116,y,.649,.052,.769,.795,FRAME,WOOD)
+			box(.114*k,1.24,1.136,.096,.196,.102,BRASS,METAL,.022)
+		at(0,0,0)
+		box(1.407*s,1.379,9.136,.257,2.758,.377,WHITE,WOOD,.016)
+	at(0,0,9.012)
+	opening(3.754,3.76,2.573,2.726,BOARD,.336)
+	word("WELCOME",0,3.261,.201,.048,FRAME)
+	at(0,0,9.18)
+	steps(3.79,5,.5)
+	for s in [-1,1]:
+		for j in [0,2,4]:
+			box(s*1.773,.51-.1*j,.181+.362*j,.124,1.002,.131,FRAME,WOOD)
+		frame=Transform3D(Basis(Vector3.RIGHT,.27),Vector3(s*1.773,.813,10.093))
+		box(0,0,0,.174,.137,1.914,MAPLE,WOOD,.018)
+		at(0,0,9.18)
+	at(0,0,7.568)
+	layer="roof"
+	box(0,3.854,0,4.387,.19,3.287,MAPLE,WOOD)
+	box(0,3.706,0,.609,.117,.603,BULB,CHINA,.017,1.84)
+	emitter(0,2.937,1.481,5.864,2.84,3)
+	box(0,6.62,0,4.352,5.44,3.565,BOARD,WOOD)
+	for y in [3.963,8.922,9.368,11.89]:
+		box(0,y,0,4.684,.222,3.93,WHITE,WOOD,.02)
+		box(0,y+.156,0,4.753,.091,4.,SLATE,METAL)
+	for s in [-1,1]:
+		for k in [-1,1]:
+			box(s*2.084,7.962,k*1.697,.32,7.812,.328,WHITE,WOOD,.022)
+			box(s*2.084,9.69,k*1.697,.464,.424,.464,WHITE,WOOD)
+			box(s*2.084,11.561,k*1.697,.449,.443,.449,WHITE,WOOD)
+	for side in 4:
+		at(0,0,7.568,side*90.)
+		var z=1.784 if side%2==0 else 2.18
+		if side!=2:
+			box(0,7.161,z,1.664,1.987,.144,WHITE,WOOD)
+			box(0,7.161,z+.092,1.313,1.656,.122,FRAME,WOOD)
+			for j in 7:box(0,6.469+j*.217,z+.17,1.21,.122,.127,SEAM,METAL)
+		if side==0:
+			box(0,5.082,z+.074,3.717,1.491,.138,"29484b",WOOD,.025)
+			for j in 2:word(["SYCAMORE","FORK"][j],0,5.391-.598*j,z+.151,.067,WHITE,.19)
+		for k in [-1,1]:box(k*.997,11.37,z-.149,.47,.722,.232,WHITE,WOOD)
+		box(0,11.676,z-.149,2.482,.327,.232,WHITE,WOOD)
+	at(0,0,7.568)
+	box(0,11.473,0,.132,.824,.127,IRON,METAL)
+	for j in 5:box(0,11.056-j*.2,0,.755+j*.195,.201,.727+j*.193,"c78c46",METAL,.028)
+	box(0,9.965,0,.216,.299,.212,FRAME,METAL)
+	for j in 14:
+		var w=4.913-j*.336
+		box(0,12.257+j*.308,0,w,.313,w*.85,SLATE,METAL)
+	box(0,16.587,0,.635,.301,.606,SEAM,METAL)
+	box(0,17.554,0,.183,1.662,.179,WHITE,WOOD,.016,.165)
+	box(0,17.829,0,1.145,.174,.184,WHITE,WOOD,.015,.165)
+
+func grounds():
+	layer="yard"
+	at(0,0,0)
+	box(0,-.497,11.507,3.83,.047,1.045,"b1a292",STONE)
+	box(-11.883,-.494,7.625,12.576,.043,8.533,"807d72",TAR)
+	for j in 5:box(-16.999+j*2.672,-.464,6.377,.096,.019,5.47,"e5d4a6",ROAD)
+	box(-15.77,-.493,-2.3,3.19,.038,11.289,"af9880",STONE)
+	box(-8.425,-.49,-9.953,16.687,.018,2.673,"a6967c",STONE)
+	box(6.42,-.488,9.536,8.893,.022,1.573,"b9a684",STONE)
+	box(10.21,-.481,4.831,1.365,.028,8.107,"b9a684",STONE)
+	box(12.383,-.489,.123,9.136,.031,1.353,"b9a684",STONE)
+	at(-4.52,-.5,9.816,-9)
+	tag_item("parish_sign","Bảng lễ Chủ nhật","decor","road","teal",FILE+"grounds")
+	for s in [-1,1]:base(s*1.594,1.,0,.199,2.,.227,WHITE,WOOD)
+	box(0,1.282,0,3.047,1.395,.23,"244548",WOOD)
+	box(0,2.011,0,3.718,.172,.479,SLATE,METAL)
+	for j in 3:word(["COMMUNITY","CHURCH","10 AM"][j],0,1.742-.45*j,.124,.048,WHITE)
+	end_item()
+	for j in 2:
+		at(6.9,-.5,2.916-j*6.,90)
+		tag_item("oak_bench","Ghế vườn","decor",j,"oak",FILE+"grounds")
+		hit(0,.456,0,1.96,.912,.628)
+		for s in [-1,1]:
+			box(s*.737,.201,0,.163,.402,.511,IRON,METAL)
+			box(s*.737,.642,-.234,.121,.583,.137,IRON,METAL)
+			box(0,.454,s*.134,1.965,.104,.249,MAPLE,WOOD,.011)
+			box(0,.731+.11*s,-.237,1.965,.171,.104,HONEY,WOOD)
+		end_item()
+	for j in 4:
+		for k in 4:
+			var x=[8.677,11.69,13.918,16.238][k]
+			var z=[-5.874,-2.879,2.441,5.391][j]+.193*cos(k*7+j)
+			at(x,-.5,z,-6.+(j*7+k*13)%12)
+			stone(j,k)
+	for j in 6:
+		at(7.863+1.788*j,-.5,-7.661)
+		box(0,.257,0,1.786,.514,.453,"897f70",STONE)
+		box(0,.548,0,1.783,.102,.541,"bab4a4",STONE)
+	hit(-4.47,.292,0,10.71,.584,.481)
+
+func stone(j,k):
+	var type=(j+2*k)%4
+	var c=["afa996","b7b7a8","828889","bda885"][type]
+	var h=[.78,.68,.897,.639][type]
+	tag_item("headstone","Bia tưởng niệm","decor",str(j,"-",k),str(type,"-",j),FILE+"stone")
+	base(0,.086,0,1.066,.172,.558,"847f72",STONE,.039)
+	box(0,.217,0,.951,.091,.389,c,STONE)
+	frame=frame.rotated_local(Vector3.BACK,.059 if k+j==2 else -.047 if k==j else .0)
+	hit(0,.247+h*.5,0,.846,h,.286)
+	box(0,.247+h*.5,0,.846,h,.286,c,STONE,.034)
+	box(0,.245+h*.5,.147,.69,.522,.016,c,print_tile(2+j,STONE))
+	for n in [2,1,3,0][type]:box(0,.29+h+n*.09,0,.724-n*.213,.092,.277,c,STONE)
+	if type==1:
+		box(0,1.179,0,.123,.536,.182,c,STONE)
+		box(0,1.259,0,.453,.121,.162,c,STONE)
+	end_item()
+
+func planting(f,stage:int)->void:
+	for side in [-1,1]:
+		for j in 5:f.shrub(Vector3(side*(2.871+j*.567),-.494,6.68+.322*sin(j*3.1)),.542+j*.069,j%2==1)
+	for j in 4:
+		for k in 4:
+			if (j+k)%3==0 or stage:
+				f.shrub(Vector3([8.677,11.69,13.918,16.238][k]+.266,-.49,[-5.874,-2.879,2.441,5.391][j]+.472),.437 if not stage else .693,j!=1)
+	for j in 12:f.shrub(Vector3(7.86+.792*j,-.486,-7.03),.84,j%4==0)
+	for j in 6:f.shrub(Vector3(-3.838-.343*j,-.484,9.26),.39,true)
+
