@@ -16,16 +16,13 @@ func legs(w,d,h,t:=.128)->void:
 func cushion(x,y,z,w,d,c,turn:=0.)->void:
 	var home:=frame
 	frame=home.translated_local(Vector3(x,y,z)).rotated_local(Vector3.UP,turn)
-	box(0,0,0,w,.206,d,c,CLOTH,.064)
-	box(0,.081,0,w-.105,.081,d-.08,c,CLOTH,.026)
+	box(0,0,0,w,.206,d,c,ink(24,CLOTH),.051)
 	frame=home
 
 func quilt(x,z,w,d,c,trim)->void:
 	tag_item("rug","Thảm dệt","decor",furnishing_slot,str(c,"-",w,"x",d),"living.gd::quilt")
 	box(x,.018,z,w,.021,d,c,CARPET,.005)
-	for side in [-1,1]:
-		for i in int(w*8):
-			box(x-w*.5+.096+.125*i,.016,z+side*(d*.5+.039),.064,.019,.084,trim,CLOTH)
+	for side in [-1,1]:box(x,.016,z+side*(d*.5+.036),w,.019,.078,trim,ink(39,CLOTH))
 	end_item()
 
 func sofa(c,n:=3)->void:
@@ -160,7 +157,7 @@ func books(x,y,z,qty:int)->void:
 		var h:=.227+.034*(i%3)
 		var a:float=x+.083*i
 		var c:String=[MOSS,DENIM,WINE,LINEN,CORD][i%5]
-		box(a,y+h*.5,z,.078,h,.184,c,SPINE,.005)
+		box(a,y+h*.5,z,.078,h,.184,c,SPINE)
 	end_item()
 
 func crt()->void:

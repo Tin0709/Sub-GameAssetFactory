@@ -540,7 +540,7 @@ func mementos()->void:
 	box(0,1.725,-.25,2.278,1.246,.109,WALNUT,WOOD,.012)
 	for i in 5:
 		var x:=.16+i*.2
-		box(x,1.817,-.135,.064,.536-i*.042,.074,SILVER,METAL,.012)
+		box(x,1.817,-.163,.064,.536-i*.042,.074,SILVER,METAL,.012)
 		if i==0:box(x,2.062,-.135,.245,.112,.114,IRON,METAL,.014)
 		elif i<3:
 			for k in [-1,1]:box(x+.051*k,2.06-i*.021,-.135,.045,.099,.069,SILVER,METAL,.009)
@@ -557,8 +557,7 @@ func mementos()->void:
 	at(8.287,.928,-1.654)
 	tag_item("radio","Radio","utility",furnishing_slot,"base","residential.gd::mementos")
 	box(0,.128,0,.396,.251,.189,IRON,METAL,.014)
-	box(0,.139,.096,.341,.177,.019,INK)
-	for i in 4:box(-.122+i*.078,.12,.111,.043,.128,.029,"b79b5f",METAL,.007)
+	box(0,.139,.096,.341,.177,.019,INK,ink(43,PLASTIC))
 	box(-.329,.012,0,.193,.018,.295,RED,METAL,.006)
 	end_item()
 	# Brass fish on a walnut plinth. Paired rods belong to two generations.
@@ -634,7 +633,7 @@ func porch_home()->void:
 	layer="outside"
 	tag_item("detergent","Kệ nước giặt","utility","shed","base","residential.gd::porch_home")
 	box(.599,1.361,-.877,1.078,.114,.451,CEDAR,WOOD,.011)
-	for i in 3:box(.363+i*.233,1.568,-.829,.189,.304,.213,[MOSS,WINE,LINEN][i],PLASTIC,.029)
+	for i in 3:box(.363+i*.233,1.568,-.829,.189,.304,.213,[MOSS,WINE,LINEN][i],ink(40,PLASTIC))
 	end_item()
 	zone(-2.,2.316,6.954,4.286,"Phòng khách")
 	zone(-3.161,-2.329,4.19,4.911,"Bếp")
