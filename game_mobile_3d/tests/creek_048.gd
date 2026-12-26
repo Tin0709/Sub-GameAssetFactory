@@ -37,6 +37,7 @@ func run():
 		return
 	dump_geometry()
 	if mode in ["before","after","repeat"] or mode.begins_with("base") or mode.begins_with("perf"):await profile48()
+	elif mode=="pan":await pan_test()
 	else:await pictures()
 	panel.leave()
 	await wait_frames(5)
@@ -279,3 +280,36 @@ func shortcuts():
 	for key in house.batch_nodes:check(not key.begins_with("compare/"),"preview leaked")
 	print("END shortcut ",fail)
 	quit(int(fail))
+
+# Subpixel camera pan in the isolated studio. Store crops, never capture desktop or audio.
+func pan_test():
+	var v=panel.view
+	panel.dock.hide()
+	panel.switch_mode(true)
+	for j in [0,1,2,3]:
+		panel.pick(IDS[j])
+		v.factor=.84
+		v.orbit()
+		panel.align_camera()
+		var pivot=v.cam.global_transform
+		for version in [0,1]:
+			panel.compare_to(version)
+			var seq=[]
+			var last_image
+			var rect=Rect2i(root.size/2-Vector2i(240,160),Vector2i(480,320))
+			await wait_frames(10)
+			for i in 33:
+				v.cam.global_transform=pivot.translated_local(Vector3(i*.25*v.cam.size/root.size.y,0,0))
+				await RenderingServer.frame_post_draw
+				var img=root.get_texture().get_image().get_region(rect)
+				if i%8==0:img.save_webp(out+"/p%d%d-%d.webp"%[j,version,i],true,.98)
+				img.resize(120,80,Image.INTERPOLATE_LANCZOS)
+				if last_image:
+					var diff=0.
+					for x in 120:
+						for y in 80:
+							diff+=absf(last_image.get_pixel(x,y).get_luminance()-img.get_pixel(x,y).get_luminance())
+					seq.append(diff*255./9600.)
+				last_image=img
+			print("PERF pan ",j," ",version," ",percent(seq))
+

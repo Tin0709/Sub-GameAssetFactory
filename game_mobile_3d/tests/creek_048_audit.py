@@ -29,8 +29,9 @@ def inspect(row):
     hidden=same=0
     for i in range(3):
         plane=[k for k in range(3) if k!=i]
-        flat=overlap[:,:,plane].all(2)
-        inside=covers[:,:,plane].all(2)
+        physical=np.array([p[0]!=4 or i!=1 for p in a])
+        flat=overlap[:,:,plane].all(2)&physical[:,None]&physical[None,:]
+        inside=covers[:,:,plane].all(2)&physical[:,None]&physical[None,:]
         for face,other in [(hi,lo),(lo,hi)]:
             same+=np.triu(flat&(abs(face[:,None,i]-face[:,i])<.0001),1).sum()
             hidden+=(inside&(abs(face[:,None,i]-other[:,i])<.0001)).any(1).sum()
