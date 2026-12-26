@@ -50,7 +50,9 @@ func place(p,points:Array):
 
 func beam(p,a,b,size,color):
 	var axis=Basis.looking_at(b-a).scaled_local(Vector3(size,size,a.distance_to(b)+.012))
-	p.batch(Transform3D(axis,(a+b)*.5),Color(color))
+	# The street kit reserves 0.5 for leaf clusters and 0.79 for luminaires.
+	# Mark cable spans only. Crossarms and transformers stay solid.
+	p.batch(Transform3D(axis,(a+b)*.5),Color(Color(color),.945))
 
 func transformer(p,u):
 	p.place(u.x,u.y,0.)

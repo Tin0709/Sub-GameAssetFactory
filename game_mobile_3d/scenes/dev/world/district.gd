@@ -216,6 +216,7 @@ func patch(x,z,w,d,color,level:float)->void:
 
 
 var preparing
+var wire_open:=-1.
 var warm_furniture=not "--immediate-homes" in OS.get_cmdline_user_args()
 func update_houses(point:Vector3,eye:Vector3,follow:bool,overview:=false,warm:=false):
 	if trial:return
@@ -226,6 +227,7 @@ func update_houses(point:Vector3,eye:Vector3,follow:bool,overview:=false,warm:=f
 		clinic.set_cutaway(cut)
 		if clinic_range:clinic_range.observe(point if follow else eye,cut)
 	var night=market.mat.get_shader_parameter("night")
+	var reveal_wire:=0.
 	var can_prepare=warm and warm_furniture and not overview
 	var candidate
 	var limit=39.*39.
@@ -247,7 +249,12 @@ func update_houses(point:Vector3,eye:Vector3,follow:bool,overview:=false,warm:=f
 			candidate=b
 		if b.aged!=market.aged:b.condition(market.aged)
 		if b.dusk!=night:b.param("night",night)
-		if b.active:b.observe(point,follow,false,false,point.distance_to(eye),true,eye)
+		if b.active:
+			b.observe(point,follow,false,false,point.distance_to(eye),true,eye)
+			if follow:reveal_wire=maxf(reveal_wire,b.cover.amount)
+	if wire_open!=reveal_wire:
+		wire_open=reveal_wire
+		clay.set_shader_parameter("wire_open",wire_open)
 	# Limit speculative work to one lot and one phase per moving frame.
 	if preparing and preparing.fitted:preparing=null
 	if not can_prepare:return

@@ -343,6 +343,20 @@ func run(w,path):
 				w.set_hour(h)
 				await snap(w,path,key+"-%04d"%h)
 		return
+	if "overhead" in w.args:
+		w.set_hour(1050)
+		for row in [[-83.15,35.88,"station"],[-85.,33.95,"front"],[-18.,36.45,"laundry"],[-84.,24.55,"mill"],[-46.,-37.44,"oak"]]:
+			w.teleport(row[0],row[1])
+			w.street.pitch=.721
+			for z in [.49,.879]:
+				w.street.zoom=z
+				for a in [0,.41,1.23,3.62]:
+					w.street.orbit=PI+a
+					await wait_frames(12)
+					await snap(w,path,"%s-%02d-%03d"%[row[2],roundi(100*z),roundi(100*a)])
+		pose(w,[-81.,1.58,20.,-84.8,2.01,33.])
+		await snap(w,path,"fly")
+		return
 	if "barber" in w.args:
 		var views={"street":[-81.,1.58,20.,-84.8,2.01,33.],"survey":[-84.,42.,39.,-84.,0.,38.9],"forecourt":[-72.,4.24,22.,-85.,1.97,34.],"park":[-96.,2.02,44.,-86.,1.93,39.],"town":[-110.,24.,9.,-65.,1.324,28.]}
 		for row in w.street.plan.yards:

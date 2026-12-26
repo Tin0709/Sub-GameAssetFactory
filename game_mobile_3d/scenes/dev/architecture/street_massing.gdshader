@@ -5,6 +5,9 @@ uniform sampler2D contacts : filter_linear, repeat_disable;
 uniform float lamp_power=0.;
 uniform bool following=false;
 uniform bool rural_finish=false;
+// Only the county line builder tags spans. The Lab and countryside retain
+// their own alpha channels and the original sightline.
+uniform float wire_open=-1.;
 uniform bool preserve_shadows=false;
 varying vec3 world;
 varying vec3 n;
@@ -34,6 +37,12 @@ void fragment(){
 			float d=length(q*vec2(1.,.79));
 			float fade=max(smoothstep(.24,.79,cluster),1.-smoothstep(1.1,2.39,d));
 			if(threshold(FRAGCOORD.xy)<fade*smoothstep(.07,.88,VERTEX.z+eye_distance))discard;
+		}else if(wire_open>=0. && COLOR.a>.928 && COLOR.a<.959){
+			// A wire crossing a furnished room can be wider than Jade's eyes.
+			// Match both sides of the wire, taper outwards, retain the shadow.
+			vec2 delta=(VERTEX.xy-vec2(0.,.55))*vec2(.82,1.);
+			float nearby=1.-smoothstep(1.06+1.47*wire_open,3.24+2.24*wire_open,length(delta));
+			if(threshold(FRAGCOORD.xy)<nearby*smoothstep(.16,1.25,VERTEX.z+eye_distance))discard;
 		}else if(obstructs(VERTEX,FRAGCOORD.xy))discard;
 	}
 	if(following && !preserve_shadows && VERTEX.z > -23.45 && min(extent.x,min(extent.y,extent.z))>.06 && length((VERTEX.xy-vec2(0.,.68))*vec2(1.,.74)) < 1.2){
