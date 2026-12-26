@@ -399,7 +399,25 @@ func seed_strip(key:Vector2i,state:Array):
 				continue
 			if k==4:
 				var level:=pixels[3*idx+2]
-				if (level==158 or level==162 or level==192) and not (abs(z-390)<6 and abs(x-682)<21):
+				if abs(z-390)<6 and abs(x-682)<21:continue
+				var riffle:=pixels[3*idx+1]>>6
+				if riffle>0 and level<=226:
+					# Stand a few slabs in the current. Keep the central ford
+					# clear and use the same mesh / draw as the shallow shingle.
+					var slab:=hash(Vector2i(x,z))
+					if (slab&255)<(74 if riffle==1 else 46 if riffle==2 else 18):
+						var bed_depth:=roundf((level-128.)/34.)*.5-.05
+						var height:=.14+float((slab>>12)&15)*.021
+						var wide:=.82+height*1.84
+						var size_y:=(bed_depth+height+.04)/1.243
+						var pos:=Vector3(x+.5,heights[idx]-.04+.84*size_y,z+.5)
+						pos.x+=float(((slab>>17)&15)-8)*.024
+						pos.z+=float(((slab>>21)&15)-8)*.025
+						var basis:=Basis(Vector3.UP,(slab>>8&7)*PI*.25).scaled(Vector3(wide*(1.07+.052*((slab>>25)&7)),size_y,wide*.84))
+						if not groups.has(18):groups[18]=[]
+						groups[18].append(Transform3D(basis,pos))
+						continue
+				if level==158 or level==162 or level==192:
 					var b:=hash(Vector2i(x,z))
 					var quiet:=pixels[3*idx+1]==0
 					var pocket:=sin(x*.382-z*.184)+cos(.711*z+x*.179)

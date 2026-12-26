@@ -43,7 +43,25 @@ dist,ij=nd.distance_transform_edt(idx==0,return_indices=True)
 travel=s[idx[tuple(ij)]-1]
 radius=5.65+1.24*sin(travel*.046)+1.14*sin(travel*.083)+4*np.exp(-oval(189,-125,33,18))
 bank=dist-radius
-water=-1.55-np.floor(travel/460)*.5
+# Five outcropping shelves cut across the active channel. Use continuous
+# stream coordinates here instead of the nearest metre of centreline, so
+# each streamline drops once without making a row of straight weirs.
+station=travel.copy()
+for number,lip in enumerate(np.arange(460.,s[-1],460.),1):
+    j=np.searchsorted(s,lip)
+    tangent=p[j+10]-p[j-10]
+    tangent/=np.linalg.norm(tangent)
+    patch=(np.abs(travel-lip)<12)&(bank<12)
+    dx=x[patch]+.5-p[j,0]
+    dz=z[patch]+.5-p[j,1]
+    along=dx*tangent[0]+dz*tangent[1]
+    cross=dz*tangent[0]-dx*tangent[1]
+    offset=1.58*sin(.69*cross+number)+.61*cos(1.29*cross-number)+.23*cross
+    # Keep the last shelf downstream of both wheel tracks at the ford.
+    if number==5:offset+=4.4
+    station[patch]=lip+along-offset*(1.-ease((bank[patch]-1.)/9.))
+water=-1.55-np.floor(station/460)*.5
+del station
 # Encode downstream direction only under water. Zero denotes a still pool.
 tangent=p[np.minimum(len(p)-1,np.arange(len(p))+23)]-p[np.maximum(0,np.arange(len(p))-23)]
 bearing=(1+np.rint((np.arctan2(tangent[:,1],tangent[:,0])+np.pi)*254/(2*np.pi))).astype('uint8')

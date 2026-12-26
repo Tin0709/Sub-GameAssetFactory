@@ -59,6 +59,16 @@ def audit(stem):
     assert f.read()==b'' and np.isfinite(grid).all()
     if stem=='forkB':
         assert np.array_equal(water>-100,surface==4)
+        from scipy.ndimage import label
+        # The river is one channel with six connected levels. A stray
+        # high pixel would otherwise be accepted as a tiny waterfall.
+        still=(surface==4)&(atlas[:,:,1]==0)
+        running=(surface==4)&~still
+        assert label(still)[1]==3 and label(running)[1]==1
+        levels=np.unique(water[running])
+        assert len(levels)==6 and np.allclose(np.diff(levels),.5)
+        for level in levels:assert label(running & (water==level))[1]==1
+        assert np.all(atlas[:,:,2][running & (atlas[:,:,1]>=64)]<=226)
         steps=0
         for axis in (0,1):
             other=np.roll(water,1,axis)
@@ -71,6 +81,10 @@ def audit(stem):
             for r,c in zip(*np.where((water>-100)&(other>-100)&(water!=other))):
                 lo,hi=sorted([water[r,c],other[r,c]])
                 assert (r,c,axis,lo,hi) in joins,(r,c,axis,lo,hi)
+                assert abs(hi-lo-.5)<.001
+                prior=(r-(axis==0),c-(axis==1))
+                lip,base=((r,c),prior) if water[r,c]>other[r,c] else (prior,(r,c))
+                assert atlas[lip][1]>>6==1 and atlas[base][1]>>6==2
                 steps+=1
         print('Verified overview edges,',steps,'pool joins and',np.count_nonzero(water>-100),'water faces')
         lanes=info['lanes']

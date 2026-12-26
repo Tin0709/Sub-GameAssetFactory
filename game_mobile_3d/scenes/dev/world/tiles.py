@@ -35,7 +35,27 @@ def encode(style):
     shade=nd.maximum_filter(y,3)-y
     # Albedo index, lee contact, wet edge, and physical planting height.
     atlas=np.stack((mat,np.clip(shade*156,0,255),np.clip(128+(water-y)*68,0,255)),axis=-1).astype('uint8')
-    atlas[:,:,1][wet_world]=flow[wet_world]
+    # Flow byte, zero for still ponds. Low six bits hold the tangent,
+    # high two bits identify the lip, tail pool and trailing aeration.
+    # Keep blue untouched for physical bed and planting heights.
+    rows,cols=np.where(wet_world & (flow!=0))
+    up=np.zeros(len(rows),bool)
+    down=up.copy()
+    tail=up.copy()
+    for dz,dx in ((-1,0),(1,0),(0,-1),(0,1),(-1,-1),(-1,1),(1,-1),(1,1)):
+        for scale in (1,2):
+            v=(rows+dz*scale).clip(0,len(y)-1)
+            u=(cols+dx*scale).clip(0,y.shape[1]-1)
+            adjacent=wet_world[v,u] & (flow[v,u]!=0)
+            change=water[v,u]-water[rows,cols]
+            if scale==1:
+                up |= adjacent & (change<0)
+                down |= adjacent & (change>0)
+            else:
+                tail |= adjacent & (change>0)
+    slope=np.select([up,down,tail],[1,2,3],default=0)
+    atlas[:,:,1][wet_world]=0
+    atlas[rows,cols,1]=1+np.rint((flow[rows,cols]-1)*(62./254.))+64*slope
     planted=(mat==6)|(mat==7)|(mat==8)
     atlas[:,:,2][planted]=axis_map[planted]*255
     # Leave broad gates and machinery turns open. A patchy woody strip

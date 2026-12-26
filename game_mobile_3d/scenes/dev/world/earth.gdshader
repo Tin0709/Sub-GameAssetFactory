@@ -215,7 +215,9 @@ void fragment(){
  if(k==4){
    // Flow follows the spline. Crossfade two short translations so that
    // adjoining bends never pull apart, even after hours of playback.
-   float bearing=(loc.g*255.-1.)*(6.2831853/254.)-3.141593;
+   int flow_code=int(round(loc.g*255.));
+   int reach=flow_code>>6;
+   float bearing=(float(flow_code&63)-1.)*(6.2831853/62.)-3.141593;
    bool still=loc.g<.002;
    vec2 drift=still?vec2(.11,.05):vec2(cos(bearing),sin(bearing))*.89;
    float phase=fract(TIME*.295);
@@ -232,7 +234,22 @@ void fragment(){
    float gravel=smoothstep(-.22,.43,mottled+.42*grain);
    dye=mix(dye,vec3(.416,.39,.256)+vec3(.245,.254,.237)*gravel,shallow*(.55-.36*sheen));
    float foam=smoothstep(.28,.46,ripple)*(.12+.21*shallow)*(still?.16:1.);
-   if(abs(n.y)<.42)foam+=.22;
+   if(reach!=0){
+      // A narrow broken crest and an irregular tongue of bubbles.
+      // Falling sheets move vertically, regardless of compass direction.
+      bool cascade=abs(n.y)<.42;
+      vec2 tangent=normalize(drift);
+      float across=dot(p.xz,vec2(-tangent.y,tangent.x));
+      float along=dot(p.xz,tangent);
+      vec2 stream=cascade?vec2(across*7.,-p.y*2.):vec2(across*6.,along*4.);
+      float turbulence=tex(stream-vec2(0.,TIME*3.));
+      float broken=tex(stream*vec2(2.14,2.27)-vec2(.0,TIME*5.7));
+      float run=dot(fract(p.xz)-.5,tangent);
+      float aeration=reach==1?smoothstep(-.09,.54,run):reach==2?.96-.5*run:.31-.42*run;
+      if(cascade)aeration=.89;
+      float froth=smoothstep(-.24,.39,.58*turbulence+.55*broken+.31*grain+.53*patchwork);
+      foam=clamp(foam+aeration*(.13+.73*froth),0.,.96);
+   }
    dye=mix(dye,vec3(.826,.862,.765),foam);
    ao=1.;
    variation=grain*.029+ripple*.135+patchwork*.15;

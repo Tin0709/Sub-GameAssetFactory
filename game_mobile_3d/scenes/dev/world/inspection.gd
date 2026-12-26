@@ -197,6 +197,18 @@ func run(w,path):
 				w.set_hour(m)
 				await snap(w,path,tag+"-%04d"%m)
 		return
+	if "riffles" in w.args:
+		var drops=[[-578,-289,-1.55,34.],[-164,-184,-2.05,19.],[260,-149,-2.55,-9.],[653,-19,-3.05,81.],[681,397,-3.55,101.]]
+		for i in drops.size():
+			var point=drops[i]
+			var target=Vector3(point[0]+.5,point[2]-.14,point[1]+.5)
+			var ahead=Vector3.RIGHT.rotated(Vector3.UP,-deg_to_rad(point[3]))
+			for high in [false,true]:
+				var eye=target+ahead*(10. if high else 4.4)+Vector3.UP*(6.7 if high else .98)+ahead.cross(Vector3.UP)*(2.6 if high else -.95)
+				pose(w,[eye.x,eye.y,eye.z,target.x,target.y,target.z])
+				w.set_hour(930)
+				await snap(w,path,str(i)+("-high" if high else "-low"))
+		return
 	if "creekstudy" in w.args:
 		var points={
 			"fork":[-52.,7.,-176.,-40.,-1.,-196.],
