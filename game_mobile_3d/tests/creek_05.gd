@@ -84,6 +84,7 @@ func album():
 		await shot47(k,50)
 		for i in b.shots.size():
 			s.review.inspect(s,i)
+			check(s.review.shot==i,"camera "+str(i))
 			await shot47(k+str(i),12)
 		s.next_stop(0)
 		await shot47(k+"play",42)

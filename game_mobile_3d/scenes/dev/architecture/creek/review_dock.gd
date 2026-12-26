@@ -30,12 +30,13 @@ var saved:Dictionary={}
 var showing_a:=false
 
 func inspect(s,i:int)->void:
-	if not s.plan.station or i<0 or i>=FINCH.size():return
-	var b=s.plan.station if s.at_finch else s.plan.market
-	var preset:Array=(FINCH if s.at_finch else ALDER)[i]
+	if not s.plan.station or i<0:return
+	var b=s.home() if s.home() else (s.plan.station if s.at_finch else s.plan.market)
+	var shots:Array=b.shots if s.home() else (FINCH if s.at_finch else ALDER)
+	if i>=shots.size():return
+	var preset:Array=shots[i]
 	if s.home():
-		b=s.home()
-		var a:Array=b.shots[i]
+		var a:Array=preset
 		preset=[a[0],Vector3(a[1],a[2],a[3]),Vector3(a[4],a[5],a[6]),69.]
 		if not s.covered:s.command("roof")
 	s.set_lens(2)
