@@ -304,6 +304,16 @@ func run(w,path):
 					w.set_hour(930)
 					await snap(w,path,spot[0]+str(j))
 			return
+		if "kiosk" in w.args:
+			if "outbreak" in w.args:w.cycle_state()
+			var marks={"park":[16.,2.8,16.,0,2,2],"ticket":[-3.84,1.64,6.1,-2.72,1.28,2.7],"menu":[8.48,1.56,3.56,5.26,1.57,1.73],"hall":[0,1.6,.11,0,1.58,-2.95],"field":[-.81,1.6,-8.,0,1.56,-3.14],"food":[2.27,1.63,6.,3.34,1.45,3.01],"pitch":[0,1.7,15,0,1.8,2],"gear":[-1.66,1.68,1.09,-3.53,1.11,-2.55],"hot":[1.44,1.62,-1.61,3.,1.11,2.39],"prep":[3.75,1.54,1.21,2.61,1.06,-2.66],"road":[-17.,14.,25.,0.,0.,0.],"path":[10.5,1.7,8.,1.3,1.4,4.]}
+			for tag in marks:
+				var v=marks[tag]
+				pose(w,[v[2]-114,v[1],-109-v[0],v[5]-114,v[4],-109-v[3]])
+				for h in ([480,1050,1260] if "hours" in w.args else [930]):
+					w.set_hour(h)
+					await snap(w,path,tag+"-%04d"%h)
+			return
 		if "forkfield" in w.args:
 			if "outbreak" in w.args:w.cycle_state()
 			var marks={
