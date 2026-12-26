@@ -52,7 +52,9 @@ func setup(route,s):
 				local_box=local_box.merge(inverse*pane.transform*pane.get_aabb())
 			r.bounds=local_box
 			r.center=r.frame*local_box.get_center()
-			r.floor=2 if place in ["house2","house9","house10"] and r.center.y>=3.2 else 1
+			# Floor is presentation metadata. Keep the original feedback key
+			# even when the same furniture appears on two different storeys.
+			r.floor=2 if has_upper(place) and r.center.y>=3.2 else 1
 			if r.room=="":r.room=room_at(place,r.center,r.floor)
 			if place=="alder" and r.id=="creek.cooler":r.room="Gian hàng"
 			if place=="house0" and r.slot in ["seat-a","seat-b"]:r.room="Bếp"
@@ -62,6 +64,10 @@ func setup(route,s):
 			uses[r.id].append(r.uid)
 	ordered=items.keys()
 	ordered.sort_custom(func(a,b):return order(a)<order(b))
+
+func has_upper(place):
+	var b=buildings[place]
+	return b.get("high_field")!=null
 
 func order(uid):
 	var a=items[uid]

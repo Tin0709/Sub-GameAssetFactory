@@ -553,6 +553,26 @@ func clock_at(value):
 	view.redraw_view()
 	refresh()
 
+const REVIEW_TIMES=[390,480,720,930,1050,1140,1260,0]
+func time_label(value:int):
+	return "%02d:%02d"%[value/60,value%60]
+
+func time_controls():
+	# This is the Lab's own sky and circuit clock. Leave Studio neutral
+	# and return to the user's starting minute when the Inspector closes.
+	var shown=lab.lighting.minutes
+	var row=u.stack(rows)
+	var title=u.label(row,"Giờ  ·  "+time_label(shown),u.GOLD,14)
+	title.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	var reset_time=btn(row,"Về "+time_label(saved_minutes),clock_at.bind(saved_minutes),false,"Khôi phục giờ lúc mở Nội thất")
+	reset_time.disabled=shown==saved_minutes
+	for i in REVIEW_TIMES.size():
+		if i%4==0:row=u.stack(rows)
+		var value=REVIEW_TIMES[i]
+		var option=btn(row,time_label(value),clock_at.bind(value),shown%1440==value)
+		option.add_theme_font_size_override("font_size",13)
+		option.custom_minimum_size=Vector2(0.,30.)
+
 func controls():
 	if r.id=="creek.chest" and r.has("recipe"):
 		btn(rows,"Thử tay nắm vẽ  ·  16 px/m",compare_to.bind(3),comparison.selection==3)
@@ -570,6 +590,7 @@ func controls():
 		btn(row,"Phối cảnh",toggle_flag.bind("perspective"),view.perspective)
 		btn(rows,"Hiển thị   ·   "+Stage.MODES[view.mode]+"   ▾",show_section.bind("display"),section=="display")
 		if section=="display":flow(rows,Stage.MODES,view.mode,style)
+		if view.mode==1:time_controls()
 		btn(rows,"Hướng nhìn   ▾",show_section.bind("angles"),section=="angles")
 		if section=="angles":
 			var angles
@@ -585,10 +606,11 @@ func controls():
 	else:
 		if r.has("recipe"):
 			flow(rows,["Trên cao","Góc ¾","Tầm mắt"],2 if view.eye_view else 0 if view.elevation>1.5 else 1,room_pose,3)
-			row=u.stack(rows)
-			btn(row,"12h · Ngày",clock_at.bind(720),lab.lighting.minutes==720)
-			btn(row,"21h30 · Đêm",clock_at.bind(1290),lab.lighting.minutes==1290)
-		if r.place in ["house2","house9","house10"]:
+		time_controls()
+		row=u.stack(rows)
+		btn(row,"Tô màu lựa chọn",toggle_flag.bind("tint_selection"),view.tint_selection,"Tắt để xem màu vật liệu và ánh sáng gốc")
+		if r.has("recipe"):btn(row,"21h30 · Đêm",clock_at.bind(1290),lab.lighting.minutes==1290)
+		if catalog.has_upper(r.place):
 			row=u.stack(rows)
 			for n in [1,2]:btn(row,"Tầng "+str(n),floor_to.bind(n),r.floor==n)
 		row=u.stack(rows)

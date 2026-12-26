@@ -39,6 +39,7 @@ var show_walls=false
 var cut_front=false
 var eye_view=false
 var hover_id=""
+var tint_selection=true
 
 func setup(street,registry):
 	s=street
@@ -286,7 +287,7 @@ func highlight(uid=""):
 	add_child(overlay)
 	overlay.global_transform=r.b.global_transform
 	if uid==active.uid:r=active
-	if uid!="" or not r.has("recipe"):assembly(r,7 if uid!="" else 6,overlay)
+	if tint_selection and (uid!="" or not r.has("recipe")):assembly(r,7 if uid!="" else 6,overlay)
 	shapes(overlay,r)
 
 func redraw_view():
