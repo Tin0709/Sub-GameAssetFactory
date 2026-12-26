@@ -126,6 +126,13 @@ func reset():
 func approach(r):
 	var c:Vector3=r.center
 	match r.id:
+		"creek.chair":
+			if str(r.slot).begins_with("wait"):
+				return c+r.frame.basis.orthonormalized()*Vector3(.43 if r.slot=="wait0" else -.43,.84,-1.51)
+		"creek.swing":
+			if r.slot=="yard":return c+Vector3(.68,.25,-3.32)
+		"creek.hearth":
+			if r.slot=="parlor":return c+Vector3(2.11,.84,-.52)
 		"creek.tissue":return c+r.frame.basis.orthonormalized()*Vector3(.51,.21,.42)
 		"creek.headstone":return c+(Vector3(.93,.46,1.08) if r.slot=="2-3" else Vector3(.21,.63,1.95))
 		"creek.offering":return c+Vector3(1.22,.83,-1.31)
@@ -138,7 +145,7 @@ func approach(r):
 		"creek.lamp":
 			if r.slot=="pastor":return c+Vector3(-.43,.44,-1.43)
 		"creek.planter":
-			if r.slot=="lobby":return c+Vector3(-1.74,.98,-1.11)
+			if r.slot=="lobby":return c+Vector3(-.97,.73,.21)
 		"creek.cart":
 			if r.slot=="story":return c+Vector3(-1.52,.95,-1.05)
 		"creek.bivouac":return c+Vector3(1.27,1.53,2.15)
