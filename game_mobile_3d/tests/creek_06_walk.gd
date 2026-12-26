@@ -19,7 +19,7 @@ func run():
 		quit(1)
 		return
 	writer=pipe.stdio
-	await travel("bay",[[-7.45,13.4],[-7.45,6.68],[-4.63,6.68],[-4.63,-.828]])
+	await travel("bay",[[-7.45,13.4],[-7.45,9.22],[-2.68,9.22],[-2.68,3.438],[-4.63,3.438],[-4.63,-.828]])
 	s.zoom=.627
 	lab.lighting.set_minutes(1260)
 	s.lighting()
