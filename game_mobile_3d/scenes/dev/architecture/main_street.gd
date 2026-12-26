@@ -137,8 +137,8 @@ func next_stop(index:=-1)->void:
 		cam_y=stop[3] if stop.size()>3 else 0.
 		target=home().to_global(Vector3(stop[1],cam_y+.01,stop[2]))
 		player._reset_map_actor_at(target,PI)
-		orbit=PI+(0. if eyes or (residential==2 and point==4) else .55)
-		pitch=.102 if eyes else .862
+		orbit=home_yaw() if eyes else PI+(0. if residential==2 and point==4 else .55)
+		pitch=.269 if eyes else .862
 		zoom=1. if eyes else .635
 		frame_view()
 		return
@@ -154,13 +154,19 @@ func next_stop(index:=-1)->void:
 		pitch=.065
 	frame_view()
 
+# Look from each visit marker towards the activity, not always due north.
+func home_yaw()->float:
+	if point<0:return PI
+	var angles:Array=[[0.,-112.,-43.,27.,151.,7.,4.,92.],[0.,51.,42.,-19.,-148.,1.,0.,61.],[0.,46.,-45.,62.,0.,148.,23.,-88.]]
+	return PI+deg_to_rad(angles[residential][point])
+
 func pov()->void:
 	if not plan.market or not player:return
 	if lens!=3:set_lens(3)
 	eyes=not eyes
 	actor.visible=not eyes
 	zoom=1.
-	orbit=(PI if eyes else PI+.49) if home() else (deg_to_rad(31.) if eyes else atan2(ARM.x,ARM.z))
+	orbit=(home_yaw() if eyes else PI+.49) if home() else (deg_to_rad(31.) if eyes else atan2(ARM.x,ARM.z))
 	if home() and not eyes:zoom=.66
 	pitch=.067 if eyes else asin(ARM.y/ARM.length())
 	frame_view()

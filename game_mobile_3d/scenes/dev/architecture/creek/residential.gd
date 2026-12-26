@@ -154,12 +154,13 @@ func observe(loc:Vector3,follow:bool,force:bool,inspect_lower:bool,dist:float,cl
 		if upper and layers.has("decor_up"):layers.decor_up.visible=show_inside
 
 func room(p:Vector3)->String:
-	if style==1 and p.z< -5.7 and absf(p.x+3.34)<1.6:return "Nhà giặt"
+	if style==1 and p.z< -5.83 and p.z> -8.55 and absf(p.x+3.34)<1.6:return "Nhà giặt"
 	if style==1 and p.z>4.53 and p.z<7.:return "Hiên"
-	if style==0 and p.x>5.7 and p.z<4.7 and p.z> -2.49:return "Hiên xe"
+	if style==0 and p.x>5.7 and p.x<10.1 and p.z<4.7 and p.z> -2.49:return "Hiên xe"
 	if style==2 and absf(p.x)<.95 and absf(p.z)<2.69:return "Cầu thang"
 	for entry in rooms:
 		if entry[1]==floor_index and entry[0].has_point(Vector2(p.x,p.z)):return entry[2]
+	if absf(p.x)<width and absf(p.z)<depth:return "Hành lang"
 	return "Sân"
 
 func zone(x,z,w,d,title,l:=0)->void:
@@ -227,7 +228,7 @@ func facade(x,z,yaw:float,half:float,holes:Array)->void:
 			if yaw==0.:
 				box(cx,2.468,-.299,w+.59,.066,.071,WALNUT,WOOD,.01)
 				for s in [-1,1]:
-					for i in 3:box(cx+s*(.5*w-.123+i*.118),1.608,-.281-i%2*.075,.139,1.629,.107,LINEN if i!=1 else "ddbd8f",CLOTH,.028)
+					for i in 3:box(cx+s*(.5*w-.123+i*.118),1.608,-.281-i%2*.075,.139,1.629,.107,[MOSS,"bc7351","66798a"][style] if i==1 else LINEN,CLOTH,.028)
 		last=b
 	cladding((last+half)*.5,0,3.05,half-last)
 	hit((last+half)*.5,1.5,0,half-last,3.,.29)
@@ -397,6 +398,9 @@ func decay()->void:
 
 func furnish()->void:
 	layer="decor"
+	at(0,0,0)
+	var wet:Vector4=[Vector4(-.35,-3.389,3.08,2.781),Vector4(.21,-2.958,2.427,2.673),Vector4(-3.342,-2.739,3.986,5.341)][style]
+	box(wet.x,.005,wet.y,wet.z,.018,wet.w,"bfb9a5",TILE)
 	if style==1:
 		quilting()
 		return
@@ -441,9 +445,9 @@ func furnish()->void:
 	computer(0,.796,0)
 	at(-4.7,0,1.48)
 	chair(0,0)
-	at(-.146,0,-3.571)
-	washroom()
-	at(-1.347,0,-2.973,90)
+	at(.022,0,-3.571)
+	washroom(true)
+	at(-1.423,0,-3.058,90)
 	tub()
 	at(6.606,0,-1.853)
 	laundry()
