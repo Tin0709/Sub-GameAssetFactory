@@ -4,6 +4,7 @@ uniform sampler2D patterns : filter_nearest_mipmap, repeat_enable;
 uniform sampler3D joints : filter_linear, repeat_disable;
 uniform mat4 to_store;
 uniform float night;
+uniform bool station_one=false;
 uniform bool residence=false;
 uniform bool flat_lod=false;
 uniform bool loft=false;
@@ -23,7 +24,7 @@ uniform sampler2D plates : source_color, filter_nearest, repeat_disable;
 uniform int circuit=0;
 uniform vec2 envelope=vec2(16.8,9.73);
 uniform sampler2D stitch : source_color, filter_linear_mipmap, repeat_disable;
-uniform vec2 panel_sizes[60];
+uniform vec2 panel_sizes[84];
 
 varying flat vec2 panel_face;
 varying vec3 unit_pos;
@@ -135,9 +136,11 @@ void fragment(){
 		int tile=int(panel_face.x);
 		bool coarse=panel_face.y>0.;
 		bool lettering=print_id>=128.;
-		vec2 dim=lettering?vec2(spec.x,7.):panel_sizes[clamp(tile,0,59)];
+		vec2 dim=lettering?vec2(spec.x,7.):panel_sizes[clamp(tile,0,83)];
 		int label=int(print_id)-128;
 		vec2 origin=lettering?vec2(float(label%6)*84.,200.+float(label/6)*20.):vec2(float(tile%12),float(tile/12))*40.;
+		if(lettering && label>=96)origin.y+=88.;
+		if(!lettering && tile>=60)origin.y+=320.;
 		vec2 px=UV*dim;
 		vec2 footprint=max(fwidth(px),vec2(.045));
 		float level=clamp(log2(max(1.,max(length(dFdx(px)),length(dFdy(px))))),coarse?1.:0.,2.);
@@ -145,7 +148,7 @@ void fragment(){
 		if(tile>=25 && tile<=27)px.x=fract(UV.x)*dim.x;
 		// Pixel centres stay sharp. Blend only across the projected edge of a texel.
 		vec2 pixel=floor(px+.5)+clamp((fract(px+.5)-.5)/min(footprint,vec2(1.)),-.5,.5);
-		vec2 loc=(origin+4.+clamp(pixel,vec2(.5),dim-.5))/512.;
+		vec2 loc=(origin+4.+clamp(pixel,vec2(.5),dim-.5))/vec2(512.,640.);
 		vec4 sample_art=textureLod(stitch,loc,level);
 		if(lettering){
 			if(sample_art.a<.42)discard;
@@ -236,7 +239,7 @@ void fragment(){
 	// before the filtered field so a roof or the outside face never inherits it.
 	vec2 margin=envelope-abs(p.xz);
 	float h=p.y-(loft?3.2:0.);
-	float ceiling=residence?3.01:(fuel_apron?3.29:4.6);
+	float ceiling=station_one && p.x<1.8?5.6:residence?3.01:(fuel_apron?3.29:4.6);
 	bool interior=min(margin.x,margin.y)>0. && h<=ceiling && h>=-.05;
 	float inside=(use_zones && interior)?field.a:0.;
 	AO=mix(1.,.13+.69*field.r,inside);

@@ -11,8 +11,9 @@ const SIZES=[Vector2i(30,24),Vector2i(30,7),Vector2i(12,7),Vector2i(24,7),Vector
 	Vector2i(12,12),Vector2i(16,8),Vector2i(16,20),Vector2i(12,20),Vector2i(20,16),Vector2i(16,14),
 	Vector2i(12,18),Vector2i(24,8),Vector2i(20,16),Vector2i(16,16),Vector2i(32,24),Vector2i(32,16),
 	Vector2i(17,11),Vector2i(17,11),Vector2i(17,11),Vector2i(12,12),Vector2i(16,16),
-	Vector2i(32,24),Vector2i(24,10),Vector2i(14,12),Vector2i(24,16),Vector2i(20,14)]
-const LABELS=["0","1","2","3","4","5","6","7","8","9","10","01","02","03","04","05","GRAIN","SOUP","TEA","SOAP","HOME",".89",".49",".79",".59",".69","MILK","BUTTER","EGGS","CHEESE","JUICE","SODA","BEER","FRESH DAILY","BAKERY","ALDER","SERVICE","1.25","PACKING","CLOSED","PHONE","POP","FINCH","SELF","WASTE","ICE","AIR","PAY HERE","CASH","2.49","LOTTO","HOUSE","DECAF","DARK","FRESH COFFEE","CREEK","TROUT DERBY","LIVE","BAIT","RED","REG","PLUS","SUPER","1.19","1.29","1.39","OPEN  24 HRS","LOCAL","ORCHARD","PEACHES","PEACHES .69","STOCK","STAFF","BREAK","OFFICE","WC","COLD","EXIT","ENTER","RESTROOM","NO FUEL","WELCOME","32","34","36","38","40","42","44","46","48","50","PINE HOLLOW","MOTEL","VACANCY","LAUNDRY"]
+	Vector2i(32,24),Vector2i(24,10),Vector2i(14,12),Vector2i(24,16),Vector2i(20,14),
+	Vector2i(32,24),Vector2i(32,24),Vector2i(32,16),Vector2i(32,24),Vector2i(32,24),Vector2i(32,24),Vector2i(32,32),Vector2i(32,24),Vector2i(32,24),Vector2i(32,16),Vector2i(32,24),Vector2i(32,24),Vector2i(32,24),Vector2i(32,32),Vector2i(32,24),Vector2i(32,24),Vector2i(32,24),Vector2i(32,24),Vector2i(32,24),Vector2i(32,24),Vector2i(32,24),Vector2i(32,24),Vector2i(32,24),Vector2i(32,24)]
+const LABELS=["0","1","2","3","4","5","6","7","8","9","10","01","02","03","04","05","GRAIN","SOUP","TEA","SOAP","HOME",".89",".49",".79",".59",".69","MILK","BUTTER","EGGS","CHEESE","JUICE","SODA","BEER","FRESH DAILY","BAKERY","ALDER","SERVICE","1.25","PACKING","CLOSED","PHONE","POP","FINCH","SELF","WASTE","ICE","AIR","PAY HERE","CASH","2.49","LOTTO","HOUSE","DECAF","DARK","FRESH COFFEE","CREEK","TROUT DERBY","LIVE","BAIT","RED","REG","PLUS","SUPER","1.19","1.29","1.39","OPEN  24 HRS","LOCAL","ORCHARD","PEACHES","PEACHES .69","STOCK","STAFF","BREAK","OFFICE","WC","COLD","EXIT","ENTER","RESTROOM","NO FUEL","WELCOME","32","34","36","38","40","42","44","46","48","50","PINE HOLLOW","MOTEL","VACANCY","LAUNDRY","SYCAMORE","FORK","VOLUNTEER","FIRE DEPT","STATION 1","ENGINE 1","SFVFD","RESCUE","GEAR","CLINIC","FIRE","KEEP CLEAR"]
 var font
 func letters(label,x,y,c):
 	for i in label.length():
@@ -159,22 +160,25 @@ func art(i):
 			outline(0,"885030")
 			outline(1,"c37c4c")
 
-		_:stock(i)
+		_:
+			if i>=60:fire_print(i)
+			else:stock(i)
 
 func bake(glyphs):
 	font=glyphs
-	var sheet=Image.create_empty(512,512,false,Image.FORMAT_RGBA8)
+	var sheet=Image.create_empty(512,640,false,Image.FORMAT_RGBA8)
 	for i in SIZES.size():
 		size=SIZES[i]
 		page=Image.create_empty(size.x,size.y,false,Image.FORMAT_RGBA8)
 		art(i)
 		var origin=Vector2i(i%12,i/12)*40
+		if i>=60:origin.y+=320
 		for y in 40:
 			for x in 40:
 				sheet.set_pixelv(origin+Vector2i(x,y),page.get_pixel(clampi(x-4,0,size.x-1),clampi(y-4,0,size.y-1)))
 	# 84x20 pitches, padded by 4px. Only coverage matters on a decal.
 	page=sheet
-	for i in LABELS.size():letters(LABELS[i],4+(i%6)*84,204+(i/6)*20,"ffffff")
+	for i in LABELS.size():letters(LABELS[i],4+(i%6)*84,204+(i/6)*20+(88 if i>=96 else 0),"ffffff")
 	sheet.generate_mipmaps()
 	return ImageTexture.create_from_image(sheet)
 
