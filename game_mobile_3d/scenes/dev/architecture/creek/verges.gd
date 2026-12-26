@@ -105,7 +105,12 @@ func fill(site,sector,damage):
 		var x=r.randf_range(3.,177.)
 		var z=v.main_z(x)+r.randf_range(-2.94,2.94)
 		var h=r.randf_range(.172,.688)
-		w.box(x,y(x,z)+h*.29,z,.538,h,.46,"788634")
+		# Low, narrow plantain leaves in cracks, grouped in the existing wear batch.
+		for k in [-1,0,1]:
+			var a=x+k*.126
+			var t=h*(.52 if k else .747)
+			var stalk=Transform3D(Basis(Vector3.BACK,-k*.517),Vector3(a,y(a,z)-.043,z))
+			w.batch(stalk.translated_local(Vector3(0,t*.5,0)).scaled_local(Vector3(.093,t,.129)),Color(["738639","849046","596e2e"][k+1]))
 	for j in 8:
 		var x=89+j*2.6
 		w.box(x,y(x,17.)+.451,17.,.189,1.623,.19,"7f6043")

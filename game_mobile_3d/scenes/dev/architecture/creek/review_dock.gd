@@ -86,7 +86,8 @@ func action(s,key:String)->void:
 			s.set_lens(0)
 	elif key in ["prev","next"] and s.plan.market:
 		var delta:=1 if key=="next" else -1
-		if tab==WALK:s.next_stop(wrapi(s.point+delta if s.point>=0 else mini(delta,0),0,s.STOPS.size()))
+		if s.vista!="":s.next_stop(wrapi(s.plan.country.LOOKS.keys().find(s.vista)+delta,0,s.plan.country.LOOKS.size()))
+		elif tab==WALK:s.next_stop(wrapi(s.point+delta if s.point>=0 else mini(delta,0),0,s.STOPS.size()))
 		else:inspect(s,wrapi(shot+delta if shot>=0 else mini(delta,0),0,s.home().shots.size() if s.home() else (FINCH.size() if s.at_finch else ALDER.size())))
 	elif key.begins_with("time"):
 		s.lab.lighting.set_phase(key.right(1).to_int())
@@ -94,7 +95,7 @@ func action(s,key:String)->void:
 	elif s.plan.market:
 		if key=="lamps":s.command("lamps")
 		elif key.begins_with("shot"):inspect(s,key.trim_prefix("shot").to_int())
-		elif key.begins_with("visit"):s.next_stop(key.right(1).to_int())
+		elif key.begins_with("visit"):s.next_stop(key.trim_prefix("visit").to_int())
 		elif key=="pin":
 			if saved.is_empty():saved=settings(s)
 			else:clear_pin()

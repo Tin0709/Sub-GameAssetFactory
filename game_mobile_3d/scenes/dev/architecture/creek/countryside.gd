@@ -23,9 +23,9 @@ var wear
 var aged=false
 var mat=ShaderMaterial.new()
 
-func build(seed_id=1926):
+func build(seed_id=1926,plots=Survey.PLOTS,lanes=[]):
 	name="Holloway Dale"
-	v=Survey.new(seed_id)
+	v=Survey.new(seed_id,plots,lanes)
 	mat.shader=preload("sward.gdshader")
 	mat.set_shader_parameter("offset",-v.LO)
 	mat.set_shader_parameter("mask",ImageTexture.create_from_image(v.land))
@@ -33,7 +33,11 @@ func build(seed_id=1926):
 
 func rebuild(kind):
 	var prefs=[2,2,1.]
+	var grasses=aged
+	var neglected=aged
 	if is_instance_valid(field):
+		grasses=wear.visible
+		neglected=mat.get_shader_parameter("fallow")==true
 		prefs=[field.quality,field.technique,field.gust]
 		for node in [field,terrain,props,wear,gear]:node.free()
 	v.configure(kind)
@@ -78,7 +82,8 @@ func rebuild(kind):
 	preload("fieldmaster.gd").new().build(gear)
 	gear.finish()
 	gear.mat.set_shader_parameter("tenant",6)
-	state(aged)
+	encroach(grasses)
+	damage(neglected)
 	print("COUNTRY ",kind," clumps ",field.volume," batches ",field.get_child_count())
 
 func state(value):

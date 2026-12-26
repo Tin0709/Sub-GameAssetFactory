@@ -5,8 +5,8 @@ const X0=-118
 const Z0=-146
 const W=324
 const D=280
-const NX=163
-const NZ=141
+const NX=1+W/CELL
+const NZ=1+D/CELL
 const LO=Vector2(X0,Z0)
 const MERCER=Vector2(146,-98)
 const MEADOW=0
@@ -33,7 +33,7 @@ var relief=FastNoiseLite.new()
 var land=Image.create_empty(W*2,D*2,false,Image.FORMAT_R8)
 var roads=[]
 var seed_value=1926
-func _init(seed_id=1926):
+func _init(seed_id=1926,plots=PLOTS,lanes=[]):
 	seed_value=seed_id
 	relief.seed=seed_id
 	relief.frequency=.012
@@ -48,9 +48,9 @@ func _init(seed_id=1926):
 			var id=MEADOW
 			if d<7.3:id=WATER if d<4.98 else SHORE
 			elif z<72:
-				for a in PLOTS:
+				for a in plots:
 					var dz=z-a[1]
-					if absf(dz)>41.:continue
+					if absf(dz)>maxf(41.,a[3]+absf(a[5])*a[2]+7.):continue
 					var dx=x-a[0]
 					var u=absf(dx+a[5]*dz+3.53*sin(z*.164)+1.1*sin(z*.46))/a[2]
 					var v=absf(dz-a[5]*dx+3.284*sin(x*.132)+2.31*cos(x*.245))/a[3]
@@ -59,6 +59,17 @@ func _init(seed_id=1926):
 						break
 			if x>0 and z>0 and z<50 and absf(z-main_z(x))<2.82:id=GRAVEL
 			land.set_pixel(i,j,Color(id/255.,0.,0.))
+	if lanes.is_empty():farm_lanes()
+	else:
+		for lane in lanes:line(lane[0],lane[1])
+	for j in D*2:
+		for i in W*2:
+			var x=X0+(i+.5)*.5
+			var z=Z0+(j+.5)*.5
+			if absf(z-stream(x))<4.98:land.set_pixel(i,j,Color(WATER/255.,0,0))
+	configure(2)
+
+func farm_lanes():
 	# Vehicles travel from the gravel turnoff north to the barn and around the fields.
 	line([[-42,-34],[-31,-34],[-31,-48],[-12,-54],[19,-58],[53,-51],[85,-55],[132,-62],[149,-72],[146,-97]],3.9)
 	line([[149,-72],[157,-40],[155,-16],[149,6],[147,main_z(147)]],4.1)
@@ -72,12 +83,6 @@ func _init(seed_id=1926):
 	line([[55,main_z(55)],[53,40],[56,53],[56,82],[62,91],[95,98],[124,89],[150,100],[166,113]],2.37)
 	line([[56,53],[41,56],[31,58],[31,65]],1.59)
 	line([[147,-91],[158,-95],[169,-109],[174,-122]],1.77)
-	for j in D*2:
-		for i in W*2:
-			var x=X0+(i+.5)*.5
-			var z=Z0+(j+.5)*.5
-			if absf(z-stream(x))<4.98:land.set_pixel(i,j,Color(WATER/255.,0,0))
-	configure(2)
 
 func line(stops:Array,width:float):
 	for k in range(1,stops.size()):
@@ -86,6 +91,7 @@ func line(stops:Array,width:float):
 		roads.append([a,b,width])
 		for i in range(int((minf(a.x,b.x)-X0-width)*2),int((maxf(a.x,b.x)-X0+width)*2)):
 			for j in range(int((minf(a.y,b.y)-Z0-width)*2),int((maxf(a.y,b.y)-Z0+width)*2)):
+				if i<0 or i>=W*2 or j<0 or j>=D*2:continue
 				var p=LO+Vector2(i+.5,j+.5)*.5
 				var d=p.distance_to(Geometry2D.get_closest_point_to_segment(p,a,b))
 				if d>width*.5+.119*sin(i*.862+j):continue

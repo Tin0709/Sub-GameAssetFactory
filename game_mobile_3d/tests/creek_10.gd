@@ -27,6 +27,17 @@ func run():
 		lab.set_process(false)
 		OS.low_processor_usage_mode=false
 		Engine.max_fps=120
+	if mode.begins_with("refine"):
+		for key in ["aged","dark"]:
+			u.nav.go("rural" if key=="aged" else "corn")
+			s.command("aged")
+			lab.lighting.set_minutes(720 if key=="aged" else 1260)
+			if key=="dark":s.set_lens(3)
+			s.lighting()
+			await sample48(key,s.view)
+		print("END refine ",fail)
+		quit(int(fail))
+		return
 	if mode.begins_with("bench") or pack!="":await benchmark(pack)
 	else:await photo()
 	if s.lens==3:s.set_lens(1)

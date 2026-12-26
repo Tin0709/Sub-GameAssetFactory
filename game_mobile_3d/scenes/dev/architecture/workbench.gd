@@ -524,7 +524,7 @@ func navigate(id):
 	close()
 	var previous=nav.lens()
 	nav.go(id)
-	if previous in ["play","eyes"] and previous in nav.cameras() and (id in ["alder","finch","cottage"] or id.begins_with("house")):
+	if previous in ["play","eyes"] and previous in nav.cameras() and (id in ["alder","finch","cottage"] or id.begins_with("house") or id in nav.RURAL.LOOKS):
 		nav.orient(previous)
 	sync()
 
