@@ -1,5 +1,14 @@
 extends Control
 var w
+var layer=0
+var targets={}
+var previous=[]
+func sync():
+	var state=[w.fly,w.camera.size,w.map_origin,w.street.player.position,w.hud.is_visible_in_tree(),layer,get_viewport_rect().size]
+	if previous!=state:
+		previous=state
+		queue_redraw()
+
 func _draw():
 	var font=ThemeDB.fallback_font
 	var screen=get_viewport_rect().size
@@ -11,28 +20,52 @@ func _draw():
 	var pins=[["Holloway Farm",147,6],["Mercer Barn",364,-98],["North Knob",277,-83],["Mill Road",465,24],["Sycamore Creek",372,-177],["Holloway Pond",285,90]]
 	if w.mode=="World":
 		pins=[["SYCAMORE FORK",-18,9],["Holloway Farm",172,6],["Mercer Barn",364,-98],["North Knob",277,-83],["Mill Road",470,24],["Sycamore Creek",372,-177],["Holloway Pond",285,90],["Clinic",-150,-10],["Elm Street",-153,143],["Laurel",-273,86],["County 6",37,264],["Ridgeline",-106,-540],["Ford",682,390],["High Meadow",549,488],["Mill Bridge",654,24],["West Ridge",-400,-117],["Pine Wood",-429,-486],["South Pastures",-345,458],["Main St · Church",-24,43],["North Bridge",-46,-189],["Mill Green",-34,62],["County Line",923,24],["East Bluff",947,-313],["West Pond",-490,334]]
-	var used=[]
+	targets.clear()
+	var hud=w.hud.is_visible_in_tree()
+	var usable=Rect2(6,105 if hud else 6,screen.x-12,screen.y-(112 if hud else 12))
+	var line=200 if w.mode=="World" else 50
+	while line*scale>screen.x*.19:line=int(line/2)
+	var used=[Rect2(10,screen.y-44-2.7*f,maxf(250.,line*scale+24),2.7*f+34)]
+	var player=w.street.player.position
+	var jade=base+Vector2(player.x,player.z)*scale
+	var eye=base+Vector2(w.map_origin.x,w.map_origin.z)*scale
+	if hud:
+		for center in [jade,eye]:used.append(Rect2(center-Vector2.ONE*10.,Vector2.ONE*20.))
+	if w.mode=="World":
+		if w.atlas_zoom<1.8:
+			pins=pins.filter(func(a):return a[0] not in ["Main St · Church","Mill Green","Clinic","Laurel","Elm Street","Holloway Pond"])
+		else:
+			pins=pins.filter(func(a):return a[0] not in ["SYCAMORE FORK","Main St · Church","Clinic","Mill Green","Elm Street","Laurel","Holloway Farm","Mercer Barn"])
+			var local=[]
+			for key in w.PLACES:
+				var point=w.PLACES[key]
+				if w.fronts.has(key):
+					if layer!=0 or w.atlas_zoom<4.:continue
+				elif key not in ["Alder Foods","Red Finch","Community Church","Holloway Farm","Station 1","Pine Hollow Motel","Main Street","Creek Clinic","Mercer Barn","Mill Green","Oak Lane","Maple Street","Elm Street","Laurel","Red Barn · H-72"]:continue
+				local.append([key,point[0],point[1]])
+			pins=local+pins
+	if layer==2:pins=[]
 	for a in pins:
-		var pt=base+Vector2(a[1],a[2])*scale
-		var size=font.get_string_size(a[0],HORIZONTAL_ALIGNMENT_LEFT,-1,f)
-		var r=Rect2(pt-Vector2(size.x/2.+6,size.y+11),size+Vector2(12,3))
-		for j in 12:
-			var hit=false
-			for prev in used:
-				if prev.grow(3).intersects(r):hit=true
-			if not hit:break
-			r.position.y-=size.y+7
-		used.append(r)
-		draw_line(pt,r.get_center(),col,1.7)
-		draw_rect(r,col)
-		draw_string(font,r.position+Vector2(6,f+1),a[0],HORIZONTAL_ALIGNMENT_LEFT,-1,f,paper)
+		var anchor=Vector2(a[1],a[2])
+		var pt=base+anchor*scale
+		if not usable.has_point(pt):continue
+		var extent=font.get_string_size(a[0],HORIZONTAL_ALIGNMENT_LEFT,-1,f)+Vector2(12,4)
+		var slot=Rect2()
+		for side in [Vector2(-.5,-1.),Vector2(-.5,0.),Vector2(0.,-.5),Vector2(-1.,-.5),Vector2(-1.,-1.),Vector2(0.,0.)]:
+			var r=Rect2(pt+side*extent+(side+Vector2.ONE*.5)*18.,extent)
+			if not usable.encloses(r):continue
+			if used.any(func(prev):return prev.grow(3).intersects(r)):continue
+			slot=r
+			break
+		if not slot.has_area():continue
+		used.append(slot)
+		targets[slot]=anchor
+		draw_line(pt,slot.get_center(),col,1.7)
+		draw_rect(slot,col)
+		draw_string(font,slot.position+Vector2(6,f+2),a[0],HORIZONTAL_ALIGNMENT_LEFT,-1,f,paper)
 		draw_circle(pt,4.,col)
 		draw_circle(pt,2.,paper)
-	# Map clicks and navigation pins share the same orthographic projection.
-	if w.hud.is_visible_in_tree():
-		var player=w.street.player.position
-		var jade=base+Vector2(player.x,player.z)*scale
-		var eye=base+Vector2(w.map_origin.x,w.map_origin.z)*scale
+	if hud:
 		var flying=w.before_map in [2,3]
 		if flying and eye.distance_to(jade)>12.:
 			draw_line(jade,eye,col,3.,true)
@@ -40,7 +73,6 @@ func _draw():
 			draw_circle(pin[0],9.,col,true,-1,true)
 			draw_circle(pin[0],6.,pin[1],true,-1,true)
 			draw_circle(pin[0],2.,col,true,-1,true)
-	var line=200 if w.mode=="World" else 50
 	var m=Vector2(24,screen.y-36)
 	draw_rect(Rect2(m-Vector2(10,2.7*f),Vector2(maxf(250.,line*scale+24),2.7*f+27)),col)
 	draw_string(font,m-Vector2(0,1.5*f),"N ↑   %d × %d m"%[w.valley.span.x,w.valley.span.y],HORIZONTAL_ALIGNMENT_LEFT,-1,f,paper)

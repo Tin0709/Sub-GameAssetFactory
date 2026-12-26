@@ -44,7 +44,7 @@ func _ready():
 	street.prepare(self)
 	camera=street.view
 	RenderingServer.viewport_set_measure_render_time(get_viewport().get_viewport_rid(),true)
-	DisplayServer.window_set_title("The Creek   ·   Sycamore Fork    /    1996    ·    CP11")
+	DisplayServer.window_set_title("The Creek   ·   Sycamore Fork    /    1996    ·    CP12")
 	var requested=get_tree().get_meta("cp12_lot","")
 	get_tree().remove_meta("cp12_lot")
 	if mode=="World":
@@ -92,6 +92,25 @@ var before_map=0
 var map_origin=Vector3.ZERO
 var map_pitch=0.
 var map_zoom=1.
+var atlas_zoom=1.
+func atlas_span()->float:
+	var screen=get_viewport().get_visible_rect().size
+	return maxf(valley.span.y,valley.span.x/screen.aspect())*1.05/atlas_zoom
+
+func move_chart(delta:Vector2):
+	var screen=get_viewport().get_visible_rect().size
+	var center=Vector2(valley.offset)+Vector2(valley.span)*.5
+	var half=(Vector2(valley.span)*1.05-screen*atlas_span()/screen.y).max(Vector2.ZERO)*.5
+	var point=(Vector2(fly.x,fly.z)+delta).clamp(center-half,center+half)
+	fly=Vector3(point.x,0.,point.y)
+	labels.queue_redraw()
+
+func zoom_chart(mouse:Vector2,step:float):
+	var prev=atlas_span()
+	atlas_zoom=clampf(atlas_zoom*step,1.,16.)
+	var screen=get_viewport().get_visible_rect().size
+	move_chart((mouse-screen*.5)*(prev-atlas_span())/screen.y)
+
 var labels
 var focus=Vector3.ZERO
 var marker=Vector3.INF
@@ -140,7 +159,8 @@ func landing(x,z):
 
 func teleport(x,z):
 	if dropdown:
-		var slot=PLACES.values().find([x,z])
+		var loc=Vector2(x,z)
+		var slot=PLACES.values().slice(0,dropdown.item_count).find_custom(func(v):return Vector2(v[0],v[1])==loc)
 		dropdown.select(slot)
 		if slot<0:dropdown.text="Đến địa điểm"
 	var pos=Vector3(x,spawn_height(x,z),z)
@@ -160,6 +180,7 @@ func teleport(x,z):
 
 func set_camera(which):
 	if which==4 and lens_id!=4:
+		atlas_zoom=1.
 		before_map=lens_id
 		map_origin=fly if lens_id>=2 else street.player.position
 		map_pitch=street.pitch
@@ -287,6 +308,7 @@ func ui():
 	fit_hud()
 
 func fit_hud():
+	if lens_id==4:move_chart(Vector2.ZERO)
 	var ratio=clampf((get_viewport().get_visible_rect().size.x-28.)/maxf(1.,hud.get_parent().get_combined_minimum_size().x),.5,1.)
 	hud.get_parent().scale=Vector2.ONE*ratio
 	readout.scale=Vector2.ONE*ratio
@@ -300,6 +322,10 @@ func _unhandled_input(e):
 			KEY_TAB:set_camera((lens_id+1)%5)
 			KEY_F:set_camera(0 if lens_id==2 else 2)
 			KEY_M:toggle_map()
+			KEY_L:
+				if lens_id==4:
+					labels.layer=(labels.layer+1)%3
+					labels.queue_redraw()
 			KEY_N:cycle_state()
 			KEY_P:stats=not stats
 			KEY_T:set_hour((lighting.minutes+90)%1440)
@@ -310,16 +336,25 @@ func _unhandled_input(e):
 				street.covered=not street.covered
 				street.update_cover()
 			KEY_ESCAPE:set_camera(0)
+	if e is InputEventMouseMotion and lens_id==4 and e.button_mask&MOUSE_BUTTON_MASK_RIGHT:
+		move_chart(-e.relative*atlas_span()/get_viewport().get_visible_rect().size.y)
 	if e is InputEventMouseMotion and Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT) and lens_id<3:
 		street.orbit-=e.relative.x*.005
 		street.pitch=clamp(street.pitch+e.relative.y*.005,.23 if lens_id==0 else -1.38,1.48)
 	if e is InputEventMouseButton and e.pressed:
 		if e.button_index==MOUSE_BUTTON_LEFT and lens_id==4:
 			var pos=camera.project_position(e.position,840)
+			if labels.is_visible_in_tree():
+				for rect in labels.targets:
+					if rect.has_point(e.position):
+						var pin=labels.targets[rect]
+						teleport(pin.x,pin.y)
+						return
 			if safe(pos):teleport(pos.x,pos.z)
 		if e.button_index in [MOUSE_BUTTON_WHEEL_DOWN,MOUSE_BUTTON_WHEEL_UP]:
 			var factor=1.13 if e.button_index==MOUSE_BUTTON_WHEEL_DOWN else .89
-			if lens_id==2:rate=clampf(rate/factor,2.,150.)
+			if lens_id==4:zoom_chart(e.position,1.28 if factor<1. else 1./1.28)
+			elif lens_id==2:rate=clampf(rate/factor,2.,150.)
 			else:street.zoom=clampf(street.zoom*factor,.34,2.7)
 func safe(v):
 	return Rect2(Vector2(valley.offset),Vector2(valley.span)).grow(-.73).has_point(Vector2(v.x,v.z))
@@ -360,11 +395,10 @@ func _process(dt):
 			camera.set_perspective(59.,.065,710.)
 			camera.transform=Transform3D(Basis(Vector3.UP,street.orbit)*Basis(Vector3.RIGHT,-street.pitch),fly)
 		else:
-			var aspect=get_viewport().get_visible_rect().size.aspect()
-			var scale=maxf(valley.span.y,valley.span.x/aspect)*1.05 if lens_id==4 else street.zoom*168.
+			var scale=atlas_span() if lens_id==4 else street.zoom*168.
 			camera.set_orthogonal(scale,.2,1200.)
 			camera.transform=Transform3D(Basis(Vector3.RIGHT,-PI/2.),fly+Vector3.UP*(840. if lens_id==4 else 175.))
-			if lens_id==4:labels.queue_redraw()
+			if lens_id==4:labels.sync()
 		street.update_cover()
 	if lens_id!=4:
 		valley.refresh(focus)
@@ -381,7 +415,7 @@ func _process(dt):
 		elif lens_id==3:hint="WASD   Ctrl tăng tốc   /   J đưa Jade tới đây   M bản đồ   Esc về Jade"
 		elif lens_id==4:
 			hint="Vàng · Jade   /   Xanh · Camera" if before_map in [2,3] else "Vàng · Jade"
-			hint+="   /   Nhấp để di chuyển Jade   M quay lại"
+			hint+="   /   Lăn thu phóng · Kéo phải · L %s · Nhấp đưa Jade đến · M về"%["tất cả","địa danh","ẩn nhãn"][labels.layer]
 		readout.text=hint+suffix
 		if stats:
 			readout.text+="\nX %.1f    Y %.1f    Z %.1f     ·     %d FPS    %d ô gần / %d chờ    %d draws    %d tris"%[focus.x,focus.y,focus.z,Engine.get_frames_per_second(),valley.near.size(),valley.queue.size(),Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME),Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME)]
