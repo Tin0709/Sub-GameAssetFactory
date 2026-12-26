@@ -9,7 +9,7 @@ var failed=0
 func _initialize():
 	run.call_deferred()
 
-func section(label:String,points:Array,width:float,length:float,height:float):
+func section(label:String,points:Array,width:float,length:float,height:float,datum:=0.):
 	hull.size=Vector3(width,height,length)
 	var first=null
 	var hits=0
@@ -19,7 +19,7 @@ func section(label:String,points:Array,width:float,length:float,height:float):
 		var steps=ceili(a.distance_to(b)/.45)
 		for n in steps+1:
 			var p=a.lerp(b,float(n)/steps)
-			probe.transform=Transform3D(Basis(Vector3.UP,-(b-a).angle()-PI*.5),Vector3(p.x,height*.5+.16,p.y))
+			probe.transform=Transform3D(Basis(Vector3.UP,-(b-a).angle()-PI*.5),Vector3(p.x,datum+height*.5+.16,p.y))
 			var collisions=world.get_world_3d().direct_space_state.intersect_shape(probe,1)
 			count+=1
 			if collisions.is_empty():continue
@@ -78,6 +78,14 @@ func run():
 			for side in [-1,1]:
 				var d=tangent.orthogonal()*route[4]*.25*side
 				section(str(a)+" toward "+str(b)+" lane "+str(side),[start+d,end+d],2.18,5.12,2.42)
+	for row in [[654,24,1,0],[-46,-189,0,1],[214,-138,0,1]]:
+		var center=Vector2(row[0],row[1])
+		var along=Vector2(row[2],row[3])
+		world.teleport(center.x,center.y)
+		for frame in 5:await physics_frame
+		for lane in ([0] if row[0]==214 else [-1.86,1.86]):
+			var q=center+along.orthogonal()*lane
+			section("Bridge "+str(center)+" lane "+str(lane),[q-16.*along,q+16.*along],2.55,8.4,3.35,1.5 if row[0]==214 else 0.)
 	world.teleport(141.,-32.)
 	for i in 5:await physics_frame
 	for z in [-41.,-35.,-29.]:

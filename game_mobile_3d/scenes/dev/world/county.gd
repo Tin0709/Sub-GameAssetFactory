@@ -103,8 +103,7 @@ func bridge(x,z,rot,wood):
 		p.wall(0,y+.48,s*(w*.5-.13),span,.95,.17)
 		for i in range(0,int(span)+1,2):
 			p.box(i-span*.5,y+.39,s*(w*.5-.13),.17,1.11,.19,"5c4b39" if wood else "8e928d")
-		for end in [-1,1]:
-			p.box(end*8.,y-3.2,s*(w*.5-.6),.85,5.7,.94,"66503c" if wood else "817970")
+	preload("abutments.gd").new().build(p,land,wood,y,w,span)
 	p.frame=Transform3D.IDENTITY
 
 func lot_home(lot,urban:=false):
