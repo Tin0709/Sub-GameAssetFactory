@@ -248,6 +248,24 @@ func toast(t):
 	place()
 
 
+func details(box):
+	var f=lab.furniture
+	if f.group>=0 or lab.building:
+		var row=f.SETS[f.group] if f.group>=0 else lab.Library.ENTRIES[lab.building]
+		if row.get("note","")!="":label(box,row.note,MUTED,14,true)
+	if not f.pair_row.is_empty():
+		for j in 2:
+			var piece=f.pieces[f.solo if j==0 else -1]
+			var dims=(piece.basis*piece.mesh.get_aabb().size).abs()/piece.scale
+			label(box,"%s   %.2f × %.2f × %.2f khối"%[f.collection_name() if j==0 else "MD2",dims.x,dims.z,dims.y],GOLD,14,true)
+	elif lab.jade.visible:
+		var d=lab.furniture_bounds.size
+		label(box,"Rộng × sâu × cao\n%.2f × %.2f × %.2f m"%[d.x,d.z,d.y],GOLD)
+	elif f.group>=0 or lab.building:
+		var b=lab.bounds.size
+		label(box,"%d tam giác\n%.2f × %.2f × %.2f khối"%[lab.ref_count,b.x,b.z,b.y],GOLD)
+	else:label(box,"%d tam giác   ·   16 px / khối\n1 khối mẫu = 0,896 m"%lab.counts[lab.part],GOLD)
+
 func sync():
 	var s=lab.street
 	var h=lab.home
@@ -265,7 +283,10 @@ func sync():
 	tabs.dest.text=nav.entries()[id][1]
 	tabs.cam.text=Route.CAMS[nav.lens()]
 	if s and s.review.shot>=0:tabs.cam.text="Cận cảnh"
+	if s and s.review.shot>=0:tabs.cam.tooltip_text=nav.shots()[s.review.shot][0]
+	else:tabs.cam.tooltip_text="Chọn góc nhìn"
 	if id!=last_id:
+		nav.parked={}
 		last_id=id
 		DisplayServer.window_set_title("Architecture Lab   /   "+tabs.dest.text)
 	for key in tabs:
@@ -475,7 +496,10 @@ func open_first(_q):
 
 func navigate(id):
 	close()
+	var previous=nav.lens()
 	nav.go(id)
+	if previous in ["play","eyes"] and previous in nav.cameras() and (id in ["alder","finch","cottage"] or id.begins_with("house")):
+		nav.orient(previous)
 	sync()
 
 func viewpoint(id):
@@ -636,6 +660,7 @@ func contents(box):
 			elif h:options(box,h.PROFILES.map(func(a):return a.title),"scale",h.profile)
 			elif f.can_pair(f.solo if f.solo>=0 else (5 if f.group==f.HEARTH else 0)):
 				choice(box,"Đặt cạnh mẫu tham chiếu","compare",not f.pair_row.is_empty())
+				details(box)
 			else:label(box,"Hãy chọn món có mẫu đối chiếu.")
 		"debug":
 			var camera=get_viewport().get_camera_3d()
@@ -645,6 +670,7 @@ func contents(box):
 				var actor=s.player if s else h.player
 				if actor:label(box,"Jade   "+str(actor.position.snapped(Vector3.ONE*.01)),MUTED,14,true)
 			else:
+				details(box)
 				label(box,"Chọn một mặt trong cảnh để kiểm tra tam giác. Nhấn A để tô cùng ô ảnh.",MUTED,14,true)
 				choice(box,"Lưới UV","mode3",lab.mode==3)
 		"perf":

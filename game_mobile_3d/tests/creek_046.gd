@@ -16,7 +16,12 @@ func run():
 	OS.low_processor_usage_mode=false
 	u=lab.workbench
 	u.sticky=false
-	if mode=="views":u.navigate("item0")
+	if mode=="views":u.nav.go("item0")
+	if mode=="resume":
+		check(u.nav.current()=="house2","restore last launch")
+		print("RESUME ",u.nav.current())
+		quit(int(fail))
+		return
 	lab.foreground=true
 	await wait_frames(10)
 	if mode!="views":
@@ -81,7 +86,7 @@ func validate_ui():
 func exercise():
 	print("SIZE ",root.size," ",root.get_visible_rect())
 	if mode=="size" and OS.get_cmdline_user_args().size()>2:check(root.size.y==1440,"height")
-	u.navigate("house2")
+	u.nav.go("house2")
 	u.scrub(810)
 	s=lab.street
 	s.next_stop(6)
@@ -175,6 +180,8 @@ func exercise():
 	await click_at(u.slider.get_global_rect().get_center())
 	check(abs(lab.lighting.minutes-720)<6,"slider")
 	u.navigate("finch")
+	check(u.nav.lens()=="play" and s.at_finch,"keep walk")
+	u.viewpoint("orbit")
 	await capture_viewport("finch")
 	u.viewpoint("top")
 	await capture_viewport("gas_top")
@@ -207,7 +214,7 @@ func exercise():
 		check(u.nav.current()==state.destination,"restore target "+id)
 		if lab.home:await capture_viewport("home")
 		if id=="set7":await capture_viewport("hearth")
-	u.navigate("house2")
+	u.nav.go("house2")
 	u.sticky=true
 	u.remember()
 	u.sticky=false
