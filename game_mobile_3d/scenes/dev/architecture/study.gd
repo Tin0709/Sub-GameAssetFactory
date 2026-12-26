@@ -37,6 +37,7 @@ var mill:=Mill.new()
 var ground:=MeshInstance3D.new()
 var material:=ShaderMaterial.new()
 var atlas:Texture2D
+var workbench
 var panel:=PanelUI.new()
 var geometry:Array[Array]=[]
 var counts:=[0]
@@ -94,6 +95,9 @@ func set_foreground(focused:bool)->void:
 	apply_budget()
 
 func _input(event:InputEvent)->void:
+	if workbench and workbench.route_input(event):
+		get_viewport().set_input_as_handled()
+		return
 	if not foreground:return
 	if event is InputEventMouseMotion and not event.button_mask:return
 	if event is InputEventMouse or event is InputEventKey or event is InputEventScreenDrag:
@@ -178,6 +182,11 @@ func _ready()->void:
 	$Interface.add_child(panel)
 	get_viewport().size_changed.connect(view)
 	reset()
+	if not get_meta("legacy_inspector",false):
+		workbench=preload("res://scenes/dev/architecture/workbench.gd").new()
+		panel.clock.hide()
+		$Interface.add_child(workbench)
+		workbench.setup(self)
 	if "--homes" in OS.get_cmdline_user_args() or "--alder" in OS.get_cmdline_user_args() or "--fuel" in OS.get_cmdline_user_args():
 		get_tree().process_frame.connect(open_alder,CONNECT_ONE_SHOT)
 	print("ARCHITECTURE triangles=",counts," profiles=",lighting.active," grass=",grass_ready)
@@ -508,7 +517,7 @@ func command(action:String)->void:
 			camera.make_current()
 			panel.texture_filter=CanvasItem.TEXTURE_FILTER_NEAREST
 			panel.layout_clock()
-			panel.clock.show()
+			if not workbench:panel.clock.show()
 			$Interface.show()
 			refresh()
 		else:street.command(action)
@@ -581,6 +590,7 @@ func command(action:String)->void:
 	refresh()
 
 func _unhandled_input(event:InputEvent)->void:
+	if workbench and workbench.pause_motion:return
 	if event is InputEventKey and event.pressed and not event.echo and event.keycode==KEY_Z:
 		command("fps")
 		return

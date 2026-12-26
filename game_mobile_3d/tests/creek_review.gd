@@ -8,6 +8,7 @@ func setup():
 	mode=args[1]
 	DirAccess.make_dir_recursive_absolute(out)
 	lab=load("res://scenes/dev/architecture/ArchitectureLab.tscn").instantiate()
+	lab.set_meta("legacy_inspector",true) # Coordinate fixtures for the original inspector.
 	root.add_child(lab)
 	current_scene=lab
 	lab.set_process(false)

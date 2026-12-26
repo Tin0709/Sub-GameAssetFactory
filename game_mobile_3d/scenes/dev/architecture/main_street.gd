@@ -35,6 +35,7 @@ var settling:=false
 const STOPS:=[Vector2(-9.9,5.75),Vector2(-2.36,1.8),Vector2(1.92,5.81),Vector2(9.,1.),Vector2(8.58,-5.12),Vector2(-10.8,-7.),Vector2(-10.8,-14.),Vector2(-6.,15.)]
 const NAMES:=["Rau quả","Dãy kệ","Thu ngân","Đông lạnh","Nhân viên","Trong kho","Nhập hàng","Lối vào"]
 
+var wide_area:=false
 var inspect_lower:=false
 var residential:=-1
 var location:=""
@@ -284,6 +285,7 @@ func lighting()->void:
 	lab.lighting.sun.directional_shadow_max_distance=[390.,300.,114.,46.][lens]
 
 func set_lens(index:int,extra:=false)->void:
+	wide_area=false
 	review.shot=-1
 	review.pair=false
 	lens=index
@@ -374,6 +376,7 @@ func moving()->bool:
 func _process(dt:float)->void:
 	if not plan:return
 	if settling:update_cover()
+	if lab.workbench and lab.workbench.pause_motion:return
 	if lens==3:
 		if player:
 			target=player.showcase_display_position()
@@ -414,8 +417,9 @@ func command(action:String)->void:
 			update_cover()
 		"block":neighbourhood()
 		"pair":
-			residential=-1
 			if not plan.station:return
+			residential=-1
+			at_finch=false
 			set_lens(1)
 			review.pair=true
 			target=plan.station.to_global(Vector3(-28.,2.,5.))
@@ -496,7 +500,7 @@ func handle(event:InputEvent)->void:
 		elif lab.get_node("Interface").visible:lab.panel.hover(event.position)
 	elif event is InputEventMouseButton and event.pressed:
 		if event.button_index in [MOUSE_BUTTON_WHEEL_UP,MOUSE_BUTTON_WHEEL_DOWN]:
-			zoom=clampf(zoom*(.88 if event.button_index==MOUSE_BUTTON_WHEEL_UP else 1./.88),.5 if lens>=2 else .09,1.55 if lens>=2 else 2.)
+			zoom=clampf(zoom*(.88 if event.button_index==MOUSE_BUTTON_WHEEL_UP else 1./.88),.5 if lens>=2 else .09,1.55 if lens>=2 else (8. if wide_area else 2.))
 			frame_view()
 		elif event.button_index==MOUSE_BUTTON_LEFT and lab.get_node("Interface").visible:
 			lab.panel.press(event.position)

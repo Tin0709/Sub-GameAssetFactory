@@ -137,6 +137,9 @@ func _draw()->void:
 	draw_set_transform(Vector2.ZERO,0.,Vector2.ONE*ratio)
 	var w:=viewport.x/ratio
 	var h:=viewport.y/ratio
+	if lab.workbench:
+		if not lab.street and not lab.home and not lab.sample.is_empty():detail(w-306)
+		return
 	if lab.street:
 		lab.street.review.draw(self,w,h)
 		return
@@ -312,5 +315,6 @@ func press(p:Vector2)->bool:
 		lab.command(action)
 		return true
 	var w:=get_viewport_rect().size.x/ratio
+	if lab.workbench:return not lab.street and not lab.home and not lab.sample.is_empty() and Rect2(w-306,22,284,right_height()).has_point(p/ratio)
 	var right:=Rect2(w-306,22,284,right_height()) if not lab.sample.is_empty() else Rect2(w-266,22,244,right_height())
 	return Rect2(22,22,222,632).has_point(p/ratio) or right.has_point(p/ratio)

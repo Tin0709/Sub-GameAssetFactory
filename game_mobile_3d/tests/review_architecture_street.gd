@@ -38,6 +38,7 @@ func run():
 		DirAccess.make_dir_recursive_absolute(out)
 		tile(board,Image.load_from_file(args[1]),0,0,640,360)
 	lab=LAB.instantiate()
+	lab.set_meta("legacy_inspector",true) # Coordinate fixtures for the original inspector.
 	root.add_child(lab)
 	current_scene=lab
 	await process_frame

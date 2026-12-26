@@ -322,6 +322,7 @@ func test()->void:
 	var previous_low_power:=OS.low_processor_usage_mode
 	if DisplayServer.get_name()!="headless":Engine.max_fps=48
 	lab=load("res://scenes/dev/architecture/ArchitectureLab.tscn").instantiate()
+	lab.set_meta("legacy_inspector",true) # Coordinate fixtures for the original inspector.
 	root.add_child(lab)
 	current_scene=lab
 	for i in 10:await process_frame
