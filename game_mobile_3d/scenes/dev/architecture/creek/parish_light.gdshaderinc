@@ -3,7 +3,7 @@ bool live=power && (circuit==0 || circuit==1);
 if(print_id==336. || print_id==337.){
 	EMISSION+=col*glass_gain*(.73*(1.-night)+(live?1.87:.04)*night);
 }
-if(p.y<2.45 && abs(p.x)<5.18 && p.z<5.8 && p.z> -8.22 && glass_gain>0.){
+if(night<1. && p.y<2.45 && abs(p.x)<5.18 && p.z<5.8 && p.z> -8.22 && glass_gain>0.){
 	float sx=abs(parish_sun.x);
 	// The fellowship wing occupies the lower west windows.
 	float reach=(5.39-sign(parish_sun.x)*p.x)/max(.14,sx);

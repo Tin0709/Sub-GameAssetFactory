@@ -132,7 +132,10 @@ func benchmark(pack):
 	if pack!="":return
 	u.nav.go("house8")
 	s.command("fresh")
-	for k in ["nave","plain","gold","goldoff","indoor","darkglass","follow","eyes"]:
+	var compare=["nave","plain","gold","goldoff","indoor","darkglass"]
+	if mode.begins_with("bench2"):
+		compare=["plain","nave","goldoff","gold","darkglass","indoor"]
+	for k in compare+["follow","eyes"]:
 		lab.lighting.set_minutes(910 if k in ["gold","goldoff"] else 1260 if k in ["indoor","darkglass"] else 720)
 		s.home().tint=k not in ["plain","goldoff","darkglass"]
 		if k=="follow":s.next_stop(2)
