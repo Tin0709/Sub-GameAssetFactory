@@ -102,6 +102,8 @@ func roof(at,extent,angle=0.):
 func paint_streets():
 	var plan=world.street.plan
 	var roads=plan.map_roads.duplicate()
+	for path in plan.map_tracks:
+		streets.draw_line(path[0],path[1],Color("dfc38b"),path[2])
 	if not plan.trial:
 		for x in range(-100,100,4):
 			streets.draw_rect(Rect2(x,56.5+roundf(3*sin(x*.084)),4,11),LAKE)
@@ -120,6 +122,9 @@ func paint_streets():
 		roof(Vector2(item.position.x,item.position.z),dimensions[i] if i<dimensions.size() else Vector2(12,10),-item.rotation.y)
 	for item in [plan.market,plan.station]:
 		roof(Vector2(item.position.x,item.position.z),Vector2(34,20) if item==plan.market else Vector2(19,10),-item.rotation.y)
+	if not plan.trial:
+		for shed in [Vector2(-535,65),Vector2(-432,65),Vector2(234,312)]:
+			roof(shed,Vector2(10,6))
 	if plan.clinic:roof(Vector2(-150,-16),Vector2(37,26))
 
 func paint_overlay():

@@ -126,6 +126,10 @@ func landing(x,z):
 	return last_ok
 
 func teleport(x,z):
+	if dropdown:
+		var slot=PLACES.values().find([x,z])
+		dropdown.select(slot)
+		if slot<0:dropdown.text="Đến địa điểm"
 	var pos=Vector3(x,spawn_height(x,z),z)
 	valley.refresh(pos,true)
 	street.plan.update_houses(pos,pos,false)
@@ -231,6 +235,7 @@ func ui():
 	back.pressed.connect(back_to_lab)
 	dropdown=tool(hud,OptionButton.new())
 	for k in PLACES.keys().slice(0,PLACES.size() if mode=="World" else 10):dropdown.add_item(k)
+	dropdown.tooltip_text="Đưa Jade tới một địa điểm"
 	dropdown.item_selected.connect(func(i):
 		var loc=PLACES.values()[i]
 		teleport(loc[0],loc[1]))
@@ -361,7 +366,9 @@ func _process(dt):
 		if lens_id==2:
 			hint="WASD   Ctrl tăng tốc   Space lên   Shift xuống   /   J đưa Jade tới đây   F về Jade   M bản đồ   ·   %.0f m/s"%(rate*(4. if Input.is_key_pressed(KEY_CTRL) else 1.))
 		elif lens_id==3:hint="WASD   Ctrl tăng tốc   /   J đưa Jade tới đây   M bản đồ   Esc về Jade"
-		elif lens_id==4:hint="Nhấp để đưa Jade tới điểm đã chọn   /   M quay lại   Esc về Jade"
+		elif lens_id==4:
+			hint="Vàng · Jade   /   Xanh · Camera" if before_map in [2,3] else "Vàng · Jade"
+			hint+="   /   Nhấp để di chuyển Jade   M quay lại"
 		readout.text=hint+suffix
 		if stats:
 			readout.text+="\nX %.1f    Y %.1f    Z %.1f     ·     %d FPS    %d ô gần / %d chờ    %d draws    %d tris"%[focus.x,focus.y,focus.z,Engine.get_frames_per_second(),valley.near.size(),valley.queue.size(),Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME),Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME)]

@@ -1,11 +1,12 @@
 # The Creek · CP11 · World Exploration
 
-Mở `res://scenes/dev/world/World.tscn` bằng Godot 4.7.2 Mobile. Đây là điểm vào riêng. F5 của dự án, ArchitectureLab, Building và dữ liệu phản hồi giữ nguyên ở mốc 601f7c45.
+Mở `res://scenes/dev/world/World.tscn` bằng Godot 4.7.2 Mobile. Trong Architecture Lab chọn **World · 3 km²** trên thanh chính hoặc **CP11** trong Mốc nội dung. Nút **‹ Architecture Lab** trở lại bàn xem. Hai chế độ chuyển cảnh trong cùng cửa sổ để tránh tải trùng thị trấn. F5 của dự án, ArchitectureLab, Building và dữ liệu phản hồi giữ nguyên ở mốc 601f7c45.
 
 ## Khám phá
 
 - Jade bắt đầu ở sân Holloway Farm. WASD di chuyển, Shift đổi đi/chạy theo profile hiện có, Space nhảy. Giữ chuột phải kéo để xoay. Con lăn thay đổi khoảng nhìn hoặc tốc độ bay.
-- Tab chuyển Jade, tầm mắt, bay, nhìn thẳng xuống và bản đồ. F bay, Q/E xuống/lên, Shift tăng tốc, J đưa Jade đến mặt đất bên dưới. M mở bản đồ, nhấp vào đất để tới đó. Esc về Jade. B đổi mái tại nơi có hỗ trợ.
+- Tab chuyển Jade, tầm mắt, bay, nhìn thẳng xuống và bản đồ. F bật camera bay hoặc quay về Jade. Khi bay dùng WASD, Ctrl tăng tốc 4×, Space lên, Shift xuống, Q/E vẫn xuống/lên. J đưa Jade đến điểm đứng hợp lệ gần mặt đất bên dưới.
+- Minimap ở góc dưới phải, bắc ở trên. Mũi tên chỉ hướng nhìn. Khi bay, chấm vàng chỉ Jade, kể cả khi Jade xa ngoài khung. Cuộn trên minimap để đổi tỷ lệ, nhấp hoặc nhấn M để mở bản đồ. M lần nữa khôi phục góc camera. Nhấp vào đất trên bản đồ lớn để tới đó. Esc về Jade. B đổi mái tại nơi có hỗ trợ.
 - Menu đầu tiên chọn mốc. Thanh kéo giờ địa phương, T tiến 90 phút. N đổi 1996 và hậu dịch. R đặt hoặc bỏ mốc đo khoảng cách 3D từ vị trí hiện tại. P hiện tọa độ, FPS, số ô gần, hàng chờ địa hình, draw calls và primitive. H ẩn giao diện.
 - Menu bên phải nạp lại scene với World hoặc ô thử A/B/C. Chuyển mẫu đưa Jade về sân trại. Các mẫu thử có biên riêng, không phải ba world lớn. Vùng phía tây của ô thử là phông nền.
 - Mở ArchitectureLab để dùng Furniture Inspector/Studio và ghi feedback theo ID gốc. Các lô thử không có kênh phản hồi riêng. Không đồng bộ trạng thái N từ World vào lab.

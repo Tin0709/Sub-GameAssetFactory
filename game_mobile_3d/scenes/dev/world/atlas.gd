@@ -28,6 +28,18 @@ func _draw():
 		draw_string(font,r.position+Vector2(6,f+1),a[0],HORIZONTAL_ALIGNMENT_LEFT,-1,f,paper)
 		draw_circle(pt,4.,col)
 		draw_circle(pt,2.,paper)
+	# Map clicks and navigation pins share the same orthographic projection.
+	if w.hud.is_visible_in_tree():
+		var player=w.street.player.position
+		var jade=base+Vector2(player.x,player.z)*scale
+		var eye=base+Vector2(w.map_origin.x,w.map_origin.z)*scale
+		var flying=w.before_map in [2,3]
+		if flying and eye.distance_to(jade)>12.:
+			draw_line(jade,eye,col,3.,true)
+		for pin in [[jade,Color("ffcb60")],[eye,Color("83ffe1")]] if flying else [[jade,Color("ffcb60")]]:
+			draw_circle(pin[0],9.,col,true,-1,true)
+			draw_circle(pin[0],6.,pin[1],true,-1,true)
+			draw_circle(pin[0],2.,col,true,-1,true)
 	var line=200 if w.mode=="World" else 50
 	var m=Vector2(24,screen.y-36)
 	draw_rect(Rect2(m-Vector2(10,2.7*f),Vector2(maxf(250.,line*scale+24),2.7*f+27)),col)
