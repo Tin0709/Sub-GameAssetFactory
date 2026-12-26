@@ -65,6 +65,37 @@ func measure6(pack):
 		lab.lighting.sun.shadow_enabled=shadows
 	if pack=="":await station6()
 
-func tour6():pass
+func tour6():
+	check(u.nav.current()=="row" and u.nav.stage()=="CP07","entry")
+	s.command("fresh")
+	for h in [780,1095,1260]:
+		var k={780:"day",1095:"evening",1260:"night"}[h]
+		lab.lighting.set_minutes(h)
+		u.nav.go("row")
+		await shot47(k,24)
+		for i in 3:
+			var id="house"+str(i+5)
+			u.nav.go(id)
+			check(u.nav.current()==id,"nav "+id)
+			var b=s.home()
+			var f=k+str(i)
+			await shot47(f,21)
+			for j in b.shots.size():
+				if (mode=="shell" or h==1095) and j not in [0,1,6]:continue
+				u.action("shot"+str(j))
+				check(s.review.shot==j,"preset")
+				await shot47(f+"_"+str(j),5)
+			if mode=="shell" or h==1095:continue
+			s.next_stop(3)
+			await shot47(f+"play",64)
+			for j in 3:check(s.plan.homes[5+j].cover.hidden==(i==j),"independent roof")
+			s.pov()
+			await shot47(f+"eyes",64)
+			check(not b.cover.hidden,"restore")
+			s.pov()
+			s.focus_level(0)
+			await shot47(f+"plan",65)
+			if not s.covered:s.command("roof")
+			await wait_frames(60)
 func studio6():pass
 func station6():pass
