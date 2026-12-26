@@ -19,6 +19,10 @@ uniform bool fuel_apron=false;
 uniform float spill_start=9.7;
 uniform float canopy_reveal=0.;
 uniform bool power = true;
+uniform sampler2D plates : source_color, filter_nearest, repeat_disable;
+uniform int circuit=0;
+uniform vec2 envelope=vec2(16.8,9.73);
+varying vec3 unit_pos;
 varying vec3 p;
 varying flat vec3 n;
 varying flat vec3 tangent_u;
@@ -32,6 +36,7 @@ void vertex(){
 	vec3 keep=vec3(UV.x==0.?1.:0.,UV.x==1.?1.:0.,UV.x==2.?1.:0.);
 	if(!flat_lod)VERTEX-=sign(VERTEX)*(1.-keep)*INSTANCE_CUSTOM.x/sides;
 	local=VERTEX*sides;
+	unit_pos=VERTEX;
 	vec3 face=abs(NORMAL);
 	bool top=face.y>.75;
 	plane=top?local.xz:face.x>.75?local.zy:local.xy;
@@ -57,7 +62,8 @@ void fragment(){
 		if(spec.w>=2. && spec.w<4. && uncover(VERTEX,FRAGCOORD.xy))discard;
 		if(cutaway && p.y>.14 && obstructs(VERTEX,FRAGCOORD.xy))discard;
 	}
-	float id=spec.y;
+	float id=mod(spec.y,32.);
+	float print_id=floor(spec.y/32.);
 	vec2 cell=plane*.25;
 	if(id==3.)cell/=1.22;
 	vec2 grid=id==16.?vec2(0.):vec2(mod(id,4.),floor(id/4.));
@@ -68,7 +74,25 @@ void fragment(){
 	float pat=mix(textureLod(patterns,uv,floor(lod)).r,textureLod(patterns,uv,ceil(lod)).r,fract(lod));
 	vec3 col=COLOR.rgb*mix(.5,1.5,pat);
 	vec3 normal=n,u=tangent_u,v=tangent_v;
-	if(residence && abs(normal.y)<.6 && id==11. && abs(normal.z)+abs(normal.x)>.999){
+	if(print_id>0. && print_id<=4. && unit_pos.z>=-.001){
+		float idx=print_id-1.;
+		vec2 plate=vec2(mod(idx,2.),floor(idx*.5));
+		vec2 texel=clamp(vec2(unit_pos.x,-unit_pos.y)+.5,vec2(.008),vec2(.992));
+		vec4 ink=texture(plates,(plate+texel)*.5);
+		col=mix(col,ink.rgb,ink.a*(print_id<4.?1.:smoothstep(.47,.49,unit_pos.z)));
+	}else if(print_id==5.){
+		float stripe=1.-smoothstep(.034,.04,abs(local.y+.123));
+		float patch=mod(floor(local.x*3.5)+floor(local.z*3.5),2.);
+		col=mix(col*(1.+.085*patch),vec3(.88,.785,.61)*(.62+.75*pat),stripe);
+	}else if(print_id==6.){
+		vec2 st=abs(unit_pos.xz);
+		float border=max(st.x,st.y);
+		float medallion=abs(fract(1.5+unit_pos.x*4.)-.5)+st.y*5.;
+		if(abs(border-.46)<.012 || (medallion<.33 && st.x<.34))col=vec3(.81,.71,.54);
+	}else if(print_id==7.){
+		if((unit_pos.z>.475 && abs(unit_pos.y-.172)<.068) || unit_pos.y>.48)col=vec3(.85,.756,.59);
+	}
+	if(print_id==0. && residence && abs(normal.y)<.6 && id==11. && abs(normal.z)+abs(normal.x)>.999){
 		// Woven wallpaper, viewed at room distance. Ease out before aliasing.
 		vec2 pattern=mod(floor(plane*16.),vec2(8.,12.));
 		float flower=step(abs(pattern.x-4.)+abs(pattern.y-6.),1.1);
@@ -112,15 +136,25 @@ void fragment(){
 	// Local irradiance on the building only. Exterior sky and exposure stay untouched.
 	vec4 field=vec4(0.);
 	if(use_zones || (use_spill && night>.0))field=texture(irradiance,(p.xz+vec2(24.,20.))/vec2(48.,46.));
-	float inside=use_zones?field.a*(1.-smoothstep(4.6,5.,p.y-(loft?3.2:0.))):0.;
+	// Irradiance is a plan, not an infinite prism. Test physical inner envelope
+	// before the filtered field so a roof or the outside face never inherits it.
+	vec2 margin=envelope-abs(p.xz);
+	float h=p.y-(loft?3.2:0.);
+	float ceiling=residence?3.01:(fuel_apron?3.29:4.6);
+	bool interior=min(margin.x,margin.y)>0. && h<=ceiling && h>=-.05;
+	float inside=(use_zones && interior)?field.a:0.;
 	AO=mix(1.,.13+.69*field.r,inside);
 	AO_LIGHT_AFFECT=0.;
 	float upward=clamp(normal.y*.45+.85,.45,1.27);
 	vec3 lamp=mix(vec3(1.,.947,.82),vec3(1.,.71,.41),night);
 	vec3 bounce=inside*field.r*(1.-night)*vec3(.21,.226,.245);
-	if(power){
-		bounce+=lamp*(spec.z*(.53+night*1.82)+inside*field.g*upward*(.208+night*.177));
-		if(use_spill && night>.0 && p.z>spill_start){
+	if(power && circuit!=4){
+		bool overhead=circuit==0 || circuit==1;
+		bool yard=circuit==0 || circuit==3;
+		bool source=circuit==0 || (id==11.?circuit==2:(interior?overhead:yard));
+		if(source)bounce+=lamp*spec.z*(.53+night*1.82);
+		if(overhead)bounce+=lamp*inside*field.g*upward*(residence?.118+.076*night:.208+night*.177);
+		if(yard && use_spill && night>.0 && p.z>spill_start){
 			float projection=field.b*night*(1.-smoothstep(1.1,3.8,p.y));
 			bounce+=vec3(1.,.58,.24)*projection*(1.24+.65*max(0.,-normal.z));
 		}

@@ -107,6 +107,7 @@ func use_light(material,img)->void:
 	material.set_shader_parameter("use_zones",true)
 	material.set_shader_parameter("use_spill",true)
 	material.set_shader_parameter("spill_start",depth-.1)
+	material.set_shader_parameter("envelope",Vector2(width,depth))
 	material.set_shader_parameter("residence",true)
 
 func illumination(x:float,z:float,level:int)->Color:
