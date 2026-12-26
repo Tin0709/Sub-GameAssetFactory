@@ -27,6 +27,12 @@ func run():
 		lab.set_process(false)
 		OS.low_processor_usage_mode=false
 		Engine.max_fps=120
+	if mode=="aerial":
+		lab.get_node("Interface").hide()
+		await aerial()
+		print("END aerial ",fail)
+		quit(int(fail))
+		return
 	if mode.begins_with("refine"):
 		for key in ["aged","dark"]:
 			u.nav.go("rural" if key=="aged" else "corn")
@@ -98,19 +104,25 @@ func photo():
 		s.frame_view()
 		await shot47("unlit"+str(minute),8)
 		s.home().shafts=true
+	await aerial()
+	await compare_land()
+
+func aerial():
 	lab.lighting.set_minutes(810)
 	u.nav.go("town")
 	s.lighting()
-	s.zoom=11.53
-	s.orbit=.06
-	s.pitch=1.12
-	s.target=Vector3(152.,4.,-5.)
+	s.zoom=10.957
+	s.orbit=.006
+	s.pitch=1.195
+	s.target=Vector3(152.,4.,-20.)
 	s.frame_view()
 	await shot47("world",35)
 	for hour in [455,1110,1260]:
 		lab.lighting.set_minutes(hour)
 		s.lighting()
 		await shot47("sky"+str(hour),11)
+
+func compare_land():
 	# Matched sun, viewpoint and movement when inspecting the landforms.
 	lab.lighting.set_minutes(810)
 	s.lighting()
