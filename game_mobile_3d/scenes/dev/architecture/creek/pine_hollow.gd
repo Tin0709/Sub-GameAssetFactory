@@ -40,7 +40,10 @@ func build(index:int)->void:
 	cover.setup(mat,[layers.roof])
 	condition(false)
 	stops=[["Nhận phòng",11.05,7.5],["Sổ khách",10.9,3.03],["Phòng 101",4.18,2.24],["Phòng 103",-5.1,1.59],["Phòng tắm",-5.13,-2.05],["Giặt ủi",13.8,-1.25],["Biển đường",8.,11.],["Hiên",-11.,5.22]]
-	shots=[["Sân xe",18.5,2.24,20.5,2,2.64,4],["Lễ tân",10.182,1.592,3.78,9.1,1.254,1.42],["Phòng 101",4.028,1.561,2.92,6.11,1.072,.52],["Bàn viết",-4.5,1.57,.05,-3.1,1.05,3.59],["Phòng tắm",-5.2,1.59,-1.13,-3.8,1.02,-3.72],["Giặt ủi",15.04,1.59,-1.125,13.33,1.035,-3.46],["Biển hiệu",11.24,1.52,22.61,5.5,4.42,15.44],["Dãy hiên",-13.,1.57,5.64,1.,1.47,5.26]]
+	shots=[["Sân xe",18.5,2.24,20.5,2,2.64,4],["Lễ tân",10.182,1.592,3.78,9.1,1.254,1.42],["Phòng 101",4.028,1.561,2.92,6.11,1.072,.52],["Bàn viết",-4.5,1.57,.05,-3.1,1.05,3.59],["Phòng tắm",-5.2,1.59,-1.13,-3.8,1.02,-3.72],["Giặt ủi",15.04,1.59,-1.125,13.33,1.035,-3.46],["Biển hiệu",11.24,1.52,22.61,5.5,4.42,15.44],["Dãy hiên",-13.,1.57,5.64,1.,1.47,5.26],
+		["Văn phòng",11.377,1.58,-1.015,9.45,1.067,-3.409],["Chuyến đi câu",.79,1.53,2.201,1.6,1.023,3.625],
+		["Phòng 102",.51,1.68,8.526,1.35,1.43,4.22],["Đá lạnh",10.31,1.59,6.729,13.64,1.113,5.21],
+		["Mặt sau",-13.6,2.18,-6.93,4.64,2.2,-4.63]]
 
 func illumination(x:float,z:float,_level:int)->Color:
 	var edge:=minf(width-absf(x),depth-absf(z))
@@ -132,6 +135,16 @@ func exterior():
 	base(0,-.086,0,31.31,.16,8.714,"8f7865",STONE,0.)
 	at(0,0,-FRONT,180.)
 	run_panel(-15.312,15.312)
+	# Common service run and capped vents above each bath.
+	for i in 5:
+		var center:float=-5.2+i*BAY
+		box(center,2.427,.18,.694,.491,.151,SLATE,ink(56,METAL))
+		box(center,2.705,.229,.816,.072,.228,PINE,METAL)
+	for x in [-14.98,-7.5,6.3,14.98]:
+		box(x,1.536,.455,.144,3.072,.145,IRON,METAL)
+		box(x,3.086,.573,.144,.164,.379,IRON,METAL)
+		for y in [.441,2.79]:box(x,y,.326,.217,.076,.44,PINE,METAL)
+	box(0,3.114,.621,31.89,.15,.164,PINE,METAL)
 	at(LEFT,0,0,-90.)
 	run_panel(-4.012,4.012)
 	at(width,0,0,90.)
@@ -269,10 +282,20 @@ func guest(i:int,x:float):
 	if i==1 or i==4:
 		at(x+.911,.76,3.479,180.)
 		suitcase(code)
+	if i==1:
+		# The fishing tournament handbill is pinned beside the desk.
+		at(x+2.192,1.594,3.276,-90.)
+		tag_item("derby","Áp phích giải câu cá","decor",code,"creek",BAY_SRC)
+		box(0,0,0,.794,.594,.038,MILK,ink(48,CLOTH))
+		end_item()
+	if i==3:
+		at(x+1.73,.76,3.624,180.)
+		books(0,0,0,5)
 	if i==2:
-		at(x+1.54,.76,3.41,180.)
+		at(x+1.24,.76,3.41,173.)
 		tag_item("post","Thư gửi về nhà","office",code,"postcard",BAY_SRC)
-		box(0,.012,0,.392,.024,.25,MILK,ink(47,CLOTH))
+		box(0,.012,0,.412,.024,.274,MILK,ink(47,CLOTH))
+		box(-.326,.012,0,.202,.024,.157,MILK,ink(55,CLOTH))
 		box(.116,.034,0,.023,.022,.221,RED,WOOD)
 		end_item()
 
@@ -357,15 +380,22 @@ func reception():
 func court():
 	at(0,0,0)
 	layer="court"
-	box(0,-.064,11.02,32.28,.108,8.2,"968c7d",ROAD)
+	# Drop the approach below the diagonal asphalt and above its shoulder.
+	box(-2.61,-.064,11.02,27.06,.108,8.2,"968c7d",ROAD)
+	box(13.53,-.064,8.539,5.22,.108,3.238,"968c7d",ROAD)
+	box(11.91,-.086,12.58,10.,.10,5.02,"968c7d",ROAD)
+	box(-5.1,-.085,19.11,6.832,.10,8.98,"968c7d",ROAD)
+	for i in 2:
+		var edge:float=-8.587+i*6.974
+		box(edge,.036,18.685-i*.974,.142,.167,7.13-i*1.948,CREAM,STONE)
 	box(17.46,-.072,3.379,2.64,.116,19.7,"aca695",ROAD)
 	box(0,-.08,-5.309,32.28,.12,1.864,"a29d86",ROAD)
-	for i in 10:
+	for i in 9:
 		var x:float=-14.1+i*3.06
 		box(x,-.005,9.281,.091,.012,4.625,"e9cb84",METAL)
-		if i<9:
+		if i<8:
 			box(x+1.53,.073,7.429,1.981,.166,.208,"d5c6a5",STONE,.025)
-	for x in [-15.8,15.84]:box(x,.07,9.04,.176,.16,4.42,CREAM,STONE)
+	box(-15.8,.07,9.04,.176,.16,4.42,CREAM,STONE)
 	for j in 6:box(-13.46+j*5.02,.013,5.6,.033,.014,2.47,"7e6853",STONE)
 	at(5.5,0,15.29,32.)
 	tag_item("pine_sign","Biển Pine Hollow","shop","approach","sunset",LOT_SRC,"Lối xe vào")
@@ -417,7 +447,7 @@ func memories():
 	for i in 2:
 		frame=Transform3D(Basis(Vector3.BACK,.088 if i==0 else -.125),Vector3(.6+.91,1.31+.482*i,4.418))
 		box(0,0,0,2.654,.241,.064,CEDAR,WOOD,.015)
-	at(10.61,1.058,1.64)
+	at(10.484,1.058,1.975)
 	# A small handwritten closure left beside the register.
 	box(-.562,.208,0,.724,.416,.071,CORD,WOOD)
 	word("CLOSED",-.562,.208,.04,.018,MILK,0.)

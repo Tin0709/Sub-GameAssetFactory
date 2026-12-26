@@ -105,7 +105,6 @@ func album():
 		await shot47(state,58)
 		s.review.inspect(s,1)
 		await shot47(state+"desk")
-		s.review.inspect(s,7)
+		s.review.inspect(s,10)
 		await shot47(state+"walk")
 	s.command("fresh")
-
