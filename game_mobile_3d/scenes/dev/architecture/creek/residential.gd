@@ -258,3 +258,180 @@ func cap()->void:
 	layer="roof"
 	at(0,floor_y,0)
 	box(0,3.014,0,width*2+.421,.097,depth*2+.421,trim,WOOD)
+
+func ranch()->void:
+	envelope([[-3.764,1.78,.95],[entrance,1.48],[2.934,3.28,.689]],[[-3.91,1.093,1.37],[.55,1.2,1.7],[3.75,1.761,.894]],[[-2.35,1.447,1.13],[2.49,1.474,1.13]],[[-2.4,1.804,.91],[1.51,1.41]])
+	partition(-1.96,-2.45,90,4.9,-1.235)
+	partition(-1.96,2.45,90,4.9,1.218)
+	partition(-3.835,0,0,3.75)
+	partition(-.35,-1.12,0,3.22,0.)
+	partition(1.26,-3.01,90,3.78)
+	cap()
+	gable(0,0,6.29,5.51,3.223,1.861,"514c49",10,1.04)
+	# Open carport tied into the eaves, shallow mono-pitch roof and masonry piers.
+	at(0,0,0)
+	for i in 5:box(6.247+.825*i,2.938-i*.07,1.05,.85,.197,7.434,"526568",RIB,.014)
+	layer="outside"
+	base(7.89,-.075,.982,4.021,.144,7.57,"aea398",STONE)
+	for z in [-2.39,1.05,4.52]:
+		base(9.679,.442,z,.476,.88,.476,paint,BRICK)
+		box(9.679,.904,z,.532,.101,.53,trim,STONE,.011)
+		base(9.679,1.756,z,.307,1.693,.307,trim,WOOD)
+		box(7.82,2.51,z,4.04,.231,.28,trim,WOOD,.013)
+	box(9.81,2.592,1.065,.23,.28,7.445,trim,WOOD,.015)
+	base(7.856,1.201,-2.399,3.418,2.49,.213,paint,BRICK)
+	zone(2.21,2.586,7.912,4.58,"Phòng khách")
+	zone(3.57,-2.77,4.43,4.313,"Bếp")
+	zone(-.35,-3.09,3.212,3.78,"Phòng tắm")
+	zone(-3.8,-2.45,3.84,4.83,"Phòng ngủ")
+	zone(-3.8,2.45,3.84,4.83,"Phòng nhỏ")
+	stops=[["Lối vào",-.68,6.2],["Phòng khách",1.03,1.42],["Bếp",2.32,-2.87],["Phòng ngủ",-3.11,-1.27],["Phòng nhỏ",-3.07,1.384],["Phòng tắm",-.26,-2.41],["Hiên xe",7.88,1.52],["Vườn sau",-.7,-6.5]]
+	shots=[["Mặt tiền",9,3,16,0,1.69,2],["Phòng khách",-.93,1.58,1.08,3.5,1.12,3.17],["Bếp",1.48,1.635,-.55,3.68,1.14,-4.53],["Phòng ngủ",-2.461,1.67,-.81,-3.997,.881,-3.647],["Phòng nhỏ",-2.45,1.58,.88,-4.22,1.12,3.77],["Phòng tắm",.556,1.598,-1.56,-.361,1.09,-4.2],["Xưởng",8.44,1.58,2.21,7.6,1.28,-2.25],["Cúp cá",6.591,1.483,.16,8.12,1.51,-2.1]]
+
+func garden()->void:
+	layer="outside"
+	at(0,0,0)
+	var rear:=9.23
+	var left:float=-7.79 if style==0 else -7.61
+	var right:float=10.15 if style==0 else 7.65
+	# Path follows the door rather than the lot centre.
+	var end:=11.09
+	for i in 6:
+		var d:float=(end-depth)/6
+		box(entrance,-.063,depth+(i+.5)*d,1.91,.132,d-.028,"c7b89f",STONE,.015)
+	if style==0:
+		for i in 4:box(7.865,-.058,5.536+i*1.583,4.153,.12,1.559,"b2aba0",STONE,.016)
+	for i in 3:
+		var w:float=right-left if i==0 else 12.27
+		at((right+left)/2 if i==0 else (left if i==1 else right),0,-rear if i==0 else -3.1,0. if i==0 else 90.)
+		hit(0,.488,0,w,1.,.14)
+		for k in 2:box(0,.31+.45*k,0,w,.119,.107,CEDAR,WOOD,.009)
+		var n:=ceili(w/.29)
+		for j in n:
+			var h:=.97+.026*sin(j*12.)
+			box(-w/2+(j+.5)*w/n,.5*h,.083,.189,h,.083,trim if style==2 else HONEY,WOOD,.011,0.,true)
+	at(entrance+1.84,0,10.527)
+	base(0,.472,0,.16,1.11,.161,WALNUT,WOOD)
+	box(0,1.09,0,.417,.316,.609,accent,METAL,.045)
+	box(0,1.254,0,.287,.077,.596,accent,METAL,.021)
+	box(0,1.087,.312,.384,.288,.036,IRON,METAL,.012)
+	box(.226,1.279,.012,.038,.352,.043,RED,METAL)
+	box(.226,1.422,.096,.046,.087,.189,RED,METAL,.008)
+	at(0,0,0)
+	for s in [-1,1]:
+		for j in 4:
+			var x:float=entrance+s*(1.824+j*.736)
+			if absf(x)>width-.28:continue
+			var z:=depth+(2.83 if style==1 else .812)
+			for k in 5:
+				box(x+cos(k*2.)*.236,.27+.05*sin(k*4),z+sin(k*2.)*.233,.497,.426+.246*cos(j+k),.452,["546535","6f8537","455e36","81923f","607639"][k],CLOTH,.043)
+				if k%2==0:box(x+cos(k*2.)*.342,.573,z+sin(k*2.)*.318,.132,.109,.142,["ecaa47","cd634d","faf4c9"][style],CLOTH,.029)
+	# Gutter, bent shoe, wall lamp and address plate.
+	for k in [-1,1]:
+		var x:float=k*(width-.165)
+		var ht:=3. if style!=2 else 6.2
+		box(x,ht/2,depth+.23,.135,ht,.143,trim,METAL,.019)
+		box(x,.118,depth+.403,.158,.149,.392,trim,METAL,.012)
+		for j in 3:box(x,.341+j*ht*.403,depth+.231,.165,.046,.161,IRON,METAL)
+	at(entrance+1.183,0,depth+.217)
+	box(0,1.949,0,.218,.409,.238,IRON,METAL,.02)
+	box(0,1.938,.145,.193,.268,.182,BULB,GLAZE,.023,1.98)
+	box(0,2.105,.103,.303,.079,.327,INK,METAL,.015)
+	box(0,1.444,-.019,.432,.262,.126,accent,WOOD,.013)
+	word(str(32+style*2),0,1.444,.054,.023)
+
+func decay()->void:
+	at(0,0,0)
+	layer="wear"
+	for j in 32:
+		var x:=rng.randf_range(-1.111,1.135)+entrance
+		box(x,.022,depth+rng.randf_range(.49,5.25),rng.randf_range(.064,.196),.017,.115,["966337","bf9446","6d5731"][j%3],CLOTH)
+	layer="greenery"
+	for k in 18:
+		var x:=width-.62+.429*sin(k*.432)
+		box(x,k*.139,depth+.289,.26,.252,.166,[MOSS,"476436","718742"][k%3],CLOTH,.029)
+	layer="story"
+	at(entrance-1.667,0,depth+1.21)
+	box(0,.215,0,.811,.59,.529,"966239",WOOD,.019)
+	for j in 3:box(0,.126+j*.144,.273,.829,.114,.036,HONEY,WOOD,.006)
+	for j in 3:
+		box(-.26+j*.247,.631,0,.177,.268,.176,[WINE,MOSS,DENIM][j],METAL,.027)
+		box(-.26+j*.247,.777,0,.179,.028,.179,SILVER,METAL,.009)
+	box(.173,.524,.175,.397,.023,.179,PAPERWHITE,CLOTH,.005)
+
+func furnish()->void:
+	layer="decor"
+	if style!=0:return
+	at(3.113,0,2.53)
+	quilt(0,0,3.951,2.808,WINE,LINEN)
+	at(1.462,0,2.63,90)
+	sofa(MOSS)
+	at(3.055,0,2.602,90)
+	table(1.313,.666,.455)
+	mug(-.251,.456,0,LINEN)
+	box(.273,.475,.046,.353,.046,.239,DENIM,CLOTH,.009)
+	at(5.07,0,2.69,-90)
+	crt()
+	at(3.829,0,-4.276)
+	kitchen(MOSS)
+	at(4.12,0,-1.627,90)
+	dining()
+	at(-4.034,0,-3.43)
+	bed(DENIM)
+	at(-2.623,0,-4.187)
+	chest(.81,2)
+	lamp(.691)
+	at(-4.78,0,-.562,180)
+	wardrobe()
+	at(-4.631,0,3.27,180)
+	bed("b75d44",1.201)
+	at(-3.146,0,4.052,180)
+	chest()
+	books(-.451,.941,0,5)
+	at(-4.813,0,.724)
+	table(1.15,.661,.791)
+	computer(0,.796,0)
+	at(-4.7,0,1.48)
+	chair(0,0)
+	at(-.146,0,-3.571)
+	washroom()
+	at(-1.347,0,-2.42,90)
+	tub()
+	at(6.606,0,-1.853)
+	laundry()
+	at(8.317,0,-1.76)
+	table(2.235,.756,.924)
+
+func mementos()->void:
+	if style!=0:return
+	layer="decor"
+	at(8.302,0,-1.993)
+	box(0,1.725,-.25,2.278,1.246,.109,WALNUT,WOOD,.012)
+	for i in 5:
+		var x:=.16+i*.2
+		box(x,1.817,-.135,.064,.536-i*.042,.074,SILVER,METAL,.012)
+		box(x,2.062-i*.021,-.135,.125,.078,.078,SILVER,METAL,.009)
+		box(x,1.606+i*.021,-.135,.082,.214,.081,RED,METAL,.011)
+	box(.48,1.087,.294,.682,.313,.391,WINE,METAL,.021)
+	box(.48,1.226,.294,.709,.073,.413,RED,METAL,.01)
+	for k in [-1,1]:box(.48+k*.136,1.302,.294,.048,.113,.056,IRON,METAL,.009)
+	box(.48,1.37,.294,.32,.061,.067,IRON,METAL,.01)
+	# Brass fish on a walnut plinth. Paired rods belong to two generations.
+	at(7.767,.93,-1.693)
+	box(0,.053,0,.509,.103,.269,CORD,WOOD,.014)
+	box(0,.21,0,.081,.26,.079,SUN,METAL,.015)
+	box(0,.356,0,.393,.201,.104,SUN,METAL,.033)
+	box(-.182,.369,0,.164,.121,.087,SUN,METAL,.026)
+	for k in [-1,1]:box(.216,.351+.063*k,0,.099,.108,.106,SUN,METAL,.013)
+	box(-.165,.391,.059,.044,.041,.02,INK)
+	for i in 2:
+		at(7.142+i*.164,0,-1.21)
+		box(0,1.+i*.168,0,.038,2.+i*.336,.036,IRON,METAL)
+		box(0,.36,0,.068,.629,.074,HONEY,WOOD,.016)
+		box(0,.594,.085,.114,.122,.105,RED,METAL,.021)
+
+func porch_home()->void:
+	pass
+
+func colonial()->void:
+	pass
