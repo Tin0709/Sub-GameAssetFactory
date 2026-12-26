@@ -72,7 +72,7 @@ func run(owner_ui,kind):
 			feedback.scope=ui.TARGET[i]
 			entry.reviews.append(feedback)
 			notes+="- "+feedback.scope+" · "+feedback.label+" — "+feedback.note.replace("\n","\n  ")+"\n"
-		var path=r.id+"/"+r.place+"-"+r.slot.validate_filename()+"/" if archive else ""
+		var path=r.id+"/"+r.place+"-"+r.slot.validate_filename().replace(" ","-")+"/" if archive else ""
 		if archive and previous_capture(entry,r,path):
 			notes+="\n[Studio]("+entry.studio.image+") · [Tại chỗ]("+entry.context.image+")\n\n"
 			report.items.append(entry)

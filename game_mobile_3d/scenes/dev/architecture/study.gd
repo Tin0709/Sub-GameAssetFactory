@@ -102,7 +102,7 @@ func set_foreground(focused:bool)->void:
 	apply_budget()
 
 func _input(event:InputEvent)->void:
-	if workbench and (workbench.menu!="" or workbench.inspector) and event is InputEventMouse:active_until=Time.get_ticks_msec()+300
+	if workbench and (workbench.menu!="" or workbench.inspector) and (event is InputEventMouse or event is InputEventKey):active_until=Time.get_ticks_msec()+300
 	if workbench and workbench.route_input(event):
 		get_viewport().set_input_as_handled()
 		return

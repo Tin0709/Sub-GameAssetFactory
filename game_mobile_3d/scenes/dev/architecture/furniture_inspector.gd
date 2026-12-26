@@ -82,7 +82,7 @@ func setup(owner_ui):
 		if item.category=="light":continue
 		if r==null or item.id=="creek.sofa" or item.room==room:
 			r=item
-			if item.room==room and item.category!="light":break
+			if item.room==room:break
 	if not r:r=catalog.items.values()[0]
 	catalog.visit(r)
 	view.select(r)

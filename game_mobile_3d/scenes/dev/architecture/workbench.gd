@@ -410,6 +410,9 @@ func route_input(event)->bool:
 	return false
 
 func toggle(key):
+	# Activate the foreground budget immediately, including opens via keyboard.
+	lab.active_until=Time.get_ticks_msec()+300
+	lab.apply_budget()
 	var old=menu
 	close()
 	if old==key:return
