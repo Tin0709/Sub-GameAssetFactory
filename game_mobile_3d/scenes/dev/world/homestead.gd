@@ -2,6 +2,7 @@ extends "res://scenes/dev/architecture/creek/residential.gd"
 ## Stable building recipes. Local +Z is always street side.
 ## Family, typology, half width/depth, ridge, rise, porch reach [west,east,depth],
 ## outbuilding, chimney side, front window pattern, second room, siding, shingle, entry X.
+const Porch=preload("porch_houses.gd")
 const Pair=preload("oak_elm.gd")
 const Roofs=preload("valley_roofs.gd")
 const Summer=preload("summer_rooms.gd")
@@ -41,13 +42,13 @@ const LOTS = {
 	"Oak-4":["Tyler","Dutch cottage",5.79,5.63,"barn",3.31,[1.68,1.68,1.73],"none",-1,0,"den","ede1ca","6a4039",.12],
 	"Oak-5":["Avery","Porch cottage",6.43,5.05,"barn",3.14,[6.43,4.84,2.38],"bay",0,1,"study","7d9b8f","424347",-.31],
 	"Oak-6":["Monroe","Cross gable",6.56,5.88,"cross",3.48,[1.55,5.27,2.62],"car",-1,2,"child","c58058","474141",.24],
-	"Park-1":["Vaughn","Colonial revival",6.45,4.96,"barn",3.27,[5.12,1.61,1.53],"none",1,1,"child","aec5c7","4e4642",-.14],
+	"Park-1":["Vaughn","Dutch Colonial Revival",6.45,4.96,"barn",3.56,[1.72,1.72,1.92],"none",1,1,"child","aec5c7","4e4642",-.14],
 	"Park-2":["Mays","Setback bungalow",5.97,5.24,"front",2.91,[1.61,1.61,2.09],"woodshed",0,2,"study","b96850","574139",.1],
 	"Park-3":["Ellison","Hipped cottage",6.13,5.02,"hip",2.85,[6.13,6.13,2.23],"bay",-1,0,"sew","e1cd94","415861",.04],
 	"Park-4":["Foster","L ranch",7.45,4.59,"cross",2.04,[1.68,4.74,1.66],"none",1,1,"den","a4513e","4e4843",-.14],
 	"Six-1":["Cobb","Railyard cabin",5.93,5.96,"front",2.57,[5.93,1.73,2.54],"none",-1,0,"study","976446","5c3932",.12],
 	"Six-2":["Dunbar","Saltbox",6.83,4.99,"salt",3.65,[1.64,1.64,1.81],"none",1,2,"child","e2d1b6","455964",0.],
-	"Six-3":["Barton","Ranch",6.44,4.63,"side",1.59,[1.68,4.66,1.73],"bay",-1,1,"sew","a8503b","5b5044",.11],
+	"Six-3":["Barton","Craftsman bungalow",6.44,4.63,"side",1.81,[1.68,5.36,2.49],"bay",-1,1,"sew","a8503b","5b5044",.11],
 	"Six-4":["Rowe","Gambrel house",6.06,5.74,"barn",3.64,[6.06,6.06,2.35],"woodshed",0,2,"study","82969e","454647",-.16]
 }
 # Main blocks replace the 14 non-enterable draft shapes in World only.
@@ -414,6 +415,9 @@ func plate(y,h,r,c):
 			box(side*r*(spans[i]+spans[i+1])*.5,y,0,r*(spans[i+1]-spans[i]),h,2*r*spans[2-i],c,METAL)
 
 func build_roofs():
+	if address==Porch.VAUGHN:
+		Porch.gambrel(self)
+		return
 	if address==Pair.ELM:
 		Pair.gibson_roof(self)
 		return
@@ -466,6 +470,12 @@ func build_roofs():
 		box(.24*spec[8],top+.18,0,.586,.205,.83,"65382d",BRICK,.008)
 
 func build_entry():
+	if address==Porch.VAUGHN:
+		Porch.portico(self)
+		return
+	if address==Porch.BARTON:
+		Porch.bungalow(self)
+		return
 	if address==Pair.ELM:
 		Pair.gibson_porch(self)
 		return

@@ -880,6 +880,10 @@ func run(w,path):
 					"sitting":[2.1,1.46,b.depth+3.41,4.44,.713,b.depth+.776],
 					"beam":[.12,1.61,b.depth+3.64,.0,2.88,b.depth+.64],
 					"right":[11.,2.8,14.,3.,2.8,1.]}
+				if b.address in ["Six-3","Park-1"]:
+					marks["flue"]=[b.spec[8]*(b.width+8.),3.29,2.56,b.spec[8]*b.width,2.72,0.]
+					marks["porch"]=[b.entrance,1.66,b.depth+5.253,b.entrance,2.,b.depth]
+					marks["rearway"]=[-.26,3.26,-15.7,0.,2.62,-1.]
 				if b.address=="Oak-2":
 					marks["alcove"]=[-2.632,1.62,1.46,-5.71,1.244,5.76]
 					marks["wardrobe"]=[-2.6,1.673,5.89,-5.99,1.6,.55]
