@@ -41,5 +41,3 @@ func step():
 	await physics_frame
 	if tick%2==0:writer.store_buffer(root.get_texture().get_image().save_jpg_to_buffer(.936))
 	tick+=1
-
-

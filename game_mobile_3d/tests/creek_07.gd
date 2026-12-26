@@ -169,4 +169,3 @@ func profile_shop():
 	await sample48("follow",s.view)
 	s.pov()
 	await sample48("eyes",s.view)
-
