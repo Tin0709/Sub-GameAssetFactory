@@ -32,11 +32,11 @@ func run(w,path):
 	if "gallery" in w.args:
 		w.set_camera(4)
 		w.set_hour(720)
-		await snap(w,path,"atlas-clean")
+		await snap(w,path,"County-clean" if "maponly" in w.args else "atlas-clean")
 		w.get_node("Interface").show()
 		w.hud.get_parent().hide()
 		w.readout.hide()
-		await snap(w,path,"atlas")
+		await snap(w,path,"County" if "maponly" in w.args else "atlas")
 		w.hud.get_parent().show()
 		w.readout.show()
 		w.get_node("Interface").hide()

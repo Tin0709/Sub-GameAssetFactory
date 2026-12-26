@@ -15,6 +15,7 @@ var mode:String
 var flora=preload("grove.gd").new()
 var anchor=Vector2.INF
 var queue:Array=[]
+var pending={}
 var last_stream=0
 var indices:=PackedInt32Array()
 
@@ -95,7 +96,8 @@ func populate(key):
 	body.add_child(col)
 	n.add_child(body)
 	hits[key]=body
-	flora.nearby(key,n)
+	flora.trunks_for(key)
+	pending[key]=[{},0,0]
 
 func refresh(pos:Vector3,force=false):
 	var here=Vector2(pos.x,pos.z)
@@ -107,6 +109,7 @@ func refresh(pos:Vector3,force=false):
 				near[key].free()
 				near.erase(key)
 				hits.erase(key)
+				pending.erase(key)
 				far[key].show()
 		var origin=Vector2i((here/50.).floor())*50
 		for j in range(-3,4):
@@ -117,7 +120,16 @@ func refresh(pos:Vector3,force=false):
 				if dist<139:queue.append([dist,key])
 		queue.sort_custom(func(a,b):return a[0]<b[0])
 	var start=Time.get_ticks_usec()
-	while queue.size()>0:
-		populate(queue.pop_front()[1])
-		if not force and Time.get_ticks_usec()-start>1900:break
+	while not queue.is_empty() or not pending.is_empty():
+		if not queue.is_empty() and (queue.front()[0]<77. or pending.is_empty()):
+			populate(queue.pop_front()[1])
+		else:
+			var key=pending.keys()[0]
+			var state=pending[key]
+			if state[1]<50:
+				flora.seed_strip(key,state)
+			else:
+				flora.plant(near[key],state[0])
+				pending.erase(key)
+		if not force and Time.get_ticks_usec()-start>=1050:break
 	last_stream=Time.get_ticks_usec()-start

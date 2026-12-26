@@ -145,8 +145,7 @@ func sprig(p,axis,h,c):
 		batch.set_normal(Vector3.UP)
 		batch.set_uv(Vector2(1.,float(t)))
 		batch.add_vertex(p+axis*(1. if j in [1,2] else -1.)*(.47 if t else 1.)+(top if t else Vector3.DOWN*.053))
-func nearby(key,n):
-	rng.seed=hash(key)+710
+func trunks_for(key):
 	for t in stands[key]:
 		var shape=BoxShape3D.new()
 		var scale=t.basis.get_scale().x
@@ -155,8 +154,13 @@ func nearby(key,n):
 		hit.shape=shape
 		hit.position=t.origin+Vector3.UP*2.
 		map.hits[key].add_child(hit)
-	var groups={}
-	for j in 50:
+
+func seed_strip(key,state):
+	var groups=state[0]
+	var start=state[1]
+	if start==0:rng.seed=hash(key)+710
+	else:rng.state=state[2]
+	for j in range(start,start+10):
 		for i in 50:
 			var x=key.x+i
 			var z=key.y+j
@@ -176,6 +180,10 @@ func nearby(key,n):
 			var s=.66+rand()*.62 if k!=13 else 1.
 			if not groups.has(k):groups[k]=[]
 			groups[k].append(Transform3D(Basis(Vector3.UP,rand()*PI if k!=13 else 0.).scaled(Vector3(1.,s,1.)),p))
+	state[1]+=10
+	state[2]=rng.state
+
+func plant(n,groups):
 	for id in groups:
 		var mm=MultiMesh.new()
 		mm.transform_format=MultiMesh.TRANSFORM_3D
