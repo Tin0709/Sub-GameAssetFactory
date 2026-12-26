@@ -122,12 +122,20 @@ func tour_row():
 	for mins in [780,1095,1260]:
 		lab.lighting.set_minutes(mins)
 		s.lighting()
-		s.orbit=PI-.096
-		s.pitch=.181
+		s.set_lens(1)
+		s.orbit=PI+.19
+		s.pitch=.393
 		s.zoom=.798
-		s.target=Vector3(-44.,2.26,31.37)
+		s.target=Vector3(-44.,2.26,34.93)
 		s.frame_view()
 		await shot47("street"+str(mins),16)
+		s.set_lens(2)
+		s.orbit=PI
+		s.pitch=.087
+		s.zoom=1.018
+		s.target=Vector3(-44.,4.05,14.58)
+		s.frame_view()
+		await shot47("wide"+str(mins),8)
 	interface_node.show()
 	var atlas=s.home().mat.get_shader_parameter("stitch").get_image()
 	if atlas.has_mipmaps():atlas.clear_mipmaps()

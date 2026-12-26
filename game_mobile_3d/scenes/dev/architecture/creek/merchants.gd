@@ -80,7 +80,7 @@ func observe(loc:Vector3,follow:bool,force:bool,lower:bool,dist:float,close:bool
 	layers.glass.visible=interior_shown or follow
 
 func plate(t:int,base_kind:=CLOTH)->int:
-	return (256+t-84)*32+base_kind
+	return (288+t-84)*32+base_kind
 
 func shop_shell():
 	at(0,0,0)

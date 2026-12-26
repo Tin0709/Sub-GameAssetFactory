@@ -40,7 +40,7 @@ varying vec3 local;
 void vertex(){
 	vec3 sides=vec3(length(MODEL_MATRIX[0].xyz),length(MODEL_MATRIX[1].xyz),length(MODEL_MATRIX[2].xyz));
 	vec3 keep=vec3(UV.x==0.?1.:0.,UV.x==1.?1.:0.,UV.x==2.?1.:0.);
-	if(!flat_lod && (INSTANCE_CUSTOM.y<4096. || INSTANCE_CUSTOM.y>=8192.))VERTEX-=sign(VERTEX)*(1.-keep)*INSTANCE_CUSTOM.x/sides;
+	if(!flat_lod && (INSTANCE_CUSTOM.y<4096. || INSTANCE_CUSTOM.y>=9216.))VERTEX-=sign(VERTEX)*(1.-keep)*INSTANCE_CUSTOM.x/sides;
 	local=VERTEX*sides;
 	unit_pos=VERTEX;
 	vec3 face=abs(NORMAL);
@@ -51,7 +51,7 @@ void vertex(){
 	panel_face=vec2(-1.,0.);
 	if(print_id>=10.){
 		float orientation=top?(NORMAL.y>0.?1.:-1.):face.x>.75?2.:NORMAL.z>.75?3.:0.;
-		int tile=print_id>=256.?int(print_id)-172:print_id>=64.?int(print_id)-44:int(mod(print_id,32.))-10;
+		int tile=print_id>=288.?int(print_id)-204:print_id>=64.?int(print_id)-44:int(mod(print_id,32.))-10;
 		bool up=orientation==1., front=orientation==3., side=orientation==2.;
 		vec2 coord=(up?VERTEX.xz:side?vec2(VERTEX.z,-VERTEX.y):vec2(VERTEX.x,-VERTEX.y))+.5;
 		bool paint=true;
@@ -89,7 +89,7 @@ void vertex(){
 		}
 	}
 	spec=INSTANCE_CUSTOM;
-	if(print_id>=128. && print_id<256.)spec.x=round(7.*sides.x/sides.y);
+	if(print_id>=128. && print_id<288.)spec.x=round(7.*sides.x/sides.y);
 	spec.w=mod(spec.w,8.);
 	vec3 dir=normalize(MODEL_MATRIX[0].xyz*NORMAL.x/sides.x+MODEL_MATRIX[1].xyz*NORMAL.y/sides.y+MODEL_MATRIX[2].xyz*NORMAL.z/sides.z);
 	NORMAL=normalize(NORMAL*sides);
@@ -138,7 +138,7 @@ void fragment(){
 	if(!IN_SHADOW_PASS && panel_face.x>=0.){
 		int tile=int(panel_face.x);
 		bool coarse=panel_face.y>0.;
-		bool lettering=print_id>=128. && print_id<256.;
+		bool lettering=print_id>=128. && print_id<288.;
 		vec2 dim=lettering?vec2(spec.x,7.):tile>=84?vec2(32.,24.):panel_sizes[clamp(tile,0,83)];
 		int label=int(print_id)-128;
 		vec2 origin=lettering?vec2(float(label%6)*84.,200.+float(label/6)*20.):vec2(float(tile%12),float(tile/12))*40.;

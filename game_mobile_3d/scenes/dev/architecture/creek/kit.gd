@@ -211,7 +211,7 @@ func box(x,y,z,w,h,d,c,kind:=0,edge:=.0,glow:=.0,vertical:=false)->void:
 		var soft:=kind%32 in [CLOTH,CHINA] and edge>=.025
 		if (not soft and edge<.028) or size[size.min_axis_index()]<.074:edge=0.
 	if layer=="ceiling" and kind==METAL and not tagged.is_empty():edge=0.
-	var lettering:=kind>=4096 and kind<8192
+	var lettering:=kind>=4096 and kind<9216
 	var beveled:=edge>.0001
 	var key:=Vector3i(floori(pos.x/12.),4 if kind==INFILL else 3 if kind==BASIN else 2 if lettering or kind in [SCENERY,SKY_MAP,TERMINAL,FACEPLATE] else int(beveled),floori(pos.z/12.))
 	if layer=="wheels":key.y=5

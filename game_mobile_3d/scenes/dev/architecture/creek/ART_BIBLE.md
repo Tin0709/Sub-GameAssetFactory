@@ -53,4 +53,4 @@ Mốc CP05 đã được duyệt tại Sycamore Fork. Dùng chung bộ nội th�
 
 ### 07 · [Ba cửa hiệu Main Street](CP07.md)
 
-Chờ duyệt. Khi dùng lại dãy cửa hiệu, mỗi gian sở hữu tường biên trái, gian cuối khép đầu hồi. Mỗi mái có vùng cắt riêng. Duy trì chi tiết lớn ở tầm mắt Jade, các dãy hàng nhỏ dùng họa tiết liền khối. Vùng in mới ở cuối atlas 512 × 928, mã trên 255 tách khỏi chữ. Mã định danh 447 vị trí cũ đứng trước 105 vị trí mới. Đo lại ở cùng giới hạn khi camera tự động di chuyển vì lab có thể hạ về 30 FPS khi thiếu input.
+Chờ duyệt. Khi dùng lại dãy cửa hiệu, mỗi gian sở hữu tường biên trái, gian cuối khép đầu hồi. Mỗi mái có vùng cắt riêng. Duy trì chi tiết lớn ở tầm mắt Jade, các dãy hàng nhỏ dùng họa tiết liền khối. Vùng in mới ở cuối atlas 512 × 928, mã trên 287 tách khỏi chữ. Mã định danh 447 vị trí cũ đứng trước 105 vị trí mới. Đo lại ở cùng giới hạn khi camera tự động di chuyển vì lab có thể hạ về 30 FPS khi thiếu input.
