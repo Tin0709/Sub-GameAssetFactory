@@ -188,3 +188,39 @@ func tub()->void:
 	box(.636,.604,-.249,.069,.303,.066,SILVER,METAL,.012)
 	box(.558,.735,-.245,.209,.061,.071,SILVER,METAL,.012)
 	box(.812,.647,.041,.171,.124,.499,DENIM,CLOTH,.031)
+
+func landscape()->void:
+	box(0,0,0,1.548,.89,.075,CORD,WOOD,.016)
+	box(0,0,.037,1.385,.751,.025,"eba573",CLOTH)
+	box(.382,.208,.063,.204,.198,.028,LINEN)
+	for i in 15:
+		var h:=.29+.17*cos(i*.732)
+		var x:=.092*(i-7)
+		box(x,-.368+h*.5,.057,.093,h,.025,"53717a")
+		var land:=.173+.093*sin(i*.885)
+		box(x,-.368+land*.5,.081,.093,land,.025,"264844")
+
+func planter(x,y,z,floral:=true)->void:
+	box(x,y+.17,z,.413,.364,.413,WINE,CHINA,.033)
+	box(x,y+.344,z,.489,.074,.487,"bf6944",CHINA,.016)
+	box(x,y+.385,z,.414,.023,.414,CORD)
+	var save:=frame
+	for i in 7:
+		frame=save.translated_local(Vector3(x,y+.378,z)).rotated_local(Vector3.UP,2.4*i).rotated_local(Vector3.RIGHT,.184+.137*i)
+		box(0,.19,0,.067,.392,.054,MOSS)
+		box(0,.356,0,.174,.279,.136,"597437" if i%2==0 else "829434",CLOTH,.033)
+		if floral and i%2==0:box(0,.496,0,.158,.136,.156,WINE if i%3==0 else LINEN,CLOTH,.033)
+	frame=save
+
+func hearth()->void:
+	base(0,1.431,0,2.208,2.862,.713,"876052",BRICK)
+	box(0,.109,.421,2.582,.217,.79,"a98e7d",STONE,.018)
+	box(0,.711,.374,1.421,.979,.055,"282021")
+	for k in [-1,1]:
+		box(k*.791,.781,.429,.195,1.119,.219,"c18c69",BRICK,.012)
+		box(k*.452,.372,.671,.074,.388,.083,INK,METAL)
+		box(0,.414+k*.086,.539,1.027,.157,.173,CEDAR,WOOD,.054)
+	box(0,1.321,.435,1.834,.228,.176,"bb7959",BRICK,.015)
+	box(0,1.543,.201,2.454,.171,.873,HONEY,WOOD,.021)
+	frame=frame.translated_local(Vector3(0,2.245,.38))
+	landscape()
