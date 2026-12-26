@@ -33,6 +33,11 @@ func inspect(s,i:int)->void:
 	if not s.plan.station or i<0 or i>=FINCH.size():return
 	var b=s.plan.station if s.at_finch else s.plan.market
 	var preset:Array=(FINCH if s.at_finch else ALDER)[i]
+	if s.home():
+		b=s.home()
+		var a:Array=b.shots[i]
+		preset=[a[0],Vector3(a[1],a[2],a[3]),Vector3(a[4],a[5],a[6]),69.]
+		if not s.covered:s.command("roof")
 	s.set_lens(2)
 	if s.actor:s.actor.hide()
 	shot=i
@@ -74,7 +79,9 @@ func action(s,key:String)->void:
 		folded=false
 		tab=key.right(1).to_int()
 		if tab==WALK and s.lens!=3:s.set_lens(3)
-		if tab==LAYOUT:s.set_lens(0)
+		if tab==LAYOUT:
+			s.residential=-1
+			s.set_lens(0)
 	elif key in ["prev","next"] and s.plan.market:
 		var delta:=1 if key=="next" else -1
 		if tab==WALK:s.next_stop(wrapi(s.point+delta if s.point>=0 else mini(delta,0),0,s.STOPS.size()))
@@ -90,6 +97,7 @@ func action(s,key:String)->void:
 			else:clear_pin()
 		elif key=="swap":exchange(s)
 		elif key in ["alder","finch"]:
+			s.residential=-1
 			s.at_finch=key=="finch"
 			if tab==LAYOUT:tab=DETAIL
 			s.set_lens(3 if tab==WALK else 1)
@@ -129,9 +137,15 @@ func header(p,s,x:float)->void:
 	p.draw_polyline(PackedVector2Array([Vector2(x+19,40),Vector2(x+19,51),Vector2(x+37,51),Vector2(x+37,40)]),AMBER,2.,true)
 	p.draw_rect(Rect2(x+25,42,6,9),AMBER)
 	p.text(x+51,39,"THE CREEK",14,p.WHITE)
-	p.text(x+51,54,"MAIN ST.   /   03",10,AMBER)
+	p.text(x+51,54,"MAIN ST.   /   04",10,AMBER)
 	var detailed:bool=s.plan.market!=null
-	if detailed:
+	if s.home():
+		row(p,x+151,y,249,["Miller","Laurel","Hawkins"],"house",-1 if pair else s.residential)
+		chip(p,x+402,y,75,"Phố  Q","pair")
+		if s.lens==3 and s.location!="":
+			p.panel(Rect2(x,77,259,33),DARK,8)
+			p.text(x+13,99,s.location,14,MINT)
+	elif detailed:
 		chip(p,x+154,y,102,"Red Finch","finch",s.at_finch and not pair and s.lens!=0,true)
 		chip(p,x+261,y,108,"Alder Foods","alder",not s.at_finch and not pair and s.lens!=0,true)
 		chip(p,x+374,y,100,"Toàn phố  Q","pair",pair or s.lens==0,true)
@@ -144,6 +158,11 @@ func header(p,s,x:float)->void:
 	else:chip(p,x+860,y,104,"Điểm đến  J","stop")
 	rule(p,x+979,y)
 	chip(p,x+994,y,82,"Về Lab","back")
+	if not s.plan.homes.is_empty():
+		chip(p,x+WIDTH-117,78,117,"Khu nhà   U","block",s.home()!=null and pair,true)
+		if s.home():
+			chip(p,x+WIDTH-221,78,99,"Tầng 1","level0",not s.covered and (s.inspect_lower or s.residential!=2))
+			if s.residential==2:chip(p,x+WIDTH-325,78,99,"Tầng 2","level1",not s.covered and not s.inspect_lower)
 	if not s.player:p.text(x+10,90,"Thiếu mẫu Jade cục bộ",14,AMBER)
 
 func draw(p,w:float,h:float)->void:
@@ -187,10 +206,12 @@ func draw(p,w:float,h:float)->void:
 	match tab:
 		DETAIL:
 			var labels:=[]
-			for item in FINCH if s.at_finch else ALDER:labels.append(item[0])
+			for item in (s.home().shots if s.home() else (FINCH if s.at_finch else ALDER)):labels.append(item[0])
 			row(p,left,y,width,labels,"shot",shot)
 		WALK:
-			row(p,left,y,width-109,s.FINCH_NAMES if s.at_finch else s.NAMES,"visit",s.point)
+			var choices:Array=s.FINCH_NAMES if s.at_finch else s.NAMES
+			if s.home():choices=s.home().stops.map(func(item):return item[0])
+			row(p,left,y,width-109,choices,"visit",s.point)
 			chip(p,x+969,y,104,"Tiếp  J  →","stop")
 		COMPARE:
 			p.text(left,y+21,"Cạnh  E",13,SOFT)
@@ -223,6 +244,10 @@ func draw(p,w:float,h:float)->void:
 	hint(p)
 
 const TIPS:={
+	"house0":"5  ·  Miller    Nhà Ranch của người thợ máy",
+	"house1":"6  ·  Laurel    Hiên gỗ và xưởng may",
+	"house2":"7  ·  Hawkins    Ngôi nhà của những người ngắm sao",
+	"block":"U mở khu dân cư  ·  5 / 6 / 7 chọn từng nhà",
 	"finch":"Red Finch  ·  K đổi công trình",
 	"alder":"Alder Foods  ·  K đổi công trình",
 	"pair":"Xem cả hai công trình trong cùng khung hình",
