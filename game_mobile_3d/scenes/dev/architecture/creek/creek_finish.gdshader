@@ -103,7 +103,10 @@ void vertex(){
 	bevel=float(max(face.x,max(face.y,face.z))<.98);
 }
 float occ(vec3 a){
-	vec3 uv=(residence && textureSize(joints,0).x==144)?(a+vec3(12.,1.,12.))/vec3(24.,12.,24.):(a+vec3(24.,1.,20.))/vec3(48.,12.,48.);
+	vec3 uv=(a+vec3(24.,1.,20.))/vec3(48.,12.,48.);
+	if(residence){
+		uv=textureSize(joints,0).x==144 ? (a+vec3(12.,1.,12.))/vec3(24.,12.,24.) : (a+vec3(18.,1.,10.))/vec3(36.,12.,36.);
+	}
 	return texture(joints,uv).r;
 }
 void fragment(){

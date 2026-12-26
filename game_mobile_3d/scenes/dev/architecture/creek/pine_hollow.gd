@@ -22,6 +22,8 @@ func build(index:int)->void:
 	depth=FRONT
 	entrance=11.05
 	cover.footprint=Rect2(-16.,-4.78,32.,11.95)
+	joint_span=36
+	joint_origin=Vector3(18,1,10)
 	begin()
 	add_child(glass_above)
 	exterior()
@@ -40,10 +42,10 @@ func build(index:int)->void:
 	cover.setup(mat,[layers.roof])
 	condition(false)
 	stops=[["Nhận phòng",11.05,7.5],["Sổ khách",10.9,3.03],["Phòng 101",4.18,2.24],["Phòng 103",-5.1,1.59],["Phòng tắm",-5.13,-2.05],["Giặt ủi",13.8,-1.25],["Biển đường",8.,11.],["Hiên",-11.,5.22]]
-	shots=[["Sân xe",18.5,2.24,20.5,2,2.64,4],["Lễ tân",10.182,1.592,3.78,9.1,1.254,1.42],["Phòng 101",4.028,1.561,2.92,6.11,1.072,.52],["Bàn viết",-4.5,1.57,.05,-3.1,1.05,3.59],["Phòng tắm",-5.2,1.59,-1.13,-3.8,1.02,-3.72],["Giặt ủi",15.04,1.59,-1.125,13.33,1.035,-3.46],["Biển hiệu",11.24,1.52,22.61,5.5,4.42,15.44],["Dãy hiên",-13.,1.57,5.64,1.,1.47,5.26],
-		["Văn phòng",11.377,1.58,-1.015,9.45,1.067,-3.409],["Chuyến đi câu",.79,1.53,2.201,1.6,1.023,3.625],
-		["Phòng 102",.51,1.68,8.526,1.35,1.43,4.22],["Đá lạnh",10.31,1.59,6.729,13.64,1.113,5.21],
-		["Mặt sau",-13.6,2.18,-6.93,4.64,2.2,-4.63]]
+	shots=[["Sân xe",18.5,2.24,20.5,2,2.64,4],["Lễ tân",10.182,1.592,3.78,9.1,1.254,1.42],["Phòng 101",4.028,1.561,2.92,6.11,1.072,.52],["Bàn viết",-4.5,1.57,.05,-3.1,1.05,3.59],["Phòng tắm",-5.12,1.59,-1.585,-3.76,1.088,-3.72],["Giặt ủi",15.04,1.59,-1.125,13.33,1.035,-3.46],["Biển hiệu",11.24,1.52,22.61,5.5,4.42,15.44],["Dãy hiên",-13.,1.57,5.64,1.,1.47,5.26],
+		["Văn phòng",11.377,1.58,-1.015,9.45,1.067,-3.409],["Chuyến đi câu",.516,1.58,1.913,1.831,1.319,3.445],
+		["Phòng 102",.51,1.68,8.526,1.35,1.43,4.22],["Đá lạnh",13.655,1.486,7.091,13.619,.971,5.11],
+		["Mặt sau",-11.35,1.73,-6.274,-6.97,1.861,-4.25]]
 
 func illumination(x:float,z:float,_level:int)->Color:
 	var edge:=minf(width-absf(x),depth-absf(z))
@@ -301,14 +303,14 @@ func guest(i:int,x:float):
 
 func telephone(code):
 	tag_item("dial","Điện thoại bàn","office",code,"ivory",BAY_SRC)
-	box(0,.067,0,.339,.134,.247,LINEN,ink(57,PLASTIC),.034)
+	box(0,.067,0,.339,.134,.247,LINEN,ink(57,PLASTIC),.019)
 	box(0,.167,-.081,.39,.067,.085,CORD,PLASTIC,.02)
 	for s in [-1,1]:box(s*.151,.133,-.081,.088,.104,.117,CORD,PLASTIC)
 	end_item()
 
 func suitcase(code):
 	tag_item("case","Va li da","decor",code,"brass",BAY_SRC)
-	box(0,.172,0,.526,.344,.258,CEDAR,ink(59,WOOD),.033)
+	box(0,.172,0,.526,.344,.258,CEDAR,ink(59,WOOD),.014)
 	for s in [-1,1]:box(s*.093,.373,0,.032,.058,.044,SUN,METAL)
 	box(0,.418,0,.218,.032,.044,CORD,WOOD)
 	end_item()
@@ -352,6 +354,10 @@ func reception():
 	furnishing_slot="manager"
 	table(2.45,1.098,.788)
 	computer(-.177,.788,0.)
+	at(9.589,.794,-3.599)
+	books(0,0,0,4)
+	at(9.391,2.13,-4.007)
+	landscape()
 	at(9.05,.006,-2.224)
 	chair(0,0)
 	at(11.13,.006,-3.498)
@@ -368,7 +374,7 @@ func reception():
 		var y:=.218+j*.539
 		box(0,y,0,1.05,.084,.692,HONEY,WOOD)
 		if j<3:
-			for n in 3:box(.069*(j-1),y+.102+n*.12,0,.85,.12,.605,MILK if j!=1 else MOSS,ink(24,CLOTH),.029)
+			for n in 3:box(.069*(j-1),y+.102+n*.12,0,.85,.12,.605,MILK if j!=1 else MOSS,ink(24,CLOTH),.029 if n==2 else 0.)
 	end_item()
 	at(12.013,1.474,-1.573,90.)
 	tag_item("breaker","Tủ cầu dao","utility","wash","pine",DESK_SRC)
@@ -389,6 +395,9 @@ func court():
 		var edge:float=-8.587+i*6.974
 		box(edge,.036,18.685-i*.974,.142,.167,7.13-i*1.948,CREAM,STONE)
 	box(17.46,-.072,3.379,2.64,.116,19.7,"aca695",ROAD)
+	box(.95,-.046,-7.334,24.08,.106,1.683,"788249",CLOTH)
+	for x in [-11.,12.9]:box(x,.034,-7.33,.18,.193,1.697,"b7aa92",STONE)
+	box(.95,.034,-6.53,24.08,.193,.097,"b7aa92",STONE)
 	box(0,-.08,-5.309,32.28,.12,1.864,"a29d86",ROAD)
 	for i in 9:
 		var x:float=-14.1+i*3.06
