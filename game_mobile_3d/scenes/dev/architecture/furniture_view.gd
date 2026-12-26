@@ -76,7 +76,7 @@ func select(r,close_up=true):
 	active=r
 	eye_view=false
 	component=""
-	s.residential=s.plan.homes.find(r.b) if r.place.begins_with("house") else -1
+	s.residential=s.plan.homes.find(r.b)
 	s.at_finch=r.place=="finch"
 	s.review.pair=false
 	s.review.shot=-1

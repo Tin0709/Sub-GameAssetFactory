@@ -20,6 +20,9 @@ func check():
 	await frames(4)
 	var bench=current_scene.workbench
 	var route=bench.nav
+	route.directory="user://cp12_isolated_test/lot_inspector"
+	var instances={}
+	var total=0
 	bench.toggle("stage")
 	bench.browse_homes()
 	await shot("homes")
@@ -33,6 +36,27 @@ func check():
 		assert(route.current()==id and street.home().address==key)
 		assert(route.snapshot().destination==id)
 		if tested in [0,5,12,22,28,31,40]:await shot(key+"-lab")
+		for item in street.home().furniture_rows:
+			var uid=id+"/"+item.id+"/"+item.slot
+			if instances.has(uid):
+				printerr("Duplicate key ",uid)
+				quit(1)
+				return
+			instances[uid]=true
+		if tested in [0,5,28,31,40]:
+			bench.inspect_furniture()
+			await frames(3)
+			var inspector=bench.inspector
+			assert(inspector.r.place==id and inspector.r.uid.begins_with(id+"/"))
+			assert(inspector.catalog.buildings[id]==street.home())
+			for item in inspector.catalog.items.values():
+				if item.place==id:
+					assert(item.uid in instances)
+					total+=1
+			await shot(key+"-inspector")
+			inspector.leave()
+			await frames(3)
+			assert(route.current()==id)
 		route.orient("eyes")
 		for i in street.home().stops.size()+1:
 			street.next_stop()
@@ -44,5 +68,5 @@ func check():
 	bench.navigate("house0")
 	await frames(3)
 	assert(route.current()=="house0" and not current_scene.street.plan.review_pad)
-	print("CP12 LAB OK ",tested)
+	print("CP12 LAB OK ",tested," placements ",instances.size()," sampled ",total)
 	quit()

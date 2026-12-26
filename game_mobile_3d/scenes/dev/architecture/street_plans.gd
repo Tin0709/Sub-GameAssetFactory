@@ -63,13 +63,13 @@ func build(index:int)->void:
 		rng.state=forest_state
 	if review_pad:
 		frame=Transform3D.IDENTITY
-		reserve(-88,41,23,24,2.)
+		reserve(-88,41,23,24,8.)
 		patch(-88,41,21.,23.5,"869449",-.092)
 	woodland()
 
 # Keep woodland RNG stable outside the motel plot and sight triangle.
 func tree(x:float,z:float,h:float,y:=0.,street:=true)->void:
-	if (homes.size()>8 and Rect2(-4.,30.,36.,22.).has_point(Vector2(x,z))) or (homes.size()>7 and Rect2(-59.7,29.,31.,20.).has_point(Vector2(x,z))) or (homes.size()>3 and Rect2(49.,-65.,55.,48.).has_point(Vector2(x,z))) or (homes.size()>4 and Rect2(-105.,-17.,39.,47.).has_point(Vector2(x,z))):
+	if (review_pad and Rect2(-112.,19.,46.,46.).has_point(Vector2(x,z))) or (homes.size()>8 and Rect2(-4.,30.,36.,22.).has_point(Vector2(x,z))) or (homes.size()>7 and Rect2(-59.7,29.,31.,20.).has_point(Vector2(x,z))) or (homes.size()>3 and Rect2(49.,-65.,55.,48.).has_point(Vector2(x,z))) or (homes.size()>4 and Rect2(-105.,-17.,39.,47.).has_point(Vector2(x,z))):
 		rng.randf_range(.85,1.15)
 		rng.randi()
 		for j in (11 if street else 3):rng.randf_range(.48,.81)

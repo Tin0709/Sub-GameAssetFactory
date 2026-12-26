@@ -98,13 +98,17 @@ func setup(owner_ui):
 			if item.room==room:break
 	if not r:r=catalog.items.values()[0]
 	var state=catalog.data.get("studio",{})
+	# Each county address shares the same physical preview pad. A previous
+	# studio session must not move inspection back to a different building.
+	if place_id.begins_with("cp12:") and not str(state.get("uid","")).begins_with(place_id+"/"):
+		state={}
 	recent=catalog.data.recent.duplicate()
 	var variants={}
 	for item in catalog.items.values():variants[unique_key(item,1)]=true
 	totals="%d mẫu · %d biến thể · %d vị trí"%[catalog.uses.size(),variants.size(),catalog.ordered.size()]
 	r=catalog.items.get(state.get("uid",""),r)
 	anchor=state.get("anchor",r.uid)
-	scope=clampi(int(state.get("scope",2)),0,2)
+	scope=clampi(int(state.get("scope",1 if place_id.begins_with("cp12:") else 2)),0,2)
 	browse=clampi(int(state.get("browse",0)),0,2)
 	filter=clampi(int(state.get("filter",0)),0,FILTER.size()-1)
 	query=state.get("query","")

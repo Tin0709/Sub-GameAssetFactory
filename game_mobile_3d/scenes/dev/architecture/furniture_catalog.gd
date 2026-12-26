@@ -1,4 +1,5 @@
 extends RefCounted
+const CountyHome=preload("../world/homestead.gd")
 ## Only allocated while browsing. Positions and draw ranges refer to the original building.
 const CATEGORIES={"bedroom":"Phòng ngủ","living":"Phòng khách","kitchen":"Bếp","bath":"Phòng tắm","office":"Văn phòng","light":"Chiếu sáng","decor":"Trang trí","utility":"Gara & kỹ thuật","shop":"Thương mại","market":"Siêu thị","gas":"Trạm xăng"}
 const UNIT=AABB(-Vector3.ONE*.5,Vector3.ONE)
@@ -21,7 +22,10 @@ func setup(route,s):
 		if loaded is Dictionary and loaded.get("reviews") is Dictionary:data.merge(loaded,true)
 		else:load_error=true
 	buildings={"alder":s.plan.market,"finch":s.plan.station}
-	for i in s.plan.homes.size():buildings["house"+str(i)]=s.plan.homes[i]
+	for i in s.plan.homes.size():
+		var obj=s.plan.homes[i]
+		var key="cp12:"+obj.address if obj is CountyHome else "house"+str(i)
+		buildings[key]=obj
 	var names=nav.entries()
 	for place in buildings:
 		var b=buildings[place]
@@ -65,7 +69,7 @@ func order(uid):
 	return str(site,a.floor,int(a.category=="light"),a.room,a.title,uid)
 
 func room_at(place,p,level):
-	if place.begins_with("house"):
+	if place.begins_with("house") or place.begins_with("cp12:"):
 		var b=buildings[place]
 		var old=b.floor_index
 		b.floor_index=level-1
@@ -160,7 +164,7 @@ func stats(r):
 	return {"id":r.id,"instance":r.uid,"variant":r.variant,"title":r.title,"category":r.category,"building":r.building,
 		"floor":r.floor,"room":r.room,"source":r.source,"dimensions_m":nav.vec(r.get("measured",r.bounds).size),"center_world":nav.vec(b.to_global(r.frame*r.get("measured",r.bounds).get_center())),
 		"triangles":counts[0],"vertices":counts[1],"materials":materials.size(),"bindings":textures,"collision":collider,
-		"lod":"Chi tiết · khối xa" if r.place.begins_with("house") else "Chi tiết","uses":uses[r.id].size(),"sites":locs,
+		"lod":"Chi tiết · khối xa" if r.place.begins_with("house") or r.place.begins_with("cp12:") else "Chi tiết","uses":uses[r.id].size(),"sites":locs,
 		"components":r.parts,"submitted":"assembly / full detail, before visibility filters"}
 
 func add_mesh(mesh,count,counts):
