@@ -7,6 +7,11 @@ var county
 func build(owner):
 	county=owner
 	p=owner.p
+	if owner.land.survey.has("bishop_trail"):
+		waymark(-175.5,-318.5,17,"BISHOP TRAIL")
+		waymark(-211.5,-417.5,-24,"")
+		waymark(-245.5,-465.5,5,"OVERLOOK")
+		waymark(-241.5,-511.5,-36,"PINE KNOB")
 	for a in [
 		[-323,24,0,"MILL RD"],[-75,24,0,"MILL RD"],[-46,24,180,"MILL RD"],
 		[14,24,180,"MILL RD"],[37,24,0,"MILL RD"],[60,24,180,"MILL RD"],
@@ -36,6 +41,20 @@ func build(owner):
 	for x in [-288.,-214.,-127.]:
 		drain(x,145.65)
 		drain(x,86.65)
+
+func waymark(x,z,yaw,title):
+	p.place(x,z,yaw)
+	p.frame.origin.y=county.land.ground(x,z)
+	p.box(0,.64,0,.146,1.46,.146,"634633")
+	p.box(0,1.384,0,.165,.043,.165,"ae8b5e")
+	for sign in [-1,1]:
+		p.box(0,.81,.075*sign,.085,.182,.012,"e9c160")
+	if title.is_empty():return
+	for row in 2:
+		p.box(0,1.04+.135*row,.12,1.22,.131,.1,["553825","67442a"][row])
+	for side in [-.54,.54]:
+		p.box(side,1.105,.173,.031,.031,.013,"aea082")
+	county.road_label(title,Vector3(0,1.105,.18),.00355)
 
 func stop(street,offset):
 	var x=4.64

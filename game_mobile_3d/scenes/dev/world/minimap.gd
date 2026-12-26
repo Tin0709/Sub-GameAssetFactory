@@ -99,6 +99,18 @@ func roof(at,extent,angle=0.):
 	streets.draw_rect(Rect2(-extent*.5,extent),Color("493d32"))
 	streets.draw_rect(Rect2(-extent*.5,extent).grow(-1.),Color("c68558"))
 
+static func paint_trail(canvas,survey,offset,scale_m):
+	var route=survey.get("bishop_trail",[])
+	if route.size()<2:return
+	var points=PackedVector2Array()
+	for pt in route:
+		points.append(offset+Vector2(pt[0],pt[1])*scale_m)
+	canvas.draw_polyline(points,Color("372c21d0"),3.,true)
+	for i in range(1,points.size(),2):
+		canvas.draw_line(points[i-1],points[i],GOLD,1.8,true)
+	canvas.draw_circle(points[-1],3.4,INK,true,-1,true)
+	canvas.draw_circle(points[-1],2.,IVORY,true,-1,true)
+
 func paint_streets():
 	var plan=world.street.plan
 	var roads=plan.map_roads.duplicate()
@@ -112,6 +124,7 @@ func paint_streets():
 	for pass_id in 2:
 		for r in roads:
 			streets.draw_line(r[0],r[1],INK if pass_id==0 else IVORY,r[2]+(1. if pass_id==0 else 0.))
+	paint_trail(streets,world.valley.survey,Vector2.ZERO,1.)
 	for r in plan.map_roofs:roof(r[0],r[1],r[2])
 	for yard in plan.yards:
 		var spec=preload("homestead.gd").recipe(yard[0])

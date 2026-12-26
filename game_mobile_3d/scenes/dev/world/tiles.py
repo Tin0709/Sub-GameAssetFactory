@@ -45,7 +45,7 @@ def encode(style):
     # non-material channels of dirt track cells. A 1 m ramp then evaluates
     # both tyre ruts at the same pixel pitch as the surrounding soil.
     from scipy.spatial import cKDTree
-    paths=[spline(path) for j,path in enumerate(routes) if j not in (3,6,7)]
+    paths=[spline(path) for j,path in enumerate(routes) if j not in trail_ids]
     normals=[]
     for path in paths:
         along=np.gradient(path,axis=0)

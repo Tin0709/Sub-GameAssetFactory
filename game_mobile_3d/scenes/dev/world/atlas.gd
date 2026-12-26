@@ -19,7 +19,7 @@ func _draw():
 	var f=clampi(roundi(screen.y/62.),12,26)
 	var pins=[["Holloway Farm",147,6],["Mercer Barn",364,-98],["North Knob",277,-83],["Mill Road",465,24],["Sycamore Creek",372,-177],["Holloway Pond",285,90]]
 	if w.mode=="World":
-		pins=[["SYCAMORE FORK",-18,9],["Holloway Farm",172,6],["Mercer Barn",364,-98],["North Knob",277,-83],["Mill Road",470,24],["Sycamore Creek",372,-177],["Holloway Pond",285,90],["Clinic",-150,-10],["Elm Street",-153,143],["Laurel",-273,86],["County 6",37,264],["Ridgeline",-106,-540],["Ford",682,390],["High Meadow",549,488],["Mill Bridge",654,24],["West Ridge",-400,-117],["Pine Wood",-429,-486],["South Pastures",-345,458],["Main St · Church",-24,43],["North Bridge",-46,-189],["Mill Green",-34,62],["County Line",923,24],["East Bluff",947,-313],["West Pond",-490,334]]
+		pins=[["SYCAMORE FORK",-18,9],["Holloway Farm",172,6],["Mercer Barn",364,-98],["North Knob",277,-83],["Mill Road",470,24],["Sycamore Creek",372,-177],["Holloway Pond",285,90],["Clinic",-150,-10],["Elm Street",-153,143],["Laurel",-273,86],["County 6",37,264],["Bishop Overlook",-243,-464],["Bishop Trail",-176,-314],["Ridgeline",-106,-540],["Ford",682,390],["High Meadow",549,488],["Mill Bridge",654,24],["West Ridge",-400,-117],["Pine Wood",-429,-486],["South Pastures",-345,458],["Main St · Church",-24,43],["North Bridge",-46,-189],["Mill Green",-34,62],["County Line",923,24],["East Bluff",947,-313],["West Pond",-490,334]]
 	targets.clear()
 	var hud=w.hud.is_visible_in_tree()
 	var usable=Rect2(6,105 if hud else 6,screen.x-12,screen.y-(112 if hud else 12))
@@ -46,6 +46,9 @@ func _draw():
 				local.append([key,point[0],point[1]])
 			pins=local+pins
 	if layer==2:pins=[]
+	elif w.atlas_zoom>=1.8 and w.mode=="World":
+		preload("minimap.gd").paint_trail(self,w.valley.survey,base,scale)
+		pins.append(["Pine Knob",-244,-512])
 	for a in pins:
 		var anchor=Vector2(a[1],a[2])
 		var pt=base+anchor*scale

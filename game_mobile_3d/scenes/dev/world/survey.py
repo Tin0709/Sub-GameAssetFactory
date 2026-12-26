@@ -81,6 +81,22 @@ for u,v,U,V,b in roads:
 # Wide cuts through passes, leave channel clear below decks.
 cross=((abs(x+46)<16)&(abs(z+189)<14))|((abs(x-654)<14)&(abs(z-24)<16))
 level(np.where(cross,120,road-3),0,25)
+# County 6 sits in a broad saddle. Limit the cut around house plots and
+# the highway together rather than digging three rectangular vertical pits.
+if not trial:
+    sl=np.s_[:475,640:1050]
+    floor_cut=road[sl]<3
+    for tag,bx,bz,_,_ in lots:
+        if tag in ("Ridge-6","Ridge-7"):
+            floor_cut|=(abs(x[sl]-bx)<=14)&(abs(z[sl]-bz)<=16)
+    reach=nd.distance_transform_edt(~floor_cut)
+    sx,sz=x[sl],z[sl]
+    ledge=.5+.5*sin(sz*.045+sin(sx*.071))
+    grade=.406+.097*ledge+.047*sin(sz*.084)
+    ramp=np.maximum(0.,reach-2.)
+    shelf=.91*sin(.32*ramp+.12*sin(.28*sz))*ease(ramp/7)
+    cap=grade*ramp+shelf+.92*ledge*np.tanh((ramp-24.)*.56)
+    h[sl]=np.minimum(h[sl],np.maximum(0.,cap))
 # Sandstone ledges below the eastern lookout.
 forest=(h*.076+.86*sin(.023*x+sin(z*.055))+.75*sin(z*.033)+.32*cos((x-z)*.087)+.17*cos(x*.19+z*.14))
 edge=np.maximum.reduce([(-z-287+59*sin(x*.018)+44*cos(x*.028+z*.009)),(-x-702+75*sin(z*.013)),(x-871+85*cos(z*.028)),(z-655+57*sin(x*.023))])
@@ -127,12 +143,22 @@ routes.extend(f[-1] for f in FIELDS)
 routes.extend([[(-519,67),(-522,66),(-525,65),(-532,65)],
                [(-440,24),(-439,36),(-433,47),(-432,62)],
                [(237,311),(235,309),(234,306),(234,300)]])
+# One trail branching off the Bishop field drive; a west loop climbs
+# across the contour rather than taking a straight line up the ridge.
+bridle=[[-176,-314],[-184,-327],[-174,-342],[-183,-354],[-219,-370],
+        [-243,-387],[-226,-402],[-211,-420],[-228,-433],[-262,-442],
+        [-264,-457],[-243,-464],[-222,-479],[-233,-496],[-244,-512]]
+trail_ids={3,6,7,len(routes)}
+routes.append(bridle)
 for j,path in enumerate(routes):
     line=np.zeros_like(mat)
     cv2.polylines(line,[(spline(path)-[x0,z0]).astype('int32')],False,1,1)
     delta=cv2.distanceTransform(1-line,cv2.DIST_L2,5)
-    mat[(delta<(1 if j in (3,6,7) else 2.45))&(bank>0)&(pad>0)]=9
-    if j not in (3,6,7):mat[(delta<.52)&(bank>0)&(pad>0)]=10
+    width=1.1 if path is bridle else 1 if j in trail_ids else 2.45
+    mark=(delta<width)&(bank>0)&(pad>0)
+    if path is bridle:mark&=(mat!=10)
+    mat[mark]=9
+    if j not in trail_ids:mat[(delta<.52)&(bank>0)&(pad>0)]=10
 mat[road<1.6]=11
 mat[road<0]=12
 mat[cross&(bank<3.5)]=3
@@ -232,6 +258,33 @@ for _,_,_,_,path in FIELDS:
     strength=(1-ease((gap-2.6)/14))*ease(bank[sl]/7)*ease(road[sl]/4)
     strength[np.isin(mat[sl],[4,11,12,13,14])]=0.
     h[sl]+=strength*(slope[src[tuple(at)]-1]-h[sl])
+if not trial:
+    # The Bishop drive skirts the level yard. Feather its fill against
+    # the foundation as well as the highway after the track pass.
+    sl=np.s_[:475,640:1050]
+    yard_dist=np.maximum(abs(x[sl]+78)-14,abs(z[sl]+365)-16)
+    h[sl]*=ease(yard_dist/6)
+    # Bed the walking trail on a narrow bench. Preserve whole / half block steps.
+    trail=spline(bridle)
+    ix,iz=np.floor(trail-[x0,z0]).astype(int).T
+    profile=nd.gaussian_filter1d(h[iz,ix],11)
+    for way in [profile,profile[::-1]]:
+        for n in range(1,len(way)):
+            way[n]=min(way[n],way[n-1]+.091)
+    xc,zc=ix.min()-12,iz.min()-12
+    sl=np.s_[zc:iz.max()+13,xc:ix.max()+13]
+    trace=np.zeros_like(h[sl],dtype='i')
+    trace[iz-zc,ix-xc]=np.arange(len(ix))+1
+    gap,indices=nd.distance_transform_edt(trace==0,return_indices=True)
+    weight=(1-ease((gap-1.6)/8))*ease((-z[sl]-315)/11)
+    h[sl]+=weight*(profile[trace[tuple(indices)]-1]-h[sl])
+    # Two scalloped clearings and a meadow opening down the slope.
+    xx,zz=x[sl],z[sl]
+    opening=np.minimum(np.hypot(xx+244,zz+512)-8,
+        np.hypot((xx+242-.23*(zz+461))*.73,(zz+438)*.45)-13)
+    opening+=1.6*np.sin(xx*.38+zz*.44)
+    mat[sl][(opening<0)&(mat[sl]==1)]=2
+    level(box(-243,-464,4,4),round(float(h[750-464,900-243])*2)/2,9)
 # A dry voxel next to a pool must reach its surface even after quantisation.
 wet=mat==4
 rim=nd.maximum_filter(np.where(wet,water,-100.),footprint=nd.generate_binary_structure(2,1))
@@ -242,5 +295,8 @@ for number,(owner,k,along,ring,access) in enumerate(FIELDS,1):
 clipped=p[(p[:,0]>=x0)&(p[:,0]<x0+w)&(p[:,1]>=z0)&(p[:,1]<z0+d)]
 meta=dict(bounds=[x0,z0,w,d],lots=lots,fields=fields,roads=roads,creek_m=round(float(np.linalg.norm(np.diff(clipped,axis=0),axis=1).sum())),heights=[round(float(h.min()),2),round(float(h.max()),2)],coverage=np.bincount(mat.ravel()).tolist())
 name='trial' if trial else 'fork'
+if not trial:
+    meta["bishop_trail"]=np.vstack([trail[::8],bridle[-1]]).round(2).tolist()
+    meta["bishop_m"]=round(float(np.linalg.norm(np.diff(trail,axis=0),axis=1).sum()))
 (out/(name+'.json')).write_text(json.dumps(meta,indent=1)+'\n')
 print(name,meta['heights'],meta['coverage'],meta['creek_m'])

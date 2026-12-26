@@ -214,6 +214,18 @@ func run(w,path):
 				await snap(w,path,key+"-%04d"%h)
 		return
 	if "gallery" in w.args:
+		if "spine" in w.args:
+			var marks={"county":[-45,1.74,-441,-46,5,-535],"portal":[-71,3.2,-561,-138,14,-574],"stone":[-45,2.53,-512,-80,12,-543],"rise":[-177,null,-314,-191,4,-345],"bend":[-211,null,-420,-239,6,-449],"look":[-244,null,-512,-205,-18,-402],"window":[-243,null,-464,-218,-24,-363],"spur":[-265,null,-408,-309,-9,-353],"high":[-43,138,-540,-175,24,-478],"hill":[-256,174,-276,-176,16,-462]}
+			for tag in marks:
+				var mark=marks[tag]
+				if mark[1]==null:
+					mark[1]=w.valley.ground(mark[0],mark[2])+1.71
+					mark[4]+=mark[1]
+				pose(w,mark)
+				for h in [480,1050]:
+					w.set_hour(h)
+					await snap(w,path,tag+"-%04d"%h)
+			return
 		if "ruts" in w.args:
 			for spot in [["price",226,315,261,301],["hyde",-521,54,-518,81],["finley",-435,42,-432,63],["rye",248,10,247,1],["mill",324,19,322,-4],["holloway",157,80,192,97],["south",197,329,222,317],["path",229,-103,218,-125]]:
 				var x=spot[1]

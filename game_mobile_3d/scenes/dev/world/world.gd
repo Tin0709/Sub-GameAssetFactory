@@ -85,7 +85,7 @@ var PLACES={
 	"Station 1":[-81,10],"Community Church":[14,30],"Pine Hollow Motel":[70,-31],
 	"Nhà Miller":[55,32],"Elm Street":[-180,159],"Laurel":[-254,90],
 	"Cầu Mill":[654,24],"Cầu County 6":[-46,-189],"High Meadow":[602,456],
-	"Rừng thông":[-211,-420],"West Ridge":[-399,-118],"Đường mòn phía tây":[-379,171],
+	"Rừng thông":[-211,-420],"Bishop Trail":[-176,-314],"Bishop Overlook":[-243,-464],"Pine Knob":[-244,-512],"West Ridge":[-399,-118],"Đường mòn phía tây":[-379,171],
 	"Đường ra phía đông":[1023,24],"Đồi phía bắc":[-105,-543],"Đồng cỏ phía nam":[249,576],"Mill Green":[-36,62],"Maple Street":[14,-21],"Oak Lane":[35,-49],"Alder · Giao hàng":[-27,-35]}
 var fronts={}
 var initial="Holloway Farm"

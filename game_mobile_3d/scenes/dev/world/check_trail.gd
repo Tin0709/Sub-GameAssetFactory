@@ -1,0 +1,40 @@
+extends SceneTree
+## Both directions, using the terrain collision and actual player step logic.
+func _initialize():
+	run.call_deferred()
+
+func run():
+	change_scene_to_file("res://scenes/dev/world/World.tscn")
+	await scene_changed
+	var world=current_scene
+	var p=world.street.player
+	var route=world.valley.survey.bishop_trail.duplicate()
+	var failed=false
+	for way in ["up","down"]:
+		world.teleport(route[0][0],route[0][1])
+		for i in 12:await physics_frame
+		p.scripted_input=true
+		p.requested_run=true
+		var steps=0
+		var worst=0.
+		for pt in route:
+			var end=Vector2(pt[0],pt[1])
+			var miss=INF
+			for frame in 145:
+				var here=Vector2(p.position.x,p.position.z)
+				miss=here.distance_to(end)
+				if miss<.22:break
+				p.requested_direction=here.direction_to(end)
+				worst=maxf(worst,absf(p.position.y-world.valley.ground(here.x,here.y)))
+				steps+=1
+				await physics_frame
+			if miss>=.22:
+				print("Stuck at ",p.position," approaching ",end)
+				failed=true
+				break
+		p.requested_direction=Vector2.ZERO
+		p.scripted_input=false
+		print("Bishop ",way," frames ",steps," ground delta ",worst," end ",p.position)
+		if worst>1.05:failed=true
+		route.reverse()
+	quit(int(failed))
