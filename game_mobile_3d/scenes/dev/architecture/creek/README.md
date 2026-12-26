@@ -1,5 +1,7 @@
 # The Creek · Alder Foods
 
+[CP04.7 · Kiểm tra nội thất, phím tắt, registry và số đo](CP047.md) · Nhấn **I** trong ArchitectureLab.
+
 **[CP02.5 · Ánh sáng, vật liệu và bộ phận dùng lại](CP025.md)** cập nhật các quy tắc dưới đây. Số đo và đánh giá CP02 ở cuối trang là mốc trước khi tinh chỉnh.
 
 Bản chuẩn đề xuất cho công trình thương mại trong [ArchitectureLab](../ArchitectureLab.tscn). Mở lab, nhấn **M**, chọn **D**. Có thể vào thẳng bằng đối số người dùng `-- --alder`. A, B và C vẫn dựng từ các phương án ban đầu. D dùng ngã ba, hai cầu và xóm bên suối của C, sân thoáng và bãi xe của A, nhịp dãy phố và tháp nhà thờ của B. Các nhà khác là khối thử bố cục. Mốc trước CP02 trong lịch sử cục bộ là `4e029e2c`.
