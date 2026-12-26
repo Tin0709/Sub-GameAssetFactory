@@ -62,5 +62,21 @@ func run():
 	for frame in 6:await physics_frame
 	section("Postal dispatch",[Vector2(51,-49),Vector2(51,-29),Vector2(48,-24.4),Vector2(39,-24.4)],2.14,4.86,2.45)
 	section("Motel",[Vector2(86,-49),Vector2(86,-39)],2.,4.7,1.85)
+	# Sweep both wheel lanes in bounded sections so trees and terrain are
+	# actually loaded around each test. This includes the three paved joins.
+	for route in world.valley.survey.roads:
+		var a=Vector2(route[0],route[1])
+		var b=Vector2(route[2],route[3])
+		var steps=ceili(a.distance_to(b)/138.)
+		var tangent=a.direction_to(b)
+		for i in steps:
+			var start=a.lerp(b,float(i)/steps)
+			var end=a.lerp(b,float(i+1)/steps)
+			var mid=(start+end)*.5
+			world.teleport(mid.x,mid.y)
+			for frame in 2:await physics_frame
+			for side in [-1,1]:
+				var d=tangent.orthogonal()*route[4]*.25*side
+				section(str(a)+" toward "+str(b)+" lane "+str(side),[start+d,end+d],2.18,5.12,2.42)
 	print("ROAD CHECK ",count," collisions on ",failed," routes")
 	quit(1 if failed else 0)

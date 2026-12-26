@@ -28,27 +28,26 @@ func build(plan):
 	bridge(-46,-189,90,false)
 	bridge(654,24,0,false)
 	bridge(214,-138,90,true)
-	for a in [[14,24,180],[60,24,180],[-46,24,180],[-323,24,0],[-75,143,0],[37,143,0],[119,24,0],[-46,-92,180],[37,111,0],[-270,24,180],[240,24,0]]:
-		p.place(a[0],a[1],a[2])
-		p.box(5.7,1.26,6,.106,2.61,.112,"827e71")
-		p.box(5.7,2.29,6,.729,.732,.108,"bb4732")
-		road_label("STOP",Vector3(5.7,2.3,6.066),.0052)
-		p.box(5.7,2.89,6,1.77,.33,.108,"23524a")
-		road_label("MILL RD" if a[1]==24 else "ELM ST" if a[1]==143 else "COUNTY 6",Vector3(5.7,2.89,6.06),.0049)
-	p.frame=Transform3D.IDENTITY
+	preload("roadside.gd").new().build(self)
 	for pair in [[-890,-115],[242,623],[678,1095]]:
 		var line=[]
 		for i in range(pair[0],pair[1],33):line.append(Vector2(i,30))
 		p.poles(line)
-	for a in [[-265,29],[-199,29],[-133,29],[-80,88],[42,137],[103,137]]:
+	for a in [[-265,29],[-199,29],[-133,29],[-82,89.7],[42,137],[103,137],
+			[-316,29],[-315,89.7],[-315,148.7],[-228,148.7],[-128,148.7],[-82,148.7],
+			[-40,-43.4],[8,-43.4],[55,-43.4],[113,89.7],[43,89.7],[-4,78.7],[127,30]]:
+		p.box(a[0],.19,a[1],.34,.48,.34,"69675e")
 		p.box(a[0],3.55,a[1],.17,7.1,.17,"44474a")
 		p.box(a[0],7.,a[1]-1,.14,.124,2.1,"707577")
-		p.box(a[0],6.92,a[1]-2,.63,.23,1.14,"eee6b6")
+		p.box(a[0],6.92,a[1]-2,.63,.23,1.14,"4a5457")
+		p.box(a[0],6.76,a[1]-2,.51,.115,.94,Color(1.,.904,.676,.79))
 		var lamp=OmniLight3D.new()
 		p.add_child(lamp)
 		lamp.light_color=Color("ffcf83")
 		lamp.position=Vector3(a[0],6.5,a[1]-2)
-		lamp.omni_range=13
+		lamp.omni_range=16
+		lamp.omni_attenuation=.74
+		lamp.light_energy=2.2
 		lamp.distance_fade_enabled=true
 		lamp.distance_fade_begin=52
 		lamp.distance_fade_length=15
@@ -94,6 +93,7 @@ func road_label(words,xyz,sz,parent=null):
 	l.outline_size=0
 	l.visibility_range_end=58.
 	l.transform=(Transform3D.IDENTITY if parent else p.frame).translated_local(xyz)
+	return l
 func bridge(x,z,rot,wood):
 	p.place(x,z,rot)
 	var w=3.8 if wood else 8.87

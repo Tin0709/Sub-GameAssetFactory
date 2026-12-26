@@ -15,6 +15,18 @@ func road(x,z,u,v,width:=8.5,kind:="main",lines:=true)->void:
 	map_roads.append([Vector2(x,z),Vector2(u,v),width])
 	super.road(x,z,u,v,width,kind,lines)
 
+func tree(x:float,z:float,h:float,y:=0.,street:=true)->void:
+	# The standalone CP09 field had no southbound Farm Lane.
+	if not trial and z>=28 and z<61 and absf(x-119)<5.6:
+		x+=6. if x>=119 else -6.
+	super.tree(x,z,h,y,street)
+
+func poles(points:Array)->void:
+	if not trial and points.has(Vector2(116,29.25)):
+		points=points.duplicate()
+		points[points.find(Vector2(116,29.25))]=Vector2(112.,29.25)
+	super.poles(points)
+
 func mass(x,z,w,d,h,angle,kind:String,paint,accent,style:=0)->void:
 	map_roofs.append([Vector2(x,z),Vector2(w,d),-deg_to_rad(angle)])
 	super.mass(x,z,w,d,h,angle,kind,paint,accent,style)
@@ -131,7 +143,11 @@ func build(_index:int)->void:
 		for i in 26:tree(-116+8*i,114,9.+rng.randf()*8.,0.,false)
 	if not trial:
 		# Bridge the gap between the old town pad and Laurel.
-		road(-109,84,-75,84,6.,"side")
+		road(-101,84,-75,84,6.,"side")
+		# Transition from raised street modules to the county survey.
+		road(-75,84,-75,106,6.,"side")
+		road(-46,-96,-46,-92,7.,"side")
+		road(37,104,37,106,7.,"side")
 		preload("county.gd").new().build(self)
 	finish()
 	clay.set_shader_parameter("rural_finish",true)

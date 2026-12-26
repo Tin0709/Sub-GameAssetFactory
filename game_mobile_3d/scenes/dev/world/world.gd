@@ -245,7 +245,10 @@ func set_hour(value):
 	lighting.set_minutes(mins)
 	street.lighting()
 	if lens_id>=3:camera.environment.fog_enabled=false
-	for l in street.plan.streetlamps:l.visible=not street.plan.market.aged and (mins<406 or mins>1090)
+	var power=0. if street.plan.market.aged else 1.-smoothstep(345.,422.,mins)+smoothstep(1060.,1140.,mins)
+	for l in street.plan.streetlamps:
+		l.visible=power>.001
+		l.light_energy=power*2.2
 	hour_label.text="%02d:%02d"%[mins/60,mins%60]
 	clock.set_value_no_signal(value)
 func field():

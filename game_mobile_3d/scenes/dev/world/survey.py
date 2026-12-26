@@ -74,7 +74,7 @@ for j,(X,Z,R) in enumerate([(-572,54,180),(-720,-7,0),(512,55,180),(882,-12,0),(
     lot('Ridge-'+str(j),X,Z,R,j+2)
 clinic=box(-150,-16,37,36)
 level(clinic,0,21)
-roads=[(-900,24,1100,24,8),(-46,-750,-46,-92,7),(37,104,37,750,7),(-323,84,-75,84,6),(-323,24,-323,143,6),(-323,143,119,143,6),(119,143,119,24,6),(-75,84,-75,143,6),(37,24,37,104,7),(-46,-92,-46,24,7)]
+roads=[(-900,24,1100,24,8),(-46,-750,-46,-92,7),(37,104,37,750,7),(-323,84,119,84,6),(-323,24,-323,143,6),(-323,143,119,143,6),(119,143,119,24,6),(-75,84,-75,143,6),(37,24,37,104,7),(-46,-92,-46,24,7)]
 road=np.full_like(x,500)
 for u,v,U,V,b in roads:
     road=np.minimum(road,box((u+U)/2,(v+V)/2,abs(U-u)/2,abs(V-v)/2)-b*.5)
@@ -134,6 +134,8 @@ for i,X,Z,R,k in lots:
     mat[walk<=0]=13
     # The lot builder connects each actual parking bay to its road.
 
+# The spur to the Holloway lane is paved continuously from Laurel.
+mat[(z>80)&(z<88)&(x>=101)&(x<=119)]=11
 mat[(road<=0)&(pad>0)&~cross]=12
 mat[(road<=0)&cross&(bank>3.5)]=12
 mat[(road<=0)&(clinic>0)&(pad>0)&~cross]=12

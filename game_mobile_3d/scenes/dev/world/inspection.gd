@@ -55,6 +55,26 @@ func run(w,path):
 	if "audit" in w.args:
 		await audit(w,path)
 		return
+	if "corridor" in w.args:
+		var points={
+			"laurel":[95,14,87,127,0,83],
+			"west":[-284,8,22,-338,0,29],
+			"elm":[-167,5,147,-220,1,145],
+			"oak":[9,6,-48,50,1,-49],
+			"center":[-68,7,24,-33,1,24],
+			"clinicgate":[-124,22,47,-140,0,10],
+			"cross":[-322,18,140,-324,0,95],
+			"south6":[35,9,158,36,0,102],
+			"north6":[-44,8,-108,-46,1,-49],
+			"farmgate":[111,11,27,159,1,24],
+			"park":[-56,11,87,-12,1,82],
+			"east":[126,40,143,118,0,28]}
+		for tag in points:
+			pose(w,points[tag])
+			for m in [930,1260]:
+				w.set_hour(m)
+				await snap(w,path,tag+"-%04d"%m)
+		return
 	if "creekstudy" in w.args:
 		var points={
 			"fork":[-52.,7.,-176.,-40.,-1.,-196.],
