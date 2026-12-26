@@ -87,6 +87,7 @@ void vertex(){
 		}
 	}
 	spec=INSTANCE_CUSTOM;
+	if(print_id>=128.)spec.x=round(7.*sides.x/sides.y);
 	spec.w=mod(spec.w,8.);
 	vec3 dir=normalize(MODEL_MATRIX[0].xyz*NORMAL.x/sides.x+MODEL_MATRIX[1].xyz*NORMAL.y/sides.y+MODEL_MATRIX[2].xyz*NORMAL.z/sides.z);
 	NORMAL=normalize(NORMAL*sides);

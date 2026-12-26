@@ -237,7 +237,7 @@ func box(x,y,z,w,h,d,c,kind:=0,edge:=.0,glow:=.0,vertical:=false)->void:
 	var parts:Array=batches[layer][key]
 	parts.append(Transform3D(frame.basis.scaled_local(size),pos))
 	parts.append(Color(c).srgb_to_linear())
-	parts.append(Color(float(Loom.LABELS[kind/32-128].length()*6-1) if lettering else minf(edge,size[size.min_axis_index()]*.34),WOOD if kind==INFILL else kind,glow,float(vertical)+(8. if layer in ["walls","up"] and kind in [WOOD,BRICK,CLOTH] else 0.)+(6. if layer=="canopy" else 4. if layer=="sign" else 2. if layer in ["roof","crown","ceiling"] else 0.)))
+	parts.append(Color(minf(edge,size[size.min_axis_index()]*.34),WOOD if kind==INFILL else kind,glow,float(vertical)+(8. if layer in ["walls","up"] and kind in [WOOD,BRICK,CLOTH] else 0.)+(6. if layer=="canopy" else 4. if layer=="sign" else 2. if layer in ["roof","crown","ceiling"] else 0.)))
 	count+=1
 	if not tagged.is_empty():
 		var bucket=str(layer,"/",key)
