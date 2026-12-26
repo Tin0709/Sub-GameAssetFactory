@@ -1,7 +1,9 @@
 extends "res://scenes/dev/architecture/street_kit.gd"
 const Market=preload("res://scenes/dev/architecture/creek/alder.gd")
 var market:Market
-const TITLES:=["A    Mill Crossing","B    Chapel Row","C    Sycamore Fork","D    Alder Foods"]
+const Station=preload("res://scenes/dev/architecture/creek/station.gd")
+var station:Station
+const TITLES:=["A    Mill Crossing","B    Chapel Row","C    Sycamore Fork","D    Alder Foods + Red Finch"]
 # Each route has its own street viewpoint and a playable starting point.
 const FOOT:=[Vector2(-31,-2.8),Vector2(-25,-4.7),Vector2(-12,-5),Vector2(-13.36,-8.12)]
 const EXTRA:=[Vector2(30,3),Vector2(-62,1),Vector2(36,64),Vector2(-16,-24)]
@@ -221,8 +223,18 @@ func fork(upgrade:=false)->void:
 		lot(-13,-18,44,43,31.)
 		mass(-14,-20,34,20,5.6,31,"market","ddc391",RUST)
 		parking(-5,-5,8,31.)
-	lot(47,1,24,38)
-	fuel(46,-7,0)
+	if upgrade:
+		place(45.,-9.,0.)
+		reserve(0,10.,23.,38.,.5)
+		station=Station.new()
+		add_child(station)
+		station.transform=frame
+		station.build()
+		frame=Transform3D.IDENTITY
+		buildings+=1
+	else:
+		lot(47,1,24,38)
+		fuel(46,-7,0)
 	lot(79,2,30,37)
 	mass(79,-3,23,15,5.,0,"garage","c5b292",TEAL)
 	lot(-68,1,35,36)
