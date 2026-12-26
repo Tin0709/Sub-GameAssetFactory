@@ -19,6 +19,10 @@ func tree(x:float,z:float,h:float,y:=0.,street:=true)->void:
 	# The standalone CP09 field had no southbound Farm Lane.
 	if not trial and z>=28 and z<61 and absf(x-119)<5.6:
 		x+=6. if x>=119 else -6.
+	if not trial and x==-21 and z==70:
+		# Park Street library occupies the former south lawn.
+		x=-42.
+		z=68.
 	super.tree(x,z,h,y,street)
 
 func poles(points:Array)->void:

@@ -123,6 +123,19 @@ func lot_home(lot,urban:=false):
 		p.reserve(0,1.,source.width*2.+1.,source.depth*2.+4.)
 		p.shade(0,0,source.width*2.,source.depth*2.,1.4,.74)
 		p.buildings+=1
+	if id=="Park-L":
+		# Drop-off lay-by beside the south walk. Vehicles enter from Park,
+		# and the reading garden retains a separate pedestrian route.
+		p.patch(0,-6.11,2.28,2.62,"c6aa79",-.02)
+		p.patch(-10.83,5.75,5.86,10.49,"887f70",-.024)
+		p.patch(-7.34,8.25,1.29,1.72,"c3b598",-.012)
+		for j in 3:p.box(-13.51+2.69*j,.004,3.28,.112,.014,5.12,"f2dfa8")
+		for j in 2:
+			var u=-12.167+j*2.69
+			p.box(u,.076,1.32,1.89,.182,.272,"ccb79c")
+			p.wall(u,.08,1.32,1.89,.16,.272)
+		p.frame=Transform3D.IDENTITY
+		return
 	if id=="Mill-B":
 		for i in 3:
 			p.box(-7.4+i*2.72,.013,11.99,.096,.019,5.08,"ece0bf")
@@ -257,8 +270,8 @@ func mill_green():
 		p.patch((a+b)*.5,62,b-a,2.4,"c6aa79",-.031)
 		for side in [-1,1]:
 			p.box((a+b)*.5,-.012,62+side*1.23,b-a,.05,.12,"8e775b")
-	for x in [-89,-56,-25,9,56,89]:
-		var side=1 if x in [-89,-25,56] else -1
+	for x in [-89,-56,-30,9,56,89]:
+		var side=1 if x in [-89,-30,56] else -1
 		var z=62+side*3.25
 		p.patch(x,z-side,5,2.3,"c6aa79",-.027)
 		for i in 4:
@@ -277,7 +290,7 @@ func mill_green():
 		p.tree(x,57.5 if x%3 else 67.,8.6+sin(x))
 	for x in [-36,4,81]:
 		p.patch(x,71.85,1.84,17.25,"c6aa79",-.032)
-	for a in [[-95,39],[-34,74],[64,74]]:
+	for a in [[-95,39],[-34.4,69],[64,74]]:
 		p.place(a[0],a[1],180 if a[1]>65 else 0)
 		p.patch(0,0,4,2.56,"ac966f",-.04)
 		for j in 4:p.box(0,.53,-.27+j*.169,2.5,.13,.142,"995e35")
