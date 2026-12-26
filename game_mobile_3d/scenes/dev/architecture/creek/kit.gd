@@ -56,6 +56,10 @@ func reuse_static_geometry(template)->void:
 	assert(template.get_script()==get_script() and template.shared_batches.has("contacts"))
 	shared_batches=template.shared_batches
 var stamp:=true
+# Optional sparse box stamps for county lots fitted after their shell.
+var record_contacts:=false
+var contact_runs:=PackedVector3Array()
+
 # Review metadata only. A slot describes an authored location, never scene order.
 var furniture_rows:Array=[]
 var batch_nodes:Dictionary={}
@@ -197,7 +201,7 @@ func begin()->void:
 	mat.set_shader_parameter("panel_sizes",PackedVector2Array(Loom.SIZES))
 	mat.set_shader_parameter("edge_gain",edge_gain)
 	mat.set_shader_parameter("to_store",global_transform.affine_inverse())
-	if shared_batches.has("contacts"):return
+	if record_contacts or shared_batches.has("contacts"):return
 	for i in joint_span*STEP:slices.append(Image.create_empty(joint_span*STEP,12*STEP,false,Image.FORMAT_R8))
 
 # 20..47 on the shared page. Keep the physical surface in the low five bits.
@@ -249,12 +253,17 @@ func box(x,y,z,w,h,d,c,kind:=0,edge:=.0,glow:=.0,vertical:=false,profile:=0)->vo
 		var idx=parts.size()/3
 		if not tagged.bins.has(span):tagged.bins[span]=[idx-1,idx,key.y,layer,bucket,part_name]
 		else:tagged.bins[span][1]=idx
-	if slices.is_empty() or layer in ["reserve","fresh","story","ceiling"] or not stamp or absf(frame.basis.x[frame.basis.x.abs().max_axis_index()])<.999:return
+	if (not record_contacts and slices.is_empty()) or layer in ["reserve","fresh","story","ceiling"] or not stamp or absf(frame.basis.x[frame.basis.x.abs().max_axis_index()])<.999:return
 	var rad:=(frame.basis*size).abs()*.5
 	var center:=pos+joint_origin
 	var lo:=Vector3i(((center-rad)*STEP).round()).clamp(Vector3i.ZERO,Vector3i(joint_span,12,joint_span)*STEP)
 	var hi:=Vector3i(((center+rad)*STEP).round()).clamp(Vector3i.ZERO,Vector3i(joint_span,12,joint_span)*STEP)
 	if hi.x>lo.x and hi.y>lo.y:
+		if record_contacts:
+			if hi.z>lo.z:
+				contact_runs.append(Vector3(lo))
+				contact_runs.append(Vector3(hi))
+			return
 		var r:=Rect2i(lo.x,lo.y,hi.x-lo.x,hi.y-lo.y)
 		for iz in range(lo.z,hi.z):slices[iz].fill_rect(r,Color.WHITE)
 

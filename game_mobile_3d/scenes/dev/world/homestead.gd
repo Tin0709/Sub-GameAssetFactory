@@ -76,6 +76,7 @@ func build_lot(id:String,defer_fit:=false):
 	trim="eadfc5" if style==0 or spec[1]!="Timber cabin" else "c49a68"
 	accent="365951" if spec[9]==0 else "774130" if spec[9]==1 else "424e5a"
 	paper="e2d7bd"
+	record_contacts=true
 	joint_span=24
 	joint_origin=Vector3(12,1,12)
 	cover.footprint=Rect2(-width,-depth,width*2,depth*2+float(spec[6][2]))
@@ -101,6 +102,33 @@ func build_lot(id:String,defer_fit:=false):
 	shots=[["Mặt tiền",11,5,21,0,2,1],["Phòng khách",.46,1.62,1.,4.,1.,3.],["Phòng ngủ",-2.54,1.58,-.58,-width+.9,.97,-depth+1.]]
 	if defer_fit:stream(false)
 
+func finish()->void:
+	# Keep exactly the kit's 6 samples/metre and one empty boundary voxel.
+	# Defer the second bake until the furniture really exists.
+	if record_contacts and not contact_runs.is_empty():
+		var lo=Vector3(144,72,144)
+		var hi=Vector3.ZERO
+		for i in range(0,contact_runs.size(),2):
+			lo=lo.min(contact_runs[i])
+			hi=hi.max(contact_runs[i+1])
+		lo-=Vector3.ONE
+		var extent=Vector3i(hi-lo+Vector3.ONE)
+		var planes:Array[Image]=[]
+		for i in extent.z:planes.append(Image.create_empty(extent.x,extent.y,false,Image.FORMAT_R8))
+		for i in range(0,contact_runs.size(),2):
+			var start=Vector3i(contact_runs[i]-lo)
+			var end=Vector3i(contact_runs[i+1]-lo)
+			var area=Rect2i(start.x,start.y,end.x-start.x,end.y-start.y)
+			for iz in range(start.z,end.z):planes[iz].fill_rect(area,Color.WHITE)
+		var volume=ImageTexture3D.new()
+		var err=volume.create(Image.FORMAT_R8,extent.x,extent.y,extent.z,false,planes)
+		assert(err==OK)
+		shared_batches.contacts=volume
+		mat.set_shader_parameter("contact_origin",joint_origin-lo/STEP)
+		mat.set_shader_parameter("contact_scale",Vector3.ONE*STEP/Vector3(extent))
+		if fitted:contact_runs.clear()
+	super.finish()
+
 func stream(nearby:bool):
 	if nearby==active:return
 	active=nearby
@@ -109,13 +137,21 @@ func stream(nearby:bool):
 		finish()
 	solid.process_mode=Node.PROCESS_MODE_INHERIT if nearby else Node.PROCESS_MODE_DISABLED
 	if fitted:layers.decor.visible=nearby
-	layers.glass.visible=nearby
+	layers.glass.visible=nearby or (dusk>.01 and not aged)
+	if not nearby:
+		window_exposed=true
+		light_windows()
+		glass_mat.set_shader_parameter("following",false)
 	interior_shown=nearby
 	param("flat_lod",not nearby)
 	for mesh in bevel_batches:mesh.mesh=chamfer if nearby else cube
 	if not nearby:
 		cut=false
 		if transitioning():set_process(true)
+
+func light_windows()->void:
+	super.light_windows()
+	if not active:layers.glass.visible=dusk>.01 and not aged
 
 func room(p:Vector3)->String:
 	for entry in rooms:

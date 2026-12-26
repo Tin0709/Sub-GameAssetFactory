@@ -11,7 +11,7 @@ func show_layout(index:int,_review_pad:=false)->void:
 	plan.build(index)
 	practicals=Pool.new()
 	plan.add_child(practicals)
-	practicals.register([plan.market,plan.station]+plan.homes)
+	practicals.register([plan.market,plan.station]+plan.homes+plan.pool)
 	plan.clay.set_shader_parameter("preserve_shadows",true)
 	if actor:plan.market.ambient.attach(actor)
 	player.floor_snap_length=.46

@@ -11,6 +11,8 @@ uniform vec3 parish_sun=vec3(0.,1.,0.);
 uniform float glass_gain=1.;
 uniform bool mercer=false;
 uniform bool residence=false;
+uniform vec3 contact_origin=vec3(0.);
+uniform vec3 contact_scale=vec3(0.);
 uniform bool flat_lod=false;
 uniform bool loft=false;
 uniform float upper_fade=0.;
@@ -156,7 +158,8 @@ float occ(vec3 a){
 	}else if(tenant>0){
 		uv=(a+vec3(9.,1.,9.))/vec3(18.,12.,18.);
 	}else if(residence){
-		uv=textureSize(joints,0).x==144 ? (a+vec3(12.,1.,12.))/vec3(24.,12.,24.) : (a+vec3(18.,1.,10.))/vec3(36.,12.,36.);
+		if(contact_scale.x>0.)uv=(a+contact_origin)*contact_scale;
+		else uv=textureSize(joints,0).x==144 ? (a+vec3(12.,1.,12.))/vec3(24.,12.,24.) : (a+vec3(18.,1.,10.))/vec3(36.,12.,36.);
 	}
 	return texture(joints,uv).r;
 }
