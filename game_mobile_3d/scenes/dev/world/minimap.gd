@@ -113,7 +113,9 @@ func paint_streets():
 		for r in roads:
 			streets.draw_line(r[0],r[1],INK if pass_id==0 else IVORY,r[2]+(1. if pass_id==0 else 0.))
 	for r in plan.map_roofs:roof(r[0],r[1],r[2])
-	for yard in plan.yards:roof(yard[1],Vector2(12,10))
+	for yard in plan.yards:
+		var spec=preload("homestead.gd").LOTS[yard[0]]
+		roof(yard[1],Vector2(spec[2],spec[3])*2.,-yard[2].rotation.y)
 	# Symbolic widths for the detailed lots, tied to their actual transforms.
 	var dimensions=[Vector2(13,10),Vector2(11,10),Vector2(11,9),Vector2(30,9),Vector2(21,14),
 		Vector2(9,14),Vector2(9,14),Vector2(9,14),Vector2(11,15),Vector2(13,10),Vector2(17,18),Vector2(10,8),Vector2(14,13)]

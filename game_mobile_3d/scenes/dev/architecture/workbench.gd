@@ -218,7 +218,9 @@ func setup(owner):
 	sync()
 	place()
 
-func open_world():
+const CountyHomes=preload("../world/homestead.gd")
+func open_world(lot_id:=""):
+	get_tree().set_meta("cp12_lot",lot_id)
 	remember()
 	var tree=get_tree()
 	tree.remove_meta("survey")
@@ -520,6 +522,16 @@ func filter_list(query:String):
 			group=row[0]
 			label(rows,"  "+group.to_upper(),GOLD,12).custom_minimum_size.y=26
 		button(rows,row[1],navigate.bind(id),id==nav.current(),"","",true)
+	var group_added=false
+	for lot in CountyHomes.LOTS:
+		var spec=CountyHomes.LOTS[lot]
+		var title="%s   ·   %s   /   %s"%[lot,spec[0],spec[1]]
+		if q!="" and not folded("CP12 nhà dân "+title).contains(q):continue
+		if not group_added:
+			label(rows,"  CP12   ·   NHÀ DÂN   /   CHỜ DUYỆT",GOLD,12).custom_minimum_size.y=26
+			group_added=true
+		if first_match=="":first_match="cp12:"+lot
+		button(rows,title,open_world.bind(lot),false,"map","Đến trước nhà cùng Jade",true)
 	if first_match=="":label(rows,"  Không tìm thấy công trình.")
 	fit_results.call_deferred()
 	scroller.scroll_vertical=0
@@ -529,6 +541,9 @@ func fit_results():
 	if menu=="dest":sheet.size.y=minf(478.,rows.get_combined_minimum_size().y+66.)
 
 func open_first(_q):
+	if first_match.begins_with("cp12:"):
+		open_world(first_match.trim_prefix("cp12:"))
+		return
 	if first_match!="":navigate(first_match)
 
 func navigate(id):

@@ -1,6 +1,6 @@
 """Emit one independently inflatable record per 50 m tile. No per-block nodes."""
 from survey import *
-import struct
+import struct, zlib
 def encode(style):
     y=np.round(h*(1 if style=='A' else 2))/(1 if style=='A' else 2)
     y=np.where((mat==4)&(y>=water),y-1,y)

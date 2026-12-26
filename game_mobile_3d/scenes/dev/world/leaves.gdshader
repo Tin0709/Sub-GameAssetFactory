@@ -1,20 +1,28 @@
 shader_type spatial;
 render_mode cull_disabled,specular_disabled;
 uniform sampler2D fleck:filter_nearest_mipmap,repeat_enable;
+uniform sampler2D spray:filter_nearest_mipmap,repeat_disable;
 uniform vec3 hero=vec3(0.,-900.,0.);
 uniform bool follow;
 uniform bool aged;
 varying vec3 p;
 varying vec3 tint;
 varying float blade;
+varying vec3 axis;
+
 void vertex(){
  p=(MODEL_MATRIX*vec4(VERTEX,1.)).xyz;
+ axis=normalize(mat3(MODEL_MATRIX)*NORMAL);
  blade=UV.x;
  tint=COLOR.rgb;
  if(blade>.5){
     vec2 d=p.xz-hero.xz;
-    vec2 sway=vec2(.056,.022)*sin(TIME*2.+p.x*.45+p.z*.82);
-    VERTEX.xz+=UV.y*(sway+d*.69*(1.-smoothstep(.04,.73,length(d))));
+    float crest=sin(TIME*2.2-p.x*.45-p.z*.82);
+    vec2 sway=vec2(.061,.027)*crest;
+    if(blade<1.5)sway+=d*.69*(1.-smoothstep(.04,.73,length(d)));
+    // Transform the prevailing wind into the rotated plant's own coordinates.
+    vec3 direction=transpose(mat3(MODEL_MATRIX))*vec3(sway.x,0.,sway.y);
+    VERTEX.xz+=UV.y*direction.xz;
  }
 }
 void fragment(){
@@ -23,11 +31,20 @@ void fragment(){
     vec3 gap=p-hero-vec3(0.,.87,0.);
     if(dot(gap,ray)>0. && length(cross(gap,ray))<1.18)discard;
  }
- vec2 q=abs(NORMAL.y)>.75?p.xz:vec2(p.x+p.z,p.y);
- float v=texture(fleck,q/8.).r*.21+texture(fleck,q/37.).r*.28;
- ALBEDO=tint*(.76+v);
- if(blade>.5){
+ vec2 q=abs(axis.y)>.75?p.xz:vec2(p.x+p.z,p.y);
+ float v=texture(fleck,q/8.).r-.5;
+ float tile=texture(fleck,q/32.).r-.5;
+ ALBEDO=tint*(1.+.216*v+.288*tile);
+ if(blade>1.5){
+    float fan=texture(spray,UV-vec2(2.,0.)).r;
+    if(fan<.38)discard;
+    ALBEDO*=.55+.69*fan;
+ }else if(blade>.5){
    NORMAL=normalize(mat3(VIEW_MATRIX)*vec3(.07,1.,.14));
    if(aged)ALBEDO*=vec3(1.06,.91,.76);
+ }else if(tint.g>tint.r*1.15){
+   ALBEDO*=.93+.19*axis.y+.38*tile;
+ }else if(tint.r>tint.g*1.42 && abs(axis.y)<.2){
+   ALBEDO*=.78+.44*texture(fleck,q*vec2(.125,.016)).r;
  }
 }

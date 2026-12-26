@@ -5,7 +5,6 @@ var clinic
 var yards=[]
 var outbreak=Node3D.new()
 var pool=[]
-var occupied=[null,null,null]
 var streetlamps=[]
 var trial=false
 # Record the authored CP10 street segments and building footprints for the 2D map.
@@ -68,14 +67,6 @@ func build(_index:int)->void:
 		# Bridge the gap between the old town pad and Laurel.
 		road(-109,84,-75,84,6.,"side")
 		preload("county.gd").new().build(self)
-		# Three mutable near instances. No regeneration in the middle of walking.
-		for i in 3:
-			var b=Home.new()
-			add_child(b)
-			b.build(i)
-			b.position=Vector3(0,-400.,0)
-			b.hide()
-			pool.append(b)
 	finish()
 	clay.set_shader_parameter("rural_finish",true)
 func patch(x,z,w,d,color,level:float)->void:
@@ -93,29 +84,12 @@ func update_houses(point:Vector3,eye:Vector3,follow:bool):
 	if clinic:
 		var inside=clinic.to_local(point)
 		clinic.set_cutaway(follow and absf(inside.x)<24 and inside.z<3 and inside.z> -40)
-	var best=[null,null,null]
-	var radii=[26.,26.,26.]
+	var night=market.mat.get_shader_parameter("night")
 	for row in yards:
-		var distance=p.distance_to(row[1])
-		var style=row[3]
-		if distance<radii[style]:
-			best[style]=row
-			radii[style]=distance
-	for i in 3:
-		var row=best[i]
-		var b=pool[i]
-		if row!=occupied[i]:
-			if occupied[i]:occupied[i][2].show()
-			occupied[i]=row
-			if row:
-				row[2].hide()
-				b.transform=row[2].transform
-				b.name=row[0]
-				b.show()
-			else:
-				b.hide()
-				b.position=Vector3(0,-400,0)
-		if not row:continue
+		var b=row[2]
+		var distance=p.distance_squared_to(row[1])
+		# Separate activation/deactivation radii avoid LOD churn at lot boundaries.
+		b.stream(distance<(1444. if b.active else 1024.))
 		if b.aged!=market.aged:b.condition(market.aged)
-		b.param("night",market.mat.get_shader_parameter("night"))
-		b.observe(point,follow,false,false,point.distance_to(eye),true,eye)
+		if b.dusk!=night:b.param("night",night)
+		if b.active:b.observe(point,follow,false,false,point.distance_to(eye),true,eye)

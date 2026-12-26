@@ -19,8 +19,8 @@ void fragment(){
  int k=clamp(int(round(loc.r*255.)),0,15);
  vec2 plane=abs(n.y)>.52?p.xz:vec2(p.x+p.z,p.y);
  float grain=tex(plane*16.);
- float mottled=tex(plane*3.8);
- float broad=tex(plane*.51);
+ float mottled=tex(plane*4.);
+ float broad=tex(plane*.5);
  vec3 dye=pigments[k];
  float ao=1.-loc.g*.23;
  if(abs(n.y)<.42){
@@ -33,26 +33,53 @@ void fragment(){
     ao=.76+.24*band;
    }else dye*=.86;
  }
- float variation=grain*.135+mottled*.147+broad*.122;
+ // Soft 8-20 metre colour families underneath the half-metre tufts.
+ float patchwork=tex(plane*.097);
+ float variation=grain*.112+mottled*.132+broad*.115+patchwork*.135;
+ if(k<=2 && abs(n.y)>.52){
+    float damp=clamp(loc.b+loc.g*.4,0.,1.);
+    dye=mix(dye,vec3(.37,.51,.22),damp*.46);
+    if(k==1){
+       float litter=smoothstep(.16,.4,mottled*.64+broad*.42+patchwork*.37);
+       dye=mix(dye,vec3(.49,.347,.201),litter*.78);
+    }else{
+       dye=mix(dye,vec3(.714,.703,.319),smoothstep(.11,.5,broad+patchwork*.53)*.34);
+    }
+ }
+ if(k==3 || k==5 || k==11){
+    dye=mix(dye,vec3(.36,.298,.212),smoothstep(.14,.55,loc.b)*.75);
+    float speck=smoothstep(.22,.41,grain+.44*mottled);
+    dye=mix(dye,vec3(.731,.696,.589),speck*.53);
+ }
+ if(k==9 || k==10){
+    float wear=clamp(.39+broad*.41+patchwork*.59,0.,1.);
+    dye=mix(dye,vec3(.75,.616,.411),wear*.39);
+    if(k==9 && loc.b>.285)dye=mix(dye,vec3(.436,.335,.211),.29);
+ }
+
  if(k==6 || k==7){
-   variation+=.13*step(.54,fract(p.x*1.25))-.08;
+   float row=p.x*1.25;
+   variation+=.064*(step(.54,fract(row))*2.-1.)*(1.-smoothstep(.14,.48,fwidth(row)));
    if(aged)dye=mix(dye,pigments[2],.33);
  }
  if(k==15){
-   float ledge=tex(vec2(p.x+p.z,p.y*6.));
-   variation+=ledge*.13;
+   float ledge=tex(abs(n.y)>.52 ? plane*vec2(2.,.5) : vec2((p.x+p.z)*.5,p.y*6.));
+   variation+=ledge*.18;
+   dye=mix(dye,vec3(.353,.404,.424),.31+patchwork*.31);
+   if(ledge>.37)variation+=.092;
    dye=mix(dye,vec3(.355,.413,.23),smoothstep(.23,.48,mottled)*.67);
  }
  if(k==1 && grain>.37 && mottled>.09)dye=mix(dye,vec3(.58,.395,.165),.65);
  if(k==12){
     variation*=.46;
-    if(broad>.316 && mottled<.117)variation-=.084;
+    if(broad>.316 && mottled<.117)variation-=.072;
     if(broad>.355 && abs(mottled+grain*.12)<.035)variation-=.17;
     vec2 f=abs(p.xz-vec2(p.z<0.?-46.:37.,24.));
     float t=min(f.x,f.y);
+    float visibility=1.-smoothstep(.065,.4,max(fwidth(t),.0));
     if((f.y<3.99 || (f.x<3.49 && (p.z< -92. || p.z>104.))) && max(f.x,f.y)>4.8){
-     if(abs(t-.135)<.057)dye=vec3(.934,.727,.298);
-     if(abs(t-(f.y<f.x?3.66:3.18))<.072)dye=vec3(.846,.815,.698);
+     if(abs(t-.135)<.057)dye=mix(dye,vec3(.934,.727,.298),visibility);
+     if(abs(t-(f.y<f.x?3.66:3.18))<.072)dye=mix(dye,vec3(.846,.815,.698),visibility);
     }
  }
  if(k==4){

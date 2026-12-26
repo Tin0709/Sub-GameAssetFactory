@@ -45,8 +45,19 @@ func _ready():
 	camera=street.view
 	RenderingServer.viewport_set_measure_render_time(get_viewport().get_viewport_rid(),true)
 	DisplayServer.window_set_title("The Creek   ·   Sycamore Fork    /    1996    ·    CP11")
-	teleport(157,14)
+	var requested=get_tree().get_meta("cp12_lot","")
+	get_tree().remove_meta("cp12_lot")
+	if mode=="World":
+		for lot in valley.survey.lots:
+			var spec=preload("homestead.gd").LOTS[lot[0]]
+			var entry=Vector2(spec[13],10.5).rotated(-deg_to_rad(lot[3]))+Vector2(lot[1],lot[2])
+			var title=lot[0]+" · "+spec[0]
+			PLACES[title]=[entry.x,entry.y]
+			fronts[title]=deg_to_rad(lot[3])
+			if lot[0]==requested:initial=title
 	ui()
+	var spawn=PLACES[initial]
+	teleport(spawn[0],spawn[1])
 	set_hour(930)
 	print("READY ",Time.get_ticks_msec()-started)
 	for a in args:
@@ -59,7 +70,7 @@ func _ready():
 			$Interface.hide()
 			await preload("proof.gd").new().run(self,a.substr(7))
 			get_tree().quit()
-const PLACES={
+var PLACES={
 	"Holloway Farm":[157,14],"Red Barn · H-72":[176,-6],"Mill Road":[238,24],
 	"Sandstone · Đỉnh đồi":[276.5,-80.5],"Sycamore Creek":[217,-120],"Cầu gỗ":[214,-123],
 	"Mercer Barn":[364,-88],"Pine Ridge":[334,-69],"Đồng lúa":[256,13],"Ao Holloway":[266,75],
@@ -69,6 +80,8 @@ const PLACES={
 	"Cầu Mill":[654,24],"Cầu County 6":[-46,-189],"High Meadow":[602,456],
 	"Rừng thông":[-211,-420],"West Ridge":[-399,-118],"Đường mòn phía tây":[-379,171],
 	"Đường ra phía đông":[1023,24],"Đồi phía bắc":[-105,-543],"Đồng cỏ phía nam":[249,576],"Mill Green":[-36,62]}
+var fronts={}
+var initial="Holloway Farm"
 var lens_id=0
 var hud
 var readout
@@ -137,7 +150,7 @@ func teleport(x,z):
 	street.player._reset_map_actor_at(pos,.19)
 	street.target=pos
 	street.cam_y=pos.y
-	street.orbit=.54
+	street.orbit=fronts.get(dropdown.text,0.)+.54
 	street.pitch=.65
 	street.zoom=.88
 	last_ok=pos

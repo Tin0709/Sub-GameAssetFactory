@@ -54,6 +54,9 @@ func run(w,path):
 		await audit(w,path)
 		return
 	if "gallery" in w.args:
+		if "facades" in w.args:
+			await review_homes(w,path)
+			return
 		w.set_camera(4)
 		w.set_hour(720)
 		await snap(w,path,"County-clean" if "maponly" in w.args else "atlas-clean")
@@ -181,7 +184,7 @@ func audit(w,path):
 		w.teleport(approach.x,approach.z)
 		for i in 16:await w.get_tree().physics_frame
 		var b=w.street.plan.pool[row[3]]
-		checks[row[0]]=[p.is_on_floor(),b.visible and b.position==row[2].position, p.position]
+		checks[row[0]]=[p.is_on_floor(),b.visible and b.active and b.fitted and b.address==row[0], p.position]
 		if not p.is_on_floor() or not b.visible:print("REVISIT ",row[0]," ",p.position)
 	w.teleport(157,14)
 	w.cycle_state()
@@ -198,3 +201,16 @@ func audit(w,path):
 	await snap(w,path,"district")
 	FileAccess.open(path+"/audit.json",FileAccess.WRITE).store_string(JSON.stringify(checks))
 	print("AUDIT END ",checks.size())
+
+func review_homes(w,path):
+	for row in w.street.plan.yards:
+		var house=row[2]
+		var step=house.to_global(Vector3(house.entrance,0,10.5))
+		w.teleport(step.x,step.z)
+		w.set_hour(930)
+		await wait_frames(8)
+		for i in [0,1]:
+			var eye=house.to_global(Vector3(6,5,19) if i==0 else Vector3(house.entrance,1.59,house.depth-1.3))
+			var aim=house.to_global(Vector3(0,2.2,0) if i==0 else Vector3(house.width-2.,1.,1.))
+			pose(w,[eye.x,eye.y,eye.z,aim.x,aim.y,aim.z])
+			await snap(w,path,row[0]+("-street" if i==0 else "-room"))

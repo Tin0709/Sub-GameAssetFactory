@@ -1,0 +1,292 @@
+extends "res://scenes/dev/architecture/creek/residential.gd"
+## Stable building recipes. Local +Z is always street side.
+## Family, typology, half width/depth, ridge, rise, porch reach [west,east,depth],
+## outbuilding, chimney side, front window pattern, second room, siding, shingle, entry X.
+const LOTS = {
+	"Mill-0":["Baker","Ranch",6.65,4.45,"hip",1.76,[1.6,4.8,2.1],"bay",-1,2,"sew","b96850","524944",-.28],
+	"Mill-1":["Pruitt","Bungalow",5.95,5.15,"front",3.26,[5.95,5.95,2.46],"none",1,0,"child","e4c784","3e6157",.24],
+	"Mill-2":["Raines","Cape",6.1,4.95,"cross",3.65,[1.55,1.55,1.9],"car",0,1,"den","b6c4bb","45475a",0.],
+	"Mill-3":["Dalton","Tenant cottage",5.75,5.75,"front",2.55,[4.5,1.45,1.85],"woodshed",-1,2,"child","b58463","5c4336",-.46],
+	"Mill-4":["Wyatt","Ranch",7.45,4.45,"side",1.58,[1.4,1.4,1.48],"bay",0,0,"sew","a8503b","544c47",.21],
+	"Laurel-0":["Lowe","Cross gable",6.2,5.35,"cross",2.95,[4.6,4.6,2.52],"none",1,1,"child","adc8ce","395367",.22],
+	"Laurel-1":["Norton","Brick ranch",6.84,4.85,"hip",2.04,[1.56,1.56,2.05],"car",-1,0,"den","a4513e","504e4c",-.12],
+	"Laurel-2":["Spence","Craftsman",6.4,5.62,"front",3.43,[6.4,1.65,2.6],"none",1,2,"sew","c1b97c","645340",-.41],
+	"Laurel-3":["Holt","Garden cottage",5.87,4.77,"side",2.93,[1.53,5.87,1.95],"woodshed",-1,1,"den","c4bcb2","7b423c",.35],
+	"Laurel-4":["Reed","Farm bungalow",6.06,6.11,"front",2.14,[1.6,1.6,2.55],"car",0,0,"child","d4b38c","484950",0.],
+	"Elm-0":["Ellis","Hip bungalow",6.32,5.45,"hip",2.48,[6.32,6.32,2.64],"none",1,1,"child","b38355","503e39",-.15],
+	"Elm-1":["Wells","Ranch",7.1,4.67,"side",1.67,[1.51,4.67,1.84],"car",-1,0,"sew","cfc7a5","4b615b",.13],
+	"Elm-2":["Pearce","Craftsman",5.8,5.55,"front",3.61,[5.8,5.8,2.15],"woodshed",0,1,"den","8caa9c","563d31",-.22],
+	"Elm-3":["Sloan","Cape",6.54,4.96,"cross",3.89,[1.5,1.5,2.47],"none",-1,2,"child","ede0bc","4e4542",.13],
+	"Elm-4":["Gibson","Brick cottage",6.02,5.1,"hip",2.17,[4.55,1.58,2.44],"car",0,2,"sew","ab6454","5a5142",-.19],
+	"Elm-5":["Mann","Porch house",6.96,5.13,"side",2.64,[6.96,6.96,2.9],"none",1,0,"child","cfceb9","5c4543",.34],
+	"Elm-6":["Webb","Bungalow",6.19,5.82,"front",2.94,[1.5,5.3,2.23],"car",-1,1,"den","8b959e","434e5d",0.],
+	"Elm-7":["Boyd","Gable ranch",7.31,4.64,"cross",1.84,[5.71,1.65,1.64],"bay",-1,0,"sew","bd6c51","473a36",-.24],
+	"Elm-8":["Reeves","Hip cottage",5.89,4.96,"hip",2.73,[1.74,1.74,1.81],"none",0,1,"child","a9b9a4","624139",0.],
+	"Elm-9":["Kerr","Cape",6.56,5.24,"side",3.43,[1.76,1.76,2.33],"woodshed",1,2,"den","e0c388","304d52",.22],
+	"Ridge-0":["Hyde","Timber cabin",5.94,6.65,"front",2.83,[5.94,5.94,2.58],"none",-1,2,"den","8f613f","3d5343",.12],
+	"Ridge-1":["Finley","Tenant house",6.28,4.67,"side",2.11,[6.28,1.48,1.86],"woodshed",0,2,"child","ba8b68","854535",-.43],
+	"Ridge-2":["Justice","Orchard ranch",7.36,5.15,"hip",1.96,[1.61,5.8,2.43],"car",-1,0,"child","a7644f","5d5247",.31],
+	"Ridge-3":["Tate","Field cottage",5.86,5.34,"cross",2.52,[5.86,5.86,2.93],"woodshed",0,1,"sew","efdbb8","556777",0.],
+	"Ridge-4":["Oakes","Porch ranch",7.76,4.72,"side",1.67,[7.76,7.76,2.26],"bay",-1,1,"child","bf8862","514336",-.2],
+	"Ridge-5":["Price","Farm cottage",6.15,6.21,"front",3.24,[1.49,4.62,2.78],"woodshed",1,2,"sew","bcc9b4","674339",0.],
+	"Ridge-6":["Trent","Hunting lodge",6.7,5.5,"cross",3.01,[1.63,6.7,2.66],"bay",-1,0,"den","936247","3d4d47",.24],
+	"Ridge-7":["Bishop","Timber house",6.6,6.54,"side",3.45,[5.73,1.55,2.32],"car",-1,1,"child","ad825a","603932",-.25]
+}
+var address:String
+var spec:Array
+var fitted=false
+var active=true
+
+func build_lot(id:String,defer_fit:=false):
+	address=id
+	spec=LOTS[id]
+	name=id
+	set_meta("review","pending")
+	set_meta("family",spec[0])
+	width=spec[2]
+	depth=spec[3]
+	style=0 if spec[11] in ["a4513e","a8503b","b96850","ab6454","bd6c51","a7644f"] else 1
+	entrance=spec[13]
+	paint=spec[11]
+	trim="eadfc5" if style==0 or spec[1]!="Timber cabin" else "c49a68"
+	accent="365951" if spec[9]==0 else "774130" if spec[9]==1 else "424e5a"
+	paper="e2d7bd"
+	joint_span=24
+	joint_origin=Vector3(12,1,12)
+	cover.footprint=Rect2(-width,-depth,width*2,depth*2+float(spec[6][2]))
+	begin()
+	add_child(glass_above)
+	build_plan()
+	build_roofs()
+	build_entry()
+	build_wing()
+	age_lot()
+	batch_glass(layers.glass)
+	if not defer_fit:fit()
+	finish()
+	for group in layers.values():
+		for child in group.get_children():
+			if child is MultiMeshInstance3D and child.multimesh.mesh==chamfer:
+				bevel_batches.append(child.multimesh)
+	condition(false)
+	field=SunMap.bake(illumination.bind(0),SunMap.RECT,2 if defer_fit else SunMap.PPM)
+	use_light(mat,field)
+	cover.setup(mat,[layers.roof])
+	stops=[["Hiên",entrance,depth+1.],["Phòng khách",.4,1.5],["Phòng ngủ",-3.,-1.5],["Bếp",2.,-1.4],["Phòng tắm",-.3,3.-depth]]
+	shots=[["Mặt tiền",11,5,21,0,2,1],["Phòng khách",.46,1.62,1.,4.,1.,3.],["Phòng ngủ",-2.54,1.58,-.58,-width+.9,.97,-depth+1.]]
+	if defer_fit:stream(false)
+
+func stream(nearby:bool):
+	if nearby==active:return
+	active=nearby
+	if nearby and not fitted:
+		fit()
+		finish()
+	solid.process_mode=Node.PROCESS_MODE_INHERIT if nearby else Node.PROCESS_MODE_DISABLED
+	if fitted:layers.decor.visible=nearby
+	layers.glass.visible=nearby
+	interior_shown=nearby
+	param("flat_lod",not nearby)
+	for mesh in bevel_batches:mesh.mesh=chamfer if nearby else cube
+	if not nearby:
+		cut=false
+		if transitioning():set_process(true)
+
+func room(p:Vector3)->String:
+	for entry in rooms:
+		if entry[0].has_point(Vector2(p.x,p.z)):return entry[2]
+	return "Sân"
+
+func build_plan():
+	var guest=-(width+1.96)*.5
+	var lounge=width*.61
+	var fl=[1.65,1.86,1.29][spec[9]]
+	var fr=[2.72,1.83,2.41][spec[9]]
+	var center=-(depth*.46)
+	var back=[[1.65-width,.88,1.38],[.88,.74,1.71],[width*.68,1.6,1.]]
+	envelope([[guest,fl,1.],[entrance,1.56],[lounge,fr,.926]],back,
+		[[center,1.45,1.],[depth*.56,1.37,1.04]],[[center,1.79,1.12],[depth*.55,1.35,1.71]])
+	wall_run(-1.96,0,90,2.*(depth-.1655),[-depth*.45,depth*.45])
+	partition((-width+.1655-2.041)*.5,0,0,width-.1655-2.041)
+	wet_corner(-1.879,1.26,-depth+3.11)
+	if spec[10]=="den":partition(width-1.4,.06,0,2.469)
+	cap()
+	zone(guest,-depth*.5,width-1.96,depth,"Phòng ngủ")
+	zone(guest,depth*.5,width-1.96,depth,"Phòng trẻ" if spec[10]=="child" else "Phòng may" if spec[10]=="sew" else "Thư phòng")
+	zone(-.35,-depth+1.55,3.13,3.11,"Phòng tắm")
+	zone((width+1.26)*.5,-depth*.5,width-1.26,depth,"Bếp")
+	zone((width-1.96)*.5,depth*.5,width+1.96,depth,"Phòng khách")
+
+
+func build_roofs():
+	var front=spec[4]=="front"
+	var ridge=depth if front else width
+	var span=width if front else depth
+	var rise:float=spec[5]
+	var hip=spec[4]=="hip"
+	var tiles=ceili((span+.49)/.47)
+	var dy=rise/tiles
+	var stride=(span+.49)/tiles
+	at(0,0,0,90. if front else 0.)
+	layer="roof"
+	for i in tiles:
+		var end=ridge+.49-(span*.68*i/tiles if hip else 0.)
+		var shoulder=(tiles-i)*stride
+		var base_y=3.063+dy*i
+		box(0,base_y+dy*.5,0,end*2,dy,shoulder*2,spec[12],TAR,.009)
+		for side in [-1,1]:
+			box(0,base_y+.046,side*(shoulder+.026),end*2+.014,.092,.056,Color(spec[12]).lightened(.074),TAR,.007)
+			if not hip and i>0:
+				box(side*(ridge+.498),base_y+dy*.5,0,.044,dy,shoulder*2-.22,paint,WOOD)
+		if i==0:
+			for side in [-1,1]:
+				box(0,3.015,side*(shoulder-.08),2.*end,.167,.167,trim,WOOD,.015)
+	box(0,3.11+rise,0,2.*(ridge+.51-(span*.68 if hip else 0.)),.17,.29,Color(spec[12]).darkened(.18),TAR,.016)
+	if spec[4]=="cross":
+		gable(-width*.61,depth-.73,1.86,2.32,3.25,rise*.54,spec[12],8,0.,90.)
+		at(-width*.61,0,depth+1.046)
+		box(0,3.66,.01,.621,.59,.093,trim,WOOD,.015)
+		for j in 4:box(0,3.49+j*.114,.061,.486,.07,.044,accent,WOOD,.007)
+	if spec[8]!=0:
+		var flue=width*spec[8]
+		var top=3.85+rise*(.37 if front else .93)
+		at(flue,0,0)
+		layer="walls"
+		base(.24*spec[8],top*.5,0,.78,top,1.091,"974d3a",BRICK)
+		box(.24*spec[8],top,0,.904,.182,1.206,"cbbea2",STONE,.015)
+		box(.24*spec[8],top+.18,0,.586,.205,.83,"65382d",BRICK,.008)
+
+func build_entry():
+	var porch=spec[6]
+	var length:float=porch[2]
+	var center=(porch[1]-porch[0])*.5
+	var half=(porch[0]+porch[1])*.5
+	var face=depth+length
+	at(center,0,depth)
+	layer="roof"
+	if half<2.:
+		gable(center,depth+length*.5,length*.5+.26,half+.32,2.848,1.088,spec[12],7,0.,90.)
+	else:
+		for i in 5:
+			var run=(length+.25)/5.
+			box(0,3.021-i*.089,(i+.5)*run,2.*half+.56,.145,run,spec[12],RIB,.012)
+	at(center,0,face-.185)
+	layer="outside"
+	box(0,2.532,0,2.*half+.356,.251,.27,accent,WOOD,.017)
+	for side in [-1,1]:
+		var post=half*side
+		base(post,.331,0,.414,.662,.414,"9a6f50" if style==1 else paint,BRICK)
+		box(post,.674,0,.473,.115,.473,trim,STONE,.012)
+		base(post,1.56,0,.259,1.72,.259,trim,WOOD)
+		box(post,2.342,0,.409,.158,.39,trim,WOOD,.018)
+		if half<2.:box(post,2.622,-length*.5,.204,.2,length+.175,trim,WOOD,.012)
+	# Both approach and porch are flush to avoid a phantom stair at the sidewalk.
+	at(0,0,0)
+	box(center,-.044,depth+length*.5,2.*half+.41,.12,length,HONEY,WOOD,.012)
+	var paving=11.08-face
+	for j in 4:
+		box(entrance,-.065,face+(j+.5)*paving/4.,1.77,.137,paving/4.-.022,"c3b598",STONE,.006)
+	for side in [-1,1]:
+		var end:float=porch[1] if side==1 else -porch[0]
+		var post=entrance+1.36*side
+		if absf(end-post)<2.:continue
+		base(post,1.211,face-.185,.226,2.4,.226,trim,WOOD)
+		var gap=absf(end-post)-.255
+		for h in [.24,.86]:box((end+post)*.5,h,face-.185,gap,.104,.129,trim,WOOD,.008)
+		var slots=ceili(gap/.265)
+		for j in slots:box((end+post)*.5+((j+.5)/slots-.5)*gap,.55,face-.185,.085,.54,.085,accent,WOOD)
+		hit((end+post)*.5,.48,face-.185,gap,.96,.129)
+
+func build_wing():
+	var wing=spec[7]
+	if wing=="none":return
+	var car=wing=="car"
+	var extension=3.58 if car else 2.64 if wing=="woodshed" else 2.
+	var run=6.51 if car else 3.84 if wing=="woodshed" else 4.48
+	var middle=depth-run*.5 if wing!="woodshed" else -depth+run*.5
+	at(width,0,middle)
+	layer="roof"
+	for j in 6:
+		var pitch=(extension+.4)/6.
+		box((j+.5)*pitch,2.93-.064*j,0,pitch,.147,run+.6,spec[12],RIB,.015)
+	layer="outside"
+	box(extension*.5,-.06,0,extension,.13,run,"aaa18c",STONE,.012)
+	for k in [-1,1]:
+		base(extension-.14,1.227,(run*.5-.14)*k,.277,2.454,.268,trim,WOOD)
+		box(extension-.14,.287,(run*.5-.14)*k,.427,.579,.427,paint,BRICK,.016)
+	box(extension-.14,2.433,0,.341,.19,run+.27,trim,WOOD,.02)
+	if car:
+		base(extension*.5,1.153,-run*.5,extension,2.31,.159,paint,WOOD)
+		box(extension*.5,-.064,(11.08-depth+run)*.5,extension,.121,11.08-depth,"aaa18c",STONE)
+	elif wing=="woodshed":
+		for j in 7:box(extension-.14,.205+.31*j,0,.131,.239,run-.545,accent,WOOD)
+		hit(extension-.14,1.07,0,.258,2.14,run)
+		for j in 3:
+			for k in 5-j:base(.52+j*.34,.147+.292*k,0,.29,.288,1.897,CEDAR,WOOD,.03)
+	else:
+		for j in 2:box(extension-.14,.32+j*.39,0,.143,.108,run-.519,accent,WOOD,.009)
+		hit(extension-.14,.44,0,.13,.88,run)
+
+func age_lot():
+	at(0,0,0)
+	layer="wear"
+	for k in 2:
+		frame=Transform3D(Basis(Vector3.BACK,.116 if k==0 else -.147),Vector3((width+1.96)*-.5,1.42+.46*k,depth+.424))
+		box(0,0,0,3.11,.225,.122,CEDAR,WOOD,.013)
+	at(0,0,0)
+	layer="greenery"
+	for k in 12:
+		box(width+.21+.132*sin(k*1.31),.111+k*.127,depth-.432,.241,.229,.304,[MOSS,"4a5c31","777438"][k%3],CLOTH,.03)
+	layer="story"
+	at(entrance-1.84,0,depth+spec[6][2]+.66)
+	box(0,.231,0,.701,.461,.53,"976737",WOOD,.02)
+	for k in 3:box(0,.098+k*.13,.269,.683,.078,.034,HONEY,WOOD)
+	for k in 2:box(.142-k*.33,.569,0,.177,.216,.179,WINE if k else DENIM,METAL,.027)
+
+func fit():
+	fitted=true
+	layer="decor"
+	furnishing_slot="master"
+	at(-width+1.565,0,-depth+1.48)
+	bed(DENIM if spec[9] else MOSS)
+	at(-width+2.98,0,-depth+.73)
+	chest(.812,2)
+	lamp(.691)
+	at(-width+.99,0,-.59,180)
+	wardrobe()
+	furnishing_slot=spec[10]
+	at(-width+1.35,0,depth-1.53,180)
+	if spec[10]=="child":
+		bed("a55847",1.244)
+		at(-width+2.79,0,depth-.72,180)
+		chest(1.052)
+		books(-.36,.934,0,5)
+	else:
+		at(-width+.609,0,2.,90.)
+		table(1.82,.796,.79)
+		if spec[10]=="den":computer(0,.79,0,true)
+		else:books(-.72,.792,0,5)
+		at(-width+1.48,0,2.,90.)
+		chair(0,0)
+		at(-width+2.256,0,depth-.67,180)
+		chest(1.571)
+		lamp(.933)
+	at(.022,0,-depth+1.329)
+	washroom(true)
+	at(-1.423,0,-depth+1.842,90)
+	tub()
+	furnishing_slot="kitchen"
+	at(width-1.87,0,-depth+.624)
+	kitchen(MOSS,1.,.4585)
+	at((width+1.26)*.5,0,-depth*.38)
+	dining()
+	furnishing_slot="lounge"
+	at(width*.54,0,depth*.531)
+	quilt(0,0,3.25,2.62,DENIM if spec[9] else WINE,LINEN)
+	at(1.764,0,depth*.531,90)
+	sofa(MOSS if spec[10]=="sew" else DENIM if spec[10]=="den" else WINE,2 if depth<5. else 3)
+	at((width+1.)*.5,0,depth*.531,90)
+	table(1.193,.639,.474)
+	mug(.171,.475,0,LINEN)
+	at(width-.635,0,depth*.531,-90)
+	crt()

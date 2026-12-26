@@ -117,30 +117,19 @@ func lot_home(lot):
 	var id=lot[0]
 	var x=lot[1]
 	var z=lot[2]
-	var style=int(lot[4])%3
 	var yaw=lot[3]
 	p.place(x,z,yaw)
-	var proxy=Node3D.new()
-	p.add_child(proxy)
-	proxy.name=id+"-skin"
-	proxy.transform=p.frame
-	var source=p.homes[style]
-	for key in source.layers:
-		if key in ["decor","decor_up","wear","greenery","story","glass","fit"]:continue
-		for part in source.layers[key].get_children():
-			if part is MultiMeshInstance3D:
-				var copy=MultiMeshInstance3D.new()
-				copy.multimesh=part.multimesh
-				copy.material_override=part.material_override
-				copy.transform=part.transform
-				copy.visibility_range_end=0.
-				proxy.add_child(copy)
-	p.yards.append([id,Vector2(x,z),proxy,style])
+	var source=preload("homestead.gd").new()
+	p.add_child(source)
+	source.transform=p.frame
+	source.build_lot(id,true)
+	p.yards.append([id,Vector2(x,z),source,p.pool.size()])
+	p.pool.append(source)
 	var dst=32. if yaw==90 else absf(z-(143. if id.begins_with("Elm") else 84. if id.begins_with("Laurel") else 24.))
 	var dist=dst-5.
 	var mid=(dist+11.)/2.
 	p.patch(source.entrance,mid,1.4,dist-11.,"bcb199",.012)
-	if style==0:p.patch(7.89,mid,3.97,dist-11.,"aaa493",.013)
+	if source.spec[7]=="car":p.patch(source.width+1.79,mid,3.58,dist-11.,"aaa493",.013)
 	p.box(-2.32,.59,dist,.174,1.24,.174,"735130")
 	p.box(-2.32,1.32,dist,.41,.323,.667,"394147")
 	p.box(-2.091,1.43,dist,.052,.21,.119,"ac4126")
@@ -211,7 +200,7 @@ func mill_green():
 			p.box(x+dx,.58,z,.94,.13,.94,"cc9a66")
 			p.box(x+dx,.74,z,.81,.32,.81,"638240")
 			for j in 3:p.box(x+dx+.22*(j-1),.92,z+.11*cos(j*3.),.16,.16,.16,"ffca5d" if j%2 else "eee8cc")
-	for x in [-97,-67,-40,-4,26,46,74,96]:
+	for x in [-97,-67,-40,-17,26,46,74,96]:
 		p.tree(x,57.5 if x%3 else 67.,8.6+sin(x))
 	for x in [-36,4,81]:
 		p.patch(x,71.85,1.84,17.25,"c6aa79",-.032)
