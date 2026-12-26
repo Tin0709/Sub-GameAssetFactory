@@ -31,7 +31,7 @@ const HOMES:=["d6ba89","d6d0b7","9aaba3","ba8160","e2cfa9","9b5945"]
 const SHINGLES:=["635047","4d5050","654339","88453c","484a52","645346"]
 
 func build(index:int)->void:
-	start(427+mini(index,2))
+	start(427+mini(index,2),has_fire_plot(index==3))
 	match index:
 		0:crossing()
 		1:row()
@@ -207,6 +207,10 @@ func row()->void:
 	poles([Vector2(-56,6.1),Vector2(-22,6.1),Vector2(10,6.1),Vector2(37,6.1),Vector2(65,6.1),Vector2(96,-1.5)])
 	poles([Vector2(18,-90),Vector2(18,-58),Vector2(18,-24),Vector2(18,6)])
 
+func has_fire_plot(upgrade:bool)->bool:
+	var args:=OS.get_cmdline_user_args()
+	return upgrade and not args.has("--cp05") and not args.has("--cp048b") and not args.has("--cp03") and not args.has("--meter-homes")
+
 func fork(upgrade:=false)->void:
 	# Mill road bends up the valley. The old alignment follows the creek.
 	road(-114,24,-41,24)
@@ -268,8 +272,7 @@ func fork(upgrade:=false)->void:
 		fuel(46,-7,0)
 	lot(79,2,30,37)
 	mass(79,-3,23,15,5.,0,"garage","c5b292",TEAL)
-	var args:=OS.get_cmdline_user_args()
-	var fire_plot:=upgrade and not args.has("--cp05") and not args.has("--cp048b") and not args.has("--cp03") and not args.has("--meter-homes")
+	var fire_plot:=has_fire_plot(upgrade)
 	lot(-68,1,35,36)
 	mass(-58.25 if fire_plot else -65,5,16.5 if fire_plot else 18,11,4.4,180,"diner",TRIM,RUST)
 	parking(-58.5 if fire_plot else -63,15,5 if fire_plot else 7)
@@ -310,7 +313,7 @@ func fork(upgrade:=false)->void:
 		for t in [Vector3(64,5,-19),Vector3(100,6,-26),Vector3(100,6,-37),Vector3(70,6,-16),Vector3(74,9,-16),Vector3(84,8,-16),Vector3(89,6,-16)]:
 			super.tree(t.x,t.z,t.y)
 		rng.state=prior_state
-		if not "--cp05" in OS.get_cmdline_user_args():
+		if fire_plot:
 			var dept=preload("creek/firehouse.gd").new()
 			add_child(dept)
 			dept.position=Vector3(-84.7,0.,-1.5)

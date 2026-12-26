@@ -37,13 +37,20 @@ func shade(x,z,w,d,fade:float,strength:float)->void:
 			var amount:=strength*(1.-smoothstep(0.,fade*4,delta.length()))
 			if amount>contacts.get_pixel(i,j).r:contacts.set_pixel(i,j,Color(amount,0,0))
 
-func start(seed_id:int)->void:
+func start(seed_id:int,west_exit:=false)->void:
 	rng.seed=seed_id
 	add_child(solid)
 	box(0,-.62,0,440,1,440,"76854f")
 	wall(0,-.5,0,200,1,200)
 	for s in [-1,1]:
-		wall(s*100,3,0,1,8,201)
+		if s<0 and west_exit:
+			# Follow Mill Road to its actual end at -114, retaining the town edge elsewhere.
+			wall(-100,3,-41.25,1,8,118.5)
+			wall(-100,3,65.25,1,8,70.5)
+			wall(-107,-.5,24,14,1,12)
+			wall(-114,3,24,1,8,13)
+			for z in [18.,30.]:wall(-107,3,z,14,8,1)
+		else:wall(s*100,3,0,1,8,201)
 		wall(0,3,s*100,201,8,1)
 
 func wall(x,y,z,w,h,d)->void:

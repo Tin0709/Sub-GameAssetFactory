@@ -26,6 +26,12 @@ func run():
 	Engine.max_fps=120
 	lab.set_process(false)
 	OS.low_processor_usage_mode=false
+	if mode=="clearance":
+		for state in ["fresh","aged"]:
+			s.command(state)
+			await check_exit(s.home(),state)
+		quit(int(fail))
+		return
 	if mode.begins_with("bench") or pack!="":await measure6(pack)
 	else:await tour6()
 	if s.lens==3:s.set_lens(1)
