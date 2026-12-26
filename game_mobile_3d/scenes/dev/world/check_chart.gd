@@ -149,6 +149,27 @@ func run():
 		print("Water pin ",loc," -> ",pos," shift ",d)
 		assert(not w.submerged(pos.x,pos.z) and w.street.player.is_on_floor())
 		assert(d<46. if w.submerged(loc.x,loc.y) else d<.41)
+	for label in w.labels.ROW:
+		w.toggle_map()
+		w.labels.chapter(0)
+		for i in 5:await process_frame
+		var coord=w.PLACES[label]
+		var at=Vector2(coord[0],coord[1])
+		var boxes=w.labels.targets.keys().filter(func(r):return w.labels.targets[r]==at)
+		assert(not boxes.is_empty())
+		var hit=boxes.back().get_center()
+		var hover=InputEventMouseMotion.new()
+		hover.position=hit
+		w._unhandled_input(hover)
+		await wait_view(label.left(3)+"-map")
+		assert(w.labels.active==label)
+		add_pin.position=hit
+		add_pin.shift_pressed=false
+		w._unhandled_input(add_pin)
+		await wait_view(label.left(3)+"-entrance")
+		var p=w.street.player.position
+		assert(w.lens_id==0 and w.dropdown.text==label and Vector2(p.x,p.z).distance_to(at)<.35)
+		print("MAIN STREET ",label," ",p)
 	w.queue_free()
 	await process_frame
 	quit()

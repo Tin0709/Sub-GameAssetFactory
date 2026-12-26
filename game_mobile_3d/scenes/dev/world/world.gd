@@ -87,7 +87,8 @@ var PLACES={
 	"Cầu Mill":[654,24],"Cầu County 6":[-46,-189],"High Meadow":[602,456],
 	"Rừng thông":[-211,-420],"Bishop Trail":[-176,-314],"Bishop Overlook":[-243,-464],"West Ridge":[-399,-118],"Đường mòn phía tây":[-379,171],
 	"Fork Field":[-159,-77],"Oxbow Lane":[405,283],"West Pond":[-478,305],
-	"Đường ra phía đông":[1023,24],"Đồi phía bắc":[-105,-543],"Đồng cỏ phía nam":[249,576],"Mill Green":[-36,62],"Maple Street":[14,-21],"Oak Lane":[35,-49],"Alder · Giao hàng":[-27,-35]}
+	"Đường ra phía đông":[1023,24],"Đồi phía bắc":[-105,-543],"Đồng cỏ phía nam":[249,576],"Mill Green":[-36,62],"Maple Street":[14,-21],"Oak Lane":[35,-49],"Alder · Giao hàng":[-27,-35],
+	"Miller & Sons Hardware":[-34,30],"Hollow Creek Pharmacy":[-44,30],"Moonlight Video":[-54,30]}
 var fronts={}
 var initial="Holloway Farm"
 var lens_id=0
@@ -111,6 +112,7 @@ func move_chart(delta:Vector2):
 	var half=(Vector2(valley.span)*1.05-screen*atlas_span()/screen.y).max(Vector2.ZERO)*.5
 	var point=(Vector2(fly.x,fly.z)+delta).clamp(center-half,center+half)
 	fly=Vector3(point.x,0.,point.y)
+	labels.active=""
 	labels.queue_redraw()
 
 func zoom_chart(mouse:Vector2,step:float):
@@ -203,7 +205,7 @@ func teleport(x,z):
 	street.player._reset_map_actor_at(pos,.19)
 	street.target=pos
 	street.cam_y=pos.y
-	street.orbit=fronts.get(dropdown.text,0.)+.54
+	street.orbit=fronts.get(dropdown.text,PI if dropdown.text in labels.ROW else 0.)+.54
 	street.pitch=.65
 	street.zoom=.88
 	last_ok=pos
@@ -215,6 +217,7 @@ func teleport(x,z):
 func set_camera(which):
 	if which==4 and lens_id!=4:
 		atlas_zoom=1.
+		labels.active=""
 		before_map=lens_id
 		map_origin=fly if lens_id>=2 else street.player.position
 		map_pitch=street.pitch

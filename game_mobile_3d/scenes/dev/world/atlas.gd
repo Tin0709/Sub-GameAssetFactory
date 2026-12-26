@@ -6,10 +6,27 @@ var names={}
 var previous=[]
 var regions={}
 var hovered=-1
+var active=""
+const ROW=["Miller & Sons Hardware","Hollow Creek Pharmacy","Moonlight Video"]
+const ROADS=["Oak Lane","Maple Street","Elm Street","Laurel","Main Street"]
+const SHORT={"Sycamore Fork Town Hall":"Town Hall","Sycamore Fork Post Office":"Post Office",
+	"Sycamore Fork Elementary":"Elementary","Bluebird Coin Laundry":"Bluebird","Mill Green Library":"Library",
+	"Fork Field Clubhouse":"Clubhouse","Holloway Feed Mill":"Feed Mill","Holloway Glasshouse":"Glasshouse",
+	"Pine Hollow Motel":"Motel","Pike Tire & Service":"Pike Tire","Community Church":"Church",
+	"Miller & Sons Hardware":"Miller’s","Hollow Creek Pharmacy":"Pharmacy","Moonlight Video":"Video"}
+
+func priority(key):
+	if key in ROADS:return 3
+	if w.fronts.has(key) and not preload("homestead.gd").CIVIC.has(key.get_slice(" · ",0)):return 2
+	if key in ROW:return 1
+	return 0
 
 func hover_chapter(mouse):
 	var i=regions.keys().find_custom(func(rect):return rect.has_point(mouse))
-	if i==hovered:return
+	var rect=targets.keys().filter(func(box):return box.has_point(mouse))
+	var focus="" if rect.is_empty() else names[rect[0]]
+	if i==hovered and active==focus:return
+	active=focus
 	hovered=i
 	queue_redraw()
 
@@ -51,6 +68,7 @@ func _draw():
 	var line=200 if w.mode=="World" else 50
 	while line*scale>screen.x*.19:line=int(line/2)
 	var used=[Rect2(10,screen.y-44-2.7*f,maxf(250.,line*scale+24),2.7*f+34)]
+	var blocked=used.duplicate()
 	var player=w.street.player.position
 	var jade=base+Vector2(player.x,player.z)*scale
 	var eye=base+Vector2(w.map_origin.x,w.map_origin.z)*scale
@@ -61,15 +79,18 @@ func _draw():
 			pins=pins.filter(func(a):return a[0] not in ["Main St · Church","Mill Green","Clinic","Laurel","Elm Street","Holloway Pond"])
 		else:
 			pins=pins.filter(func(a):return a[0] not in ["SYCAMORE FORK","Main St · Church","Clinic","Mill Green","Elm Street","Laurel","Holloway Farm","Mercer Barn"])
-			var local=[]
+			var groups=[[],[],[],[]]
 			for key in w.PLACES:
 				var point=w.PLACES[key]
 				if w.fronts.has(key):
 					var address=key.get_slice(" · ",0)
 					if not preload("homestead.gd").CIVIC.has(address) and (layer!=0 or w.atlas_zoom<4.):continue
+				elif key in ROW:
+					if w.atlas_zoom<6.:continue
+				elif key=="Main Street" and w.atlas_zoom>=6.:continue
 				elif key not in ["Alder Foods","Red Finch","Community Church","Holloway Farm","Station 1","Pine Hollow Motel","Main Street","Creek Clinic","Mercer Barn","Mill Green","Fork Field","Oak Lane","Maple Street","Elm Street","Laurel","Red Barn · H-72"]:continue
-				local.append([key,point[0],point[1]])
-			pins=local+pins
+				groups[priority(key)].append([key,point[0],point[1]])
+			pins=groups[0]+groups[1]+groups[2]+groups[3]+pins
 	if layer==2:pins=[]
 	elif w.atlas_zoom>=1.8 and w.mode=="World":
 		preload("minimap.gd").paint_trail(self,w.valley.survey,base,scale)
@@ -79,6 +100,7 @@ func _draw():
 		if hud:
 			var key_box=Rect2(10,screen.y-78.-2.7*f,165,29)
 			used.append(key_box)
+			blocked.append(key_box)
 			draw_rect(key_box,col)
 			nav.barrier(self,key_box.position+Vector2(19,14),0.,1.)
 			draw_string(font,key_box.position+Vector2(37,19),"Rào chắn",HORIZONTAL_ALIGNMENT_LEFT,-1,f,paper)
@@ -88,15 +110,45 @@ func _draw():
 		used.append(Rect2(dot_pos-Vector2.ONE*7.,Vector2.ONE*14.))
 		var banner=Rect2(screen.x-292,screen.y-54,282,41)
 		used.append(banner)
+		blocked.append(banner)
 		draw_rect(banner,col)
 		var d=goal.distance_to(Vector2(player.x,player.z))
 		var title="%s   ·   %d m"%[w.waypoint_name.get_slice(" · ",0),roundi(d)]
 		draw_string(font,banner.position+Vector2(12,26),title,HORIZONTAL_ALIGNMENT_LEFT,260,clampi(f,13,17),Color("ffb198"))
+	var flying=w.before_map in [2,3]
+	if hud and flying and eye.distance_to(jade)>12.:
+		draw_line(jade,eye,col,3.,true)
+	if hud and goal!=Vector2.INF:
+		var end=base+goal*scale
+		if end.distance_to(jade)>1.:draw_dashed_line(jade,end,Color("ff9979"),2.,8.,true,true)
+	var tooltip=""
+	var detailed=w.mode=="World" and w.atlas_zoom>=1.8
+	var dots={}
+	if detailed:
+		for a in pins:
+			var point=base+Vector2(a[1],a[2])*scale
+			if usable.has_point(point):used.append(Rect2(point-Vector2(5,5),Vector2(10,10)))
 	for a in pins:
 		var anchor=Vector2(a[1],a[2])
 		var pt=base+anchor*scale
-		if not usable.has_point(pt):continue
-		var extent=font.get_string_size(a[0],HORIZONTAL_ALIGNMENT_LEFT,-1,f)+Vector2(12,4)
+		if not usable.has_point(pt) or blocked.any(func(panel):return panel.grow(6.).has_point(pt)):continue
+		var title=a[0]
+		var tone=paper
+		var bg=col
+		if detailed:
+			var kind=priority(a[0])
+			if kind==2:
+				title=title.get_slice(" · ",1)
+				bg=Color("283c3a")
+			elif kind==3:
+				tone=Color("a5dce5")
+			elif a[0] in w.PLACES:
+				tone=Index.GOLD
+				if w.fronts.has(title):title=title.get_slice(" · ",1)
+				title=SHORT.get(title,title)
+			if active==a[0]:bg=Index.IVORY;tone=Index.INK
+			dots[Rect2(pt-Vector2(5,5),Vector2(10,10))]=[a,tone]
+		var extent=font.get_string_size(title,HORIZONTAL_ALIGNMENT_LEFT,-1,f)+Vector2(12,4)
 		var slot=Rect2()
 		var spacing=34. if minf(jade.distance_to(pt),eye.distance_to(pt))<19. else 18.
 		for side in [Vector2(-.5,-1.),Vector2(-.5,0.),Vector2(0.,-.5),Vector2(-1.,-.5),Vector2(-1.,-1.),Vector2(0.,0.)]:
@@ -110,22 +162,33 @@ func _draw():
 		targets[slot]=anchor
 		names[slot]=a[0]
 		draw_line(pt,slot.get_center(),col,1.7)
-		draw_rect(slot,col)
-		draw_string(font,slot.position+Vector2(6,f+2),a[0],HORIZONTAL_ALIGNMENT_LEFT,-1,f,paper)
-		draw_circle(pt,4.,col)
-		draw_circle(pt,2.,paper)
+		draw_rect(slot,bg)
+		draw_string(font,slot.position+Vector2(6,f+2),title,HORIZONTAL_ALIGNMENT_LEFT,-1,f,tone)
+		if not detailed:
+			draw_circle(pt,4.,col)
+			draw_circle(pt,2.,paper)
+	for box in dots:
+		var pt=box.get_center()
+		var a=dots[box][0]
+		targets[box]=Vector2(a[1],a[2])
+		names[box]=a[0]
+		draw_circle(pt,4.5,col,true,-1,true)
+		draw_circle(pt,2.6,dots[box][1],true,-1,true)
+		if active==a[0]:
+			draw_arc(pt,6.,0.,TAU,20,Index.IVORY,2.,true)
+			tooltip=active
 	if hud:
-		var flying=w.before_map in [2,3]
-		if flying and eye.distance_to(jade)>12.:
-			draw_line(jade,eye,col,3.,true)
+		if tooltip!="":
+			var text_width=font.get_string_size(tooltip,HORIZONTAL_ALIGNMENT_LEFT,-1,f).x
+			var card=Rect2(Vector2((screen.x-text_width)*.5-11,screen.y-91),Vector2(text_width+22,32))
+			draw_rect(card,Index.WELL)
+			draw_string(font,card.position+Vector2(11,16+f*.35),tooltip,HORIZONTAL_ALIGNMENT_LEFT,-1,f,Index.GOLD)
 		for pin in [[jade,Color("ffcb60")],[eye,Color("83ffe1")]] if flying else [[jade,Color("ffcb60")]]:
 			draw_circle(pin[0],9.,col,true,-1,true)
 			draw_circle(pin[0],6.,pin[1],true,-1,true)
 			draw_circle(pin[0],2.,col,true,-1,true)
 		if goal!=Vector2.INF:
 			var point=base+goal*scale
-			if point.distance_to(jade)>1.:
-				draw_dashed_line(jade,point,Color("ff9979"),2.,8.,true,true)
 			if point.distance_to(jade)>12.:preload("minimap.gd").waypoint_icon(self,point)
 			else:draw_arc(jade,12.,0.,TAU,32,Color("ff9979"),2.,true)
 	var m=Vector2(24,screen.y-36)
