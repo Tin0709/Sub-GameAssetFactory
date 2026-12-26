@@ -1,0 +1,105 @@
+extends "res://tests/creek_045.gd"
+# One teleport per route, real physics and input to all waypoints AND back.
+var tick:=0
+var attempts:=0
+var passed:=0
+var film_walk:=false
+var report:FileAccess
+func run():
+	await setup()
+	report=FileAccess.open(out.path_join("walk.tsv"),FileAccess.WRITE)
+	report.store_line("site\taged\troute\tdirection\tpassed\tx\ty\tz")
+	film_walk=mode=="movie"
+	s.set_lens(3)
+	s.pitch=.841
+	s.zoom=.484
+	for state in [false,true]:
+		s.command("aged" if state else "fresh")
+		lab.lighting.set_phase(1 if not state else 2)
+		m=s.plan.station
+		await travel("WC",[[.11,5.3],[.11,1.41],[3.51,1.41],[5.8,1.41],[5.8,-1.78]])
+		await travel("staff",[[.15,1.42],[.15,-1.69],[3.55,-1.69]])
+		if not film_walk:
+			await travel("coffee",[[3.44,1.24],[5.78,1.24],[5.78,2.25]])
+			await travel("cooler",[[-5.88,2.49],[-5.88,-1.72],[.1,-1.72]])
+		m=s.plan.homes[0]
+		await travel("side",[[4.46,-1.52],[7.04,-1.52],[7.04,.58],[8.03,.58],[8.03,-.58]])
+		if not film_walk:
+			await travel("entry+child",[[-.68,6.53],[-.68,1.232],[-3.1,1.232]])
+			await travel("bed",[[-.68,-1.21],[-3.24,-1.21]])
+			await travel("bath",[[-.27,-.95],[-.27,-2.74]])
+			await travel("kitchen",[[1.98,.15],[1.98,-3.12],[3.52,-3.12]])
+			m=s.plan.homes[1]
+			await travel("entry+bath",[[.12,8.25],[.12,-2.58]])
+			await travel("bed",[[.1,1.627],[2.55,1.627]])
+			await travel("sewing",[[.1,-.711],[2.62,-.711]])
+			await travel("laundry",[[-2.64,-5.03],[-2.64,-7.04]])
+		m=s.plan.homes[2]
+		await travel("hall+stairs",[[0.,8.41],[0.,3.59],[0.,-3.79,3.2]])
+		if not film_walk:
+			for h in [0.,3.2]:
+				for side in [-1,1]:
+					for end in [-1,1]:
+						await travel("door%.1f_%d_%d"%[h,side,end],[[0.,end*3.68,h],[side*(2.99 if h and side==1 else 2.26),end*3.68,h]])
+			await travel("gallery",[[1.66,-3.67,3.2],[1.66,3.7,3.2]])
+			m=s.plan.market
+			for x in [-6.,5.]:await travel("entry"+str(x),[[x,11.3],[x,8.53]])
+			for x in [-5.9,8.58]:await travel("staff"+str(x),[[x,-3.59],[x,-5.14]])
+			for x in [-1.12,3.83,7.86,14.59]:await travel("office"+str(x),[[x+.13,-5.1],[x+.13,-6.91]])
+			for x in [-10.8,10.9]:await travel("back"+str(x),[[x,-8.65],[x,-11.05]])
+			for i in 4:
+				var x:float=-5.84+i*3.52
+				await travel("aisle"+str(i),[[x,3.42],[x,-1.79]])
+		else:break
+	report.close()
+	print("WALK ",passed,"/",attempts)
+	if film_walk:board("frames")
+	lab.command("back")
+	quit(int(passed!=attempts))
+
+func step():
+	await physics_frame
+	if film_walk and tick%2==0:await record(tick/2)
+	tick+=1
+
+func release():
+	for action in ["move_left","move_right","move_forward","move_backward"]:Input.action_release(action)
+
+func travel(label:String,route:Array):
+	var points:=[]
+	for pt in route:points.append(Vector3(pt[0],pt[2] if pt.size()>2 else 0.,pt[1]))
+	s.orbit=m.rotation.y
+	s.cam_y=points[0].y
+	s.player._reset_map_actor_at(m.to_global(points[0]+Vector3.UP*.012),PI)
+	for j in 12:await physics_frame
+	for turn in 2:
+		attempts+=1
+		var good:=true
+		for dest in points:
+			var reached:=false
+			var best:=100.
+			var stuck:=0
+			for j in 244:
+				var diff:Vector3=dest-m.to_local(s.player.position)
+				var dist:=Vector2(diff.x,diff.z).length()
+				if dist<.126:
+					reached=absf(diff.y)<.24
+					break
+				if best-dist>.007:
+					best=dist
+					stuck=0
+				else:stuck+=1
+				if stuck>19:break
+				release()
+				Input.action_press(("move_left" if diff.x<0 else "move_right") if absf(diff.x)>absf(diff.z) else ("move_forward" if diff.z<0 else "move_backward"))
+				await step()
+			release()
+			for j in (12 if film_walk else 4):await step()
+			if not reached:
+				good=false
+				print("BLOCK ",m.name," ",label," ",turn," ",m.to_local(s.player.position)," -> ",dest)
+				break
+		var p:Vector3=m.to_local(s.player.position)
+		report.store_line("%s\t%s\t%s\t%d\t%s\t%.3f\t%.3f\t%.3f"%[m.name,m.aged,label,turn,good,p.x,p.y,p.z])
+		if good:passed+=1
+		points.reverse()
