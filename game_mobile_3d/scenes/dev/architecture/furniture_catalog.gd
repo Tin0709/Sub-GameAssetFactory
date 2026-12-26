@@ -5,11 +5,12 @@ const UNIT=AABB(-Vector3.ONE*.5,Vector3.ONE)
 var items={}
 var ordered=[]
 var uses={}
-var data={"recent":[],"stars":[],"reviews":{}}
+var data={"recent":[],"stars":[],"reviews":{},"captures":{}}
 var directory
 var nav
 var buildings={}
 var surfaces={}
+var load_error=false
 
 func setup(route,s):
 	nav=route
@@ -17,7 +18,8 @@ func setup(route,s):
 	var file=directory.path_join("reviews.json")
 	if FileAccess.file_exists(file):
 		var loaded=JSON.parse_string(FileAccess.get_file_as_string(file))
-		if loaded is Dictionary:data.merge(loaded,true)
+		if loaded is Dictionary and loaded.get("reviews") is Dictionary:data.merge(loaded,true)
+		else:load_error=true
 	buildings={"alder":s.plan.market,"finch":s.plan.station}
 	for i in s.plan.homes.size():buildings["house"+str(i)]=s.plan.homes[i]
 	var names=nav.entries()
@@ -82,7 +84,10 @@ func room_at(place,p,level):
 	return "Phòng tắm" if p.x<10 else "Kỹ thuật"
 
 func save():
-	return nav.save_view(directory.path_join("reviews.json"),data)
+	if load_error:return false
+	var path=directory.path_join("reviews.json")
+	if not nav.save_view(path+".tmp",data):return false
+	return DirAccess.rename_absolute(path+".tmp",path)==OK
 
 func visit(r):
 	data.recent.erase(r.uid)

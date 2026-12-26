@@ -397,7 +397,7 @@ func info():
 	var a=catalog.stats(r)
 	u.label(rows,r.id+"   ·   "+r.variant+"\n"+Catalog.CATEGORIES[r.category]+"   ·   "+r.slot,u.MINT,15,true)
 	btn(rows,"Sao chép Asset ID",func():DisplayServer.clipboard_set(r.id);footer.text="Đã sao chép "+r.id)
-	u.label(rows,"%.3f × %.3f × %.3f m"%a.dimensions_m+"\n%d tam giác   ·   %d đỉnh\n%d vật liệu   ·   %d BoxShape3D\n"%[a.triangles,a.vertices,a.materials,a.collision.size()]+a.lod+"\n"+str(a.bindings)+"\nMẫu cơ sở 16 px/m · gỗ 16/1,22\n"+", ".join(a.sites)+"\n"+r.source,u.TEXT,14,true)
+	u.label(rows,"%.3f × %.3f × %.3f m"%a.dimensions_m+"\n%d tam giác   ·   %d đỉnh\n%d vật liệu   ·   %d BoxShape3D\n"%[a.triangles,a.vertices,a.materials,a.collision.size()]+a.lod+"\n"+" · ".join(a.bindings.keys().map(func(k):return k+" "+a.bindings[k]))+"\nMẫu cơ sở 16 px/m · gỗ 16/1,22\n"+", ".join(a.sites)+"\n"+r.source,u.TEXT,14,true)
 	u.label(rows,"Tính cả bộ ở LOD gần, trước khi ẩn lớp. Không phải tổng scene.",u.MUTED,13,true)
 
 func feedback():
@@ -423,7 +423,7 @@ func feedback():
 	if section=="export":
 		for i in 4:btn(rows,["Món này","Nhóm "+Catalog.CATEGORIES[r.category],"Tất cả cần cải thiện / làm lại","Toàn bộ phản hồi"][i],export_zip.bind(i))
 	btn(rows,"Mở thư mục cục bộ",open_folder)
-	footer.text="Ghi chú tự lưu trên máy này"
+	footer.text="Lỗi tệp cục bộ · Chưa thể lưu" if catalog.load_error else "Ghi chú tự lưu trên máy này"
 	if section=="export":scroll.set_deferred("scroll_vertical",1000)
 
 func open_folder():

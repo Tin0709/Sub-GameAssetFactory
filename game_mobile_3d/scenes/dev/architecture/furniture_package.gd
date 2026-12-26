@@ -73,6 +73,10 @@ func run(owner_ui,kind):
 			entry.reviews.append(feedback)
 			notes+="- "+feedback.scope+" · "+feedback.label+" — "+feedback.note.replace("\n","\n  ")+"\n"
 		var path=r.id+"/"+r.place+"-"+r.slot.validate_filename()+"/" if archive else ""
+		if archive and previous_capture(entry,r,path):
+			notes+="\n[Studio]("+entry.studio.image+") · [Tại chỗ]("+entry.context.image+")\n\n"
+			report.items.append(entry)
+			continue
 		v.solo=false
 		v.select(r)
 		if saved.active.uid==id and not saved.solo and saved.point.distance_to(r.b.to_global(r.center))<saved.extent*.25:
@@ -108,12 +112,36 @@ func run(owner_ui,kind):
 	write("manifest.json",JSON.stringify(report,"\t",true,true).to_utf8_buffer())
 	write("REVIEW.md",notes.to_utf8_buffer())
 	if archive and archive.close()!=OK:ok=false
+	if not archive and ok:
+		c.data.captures[ui.r.uid]=stamp
+		ok=c.save()
 	for k in saved:v.set(k,saved[k])
 	v.redraw_view()
 	ui.align_camera()
 	controls.visible=visibility
 	if not ok:return "Ghi tệp thất bại · Kiểm tra thư mục"
 	return ("Đã xuất ZIP · %d vị trí"%ids.size()) if archive else "Đã lưu 2 ảnh và thông tin · "+ui.r.id
+
+# Use the user's last clean pair with its original camera, never a directory scan.
+func previous_capture(entry,r,path):
+	var previous=c.data.captures.get(r.uid,"")
+	if previous=="" or previous!=previous.get_file() or previous.contains(".."):return false
+	var dir=c.directory.path_join(previous)
+	if not FileAccess.file_exists(dir+"/manifest.json"):return false
+	var state=JSON.parse_string(FileAccess.get_file_as_string(dir+"/manifest.json"))
+	if not state is Dictionary or state.get("items",[]).size()!=1:return false
+	var original=state.items[0]
+	if original.get("instance")!=r.uid or original.get("variant")!=r.variant:return false
+	for k in ["context","studio"]:
+		if not FileAccess.file_exists(dir+"/"+k+".webp"):return false
+	for k in ["context","studio"]:
+		entry[k]=original[k]
+		entry[k].image=path+k+".webp"
+		write(entry[k].image,FileAccess.get_file_as_bytes(dir+"/"+k+".webp"))
+	entry.source_camera=original.source_camera
+	entry.lighting=original.lighting
+	entry.captured_at=previous
+	return true
 
 func capture(path):
 	await ui.get_tree().process_frame
