@@ -217,4 +217,3 @@ func postcards():
 			s.target=[Vector3(-44.,3.011,19.82),Vector3(-47.3,4.256,17.85),Vector3(-40.7,4.329,18.84)][i]
 			s.frame_view()
 			await shot47("front"+str(i)+"_"+str(mins),9)
-
