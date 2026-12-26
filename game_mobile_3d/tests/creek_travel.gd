@@ -237,7 +237,7 @@ func on_ground(points):
 	var route=[]
 	for p in points:
 		var h=m.v.elevation(p[0],p[1])
-		if absf(p[0]-56.)<1.2 and p[1]>=56 and p[1]<=76:h=.091
+		if absf(p[0]-56.)<1.2 and p[1]>=56 and p[1]<=76:h=.019
 		route.append([p[0],p[1],h])
 	return route
 
