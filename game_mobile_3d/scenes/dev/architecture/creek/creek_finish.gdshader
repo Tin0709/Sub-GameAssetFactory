@@ -106,7 +106,9 @@ void vertex(){
 }
 float occ(vec3 a){
 	vec3 uv=(a+vec3(24.,1.,20.))/vec3(48.,12.,48.);
-	if(residence){
+	if(tenant>0){
+		uv=(a+vec3(9.,1.,9.))/vec3(18.,12.,18.);
+	}else if(residence){
 		uv=textureSize(joints,0).x==144 ? (a+vec3(12.,1.,12.))/vec3(24.,12.,24.) : (a+vec3(18.,1.,10.))/vec3(36.,12.,36.);
 	}
 	return texture(joints,uv).r;

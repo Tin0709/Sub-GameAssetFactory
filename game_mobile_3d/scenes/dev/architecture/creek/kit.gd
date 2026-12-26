@@ -231,7 +231,7 @@ func box(x,y,z,w,h,d,c,kind:=0,edge:=.0,glow:=.0,vertical:=false)->void:
 		key.z=int(pos.z>3.08)
 	# A house is one room-scale footprint. Keep independent visibility layers.
 	# Limit extra card draws to one per visibility group in each shop.
-	if layer=="ceiling" or layer=="staff" or joint_span==24 or key.y==2:
+	if layer=="ceiling" or layer=="staff" or joint_span<=24 or key.y==2:
 		key.x=0
 		key.z=0
 	if not batches.has(layer):batches[layer]={}

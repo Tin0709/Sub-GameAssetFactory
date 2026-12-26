@@ -20,8 +20,8 @@ func build(index:int)->void:
 	set_meta("retail_bulb",[Color(1.,.96,.92),Color(.81,1.14,1.45),Color(.94,.682,1.57)][tenant])
 	width=4.84
 	depth=7.
-	joint_span=24
-	joint_origin=Vector3(12,1,12)
+	joint_span=18
+	joint_origin=Vector3(9,1,9)
 	cover.footprint=Rect2(-4.88,-7.05,9.76,14.22)
 	begin()
 	add_child(glass_above)
@@ -38,6 +38,7 @@ func build(index:int)->void:
 	field=SunMap.bake(illumination.bind(0))
 	use_light(mat,field)
 	mat.set_shader_parameter("tenant",tenant+1)
+	mat.set_shader_parameter("residence",true)
 	cover.setup(mat,[layers.roof])
 	condition(false)
 	stops=[["Cửa chính",0,8.46],["Quầy bên trái",0,4.637],["Tủ bên phải",3.02,1.6],["Giữa cửa hàng",0,2.458],["Cuối lối đi",0,-.24 if tenant==1 else -1.218],["Kho hàng",-2.9,-5.22],["Nhận hàng",-2.9,-8.68],["Mặt phố",0,9.94]]
