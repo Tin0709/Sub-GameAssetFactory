@@ -470,3 +470,243 @@ func open_section(key):
 	section=key
 	rebuild(true)
 
+
+func groups():
+	var s=lab.street
+	var h=lab.home
+	var detailed=s!=null and s.plan.market!=null
+	var all={}
+	if h or (s and s.player) or (not s and (lab.furniture.group>=0 or not lab.building)):
+		all.visit="Vị trí tham quan" if h or s else "Chọn món" if lab.furniture.group>=0 else "Bộ phận"
+	all.light="Ánh sáng và thời gian"
+	all.display="Hiển thị và kết xuất"
+	if s or h:all.roof="Mái, tường và tầng"
+	if detailed:all.age="Trước và sau dịch"
+	if not s or detailed:all.finish="Vật liệu và cạnh vát"
+	if detailed:all.leaves="Thực vật"
+	if detailed or h or (not s and lab.furniture.group in [lab.furniture.ORIGINAL,lab.furniture.HEARTH]):all.ab="So sánh A/B"
+	all.debug="Kiểm tra hình học"
+	all.perf="Hiệu năng"
+	all.saved="Góc đã lưu và báo lỗi"
+	all.help="Phím tắt"
+	return all
+
+func accordion(id):
+	section=id if section!=id else ""
+	rebuild(true)
+
+func rebuild(jump:=false):
+	if menu!="tools":return
+	var y=scroller.scroll_vertical
+	clear_rows()
+	perf=null
+	var items=groups()
+	var focus_row
+	for key in items:
+		var title=button(rows,("−    " if key==section else "+    ")+items[key],accordion.bind(key),section==key,"","",true)
+		if key==section:
+			focus_row=title
+			var block=stack(rows,true,5)
+			contents(block)
+			block.add_child(Control.new())
+	if jump and focus_row:scroll_to.call_deferred(focus_row)
+	else:scroller.set_deferred("scroll_vertical",y)
+
+func scroll_to(node):
+	await get_tree().process_frame
+	if is_instance_valid(node) and node.is_inside_tree():scroller.scroll_vertical=int(node.position.y)
+
+func action(key):
+	var exit_menu=key.begins_with("visit") or key.begins_with("shot") or key.begins_with("stop") or key.begins_with("prop") or key.begins_with("part") or key.begins_with("level") or key=="plan"
+	resume()
+	if exit_menu:close()
+	nav.angle=""
+	if lab.street:
+		if key.begins_with("visit"):lab.street.review.tab=lab.street.review.WALK
+		if key.begins_with("shot"):lab.street.review.tab=lab.street.review.DETAIL
+	lab.command(key)
+	if not exit_menu:
+		freeze()
+		rebuild()
+	sync()
+
+func choice(parent,title,key,selected:=false,tip:=""):
+	return button(parent,title,action.bind(key),selected,"",tip,true)
+
+func options(parent,names,prefix,idx):
+	for i in names.size():
+		choice(parent,names[i],prefix+str(i),i==idx)
+
+func note(text):
+	draft=text
+
+func contents(box):
+	var s=lab.street
+	var h=lab.home
+	var f=lab.furniture
+	var m=s.plan.market if s else null
+	match section:
+		"visit":
+			if h:options(box,h.STOPS,"stop",h.stop if h.walking else -1)
+			elif s and m:
+				label(box,"Đưa Jade tới",GOLD)
+				var names=s.home().stops.map(func(a):return a[0]) if s.home() else (s.FINCH_NAMES if s.at_finch else s.NAMES)
+				options(box,names,"visit",s.point)
+				label(box,"Xem cận cảnh",GOLD)
+				options(box,nav.shots().map(func(a):return a[0]),"shot",s.review.shot)
+			elif s:choice(box,"Tới điểm tham quan","stop")
+			elif f.group>=0:
+				var names=["Xem cả bộ"]
+				for item in f.SETS[f.group].items:names.append(item.title)
+				options(box,names,"prop",f.solo+1)
+			else:options(box,lab.PARTS,"part",lab.part)
+		"light":
+			options(box,["07:00   Sáng","12:00   Trưa","16:30   Chiều","22:00   Đêm"],"time",lab.lighting.phase)
+			if m:
+				choice(box,"Mạch đèn   ·   "+s.CIRCUITS[s.circuit],"lamps",false,"Nhấn để đổi mạch. Dùng trước dịch lúc 22 giờ để xem đèn.")
+				if m.aged:label(box,"Sau dịch, điện lưới đã tắt.",GOLD)
+			if h:choice(box,"Đèn trong nhà","lamps",h.lamps_on)
+		"display":
+			if not s and not h:
+				choice(box,"Nền cỏ","yard",lab.outdoors)
+				if f.group<0 and not lab.building:choice(box,"Quay cánh quạt","motion",not lab.mill.paused)
+				if f.group==f.HEARTH:choice(box,"Jade cạnh món đồ","jade",lab.jade.visible)
+			button(box,"Thu nhỏ giao diện",focus_mode_set.bind(1),false,"small","",true)
+			button(box,"Ẩn toàn bộ   ·   H",focus_mode_set.bind(2),false,"","Nhấn H để mở lại",true)
+			button(box,"Đặt lại góc nhìn",reset_view,false,"","",true)
+			button(box,"Đặt lại giao diện",reset_ui,false,"","Đóng bảng, bỏ lớp kiểm tra, giữ công trình",true)
+		"roof":
+			if s:
+				choice(box,"Ẩn mái" if s.covered else "Hiện lại mái","roof")
+				if s.home() and not s.review.pair:
+					choice(box,"Mặt bằng tầng 1","level0",nav.floor_number()==1)
+					if s.home().high_field:choice(box,"Mặt bằng tầng 2","level1",nav.floor_number()==2)
+				if m:
+					label(box,"Chuyển tiếp khi đi cùng Jade",GOLD)
+					options(box,["A   Tan theo hạt","B   Mở theo vùng","C   Viền mềm"],"reveal",m.cover.mode)
+			else:choice(box,"Xem toàn nhà" if h.plan else "Xem mặt bằng","plan")
+		"age":
+			choice(box,"Trước dịch","fresh",not m.aged)
+			choice(box,"Sau dịch","aged",m.aged)
+			if m.aged:
+				choice(box,"Bụi và lá khô","wear",m.layers.wear.visible)
+				choice(box,"Cây dại","greenery",m.layers.greenery.visible)
+				choice(box,"Dấu vết sinh tồn","story",m.layers.story.visible)
+		"finish":
+			if m:options(box,["A   Điểm sáng gốc","B   Giảm một nửa","C   Theo vật liệu","D   Tắt điểm sáng"],"edges",m.finish_mode)
+			elif h:choice(box,"Hoàn thiện cạnh và mối nối","finish",h.show_finish)
+			else:
+				options(box,lab.panel.MODES,"mode",lab.mode)
+				label(box,"Đóng bảng và chọn một mặt để xem ô ảnh, UV và mật độ điểm ảnh.",MUTED,14,true)
+		"leaves":options(box,["A   Lá phẳng","B   Tách thân và lá","C   Cây trang trí"],"leaves",m.plants.variant)
+		"ab":
+			if s:
+				var pinned=s.review.saved.is_empty()
+				choice(box,"Ghim A" if pinned else "Bỏ ghim A","pin",not pinned,"Ghi nhớ giờ, đèn, vật liệu, mái, cây và các lớp sau dịch")
+				if not pinned:choice(box,"Xem B   ·   X" if s.review.showing_a else "Xem A   ·   X","swap")
+				label(box,"Ghim A, đổi thiết lập rồi nhấn X để so sánh ở cùng góc nhìn.",MUTED,14,true)
+			elif h:options(box,h.PROFILES.map(func(a):return a.title),"scale",h.profile)
+			elif f.can_pair(f.solo if f.solo>=0 else (5 if f.group==f.HEARTH else 0)):
+				choice(box,"Đặt cạnh mẫu tham chiếu","compare",not f.pair_row.is_empty())
+			else:label(box,"Hãy chọn món có mẫu đối chiếu.")
+		"debug":
+			var camera=get_viewport().get_camera_3d()
+			label(box,"Camera   "+str(camera.global_position.snapped(Vector3.ONE*.01)),GOLD,14,true)
+			if s or h:
+				button(box,"Khung va chạm gần tâm",debug_toggle,debug_shapes,"","Hiển thị khối hộp va chạm trong bán kính 16 m",true)
+				var actor=s.player if s else h.player
+				if actor:label(box,"Jade   "+str(actor.position.snapped(Vector3.ONE*.01)),MUTED,14,true)
+			else:
+				label(box,"Chọn một mặt trong cảnh để kiểm tra tam giác. Nhấn A để tô cùng ô ảnh.",MUTED,14,true)
+				choice(box,"Lưới UV","mode3",lab.mode==3)
+		"perf":
+			perf=label(box,"Đang đo…",GOLD,15,true)
+			choice(box,"Giới hạn   ·   %d FPS"%lab.active_fps,"fps",false,"Đổi giữa 60 và 120 FPS khi thao tác")
+		"saved":
+			memo=editor(box,"Tên góc hoặc ghi chú cho F8",draft)
+			memo.text_changed.connect(note)
+			button(box,"Mở thư mục trên máy",open_folder,false,"","",true)
+			var files=nav.recent()
+			if files.is_empty():label(box,"Chưa có góc lưu.")
+			for file in files:
+				var row=JSON.parse_string(FileAccess.get_file_as_string(file))
+				if not row is Dictionary or row.get("version")!=1:continue
+				var name=row.title+" · "+lab.panel.timestamp(int(row.minutes))
+				button(box,name,recall.bind(file),false,"flag" if row.get("issue") else "pin",file,true)
+				if row.get("note","")!="":label(box,row.note,MUTED,13,true)
+		"help":
+			var lines="H   Ẩn / hiện    ·    F8   Báo lỗi\nCtrl + F   Tìm công trình\nChuột phải   Xoay    ·    Lăn   Zoom\nR   Đặt lại    ·    L   Giờ    ·    Z   FPS\n"
+			if s:
+				lines+="WASD   Di chuyển    ·    V   Góc nhìn\n1–4   Bố cục    ·    J   Điểm đến\nB   Mái    ·    M / Esc   Về thư viện"
+				if m:lines+="\n5–7   Nhà    ·    U   Khu nhà\nQ   Khu thương mại    ·    K   Đổi tiệm\nF   Mắt Jade    ·    [ ]   Lùi / tới\nI   Mạch đèn    ·    N   Trước / sau dịch\nE   Cạnh    ·    P   Lá    ·    O   Mở mái\nX   So sánh thiết lập đã ghim"
+			elif h:lines+="WASD   Di chuyển    ·    J   Đi bộ\n1–8   Điểm đến    ·    V   Mắt Jade\nF1–F4   Tỉ lệ    ·    B   Mặt bằng\nK   Đèn    ·    T   Cạnh    ·    9   Rời nhà"
+			else:lines+="Q / E   Đổi mẫu    ·    F   Thư viện\nM   Phố    ·    9   Nhà    ·    7 / 8   Bộ đồ\n1–4   Bộ phận hoặc góc nhìn\nChuột giữa   Dịch    ·    G   Nền\nT   Vật liệu    ·    A   Khớp ô ảnh\nP   Cánh quạt    ·    I   Tách món\nJ   Jade    ·    C   So sánh"
+			label(box,lines,TEXT,14,true)
+
+func reset_ui():
+	debug_shapes=false
+	draft=""
+	lab.sample.clear()
+	lab.match_tile=false
+	if not lab.street and not lab.home:lab.refresh()
+	focus_mode_set(0)
+
+func debug_toggle():
+	debug_shapes=not debug_shapes
+	queue_redraw()
+	rebuild()
+
+func _draw():
+	if not debug_shapes or mode!=0 or snap_in_progress:return
+	var scene=lab.street if lab.street else lab.home
+	if not scene:return
+	var p=scene.target if lab.street else (scene.player.position if scene.walking else Vector3.ZERO)
+	var cam=get_viewport().get_camera_3d()
+	for node in scene.find_children("*","CollisionShape3D",true,false):
+		if node.disabled or not node.shape is BoxShape3D or node.global_position.distance_squared_to(p)>256.:continue
+		var a=node.shape.get_debug_mesh().get_aabb()
+		var t=node.global_transform
+		for i in 8:
+			for mask in [1,2,4]:
+				if i&mask:continue
+				var v=t*a.get_endpoint(i)
+				var w=t*a.get_endpoint(i|mask)
+				if cam.is_position_behind(v) or cam.is_position_behind(w):continue
+				draw_line(cam.unproject_position(v),cam.unproject_position(w),Color("89fbc9a0"),1.2,true)
+
+func open_folder():
+	DirAccess.make_dir_recursive_absolute(nav.directory)
+	OS.shell_open(ProjectSettings.globalize_path(nav.directory))
+
+func recall(file):
+	close()
+	if not nav.load_view(file):toast("Không thể khôi phục góc này")
+	sync()
+
+func record(issue:bool):
+	if snap_in_progress:return
+	snap_in_progress=true
+	var row=nav.snapshot()
+	row.note=draft
+	row.issue=issue
+	row.created=Time.get_datetime_string_from_system()
+	var dir=nav.directory.path_join(row.created.replace(":","-")+"-"+str(Time.get_ticks_msec()))
+	var ok=DirAccess.make_dir_recursive_absolute(dir)==OK
+	if issue and ok:
+		var ui=lab.get_node("Interface")
+		ui.hide()
+		queue_redraw()
+		await RenderingServer.frame_post_draw
+		var img=get_viewport().get_texture().get_image()
+		img.convert(Image.FORMAT_RGB8)
+		if get_viewport().use_hdr_2d:img.linear_to_srgb()
+		ok=img.save_png(dir.path_join("screenshot.png"))==OK
+		ui.show()
+	if ok:ok=nav.save_view(dir.path_join("camera_state.json"),row)
+	snap_in_progress=false
+	if ok:
+		draft=""
+		print("ARCH_REVIEW ",ProjectSettings.globalize_path(dir))
+		if menu=="tools":rebuild()
+	if mode==0:toast(("Đã lưu ảnh và góc báo lỗi" if issue else "Đã lưu góc nhìn") if ok else "Lưu thất bại · Kiểm tra thư mục")
+
