@@ -101,6 +101,8 @@ func run():
 		s.command("age")
 		await street_eye("empty",Vector3(2.73,1.66,12.51),Vector3(0.,1.73,4.5))
 		await street_eye("sold",Vector3(-.74,1.56,3.72),Vector3(-1.92,1.23,-2.3))
+		await street_eye("radio",Vector3(2.757,1.647,1.427),Vector3(3.01,1.229,.256),47.)
+		await street_eye("abandoned",Vector3(2.876,1.622,23.42),Vector3(0.,1.5,13.81))
 		board("after")
 		s.command("age")
 		await roof_check(m,Vector3(.14,1.561,3.325),Vector3(-1.85,1.,-2.34))
