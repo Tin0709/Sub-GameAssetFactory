@@ -401,7 +401,9 @@ func hardware():
 	box(0,1.081,0,4.194,.114,.961,HONEY,WOOD,.028)
 	for i in 3:box((i-1)*1.318,.513,.448,1.279,.924,.091,RED,ink(63,METAL))
 	box(0,1.953,-.343,4.035,1.422,.106,HONEY,ink(72,WOOD))
-	word("REPAIR",0,2.785,-.337,.046,BROWN,0)
+	for x in [-.77,.77]:box(x,2.228,-.410,.084,1.43,.03,BROWN,WOOD)
+	box(0,2.866,-.343,1.94,.404,.106,CREAM,WOOD)
+	word("REPAIR",0,2.866,-.287,.046,BROWN,0)
 	end_item()
 	for j in 5:
 		var big=j in [1,3]
@@ -475,7 +477,7 @@ func pharmacy():
 		at(-4.26,0,3.662+i*1.039,-90)
 		furnishing_slot="wait"+str(i)
 		chair(0,0)
-	at(-4.745,1.72,4.061,90)
+	at(-4.761,1.72,4.061,90)
 	framed("benefit","Quỹ tình nguyện SFVFD",70,1.255,1.081)
 	box(0,.698,0,1.255,.317,.078,CREAM,WOOD)
 	word("SFVFD",0,.698,.041,.041,RED)
