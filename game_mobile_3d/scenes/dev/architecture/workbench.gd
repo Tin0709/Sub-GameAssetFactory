@@ -758,6 +758,13 @@ func recall(file):
 	if not nav.load_view(file):toast("Không thể khôi phục góc này")
 	sync()
 
+func clean_frame():
+	await RenderingServer.frame_post_draw
+	var img=get_viewport().get_texture().get_image()
+	img.convert(Image.FORMAT_RGB8)
+	if get_viewport().use_hdr_2d:img.linear_to_srgb()
+	return img
+
 func record(issue:bool):
 	if snap_in_progress:return
 	snap_in_progress=true
@@ -771,10 +778,7 @@ func record(issue:bool):
 		var ui=lab.get_node("Interface")
 		ui.hide()
 		queue_redraw()
-		await RenderingServer.frame_post_draw
-		var img=get_viewport().get_texture().get_image()
-		img.convert(Image.FORMAT_RGB8)
-		if get_viewport().use_hdr_2d:img.linear_to_srgb()
+		var img=await clean_frame()
 		ok=img.save_png(dir.path_join("screenshot.png"))==OK
 		ui.show()
 	if ok:ok=nav.save_view(dir.path_join("camera_state.json"),row)
