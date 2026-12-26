@@ -101,6 +101,7 @@ func populate(key):
 
 func refresh(pos:Vector3,force=false):
 	var here=Vector2(pos.x,pos.z)
+	flora.stream(here,force)
 	if force or anchor.distance_squared_to(here)>64.:
 		anchor=here
 		queue.clear()

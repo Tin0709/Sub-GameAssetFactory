@@ -5,6 +5,10 @@ var variants=[]
 var rng=RandomNumberGenerator.new()
 var base=BoxMesh.new()
 var stands={}
+var catalog={}
+var active={}
+var waiting=[]
+var cursor=Vector2.INF
 var overview=Node3D.new()
 var plate=BoxMesh.new()
 var herbs=[]
@@ -125,6 +129,33 @@ func canopy(key):
 		var layer=MultiMeshInstance3D.new()
 		layer.multimesh=crowns
 		overview.add_child(layer)
+	catalog[key]=groups
+
+# Keep only the seed placements resident. Full crowns come in ahead of
+# the far clip and are released outside a second radius on the return trip.
+func stream(here:Vector2,force):
+	if force or cursor.distance_squared_to(here)>1024:
+		cursor=here
+		waiting.clear()
+		for key in active.keys():
+			if here.distance_squared_to(Vector2(key)+Vector2(25,25))>500.*500.:
+				active[key].free()
+				active.erase(key)
+		for key in catalog:
+			if active.has(key) or catalog[key].is_empty():continue
+			var d=here.distance_to(Vector2(key)+Vector2(25,25))
+			if d<458.:waiting.append([d,key])
+		waiting.sort_custom(func(a,b):return a[0]<b[0])
+	var start=Time.get_ticks_usec()
+	while not waiting.is_empty():
+		var key=waiting.pop_front()[1]
+		detail(key,catalog[key])
+		if not force and Time.get_ticks_usec()-start>300:break
+
+func detail(key,groups):
+	var cluster=Node3D.new()
+	add_child(cluster)
+	active[key]=cluster
 	for id in groups:
 		var mm=MultiMesh.new()
 		mm.transform_format=MultiMesh.TRANSFORM_3D
@@ -133,7 +164,7 @@ func canopy(key):
 		for i in mm.instance_count:mm.set_instance_transform(i,groups[id][i])
 		var n=MultiMeshInstance3D.new()
 		n.multimesh=mm
-		add_child(n)
+		cluster.add_child(n)
 		n.visibility_range_end=366.
 		n.visibility_range_end_margin=20
 func sprig(p,axis,h,c):

@@ -40,6 +40,7 @@ func build(_index:int)->void:
 		box(x,y+.576,13.,.18,1.34,.18,"684626")
 		if i not in [10,35]:
 			for h in [.45,.94]:box(x+1.3,y+h,13.,2.61,.16,.098,"91683f")
+	if trial:add_child(outbreak)
 	if not trial:
 		preload("county.gd").new().build(self)
 		# Three mutable near instances. No regeneration in the middle of walking.
