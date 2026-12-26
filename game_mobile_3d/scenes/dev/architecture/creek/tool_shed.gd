@@ -71,7 +71,12 @@ func barrow():
 	for s in [-1,1]:
 		box(.365*s,.742,0,.069,.47,1.183,BARN,METAL)
 		box(0,.742,.56*s,.667,.47,.074,SHADE,METAL)
-		beam(Vector3(.304*s,.779,-1.132),Vector3(.19*s,.247,.702),.071,PINE)
+		# Drop the handle behind the tray, support its underside, then rise from the axle.
+		var knee=Vector3(.271*s,.471,-.66)
+		var heel=Vector3(.241*s,.471,0.)
+		beam(Vector3(.304*s,.779,-1.132),knee,.071,PINE)
+		beam(knee,heel,.071,PINE)
+		beam(heel,Vector3(.19*s,.247,.702),.071,PINE)
 		box(s*.267,.265,-.42,.065,.535,.083,IRON,METAL)
 		box(.115*s,.251,.691,.182,.087,.093,IRON,METAL)
 	end_item()

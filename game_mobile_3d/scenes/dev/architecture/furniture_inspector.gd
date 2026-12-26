@@ -488,7 +488,7 @@ func toggle_flag(field):
 
 func pose(id):
 	view.auto=false
-	view.angle=deg_to_rad(Stage.POSES[id][0])
+	view.angle=deg_to_rad(Stage.POSES[id][0])+view.facing(r)
 	view.tilt=deg_to_rad(Stage.POSES[id][1])
 	view.offset=Vector2.ZERO
 	view.factor=1.
@@ -537,7 +537,7 @@ func room_pose(index):
 	view.point=r.b.to_global(r.center)
 	view.extent=r.bounds.size.length()*2.35 if view.eye_view else r.bounds.size.length()*1.55
 	view.elevation=1.565 if index==0 else .94
-	view.azimuth=(r.b.global_basis*r.frame.basis).get_euler().y+(-.25 if r.id=="creek.chest" else .21)
+	view.azimuth=(r.b.global_basis*r.frame.basis).get_euler().y+view.facing(r)+(-.25 if r.id=="creek.chest" else .21)
 	view.cut_front=index==1 and r.id=="creek.wc"
 	view.redraw_view()
 	s.lighting()

@@ -87,16 +87,35 @@ func select(r,close_up=true):
 	if close_up or point==null:reset()
 	else:redraw_view()
 
+# Use the visible side, independent of the mounting frame or mirrored wall.
+func facing(item)->float:
+	if item.id=="creek.hearth" and item.slot=="parlor":return PI
+	if item.id=="creek.tissue":return PI*.5
+	return 0.
+
 func reset():
 	eye_view=false
 	if solo:
-		angle=.56
+		angle=.56+facing(active)
 		tilt=.49
 		factor=1.
 		offset=Vector2.ZERO
 	else:
-		azimuth=(active.b.global_basis*active.frame.basis).get_euler().y+.29
+		azimuth=(active.b.global_basis*active.frame.basis).orthonormalized().get_euler().y+.29+facing(active)
 		elevation=1.12
+		match active.id:
+			"creek.tissue":
+				elevation=.68
+				azimuth+=.49 if active.frame.origin.y<0. else -.49
+			"creek.chair","creek.staff_table","creek.bowl","creek.offering","creek.hay":
+				elevation=1.485
+			"creek.planter","creek.bench","creek.lamp":
+				azimuth+=PI
+				elevation=1.31
+			"creek.books":
+				if str(active.slot).begins_with("archive"):elevation=.09
+			"creek.hearth","creek.headstone","creek.mains":
+				elevation=.64
 		extent=clampf(active.bounds.size.length()*2.35,2.,16.)
 		point=active.b.to_global(active.center)
 	redraw_view()
@@ -112,8 +131,7 @@ func context_camera():
 	if eye_view:
 		var r=active
 		var reach={"creek.bed":2.63,"creek.chest":1.05,"creek.computer":1.14,"creek.wc":1.23}.get(r.id,1.25)
-		var height=1.58-r.frame.origin.y+3.2*(r.floor-1)
-		var pos=r.b.to_global(r.frame*Vector3(.08,height,reach))
+		var pos=r.b.to_global(r.center+r.frame.basis.orthonormalized()*Basis(Vector3.UP,facing(r))*Vector3(.08,1.58-r.center.y+3.2*(r.floor-1),reach))
 		var aim=Transform3D(Basis.IDENTITY,pos).looking_at(point,Vector3.UP)
 		s.lens=2
 		s.target=pos
@@ -237,7 +255,7 @@ func redraw_view():
 	if not solo:
 		context_camera()
 		# Roof-mounted lights would otherwise be culled with the open roof.
-		if not show_walls and active.id in ["creek.strip","creek.ceiling","creek.flood"]:
+		if not show_walls and active.id in ["creek.strip","creek.ceiling","creek.flood","creek.row_light","creek.strip_lamp"]:
 			revealed=Node3D.new()
 			add_child(revealed)
 			revealed.global_transform=active.b.global_transform
