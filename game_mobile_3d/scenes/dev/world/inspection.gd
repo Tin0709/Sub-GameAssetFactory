@@ -979,6 +979,13 @@ func run(w,path):
 					marks["peak"]=[8.3,5.476,12.626,4.12,4.11,6.715]
 				if b.address=="Six-2":
 					marks["peak"]=[5.01,6.984,10.401,1.29,4.732,4.843]
+				if b.address in ["Oak-3","Elm-2","Ridge-5","Park-3"]:
+					marks["pavilion"]=[-11.86,5.91,10.311,-2.14,3.258,5.46]
+					marks["under"]=[1.984,1.546,b.depth+4.372,-1.96,2.026,b.depth+1.103]
+					marks["peak"]=[-5.287,9.85,13.113,-2.7,4.33,b.depth]
+					marks["guest"]=[-2.647,1.47,1.806,-4.,1.37,b.depth]
+				if b.address=="Oak-3":
+					marks["quilt"]=[-3.724,1.635,4.387,-4.094,.942,6.331]
 				if b.address=="Oak-2":
 					marks["alcove"]=[-2.632,1.62,1.46,-5.71,1.244,5.76]
 					marks["wardrobe"]=[-2.6,1.673,5.89,-5.99,1.6,.55]

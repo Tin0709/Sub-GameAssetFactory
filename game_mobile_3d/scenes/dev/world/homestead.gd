@@ -21,7 +21,7 @@ const LOTS = {
 	"Laurel-4":["Reed","Farm bungalow",6.06,6.11,"front",2.14,[1.6,1.6,2.55],"car",0,0,"child","d4b38c","484950",0.],
 	"Elm-0":["Ellis","Hip bungalow",6.32,5.45,"hip",2.48,[6.32,6.32,2.64],"none",1,1,"child","b38355","503e39",-.15],
 	"Elm-1":["Wells","Ranch",7.1,4.67,"side",1.67,[1.51,4.67,1.84],"car",-1,0,"sew","cfc7a5","4b615b",.13],
-	"Elm-2":["Pearce","Craftsman",5.8,5.55,"front",3.61,[5.8,5.8,2.15],"woodshed",0,1,"den","8caa9c","563d31",-.22],
+	"Elm-2":["Pearce","Clipped gable bungalow",5.8,5.55,"front",3.21,[5.8,5.8,2.15],"woodshed",0,1,"den","8caa9c","563d31",-.22],
 	"Elm-3":["Sloan","Cape",6.54,4.96,"cross",3.89,[1.5,1.5,2.47],"none",-1,2,"child","ede0bc","4e4542",.13],
 	"Elm-4":["Gibson","Screen ranch",6.02,5.1,"side",1.356,[5.68,1.48,2.44],"car",0,2,"sew","ab6454","5a5142",-.19],
 	"Elm-5":["Mann","Porch house",6.96,5.13,"front",3.45,[6.96,6.96,2.9],"none",1,0,"child","cfceb9","5c4543",.34],
@@ -34,18 +34,18 @@ const LOTS = {
 	"Ridge-2":["Justice","Orchard ranch",7.36,5.15,"hip",1.96,[1.61,5.8,2.43],"car",-1,0,"child","a7644f","5d5247",.31],
 	"Ridge-3":["Tate","Field cottage",5.86,5.34,"cross",2.52,[5.86,5.86,2.93],"woodshed",0,1,"sew","efdbb8","556777",0.],
 	"Ridge-4":["Oakes","Sunroom ranch",7.76,4.72,"side",1.67,[7.76,7.76,2.26],"bay",-1,1,"child","bf8862","514336",-.2],
-	"Ridge-5":["Price","Farm cottage",6.15,6.21,"front",3.24,[1.49,4.62,2.78],"woodshed",1,2,"sew","bcc9b4","674339",0.],
+	"Ridge-5":["Price","Asymmetric farm cottage",6.15,6.21,"price",3.89,[1.49,4.62,2.78],"woodshed",1,2,"sew","bcc9b4","674339",0.],
 	"Ridge-6":["Trent","Hunting lodge",6.7,5.5,"cross",3.01,[1.63,6.7,2.66],"bay",-1,0,"den","936247","3d4d47",.24],
 	"Ridge-7":["Bishop","Timber house",6.6,6.54,"side",3.45,[5.73,1.55,2.32],"car",-1,1,"child","ad825a","603932",-.25],
 	"Oak-1":["Bowen","Millworker cottage",5.86,5.62,"salt",2.84,[1.67,4.44,2.16],"woodshed",-1,1,"study","c6c791","57493c",.22],
 	"Oak-2":["Hale","Brick Tudor",7.12,4.79,"cross",3.288,[7.12,1.93,1.78],"car",0,0,"child","ab6454","494953",-.23],
-	"Oak-3":["Parrish","Gable bungalow",6.08,5.35,"front",3.68,[6.08,6.08,2.81],"none",1,2,"sew","baad88","37554b",-.26],
+	"Oak-3":["Parrish","Queen Anne bay",6.08,5.35,"front",3.68,[1.61,6.08,2.81],"none",1,2,"sew","baad88","37554b",-.26],
 	"Oak-4":["Tyler","Dutch cottage",5.79,5.63,"barn",3.31,[1.68,1.68,1.73],"none",-1,0,"den","ede1ca","6a4039",.12],
 	"Oak-5":["Avery","Porch cottage",6.43,5.05,"barn",3.14,[6.43,4.84,2.38],"bay",0,1,"study","7d9b8f","424347",-.31],
 	"Oak-6":["Monroe","Cross gable",6.56,5.88,"cross",3.48,[1.55,5.27,2.62],"car",-1,2,"child","c58058","474141",.24],
 	"Park-1":["Vaughn","Dutch Colonial Revival",6.45,4.96,"barn",3.56,[1.72,1.72,1.92],"none",1,1,"child","aec5c7","4e4642",-.14],
 	"Park-2":["Mays","Setback bungalow",5.97,5.24,"front",2.91,[1.61,1.61,2.09],"woodshed",0,2,"study","b96850","574139",.1],
-	"Park-3":["Ellison","Hipped cottage",6.13,5.02,"hip",2.85,[6.13,6.13,2.23],"bay",-1,0,"sew","e1cd94","415861",.04],
+	"Park-3":["Ellison","Prairie cottage",6.13,5.02,"ellison",2.37,[6.13,6.13,2.23],"bay",-1,0,"sew","e1cd94","415861",.04],
 	"Park-4":["Foster","L ranch",7.45,4.59,"cross",2.04,[1.68,4.74,1.66],"none",1,1,"den","a4513e","4e4843",-.14],
 	"Six-1":["Cobb","Railyard cabin",5.93,5.96,"front",2.57,[5.93,1.73,2.54],"none",-1,0,"study","976446","5c3932",.12],
 	"Six-2":["Dunbar","Three-dormer Saltbox",6.83,4.99,"salt",3.65,[1.64,1.64,1.81],"none",1,2,"child","e2d1b6","455964",0.],
@@ -158,6 +158,10 @@ func build_lot(id:String,defer_fit:=false):
 		yaw_stops.append(70. if rear else 108.)
 		shots.append([title,-2.38,1.57,z+(-1.24 if rear else 1.23),.74-width,1.06,(split_z()-depth)*.5 if rear else z])
 	add_bay_stop()
+	if address=="Oak-3":
+		stops.append(["Chăn ghép",-3.58,4.57])
+		yaw_stops.append(180.)
+		shots.append(["Chăn ghép",-3.724,1.635,4.387,-4.094,.942,6.331])
 	if address==Music.FINLEY:
 		stops.append(["Góc đàn",3.704,5.528])
 		yaw_stops.append(-90.)
@@ -444,6 +448,15 @@ func build_roofs():
 	if address==Pair.OAK:
 		Pair.hale_roof(self)
 		return
+	if address=="Ridge-5":
+		Frontage.Joinery.price_roof(self)
+		return
+	if address=="Park-3":
+		Frontage.Joinery.ellison_roof(self)
+		return
+	if address=="Elm-2":
+		Frontage.Joinery.pearce_roof(self)
+		return
 	if Roofs.roof(self):return
 	var front=spec[4]=="front"
 	var ridge=depth if front else width
@@ -517,7 +530,9 @@ func build_entry():
 	var face=depth+length
 	at(center,0,depth)
 	layer="roof"
-	if half<2.:
+	if address=="Elm-2":
+		Frontage.Joinery.pearce_porch(self)
+	elif half<2.:
 		gable(center,depth+length*.5,length*.5+.26,half+.32,2.848,1.088,spec[12],7,0.,90.)
 	else:
 		for i in 5:
@@ -639,6 +654,7 @@ func needlework(slot,variant,casting,thread,cloth_a,cloth_b):
 func fit():
 	fitted=true
 	layer="decor"
+	if address=="Oak-3":preload("workroom.gd").window_quilt(self)
 	if address==Music.FINLEY:Music.piano(self)
 	if address=="Laurel-1":Roofs.glider(self)
 	if address==Pair.ELM:Pair.seat(self)

@@ -1,6 +1,7 @@
 extends RefCounted
 ## Permanent parcel choices. Projected rooms replace their original wall opening.
 const BAY={
+	"Oak-3":[-1,2.497,3.496],
 	"Mill-0":[-1,.89,2.75],"Ridge-2":[-1,1.81,3.72],
 	"Oak-1":[-1,1.39,3.12],"Six-3":[-1,.94,2.94],
 	"Elm-1":[-1,1.04,3.35],"Elm-8":[1,1.31,3.24],
@@ -14,7 +15,7 @@ const DORMERS={
 	"Park-1":[[2.85,1.98,1.08]],"Six-4":[[0.,2.4,1.18]],
 	"Elm-0":[[0.,1.27,.89]],"Elm-3":[[2.83,1.16,1.12]],
 	"Elm-9":[[-3.32,1.13,1.23],[3.32,1.13,1.23]],
-	"Park-3":[[-2.28,1.67,1.04]],"Oak-6":[[3.46,1.13,1.24]],
+	"Oak-6":[[3.46,1.13,1.24]],
 	"Laurel-0":[[2.48,1.82,1.21]],"Ridge-7":[[-2.05,1.91,1.18]]
 }
 const Joinery=preload("joinery.gd")
@@ -64,7 +65,9 @@ static func front(k,holes):
 	k.box(0,2.348,run,2.*half+.16,.155,.274,k.trim,k.WOOD,.011)
 	k.layer="roof"
 	k.box(0,3.013,run*.5,2.*half+.36,.129,run+.4,k.trim,k.WOOD,.015)
-	if run>1.45:
+	if k.address=="Oak-3":
+		Joinery.parrish(k,cx,half,run)
+	elif run>1.45:
 		k.gable(cx,k.depth+run*.5,run*.5+.33,half+.264,3.215,1.33,k.spec[12],7,0.,90.)
 	else:
 		for j in 4:

@@ -84,6 +84,9 @@ func run():
 			plan.insert(3,Vector2(3.704,5.528))
 			plan.insert(4,Vector2(3.347,4.146))
 			plan.insert(5,Vector2(.09,4.097))
+		if b.address=="Oak-3":
+			plan.insert(3,Vector2(-3.58,4.57))
+			plan.insert(4,Vector2(-2.88,front))
 		if b.address=="Oak-2":
 			plan.insert(3,Vector2(-2.897,5.57))
 			plan.insert(4,Vector2(-2.88,front))

@@ -67,3 +67,24 @@ static func sample_panel(k,row):
 			k.box((i-2)*.255,1.81+(j-1)*.294,.102,.243,.281,.023,color,k.PATCHWORK if row[5]=="binding" else k.CLOTH)
 	for side in [-1,1]:k.box(side*.61,2.327,.115,.104,.156,.071,k.CEDAR,k.WOOD,.007)
 	k.end_item()
+
+# The Parrish family uses the broad sill to lay out a quilt block in daylight.
+static func window_quilt(k):
+	k.at(-4.02,.88,k.depth+1.086,180.)
+	k.tag_item("star_top","Chăn ghép sao đang may","decor","bay","maple",SOURCE+"window_quilt","Phòng may")
+	k.box(0.,.051,0.,2.982,.101,1.756,"65807b",k.CLOTH,.027)
+	k.box(.045,.123,.047,2.765,.051,1.596,k.LINEN,k.CLOTH,.011)
+	for i in 3:
+		for j in 5:
+			var x=(j-2)*.49
+			var z=(i-1)*.49
+			if j==4 and i>0:continue
+			var c="af573c" if (i+j)%2==0 else "ce9958"
+			k.box(x,.153,z,.442,.013,.442,c,k.CLOTH)
+			var old=k.frame
+			k.frame=old.translated_local(Vector3(x,.165,z)).rotated_local(Vector3.UP,PI*.25)
+			k.box(0.,0.,0.,.284,.009,.284,k.LINEN,k.CLOTH)
+			k.frame=old
+			k.box(x,.173,z,.139,.009,.139,"446460",k.CLOTH)
+	for j in 3:k.box(1.13,.179+j*.051,.319,.375,.052,.396,[k.LINEN,"af573c","446460"][j],k.CLOTH,.008)
+	k.end_item()
