@@ -117,10 +117,10 @@ func valley():
 	lab.lighting.set_minutes(810)
 	u.nav.go("town")
 	s.lighting()
-	s.zoom=7.527
-	s.orbit=.156
-	s.pitch=.899
-	s.target=Vector3(51.,0.,-3.)
+	s.zoom=7.019
+	s.orbit=.06
+	s.pitch=.995
+	s.target=Vector3(49.,0.,-2.)
 	s.frame_view()
 	await shot47("world",42)
 	lab.get_node("Interface").show()
