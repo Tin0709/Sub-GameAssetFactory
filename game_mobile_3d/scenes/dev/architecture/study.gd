@@ -178,12 +178,13 @@ func _ready()->void:
 	$Interface.add_child(panel)
 	get_viewport().size_changed.connect(view)
 	reset()
-	if "--alder" in OS.get_cmdline_user_args():
+	if "--alder" in OS.get_cmdline_user_args() or "--fuel" in OS.get_cmdline_user_args():
 		get_tree().process_frame.connect(open_alder,CONNECT_ONE_SHOT)
 	print("ARCHITECTURE triangles=",counts," profiles=",lighting.active," grass=",grass_ready)
 
 func open_alder()->void:
 	if not street and not home:command("street")
+	if street and "--fuel" in OS.get_cmdline_user_args() and not street.at_finch:command("fuel")
 
 # One flat surface. Each 16px repeat spans one mill block, with the grid
 # anchored at the mill origin. Extract before mip generation to avoid bleed.

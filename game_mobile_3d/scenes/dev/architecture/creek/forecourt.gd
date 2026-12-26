@@ -93,8 +93,8 @@ func dispenser()->void:
 	for side in 2:
 		frame=saved.rotated_local(Vector3.UP,side*PI)
 		box(0,.41,.351,.872,.389,.045,WHITE,PLASTIC,.02,.18)
-		finch(-.24,.525,.385,.03)
-		word("FINCH",.155,.417,.383,.016,NAVY,0.)
+		finch(-.249,.525,.385,.026)
+		word("FINCH",.189,.417,.383,.016,NAVY,0.)
 		word("SELF",0,1.885,.395,.021,WHITE,.32)
 		box(0,1.252,.326,.93,.94,.067,INK,PLASTIC,.028)
 		box(-.133,1.462,.362,.524,.354,.024,LCD,0,.009,.31)
@@ -142,7 +142,7 @@ func island(x:float,index:int)->void:
 func price_sign()->void:
 	layer="pylon"
 	at(-9.,0,24.3,-16)
-	base(0,2.95,0,.56,5.94,.55,NAVY,METAL,.036)
+	base(0,1.273,0,.56,2.555,.55,NAVY,METAL,.036)
 	box(0,.391,0,.882,.78,.833,"9d9588",STONE,.035)
 	for h in [1.02,1.24]:box(0,h,0,.59,.109,.574,GOLD,METAL,.012)
 	box(0,4.45,0,3.52,4.01,.433,NAVY,METAL,.057)
@@ -185,7 +185,7 @@ func paving()->void:
 	for x in [-3.31,3.31]:
 		box(x,.001,24.47,.252,.019,1.839,WHITE)
 		for s in [-1,1]:
-			at(x+s*.311,0,23.857,-s*38)
+			at(x+s*.311,0,23.857,s*38)
 			box(0,.005,0,.219,.016,.909,WHITE)
 		at(0,0,0)
 	for x in [-9.,9.]:

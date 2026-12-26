@@ -29,24 +29,39 @@ var settling:=false
 const STOPS:=[Vector2(-9.9,5.75),Vector2(-2.36,1.8),Vector2(1.92,5.81),Vector2(9.,1.),Vector2(8.58,-5.12),Vector2(-10.8,-7.),Vector2(-10.8,-14.),Vector2(-6.,15.)]
 const NAMES:=["Rau quả","Dãy kệ","Thu ngân","Đông lạnh","Nhân viên","Trong kho","Nhập hàng","Lối vào"]
 
+var at_finch:=false
+const FINCH_POINTS:=[Vector2(3.44,18.96),Vector2(-3.21,10.21),Vector2(.04,4.95),Vector2(1.25,2.27),Vector2(-2.89,-1.584),Vector2(5.87,1.43),Vector2(9.96,3.06),Vector2(-.94,-5.88)]
+const FINCH_NAMES:=["Trụ bơm","Sân xe","Cửa tiệm","Thu ngân","Tủ lạnh","Cà phê","Bơm hơi","Nhập hàng"]
+
 func update_cover()->void:
 	if not plan.market:return
 	var follow:=lens==3 and not eyes
 	plan.clay.set_shader_parameter("following",follow)
-	plan.market.plants.mat.set_shader_parameter("following",follow)
-	var foot:Vector3=plan.market.to_local(target)
-	var within:bool=plan.market.cover.crosses(foot)
+	var distance:=view.position.distance_to(target)
+	plan.clay.set_shader_parameter("eye_distance",distance)
+	settling=false
+	for m in [plan.market,plan.station]:
+		m.plants.mat.set_shader_parameter("following",follow)
+		var foot:Vector3=m.to_local(target)
+		var within:bool=m.cover.crosses(foot)
+		m.open_roof(not covered or (follow and within))
+		settling=settling or (not m.opened and m.cover.amount>0.)
+		var visible_room:bool=m.opened or m.cover.amount>0. or lens==2 or eyes or pitch<.42
+		for key in ["staff","fresh","goods","reserve"]:
+			m.layers[key].visible=visible_room and (key not in ["fresh","reserve"] or not m.aged)
+		m.mat.set_shader_parameter("cutaway",follow)
+		m.mat.set_shader_parameter("eye_distance",distance)
+	var gas=plan.station
+	var f:Vector3=gas.to_local(target)
+	# Include the projection of the high pump roof for oblique gameplay views.
+	var offset:=Vector3(sin(orbit),0.,cos(orbit))*4.23/maxf(.15,tan(pitch))
+	var blocks:=gas.canopy.footprint.has_point(Vector2(f.x+offset.x,f.z+offset.z))
+	gas.canopy_open=not covered or (follow and (gas.canopy.crosses(f) or blocks))
 	if actor:
-		var m=plan.market
-		m.ambient.shade(m.to_local(player.global_position),m.mat.get_shader_parameter("night"),not m.aged)
-	plan.market.open_roof(not covered or (follow and within))
-	# Far orthographic shots can never see those fixtures through the closed roof.
-	settling=not plan.market.opened and plan.market.cover.amount>0.
-	var interior_visible:bool=plan.market.opened or plan.market.cover.amount>0. or lens==2 or eyes or pitch<.42
-	for key in ["staff","fresh","goods","reserve"]:
-		plan.market.layers[key].visible=interior_visible and (key not in ["fresh","reserve"] or not plan.market.aged)
-	plan.market.mat.set_shader_parameter("cutaway",follow)
-	plan.market.mat.set_shader_parameter("eye_distance",view.position.distance_to(target))
+		var loc:Vector3=player.global_position
+		var near_station:=loc.distance_squared_to(gas.position)<loc.distance_squared_to(plan.market.position)
+		var b=gas if near_station else plan.market
+		plan.market.ambient.shade(b.to_local(loc),b.mat.get_shader_parameter("night"),not b.aged,gas.field if near_station else null)
 
 func next_stop()->void:
 	if not plan.market:
@@ -55,13 +70,15 @@ func next_stop()->void:
 	if not player:return
 	if lens!=3:set_lens(3)
 	point=(point+1)%STOPS.size()
-	var p:Vector2=STOPS[point]
-	target=plan.market.to_global(Vector3(p.x,.01,p.y))
+	var p:Vector2=FINCH_POINTS[point] if at_finch else STOPS[point]
+	var b=plan.station if at_finch else plan.market
+	target=b.to_global(Vector3(p.x,.01,p.y))
 	player._reset_map_actor_at(target,.54)
 	if not eyes:
 		orbit=atan2(ARM.x,ARM.z)+(PI if point in [5,6] else 0.)
 	if eyes:
 		orbit=deg_to_rad([70.,31.,-14.,-40.,31.,211.,211.,31.][point])
+		if at_finch:orbit=deg_to_rad([73.,-18.,0.,-43.,0.,-90.,90.,180.][point])
 		pitch=.065
 	frame_view()
 
@@ -127,6 +144,7 @@ func show_layout(index:int)->void:
 		plan.free()
 	plan=Plans.new()
 	layout=index
+	at_finch=false
 	point=-1
 	add_child(plan)
 	plan.build(index)
@@ -142,7 +160,8 @@ func lighting()->void:
 	var env:Environment=lab.lighting.env.duplicate()
 	view.environment=env
 	var day:=smoothstep(330.,460.,lab.lighting.minutes)*(1.-smoothstep(1000.,1230.,lab.lighting.minutes))
-	if plan.market:plan.market.mat.set_shader_parameter("night",1.-day)
+	if plan.market:
+		for shop in [plan.market,plan.station]:shop.mat.set_shader_parameter("night",1.-day)
 	env.background_color=Color("19243e").lerp(Color("b5d4e6"),day)
 	env.fog_light_color=Color("223050").lerp(Color("b3c3ce"),day)
 	env.fog_enabled=lens!=0
@@ -168,6 +187,7 @@ func set_lens(index:int,extra:=false)->void:
 	orbit=0.
 	pitch=0.
 	var pos:Vector2=Plans.EXTRA[layout] if extra else Plans.FOOT[layout]
+	if at_finch:pos=Vector2(48.31,15.7)
 	if player:
 		player._reset_map_actor_at(Vector3(pos.x,.01,pos.y),.15)
 		player.set_physics_process(lens==3)
@@ -189,6 +209,19 @@ func set_lens(index:int,extra:=false)->void:
 		orbit=atan2(ARM.x,ARM.z)
 		pitch=asin(ARM.y/ARM.length())
 		target=Vector3(pos.x,0,pos.y)
+	if at_finch:
+		if lens==1:
+			target=plan.station.position+Vector3(0.,2.26,10.)
+			orbit=deg_to_rad(31.)
+			pitch=.448
+			zoom=.871
+		elif lens==2:
+			target=Vector3(48.31,1.675,19.5)
+			orbit=.16
+			pitch=-.061
+		elif lens==3:
+			orbit=0.
+			pitch=.717
 	lighting()
 	frame_view()
 
@@ -213,7 +246,7 @@ func moving()->bool:
 
 func _process(dt:float)->void:
 	if not plan:return
-	if settling and plan.market and plan.market.cover.amount==0.:update_cover()
+	if settling:update_cover()
 	if lens==3:
 		if player:
 			target=player.showcase_display_position()
@@ -230,25 +263,30 @@ func _process(dt:float)->void:
 
 func command(action:String)->void:
 	match action:
+		"fuel":
+			if plan.station:
+				at_finch=not at_finch
+				set_lens(1 if lens==0 else lens)
 		"edges","leaves","reveal":
-			var m=plan.market
-			if not m:return
-			if action=="edges":
-				m.finish_mode=(m.finish_mode+1)%4
-				m.mat.set_shader_parameter("finish_mode",m.finish_mode)
-			elif action=="leaves":
-				m.plants.grow((m.plants.variant+1)%3)
-			else:
-				m.cover.mode=(m.cover.mode+1)%3
-				m.mat.set_shader_parameter("reveal_mode",m.cover.mode)
+			if not plan.market:return
+			for m in [plan.market,plan.station]:
+				if action=="edges":
+					m.finish_mode=(m.finish_mode+1)%4
+					m.mat.set_shader_parameter("finish_mode",m.finish_mode)
+				elif action=="leaves":
+					m.plants.grow((m.plants.variant+1)%3)
+				else:
+					m.cover.mode=(m.cover.mode+1)%3
+					m.mat.set_shader_parameter("reveal_mode",m.cover.mode)
 		"age":
 			if plan.market:
-				plan.market.condition(not plan.market.aged)
+				for m in [plan.market,plan.station]:m.condition(not m.aged)
 				update_cover()
 		"greenery","wear","story":
 			if plan.market:
 				var group:Node3D=plan.market.layers[action]
 				group.visible=not group.visible
+				plan.station.layers[action].visible=group.visible
 		"pov":pov()
 		"roof":
 			covered=not covered
@@ -267,6 +305,7 @@ func command(action:String)->void:
 func handle(event:InputEvent)->void:
 	if event is InputEventKey and event.pressed and not event.echo:
 		match event.keycode:
+			KEY_K:lab.command("fuel")
 			KEY_E:lab.command("edges")
 			KEY_P:lab.command("leaves")
 			KEY_O:lab.command("reveal")
