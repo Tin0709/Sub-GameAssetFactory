@@ -35,7 +35,7 @@ func run(owner_ui,kind):
 	else:
 		archive=ZIPPacker.new()
 		if archive.open(folder+".zip")!=OK:return "Không mở được ZIP"
-	var report={"version":"04.7","created":stamp,"items":[]}
+	var report={"version":"04.8A","created":stamp,"items":[]}
 	var notes="# The Creek · ArchitectureLab\n\n"
 	controls=ui.lab.get_node("Interface")
 	visibility=controls.visible
@@ -56,8 +56,9 @@ func run(owner_ui,kind):
 	v.perspective=false
 	v.mode=0
 	for id in ids:
-		var r=c.items[id]
+		var r=ui.r if id==ui.r.uid else c.items[id]
 		var entry=c.stats(r)
+		entry.preview=r.get("preview",1)
 		entry.reviews=[]
 		entry.lighting=ui.s.review.settings(ui.s)
 		if id==ui.r.uid:entry.source_camera=source_camera
@@ -131,6 +132,7 @@ func previous_capture(entry,r,path):
 	var state=JSON.parse_string(FileAccess.get_file_as_string(dir+"/manifest.json"))
 	if not state is Dictionary or state.get("items",[]).size()!=1:return false
 	var original=state.items[0]
+	if original.get("preview",-1)!=entry.preview and r.has("recipe"):return false
 	if original.get("instance")!=r.uid or original.get("variant")!=r.variant:return false
 	for k in ["context","studio"]:
 		if not FileAccess.file_exists(dir+"/"+k+".webp"):return false

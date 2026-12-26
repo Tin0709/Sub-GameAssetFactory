@@ -35,6 +35,7 @@ var restore_btn
 var old_mode
 var old_debug
 var previous_context={}
+var comparison=preload("furniture_compare.gd").new()
 
 func setup(owner_ui):
 	u=owner_ui
@@ -95,8 +96,13 @@ func setup(owner_ui):
 	view.context_camera()
 	refresh()
 
+	if OS.get_cmdline_user_args().has("--048"):
+		pick("house0/creek.bed/master")
+		switch_mode(true)
+
 func leave():
 	if busy:return
+	comparison.restore()
 	set_process(false)
 	get_viewport().size_changed.disconnect(place)
 	catalog.save()
@@ -187,6 +193,7 @@ func refresh():
 	u.button(row,"›",step.bind(1),false,"","Món tiếp theo")
 	var subtitle=u.label(body,location(r),u.MINT,14,true)
 	subtitle.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+	if r.has("recipe"):comparison_bar()
 	flow(body,["Thư viện","Góc xem","Góp ý"],tab,set_tab,3)
 	if tab==0:
 		search=u.editor(body,"Tên, mã hoặc từ khóa…",query)
@@ -275,6 +282,7 @@ func paginate(n):
 	listing(false)
 
 func pick(uid,focus=true):
+	comparison.restore()
 	r=catalog.items[uid]
 	catalog.visit(r)
 	if not uid in choices or (scope!=2 and view.active.place!=r.place):
@@ -337,7 +345,31 @@ func reset():
 	view.reset()
 	align_camera()
 
+func compare_to(version):
+	if busy or not r.has("recipe"):return
+	view.auto=false
+	r=comparison.display(catalog.items[r.uid],version)
+	view.active=r
+	if view.component not in r.parts:view.component=""
+	view.redraw_view()
+	refresh()
+
+func comparison_bar():
+	var row=u.stack(body)
+	btn(row,"Gốc 04.7",compare_to.bind(0),comparison.selection==0)
+	var names={"creek.bed":["A · Nan","B · Tấm"],"creek.chest":["A · Vẽ","B · Nổi"]}
+	var options=names.get(r.id,["04.8A · 32","16 px/m"])
+	btn(row,options[0],compare_to.bind(1),comparison.selection==1)
+	var second=2 if names.has(r.id) else 3
+	btn(row,options[1],compare_to.bind(second),comparison.selection==second)
+	var count=catalog.stats(r).triangles
+	var orig=comparison.baseline(catalog,catalog.items[r.uid])
+	var text=u.label(body,"%d → %d tam giác    ·    −%.1f%%"%[orig,count,100.*(orig-count)/orig],u.GOLD,14)
+	text.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+
 func controls():
+	if r.id=="creek.chest" and r.has("recipe"):
+		btn(rows,"Thử tay nắm vẽ  ·  16 px/m",compare_to.bind(3),comparison.selection==3)
 	var row=u.stack(rows)
 	btn(row,"Căn lại  ·  R",reset)
 	btn(row,"Va chạm",toggle_flag.bind("collision"),view.collision)

@@ -237,6 +237,7 @@ func redraw_view():
 	add_child(world)
 	world.global_transform=active.b.global_transform
 	var box=assembly(active,mode,world)
+	if active.has("recipe") and component=="":box=active.bounds
 	shapes(world,active)
 	seat=Node3D.new()
 	world.add_child(seat)

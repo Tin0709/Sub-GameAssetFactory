@@ -24,7 +24,7 @@ uniform int circuit=0;
 uniform vec2 envelope=vec2(16.8,9.73);
 uniform sampler2D stitch : source_color, filter_nearest_mipmap, repeat_disable;
 uniform vec2 panel_sizes[20];
-uniform bool coarse_stitch=false;
+
 varying flat vec2 panel_face;
 varying vec3 unit_pos;
 varying vec3 p;
@@ -88,11 +88,11 @@ void fragment(){
 	vec3 col=COLOR.rgb*mix(.5,1.5,pat);
 	vec3 normal=n,u=tangent_u,v=tangent_v;
 	if(print_id>=10.){
-		int tile=int(print_id)-10;
+		int tile=int(mod(print_id,32.))-10;
 		bool up=panel_face.x==1., front=panel_face.x==3., side=panel_face.x==2.;
 		vec2 coord=(up?unit_pos.xz:side?vec2(unit_pos.z,-unit_pos.y):vec2(unit_pos.x,-unit_pos.y))+.5;
 		bool paint=true;
-		bool coarse=coarse_stitch;
+		bool coarse=print_id>=32.;
 		if(tile==0){
 			if(!up)tile=1;
 			coarse=false;
