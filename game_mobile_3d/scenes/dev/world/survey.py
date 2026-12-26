@@ -84,7 +84,9 @@ for X,Z,a,b,k in [(264,-18,39,31,6),(397,-15,69,28,7),(497,-64,27,56,8),(412,104
     mask=(box(X,Z,a,b)<0)&(oval(X,Z,a*1.26,b*1.36)+sin(x*.07+z*.04)*.08<1)&(bank>11)&(road>7)&(pad>1)
     fields.append([X,Z,k,int(mask.sum())])
     mat[mask]=k
-    if X==264 or X==397:level(box(X,Z,a,b),0,14)
+    if X==264:level(box(X,Z,a,b-6),0,39)
+    if X==397:level(box(X,Z,a,b),0,26)
+mat[(x<292)&(x>233)&(z< -48)&(z> -95)&(h>8)]=0
 mat[(bank<4)]=3
 mat[(bank<=0)]=4
 mat[(bank>0)&(bank<1.8)&(cos(z*.3)>0)]=5
@@ -111,12 +113,10 @@ for i,X,Z,R,k in lots:
 mat[(road<=0)&(pad>0)&~cross]=12
 mat[(road<=0)&cross&(bank>3.5)]=12
 mat[box(364,-98,10,10)<0]=13
-mat[(h>14)&(np.hypot(*np.gradient(h))>.57)]=15
+mat[(h>7)&(np.hypot(*np.gradient(h))>.64)]=15
 # Int16 cm elevations. Data is row major. Negative fringe for CP10's painted pavement.
 h[pad<=0]=0
 meta=dict(bounds=[x0,z0,w,d],lots=lots,fields=fields,roads=roads,creek_m=round(float(s[-1]-98)),heights=[round(float(h.min()),2),round(float(h.max()),2)],coverage=np.bincount(mat.ravel()).tolist())
 name='trial' if trial else 'fork'
-raw=np.round(h*100).astype('<i2').tobytes()+mat.tobytes()+np.round(-water*10).astype('uint8').tobytes()
-(out/(name+'.bin')).write_bytes(zlib.compress(raw,7))
 (out/(name+'.json')).write_text(json.dumps(meta,indent=1)+'\n')
-print(name,meta['heights'],meta['coverage'],meta['creek_m'],len(raw))
+print(name,meta['heights'],meta['coverage'],meta['creek_m'])

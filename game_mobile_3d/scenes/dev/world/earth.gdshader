@@ -24,11 +24,11 @@ void fragment(){
  vec3 dye=pigments[k];
  float ao=1.-loc.g*.23;
  if(abs(n.y)<.42){
-   float top=max(dFdx(p.y),dFdy(p.y));
+
    if(k!=15 && k!=4){
     float band=fract(p.y*2.+.002);
     dye=mix(vec3(.49,.334,.201),vec3(.64,.452,.285),.5+mottled);
-    if(k<=2 && band>.65+grain*.39)dye=pigments[k]*.9;
+    if(k<=2 && band>.58+grain*.39)dye=pigments[k]*.9;
     if(k==3 || k==5)dye=pigments[k]*.84;
     ao=.76+.24*band;
    }else dye*=.86;

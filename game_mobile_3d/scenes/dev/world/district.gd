@@ -36,3 +36,7 @@ func build(_index:int)->void:
 		if i not in [10,35]:
 			for h in [.45,.94]:box(x+1.3,y+h,13.,2.61,.16,.098,"91683f")
 	finish()
+	clay.set_shader_parameter("rural_finish",true)
+func patch(x,z,w,d,color,level:float)->void:
+	if color=="869449" and w==118:return
+	super.patch(x,z,w,d,color,level)

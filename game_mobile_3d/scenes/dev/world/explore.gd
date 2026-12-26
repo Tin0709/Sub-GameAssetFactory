@@ -24,8 +24,8 @@ func lighting()->void:
 	var sky=ProceduralSkyMaterial.new()
 	sky.sky_top_color=Color("081129").lerp(Color("4e8abe"),day)
 	var dusk=smoothstep(960.,1070.,lab.lighting.minutes)*(1.-smoothstep(1090.,1190.,lab.lighting.minutes))
-	sky.sky_horizon_color=Color("243354").lerp(Color("d3dfdf"),day).lerp(Color("ffb974"),dusk)
-	sky.sky_curve=.33
+	sky.sky_horizon_color=Color("243354").lerp(Color("a6cde5"),day).lerp(Color("ffb974"),dusk)
+	sky.sky_curve=.142
 	sky.ground_horizon_color=sky.sky_horizon_color
 	sky.sun_angle_max=3.7
 	env.sky=Sky.new()
