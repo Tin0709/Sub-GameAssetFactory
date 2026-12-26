@@ -198,7 +198,7 @@ func run(w,path):
 				w.set_hour(h)
 				await snap(w,path,key+"-%04d"%h)
 		return
-	if "deputy" in w.args:
+	if "deputy" in w.args or "pullets" in w.args:
 		if "outbreak" in w.args:w.cycle_state()
 		var site={
 			"plot":[-111,58,3.,-111,0.,0.],
@@ -208,8 +208,18 @@ func run(w,path):
 			"departure":[-104.,1.45,27.,-107.,2.6,1.],
 			"behind":[-103.,25.,-45.,-101.,1.,3.],
 			"north":[-87.,72.,-57.,-82.,0.,-61.]}
+		var address="Mill-L"
+		if "pullets" in w.args:
+			address="Farm-C"
+			site={"plot":[149.,37.,-16.3,149.,0.,-17.],
+				"yard":[164.,10.,2.,151.,1.,-15.],
+				"house":[145.,1.62,-4.,152.,1.4,-16.],
+				"barn":[166.,1.72,-14.,152.,1.33,-17.],
+				"south":[155.76,1.56,-6.,151.8,1.43,-19.],
+				"north":[149.,3.,-28.,152.,1.54,-17.],
+				"rows":[136.,1.73,-20.,151.,1.45,-18.]}
 		for row in w.street.plan.yards:
-			if row[0]!="Mill-L":continue
+			if row[0]!=address:continue
 			var shop=row[2]
 			for v in shop.shots:
 				var eye=shop.to_global(Vector3(v[1],v[2],v[3]))

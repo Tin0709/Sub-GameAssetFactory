@@ -148,6 +148,14 @@ func lot_home(lot,urban:=false):
 		preload("pond_walk.gd").build(p)
 		p.frame=Transform3D.IDENTITY
 		return
+	if id=="Farm-C":
+		for j in 17:
+			var run=3.72+j*.759
+			var lateral=2.5-2.413*smoothstep(11.2,16.25,run)
+			p.patch(lateral,run,1.48+.153*cos(j),1.26,"a5885c",-.059+.003*(j%3))
+			p.patch(lateral+.069*sin(j),run,.96+.154*cos(3*j),.696,"b59a70",-.043)
+		p.frame=Transform3D.IDENTITY
+		return
 	if id=="Farm-G":
 		# Compacted spur to the south row. Let hand carts reach the beds
 		# from the east edge of the unloading pad.

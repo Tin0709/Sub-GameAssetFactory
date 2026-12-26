@@ -109,6 +109,9 @@ func run():
 		var turn=shed.to_global(Vector3(0,0,11.))
 		world.teleport(turn.x,turn.z)
 		for frame in 4:await physics_frame
+		if shed.address=="Farm-C":
+			section("Egg handcart",[Vector2(151.4,-5.24),Vector2(151.72,-6.38),Vector2(152.97,-8.08),Vector2(153.8,-9.92),Vector2(153.8,-21.77)],.706,1.125,1.364)
+			continue
 		if shed.address=="Farm-G":
 			# Deliver flats from the orchard headland. Pickups reverse out;
 			# only the narrow plant trolley enters the twin growing aisles.
