@@ -164,6 +164,11 @@ func roof(at,extent,angle=0.):
 	streets.draw_rect(Rect2(-extent*.5,extent).grow(-1.),Color("c68558"))
 
 static func paint_trail(canvas,survey,offset,scale_m):
+	for packed in survey.get("lanes",[]):
+		var xy=PackedVector2Array()
+		for i in range(0,packed.size(),2):
+			xy.append(offset+Vector2(packed[i],packed[i+1])*scale_m)
+		canvas.draw_polyline(xy,Color("b78c56cd"),maxf(1.5,2.7*scale_m),true)
 	for key in ["bishop_trail","reed_trail"]:
 		paint_route(canvas,survey.get(key,[]),offset,scale_m)
 

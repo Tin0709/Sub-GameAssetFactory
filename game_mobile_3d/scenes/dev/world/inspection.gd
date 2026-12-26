@@ -304,6 +304,18 @@ func run(w,path):
 					w.set_hour(930)
 					await snap(w,path,spot[0]+str(j))
 			return
+		if "lanegrade" in w.args:
+			var marks={
+				"oxbow":[395,42.,329,401,-1.,295],"flood":[399,3.,295,424,-2.,310],
+				"oxpass":[420,5.,292,444,2.,307],"price":[365,12.,246,363,4.,283],
+				"lane":[159,5.,86,198,6.,99],"west":[-611,18.,392,-606,14.,421],
+				"hay":[484,10.,377,440,3.,320],"pond":[230,10.,90,195,7.,95],
+				"turn":[341,4.,-52,369,6.,-89],"wash":[242,8.,-70,269,1.,-50]}
+			for tag in marks:
+				pose(w,marks[tag])
+				w.set_hour(930)
+				await snap(w,path,tag)
+			return
 		if "spans" in w.args:
 			var marks={
 				"mill":[648,1.48,39,654,-.9,24],"underside":[650,-1.4,32,654,-.96,20],

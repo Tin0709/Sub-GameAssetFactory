@@ -73,6 +73,25 @@ def audit(stem):
                 assert (r,c,axis,lo,hi) in joins,(r,c,axis,lo,hi)
                 steps+=1
         print('Verified overview edges,',steps,'pool joins and',np.count_nonzero(water>-100),'water faces')
+        lanes=info['lanes']
+        assert len(lanes)==5
+        for lane in lanes:
+            xy=np.array(lane).reshape(-1,2)
+            t=np.r_[0,np.cumsum(np.linalg.norm(np.diff(xy,axis=0),axis=1))]
+            stations=np.arange(0,t[-1],.5)
+            pts=np.column_stack([np.interp(stations,t,a) for a in xy.T])
+            right=np.gradient(pts,axis=0)[:,::-1]*[1.,-1.]
+            right/=np.linalg.norm(right,axis=1)[:,None]
+            levels=[]
+            for offset in [-1.23,0.,1.23]:
+                ix,iz=np.floor(pts+right*offset-[x0,z0]).astype(int).T
+                assert np.all(surface[iz,ix]!=4)
+                profile=heights[iz,ix]
+                assert max(abs(np.diff(profile)))<=.501
+                assert max(abs(profile[20:]-profile[:-20]))<=1.51
+                levels.append(profile)
+            assert max(abs(levels[0]-levels[2]))<=.501
+        print("Verified five dry collector lanes including both wheel paths")
         from parcels import FIELDS
         from scipy.interpolate import CubicSpline
         assert len(FIELDS)==len(info["fields"])

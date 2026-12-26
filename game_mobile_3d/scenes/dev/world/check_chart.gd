@@ -26,6 +26,9 @@ func run():
 	assert(w.camera.project_position(cursor,840.).distance_to(position)<.01)
 	w.move_chart(Vector2(-22,12)-Vector2(w.fly.x,w.fly.z))
 	await wait_view("center")
+	w.move_chart(Vector2(405,283)-Vector2(w.fly.x,w.fly.z))
+	await wait_view("oxbow")
+	assert(Vector2(405,283) in w.labels.targets.values())
 	w.move_chart(Vector2(-225,-416)-Vector2(w.fly.x,w.fly.z))
 	await wait_view("trail")
 	assert(Vector2(-243,-464) in w.labels.targets.values())
@@ -112,6 +115,14 @@ func run():
 	w.cycle_state()
 	await wait_view("bridge_restricted")
 	assert(w.street.plan.outbreak.visible)
+	for loc in [Vector2(-490,334),Vector2(399,319),Vector2(285,90),Vector2(372,-177),Vector2(654,24),Vector2(214,-138),Vector2(-46,-189),Vector2(682,390)]:
+		w.teleport(loc.x,loc.y)
+		for tick in 29:await physics_frame
+		var pos=w.street.player.position
+		var d=loc.distance_to(Vector2(pos.x,pos.z))
+		print("Water pin ",loc," -> ",pos," shift ",d)
+		assert(not w.submerged(pos.x,pos.z) and w.street.player.is_on_floor())
+		assert(d<46. if w.submerged(loc.x,loc.y) else d<.41)
 	w.queue_free()
 	await process_frame
 	quit()

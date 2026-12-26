@@ -9,14 +9,23 @@ func run():
 	var world=current_scene
 	var p=world.street.player
 	var failed=false
-	for name in ["bishop_trail","reed_trail"]:
-		if await walk_trail(world,p,name):failed=true
-	world.cycle_state()
-	if await walk_trail(world,p,"reed_trail"):failed=true
+	var args=OS.get_cmdline_user_args()
+	if "lanes" in args:
+		var lanes=world.valley.survey.lanes
+		for j in lanes.size():
+			if args.size()>1 and str(j) not in args:continue
+			var pairs=[]
+			for i in range(0,lanes[j].size(),2):pairs.append([lanes[j][i],lanes[j][i+1]])
+			if await walk_trail(world,p,"lane "+str(j),pairs):failed=true
+	else:
+		for name in ["bishop_trail","reed_trail"]:
+			if await walk_trail(world,p,name):failed=true
+		world.cycle_state()
+		if await walk_trail(world,p,"reed_trail"):failed=true
 	quit(int(failed))
 
-func walk_trail(world,p,name):
-	var route=world.valley.survey[name].duplicate()
+func walk_trail(world,p,name,guide=[]):
+	var route=world.valley.survey[name].duplicate() if guide.is_empty() else guide
 	var failed=false
 	for way in ["up","down"]:
 		world.teleport(route[0][0],route[0][1])

@@ -135,7 +135,7 @@ mat[(x<292)&(x>233)&(z< -48)&(z> -95)&(h>8)]=0
 mat[(bank<4)]=3
 mat[(bank<=0)]=4
 mat[(bank>0)&(bank<1.8)&(cos(z*.3)>0)]=5
-routes=[[[185,-32],[196,-64],[221,-75],[255,-59],[320,-41],[353,-65],[364,-88]],[[324,24],[320,-41]],[[153,24],[157,80],[189,97],[247,79],[298,65],[336,91],[340,200],[361,267],[367,287]],[[254,-55],[246,-86],[229,-103],[214,-132],[203,-184],[168,-285],[100,-480]],[[37,374],[150,353],[231,313],[387,289],[480,374],[614,482],[738,565]], [[-323,143],[-375,168],[-456,291],[-586,319],[-610,420],[-700,706]], [[-255,24],[-282,-59],[-205,-148],[-146,-167]],[[1100,447],[937,438],[800,422],[678,390],[607,398]]]
+routes=[[[185,-32],[196,-64],[221,-75],[255,-59],[320,-41],[353,-65],[364,-88]],[[324,24],[320,-41]],[[153,24],[157,80],[189,97],[247,79],[298,65],[336,91],[340,200],[361,267],[369,276]],[[254,-55],[246,-86],[229,-103],[214,-132],[203,-184],[168,-285],[100,-480]],[[37,374],[150,353],[231,313],[311,291],[369,276],[405,283],[443,306],[480,374],[614,482],[738,565]], [[-323,143],[-375,168],[-456,291],[-586,319],[-610,420],[-700,706]], [[-255,24],[-282,-59],[-205,-148],[-146,-167]],[[1100,447],[937,438],[800,422],[678,390],[607,398]]]
 # Keep existing footpaths distinct from machinery entrances.
 routes.extend(f[-1] for f in FIELDS)
 # Turning aprons off the existing field routes. Price hay loading is north
@@ -248,25 +248,38 @@ apron=np.minimum(box(214,-154,3,3),box(214,-122,3,3))
 level(np.where((mat==4)|(bank<1.),99.,apron),1.5,10.)
 # Ease machinery drives to the highway bench. Compute a bounded longitudinal
 # grade along each actual curve and fade the cut into the neighbouring field.
-for _,_,_,_,path in FIELDS:
+# Build the collector trunk before its spurs. Preserving the collector
+# elevation at each junction prevents a short drive digging across it.
+collectors=[routes[i] for i in (0,1,4,5,2)]
+graded=np.zeros_like(mat,dtype=bool)
+for route_no,path in enumerate(collectors+[f[-1] for f in FIELDS]):
     track=spline(path)
     pts=np.floor(track-[x0,z0]).astype(int)
     pts=pts[(pts[:,0]>=0)&(pts[:,1]>=0)&(pts[:,0]<w)&(pts[:,1]<d)]
     if len(pts)<2:continue
     i,j=pts.T
-    slope=nd.gaussian_filter1d(h[j,i],12)
+    main_lane=route_no<len(collectors)
+    slope=nd.gaussian_filter1d(h[j,i],29 if main_lane else 12)
+    fixed=graded[j,i]|(road[j,i]<2)|(pad[j,i]<=0)|np.isin(mat[j,i],[11,12,13,14])
+    slope[fixed]=h[j[fixed],i[fixed]]
     if road[j[0],i[0]]<1:slope[:19]=0
     for sequence in (slope,slope[::-1]):
         for ix in range(1,len(sequence)):
-            sequence[ix]=min(sequence[ix],sequence[ix-1]+.052)
+            sequence[ix]=min(sequence[ix],sequence[ix-1]+(.041 if main_lane else .052))
+    # Reconcile both climbing and descending approaches at fixed pads.
+    slope[fixed]=h[j[fixed],i[fixed]]
+    for sequence in (slope,slope[::-1]):
+        for ix in range(1,len(sequence)):
+            sequence[ix]=max(sequence[ix],sequence[ix-1]-.048)
     x1,z1=np.maximum(pts.min(0)-19,0)
     sl=np.s_[z1:j.max()+20,x1:i.max()+20]
     src=np.zeros_like(h[sl],dtype='i')
     src[j-z1,i-x1]=np.arange(len(pts))+1
     gap,at=nd.distance_transform_edt(src==0,return_indices=True)
     strength=(1-ease((gap-2.6)/14))*ease(bank[sl]/7)*ease(road[sl]/4)
-    strength[np.isin(mat[sl],[4,11,12,13,14])]=0.
+    strength[np.isin(mat[sl],[4,11,12,13,14])|graded[sl]]=0.
     h[sl]+=strength*(slope[src[tuple(at)]-1]-h[sl])
+    graded[sl]|=gap<2.61
 if not trial:
     # The Bishop drive skirts the level yard. Feather its fill against
     # the foundation as well as the highway after the track pass.
@@ -334,6 +347,13 @@ clipped=p[(p[:,0]>=x0)&(p[:,0]<x0+w)&(p[:,1]>=z0)&(p[:,1]<z0+d)]
 meta=dict(bounds=[x0,z0,w,d],lots=lots,fields=fields,roads=roads,creek_m=round(float(np.linalg.norm(np.diff(clipped,axis=0),axis=1).sum())),heights=[round(float(h.min()),2),round(float(h.max()),2)],coverage=np.bincount(mat.ravel()).tolist())
 name='trial' if trial else 'fork'
 if not trial:
+    # Preserve surveyed stations so the map and the Jade replay trace the
+    # same curves as the ruts. Do not draw a line across a pool by joining
+    # the sparse design control points directly.
+    meta["lanes"]=[]
+    for path in collectors:
+        points=np.vstack((spline(path)[::9],path[-1]))
+        meta["lanes"].append(points.round(2).ravel().tolist())
     meta["reed_trail"]=meta_path.tolist()
     meta["bishop_trail"]=np.vstack([trail[::8],bridle[-1]]).round(2).tolist()
     meta["bishop_m"]=round(float(np.linalg.norm(np.diff(trail,axis=0),axis=1).sum()))
