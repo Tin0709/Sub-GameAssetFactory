@@ -83,6 +83,10 @@ func photo():
 		s.pitch=.214
 		s.frame_view()
 		await shot47("light"+str(minute),11)
+		s.home().shafts=false
+		s.frame_view()
+		await shot47("unlit"+str(minute),8)
+		s.home().shafts=true
 	lab.lighting.set_minutes(810)
 	u.nav.go("town")
 	s.lighting()

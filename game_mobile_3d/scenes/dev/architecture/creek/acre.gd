@@ -84,13 +84,18 @@ func plant(v):
 	for j in range(v.Z0+7,v.Z0+v.D-5):
 		for i in range(v.X0+7,v.X0+v.W-5):
 			var p=Vector2(i,j)
-			if v.old(i,j):continue
+			if v.old(i,j):
+				# Reserve the entire approved yard. Feather the two spare pasture strips.
+				if j> -42 and j<37:continue
+				if j<0 and i>=-34 and i<=-28:continue
+				if j>0 and absf(j-v.stream(i))<6.:continue
 			if absf(i-56.)<2. and j>=55 and j<77:continue
 			if i>=29 and i<=32 and j>=62 and j<67:continue
 			if p.distance_squared_to(v.MERCER)<100.:continue
 			var x=i+rng.randf()
 			var z=j+rng.randf()
 			var id=v.code(x,z)
+			if v.old(i,j):id=0
 			if id in [4,5,6,9]:continue
 			var patch=.51+.24*sin(x*.47+z*.32)+.21*sin(z*.97-x*.231)
 			var scar=smoothstep(.59,.91,patch)*(.61+.38*rng.randf())

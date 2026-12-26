@@ -9,6 +9,7 @@ uniform int tenant=0;
 uniform bool farmstead=false;
 uniform vec3 parish_sun=vec3(0.,1.,0.);
 uniform float glass_gain=1.;
+uniform bool mercer=false;
 uniform bool residence=false;
 uniform bool flat_lod=false;
 uniform bool loft=false;
@@ -299,6 +300,15 @@ void fragment(){
 	EMISSION=col*ao*bounce;
 	if(tenant==4){
 		#include "res://scenes/dev/architecture/creek/parish_light.gdshaderinc"
+	}else if(mercer && glass_gain>0. && night<1. && abs(p.x)<5.42 && abs(p.z)<6.97 && p.y<3.47){
+		// Intersect the eastern roof pitch, excluding the intact sheets above both bents.
+		vec3 sun=parish_sun;
+		float t=(6.38-p.y-.447*p.x)/max(.01,sun.y+.447*sun.x);
+		vec2 uv=p.xz+t*sun.xz;
+		vec2 edge=min(uv-vec2(1.53,.06),vec2(5.51,5.46)-uv);
+		float pool=smoothstep(-.13,.19,min(edge.x,edge.y))*smoothstep(.08,.32,sun.y);
+		float gain=(.065+pool*max(0.,dot(n,sun)))*(1.-night)*glass_gain;
+		EMISSION+=col*ao*gain*vec3(1.73,1.24,.74);
 	}else if(tenant==5 && glass_gain>0. && night<1. && inside>.02 && p.y<4.7){
 		vec3 sun=parish_sun;
 		float k=(7.35-sign(sun.x)*p.x)/max(.14,abs(sun.x));

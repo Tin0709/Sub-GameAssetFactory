@@ -14,8 +14,8 @@ func run():
 	s.command("fresh")
 	m=s.plan.country
 	s.set_lens(3)
-	s.zoom=.902
-	s.pitch=.902
+	s.zoom=1.19
+	s.pitch=.679
 	if mode=="wind":
 		s.zoom=.588
 		s.pitch=.744
@@ -36,6 +36,7 @@ func run():
 		s.lighting()
 		var route=on_ground([[-188,24],[-176,24],[-163,24],[-151,24],[-138,24]])
 		route.append_array(town_path())
+		route.append_array(on_ground([[-39,-81],[-46,-81]]))
 		await travel("millroad",route)
 	writer.close()
 	report.close()
@@ -47,6 +48,8 @@ func run():
 
 func step():
 	await physics_frame
+	if mode=="movie" and tick>2450:
+		s.zoom=lerpf(1.19,.772,smoothstep(2450.,3460.,tick))
 	if tick%2==0:writer.store_buffer(root.get_texture().get_image().save_jpg_to_buffer(.936))
 	tick+=1
 

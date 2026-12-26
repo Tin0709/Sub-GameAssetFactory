@@ -134,3 +134,9 @@ func build(index):
 	stops=[["Cửa sập",0,11.],["Nhà kho",0,3.75],["Cày",-2.25,.04],["Sạt mái",1.35,1.2],["Bếp nguội",0,-1.45],["Bàn",-2.44,-4.41],["Thùng",1.87,-4.71],["Bờ rào",-5.,8.12]]
 	shots=[["Mercer",-9.41,4.48,16.71,0,2.831,1.84],["Lều tạm",.12,1.62,1.31,-.98,.36,-3.37],["Sập mái",.14,1.523,4.987,3.713,3.86,2.13],["Cày kéo",-1.695,1.723,2.393,-4.1,.677,.079],["Cửa gãy",4.672,1.517,12.34,-2.,1.68,7.08],["Vách dây leo",-8.442,1.38,-8.872,-5.287,1.74,1.729]]
 	finish_lot(false)
+	param("mercer",true)
+
+func sun_patch(focus,eye,lens,sun):
+	var d=global_position.distance_to(eye if lens==2 or lens==3 else focus)
+	param("parish_sun",global_basis.inverse()*sun)
+	param("glass_gain",1.-smoothstep(26.,42.,d) if shafts and lens!=0 else 0.)
