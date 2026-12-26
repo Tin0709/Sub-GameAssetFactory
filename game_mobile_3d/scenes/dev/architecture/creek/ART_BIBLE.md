@@ -41,4 +41,8 @@ Xem [nhật ký và kiểm chứng](CP045.md). Kế tiếp trong cùng Goal là 
 
 ### 04.8B · Nội thất và đạo cụ
 
-Đọc [Furniture Art Bible](CP048B.md) cho mọi nội thất và đạo cụ mới. Phương pháp CP04.8A đã được duyệt. [Bốn mẫu thử](CP048A.md) còn dùng để kiểm mối nối và so sánh ngay trong [Inspector](CP047.md). Kết quả hình ảnh 04.8B đang chờ duyệt.
+Đọc [Furniture Art Bible](CP048B.md) cho mọi nội thất và đạo cụ mới. Phương pháp CP04.8A đã được duyệt. [Bốn mẫu thử](CP048A.md) còn dùng để kiểm mối nối và so sánh ngay trong [Inspector](CP047.md). CP04.8B là chuẩn sản xuất đã duyệt.
+
+### 05 · [Pine Hollow Motel](CP05.md)
+
+Bản chờ duyệt tại Sycamore Fork. Dùng chung bộ nội thất, atlas, bóng mái và Inspector. Kiểm tra khóa cũ, lối đi và ngân sách trước khi mở rộng sang công trình tiếp theo.
