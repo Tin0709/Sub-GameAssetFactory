@@ -30,6 +30,10 @@ func catalog_images():
 				v.orbit()
 				v.cam.h_offset=0.
 			else:
+				if v.approach(r)!=null:
+					v.eye_view=true
+					v.extent=r.bounds.size.length()*2.35
+					v.redraw_view()
 				s.view.h_offset=0.
 				v.overlay.hide()
 				s.lighting()

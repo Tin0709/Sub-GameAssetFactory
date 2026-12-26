@@ -120,6 +120,34 @@ func reset():
 		point=active.b.to_global(active.center)
 	redraw_view()
 
+# In alcoves and under low shelves a long orthographic ray crosses walls.
+# Keep the orbit available. The eye preset uses the approach side of the
+# selected fixture, relative to its own building and independent of lot yaw.
+func approach(r):
+	var c:Vector3=r.center
+	match r.id:
+		"creek.tissue":return c+r.frame.basis.orthonormalized()*Vector3(.51,.21,.42)
+		"creek.headstone":return c+Vector3(.21,.63,1.95)
+		"creek.offering":return c+Vector3(1.22,.83,-1.31)
+		"creek.reliefcot":return c+Vector3(-c.x,1.17,-.25)
+		"creek.books":
+			if str(r.slot).begins_with("archive"):return c+Vector3(1.11,.05,-.07)
+		"creek.mains":return c+Vector3(.49,.62,-1.97)
+		"creek.bench":
+			if r.place=="house0":return c+Vector3(-.25,1.02,1.21)
+		"creek.lamp":
+			if r.slot=="pastor":return c+Vector3(-.43,.44,-1.43)
+		"creek.planter":
+			if r.slot=="lobby":return c+Vector3(-1.74,.98,-1.11)
+		"creek.cart":
+			if r.slot=="story":return c+Vector3(-1.52,.95,-1.05)
+		"creek.bivouac":return c+Vector3(1.27,1.53,2.15)
+		"creek.strip_lamp","creek.row_light","creek.ceiling":
+			return c+Vector3(.29,-1.32,.84)
+		"creek.hay":
+			if r.floor==2:return c+Vector3(-.94,.86,2.4)
+	return null
+
 func context_camera():
 	s.lens=1
 	s.target=point
@@ -132,6 +160,8 @@ func context_camera():
 		var r=active
 		var reach={"creek.bed":2.63,"creek.chest":1.05,"creek.computer":1.14,"creek.wc":1.23}.get(r.id,1.25)
 		var pos=r.b.to_global(r.center+r.frame.basis.orthonormalized()*Basis(Vector3.UP,facing(r))*Vector3(.08,1.58-r.center.y+3.2*(r.floor-1),reach))
+		var approach_eye=approach(r)
+		if approach_eye!=null:pos=r.b.to_global(approach_eye)
 		var aim=Transform3D(Basis.IDENTITY,pos).looking_at(point,Vector3.UP)
 		s.lens=2
 		s.target=pos
