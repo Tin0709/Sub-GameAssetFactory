@@ -41,14 +41,20 @@ func build(index:int)->void:
 	cover.setup(mat,[layers.roof])
 	condition(false)
 	stops=[["Cửa chính",0,8.46],["Quầy bên trái",0,4.637],["Tủ bên phải",3.02,1.6],["Giữa cửa hàng",0,2.458],["Cuối lối đi",0,-.24 if tenant==1 else -1.218],["Kho hàng",-2.9,-5.22],["Nhận hàng",-2.9,-8.68],["Mặt phố",0,9.94]]
-	shots=[["Mặt tiền",-2.29,1.69,16.8,0,2.37,6.5],["Qua cửa",0,1.62,6.03,0,1.25,-2.6],
-		["Quầy",-.17,1.56,5.958,-3.473,1.133,4.1],["Tường bên",1.43,1.61,3.22,4.5,1.27,1.35],
+	shots=[["Mặt tiền",-2.29,1.69,16.8,0,2.37,6.5],["Qua cửa",0,1.621,4.399,0,1.25,-2.6],
+		["Quầy",-.068,1.598,3.748,-3.473,1.119,4.325],["Tường bên",1.936,1.589,3.406,4.5,1.27,1.35],
 		["Kệ hàng",3.099,1.52,2.571,1.39,1.042,1.326],["Gian sau",-2.909,1.56,-4.491,1.534,1.325,-5.36],
 		["Hẻm giao hàng",-5.738,2.11,-14.3,-.91,1.94,-7.],
-		["Trưng bày",.102,1.477,3.55,3.706,1.26,5.79],["Cuối cửa hàng",-2.89,1.59,-1.059,1.122,1.32,-2.965],
+		["Trưng bày",.102,1.477,3.55,3.706,1.26,5.79],["Cuối cửa hàng",-1.477,1.67,-.584,1.422,1.48,-2.965],
 		["Dọc phố",-6.477,1.54,11.667,1.39,2.21,7.28]]
+	if tenant==1:shots[8]=["Góc chờ",-.375,1.619,4.131,-4.104,1.219,4.061]
 	if tenant==1:shots[2]=["Quầy thuốc",-.46,1.59,.431,1.73,1.297,-2.64]
 	if tenant==2:shots[7]=["Phim mới",.08,1.51,3.947,3.24,1.372,6.279]
+
+# Emissive residential glass swamped the merchandise under the shop awnings.
+func light_windows()->void:
+	glass_mat.set_shader_parameter("room_glow",0.)
+	glass_mat.set_shader_parameter("tint",Color("abbeca30"))
 
 func illumination(x:float,z:float,_level:int)->Color:
 	var margin=minf(width-absf(x),depth-absf(z))
@@ -120,9 +126,15 @@ func shop_shell():
 		base(side*1.008,1.204,6.203,.232,2.408,.296,label,METAL)
 	box(0,2.884,6.59,2.248,.952,1.146,paint,BRICK)
 	box(0,2.495,6.211,2.257,.189,.322,trim,METAL)
-	base(-.813,1.189,5.286,.124,2.378,1.736,label,METAL)
-	box(-.743,1.42,5.283,.034,1.544,1.439,"527078",GLAZE)
-	box(-.681,1.09,4.65,.091,.425,.067,CREAM,METAL)
+	hit(-.813,1.189,5.286,.124,2.378,1.736)
+	at(-.813,0,5.286,90)
+	for edge in [-.801,.801]:box(edge,1.189,0,.134,2.378,.124,label,METAL,.012)
+	box(0,.222,0,1.468,.444,.118,label,METAL)
+	box(0,2.31,0,1.468,.136,.118,label,METAL)
+	box(0,1.073,0,1.468,.098,.116,label,METAL)
+	pane(0,1.343,0,1.468,1.798)
+	at(0,0,0)
+	box(-.724,1.09,4.501,.103,.425,.067,CREAM,METAL)
 	word("OPEN",0,2.507,6.382,.026,WHITE_INK,.48)
 	layer="roof"
 	box(0,3.47,0,9.999,.22,14.34,"454847",TAR)
@@ -292,7 +304,7 @@ func sales_rack(slot,w,island,j):
 		frame=root.rotated_local(Vector3.UP,PI if side<0 else 0.)
 		layer="decor"
 		part_name="Đầu kệ"
-		box(0,h+.153,side*z,1.748,.278,.103,label,METAL)
+		box(0,h+.148,side*z,1.748,.278,.103,label,METAL)
 		word(title,0,h+.153,side*z+.055,.023,WHITE_INK,.09)
 		part_name="Hàng hóa"
 		for i in rows:
@@ -398,14 +410,19 @@ func hardware():
 		box(0,.283,-.047,.138,.091,.123,IRON,METAL)
 		if j==2:
 			box(0,-.093,0,.223,.772,.066,SILVER,RIB)
+			for tooth in 7:box(.124,.192-.103*tooth,0,.031,.043,.057,IRON,METAL)
 			box(0,.324,0,.382,.136,.143,RED,WOOD)
 		else:
 			box(0,-.084,0,.082,1.062 if big else .674,.078,SILVER if j==4 else WALNUT,METAL if j==4 else WOOD)
-			if j==0:box(0,.238,0,.379,.142,.149,IRON,METAL,.024)
+			if j==0:
+				box(0,.238,0,.379,.142,.149,IRON,METAL,.024)
+				box(.215,.238,0,.064,.177,.169,SILVER,METAL,.014)
+				for dz in [-.05,.05]:box(-.226,.209,dz,.081,.089,.044,IRON,METAL)
 			if j==1:
 				box(.085,.374,0,.346,.226,.169,RED,METAL)
 				box(.253,.369,0,.108,.301,.154,SILVER,METAL,.025)
 			if j==3:
+				for edge in [-.092,.092]:box(edge,.347,0,.036,.131,.076,IRON,METAL)
 				box(0,-.503,0,.291,.371,.095,IRON,METAL,.042)
 				box(0,.451,0,.264,.088,.122,HONEY,WOOD)
 			if j==4:
@@ -500,6 +517,7 @@ func video_shop():
 	at(2.89,0,6.187,180)
 	tag_item("premieres","Phim mới trong tuần","shop","front","gold",SOURCE+"video_shop")
 	base(0,.948,0,2.805,1.896,.433,label,WOOD)
+	for i in 2:box((i-.5)*1.34,.936,-.231,1.184,1.58,.038,NAVY_CASE,plate(102+i*3))
 	for j in 2:
 		box(0,.452+j*.683,.314,2.863,.094,.297,trim,WOOD)
 		for i in 4:box((i-1.5)*.67,.792+j*.683,.281,.598,.583,.129,NAVY_CASE,plate(100+j*4+i))
@@ -541,7 +559,7 @@ func events():
 		box(0,0,.195,1.28,.767,.069,CREAM,ink(74,CLOTH))
 		word("CLINIC",0,.504,.237,.037,RED)
 		for j in 4:
-			at(.38+j*.193,1.093,-1.56,j*36)
+			at(.18+j*.179,1.093,-.943,j*36)
 			box(0,0,0,.31,.198,.131,MILK,plate(96))
 	else:
 		for i in 9:
