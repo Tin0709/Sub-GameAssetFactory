@@ -297,7 +297,7 @@ func preview_lot(lot:String)->void:
 	if plan.homes.back() is CountyHome:
 		var previous=plan.homes.pop_back()
 		previous.free()
-	var sample=preload("../world/post_office.gd").new() if lot=="Oak-PO" else CountyHome.new()
+	var sample=preload("../world/lot_factory.gd").create(lot)
 	plan.add_child(sample)
 	sample.position=Vector3(-88,0,41)
 	sample.rotation.y=PI

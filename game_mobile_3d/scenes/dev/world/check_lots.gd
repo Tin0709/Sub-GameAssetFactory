@@ -35,7 +35,7 @@ func check():
 		await frames(2)
 		assert(route.current()==id and street.home().address==key)
 		assert(route.snapshot().destination==id)
-		if tested in [0,5,12,22,28,31,40,42]:await shot(key+"-lab")
+		if tested in [0,5,12,22,28,31,40] or key in Home.CIVIC:await shot(key+"-lab")
 		for item in street.home().furniture_rows:
 			var uid=id+"/"+item.id+"/"+item.slot
 			if instances.has(uid):
@@ -43,7 +43,7 @@ func check():
 				quit(1)
 				return
 			instances[uid]=true
-		if tested in [0,5,28,31,40,42]:
+		if tested in [0,5,28,31,40] or key in Home.CIVIC:
 			bench.inspect_furniture()
 			await frames(3)
 			var inspector=bench.inspector

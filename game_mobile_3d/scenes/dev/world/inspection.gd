@@ -1,4 +1,5 @@
 extends RefCounted
+const DINER_SHOTS={"face":[-52,2.3,21,-58,2.,7],"entry":[-59.7,1.65,13,-58.25,1.6,7],"joint":[-28,42,57,-48,1,5],"rear":[-65,5,-12,-58,2,5],"seats":[-58.7,1.58,7.9,-65,1.1,5.1],"bar":[-59.4,1.6,6,-53,1.2,4],"kitchen":[-58.7,1.6,1.7,-52,1.2,.5]}
 const SPOTS={
  "maple":[13.6,1.77,16,14.,2.,-27.],"receiving":[-32.,4.7,-42.,-22.,2.,-26.],
  "alder":[-7.,5.,22.,-19.,2.,-4.],"county":[-18.,147.,24.,-18.,0.,-15.],
@@ -151,8 +152,24 @@ func run(w,path):
 				w.set_hour(m)
 				await snap(w,path,tag+"-%04d"%m)
 		return
+	if "diner" in w.args:
+		w.teleport(-58.25,14.5)
+		await wait_frames(22)
+		await snap(w,path,"jade")
+		for key in DINER_SHOTS:
+			var spot=DINER_SHOTS[key]
+			pose(w,spot)
+			for h in [480,930,1170,1260]:
+				w.set_hour(h)
+				await snap(w,path,key+"-%04d"%h)
+		w.cycle_state()
+		for key in ["face","bar"]:
+			pose(w,DINER_SHOTS[key])
+			w.set_hour(930)
+			await snap(w,path,key+"-after")
+		return
 	if "postal" in w.args:
-		var office=w.street.plan.yards.back()[2]
+		var office=w.street.plan.yards.filter(func(row):return row[0]=="Oak-PO").front()[2]
 		assert(office.address=="Oak-PO")
 		w.teleport(34,-43.5)
 		await wait_frames(20)

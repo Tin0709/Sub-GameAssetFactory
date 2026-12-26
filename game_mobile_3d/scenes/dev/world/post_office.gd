@@ -23,7 +23,7 @@ func build_plan():
 	# Transom over the counter, pass-through on the clerk side.
 	base(-4.26,1.49,1.21,5.94,2.98,.19,paper,CLOTH)
 	base(3.95,2.637,1.21,6.56,.66,.19,paper,CLOTH)
-	for x in [.81,4.,7.08]:base(x,1.158,1.21,.23,2.316,.21,WALNUT,WOOD)
+	for x in [.81,4.,7.08]:base(x,1.673,1.21,.23,1.292,.21,WALNUT,WOOD)
 	box(3.94,2.33,1.337,6.58,.21,.13,BLUE,WOOD,.015)
 	partition(-5.2,-1.86,90.,6.14,-1.76)
 	zone(-3.8,3.1,7.6,3.75,"Sảnh hòm thư")

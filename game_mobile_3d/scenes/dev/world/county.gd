@@ -128,7 +128,7 @@ func lot_home(lot,urban:=false):
 	var yaw=lot[3]
 	p.place(x,z,yaw)
 	var postal=id=="Oak-PO"
-	var source=preload("post_office.gd").new() if postal else preload("homestead.gd").new()
+	var source=preload("lot_factory.gd").create(id)
 	p.add_child(source)
 	source.transform=p.frame
 	source.build_lot(id,true)
@@ -141,6 +141,11 @@ func lot_home(lot,urban:=false):
 		p.reserve(0,1.,source.width*2.+1.,source.depth*2.+4.)
 		p.shade(0,0,source.width*2.,source.depth*2.,1.4,.74)
 		p.buildings+=1
+	if id=="Mill-D":
+		p.patch(0.,12.13,1.86,7.27,"cec5af",.008)
+		for i in 5:p.box(0.,.023,8.98+i*1.55,1.85,.012,.023,"756e62")
+		p.frame=Transform3D.IDENTITY
+		return
 	var mid=(dist+11.)/2.
 	p.patch(source.entrance,mid,1.77,dist-11.,"c3b598",.006)
 	if postal:

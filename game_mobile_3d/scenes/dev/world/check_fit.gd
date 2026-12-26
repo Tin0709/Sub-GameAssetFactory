@@ -6,8 +6,9 @@ func _initialize():
 func run():
 	var faults={}
 	var found=0
-	for key in preload("homestead.gd").LOTS:
-		var home=preload("homestead.gd").new()
+	var types=preload("homestead.gd")
+	for key in types.LOTS.keys()+types.CIVIC.keys():
+		var home=preload("lot_factory.gd").create(key)
 		root.add_child(home)
 		home.build_lot(key,false)
 		var ids={}
