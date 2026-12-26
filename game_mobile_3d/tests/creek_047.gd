@@ -20,7 +20,8 @@ func run():
 	vp=root.get_viewport_rid()
 	RenderingServer.viewport_set_measure_render_time(vp,true)
 	await wait_frames(24)
-	await trial()
+	if mode.begins_with("ui"):await tour()
+	else:await trial()
 	print("END ",mode," ",fail)
 	quit(int(fail))
 
@@ -85,3 +86,43 @@ func trial():
 			times[5].append((Time.get_ticks_usec()-begin)*.001)
 			await wait_frames(3)
 	for i in times.size():print("PERF ",["frame","CPU","GPU","dispatch","open","close","to_draw"][i]," ",times[i].size()," ",percent(times[i]))
+
+func shot47(id,n=5):
+	await wait_frames(n)
+	await RenderingServer.frame_post_draw
+	root.get_texture().get_image().save_webp(out+"/"+id+".webp",true,.94)
+
+func tour():
+	await shot47("bar")
+	await press(KEY_I)
+	var ui=u.inspector
+	var counts={}
+	var details=[]
+	for item in ui.catalog.items.values():
+		counts[item.place]=counts.get(item.place,0)+1
+		details.append(ui.catalog.stats(item))
+	u.nav.save_view(out+"/catalog.json",{"items":details})
+	print("COVER ",counts," ",ui.catalog.uses.size()," defs")
+	await shot47("library",45)
+	ui.pick("house2/creek.bed/master")
+	ui.set_tab(1)
+	await shot47("context",52)
+	ui.switch_mode(true)
+	await shot47("bed")
+	ui.show_section("info")
+	await wait_frames(3)
+	ui.scroll.scroll_vertical=1000
+	await shot47("info")
+	for i in range(1,6):
+		ui.style(i)
+		await shot47("style"+str(i))
+	ui.style(0)
+	ui.toggle_flag("jade")
+	await shot47("jade")
+	ui.toggle_flag("jade")
+	ui.pick("house2/creek.computer/study")
+	await shot47("computer")
+	ui.set_tab(2)
+	await shot47("review")
+	ui.leave()
+	await shot47("restored",40)
