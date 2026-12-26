@@ -63,6 +63,7 @@ void vertex(){
 		if(print_id>=372.){
 			int key=int(print_id)-372;
 			int route=key/112;
+			if((route==8 || (route==5 && (key%112==89 || key%112==80))) && NORMAL.z<-.75)coord.x=1.-coord.x;
 			tile=168+key%112;
 			bool vertical=face.y<.75;
 			bool both=face.z>.75;
@@ -80,6 +81,16 @@ void vertex(){
 				paint=both || up;
 				if(up)tile++;
 				else if(!front)tile+=2;
+			}
+			// Project one label over the oblique side facets of the sack.
+			if(key%112==96 && NORMAL.z>.36){
+				paint=true;
+				coord=vec2(VERTEX.x,-VERTEX.y)+.5;
+			}
+			if(key%112==21 && NORMAL.x>.28){
+				paint=true;
+				tile=268;
+				coord=vec2(VERTEX.z,-VERTEX.y)+.5;
 			}
 		}else if(tile>=20){
 			paint=(tile==28 || tile==29 || tile==35 || tile==36 || tile==39 || tile==47 || tile==53 || tile==57)?up:front;

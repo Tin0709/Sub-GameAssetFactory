@@ -15,7 +15,7 @@ const LIGHT="f3f3f300"
 var loom_ref
 func paint(l,dst):
 	loom_ref=l
-	for t in 100:
+	for t in 102:
 		p=Image.create_empty(32,24,false,Image.FORMAT_RGBA8)
 		l.page=p
 		l.size=Vector2i(32,24)
@@ -358,6 +358,7 @@ func draw_panel(t):
 			scales(9)
 			for x in [26,28,30]:r(x,6,1,11,GOLD)
 		60,61:
+			if t==60:p.fill(Color("34474c"))
 			for y in [1,3,11,12,18,21]:
 				r(0,y,32,1,S if t==60 else SHADE)
 			for x in [2,6,19,26]:r(x,2+x%7,2,10+x%5,LIGHT)
@@ -440,7 +441,10 @@ func draw_panel(t):
 			p.fill(Color("a9b8be"))
 			r(13,8,6,7,M)
 			r(10,9,12,7,"d8dbd0")
-			text("12",10,9,K)
+			for i in 2:
+				for j in 7:
+					for x in 5:
+						if loom_ref.font[str(i+1)][j] & (16>>x):r(11+j,17-i*6-x,1,1,K)
 			for x in [4,28]:r(x,1,1,20,P)
 		82:
 			p.fill(Color("954130"))
@@ -553,5 +557,18 @@ func draw_panel(t):
 				r(1,y+1,30,1,LIGHT)
 			r(29,0,1,24,K)
 			r(28,8,3,2,GOLD)
+		100:
+			r(0,20,32,4,K)
+			r(1,17,30,2,SHADE)
+			r(4,2,24,1,LIGHT)
+			for i in [6,9,12,15]:
+				r(6,i,20,1,A)
+				for j in [5,24]:stud(j,i)
+		101:
+			p.fill(Color(K))
+			border(0,S)
+			text("04",3,8,L)
+			r(16,7,4,4,L)
+			r(17,8,2,2,K)
+			text("C",22,8,L)
 const LINEN_PRINT="e4dcb9"
-

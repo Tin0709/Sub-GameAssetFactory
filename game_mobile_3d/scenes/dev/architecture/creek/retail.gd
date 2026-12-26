@@ -188,7 +188,7 @@ func produce(x,z,c)->void:
 			var y:=.239+.027*sin(i*.8)+rng.randf_range(-.012,.025)
 			var px:float=x+(i-2)*.234+rng.randf_range(-.004,.004)
 			var pz:float=z+(j-3.5)*.232+(-.038 if j<4 else .038)
-			box(px,.845+y*.5,pz,.224,y,.223,Color(c).lightened(rng.randf_range(.0,.17)),ink(36,PACK),.035 if i in [0,4] or j in [0,7] else 0.)
+			box(px,.845+y*.5,pz,.224,y,.223,Color(c).lightened(rng.randf_range(.0,.17)),ink(36,PACK),.035 if i in [0,4] and j in [0,7] else 0.)
 
 	layer=old
 	end_item()

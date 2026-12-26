@@ -461,7 +461,7 @@ func bin_body(w,h,d,opened):
 	box(0,.06,0,w-.12,bottom,d-.1,IRON,METAL)
 	var thick=.086
 	for sign_z in [-1,1]:
-		box(0,h*.5+.06,(d-thick)*sign_z*.5,w,h-bottom,thick,skin,print_face(14 if opened else 15,METAL))
+		box(0,h*.5+.06,(d-thick)*sign_z*.5,w,h-bottom,thick,skin,print_face(16 if sign_z<0 else (14 if opened else 15),METAL))
 		box((w-thick)*sign_z*.5,h*.5+.06,0,thick,h-bottom,d-2*thick,skin,print_face(16,METAL,Faces.WRAP))
 		var saved=frame
 		frame=frame.translated_local(Vector3(w*.25*sign_z,h+.05,-d*.5))
@@ -480,4 +480,3 @@ func boot(x,y,z,w,h,d,c):
 	frame=frame.translated_local(Vector3(x,y+h*.5,z)).rotated_local(Vector3.UP,-PI*.5)
 	sculpt(Form.BOOT,0,0,0,d,h,w,c,print_face(21,PLASTIC,Faces.PAIR))
 	frame=saved
-

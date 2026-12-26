@@ -65,7 +65,7 @@ func illumination(x:float,z:float,_level:int)->Color:
 	return Color(sky,minf(.96,fill),spill,smoothstep(-.07,.21,margin))
 
 func planting(f,stage:int)->void:
-	f.shrub(Vector3(4.364,.471,7.619),.594,tenant!=0)
+	f.shrub(Vector3(4.364,.396,7.619),.594,tenant!=0)
 	if stage:
 		for j in 5:f.shrub(Vector3(-4.58+j*.38,.012,7.29),.313,j==2)
 
@@ -403,19 +403,20 @@ func hardware():
 		var big=j in [1,3]
 		at(.026+j*.649,2.03,-3.193)
 		tag_item(["claw","axe","saw","spade","spanner"][j],["Búa nhổ đinh","Rìu trại","Cưa tay","Xẻng","Cờ lê"][j],"utility","hook","mill",SOURCE+"hardware")
-		box(0,.235,-.073,.112,.055,.112,IRON,METAL)
+		box(0,.174 if j==4 else .235,-.073,.112,.055,.112,IRON,METAL)
 		if j==2:
-			sculpt(Form.SAW,0,-.114,0,.231,.731,.04,SILVER,print_face(78,METAL,Faces.PAIR))
+			sculpt(Form.SAW,0,-.119,0,.231,.721,.04,SILVER,print_face(78,METAL,Faces.PAIR))
 			sculpt(Form.HANDLE,0,.308,0,.35,.176,.092,RED,print_face(79,WOOD,Faces.PAIR))
 		elif j==4:
 			sculpt(Form.WRENCH,0,-.084,0,.237,.907,.072,SILVER,print_face(80,METAL,Faces.PAIR))
 		else:
-			box(0,-.084,0,.074,1.022 if big else .681,.074,WALNUT,print_face(61,WOOD,Faces.WRAP))
+			box(0,-.164 if j==3 else -.084,0,.074,.862 if j==3 else (1.022 if big else .681),.074,WALNUT,print_face(61,WOOD,Faces.WRAP))
 			if j==0:
 				box(.081,.238,0,.276,.119,.142,IRON,print_face(81,METAL,Faces.PAIR))
 				for dz in [-.045,.045]:sculpt(Form.HOOK,-.129,.207,dz,.187,.181,.052,IRON,print_face(81,METAL,Faces.PAIR))
 			if j==1:sculpt(Form.AXE,.094,.355,0,.409,.308,.137,RED,print_face(82,METAL,Faces.PAIR))
 			if j==3:
+				box(0,.27,0,.236,.048,.095,HONEY,WOOD)
 				sculpt(Form.HANDLE,0,.36,0,.243,.192,.108,HONEY,print_face(79,WOOD,Faces.PAIR))
 				sculpt(Form.SPADE,0,-.516,0,.298,.37,.097,IRON,print_face(83,METAL,Faces.PAIR))
 		end_item()
@@ -463,6 +464,7 @@ func pharmacy():
 	tag_item("rx_fridge","Tủ lạnh y tế","shop","rx","white",SOURCE+"pharmacy")
 	base(0,.982,0,1.,1.964,.938,MILK,print_face(86,METAL),0.)
 	box(0,1.023,.503,.885,1.424,.081,"709496",print_face(87,GLAZE))
+	box(-.21,1.846,.484,.47,.191,.054,IRON,print_face(101,METAL))
 	box(-.368,1.14,.582,.067,.586,.081,IRON,METAL)
 	end_item()
 	for i in 2:

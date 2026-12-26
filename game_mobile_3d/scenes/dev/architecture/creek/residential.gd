@@ -561,7 +561,7 @@ func mementos()->void:
 	frame=body
 	end_item()
 	# Brass fish on a walnut plinth. Paired rods belong to two generations.
-	at(7.878,.924,-1.833)
+	at(7.84,.924,-1.898)
 	tag_item("trophy","Cúp cá","decor",furnishing_slot,"base","residential.gd::mementos")
 	box(0,.053,0,.509,.106,.224,CORD,print_face(58,WOOD))
 	box(0,.187,0,.068,.168,.069,SUN,METAL)
@@ -570,7 +570,7 @@ func mementos()->void:
 	for i in 2:
 		at(9.185+i*.164,0,-1.35)
 		tag_item("rod","Cần câu","utility",i,i,"residential.gd::mementos")
-		sculpt(Form.ROD,0,1.2+i*.168,0,.044,1.6+i*.336,.044,IRON,print_face(60,METAL,Faces.WRAP))
+		sculpt(Form.ROD,0,1.2+i*.168,0,.053,1.6+i*.336,.053,IRON,print_face(60,METAL,Faces.WRAP))
 		box(0,.296,0,.064,.592,.066,HONEY,print_face(61,WOOD,Faces.WRAP))
 		box(0,.461,.051,.048,.043,.046,IRON,METAL)
 		box(0,.475,.102,.119,.132,.079,RED,print_face(62,METAL))
