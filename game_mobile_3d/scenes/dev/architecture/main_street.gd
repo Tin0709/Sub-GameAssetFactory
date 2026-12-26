@@ -391,7 +391,7 @@ func lighting()->void:
 		env.fog_depth_begin=252.
 		env.fog_depth_end=526.
 	if valley_sky:
-		ValleySky.landscape(lab.lighting,env)
+		ValleySky.landscape(lab.lighting,env,true,ARM.length() if lens==3 and not eyes else 0.)
 		# Overhead plan and estate overview need long sightlines for review.
 		if lens==0:env.fog_enabled=false
 		elif lens==1:

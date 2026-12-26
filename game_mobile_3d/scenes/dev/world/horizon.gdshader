@@ -3,6 +3,8 @@ uniform vec3 zenith:source_color;
 uniform vec3 haze:source_color;
 uniform vec3 sun_axis;
 uniform float day;
+uniform float valley_blend=0.;
+uniform vec3 valley_air=vec3(0.);
 uniform float moon=0.;
 uniform float low_sun=0.;
 float hash21(vec2 v){return fract(sin(dot(v,vec2(16.42,72.13)))*1478.14);}
@@ -29,5 +31,10 @@ void sky(){
  float ridge=.038+.078*mist(floor(v.xz*124.)*.05)+.023*mist(floor(v.xz*256.)*.24);
  if(v.y<ridge)color=haze*vec3(.62,.683,.76);
  if(v.y<ridge*.6+.032*mist(floor(v.xz*380.)*.06))color=haze*vec3(.4,.495,.544);
+ // Return distant ridges to the same air as the terrain, with a
+ // broader pool of light below the sun instead of a flat silhouette.
+ float foot=1.-smoothstep(.016,ridge*.91,v.y);
+ vec3 source=valley_air+vec3(1.,.76,.49)*day*glow*.17;
+ color=mix(color,source,foot*valley_blend);
  COLOR=color;
 }

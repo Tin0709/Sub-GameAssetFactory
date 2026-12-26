@@ -26,7 +26,7 @@ func lighting()->void:
 	super.lighting()
 	Atmosphere.foliage(lab.lighting,terrain.flora.mat,creek_light)
 	var env=view.environment
-	var horizon=Atmosphere.landscape(lab.lighting,env,creek_light)
+	var horizon=Atmosphere.landscape(lab.lighting,env,creek_light,ARM.length() if lens==3 and not eyes else 0.)
 	if not creek_light:
 		lab.lighting.sun.shadow_blur=1.45
 		lab.lighting.sun.shadow_opacity=1.

@@ -17,7 +17,7 @@ static func foliage(light, mat:ShaderMaterial, enabled:bool):
 	mat.set_shader_parameter("shade_lift",clampf(cue.x-1.,0.,.45))
 	mat.set_shader_parameter("root_gain",pow(2.,-Forest.source_grass_root_contact_ev*day))
 
-static func apply(light, env:Environment)->Color:
+static func apply(light, env:Environment, subject_depth:=0.)->Color:
 	var h:float=fposmod(light.minutes/60.,24.)
 	var p:Dictionary=light.palette.sample(h,{},true)
 	var noon:Dictionary=light.palette.sample(12.,{},true)
@@ -60,6 +60,19 @@ static func apply(light, env:Environment)->Color:
 	env.fog_sun_scatter=(.14+.38*(dawn+dusk))*day
 	env.fog_light_energy=lerpf(Forest.fog_light_energy,1.,.58)
 	Render.apply_depth_fog(env,haze.linear_to_srgb(),.91,lerpf(35.,20.,moisture),lerpf(557.,406.,moisture))
+	# Rescale the Forest morning / afternoon transfer to a 3 km² valley.
+	# No scene-local mist atlas or second compositing pass. Protect the
+	# orthographic subject plane and suppress the bright forward lobe.
+	if not "--flat-air" in OS.get_cmdline_user_args():
+		var front:=Forest.sample_mist_front(h/24.,1.)
+		var entry:=Forest.sample_mist_entry_scatter(h/24.)*.25
+		var shade:=Forest.sunlit_mist_response_by_hour.sample_baked(h/24.)
+		var veil:=clampf(front.x*.36+entry*.51,0.,1.)
+		env.fog_depth_begin=maxf(subject_depth+1.,lerpf(env.fog_depth_begin,6.,veil))
+		env.fog_depth_curve=lerpf(env.fog_depth_curve,.93,veil)
+		env.fog_sun_scatter*=1.-.63*shade
+		env.fog_light_energy*=1.+.085*front.y-.14*shade
+		env.fog_light_color=haze.lerp(Color("93b7cf").srgb_to_linear(),.32*veil).linear_to_srgb()
 	# Replace values in the existing Filmic pass. No second LUT, screen
 	# compositor, local exposure buffer or CanvasLayer post-processing.
 	var sat:float=Forest.saturation*p.saturation/noon.saturation
@@ -69,7 +82,7 @@ static func apply(light, env:Environment)->Color:
 	env.tonemap_exposure=lerpf(light.exposure*1.07,Forest.exposure*float(p.exposure)/float(noon.exposure),.21)
 	return horizon
 
-static func landscape(light,env:Environment,creek_light:=true):
+static func landscape(light,env:Environment,creek_light:=true,subject_depth:=0.):
 	var day=smoothstep(320.,455.,light.minutes)*(1.-smoothstep(1010.,1210.,light.minutes))
 	var sky=ShaderMaterial.new()
 	sky.shader=preload("horizon.gdshader")
@@ -78,7 +91,11 @@ static func landscape(light,env:Environment,creek_light:=true):
 	var horizon=Color("243354").lerp(Color("accaef"),day).lerp(Color("ffc085"),dusk*.85+dawn*.57)
 	var zenith=Color("091333").lerp(Color("4582b8"),day)
 	if creek_light:
-		horizon=apply(light,env)
+		horizon=apply(light,env,subject_depth)
+		if light.lit and not "--flat-air" in OS.get_cmdline_user_args():
+			var air:Color=env.fog_light_color.srgb_to_linear()
+			sky.set_shader_parameter("valley_air",Vector3(air.r,air.g,air.b)*env.fog_light_energy)
+			sky.set_shader_parameter("valley_blend",1.)
 		var palette=light.palette.sample(light.minutes/60.,{},true)
 		zenith=zenith.lerp(palette.sky,.37)
 		sky.set_shader_parameter("moon",1.-smoothstep(294.,381.,light.minutes)+smoothstep(1152.,1270.,light.minutes))

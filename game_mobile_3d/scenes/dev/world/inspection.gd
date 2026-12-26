@@ -174,6 +174,13 @@ func run(w,path):
 				w.set_hour(m)
 				await snap(w,path,spot+"-%04d"%m)
 		return
+	if "haze" in w.args:
+		for key in ["timber","forest","driver","farm","town","bridge","hill","station"]:
+			pose(w,SPOTS[key])
+			for h in [390,420,480,540,720,930,990,1050,1140,1170,1260,0]:
+				w.set_hour(h)
+				await snap(w,path,key+"-%04d"%h)
+		return
 	if "lightstudy" in w.args:
 		for key in ["shops","station","forest","farm","town","bridge","elm","church"]:
 			pose(w,SPOTS[key])
