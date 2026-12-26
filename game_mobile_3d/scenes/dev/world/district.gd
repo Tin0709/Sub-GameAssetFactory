@@ -2,6 +2,10 @@ extends "res://scenes/dev/architecture/street_plans.gd"
 var terrain
 var tractor
 var clinic
+var yards=[]
+var outbreak=Node3D.new()
+var residents={}
+var streetlamps=[]
 var trial=false
 func build(_index:int)->void:
 	east_exit=true
@@ -35,8 +39,40 @@ func build(_index:int)->void:
 		box(x,y+.576,13.,.18,1.34,.18,"684626")
 		if i not in [10,35]:
 			for h in [.45,.94]:box(x+1.3,y+h,13.,2.61,.16,.098,"91683f")
+	if not trial:
+		preload("county.gd").new().build(self)
 	finish()
 	clay.set_shader_parameter("rural_finish",true)
 func patch(x,z,w,d,color,level:float)->void:
 	if color=="869449" and w==118:return
 	super.patch(x,z,w,d,color,level)
+
+
+func update_houses(point:Vector3,eye:Vector3,follow:bool):
+	if trial:return
+	var p=Vector2(point.x,point.z)
+	if clinic:
+		var inside=clinic.to_local(point)
+		clinic.set_cutaway(follow and absf(inside.x)<24 and inside.z<3 and inside.z> -40)
+	for row in yards:
+		var key=row[0]
+		var distance=p.distance_to(row[1])
+		if not residents.has(key) and distance<42.:
+			var b=Home.new()
+			add_child(b)
+			b.transform=row[2].transform
+			b.build(row[3])
+			b.name=key
+			b.condition(market.aged)
+			residents[key]=b
+			row[2].hide()
+		if not residents.has(key):continue
+		var b=residents[key]
+		if distance>61.:
+			b.queue_free()
+			residents.erase(key)
+			row[2].show()
+		else:
+			if b.aged!=market.aged:b.condition(market.aged)
+			b.param("night",market.mat.get_shader_parameter("night"))
+			b.observe(point,follow,false,false,point.distance_to(eye),distance<31.,eye)

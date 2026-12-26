@@ -1,0 +1,183 @@
+extends RefCounted
+## County extensions to the existing CP10.6 street and farm modules.
+var p
+var land
+func build(plan):
+	p=plan
+	land=plan.terrain
+	p.add_child(p.outbreak)
+	p.frame=Transform3D.IDENTITY
+	for lot in land.survey.lots:lot_home(lot)
+	p.clinic=preload("../building/building_lab_clinic.gd").new()
+	p.add_child(p.clinic)
+	p.clinic.position=Vector3(-150,.015,-10)
+	var status=p.clinic.load_model()
+	if status!=OK:
+		push_warning("Local Creek Clinic missing, plot reserved")
+		p.clinic.free()
+		p.clinic=null
+	else:
+		print("CLINIC ",p.clinic.geometry_count)
+		for child in p.clinic.find_children("*","MeshInstance3D",true,false):child.visibility_range_end=247.
+		for lamp in p.clinic.find_children("*","Light3D",true,false):
+			lamp.distance_fade_enabled=true
+			lamp.distance_fade_begin=33
+			lamp.distance_fade_length=9
+	bridge(-46,-189,90,false)
+	bridge(654,24,0,false)
+	bridge(214,-138,90,true)
+	for a in [[-323,24,0],[-75,143,0],[37,143,0],[119,24,0],[-46,-92,180],[37,111,0],[-270,24,180],[240,24,0]]:
+		p.place(a[0],a[1],a[2])
+		p.box(5.7,1.26,6,.106,2.61,.112,"827e71")
+		p.box(5.7,2.29,6,.729,.732,.108,"bb4732")
+		sign("STOP",Vector3(5.7,2.3,6.066),.0052)
+		p.box(5.7,2.89,6,1.77,.33,.108,"23524a")
+		sign("MILL RD" if a[1]==24 else "ELM ST" if a[1]==143 else "COUNTY 6",Vector3(5.7,2.89,6.06),.0049)
+	p.frame=Transform3D.IDENTITY
+	for pair in [[-890,-115],[242,623],[678,1095]]:
+		var line=[]
+		for i in range(pair[0],pair[1],33):line.append(Vector2(i,30))
+		p.poles(line)
+	for a in [[-265,29],[-199,29],[-133,29],[-80,88],[37,137],[103,137]]:
+		p.box(a[0],3.55,a[1],.17,7.1,.17,"44474a")
+		p.box(a[0],7.,a[1]-1,.14,.124,2.1,"707577")
+		p.box(a[0],6.92,a[1]-2,.63,.23,1.14,"eee6b6")
+		var lamp=OmniLight3D.new()
+		p.add_child(lamp)
+		lamp.light_color=Color("ffcf83")
+		lamp.position=Vector3(a[0],6.5,a[1]-2)
+		lamp.omni_range=13
+		lamp.distance_fade_enabled=true
+		lamp.distance_fade_begin=52
+		lamp.distance_fade_length=15
+		p.streetlamps.append(lamp)
+	orchard()
+	for a in [[310,18,29],[386,14,30],[332,45,41],[134,117,17],[-580,75,44],[-515,-2,38],[220,318,46],[872,81,32]]:
+		fence(a[0],a[1],a[2])
+	for x in [-535,-432,234]:
+		var z=65 if x<0 else 312
+		p.place(x,z,0)
+		var h=land.ground(x,z)
+		for j in 6:
+			p.box(-4+j*1.65,h+2.,0,1.64,4.,6.,"884438" if j%2 else "964d39")
+		p.box(0,h+1.65,3.03,3.4,3.36,.17,"493f32")
+		p.wall(0,h+2,0,10,4,6)
+		p.gable(0,0,10,6,h+4,2.4,"554840")
+	p.frame=Transform3D.IDENTITY
+	for loc in [Vector2(648,27),Vector2(-44,-181),Vector2(100,21),Vector2(-233,26),Vector2(38,203)]:
+		p.place(loc.x,loc.y,0)
+		var n=Node3D.new()
+		p.outbreak.add_child(n)
+		n.transform=p.frame
+		for j in 3:
+			var b=MeshInstance3D.new()
+			b.mesh=BoxMesh.new()
+			b.mesh.size=Vector3(2.71,.31,.13) if j==0 else Vector3(.17,1.02,.21)
+			b.position=Vector3(0,.76,0) if j==0 else Vector3(j*2.-3.,.51,0)
+			b.material_override=StandardMaterial3D.new()
+			b.material_override.albedo_color=Color("cd793d" if j==0 else "674636")
+			n.add_child(b)
+		sign("ROAD CLOSED",Vector3(0,.76,.072),.005,n)
+	p.frame=Transform3D.IDENTITY
+	p.outbreak.hide()
+
+func sign(words,xyz,sz,parent=null):
+	var l=Label3D.new()
+	var node=parent if parent else p
+	node.add_child(l)
+	l.text=words
+	l.pixel_size=sz
+	l.font_size=39
+	l.outline_size=0
+	l.visibility_range_end=58.
+	l.transform=(Transform3D.IDENTITY if parent else p.frame).translated_local(xyz)
+func bridge(x,z,rot,wood):
+	p.place(x,z,rot)
+	var w=3.8 if wood else 8.87
+	var span=32. if wood else 28.
+	var y=1.54 if wood else .036
+	p.box(0,y-.284,0,span,.535,w,"735336" if wood else "776f63")
+	p.wall(0,y-.257,0,span,.52,w)
+	if wood:
+		for i in 80:p.box(i*.4-15.8,y-.02,0,.389,.082,w,"956949" if i%3 else "a07851")
+	else:
+		p.box(0,y-.04,0,span,.086,w-.29,"626061")
+	for s in [-1,1]:
+		if not wood:p.box(0,y+.008,s*.134,span,.009,.106,"edba53")
+		p.box(0,y+.83,s*(w*.5-.13),span,.21,.17,"84583c" if wood else "b7b6aa")
+		p.wall(0,y+.48,s*(w*.5-.13),span,.95,.17)
+		for i in range(0,int(span)+1,2):
+			p.box(i-span*.5,y+.39,s*(w*.5-.13),.17,1.11,.19,"5c4b39" if wood else "8e928d")
+		for end in [-1,1]:
+			p.box(end*8.,y-3.2,s*(w*.5-.6),.85,5.7,.94,"66503c" if wood else "817970")
+	p.frame=Transform3D.IDENTITY
+
+func lot_home(lot):
+	var id=lot[0]
+	var x=lot[1]
+	var z=lot[2]
+	var style=int(lot[4])%3
+	var yaw=lot[3]
+	p.place(x,z,yaw)
+	var proxy=Node3D.new()
+	p.add_child(proxy)
+	proxy.name=id+"-skin"
+	proxy.transform=p.frame
+	var source=p.homes[style]
+	for key in source.layers:
+		if key in ["decor","decor_up","wear","greenery","story","glass","fit"]:continue
+		for part in source.layers[key].get_children():
+			if part is MultiMeshInstance3D:
+				var copy=MultiMeshInstance3D.new()
+				copy.multimesh=part.multimesh
+				copy.material_override=part.material_override
+				copy.transform=part.transform
+				copy.visibility_range_end=336.
+				proxy.add_child(copy)
+	p.yards.append([id,Vector2(x,z),proxy,style])
+	var dst=32. if yaw==90 else absf(z-(143. if id.begins_with("Elm") else 84. if id.begins_with("Laurel") else 24.))
+	var dist=dst-5.
+	var mid=(dist+11.)/2.
+	p.patch(source.entrance,mid,1.4,dist-11.,"bcb199",.012)
+	if style==0:p.patch(7.89,mid,3.97,dist-11.,"aaa493",.013)
+	p.box(-2.32,.59,dist,.174,1.24,.174,"735130")
+	p.box(-2.32,1.32,dist,.41,.323,.667,"394147")
+	p.box(-2.091,1.43,dist,.052,.21,.119,"ac4126")
+	for j in 7:
+		p.box(-11,.61,j*2.3-9,.17,1.32,.17,"806345")
+		if j<6:
+			for level in [.45,.99]:p.box(-11,level,j*2.3-7.85,.102,.13,2.3,"b69a70")
+	p.frame=Transform3D.IDENTITY
+	p.tree(x-11,z-11,6+int(lot[4])%7)
+	if int(lot[4])%2:p.tree(x+11,z-9,8.7)
+
+func fence(x,z,count):
+	for j in count:
+		if j in [8,9]:continue
+		var u=x+2.5*j
+		if land.kind(u,z) in [3,4,9,11,12]:continue
+		var y=land.ground(u,z)
+		p.box(u,y+.51,z,.19,1.49,.19,"65432b")
+		if j==7 or j==count-1:continue
+		for v in [.41,.92]:p.box(u+1.25,y+v,z,2.54,.156,.135,"966a44")
+
+func orchard():
+	for j in 3:
+		for i in 5:
+			p.tree(137+i*6,-26+j*6,5.3+.4*sin(i+j))
+	for j in 5:
+		p.box(121,.014,-17+j*1.24,8,.17,1.09,"66452f")
+		for i in 11:
+			p.box(117.5+i*.68,.234,-17+j*1.24,.53,.436,.58,"588035" if j%2==0 else "859441")
+	var harvest=preload("../architecture/creek/farm_kit.gd").new()
+	p.add_child(harvest)
+	harvest.position=Vector3(167,0,-43)
+	harvest.joint_span=24
+	harvest.joint_origin=Vector3(12,1,12)
+	harvest.add_child(harvest.glass_above)
+	harvest.begin()
+	harvest.layer="machine"
+	for j in 8:
+		harvest.at(2.2*(j%4),0,(j/4)*2)
+		harvest.bale("run"+str(j),true)
+	harvest.finish()
