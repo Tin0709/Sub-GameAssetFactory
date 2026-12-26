@@ -88,7 +88,7 @@ void vertex(){
 				else if(!front)tile+=2;
 			}
 			// Project one label over the oblique side facets of the sack.
-			if(key%112==96 && axis.z>.36){
+			if((key%112==96 || key%112==77 || key%112==90) && axis.z>.36){
 				paint=true;
 				coord=vec2(point.x,-point.y)+.5;
 			}

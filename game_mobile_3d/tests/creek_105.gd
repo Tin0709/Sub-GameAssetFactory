@@ -17,7 +17,7 @@ func run():
 	mode=args[1]
 	out=base_dir+"/"+mode
 	DirAccess.make_dir_recursive_absolute(out)
-	if mode=="proof0" and not ProjectSettings.load_resource_pack(base_dir+"/CP10-before.zip"):
+	if mode in ["proof0","refEyes"] and not ProjectSettings.load_resource_pack(base_dir+"/CP10-before.zip"):
 		quit(1)
 		return
 	lab=load("res://scenes/dev/architecture/ArchitectureLab.tscn").instantiate()
@@ -44,6 +44,8 @@ func run():
 	var cat=panel.catalog
 	var v=panel.view
 	var poses={}
+	var restore_eyes=mode=="refEyes"
+	if restore_eyes:out=base_dir+"/proof0"
 	var original=base_dir+"/proof0/poses.json"
 	if mode!="proof0" and FileAccess.file_exists(original):poses=JSON.parse_string(FileAccess.get_file_as_string(original))
 	var seen={}
@@ -67,10 +69,9 @@ func run():
 		v.solo=true
 		v.mode=0
 		v.select(r)
-		var span=v.span
 		if not poses.has(key):poses[key]=[v.span,v.focus.x,v.focus.y,v.focus.z]
 		var pose=poses[key]
-		for j in (1 if mode=="check" else 5):
+		for j in (0 if restore_eyes else (1 if mode=="check" else 5)):
 			v.mode=[0,0,2,3,4][j]
 			v.redraw_view()
 			v.angle=[.39,3.63,-.32,-.67,.48][j]
@@ -84,16 +85,20 @@ func run():
 			v.cam.h_offset=0.
 			await snap(key+"_"+str(j))
 		if mode=="check":continue
+		s.command("aged" if key in ["s46","s332"] else "fresh")
 		v.mode=0
 		v.solo=false
 		v.select(r)
 		v.overlay.hide()
+		var target=Vector3(pose[1],pose[2],pose[3])
+		v.point=target
+		v.extent=clampf(pose[0]*2.65,2.,12.)
+		v.context_camera()
 		s.view.h_offset=0.
 		s.lighting()
 		await wait_frames(8)
 		await snap(key+"_room")
-		v.eye_view=true
-		v.context_camera()
+		eye_camera(r,key,target)
 		s.lighting()
 		await wait_frames(3)
 		await snap(key+"_eye")
@@ -110,3 +115,27 @@ func snap(label):
 	var im=root.get_texture().get_image()
 	im.resize(800,450,Image.INTERPOLATE_LANCZOS)
 	im.save_webp(out+"/"+label+".webp",true,.93)
+
+func eye_camera(r,key,target):
+	var reach={"service":2.48,"register":2.9,"cart":3.45,"post":5.8,"coffee":2.1,
+		"checkout":2.5,"ice":2.36,"skip":2.3,"kitchen":1.57,"bin":2.13,"line":3.22,
+		"shop_till":2.16,"aid_kits":2.28,"rx_fridge":2.07,"turnout":2.27,
+		"bootrack":2.03,"ladder":3.61,"stocktank":2.68,"hayfork":2.1,
+		"percolator":1.86,"repair":1.84,"bivouac":1.78,"rod":1.54}.get(r.id.trim_prefix("creek."),1.16)
+	var off=Vector3(.15,0,reach)
+	if key=="s33":off=Vector3(.21,0,1.48)
+	if key=="s67":off=Vector3(2.32,0,1.013)
+	if key=="s43":off=Vector3(1.123,0,2.448)
+	if key=="s60":target+=r.b.global_basis*r.frame.basis*Vector3(.73,.34,0)
+	if key in ["s84","s85"]:off=Vector3(-.98,0,.679)
+	if key=="s125":off=Vector3(.97,0,2.998)
+	if key=="s236":off=Vector3(-.35,0,1.74)
+	var pos=target+r.b.global_basis*r.frame.basis*off
+	pos.y=r.b.to_global(Vector3(0,1.58+3.2*(r.floor-1),0)).y
+	var aim=Transform3D(Basis.IDENTITY,pos).looking_at(target,Vector3.UP)
+	s.lens=2
+	s.target=pos
+	s.orbit=aim.basis.get_euler().y
+	s.pitch=-aim.basis.get_euler().x
+	s.zoom=1.1
+	s.frame_view()
