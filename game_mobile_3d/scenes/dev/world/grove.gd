@@ -50,15 +50,25 @@ func setup(m,t):
 		var mesh=batch.commit()
 		mesh.surface_set_material(0,mat)
 		variants.append(mesh)
-	for k in 11:
+	for k in 15:
 		batch=SurfaceTool.new()
 		batch.begin(Mesh.PRIMITIVE_TRIANGLES)
-		var color=Color(["88ad32","608537","b5b648","96a840","6b832f","a79543","e5b957","87a127","d4be6b","ab8e4c","7d9834"][k])
-		for l in (10 if k in [6,7] else 8):
+		var color=Color(["88ad32","608537","b5b648","96a840","6b832f","a79543","e5b957","87a127","d4be6b","ab8e4c","7d9834","718f36","82826b","573923","7b9543"][k])
+		if k==11:
+			for j in 4:timber(rand()-.5,.22+rand()*.18,rand()-.5,.72,.58,.72,color.darkened(.27*rand()))
+		if k==12:
+			timber(0,.11,0,.64,.37,.53,color)
+			timber(.32,.09,.23,.43,.21,.48,color.darkened(.16))
+			timber(-.144,.306,.088,.334,.06,.31,Color("707b39"))
+		if k==13:
+			timber(0,.17,0,2.48,.45,.46,color)
+			timber(1.218,.17,0,.089,.347,.37,Color("ae8450"))
+			timber(-.6,.38,0,.2,.22,.22,color)
+		for l in (0 if k in [11,12,13] else 10 if k in [6,7] else 8):
 			var a=rand()*TAU
 			var u=Vector3(cos(a),0,sin(a))
 			var p=u*rand()*.395
-			var h=(.49+rand()*.51)*[.44,.39,.58,.97,.29,.36,.91,1.87,.28,.44,.28][k]
+			var h=(.49+rand()*.51)*[.44,.39,.58,.97,.29,.36,.91,1.87,.28,.44,.28,.4,.4,.4,.74][k]
 			sprig(p,u*(.095 if k!=7 else .2),h,color.darkened(rand()*.16).srgb_to_linear())
 			if k==6 and l<4:sprig(p+Vector3.UP*h,u*.056,.19,Color("ffe182").srgb_to_linear())
 		if k==0 or k==2:
@@ -157,10 +167,15 @@ func nearby(key,n):
 			if not row and rand()>.68+.27*sin(x*.24+cos(z*.315)):continue
 			var y=map.top[idx]
 			var p=Vector3(x+(.45 if row else .23+rand()*.54),y,z+.24+rand()*.52)
-			if k in [0,2] and rand()>.092:k=4
-			var s=.66+rand()*.62
+			var choice=rand()
+			if k in [0,2] and choice>.092:k=4
+			if k in [3,5] and choice>.56:k=12
+			elif k==1 and choice<.04:k=11
+			elif k==1 and choice>.996 and map.ground(x+1,z)==y and map.ground(x-1,z)==y:k=13
+			elif k==4 and choice>.95:k=14
+			var s=.66+rand()*.62 if k!=13 else 1.
 			if not groups.has(k):groups[k]=[]
-			groups[k].append(Transform3D(Basis(Vector3.UP,rand()*PI).scaled(Vector3(1.,s,1.)),p))
+			groups[k].append(Transform3D(Basis(Vector3.UP,rand()*PI if k!=13 else 0.).scaled(Vector3(1.,s,1.)),p))
 	for id in groups:
 		var mm=MultiMesh.new()
 		mm.transform_format=MultiMesh.TRANSFORM_3D

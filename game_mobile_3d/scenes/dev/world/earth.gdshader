@@ -38,8 +38,16 @@ void fragment(){
    variation+=.13*step(.54,fract(p.x*1.25))-.08;
    if(aged)dye=mix(dye,pigments[2],.33);
  }
+ if(k==15){
+   float ledge=tex(vec2(p.x+p.z,p.y*6.));
+   variation+=ledge*.13;
+   dye=mix(dye,vec3(.355,.413,.23),smoothstep(.23,.48,mottled)*.67);
+ }
+ if(k==1 && grain>.37 && mottled>.09)dye=mix(dye,vec3(.58,.395,.165),.65);
  if(k==12){
     variation*=.46;
+    if(broad>.316 && mottled<.117)variation-=.084;
+    if(broad>.355 && abs(mottled+grain*.12)<.035)variation-=.17;
     vec2 f=abs(p.xz-vec2(p.z<0.?-46.:37.,24.));
     float t=min(f.x,f.y);
     if((f.y<3.99 || (f.x<3.49 && (p.z< -92. || p.z>104.))) && max(f.x,f.y)>4.8){

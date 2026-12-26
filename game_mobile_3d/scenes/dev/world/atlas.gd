@@ -11,10 +11,19 @@ func _draw():
 	var pins=[["Holloway Farm",147,6],["Mercer Barn",364,-98],["North Knob",277,-83],["Mill Road",465,24],["Sycamore Creek",372,-177],["Holloway Pond",285,90]]
 	if w.mode=="World":
 		pins=[["SYCAMORE FORK",-18,9],["Holloway Farm",172,6],["Mercer Barn",364,-98],["North Knob",277,-83],["Mill Road",470,24],["Sycamore Creek",372,-177],["Holloway Pond",285,90],["Clinic",-150,-10],["Elm Street",-153,143],["Laurel",-273,86],["County 6",37,264],["Ridgeline",-106,-540],["Ford",682,390],["High Meadow",549,488],["Mill Bridge",654,24],["West Ridge",-400,-117],["Pine Wood",-429,-486],["South Pastures",-345,458],["Main St · Church",-24,43],["North Bridge",-46,-189],["County Line",923,24],["East Bluff",947,-313],["West Pond",-490,334]]
+	var used=[]
 	for a in pins:
 		var pt=base+Vector2(a[1],a[2])*scale
 		var size=font.get_string_size(a[0],HORIZONTAL_ALIGNMENT_LEFT,-1,f)
 		var r=Rect2(pt-Vector2(size.x/2.+6,size.y+11),size+Vector2(12,3))
+		for j in 12:
+			var hit=false
+			for prev in used:
+				if prev.grow(3).intersects(r):hit=true
+			if not hit:break
+			r.position.y-=size.y+7
+		used.append(r)
+		draw_line(pt,r.get_center(),col,1.7)
 		draw_rect(r,col)
 		draw_string(font,r.position+Vector2(6,f+1),a[0],HORIZONTAL_ALIGNMENT_LEFT,-1,f,paper)
 		draw_circle(pt,4.,col)
