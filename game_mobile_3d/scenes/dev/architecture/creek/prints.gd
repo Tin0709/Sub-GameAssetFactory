@@ -25,9 +25,11 @@ static func atlas()->ImageTexture:
 	for k in 53:
 		var px:=68+(k*43)%55
 		var py:=4+(k*29)%56
-		var r:=2 if k%9==0 else 1
+		var r:=1
 		a.fill_rect(Rect2i(px,py,r,r),Color("ffe7ad"))
-		if k%9==0:a.fill_rect(Rect2i(px,py-1,1,4),Color("fff2cf"))
+		if k%9==0:
+			a.fill_rect(Rect2i(px,py-1,1,3),Color("fff2cf"))
+			a.fill_rect(Rect2i(px-1,py,3,1),Color("fff2cf"))
 	for k in 4:
 		var r:float=[7.,5.,3.,4.][k]
 		for i in range(-10,11):

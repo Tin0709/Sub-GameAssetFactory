@@ -49,7 +49,7 @@ func views():
 	await ref_cam("07",Vector3(-2.493,4.824,-3.566),Vector3(-4.34,3.805,-1.585),40.)
 	await ref_cam("08",Vector3(3.97,5.223,2.62),Vector3(3.867,5.17,.164),41.)
 	lab.lighting.set_phase(3)
-	await ref_cam("09",Vector3(-2.294,4.772,3.728),Vector3(-3.735,5.151,.241),66.)
+	await ref_cam("09",Vector3(-2.294,4.772,3.728),Vector3(-3.735,5.562,.241),74.)
 	m=s.plan.homes[1]
 	await ref_cam("10",Vector3(-8.789,2.621,.7),Vector3(-5.14,2.895,.68),52.)
 	await ref_cam("11",Vector3(-1.747,1.57,-.024),Vector3(1.49,1.465,.466),54.)
@@ -113,8 +113,9 @@ func bulbs():
 	lab.lighting.set_phase(3)
 	s.select_house(2)
 	s.next_stop(6)
-	s.pitch=.787
-	s.zoom=.43
+	s.player._reset_map_actor_at(m.to_global(Vector3(-4.643,3.21,1.971)),PI)
+	s.pitch=1.037
+	s.zoom=.361
 	s.frame_view()
 	await wait_frames(54)
 	if mode=="budget":
@@ -133,7 +134,10 @@ func bulbs():
 		await capture("jade"+str(i))
 	for i in [4,2,1,0]:
 		toggle(i)
-		await ref_cam("room"+str(i),Vector3(-2.294,4.772,3.728),Vector3(-3.735,5.151,.241),66.)
+		if i==4:
+			s.set_lens(2)
+			await wait_frames(52)
+		await ref_cam("room"+str(i),Vector3(-2.294,4.772,3.728),Vector3(-3.735,5.562,.241),74.)
 	for i in [4,2,1,0]:
 		toggle(i)
 		await ref_cam("lamp"+str(i),Vector3(-4.22,4.608,2.389),Vector3(-4.529,4.02,.62),61.)

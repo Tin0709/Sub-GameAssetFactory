@@ -55,6 +55,8 @@ float occ(vec3 a){
 	return texture(joints,uv).r;
 }
 void fragment(){
+	// Fabric diffusers transmit the bulb. The stem, body and room still occlude it.
+	if(IN_SHADOW_PASS && spec.y==11. && spec.z>.5)discard;
 	if(!IN_SHADOW_PASS){
 		if(loft && upper_fade>0. && (upper_fade>=1. || length(VERTEX.xy)<mix(-.5,27.,upper_fade)+.28*threshold(FRAGCOORD.xy)))discard;
 		if(spec.w>=6. && threshold(FRAGCOORD.xy)<canopy_reveal)discard;
