@@ -45,8 +45,11 @@ func run():
 	quit(int(fail))
 
 func write_data(path,data):
-	var file=FileAccess.open(out+"/"+path+".json",FileAccess.WRITE)
+	var dest=out+"/"+path+".json"
+	var file=FileAccess.open(dest+".tmp",FileAccess.WRITE)
 	file.store_string(JSON.stringify(data))
+	file.close()
+	check(DirAccess.rename_absolute(dest+".tmp",dest)==OK,"save "+path)
 
 func dump_geometry():
 	var cat=panel.catalog
@@ -312,4 +315,3 @@ func pan_test():
 					seq.append(diff*255./9600.)
 				last_image=img
 			print("PERF pan ",j," ",version," ",percent(seq))
-
