@@ -27,7 +27,8 @@ func interior()->void:
 	produce(1.6,0,"8caa53")
 	at(-15.95,0,.95,90.)
 	for i in range(-1,2):
-		frame.origin.z=.92+i*2.66
+		# Allow a full turn between the first shelf and bakery glazing.
+		frame.origin.z=3.10+i*2.66
 		tag_item("shelf","Kệ áp tường","market",str("west",i),"wide","retail.gd::interior")
 		rack(2.57,4,3,true)
 		end_item()

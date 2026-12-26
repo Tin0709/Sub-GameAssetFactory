@@ -58,7 +58,9 @@ def run(world,radius):
                 for sign in ([1,-1] if ident in ('bed','aisle','checkout') else [1]):
                     axes=b.copy()
                     if ident=='bed':axes=axes[::-1]
-                    axes[1]*=sign
+                    # Chairs and pews are authored with the backrest on +Z.
+                    # For a chair test pull-out behind it, for the pew knee space in front.
+                    axes[1]*=-sign if ident=='pew' else sign
                     w,r=h[::-1] if ident=='bed' else h
                     # For double rows the two faces are sampled, not a claim about SKU hinges.
                     for x in ([-.54,0.,.54] if w>.94 else [0.]):
