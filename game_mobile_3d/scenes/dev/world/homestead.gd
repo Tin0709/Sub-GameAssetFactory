@@ -61,6 +61,9 @@ var address:String
 var spec:Array
 var fitted=false
 var active=true
+var silhouette:MultiMeshInstance3D
+const SHELL_GROUPS=["walls","roof","outside"]
+
 
 func build_lot(id:String,defer_fit:=false):
 	address=id
@@ -100,7 +103,35 @@ func build_lot(id:String,defer_fit:=false):
 	cover.setup(mat,[layers.roof])
 	stops=[["Hiên",entrance,depth+1.],["Phòng khách",.4,1.5],["Phòng ngủ",-3.,-1.5],["Bếp",2.,-1.4],["Phòng tắm",-.3,3.-depth]]
 	shots=[["Mặt tiền",11,5,21,0,2,1],["Phòng khách",.46,1.62,1.,4.,1.,3.],["Phòng ngủ",-2.54,1.58,-.58,-width+.9,.97,-depth+1.]]
-	if defer_fit:stream(false)
+	if defer_fit:
+		if not "--split-shells" in OS.get_cmdline_user_args():pack_shell()
+		stream(false)
+
+# The distant form uses precisely the same instance records, including print
+# indices, paint and roof flags. Glass and outbreak layers stay independent.
+func pack_shell():
+	var packed=PackedFloat32Array()
+	var total=0
+	for key in SHELL_GROUPS:
+		for node in layers[key].get_children():
+			if not node is MultiMeshInstance3D:return
+			var src=node.multimesh
+			if src.mesh!=chamfer and src.mesh!=cube:return
+			if not src.use_colors or not src.use_custom_data:return
+			packed.append_array(src.buffer)
+			total+=src.instance_count
+	if total==0 or packed.size()!=total*20:return
+	var mm=MultiMesh.new()
+	mm.transform_format=MultiMesh.TRANSFORM_3D
+	mm.use_colors=true
+	mm.use_custom_data=true
+	mm.mesh=cube
+	mm.instance_count=total
+	mm.buffer=packed
+	silhouette=MultiMeshInstance3D.new()
+	silhouette.multimesh=mm
+	silhouette.material_override=mat
+	add_child(silhouette)
 
 func finish()->void:
 	# Keep exactly the kit's 6 samples/metre and one empty boundary voxel.
@@ -144,7 +175,11 @@ func stream(nearby:bool):
 		glass_mat.set_shader_parameter("following",false)
 	interior_shown=nearby
 	param("flat_lod",not nearby)
-	for mesh in bevel_batches:mesh.mesh=chamfer if nearby else cube
+	if silhouette:
+		silhouette.visible=not nearby
+		for key in SHELL_GROUPS:layers[key].visible=nearby
+	else:
+		for mesh in bevel_batches:mesh.mesh=chamfer if nearby else cube
 	if not nearby:
 		cut=false
 		if transitioning():set_process(true)
