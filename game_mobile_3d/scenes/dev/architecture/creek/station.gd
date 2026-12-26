@@ -40,6 +40,7 @@ func build()->void:
 	mat.set_shader_parameter("irradiance",irradiance)
 	mat.set_shader_parameter("use_zones",true)
 	mat.set_shader_parameter("use_spill",true)
+	mat.set_shader_parameter("fuel_apron",true)
 	mat.set_shader_parameter("spill_start",3.81)
 	cover.footprint=Rect2(-8.68,-4.76,17.36,11.47)
 	cover.setup(mat,[layers.roof,layers.crown,layers.ceiling,layers.sign])

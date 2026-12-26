@@ -53,6 +53,14 @@ func run():
 		m.mat.shader=old
 		await probe("control")
 		log_file.close()
+	elif mode=="street":
+		m=s.plan.station
+		for j in 2:
+			lab.lighting.set_minutes([912,1230][j])
+			for i in 4:
+				wide([16.,-25.,54.,-44.][i],[24.,27.,24.,33.][i],[46.,49.,62.,64.][i],Vector3(-29.,2.,-2.))
+				await capture("block%d%d"%[j,i])
+		board("views")
 	elif mode=="drive":
 		await drive()
 	elif mode=="pair":
@@ -237,14 +245,15 @@ func drive():
 		if i==238:
 			Input.action_release("move_left")
 			Input.action_press("move_forward")
-		if i==337:Input.action_release("move_forward")
-		if i in [100,192,238,338]:print("LOCATION ",i," ",m.to_local(s.player.position))
+		if i==358:Input.action_release("move_forward")
+		if i in [100,192,238,359]:print("LOCATION ",i," ",m.to_local(s.player.position))
 		if old!=m.canopy_open:
 			changes+=1
 			old=m.canopy_open
 		if i%2==0:await record(i/2)
 	print("TRANSITIONS ",changes)
 	check(changes==2,"canopy transitions")
+	check(m.cover.hidden and not m.canopy.hidden,"roofs independent")
 	check(m.to_local(s.player.position).z<2.5,"walk into mart")
 	for i in 120:
 		await physics_frame

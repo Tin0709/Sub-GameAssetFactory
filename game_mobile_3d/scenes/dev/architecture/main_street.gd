@@ -47,6 +47,12 @@ func update_cover()->void:
 		m.open_roof(not covered or (follow and within))
 		settling=settling or (not m.opened and m.cover.amount>0.)
 		var visible_room:bool=m.opened or m.cover.amount>0. or lens==2 or eyes or pitch<.42
+		# Subpixel fixtures behind a closed roof don't warrant a full interior pass.
+		var distant:=lens==0 or (lens==1 and view.size>=39.) or (lens==2 and view.position.distance_to(m.position)>58.)
+		m.layers.fit.visible=visible_room or not distant
+		if distant and not m.opened and m.cover.amount<=0. and lens==2:
+			visible_room=false
+			m.layers.fit.visible=false
 		for key in ["staff","fresh","goods","reserve"]:
 			m.layers[key].visible=visible_room and (key not in ["fresh","reserve"] or not m.aged)
 		if m.glass_mat:
@@ -57,7 +63,7 @@ func update_cover()->void:
 	var gas=plan.station
 	var f:Vector3=gas.to_local(target)
 	# Include the projection of the high pump roof for oblique gameplay views.
-	var offset:=Vector3(sin(orbit),0.,cos(orbit))*4.23/maxf(.15,tan(pitch))
+	var offset:=Vector3(sin(orbit),0.,cos(orbit))*4.23/maxf(.15,tan(minf(pitch,1.56)))
 	var blocks:bool=gas.canopy.footprint.has_point(Vector2(f.x+offset.x,f.z+offset.z))
 	gas.canopy_open=not covered or (follow and (gas.canopy.crosses(f) or blocks))
 	if actor:
