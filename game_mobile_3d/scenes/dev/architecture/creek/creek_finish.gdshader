@@ -42,12 +42,18 @@ void vertex(){
 	plane=top?local.xz:face.x>.75?local.zy:local.xy;
 	if(mod(INSTANCE_CUSTOM.w,2.)>.5)plane=plane.yx;
 	spec=INSTANCE_CUSTOM;
+	spec.w=mod(spec.w,8.);
 	vec3 dir=normalize(MODEL_MATRIX[0].xyz*NORMAL.x/sides.x+MODEL_MATRIX[1].xyz*NORMAL.y/sides.y+MODEL_MATRIX[2].xyz*NORMAL.z/sides.z);
 	NORMAL=normalize(NORMAL*sides);
 	n=normalize(mat3(to_store)*dir);
 	tangent_u=normalize(cross(n,abs(n.y)>.92?vec3(1,0,0):vec3(0,1,0)));
 	tangent_v=cross(n,tangent_u);
 	p=(to_store*MODEL_MATRIX*vec4(VERTEX,1.)).xyz;
+	// Shared elevation origin through doors, returns and multi-part headers.
+	if(INSTANCE_CUSTOM.w>=8. && abs(n.y)<.75){
+		plane=vec2(abs(n.z)>.5?p.x:p.z,p.y);
+		if(mod(spec.w,2.)>.5)plane=plane.yx;
+	}
 	bevel=float(max(face.x,max(face.y,face.z))<.98);
 }
 float occ(vec3 a){

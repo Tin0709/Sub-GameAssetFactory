@@ -189,7 +189,7 @@ func box(x,y,z,w,h,d,c,kind:=0,edge:=.0,glow:=.0,vertical:=false)->void:
 	var parts:Array=batches[layer][key]
 	parts.append(Transform3D(frame.basis.scaled_local(size),pos))
 	parts.append(Color(c).srgb_to_linear())
-	parts.append(Color(minf(edge,size[size.min_axis_index()]*.34),kind,glow,float(vertical)+(6. if layer=="canopy" else 4. if layer=="sign" else 2. if layer in ["roof","crown","ceiling"] else 0.)))
+	parts.append(Color(minf(edge,size[size.min_axis_index()]*.34),kind,glow,float(vertical)+(8. if layer in ["walls","up"] and kind in [WOOD,BRICK,CLOTH] else 0.)+(6. if layer=="canopy" else 4. if layer=="sign" else 2. if layer in ["roof","crown","ceiling"] else 0.)))
 	count+=1
 	if slices.is_empty() or layer in ["reserve","fresh","story","ceiling"] or not stamp or absf(frame.basis.x[frame.basis.x.abs().max_axis_index()])<.999:return
 	var rad:=(frame.basis*size).abs()*.5

@@ -120,7 +120,7 @@ func mug(x,y,z,c)->void:
 func dining()->void:
 	table(1.47,.89,.793)
 	for s in [-1,1]:
-		box(.26*s,.801,s*.187,.627,.014,.388,MOSS,CLOTH)
+		box(.26*s,.801,s*.21,.627,.014,.37,MOSS,CLOTH)
 		box(.23*s,.825,s*.181,.27,.047,.24,MILK,CHINA,.014)
 		mug(-.014*s,.809,.274*s,WINE if s>0 else LINEN)
 		var save:=frame
@@ -198,7 +198,7 @@ func planter(x,y,z,floral:=true)->void:
 func hearth()->void:
 	base(0,1.431,0,2.208,2.862,.713,"876052",BRICK)
 	box(0,.109,.421,2.582,.217,.79,"a98e7d",STONE,.018)
-	box(0,.711,.374,1.421,.979,.055,"282021")
+	box(0,.711,.374,1.387,.974,.055,"282021")
 	for k in [-1,1]:
 		box(k*.791,.781,.429,.195,1.119,.219,"c18c69",BRICK,.012)
 		box(k*.452,.372,.671,.074,.388,.083,INK,METAL)

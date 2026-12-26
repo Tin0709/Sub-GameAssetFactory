@@ -213,6 +213,7 @@ func cladding(x:float,lo:float,hi:float,w:float)->void:
 
 func facade(x,z,yaw:float,half:float,holes:Array)->void:
 	at(x,floor_y,z,yaw)
+	half-=.188 # clear between two 376 mm corner posts
 	var last:=-half
 	for opening in holes:
 		var cx:float=opening[0]
@@ -271,7 +272,7 @@ func envelope(front:Array,rear:Array,left:Array,right:Array)->void:
 	at(0,floor_y,0)
 	for s in [-1,1]:
 		for j in [-1,1]:box(width*s,1.538,depth*j,.376,3.079,.376,trim,WOOD,.016,0.,true)
-		box(0,2.932,s*depth,width*2,.225,.419,trim,WOOD,.015)
+		box(0,2.932,s*depth,width*2-.376,.225,.419,trim,WOOD,.015)
 	if floor_y==0:
 		box(0,-.177,0,width*2+.42,.29,depth*2+.42,"837769",BLOCK,.017)
 		box(0,-.041,0,width*2-.12,.086,depth*2-.12,"bf8d61",WOOD,.003)
@@ -401,6 +402,7 @@ func garden()->void:
 		for k in 2:box(0,.31+.45*k,0,w,.119,.107,CEDAR,WOOD,.009)
 		var n:=ceili(w/.29)
 		for j in n:
+			if i==0 and j==0:continue
 			var h:=.97+.026*sin(j*12.)
 			box(-w/2+(j+.5)*w/n,.5*h,.083,.189,h,.083,trim if style==2 else HONEY,WOOD,.011,0.,true)
 	at(entrance+1.84,0,10.527)
@@ -437,9 +439,15 @@ func garden()->void:
 func decay()->void:
 	at(0,0,0)
 	layer="wear"
+	var litter:Array[Rect2]=[]
 	for j in 32:
 		var x:=rng.randf_range(-1.111,1.135)+entrance
-		box(x,.022,depth+rng.randf_range(.49,5.25),rng.randf_range(.064,.196),.017,.115,["966337","bf9446","6d5731"][j%3],CLOTH)
+		var z:=depth+rng.randf_range(.49,5.25)
+		var w:=rng.randf_range(.064,.196)
+		var mark:=Rect2(x-w*.5,z-.0575,w,.115)
+		if litter.any(func(rect):return rect.intersects(mark)):continue
+		litter.append(mark)
+		box(x,.022,z,w,.017,.115,["966337","bf9446","6d5731"][j%3],CLOTH)
 	layer="greenery"
 	for k in 18:
 		var x:=width-.62+.429*sin(k*.432)
@@ -492,7 +500,7 @@ func furnish()->void:
 	at(-2.623,0,-4.187)
 	chest(.81,2)
 	lamp(.691)
-	at(-4.78,0,-.562,180)
+	at(-4.698,0,-.562,180)
 	wardrobe()
 	at(-4.631,0,3.27,180)
 	bed("b75d44",1.201)
@@ -531,7 +539,7 @@ func mementos()->void:
 	for k in [-1,1]:box(.574+k*.136,1.302,.294,.048,.113,.056,IRON,METAL,.009)
 	box(.574,1.37,.294,.32,.061,.067,IRON,METAL,.01)
 	# Half-repaired red radio, screws and open back on the workbench.
-	at(8.386,.928,-1.654)
+	at(8.287,.928,-1.654)
 	box(0,.128,0,.396,.251,.189,IRON,METAL,.014)
 	box(0,.139,.096,.341,.177,.019,INK)
 	for i in 4:box(-.122+i*.078,.12,.111,.043,.128,.029,"b79b5f",METAL,.007)
