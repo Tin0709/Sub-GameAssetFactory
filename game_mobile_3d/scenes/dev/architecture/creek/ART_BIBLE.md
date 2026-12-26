@@ -61,4 +61,8 @@ Mốc CP05 đã được duyệt tại Sycamore Fork. Dùng chung bộ nội th�
 
 ### 09 · [Holloway Farm](CP09.md)
 
-Đang chờ duyệt. Dành lối chạy xe và vòng quay trước khi chia lô. Kiểm tra cây lớn ở cả tầm mắt và góc nhìn xa. Giằng cao đi với mái để bỏ che nhân vật nhưng giữ bóng. Phần gãy có nhóm đổ bóng riêng, tắt ngay khi đổi thời kỳ. Chiếu dải nắng cục bộ theo tim nan của từng khoang, thử cùng giờ bật và tắt. Đánh nhãn riêng hai bên máy kéo để các khoảng instance không chồng nhau. Khi thêm house10 trở lên, đọc cả hậu tố số và xếp khu mới sau danh mục đã duyệt. Xem tiêu chuẩn và giới hạn trong CP09.
+Đã duyệt tại baca2d6c. Dành lối chạy xe và vòng quay trước khi chia lô. Kiểm tra cây lớn ở cả tầm mắt và góc nhìn xa. Giằng cao đi với mái để bỏ che nhân vật nhưng giữ bóng. Phần gãy có nhóm đổ bóng riêng, tắt ngay khi đổi thời kỳ. Chiếu dải nắng cục bộ theo tim nan của từng khoang, thử cùng giờ bật và tắt. Đánh nhãn riêng hai bên máy kéo để các khoảng instance không chồng nhau. Khi thêm house10 trở lên, đọc cả hậu tố số và xếp khu mới sau danh mục đã duyệt. Xem tiêu chuẩn và giới hạn trong CP09.
+
+### 10 · [Holloway Dale và địa hình đồng quê](CP10.md)
+
+Chờ duyệt. Giữ móng phẳng và kiểm tra bằng Jade cả hai chiều. Dùng cùng mẫu cao độ cho đất, lá và va chạm. Địa hình C nối mặt tam giác giữa các đỉnh nửa mét. Ưu tiên lối đi, dáng cây trồng và đường bờ nhìn được ở nhiều cỡ. Thử gió, tầm nhìn và phân cấp ở cùng vị trí. Không coi cảnh thử nghiệm là bố cục chính thức.

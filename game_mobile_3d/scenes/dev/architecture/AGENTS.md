@@ -7,3 +7,5 @@ Use ArchitectureLab.tscn with the D layout for detailed Sycamore Fork work. Pres
 ## Production furniture · CP04.8B
 
 The user approved the method demonstrated in CP04.8A. Read [Furniture Art Bible](creek/CP048B.md) and the [original joint examples](creek/CP048A.md) before changing props, including small nested or exterior items. Use simple connected silhouettes, painted pixel details at 16 px/m initially, selective bevels, shared padded atlases and existing visibility groups. Keep Chunky B, C framing and Jade clearance. Preserve stable definition, variant and slot keys, Studio selection, feedback, interactive components and collisions. Check mesh cost, draws and GPU tails in the actual building and Inspector separately. Re-run the muted validation paths in the Bible. Never use real feedback for tests.
+
+Read [CP10 rural kit](creek/CP10.md) before changing farmland, hills, foliage, creeks or roads. CP09 at baca2d6c is approved. Keep CP10 in layout D for visual review. Preserve the old comparison presets and rerun the rural controls and Jade routes with muted audio.
