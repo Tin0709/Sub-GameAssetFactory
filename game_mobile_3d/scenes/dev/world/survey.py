@@ -1,7 +1,7 @@
 """The Creek – local survey compiler. Python, numpy, scipy and OpenCV. No external map data."""
 from pathlib import Path
 import numpy as np
-import cv2, json, zlib, sys
+import cv2, json, sys
 from scipy import ndimage as nd
 from scipy.interpolate import CubicSpline
 out=Path(__file__).parent
@@ -160,7 +160,8 @@ shoal=(abs(z-390)<3)&(abs(x-682)<22)
 h[shoal]=np.maximum(np.minimum(h[shoal],np.abs(x[shoal]-682)*.32-6),water[shoal]-.2)
 mat[shoal&(h>water)]=9
 mat[shoal&(h<=water)]=4
-meta=dict(bounds=[x0,z0,w,d],lots=lots,fields=fields,roads=roads,creek_m=round(float(s[-1]-98)),heights=[round(float(h.min()),2),round(float(h.max()),2)],coverage=np.bincount(mat.ravel()).tolist())
+clipped=p[(p[:,0]>=x0)&(p[:,0]<x0+w)&(p[:,1]>=z0)&(p[:,1]<z0+d)]
+meta=dict(bounds=[x0,z0,w,d],lots=lots,fields=fields,roads=roads,creek_m=round(float(np.linalg.norm(np.diff(clipped,axis=0),axis=1).sum())),heights=[round(float(h.min()),2),round(float(h.max()),2)],coverage=np.bincount(mat.ravel()).tolist())
 name='trial' if trial else 'fork'
 (out/(name+'.json')).write_text(json.dumps(meta,indent=1)+'\n')
 print(name,meta['heights'],meta['coverage'],meta['creek_m'])
