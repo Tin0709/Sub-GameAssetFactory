@@ -4,6 +4,10 @@ const WASH_SHOTS={"face":[-10,2.8,18,-18,2.,34],"entry":[-21.3,1.66,28,-18,1.55,
 const GARAGE_SHOTS={"face":[68,3.6,21,79,2,0],"entry":[71,1.69,9,72,1.6,3],"joint":[105,56,42,71,0,-5],"rear":[94,4,-14,79,2,-6],"office":[72.,1.62,2.89,70.4,1.3,-4],"lift":[80.7,1.74,2.6,78,1.49,-4],"tools":[78,1.69,-4.35,86,1.22,-6],"tires":[92,1.68,6.5,88,1.1,2]}
 const DINER_SHOTS={"face":[-52,2.3,21,-58,2.,7],"entry":[-59.7,1.65,13,-58.25,1.6,7],"joint":[-28,42,57,-48,1,5],"rear":[-65,5,-12,-58,2,5],"seats":[-58.7,1.58,7.9,-65,1.1,5.1],"bar":[-59.4,1.6,6,-53,1.2,4],"kitchen":[-58.7,1.6,1.7,-52,1.2,.5]}
 const SKYLINE={"slope":[-560,142,-520,-517,29,-441],"rim":[-187,38,-373,-388,17,-518],"ridge":[-4,67,-67,-221,34,-482],"lawn":[664,35,421,650,17,654],"knob":[-305,208,-85,-249,18,-507],"lookout":[100,376,0,143,0,-110]}
+const MERCURY={"driver":SPOTS.driver,"mill":[-129,1.61,21.,-252.,3.5,25.],"route":[-107.,1.65,143.5,-299.,2.3,143.5],
+			"walk":[-215.,1.74,29.,-200.,4.72,26.],"high":[-165.,102.,99.,-148.,.22,26.],"station":[-53.,1.598,20.,-11.,3.18,29.],
+			"corner":[20.,2.16,21.6,-9.,2.48,26.],"east":[162.,1.49,24.,74.,2.97,24.],"porch":[-234.,1.62,162.,-227.,3.38,139.],
+			"junction":[4.,2.1,-48.,8.,6.29,-44.],"walkway":[-40.,1.612,-35.14,-39.,3.26,-47.],"ridge":[-235.,58.,-36.,-158.,1.58,23.],"alder":[-38.,2.11,15.,-7.,3.765,2.]}
 const TREELINE={"pasture":[-460,205,-495,185,2.,5.],"pine":[-426,-517,-404,-503,8.,4.],
 	"edge":[-217,-420,-251,-414,1.8,6.],"oak":[-467,205,-494,195,6.,3.],
 	"larch":[-629,-493,-621,-502,1.6,6.],"hardwood":[-742,412,-714,397,10.,3.],
@@ -342,6 +346,15 @@ func run(w,path):
 			for h in ([480,930,1050,1260] if "hours" in w.args else [930]):
 				w.set_hour(h)
 				await snap(w,path,key+"-%04d"%h)
+		return
+	if "mercury" in w.args:
+		var views=MERCURY
+		if "outbreak" in w.args:w.cycle_state()
+		for key in views:
+			pose(w,views[key])
+			for m in ([390,480,720,930,1050,1140,1260,0] if "hours" in w.args else [1260]):
+				w.set_hour(m)
+				await snap(w,path,"%s-%04d"%[key,m])
 		return
 	if "overhead" in w.args:
 		w.set_hour(1050)
@@ -937,17 +950,19 @@ func measure(w,path):
 		if "lampspeed" in w.args:
 			shots=LANTERN.keys()
 			w.cycle_state()
+		var mercury="mercurybench" in w.args
+		if mercury:shots=["walk","mill","route","high","station","ridge"]
 		if "sprint" in w.args:shots=["travel","boost"]
 		if "narrow" in w.args:w.valley.frame_budget_usec=640
 		if w.mode!="World":shots=["dairy","forest","farm"]
 		for key in shots:
-			var entry=[] if "lampspeed" in w.args else SKYLINE[key] if "skyline" in w.args else treeline(w,key) if crowns else SPOTS["town" if key=="night" else "driver" if key in ["travel","boost"] else key]
+			var entry=MERCURY[key] if mercury else [] if "lampspeed" in w.args else SKYLINE[key] if "skyline" in w.args else treeline(w,key) if crowns else SPOTS["town" if key=="night" else "driver" if key in ["travel","boost"] else key]
 			if "lampspeed" in w.args:
 				at_lamp(w,key)
 				w.set_hour(1260)
 			else:
 				pose(w,entry)
-				w.set_hour(1260 if key=="night" else 720)
+				w.set_hour(1260 if mercury or key=="night" else 720)
 			await wait_frames(60)
 			var times=[]
 			var last=Time.get_ticks_usec()

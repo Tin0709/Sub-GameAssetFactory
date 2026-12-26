@@ -32,6 +32,7 @@ var yards=[]
 var outbreak=Node3D.new()
 var pool=[]
 var streetlamps=[]
+var lamps
 var trial=false
 # Record the authored CP10 street segments and building footprints for the 2D map.
 var map_roads=[]
@@ -204,6 +205,10 @@ func build(_index:int)->void:
 	terrain.upload_survey(self)
 	finish()
 	clay.set_shader_parameter("rural_finish",true)
+	if not trial and "--old-lamps" not in OS.get_cmdline_user_args():
+		lamps=preload("lamps.gd").new()
+		add_child(lamps)
+		lamps.build(self)
 func patch(x,z,w,d,color,level:float)->void:
 	if color=="869449" and w==118:return
 	if color=="ac9268" and d>=1.5:

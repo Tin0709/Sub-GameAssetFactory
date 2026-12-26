@@ -57,6 +57,14 @@ func flight_air(altitude:float)->float:
 
 func lighting()->void:
 	super.lighting()
+	var mins=lab.lighting.minutes
+	var power=0. if plan.market.aged or circuit not in [0,3] else 1.-smoothstep(345.,422.,mins)+smoothstep(1060.,1140.,mins)
+	if plan.lamps:
+		plan.lamps.dim(power)
+		plan.clay.set_shader_parameter("lamp_power",power)
+	for l in plan.streetlamps:
+		l.visible=power>.001
+		l.light_energy=power*2.2
 	for material in [terrain.flora.mat,terrain.flora.canopy_mat]:
 		Atmosphere.foliage(lab.lighting,material,creek_light)
 	var env=view.environment

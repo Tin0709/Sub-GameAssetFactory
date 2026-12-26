@@ -1,5 +1,6 @@
 shader_type spatial;
 render_mode cull_disabled;
+#include "res://scenes/dev/architecture/creek/lamplight.gdshaderinc"
 uniform sampler2D survey : filter_nearest, repeat_disable;
 uniform sampler2D fleck : filter_nearest_mipmap, repeat_enable;
 uniform sampler2D plot_contact : filter_linear, repeat_disable;
@@ -311,5 +312,6 @@ void fragment(){
  }else{ROUGHNESS=.94;SPECULAR=.08;}
  variation+=lip*(.038+.069*smoothstep(.25,.47,grain+mottled*.38));
  ALBEDO=pow(max(vec3(.02),dye*(1.+variation)),vec3(2.2))*ao;
+ if(grid_energy>0. && abs(p.y)<.4)EMISSION=road_spill(p,CAMERA_POSITION_WORLD,ALBEDO);
 }
 void vertex(){p=(MODEL_MATRIX*vec4(VERTEX,1.)).xyz;}

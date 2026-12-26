@@ -2,6 +2,7 @@ shader_type spatial;
 render_mode specular_disabled;
 uniform sampler2D contacts : filter_linear, repeat_disable;
 #include "res://scenes/dev/architecture/creek/sightline.gdshaderinc"
+#include "res://scenes/dev/architecture/creek/lamplight.gdshaderinc"
 uniform float lamp_power=0.;
 uniform bool following=false;
 uniform bool rural_finish=false;
@@ -73,5 +74,6 @@ void fragment(){
 			EMISSION=COLOR.rgb*vec3(.96,.533,.203)*visibility*pool*lamp_power;
 		}else if(COLOR.a>.68 && COLOR.a<.90)EMISSION=vec3(2.7,1.68,.64)*lamp_power;
 	}
+	if(grid_energy>0. && world.y<.12)EMISSION+=road_spill(world,CAMERA_POSITION_WORLD,ALBEDO);
 	ROUGHNESS=1.;
 }
