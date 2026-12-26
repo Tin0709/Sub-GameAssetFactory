@@ -40,7 +40,7 @@ func build(index:int)->void:
 	cover.setup(mat,[layers.roof])
 	condition(false)
 	stops=[["Nhận phòng",11.05,7.5],["Sổ khách",10.9,3.03],["Phòng 101",4.18,2.24],["Phòng 103",-5.1,1.59],["Phòng tắm",-5.13,-2.05],["Giặt ủi",13.8,-1.25],["Biển đường",8.,11.],["Hiên",-11.,5.22]]
-	shots=[["Sân xe",18.5,2.24,20.5,2,2.64,4],["Lễ tân",11.83,1.576,2.594,9.02,1.275,1.23],["Phòng 101",4.028,1.561,2.92,6.11,1.072,.52],["Bàn viết",-4.5,1.57,.05,-3.1,1.05,3.59],["Phòng tắm",-5.2,1.59,-1.13,-3.8,1.02,-3.72],["Giặt ủi",15.04,1.59,-1.125,13.33,1.035,-3.46],["Biển hiệu",11.24,1.52,22.61,5.5,4.42,15.44],["Dãy hiên",-13.,1.57,5.64,1.,1.47,5.26]]
+	shots=[["Sân xe",18.5,2.24,20.5,2,2.64,4],["Lễ tân",10.182,1.592,3.78,9.1,1.254,1.42],["Phòng 101",4.028,1.561,2.92,6.11,1.072,.52],["Bàn viết",-4.5,1.57,.05,-3.1,1.05,3.59],["Phòng tắm",-5.2,1.59,-1.13,-3.8,1.02,-3.72],["Giặt ủi",15.04,1.59,-1.125,13.33,1.035,-3.46],["Biển hiệu",11.24,1.52,22.61,5.5,4.42,15.44],["Dãy hiên",-13.,1.57,5.64,1.,1.47,5.26]]
 
 func illumination(x:float,z:float,_level:int)->Color:
 	var edge:=minf(width-absf(x),depth-absf(z))
@@ -50,6 +50,7 @@ func illumination(x:float,z:float,_level:int)->Color:
 		for p:Vector2 in lamps_at[0]:fill+=.72/(1.+.58*p.distance_squared_to(Vector2(x,z)))
 	var door:=entrance if x>BREAK else 3.95-BAY*clampf(roundf((3.95-x)/BAY),0.,4.)
 	var spill:=.61*exp(-.26*(z-5.0)**2-.63*(x-door)**2)
+	spill+=.95*exp(-.17*(z-6.77)**2-.146*(x-11.17)**2)
 	spill+=.69*exp(-.18*(z-15.65)**2-.22*(x-5.5)**2)
 	return Color(sky,minf(.99,fill),spill,smoothstep(-.08,.22,edge))
 
@@ -175,21 +176,24 @@ func exterior():
 	# 1961 standing-seam main ridge and gabled reception cross wing.
 	for j in 10:
 		var d:float=11.92-j*1.16
-		box(0,3.277+j*.222,1.07,32.04,.222,d,SLATE if j==0 else PINE,RIB)
-		for side in [-1,1]:
-			box(side*15.53,3.278+j*.222,1.07,.28,.219,d-.41,"8a5733",WOOD)
-	box(0,5.427,1.07,32.17,.082,.68,"568876",METAL,.011)
-	box(0,3.257,7.058,32.13,.182,.103,SEA,METAL)
-	box(0,3.173,7.074,32.13,.041,.139,SUN,METAL)
+		# The main ridge terminates inside the cross wing, clear of its eaves.
+		box(0 if j==0 else -2.275,3.277+j*.222,1.07,32.04 if j==0 else 27.49,.222,d,SLATE if j==0 else PINE,RIB)
+	box(-2.308,5.427,1.07,27.554,.082,.68,"568876",METAL,.011)
+	box(-4.66,3.257,7.058,22.81,.182,.103,SEA,METAL)
+	box(-4.66,3.173,7.074,22.81,.041,.139,SUN,METAL)
 	for j in 8:
 		var w:float=9.48-j*1.126
-		box(11.47,3.528+j*.321,4.57,w,.321,5.81,RUSSET if j==0 else "914032",RIB)
-		box(11.47,3.53+j*.321,7.486,w-.43,.319,.091,"bb7946",WOOD)
-		for side in [-1,1]:box(11.47+side*(w*.5-.108),3.53+j*.321,7.49,.216,.319,.112,CHALK,WOOD)
-	box(11.47,6.016,4.57,.49,.162,5.95,RUSSET,METAL)
+		box(11.47,3.5485+j*.321,1.2175,w,.321,12.515,RUSSET if j==0 else "914032",RIB)
+		box(11.47,3.5485+j*.321,7.503,w-.432,.321,.056,"bb7946",WOOD)
+		for side in [-1,1]:box(11.47+side*(w*.5-.108),3.5485+j*.321,7.503,.216,.321,.056,CHALK,WOOD)
+	box(11.47,6.037,1.216,.49,.162,12.68,RUSSET,METAL)
 	box(11.47,4.355,7.58,4.36,.978,.133,PINE,WOOD,.023)
 	word("PINE HOLLOW",11.47,4.36,7.651,.06,BULB,.42)
-	box(11.47,3.151,7.28,9.45,.462,.57,CORD,WOOD)
+	box(11.47,3.151,7.231,9.45,.462,.66,CORD,WOOD)
+	for x in [10.57,12.37]:
+		box(x,5.041,7.678,.527,.113,.365,CORD,METAL,.012)
+		box(x,4.943,7.717,.411,.084,.217,BULB,CHINA,.014,1.23)
+	emitter(11.47,3.74,8.3,4.75,1.6,3)
 	for x in [-11.5,-2.3,4.7]:
 		box(x,4.85,-.45,.44,1.08,.435,IRON,METAL)
 		box(x,5.417,-.45,.58,.104,.551,SILVER,METAL,.013)
@@ -233,6 +237,15 @@ func guest(i:int,x:float):
 	end_item()
 	at(x-1.112,.006,-3.604)
 	tub()
+	tag_item("shower_rail","Rèm và sen tắm","bath",code,"pine",BAY_SRC)
+	box(0,1.449,-.417,1.944,1.72,.044,"9ac1b3",TILE)
+	box(0,2.264,.463,1.94,.048,.049,SILVER,METAL)
+	for side in [-1,1]:box(side*.946,2.264,.023,.046,.047,.846,SILVER,METAL)
+	for j in 4:
+		box(-.847+.118*j,1.491,.456+.037*(j%2),.119,1.526,.066,SEA if j%2 else PINE,CLOTH)
+	box(.62,2.09,-.235,.066,.063,.336,SILVER,METAL)
+	box(.62,2.005,-.112,.177,.111,.169,IRON,METAL,.022)
+	end_item()
 	at(x+1.588,.006,-3.72)
 	tag_item("vanity","Chậu rửa","bath",code,"pine",BAY_SRC)
 	base(0,.416,0,.924,.832,.61,SEA,ink(23,WOOD))
@@ -286,7 +299,10 @@ func reception():
 	tag_item("checkin","Quầy nhận phòng","shop","desk","pine",DESK_SRC)
 	hit(0,.531,0,2.758,1.055,.863)
 	box(0,.068,0,2.516,.136,.69,CORD,WOOD)
-	box(0,.536,0,2.681,.81,.748,PINE,ink(20,WOOD))
+	box(0,.536,0,2.681,.81,.748,PINE,WOOD)
+	for side in [-1,1]:
+		box(side*1.237,.536,.392,.097,.81,.036,CORD,WOOD)
+		box(0,.536+side*.32,.39,2.38,.036,.029,SUN,METAL)
 	box(0,.996,0,2.758,.112,.863,HONEY,WOOD,.024)
 	box(0,.522,.389,.671,.502,.043,PINE,ink(55,METAL))
 	box(.626,1.085,0,.638,.066,.442,CORD,WOOD)
@@ -295,6 +311,9 @@ func reception():
 	box(-.123,1.164,.197,.165,.085,.17,SUN,METAL,.038)
 	box(-.123,1.228,.197,.052,.047,.053,SILVER,METAL)
 	end_item()
+	at(7.627,1.774,1.994,90.)
+	furnishing_slot="lobby"
+	landscape()
 	at(8.155,1.058,1.557,180.)
 	telephone("desk")
 	at(9.012,1.756,-.381)
@@ -396,7 +415,7 @@ func memories():
 	layer="story"
 	at(.6,0,4.55)
 	for i in 2:
-		frame=Transform3D(Basis(Vector3.BACK,.088 if i==0 else -.125),Vector3(.6+.91,1.31+.482*i,4.536+.07*i))
+		frame=Transform3D(Basis(Vector3.BACK,.088 if i==0 else -.125),Vector3(.6+.91,1.31+.482*i,4.418))
 		box(0,0,0,2.654,.241,.064,CEDAR,WOOD,.015)
 	at(10.61,1.058,1.64)
 	# A small handwritten closure left beside the register.

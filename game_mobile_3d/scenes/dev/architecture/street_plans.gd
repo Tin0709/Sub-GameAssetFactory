@@ -48,10 +48,10 @@ func build(index:int)->void:
 
 # Keep woodland RNG stable outside the motel plot and sight triangle.
 func tree(x:float,z:float,h:float,y:=0.,street:=true)->void:
-	if homes.size()>3 and street and Rect2(52.,-61.,47.,44.).has_point(Vector2(x,z)):
+	if homes.size()>3 and Rect2(49.,-65.,55.,48.).has_point(Vector2(x,z)):
 		rng.randf_range(.85,1.15)
 		rng.randi()
-		for j in 11:rng.randf_range(.48,.81)
+		for j in (11 if street else 3):rng.randf_range(.48,.81)
 		return
 	super.tree(x,z,h,y,street)
 
@@ -305,7 +305,7 @@ func fork(upgrade:=false)->void:
 		var old_bounds:=exclusions.size()
 		road(60.,-34.,64.,-34.,5.1,"lane")
 		exclusions.resize(old_bounds)
-		for t in [Vector3(64,5,-19),Vector3(98,7,-24),Vector3(98,8,-36),Vector3(96,6,-39),Vector3(89,6,-43)]:
+		for t in [Vector3(64,5,-19),Vector3(100,6,-26),Vector3(100,6,-37),Vector3(70,6,-16),Vector3(74,9,-16),Vector3(84,8,-16),Vector3(89,6,-16)]:
 			super.tree(t.x,t.z,t.y)
 		rng.state=prior_state
 	for p in [Vector2(-61,53),Vector2(-44,54),Vector2(-12,53),Vector2(-3,49),Vector2(21,52),Vector2(26,53),Vector2(-53,71),Vector2(-21,70),Vector2(16,74),Vector2(60,69),Vector2(64,70)]:

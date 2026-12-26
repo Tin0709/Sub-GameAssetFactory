@@ -356,10 +356,10 @@ func set_lens(index:int,extra:=false)->void:
 		if residential==3:
 			if lens==0:zoom=.14
 			if lens==1:
-				orbit=PI+.44
-				target=home().to_global(Vector3(0,1.6,4.6))
-				zoom=.855
-				pitch=.406
+				orbit=PI+.33
+				target=home().to_global(Vector3(0,1.6,5.3))
+				zoom=.918
+				pitch=.518
 			if lens==2:
 				target=home().to_global(Vector3(16.,1.75,11.))
 				orbit=PI+.935
