@@ -3,6 +3,7 @@ const Ecology=preload("ecology.gd")
 const OUTCROP=7
 var map
 var outcrops={}
+var harvest=preload("haymaking.gd").new()
 var mat=ShaderMaterial.new()
 var canopy_mat=ShaderMaterial.new()
 var variants=[]
@@ -105,6 +106,8 @@ func setup(m,t):
 	var shingle=batch.commit()
 	shingle.surface_set_material(0,mat)
 	herbs.append(shingle)
+	harvest.survey(self)
+	herbs.append(harvest.windrow(mat))
 
 func maize():
 	# One stalk per metre. Two-sided tapered leaves share the crop wind mask.
@@ -320,7 +323,7 @@ func stream(here:Vector2,force):
 				active[key].free()
 				active.erase(key)
 		for key in catalog:
-			if active.has(key) or catalog[key].is_empty():continue
+			if active.has(key) or (catalog[key].is_empty() and not harvest.rolls.has(key)):continue
 			var d=here.distance_to(Vector2(key)+Vector2(25,25))
 			if d<386.:waiting.append([d,key])
 		waiting.sort_custom(func(a,b):return a[0]<b[0])
@@ -334,6 +337,7 @@ func detail(key,groups):
 	var cluster=Node3D.new()
 	add_child(cluster)
 	active[key]=cluster
+	harvest.render(key,cluster)
 	for id in groups:
 		var mm=MultiMesh.new()
 		mm.transform_format=MultiMesh.TRANSFORM_3D
@@ -357,6 +361,7 @@ func sprig(p,axis,h,c):
 		batch.set_uv(Vector2(1.,float(t)))
 		batch.add_vertex(p+axis*(1. if j in [1,2] else -1.)*(.47 if t else 1.)+(top if t else Vector3.DOWN*.053))
 func trunks_for(key):
+	harvest.collision(key,map.hits[key])
 	for ledge in outcrops.get(key,[]):
 		var hit=CollisionShape3D.new()
 		var shape=BoxShape3D.new()
@@ -495,6 +500,20 @@ func seed_strip(key:Vector2i,state:Array):
 				elif choice>.996 and map.kind(x+1,z)==1 and map.kind(x-1,z)==1 and map.ground(x+1,z)==y and map.ground(x-1,z)==y:k=13
 				elif choice>.989:k=16
 			var s=.66+rng.randf()*.62 if k!=13 else 1.
+			if k==8:
+				# Preserve the random stream for the rest of the 50 m cell.
+				var cross_row=z if pixels[3*idx+2]>127 else x
+				var piled=(x<0 or (x>=234 and x<400)) and posmod(cross_row,9)==0
+				if piled:
+					var scale=Vector3(1.,.16+.88*s,.25+.71*s)
+					p.x=x+.5+(.32*choice-.16 if x>=0 else 0.)
+					p.z=z+.5+(.32*choice-.16 if x<0 else 0.)
+					k=19
+					var yaw=0. if x<0 else PI*.5
+					if not groups.has(k):groups[k]=[]
+					groups[k].append(Transform3D(Basis(Vector3.UP,yaw+(rng.randf()-.5)*.061).scaled_local(scale),p))
+					continue
+				s*=.45
 			if k==7:s=lerpf(.84,1.09,(s-.66)/.62)
 			# Dry fragments tumble onto the lower, grassy ledges. Preserve
 			# the draw sequence even when replacing tufts with scree.

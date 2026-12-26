@@ -55,6 +55,23 @@ func at_lamp(w,key):
 func run(w,path):
 	await wait_frames(14)
 	w.get_node("Interface").hide()
+	if "harvest" in w.args:
+		var fields={
+			"willow":[-575,452,-439,486,33.],"windrow":[-538,465,-506,464,1.68],
+			"price":[168,370,197,457,29.],"apron":[175,389,193,416,1.64],
+			"tate":[836,74,892,201,46.],"tacks":[845,105,856,126,2.82],
+			"roll":[177.84,462.07,180.5,463.5,1.56],"bundle":[855,117,854,112,1.62],
+			"straw":[247,443,244,450,1.48],"late":[184,449,218,464,6.21],
+			"close":[176,439,178,451,1.68],"rows":[245,502,265,420,3.4]}
+		for key in fields:
+			var v=fields[key]
+			var h=w.valley.ground(v[0],v[1])
+			pose(w,[v[0],h+v[4],v[1],v[2],h+.65,v[3]])
+			await wait_frames(14)
+			for m in ([390,720,930,1050] if "hours" in w.args else [930]):
+				w.set_hour(m)
+				await snap(w,path,"%s-%04d"%[key,m])
+		return
 	if "lampstudy" in w.args:
 		for phase in 2:
 			if phase:w.cycle_state()

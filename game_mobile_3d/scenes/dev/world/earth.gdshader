@@ -144,7 +144,21 @@ void fragment(){
  }
  if(k==8 || k>=16){
    float stripe=loc.b>.5?p.z:p.x;
-   if(k==8)variation+=.045*(2.*step(.5,fract(stripe*.11))-1.);
+   if(k==8){
+      // Nine metre passes. Windrows at half-cell centres line up with
+      // the thicker cuttings on Willow and the unbaled side of Price.
+      float reach=abs(fract((stripe+4.)/9.)-.5)*9.;
+      float footprint=fwidth(stripe);
+      float pass=1.-smoothstep(1.87,2.63+footprint*.54,reach);
+      variation+=(.071*pass-.036)*(1.-smoothstep(.96,4.3,footprint));
+      float taper=1.-smoothstep(.25,1.12,footprint);
+      if(p.x<0. || (p.x>=234. && p.x<400.)){
+         float edge=reach+patchwork*.16+mottled*.31;
+         variation+=taper*(.14*(1.-smoothstep(.23,.63,edge))-.084*(1.-smoothstep(.055,.23,abs(edge-.62))));
+      }else{
+         variation-=.046*(1.-smoothstep(.091,.28,abs(reach-1.09)))*taper;
+      }
+   }
    if(k==17)dye=mix(dye,vec3(.48,.521,.206),smoothstep(.05,.42,broad+mottled*.26));
    if(k==18 || k==16)dye=mix(dye,vec3(.731,.634,.31),smoothstep(.05,.48,broad+patchwork*.48)*.6);
  }
