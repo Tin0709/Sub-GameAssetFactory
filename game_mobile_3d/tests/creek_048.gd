@@ -131,4 +131,13 @@ func profile48():
 	grid.free()
 
 func pictures():
-	pass
+	panel.dock.hide()
+	panel.switch_mode(true)
+	var v=panel.view
+	for j in 5:
+		panel.pick(IDS[j])
+		v.factor=.72
+		v.orbit()
+		panel.align_camera()
+		await shot47("piece"+str(j),10)
+	panel.r.b.stitch.get_image().save_png(out+"/atlas.png")

@@ -56,7 +56,7 @@ func computer_parts(version):
 		return
 	part_name="Màn hình"
 	box(0,.041,-.036,.467,.082,.397,"ac9f85",PLASTIC)
-	box(0,.316,-.147,.522,.45,.302,"d6caad",19*32+PLASTIC)
+	box(0,.307,-.147,.522,.45,.302,"d6caad",19*32+PLASTIC)
 	box(0,.34,.092,.665,.516,.176,PAPERWHITE,18*32+PLASTIC,.023)
 	box(0,.363,.182,.54,.357,.002,"ffffff",FACEPLATE,0.,.47)
 	part_name="Bàn phím"
