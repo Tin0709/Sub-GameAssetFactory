@@ -1,0 +1,25 @@
+extends "res://tests/creek_03.gd"
+func run():
+	await setup()
+	await wait_frames(6)
+	for h in s.plan.homes:
+		m=h
+		lab.lighting.set_minutes(930)
+		wide(31,26,16.8,Vector3(0,1.31,1.4))
+		await capture(m.name+"-day")
+		if mode=="block":continue
+		s.command("roof")
+		await wait_frames(33)
+		wide(-3,80,15.2,Vector3(.48,0,0))
+		await capture(m.name+"-plan")
+		s.command("roof")
+		await wait_frames(33)
+		for i in m.shots.size():
+			var a=m.shots[i]
+			await street_eye(m.name+str(i),Vector3(a[1],a[2],a[3]),Vector3(a[4],a[5],a[6]),69.)
+		board(m.name+"-sheet")
+	lab.command("back")
+	quit(int(fail))
+
+func capture(label:String):
+	await capture_viewport(label)
