@@ -10,6 +10,9 @@ var direction:=preload("res://scripts/world_map_light_direction.gd").new()
 var palette:=preload("res://scripts/world_map_showcase_palette.gd").new()
 var env:=Environment.new()
 var sun:DirectionalLight3D
+# Optional rural review. Keep the measured elevation and response; only
+# change the bearing. The Moon tracks the same single-key light at night.
+var east_west:=false
 var active:=false
 var phase:=1
 var minutes:=720
@@ -79,6 +82,10 @@ func set_minutes(value:int)->void:
 		env.adjustment_contrast=phase_data.contrast_scale*1.06
 		env.adjustment_saturation=phase_data.saturation_scale
 	if axis.is_zero_approx():axis=Vector3(-.79,.64,-.12).normalized()
+	if east_west:
+		var azimuth:float=(12.-h)*TAU/24.
+		var radial:float=Vector2(axis.x,axis.z).length()
+		axis=Vector3(sin(azimuth)*radial,axis.y,cos(azimuth)*radial)
 	sun.basis=Basis.looking_at(-axis,Vector3.UP)
 	var peak:=maxf(rgb.x,maxf(rgb.y,rgb.z))
 	sun.light_energy=peak

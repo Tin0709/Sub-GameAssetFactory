@@ -301,6 +301,7 @@ func restore()->void:
 	lab.mill.paused=paused
 	lab.lighting.sun.directional_shadow_max_distance=old_distance
 	restore_sun()
+	lab.lighting.east_west=false
 	lab.lighting.set_minutes(old_time)
 	DisplayServer.window_set_title("Architecture Lab   /   "+lab.title())
 
@@ -332,6 +333,9 @@ func preview_lot(lot:String)->void:
 	lighting()
 
 func show_layout(index:int,review_pad:=false)->void:
+	if index!=3 and lab.lighting.east_west:
+		lab.lighting.east_west=false
+		lab.lighting.set_minutes(lab.lighting.minutes)
 	vista=""
 	if plan:
 		if plan.market:plan.market.ambient.detach()
@@ -715,6 +719,11 @@ func command(action:String)->void:
 			covered=not covered
 			for part in plan.roofs:part.visible=covered
 			update_cover()
+		"sunpath":
+			if use_valley_sky():
+				lab.lighting.east_west=not lab.lighting.east_west
+				lab.lighting.set_minutes(lab.lighting.minutes)
+				lighting()
 		"light":
 			lab.lighting.next_phase()
 			lighting()

@@ -26,6 +26,7 @@ func _ready():
 	RenderingServer.directional_shadow_atlas_set_size(4096,false)
 	RenderingServer.directional_soft_shadow_filter_set_quality(RenderingServer.SHADOW_QUALITY_SOFT_HIGH)
 	lighting.setup($Atmosphere,$Daylight)
+	lighting.east_west="--east-west" in args
 	$Interface.add_child(panel)
 	add_child(street)
 	street.terrain=valley
@@ -65,7 +66,12 @@ func _ready():
 	ui()
 	var spawn=PLACES[initial]
 	teleport(spawn[0],spawn[1])
-	set_hour(930)
+	var dial=get_tree().get_meta("cp12_clock",[])
+	get_tree().remove_meta("cp12_clock")
+	if dial.size()==3:
+		lighting.east_west=dial[1]
+		if street.plan.market.aged!=dial[2]:cycle_state()
+	set_hour(dial[0] if dial.size()==3 else 930)
 	print("READY ",Time.get_ticks_msec()-started)
 	for a in args:
 		if a.begins_with("review="):
@@ -271,13 +277,16 @@ func cycle_state():
 	if valley.park.shader:valley.park.set_shader_parameter("aged",aged)
 	for material in [valley.flora.mat,valley.flora.canopy_mat]:material.set_shader_parameter("aged",aged)
 	outbreak_button.text="Hậu dịch" if aged else "1996"
-	set_hour(clock.value)
+	set_hour(lighting.minutes)
+func sunpath():
+	lighting.east_west=not lighting.east_west
+	set_hour(lighting.minutes)
 func set_hour(value):
 	var mins=int(value)
 	lighting.set_minutes(mins)
 	street.lighting()
 	if lens_id>=3:camera.environment.fog_enabled=false
-	hour_label.text="%02d:%02d"%[mins/60,mins%60]
+	hour_label.text="%02d:%02d  ·  %s"%[mins/60,mins%60,"Đông–Tây" if lighting.east_west else "WorldMap"]
 	clock.set_value_no_signal(value)
 func field():
 	var f=StyleBoxFlat.new()
@@ -321,7 +330,10 @@ func ui():
 	clock.custom_minimum_size.x=121
 	clock.max_value=1439
 	clock.value_changed.connect(set_hour)
-	hour_label=tool(hud,Label.new())
+	hour_label=tool(hud,Button.new())
+	hour_label.custom_minimum_size.x=156
+	hour_label.tooltip_text="G · Đổi hướng nắng WorldMap / Đông → Tây"
+	hour_label.pressed.connect(sunpath)
 	var terrain_menu=tool(hud,OptionButton.new())
 	for n in ["World · 3 km²","A · Classic","B · Detailed","C · Hybrid"]:terrain_menu.add_item(n)
 	terrain_menu.select(["World","A","B","C"].find(mode))
@@ -378,6 +390,7 @@ func _unhandled_input(e):
 					labels.layer=(labels.layer+1)%3
 					labels.queue_redraw()
 			KEY_N:cycle_state()
+			KEY_G:sunpath()
 			KEY_P:stats=not stats
 			KEY_T:set_hour((lighting.minutes+90)%1440)
 			KEY_X:mark_route(Vector2.INF)

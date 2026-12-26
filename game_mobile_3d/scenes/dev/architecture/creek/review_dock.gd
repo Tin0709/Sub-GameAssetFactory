@@ -52,7 +52,7 @@ func inspect(s,i:int)->void:
 func settings(s)->Dictionary:
 	var m=s.plan.market
 	return {"edges":m.finish_mode,"leaves":m.plants.variant,"reveal":m.cover.mode,
-		"circuit":s.circuit,"minutes":s.lab.lighting.minutes,"roof":s.covered,"age":m.aged,
+		"circuit":s.circuit,"minutes":s.lab.lighting.minutes,"east_west":s.lab.lighting.east_west,"roof":s.covered,"age":m.aged,
 		"wear":m.layers.wear.visible,"greenery":m.layers.greenery.visible,"story":m.layers.story.visible}
 
 # Swap settings only. Camera, Jade and the simulation keep running in the same viewport.
@@ -63,6 +63,7 @@ func exchange(s)->void:
 		if now[key]!=saved[key]:s.option(key,saved[key])
 	if now.roof!=saved.roof:s.command("roof")
 	s.circuit=saved.circuit
+	s.lab.lighting.east_west=s.use_valley_sky() and saved.get("east_west",false)
 	s.lab.lighting.set_minutes(saved.minutes)
 	if now.age!=saved.age:s.command("age")
 	else:s.lighting()

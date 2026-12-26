@@ -347,6 +347,33 @@ func run(w,path):
 				w.set_hour(h)
 				await snap(w,path,key+"-%04d"%h)
 		return
+	if "sunpath" in w.args:
+		var views={"church":SPOTS.church,"porch":SPOTS.elm,"holloway":SPOTS.farm,
+			"shore":[-474.,3.,328.,-473.,4.,311.],"cross":MERCURY.corner,"alder":SPOTS.alder,
+			"grove":SPOTS.timber,"shops":SPOTS.shops,"corner":MERCURY.walk}
+		for key in views:
+			pose(w,views[key])
+			for m in [390,480,720,930,1050,1140,1260,0]:
+				w.set_hour(m)
+				await snap(w,path,"%s-%04d"%[key,m])
+		return
+	if "starlight" in w.args:
+		var views={"church":[23,1.84,20,14,13,41],"pond":[-474.,1.7,327.,-473.,14.,310.],
+			"county":[-182,1.62,-228,-171,6.,-202],"holloway":[149,2.22,29,168,16,-12],
+			"sky":[215.,4.,-117,217.,29.,-122.],"hill":[225,20,121,26,61,35],
+			"prairie":[607,13.,459,741,76,407],"wire":[4.,2.1,-48.,8.,6.29,-44.]}
+		for m in [0,270,360,390,720,1050,1140,1200,1260,1380]:
+			w.set_hour(m)
+			var v=w.lighting.sun.global_basis.z
+			print("KEY ",m," ",v)
+			var eye=Vector3(617.,33.,459.)
+			var aim=eye+v*50.
+			views["axis"]=[eye.x,eye.y,eye.z,aim.x,aim.y,aim.z]
+			for key in views:
+				if not key in ["axis","holloway","prairie"] and m not in [0,1200,1260]:continue
+				pose(w,views[key])
+				await snap(w,path,"%s-%04d"%[key,m])
+		return
 	if "mercury" in w.args:
 		var views=MERCURY
 		if "outbreak" in w.args:w.cycle_state()

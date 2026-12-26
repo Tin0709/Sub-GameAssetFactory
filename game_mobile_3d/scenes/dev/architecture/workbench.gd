@@ -224,6 +224,8 @@ func setup(owner):
 const CountyHomes=preload("../world/homestead.gd")
 func open_world(lot_id:=""):
 	get_tree().set_meta("cp12_lot",lot_id)
+	if lab.street and lab.street.use_valley_sky():
+		get_tree().set_meta("cp12_clock",[lab.lighting.minutes,lab.lighting.east_west,lab.street.plan.market.aged])
 	remember()
 	var tree=get_tree()
 	tree.remove_meta("survey")
@@ -717,6 +719,8 @@ func contents(box):
 			else:options(box,lab.PARTS,"part",lab.part)
 		"light":
 			options(box,["07:00   Sáng","12:00   Trưa","16:30   Chiều","22:00   Đêm"],"time",lab.lighting.phase)
+			if s and s.use_valley_sky():
+				choice(box,"Hướng nắng   ·   "+("Đông → Tây" if lab.lighting.east_west else "WorldMap"),"sunpath",lab.lighting.east_west,"Đổi hướng mặt trời để so sánh bóng sáng và chiều. Giữ màu và độ cao.")
 			if m:
 				choice(box,"Mạch đèn   ·   "+s.CIRCUITS[s.circuit],"lamps",false,"Nhấn để đổi mạch. Dùng trước dịch lúc 22 giờ để xem đèn.")
 				if m.aged:label(box,"Sau dịch, điện lưới đã tắt.",GOLD)
