@@ -111,6 +111,7 @@ func button(parent,t:String,call:Callable,active:=false,symbol:="",tip:="",wide:
 	b.tooltip_text=tip
 	b.mouse_default_cursor_shape=CURSOR_POINTING_HAND
 	b.focus_mode=FOCUS_NONE
+	b.set_meta("chosen",active)
 	b.mouse_force_pass_scroll_events=false
 	b.custom_minimum_size=Vector2(37,36)
 	if wide:
@@ -368,6 +369,7 @@ func freeze():
 
 func route_input(event)->bool:
 	if snap_in_progress:return true
+	if menu!="" and preload("list_input.gd").handle(event,scroller):return true
 	if event is InputEventMouseButton and event.button_index in [2,3]:
 		drag_ui=event.pressed and (menu!="" or (mode==0 and (header.get_global_rect().has_point(event.position) or tray.get_global_rect().has_point(event.position))))
 	if event is InputEventKey and event.pressed and not event.echo:
@@ -435,6 +437,7 @@ func toggle(key):
 		filter_list("")
 		search.grab_focus()
 	else:rebuild()
+	if key!="tools":preload("list_input.gd").reveal(scroller)
 	sync()
 
 func editor(parent,placeholder:String,value:String):
