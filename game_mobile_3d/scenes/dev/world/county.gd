@@ -130,6 +130,11 @@ func lot_home(lot,urban:=false):
 		p.reserve(0,1.,source.width*2.+1.,source.depth*2.+4.)
 		p.shade(0,0,source.width*2.,source.depth*2.,1.4,.74)
 		p.buildings+=1
+	if id=="Farm-G":
+		p.patch(0,8.93,1.77,6.14,"b9a37c",-.053)
+		p.patch(-3.04,12.88,7.86,1.73,"baa27c",-.051)
+		p.frame=Transform3D.IDENTITY
+		return
 	if id=="Six-P":
 		p.patch(0,6.24,10.75,2.35,"bdad92",.006)
 		p.frame=Transform3D.IDENTITY

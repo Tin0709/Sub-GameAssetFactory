@@ -22,6 +22,8 @@ func tour(w,key):
 	var route=[Vector2(0,10.5),Vector2(0,3.25),Vector2(2.5,2.88),Vector2(-3.8,2.91),Vector2(-.32,2.86),Vector2(-.32,-1.58),Vector2(-3.45,-1.58),Vector2(-3.45,-7.82)]
 	if key.begins_with("Farm-"):
 		route=[Vector2(0,11.),Vector2(0,2.8),Vector2(0,.3),Vector2(-1.18,0),Vector2(1.18,0),Vector2(0,-.73),Vector2(0,-2.35)]
+	if key=="Farm-G":
+		route=[Vector2(0,10.5),Vector2(0,3.83),Vector2(-1.51,3.83),Vector2(-1.51,-3.32),Vector2(1.51,-3.32),Vector2(1.51,3.83),Vector2(0,3.83),Vector2(0,7.)]
 	if key=="Six-P":
 		route=[Vector2(0,10.5),Vector2(0,4.6),Vector2(-2.84,4.6),Vector2(2.84,4.6),Vector2(0,4.6),Vector2(0,.18),Vector2(-3.46,.18),Vector2(-3.46,-1.47),Vector2(-3.46,.18),Vector2(2.14,.18),Vector2(2.14,-1.47),Vector2(3.58,-1.47),Vector2(3.58,1.29),Vector2(3.58,.18),Vector2(0,.18),Vector2(0,6.45)]
 	if key=="Farm-S":

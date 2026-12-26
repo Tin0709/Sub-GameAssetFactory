@@ -286,6 +286,15 @@ func run(w,path):
 					w.set_hour(h)
 					await snap(w,path,tag+"-%04d"%h)
 			return
+		if "nursery" in w.args:
+			if "outbreak" in w.args:w.cycle_state()
+			var marks={"isle":[114,51,-21,114,0,-21.05],"path":[124,1.61,-25,115,1.67,-25],"west":[97,2,-17,110,3,-22],"house":[139,1.67,-5,111,2.5,-22],"patch":[114,2,-9,112,2,-23],"yard":[135,18,-4,114,1,-21],"shed":[101,6,-38,109,2,-24],"inside":[114,1.58,-25,108,1.16,-26],"seed":[110,1.51,-23.67,108,1.03,-22],"water":[107,1.68,-26.48,110,.76,-28],"home":[108,1.54,-25,130,1.45,-25],"glass":[107,1.51,-24,110,3.78,-21],"bench":[107.47,1.65,-24.8,105.42,1.36,-25.6],"tank":[107.,1.7,-32,106.,1.68,-28.41]}
+			for tag in marks:
+				pose(w,marks[tag])
+				for h in ([480,930,1050,1260] if "hours" in w.args else [930]):
+					w.set_hour(h)
+					await snap(w,path,"%s-%04d"%[tag,h])
+			return
 		if "skyline" in w.args:
 			for tag in ["slope","rim","ridge","lawn","knob","lookout"]:
 				var base=SKYLINE[tag]
