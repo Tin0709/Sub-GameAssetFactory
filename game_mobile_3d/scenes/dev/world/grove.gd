@@ -123,6 +123,40 @@ func height_at(x,z):
 	var v=floorf(z-.5)
 	var t=x-.5-u
 	return lerpf(lerpf(map.ground(u,v),map.ground(u+1,v),t),lerpf(map.ground(u,v+1),map.ground(u+1,v+1),t),z-.5-v)
+# These receive permanent collision from StreetKit. Only stream the visuals.
+var street_markers:Array[Transform3D]=[]
+func street_tree(point:Vector3,h:float,spread:float):
+	# Group sparse streets from four neighbouring cells at their centre.
+	# Keep each rural cell separate where natural stands already use the batch.
+	var tile=Vector2i(floori(point.x/50.),floori(point.z/50.))*50
+	if absf(point.x)<100. and absf(point.z)<125.:
+		tile=Vector2i(floori(point.x/100.),floori(point.z/100.))*100+Vector2i(25,25)
+		if not catalog.has(tile):catalog[tile]={}
+	var seed_id=absi(hash(Vector2i(roundi(point.x*8),roundi(point.z*8))))
+	var kind=[2,3,2,4,3,2,3,5,4,3,2][seed_id%11]
+	var height=h/[11.11,10.19,11.96,10.44][kind-2]
+	var reach=clampf(height*spread*.94,.48,1.05)
+	var transform_tree=Transform3D(Basis(Vector3.UP,(seed_id/11%4)*PI*.5).scaled(Vector3(reach,height,reach)),point)
+	var group=catalog[tile]
+	if not group.has(kind):group[kind]=[]
+	group[kind].append(transform_tree)
+	street_markers.append(Transform3D(Basis.from_scale(Vector3(5.6*reach,h*.58,5.4*reach)),point+Vector3.UP*h*.61))
+
+func finish_street_trees():
+	if street_markers.is_empty():return
+	var proxy=MultiMesh.new()
+	proxy.transform_format=MultiMesh.TRANSFORM_3D
+	proxy.use_colors=true
+	proxy.mesh=plate
+	proxy.instance_count=street_markers.size()
+	for i in proxy.instance_count:
+		proxy.set_instance_transform(i,street_markers[i])
+		proxy.set_instance_color(i,Color("506b34").srgb_to_linear())
+	var markers=MultiMeshInstance3D.new()
+	markers.multimesh=proxy
+	overview.add_child(markers)
+	street_markers.clear()
+
 func canopy(key):
 	rng.seed=hash(key)+1971
 	var groups={}

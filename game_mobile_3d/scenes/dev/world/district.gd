@@ -106,6 +106,8 @@ func brook_reserve()->void:
 	reserve(0,62,200,14,0.)
 
 func build(_index:int)->void:
+	if not trial and not "--legacy-trees" in OS.get_cmdline_user_args():
+		street_canopy=terrain.flora.street_tree
 	east_exit=true
 	rural_exit=true
 	rng.seed=429
@@ -150,6 +152,7 @@ func build(_index:int)->void:
 		road(-46,-96,-46,-92,7.,"side")
 		road(37,104,37,106,7.,"side")
 		preload("county.gd").new().build(self)
+	terrain.flora.finish_street_trees()
 	terrain.upload_survey(self)
 	finish()
 	clay.set_shader_parameter("rural_finish",true)

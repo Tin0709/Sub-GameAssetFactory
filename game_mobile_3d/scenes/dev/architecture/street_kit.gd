@@ -335,11 +335,19 @@ func pumps(x,z,angle:=0.)->void:
 		wall(i*6,2,0,1.6,4.,3.)
 	frame=Transform3D.IDENTITY
 
+# Optional streamed street canopy. Keep the collision and the layout RNG here
+# so World and the original architecture preview retain identical positions.
+var street_canopy:Callable
 func tree(x:float,z:float,h:float,y:=0.,street:=true)->void:
 	if street:shade(x,z,1.,1.,h*.42,.76)
 	var v:=rng.randf_range(.85,1.15)
 	var leaf:=Color(["475d38","5c733c","3b5539","63773f","546739","375744"][rng.randi()%6])
 	var r:=h*.64*v
+	if street and street_canopy.is_valid():
+		wall(x,2.,z,.52,4,.52)
+		street_canopy.call(frame*Vector3(x,y,z),h,v)
+		for j in 11:rng.randf_range(.48,.81)
+		return
 	crown=true
 	box(x,y+h*.28,z,.48,h*.57,.54,"584231")
 	if street:wall(x,2.,z,.52,4,.52)
