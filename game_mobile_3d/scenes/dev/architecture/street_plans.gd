@@ -9,7 +9,7 @@ func add_home(i:int)->void:
 	var b:=Home.new()
 	place([54.8,70.,87.][i],41.,180.)
 	reserve(1.16 if i==0 else 0.,.62,18.23 if i==0 else 16.3,20.,2.62)
-	shade(0,0,11.,9.,1.95,.89)
+	if contacts:shade(0,0,11.,9.,1.95,.89)
 	add_child(b)
 	b.transform=frame
 	b.build(i)
@@ -268,7 +268,11 @@ func fork(upgrade:=false)->void:
 		house(-60+i*22,96,180,i+4)
 		house(-63-i%2*4,-28-17*i,90,i+3)
 	for i in 3:
-		if upgrade and not "--cp03" in OS.get_cmdline_user_args():add_home(i)
+		if upgrade and "--meter-homes" in OS.get_cmdline_user_args():
+			place([54.8,70.,87.][i],41.,180.)
+			reserve(1.16 if i==0 else 0.,.62,18.23 if i==0 else 16.3,20.,2.62)
+			frame=Transform3D.IDENTITY
+		elif upgrade and not "--cp03" in OS.get_cmdline_user_args():add_home(i)
 		else:house(53+17*i,41,180,i+1)
 		if i>0 or not upgrade:house([13,27,53][i],[-29,-38,-53][i],31,i+2)
 	for p in [Vector2(-61,53),Vector2(-44,54),Vector2(-12,53),Vector2(-3,49),Vector2(21,52),Vector2(26,53),Vector2(-53,71),Vector2(-21,70),Vector2(16,74),Vector2(60,69),Vector2(64,70)]:

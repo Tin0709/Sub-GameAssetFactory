@@ -2,8 +2,14 @@ extends "res://tests/creek_03.gd"
 func run():
 	await setup()
 	await wait_frames(6)
-	if mode=="walk":
-		await journey()
+	if mode in ["walk","perf","ram","light","clip","route"]:
+		match mode:
+			"walk":await journey()
+			"perf":await performance()
+			"ram":await memory_steps()
+			"light":await daylight()
+			"clip":await replay()
+			"route":await access()
 		lab.command("back")
 		quit(int(fail))
 		return
@@ -43,6 +49,7 @@ func journey():
 	lab.get_node("Interface").show()
 	await click_ui("block")
 	await capture("district")
+	board("district_ui")
 	for i in 3:
 		await click_ui("house"+str(i))
 		m=s.home()
@@ -52,7 +59,7 @@ func journey():
 			await wait_frames(34)
 			var v=m.to_local(s.player.position)
 			var p=m.stops[j]
-			print("GO ",m.name,j," ",v," ",s.location)
+			check(s.location!="","room label")
 			check(Vector2(v.x-p[1],v.z-p[2]).length()<.107 and abs(v.y-(p[3] if p.size()>3 else 0.))<.109,"spawn "+m.name+str(j))
 			await capture(m.name+"go"+str(j))
 		board(m.name+"walk")
@@ -75,3 +82,125 @@ func journey():
 	check(s.player.position.y<.15,"descend")
 	await capture("down")
 	board("stairs")
+
+func caster_counts(node):
+	var a:=[0,0]
+	for child in node.find_children("*","GeometryInstance3D",true,false):
+		if child.cast_shadow!=0 and child.is_visible_in_tree():
+			a[0]+=1
+			a[1]+=child.multimesh.instance_count if child is MultiMeshInstance3D else 1
+	return a
+
+func memory_steps():
+	check(s.plan.homes.is_empty(),"use --meter-homes")
+	for i in 4:
+		if i>0:
+			s.plan.add_home(i-1)
+			s.lighting()
+			s.frame_view()
+		await wait_frames(60)
+		print("MEM ",i," ",Performance.get_monitor(Performance.MEMORY_STATIC)," ",RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_VIDEO_MEM_USED)," ",RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TEXTURE_MEM_USED)," ",RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_BUFFER_MEM_USED))
+		if i>0:
+			var h=s.plan.homes[i-1]
+			print("PRIVATE ",h.name," ",h.count*80," ",h.joint_span*h.joint_span*12*216," ",192*184*4*(2 if i==3 else 1)," ",caster_counts(h))
+			check(h.atlas==m.atlas and h.chamfer==m.chamfer and h.cube==m.cube,"kit sharing")
+			check(h.shared_batches.contacts!=m.shared_batches.contacts,"private contacts")
+
+func performance():
+	log_file=FileAccess.open(out.path_join("timing.csv"),FileAccess.WRITE)
+	log_file.store_line("shot,frame,gpu,cpu,delta,draws,primitives")
+	for phase in [1,3]:
+		lab.lighting.set_phase(phase)
+		m=s.plan.station
+		wide(38,27,56,Vector3(-28.,2.,5.))
+		await probe("junction"+str(phase))
+		wide(14,40,85,Vector3(-3.,2.,21.))
+		print("CASTERS all ",caster_counts(s.plan))
+		await probe("all"+str(phase))
+		await capture("town"+str(phase))
+		if s.plan.homes.is_empty():continue
+		for h in s.plan.homes:check(not h.interior_shown,"interior range cull")
+		s.neighbourhood()
+		await probe("homes"+str(phase))
+		await capture("district"+str(phase))
+		s.select_house(2)
+		s.next_stop(7)
+		await wait_frames(45)
+		print("CASTERS cut ",caster_counts(s.plan.homes[2]))
+		await probe("upstairs"+str(phase))
+		await capture("jade"+str(phase))
+		s.residential=-1
+	log_file.close()
+	board("perf")
+
+func daylight():
+	for h in s.plan.homes:
+		m=h
+		for j in 4:
+			lab.lighting.set_phase(j)
+			wide(194 if h.style==1 else 207,22,15.47,Vector3(.32,1.474,1.89))
+			await capture(h.name+"outside"+str(j))
+			var a=h.shots[[1,4,2][h.style]]
+			await street_eye(h.name+"in"+str(j),Vector3(a[1],a[2],a[3]),Vector3(a[4],a[5],a[6]),69.)
+			s.inspect_lower=true
+			s.command("roof")
+			await wait_frames(33)
+			await capture(h.name+"cut"+str(j))
+			check(h.cover.hidden and (h.style!=2 or h.storey.hidden),"preserve casters")
+			s.command("roof")
+			s.inspect_lower=false
+			await wait_frames(33)
+		board(h.name+"light")
+		s.command("age")
+		lab.lighting.set_phase(2)
+		await street_eye(h.name+"aged",Vector3(3.26,1.731,12.),Vector3(.24,1.426,4.61),64.)
+		s.command("age")
+		images.clear()
+
+func replay():
+	var frame:=0
+	for i in 3:
+		lab.lighting.set_phase([1,2,1][i])
+		s.select_house(i)
+		m=s.home()
+		s.set_lens(3)
+		s.orbit=PI
+		s.pitch=.835
+		s.zoom=.654
+		await wait_frames(40)
+		Input.action_press("move_forward")
+		for j in (310 if i==2 else 192):
+			await physics_frame
+			if j==[89,103,183][i]:Input.action_release("move_forward")
+			if i==2:
+				if j==111:Input.action_release("move_forward")
+				if j==125:Input.action_press("move_forward")
+				if j==193:Input.action_press("move_backward")
+				if j==298:Input.action_release("move_backward")
+				if j in [118,184,309]:print("STAIR ",j,m.to_local(s.player.position))
+				if j==185:check(s.player.position.y>3.16,"up")
+			elif j>105:
+				s.orbit+=.015
+				s.zoom=.654-.11*sin((j-105)*.035)
+			if j%2==0:
+				await record(frame)
+				frame+=1
+		print("END ",m.name," ",m.to_local(s.player.position))
+		check(s.player.position.y<.14,"down")
+		if i<2:check(m.to_local(s.player.position).z<3.1,"entry")
+	board("replay")
+
+func access():
+	# Walkable disc centres on a 10 cm grid from the same shapes as Jade.
+	for h in s.plan.homes:
+		var rows:=[]
+		for part in h.solid.get_children():
+			var basis:Basis=part.basis
+			if absf(basis.y.y)<.999:continue
+			var half:Vector3=(basis*part.shape.size).abs()*.5
+			var p:Vector3=part.position
+			rows.append([p.x,p.y,p.z,half.x,half.y,half.z])
+		var f:=FileAccess.open(out.path_join(h.name+".json"),FileAccess.WRITE)
+		f.store_string(JSON.stringify([rows,h.stops,h.rooms.size()]))
+		f.close()
+	await wait_frames(2)
