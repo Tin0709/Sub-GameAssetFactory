@@ -204,12 +204,12 @@ func cladding(x:float,lo:float,hi:float,w:float)->void:
 	var h:=hi-lo
 	var y:=(lo+hi)*.5
 	box(x,y,0,w,h,.274,paint,BRICK if style==0 else WOOD)
-	box(x,y,-.148,w,h,.035,paper,CLOTH)
-	if lo==0.:box(x,.103,-.184,w,.206,.06,CEDAR,WOOD,.009)
+	box(x,y,-.15125,w,h,.0285,paper,CLOTH)
+	if lo==0.:box(x,.103,-.18975,w,.206,.0485,CEDAR,WOOD,.009)
 	if style>0:
 		for j in range(1,13):
 			var yy:=j*.231
-			if yy>lo and yy<hi:box(x,yy,.147,w,.039,.048,Color(paint).darkened(.121),WOOD,.008)
+			if yy>lo and yy<hi:box(x,yy,.154,w,.039,.034,Color(paint).darkened(.121),WOOD,.008)
 
 func facade(x,z,yaw:float,half:float,holes:Array)->void:
 	at(x,floor_y,z,yaw)
@@ -293,7 +293,9 @@ func wall_run(x:float,z:float,yaw:float,w:float,doors:Array,return_end:=false)->
 		base((start+end)*.5,top*.5,0,end-start,top,.162,paper,CLOTH,0.)
 		var a:float=start+.106 if slot>0 else start
 		var b:float=end-.106 if slot<doors.size() else end+(.028 if return_end else 0.)
-		if b>a:box((a+b)*.5,.093,0,b-a,.186,.218,CEDAR,WOOD,0.)
+		if b>a:
+			for side in [-1,1]:
+				box((a+b)*.5,.093,side*.095,b-a,.186,.028,CEDAR,WOOD)
 		if slot==doors.size():break
 		var door:float=doors[slot]
 		for k in [-1,1]:
@@ -321,8 +323,8 @@ func gable(x,z,half,span,base_y,rise,c,steps:int,hip:=0.,yaw:=0.)->void:
 		var a:float=half-hip*i/steps
 		for k in [-1,1]:
 			var f:float=k*(span-run*(i+.5))
-			box(0,dy*i,f,2*a,dy+.085,run+.04,c,TAR,.014)
-			box(0,dy*i+.017,f+k*run*.5,2*a+.022,.076,.079,Color(c).lightened(.076),TAR,.011)
+			box(0,dy*i,f,2*a,dy+.085,run,c,TAR,.014)
+			box(0,dy*i+.017,f+k*(run*.5+.0395),2*a+.022,.076,.079,Color(c).lightened(.076),TAR,.011)
 		# Project solid stepped infill directly onto the ceiling edge.
 		# Small portico gables close to their own eave instead.
 		var sill:float=(floor_y+3.0625-base_y) if yaw==0. else -.19
@@ -458,9 +460,9 @@ func furnish()->void:
 	if style==2:
 		stargazing()
 		return
-	at(-1.817,1.748,2.939,90)
+	at(-1.8415,1.748,2.939,90)
 	landscape()
-	at(-3.697,1.816,-.124,180)
+	at(-3.697,1.816,-.1185,180)
 	landscape()
 	at(.44,0,3.96)
 	chest(.822,2)
@@ -638,11 +640,7 @@ func quilting()->void:
 	# A quilt from the same three fabrics as the bed, armchair and apron.
 	at(3.341,0,3.433,180)
 	table(2.41,1.028,.793)
-	for i in 6:
-		for j in 4:
-			var c:String=[LINEN,"538581",WINE,BIRCH][(abs(2-i)+abs(1-j))%4]
-			box(.089+i*.168,.806,-.253+j*.174,.166,.022,.172,c,CLOTH,.005)
-			box(.089+i*.168,.819,-.253+j*.174,.069,.011,.073,LINEN,CLOTH)
+	box(.509,.806,.008,1.008,.022,.696,LINEN,PATCHWORK,.004)
 	box(-.566,.833,0,.893,.113,.481,INK,METAL,.02)
 	box(-.877,1.093,0,.206,.51,.354,TEA_COLOR,METAL,.034)
 	box(-.566,1.269,0,.817,.198,.308,TEA_COLOR,METAL,.029)
@@ -655,14 +653,14 @@ func quilting()->void:
 	chest(1.9)
 	for j in 4:box(.273,.976+j*.087,0,.781,.088,.454,[WINE,BIRCH,MOSS,LINEN][j],CLOTH,.028)
 	for j in 5:box(-.68+.111*j,1.014,0,.093,.171,.107,[WINE,MOSS,BIRCH,LINEN,DENIM][j],CLOTH,.012)
-	at(3.471,1.96,.495)
+	at(3.471,1.96,.4765)
 	landscape()
 const TEA_COLOR:="2a615e"
 
 func colonial()->void:
 	for j in 2:
 		floor_y=j*H
-		envelope([[-3.26,1.96,.925],[0.,1.47] if j==0 else [0.,1.222,1.1],[3.26,1.96,.925]],[[-3.88,.824,1.305],[0.,1.16,.991],[3.912,.841,1.682]],[[-2.753,1.337,1.039],[2.617,1.545,.996]],[[-2.614,1.57,.983],[2.502,1.427,1.063]])
+		envelope([[-3.26,1.96,.925],[0.,1.47] if j==0 else [0.,1.222,1.1],[3.68,1.76,.925] if j else [3.26,1.96,.925]],[[-3.88,.824,1.305],[0.,1.16,.991],[3.912,.841,1.682]],[[-2.753,1.337,1.039],[2.617,1.545,.996]],[[-2.614,1.57,.983],[2.502,1.427,1.063]])
 		for k in [-1,1]:
 			wall_run(2.394 if j and k==1 else k*1.235,0,90,2.*(depth-.1655),[-3.68,3.68])
 		partition(-3.32525,0,0,4.0185)
@@ -674,7 +672,7 @@ func colonial()->void:
 			box(0,1.022,0,.172,.133,5.293,CEDAR,WOOD,.013)
 			rooms.append([Rect2(1.,-4.67,1.436,9.33),1,"Hành lang"])
 	cap()
-	gable(0,0,6.062,6.146,6.418,3.51,"3f474f",14)
+	gable(0,0,6.062,6.146,6.446,3.51,"3f474f",14)
 	at(0,0,0)
 	layer="up"
 	for k in [-1,1]:
@@ -733,7 +731,7 @@ func stargazing()->void:
 	quilt(0,0,2.75,2.227,"665a67",LINEN)
 	table(1.452,.764,.43)
 	books(-.49,.433,.117,3)
-	at(-3.472,1.954,.128)
+	at(-3.472,1.954,.1185)
 	landscape()
 	at(-4.797,0,3.272,90)
 	crt()
@@ -760,7 +758,7 @@ func stargazing()->void:
 	lamp(.691)
 	at(-4.813,H,4.465,90)
 	wardrobe()
-	at(-3.524,H+1.71,.164)
+	at(-3.524,H+1.71,.1185)
 	landscape()
 	at(-4.39,H,-1.574,180)
 	bed(DENIM,1.22)
@@ -798,7 +796,7 @@ func stargazing()->void:
 	for k in [-1,1]:box(0,0,k*.467,.283,.277,.091,IRON,METAL,.024)
 	box(0,0,.523,.204,.204,.043,SKY,GLAZE,.012)
 	box(0,0,-.62,.11,.11,.24,INK,METAL,.019)
-	at(3.863,H+1.994,.132)
+	at(3.863,H+1.994,.138)
 	box(0,0,0,2.27,1.479,.114,CEDAR,WOOD,.02)
 	box(0,0,.059,2.105,1.324,.002,"ffffff",SKY_MAP)
 

@@ -73,6 +73,7 @@ const LABEL:=128+10
 const THROW:=160+11
 const CARPET:=192+11
 const SPINE:=224+11
+const PATCHWORK:=256+11
 
 # Project a cube corner onto each adjacent plane. UV.x records the axis
 # that stays fixed while the other two move inwards by a metric bevel.

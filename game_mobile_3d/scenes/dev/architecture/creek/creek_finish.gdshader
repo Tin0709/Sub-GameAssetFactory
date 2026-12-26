@@ -91,6 +91,11 @@ void fragment(){
 		float border=max(st.x,st.y);
 		float medallion=abs(fract(1.5+unit_pos.x*4.)-.5)+st.y*5.;
 		if(abs(border-.46)<.012 || (medallion<.33 && st.x<.34))col=vec3(.81,.71,.54);
+	}else if(print_id==8.){
+		vec2 xy=(unit_pos.xz+.5)*vec2(6.,4.);
+		float tone=mod(dot(abs(floor(xy)-vec2(2.,1.)),vec2(1.)),4.);
+		if(max(abs(fract(xy.x)-.5),abs(fract(xy.y)-.5))>.198 && tone>.5)
+			col=(tone<1.5?vec3(.083,.235,.213):tone<2.5?vec3(.367,.069,.044):vec3(.72,.46,.21))*(pat+.5);
 	}else if(print_id==7.){
 		if((unit_pos.z>.475 && abs(unit_pos.y-.172)<.068) || unit_pos.y>.48)col=vec3(.85,.756,.59);
 	}

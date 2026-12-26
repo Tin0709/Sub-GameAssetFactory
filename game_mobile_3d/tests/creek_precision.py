@@ -76,7 +76,7 @@ def scan(boxes):
         axis=0 if a.d[0]>a.d[2] else 2
         for side in [a.lo[axis],a.hi[axis]]:
             if not any(b.lo[axis]-EPS<=side<=b.hi[axis]+EPS and a.depth(b,1)>1.8 and
-                       a.depth(b,2-axis)>.06 and b.layer==a.layer for b in nearby):
+                       a.depth(b,2-axis)>-EPS and b.layer==a.layer for b in nearby):
                 flag('endpoint',a,value=side,hard=True)
         for face in (a.lo[1],a.hi[1]):
             if not any(b.lo[1]-EPS<=face<=b.hi[1]+EPS and a.depth(b,axis)>min(.05,a.d[axis]*.5)

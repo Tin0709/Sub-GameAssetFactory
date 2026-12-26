@@ -181,7 +181,9 @@ func cold_wall(n:int,width:float,labels:=["MILK","BUTTER","EGGS","CHEESE","JUICE
 		for k in [-1,0,1]:
 			box(margin*k,1.34,.51,.076,2.09,.115,IRON,METAL,.013)
 			box(margin*k+.036,1.34,.57,.023,2.01,.02,COOL,0,0.,.73)
-		for k in [-1,1]:box(k*.124,1.38,.61,.058,.59,.097,SILVER,METAL,.013)
+		for k in [-1,1]:
+			box(k*.124,1.38,.61,.058,.59,.097,SILVER,METAL,.013)
+			for y in [1.15,1.61]:box(k*.124,y,.555,.047,.052,.037,IRON,METAL,.004)
 		pane(0,1.36,.535,width-.08,2.04)
 		box(0,2.45,0,width,.37,1.17,GREEN,METAL,.021)
 		box(0,2.27,.28,width-.24,.053,.47,COOL,0,0.,1.3)
