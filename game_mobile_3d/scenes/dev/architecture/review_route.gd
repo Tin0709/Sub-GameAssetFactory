@@ -15,6 +15,15 @@ func setup(owner):
 	lab=owner
 	directory=lab.get_meta("review_dir","user://architecture_review")
 
+const COUNTY_GROUPS=["Cộng đồng","Thương mại","Nông nghiệp","Hạ tầng","Nhà dân"]
+
+static func county_group(lot:String)->String:
+	if CountyHome.LOTS.has(lot):return "Nhà dân"
+	if lot.begins_with("Farm-"):return "Nông nghiệp"
+	if lot=="Six-W":return "Hạ tầng"
+	if lot in ["Oak-PO","Pine-R","Six-P","Park-L","Park-S","Maple-H"]:return "Cộng đồng"
+	return "Thương mại"
+
 func entries():
 	var list:={"town":["Tổng quan","Toàn thị trấn"],"pair":["Tổng quan","Khu thương mại"],"district":["Tổng quan","Khu dân cư"],
 		"alder":["Thương mại","Alder Foods"],"finch":["Thương mại","Red Finch"]}
@@ -36,12 +45,13 @@ func entries():
 		for i in 3:list["house"+str(i+5)]=["Main Street",["Miller & Sons Hardware","Hollow Creek Pharmacy","Moonlight Video"][i]]
 	for i in (0 if "--cp03" in OS.get_cmdline_user_args() else Home.NAMES.size()):list["house"+str(i)]=["Nhà dân",Home.NAMES[i]]
 	if list.has("house12"):
-		for lot in CountyHome.CIVIC:
-			var section="Nông nghiệp" if lot.begins_with("Farm-") else "Hạ tầng" if lot=="Six-W" else "Cộng đồng" if lot in ["Oak-PO","Pine-R","Six-P","Park-L","Park-S","Maple-H"] else "Thương mại"
-			list["cp12:"+lot]=["CP12 · "+section+" · Chờ duyệt",lot+" · "+CountyHome.recipe(lot)[0]]
-		for lot in CountyHome.LOTS:
-			var spec=CountyHome.LOTS[lot]
-			list["cp12:"+lot]=["CP12 · Nhà dân · Chờ duyệt",lot+" · "+spec[0]]
+		var grouped={}
+		for section in COUNTY_GROUPS:grouped[section]=[]
+		for lot in CountyHome.CIVIC.keys()+CountyHome.LOTS.keys():
+			grouped[county_group(lot)].append(lot)
+		for section in grouped:
+			for lot in grouped[section]:
+				list["cp12:"+lot]=["CP12 · "+section+" · Chờ duyệt",lot+" · "+CountyHome.recipe(lot)[0]]
 	for i in 3:list["layout"+str(i)]=["Bố cục",Plans.TITLES[i].replace("    "," · ")]
 	if lab.furniture.available[lab.furniture.HEARTH] and lab.furniture.available[lab.furniture.ORIGINAL]:
 		list["cottage"]=["Công trình","Nhà gỗ đồng quê"]

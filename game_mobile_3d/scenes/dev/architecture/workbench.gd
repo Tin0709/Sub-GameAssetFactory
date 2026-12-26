@@ -33,6 +33,9 @@ var sheet
 var sheet_body
 var scroller
 var search
+var county_only=false
+var county_scope=""
+var county_tabs
 var memo
 var rows
 var slider
@@ -243,7 +246,7 @@ func place():
 		message.position=Vector2((shell.size.x-message.size.x)*.5,tray.position.y-54.)
 	if is_instance_valid(sheet):
 		var tools=menu=="tools"
-		var width=350 if tools else (332 if menu=="dest" else 294)
+		var width=350 if tools else (438 if county_only else 397) if menu=="dest" else 294
 		var y=header.position.y+header.size.y+8
 		var available=shell.size.y-y-16
 		sheet.position=Vector2(shell.size.x-width-14 if tools else clampf(header.position.x+tabs[menu].position.x,12,shell.size.x-width-12),y)
@@ -427,7 +430,7 @@ func route_input(event)->bool:
 				return true
 	return false
 
-func toggle(key):
+func toggle(key,county:=false):
 	# Activate the foreground budget immediately, including opens via keyboard.
 	lab.active_until=Time.get_ticks_msec()+300
 	lab.apply_budget()
@@ -435,6 +438,8 @@ func toggle(key):
 	close()
 	if old==key:return
 	menu=key
+	county_only=county
+	county_scope=""
 	lab.panel.hide()
 	freeze()
 	sheet=panel(shell)
@@ -448,7 +453,12 @@ func toggle(key):
 		button(row,"Lưu góc",record.bind(false),false,"pin","Lưu góc camera kèm trạng thái",true)
 		button(row,"Báo lỗi   F8",record.bind(true),false,"flag","Ảnh sạch kèm trạng thái và ghi chú",true)
 	elif key=="dest":
-		search=editor(sheet_body,"Tìm công trình…","")
+		search=editor(sheet_body,"Tìm tên, địa chỉ hoặc loại công trình…" if county else "Tìm công trình…","")
+		if county:
+			county_tabs=GridContainer.new()
+			county_tabs.columns=3
+			sheet_body.add_child(county_tabs)
+			fill_county_tabs()
 		search.text_changed.connect(filter_list)
 		search.text_submitted.connect(open_first)
 	elif key=="stage":label(sheet_body,"  MỐC NỘI DUNG",GOLD,13)
@@ -492,9 +502,29 @@ func editor(parent,placeholder:String,value:String):
 	return edit
 
 func browse_homes():
-	toggle("dest")
-	search.text="CP12"
-	filter_list("CP12")
+	toggle("dest",true)
+
+func choose_county(scope):
+	county_scope=scope
+	for child in county_tabs.get_children():
+		county_tabs.remove_child(child)
+		child.queue_free()
+	fill_county_tabs()
+	filter_list(search.text)
+	search.grab_focus()
+	search.caret_column=search.text.length()
+
+func fill_county_tabs():
+	var sizes={"":CountyHomes.CIVIC.size()+CountyHomes.LOTS.size()}
+	for key in Route.COUNTY_GROUPS:sizes[key]=0
+	for lot in CountyHomes.CIVIC.keys()+CountyHomes.LOTS.keys():
+		sizes[Route.county_group(lot)]+=1
+	for key in sizes:
+		var title="Tất cả" if key=="" else key
+		var chip=button(county_tabs,title+"  ·  "+str(sizes[key]),choose_county.bind(key),key==county_scope,"","Lọc theo nhóm",true)
+		chip.alignment=HORIZONTAL_ALIGNMENT_CENTER
+		chip.add_theme_font_size_override("font_size",14)
+		chip.custom_minimum_size.y=31
 
 func clear_rows():
 	for node in rows.get_children():
@@ -526,14 +556,20 @@ func filter_list(query:String):
 		var lot=id.trim_prefix("cp12:")
 		var cp12=CountyHomes.LOTS.has(lot) or CountyHomes.CIVIC.has(lot)
 		var style=CountyHomes.recipe(lot)[1] if cp12 else ""
-		if q!="" and not folded(row[1]+" "+row[0]+" "+style).contains(q):continue
+		if county_only and (not cp12 or (county_scope!="" and Route.county_group(lot)!=county_scope)):continue
+		if q!="":
+			var haystack=folded(row[1]+" "+row[0]+" "+style).replace("-"," ")
+			var terms=q.replace("-"," ").split(" ",false)
+			if not Array(terms).all(func(term):return haystack.contains(term)):continue
 		if first_match=="":first_match=id
 		if group!=row[0]:
 			group=row[0]
 			label(rows,"  "+group.to_upper(),GOLD,12).custom_minimum_size.y=26
 		if cp12:
 			var pair=stack(rows)
-			button(pair,row[1],navigate.bind(id),id==nav.current(),"",style+" · Xem tại Lab",true)
+			var dest=button(pair,row[1],navigate.bind(id),id==nav.current(),"",row[1]+" · "+style+" · Xem tại Lab",true)
+			dest.clip_text=true
+			dest.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
 			button(pair,"World",open_world.bind(lot),false,"map","Đến công trình cùng Jade")
 		else:button(rows,row[1],navigate.bind(id),id==nav.current(),"","",true)
 	if first_match=="":label(rows,"  Không tìm thấy công trình.")
@@ -542,7 +578,7 @@ func filter_list(query:String):
 
 func fit_results():
 	await get_tree().process_frame
-	if menu=="dest":sheet.size.y=minf(478.,rows.get_combined_minimum_size().y+66.)
+	if menu=="dest":sheet.size.y=minf(478.,rows.get_combined_minimum_size().y+(144. if county_only else 66.))
 
 func open_first(_q):
 	if first_match!="":navigate(first_match)
