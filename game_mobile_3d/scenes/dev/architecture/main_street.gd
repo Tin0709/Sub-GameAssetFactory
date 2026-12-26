@@ -180,7 +180,8 @@ func next_stop(index:=-1)->void:
 		return
 	if not player:return
 	if lens!=3:set_lens(3)
-	point=index if index>=0 and index<STOPS.size() else (point+1)%STOPS.size()
+	var count:int=home().stops.size() if home() else STOPS.size()
+	point=index if index>=0 and index<count else (point+1)%count
 	if home():
 		var stop:Array=home().stops[point]
 		cam_y=stop[3] if stop.size()>3 else 0.
@@ -278,12 +279,40 @@ func restore()->void:
 	lab.lighting.set_minutes(old_time)
 	DisplayServer.window_set_title("Architecture Lab   /   "+lab.title())
 
-func show_layout(index:int)->void:
+const CountyHome=preload("../world/homestead.gd")
+func preview_lot(lot:String)->void:
+	if not plan.review_pad:show_layout(3,true)
+	var aged=plan.market.aged
+	if plan.homes.back() is CountyHome:
+		var previous=plan.homes.pop_back()
+		previous.free()
+	var sample=CountyHome.new()
+	plan.add_child(sample)
+	sample.position=Vector3(-88,0,41)
+	sample.rotation.y=PI
+	sample.build_lot(lot)
+	sample.condition(aged)
+	sample.param("finish_mode",plan.market.finish_mode)
+	sample.param("reveal_mode",plan.market.cover.mode)
+	plan.homes.append(sample)
+	var shadows=practicals.shadows
+	var enabled=practicals.enabled
+	practicals.free()
+	practicals=Pool.new()
+	plan.add_child(practicals)
+	practicals.register([plan.market,plan.station]+plan.homes)
+	practicals.shadows=shadows
+	practicals.enabled=enabled
+	select_house(plan.homes.size()-1)
+	lighting()
+
+func show_layout(index:int,review_pad:=false)->void:
 	vista=""
 	if plan:
 		if plan.market:plan.market.ambient.detach()
 		plan.free()
 	plan=Plans.new()
+	plan.review_pad=review_pad
 	residential=-1
 	inspect_lower=false
 	layout=index
@@ -443,10 +472,10 @@ func set_lens(index:int,extra:=false)->void:
 				target=home().position
 				zoom=.18
 			if lens==1:
-				orbit+=.47
+				orbit+=-.54 if home() is CountyHome else .47
 				pitch=.567
 				target=home().position+Vector3.UP*3.52
-				zoom=1.09 if residential==10 else .822
+				zoom=.69 if home() is CountyHome else 1.09 if residential==10 else .822
 			if lens==2:
 				target=home().to_global(Vector3(3.,1.59,home().depth+16.))
 				orbit+=.167

@@ -30,6 +30,7 @@ const SIZE:=[73.,65.,89.,28.]
 const HOMES:=["d6ba89","d6d0b7","9aaba3","ba8160","e2cfa9","9b5945"]
 const SHINGLES:=["635047","4d5050","654339","88453c","484a52","645346"]
 
+var review_pad:=false
 func build(index:int)->void:
 	east_exit=has_fire_plot(index==3) and not Array(OS.get_cmdline_user_args()).any(func(a):return a in ["--cp06","--cp07","--cp08"])
 	rural_exit=east_exit and "--cp09" not in OS.get_cmdline_user_args()
@@ -60,6 +61,10 @@ func build(index:int)->void:
 			homes.append(mercer)
 			buildings+=1
 		rng.state=forest_state
+	if review_pad:
+		frame=Transform3D.IDENTITY
+		reserve(-88,41,23,24,2.)
+		patch(-88,41,21.,23.5,"869449",-.092)
 	woodland()
 
 # Keep woodland RNG stable outside the motel plot and sight triangle.
@@ -387,7 +392,9 @@ func fork(upgrade:=false)->void:
 	tree(-5,14,9)
 	tree(5,11,8)
 	tree(22,4,10)
-	poles([Vector2(-87,29.25),Vector2(-58,29.25),Vector2(-27,29.25),Vector2(4,29.25),Vector2(31,29.25),Vector2(63,29.25),Vector2(92,29.25)])
+	var mill_line=[Vector2(-58,29.25),Vector2(-27,29.25),Vector2(4,29.25),Vector2(31,29.25),Vector2(63,29.25),Vector2(92,29.25)]
+	if not review_pad:mill_line.push_front(Vector2(-87,29.25))
+	poles(mill_line)
 	if upgrade:
 		poles([Vector2(-40,20),Vector2(-14,5),Vector2(11,-10),Vector2(29,-21),Vector2(57,-38),Vector2(81,-52)])
 	else:poles([Vector2(-41,19),Vector2(-17,5),Vector2(6,-9),Vector2(29,-23),Vector2(57,-40),Vector2(81,-54)])

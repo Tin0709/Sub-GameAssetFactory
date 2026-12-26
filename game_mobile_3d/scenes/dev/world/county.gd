@@ -128,7 +128,7 @@ func lot_home(lot):
 	var dst=32. if yaw==90 else absf(z-(143. if id.begins_with("Elm") else 84. if id.begins_with("Laurel") else 24.))
 	var dist=dst-(3.5 if yaw==90 else 3. if id.begins_with("Elm") or id.begins_with("Laurel") else 4.)
 	var mid=(dist+11.)/2.
-	p.patch(source.entrance,mid,1.4,dist-11.,"bcb199",.012)
+	p.patch(source.entrance,mid,1.77,dist-11.,"c3b598",.006)
 	if source.spec[7]=="car":
 		p.patch(source.width+1.79,mid,3.58,dist-11.,"aaa493",.013)
 	else:

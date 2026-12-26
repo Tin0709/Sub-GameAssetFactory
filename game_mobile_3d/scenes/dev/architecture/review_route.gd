@@ -3,6 +3,7 @@ extends RefCounted
 const RURAL=preload("creek/countryside.gd")
 const Plans=preload("res://scenes/dev/architecture/street_plans.gd")
 const Home=preload("res://scenes/dev/architecture/creek/residential.gd")
+const CountyHome=preload("../world/homestead.gd")
 const CAMS:={"top":"Từ trên xuống","orbit":"Góc ¾","front":"Mặt tiền","back":"Mặt sau","side":"Mặt bên","street":"Mặt phố","play":"Đi cùng Jade","eyes":"Góc nhìn thứ nhất"}
 var lab
 var angle:=""
@@ -34,6 +35,10 @@ func entries():
 		list.row=["Main Street","Main Street · Cả dãy"]
 		for i in 3:list["house"+str(i+5)]=["Main Street",["Miller & Sons Hardware","Hollow Creek Pharmacy","Moonlight Video"][i]]
 	for i in (0 if "--cp03" in OS.get_cmdline_user_args() else Home.NAMES.size()):list["house"+str(i)]=["Nhà dân",Home.NAMES[i]]
+	if list.has("house12"):
+		for lot in CountyHome.LOTS:
+			var spec=CountyHome.LOTS[lot]
+			list["cp12:"+lot]=["CP12 · Nhà dân · Chờ duyệt",lot+" · "+spec[0]]
 	for i in 3:list["layout"+str(i)]=["Bố cục",Plans.TITLES[i].replace("    "," · ")]
 	if lab.furniture.available[lab.furniture.HEARTH] and lab.furniture.available[lab.furniture.ORIGINAL]:
 		list["cottage"]=["Công trình","Nhà gỗ đồng quê"]
@@ -76,6 +81,7 @@ func current()->String:
 		if s.review.pair and s.residential>=5:return "row"
 		if s.review.pair:return "district" if s.home() else "pair"
 		if s.wide_area:return "farm" if s.residential==10 else "town"
+		if s.home() is CountyHome:return "cp12:"+s.home().address
 		if s.home():return "house"+str(s.residential)
 		return "finch" if s.at_finch else "alder"
 	if lab.home:return "cottage"
@@ -83,6 +89,7 @@ func current()->String:
 
 func stage()->String:
 	var id:=current()
+	if id.begins_with("cp12:"):return "CP12"
 	if id.begins_with("layout"):return "Bố cục"
 	if id.begins_with("set"):return "Nội thất"
 	if id.begins_with("item") or id=="cottage":return "Công trình"
@@ -129,14 +136,15 @@ func go(id:String):
 		lab.lighting.set_minutes(minute)
 	var s=lab.street
 	var layout:int=id.trim_prefix("layout").to_int() if id.begins_with("layout") else 3
-	if s.layout!=layout:s.show_layout(layout)
+	if s.layout!=layout or (s.plan.review_pad and not id.begins_with("cp12:")):s.show_layout(layout)
 	s.vista=""
 	s.residential=-1
 	s.inspect_lower=false
 	s.at_finch=id=="finch"
 	s.review.tab=s.review.DETAIL
 	if not s.covered:s.command("roof")
-	if id.begins_with("house"):s.select_house(id.trim_prefix("house").to_int())
+	if id.begins_with("cp12:"):s.preview_lot(id.trim_prefix("cp12:"))
+	elif id.begins_with("house"):s.select_house(id.trim_prefix("house").to_int())
 	elif id in RURAL.LOOKS:
 		s.vista=id
 		s.set_lens(1)

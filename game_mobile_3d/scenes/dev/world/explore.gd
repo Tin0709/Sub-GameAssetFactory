@@ -2,7 +2,7 @@ extends "res://scenes/dev/architecture/main_street.gd"
 var terrain
 var creek_light:=not "--cp11-light" in OS.get_cmdline_user_args()
 const Atmosphere=preload("creek_atmosphere.gd")
-func show_layout(index:int)->void:
+func show_layout(index:int,_review_pad:=false)->void:
 	plan=preload("district.gd").new()
 	plan.terrain=terrain
 	plan.trial=terrain.mode!="World"

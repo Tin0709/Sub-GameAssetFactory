@@ -32,6 +32,7 @@ const LOTS = {
 	"Ridge-6":["Trent","Hunting lodge",6.7,5.5,"cross",3.01,[1.63,6.7,2.66],"bay",-1,0,"den","936247","3d4d47",.24],
 	"Ridge-7":["Bishop","Timber house",6.6,6.54,"side",3.45,[5.73,1.55,2.32],"car",-1,1,"child","ad825a","603932",-.25]
 }
+var yaw_stops=[0.,-55.,72.,-60.,180.]
 var address:String
 var spec:Array
 var fitted=false
@@ -183,7 +184,7 @@ func build_entry():
 	# Both approach and porch are flush to avoid a phantom stair at the sidewalk.
 	at(0,0,0)
 	box(center,-.044,depth+length*.5,2.*half+.41,.12,length,HONEY,WOOD,.012)
-	var paving=11.08-face
+	var paving=11.-face
 	for j in 4:
 		box(entrance,-.065,face+(j+.5)*paving/4.,1.77,.137,paving/4.-.022,"c3b598",STONE,.006)
 	for side in [-1,1]:

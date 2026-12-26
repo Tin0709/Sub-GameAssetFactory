@@ -460,6 +460,8 @@ func toggle(key):
 	sheet_body.add_child(scroller)
 	rows=stack(scroller,true,4)
 	if key=="stage":
+		if nav.entries().has("cp12:Mill-0"):
+			button(rows,"CP12   ·   Nhà dân   /   Chờ duyệt",browse_homes,false,"dest","Chọn căn nhà để kiểm tra",true)
 		button(rows,"CP11   ·   The Creek   /   3 km²",open_world,false,"map","Mở World Exploration",true)
 		for id in nav.presets():
 			var go_layout=id=="layout"
@@ -489,6 +491,11 @@ func editor(parent,placeholder:String,value:String):
 	parent.add_child(edit)
 	return edit
 
+func browse_homes():
+	toggle("dest")
+	search.text="CP12"
+	filter_list("CP12")
+
 func clear_rows():
 	for node in rows.get_children():
 		rows.remove_child(node)
@@ -516,22 +523,19 @@ func filter_list(query:String):
 	var catalog=nav.entries()
 	for id in catalog:
 		var row=catalog[id]
-		if q!="" and not folded(row[1]+" "+row[0]).contains(q):continue
+		var lot=id.trim_prefix("cp12:")
+		var cp12=CountyHomes.LOTS.has(lot)
+		var style=CountyHomes.LOTS[lot][1] if cp12 else ""
+		if q!="" and not folded(row[1]+" "+row[0]+" "+style).contains(q):continue
 		if first_match=="":first_match=id
 		if group!=row[0]:
 			group=row[0]
 			label(rows,"  "+group.to_upper(),GOLD,12).custom_minimum_size.y=26
-		button(rows,row[1],navigate.bind(id),id==nav.current(),"","",true)
-	var group_added=false
-	for lot in CountyHomes.LOTS:
-		var spec=CountyHomes.LOTS[lot]
-		var title="%s   ·   %s   /   %s"%[lot,spec[0],spec[1]]
-		if q!="" and not folded("CP12 nhà dân "+title).contains(q):continue
-		if not group_added:
-			label(rows,"  CP12   ·   NHÀ DÂN   /   CHỜ DUYỆT",GOLD,12).custom_minimum_size.y=26
-			group_added=true
-		if first_match=="":first_match="cp12:"+lot
-		button(rows,title,open_world.bind(lot),false,"map","Đến trước nhà cùng Jade",true)
+		if cp12:
+			var pair=stack(rows)
+			button(pair,row[1],navigate.bind(id),id==nav.current(),"",style+" · Xem tại Lab",true)
+			button(pair,"World",open_world.bind(lot),false,"map","Đến trước nhà cùng Jade")
+		else:button(rows,row[1],navigate.bind(id),id==nav.current(),"","",true)
 	if first_match=="":label(rows,"  Không tìm thấy công trình.")
 	fit_results.call_deferred()
 	scroller.scroll_vertical=0
@@ -541,16 +545,13 @@ func fit_results():
 	if menu=="dest":sheet.size.y=minf(478.,rows.get_combined_minimum_size().y+66.)
 
 func open_first(_q):
-	if first_match.begins_with("cp12:"):
-		open_world(first_match.trim_prefix("cp12:"))
-		return
 	if first_match!="":navigate(first_match)
 
 func navigate(id):
 	close()
 	var previous=nav.lens()
 	nav.go(id)
-	if previous in ["play","eyes"] and previous in nav.cameras() and (id in ["alder","finch","cottage"] or id.begins_with("house") or id in nav.RURAL.LOOKS):
+	if previous in ["play","eyes"] and previous in nav.cameras() and (id in ["alder","finch","cottage"] or id.begins_with("house") or id.begins_with("cp12:") or id in nav.RURAL.LOOKS):
 		nav.orient(previous)
 	sync()
 
