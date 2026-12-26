@@ -9,7 +9,7 @@ const SIZES=[Vector2i(30,24),Vector2i(30,7),Vector2i(12,7),Vector2i(24,7),Vector
 	Vector2i(16,18),Vector2i(12,14),Vector2i(16,16),Vector2i(16,16),Vector2i(30,20),Vector2i(24,20),
 	Vector2i(18,28),Vector2i(16,20),Vector2i(18,9),Vector2i(16,10),Vector2i(16,14),Vector2i(24,6),
 	Vector2i(12,12),Vector2i(16,8),Vector2i(16,20),Vector2i(12,20),Vector2i(20,16),Vector2i(16,14),
-	Vector2i(12,18),Vector2i(24,8),Vector2i(20,16),Vector2i(16,16)]
+	Vector2i(12,18),Vector2i(24,8),Vector2i(20,16),Vector2i(16,16),Vector2i(32,24),Vector2i(32,16)]
 const LABELS=["0","1","2","3","4","5","6","7","8","9","10","01","02","03","04","05","GRAIN","SOUP","TEA","SOAP","HOME",".89",".49",".79",".59",".69","MILK","BUTTER","EGGS","CHEESE","JUICE","SODA","BEER","FRESH DAILY","BAKERY","ALDER","SERVICE","1.25","PACKING","CLOSED","PHONE","POP","FINCH","SELF","WASTE","ICE","AIR","PAY HERE","CASH","2.49","LOTTO","HOUSE","DECAF","DARK","FRESH COFFEE","CREEK","TROUT DERBY","LIVE","BAIT","RED","REG","PLUS","SUPER","1.19","1.29","1.39","OPEN  24 HRS","LOCAL","ORCHARD","PEACHES","PEACHES .69","STOCK","STAFF","BREAK","OFFICE","WC","COLD","EXIT","ENTER","RESTROOM","NO FUEL","WELCOME","32","34","36","38","40","42","44","46","48","50"]
 var font
 func letters(label,x,y,c):
@@ -204,9 +204,8 @@ func stock(i):
 				var x=2+j*10
 				bar(x,17,8,5,"b9ce9f")
 				bar(x,23,8,7,["ffb441","e67b47","88b994"][j])
-				for k in 2:
-					numeral([8,7,8,9,9,3][j*2+k],x+k*3+1,24,coal)
-					bar(x+1+3*k,18,2,3,dusk)
+				for k in 2:numeral([8,7,8,9,9,3][j*2+k],x+k*4,24,coal)
+				for k in 3:bar(x+1+2*k,18,1,3,dusk)
 		21:
 			page.fill(Color("443934"))
 			bar(1,1,23,12,"17252c")
@@ -302,7 +301,12 @@ func stock(i):
 		39:
 			bar(0,0,16,1,shade)
 			for x in [3,6,9,12]:bar(x,1,1,7,sun)
-		40,41:
+		41:
+			outline(0,shade)
+			bar(2,2,6,2,"9c6041")
+			for j in 5:bar(2,6+2*j,8-j%3,1,"856b59")
+			bar(9,15,2,3,"af4035")
+		40:
 			outline(0,shade)
 			bar(1,2,10,2,ivory)
 			for j in range(3,13):bar(j,4+j%3,2,2,["ad5241","608773","50779b"][j%3])
@@ -337,6 +341,25 @@ func stock(i):
 		47:
 			outline(1,sun)
 			for x in range(2,15,3):bar(x,3,1,10,shade)
+
+		48: # Creek trout notice
+			page.fill(Color("e6cd92"))
+			letters("CREEK",1,1,"28414c")
+			for j in 7:
+				bar(5,10+j,5-abs(3-j)/2,1,"386e65")
+				bar(9+abs(3-j)*2,10+j,19-abs(3-j)*4,1,"2b6459")
+			bar(11,14,14,1,"db823c")
+			bar(23,12,2,1,ivory)
+			for x in [2,29]:bar(x,2,1,1,"b63629")
+		49:
+			page.fill(Color("f3e3c1"))
+			outline(0,"d1b786")
+			for j in 8:
+				var row=[[1,5],[2,7],[3,9],[4,12],[0,12],[2,11],[5,10],[7,9]][j]
+				bar(4+row[0]*2,4+j,(row[1]-row[0])*2,1,"c43528")
+			bar(24,8,2,1,coal)
+			bar(28,8,2,1,"ec941c")
+			bar(14,10,6,1,"ec941c")
 
 func numeral(d,x,y,c):
 	for j in 5:

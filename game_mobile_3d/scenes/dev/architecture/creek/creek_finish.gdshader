@@ -23,7 +23,7 @@ uniform sampler2D plates : source_color, filter_nearest, repeat_disable;
 uniform int circuit=0;
 uniform vec2 envelope=vec2(16.8,9.73);
 uniform sampler2D stitch : source_color, filter_linear_mipmap, repeat_disable;
-uniform vec2 panel_sizes[48];
+uniform vec2 panel_sizes[50];
 
 varying flat vec2 panel_face;
 varying vec3 unit_pos;
@@ -131,7 +131,7 @@ void fragment(){
 		int tile=int(panel_face.x);
 		bool coarse=panel_face.y>0.;
 		bool lettering=print_id>=128.;
-		vec2 dim=lettering?vec2(spec.x,7.):panel_sizes[clamp(tile,0,47)];
+		vec2 dim=lettering?vec2(spec.x,7.):panel_sizes[clamp(tile,0,49)];
 		int label=int(print_id)-128;
 		vec2 origin=lettering?vec2(float(label%6)*84.,200.+float(label/6)*20.):vec2(float(tile%12),float(tile/12))*40.;
 		vec2 px=UV*dim;
