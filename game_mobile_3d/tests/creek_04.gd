@@ -115,7 +115,7 @@ func performance():
 		m=s.plan.station
 		wide(38,27,56,Vector3(-28.,2.,5.))
 		await probe("junction"+str(phase))
-		wide(14,40,85,Vector3(-3.,2.,21.))
+		wide(10,40,91,Vector3(-16.,2.,19.))
 		print("CASTERS all ",caster_counts(s.plan))
 		await probe("all"+str(phase))
 		await capture("town"+str(phase))
@@ -238,7 +238,7 @@ func sight():
 	for j in 86:await physics_frame
 	Input.action_release("move_backward")
 	check(s.player.position.y<.15,"reverse")
-	s.player._reset_map_actor_at(Vector3(62.,.01,48.65),.15)
+	s.player._reset_map_actor_at(Vector3(61.25,.01,48.34),.15)
 	for j in 4:
 		s.orbit=PI*.5*j
 		await wait_frames(20)

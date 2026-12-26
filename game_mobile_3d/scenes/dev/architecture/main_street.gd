@@ -157,7 +157,7 @@ func next_stop(index:=-1)->void:
 # Look from each visit marker towards the activity, not always due north.
 func home_yaw()->float:
 	if point<0:return PI
-	var angles:Array=[[0.,-112.,-43.,27.,151.,7.,4.,92.],[0.,51.,42.,-19.,-148.,1.,0.,61.],[0.,46.,-45.,62.,0.,148.,23.,-88.]]
+	var angles:Array=[[0.,-112.,-43.,27.,151.,7.,4.,92.],[0.,51.,42.,-19.,-148.,1.,0.,61.],[0.,46.,-45.,62.,0.,148.,23.,-141.]]
 	return PI+deg_to_rad(angles[residential][point])
 
 func pov()->void:
@@ -168,7 +168,7 @@ func pov()->void:
 	zoom=1.
 	orbit=(home_yaw() if eyes else PI+.49) if home() else (deg_to_rad(31.) if eyes else atan2(ARM.x,ARM.z))
 	if home() and not eyes:zoom=.66
-	pitch=.067 if eyes else asin(ARM.y/ARM.length())
+	pitch=(.269 if home() and point>=0 else .067) if eyes else asin(ARM.y/ARM.length())
 	frame_view()
 
 func prepare(owner_lab)->void:

@@ -151,7 +151,7 @@ func header(p,s,x:float)->void:
 		chip(p,x+374,y,100,"Toàn phố  Q","pair",pair or s.lens==0,true)
 	else:
 		p.text(x+159,47,s.Plans.TITLES[s.layout],15,AMBER)
-		chip(p,x+340,y,134,"Về phố CP03","layout3")
+		chip(p,x+340,y,134,"Về phố CP04","layout3")
 	rule(p,x+489,y)
 	row(p,x+504,y,356,s.VIEWS,"lens",s.lens if not s.eyes and shot<0 and not pair else -1)
 	if detailed:chip(p,x+860,y,104,"Mắt Jade  F","pov",s.eyes)

@@ -145,6 +145,8 @@ func observe(loc:Vector3,follow:bool,force:bool,inspect_lower:bool,dist:float,cl
 	param("cutaway",follow)
 	param("eye_distance",dist)
 	if glass_mat:
+		var outside:=absf(f.x)>width or absf(f.z)>depth
+		glass_mat.set_shader_parameter("room_glow",mat.get_shader_parameter("night") if outside and not aged and not cut else 0.)
 		glass_mat.set_shader_parameter("following",follow)
 		glass_mat.set_shader_parameter("eye_distance",dist)
 	var show_inside:=cut or close or cover.amount>0.
@@ -652,7 +654,7 @@ func colonial()->void:
 		zone(0,4.057*s,2.536,2.94,"Chiếu nghỉ",1)
 		zone(-3.421,2.77*s,4.173,5.42,"Phòng ngủ" if s>0 else "Phòng trẻ",1)
 		zone(3.421,2.77*s,4.173,5.42,"Thiên văn" if s>0 else "Thư phòng",1)
-	stops=[["Lối vào",0.,7.085],["Phòng khách",-2.383,3.846],["Bếp",1.959,-3.531],["Tắm và giặt",-2.307,-3.85],["Cầu thang",0.,3.74],["Phòng trẻ",-2.425,-3.894,H],["Phòng ngủ",-2.477,3.85,H],["Thiên văn",3.273,3.689,H]]
+	stops=[["Lối vào",0.,7.085],["Phòng khách",-2.383,3.846],["Bếp",1.959,-3.531],["Tắm và giặt",-2.307,-3.85],["Cầu thang",0.,3.74],["Phòng trẻ",-2.425,-3.894,H],["Phòng ngủ",-2.477,3.85,H],["Thiên văn",3.016,2.731,H]]
 	shots=[["Cổng",8.,2.23,16.9,0.,3.542,4.87],["Cầu thang",0.,1.598,4.981,0.,2.24,-2.23],["Phòng khách",-1.809,1.57,4.559,-3.709,.94,1.721],["Bếp",2.054,1.613,.407,3.28,1.23,-5.12],["Phòng trẻ",-1.732,4.8,-4.404,-3.555,4.394,-1.513],["Phòng ngủ",-1.953,4.79,4.472,-3.825,4.213,.591],["Góc đọc",2.694,4.752,-4.919,3.78,4.14,-1.373],["Thiên văn",2.67,4.875,2.409,3.919,4.492,3.864]]
 
 func stairs()->void:
@@ -689,7 +691,7 @@ func stargazing()->void:
 	at(-4.797,0,3.272,90)
 	crt()
 	at(-3.373,0,-4.264)
-	washroom()
+	washroom(true)
 	at(-4.859,0,-1.817,90)
 	tub()
 	at(-2.089,0,-.715,180)
@@ -749,7 +751,7 @@ func stargazing()->void:
 	for k in [-1,1]:box(0,0,k*.467,.283,.277,.091,IRON,METAL,.024)
 	box(0,0,.523,.204,.204,.043,SKY,GLAZE,.012)
 	box(0,0,-.62,.11,.11,.24,INK,METAL,.019)
-	at(3.863,H+1.994,.168)
+	at(3.863,H+1.994,.132)
 	box(0,0,0,2.27,1.479,.114,CEDAR,WOOD,.02)
 	box(0,0,.071,2.105,1.324,.052,"203748",CLOTH)
 	for i in 26:box(.967*cos(i*4.31),.531*sin(i*1.731),.108,.047,.042,.033,LINEN,METAL,.006,.67)
