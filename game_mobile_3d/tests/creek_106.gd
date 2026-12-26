@@ -13,6 +13,10 @@ var last_time=-1
 var last_state=-1
 
 func run():
+	if DisplayServer.get_name()=="headless":
+		push_error("The mesh survey and capture require a rendering driver.")
+		quit(1)
+		return
 	var args=OS.get_cmdline_user_args()
 	base_dir=args[0]
 	mode=args[1]
@@ -57,7 +61,9 @@ func run():
 		if installed:
 			s.command("aged" if story else "fresh")
 			await wait_frames(8)
-		survey106(catalog)
+		if not survey106(catalog):
+			quit(1)
+			return
 	else:
 		var path=base_dir.path_join(args[2]+".json")
 		var jobs=JSON.parse_string(FileAccess.get_file_as_string(path))
@@ -149,7 +155,7 @@ func survey106(cat):
 			remember(shape_id,b.chamfer if shape_id==1 else mm.mesh)
 			for j in mm.instance_count:
 				var t=mm.get_instance_transform(j)
-				if installed:t=(b.global_transform.affine_inverse()*b.batch_nodes[bucket].global_transform)*t
+				if installed and b.layers.has(layer):t=b.layers[layer].transform*t
 				var ink=mm.get_instance_custom_data(j)
 				var uid=ids.get(str(k,bucket,":",j),"")
 				entries.append([layer,shape_id,uid,ink.r,ink.g,ink.a]+array_of(t)+[mm.get_instance_color(j).to_html(false)])
@@ -169,6 +175,8 @@ func survey106(cat):
 					entries.append(["glass",0,"",0,-1,0]+array_of(t)+["glass"])
 		print("SURVEY ",k," ",entries.size()," shapes ",site.hits0.size())
 	write_data("world",{"buildings":s.plan.buildings,"sites":meta,"meshes":unit_shapes,"items":props,"jade":hit,"speeds":[s.player.walk_speed,s.player.run_speed]})
+
+	return true
 
 func expose(job):
 	var b=sites[job.site]
