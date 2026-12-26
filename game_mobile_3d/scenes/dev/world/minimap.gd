@@ -124,9 +124,6 @@ func paint_streets():
 		roof(Vector2(item.position.x,item.position.z),dimensions[i] if i<dimensions.size() else Vector2(12,10),-item.rotation.y)
 	for item in [plan.market,plan.station]:
 		roof(Vector2(item.position.x,item.position.z),Vector2(34,20) if item==plan.market else Vector2(19,10),-item.rotation.y)
-	if not plan.trial:
-		for shed in [Vector2(-535,65),Vector2(-432,65),Vector2(234,312)]:
-			roof(shed,Vector2(10,6))
 	if plan.clinic:roof(Vector2(-150,-16),Vector2(37,26))
 
 func paint_overlay():

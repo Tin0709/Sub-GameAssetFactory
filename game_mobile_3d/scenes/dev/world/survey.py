@@ -122,6 +122,11 @@ mat[(bank>0)&(bank<1.8)&(cos(z*.3)>0)]=5
 routes=[[[185,-32],[196,-64],[221,-75],[255,-59],[320,-41],[353,-65],[364,-88]],[[324,24],[320,-41]],[[153,24],[157,80],[189,97],[247,79],[298,65],[336,91],[340,200],[361,267],[367,287]],[[254,-55],[246,-86],[229,-103],[214,-132],[203,-184],[168,-285],[100,-480]],[[37,374],[150,353],[231,313],[387,289],[480,374],[614,482],[738,565]], [[-323,143],[-375,168],[-456,291],[-586,319],[-610,420],[-700,706]], [[-255,24],[-282,-59],[-205,-148],[-146,-167]],[[1100,447],[937,438],[800,422],[678,390],[607,398]]]
 # Keep existing footpaths distinct from machinery entrances.
 routes.extend(f[-1] for f in FIELDS)
+# Turning aprons off the existing field routes. Price hay loading is north
+# of the through lane, not in the middle of its wheel tracks.
+routes.extend([[(-519,67),(-522,66),(-525,65),(-532,65)],
+               [(-440,24),(-439,36),(-433,47),(-432,62)],
+               [(237,311),(235,309),(234,306),(234,300)]])
 for j,path in enumerate(routes):
     line=np.zeros_like(mat)
     cv2.polylines(line,[(spline(path)-[x0,z0]).astype('int32')],False,1,1)
@@ -170,9 +175,13 @@ for i,X,Z,R,k in lots:
 h[clinic<=0]=0
 h[box(364,-98,12,12)<=0]=6
 mat[(h>=water)&(mat==4)]=3
-for bx,bz in [(-535,65),(-432,65),(234,312)]:
-    level(box(bx,bz,7,6),0,14)
-    mat[box(bx,bz,7,6)<0]=13
+for bx,bz,sx,sz in [(-535,65,8,0),(-432,65,0,-7),(234,297,0,7)]:
+    level(box(bx+sx,bz+sz,10,8),0,15)
+    level(box(bx,bz,7,7),0,14)
+    mat[box(bx,bz,7,7)<0]=13
+    mat[(box(bx+sx,bz+sz,6,5)<0)&(mat<3)]=13
+# Keep the full pickup wheelbase on grade while turning west off the hay apron.
+level(box(233,312,12,7),0,15)
 # No stems or trunks in the bridge approaches and farm fence lines.
 for bx,bz,L in [(310,18,29),(386,14,30),(332,45,41),(134,117,17),(-580,75,44),(-515,-2,38),(220,318,46),(872,81,32)]:
     strip=(abs(z-bz)<1)&(x>=bx-1)&(x<=bx+2.5*L)&(mat<3)

@@ -82,6 +82,17 @@ func run():
 	for i in 10:await physics_frame
 	for x in [78.47,85.25]:
 		section("Pike bay "+str(x),[Vector2(x,21.5),Vector2(x,-3.)],2.18,5.25,2.29)
+	for row in world.street.plan.yards:
+		var shed=row[2]
+		if not shed.address.begins_with("Farm-"):continue
+		var threshold=shed.to_global(Vector3(0,0,.9))
+		var turn=shed.to_global(Vector3(0,0,11.))
+		world.teleport(turn.x,turn.z)
+		for frame in 4:await physics_frame
+		section(shed.address+" yard",[Vector2(turn.x,turn.z),Vector2(threshold.x,threshold.z)],2.15,4.62,2.28)
+	world.teleport(234.,311.)
+	for frame in 4:await physics_frame
+	section("Price bypass",[Vector2(228.,314.),Vector2(235.,310.7),Vector2(240.,308.)],2.12,4.77,2.3)
 	var homes=preload("homestead.gd")
 	var curb={}
 	for row in homes.BLOCKS:curb[row[0]]=row[4]

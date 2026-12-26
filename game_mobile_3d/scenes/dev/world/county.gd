@@ -62,15 +62,6 @@ func build(plan):
 	mill_green()
 	for a in [[310,18,29],[386,14,30],[332,45,41],[134,117,17],[-580,75,44],[-515,-2,38],[220,318,46],[872,81,32]]:
 		fence(a[0],a[1],a[2])
-	for x in [-535,-432,234]:
-		var z=65 if x<0 else 312
-		p.place(x,z,0)
-		var h=land.ground(x,z)
-		for j in 6:
-			p.box(-4+j*1.65,h+2.,0,1.64,4.,6.,"884438" if j%2 else "964d39")
-		p.box(0,h+1.65,3.03,3.4,3.36,.17,"493f32")
-		p.wall(0,h+2,0,10,4,6)
-		p.gable(0,0,10,6,h+4,2.4,"554840")
 	p.frame=Transform3D.IDENTITY
 	for loc in [Vector2(648,27),Vector2(-44,-181),Vector2(100,21),Vector2(-233,26),Vector2(38,203)]:
 		p.place(loc.x,loc.y,0)
@@ -141,6 +132,9 @@ func lot_home(lot,urban:=false):
 		p.reserve(0,1.,source.width*2.+1.,source.depth*2.+4.)
 		p.shade(0,0,source.width*2.,source.depth*2.,1.4,.74)
 		p.buildings+=1
+	if id.begins_with("Farm-"):
+		p.frame=Transform3D.IDENTITY
+		return
 	if id=="Main-W":
 		p.patch(0.,9.61,13.58,2.87,"c8bba2",.009)
 		for j in 7:p.box(-5.89+j*1.973,.018,9.66,.021,.009,2.71,"7b766e")

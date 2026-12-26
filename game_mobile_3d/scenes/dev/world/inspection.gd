@@ -214,6 +214,19 @@ func run(w,path):
 				await snap(w,path,key+"-%04d"%h)
 		return
 	if "gallery" in w.args:
+		if "sheds" in w.args:
+			var stands={"hyde":[-535,65,90],"finley":[-432,65,180],"price":[234,297,0]}
+			for key in stands:
+				var pt=stands[key]
+				var frame=Transform3D(Basis(Vector3.UP,deg_to_rad(pt[2])),Vector3(pt[0],0,pt[1]))
+				for pair in [["yard",Vector3(8,6,16),Vector3(0,1,0)],["bay",Vector3(.13,1.63,4.85),Vector3(-2,1.41,-2)],["right",Vector3(.1,1.76,2.),Vector3(4.,1.1,-.2)],["access",Vector3(7,36,33),Vector3(0,0,8)]]:
+					var eye=frame*pair[1]
+					var aim=frame*pair[2]
+					pose(w,[eye.x,eye.y,eye.z,aim.x,aim.y,aim.z])
+					for h in [480,1050,1260]:
+						w.set_hour(h)
+						await snap(w,path,key+"-"+pair[0]+"-%04d"%h)
+			return
 		if "landings" in w.args:
 			var p=w.street.player
 			for row in w.street.plan.yards:

@@ -85,6 +85,13 @@ def audit(stem):
             maximum=max(maximum,grade)
             assert kind in surface[z[-1]-10:z[-1]+11,x[-1]-10:x[-1]+11],owner
         print("Verified",len(FIELDS),"farm drives, peak grade per 10 m of stationing",maximum)
+        for bx,bz in [(-535,65),(-432,65),(234,297)]:
+            cut=np.s_[bz-z0-5:bz-z0+5,bx-x0-6:bx-x0+6]
+            assert (surface[cut]==13).all() and np.max(abs(heights[cut]))<.01
+        # Follow the through lane at Price, including the old shed footprint.
+        for ix in range(225,244):
+            iz=round(311-.45*(ix-234))
+            assert surface[iz-z0,ix-x0] in (9,10)
         assert len(set(r[0] for r in info['lots']))==28
         for tag,x,z,yaw,t in info['lots']:
             a=heights[z-z0-8:z-z0+8,x-x0-10:x-x0+10]
