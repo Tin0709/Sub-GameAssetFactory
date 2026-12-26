@@ -48,6 +48,7 @@ func setup(w):
 	streets.draw.connect(paint_streets)
 	chart.add_child(overlay)
 	overlay.draw.connect(paint_overlay)
+	w.street.plan.outbreak.visibility_changed.connect(overlay.queue_redraw)
 	add_child(caption)
 	caption.position=Vector2(10,SIZE.y+9)
 	caption.add_theme_font_size_override("font_size",13)
@@ -139,9 +140,32 @@ func paint_streets():
 		roof(Vector2(item.position.x,item.position.z),Vector2(34,20) if item==plan.market else Vector2(19,10),-item.rotation.y)
 	if plan.clinic:roof(Vector2(-150,-16),Vector2(37,26))
 
+static func barrier(canvas,pt,angle,ratio):
+	canvas.draw_set_transform(pt,angle,Vector2.ONE*ratio)
+	canvas.draw_rect(Rect2(-10,-5,20,10),INK)
+	canvas.draw_rect(Rect2(-8,-3,16,6),IVORY)
+	for i in [-6,0,6]:
+		canvas.draw_line(Vector2(i-1,3),Vector2(i+1,-3),Color("ec6029"),3.,true)
+	canvas.draw_set_transform(Vector2.ZERO,0.)
+
+const RoadGate=preload("road_gate.gd")
+
+static func barriers(canvas,w,offset,scale_m,area,ratio):
+	var rects=[]
+	if w.mode!="World" or not w.street.plan.outbreak.visible:return rects
+	for gate in w.street.plan.outbreak.get_children():
+		if not gate is RoadGate:continue
+		var pos=gate.global_position
+		var pt=offset+Vector2(pos.x,pos.z)*scale_m
+		if not area.has_point(pt):continue
+		barrier(canvas,pt,-gate.rotation.y,ratio)
+		rects.append(Rect2(pt-Vector2.ONE*10.*ratio,Vector2.ONE*20.*ratio))
+	return rects
+
 func paint_overlay():
 	var font=ThemeDB.fallback_font
 	var c=SIZE*.5
+	barriers(overlay,world,c-location*ZOOMS[zoom],ZOOMS[zoom],Rect2(Vector2.ZERO,SIZE),.78)
 	var rel=(jade-location)*ZOOMS[zoom]
 	if previous>=2 and rel.length()>12.:
 		var shrink=maxf(1.,maxf(absf(rel.x)/(c.x-7),absf(rel.y)/(c.y-7)))

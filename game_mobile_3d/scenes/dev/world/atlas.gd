@@ -4,7 +4,7 @@ var layer=0
 var targets={}
 var previous=[]
 func sync():
-	var state=[w.fly,w.camera.size,w.map_origin,w.street.player.position,w.hud.is_visible_in_tree(),layer,get_viewport_rect().size]
+	var state=[w.fly,w.camera.size,w.map_origin,w.street.player.position,w.hud.is_visible_in_tree(),layer,get_viewport_rect().size,w.street.plan.outbreak.visible]
 	if previous!=state:
 		previous=state
 		queue_redraw()
@@ -48,6 +48,15 @@ func _draw():
 	if layer==2:pins=[]
 	elif w.atlas_zoom>=1.8 and w.mode=="World":
 		preload("minimap.gd").paint_trail(self,w.valley.survey,base,scale)
+	if layer!=2 and w.mode=="World" and w.street.plan.outbreak.visible:
+		var nav=preload("minimap.gd")
+		used.append_array(nav.barriers(self,w,base,scale,usable,1.))
+		if hud:
+			var key_box=Rect2(10,screen.y-78.-2.7*f,165,29)
+			used.append(key_box)
+			draw_rect(key_box,col)
+			nav.barrier(self,key_box.position+Vector2(19,14),0.,1.)
+			draw_string(font,key_box.position+Vector2(37,19),"Rào chắn",HORIZONTAL_ALIGNMENT_LEFT,-1,f,paper)
 	for a in pins:
 		var anchor=Vector2(a[1],a[2])
 		var pt=base+anchor*scale

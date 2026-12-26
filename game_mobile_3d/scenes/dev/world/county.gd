@@ -63,21 +63,11 @@ func build(plan):
 	for a in [[310,18,29],[386,14,30],[332,45,41],[134,117,17],[-580,75,44],[-515,-2,38],[220,318,46],[872,81,32]]:
 		fence(a[0],a[1],a[2])
 	p.frame=Transform3D.IDENTITY
-	for loc in [Vector2(648,27),Vector2(-44,-181),Vector2(100,21),Vector2(-233,26),Vector2(38,203)]:
-		p.place(loc.x,loc.y,0)
-		var n=Node3D.new()
-		p.outbreak.add_child(n)
-		n.transform=p.frame
-		for j in 3:
-			var b=MeshInstance3D.new()
-			b.mesh=BoxMesh.new()
-			b.mesh.size=Vector3(2.71,.31,.13) if j==0 else Vector3(.17,1.02,.21)
-			b.position=Vector3(0,.76,0) if j==0 else Vector3(j*2.-3.,.51,0)
-			b.material_override=StandardMaterial3D.new()
-			b.material_override.albedo_color=Color("cd793d" if j==0 else "674636")
-			n.add_child(b)
-		road_label("ROAD CLOSED",Vector3(0,.76,.072),.005,n)
-	p.frame=Transform3D.IDENTITY
+	var gate=preload("road_gate.gd")
+	for post in gate.POSTS:
+		var barrier=gate.new()
+		p.outbreak.add_child(barrier)
+		barrier.build(post)
 	p.outbreak.hide()
 
 func road_label(words,xyz,sz,parent=null):

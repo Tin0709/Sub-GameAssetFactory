@@ -300,6 +300,17 @@ func run(w,path):
 						w.set_hour(h)
 						await snap(w,path,b.address+"-%d-%04d"%[i,h])
 			return
+		if "gates" in w.args:
+			w.cycle_state()
+			for entry in [["bridge",648,26,-90],["north",-44,-181,0],["edge",100,21,90],["mill",-233,26,-90],["south",38,203,0]]:
+				var back=Vector3.BACK.rotated(Vector3.UP,deg_to_rad(entry[3]))
+				var aim=Vector3(entry[1],.91,entry[2])
+				var eye=aim+back*9.4+Vector3.UP*.73
+				pose(w,[eye.x,eye.y,eye.z,aim.x,aim.y,aim.z])
+				for h in [480,1260]:
+					w.set_hour(h)
+					await snap(w,path,entry[0]+"-%04d"%h)
+			return
 		if "aftermath" in w.args:
 			w.set_hour(1005)
 			for row in w.street.plan.yards:

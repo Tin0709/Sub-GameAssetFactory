@@ -14,6 +14,10 @@ func run():
 	w.street.pitch=.44
 	w.toggle_map()
 	await wait_view("county")
+	w.cycle_state()
+	await wait_view("roadblocks")
+	assert(w.street.plan.outbreak.visible)
+	w.cycle_state()
 	var cursor=root.get_visible_rect().size*.52
 	var position=w.camera.project_position(cursor,840.)
 	w.zoom_chart(cursor,4.)
@@ -50,6 +54,11 @@ func run():
 		print("CP12 CHART OK ",label_count," ",pin," ",p)
 		break
 	assert(found)
+	w.teleport(609,25)
+	await wait_view("bridge_clear")
+	w.cycle_state()
+	await wait_view("bridge_restricted")
+	assert(w.street.plan.outbreak.visible)
 	w.queue_free()
 	await process_frame
 	quit()
