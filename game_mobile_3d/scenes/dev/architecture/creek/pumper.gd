@@ -49,6 +49,8 @@ func build(k):
 		k.box(side*1.481,2.36,3.764,.09,.346,.171,CHROME,M,.028)
 		k.frame=root.rotated_local(Vector3.UP,side*PI*.5)
 		k.box(-side*3.256,1.496,1.236,.508,.517,.036,PAINT,k.ink(60,M))
+		for joint in [2.464,3.985]:k.box(-side*joint,1.519,1.235,.029,.602,.012,DARK,M)
+		k.box(-side*3.23,1.217,1.238,1.518,.037,.019,DARK,M)
 		k.box(-side*2.601,1.757,1.249,.17,.058,.049,CHROME,M)
 		k.word("SFVFD",-side*1.851,1.57,1.242,.027,MILK,0.)
 		k.frame=root

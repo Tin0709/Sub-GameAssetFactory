@@ -50,12 +50,12 @@ func build(index:int):
 	cover.setup(mat,[layers.roof])
 	condition(false)
 	stops=[["Sân xuất xe",1.47,11.],["ENGINE 1",-4.52,4.18],["Dụng cụ",-1.38,-3.49],["Phòng trực",6.56,4.225],["Phòng chung",6.64,-1.42],["Trang bị",-3.85,-4.63],["Cửa sau",-5.74,-8.49],["Lối vào",3.33,8.66]]
-	shots=[["Mặt phố",-13.8,2.333,26.,-.32,2.431,5.5],["Hai khoang",-4.37,1.7,18.62,-4.32,2.83,6.],
+	shots=[["Mặt phố",-11.8,2.333,24.7,-1.17,2.302,6.32],["Hai khoang",-3.59,1.81,20.62,-1.17,2.55,6.],
 		["Đầu xe",-4.54,1.64,10.86,-7.52,1.41,4.38],["Bảng bơm",-3.09,1.53,2.09,-6.36,1.27,2.32],
 		["Thiết bị",-1.77,1.66,-2.42,-1.12,1.33,-6.36],["Bàn nguội",-3.73,1.63,-2.09,1.52,1.26,-2.37],
 		["Phòng trực",6.057,1.62,5.799,8.343,1.33,2.29],["Phòng sinh hoạt",9.786,1.603,-2.062,7.42,1.304,1.22],
 		["Bếp",6.282,1.66,-2.461,8.27,1.176,-6.33],["Kho",-8.57,1.69,-3.86,-9.29,1.18,-6.36],
-		["Vệ sinh",3.186,1.61,-3.563,3.15,1.02,-6.27],["Phía sau",-14.,2.2,-17.,-2.37,2.3,-5.6],
+		["Vệ sinh",3.186,1.61,-3.563,3.15,1.02,-6.27],["Phía sau",-9.65,2.24,-13.85,-4.43,2.54,-6.743],
 		["Cửa chính",5.86,1.59,12.53,4.95,1.64,7.04],["Thang và vòi",-4.32,1.83,-4.12,-7.5,1.65,-.2],
 		["Sân đỗ",14.,2.04,15.24,11.16,1.501,1.1]]
 	print("STATION ",count," batches ",batch_nodes.size()," colliders ",solid.get_child_count())
@@ -69,11 +69,12 @@ func illumination(x:float,z:float,_level:int)->Color:
 		fill+=.725/(1.+.35*p.distance_squared_to(Vector2(x,z)))
 	for a:float in [-7.45,-1.35,3.33,8.03]:
 		var dx:float=(x-a)**2
-		spill+=.855*exp(-.069*(z-7.77)**2-.147*dx)
+		spill+=.845*exp(-.042*(z-8.12)**2-.113*dx)
 		if a<0:sky+=.41*exp(-.083*(z-6.9)**2-.079*dx)
 	return Color(minf(.96,sky),minf(.94,fill),minf(1.,spill),smoothstep(-.18,.31,edge))
 
 func planting(f,stage:int)->void:
+	for j in 6:f.shrub(Vector3(5.43+j*.854,0.,17.33+.156*sin(j)),.35+.09*cos(j),j%2==1)
 	for j in 8:f.shrub(Vector3(6.2+j*.537,0.,8.36+.27*cos(j)),.41+.08*sin(j),j%3==1)
 	if stage:
 		for x in [-11.52,10.93]:
@@ -191,7 +192,16 @@ func shell():
 			var px:=x-.64+j*2.47
 			box(px,h+.236,-3.78,1.414,.472,1.152,"7b8680",ink(56,METAL))
 			box(px,h+.507,-3.78,1.554,.07,1.223,SILVER,METAL)
-	layer="roof"
+	# Siren mast and screened whistle on the high parapet.
+	box(.42,5.824,4.89,.672,.172,.652,IRON,METAL)
+	box(.42,6.364,4.89,.211,1.083,.211,SILVER,METAL)
+	box(.42,6.99,4.89,.784,.404,.784,STEEL,RIB)
+	for i in 3:box(.42,6.811+.182*i,4.89,.867,.043,.867,RESCUE,METAL)
+	box(.42,7.25,4.89,.936,.108,.936,RESCUE,METAL,.022)
+	for i in 2:
+		var x:float=-8.61+i*8.312
+		box(x,4.18,-7.209,1.399,.962,.152,STEEL,METAL,.027)
+		for j in 5:box(x,3.862+j*.158,-7.312,1.26,.071,.077,IRON,METAL)
 	box(-4.425,5.41,7.216,12.921,.173,.247,SAND,STONE,.012)
 	layer="walls"
 	box(6.43,2.91,7.276,8.92,.18,.336,RESCUE,METAL,.012)
@@ -216,7 +226,9 @@ func shell():
 		box(x,.124,-7.482,.204,.226,.493,IRON,METAL)
 
 func bay(x):
+	layer="roof"
 	masonry(x-2.57,x+2.57,5.5,4.54)
+	layer="walls"
 	for side in [-1,1]:
 		base(x+side*2.435,2.12,0,.27,4.24,.464,SAND,STONE,.018)
 		box(x+side*2.354,2.144,-.283,.113,4.288,.107,STEEL,METAL)
