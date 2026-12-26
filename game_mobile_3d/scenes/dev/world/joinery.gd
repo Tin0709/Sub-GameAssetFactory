@@ -1,7 +1,7 @@
 extends RefCounted
 ## The front gables are solid, cold attics above the roof cut. All trim
 ## follows the same roof layer so it cannot hover over the floor plan.
-const WINDOWS={"Elm-2":[3,.69,1.18],"Mill-1":[2,.87,.914],"Oak-3":[1,1.281,1.18],"Ridge-5":[3,.553,.832]}
+const WINDOWS={"Elm-5":[3,.81,1.19],"Elm-2":[3,.69,1.18],"Mill-1":[2,.87,.914],"Oak-3":[1,1.281,1.18],"Ridge-5":[3,.553,.832]}
 const TRUSSES={"Ridge-0":[3.9,2.1],"Six-1":[3.35,1.88],"Elm-6":[3.83,2.06],"Laurel-2":[4.53,2.56]}
 const BRICK=["Oak-3","Laurel-2","Elm-2","Park-2","Mill-1","Elm-0"]
 const TIMBER=["Ridge-0","Ridge-5","Six-1","Mill-3","Ridge-6"]

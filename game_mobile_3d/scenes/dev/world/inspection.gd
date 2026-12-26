@@ -594,6 +594,24 @@ func run(w,path):
 						w.set_hour(1260)
 						await snap(w,path,b.address+"-late")
 			return
+		if "parlors" in w.args:
+			for row in w.street.plan.yards:
+				var b=row[2]
+				if not b.address in ["Ridge-4","Oak-5","Elm-5"]:continue
+				for view in [[6.,5.,19.],[-8.,1.73,15.],[-13.,9.,19.]]:
+					var eye=b.to_global(Vector3(view[0],view[1],view[2]))
+					var aim=b.to_global(Vector3(0,2.2,0))
+					pose(w,[eye.x,eye.y,eye.z,aim.x,aim.y,aim.z])
+					w.set_hour(930)
+					await snap(w,path,b.address+"-"+str(int(view[1])))
+				if b.address=="Ridge-4":
+					for h in [480,1260]:
+						var eye=b.to_global(Vector3(-2.02,1.52,5.29))
+						var aim=b.to_global(Vector3(-5.94,.92,7.88))
+						pose(w,[eye.x,eye.y,eye.z,aim.x,aim.y,aim.z])
+						w.set_hour(h)
+						await snap(w,path,"tea-"+str(h))
+			return
 		if "fronts" in w.args:
 			if "originals" in w.args:
 				for i in [0,1,2,9]:

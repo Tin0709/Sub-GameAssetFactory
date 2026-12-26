@@ -19,6 +19,8 @@ var field:Image
 var high_field:Image
 var aged:=false
 var window_exposed:=false
+var glazed_return:=Rect2()
+var street_hinge_right:=false
 var dusk:=0.
 var cut:=false
 var low:=false
@@ -168,6 +170,8 @@ func observe(loc:Vector3,follow:bool,force:bool,inspect_lower:bool,dist:float,cl
 	if glass_mat:
 		var local_eye:=to_local(eye)
 		var exposed:=not cut and (absf(local_eye.x)>width or absf(local_eye.z)>depth)
+		if exposed and glazed_return.has_point(Vector2(local_eye.x,local_eye.z)) and local_eye.y<3.:
+			exposed=false
 		if exposed!=window_exposed:
 			window_exposed=exposed
 			light_windows()
@@ -240,7 +244,7 @@ func facade(x,z,yaw:float,half:float,holes:Array)->void:
 		if door:
 			var old:=frame
 			# Hang service leaves on the jamb towards the blind wall.
-			if yaw==90.:
+			if yaw==90. or (yaw==0. and street_hinge_right):
 				frame=old.translated_local(Vector3(b-.082,0.,0.)).rotated_local(Vector3.UP,-PI*.5)
 			else:frame=old.translated_local(Vector3(a+.082,0.,0.)).rotated_local(Vector3.UP,-PI*.5)
 			var dw:=w-.151

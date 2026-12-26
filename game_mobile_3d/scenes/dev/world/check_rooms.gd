@@ -40,6 +40,12 @@ func run():
 		var start=b.to_global(Vector3(b.entrance,0,b.depth+1))
 		world.teleport(start.x,start.z)
 		for i in 10:await physics_frame
+		p.scripted_input=true
+		p.requested_run=true
+		if b.address=="Ridge-4":
+			var door=Vector2(b.entrance,5.92)
+			var tea=Vector2(-3.01,5.92)
+			if not await visit(p,b,[door,tea,Vector2(-2.62,8.),tea,door]):quit(1);return
 		var hall=Vector2(-.28,.88)
 		var back=b.bedroom_door()
 		var front=b.flex_door()
@@ -63,8 +69,6 @@ func run():
 			plan.insert(start_index+1,Vector2(-3.45,middle))
 			plan.insert(start_index+2,Vector2(-2.89,middle))
 			plan.insert(start_index+3,Vector2(-2.89,back if rear else front))
-		p.scripted_input=true
-		p.requested_run=true
 		count+=1
 		if b is HallHouse:
 			if await stairs(p,b):pass_count+=1
