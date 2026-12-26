@@ -52,7 +52,7 @@ func build(plan):
 		lamp.distance_fade_length=15
 		p.streetlamps.append(lamp)
 	orchard()
-	mill_pond()
+	mill_green()
 	for a in [[310,18,29],[386,14,30],[332,45,41],[134,117,17],[-580,75,44],[-515,-2,38],[220,318,46],[872,81,32]]:
 		fence(a[0],a[1],a[2])
 	for x in [-535,-432,234]:
@@ -184,26 +184,37 @@ func orchard():
 	harvest.finish()
 
 
-# Former mill impoundment south of Main Street. Retain both old crossings.
-func mill_pond():
+func mill_green():
 	p.frame=Transform3D.IDENTITY
 	for a in [[-102,-33,12],[-97,-42,11],[-94,-58,15],[-85,-31,8],[-80,-50,11],[-75,-72,13],[-97,-78,10],[-53,-64,9],[-38,-84,12],[-24,-79,8],[-5,-89,14],[11,-80,10],[26,-88,11],[55,-80,12],[66,-66,13],[86,-69,10],[96,-89,13],[-100,36,11],[-89,42,7],[-87,33,9],[-93,50,12],[-80,72,9],[-91,74,11],[-53,76,9],[-37,72,8],[-8,75,12],[28,73,10],[46,73,9],[56,71,7],[83,73,13],[95,74,9],[96,52,8],[94,33,9],[45,44,8]]:
 		p.tree(a[0],a[1],a[2])
-	for i in range(-99,100):
-		if abs(i+75)<6 or abs(i-37)<6:continue
-		var z=62.+roundf(3*sin(floorf(float(i)/4.)*4*.084))
+	# Three lawns between the existing streets, interrupted at both crossings.
+	for ends in [[-100,-79],[-71,33],[41,99]]:
+		var a=ends[0]
+		var b=ends[1]
+		p.patch((a+b)*.5,62,b-a,2.4,"c6aa79",-.031)
 		for side in [-1,1]:
-			if sin(i*.4+side)<.13:continue
-			var b=z+side*(5.95+.542*cos(i*1.43))
-			p.box(i,.021,b,1.04,.24,.97,"718544")
-			for j in 3:
-				var h=.33+.257*cos(i*1.172+j)
-				p.box(i+.235*(j-1),h*.5+.133,b+sin(j*4.)*.32,.148,h,.178,"b9ad52" if j==0 else "758630")
-			if i%4==0:p.box(i,.157,b-side*.64,.706,.493,.785,"797766")
-	for x in [-99,99]:
-		for j in 14:
-			var b=56+j+(2 if x>0 else -2)
-			p.box(x+sin(j*.65),.21,b,2.7,.59+.24*sin(j*2.1),1.072,"71754c" if j%2 else "686862")
+			p.box((a+b)*.5,-.012,62+side*1.23,b-a,.05,.12,"8e775b")
+	for x in [-89,-56,-25,9,56,89]:
+		var side=1 if x in [-89,-25,56] else -1
+		var z=62+side*3.25
+		p.patch(x,z-side,5,2.3,"c6aa79",-.027)
+		for i in 4:
+			p.box(x,.49,z+(i-1.5)*.15,2.35,.09,.14,"a96a3f")
+		for dx in [-.87,.87]:
+			p.box(x+dx,.24,z,.14,.49,.53,"33423d")
+			p.box(x+dx,.7,z+.28*side,.12,.76,.09,"33423d")
+		for y in [.75,.96]:p.box(x,y,z+.26*side,2.35,.168,.094,"93552f")
+		p.wall(x,.5,z,2.35,1,.59)
+		for dx in [-2,2]:
+			p.box(x+dx,.27,z,.86,.56,.86,"87583f")
+			p.box(x+dx,.58,z,.94,.13,.94,"cc9a66")
+			p.box(x+dx,.74,z,.81,.32,.81,"638240")
+			for j in 3:p.box(x+dx+.22*(j-1),.92,z+.11*cos(j*3.),.16,.16,.16,"ffca5d" if j%2 else "eee8cc")
+	for x in [-97,-67,-40,-4,26,46,74,96]:
+		p.tree(x,57.5 if x%3 else 67.,8.6+sin(x))
+	for x in [-36,4,81]:
+		p.patch(x,71.85,1.84,17.25,"c6aa79",-.032)
 	for a in [[-95,39],[-34,74],[64,74]]:
 		p.place(a[0],a[1],180 if a[1]>65 else 0)
 		p.patch(0,0,4,2.56,"ac966f",-.04)

@@ -20,6 +20,13 @@ func mass(x,z,w,d,h,angle,kind:String,paint,accent,style:=0)->void:
 	map_roofs.append([Vector2(x,z),Vector2(w,d),-deg_to_rad(angle)])
 	super.mass(x,z,w,d,h,angle,kind,paint,accent,style)
 
+func brook_reserve()->void:
+	if trial:
+		super.brook_reserve()
+		return
+	# Keep the open easement behind Church Hill without the prototype water walls.
+	reserve(0,62,200,14,0.)
+
 func build(_index:int)->void:
 	east_exit=true
 	rural_exit=true

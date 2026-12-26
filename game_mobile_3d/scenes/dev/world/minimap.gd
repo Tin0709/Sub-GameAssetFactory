@@ -105,8 +105,8 @@ func paint_streets():
 	for path in plan.map_tracks:
 		streets.draw_line(path[0],path[1],Color("dfc38b"),path[2])
 	if not plan.trial:
-		for x in range(-100,100,4):
-			streets.draw_rect(Rect2(x,56.5+roundf(3*sin(x*.084)),4,11),LAKE)
+		streets.draw_rect(Rect2(-100,55,200,14),Color("719559"))
+		streets.draw_line(Vector2(-100,62),Vector2(100,62),Color("edd19a"),2.4)
 		roads.append_array([[Vector2(-46,-203),Vector2(-46,-175),8],[Vector2(640,24),Vector2(668,24),8],[Vector2(214,-154),Vector2(214,-122),4]])
 	roads.append([Vector2(116,24),Vector2(218,24),8])
 	for pass_id in 2:

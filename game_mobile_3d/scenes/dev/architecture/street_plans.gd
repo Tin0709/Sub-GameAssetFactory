@@ -227,6 +227,20 @@ func has_fire_plot(upgrade:bool)->bool:
 	var args:=OS.get_cmdline_user_args()
 	return upgrade and not args.has("--cp05") and not args.has("--cp048b") and not args.has("--cp03") and not args.has("--meter-homes")
 
+func brook_reserve()->void:
+	# Low banks and two bridge decks. Massing proxy, no water simulation.
+	for i in range(-120,120,4):
+		if rural_exit and i>=100:continue
+		var z:=62.+roundf(3*sin(i*.084))
+		patch(i+2,z,4,15,"a19b75",-.095)
+		patch(i+2,z,4,11,"497475",-.082)
+		reserve(i+2,z,4,16,0.)
+		if absf(i+2-37)>6 and absf(i+2+75)>6:wall(i+2,1,z,4,3,10.)
+	for x in [-75,37]:
+		for s in [-1,1]:
+			box(x+4*s,.48,62,.4,1,23,PAVING)
+			wall(x+4*s,.5,62,.4,1,23)
+
 func fork(upgrade:=false)->void:
 	# Mill road bends up the valley. The old alignment follows the creek.
 	road(-114,24,-41,24)
@@ -244,18 +258,7 @@ func fork(upgrade:=false)->void:
 	road(-7,50,-7,24,3.7,"lane")
 	crossing_paint(-23,24)
 	crossing_paint(31,24)
-	# Low banks and two bridge decks. Massing proxy, no water simulation.
-	for i in range(-120,120,4):
-		if rural_exit and i>=100:continue
-		var z:=62.+roundf(3*sin(i*.084))
-		patch(i+2,z,4,15,"a19b75",-.095)
-		patch(i+2,z,4,11,"497475",-.082)
-		reserve(i+2,z,4,16,0.)
-		if absf(i+2-37)>6 and absf(i+2+75)>6:wall(i+2,1,z,4,3,10.)
-	for x in [-75,37]:
-		for s in [-1,1]:
-			box(x+4*s,.48,62,.4,1,23,PAVING)
-			wall(x+4*s,.5,62,.4,1,23)
+	brook_reserve()
 	if upgrade:
 		place(-16,-24,31)
 		reserve(0,4,43,45)

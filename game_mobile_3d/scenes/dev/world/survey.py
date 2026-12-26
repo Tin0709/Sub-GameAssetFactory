@@ -44,8 +44,11 @@ travel=s[idx[tuple(ij)]-1]
 radius=5.65+1.24*sin(travel*.046)+1.14*sin(travel*.083)+4*np.exp(-oval(189,-125,33,18))
 bank=dist-radius
 water=-1.55-np.floor(travel/460)*.5
-for X,Z,a,b in [(285,90,22,14),(-486,335,32,23),(399,319,18,28)]:
-    pond=(np.sqrt(oval(X,Z,a,b))-1)*b+sin(x*.43)*.48
+# Farm impoundment with two feeder coves, western crescent and southern oxbow.
+for X,Z,a,b,bend,skew in [(285,90,22,14,.24,.31),(-486,335,32,23,-.49,-.45),(399,319,18,28,.68,.12)]:
+    u,v=(x-X)/a,(z-Z)/b
+    axis=u+bend*(v*v-.32)*1.8+skew*v
+    pond=(np.hypot(axis,v)-1+.117*sin(5*v+u)+.061*cos(6*u-3*v))*b+sin(x*.43)*.48
     water=np.where(pond<bank,-2.,water)
     bank=np.minimum(pond,bank)
 level(bank+2,water-1.2,6)
