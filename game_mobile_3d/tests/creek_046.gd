@@ -26,6 +26,7 @@ func run():
 	await wait_frames(10)
 	if mode!="views":
 		await exercise()
+		if mode=="all":check(reached_end,"incomplete tour")
 		if lab.street or lab.home:lab.command("back")
 		print("FINISH ",out)
 		quit(int(fail))
@@ -46,6 +47,7 @@ func run():
 	quit(int(fail))
 
 var u
+var reached_end:=false
 func click_at(pos,which=1):
 	var motion=InputEventMouseMotion.new()
 	motion.position=pos
@@ -215,6 +217,7 @@ func exercise():
 		if lab.home:await capture_viewport("home")
 		if id=="set7":await capture_viewport("hearth")
 	u.nav.go("house2")
+	s=lab.street
 	u.open_section("roof")
 	u.action("level0")
 	check(s.inspect_lower and not s.covered,"ground floor")
@@ -256,3 +259,4 @@ func exercise():
 	u.sticky=false
 	u.navigate("item0")
 	check(u.nav.load_view(u.session_path) and u.nav.current()=="house2","session")
+	reached_end=true
