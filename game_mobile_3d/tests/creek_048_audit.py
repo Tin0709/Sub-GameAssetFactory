@@ -116,3 +116,39 @@ def validate(items):
             close(bridge[4][2],next(p for p in a if p[0]==3)[3][2])
     print("Verified joints and support envelopes",tested)
 if 'stitch' in reg['tex']:validate(reg['items'])
+
+def validate_library(rows):
+    # Proxies only. Glass is in another stream and wall mounted props can be separate.
+    assert len({r['instance'] for r in rows}) == len(rows)
+    n = 0
+    for r in rows:
+        a = r['pieces']
+        uid = r['instance']
+        assert a and r['id'] and uid, uid
+        lo, hi = (np.array([p[k] for p in a]) for k in (3,4))
+        assert np.isfinite(lo).all() and np.isfinite(hi).all() and (lo < hi).all(), uid
+        assert len(set((tuple(p[3]),tuple(p[4])) for p in a)) == len(a), uid
+        n += len(a)
+        if r['id'] not in ('creek.coffee','creek.bakery'):
+            continue
+        # Prove a physical path from the header board to the worktop on both sides.
+        # Eliminate lettering, crossing centreline spans and merely adjacent surfaces.
+        width = hi[:,0]-lo[:,0]
+        mid = (hi[:,1]+lo[:,1])/2
+        header, = np.flatnonzero((width>2.7)&(mid>2)&(hi[:,2]-lo[:,2]>.1))
+        deck, = np.flatnonzero((width>2.7)&(mid>1)&(mid<1.1)&(hi[:,2]-lo[:,2]>.8))
+        contact = (np.minimum(hi[:,None],hi)-np.maximum(lo[:,None],lo)>.0001).all(2)
+        for side in (-1,1):
+            todo = [header]
+            seen = {header}
+            while todo:
+                candidates = set(np.flatnonzero(contact[todo.pop()]))-seen
+                for k in candidates:
+                    if k==deck or ((lo[k,0]+hi[k,0])*side>0 and a[k][0]!=2):
+                        todo.append(k)
+                        seen.add(k)
+            assert deck in seen, (uid,side)
+    print('Envelope checks',len(rows),n,'parts')
+
+if reg['tex'].get('stitch',0)>=512*512*4:
+    validate_library(reg['items'])
