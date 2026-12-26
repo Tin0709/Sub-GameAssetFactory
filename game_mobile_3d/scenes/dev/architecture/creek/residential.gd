@@ -304,8 +304,7 @@ func partition(x,z,yaw,w,door:=100.)->void:
 func wet_corner(left:float,right:float,z:float)->void:
 	var back:float=-depth+.1655
 	var end:=z-.081
-	for x in [right]:
-		partition(x,(end+back)*.5,90,end-back)
+	partition(right,(end+back)*.5,90,end-back)
 	wall_run((left+right+.081)*.5,z,0,right+.081-left,[0.],true)
 
 func gable(x,z,half,span,base_y,rise,c,steps:int,hip:=0.,yaw:=0.)->void:
@@ -654,7 +653,7 @@ func colonial()->void:
 		floor_y=j*H
 		envelope([[-3.26,1.96,.925],[0.,1.47] if j==0 else [0.,1.222,1.1],[3.26,1.96,.925]],[[-3.88,.824,1.305],[0.,1.16,.991],[3.912,.841,1.682]],[[-2.753,1.337,1.039],[2.617,1.545,.996]],[[-2.614,1.57,.983],[2.502,1.427,1.063]])
 		for k in [-1,1]:
-			wall_run(2.394 if j and k==1 else k*1.235,0,90,2.*(depth-.1655),[-1.728,1.728])
+			wall_run(2.394 if j and k==1 else k*1.235,0,90,2.*(depth-.1655),[-3.68,3.68])
 		partition(-3.32525,0,0,4.0185)
 		if j==1:
 			partition(3.90475,0,0,2.8595)
