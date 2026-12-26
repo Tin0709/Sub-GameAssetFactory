@@ -15,6 +15,29 @@ func run():
 	var prepared=w.street.plan.yards.filter(func(row):return row[2].fitted).size()
 	w.toggle_map()
 	await wait_view("county")
+	var before=w.street.player.position
+	var key=InputEventKey.new()
+	key.pressed=true
+	if not w.labels.regions.is_empty():
+		assert(w.labels.regions.size()==8)
+		var click=InputEventMouseButton.new()
+		click.position=w.labels.regions.keys()[3].get_center()
+		click.button_index=MOUSE_BUTTON_LEFT
+		click.pressed=true
+		w._unhandled_input(click)
+		await wait_view("chapter")
+		assert("Holloway Farm" in w.labels.names.values())
+		assert(w.fly==Vector3(188,0,-1) and w.atlas_zoom==6.)
+	for i in 8:
+		key.keycode=KEY_1+i
+		w._unhandled_input(key)
+		await process_frame
+		var entry=w.labels.Index.CHAPTERS[i]
+		assert(w.atlas_zoom==entry[3] and w.lens_id==4)
+	key.keycode=KEY_HOME
+	w._unhandled_input(key)
+	await wait_view("reset")
+	assert(w.atlas_zoom==1. and w.street.player.position.distance_to(before)<.25)
 	w.cycle_state()
 	await wait_view("roadblocks")
 	assert(w.street.plan.outbreak.visible)

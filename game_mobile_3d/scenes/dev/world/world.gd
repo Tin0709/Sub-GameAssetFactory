@@ -338,6 +338,7 @@ func ui():
 	labels.w=self
 	labels.mouse_filter=Control.MOUSE_FILTER_IGNORE
 	$Interface.add_child(labels)
+	$Interface.move_child(labels,0)
 	labels.hide()
 	minimap=preload("minimap.gd").new()
 	$Interface.add_child(minimap)
@@ -355,7 +356,14 @@ func fit_hud():
 func _unhandled_input(e):
 	if manual:return
 	if e is InputEventKey and e.pressed and not e.echo:
+		if lens_id==4 and e.keycode>=KEY_1 and e.keycode<=KEY_8:
+			labels.chapter(e.keycode-KEY_1)
+			return
 		match e.keycode:
+			KEY_HOME:
+				if lens_id==4:
+					atlas_zoom=1.
+					move_chart(Vector2.ZERO)
 			KEY_H:$Interface.visible=not $Interface.visible
 			KEY_TAB:set_camera((lens_id+1)%5)
 			KEY_F:set_camera(0 if lens_id==2 else 2)
@@ -375,6 +383,8 @@ func _unhandled_input(e):
 				street.covered=not street.covered
 				street.update_cover()
 			KEY_ESCAPE:set_camera(0)
+	if e is InputEventMouseMotion and lens_id==4:
+		labels.hover_chapter(e.position)
 	if e is InputEventMouseMotion and lens_id==4 and e.button_mask&MOUSE_BUTTON_MASK_RIGHT:
 		move_chart(-e.relative*atlas_span()/get_viewport().get_visible_rect().size.y)
 	if e is InputEventMouseMotion and Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT) and lens_id<3:
@@ -384,6 +394,10 @@ func _unhandled_input(e):
 		if e.button_index==MOUSE_BUTTON_LEFT and lens_id==4:
 			var pos=camera.project_position(e.position,840)
 			if labels.is_visible_in_tree():
+				for rect in labels.regions:
+					if rect.has_point(e.position):
+						labels.chapter(labels.regions.keys().find(rect))
+						return
 				for rect in labels.targets:
 					if rect.has_point(e.position):
 						var pin=labels.targets[rect]
@@ -457,7 +471,7 @@ func _process(dt):
 		elif lens_id==3:hint="WASD   Ctrl tăng tốc   /   J đưa Jade tới đây   M bản đồ   Esc về Jade"
 		elif lens_id==4:
 			hint="Vàng · Jade   /   Xanh · Camera" if before_map in [2,3] else "Vàng · Jade"
-			hint+="   /   Lăn zoom · Kéo phải · L %s · Nhấp đến · Shift + nhấp ghim · X xóa · M về"%["tất cả","địa danh","ẩn nhãn"][labels.layer]
+			hint+="   /   Lăn zoom · Kéo phải · 1–8 khu · Home toàn vùng · L %s · Nhấp đến · Shift + nhấp ghim · X xóa · M về"%["tất cả","địa danh","ẩn nhãn"][labels.layer]
 		if lens_id!=4 and minimap.is_visible_in_tree():minimap.area_name()
 		readout.text=hint+suffix
 		if stats:

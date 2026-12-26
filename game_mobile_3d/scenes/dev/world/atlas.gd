@@ -4,8 +4,25 @@ var layer=0
 var targets={}
 var names={}
 var previous=[]
+var regions={}
+var hovered=-1
+
+func hover_chapter(mouse):
+	var i=regions.keys().find_custom(func(rect):return rect.has_point(mouse))
+	if i==hovered:return
+	hovered=i
+	queue_redraw()
+
+func chapter(i:int):
+	if i<0 or i>=Index.CHAPTERS.size() or w.mode!="World":return
+	var r=Index.CHAPTERS[i]
+	w.atlas_zoom=r[3]
+	w.move_chart(Vector2(r[1],r[2])-Vector2(w.fly.x,w.fly.z))
+	hovered=-1
+
+const Index=preload("map_index.gd")
 func sync():
-	var state=[w.fly,w.camera.size,w.map_origin,w.street.player.position,w.hud.is_visible_in_tree(),layer,get_viewport_rect().size,w.street.plan.outbreak.visible]
+	var state=[w.fly,w.camera.size,w.map_origin,w.street.player.position,w.hud.is_visible_in_tree(),layer,get_viewport_rect().size,w.street.plan.outbreak.visible,w.readout.size]
 	if previous!=state:
 		previous=state
 		queue_redraw()
@@ -24,7 +41,13 @@ func _draw():
 	targets.clear()
 	names.clear()
 	var hud=w.hud.is_visible_in_tree()
-	var usable=Rect2(6,105 if hud else 6,screen.x-12,screen.y-(112 if hud else 12))
+	var header=w.readout.position.y+w.readout.size.y*w.readout.scale.y+6 if hud else 6.
+	var usable=Rect2(6,header,screen.x-12,maxf(0.,screen.y-header-6.))
+	regions.clear()
+	if w.mode=="World":
+		var border=Rect2(base+Vector2(w.valley.offset)*scale,Vector2(w.valley.span)*scale)
+		Index.paint(self,border,screen,regions)
+		usable=usable.intersection(border.grow(-4.))
 	var line=200 if w.mode=="World" else 50
 	while line*scale>screen.x*.19:line=int(line/2)
 	var used=[Rect2(10,screen.y-44-2.7*f,maxf(250.,line*scale+24),2.7*f+34)]
@@ -75,8 +98,9 @@ func _draw():
 		if not usable.has_point(pt):continue
 		var extent=font.get_string_size(a[0],HORIZONTAL_ALIGNMENT_LEFT,-1,f)+Vector2(12,4)
 		var slot=Rect2()
+		var spacing=34. if minf(jade.distance_to(pt),eye.distance_to(pt))<19. else 18.
 		for side in [Vector2(-.5,-1.),Vector2(-.5,0.),Vector2(0.,-.5),Vector2(-1.,-.5),Vector2(-1.,-1.),Vector2(0.,0.)]:
-			var r=Rect2(pt+side*extent+(side+Vector2.ONE*.5)*18.,extent)
+			var r=Rect2(pt+side*extent+(side+Vector2.ONE*.5)*spacing,extent)
 			if not usable.encloses(r):continue
 			if used.any(func(prev):return prev.grow(3).intersects(r)):continue
 			slot=r
