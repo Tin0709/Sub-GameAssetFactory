@@ -8,6 +8,7 @@ const MUTED=Color("b0c6bf")
 const MINT=Color("94e4bf")
 const GOLD=Color("ffcf81")
 const PATHS={
+	"map":"M2 5l7-3 6 3 7-3v17l-7 3-6-3-7 3z M9 2v17 M15 5v17",
 	"brand":"M2 10 12 2l10 8v11H2z M7 21V10h10v11 M12 10v11 M2 10h20",
 	"stage":"m2 7 10-5 10 5-10 5z M2 12l10 5 10-5 M2 17l10 5 10-5",
 	"dest":"M3 21V4h12v17 M15 10h6v11H2 M7 8h4 M7 12h4 M8 21v-5h3v5",
@@ -171,6 +172,8 @@ func setup(owner):
 			btn.text="Công cụ"
 			btn.add_theme_color_override("font_color",MINT)
 		tabs[key]=btn
+	var world_button=button(row,"World · 3 km²",open_world,false,"map","Khám phá The Creek  ·  CP11")
+	world_button.add_theme_color_override("font_color",MINT)
 	button(row,"Nội thất",inspect_furniture,false,"","Kiểm tra nội thất  ·  I")
 	tray=panel(shell)
 	row=stack(tray,false,8)
@@ -214,6 +217,13 @@ func setup(owner):
 		if not nav.load_view(session_path) and args.has("--creek"):nav.go("district")
 	sync()
 	place()
+
+func open_world():
+	remember()
+	var tree=get_tree()
+	tree.remove_meta("survey")
+	if tree.change_scene_to_file("res://scenes/dev/world/World.tscn")!=OK:
+		toast("Không mở được The Creek")
 
 func place():
 	if not is_inside_tree():return
@@ -448,6 +458,7 @@ func toggle(key):
 	sheet_body.add_child(scroller)
 	rows=stack(scroller,true,4)
 	if key=="stage":
+		button(rows,"CP11   ·   The Creek   /   3 km²",open_world,false,"map","Mở World Exploration",true)
 		for id in nav.presets():
 			var go_layout=id=="layout"
 			var selected=nav.stage()=={"layout":"Bố cục","town":"Mới nhất","district":"CP04","house3":"CP05","house4":"CP06","row":"CP07","house8":"CP08","farm":"CP09","rural":"CP10","alder":"CP02","finch":"CP03","item0":"Công trình"}.get(id,"Nội thất")

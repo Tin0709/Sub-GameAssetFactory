@@ -10,12 +10,19 @@ var mode="World"
 var camera
 var manual=false
 var started=Time.get_ticks_msec()
+func on_focus(active:bool):
+	if active or args.is_empty():Engine.max_fps=120 if active else 30
+
+func _exit_tree():
+	if camera:
+		get_viewport().positional_shadow_atlas_size=street.old_atlas
+		RenderingServer.viewport_set_measure_render_time(get_viewport().get_viewport_rid(),false)
+
 func _ready():
 	Engine.max_fps=120
 	get_viewport().msaa_3d=Viewport.MSAA_2X
-	get_window().focus_entered.connect(func():Engine.max_fps=120)
-	get_window().focus_exited.connect(func():
-		if args.is_empty():Engine.max_fps=30)
+	get_window().focus_entered.connect(on_focus.bind(true))
+	get_window().focus_exited.connect(on_focus.bind(false))
 	RenderingServer.directional_shadow_atlas_set_size(4096,false)
 	RenderingServer.directional_soft_shadow_filter_set_quality(RenderingServer.SHADOW_QUALITY_SOFT_HIGH)
 	lighting.setup($Atmosphere,$Daylight)
@@ -67,6 +74,11 @@ var hud
 var readout
 var fly=Vector3.ZERO
 var rate=14.
+var minimap
+var before_map=0
+var map_origin=Vector3.ZERO
+var map_pitch=0.
+var map_zoom=1.
 var labels
 var focus=Vector3.ZERO
 var marker=Vector3.INF
@@ -130,7 +142,13 @@ func teleport(x,z):
 	street.frame_view()
 
 func set_camera(which):
+	if which==4 and lens_id!=4:
+		before_map=lens_id
+		map_origin=fly if lens_id>=2 else street.player.position
+		map_pitch=street.pitch
+		map_zoom=street.zoom
 	lens_id=which
+	if minimap:minimap.visible=which!=4
 	if lens_menu:lens_menu.select(which)
 	street.player.set_physics_process(which<2)
 	street.actor.visible=which==0
@@ -153,6 +171,21 @@ func set_camera(which):
 	if which==4 or which==3:camera.environment.fog_enabled=false
 	valley.flora.mat.set_shader_parameter("follow",which==0)
 	street.update_cover()
+
+func toggle_map():
+	if lens_id!=4:
+		set_camera(4)
+		return
+	set_camera(before_map)
+	if before_map in [2,3]:fly=map_origin
+	street.pitch=map_pitch
+	street.zoom=map_zoom
+
+func back_to_lab():
+	var tree=get_tree()
+	tree.remove_meta("survey")
+	if tree.change_scene_to_file("res://scenes/dev/architecture/ArchitectureLab.tscn")!=OK:
+		push_error("Không mở được Architecture Lab")
 
 func cycle_state():
 	street.command("age")
@@ -191,9 +224,11 @@ func ui():
 	hud=HBoxContainer.new()
 	hud.add_theme_constant_override("separation",9)
 	wrap.add_child(hud)
-	var title=tool(hud,Label.new())
-	title.text="THE CREEK"
-	title.modulate=Color("a6e4b9")
+	var back=tool(hud,Button.new())
+	back.text="‹  Architecture Lab"
+	back.tooltip_text="Quay lại góc xem đã lưu"
+	back.add_theme_color_override("font_color",Color("a6e4b9"))
+	back.pressed.connect(back_to_lab)
 	dropdown=tool(hud,OptionButton.new())
 	for k in PLACES.keys().slice(0,PLACES.size() if mode=="World" else 10):dropdown.add_item(k)
 	dropdown.item_selected.connect(func(i):
@@ -227,6 +262,17 @@ func ui():
 	labels.mouse_filter=Control.MOUSE_FILTER_IGNORE
 	$Interface.add_child(labels)
 	labels.hide()
+	minimap=preload("minimap.gd").new()
+	$Interface.add_child(minimap)
+	minimap.setup(self)
+	get_viewport().size_changed.connect(fit_hud)
+	fit_hud()
+
+func fit_hud():
+	var ratio=clampf((get_viewport().get_visible_rect().size.x-28.)/maxf(1.,hud.get_parent().get_combined_minimum_size().x),.5,1.)
+	hud.get_parent().scale=Vector2.ONE*ratio
+	readout.scale=Vector2.ONE*ratio
+	readout.position.y=12.+61.*ratio
 
 func _unhandled_input(e):
 	if manual:return
@@ -235,7 +281,7 @@ func _unhandled_input(e):
 			KEY_H:$Interface.visible=not $Interface.visible
 			KEY_TAB:set_camera((lens_id+1)%5)
 			KEY_F:set_camera(0 if lens_id==2 else 2)
-			KEY_M:set_camera(0 if lens_id==4 else 4)
+			KEY_M:toggle_map()
 			KEY_N:cycle_state()
 			KEY_P:stats=not stats
 			KEY_T:set_hour((lighting.minutes+90)%1440)
@@ -278,12 +324,18 @@ func _process(dt):
 	else:
 		if lens_id!=4:
 			var v=Input.get_vector("move_left","move_right","move_forward","move_backward")
-			var axis=Vector3(v.x,float(Input.is_key_pressed(KEY_E))-float(Input.is_key_pressed(KEY_Q)),v.y)
-			if lens_id==2:axis=axis.rotated(Vector3.UP,street.orbit)
-			var next=fly+axis*rate*dt*(4. if Input.is_key_pressed(KEY_SHIFT) else 1.)
-			if safe(next):
-				next.y=clampf(next.y,valley.ground(next.x,next.z)+.62,590.) if lens_id==2 else 0.
-				fly=next
+			var up=Input.is_key_pressed(KEY_SPACE) or Input.is_key_pressed(KEY_E)
+			var down=Input.is_key_pressed(KEY_SHIFT) or Input.is_key_pressed(KEY_Q)
+			var axis=Vector3(v.x,0,v.y)
+			if lens_id==2:
+				axis=axis.rotated(Vector3.UP,street.orbit)
+				axis.y=float(up)-float(down)
+			var next=fly+axis*rate*dt*(4. if Input.is_key_pressed(KEY_CTRL) else 1.)
+			# Slide along the playable boundary without losing altitude control.
+			next.x=clampf(next.x,valley.offset.x+.75,valley.offset.x+valley.span.x-.75)
+			next.z=clampf(next.z,valley.offset.y+.75,valley.offset.y+valley.span.y-.75)
+			next.y=clampf(next.y,valley.ground(next.x,next.z)+.62,590.) if lens_id==2 else 0.
+			fly=next
 		focus=fly
 		street.target=fly
 		if lens_id==2:
@@ -296,13 +348,20 @@ func _process(dt):
 			camera.transform=Transform3D(Basis(Vector3.RIGHT,-PI/2.),fly+Vector3.UP*(840. if lens_id==4 else 175.))
 			if lens_id==4:labels.queue_redraw()
 		street.update_cover()
-	if lens_id!=4:valley.refresh(focus)
+	if lens_id!=4:
+		valley.refresh(focus)
+		if minimap.is_visible_in_tree():minimap.track(focus,camera.global_basis.z)
 	street.plan.update_houses(focus,camera.position,lens_id==0)
 	valley.flora.mat.set_shader_parameter("hero",pos)
 	tick+=dt
 	if tick>.2:
 		tick=0.
 		var suffix="" if marker==Vector3.INF else "    Δ %.1f m"%focus.distance_to(marker)
-		readout.text=("WASD · Shift   /   Chuột phải xoay   /   M Bản đồ   F Bay   J Đến đây   R Đo   P FPS   H Ẩn"+suffix)
+		var hint="WASD · Shift   /   Chuột phải xoay   /   F Bay   M Bản đồ   R Đo   P FPS   H Ẩn"
+		if lens_id==2:
+			hint="WASD   Ctrl tăng tốc   Space lên   Shift xuống   /   J đưa Jade tới đây   F về Jade   M bản đồ   ·   %.0f m/s"%(rate*(4. if Input.is_key_pressed(KEY_CTRL) else 1.))
+		elif lens_id==3:hint="WASD   Ctrl tăng tốc   /   J đưa Jade tới đây   M bản đồ   Esc về Jade"
+		elif lens_id==4:hint="Nhấp để đưa Jade tới điểm đã chọn   /   M quay lại   Esc về Jade"
+		readout.text=hint+suffix
 		if stats:
 			readout.text+="\nX %.1f    Y %.1f    Z %.1f     ·     %d FPS    %d ô gần / %d chờ    %d draws    %d tris"%[focus.x,focus.y,focus.z,Engine.get_frames_per_second(),valley.near.size(),valley.queue.size(),Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME),Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME)]

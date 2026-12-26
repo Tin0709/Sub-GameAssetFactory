@@ -8,6 +8,17 @@ var pool=[]
 var occupied=[null,null,null]
 var streetlamps=[]
 var trial=false
+# Record the authored CP10 street segments and building footprints for the 2D map.
+var map_roads=[]
+var map_roofs=[]
+func road(x,z,u,v,width:=8.5,kind:="main",lines:=true)->void:
+	map_roads.append([Vector2(x,z),Vector2(u,v),width])
+	super.road(x,z,u,v,width,kind,lines)
+
+func mass(x,z,w,d,h,angle,kind:String,paint,accent,style:=0)->void:
+	map_roofs.append([Vector2(x,z),Vector2(w,d),-deg_to_rad(angle)])
+	super.mass(x,z,w,d,h,angle,kind,paint,accent,style)
+
 func build(_index:int)->void:
 	east_exit=true
 	rural_exit=true
