@@ -5,6 +5,8 @@ const yaw_stops=[0.,93.,-14.,115.,0.,117.,88.,-87.]
 func build(_index:int):
 	super.build(2)
 	name="Holloway House"
+	cover.footprint=Rect2(-5.61,-5.68,11.22,14.02)
+	param("farmstead",true)
 	stops[0]=["Hiên",0.,9.11]
 	stops[7]=["Buồng gác",2.94,2.44,H]
 	for room_row in rooms:
@@ -13,7 +15,7 @@ func build(_index:int):
 	shots[0]=["Hiên nhà",10.37,1.68,20.63,0,3.151,3.38]
 	shots[6]=["Tắm trên",3.226,4.78,-4.416,4.093,4.16,-1.893]
 	shots[7]=["Phòng khách trọ",2.974,4.86,4.633,4.193,4.102,1.36]
-	shots.append_array([["Hiên võng",-4.432,1.33,7.45,3.681,1.121,6.974],
+	shots.append_array([["Hiên võng",1.227,1.343,7.796,3.681,1.121,6.974],
 		["Bếp mùa đông",-2.29,1.491,3.866,-4.964,1.031,2.238],
 		["Gian sau",.04,1.609,-5.996,-1.62,1.033,-7.825],
 		["Tủ đồ khô",-.541,1.478,-7.41,1.99,1.14,-7.654],
@@ -145,8 +147,21 @@ func upper_east():
 	at(4.868,H,4.528,-90)
 	wardrobe()
 
+func observe(loc:Vector3,follow:bool,force:bool,inspect_lower:bool,dist:float,close:bool,eye:Vector3)->void:
+	var f=to_local(loc)
+	var back=absf(f.x)<2.54 and f.z< -5.4 and f.z> -9.48
+	super.observe(loc,follow,force or (follow and back),inspect_lower or (follow and back),dist,close,eye)
+	if back and follow and not low:
+		low=true
+		set_process(true)
+
 func garden():
-	pass
+	layer="walls"
+	at(0,0,0)
+	for s in [-1,1]:
+		hit(3.44*s,.48,8.012,4.21,.96,.23)
+		hit(5.41*s,1.22,8.008,.305,2.46,.31)
+		hit(1.45*s,1.22,8.008,.305,2.46,.31)
 
 func mementos():
 	layer="decor"
@@ -158,7 +173,7 @@ func mementos():
 	at(-4.955,1.28,-.431,90)
 	box(0,0,-.332,.33,.461,.051,LINEN,367*32+CLOTH)
 	layer="wear"
-	at(3.31,1.53,5.994)
+	at(3.31,1.53,5.782)
 	frame=frame.rotated_local(Vector3.BACK,.188)
 	box(0,0,0,2.429,.239,.071,HONEY,WOOD)
 	layer="story"

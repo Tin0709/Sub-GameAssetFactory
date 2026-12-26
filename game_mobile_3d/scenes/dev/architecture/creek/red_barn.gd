@@ -32,6 +32,8 @@ func build(index:int):
 		box(0,clear+.215,.407,10.69,.113,.132,IRON,METAL)
 		var hold=frame
 		for k in [-1,1]:
+			var slip=s==1 and k==1
+			if slip:layer="slide"
 			frame=hold.translated_local(Vector3(k*3.682,0,.336))
 			box(0,clear*.49,0,2.449,clear*.98,.193,SHADE,WOOD)
 			for q in [-1,1]:
@@ -41,6 +43,7 @@ func build(index:int):
 			beam(Vector3(-1.074,.172,.124),Vector3(1.074,clear-.218,.124),.109,IVORY)
 			beam(Vector3(1.074,.172,.123),Vector3(-1.074,clear-.218,.123),.111,IVORY)
 			box(-k*.978,1.12,.211,.097,.381,.104,INK,METAL)
+			layer="walls"
 	at(0,0,0)
 	for z in [-9.69,-5.,0.,5.,9.69]:
 		for s in [-1,1]:
@@ -49,7 +52,11 @@ func build(index:int):
 				box(s*x,.211,z,.429,.422,.43,"978b78",STONE)
 			beam(Vector3(s*3.42,3.299,z),Vector3(s*1.924,5.022,z),.236,PINE)
 			beam(Vector3(s*3.42,3.299,z),Vector3(s*5.139,5.021,z),.236,PINE)
-		box(0,5.078,z,14.342,.329,.354,OAK,WOOD)
+		if z==-5.:
+			box(0,5.694,z,14.342,.329,.354,OAK,WOOD)
+			for x in [-3.42,3.42]:
+				box(x,5.425,z,.28,.727,.28,OAK,WOOD)
+		else:box(0,5.078,z,14.342,.329,.354,OAK,WOOD)
 	for s in [-1,1]:
 		for x in [3.42,7.036]:box(x*s,5.297,0,.331,.197,20.14,PINE,WOOD)
 	mow()
@@ -61,6 +68,12 @@ func build(index:int):
 		at(9.618,0,2.+j*1.431,90)
 		bale("field"+str(j),true)
 	layer="wear"
+	at(0,0,0)
+	beam(Vector3(7.1,5.228,7.477),Vector3(5.401,4.124,7.477),.19,HONEY)
+	beam(Vector3(6.766,0.,7.433),Vector3(5.46,4.171,7.477),.143,OAK)
+	for j in 3:
+		frame=Transform3D(Basis(Vector3.UP,-.67+.19*j),Vector3(5.796,.086+.107*j,6.399))
+		box(0,0,0,2.051,.103,.434,ROOFING,METAL)
 	at(6.654,0,9.23)
 	for j in 4:
 		frame=Transform3D(Basis(Vector3.UP,j*.346),Vector3(5.409,.094+.152*j,8.739))
@@ -151,8 +164,15 @@ func store():
 	at(-5.231,0,-6.498)
 	barrel("rear")
 	at(-6.737,0,8.802,90)
+	tag_item("hayfork","Dụng cụ và dây thừng","utility","west","oak","red_barn.gd::store")
+	box(.605,.183,0,1.643,.366,.493,CEDAR,WOOD)
+	box(.605,1.162,0,1.635,.118,.229,PINE,WOOD)
+	for j in 10:
+		var a=TAU*j/10.
+		beam(Vector3(1.188+.198*cos(a),.866+.356*sin(a),.14),Vector3(1.188+.198*cos(a+.628),.866+.356*sin(a+.628),.14),.067,"d2aa68",CLOTH)
 	for j in 3:box(.31*j,1.039,0,.084,2.078,.088,HONEY,WOOD)
 	for j in 3:box(.31*j,1.9,.048,.214,.343,.066,STEEL,METAL)
+	end_item()
 	layer="walls"
 	at(0,0,10.531)
 	box(0,4.198,0,.548,.125,.45,STEEL,METAL)
@@ -161,6 +181,7 @@ func store():
 
 func damage(on:bool):
 	layers.crown.visible=not on
+	layers.slide.position=Vector3(-.944,-.112,.045) if on else Vector3.ZERO
 
 func condition(value:bool):
 	super.condition(value)

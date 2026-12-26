@@ -6,6 +6,7 @@ uniform mat4 to_store;
 uniform float night;
 uniform bool station_one=false;
 uniform int tenant=0;
+uniform bool farmstead=false;
 uniform vec3 parish_sun=vec3(0.,1.,0.);
 uniform float glass_gain=1.;
 uniform bool residence=false;
@@ -255,6 +256,14 @@ void fragment(){
 		col*=1.-.34*(1.-smoothstep(.03,.18,seam))*(1.-smoothstep(.04,.2,fwidth(q)));
 		col*=.84+.22*fract(sin(floor(q*3.3)*17.)*315.8);
 	}
+	if(farmstead && id==3. && COLOR.g>.54 && abs(n.y)<.1 && (abs(p.x)>5.48 || abs(p.z)>5.58)){
+		float lip=fract(p.y*4.);
+		col*=1.-.27*(1.-smoothstep(.02,.19,lip))*(1.-smoothstep(.04,.2,fwidth(p.y)));
+	}
+	if(tenant==6 && id==14. && abs(unit_pos.y)<.499){
+		float grip=atan(unit_pos.z,unit_pos.x)*3.81972+abs(unit_pos.y)*1.2;
+		col*=1.+.47*step(.62,fract(grip))*(1.-smoothstep(.1,.5,fwidth(grip)));
+	}
 	ALBEDO=col*ao;
 	ROUGHNESS=id==4.?.46:.91;
 	SPECULAR=id==4.?.34:.11;
@@ -293,12 +302,12 @@ void fragment(){
 		vec3 sun=parish_sun;
 		float k=(7.35-sign(sun.x)*p.x)/max(.14,abs(sun.x));
 		vec2 hole=p.zy+k*sun.zy;
-		float slot=abs(mod(hole.x+2.5,5.)-2.5);
-		float bars=1.-smoothstep(.063,.18,abs(fract(hole.x*3.)-.5));
+		float slot=abs(mod(hole.x,5.)-2.5);
+		float bars=1.-smoothstep(.063,.18,abs(fract(slot/.337)-.5));
 		float beam=(1.-smoothstep(1.19,1.36,slot))*smoothstep(1.42,1.63,hole.y)*(1.-smoothstep(3.5,3.78,hole.y))*(.31+.69*bars);
 		float t=(10.-sign(sun.z)*p.z)/max(.15,abs(sun.z));
 		vec2 door=p.xy+t*sun.xy;
-		beam*=smoothstep(.08,.28,abs(sun.x));
+		beam*=smoothstep(.08,.28,abs(sun.x))*(1.-smoothstep(9.8,10.,abs(hole.x)));
 		beam+=smoothstep(.1,.34,abs(sun.z))*(1.-smoothstep(2.16,2.58,abs(door.x)))*(1.-smoothstep(3.7,4.3,door.y));
 		EMISSION+=col*ao*beam*(1.-night)*max(0.,dot(sun,n))*vec3(2.65,1.72,.86)*glass_gain;
 	}

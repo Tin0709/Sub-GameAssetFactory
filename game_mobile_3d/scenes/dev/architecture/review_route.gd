@@ -48,7 +48,7 @@ func track_walker():
 	for i in s.plan.homes.size():
 		var loc:Vector3=s.plan.homes[i].to_local(p)
 		var d=loc.x*loc.x+loc.z*loc.z
-		if (Rect2(-18.,-11.,36.,22.8).has_point(Vector2(loc.x,loc.z)) if i==8 else absf(loc.x)<5. and absf(loc.z)<10.8 if i>=5 else Rect2(-14.,-10.,32.,31.).has_point(Vector2(loc.x,loc.z)) if i==4 else Rect2(-17.,-6.,35.,22.).has_point(Vector2(loc.x,loc.z)) if i==3 else absf(loc.x)<8.4 and absf(loc.z)<9.8) and d<distance:
+		if (absf(loc.x)<8. and absf(loc.z)<11. if i>=9 else Rect2(-18.,-11.,36.,22.8).has_point(Vector2(loc.x,loc.z)) if i==8 else absf(loc.x)<5. and absf(loc.z)<10.8 if i>=5 else Rect2(-14.,-10.,32.,31.).has_point(Vector2(loc.x,loc.z)) if i==4 else Rect2(-17.,-6.,35.,22.).has_point(Vector2(loc.x,loc.z)) if i==3 else absf(loc.x)<8.4 and absf(loc.z)<9.8) and d<distance:
 			nearest=i
 			distance=d
 	var gas:Vector3=s.plan.station.to_local(p)
