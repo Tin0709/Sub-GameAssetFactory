@@ -138,3 +138,68 @@ func island(x:float,index:int)->void:
 	box(0,.658,-.399,.382,.41,.203,BLACK,PLASTIC,.02)
 	line(Vector3(0,.79,-.41),Vector3(.155,1.21,-.41),.05,IRON)
 	box(.15,1.21,-.41,.347,.058,.08,SUN,PLASTIC,.012)
+
+func price_sign()->void:
+	layer="pylon"
+	at(-9.,0,24.3,-16)
+	base(0,2.95,0,.56,5.94,.55,NAVY,METAL,.036)
+	box(0,.391,0,.882,.78,.833,"9d9588",STONE,.035)
+	for h in [1.02,1.24]:box(0,h,0,.59,.109,.574,GOLD,METAL,.012)
+	box(0,4.45,0,3.52,4.01,.433,NAVY,METAL,.057)
+	box(0,6.47,0,3.61,.119,.51,SILVER,METAL,.025)
+	var start:=frame
+	for side in 2:
+		frame=start.rotated_local(Vector3.UP,side*PI)
+		box(0,5.75,.235,3.33,1.186,.072,WHITE,0,.018,.45)
+		finch(-.906,6.075,.315,.096)
+		word("RED",.613,5.988,.297,.062,BIRD,.11)
+		word("FINCH",.615,5.495,.291,.057,NAVY,.06)
+		box(0,5.036,.22,3.58,.164,.093,BIRD,METAL,.011,.34)
+		for i in 3:
+			var h:float=4.58-.646*i
+			box(0,h,.234,3.302,.586,.081,WHITE,PLASTIC,.011,.43)
+			box(-.924,h,.286,1.357,.563,.043,[BIRD,NAVY,"356950"][i])
+			word(["REG","PLUS","SUPER"][i],-.927,h,.332,.037,WHITE,.57)
+			word(["1.19","1.29","1.39"][i],.54,h,.305,.059,NAVY,0.)
+			word("9",1.372,h+.106,.296,.026,NAVY,0.)
+			word("10",1.37,h-.123,.299,.022,NAVY,0.)
+			box(1.376,h-.009,.297,.247,.019,.023,NAVY)
+		word("OPEN  24 HRS",0,2.744,.252,.044,GOLD,.67)
+
+func paving()->void:
+	layer="yard"
+	at(0,0,0)
+	box(0,-.126,5.,22.89,.216,25.46,"847f71",ROAD)
+	box(0,-.121,23.19,22.89,.208,11.71,"827f74",ROAD)
+	box(0,.018,5.01,17.86,.111,2.12,"d4c8b2",STONE,.026)
+	for i in range(-4,5):
+		box(i*1.92,.076,5.05,.022,.009,2.004,"918775")
+	for s in [-1,1]:
+		box(s*5.139,.048,6.043,7.48,.107,.118,GOLD,METAL,.011)
+		for i in range(3):box(s*(1.38+i*2.92),.001,8.66,.096,.022,5.13,WHITE)
+		for x in [2.84,5.76]:
+			box(s*x,.099,6.997,1.715,.21,.254,"c3baa3",STONE,.034)
+			for dx in [-.657,.657]:box(s*x+dx,.184,6.998,.218,.065,.265,SUN,METAL,.011)
+	for i in 5:
+		for j in 3:box((i-2)*4.385,-.051,13.56+j*3.47,4.353,.13,3.439,"baaf98" if (i+j)%3 else "b5aa95",STONE,.014)
+	for x in [-3.31,3.31]:
+		box(x,.001,24.47,.252,.019,1.839,WHITE)
+		for s in [-1,1]:
+			at(x+s*.311,0,23.857,-s*38)
+			box(0,.005,0,.219,.016,.909,WHITE)
+		at(0,0,0)
+	for x in [-9.,9.]:
+		box(x,.065,24.3,4.43,.17,2.13,"c4bca7",STONE,.054)
+		box(x,.135,24.3,4.103,.066,1.82,"765839",TAR)
+	for s in [-1,1]:
+		for j in range(4):
+			box(s*10.9,.041,-6.35+j*2.78,.26,.114,2.73,"b8b09f",STONE,.021)
+		box(s*8.76,.012,11.,1.02,.077,.515,IRON,METAL,.012)
+		for j in 11:box(s*8.76+(j-5)*.084,.054,11.,.044,.015,.404,INK)
+	for x in [-5.,-3.87,-2.74]:
+		box(x,.003,26.76,.677,.057,.693,IRON,METAL,.018)
+		box(x,.036,26.76,.494,.031,.492,"a99d80",RIB,.008)
+		box(x,.056,26.76,.185,.018,.192,BIRD,METAL,.005)
+	price_sign()
+	fascia_fuel()
+	for i in 3:island(ISLANDS[i],i)
