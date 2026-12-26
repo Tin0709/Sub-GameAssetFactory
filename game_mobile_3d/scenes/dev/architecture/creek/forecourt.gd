@@ -14,15 +14,14 @@ const ISLANDS:=[-6.6,0.,6.6]
 func finch(x,y,z,k:float,glow:=.4)->void:
 	var old:=stamp
 	stamp=false
-	for row in [[1,5],[2,7],[3,9],[4,10],[0,12],[2,11],[5,10],[7,9]]:
+	for row in [[1,5],[2,7],[3,9],[4,12],[0,12],[2,11],[5,10],[7,9]]:
 		var lo:int=row[0]
 		var hi:int=row[1]
 		box(x+((lo+hi)*.5-6)*k,y,z,(hi-lo)*k,k,k*.6,BIRD,0,0.,glow)
 		y-=k
-	box(x+4.5*k,y+5*k,z,3*k,k,k*.6,BIRD,0,0.,glow)
 	box(x+4.5*k,y+4*k,z+k*.34,.73*k,.73*k,k*.19,INK)
 	box(x+6.5*k,y+4*k,z,k,k,k*.6,GOLD,0,0.,glow)
-	box(x+.5*k,y+2*k,z+k*.36,3*k,k,k*.21,GOLD,0,0.,glow)
+	box(x+.5*k,y+2*k,z+k*.38,3*k,k*.89,k*.21,GOLD,0,0.,glow)
 	stamp=old
 
 func fascia_fuel()->void:
@@ -83,7 +82,7 @@ func nozzle()->void:
 
 func dispenser()->void:
 	base(0,.365,0,1.14,.71,.69,NAVY,METAL,.037)
-	box(0,.096,0,1.226,.172,.746,BLACK,RIB,.019)
+	box(0,.091,0,1.226,.178,.746,BLACK,RIB,.019)
 	box(0,1.259,0,1.046,1.16,.643,WHITE,METAL,.044)
 	box(0,1.865,0,1.213,.226,.761,BIRD,METAL,.038)
 	box(0,1.998,0,1.19,.075,.75,WHITE,METAL,.017)
@@ -169,8 +168,8 @@ func price_sign()->void:
 func paving()->void:
 	layer="yard"
 	at(0,0,0)
-	box(0,-.126,5.,22.89,.216,25.46,"847f71",ROAD)
-	box(0,-.121,23.19,22.89,.208,11.71,"827f74",ROAD)
+	box(0,-.126,4.8,22.89,.216,25.06,"847f71",ROAD)
+	box(0,-.122,23.19,22.89,.208,11.72,"827f74",ROAD)
 	box(0,.018,5.01,17.86,.111,2.12,"d4c8b2",STONE,.026)
 	for i in range(-4,5):
 		box(i*1.92,.076,5.05,.022,.009,2.004,"918775")
@@ -196,6 +195,7 @@ func paving()->void:
 			box(s*10.9,.041,-6.35+j*2.78,.26,.114,2.73,"b8b09f",STONE,.021)
 		box(s*8.76,.012,11.,1.02,.077,.515,IRON,METAL,.012)
 		for j in 11:box(s*8.76+(j-5)*.084,.054,11.,.044,.015,.404,INK)
+	box(-3.87,-.013,26.76,3.767,.026,1.298,"59564d",TAR,.006)
 	for x in [-5.,-3.87,-2.74]:
 		box(x,.003,26.76,.677,.057,.693,IRON,METAL,.018)
 		box(x,.036,26.76,.494,.031,.492,"a99d80",RIB,.008)

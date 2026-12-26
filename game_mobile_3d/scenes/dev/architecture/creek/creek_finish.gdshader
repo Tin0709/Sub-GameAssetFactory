@@ -88,6 +88,11 @@ void fragment(){
 		vec2 t=abs(fract((p.xz+vec2(.46,.17))/vec2(2.86,8.))-.5);
 		col*=.89+.13*pat+.10*mix(grain,.5,smoothstep(.1,1.5,lod))-.13*(1.-smoothstep(.04,.16,abs(t.x-.31)))*smoothstep(17.,21.,p.z);
 	}
+	if(spill_start<4. && id==8. && p.y<.08 && p.z>11.7 && p.z<22.3){
+		float lane=abs(mod(p.x,6.6)-3.3);
+		float tire=abs(lane-.88+.06*sin(p.z*1.43));
+		col*=1.-.14*(1.-smoothstep(.04,.253,tire))*smoothstep(11.8,14.,p.z)*(1.-smoothstep(19.8,22.23,p.z))*(.5+pat);
+	}
 	ALBEDO=col*ao;
 	ROUGHNESS=id==4.?.46:.91;
 	SPECULAR=id==4.?.34:.11;
