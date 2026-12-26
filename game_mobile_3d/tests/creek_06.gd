@@ -33,6 +33,11 @@ func run():
 	panel=u.inspector
 	dump_geometry()
 	await inventory()
+	if mode.begins_with("bench"):
+		panel.switch_mode(true)
+		panel.pick("house4/creek.engine1/bay-a")
+		await wait_frames(10)
+		await sample48("solo",panel.view.cam)
 	if pack=="" and not mode.begins_with("bench"):await studio6()
 	panel.leave()
 	await wait_frames(4)
@@ -106,4 +111,19 @@ func studio6():
 		check(panel.r.uid==uid,"pick "+uid)
 		await shot47(id.get_slice("/",0),10)
 
-func station6():pass
+func station6():
+	u.nav.go("house4")
+	lab.lighting.set_minutes(780)
+	s.set_lens(1)
+	s.lighting()
+	await sample48("front",s.view)
+	s.next_stop(1)
+	await wait_frames(64)
+	await sample48("bay",s.view)
+	lab.lighting.set_minutes(1260)
+	s.lighting()
+	s.review.inspect(s,2)
+	await sample48("engine",s.view)
+	for key in ["engine","wheels"]:s.home().layers[key].hide()
+	await sample48("empty",s.view)
+	for key in ["engine","wheels"]:s.home().layers[key].show()
