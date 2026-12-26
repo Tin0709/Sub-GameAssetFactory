@@ -89,7 +89,9 @@ func _exit_tree()->void:
 	var window:=get_window()
 	window.focus_entered.disconnect(set_foreground.bind(true))
 	window.focus_exited.disconnect(set_foreground.bind(false))
-	if original_aspect>=0:window.content_scale_aspect=original_aspect
+	if original_aspect>=0:
+		if window.size_changed.is_connected(view):window.size_changed.disconnect(view)
+		window.content_scale_aspect=original_aspect
 	Engine.max_fps=saved_fps
 	OS.low_processor_usage_mode=saved_low_power
 	saved_fps=-1
@@ -595,7 +597,7 @@ func command(action:String)->void:
 	refresh()
 
 func _unhandled_input(event:InputEvent)->void:
-	if workbench and workbench.pause_motion:return
+	if workbench and (workbench.pause_motion or workbench.drag_ui):return
 	if event is InputEventKey and event.pressed and not event.echo and event.keycode==KEY_Z:
 		command("fps")
 		return
@@ -667,7 +669,7 @@ func _unhandled_input(event:InputEvent)->void:
 				size=clampf(size*(.88 if event.button_index==MOUSE_BUTTON_WHEEL_UP else 1./.88),.14 if furniture.group>=0 else 1.,zoom_limit)
 				view()
 			MOUSE_BUTTON_LEFT:
-				if $Interface.visible and panel.press(event.position):return
+				if panel.is_visible_in_tree() and panel.press(event.position):return
 				pick(event.position)
 
 # Inspect the source index buffer directly. Only the original mill has

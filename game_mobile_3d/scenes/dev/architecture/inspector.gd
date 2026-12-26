@@ -51,6 +51,7 @@ func _ready()->void:
 	layout_clock()
 
 func layout_clock()->void:
+	if not is_inside_tree():return
 	var viewport:=get_viewport_rect().size
 	ratio=minf(viewport.x/1280.,viewport.y/720.)
 	place_clock(TRACK)

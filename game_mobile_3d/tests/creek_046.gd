@@ -16,6 +16,7 @@ func run():
 	OS.low_processor_usage_mode=false
 	u=lab.workbench
 	u.sticky=false
+	if mode=="views":u.navigate("item0")
 	lab.foreground=true
 	await wait_frames(10)
 	if mode!="views":
@@ -141,6 +142,15 @@ func exercise():
 		await wait_frames(20)
 		check(s.view.global_position.distance_to(shot.origin)<.04 and s.view.global_basis.is_equal_approx(shot.basis),"F8 mismatch")
 		await capture_viewport("restored")
+	await press(KEY_F8)
+	await wait_frames(6)
+	check(u.note_path!="" and u.section=="saved","new report")
+	await capture_viewport("report")
+	if u.note_path!="":
+		var file=u.note_path
+		u.memo.text="Test F8"
+		await press(KEY_ENTER)
+		check(JSON.parse_string(FileAccess.get_file_as_string(file)).note=="Test F8","new note")
 	await press(KEY_H)
 	check(u.mode==2,"clean")
 	await capture_viewport("clean")
@@ -170,6 +180,10 @@ func exercise():
 	await capture_viewport("gas_top")
 	u.navigate("town")
 	await capture_viewport("town")
+	u.navigate("item0")
+	lab.pick(Vector2(640,360))
+	await capture_viewport("uv")
+	lab.command("close")
 	for id in u.nav.entries():
 		u.navigate(id)
 		await wait_frames(4)

@@ -27,6 +27,30 @@ func entries():
 		if lab.furniture.available[i]:list["set"+str(i)]=["Nội thất",lab.furniture.SETS[i].title]
 	return list
 
+# Update the active tour when Jade walks into a neighbouring lot.
+func track_walker():
+	var s=lab.street
+	var p:Vector3=s.player.global_position
+	var nearest=-1
+	var distance=INF
+	for i in s.plan.homes.size():
+		var loc:Vector3=s.plan.homes[i].to_local(p)
+		var d=loc.x*loc.x+loc.z*loc.z
+		if absf(loc.x)<8.4 and absf(loc.z)<9.8 and d<distance:
+			nearest=i
+			distance=d
+	var gas:Vector3=s.plan.station.to_local(p)
+	var mart:Vector3=s.plan.market.to_local(p)
+	var at_gas=absf(gas.x)<13. and gas.z> -8. and gas.z<24.
+	var at_mart=absf(mart.x)<17. and absf(mart.z)<14.
+	if nearest<0 and not at_gas and not at_mart:return
+	if nearest==s.residential and at_gas==s.at_finch:return
+	s.residential=nearest
+	s.at_finch=at_gas
+	s.point=-1
+	s.inspect_lower=false
+	parked={}
+
 func current()->String:
 	var s=lab.street
 	if s:
@@ -180,7 +204,7 @@ func orient(id:String):
 					h.floor_y=h.player.position.y
 			h.first_person=id=="eyes"
 		else:
-			h.overview(h.plan)
+			h.overview(h.plan and id=="top")
 			if id!="orbit":
 				h.yaw=PI if id=="back" else 0.
 				h.pitch=PI*.5 if id=="top" else .13
@@ -188,7 +212,9 @@ func orient(id:String):
 	else:
 		if lab.furniture.group>=0 or lab.building:
 			lab.select({"top":3,"orbit":0,"front":1,"back":1,"side":2}[id])
-			if id=="back":lab.yaw+=PI
+			if id=="back":
+				lab.yaw+=PI
+				if lab.jade.visible:lab.jade.beside(lab.furniture_bounds,lab.yaw)
 		else:
 			lab.select(lab.part)
 			if id!="orbit":

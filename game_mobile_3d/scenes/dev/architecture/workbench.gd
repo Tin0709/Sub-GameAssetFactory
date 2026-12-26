@@ -50,6 +50,7 @@ var frozen
 var draft:=""
 var expire:=0
 var pause_motion:=false
+var drag_ui:=false
 var stats_tick:=0
 var last_id:=""
 var debug_shapes:=false
@@ -205,6 +206,7 @@ func setup(owner):
 	place()
 
 func place():
+	if not is_inside_tree():return
 	var vp=get_viewport_rect().size
 	var ratio=clampf(minf(vp.x/1280.,vp.y/720.),.58,1.44)
 	shell.scale=Vector2.ONE*ratio
@@ -280,6 +282,7 @@ func key_state():
 
 func _process(_dt):
 	var now=Time.get_ticks_msec()
+	if lab.street and lab.street.lens==3 and lab.street.plan.market and lab.street.player:nav.track_walker()
 	if message.visible and now>=expire:message.hide()
 	if lab.lighting.minutes!=int(slider.value):
 		hour.text=lab.panel.timestamp(lab.lighting.minutes)
@@ -344,6 +347,8 @@ func freeze():
 
 func route_input(event)->bool:
 	if snap_in_progress:return true
+	if event is InputEventMouseButton and event.button_index in [2,3]:
+		drag_ui=event.pressed and (menu!="" or (mode==0 and (header.get_global_rect().has_point(event.position) or tray.get_global_rect().has_point(event.position))))
 	if event is InputEventKey and event.pressed and not event.echo:
 		if event.keycode==KEY_ESCAPE and menu!="":
 			close()
