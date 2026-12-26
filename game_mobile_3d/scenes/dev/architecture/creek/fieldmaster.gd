@@ -20,6 +20,7 @@ func build(k):
 			var r=.872 if rear else .566
 			var w=.479 if rear else .344
 			k.part_name="Bánh sau" if rear else "Bánh trước"
+			k.part_name+=" trái" if side<0 else " phải"
 			k.frame=root.translated_local(Vector3(.921*side,r,z)).rotated_local(Vector3.BACK,-PI*.5*side)
 			k.round_piece(0,0,0,2*r,w,RUBBER,14)
 			k.round_piece(0,w*.49,0,r*1.246,.103,GOLD)
@@ -27,7 +28,7 @@ func build(k):
 			k.round_piece(0,w*.672,0,r*.491,.072,"dcb75c")
 			k.frame=root
 			k.box(.621*side,r,z,.696,.177,.206,BLACK,METAL)
-		k.part_name="Dè và bậc"
+		k.part_name="Dè và bậc trái" if side<0 else "Dè và bậc phải"
 		k.box(side*.683,1.325,-1.138,.075,.971,1.31,DARK,METAL)
 		k.box(side*.884,1.811,-1.138,.568,.106,1.457,GREEN,METAL,.029)
 		k.box(side*.822,1.809,-1.895,.184,.101,.086,"b03e2c",15)

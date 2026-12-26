@@ -33,6 +33,12 @@ func envelope(front:Array,rear:Array,left:Array,right:Array)->void:
 	left[1][0]=4.012
 	super.envelope(front,rear,left,right)
 
+func planting(f,stage:int)->void:
+	for side in [-1,1]:
+		for j in 8:
+			f.shrub(Vector3(side*(2.125+j*.49),.014,8.612+.109*sin(j)),.514+.103*sin(7*j),j%2==0)
+			if stage:f.shrub(Vector3(side*(1.1+j*.69),.014,9.192+.286*sin(j)),.542,true)
+
 func front_porch():
 	layer="walls"
 	at(0,0,0)
@@ -130,6 +136,7 @@ func upper_east():
 	at(4.994,H,-3.244,-90)
 	tub()
 	for i in range(start,furniture_rows.size()):furniture_rows[i].slot="up-"+str(furniture_rows[i].slot)
+	furnishing_slot="guest"
 	at(4.184,H,1.434)
 	bed(MOSS,1.344)
 	at(2.994,H,.721)
@@ -143,7 +150,7 @@ func garden():
 
 func mementos():
 	layer="decor"
-	at(-2.416,1.659,.141)
+	at(-1.939,1.659,.141)
 	box(0,0,0,.669,.54,.083,WALNUT,WOOD)
 	box(0,0,.056,.599,.46,.03,LINEN,366*32+CLOTH)
 	at(4.912,1.724,-.951,-90)

@@ -56,9 +56,9 @@ func farm_view()->void:
 	select_house(10)
 	wide_area=true
 	target=Vector3(167.,2.,-3.)
-	pitch=.504
-	orbit=.511
-	zoom=2.247
+	pitch=.637
+	orbit=-.372
+	zoom=2.318
 	frame_view()
 
 func shop_row(overhead:=false)->void:
@@ -406,7 +406,7 @@ func set_lens(index:int,extra:=false)->void:
 				zoom=.18
 			if lens==1:
 				orbit+=.47
-				pitch=.418
+				pitch=.567
 				target=home().position+Vector3.UP*3.52
 				zoom=1.09 if residential==10 else .822
 			if lens==2:

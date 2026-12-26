@@ -349,7 +349,7 @@ func woodland()->void:
 			var slope:=.69+.27*sin(ix*.044+iz*.057)+.146*cos(iz*.083-ix*.03)
 			var y:=maxf(0.,roundf((edge-102)*slope+rng.randf_range(-1,2)))
 			if edge<113 and (absi(ix)<95 or absi(iz)<95):y=0
-			if east_exit and ix>=102 and abs(iz)<=66:
+			if east_exit and ix>=102 and abs(iz)<=150:
 				if abs(iz)<=54:
 					# Consume the original woodland sequence even on cleared lots.
 					for j in (5 if edge<151 else 3):
@@ -357,7 +357,7 @@ func woodland()->void:
 						rng.randi()
 						for k in 3:rng.randf()
 					continue
-				y=3.+roundf(3.*cos(ix*.07))
+				y=minf(y,roundf(.38*(absi(iz)-65)))
 			box(ix,y*.5-1.,iz,12,y+2,12,"617144")
 			for j in (5 if edge<151 else 3):
 				tree(ix+rng.randf_range(-6,6),iz+rng.randf_range(-6,6),rng.randf_range(7,15),y,false)
