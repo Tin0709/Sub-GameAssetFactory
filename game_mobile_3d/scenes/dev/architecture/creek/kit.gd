@@ -56,6 +56,25 @@ func reuse_static_geometry(template)->void:
 	assert(template.get_script()==get_script() and template.shared_batches.has("contacts"))
 	shared_batches=template.shared_batches
 var stamp:=true
+# Review metadata only. A slot describes an authored location, never scene order.
+var furniture_rows:Array=[]
+var batch_nodes:Dictionary={}
+var tagged:Dictionary={}
+var furnishing_slot:="main"
+var part_name:=""
+
+func tag_item(id,title,category,slot,variation,source,room_name:=""):
+	assert(tagged.is_empty())
+	tagged={"id":"creek."+id,"title":title,"category":category,"slot":str(slot),
+		"variant":str(variation),"source":"res://scenes/dev/architecture/creek/"+source,
+		"room":room_name,"frame":frame,"bins":{},"glass":[],"first":solid.get_child_count()}
+
+func end_item():
+	tagged.last=solid.get_child_count()
+	if not tagged.bins.is_empty():furniture_rows.append(tagged)
+	tagged={}
+	part_name=""
+
 var count:=0
 var lamps:Array[OmniLight3D]=[]
 var emitters:Array=[]
@@ -191,6 +210,12 @@ func box(x,y,z,w,h,d,c,kind:=0,edge:=.0,glow:=.0,vertical:=false)->void:
 	parts.append(Color(c).srgb_to_linear())
 	parts.append(Color(minf(edge,size[size.min_axis_index()]*.34),kind,glow,float(vertical)+(8. if layer in ["walls","up"] and kind in [WOOD,BRICK,CLOTH] else 0.)+(6. if layer=="canopy" else 4. if layer=="sign" else 2. if layer in ["roof","crown","ceiling"] else 0.)))
 	count+=1
+	if not tagged.is_empty():
+		var bucket=str(layer,"/",key)
+		var span=bucket+part_name
+		var idx=parts.size()/3
+		if not tagged.bins.has(span):tagged.bins[span]=[idx-1,idx,key.y,layer,bucket,part_name]
+		else:tagged.bins[span][1]=idx
 	if slices.is_empty() or layer in ["reserve","fresh","story","ceiling"] or not stamp or absf(frame.basis.x[frame.basis.x.abs().max_axis_index()])<.999:return
 	var rad:=(frame.basis*size).abs()*.5
 	var center:=pos+joint_origin
@@ -261,6 +286,7 @@ func finish()->void:
 			node.multimesh=shared_batches[id]
 			node.material_override=mat
 			holder.add_child(node)
+			batch_nodes[id]=node
 			if group in ["goods","reserve","text","story","wear"]:
 				node.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 				if group in ["goods","reserve"]:node.visibility_range_end=68.
@@ -311,6 +337,7 @@ func pane(x,y,z,w,h)->void:
 	glass.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	glass.material_override=glazing()
 	layers.glass.add_child(glass)
+	if not tagged.is_empty():tagged.glass.append(glass)
 
 var glass_mat:ShaderMaterial
 func glazing()->ShaderMaterial:
