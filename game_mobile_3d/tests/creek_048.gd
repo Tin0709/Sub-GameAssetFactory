@@ -97,6 +97,7 @@ func profile48():
 	var v=panel.view
 	panel.pick(IDS[0])
 	s.lighting()
+	v.point=Vector3(58.83399963,.623750031,44.4280014) # CP04.7 pivot, fixed across geometry changes.
 	v.extent=9.
 	v.context_camera()
 	v.overlay.hide()
@@ -198,7 +199,7 @@ func pictures():
 			v.extent=[4.45,2.25,2.12,2.52][j]
 			v.azimuth=(r.b.global_basis*r.frame.basis).get_euler().y+[.19,-.18,-.35,.08][j]
 			v.elevation=1.559 if pose48=="top" else [.92,.94,.86,1.13][j]
-			v.cut_front=j in [1,3] and pose48!="top"
+			v.cut_front=j==3 and pose48!="top"
 			v.point=r.b.to_global(r.center)
 			var cam48
 			for version in [0,1]:
