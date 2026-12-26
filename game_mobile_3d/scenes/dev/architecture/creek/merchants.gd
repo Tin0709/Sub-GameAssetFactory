@@ -237,9 +237,146 @@ func pavement():
 
 func fit_out():
 	layer="decor"
-	at(0,0,0)
-	box(0,.01,4,2,.02,.9,label,CLOTH)
-func events():
-	for group in ["goods","wear","reserve","story"]:
-		layer=group
-		box(1,.32,1,.1,.6,.1,label,WOOD)
+	rooms=[[Rect2(-5,-7,10,3.53),0,"Kho"],[Rect2(-5,-3.47,10,10.47),0,"Gian hàng"]]
+	at(0,0,5.42)
+	box(0,.009,0,1.543,.018,1.13,label,CLOTH)
+	box(0,.019,.36,1.47,.005,.049,trim,CLOTH)
+	for i in 2:
+		var side=2*i-1
+		at(side*1.435,0,1.421,side*90)
+		sales_rack("aisle"+str(i),3.166,true,i)
+		at(4.487,0,.091+2.387*i,-90)
+		sales_rack("wall"+str(i),2.315,false,i+2)
+	at(-4.483,0,-.431,90)
+	sales_rack("west",2.739,false,4)
+	at(-4.483,0,1.951,90)
+	sales_rack("west2",1.88,false,5)
+	delivery()
+	if tenant==1:pharmacy()
+	else:
+		at(-2.905,0,4.141,90)
+		till(2.21)
+		if tenant==0:hardware()
+		else:video_shop()
+	at(-2.98,0,6.538)
+	tag_item("window_display","Tủ kính mặt phố","shop","front",tenant,SOURCE+"fit_out")
+	base(0,.349,0,2.529,.698,.608,label,WOOD)
+	box(0,.743,0,2.61,.09,.62,trim,WOOD)
+	for j in 3:
+		box((j-1)*.797,1.114,0,.728,.652,.269,label,plate([90+j,94+j,101+j][tenant]))
+	end_item()
+	at(-2.862,1.911,6.809)
+	box(0,0,0,1.025,.493,.075,label,METAL)
+	word(["REPAIR","RX","RENTALS"][tenant],0,0,.045,.022,CREAM,.922)
+	for x in [-.349,.349]:box(x,.69,0,.034,.928,.038,IRON,METAL)
+
+func sales_rack(slot,w,island,j):
+	var rows=3 if island else 5
+	var h=.212+rows*.405
+	var d=.948 if island else .598
+	var steel=[BROWN,"c4d4c8","3c354b"][tenant]
+	var title=[["PAINT","SUPPLIES","TOOLS","TOOLS","REPAIR","SUPPLIES"],["CARE","FIRST AID","CARE","FIRST AID","CARE","RX"],["ACTION","FAMILY","HORROR","SCI-FI","ACTION","FAMILY"]][tenant][j]
+	tag_item(["hardware_run","otc","rental"][tenant],["Kệ kim khí","Kệ dược phẩm","Kệ cho thuê VHS"][tenant],"shop",slot,str(slot,"-",title),SOURCE+"sales_rack")
+	part_name="Khung kệ"
+	hit(0,h*.5,0,w,h,d)
+	box(0,.079,0,w,.158,d,steel,METAL)
+	var root=frame
+	var z=0. if island else -.246
+	box(0,h*.5+.079,z,w-.156,h-.158,.085,steel,METAL)
+	for s in [-1,1]:
+		box(s*(w*.5-.049),h*.5+.079,0,.098,h-.158,d,label,METAL,.012)
+	for i in rows+1:
+		box(0,.179+i*.405,0,w-.196,.078,d,steel if i!=rows else trim,METAL)
+	for side in ([1,-1] if island else [1]):
+		frame=root.rotated_local(Vector3.UP,PI if side<0 else 0.)
+		layer="decor"
+		part_name="Đầu kệ"
+		box(0,h-.002,side*z,1.748,.278,.103,label,METAL)
+		word(title,0,h-.002,side*z+.055,.023,WHITE_INK,.09)
+		part_name="Hàng hóa"
+		for i in rows:
+			var count_run=3 if w>2.8 else 2
+			var span=(w-.244)/count_run
+			for col in count_run:
+				var k=(i*3+j*11+col*7+side*5+10)
+				var art=[90+k%4,94+k%6,108+k%6][tenant]
+				if tenant==2 and (i==1 or i==4):art=117
+				layer="reserve" if k%5<([2,3,1][tenant]) else "goods"
+				var x=(col-(count_run-1)*.5)*span
+				var y=.218+i*.405
+				var size=.306-.024*(k%3)
+				var front=.266 if island else .061
+				if not island and tenant==0 and j in [2,3] and i>1:continue
+				box(x,y+size*.5,front,span-.037,size,.351,MIXED[k%6],plate(art,PACK))
+				if tenant==1 and k%3==0:box(x,y+size+.012,front,span-.083,.024,.322,MILK,PLASTIC)
+		if not island and tenant==0 and j in [2,3]:
+			layer="decor"
+			box(0,1.604,.181,w-.234,1.116,.127,HONEY,plate(89))
+			layer="reserve"
+			box(0,1.604,.254,w-.234,1.116,.017,HONEY,plate(87+j-2))
+	layer="decor"
+	frame=root
+	end_item()
+
+const MIXED=["9e4e37","729599","c8a359","8a9765","987683","795646"]
+func till(w):
+	var c=HONEY if tenant==0 else label
+	tag_item("shop_till","Quầy thanh toán","shop","sales",tenant,SOURCE+"till")
+	part_name="Quầy"
+	base(0,.455,0,w-.113,.91,.914,c,WOOD)
+	box(0,.952,0,w,.084,1.064,CREAM if tenant==1 else BROWN,WOOD,.034)
+	box(0,.702,.471,w-.107,.115,.068,trim,METAL)
+	box(0,.334,.471,.596,.549,.064,label,plate(84+tenant))
+	if tenant!=2:
+		part_name="Máy tính tiền"
+		box(-.542,1.081,0,.778,.174,.59,IRON,METAL)
+		box(-.542,1.353,-.061,.691,.37,.413,INK,plate(116),.031)
+	end_item()
+	if tenant>=1:
+		furnishing_slot="service"
+		computer(.29,.994,0.)
+	if tenant==2:
+		tag_item("snacks","Kẹo và đồ ăn vặt","shop","till","gum",SOURCE+"till")
+		for j in 2:
+			box(-.668,1.046+j*.236,.195-j*.348,.674,.104,.356,trim,METAL)
+			box(-.668,1.168+j*.236,.195-j*.348,.635,.14,.297,RED,plate(114))
+		box(-.668,1.112,-.166,.631,.236,.327,label,WOOD)
+		end_item()
+
+func framed(id,title,art,w,h):
+	tag_item(id,title,"decor",str(art),str(art),SOURCE+"framed")
+	box(0,0,0,w,h,.078,BROWN if tenant==0 else INK,WOOD)
+	box(0,0,.044,w-.094,h-.094,.014,paper,plate(art) if art>=84 else ink(art,CLOTH))
+	end_item()
+
+func delivery():
+	at(3.99,0,-5.26,-90)
+	tag_item("stock_bay","Kệ dự trữ","shop","stock",tenant,SOURCE+"delivery","Kho")
+	hit(0,1.157,0,2.596,2.314,.83)
+	for x in [-1.231,1.231]:
+		for z in [-.346,.346]:box(x,1.149,z,.127,2.298,.127,IRON,METAL)
+	for j in 4:
+		box(0,.156+j*.676,0,2.34,.102,.815,IRON,METAL)
+		if j<3:
+			for side in [-1,1]:
+				box(side*.572,.467+j*.676,0,1.045,.52,.634,"bd9064",ink(75,WOOD))
+				word(["TOOLS","RX","VIDEO"][tenant],side*.572,.471+j*.676,.323,.026,INK,0)
+	end_item()
+	at(1.67,0,-6.369)
+	furnishing_slot="records"
+	cabinet(0,0)
+	at(-.431,0,-6.172)
+	furnishing_slot="back"
+	table(2.398,1.094,.888)
+	mug(.847,.888,0,trim)
+	if tenant==0:
+		box(0,1.694,-.535,2.282,1.127,.115,HONEY,plate(88))
+		box(-.55,1.126,0,1.07,.476,.516,RED,ink(63,METAL))
+	else:
+		computer(-.206,.888,0.)
+	at(-.32,0,-4.333,180)
+	furnishing_slot="staff"
+	chair(0,0)
+	at(-4.724,1.716,-5.231,90)
+	framed("local_poster","Thông báo địa phương",[48,70,67][tenant],1.428,1.076)
+
