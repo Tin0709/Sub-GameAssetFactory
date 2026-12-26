@@ -202,7 +202,8 @@ func setup(owner):
 	var args=OS.get_cmdline_user_args()
 	if args.has("--furniture"):inspect_furniture.call_deferred()
 	var explicit=Array(args).filter(func(v):return v.begins_with("--review-state="))
-	if args.has("--farm") and nav.entries().has("farm"):nav.go("farm")
+	if args.has("--rural") and nav.entries().has("rural"):nav.go("rural")
+	elif args.has("--farm") and nav.entries().has("farm"):nav.go("farm")
 	elif args.has("--church") and nav.entries().has("house8"):nav.go("house8")
 	elif args.has("--shops") and nav.entries().has("row"):nav.go("row")
 	elif args.has("--fire") and nav.entries().has("house4"):nav.go("house4")
@@ -449,7 +450,7 @@ func toggle(key):
 	if key=="stage":
 		for id in nav.presets():
 			var go_layout=id=="layout"
-			var selected=nav.stage()=={"layout":"Bố cục","town":"Mới nhất","district":"CP04","house3":"CP05","house4":"CP06","row":"CP07","house8":"CP08","farm":"CP09","alder":"CP02","finch":"CP03","item0":"Công trình"}.get(id,"Nội thất")
+			var selected=nav.stage()=={"layout":"Bố cục","town":"Mới nhất","district":"CP04","house3":"CP05","house4":"CP06","row":"CP07","house8":"CP08","farm":"CP09","rural":"CP10","alder":"CP02","finch":"CP03","item0":"Công trình"}.get(id,"Nội thất")
 			button(rows,nav.presets()[id],layouts if go_layout else navigate.bind(id),selected,"","Mở nội dung trong bản hiện tại",true)
 		label(sheet_body,"Mở khu vực trong bản hiện tại. Không đổi phiên bản dự án.",MUTED,13,true)
 	elif key=="cam":
@@ -550,6 +551,7 @@ func groups():
 	if s or h:all.roof="Mái, tường và tầng"
 	if detailed:all.age="Trước và sau dịch"
 	if not s or detailed:all.finish="Vật liệu và cạnh vát"
+	if detailed and s.plan.country:all.rural="Địa hình · Cây · Gió"
 	if detailed:all.leaves="Thực vật"
 	if detailed or h or (not s and lab.furniture.group in [lab.furniture.ORIGINAL,lab.furniture.HEARTH]):all.ab="So sánh A/B"
 	all.debug="Kiểm tra hình học"
@@ -591,7 +593,8 @@ func action(key):
 	if lab.street:
 		if key.begins_with("visit"):lab.street.review.tab=lab.street.review.WALK
 		if key.begins_with("shot"):lab.street.review.tab=lab.street.review.DETAIL
-	lab.command(key)
+	if key.begins_with("r10"):lab.street.command(key)
+	else:lab.command(key)
 	if not exit_menu:
 		freeze()
 		rebuild()
@@ -623,8 +626,20 @@ func contents(box):
 	var f=lab.furniture
 	var m=s.plan.market if s else null
 	match section:
+		"rural":
+			var prefs=s.plan.country.settings()
+			label(box,"Địa hình",GOLD)
+			options(box,["A  Bậc khối","B  Mặt dốc","C  Kết hợp"],"r100",prefs[0])
+			label(box,"Hình lá",GOLD)
+			options(box,["Tấm chéo","Thân và lá","Lá gấp"],"r101",prefs[1])
+			label(box,"Mật độ",GOLD)
+			options(box,["Nền","Thấp","Vừa","Cao"],"r102",prefs[2])
+			options(box,["Lặng gió","Có gió"],"r103",int(prefs[3]))
 		"visit":
-			if h:options(box,h.STOPS,"stop",h.stop if h.walking else -1)
+			if s and s.vista!="":
+				var looks=s.plan.country.LOOKS
+				options(box,looks.values().map(func(a):return a[0]),"visit",looks.keys().find(s.vista))
+			elif h:options(box,h.STOPS,"stop",h.stop if h.walking else -1)
 			elif s and m:
 				label(box,"Đưa Jade tới",GOLD)
 				var names=s.home().stops.map(func(a):return a[0]) if s.home() else (s.FINCH_NAMES if s.at_finch else s.NAMES)

@@ -1,5 +1,6 @@
 extends RefCounted
 ## Single source of destinations for the header, search and on-disk view restore.
+const RURAL=preload("creek/countryside.gd")
 const Plans=preload("res://scenes/dev/architecture/street_plans.gd")
 const Home=preload("res://scenes/dev/architecture/creek/residential.gd")
 const CAMS:={"top":"Từ trên xuống","orbit":"Góc ¾","front":"Mặt tiền","back":"Mặt sau","side":"Mặt bên","street":"Mặt phố","play":"Đi cùng Jade","eyes":"Góc nhìn thứ nhất"}
@@ -27,6 +28,9 @@ func entries():
 			list.house9=["Holloway","Nhà gia đình"]
 			list.house10=["Holloway","Chuồng đỏ · Gác cỏ"]
 			list.house11=["Holloway","Nhà máy kéo · Nông cụ"]
+			if "--cp09" not in OS.get_cmdline_user_args():
+				list.house12=["Đồng quê","Old Mercer Barn"]
+				for key in RURAL.LOOKS:list[key]=["Đồng quê",RURAL.LOOKS[key][0]]
 		list.row=["Main Street","Main Street · Cả dãy"]
 		for i in 3:list["house"+str(i+5)]=["Main Street",["Miller & Sons Hardware","Hollow Creek Pharmacy","Moonlight Video"][i]]
 	for i in (0 if "--cp03" in OS.get_cmdline_user_args() else Home.NAMES.size()):list["house"+str(i)]=["Nhà dân",Home.NAMES[i]]
@@ -57,6 +61,7 @@ func track_walker():
 	var at_mart=absf(mart.x)<17. and absf(mart.z)<14.
 	if nearest<0 and not at_gas and not at_mart:return
 	if nearest==s.residential and at_gas==s.at_finch:return
+	s.vista=""
 	s.residential=nearest
 	s.at_finch=at_gas
 	s.point=-1
@@ -66,6 +71,7 @@ func track_walker():
 func current()->String:
 	var s=lab.street
 	if s:
+		if s.vista!="":return s.vista
 		if s.layout!=3:return "layout"+str(s.layout)
 		if s.review.pair and s.residential>=5:return "row"
 		if s.review.pair:return "district" if s.home() else "pair"
@@ -82,6 +88,7 @@ func stage()->String:
 	if id.begins_with("item") or id=="cottage":return "Công trình"
 	if id=="alder":return "CP02"
 	if id=="finch":return "CP03"
+	if id=="house12" or id in RURAL.LOOKS:return "CP10"
 	if id in ["farm","house9","house10","house11"]:return "CP09"
 	if id=="house8":return "CP08"
 	if id in ["house5","house6","house7","row"]:return "CP07"
@@ -91,6 +98,7 @@ func stage()->String:
 
 func presets():
 	var opts:={"town":"Mới nhất  ·  Toàn thị trấn","layout":"Bố cục  ·  Ba phương án","alder":"CP02  ·  Alder Foods","finch":"CP03  ·  Red Finch","district":"CP04  ·  Khu dân cư","house3":"CP05  ·  Pine Hollow Motel","house4":"CP06  ·  SFVFD Station 1","row":"CP07  ·  Main Street","house8":"CP08  ·  Community Church","farm":"CP09  ·  Holloway Farm","item0":"Thư viện công trình"}
+	if entries().has("rural"):opts.rural="CP10  ·  Đồng quê"
 	if not entries().has("farm"):opts.erase("farm")
 	if not entries().has("house8"):opts.erase("house8")
 	if not entries().has("row"):opts.erase("row")
@@ -122,12 +130,16 @@ func go(id:String):
 	var s=lab.street
 	var layout:int=id.trim_prefix("layout").to_int() if id.begins_with("layout") else 3
 	if s.layout!=layout:s.show_layout(layout)
+	s.vista=""
 	s.residential=-1
 	s.inspect_lower=false
 	s.at_finch=id=="finch"
 	s.review.tab=s.review.DETAIL
 	if not s.covered:s.command("roof")
 	if id.begins_with("house"):s.select_house(id.trim_prefix("house").to_int())
+	elif id in RURAL.LOOKS:
+		s.vista=id
+		s.set_lens(1)
 	elif id=="farm":s.farm_view()
 	elif id=="row":s.shop_row()
 	elif id=="district":s.neighbourhood()
@@ -171,7 +183,7 @@ func lens()->String:
 func cameras():
 	var ids=["top","orbit"]
 	if lab.street:
-		if lab.street.plan.market and current() not in ["town","pair","district","row"]:ids.append_array(["front","back"])
+		if lab.street.plan.market and current() not in RURAL.LOOKS and current() not in ["town","pair","district","row"]:ids.append_array(["front","back"])
 		ids.append("street")
 		if lab.street.player:
 			ids.append("play")
@@ -203,6 +215,7 @@ func orient(id:String):
 				s.pitch=PI*.5
 				s.orbit=0.
 				if key=="town":town(s,0)
+		elif key in RURAL.LOOKS:s.set_lens({"top":0,"orbit":1,"street":2}.get(id,1))
 		elif id=="top":
 			s.set_lens(0)
 			if s.plan.market and not s.home():
@@ -267,6 +280,7 @@ func snapshot()->Dictionary:
 		row.merge({"target":vec(s.target),"orbit":s.orbit,"pitch":s.pitch,"zoom":s.zoom,"lens":s.lens,"eyes":s.eyes,
 			"jade":actor_state(s.player),"lower":s.inspect_lower,"roof":s.covered,"point":s.point,"shot":s.review.shot,
 			"visible":s.actor.visible if s.actor else false,"height":s.cam_y,"floor":floor_number(),"tab":s.review.tab})
+		if s.plan.country:row.land=s.plan.country.settings()
 		if s.plan.market:row.settings=s.review.settings(s)
 	elif h:
 		row.merge({"walk":h.walking,"eyes":h.first_person,"stop":h.stop,"jade":actor_state(h.player),"plan":h.plan,
@@ -294,15 +308,17 @@ func restore(row)->bool:
 	lab.lighting.set_minutes(row.minutes)
 	if s:
 		var pair:bool=s.review.pair
+		if s.plan.country and row.has("land"):s.plan.country.change(row.land)
 		s.set_lens(int(row.lens))
 		s.review.pair=pair
-		s.wide_area=row.destination in ["town","farm"]
+		s.wide_area=row.destination in ["town","farm"] or row.destination in RURAL.LOOKS
 		if s.covered!=row.roof:s.command("roof")
 		if s.plan.market:
 			var saved=s.review.saved
 			var showing=s.review.showing_a
 			s.review.saved=row.settings
 			s.review.exchange(s)
+			if s.plan.country:s.plan.country.state(s.plan.market.aged)
 			s.review.saved=saved
 			s.review.showing_a=showing
 		s.inspect_lower=row.lower

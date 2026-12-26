@@ -35,6 +35,7 @@ var settling:=false
 const STOPS:=[Vector2(-9.9,5.75),Vector2(-2.36,1.8),Vector2(1.92,5.81),Vector2(9.,1.),Vector2(8.58,-5.12),Vector2(-10.8,-7.),Vector2(-10.8,-14.),Vector2(-6.,15.)]
 const NAMES:=["Rau quả","Dãy kệ","Thu ngân","Đông lạnh","Nhân viên","Trong kho","Nhập hàng","Lối vào"]
 
+var vista:=""
 var wide_area:=false
 var inspect_lower:=false
 var residential:=-1
@@ -44,6 +45,7 @@ func home():
 	return plan.homes[residential] if residential>=0 and residential<plan.homes.size() else null
 
 func select_house(i:int)->void:
+	vista=""
 	if i>=plan.homes.size():return
 	residential=i
 	inspect_lower=false
@@ -53,6 +55,7 @@ func select_house(i:int)->void:
 	set_lens(1)
 
 func farm_view()->void:
+	vista=""
 	select_house(10)
 	wide_area=true
 	target=Vector3(167.,2.,-3.)
@@ -62,6 +65,7 @@ func farm_view()->void:
 	frame_view()
 
 func shop_row(overhead:=false)->void:
+	vista=""
 	select_house(6)
 	review.pair=true
 	if overhead:set_lens(0)
@@ -73,6 +77,7 @@ func shop_row(overhead:=false)->void:
 	frame_view()
 
 func neighbourhood()->void:
+	vista=""
 	if plan.homes.size()<2:return
 	select_house(1)
 	review.pair=true
@@ -102,6 +107,13 @@ func update_cover()->void:
 	var follow:=lens==3 and not eyes
 	plan.clay.set_shader_parameter("following",follow)
 	var distance:=view.position.distance_to(target)
+	if plan.country:
+		var land=plan.country
+		land.field.look(view,follow,player.global_position if player and lens==3 else Vector3(-999.,0.,0.))
+		for props in [land.props,land.wear]:
+			props.clay.set_shader_parameter("following",follow)
+			props.clay.set_shader_parameter("preserve_shadows",true)
+			props.clay.set_shader_parameter("eye_distance",distance)
 	plan.clay.set_shader_parameter("eye_distance",distance)
 	settling=false
 	for m in [plan.market,plan.station]:
@@ -156,6 +168,11 @@ func update_cover()->void:
 		plan.market.ambient.shade(b.to_local(loc),b.mat.get_shader_parameter("night"),not b.aged and circuit in [0,1],gas.field if near_station else null)
 
 func next_stop(index:=-1)->void:
+	if vista!="":
+		var keys=plan.country.LOOKS.keys()
+		vista=keys[index if index>=0 else (keys.find(vista)+1)%keys.size()]
+		set_lens(3)
+		return
 	if not plan.market:
 		set_lens(3,true)
 		return
@@ -166,6 +183,7 @@ func next_stop(index:=-1)->void:
 		var stop:Array=home().stops[point]
 		cam_y=stop[3] if stop.size()>3 else 0.
 		target=home().to_global(Vector3(stop[1],cam_y+.01,stop[2]))
+		cam_y=target.y
 		player._reset_map_actor_at(target,PI)
 		orbit=home_yaw() if eyes else home().rotation.y+.42 if residential>=9 else .42 if residential==4 else PI+(0. if residential==2 and point==4 else .55)
 		pitch=.269 if eyes else .862
@@ -202,6 +220,7 @@ func pov()->void:
 	actor.visible=not eyes
 	zoom=1.
 	orbit=(home_yaw() if eyes else home().rotation.y+.42 if residential>=9 else .42 if residential==4 else PI+.49) if home() else (deg_to_rad(31.) if eyes else atan2(ARM.x,ARM.z))
+	if vista!="":orbit=0. if vista in ["corn","brook"] else -PI*.5 if vista=="blades" else plan.country.LOOKS[vista][5]
 	if home() and not eyes:zoom=.66
 	pitch=(.269 if home() and point>=0 else .067) if eyes else asin(ARM.y/ARM.length())
 	frame_view()
@@ -258,6 +277,7 @@ func restore()->void:
 	DisplayServer.window_set_title("Architecture Lab   /   "+lab.title())
 
 func show_layout(index:int)->void:
+	vista=""
 	if plan:
 		if plan.market:plan.market.ambient.detach()
 		plan.free()
@@ -331,6 +351,7 @@ func set_lens(index:int,extra:=false)->void:
 	if home():pos=Vector2(home().position.x-home().entrance,32.71)
 	if residential>=5:pos=Vector2(home().position.x-home().entrance,29.45)
 	if residential>=9:
+		cam_y=home().position.y
 		var door=home().to_global(Vector3(0,0,home().depth+4.))
 		pos=Vector2(door.x,door.z)
 	if residential==8:pos=Vector2(14.,29.64)
@@ -338,7 +359,7 @@ func set_lens(index:int,extra:=false)->void:
 	if residential==3:pos=Vector2(69.95,-31.1)
 	if at_finch:pos=Vector2(48.31,15.7)
 	if player:
-		player._reset_map_actor_at(Vector3(pos.x,.01,pos.y),.15)
+		player._reset_map_actor_at(Vector3(pos.x,cam_y+.01,pos.y),.15)
 		player.set_physics_process(lens==3)
 	if lens==0:
 		target=Vector3.ZERO
@@ -357,7 +378,7 @@ func set_lens(index:int,extra:=false)->void:
 	else:
 		orbit=atan2(ARM.x,ARM.z)
 		pitch=asin(ARM.y/ARM.length())
-		target=Vector3(pos.x,0,pos.y)
+		target=Vector3(pos.x,cam_y,pos.y)
 	if at_finch:
 		if lens==1:
 			target=plan.station.position+Vector3(0.,2.26,10.)
@@ -413,7 +434,7 @@ func set_lens(index:int,extra:=false)->void:
 				target=home().to_global(Vector3(3.,1.59,home().depth+16.))
 				orbit+=.167
 				pitch=-.18
-			if lens==3:target=Vector3(pos.x,0,pos.y)
+			if lens==3:target=Vector3(pos.x,cam_y,pos.y)
 		if residential==8:
 			target=home().to_global(Vector3(.3,4.71,1.92))
 			if lens==0:
@@ -449,6 +470,7 @@ func set_lens(index:int,extra:=false)->void:
 				target=home().to_global(Vector3(16.,1.75,11.))
 				orbit=PI+.935
 				pitch=-.103
+	if plan.country and vista!="":plan.country.frame(self,vista)
 	lighting()
 	frame_view()
 
@@ -486,8 +508,11 @@ func _process(dt:float)->void:
 	if input.is_zero_approx():return
 	var move:=Vector3(input.x,0,input.y).rotated(Vector3.UP,orbit)
 	target+=move*dt*(6. if lens==2 else view.size*.49)
-	target.x=clampf(target.x,-98.,218. if plan.east_exit else 98.)
-	target.z=clampf(target.z,-98.,98.)
+	target.x=clampf(target.x,-98.,418. if plan.country else 218. if plan.east_exit else 98.)
+	target.z=clampf(target.z,-138. if plan.country else -98.,127. if plan.country else 98.)
+	if lens==2 and plan.country and target.x>100.:
+		var a=plan.country.to_local(target)
+		target.y=plan.country.v.elevation(a.x,a.z)+1.58
 	frame_view()
 
 func option(key:String,index:=-1)->void:
@@ -508,6 +533,16 @@ func option(key:String,index:=-1)->void:
 				m.mat.set_shader_parameter("reveal_mode",m.cover.mode)
 
 func command(action:String)->void:
+	if action.begins_with("r10") and plan.country:
+		var prefs=plan.country.settings()
+		prefs[int(action[3])]=int(action[4])
+		plan.country.change(prefs)
+		if lens==3 and player and target.x>100.:
+			var a=plan.country.to_local(target)
+			if not plan.country.v.old(a.x,a.z):
+				player.position.y=plan.country.v.elevation(a.x,a.z)+.04
+		frame_view()
+		return
 	match action:
 		"lamps":
 			circuit=(circuit+1)%CIRCUITS.size()
@@ -534,11 +569,13 @@ func command(action:String)->void:
 		"fresh","aged":
 			if plan.market:
 				for m in [plan.market,plan.station]+plan.homes:m.condition(action=="aged")
+				if plan.country:plan.country.state(plan.market.aged)
 				lighting()
 				update_cover()
 		"age":
 			if plan.market:
 				for m in [plan.market,plan.station]+plan.homes:m.condition(not m.aged)
+				if plan.country:plan.country.state(plan.market.aged)
 				lighting()
 				update_cover()
 		"greenery","wear","story":
