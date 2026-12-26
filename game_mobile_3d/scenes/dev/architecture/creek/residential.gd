@@ -553,3 +553,142 @@ func quilting()->void:
 	at(3.471,1.96,.495)
 	landscape()
 const TEA_COLOR:="2a615e"
+
+func colonial()->void:
+	for j in 2:
+		floor_y=j*H
+		envelope([[-3.26,1.96,.925],[0.,1.47] if j==0 else [0.,1.222,1.1],[3.26,1.96,.925]],[[-3.416,1.257,1.325],[0.,1.16,.991],[3.912,.841,1.682]],[[-2.753,1.337,1.039],[2.617,1.545,.996]],[[-2.614,1.57,.983],[2.502,1.427,1.063]])
+		for k in [-1,1]:
+			for side in [-1,1]:
+				partition(k*1.235,side*2.797,90,5.579,-side*1.069)
+		partition(-3.391,0,0,4.194)
+		if j==1:partition(3.386,0,0,4.183)
+	cap()
+	gable(0,0,6.062,6.146,3.218,3.51,"3f474f",14)
+	at(0,0,0)
+	layer="up"
+	for k in [-1,1]:
+		box(k*5.559,3.045,0,.351,.273,11.49,trim,WOOD,.012)
+		box(0,3.042,k*5.619,11.445,.273,.343,trim,WOOD,.012)
+		box(k*5.453,3.069,5.671,.361,.263,.36,trim,WOOD)
+	gable(0,6.977,1.281,1.946,2.821,1.299,"4f5353",7,0.,90.)
+	at(0,0,0)
+	layer="outside"
+	for k in [-1,1]:
+		base(k*1.378,1.288,7.597,.296,2.58,.296,trim,WOOD)
+		box(k*1.378,.203,7.597,.431,.399,.418,"918576",STONE,.021)
+		box(k*1.378,2.497,7.597,.482,.17,.476,trim,WOOD,.017)
+		box(k*1.39,2.651,6.639,.228,.222,2.172,trim,WOOD,.014)
+	box(0,2.64,7.603,3.154,.234,.271,trim,WOOD,.021)
+	stairs()
+	zone(0,4.126,2.536,2.894,"Sảnh")
+	zone(0,-4.059,2.536,2.94,"Hành lang")
+	zone(-3.421,2.77,4.173,5.42,"Phòng khách")
+	zone(-3.421,-2.77,4.173,5.42,"Tắm và giặt")
+	zone(3.421,-2.77,4.173,5.42,"Bếp")
+	zone(3.421,2.77,4.173,5.42,"Phòng ăn")
+	for s in [-1,1]:
+		zone(0,4.057*s,2.536,2.94,"Chiếu nghỉ",1)
+		zone(-3.421,2.77*s,4.173,5.42,"Phòng ngủ" if s>0 else "Phòng trẻ",1)
+		zone(3.421,2.77*s,4.173,5.42,"Thiên văn" if s>0 else "Thư phòng",1)
+	stops=[["Lối vào",0.,7.085],["Phòng khách",-2.383,3.846],["Bếp",1.959,-3.531],["Tắm và giặt",-2.307,-3.85],["Cầu thang",0.,3.74],["Phòng trẻ",-2.425,-3.894,H],["Phòng ngủ",-2.477,3.85,H],["Thiên văn",2.377,3.862,H]]
+	shots=[["Cổng",8.,2.23,16.9,0.,3.542,4.87],["Cầu thang",0.,1.598,4.981,0.,2.24,-2.23],["Phòng khách",-1.809,1.57,4.559,-3.709,.94,1.721],["Bếp",2.054,1.613,.407,3.28,1.23,-5.12],["Phòng trẻ",-1.732,4.8,-4.404,-3.555,4.394,-1.513],["Phòng ngủ",-1.953,4.79,4.472,-3.825,4.213,.591],["Góc đọc",1.727,4.752,-4.846,3.78,4.14,-1.373],["Thiên văn",1.66,4.82,1.019,3.362,4.42,4.524]]
+
+func stairs()->void:
+	layer="walls"
+	at(0,0,0)
+	const N:=18
+	const RUN:=5.2
+	const STEP_D:=RUN/N
+	for i in N:
+		var z:=2.6-(i+.5)*STEP_D
+		var y:=(i+1)*H/N
+		box(0,y-.056,z,1.7,.112,STEP_D+.031,HONEY,WOOD,.012)
+		box(0,y-.141,z+STEP_D*.44,1.657,.112,.041,WALNUT,WOOD,.004)
+		for k in [-1,1]:
+			box(.836*k,y+.417,z,.094,.868,.097,CEDAR,WOOD,.01)
+	var theta:=atan2(H,RUN)
+	var span:=Vector2(H,RUN).length()
+	frame=Transform3D(Basis(Vector3.RIGHT,theta),Vector3(0,H*.5,0))
+	hit(0,-.096,0,1.704,.186,span)
+	for k in [-1,1]:
+		hit(.911*k,.421,0,.113,.989,span)
+		box(.836*k,.828,-.486,.128,.132,span+.19,WALNUT,WOOD,.017)
+		box(.782*k,-.147,0,.146,.213,span,CEDAR,WOOD,.013)
+
+func stargazing()->void:
+	at(-3.491,0,1.022)
+	sofa("507578")
+	at(-3.59,0,2.67)
+	quilt(0,0,2.75,2.227,"665a67",LINEN)
+	table(1.452,.764,.43)
+	books(-.49,.433,.117,3)
+	at(-3.472,1.954,.128)
+	landscape()
+	at(-4.797,0,3.272,90)
+	crt()
+	at(-3.373,0,-4.264)
+	washroom()
+	at(-4.859,0,-1.817,90)
+	tub()
+	at(-2.089,0,-.715,180)
+	laundry()
+	at(3.819,0,-4.956)
+	kitchen("778ca0")
+	at(4.782,0,-1.42,-90)
+	chest(1.391)
+	books(-.5,.94,.04,5)
+	at(3.748,0,2.736)
+	dining()
+	at(4.816,0,4.917)
+	planter(0,0,0)
+	at(-3.352,H,1.52)
+	bed("b78553")
+	at(-4.792,H,.792)
+	chest(.817,2)
+	lamp(.691)
+	at(-4.813,H,4.103,90)
+	wardrobe()
+	at(-3.524,H+1.71,.164)
+	landscape()
+	at(-4.39,H,-1.574,180)
+	bed(DENIM,1.22)
+	at(-2.613,H,-.704,180)
+	chest(1.363,2)
+	books(-.513,.703,0,5)
+	lamp(.691)
+	at(-3.616,H,-3.826)
+	quilt(0,0,1.814,1.251,MOSS,LINEN)
+	for i in 5:box(-.521+i*.163,.117,.231*sin(i*2.),.161,.168,.159,[WINE,MOSS,BIRCH,LINEN,DENIM][i],WOOD,.017)
+	at(3.561,H,-.641,180)
+	table(2.648,.811,.79)
+	computer(.538,.792,0)
+	books(-.991,.795,0,6)
+	chair(.391,.869)
+	at(4.669,H,-3.599,-90)
+	sofa(WINE,1)
+	at(4.723,H,1.063,-90)
+	chest()
+	books(-.434,.941,0,5)
+	at(3.323,H,2.467)
+	quilt(0,0,2.882,2.327,DENIM,BIRCH)
+	at(3.394,H,4.002)
+	# A brass telescope aimed out of the front bedroom over the gas station.
+	hit(0,.707,0,.888,1.562,.912)
+	var tripod:=frame
+	for k in 3:
+		frame=tripod.rotated_local(Vector3.UP,k*TAU/3.).translated_local(Vector3(0,.618,.239)).rotated_local(Vector3.RIGHT,-.373)
+		box(0,0,0,.095,1.34,.095,HONEY,WOOD,.014,0.,true)
+		box(0,-.563,0,.121,.112,.121,IRON,METAL,.014)
+	frame=tripod.translated_local(Vector3(0,1.273,0))
+	box(0,0,0,.301,.271,.27,IRON,METAL,.027)
+	frame=frame.translated_local(Vector3(0,.24,0)).rotated_local(Vector3.UP,.48).rotated_local(Vector3.RIGHT,-.373)
+	box(0,0,0,.244,.234,1.046,"d69847",METAL,.053)
+	for k in [-1,1]:box(0,0,k*.467,.283,.277,.091,IRON,METAL,.024)
+	box(0,0,.523,.204,.204,.043,SKY,GLAZE,.012)
+	box(0,0,-.62,.11,.11,.24,INK,METAL,.019)
+	at(3.226,H+1.994,.168)
+	box(0,0,0,2.27,1.479,.114,CEDAR,WOOD,.02)
+	box(0,0,.071,2.105,1.324,.052,"203748",CLOTH)
+	for i in 26:box(.967*cos(i*4.31),.531*sin(i*1.731),.108,.047,.042,.033,LINEN,METAL,.006,.67)
+	for i in 4:box(-.669+i*.447,.186*sin(i*2.51),.137,.203-i*.036,.215-i*.037,.099,[BIRCH,SKY,WINE,LINEN][i],CLOTH,.028)
