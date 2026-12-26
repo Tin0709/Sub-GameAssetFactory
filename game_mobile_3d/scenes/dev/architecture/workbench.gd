@@ -54,10 +54,10 @@ var stats_tick:=0
 var last_id:=""
 var debug_shapes:=false
 var sticky:=false
+var note_path:=""
 var session_path:String
 var save_due:=0
 var stored:=""
-var panel_scroll:=0
 
 func surface(bg:Color,r:=9,margin:=6,border:=false):
 	var box=StyleBoxFlat.new()
@@ -196,7 +196,10 @@ func setup(owner):
 	message.hide()
 	get_viewport().size_changed.connect(place)
 	var args=OS.get_cmdline_user_args()
-	if sticky and not args.has("--homes") and not args.has("--fuel") and not args.has("--alder"):
+	var explicit=args.filter(func(v):return v.begins_with("--review-state="))
+	if explicit.size()>0:
+		if not nav.load_view(explicit[0].trim_prefix("--review-state=")):toast("Không mở được góc đã lưu")
+	elif sticky and not args.has("--homes") and not args.has("--fuel") and not args.has("--alder"):
 		nav.load_view(session_path)
 	sync()
 	place()
@@ -209,6 +212,8 @@ func place():
 	for bar in [header,tray]:
 		bar.reset_size()
 		bar.position=Vector2(roundf((shell.size.x-bar.size.x)*.5),14 if bar==header else shell.size.y-bar.size.y-16)
+	if menu=="tools":
+		tray.position.x=minf(tray.position.x,shell.size.x-tray.size.x-380)
 	if message.visible:
 		message.reset_size()
 		message.position=Vector2((shell.size.x-message.size.x)*.5,tray.position.y-54.)
@@ -218,7 +223,7 @@ func place():
 		var y=header.position.y+header.size.y+8
 		var available=shell.size.y-y-16
 		sheet.position=Vector2(shell.size.x-width-14 if tools else clampf(header.position.x+tabs[menu].position.x,12,shell.size.x-width-12),y)
-		sheet.size=Vector2(width,available if tools else minf(available-60,{"stage":360,"cam":358,"dest":478}[menu]))
+		sheet.size=Vector2(width,available if tools else minf(available-60,{"stage":390,"cam":minf(358,56+nav.cameras().size()*42+44),"dest":478}[menu]))
 
 func scrub(value):
 	lab.panel.scrub(value)
@@ -319,7 +324,8 @@ func close():
 	perf=null
 	menu=""
 	section=""
-	panel_scroll=0
+	if note_path!="":draft=""
+	note_path=""
 	resume()
 	if is_instance_valid(lab.panel):lab.panel.visible=mode==0
 	sync()
@@ -445,14 +451,19 @@ func filter_list(query:String):
 	var catalog=nav.entries()
 	for id in catalog:
 		var row=catalog[id]
-		if not folded(row[1]+" "+row[0]).contains(q):continue
+		if q!="" and not folded(row[1]+" "+row[0]).contains(q):continue
 		if first_match=="":first_match=id
 		if group!=row[0]:
 			group=row[0]
 			label(rows,"  "+group.to_upper(),GOLD,12).custom_minimum_size.y=26
 		button(rows,row[1],navigate.bind(id),id==nav.current(),"","",true)
 	if first_match=="":label(rows,"  Không tìm thấy công trình.")
+	fit_results.call_deferred()
 	scroller.scroll_vertical=0
+
+func fit_results():
+	await get_tree().process_frame
+	if menu=="dest":sheet.size.y=minf(478.,rows.get_combined_minimum_size().y+66.)
 
 func open_first(_q):
 	if first_match!="":navigate(first_match)
@@ -542,6 +553,16 @@ func options(parent,names,prefix,idx):
 func note(text):
 	draft=text
 
+func finish_note(text):
+	if not note_path.is_empty():
+		var row=JSON.parse_string(FileAccess.get_file_as_string(note_path))
+		if row is Dictionary:
+			row.note=text
+			if not nav.save_view(note_path,row):toast("Không thể lưu ghi chú")
+		note_path=""
+	draft=""
+	close()
+
 func contents(box):
 	var s=lab.street
 	var h=lab.home
@@ -625,8 +646,12 @@ func contents(box):
 			perf=label(box,"Đang đo…",GOLD,15,true)
 			choice(box,"Giới hạn   ·   %d FPS"%lab.active_fps,"fps",false,"Đổi giữa 60 và 120 FPS khi thao tác")
 		"saved":
-			memo=editor(box,"Tên góc hoặc ghi chú cho F8",draft)
+			memo=editor(box,"Tên góc hoặc ghi chú cho F8" if note_path=="" else "Ghi chú lỗi, Enter để lưu",draft)
 			memo.text_changed.connect(note)
+			if note_path!="":
+				memo.text_submitted.connect(finish_note)
+				memo.grab_focus()
+				button(box,"Lưu ghi chú",func():finish_note(draft),false,"","",true)
 			button(box,"Mở thư mục trên máy",open_folder,false,"","",true)
 			var files=nav.recent()
 			if files.is_empty():label(box,"Chưa có góc lưu.")
@@ -709,5 +734,10 @@ func record(issue:bool):
 	if ok:
 		draft=""
 		print("ARCH_REVIEW ",ProjectSettings.globalize_path(dir))
-		if menu=="tools":rebuild()
+		if issue and mode==0 and row.note=="":
+			if menu!="tools":toggle("tools")
+			note_path=dir.path_join("camera_state.json")
+			section="saved"
+			rebuild(true)
+		elif menu=="tools":rebuild()
 	if mode==0:toast(("Đã lưu ảnh và góc báo lỗi" if issue else "Đã lưu góc nhìn") if ok else "Lưu thất bại · Kiểm tra thư mục")
