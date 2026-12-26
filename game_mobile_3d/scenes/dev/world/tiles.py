@@ -1,0 +1,91 @@
+"""Emit one independently inflatable record per 50 m tile. No per-block nodes."""
+from survey import *
+import struct
+def encode(style):
+    y=np.round(h*(1 if style=='A' else 2))/(1 if style=='A' else 2)
+    y=np.where((mat==4)&(y>=water),y-1,y)
+    y[pad<=0]=-.113
+    y[mat==14]=-.06
+    y[(road<=0)&(pad>0)&(mat==12)]=-.015
+    y=np.round(y,3).astype('f')
+    def corners(v):
+        b=np.pad(v,1,mode='edge')
+        return (b[:-1,:-1]+b[1:,:-1]+b[:-1,1:]+b[1:,1:])*.25
+    col=corners(y)
+    smooth=np.zeros_like(y,dtype=bool)
+    if style=='C':
+        smooth=~np.isin(mat,[3,4,5,13,15])
+        y=np.where(smooth,h,y)
+        col=corners(y)
+    # Paired edge endpoints for true risers, or shared heights for smooth slopes.
+    A,B,C,D=[np.where(smooth,a,y) for a in [col[:-1,:-1],col[:-1,1:],col[1:,1:],col[1:,:-1]]]
+    shade=nd.maximum_filter(y,3)-y
+    # Albedo index, lee contact, wet edge, and physical planting height.
+    atlas=np.stack((mat,np.clip(shade*156,0,255),np.clip(128+(water-y)*68,0,255)),axis=-1).astype('uint8')
+    # Walk grid follows the visible top. Only town / farm paving has a physical level above it.
+    walk=corners(np.where(pad<=0,0,y))
+    stream=bytearray()
+    def write(b):
+        c=zlib.compress(b,4)
+        stream.extend(struct.pack('<II',len(b),len(c)))
+        stream.extend(c)
+    write(atlas.tobytes())
+    write(y.astype('<f4').tobytes())
+    def panel(u,v,r,t,a,b,c,e,side=0):
+        # u,v and r,t are opposite corners on the map. side 1 faces along z, side 2 faces along x.
+        if side==1:verts=[u,a,v,r,b,v,r,c,v,u,e,v]
+        elif side==2:verts=[u,a,v,u,b,t,u,c,t,u,e,v]
+        else:verts=[u,a,v,r,b,v,r,c,t,u,e,t]
+        return np.array(np.broadcast_arrays(*verts),dtype='<f4').T.reshape(-1,12)
+    for J in range(0,d,50):
+        for I in range(0,w,50):
+            X,Z=I+x0,J+z0
+            sl=np.s_[J:J+50,I:I+50]
+            a,b,c,e=A[sl],B[sl],C[sl],D[sl]
+            # merge maximal planar row runs, material sampling stays world anchored
+            cut=(a!=b)|(b!=c)|(c!=e)
+            j,i=np.where(cut|np.roll(cut,1,1)|(a!=np.roll(a,1,1))|(np.arange(50)==0))
+            n=np.r_[i[1:],0]
+            n[n==0]=50
+            panels=[panel(X+i,Z+j,X+n,Z+j+1,a[j,i],b[j,i],c[j,i],e[j,i])]
+            for side,left,right,other,opposite in [(1,a,b,D,C),(2,a,e,B,C)]:
+                if (J if side==1 else I)==0:
+                    m=np.roll(other[sl],1,axis=side-1)
+                    o=np.roll(opposite[sl],1,axis=side-1)
+                else:
+                    k,l=J-(side==1),I-(side==2)
+                    m,o=[f[k:k+50,l:l+50] for f in (other,opposite)]
+                j,i=np.where((abs(left-m)>.0001)|(abs(right-o)>.0001))
+                panels.append(panel(X+i,Z+j,X+i+1,Z+j+1,left[j,i],right[j,i],o[j,i],m[j,i],side))
+            # Water terraces are long, with vertical joins only at pool changes.
+            wet=mat[sl]==4
+            j,i=np.where(wet)
+            if len(j):
+                y0=water[sl][j,i]
+                panels.append(panel(X+i,Z+j,X+i+1,Z+j+1,y0,y0,y0,y0))
+                for side in (1,2):
+                    k,l=np.where(wet&(water[sl]!=np.roll(water[sl],1,axis=side-1)))
+                    a0=water[sl][k,l]
+                    panels.append(panel(X+l,Z+k,X+l+1,Z+k+1,a0,a0,a0-.53,a0-.53,side))
+            # Overview tier, continuous boundary samples + skirts for mixed resolutions.
+            grid=col[J:J+51:5,I:I+51:5].copy()
+            grid=np.maximum(grid,np.where(np.pad(wet,((0,1),(0,1)),mode='edge')[::5,::5],np.pad(water[sl],((0,1),(0,1)),mode='edge')[::5,::5],-100))
+            j,i=np.mgrid[0:10,0:10].reshape(2,-1)
+            far=[panel(X+i*5,Z+j*5,X+i*5+5,Z+j*5+5,grid[j,i],grid[j,i+1],grid[j+1,i+1],grid[j+1,i])]
+            for side in (1,2):
+                for t in (0,50):
+                    k=np.arange(50)
+                    u,v=(k,t) if side==1 else (t,k)
+                    a0=col[J+v,I+u]
+                    a1=col[J+v+(side==2),I+u+(side==1)]
+                    b0=np.interp(np.arange(51),np.arange(0,51,5),grid[t//5,:] if side==1 else grid[:,t//5])
+                    a2,a3=[f[sl][np.minimum(v,49),np.minimum(u,49)] for f in ((A,B) if side==1 and t==0 else (D,C) if side==1 else (A,D) if t==0 else (B,C))]
+                    hi=np.maximum(a2,b0[:-1])
+                    hj=np.maximum(a3,b0[1:])
+                    panels.append(panel(X+u,Z+v,X+u+1,Z+v+1,hi,hj,np.minimum(a3,b0[1:])-.018,np.minimum(a2,b0[:-1])-.018,side))
+            write(np.concatenate(far).tobytes())
+            write(np.concatenate(panels).tobytes())
+            write(walk[J:J+51,I:I+51].astype('<f4').tobytes())
+    print(style,len(stream))
+    (out/(name+style+'.cells')).write_bytes(stream)
+for version in ('ABC' if trial else 'B'):encode(version)
