@@ -214,7 +214,7 @@ func guest(i:int,x:float):
 	at(x-1.879,.006,1.003,90.)
 	var start:=furniture_rows.size()
 	crt()
-	for j in range(start,furniture_rows.size()):furniture_rows[j].slot=code
+	for j in range(start,furniture_rows.size()):furniture_rows[j].slot=code+"-tv"
 	furnishing_slot=code
 	at(x+.899,.006,3.47,180.)
 	table(1.966,.739,.754)
@@ -332,3 +332,71 @@ func reception():
 	box(0,-.875,0,.081,.65,.077,IRON,METAL)
 	end_item()
 
+
+func court():
+	at(0,0,0)
+	layer="court"
+	box(0,-.064,11.02,32.28,.108,8.2,"968c7d",ROAD)
+	box(17.46,-.072,3.379,2.64,.116,19.7,"aca695",ROAD)
+	box(0,-.08,-5.309,32.28,.12,1.864,"a29d86",ROAD)
+	for i in 10:
+		var x:float=-14.1+i*3.06
+		box(x,-.005,9.281,.091,.012,4.625,"e9cb84",METAL)
+		if i<9:
+			box(x+1.53,.073,7.429,1.981,.166,.208,"d5c6a5",STONE,.025)
+	for x in [-15.8,15.84]:box(x,.07,9.04,.176,.16,4.42,CREAM,STONE)
+	for j in 6:box(-13.46+j*5.02,.013,5.6,.033,.014,2.47,"7e6853",STONE)
+	at(5.5,0,15.68,32.)
+	tag_item("pine_sign","Biển Pine Hollow","shop","approach","sunset",LOT_SRC,"Lối xe vào")
+	base(0,.179,0,2.05,.411,.73,"974433",BRICK)
+	box(0,.419,0,2.266,.069,.805,CHALK,STONE)
+	for side in [-1,1]:base(side*.678,2.273,0,.22,3.681,.22,PINE,METAL)
+	box(0,5.037,0,5.345,1.871,.436,RUSSET,METAL,.045)
+	box(0,6.66,0,2.032,1.431,.353,PINE,METAL,.042)
+	box(0,3.576,0,2.146,.656,.316,SLATE,METAL,.021)
+	var root:=frame
+	for side in [0,1]:
+		frame=root.rotated_local(Vector3.UP,side*PI)
+		box(0,6.664,.181,1.882,1.398,.044,PINE,ink(55,METAL),0.,.59)
+		box(0,5.033,.239,5.176,1.69,.074,PINE,METAL,.017)
+		word("PINE HOLLOW",0,5.493,.282,.071,BULB,1.18)
+		word("MOTEL",0,4.742,.284,.097,"ffba5b",1.53)
+		for s in [-1,1]:
+			for k in 3:box(s*(1.796+k*.099),4.739-k*.112,.282,.46+.136*k,.052,.033,SUN,METAL,0.,.91)
+		word("VACANCY",0,3.578,.165,.042,"ff7f51",1.25)
+	frame=root
+	emitter(0,4.11,1.,5.,1.37,3)
+	end_item()
+	at(14.457,.007,4.962)
+	tag_item("ice","Tủ đá","gas","porch","lodge",LOT_SRC,"Hiên")
+	base(0,.719,0,1.693,1.438,1.061,MILK,METAL,.043)
+	box(0,1.516,0,1.751,.156,1.099,SEA,METAL,.022)
+	for s in [-1,1]:
+		box(s*.39,.637,.55,.725,.916,.083,SKY,METAL,.032)
+		box(s*.102,.622,.633,.064,.301,.083,IRON,METAL)
+	word("ICE",0,1.272,.54,.029,PINE,0.)
+	end_item()
+	at(12.851,.007,4.966)
+	tag_item("soda","Máy bán nước","shop","porch","pine",LOT_SRC,"Hiên")
+	base(0,1.042,0,1.208,2.084,1.051,RUSSET,METAL,.051)
+	box(0,1.691,.546,1.052,.546,.067,CHALK,METAL,.015,.45)
+	word("POP",0,1.697,.585,.049,RUSSET,0.)
+	box(-.137,.991,.545,.581,.78,.062,RED,ink(32,PLASTIC),0.,.26)
+	box(.361,.991,.553,.278,.68,.092,INK,ink(34,METAL))
+	box(0,.362,.532,.795,.211,.041,INK)
+	end_item()
+
+func memories():
+	layer="wear"
+	for i in 18:
+		at(-14.+fmod(7.82*i,27.),.006,7.86+fmod(3.31*i,6.24),i*73.)
+		box(0,0,0,.11+.043*(i%4),.014,.297,"a58454",CLOTH)
+	layer="story"
+	at(.6,0,4.55)
+	for i in 2:
+		frame=Transform3D(Basis(Vector3.BACK,.088 if i==0 else -.125),Vector3(.6+.91,1.31+.482*i,4.536+.07*i))
+		box(0,0,0,2.654,.241,.064,CEDAR,WOOD,.015)
+	at(10.61,1.058,1.64)
+	# A small handwritten closure left beside the register.
+	box(-.562,.208,0,.724,.416,.071,CORD,WOOD)
+	word("CLOSED",-.562,.208,.04,.018,MILK,0.)
