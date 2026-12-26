@@ -106,10 +106,50 @@ func photo():
 
 func studio():
 	panel.switch_mode(true)
-	for suffix in ["9/creek.swing/east","9/creek.preserves/pantry","10/creek.hay/field1","10/creek.feed/2","10/creek.repair/barn","11/creek.fieldmaster/tractor","11/creek.barrow/bay","11/creek.ruralmail/road","11/creek.holloway/road","11/creek.stocktank/pen","11/creek.skid/skid"]:
+	for suffix in ["9/creek.swing/east","9/creek.preserves/pantry","10/creek.hay/field1","10/creek.hayfork/west","10/creek.feed/2","10/creek.repair/barn","11/creek.fieldmaster/tractor","11/creek.barrow/bay","11/creek.ruralmail/road","11/creek.holloway/road","11/creek.stocktank/pen","11/creek.skid/skid"]:
 		var id="house"+suffix
 		panel.pick(id)
 		check(panel.r.uid==id,"pick "+id)
 		await shot47(suffix.get_slice(".",1).get_slice("/",0),10)
 
-func benchmark(pack):pass
+func benchmark(pack):
+	for k in ["town","night","shadow","east"]:
+		u.nav.go("house2" if k in ["play","office"] else "town")
+		lab.lighting.set_minutes(1290 if k in ["night","dark","shadow","office"] else 720)
+		s.command("fresh")
+		s.circuit=4 if k=="dark" else 0
+		s.lighting()
+		if k=="east" or k=="west":
+			s.target=Vector3(57.,1.,-16.) if k=="east" else Vector3(-76.,1.,4.)
+			s.orbit=2.54 if k=="east" else .46
+			s.pitch=.547
+			s.zoom=2.53 if k=="east" else 2.15
+		s.frame_view()
+		var shadows=lab.lighting.sun.shadow_enabled
+		if k=="shadow":lab.lighting.sun.shadow_enabled=false
+		await sample48(k,s.view)
+		lab.lighting.sun.shadow_enabled=shadows
+	if pack!="":return
+	var sequence=["farm","moon","aged","house","bed","barn","plain","gold","nightbarn","broken","props","empty","tractor","field","bare"]
+	if mode.begins_with("bench2"):sequence.reverse()
+	for k in sequence+["follow","eyes"]:
+		var site="farm"
+		if k in ["house","bed"]:site="house9"
+		if k in ["barn","plain","gold","nightbarn","broken","follow","eyes"]:site="house10"
+		if k in ["props","empty","tractor","field","bare"]:site="house11"
+		if k!="eyes":u.nav.go(site)
+		s.command("aged" if k in ["aged","broken"] else "fresh")
+		lab.lighting.set_minutes(1260 if k in ["moon","bed","nightbarn"] else 1080 if k=="gold" else 910 if site=="house10" else 720)
+		s.plan.homes[10].shafts=k!="plain"
+		var yard=s.plan.homes[11]
+		yard.layers.kit.visible=k!="empty"
+		yard.layers.crop.visible=k!="bare"
+		if k=="follow":s.next_stop(1)
+		elif k=="eyes":s.pov()
+		elif site!="farm":
+			var angle=2 if site=="house9" else 1 if site=="house10" else 0 if k=="tractor" else 7 if k in ["field","bare"] else 9
+			s.review.inspect(s,angle)
+		s.lighting()
+		s.frame_view()
+		await sample48(k,s.view)
+	s.pov()
