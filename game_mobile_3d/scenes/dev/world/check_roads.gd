@@ -82,5 +82,21 @@ func run():
 	for i in 10:await physics_frame
 	for x in [78.47,85.25]:
 		section("Pike bay "+str(x),[Vector2(x,21.5),Vector2(x,-3.)],2.18,5.25,2.29)
+	var homes=preload("homestead.gd")
+	var curb={}
+	for row in homes.BLOCKS:curb[row[0]]=row[4]
+	for row in world.street.plan.yards:
+		var b=row[2]
+		if not b.address in homes.LOTS:continue
+		var street_z=143. if b.address.begins_with("Elm") else 84. if b.address.begins_with("Laurel") else 24.
+		var end=curb.get(b.address,28.5 if absf(b.global_basis.z.x)>.9 else absf(row[1].y-street_z)-3.5)
+		var car=b.spec[7]=="car"
+		var x=b.width+(1.79 if car else -.58)
+		var start=b.depth-3.11 if car else b.depth+b.spec[6][2]+3.11
+		var dest=b.to_global(Vector3(x,0,start))
+		var road=b.to_global(Vector3(x,0,end+1.55))
+		world.teleport(road.x,road.z)
+		for frame in 4:await physics_frame
+		section(b.address+" driveway",[Vector2(dest.x,dest.z),Vector2(road.x,road.z)],2.12,4.89,1.96)
 	print("ROAD CHECK ",count," collisions on ",failed," routes")
 	quit(1 if failed else 0)

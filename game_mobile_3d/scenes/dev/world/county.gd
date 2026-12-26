@@ -195,7 +195,11 @@ func lot_home(lot,urban:=false):
 			for level in [.45,.99]:p.box(-11,level,j*2.3-7.85,.102,.13,2.3,"b69a70")
 	p.frame=Transform3D.IDENTITY
 	p.tree(x-11,z-11,6+int(lot[4])%7)
-	if int(lot[4])%2:p.tree(x+11,z-9,8.7)
+	if int(lot[4])%2:
+		# The county-road lots face east. A fixed north-side maple lands
+		# exactly on their right-hand approach, across the car shelter.
+		if yaw==90:p.tree(x+9,z+10,8.7)
+		else:p.tree(x+11,z-9,8.7)
 
 func fence(x,z,count):
 	for j in count:
