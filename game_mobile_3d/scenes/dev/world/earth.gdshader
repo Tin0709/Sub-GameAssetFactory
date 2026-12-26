@@ -38,7 +38,7 @@ void fragment(){
  float patchwork=tex(plane*.097);
  float variation=grain*.112+mottled*.132+broad*.115+patchwork*.135;
  if(k<=2 && abs(n.y)>.52){
-    float damp=clamp(loc.b+loc.g*.4,0.,1.);
+    float damp=clamp(min(loc.b,.73)+loc.g*.4,0.,1.);
     dye=mix(dye,vec3(.37,.51,.22),damp*.46);
     if(k==1){
        float litter=smoothstep(.16,.4,mottled*.64+broad*.42+patchwork*.37);
@@ -46,6 +46,15 @@ void fragment(){
     }else{
        dye=mix(dye,vec3(.714,.703,.319),smoothstep(.11,.5,broad+patchwork*.53)*.34);
     }
+ }
+ if(k<=2 && loc.b>.92){
+    float soil=1.-smoothstep(.25,.67,length(fract(p.xz)-.5)+mottled*.21);
+    dye=mix(dye,vec3(.386,.275,.179),soil*.97);
+    ao*=1.-.44*soil;
+ }
+ if(k==19){
+    dye=mix(dye,vec3(.35,.446,.202),loc.b*.74);
+    dye=mix(dye,vec3(.681,.595,.388),smoothstep(.07,.42,broad+mottled*.32)*.56);
  }
  if(k==3 || k==5 || k==11){
     dye=mix(dye,vec3(.36,.298,.212),smoothstep(.14,.55,loc.b)*.75);

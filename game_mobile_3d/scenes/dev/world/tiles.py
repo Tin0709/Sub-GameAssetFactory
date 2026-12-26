@@ -34,6 +34,16 @@ def encode(style):
     atlas[:,:,1][wet_world]=flow[wet_world]
     planted=(mat==6)|(mat==7)|(mat==8)
     atlas[:,:,2][planted]=axis_map[planted]*255
+    # Leave broad gates and machinery turns open. A patchy woody strip
+    # occupies just the outer two metres of selected field margins.
+    border=(mat==19)
+    clearance=cv2.distanceTransform((~np.isin(mat,[9,10,11,12,13,14])).astype('uint8'),cv2.DIST_L2,5)
+    edge=cv2.distanceTransform((parcel>0).astype('uint8'),cv2.DIST_L2,5)
+    belt=(edge<=2.56)&(clearance>4.5)&(sin(x*.064+z*.025)+cos(z*.073-x*.024)>.03)
+    atlas[:,:,2][border]=np.where(belt[border],255,0)
+    # Top of the blue band is reserved for runtime tree contacts in grass.
+    grass=mat<=2
+    atlas[:,:,2][grass]=np.minimum(atlas[:,:,2][grass],188)
     # Walk grid follows the visible top. Only town / farm paving has a physical level above it.
     walk=corners(np.where(pad<=0,0,y))
     stream=bytearray()

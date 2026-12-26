@@ -35,7 +35,6 @@ func setup(version:String):
 	mat.set_shader_parameter("domain",Vector4(b[0],b[1],b[2],b[3]))
 	land=read()
 	top=read().to_float32_array()
-	mat.set_shader_parameter("survey",ImageTexture.create_from_image(Image.create_from_data(span.x,span.y,false,Image.FORMAT_RGB8,land)))
 	var noise:=PackedByteArray()
 	var rng=RandomNumberGenerator.new()
 	rng.seed=199607
@@ -55,6 +54,8 @@ func setup(version:String):
 				var length=file.get_32()
 				file.seek(file.get_position()+length)
 			flora.canopy(key)
+	# Upload once after the canopy pass has stamped its root contacts.
+	mat.set_shader_parameter("survey",ImageTexture.create_from_image(Image.create_from_data(span.x,span.y,false,Image.FORMAT_RGB8,land)))
 	print("REGION ",mode," tiles ",sizes.size()," height ",survey.heights)
 
 func index(x,z)->int:

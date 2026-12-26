@@ -163,11 +163,14 @@ func canopy(key):
 	rng.seed=hash(key)+1971
 	var groups={}
 	var trunks=[]
+	var shelter=[]
 	for j in 10:
 		for i in 10:
 			var x=key.x+i*5+rand()*4+.5
 			var z=key.y+j*5+rand()*4+.5
 			var k=map.kind(x,z)
+			if k==19 and map.land[map.index(x,z)*3+2]==255:
+				shelter.append(Vector2(x,z))
 			if k not in [0,1,2,3]:continue
 			# Coherent groves interleaved with glades and sheltered understory.
 			var pocket=sin(x*.059+sin(z*.049))+cos(z*.091-x*.024)
@@ -189,6 +192,22 @@ func canopy(key):
 			var tr=Transform3D(Basis(Vector3.UP,round(rand()*4)*PI*.5).scaled(Vector3.ONE*s),Vector3(x,height_at(x,z)-.08,z))
 			groups[id].append(tr)
 			trunks.append(tr)
+	# A separate seed keeps neighbouring, previously reviewed stands intact.
+	var state=rng.state
+	rng.seed=hash(key)+1986
+	for point in shelter:
+		var id=2 if rand()<.76 else 3
+		var size=.32+.49*rand()
+		var root=Vector3(point.x,height_at(point.x,point.y)-.08,point.y)
+		var tr=Transform3D(Basis(Vector3.UP,rng.randi_range(0,3)*PI*.5).scaled(Vector3.ONE*size),root)
+		if not groups.has(id):groups[id]=[]
+		groups[id].append(tr)
+		trunks.append(tr)
+	rng.state=state
+	for t in trunks:
+		var idx=map.index(t.origin.x,t.origin.z)*3
+		if map.land[idx]<=2:
+			map.land[idx+2]=255
 	stands[key]=trunks
 	if trunks.size():
 		var crowns=MultiMesh.new()
@@ -301,6 +320,7 @@ func seed_strip(key,state):
 			var idx=map.index(x,z)
 			var k=map.land[3*idx]
 			if k in [4,9,11,12,13,14]:continue
+			if k<=2 and map.land[3*idx+2]==255:continue
 			var row=k in [6,7,8]
 			if not row and rand()>.68+.27*sin(x*.24+cos(z*.315)):continue
 			var y=map.top[idx]
@@ -311,8 +331,11 @@ func seed_strip(key,state):
 				if map.land[3*idx+2]>127:p.z=z+.5+.12*(p.z-z-.5)
 				else:p.x=x+.5+.12*(p.x-x-.5)
 			if k==19:
-				if choice>.42:continue
-				k=4
+				if map.land[3*idx+2]==255:
+					k=11 if choice>.7 else 14 if choice>.21 else 0
+				else:
+					if choice>.42:continue
+					k=4
 			elif k==16:k=0 if choice<.2 else 4
 			elif k==17:
 				if choice>.27:continue

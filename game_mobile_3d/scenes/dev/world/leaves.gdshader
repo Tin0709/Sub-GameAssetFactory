@@ -3,6 +3,7 @@ render_mode cull_disabled,specular_disabled;
 uniform sampler2D fleck:filter_nearest_mipmap,repeat_enable;
 uniform sampler2D spray:filter_nearest_mipmap,repeat_disable;
 uniform vec3 hero=vec3(0.,-900.,0.);
+#include "res://scenes/dev/architecture/creek/sightline.gdshaderinc"
 uniform bool follow;
 uniform bool aged;
 uniform vec3 canopy_gain=vec3(1.);
@@ -36,10 +37,23 @@ void vertex(){
  }
 }
 void fragment(){
- if(follow && !IN_SHADOW_PASS && p.y>hero.y+1. && length(p-hero)<27.){
-    vec3 ray=normalize(CAMERA_POSITION_WORLD-hero);
-    vec3 gap=p-hero-vec3(0.,.87,0.);
-    if(dot(gap,ray)>0. && length(cross(gap,ray))<1.18)discard;
+ if(!IN_SHADOW_PASS){
+    // Keep the near lens clear when flying through a crown. Correlate
+    // coverage across all layers, so nested leaf shells fade together.
+    if(!follow && -VERTEX.z<2.65 && (blade>1.5 || (blade<.5 && tint.g>tint.r*1.07))){
+       if(threshold(FRAGCOORD.xy)>smoothstep(1.48,2.65,-VERTEX.z))discard;
+    }
+    if(follow && p.y>hero.y+.58 && length(p-hero)<35.){
+       // Orthographic rays are parallel, even behind a negative near plane.
+       // Project the full player capsule, including the tip of the hair.
+       vec3 gap=mat3(VIEW_MATRIX)*(p-hero);
+       vec3 spine=mat3(VIEW_MATRIX)*vec3(0.,1.72,0.);
+       float section=clamp(dot(gap.xy,spine.xy)/max(.001,dot(spine.xy,spine.xy)),.06,.97);
+       gap-=spine*section;
+       float front=smoothstep(-.04,.64,gap.z);
+       float mask=1.-smoothstep(.68,2.34,length(gap.xy*vec2(.92,1.)));
+       if(front*mask>threshold(FRAGCOORD.xy))discard;
+    }
  }
  vec2 q=abs(axis.y)>.75?p.xz:vec2(p.x+p.z,p.y);
  float v=texture(fleck,q/8.).r-.5;

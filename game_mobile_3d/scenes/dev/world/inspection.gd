@@ -55,6 +55,28 @@ func run(w,path):
 	if "audit" in w.args:
 		await audit(w,path)
 		return
+	if "understory" in w.args:
+		for mark in [["knob",331,-69],["willow",-465,205],["fern",-211,-420]]:
+			w.teleport(mark[1],mark[2])
+			w.set_hour(930)
+			await wait_frames(24)
+			for angle in range(0,360,45):
+				w.street.orbit=deg_to_rad(angle)
+				await snap(w,path,mark[0]+str(angle))
+		return
+	if "ecotone" in w.args:
+		for mark in [
+			["bar",245,11,240,-15,1.72],["home",300,-11,308,-36,1.67],
+			["east",353,66,370,106,3.5],["north",145,-99,169,-107,1.65],
+			["willow",-465,205,-502,198,4.8],["wood",332,-69,286,-80,1.62],
+			["knob",278,-87,265,-64,2.12],["fern",-211,-420,-242,-415,1.78],
+			["shoulder",-586,29,-539,33,1.72],["west",-425,-519,-407,-505,2.12],
+			["broom",461,261,432,272,1.82],["fallow",-380,214,-361,219,1.86]]:
+			var eye=w.valley.ground(mark[1],mark[2])+mark[5]
+			pose(w,[mark[1],eye,mark[2],mark[3],eye-.22*Vector2(mark[1]-mark[3],mark[2]-mark[4]).length(),mark[4]])
+			w.set_hour(930)
+			await snap(w,path,mark[0])
+		return
 	if "parcels" in w.args:
 		for spot in [["holloway",304,24,438],["south",-112,373,742],["west",-463,83,525],["high",328,-308,385]]:
 			w.set_camera(3)
