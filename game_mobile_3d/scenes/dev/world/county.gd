@@ -31,7 +31,13 @@ func build(plan):
 	preload("roadside.gd").new().build(self)
 	for pair in [[-890,-115],[242,623],[678,1095]]:
 		var line=[]
-		for i in range(pair[0],pair[1],33):line.append(Vector2(i,30))
+		for i in range(pair[0],pair[1],33):
+			var pole=i
+			for off in range(-5,6):
+				if land.kind(i+off,30) in [9,10]:
+					pole=i+(-6 if off>=0 else 6)
+					break
+			line.append(Vector2(pole,30))
 		p.poles(line)
 	for a in [[-265,29],[-199,29],[-133,29],[-82,89.7],[42,137],[103,137],
 			[-316,29],[-315,89.7],[-315,148.7],[-228,148.7],[-128,148.7],[-82,148.7],
@@ -181,11 +187,21 @@ func fence(x,z,count):
 	for j in count:
 		if j in [8,9]:continue
 		var u=x+2.5*j
-		if land.kind(u,z) in [3,4,9,11,12]:continue
+		if blocked_rail(u,z):continue
 		var y=land.ground(u,z)
 		p.box(u,y+.51,z,.19,1.49,.19,"65432b")
-		if j==7 or j==count-1:continue
-		for v in [.41,.92]:p.box(u+1.25,y+v,z,2.54,.156,.135,"966a44")
+		if j==7 or j==count-1 or blocked_rail(u+2.5,z) or blocked_rail(u+1.25,z):continue
+		var other=land.ground(u+2.5,z)
+		if absf(other-y)>.51:continue
+		var tilt=atan2(other-y,2.5)
+		for v in [.41,.92]:
+			var beam=Transform3D(Basis(Vector3.BACK,tilt).scaled_local(Vector3(2.54/cos(tilt),.156,.135)),Vector3(u+1.25,(y+other)*.5+v,z))
+			p.batch(beam,Color("966a44"))
+
+func blocked_rail(u,z):
+	for x in [u-1.15,u,u+1.15]:
+		if land.kind(x,z) in [3,4,9,10,11,12]:return true
+	return false
 
 func orchard():
 	for j in 3:

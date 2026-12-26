@@ -55,6 +55,29 @@ func run(w,path):
 	if "audit" in w.args:
 		await audit(w,path)
 		return
+	if "parcels" in w.args:
+		for spot in [["holloway",304,24,438],["south",-112,373,742],["west",-463,83,525],["high",328,-308,385]]:
+			w.set_camera(3)
+			w.fly=Vector3(spot[1],0,spot[2])
+			w.street.zoom=spot[3]/168.
+			w.valley.refresh(w.fly,true)
+			w.set_hour(930)
+			await snap(w,path,spot[0])
+		var points={
+			"maize":[336,1.74,-7,348,1.,-19],"pasture":[173,1.31,-80,147,1.2,-98],
+			"cut":[-89,6.,-332,-134,12.,-340],"gateway":[-526,2,27,-515,2,70],
+			"farm":[154,2,25,182,2,-24],"track":[305,2.,20,374,1.,-24],
+			"gate":[240,1.65,24,275,1.5,-12],"ridge":[272,22,-74,342,1,18],
+			"wheat":[424,4,74,376,1,123],"cove":[302,8,79,259,0,116],
+			"meadow":[211,9,352,221,3,482],"oldbarn":[-476,8,45,-546,1,71],
+			"willow":[-445,9,312,-514,0,333],"row":[-608,8,31,-530,1,145],
+			"woodlot":[-239,17,341,-143,0,503],"hills":[321,34,-305,444,1,-89]}
+		for tag in points:
+			pose(w,points[tag])
+			for m in [480,1050]:
+				w.set_hour(m)
+				await snap(w,path,tag+"-%04d"%m)
+		return
 	if "plans" in w.args:
 		w.manual=true
 		w.set_hour(930)

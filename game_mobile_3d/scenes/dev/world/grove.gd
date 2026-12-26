@@ -110,7 +110,9 @@ func setup(m,t):
 				timber(root.x,length*.5-.04,root.z,.035,length,.035,Color("838847"))
 				timber(root.x,length,root.z,.067,.206,.067,Color("704526"))
 				timber(root.x,length+.115,root.z,.038,.044,.038,Color("d6ae68"))
-		for l in (0 if k in [11,12,13,15,16,17] else 10 if k in [6,7] else 8):
+		if k==7:
+			maize()
+		for l in (0 if k in [7,11,12,13,15,16,17] else 10 if k==6 else 8):
 			var a=rand()*TAU
 			var u=Vector3(cos(a),0,sin(a))
 			var p=u*rand()*.395
@@ -123,6 +125,25 @@ func setup(m,t):
 		var mesh=batch.commit()
 		mesh.surface_set_material(0,mat)
 		herbs.append(mesh)
+func maize():
+	# One stalk per metre. Two-sided tapered leaves share the crop wind mask.
+	for yaw in [0.,PI*.5]:
+		sprig(Vector3.ZERO,Vector3(.046,0,0).rotated(Vector3.UP,yaw),1.96,Color("839439").srgb_to_linear())
+		sprig(Vector3.UP*1.9,Vector3(.052,0,0).rotated(Vector3.UP,yaw),.234,Color("d3ab5a").srgb_to_linear())
+	for j in 7:
+		var root=Vector3.UP*(.27+.193*j)
+		var dir=Vector3.RIGHT.rotated(Vector3.UP,2.79*j)
+		var side=dir.cross(Vector3.UP)
+		var color=Color("486527").lerp(Color("97ae42"),j*.136).srgb_to_linear()
+		for i in [0,1,2,2,3,0,3,2,4]:
+			var reach=[0.,.36,.62][i/2]
+			var y=[0.,.285,.12][i/2]
+			var width=[.043,.114,0.][i/2]
+			batch.set_color(color*(.62+reach))
+			batch.set_normal(Vector3.UP)
+			batch.set_uv(Vector2(1.,reach+.1))
+			batch.add_vertex(root+Vector3.UP*y+dir*reach+side*width*(1 if i%2 else -1))
+
 func rand():return rng.randf()
 func timber(x,y,z,w,h,d,col):
 	var arr=base.get_mesh_arrays()
@@ -286,7 +307,19 @@ func seed_strip(key,state):
 			var p=Vector3(x+(.45 if row else .23+rand()*.54),y,z+.24+rand()*.52)
 			if map.mode=="C":p.y=height_at(p.x,p.z)-.04
 			var choice=rand()
-			if k in [0,2]:
+			if row:
+				if map.land[3*idx+2]>127:p.z=z+.5+.12*(p.z-z-.5)
+				else:p.x=x+.5+.12*(p.x-x-.5)
+			if k==19:
+				if choice>.42:continue
+				k=4
+			elif k==16:k=0 if choice<.2 else 4
+			elif k==17:
+				if choice>.27:continue
+				k=5 if choice<.16 else 4
+			elif k==18:
+				k=11 if choice>.94 else 14 if choice>.22 else 2
+			elif k in [0,2]:
 				var swath=sin(x*.18+cos(z*.243))+cos(z*.133+x*.12)
 				if swath<.77 and choice>.056:k=4
 				elif choice>.39:k=14
@@ -304,6 +337,7 @@ func seed_strip(key,state):
 				elif choice>.996 and map.kind(x+1,z)==1 and map.kind(x-1,z)==1 and map.ground(x+1,z)==y and map.ground(x-1,z)==y:k=13
 				elif choice>.989:k=16
 			var s=.66+rand()*.62 if k!=13 else 1.
+			if k==7:s=lerpf(.84,1.09,(s-.66)/.62)
 			if not groups.has(k):groups[k]=[]
 			groups[k].append(Transform3D(Basis(Vector3.UP,rand()*PI if k!=13 else 0.).scaled(Vector3(1.,s,1.)),p))
 	state[1]+=10

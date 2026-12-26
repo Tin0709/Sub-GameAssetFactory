@@ -32,6 +32,8 @@ def encode(style):
     # Albedo index, lee contact, wet edge, and physical planting height.
     atlas=np.stack((mat,np.clip(shade*156,0,255),np.clip(128+(water-y)*68,0,255)),axis=-1).astype('uint8')
     atlas[:,:,1][wet_world]=flow[wet_world]
+    planted=(mat==6)|(mat==7)|(mat==8)
+    atlas[:,:,2][planted]=axis_map[planted]*255
     # Walk grid follows the visible top. Only town / farm paving has a physical level above it.
     walk=corners(np.where(pad<=0,0,y))
     stream=bytearray()

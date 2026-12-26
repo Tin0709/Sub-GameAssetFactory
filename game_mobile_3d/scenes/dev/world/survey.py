@@ -88,18 +88,40 @@ forest+=2.1*ease((edge+85)/155)-.79
 forest+=2.4*np.exp(-oval(331,-66,25,39))
 forest-=2.5*np.exp(-oval(665,468,380,171))
 mat=np.where(forest>.59,1,np.where(sin(x*.019+z*.011)>.33,2,0)).astype('uint8')
+from parcels import FIELDS
 fields=[]
-for X,Z,a,b,k in [(264,-18,39,31,6),(397,-15,69,28,7),(497,-64,27,56,8),(412,104,90,54,6),(197,184,54,80,7),(178,-87,47,17,8),(-483,-53,114,49,6),(-566,174,154,89,7),(-456,487,192,91,8),(-216,459,93,127,6),(201,455,102,134,8),(324,-349,118,94,7),(-387,-335,134,57,6),(874,211,85,114,8),(427,266,93,61,6),(-419,241,69,50,8)]:
-    mask=(box(X,Z,a,b)<0)&(oval(X,Z,a*1.26,b*1.36)+sin(x*.07+z*.04)*.08<1)&(bank>11)&(road>7)&(pad>1)
-    fields.append([X,Z,k,int(mask.sum())])
-    mat[mask]=k
-    if X==264:level(box(X,Z,a,b-6),0,39)
-    if X==397:level(box(X,Z,a,b),0,26)
+level(box(264,-18,39,25),0,39)
+level(box(397,-15,69,28),0,26)
+# Plant the interior of each surveyed boundary. The first metres are
+# kept clear for turning, and the steepest headwalls remain uncultivated.
+parcel=np.zeros_like(mat)
+axis_map=np.zeros_like(mat)
+grade=np.hypot(*np.gradient(nd.gaussian_filter(h,4)))
+for number,(owner,k,along,ring,access) in enumerate(FIELDS,1):
+    line=np.zeros_like(mat)
+    cv2.fillPoly(line,[np.int32(ring)-np.int32([x0,z0])],1)
+    dist=cv2.distanceTransform(line,cv2.DIST_L2,5)
+    mask=(dist>0)&(pad>2)&(bank>10)&(road>7)&(parcel==0)
+    crop=mask&(dist>5+number%3)&(grade<(.17 if k in (6,7) else .34))
+    mat[mask]=19
+    mat[crop]=k
+    parcel[mask]=number
+    axis_map[mask]=along
+    if not trial and k in (6,7,8):
+        # Suppress small cross-slope ripples on worked land without
+        # flattening the hill or touching the creek and road reservations.
+        r,c=np.where(mask)
+        sl=np.s_[r.min():r.max()+1,c.min():c.max()+1]
+        yfield=h[sl]
+        weight=ease(dist[sl]/14)*ease((bank[sl]-10)/10)*mask[sl]
+        yfield+=weight*(nd.gaussian_filter(yfield,11)-yfield)
 mat[(x<292)&(x>233)&(z< -48)&(z> -95)&(h>8)]=0
 mat[(bank<4)]=3
 mat[(bank<=0)]=4
 mat[(bank>0)&(bank<1.8)&(cos(z*.3)>0)]=5
-routes=[[[185,-32],[196,-64],[221,-75],[255,-59],[320,-41],[353,-65],[364,-88]],[[324,24],[320,-41]],[[153,24],[157,80],[189,97],[247,79],[298,65],[336,91],[340,200],[376,295]],[[254,-55],[246,-86],[229,-103],[214,-132],[203,-184],[168,-285],[100,-480]],[[37,374],[150,353],[231,313],[387,289],[480,374],[614,482],[738,565]], [[-323,143],[-375,168],[-456,291],[-586,319],[-610,420],[-700,706]], [[-255,24],[-282,-59],[-205,-148],[-146,-167]],[[1100,447],[937,438],[800,422],[678,390],[607,398]]]
+routes=[[[185,-32],[196,-64],[221,-75],[255,-59],[320,-41],[353,-65],[364,-88]],[[324,24],[320,-41]],[[153,24],[157,80],[189,97],[247,79],[298,65],[336,91],[340,200],[361,267],[367,287]],[[254,-55],[246,-86],[229,-103],[214,-132],[203,-184],[168,-285],[100,-480]],[[37,374],[150,353],[231,313],[387,289],[480,374],[614,482],[738,565]], [[-323,143],[-375,168],[-456,291],[-586,319],[-610,420],[-700,706]], [[-255,24],[-282,-59],[-205,-148],[-146,-167]],[[1100,447],[937,438],[800,422],[678,390],[607,398]]]
+# Keep existing footpaths distinct from machinery entrances.
+routes.extend(f[-1] for f in FIELDS)
 for j,path in enumerate(routes):
     line=np.zeros_like(mat)
     cv2.polylines(line,[(spline(path)-[x0,z0]).astype('int32')],False,1,1)
@@ -140,7 +162,7 @@ mat[(road<=0)&(pad>0)&~cross]=12
 mat[(road<=0)&cross&(bank>3.5)]=12
 mat[(road<=0)&(clinic>0)&(pad>0)&~cross]=12
 mat[box(364,-98,10,10)<0]=13
-mat[(mat!=13)&(h>7)&(np.hypot(*np.gradient(h))>.64)]=15
+mat[~np.isin(mat,[9,10,13])&(h>7)&(np.hypot(*np.gradient(h))>.64)]=15
 # Int16 cm elevations. Data is row major. Negative fringe for CP10's painted pavement.
 h[pad<=0]=0
 for i,X,Z,R,k in lots:
@@ -180,10 +202,34 @@ h[riparian]=target+(original-target)*ease(run/23)
 # Leave a full level landing for the capsule before starting the descent.
 apron=np.minimum(box(214,-154,3,3),box(214,-122,3,3))
 level(np.where((mat==4)|(bank<1.),99.,apron),1.5,10.)
+# Ease machinery drives to the highway bench. Compute a bounded longitudinal
+# grade along each actual curve and fade the cut into the neighbouring field.
+for _,_,_,_,path in FIELDS:
+    track=spline(path)
+    pts=np.floor(track-[x0,z0]).astype(int)
+    pts=pts[(pts[:,0]>=0)&(pts[:,1]>=0)&(pts[:,0]<w)&(pts[:,1]<d)]
+    if len(pts)<2:continue
+    i,j=pts.T
+    slope=nd.gaussian_filter1d(h[j,i],12)
+    if road[j[0],i[0]]<1:slope[:19]=0
+    for sequence in (slope,slope[::-1]):
+        for ix in range(1,len(sequence)):
+            sequence[ix]=min(sequence[ix],sequence[ix-1]+.052)
+    x1,z1=np.maximum(pts.min(0)-19,0)
+    sl=np.s_[z1:j.max()+20,x1:i.max()+20]
+    src=np.zeros_like(h[sl],dtype='i')
+    src[j-z1,i-x1]=np.arange(len(pts))+1
+    gap,at=nd.distance_transform_edt(src==0,return_indices=True)
+    strength=(1-ease((gap-2.6)/14))*ease(bank[sl]/7)*ease(road[sl]/4)
+    strength[np.isin(mat[sl],[4,11,12,13,14])]=0.
+    h[sl]+=strength*(slope[src[tuple(at)]-1]-h[sl])
 # A dry voxel next to a pool must reach its surface even after quantisation.
 wet=mat==4
 rim=nd.maximum_filter(np.where(wet,water,-100.),footprint=nd.generate_binary_structure(2,1))
 h[~wet]=np.maximum(h[~wet],np.ceil(rim[~wet]*2)*.5)
+for number,(owner,k,along,ring,access) in enumerate(FIELDS,1):
+    count=int(np.count_nonzero((parcel==number)&(mat==k)))
+    fields.append([*access[-1],k,count,owner,along,access[0]])
 clipped=p[(p[:,0]>=x0)&(p[:,0]<x0+w)&(p[:,1]>=z0)&(p[:,1]<z0+d)]
 meta=dict(bounds=[x0,z0,w,d],lots=lots,fields=fields,roads=roads,creek_m=round(float(np.linalg.norm(np.diff(clipped,axis=0),axis=1).sum())),heights=[round(float(h.min()),2),round(float(h.max()),2)],coverage=np.bincount(mat.ravel()).tolist())
 name='trial' if trial else 'fork'

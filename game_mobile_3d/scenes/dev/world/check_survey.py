@@ -67,6 +67,24 @@ def audit(stem):
                 assert (r,c,axis,lo,hi) in joins,(r,c,axis,lo,hi)
                 steps+=1
         print('Verified overview edges,',steps,'pool joins and',np.count_nonzero(water>-100),'water faces')
+        from parcels import FIELDS
+        from scipy.interpolate import CubicSpline
+        assert len(FIELDS)==len(info["fields"])
+        maximum=0.
+        for data,record in zip(FIELDS,info["fields"]):
+            owner,kind,axis,ring,path=data
+            assert record[4]==owner and record[3]>1000
+            t=np.r_[0,np.cumsum(np.linalg.norm(np.diff(path,axis=0),axis=1))]
+            curve=CubicSpline(t,path)(np.arange(0,t[-1],.5))
+            x,z=np.floor(curve-[x0,z0]).astype(int).T
+            ground=heights[z,x]
+            assert np.isin(surface[z,x],[9,10,11,12]).all(),owner
+            assert max(abs(np.diff(ground)))<=.501,owner
+            grade=max(abs(ground[20:]-ground[:-20]))/10
+            assert grade<=.16,owner
+            maximum=max(maximum,grade)
+            assert kind in surface[z[-1]-10:z[-1]+11,x[-1]-10:x[-1]+11],owner
+        print("Verified",len(FIELDS),"farm drives, peak grade per 10 m of stationing",maximum)
         assert len(set(r[0] for r in info['lots']))==28
         for tag,x,z,yaw,t in info['lots']:
             a=heights[z-z0-8:z-z0+8,x-x0-10:x-x0+10]

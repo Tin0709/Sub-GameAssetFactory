@@ -5,18 +5,19 @@ uniform sampler2D fleck : filter_nearest_mipmap, repeat_enable;
 uniform vec4 domain;
 uniform bool aged=false;
 varying vec3 p;
-const vec3 pigments[16]=vec3[16](
+const vec3 pigments[20]=vec3[20](
  vec3(.51,.63,.24),vec3(.305,.457,.205),vec3(.63,.659,.297),vec3(.57,.52,.363),
  vec3(.145,.379,.397),vec3(.758,.68,.48),vec3(.688,.552,.271),vec3(.418,.519,.158),
  vec3(.706,.656,.313),vec3(.629,.474,.295),vec3(.473,.493,.245),vec3(.535,.50,.415),
- vec3(.397,.401,.394),vec3(.471,.55,.274),vec3(.553,.535,.502),vec3(.492,.47,.433));
+ vec3(.397,.401,.394),vec3(.471,.55,.274),vec3(.553,.535,.502),vec3(.492,.47,.433),
+ vec3(.426,.546,.248),vec3(.607,.514,.317),vec3(.52,.555,.271),vec3(.565,.622,.337));
 float tex(vec2 q){return texture(fleck,q/128.).r-.5;}
 void fragment(){
  vec3 n=normalize(cross(dFdx(p),dFdy(p)));
  if(dot(n,CAMERA_POSITION_WORLD-p)<0.)n=-n;
  NORMAL=mat3(VIEW_MATRIX)*n;
  vec3 loc=texture(survey,(p.xz-domain.xy-n.xz*.012)/domain.zw).rgb;
- int k=clamp(int(round(loc.r*255.)),0,15);
+ int k=clamp(int(round(loc.r*255.)),0,19);
  vec2 plane=abs(n.y)>.52?p.xz:vec2(p.x+p.z,p.y);
  float grain=tex(plane*16.);
  float mottled=tex(plane*4.);
@@ -58,9 +59,15 @@ void fragment(){
  }
 
  if(k==6 || k==7){
-   float row=p.x*1.25;
+   float row=loc.b>.5?p.z:p.x;
    variation+=.064*(step(.54,fract(row))*2.-1.)*(1.-smoothstep(.14,.48,fwidth(row)));
    if(aged)dye=mix(dye,pigments[2],.33);
+ }
+ if(k==8 || k>=16){
+   float stripe=loc.b>.5?p.z:p.x;
+   if(k==8)variation+=.045*(2.*step(.5,fract(stripe*.11))-1.);
+   if(k==17)dye=mix(dye,vec3(.48,.521,.206),smoothstep(.05,.42,broad+mottled*.26));
+   if(k==18 || k==16)dye=mix(dye,vec3(.731,.634,.31),smoothstep(.05,.48,broad+patchwork*.48)*.6);
  }
  if(k==15){
    float ledge=tex(abs(n.y)>.52 ? plane*vec2(2.,.5) : vec2((p.x+p.z)*.5,p.y*6.));
