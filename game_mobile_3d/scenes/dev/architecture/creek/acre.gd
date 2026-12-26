@@ -8,6 +8,8 @@ var mats=[]
 var volume=0
 var runs={}
 var rng=RandomNumberGenerator.new()
+var tiles=[]
+var last_eye=Vector3.INF
 var pressed=0
 var active=true
 
@@ -22,8 +24,8 @@ func sheet():
 		var side=1 if j%2 else -1
 		for k in y:
 			var a=x+roundi(side*k*k/448.)
-			card(img,0,a,k,3 if k<12 else 2,1,"c8c792" if j%3==1 else "ffffff")
-			if k>y-11:card(img,0,a-1,k,4,1,"ffe097" if k%4==1 else "ffffff")
+			card(img,0,a,k,2 if k<12 else 1,1,"c8c792" if j%3==1 else "ffffff")
+			if k>y-11:card(img,0,a,k,3,1,"ffe097" if k%4==1 else "ffffff")
 			card(img,2,x+int((k/float(y))**2*side*5.),k,4-int(3*k/float(y)),1,"faffdf" if j%2 else "b7cc8b")
 	card(img,1,15,0,3,43,"c9dc68")
 	for i in 8:
@@ -43,9 +45,17 @@ func sheet():
 func blade(mode):
 	var st=SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	for i in (3 if mode==1 else 2):
+	if mode==1:
+		for i in 3:
+			var a=Vector3(cos(i*TAU/3),0,sin(i*TAU/3))*.029
+			var b=a.rotated(Vector3.UP,TAU/3)
+			for pt in [a,b,b*.4+Vector3.UP*.83,a,b*.4+Vector3.UP*.83,a*.4+Vector3.UP*.83]:
+				st.set_uv(Vector2(.5,pt.y))
+				st.set_normal(Vector3.UP)
+				st.add_vertex(pt)
+	for i in 2:
 		var a=i*PI*.5
-		var span=Vector3(cos(a),0,sin(a))*(.104 if i==2 else 1.)
+		var span=Vector3(cos(a),0,sin(a))
 		var bow=Vector3(-span.z,0,span.x)*.19
 		for j in (2 if mode==2 else 1):
 			for p in [Vector2(0,0),Vector2(1,0),Vector2(1,1),Vector2(0,0),Vector2(1,1),Vector2(0,1)]:
@@ -70,8 +80,8 @@ func put(x,y,z,scale,wide,shade,id,turn,scar):
 
 func plant(v):
 	rng.seed=v.seed_value+77
-	for j in range(-139,129):
-		for i in range(-111,201):
+	for j in range(v.Z0+7,v.Z0+v.D-5):
+		for i in range(v.X0+7,v.X0+v.W-5):
 			var p=Vector2(i,j)
 			if v.old(i,j):continue
 			if p.distance_squared_to(v.MERCER)<100.:continue
@@ -86,16 +96,17 @@ func plant(v):
 			var sprite=2
 			var c=Color("a2bb47").lerp(Color("769639"),patch)
 			if id==1:
-				if rng.randf()<.065:continue
+				if rng.randf()<.06 or patch>.936:continue
+				x=i+.49+.23*sin(z*.085)+.124*rng.randf()
 				h=.857+patch*.305
-				w=1.48
+				w=1.39
 				sprite=0
 				c=Color("d89228").lerp(Color("ffe385"),.19+patch*.78)
 			elif id==2:
 				x=roundf(i/1.44)*1.44+.19*sin(z*.137)
 				if roundi((i-1)/1.44)==roundi(i/1.44) or rng.randf()<.04:continue
 				sprite=1
-				w=1.363
+				w=1.495
 				h=1.85+patch*.636
 				c=Color("52832b").lerp(Color("acc940"),patch)
 			elif id in [3,10]:
@@ -114,10 +125,11 @@ func plant(v):
 				if patch>.71 and rng.randf()<.423:
 					sprite=3
 					c=[Color("fff2c4"),Color("ffbf44"),Color("c8a5f5")][abs(int(x*.074+z*.18))%3]
-				elif patch<rng.randf()*.748:continue
-				if z>79.:h*=1.32
+				elif patch<rng.randf()*(.483 if z>70 else .683):continue
+				if z>79.:h*=1.38
+				w=1.218
 			put(x,v.elevation(x,z),z,h*rng.randf_range(.884,1.138),w,c.darkened(.173*rng.randf()).srgb_to_linear(),sprite,rng.randf_range(-.46,.46),scar)
-			if id==1:put(x-.42,v.elevation(x-.42,z),z,h*.96,w,c.srgb_to_linear(),sprite,.63,scar)
+			if id==1:put(x-.28,v.elevation(x-.28,z),z,h*.96,w,c.srgb_to_linear(),sprite,.78,scar)
 	for tile in runs:
 		var data=runs[tile]
 		var node=MultiMeshInstance3D.new()
@@ -140,12 +152,14 @@ func plant(v):
 		node.extra_cull_margin=1.2
 		node.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		add_child(node)
+		tiles.append([node,Vector3(tile.x*20+10,5.,tile.y*20+10)])
 	runs.clear()
 	apply()
 func apply():
 	var reach=[0.,40.,65.,88.][quality]
 	material.set_shader_parameter("reach",maxf(1.,reach))
 	material.set_shader_parameter("breeze",gust)
+	last_eye=Vector3.INF
 	pressed=0
 	for child in get_children():
 		child.visibility_range_end=reach+18.
@@ -155,10 +169,17 @@ func apply():
 	visible=active and quality!=0
 
 func look(cam,follow,who):
-	var show_it=cam.projection==Camera3D.PROJECTION_PERSPECTIVE or cam.size<=22.
+	var show_it=cam.projection==Camera3D.PROJECTION_PERSPECTIVE or cam.size<56.
 	if active!=show_it:
 		active=show_it
 		visible=active and quality!=0
-	if active:
+	if active and quality:
 		material.set_shader_parameter("follow",follow)
 		material.set_shader_parameter("jade",who)
+		var eye=to_local(cam.global_position)
+		if technique and last_eye.distance_squared_to(eye)>36.:
+			last_eye=eye
+			for entry in tiles:
+				var mm=entry[0].multimesh
+				var desired=mats[0 if entry[1].distance_squared_to(eye)>2500. else technique]
+				if mm.mesh!=desired:mm.mesh=desired

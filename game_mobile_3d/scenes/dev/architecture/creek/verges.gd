@@ -165,7 +165,6 @@ func bale(x,z,roll):
 				var c=["b87c2b","c98f39","ce9841"][i]
 				p.box(0,0,j*.46,.405 if j else .39,1.489 if j else 1.462,.093 if j else 1.36,"86632b" if j else c)
 				p.box(0,0,j*.46,1.462 if not j else 1.489,.391,.094 if j else 1.36,"8b6730" if j else c)
-				
 			p.box(0,0,0,.937,1.17,1.342,"d8ab57")
 			p.box(0,0,0,.331,.416,1.391,"ad7228")
 	else:

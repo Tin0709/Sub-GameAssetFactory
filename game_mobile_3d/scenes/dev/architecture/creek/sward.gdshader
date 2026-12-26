@@ -21,17 +21,22 @@ void fragment(){
 	float patch=sin(.196*p.x+.156*p.y+sin(.31*p.y))*.5+.5;
 	int id=int(texture(mask,(p+offset)/vec2(textureSize(mask,0)) * 2.).r*255.+.5);
 	float furrow=fract((p.x+sin(p.y*.076)*.42)*.834);
-	vec3 c=mix(vec3(.195,.294,.061),vec3(.418,.49,.102),.26*wide+.27*band+.47*patch);
+	vec3 c=mix(vec3(.122,.231,.049),vec3(.354,.483,.103),.26*wide+.27*band+.47*patch);
 	vec3 soil=vec3(.315,.186,.088);
-	if(id==1)c=mix(vec3(.54,.305,.046),vec3(.886,.607,.146),.47*band+.37*patch+.16*furrow);
+	if(id==1)c=mix(vec3(.54,.305,.046),vec3(.886,.607,.146),.37*band+.343*patch+.24*furrow);
 	if(id==2)c=mix(vec3(.072,.134,.021),vec3(.254,.394,.041),.24*patch+.13*band+.51*smoothstep(.22,.43,abs(furrow-.5)));
 	if(id==3||id==10)c=mix(soil,vec3(.677,.433,.149),.17*patch+.41*band+.29*furrow);
-	if(fallow&&id>0&&id<=3)c=mix(c,vec3(.175,.197,.049),.45*patch);
+	if(fallow&&id>0&&(id<=3||id==10))c=mix(c,vec3(.175,.197,.049),.45*patch);
 	if(id==4)c=vec3(.428,.362,.277)*(.76+.47*fine);
-	if(id==5||id==7)c=vec3(.454,.291,.122)*(.92+.16*band);
+	if(id==7)c=mix(vec3(.167,.197,.033),soil,.1+.61*band);
+	if(id==5)c=vec3(.454,.291,.122)*(.92+.16*band);
 	if(id==6)c=soil*.87;
 	if(id==8)c=mix(vec3(.259,.207,.128),vec3(.46,.405,.312),band);
-	if(id==9)c=vec3(.06,.173,.18)+.012*hash(floor(p*vec2(1.7,9.)));
+	if(id==9){
+		float riffle=hash(floor(p*vec2(1.73,10.)+vec2(-TIME*.43,0.)));
+		float band2=.5+.5*sin(p.y*1.37+1.8*sin(p.x*.38));
+		c=mix(vec3(.035,.134,.151),vec3(.108,.29,.27),.5*band2+.4*wide)+smoothstep(.91,1.,riffle)*.144*band2;
+	}
 	if(abs((INV_VIEW_MATRIX*vec4(nm,0.)).y)<.58)c=soil;
 	ALBEDO=c*(.76+.29*fine+.112*wide);
 }
