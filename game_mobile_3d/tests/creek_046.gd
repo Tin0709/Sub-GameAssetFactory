@@ -10,7 +10,16 @@ func run():
 	current_scene=lab
 	lab.set_process(false)
 	OS.low_processor_usage_mode=false
+	u=lab.workbench
+	u.sticky=false
+	lab.foreground=true
 	await wait_frames(10)
+	if mode!="views":
+		await exercise()
+		if lab.street or lab.home:lab.command("back")
+		print("FINISH ",out)
+		quit(int(fail))
+		return
 	await capture_viewport("library")
 	lab.command("street")
 	s=lab.street
@@ -25,6 +34,3 @@ func run():
 	lab.command("back")
 	print("FINISH ",out)
 	quit(int(fail))
-
-
-

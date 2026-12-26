@@ -177,6 +177,7 @@ func setup(owner):
 	slider.scrollable=false
 	slider.mouse_force_pass_scroll_events=false
 	slider.custom_minimum_size.x=212
+	slider.size_flags_vertical=SIZE_SHRINK_CENTER
 	slider.tooltip_text="Kéo để đổi giờ trong ngày"
 	slider.value_changed.connect(scrub)
 	slider.add_theme_stylebox_override("slider",surface(EDGE,3,3))
@@ -189,6 +190,7 @@ func setup(owner):
 	button(row,"",toggle.bind("tools"),false,"more","Thêm công cụ")
 	restore_button=button(shell,"",focus_mode_set.bind(0),false,"brand","Mở giao diện  ·  H")
 	restore_button.position=Vector2(16,16)
+	restore_button.hide()
 	message=label(shell,"",TEXT,15)
 	message.add_theme_stylebox_override("normal",surface(INK,10,9,true))
 	message.hide()
@@ -709,4 +711,3 @@ func record(issue:bool):
 		print("ARCH_REVIEW ",ProjectSettings.globalize_path(dir))
 		if menu=="tools":rebuild()
 	if mode==0:toast(("Đã lưu ảnh và góc báo lỗi" if issue else "Đã lưu góc nhìn") if ok else "Lưu thất bại · Kiểm tra thư mục")
-
