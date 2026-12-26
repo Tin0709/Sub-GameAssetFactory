@@ -11,6 +11,7 @@ var chart=ColorRect.new()
 var streets=Node2D.new()
 var overlay=Node2D.new()
 var caption=Label.new()
+var vicinity=Label.new()
 var zoom=1
 var location=Vector2.INF
 var heading=Vector2.UP
@@ -61,7 +62,67 @@ func setup(w):
 	key.add_theme_font_size_override("font_size",13)
 	key.add_theme_color_override("font_color",GOLD)
 	key.mouse_filter=MOUSE_FILTER_IGNORE
+	add_child(vicinity)
+	vicinity.mouse_filter=MOUSE_FILTER_IGNORE
+	vicinity.position=Vector2(0,-31)
+	vicinity.size=Vector2(size.x,28)
+	vicinity.clip_text=true
+	vicinity.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
+	vicinity.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
+	vicinity.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+	vicinity.add_theme_font_size_override("font_size",13)
+	vicinity.add_theme_stylebox_override("normal",bg)
+	vicinity.hide()
 	apply_zoom()
+
+func route_changed():
+	overlay.queue_redraw()
+	area_name()
+
+func area_name():
+	if not is_visible_in_tree() or location==Vector2.INF:return
+	var title=""
+	if world.waypoint!=Vector2.INF:
+		var delta=world.waypoint-location
+		var where=world.waypoint_name.get_slice(" · ",0)
+		title="%s  ·  %d m   [X]"%[where,roundi(delta.length())]
+	else:
+		# Report local coordinates rather than the dropdown's last destination.
+		var nearest=INF
+		for row in world.street.plan.yards:
+			var d=location.distance_squared_to(row[1])
+			if d>256. or d>=nearest:continue
+			var b=row[2]
+			var pt=b.to_local(Vector3(location.x,b.global_position.y,location.y))
+			if absf(pt.x)>b.width+3.7 or pt.z< -b.depth-4. or pt.z>11.5:continue
+			var room=b.room(pt) if previous<2 else "Sân"
+			title=row[0]+"  ·  "+(b.spec[0] if room=="Sân" else room)
+			nearest=d
+		if title=="" and world.mode=="World":
+			if absf(location.y-24.)<5.:title="Cầu Mill" if absf(location.x-654.)<14. else "Mill Road"
+			elif absf(location.x+46.)<4. and absf(location.y+189.)<14.:title="Cầu County 6"
+			elif absf(location.y-62.)<3.4 and absf(location.x)<100.:title="Mill Green"
+			elif absf(location.y-84.)<4. and absf(location.x)<100.:title="Park Street"
+			elif absf(location.y+49.)<4. and location.x>=-46. and location.x<=86.:title="Oak Lane"
+			elif absf(location.x-14.)<4. and location.y>=-49. and location.y<24.:title="Maple Street"
+		if title=="":
+			for key in world.PLACES:
+				if world.fronts.has(key):continue
+				var v=world.PLACES[key]
+				var d=location.distance_squared_to(Vector2(v[0],v[1]))
+				if d<nearest and d<32.*32.:
+					title=key
+					nearest=d
+	vicinity.visible=title!=""
+	if vicinity.text!=title:
+		vicinity.add_theme_color_override("font_color",IVORY if world.waypoint==Vector2.INF else Color("ffb198"))
+		vicinity.text=title
+
+static func waypoint_icon(canvas,point):
+	var verts=PackedVector2Array([point+Vector2.UP*9,point+Vector2.RIGHT*8,point+Vector2.DOWN*9,point+Vector2.LEFT*8])
+	canvas.draw_colored_polygon(verts,INK)
+	canvas.draw_circle(point,5.,Color("ff896a"),true,-1,true)
+	canvas.draw_circle(point,2.,IVORY,true,-1,true)
 
 func _gui_input(event):
 	if event is InputEventMouseButton and event.pressed:
@@ -84,6 +145,7 @@ func track(point:Vector3,back:Vector3):
 	var actor=world.street.player.position
 	var anchor=Vector2(actor.x,actor.z)
 	if location==p and previous==world.lens_id and heading.is_equal_approx(face) and jade==anchor:return
+	var refresh=not location.is_finite() or previous!=world.lens_id or location.distance_squared_to(p)>9.
 	location=p
 	heading=face
 	jade=anchor
@@ -93,6 +155,7 @@ func track(point:Vector3,back:Vector3):
 	var label="Jade" if previous<2 else "Bay" if previous==2 else "Trên cao"
 	var info="%s    X %d   Z %d"%[label,roundi(p.x),roundi(p.y)]
 	if caption.text!=info:caption.text=info
+	if refresh or world.waypoint.is_finite():area_name()
 	overlay.queue_redraw()
 
 func roof(at,extent,angle=0.):
@@ -132,7 +195,13 @@ func paint_streets():
 	for r in plan.map_roofs:roof(r[0],r[1],r[2])
 	for yard in plan.yards:
 		var spec=preload("homestead.gd").recipe(yard[0])
-		roof(yard[1],Vector2(spec[2],spec[3])*2.,-yard[2].rotation.y)
+		var angle=-yard[2].rotation.y
+		roof(yard[1],Vector2(spec[2],spec[3])*2.,angle)
+		if spec[7]=="car":
+			var bay=Vector2(spec[2]+1.79,spec[3]-3.255)
+			roof(yard[1]+bay.rotated(angle),Vector2(3.58,6.51),angle)
+		if yard[0]=="Six-W":
+			roof(yard[1]+Vector2(0,-8.75).rotated(angle),Vector2(6.,6.),angle)
 	# Symbolic widths for the detailed lots, tied to their actual transforms.
 	var dimensions=[Vector2(13,10),Vector2(11,10),Vector2(11,9),Vector2(30,9),Vector2(21,14),
 		Vector2(9,14),Vector2(9,14),Vector2(9,14),Vector2(11,15),Vector2(13,10),Vector2(17,18),Vector2(10,8),Vector2(14,13)]
@@ -166,6 +235,7 @@ static func barriers(canvas,w,offset,scale_m,area,ratio):
 	return rects
 
 func paint_overlay():
+	if not location.is_finite():return
 	var font=ThemeDB.fallback_font
 	var c=SIZE*.5
 	barriers(overlay,world,c-location*ZOOMS[zoom],ZOOMS[zoom],Rect2(Vector2.ZERO,SIZE),.78)
@@ -181,6 +251,17 @@ func paint_overlay():
 	overlay.draw_rect(Rect2(5,SIZE.y-26,52,22),Color("102322dc"))
 	overlay.draw_string(font,Vector2(5,SIZE.y-12),"%d m"%length,HORIZONTAL_ALIGNMENT_CENTER,52,12,IVORY)
 	overlay.draw_line(Vector2(11,SIZE.y-8),Vector2(51,SIZE.y-8),IVORY,2.)
+	if world.waypoint!=Vector2.INF:
+		var delta=(world.waypoint-location)*ZOOMS[zoom]
+		var divisor=maxf(1.,maxf(absf(delta.x)/(c.x-11.),absf(delta.y)/(c.y-11.)))
+		var end=c+delta/divisor
+		if end.x<32. and (end.y<31. or end.y>SIZE.y-31.):end.x=35.
+		if end.x<65. and end.y>SIZE.y-31.:end.y=SIZE.y-36.
+		if delta.length()>2.5*ZOOMS[zoom]:
+			if delta.length()<19.:end=c+delta.normalized()*19.
+			overlay.draw_dashed_line(c,end,Color("ffab84"),2.,4.,true,true)
+			waypoint_icon(overlay,end)
+		else:overlay.draw_arc(c,14.,0.,TAU,28,Color("ff896a"),2.,true)
 	overlay.draw_set_transform(c,heading.angle()+PI/2)
 	overlay.draw_circle(Vector2.ZERO,12.,Color("132928be"),true,-1,true)
 	var arrow=PackedVector2Array([Vector2(0,-10),Vector2(7,7),Vector2(0,4),Vector2(-7,7)])

@@ -2,6 +2,7 @@ extends Control
 var w
 var layer=0
 var targets={}
+var names={}
 var previous=[]
 func sync():
 	var state=[w.fly,w.camera.size,w.map_origin,w.street.player.position,w.hud.is_visible_in_tree(),layer,get_viewport_rect().size,w.street.plan.outbreak.visible]
@@ -21,6 +22,7 @@ func _draw():
 	if w.mode=="World":
 		pins=[["SYCAMORE FORK",-18,9],["Holloway Farm",172,6],["Mercer Barn",364,-98],["North Knob",277,-83],["Mill Road",470,24],["Sycamore Creek",372,-177],["Holloway Pond",285,90],["Clinic",-150,-10],["Elm Street",-153,143],["Laurel",-273,86],["County 6",37,264],["Bishop Overlook",-243,-464],["Bishop Trail",-176,-314],["Ridgeline",-106,-540],["Ford",682,390],["High Meadow",549,488],["Mill Bridge",654,24],["West Ridge",-400,-117],["Pine Wood",-429,-486],["South Pastures",-345,458],["Main St · Church",-24,43],["North Bridge",-46,-189],["Mill Green",-34,62],["County Line",923,24],["East Bluff",947,-313],["West Pond",-490,334]]
 	targets.clear()
+	names.clear()
 	var hud=w.hud.is_visible_in_tree()
 	var usable=Rect2(6,105 if hud else 6,screen.x-12,screen.y-(112 if hud else 12))
 	var line=200 if w.mode=="World" else 50
@@ -57,6 +59,16 @@ func _draw():
 			draw_rect(key_box,col)
 			nav.barrier(self,key_box.position+Vector2(19,14),0.,1.)
 			draw_string(font,key_box.position+Vector2(37,19),"Rào chắn",HORIZONTAL_ALIGNMENT_LEFT,-1,f,paper)
+	var goal=w.waypoint
+	if hud and goal!=Vector2.INF:
+		var dot_pos=base+goal*scale
+		used.append(Rect2(dot_pos-Vector2.ONE*7.,Vector2.ONE*14.))
+		var banner=Rect2(screen.x-292,screen.y-54,282,41)
+		used.append(banner)
+		draw_rect(banner,col)
+		var d=goal.distance_to(Vector2(player.x,player.z))
+		var title="%s   ·   %d m"%[w.waypoint_name.get_slice(" · ",0),roundi(d)]
+		draw_string(font,banner.position+Vector2(12,26),title,HORIZONTAL_ALIGNMENT_LEFT,260,clampi(f,13,17),Color("ffb198"))
 	for a in pins:
 		var anchor=Vector2(a[1],a[2])
 		var pt=base+anchor*scale
@@ -72,6 +84,7 @@ func _draw():
 		if not slot.has_area():continue
 		used.append(slot)
 		targets[slot]=anchor
+		names[slot]=a[0]
 		draw_line(pt,slot.get_center(),col,1.7)
 		draw_rect(slot,col)
 		draw_string(font,slot.position+Vector2(6,f+2),a[0],HORIZONTAL_ALIGNMENT_LEFT,-1,f,paper)
@@ -85,6 +98,12 @@ func _draw():
 			draw_circle(pin[0],9.,col,true,-1,true)
 			draw_circle(pin[0],6.,pin[1],true,-1,true)
 			draw_circle(pin[0],2.,col,true,-1,true)
+		if goal!=Vector2.INF:
+			var point=base+goal*scale
+			if point.distance_to(jade)>1.:
+				draw_dashed_line(jade,point,Color("ff9979"),2.,8.,true,true)
+			if point.distance_to(jade)>12.:preload("minimap.gd").waypoint_icon(self,point)
+			else:draw_arc(jade,12.,0.,TAU,32,Color("ff9979"),2.,true)
 	var m=Vector2(24,screen.y-36)
 	draw_rect(Rect2(m-Vector2(10,2.7*f),Vector2(maxf(250.,line*scale+24),2.7*f+27)),col)
 	draw_string(font,m-Vector2(0,1.5*f),"N ↑   %d × %d m"%[w.valley.span.x,w.valley.span.y],HORIZONTAL_ALIGNMENT_LEFT,-1,f,paper)

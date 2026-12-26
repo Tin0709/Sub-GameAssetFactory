@@ -121,6 +121,16 @@ func zoom_chart(mouse:Vector2,step:float):
 var labels
 var focus=Vector3.ZERO
 var marker=Vector3.INF
+var waypoint=Vector2.INF
+var waypoint_name=""
+
+func mark_route(target:Vector2,title:=""):
+	waypoint=target
+	waypoint_name=title
+	labels.queue_redraw()
+	minimap.route_changed()
+	tick=1.
+
 var lens_menu
 var dropdown
 var clock
@@ -184,6 +194,7 @@ func teleport(x,z):
 	set_camera(0)
 	street.plan.update_houses(pos,camera.position,true)
 	street.frame_view()
+	tick=1.
 
 func set_camera(which):
 	if which==4 and lens_id!=4:
@@ -193,6 +204,7 @@ func set_camera(which):
 		map_pitch=street.pitch
 		map_zoom=street.zoom
 	lens_id=which
+	tick=1.
 	if minimap:minimap.visible=which!=4
 	if lens_menu:lens_menu.select(which)
 	street.player.set_physics_process(which<2)
@@ -339,6 +351,7 @@ func _unhandled_input(e):
 			KEY_N:cycle_state()
 			KEY_P:stats=not stats
 			KEY_T:set_hour((lighting.minutes+90)%1440)
+			KEY_X:mark_route(Vector2.INF)
 			KEY_R:marker=focus if marker==Vector3.INF else Vector3.INF
 			KEY_J:
 				if lens_id in [2,3]:teleport(fly.x,fly.z)
@@ -358,9 +371,12 @@ func _unhandled_input(e):
 				for rect in labels.targets:
 					if rect.has_point(e.position):
 						var pin=labels.targets[rect]
-						teleport(pin.x,pin.y)
+						if e.shift_pressed:mark_route(pin,labels.names[rect])
+						else:teleport(pin.x,pin.y)
 						return
-			if safe(pos):teleport(pos.x,pos.z)
+			if safe(pos):
+				if e.shift_pressed:mark_route(Vector2(pos.x,pos.z),"Điểm ghim")
+				else:teleport(pos.x,pos.z)
 		if e.button_index in [MOUSE_BUTTON_WHEEL_DOWN,MOUSE_BUTTON_WHEEL_UP]:
 			var factor=1.13 if e.button_index==MOUSE_BUTTON_WHEEL_DOWN else .89
 			if lens_id==4:zoom_chart(e.position,1.28 if factor<1. else 1./1.28)
@@ -425,7 +441,8 @@ func _process(dt):
 		elif lens_id==3:hint="WASD   Ctrl tăng tốc   /   J đưa Jade tới đây   M bản đồ   Esc về Jade"
 		elif lens_id==4:
 			hint="Vàng · Jade   /   Xanh · Camera" if before_map in [2,3] else "Vàng · Jade"
-			hint+="   /   Lăn thu phóng · Kéo phải · L %s · Nhấp đưa Jade đến · M về"%["tất cả","địa danh","ẩn nhãn"][labels.layer]
+			hint+="   /   Lăn zoom · Kéo phải · L %s · Nhấp đến · Shift + nhấp ghim · X xóa · M về"%["tất cả","địa danh","ẩn nhãn"][labels.layer]
+		if lens_id!=4 and minimap.is_visible_in_tree():minimap.area_name()
 		readout.text=hint+suffix
 		if stats:
 			readout.text+="\nX %.1f    Y %.1f    Z %.1f     ·     %d FPS    %d ô gần / %d chờ    %d draws    %d tris"%[focus.x,focus.y,focus.z,Engine.get_frames_per_second(),valley.near.size(),valley.queue.size(),Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME),Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME)]
