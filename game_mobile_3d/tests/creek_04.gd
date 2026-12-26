@@ -2,7 +2,7 @@ extends "res://tests/creek_03.gd"
 func run():
 	await setup()
 	await wait_frames(6)
-	if mode in ["walk","perf","ram","light","clip","route","eyes"]:
+	if mode in ["walk","perf","ram","light","clip","route","eyes","audit4"]:
 		match mode:
 			"walk":await journey()
 			"perf":await performance()
@@ -11,6 +11,7 @@ func run():
 			"clip":await replay()
 			"route":await access()
 			"eyes":await sight()
+			"audit4":await building_checks()
 		lab.command("back")
 		quit(int(fail))
 		return
@@ -244,3 +245,38 @@ func sight():
 		await wait_frames(20)
 		await capture("tree"+str(j))
 	board("occlusion")
+
+func building_checks():
+	s.select_house(0)
+	m=s.home()
+	var a=m.shots[7]
+	for k in 4:
+		s.option("edges",k)
+		await street_eye("edge"+str(k),Vector3(a[1],a[2],a[3]),Vector3(a[4],a[5],a[6]),60.)
+		check(m.mat.get_shader_parameter("finish_mode")==k,"edge preset")
+	board("details")
+	s.option("edges",2)
+	s.select_house(2)
+	s.next_stop(4)
+	await wait_frames(42)
+	var h=s.home()
+	check(h.storey.hidden and h.cover.hidden,"cut both")
+	for g in [h.layers.up,h.layers.decor_up,h.layers.roof]:
+		for b in g.get_children():
+			check(b.cast_shadow==GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY,"retain shadow")
+	check(not h.glass_above.visible,"no glass fragments")
+	var with_neighbours:=root.get_render_info(Viewport.RENDER_INFO_TYPE_VISIBLE,Viewport.RENDER_INFO_DRAW_CALLS_IN_FRAME)
+	for i in 2:s.plan.homes[i].hide()
+	await wait_frames(12)
+	var solo:=root.get_render_info(Viewport.RENDER_INFO_TYPE_VISIBLE,Viewport.RENDER_INFO_DRAW_CALLS_IN_FRAME)
+	print("FRUSTUM neighbouring lots ",with_neighbours," -> ",solo)
+	for i in 2:s.plan.homes[i].show()
+	s.neighbourhood()
+	await wait_frames(42)
+	for b in s.plan.homes:
+		check(not b.interior_shown,"district interior")
+		for batch in b.bevel_batches:check(batch.mesh==b.cube,"district LOD")
+	s.select_house(1)
+	await wait_frames(6)
+	for batch in s.home().bevel_batches:check(batch.mesh==h.chamfer,"restore bevel")
+	print("AUDIT ",not fail)
