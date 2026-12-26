@@ -259,8 +259,8 @@ func register(i:int):
 	word("ALDER",0,.62,1.361,.023)
 	box(0,1.,0,1.31,B_TOP,2.81,SILVER,METAL,.022)
 	box(0,1.068,-.58,1.11,.04,1.53,INK,RIB)
-	box(.023,1.077,.41,.79,.034,.38,DARK,METAL)
-	box(.043,1.1,.41,.58,.02,.039,RED,0,0.,.8)
+	box(.023,1.069,.41,.79,.034,.38,DARK,METAL)
+	box(.043,1.092,.41,.58,.02,.039,RED,0,0.,.8)
 	var counter_frame:=frame
 	frame=frame.translated_local(Vector3(.399,1.052,.858)).rotated_local(Vector3.UP,PI*.5)
 	point_of_sale(0,0,0,.48)

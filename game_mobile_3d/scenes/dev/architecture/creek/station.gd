@@ -291,9 +291,9 @@ func remnants()->void:
 		frame=frame.rotated_local(Vector3.BACK,.14 if i==1 else -.131)
 		box(0,0,0,4.43,.281,.106,OAK,WOOD,.011)
 		for x in [-2.,2.]:box(x,0,.061,.041,.046,.033,IRON,METAL)
-	at(4.989,.072,4.886)
+	at(4.75,.072,4.886)
 	pallet(0,0,0)
-	for i in 2:carton(.216*i, .19+i*.533,0,.823,.535,.804)
+	for i in 2:carton(.216*i, .172+i*.535,0,.823,.535,.804)
 	# An improvised radio watch. Batteries, folded route map and a pencil.
 	at(2.223,1.102,.119)
 	box(0,.214,0,.674,.424,.298,"444937",METAL,.029)
@@ -306,11 +306,11 @@ func remnants()->void:
 		box(x,.102,.205,.108,.21,.101,BLACK,PLASTIC,.012)
 		box(x,.178,.205,.111,.061,.102,SUN,METAL,.006)
 		box(x,.219,.205,.054,.024,.051,IRON)
-	frame=frame.translated_local(Vector3(.039,0,-.185))
+	frame=frame.translated_local(Vector3(.039,0,-.226))
 	for i in 3:
-		box(-.534-.211*i,.011+.006*i,0,.211,.019,.668,"b1b291" if i==1 else "d1c5a2",CLOTH)
-		box(-.534-.211*i,.025+.006*i,.203-i*.049,.209,.008,.046,SKY)
-	box(-.708,.045,-.22,.428,.016,.026,RED,WOOD)
+		box(-.534-.211*i,.011+.006*i,0,.211,.019,.44,"b1b291" if i==1 else "d1c5a2",CLOTH)
+		box(-.534-.211*i,.025+.006*i,.176-i*.049,.209,.008,.046,SKY)
+	box(-.708,.033,-.18,.428,.016,.026,RED,WOOD)
 
 func local_details()->void:
 	# Timber service canopy, vent stacks and a locked delivery door.

@@ -305,8 +305,8 @@ func apron():
 	end_item()
 	at(0,0,-7.,180.)
 	tag_item("mains","Tủ điện ngoài trời","utility","supply","gray",SITE,"Cửa sau")
-	box(6.811,1.336,.324,.69,.927,.339,IRON,ink(71,METAL))
-	box(6.811,.418,.313,.09,.908,.081,SILVER,METAL)
+	box(7.33,1.336,.324,.69,.927,.339,IRON,ink(71,METAL))
+	box(7.33,.418,.313,.09,.908,.081,SILVER,METAL)
 	end_item()
 
 func equipment():

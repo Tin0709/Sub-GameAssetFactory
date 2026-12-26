@@ -21,6 +21,7 @@ var roofs:Array[MultiMeshInstance3D]=[]
 var roof:=false
 var frame:=Transform3D.IDENTITY
 var pole_positions:Dictionary={}
+var arm_axes:Dictionary={}
 var streets:Array[PackedVector2Array]=[]
 var clay:=ShaderMaterial.new()
 var contacts:=Image.create_empty(896,896,false,Image.FORMAT_R8)
@@ -201,7 +202,11 @@ func poles(points:Array)->void:
 			wall(p.x,3,p.y,.24,6,.24)
 			pole_positions[p]=true
 		var dir:Vector2=(p-last if i else points[1]-p).normalized().orthogonal()
-		box(p.x,7.99,p.y,2.3,.17,.18,"996e42",-dir.angle())
+		# A continuation of the same line shares a crossarm. At a junction keep both.
+		var key=Vector3(p.x,p.y,roundf(fposmod(dir.angle(),PI)*10000.))
+		if not arm_axes.has(key):
+			arm_axes[key]=true
+			box(p.x,7.99,p.y,2.3,.17,.18,"996e42",-dir.angle())
 		reserve(p.x,p.y,1,1)
 		if i:
 			for offset in [-.98,.98]:
@@ -209,7 +214,7 @@ func poles(points:Array)->void:
 				for j in 7:
 					var t:=j/6.
 					var s:Vector2=last.lerp(p,t)+dir*offset
-					var q:=Vector3(s.x,8.1-3.2*t*(1-t),s.y)
+					var q:=Vector3(s.x,8.096-3.2*t*(1-t),s.y)
 					if j>0:
 						var axis:=Basis.looking_at(q-prev).scaled_local(Vector3(.047,.047,q.distance_to(prev)+.01))
 						batch(Transform3D(axis,(prev+q)*.5),Color("302f2b"))

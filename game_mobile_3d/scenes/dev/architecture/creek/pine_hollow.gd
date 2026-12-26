@@ -232,7 +232,7 @@ func guest(i:int,x:float):
 	lamp(.691,LINEN if i%2 else "edaa61")
 	at(x+2.17,1.952,.798,-90.)
 	landscape()
-	at(x-1.879,.006,.803,90.)
+	at(x-1.879+(.067 if i==4 else 0.),.006,.803,90.)
 	var start:=furniture_rows.size()
 	crt()
 	for j in range(start,furniture_rows.size()):furniture_rows[j].slot=code+"-tv"
@@ -377,6 +377,7 @@ func reception():
 	tag_item("breaker","Tủ cầu dao","utility","wash","pine",DESK_SRC)
 	box(0,0,0,.874,1.1,.246,"607574",ink(33,METAL))
 	box(0,-.875,0,.081,.65,.077,IRON,METAL)
+	box(0,-1.18,-.063,.086,.084,.144,IRON,METAL)
 	end_item()
 
 

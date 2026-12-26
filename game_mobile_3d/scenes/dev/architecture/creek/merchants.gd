@@ -301,7 +301,7 @@ func sales_rack(slot,w,island,j):
 		frame=root.rotated_local(Vector3.UP,PI if side<0 else 0.)
 		layer="decor"
 		part_name="Đầu kệ"
-		box(0,h+.148,side*z,1.748,.278,.103,label,METAL)
+		if side==1:box(0,h+.138,side*z,1.748,.278,.103,label,METAL)
 		word(title,0,h+.153,side*z+.055,.023,WHITE_INK,.09)
 		part_name="Hàng hóa"
 		for i in rows:
@@ -548,7 +548,7 @@ func events():
 		box(0,0,.195,1.28,.767,.069,CREAM,ink(74,CLOTH))
 		word("CLINIC",0,.504,.237,.037,RED)
 		for j in 4:
-			at(2.33+j*.33,1.093,-1.20)
+			at(2.33+j*.33,1.093,-.893)
 			box(0,0,0,.31,.198,.131,MILK,plate(96))
 	else:
 		for i in 9:

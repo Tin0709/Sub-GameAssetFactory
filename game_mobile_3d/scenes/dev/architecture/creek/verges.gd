@@ -11,7 +11,8 @@ func post(x,z,h=1.36):
 
 func line(a,b,wide=.132):
 	var delta=b-a
-	var side=delta.cross(Vector3.UP).normalized()
+	# Gate stiles are vertical. A cross with UP collapsed both section axes.
+	var side=delta.cross(Vector3.RIGHT if delta.x==0. and delta.z==0. else Vector3.UP).normalized()
 	p.batch(Transform3D(Basis(side,side.cross(delta.normalized()),-delta.normalized()).scaled_local(Vector3(wide,.161,delta.length()+.072)),(a+b)*.5),Color("a7804a"))
 func fence(a,b,n,gap=-1):
 	var prev

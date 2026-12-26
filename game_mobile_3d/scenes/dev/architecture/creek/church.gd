@@ -157,7 +157,7 @@ func shell():
 	box(0,4.192,0,10.45,2.254,.19,BOARD,WOOD)
 	at(-14,0,-2.625,-90)
 	opening(11.55,3.34,1.879,2.396,BOARD,.272)
-	for x in [-4.,-2.26,2.26,4.]:plain(x)
+	for x in [-4.,-2.26,2.26,4.]:plain(x,.023)
 	at(-9.717,0,3.155)
 	base(0,1.67,0,8.294,3.34,.33,BOARD,WOOD,0)
 	for x in [-.189,2.498]:plain(x)
@@ -177,7 +177,8 @@ func shell():
 func opening(w,h,door,clear,c,t,offset:=0.):
 	for side in [-1.,1.]:
 		var span=w*.5-side*offset-door*.5
-		base(offset+side*(door+span)*.5,clear*.5,0,span,clear,t,c,WOOD,0)
+		base(offset+side*((door+span)*.5+.109),clear*.5,0,span-.218,clear,t,c,WOOD,0)
+		hit(offset+side*(door+.218)*.5,clear*.5,0,.218,clear,t)
 		box(offset+side*(door+.218)*.5,clear*.5,0,.218,clear,t+.139,MAPLE,WOOD,.017)
 	box(0,(clear+h)*.5,0,w,h-clear,t,c,WOOD)
 	box(offset,clear+.134,0,door+.627,.268,t+.169,FRAME,WOOD,.022)
@@ -195,13 +196,13 @@ func light_panel(x,y,w,h,i,both):
 		box(x,y,z*1.29,.048,h,.057,FRAME,METAL)
 		for k in [-1,1]:box(x,y+k*h*.173,z*1.29,w,.055,.061,FRAME,METAL)
 
-func plain(x):
+func plain(x,inset:=0.):
 	for s in [-1,1]:
-		box(x,1.731,s*.191,1.27,1.83,.066,WHITE,WOOD)
-		box(x,1.731,s*.23,1.089,1.623,.035,"5b8490",GLAZE,0,.26)
-		box(x,1.731,s*.25,.081,1.65,.058,WHITE,WOOD)
-		box(x,1.731,s*.25,1.135,.087,.058,WHITE,WOOD)
-	pane(x,1.73,.272,1.05,1.574)
+		box(x,1.731,s*(.191-inset),1.27,1.83,.066,WHITE,WOOD)
+		box(x,1.731,s*(.23-inset),1.089,1.623,.035,"5b8490",GLAZE,0,.26)
+		box(x,1.731,s*(.25-inset),.081,1.65,.058,WHITE,WOOD)
+		box(x,1.731,s*(.25-inset),1.135,.087,.058,WHITE,WOOD)
+	pane(x,1.73,.272-inset,1.05,1.574)
 
 func steps(w,n,h):
 	var run=.362
@@ -310,20 +311,20 @@ func porch():
 			box(0,7.161,z+.092,1.313,1.656,.122,FRAME,WOOD)
 			for j in 7:box(0,6.469+j*.217,z+.17,1.21,.122,.127,SEAM,METAL)
 		if side==0:
-			box(0,5.082,z+.074,3.717,1.491,.138,"29484b",WOOD,.025)
-			for j in 2:word(["SYCAMORE","FORK"][j],0,5.391-.598*j,z+.151,.067,WHITE,.19)
+			box(0,5.082,z+.065,3.717,1.491,.138,"29484b",WOOD,.025)
+			for j in 2:word(["SYCAMORE","FORK"][j],0,5.391-.598*j,z+.137,.067,WHITE,.19)
 		for k in [-1,1]:box(k*.997,11.37,z-.149,.47,.722,.232,WHITE,WOOD)
 		box(0,11.676,z-.149,2.482,.327,.232,WHITE,WOOD)
 	at(0,0,7.568)
 	box(0,11.473,0,.132,.824,.127,IRON,METAL)
 	for j in 5:box(0,11.056-j*.2,0,.755+j*.195,.201,.727+j*.193,"c78c46",METAL,.028)
-	box(0,9.965,0,.216,.299,.212,FRAME,METAL)
+	box(0,10.015,0,.216,.299,.212,FRAME,METAL)
 	for j in 14:
 		var w=4.913-j*.336
-		box(0,12.257+j*.308,0,w,.313,w*.85,SLATE,METAL)
-	box(0,16.587,0,.635,.301,.606,SEAM,METAL)
-	box(0,17.554,0,.183,1.662,.179,WHITE,WOOD,.016,.165)
-	box(0,17.829,0,1.145,.174,.184,WHITE,WOOD,.015,.165)
+		box(0,12.2445+j*.308,0,w,.313,w*.85,SLATE,METAL)
+	box(0,16.551,0,.635,.301,.606,SEAM,METAL)
+	box(0,17.518,0,.183,1.662,.179,WHITE,WOOD,.016,.165)
+	box(0,17.793,0,1.145,.174,.184,WHITE,WOOD,.015,.165)
 
 func grounds():
 	layer="yard"
@@ -609,9 +610,9 @@ func fellowship():
 	for i in 4:
 		furnishing_slot="archive"+str(i)
 		books(-.627,.144+.372*i,0,6+i)
-	at(-5.69,0,1.56,-90)
+	at(-5.581,0,1.56,-90)
 	box(0,1.62,0,.678,.836,.037,WHITE,print_tile(11))
-	at(-8.578,0,2.878,180)
+	at(-8.578,0,2.945,180)
 	box(0,1.675,0,1.037,.764,.092,FRAME,WOOD,.019)
 	box(0,1.682,.054,.912,.634,.019,WHITE,print_tile(10))
 
