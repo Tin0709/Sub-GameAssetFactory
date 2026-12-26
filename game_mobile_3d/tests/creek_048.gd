@@ -203,7 +203,7 @@ func pictures():
 			v.extent=[4.45,2.25,2.12,2.52][j]
 			v.azimuth=(r.b.global_basis*r.frame.basis).get_euler().y+[.19,-.18,-.35,.08][j]
 			v.elevation=1.559 if pose48=="top" else [.92,.94,.86,1.13][j]
-			v.cut_front=j==3 and pose48!="top"
+			v.cut_front=j==3 and pose48=="day" or (j==3 and pose48=="night")
 			v.point=r.b.to_global(r.center)
 			var cam48
 			for version in [0,1]:
@@ -226,4 +226,24 @@ func pictures():
 		lab.lighting.set_minutes(720)
 		s.lighting()
 	panel.r.b.stitch.get_image().save_png(out+"/atlas.png")
+	panel.switch_mode(false)
+	for uid in ["house0/creek.computer/child","alder/creek.computer/office"]:
+		panel.pick(uid)
+		panel.room_pose(1)
+		v.overlay.hide()
+		await shot47(uid.get_slice("/",0),52)
+	panel.pick(IDS[2])
+	panel.room_pose(2)
+	panel.clock_at(1290)
+	panel.dock.show()
+	panel.align_camera()
+	await shot47("eye-ui",45)
+	var pose_check=s.view.global_transform
+	panel.compare_to(0)
+	await wait_frames(4)
+	check(pose_check.is_equal_approx(s.view.global_transform),"interactive perspective camera")
+	await panel.capture()
+	check(panel.r.preview==0 and v.eye_view and pose_check.is_equal_approx(s.view.global_transform),"capture restores variant")
+	panel.compare_to(1)
+	panel.clock_at(720)
 	write_data("versions",details)
