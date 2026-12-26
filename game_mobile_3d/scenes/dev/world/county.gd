@@ -133,6 +133,10 @@ func lot_home(lot,urban:=false):
 		p.reserve(0,1.,source.width*2.+1.,source.depth*2.+4.)
 		p.shade(0,0,source.width*2.,source.depth*2.,1.4,.74)
 		p.buildings+=1
+	if id=="Mill-Y":
+		source.extend_yard(p)
+		p.frame=Transform3D.IDENTITY
+		return
 	if id=="Pond-F":
 		preload("pond_walk.gd").build(p)
 		p.frame=Transform3D.IDENTITY

@@ -130,6 +130,17 @@ func run():
 	for j in 5:
 		var x=97.1+2.617*j
 		section("Faculty "+str(j),[Vector2(119.,104.23),Vector2(x,104.23),Vector2(x,110.98)],2.,4.7,1.85)
+	world.teleport(-673.6,1.5)
+	for frame in 10:await physics_frame
+	var rig=[Vector2(-689.,24.),Vector2(-689.,-19.5)]
+	for x in [-682.,-650.]:
+		for t in 17:
+			var angle=PI+(0. if x< -666. else PI*.5)+PI*t/32.
+			rig.append(Vector2(x,-19.5)+Vector2.from_angle(angle)*7.)
+	rig.append(Vector2(-643.,24.))
+	for i in range(1,rig.size()):
+		if rig[i].distance_to(rig[i-1])<.001:continue
+		section("Hardwood truck",[rig[i-1],rig[i]],2.59,9.25,3.91)
 	var homes=preload("homestead.gd")
 	var curb={}
 	for row in homes.BLOCKS:curb[row[0]]=row[4]

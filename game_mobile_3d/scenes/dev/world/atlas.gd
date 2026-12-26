@@ -9,7 +9,7 @@ var hovered=-1
 var active=""
 const ROW=["Miller & Sons Hardware","Hollow Creek Pharmacy","Moonlight Video"]
 const ROADS=["Oak Lane","Maple Street","Elm Street","Laurel","Main Street"]
-const SHORT={"West Pond Fishing Club":"Fishing Club","Sycamore Fork Town Hall":"Town Hall","Sycamore Fork Post Office":"Post Office",
+const SHORT={"Briar Run Hardwoods":"Briar Run","West Pond Fishing Club":"Fishing Club","Sycamore Fork Town Hall":"Town Hall","Sycamore Fork Post Office":"Post Office",
 	"Sycamore Fork Elementary":"Elementary","Bluebird Coin Laundry":"Bluebird","Mill Green Library":"Library",
 	"Fork Field Clubhouse":"Clubhouse","Holloway Feed Mill":"Feed Mill","Holloway Glasshouse":"Glasshouse",
 	"Pine Hollow Motel":"Motel","Pike Tire & Service":"Pike Tire","Community Church":"Church",

@@ -229,6 +229,22 @@ func run(w,path):
 				w.set_hour(m)
 				await snap(w,path,tag+"-%04d"%m)
 		return
+	if "sawmill" in w.args:
+		var views={"road":[-693,2.8,24,-665,3.,-9],"turn":[-644,6.8,19,-664,2.,-8],"gate":[-666,1.68,17,-669,2.9,-3],"plan":[-666,72,-8,-666,1,-8.02],"back":[-686,8,-36,-668,2.,-10],"row":[-715,9.,21.,-678,2.,-5],"van":[-660,23,43,-657,1.,-8]}
+		for entry in w.street.plan.yards:
+			if entry[0]!="Mill-Y":continue
+			var shed=entry[2]
+			for v in shed.shots:
+				var eye=shed.to_global(Vector3(v[1],v[2],v[3]))
+				var aim=shed.to_global(Vector3(v[4],v[5],v[6]))
+				views["room"+str(shed.shots.find(v))]=[eye.x,eye.y,eye.z,aim.x,aim.y,aim.z]
+		if "outbreak" in w.args:w.cycle_state()
+		for key in views:
+			pose(w,views[key])
+			for h in ([480,930,1050,1260] if "hours" in w.args else [930]):
+				w.set_hour(h)
+				await snap(w,path,key+"-%04d"%h)
+		return
 	if "landinghouse" in w.args:
 		var views={"inlet":[-495,1.13,327,-474.,2.,306.],"road":[-490,5.2,297,-474,2.4,307],"plan":[-475,44,311,-475,1.,310.95],"catch":[-475.,.97,322,-474,2.7,305],"jetty":[-474.,2.98,311,-478,-1.,327],"opposite":[-481,1.,354,-474,2.,305],"drive":[-470,3.44,294,-474.,3.1,306.],"shore":[-462.,2.11,319,-475,1.,310.]}
 		var sites=w.street.plan.yards.filter(func(row):return row[0]=="Pond-F")

@@ -338,6 +338,22 @@ if not trial:
     mat[(station<3)&(mat==1)]=2
     mat[fringe<.55+.46*cos(z*.93)+.27*sin(x*1.63)]=13
     mat[box(-244,-514,1,3)<0]=9
+    # West Mill Road. A truck turns around behind the saw hall, avoiding
+    # the Ridge driveway to the west and Hale's harvest lane to the east.
+    yard=box(-666,-9,29.,22.)
+    neck=np.minimum(box(-689,16,4.75,5),box(-643,16,4.75,5))
+    industrial=np.minimum(yard,neck)
+    level(industrial,0.,12.)
+    mat[(industrial<.64*sin(.78*x)+.3*cos(z*1.61))&(road>0)]=13
+    truck=np.minimum.reduce((box(-689,-.5,3.47,20.5),box(-643,-.5,3.47,20.5),
+                             box(-666,-26.5,16.,3.78),
+                             np.where((abs(x+666)>=16)&(z<=-19.5),np.abs(np.hypot(np.abs(x+666)-16,z+19.5)-7)-3.42,100.)))
+    mat[(truck<0)&(road>0)&(mat==13)&((z<=-19.5)|(abs(x+666)>19.))]=9
+    # Gravel around the log stacks, worn by forklifts at the rollway.
+    # A narrow grass buffer remains on the road side of the front fence.
+    milling=box(-666,-11.,19.7,22.5)+.66*sin(x*.855)+.45*cos(z*.73)
+    mat[(milling<0)&(mat==13)]=11
+    mat[(box(-673.6,14.4,.97,5.7)<0)&(road>0)]=9
     # West Pond: cut the bunkhouse into the upper bank. Keep the county
     # wet edge intact below the timber steps. Grade a gravel lay-by
     # through the bend, so a vehicle turning off does not straddle a lip.

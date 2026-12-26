@@ -47,7 +47,7 @@ func test():
 			if margin.y<.126 or margin.x<.063:
 				print("CLIP ",id," ",lens," ",margin)
 				failed+=1
-			if id in ["Park-S","Mill-G","Six-W","Farm-S","Farm-G","Park-L","Ridge-4","Oak-4"] and (lens=="orbit" or id in ["Park-S","Six-W"]):
+			if id in ["Pond-F","Mill-Y","Park-S","Mill-G","Six-W","Farm-S","Farm-G","Park-L","Ridge-4","Oak-4"] and (lens=="orbit" or id in ["Park-S","Six-W"]):
 				await RenderingServer.frame_post_draw
 				root.get_texture().get_image().save_jpg(OS.get_cmdline_user_args()[0]+"/"+id+"-"+lens+".jpg",.92)
 			views+=1

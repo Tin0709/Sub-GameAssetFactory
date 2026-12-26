@@ -59,6 +59,7 @@ const BLOCKS=[
 	["Six-3",-63,-62,90,13.5],["Six-4",-67,-79,90,17.5]
 ]
 const CIVIC={
+	"Mill-Y":["Briar Run Hardwoods","Xưởng xẻ gỗ",10.6,6.44,"side",2.3,[10.6,-4.6,1.82],"none",0,0,"lumber","b9a487","405354",-7.6],
 	"Pond-F":["West Pond Fishing Club","Chòi câu cá",3.62,2.85,"side",1.72,[3.57,3.57,1.48],"none",0,0,"tackle","51746c","8e4430",0.],
 	"Maple-H":["Sycamore Fork Town Hall","Tòa thị chính",6.6,5.32,"flat",1.61,[2.29,2.29,1.17],"none",0,0,"council","b96850","484951",0.],
 	"Park-S":["Sycamore Fork Elementary","Trường tiểu học",11.48,8.4,"hip",2.02,[3.3,3.3,2.61],"none",0,0,"school","a4513e","47454a",0.],
@@ -77,7 +78,7 @@ const CIVIC={
 	"Mill-D":["June Diner","Quán ăn",7.9,5.,"flat",.62,[1.74,1.74,2.54],"none",0,0,"diner","ab6454","3c4449",0.],
 	"Oak-PO":["Sycamore Fork Post Office","Bưu điện",7.4,5.1,"hip",2.18,[2.63,2.63,2.47],"none",0,0,"postal","a4513e","394450",0.]}
 const CIVIC_SITES=[["Maple-H",26.25,-10.5,-90,8.85],["Park-S",81,108,180,21.],["Farm-G",110,-25,90,10.5],["Six-P",-114,-109,90,9.75],["Farm-S",200,-8.9,-90,11.],["Park-L",-19,70,0,11.],["Mill-B",674,47,180,19.],["Six-W",-64,-108,90,14.5],["Pine-R",-244,-522,0,11.],["Farm-H",-535,65,90,14.],["Farm-F",-432,65,180,14.],["Farm-P",234,297,0,14.],
-	["Main-W",-18,39,180,11.],["Mill-G",79,-3,0,23.],["Mill-D",-58.5,4,0,16.],["Oak-PO",34,-33,180,12.8],["Pond-F",-474,306,180,10.5]]
+	["Main-W",-18,39,180,11.],["Mill-G",79,-3,0,23.],["Mill-D",-58.5,4,0,16.],["Oak-PO",34,-33,180,12.8],["Pond-F",-474,306,180,10.5],["Mill-Y",-666,-9,0,29.]]
 static func recipe(id):
 	return CIVIC[id] if CIVIC.has(id) else LOTS[id]
 
