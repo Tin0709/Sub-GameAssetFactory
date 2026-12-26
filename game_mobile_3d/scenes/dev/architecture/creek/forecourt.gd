@@ -21,7 +21,7 @@ func finch(x,y,z,k:float,glow:=.4)->void:
 		y-=k
 	box(x+4.5*k,y+4*k,z+k*.34,.73*k,.73*k,k*.19,INK)
 	box(x+6.5*k,y+4*k,z,k,k,k*.6,GOLD,0,0.,glow)
-	box(x+.5*k,y+2*k,z+k*.38,3*k,k*.89,k*.21,GOLD,0,0.,glow)
+	box(x+.5*k,y+2*k,z+k*.38,2.87*k,k*.89,k*.21,GOLD,0,0.,glow)
 	stamp=old
 
 func fascia_fuel()->void:
@@ -44,6 +44,14 @@ func fascia_fuel()->void:
 			finch(cx-2.22,5.64,.275,.092)
 			word("RED FINCH",cx+.71,5.35,.243,.076,WHITE,.94)
 	at(0,0,0)
+	# Shallow standing seams, perimeter flashing and paired drain covers.
+	for i in range(-6,7):
+		box(i*1.374,5.574,17,.044,.046,8.583,"a99f8c",METAL,.008)
+	for sign_x in [-1,1]:
+		box(9.176*sign_x,5.598,17,.239,.082,8.563,IRON,METAL,.015)
+		for dz in [-3.81,3.81]:
+			box(sign_x*8.762,5.601,17.+dz,.436,.107,.44,SILVER,METAL,.014)
+			for j in 4:box(sign_x*8.762+.087*j-.137,5.658,17.+dz,.049,.018,.29,INK)
 	for x in ISLANDS:
 		box(x,4.386,17,.57,.26,8.4,WHITE,METAL,.025)
 		for dx in [-1.13,1.13]:

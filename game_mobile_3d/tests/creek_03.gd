@@ -176,11 +176,11 @@ func gallery():
 
 func extras():
 	lab.lighting.set_minutes(774)
-	await street_eye("phone",Vector3(-10.975,1.643,1.26),Vector3(-8.64,1.616,1.89),48.)
+	await street_eye("phone",Vector3(-11.541,1.594,1.26),Vector3(-8.64,1.616,1.89),48.)
 	await street_eye("deliver",Vector3(-2.61,1.68,-8.61),Vector3(-.131,1.819,-4.3))
 	await street_eye("poster",Vector3(-3.58,1.62,1.876),Vector3(-4.946,1.653,3.74))
-	await street_eye("cashier",Vector3(3.421,1.77,-1.428),Vector3(4.1,1.33,.084))
-	await street_eye("reverse",Vector3(-5.31,1.94,17.),Vector3(-9.,3.262,24.3),55.)
+	await street_eye("cashier",Vector3(3.657,1.814,-1.587),Vector3(4.1,1.33,.084))
+	await street_eye("reverse",Vector3(-9.37,1.94,16.),Vector3(-9.,3.262,24.3),55.)
 	await street_eye("island",Vector3(-3.39,1.573,21.81),Vector3(-6.33,1.458,17.6),48.)
 	board("details")
 	wide(13.,69.,31.,Vector3(0,1.92,10.47))
@@ -188,7 +188,7 @@ func extras():
 	s.command("roof")
 	await capture("plan")
 	s.command("roof")
-	wide(-18.,19.,21.83,Vector3(-.47,2.41,10.71))
+	wide(-12.,25.,23.74,Vector3(-.47,2.41,10.71))
 	await capture("three")
 	wide(15.,21.,24.,Vector3(0.,2.4,10.47))
 	await capture("hero")
