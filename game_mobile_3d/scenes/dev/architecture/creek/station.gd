@@ -105,7 +105,7 @@ func store()->void:
 		for z in [-2.26,1.489,5.12]:
 			box(x,3.244,z,1.71,.094,.422,IRON,METAL,.017)
 			box(x,3.177,z,1.612,.068,.349,BULB,0,.016,1.12)
-	for x in [-4.,3.9]:light(x,2.94,1.,4.2,.45)
+	for x in [-4.,3.9]:emitter(x,2.94,1.,4.2,.86,1)
 	layer="roof"
 	for i in 6:
 		var w:=17.266-i*.582
@@ -218,6 +218,7 @@ func inside()->void:
 	box(DOOR,2.468,-.506,1.671,.391,.121,NAVY,METAL,.013)
 	word("RESTROOM",DOOR,2.47,-.43,.026,WHITE)
 	at(6.207,.036,-2.592)
+	emitter(0,2.85,.42,3.56,1.42,1)
 	washroom()
 	at(3.27,.034,-3.07)
 	rack(2.316,4,2,true)
@@ -319,6 +320,7 @@ func local_details()->void:
 		box(x,2.854,.367,.116,.119,.801,OAK,WOOD,.013)
 		line(Vector3(x,2.52,.061),Vector3(x,2.862,.731),.089,IRON)
 	box(0,2.991,.373,2.122,.176,1.14,NAVY,RIB,.019)
+	emitter(0,2.62,.59,4.32,2.79,3)
 	box(0,2.857,.431,.602,.118,.289,BULB,0,.019,.61)
 	box(.538,1.113,.173,.09,.26,.106,IRON,METAL,.017)
 	box(.464,1.146,.235,.225,.047,.046,SILVER,METAL,.011)

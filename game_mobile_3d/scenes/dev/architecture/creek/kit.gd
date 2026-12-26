@@ -58,6 +58,9 @@ func reuse_static_geometry(template)->void:
 var stamp:=true
 var count:=0
 var lamps:Array[OmniLight3D]=[]
+var emitters:Array=[]
+func emitter(x,y,z,r,energy,group:int)->void:
+	emitters.append([frame*Vector3(x,y,z),r,energy,group,frame.origin.y])
 static var cube:ArrayMesh
 static var chamfer:ArrayMesh
 static var atlas:Texture2D

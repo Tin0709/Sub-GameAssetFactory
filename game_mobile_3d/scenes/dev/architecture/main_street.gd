@@ -13,6 +13,10 @@ var layout:=-1
 var review:=preload("res://scenes/dev/architecture/creek/review_dock.gd").new()
 var lens:=1
 var covered:=true
+var circuit:=0
+const Pool=preload("res://scenes/dev/architecture/creek/practicals.gd")
+var practicals:Pool
+const CIRCUITS:=["Tất cả","Trần","Đèn bàn","Ngoài trời","Tắt"]
 var player:Hero
 var actor:JadeSkin
 var presentation:=preload("res://scripts/world_map_presentation.gd").new()
@@ -103,6 +107,7 @@ func update_cover()->void:
 		settling=settling or house.transitioning()
 	var gas=plan.station
 	var f:Vector3=gas.to_local(target)
+	practicals.focus(target,lens>=2 and not gas.aged,circuit,gas.mat.get_shader_parameter("night"))
 	# Include the projection of the high pump roof for oblique gameplay views.
 	var offset:=Vector3(sin(orbit),0.,cos(orbit))*4.23/maxf(.15,tan(minf(pitch,1.56)))
 	var blocks:bool=gas.canopy.footprint.has_point(Vector2(f.x+offset.x,f.z+offset.z))
@@ -114,7 +119,7 @@ func update_cover()->void:
 			var fpos:Vector3=house.to_local(loc)
 			if absf(fpos.x)>10.4 or absf(fpos.z)>11.2:continue
 			var field=house.high_field if house.floor_index==1 and house.high_field else house.field
-			plan.market.ambient.shade(fpos,house.mat.get_shader_parameter("night"),not house.aged,field)
+			plan.market.ambient.shade(fpos,house.mat.get_shader_parameter("night"),not house.aged and circuit in [0,1],field)
 			place=house.name+"   /   T"+str(house.floor_index+1)+"   ·   "+house.room(fpos)
 			break
 		if location!=place:
@@ -123,7 +128,7 @@ func update_cover()->void:
 		if not place.is_empty():return
 		var near_station:=loc.distance_squared_to(gas.position)<loc.distance_squared_to(plan.market.position)
 		var b=gas if near_station else plan.market
-		plan.market.ambient.shade(b.to_local(loc),b.mat.get_shader_parameter("night"),not b.aged,gas.field if near_station else null)
+		plan.market.ambient.shade(b.to_local(loc),b.mat.get_shader_parameter("night"),not b.aged and circuit in [0,1],gas.field if near_station else null)
 
 func next_stop(index:=-1)->void:
 	if not plan.market:
@@ -231,6 +236,9 @@ func show_layout(index:int)->void:
 	add_child(plan)
 	plan.build(index)
 	if plan.market:
+		practicals=Pool.new()
+		plan.add_child(practicals)
+		practicals.register([plan.market,plan.station]+plan.homes)
 		plan.clay.set_shader_parameter("preserve_shadows",true)
 		if actor:plan.market.ambient.attach(actor)
 
@@ -243,9 +251,17 @@ func lighting()->void:
 	view.environment=env
 	var day:=smoothstep(330.,460.,lab.lighting.minutes)*(1.-smoothstep(1000.,1230.,lab.lighting.minutes))
 	if plan.market:
-		for shop in [plan.market,plan.station]:shop.mat.set_shader_parameter("night",1.-day)
+		practicals.last=Vector3.INF
+		for shop in [plan.market,plan.station]:
+			shop.mat.set_shader_parameter("night",1.-day)
+			shop.mat.set_shader_parameter("circuit",circuit)
+			for bulb in shop.lamps:
+				var exterior:bool=absf(bulb.position.z)>10. or bulb.position.y>5.
+				bulb.visible=not shop.aged and circuit in [0,3 if exterior else 1]
+		for house in plan.homes:house.param("circuit",circuit)
+		practicals.focus(target,lens>=2 and not plan.market.aged,circuit,1.-day)
 		for house in plan.homes:house.param("night",1.-day)
-		plan.clay.set_shader_parameter("lamp_power",0. if plan.market.aged else 1.-day)
+		plan.clay.set_shader_parameter("lamp_power",0. if plan.market.aged or circuit not in [0,3] else 1.-day)
 	env.background_color=Color("19243e").lerp(Color("b5d4e6"),day)
 	env.fog_light_color=Color("223050").lerp(Color("b3c3ce"),day)
 	env.fog_enabled=lens!=0
@@ -386,6 +402,10 @@ func option(key:String,index:=-1)->void:
 
 func command(action:String)->void:
 	match action:
+		"lamps":
+			circuit=(circuit+1)%CIRCUITS.size()
+			lighting()
+			update_cover()
 		"block":neighbourhood()
 		"pair":
 			residential=-1
@@ -453,6 +473,7 @@ func handle(event:InputEvent)->void:
 			KEY_O:lab.command("reveal")
 			KEY_F:lab.command("pov")
 			KEY_N:lab.command("age")
+			KEY_I:lab.command("lamps")
 			KEY_1,KEY_2,KEY_3,KEY_4:lab.command("layout"+str(event.keycode-KEY_1))
 			KEY_ESCAPE,KEY_M:lab.command("back")
 			KEY_V:lab.command("lens"+str((lens+1)%4))

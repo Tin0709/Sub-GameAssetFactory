@@ -51,7 +51,7 @@ func inspect(s,i:int)->void:
 func settings(s)->Dictionary:
 	var m=s.plan.market
 	return {"edges":m.finish_mode,"leaves":m.plants.variant,"reveal":m.cover.mode,
-		"minutes":s.lab.lighting.minutes,"roof":s.covered,"age":m.aged,
+		"circuit":s.circuit,"minutes":s.lab.lighting.minutes,"roof":s.covered,"age":m.aged,
 		"wear":m.layers.wear.visible,"greenery":m.layers.greenery.visible,"story":m.layers.story.visible}
 
 # Swap settings only. Camera, Jade and the simulation keep running in the same viewport.
@@ -61,6 +61,7 @@ func exchange(s)->void:
 	for key in ["edges","leaves","reveal"]:
 		if now[key]!=saved[key]:s.option(key,saved[key])
 	if now.roof!=saved.roof:s.command("roof")
+	s.circuit=saved.circuit
 	s.lab.lighting.set_minutes(saved.minutes)
 	if now.age!=saved.age:s.command("age")
 	else:s.lighting()
@@ -90,7 +91,8 @@ func action(s,key:String)->void:
 		s.lab.lighting.set_phase(key.right(1).to_int())
 		s.lighting()
 	elif s.plan.market:
-		if key.begins_with("shot"):inspect(s,key.right(1).to_int())
+		if key=="lamps":s.command("lamps")
+		elif key.begins_with("shot"):inspect(s,key.right(1).to_int())
 		elif key.begins_with("visit"):s.next_stop(key.right(1).to_int())
 		elif key=="pin":
 			if saved.is_empty():saved=settings(s)
@@ -224,12 +226,13 @@ func draw(p,w:float,h:float)->void:
 			row(p,x+807,y,271,["A  Hạt","B  Vùng","C  Mềm"],"reveal",m.cover.mode)
 		SUN:
 			var t=p.lab.lighting
-			var track:=Rect2(x+61,y+13,406,8)
+			var track:=Rect2(x+61,y+13,265,8)
 			p.place_clock(track)
 			p.clock.set_value_no_signal(t.minutes)
 			p.text(left,y+21,"00h",13,SOFT)
 			p.draw_texture_rect(p.gradient,track,false)
-			p.text(x+483,y+21,"24h",13,SOFT)
+			chip(p,x+374,y,151,"I  ·  "+s.CIRCUITS[s.circuit],"lamps",s.circuit!=4,true)
+			p.text(x+336,y+21,"24h",13,SOFT)
 			row(p,x+534,y,544,["07:00   Sáng","12:00   Trưa","16:30   Chiều","22:00   Đêm"],"time",t.phase)
 		TIME:
 			chip(p,left,y,144,"Trước dịch","fresh",not m.aged,true)

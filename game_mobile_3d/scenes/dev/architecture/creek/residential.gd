@@ -120,7 +120,7 @@ func illumination(x:float,z:float,level:int)->Color:
 	return Color(sky,minf(.89,fill),spill,smoothstep(-.12,.25,edge))
 
 func light_windows()->void:
-	glass_mat.set_shader_parameter("room_glow",dusk if window_exposed and not aged else 0.)
+	glass_mat.set_shader_parameter("room_glow",dusk if window_exposed and not aged and mat.get_shader_parameter("circuit") in [null,0,1] else 0.)
 
 func param(key:String,value)->void:
 	if key=="night":
@@ -195,6 +195,7 @@ func zone(x,z,w,d,title,l:=0)->void:
 	layer="roof" if style<2 or l==1 else "up"
 	at(x,l*H,z)
 	box(0,2.942,0,.528,.09,.525,CORD,WOOD,.012)
+	emitter(0,2.566,0,4.945,2.64,1)
 	box(0,2.856,0,.414,.133,.415,BULB,CHINA,.034,1.45)
 	layer=prev
 
@@ -351,6 +352,10 @@ func ranch()->void:
 	at(0,0,0)
 	for i in 5:box(6.247+.825*i,2.938-i*.07,1.05,.85,.197,7.434,"526568",RIB,.014)
 	layer="outside"
+	at(7.86,0,-.5)
+	box(0,2.461,0,.88,.082,.211,BULB,GLAZE,.011,1.1)
+	emitter(0,2.288,0,4.1,2.26,3)
+	at(0,0,0)
 	box(7.89,-.075,.982,4.021,.144,7.57,"aea398",STONE)
 	for z in [-2.39,1.05,4.52]:
 		base(9.679,.442,z,.476,.88,.476,paint,BRICK)
@@ -414,6 +419,7 @@ func garden()->void:
 		for j in 3:box(x,.341+j*ht*.403,depth+.231,.165,.046,.161,IRON,METAL)
 	at(entrance+1.183,0,depth+.217)
 	box(0,1.949,0,.218,.409,.238,IRON,METAL,.02)
+	emitter(0,1.88,.357,3.85,1.31,3)
 	box(0,1.938,.145,.193,.268,.182,BULB,GLAZE,.023,1.98)
 	box(0,2.105,.103,.303,.079,.327,INK,METAL,.015)
 	box(0,1.444,-.019,.432,.262,.126,accent,WOOD,.013)

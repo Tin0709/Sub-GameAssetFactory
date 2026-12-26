@@ -77,6 +77,7 @@ func wardrobe()->void:
 		box(.101*s,1.06,.444,.064,.301,.077,SILVER,METAL,.012)
 
 func lamp(y,c=LINEN)->void:
+	emitter(.103,y+.239,.083,2.73,.79,2)
 	box(0,y+.034,0,.293,.068,.26,WALNUT,WOOD,.013)
 	box(0,y+.207,0,.099,.302,.098,HONEY,WOOD,.016)
 	for i in 3:box(0,y+.358+i*.108,0,.437-i*.043,.113,.428-i*.043,c,CLOTH,.022,.91)
