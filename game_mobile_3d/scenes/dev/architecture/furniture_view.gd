@@ -127,7 +127,7 @@ func approach(r):
 	var c:Vector3=r.center
 	match r.id:
 		"creek.tissue":return c+r.frame.basis.orthonormalized()*Vector3(.51,.21,.42)
-		"creek.headstone":return c+(Vector3(-.42,.55,1.48) if r.slot=="2-3" else Vector3(.21,.63,1.95))
+		"creek.headstone":return c+(Vector3(.93,.46,1.08) if r.slot=="2-3" else Vector3(.21,.63,1.95))
 		"creek.offering":return c+Vector3(1.22,.83,-1.31)
 		"creek.reliefcot":return c+Vector3(-c.x,1.17,-.25)
 		"creek.books":
@@ -142,7 +142,9 @@ func approach(r):
 		"creek.cart":
 			if r.slot=="story":return c+Vector3(-1.52,.95,-1.05)
 		"creek.bivouac":return c+Vector3(1.27,1.53,2.15)
-		"creek.strip_lamp","creek.row_light","creek.ceiling":
+		"creek.strip_lamp":
+			return c+Vector3(.23,-1.29,-1.14 if c.z>0. else .84)
+		"creek.row_light","creek.ceiling":
 			return c+Vector3(.29,-1.32,.84)
 		"creek.hay":
 			if r.floor==2:return c+Vector3(-.94,.86,2.4)
