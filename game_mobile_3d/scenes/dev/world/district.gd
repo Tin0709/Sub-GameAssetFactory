@@ -162,18 +162,43 @@ func patch(x,z,w,d,color,level:float)->void:
 	super.patch(x,z,w,d,color,level)
 
 
-func update_houses(point:Vector3,eye:Vector3,follow:bool):
+var preparing
+var warm_furniture=not "--immediate-homes" in OS.get_cmdline_user_args()
+func update_houses(point:Vector3,eye:Vector3,follow:bool,overview:=false,warm:=false):
 	if trial:return
 	var p=Vector2(point.x,point.z)
 	if clinic:
 		var inside=clinic.to_local(point)
 		clinic.set_cutaway(follow and absf(inside.x)<24 and inside.z<3 and inside.z> -40)
 	var night=market.mat.get_shader_parameter("night")
+	var can_prepare=warm and warm_furniture and not overview
+	var candidate
+	var limit=39.*39.
 	for row in yards:
 		var b=row[2]
+		# Panning the atlas should never furnish houses or enable their bodies.
+		# For flight use height above the local roof, not world elevation.
 		var distance=p.distance_squared_to(row[1])
+		if not follow:
+			var above=maxf(0.,point.y-b.position.y-10.)
+			distance+=above*above
 		# Separate activation/deactivation radii avoid LOD churn at lot boundaries.
-		b.stream(distance<(1444. if b.active else 1024.))
+		var nearby=not overview and distance<(1444. if b.active else 1024.)
+		if nearby!=b.active:
+			if nearby and not b.fitted:can_prepare=false
+			b.stream(nearby)
+		elif can_prepare and not nearby and not b.fitted and distance<limit:
+			limit=distance
+			candidate=b
 		if b.aged!=market.aged:b.condition(market.aged)
 		if b.dusk!=night:b.param("night",night)
 		if b.active:b.observe(point,follow,false,false,point.distance_to(eye),true,eye)
+	# Limit speculative work to one lot and one phase per moving frame.
+	if preparing and preparing.fitted:preparing=null
+	if not can_prepare:return
+	if preparing:
+		preparing.finish_furniture()
+		preparing=null
+	elif candidate:
+		candidate.stage_furniture()
+		preparing=candidate

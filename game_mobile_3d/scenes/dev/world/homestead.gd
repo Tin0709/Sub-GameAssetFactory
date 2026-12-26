@@ -196,12 +196,29 @@ func finish()->void:
 		if fitted:contact_runs.clear()
 	super.finish()
 
+# Prepare only on the main thread. The disabled body owns the new shapes.
+# A direct teleport may need both steps within the same physics tick.
+var staged=false
+func stage_furniture():
+	if fitted or staged:return
+	fit()
+	fitted=false
+	staged=true
+
+func finish_furniture():
+	if not staged:return
+	fitted=true
+	staged=false
+	finish()
+	layers.decor.visible=active
+	if layers.has("decor_up"):layers.decor_up.visible=active
+
 func stream(nearby:bool):
 	if nearby==active:return
 	active=nearby
 	if nearby and not fitted:
-		fit()
-		finish()
+		stage_furniture()
+		finish_furniture()
 	solid.process_mode=Node.PROCESS_MODE_INHERIT if nearby else Node.PROCESS_MODE_DISABLED
 	if fitted:layers.decor.visible=nearby
 	layers.glass.visible=nearby or (dusk>.01 and not aged)

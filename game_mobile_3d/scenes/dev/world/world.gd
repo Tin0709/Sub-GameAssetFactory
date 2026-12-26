@@ -413,7 +413,7 @@ func _process(dt):
 	if lens_id!=4:
 		valley.refresh(focus)
 		if minimap.is_visible_in_tree():minimap.track(focus,camera.global_basis.z)
-	street.plan.update_houses(focus,camera.position,lens_id==0)
+	street.plan.update_houses(focus,camera.position,lens_id==0,lens_id>=3,true)
 	valley.flora.mat.set_shader_parameter("hero",pos)
 	tick+=dt
 	if tick>.2:

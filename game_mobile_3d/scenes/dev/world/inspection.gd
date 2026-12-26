@@ -32,6 +32,9 @@ func pose(w,entry):
 func run(w,path):
 	await wait_frames(14)
 	w.get_node("Interface").hide()
+	if "overflight" in w.args:
+		await flyby(w,path)
+		return
 	if "shade_pair" in w.args:
 		await compare_contacts(w,path)
 		return
@@ -582,3 +585,38 @@ func compare_contacts(w,path):
 				values.sort()
 				stats.append([values[148],values[281],values[293]])
 			print("PAIRED ",key," ",i," frame/gpu/cpu median p95 p99 ",stats)
+
+# Fixed path through unmapped residential interiors first from above and then
+# at street level. Track initial fittings separately from active shells.
+func flyby(w,path):
+	var vp=w.get_viewport()
+	var rid=vp.get_viewport_rid()
+	var results={}
+	var homes=w.street.plan.yards
+	for mode in ["atlas","high","street","repeat"]:
+		if mode=="atlas":
+			w.set_camera(4)
+			w.atlas_zoom=8.
+		else:
+			pose(w,[-316,79 if mode=="high" else 2.,143,-275,1.,175])
+		await wait_frames(32)
+		var last=Time.get_ticks_usec()
+		var data=[]
+		for i in 460:
+			w.fly.x=-316.+i
+			w.fly.z=175. if mode=="atlas" else 158. if mode=="high" else 152.
+			await RenderingServer.frame_post_draw
+			var tick=Time.get_ticks_usec()
+			var fitted=0
+			var active=0
+			for row in homes:
+				if row[2].fitted:fitted+=1
+				if row[2].active:active+=1
+			data.append([(tick-last)*.001,RenderingServer.viewport_get_measured_render_time_cpu(rid),
+				RenderingServer.viewport_get_measured_render_time_gpu(rid),
+				vp.get_render_info(Viewport.RENDER_INFO_TYPE_VISIBLE,Viewport.RENDER_INFO_DRAW_CALLS_IN_FRAME),
+				vp.get_render_info(Viewport.RENDER_INFO_TYPE_VISIBLE,Viewport.RENDER_INFO_PRIMITIVES_IN_FRAME),
+				fitted,active,w.valley.last_stream*.001,RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TEXTURE_MEM_USED)/1048576.])
+			last=tick
+		results[mode]=data
+	FileAccess.open(path+"/flight.json",FileAccess.WRITE).store_string(JSON.stringify(results))

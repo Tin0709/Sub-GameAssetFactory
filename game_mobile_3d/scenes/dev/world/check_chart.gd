@@ -12,6 +12,7 @@ func run():
 	w.set_camera(2)
 	w.fly=Vector3(-45,33,18)
 	w.street.pitch=.44
+	var prepared=w.street.plan.yards.filter(func(row):return row[2].fitted).size()
 	w.toggle_map()
 	await wait_view("county")
 	w.cycle_state()
@@ -34,6 +35,8 @@ func run():
 	w.zoom_chart(root.get_visible_rect().size*.5,8.)
 	w.move_chart(Vector2(-155,150)-Vector2(w.fly.x,w.fly.z))
 	await wait_view("elm")
+	assert(not w.street.plan.yards.any(func(row):return row[2].active))
+	assert(w.street.plan.yards.filter(func(row):return row[2].fitted).size()==prepared)
 	var label_count=w.labels.targets.size()
 	assert(label_count>0)
 	var found=false
@@ -51,6 +54,7 @@ func run():
 		assert(w.lens_id==0 and w.fronts.has(w.dropdown.text))
 		var p=w.street.player.position
 		assert(Vector2(p.x,p.z).distance_to(pin)<5.)
+		assert(w.street.plan.yards.any(func(row):return row[0]==w.dropdown.text.get_slice(" · ",0) and row[2].active and row[2].fitted))
 		print("CP12 CHART OK ",label_count," ",pin," ",p)
 		break
 	assert(found)
