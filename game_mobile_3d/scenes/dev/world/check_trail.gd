@@ -10,7 +10,28 @@ func run():
 	var p=world.street.player
 	var failed=false
 	var args=OS.get_cmdline_user_args()
-	if "diamond" in args:
+	if "walks" in args:
+		var routes={
+			"west":[[-80.16,30.16],[-80.16,147.08],[-36,147.08]],
+			"east":[[33.15,30.16],[33.15,38.855],[31.28,38.855],[31.28,147.08],[70,147.08]],
+			"park":[[-306,88.08],[96,88.08]],
+			"elm":[[-306,147.08],[109,147.08]],
+			"post":[[-36,-53.26],[-36,-44.83],[51,-44.83],[51,-53.26]],
+			"shops":[[51,-44.83],[71,-44.83]],
+			"library":[[-36,62.],[4,62.],[4,88.08],[-36,88.08],[-36,62.]]}
+		for key in routes:
+			if args.size()>1 and key not in args:continue
+			var route=[]
+			var a=Vector2(routes[key][0][0],routes[key][0][1])
+			for pair in routes[key]:
+				var b=Vector2(pair[0],pair[1])
+				var n=maxi(1,ceili(a.distance_to(b)/5.))
+				for i in range(1,n+1):
+					var at=a.lerp(b,float(i)/n)
+					route.append([at.x,at.y])
+				a=b
+			if await walk_trail(world,p,key,route):failed=true
+	elif "diamond" in args:
 		var stops=[[-106,-111],[-106,-102],[-106,-95],[-114,-95],[-120,-95],[-130,-88.5],[-140,-82],[-150,-79],[-159,-77],[-146.07,-89.93],[-159,-102.86],[-171.93,-89.93],[-159,-77]]
 		if await walk_trail(world,p,"diamond",stops):failed=true
 	elif "lanes" in args:

@@ -54,7 +54,8 @@ func north_streets()->void:
 			# Intersection aprons cover sidewalk ends without erasing Mill markings.
 			patch(x,z,7.2,7.6,ROAD,-.019)
 			var side=1 if z<0 else -1
-			box(x+side*1.48,-.006,z+side*5.8,2.67,.011,.3,"eee4c8")
+			# World stop bars follow posted approaches in roadside.gd.
+			if trial:box(x+side*1.48,-.006,z+side*5.8,2.67,.011,.3,"eee4c8")
 		for z in range(-41,16,7):
 			box(x,-.018,z,.102,.012,2.86,"dfb14d")
 
@@ -174,6 +175,8 @@ func patch(x,z,w,d,color,level:float)->void:
 		var left=frame*Vector3(x-w*.5,0,z)
 		var right=frame*Vector3(x+w*.5,0,z)
 		map_tracks.append([Vector2(left.x,left.z),Vector2(right.x,right.z),d])
+	# Match survey asphalt at the four boundaries of the authored street kit.
+	if not trial and color==ROAD:color="696867"
 	super.patch(x,z,w,d,color,level)
 
 

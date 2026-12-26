@@ -107,6 +107,15 @@ func run():
 		var turn=shed.to_global(Vector3(0,0,11.))
 		world.teleport(turn.x,turn.z)
 		for frame in 4:await physics_frame
+		if shed.address=="Farm-G":
+			# Deliver flats from the orchard headland. Pickups reverse out;
+			# only the narrow plant trolley enters the twin growing aisles.
+			var lane=[Vector2(151,-29),Vector2(124,-29),Vector2(121.5,-28.24),Vector2(120,-26.8),Vector2(119.8,-23.)]
+			section("Farm-G unloading",lane,2.15,4.62,2.28)
+			lane.reverse()
+			section("Farm-G reverse",lane,2.15,4.62,2.28)
+			section("Farm-G nursery cart",[Vector2(120,-25),Vector2(113.76,-25),Vector2(113.76,-26.55),Vector2(106.76,-26.55),Vector2(106.76,-23.45),Vector2(113.76,-23.45),Vector2(113.76,-25),Vector2(120,-25)],.69,1.055,1.33)
+			continue
 		section(shed.address+" yard",[Vector2(turn.x,turn.z),Vector2(threshold.x,threshold.z)],2.15,4.62,2.28)
 	world.teleport(234.,311.)
 	for frame in 4:await physics_frame

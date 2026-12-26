@@ -17,31 +17,69 @@ func build(owner):
 		[-323,24,0,"MILL RD"],[-75,24,0,"MILL RD"],[-46,24,180,"MILL RD"],
 		[14,24,180,"MILL RD"],[37,24,0,"MILL RD"],[60,24,180,"MILL RD"],
 		[119,24,0,"MILL RD"],[-46,-126,-90,"COUNTY 6"],[-46,-49,90,"COUNTY 6"],[14,-49,0,"OAK LN"],
-		[60,-49,0,"OAK LN"],[-323,84,90,"WEST END"],[37,84,-90,"COUNTY 6"],
+		[60,-49,0,"OAK LN"],[-75,84,-90,"PARK ST"],[-75,84,90,"PARK ST"],[-323,84,90,"WEST END"],[37,84,-90,"COUNTY 6"],
 		[37,84,90,"COUNTY 6"],[119,84,-90,"FARM LN"],[-75,143,180,"ELM ST"],
 		[37,143,-90,"COUNTY 6"],[37,143,90,"COUNTY 6"]]:
 		p.place(a[0],a[1],a[2])
-		stop(a[3],6.25 if a[1]==24 else 5.55)
+		var span=6.25 if a[1]==24 else 5.55
+		if a[1] in [84,143] and a[0] in [-75,37] and abs(a[2])==90:span=7.47
+		stop(a[3],span)
 	for a in [[-362,24,-90],[257,24,90],[-46,-145,180],[37,205,0]]:
 		p.place(a[0],a[1],a[2])
 		speed()
 	p.frame=Transform3D.IDENTITY
 	# Walks follow the occupied side of each block, broken at side roads.
 	for segment in [
-		[-316,-80,88.08],[-70,32,88.08],[42,99,88.08],
-		[-312,-80,147.08],[-70,32,147.08],[42,111,147.08],
+		[-316,-78.21,88.08],[-71.8,33.12,88.08],[40.87,99,88.08],
+		[-312,33.12,147.08],[40.87,111,147.08],
 		[-41,9,-53.26],[19,55,-53.26],[65,78,-53.26],
-		[-39,8,-44.83],[19,55,-44.83],[65,81,-44.83]]:
+		[-39,9.42,-44.83],[19,55,-44.83],[65,81,-44.83]]:
 		walk(segment[0],segment[1],segment[2])
-	for x in [-72.,30.,44.]:
+	# Two connecting walks along the through streets. Route pedestrians
+	# across Elm at the T instead of emptying a crossing into a back lawn.
+	for x in [-80.16,31.28]:
+		var runs=[[x,30.15,80.65],[x,87.31,139.74]]
+		if x>0:
+			# Retain the church's shade trees, passing east of the first trunk
+			# and west of the second. Two broad landing slabs make the turn.
+			runs=[[33.15,30.15,38.],[x,39.71,80.65],[x,87.31,139.74]]
+			p.patch(32.215,38.855,3.42,1.71,"bcae99",.044)
+		for run in runs:
+			p.place(run[0],(run[1]+run[2])*.5,90.)
+			var span=(run[2]-run[1])*.5
+			walk(-span,span,0.)
+		p.frame=Transform3D.IDENTITY
 		for z in [84.,143.]:
-			for j in 7:p.box(x,.021,z-2.58+.86*j,1.94,.016,.351,"e2debf")
+			zebra(x,z,0.,6.)
+			p.patch(x,z-3.71,1.846,1.41,"bfb19c",.035)
+	# Crossings meet the actual park, library and post office walks.
+	for x in [-36.,4.,81.,64.]:
+		zebra(x,84.,0.,6.)
+		p.patch(x,80.36,1.85,1.42,"c2b49e",.042)
+	for x in [-75.,37.]:zebra(x,88.08,90.,6. if x<0 else 7.)
+	zebra(37.,147.08,90.,7.)
+	for x in [14.,60.]:
+		zebra(x,-44.83,90.,6.8 if x==14. else 6.)
+		for side in [-1,1]:
+			p.patch(x+side*4.16,-44.83,1.846,1.57,"c1b39f",.037)
+	for x in [-36.,51.]:
+		zebra(x,-49.,0.,6.4)
+		for side in [-1,1]:
+			p.patch(x,-49.+side*3.6,1.78,.891,"c7bdab",.035)
 	for x in [-62.,-9.,29.,69.]:
 		drain(x,86.65)
 		drain(x,145.65)
 	for x in [-288.,-214.,-127.]:
 		drain(x,145.65)
 		drain(x,86.65)
+
+func zebra(x,z,yaw,width):
+	p.place(x,z,yaw)
+	var count=roundi(width/.85)
+	var step=width/count
+	for j in count:
+		p.box(0,.021,(j-(count-1)*.5)*step,1.81,.016,.352,"e2debf")
+	p.frame=Transform3D.IDENTITY
 
 func waymark(x,z,yaw,title):
 	p.place(x,z,yaw)
@@ -58,7 +96,7 @@ func waymark(x,z,yaw,title):
 	county.road_label(title,Vector3(0,1.105,.18),.00355)
 
 func stop(street,offset):
-	var x=4.64
+	var x=6.78 if street=="ELM ST" else 5.64 if offset>7. else 4.64
 	p.box(x,1.439,offset,.094,3.02,.083,"767971")
 	for i in 5:
 		var width=[.46,.739,.8,.739,.46][i]
@@ -69,8 +107,7 @@ func stop(street,offset):
 	p.box(x,2.87,offset+.12,1.764,.293,.046,"20504a")
 	county.road_label(street,Vector3(x,2.87,offset+.15),.0054)
 	p.box(x,.055,offset,.235,.198,.237,"827b70")
-	if street!="MILL RD":
-		p.box(1.56,.013,offset-.14,2.71,.014,.237,"e1dbbf")
+	p.box(1.56,.013,offset-.14,2.71,.014,.237,"e1dbbf")
 
 func speed():
 	p.box(5.42,1.28,0,.09,2.74,.088,"777970")
