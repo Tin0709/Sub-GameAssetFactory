@@ -87,7 +87,7 @@ func action(s,key:String)->void:
 	elif key in ["prev","next"] and s.plan.market:
 		var delta:=1 if key=="next" else -1
 		if tab==WALK:s.next_stop(wrapi(s.point+delta if s.point>=0 else mini(delta,0),0,s.STOPS.size()))
-		else:inspect(s,wrapi(shot+delta if shot>=0 else mini(delta,0),0,FINCH.size()))
+		else:inspect(s,wrapi(shot+delta if shot>=0 else mini(delta,0),0,s.home().shots.size() if s.home() else (FINCH.size() if s.at_finch else ALDER.size())))
 	elif key.begins_with("time"):
 		s.lab.lighting.set_phase(key.right(1).to_int())
 		s.lighting()
