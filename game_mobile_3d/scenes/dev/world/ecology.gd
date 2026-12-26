@@ -24,7 +24,8 @@ static func frond(st:SurfaceTool,root:Vector3,angle:float,width:float,reach:floa
 	var tangent=Vector3(cos(angle),0,sin(angle))
 	var outward=Vector3(-sin(angle),0,cos(angle))
 	var normal=(Vector3.UP+outward*.7).normalized()
-	for i in [0,1,2,2,3,0]:
+	# Only the spray needs two faces. Solid canopy boxes use backface culling.
+	for i in [0,1,2,2,3,0,2,1,0,0,3,2]:
 		var tip=i>=2
 		var right=i==1 or i==2
 		st.set_uv(Vector2(2.+float(right),float(tip)))

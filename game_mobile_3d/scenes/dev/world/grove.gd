@@ -4,6 +4,7 @@ const OUTCROP=7
 var map
 var outcrops={}
 var mat=ShaderMaterial.new()
+var canopy_mat=ShaderMaterial.new()
 var variants=[]
 var rng:=RandomNumberGenerator.new()
 var base=BoxMesh.new()
@@ -22,54 +23,18 @@ func setup(m,t):
 	overview.hide()
 	plate.material=mat
 	mat.shader=preload("leaves.gdshader")
-	mat.set_shader_parameter("fleck",t)
-	mat.set_shader_parameter("spray",Ecology.spray())
-	rng.seed=907
+	canopy_mat.shader=preload("crown.gdshader")
+	var spray=Ecology.spray()
+	for material in [mat,canopy_mat]:
+		material.set_shader_parameter("fleck",t)
+		material.set_shader_parameter("spray",spray)
 	for i in 7:
-		batch=SurfaceTool.new()
-		batch.begin(Mesh.PRIMITIVE_TRIANGLES)
-		var bark=Color("6b482e" if i!=4 else "9e926f")
-		timber(0,3.,0,.56,7.4,.56,bark)
-		timber(0,.12,0,.78,.59,.74,bark.darkened(.21))
-		timber(.217,1.62,.205,.242,3.06,.191,bark.darkened(.16))
-		if i<2:
-			for j in 7:
-				var r=(2.45 if i==0 else 2.97)-j*(.31 if i==0 else .375)
-				for s in 3:
-					var a=s*TAU/3.+j*1.8
-					timber(cos(a)*r*.39,3.35+j*1.13,sin(a)*r*.39,r*1.37,1.38,r*1.4,Color("285340").lerp(Color("779343"),j*.094+rand()*.15))
-			timber(0,11.,0,.68,1.19,.68,Color("719448"))
-			timber(0,6.65,0,.36,6.24,.37,bark.darkened(.12))
-		elif i<6:
-			var col=Color(["769537","496824","87a441","c18c3a"][i-2])
-			for j in 15:
-				var a=j*2.42
-				var r=2.66*(1.-j*.048)
-				var side=2.+rand()*1.5
-				var u=cos(a)*r
-				var v=sin(a)*r
-				if j<5:
-					timber(u*.23,3.67+j*.4,0,abs(u)*.49+.38,.41,.41,bark.darkened(.15))
-					timber(u*.46,4.05+j*.4,v*.28,.36,1.15,abs(v)*.56+.34,bark)
-				if i==4:side*=.85
-				if i==3:side*=1.1
-				timber(u,5+j*.33,v,side,side*.86,side*.96,col.darkened(.39-j*.024))
-			timber(0,9.8,0,3.,2.,3.,col)
-		else:
-			for j in 4:timber(-.5+j%2,2.+j,0,1.2,.29,.32,Color("594631"))
-		if i!=6:
-			var hue=Color(["315838","466b31","648330","485f1d","8fa448","ba8234"][i])
-			for j in 8:
-				var a=j*2.4
-				var r=(2.36-j*.238 if i<2 else 3.06-.097*j)
-				var v=3.42+j*.858 if i<2 else 5.04+j*.54
-				var pos=Vector3(r*cos(a),v,r*sin(a))
-				timber(pos.x,v,pos.z,1.25,.87+rand()*.62,1.21,hue.lightened(.07*rand()))
-				for side in [-1,1]:
-					Ecology.frond(batch,pos+Vector3.UP*.23,a-PI*.5+side*.49,1.86,1.33,hue.lightened(rand()*.107))
-		var mesh=batch.commit()
-		mesh.surface_set_material(0,mat)
+		var mesh=preload("canopy.gd").new().build(self,i)
+		mesh.surface_set_material(0,canopy_mat)
 		variants.append(mesh)
+	# Preserve the old herb and crop generator state independently of canopy edits.
+	rng.seed=907
+	for draw in 2*53+4*47:rng.randf()
 	batch=SurfaceTool.new()
 	batch.begin(Mesh.PRIMITIVE_TRIANGLES)
 	Ecology.stone(batch,Vector3(0,-.27,0),Vector3(2.45,2.54,1.92),Color("79756c"),Color("919081"))
@@ -279,6 +244,7 @@ func detail(key,groups):
 		var n=MultiMeshInstance3D.new()
 		n.multimesh=mm
 		cluster.add_child(n)
+		n.extra_cull_margin=.65
 		n.visibility_range_end=366.
 		n.visibility_range_end_margin=20
 func sprig(p,axis,h,c):

@@ -214,7 +214,7 @@ func set_camera(which):
 	if labels:labels.visible=which==4
 	street.lighting()
 	if which==4 or which==3:camera.environment.fog_enabled=false
-	valley.flora.mat.set_shader_parameter("follow",which==0)
+	for material in [valley.flora.mat,valley.flora.canopy_mat]:material.set_shader_parameter("follow",which==0)
 	street.update_cover()
 
 func toggle_map():
@@ -237,7 +237,7 @@ func cycle_state():
 	var aged=street.plan.market.aged
 	street.plan.outbreak.visible=aged
 	valley.mat.set_shader_parameter("aged",aged)
-	valley.flora.mat.set_shader_parameter("aged",aged)
+	for material in [valley.flora.mat,valley.flora.canopy_mat]:material.set_shader_parameter("aged",aged)
 	outbreak_button.text="Hậu dịch" if aged else "1996"
 	set_hour(clock.value)
 func set_hour(value):
@@ -414,7 +414,7 @@ func _process(dt):
 		valley.refresh(focus)
 		if minimap.is_visible_in_tree():minimap.track(focus,camera.global_basis.z)
 	street.plan.update_houses(focus,camera.position,lens_id==0,lens_id>=3,true)
-	valley.flora.mat.set_shader_parameter("hero",pos)
+	for material in [valley.flora.mat,valley.flora.canopy_mat]:material.set_shader_parameter("hero",pos)
 	tick+=dt
 	if tick>.2:
 		tick=0.

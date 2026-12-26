@@ -1,0 +1,99 @@
+extends RefCounted
+## Trunk and main boughs are part of all detail levels. Remove only
+## small shoots and bark at distance, keeping the same silhouette.
+const Ecology=preload("ecology.gd")
+var g
+var bark:Color
+var core:int
+
+func build(grove,id:int)->ArrayMesh:
+	g=grove
+	g.batch=SurfaceTool.new()
+	g.batch.begin(Mesh.PRIMITIVE_TRIANGLES)
+	bark=Color(["60412f","70442a","674932","5f4531","ad9d78","6a4932","645043"][id])
+	g.timber(0,3.,0,.55,7.39,.55,bark)
+	if id<2:pine(id)
+	elif id<6:hardwood(id)
+	else:
+		g.timber(.04,7.,0,.31,1.85,.38,bark.lightened(.07))
+		for j in 4:
+			var s=1. if j%2 else -1.
+			g.timber(.52*s,2.2+j,.08,1.26,.27,.3,bark.darkened(.15))
+			g.timber(.97*s,2.48+j,.08,.21,.53,.23,bark)
+		core=0
+	g.timber(0,.17,0,.77,.65,.74,bark.darkened(.24))
+	g.timber(.218,1.62,.21,.215,3.08,.195,bark.darkened(.16))
+	g.timber(-.219,.79,-.219,.222,1.78,.219,bark.darkened(.12))
+	g.batch.index()
+	var data=g.batch.commit_to_arrays()
+	# Keep warm autumn foliage eligible for cutaway regardless of green ratio.
+	var coords=data[Mesh.ARRAY_TEX_UV]
+	var colors=data[Mesh.ARRAY_COLOR]
+	for index in coords.size():
+		if coords[index].x>.5:continue
+		var c=colors[index]
+		if c.g>c.r or (id==5 and c.g>c.b*4.8):
+			coords[index].x=-.25
+	data[Mesh.ARRAY_TEX_UV]=coords
+	var full=data[Mesh.ARRAY_INDEX]
+	var mesh=ArrayMesh.new()
+	var lods={}
+	if core>0:lods[.18]=full.slice(0,core*36)
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,data,[],lods)
+	return mesh
+
+func pine(id:int):
+	var shadow=Color("234c39" if id==0 else "2c5342")
+	var sun=Color("769748" if id==0 else "679154")
+	var wide=1. if id==0 else 1.16
+	g.timber(0,8.57,0,.294,4.33,.308,bark.darkened(.15))
+	for j in 7:
+		var a=j*2.399+id
+		var r=(2.29-j*.28)*wide
+		var y=3.27+j*1.24
+		var hue=shadow.lerp(sun,.07+j*.114)
+		g.timber(.127*cos(a),y,.142*sin(a),r*1.71,.94+j*.049,r*1.54,hue)
+		g.timber(.34*r*cos(a),y+.31,.34*r*sin(a),1.26*r,.94,1.35*r,hue.darkened(.115))
+	g.timber(0,11.48,0,.54,1.21,.51,sun)
+	core=17
+	for j in 6:
+		var y=3.27+j*1.24
+		var r=(2.29-j*.28)*wide
+		for s in 2:
+			var a=2.399*j+id+1.78+s*2.45
+			var hue=shadow.lerp(sun,.135+j*.115+s*.14)
+			var v=Vector3(cos(a)*r*.81,y-.25+s*.31,sin(a)*r*.77)
+			g.timber(v.x,v.y,v.z,.69*r,.67,.73*r,hue)
+			for sign_side in [-1,1]:
+				Ecology.frond(g.batch,v+Vector3.UP*.14,a-PI*.5+sign_side*.58,1.26+r*.3,.51+r*.33,hue)
+	for j in 4:
+		var s=1. if j%2==1 else -1.
+		g.timber(.57*s,2.8+j*1.24,0,1.33,.215,.21,bark.darkened(.15))
+
+func hardwood(id:int):
+	var col=Color(["739537","55742a","90a952","be893a"][id-2])
+	var width=[1.,1.11,.87,.95][id-2]
+	var tall=[1.,.91,1.08,.93][id-2]
+	g.timber(0,6.83*tall,0,4.25*width,4.21*tall,4.08*width,col.darkened(.26))
+	for j in 11:
+		var a=2.4*j+id*.68
+		var r=(2.76-j*.171)*width
+		var side=(2.37+sin(a*2.)*.42)*width
+		var v=Vector3(r*cos(a),(5.12+j*.465)*tall,r*sin(a))
+		g.timber(v.x,v.y,v.z,side,(2.36+.49*cos(a))*tall,side*.93,col.darkened(.394-j*.036))
+	core=13
+	for j in 5:
+		var a=2.4*j+id*.68
+		var r=(2.76-j*.171)*width
+		var v=Vector3(r*cos(a),(5.12+j*.465)*tall,r*sin(a))
+		var y=(3.78+j*.411)*tall
+		g.timber(v.x*.32,y,0,absf(v.x)*.64+.36,.39,.37,bark.darkened(.16))
+		g.timber(v.x*.64,y+.36,v.z*.34,.382,1.12,absf(v.z)*.68+.38,bark)
+	for j in 11:
+		var a=2.4*j+id*.68
+		var r=(2.76-j*.171)*width
+		var v=Vector3((r+.86)*cos(a),(4.54+j*.445)*tall,(r+.86)*sin(a))
+		var hue=col.darkened(.28-j*.029)
+		g.timber(v.x,v.y,v.z,1.28,1.17,1.38,hue)
+		for s in [-1,1]:
+			Ecology.frond(g.batch,v+Vector3.UP*.09,a-PI*.5+s*.69,2.14,1.62,hue)

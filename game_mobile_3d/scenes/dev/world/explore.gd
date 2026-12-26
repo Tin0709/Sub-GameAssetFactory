@@ -24,7 +24,8 @@ func use_valley_sky()->bool:
 	return false
 func lighting()->void:
 	super.lighting()
-	Atmosphere.foliage(lab.lighting,terrain.flora.mat,creek_light)
+	for material in [terrain.flora.mat,terrain.flora.canopy_mat]:
+		Atmosphere.foliage(lab.lighting,material,creek_light)
 	var env=view.environment
 	var horizon=Atmosphere.landscape(lab.lighting,env,creek_light,ARM.length() if lens==3 and not eyes else 0.)
 	if not creek_light:

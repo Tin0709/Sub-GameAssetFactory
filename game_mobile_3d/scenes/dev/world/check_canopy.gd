@@ -1,0 +1,41 @@
+extends SceneTree
+# Flood the solid crown from the first stem, independently for the two levels.
+func _initialize():
+	run.call_deferred()
+
+func run():
+	var grove=preload("grove.gd").new()
+	root.add_child(grove)
+	grove.add_child(grove.overview)
+	var faults=0
+	for id in 7:
+		var kit=preload("canopy.gd").new()
+		var data=kit.build(grove,id).surface_get_arrays(0)
+		var ids=data[Mesh.ARRAY_INDEX]
+		var points=data[Mesh.ARRAY_VERTEX]
+		var uv=data[Mesh.ARRAY_TEX_UV]
+		var boxes=[]
+		var n=0
+		while n<ids.size():
+			if uv[ids[n]].x>1.5:
+				n+=12
+				continue
+			var box=AABB(points[ids[n]],Vector3.ZERO)
+			for j in 36:box=box.expand(points[ids[n+j]])
+			boxes.append(box)
+			n+=36
+		for count in [boxes.size(),kit.core]:
+			if not count:continue
+			var loose=range(1,count)
+			var stack=[0]
+			while not stack.is_empty():
+				var current=boxes[stack.pop_back()]
+				for k in loose.duplicate():
+					if current.intersects(boxes[k]):
+						loose.erase(k)
+						stack.append(k)
+			if loose.size():
+				print("CROWN ",id," / ",count," loose ",loose)
+				faults+=1
+		print("TREE ",id," vertices ",points.size()," tris ",ids.size()/3," far ",kit.core*12)
+	quit(int(faults>0))

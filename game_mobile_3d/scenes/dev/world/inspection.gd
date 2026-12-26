@@ -3,6 +3,15 @@ const HallHouse=preload("hall_house.gd")
 const WASH_SHOTS={"face":[-10,2.8,18,-18,2.,34],"entry":[-21.3,1.66,28,-18,1.55,34],"joint":[-7,29,3,-30,0,38],"rear":[-32,4,53,-19,2,44],"drums":[-17.7,1.6,35.5,-22.,1.17,40],"fold":[-19,1.59,40.7,-15,1.21,37.],"plant":[-17,1.61,42.86,-23,1.,44.]}
 const GARAGE_SHOTS={"face":[68,3.6,21,79,2,0],"entry":[71,1.69,9,72,1.6,3],"joint":[105,56,42,71,0,-5],"rear":[94,4,-14,79,2,-6],"office":[72.,1.62,2.89,70.4,1.3,-4],"lift":[80.7,1.74,2.6,78,1.49,-4],"tools":[78,1.69,-4.35,86,1.22,-6],"tires":[92,1.68,6.5,88,1.1,2]}
 const DINER_SHOTS={"face":[-52,2.3,21,-58,2.,7],"entry":[-59.7,1.65,13,-58.25,1.6,7],"joint":[-28,42,57,-48,1,5],"rear":[-65,5,-12,-58,2,5],"seats":[-58.7,1.58,7.9,-65,1.1,5.1],"bar":[-59.4,1.6,6,-53,1.2,4],"kitchen":[-58.7,1.6,1.7,-52,1.2,.5]}
+const TREELINE={"pasture":[-460,205,-495,185,2.,5.],"pine":[-426,-517,-404,-503,8.,4.],
+	"edge":[-217,-420,-251,-414,1.8,6.],"oak":[-467,205,-494,195,6.,3.],
+	"larch":[-629,-493,-621,-502,1.6,6.],"hardwood":[-742,412,-714,397,10.,3.],
+	"birch":[218,-129,205,-138,2.8,3.],"fork":[-46,-368,-51,-412,1.78,6.],
+	"rise":[-45,-511,-88,-489,10.,12.],"dairy":[278,-87,312,-64,3.,-3.]}
+func treeline(w,key):
+	var v=TREELINE[key]
+	var y=w.valley.ground(v[0],v[1])
+	return [v[0],y+v[4],v[1],v[2],y+v[5],v[3]]
 const SPOTS={
  "maple":[13.6,1.77,16,14.,2.,-27.],"receiving":[-32.,4.7,-42.,-22.,2.,-26.],
  "alder":[-7.,5.,22.,-19.,2.,-4.],"county":[-18.,147.,24.,-18.,0.,-15.],
@@ -243,6 +252,13 @@ func run(w,path):
 				await snap(w,path,key+"-%04d"%h)
 		return
 	if "gallery" in w.args:
+		if "crowns" in w.args:
+			for tag in TREELINE:
+				pose(w,treeline(w,tag))
+				for h in [480,930]:
+					w.set_hour(h)
+					await snap(w,path,tag+"-%04d"%h)
+			return
 		if "shale" in w.args:
 			var cuts={"road":[-51,2,-525,-85,11,-525],"cut":[-69,8,-525,-76,10,-526],"wash":[286,4.8,-54,290,7,-60],"toe":[287,8,-58,287,11,-66],"cap":[289,21,-68,285,13,-65],"hill":[276,9,-15,282,15,-72],"scarp":[322,17,-87,316,17,-87],"grit":[222,-.1,-141,223,-2.42,-146],"north":[-48,20,-480,-82,14,-530]}
 			for tag in cuts:
@@ -447,11 +463,13 @@ func measure(w,path):
 	if w.mode!="World":route=[route[4],route[8],route[10]]
 	if "perf" in w.args:
 		var shots=["town","farm","forest","elm","timber","station","dairy","meadow","night","travel"]
+		var crowns="crowns" in w.args
+		if crowns:shots=["pasture","pine","hardwood","birch","fork","rise"]
 		if "sprint" in w.args:shots=["travel","boost"]
 		if "narrow" in w.args:w.valley.frame_budget_usec=640
 		if w.mode!="World":shots=["dairy","forest","farm"]
 		for key in shots:
-			var entry=SPOTS["town" if key=="night" else "driver" if key in ["travel","boost"] else key]
+			var entry=treeline(w,key) if crowns else SPOTS["town" if key=="night" else "driver" if key in ["travel","boost"] else key]
 			pose(w,entry)
 			w.set_hour(1260 if key=="night" else 720)
 			await wait_frames(60)
