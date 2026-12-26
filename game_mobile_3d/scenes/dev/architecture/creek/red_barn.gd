@@ -165,3 +165,9 @@ func damage(on:bool):
 func condition(value:bool):
 	super.condition(value)
 	if layers.has("crown"):damage(value)
+
+func sun_patch(focus,eye,lens,sun):
+	var d=position.distance_to(eye if lens==2 or lens==3 else focus)
+	param("parish_sun",sun)
+	param("glass_gain",1.-smoothstep(22.,39.,d) if shafts and lens!=0 else 0.)
+

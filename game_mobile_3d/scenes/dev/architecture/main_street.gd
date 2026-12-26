@@ -126,6 +126,8 @@ func update_cover()->void:
 		m.mat.set_shader_parameter("eye_distance",distance)
 	for house in plan.homes:
 		house.observe(target,follow,not covered and (residential<5 or (review.pair and house.style>=5 and house.style<8) or home()==house),inspect_lower,distance,view.position.distance_to(house.position)<31. or (lens==1 and view.size<32. and target.distance_to(house.position)<25.),view.position)
+		if house.has_method("sun_patch"):
+			house.sun_patch(target,view.position,lens,lab.lighting.sun.global_basis.z)
 		settling=settling or house.transitioning()
 	var gas=plan.station
 	var f:Vector3=gas.to_local(target)
@@ -294,6 +296,7 @@ func lighting()->void:
 		for house in plan.homes:house.param("circuit",circuit)
 		practicals.focus(target,lens>=2 and not plan.market.aged,circuit,1.-day)
 		for house in plan.homes:house.param("night",1.-day)
+		if plan.homes.size()>10:plan.homes[10].sun_patch(target,view.position,lens,lab.lighting.sun.global_basis.z)
 		if plan.homes.size()>8:plan.homes[8].sunlight(lab.lighting.sun.global_basis.z)
 		plan.clay.set_shader_parameter("lamp_power",0. if plan.market.aged or circuit not in [0,3] else 1.-day)
 	env.background_color=Color("19243e").lerp(Color("b5d4e6"),day)
@@ -544,6 +547,7 @@ func command(action:String)->void:
 				group.visible=not group.visible
 				plan.station.layers[action].visible=group.visible
 				for h in plan.homes:
+					if action=="wear" and h.has_method("damage"):h.damage(group.visible)
 					if action=="story" and h.has_method("set_refuge"):h.set_refuge(group.visible)
 					else:h.layers[action].visible=group.visible
 		"pov":pov()
