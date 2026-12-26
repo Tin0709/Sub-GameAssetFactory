@@ -117,6 +117,15 @@ func run(w,path):
 			w.set_hour(930)
 			await snap(w,path,mark[0])
 		return
+	if "plat" in w.args:
+		for spot in [["civic",-7,3,136],["church",18,90,124],["west",-153,25,141],["route",-72,-72,106],["south",-140,139,145]]:
+			w.set_camera(3)
+			w.fly=Vector3(spot[1],0,spot[2])
+			w.street.zoom=spot[3]/168.
+			w.valley.refresh(w.fly,true)
+			w.set_hour(720)
+			await snap(w,path,spot[0])
+		return
 	if "parcels" in w.args:
 		for spot in [["holloway",304,24,438],["south",-112,373,742],["west",-463,83,525],["high",328,-308,385]]:
 			w.set_camera(3)

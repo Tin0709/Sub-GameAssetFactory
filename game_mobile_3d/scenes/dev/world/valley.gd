@@ -4,6 +4,12 @@ var survey
 var file:FileAccess
 var sizes:Dictionary={}
 var far:Dictionary={}
+# Merge distant 5 m grids. The fine panels in tiles.py own the seam skirts.
+const GROUP=150
+var pages={}
+var offsets={}
+var owners={}
+var grouped=true
 var near:Dictionary={}
 var hits:Dictionary={}
 var mat:=ShaderMaterial.new()
@@ -50,16 +56,27 @@ func setup(version:String):
 	mat.set_shader_parameter("fleck",ImageTexture.create_from_image(tex))
 	add_child(flora)
 	flora.setup(self,mat.get_shader_parameter("fleck"))
+	grouped=mode=="World" and "--separate-ground" not in OS.get_cmdline_user_args()
+	var batches={}
 	for z in range(offset.y,offset.y+span.y,50):
 		for x in range(offset.x,offset.x+span.x,50):
 			var key=Vector2i(x,z)
-			far[key]=surface(key)
+			var group=offset+((key-offset)/GROUP)*GROUP
+			if grouped and not FIELD_BOUNDS.intersects(Rect2i(group,Vector2i(GROUP,GROUP))):
+				if not batches.has(group):batches[group]=PackedVector3Array()
+				owners[key]=group
+				offsets[key]=file.get_position()
+				batches[group].append_array(read().to_vector3_array())
+			else:
+				far[key]=surface(key)
 			sizes[key]=file.get_position()
 			for i in 2:
 				file.get_32()
 				var length=file.get_32()
 				file.seek(file.get_position()+length)
 			flora.canopy(key)
+	for group in batches:
+		pages[group]=mesh_for(batches[group],mat)
 	print("REGION ",mode," tiles ",sizes.size()," height ",survey.heights)
 
 func upload_survey(plan):
@@ -80,7 +97,10 @@ func ground(x,z)->float:
 func kind(x,z)->int:
 	return land[3*index(x,z)]
 func surface(key):
-	var v=read().to_vector3_array()
+	var field=park.shader and FIELD_BOUNDS.intersects(Rect2i(key,Vector2i(50,50)))
+	return mesh_for(read().to_vector3_array(),park if field else mat)
+
+func mesh_for(v:PackedVector3Array,material:Material):
 	var a=[]
 	a.resize(Mesh.ARRAY_MAX)
 	a[Mesh.ARRAY_VERTEX]=v
@@ -92,11 +112,37 @@ func surface(key):
 	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,a)
 	var node=MeshInstance3D.new()
 	node.mesh=m
-	node.material_override=park if park.shader and FIELD_BOUNDS.intersects(Rect2i(key,Vector2i(50,50))) else mat
+	node.material_override=material
 	add_child(node)
 	return node
 
+# Switch a whole page to separate coarse tiles only while one or more
+# of its tiles are replaced by the walkable mesh.
+var pressure={}
+func contact(key,step:int):
+	if not owners.has(key):return
+	var group=owners[key]
+	var count=pressure.get(group,0)+step
+	pressure[group]=count
+	if count==1 and step==1:
+		pages[group].hide()
+		for z in range(group.y,group.y+GROUP,50):
+			for x in range(group.x,group.x+GROUP,50):
+				var part=Vector2i(x,z)
+				if not offsets.has(part):continue
+				file.seek(offsets[part])
+				far[part]=surface(part)
+	elif count==0:
+		pages[group].show()
+		for z in range(group.y,group.y+GROUP,50):
+			for x in range(group.x,group.x+GROUP,50):
+				var part=Vector2i(x,z)
+				if not far.has(part):continue
+				far[part].free()
+				far.erase(part)
+
 func populate(key):
+	if grouped:contact(key,1)
 	file.seek(sizes[key])
 	var n=surface(key)
 	near[key]=n
@@ -128,6 +174,7 @@ func refresh(pos:Vector3,force=false):
 				hits.erase(key)
 				pending.erase(key)
 				far[key].show()
+				if grouped:contact(key,-1)
 		var origin=Vector2i((here/50.).floor())*50
 		for j in range(-3,4):
 			for i in range(-3,4):
