@@ -48,6 +48,10 @@ func prepare_lot(index,w,d):
 	add_child(glass_above)
 
 func finish_lot(two_levels):
+	glazing()
+	if not layers.has("yard"):
+		layers.yard=Node3D.new()
+		add_child(layers.yard)
 	finish()
 	for n in batch_nodes.values():
 		if n.multimesh.mesh==chamfer:bevel_batches.append(n.multimesh)

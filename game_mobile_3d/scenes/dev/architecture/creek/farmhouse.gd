@@ -14,7 +14,7 @@ func build(_index:int):
 	shots[6]=["Tắm trên",3.226,4.78,-4.416,4.093,4.16,-1.893]
 	shots[7]=["Phòng khách trọ",2.974,4.86,4.633,4.193,4.102,1.36]
 	shots.append_array([["Hiên võng",-4.432,1.33,7.45,3.681,1.121,6.974],
-		["Bếp mùa đông",-1.849,1.491,1.582,-3.964,1.031,4.82],
+		["Bếp mùa đông",-2.29,1.491,3.866,-4.964,1.031,2.238],
 		["Gian sau",.04,1.609,-5.996,-1.62,1.033,-7.825],
 		["Tủ đồ khô",-.541,1.478,-7.41,1.99,1.14,-7.654],
 		["Vườn bếp",-11.425,1.32,2.316,-7.907,.51,-2.41],
@@ -30,6 +30,7 @@ func envelope(front:Array,rear:Array,left:Array,right:Array)->void:
 	if floor_y==0:
 		rear[1]=[0.,1.632]
 		front[0]=[-3.276,1.457,1.372]
+	left[1][0]=4.012
 	super.envelope(front,rear,left,right)
 
 func front_porch():
@@ -62,7 +63,7 @@ func front_porch():
 		box(.947*s,.847,0,.153,.11,.75,HONEY,WOOD)
 	box(0,.643,.06,1.715,.139,.53,MOSS,CLOTH,.05)
 	end_item()
-	at(-3.251,0,5.038)
+	at(-4.994,0,1.98,-90)
 	tag_item("hearth","Lò sưởi gạch","living","parlor","coal",FILE+"front_porch")
 	base(0,.626,0,1.783,1.243,.675,"995241",BRICK)
 	box(0,.551,-.351,1.097,.873,.056,"29201c",METAL)
@@ -70,7 +71,7 @@ func front_porch():
 	for j in 3:box(0,.141+.134*j,-.445,.826-j*.13,.126,.158,CEDAR,WOOD)
 	end_item()
 	# Outside stack on the west gable. Break with the eave for roof cutaway.
-	at(-5.961,0,-.184)
+	at(-5.961,0,1.98)
 	base(0,1.546,0,.731,3.091,1.045,"9c503d",BRICK)
 	layer="up"
 	box(0,4.705,0,.731,3.228,1.045,"9c503d",BRICK)
@@ -119,12 +120,16 @@ func service():
 	end_item()
 const WARD_BOOT="543426"
 
+func tv_z():return 4.035
+
 func upper_east():
+	var start=furniture_rows.size()
 	furnishing_slot="loft"
 	at(3.888,H,-1.317,180)
 	washroom(true)
 	at(4.994,H,-3.244,-90)
 	tub()
+	for i in range(start,furniture_rows.size()):furniture_rows[i].slot="up-"+str(furniture_rows[i].slot)
 	at(4.184,H,1.434)
 	bed(MOSS,1.344)
 	at(2.994,H,.721)
@@ -167,4 +172,3 @@ func yards():
 	box(0,2.153,0,7.715,.024,.024,IRON,METAL)
 	for j in 5:box(-2.91+j*1.239,1.62,0,1.004,1.087,.042,[LINEN,RED,BOARD_C,DENIM,LINEN][j],CLOTH)
 const BOARD_C="c6b494"
-
