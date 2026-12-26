@@ -48,7 +48,7 @@ func build(index:int)->void:
 
 # Keep woodland RNG stable outside the motel plot and sight triangle.
 func tree(x:float,z:float,h:float,y:=0.,street:=true)->void:
-	if (homes.size()>7 and Rect2(-59.7,29.,31.,20.).has_point(Vector2(x,z))) or (homes.size()>3 and Rect2(49.,-65.,55.,48.).has_point(Vector2(x,z))) or (homes.size()>4 and Rect2(-105.,-17.,39.,47.).has_point(Vector2(x,z))):
+	if (homes.size()>8 and Rect2(-4.,30.,36.,22.).has_point(Vector2(x,z))) or (homes.size()>7 and Rect2(-59.7,29.,31.,20.).has_point(Vector2(x,z))) or (homes.size()>3 and Rect2(49.,-65.,55.,48.).has_point(Vector2(x,z))) or (homes.size()>4 and Rect2(-105.,-17.,39.,47.).has_point(Vector2(x,z))):
 		rng.randf_range(.85,1.15)
 		rng.randi()
 		for j in (11 if street else 3):rng.randf_range(.48,.81)
@@ -283,7 +283,8 @@ func fork(upgrade:=false)->void:
 		mass(-18,39,13.8,14.,7.2,180,"shop","c3956a",TEAL,1)
 	else:shops(-34,39,180,5)
 	parking(-63,42,5,90.)
-	mass(12,40,11,17,6.,196 if upgrade else 180,"chapel","dec798",SLATE)
+	var parish:=fire_plot and not "--cp06" in OS.get_cmdline_user_args() and not "--cp07" in OS.get_cmdline_user_args()
+	if not parish:mass(12,40,11,17,6.,196 if upgrade else 180,"chapel","dec798",SLATE)
 	for i in 4:
 		house(-31+i*19,-66-i%2*4,0,i)
 		house(-60+i*22,96,180,i+4)
@@ -336,6 +337,18 @@ func fork(upgrade:=false)->void:
 				buildings+=1
 			shade(-44,39,29.9,13.9,1.07,.95)
 			reserve(-44,39,30,17,1.)
+			if parish:
+				var church=preload("creek/church.gd").new()
+				add_child(church)
+				church.position=Vector3(14,.5,41)
+				church.rotation.y=PI
+				church.build(8)
+				homes.append(church)
+				buildings+=1
+				shade(14,42,11.,15.,1.44,.86)
+				reserve(10,42,37,24,1.)
+				for t in [Vector3(6.1,10.,33.38),Vector3(-2.,8.,38.),Vector3(29.9,8.,47.6),Vector3(17.7,11.,51.42),Vector3(3.,8.,50.25),Vector3(32.,7.,31.7)]:
+					super.tree(t.x,t.z,t.y)
 			rng.state=before_row
 	for p in [Vector2(-61,53),Vector2(-44,54),Vector2(-12,53),Vector2(-3,49),Vector2(21,52),Vector2(26,53),Vector2(-53,71),Vector2(-21,70),Vector2(16,74),Vector2(60,69),Vector2(64,70)]:
 		tree(p.x,p.y,rng.randf_range(5,10))

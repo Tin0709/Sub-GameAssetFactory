@@ -116,7 +116,7 @@ func update_cover()->void:
 		m.mat.set_shader_parameter("cutaway",follow)
 		m.mat.set_shader_parameter("eye_distance",distance)
 	for house in plan.homes:
-		house.observe(target,follow,not covered and (residential<5 or (review.pair and house.style>=5) or home()==house),inspect_lower,distance,view.position.distance_to(house.position)<31. or (lens==1 and view.size<32. and target.distance_to(house.position)<25.),view.position)
+		house.observe(target,follow,not covered and (residential<5 or (review.pair and house.style>=5 and house.style<8) or home()==house),inspect_lower,distance,view.position.distance_to(house.position)<31. or (lens==1 and view.size<32. and target.distance_to(house.position)<25.),view.position)
 		settling=settling or house.transitioning()
 	var gas=plan.station
 	var f:Vector3=gas.to_local(target)
@@ -130,7 +130,7 @@ func update_cover()->void:
 		var place:=""
 		for house in plan.homes:
 			var fpos:Vector3=house.to_local(loc)
-			if house.style>=5 and absf(fpos.x)>5.:continue
+			if house.style>=5 and house.style<8 and absf(fpos.x)>5.:continue
 			if absf(fpos.x)>maxf(10.4,house.width+1.) or absf(fpos.z)>11.2:continue
 			var field=house.high_field if house.floor_index==1 and house.high_field else house.field
 			plan.market.ambient.shade(fpos,house.mat.get_shader_parameter("night"),not house.aged and circuit in [0,1],field)
@@ -177,6 +177,7 @@ func next_stop(index:=-1)->void:
 func home_yaw()->float:
 	if point<0:return PI
 	var angles:Array=[[0.,-112.,-43.,27.,151.,7.,4.,92.],[0.,51.,42.,-19.,-148.,1.,0.,61.],[0.,46.,-45.,62.,0.,148.,23.,-141.]]
+	if residential==8:return PI+deg_to_rad([0.,0.,0.,92.,180.,0.,-90.,0.][point])
 	if residential>=5:return PI+deg_to_rad([0.,70.,-70.,12.,0.,-90.,180.,0.][point])
 	if residential==4:return deg_to_rad([23.,70.,0.,-35.,-27.,-33.,180.,0.][point])
 	if residential==3:return PI+deg_to_rad([0.,25.,-60.,-76.,-48.,0.,-34.,-86.][point])
@@ -283,6 +284,7 @@ func lighting()->void:
 		for house in plan.homes:house.param("circuit",circuit)
 		practicals.focus(target,lens>=2 and not plan.market.aged,circuit,1.-day)
 		for house in plan.homes:house.param("night",1.-day)
+		if plan.homes.size()>8:plan.homes[8].sunlight(lab.lighting.sun.global_basis.z)
 		plan.clay.set_shader_parameter("lamp_power",0. if plan.market.aged or circuit not in [0,3] else 1.-day)
 	env.background_color=Color("19243e").lerp(Color("b5d4e6"),day)
 	env.fog_light_color=Color("223050").lerp(Color("b3c3ce"),day)
@@ -315,6 +317,7 @@ func set_lens(index:int,extra:=false)->void:
 	cam_y=0.
 	if home():pos=Vector2(home().position.x-home().entrance,32.71)
 	if residential>=5:pos=Vector2(home().position.x-home().entrance,29.45)
+	if residential==8:pos=Vector2(14.,29.64)
 	if residential==4:pos=Vector2(-81.37,9.)
 	if residential==3:pos=Vector2(69.95,-31.1)
 	if at_finch:pos=Vector2(48.31,15.7)
@@ -380,6 +383,19 @@ func set_lens(index:int,extra:=false)->void:
 				target=home().to_global(Vector3(-1.8,1.68,17.45))
 				orbit=PI-.154
 				pitch=-.104
+		if residential==8:
+			target=home().to_global(Vector3(.3,4.71,1.92))
+			if lens==0:
+				target=home().position
+				zoom=.177
+			if lens==1:
+				orbit=PI+.578
+				pitch=.36
+				zoom=.852
+			if lens==2:
+				target=home().to_global(Vector3(7.8,1.32,25.))
+				orbit=PI+.382
+				pitch=-.292
 		if residential==4:
 			orbit=.186 if lens!=0 else 0.
 			target=home().to_global(Vector3(0,1.87,3.75))
