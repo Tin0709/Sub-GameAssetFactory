@@ -5,6 +5,9 @@ func run():
 	base_dir=args[0]
 	out=base_dir+"/"+mode
 	DirAccess.make_dir_recursive_absolute(out)
+	if mode.begins_with("base") and not ProjectSettings.load_resource_pack(base_dir+"/CP048A.zip"):
+		quit(1)
+		return
 	lab=load("res://scenes/dev/architecture/ArchitectureLab.tscn").instantiate()
 	lab.set_meta("review_dir",out+"/local" if mode!="reload" else base_dir+"/audit/local")
 	root.add_child(lab)
@@ -32,6 +35,15 @@ func run():
 	panel=u.inspector
 	panel.hide()
 	dump_geometry()
+	await inventory()
+	if mode in ["after","base","measure","base2","final","base3"]:
+		panel.pick(IDS[2])
+		panel.switch_mode(true)
+		panel.show()
+		panel.set_tab(0)
+		await sample48("studio",panel.view.cam)
+		panel.hide()
+		panel.switch_mode(false)
 	if mode!="quick" and not mode.begins_with("gallery"):await profile48()
 	if mode in ["before","after","quick"] or mode.begins_with("gallery"):
 		await catalog_images()
@@ -48,8 +60,8 @@ func streets():
 		s.command("aged" if place=="aged" else "fresh")
 		if place in ["eyes","walk"]:
 			s.set_lens(3)
-			s.next_stop(6)
 			s.eyes=place=="eyes"
+			s.next_stop(1)
 			s.actor.visible=not s.eyes
 		elif not place in ["town","night"]:
 			s.inspect_lower=true
@@ -57,7 +69,11 @@ func streets():
 		s.frame_view()
 		s.lighting()
 		await wait_frames(36)
-		await sample48(place,s.view)
+		if place=="walk":
+			Input.action_press("move_right")
+			await sample48(place,s.view)
+			Input.action_release("move_right")
+		else:await sample48(place,s.view)
 
 func catalog_images():
 	var book=[]
@@ -89,3 +105,44 @@ func catalog_images():
 			im.save_webp(out+"/"+stem+".webp",true,.91)
 	write_data("shots",book)
 	print("COVER ",cat.uses.size()," ",variants.size()," ",book.size())
+
+func inventory():
+	var cat=panel.catalog
+	var mat=panel.r.b.mat
+	for t in ["stitch","plates","patterns"]:
+		var pic=mat.get_shader_parameter(t).get_image()
+		pic.clear_mipmaps()
+		pic.save_png(out+"/"+t+".png")
+	var total=[0,0]
+	var material_ids={}
+	var mesh_ids={}
+	var buffers=[]
+	var array=[0,0]
+	for node in s.plan.find_children("*","GeometryInstance3D",true,false):
+		var mesh
+		var n=1
+		if node is MultiMeshInstance3D and node.multimesh:
+			var mm=node.multimesh
+			mesh=mm.mesh
+			n=mm.instance_count
+		elif node is MeshInstance3D:mesh=node.mesh
+		if not mesh:continue
+		for j in mesh.get_surface_count():
+			var data=mesh.surface_get_arrays(j)
+			if data.is_empty() or data[Mesh.ARRAY_VERTEX]==null:continue
+			var verts=data[Mesh.ARRAY_VERTEX].size()
+			var tris=(data[Mesh.ARRAY_INDEX].size() if data[Mesh.ARRAY_INDEX]!=null else verts)/3
+			if node.material_override:material_ids[node.material_override]=1
+			elif mesh.surface_get_material(j):material_ids[mesh.surface_get_material(j)]=1
+			total[0]+=n*tris
+			total[1]+=n*verts
+			if not mesh_ids.has(mesh):
+				array[0]+=tris
+				array[1]+=verts
+		mesh_ids[mesh]=true
+	for place in cat.buildings:
+		var b=cat.buildings[place]
+		for k in b.batch_nodes:buffers.append([place,k,b.batch_nodes[k].multimesh.instance_count])
+	write_data("scene",{"resident":total,"source":array,"materials":material_ids.size(),"buffers":buffers})
+	print("RESULT inventory ",total," ",array," ",material_ids.size())
+	await wait_frames(3)
