@@ -232,12 +232,8 @@ func set_camera(which):
 	street.target=street.player.position
 	if which==2:fly=street.target+Vector3.UP*5
 	if which==3:fly=street.target
-	if mode=="World" and street.plan.clinic and which<3:
-		for ch in street.plan.clinic.find_children("*","MeshInstance3D",true,false):ch.visibility_range_end=247.
 	if which==4:
 		fly=Vector3(valley.offset.x+valley.span.x*.5,0,valley.offset.y+valley.span.y*.5)
-	if which>=3 and mode=="World" and street.plan.clinic:
-		for ch in street.plan.clinic.find_children("*","MeshInstance3D",true,false):ch.visibility_range_end=0
 	# The gameplay orbit only renders the first 72 m.
 	valley.flora.overview.visible=which!=0
 	valley.flora.skyline.set_shader_parameter("atlas",which==4)

@@ -2,6 +2,7 @@ extends "res://scenes/dev/architecture/street_plans.gd"
 var terrain
 var tractor
 var clinic
+var clinic_range
 var yards=[]
 var outbreak=Node3D.new()
 var pool=[]
@@ -192,7 +193,9 @@ func update_houses(point:Vector3,eye:Vector3,follow:bool,overview:=false,warm:=f
 	var p=Vector2(point.x,point.z)
 	if clinic:
 		var inside=clinic.to_local(point)
-		clinic.set_cutaway(follow and absf(inside.x)<24 and inside.z<3 and inside.z> -40)
+		var cut=follow and absf(inside.x)<24 and inside.z<3 and inside.z> -40
+		clinic.set_cutaway(cut)
+		if clinic_range:clinic_range.observe(point if follow else eye,cut)
 	var night=market.mat.get_shader_parameter("night")
 	var can_prepare=warm and warm_furniture and not overview
 	var candidate

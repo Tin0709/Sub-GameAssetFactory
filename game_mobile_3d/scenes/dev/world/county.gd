@@ -20,7 +20,9 @@ func build(plan):
 		p.clinic=null
 	else:
 		print("CLINIC ",p.clinic.geometry_count)
-		for child in p.clinic.find_children("*","MeshInstance3D",true,false):child.visibility_range_end=247.
+		var exterior=preload("clinic_range.gd").new()
+		if exterior.build(p.clinic):p.clinic_range=exterior
+		else:exterior.free()
 		for lamp in p.clinic.find_children("*","Light3D",true,false):
 			lamp.distance_fade_enabled=true
 			lamp.distance_fade_begin=33

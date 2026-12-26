@@ -117,6 +117,20 @@ func run(w,path):
 			w.set_hour(930)
 			await snap(w,path,mark[0])
 		return
+	if "clinical" in w.args:
+		var district=w.street.plan
+		if not district.clinic:
+			push_error("Creek Clinic GLB not installed")
+			return
+		var vp=w.camera.get_viewport()
+		for d in [26.,89.,104.,118.,192.,251.,290.,380.]:
+			for angle in ["map","drive","bank"]:
+				var eye=Vector3(-150.,0.,-22.)+d*{"map":Vector3(.01,1,.04),"drive":Vector3(.066,.21,.975),"bank":Vector3(.78,.48,.401)}[angle]
+				pose(w,[eye.x,eye.y,eye.z,-150.,2.,-21.])
+				w.set_hour(930)
+				await snap(w,path,angle+"_"+str(int(d)))
+				print(angle," ",d," ",vp.get_render_info(Viewport.RENDER_INFO_TYPE_VISIBLE,Viewport.RENDER_INFO_DRAW_CALLS_IN_FRAME)," ",vp.get_render_info(Viewport.RENDER_INFO_TYPE_VISIBLE,Viewport.RENDER_INFO_PRIMITIVES_IN_FRAME))
+		return
 	if "altitudes" in w.args:
 		for altitude in [8,60,124,234,376,503,590]:
 			for shape in ["cross","plunge","level"]:
