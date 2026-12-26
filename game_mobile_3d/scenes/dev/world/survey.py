@@ -74,8 +74,9 @@ for u,v,U,V,b in roads:
 cross=((abs(x+46)<16)&(abs(z+189)<14))|((abs(x-654)<14)&(abs(z-24)<16))
 level(np.where(cross,120,road-3),0,25)
 # Sandstone ledges below the eastern lookout.
-forest=(h*.13+.86*sin(.023*x+sin(z*.055))+.75*sin(z*.033)+.32*cos((x-z)*.087)+.17*cos(x*.19+z*.14))
-forest+=np.where((z< -244)|(x< -735)|(x>834)|(z>615),1.,-.55)
+forest=(h*.076+.86*sin(.023*x+sin(z*.055))+.75*sin(z*.033)+.32*cos((x-z)*.087)+.17*cos(x*.19+z*.14))
+edge=np.maximum.reduce([(-z-287+59*sin(x*.018)+44*cos(x*.028+z*.009)),(-x-702+75*sin(z*.013)),(x-871+85*cos(z*.028)),(z-655+57*sin(x*.023))])
+forest+=2.1*ease((edge+85)/155)-.79
 forest+=2.4*np.exp(-oval(331,-66,25,39))
 forest-=2.5*np.exp(-oval(665,468,380,171))
 mat=np.where(forest>.59,1,np.where(sin(x*.019+z*.011)>.33,2,0)).astype('uint8')
@@ -117,17 +118,22 @@ mat[(abs(x-119)<3)&(z>28)&(z<60)]=12
 for i,X,Z,R,k in lots:
     mat[box(X,Z,14,16)<=0]=13
     side=1 if R==0 else -1
-    if R==90:drive=(abs(z-(Z-3))<=2)&(x>X+4)&(x<X+32)
+    if R==90:
+        drive=(abs(z-(Z-3))<=2)&(x>X+4)&(x<X+32)
+        walk=box(X+17,Z,17,12)
     else:
         dest=143 if i.startswith('Elm') else 84 if i.startswith('Laurel') else 24
-        drive=(abs(x-X-side*3)<=2)&((z-Z)*side>4)&((z-dest)*side<0)
+        drive=(abs(x-X-side*(8 if k%3==0 else 4))<=2)&((z-Z)*side>9)&((z-dest)*side<0)
+        walk=box(X,(Z+dest)*.5,12,abs(Z-dest)*.5)
+    level(walk,0,8)
+    mat[walk<=0]=13
     mat[drive&(road>=0)]=11
-    level(np.where(drive,0,50),0,1)
+
 mat[(road<=0)&(pad>0)&~cross]=12
 mat[(road<=0)&cross&(bank>3.5)]=12
 mat[(road<=0)&(clinic>0)&(pad>0)&~cross]=12
 mat[box(364,-98,10,10)<0]=13
-mat[(h>7)&(np.hypot(*np.gradient(h))>.64)]=15
+mat[(mat!=13)&(h>7)&(np.hypot(*np.gradient(h))>.64)]=15
 # Int16 cm elevations. Data is row major. Negative fringe for CP10's painted pavement.
 h[pad<=0]=0
 for i,X,Z,R,k in lots:
@@ -135,6 +141,25 @@ for i,X,Z,R,k in lots:
 h[clinic<=0]=0
 h[box(364,-98,12,12)<=0]=6
 mat[(h>=water)&(mat==4)]=3
+for bx,bz in [(-535,65),(-432,65),(234,312)]:
+    level(box(bx,bz,7,6),0,14)
+    mat[box(bx,bz,7,6)<0]=13
+# No stems or trunks in the bridge approaches and farm fence lines.
+for bx,bz,L in [(310,18,29),(386,14,30),(332,45,41),(134,117,17),(-580,75,44),(-515,-2,38),(220,318,46),(872,81,32)]:
+    strip=(abs(z-bz)<1)&(x>=bx-1)&(x<=bx+2.5*L)&(mat<3)
+    mat[strip]=13
+mat[cross&(road<1.25)&(mat!=4)]=11
+mat[(wood<2)&(mat!=4)]=9
+# Keep gangways on both sides of County Route 6 continuous.
+mat[(abs(x-37)<3.5)&(z>=104)]=12
+mat[(abs(x+46)<3.5)&(z<=-92)&~cross]=12
+mat[(abs(z-24)<4)&((x< -114)|(x>=218))&~cross]=12
+h[(mat==12)|(mat==11)&cross]=0
+# Progressively bench the fording track, preserving a shallow bed.
+shoal=(abs(z-390)<3)&(abs(x-682)<22)
+h[shoal]=np.maximum(np.minimum(h[shoal],np.abs(x[shoal]-682)*.32-6),water[shoal]-.2)
+mat[shoal&(h>water)]=9
+mat[shoal&(h<=water)]=4
 meta=dict(bounds=[x0,z0,w,d],lots=lots,fields=fields,roads=roads,creek_m=round(float(s[-1]-98)),heights=[round(float(h.min()),2),round(float(h.max()),2)],coverage=np.bincount(mat.ravel()).tolist())
 name='trial' if trial else 'fork'
 (out/(name+'.json')).write_text(json.dumps(meta,indent=1)+'\n')
