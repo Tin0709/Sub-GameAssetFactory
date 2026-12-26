@@ -1,0 +1,59 @@
+extends SceneTree
+## Verify loaded shore geometry against the same quantised bed used in tiles.py.
+func _initialize():
+	run.call_deferred()
+
+func run():
+	change_scene_to_file("res://scenes/dev/world/World.tscn")
+	await scene_changed
+	var valley=current_scene.valley
+	var rocks=0
+	var pools=0
+	var reeds=0
+	var clusters=0
+	var errors=0
+	var saplings=0
+	for tile in valley.sizes:
+		var wet=false
+		for z in range(tile.y,tile.y+50):
+			var start=valley.index(tile.x,z)*3
+			for index in range(start,start+150,3):
+				if valley.land[index]==4:
+					wet=true
+					break
+			if wet:break
+		if not wet:continue
+		clusters+=1
+		for tree in valley.flora.stands[tile]:
+			var p=tree.origin
+			if valley.kind(p.x,p.z) in [3,5] and p.x==floorf(p.x)+.5 and p.z==floorf(p.z)+.5:
+				saplings+=1
+				if absf(p.y-valley.ground(p.x,p.z)+.08)>.001:errors+=1
+				for axis in [Vector3.LEFT,Vector3.RIGHT,Vector3.FORWARD,Vector3.BACK]:
+					for j in 4:
+						var edge=p+axis*j
+						if valley.kind(edge.x,edge.z) in [9,10,11,12,13,14]:
+							print("VERGE ",p,edge)
+							errors+=1
+		var state=[{},0,0]
+		for step in 5:valley.flora.seed_strip(tile,state)
+		for id in [17,18]:
+			for t in state[0].get(id,[]):
+				var p=t.origin
+				if valley.kind(p.x,p.z)!=4:continue
+				var index=3*valley.index(p.x,p.z)
+				var still=valley.land[index+1]==0
+				var bed=valley.top[index/3]
+				var depth=roundf((valley.land[index+2]-128.)/34.)*.5-(0. if still else .05)
+				var face=bed+depth
+				if abs(p.z-390.)<5. and abs(p.x-682.)<20.:errors+=1
+				if id==18:
+					var size=t.basis.get_scale()
+					if p.y-.84*size.y>bed or p.y+.403*size.y<face or still:errors+=1
+					rocks+=1
+				else:
+					if absf(bed-p.y)>.001 or depth>.51:errors+=1
+					if still:pools+=1
+					else:reeds+=1
+	print("BANKS ",clusters," stone ",rocks," pool ",pools," moving ",reeds," saplings ",saplings," errors ",errors)
+	quit(int(errors>0 or rocks<10 or pools<10 or saplings<20 or reeds<10))

@@ -227,13 +227,17 @@ void fragment(){
    float sheen=smoothstep(.18,.94,grazing+ripple*.24);
    dye=mix(vec3(.122,.321,.333),vec3(.385,.578,.481),shallow);
    dye=mix(dye,vec3(.531,.706,.773),sheen*.69);
-   float foam=smoothstep(.28,.46,ripple)*(.12+.24*shallow);
+   // A gravel bed shows through the shallows. A calm oxbow carries
+   // fewer froth streaks than the drop at a moving reach.
+   float gravel=smoothstep(-.22,.43,mottled+.42*grain);
+   dye=mix(dye,vec3(.416,.39,.256)+vec3(.245,.254,.237)*gravel,shallow*(.55-.36*sheen));
+   float foam=smoothstep(.28,.46,ripple)*(.12+.21*shallow)*(still?.16:1.);
    if(abs(n.y)<.42)foam+=.22;
    dye=mix(dye,vec3(.826,.862,.765),foam);
    ao=1.;
    variation=grain*.029+ripple*.135+patchwork*.15;
-   ROUGHNESS=.44;
-   SPECULAR=.29;
+   ROUGHNESS=.51+.08*shallow;
+   SPECULAR=.205;
  }else{ROUGHNESS=.94;SPECULAR=.08;}
  ALBEDO=pow(max(vec3(.02),dye*(1.+variation)),vec3(2.2))*ao;
 }

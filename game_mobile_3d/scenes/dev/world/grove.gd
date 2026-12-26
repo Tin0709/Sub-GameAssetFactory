@@ -96,6 +96,16 @@ func setup(m,t):
 		var mesh=batch.commit()
 		mesh.surface_set_material(0,mat)
 		herbs.append(mesh)
+	# Gravel breaks the surface only in shallow clusters. The bottom extends
+	# through the bed even at the highest accepted water depth.
+	batch=SurfaceTool.new()
+	batch.begin(Mesh.PRIMITIVE_TRIANGLES)
+	Ecology.chip(batch,Vector3(0,-.405,.04),Vector3(.84,1.01,.74),Color("56554b"),Color("94907b"))
+	Ecology.chip(batch,Vector3(.229,-.324,-.32),Vector3(.41,.67,.322),Color("575446"),Color("af9c7c"))
+	var shingle=batch.commit()
+	shingle.surface_set_material(0,mat)
+	herbs.append(shingle)
+
 func maize():
 	# One stalk per metre. Two-sided tapered leaves share the crop wind mask.
 	for yaw in [0.,PI*.5]:
@@ -196,11 +206,17 @@ func canopy(key):
 	var groups={}
 	var trunks=[]
 	var shelter=[]
+	var shore=[]
 	for j in 10:
 		for i in 10:
 			var x=key.x+i*5+rand()*4+.5
 			var z=key.y+j*5+rand()*4+.5
 			var k=map.kind(x,z)
+			if k in [3,5]:
+				var u=floori(x)
+				var v=floori(z)
+				var stand=sin(.091*u+.033*v)+cos(.126*v-.067*u)
+				if stand>-.21 and absi(hash(Vector2i(u,v)))%10<8:shore.append(Vector2(u+.5,v+.5))
 			if k==19 and map.land[map.index(x,z)*3+2]==255:
 				shelter.append(Vector2(x,z))
 			if k not in [0,1,2,3]:continue
@@ -236,6 +252,26 @@ func canopy(key):
 		groups[id].append(tr)
 		trunks.append(tr)
 	rng.state=state
+	for point in shore:
+		var u=point.x
+		var v=point.y
+		if absf(v-390.)<7. and absf(u-682.)<25.:continue
+		if absf(v-24.)<12. or absf(u+46.)<9. or absf(u-214.)<6.:continue
+		var open=true
+		for gap in [Vector2.LEFT,Vector2.RIGHT,Vector2.UP,Vector2.DOWN,Vector2(-.7,.7),Vector2(.7,.7),Vector2(-.7,-.7),Vector2(.7,-.7)]:
+			if map.kind(u+3.*gap.x,v+3.*gap.y) in [9,10,11,12,13,14]:open=false
+		if not open:continue
+		var root=Vector3(u,map.ground(u,v)-.08,v)
+		for stem in trunks:
+			if stem.origin.distance_squared_to(root)<11.:open=false
+		if not open:continue
+		var bits=absi(hash(Vector2i(floori(v),floori(u))))
+		var id=[2,3,4,4,4][bits%5]
+		var size=.32+.0016*((bits>>5)&255)
+		var tr=Transform3D(Basis(Vector3.UP,(bits%4)*PI*.5).scaled(Vector3.ONE*size),root)
+		if not groups.has(id):groups[id]=[]
+		groups[id].append(tr)
+		trunks.append(tr)
 	for t in trunks:
 		var idx=map.index(t.origin.x,t.origin.z)*3
 		if map.land[idx]<=2:
@@ -361,7 +397,26 @@ func seed_strip(key:Vector2i,state:Array):
 						if not groups.has(4):groups[4]=[]
 						groups[4].append(Transform3D(Basis(Vector3.UP,angle).scaled(Vector3(.89,size,.89)),loc))
 				continue
-			if k==4 or k==9 or (k>=11 and k<=14):continue
+			if k==4:
+				var level:=pixels[3*idx+2]
+				if (level==158 or level==162 or level==192) and not (abs(z-390)<6 and abs(x-682)<21):
+					var b:=hash(Vector2i(x,z))
+					var quiet:=pixels[3*idx+1]==0
+					var pocket:=sin(x*.382-z*.184)+cos(.711*z+x*.179)
+					if pocket>(-.34 if quiet else .28 if level==158 else .91) and (b&255)<(198 if quiet else 135 if level==158 else 79):
+						var surface:=heights[idx]+(level-128.)/68.
+						var reed:=quiet or (level==158 and ((b>>8)&7)<4)
+						var id:=17 if reed else 18
+						var size:=.7+.002*float((b>>10)&255)
+						var radius:=.51+((b>>12)&31)*.011
+						var root:=Vector3(x+.5,heights[idx] if reed else surface-.48+radius*.3,z+.5)
+						root.x+=float(((b>>18)&15)-8)*(.021 if reed else .008)
+						root.z+=float(((b>>23)&15)-8)*(.021 if reed else .008)
+						var scale:=Vector3(size,size+.38,size) if reed else Vector3(radius,1.08,radius)
+						if not groups.has(id):groups[id]=[]
+						groups[id].append(Transform3D(Basis(Vector3.UP,(b&3)*PI*.5).scaled(scale),root))
+				continue
+			if k==9 or (k>=11 and k<=14):continue
 			if k<=2 and pixels[3*idx+2]==255:continue
 			var row:=k>=6 and k<=8
 			if not row and rng.randf()>.68+.27*sin(x*.24+cos(z*.315)):continue
