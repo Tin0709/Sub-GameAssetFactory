@@ -1,5 +1,7 @@
 extends "res://scenes/dev/architecture/creek/farm_kit.gd"
 
+var county_access:=false
+
 func build(index:int):
 	name="Holloway Implements"
 	prepare_lot(index,7.,4.)
@@ -109,6 +111,13 @@ func yard():
 	end_item()
 	for a in [[12.,52.,90,10],[12.,15.,90,9],[12.,-5.,90,5],[-13.,66.,90,7],[-13.,43.,-90,1],[-31.,43.,0,7],[-31.,66.,0,7],[-31.,66.,90,9]]:
 		at(a[0],0,a[1],a[2])
+		if county_access and a[1]==52.:
+			# Same frontage ID and end posts, two clear runs flanking the
+			# signed driveway. Local +X points east after the site rotation.
+			rails(str(a[0],"_",a[1],"_",a[2]),2,false,2.19)
+			at(12.,0,41.42,90.)
+			rails("mill_east",6,false,(25.5-10.58)/6.)
+			continue
 		# Close each surveyed interval, with one owner for a shared corner post.
 		var across:bool=a[2]==0
 		var stride:=18./7. if across else (23./9. if a[0]==-31. else (20./9. if a[1]==15. else 2.55))

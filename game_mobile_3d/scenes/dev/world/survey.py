@@ -227,6 +227,12 @@ mat[(wood<2)&(mat!=4)]=9
 mat[(abs(x-37)<3.5)&(z>=104)]=12
 mat[(abs(x+46)<3.5)&(z<=-92)&~cross]=12
 mat[(abs(z-24)<4)&((x< -114)|(x>=218))&~cross]=12
+if not trial:
+    # Carry the county surface over the former CP09 display pad. The stone
+    # apron leaves a cut for the existing pair of tracks at the farmhouse.
+    mill=(x>=116)&(x<218)
+    mat[mill&(abs(z-24)<6)&~((z<24)&(abs(x-155)<3))&~((z>24)&(x<122))]=11
+    mat[mill&(abs(z-24)<4)]=12
 h[(mat==12)|(mat==11)&cross]=0
 # Progressively bench the fording track, preserving a shallow bed.
 shoal=(abs(z-390)<3)&(abs(x-682)<22)

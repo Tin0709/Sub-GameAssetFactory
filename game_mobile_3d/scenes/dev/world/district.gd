@@ -126,7 +126,7 @@ func build(_index:int)->void:
 	add_child(solid)
 	fork(true)
 	street_lights=true
-	preload("../architecture/creek/holloway_site.gd").new().build(self)
+	preload("../architecture/creek/holloway_site.gd").new().build(self,not trial)
 	var mercer=preload("../architecture/creek/mercer.gd").new()
 	add_child(mercer)
 	mercer.position=Vector3(364,6,-98)

@@ -163,15 +163,53 @@ void fragment(){
  }
  if(k==1 && grain>.37 && mottled>.09)dye=mix(dye,vec3(.58,.395,.165),.65);
  if(k==12){
-    variation*=.46;
-    if(broad>.316 && mottled<.117)variation-=.072;
-    if(broad>.355 && abs(mottled+grain*.12)<.035)variation-=.17;
-    vec2 f=abs(p.xz-vec2(p.z<0.?-46.:37.,24.));
-    float t=min(f.x,f.y);
-    float visibility=1.-smoothstep(.065,.4,max(fwidth(t),.0));
-    if((f.y<3.99 || (f.x<3.49 && (p.z< -92. || p.z>104.))) && max(f.x,f.y)>4.8){
-     if(abs(t-.135)<.057)dye=mix(dye,vec3(.934,.727,.298),visibility);
-     if(abs(t-(f.y<f.x?3.66:3.18))<.072)dye=mix(dye,vec3(.846,.815,.698),visibility);
+    // Mill Road and County 6 have different centre offsets and white lines.
+    // Use real road coordinates so an intersection never rotates the paint.
+    float mill=abs(p.z-24.);
+    float county=abs(p.x-(p.z<0.?-46.:37.));
+    bool ew=mill<4.01;
+    bool trunk=ew || (county<4.01 && (p.z< -92. || p.z>104.));
+    float along=ew?p.x:p.z;
+    float across=ew?p.z-24.:p.x-(p.z<0.?-46.:37.);
+    float t=abs(across);
+    float footprint=max(fwidth(across),.0001);
+    float visibility=1.-smoothstep(.13,.67,footprint);
+    variation*=.55;
+    if(trunk){
+       float edge=ew?3.66:3.18;
+       float offset=t-edge;
+       float faded=smoothstep(-.4,.39,broad*.6+patchwork*.85);
+       // Aggregate, dark oil tracks and a mottled gravel shoulder.
+       float tires=abs(abs(t-edge*.5)-.759);
+       float track=1.-smoothstep(.082,.437,tires+.044*grain);
+       float mouth=ew ? (across>0.?min(abs(along+323.),abs(along-119.)):abs(along-155.)):
+                         min(abs(along-143.),across<0.?abs(along+126.):1000.);
+       float gravel=smoothstep(.16,.47,offset+mottled*.175+grain*.092);
+       gravel*=smoothstep(3.05,3.65,mouth);
+       dye=mix(dye,vec3(.562,.486,.392),gravel*.89);
+       variation+=gravel*(mottled*.2+grain*.26)-track*(.022+.066*faded);
+       // Narrow sealant beside a saw-cut repair. Stagger patches between lanes.
+       float side=across<0.?-1.:1.;
+       float block=floor((along+side*17.)/31.);
+       float seed=tex(vec2(block,side+13.));
+       float span=mod(along+side*17.,31.)-15.5+seed*11.;
+       vec2 box_dist=abs(vec2(span,t-edge*.51+seed*.82))-vec2(2.8+seed*3.1,1.01);
+       float repair=max(box_dist.x,box_dist.y)+mottled*.093;
+       float tar=1.-smoothstep(.017,.108,abs(repair));
+       if(seed>.156){
+          variation-=(.083*(1.-smoothstep(-.11,.13,repair))+.14*tar*visibility)*(1.-gravel);
+       }
+       float split=abs(fract((along+.24*broad+mottled*.14)/11.7)-.5);
+       variation-=.153*(1.-smoothstep(.0008,.0057,split))*visibility*faded;
+       // Integrate the line across a screen pixel instead of a hard on/off test.
+       float half_pixel=footprint*.5;
+       vec2 dist=abs(vec2(t-.134,offset));
+       vec2 bands=vec2(.053,.069);
+       vec2 coverage=clamp((min(dist+half_pixel,bands)-max(dist-half_pixel,-bands))/footprint,0.,1.);
+       float scuff=smoothstep(.11,.53,grain+mottled*.34+.22*faded);
+       float paint=visibility*(1.-scuff*(aged?.79:.39))*(aged?.78:1.);
+       dye=mix(dye,vec3(.915,.691,.278),coverage.x*paint);
+       if(mouth>3.27)dye=mix(dye,vec3(.874,.855,.755),coverage.y*paint);
     }
  }
  if(k==4){

@@ -7,6 +7,10 @@ def encode(style):
     y[pad<=0]=-.113
     y[mat==14]=-.06
     y[(road<=0)&(pad>0)&(mat==12)]=-.015
+    if not trial:
+        mill=(x>=116)&(x<218)&(abs(z-24)<6)
+        y[mill&(mat==12)]=-.015
+        y[mill&(mat==11)]=0.
     y=np.round(y,3).astype('f')
     def corners(v):
         b=np.pad(v,1,mode='edge')

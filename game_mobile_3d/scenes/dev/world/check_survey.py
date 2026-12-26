@@ -121,6 +121,9 @@ def audit(stem):
         for tag,x,z,yaw,t in info['lots']:
             a=heights[z-z0-8:z-z0+8,x-x0-10:x-x0+10]
             assert np.max(np.abs(a))<.12,(tag,a.min(),a.max())
+        # Mill Road crosses the old yard pad without a texture or height break.
+        reach=np.s_[20-z0:28-z0,116-x0:223-x0]
+        assert (surface[reach]==12).all() and np.allclose(heights[reach],-.015)
         assert np.all(np.abs(heights[surface==12])<.12)
         assert np.allclose(heights[(surface!=12)&(surface!=13)&(surface!=14)]*2,np.round(heights[(surface!=12)&(surface!=13)&(surface!=14)]*2))
     print(stem,len(counts),'cells',seams,'matched collider edges, near triangles median / p95 / peak',np.percentile(counts,[50,95,100]))

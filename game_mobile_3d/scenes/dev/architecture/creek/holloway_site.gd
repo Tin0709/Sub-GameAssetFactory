@@ -1,19 +1,21 @@
 extends RefCounted
 ## East of the 100 m town boundary. All lots face their approach in local +Z.
-func build(p):
+func build(p,county_surface:=false):
 	p.frame=Transform3D.IDENTITY
 	for spec in [[preload("farmhouse.gd"),144.,5.,0.],[preload("red_barn.gd"),176.,-18.,0.],[preload("tool_shed.gd"),200.,5.,-90.]]:
 		var lot=spec[0].new()
 		p.add_child(lot)
 		lot.position=Vector3(spec[1],0.,spec[2])
 		lot.rotation.y=deg_to_rad(spec[3])
+		if spec[0]==preload("tool_shed.gd"):lot.county_access=county_surface
 		lot.build(p.homes.size())
 		p.homes.append(lot)
 		p.buildings+=1
 	p.patch(159,-2,118,120,"869449",-.097)
-	p.patch(167,24,102,8.56,"817d70",-.039)
-	p.patch(167,24,102,6.961,"645f55",-.017)
-	for j in 17:p.patch(119+j*6,24,2.8,.132,"c79d54",-.004)
+	if not county_surface:
+		p.patch(167,24,102,8.56,"817d70",-.039)
+		p.patch(167,24,102,6.961,"645f55",-.017)
+		for j in 17:p.patch(119+j*6,24,2.8,.132,"c79d54",-.004)
 	p.poles([Vector2(92,29.25),Vector2(116,29.25),Vector2(142,29.25),Vector2(164,29.25),Vector2(191,29.25),Vector2(217,29.25)])
 	p.poles([Vector2(164,29.25),Vector2(164,13),Vector2(164,-6)])
 	path(p,Vector2(155.,21.),Vector2(157.,7.),5.73,.0)

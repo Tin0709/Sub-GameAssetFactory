@@ -93,6 +93,8 @@ func run():
 	for i in 5:await physics_frame
 	for z in [-41.,-35.,-29.]:
 		section("Orchard "+str(z),[Vector2(120,z),Vector2(151,z)],2.16,4.35,2.21)
+	section("Mill to barn",[Vector2(152.,22.24),Vector2(154.,21.15),Vector2(155.,18.81),Vector2(157.,7.),Vector2(176.,2.),Vector2(176.,-10.)],2.28,4.73,2.91)
+	section("Barn to Mill",[Vector2(176.,-10.),Vector2(176.,1.),Vector2(158.,6.5),Vector2(156.65,9.),Vector2(155.56,18.7),Vector2(156.3,20.86),Vector2(159.,22.)],2.28,4.73,2.91)
 	section("Paddock",[Vector2(138,-22.),Vector2(138,-11.)],2.08,4.02,2.)
 	world.teleport(72.,8.5)
 	for i in 10:await physics_frame
