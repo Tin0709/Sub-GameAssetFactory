@@ -26,6 +26,7 @@ var pitch:=0.
 var zoom:=1.
 var target:=Vector3.ZERO
 var old_time:=0
+var old_atlas:=0
 var old_distance:=0.
 var paused:=false
 var eyes:=false
@@ -185,6 +186,10 @@ func prepare(owner_lab)->void:
 			node.hide()
 	paused=lab.mill.paused
 	lab.mill.paused=true
+	# This inspection mode has at most three local shadow casters. Respect a
+	# smaller platform budget, and restore the caller's viewport on exit.
+	old_atlas=get_viewport().positional_shadow_atlas_size
+	get_viewport().positional_shadow_atlas_size=mini(old_atlas,2048)
 	old_distance=lab.lighting.sun.directional_shadow_max_distance
 	old_time=lab.lighting.minutes
 	lab.lighting.set_display(true,true)
@@ -217,6 +222,7 @@ func prepare(owner_lab)->void:
 
 func restore()->void:
 	for node in saved:node.visible=saved[node]
+	get_viewport().positional_shadow_atlas_size=old_atlas
 	lab.mill.paused=paused
 	lab.lighting.sun.directional_shadow_max_distance=old_distance
 	lab.lighting.set_minutes(old_time)

@@ -3,9 +3,7 @@ extends "res://tests/creek_04.gd"
 func run():
 	await setup()
 	print("ATLAS ",root.positional_shadow_atlas_size," / ",root.positional_shadow_atlas_16_bits)
-	if "--compact" in OS.get_cmdline_user_args():
-		root.positional_shadow_atlas_size=2048
-		root.positional_shadow_atlas_16_bits=true
+	if "--large-atlas" in OS.get_cmdline_user_args():root.positional_shadow_atlas_size=4096
 	await wait_frames(9)
 	match mode:
 		"views","isolate":await views()
