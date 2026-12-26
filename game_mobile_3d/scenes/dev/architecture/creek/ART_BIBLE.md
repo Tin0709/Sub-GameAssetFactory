@@ -53,4 +53,9 @@ Mốc CP05 đã được duyệt tại Sycamore Fork. Dùng chung bộ nội th�
 
 ### 07 · [Ba cửa hiệu Main Street](CP07.md)
 
-Chờ duyệt. Khi dùng lại dãy cửa hiệu, mỗi gian sở hữu tường biên trái, gian cuối khép đầu hồi. Mỗi mái có vùng cắt riêng. Duy trì chi tiết lớn ở tầm mắt Jade, các dãy hàng nhỏ dùng họa tiết liền khối. Vùng in mới ở cuối atlas 512 × 928, mã trên 287 tách khỏi chữ. Mã định danh 447 vị trí cũ đứng trước 105 vị trí mới. Đo lại ở cùng giới hạn khi camera tự động di chuyển vì lab có thể hạ về 30 FPS khi thiếu input.
+Đã duyệt tại f6bb37dc. Khi dùng lại dãy cửa hiệu, mỗi gian sở hữu tường biên trái, gian cuối khép đầu hồi. Mỗi mái có vùng cắt riêng. Duy trì chi tiết lớn ở tầm mắt Jade, các dãy hàng nhỏ dùng họa tiết liền khối. Vùng in mới ở cuối atlas 512 × 928, mã trên 287 tách khỏi chữ. Mã định danh 447 vị trí cũ đứng trước 105 vị trí mới. Đo lại ở cùng giới hạn khi camera tự động di chuyển vì lab có thể hạ về 30 FPS khi thiếu input.
+
+### 08 · [Sycamore Fork Community Church](CP08.md)
+
+Chờ duyệt. Kiểm tra cả thân tháp trên đường ngắm từ Jade đến camera. Khối cao có thể che lối đi trước khi Jade bước vào footprint. Khi đổi hàng ghế lấy giường tạm, đổi cả collider. Thử một tuyến đi xuyên suốt sau mỗi lần di chuyển cây. Kính dùng tranh pixel đục với vệt sáng theo hướng nắng riêng cho nhà thờ. Không dùng tọa độ cửa của nhà thờ cho công trình khác. Đo cả hai thứ tự bật và tắt trước khi kết luận về chi phí. Mở rộng cuối atlas và cuối danh mục để giữ nguyên dữ liệu đã duyệt.
+
