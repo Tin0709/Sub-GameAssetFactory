@@ -21,7 +21,25 @@ func run():
 		await process_frame
 		var street=current_scene.street
 		var b=street.home()
+		var lawn=b.get_node("ReviewLawn")
+		var surface:AABB=lawn.global_transform*lawn.mesh.get_aabb()
+		var contact:Texture2D=lawn.material_override.get_shader_parameter("contact")
+		assert(contact.get_size()==Vector2(96,96))
 		if rects.is_empty():
+			# Collision-only tests missed the 12 m forest skirting strips
+			# covering the western half of the physical review platform.
+			var area=Rect2(surface.position.x+.05,surface.position.z+.04,surface.size.x-.1,surface.size.z-.08)
+			for node in street.plan.get_children():
+				if not node is MultiMeshInstance3D:continue
+				var mm=node.multimesh
+				var box=mm.mesh.get_aabb()
+				for i in mm.instance_count:
+					var tx:Transform3D=node.global_transform*mm.get_instance_transform(i)
+					if tx.origin.y>0.:continue
+					var extent:AABB=tx*box
+					if extent.end.y<surface.end.y-.003:continue
+					if area.intersects(Rect2(extent.position.x,extent.position.z,extent.size.x,extent.size.z)):
+						failed.append(["floor",extent])
 			for barrier in street.plan.solid.get_children():
 				var a=barrier.global_transform*AABB(-barrier.shape.size*.5,barrier.shape.size)
 				if a.end.y>.095:rects.append(a)

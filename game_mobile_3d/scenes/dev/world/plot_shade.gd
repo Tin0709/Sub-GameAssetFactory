@@ -4,7 +4,7 @@ extends RefCounted
 const PITCH=3
 const SIDE=32
 const SIZE=SIDE*PITCH
-var page=Image.create_empty(8*SIZE,8*SIZE,false,Image.FORMAT_R8)
+var page:Image
 var corner:Vector2i
 var origin:Vector2
 var plan
@@ -27,7 +27,32 @@ func rect(center:Vector2,half:Vector2,angle:float,fade:float,value:float):
 			if opacity>page.get_pixel(corner.x+x,corner.y+y).r:
 				page.set_pixel(corner.x+x,corner.y+y,Color(opacity,0.,0.))
 
+# Lab only. A single pad follows the active sample, so rebuilding the
+# selection also releases the last contact texture (9 KiB, no extra light).
+func review_floor(b):
+	page=Image.create_empty(SIZE,SIZE,false,Image.FORMAT_R8)
+	origin=-Vector2.ONE*16.
+	rect(Vector2.ZERO,Vector2(b.width,b.depth),0.,1.32,.82)
+	for part in b.solid.get_children():
+		var tx:Transform3D=part.transform
+		var half:Vector3=part.shape.size*.5
+		if tx.origin.y-half.y>.18:continue
+		if absf(tx.origin.x)+half.x<b.width and absf(tx.origin.z)+half.z<b.depth:continue
+		rect(Vector2(tx.origin.x,tx.origin.z),Vector2(half.x,half.z),tx.basis.get_euler().y,.59,.51)
+	var pad=MeshInstance3D.new()
+	pad.name="ReviewLawn"
+	pad.mesh=BoxMesh.new()
+	pad.mesh.size=Vector3(34.32,.19,28.6)
+	pad.position.y=-.121
+	pad.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var turf=ShaderMaterial.new()
+	turf.shader=preload("review_lawn.gdshader")
+	turf.set_shader_parameter("contact",ImageTexture.create_from_image(page))
+	pad.material_override=turf
+	b.add_child(pad)
+
 func bake(district,land):
+	page=Image.create_empty(8*SIZE,8*SIZE,false,Image.FORMAT_R8)
 	plan=district
 	var tile=0
 	var saved=district.frame

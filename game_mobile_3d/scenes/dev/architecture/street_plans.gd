@@ -65,8 +65,7 @@ func build(index:int)->void:
 	if review_pad:
 		frame=Transform3D.IDENTITY
 		reserve(REVIEW_CENTER.x,REVIEW_CENTER.z,35.,30.,2.)
-		patch(REVIEW_CENTER.x,REVIEW_CENTER.z,34.32,28.6,"869449",-.092)
-	woodland()
+	woodland(review_pad)
 
 # Keep woodland RNG stable outside the motel plot and sight triangle.
 func tree(x:float,z:float,h:float,y:=0.,street:=true)->void:

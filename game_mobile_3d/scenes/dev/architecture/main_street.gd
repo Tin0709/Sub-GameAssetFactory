@@ -317,6 +317,7 @@ func preview_lot(lot:String)->void:
 	sample.position=plan.REVIEW_CENTER
 	sample.rotation.y=PI
 	sample.build_lot(lot)
+	preload("../world/plot_shade.gd").new().review_floor(sample)
 	sample.condition(aged)
 	sample.param("finish_mode",plan.market.finish_mode)
 	sample.param("reveal_mode",plan.market.cover.mode)

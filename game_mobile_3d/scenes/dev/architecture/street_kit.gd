@@ -369,7 +369,7 @@ func tree(x:float,z:float,h:float,y:=0.,street:=true)->void:
 			box(x+pos.x*1.27,y+h*(offset+.07),z+pos.y*1.27,r*.24,h*.22,r*.23,leaf.lightened(.019*(j%5)))
 	crown=false
 
-func woodland()->void:
+func woodland(west_pad:=false)->void:
 	# Ridgelines continue beyond the 200 m playable survey.
 	for iz in range(-186,187,12):
 		for ix in range(-186,187,12):
@@ -387,6 +387,9 @@ func woodland()->void:
 						for k in 3:rng.randf()
 					continue
 				y=minf(y,roundf(.38*(absi(iz)-65)))
+			# The nominally flat fringe has its top at zero. On the
+			# CP12 extension it would cover the Mill Road floor and lawn.
+			if west_pad and ix==-102 and iz>=18 and iz<=54:y=-.137
 			box(ix,y*.5-1.,iz,12,y+2,12,"617144")
 			for j in (5 if edge<151 else 3):
 				tree(ix+rng.randf_range(-6,6),iz+rng.randf_range(-6,6),rng.randf_range(7,15),y,false)
