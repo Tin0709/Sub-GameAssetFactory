@@ -115,6 +115,12 @@ func tour_row():
 			for j in [[0,3],[2,4],[1,8]][i]:
 				u.action("shot"+str(j))
 				await shot47(state+str(i)+"_"+str(j),9)
+		s.set_lens(2)
+		s.target=s.home().to_global(Vector3(-.391,1.437,3.179))
+		s.orbit=PI+.613
+		s.pitch=.605
+		s.frame_view()
+		await shot47(state+"tapes",9)
 	s.command("fresh")
 	u.nav.go("row")
 	var interface_node=lab.get_node("Interface")
