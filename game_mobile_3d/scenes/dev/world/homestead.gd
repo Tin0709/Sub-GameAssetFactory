@@ -57,9 +57,10 @@ const BLOCKS=[
 	["Six-3",-63,-62,90,13.5],["Six-4",-67,-79,90,17.5]
 ]
 const CIVIC={
+	"Mill-G":["Pike Tire & Service","Xưởng sửa xe",10.62,6.7,"flat",.6,[10.55,-3.9,2.02],"none",0,0,"garage","ab6454","504f48",-7.],
 	"Mill-D":["June Diner","Quán ăn",7.9,5.,"flat",.62,[1.74,1.74,2.54],"none",0,0,"diner","ab6454","3c4449",0.],
 	"Oak-PO":["Sycamore Fork Post Office","Bưu điện",7.4,5.1,"hip",2.18,[2.63,2.63,2.47],"none",0,0,"postal","a4513e","394450",0.]}
-const CIVIC_SITES=[["Mill-D",-58.5,4,0,16.],["Oak-PO",34,-33,180,12.8]]
+const CIVIC_SITES=[["Mill-G",79,-3,0,23.],["Mill-D",-58.5,4,0,16.],["Oak-PO",34,-33,180,12.8]]
 static func recipe(id):
 	return CIVIC[id] if CIVIC.has(id) else LOTS[id]
 

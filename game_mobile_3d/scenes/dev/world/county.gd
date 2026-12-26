@@ -141,6 +141,15 @@ func lot_home(lot,urban:=false):
 		p.reserve(0,1.,source.width*2.+1.,source.depth*2.+4.)
 		p.shade(0,0,source.width*2.,source.depth*2.,1.4,.74)
 		p.buildings+=1
+	if id=="Mill-G":
+		p.patch(-7.,14.64,1.848,11.62,"bfb69f",.003)
+		for stripe in [-13.65,-10.91,-8.17,-5.91,-3.17]:
+			p.box(stripe,-.046,17.2,.107,.016,5.2,"e7b047")
+		for axle in [-.53,6.25]:
+			for s in [-1,1]:
+				p.patch(axle+s*.845,14.83,.241,10.95,"716d69",-.052)
+		p.frame=Transform3D.IDENTITY
+		return
 	if id=="Mill-D":
 		p.patch(0.,12.13,1.86,7.27,"cec5af",.008)
 		for i in 5:p.box(0.,.023,8.98+i*1.55,1.85,.012,.023,"756e62")

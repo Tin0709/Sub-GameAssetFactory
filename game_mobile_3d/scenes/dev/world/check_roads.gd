@@ -78,5 +78,9 @@ func run():
 			for side in [-1,1]:
 				var d=tangent.orthogonal()*route[4]*.25*side
 				section(str(a)+" toward "+str(b)+" lane "+str(side),[start+d,end+d],2.18,5.12,2.42)
+	world.teleport(72.,8.5)
+	for i in 10:await physics_frame
+	for x in [78.47,85.25]:
+		section("Pike bay "+str(x),[Vector2(x,21.5),Vector2(x,-3.)],2.18,5.25,2.29)
 	print("ROAD CHECK ",count," collisions on ",failed," routes")
 	quit(1 if failed else 0)

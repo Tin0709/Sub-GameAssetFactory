@@ -28,7 +28,7 @@ func poles(points:Array)->void:
 	super.poles(points)
 
 func mass(x,z,w,d,h,angle,kind:String,paint,accent,style:=0)->void:
-	if not trial and kind=="diner":return
+	if not trial and kind in ["diner","garage"]:return
 	map_roofs.append([Vector2(x,z),Vector2(w,d),-deg_to_rad(angle)])
 	super.mass(x,z,w,d,h,angle,kind,paint,accent,style)
 

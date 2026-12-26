@@ -1,4 +1,5 @@
 extends RefCounted
+const GARAGE_SHOTS={"face":[68,3.6,21,79,2,0],"entry":[71,1.69,9,72,1.6,3],"joint":[105,56,42,71,0,-5],"rear":[94,4,-14,79,2,-6],"office":[72.,1.62,2.89,70.4,1.3,-4],"lift":[80.7,1.74,2.6,78,1.49,-4],"tools":[78,1.69,-4.35,86,1.22,-6],"tires":[92,1.68,6.5,88,1.1,2]}
 const DINER_SHOTS={"face":[-52,2.3,21,-58,2.,7],"entry":[-59.7,1.65,13,-58.25,1.6,7],"joint":[-28,42,57,-48,1,5],"rear":[-65,5,-12,-58,2,5],"seats":[-58.7,1.58,7.9,-65,1.1,5.1],"bar":[-59.4,1.6,6,-53,1.2,4],"kitchen":[-58.7,1.6,1.7,-52,1.2,.5]}
 const SPOTS={
  "maple":[13.6,1.77,16,14.,2.,-27.],"receiving":[-32.,4.7,-42.,-22.,2.,-26.],
@@ -152,19 +153,22 @@ func run(w,path):
 				w.set_hour(m)
 				await snap(w,path,tag+"-%04d"%m)
 		return
-	if "diner" in w.args:
-		w.teleport(-58.25,14.5)
+	if "diner" in w.args or "garage" in w.args:
+		var garage="garage" in w.args
+		var shots=GARAGE_SHOTS if garage else DINER_SHOTS
+		if garage:w.teleport(72.,8.5)
+		else:w.teleport(-58.25,14.5)
 		await wait_frames(22)
 		await snap(w,path,"jade")
-		for key in DINER_SHOTS:
-			var spot=DINER_SHOTS[key]
+		for key in shots:
+			var spot=shots[key]
 			pose(w,spot)
 			for h in [480,930,1170,1260]:
 				w.set_hour(h)
 				await snap(w,path,key+"-%04d"%h)
 		w.cycle_state()
-		for key in ["face","bar"]:
-			pose(w,DINER_SHOTS[key])
+		for key in ["face","lift" if garage else "bar"]:
+			pose(w,shots[key])
 			w.set_hour(930)
 			await snap(w,path,key+"-after")
 		return

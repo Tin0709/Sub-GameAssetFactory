@@ -6,7 +6,7 @@ func run():
 	change_scene_to_file("res://scenes/dev/world/World.tscn")
 	await scene_changed
 	var w=current_scene
-	for key in ["Oak-PO","Mill-D"]:
+	for key in ["Oak-PO","Mill-D","Mill-G"]:
 		await tour(w,key)
 		if failed:
 			quit(1)
@@ -22,6 +22,8 @@ func tour(w,key):
 	var route=[Vector2(0,10.5),Vector2(0,3.25),Vector2(2.5,2.88),Vector2(-3.8,2.91),Vector2(-.32,2.86),Vector2(-.32,-1.58),Vector2(-3.45,-1.58),Vector2(-3.45,-7.82)]
 	if key=="Mill-D":
 		route=[Vector2(0,12.2),Vector2(0,2.),Vector2(-4.64,2.),Vector2(-6.16,2.),Vector2(-6.16,-2.21),Vector2(-6.16,2.),Vector2(-4.63,2.),Vector2(1.12,2.),Vector2(1.12,-2.21),Vector2(4.72,-2.21),Vector2(1.41,-2.21),Vector2(1.41,-7.82)]
+	if key=="Mill-G":
+		route=[Vector2(-7,11.5),Vector2(-7,3.3),Vector2(-5.67,3.3),Vector2(-5.67,-3.2),Vector2(-5.67,3.3),Vector2(-.53,3.3),Vector2(-.53,9.),Vector2(-.53,-3.6),Vector2(6.25,-3.6),Vector2(6.25,9.5),Vector2(6.25,2.7),Vector2(3.,2.7),Vector2(3.,-8.7)]
 	for phase in 2:
 		if phase:w.cycle_state()
 		var start=b.to_global(Vector3(route[0].x,0.,route[0].y))
