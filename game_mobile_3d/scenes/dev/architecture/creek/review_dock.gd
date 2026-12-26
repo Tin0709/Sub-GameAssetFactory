@@ -252,7 +252,7 @@ const TIPS:={
 	"reveal2":"C  ·  Mở dần từ Jade, chuyển tiếp mềm ở viền",
 	"fold":"Thu gọn bảng  ·  Nhấn H để ẩn hoặc hiện toàn bộ giao diện",
 }
-func hint(p,s)->void:
+func hint(p,_s)->void:
 	var key:String=p.active
 	if not p.targets.has(key):return
 	var tip:String=TIPS.get(key,"")
@@ -268,4 +268,3 @@ func hint(p,s)->void:
 	var y:=77. if rect.position.y<70. else size.y-(94. if folded else 157.)
 	p.panel(Rect2(x,y,width,32),DARK,7)
 	p.text(x+13,y+21,tip,13,p.WHITE)
-

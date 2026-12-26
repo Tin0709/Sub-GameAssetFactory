@@ -291,11 +291,24 @@ func click_ui(key:String):
 	if not panel.targets.has(key):return
 	check(panel.press(panel.targets[key].get_center()*panel.ratio),key)
 
+func review_key(code:Key):
+	var event:=InputEventKey.new()
+	event.keycode=code
+	event.pressed=true
+	lab._unhandled_input(event)
+
 func review_ui():
 	var panel=lab.panel
 	lab.get_node("Interface").show()
 	await click_ui("finch")
 	await capture("station")
+	review_key(KEY_BRACKETLEFT)
+	check(s.review.shot==7,"wrap back")
+	review_key(KEY_BRACKETRIGHT)
+	check(s.review.shot==0,"wrap forward")
+	review_key(KEY_H)
+	check(not lab.get_node("Interface").visible,"hide")
+	review_key(KEY_H)
 	await click_ui("pair")
 	check(s.lens==1 and s.zoom==2.,"street overview")
 	await click_ui("lens3")
@@ -320,6 +333,8 @@ func review_ui():
 	await click_ui("tab2")
 	for key in ["leaves2","edges3","reveal0"]:await click_ui(key)
 	await capture("compare")
+	panel.hover(panel.targets.edges2.get_center()*panel.ratio)
+	await capture("tip")
 	check(s.plan.station.finish_mode==3 and s.plan.station.plants.variant==2 and s.plan.station.cover.mode==0,"controls")
 	await click_ui("tab3")
 	await click_ui("light")
@@ -328,7 +343,7 @@ func review_ui():
 	await capture("sun")
 	check(panel.clock.visible and lab.lighting.minutes==1320,"night")
 	panel.clock.value=1128
-	await click_ui("swap")
+	review_key(KEY_X)
 	check(s.covered and lab.lighting.minutes==810 and not s.plan.station.aged and m.finish_mode==2 and m.plants.variant==1 and m.cover.mode==2,"restore A")
 	await click_ui("swap")
 	check(not s.covered and lab.lighting.minutes==1128 and m.aged and not m.layers.story.visible and m.plants.variant==2,"return B")
@@ -344,6 +359,7 @@ func review_ui():
 	await capture("compact")
 	await click_ui("fold")
 	await click_ui("tab5")
+	await capture("plans")
 	await click_ui("layout0")
 	await click_ui("layout3")
 	check(s.plan.station!=null and s.layout==3,"back from studies")
