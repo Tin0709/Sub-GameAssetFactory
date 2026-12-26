@@ -53,6 +53,23 @@ func run():
 		m.mat.shader=old
 		await probe("control")
 		log_file.close()
+	elif mode=="play":
+		m=s.plan.station
+		s.command("fuel")
+		s.set_lens(3)
+		for j in 8:
+			s.next_stop()
+			s.orbit=deg_to_rad([43.,-21.,0.,55.,116.,-71.,63.,193.][j])
+			s.zoom=.56
+			await wait_frames(34)
+			await capture("jade"+str(j))
+		board("play")
+		s.command("age")
+		await street_eye("empty",Vector3(2.73,1.66,12.51),Vector3(0.,1.73,4.5))
+		await street_eye("sold",Vector3(-.74,1.56,3.72),Vector3(-1.92,1.23,-2.3))
+		board("after")
+		s.command("age")
+		await roof_check(m,Vector3(.14,1.561,3.325),Vector3(-1.85,1.,-2.34))
 	elif mode=="station":
 		m=s.plan.station
 		audit()
@@ -77,6 +94,20 @@ func run():
 	lab.command("back")
 	print("CP03 ",not fail)
 	quit(int(fail))
+
+func audit():
+	# Exclude all rotated parts, including hose bends around the local X axis.
+	var f:=FileAccess.open(out.path_join("parts.csv"),FileAccess.WRITE)
+	for node in m.find_children("*","MultiMeshInstance3D",true,false):
+		var mm:MultiMesh=node.multimesh
+		for i in mm.instance_count:
+			var t:Transform3D=mm.get_instance_transform(i)
+			var basis:=t.basis.orthonormalized()
+			if minf(basis.x.abs()[basis.x.abs().max_axis_index()],basis.y.abs()[basis.y.abs().max_axis_index()])<.999999:continue
+			var size:Vector3=(t.basis*Vector3.ONE).abs()
+			var prop:=mm.get_instance_custom_data(i)
+			f.store_csv_line([node.get_parent().name,t.origin.x,t.origin.y,t.origin.z,size.x,size.y,size.z,prop.r,prop.g])
+	f.close()
 
 func roof_check(b,cam:Vector3,focus:Vector3):
 	for i in 4:

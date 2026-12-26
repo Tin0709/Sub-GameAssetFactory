@@ -55,7 +55,7 @@ func update_cover()->void:
 	var f:Vector3=gas.to_local(target)
 	# Include the projection of the high pump roof for oblique gameplay views.
 	var offset:=Vector3(sin(orbit),0.,cos(orbit))*4.23/maxf(.15,tan(pitch))
-	var blocks:=gas.canopy.footprint.has_point(Vector2(f.x+offset.x,f.z+offset.z))
+	var blocks:bool=gas.canopy.footprint.has_point(Vector2(f.x+offset.x,f.z+offset.z))
 	gas.canopy_open=not covered or (follow and (gas.canopy.crosses(f) or blocks))
 	if actor:
 		var loc:Vector3=player.global_position
