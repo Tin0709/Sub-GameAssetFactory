@@ -114,7 +114,7 @@ func washroom(compact:=false)->void:
 	box(0,1.003,-.659,.653,.065,.391,MILK,CHINA,.021)
 	box(-.205,.915,-.469,.126,.037,.052,SILVER,METAL,.009)
 	# Mount on the vanity side in a narrow room.
-	if compact:frame=frame.translated_local(Vector3(1.654,0.,-.309)).rotated_local(Vector3.UP,PI).translated_local(Vector3(0.,0.,.174))
+	if compact:frame=frame.translated_local(Vector3(.887,0.,-.25)).rotated_local(Vector3.UP,PI).translated_local(Vector3(0.,0.,.02))
 	box(-.794,.81,.087,.161,.065,.267,IRON,METAL,.012)
 	box(-.671,.804,.087,.184,.181,.207,MILK,CLOTH,.042)
 	box(-.578,.778,.087,.014,.212,.191,"efdfca",CLOTH)
