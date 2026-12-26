@@ -491,8 +491,8 @@ func furnish()->void:
 	tub()
 	at(9.047,0,-.584,-90)
 	laundry()
-	at(8.317,0,-1.804)
-	table(2.235,.756,.924)
+	at(8.49,0,-1.879)
+	table(1.89,.756,.924)
 
 func mementos()->void:
 	if style!=0:return
@@ -512,13 +512,13 @@ func mementos()->void:
 	for k in [-1,1]:box(.574+k*.136,1.302,.294,.048,.113,.056,IRON,METAL,.009)
 	box(.574,1.37,.294,.32,.061,.067,IRON,METAL,.01)
 	# Half-repaired red radio, screws and open back on the workbench.
-	at(8.386,.928,-1.436)
+	at(8.386,.928,-1.654)
 	box(0,.128,0,.396,.251,.189,IRON,METAL,.014)
 	box(0,.139,.096,.341,.177,.019,INK)
 	for i in 4:box(-.122+i*.078,.12,.111,.043,.128,.029,"b79b5f",METAL,.007)
 	box(-.329,.012,0,.193,.018,.295,RED,METAL,.006)
 	# Brass fish on a walnut plinth. Paired rods belong to two generations.
-	at(7.767,.93,-1.693)
+	at(7.912,.93,-1.82)
 	box(0,.053,0,.509,.103,.269,CORD,WOOD,.014)
 	box(0,.21,0,.081,.26,.079,SUN,METAL,.015)
 	box(0,.356,0,.393,.201,.104,SUN,METAL,.033)
@@ -526,7 +526,7 @@ func mementos()->void:
 	for k in [-1,1]:box(.216,.351+.063*k,0,.099,.108,.106,SUN,METAL,.013)
 	box(-.165,.391,.059,.044,.041,.02,INK)
 	for i in 2:
-		at(7.142+i*.164,0,-1.21)
+		at(7.676+i*.164,0,-1.35)
 		box(0,1.+i*.168,0,.038,2.+i*.336,.036,IRON,METAL)
 		box(0,.36,0,.068,.629,.074,HONEY,WOOD,.016)
 		box(0,.594,.085,.114,.122,.105,RED,METAL,.021)
