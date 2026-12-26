@@ -218,6 +218,7 @@ func audit():
 		if cycle==0:
 			check(ui.catalog.items.size()==288,"lost items")
 			ui.set_scope(2)
+			ui.change("browse",2)
 			ui.find_text("giuong ngu")
 			check(ui.choices.size()==5,"Vietnamese search")
 			ui.find_text("creek.pump")

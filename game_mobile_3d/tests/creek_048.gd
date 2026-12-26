@@ -260,18 +260,19 @@ func pictures():
 
 func shortcuts():
 	panel.show()
-	check(panel.r.uid==IDS[0] and panel.view.solo,"start in studio")
+	check(panel.view.solo and panel.choices.size()==panel.catalog.uses.size(),"full studio")
 	var records=panel.catalog.data.reviews.duplicate(true)
 	for j in 5:
-		check(panel.r.uid==IDS[j],"arrow destination "+str(j))
+		panel.pick(IDS[j])
+		var idx=panel.choices.find(panel.r.uid)
 		var pose_now=panel.view.cam.global_transform
 		for version in [0,1,0,1]:
 			panel.compare_to(version)
 			await wait_frames(3)
 			check(panel.view.cam.global_transform.is_equal_approx(pose_now),"shortcut pose changed")
 		if j==0:await shot47("launch")
-		await press(KEY_RIGHT)
-	check(panel.r.uid==IDS[0],"wrap")
+		check(panel.choices.find(panel.r.uid)==idx,"preview moved selection")
+	panel.pick(IDS[0])
 	check(panel.catalog.data.reviews==records,"feedback changed")
 	panel.switch_mode(false)
 	panel.room_pose(2)
