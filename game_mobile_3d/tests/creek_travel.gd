@@ -94,6 +94,21 @@ func run():
 				await travel("parking",[[-5.74,-8.72],[6.36,-8.72],[13.488,-8.72],[13.488,3.3],[13.488,11.96],[3.41,11.96]])
 				await travel("mill",[[-7.45,18.],[-7.45,25.5],[-18.2,25.5],[-27.,25.5]])
 				await travel("west",[[-11.76,18.69],[-11.76,6.],[-11.76,-9.18],[-5.74,-9.18]])
+			if s.plan.homes.size()>7:
+				for idx in range(5,8):
+					m=s.plan.homes[idx]
+					var cross=-.24 if idx==6 else -1.019
+					await travel("entry",[[0.,10.],[0.,5.5],[0.,cross],[-2.91,cross],[-2.91,-4.29],[-2.91,-9.51]])
+					for x in [-2.93,2.937]:await travel("run"+str(x),[[0.,cross],[x,cross],[x,2.39]])
+					await travel("stock",[[-2.91,-5.221],[2.698,-5.221]])
+					await travel("east",[[0.,4.148],[2.983,4.148],[2.983,1.812]])
+					if idx!=6:
+						await travel("till",[[0.,4.057],[-1.99,4.057]])
+						await travel("clerk",[[-3.875,3.212],[-3.875,5.281],[-3.875,5.59]])
+					else:
+						await travel("rx",[[-2.9,-2.42],[2.93,-2.42]])
+						await travel("wait",[[0.,4.104],[-3.29,4.104]])
+				await travel("sidewalk",[[3.,9.51],[-6.,9.51],[-16.,9.51],[-23.,9.51]])
 		else:break
 	report.close()
 	print("WALK ",passed,"/",attempts)

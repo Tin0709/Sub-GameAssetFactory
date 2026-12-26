@@ -40,14 +40,14 @@ func build(index:int)->void:
 	mat.set_shader_parameter("tenant",tenant+1)
 	cover.setup(mat,[layers.roof])
 	condition(false)
-	stops=[["Cửa chính",0,8.46],["Quầy bên trái",0,4.637],["Tủ bên phải",3.02,1.6],["Giữa cửa hàng",0,2.458],["Cuối lối đi",0,-1.218],["Kho hàng",-2.9,-5.22],["Nhận hàng",-2.9,-8.68],["Mặt phố",0,9.94]]
+	stops=[["Cửa chính",0,8.46],["Quầy bên trái",0,4.637],["Tủ bên phải",3.02,1.6],["Giữa cửa hàng",0,2.458],["Cuối lối đi",0,-.24 if tenant==1 else -1.218],["Kho hàng",-2.9,-5.22],["Nhận hàng",-2.9,-8.68],["Mặt phố",0,9.94]]
 	shots=[["Mặt tiền",-2.29,1.69,16.8,0,2.37,6.5],["Qua cửa",0,1.62,6.03,0,1.25,-2.6],
 		["Quầy",-.17,1.56,5.958,-3.473,1.133,4.1],["Tường bên",1.43,1.61,3.22,4.5,1.27,1.35],
 		["Kệ hàng",3.099,1.52,2.571,1.39,1.042,1.326],["Gian sau",-2.909,1.56,-4.491,1.534,1.325,-5.36],
 		["Hẻm giao hàng",-5.738,2.11,-14.3,-.91,1.94,-7.],
 		["Trưng bày",.102,1.477,3.55,3.706,1.26,5.79],["Cuối cửa hàng",-2.89,1.59,-1.059,1.122,1.32,-2.965],
 		["Dọc phố",-6.477,1.54,11.667,1.39,2.21,7.28]]
-	if tenant==1:shots[2]=["Quầy thuốc",-.61,1.59,-.336,1.73,1.297,-2.64]
+	if tenant==1:shots[2]=["Quầy thuốc",-.46,1.59,.431,1.73,1.297,-2.64]
 	if tenant==2:shots[7]=["Phim mới",.08,1.51,3.947,3.24,1.372,6.279]
 
 func illumination(x:float,z:float,_level:int)->Color:
@@ -182,7 +182,7 @@ func front_sign():
 		box(0,3.061,8.694,w+.036,.089,.094,trim,METAL,0,.55)
 		box(0,2.902,8.697,w+.027,.067,.096,WHITE_INK if tenant==1 else "ffabcc",METAL,0,.839)
 	for x in [-2.91,0.,2.91]:
-		box(x,2.819,8.078,1.129,.125,.212,lamp_tone,CHINA,0,1.26)
+		box(x,2.955 if tenant==0 else 2.79,8.078,1.129,.125,.212,lamp_tone,CHINA,0,1.26)
 		emitter(x,2.598,8.208,4.16,1.95,3)
 const GOLDEN="ffcd65"
 
@@ -243,7 +243,7 @@ func fit_out():
 	box(0,.019,.36,1.47,.005,.049,trim,CLOTH)
 	for i in 2:
 		var side=2*i-1
-		at(side*1.435,0,1.421,side*90)
+		at(side*1.435,0,2.034 if tenant==1 else 1.421,side*90)
 		sales_rack("aisle"+str(i),3.166,true,i)
 		at(4.487,0,.091+2.387*i,-90)
 		sales_rack("wall"+str(i),2.315,false,i+2)
@@ -286,13 +286,14 @@ func sales_rack(slot,w,island,j):
 	for s in [-1,1]:
 		box(s*(w*.5-.049),h*.5+.079,0,.098,h-.158,d,label,METAL,.012)
 	for i in rows+1:
+		if not island and tenant==0 and j in [2,3] and i in [3,4]:continue
 		box(0,.179+i*.405,0,w-.196,.078,d,steel if i!=rows else trim,METAL)
 	for side in ([1,-1] if island else [1]):
 		frame=root.rotated_local(Vector3.UP,PI if side<0 else 0.)
 		layer="decor"
 		part_name="Đầu kệ"
-		box(0,h-.002,side*z,1.748,.278,.103,label,METAL)
-		word(title,0,h-.002,side*z+.055,.023,WHITE_INK,.09)
+		box(0,h+.153,side*z,1.748,.278,.103,label,METAL)
+		word(title,0,h+.153,side*z+.055,.023,WHITE_INK,.09)
 		part_name="Hàng hóa"
 		for i in rows:
 			var count_run=3 if w>2.8 else 2
@@ -433,9 +434,9 @@ func hardware():
 		end_item()
 
 func pharmacy():
-	at(1.159,0,-1.873)
+	at(1.159,0,-1.28)
 	till(4.736)
-	at(-.572,.994,-1.868)
+	at(-.572,.994,-1.274)
 	tag_item("desk_phone","Điện thoại hiệu thuốc","office","rx","linen",SOURCE+"pharmacy")
 	box(0,.082,0,.433,.164,.281,CREAM,ink(57,PLASTIC))
 	box(0,.223,-.069,.491,.118,.123,IRON,PLASTIC,.03)
@@ -517,6 +518,7 @@ func video_shop():
 	at(.586,.888,-6.124)
 	box(0,.055,0,.263,.11,.174,CREAM,ink(57,CLOTH))
 	at(1.313,1.919,-6.787)
+	box(0,0,-.029,3.23,.818,.079,CREAM,WOOD)
 	word("PINE HOLLOW",0,.17,.02,.042,BROWN)
 	word("MOTEL",0,-.17,.02,.045,BROWN)
 const NAVY_CASE="302536"
