@@ -113,6 +113,7 @@ func build_lot(id:String,defer_fit:=false):
 		if not batches.has(key):batches[key]={}
 	if address in LOTS:
 		preload("backyard.gd").dress(self)
+		preload("front_garden.gd").plant(self)
 	batch_glass(layers.glass)
 	if not defer_fit:fit()
 	finish()
@@ -460,9 +461,7 @@ func build_entry():
 	Frontage.wrap(self)
 
 func approach(face):
-	var paving=11.-face
-	for j in 4:
-		box(entrance,-.065,face+(j+.5)*paving/4.,1.77,.137,paving/4.-.022,"c3b598",STONE,.006)
+	preload("front_garden.gd").path(self,face)
 
 func build_wing():
 	var wing=spec[7]

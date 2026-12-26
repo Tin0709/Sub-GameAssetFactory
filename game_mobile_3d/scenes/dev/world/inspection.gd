@@ -430,7 +430,7 @@ func run(w,path):
 		if "fronts" in w.args:
 			for row in w.street.plan.yards:
 				var b=row[2]
-				if not b.address.begins_with(w.args[w.args.find("fronts")+1]):continue
+				if b.address not in b.LOTS or ("all" not in w.args and not b.address.begins_with(w.args[w.args.find("fronts")+1])):continue
 				for view in [[6.,5.,19.],[-6.,1.73,14.]]:
 					var eye=b.to_global(Vector3(view[0],view[1],view[2]))
 					var aim=b.to_global(Vector3(0,2.2,0))
