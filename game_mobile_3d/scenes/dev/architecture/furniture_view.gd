@@ -247,6 +247,7 @@ func redraw_view():
 	s.visible=false
 	s.lab.lighting.sun.visible=saved_sun and mode==1
 	lighting.visible=mode!=1
+	neutral.background_color=Color("354144") if mode==3 else Color("a4a5a6")
 	cam.environment=s.view.environment if mode==1 else neutral
 	cam.make_current()
 	world=Node3D.new()
@@ -266,7 +267,7 @@ func redraw_view():
 	ground.mesh=plane
 	ground.position=base-Vector3.UP*.002
 	var mat=StandardMaterial3D.new()
-	mat.albedo_color=Color("838688")
+	mat.albedo_color=Color("364345") if mode==3 else Color("838688")
 	mat.roughness=1.
 	ground.material_override=mat
 	seat.add_child(ground)

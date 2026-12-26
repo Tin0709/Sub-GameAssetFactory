@@ -49,10 +49,11 @@ func run():
 	var v=panel.view
 	var poses={}
 	var restore_eyes=mode=="refEyes"
+	var diagnostic="--diagnostic" in args
 	var reshoot="--inserts" in args
 	if restore_eyes:out=base_dir+"/proof0"
 	var original=base_dir+"/proof0/poses.json"
-	if (reshoot or mode!="proof0") and FileAccess.file_exists(original):poses=JSON.parse_string(FileAccess.get_file_as_string(original))
+	if (reshoot or diagnostic or mode!="proof0") and FileAccess.file_exists(original):poses=JSON.parse_string(FileAccess.get_file_as_string(original))
 	var seen={}
 	var book=[]
 	var targets="produce bowl sink microwave tissue folders checkout squeegee bin ice kitchen plate fridge trophy rod toolbox laundry radio journal rug tub planter fabric line deskphone landline desk_phone dial extinguisher ladder brewer percolator hydrant turnout claw saw spanner torch spade axe skip aid_kits rx_fridge bootrack feed vanity register service shop_till coffee trough mug cart hayfork waterbutt stocktank books post tools repair toys sewing bivouac ruralmail".split(" ")
@@ -78,8 +79,12 @@ func run():
 		if not poses.has(key):poses[key]=[v.span,v.focus.x,v.focus.y,v.focus.z]
 		var pose=poses[key]
 		for j in (0 if restore_eyes else (1 if mode=="check" else 5)):
+			if diagnostic and j!=3:continue
 			v.mode=[0,0,2,3,4][j]
 			v.redraw_view()
+			# Give both versions the same contrast floor, including the frozen CP10 pack.
+			v.neutral.background_color=Color("354144") if j==3 else Color("a4a5a6")
+			if j==3:v.ground.material_override.albedo_color=Color("364345")
 			v.angle=[.39,3.63,-.32,-.67,.48][j]
 			v.tilt=[.56,.4,.79,.31,.54][j]
 			if r.id in ["creek.plate","creek.rug","creek.folders","creek.journal"]:v.tilt+=.23
@@ -90,7 +95,7 @@ func run():
 			v.orbit()
 			v.cam.h_offset=0.
 			await snap(key+"_"+str(j))
-		if mode=="check":continue
+		if mode=="check" or diagnostic:continue
 		s.command("aged" if key in ["s46","s332"] else "fresh")
 		v.mode=0
 		v.solo=false
