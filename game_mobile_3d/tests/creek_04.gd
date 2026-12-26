@@ -5,12 +5,12 @@ func run():
 	for h in s.plan.homes:
 		m=h
 		lab.lighting.set_minutes(930)
-		wide(31,26,16.8,Vector3(0,1.31,1.4))
+		wide(211,26,16.8,Vector3(0,1.31,1.4))
 		await capture(m.name+"-day")
 		if mode=="block":continue
 		s.command("roof")
 		await wait_frames(33)
-		wide(-3,80,15.2,Vector3(.48,0,0))
+		wide(177,80,15.2,Vector3(.48,0,0))
 		await capture(m.name+"-plan")
 		s.command("roof")
 		await wait_frames(33)
@@ -22,4 +22,5 @@ func run():
 	quit(int(fail))
 
 func capture(label:String):
+	s.update_cover()
 	await capture_viewport(label)
