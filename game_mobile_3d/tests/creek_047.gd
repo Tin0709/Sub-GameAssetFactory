@@ -218,6 +218,8 @@ func audit():
 		await wait_frames(3)
 		if cycle==0:
 			check(ui.catalog.items.keys().filter(func(k):return not k.begins_with("house3/") and not k.begins_with("house4/")).size()==288,"lost items")
+			if s.plan.homes.size()>=4:
+				check(ui.catalog.items.keys().filter(func(k):return not k.begins_with("house4/")).size()==397,"CP05 items")
 			ui.set_scope(2)
 			ui.change("browse",2)
 			ui.find_text("giuong ngu")

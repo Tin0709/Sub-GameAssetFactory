@@ -75,7 +75,8 @@ func tour6():
 		lab.lighting.set_minutes(h)
 		s.lighting()
 		s.set_lens(1)
-		await shot47(k,36)
+		await shot47(k,72)
+		check(b.cover.amount==0.,"roof fully restored")
 		for i in b.shots.size():
 			u.action("shot"+str(i))
 			check(s.review.shot==i,"camera "+str(i))
@@ -95,13 +96,39 @@ func tour6():
 		if not s.covered:s.command("roof")
 	for state in ["fresh","aged"]:
 		s.command(state)
+		await check_exit(b,state)
 		for h in [922,1260]:
 			lab.lighting.set_minutes(h)
 			s.lighting()
-			for i in [0,1,12]:
+			for i in [0,1,5,12]:
 				u.action("shot"+str(i))
 				await shot47(state+str(h)+"_"+str(i),17)
 	s.command("fresh")
+
+# Clearance proxy, no vehicle controller. Ignore only the parked truck itself.
+func check_exit(b,state):
+	await physics_frame
+	await physics_frame
+	var space=b.get_world_3d().direct_space_state
+	var q=PhysicsShapeQueryParameters3D.new()
+	q.shape=BoxShape3D.new()
+	q.shape.size=Vector3(3.1,3.18,9.0)
+	var poses=0
+	for x in b.BAYS:
+		for side in [-1,1]:
+			for i in 101:
+				var a:float=maxi(0,i-60)*PI/80.
+				var z:float=lerpf(1.718,16.5,minf(i/60.,1.))+9.*sin(a)
+				var pos=Vector3(x+side*9.*(1.-cos(a)),1.69,z)
+				q.transform=b.global_transform*Transform3D(Basis(Vector3.UP,a*side),pos)
+				for contact in space.intersect_shape(q):
+					var ob=contact.collider
+					var part=ob.shape_owner_get_owner(ob.shape_find_owner(contact.shape))
+					if ob==b.solid and part.position.is_equal_approx(Vector3(-7.45,1.275,1.718)):continue
+					check(false,str("exit ",state," ",x," ",side," ",pos," ",ob.name," ",part.global_position))
+					return
+				poses+=1
+	print("COVER exits ",state," ",poses)
 
 func studio6():
 	panel.switch_mode(true)

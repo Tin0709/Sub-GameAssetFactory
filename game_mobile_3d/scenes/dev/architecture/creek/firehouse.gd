@@ -12,6 +12,8 @@ const SITE="firehouse.gd::apron"
 const OFFICE="firehouse.gd::dispatch"
 const BAYS=[-7.45,-1.35]
 static var round_mesh:CylinderMesh
+var provision:CollisionShape3D
+var relief:CollisionShape3D
 func shape(index:int)->Mesh:
 	if index!=5:return super.shape(index)
 	if not round_mesh:
@@ -83,6 +85,8 @@ func planting(f,stage:int)->void:
 func condition(value:bool)->void:
 	super.condition(value)
 	layers.ready.visible=not value
+	provision.set_deferred("disabled",value)
+	relief.set_deferred("disabled",not value)
 
 func masonry(a,b,h,lo:=0.):
 	var x:float=(a+b)*.5
@@ -480,7 +484,8 @@ func print_at(id,title,art,w,h):
 func aftermath():
 	layer="ready"
 	at(1.234,0,3.28,90)
-	box(0,.276,0,.559,.552,.389,HONEY,ink(75,WOOD))
+	base(0,.276,0,.559,.552,.389,HONEY,ink(75,WOOD))
+	provision=solid.get_child(-1)
 	layer="story"
 	at(2.028,1.808,5.634,90)
 	box(0,0,0,.97,.711,.095,CREAM,ink(74,CLOTH))
@@ -490,7 +495,9 @@ func aftermath():
 	for j in 2:
 		frame=Transform3D(Basis(Vector3.BACK,.13 if j==0 else -.071),Vector3(7.98,1.46+j*.569,7.239))
 		box(0,0,0,4.02,.217,.093,CEDAR,WOOD)
-	at(-2.103,0,2.886,15)
+	at(1.035,0,2.886,83)
+	hit(0,.729,0,1.024,1.458,.686)
+	relief=solid.get_child(-1)
 	for j in 3:
 		box(0,.243+j*.486,0,1.024,.486,.686,HONEY,WOOD)
 		word("ALDER",0,.243+j*.486,.349,.026,CREAM,0.)
