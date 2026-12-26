@@ -26,6 +26,9 @@ func pose(w,entry):
 func run(w,path):
 	await wait_frames(14)
 	w.get_node("Interface").hide()
+	if "walk" in w.args or "perf" in w.args:
+		await measure(w,path)
+		return
 	if "gallery" in w.args:
 		w.set_camera(4)
 		w.set_hour(720)
@@ -55,3 +58,79 @@ func run(w,path):
 		await snap(w,path,"after")
 		w.get_node("Interface").show()
 		await snap(w,path,"controls")
+
+
+func measure(w,path):
+	var vp=w.get_viewport()
+	var rid=vp.get_viewport_rid()
+	var r={}
+	var player=w.street.player
+	var route=[
+	 ["town",-43,27,1.,0.,false],["mill",624,25,1.,0.,false],["north",-46,-214,0.,1.,false],
+	 ["wood",214,-124,0.,-1.,false],["farm",144,15,0.,-1.,false],
+	 ["meadow",610,450,.7,.7,false],["elm",-180,149,0.,1.,false],
+	 ["jump",243,25,1.,0.,true],["up",235,56,.56,.78,false],["market",-9,-9,-.515,-.857,false],
+	 ["forest",334,-69,-.91,-.36,false]]
+	if w.mode!="World":route=[route[4],route[8],route[10]]
+	if "perf" in w.args:
+		var shots=["town","farm","forest","elm","timber","station","dairy","meadow","night","travel"]
+		if w.mode!="World":shots=["dairy","forest","farm"]
+		for key in shots:
+			var entry=SPOTS["town" if key=="night" else "driver" if key=="travel" else key]
+			pose(w,entry)
+			w.set_hour(1260 if key=="night" else 720)
+			await wait_frames(60)
+			var times=[]
+			var last=Time.get_ticks_usec()
+			for i in (1000 if key=="travel" else 300):
+				if key=="travel":w.fly.x+=.72
+				await RenderingServer.frame_post_draw
+				var tick=Time.get_ticks_usec()
+				var row=[(tick-last)*.001,RenderingServer.viewport_get_measured_render_time_cpu(rid),RenderingServer.viewport_get_measured_render_time_gpu(rid)]
+				last=tick
+				for group in [Viewport.RENDER_INFO_TYPE_VISIBLE,Viewport.RENDER_INFO_TYPE_SHADOW]:
+					for field in [Viewport.RENDER_INFO_DRAW_CALLS_IN_FRAME,Viewport.RENDER_INFO_PRIMITIVES_IN_FRAME]:
+						row.append(vp.get_render_info(group,field))
+				row.append(Performance.get_monitor(Performance.MEMORY_STATIC)/1048576.)
+				for field in [RenderingServer.RENDERING_INFO_VIDEO_MEM_USED,RenderingServer.RENDERING_INFO_TEXTURE_MEM_USED]:
+					row.append(RenderingServer.get_rendering_info(field)/1048576.)
+				row.append(w.valley.last_stream*.001)
+				times.append(row)
+			r[key]=times
+			print("BENCH ",key," ",times.back())
+		FileAccess.open(path+"/perf"+w.mode+".json",FileAccess.WRITE).store_string(JSON.stringify(r))
+		return
+	var recording="film" in w.args
+	var photo=0
+	for seg in route:
+		if recording and not seg[0] in ["farm","mill","wood","town","elm","meadow"]:continue
+		w.teleport(seg[1],seg[2])
+		w.street.zoom=.68
+		w.set_hour(480 if seg[0] in ["farm","elm"] else 1040 if seg[0] in ["wood","town"] else 930)
+		await wait_frames(25)
+		var start=player.position
+		player.scripted_input=true
+		player.requested_run=true
+		player.requested_direction=Vector2(seg[3],seg[4]).normalized()
+		var air=0
+		var peak=0.
+		var drop=0.
+		var old=start
+		var n=180 if recording else (810 if seg[0] in ["mill","north"] else 470 if seg[0]=="wood" else 160)
+		for j in n:
+			player.requested_jump=seg[5] and j==45
+			await w.get_tree().physics_frame
+			if not player.is_on_floor():air+=1
+			peak=maxf(peak,player.position.y-start.y)
+			drop=maxf(drop,old.y-player.position.y)
+			old=player.position
+			if recording and j%2==0:
+				await RenderingServer.frame_post_draw
+				vp.get_texture().get_image().save_jpg(path+"/film/%04d.jpg"%photo,.9)
+				photo+=1
+		player.scripted_input=false
+		player.requested_direction=Vector2.ZERO
+		var result=[start,player.position,snappedf(start.distance_to(player.position),.01),air,peak,drop]
+		print("MOVE ",seg[0]," ",result)
+		r[seg[0]]=result
+	FileAccess.open(path+"/walk"+w.mode+".json",FileAccess.WRITE).store_string(JSON.stringify(r))
