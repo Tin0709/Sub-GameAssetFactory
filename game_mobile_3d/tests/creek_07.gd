@@ -23,6 +23,11 @@ func run():
 	vp=root.get_viewport_rid()
 	RenderingServer.viewport_set_measure_render_time(vp,true)
 	await wait_frames(45)
+	if mode=="postcards":
+		await postcards()
+		print("END postcards")
+		quit()
+		return
 	if mode.ends_with("_active"):
 		lab.set_process(false)
 		OS.low_processor_usage_mode=false
@@ -116,8 +121,8 @@ func tour_row():
 				u.action("shot"+str(j))
 				await shot47(state+str(i)+"_"+str(j),9)
 		s.set_lens(2)
-		s.target=s.home().to_global(Vector3(-.391,1.437,3.179))
-		s.orbit=PI+.613
+		s.target=s.home().to_global(Vector3(-.724,1.45,3.55))
+		s.orbit=.734
 		s.pitch=.605
 		s.frame_view()
 		await shot47(state+"tapes",9)
@@ -183,3 +188,33 @@ func profile_shop():
 	await sample48("follow",s.view)
 	s.pov()
 	await sample48("eyes",s.view)
+
+# Native viewport, no changes to trees, utilities or geometry for photography.
+func postcards():
+	lab.get_node("Interface").hide()
+	for state in ["fresh","aged"]:
+		u.nav.go("house7")
+		s.command(state)
+		lab.lighting.set_minutes(850)
+		s.lighting()
+		s.set_lens(2)
+		s.actor.hide()
+		s.target=s.home().to_global(Vector3(-.724,1.45,3.55))
+		s.orbit=.734
+		s.pitch=.71
+		s.frame_view()
+		await shot47(state+"tapes",12)
+	u.nav.go("row")
+	s.command("fresh")
+	for mins in [780,1095,1260]:
+		lab.lighting.set_minutes(mins)
+		s.lighting()
+		s.set_lens(2)
+		for i in 3:
+			s.orbit=PI+[0.,.212,-.242][i]
+			s.pitch=[.067,.114,.148][i]
+			s.zoom=[1.236,1.166,1.204][i]
+			s.target=[Vector3(-44.,3.011,19.82),Vector3(-47.3,4.256,17.85),Vector3(-40.7,4.329,18.84)][i]
+			s.frame_view()
+			await shot47("front"+str(i)+"_"+str(mins),9)
+
