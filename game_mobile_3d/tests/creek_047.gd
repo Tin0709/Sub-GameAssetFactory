@@ -224,6 +224,8 @@ func audit():
 			ui.find_text("creek.pump")
 			check(ui.choices.size()==3,"ID search")
 			ui.find_text("")
+			# Clearing a global search retains the pump. Return to Hawkins for the floor test.
+			ui.pick("house2/creek.sofa/lounge")
 			for level in [1,2]:
 				ui.floor_to(level)
 				await wait_frames(48)
