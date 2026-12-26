@@ -60,3 +60,58 @@ save('priority',['id','copies','min_tris','max_tris']+fields,rank)
 print('defs, placements, totals',len(rank),len(detail),np.array([r[3:] for r in detail]).sum(0))
 print('all touched batches',len(reg['batches']),sum(n*c[0] for n,c in reg['batches'].values()),reg['tex'],reg['mats'])
 for row in rank[:8]:print(*row)
+
+# Joint validation on the live LOD0 recipes, independent of order across batches.
+def validate(items):
+    tested=0
+    for r in items:
+        a=r['pieces']
+        uid=r['instance']
+        if r['id'] not in ('creek.bed','creek.computer','creek.wc','creek.chest'):continue
+        if r['id']=='creek.chest' and r['dimensions_m'][0]>=1:continue
+        tested+=1
+        def close(x,y):
+            assert abs(x-y)<.0001,(uid,x,y)
+        close(min(p[3][1] for p in a),0)
+        if r['id']=='creek.bed':
+            slats=sorted([p for p in a if p[0]==4], key=lambda p:p[3][0])
+            rails=sorted([p for p in a if p[4][2]<-.95 and p[4][0]-p[3][0]>.5],key=lambda p:p[3][1])
+            assert len(rails)==2 and len(slats)==(6 if r['dimensions_m'][0]>1.5 else 4)
+            gaps=np.diff([p[3][0] for p in slats])
+            close(max(gaps),min(gaps))
+            for p in slats:
+                close(p[3][1],rails[0][4][1])
+                close(p[4][1],rails[1][3][1])
+                for rail in rails:
+                    for axis in (0,2):
+                        assert rail[3][axis]+rail[5]<=p[3][axis]<p[4][axis]<=rail[4][axis]-rail[5]
+            deck=next(p for p in a if p[4][2]-p[3][2]>2.)
+            sheet=next(p for p in a if p[6]==11)
+            cover=next(p for p in a if p[6]==331)
+            close(sheet[3][1],deck[4][1])
+            close(cover[3][1],deck[4][1])
+            close(cover[3][2],sheet[4][2])
+            for p in a:
+                if p[6]==395:close(p[3][1],sheet[4][1])
+                if p[3][2]>.9:close(p[4][1],deck[3][1])
+        elif r['id']=='creek.chest':
+            body=next(p for p in a if p[6]==515)
+            close(body[4][1],max(p[3][1] for p in a))
+            for p in a:
+                if p[1]:close(p[3][2],body[4][2])
+                if p[3][1]<.001:close(p[4][1],body[3][1])
+        elif r['id']=='creek.computer':
+            # Nominal desk bounds minus actual exterior bevel.
+            x0,x1,z0,z1={'house0':(-.558,.558,-.3135,.3135),'house2':(-1.845,.769,-.3885,.3885),
+                         'alder':(-.841,1.751,-.401,.601)}[r['building_id'] if 'building_id' in r else uid.split('/')[0]]
+            for p in a:
+                assert p[3][0]>=x0 and p[4][0]<=x1 and p[3][2]>=z0 and p[4][2]<=z1,uid
+            close(next(p for p in a if p[6]==707)[4][1],next(p for p in a if p[6]==686)[3][1])
+        else:
+            assert sum(p[0]==3 for p in a)==1
+            bridge,tank,lid=sorted([p for p in a if p[0]==0],key=lambda p:p[3][1])
+            close(bridge[4][1],tank[3][1])
+            close(tank[4][1],lid[3][1])
+            close(bridge[4][2],next(p for p in a if p[0]==3)[3][2])
+    print("Verified joints and support envelopes",tested)
+if 'stitch' in reg['tex']:validate(reg['items'])
