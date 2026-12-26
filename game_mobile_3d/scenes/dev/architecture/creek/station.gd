@@ -77,7 +77,7 @@ func store()->void:
 		for x in [-3.83,3.83]:box(x,1.843,.294,.396,3.747,.279,"914330",BRICK,.018)
 		if s<0:frame=frame.translated_local(Vector3(-.52,0,0))
 		box(0,2.38,.319,4.606,1.22,.157,NAVY,METAL,.029)
-		word("RED FINCH",0,2.48,.429,.071,WHITE,.2)
+		word("RED FINCH",0,2.48,.418,.071,WHITE,.2)
 		box(0,1.967,.411,4.59,.119,.047,GOLD,METAL)
 	at(0,0,4.)
 	for s in [-1,1]:
@@ -126,7 +126,7 @@ func store()->void:
 	at(0,4.024,6.352)
 	box(0,0,0,8.74,1.413,.228,WHITE,METAL,.058,.234)
 	box(0,0,.115,8.489,1.22,.052,BIRD,METAL,.019,.166)
-	word("FINCH MART",0,.054,.189,.124,WHITE,.92)
+	word("FINCH MART",0,.054,.177,.124,WHITE,.92)
 	box(0,-.517,.156,8.294,.079,.047,GOLD,0,0.,.54)
 	for x in [-3.38,3.38]:box(x,.09,-.477,.163,.881,.985,IRON,METAL,.016)
 
@@ -283,14 +283,14 @@ func remnants()->void:
 		at(rng.randf_range(-9.41,9.41),.026 if z>11.9 else .003,z,rng.randf_range(-72.,72.))
 		box(0,0,0,.226,.011,.142,["b99349","947346","927856","76624a"][i%4],CLOTH)
 	layer="story"
-	at(0,0,4.4)
-	box(2.745,1.814,0,1.789,.839,.108,"713620",WOOD,.024)
-	word("NO FUEL",2.745,1.827,.086,.036,WHITE,0.)
+	at(0,0,4.185)
+	box(3.81,1.814,0,1.789,.839,.108,"713620",WOOD,.024)
+	word("NO FUEL",3.81,1.827,.057,.036,WHITE,0.)
 	for i in 3:
-		at(-3.87,1.063+i*.494,4.329)
+		at(-3.81,1.063+i*.494,4.288 if i==1 else 4.184)
 		frame=frame.rotated_local(Vector3.BACK,.14 if i==1 else -.131)
-		box(0,0,0,4.43,.281,.106,OAK,WOOD,.011)
-		for x in [-2.,2.]:box(x,0,.061,.041,.046,.033,IRON,METAL)
+		box(0,0,0,4.57,.281,.106,OAK,WOOD,.011)
+		for x in [-2.23,2.23]:box(x,0,.061,.041,.046,.033,IRON,METAL)
 	at(4.75,.072,4.886)
 	pallet(0,0,0)
 	for i in 2:carton(.216*i, .172+i*.535,0,.823,.535,.804)

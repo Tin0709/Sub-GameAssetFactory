@@ -288,7 +288,7 @@ func sales_rack(slot,w,island,j):
 	tag_item(["hardware_run","otc","rental"][tenant],["Kệ kim khí","Kệ dược phẩm","Kệ cho thuê VHS"][tenant],"shop",slot,str(slot,"-",title),SOURCE+"sales_rack")
 	part_name="Khung kệ"
 	hit(0,h*.5,0,w,h,d)
-	box(0,.079,0,w,.158,d,steel,METAL)
+	box(0,.07,0,w,.14,d,steel,METAL)
 	var root=frame
 	var z=0. if island else -.246
 	box(0,h*.5+.079,z,w-.156,h-.158,.085,steel,METAL)

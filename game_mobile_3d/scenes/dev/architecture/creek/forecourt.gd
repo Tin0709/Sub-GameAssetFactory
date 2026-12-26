@@ -42,7 +42,7 @@ func fascia_fuel()->void:
 			box(cx,5.32,.147,5.96,1.015,.13,NAVY,METAL,.035)
 			box(cx-2.19,5.32,.218,1.409,.955,.061,WHITE,0,.02,.39)
 			finch(cx-2.22,5.64,.275,.092)
-			word("RED FINCH",cx+.71,5.35,.243,.076,WHITE,.94)
+			word("RED FINCH",cx+.71,5.35,.234,.076,WHITE,.94)
 	at(0,0,0)
 	# Shallow standing seams, perimeter flashing and paired drain covers.
 	for i in range(-6,7):
@@ -92,7 +92,7 @@ func nozzle()->void:
 
 func dispenser()->void:
 	base(0,.365,0,1.14,.71,.69,NAVY,METAL,.037)
-	box(0,.091,0,1.226,.178,.746,BLACK,RIB,.019)
+	box(0,.089,0,1.226,.178,.746,BLACK,RIB,.019)
 	box(0,1.259,0,1.046,1.16,.643,WHITE,METAL,.044)
 	box(0,1.865,0,1.213,.226,.761,BIRD,METAL,.038)
 	box(0,1.998,0,1.19,.075,.75,WHITE,METAL,.017)
@@ -152,7 +152,7 @@ func price_sign()->void:
 	for side in 2:
 		frame=start.rotated_local(Vector3.UP,side*PI)
 		box(0,5.75,.235,3.33,1.186,.072,WHITE,0,.018,.45)
-		finch(-.906,6.075,.315,.096)
+		finch(-.906,6.075,.298,.096)
 		word("RED",.613,5.988,.297,.062,BIRD,.11)
 		word("FINCH",.615,5.495,.291,.057,NAVY,.06)
 		box(0,5.036,.22,3.58,.164,.093,BIRD,METAL,.011,.34)
@@ -162,9 +162,9 @@ func price_sign()->void:
 			box(-.924,h,.286,1.357,.563,.043,[BIRD,NAVY,"356950"][i])
 			word(["REG","PLUS","SUPER"][i],-.927,h,.332,.037,WHITE,.57)
 			word(["1.19","1.29","1.39"][i],.54,h,.305,.059,NAVY,0.)
-			word("9",1.372,h+.106,.296,.026,NAVY,0.)
-			word("10",1.37,h-.123,.299,.022,NAVY,0.)
-			box(1.376,h-.009,.297,.247,.019,.023,NAVY)
+			word("9",1.372,h+.106,.277,.026,NAVY,0.)
+			word("10",1.37,h-.123,.277,.022,NAVY,0.)
+			box(1.376,h-.009,.285,.247,.019,.023,NAVY)
 		word("OPEN  24 HRS",0,2.744,.252,.044,GOLD,.67)
 
 func paving()->void:

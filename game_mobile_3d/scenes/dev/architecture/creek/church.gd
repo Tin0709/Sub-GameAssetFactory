@@ -280,7 +280,7 @@ func porch():
 		box(1.407*s,1.379,9.136,.257,2.758,.377,WHITE,WOOD,.016)
 	at(0,0,9.012)
 	opening(3.754,3.76,2.573,2.726,BOARD,.336)
-	word("WELCOME",0,3.261,.201,.048,FRAME)
+	word("WELCOME",0,3.261,.171,.048,FRAME)
 	at(0,0,9.18)
 	steps(3.79,5,.5)
 	for s in [-1,1]:
@@ -313,7 +313,7 @@ func porch():
 		if side==0:
 			box(0,5.082,z+.065,3.717,1.491,.138,"29484b",WOOD,.025)
 			for j in 2:word(["SYCAMORE","FORK"][j],0,5.391-.598*j,z+.137,.067,WHITE,.19)
-		for k in [-1,1]:box(k*.997,11.37,z-.149,.47,.722,.232,WHITE,WOOD)
+		for k in [-1,1]:box(k*.997,11.26075,z-.149,.47,.5035,.232,WHITE,WOOD)
 		box(0,11.676,z-.149,2.482,.327,.232,WHITE,WOOD)
 	at(0,0,7.568)
 	box(0,11.473,0,.132,.824,.127,IRON,METAL)
@@ -496,8 +496,9 @@ func pew(slot):
 
 func foyer():
 	layer="decor"
-	at(5.162,0,4.737,-90)
+	at(4.948,0,4.737,-90)
 	tag_item("parishboard","Bảng sinh hoạt","decor","foyer","supper",FILE+"foyer")
+	box(.313,1.55,-.117,.211,1.16,.113,FRAME,WOOD)
 	box(0,1.55,0,1.897,1.287,.14,FRAME,WOOD,.024)
 	box(0,1.552,.083,1.798,1.199,.04,MAPLE,WOOD)
 	box(-.437,1.598,.12,.784,.899,.041,WHITE,print_tile(7))
@@ -557,7 +558,7 @@ func fellowship():
 		furnishing_slot="supper"+str(i)
 		table(1.711,.941,.78)
 		box(0,.79,0,1.703,.023,.343,CARMINE,CLOTH)
-		box(.4,.898,0,.243,.21,.237,BOARD,CHINA,.042)
+		box(.60 if i else -.60,.9065,0,.243,.21,.237,BOARD,CHINA,.042)
 	for i in 4:
 		for s in [-1,1]:
 			at(-9.885+s*.989,0,-2.636-i*.85,-90*s)
@@ -589,8 +590,8 @@ func fellowship():
 	at(-7.85,0,2.35,180)
 	furnishing_slot="pastor"
 	table(2.172,1.014,.82)
-	box(0,.837,.015,.886,.025,.562,FRAME,CLOTH)
-	box(.053,.875,.071,.324,.053,.438,WHITE,CLOTH)
+	box(0,.8325,.015,.886,.025,.562,FRAME,CLOTH)
+	box(.053,.8705,.071,.324,.053,.438,WHITE,CLOTH)
 	at(-8.589,.821,2.35,180)
 	tag_item("deskphone","Điện thoại bàn","office","study","cream",FILE+"fellowship")
 	land_set(.398,BOARD,INK)
@@ -610,7 +611,7 @@ func fellowship():
 	for i in 4:
 		furnishing_slot="archive"+str(i)
 		books(-.627,.144+.372*i,0,6+i)
-	at(-5.581,0,1.56,-90)
+	at(-5.588,0,1.56,-90)
 	box(0,1.62,0,.678,.836,.037,WHITE,print_tile(11))
 	at(-8.578,0,2.945,180)
 	box(0,1.675,0,1.037,.764,.092,FRAME,WOOD,.019)
@@ -619,7 +620,7 @@ func fellowship():
 func shelter():
 	layer="story"
 	for s in [-1,1]:
-		at(2.53*s,0,2.157)
+		at(2.53*s,0,2.502)
 		tag_item("reliefcot","Giường cứu trợ","bedroom",str(s),"station",FILE+"shelter")
 		hit(0,.254,0,2.207,.508,.876)
 		extras.append(solid.get_child(-1))
@@ -634,7 +635,7 @@ func shelter():
 		at(2.827*s,0,3.201)
 		box(0,.256,0,.753,.512,.363,FRAME,WOOD,.044)
 		box(0,.514,0,.208,.098,.09,IRON,METAL)
-	at(5.162,0,4.737,-90)
+	at(4.948,0,4.737,-90)
 	box(-.439,1.56,.158,.823,1.063,.022,WHITE,print_tile(8))
 	at(-9.885,0,-3.897,90)
 	for j in 3:
@@ -644,9 +645,9 @@ func shelter():
 		word(["ALDER","HOLLOW RX","STATION 1"][j],x,1.047,.315,.0116)
 		box(x,1.276,0,.109,.022,.564,BRASS,CLOTH)
 	layer="wear"
-	at(0,0,9.443)
+	at(0,0,9.216)
 	box(0,3.234,0,2.052,.449,.078,CARMINE,WOOD)
-	word("SHELTER",0,3.23,.048,.059)
+	word("SHELTER",0,3.23,.042,.043)
 	at(5.714,0,1.294,90)
 	for i in [-1,1]:
 		frame=Transform3D(Basis(Vector3.UP,PI*.5)*Basis(Vector3.BACK,.134*i),Vector3(5.721,1.729+.35*i,1.294))

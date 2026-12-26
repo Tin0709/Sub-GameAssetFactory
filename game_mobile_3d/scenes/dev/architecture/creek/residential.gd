@@ -195,9 +195,11 @@ func zone(x,z,w,d,title,l:=0)->void:
 	layer="roof" if style!=2 or l==1 else "up"
 	at(x,l*H,z)
 	tag_item("ceiling","Đèn trần","light",str(title,l,"a" if z>0 else "b"),"base","residential.gd::zone")
-	box(0,2.942,0,.528,.09,.525,CORD,WOOD,.012)
+	# Hanger terminates at the room-side slab, including the inter-storey slab.
+	var soffit:float=H-.224 if style==2 and l==0 else 3. if style in [3,4] else 2.9655
+	box(0,soffit-.045,0,.528,.09,.525,CORD,WOOD,.012)
 	emitter(0,2.369,0,4.89,1.38,1)
-	box(0,2.856,0,.414,.133,.415,BULB,CHINA,.034,1.45)
+	box(0,soffit-.1565,0,.414,.133,.415,BULB,CHINA,.034,1.45)
 	end_item()
 	layer=prev
 
@@ -260,7 +262,7 @@ func facade(x,z,yaw:float,half:float,holes:Array)->void:
 			if yaw==0.:
 				box(cx,2.446,-.272,w+.59,.066,.071,WALNUT,WOOD,.01)
 				for s in [-1,1]:
-					for i in 3:box(cx+s*(.5*w-.123+i*.118),1.608,-.281-i%2*.075,.139,1.629,.107,[MOSS,"bc7351","66798a"][style] if i==1 else LINEN,CLOTH,.028)
+					for i in 3:box(cx+s*(.5*w-.123+i*.118),1.617,-.281-i%2*.061,.139,1.629,.107,[MOSS,"bc7351","66798a"][style] if i==1 else LINEN,CLOTH,.028)
 		last=b
 	cladding((last+half)*.5,0,3.05,half-last)
 	hit((last+half)*.5,1.5,0,half-last,3.,.29)
@@ -449,7 +451,10 @@ func decay()->void:
 		var mark:=Rect2(x-w*.5,z-.0575,w,.115)
 		if litter.any(func(rect):return rect.intersects(mark)):continue
 		litter.append(mark)
-		box(x,.022,z,w,.017,.115,["966337","bf9446","6d5731"][j%3],CLOTH)
+		var deck:=.003 if absf(x-entrance)<.95 else 0.
+		if style==1 and z<7.:deck=.007
+		if style==2 and z<8.13 and position.x>100.:deck=.0135
+		box(x,deck+.0085,z,w,.017,.115,["966337","bf9446","6d5731"][j%3],CLOTH)
 	layer="greenery"
 	for k in 18:
 		var x:=width-.62+.429*sin(k*.432)
@@ -461,9 +466,9 @@ func decay()->void:
 	box(0,.302,0,.811,.59,.529,"966239",WOOD,.019)
 	for j in 3:box(0,.149+j*.174,.273,.829,.114,.036,HONEY,WOOD,.006)
 	for j in 3:
-		box(-.26+j*.247,.738,0,.177,.268,.176,[WINE,MOSS,DENIM][j],METAL,.027)
-		box(-.26+j*.247,.878,0,.179,.028,.179,SILVER,METAL,.009)
-	box(.173,.618,.175,.397,.023,.179,PAPERWHITE,CLOTH,.005)
+		box(-.26+j*.247,.731,0,.177,.268,.176,[WINE,MOSS,DENIM][j],METAL,.027)
+		box(-.26+j*.247,.871,0,.179,.028,.179,SILVER,METAL,.009)
+	box(.173,.6085,.175,.397,.023,.179,PAPERWHITE,CLOTH,.005)
 
 func supply_x()->float:return 2.198
 
@@ -484,7 +489,7 @@ func furnish()->void:
 	furnishing_slot="lounge"
 	at(-3.697,1.816,-.1185,180)
 	landscape()
-	at(1.58,0,4.324)
+	at(1.604,0,.821,90)
 	chest(.822,2)
 	lamp(.691)
 	at(3.113,0,2.53)
@@ -501,7 +506,7 @@ func furnish()->void:
 	crt()
 	furnishing_slot="kitchen"
 	at(3.829,0,-4.276)
-	kitchen(MOSS)
+	kitchen(MOSS,1.,.4585)
 	at(3.518,0,-1.264)
 	dining()
 	furnishing_slot="master"
@@ -530,7 +535,7 @@ func furnish()->void:
 	furnishing_slot="garage"
 	at(9.047,0,-.584,-90)
 	laundry()
-	at(8.49,0,-1.879)
+	at(8.45,0,-1.879)
 	table(1.89,.756,.924)
 
 func mementos()->void:
@@ -634,8 +639,8 @@ func porch_home()->void:
 	box(0,2.452,0,3.268,.171,2.79,"4a6561",RIB,.021)
 	layer="outside"
 	tag_item("detergent","Kệ nước giặt","utility","shed","base","residential.gd::porch_home")
-	box(.599,1.361,-.877,1.078,.114,.451,CEDAR,WOOD,.011)
-	for i in 3:box(.363+i*.233,1.568,-.829,.189,.304,.213,[MOSS,WINE,LINEN][i],ink(40,PLASTIC))
+	box(.599,1.361,-.823,1.078,.114,.451,CEDAR,WOOD,.011)
+	for i in 3:box(.363+i*.233,1.568,-.775,.189,.304,.213,[MOSS,WINE,LINEN][i],ink(40,PLASTIC))
 	end_item()
 	zone(-2.,2.316,6.954,4.286,"Phòng khách")
 	zone(-3.161,-2.329,4.19,4.911,"Bếp")
@@ -658,13 +663,13 @@ func quilting()->void:
 	furnishing_slot="kitchen"
 	at(-2.656,0,-3.879)
 	kitchen("829580",.94,.456)
-	at(-3.464,0,-1.377,90)
+	at(-3.105,0,-1.377,90)
 	dining()
-	at(.031,0,-3.233)
+	at(.031,0,-3.181)
 	washroom(true)
 	# Wet-room rail, hand spray and inset grate.
 	furnishing_slot="bath"
-	at(1.367,0,-2.407,-90)
+	at(1.3265,0,-2.407,-90)
 	tag_item("shower","Vòi sen","bath",furnishing_slot,"base","residential.gd::quilting")
 	box(0,1.437,0,.046,1.199,.05,SILVER,METAL,.008)
 	for y in [.903,1.971]:box(0,y,-.043,.085,.079,.093,IRON,METAL,.011)
@@ -730,7 +735,7 @@ func colonial()->void:
 	at(0,0,0)
 	layer="up"
 	for k in [-1,1]:
-		box(k*5.559,3.045,0,.351,.273,11.49,trim,WOOD,.012)
+		box(k*5.559,3.05425,0,.351,.2915,11.49,trim,WOOD,.012)
 		box(0,3.042,k*5.619,11.445,.273,.343,trim,WOOD,.012)
 		box(k*5.453,3.069,5.671,.361,.263,.36,trim,WOOD)
 	front_porch()
@@ -832,7 +837,7 @@ func stargazing()->void:
 	at(-3.616,H,-3.826)
 	quilt(0,0,1.814,1.251,MOSS,LINEN)
 	tag_item("toys","Đồ chơi","decor",furnishing_slot,"base","residential.gd::stargazing")
-	for i in 5:box(-.521+i*.163,.117,.231*sin(i*2.),.161,.168,.159,[WINE,MOSS,BIRCH,LINEN,DENIM][i],print_face(65+i,WOOD,Faces.WRAP))
+	for i in 5:box(-.521+i*.163,.108,.231*sin(i*2.),.161,.168,.159,[WINE,MOSS,BIRCH,LINEN,DENIM][i],print_face(65+i,WOOD,Faces.WRAP))
 	end_item()
 	upper_east()
 
@@ -853,7 +858,7 @@ func upper_east()->void:
 	books(-.434,.941,0,5)
 	at(3.96,H,2.467)
 	quilt(0,0,2.447,2.327,DENIM,BIRCH)
-	at(4.059,H,4.002)
+	at(3.846,H+.0232,4.002)
 	# A brass telescope aimed out of the front bedroom over the gas station.
 	tag_item("telescope","Kính thiên văn","decor",furnishing_slot,"base","residential.gd::stargazing")
 	hit(0,.707,0,.888,1.562,.912)
@@ -882,6 +887,7 @@ func planting(f,stage:int)->void:
 		var x:float=entrance+s*(1.475+.336*(i/2))
 		if absf(x)>width-.28:continue
 		var z:=depth+(2.83 if style==1 else .812)
+		if style==1 and absf(x)>3.36:continue
 		if stage==0:
 			f.shrub(Vector3(x,.012,z+.323*sin(1.37*i)),.544+.252*sin(4.49*i),i%3==0)
 		else:f.shrub(Vector3(x*.78,0,z+.734*cos(i*1.8)),.414,i%4==0)
@@ -947,7 +953,7 @@ func yards()->void:
 	at([2.934,3.14,-3.26][style],0,depth+(.2735 if style==0 else .3185))
 	for i in 2:
 		var old:=frame
-		frame=old.translated_local(Vector3(0.,1.24+i*.555,0.)).rotated_local(Vector3.BACK,(-.125 if i==0 else .196))
+		frame=old.translated_local(Vector3(0.,1.24+i*.555,0.)).rotated_local(Vector3.BACK,(-.079 if i==0 else .091) if style==0 else (-.125 if i==0 else .196))
 		box(0,0,0,[3.76,2.1,2.436][style],.179,.084,CEDAR,WOOD,.011)
 		for k in [-1,1]:box(k*[1.72,.919,1.088][style],0,.046,.048,.053,.027,IRON,METAL)
 		frame=old

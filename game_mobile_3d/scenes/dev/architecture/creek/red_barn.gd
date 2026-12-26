@@ -107,9 +107,13 @@ func mow():
 	base(0,H-.112,-6.205,14.344,.224,7.21,HONEY,WOOD)
 	for x in [-7.,-3.416,3.416,7.]:box(x,2.875,-6.183,.26,.263,7.183,OAK,WOOD)
 	for z in [-9.66,-5.,-2.767]:box(0,2.847,z,14.328,.27,.27,OAK,WOOD)
-	for j in 11:box(-4.102+j*1.076,H+.533,-2.722,.116,1.066,.133,OAK,WOOD)
-	for y in [H+.543,H+1.037]:box(1.332,y,-2.717,11.041,.152,.156,PINE,WOOD)
-	hit(1.332,H+.5,-2.717,11.,1.,.18)
+	# Both sides of the stair landing need a guard. Derive rails and collider from the same ends.
+	for run in [[-4.754,7.104,11],[-7.104,-6.426,1]]:
+		var centre:float=(run[0]+run[1])*.5
+		var span:float=run[1]-run[0]+.116
+		for j in run[2]+1:box(lerpf(run[0],run[1],float(j)/run[2]),H+.533,-2.687,.116,1.066,.133,OAK,WOOD)
+		for y in [H+.543,H+1.037]:box(centre,y,-2.687,span,.152,.156,PINE,WOOD)
+		hit(centre,H+.5,-2.687,span,1.,.18)
 	for i in 5:
 		for j in (2 if i%2==0 else 1):
 			at(-2.09+1.32*i,H+j*.64,-8.724)
@@ -190,7 +194,7 @@ func store():
 
 func damage(on:bool):
 	layers.crown.visible=not on
-	layers.slide.position=Vector3(-.944,-.034,.045) if on else Vector3.ZERO
+	layers.slide.position=Vector3(-.944,-.034,.012) if on else Vector3.ZERO
 
 func condition(value:bool):
 	super.condition(value)

@@ -47,8 +47,8 @@ func envelope()->void:
 			word("ALDER FOODS",.5,2.79,.56,.095)
 		else:
 			for j in 3:
-				box(-7.+j,2.6,.31,.85,1.06,.13,IRON,METAL)
-				for k in 7:box(-7.+j,2.19+k*.13,.42,.77,.06,.11,SILVER,METAL)
+				box(-7.+j,2.6,.242,.85,1.06,.13,IRON,METAL)
+				for k in 7:box(-7.+j,2.19+k*.13,.352,.77,.06,.11,SILVER,METAL)
 	at(0,0,-9.82,180.)
 	# Open loading shutter and separate staff exit.
 	for seg in [[-17.,-11.7],[-10.1,9.],[12.6,17.]]:
@@ -62,7 +62,7 @@ func envelope()->void:
 		for sign_x in [-1,1]:box(p[0]+sign_x*(p[1]*.5+.06),p[2]*.5+.014,.2,.18,p[2],.27,IRON,METAL,.018)
 	box(10.8,3.22,.21,3.65,.49,.26,SILVER,RIB,.02,0.,true)
 	box(10.8,3.98,.42,6.9,.48,1.5,GREEN,RIB,.04)
-	word("RECEIVING",10.8,4.025,1.193,.048,CREAM)
+	word("RECEIVING",10.8,4.025,1.183,.048,CREAM)
 	word("EXIT",-10.9,2.99,.22,.063,RED)
 	for i in [-13.,-4.,3.,10.8]:
 		box(i,3.58,.44,.87,.32,.6,IRON,METAL,.024)
@@ -100,15 +100,16 @@ func fascia()->void:
 	box(-2.,5.41,10.73,16.18,2.85,.18,CREAM,METAL,.025)
 	box(-2.,5.41,10.84,15.94,2.61,.1,GREEN,METAL,.018)
 	for s in [-1,1]:
-		box(-2.+s*11.8,4.47,10.3,7.1,.31,.10,RED,METAL)
-		box(-2.+s*11.8,4.21,10.3,7.1,.16,.11,SUN,METAL)
-	word("ALDER",-2.94,5.46,11.,.253,"fff0c4",.53)
-	word("FOODS",3.26,5.24,10.96,.137,"ffe08d",.56)
-	for h in [4.49,6.14]:box(3.28,h,10.99,4.05,.108,.13,SUN,METAL,.009,.32)
-	badge(-8.33,5.45,11.,1.)
+		box(-2.+s*11.8,4.47,10.268,7.1,.31,.10,RED,METAL)
+		box(-2.+s*11.8,4.21,10.273,7.1,.16,.11,SUN,METAL)
+	word("ALDER",-2.94,5.46,10.965,.253,"fff0c4",.53)
+	word("FOODS",3.26,5.24,10.93,.137,"ffe08d",.56)
+	for h in [4.49,6.14]:box(3.28,h,10.953,4.05,.108,.13,SUN,METAL,.009,.32)
+	badge(-8.33,5.45,10.933,1.)
 	for x in [-6,5]:
+		for s in [-1,1]:box(x+s*.772,3.296,12.63,.054,.178,.054,IRON,METAL)
 		box(x,2.95,12.63,2.13,.54,.14,RED,METAL,.018)
-		word("ENTER" if x<0 else "EXIT",x,2.95,12.724,.051,BULB,.64)
+		word("ENTER" if x<0 else "EXIT",x,2.95,12.702,.051,BULB,.64)
 	layer="shell"
 
 func badge(x,y,z,s:float)->void:
@@ -184,7 +185,7 @@ func yard()->void:
 	for i in 2:
 		at(-5.7+i*1.81,0,-11.6,182.-i*7.)
 		pallet(0.,0.,0.)
-		for j in 2+i:carton(.075,.18+j*.4,0,1.14,.39,.97)
+		for j in 2+i:carton(.075,.172+j*.39,0,1.14,.39,.97)
 		hit(0,.6,0,1.35,1.22,1.2)
 	at(2.,0,-11.8,180.)
 	for side in [-1,1]:
@@ -285,8 +286,8 @@ func frontage()->void:
 	at(0,0,0)
 	for x in [6,7.25,8.5]:
 		box(x,3.51,-10.15,.089,3.1,.104,IRON,METAL,.01)
-		box(x,1.09,-10.68,.42,.31,.04,SUN,METAL)
-		for j in [-1,0,1]:box(x+.099*j,1.09,-10.71,.03,.23,.029,INK)
+		box(x,1.09,-10.653,.42,.31,.04,SUN,METAL)
+		for j in [-1,0,1]:box(x+.099*j,1.09,-10.685,.03,.23,.029,INK)
 	box(7.25,4.67,-10.16,2.76,.14,.151,IRON,METAL)
 	for x in [-15.87,-1.67]:
 		box(x,2.62,-10.15,.21,5.18,.17,"938873",METAL,.024)

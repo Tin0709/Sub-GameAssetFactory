@@ -87,7 +87,7 @@ func partitions()->void:
 		box(0,2.65,.108,1.55,.39,.09,GREEN)
 		word(item[2],0,2.65,.173,.036)
 		base(-.555,1.19,-.79,.093,2.37,1.35,TEA,WOOD,.018)
-		box(-.45,1.,-1.27,.09,.1,.22,SUN,METAL)
+		box(-.466,1.,-1.27,.09,.1,.22,SUN,METAL)
 		if item[2]=="OFFICE":
 			box(1.46,1.72,.112,1.18,1.26,.06,IRON,METAL)
 			for k in 7:box(1.46,1.26+k*.15,.16,1.08,.063,.073,SAND)
@@ -389,10 +389,10 @@ func age()->void:
 	layer="story"
 	at(0,0,0)
 	for j in 3:
-		frame=Transform3D(Basis(Vector3.BACK,(-.094 if j%2 else .068)),Vector3(-11.,1.+.58*j,10.22))
-		box(0,0,0,5.7,.31,.13,"916439",WOOD,.017)
-		for s in [-1,1]:box(2.56*s,0,.076,.058,.069,.032,IRON,METAL)
-	at(-3.44,1.64,10.09,-3.)
+		frame=Transform3D(Basis(Vector3.BACK,(-.094 if j%2 else .068)),Vector3(-9.547,1.+.58*j,10.124 if j==1 else 9.996))
+		box(0,0,0,4.62,.31,.13,"916439",WOOD,.017)
+		for s in [-1,1]:box(2.20*s,0,.076,.058,.069,.032,IRON,METAL)
+	at(-2.59,1.64,9.979)
 	for s in [-1,1]:box(s*.51,.65,0,.024,.56,.023,IRON)
 	box(0,0,0,1.52,.82,.1,"845032",WOOD,.016)
 	word("CLOSED",0,0,.074,.036)
