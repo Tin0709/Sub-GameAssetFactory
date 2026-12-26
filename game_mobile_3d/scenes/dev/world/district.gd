@@ -28,11 +28,14 @@ func tree(x:float,z:float,h:float,y:=0.,street:=true)->void:
 		x=215.
 	super.tree(x,z,h,y,street)
 
+var utility=preload("pole_line.gd").new()
+
 func poles(points:Array)->void:
 	if not trial and points.has(Vector2(116,29.25)):
 		points=points.duplicate()
 		points[points.find(Vector2(116,29.25))]=Vector2(112.,29.25)
-	super.poles(points)
+	if trial:super.poles(points)
+	else:utility.place(self,points)
 
 func mass(x,z,w,d,h,angle,kind:String,paint,accent,style:=0)->void:
 	if not trial and (kind in ["diner","garage"] or (kind=="shop" and x==-18 and z==39)):return
@@ -103,7 +106,9 @@ func mill_pole_x()->float:
 
 func market_line()->void:
 	poles([Vector2(-40,-44),Vector2(-17,-44),Vector2(8,-44),Vector2(21,-44),Vector2(43,-44),Vector2(55,-44)])
-	poles([Vector2(8,-44),Vector2(8,-28),Vector2(8,-15),Vector2(8,16)])
+	var spur=[Vector2(8,-44),Vector2(8,-28),Vector2(8,-15),Vector2(8,16)]
+	if not trial:spur.append(Vector2(4,29.25))
+	poles(spur)
 
 func brook_reserve()->void:
 	if trial:

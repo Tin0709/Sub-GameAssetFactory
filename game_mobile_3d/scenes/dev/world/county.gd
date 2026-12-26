@@ -38,6 +38,11 @@ func build(plan):
 					pole=i+(-6 if off>=0 else 6)
 					break
 			line.append(Vector2(pole,30))
+		if pair[0]<0:line.append(Vector2(-87,29.25))
+		elif pair[0]==242:
+			line.push_front(Vector2(217,29.25))
+			# Set back from the creek cut, span the channel in one pull.
+			line.append_array([Vector2(636,30),Vector2(678,30)])
 		p.poles(line)
 	for a in [[-265,29],[-199,29],[-133,29],[-82,89.7],[42,137],[103,137],
 			[-316,29],[-315,89.7],[-315,148.7],[-228,148.7],[-128,148.7],[-82,148.7],
