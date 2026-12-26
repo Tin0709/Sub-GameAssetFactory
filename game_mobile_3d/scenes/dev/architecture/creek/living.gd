@@ -144,9 +144,12 @@ func wardrobe()->void:
 		box(.101*s,1.06,.444,.064,.301,.077,SILVER,METAL,.012)
 	end_item()
 
-func lamp(y,c=LINEN)->void:
+func lamp(y,c=LINEN,corner_socket:=false)->void:
 	tag_item("lamp","Đèn bàn","light",furnishing_slot,c,"living.gd::lamp")
-	emitter(.095,y+.426,.073,2.92,.73,2)
+	# In a tight corner the finial projects a square umbra onto the adjoining wall.
+	# Seat the socket towards that corner, still inside the shade.
+	if corner_socket:emitter(-.056,y+.431,-.06,2.92,.73,2)
+	else:emitter(.095,y+.426,.073,2.92,.73,2)
 	box(0,y+.034,0,.293,.068,.26,WALNUT,WOOD,.013)
 	box(0,y+.207,0,.099,.302,.098,HONEY,WOOD,.016)
 	for i in 3:box(0,y+.358+i*.108,0,.437-i*.043,.108,.428-i*.043,c,ink(45,CLOTH),0.,.67)

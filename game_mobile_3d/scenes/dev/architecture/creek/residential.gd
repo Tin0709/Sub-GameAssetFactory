@@ -823,7 +823,7 @@ func stargazing()->void:
 	bed("b78553")
 	at(-4.792,H,.792)
 	chest(.817,2)
-	lamp(.691)
+	lamp(.691,LINEN,true)
 	at(-4.813,H,4.465,90)
 	wardrobe()
 	at(-3.524,H+1.71,.1185)
