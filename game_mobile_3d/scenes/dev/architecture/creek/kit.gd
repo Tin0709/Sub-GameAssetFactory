@@ -85,6 +85,13 @@ static var chamfer:ArrayMesh
 static var atlas:Texture2D
 static var prints:Texture2D
 static var card:QuadMesh
+const Loom=preload("loom.gd")
+static var stitch:Texture2D
+static var porcelain:ArrayMesh
+const FACEPLATE=23*32+GLAZE
+const BASIN=26*32+CHINA
+func shape(index:int)->Mesh:
+	return [cube,chamfer,card,porcelain][index]
 const SCENERY:=32+11
 const SKY_MAP:=64+11
 const TERMINAL:=96+15
@@ -175,10 +182,14 @@ func begin()->void:
 	if not chamfer:chamfer=unit(true)
 	if not atlas:atlas=swatches()
 	if not card:card=QuadMesh.new()
+	if not porcelain:porcelain=preload("porcelain.gd").new().build()
+	if not stitch:stitch=Loom.new().bake()
 	if not prints:prints=preload("res://scenes/dev/architecture/creek/prints.gd").atlas()
 	mat.shader=preload("res://scenes/dev/architecture/creek/creek_finish.gdshader")
 	mat.set_shader_parameter("patterns",atlas)
 	mat.set_shader_parameter("plates",prints)
+	mat.set_shader_parameter("stitch",stitch)
+	mat.set_shader_parameter("panel_sizes",PackedVector2Array(Loom.SIZES))
 	mat.set_shader_parameter("edge_gain",edge_gain)
 	mat.set_shader_parameter("to_store",global_transform.affine_inverse())
 	if shared_batches.has("contacts"):return
@@ -188,7 +199,7 @@ func box(x,y,z,w,h,d,c,kind:=0,edge:=.0,glow:=.0,vertical:=false)->void:
 	var size:=Vector3(w,h,d)
 	var pos:=frame*Vector3(x,y,z)
 	var beveled:=edge>.0001
-	var key:=Vector3i(floori(pos.x/12.),2 if kind in [SCENERY,SKY_MAP,TERMINAL] else int(beveled),floori(pos.z/12.))
+	var key:=Vector3i(floori(pos.x/12.),3 if kind==BASIN else 2 if kind in [SCENERY,SKY_MAP,TERMINAL,FACEPLATE] else int(beveled),floori(pos.z/12.))
 	# The whole envelope and scattered details share one draw per mesh type.
 	# Keep fixture / stock bins local for moving through the store.
 	if layer in ["shell","roof","crown","ceiling","sign","staff","fresh"]:
@@ -272,7 +283,7 @@ func finish()->void:
 				assert(shared_batches[id].instance_count==raw.size()/3)
 			else:
 				var mm:=MultiMesh.new()
-				mm.mesh=card if key.y==2 else chamfer if key.y==1 else cube
+				mm.mesh=shape(key.y)
 				mm.transform_format=MultiMesh.TRANSFORM_3D
 				mm.use_custom_data=true
 				mm.use_colors=true

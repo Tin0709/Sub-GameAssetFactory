@@ -138,7 +138,7 @@ func art(i):
 			outline(1,"c37c4c")
 
 func bake():
-	var sheet=Image.create_empty(256,256,false,Image.FORMAT_RGBA8)
+	var sheet=Image.create_empty(256,160,false,Image.FORMAT_RGBA8)
 	for i in SIZES.size():
 		size=SIZES[i]
 		page=Image.create_empty(size.x,size.y,false,Image.FORMAT_RGBA8)
@@ -149,4 +149,3 @@ func bake():
 				sheet.set_pixelv(origin+Vector2i(x,y),page.get_pixel(clampi(x-4,0,size.x-1),clampi(y-4,0,size.y-1)))
 	sheet.generate_mipmaps()
 	return ImageTexture.create_from_image(sheet)
-

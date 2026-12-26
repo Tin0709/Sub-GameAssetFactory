@@ -132,7 +132,7 @@ func hit(camera,pos,place,level):
 	return picked
 
 func mesh_for(b,span):
-	return [b.cube,b.chamfer,b.card][span[2]]
+	return b.shape(span[2])
 
 func stats(r):
 	var b=r.b
@@ -147,7 +147,7 @@ func stats(r):
 		var node=b.batch_nodes[span[4]]
 		var mat=node.material_override
 		if not mat in materials:materials.append(mat)
-		for tex in ["patterns","plates"]:
+		for tex in ["patterns","plates","stitch"]:
 			var atlas=mat.get_shader_parameter(tex)
 			if atlas:textures[tex]=str(atlas.get_width()," × ",atlas.get_height())
 		add_mesh(mesh_for(b,span),span[1]-span[0],counts)
