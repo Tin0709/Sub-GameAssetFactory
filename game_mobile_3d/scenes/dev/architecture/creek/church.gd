@@ -258,7 +258,7 @@ func porch():
 	for s in [-1,1]:
 		base(s*2.032,1.88,7.68,.31,3.76,3.02,BOARD,WOOD,0.)
 		box(s*1.964,1.886,9.277,.315,3.772,.236,WHITE,WOOD,.024)
-		at(s*1.309,0,9.167,s*83.)
+		at(s*1.309,0,9.167,s*6.)
 		base(0,1.335,.639,.132,2.67,1.278,FRAME,WOOD)
 		for k in [-1,1]:
 			for y in [.721,1.903]:
@@ -382,3 +382,11 @@ func planting(f,stage:int)->void:
 	for j in 12:f.shrub(Vector3(7.86+.792*j,-.486,-7.03),.84,j%4==0)
 	for j in 6:f.shrub(Vector3(-3.838-.343*j,-.484,9.26),.39,true)
 
+func sanctuary():pass
+func fellowship():pass
+func shelter():
+	layer="story"
+	at(0,0,0)
+	box(0,.03,1,.4,.03,.2,RED)
+	layer="wear"
+	box(-.1,.04,1,.4,.03,.2,RED)
