@@ -69,6 +69,13 @@ func lighting()->void:
 		Atmosphere.foliage(lab.lighting,material,creek_light)
 	var env=view.environment
 	var horizon=Atmosphere.landscape(lab.lighting,env,creek_light,ARM.length() if lens==3 and not eyes else 0.)
+	for ground in [terrain.mat,terrain.park]:
+		if not ground.shader:continue
+		var sheen=creek_light and lab.lighting.lit and terrain.mode=="World" and not "--flat-water" in OS.get_cmdline_user_args()
+		ground.set_shader_parameter("sky_sheen",sheen)
+		if sheen:
+			for key in ["sun_axis","zenith","haze","low_sun","day"]:
+				ground.set_shader_parameter(key,env.sky.sky_material.get_shader_parameter(key))
 	if not creek_light:
 		lab.lighting.sun.shadow_blur=1.45
 		lab.lighting.sun.shadow_opacity=1.

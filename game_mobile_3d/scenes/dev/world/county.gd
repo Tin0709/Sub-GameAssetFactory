@@ -101,6 +101,7 @@ func bridge(x,z,rot,wood):
 	var w=3.8 if wood else 8.87
 	var span=32. if wood else 28.
 	var y=1.54 if wood else .036
+	land.spans.append(p.frame*AABB(Vector3(-span*.5,y-.5,-w*.5),Vector3(span,1.,w)))
 	p.box(0,y-.284,0,span,.535,w,"735336" if wood else "776f63")
 	p.wall(0,y-.257,0,span,.52,w)
 	if wood:

@@ -9,7 +9,28 @@ uniform bool aged=false;
 uniform bool banks=false;
 uniform bool aggregate=false;
 uniform bool yard_shading=true;
+uniform bool sky_sheen=false;
+uniform sampler2D bank_rise : filter_linear, repeat_disable;
+uniform vec3 zenith:source_color;
+uniform vec3 haze:source_color;
+uniform vec3 sun_axis;
+uniform float day;
+uniform float low_sun;
 varying vec3 p;
+// Conservative angular horizon, not a second rendered view. Rising
+// distances keep the footprint compact on mobile. The first 3 samples
+// keep narrow streams sheltered, the last two pick up the far shore.
+float open_sky(vec3 ray){
+ float crest=-1.;
+ float step_m=2.;
+ for(int i=0;i<6;i++){
+    vec2 uv=(p.xz-domain.xy+ray.xz*step_m)/domain.zw;
+    float h=textureLod(bank_rise,uv,0.).r;
+    crest=max(crest,(h-p.y)/step_m);
+    step_m*=1.96;
+ }
+ return smoothstep(-.085,.09,ray.y-crest);
+}
 const vec3 pigments[20]=vec3[20](
  vec3(.51,.63,.24),vec3(.305,.457,.205),vec3(.63,.659,.297),vec3(.57,.52,.363),
  vec3(.145,.379,.397),vec3(.758,.68,.48),vec3(.688,.552,.271),vec3(.418,.519,.158),
@@ -348,6 +369,20 @@ void fragment(){
       foam=clamp(foam+aeration*(.13+.73*froth),0.,.96);
    }
    dye=mix(dye,vec3(.826,.862,.765),foam);
+   if(sky_sheen && n.y>.78){
+      vec3 ray=normalize(eye)*vec3(-1.,1.,-1.);
+      float rake=1.-clamp(ray.y,0.,1.);
+      float fresnel=rake*rake*rake;
+      ray.xz+=vec2(ripple,broad)*.082;
+      ray.y+=.129*ripple+.04*grain;
+      float sky=open_sky(ray);
+      float warmth=smoothstep(.17,1.,dot(ray,sun_axis))*low_sun;
+      vec3 light=mix(haze,zenith,smoothstep(.0,.63,ray.y));
+      light=mix(light,vec3(1.,.66,.37),warmth*.61);
+      float tint=(.062+.523*fresnel)*(1.-foam)*(1.-.39*shallow);
+      EMISSION=light*tint*sky*(.23+.61*day);
+      dye*=1.-tint*(.45-.09*sky);
+   }
    ao=1.;
    variation=grain*.029+ripple*.135+patchwork*.15;
    ROUGHNESS=.51+.08*shallow;

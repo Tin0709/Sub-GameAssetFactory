@@ -53,6 +53,20 @@ func pose(w,entry):
 	w.street.orbit=atan2(-diff.x,-diff.z)
 	w.street.pitch=-asin(diff.normalized().y)
 	w.valley.refresh(w.fly,true)
+const STILL={
+	"pier":[-474.,-.04,322.47,-482.,-.92,349.],
+	"millrun":[657.,2.97,24.,651.,-2.55,8.],
+	"timbers":[214.,4.83,-138.,191.,-2.37,-134.],
+	"oxbow":[421,1.94,324,405,-.75,327],
+	"cove":[277,1.3,71,292,-1,97],
+	"lily":[-470,1.25,311,-480,-1.65,333],
+	"ford":[676,-2.56,390,681,-3,378],
+	"deck":[-481.,-.51,326.,-470.,.78,308.],
+	"reed":[616,.33,162,611,-3,185],
+	"reach":[-577,14,-263,-599,-1,-311],
+	"narrows":[-53,-.04,-180,-66,-1.,-190],
+	"spill":[653.5,-1.66,-12.9,653.5,-3.37,-19.],
+	"open":[286.,.07,95.,319.,1.11,85.]}
 const LANTERN={"timber":[-666.,-9.], "pine":[-244.,-505.], "street":[-20.,24.],
 	"farm":[151.,22.], "arcade":[-18.,35.6], "ford":[682.,390.], "post":[34.,-35.]}
 
@@ -525,6 +539,14 @@ func run(w,path):
 			for h in ([480,930,1050,1260] if "hours" in w.args else [930]):
 				w.set_hour(h)
 				await snap(w,path,key+"-%04d"%h)
+		return
+	if "still" in w.args:
+		for key in STILL:
+			pose(w,STILL[key])
+			await wait_frames(18)
+			for m in ([390,480,720,930,1050,1140,1260,0] if "hours" in w.args else [480,1050]):
+				w.set_hour(m)
+				await snap(w,path,key+"-%04d"%m)
 		return
 	if "riffles" in w.args:
 		var drops=[[-578,-289,-1.55,34.],[-164,-184,-2.05,19.],[260,-149,-2.55,-9.],[653,-19,-3.05,81.],[681,397,-3.55,101.]]
@@ -1114,11 +1136,12 @@ func measure(w,path):
 			w.cycle_state()
 		var mercury="mercurybench" in w.args
 		if mercury:shots=["walk","mill","route","high","station","ridge"]
+		if "poolbench" in w.args:shots=["pier","lily","oxbow","ford","deck","narrows","spill","open"]
 		if "sprint" in w.args:shots=["travel","boost"]
 		if "narrow" in w.args:w.valley.frame_budget_usec=640
 		if w.mode!="World":shots=["dairy","forest","farm"]
 		for key in shots:
-			var entry=MERCURY[key] if mercury else [] if "lampspeed" in w.args else SKYLINE[key] if "skyline" in w.args else treeline(w,key) if crowns else SPOTS["town" if key=="night" else "driver" if key in ["travel","boost"] else key]
+			var entry=STILL[key] if "poolbench" in w.args else MERCURY[key] if mercury else [] if "lampspeed" in w.args else SKYLINE[key] if "skyline" in w.args else treeline(w,key) if crowns else SPOTS["town" if key=="night" else "driver" if key in ["travel","boost"] else key]
 			if "lampspeed" in w.args:
 				at_lamp(w,key)
 				w.set_hour(1260)

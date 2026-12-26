@@ -10,6 +10,7 @@ var pages={}
 var offsets={}
 var owners={}
 var grouped=true
+var spans:Array[AABB]=[]
 var near:Dictionary={}
 var hits:Dictionary={}
 var mat:=ShaderMaterial.new()
@@ -84,6 +85,31 @@ func setup(version:String):
 		pages[group]=mesh_for(batches[group],mat)
 	print("REGION ",mode," tiles ",sizes.size()," height ",survey.heights)
 
+# Half-resolution skyline proxy for water. Keep it independent of which
+# bank cells happen to be loaded, including when the camera flies past.
+func bank_rise()->ImageTexture:
+	var rise=Image.create_from_data(span.x,span.y,false,Image.FORMAT_RF,top.to_byte_array())
+	rise.resize(span.x/2,span.y/2,Image.INTERPOLATE_BILINEAR)
+	for group in flora.stands.values():
+		for t in group:
+			var base:Vector3=t.origin
+			if base.y>8.:continue
+			var at:=Vector2i(floori(base.x),floori(base.z))-offset
+			at=at/2
+			var height:float=7.8*t.basis.y.length()
+			for dz in range(-1,2):
+				for dx in range(-1,2):
+					var texel:=at+Vector2i(dx,dz)
+					if texel.x<0 or texel.y<0 or texel.x>=rise.get_width() or texel.y>=rise.get_height():continue
+					var tip:=base.y+height*(1.-.31*(absi(dx)+absi(dz)))
+					if rise.get_pixelv(texel).r<tip:rise.set_pixelv(texel,Color(tip,0.,0.))
+	for deck in spans:
+		var lo:=Vector2i(floori(deck.position.x),floori(deck.position.z))-offset
+		var hi:=Vector2i(ceili(deck.end.x),ceili(deck.end.z))-offset
+		rise.fill_rect(Rect2i(lo/2,(hi+Vector2i.ONE)/2-lo/2),Color(deck.end.y,0.,0.))
+	rise.convert(Image.FORMAT_RH)
+	return ImageTexture.create_from_image(rise)
+
 func upload_survey(plan):
 	# Upload once, after both the canopy and building passes.
 	var data:PackedByteArray=land
@@ -91,8 +117,10 @@ func upload_survey(plan):
 		data=preload("plot_shade.gd").new().bake(plan,self)
 	mat.set_shader_parameter("survey",ImageTexture.create_from_image(Image.create_from_data(span.x,span.y,false,Image.FORMAT_RGB8,data)))
 
+	if mode=="World" and "--flat-water" not in OS.get_cmdline_user_args():
+		mat.set_shader_parameter("bank_rise",bank_rise())
 	if park.shader:
-		for param in ["survey","domain","fleck","plot_contact","aged","yard_shading","banks","aggregate"]:
+		for param in ["bank_rise","survey","domain","fleck","plot_contact","aged","yard_shading","banks","aggregate"]:
 			park.set_shader_parameter(param,mat.get_shader_parameter(param))
 
 func index(x,z)->int:

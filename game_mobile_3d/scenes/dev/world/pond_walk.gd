@@ -21,6 +21,8 @@ static func build(p):
 	var joist="604935"
 	# Smooth slope under the stair nosings, like the Hawkins stair.
 	var origin=p.frame
+	p.terrain.spans.append(origin*AABB(Vector3(-.9,LEVEL-.25,-14.8),Vector3(1.8,.25,14.8-HEAD)))
+	p.terrain.spans.append(origin*AABB(Vector3(-2.24,LEVEL-.25,-17.14),Vector3(4.48,.25,2.34)))
 	var length=RUN*LENGTH
 	var slope=Basis(Vector3.RIGHT,atan2(LEVEL,length))
 	p.frame=origin*Transform3D(slope,Vector3(0,LEVEL*.5,-HEAD+length*.5))
