@@ -81,6 +81,10 @@ void fragment(){
 		vec2 plate=vec2(mod(idx,2.),floor(idx*.5));
 		vec2 texel=clamp(vec2(unit_pos.x,-unit_pos.y)+.5,vec2(.008),vec2(.992));
 		vec4 ink=texture(plates,(plate+texel)*.5);
+		if(print_id==4.){
+			if(COLOR.g>COLOR.r)ink.rgb=ink.bgr;
+			else if(COLOR.r>.53)ink.rgb=mix(ink.rgb,vec3(.09,.18,.17),.69);
+		}
 		col=mix(col,ink.rgb,ink.a*(print_id<4.?1.:smoothstep(.47,.49,unit_pos.z)));
 	}else if(print_id==5.){
 		float stripe=1.-smoothstep(.034,.04,abs(local.y+.123));

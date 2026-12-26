@@ -283,7 +283,7 @@ func envelope(front:Array,rear:Array,left:Array,right:Array)->void:
 
 # A continuous run with any number of door openings. One panel between
 # consecutive jambs. All spans and skirting use the same signed endpoints.
-func wall_run(x:float,z:float,yaw:float,w:float,doors:Array,return_end:=false)->void:
+func wall_run(x:float,z:float,yaw:float,w:float,doors:Array,outside_end:=0,return_leg:=0)->void:
 	at(x,floor_y,z,yaw)
 	var top:=H-.224 if style==2 and floor_y==0 else 3.014-.097*.5
 	var start:float=-w*.5
@@ -292,14 +292,16 @@ func wall_run(x:float,z:float,yaw:float,w:float,doors:Array,return_end:=false)->
 		assert(end>start)
 		base((start+end)*.5,top*.5,0,end-start,top,.162,paper,CLOTH,0.)
 		var a:float=start+.1065 if slot>0 else start
-		var b:float=end-.1065 if slot<doors.size() else end+(.028 if return_end else 0.)
-		# At a T the through skirting owns the final 28 mm.
-		if doors.is_empty():
-			a+=.028
-			b-=.028
-		if b>a:
-			for side in [-1,1]:
-				box((a+b)*.5,.095,side*.095,b-a,.182,.028,CEDAR,WOOD)
+		var b:float=end-.1065 if slot<doors.size() else end
+		for side in [-1,1]:
+			var lo:=a
+			var hi:=b
+			if doors.is_empty():
+				lo+=-.162 if return_leg==side else .028
+				hi-=.028
+			if outside_end!=0 and slot==doors.size():
+				hi+=.028 if outside_end==side else -.19
+			if hi>lo:box((lo+hi)*.5,.095,side*.095,hi-lo,.182,.028,CEDAR,WOOD)
 		if slot==doors.size():break
 		var door:float=doors[slot]
 		for k in [-1,1]:
@@ -315,8 +317,8 @@ func partition(x,z,yaw,w,door:=100.)->void:
 func wet_corner(left:float,right:float,z:float)->void:
 	var back:float=-depth+.1655
 	var end:=z-.081
-	partition(right,(end+back)*.5,90,end-back)
-	wall_run((left+right+.081)*.5,z,0,right+.081-left,[0.],true)
+	wall_run(right,(end+back)*.5,90,end-back,[],0,1)
+	wall_run((left+right+.081)*.5,z,0,right+.081-left,[0.],1)
 
 func gable(x,z,half,span,base_y,rise,c,steps:int,hip:=0.,yaw:=0.)->void:
 	layer="roof"
@@ -556,8 +558,8 @@ func porch_home()->void:
 	envelope([[-2.78,1.715,1.],[entrance,1.475],[3.14,1.576,1.]],[[-3.474,1.294,1.05],[.652,.633,1.71],[2.354,.883,1.32]],[[-2.34,1.32,.933]],[[-2.51,1.481,1.014],[2.39,1.441,1.]])
 	wall_run(1.497,0,90,2.*(depth-.1655),[-1.627,.711])
 	partition(3.28125,.358,0,3.4065)
-	partition(-1.077,-3.01625,90,2.6365)
-	wall_run(.129,-1.617,180,2.574,[0.],true)
+	wall_run(-1.077,-3.01625,90,2.6365,[],0,-1)
+	wall_run(.129,-1.617,180,2.574,[0.],-1)
 	cap()
 	gable(0,0,5.68,4.946,3.241,3.36,"456462",13)
 	at(0,0,0)

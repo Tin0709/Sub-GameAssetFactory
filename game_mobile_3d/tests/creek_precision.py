@@ -94,6 +94,13 @@ def scan(boxes):
                 if sum(abs(min(a.depth(b,k) for k in range(3)))<EPS and max(a.depth(b,k) for k in (0,2))>.015 for b in band if a!=b)!=2:
                     flag('corner',a,value=y,hard=True)
     if name in ['Miller','Laurel','Hawkins']:
+        # Both outer returns must meet on the actual trim, not just the wall.
+        if name in ('Laurel','Miller'):
+            x,z,s=(-1.158,-1.617,-1) if name=='Laurel' else (1.341,-1.923,1)
+            for dx,dz in ((.014,.08),(.014,-.06),(.014,.094),(-.07,.096)):
+                if not any(b.kind==3 and b.lo[0]<x+dx*s<b.hi[0] and b.lo[1]<.095<b.hi[1]
+                           and b.lo[2]<z+dz<b.hi[2] for b in boxes):
+                    flag('skirting',boxes[0],value=dz,hard=True)
         # Main gable, both slopes. Ignore porch, laundry and shed.
         sill=6.2625 if name=='Hawkins' else 3.0625
         steps={'Miller':10,'Laurel':13,'Hawkins':14}[name]
