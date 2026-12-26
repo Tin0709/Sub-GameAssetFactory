@@ -46,6 +46,8 @@ func build(_index:int)->void:
 		box(-20,-1.116,0,240,2,300,"667944")
 		for i in 26:tree(-116+8*i,114,9.+rng.randf()*8.,0.,false)
 	if not trial:
+		# Bridge the gap between the old town pad and Laurel.
+		road(-109,84,-75,84,6.,"side")
 		preload("county.gd").new().build(self)
 		# Three mutable near instances. No regeneration in the middle of walking.
 		for i in 3:

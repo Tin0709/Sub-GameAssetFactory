@@ -79,14 +79,45 @@ var stats=false
 var tick=0.
 var last_ok=Vector3.ZERO
 
-func teleport(x,z):
+func spawn_height(x,z):
 	var y=valley.ground(x,z)
 	if mode=="World":
 		if (abs(x-654)<14 and abs(z-24)<4) or (abs(x+46)<4 and abs(z+189)<14):y=0.
 		if abs(x-214)<1.9 and abs(z+138)<16:y=1.55
 		if abs(x+150)<36 and abs(z+16)<35:y=.28
-	var pos=Vector3(x,y+.31,z)
+	return y
+
+func landing(x,z):
+	var at=Vector2(x,z)
+	var query=PhysicsShapeQueryParameters3D.new()
+	var capsule=CapsuleShape3D.new()
+	capsule.radius=.34
+	capsule.height=1.65
+	query.shape=capsule
+	query.collision_mask=1
+	query.exclude=[street.player.get_rid()]
+	for i in 98:
+		var step=at+Vector2.from_angle(i*2.4)*sqrt(float(i))*1.07
+		var g=spawn_height(step.x,step.y)
+		var pos=Vector3(step.x,g+.31,step.y)
+		if not safe(pos):continue
+		var key=Vector2i((step/50.).floor())*50
+		if not valley.hits.has(key):continue
+		var blocked=false
+		for t in valley.flora.stands[key]:
+			if step.distance_squared_to(Vector2(t.origin.x,t.origin.z))<1.65:
+				blocked=true
+				break
+		if blocked:continue
+		query.transform=Transform3D(Basis.IDENTITY,pos+Vector3.UP*.86)
+		if get_world_3d().direct_space_state.intersect_shape(query,1).is_empty():return pos
+	return last_ok
+
+func teleport(x,z):
+	var pos=Vector3(x,spawn_height(x,z),z)
 	valley.refresh(pos,true)
+	street.plan.update_houses(pos,pos,false)
+	pos=landing(x,z)
 	street.player._reset_map_actor_at(pos,.19)
 	street.target=pos
 	street.cam_y=pos.y
@@ -110,12 +141,12 @@ func set_camera(which):
 	street.target=street.player.position
 	if which==2:fly=street.target+Vector3.UP*5
 	if which==3:fly=street.target
-	if mode=="World" and street.plan.clinic and which!=4:
+	if mode=="World" and street.plan.clinic and which<3:
 		for ch in street.plan.clinic.find_children("*","MeshInstance3D",true,false):ch.visibility_range_end=247.
 	if which==4:
 		fly=Vector3(valley.offset.x+valley.span.x*.5,0,valley.offset.y+valley.span.y*.5)
-		if mode=="World" and street.plan.clinic:
-			for ch in street.plan.clinic.find_children("*","MeshInstance3D",true,false):ch.visibility_range_end=0
+	if which>=3 and mode=="World" and street.plan.clinic:
+		for ch in street.plan.clinic.find_children("*","MeshInstance3D",true,false):ch.visibility_range_end=0
 	valley.flora.overview.visible=which==4
 	if labels:labels.visible=which==4
 	street.lighting()
@@ -250,7 +281,9 @@ func _process(dt):
 			var axis=Vector3(v.x,float(Input.is_key_pressed(KEY_E))-float(Input.is_key_pressed(KEY_Q)),v.y)
 			if lens_id==2:axis=axis.rotated(Vector3.UP,street.orbit)
 			var next=fly+axis*rate*dt*(4. if Input.is_key_pressed(KEY_SHIFT) else 1.)
-			if safe(next):fly=next
+			if safe(next):
+				next.y=clampf(next.y,valley.ground(next.x,next.z)+.62,590.) if lens_id==2 else 0.
+				fly=next
 		focus=fly
 		street.target=fly
 		if lens_id==2:
@@ -260,7 +293,7 @@ func _process(dt):
 			var aspect=get_viewport().get_visible_rect().size.aspect()
 			var scale=maxf(valley.span.y,valley.span.x/aspect)*1.05 if lens_id==4 else street.zoom*168.
 			camera.set_orthogonal(scale,.2,1200.)
-			camera.transform=Transform3D(Basis(Vector3.RIGHT,-PI/2.),fly+Vector3.UP*840)
+			camera.transform=Transform3D(Basis(Vector3.RIGHT,-PI/2.),fly+Vector3.UP*(840. if lens_id==4 else 175.))
 			if lens_id==4:labels.queue_redraw()
 		street.update_cover()
 	if lens_id!=4:valley.refresh(focus)
