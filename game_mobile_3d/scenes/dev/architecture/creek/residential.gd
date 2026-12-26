@@ -63,7 +63,7 @@ func build(index:int)->void:
 			if not layers.has(key):continue
 			for part in layers[key].get_children():part.material_override=upper
 		storey.channel="upper_fade"
-		storey.setup(upper,[layers.up])
+		storey.setup(upper,[layers.up,layers.decor_up] if layers.has("decor_up") else [layers.up])
 	mat.set_shader_parameter("residence",true)
 	print("HOME ",name," parts=",count," batches=",shared_batches.size()-1," hit=",solid.get_child_count())
 
@@ -97,7 +97,7 @@ func _process(dt:float)->void:
 	if upper:
 		storey.advance(low,dt)
 		glass_above.visible=storey.amount<.45
-		if layers.has("decor_up"):layers.decor_up.visible=interior_shown and not storey.hidden
+		if layers.has("decor_up"):layers.decor_up.visible=interior_shown
 	if not transitioning():set_process(false)
 
 func transitioning()->bool:
@@ -120,7 +120,7 @@ func observe(loc:Vector3,follow:bool,force:bool,inspect_lower:bool,dist:float,cl
 	if interior_shown!=show_inside:
 		interior_shown=show_inside
 		if layers.has("decor"):layers.decor.visible=show_inside
-		if upper and layers.has("decor_up"):layers.decor_up.visible=show_inside and not storey.hidden
+		if upper and layers.has("decor_up"):layers.decor_up.visible=show_inside
 
 func room(p:Vector3)->String:
 	if style==2 and absf(p.x)<.95 and absf(p.z)<2.69:return "Cầu thang"
@@ -642,6 +642,7 @@ func stargazing()->void:
 	dining()
 	at(4.816,0,4.917)
 	planter(0,0,0)
+	layer="decor_up"
 	at(-3.352,H,1.52)
 	bed("b78553")
 	at(-4.792,H,.792)
