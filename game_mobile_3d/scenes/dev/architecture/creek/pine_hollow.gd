@@ -193,3 +193,142 @@ func exterior():
 		box(x,4.85,-.45,.44,1.08,.435,IRON,METAL)
 		box(x,5.417,-.45,.58,.104,.551,SILVER,METAL,.013)
 
+
+func guest(i:int,x:float):
+	var code:String=ROOMS[i]
+	var title:="Phòng "+code
+	layer="decor"
+	furnishing_slot=code
+	at(x,0,0)
+	box(0,0,1.356,4.42,.012,5.373,["947353","957259","826044","926549","ac7450"][i],CLOTH)
+	box(0,0,-2.776,4.419,.012,2.532,"e3cfaa",TILE)
+	zone(x,1.31,4.6,5.46,title)
+	zone(x,-2.8,4.6,2.76,"Tắm "+code)
+	at(x+1.05,.006,.98,-90.)
+	bed(QUILTS[i],1.81)
+	at(x+1.87,.006,-.495,-90.)
+	chest(.777,2)
+	lamp(.691,LINEN if i%2 else "edaa61")
+	at(x+2.17,1.952,.998,-90.)
+	landscape()
+	at(x-1.879,.006,1.003,90.)
+	var start:=furniture_rows.size()
+	crt()
+	for j in range(start,furniture_rows.size()):furniture_rows[j].slot=code
+	furnishing_slot=code
+	at(x+.899,.006,3.47,180.)
+	table(1.966,.739,.754)
+	at(x+1.286,.006,2.735,180.)
+	chair(0,0)
+	at(x+.257,.76,3.513,180.)
+	telephone(code)
+	at(x+1.197,.006,-3.055)
+	tag_item("wc","Bồn cầu","bath",code,"base","fixtures.gd::wc_parts")
+	hit(-.801,.35,-.045,.636,.708,1.185)
+	frame=frame.translated_local(Vector3(-.801,0.,-.145))
+	tagged.recipe=["wc_parts"]
+	wc_parts(1)
+	end_item()
+	at(x-1.112,.006,-3.604)
+	tub()
+	at(x+1.588,.006,-3.72)
+	tag_item("vanity","Chậu rửa","bath",code,"pine",BAY_SRC)
+	base(0,.416,0,.924,.832,.61,SEA,ink(23,WOOD))
+	box(0,.877,.023,1.054,.09,.695,MILK,CHINA,.02)
+	box(0,.924,.072,.69,.018,.401,"90acac",GLAZE)
+	box(0,1.036,-.168,.069,.234,.072,IRON,METAL)
+	box(0,1.149,-.076,.067,.065,.184,SILVER,METAL)
+	box(0,1.821,-.29,.892,1.046,.08,WALNUT,WOOD,.021)
+	box(0,1.821,-.24,.752,.898,.027,"81a5ac",GLAZE)
+	end_item()
+	at(x+.915,.008,4.514)
+	layer="walls"
+	tag_item("ptac","Điều hòa xuyên tường","utility",code,"sage",BAY_SRC,"Hiên "+code)
+	base(0,.385,0,1.39,.523,.676,"d8c8ac",ink(56,METAL),.032)
+	box(0,.673,0,1.465,.056,.714,CREAM,METAL,.011)
+	end_item()
+	layer="decor"
+	if i==0 or i==3:
+		at(x+.742,.76,3.474,180.)
+		mug(0,0,0,WINE if i==0 else PINE)
+	if i==1 or i==4:
+		at(x+.911,.76,3.479,180.)
+		suitcase(code)
+	if i==2:
+		at(x+1.54,.76,3.41,180.)
+		tag_item("post","Thư gửi về nhà","office",code,"postcard",BAY_SRC)
+		box(0,.012,0,.392,.024,.25,MILK,ink(47,CLOTH))
+		box(.116,.034,0,.023,.022,.221,RED,WOOD)
+		end_item()
+
+func telephone(code):
+	tag_item("dial","Điện thoại bàn","office",code,"ivory",BAY_SRC)
+	box(0,.067,0,.339,.134,.247,LINEN,ink(57,PLASTIC),.034)
+	box(0,.167,-.081,.39,.067,.085,CORD,PLASTIC,.02)
+	for s in [-1,1]:box(s*.151,.133,-.081,.088,.104,.117,CORD,PLASTIC)
+	end_item()
+
+func suitcase(code):
+	tag_item("case","Va li da","decor",code,"brass",BAY_SRC)
+	box(0,.172,0,.526,.344,.258,CEDAR,ink(59,WOOD),.033)
+	for s in [-1,1]:box(s*.093,.373,0,.032,.058,.044,SUN,METAL)
+	box(0,.418,0,.218,.032,.044,CORD,WOOD)
+	end_item()
+
+func reception():
+	layer="decor"
+	zone(11.5,1.77,8.,4.75,"Lễ tân")
+	zone(9.65,-2.38,4.3,3.65,"Văn phòng")
+	zone(13.65,-2.38,3.7,3.65,"Giặt ủi")
+	at(9.085,.006,1.603)
+	tag_item("checkin","Quầy nhận phòng","shop","desk","pine",DESK_SRC)
+	hit(0,.531,0,2.758,1.055,.863)
+	box(0,.068,0,2.516,.136,.69,CORD,WOOD)
+	box(0,.536,0,2.681,.81,.748,PINE,ink(20,WOOD))
+	box(0,.996,0,2.758,.112,.863,HONEY,WOOD,.024)
+	box(0,.522,.389,.671,.502,.043,PINE,ink(55,METAL))
+	box(.626,1.085,0,.638,.066,.442,CORD,WOOD)
+	box(.626,1.133,0,.588,.031,.406,MILK,ink(47,CLOTH))
+	box(-.123,1.087,.197,.217,.07,.203,CORD,METAL)
+	box(-.123,1.164,.197,.165,.085,.17,SUN,METAL,.038)
+	box(-.123,1.228,.197,.052,.047,.053,SILVER,METAL)
+	end_item()
+	at(8.155,1.058,1.557,180.)
+	telephone("desk")
+	at(9.012,1.756,-.381)
+	tag_item("keys","Bảng chìa khóa","office","desk","5",DESK_SRC)
+	box(0,0,0,1.713,1.142,.158,CORD,ink(58,WOOD))
+	end_item()
+	at(13.83,.006,2.006,-90.)
+	furnishing_slot="lobby"
+	sofa(MOSS,2)
+	at(14.795,.006,3.57)
+	planter(0,0)
+	at(9.09,.006,-3.394)
+	furnishing_slot="manager"
+	table(2.45,1.098,.788)
+	computer(-.177,.788,0.)
+	at(9.05,.006,-2.224)
+	chair(0,0)
+	at(11.13,.006,-3.498)
+	cabinet(0,0)
+	for i in 2:
+		furnishing_slot="wash"+str(i)
+		at(12.523+i*.911,.006,-3.664)
+		laundry()
+	at(14.625,.006,-3.628)
+	tag_item("linen","Kệ khăn dự phòng","utility","wash","oak",DESK_SRC)
+	hit(0,.952,0,1.267,1.904,.706)
+	for s in [-1,1]:box(s*.577,.935,0,.111,1.87,.703,WALNUT,WOOD,0.,0.,true)
+	for j in 4:
+		var y:=.218+j*.539
+		box(0,y,0,1.05,.084,.692,HONEY,WOOD)
+		if j<3:
+			for n in 3:box(.069*(j-1),y+.102+n*.12,0,.85,.12,.605,MILK if j!=1 else MOSS,ink(24,CLOTH),.029)
+	end_item()
+	at(12.013,1.474,-1.573,90.)
+	tag_item("breaker","Tủ cầu dao","utility","wash","pine",DESK_SRC)
+	box(0,0,0,.874,1.1,.246,"607574",ink(33,METAL))
+	box(0,-.875,0,.081,.65,.077,IRON,METAL)
+	end_item()
+
