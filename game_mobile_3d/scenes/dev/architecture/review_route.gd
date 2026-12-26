@@ -239,8 +239,9 @@ func orient(id:String):
 			var b=s.home() if s.home() else (s.plan.station if s.at_finch else s.plan.market)
 			s.orbit=b.rotation.y+(PI if id=="back" else 0.)
 			s.target=b.position+Vector3.UP*(3.1 if s.home() else 3.7)
-			s.pitch=.085
+			s.pitch=.157 if b is CountyHome else .085
 			s.zoom=.93 if s.residential>=9 else .74 if key=="house8" else .351 if s.residential>=5 else .705 if key=="house4" else .81 if key=="house3" else (.54 if s.home() else .96)
+		if id in ["front","back"]:s.fit_county_lot()
 		parked=hold
 		if not hold.is_empty():s.player._reset_map_actor_at(v3(hold.pos),hold.yaw)
 		s.frame_view()

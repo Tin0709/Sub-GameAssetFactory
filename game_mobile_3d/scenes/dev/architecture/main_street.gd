@@ -501,14 +501,10 @@ func set_lens(index:int,extra:=false)->void:
 				orbit+=-.54 if home() is CountyHome else .47
 				pitch=.567
 				target=home().position+Vector3.UP*3.52
-				zoom=.69 if home() is CountyHome else 1.09 if residential==10 else .822
+				zoom=1.09 if residential==10 else .822
 				if home() is CountyHome and home().address=="Farm-S":
-					target=home().to_global(Vector3(0.,6.45,-2.7))
-					zoom=1.01
 					pitch=.412
 				if home() is CountyHome and home().address=="Six-W":
-					target=home().to_global(Vector3(0.,12.6,-4.))
-					zoom=1.41
 					pitch=.416
 			if lens==2:
 				target=home().to_global(Vector3(3.,1.59,home().depth+16.))
@@ -550,9 +546,34 @@ func set_lens(index:int,extra:=false)->void:
 				target=home().to_global(Vector3(16.,1.75,11.))
 				orbit=PI+.935
 				pitch=-.103
+	if home() is CountyHome and lens in [0,1]:fit_county_lot()
 	if plan.country and vista!="":plan.country.frame(self,vista)
 	lighting()
 	frame_view()
+
+# Orthographic presets only. Project the authored pieces instead of a
+# rectangular volume that includes empty space over a sloped roof. No
+# per-frame bounds pass and no readjustment of the user's orbit / zoom.
+func fit_county_lot()->void:
+	var b=home()
+	if not b is CountyHome or not lens in [0,1]:return
+	var camera_axes:=Basis(Vector3.UP,orbit)*Basis(Vector3.RIGHT,-pitch)
+	var basis_local:=Transform3D(camera_axes.inverse()*b.basis,Vector3.ZERO)
+	var unit:=AABB(-Vector3.ONE*.5,Vector3.ONE)
+	var bounds:=AABB()
+	for key in b.shared_batches:
+		if String(key).get_slice("/",0) not in CountyHome.SHELL_GROUPS:continue
+		var mm:MultiMesh=b.shared_batches[key]
+		for i in mm.instance_count:
+			var projected: AABB=(basis_local*mm.get_instance_transform(i))*unit
+			bounds=projected if not bounds.has_surface() else bounds.merge(projected)
+	if not bounds.has_surface():return
+	var aspect:=get_viewport().get_visible_rect().size.aspect()
+	# Reserve the header and review bar even if they are currently folded.
+	var vertical=maxf(bounds.size.y/.716,bounds.size.x/(.858*aspect))
+	target=b.position+camera_axes*bounds.get_center()
+	var fixed_span:float=212. if lens==0 else Plans.SIZE[layout]
+	zoom=maxf(.09,vertical/(fixed_span*maxf(1.,1./aspect)))
 
 func frame_view()->void:
 	var basis_view:=Basis(Vector3.UP,orbit)*Basis(Vector3.RIGHT,-pitch)
@@ -566,6 +587,13 @@ func frame_view()->void:
 		var span:float=[212.,Plans.SIZE[layout],0.,14.5][lens]
 		var distance:float=[240.,175.,0.,ARM.length()][lens]
 		if plan.country and lens==1 and zoom>8.:distance=221.
+		elif lens==1 and home() is CountyHome and target.distance_to(home().position)<21.:
+			# Keep terrain and tree crowns behind the orthographic eye on
+			# low elevations. The scale stays unchanged as the eye moves.
+			var yaw:float=orbit-home().rotation.y
+			var reach:float=(home().width+3.8)*absf(sin(yaw))+(home().depth+3.8)*absf(cos(yaw))
+			distance=clampf(reach+4.,16.,21.)
+			if home().address=="Six-W":distance=22.
 		var aspect:=get_viewport().get_visible_rect().size.aspect()
 		view.set_orthogonal(span*zoom*maxf(1.,1./aspect),-8. if lens==3 else .08,72. if lens==3 else 600.)
 		view.transform=Transform3D(basis_view,target+basis_view.z*distance)
