@@ -1,4 +1,5 @@
 extends SceneTree
+const HallHouse=preload("hall_house.gd")
 ## Run from the project with --script and an optional absolute capture directory after --.
 const Home=preload("homestead.gd")
 var output=""
@@ -43,7 +44,7 @@ func check():
 				quit(1)
 				return
 			instances[uid]=true
-		if tested in [0,5,28,31,40] or key in Home.CIVIC:
+		if tested in [0,5,28,31,40] or key in Home.CIVIC or street.home() is HallHouse:
 			bench.inspect_furniture()
 			await frames(3)
 			var inspector=bench.inspector

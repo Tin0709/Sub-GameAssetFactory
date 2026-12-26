@@ -1,4 +1,5 @@
 extends SceneTree
+const HallHouse=preload("hall_house.gd")
 ## Run real Jade through each private door without passing through another room.
 func _initialize():
 	run.call_deferred()
@@ -35,6 +36,7 @@ func run():
 	for row in world.street.plan.yards:
 		var b=row[2]
 		if not b.address in preload("homestead.gd").LOTS:continue
+		if "halls" in OS.get_cmdline_user_args() and not b is HallHouse:continue
 		var start=b.to_global(Vector3(b.entrance,0,b.depth+1))
 		world.teleport(start.x,start.z)
 		for i in 10:await physics_frame
@@ -54,7 +56,24 @@ func run():
 		p.scripted_input=true
 		p.requested_run=true
 		count+=1
-		if await visit(p,b,plan):pass_count+=1
+		if b is HallHouse:
+			if await stairs(p,b):pass_count+=1
+		elif await visit(p,b,plan):pass_count+=1
 		p.scripted_input=false
 	print("HOME ROUTES ",pass_count," / ",count)
 	quit(int(pass_count!=count))
+
+func stairs(p,b):
+	var landing=Vector2(0,-3.68)
+	var front=Vector2(0,3.68)
+	if not await visit(p,b,[front,Vector2(-2.31,3.68),front,Vector2(2.01,3.68),front,landing]):return false
+	if absf(b.to_local(p.position).y-b.H)>.09 or b.low or b.floor_index!=1:
+		print(b.address," ascent failed ",b.to_local(p.position)," ",b.low)
+		return false
+	if not await visit(p,b,[Vector2(-2.52,-3.68),landing,Vector2(3.17,-3.68),Vector2(1.67,-3.68),
+			Vector2(1.67,3.68),Vector2(3.16,3.68),Vector2(-2.48,3.68),Vector2(1.67,3.68),Vector2(1.67,-3.68),landing,front]):return false
+	if absf(b.to_local(p.position).y)>.09 or not b.low or b.floor_index!=0:
+		print(b.address," descent failed ",b.to_local(p.position)," ",b.low)
+		return false
+	print("STAIRS ",b.address," ok")
+	return true

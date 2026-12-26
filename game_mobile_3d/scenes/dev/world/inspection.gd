@@ -1,4 +1,5 @@
 extends RefCounted
+const HallHouse=preload("hall_house.gd")
 const WASH_SHOTS={"face":[-10,2.8,18,-18,2.,34],"entry":[-21.3,1.66,28,-18,1.55,34],"joint":[-7,29,3,-30,0,38],"rear":[-32,4,53,-19,2,44],"drums":[-17.7,1.6,35.5,-22.,1.17,40],"fold":[-19,1.59,40.7,-15,1.21,37.],"plant":[-17,1.61,42.86,-23,1.,44.]}
 const GARAGE_SHOTS={"face":[68,3.6,21,79,2,0],"entry":[71,1.69,9,72,1.6,3],"joint":[105,56,42,71,0,-5],"rear":[94,4,-14,79,2,-6],"office":[72.,1.62,2.89,70.4,1.3,-4],"lift":[80.7,1.74,2.6,78,1.49,-4],"tools":[78,1.69,-4.35,86,1.22,-6],"tires":[92,1.68,6.5,88,1.1,2]}
 const DINER_SHOTS={"face":[-52,2.3,21,-58,2.,7],"entry":[-59.7,1.65,13,-58.25,1.6,7],"joint":[-28,42,57,-48,1,5],"rear":[-65,5,-12,-58,2,5],"seats":[-58.7,1.58,7.9,-65,1.1,5.1],"bar":[-59.4,1.6,6,-53,1.2,4],"kitchen":[-58.7,1.6,1.7,-52,1.2,.5]}
@@ -213,6 +214,44 @@ func run(w,path):
 				await snap(w,path,key+"-%04d"%h)
 		return
 	if "gallery" in w.args:
+		if "landings" in w.args:
+			var p=w.street.player
+			for row in w.street.plan.yards:
+				var b=row[2]
+				if not b is HallHouse:continue
+				var src=b.to_global(Vector3(b.entrance,0.,b.depth+1.))
+				w.teleport(src.x,src.z)
+				w.set_hour(930)
+				await wait_frames(14)
+				p.scripted_input=true
+				p.requested_run=true
+				var points=[Vector2(0.,3.69),Vector2(0.,-.94),Vector2(0.,-3.73),Vector2(-2.5,-3.7),Vector2(0.,-3.7),Vector2(0.,3.72)]
+				for idx in points.size():
+					var dest=b.to_global(Vector3(points[idx].x,0,points[idx].y))
+					for f in 153:
+						var delta=Vector2(dest.x-p.position.x,dest.z-p.position.z)
+						if delta.length()<.15:break
+						p.requested_direction=delta.normalized()
+						await w.get_tree().physics_frame
+					p.requested_direction=Vector2.ZERO
+					w.street.orbit=b.rotation.y+.49
+					await wait_frames(34)
+					await snap(w,path,b.address+"-stairs-"+str(idx))
+				p.scripted_input=false
+			return
+		if "halls" in w.args:
+			for row in w.street.plan.yards:
+				var b=row[2]
+				if not b is HallHouse:continue
+				for i in b.shots.size():
+					var shot=b.shots[i]
+					var eye=b.to_global(Vector3(shot[1],shot[2],shot[3]))
+					var aim=b.to_global(Vector3(shot[4],shot[5],shot[6]))
+					pose(w,[eye.x,eye.y,eye.z,aim.x,aim.y,aim.z])
+					for h in [930,1260]:
+						w.set_hour(h)
+						await snap(w,path,b.address+"-%d-%04d"%[i,h])
+			return
 		if "fronts" in w.args:
 			for row in w.street.plan.yards:
 				var b=row[2]

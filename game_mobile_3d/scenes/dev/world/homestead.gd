@@ -45,7 +45,7 @@ const LOTS = {
 	"Six-1":["Cobb","Railyard cabin",5.93,5.96,"front",2.57,[5.93,1.73,2.54],"none",-1,0,"study","976446","5c3932",.12],
 	"Six-2":["Dunbar","Saltbox",6.83,4.99,"salt",3.65,[1.64,1.64,1.81],"none",1,2,"child","e2d1b6","455964",0.],
 	"Six-3":["Barton","Ranch",6.44,4.63,"side",1.59,[1.68,4.66,1.73],"bay",-1,1,"sew","a8503b","5b5044",.11],
-	"Six-4":["Rowe","Gambrel bungalow",6.06,5.74,"barn",3.64,[6.06,6.06,2.35],"woodshed",0,2,"study","82969e","454647",-.16]
+	"Six-4":["Rowe","Gambrel house",6.06,5.74,"barn",3.64,[6.06,6.06,2.35],"woodshed",0,2,"study","82969e","454647",-.16]
 }
 # Main blocks replace the 14 non-enterable draft shapes in World only.
 # [stable ID, centre X/Z, front yaw, centre-to-curb distance].
@@ -302,7 +302,7 @@ func build_roofs():
 	var hip=spec[4]=="hip"
 	var tiles=ceili((span+.49)/.47)
 	var stride=(span+.49)/tiles
-	at(0,0,0,90. if front else 0.)
+	at(0,floor_y,0,90. if front else 0.)
 	layer="roof"
 	for i in tiles:
 		var end=ridge+.49-(span*.68*i/tiles if hip else 0.)
@@ -332,7 +332,7 @@ func build_roofs():
 	Frontage.roof_details(self)
 	if spec[8]!=0:
 		var flue=width*spec[8]
-		var top=3.85+rise*(.37 if front else .93)
+		var top=floor_y+3.85+rise*(.37 if front else .93)
 		at(flue,0,0)
 		layer="walls"
 		base(.24*spec[8],top*.5,0,.78,top,1.091,"974d3a",BRICK)

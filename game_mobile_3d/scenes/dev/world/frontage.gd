@@ -83,7 +83,7 @@ static func roof_details(k):
 		var rise_step=k.spec[5]/course_count
 		var step=ceil((1.-z/(k.depth+.49))*course_count)
 		if k.spec[4]=="barn":step=minf(step*1.57,.27*course_count+step*.73)
-		var height=3.063+step*rise_step
+		var height=k.floor_y+3.063+step*rise_step
 		k.at(x,height,z)
 		var back=1.46
 		k.box(0,.327,-back*.5,2.*half-.3,1.632,back,k.paint,k.WOOD)

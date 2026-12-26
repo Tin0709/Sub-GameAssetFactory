@@ -12,7 +12,14 @@ func run():
 		root.add_child(home)
 		home.build_lot(key,false)
 		var ids={}
+		var placements={}
 		for item in home.furniture_rows:
+			var identity=item.id+"@"+item.slot
+			if placements.has(identity):
+				var duplicate="duplicate "+identity
+				if not faults.has(duplicate):faults[duplicate]=[]
+				faults[duplicate].append(key)
+			placements[identity]=true
 			for i in range(item.first,item.last):ids[i]=item.id+"@"+item.slot
 		var boxes=[]
 		for child in home.solid.get_children():
