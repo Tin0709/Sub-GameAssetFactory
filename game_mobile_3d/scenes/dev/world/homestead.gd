@@ -140,6 +140,7 @@ func build_lot(id:String,defer_fit:=false):
 		stops.append([title,-2.86,z])
 		yaw_stops.append(70. if rear else 108.)
 		shots.append([title,-2.38,1.57,z+(-1.24 if rear else 1.23),.74-width,1.06,(split_z()-depth)*.5 if rear else z])
+	add_bay_stop()
 	if defer_fit:
 		if not "--split-shells" in OS.get_cmdline_user_args():pack_shell()
 		stream(false)
@@ -244,6 +245,13 @@ func light_windows()->void:
 
 # The three original homes have hard-coded returns. On these parcels
 # use the authored porch and annex instead of a legacy style rectangle.
+func add_bay_stop():
+	if spec[7]!="car":return
+	var title="Garage" if address in Frontage.ENCLOSED else "Hiên xe"
+	stops.append([title,width+1.76,depth-3.02])
+	yaw_stops.append(0.)
+	shots.append([title,width+1.24,1.63,depth-2.,width+1.8,1.,depth-6.1])
+
 func under_roof(f:Vector3)->bool:
 	var pt=Vector2(f.x,f.z)
 	var margin=.46 if cover.inside else .0
@@ -261,6 +269,8 @@ func under_roof(f:Vector3)->bool:
 	return under
 
 func room(p:Vector3)->String:
+	if spec[7]=="car" and p.x>width and p.x<width+3.58 and p.z>depth-6.51 and p.z<depth:
+		return "Garage" if address in Frontage.ENCLOSED else "Hiên xe"
 	for entry in rooms:
 		if entry[0].has_point(Vector2(p.x,p.z)):return entry[2]
 	return "Sân"
@@ -322,6 +332,11 @@ func build_plan():
 		east[1]=[depth-2.63,.94,1.24]
 		# Leave a direct service route between the galley and the yard.
 		back[0]=[-2.18,1.47]
+	if address in Frontage.ENCLOSED:
+		# The attached garage occupies the front 6.51 m of the east elevation.
+		# The first opening on this wall is measured from the rear towards +Z
+		# in world projection, hence positive local X points to the garden.
+		east=[[depth-1.47,1.48,1.33]]
 	envelope([[guest,fl,1.],[entrance,1.56],[lounge,fr,1.12]],back,
 		[[center,1.45,1.],[depth*.56,1.37,1.04]],east)
 	if spec[10]=="study":
@@ -349,6 +364,13 @@ func build_plan():
 	zone((width+1.26)*.5,-depth*.5,width-1.26,depth,"Phòng khách" if address in STREET_KITCHENS else "Bếp")
 	zone((width-1.96)*.5,depth*.5,width+1.96,depth,"Bếp" if address in STREET_KITCHENS else "Phòng khách")
 
+
+func illumination(x:float,z:float,level:int)->Color:
+	if address in Frontage.ENCLOSED and level==0 and x>width and x<width+3.58 and z>depth-6.51 and z<depth:
+		var d=depth-z
+		var light=.16+.56*exp(-.28*pow(d-4.,2.))
+		return Color(.22+.66*exp(-.36*d),light,.08*exp(-.32*d),smoothstep(.05,1.21,d))
+	return super.illumination(x,z,level)
 
 func build_roofs():
 	var front=spec[4]=="front"
@@ -451,9 +473,15 @@ func build_wing():
 	var middle=depth-run*.5 if wing!="woodshed" else -depth+run*.5
 	at(width,0,middle)
 	layer="roof"
-	for j in 6:
-		var pitch=(extension+.4)/6.
-		box((j+.5)*pitch,2.93-.064*j,0,pitch,.147,run+.6,spec[12],RIB,.015)
+	if car and address in Frontage.ENCLOSED:
+		preload("motor_bay.gd").cover_bay(self,run,extension)
+		at(width,0,middle)
+	elif car:
+		preload("motor_bay.gd").lean_to(self,run,extension)
+	else:
+		for j in 6:
+			var pitch=(extension+.4)/6.
+			box((j+.5)*pitch,2.93-.064*j,0,pitch,.147,run+.6,spec[12],RIB,.015)
 	layer="outside"
 	box(extension*.5,-.06,0,extension,.13,run,"aaa18c",STONE,.012)
 	for k in [-1,1]:
@@ -462,6 +490,8 @@ func build_wing():
 	box(extension-.14,2.433,0,.341,.19,run+.27,trim,WOOD,.02)
 	if car:
 		Frontage.motor_house(self,run,extension)
+		preload("motor_bay.gd").equip(self,run,extension)
+		at(width,0,middle)
 		layer="outside"
 		base(extension*.5,1.153,-run*.5,extension,2.31,.159,paint,WOOD)
 		box(extension*.5,-.064,(11.08-depth+run)*.5,extension,.121,11.08-depth,"aaa18c",STONE)

@@ -413,6 +413,20 @@ func run(w,path):
 				w.set_hour(930)
 				await snap(w,path,b.address+"-garden")
 			return
+		if "motors" in w.args:
+			for row in w.street.plan.yards:
+				var b=row[2]
+				if b.spec[7]!="car":continue
+				for mark in [["curb",11.,3.1,21.,2.,2.,1.],["apron",b.width+4.,1.56,b.depth+5.,b.width+1.8,1.47,b.depth],["inside",b.width+1.24,1.63,b.depth-2.,b.width+1.8,1.,b.depth-6.1],["eave",b.width+5.,6.54,b.depth+1.,b.width+.1,3.,b.depth-1.2]]:
+					var eye=b.to_global(Vector3(mark[1],mark[2],mark[3]))
+					var aim=b.to_global(Vector3(mark[4],mark[5],mark[6]))
+					pose(w,[eye.x,eye.y,eye.z,aim.x,aim.y,aim.z])
+					w.set_hour(930)
+					await snap(w,path,b.address+"-"+mark[0])
+					if mark[0]=="inside":
+						w.set_hour(1260)
+						await snap(w,path,b.address+"-late")
+			return
 		if "fronts" in w.args:
 			for row in w.street.plan.yards:
 				var b=row[2]

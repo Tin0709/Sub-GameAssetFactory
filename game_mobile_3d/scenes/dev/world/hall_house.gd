@@ -7,6 +7,7 @@ func build_lot(id:String,defer_fit:=false):
 	stops=[["Hiên",entrance,depth+.86],["Phòng khách",-2.29,3.77],["Bếp",1.99,-3.69],["Chân thang",0.,3.91],["Chiếu nghỉ",0.,-3.78,H],["Phòng ngủ",-2.47,3.77,H],["Phòng làm việc",3.15,-3.7,H]]
 	yaw_stops=[0.,51.,-63.,0.,180.,72.,-56.]
 	shots=[["Mặt tiền",11,5.5,23,0,3.71,0],["Cầu thang",0,1.6,4.79,0,2.,-.2],["Phòng trẻ",-1.76,4.81,-4.36,-4.,4.24,-1.41],["Phòng làm việc",2.85,4.81,-4.65,4.,4.3,-.64] if address!="Ridge-7" else ["Máy thu",2.73,4.86,-4.53,4.6,4.265,-5.98],["Khách", -2.16,1.62,4.59,-4.52,1.,1.12]]
+	add_bay_stop()
 	if not defer_fit:bind_storey()
 
 func bind_storey():
@@ -28,6 +29,7 @@ func stream(nearby:bool):
 		if transitioning():set_process(true)
 
 func room(p:Vector3)->String:
+	if p.x>width:return super.room(p)
 	if absf(p.x)<.95 and absf(p.z)<2.69:return "Cầu thang"
 	for entry in rooms:
 		if entry[1]==floor_index and entry[0].has_point(Vector2(p.x,p.z)):return entry[2]
