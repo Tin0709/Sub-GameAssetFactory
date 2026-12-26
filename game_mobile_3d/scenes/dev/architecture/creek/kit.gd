@@ -187,7 +187,7 @@ func begin()->void:
 	if not card:card=QuadMesh.new()
 	if not through:through=unit(false,true)
 	if not porcelain:porcelain=preload("porcelain.gd").new().build()
-	if not stitch:stitch=Loom.new().bake()
+	if not stitch:stitch=Loom.new().bake(TYPE)
 	if not prints:prints=preload("res://scenes/dev/architecture/creek/prints.gd").atlas()
 	mat.shader=preload("res://scenes/dev/architecture/creek/creek_finish.gdshader")
 	mat.set_shader_parameter("patterns",atlas)
@@ -202,8 +202,13 @@ func begin()->void:
 func box(x,y,z,w,h,d,c,kind:=0,edge:=.0,glow:=.0,vertical:=false)->void:
 	var size:=Vector3(w,h,d)
 	var pos:=frame*Vector3(x,y,z)
+	# Preserve comparison recipes, soften load-bearing silhouettes only.
+	if not tagged.is_empty() and not tagged.has("recipe") and edge>0.:
+		var soft:=kind%32 in [CLOTH,CHINA] and edge>=.025
+		if (not soft and edge<.028) or size[size.min_axis_index()]<.074:edge=0.
+	var lettering:=kind>=4096
 	var beveled:=edge>.0001
-	var key:=Vector3i(floori(pos.x/12.),4 if kind==INFILL else 3 if kind==BASIN else 2 if kind in [SCENERY,SKY_MAP,TERMINAL,FACEPLATE] else int(beveled),floori(pos.z/12.))
+	var key:=Vector3i(floori(pos.x/12.),4 if kind==INFILL else 3 if kind==BASIN else 2 if lettering or kind in [SCENERY,SKY_MAP,TERMINAL,FACEPLATE] else int(beveled),floori(pos.z/12.))
 	# The whole envelope and scattered details share one draw per mesh type.
 	# Keep fixture / stock bins local for moving through the store.
 	if layer in ["shell","roof","crown","ceiling","sign","staff","fresh"]:
@@ -223,7 +228,7 @@ func box(x,y,z,w,h,d,c,kind:=0,edge:=.0,glow:=.0,vertical:=false)->void:
 	var parts:Array=batches[layer][key]
 	parts.append(Transform3D(frame.basis.scaled_local(size),pos))
 	parts.append(Color(c).srgb_to_linear())
-	parts.append(Color(minf(edge,size[size.min_axis_index()]*.34),WOOD if kind==INFILL else kind,glow,float(vertical)+(8. if layer in ["walls","up"] and kind in [WOOD,BRICK,CLOTH] else 0.)+(6. if layer=="canopy" else 4. if layer=="sign" else 2. if layer in ["roof","crown","ceiling"] else 0.)))
+	parts.append(Color(float(Loom.LABELS[kind/32-128].length()*6-1) if lettering else minf(edge,size[size.min_axis_index()]*.34),WOOD if kind==INFILL else kind,glow,float(vertical)+(8. if layer in ["walls","up"] and kind in [WOOD,BRICK,CLOTH] else 0.)+(6. if layer=="canopy" else 4. if layer=="sign" else 2. if layer in ["roof","crown","ceiling"] else 0.)))
 	count+=1
 	if not tagged.is_empty():
 		var bucket=str(layer,"/",key)
@@ -325,6 +330,11 @@ const TYPE:={
 func word(text:String,x,y,z,pixel:float,c=CREAM,glow:=.18)->void:
 	var old:=stamp
 	stamp=false
+	var slot:=Loom.LABELS.find(text)
+	if slot>=0 and pixel<=.099:
+		box(x,y,z,pixel*(6*text.length()-1),7.*pixel,.002,c,(128+slot)*32,0.,glow)
+		stamp=old
+		return
 	var start:float=x-(text.length()*6-1)*pixel*.5
 	for i in text.length():
 		if not TYPE.has(text[i]):continue

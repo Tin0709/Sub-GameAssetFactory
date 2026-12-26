@@ -22,8 +22,8 @@ uniform bool power = true;
 uniform sampler2D plates : source_color, filter_nearest, repeat_disable;
 uniform int circuit=0;
 uniform vec2 envelope=vec2(16.8,9.73);
-uniform sampler2D stitch : source_color, filter_nearest_mipmap, repeat_disable;
-uniform vec2 panel_sizes[20];
+uniform sampler2D stitch : source_color, filter_linear_mipmap, repeat_disable;
+uniform vec2 panel_sizes[56];
 
 varying flat vec2 panel_face;
 varying vec3 unit_pos;
@@ -38,7 +38,7 @@ varying vec3 local;
 void vertex(){
 	vec3 sides=vec3(length(MODEL_MATRIX[0].xyz),length(MODEL_MATRIX[1].xyz),length(MODEL_MATRIX[2].xyz));
 	vec3 keep=vec3(UV.x==0.?1.:0.,UV.x==1.?1.:0.,UV.x==2.?1.:0.);
-	if(!flat_lod)VERTEX-=sign(VERTEX)*(1.-keep)*INSTANCE_CUSTOM.x/sides;
+	if(!flat_lod && INSTANCE_CUSTOM.y<4096.)VERTEX-=sign(VERTEX)*(1.-keep)*INSTANCE_CUSTOM.x/sides;
 	local=VERTEX*sides;
 	unit_pos=VERTEX;
 	vec3 face=abs(NORMAL);
@@ -49,12 +49,16 @@ void vertex(){
 	panel_face=vec2(-1.,0.);
 	if(print_id>=10.){
 		float orientation=top?(NORMAL.y>0.?1.:-1.):face.x>.75?2.:NORMAL.z>.75?3.:0.;
-		int tile=int(mod(print_id,32.))-10;
+		int tile=print_id>=64.?int(print_id)-44:int(mod(print_id,32.))-10;
 		bool up=orientation==1., front=orientation==3., side=orientation==2.;
 		vec2 coord=(up?VERTEX.xz:side?vec2(VERTEX.z,-VERTEX.y):vec2(VERTEX.x,-VERTEX.y))+.5;
 		bool paint=true;
-		bool coarse=print_id>=32.;
-		if(tile==0){
+		bool coarse=print_id>=32. && print_id<64.;
+		if(tile>=20){
+			paint=(tile==28 || tile==29 || tile==35 || tile==36 || tile==39 || tile==47 || tile==53)?up:front;
+			if(tile==24 || tile==27 || tile==45)paint=front || side;
+			if(tile>=25 && tile<=27 && front)coord.x*=max(1.,round(sides.x/.224));
+		}else if(tile==0){
 			if(!up)tile=1;
 			coarse=false;
 		}else if(tile==2){
@@ -126,14 +130,25 @@ void fragment(){
 	if(panel_face.x>=0.){
 		int tile=int(panel_face.x);
 		bool coarse=panel_face.y>0.;
-		vec2 dim=panel_sizes[tile];
-		vec2 coord=UV;
-		vec2 pixel=clamp(coord*dim,vec2(.5),dim-.5);
-		vec2 loc=(vec2(float(tile%6),float(tile/6))*40.+4.+pixel)/vec2(256.,160.);
-		float level=clamp(log2(max(1.,max(length(dFdx(coord*dim)),length(dFdy(coord*dim))))),coarse?1.:0.,2.);
-		{
-			vec3 pigment=mix(textureLod(stitch,loc,floor(level)).rgb,textureLod(stitch,loc,ceil(level)).rgb,fract(level));
+		bool lettering=print_id>=128.;
+		vec2 dim=lettering?vec2(spec.x,7.):panel_sizes[clamp(tile,0,55)];
+		int label=int(print_id)-128;
+		vec2 origin=lettering?vec2(float(label%6)*84.,200.+float(label/6)*20.):vec2(float(tile%12),float(tile/12))*40.;
+		vec2 px=UV*dim;
+		vec2 footprint=max(fwidth(px),vec2(.045));
+		float level=clamp(log2(max(1.,max(length(dFdx(px)),length(dFdy(px))))),coarse?1.:0.,2.);
+		if(tile>=25 && tile<=27)px.x=fract(UV.x)*dim.x;
+		// Pixel centres stay sharp. Blend only across the projected edge of a texel.
+		vec2 pixel=floor(px)+.5+clamp((fract(px)-.5)/min(footprint,vec2(1.)),-.5,.5);
+		vec2 loc=(origin+4.+clamp(pixel,vec2(.5),dim-.5))/512.;
+		vec4 sample_art=textureLod(stitch,loc,level);
+		if(lettering){
+			if(sample_art.a<.42)discard;
+			col=COLOR.rgb;
+		}else{
+			vec3 pigment=sample_art.rgb;
 			if(tile<2)col= pigment.r>pigment.b+.09?pigment:COLOR.rgb*(pigment*1.51);
+			else if(tile>=20)col=mix(COLOR.rgb*mix(.44,1.42,pigment.r),pigment,sample_art.a);
 			else col=pigment;
 			if(tile==10)col=mix(col,vec3(.79,.69,.54),.06);
 		}
