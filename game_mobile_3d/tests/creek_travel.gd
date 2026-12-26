@@ -16,6 +16,9 @@ func run():
 	for state in [false,true]:
 		s.command("aged" if state else "fresh")
 		lab.lighting.set_phase(1 if not state else 2)
+		if mode=="parish":
+			await parish()
+			continue
 		m=s.plan.station
 		await travel("WC",[[.11,5.3],[.11,1.41],[3.51,1.41],[5.8,1.41],[5.8,-1.78]])
 		await travel("staff",[[.15,1.42],[.15,-1.69],[3.55,-1.69]])
@@ -114,6 +117,7 @@ func run():
 					m=s.plan.homes[idx]
 					await stop_at("glass",Vector3(2.974,0,9.22),"move_forward",2,7.08)
 					await stop_at("party",Vector3(2.97,0,4.216),"move_right",0,4.83)
+			if s.plan.homes.size()>8:await parish()
 		else:break
 	report.close()
 	print("WALK ",passed,"/",attempts)
@@ -181,3 +185,15 @@ func travel(label:String,route:Array):
 		report.store_line("%s\t%s\t%s\t%d\t%s\t%.3f\t%.3f\t%.3f"%[m.name,m.aged,label,turn,good,p.x,p.y,p.z])
 		if good:passed+=1
 		points.reverse()
+
+func parish():
+	m=s.plan.homes[8]
+	await travel("nave",[[0.,11.55,-.5],[0.,6.43],[0.,1.],[0.,-4.19],[0.,-5.788,.31]])
+	for side in [-1.,1.]:
+		await travel("side",[[4.557*side,3.002],[4.557*side,-3.702],[0.,-3.702]])
+	await travel("hall",[[0.,-3.702],[-7.039,-3.702],[-7.039,-9.963,-.5]])
+	await travel("study",[[-6.906,-3.702],[-6.906,1.19]])
+	await travel("bath",[[-7.23,-1.33],[-12.212,-1.33],[-12.212,.672]])
+	await travel("coffee",[[-7.13,-6.347],[-12.73,-6.347],[-12.73,-2.625],[-16.1,-2.625,-.5]])
+	await travel("yard",[[2.417,9.671,-.5],[10.21,9.671,-.5],[10.21,.123,-.5],[16.625,.123,-.5]])
+
