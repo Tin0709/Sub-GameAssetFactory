@@ -217,7 +217,7 @@ func audit():
 		timings.append((Time.get_ticks_usec()-begin)*.001)
 		await wait_frames(3)
 		if cycle==0:
-			check(ui.catalog.items.keys().filter(func(k):return not k.begins_with("house3/")).size()==288,"lost items")
+			check(ui.catalog.items.keys().filter(func(k):return not k.begins_with("house3/") and not k.begins_with("house4/")).size()==288,"lost items")
 			ui.set_scope(2)
 			ui.change("browse",2)
 			ui.find_text("giuong ngu")
@@ -293,7 +293,7 @@ func audit():
 	print("PERF open_ms ",percent(timings)," before ",start)
 	lab.set_process(false)
 	OS.low_processor_usage_mode=false
-	for id in ["alder","finch","house0","house1","house2","house3","district","town","pair","layout0","layout2","cottage","item0"]:
+	for id in ["alder","finch","house0","house1","house2","house3","house4","district","town","pair","layout0","layout2","cottage","item0"]:
 		u.nav.go(id)
 		await wait_frames(6)
 		var state=u.nav.snapshot()

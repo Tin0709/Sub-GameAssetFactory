@@ -50,14 +50,14 @@ func build(index:int):
 	cover.setup(mat,[layers.roof])
 	condition(false)
 	stops=[["Sân xuất xe",1.47,11.],["ENGINE 1",-4.52,4.18],["Dụng cụ",-1.38,-3.49],["Phòng trực",6.56,4.225],["Phòng chung",6.64,-1.42],["Trang bị",-3.85,-4.63],["Cửa sau",-5.74,-8.49],["Lối vào",3.33,8.66]]
-	shots=[["Mặt phố",14.,2.21,26.,-.75,2.42,5.],["Hai khoang",-4.37,1.7,18.62,-4.32,2.83,6.],
+	shots=[["Mặt phố",-13.8,2.333,26.,-.32,2.431,5.5],["Hai khoang",-4.37,1.7,18.62,-4.32,2.83,6.],
 		["Đầu xe",-4.54,1.64,10.86,-7.52,1.41,4.38],["Bảng bơm",-3.09,1.53,2.09,-6.36,1.27,2.32],
 		["Thiết bị",-1.77,1.66,-2.42,-1.12,1.33,-6.36],["Bàn nguội",-3.73,1.63,-2.09,1.52,1.26,-2.37],
-		["Phòng trực",6.057,1.62,5.799,8.343,1.33,2.29],["Phòng sinh hoạt",5.57,1.623,.98,8.16,1.14,-4.12],
-		["Bếp",6.282,1.66,-2.461,8.27,1.176,-6.33],["Kho",-7.74,1.69,-3.037,-9.29,1.18,-6.36],
+		["Phòng trực",6.057,1.62,5.799,8.343,1.33,2.29],["Phòng sinh hoạt",9.786,1.603,-2.062,7.42,1.304,1.22],
+		["Bếp",6.282,1.66,-2.461,8.27,1.176,-6.33],["Kho",-8.57,1.69,-3.86,-9.29,1.18,-6.36],
 		["Vệ sinh",3.186,1.61,-3.563,3.15,1.02,-6.27],["Phía sau",-14.,2.2,-17.,-2.37,2.3,-5.6],
 		["Cửa chính",5.86,1.59,12.53,4.95,1.64,7.04],["Thang và vòi",-4.32,1.83,-4.12,-7.5,1.65,-.2],
-		["Sân đỗ",17.,2.073,16.9,9.97,1.92,4.52]]
+		["Sân đỗ",14.,2.04,15.24,11.16,1.501,1.1]]
 	print("STATION ",count," batches ",batch_nodes.size()," colliders ",solid.get_child_count())
 
 func illumination(x:float,z:float,_level:int)->Color:
@@ -191,19 +191,23 @@ func shell():
 			var px:=x-.64+j*2.47
 			box(px,h+.236,-3.78,1.414,.472,1.152,"7b8680",ink(56,METAL))
 			box(px,h+.507,-3.78,1.554,.07,1.223,SILVER,METAL)
-	layer="walls"
+	layer="roof"
 	box(-4.425,5.41,7.216,12.921,.173,.247,SAND,STONE,.012)
+	layer="walls"
 	box(6.43,2.91,7.276,8.92,.18,.336,RESCUE,METAL,.012)
 	box(3.337,2.938,7.92,2.928,.178,1.75,STEEL,METAL,.017)
 	box(3.337,2.83,8.767,2.944,.147,.137,RESCUE,METAL)
 	box(5.196,1.739,7.22,1.181,1.439,.155,STEEL,ink(60,METAL),.021)
+	layer="roof"
 	box(-4.425,4.951,7.19,12.23,.699,.11,STEEL,METAL)
 	word("SYCAMORE",-8.734,4.96,7.252,.061,SAND,.34)
 	word("FORK",-6.426,4.96,7.252,.061,SAND,.34)
 	word("VOLUNTEER",-3.82,4.96,7.252,.061,SAND,.34)
 	word("FIRE DEPT",-.289,4.96,7.252,.061,SAND,.34)
-	box(7.76,3.646,7.142,5.565,.842,.218,RESCUE,METAL,.021)
-	word("STATION 1",7.76,3.643,7.26,.089,BULB,.98)
+	for x in [5.64,9.822]:box(x,3.437,7.112,.116,.857,.16,STEEL,METAL)
+	box(7.76,3.87,7.258,5.565,.842,.218,RESCUE,METAL,.021)
+	word("STATION 1",7.76,3.87,7.378,.089,BULB,.98)
+	layer="walls"
 	for x in [-10.23,1.4,10.13]:
 		var h:=3.22 if x>2 else 5.72
 		box(x,h*.5,-7.31,.166,h,.167,IRON,METAL)
@@ -216,8 +220,9 @@ func bay(x):
 	for side in [-1,1]:
 		base(x+side*2.435,2.12,0,.27,4.24,.464,SAND,STONE,.018)
 		box(x+side*2.354,2.144,-.283,.113,4.288,.107,STEEL,METAL)
-		box(x+side*2.354,4.26,-2.81,.11,.1,5.046,IRON,METAL)
 		base(x+side*2.429,.437,.836,.154,.874,.159,SUN,METAL,.031)
+	layer="roof"
+	for side in [-1,1]:box(x+side*2.354,4.26,-2.81,.11,.1,5.046,IRON,METAL)
 	box(x,4.39,0,5.14,.3,.517,SAND,STONE,.014)
 	box(x,4.221,-.348,4.61,.096,.184,RESCUE,METAL)
 	box(x,3.965,-.295,4.595,.438,.096,RESCUE,RIB)
@@ -226,10 +231,10 @@ func bay(x):
 	layer="roof"
 	box(x,4.192,-2.291,4.6,.09,3.74,RESCUE,RIB)
 	for side in [-1,1]:box(x+side*2.16,4.902,-3.721,.083,1.223,.097,IRON,METAL)
-	layer="walls"
 	box(x,4.57,.438,1.297,.128,.472,STEEL,METAL)
 	box(x,4.461,.495,1.143,.091,.314,BULB,CHINA,.012,.94)
 	emitter(x,3.57,1.069,7.,2.24,3)
+	layer="walls"
 
 func apron():
 	layer="court"
@@ -251,15 +256,17 @@ func apron():
 		if j<4:box(11.49,.075,-1.5+j*3.,.166,.172,1.802,SAND,STONE,.016)
 	box(7.85,-.069,8.43,5.65,.181,2.337,"73674a",TAR)
 	box(7.85,.059,9.519,5.69,.188,.159,SAND,STONE)
+	box(7.925,-.069,14.79,5.79,.1,6.781,"83934f",CLOTH)
+	layer="yard"
 	at(6.337,0,15.359)
 	tag_item("muster","Cột cờ","decor","lawn","stars",SITE,"Sân trước")
 	base(0,.132,0,.61,.412,.61,STEEL,STONE)
 	base(0,3.615,0,.112,6.675,.112,SILVER,METAL)
 	box(0,7.019,0,.153,.146,.153,SUN,METAL,.019)
 	for j in 13:box(1.05,6.813-j*.089,0,2.033,.089,.041,RED if j%2==0 else MILK,CLOTH)
-	box(.476,6.55,0,.844,.626,.057,"294865",CLOTH)
+	box(.476,6.55,0,.844,.626,.057,"294865",ink(76,CLOTH))
 	end_item()
-	at(10.117,-.106,16.618)
+	at(10.117,-.019,16.618)
 	tag_item("hydrant","Trụ nước","utility","curb","red",SITE,"Sân trước")
 	base(0,.386,0,.336,.772,.336,RESCUE,METAL,.044)
 	box(0,.789,0,.427,.069,.427,IRON,METAL)
@@ -299,7 +306,10 @@ func equipment():
 		locker(i)
 	at(-.62,0,-4.48)
 	tag_item("bench","Ghế thay đồ","living","kits","ash",SRC,"Thay đồ")
-	base(0,.248,0,2.857,.496,.474,HONEY,WOOD,.024)
+	hit(0,.248,0,2.857,.496,.474)
+	box(0,.438,0,2.857,.116,.474,HONEY,WOOD,.021)
+	for foot in [-1.17,1.17]:box(foot,.19,0,.134,.38,.428,STEEL,METAL,.01)
+	box(0,.213,0,2.32,.083,.084,IRON,METAL)
 	end_item()
 	at(1.109,0,-2.093,-90)
 	tag_item("tools","Bàn nguội","utility","shop","red",SRC)
@@ -403,6 +413,7 @@ func dispatch():
 	at(2.021,1.738,2.731,90)
 	print_at("derby","Áp phích giải câu cá",48,1.154,.931)
 	at(3.37,1.868,-3.075)
+	box(0,.507,0,.424,.279,.073,SAND,METAL)
 	word("WC",0,.507,.041,.026,INK,0.)
 	at(2.559,0,-5.975)
 	tag_item("wc","Bồn cầu","bath","wash","base","fixtures.gd::wc_parts")
@@ -456,12 +467,13 @@ func print_at(id,title,art,w,h):
 
 func aftermath():
 	layer="ready"
-	at(-2.427,0,5.364)
+	at(1.234,0,3.28,90)
 	box(0,.276,0,.559,.552,.389,HONEY,ink(75,WOOD))
 	layer="story"
 	at(2.028,1.808,5.634,90)
 	box(0,0,0,.97,.711,.095,CREAM,ink(74,CLOTH))
-	word("CLINIC",0,.522,0,.046,RED,0.)
+	box(0,.522,0,1.034,.352,.07,CREAM,CLOTH)
+	word("CLINIC",0,.522,.042,.046,RED,0.)
 	at(7.98,0,7.239)
 	for j in 2:
 		frame=Transform3D(Basis(Vector3.BACK,.13 if j==0 else -.071),Vector3(7.98,1.46+j*.569,7.239))

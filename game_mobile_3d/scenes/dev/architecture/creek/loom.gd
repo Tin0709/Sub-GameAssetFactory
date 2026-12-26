@@ -560,6 +560,10 @@ func fire_print(i):
 			page.fill(Color("b4a886"))
 			for y in range(1,23,4):bar(2,y,28,2,"d9ceab")
 			for x in [5,24]:bar(x,0,3,24,"765238")
+		76:
+			page.fill(Color("294865"))
+			for j in 9:
+				for i in (6 if j%2==0 else 5):bar(2+i*5+(j%2)*2,2+j*2,2,1,"fff1d4")
 		_:
 			page.fill(Color("ad3130"))
 			outline(0,coal)

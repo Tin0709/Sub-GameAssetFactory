@@ -268,9 +268,11 @@ func fork(upgrade:=false)->void:
 		fuel(46,-7,0)
 	lot(79,2,30,37)
 	mass(79,-3,23,15,5.,0,"garage","c5b292",TEAL)
+	var args:=OS.get_cmdline_user_args()
+	var fire_plot:=upgrade and not args.has("--cp05") and not args.has("--cp048b") and not args.has("--cp03") and not args.has("--meter-homes")
 	lot(-68,1,35,36)
-	mass(-65,5,18,11,4.4,180,"diner",TRIM,RUST)
-	parking(-63,15,7)
+	mass(-58.25 if fire_plot else -65,5,16.5 if fire_plot else 18,11,4.4,180,"diner",TRIM,RUST)
+	parking(-58.5 if fire_plot else -63,15,5 if fire_plot else 7)
 	lot(-37,41,60,24)
 	if upgrade:
 		shops(-44,39,180,3)
@@ -316,7 +318,7 @@ func fork(upgrade:=false)->void:
 			homes.append(dept)
 			buildings+=1
 			shade(-84.7,-1.5,21.45,14.25,1.6,.95)
-			for t in [Vector3(-98,7,-12),Vector3(-98,6,2),Vector3(-90,9,-15),Vector3(-72,7,-14),Vector3(-68,5,6)]:
+			for t in [Vector3(-98,7,-12),Vector3(-98,6,2),Vector3(-90,9,-15),Vector3(-72,7,-14),Vector3(-80,5,-15)]:
 				super.tree(t.x,t.z,t.y)
 			rng.state=prior_state
 	for p in [Vector2(-61,53),Vector2(-44,54),Vector2(-12,53),Vector2(-3,49),Vector2(21,52),Vector2(26,53),Vector2(-53,71),Vector2(-21,70),Vector2(16,74),Vector2(60,69),Vector2(64,70)]:
