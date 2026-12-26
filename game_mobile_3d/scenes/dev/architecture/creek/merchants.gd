@@ -517,7 +517,9 @@ func video_shop():
 	at(2.89,0,6.187,180)
 	tag_item("premieres","Phim mới trong tuần","shop","front","gold",SOURCE+"video_shop")
 	base(0,.948,0,2.805,1.896,.433,label,WOOD)
-	for i in 2:box((i-.5)*1.34,.936,-.231,1.184,1.58,.038,NAVY_CASE,plate(102+i*3))
+	at(2.89,0,6.187)
+	for i in 2:box((i-.5)*1.34,1.231,.231,1.184,1.195,.038,NAVY_CASE,plate(102+i*3))
+	at(2.89,0,6.187,180)
 	for j in 2:
 		box(0,.452+j*.683,.314,2.863,.094,.297,trim,WOOD)
 		for i in 4:box((i-1.5)*.67,.792+j*.683,.281,.598,.583,.129,NAVY_CASE,plate(100+j*4+i))
@@ -532,7 +534,7 @@ func video_shop():
 	at(-4.734,1.836,5.477,90)
 	framed("film","Áp phích · "+FILMS[7],107,1.139,1.346)
 	at(-2.912,0,4.152,90)
-	word("MEMBERS",0,.701,.515,.035,GOLDEN,.38)
+	word("MEMBERS",0,.728,.515,.029,GOLDEN,.38)
 	at(.586,.888,-6.124)
 	box(0,.055,0,.263,.11,.174,CREAM,ink(57,CLOTH))
 	at(1.313,1.919,-6.787)
@@ -563,7 +565,8 @@ func events():
 			box(0,0,0,.31,.198,.131,MILK,plate(96))
 	else:
 		for i in 9:
-			at(-2.138+.53*cos(i*2.39),.029,3.51+.263*i,i*53)
-			box(0,0,0,.235,.058,.143,NAVY_CASE,plate(121))
+			at(-1.694+.371*cos(i*2.39),.029,3.51+.29*i,i*53)
+			frame=frame.rotated_local(Vector3.RIGHT,-PI*.5)
+			box(0,0,0,.235,.143,.058,NAVY_CASE,plate(121))
 		at(1.239,1.052,-2.51)
 		box(0,0,0,.938,.535,.019,INK,GLAZE)
