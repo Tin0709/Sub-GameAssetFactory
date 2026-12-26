@@ -132,7 +132,7 @@ func lot_home(lot):
 				copy.multimesh=part.multimesh
 				copy.material_override=part.material_override
 				copy.transform=part.transform
-				copy.visibility_range_end=336.
+				copy.visibility_range_end=0.
 				proxy.add_child(copy)
 	p.yards.append([id,Vector2(x,z),proxy,style])
 	var dst=32. if yaw==90 else absf(z-(143. if id.begins_with("Elm") else 84. if id.begins_with("Laurel") else 24.))

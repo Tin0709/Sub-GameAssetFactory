@@ -5,10 +5,15 @@ var variants=[]
 var rng=RandomNumberGenerator.new()
 var base=BoxMesh.new()
 var stands={}
+var overview=Node3D.new()
+var plate=BoxMesh.new()
 var herbs=[]
 var batch=SurfaceTool.new()
 func setup(m,t):
 	map=m
+	add_child(overview)
+	overview.hide()
+	plate.material=mat
 	mat.shader=preload("leaves.gdshader")
 	mat.set_shader_parameter("fleck",t)
 	rng.seed=907
@@ -96,6 +101,20 @@ func canopy(key):
 			groups[id].append(tr)
 			trunks.append(tr)
 	stands[key]=trunks
+	if trunks.size():
+		var crowns=MultiMesh.new()
+		crowns.transform_format=MultiMesh.TRANSFORM_3D
+		crowns.use_colors=true
+		crowns.mesh=plate
+		crowns.instance_count=trunks.size()
+		for i in trunks.size():
+			var t=trunks[i]
+			var size=t.basis.get_scale().x
+			crowns.set_instance_transform(i,Transform3D(Basis.from_scale(Vector3(5,5,5)*size),t.origin+Vector3.UP*6.7*size))
+			crowns.set_instance_color(i,Color("375937").lerp(Color("7e963d"),rand()).srgb_to_linear())
+		var layer=MultiMeshInstance3D.new()
+		layer.multimesh=crowns
+		overview.add_child(layer)
 	for id in groups:
 		var mm=MultiMesh.new()
 		mm.transform_format=MultiMesh.TRANSFORM_3D
@@ -105,7 +124,7 @@ func canopy(key):
 		var n=MultiMeshInstance3D.new()
 		n.multimesh=mm
 		add_child(n)
-		n.visibility_range_end=465.
+		n.visibility_range_end=366.
 		n.visibility_range_end_margin=20
 func sprig(p,axis,h,c):
 	var top=Vector3.UP*h
