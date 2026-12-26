@@ -149,7 +149,8 @@ func draw_street(w:float,h:float)->void:
 			var action:String=["wear","greenery","story"][i]
 			button(Rect2(x+451+118*i,86,112,32),["Bụi & lá khô","Cây dại","Dấu vết"][i],action,m.layers[action].visible,13)
 	panel(Rect2(x,h-64,992,48),INK)
-	text(x+16,h-35,"V  Góc   ·   WASD  Đi   ·   Chuột phải  Xoay   ·   Cuộn  Zoom   ·   H  Ẩn",13)
+	text(x+16,h-35,"WASD  Đi   ·   Chuột phải  Xoay   ·   Cuộn  Zoom   ·   H  Ẩn",12)
+	if visit.plan.station:button(Rect2(x+376,h-56,124,32),"Q   Toàn phố","pair",false,13)
 	if visit.plan.station:button(Rect2(x+506,h-56,137,32),"K   Alder Foods" if visit.at_finch else "K   Red Finch","fuel",true,13)
 	button(Rect2(x+651,h-56,102,32),"J   "+["Trạm xăng","Nhà thờ","Cầu suối",(visit.FINCH_NAMES if visit.at_finch else visit.NAMES)[(visit.point+1)%visit.STOPS.size()]][visit.layout],"stop",false,12)
 	button(Rect2(x+760,h-56,91,32),"B   Mái","roof",visit.covered,13)

@@ -61,6 +61,18 @@ func run():
 				wide([16.,-25.,38.,-2.][i],[24.,27.,27.,29.][i],[56.,58.,56.,59.][i],Vector3(-28.,2.,-2.))
 				await capture("block%d%d"%[j,i])
 		board("views")
+	elif mode=="ui":
+		var panel=lab.panel
+		lab.get_node("Interface").show()
+		for key in ["fuel","pair","lens3","stop","pov","pov","age","leaves","edges","reveal","light","roof","age","fuel"]:
+			await wait_frames(4)
+			check(panel.press(panel.targets[key].get_center()*panel.ratio),key)
+			if key=="pair":check(s.lens==1 and s.zoom==2.,"street overview")
+			if key=="stop":check(s.point==0 and s.at_finch,"visit")
+			if key in ["fuel","pair","stop","light"]:await capture("panel"+str(images.size()))
+		check(s.plan.station.finish_mode==3 and s.plan.station.plants.variant==2 and s.plan.station.cover.mode==0,"controls")
+		check(not s.at_finch and not s.plan.station.aged,"return to Alder")
+		board("controls")
 	elif mode=="drive":
 		await drive()
 	elif mode=="pair":

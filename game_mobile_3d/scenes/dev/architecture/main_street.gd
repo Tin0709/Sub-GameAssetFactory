@@ -273,6 +273,14 @@ func _process(dt:float)->void:
 
 func command(action:String)->void:
 	match action:
+		"pair":
+			if not plan.station:return
+			set_lens(1)
+			target=plan.station.to_global(Vector3(-28.,2.,5.))
+			orbit=deg_to_rad(38.)
+			pitch=deg_to_rad(27.)
+			zoom=2.
+			frame_view()
 		"fuel":
 			if plan.station:
 				at_finch=not at_finch
@@ -316,6 +324,7 @@ func command(action:String)->void:
 func handle(event:InputEvent)->void:
 	if event is InputEventKey and event.pressed and not event.echo:
 		match event.keycode:
+			KEY_Q:lab.command("pair")
 			KEY_K:lab.command("fuel")
 			KEY_E:lab.command("edges")
 			KEY_P:lab.command("leaves")
