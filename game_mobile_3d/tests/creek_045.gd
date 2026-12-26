@@ -79,6 +79,9 @@ func dump():
 				if not node is MultiMeshInstance3D:continue
 				var mm:MultiMesh=node.multimesh
 				if not mm.use_custom_data:continue
+				if mm.mesh==b.card:
+					tris+=2*mm.instance_count
+					continue
 				if mm.mesh!=b.cube and mm.mesh!=b.chamfer:continue
 				tris+=mm.instance_count*mm.mesh.surface_get_array_index_len(0)/3
 				for i in mm.instance_count:
