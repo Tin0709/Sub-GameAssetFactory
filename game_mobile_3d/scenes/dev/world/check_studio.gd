@@ -23,6 +23,8 @@ func check():
 	for i in 4:await process_frame
 	var inspector=bench.inspector
 	var views=0
+	var rig=args.has("--rig")
+	if rig:args.erase("--rig")
 	for key in args.slice(2):
 		var choices=inspector.catalog.items.keys().filter(func(id):return id.begins_with(place+"/creek."+key+"/"))
 		if choices.is_empty():
@@ -36,6 +38,15 @@ func check():
 			inspector.style(style if style<6 else 0)
 			inspector.pose("Sau" if style==6 else "Góc ¾")
 			if style==7:inspector.toggle_flag("jade")
+			if rig:
+				var v=inspector.view
+				v.tilt=deg_to_rad([28,28,6,12,45,16,4,28][style])
+				v.perspective=style in [4,5]
+				inspector.style(1 if style==1 else 0)
+				v.orbit()
+				if style==1:assert(is_equal_approx(v.cam.far,110.))
+				if style==0:assert(v.cam.far<110.)
+				assert(is_equal_approx(v.lighting.directional_shadow_max_distance,v.cam.far))
 			if inspector.dock.visible:inspector.hide_ui()
 			for j in 5:await RenderingServer.frame_post_draw
 			var img=root.get_texture().get_image()

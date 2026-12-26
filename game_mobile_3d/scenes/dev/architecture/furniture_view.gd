@@ -59,9 +59,10 @@ func setup(street,registry):
 	lighting.rotation_degrees=Vector3(-55,-37,0)
 	lighting.light_energy=.89
 	lighting.shadow_enabled=true
-	lighting.directional_shadow_max_distance=35.
-	lighting.shadow_blur=2.8
-	lighting.shadow_normal_bias=.45
+	lighting.directional_shadow_mode=DirectionalLight3D.SHADOW_ORTHOGONAL
+	lighting.shadow_bias=.044
+	lighting.shadow_blur=2.65
+	lighting.shadow_normal_bias=.29
 
 func clear_world():
 	if is_instance_valid(world):world.free()
@@ -356,10 +357,24 @@ func orbit():
 	var axes_view=seat.global_basis*Basis(Vector3.UP,angle)*Basis(Vector3.RIGHT,-tilt)
 	var size=span*factor
 	var dist=maxf(2.,span*1.4)
-	if perspective:
-		dist=size*1.58
-		cam.set_perspective(37.,.003,110.)
-	else:cam.set_orthogonal(size,.003,110.)
+	if perspective:dist=size*1.58
+	# Fit the neutral rig's shadow texels to the sample, not an entire room.
+	# The scene light used in Game mode keeps its own approved settings.
+	# At grazing angles include the floor all the way to the top of the
+	# orthographic frame. Avoid a horizontal clipping line behind the feet.
+	var reach=maxf(size,span)*5.6
+	if tilt>.015:
+		var half_size=size*maxf(1.,cam.get_viewport().size.y/float(cam.get_viewport().size.x))
+		var above=focus.y-ground.global_position.y+offset.y*size*cos(tilt)
+		if not perspective:
+			# The bottom ortho ray can otherwise start below the plane.
+			dist=maxf(dist,minf(52.,(.55*half_size*cos(tilt)-above)/sin(tilt)))
+			reach=maxf(reach,(above+.55*half_size*cos(tilt))/sin(tilt))
+	var far_limit=110. if mode==1 else clampf(dist+reach,5.,110.)
+	if perspective:cam.set_perspective(37.,.003,far_limit)
+	else:cam.set_orthogonal(size,.003,far_limit)
+	lighting.directional_shadow_max_distance=far_limit
+	lighting.directional_shadow_pancake_size=clampf(span*1.8,1.5,20.)
 	ground.visible=tilt>.015
 	cam.global_transform=Transform3D(axes_view,focus+axes_view*Vector3(offset.x*size,offset.y*size,dist))
 
