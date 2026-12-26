@@ -16,10 +16,10 @@ static func sample_light(x:float,z:float)->Color:
 	# Match the strip pitch and backs of the last bay. The WC receives sky
 	# indirectly through its doorway, with one local fluorescent of its own.
 	var dx:=x-clampf(roundf(x/3.)*3.,-6.,6.)
-	var dz:=minf(absf(z+2.26),absf(z-1.489))
+	var row_dz:=minf(absf(z+2.26),absf(z-1.489))
 	var bay:=smoothstep(4.46,4.78,x)*(1.-smoothstep(-.79,-.48,z))
 	sky*=1.-.81*bay
-	var lamp:=.625+.331*exp(-.347*dx*dx-.42*dz*dz)-.044*bay
+	var lamp:=.625+.331*exp(-.347*dx*dx-.42*row_dz*row_dz)-.044*bay
 	var glass:=aperture*(.7+.3*exp(-x*x))*(1.-smoothstep(4.,10.6,z))*smoothstep(3.81,4.54,z)
 	var pool:=0.
 	for px in ISLANDS:
