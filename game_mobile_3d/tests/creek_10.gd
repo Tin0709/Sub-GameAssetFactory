@@ -53,7 +53,8 @@ func photo():
 	for hour in [720,1260,480,1080,831,832]:
 		if mode=="first" and hour!=720:continue
 		s.command("aged" if hour==831 else "fresh")
-		lab.lighting.set_minutes(mini(831,hour))
+		lab.lighting.set_minutes(831 if hour==832 else hour)
+		check(lab.lighting.minutes==(831 if hour==832 else hour),"time "+str(hour))
 		for site in land.LOOKS.keys()+["house12","farm"]:
 			u.nav.go(site)
 			s.lighting()
@@ -73,6 +74,15 @@ func photo():
 				await shot47(str(hour)+"_eye"+key,27)
 				s.pov()
 	s.command("fresh")
+	u.nav.go("house12")
+	for minute in [517,720,932]:
+		lab.lighting.set_minutes(minute)
+		s.review.inspect(s,3)
+		s.target=s.home().to_global(Vector3(-3.28,2.05,4.94))
+		s.orbit=-1.223
+		s.pitch=.214
+		s.frame_view()
+		await shot47("light"+str(minute),11)
 	lab.lighting.set_minutes(810)
 	u.nav.go("town")
 	s.lighting()
@@ -82,10 +92,24 @@ func photo():
 	s.target=Vector3(152.,4.,-5.)
 	s.frame_view()
 	await shot47("world",35)
+	for hour in [455,1110,1260]:
+		lab.lighting.set_minutes(hour)
+		s.lighting()
+		await shot47("sky"+str(hour),11)
+	# Matched sun, viewpoint and movement when inspecting the landforms.
+	lab.lighting.set_minutes(810)
+	s.lighting()
 	u.nav.go("terrace")
-	for i in [2,1,0,2]:
+	for i in [1,0,2]:
 		s.command("r100"+str(i))
 		await shot47("terrain"+str(i),11)
+		s.set_lens(2)
+		s.target=s.plan.country.to_global(Vector3(73.,8.1,85.))
+		s.pitch=.265
+		s.orbit=.507
+		s.frame_view()
+		await shot47("slope"+str(i),10)
+		u.nav.go("terrace")
 	u.nav.go("blades")
 	s.set_lens(3)
 	for i in 3:
