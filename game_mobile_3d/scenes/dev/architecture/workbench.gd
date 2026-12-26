@@ -196,7 +196,7 @@ func setup(owner):
 	message.hide()
 	get_viewport().size_changed.connect(place)
 	var args=OS.get_cmdline_user_args()
-	var explicit=args.filter(func(v):return v.begins_with("--review-state="))
+	var explicit=Array(args).filter(func(v):return v.begins_with("--review-state="))
 	if explicit.size()>0:
 		if not nav.load_view(explicit[0].trim_prefix("--review-state=")):toast("Không mở được góc đã lưu")
 	elif sticky and not args.has("--homes") and not args.has("--fuel") and not args.has("--alder"):
