@@ -7,7 +7,7 @@ func run():
 	out=base_dir+"/"+mode
 	DirAccess.make_dir_recursive_absolute(out)
 	lab=load("res://scenes/dev/architecture/ArchitectureLab.tscn").instantiate()
-	lab.set_meta("review_dir",out+"/local")
+	lab.set_meta("review_dir",out+"/local" if mode!="reload" else base_dir+"/audit/local")
 	root.add_child(lab)
 	current_scene=lab
 	u=lab.workbench
@@ -21,6 +21,15 @@ func run():
 	RenderingServer.viewport_set_measure_render_time(vp,true)
 	await wait_frames(24)
 	if mode.begins_with("ui"):await tour()
+	elif mode=="audit":await audit()
+	elif mode.begins_with("clip"):await clips()
+	elif mode=="reload":
+		await press(KEY_I)
+		var store=u.inspector.catalog
+		check(store.data.stars.has("house2/creek.computer/study"),"favorites reload")
+		check(store.data.reviews["instance/house2/creek.computer/study"].note.contains("bàn phím"),"notes reload")
+		print("RESTORE RELOAD OK")
+		u.inspector.leave()
 	else:await trial()
 	print("END ",mode," ",fail)
 	quit(int(fail))
@@ -149,3 +158,134 @@ func tour():
 	await shot47("room",43)
 	ui.leave()
 	await shot47("restored",40)
+
+func footprint():
+	return [Performance.get_monitor(Performance.OBJECT_NODE_COUNT),Performance.get_monitor(Performance.OBJECT_RESOURCE_COUNT),Performance.get_monitor(Performance.MEMORY_STATIC)/1048576.,RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_VIDEO_MEM_USED)/1048576.,root.get_render_info(Viewport.RENDER_INFO_TYPE_VISIBLE,Viewport.RENDER_INFO_DRAW_CALLS_IN_FRAME),root.get_render_info(Viewport.RENDER_INFO_TYPE_VISIBLE,Viewport.RENDER_INFO_PRIMITIVES_IN_FRAME)]
+
+func audit():
+	check(root.size.x>=1280,"size")
+	await click(u.tabs.dest)
+	var selected=u.rows.find_children("*","Button",true,false).filter(func(b):return b.get_meta("chosen",false))[0]
+	check(u.scroller.get_global_rect().encloses(selected.get_global_rect()),"selected not visible")
+	await press(KEY_UP)
+	await press(KEY_ENTER)
+	check(u.nav.current()=="house1","arrow selection "+u.nav.current())
+	await click(u.tabs.dest)
+	u.search.text="sieu"
+	u.filter_list("hawKiNs")
+	await press(KEY_ENTER)
+	check(u.nav.current()=="house2","search")
+	for k in u.groups():
+		u.open_section(k)
+		await wait_frames(3)
+		var pos=u.scroller.get_global_rect().get_center()
+		var z=s.zoom
+		for j in 20:wheel(pos,5)
+		for j in 20:wheel(pos,4)
+		check(z==s.zoom and u.scroller.scroll_vertical==0,k)
+		u.close()
+	await press(KEY_I,true)
+	u.nav.go("house2")
+	s.next_stop(6)
+	await wait_frames(20)
+	var old=s.view.global_transform
+	var player=s.player.position
+	var settings=s.review.settings(s)
+	var start=footprint()
+	var timings=[]
+	var switching=[]
+	var times=[]
+	var frames=[]
+	for cycle in 12:
+		var begin=Time.get_ticks_usec()
+		u.inspect_furniture()
+		var ui=u.inspector
+		timings.append((Time.get_ticks_usec()-begin)*.001)
+		await wait_frames(3)
+		if cycle==0:
+			check(ui.catalog.items.size()>=232,"lost items")
+			ui.set_scope(2)
+			ui.find_text("giuong ngu")
+			check(ui.choices.size()==5,"Vietnamese search")
+			ui.find_text("creek.pump")
+			check(ui.choices.size()==3,"ID search")
+			ui.find_text("")
+			for level in [1,2]:
+				ui.floor_to(level)
+				await wait_frames(48)
+				var uid="house2/creek.bed/master" if level==2 else "house2/creek.sofa/lounge"
+				var item=ui.catalog.items[uid]
+				var pos=s.view.unproject_position(item.b.to_global(item.center))
+				await click_at(pos)
+				print("PICK ",ui.r.uid," ",pos)
+				check(ui.r.uid==uid,"pick "+uid)
+			ui.set_tab(2)
+			ui.set_target(2)
+			await wait_frames(4)
+			var edit=ui.rows.find_children("*","TextEdit",true,false)[0]
+			edit.grab_focus()
+			await press(KEY_I)
+			await press(KEY_H)
+			check(u.inspector==ui and ui.dock.visible,"typing leaked")
+			await press(KEY_ESCAPE)
+			ui.pick("house2/creek.computer/study")
+			ui.rate(2)
+			ui.update_entry("note","Ghi chú minh họa · Kiểm tra khoảng cách bàn phím.")
+			if not ui.r.uid in ui.catalog.data.stars:ui.favorite()
+			ui.pick("house0/creek.bed/master")
+			ui.set_target(3)
+			ui.rate(3)
+			ui.update_entry("note","Ví dụ kiểm tra bố trí · Xem lại lối đi cạnh giường.")
+			ui.set_target(0)
+			ui.update_entry("note","Ghi chú thử riêng cho mẫu giường.")
+			ui.switch_mode(true)
+			await press(KEY_F8)
+			while ui.busy:await process_frame
+			for kind in [0,1,2,3]:
+				await ui.export_zip(kind)
+				print("PACK ",kind," ",ui.footer.text)
+			ui.pick("house2/creek.computer/study")
+			for part in ui.r.parts:
+				ui.part(part)
+				await wait_frames(2)
+			ui.part("")
+			for k in ui.Stage.POSES:ui.pose(k)
+			for k in ["axes","grid","perspective","collision"]:ui.toggle_flag(k)
+			await wait_frames(3)
+			for k in ["axes","grid","perspective","collision"]:ui.toggle_flag(k)
+			var last=Time.get_ticks_usec()
+			for uid in ui.catalog.items:
+				begin=Time.get_ticks_usec()
+				ui.pick(uid)
+				switching.append((Time.get_ticks_usec()-begin)*.001)
+				await RenderingServer.frame_post_draw
+				frames.append((Time.get_ticks_usec()-last)*.001)
+				last=Time.get_ticks_usec()
+			print("PERF swap ",switching.size()," ",percent(switching)," frame ",percent(frames))
+		else:
+			ui.pick("house0/creek.bed/master")
+			ui.switch_mode(true)
+			await wait_frames(2)
+		ui.leave()
+		check(s.view.global_transform.is_equal_approx(old) and is_zero_approx(s.view.h_offset),"camera")
+		check(s.player.position.is_equal_approx(player) and s.review.settings(s)==settings,"world")
+		await wait_frames(5)
+		if cycle in [0,1,5,11]:print("MEM ",cycle," ",footprint())
+	print("PERF open_ms ",percent(timings)," before ",start)
+	for id in ["alder","finch","house0","house1","house2","district","town","pair","layout0","layout2","cottage","item0"]:
+		u.nav.go(id)
+		await wait_frames(6)
+		var state=u.nav.snapshot()
+		u.inspect_furniture()
+		await wait_frames(3)
+		u.inspector.switch_mode(true)
+		await wait_frames(3)
+		u.inspector.leave()
+		await wait_frames(4)
+		var end=u.nav.snapshot()
+		print("RESTORE ",id," ",end.destination," ",u.nav.v3(state.position).distance_to(u.nav.v3(end.position)))
+		check(end.destination==state.destination and state.minutes==end.minutes and u.nav.v3(state.position).distance_to(u.nav.v3(end.position))<.01,"restore "+id)
+	lab.command("back")
+
+func clips():
+	pass
