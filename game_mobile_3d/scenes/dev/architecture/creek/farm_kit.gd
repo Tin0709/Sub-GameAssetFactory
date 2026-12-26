@@ -94,16 +94,16 @@ func pendant(x,y,z,top):
 	emitter(0,y-.27,0,6.4,1.54,1)
 	frame=original
 
-func rails(slot,n,gated:=false):
+func rails(slot,n,gated:=false,stride:=2.55,omit_start:=false,omit_end:=false):
 	var old=frame
 	tag_item("railrun","Rào gỗ","utility",slot,str(n,"g" if gated else "s"),FARM+"rails")
 	for j in n+1:
-		box(j*2.55,.633,0,.198,1.494,.196,OAK,WOOD)
+		if not ((omit_start and j==0) or (omit_end and j==n)):box(j*stride,.633,0,.198,1.494,.196,OAK,WOOD)
 		if j==n:continue
-		for y in [.51,1.018]:box(j*2.55+1.275,y,.106,2.55,.178,.09,HONEY,WOOD)
+		for y in [.51,1.018]:box((j+.5)*stride,y,.106,stride,.178,.09,HONEY,WOOD)
 		if gated:
-			beam(Vector3(j*2.55,.437,.159),Vector3(j*2.55+2.55,1.124,.159),.116,PINE)
-	hit(n*1.275,.64,.041,n*2.55+.21,1.28,.263)
+			beam(Vector3(j*stride,.437,.159),Vector3((j+1)*stride,1.124,.159),.116,PINE)
+	hit(n*stride*.5,.64,.041,n*stride+.21,1.28,.263)
 	end_item()
 	frame=old
 

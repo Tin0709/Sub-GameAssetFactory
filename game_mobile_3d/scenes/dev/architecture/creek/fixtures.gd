@@ -156,7 +156,7 @@ func wc_047():
 	box(0,1.003,-.659,.653,.065,.391,MILK,CHINA,.021)
 	box(-.205,.915,-.469,.126,.037,.052,SILVER,METAL,.009)
 
-func washroom(compact:=false)->void:
+func washroom(compact:=false,bracket_offset:=0.)->void:
 	var start:=frame
 	frame=start.translated_local(Vector3(-.62,0.,-.227))
 	furnishing_slot="bath"
@@ -169,6 +169,7 @@ func washroom(compact:=false)->void:
 	if compact:
 		# Vanity side x=.292. The outer face of the mounting plate sits .888 from the pivot.
 		frame=start.translated_local(Vector3(.292-.888,-.15,-.497)).rotated_local(Vector3.UP,PI)
+	elif bracket_offset!=0.:frame=frame.translated_local(Vector3(bracket_offset,0,0))
 	tag_item("tissue","Giá giấy","bath",furnishing_slot,"base","fixtures.gd::washroom")
 	box(-.857,.815,.087,.062,.152,.251,IRON,print_face(18,METAL,Faces.WRAP))
 	for side in [-1,1]:box(-.762,.814,.087+side*.123,.19,.041,.021,SILVER,METAL)

@@ -58,7 +58,7 @@ func front_porch():
 	for j in 6:box(0,3.134-.065*j,5.929+.46*j,11.696,.229,.46,"435052",METAL)
 	box(0,2.707,8.421,11.792,.171,.149,trim,WOOD)
 	for j in [-1.,1.]:
-		box(3.41+j*.894,2.213,6.851,.036,1.657,.04,IRON,METAL)
+		box(3.41+j*.902,2.64575,6.851,.036,.2355,.04,IRON,METAL)
 	box(3.41,2.864,6.851,2.389,.201,.16,HONEY,WOOD)
 	box(0,2.856,7.239,.41,.219,.397,BULB,CHINA,.026,1.22)
 	emitter(0,2.364,7.246,4.77,1.42,3)
@@ -78,7 +78,7 @@ func front_porch():
 	tag_item("hearth","Lò sưởi gạch","living","parlor","coal",FILE+"front_porch")
 	base(0,.626,0,1.783,1.243,.675,"995241",BRICK)
 	box(0,.551,-.351,1.097,.873,.056,"29201c",METAL)
-	box(0,1.264,0,2.055,.161,.821,WALNUT,WOOD,.019)
+	box(0,1.264,-.035,2.055,.161,.751,WALNUT,WOOD,.019)
 	for j in 3:box(0,.141+.134*j,-.445,.826-j*.13,.126,.158,CEDAR,WOOD)
 	end_item()
 	# Outside stack on the west gable. Break with the eave for roof cutaway.
@@ -137,6 +137,7 @@ func service():
 const WARD_BOOT="543426"
 
 func lounge_axis()->float:return -3.022
+func porch_surface(z:float,y:float)->float:return .0135 if z<8.13 else y
 func supply_x()->float:return -4.45
 
 func upper_east():

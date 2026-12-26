@@ -150,9 +150,9 @@ func exterior():
 	at(LEFT,0,0,-90.)
 	run_panel(-4.012,4.012)
 	at(width,0,0,90.)
-	run_panel(-4.012,.29)
-	portal(1.2,"LAUNDRY")
-	run_panel(2.11,4.012)
+	run_panel(-4.012,.339)
+	portal(1.249,"LAUNDRY")
+	run_panel(2.159,4.012)
 	for j in 5:
 		var x:float=5.2-BAY*j
 		at(x,0,FRONT)

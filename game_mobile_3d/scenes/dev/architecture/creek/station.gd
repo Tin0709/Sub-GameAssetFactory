@@ -13,12 +13,20 @@ static func sample_light(x:float,z:float)->Color:
 	var room:=smoothstep(-.15,.21,minf(7.91-absf(x),4.-absf(z)))
 	var aperture:=1.-smoothstep(5.4,7.15,absf(x))
 	var sky:=.069+.86*aperture*exp(-maxf(4.-z,0.)*.41)
-	var lamp:=.79+.121*cos(x*PI*.55)+.063*cos((z+2.05)*1.62)
+	# Match the strip pitch and backs of the last bay. The WC receives sky
+	# indirectly through its doorway, with one local fluorescent of its own.
+	var dx:=x-clampf(roundf(x/3.)*3.,-6.,6.)
+	var dz:=minf(absf(z+2.26),absf(z-1.489))
+	var bay:=smoothstep(4.46,4.78,x)*(1.-smoothstep(-.79,-.48,z))
+	sky*=1.-.81*bay
+	var lamp:=.625+.331*exp(-.347*dx*dx-.42*dz*dz)-.044*bay
 	var glass:=aperture*(.7+.3*exp(-x*x))*(1.-smoothstep(4.,10.6,z))*smoothstep(3.81,4.54,z)
 	var pool:=0.
 	for px in ISLANDS:
 		for dz in [14.43,19.56]:
-			pool+=.57*exp(-Vector2((x-px)*.344,(z-dz)*.339).length_squared())
+			# Bake both fixtures into the existing map. No additional live lights.
+			for offset in [-1.13,1.13]:
+				pool+=.326*exp(-Vector2((x-px-offset)*.375,(z-dz)*.339).length_squared())
 	return Color(sky,lamp,glass+pool,room)
 
 func build()->void:

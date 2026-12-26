@@ -583,7 +583,7 @@ func fellowship():
 		box(0,2.648,0,1.337,.317,.081,SLATE,WOOD)
 		word(p[1],0,2.65,.044,.031)
 	at(-12.21,0,1.87,180)
-	washroom()
+	washroom(false,-.136)
 	at(-6.047,0,-5.989,-90)
 	furnishing_slot="utility"
 	cabinet(0,0)

@@ -321,9 +321,9 @@ func sales_rack(slot,w,island,j):
 				if tenant==1 and k%3==0:box(x,y+size+.012,front,span-.083,.024,.322,MILK,PLASTIC)
 		if not island and tenant==0 and j in [2,3]:
 			layer="decor"
-			box(0,1.604,.181,w-.234,1.116,.127,HONEY,plate(89))
+			box(0,1.5965,.181,w-.234,1.139,.127,HONEY,plate(89))
 			layer="reserve"
-			box(0,1.604,.254,w-.234,1.116,.017,HONEY,plate(87+j-2))
+			box(0,1.5965,.254,w-.234,1.139,.017,HONEY,plate(87+j-2))
 	layer="decor"
 	frame=root
 	end_item()
@@ -382,7 +382,7 @@ func delivery():
 	table(2.398,1.094,.888)
 	mug(.847,.888,0,trim)
 	if tenant==0:
-		box(0,1.694,-.535,2.282,1.127,.115,HONEY,plate(88))
+		box(0,1.694,-.606,2.282,1.127,.115,HONEY,plate(88))
 		box(-.55,1.126,0,1.07,.476,.516,RED,ink(63,METAL))
 	else:
 		computer(-.206,.888,0.)
@@ -524,10 +524,10 @@ func video_shop():
 	word("MEMBERS",0,.728,.515,.029,GOLDEN,.38)
 	at(.586,.888,-6.124)
 	land_set(.255,CREAM,INK)
-	at(1.313,1.919,-6.787)
+	at(-.10,2.36,-6.787)
 	box(0,0,-.029,3.23,.818,.079,CREAM,WOOD)
-	word("PINE HOLLOW",0,.17,.02,.042,BROWN)
-	word("MOTEL",0,-.17,.02,.045,BROWN)
+	word("PINE HOLLOW",0,.17,.013,.042,BROWN)
+	word("MOTEL",0,-.17,.013,.045,BROWN)
 const NAVY_CASE="302536"
 const FILMS=["Nightfall '86","Highway Zero","Beyond Orion","The Last Ranger","Camp Blackwater","Summer at Willow Lake","Midnight Signal","Steel Patrol"]
 
@@ -545,8 +545,9 @@ func events():
 		box(0,.338,0,.755,.676,.923,RED,ink(63,METAL))
 	elif tenant==1:
 		at(.149,1.596,-3.052)
-		box(0,0,.195,1.28,.767,.069,CREAM,ink(74,CLOTH))
-		word("CLINIC",0,.504,.237,.037,RED)
+		box(0,0,.1245,1.28,.767,.069,CREAM,ink(74,CLOTH))
+		box(0,.504,.1245,1.28,.265,.069,CREAM,WOOD)
+		word("CLINIC",0,.504,.161,.037,RED)
 		for j in 4:
 			at(2.33+j*.33,1.093,-.893)
 			box(0,0,0,.31,.198,.131,MILK,plate(96))

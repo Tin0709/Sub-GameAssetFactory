@@ -104,9 +104,12 @@ func yard():
 	end_item()
 	for a in [[12.,52.,90,10],[12.,15.,90,9],[12.,-5.,90,5],[-13.,66.,90,7],[-13.,43.,-90,1],[-31.,43.,0,7],[-31.,66.,0,7],[-31.,66.,90,9]]:
 		at(a[0],0,a[1],a[2])
-		rails(str(a[0],"_",a[1],"_",a[2]),a[3])
+		# Close each surveyed interval, with one owner for a shared corner post.
+		var across:bool=a[2]==0
+		var stride:=18./7. if across else (23./9. if a[0]==-31. else (20./9. if a[1]==15. else 2.55))
+		rails(str(a[0],"_",a[1],"_",a[2]),a[3],false,stride,across or a[1]==-5.,across)
 	at(-13.,0,45.55,-40.)
-	rails("gate",1,true)
+	rails("gate",1,true,2.55,true)
 	at(-17.51,-.098,49.41)
 	tag_item("stocktank","Máng nước","utility","pen","zinc","tool_shed.gd::yard")
 	hit(0,.349,0,2.624,.698,1.114)

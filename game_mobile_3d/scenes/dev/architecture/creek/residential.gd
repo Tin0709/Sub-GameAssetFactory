@@ -453,12 +453,12 @@ func decay()->void:
 		litter.append(mark)
 		var deck:=.003 if absf(x-entrance)<.95 else 0.
 		if style==1 and z<7.:deck=.007
-		if style==2 and z<8.13 and position.x>100.:deck=.0135
+		deck=porch_surface(z,deck)
 		box(x,deck+.0085,z,w,.017,.115,["966337","bf9446","6d5731"][j%3],CLOTH)
 	layer="greenery"
 	for k in 18:
 		var x:=width-.62+.429*sin(k*.432)
-		box(x,k*.139,depth+.289,.26,.252,.166,[MOSS,"476436","718742"][k%3],CLOTH,.029)
+		box(x,k*.139,depth+.289+.007*(k%2),.26,.252,.166,[MOSS,"476436","718742"][k%3],CLOTH,.029)
 	layer="story"
 	at(entrance-1.667,0,depth+1.21)
 	if style==1:at(-3.73,0,6.03)
@@ -470,6 +470,7 @@ func decay()->void:
 		box(-.26+j*.247,.871,0,.179,.028,.179,SILVER,METAL,.009)
 	box(.173,.6085,.175,.397,.023,.179,PAPERWHITE,CLOTH,.005)
 
+func porch_surface(_z:float,y:float)->float:return y
 func supply_x()->float:return 2.198
 
 func furnish()->void:
@@ -489,7 +490,7 @@ func furnish()->void:
 	furnishing_slot="lounge"
 	at(-3.697,1.816,-.1185,180)
 	landscape()
-	at(1.604,0,.821,90)
+	at(1.604,0,.906,90)
 	chest(.822,2)
 	lamp(.691)
 	at(3.113,0,2.53)
@@ -832,7 +833,7 @@ func stargazing()->void:
 	bed(DENIM,1.22)
 	at(-2.613,H,-.704,180)
 	chest(1.363,2)
-	books(-.513,.703,0,5)
+	books(-.56,.691,0,5)
 	lamp(.691)
 	at(-3.616,H,-3.826)
 	quilt(0,0,1.814,1.251,MOSS,LINEN)
