@@ -58,4 +58,3 @@ Mốc CP05 đã được duyệt tại Sycamore Fork. Dùng chung bộ nội th�
 ### 08 · [Sycamore Fork Community Church](CP08.md)
 
 Chờ duyệt. Kiểm tra cả thân tháp trên đường ngắm từ Jade đến camera. Khối cao có thể che lối đi trước khi Jade bước vào footprint. Khi đổi hàng ghế lấy giường tạm, đổi cả collider. Thử một tuyến đi xuyên suốt sau mỗi lần di chuyển cây. Kính dùng tranh pixel đục với vệt sáng theo hướng nắng riêng cho nhà thờ. Không dùng tọa độ cửa của nhà thờ cho công trình khác. Đo cả hai thứ tự bật và tắt trước khi kết luận về chi phí. Mở rộng cuối atlas và cuối danh mục để giữ nguyên dữ liệu đã duyệt.
-
