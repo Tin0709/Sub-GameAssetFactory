@@ -102,7 +102,7 @@ func set_foreground(focused:bool)->void:
 	apply_budget()
 
 func _input(event:InputEvent)->void:
-	if workbench and workbench.menu!="" and event is InputEventMouse:active_until=Time.get_ticks_msec()+300
+	if workbench and (workbench.menu!="" or workbench.inspector) and event is InputEventMouse:active_until=Time.get_ticks_msec()+300
 	if workbench and workbench.route_input(event):
 		get_viewport().set_input_as_handled()
 		return
@@ -118,6 +118,7 @@ func toggle_fps()->void:
 
 func frame_budget()->int:
 	if not foreground:return BACKGROUND_FPS
+	if workbench and workbench.inspector and workbench.inspector.view.auto:return active_fps
 	if Time.get_ticks_msec()<active_until:return active_fps
 	if street:return active_fps if street.moving() else ANIMATED_FPS
 	if home and home.walking:

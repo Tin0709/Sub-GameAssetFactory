@@ -375,3 +375,129 @@ func info():
 	btn(rows,"Sao chép Asset ID",func():DisplayServer.clipboard_set(r.id);footer.text="Đã sao chép "+r.id)
 	u.label(rows,"%.3f × %.3f × %.3f m"%a.dimensions_m+"\n%d tam giác   ·   %d đỉnh\n%d vật liệu   ·   %d BoxShape3D\n"%[a.triangles,a.vertices,a.materials,a.collision.size()]+a.lod+"\n"+str(a.bindings)+"\nMẫu cơ sở 16 px/m · gỗ 16/1,22\n"+", ".join(a.sites)+"\n"+r.source,u.TEXT,14,true)
 	u.label(rows,"Tính cả bộ ở LOD gần, trước khi ẩn lớp. Không phải tổng scene.",u.MUTED,13,true)
+
+func feedback():
+	var star=r.uid in catalog.data.stars
+	btn(rows,"★   Đã yêu thích" if star else "☆   Thêm vào yêu thích",favorite,star)
+	u.label(rows,r.id+"  /  "+r.variant+"  /  "+r.slot,u.GOLD,14,true)
+	u.label(rows,"GÓP Ý CHO",u.MUTED,12)
+	flow(rows,TARGET,target,set_target)
+	u.label(rows,"ĐÁNH GIÁ",u.MUTED,12)
+	var entry=catalog.review(r,target)
+	flow(rows,STATUS,int(entry.status),rate)
+	var edit=TextEdit.new()
+	edit.text=entry.note
+	edit.placeholder_text="Ghi chú cho "+TARGET[target].to_lower()+"…"
+	edit.wrap_mode=TextEdit.LINE_WRAPPING_BOUNDARY
+	edit.custom_minimum_size.y=91
+	edit.add_theme_stylebox_override("normal",u.surface(Color("081c1c"),7,9))
+	edit.add_theme_font_size_override("font_size",15)
+	rows.add_child(edit)
+	edit.text_changed.connect(notes.bind(edit))
+	btn(rows,"Lưu ảnh và ghi chú   ·   F8",capture)
+	btn(rows,"Xuất ZIP   ▾",show_section.bind("export"),section=="export")
+	if section=="export":
+		for i in 4:btn(rows,["Món này","Nhóm "+Catalog.CATEGORIES[r.category],"Tất cả cần cải thiện / làm lại","Toàn bộ phản hồi"][i],export_zip.bind(i))
+	btn(rows,"Mở thư mục cục bộ",open_folder)
+	footer.text="Ghi chú tự lưu trên máy này"
+
+func open_folder():
+	catalog.save()
+	OS.shell_open(ProjectSettings.globalize_path(catalog.directory))
+
+func set_target(n):change("target",n)
+func favorite():
+	if r.uid in catalog.data.stars:catalog.data.stars.erase(r.uid)
+	else:catalog.data.stars.append(r.uid)
+	catalog.save()
+	refresh()
+
+func update_entry(field,value):
+	var entry=catalog.review(r,target)
+	entry.uid=r.uid
+	entry[field]=value
+	catalog.data.reviews[catalog.key(r,target)]=entry
+	footer.text="Đã lưu trên máy" if catalog.save() else "Không ghi được tệp"
+
+func notes(edit):
+	update_entry("note",edit.text)
+
+func rate(n):
+	update_entry("status",n)
+	refresh()
+
+func _process(dt):
+	if view.auto and view.solo and not busy and not drag:
+		view.angle+=dt*.53
+		view.orbit()
+
+func handle(e):
+	if busy:return true
+	var focus=get_viewport().gui_get_focus_owner()
+	if e is InputEventKey and e.pressed:
+		if focus is LineEdit or focus is TextEdit:
+			if e.keycode==KEY_ESCAPE:
+				focus.release_focus()
+				return true
+			if focus==search and e.keycode in [KEY_UP,KEY_DOWN]:return ListInput.handle(e,scroll)
+			return false
+		if e.keycode==KEY_ESCAPE:
+			if not dock.visible:hide_ui()
+			elif section!="":show_section("")
+			elif view.solo:switch_mode(false)
+			elif tab!=0:set_tab(0)
+			else:leave()
+			return true
+		if not e.echo:
+			match e.keycode:
+				KEY_I:leave()
+				KEY_H:hide_ui()
+				KEY_LEFT:step(-1)
+				KEY_RIGHT:step(1)
+				KEY_R:reset()
+				KEY_SPACE:
+					if view.solo:toggle_flag("auto")
+				KEY_F8:capture()
+				_:return ListInput.handle(e,scroll)
+			return true
+		return ListInput.handle(e,scroll)
+	if not e is InputEventMouse:return false
+	var within=dock.get_global_rect().has_point(e.position) if dock.visible else restore_btn.get_global_rect().has_point(e.position)
+	if e is InputEventMouseButton:
+		if not e.pressed and drag:
+			drag=0
+			return true
+		if within:
+			if focus is TextEdit and focus.get_global_rect().has_point(e.position) and focus.get_v_scroll_bar().max_value>focus.get_v_scroll_bar().page:return false
+			return ListInput.handle(e,scroll)
+		if not e.pressed:return true
+		if focus:focus.release_focus()
+		if e.button_index in [4,5]:
+			view.zoom_by(.88 if e.button_index==4 else 1./.88)
+			align_camera()
+		elif e.button_index==1 and not view.solo:
+			var uid=catalog.hit(s.view,e.position,r.place,r.floor)
+			if uid!="":pick(uid,e.double_click)
+		elif e.button_index in [1,2,3]:drag=e.button_index
+		return true
+	if e is InputEventMouseMotion:
+		if drag:
+			view.move(e.relative,drag==3 or e.shift_pressed)
+			return true
+		if not view.solo:
+			var uid="" if within else catalog.hit(s.view,e.position,r.place,r.floor)
+			if uid!=view.hover_id:
+				view.highlight(uid)
+				footer.text="Chọn bằng chuột   ·   Bấm đúp để căn giữa" if uid=="" else catalog.items[uid].title+"  ·  "+catalog.items[uid].room
+	return false
+
+func capture():
+	await export_zip(-1)
+
+func export_zip(kind):
+	if busy:return
+	busy=true
+	var pack=preload("furniture_package.gd").new()
+	var result=await pack.run(self,kind)
+	footer.text=result
+	busy=false

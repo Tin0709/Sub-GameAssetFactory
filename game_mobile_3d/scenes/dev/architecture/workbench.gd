@@ -22,6 +22,7 @@ const PATHS={
 	"small":"M4 6h16v12H4zM7 9h10",
 	"flag":"M6 21V3m0 1h14l-3 5 3 5H6"}
 var lab
+var inspector
 var nav=Route.new()
 var header
 var tray
@@ -170,6 +171,7 @@ func setup(owner):
 			btn.text="Công cụ"
 			btn.add_theme_color_override("font_color",MINT)
 		tabs[key]=btn
+	button(row,"Nội thất",inspect_furniture,false,"","Kiểm tra nội thất  ·  I")
 	tray=panel(shell)
 	row=stack(tray,false,8)
 	hour=button(row,"00:00",open_section.bind("light"),false,"sun","Ánh sáng và thời gian")
@@ -198,6 +200,7 @@ func setup(owner):
 	message.hide()
 	get_viewport().size_changed.connect(place)
 	var args=OS.get_cmdline_user_args()
+	if args.has("--furniture"):inspect_furniture.call_deferred()
 	var explicit=Array(args).filter(func(v):return v.begins_with("--review-state="))
 	if explicit.size()>0:
 		if not nav.load_view(explicit[0].trim_prefix("--review-state=")):toast("Không mở được góc đã lưu")
@@ -303,6 +306,7 @@ func key_state():
 		h.plan if h else false,lab.sample.is_empty(),lab.active_fps,lab.mode,lab.furniture.solo]
 
 func _process(_dt):
+	if inspector:return
 	var now=Time.get_ticks_msec()
 	if lab.street and lab.street.lens==3 and lab.street.plan.market and lab.street.player:nav.track_walker()
 	if message.visible and now>=expire:message.hide()
@@ -322,7 +326,7 @@ func _process(_dt):
 		remember()
 
 func remember():
-	if not sticky or not lab.is_inside_tree():return
+	if inspector or not sticky or not lab.is_inside_tree():return
 	var row=nav.snapshot()
 	var token=JSON.stringify(row)
 	if token!=stored and nav.save_view(session_path,row):stored=token
@@ -367,7 +371,14 @@ func freeze():
 		frozen=scene.player
 		frozen.set_physics_process(false)
 
+func inspect_furniture():
+	if inspector or snap_in_progress:return
+	inspector=preload("furniture_inspector.gd").new()
+	shell.add_child(inspector)
+	inspector.setup(self)
+
 func route_input(event)->bool:
+	if inspector:return inspector.handle(event)
 	if snap_in_progress:return true
 	if menu!="" and preload("list_input.gd").handle(event,scroller):return true
 	if event is InputEventMouseButton and event.button_index in [2,3]:
@@ -380,6 +391,9 @@ func route_input(event)->bool:
 			record(true)
 			return true
 		var typing=get_viewport().gui_get_focus_owner() is LineEdit
+		if not typing and event.keycode==KEY_I and not event.ctrl_pressed:
+			inspect_furniture()
+			return true
 		if not typing and event.keycode==KEY_H:
 			focus_mode_set(2 if mode==0 else 0)
 			return true
@@ -699,9 +713,9 @@ func contents(box):
 			var lines="H   Ẩn / hiện    ·    F8   Báo lỗi\nCtrl + F   Tìm công trình\nChuột phải   Xoay    ·    Lăn   Zoom\nR   Đặt lại    ·    L   Giờ    ·    Z   FPS\n"
 			if s:
 				lines+="WASD   Di chuyển    ·    V   Góc nhìn\n1–4   Bố cục    ·    J   Điểm đến\nB   Mái    ·    M / Esc   Về thư viện"
-				if m:lines+="\n5–7   Nhà    ·    U   Khu nhà\nQ   Khu thương mại    ·    K   Đổi tiệm\nF   Mắt Jade    ·    [ ]   Lùi / tới\nI   Mạch đèn    ·    N   Trước / sau dịch\nE   Cạnh    ·    P   Lá    ·    O   Mở mái\nX   So sánh thiết lập đã ghim"
+				if m:lines+="\n5–7   Nhà    ·    U   Khu nhà\nQ   Khu thương mại    ·    K   Đổi tiệm\nF   Mắt Jade    ·    [ ]   Lùi / tới\nI   Nội thất    ·    Ctrl+I   Mạch đèn    ·    N   Trước / sau dịch\nE   Cạnh    ·    P   Lá    ·    O   Mở mái\nX   So sánh thiết lập đã ghim"
 			elif h:lines+="WASD   Di chuyển    ·    J   Đi bộ\n1–8   Điểm đến    ·    V   Mắt Jade\nF1–F4   Tỉ lệ    ·    B   Mặt bằng\nK   Đèn    ·    T   Cạnh    ·    9   Rời nhà"
-			else:lines+="Q / E   Đổi mẫu    ·    F   Thư viện\nM   Phố    ·    9   Nhà    ·    7 / 8   Bộ đồ\n1–4   Bộ phận hoặc góc nhìn\nChuột giữa   Dịch    ·    G   Nền\nT   Vật liệu    ·    A   Khớp ô ảnh\nP   Cánh quạt    ·    I   Tách món\nJ   Jade    ·    C   So sánh"
+			else:lines+="Q / E   Đổi mẫu    ·    F   Thư viện\nM   Phố    ·    9   Nhà    ·    7 / 8   Bộ đồ\n1–4   Bộ phận hoặc góc nhìn\nChuột giữa   Dịch    ·    G   Nền\nT   Vật liệu    ·    A   Khớp ô ảnh\nP   Cánh quạt    ·    Ctrl+I   Tách món\nJ   Jade    ·    C   So sánh"
 			label(box,lines,TEXT,14,true)
 
 func reset_ui():
