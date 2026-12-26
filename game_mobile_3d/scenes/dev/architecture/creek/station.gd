@@ -276,3 +276,59 @@ func remnants()->void:
 	at(4.989,.072,4.886)
 	pallet(0,0,0)
 	for i in 2:carton(.216*i, .19+i*.533,0,.823,.535,.804)
+
+func local_details()->void:
+	# Timber service canopy, vent stacks and a locked delivery door.
+	layer="shell"
+	at(-.33,0,-4.046,180.)
+	box(0,1.199,0,1.536,2.486,.119,INK,METAL,.018)
+	box(0,1.176,.067,1.341,2.354,.108,SKY,METAL,.016)
+	for x in [-.757,.757]:
+		box(x,1.243,.046,.157,2.574,.183,NAVY,METAL,.014)
+		box(x,2.854,.367,.116,.119,.801,OAK,WOOD,.013)
+		line(Vector3(x,2.52,.061),Vector3(x,2.862,.731),.089,IRON)
+	box(0,2.991,.373,2.122,.176,1.14,NAVY,RIB,.019)
+	box(0,2.857,.431,.602,.118,.289,BULB,0,.019,.61)
+	box(.538,1.113,.173,.09,.26,.106,IRON,METAL,.017)
+	box(.464,1.146,.235,.225,.047,.046,SILVER,METAL,.011)
+	box(0,1.709,.132,.827,.375,.05,WHITE,0,.008)
+	word("STAFF",0,1.711,.168,.021,RED,0.)
+	box(0,.197,.129,1.281,.341,.038,SILVER,METAL,.007)
+	box(0,.009,.505,1.944,.132,1.024,"c2bda7",STONE,.013)
+	for i in 3:
+		var x:float= -5.813+i*.423
+		var h:float=4.44+i*.184
+		base(x,h*.5,1.017,.155,h,.164,IRON,METAL,.021)
+		box(x,h,1.016,.262,.222,.261,SILVER,METAL,.027)
+		box(x,h+.096,1.016,.318,.083,.327,NAVY,METAL,.012)
+		for y in [.766,2.581]:box(x,y,1.014,.212,.161,.205,BIRD,METAL,.021)
+	# Public payphone on the west brick return. Quarter tray, keypad and looped cord.
+	layer="yard"
+	at(-8.279,.023,1.919,-90)
+	box(0,1.651,.139,1.186,2.15,.19,SKY,METAL,.032)
+	box(0,2.744,.449,1.269,.152,1.013,NAVY,METAL,.023)
+	for x in [-.558,.558]:box(x,1.95,.477,.101,1.553,.688,NAVY,METAL,.017)
+	box(0,2.542,.818,1.168,.311,.11,WHITE,PLASTIC,.013,.46)
+	word("PHONE",0,2.542,.885,.031,NAVY,0.)
+	base(0,1.603,.324,.723,1.279,.413,BLACK,METAL,.038)
+	box(0,1.775,.533,.655,.797,.055,SILVER,METAL,.018)
+	for i in 12:box(.067+i%3*.077,1.838-i/3*.087,.575,.059,.052,.041,INK,PLASTIC,.009)
+	box(.124,2.048,.568,.173,.063,.037,INK)
+	box(-.198,1.786,.636,.105,.526,.113,NAVY,PLASTIC,.028)
+	for y in [1.523,2.071]:box(-.197,y,.634,.197,.166,.169,NAVY,PLASTIC,.033)
+	hose([Vector2(-.202,1.49),Vector2(-.319,1.279),Vector2(-.284,.892),Vector2(-.133,.835),Vector2(-.032,.923),Vector2(.004,1.034)],.634,.039)
+	box(.15,1.188,.535,.238,.196,.072,IRON,METAL,.014)
+	box(.15,1.219,.577,.182,.081,.026,BLACK)
+	# Hand-painted local trout notice on the inside of the window.
+	layer="fit"
+	at(-4.941,1.838,3.826,180.)
+	box(0,0,0,1.497,1.059,.088,OAK,WOOD,.022)
+	box(0,0,.057,1.351,.937,.061,"e1cd92",CLOTH,.009)
+	word("CREEK",0,.328,.102,.031,NAVY,0.)
+	word("TROUT DERBY",0,-.298,.103,.019,BIRD,0.)
+	for i in range(-2,3):
+		box(.049,i*.063,.11,.81-abs(i)*.209,.063,.023,TEA)
+		box(-.404,i*.063,.11,.179+.049*abs(i),.063,.026,TEA)
+	box(.326,.052,.128,.057,.057,.023,WHITE)
+	box(.086,-.019,.13,.592,.046,.018,"e39c56")
+	for x in [-.612,.612]:box(x,.389,.11,.043,.037,.039,RED)

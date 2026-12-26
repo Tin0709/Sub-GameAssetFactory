@@ -49,6 +49,9 @@ func update_cover()->void:
 		var visible_room:bool=m.opened or m.cover.amount>0. or lens==2 or eyes or pitch<.42
 		for key in ["staff","fresh","goods","reserve"]:
 			m.layers[key].visible=visible_room and (key not in ["fresh","reserve"] or not m.aged)
+		if m.glass_mat:
+			m.glass_mat.set_shader_parameter("following",follow)
+			m.glass_mat.set_shader_parameter("eye_distance",distance)
 		m.mat.set_shader_parameter("cutaway",follow)
 		m.mat.set_shader_parameter("eye_distance",distance)
 	var gas=plan.station

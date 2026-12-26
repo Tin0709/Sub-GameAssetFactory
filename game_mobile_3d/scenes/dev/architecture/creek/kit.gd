@@ -294,11 +294,9 @@ func pane(x,y,z,w,h)->void:
 	glass.material_override=glazing()
 	layers.glass.add_child(glass)
 
-static var glass_mat:StandardMaterial3D
-static func glazing()->StandardMaterial3D:
+var glass_mat:ShaderMaterial
+func glazing()->ShaderMaterial:
 	if glass_mat:return glass_mat
-	glass_mat=StandardMaterial3D.new()
-	glass_mat.transparency=BaseMaterial3D.TRANSPARENCY_ALPHA
-	glass_mat.albedo_color=Color("8bc3ca4e")
-	glass_mat.roughness=.18
+	glass_mat=ShaderMaterial.new()
+	glass_mat.shader=preload("res://scenes/dev/architecture/creek/glass.gdshader")
 	return glass_mat
