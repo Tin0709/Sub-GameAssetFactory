@@ -56,6 +56,11 @@ const BLOCKS=[
 	["Six-1",-63,-28,90,13.5],["Six-2",-67,-45,90,17.5],
 	["Six-3",-63,-62,90,13.5],["Six-4",-67,-79,90,17.5]
 ]
+const CIVIC={"Oak-PO":["Sycamore Fork Post Office","Bưu điện",7.4,5.1,"hip",2.18,[2.63,2.63,2.47],"none",0,0,"postal","a4513e","394450",0.]}
+const CIVIC_SITES=[["Oak-PO",34,-33,180,12.8]]
+static func recipe(id):
+	return CIVIC[id] if CIVIC.has(id) else LOTS[id]
+
 var yaw_stops=[0.,-55.,72.,-60.,180.]
 var address:String
 var spec:Array
@@ -67,7 +72,7 @@ const SHELL_GROUPS=["walls","roof","outside"]
 
 func build_lot(id:String,defer_fit:=false):
 	address=id
-	spec=LOTS[id]
+	spec=recipe(id)
 	name=id
 	set_meta("review","pending")
 	set_meta("family",spec[0])

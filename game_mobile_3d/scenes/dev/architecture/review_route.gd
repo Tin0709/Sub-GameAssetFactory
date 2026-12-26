@@ -36,6 +36,8 @@ func entries():
 		for i in 3:list["house"+str(i+5)]=["Main Street",["Miller & Sons Hardware","Hollow Creek Pharmacy","Moonlight Video"][i]]
 	for i in (0 if "--cp03" in OS.get_cmdline_user_args() else Home.NAMES.size()):list["house"+str(i)]=["Nhà dân",Home.NAMES[i]]
 	if list.has("house12"):
+		for lot in CountyHome.CIVIC:
+			list["cp12:"+lot]=["CP12 · Cộng đồng · Chờ duyệt",lot+" · "+CountyHome.recipe(lot)[0]]
 		for lot in CountyHome.LOTS:
 			var spec=CountyHome.LOTS[lot]
 			list["cp12:"+lot]=["CP12 · Nhà dân · Chờ duyệt",lot+" · "+spec[0]]

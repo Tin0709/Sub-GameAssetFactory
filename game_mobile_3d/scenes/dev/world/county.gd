@@ -9,6 +9,7 @@ func build(plan):
 	p.frame=Transform3D.IDENTITY
 	for lot in land.survey.lots:lot_home(lot)
 	for parcel in preload("homestead.gd").BLOCKS:lot_home(parcel,true)
+	for parcel in preload("homestead.gd").CIVIC_SITES:lot_home(parcel,true)
 	p.clinic=preload("../building/building_lab_clinic.gd").new()
 	p.add_child(p.clinic)
 	p.clinic.position=Vector3(-150,.015,-10)
@@ -120,7 +121,8 @@ func lot_home(lot,urban:=false):
 	var z=lot[2]
 	var yaw=lot[3]
 	p.place(x,z,yaw)
-	var source=preload("homestead.gd").new()
+	var postal=id=="Oak-PO"
+	var source=preload("post_office.gd").new() if postal else preload("homestead.gd").new()
 	p.add_child(source)
 	source.transform=p.frame
 	source.build_lot(id,true)
@@ -135,6 +137,17 @@ func lot_home(lot,urban:=false):
 		p.buildings+=1
 	var mid=(dist+11.)/2.
 	p.patch(source.entrance,mid,1.77,dist-11.,"c3b598",.006)
+	if postal:
+		p.patch(0,8.61,16.75,1.88,"cebe9e",.016)
+		p.patch(-14.15,2.5,12.18,20.6,"827d74",.002)
+		for j in 5:
+			p.box(-10.88,.017,-3.75+2.67*j,5.1,.02,.112,"e5d9ae")
+			if j<4:p.box(-8.72,.115,-2.42+2.67*j,.26,.22,1.72,"d9ae59")
+		p.patch(-4.82,-7.91,13.21,5.48,"998f82",.003)
+		p.patch(-8.,-.52,1.41,15.9,"cabc9f",.022)
+		p.patch(-8.14,8.55,1.7,1.99,"cabc9f",.024)
+		p.frame=Transform3D.IDENTITY
+		return
 	if source.spec[7]=="car":
 		p.patch(source.width+1.79,mid,3.58,dist-11.,"aaa493",.013)
 	else:

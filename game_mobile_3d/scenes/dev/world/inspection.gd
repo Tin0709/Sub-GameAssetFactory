@@ -55,6 +55,21 @@ func run(w,path):
 	if "audit" in w.args:
 		await audit(w,path)
 		return
+	if "postal" in w.args:
+		var office=w.street.plan.yards.back()[2]
+		assert(office.address=="Oak-PO")
+		w.teleport(34,-43.5)
+		await wait_frames(20)
+		await snap(w,path,"jade")
+		for v in [[41,2.31,-46,34,2.,-38],[30,1.57,-36,39,1.56,-35],[23,4,-49,34,2,-36],[36,1.64,-37,32,1.5,-34],[31,1.62,-32,35,1.5,-29],[56,12,-40,36,1,-33],[34,1.61,-46,34,2,-37],[36,2,-21,36,1.5,-28]]:
+			pose(w,v)
+			for h in [480,1170]:
+				w.set_hour(h)
+				await snap(w,path,"po%d-%d"%[v[0]*10+v[1],h])
+		w.cycle_state()
+		pose(w,[32,1.67,-37.5,38,1.44,-34])
+		await snap(w,path,"after")
+		return
 	if "neighborhood" in w.args:
 		var data={"oak":[-43,3,-46,-20,3,-70],"sycamore":[23,5,80,-12,2,99],"county":[-47,4,-26,-63,2,-55],"lanes":[-17,115,-12,-17,0,-32],"north":[30,2,-48,53,2,-63]}
 		for spot in data:

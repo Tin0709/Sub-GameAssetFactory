@@ -58,6 +58,9 @@ func run():
 	for x in [-37.3,3.5]:
 		section("Customer "+str(x),[Vector2(x,22),Vector2(x,13),Vector2(x,2)],2.,4.7,1.85)
 	section("Freight",[Vector2(-27,-49),Vector2(-27,-31)],2.44,7.4,3.2)
+	world.teleport(34,-43.5)
+	for frame in 6:await physics_frame
+	section("Postal dispatch",[Vector2(51,-49),Vector2(51,-29),Vector2(48,-24.4),Vector2(39,-24.4)],2.14,4.86,2.45)
 	section("Motel",[Vector2(86,-49),Vector2(86,-39)],2.,4.7,1.85)
 	print("ROAD CHECK ",count," collisions on ",failed," routes")
 	quit(1 if failed else 0)

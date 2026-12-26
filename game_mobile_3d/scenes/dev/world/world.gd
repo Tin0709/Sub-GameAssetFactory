@@ -48,8 +48,8 @@ func _ready():
 	var requested=get_tree().get_meta("cp12_lot","")
 	get_tree().remove_meta("cp12_lot")
 	if mode=="World":
-		for lot in valley.survey.lots+preload("homestead.gd").BLOCKS:
-			var spec=preload("homestead.gd").LOTS[lot[0]]
+		for lot in valley.survey.lots+preload("homestead.gd").BLOCKS+preload("homestead.gd").CIVIC_SITES:
+			var spec=preload("homestead.gd").recipe(lot[0])
 			var entry=Vector2(spec[13],10.5).rotated(-deg_to_rad(lot[3]))+Vector2(lot[1],lot[2])
 			var title=lot[0]+" · "+spec[0]
 			PLACES[title]=[entry.x,entry.y]

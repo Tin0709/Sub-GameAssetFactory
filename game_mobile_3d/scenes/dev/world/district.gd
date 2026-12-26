@@ -76,7 +76,7 @@ func south_grove()->void:
 func market_grove()->void:
 	for z in [-37,-23,-9,5]:
 		tree(21.,z,8.)
-		tree(30.,z+2.,6.)
+		if z>=-9 or trial:tree(30.,z+2.,6.)
 
 func mill_pole_x()->float:
 	return -29.6

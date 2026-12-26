@@ -461,7 +461,7 @@ func toggle(key):
 	rows=stack(scroller,true,4)
 	if key=="stage":
 		if nav.entries().has("cp12:Mill-0"):
-			button(rows,"CP12   ·   Nhà dân   /   Chờ duyệt",browse_homes,false,"dest","Chọn căn nhà để kiểm tra",true)
+			button(rows,"CP12   ·   Công trình   /   Chờ duyệt",browse_homes,false,"dest","Chọn công trình để kiểm tra",true)
 		button(rows,"CP11   ·   The Creek   /   3 km²",open_world,false,"map","Mở World Exploration",true)
 		for id in nav.presets():
 			var go_layout=id=="layout"
@@ -524,8 +524,8 @@ func filter_list(query:String):
 	for id in catalog:
 		var row=catalog[id]
 		var lot=id.trim_prefix("cp12:")
-		var cp12=CountyHomes.LOTS.has(lot)
-		var style=CountyHomes.LOTS[lot][1] if cp12 else ""
+		var cp12=CountyHomes.LOTS.has(lot) or CountyHomes.CIVIC.has(lot)
+		var style=CountyHomes.recipe(lot)[1] if cp12 else ""
 		if q!="" and not folded(row[1]+" "+row[0]+" "+style).contains(q):continue
 		if first_match=="":first_match=id
 		if group!=row[0]:
@@ -534,7 +534,7 @@ func filter_list(query:String):
 		if cp12:
 			var pair=stack(rows)
 			button(pair,row[1],navigate.bind(id),id==nav.current(),"",style+" · Xem tại Lab",true)
-			button(pair,"World",open_world.bind(lot),false,"map","Đến trước nhà cùng Jade")
+			button(pair,"World",open_world.bind(lot),false,"map","Đến công trình cùng Jade")
 		else:button(rows,row[1],navigate.bind(id),id==nav.current(),"","",true)
 	if first_match=="":label(rows,"  Không tìm thấy công trình.")
 	fit_results.call_deferred()
