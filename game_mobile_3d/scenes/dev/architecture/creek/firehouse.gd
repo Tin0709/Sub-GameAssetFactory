@@ -50,6 +50,7 @@ func build(index:int):
 	use_light(mat,field)
 	mat.set_shader_parameter("station_one",true)
 	cover.setup(mat,[layers.roof])
+	layers.story.visibility_changed.connect(sync_provisions)
 	condition(false)
 	stops=[["Sân xuất xe",1.47,11.],["ENGINE 1",-4.52,4.18],["Dụng cụ",-1.38,-3.49],["Phòng trực",6.56,4.225],["Phòng chung",6.64,-1.42],["Trang bị",-3.85,-4.63],["Cửa sau",-5.74,-8.49],["Lối vào",3.33,8.66]]
 	shots=[["Mặt phố",-11.8,2.333,24.7,-1.17,2.302,6.32],["Hai khoang",-3.59,1.81,20.62,-1.17,2.55,6.],
@@ -59,7 +60,8 @@ func build(index:int):
 		["Bếp",6.282,1.66,-2.461,8.27,1.176,-6.33],["Kho",-8.57,1.69,-3.86,-9.29,1.18,-6.36],
 		["Vệ sinh",3.186,1.61,-3.563,3.15,1.02,-6.27],["Phía sau",-9.65,2.24,-13.85,-4.43,2.54,-6.743],
 		["Cửa chính",5.86,1.59,12.53,4.95,1.64,7.04],["Thang và vòi",-4.32,1.83,-4.12,-7.5,1.65,-.2],
-		["Sân đỗ",14.,2.04,15.24,11.16,1.501,1.1]]
+		["Sân đỗ",14.,2.04,15.24,11.16,1.501,1.1],["Tin khu phố",4.603,1.61,4.38,2.028,1.72,4.267],
+		["Tiếp tế",-.963,1.59,5.04,1.025,1.06,2.98]]
 	print("STATION ",count," batches ",batch_nodes.size()," colliders ",solid.get_child_count())
 
 func illumination(x:float,z:float,_level:int)->Color:
@@ -84,9 +86,13 @@ func planting(f,stage:int)->void:
 
 func condition(value:bool)->void:
 	super.condition(value)
-	layers.ready.visible=not value
-	provision.set_deferred("disabled",value)
-	relief.set_deferred("disabled",not value)
+	sync_provisions()
+
+func sync_provisions():
+	var stocked:bool=layers.story.visible
+	layers.ready.visible=not stocked
+	provision.set_deferred("disabled",stocked)
+	relief.set_deferred("disabled",not stocked)
 
 func masonry(a,b,h,lo:=0.):
 	var x:float=(a+b)*.5

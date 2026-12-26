@@ -107,10 +107,15 @@ func tour6():
 		for h in [922,1260]:
 			lab.lighting.set_minutes(h)
 			s.lighting()
-			for i in [0,1,5,12]:
+			for i in [0,1,5,12,15,16]:
 				u.action("shot"+str(i))
 				await shot47(state+str(h)+"_"+str(i),17)
 	s.command("fresh")
+	for value in [true,false]:
+		s.command("story")
+		await physics_frame
+		await physics_frame
+		check(b.provision.disabled==value and b.relief.disabled!=value and b.layers.ready.visible!=value,"toggle supply collision")
 
 # Clearance proxy, no vehicle controller. Ignore only the parked truck itself.
 func check_exit(b,state):
