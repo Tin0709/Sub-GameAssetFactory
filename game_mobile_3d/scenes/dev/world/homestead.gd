@@ -487,12 +487,8 @@ func fit():
 	at(-width+1.14,0,split_z()-.575*side,180.-face)
 	wardrobe()
 	furnishing_slot=spec[10]
-	at(-width+1.35,0,side*(depth-1.53),180.-face)
 	if spec[10]=="child":
-		bed("a55847",1.244)
-		at(-width+2.79,0,side*(depth-.72),180.-face)
-		chest(1.052)
-		books(-.36,.934,0,5)
+		preload("junior.gd").dress(self,side)
 	elif spec[10]=="sew":
 		preload("workroom.gd").dress(self)
 	else:

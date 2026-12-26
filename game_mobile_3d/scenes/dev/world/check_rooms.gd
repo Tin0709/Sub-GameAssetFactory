@@ -55,6 +55,14 @@ func run():
 				Vector2(door,-.62),Vector2(door,.87)])
 		if b.address in b.GALLEYS and not b is HallHouse:
 			plan.append_array([Vector2(1.91,1.26-b.depth),Vector2(2.14,-b.depth),Vector2(2.14,-b.depth-2.49),Vector2(2.14,-b.depth),Vector2(1.91,1.26-b.depth)])
+		if b.spec[10]=="child" and not b is HallHouse:
+			var rear=b.address in b.FRONT_BEDS
+			var middle=(b.split_z()-b.depth)*.5 if rear else front
+			var start_index=7 if rear else 3
+			plan.insert(start_index,Vector2(-2.89,middle))
+			plan.insert(start_index+1,Vector2(-3.45,middle))
+			plan.insert(start_index+2,Vector2(-2.89,middle))
+			plan.insert(start_index+3,Vector2(-2.89,back if rear else front))
 		p.scripted_input=true
 		p.requested_run=true
 		count+=1
