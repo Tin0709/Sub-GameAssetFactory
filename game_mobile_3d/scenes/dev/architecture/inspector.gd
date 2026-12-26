@@ -302,11 +302,13 @@ func hover(p:Vector2)->void:
 	var action:=at(p)
 	if active!=action:
 		active=action
+		mouse_default_cursor_shape=Control.CURSOR_ARROW if active.is_empty() else Control.CURSOR_POINTING_HAND
 		queue_redraw()
 
 func press(p:Vector2)->bool:
 	var action:=at(p)
 	if not action.is_empty():
+		active=""
 		lab.command(action)
 		return true
 	var w:=get_viewport_rect().size.x/ratio

@@ -305,7 +305,10 @@ func command(action:String)->void:
 				set_lens(1 if lens==0 else lens)
 		"edges","leaves","reveal":option(action)
 		"fresh","aged":
-			if plan.market and plan.market.aged!=(action=="aged"):command("age")
+			if plan.market:
+				for m in [plan.market,plan.station]:m.condition(action=="aged")
+				lighting()
+				update_cover()
 		"age":
 			if plan.market:
 				for m in [plan.market,plan.station]:m.condition(not m.aged)
@@ -336,6 +339,8 @@ func command(action:String)->void:
 func handle(event:InputEvent)->void:
 	if event is InputEventKey and event.pressed and not event.echo:
 		match event.keycode:
+			KEY_BRACKETLEFT:lab.command("prev")
+			KEY_BRACKETRIGHT:lab.command("next")
 			KEY_X:lab.command("swap")
 			KEY_Q:lab.command("pair")
 			KEY_K:lab.command("fuel")

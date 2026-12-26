@@ -3,22 +3,22 @@ extends RefCounted
 const ALDER:=[
 	["Mặt tiền",Vector3(8,1.68,25),Vector3(-2,3,10),63.],
 	["Biển gỗ",Vector3(-18.6,1.41,12.1),Vector3(-16.6,2.37,9.9),63.],
-	["Bồn cây",Vector3(-16.18,1.39,24.64),Vector3(-17.47,.59,22.51),63.],
-	["Quầy tính tiền",Vector3(-2.,1.64,2.52),Vector3(.27,1.,9.58),63.],
+	["Bồn cây",Vector3(-16.18,1.39,24.64),Vector3(-17.47,.48,22.51),70.],
+	["Quầy tính tiền",Vector3(-2.,1.64,2.52),Vector3(.27,.69,9.58),67.],
 	["Dãy kệ",Vector3(-2.41,1.63,5.43),Vector3(-2.41,1.3,-3.),63.],
-	["Văn phòng",Vector3(2.78,1.529,-7.43),Vector3(4.21,1.173,-9.1),63.],
-	["Phòng vệ sinh",Vector3(8.44,1.482,-7.36),Vector3(7.85,.75,-8.94),63.],
+	["Văn phòng",Vector3(2.78,1.529,-7.43),Vector3(4.21,.99,-9.1),67.],
+	["Phòng vệ sinh",Vector3(8.44,1.482,-7.36),Vector3(7.85,.75,-8.94),70.],
 	["Cửa kho",Vector3(-10.78,1.67,-6.78),Vector3(-10.81,.48,-10.55),63.],
 ]
 const FINCH:=[
-	["Mặt tiền",Vector3(4.,1.62,13.18),Vector3(.4,1.99,4.),58.],
-	["Biển giá",Vector3(-12.08,1.88,31.54),Vector3(-8.,3.18,24.3),56.],
-	["Trụ bơm",Vector3(2.42,1.606,18.94),Vector3(0,1.294,18),53.],
-	["Máy bán nước",Vector3(-5.577,1.436,7.881),Vector3(-6.547,1.383,4.89),63.],
-	["Quầy tính tiền",Vector3(2.456,1.56,2.664),Vector3(3.641,1.251,0.),63.],
-	["Quầy cà phê",Vector3(4.746,1.586,2.483),Vector3(7.01,1.446,1.921),63.],
-	["Tủ mát",Vector3(-3.457,1.56,-.344),Vector3(-2.798,1.28,-2.931),63.],
-	["Khu kỹ thuật",Vector3(10.73,1.79,8.19),Vector3(8.16,1.523,3.2),63.],
+	["Mặt tiền",Vector3(4.,1.62,13.8),Vector3(.4,2.52,4.),61.],
+	["Biển giá",Vector3(-12.08,1.88,31.54),Vector3(-8.,3.28,24.3),62.],
+	["Trụ bơm",Vector3(2.42,1.606,18.94),Vector3(0,1.253,18),65.],
+	["Máy bán nước",Vector3(-5.577,1.436,7.881),Vector3(-6.547,1.15,4.89),66.],
+	["Quầy tính tiền",Vector3(2.456,1.56,2.664),Vector3(3.641,1.07,0.),68.],
+	["Quầy cà phê",Vector3(4.746,1.586,2.483),Vector3(7.01,1.439,1.921),70.],
+	["Tủ mát",Vector3(-3.457,1.56,-.344),Vector3(-2.798,1.35,-2.931),73.],
+	["Bơm hơi",Vector3(10.73,1.79,8.19),Vector3(8.16,1.523,3.2),63.],
 ]
 
 enum {DETAIL, WALK, COMPARE, SUN, TIME, LAYOUT}
@@ -71,8 +71,13 @@ func clear_pin()->void:
 func action(s,key:String)->void:
 	if key=="fold":folded=not folded
 	elif key.begins_with("tab"):
+		folded=false
 		tab=key.right(1).to_int()
 		if tab==WALK and s.lens!=3:s.set_lens(3)
+	elif key in ["prev","next"] and s.plan.market:
+		var delta:=1 if key=="next" else -1
+		if tab==WALK:s.next_stop(wrapi(s.point+delta if s.point>=0 else mini(delta,0),0,s.STOPS.size()))
+		else:inspect(s,wrapi(shot+delta if shot>=0 else mini(delta,0),0,FINCH.size()))
 	elif key.begins_with("time"):
 		s.lab.lighting.set_phase(key.right(1).to_int())
 		s.lighting()
@@ -171,6 +176,7 @@ func draw(p,w:float,h:float)->void:
 		else:p.text(x+912,y+21,"H   Ẩn UI",13,SOFT)
 	chip(p,x+1005,y,71,"Mở" if folded else "Thu gọn","fold")
 	if folded:
+		hint(p,s)
 		p.clock.hide()
 		return
 	y+=49.
@@ -192,7 +198,7 @@ func draw(p,w:float,h:float)->void:
 			p.text(x+489,y+21,"Cây  P",13,SOFT)
 			row(p,x+547,y,148,["A","B","C"],"leaves",m.plants.variant)
 			rule(p,x+703,y)
-			p.text(x+716,y+21,"Che Jade  O",13,SOFT)
+			p.text(x+716,y+21,"Mở mái  O",13,SOFT)
 			row(p,x+807,y,271,["A  Hạt","B  Vùng","C  Mềm"],"reveal",m.cover.mode)
 		SUN:
 			var t=p.lab.lighting
@@ -213,4 +219,53 @@ func draw(p,w:float,h:float)->void:
 				chip(p,x+461+i*206,y,200,["Bụi và lá khô","Cây dại","Dấu vết sinh tồn"][i],key,m.layers[key].visible)
 		LAYOUT:
 			row(p,left,y,width,s.Plans.TITLES,"layout",s.layout)
+	hint(p,s)
+
+const TIPS:={
+	"finch":"Red Finch  ·  K đổi công trình",
+	"alder":"Alder Foods  ·  K đổi công trình",
+	"pair":"Xem cả hai công trình trong cùng khung hình",
+	"lens0":"WASD di chuyển  ·  Cuộn để thu phóng",
+	"lens1":"Giữ chuột phải để xoay  ·  Cuộn để thu phóng  ·  R đặt lại",
+	"lens2":"WASD di chuyển  ·  Giữ chuột phải để nhìn quanh",
+	"lens3":"Đi cùng Jade bằng WASD  ·  J đến điểm tiếp theo",
+	"pov":"F chuyển giữa góc nhìn thứ nhất và góc gameplay",
+	"tab0":"Chọn góc cận cảnh  ·  Dùng [ và ] để xem lần lượt",
+	"tab1":"WASD để đi  ·  J chuyển điểm  ·  F nhìn qua mắt Jade",
+	"tab2":"Đổi riêng từng hiệu ứng. Ghim A để so sánh cả nhóm.",
+	"tab3":"Kéo thanh giờ hoặc chọn một trong bốn mốc sáng",
+	"tab4":"Chọn trạng thái chung rồi bật riêng từng lớp chi tiết",
+	"tab5":"A–C là bản bố cục sơ bộ. Đổi bố cục sẽ bỏ ghim.",
+	"light":"L chuyển mốc giờ  ·  Mở Ánh sáng để kéo giờ tùy ý",
+	"roof":"B chuyển giữa mái tự mở theo Jade và luôn ẩn mái",
+	"pin":"Ghi lại ánh sáng, vật liệu, mái và các lớp sau dịch làm A",
+	"swap":"X đổi A và B tại đúng góc nhìn hiện tại",
+	"edges0":"A  ·  Điểm sáng gốc ở cạnh vát",
+	"edges1":"B  ·  Giảm một nửa độ sáng cạnh",
+	"edges2":"C  ·  Độ sáng cạnh thay đổi theo vật liệu",
+	"edges3":"D  ·  Tắt điểm sáng cạnh, giữ nguyên hình khối",
+	"leaves0":"A  ·  Lá phẳng giao nhau cho cây nền",
+	"leaves1":"B  ·  Thân và lá tách riêng, mặc định thử nghiệm",
+	"leaves2":"C  ·  Lá có khối cho cây trang trí",
+	"reveal0":"A  ·  Mái tan dần theo hạt khi Jade đi vào",
+	"reveal1":"B  ·  Mở rộng từ vị trí Jade, viền rõ",
+	"reveal2":"C  ·  Mở dần từ Jade, chuyển tiếp mềm ở viền",
+	"fold":"Thu gọn bảng  ·  Nhấn H để ẩn hoặc hiện toàn bộ giao diện",
+}
+func hint(p,s)->void:
+	var key:String=p.active
+	if not p.targets.has(key):return
+	var tip:String=TIPS.get(key,"")
+	if key=="pin" and not saved.is_empty():tip="Bỏ ghim và giữ cấu hình đang xem"
+	if key=="fold" and folded:tip="Mở bảng điều khiển"
+	if key.begins_with("shot"):tip="Xem cận cảnh  ·  [  Trước     ]  Tiếp"
+	if key.begins_with("visit"):tip="Đưa Jade đến đây  ·  F nhìn qua mắt Jade"
+	if tip.is_empty():return
+	var rect:Rect2=p.targets[key]
+	var width:float=p.font.get_string_size(tip,HORIZONTAL_ALIGNMENT_LEFT,-1,13).x+26
+	var size:Vector2=p.get_viewport_rect().size/p.ratio
+	var x:=clampf(rect.get_center().x-width*.5,12.,size.x-width-12.)
+	var y:=77. if rect.position.y<70. else size.y-(94. if folded else 157.)
+	p.panel(Rect2(x,y,width,32),DARK,7)
+	p.text(x+13,y+21,tip,13,p.WHITE)
 
