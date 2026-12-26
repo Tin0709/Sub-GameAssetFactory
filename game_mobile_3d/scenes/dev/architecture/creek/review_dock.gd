@@ -1,0 +1,216 @@
+extends RefCounted
+## Main Street review shelf. Coordinates are local to each shop, in metres.
+const ALDER:=[
+	["Mặt tiền",Vector3(8,1.68,25),Vector3(-2,3,10),63.],
+	["Biển gỗ",Vector3(-18.6,1.41,12.1),Vector3(-16.6,2.37,9.9),63.],
+	["Bồn cây",Vector3(-16.18,1.39,24.64),Vector3(-17.47,.59,22.51),63.],
+	["Quầy tính tiền",Vector3(-2.,1.64,2.52),Vector3(.27,1.,9.58),63.],
+	["Dãy kệ",Vector3(-2.41,1.63,5.43),Vector3(-2.41,1.3,-3.),63.],
+	["Văn phòng",Vector3(2.78,1.529,-7.43),Vector3(4.21,1.173,-9.1),63.],
+	["Phòng vệ sinh",Vector3(8.44,1.482,-7.36),Vector3(7.85,.75,-8.94),63.],
+	["Cửa kho",Vector3(-10.78,1.67,-6.78),Vector3(-10.81,.48,-10.55),63.],
+]
+const FINCH:=[
+	["Mặt tiền",Vector3(4.,1.62,13.18),Vector3(.4,1.99,4.),58.],
+	["Biển giá",Vector3(-12.08,1.88,31.54),Vector3(-8.,3.18,24.3),56.],
+	["Trụ bơm",Vector3(2.42,1.606,18.94),Vector3(0,1.294,18),53.],
+	["Máy bán nước",Vector3(-5.577,1.436,7.881),Vector3(-6.547,1.383,4.89),63.],
+	["Quầy tính tiền",Vector3(2.456,1.56,2.664),Vector3(3.641,1.251,0.),63.],
+	["Quầy cà phê",Vector3(4.746,1.586,2.483),Vector3(7.01,1.446,1.921),63.],
+	["Tủ mát",Vector3(-3.457,1.56,-.344),Vector3(-2.798,1.28,-2.931),63.],
+	["Khu kỹ thuật",Vector3(10.73,1.79,8.19),Vector3(8.16,1.523,3.2),63.],
+]
+
+enum {DETAIL, WALK, COMPARE, SUN, TIME, LAYOUT}
+var tab:=DETAIL
+var shot:=-1
+var pair:=false
+var folded:=false
+var saved:Dictionary={}
+var showing_a:=false
+
+func inspect(s,i:int)->void:
+	if not s.plan.station or i<0 or i>=FINCH.size():return
+	var b=s.plan.station if s.at_finch else s.plan.market
+	var preset:Array=(FINCH if s.at_finch else ALDER)[i]
+	s.set_lens(2)
+	if s.actor:s.actor.hide()
+	shot=i
+	s.target=b.to_global(preset[1])
+	var back:Vector3=(s.target-b.to_global(preset[2])).normalized()
+	s.orbit=atan2(back.x,back.z)
+	s.pitch=asin(back.y)
+	s.zoom=preset[3]/57.
+	s.frame_view()
+
+func settings(s)->Dictionary:
+	var m=s.plan.market
+	return {"edges":m.finish_mode,"leaves":m.plants.variant,"reveal":m.cover.mode,
+		"minutes":s.lab.lighting.minutes,"roof":s.covered,"age":m.aged,
+		"wear":m.layers.wear.visible,"greenery":m.layers.greenery.visible,"story":m.layers.story.visible}
+
+# Swap settings only. Camera, Jade and the simulation keep running in the same viewport.
+func exchange(s)->void:
+	if saved.is_empty() or not s.plan.market:return
+	var now:=settings(s)
+	for key in ["edges","leaves","reveal"]:
+		if now[key]!=saved[key]:s.option(key,saved[key])
+	if now.roof!=saved.roof:s.command("roof")
+	s.lab.lighting.set_minutes(saved.minutes)
+	if now.age!=saved.age:s.command("age")
+	else:s.lighting()
+	for key in ["wear","greenery","story"]:
+		if s.plan.market.layers[key].visible!=saved[key]:s.command(key)
+	saved=now
+	showing_a=not showing_a
+
+func clear_pin()->void:
+	saved.clear()
+	showing_a=false
+
+func action(s,key:String)->void:
+	if key=="fold":folded=not folded
+	elif key.begins_with("tab"):
+		tab=key.right(1).to_int()
+		if tab==WALK and s.lens!=3:s.set_lens(3)
+	elif key.begins_with("time"):
+		s.lab.lighting.set_phase(key.right(1).to_int())
+		s.lighting()
+	elif s.plan.market:
+		if key.begins_with("shot"):inspect(s,key.right(1).to_int())
+		elif key.begins_with("visit"):s.next_stop(key.right(1).to_int())
+		elif key=="pin":
+			if saved.is_empty():saved=settings(s)
+			else:clear_pin()
+		elif key=="swap":exchange(s)
+		elif key in ["alder","finch"]:
+			s.at_finch=key=="finch"
+			if tab==LAYOUT:tab=DETAIL
+			s.set_lens(3 if tab==WALK else 1)
+		elif key.begins_with("edges") or key.begins_with("leaves") or key.begins_with("reveal"):
+			s.option(key.left(-1),key.right(1).to_int())
+
+const WIDTH:=1088.
+const DARK:=Color("102522f7")
+const MINT:=Color("9de7c6")
+const SOFT:=Color("b0c8bf")
+const AMBER:=Color("ffd088")
+const LINE:=Color("39514d")
+
+func chip(p,x:float,y:float,w:float,label:String,key:String,on:=false,gold:=false)->void:
+	var rect:=Rect2(x,y,w,33)
+	p.targets[key]=rect
+	var hover:bool=p.active==key
+	var fill:=Color("426159") if hover else Color("273f3a")
+	if on:fill=AMBER if gold else MINT
+	p.panel(rect,fill,7)
+	var ink:=DARK if on else Color("f5f8ee")
+	p.draw_string(p.font,Vector2(x,y+21.5),label,HORIZONTAL_ALIGNMENT_CENTER,w,13,ink)
+
+func rule(p,x:float,y:float)->void:
+	p.draw_line(Vector2(x,y+4),Vector2(x,y+29),LINE,1.)
+
+func row(p,x:float,y:float,w:float,labels:Array,prefix:String,selected:int)->void:
+	var step:=w/labels.size()
+	for i in labels.size():
+		chip(p,x+i*step,y,step-5,labels[i],prefix+str(i),i==selected)
+
+func header(p,s,x:float)->void:
+	p.panel(Rect2(x,14,WIDTH,55),DARK,13)
+	var y:=25.
+	# A small storefront mark at the left of the review bar.
+	p.draw_polyline(PackedVector2Array([Vector2(x+16,40),Vector2(x+28,30),Vector2(x+40,40)]),AMBER,2.,true)
+	p.draw_polyline(PackedVector2Array([Vector2(x+19,40),Vector2(x+19,51),Vector2(x+37,51),Vector2(x+37,40)]),AMBER,2.,true)
+	p.draw_rect(Rect2(x+25,42,6,9),AMBER)
+	p.text(x+51,39,"THE CREEK",14,p.WHITE)
+	p.text(x+51,54,"MAIN ST.   /   03",10,AMBER)
+	var detailed:bool=s.plan.market!=null
+	if detailed:
+		chip(p,x+154,y,102,"Red Finch","finch",s.at_finch and not pair,true)
+		chip(p,x+261,y,108,"Alder Foods","alder",not s.at_finch and not pair,true)
+		chip(p,x+374,y,100,"Toàn phố  Q","pair",pair,true)
+	else:
+		p.text(x+159,47,s.Plans.TITLES[s.layout],15,AMBER)
+		chip(p,x+340,y,134,"Về phố CP03","layout3")
+	rule(p,x+489,y)
+	row(p,x+504,y,356,s.VIEWS,"lens",s.lens if not s.eyes and shot<0 and not pair else -1)
+	if detailed:chip(p,x+860,y,104,"Mắt Jade  F","pov",s.eyes)
+	else:chip(p,x+860,y,104,"Điểm đến  J","stop")
+	rule(p,x+979,y)
+	chip(p,x+994,y,82,"Về Lab","back")
+	if not s.player:p.text(x+10,90,"Thiếu mẫu Jade cục bộ",14,AMBER)
+
+func draw(p,w:float,h:float)->void:
+	var s=p.lab.street
+	var m=s.plan.market
+	var x:float=(w-WIDTH)*.5
+	header(p,s,x)
+	var y:=h-14.-(54. if folded else 103.)
+	p.panel(Rect2(x,y,WIDTH,h-14.-y),DARK,13)
+	y+=10.
+	if not m and tab not in [LAYOUT,SUN]:tab=LAYOUT
+	var tabs:=["Chi tiết","Đi cùng Jade","So sánh","Ánh sáng","Sau dịch","Bố cục"]
+	var offset:=x+12.
+	for i in tabs.size():
+		if not m and i not in [SUN,LAYOUT]:continue
+		var span:float=[83,114,89,96,88,79][i]
+		var rect:=Rect2(offset,y,span,33)
+		var key:="tab"+str(i)
+		p.targets[key]=rect
+		if p.active==key:p.panel(rect,Color("2d4943"),6)
+		p.draw_string(p.font,rect.position+Vector2(0,21),tabs[i],HORIZONTAL_ALIGNMENT_CENTER,span,14,MINT if tab==i else SOFT)
+		if tab==i:p.panel(Rect2(offset+11,y+31,span-22,2),MINT,1)
+		offset+=span+4
+	rule(p,x+593,y)
+	chip(p,x+604,y,86,p.timestamp(p.lab.lighting.minutes)+"  L","light")
+	chip(p,x+695,y,103,"Mái tự mở" if s.covered else "Đã ẩn mái","roof",not s.covered)
+	if m:
+		chip(p,x+809,y,86,"Ghim A" if saved.is_empty() else "Bỏ ghim","pin")
+		if not saved.is_empty():
+			chip(p,x+900,y,93,"A  →  B   X" if showing_a else "B  →  A   X","swap",true,true)
+		else:p.text(x+912,y+21,"H   Ẩn UI",13,SOFT)
+	chip(p,x+1005,y,71,"Mở" if folded else "Thu gọn","fold")
+	if folded:
+		p.clock.hide()
+		return
+	y+=49.
+	p.clock.visible=tab==SUN
+	var left:=x+15.
+	var width:=WIDTH-25.
+	match tab:
+		DETAIL:
+			var labels:=[]
+			for item in FINCH if s.at_finch else ALDER:labels.append(item[0])
+			row(p,left,y,width,labels,"shot",shot)
+		WALK:
+			row(p,left,y,width-109,s.FINCH_NAMES if s.at_finch else s.NAMES,"visit",s.point)
+			chip(p,x+969,y,104,"Tiếp  J  →","stop")
+		COMPARE:
+			p.text(left,y+21,"Cạnh  E",13,SOFT)
+			row(p,x+77,y,392,["A  Gốc","B  50%","C  Vật liệu","D  Tắt"],"edges",m.finish_mode)
+			rule(p,x+477,y)
+			p.text(x+489,y+21,"Cây  P",13,SOFT)
+			row(p,x+547,y,148,["A","B","C"],"leaves",m.plants.variant)
+			rule(p,x+703,y)
+			p.text(x+716,y+21,"Che Jade  O",13,SOFT)
+			row(p,x+807,y,271,["A  Hạt","B  Vùng","C  Mềm"],"reveal",m.cover.mode)
+		SUN:
+			var t=p.lab.lighting
+			var track:=Rect2(x+61,y+13,406,8)
+			p.place_clock(track)
+			p.clock.set_value_no_signal(t.minutes)
+			p.text(left,y+21,"00h",13,SOFT)
+			p.draw_texture_rect(p.gradient,track,false)
+			p.text(x+483,y+21,"24h",13,SOFT)
+			row(p,x+534,y,544,["07:00   Sáng","12:00   Trưa","16:30   Chiều","22:00   Đêm"],"time",t.phase)
+		TIME:
+			chip(p,left,y,144,"Trước dịch","fresh",not m.aged,true)
+			chip(p,x+165,y,144,"Sau dịch  N","aged",m.aged,true)
+			rule(p,x+327,y)
+			p.text(x+346,y+21,"Lớp chi tiết",14,SOFT)
+			for i in 3:
+				var key:String=["wear","greenery","story"][i]
+				chip(p,x+461+i*206,y,200,["Bụi và lá khô","Cây dại","Dấu vết sinh tồn"][i],key,m.layers[key].visible)
+		LAYOUT:
+			row(p,left,y,width,s.Plans.TITLES,"layout",s.layout)
+

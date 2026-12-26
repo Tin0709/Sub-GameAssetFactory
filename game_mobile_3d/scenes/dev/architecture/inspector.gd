@@ -53,12 +53,17 @@ func _ready()->void:
 func layout_clock()->void:
 	var viewport:=get_viewport_rect().size
 	ratio=minf(viewport.x/1280.,viewport.y/720.)
-	clock.position=Vector2(TRACK.position.x-THUMB*.5,TRACK.get_center().y-16.)*ratio
-	clock.size=Vector2(TRACK.size.x+THUMB,32.)
+	place_clock(TRACK)
+	queue_redraw()
+
+func place_clock(track:Rect2)->void:
+	clock.position=Vector2(track.position.x-THUMB*.5,track.get_center().y-16.)*ratio
+	clock.size=Vector2(track.size.x+THUMB,32.)
 	clock.scale=Vector2.ONE*ratio
 
 func scrub(value:float)->void:
 	lab.lighting.set_minutes(roundi(value))
+	if lab.street:lab.street.lighting()
 	queue_redraw()
 
 func timestamp(minutes:int)->String:
@@ -126,37 +131,6 @@ func tour(w:float,h:float)->void:
 	panel(Rect2((w-span)*.5-18,h-57,span+36,38),INK)
 	text((w-span)*.5,h-32,help,14)
 
-func draw_street(w:float,h:float)->void:
-	var visit=lab.street
-	var x:=w*.5-496.
-	panel(Rect2(x,16,992,58),INK)
-	text(x+15,42,"THE CREEK",15,GOLD)
-	text(x+15,60,"MAIN ST   /   03",11,ACCENT)
-	for i in 4:
-		button(Rect2(x+132+111*i,28,107,34),["A   Mill","B   Chapel","C   Sycamore","D   The Creek"][i],"layout"+str(i),visit.layout==i,13)
-	for i in 4:
-		button(Rect2(x+582+81*i,28,77,34),visit.VIEWS[i],"lens"+str(i),visit.lens==i,12)
-	button(Rect2(x+913,28,67,34),"Thoát","back",false,13)
-	if visit.plan.market:
-		var m=visit.plan.market
-		panel(Rect2(x,80,992,44),INK)
-		button(Rect2(x+10,86,86,32),"E  Cạnh "+["A","B","C","D"][m.finish_mode],"edges",false,12)
-		button(Rect2(x+102,86,84,32),"P  Lá "+["A","B","C"][m.plants.variant],"leaves",false,12)
-		button(Rect2(x+808,86,172,32),"O   "+["Dither","Mở theo vùng","Mở mềm"][m.cover.mode],"reveal",false,13)
-		button(Rect2(x+192,86,128,32),"F   Mắt Jade","pov",visit.eyes,13)
-		button(Rect2(x+326,86,118,32),"N   Sau dịch","age",m.aged,13)
-		for i in 3:
-			var action:String=["wear","greenery","story"][i]
-			button(Rect2(x+451+118*i,86,112,32),["Bụi & lá khô","Cây dại","Dấu vết"][i],action,m.layers[action].visible,13)
-	panel(Rect2(x,h-64,992,48),INK)
-	text(x+16,h-35,"WASD  Đi   ·   Chuột phải  Xoay   ·   Cuộn  Zoom   ·   H  Ẩn",12)
-	if visit.plan.station:button(Rect2(x+376,h-56,124,32),"Q   Toàn phố","pair",false,13)
-	if visit.plan.station:button(Rect2(x+506,h-56,137,32),"K   Alder Foods" if visit.at_finch else "K   Red Finch","fuel",true,13)
-	button(Rect2(x+651,h-56,102,32),"J   "+["Trạm xăng","Nhà thờ","Cầu suối",(visit.FINCH_NAMES if visit.at_finch else visit.NAMES)[(visit.point+1)%visit.STOPS.size()]][visit.layout],"stop",false,12)
-	button(Rect2(x+760,h-56,91,32),"B   Mái","roof",visit.covered,13)
-	button(Rect2(x+858,h-56,120,32),"L   "+timestamp(lab.lighting.minutes),"light",false,13)
-	if not visit.player:text(x,102,"Thiếu mẫu Jade cục bộ",15,GOLD)
-
 func _draw()->void:
 	targets.clear()
 	var viewport:=get_viewport_rect().size
@@ -164,16 +138,17 @@ func _draw()->void:
 	var w:=viewport.x/ratio
 	var h:=viewport.y/ratio
 	if lab.street:
-		draw_street(w,h)
+		lab.street.review.draw(self,w,h)
 		return
 	panel(Rect2(22,605,222,49),INK)
 	button(Rect2(35,613,196,33),"Z    Giới hạn    %d FPS"%lab.active_fps,"fps",lab.active_fps==120,13)
 	if lab.home:
 		tour(w,h)
 		return
-	panel(Rect2(w*.5-238,22,476,54),INK)
-	button(Rect2(w*.5-228,32,219,34),"9    Nhà gỗ đồng quê    →","home",false,14)
-	button(Rect2(w*.5,32,228,34),"M    The Creek · Main Street","street",true,14)
+	panel(Rect2(w*.5-277,22,554,54),INK)
+	button(Rect2(w*.5-267,32,168,34),"Nhà gỗ    9","home",false,14)
+	button(Rect2(w*.5-93,32,171,34),"Alder Foods    M","street",false,14)
+	button(Rect2(w*.5+84,32,183,34),"Red Finch   ·   CP03","finch",true,14)
 	if lab.home_error!="":text(w*.5-106,95,lab.home_error,13,GOLD)
 	panel(Rect2(22,22,222,412),INK)
 	var f=lab.furniture

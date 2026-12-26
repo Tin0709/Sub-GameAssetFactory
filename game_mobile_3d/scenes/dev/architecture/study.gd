@@ -505,6 +505,8 @@ func command(action:String)->void:
 			street.queue_free()
 			street=null
 			camera.make_current()
+			panel.texture_filter=CanvasItem.TEXTURE_FILTER_NEAREST
+			panel.layout_clock()
 			panel.clock.show()
 			$Interface.show()
 			refresh()
@@ -515,10 +517,12 @@ func command(action:String)->void:
 		visit_command(action)
 		return
 	match action:
-		"street":
+		"street","finch":
 			street=Street.new()
 			add_child(street)
 			street.prepare(self)
+			if action=="finch":street.command("finch")
+			panel.texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR
 			panel.clock.hide()
 			panel.queue_redraw()
 			return

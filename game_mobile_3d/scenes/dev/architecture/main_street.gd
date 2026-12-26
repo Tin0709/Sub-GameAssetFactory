@@ -10,6 +10,7 @@ var saved:Dictionary={}
 var view:=Camera3D.new()
 var plan:Plans
 var layout:=-1
+var review:=preload("res://scenes/dev/architecture/creek/review_dock.gd").new()
 var lens:=1
 var covered:=true
 var player:Hero
@@ -72,13 +73,13 @@ func update_cover()->void:
 		var b=gas if near_station else plan.market
 		plan.market.ambient.shade(b.to_local(loc),b.mat.get_shader_parameter("night"),not b.aged,gas.field if near_station else null)
 
-func next_stop()->void:
+func next_stop(index:=-1)->void:
 	if not plan.market:
 		set_lens(3,true)
 		return
 	if not player:return
 	if lens!=3:set_lens(3)
-	point=(point+1)%STOPS.size()
+	point=index if index>=0 and index<STOPS.size() else (point+1)%STOPS.size()
 	var p:Vector2=FINCH_POINTS[point] if at_finch else STOPS[point]
 	var b=plan.station if at_finch else plan.market
 	target=b.to_global(Vector3(p.x,.01,p.y))
@@ -153,6 +154,7 @@ func show_layout(index:int)->void:
 		plan.free()
 	plan=Plans.new()
 	layout=index
+	review.clear_pin()
 	at_finch=false
 	point=-1
 	add_child(plan)
@@ -188,6 +190,8 @@ func lighting()->void:
 	lab.lighting.sun.directional_shadow_max_distance=[390.,300.,114.,46.][lens]
 
 func set_lens(index:int,extra:=false)->void:
+	review.shot=-1
+	review.pair=false
 	lens=index
 	eyes=false
 	point=-1
@@ -271,11 +275,25 @@ func _process(dt:float)->void:
 	target.z=clampf(target.z,-98.,98.)
 	frame_view()
 
+func option(key:String,index:=-1)->void:
+	if not plan.market:return
+	for m in [plan.market,plan.station]:
+		match key:
+			"edges":
+				m.finish_mode=(m.finish_mode+1)%4 if index<0 else index
+				m.mat.set_shader_parameter("finish_mode",m.finish_mode)
+			"leaves":
+				if index!=m.plants.variant:m.plants.grow((m.plants.variant+1)%3 if index<0 else index)
+			"reveal":
+				m.cover.mode=(m.cover.mode+1)%3 if index<0 else index
+				m.mat.set_shader_parameter("reveal_mode",m.cover.mode)
+
 func command(action:String)->void:
 	match action:
 		"pair":
 			if not plan.station:return
 			set_lens(1)
+			review.pair=true
 			target=plan.station.to_global(Vector3(-28.,2.,5.))
 			orbit=deg_to_rad(38.)
 			pitch=deg_to_rad(27.)
@@ -285,17 +303,9 @@ func command(action:String)->void:
 			if plan.station:
 				at_finch=not at_finch
 				set_lens(1 if lens==0 else lens)
-		"edges","leaves","reveal":
-			if not plan.market:return
-			for m in [plan.market,plan.station]:
-				if action=="edges":
-					m.finish_mode=(m.finish_mode+1)%4
-					m.mat.set_shader_parameter("finish_mode",m.finish_mode)
-				elif action=="leaves":
-					m.plants.grow((m.plants.variant+1)%3)
-				else:
-					m.cover.mode=(m.cover.mode+1)%3
-					m.mat.set_shader_parameter("reveal_mode",m.cover.mode)
+		"edges","leaves","reveal":option(action)
+		"fresh","aged":
+			if plan.market and plan.market.aged!=(action=="aged"):command("age")
 		"age":
 			if plan.market:
 				for m in [plan.market,plan.station]:m.condition(not m.aged)
@@ -319,11 +329,14 @@ func command(action:String)->void:
 		"stop":next_stop()
 		_:
 			if action.begins_with("lens"):set_lens(action.right(1).to_int())
-			elif action.begins_with("layout"):show_layout(action.right(1).to_int())
+			elif action.begins_with("layout"):
+				if layout!=action.right(1).to_int():show_layout(action.right(1).to_int())
+			else:review.action(self,action)
 
 func handle(event:InputEvent)->void:
 	if event is InputEventKey and event.pressed and not event.echo:
 		match event.keycode:
+			KEY_X:lab.command("swap")
 			KEY_Q:lab.command("pair")
 			KEY_K:lab.command("fuel")
 			KEY_E:lab.command("edges")
