@@ -48,7 +48,7 @@ func setup(route,s):
 				local_box=local_box.merge(inverse*pane.transform*pane.get_aabb())
 			r.bounds=local_box
 			r.center=r.frame*local_box.get_center()
-			r.floor=2 if place=="house2" and r.center.y>=3.2 else 1
+			r.floor=2 if place in ["house2","house9","house10"] and r.center.y>=3.2 else 1
 			if r.room=="":r.room=room_at(place,r.center,r.floor)
 			if place=="alder" and r.id=="creek.cooler":r.room="Gian hàng"
 			if place=="house0" and r.slot in ["seat-a","seat-b"]:r.room="Bếp"

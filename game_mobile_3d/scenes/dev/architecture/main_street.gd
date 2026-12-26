@@ -52,6 +52,15 @@ func select_house(i:int)->void:
 	review.tab=review.DETAIL
 	set_lens(1)
 
+func farm_view()->void:
+	select_house(10)
+	wide_area=true
+	target=Vector3(167.,2.,-3.)
+	pitch=.504
+	orbit=.511
+	zoom=2.247
+	frame_view()
+
 func shop_row(overhead:=false)->void:
 	select_house(6)
 	review.pair=true
@@ -156,7 +165,7 @@ func next_stop(index:=-1)->void:
 		cam_y=stop[3] if stop.size()>3 else 0.
 		target=home().to_global(Vector3(stop[1],cam_y+.01,stop[2]))
 		player._reset_map_actor_at(target,PI)
-		orbit=home_yaw() if eyes else .42 if residential==4 else PI+(0. if residential==2 and point==4 else .55)
+		orbit=home_yaw() if eyes else home().rotation.y+.42 if residential>=9 else .42 if residential==4 else PI+(0. if residential==2 and point==4 else .55)
 		pitch=.269 if eyes else .862
 		zoom=1. if eyes else .635
 		frame_view()
@@ -177,6 +186,7 @@ func next_stop(index:=-1)->void:
 func home_yaw()->float:
 	if point<0:return PI
 	var angles:Array=[[0.,-112.,-43.,27.,151.,7.,4.,92.],[0.,51.,42.,-19.,-148.,1.,0.,61.],[0.,46.,-45.,62.,0.,148.,23.,-141.]]
+	if residential>=9:return home().rotation.y+deg_to_rad(home().yaw_stops[point])
 	if residential==8:return PI+deg_to_rad([0.,0.,0.,92.,180.,0.,-90.,0.][point])
 	if residential>=5:return PI+deg_to_rad([0.,70.,-70.,12.,0.,-90.,180.,0.][point])
 	if residential==4:return deg_to_rad([23.,70.,0.,-35.,-27.,-33.,180.,0.][point])
@@ -189,7 +199,7 @@ func pov()->void:
 	eyes=not eyes
 	actor.visible=not eyes
 	zoom=1.
-	orbit=(home_yaw() if eyes else .42 if residential==4 else PI+.49) if home() else (deg_to_rad(31.) if eyes else atan2(ARM.x,ARM.z))
+	orbit=(home_yaw() if eyes else home().rotation.y+.42 if residential>=9 else .42 if residential==4 else PI+.49) if home() else (deg_to_rad(31.) if eyes else atan2(ARM.x,ARM.z))
 	if home() and not eyes:zoom=.66
 	pitch=(.269 if home() and point>=0 else .067) if eyes else asin(ARM.y/ARM.length())
 	frame_view()
@@ -317,6 +327,9 @@ func set_lens(index:int,extra:=false)->void:
 	cam_y=0.
 	if home():pos=Vector2(home().position.x-home().entrance,32.71)
 	if residential>=5:pos=Vector2(home().position.x-home().entrance,29.45)
+	if residential>=9:
+		var door=home().to_global(Vector3(0,0,home().depth+4.))
+		pos=Vector2(door.x,door.z)
 	if residential==8:pos=Vector2(14.,29.64)
 	if residential==4:pos=Vector2(-81.37,9.)
 	if residential==3:pos=Vector2(69.95,-31.1)
@@ -383,6 +396,21 @@ func set_lens(index:int,extra:=false)->void:
 				target=home().to_global(Vector3(-1.8,1.68,17.45))
 				orbit=PI-.154
 				pitch=-.104
+		if residential>=9:
+			orbit=home().rotation.y
+			if lens==0:
+				target=home().position
+				zoom=.18
+			if lens==1:
+				orbit+=.47
+				pitch=.418
+				target=home().position+Vector3.UP*3.52
+				zoom=1.09 if residential==10 else .822
+			if lens==2:
+				target=home().to_global(Vector3(3.,1.59,home().depth+16.))
+				orbit+=.167
+				pitch=-.18
+			if lens==3:target=Vector3(pos.x,0,pos.y)
 		if residential==8:
 			target=home().to_global(Vector3(.3,4.71,1.92))
 			if lens==0:
@@ -455,7 +483,7 @@ func _process(dt:float)->void:
 	if input.is_zero_approx():return
 	var move:=Vector3(input.x,0,input.y).rotated(Vector3.UP,orbit)
 	target+=move*dt*(6. if lens==2 else view.size*.49)
-	target.x=clampf(target.x,-98.,98.)
+	target.x=clampf(target.x,-98.,218. if plan.east_exit else 98.)
 	target.z=clampf(target.z,-98.,98.)
 	frame_view()
 
@@ -530,7 +558,7 @@ func command(action:String)->void:
 		"reset":set_lens(lens)
 		"stop":next_stop()
 		_:
-			if action.begins_with("house"):select_house(action.right(1).to_int())
+			if action.begins_with("house"):select_house(action.trim_prefix("house").to_int())
 			elif action.begins_with("level"):focus_level(action.right(1).to_int())
 			elif action.begins_with("lens"):set_lens(action.right(1).to_int())
 			elif action.begins_with("layout"):

@@ -22,6 +22,11 @@ func entries():
 		if not "--cp05" in OS.get_cmdline_user_args():list.house4=["Cộng đồng","SFVFD · Station 1"]
 	if list.has("house4") and not "--cp06" in OS.get_cmdline_user_args():
 		if not "--cp07" in OS.get_cmdline_user_args():list.house8=["Cộng đồng","Sycamore Fork Community Church"]
+		if list.has("house8") and not "--cp08" in OS.get_cmdline_user_args():
+			list.farm=["Holloway","Toàn trang trại"]
+			list.house9=["Holloway","Nhà gia đình"]
+			list.house10=["Holloway","Chuồng đỏ · Gác cỏ"]
+			list.house11=["Holloway","Nhà máy kéo · Nông cụ"]
 		list.row=["Main Street","Main Street · Cả dãy"]
 		for i in 3:list["house"+str(i+5)]=["Main Street",["Miller & Sons Hardware","Hollow Creek Pharmacy","Moonlight Video"][i]]
 	for i in (0 if "--cp03" in OS.get_cmdline_user_args() else Home.NAMES.size()):list["house"+str(i)]=["Nhà dân",Home.NAMES[i]]
@@ -64,7 +69,7 @@ func current()->String:
 		if s.layout!=3:return "layout"+str(s.layout)
 		if s.review.pair and s.residential>=5:return "row"
 		if s.review.pair:return "district" if s.home() else "pair"
-		if s.wide_area:return "town"
+		if s.wide_area:return "farm" if s.residential==10 else "town"
 		if s.home():return "house"+str(s.residential)
 		return "finch" if s.at_finch else "alder"
 	if lab.home:return "cottage"
@@ -77,6 +82,7 @@ func stage()->String:
 	if id.begins_with("item") or id=="cottage":return "Công trình"
 	if id=="alder":return "CP02"
 	if id=="finch":return "CP03"
+	if id in ["farm","house9","house10","house11"]:return "CP09"
 	if id=="house8":return "CP08"
 	if id in ["house5","house6","house7","row"]:return "CP07"
 	if id=="house4":return "CP06"
@@ -84,7 +90,8 @@ func stage()->String:
 	return "CP04" if id=="district" or id.begins_with("house") else "Mới nhất"
 
 func presets():
-	var opts:={"town":"Mới nhất  ·  Toàn thị trấn","layout":"Bố cục  ·  Ba phương án","alder":"CP02  ·  Alder Foods","finch":"CP03  ·  Red Finch","district":"CP04  ·  Khu dân cư","house3":"CP05  ·  Pine Hollow Motel","house4":"CP06  ·  SFVFD Station 1","row":"CP07  ·  Main Street","house8":"CP08  ·  Community Church","item0":"Thư viện công trình"}
+	var opts:={"town":"Mới nhất  ·  Toàn thị trấn","layout":"Bố cục  ·  Ba phương án","alder":"CP02  ·  Alder Foods","finch":"CP03  ·  Red Finch","district":"CP04  ·  Khu dân cư","house3":"CP05  ·  Pine Hollow Motel","house4":"CP06  ·  SFVFD Station 1","row":"CP07  ·  Main Street","house8":"CP08  ·  Community Church","farm":"CP09  ·  Holloway Farm","item0":"Thư viện công trình"}
+	if not entries().has("farm"):opts.erase("farm")
 	if not entries().has("house8"):opts.erase("house8")
 	if not entries().has("row"):opts.erase("row")
 	if not entries().has("house4"):opts.erase("house4")
@@ -121,6 +128,7 @@ func go(id:String):
 	s.review.tab=s.review.DETAIL
 	if not s.covered:s.command("roof")
 	if id.begins_with("house"):s.select_house(id.trim_prefix("house").to_int())
+	elif id=="farm":s.farm_view()
 	elif id=="row":s.shop_row()
 	elif id=="district":s.neighbourhood()
 	elif id=="pair":s.command("pair")

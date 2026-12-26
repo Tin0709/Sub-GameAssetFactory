@@ -31,7 +31,7 @@ const HOMES:=["d6ba89","d6d0b7","9aaba3","ba8160","e2cfa9","9b5945"]
 const SHINGLES:=["635047","4d5050","654339","88453c","484a52","645346"]
 
 func build(index:int)->void:
-	east_exit=has_fire_plot(index==3) and not OS.get_cmdline_user_args().any(func(a):return a in ["--cp06","--cp07","--cp08"])
+	east_exit=has_fire_plot(index==3) and not Array(OS.get_cmdline_user_args()).any(func(a):return a in ["--cp06","--cp07","--cp08"])
 	start(427+mini(index,2),has_fire_plot(index==3))
 	match index:
 		0:crossing()

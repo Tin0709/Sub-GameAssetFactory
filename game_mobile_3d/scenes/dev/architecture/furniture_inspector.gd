@@ -584,7 +584,7 @@ func controls():
 			row=u.stack(rows)
 			btn(row,"12h · Ngày",clock_at.bind(720),lab.lighting.minutes==720)
 			btn(row,"21h30 · Đêm",clock_at.bind(1290),lab.lighting.minutes==1290)
-		if r.place=="house2":
+		if r.place in ["house2","house9","house10"]:
 			row=u.stack(rows)
 			for n in [1,2]:btn(row,"Tầng "+str(n),floor_to.bind(n),r.floor==n)
 		row=u.stack(rows)
