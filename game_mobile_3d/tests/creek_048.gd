@@ -131,13 +131,92 @@ func profile48():
 	grid.free()
 
 func pictures():
-	panel.dock.hide()
-	panel.switch_mode(true)
 	var v=panel.view
+	panel.pick(IDS[0])
+	panel.switch_mode(true)
+	panel.show()
+	await shot47("inspector",15)
+	panel.dock.hide()
+	panel.align_camera()
+	var details={}
 	for j in 5:
+		if not v.solo:panel.switch_mode(true)
 		panel.pick(IDS[j])
-		v.factor=.72
-		v.orbit()
-		panel.align_camera()
-		await shot47("piece"+str(j),10)
+		var r=panel.r
+		var key=["bed","drawer","crt","wc","single"][j]
+		var total=r.b.batch_nodes.size()
+		var versions=[0,1,2] if j in [0,1,4] else [0,1,3]
+		if j==1:versions.append(3)
+		for style48 in ([0,2,3,4] if mode=="gallery" else [0]):
+			panel.style(style48)
+			v.factor=[.78,.8,.76,.87,.79][j]
+			v.tilt=.63 if j==3 else .49
+			v.orbit()
+			panel.align_camera()
+			var saved_cam=v.cam.global_transform
+			for version in versions:
+				if version==3 and style48!=0:continue
+				panel.compare_to(version)
+				var prefix=key+str(version)
+				check(v.cam.global_transform.is_equal_approx(saved_cam),"camera "+prefix)
+				check(panel.catalog.key(panel.r,2)==panel.catalog.key(r,2),"feedback key")
+				details[prefix]=panel.catalog.stats(panel.r)
+				await shot47(prefix+["-studio","","-albedo","-clay","-wire"][style48])
+		panel.style(0)
+		panel.compare_to(1)
+		check(r.b.batch_nodes.size()==total,"restore batches")
+		if mode=="gallery":
+			for a in v.POSES.keys().slice(0,6):
+				panel.pose(a)
+				v.factor=.86
+				v.orbit()
+				await shot47(key+"-"+str(v.POSES.keys().find(a)))
+				if j==0 and a=="Sau":
+					panel.compare_to(0)
+					await shot47("bed0-back")
+					panel.compare_to(1)
+			if j==0:
+				v.jade=true
+				v.reset()
+				await shot47("jade")
+				v.jade=false
+				v.reset()
+			if j==2:
+				for part48 in r.parts:
+					panel.part(part48)
+					v.factor=.78
+					v.orbit()
+					await shot47("detail"+str(r.parts.find(part48)))
+				panel.part("")
+		if j==4:break
+		panel.switch_mode(false)
+		v.reset()
+		await wait_frames(42)
+		for pose48 in (["day","night","top","eye"] if mode=="gallery" else ["day","eye","night"]):
+			lab.lighting.set_minutes(1290 if pose48=="night" else 720)
+			v.extent=[4.45,2.25,2.12,2.52][j]
+			v.azimuth=(r.b.global_basis*r.frame.basis).get_euler().y+[.28,.32,-.35,.22][j]
+			v.elevation=1.559 if pose48=="top" else .86
+			v.point=r.b.to_global(r.center)
+			var cam48
+			for version in [0,1]:
+				panel.compare_to(version)
+				v.overlay.hide()
+				if pose48=="eye":
+					var pos=r.b.to_global(r.frame*Vector3([.28,.11,-.22,.07][j],1.58-r.frame.origin.y+3.2*(r.floor-1),[2.4,1.05,1.04,1.14][j]))
+					var aim=Transform3D(Basis.IDENTITY,pos).looking_at(v.point,Vector3.UP)
+					s.lens=2
+					s.target=pos
+					s.orbit=aim.basis.get_euler().y
+					s.pitch=-aim.basis.get_euler().x
+					s.zoom=1.06
+					s.frame_view()
+				s.lighting()
+				if version==0:cam48=s.view.global_transform
+				else:check(cam48.is_equal_approx(s.view.global_transform),"in situ camera")
+				await shot47(key+str(version)+"-"+pose48,12)
+				s.lens=1
+		lab.lighting.set_minutes(720)
+		s.lighting()
 	panel.r.b.stitch.get_image().save_png(out+"/atlas.png")
+	write_data("versions",details)
