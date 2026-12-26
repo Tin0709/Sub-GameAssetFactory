@@ -76,6 +76,7 @@ func validate_ui():
 func exercise():
 	print("SIZE ",root.size," ",root.get_visible_rect())
 	u.navigate("house2")
+	u.scrub(810)
 	s=lab.street
 	s.next_stop(6)
 	await wait_frames(34)
@@ -93,6 +94,7 @@ func exercise():
 	await click(u.tabs.dest)
 	check(u.menu=="dest","dest open")
 	await capture_viewport("dest")
+	check(u.rows.get_child_count()>=u.nav.entries().size(),"catalog blank")
 	if u.menu!="dest":return
 	var pos=s.player.position
 	var zoom=s.zoom
@@ -168,6 +170,8 @@ func exercise():
 		await wait_frames(4)
 		check(u.nav.current()==id,"goto "+id+" got "+u.nav.current())
 		print("CHECK ",id)
+		var start_view=u.nav.snapshot()
+		check(u.nav.restore(start_view) and u.nav.current()==id,"initial restore "+id)
 		for cam in u.nav.cameras():
 			u.viewpoint(cam)
 			await wait_frames(2)
@@ -181,7 +185,7 @@ func exercise():
 		var state=u.nav.snapshot()
 		check(u.nav.restore(JSON.parse_string(JSON.stringify(state))),"restore "+id)
 		await wait_frames(4)
-		check(u.nav.current()==id,"restore target "+id)
+		check(u.nav.current()==state.destination,"restore target "+id)
 		if lab.home:await capture_viewport("home")
 		if id=="set7":await capture_viewport("hearth")
 	u.navigate("house2")
@@ -190,4 +194,3 @@ func exercise():
 	u.sticky=false
 	u.navigate("item0")
 	check(u.nav.load_view(u.session_path) and u.nav.current()=="house2","session")
-

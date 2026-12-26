@@ -16,7 +16,8 @@ func setup(owner):
 func entries():
 	var list:={"town":["Tổng quan","Toàn thị trấn"],"pair":["Tổng quan","Khu thương mại"],"district":["Tổng quan","Khu dân cư"],
 		"alder":["Thương mại","Alder Foods"],"finch":["Thương mại","Red Finch"]}
-	for i in Home.NAMES.size():list["house"+str(i)]=["Nhà dân",Home.NAMES[i]]
+	if "--cp03" in OS.get_cmdline_user_args():list.erase("district")
+	for i in (0 if "--cp03" in OS.get_cmdline_user_args() else Home.NAMES.size()):list["house"+str(i)]=["Nhà dân",Home.NAMES[i]]
 	for i in 3:list["layout"+str(i)]=["Bố cục",Plans.TITLES[i].replace("    "," · ")]
 	if lab.furniture.available[lab.furniture.HEARTH] and lab.furniture.available[lab.furniture.ORIGINAL]:
 		list["cottage"]=["Công trình","Nhà gỗ đồng quê"]
@@ -48,6 +49,7 @@ func stage()->String:
 
 func presets():
 	var opts:={"town":"Mới nhất  ·  Toàn thị trấn","layout":"Bố cục  ·  Ba phương án","alder":"CP02  ·  Alder Foods","finch":"CP03  ·  Red Finch","district":"CP04  ·  Khu dân cư","item0":"Thư viện công trình"}
+	if not entries().has("district"):opts.erase("district")
 	var first:int=lab.furniture.available.find(true)
 	if first>=0:opts["set"+str(first)]="Thư viện nội thất"
 	return opts
@@ -314,10 +316,10 @@ func save_view(path:String,row:Dictionary)->bool:
 
 func recent():
 	var files=[]
+	if not DirAccess.dir_exists_absolute(directory):return files
 	for folder in DirAccess.get_directories_at(directory):
 		var path=directory.path_join(folder).path_join("camera_state.json")
 		if FileAccess.file_exists(path):files.append(path)
 	files.sort()
 	files.reverse()
 	return files
-
