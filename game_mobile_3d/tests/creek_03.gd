@@ -61,6 +61,15 @@ func run():
 				wide([16.,-25.,38.,-2.][i],[24.,27.,27.,29.][i],[56.,58.,56.,59.][i],Vector3(-28.,2.,-2.))
 				await capture("block%d%d"%[j,i])
 		board("views")
+	elif mode=="angles":
+		lab.get_node("Interface").show()
+		for place in ["alder","finch"]:
+			await click_ui(place)
+			for n in 8:
+				await click_ui("shot"+str(n))
+				check(s.review.shot==n and not s.actor.visible and s.view.current,"shot "+str(n))
+				await capture(place+str(n))
+			board(place)
 	elif mode=="ui":
 		await review_ui()
 	elif mode=="drive":
