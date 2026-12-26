@@ -7,7 +7,7 @@ const LOOKS={
 	"orchard":["Holloway và đồng", -20.,-32.,4.9,.75,-.48],
 	"wheat":["Lúa mì",34.,-8.,1.64,.456,-.72],
 	"corn":["Ruộng ngô",116.,-10.,1.44,.551,.432],
-	"stubble":["Sau thu hoạch", -44.,-89.,1.876,.421,-.522],
+	"stubble":["Sau thu hoạch", -47.,-84.,1.876,.421,-.522],
 	"mead":["Đồi hoa dại",97.,95.,2.866,.443,-.724],
 	"gravel":["Đường thung lũng",28.,24.,1.48,.421,-1.41],
 	"brook":["Bờ suối",56.,78.,1.59,.564,.837],
@@ -16,6 +16,7 @@ const LOOKS={
 	"blades":["So cây trồng",94.,-16.,.571,.691,.176]}
 var v
 var field
+var gear
 var terrain
 var props
 var wear
@@ -34,7 +35,7 @@ func rebuild(kind):
 	var prefs=[2,2,1.]
 	if is_instance_valid(field):
 		prefs=[field.quality,field.technique,field.gust]
-		for node in [field,terrain,props,wear]:node.free()
+		for node in [field,terrain,props,wear,gear]:node.free()
 	v.configure(kind)
 	terrain=StaticBody3D.new()
 	add_child(terrain)
@@ -63,13 +64,25 @@ func rebuild(kind):
 		sector.add_child(sector.solid)
 		sector.rng.seed=v.seed_value
 	preload("verges.gd").new().fill(v,props,wear)
-	for sector in [props,wear]:sector.finish()
+	for sector in [props,wear]:
+		sector.contacts=Image.create_empty(1,1,false,Image.FORMAT_R8)
+		sector.finish()
+	gear=preload("farm_kit.gd").new()
+	add_child(gear)
+	gear.position=Vector3(-47,v.elevation(-47,-86),-86)
+	gear.joint_span=10
+	gear.joint_origin=Vector3(5,1,5)
+	gear.begin()
+	preload("fieldmaster.gd").new().build(gear)
+	gear.finish()
+	gear.mat.set_shader_parameter("tenant",6)
 	state(aged)
 	print("COUNTRY ",kind," clumps ",field.volume," batches ",field.get_child_count())
 
 func state(value):
 	aged=value
 	wear.visible=value
+	gear.rotation.y=.592 if value else .112
 	mat.set_shader_parameter("fallow",value)
 	field.material.set_shader_parameter("fallow",value)
 func point(key):
@@ -78,6 +91,7 @@ func point(key):
 	var z=a[2]
 	if key in ["rural","orchard"]:return Vector3.ZERO
 	if key=="gravel":z=v.main_z(x)
+	if key=="stubble":z=-80.
 	return Vector3(x,v.elevation(x,z),z)
 func settings():
 	return [v.kind,field.technique,field.quality,field.gust]

@@ -109,6 +109,8 @@ func update_cover()->void:
 	var distance:=view.position.distance_to(target)
 	if plan.country:
 		var land=plan.country
+		land.gear.mat.set_shader_parameter("cutaway",follow)
+		land.gear.mat.set_shader_parameter("eye_distance",distance)
 		land.field.look(view,follow,player.global_position if player and lens==3 else Vector3(-999.,0.,0.))
 		for props in [land.props,land.wear]:
 			props.clay.set_shader_parameter("following",follow)
@@ -489,6 +491,7 @@ func frame_view()->void:
 		var span:float=[212.,Plans.SIZE[layout],0.,14.5][lens]
 		var distance:float=[240.,175.,0.,ARM.length()][lens]
 		if plan.country and lens==1 and zoom>8.:distance=229.
+		if vista!="" and lens==1 and zoom<2.:distance=maxf(26.,zoom*22.)
 		var aspect:=get_viewport().get_visible_rect().size.aspect()
 		view.set_orthogonal(span*zoom*maxf(1.,1./aspect),-8. if lens==3 else .08,72. if lens==3 else 600.)
 		view.transform=Transform3D(basis_view,target+basis_view.z*distance)

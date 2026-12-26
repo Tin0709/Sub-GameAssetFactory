@@ -47,23 +47,24 @@ func _init(seed_id=1926):
 			var d=absf(z-stream(x))
 			var id=MEADOW
 			if d<7.3:id=WATER if d<4.98 else SHORE
-			elif z<70:
+			elif z<72:
 				for a in PLOTS:
 					var dz=z-a[1]
 					if absf(dz)>41.:continue
 					var dx=x-a[0]
-					var u=absf(dx+a[5]*dz+2.53*sin(z*.164))/a[2]
-					var v=absf(dz-a[5]*dx+2.284*sin(x*.132))/a[3]
+					var u=absf(dx+a[5]*dz+3.53*sin(z*.164)+1.1*sin(z*.46))/a[2]
+					var v=absf(dz-a[5]*dx+3.284*sin(x*.132)+2.31*cos(x*.245))/a[3]
 					if u*u*u*u+v*v*v*v<1.:
 						id=a[4]
 						break
 			if x>0 and z>0 and z<50 and absf(z-main_z(x))<2.82:id=GRAVEL
 			land.set_pixel(i,j,Color(id/255.,0.,0.))
 	# Vehicles travel from the gravel turnoff north to the barn and around the fields.
-	line([[-43,-34],[-31,-48],[-12,-54],[19,-58],[53,-51],[85,-55],[132,-62],[149,-72],[146,-97]],3.9)
+	line([[-42,-34],[-31,-34],[-31,-48],[-12,-54],[19,-58],[53,-51],[85,-55],[132,-62],[149,-72],[146,-97]],3.9)
 	line([[149,-72],[157,-40],[155,-16],[149,6],[147,main_z(147)]],4.1)
 	line([[69,main_z(69)],[63,3],[70,-17],[67,-31],[74,-53]],3.54)
 	line([[-31,-48],[-34,-70],[-26,-94],[-19,-111]],3.44)
+	line([[-34,-70],[-42,-77],[-47,-84]],3.48)
 	line([[53,-51],[51,-75],[69,-98],[72,-111]],3.18)
 	line([[0,24],[19,3],[35,-5],[43,-23],[62,-33],[70,-30]],1.54)
 	line([[68,-17],[92,-16],[116,-16],[141,-16],[155,-16]],1.72)
@@ -112,6 +113,7 @@ func form(x,z):
 	h=lerpf(h,2.64+sin(x*.054)*1.56,smoothstep(0.,1.,1.-(verge-2.)/12.))
 	h-=.684*(1.-smoothstep(.07,1.96,absf(verge-4.1)))
 	h=lerpf(h,6.,1.-smoothstep(11.,27.,Vector2(x,z).distance_to(MERCER)))
+	h=lerpf(h,4.,1.-smoothstep(5.,14.,Vector2(x+47.,z+86.).length()))
 	h*=smoothstep(0.,32.,fault)*smoothstep(0.,18.,x-X0)
 	h=minf(h,maxf(0.,d-5.)*.319)
 	h*=lerpf(1.,smoothstep(13.,28.,d),1.-smoothstep(6.,22.,absf(x-56.)))
