@@ -44,11 +44,16 @@ travel=s[idx[tuple(ij)]-1]
 radius=5.65+1.24*sin(travel*.046)+1.14*sin(travel*.083)+4*np.exp(-oval(189,-125,33,18))
 bank=dist-radius
 water=-1.55-np.floor(travel/460)*.5
+# Encode downstream direction only under water. Zero denotes a still pool.
+tangent=p[np.minimum(len(p)-1,np.arange(len(p))+23)]-p[np.maximum(0,np.arange(len(p))-23)]
+bearing=(1+np.rint((np.arctan2(tangent[:,1],tangent[:,0])+np.pi)*254/(2*np.pi))).astype('uint8')
+flow=bearing[idx[tuple(ij)]-1]
 # Farm impoundment with two feeder coves, western crescent and southern oxbow.
 for X,Z,a,b,bend,skew in [(285,90,22,14,.24,.31),(-486,335,32,23,-.49,-.45),(399,319,18,28,.68,.12)]:
     u,v=(x-X)/a,(z-Z)/b
     axis=u+bend*(v*v-.32)*1.8+skew*v
     pond=(np.hypot(axis,v)-1+.117*sin(5*v+u)+.061*cos(6*u-3*v))*b+sin(x*.43)*.48
+    flow[pond<bank]=0
     water=np.where(pond<bank,-2.,water)
     bank=np.minimum(pond,bank)
 level(bank+2,water-1.2,6)
@@ -110,7 +115,7 @@ h[bank<=0]=np.minimum(h[bank<=0],water[bank<=0]-.54)
 mat[bank<=0]=4
 wood=box(214,-138,3,14)
 h[(wood<=0)&(bank>0)]=np.minimum(1.5,h[(wood<=0)&(bank>0)])
-level(np.minimum(box(214,-153,3,2),box(214,-123,3,2)),1.5,6)
+# Grade both abutments after the floodplain has been benched.
 mat[(wood<2)&(bank>0)]=9
 # Fourth crossing through a shallow riffle.
 ford=box(682,390,11,3)
@@ -157,9 +162,26 @@ mat[(abs(z-24)<4)&((x< -114)|(x>=218))&~cross]=12
 h[(mat==12)|(mat==11)&cross]=0
 # Progressively bench the fording track, preserving a shallow bed.
 shoal=(abs(z-390)<3)&(abs(x-682)<22)
-h[shoal]=np.maximum(np.minimum(h[shoal],np.abs(x[shoal]-682)*.32-6),water[shoal]-.2)
+ramp=np.abs(x[shoal]-683)*.29-5.64
+h[shoal]=np.maximum(np.minimum(h[shoal],ramp),water[shoal]-.2)
 mat[shoal&(h>water)]=9
 mat[shoal&(h<=water)]=4
+# Unequal benches at point bars and cut banks. Keep the approaches,
+# existing foundations and the passable riffle independent of this grade.
+riparian=(bank>0)&(bank<26)&(road>1)&(wood>2)&~shoal&~np.isin(mat,[11,12,13,14])
+run=bank[riparian]
+shelf=.24+.17*ease(.53+.42*sin(x[riparian]*.044)+.38*cos(z[riparian]*.065))
+target=water[riparian]+.18+run*shelf
+original=h[riparian]
+h[riparian]=target+(original-target)*ease(run/23)
+# Heightmaps sample cell centres on both sides of the deck end.
+# Leave a full level landing for the capsule before starting the descent.
+apron=np.minimum(box(214,-154,3,3),box(214,-122,3,3))
+level(np.where((mat==4)|(bank<1.),99.,apron),1.5,10.)
+# A dry voxel next to a pool must reach its surface even after quantisation.
+wet=mat==4
+rim=nd.maximum_filter(np.where(wet,water,-100.),footprint=nd.generate_binary_structure(2,1))
+h[~wet]=np.maximum(h[~wet],np.ceil(rim[~wet]*2)*.5)
 clipped=p[(p[:,0]>=x0)&(p[:,0]<x0+w)&(p[:,1]>=z0)&(p[:,1]<z0+d)]
 meta=dict(bounds=[x0,z0,w,d],lots=lots,fields=fields,roads=roads,creek_m=round(float(np.linalg.norm(np.diff(clipped,axis=0),axis=1).sum())),heights=[round(float(h.min()),2),round(float(h.max()),2)],coverage=np.bincount(mat.ravel()).tolist())
 name='trial' if trial else 'fork'

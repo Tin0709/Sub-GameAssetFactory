@@ -83,11 +83,27 @@ void fragment(){
     }
  }
  if(k==4){
-   float ripple=tex(plane*vec2(1.5,7.)+TIME*.52);
-   dye=mix(vec3(.32,.617,.56),vec3(.105,.321,.37),smoothstep(.45,.96,loc.b));
-   variation=grain*.04+ripple*.122+step(.438,ripple)*.157;
-   ROUGHNESS=.32;
-   SPECULAR=.48;
+   // Flow follows the spline. Crossfade two short translations so that
+   // adjoining bends never pull apart, even after hours of playback.
+   float bearing=(loc.g*255.-1.)*(6.2831853/254.)-3.141593;
+   bool still=loc.g<.002;
+   vec2 drift=still?vec2(.11,.05):vec2(cos(bearing),sin(bearing))*.89;
+   float phase=fract(TIME*.295);
+   vec2 scale=vec2(1.85,5.5);
+   float ripple=mix(tex((plane-drift*phase)*scale),
+                    tex((plane-drift*fract(phase+.5))*scale),abs(phase*2.-1.));
+   float shallow=1.-smoothstep(.55,.921,loc.b);
+   float grazing=1.-abs(dot(normalize(CAMERA_POSITION_WORLD-p),n));
+   float sheen=smoothstep(.18,.94,grazing+ripple*.24);
+   dye=mix(vec3(.122,.321,.333),vec3(.385,.578,.481),shallow);
+   dye=mix(dye,vec3(.531,.706,.773),sheen*.69);
+   float foam=smoothstep(.28,.46,ripple)*(.12+.24*shallow);
+   if(abs(n.y)<.42)foam+=.22;
+   dye=mix(dye,vec3(.826,.862,.765),foam);
+   ao=1.;
+   variation=grain*.029+ripple*.135+patchwork*.15;
+   ROUGHNESS=.44;
+   SPECULAR=.29;
  }else{ROUGHNESS=.94;SPECULAR=.08;}
  ALBEDO=pow(max(vec3(.02),dye*(1.+variation)),vec3(2.2))*ao;
 }

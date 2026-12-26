@@ -78,10 +78,10 @@ func setup(m,t):
 	var rock=batch.commit()
 	rock.surface_set_material(0,mat)
 	variants.append(rock)
-	for k in 17:
+	for k in 18:
 		batch=SurfaceTool.new()
 		batch.begin(Mesh.PRIMITIVE_TRIANGLES)
-		var color=Color(["88ad32","608537","b5b648","96a840","6b832f","a79543","e5b957","87a127","d4be6b","ab8e4c","7d9834","718f36","82826b","573923","7b9543","907d68","65783e"][k])
+		var color=Color(["88ad32","608537","b5b648","96a840","6b832f","a79543","e5b957","87a127","d4be6b","ab8e4c","7d9834","718f36","82826b","573923","7b9543","907d68","65783e","7d943e"][k])
 		if k==11:
 			for j in 4:timber(rand()-.5,.22+rand()*.18,rand()-.5,.72,.58,.72,color.darkened(.27*rand()))
 		if k==12:
@@ -99,7 +99,18 @@ func setup(m,t):
 			timber(0,.17,0,2.48,.45,.46,color)
 			timber(1.218,.17,0,.089,.347,.37,Color("ae8450"))
 			timber(-.6,.38,0,.2,.22,.22,color)
-		for l in (0 if k in [11,12,13,15,16] else 10 if k in [6,7] else 8):
+		if k==17:
+			# Cattails: paired blades, dark seed spike and a pale dry tip.
+			for j in 3:
+				var root=Vector3(rand()*.48-.24,0,rand()*.48-.24)
+				var length=.73+rand()*.53
+				var blade=Vector3(.064,0,0).rotated(Vector3.UP,j*2.4)
+				sprig(root,blade,length*.81,color.srgb_to_linear())
+				sprig(root,blade.rotated(Vector3.UP,PI*.5),length*.68,Color("97ab56").srgb_to_linear())
+				timber(root.x,length*.5-.04,root.z,.035,length,.035,Color("838847"))
+				timber(root.x,length,root.z,.067,.206,.067,Color("704526"))
+				timber(root.x,length+.115,root.z,.038,.044,.038,Color("d6ae68"))
+		for l in (0 if k in [11,12,13,15,16,17] else 10 if k in [6,7] else 8):
 			var a=rand()*TAU
 			var u=Vector3(cos(a),0,sin(a))
 			var p=u*rand()*.395
@@ -139,7 +150,7 @@ func canopy(key):
 			if k not in [0,1,2,3]:continue
 			# Coherent groves interleaved with glades and sheltered understory.
 			var pocket=sin(x*.059+sin(z*.049))+cos(z*.091-x*.024)
-			var density=.616+.241*pocket if k==1 else .115 if k==3 else .041*maxf(0.,pocket-.31)
+			var density=.616+.241*pocket if k==1 else .31+.19*pocket if k==3 else .041*maxf(0.,pocket-.31)
 			if rand()>density:continue
 			var valid=true
 			for side in [Vector2(3,0),Vector2(-3,0),Vector2(0,3),Vector2(0,-3)]:
@@ -280,7 +291,9 @@ func seed_strip(key,state):
 				if swath<.77 and choice>.056:k=4
 				elif choice>.39:k=14
 			elif k in [3,5]:
-				if choice>.89:k=12
+				var clump=sin(x*.37+z*.14)+cos(z*.46)
+				if clump>.43 and map.land[3*idx+2]>=86 and choice<.66:k=17
+				elif choice>.89:k=12
 				elif choice>.51:k=15
 				elif k==5:continue
 			elif k==15:

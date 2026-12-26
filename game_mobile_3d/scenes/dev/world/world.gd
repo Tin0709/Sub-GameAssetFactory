@@ -34,10 +34,17 @@ func _ready():
 		if a.begins_with("terrain="):mode=a.split("=")[1]
 	if get_tree().has_meta("survey"):mode=get_tree().get_meta("survey")
 	var cache="forkB" if mode=="World" else "trial"+mode
-	if not FileAccess.file_exists("res://scenes/dev/world/"+cache+".cells"):
-		var builder=ProjectSettings.globalize_path("res://scenes/dev/world/tiles.py")
+	var path="res://scenes/dev/world/"
+	var cells=path+cache+".cells"
+	var rebuild=not FileAccess.file_exists(cells)
+	if OS.has_feature("editor") and not rebuild:
+		var stamp=FileAccess.get_modified_time(cells)
+		for script in ["survey.py","tiles.py"]:
+			if FileAccess.get_modified_time(path+script)>stamp:rebuild=true
+	if rebuild:
+		var builder=ProjectSettings.globalize_path(path+"tiles.py")
 		if not OS.has_feature("editor") or OS.execute("py",["-3",builder]+([] if mode=="World" else ["--trial"]))!=0:
-			panel.text="CP11 · Build cache first. See scenes/dev/world/README.md"
+			panel.text="CP12 · Build cache first. See scenes/dev/world/README.md"
 			push_error(panel.text)
 			return
 	valley.setup(mode)

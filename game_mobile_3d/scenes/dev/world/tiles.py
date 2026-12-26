@@ -19,9 +19,19 @@ def encode(style):
         col=corners(y)
     # Paired edge endpoints for true risers, or shared heights for smooth slopes.
     A,B,C,D=[np.where(smooth,a,y) for a in [col[:-1,:-1],col[:-1,1:],col[1:,1:],col[1:,:-1]]]
+    wet_world=mat==4
+    visible=np.maximum(col,np.pad(np.where(wet_world,water,-100.),((0,1),(0,1)),mode='edge'))
+    def previous(field,side):
+        # Clamp only at the county boundary. A tile edge is not a wrap.
+        start=J if side==1 else I
+        if start==0:
+            return np.take(field[sl],np.maximum(np.arange(50)-1,0),axis=side-1)
+        k,l=J-(side==1),I-(side==2)
+        return field[k:k+50,l:l+50]
     shade=nd.maximum_filter(y,3)-y
     # Albedo index, lee contact, wet edge, and physical planting height.
     atlas=np.stack((mat,np.clip(shade*156,0,255),np.clip(128+(water-y)*68,0,255)),axis=-1).astype('uint8')
+    atlas[:,:,1][wet_world]=flow[wet_world]
     # Walk grid follows the visible top. Only town / farm paving has a physical level above it.
     walk=corners(np.where(pad<=0,0,y))
     stream=bytearray()
@@ -49,12 +59,7 @@ def encode(style):
             n[n==0]=50
             panels=[panel(X+i,Z+j,X+n,Z+j+1,a[j,i],b[j,i],c[j,i],e[j,i])]
             for side,left,right,other,opposite in [(1,a,b,D,C),(2,a,e,B,C)]:
-                if (J if side==1 else I)==0:
-                    m=np.roll(other[sl],1,axis=side-1)
-                    o=np.roll(opposite[sl],1,axis=side-1)
-                else:
-                    k,l=J-(side==1),I-(side==2)
-                    m,o=[f[k:k+50,l:l+50] for f in (other,opposite)]
+                m,o=previous(other,side),previous(opposite,side)
                 j,i=np.where((abs(left-m)>.0001)|(abs(right-o)>.0001))
                 panels.append(panel(X+i,Z+j,X+i+1,Z+j+1,left[j,i],right[j,i],o[j,i],m[j,i],side))
             # Water terraces are long, with vertical joins only at pool changes.
@@ -64,12 +69,12 @@ def encode(style):
                 y0=water[sl][j,i]
                 panels.append(panel(X+i,Z+j,X+i+1,Z+j+1,y0,y0,y0,y0))
                 for side in (1,2):
-                    k,l=np.where(wet&(water[sl]!=np.roll(water[sl],1,axis=side-1)))
-                    a0=water[sl][k,l]
-                    panels.append(panel(X+l,Z+k,X+l+1,Z+k+1,a0,a0,a0-.53,a0-.53,side))
+                    adj=previous(water,side)
+                    k,l=np.where(wet & previous(wet_world,side) & (water[sl]!=adj))
+                    a0,a1=water[sl][k,l],adj[k,l]
+                    panels.append(panel(X+l,Z+k,X+l+1,Z+k+1,a0,a0,a1,a1,side))
             # Overview tier, continuous boundary samples + skirts for mixed resolutions.
-            grid=col[J:J+51:5,I:I+51:5].copy()
-            grid=np.maximum(grid,np.where(np.pad(wet,((0,1),(0,1)),mode='edge')[::5,::5],np.pad(water[sl],((0,1),(0,1)),mode='edge')[::5,::5],-100))
+            grid=visible[J:J+51:5,I:I+51:5]
             j,i=np.mgrid[0:10,0:10].reshape(2,-1)
             far=[panel(X+i*5,Z+j*5,X+i*5+5,Z+j*5+5,grid[j,i],grid[j,i+1],grid[j+1,i+1],grid[j+1,i])]
             for side in (1,2):

@@ -55,6 +55,23 @@ func run(w,path):
 	if "audit" in w.args:
 		await audit(w,path)
 		return
+	if "creekstudy" in w.args:
+		var points={
+			"fork":[-52.,7.,-176.,-40.,-1.,-196.],
+			"ford":[669,3,383,687,-4,393],
+			"islet":[194,7,-106,190,-2,-139],
+			"banks":[639,8,16,658,-2,34],
+			"impound":[268,5,74,299,-2,98],
+			"westwater":[-511,8,309,-492,-2,337],
+			"woodbridge":[231,5,-131,214,0,-142],
+			"reach":[-577,14,-263,-599,-1,-311],
+			"south":[421,12,286,398,-2,323]}
+		for tag in points:
+			pose(w,points[tag])
+			for m in [480,1050]:
+				w.set_hour(m)
+				await snap(w,path,tag+"-%04d"%m)
+		return
 	if "postal" in w.args:
 		var office=w.street.plan.yards.back()[2]
 		assert(office.address=="Oak-PO")

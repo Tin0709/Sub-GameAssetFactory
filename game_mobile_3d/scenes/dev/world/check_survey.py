@@ -16,6 +16,9 @@ def audit(stem):
     surface=np.frombuffer(read(),np.uint8).reshape(h,w,3)[:,:,0]
     heights=np.frombuffer(read(),'<f4').reshape(h,w)
     seams=0
+    overview=np.full((h//5+1,w//5+1),np.nan,'f')
+    water=np.full((h,w),-100.,'f')
+    joins=set()
     counts=[]
     grid=np.full((h+1,w+1),np.nan,'f')
     for j in range(0,h,50):
@@ -23,6 +26,24 @@ def audit(stem):
             far=np.frombuffer(read(),'<f4').reshape(-1,4,3)
             near=np.frombuffer(read(),'<f4').reshape(-1,4,3)
             assert len(far)==100 and np.isfinite(near).all()
+            if stem=='forkB':
+                for corner,(dz,dx) in enumerate([(0,0),(0,1),(1,1),(1,0)]):
+                    coarse=overview[j//5+dz:j//5+dz+10,i//5+dx:i//5+dx+10]
+                    slopes=far[:,corner,1].reshape(10,10)
+                    assert np.all(np.isnan(coarse)|(coarse==slopes)),(j,i,corner)
+                    coarse[:]=slopes
+                wet=surface[j:j+50,i:i+50]==4
+                if wet.any():
+                    # The wet top has a second panel above the terrain bed.
+                    flat=near[(near[:,2,0]>near[:,0,0])&(near[:,2,2]>near[:,0,2])]
+                    r=flat[:,0,2].astype(int)-z0
+                    c=flat[:,0,0].astype(int)-x0
+                    top=(surface[r,c]==4)&(flat[:,0,1]>heights[r,c])
+                    water[r[top],c[top]]=flat[top,0,1]
+                    sides=near[(near[:,2,0]==near[:,0,0])|(near[:,2,2]==near[:,0,2])]
+                    for a,b,low,_ in sides:
+                        if a[1]==low[1]:continue
+                        joins.add((int(a[2])-z0,int(a[0])-x0,int(a[0]==b[0]),min(a[1],low[1]),max(a[1],low[1])))
             counts.append(len(near)*2)
             hit=np.frombuffer(read(),'<f4').reshape(51,51)
             g=grid[j:j+51,i:i+51]
@@ -31,6 +52,21 @@ def audit(stem):
             g[:]=hit
     assert f.read()==b'' and np.isfinite(grid).all()
     if stem=='forkB':
+        assert np.array_equal(water>-100,surface==4)
+        steps=0
+        for axis in (0,1):
+            other=np.roll(water,1,axis)
+            other[(0,slice(None)) if axis==0 else (slice(None),0)]=-100
+            for a,b in ((water,other),(other,water)):
+                bed=heights if a is water else np.roll(heights,1,axis)
+                dry=(a==-100)&(b>-100)
+                dry[(0,slice(None)) if axis==0 else (slice(None),0)]=False
+                assert np.all(bed[dry]>=b[dry])
+            for r,c in zip(*np.where((water>-100)&(other>-100)&(water!=other))):
+                lo,hi=sorted([water[r,c],other[r,c]])
+                assert (r,c,axis,lo,hi) in joins,(r,c,axis,lo,hi)
+                steps+=1
+        print('Verified overview edges,',steps,'pool joins and',np.count_nonzero(water>-100),'water faces')
         assert len(set(r[0] for r in info['lots']))==28
         for tag,x,z,yaw,t in info['lots']:
             a=heights[z-z0-8:z-z0+8,x-x0-10:x-x0+10]
