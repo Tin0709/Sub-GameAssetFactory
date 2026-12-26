@@ -496,6 +496,10 @@ func set_lens(index:int,extra:=false)->void:
 				pitch=.567
 				target=home().position+Vector3.UP*3.52
 				zoom=.69 if home() is CountyHome else 1.09 if residential==10 else .822
+				if home() is CountyHome and home().address=="Six-W":
+					target=home().to_global(Vector3(0.,12.6,-4.))
+					zoom=1.41
+					pitch=.416
 			if lens==2:
 				target=home().to_global(Vector3(3.,1.59,home().depth+16.))
 				orbit+=.167

@@ -13,7 +13,14 @@ static func build(k):
 	var id=k.address
 	var item=k.spec[6]
 	var gap=k.depth+item[2]
-	if id=="Pine-R":
+	if id=="Six-W":
+		k.layer="story"
+		k.at(-2.54,0,gap+.21)
+		barrel(k)
+		k.at(0,0,k.depth+1.79)
+		k.box(0,2.382,0,2.226,.392,.044,"953e28",k.METAL)
+		k.word("BOIL WATER",0,2.391,.035,.032,"fff2b2",0.)
+	elif id=="Pine-R":
 		k.layer="story"
 		k.at(-2.86,0,gap+.62,-8.)
 		cache(k)

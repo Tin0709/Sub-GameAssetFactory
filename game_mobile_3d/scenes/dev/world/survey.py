@@ -192,6 +192,11 @@ mat[(z>80)&(z<88)&(x>=101)&(x<=119)]=11
 mat[(road<=0)&(pad>0)&~cross]=12
 mat[(road<=0)&cross&(bank>3.5)]=12
 mat[(road<=0)&(clinic>0)&(pad>0)&~cross]=12
+# Public water works at the north gateway. Keep the shoulder and lane clear.
+utility=box(-68,-108,13,9)
+level(utility,0,7)
+mat[utility<0]=13
+mat[(box(-68,-108,10,7)<0)|(box(-55,-108,5,2)<0)]=11
 mat[box(364,-98,10,10)<0]=13
 mat[~np.isin(mat,[9,10,13])&(h>7)&(np.hypot(*np.gradient(h))>.64)]=15
 # Int16 cm elevations. Data is row major. Negative fringe for CP10's painted pavement.
