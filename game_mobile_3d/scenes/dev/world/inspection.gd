@@ -8,7 +8,7 @@ const SPOTS={
  "forest":[333,9,-69,298,14,-103],"west":[-386,38,-103,-35,2,24],
  "barn":[160,6.,6,178,2,-16],"driver":[-248,1.54,26,-110,2,24],
  "station":[34,2.,19,49,2,-4],"motel":[66,2.,-39,83,2,-22],
- "hill":[225,20,121,26,2,35],"timber":[215,3.7,-122,214,2.,-150],"pond":[-24,2.6,74,14,4,42],"crestrun":[226,23,95,14,5,40]}
+ "hill":[225,20,121,26,2,35],"timber":[215,3.7,-122,214,2.,-150],"pond":[-13,3.42,69,13,5.4,41],"crestrun":[226,23,95,14,5,40]}
 func wait_frames(n):
 	for i in n:await RenderingServer.frame_post_draw
 func snap(w,path,tag):
@@ -28,6 +28,27 @@ func run(w,path):
 	w.get_node("Interface").hide()
 	if "walk" in w.args or "perf" in w.args:
 		await measure(w,path)
+		return
+	if "postcard" in w.args:
+		pose(w,SPOTS.pond)
+		for h in [390,480,720,930,1050,1260,0]:
+			w.set_hour(h)
+			await snap(w,path,"pond-%04d"%h)
+		w.teleport(156,14)
+		await wait_frames(26)
+		var start=w.street.player.position
+		Input.action_press("move_backward")
+		await wait_frames(72)
+		Input.action_release("move_backward")
+		print("WASD ",start.distance_to(w.street.player.position))
+		for k in [1,2,3,4,0]:
+			w.lens_menu.select(k)
+			w.lens_menu.item_selected.emit(k)
+			await wait_frames(4)
+			print("LENS ",k," ",w.camera.position)
+		w.dropdown.item_selected.emit(12)
+		await wait_frames(45)
+		print("FINCH ",w.street.player.position)
 		return
 	if "audit" in w.args:
 		await audit(w,path)

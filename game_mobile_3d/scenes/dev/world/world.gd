@@ -44,7 +44,7 @@ func _ready():
 	print("READY ",Time.get_ticks_msec()-started)
 	for a in args:
 		if a.begins_with("review="):
-			if "audit" in args or "gallery" in args or "perf" in args or "walk" in args:
+			if "postcard" in args or "audit" in args or "gallery" in args or "perf" in args or "walk" in args:
 				await preload("inspection.gd").new().run(self,a.substr(7))
 				get_tree().quit()
 				return
