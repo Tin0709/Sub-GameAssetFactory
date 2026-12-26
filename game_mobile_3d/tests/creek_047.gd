@@ -288,5 +288,97 @@ func audit():
 		check(end.destination==state.destination and state.minutes==end.minutes and u.nav.v3(state.position).distance_to(u.nav.v3(end.position))<.01,"restore "+id)
 	lab.command("back")
 
+var take=0
+var clip_name=""
+var pointer
+func record_frames(n):
+	for j in n:
+		await RenderingServer.frame_post_draw
+		root.get_texture().get_image().save_jpg(out+"/"+clip_name+"%04d.jpg"%take,.955)
+		take+=1
+
+func move_to(p):
+	var event=InputEventMouseMotion.new()
+	event.position=p
+	event.relative=p-pointer.position
+	pointer.position=p
+	root.push_input(event,true)
+
+func select_in_world(ui,uid):
+	var item=ui.catalog.items[uid]
+	var pos=s.view.unproject_position(item.b.to_global(item.center))
+	move_to(pos)
+	await record_frames(13)
+	await click_at(pos)
+	check(ui.r.uid==uid,"click "+uid+" got "+ui.r.uid)
+	await record_frames(23)
+
 func clips():
-	pass
+	lab.set_process(false)
+	OS.low_processor_usage_mode=false
+	Engine.max_fps=60
+	pointer=Polygon2D.new()
+	pointer.polygon=PackedVector2Array([Vector2.ZERO,Vector2(2,20),Vector2(7,14),Vector2(13,22),Vector2(16,20),Vector2(11,11),Vector2(19,10)])
+	pointer.color=Color("ffe690")
+	lab.get_node("Interface").add_child(pointer)
+	clip_name="scroll"
+	move_to(u.tabs.dest.get_global_rect().get_center())
+	await record_frames(15)
+	await click(u.tabs.dest)
+	var p=u.scroller.get_global_rect().get_center()
+	move_to(p)
+	await record_frames(17)
+	for i in 38:
+		wheel(p,5 if i<19 else 4)
+		await record_frames(3)
+	await record_frames(12)
+	await press(KEY_ESCAPE)
+	u.open_section("visit")
+	p=u.scroller.get_global_rect().get_center()
+	move_to(p)
+	await record_frames(14)
+	for i in 30:
+		wheel(p,5 if i<15 else 4)
+		await record_frames(3)
+	await press(KEY_ESCAPE)
+	await record_frames(12)
+	clip_name="select"
+	take=0
+	var open=u.header.find_children("*","Button",true,false).filter(func(b):return b.text=="Nội thất")[0]
+	move_to(open.get_global_rect().get_center())
+	await record_frames(16)
+	await click(open)
+	var ui=u.inspector
+	await record_frames(33)
+	await select_in_world(ui,"house2/creek.sofa/lounge")
+	await select_in_world(ui,"house2/creek.table/dining")
+	ui.set_tab(1)
+	await record_frames(10)
+	var level=ui.rows.find_children("*","Button",true,false).filter(func(b):return b.text=="Tầng 2")[0]
+	move_to(level.get_global_rect().get_center())
+	await record_frames(9)
+	await click(level)
+	await record_frames(35)
+	await select_in_world(ui,"house2/creek.bed/master")
+	await press(KEY_R)
+	pointer.hide()
+	await record_frames(38)
+	clip_name="orbit"
+	take=0
+	ui.switch_mode(true)
+	await record_frames(18)
+	for i in 180:
+		ui.view.angle=.56+i*TAU/180.
+		ui.view.tilt=.48+sin(i*TAU/180.)*.23
+		ui.view.orbit()
+		await record_frames(1)
+	ui.toggle_flag("jade")
+	await record_frames(38)
+	ui.toggle_flag("jade")
+	ui.pick("house2/creek.computer/study")
+	ui.show_section("display")
+	await record_frames(38)
+	for i in [3,4,5,0]:
+		ui.style(i)
+		await record_frames(27)
+	ui.leave()
