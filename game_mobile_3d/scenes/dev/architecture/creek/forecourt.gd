@@ -1,0 +1,140 @@
+extends "res://scenes/dev/architecture/creek/shop.gd"
+## Red Finch Petroleum • freestanding signage, pump hardware and canopy.
+const NAVY:="203f51"
+const BIRD:="c53625"
+const WHITE:="f4e9cc"
+const GOLD:="ffb328"
+const SKY:="548298"
+const LCD:="c7dfaf"
+const BLACK:="24272a"
+const PUMP_Z:=18.
+const ISLANDS:=[-6.6,0.,6.6]
+
+# Forward flying finch with a split tail and gold throat. Horizontal pixel runs.
+func finch(x,y,z,k:float,glow:=.4)->void:
+	var old:=stamp
+	stamp=false
+	for row in [[1,5],[2,7],[3,9],[4,10],[0,12],[2,11],[5,10],[7,9]]:
+		var lo:int=row[0]
+		var hi:int=row[1]
+		box(x+((lo+hi)*.5-6)*k,y,z,(hi-lo)*k,k,k*.6,BIRD,0,0.,glow)
+		y-=k
+	box(x+4.5*k,y+5*k,z,3*k,k,k*.6,BIRD,0,0.,glow)
+	box(x+4.5*k,y+4*k,z+k*.34,.73*k,.73*k,k*.19,INK)
+	box(x+6.5*k,y+4*k,z,k,k,k*.6,GOLD,0,0.,glow)
+	box(x+.5*k,y+2*k,z+k*.36,3*k,k,k*.21,GOLD,0,0.,glow)
+	stamp=old
+
+func fascia_fuel()->void:
+	layer="canopy"
+	at(0,0,17)
+	box(0,4.66,0,18.8,.31,8.74,WHITE,RIB,.042)
+	box(0,5.17,0,18.65,.78,8.62,"948a74",TAR)
+	for s in [-1,1]:
+		for coord in [[0.,s*4.4,90.-s*90.,19.], [s*9.4,0.,s*90.,8.59]]:
+			at(coord[0],0,17.+coord[1],coord[2])
+			var w:float=coord[3]
+			box(0,5.18,0,w,1.2,.212,NAVY,METAL,.021)
+			box(0,5.78,.019,w+.04,.083,.252,SILVER,METAL,.014)
+			box(0,4.76,.109,w,.29,.042,BIRD,METAL,0.,.18)
+			box(0,4.963,.111,w,.109,.048,GOLD,METAL,0.,.27)
+			box(0,4.568,.052,w,.082,.15,WHITE,METAL,.01)
+			var cx:float= -w*.5+3.5 if w>10 else 0.
+			box(cx,5.32,.147,5.96,1.015,.13,NAVY,METAL,.035)
+			box(cx-2.19,5.32,.218,1.409,.955,.061,WHITE,0,.02,.39)
+			finch(cx-2.22,5.64,.275,.092)
+			word("RED FINCH",cx+.71,5.35,.243,.076,WHITE,.94)
+	at(0,0,0)
+	for x in ISLANDS:
+		box(x,4.386,17,.57,.26,8.4,WHITE,METAL,.025)
+		for dx in [-1.13,1.13]:
+			for z in [14.43,19.56]:
+				box(x+dx,4.472,z,.95,.119,1.31,IRON,METAL,.025)
+				box(x+dx,4.402,z,.823,.081,1.18,BULB,0,.018,1.68)
+		light(x,3.96,17,6.6,.84)
+
+func line(a:Vector3,b:Vector3,d:float,c:String,kind:=METAL)->void:
+	var save:=frame
+	var v:=b-a
+	frame=frame.translated_local((a+b)*.5)
+	frame.basis=frame.basis*Basis(Quaternion(Vector3.UP,v.normalized()))
+	box(0,0,0,d,v.length()+d*.48,d,c,kind,d*.19)
+	frame=save
+
+func hose(route:Array,depth:float,d:float)->void:
+	var old:=stamp
+	stamp=false
+	for i in range(1,route.size()):
+		var a:Vector2=route[i-1]
+		var b:Vector2=route[i]
+		line(Vector3(a.x,a.y,depth),Vector3(b.x,b.y,depth),d,BLACK,PLASTIC)
+	stamp=old
+
+func nozzle()->void:
+	hose([Vector2(.583,1.896),Vector2(.798,1.88),Vector2(.897,1.74),Vector2(.955,1.42),Vector2(.957,.69),Vector2(.906,.408),Vector2(.817,.302),Vector2(.703,.294),Vector2(.626,.38),Vector2(.595,.575),Vector2(.636,.935)],.194,.051)
+	box(.563,1.884,.192,.227,.127,.14,IRON,METAL,.023)
+	box(.545,1.207,.184,.15,.467,.148,BLACK,PLASTIC,.021)
+	line(Vector3(.642,.886,.199),Vector3(.691,1.21,.199),.092,RED)
+	line(Vector3(.7,1.228,.199),Vector3(.532,1.373,.199),.11,BIRD)
+	line(Vector3(.52,1.375,.199),Vector3(.43,1.425,.199),.061,SILVER)
+	box(.623,.926,.201,.111,.076,.107,IRON,METAL,.013)
+	box(.756,1.118,.187,.025,.186,.034,IRON,METAL)
+	line(Vector3(.75,1.03,.187),Vector3(.68,1.,.187),.029,IRON)
+
+func dispenser()->void:
+	base(0,.365,0,1.14,.71,.69,NAVY,METAL,.037)
+	box(0,.096,0,1.226,.172,.746,BLACK,RIB,.019)
+	box(0,1.259,0,1.046,1.16,.643,WHITE,METAL,.044)
+	box(0,1.865,0,1.213,.226,.761,BIRD,METAL,.038)
+	box(0,1.998,0,1.19,.075,.75,WHITE,METAL,.017)
+	box(0,1.753,0,1.21,.064,.764,GOLD,METAL,.009)
+	box(0,.69,0,1.164,.082,.708,SILVER,METAL,.01)
+	var saved:=frame
+	for side in 2:
+		frame=saved.rotated_local(Vector3.UP,side*PI)
+		box(0,.41,.351,.872,.389,.045,WHITE,PLASTIC,.02,.18)
+		finch(-.24,.525,.385,.03)
+		word("FINCH",.155,.417,.383,.016,NAVY,0.)
+		word("SELF",0,1.885,.395,.021,WHITE,.32)
+		box(0,1.252,.326,.93,.94,.067,INK,PLASTIC,.028)
+		box(-.133,1.462,.362,.524,.354,.024,LCD,0,.009,.31)
+		for j in 2:
+			word("12.43" if j==0 else "10.44",-.113,1.543-.155*j,.384,.014,BLACK,0.)
+			box(-.361,1.543-.155*j,.385,.028,.052,.016,DARK)
+		box(.286,1.536,.371,.231,.057,.054,SILVER,METAL,.008)
+		box(.285,1.538,.402,.193,.022,.016,INK)
+		for k in 12:box(.21+k%3*.071,1.445-k/3*.048,.377,.054,.033,.026,RED if k==11 else SILVER,PLASTIC,.006)
+		for j in 3:
+			var x:float=(j-1)*.279
+			box(x,1.169,.379,.243,.097,.036,LCD,0,.005,.29)
+			word(["119","129","139"][j],x,1.168,.405,.01,BLACK,0.)
+			box(x,.963,.389,.235,.207,.068,[GOLD,"da7841","87ae89"][j],PLASTIC,.024)
+			word(["87","89","93"][j],x,.968,.431,.015,BLACK,0.)
+		nozzle()
+	frame=saved
+
+func island(x:float,index:int)->void:
+	layer="island"
+	at(x,0,17)
+	hit(0,.114,0,1.494,.241,5.6)
+	box(0,.079,0,1.57,.176,5.74,GOLD,METAL,.052)
+	box(0,.186,0,1.531,.084,5.68,"baaf99",STONE,.025)
+	base(0,2.26,-.45,.487,4.12,.531,WHITE,METAL,.039)
+	box(0,.653,-.45,.602,.924,.629,NAVY,METAL,.033)
+	for h in [1.088,3.711]:box(0,h,-.45,.617,.128,.65,BIRD,METAL,.017)
+	for side in [-1,1]:
+		at(x+side*.298,0,16.55,side*90.)
+		box(0,2.943,0,.738,.774,.154,NAVY,METAL,.023)
+		word(str(index*2+(1 if side<0 else 2)),0,2.94,.102,.075,WHITE,.66)
+		at(x,0,17+side*2.565)
+		for dx in [-.53,.53]:bollard(dx,0)
+		box(0,.609,0,1.055,.128,.129,GOLD,METAL,.025)
+	at(x,.228,PUMP_Z,90.)
+	dispenser()
+	at(x,.228,15.29)
+	box(0,.406,0,.81,.806,.66,NAVY,RIB,.052)
+	box(0,.863,0,.874,.161,.734,SILVER,METAL,.025)
+	box(0,.947,0,.59,.021,.46,INK,TAR)
+	box(0,.658,-.399,.382,.41,.203,BLACK,PLASTIC,.02)
+	line(Vector3(0,.79,-.41),Vector3(.155,1.21,-.41),.05,IRON)
+	box(.15,1.21,-.41,.347,.058,.08,SUN,PLASTIC,.012)
