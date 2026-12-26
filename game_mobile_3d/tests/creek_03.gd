@@ -53,6 +53,32 @@ func run():
 		m.mat.shader=old
 		await probe("control")
 		log_file.close()
+	elif mode=="drive":
+		await drive()
+	elif mode=="pair":
+		log_file=FileAccess.open(out.path_join("pair.csv"),FileAccess.WRITE)
+		log_file.store_line("shot,frame,gpu,cpu,delta,draws,primitives")
+		m=s.plan.station
+		for phase in [1,3]:
+			lab.lighting.set_phase(phase)
+			wide(38,27,56,Vector3(-28.,2.,5.))
+			await probe("district"+str(phase))
+			s.set_lens(2)
+			s.view.position=m.to_global(Vector3(3.312,1.681,28.))
+			s.view.look_at(m.to_global(Vector3(0,2.254,11.)))
+			await probe("driveway"+str(phase))
+			s.command("fuel")
+			s.set_lens(3)
+			await probe("island"+str(phase),true,186)
+			print("TRAVEL ",m.to_local(s.player.position))
+			s.next_stop()
+			s.next_stop()
+			s.next_stop()
+			s.orbit=0.
+			await probe("door"+str(phase),true,94)
+			print("TRAVEL ",m.to_local(s.player.position))
+			s.command("fuel")
+		log_file.close()
 	elif mode=="play":
 		m=s.plan.station
 		s.command("fuel")
@@ -193,3 +219,45 @@ func extras():
 	wide(15.,21.,24.,Vector3(0.,2.4,10.47))
 	await capture("hero")
 	board("overview")
+
+func drive():
+	m=s.plan.station
+	s.command("fuel")
+	s.set_lens(3)
+	s.zoom=.72
+	await wait_frames(32)
+	Input.action_press("move_forward")
+	var changes:=0
+	var old:=false
+	for i in 360:
+		await physics_frame
+		if i==192:
+			Input.action_release("move_forward")
+			Input.action_press("move_left")
+		if i==238:
+			Input.action_release("move_left")
+			Input.action_press("move_forward")
+		if i==337:Input.action_release("move_forward")
+		if i in [100,192,238,338]:print("LOCATION ",i," ",m.to_local(s.player.position))
+		if old!=m.canopy_open:
+			changes+=1
+			old=m.canopy_open
+		if i%2==0:await record(i/2)
+	print("TRANSITIONS ",changes)
+	check(changes==2,"canopy transitions")
+	check(m.to_local(s.player.position).z<2.5,"walk into mart")
+	for i in 120:
+		await physics_frame
+		s.orbit=i*.041
+		s.pitch=.7+sin(i*.042)*.25
+		if i%2==0:await record(180+i/2)
+	s.set_lens(2)
+	s.actor.hide()
+	for i in 180:
+		await physics_frame
+		if i==90:lab.lighting.set_phase(3);s.lighting()
+		var t:=i/179.
+		s.view.position=m.to_global(Vector3(3.13+sin(t*TAU)*1.142,1.64+sin(t*PI)*.48,21.88-14.*t))
+		s.view.look_at(m.to_global(Vector3(0,1.64,18.-14.*smoothstep(.18,.69,t))))
+		if i%2==0:await record(240+i/2)
+	board("replay")
