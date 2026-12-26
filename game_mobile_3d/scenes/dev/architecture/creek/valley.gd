@@ -69,7 +69,7 @@ func _init(seed_id=1926):
 	line([[68,-17],[92,-16],[116,-16],[141,-16],[155,-16]],1.72)
 	line([[114,-55],[116,-16],[118,7],[104,main_z(104)]],1.66)
 	line([[55,main_z(55)],[53,40],[56,53],[56,82],[62,91],[95,98],[124,89],[150,100],[166,113]],2.37)
-	line([[56,53],[41,56],[28,57]],1.59)
+	line([[56,53],[41,56],[31,58],[31,65]],1.59)
 	line([[147,-91],[158,-95],[169,-109],[174,-122]],1.77)
 	for j in D*2:
 		for i in W*2:
@@ -114,7 +114,8 @@ func form(x,z):
 	h=lerpf(h,6.,1.-smoothstep(11.,27.,Vector2(x,z).distance_to(MERCER)))
 	h*=smoothstep(0.,32.,fault)*smoothstep(0.,18.,x-X0)
 	h=minf(h,maxf(0.,d-5.)*.319)
-	if absf(x-56.)<=14.:h*=smoothstep(8.,23.,d)
+	h*=lerpf(1.,smoothstep(13.,28.,d),1.-smoothstep(6.,22.,absf(x-56.)))
+	h*=lerpf(1.,smoothstep(8.,21.,d),1.-smoothstep(4.,16.,absf(x-31.)))
 	if x< -91. and z>0.:h=0.
 	return maxf(0.,h)
 
@@ -124,6 +125,12 @@ func configure(variant:int):
 	for i in raw.size():
 		var h=raw[i]
 		ground[i]=h if kind==1 else snappedf(h,.5)
+	# Grade limiting runs both ways so diagonal steps stay below the actor's slope limit.
+	for sign_dir in [1,-1]:
+		for k in ground.size():
+			var i=k if sign_dir==1 else ground.size()-1-k
+			if (i%NX if sign_dir==1 else NX-1-i%NX)>0:ground[i]=minf(ground[i],ground[i-sign_dir]+1.)
+			if i-sign_dir*NX>=0 and i-sign_dir*NX<ground.size():ground[i]=minf(ground[i],ground[i-sign_dir*NX]+1.)
 func elevation(x,z):
 	var u=clampf((x-X0)*.5,0,NX-1.001)
 	var v=clampf((z-Z0)*.5,0,NZ-1.001)

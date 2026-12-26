@@ -3,16 +3,16 @@ const Survey=preload("valley.gd")
 const Sector=preload("../street_kit.gd")
 const Acre=preload("acre.gd")
 const LOOKS={
-	"rural":["Toàn vùng",41.,-14.,8.34,.87,.23],
+	"rural":["Toàn vùng",40.,-7.,7.23,.96,.096],
 	"orchard":["Holloway và đồng", -20.,-32.,4.9,.75,-.48],
 	"wheat":["Lúa mì",34.,-8.,1.64,.456,-.72],
 	"corn":["Ruộng ngô",116.,-10.,1.44,.551,.432],
-	"stubble":["Sau thu hoạch", -34.,-82.,1.876,.421,-.522],
+	"stubble":["Sau thu hoạch", -44.,-89.,1.876,.421,-.522],
 	"mead":["Đồi hoa dại",97.,95.,2.866,.443,-.724],
 	"gravel":["Đường thung lũng",28.,24.,1.48,.421,-1.41],
 	"brook":["Bờ suối",56.,78.,1.59,.564,.837],
-	"grove":["Bìa rừng",166.,109.,1.617,.47,-1.75],
-	"terrace":["So địa hình",82.,87.,1.41,.451,.76],
+	"grove":["Bìa rừng",160.,108.,1.32,.68,2.48],
+	"terrace":["So địa hình",73.,85.,1.06,.77,.93],
 	"blades":["So cây trồng",94.,-16.,.571,.691,.176]}
 var v
 var field
@@ -23,6 +23,7 @@ var aged=false
 var mat=ShaderMaterial.new()
 
 func build(seed_id=1926):
+	name="Holloway Dale"
 	v=Survey.new(seed_id)
 	mat.shader=preload("sward.gdshader")
 	mat.set_shader_parameter("offset",-v.LO)

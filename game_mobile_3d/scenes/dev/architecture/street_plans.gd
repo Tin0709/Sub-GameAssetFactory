@@ -246,6 +246,7 @@ func fork(upgrade:=false)->void:
 	crossing_paint(31,24)
 	# Low banks and two bridge decks. Massing proxy, no water simulation.
 	for i in range(-120,120,4):
+		if rural_exit and i>=100:continue
 		var z:=62.+roundf(3*sin(i*.084))
 		patch(i+2,z,4,15,"a19b75",-.095)
 		patch(i+2,z,4,11,"497475",-.082)

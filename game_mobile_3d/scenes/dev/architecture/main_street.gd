@@ -332,6 +332,9 @@ func lighting()->void:
 	env.fog_depth_end=[600.,385.,270.,200.][lens]
 	env.fog_depth_curve=1.7
 	env.fog_density=.65
+	if plan.country and lens==1:
+		env.fog_depth_begin=241.
+		env.fog_depth_end=526.
 	lab.lighting.sun.directional_shadow_max_distance=[390.,300.,114.,46.][lens]
 
 func set_lens(index:int,extra:=false)->void:
@@ -485,6 +488,7 @@ func frame_view()->void:
 	else:
 		var span:float=[212.,Plans.SIZE[layout],0.,14.5][lens]
 		var distance:float=[240.,175.,0.,ARM.length()][lens]
+		if plan.country and lens==1 and zoom>8.:distance=229.
 		var aspect:=get_viewport().get_visible_rect().size.aspect()
 		view.set_orthogonal(span*zoom*maxf(1.,1./aspect),-8. if lens==3 else .08,72. if lens==3 else 600.)
 		view.transform=Transform3D(basis_view,target+basis_view.z*distance)
