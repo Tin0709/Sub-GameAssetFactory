@@ -17,6 +17,7 @@ var anchor=Vector2.INF
 var queue:Array=[]
 var pending={}
 var last_stream=0
+var frame_budget_usec=1050
 var indices:=PackedInt32Array()
 
 func read()->PackedByteArray:
@@ -133,5 +134,5 @@ func refresh(pos:Vector3,force=false):
 			else:
 				flora.plant(near[key],state[0])
 				pending.erase(key)
-		if not force and Time.get_ticks_usec()-start>=1050:break
+		if not force and Time.get_ticks_usec()-start>=frame_budget_usec:break
 	last_stream=Time.get_ticks_usec()-start

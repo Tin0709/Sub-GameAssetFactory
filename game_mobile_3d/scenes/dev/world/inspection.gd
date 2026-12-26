@@ -262,16 +262,20 @@ func measure(w,path):
 	if w.mode!="World":route=[route[4],route[8],route[10]]
 	if "perf" in w.args:
 		var shots=["town","farm","forest","elm","timber","station","dairy","meadow","night","travel"]
+		if "sprint" in w.args:shots=["travel","boost"]
+		if "narrow" in w.args:w.valley.frame_budget_usec=640
 		if w.mode!="World":shots=["dairy","forest","farm"]
 		for key in shots:
-			var entry=SPOTS["town" if key=="night" else "driver" if key=="travel" else key]
+			var entry=SPOTS["town" if key=="night" else "driver" if key in ["travel","boost"] else key]
 			pose(w,entry)
 			w.set_hour(1260 if key=="night" else 720)
 			await wait_frames(60)
 			var times=[]
 			var last=Time.get_ticks_usec()
-			for i in (1000 if key=="travel" else 300):
+			var running=key in ["travel","boost"]
+			for i in (1000 if running else 300):
 				if key=="travel":w.fly.x+=.72
+				if key=="boost":w.fly.x=-248.+absf(fposmod(i*5.+1200.,2400.)-1200.)
 				await RenderingServer.frame_post_draw
 				var tick=Time.get_ticks_usec()
 				var row=[(tick-last)*.001,RenderingServer.viewport_get_measured_render_time_cpu(rid),RenderingServer.viewport_get_measured_render_time_gpu(rid)]
@@ -283,6 +287,13 @@ func measure(w,path):
 				for field in [RenderingServer.RENDERING_INFO_VIDEO_MEM_USED,RenderingServer.RENDERING_INFO_TEXTURE_MEM_USED]:
 					row.append(RenderingServer.get_rendering_info(field)/1048576.)
 				row.append(w.valley.last_stream*.001)
+				if running:
+					var here=Vector2i(floori(w.fly.x/50.),floori(w.fly.z/50.))*50
+					row.append(int(not w.valley.hits.has(here)))
+					row.append(int(w.valley.pending.has(here)))
+					row.append(w.valley.pending.size())
+					row.append(w.valley.queue.size())
+					row.append(w.valley.flora.waiting.size())
 				times.append(row)
 			r[key]=times
 			print("BENCH ",key," ",times.back())

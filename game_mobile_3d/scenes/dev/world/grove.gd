@@ -5,7 +5,7 @@ var map
 var outcrops={}
 var mat=ShaderMaterial.new()
 var variants=[]
-var rng=RandomNumberGenerator.new()
+var rng:=RandomNumberGenerator.new()
 var base=BoxMesh.new()
 var stands={}
 var catalog={}
@@ -308,30 +308,39 @@ func trunks_for(key):
 		hit.position=t.origin+Vector3.UP*2.
 		map.hits[key].add_child(hit)
 
-func seed_strip(key,state):
-	var groups=state[0]
-	var start=state[1]
+func seed_strip(key:Vector2i,state:Array):
+	# Cells are complete, aligned 50 m squares. Map the first survey pixel
+	# once, then walk contiguous rows without dynamic map calls per plant.
+	var pixels:PackedByteArray=map.land
+	var heights:PackedFloat32Array=map.top
+	var stride:int=map.span.x
+	var offset:Vector2i=map.offset
+	var origin:=(key.y-offset.y)*stride+key.x-offset.x
+	var sloped:bool=map.mode=="C"
+	var groups:Dictionary=state[0]
+	var start:int=state[1]
 	if start==0:rng.seed=hash(key)+710
 	else:rng.state=state[2]
-	for j in range(start,start+10):
-		for i in 50:
+	for j:int in range(start,start+10):
+		var line:=origin+j*stride
+		for i:int in 50:
 			var x=key.x+i
 			var z=key.y+j
-			var idx=map.index(x,z)
-			var k=map.land[3*idx]
-			if k in [4,9,11,12,13,14]:continue
-			if k<=2 and map.land[3*idx+2]==255:continue
-			var row=k in [6,7,8]
-			if not row and rand()>.68+.27*sin(x*.24+cos(z*.315)):continue
-			var y=map.top[idx]
-			var p=Vector3(x+(.45 if row else .23+rand()*.54),y,z+.24+rand()*.52)
-			if map.mode=="C":p.y=height_at(p.x,p.z)-.04
-			var choice=rand()
+			var idx:=line+i
+			var k:int=pixels[3*idx]
+			if k==4 or k==9 or (k>=11 and k<=14):continue
+			if k<=2 and pixels[3*idx+2]==255:continue
+			var row:=k>=6 and k<=8
+			if not row and rng.randf()>.68+.27*sin(x*.24+cos(z*.315)):continue
+			var y=heights[idx]
+			var p=Vector3(x+(.45 if row else .23+rng.randf()*.54),y,z+.24+rng.randf()*.52)
+			if sloped:p.y=height_at(p.x,p.z)-.04
+			var choice=rng.randf()
 			if row:
-				if map.land[3*idx+2]>127:p.z=z+.5+.12*(p.z-z-.5)
+				if pixels[3*idx+2]>127:p.z=z+.5+.12*(p.z-z-.5)
 				else:p.x=x+.5+.12*(p.x-x-.5)
 			if k==19:
-				if map.land[3*idx+2]==255:
+				if pixels[3*idx+2]==255:
 					k=11 if choice>.7 else 14 if choice>.21 else 0
 				else:
 					if choice>.42:continue
@@ -342,13 +351,13 @@ func seed_strip(key,state):
 				k=5 if choice<.16 else 4
 			elif k==18:
 				k=11 if choice>.94 else 14 if choice>.22 else 2
-			elif k in [0,2]:
+			elif k==0 or k==2:
 				var swath=sin(x*.18+cos(z*.243))+cos(z*.133+x*.12)
 				if swath<.77 and choice>.056:k=4
 				elif choice>.39:k=14
-			elif k in [3,5]:
+			elif k==3 or k==5:
 				var clump=sin(x*.37+z*.14)+cos(z*.46)
-				if clump>.43 and map.land[3*idx+2]>=86 and choice<.66:k=17
+				if clump>.43 and pixels[3*idx+2]>=86 and choice<.66:k=17
 				elif choice>.89:k=12
 				elif choice>.51:k=15
 				elif k==5:continue
@@ -359,10 +368,10 @@ func seed_strip(key,state):
 				if choice<.048:k=11
 				elif choice>.996 and map.kind(x+1,z)==1 and map.kind(x-1,z)==1 and map.ground(x+1,z)==y and map.ground(x-1,z)==y:k=13
 				elif choice>.989:k=16
-			var s=.66+rand()*.62 if k!=13 else 1.
+			var s=.66+rng.randf()*.62 if k!=13 else 1.
 			if k==7:s=lerpf(.84,1.09,(s-.66)/.62)
 			if not groups.has(k):groups[k]=[]
-			groups[k].append(Transform3D(Basis(Vector3.UP,rand()*PI if k!=13 else 0.).scaled(Vector3(1.,s,1.)),p))
+			groups[k].append(Transform3D(Basis(Vector3.UP,rng.randf()*PI if k!=13 else 0.).scaled(Vector3(1.,s,1.)),p))
 	state[1]+=10
 	state[2]=rng.state
 
