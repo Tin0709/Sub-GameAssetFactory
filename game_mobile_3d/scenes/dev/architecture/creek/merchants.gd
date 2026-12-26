@@ -207,9 +207,9 @@ func pavement():
 	at(4.364,0,7.619)
 	tag_item("trough","Bồn hoa phố","decor","entry",tenant,SOURCE+"pavement")
 	hit(0,.222,0,.673,.444,.708)
-		surround(0,.217,0,.673,.434,.708,paint,BRICK,0,0,.531,.573)
-		surround(0,.474,0,.725,.08,.756,CREAM,STONE,0,0,.531,.573)
-		box(0,.201,0,.531,.402,.573,"51382a",print_face(20,TAR,Faces.TOP))
+	surround(0,.217,0,.673,.434,.708,paint,BRICK,0,0,.531,.573)
+	surround(0,.474,0,.725,.08,.756,CREAM,STONE,0,0,.531,.573)
+	box(0,.201,0,.531,.402,.573,"51382a",print_face(20,TAR,Faces.TOP))
 	end_item()
 	at(-4.07,0,7.53)
 	if tenant==2:
@@ -241,7 +241,7 @@ func pavement():
 	at(2.641,0,-7.968,180)
 	tag_item("skip","Thùng rác công nghiệp","utility","alley",tenant,SOURCE+"pavement")
 	hit(0,.647,0,2.231,1.131,1.263)
-		bin_body(2.231,1.196,1.263,false)
+	bin_body(2.231,1.196,1.263,false)
 	end_item()
 
 func fit_out():
@@ -404,20 +404,20 @@ func hardware():
 		at(.026+j*.649,2.03,-3.193)
 		tag_item(["claw","axe","saw","spade","spanner"][j],["Búa nhổ đinh","Rìu trại","Cưa tay","Xẻng","Cờ lê"][j],"utility","hook","mill",SOURCE+"hardware")
 		box(0,.235,-.073,.112,.055,.112,IRON,METAL)
-			if j==2:
-				sculpt(Form.SAW,0,-.114,0,.231,.731,.04,SILVER,print_face(78,METAL,Faces.PAIR))
-				sculpt(Form.HANDLE,0,.308,0,.35,.176,.092,RED,print_face(79,WOOD,Faces.PAIR))
-			elif j==4:
-				sculpt(Form.WRENCH,0,-.084,0,.237,.907,.072,SILVER,print_face(80,METAL,Faces.PAIR))
-			else:
-				box(0,-.084,0,.074,1.022 if big else .681,.074,WALNUT,print_face(61,WOOD,Faces.WRAP))
-				if j==0:
-					box(.081,.238,0,.276,.119,.142,IRON,print_face(81,METAL,Faces.PAIR))
-					for dz in [-.045,.045]:sculpt(Form.HOOK,-.129,.207,dz,.187,.181,.052,IRON,print_face(81,METAL,Faces.PAIR))
-				if j==1:sculpt(Form.AXE,.094,.355,0,.409,.308,.137,RED,print_face(82,METAL,Faces.PAIR))
-				if j==3:
-					sculpt(Form.HANDLE,0,.36,0,.243,.192,.108,HONEY,print_face(79,WOOD,Faces.PAIR))
-					sculpt(Form.SPADE,0,-.516,0,.298,.37,.097,IRON,print_face(83,METAL,Faces.PAIR))
+		if j==2:
+			sculpt(Form.SAW,0,-.114,0,.231,.731,.04,SILVER,print_face(78,METAL,Faces.PAIR))
+			sculpt(Form.HANDLE,0,.308,0,.35,.176,.092,RED,print_face(79,WOOD,Faces.PAIR))
+		elif j==4:
+			sculpt(Form.WRENCH,0,-.084,0,.237,.907,.072,SILVER,print_face(80,METAL,Faces.PAIR))
+		else:
+			box(0,-.084,0,.074,1.022 if big else .681,.074,WALNUT,print_face(61,WOOD,Faces.WRAP))
+			if j==0:
+				box(.081,.238,0,.276,.119,.142,IRON,print_face(81,METAL,Faces.PAIR))
+				for dz in [-.045,.045]:sculpt(Form.HOOK,-.129,.207,dz,.187,.181,.052,IRON,print_face(81,METAL,Faces.PAIR))
+			if j==1:sculpt(Form.AXE,.094,.355,0,.409,.308,.137,RED,print_face(82,METAL,Faces.PAIR))
+			if j==3:
+				sculpt(Form.HANDLE,0,.36,0,.243,.192,.108,HONEY,print_face(79,WOOD,Faces.PAIR))
+				sculpt(Form.SPADE,0,-.516,0,.298,.37,.097,IRON,print_face(83,METAL,Faces.PAIR))
 		end_item()
 	at(-1.328,2.01,-3.341)
 	framed("millers","Ảnh gia đình Miller",67,.82,.735)
@@ -435,7 +435,7 @@ func hardware():
 	for j in 3:
 		tag_item("torch","Đèn pin dã ngoại","utility",str(j),"safety",SOURCE+"hardware")
 		box(.323+j*.218,.137,0,.135,.274,.135,trim,print_face(84,METAL,Faces.WRAP))
-			box(.323+j*.218,.323,0,.186,.098,.186,INK,print_face(85,GLAZE,Faces.TOP))
+		box(.323+j*.218,.323,0,.186,.098,.186,INK,print_face(85,GLAZE,Faces.TOP))
 		end_item()
 
 func pharmacy():
@@ -462,8 +462,8 @@ func pharmacy():
 	at(4.163,0,-2.837)
 	tag_item("rx_fridge","Tủ lạnh y tế","shop","rx","white",SOURCE+"pharmacy")
 	base(0,.982,0,1.,1.964,.938,MILK,print_face(86,METAL),0.)
-		box(0,1.023,.503,.885,1.424,.081,"709496",print_face(87,GLAZE))
-		box(-.368,1.14,.582,.067,.586,.081,IRON,METAL)
+	box(0,1.023,.503,.885,1.424,.081,"709496",print_face(87,GLAZE))
+	box(-.368,1.14,.582,.067,.586,.081,IRON,METAL)
 	end_item()
 	for i in 2:
 		at(-4.26,0,3.662+i*1.039,90)
@@ -479,7 +479,7 @@ func pharmacy():
 	for j in 3:
 		var x=(j-1)*.774
 		box(x,1.31,0,.692,.584,.328,"f7f4dd",print_face(89,PLASTIC,Faces.PAIR))
-			sculpt(Form.HANDLE,x,1.662,0,.317,.122,.093,RED,METAL)
+		sculpt(Form.HANDLE,x,1.662,0,.317,.122,.093,RED,METAL)
 	end_item()
 const TEAL_RX="538b7c"
 

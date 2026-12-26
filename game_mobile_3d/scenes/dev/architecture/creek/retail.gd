@@ -273,8 +273,8 @@ func counter():
 	box(0,1.12,0,4.79,B_TOP,1.23,CREAM,STONE,.026)
 	word("SERVICE",0,.63,.579,.065)
 	point_of_sale(.98,1.172,0,.72)
-		earthen(-1.75,1.172,0,.359,.297)
-		box(-.91,1.33,.1,.51,.316,.4,PAINT,print_face(22,CLOTH,Faces.STACK))
+	earthen(-1.75,1.172,0,.359,.297)
+	box(-.91,1.33,.1,.51,.316,.4,PAINT,print_face(22,CLOTH,Faces.STACK))
 
 func rooms()->void:
 	layer="staff"
@@ -315,9 +315,9 @@ func rooms()->void:
 	end_item()
 	tag_item("sink","Bồn rửa inox","kitchen","staff","base","retail.gd::rooms","Nhân viên")
 	hit(-4.4,.46,-8.38,1.34,.93,1.87)
-		box(-4.4,.3825,-8.38,1.34,.775,1.87,SILVER,print_face(25,METAL))
-		basin_top(-4.4,-8.38,1.39,1.96,1.055,.285,-4.4,-8.758,.92,.796,true)
-		tap(-4.4,1.055,-9.25)
+	box(-4.4,.3825,-8.38,1.34,.775,1.87,SILVER,print_face(25,METAL))
+	basin_top(-4.4,-8.38,1.39,1.96,1.055,.285,-4.4,-8.758,.92,.796,true)
+	tap(-4.4,1.055,-9.25)
 	end_item()
 	at(-1.13,0,-9.21)
 	furnishing_slot="staff"
@@ -332,7 +332,7 @@ func rooms()->void:
 	tag_item("microwave","Tủ và lò vi sóng","kitchen",furnishing_slot,"base","retail.gd::rooms")
 	base(1.46,.49,0,1.4,.98,.83,OAK,WOOD)
 	box(1.46,1.236,0,1.082,.49,.69,"e5dbc3",print_face(26,METAL,Faces.STACK))
-		box(1.638,1.236,.375,.052,.371,.066,INK,PLASTIC)
+	box(1.638,1.236,.375,.052,.371,.066,INK,PLASTIC)
 	for i in 2:drawer(1.138+.654*i,.49,.418,.632,.804,OAK)
 	box(1.46,.951,0,1.472,.08,.866,"8d653e",WOOD,.019)
 	end_item()

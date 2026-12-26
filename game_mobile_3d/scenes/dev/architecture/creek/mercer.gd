@@ -112,7 +112,7 @@ func build(index):
 	at(-1.858,0,-3.533,-12.)
 	tag_item("bivouac","Túi ngủ cũ","bedroom","north","olive",SOURCE+"build")
 	box(0,.107,0,.91,.209,2.06,"535737",print_face(99,CLOTH,Faces.TOP),.054)
-		box(0,.264,-.702,.895,.138,.526,"c5aa78",print_face(43,CLOTH,Faces.COVER),.041)
+	box(0,.264,-.702,.895,.138,.526,"c5aa78",print_face(43,CLOTH,Faces.COVER),.041)
 	end_item()
 	at(.286,0,-2.952)
 	for j in 8:box(.635*sin(j*PI/4),.139,.635*cos(j*PI/4),.311,.252,.341,"67625b",STONE,.033)

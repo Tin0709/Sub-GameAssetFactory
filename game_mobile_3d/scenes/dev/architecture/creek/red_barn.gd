@@ -175,11 +175,11 @@ func store():
 		var a=TAU*j/10.
 		beam(Vector3(1.188+.198*cos(a),.866+.356*sin(a),.14),Vector3(1.188+.198*cos(a+.628),.866+.356*sin(a+.628),.14),.067,"d2aa68",CLOTH)
 	for j in 3:
-			box(.31*j,.909,0,.084,1.818,.088,HONEY,print_face(61,WOOD,Faces.WRAP))
-			if j==1:sculpt(Form.AXE,.369,1.882,0,.282,.317,.112,STEEL,print_face(82,METAL,Faces.PAIR))
-			else:
-				box(.31*j,1.791,0,.215,.071,.102,STEEL,print_face(81,METAL))
-				for k in [-1,0,1]:box(.31*j+k*.09,1.959,0,.032,.287,.042,STEEL,METAL)
+		box(.31*j,.909,0,.084,1.818,.088,HONEY,print_face(61,WOOD,Faces.WRAP))
+		if j==1:sculpt(Form.AXE,.369,1.882,0,.282,.317,.112,STEEL,print_face(82,METAL,Faces.PAIR))
+		else:
+			box(.31*j,1.791,0,.215,.071,.102,STEEL,print_face(81,METAL))
+			for k in [-1,0,1]:box(.31*j+k*.09,1.959,0,.032,.287,.042,STEEL,METAL)
 	end_item()
 	layer="walls"
 	at(0,0,10.531)

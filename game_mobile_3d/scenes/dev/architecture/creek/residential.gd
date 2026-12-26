@@ -554,27 +554,27 @@ func mementos()->void:
 	at(8.287,.928,-1.654)
 	tag_item("radio","Radio","utility",furnishing_slot,"base","residential.gd::mementos")
 	box(0,.122,0,.383,.252,.189,IRON,print_face(54,METAL,Faces.TILL))
-		box(-.322,.005,.013,.192,.018,.174,RED,print_face(57,METAL,Faces.TOP))
-		var body=frame
-		frame=frame.translated_local(Vector3(.144,.245,-.065)).rotated_local(Vector3.BACK,.41)
-		box(0,.17,0,.014,.343,.014,SILVER,METAL)
-		frame=body
+	box(-.322,.005,.013,.192,.018,.174,RED,print_face(57,METAL,Faces.TOP))
+	var body=frame
+	frame=frame.translated_local(Vector3(.144,.245,-.065)).rotated_local(Vector3.BACK,.41)
+	box(0,.17,0,.014,.343,.014,SILVER,METAL)
+	frame=body
 	end_item()
 	# Brass fish on a walnut plinth. Paired rods belong to two generations.
 	at(7.878,.924,-1.833)
 	tag_item("trophy","Cúp cá","decor",furnishing_slot,"base","residential.gd::mementos")
 	box(0,.053,0,.509,.106,.224,CORD,print_face(58,WOOD))
-		box(0,.187,0,.068,.168,.069,SUN,METAL)
-		sculpt(Form.FISH,0,.352,0,.513,.271,.087,SUN,print_face(59,METAL,Faces.PAIR))
+	box(0,.187,0,.068,.168,.069,SUN,METAL)
+	sculpt(Form.FISH,0,.352,0,.513,.271,.087,SUN,print_face(59,METAL,Faces.PAIR))
 	end_item()
 	for i in 2:
 		at(9.185+i*.164,0,-1.35)
 		tag_item("rod","Cần câu","utility",i,i,"residential.gd::mementos")
 		sculpt(Form.ROD,0,1.2+i*.168,0,.044,1.6+i*.336,.044,IRON,print_face(60,METAL,Faces.WRAP))
-			box(0,.296,0,.064,.592,.066,HONEY,print_face(61,WOOD,Faces.WRAP))
-			box(0,.461,.051,.048,.043,.046,IRON,METAL)
-			box(0,.475,.102,.119,.132,.079,RED,print_face(62,METAL))
-			box(.061,.446,.149,.051,.033,.043,IRON,METAL)
+		box(0,.296,0,.064,.592,.066,HONEY,print_face(61,WOOD,Faces.WRAP))
+		box(0,.461,.051,.048,.043,.046,IRON,METAL)
+		box(0,.475,.102,.119,.132,.079,RED,print_face(62,METAL))
+		box(.061,.446,.149,.051,.033,.043,IRON,METAL)
 		end_item()
 
 
@@ -700,7 +700,7 @@ func quilting()->void:
 	chest(1.9)
 	tag_item("fabric","Vải và chỉ","decor",furnishing_slot,"base","residential.gd::quilting")
 	for j in 4:box(.273,.979+j*.087,0,.781,.087,.454,[WINE,BIRCH,MOSS,LINEN][j],print_face(43,CLOTH,Faces.COVER))
-		for j in 5:box(-.68+.111*j,1.021,0,.093,.171,.107,[WINE,MOSS,BIRCH,LINEN,DENIM][j],print_face(63,CLOTH,Faces.COVER))
+	for j in 5:box(-.68+.111*j,1.021,0,.093,.171,.107,[WINE,MOSS,BIRCH,LINEN,DENIM][j],print_face(63,CLOTH,Faces.COVER))
 	end_item()
 	at(3.471,1.96,.4765)
 	landscape()

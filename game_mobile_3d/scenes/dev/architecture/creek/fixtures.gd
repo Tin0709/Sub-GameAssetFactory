@@ -169,13 +169,13 @@ func washroom(compact:=false)->void:
 	if compact:frame=frame.translated_local(Vector3(.887,0.,-.25)).rotated_local(Vector3.UP,PI).translated_local(Vector3(0.,0.,.02))
 	tag_item("tissue","Giá giấy","bath",furnishing_slot,"base","fixtures.gd::washroom")
 	box(-.857,.815,.087,.062,.152,.251,IRON,print_face(18,METAL,Faces.WRAP))
-		for side in [-1,1]:box(-.762,.814,.087+side*.123,.19,.041,.021,SILVER,METAL)
-		var pivot=frame
-		frame=frame.translated_local(Vector3(-.672,.814,.087)).rotated_local(Vector3.RIGHT,PI*.5)
-		sculpt(Form.ROLL,0,0,0,.222,.212,.222,MILK,print_face(32,CLOTH,Faces.ENDS))
-		frame=pivot
-		box(-.672,.814,.087,.032,.033,.273,IRON,METAL)
-		box(-.562,.736,.087,.009,.168,.202,"f2ead8",print_face(33,CLOTH,Faces.WRAP))
+	for side in [-1,1]:box(-.762,.814,.087+side*.123,.19,.041,.021,SILVER,METAL)
+	var pivot=frame
+	frame=frame.translated_local(Vector3(-.672,.814,.087)).rotated_local(Vector3.RIGHT,PI*.5)
+	sculpt(Form.ROLL,0,0,0,.222,.212,.222,MILK,print_face(32,CLOTH,Faces.ENDS))
+	frame=pivot
+	box(-.672,.814,.087,.032,.033,.273,IRON,METAL)
+	box(-.562,.736,.087,.009,.168,.202,"f2ead8",print_face(33,CLOTH,Faces.WRAP))
 	end_item()
 	frame=start.translated_local(Vector3(.69,0.,-.688))
 	tag_item("vanity","Chậu rửa","bath",furnishing_slot,"base","fixtures.gd::washroom")
@@ -186,7 +186,7 @@ func washroom(compact:=false)->void:
 		box(s*.188,.436,.336,.36,.571,.085,"699083",ink(23,WOOD),0.,0.,true)
 		box(s*.074,.579,.405,.044,.146,.067,SILVER,METAL,.008)
 	basin_top(0,0,.886,.837,.952,.2,0,.044,.578,.47)
-		tap(0,.952,-.306)
+	tap(0,.952,-.306)
 	end_item()
 	tag_item("mirror","Gương và đèn","bath",furnishing_slot,"base","fixtures.gd::washroom")
 	box(0,1.911,-.425,.938,1.19,.081,"39645f",METAL,.014)

@@ -116,7 +116,7 @@ func service():
 	box(0,1.73,-.236,1.966,.151,.125,HONEY,WOOD)
 	for x in [-.43,.32]:
 		sculpt(Form.COAT,x,1.21,-.091,.686,1.037,.19,DENIM if x<0 else MOSS,print_face(95,CLOTH,Faces.PAIR))
-			for s in [-1,1]:boot(x+.109*s,0,.179,.174,.431,.387,WARD_BOOT)
+		for s in [-1,1]:boot(x+.109*s,0,.179,.174,.431,.387,WARD_BOOT)
 	end_item()
 	at(1.924,0,-7.647,-90)
 	tag_item("preserves","Kệ rau củ đóng lọ","kitchen","pantry","pickles",FILE+"service")

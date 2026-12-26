@@ -132,12 +132,12 @@ func island(x:float,index:int)->void:
 	at(x,.228,15.29)
 	tag_item("squeegee","Bộ lau kính","gas",index,"base","forecourt.gd::island","Sân bơm")
 	box(0,.285,0,.81,.57,.66,NAVY,print_face(75,METAL))
-		surround(0,.744,0,.833,.348,.705,NAVY,METAL,0,0,.69,.561)
-		surround(0,.943,0,.87,.05,.742,SILVER,METAL,0,0,.69,.561)
-		box(0,.618,0,.689,.083,.56,"284552",GLAZE)
-		box(.073,.991,.042,.069,.676,.065,INK,print_face(60,METAL,Faces.WRAP))
-		box(.073,1.357,.042,.616,.088,.107,SUN,print_face(76,PLASTIC,Faces.PAIR))
-		box(.073,1.422,.016,.646,.045,.046,BLACK,PLASTIC)
+	surround(0,.744,0,.833,.348,.705,NAVY,METAL,0,0,.69,.561)
+	surround(0,.943,0,.87,.05,.742,SILVER,METAL,0,0,.69,.561)
+	box(0,.618,0,.689,.083,.56,"284552",GLAZE)
+	box(.073,.991,.042,.069,.676,.065,INK,print_face(60,METAL,Faces.WRAP))
+	box(.073,1.357,.042,.616,.088,.107,SUN,print_face(76,PLASTIC,Faces.PAIR))
+	box(.073,1.422,.016,.646,.045,.046,BLACK,PLASTIC)
 	end_item()
 
 func price_sign()->void:

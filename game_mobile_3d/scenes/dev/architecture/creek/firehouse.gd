@@ -291,17 +291,17 @@ func apron():
 	at(10.117,-.019,16.618)
 	tag_item("hydrant","Trụ nước","utility","curb","red",SITE,"Sân trước")
 	hit(0,.386,0,.336,.772,.336)
-		box(0,.078,0,.438,.156,.438,IRON,print_face(18,METAL,Faces.WRAP))
-		sculpt(Form.ROLL,0,.478,0,.368,.667,.368,RESCUE,print_face(90,METAL,Faces.WRAP))
-		box(0,.798,0,.427,.083,.427,RESCUE,print_face(18,METAL,Faces.WRAP))
-		sculpt(Form.CAP,0,.922,0,.38,.177,.38,SUN,METAL)
-		box(0,1.037,0,.123,.077,.123,STEEL,METAL)
-		box(0,.59,0,.656,.182,.186,RESCUE,METAL)
-		var root_post=frame
-		for si in [-1,0,1]:
-			frame=root_post.rotated_local(Vector3.UP,PI*.5*si)
-			box(0,.576 if si else .471,.351 if si else .219,.231 if si else .279,.231 if si else .279,.117,SUN if si else IRON,print_face(91,METAL))
-		frame=root_post
+	box(0,.078,0,.438,.156,.438,IRON,print_face(18,METAL,Faces.WRAP))
+	sculpt(Form.ROLL,0,.478,0,.368,.667,.368,RESCUE,print_face(90,METAL,Faces.WRAP))
+	box(0,.798,0,.427,.083,.427,RESCUE,print_face(18,METAL,Faces.WRAP))
+	sculpt(Form.CAP,0,.922,0,.38,.177,.38,SUN,METAL)
+	box(0,1.037,0,.123,.077,.123,STEEL,METAL)
+	box(0,.59,0,.656,.182,.186,RESCUE,METAL)
+	var root_post=frame
+	for si in [-1,0,1]:
+		frame=root_post.rotated_local(Vector3.UP,PI*.5*si)
+		box(0,.576 if si else .471,.351 if si else .219,.231 if si else .279,.231 if si else .279,.117,SUN if si else IRON,print_face(91,METAL))
+	frame=root_post
 	end_item()
 	at(0,0,-7.,180.)
 	tag_item("mains","Tủ điện ngoài trời","utility","supply","gray",SITE,"Cửa sau")
@@ -350,18 +350,18 @@ func equipment():
 	tag_item("ladder","Thang treo tường","utility","wall","silver",SRC)
 	for s in [-1,1]:
 		box(0,s*.258,0,6.866,.089,.098,SILVER,print_face(18,METAL))
-			box(s*2.442,0,-.061,.114,.732,.212,STEEL,print_face(90,METAL))
-		for j in 19:box(-3.14+j*.349,0,0,.06,.43,.07,IRON,print_face(81,METAL))
+		box(s*2.442,0,-.061,.114,.732,.212,STEEL,print_face(90,METAL))
+	for j in 19:box(-3.14+j*.349,0,0,.06,.43,.07,IRON,print_face(81,METAL))
 	end_item()
 	for x in [-4.4,1.441]:
 		at(x,1.25,6.654,180)
 		tag_item("extinguisher","Bình chữa cháy","utility",str(x),"red",SRC)
 		box(0,0,-.117,.266,.542,.11,STEEL,METAL)
 		box(0,0,0,.226,.62,.229,RESCUE,print_face(92,METAL))
-			box(0,.343,0,.104,.07,.106,IRON,METAL)
-			box(-.014,.407,0,.242,.06,.097,INK,METAL)
-			box(.079,.329,0,.168,.047,.05,INK,PLASTIC)
-			box(.144,.103,0,.043,.439,.048,INK,PLASTIC)
+		box(0,.343,0,.104,.07,.106,IRON,METAL)
+		box(-.014,.407,0,.242,.06,.097,INK,METAL)
+		box(.079,.329,0,.168,.047,.05,INK,PLASTIC)
+		box(.144,.103,0,.043,.439,.048,INK,PLASTIC)
 		end_item()
 
 func rack(slot):
@@ -392,8 +392,8 @@ func locker(i):
 	part_name="Mũ và ủng"
 	box(0,1.85,.061,.533,.068,.5,SUN,METAL,.015)
 	sculpt(Form.HEAD,0,1.995,.061,.377,.226,.392,SUN,ink(60,PLASTIC))
-		for side in [-1,1]:
-			boot(.144*side,.143,.023,.19,.302,.348,INK)
+	for side in [-1,1]:
+		boot(.144*side,.143,.023,.19,.302,.348,INK)
 		box(side*.099,.563,.19,.147,.102,.299,HONEY,CLOTH)
 	end_item()
 
@@ -446,9 +446,9 @@ func dispatch():
 	at(4.151,0,-6.501)
 	tag_item("vanity","Chậu rửa","bath","wash","blue",OFFICE)
 	hit(0,.396,0,.951,.792,.613)
-		box(0,.356,0,.951,.712,.613,BLUE,ink(23,WOOD))
-		basin_top(0,0,1.026,.714,.925,.213,0,.044,.674,.404)
-		tap(0,.925,-.239)
+	box(0,.356,0,.951,.712,.613,BLUE,ink(23,WOOD))
+	basin_top(0,0,1.026,.714,.925,.213,0,.044,.674,.404)
+	tap(0,.925,-.239)
 	box(0,1.877,-.292,.917,1.07,.085,STEEL,METAL)
 	box(0,1.877,-.231,.791,.911,.042,"97b6b9",GLAZE)
 	end_item()
@@ -458,11 +458,11 @@ func dispatch():
 	at(8.991,.944,-6.327)
 	tag_item("brewer","Máy pha cà phê","kitchen","crew","steel",OFFICE)
 	box(0,.301,-.115,.476,.558,.178,STEEL,METAL)
-		box(0,.559,.09,.492,.148,.422,IRON,print_face(73,METAL))
-		box(0,.04,.093,.483,.08,.456,INK,METAL)
-		box(0,.222,.141,.289,.284,.263,CORD,print_face(74,GLAZE))
-		box(0,.42,.15,.252,.112,.228,INK,print_face(18,METAL))
-		box(.183,.23,.141,.081,.19,.076,INK,PLASTIC)
+	box(0,.559,.09,.492,.148,.422,IRON,print_face(73,METAL))
+	box(0,.04,.093,.483,.08,.456,INK,METAL)
+	box(0,.222,.141,.289,.284,.263,CORD,print_face(74,GLAZE))
+	box(0,.42,.15,.252,.112,.228,INK,print_face(18,METAL))
+	box(.183,.23,.141,.081,.19,.076,INK,PLASTIC)
 	end_item()
 	at(7.765,0,-3.921)
 	furnishing_slot="dinner"
