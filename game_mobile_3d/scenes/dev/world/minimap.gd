@@ -183,12 +183,27 @@ static func paint_route(canvas,route,offset,scale_m):
 	canvas.draw_circle(points[-1],3.4,INK,true,-1,true)
 	canvas.draw_circle(points[-1],2.,IVORY,true,-1,true)
 
+func paint_park():
+	var home=preload("fork_field.gd").PLATE
+	var track=PackedVector2Array([home])
+	for i in 25:track.append(home+Vector2.UP.rotated((i-12)*PI/48.)*60.96)
+	track.append(home)
+	streets.draw_colored_polygon(track.slice(0,-1),Color("59904c"))
+	streets.draw_polyline(track,Color("f4d989"),1.6,true)
+	streets.draw_circle(home+Vector2.UP*14.,14.5,Color("bd814a"))
+	var diamond=PackedVector2Array()
+	for i in 4:diamond.append(home+Vector2.UP*12.93+Vector2.DOWN.rotated(i*PI/2.)*12.93)
+	streets.draw_colored_polygon(diamond,Color("7eaa58"))
+	for base in diamond:streets.draw_circle(base,1.65,IVORY)
+	streets.draw_rect(Rect2(-104,-121,18,24),Color("827967"))
+
 func paint_streets():
 	var plan=world.street.plan
 	var roads=plan.map_roads.duplicate()
 	for path in plan.map_tracks:
 		streets.draw_line(path[0],path[1],Color("dfc38b"),path[2])
 	if not plan.trial:
+		paint_park()
 		streets.draw_rect(Rect2(-100,55,200,14),Color("719559"))
 		streets.draw_line(Vector2(-100,62),Vector2(100,62),Color("edd19a"),2.4)
 		roads.append_array([[Vector2(-46,-203),Vector2(-46,-175),8],[Vector2(640,24),Vector2(668,24),8],[Vector2(214,-154),Vector2(214,-122),4]])

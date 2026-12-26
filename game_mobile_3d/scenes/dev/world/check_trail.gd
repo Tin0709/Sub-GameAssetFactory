@@ -10,7 +10,10 @@ func run():
 	var p=world.street.player
 	var failed=false
 	var args=OS.get_cmdline_user_args()
-	if "lanes" in args:
+	if "diamond" in args:
+		var stops=[[-106,-111],[-106,-102],[-106,-95],[-114,-95],[-120,-95],[-130,-88.5],[-140,-82],[-150,-79],[-159,-77],[-146.07,-89.93],[-159,-102.86],[-171.93,-89.93],[-159,-77]]
+		if await walk_trail(world,p,"diamond",stops):failed=true
+	elif "lanes" in args:
 		var lanes=world.valley.survey.lanes
 		for j in lanes.size():
 			if args.size()>1 and str(j) not in args:continue
@@ -37,7 +40,7 @@ func walk_trail(world,p,name,guide=[]):
 		for pt in route:
 			var end=Vector2(pt[0],pt[1])
 			var miss=INF
-			for frame in 145:
+			for frame in (400 if name=="diamond" else 145):
 				var here=Vector2(p.position.x,p.position.z)
 				miss=here.distance_to(end)
 				if miss<.22:break

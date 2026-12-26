@@ -29,6 +29,7 @@ func build(plan):
 	bridge(654,24,0,false)
 	bridge(214,-138,90,true)
 	preload("roadside.gd").new().build(self)
+	preload("fork_field.gd").new().build(self)
 	for pair in [[-890,-115],[242,623],[678,1095]]:
 		var line=[]
 		for i in range(pair[0],pair[1],33):

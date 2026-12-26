@@ -44,7 +44,7 @@ func run(w,path):
 	if "overflight" in w.args:
 		await flyby(w,path)
 		return
-	if "shade_pair" in w.args:
+	if "shade_pair" in w.args or "field_pair" in w.args:
 		await compare_contacts(w,path)
 		return
 	if "walk" in w.args or "perf" in w.args:
@@ -303,6 +303,26 @@ func run(w,path):
 					pose(w,[x,y+[1.67,5.71,27.][j],z,offset.x,y,offset.y])
 					w.set_hour(930)
 					await snap(w,path,spot[0]+str(j))
+			return
+		if "forkfield" in w.args:
+			if "outbreak" in w.args:w.cycle_state()
+			var marks={
+				"plate":[-145,1.62,-76,-145,1.,-102],"dugout":[-162,1.69,-84,-143,1.25,-94],
+				"center":[-145,2.,-136,-145,2.,-83],"score":[-171,1.7,-110,-166,3.,-135],
+				"baseline":[-128,1.69,-95,-146,.85,-77],"stands":[-158,3.1,-75,-142,1.43,-91],
+				"survey":[-146,77,-48,-146,0,-106],"river":[-167,29,-192,-148,0,-106],
+				"entry":[-46,1.69,-124,-95,2.,-125],"drive":[-84,1.67,-126,-118,1.96,-125],
+				"parking":[-101,1.56,-112,-114,2.3,-79],"school":[-85,35,-49,-138,1.,-98],
+				"west":[-204,3.,-126,-142,2.,-110],"trail":[-194,2.42,-149,-141,3.,-132]}
+			for tag in marks:
+				var v=marks[tag]
+				if tag not in ["entry","drive","parking","school","trail","river"]:
+					v[0]-=14.
+					v[3]-=14.
+				pose(w,v)
+				for h in ([480,1050,1260] if "hours" in w.args else [930]):
+					w.set_hour(h)
+					await snap(w,path,tag+"-%04d"%h)
 			return
 		if "lanegrade" in w.args:
 			var marks={
@@ -689,13 +709,18 @@ func review_homes(w,path):
 # Alternate within the same process to limit shader warmup and clock drift.
 func compare_contacts(w,path):
 	var rid=w.get_viewport().get_viewport_rid()
-	for key in ["town","elm","yard","night"]:
-		pose(w,[-260,4.8,189,-257,.9,181] if key=="yard" else SPOTS["town" if key=="night" else key])
+	var field_test="field_pair" in w.args
+	var shaders=[w.valley.mat.shader,w.valley.park.shader]
+	var shots={"park":[-159,77,-48,-159,0,-106],"base":[-159,1.62,-76,-159,1.,-102]}
+	for key in (["town","park","base","night"] if field_test else ["town","elm","yard","night"]):
+		if shots.has(key):pose(w,shots[key])
+		else:pose(w,[-260,4.8,189,-257,.9,181] if key=="yard" else SPOTS["town" if key=="night" else key])
 		w.set_hour(1260 if key=="night" else 930)
 		await wait_frames(60)
 		var sample=[[[],[],[]],[[],[],[]]]
 		for i in [0,1,1,0,1,0,0,1]:
-			w.valley.mat.set_shader_parameter("yard_shading",i==1)
+			if field_test:w.valley.park.shader=shaders[i]
+			else:w.valley.mat.set_shader_parameter("yard_shading",i==1)
 			if sample[i][0].is_empty():await snap(w,path,key+"-"+str(i))
 			await wait_frames(12)
 			var last=Time.get_ticks_usec()

@@ -86,6 +86,9 @@ func run():
 		for lane in ([0] if row[0]==214 else [-1.86,1.86]):
 			var q=center+along.orthogonal()*lane
 			section("Bridge "+str(center)+" lane "+str(lane),[q-16.*along,q+16.*along],2.55,8.4,3.35,1.5 if row[0]==214 else 0.)
+	world.teleport(-94.,-116.)
+	for frame in 5:await physics_frame
+	section("Ballpark parking",[Vector2(-46,-126),Vector2(-89,-126),Vector2(-93,-125),Vector2(-95,-121),Vector2(-95,-103)],2.17,5.22,2.37)
 	world.teleport(141.,-32.)
 	for i in 5:await physics_frame
 	for z in [-41.,-35.,-29.]:

@@ -105,6 +105,30 @@ void fragment(){
     float warmth=smoothstep(.07,.51,broad+patchwork*.53);
     dye=mix(dye,mix(pigments[0],vec3(.714,.703,.319),warmth*.49),verge*.96);
     if(stored>=20)ao=1.;
+#ifdef FORK_FIELD
+    // Fork Field, north-facing. Mark the ground itself so painted lines
+    // never separate from the terrain when the level of detail changes.
+    if(p.x < -110. && p.x > -209. && p.z < -67. && p.z > -144.){
+       vec2 field=vec2(abs(p.x+159.),-77.-p.z);
+       float radius=length(field);
+       float foul=(field.y-field.x)*.707107;
+       float mowing=smoothstep(.38,.58,fract((field.y+field.x*.36)*.21));
+       float track=min(60.96-radius,foul);
+       vec3 sod=mix(vec3(.389,.557,.207),vec3(.469,.606,.257),mowing*.77);
+       dye=mix(dye,sod,smoothstep(-4.,-.68,track));
+       float dirt=min(length(field)-2.52,length(field-vec2(0.,14.02))-2.);
+       vec2 square=abs(vec2((field.x+field.y)*.707107,foul)-9.144);
+       float path=max(square.x,square.y);
+       dirt=min(dirt,max(path-10.52,8.12-path));
+       dirt=min(dirt,max(radius-60.98,max(58.32-radius,-foul)));
+       dirt=min(dirt,max(length(field-vec2(0.,14.02))-15.89,max(8.36-path,7.4-field.y)));
+       float wear=1.-smoothstep(-.06,.19,dirt+grain*.23+mottled*.31+broad*.42);
+       dye=mix(dye,vec3(.714,.442,.263),wear*(aged?.55:1.));
+       float chalk=1.-smoothstep(.037,.096+fwidth(foul)*.33,abs(foul));
+       chalk*=step(1.03,radius)*step(radius,61.)*(1.-smoothstep(.11,.58,fwidth(foul)));
+       dye=mix(dye,vec3(.953,.902,.739),chalk*(aged?.36:.95));
+    }
+#endif
  }
  if(stored>=20 && yard_shading){
     vec2 tile=round(loc.gb*255.)+fract(p.xz-n.xz*.012);

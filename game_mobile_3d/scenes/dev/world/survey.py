@@ -322,6 +322,27 @@ if not trial:
     mat[bait<=0]=13
     mat[pullout<=0]=11
     meta_path=np.vstack((spline(angler)[::3],angler[-1])).round(2)
+    # Restore the flat turn after grading the Oxbow through-lane. Its
+    # gradual climb starts beyond the last Price Shed parking stall.
+    level(box(233,312,12,7),0,15)
+    # County recreation grounds on the low bench behind the clinic.
+    # Home faces north. Preserve a riparian corridor and the west footpath.
+    fx,fz=abs(x+159.),-z-77.
+    ground=np.maximum.reduce((fx-fz-16.,np.hypot(fx,fz)-67.,-fz-10.,fx-49.))
+    gate=box(-105,-105,21,17)
+    drive=box(-75,-126,25,3)
+    turn=box(-96,-122,4,7)
+    aisle=box(-95,-109,9,12)
+    path=np.zeros_like(mat)
+    for segment in [[(-106,-119),(-106,-95),(-120,-95),(-140,-82),(-150,-79)],
+                    [(-106,-110),(-112,-110)]]:
+        cv2.polylines(path,[np.int32(segment)-[x0,z0]],False,1,1)
+    walk=cv2.distanceTransform(1-path,cv2.DIST_L2,5)-1.12
+    terrace=box(-159,-76,23,8)
+    total=np.minimum.reduce((ground,gate,drive,turn,aisle,walk-2.,terrace))
+    level(total,0.,12.)
+    mat[(total<0)&(road>0)]=13
+    mat[(np.minimum.reduce((drive,turn,aisle,walk))<0)&(road>0)&(pad>0)]=11
 # Jointed sandstone crops out only on the existing rock cuts. The beds
 # follow a gentle regional dip, but the eroded face retreats in uneven
 # ribs. Fade back to the original survey beside paths, lots and summits.

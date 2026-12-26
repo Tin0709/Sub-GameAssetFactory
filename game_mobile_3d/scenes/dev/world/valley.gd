@@ -7,6 +7,8 @@ var far:Dictionary={}
 var near:Dictionary={}
 var hits:Dictionary={}
 var mat:=ShaderMaterial.new()
+var park:=ShaderMaterial.new()
+const FIELD_BOUNDS=Rect2i(-209,-144,99,77)
 var offset:Vector2i
 var span:Vector2i
 var land:PackedByteArray
@@ -34,6 +36,9 @@ func setup(version:String):
 	span=Vector2i(b[2],b[3])
 	mat.shader=preload("earth.gdshader")
 	mat.set_shader_parameter("domain",Vector4(b[0],b[1],b[2],b[3]))
+	if mode=="World":
+		park.shader=Shader.new()
+		park.shader.code="#define FORK_FIELD\n"+mat.shader.code
 	land=read()
 	top=read().to_float32_array()
 	var noise:=PackedByteArray()
@@ -48,7 +53,7 @@ func setup(version:String):
 	for z in range(offset.y,offset.y+span.y,50):
 		for x in range(offset.x,offset.x+span.x,50):
 			var key=Vector2i(x,z)
-			far[key]=surface()
+			far[key]=surface(key)
 			sizes[key]=file.get_position()
 			for i in 2:
 				file.get_32()
@@ -64,13 +69,17 @@ func upload_survey(plan):
 		data=preload("plot_shade.gd").new().bake(plan,self)
 	mat.set_shader_parameter("survey",ImageTexture.create_from_image(Image.create_from_data(span.x,span.y,false,Image.FORMAT_RGB8,data)))
 
+	if park.shader:
+		for param in ["survey","domain","fleck","plot_contact","aged","yard_shading"]:
+			park.set_shader_parameter(param,mat.get_shader_parameter(param))
+
 func index(x,z)->int:
 	return clampi(floori(z)-offset.y,0,span.y-1)*span.x+clampi(floori(x)-offset.x,0,span.x-1)
 func ground(x,z)->float:
 	return top[index(x,z)]
 func kind(x,z)->int:
 	return land[3*index(x,z)]
-func surface():
+func surface(key):
 	var v=read().to_vector3_array()
 	var a=[]
 	a.resize(Mesh.ARRAY_MAX)
@@ -83,13 +92,13 @@ func surface():
 	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,a)
 	var node=MeshInstance3D.new()
 	node.mesh=m
-	node.material_override=mat
+	node.material_override=park if park.shader and FIELD_BOUNDS.intersects(Rect2i(key,Vector2i(50,50))) else mat
 	add_child(node)
 	return node
 
 func populate(key):
 	file.seek(sizes[key])
-	var n=surface()
+	var n=surface(key)
 	near[key]=n
 	far[key].hide()
 	var body=StaticBody3D.new()

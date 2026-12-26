@@ -67,7 +67,7 @@ func _draw():
 				if w.fronts.has(key):
 					var address=key.get_slice(" · ",0)
 					if not preload("homestead.gd").CIVIC.has(address) and (layer!=0 or w.atlas_zoom<4.):continue
-				elif key not in ["Alder Foods","Red Finch","Community Church","Holloway Farm","Station 1","Pine Hollow Motel","Main Street","Creek Clinic","Mercer Barn","Mill Green","Oak Lane","Maple Street","Elm Street","Laurel","Red Barn · H-72"]:continue
+				elif key not in ["Alder Foods","Red Finch","Community Church","Holloway Farm","Station 1","Pine Hollow Motel","Main Street","Creek Clinic","Mercer Barn","Mill Green","Fork Field","Oak Lane","Maple Street","Elm Street","Laurel","Red Barn · H-72"]:continue
 				local.append([key,point[0],point[1]])
 			pins=local+pins
 	if layer==2:pins=[]
