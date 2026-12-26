@@ -17,7 +17,7 @@ static func atlas()->ImageTexture:
 			if i in [1,62] or j in [1,62]:night="54747c"
 			a.set_pixel(64+i,j,Color(night))
 			a.set_pixel(i,64+j,Color("112629"))
-			var label:=abs(i-32)<22 and abs(j-27)<11
+			var label:bool=abs(i-32)<22 and abs(j-27)<11
 			if label or (abs(i-32)<16 and j in [44,45,49]):
 				a.set_pixel(64+i,64+j,Color("fce4a7"))
 			if label and (abs(i-32)+abs(j-27)<7 or (j in [24,26,29] and abs(i-32)>9)):
