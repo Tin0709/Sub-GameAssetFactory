@@ -58,10 +58,12 @@ func box(x,y,z,w,h,d,color,angle:=0.)->void:
 	var t:=frame*Transform3D(Basis(Vector3.UP,angle).scaled_local(Vector3(w,h,d)),Vector3(x,y,z))
 	batch(t,Color(color))
 
+var crown:=false
 func batch(t:Transform3D,c:Color)->void:
 	var cell:=Vector3i(floori(t.origin.x/32.),int(roof),floori(t.origin.z/32.))
 	if not sectors.has(cell):sectors[cell]=[]
 	sectors[cell].append(t)
+	if crown:c.a=.5
 	sectors[cell].append(c.srgb_to_linear())
 
 func finish()->void:
@@ -291,6 +293,7 @@ func tree(x:float,z:float,h:float,y:=0.,street:=true)->void:
 	var r:=h*.64*v
 	box(x,y+h*.28,z,.48,h*.57,.54,"584231")
 	if street:wall(x,2.,z,.52,4,.52)
+	crown=true
 	box(x,y+h*.58,z,r*.85,h*.34,r*.83,leaf.darkened(.11))
 	box(x+h*.038,y+h*.805,z,r*.63,h*.28,r*.61,leaf)
 	for j in (11 if street else 3):
@@ -299,6 +302,7 @@ func tree(x:float,z:float,h:float,y:=0.,street:=true)->void:
 		box(x+pos.x,y+h*offset,z+pos.y,r*.4,h*.27,r*.43,leaf.lightened(.014*(j%4)))
 		if street:
 			box(x+pos.x*1.27,y+h*(offset+.07),z+pos.y*1.27,r*.24,h*.22,r*.23,leaf.lightened(.019*(j%5)))
+	crown=false
 
 func woodland()->void:
 	# Ridgelines continue beyond the 200 m playable survey.

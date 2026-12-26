@@ -8,15 +8,33 @@ varying vec3 world;
 varying vec3 n;
 varying vec3 local;
 varying vec3 extent;
+varying flat float cluster;
 void vertex(){
 	world=(MODEL_MATRIX*vec4(VERTEX,1.)).xyz;
 	n=normalize(MODEL_NORMAL_MATRIX*NORMAL);
 	local=VERTEX;
 	extent=vec3(length(MODEL_MATRIX[0].xyz),length(MODEL_MATRIX[1].xyz),length(MODEL_MATRIX[2].xyz));
+	cluster=0.;
+	if(COLOR.a<.8 && following && preserve_shadows && !IN_SHADOW_PASS){
+		vec3 c=MODELVIEW_MATRIX[3].xyz;
+		float r=.48*length(extent);
+		float near_axis=length(c.xy-vec2(0.,.62));
+		cluster=(1.-smoothstep(.49*r,r+1.32,near_axis))*smoothstep(.12,1.54,c.z+eye_distance);
+	}
 }
 void fragment(){
 	// Clear only an obstruction between the gameplay camera and Jade.
-	if(following && preserve_shadows && !IN_SHADOW_PASS && world.y>.18 && obstructs(VERTEX,FRAGCOORD.xy))discard;
+	if(following && preserve_shadows && !IN_SHADOW_PASS && world.y>.18){
+		if(COLOR.a<.8){
+			// Fade whole foreground leaf clumps together. Correlated coverage
+			// prevents overlapping leaves from filling the opening back in.
+			vec2 q=VERTEX.xy-vec2(0.,.61);
+			float noise=fract(dot(floor(q*5.),vec2(.428,.263)));
+			float d=length(q*vec2(1.,.79))+.16*(noise-.5);
+			float fade=max(.94*cluster,1.-smoothstep(.96,2.55,d));
+			if(threshold(FRAGCOORD.xy)<fade*smoothstep(.07,.88,VERTEX.z+eye_distance))discard;
+		}else if(obstructs(VERTEX,FRAGCOORD.xy))discard;
+	}
 	if(following && !preserve_shadows && VERTEX.z > -23.45 && min(extent.x,min(extent.y,extent.z))>.06 && length((VERTEX.xy-vec2(0.,.68))*vec2(1.,.74)) < 1.2){
 		discard;
 	}
