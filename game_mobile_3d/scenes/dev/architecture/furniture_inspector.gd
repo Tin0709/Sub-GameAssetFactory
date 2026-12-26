@@ -579,7 +579,7 @@ func handle(e):
 			align_camera()
 			return true
 		if not view.solo:
-			var uid="" if within else catalog.hit(s.view,e.position,r.place,r.floor)
+			var uid="" if within or view.eye_view else catalog.hit(s.view,e.position,r.place,r.floor)
 			if uid!=view.hover_id:
 				view.highlight(uid)
 				footer.text="Chọn bằng chuột   ·   Bấm đúp để căn giữa" if uid=="" else catalog.items[uid].title+"  ·  "+catalog.items[uid].room

@@ -20,18 +20,21 @@ func run():
 	lab.foreground=true
 	lab.active_fps=120
 	OS.low_processor_usage_mode=false
-	u.nav.go("house2")
+	if mode!="shortcut":u.nav.go("house2")
 	s=lab.street
 	vp=root.get_viewport_rid()
 	RenderingServer.viewport_set_measure_render_time(vp,true)
 	await wait_frames(24)
-	await press(KEY_I)
+	if not u.inspector:await press(KEY_I)
 	panel=u.inspector
 	lab.set_process(false)
 	OS.low_processor_usage_mode=false
 	Engine.max_fps=120
 	print("RESULT ",RenderingServer.get_video_adapter_name()," ",root.size)
 	panel.hide()
+	if mode=="shortcut":
+		await shortcuts()
+		return
 	dump_geometry()
 	if mode in ["before","after","repeat"] or mode.begins_with("base") or mode.begins_with("perf"):await profile48()
 	else:await pictures()
@@ -136,6 +139,7 @@ func profile48():
 	grid.free()
 
 func pictures():
+	root.set_disable_input(true)
 	var v=panel.view
 	panel.pick(IDS[0])
 	panel.switch_mode(true)
@@ -206,7 +210,7 @@ func pictures():
 			v.cut_front=j==3 and pose48 in ["day","night"]
 			v.point=r.b.to_global(r.center)
 			var cam48
-			for version in [0,1]:
+			for version in ([0,1,2] if j<2 else [0,1]):
 				panel.compare_to(version)
 				v.overlay.hide()
 				if pose48=="eye":
@@ -247,3 +251,29 @@ func pictures():
 	panel.compare_to(1)
 	panel.clock_at(720)
 	write_data("versions",details)
+
+func shortcuts():
+	panel.show()
+	check(panel.r.uid==IDS[0] and panel.view.solo,"start in studio")
+	var records=panel.catalog.data.reviews.duplicate(true)
+	for j in 5:
+		check(panel.r.uid==IDS[j],"arrow destination "+str(j))
+		var pose_now=panel.view.cam.global_transform
+		for version in [0,1,0,1]:
+			panel.compare_to(version)
+			await wait_frames(3)
+			check(panel.view.cam.global_transform.is_equal_approx(pose_now),"shortcut pose changed")
+		if j==0:await shot47("launch")
+		await press(KEY_RIGHT)
+	check(panel.r.uid==IDS[0],"wrap")
+	check(panel.catalog.data.reviews==records,"feedback changed")
+	panel.switch_mode(false)
+	panel.room_pose(2)
+	panel.clock_at(1290)
+	panel.compare_to(0)
+	var house=panel.r.b
+	panel.leave()
+	await wait_frames(3)
+	for key in house.batch_nodes:check(not key.begins_with("compare/"),"preview leaked")
+	print("END shortcut ",fail)
+	quit(int(fail))
