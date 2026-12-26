@@ -236,8 +236,8 @@ func yard()->void:
 	for j in 3:
 		box(-11.,.24+j*.43,10.86,1.66,.415,1.12,OAK,WOOD,.024)
 		box(-11.,.33+j*.43,11.44,1.32,.09,.06,DARK)
-	end_item()
 	hit(-11.,.65,10.86,1.65,1.32,1.11)
+	end_item()
 
 func frontage()->void:
 	# Narrow curb gardens keep both driveways open. The lamps line up with the bay ends.

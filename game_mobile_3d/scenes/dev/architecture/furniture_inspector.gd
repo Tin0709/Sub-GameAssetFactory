@@ -80,7 +80,7 @@ func setup(owner_ui):
 	for item in catalog.items.values():
 		if item.place!=place_id or item.floor!=level:continue
 		if item.category=="light":continue
-		if r==null or item.room==room:
+		if r==null or item.id=="creek.sofa" or item.room==room:
 			r=item
 			if item.room==room and item.category!="light":break
 	if not r:r=catalog.items.values()[0]
@@ -239,7 +239,7 @@ func listing(reveal):
 		return
 	choices=[]
 	var q=u.folded(query.strip_edges())
-	for id in (catalog.data.recent if filter==1 else catalog.items.keys()):
+	for id in (catalog.data.recent if filter==1 else catalog.ordered):
 		if not catalog.items.has(id):continue
 		var item=catalog.items[id]
 		if scope<2 and item.place!=r.place:continue
@@ -257,7 +257,8 @@ func listing(reveal):
 		var marked=catalog.status(item)
 		var prefix=["","✓  ","!  ","!!  "][marked]
 		if item.uid in catalog.data.stars:prefix+="★  "
-		var b=btn(rows,prefix+item.title+"\n"+location(item),pick.bind(item.uid),item==r,item.uid)
+		var suffix="    /   "+item.slot if item.id in ["creek.strip","creek.flood","creek.cooler","creek.aisle","creek.pump","creek.register","creek.chair","creek.shelf","creek.produce","creek.freezer","creek.double"] else ""
+		var b=btn(rows,prefix+item.title+suffix+"\n"+location(item),pick.bind(item.uid),item==r,item.uid)
 		b.alignment=HORIZONTAL_ALIGNMENT_LEFT
 		b.clip_text=true
 		b.custom_minimum_size.y=52
@@ -310,7 +311,7 @@ func switch_mode(value):
 
 func toggle_flag(field):
 	view.set(field,not view.get(field))
-	view.redraw_view()
+	if field!="auto":view.redraw_view()
 	refresh()
 
 func pose(id):

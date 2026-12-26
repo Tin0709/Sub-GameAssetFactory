@@ -30,6 +30,7 @@ var span
 var seat
 var ground
 var overlay
+var revealed
 var point
 var extent=13.
 var azimuth=.32
@@ -62,6 +63,7 @@ func setup(street,registry):
 
 func clear_world():
 	if is_instance_valid(world):world.free()
+	if is_instance_valid(revealed):revealed.free()
 	if is_instance_valid(overlay):overlay.free()
 	lighting.hide()
 	s.visible=true
@@ -218,6 +220,12 @@ func redraw_view():
 	clear_world()
 	if not solo:
 		context_camera()
+		# Roof-mounted lights would otherwise be culled with the open roof.
+		if not show_walls and active.id in ["creek.strip","creek.ceiling","creek.flood"]:
+			revealed=Node3D.new()
+			add_child(revealed)
+			revealed.global_transform=active.b.global_transform
+			assembly(active,1,revealed)
 		highlight()
 		return
 	s.visible=false

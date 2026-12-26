@@ -3,6 +3,7 @@ extends RefCounted
 const CATEGORIES={"bedroom":"Phòng ngủ","living":"Phòng khách","kitchen":"Bếp","bath":"Phòng tắm","office":"Văn phòng","light":"Chiếu sáng","decor":"Trang trí","utility":"Gara & kỹ thuật","shop":"Thương mại","market":"Siêu thị","gas":"Trạm xăng"}
 const UNIT=AABB(-Vector3.ONE*.5,Vector3.ONE)
 var items={}
+var ordered=[]
 var uses={}
 var data={"recent":[],"stars":[],"reviews":{}}
 var directory
@@ -53,6 +54,12 @@ func setup(route,s):
 			items[r.uid]=r
 			if not uses.has(r.id):uses[r.id]=[]
 			uses[r.id].append(r.uid)
+	ordered=items.keys()
+	ordered.sort_custom(func(a,b):return order(a)<order(b))
+
+func order(uid):
+	var a=items[uid]
+	return str(a.place,a.floor,int(a.category=="light"),a.room,a.title,uid)
 
 func room_at(place,p,level):
 	if place.begins_with("house"):
@@ -105,7 +112,8 @@ func hit(camera,pos,place,level):
 		if r.bounds.intersects_ray(f*a,f.basis*d)==null:continue
 		for box in r.boxes:
 			if not b.layers[box[1]].visible:continue
-			if box[1]=="roof" and b.cover.hidden:continue
+			if box[1] in ["roof","ceiling"] and b.cover.hidden:continue
+			if box[1]=="canopy" and b.canopy.hidden:continue
 			if box[1]=="up" and level==1 and b.low:continue
 			var t=box[0]
 			var p=t*a
