@@ -53,6 +53,10 @@ func run():
 		m.mat.shader=old
 		await probe("control")
 		log_file.close()
+	elif mode=="station":
+		m=s.plan.station
+		audit()
+		await gallery()
 	elif mode=="sun":
 		await roof_check(m,Vector3(-2.41,1.63,5.43),Vector3(-2.41,1.3,-3.))
 		start()
@@ -90,3 +94,50 @@ func roof_check(b,cam:Vector3,focus:Vector3):
 	board("sun")
 	lab.lighting.set_minutes(810)
 	s.lighting()
+
+func street_eye(label:String,cam:Vector3,to:Vector3,angle:=63.):
+	s.set_lens(2)
+	s.actor.hide()
+	s.view.fov=angle
+	s.view.position=m.to_global(cam)
+	s.view.look_at(m.to_global(to))
+	await capture(label)
+
+func wide(yaw:float,tilt:float,span:float,center:Vector3):
+	s.set_lens(1)
+	s.actor.hide()
+	s.target=m.to_global(center)
+	s.orbit=deg_to_rad(yaw)
+	s.pitch=deg_to_rad(tilt)
+	s.zoom=span/28.
+	s.frame_view()
+
+func gallery():
+	lab.lighting.set_minutes(820)
+	wide(-38,22,23,Vector3(0,2.6,10))
+	await capture("finch")
+	wide(32,38,28,Vector3(0,2.4,10))
+	await capture("side")
+	await street_eye("arrival",Vector3(-4.56,1.71,32),Vector3(0,2.68,14),50.)
+	await street_eye("porch",Vector3(4.,1.62,13.18),Vector3(.4,1.99,4.),58.)
+	await street_eye("pump",Vector3(2.42,1.606,18.94),Vector3(0,1.294,18),53.)
+	await street_eye("service",Vector3(10.73,1.79,8.19),Vector3(8.16,1.523,3.2))
+	await street_eye("price",Vector3(-12.08,1.88,31.54),Vector3(-8.,3.18,24.3),56.)
+	await street_eye("back",Vector3(6.9,2.,-11.78),Vector3(-.86,1.774,-4.7))
+	board("forecourt")
+	await street_eye("mart",Vector3(.046,1.547,3.744),Vector3(-.63,1.267,-2.))
+	await street_eye("checkout",Vector3(2.456,1.56,2.664),Vector3(3.641,1.251,0.))
+	await street_eye("coffee",Vector3(4.746,1.586,2.483),Vector3(7.01,1.446,1.921))
+	await street_eye("restroom",Vector3(6.71,1.563,-.518),Vector3(6.18,.874,-3.29))
+	await street_eye("cold",Vector3(-3.457,1.56,-.344),Vector3(-2.798,1.28,-2.931))
+	await street_eye("vending",Vector3(-5.577,1.436,7.881),Vector3(-6.547,1.383,4.89))
+	board("inside")
+	for i in [1,3]:
+		lab.lighting.set_phase(i)
+		wide(38,27,56,Vector3(-28.,2.,5.))
+		await capture("district"+str(i))
+		wide(-28,24,24,Vector3(0,2.6,10))
+		await capture("isometric"+str(i))
+		await street_eye("approach"+str(i),Vector3(3.312,1.681,28.),Vector3(0,2.254,11.),51.)
+		await street_eye("open"+str(i),Vector3(-2.812,1.55,12.),Vector3(0,1.816,4.))
+	board("district")
