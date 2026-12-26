@@ -20,7 +20,7 @@ void fragment(){
  NORMAL=mat3(VIEW_MATRIX)*n;
  vec3 loc=texture(survey,(p.xz-domain.xy-n.xz*.012)/domain.zw).rgb;
  int stored=int(round(loc.r*255.));
- int k=stored==20 ? 13 : clamp(stored,0,19);
+ int k=stored>=20 ? 13 : clamp(stored,0,19);
  vec2 plane=abs(n.y)>.52?p.xz:vec2(p.x+p.z,p.y);
  float grain=tex(plane*16.);
  float mottled=tex(plane*4.);
@@ -94,8 +94,13 @@ void fragment(){
     }
  }
 
- if(stored==20)ao=1.;
- if(stored==20 && yard_shading){
+ if(k==13){
+    float verge=stored>=20?float(stored-20)/7.:loc.b;
+    float warmth=smoothstep(.07,.51,broad+patchwork*.53);
+    dye=mix(dye,mix(pigments[0],vec3(.714,.703,.319),warmth*.49),verge*.96);
+    if(stored>=20)ao=1.;
+ }
+ if(stored>=20 && yard_shading){
     vec2 tile=round(loc.gb*255.)+fract(p.xz-n.xz*.012);
     float contact=texture(plot_contact,tile/256.).r;
     ao=1.-contact*.61;

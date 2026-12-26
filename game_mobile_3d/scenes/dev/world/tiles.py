@@ -68,6 +68,27 @@ def encode(style):
     # Top of the blue band is reserved for runtime tree contacts in grass.
     grass=mat<=2
     atlas[:,:,2][grass]=np.minimum(atlas[:,:,2][grass],188)
+    # Mown verge. Fade turf into the outer 4–7 m of residential lawns.
+    # Only this land class uses blue as a verge amount. No new class or seed.
+    atlas[:,:,2][mat==13]=0
+    if not trial:
+        margin=cv2.distanceTransform((mat==13).astype("uint8"),cv2.DIST_L2,5)
+        for tag,bx,bz,yaw,_ in lots:
+            curb=143 if tag.startswith("Elm") else 84 if tag.startswith("Laurel") else 24
+            length=32 if yaw==90 else abs(curb-bz)
+            side=1 if yaw==0 else -1
+            sl=np.s_[bz-z0-17:bz-z0+18,bx-x0-16:bx-x0+length+1] if yaw==90 else np.s_[bz-z0-length-16:bz-z0+length+17,bx-x0-15:bx-x0+16]
+            xx,zz=x[sl],z[sl]
+            u,v=(bz-zz,xx-bx) if yaw==90 else (side*(xx-bx),side*(zz-bz))
+            side_yard=((u< -10.9)|(u>11.96))&(v> -16)&(v<length-6.2)
+            rear=(v< -12.2)&(v> -16)&(abs(u)<14.)
+            # Keep the entry walk, car pads, letterbox and public footway clear.
+            front=(v>10.85)&(v<length-6.2)&(u< -3.15)&(abs(u)<12.1)
+            mask=(mat[sl]==13)&(road[sl]>2.67)&(side_yard|rear|front)
+            wav=sin(xx*.393+zz*.217)+cos(zz*.584+xx*.11)
+            weight=1.-ease((margin[sl]-.96+wav*.86)/5.7)
+            target=atlas[sl][:,:,2]
+            target[mask]=np.maximum(target[mask],np.rint(245.*weight[mask]).astype('uint8'))
     # Walk grid follows the visible top. Only town / farm paving has a physical level above it.
     walk=corners(np.where(pad<=0,0,y))
     stream=bytearray()

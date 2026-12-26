@@ -300,6 +300,14 @@ func run(w,path):
 						w.set_hour(h)
 						await snap(w,path,b.address+"-%d-%04d"%[i,h])
 			return
+		if "lawns" in w.args:
+			for key in ["elm","driver","mill_edge","laurel_walk","ridge_walk","traverse","elm_gate"]:
+				var marks={"mill_edge":[-255,2.,17.,-236,1.1,12.],"laurel_walk":[-287,1.71,89.,-256,1.02,106.],"ridge_walk":[-55,2.5,-350,-75,1.,-370],"traverse":[-200,44,122,-202,0,171],"elm_gate":[-182,1.65,149,-167,.48,166]}
+				pose(w,marks.get(key,SPOTS.get(key)))
+				for h in [480,930]:
+					w.set_hour(h)
+					await snap(w,path,key+"-%04d"%h)
+			return
 		if "gardens" in w.args:
 			for row in w.street.plan.yards:
 				var b=row[2]

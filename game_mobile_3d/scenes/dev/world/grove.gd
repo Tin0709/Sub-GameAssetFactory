@@ -328,6 +328,18 @@ func seed_strip(key:Vector2i,state:Array):
 			var z=key.y+j
 			var idx:=line+i
 			var k:int=pixels[3*idx]
+			if k==13:
+				var weight:=pixels[3*idx+2]/255.
+				if weight>0.:
+					# Separate sequence keeps surrounding foliage stable as yards change.
+					var bits:=hash(Vector2i(x,z))
+					if (bits&255)<weight*189.:
+						var angle:=float((bits>>8)&255)*.02454
+						var size:=.41+.42*weight+.001*float((bits>>16)&255)
+						var loc:=Vector3(x+.5,heights[idx],z+.5)
+						if not groups.has(4):groups[4]=[]
+						groups[4].append(Transform3D(Basis(Vector3.UP,angle).scaled(Vector3(.89,size,.89)),loc))
+				continue
 			if k==4 or k==9 or (k>=11 and k<=14):continue
 			if k<=2 and pixels[3*idx+2]==255:continue
 			var row:=k>=6 and k<=8

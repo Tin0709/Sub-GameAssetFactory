@@ -46,7 +46,7 @@ func bake(district,land):
 				for x in range(2,30):
 					if pixels[idx]==13:
 						# Render-only address; keep physical land classes untouched.
-						pixels[idx]=20
+						pixels[idx]=20+roundi(pixels[idx+2]*7./255.)
 						pixels[idx+1]=int(corner.x/PITCH)+x
 						pixels[idx+2]=int(corner.y/PITCH)+z
 					idx+=3
