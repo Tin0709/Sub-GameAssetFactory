@@ -42,7 +42,7 @@ const LOTS = {
 	"Park-2":["Mays","Setback bungalow",5.97,5.24,"front",2.91,[1.61,1.61,2.09],"woodshed",0,2,"study","b96850","574139",.1],
 	"Park-3":["Ellison","Hipped cottage",6.13,5.02,"hip",2.85,[6.13,6.13,2.23],"bay",-1,0,"sew","e1cd94","415861",.04],
 	"Park-4":["Foster","L ranch",7.45,4.59,"cross",2.04,[1.68,4.74,1.66],"none",1,1,"den","a4513e","4e4843",-.14],
-	"Six-1":["Cobb","Railyard cabin",5.93,5.96,"front",2.57,[4.65,1.73,2.54],"none",-1,0,"study","976446","5c3932",.12],
+	"Six-1":["Cobb","Railyard cabin",5.93,5.96,"front",2.57,[5.93,1.73,2.54],"none",-1,0,"study","976446","5c3932",.12],
 	"Six-2":["Dunbar","Saltbox",6.83,4.99,"salt",3.65,[1.64,1.64,1.81],"none",1,2,"child","e2d1b6","455964",0.],
 	"Six-3":["Barton","Ranch",6.44,4.63,"side",1.59,[1.68,4.66,1.73],"bay",-1,1,"sew","a8503b","5b5044",.11],
 	"Six-4":["Rowe","Gambrel bungalow",6.06,5.74,"barn",3.64,[6.06,6.06,2.35],"woodshed",0,2,"study","82969e","454647",-.16]
@@ -214,6 +214,9 @@ func under_roof(f:Vector3)->bool:
 		var extension=3.58 if spec[7]=="car" else 2.64 if spec[7]=="woodshed" else 2.
 		var run=6.51 if spec[7]=="car" else 3.84 if spec[7]=="woodshed" else 4.48
 		under=under or Rect2(width,-depth if spec[7]=="woodshed" else depth-run,extension,run).grow(margin).has_point(pt)
+	if address in Frontage.RETURN:
+		var size=Frontage.RETURN[address]
+		under=under or Rect2(-width-size[0],depth-size[1],size[0],size[1]+porch[2]).grow(margin).has_point(pt)
 	cover.inside=under
 	return under
 
@@ -377,6 +380,7 @@ func build_entry():
 		hit((end+post)*.5,.48,face-.185,gap,.96,.129)
 
 	Frontage.porch(self)
+	Frontage.wrap(self)
 
 func build_wing():
 	var wing=spec[7]

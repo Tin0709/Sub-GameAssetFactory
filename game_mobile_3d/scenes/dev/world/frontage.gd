@@ -1,12 +1,16 @@
 extends RefCounted
 ## Permanent parcel choices. Projected rooms replace their original wall opening.
 const BAY={
+	"Mill-0":[-1,.89,2.75],"Ridge-2":[-1,1.81,3.72],
+	"Oak-1":[-1,1.39,3.12],"Six-3":[-1,.94,2.94],
 	"Elm-1":[-1,1.04,3.35],"Elm-8":[1,1.31,3.24],
 	"Elm-7":[1,1.72,3.61],"Park-4":[-1,2.12,3.7],
 	"Ridge-5":[-1,1.24,3.04],"Laurel-3":[-1,1.05,2.94],
 	"Six-2":[1,1.36,3.35],"Mill-4":[-1,1.5,3.49]
 }
 const DORMERS={
+	"Oak-4":[[-2.75,1.12,.84],[.0,1.13,.91],[2.75,1.12,.84]],
+	"Park-1":[[2.85,1.98,1.08]],"Six-4":[[0.,2.4,1.18]],
 	"Elm-0":[[0.,1.27,.89]],"Elm-3":[[2.83,1.16,1.12]],
 	"Elm-9":[[-3.32,1.13,1.23],[3.32,1.13,1.23]],
 	"Park-3":[[-2.28,1.67,1.04]],"Oak-6":[[3.46,1.13,1.24]],
@@ -77,7 +81,9 @@ static func roof_details(k):
 		# shingle at its base rather than burying it halfway into the pitch.
 		var course_count=ceili((k.depth+.49)/.47)
 		var rise_step=k.spec[5]/course_count
-		var height=3.063+ceil((1.-z/(k.depth+.49))*course_count)*rise_step
+		var step=ceil((1.-z/(k.depth+.49))*course_count)
+		if k.spec[4]=="barn":step=minf(step*1.57,.27*course_count+step*.73)
+		var height=3.063+step*rise_step
 		k.at(x,height,z)
 		var back=1.46
 		k.box(0,.327,-back*.5,2.*half-.3,1.632,back,k.paint,k.WOOD)
@@ -101,7 +107,7 @@ static func roof_details(k):
 		k.box(0,4.196,.113,1.267,.901,.164,k.trim,k.WOOD,.014)
 		for i in 5:k.box(0,3.917+.142*i,.199,1.05,.086,.047,k.accent,k.WOOD,.005)
 
-const SCREEN={"Elm-5":-1,"Ridge-4":1,"Park-3":-1,"Oak-5":1}
+const SCREEN={"Mill-3":-1,"Ridge-6":1,"Elm-5":-1,"Ridge-4":1,"Park-3":-1,"Oak-5":1}
 static func porch(k):
 	if not k.address in SCREEN:return
 	var s=SCREEN[k.address]
@@ -127,7 +133,7 @@ static func porch(k):
 	for y in [.926,1.958,2.48]:k.box(0,y,0,run,.123,.179,k.trim,k.WOOD,.009)
 	k.hit(0,1.164,0,run,2.328,.176)
 
-const ENCLOSED=["Elm-4","Oak-2","Laurel-1","Mill-2"]
+const ENCLOSED=["Laurel-4","Elm-4","Oak-2","Laurel-1","Mill-2"]
 static func motor_house(k,run,extent):
 	if not k.address in ENCLOSED:return
 	# Side wall at the outboard line, leaving the full driveway open.
@@ -140,3 +146,40 @@ static func motor_house(k,run,extent):
 	for j in 5:
 		k.box(extent*.5,2.379,run*.5-.491-j*.471,extent-.504,.101,.457,k.trim,k.RIB,.009)
 	k.box(extent*.5,2.391,-run*.5,extent,.21,.167,k.trim,k.WOOD,.011)
+
+# Corner porch returns face the side yard. The open path stays on the
+# left of the building; no side slab or rail crosses a right-hand drive.
+const RETURN={"Ridge-1":[1.79,3.88],"Ridge-3":[2.19,5.62],"Six-1":[1.65,4.36]}
+static func wrap(k):
+	if not k.address in RETURN:return
+	var p=RETURN[k.address]
+	var reach=p[0]
+	var length=p[1]
+	var left=-k.width-reach
+	var face=k.depth+k.spec[6][2]
+	var back=k.depth-length
+	var span=face-back
+	var cx=left+reach*.5
+	var cz=(face+back)*.5
+	k.layer="outside"
+	# The front porch slab already extends .205 m past its post.
+	k.at(0,0,0)
+	k.box(cx,-.044,k.depth-length*.5,reach,.12,length,k.HONEY,k.WOOD,.009)
+	k.box(cx-.105,-.044,(face+k.depth)*.5,reach-.21,.12,face-k.depth,k.HONEY,k.WOOD,.009)
+	k.box(left+.16,2.49,cz,.232,.219,span,k.accent,k.WOOD,.011)
+	k.box(cx,2.489,face-.185,reach,.222,.227,k.accent,k.WOOD,.011)
+	for j in 4:
+		var z=back+.175+(span-.36)*j/3.
+		k.base(left+.16,1.201,z,.241,2.402,.241,k.trim,k.WOOD)
+		k.box(left+.16,.255,z,.357,.528,.357,k.paint,k.BRICK,.014)
+		if j==3:continue
+		var step=(span-.36)/3.
+		for y in [.28,.836]:k.box(left+.16,y,z+step*.5,.126,.113,step-.22,k.trim,k.WOOD,.008)
+		k.hit(left+.16,.44,z+step*.5,.124,.881,step-.216)
+	k.layer="roof"
+	# Project the roof right up to the adjoining lean-to and cap the seam.
+	for j in 4:
+		var step=(reach+.19)/4.
+		var x=-k.width-(j+.5)*step
+		k.box(x,2.949-j*.087,cz,step,.186,span+.49,k.spec[12],k.RIB,.012)
+	k.box(-k.width-.22,3.06,(face+k.depth)*.5,.331,.151,face-k.depth+.38,k.trim,k.METAL,.013)
