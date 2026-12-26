@@ -1,7 +1,17 @@
 extends "res://tests/creek_048b.gd"
 # Replays only in a private review_dir. Run once with proof0 before changing
 # geometry. proof1 locks world-space framing to both versions' bounds.
+func keep_budget():
+	if is_instance_valid(lab) and not lab.foreground:
+		lab.foreground=true
+		Engine.max_fps=120
+		OS.low_processor_usage_mode=false
+
 func run():
+	process_frame.connect(keep_budget)
+	if OS.get_cmdline_user_args()[1] in ["final","measure","galleryJoined"]:
+		await super.run()
+		return
 	var args=OS.get_cmdline_user_args()
 	base_dir=args[0]
 	mode=args[1]
