@@ -76,11 +76,11 @@ func build(index:int):
 	beam(Vector3(7.1,5.228,7.477),Vector3(5.401,4.124,7.477),.19,HONEY)
 	beam(Vector3(6.766,0.,7.433),Vector3(5.46,4.171,7.477),.143,OAK)
 	for j in 3:
-		frame=Transform3D(Basis(Vector3.UP,-.67+.19*j),Vector3(5.796,.086+.107*j,6.399))
+		frame=Transform3D(Basis(Vector3.UP,-.67+.19*j),Vector3(5.796,.0585+.103*j,6.399))
 		box(0,0,0,2.051,.103,.434,ROOFING,METAL)
 	at(6.654,0,9.23)
 	for j in 4:
-		frame=Transform3D(Basis(Vector3.UP,j*.346),Vector3(5.409,.094+.152*j,8.739))
+		frame=Transform3D(Basis(Vector3.UP,j*.346),Vector3(5.409,.078+.142*j,8.739))
 		box(0,0,0,1.988,.142,.376,SHADE,WOOD)
 	layer="story"
 	at(-3.91,0,7.572,-23.)
@@ -138,7 +138,7 @@ func gambrel():
 				box(x,y+.074,s*10.633,.5,thick,.164,IVORY,WOOD)
 		for s in [-1,1]:
 			box(side*1.45,6.083,s*10.116,.162,3.796,.233,IVORY,WOOD)
-			box(side*1.112,9.,s*10.233,.327,.82,.104,BARN,WOOD)
+			box(side*1.112,9.,s*10.19,.327,.82,.104,BARN,WOOD)
 		for z in [-9.698,-5.,0.,5.,9.698]:
 			beam(Vector3(side*7.101,5.198,z),Vector3(side*4.752,8.174,z),.264,PINE)
 			beam(Vector3(side*4.752,8.174,z),Vector3(0,10.212,z),.253,PINE)

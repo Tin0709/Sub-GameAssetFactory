@@ -205,8 +205,10 @@ func dining()->void:
 		chair(.23,.789)
 		frame=save
 
-func kitchen(c)->void:
-	# 3.92 m run. Range, sink and fridge.
+func kitchen(c,fit_x:=1.,back_depth:=.48)->void:
+	# Same modular run in each house. Fit across the alcove, keep heights/depths fixed.
+	var start:=frame
+	frame=frame.scaled_local(Vector3(fit_x,1.,1.))
 	part_name="Tủ bếp"
 	tag_item("kitchen","Bếp và bồn rửa","kitchen",furnishing_slot,c,"living.gd::kitchen")
 	hit(0,.43,0,3.04,.856,.742)
@@ -217,7 +219,8 @@ func kitchen(c)->void:
 		box(x,.495,.405,.411,.667,.077,c,ink(23,WOOD),0.,0.,true)
 		box(x-.099,.684,.471,.055,.178,.061,SILVER,METAL,.012)
 		if i==4:
-			box(x,1.995,-.158,.426,.832,.441,c,WOOD,.015)
+			var front:=.0625
+			box(x,1.995,(front-back_depth)*.5,.426,.832,front+back_depth,c,WOOD,.015)
 			box(x,1.995,.067,.409,.811,.054,Color(c).lightened(.09),WOOD,.01,0.,true)
 			box(x+.115,1.751,.104,.047,.17,.052,SILVER,METAL,.008)
 	part_name="Chậu rửa"
@@ -229,7 +232,7 @@ func kitchen(c)->void:
 	for i in 4:
 		box(-1.276+i%2*.395,.96,-.19+floorf(i*.5)*.388,.312,.041,.292,INK,ink(29,METAL))
 	box(-1.08,1.795,-.164,.896,.174,.523,CREAM,METAL,.021)
-	box(-1.08,1.794,-.448,.842,.127,.057,IRON,METAL,.006)
+	box(-1.08,1.794,-(.422+back_depth)*.5,.842,.127,back_depth-.422,IRON,METAL,.006)
 	box(-1.08,1.702,-.171,.693,.021,.321,IRON,RIB,.004)
 	end_item()
 	tag_item("fridge","Tủ lạnh","kitchen",furnishing_slot,"base","living.gd::kitchen")
@@ -238,6 +241,7 @@ func kitchen(c)->void:
 		box(-1.989,.674+i*.938,.427,.858,1.253-i*.689,.092,MILK,print_face(38+i,METAL))
 		box(-1.672,1.033+i*.473,.506,.063,.333,.066,IRON,METAL)
 	end_item()
+	frame=start
 
 func laundry()->void:
 	tag_item("laundry","Máy giặt","utility",furnishing_slot,"base","living.gd::laundry")

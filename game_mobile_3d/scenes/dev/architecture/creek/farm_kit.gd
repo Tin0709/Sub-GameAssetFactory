@@ -84,6 +84,7 @@ func planting(f,stage:int):
 			for j in 6:f.shrub(Vector3(s*(width-.41*j),0.,depth+.42),.558,true)
 
 func pendant(x,y,z,top):
+	var original:=frame
 	at(x,0,z)
 	lamps_at[0].append(Vector2(x,z))
 	box(0,(top+y)*.5,0,.041,top-y,.041,INK,METAL)
@@ -91,6 +92,7 @@ func pendant(x,y,z,top):
 	box(0,y,0,.644,.118,.625,IRON,METAL)
 	box(0,y-.153,0,.291,.216,.282,BULB,CHINA,.04,1.48)
 	emitter(0,y-.27,0,6.4,1.54,1)
+	frame=original
 
 func rails(slot,n,gated:=false):
 	var old=frame

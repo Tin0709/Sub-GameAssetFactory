@@ -422,7 +422,7 @@ func dispatch():
 	end_item()
 	at(9.42,.821,2.335)
 	books(0,0,0,4)
-	at(9.994,0,4.613,-90)
+	at(5.57,0,6.36,180)
 	cabinet(0,0)
 	at(8.378,2.143,2.138)
 	print_at("district_map","Bản đồ Sycamore Fork",66,1.528,1.515)

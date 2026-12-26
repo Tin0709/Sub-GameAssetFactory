@@ -464,7 +464,7 @@ func sanctuary():
 	for z in [-4.95,.05,2.55]:
 		for s in [-1,1]:pendant(2.44*s,z,5.13,3.71)
 	pendant(0,-2.45,5.13,3.71)
-	pendant(0,5.05,3.05,2.563)
+	pendant(0,5.05,5.13,2.563)
 	foyer()
 
 func pendant(x,z,h,y):
@@ -495,21 +495,21 @@ func pew(slot):
 
 func foyer():
 	layer="decor"
-	at(5.002,0,4.737,-90)
+	at(5.162,0,4.737,-90)
 	tag_item("parishboard","Bảng sinh hoạt","decor","foyer","supper",FILE+"foyer")
 	box(0,1.55,0,1.897,1.287,.14,FRAME,WOOD,.024)
 	box(0,1.552,.083,1.798,1.199,.04,MAPLE,WOOD)
 	box(-.437,1.598,.12,.784,.899,.041,WHITE,print_tile(7))
 	box(.418,1.613,.12,.77,.887,.038,LINEN,CLOTH)
-	word("STATION 1",.418,1.884,.144,.016,CARMINE,0.)
+	word("STATION 1",.418,1.884,.144,.012,CARMINE,0.)
 	box(.434,1.531,.154,.616,.423,.032,WHITE,print_tile(10))
 	end_item()
-	at(-4.661,0,4.751,90)
+	at(-4.731,0,4.751,90)
 	furnishing_slot="leaflets"
 	table(1.78,.777,.857)
 	for j in 3:box((j-1)*.466,.903,0,.332,.089,.453,[LINEN,BRASS,WINE][j],CLOTH,.008)
-	box(0,1.695,-.461,1.367,.45,.076,SLATE,WOOD,.021)
-	word("WELCOME",0,1.697,-.414,.042)
+	box(0,1.695,-.461,1.89,.45,.076,SLATE,WOOD,.021)
+	word("WELCOME",0,1.697,-.414,.034)
 	at(-2.121,0,5.517,180)
 	tag_item("offering","Hòm quyên góp","decor","altar","maple",FILE+"foyer")
 	base(0,.487,0,.541,.974,.544,MAPLE,WOOD)
@@ -534,7 +534,7 @@ func fellowship():
 	layer="decor"
 	at(-10.75,0,-7.734)
 	furnishing_slot="supper"
-	kitchen(MOSS)
+	kitchen(MOSS,1.,.503)
 	at(-8.656,0,-7.734)
 	tag_item("percolator","Bình cà phê cộng đồng","kitchen","urn","steel",FILE+"fellowship")
 	base(0,.445,0,.963,.89,.761,MOSS,WOOD)
@@ -633,7 +633,7 @@ func shelter():
 		at(2.827*s,0,3.201)
 		box(0,.256,0,.753,.512,.363,FRAME,WOOD,.044)
 		box(0,.514,0,.208,.098,.09,IRON,METAL)
-	at(5.002,0,4.737,-90)
+	at(5.162,0,4.737,-90)
 	box(-.439,1.56,.158,.823,1.063,.022,WHITE,print_tile(8))
 	at(-9.885,0,-3.897,90)
 	for j in 3:

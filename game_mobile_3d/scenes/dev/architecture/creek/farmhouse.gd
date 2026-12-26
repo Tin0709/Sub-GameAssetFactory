@@ -69,7 +69,8 @@ func front_porch():
 	box(0,.516,0,2.114,.177,.741,CEDAR,WOOD)
 	for j in 4:box(0,.73+j*.155,-.312,2.045,.126,.093,HONEY,WOOD)
 	for s in [-1,1]:
-		box(.902*s,.979,0,.077,.981,.093,IRON,METAL)
+		box(.902*s,1.523,0,.059,2.01,.071,IRON,METAL)
+		box(.888*s,.838,-.366,.093,.677,.076,CEDAR,WOOD)
 		box(.947*s,.847,0,.153,.11,.75,HONEY,WOOD)
 	box(0,.643,.06,1.715,.139,.53,MOSS,CLOTH,.05)
 	end_item()
@@ -105,7 +106,14 @@ func service():
 	box(.705,1.521,.054,1.221,1.363,.051,trim,369*32+METAL)
 	at(0,0,-7.398)
 	layer="roof"
-	for i in 7:box(0,3.18-.063*i,1.485-i*.555,5.065,.194,.555,"3c4c4f",METAL)
+	for i in 7:
+		var z:=1.485-i*.555
+		var y:=3.18-.063*i
+		box(0,y,z,5.065,.194,.555,"3c4c4f",METAL)
+		var rise:=y-.097-2.898
+		if rise>0.:
+			for s in [-1.,1.]:
+				box(2.301*s,2.898+.5*rise,z,.232,rise,.555,paint,WOOD)
 	box(0,2.819,0,.261,.169,.314,BULB,CHINA,.025,.914)
 	emitter(0,2.627,0,3.54,1.12,1)
 	layer="decor"
@@ -113,7 +121,7 @@ func service():
 	at(-1.834,0,-7.435,90)
 	tag_item("bootrack","Bốt và áo lao động","utility","boots","pine",FILE+"service")
 	base(0,.318,-.195,1.948,.636,.257,CEDAR,WOOD)
-	box(0,1.73,-.236,1.966,.151,.125,HONEY,WOOD)
+	box(0,1.73,-.263,1.966,.151,.179,HONEY,WOOD)
 	for x in [-.43,.32]:
 		sculpt(Form.COAT,x,1.21,-.091,.686,1.037,.19,DENIM if x<0 else MOSS,print_face(95,CLOTH,Faces.PAIR))
 		for s in [-1,1]:boot(x+.109*s,0,.179,.174,.431,.387,WARD_BOOT)
@@ -128,14 +136,17 @@ func service():
 	end_item()
 const WARD_BOOT="543426"
 
-func tv_z():return 4.035
+func lounge_axis()->float:return -3.022
+func supply_x()->float:return -4.45
 
 func upper_east():
 	var start=furniture_rows.size()
 	furnishing_slot="loft"
-	at(3.888,H,-1.317,180)
+	at(3.89,H,-2.757)
+	box(0,.005,0,2.84,.018,5.335,"bfb9a5",TILE)
+	at(3.888,H,-1.234,180)
 	washroom(true)
-	at(4.994,H,-3.244,-90)
+	at(4.86,H,-3.244,-90)
 	tub()
 	for i in range(start,furniture_rows.size()):furniture_rows[i].slot="up-"+str(furniture_rows[i].slot)
 	furnishing_slot="guest"
@@ -144,7 +155,7 @@ func upper_east():
 	at(2.994,H,.721)
 	chest(.779,2)
 	lamp(.691)
-	at(4.868,H,4.528,-90)
+	at(4.868,H,4.34,-90)
 	wardrobe()
 
 func observe(loc:Vector3,follow:bool,force:bool,inspect_lower:bool,dist:float,close:bool,eye:Vector3)->void:

@@ -264,6 +264,11 @@ func hit(x,y,z,w,h,d)->void:
 	shape.size=Vector3(w,h,d)
 	body.shape=shape
 	body.transform=frame.translated_local(Vector3(x,y,z))
+	# Keep room-specific fitting in BoxShape dimensions, never in a non-uniform physics basis.
+	var scale_fit:=frame.basis.get_scale()
+	if not scale_fit.is_equal_approx(Vector3.ONE):
+		shape.size*=scale_fit.abs()
+		body.transform=body.transform.orthonormalized()
 	solid.add_child(body)
 
 func base(x,y,z,w,h,d,c,kind:=0,edge:=.018)->void:

@@ -258,7 +258,7 @@ func facade(x,z,yaw:float,half:float,holes:Array)->void:
 					box(tx,(lo+2.36)*.5,.207,.376,2.36-lo,.139,accent,WOOD,.016)
 					for k in 6:box(tx,lo+.16+k*(2.06-lo)/5.,.289,.291,.076,.048,Color(accent).lightened(.094),WOOD,.008)
 			if yaw==0.:
-				box(cx,2.468,-.299,w+.59,.066,.071,WALNUT,WOOD,.01)
+				box(cx,2.446,-.272,w+.59,.066,.071,WALNUT,WOOD,.01)
 				for s in [-1,1]:
 					for i in 3:box(cx+s*(.5*w-.123+i*.118),1.608,-.281-i%2*.075,.139,1.629,.107,[MOSS,"bc7351","66798a"][style] if i==1 else LINEN,CLOTH,.028)
 		last=b
@@ -364,7 +364,7 @@ func ranch()->void:
 	for i in 5:box(6.247+.825*i,2.938-i*.07,1.05,.825,.197,7.434,"526568",RIB,.014)
 	layer="outside"
 	at(7.86,0,-.5)
-	box(0,2.622,0,.96,.127,.273,IRON,METAL,.014)
+	box(0,2.634,0,.96,.157,.273,IRON,METAL,.014)
 	box(0,2.52,0,.88,.082,.211,BULB,GLAZE,.011,1.1)
 	emitter(0,2.288,0,4.1,2.26,3)
 	at(0,0,0)
@@ -375,7 +375,8 @@ func ranch()->void:
 		base(9.679,1.756,z,.307,1.693,.307,trim,WOOD)
 		box(7.82,2.51,z,4.04,.231,.28,trim,WOOD,.013)
 	box(9.81,2.592,1.065,.23,.28,7.445,trim,WOOD,.015)
-	base(7.62,1.222,-2.399,3.565,2.444,.213,paint,BRICK)
+	base(7.63925,.447,-2.399,3.6035,.894,.213,paint,BRICK,0.)
+	base(7.6815,1.669,-2.399,3.688,1.55,.213,paint,BRICK,0.)
 	zone(2.21,2.586,7.912,4.58,"Phòng khách")
 	zone(3.57,-2.77,4.43,4.313,"Bếp")
 	zone(-.35,-3.411,3.212,2.97,"Phòng tắm")
@@ -456,13 +457,15 @@ func decay()->void:
 	layer="story"
 	at(entrance-1.667,0,depth+1.21)
 	if style==1:at(-3.73,0,6.03)
-	if style==2:at(2.198,0,7.015)
+	if style==2:at(supply_x(),0,7.015)
 	box(0,.302,0,.811,.59,.529,"966239",WOOD,.019)
 	for j in 3:box(0,.149+j*.174,.273,.829,.114,.036,HONEY,WOOD,.006)
 	for j in 3:
 		box(-.26+j*.247,.738,0,.177,.268,.176,[WINE,MOSS,DENIM][j],METAL,.027)
 		box(-.26+j*.247,.878,0,.179,.028,.179,SILVER,METAL,.009)
 	box(.173,.618,.175,.397,.023,.179,PAPERWHITE,CLOTH,.005)
+
+func supply_x()->float:return 2.198
 
 func furnish()->void:
 	layer="decor"
@@ -481,7 +484,7 @@ func furnish()->void:
 	furnishing_slot="lounge"
 	at(-3.697,1.816,-.1185,180)
 	landscape()
-	at(.44,0,3.96)
+	at(1.58,0,4.324)
 	chest(.822,2)
 	lamp(.691)
 	at(3.113,0,2.53)
@@ -510,15 +513,15 @@ func furnish()->void:
 	at(-4.698,0,-.562,180)
 	wardrobe()
 	furnishing_slot="child"
-	at(-4.631,0,3.27,180)
+	at(-4.631,0,3.342,180)
 	bed("b75d44",1.201)
 	at(-3.146,0,4.052,180)
 	chest()
 	books(-.451,.941,0,5)
-	at(-4.813,0,.724)
+	at(-5.146,0,.919,90)
 	table(1.15,.661,.791)
 	computer(0,.791,0,true)
-	at(-4.7,0,1.48)
+	at(-4.408,0,.919,90)
 	chair(0,0)
 	at(.022,0,-3.571)
 	washroom(true)
@@ -614,7 +617,9 @@ func porch_home()->void:
 	for i in 3:
 		box(0,.461,-.188+.227*i,2.28,.092,.211,CEDAR,WOOD,.01)
 		box(0,.649+i*.177,-.301,2.263,.15,.083,HONEY,WOOD,.009)
-	for k in [-1,1]:box(.963*k,.74,-.341,.106,.632,.098,CORD,WOOD,.009)
+	for k in [-1,1]:
+		box(.963*k,.74,-.341,.106,.632,.098,CORD,WOOD,.009)
+		box(.963*k,.379,.03,.121,.087,.653,CORD,WOOD)
 	end_item()
 	at(3.971,0,5.452)
 	furnishing_slot="porch"
@@ -651,8 +656,8 @@ func quilting()->void:
 	table(.745,.78,.503)
 	mug(0,.51,0,LINEN)
 	furnishing_slot="kitchen"
-	at(-2.64,0,-3.879)
-	kitchen("829580")
+	at(-2.656,0,-3.879)
+	kitchen("829580",.94,.456)
 	at(-3.464,0,-1.377,90)
 	dining()
 	at(.031,0,-3.233)
@@ -778,15 +783,16 @@ func stairs(offset_x:=0.)->void:
 
 func stargazing()->void:
 	furnishing_slot="lounge"
-	at(-3.491,0,1.022)
+	var axis:=lounge_axis()
+	at(axis,0,1.022)
 	sofa("507578")
-	at(-3.59,0,2.67)
+	at(axis,0,2.67)
 	quilt(0,0,2.75,2.227,"665a67",LINEN)
 	table(1.452,.764,.43)
 	books(-.49,.433,.117,3)
-	at(-3.472,1.954,.1185)
+	at(axis,1.954,.1185)
 	landscape()
-	at(-4.797,0,tv_z(),90)
+	at(axis,0,4.808,180)
 	crt()
 	at(-3.373,0,-4.264)
 	washroom(true)
@@ -795,8 +801,8 @@ func stargazing()->void:
 	at(-2.089,0,-.715,180)
 	laundry()
 	furnishing_slot="kitchen"
-	at(3.819,0,-4.956)
-	kitchen("778ca0")
+	at(3.743,0,-4.956)
+	kitchen("778ca0",.98,.479)
 	at(4.782,0,-1.42,-90)
 	chest(1.391)
 	books(-.5,.94,.04,5)
@@ -830,7 +836,7 @@ func stargazing()->void:
 	end_item()
 	upper_east()
 
-func tv_z():return 3.272
+func lounge_axis()->float:return -3.491
 
 func upper_east()->void:
 	furnishing_slot="study"
@@ -938,7 +944,7 @@ func yards()->void:
 		box(0,.923,0,1.389,.11,.418,WINE,WOOD,.021)
 		end_item()
 	layer="story"
-	at([2.934,3.14,-3.26][style],0,depth+.399)
+	at([2.934,3.14,-3.26][style],0,depth+(.2735 if style==0 else .3185))
 	for i in 2:
 		var old:=frame
 		frame=old.translated_local(Vector3(0.,1.24+i*.555,0.)).rotated_local(Vector3.BACK,(-.125 if i==0 else .196))
