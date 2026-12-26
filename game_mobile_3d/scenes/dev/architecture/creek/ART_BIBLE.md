@@ -39,6 +39,6 @@ Xem [nhật ký và kiểm chứng](CP045.md). Kế tiếp trong cùng Goal là 
 - Chụp cùng camera khi bật và tắt đèn, đo cả mặt nhận sáng. Đăng ký emitter theo tầng và nhóm, giới hạn nguồn gần bằng practicals. Tách trường sáng nền khỏi mặt ngoài. Giữ bóng vật cản khi cắt mái.
 - Trước khi đề nghị duyệt, thêm tuyến qua từng cửa vào creek_travel.gd. Đi xuyên cửa, quay, dùng thiết bị rồi về, cả hai trạng thái. Kiểm tra thêm bằng creek_precision.py và creek_light_check.py. Giữ ảnh, bảng số và video ở local.
 
-### 04.8A · Thử nghiệm nội thất
+### 04.8B · Nội thất và đạo cụ
 
-Sau [Inspector CP04.7](CP047.md), đọc [quy tắc dựng, atlas và kiểm tra CP04.8A](CP048A.md). Mới thử bốn nhóm trong bố cục D. Chờ duyệt hình trước khi mở rộng các mẫu khác.
+Đọc [Furniture Art Bible](CP048B.md) cho mọi nội thất và đạo cụ mới. Phương pháp CP04.8A đã được duyệt. [Bốn mẫu thử](CP048A.md) còn dùng để kiểm mối nối và so sánh ngay trong [Inspector](CP047.md). Kết quả hình ảnh 04.8B đang chờ duyệt.
