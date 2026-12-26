@@ -86,8 +86,8 @@ func illumination(x:float,z:float,level:int)->Color:
 	var edge:=minf(width-absf(x),depth-absf(z))
 	if edge<-.6 and z<depth:return Color(1,0,0,0)
 	var sky:=.18+.47*exp(-maxf(0,edge)*.76)
-	var fill:=.085
-	for p:Vector2 in lamps_at[level]:fill+=.518/(1.+.83*p.distance_squared_to(Vector2(x,z)))
+	var fill:=.136
+	for p:Vector2 in lamps_at[level]:fill+=.659/(1.+.685*p.distance_squared_to(Vector2(x,z)))
 	var spill:=exp(-.44*(z-depth)*(z-depth)-.48*(x-entrance)*(x-entrance))
 	return Color(sky,minf(.89,fill),spill,smoothstep(-.12,.25,edge))
 
@@ -116,6 +116,7 @@ func observe(loc:Vector3,follow:bool,force:bool,inspect_lower:bool,dist:float,cl
 	if f.y>2.35:floor_index=1
 	if f.y<1.95:floor_index=0
 	var inside:=cover.crosses(f)
+	if style==2 and absf(f.x)<1.932 and f.z>depth and f.z<8.1:inside=true
 	if style==0 and Rect2(5.5,-2.6,4.56,7.5).has_point(Vector2(f.x,f.z)):inside=true
 	if style==1 and (Rect2(-5.5,4.,11.,3.21).has_point(Vector2(f.x,f.z)) or Rect2(-4.92,-7.85,3.22,3.622).has_point(Vector2(f.x,f.z))):inside=true
 	cut=force or (follow and inside)
@@ -135,7 +136,7 @@ func observe(loc:Vector3,follow:bool,force:bool,inspect_lower:bool,dist:float,cl
 		if upper and layers.has("decor_up"):layers.decor_up.visible=show_inside
 
 func room(p:Vector3)->String:
-	if style==1 and p.z< -4.8 and absf(p.x+3.34)<1.6:return "Nhà giặt"
+	if style==1 and p.z< -5.7 and absf(p.x+3.34)<1.6:return "Nhà giặt"
 	if style==1 and p.z>4.53 and p.z<7.:return "Hiên"
 	if style==0 and p.x>5.7 and p.z<4.7 and p.z> -2.49:return "Hiên xe"
 	if style==2 and absf(p.x)<.95 and absf(p.z)<2.69:return "Cầu thang"
@@ -279,8 +280,8 @@ func ranch()->void:
 	partition(-1.96,-2.45,90,4.9,-1.235)
 	partition(-1.96,2.45,90,4.9,1.218)
 	partition(-3.835,0,0,3.75)
-	partition(-.35,-1.12,0,3.22,0.)
-	partition(1.26,-3.01,90,3.78)
+	partition(-.35,-1.923,0,3.22,0.)
+	partition(1.26,-3.4115,90,2.977)
 	cap()
 	gable(0,0,6.29,5.51,3.223,1.861,"514c49",10,1.04)
 	# Open carport tied into the eaves, shallow mono-pitch roof and masonry piers.
@@ -297,11 +298,11 @@ func ranch()->void:
 	base(7.856,1.201,-2.399,3.418,2.49,.213,paint,BRICK)
 	zone(2.21,2.586,7.912,4.58,"Phòng khách")
 	zone(3.57,-2.77,4.43,4.313,"Bếp")
-	zone(-.35,-3.09,3.212,3.78,"Phòng tắm")
+	zone(-.35,-3.411,3.212,2.97,"Phòng tắm")
 	zone(-3.8,-2.45,3.84,4.83,"Phòng ngủ")
 	zone(-3.8,2.45,3.84,4.83,"Phòng nhỏ")
-	stops=[["Lối vào",-.68,6.2],["Phòng khách",.445,1.46],["Bếp",2.32,-2.87],["Phòng ngủ",-3.11,-1.27],["Phòng nhỏ",-3.07,1.384],["Phòng tắm",-.26,-2.41],["Hiên xe",7.88,1.52],["Vườn sau",-.7,-6.5]]
-	shots=[["Mặt tiền",9,3,16,0,1.69,2],["Phòng khách",2.389,1.65,.158,3.237,.913,3.18],["Bếp",1.48,1.635,-.55,3.68,1.14,-4.53],["Phòng ngủ",-2.461,1.67,-.81,-3.997,.881,-3.647],["Phòng nhỏ",-2.45,1.58,.88,-4.22,1.12,3.77],["Phòng tắm",.556,1.598,-1.56,-.361,1.09,-4.2],["Xưởng",8.44,1.58,2.21,7.6,1.28,-2.25],["Cúp cá",8.01,1.513,-.168,7.96,1.32,-1.78]]
+	stops=[["Lối vào",-.68,6.2],["Phòng khách",.445,1.46],["Bếp",2.32,-2.87],["Phòng ngủ",-3.11,-1.27],["Phòng nhỏ",-3.07,1.384],["Phòng tắm",-.26,-2.588],["Hiên xe",7.88,1.52],["Vườn sau",-.7,-6.5]]
+	shots=[["Mặt tiền",9,3,16,0,1.69,2],["Phòng khách",2.389,1.65,.158,3.237,.913,3.18],["Bếp",1.48,1.635,-.55,3.68,1.14,-4.53],["Phòng ngủ",-2.461,1.67,-.81,-3.997,.881,-3.647],["Phòng nhỏ",-2.45,1.58,.88,-4.22,1.12,3.77],["Phòng tắm",.53,1.598,-2.184,-.361,1.09,-4.2],["Xưởng",8.44,1.58,2.21,7.6,1.28,-2.25],["Cúp cá",8.01,1.513,-.168,7.96,1.32,-1.78]]
 
 func garden()->void:
 	layer="outside"
@@ -367,6 +368,8 @@ func decay()->void:
 		box(x,k*.139,depth+.289,.26,.252,.166,[MOSS,"476436","718742"][k%3],CLOTH,.029)
 	layer="story"
 	at(entrance-1.667,0,depth+1.21)
+	if style==1:at(-3.73,0,6.03)
+	if style==2:at(2.198,0,7.015)
 	box(0,.302,0,.811,.59,.529,"966239",WOOD,.019)
 	for j in 3:box(0,.149+j*.174,.273,.829,.114,.036,HONEY,WOOD,.006)
 	for j in 3:
@@ -422,7 +425,7 @@ func furnish()->void:
 	chair(0,0)
 	at(-.146,0,-3.571)
 	washroom()
-	at(-1.347,0,-2.42,90)
+	at(-1.347,0,-2.973,90)
 	tub()
 	at(6.606,0,-1.853)
 	laundry()
@@ -508,7 +511,7 @@ func porch_home()->void:
 	at(3.971,0,5.452)
 	planter(0,0,0)
 	# Separate wash house, approached from the backyard.
-	at(-3.34,0,-6.54)
+	at(-3.34,0,-7.193)
 	box(0,-.077,0,3.043,.144,2.604,"988c7b",STONE)
 	for k in [-1,1]:base(k*1.413,1.176,0,.174,2.43,2.577,paint,WOOD)
 	base(0,1.17,-1.139,2.704,2.463,.181,paint,WOOD)
@@ -523,7 +526,7 @@ func porch_home()->void:
 	zone(.209,-3.,2.55,2.943,"Phòng tắm")
 	zone(3.316,-2.08,3.64,4.836,"Phòng ngủ")
 	zone(3.32,2.411,3.642,4.025,"Phòng may")
-	stops=[["Hiên",.16,5.65],["Lò sưởi",-2.53,3.591],["Bếp",-1.784,-2.48],["Phòng ngủ",2.62,-.853],["Phòng may",2.447,1.7],["Phòng tắm",.139,-2.29],["Sân trước",1.,8.642],["Nhà giặt",-2.647,-6.324]]
+	stops=[["Hiên",.16,5.65],["Lò sưởi",-2.53,3.591],["Bếp",-1.784,-2.48],["Phòng ngủ",2.62,-.853],["Phòng may",2.447,1.7],["Phòng tắm",.139,-2.29],["Sân trước",1.,8.642],["Nhà giặt",-2.647,-6.993]]
 	shots=[["Hiên",-6.36,1.686,11.78,-.67,1.51,5.49],["Lò sưởi",-2.847,1.631,-.048,-3.258,1.068,2.567],["Bếp",-1.673,1.617,.116,-3.127,1.241,-4.188],["Phòng ngủ",1.94,1.449,-.235,3.862,.939,-3.792],["Phòng may",1.91,1.723,1.224,3.98,1.,3.717],["Phòng tắm",.287,1.515,-1.711,.18,.953,-3.874],["Chăn ghép",4.371,1.751,1.688,3.16,.752,2.965],["Ghế hiên",-1.222,1.46,6.079,-3.707,.966,5.386]]
 
 func quilting()->void:
@@ -548,7 +551,7 @@ func quilting()->void:
 	lamp(.691)
 	at(4.057,0,-.119,180)
 	wardrobe()
-	at(-3.879,0,-6.936)
+	at(-3.879,0,-7.628)
 	laundry()
 	# A quilt from the same three fabrics as the bed, armchair and apron.
 	at(3.341,0,3.433,180)
@@ -580,9 +583,15 @@ func colonial()->void:
 		envelope([[-3.26,1.96,.925],[0.,1.47] if j==0 else [0.,1.222,1.1],[3.26,1.96,.925]],[[-3.88,.824,1.305],[0.,1.16,.991],[3.912,.841,1.682]],[[-2.753,1.337,1.039],[2.617,1.545,.996]],[[-2.614,1.57,.983],[2.502,1.427,1.063]])
 		for k in [-1,1]:
 			for side in [-1,1]:
-				partition(k*1.235,side*2.797,90,5.579,-side*1.069)
+				partition(2.394 if j and k==1 else k*1.235,side*2.797,90,5.579,-side*1.069)
 		partition(-3.391,0,0,4.194)
-		if j==1:partition(3.386,0,0,4.183)
+		if j==1:
+			partition(3.916,0,0,3.061)
+			at(.918,H,0)
+			hit(0,.53,0,.14,1.06,5.188)
+			for n in 18:box(0,.513,(n-8.5)*.294,.099,1.07,.099,HONEY,WOOD,.013,0.,true)
+			box(0,1.022,0,.172,.133,5.293,CEDAR,WOOD,.013)
+			rooms.append([Rect2(1.,-4.67,1.436,9.33),1,"Hành lang"])
 	cap()
 	gable(0,0,6.062,6.146,6.418,3.51,"3f474f",14)
 	at(0,0,0)
@@ -611,8 +620,8 @@ func colonial()->void:
 		zone(0,4.057*s,2.536,2.94,"Chiếu nghỉ",1)
 		zone(-3.421,2.77*s,4.173,5.42,"Phòng ngủ" if s>0 else "Phòng trẻ",1)
 		zone(3.421,2.77*s,4.173,5.42,"Thiên văn" if s>0 else "Thư phòng",1)
-	stops=[["Lối vào",0.,7.085],["Phòng khách",-2.383,3.846],["Bếp",1.959,-3.531],["Tắm và giặt",-2.307,-3.85],["Cầu thang",0.,3.74],["Phòng trẻ",-2.425,-3.894,H],["Phòng ngủ",-2.477,3.85,H],["Thiên văn",2.377,3.862,H]]
-	shots=[["Cổng",8.,2.23,16.9,0.,3.542,4.87],["Cầu thang",0.,1.598,4.981,0.,2.24,-2.23],["Phòng khách",-1.809,1.57,4.559,-3.709,.94,1.721],["Bếp",2.054,1.613,.407,3.28,1.23,-5.12],["Phòng trẻ",-1.732,4.8,-4.404,-3.555,4.394,-1.513],["Phòng ngủ",-1.953,4.79,4.472,-3.825,4.213,.591],["Góc đọc",1.727,4.752,-4.846,3.78,4.14,-1.373],["Thiên văn",1.86,4.89,3.56,3.57,4.513,3.817]]
+	stops=[["Lối vào",0.,7.085],["Phòng khách",-2.383,3.846],["Bếp",1.959,-3.531],["Tắm và giặt",-2.307,-3.85],["Cầu thang",0.,3.74],["Phòng trẻ",-2.425,-3.894,H],["Phòng ngủ",-2.477,3.85,H],["Thiên văn",3.273,3.689,H]]
+	shots=[["Cổng",8.,2.23,16.9,0.,3.542,4.87],["Cầu thang",0.,1.598,4.981,0.,2.24,-2.23],["Phòng khách",-1.809,1.57,4.559,-3.709,.94,1.721],["Bếp",2.054,1.613,.407,3.28,1.23,-5.12],["Phòng trẻ",-1.732,4.8,-4.404,-3.555,4.394,-1.513],["Phòng ngủ",-1.953,4.79,4.472,-3.825,4.213,.591],["Góc đọc",2.694,4.752,-4.919,3.78,4.14,-1.373],["Thiên văn",2.67,4.875,2.409,3.919,4.492,3.864]]
 
 func stairs()->void:
 	layer="walls"
@@ -681,7 +690,7 @@ func stargazing()->void:
 	at(-3.616,H,-3.826)
 	quilt(0,0,1.814,1.251,MOSS,LINEN)
 	for i in 5:box(-.521+i*.163,.117,.231*sin(i*2.),.161,.168,.159,[WINE,MOSS,BIRCH,LINEN,DENIM][i],WOOD,.017)
-	at(3.561,H,-.641,180)
+	at(3.929,H,-.641,180)
 	table(2.648,.811,.79)
 	computer(.538,.792,0)
 	books(-.991,.795,0,6)
@@ -691,9 +700,9 @@ func stargazing()->void:
 	at(4.723,H,1.063,-90)
 	chest()
 	books(-.434,.941,0,5)
-	at(3.323,H,2.467)
-	quilt(0,0,2.882,2.327,DENIM,BIRCH)
-	at(3.394,H,4.002)
+	at(3.96,H,2.467)
+	quilt(0,0,2.447,2.327,DENIM,BIRCH)
+	at(4.059,H,4.002)
 	# A brass telescope aimed out of the front bedroom over the gas station.
 	hit(0,.707,0,.888,1.562,.912)
 	var tripod:=frame
@@ -708,7 +717,7 @@ func stargazing()->void:
 	for k in [-1,1]:box(0,0,k*.467,.283,.277,.091,IRON,METAL,.024)
 	box(0,0,.523,.204,.204,.043,SKY,GLAZE,.012)
 	box(0,0,-.62,.11,.11,.24,INK,METAL,.019)
-	at(3.226,H+1.994,.168)
+	at(3.863,H+1.994,.168)
 	box(0,0,0,2.27,1.479,.114,CEDAR,WOOD,.02)
 	box(0,0,.071,2.105,1.324,.052,"203748",CLOTH)
 	for i in 26:box(.967*cos(i*4.31),.531*sin(i*1.731),.108,.047,.042,.033,LINEN,METAL,.006,.67)
@@ -776,10 +785,10 @@ func yards()->void:
 		box(0,2.529,0,2.951,.169,.168,"415c57",METAL,.012)
 		box(0,.923,0,1.389,.11,.418,WINE,WOOD,.021)
 	layer="story"
-	at(entrance+1.89,0,depth+.399)
+	at([2.934,3.14,-3.26][style],0,depth+.399)
 	for i in 2:
 		var old:=frame
-		frame=old.translated_local(Vector3(.863,1.24+i*.555,0.)).rotated_local(Vector3.BACK,(-.125 if i==0 else .196))
-		box(0,0,0,2.506,.179,.084,CEDAR,WOOD,.011)
-		for k in [-1,1]:box(k*1.116,0,.046,.048,.053,.027,IRON,METAL)
+		frame=old.translated_local(Vector3(0.,1.24+i*.555,0.)).rotated_local(Vector3.BACK,(-.125 if i==0 else .196))
+		box(0,0,0,[3.76,2.1,2.436][style],.179,.084,CEDAR,WOOD,.011)
+		for k in [-1,1]:box(k*[1.72,.919,1.088][style],0,.046,.048,.053,.027,IRON,METAL)
 		frame=old

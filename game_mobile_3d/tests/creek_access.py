@@ -34,7 +34,7 @@ def verify(folder):
     for name in ("Miller", "Laurel", "Hawkins"):
         boxes, stops, _ = json.loads((folder/(name+".json")).read_text("utf8"))
         if name == "Hawkins":
-            stops.extend([["Library", 2.25,-3.84,3.2], ["Dining", 2.14,3.84]])
+            stops.extend([["Library", 3.14,-3.84,3.2], ["Dining", 2.14,3.84]])
         for y in ([0,3.2] if name=="Hawkins" else [0]):
             reached = connected(boxes,(0,-37) if y else (0,103), y)
             for label, x, z, *floor in stops:
