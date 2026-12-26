@@ -68,11 +68,15 @@ func ablate(tag):
 		match option:
 			"omni":
 				for l in m.lamps:l.hide()
+				s.practicals.enabled=false
+				s.update_cover()
 			"sun":lab.lighting.sun.hide()
 			"shadow":lab.lighting.sun.shadow_enabled=false
 			_:m.mat.set_shader_parameter(option,false)
 		await capture(tag+"_"+option)
 		for l in m.lamps:l.show()
+		s.practicals.enabled=true
+		s.update_cover()
 		lab.lighting.sun.show()
 		lab.lighting.sun.shadow_enabled=true
 		if option in ["use_zones","use_spill","power"]:m.mat.set_shader_parameter(option,true)
