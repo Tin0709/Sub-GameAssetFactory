@@ -63,6 +63,16 @@ func measure5(old):
 		s.frame_view()
 		s.lighting()
 		await sample48(k,s.view)
+	if mode.ends_with("2"):
+		for h in [770,1240]:
+			lab.lighting.set_minutes(h)
+			s.target=Vector3(66.,1.,-20.)
+			s.orbit=2.984
+			s.pitch=.785
+			s.zoom=1.98
+			s.frame_view()
+			s.lighting()
+			await shot47("highway"+str(h),35)
 	if not old:
 		u.nav.go("house3")
 		lab.lighting.set_minutes(720)
@@ -71,6 +81,13 @@ func measure5(old):
 		s.next_stop(2)
 		await wait_frames(64)
 		await sample48("room",s.view)
+		if mode.ends_with("2"):
+			s.review.inspect(s,10)
+			lab.lighting.set_minutes(1260)
+			for state in ["fresh","aged"]:
+				s.command(state)
+				s.lighting()
+				await shot47(state+"102",55)
 
 func album():
 	check(u.nav.current()=="house3","opening")
