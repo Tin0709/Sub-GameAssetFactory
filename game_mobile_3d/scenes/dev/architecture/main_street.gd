@@ -28,6 +28,15 @@ var target:=Vector3.ZERO
 var old_time:=0
 var old_atlas:=0
 var old_distance:=0.
+var old_shadows:=Vector2.ONE
+const ValleySky=preload("../world/creek_atmosphere.gd")
+func use_valley_sky()->bool:
+	return layout==3 and not "--cp11-light" in OS.get_cmdline_user_args()
+
+func restore_sun():
+	lab.lighting.sun.shadow_blur=old_shadows.x
+	lab.lighting.sun.shadow_opacity=old_shadows.y
+
 var paused:=false
 var eyes:=false
 var point:=-1
@@ -243,6 +252,7 @@ func prepare(owner_lab)->void:
 	get_viewport().positional_shadow_atlas_size=mini(old_atlas,2048)
 	old_distance=lab.lighting.sun.directional_shadow_max_distance
 	old_time=lab.lighting.minutes
+	old_shadows=Vector2(lab.lighting.sun.shadow_blur,lab.lighting.sun.shadow_opacity)
 	lab.lighting.set_display(true,true)
 	lab.lighting.set_minutes(810)
 	add_child(actors)
@@ -276,6 +286,7 @@ func restore()->void:
 	get_viewport().positional_shadow_atlas_size=old_atlas
 	lab.mill.paused=paused
 	lab.lighting.sun.directional_shadow_max_distance=old_distance
+	restore_sun()
 	lab.lighting.set_minutes(old_time)
 	DisplayServer.window_set_title("Architecture Lab   /   "+lab.title())
 
@@ -353,7 +364,8 @@ func lighting()->void:
 	env.background_color=Color("19243e").lerp(Color("b5d4e6"),day)
 	env.fog_light_color=Color("223050").lerp(Color("b3c3ce"),day)
 	env.fog_enabled=lens!=0
-	if plan.country and (lens==2 or eyes):
+	var valley_sky:=use_valley_sky()
+	if not valley_sky and plan.country and (lens==2 or eyes):
 		var sky_color=ProceduralSkyMaterial.new()
 		sky_color.sky_top_color=Color("0a1026").lerp(Color("5589b7"),day)
 		var dusk=smoothstep(1000.,1100.,lab.lighting.minutes)*(1.-smoothstep(1110.,1220.,lab.lighting.minutes))
@@ -378,6 +390,14 @@ func lighting()->void:
 	if plan.country and lens==1:
 		env.fog_depth_begin=252.
 		env.fog_depth_end=526.
+	if valley_sky:
+		ValleySky.landscape(lab.lighting,env)
+		# Overhead plan and estate overview need long sightlines for review.
+		if lens==0:env.fog_enabled=false
+		elif lens==1:
+			env.fog_depth_begin=193.
+			env.fog_depth_end=maxf(526.,env.fog_depth_end)
+	else:restore_sun()
 	lab.lighting.sun.directional_shadow_max_distance=[390.,300.,114.,46.][lens]
 
 func set_lens(index:int,extra:=false)->void:

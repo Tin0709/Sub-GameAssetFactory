@@ -5,6 +5,10 @@ uniform sampler2D spray:filter_nearest_mipmap,repeat_disable;
 uniform vec3 hero=vec3(0.,-900.,0.);
 uniform bool follow;
 uniform bool aged;
+uniform vec3 canopy_gain=vec3(1.);
+uniform vec3 tip_gain=vec3(1.);
+uniform float root_gain=1.;
+uniform float shade_lift=0.;
 varying vec3 p;
 varying vec3 tint;
 varying float blade;
@@ -15,6 +19,12 @@ void vertex(){
  axis=normalize(mat3(MODEL_MATRIX)*NORMAL);
  blade=UV.x;
  tint=COLOR.rgb;
+ if(blade>.5 && blade<1.5){
+    tint*=mix(vec3(root_gain),tip_gain,UV.y);
+ }else if(blade>1.5 || tint.g>tint.r*1.15){
+    // Softer cool skylight in the underside of the crown, no night emission.
+    tint*=canopy_gain*(1.+vec3(.52,.72,1.)*shade_lift*max(-axis.y,0.));
+ }
  if(blade>.5){
     vec2 d=p.xz-hero.xz;
     float crest=sin(TIME*2.2-p.x*.45-p.z*.82);

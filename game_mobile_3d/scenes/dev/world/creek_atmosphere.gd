@@ -5,6 +5,18 @@ const Forest=preload("res://assets/graphics/biomes/forest_reference.tres")
 const Render=preload("res://scripts/biome_render_settings.gd")
 const LUMA=Vector3(.2126,.7152,.0722)
 
+# The same Forest resources as WorldMap, sampled only on a clock change.
+static func foliage(light, mat:ShaderMaterial, enabled:bool):
+	var hour:float=light.minutes/60.
+	var day:=smoothstep(5.25,7.6,hour)*(1.-smoothstep(16.85,20.4,hour)) if enabled and light.lit else 0.
+	var cue:=Forest.canopy_response(hour,.25*day)
+	var canopy:=Forest.canopy_tint(hour,.32*day)*Vector3.ONE.lerp(Forest.canopy_day_gain,.45*day)
+	var tip:=Forest.grass_blade_gain(hour,.46*day)*(1.+.53*day)
+	mat.set_shader_parameter("canopy_gain",canopy)
+	mat.set_shader_parameter("tip_gain",tip)
+	mat.set_shader_parameter("shade_lift",clampf(cue.x-1.,0.,.45))
+	mat.set_shader_parameter("root_gain",pow(2.,-Forest.source_grass_root_contact_ev*day))
+
 static func apply(light, env:Environment)->Color:
 	var h:float=fposmod(light.minutes/60.,24.)
 	var p:Dictionary=light.palette.sample(h,{},true)
@@ -55,4 +67,28 @@ static func apply(light, env:Environment)->Color:
 	Render.apply_bloom(env,env.glow_enabled,lerpf(env.glow_intensity,Forest.glow_intensity,.38),
 		lerpf(env.glow_bloom,Forest.glow_bloom,.22),Forest.glow_hdr_threshold)
 	env.tonemap_exposure=lerpf(light.exposure*1.07,Forest.exposure*float(p.exposure)/float(noon.exposure),.21)
+	return horizon
+
+static func landscape(light,env:Environment,creek_light:=true):
+	var day=smoothstep(320.,455.,light.minutes)*(1.-smoothstep(1010.,1210.,light.minutes))
+	var sky=ShaderMaterial.new()
+	sky.shader=preload("horizon.gdshader")
+	var dusk=smoothstep(960.,1070.,light.minutes)*(1.-smoothstep(1090.,1190.,light.minutes))
+	var dawn=smoothstep(310.,386.,light.minutes)*(1.-smoothstep(390.,494.,light.minutes))
+	var horizon=Color("243354").lerp(Color("accaef"),day).lerp(Color("ffc085"),dusk*.85+dawn*.57)
+	var zenith=Color("091333").lerp(Color("4582b8"),day)
+	if creek_light:
+		horizon=apply(light,env)
+		var palette=light.palette.sample(light.minutes/60.,{},true)
+		zenith=zenith.lerp(palette.sky,.37)
+		sky.set_shader_parameter("moon",1.-smoothstep(294.,381.,light.minutes)+smoothstep(1152.,1270.,light.minutes))
+		sky.set_shader_parameter("low_sun",dusk+dawn)
+	sky.set_shader_parameter("zenith",zenith)
+	sky.set_shader_parameter("haze",horizon)
+	sky.set_shader_parameter("sun_axis",light.sun.global_basis.z)
+	sky.set_shader_parameter("day",day)
+	env.sky=Sky.new()
+	env.sky.radiance_size=Sky.RADIANCE_SIZE_32
+	env.sky.sky_material=sky
+	env.background_mode=Environment.BG_SKY
 	return horizon

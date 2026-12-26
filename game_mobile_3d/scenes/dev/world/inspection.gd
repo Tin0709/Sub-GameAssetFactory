@@ -55,6 +55,13 @@ func run(w,path):
 	if "audit" in w.args:
 		await audit(w,path)
 		return
+	if "lightstudy" in w.args:
+		for key in ["shops","station","forest","farm","town","bridge","elm","church"]:
+			pose(w,SPOTS[key])
+			for h in [390,480,720,930,1050,1140,1170,1260,0]:
+				w.set_hour(h)
+				await snap(w,path,key+"-%04d"%h)
+		return
 	if "gallery" in w.args:
 		if "facades" in w.args:
 			await review_homes(w,path)
