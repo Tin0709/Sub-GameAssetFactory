@@ -103,7 +103,7 @@ void vertex(){
 	bevel=float(max(face.x,max(face.y,face.z))<.98);
 }
 float occ(vec3 a){
-	vec3 uv=residence?(a+vec3(12.,1.,12.))/vec3(24.,12.,24.):(a+vec3(24.,1.,20.))/vec3(48.,12.,48.);
+	vec3 uv=(residence && textureSize(joints,0).x==144)?(a+vec3(12.,1.,12.))/vec3(24.,12.,24.):(a+vec3(24.,1.,20.))/vec3(48.,12.,48.);
 	return texture(joints,uv).r;
 }
 void fragment(){
@@ -233,7 +233,7 @@ void fragment(){
 	// before the filtered field so a roof or the outside face never inherits it.
 	vec2 margin=envelope-abs(p.xz);
 	float h=p.y-(loft?3.2:0.);
-	float ceiling=(residence || envelope.x==15.5)?3.01:(fuel_apron?3.29:4.6);
+	float ceiling=residence?3.01:(fuel_apron?3.29:4.6);
 	bool interior=min(margin.x,margin.y)>0. && h<=ceiling && h>=-.05;
 	float inside=(use_zones && interior)?field.a:0.;
 	AO=mix(1.,.13+.69*field.r,inside);

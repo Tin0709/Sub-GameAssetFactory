@@ -70,7 +70,7 @@ func focus_level(level:int)->void:
 	target=home().position+Vector3.UP*level*3.2
 	pitch=1.363
 	orbit=PI
-	zoom=.572
+	zoom=.803 if residential==3 else .572
 	frame_view()
 
 var at_finch:=false
@@ -119,7 +119,7 @@ func update_cover()->void:
 		var place:=""
 		for house in plan.homes:
 			var fpos:Vector3=house.to_local(loc)
-			if absf(fpos.x)>10.4 or absf(fpos.z)>11.2:continue
+			if absf(fpos.x)>maxf(10.4,house.width+1.) or absf(fpos.z)>11.2:continue
 			var field=house.high_field if house.floor_index==1 and house.high_field else house.field
 			plan.market.ambient.shade(fpos,house.mat.get_shader_parameter("night"),not house.aged and circuit in [0,1],field)
 			place=house.name+"   /   T"+str(house.floor_index+1)+"   ·   "+house.room(fpos)
@@ -165,6 +165,7 @@ func next_stop(index:=-1)->void:
 func home_yaw()->float:
 	if point<0:return PI
 	var angles:Array=[[0.,-112.,-43.,27.,151.,7.,4.,92.],[0.,51.,42.,-19.,-148.,1.,0.,61.],[0.,46.,-45.,62.,0.,148.,23.,-141.]]
+	if residential==3:return PI+deg_to_rad([0.,25.,-60.,-76.,-48.,0.,-34.,-86.][point])
 	return PI+deg_to_rad(angles[residential][point])
 
 func pov()->void:
@@ -299,6 +300,7 @@ func set_lens(index:int,extra:=false)->void:
 	var pos:Vector2=Plans.EXTRA[layout] if extra else Plans.FOOT[layout]
 	cam_y=0.
 	if home():pos=Vector2(home().position.x-home().entrance,32.71)
+	if residential==3:pos=Vector2(69.95,-31.1)
 	if at_finch:pos=Vector2(48.31,15.7)
 	if player:
 		player._reset_map_actor_at(Vector3(pos.x,.01,pos.y),.15)
@@ -351,6 +353,17 @@ func set_lens(index:int,extra:=false)->void:
 		if lens==3:
 			zoom=.721
 			pitch=.814
+		if residential==3:
+			if lens==0:zoom=.14
+			if lens==1:
+				orbit=PI+.44
+				target=home().to_global(Vector3(0,1.6,4.6))
+				zoom=.855
+				pitch=.406
+			if lens==2:
+				target=home().to_global(Vector3(16.,1.75,11.))
+				orbit=PI+.935
+				pitch=-.103
 	lighting()
 	frame_view()
 

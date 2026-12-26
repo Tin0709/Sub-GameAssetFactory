@@ -3,6 +3,7 @@ const Market=preload("res://scenes/dev/architecture/creek/alder.gd")
 var market:Market
 const Station=preload("res://scenes/dev/architecture/creek/station.gd")
 var station:Station
+const Motel=preload("res://scenes/dev/architecture/creek/pine_hollow.gd")
 const Home=preload("res://scenes/dev/architecture/creek/residential.gd")
 var homes:Array[Home]=[]
 func add_home(i:int)->void:
@@ -281,6 +282,20 @@ func fork(upgrade:=false)->void:
 		elif upgrade and not "--cp03" in OS.get_cmdline_user_args():add_home(i)
 		else:house(53+17*i,41,180,i+1)
 		if i>0 or not upgrade:house([13,27,53][i],[-29,-38,-53][i],31,i+2)
+	if upgrade and homes.size()==3 and not "--cp048b" in OS.get_cmdline_user_args():
+		place(81.,-23.4,180.)
+		reserve(1.,6.,37.,23.,1.1)
+		var lodge:=Motel.new()
+		add_child(lodge)
+		lodge.transform=frame
+		lodge.build(3)
+		homes.append(lodge)
+		buildings+=1
+		frame=Transform3D.IDENTITY
+		# Approach off the old highway. Leave the main road markings exposed.
+		road(60.,-34.,64.,-34.,5.1,"lane")
+		for t in [Vector3(64,7,-20),Vector3(97,10,-27),Vector3(95,8,-42),Vector3(89,7,-44),Vector3(79,9,-43)]:
+			tree(t.x,t.z,t.y)
 	for p in [Vector2(-61,53),Vector2(-44,54),Vector2(-12,53),Vector2(-3,49),Vector2(21,52),Vector2(26,53),Vector2(-53,71),Vector2(-21,70),Vector2(16,74),Vector2(60,69),Vector2(64,70)]:
 		tree(p.x,p.y,rng.randf_range(5,10))
 	if upgrade:
