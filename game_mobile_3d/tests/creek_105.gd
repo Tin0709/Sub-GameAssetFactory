@@ -50,10 +50,11 @@ func run():
 	var poses={}
 	var restore_eyes=mode=="refEyes"
 	var diagnostic="--diagnostic" in args
+	var upstairs="--upstairs" in args
 	var reshoot="--inserts" in args
 	if restore_eyes:out=base_dir+"/proof0"
 	var original=base_dir+"/proof0/poses.json"
-	if (reshoot or diagnostic or mode!="proof0") and FileAccess.file_exists(original):poses=JSON.parse_string(FileAccess.get_file_as_string(original))
+	if (reshoot or upstairs or diagnostic or mode!="proof0") and FileAccess.file_exists(original):poses=JSON.parse_string(FileAccess.get_file_as_string(original))
 	var seen={}
 	var book=[]
 	var targets="produce bowl sink microwave tissue folders checkout squeegee bin ice kitchen plate fridge trophy rod toolbox laundry radio journal rug tub planter fabric line deskphone landline desk_phone dial extinguisher ladder brewer percolator hydrant turnout claw saw spanner torch spade axe skip aid_kits rx_fridge bootrack feed vanity register service shop_till coffee trough mug cart hayfork waterbutt stocktank books post tools repair toys sewing bivouac ruralmail".split(" ")
@@ -72,13 +73,14 @@ func run():
 	for row in book:
 		var r=cat.items[row[0]]
 		var key=row[1]
+		if upstairs and r.floor!=2:continue
 		if reshoot and r.id.trim_prefix("creek.") not in ["fridge","line","ladder","toys","radio","produce","register","rx_fridge"]:continue
 		v.solo=true
 		v.mode=0
 		v.select(r)
 		if not poses.has(key):poses[key]=[v.span,v.focus.x,v.focus.y,v.focus.z]
 		var pose=poses[key]
-		for j in (0 if restore_eyes else (1 if mode=="check" else 5)):
+		for j in (0 if restore_eyes or upstairs else (1 if mode=="check" else 5)):
 			if diagnostic and j!=3:continue
 			v.mode=[0,0,2,3,4][j]
 			v.redraw_view()
@@ -107,7 +109,7 @@ func run():
 		v.context_camera()
 		s.view.h_offset=0.
 		s.lighting()
-		await wait_frames(8)
+		await wait_frames(68 if r.floor==2 else 8)
 		await snap(key+"_room")
 		eye_camera(r,key,target)
 		s.lighting()
