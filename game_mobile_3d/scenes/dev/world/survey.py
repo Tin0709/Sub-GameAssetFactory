@@ -66,7 +66,7 @@ for j,(X,Z,R) in enumerate([(-572,54,180),(-720,-7,0),(512,55,180),(882,-12,0),(
     lot('Ridge-'+str(j),X,Z,R,j+2)
 clinic=box(-145,62,30,22)
 level(clinic,0,21)
-roads=[(-900,24,1100,24,8),(-46,-750,-46,-92,7),(37,104,37,750,7),(-323,84,-75,84,6),(-323,24,-323,143,6),(-323,143,119,143,6),(119,143,119,24,6),(-75,84,-75,143,6),(37,24,37,104,7),(-46,-92,-46,24,7)]
+roads=[(-900,24,1100,24,8),(-46,-750,-46,-92,7),(37,104,37,750,7),(-323,84,-75,84,6),(-323,24,-323,143,6),(-323,143,119,143,6),(119,143,119,24,6),(-75,84,-75,143,6),(37,24,37,104,7),(-46,-92,-46,24,7),(-145,24,-145,44,5)]
 road=np.full_like(x,500)
 for u,v,U,V,b in roads:
     road=np.minimum(road,box((u+U)/2,(v+V)/2,abs(U-u)/2,abs(V-v)/2)-b*.5)
@@ -100,8 +100,12 @@ for j,path in enumerate(routes):
 mat[road<1.6]=11
 mat[road<0]=12
 mat[cross&(bank<3.5)]=4
+# Protect the creek corridor against highway grading and raised fields.
+h[bank<=0]=np.minimum(h[bank<=0],water[bank<=0]-.54)
+mat[bank<=0]=4
 mat[pad<=0]=13
 mat[clinic<=0]=14
+mat[(abs(x-119)<3)&(z>28)&(z<60)]=12
 for i,X,Z,R,k in lots:
     mat[box(X,Z,14,16)<=0]=13
     side=1 if R==0 else -1
@@ -112,10 +116,15 @@ for i,X,Z,R,k in lots:
     mat[drive&(road>=0)]=11
 mat[(road<=0)&(pad>0)&~cross]=12
 mat[(road<=0)&cross&(bank>3.5)]=12
+mat[(road<=0)&(clinic>0)&(pad>0)&~cross]=12
 mat[box(364,-98,10,10)<0]=13
 mat[(h>7)&(np.hypot(*np.gradient(h))>.64)]=15
 # Int16 cm elevations. Data is row major. Negative fringe for CP10's painted pavement.
 h[pad<=0]=0
+for i,X,Z,R,k in lots:
+    h[box(X,Z,14,16)<=0]=0
+h[clinic<=0]=0
+h[box(364,-98,12,12)<=0]=6
 meta=dict(bounds=[x0,z0,w,d],lots=lots,fields=fields,roads=roads,creek_m=round(float(s[-1]-98)),heights=[round(float(h.min()),2),round(float(h.max()),2)],coverage=np.bincount(mat.ravel()).tolist())
 name='trial' if trial else 'fork'
 (out/(name+'.json')).write_text(json.dumps(meta,indent=1)+'\n')
