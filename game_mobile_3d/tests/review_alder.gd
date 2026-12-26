@@ -212,7 +212,7 @@ func walkthrough():
 	await capture("ui")
 	check(lab.panel.press(lab.panel.targets.pov.get_center()*lab.panel.ratio) and s.eyes,"F button")
 	s.command("pov")
-	check(lab.panel.targets.has("pov") and lab.panel.targets.has("layout3"),"controls")
+	check(lab.panel.targets.has("pov") and lab.panel.targets.has("tab5"),"controls")
 	lab.get_node("Interface").hide()
 	s.set_lens(0)
 	await capture("map")
