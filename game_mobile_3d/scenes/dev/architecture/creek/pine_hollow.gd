@@ -294,7 +294,7 @@ func guest(i:int,x:float):
 		books(0,0,0,5)
 	if i==2:
 		at(x+1.24,.76,3.41,173.)
-	tag_item("post","Thư gửi về nhà","office",code,"postcard",BAY_SRC)
+		tag_item("post","Thư gửi về nhà","office",code,"postcard",BAY_SRC)
 		box(0,.012,0,.412,.024,.274,MILK,ink(47,CLOTH))
 		box(-.326,.012,0,.202,.024,.157,MILK,ink(55,CLOTH))
 		box(.116,.034,0,.023,.022,.221,RED,WOOD)
