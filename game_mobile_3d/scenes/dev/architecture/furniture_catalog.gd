@@ -47,6 +47,8 @@ func setup(route,s):
 			r.center=r.frame*local_box.get_center()
 			r.floor=2 if place=="house2" and r.center.y>=3.2 else 1
 			if r.room=="":r.room=room_at(place,r.center,r.floor)
+			if place=="alder" and r.id=="creek.cooler":r.room="Gian hàng"
+			if place=="house0" and r.slot in ["seat-a","seat-b"]:r.room="Bếp"
 			r.search=nav.lab.workbench.folded(" ".join([r.title,r.uid,r.variant,r.room,r.building,CATEGORIES[r.category],r.category]))
 			items[r.uid]=r
 			if not uses.has(r.id):uses[r.id]=[]
@@ -103,6 +105,8 @@ func hit(camera,pos,place,level):
 		if r.bounds.intersects_ray(f*a,f.basis*d)==null:continue
 		for box in r.boxes:
 			if not b.layers[box[1]].visible:continue
+			if box[1]=="roof" and b.cover.hidden:continue
+			if box[1]=="up" and level==1 and b.low:continue
 			var t=box[0]
 			var p=t*a
 			var v=t.basis*d

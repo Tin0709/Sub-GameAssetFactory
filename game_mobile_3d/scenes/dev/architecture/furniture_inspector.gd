@@ -47,6 +47,7 @@ func setup(owner_ui):
 	prior=u.nav.snapshot()
 	u.close()
 	u.debug_shapes=false
+	u.queue_redraw()
 	u.header.hide()
 	u.tray.hide()
 	u.restore_button.hide()
@@ -62,6 +63,7 @@ func setup(owner_ui):
 	initial.shot=s.review.shot
 	initial.cam=s.view.transform
 	initial.roofs=s.plan.roofs.map(func(n):return n.visible)
+	initial.h_offset=s.view.h_offset
 	initial.actor=s.actor.visible if s.actor else false
 	if s.actor:s.actor.hide()
 	mouse_filter=MOUSE_FILTER_IGNORE
@@ -80,10 +82,12 @@ func setup(owner_ui):
 	var room=catalog.room_at(place_id,p,level)
 	for item in catalog.items.values():
 		if item.place!=place_id or item.floor!=level:continue
+		if item.category=="light":continue
 		if r==null or item.room==room:
 			r=item
 			if item.room==room and item.category!="light":break
 	if not r:r=catalog.items.values()[0]
+	catalog.visit(r)
 	view.select(r)
 	view.point=r.b.to_global(Vector3(0,3.2*(level-1),0))
 	view.extent={"alder":26.,"finch":14.}.get(place_id,15.)
@@ -96,19 +100,21 @@ func setup(owner_ui):
 func leave():
 	if busy:return
 	catalog.save()
+	s.view.h_offset=0.
 	view.clear_world()
 	view.free()
 	if prior.destination.begins_with("layout") or not prior.has("settings"):
 		u.nav.restore(prior)
 	else:
 		for prop in initial:
-			if not prop in ["pair","shot","cam","roofs","actor"]:s.set(prop,initial[prop])
+			if not prop in ["pair","shot","cam","roofs","actor","h_offset"]:s.set(prop,initial[prop])
 		s.review.pair=initial.pair
 		s.review.shot=initial.shot
 		if s.actor:s.actor.visible=initial.actor
 		for i in s.plan.roofs.size():s.plan.roofs[i].visible=initial.roofs[i]
 		s.frame_view()
 		s.view.transform=initial.cam
+		s.view.h_offset=initial.h_offset
 		s.update_cover()
 	u.inspector=null
 	u.debug_shapes=old_debug
@@ -133,7 +139,7 @@ func align_camera():
 
 func hide_ui():
 	dock.visible=not dock.visible
-	restore_btn.visible=not dock.visible
+	restore_btn.hide()
 	align_camera()
 
 func btn(parent,title,fn,chosen=false,tip=""):
@@ -170,7 +176,7 @@ func refresh():
 	u.button(row,"",hide_ui,false,"small","Thu gọn  ·  H")
 	u.button(row,"",leave,false,"close","Đóng  ·  I")
 	row=u.stack(body)
-	btn(row,"Trong nhà" if r.place.begins_with("house") else "Hiện trường",switch_mode.bind(false),not view.solo)
+	btn(row,"Tại chỗ",switch_mode.bind(false),not view.solo)
 	btn(row,"Studio",switch_mode.bind(true),view.solo)
 	row=u.stack(body)
 	u.button(row,"‹",step.bind(-1),false,"","Món trước")
@@ -400,6 +406,7 @@ func feedback():
 		for i in 4:btn(rows,["Món này","Nhóm "+Catalog.CATEGORIES[r.category],"Tất cả cần cải thiện / làm lại","Toàn bộ phản hồi"][i],export_zip.bind(i))
 	btn(rows,"Mở thư mục cục bộ",open_folder)
 	footer.text="Ghi chú tự lưu trên máy này"
+	if section=="export":scroll.set_deferred("scroll_vertical",1000)
 
 func open_folder():
 	catalog.save()
@@ -462,7 +469,8 @@ func handle(e):
 			return true
 		return ListInput.handle(e,scroll)
 	if not e is InputEventMouse:return false
-	var within=dock.get_global_rect().has_point(e.position) if dock.visible else restore_btn.get_global_rect().has_point(e.position)
+	if not dock.visible and e is InputEventMouseMotion:restore_btn.visible=e.position.x<190 and e.position.y<78
+	var within=dock.get_global_rect().has_point(e.position) if dock.visible else restore_btn.visible and restore_btn.get_global_rect().has_point(e.position)
 	if e is InputEventMouseButton:
 		if not e.pressed and drag:
 			drag=0

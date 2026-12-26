@@ -48,12 +48,12 @@ func setup(street,registry):
 	neutral.background_color=Color("a4a5a6")
 	neutral.ambient_light_source=Environment.AMBIENT_SOURCE_COLOR
 	neutral.ambient_light_color=Color("faf9f7")
-	neutral.ambient_light_energy=.72
+	neutral.ambient_light_energy=.5
 	neutral.tonemap_mode=Environment.TONE_MAPPER_FILMIC
 	add_child(lighting)
 	lighting.hide()
 	lighting.rotation_degrees=Vector3(-55,-37,0)
-	lighting.light_energy=1.26
+	lighting.light_energy=.89
 	lighting.shadow_enabled=true
 	lighting.directional_shadow_max_distance=35.
 	lighting.shadow_blur=2.8
@@ -121,7 +121,7 @@ func material(src,style):
 			3:output="ALBEDO=vec3(.62); ROUGHNESS=.9; METALLIC=0.; EMISSION=vec3(0.);"
 			4:output="ALBEDO=vec3(.025,.21,.23); EMISSION=vec3(.03,.07,.07);"
 			5:output="ALBEDO=mix(vec3(.055,.14,.15),vec3(.76,.83,.75),mod(dot(floor(cell*64.),vec2(1.)),2.)); EMISSION=vec3(0.);"
-			6,7:output="ALBEDO=vec3(.18,1.,.68); ALPHA="+(".23;" if style==6 else ".38;")
+			6,7:output="ALBEDO=vec3(.18,1.,.68); ALPHA="+(".09;" if style==6 else ".18;")
 		var flags={2:"unshaded",3:"specular_disabled",4:"unshaded,wireframe",5:"unshaded",6:"unshaded,depth_draw_never",7:"unshaded,depth_draw_never,depth_test_disabled"}
 		sh.code=code.left(code.rfind("}")).replace("specular_schlick_ggx",flags[style])+output+"}"
 		shaders[style]=sh
@@ -239,7 +239,7 @@ func redraw_view():
 	ground.mesh=plane
 	ground.position=base-Vector3.UP*.002
 	var mat=StandardMaterial3D.new()
-	mat.albedo_color=Color("aaaaaa")
+	mat.albedo_color=Color("838688")
 	mat.roughness=1.
 	ground.material_override=mat
 	seat.add_child(ground)
@@ -257,8 +257,9 @@ func redraw_view():
 		mesh.surface_end()
 	if jade:
 		var actor=Jade.new()
-		seat.add_child(actor)
+		add_child(actor)
 		if actor.prepare():
+			actor.reparent(seat,false)
 			actor.position=base+Vector3.RIGHT*(box.size.x*.5+.72)
 			box=box.merge(AABB(actor.position-Vector3(.52,0,.37),Vector3(1.04,1.94,.74)))
 	focus=seat.to_global(box.get_center())
