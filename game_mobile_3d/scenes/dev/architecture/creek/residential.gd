@@ -756,9 +756,9 @@ func front_porch()->void:
 		box(k*1.39,2.651,6.639,.228,.222,2.172,trim,WOOD,.014)
 	box(0,2.64,7.603,3.154,.234,.271,trim,WOOD,.021)
 
-func stairs()->void:
+func stairs(offset_x:=0.)->void:
 	layer="walls"
-	at(0,0,0)
+	at(offset_x,0,0)
 	const N:=18
 	const RUN:=5.2
 	const STEP_D:=RUN/N
@@ -771,7 +771,7 @@ func stairs()->void:
 			box(.836*k,y+.417,z,.094,.868,.097,CEDAR,WOOD,.01)
 	var theta:=atan2(H,RUN)
 	var span:=Vector2(H,RUN).length()
-	frame=Transform3D(Basis(Vector3.RIGHT,theta),Vector3(0,H*.5,0))
+	frame=Transform3D(Basis(Vector3.RIGHT,theta),Vector3(offset_x,H*.5,0))
 	hit(0,-.096,0,1.704,.186,span)
 	for k in [-1,1]:
 		hit(.911*k,.421,0,.113,.989,span)
