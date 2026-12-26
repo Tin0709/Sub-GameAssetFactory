@@ -8,16 +8,17 @@ func run():
 	root.add_child(lab)
 	current_scene=lab
 	await wait_frames(10)
-	await capture("library")
+	await capture_viewport("library")
 	lab.command("street")
 	s=lab.street
 	await wait_frames(10)
-	await capture("street")
+	await capture_viewport("street")
 	s.select_house(2)
 	await wait_frames(12)
-	await capture("hawkins")
+	await capture_viewport("hawkins")
 	s.next_stop(6)
 	await wait_frames(40)
-	await capture("room")
+	await capture_viewport("room")
 	lab.command("back")
 	quit(int(fail))
+
