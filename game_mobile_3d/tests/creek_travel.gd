@@ -109,12 +109,31 @@ func run():
 						await travel("rx",[[-2.9,-2.42],[2.93,-2.42]])
 						await travel("wait",[[0.,4.104],[-3.29,4.104]])
 				await travel("sidewalk",[[3.,9.51],[-6.,9.51],[-16.,9.51],[-23.,9.51]])
+				await travel("shop-to-shop",[[0.,4.],[0.,9.34],[-10.,9.34],[-10.,3.8],[-10.,9.34],[-20.,9.34],[-20.,3.83]])
+				for idx in range(5,8):
+					m=s.plan.homes[idx]
+					await stop_at("glass",Vector3(2.974,0,9.22),"move_forward",2,7.08)
+					await stop_at("party",Vector3(2.97,0,4.216),"move_right",0,4.83)
 		else:break
 	report.close()
 	print("WALK ",passed,"/",attempts)
 	if film_walk:board("frames")
 	lab.command("back")
 	quit(int(passed!=attempts))
+
+func stop_at(label:String,start:Vector3,action:String,axis:int,limit:float):
+	s.orbit=m.rotation.y
+	s.player._reset_map_actor_at(m.to_global(start+Vector3.UP*.012),PI)
+	for j in 12:await physics_frame
+	Input.action_press(action)
+	for j in 58:await step()
+	release()
+	var p:Vector3=m.to_local(s.player.position)
+	var good=absf(p[axis]-limit)<.7 and start.distance_to(p)>.7 and (p[axis]>=limit if axis==2 else p[axis]<limit)
+	attempts+=1
+	if good:passed+=1
+	else:print("PENETRATION ",m.name," ",label," ",p)
+	report.store_line("%s\t%s\t%s\t0\t%s\t%.3f\t%.3f\t%.3f"%[m.name,m.aged,label,good,p.x,p.y,p.z])
 
 func step():
 	await physics_frame
