@@ -176,3 +176,175 @@ func bake(glyphs):
 	for i in LABELS.size():letters(LABELS[i],4+(i%6)*84,204+(i/6)*20,"ffffff")
 	sheet.generate_mipmaps()
 	return ImageTexture.create_from_image(sheet)
+
+# Translucent ink here is a tint weight, never surface alpha.
+func stock(i):
+	var coal="253139"
+	var ivory="ffe8bc"
+	var dusk="354450"
+	var shine="c3cfbf"
+	var field="c8c8c800"
+	var shade="89898900"
+	var sun="eeeeee00"
+	page.fill(Color(field))
+	match i:
+		20: # Finch analog LCD, payment slot and three grade paddles
+			page.fill(Color(coal))
+			outline(0,"485958")
+			bar(2,2,20,14,"a1be92")
+			bar(3,3,18,12,"c8dcb0")
+			for y in [4,10]:
+				for j in 4:
+					var digit=[1,2,4,3,1,0,4,4][j+(4 if y==10 else 0)]
+					numeral(digit,4+j*4+(1 if j>=2 else 0),y,coal)
+				bar(11,y+4,1,1,coal)
+			bar(23,3,7,3,shine)
+			bar(24,4,5,1,"151c21")
+			for j in 12:bar(24+j%3*2,8+j/3*2,1,1,"ef6136" if j==11 else ivory)
+			for j in 3:
+				var x=2+j*10
+				bar(x,17,8,5,"b9ce9f")
+				bar(x,23,8,7,["ffb441","e67b47","88b994"][j])
+				for k in 2:
+					numeral([8,7,8,9,9,3][j*2+k],x+k*3+1,24,coal)
+					bar(x+1+3*k,18,2,3,dusk)
+		21:
+			page.fill(Color("443934"))
+			bar(1,1,23,12,"17252c")
+			bar(2,2,21,10,"324a58")
+			for j in 6:bar(3+j,7-j,3,1,"526574")
+			for j in [2,6]:
+				bar(26,j,4,3,shine)
+				bar(27,j,1,2,coal)
+			for j in [10,12]:bar(25,j,6,1,"171916")
+		22,23,33: # stiles, inset rails, shadow of a finger pull
+			outline(0,shade)
+			outline(1,sun)
+			for j in range(3,size.y-2,4):bar(3+(j%3),j,4,1,"ababab00")
+			if i==23:
+				for x in [3,6,8]:bar(x,4+x%4,1,9+x%3,"b5b5b500")
+			if i==33:
+				bar(4,2,8,3,coal)
+				bar(5,3,6,1,ivory)
+		24: # upholstered seat front
+			bar(0,1,16,1,sun)
+			bar(0,7,16,1,shade)
+			for x in range(1,16,3):bar(x,6,2,1,"e0e0e000")
+			for x in [1,13]:bar(x,2,1,2,shade)
+		25,26,27: # wheat, soup, dairy
+			outline(0,shade)
+			bar(1,1,size.x-2,1,sun)
+			bar(1,3,size.x-2,2,ivory)
+			bar(1,size.y-3,size.x-2,1,ivory)
+			if i==25:
+				for j in 3:
+					bar(3,6+j*2,2,1,"ffa331")
+					bar(6,6+j*2,2,1,"ffca58")
+				bar(5,6,1,6,ivory)
+			elif i==26:
+				bar(2,8,12,3,"e39a54")
+				bar(4,11,8,2,ivory)
+				for x in [5,8,11]:bar(x,6,1,2,ivory)
+			else:
+				for j in 4:bar(5-j,6+j,2+j*2,1,ivory)
+				bar(4,10,4,1,"92b2bc")
+		28: # crust and flour slashes
+			outline(0,shade)
+			for j in [3,7,11]:
+				for x in range(4,12):bar(x,j+(x-4)/4,1,2,ivory)
+		29:
+			page.fill(Color("3a3c3a"))
+			outline(1,"12161a")
+			outline(3,"797873")
+			outline(5,"1c272c")
+			bar(6,6,4,4,"444849")
+		30:
+			page.fill(Color("eddcbb"))
+			for j in 4:
+				bar(3+7*j,1,3,3,coal)
+				bar(4+7*j,1,1,2,shine)
+			bar(2,6,26,13,coal)
+			bar(4,9,22,8,dusk)
+			for j in range(5,15):bar(j,14-j/3,2,1,"55575a")
+		31:
+			page.fill(Color("f6e8cd"))
+			bar(1,1,22,4,"8f998c")
+			for x in [2,6,18]:bar(x,2,3,2,coal)
+			bar(10,2,5,2,"b7cfb1")
+		32:
+			page.fill(Color("992f27"))
+			outline(0,coal)
+			for j in 5:
+				bar(1,2+5*j,16,4,["ebb334","eee6cd","579bac","c35335","478271"][j])
+				bar(13,3+j*5,3,2,ivory)
+				bar(2,4+j*5,6+j%3,1,coal)
+		34:
+			page.fill(Color("a5b4a9"))
+			bar(9,1,7,3,coal)
+			for j in 12:bar(8+j%3*3,5+j/3*3,2,2,coal)
+			bar(1,1,5,15,dusk)
+		35:
+			page.fill(Color(dusk))
+			for j in 4:
+				for k in 7:bar(k*2+1,1+j*2,1,1,"bc372a" if k==0 else ivory if k<4 else "88877a")
+		36:
+			outline(0,shade)
+			bar(1,1,14,1,sun)
+			bar(7,5,2,3,"804428")
+			bar(9,4,4,2,"476c34")
+			bar(2,4,2,2,"efbf78")
+		37:
+			page.fill(Color("232f2c"))
+			bar(1,1,22,4,"9acf93")
+			for j in [2,6,11,14,18]:bar(j,2,2,2,coal)
+		38:
+			outline(0,shade)
+			for j in [2,4,6,8]:bar(2,j,8,1,coal)
+		39:
+			bar(0,0,16,1,shade)
+			for x in [3,6,9,12]:bar(x,1,1,7,sun)
+		40,41:
+			outline(0,shade)
+			bar(1,2,10,2,ivory)
+			for j in range(3,13):bar(j,4+j%3,2,2,["ad5241","608773","50779b"][j%3])
+			bar(2,15,6,2,shine)
+		42:
+			page.fill(Color("d5c9b6"))
+			bar(1,1,13,14,coal)
+			bar(2,2,11,12,dusk)
+			bar(15,1,4,4,"72977a")
+			for y in [7,10,13]:bar(15,y,3,1,coal)
+		43:
+			page.fill(Color("685141"))
+			for x in [1,11]:
+				bar(x,2,4,9,coal)
+				for y in [3,5,7,9]:bar(x,y,4,1,"525251")
+			bar(6,2,4,3,ivory)
+			bar(7,3,1,2,"b54129")
+		44:
+			outline(0,shade)
+			bar(2,4,8,3,ivory)
+			bar(3,5,5,1,coal)
+			for y in [12,14]:bar(2,y,8,1,shade)
+		45:
+			for x in range(1,24,3):bar(x,0,1,8,shade)
+			bar(0,7,24,1,sun)
+		46:
+			page.fill(Color("faecd1"))
+			for x in [2,9,14]:
+				bar(x,4+x%3,4,4,["797e4c","b3512b","bc903b"][x%3])
+				bar(x,5+x%3,3,1,ivory)
+			bar(1,14,7,1,shine)
+		47:
+			outline(1,sun)
+			for x in range(2,15,3):bar(x,3,1,10,shade)
+		48,49,50,51,52,53,54,55:
+			outline(0,shade)
+			for x in range(1,size.x-1,3):bar(x,1,1,1,ivory)
+
+func numeral(d,x,y,c):
+	for j in 5:
+		for k in 3:
+			if [31599,11415,29671,29647,23497,31183,31215,29257,31727,31695][d] & (1<<(14-j*3-k)):
+				bar(x+k,y+j,1,1,c)
+
