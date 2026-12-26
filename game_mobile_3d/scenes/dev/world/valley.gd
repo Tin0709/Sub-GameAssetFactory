@@ -16,7 +16,7 @@ var flora=preload("grove.gd").new()
 var anchor=Vector2.INF
 var queue:Array=[]
 var last_stream=0
-var indices:=PackedInt32Array.new()
+var indices:=PackedInt32Array()
 
 func read()->PackedByteArray:
 	var n=file.get_32()
