@@ -40,6 +40,7 @@ func run(w,path):
 		w.hud.get_parent().show()
 		w.readout.show()
 		w.get_node("Interface").hide()
+		if "maponly" in w.args:return
 		for key in SPOTS:
 			pose(w,SPOTS[key])
 			for h in ([930] if "quick" in w.args else [390,480,720,930,1050,1260,0] if key in ["town","farm","shops","timber","elm","station","dairy"] else [480,1050]):
@@ -56,6 +57,10 @@ func run(w,path):
 		w.set_hour(1050)
 		await wait_frames(24)
 		await snap(w,path,"after")
+		w.cycle_state()
+		w.teleport(157,14)
+		w.set_hour(930)
+		await wait_frames(21)
 		w.get_node("Interface").show()
 		await snap(w,path,"controls")
 
@@ -70,7 +75,7 @@ func measure(w,path):
 	 ["wood",214,-124,0.,-1.,false],["farm",144,15,0.,-1.,false],
 	 ["meadow",610,450,.7,.7,false],["elm",-180,149,0.,1.,false],
 	 ["jump",243,25,1.,0.,true],["up",235,56,.56,.78,false],["market",-9,-9,-.515,-.857,false],
-	 ["forest",334,-69,-.91,-.36,false]]
+	 ["forest",334,-69,-.91,-.36,false],["down",242,65,-.56,-.78,false],["bank",219,-119,0.,-1.,false],["corn",378,12,0.,-1.,false],["border",1093,24,1.,0.,false],["home",55.5,31.,0.,1.,false],["ford",665,390,1.,0.,false]]
 	if w.mode!="World":route=[route[4],route[8],route[10]]
 	if "perf" in w.args:
 		var shots=["town","farm","forest","elm","timber","station","dairy","meadow","night","travel"]
@@ -105,18 +110,19 @@ func measure(w,path):
 	for seg in route:
 		if recording and not seg[0] in ["farm","mill","wood","town","elm","meadow"]:continue
 		w.teleport(seg[1],seg[2])
-		w.street.zoom=.68
+		w.street.zoom=.61
+		if recording:w.street.orbit=2.36 if seg[0]=="town" else .55
 		w.set_hour(480 if seg[0] in ["farm","elm"] else 1040 if seg[0] in ["wood","town"] else 930)
 		await wait_frames(25)
 		var start=player.position
 		player.scripted_input=true
-		player.requested_run=true
+		player.requested_run=seg[0] not in ["down","bank"]
 		player.requested_direction=Vector2(seg[3],seg[4]).normalized()
 		var air=0
 		var peak=0.
 		var drop=0.
 		var old=start
-		var n=180 if recording else (810 if seg[0] in ["mill","north"] else 470 if seg[0]=="wood" else 160)
+		var n=176 if recording else (810 if seg[0] in ["mill","north"] else 470 if seg[0] in ["wood","ford"] else 160)
 		for j in n:
 			player.requested_jump=seg[5] and j==45
 			await w.get_tree().physics_frame

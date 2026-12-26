@@ -36,7 +36,8 @@ func lighting()->void:
 	env.background_mode=Environment.BG_SKY
 	env.fog_depth_begin=42.
 	env.fog_depth_end=470.
-	env.fog_density=.94
+	env.fog_density=.96
+	env.fog_sky_affect=.26
 	env.fog_depth_curve=1.24
 	env.fog_light_color=horizon.darkened(.139)
 	lab.lighting.sun.directional_shadow_max_distance=132. if lens==2 else 58.

@@ -12,6 +12,10 @@ var manual=false
 var started=Time.get_ticks_msec()
 func _ready():
 	Engine.max_fps=120
+	get_viewport().msaa_3d=Viewport.MSAA_2X
+	get_window().focus_entered.connect(func():Engine.max_fps=120)
+	get_window().focus_exited.connect(func():
+		if args.is_empty():Engine.max_fps=30)
 	RenderingServer.directional_shadow_atlas_set_size(4096,false)
 	RenderingServer.directional_soft_shadow_filter_set_quality(RenderingServer.SHADOW_QUALITY_SOFT_HIGH)
 	lighting.setup($Atmosphere,$Daylight)
@@ -22,6 +26,13 @@ func _ready():
 	for a in args:
 		if a.begins_with("terrain="):mode=a.split("=")[1]
 	if get_tree().has_meta("survey"):mode=get_tree().get_meta("survey")
+	var cache="forkB" if mode=="World" else "trial"+mode
+	if not FileAccess.file_exists("res://scenes/dev/world/"+cache+".cells"):
+		var builder=ProjectSettings.globalize_path("res://scenes/dev/world/tiles.py")
+		if not OS.has_feature("editor") or OS.execute("py",["-3",builder]+([] if mode=="World" else ["--trial"]))!=0:
+			panel.text="CP11 · Build cache first. See scenes/dev/world/README.md"
+			push_error(panel.text)
+			return
 	valley.setup(mode)
 	street.prepare(self)
 	camera=street.view
@@ -97,10 +108,12 @@ func set_camera(which):
 	street.eyes=which==1
 	street.lens=[3,3,2,0,0][which]
 	street.pitch=[.65,.061,.20,PI*.5,PI*.5][which]
-	street.zoom=.88 if which==0 else 1.
+	street.zoom=.726 if which==0 else 1.
 	street.target=street.player.position
 	if which==2:fly=street.target+Vector3.UP*5
 	if which==3:fly=street.target
+	if mode=="World" and street.plan.clinic and which!=4:
+		for ch in street.plan.clinic.find_children("*","MeshInstance3D",true,false):ch.visibility_range_end=247.
 	if which==4:
 		fly=Vector3(valley.offset.x+valley.span.x*.5,0,valley.offset.y+valley.span.y*.5)
 		if mode=="World" and street.plan.clinic:
