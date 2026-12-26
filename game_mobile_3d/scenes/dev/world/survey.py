@@ -1,0 +1,122 @@
+"""The Creek – local survey compiler. Python, numpy, scipy and OpenCV. No external map data."""
+from pathlib import Path
+import numpy as np
+import cv2, json, zlib, sys
+from scipy import ndimage as nd
+from scipy.interpolate import CubicSpline
+out=Path(__file__).parent
+trial='--trial' in sys.argv
+x0,z0,w,d=(100,-200,300,350) if trial else (-900,-750,2000,1500)
+z,x=np.mgrid[z0:z0+d,x0:x0+w].astype('f')+.5
+sin,cos=np.sin,np.cos
+def ease(t):
+    a=np.clip(t,0,1)
+    return a*a*(3-2*a)
+def oval(X,Z,a,b):
+    return ((x-X)/a)**2+((z-Z)/b)**2
+def box(X,Z,a,b):
+    return np.maximum(abs(x-X)-a,abs(z-Z)-b)
+# Three folded ridges, an east knoll above the mill, and the high meadow.
+h=2.3*sin(x*.021+sin(z*.01))*cos(z*.024)+1.25*sin(z*.055+x*.014)+.36*cos(x*.084+z*.097)
+for X,Z,a,b,H in [(-620,-494,406,135,52),(-105,-540,270,189,32),(460,-582,292,124,48),(932,-310,144,263,55),(-815,435,185,325,46),(-240,696,190,124,31),(965,612,315,151,18),(280,-85,48,39,22),(225,121,49,40,10),(-403,-102,102,76,18),(-191,313,115,95,14),(457,464,176,169,8)]:
+    h+=H*np.exp(-oval(X,Z,a,b))
+h+=ease((1-oval(294,-78,26,28))*5)*3.5
+town=box(-4,5,105,101)
+yard=box(159,-2,59,60)
+pad=np.minimum(town,yard)
+h*=ease(pad/39)
+h+=ease((1-oval(364,-98,84,51))*.93)*5
+def level(dst,y,fade):
+    h[:]=y+(h-y)*ease(dst/fade)
+level(box(364,-98,12,12),6,23)
+# Creek centreline indexed by downstream distance, including a wide pool and riffles.
+keys=[[-946,-355],[-730,-262],[-602,-301],[-467,-199],[-295,-231],[-132,-177],[-46,-189],[53,-179],[133,-115],[220,-140],[299,-156],[374,-177],[488,-116],[613,-89],[654,24],[612,171],[705,284],[681,407],[776,545],[793,789]]
+def spline(k):
+    t=np.r_[0,np.cumsum(np.linalg.norm(np.diff(k,axis=0),axis=1))]
+    return CubicSpline(t,k)(np.arange(0,t[-1],.4))
+p=spline(keys)
+s=np.cumsum(np.linalg.norm(np.diff(p,axis=0,prepend=p[:1]),axis=1))
+idx=np.zeros(h.shape,'i')
+for i,(u,v) in enumerate(p):
+    if x0<=u<x0+w and z0<=v<z0+d:idx[int(v-z0),int(u-x0)]=i+1
+dist,ij=nd.distance_transform_edt(idx==0,return_indices=True)
+travel=s[idx[tuple(ij)]-1]
+radius=5.65+1.24*sin(travel*.046)+1.14*sin(travel*.083)+4*np.exp(-oval(189,-125,33,18))
+bank=dist-radius
+water=-1.55-np.floor(travel/460)*.5
+for X,Z,a,b in [(285,90,22,14),(-486,335,32,23),(399,319,18,28)]:
+    pond=(np.sqrt(oval(X,Z,a,b))-1)*b+sin(x*.43)*.48
+    water=np.where(pond<bank,-2.,water)
+    bank=np.minimum(pond,bank)
+level(bank+2,water-1.2,6)
+level(np.maximum(bank,0),water-np.clip(.4-bank*.24,.45,1.65),3.3)
+# Build lots and street reservations before sowing plants.
+lots=[]
+def lot(i,X,Z,rot,style):
+    lots.append([i,X,Z,rot,style])
+    level(box(X,Z,14,16),0,16)
+for j,X in enumerate([-295,-258,-211,-168,-131]):
+    lot('Mill-'+str(j),X,[-1,4,-5,2,-3][j],0,2*j+1)
+    lot('Laurel-'+str(j),X,[107,110,106,112,108][j],180,5*j+2)
+for j,X in enumerate([-257,-217,-180,-140,-102,-64,-20,22,67,103]):
+    lot('Elm-'+str(j),X,174+j%3*4,180,j*5)
+for j,(X,Z,R) in enumerate([(-572,54,180),(-720,-7,0),(512,55,180),(882,-12,0),(36,390,90),(38,582,90),(-47,-365,90),(-48,-571,90)]):
+    # West side of the county highway, front towards +X.
+    if j>=4:X=(37 if Z>0 else -46)-32
+    lot('Ridge-'+str(j),X,Z,R,j+2)
+clinic=box(-145,62,30,22)
+level(clinic,0,21)
+roads=[(-900,24,1100,24,8),(-46,-750,-46,-92,7),(37,104,37,750,7),(-323,84,-75,84,6),(-323,24,-323,143,6),(-323,143,119,143,6),(119,143,119,24,6),(-75,84,-75,143,6),(37,24,37,104,7),(-46,-92,-46,24,7)]
+road=np.full_like(x,500)
+for u,v,U,V,b in roads:
+    road=np.minimum(road,box((u+U)/2,(v+V)/2,abs(U-u)/2,abs(V-v)/2)-b*.5)
+# Wide cuts through passes, leave channel clear below decks.
+cross=((abs(x+46)<16)&(abs(z+189)<14))|((abs(x-654)<14)&(abs(z-24)<16))
+level(np.where(cross,120,road-3),0,25)
+# Sandstone ledges below the eastern lookout.
+forest=(h*.13+.86*sin(.023*x+sin(z*.055))+.75*sin(z*.033)+.32*cos((x-z)*.087)+.17*cos(x*.19+z*.14))
+forest+=np.where((z< -244)|(x< -735)|(x>834)|(z>615),1.,-.55)
+forest+=2.4*np.exp(-oval(331,-66,25,39))
+forest-=2.5*np.exp(-oval(665,468,380,171))
+mat=np.where(forest>.59,1,np.where(sin(x*.019+z*.011)>.33,2,0)).astype('uint8')
+fields=[]
+for X,Z,a,b,k in [(264,-18,39,31,6),(397,-15,69,28,7),(497,-64,27,56,8),(412,104,90,54,6),(197,184,54,80,7),(178,-87,47,17,8),(-483,-53,114,49,6),(-566,174,154,89,7),(-456,487,192,91,8),(-216,459,93,127,6),(201,455,102,134,8),(324,-349,118,94,7),(-387,-335,134,57,6),(874,211,85,114,8),(427,266,93,61,6),(-419,241,69,50,8)]:
+    mask=(box(X,Z,a,b)<0)&(oval(X,Z,a*1.26,b*1.36)+sin(x*.07+z*.04)*.08<1)&(bank>11)&(road>7)&(pad>1)
+    fields.append([X,Z,k,int(mask.sum())])
+    mat[mask]=k
+    if X==264 or X==397:level(box(X,Z,a,b),0,14)
+mat[(bank<4)]=3
+mat[(bank<=0)]=4
+mat[(bank>0)&(bank<1.8)&(cos(z*.3)>0)]=5
+routes=[[[185,-32],[196,-64],[221,-75],[255,-59],[320,-41],[353,-65],[364,-88]],[[324,24],[320,-41]],[[153,24],[157,80],[189,97],[247,79],[298,65],[336,91],[340,200],[376,295]],[[254,-55],[246,-86],[229,-103],[214,-132],[203,-184],[168,-285],[100,-480]],[[37,374],[150,353],[231,313],[387,289],[480,374],[614,482],[738,565]], [[-323,143],[-375,168],[-456,291],[-586,319],[-610,420],[-700,706]], [[-255,24],[-282,-59],[-205,-148],[-146,-167]],[[1100,447],[937,438],[800,422],[678,390],[607,398]]]
+for j,path in enumerate(routes):
+    line=np.zeros_like(mat)
+    cv2.polylines(line,[(spline(path)-[x0,z0]).astype('int32')],False,1,1)
+    delta=cv2.distanceTransform(1-line,cv2.DIST_L2,5)
+    mat[(delta<(1 if j in (3,6,7) else 2.45))&(bank>0)&(pad>0)]=9
+    if j not in (3,6,7):mat[(delta<.52)&(bank>0)&(pad>0)]=10
+mat[road<1.6]=11
+mat[road<0]=12
+mat[cross&(bank<3.5)]=4
+mat[pad<=0]=13
+mat[clinic<=0]=14
+for i,X,Z,R,k in lots:
+    mat[box(X,Z,14,16)<=0]=13
+    side=1 if R==0 else -1
+    if R==90:drive=(abs(z-(Z-3))<=2)&(x>X+4)&(x<X+32)
+    else:
+        dest=143 if i.startswith('Elm') else 84 if i.startswith('Laurel') else 24
+        drive=(abs(x-X-side*3)<=2)&((z-Z)*side>4)&((z-dest)*side<0)
+    mat[drive&(road>=0)]=11
+mat[(road<=0)&(pad>0)&~cross]=12
+mat[(road<=0)&cross&(bank>3.5)]=12
+mat[box(364,-98,10,10)<0]=13
+mat[(h>14)&(np.hypot(*np.gradient(h))>.57)]=15
+# Int16 cm elevations. Data is row major. Negative fringe for CP10's painted pavement.
+h[pad<=0]=0
+meta=dict(bounds=[x0,z0,w,d],lots=lots,fields=fields,roads=roads,creek_m=round(float(s[-1]-98)),heights=[round(float(h.min()),2),round(float(h.max()),2)],coverage=np.bincount(mat.ravel()).tolist())
+name='trial' if trial else 'fork'
+raw=np.round(h*100).astype('<i2').tobytes()+mat.tobytes()+np.round(-water*10).astype('uint8').tobytes()
+(out/(name+'.bin')).write_bytes(zlib.compress(raw,7))
+(out/(name+'.json')).write_text(json.dumps(meta,indent=1)+'\n')
+print(name,meta['heights'],meta['coverage'],meta['creek_m'],len(raw))
