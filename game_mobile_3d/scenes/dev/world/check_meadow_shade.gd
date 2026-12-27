@@ -56,6 +56,8 @@ func run():
 	current_scene=w
 	await settle()
 	for ground in [w.valley.mat,w.valley.park]:
+		var rock=ground.get_shader_parameter("stone_print")
+		check(rock!=null and rock>0. and is_equal_approx(rock,w.meadow_profile.stone_finish),"Rock profile")
 		var bank=ground.get_shader_parameter("meadow_bank")
 		check(bank!=null and bank>0. and is_equal_approx(bank,w.meadow_profile.bank_finish),"Grass bank profile")
 	var panel=w.grass_panel
