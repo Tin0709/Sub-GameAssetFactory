@@ -578,6 +578,10 @@ func seed_strip(key:Vector2i,state:Array,rows:int=10):
 				groups[k].append(Transform3D(Basis(Vector3.UP,angle).scaled(Vector3(radius,s*size_bias,radius)),p))
 				continue
 			var yaw=rng.randf()*PI if k!=13 else 0.
+			if k==11 and viewer and viewer.bushes:
+				if state.size()==3:state.append({})
+				viewer.shrub(state[3],p,s,yaw,pixels[3*idx+1]%81!=0)
+				continue
 			if viewer and viewer.blades and k in [0,1,2,4,14]:
 				if state.size()==3:state.append({})
 				viewer.tuft(state[3],k,p,s,yaw,not sloped and pixels[3*idx]<=2 and pixels[3*idx+1]%81!=0)

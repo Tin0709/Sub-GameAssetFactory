@@ -140,11 +140,28 @@ func bank_rise()->ImageTexture:
 	rise.convert(Image.FORMAT_RH)
 	return ImageTexture.create_from_image(rise)
 
+# Grass byte 189..231 belongs to scree. 240..255 can locate the trunk
+# to within 12.5 cm on each axis in the renderer's copy. Keep gameplay's
+# sentinel (255), world coordinates, heights and resident RNG intact.
+func place_roots(data:PackedByteArray)->int:
+	var count=0
+	for stand in flora.stands.values():
+		for tree:Transform3D in stand:
+			var pt=tree.origin
+			var base=3*index(pt.x,pt.z)
+			if data[base]>2 or data[base+2]!=255:continue
+			data[base+2]=240+(floori(pt.x*4.)&3)+4*(floori(pt.z*4.)&3)
+			count+=1
+	return count
+
 func upload_survey(plan):
 	# Upload once, after both the canopy and building passes.
 	var data:PackedByteArray=land
 	if mode=="World" and "--no-plot-shade" not in OS.get_cmdline_user_args():
 		data=preload("plot_shade.gd").new().bake(plan,self)
+	if mat.shader.code.contains("#define HOMESTEAD"):
+		if "--no-plot-shade" in OS.get_cmdline_user_args() or mode!="World":data=land.duplicate()
+		place_roots(data)
 	mat.set_shader_parameter("survey",ImageTexture.create_from_image(Image.create_from_data(span.x,span.y,false,Image.FORMAT_RGB8,data)))
 
 	if mode=="World" and "--flat-water" not in OS.get_cmdline_user_args():

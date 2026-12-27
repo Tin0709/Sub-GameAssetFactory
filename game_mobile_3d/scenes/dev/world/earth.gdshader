@@ -71,6 +71,14 @@ vec3 paint_shale(vec3 color,float value){
  return color+ink_strength*(max(value,0.)*vec3(.414,.372,.307)+min(value,0.)*vec3(.51,.49,.406));
 }
 #endif
+#ifdef HOMESTEAD
+float root_distance(vec2 local,float byte_code){
+ float q=byte_code-240.;
+ vec2 origin=(vec2(mod(q,4.),floor(q*.25))+.5)*.25;
+ vec2 gap=abs(local-origin);
+ return mix(length(gap),max(gap.x,gap.y),.54);
+}
+#endif
 void fragment(){
  vec3 n=normalize(cross(dFdx(p),dFdy(p)));
  vec3 eye=PROJECTION_MATRIX[3].w>.5?INV_VIEW_MATRIX[2].xyz:CAMERA_POSITION_WORLD-p;
@@ -202,11 +210,36 @@ void fragment(){
     vec3 scree=mix(vec3(.411,.346,.265),vec3(.537,.505,.429),smoothstep(-.28,.38,grain*.48+mottled*.84));
     dye=mix(dye,scree,wash*(abs(n.y)>.52?.89:.65));
  }
+#ifdef HOMESTEAD
+ if(planted && k<=2 && n.y>.52 && detail>0.){
+    vec2 in_cell=fract(center);
+    float code_b=round(loc.b*255.);
+    float root=code_b>=240.?root_distance(in_cell,code_b):2.;
+    // Continue the contact onto the adjacent face. Only level edges can
+    // share a root. Do not stamp a halo down the outside of a terrace.
+    vec2 from_centre=in_cell-.5;
+    bool near_x=abs(from_centre.x)>abs(from_centre.y);
+    vec2 side=near_x?vec2(sign(from_centre.x),0.):vec2(0.,sign(from_centre.y));
+    float digit=near_x?(side.x<0.?1.:3.):(side.y<0.?9.:27.);
+    if(root>.4 && code<243. && mod(floor(code/digit),3.)==0.){
+       vec3 adjacent=round(textureLod(survey,(center+side-domain.xy)/domain.zw,0.).rgb*255.);
+       if(adjacent.r<=2. && adjacent.b>=240.)root=min(root,root_distance(in_cell-side,adjacent.b));
+    }
+    if(root<.89){
+       float stain=1.-smoothstep(.23,.76,root+ink.r*.48+mottled*.138);
+       float seam=1.-smoothstep(.17,.47,root+.15*ink.g);
+       vec3 floor_tone=mix(vec3(.317,.369,.149),vec3(.428,.282,.157),stain);
+       dye=mix(dye,paint_loam(floor_tone,ink.g),stain*detail*.87);
+       ao*=1.-detail*(.32*seam+.11*stain);
+    }
+ }
+#else
  if(planted && k<=2 && loc.b>.92){
     float soil=1.-smoothstep(.25,.67,length(fract(p.xz)-.5)+mottled*.21);
     dye=mix(dye,vec3(.386,.275,.179),soil*.97);
     ao*=1.-.44*soil;
  }
+#endif
  if(k==19){
     dye=mix(dye,vec3(.35,.446,.202),loc.b*.74);
     dye=mix(dye,vec3(.681,.595,.388),smoothstep(.07,.42,broad+mottled*.32)*.56);

@@ -31,10 +31,12 @@ func open(body):
 # the wind field, interaction data, textures and original flower shaders.
 var blade_shadows=false
 var drifts=true
+var bushes=false
 func link_ground(wash):
 	var args=OS.get_cmdline_user_args()
 	blade_shadows="blade_shadows" in args
 	drifts="thin_cover" not in args
+	bushes=shrub_start>=0 and "old_bush" not in args
 	if "flat_blades" in args:return
 	var variants={}
 	for mat in _plants:
@@ -230,6 +232,19 @@ func understory(groups:Dictionary,x:int,z:int,y:float,rim:bool):
 	var rz=z+.5 if rim else z+.23+.017*((seed>>23)&31)
 	if not groups.has(kind):groups[kind]=PackedFloat32Array()
 	groups[kind].append_array(PackedFloat32Array([c,0.,d,rx,0.,h,0.,y-.03,-d,0.,c,rz,turn,0.,0.,1.]))
+
+func shrub(groups:Dictionary,p:Vector3,s:float,yaw:float,rim:bool):
+	var seed=hash(Vector2i(floori(p.x),floori(p.z)))
+	var kind=shrub_start+(seed&1)
+	var box: AABB=_bounds[kind]
+	var width=.82 if rim else minf(1.48,.92+s*.44)
+	var height=clampf(width*box.size.y/maxf(box.size.x,box.size.z),.51,.98)
+	if rim:
+		p.x=floor(p.x)+.5
+		p.z=floor(p.z)+.5
+	p.y-=.04
+	if not groups.has(kind):groups[kind]=PackedFloat32Array()
+	_layout._add_patch(groups[kind],box,p,roundf(yaw*2./PI)*PI*.5,Vector2(width,height),yaw,0.)
 
 func attach_cover(cell,buf):
 	for kind in buf:
