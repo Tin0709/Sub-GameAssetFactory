@@ -59,6 +59,11 @@ func finish_lanes():
 		for mat in [terrain.mat,terrain.park]:
 			mat.set_shader_parameter("lane_chart",layout.texture)
 			mat.set_shader_parameter("lane_uv",layout.uv)
+		if "flat_lanes" not in OS.get_cmdline_user_args():
+			terrain.lane_surface=preload("res://scripts/ground_lane_surface.gd").new()
+			# tiles.py reserves the lower plane for lawns beneath paving.
+			var corner=Vector2i(layout.uv.x,layout.uv.y)
+			terrain.lane_surface.setup(terrain,layout.page,corner,lane_print.RATE,13,-.113,-.004)
 		print("Ground lanes ",layout.texture.get_size()," boxes ",held_patches.size()," us ",Time.get_ticks_usec()-start)
 	lane_print=null
 	held_patches.clear()

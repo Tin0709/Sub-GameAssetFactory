@@ -51,7 +51,7 @@ class ValleySoles extends "res://scripts/world_map_player_contact.gd":
 		set_process(true)
 
 	func _floor_height(center:Vector2,_bottom:float)->float:
-		return _level.valley.ground(center.x,center.y)
+		return _level.valley.visible_ground(center.x,center.y)
 
 	func _strength()->float:
 		if not _level or not _camera.is_current() or _level.lens_id!=0:return 0.

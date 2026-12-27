@@ -610,6 +610,11 @@ func index(x,z)->int:
 	return clampi(floori(z)-offset.y,0,span.y-1)*span.x+clampi(floori(x)-offset.x,0,span.x-1)
 func ground(x,z)->float:
 	return top[index(x,z)]
+var lane_surface
+func visible_ground(x,z)->float:
+	var y=ground(x,z)
+	return lane_surface.height(x,z,y) if lane_surface else y
+
 func kind(x,z)->int:
 	return land[3*index(x,z)]
 # tiles.py appends four 50-quad skirts after the actual walkable faces.
@@ -644,6 +649,8 @@ func refresh_rim():
 func surface(key,detail:=false):
 	var field=park.shader and FIELD_BOUNDS.intersects(Rect2i(key,Vector2i(50,50)))
 	var v=read().to_vector3_array()
+	if detail and lane_surface and lane_surface.area.intersects(Rect2i(key,Vector2i(50,50))):
+		v=lane_surface.fit(v,SIDE_VERTS*4)
 	if detail and not old_rims:
 		var edges=[]
 		var first=v.size()-SIDE_VERTS*4

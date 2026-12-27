@@ -47,4 +47,4 @@ func bake()->Dictionary:
 				dx+=u.x/RATE
 				dy+=v.x/RATE
 	var page:=Image.create_from_data(dims.x,dims.y,false,Image.FORMAT_RG8,data)
-	return {"texture":ImageTexture.create_from_image(page),"uv":Vector4(low.x,low.y,float(RATE)/dims.x,float(RATE)/dims.y)}
+	return {"page":page,"texture":ImageTexture.create_from_image(page),"uv":Vector4(low.x,low.y,float(RATE)/dims.x,float(RATE)/dims.y)}
