@@ -64,6 +64,7 @@ func open(body):
 # the wind field, interaction data, textures and original flower colours.
 var printed_roots="atlas_foot" not in OS.get_cmdline_user_args()
 var blade_shadows=false
+var carpet_grade:=2
 var drifts=true
 var bushes=false
 var fringe=0
@@ -71,6 +72,7 @@ func link_ground(wash,reach=0):
 	grass_reach=reach
 	var args=OS.get_cmdline_user_args()
 	blade_shadows="blade_shadows" in args
+	carpet_grade=1 if "fans_f5" in args else 0 if "fans_old" in args else 3 if "fans_drift" in args else 2
 	drifts="thin_cover" not in args
 	if drifts and "flat_blades" not in args:
 		fringe=2 if "bank_tall" in args else 1 if "bank_loose" in args else 0 if "bank_grid" in args else 3
@@ -101,11 +103,17 @@ func link_ground(wash,reach=0):
 		VERTEX.xz*=min(1.,INSTANCE_CUSTOM.g/max(.001,length(VERTEX.xz)));
 	}
 	if(!IN_SHADOW_PASS){
+		// At gameplay elevation a broad fan exposes a dark central socket.
+		// Match the upright field while keeping the comb on the close lens.
+		if(creek_upright && PROJECTION_MATRIX[3][3]>.5){
+			VERTEX.xz=mix(VERTEX.xz,UV2.xy,creek_tuck*u);
+		}else{
 		vec2 slope=NORMAL.xz;
 		VERTEX.xz+=slope*(u*u*h*(.23+.16*fract(INSTANCE_CUSTOM.r)));
 		float lift=creek_tips?1.-smoothstep(2.7,6.2,length(MODELVIEW_MATRIX[3].xyz)):0.;
 		VERTEX.xz=mix(VERTEX.xz,UV2.xy,(.118+.146*lift)*u*u);
 		VERTEX.y+=u*h*.055*lift;
+		}
 	}
 	if(splayed_rest_motion){""")
 			if drifts and "straight_fans" not in args:
@@ -224,6 +232,9 @@ uniform vec2 creek_comb=vec2(.4,.57);
 uniform bool creek_tips=false;
 uniform float creek_plane=0.;
 uniform float sole_grade=0.;
+uniform bool creek_upright=false;
+uniform float creek_tuck=0.;
+uniform vec3 crest_gain=vec3(0.);
 uniform vec3 sole_green;
 uniform vec3 sole_hay;
 uniform vec3 sole_shade;
@@ -262,13 +273,23 @@ varying vec3 foliage_world;""")
 				color=mix(color,moss*moss*mix(vec3(1.075,.933,.751),vec3(1.045,.681,.531),stand),bed*sole_grade*.947);
 			}
 		}
+		if(creek_upright && crest_gain.g>0.){
+			float shoot=smoothstep(.09,.81,height_fraction);
+			color*=vec3(1.)+sole_grade*(shoot*crest_gain-vec3(.12,.094,.09));
+		}
 		float tip=floor(clamp(height_fraction,0.,1.)*4.)*.25;
 		color*=vec3(.91,.977,1.02)+tone*vec3(.52,.29,-.27)+(tip-.5)*vec3(.208,.151,.04);
 	}
 	ALBEDO=color;""")
-			if "flat_roots" not in args:shade.code=local_sky(shade.code)
+			if "flat_roots" not in args and shade.code.contains("#define GAF_REFERENCE_GRASS_LIGHTING"):
+				shade.code=local_sky(shade.code)
 			variants[base]=shade
 		use_variant(mat,variants[base])
+		var upright=carpet_grade>0 and drifts and "straight_fans" not in args
+		mat.set_shader_parameter("creek_upright",upright)
+		mat.set_shader_parameter("creek_tuck",.21 if carpet_grade>1 else 0.)
+		var gain=Vector3(.56,.56,.63) if "cool_tips" in args else Vector3(.61,.71,.48)
+		mat.set_shader_parameter("crest_gain",gain if carpet_grade>1 and "raw_tips" not in args else Vector3.ZERO)
 		mat.set_shader_parameter("creek_wash",wash)
 		mat.set_shader_parameter("creek_plane",0. if "flat_fold" in args or "round_tips" in args else .84)
 		if drifts and mat.get_shader_parameter("native_grass_albedo")!=true:
@@ -673,6 +694,15 @@ func tuft(groups:Dictionary,k:int,p:Vector3,s:float,yaw:float,rim:bool,profile:i
 			root.z=floorf(p.z)+.5+move.y
 			spread*=.94+.23*fullness
 			socket=(.45-maxf(absf(move.x),absf(move.y)))/spread
+		if carpet_grade and kept>=.99:
+			var x=floorf(p.x)+.5
+			var z=floorf(p.z)+.5
+			var anchor=.34 if carpet_grade==1 else .57
+			root.x=x+(p.x-x)*anchor
+			root.z=z+(p.z-z)*anchor
+			spread=1. if carpet_grade==1 else 1.21 if carpet_grade==2 else 1.16
+			leaf_height=1. if carpet_grade==1 else .56+.61*leaf_height if carpet_grade==2 else .37+.79*leaf_height
+			if rim:socket=(.45-maxf(absf(root.x-x),absf(root.z-z)))/spread
 		var c:=cos(yaw)*spread
 		var d:=sin(yaw)*spread
 		groups[kind].append_array(PackedFloat32Array([c,0.,d,root.x,0.,leaf_height,0.,root.y,-d,0.,c,root.z,phase,socket,0.,1.]))
@@ -724,6 +754,15 @@ func understory(groups:Dictionary,x:int,z:int,y:float,rim:bool,grade:=0):
 		c=cos(turn)*width
 		d=sin(turn)*width
 		socket=(.45-maxf(absf(dx),absf(dz)))/width
+	if carpet_grade:
+		var amount=.32 if carpet_grade==1 else .60
+		rx=x+.5+amount*(rx-x-.5)
+		rz=z+.5+amount*(rz-z-.5)
+		width=1. if carpet_grade==1 else 1.22 if carpet_grade==2 else 1.12
+		h=1. if carpet_grade==1 else .52+.67*h if carpet_grade==2 else .34+.78*h
+		c=cos(turn)*width
+		d=sin(turn)*width
+		if rim:socket=(.45-maxf(absf(rx-x-.5),absf(rz-z-.5)))/width
 	if not groups.has(kind):groups[kind]=PackedFloat32Array()
 	groups[kind].append_array(PackedFloat32Array([c,0.,d,rx,0.,h,0.,y-.03,-d,0.,c,rz,turn,socket,0.,1.]))
 

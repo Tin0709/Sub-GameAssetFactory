@@ -850,7 +850,7 @@ func seed_strip(key:Vector2i,state:Array,rows:int=10):
 			if not row and rng.randf()>.68+.27*sin(x*.24+cos(z*.315)):
 				if (k==0 or k==2) and drifts and pixels[3*idx+2]<188:
 					# Open short gaps along the same swaths as the taller fans.
-					if sin(x*.18+cos(z*.243))+cos(z*.133+x*.12)<-.81:continue
+					if viewer.carpet_grade not in [1,2] and sin(x*.18+cos(z*.243))+cos(z*.133+x*.12)<-.81:continue
 					if state.size()==3:state.append({})
 					if cut<.49:viewer.understory(state[3],x,z,heights[idx],pixels[3*idx+1]%81!=0,pixels[3*idx+1])
 				continue

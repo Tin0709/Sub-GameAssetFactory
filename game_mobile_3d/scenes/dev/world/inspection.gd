@@ -1120,6 +1120,17 @@ func run(w,path):
 			Engine.time_scale=speed
 			air.path_light_provider=original
 		return
+	if "tuft_probe" in w.args:
+		fog_camera(w,"lawn")
+		w.set_hour(930)
+		await wait_frames(40)
+		var v=w.valley.flora.viewer
+		for i in 10:
+			var plant=v._meshes[i].surface_get_material(0)
+			if not plant.get_shader_parameter("tinted_grass"):continue
+			var data=preload("forest_clock.gd").blade_profile(plant)
+			print("STALK ",i," ",data)
+		return
 	if "meadow_clock" in w.args:
 		var v=w.valley.flora.viewer
 		if v and v.blades:still_grass(v)

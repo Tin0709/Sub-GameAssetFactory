@@ -69,6 +69,15 @@ func run():
 			return
 		if record:frames.append(row)
 		if minute not in checks:continue
+		if "tuft_probe" in args and minute==930:
+			for blade in sc.plants.grass_light._records:
+				if not blade.turf:continue
+				var data=preload("forest_clock.gd").blade_profile(blade.material)
+				print("STALK ",data)
+		if "cloud" in args:
+			var blades=sc.plants.grass_light
+			var sun=sc.projected_sun
+			print("CLOUD ",minute," ",level.look.direct_clouds_active()," ",blades._clouds_enabled," ",blades._cloud_shape," ",blades._cloud_time," ",sun._weight," ",sun._shift," ",sun._local_region," ",sun._softness," ",sun._mip_bias," ",sun._opening_recovery," ",sun._contrast)
 		if "blades" in args:
 			var grass=sc.plants.grass_light
 			print("GRASS ",minute," ",grass._ground_sky_state," ",grass._grass_shade_color," ",grass._turf_ambient_color," ",grass._grass_root_tone," ",grass._grass_ground_tone," ",grass._sky_height," ",grass._grass_root_palette," step ",grass._step_coverage," sky ",grass._twilight_ambient)

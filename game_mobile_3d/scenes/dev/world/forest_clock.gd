@@ -8,6 +8,12 @@ const TORCH=["shadow_bias","shadow_normal_bias","shadow_blur","shadow_enabled"]
 const SHADOW=["shadow_bias","shadow_normal_bias","directional_shadow_max_distance","directional_shadow_mode","directional_shadow_blend_splits","directional_shadow_split_1","directional_shadow_split_2","directional_shadow_split_3","directional_shadow_fade_start","light_angular_distance"]
 const SIGNALS=["reference_hour","local_exposure_mix_scale","local_exposure_shadow_lift","green_shadow_exposure_trim","reference_finish_mix_scale","daylight_exposure_neighborhood_weight","lantern_exposure_amount","shadow_color_detail_weight","daylight_shadow_grade_weight","daylight_green_grade_weight","daylight_shadow_luminance","daylight_shadow_edge_contrast","night_soft_bloom_weight","twilight_soft_bloom_weight","daylight_bloom_diffusion_weight","daylight_air_chroma","daylight_shade_retention"]
 const SCALES=["zoom_exposure_guide","bloom_diffusion","display_edge_strength","humid_depth","daylight_haze","humid_light","daylight_haze_spill"]
+static func blade_profile(mat):
+	var data=[]
+	for field in ["tinted_grass","native_grass_albedo","base_tint","tip_tint","grass_blade_gain","study_grass_up_weight","study_transmission","study_grass_direct_light","splayed_rest_motion","study_grass_shadow_height","study_grass_ground_tone","study_grass_sky_height","grass_step_coverage","study_ground_sky_mix","study_twilight_ground_ambient","ground_mask_enabled","study_grass_sunlight_stability","study_grass_night_albedo"]:
+		data.append(mat.get_shader_parameter(field))
+	return data
+
 static func read(level):
 	var sc=level.showcase
 	var env=level.get_node("WorldEnvironment").environment
@@ -38,7 +44,12 @@ static func read(level):
 			grass._step_coverage,grass._twilight_ambient]
 	var point=Track.read_values(sc._player_light,TORCH)
 	point.append(sc._player_light.shadow_opacity if sc._player_light.shadow_enabled else 0.)
-	return {"roots":roots,"sunlight":sunlight,"response":response,"road_air":source.slice(3) if not source.is_empty() else source,"torch":point,"light":light,"sky":before,"fx":Track.read_values(fx,FX),"sun":Track.read_values(level.get_node("Sun"),SHADOW),
+	var sun=sc.projected_sun
+	# Use the running clock, not wall time captured during a lighting bake.
+	# Do not transplant the local path alignment from the Forest.
+	var clouds=[level.look.direct_clouds_active(),level.look._cloud_shape,sun._weight,
+		sun._shift,sun._softness,sun._mip_bias,sun._opening_recovery,sun._contrast]
+	return {"clouds":clouds,"roots":roots,"sunlight":sunlight,"response":response,"road_air":source.slice(3) if not source.is_empty() else source,"torch":point,"light":light,"sky":before,"fx":Track.read_values(fx,FX),"sun":Track.read_values(level.get_node("Sun"),SHADOW),
 		"mist":mist,"signals":values,"base":sc.mist._base,"lut":env.adjustment_color_correction.resource_path,
 		"scatter":scatter,"regions":Vector3(sc.mist._local_gain,sc.mist._other_local_gain,sc.mist._additional_gain),
 		"night":sc.mist._additional_region==level.night_mist_region,
@@ -66,7 +77,8 @@ const SOURCES=[
 	"scripts/world_map_showcase.gd","scripts/world_map_showcase_palette.gd",
 	"scripts/world_map_forest_atmosphere.gd","scripts/world_map_ambient_recipe.gd",
 	"scenes/dev/actions_stuff_research/overworld_fidelity_v001/world_map_grass_light.gd",
-	"scripts/world_map_directional_air.gd",
+	"scripts/world_map_directional_air.gd","scripts/world_map_look.gd",
+	"scripts/world_map_projected_sun.gd","materials/world_map_clouds.gdshaderinc",
 	"scripts/world_map_path_lamppost.gd","scripts/world_map_forest_path_light.gd",
 	"scripts/world_map_atmosphere_volume.gd","scripts/world_map_phase_finish.gd",
 	"scripts/world_map_bloom_source.gd","scripts/world_map_player_lantern.gd",
@@ -75,7 +87,7 @@ const SOURCES=[
 	"assets/graphics/biomes/forest_reference.tres","assets/graphics/biomes/forest_overcast.tres",
 	"assets/graphics/biomes/grass_blade_daylight.tres"]
 static func signature():
-	var keys=PackedStringArray(["clock4.5",Engine.get_version_info().string])
+	var keys=PackedStringArray(["clock4.6",Engine.get_version_info().string])
 	for path in SOURCES:
 		var digest=FileAccess.get_sha256("res://"+path)
 		if digest.is_empty():return ""
