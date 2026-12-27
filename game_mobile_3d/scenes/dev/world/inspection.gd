@@ -1274,6 +1274,7 @@ func run(w,path):
 			for row in w.street.plan.yards:
 				var b=row[2]
 				if not b.address in preload("homestead.gd").LOTS:continue
+				if "select" in w.args and b.address not in w.args:continue
 				var eye=b.to_global(Vector3(-3.,4.8,-15.))
 				var aim=b.to_global(Vector3(.0,.92,-b.depth-1.36))
 				pose(w,[eye.x,eye.y,eye.z,aim.x,aim.y,aim.z])
@@ -1459,6 +1460,10 @@ func garden_view(w,key):
 	for row in w.street.plan.yards:
 		var house=row[2]
 		if house.address!=key:continue
+		if "fabric" in w.args:
+			var rear=house.to_global(Vector3(-3.,4.8,-15.))
+			var aim=house.to_global(Vector3(.0,.92,-house.depth-1.36))
+			return [rear.x,rear.y,rear.z,aim.x,aim.y,aim.z]
 		var eye=house.to_global(Vector3(6.,5.,19.))
 		var aim=house.to_global(Vector3(0,2.2,0))
 		return [eye.x,eye.y,eye.z,aim.x,aim.y,aim.z]
@@ -1497,6 +1502,7 @@ func measure(w,path):
 			shots=STILL.keys().filter(func(tag):return tag in w.args)
 		if "wilds" in w.args:shots=["lane","tide","patch","crest"]
 		if "gardenspeed" in w.args:shots=["Laurel-2","Elm-9","Ridge-4","Mill-0"]
+		if "gardenspeed" in w.args and "fabric" in w.args:shots=["Elm-7","Park-3","Ridge-3"]
 		if "sprint" in w.args:shots=["travel","boost"]
 		if "narrow" in w.args:w.valley.frame_budget_usec=640
 		if w.mode!="World":shots=["dairy","forest","farm"]

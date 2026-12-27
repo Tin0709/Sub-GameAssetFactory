@@ -178,6 +178,17 @@ func woodline(margin:bool,compact:bool,lawns:bool,catchment:=false):
 			pixels[dest+1]=255 if k==2 else 0
 			dest+=2
 			point+=6
+	# Restore green under the same cut patches before downsampling. Only
+	# Park has registered stamps here, other verges load with the viewer.
+	if lawns and "dry_park" not in OS.get_cmdline_user_args():
+		for key in flora.yard_cuts:
+			var from=key-offset
+			var cuts:PackedByteArray=flora.yard_cuts[key]
+			for j in range(0,50,2):
+				var row=(from.y+j)/2*size.x*2+from.x
+				for i in range(0,50,2):
+					var slot=row+i+1
+					pixels[slot]=mini(pixels[slot],255-cuts[j*50+i])
 	var sheet=Image.create_from_data(size.x,size.y,false,Image.FORMAT_RG8,pixels)
 	if compact:
 		# Sample only the 4 m average. The existing fine details remain
@@ -274,6 +285,7 @@ func upload_survey(plan):
 		var mowing="straight_lawns" not in args and "mow_lanes" not in args and "mow_pockets" not in args
 		var compact=version==3. and "woods_path" not in args
 		var climate=0. if not compact or "uniform_hay" in args else .55 if "pale_hay" in args else 1. if "gold_hay" in args else .84
+		flora.park_lawns(plan.yards)
 		var mass=woodline(version==3.,compact,mowing,climate>0.)
 		for ground in [mat,park]:
 			ground.set_shader_parameter("catchment",climate)

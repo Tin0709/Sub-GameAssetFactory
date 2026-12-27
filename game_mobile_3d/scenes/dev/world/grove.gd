@@ -80,13 +80,42 @@ func prepare_verges():
 					keep*=.45+.54*smoothstep(-1.32,.41,stand)
 				keep*=smoothstep(-17.,-11.,j)
 				if keep<=.01:continue
-				var key=Vector2i(floori(x*.02),floori(z*.02))*50
-				if not yard_cuts.has(key):
-					var stamps=PackedByteArray()
-					stamps.resize(2500)
-					yard_cuts[key]=stamps
-				var at=(z-key.y)*50+x-key.x
-				yard_cuts[key][at]=maxi(yard_cuts[key][at],roundi(keep*255.))
+				clip_grass(x,z,keep)
+
+func clip_grass(x:int,z:int,amount:float):
+	var key=Vector2i(floori(x*.02),floori(z*.02))*50
+	if not yard_cuts.has(key):
+		var stamps=PackedByteArray()
+		stamps.resize(2500)
+		yard_cuts[key]=stamps
+	var at=(z-key.y)*50+x-key.x
+	yard_cuts[key][at]=maxi(yard_cuts[key][at],roundi(amount*255.))
+
+# The four small Park lots back directly onto an unmown meadow. Follow the
+# actual rear furniture anchors, not the cadastral rectangle or street grid.
+func park_lawns(yards):
+	if "long_park" in OS.get_cmdline_user_args() or "straight_lawns" in OS.get_cmdline_user_args():return
+	var clearances={"creek.washline":Vector2(3.35,1.9),"creek.swing_frame":Vector2(2.8,2.8),
+		"creek.picnic_set":Vector2(2.8,2.3),"creek.tomato_bed":Vector2(2.7,1.9)}
+	for row in yards:
+		var house=row[2]
+		if not row[0].begins_with("Park-") or row[0] not in house.LOTS:continue
+		for item in house.furniture_rows:
+			if item.id not in clearances:continue
+			var tr:Transform3D=house.global_transform*item.frame
+			var inv=tr.affine_inverse()
+			var inv_home=house.global_transform.affine_inverse()
+			for x in range(floori(tr.origin.x)-11,floori(tr.origin.x)+12):
+				for z in range(floori(tr.origin.z)-9,floori(tr.origin.z)+10):
+					var p=Vector3(x+.5,tr.origin.y,z+.5)
+					var q=inv*p
+					var local=inv_home*p
+					var d=(Vector2(q.x,q.z).abs()-clearances[item.id]).max(Vector2.ZERO).length()
+					var yard=maxf(absf(local.x)-house.width+.64,absf(local.z+house.depth)-1.4)
+					d=minf(d,yard)
+					var falloff=3.35+.65*sin(x*.83+z*.41)+.42*cos(z*1.14)
+					if d>=falloff:continue
+					clip_grass(x,z,1.-smoothstep(.0,falloff,d))
 
 var batch=SurfaceTool.new()
 var bark_pass=false
@@ -596,7 +625,7 @@ func seed_strip(key:Vector2i,state:Array,rows:int=10):
 	if start==0:rng.seed=hash(key)+710
 	else:rng.state=state[2]
 	var end=mini(50,start+rows)
-	var cuts:PackedByteArray=yard_cuts.get(key,PackedByteArray())
+	var cuts:PackedByteArray=yard_cuts.get(key,PackedByteArray()) if mowing else PackedByteArray()
 	var untended:=cuts.is_empty()
 	for j:int in range(start,end):
 		var line:=origin+j*stride
