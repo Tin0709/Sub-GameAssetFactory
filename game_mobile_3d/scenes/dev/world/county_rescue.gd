@@ -29,10 +29,12 @@ static func build(p):
 	p.frame=home
 
 static func chassis(p):
-	# Clinic asphalt lies west of the town's contact atlas. Inset a soft
-	# two-step belly shadow with small patches at the four flat treads.
-	p.box(0,.0035,0,1.939,.005,5.272,"53535a")
-	p.box(0,.009,0,1.645,.008,4.92,"393b40")
+	# Outside the town contact atlas. Keep the widest shade between the
+	# wheels, stepping in at each axle and fading short of both bumpers.
+	p.box(0,.003,.1,.758,.004,3.974,"80796e")
+	p.box(0,.004,.1,1.136,.006,3.627,"6e695f")
+	p.box(0,.005,.1,1.416,.008,2.936,"65605a")
+	p.box(0,.008,.1,1.012,.006,3.174,"494642")
 	p.box(0,.521,0,1.348,.486,5.251,RUBBER)
 	p.box(0,.578,-2.308,2.018,.434,.636,WHITE)
 	p.box(0,.578,.1,2.018,.434,2.464,WHITE)
@@ -40,7 +42,7 @@ static func chassis(p):
 	for z in [-1.561,1.761]:
 		p.box(0,.36,z,1.671,.203,.188,IRON)
 		for s in [-1.,1.]:
-			p.box(s*.852,.012,z,.343,.01,.424,"2b2b30")
+			p.box(s*.852,.005,z,.285,.008,.312,"373534")
 			var home=p.frame
 			var axle=home.translated_local(Vector3(s*.852,.36,z))
 			for i in 4:
