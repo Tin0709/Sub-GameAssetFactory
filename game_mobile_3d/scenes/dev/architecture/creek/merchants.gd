@@ -26,6 +26,7 @@ func build(index:int)->void:
 	begin()
 	add_child(glass_above)
 	shop_shell()
+	if tenant==2 and "old_mill_block" not in OS.get_cmdline_user_args():rental_mural()
 	pavement()
 	fit_out()
 	events()
@@ -147,11 +148,14 @@ func shop_shell():
 		box(x,4.016,-.06525,.218,.112,13.7465,IRON,METAL)
 	box(0,3.769,-7.065,10.,.378,.21,paint,BRICK)
 	box(0,4.017,-7.065,10.,.118,.253,SILVER,METAL)
-	for unit in [-1.98,1.12]:
-		box(unit,3.919,-3.31,1.882,.678,1.427,"92948d",ink(56,METAL))
-		box(unit,4.313,-3.31,1.98,.11,1.543,SILVER,METAL)
-		box(unit,4.405,-3.31,1.087,.074,.921,IRON,RIB)
-	box(-.43,3.71,-3.31,1.25,.226,.293,IRON,METAL)
+	if "old_mill_block" in OS.get_cmdline_user_args():
+		for unit in [-1.98,1.12]:
+			box(unit,3.919,-3.31,1.882,.678,1.427,"92948d",ink(56,METAL))
+			box(unit,4.313,-3.31,1.98,.11,1.543,SILVER,METAL)
+			box(unit,4.405,-3.31,1.087,.074,.921,IRON,RIB)
+		box(-.43,3.71,-3.31,1.25,.226,.293,IRON,METAL)
+	else:
+		preload("../main_rooftops.gd").build(self)
 	front_sign()
 	for q in [Vector2(-2.46,4.13),Vector2(2.46,4.13),Vector2(-2.45,.024),Vector2(2.45,.024),Vector2(0,-2.217),Vector2(.58,-5.21)]:
 		at(q.x,0,q.y)
@@ -197,6 +201,19 @@ func front_sign():
 		box(x,2.955 if tenant==0 else 2.79,8.078,1.129,.125,.212,lamp_tone,CHINA,0,1.26)
 		emitter(x,2.598,8.208,4.16,1.95,3)
 const GOLDEN="ffcd65"
+
+func rental_mural():
+	# Street-facing graphic on the exposed end wall, high enough for a
+	# wagon parked below. The art stays on the wall during roof cutaways.
+	layer="walls"
+	at(5.16,2.297,1.061,90.)
+	box(0,0,.022,7.52,1.449,.044,"b29278",WOOD)
+	box(0,0,.054,7.36,1.299,.024,"39304e",METAL)
+	box(-2.941,.013,.093,1.127,1.106,.054,label,plate(86))
+	word("RENTALS",1.222,.025,.085,.093,"efd791",0.)
+	word("VHS",-1.508,.104,.083,.076,"efe1c1",0.)
+	for j in 3:box(-1.507,-.284-j*.085,.078,1.531-.223*j,.062,.024,["b87874","cf985e","f2ca77"][j])
+	at(0,0,0)
 
 func pavement():
 	at(0,0,0)

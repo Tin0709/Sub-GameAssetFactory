@@ -176,7 +176,15 @@ func brook_reserve()->void:
 	# Keep the open easement behind Church Hill without the prototype water walls.
 	reserve(0,62,200,14,0.)
 
+var mill_block:=false
+
+func parking(x,z,n:int,angle:=0.)->void:
+	if mill_block and x==-63 and z==42:return
+	super.parking(x,z,n,angle)
+
 func build(_index:int)->void:
+	var options=OS.get_cmdline_user_args()
+	mill_block=not trial and terrain.mode=="World" and not ("old_mill_block" in options or "--cp06" in options or "--cp07" in options)
 	if not trial and not "--legacy-trees" in OS.get_cmdline_user_args():
 		street_canopy=terrain.flora.street_tree
 	east_exit=true
@@ -228,6 +236,12 @@ func build(_index:int)->void:
 		road(-46,-96,-46,-92,7.,"side")
 		road(37,104,37,106,7.,"side")
 		preload("county.gd").new().build(self)
+		if mill_block:
+			preload("main_paving.gd").new().build(self)
+			preload("main_delivery.gd").build(self)
+			preload("mill_sidewalk.gd").build(self)
+			preload("mill_cars.gd").build(self)
+			preload("mill_beds.gd").build(self)
 	if not trial and "open_gardens" not in OS.get_cmdline_user_args():
 		terrain.flora.borders.arrange(self)
 	if not trial:

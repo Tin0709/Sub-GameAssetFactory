@@ -48,9 +48,12 @@ func build(plan):
 			# Set back from the creek cut, span the channel in one pull.
 			line.append_array([Vector2(636,30),Vector2(678,30)])
 		p.poles(line)
-	for a in [[-265,29],[-199,29],[-133,29],[-82,89.7],[42,137],[103,137],
+	var lamps=[[-265,29],[-199,29],[-133,29],[-82,89.7],[42,137],[103,137],
 			[-316,29],[-315,89.7],[-315,148.7],[-228,148.7],[-128,148.7],[-82,148.7],
-			[-40,-44],[8,-44],[55,-44],[113,89.7],[43,89.7],[-4,78.7],[127,30]]:
+			[-40,-44],[8,-44],[55,-44],[113,89.7],[43,89.7],[-4,78.7],[127,30]]
+	# Reuse the existing pole, pool grid and power circuit at the June crossing.
+	if p.mill_block:lamps.append([-58.,29.25])
+	for a in lamps:
 		if p.pole_positions.has(Vector2(a[0],a[1])):
 			# Oak Lane uses the existing crossarm poles above the phone line.
 			p.box(a[0],6.955,a[1],.31,.41,.306,"454e50")

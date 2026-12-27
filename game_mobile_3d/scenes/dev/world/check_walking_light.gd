@@ -15,7 +15,9 @@ func check():
 	e.keycode=KEY_Y
 	var runs=0
 	var lamps=s.plan.lamps
-	assert(s.plan.streetlamps.size()==19 and lamps.multimesh.instance_count>19)
+	var fixtures=20 if s.plan.mill_block else 19
+	assert(s.plan.streetlamps.size()==fixtures and lamps.multimesh.instance_count>fixtures)
+	if s.plan.mill_block:assert(s.plan.streetlamps.back().position==Vector3(-58.,6.5,27.25))
 	var grid=lamps.receivers[0].get_shader_parameter("fixture_grid").get_image()
 	assert(s.plan.path_lamps.size()==6)
 	for bulb in s.plan.path_lamps:
