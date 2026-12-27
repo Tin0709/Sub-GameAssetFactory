@@ -11,7 +11,7 @@ var fallback=false
 var normal_glow=false
 
 func install(camera:Camera3D,args:PackedStringArray):
-	if not ("meter" in args or "halo" in args):return
+	if not ("meter" in args or "halo" in args or "soft_meter" in args):return
 	if "raw" in args or "albedo" in args or camera.compositor!=null:return
 	if RenderingServer.get_current_rendering_method()!="mobile":return
 	var device=RenderingServer.get_rendering_device()
@@ -19,10 +19,15 @@ func install(camera:Camera3D,args:PackedStringArray):
 	var flags=RenderingDevice.TEXTURE_USAGE_COLOR_ATTACHMENT_BIT|RenderingDevice.TEXTURE_USAGE_SAMPLING_BIT
 	if not device.texture_is_format_supported_for_usage(RenderingDevice.DATA_FORMAT_R16G16B16A16_SFLOAT,flags):return
 	lens=camera
-	halo="halo" in args
+	halo="halo" in args or "soft_meter" in args
 	effect=Meter.new()
 	effect.set_review_strength(Profile.LOCAL_EXPOSURE_STRENGTH)
 	if halo:
+		if "soft_meter" in args:
+			effect.set_air_bloom_response(.33)
+			effect.set_bloom_prefilter(.72)
+			effect.set_air_bloom_spread(.82)
+			effect.set_review_strength(.103)
 		effect.set_coherent_bloom_source(true)
 		effect.set_bloom_local_response(Profile.DEFAULT_BLOOM_LOCAL_RESPONSE)
 		effect.set_air_bloom(true)

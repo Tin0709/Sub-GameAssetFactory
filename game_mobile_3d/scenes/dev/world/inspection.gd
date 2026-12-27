@@ -142,6 +142,7 @@ func run(w,path):
 		return
 	if "threshold" in w.args:
 		for spot in [["Mill-0",.85],["Six-P",.21],["Park-L",.83],["Oak-4",1.63]]:
+			if "threshold_pair" in w.args and spot[0] not in ["Mill-0","Oak-4"]:continue
 			var b=w.street.plan.yards.filter(func(row):return row[0]==spot[0]).front()[2]
 			for offset in [4.,.06,-1.36,spot[1]-b.depth]:
 				var pos=b.to_global(Vector3(b.entrance,0,b.depth+offset))
