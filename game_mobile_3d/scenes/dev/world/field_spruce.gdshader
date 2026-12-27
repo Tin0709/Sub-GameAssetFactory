@@ -8,6 +8,7 @@ varying float cloud_visibility;
 #define GAF_WORLD_FOLIAGE_LOBE_ONLY
 #include "res://materials/world_map_foliage_light.gdshaderinc"
 #include "res://scenes/dev/world/night_return.gdshaderinc"
+uniform float low_return=0.;
 uniform vec3 return_sky=vec3(0.);
 uniform vec2 needles=vec2(0.);
 uniform float leaf_pass=.2652;
@@ -140,6 +141,12 @@ void fragment(){
  }
  cloud_visibility=IN_SHADOW_PASS?1.:world_cloud_shade(site);
  EMISSION=sky_return(ALBEDO);
+ if(!leaf && low_return>0.){
+    // The occluded foot remains seated in the earth. The broad exposed
+    // lower trunk catches a dull yellow-green reflection from the clearing.
+    float trunk=smoothstep(.01,.13,height)*(1.-smoothstep(.16,.52,height));
+    EMISSION+=ALBEDO*vec3(.78,1.17,.92)*low_return*trunk;
+ }
  ROUGHNESS=1.;
 }
 

@@ -14,6 +14,7 @@ uniform bool aggregate=false;
 uniform bool yard_shading=true;
 uniform float house_power=0.;
 uniform bool sky_sheen=false;
+uniform float floor_return=0.;
 uniform float soil_bounce=0.;
 uniform sampler2D bank_rise : filter_linear, repeat_disable;
 uniform vec3 zenith:source_color;
@@ -1042,6 +1043,12 @@ void fragment(){
  }
  if(window_light>0. && !aged)EMISSION+=window_light*vec3(1.,.456,.102)*(.134+.87*ALBEDO);
  if(grid_energy>0. && abs(p.y)<.4)EMISSION+=road_spill(p,CAMERA_POSITION_WORLD,ALBEDO);
+ // Diffuse return from low grass, fading with the relief and foliage.
+ if(floor_return>0. && woodland>0. && detail>0.){
+   float flank=1.-smoothstep(.12,.8,abs(n.y));
+   float energy=mix(.24,.77,flank)*woodland*floor_return*detail;
+   EMISSION+=ALBEDO*vec3(.83,1.05,1.16)*energy;
+ }
  // Approximate the direct share on opaque ground. Leave reflected light,
  // window spill, river glints and the unlit night palette independent.
  if(!IN_SHADOW_PASS && clouds_enabled && day>0.){

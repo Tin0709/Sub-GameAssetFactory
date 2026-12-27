@@ -249,8 +249,10 @@ func restore_materials():
 
 func crown_sky(amount:float):
 	var v=level.valley.flora.viewer
-	if not v:return
 	var a=level.args
+	var return_gain=amount*(.66 if "root_glow" in a else 0. if "old_shade" in a else .29)
+	for mat in [level.valley.mat,level.valley.park]:
+		mat.set_shader_parameter("floor_return",return_gain)
 	var tint=.47
 	var shade=.243
 	var peak=.1
@@ -262,10 +264,13 @@ func crown_sky(amount:float):
 		tint=0.
 		shade=.3
 		peak=0.
+	level.valley.flora.canopy_mat.set_shader_parameter("low_return",return_gain)
+	if not v:return
 	for stand in [v.forest if v.pine_ok else null,v.oaks if v.oak_ok else null]:
 		if not stand:continue
 		var scale=amount*(.48 if stand==v.oaks else 1.)
 		stand.canopy.set_shader_parameter("return_sky",Vector3(.71,.96,1.44)*shade*scale)
+		stand.canopy.set_shader_parameter("low_return",return_gain)
 		stand.canopy.set_shader_parameter("needles",Vector2(tint,peak)*scale)
 
 func leave():

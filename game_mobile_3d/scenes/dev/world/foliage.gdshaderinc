@@ -9,6 +9,7 @@ uniform bool low_boughs=false;
 uniform float skirt_pull=0.;
 uniform float woodcut=0.;
 uniform float root_lip=.495;
+uniform float low_return=0.;
 #endif
 #include "res://scenes/dev/world/night_return.gdshaderinc"
 uniform bool aged;
@@ -251,4 +252,11 @@ void fragment(){
    ALBEDO*=.78+.44*texture(fleck,q*vec2(.125,.016)).r;
  }
  EMISSION=sky_return(ALBEDO);
+#ifdef TREE_CROWN
+ if(low_return>0. && blade>=0. && blade<.5 && abs(axis.y)<.75){
+    float local=p.y-MODEL_MATRIX[3].y;
+    float foot=smoothstep(.025,.48,local)*(1.-smoothstep(1.4,4.6,local));
+    EMISSION+=ALBEDO*vec3(.78,1.17,.92)*low_return*foot;
+ }
+#endif
 }
