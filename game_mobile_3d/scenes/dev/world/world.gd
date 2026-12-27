@@ -58,6 +58,7 @@ func _ready():
 	camera=street.view
 	if mode=="World":
 		meter.install(camera,args)
+		valley.flora.canopy_mat.set_shader_parameter("low_boughs","high_lens" not in args)
 		wash.setup(street.plan.yards,args)
 		wading.setup(valley,street.player,args)
 	if "tight_walk" in args:

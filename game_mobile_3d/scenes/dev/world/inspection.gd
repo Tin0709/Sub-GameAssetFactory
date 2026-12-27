@@ -628,6 +628,21 @@ func run(w,path):
 			await snap(w,path,"return-%04d"%frame)
 		field.set_process(true)
 		return
+	if "pomology" in w.args:
+		var views={"lane":[120.,1.55,-36.,127.,2.5,-41.],"ladder":[118.,1.57,-28.,132.,2.,-41.],
+			"apple":[142.76,1.15,-36.48,141.,1.48,-38.],"pear":[139.47,.85,-30.7,141.,1.37,-32.],
+			"hedge":[147.97,1.41,-36.37,147.,2.28,-38.],"fence":MILL_WALK.fence,
+			"sward":[119.,9.,-26.,134.,1.,-37.],"bower":[144.,1.54,-44.,141.,1.38,-44.]}
+		var viewer=w.valley.flora.viewer
+		if viewer and viewer.blades:still_grass(viewer,true)
+		for tag in views:
+			if "select" in w.args and tag not in w.args:continue
+			pose(w,views[tag])
+			await wait_frames(15)
+			for h in ([390,720,1050,1260] if "hours" in w.args else [720]):
+				w.set_hour(h)
+				await snap(w,path,"%s-%04d"%[tag,h])
+		return
 	if "edgechart" in w.args:
 		# Thin rails, signs and telephone wires alongside the foliage test.
 		var locations={"sign":MERCURY.alder,"lamp":MERCURY.station,"west":MILL_WALK.west,
@@ -2296,6 +2311,9 @@ func fan_motion(w,path):
 	if "orchard_delta" in w.args:
 		views=[["fence",142.,-38.,2.,-1.,-9.,-14.],["pick",145.,-35.,1.6,-.52,4.,-4.],
 			["branch",142.,-38.,2.64,-1.,-9.,-14.],["row",140.2,-39.,2.1,-.31,-.24,-1.]]
+	if "apple_rise" in w.args:
+		views=[["lane",120.,-36.,1.54,-.95,7.,-5.],["hedge",147.97,-36.37,1.54,-.87,-.97,-1.63],
+			["shade",143.65,-38.,1.54,.16,-2.65,0.],["cut",142.,-38.,1.54,-1.,-9.,-14.]]
 	if "jade_delta" in w.args:
 		views=JADE_FANS
 	var window="window_delta" in w.args
@@ -2322,6 +2340,7 @@ func fan_motion(w,path):
 		if "sod_delta" in w.args:step=w.camera.global_basis.z*.118
 		if "lens_delta" in w.args:
 			step=w.camera.global_basis.z*(.088 if "lens_run" in w.args else .024)
+			if "apple_rise" in w.args:step=Vector3.UP*.048
 			eye-=(6. if "lens_run" in w.args else 16.)*step
 		var prev=PackedByteArray()
 		var old=PackedByteArray()

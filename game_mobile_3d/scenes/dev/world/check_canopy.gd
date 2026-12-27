@@ -16,6 +16,7 @@ func run():
 		var uv=data[Mesh.ARRAY_TEX_UV]
 		var boxes=[]
 		var fruit=0
+		var low_leaves=0
 		var n=0
 		while n<ids.size():
 			if uv[ids[n]].x>1.5:
@@ -23,14 +24,18 @@ func run():
 				continue
 			var box=AABB(points[ids[n]],Vector3.ZERO)
 			for j in 36:box=box.expand(points[ids[n+j]])
+			if is_equal_approx(uv[ids[n]].x,-.3):
+				low_leaves+=1
+				for j in 36:
+					if not is_equal_approx(uv[ids[n+j]].x,-.3) or uv[ids[n+j]].y!=0.:faults+=1
 			if uv[ids[n]].x<-.36:
 				fruit+=1
 				for j in 36:
 					if not is_equal_approx(uv[ids[n+j]].x,-.42) or uv[ids[n+j]].y!=0.:faults+=1
 			boxes.append(box)
 			n+=36
-		if fruit!=(12 if id>=8 else 0):
-			print("Unexpected fruit tags ",id," ",fruit)
+		if low_leaves!=(14 if id>=8 else 0) or fruit!=(12 if id>=8 else 0):
+			print("Tree ",id," unexpected fruit tags ",fruit," or leaf tags ",low_leaves)
 			faults+=1
 		for count in [boxes.size(),kit.core]:
 			if not count:continue

@@ -38,7 +38,9 @@ func build(grove,id:int)->ArrayMesh:
 			# All three shades of fruit, including the darker red apples.
 			coords[index]=Vector2(-.42,0.)
 		elif c.g>c.r or (id==5 and c.g>c.b*4.8):
-			coords[index]=Vector2(-.25,1. if id<2 else 0.)
+			# Pruned trees have limbs just above eye level. The free
+			# camera can move beneath them without entering the crown.
+			coords[index]=Vector2(-.3 if id>=8 else -.25,1. if id<2 else 0.)
 	data[Mesh.ARRAY_TEX_UV]=coords
 	var full=data[Mesh.ARRAY_INDEX]
 	var mesh=ArrayMesh.new()

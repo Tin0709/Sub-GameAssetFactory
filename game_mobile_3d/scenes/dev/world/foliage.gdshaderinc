@@ -4,6 +4,9 @@ uniform vec3 hero=vec3(0.,-900.,0.);
 #include "res://scenes/dev/architecture/creek/sightline.gdshaderinc"
 #include "walk_window.gdshaderinc"
 uniform bool follow;
+#ifdef TREE_CROWN
+uniform bool low_boughs=false;
+#endif
 #include "res://scenes/dev/world/night_return.gdshaderinc"
 uniform bool aged;
 uniform vec3 canopy_gain=vec3(1.);
@@ -31,7 +34,15 @@ void vertex(){
  // The near side of this crown may be hidden, leaving the apples on
  // its far side unsupported. UV.y is unused on fruit. Pass the depth of
  // the central leader at the fruit's height without adding an attribute.
- if(clear_lens && blade<-.36)UV.y=-(MODELVIEW_MATRIX*vec4(0.,VERTEX.y,0.,1.)).z;
+ if(clear_lens && blade<-.28){
+    if(blade<-.36)UV.y=-(MODELVIEW_MATRIX*vec4(0.,VERTEX.y,0.,1.)).z;
+    // UV.x remains available after storing the type in the blade varying.
+    // Move the near fade towards the lens when below the pruned leader.
+    float eye=(MAIN_CAM_INV_VIEW_MATRIX[3].y-MODEL_MATRIX[3].y)/max(.1,MODEL_MATRIX[1].y);
+    UV.x=low_boughs?clamp(3.09-eye*1.31,0.,1.64):0.;
+ }
+ // Tie the terminal branches to their leader as the camera crosses it.
+ if(clear_lens && low_boughs && blade==0.)UV.y=-(MODELVIEW_MATRIX*vec4(0.,VERTEX.y,0.,1.)).z;
  float crown=smoothstep(1.5,3.2,VERTEX.y);
  VERTEX.xz*=mix(1.,.78+.22*width,crown);
  VERTEX.xz+=vec2(family-.5,width-.5)*crown*VERTEX.y*.086;
@@ -94,13 +105,20 @@ void fragment(){
     // coverage across all layers, so nested leaf shells fade together.
 #ifdef TREE_CROWN
     if(skip_stand(FRAGCOORD.xy))discard;
+    // No actor collision in flight. Clear timber immediately in front
+    // of the lens before the near plane slices through a solid stem.
+    if(clear_lens && low_boughs && blade==0.){
+        float timber=min(smoothstep(.21,.92,-VERTEX.z),smoothstep(.52,1.51,UV.y));
+        if(timber<=0. || (timber<1. && leaf_screen(FRAGCOORD.xy)>timber))discard;
+    }
     // Orchard fruit must disappear before its supporting leaves. Keep
     // lumber intact, even after a warm late-afternoon colour shift.
     if(!follow && -VERTEX.z<8. && (blade>1.5 || blade<-.1)){
-        float d=-VERTEX.z;
+        float pull=clear_lens && blade<-.28?UV.x:0.;
+        float d=-VERTEX.z+pull;
         float coverage=blade<-.36?smoothstep(2.52,3.44,d):
                        (clear_lens?smoothstep(2.11,3.15,d):smoothstep(1.48,2.65,d));
-        if(clear_lens && blade<-.36)coverage*=smoothstep(2.28,3.25,UV.y);
+        if(clear_lens && blade<-.36)coverage*=smoothstep(2.28,3.25,UV.y+pull);
         // A paper-thin spray seen edge on can cross a clear sky as a
         // straight bright thread. Retire it only at grazing incidence.
         if(clear_lens && blade>1.5){
