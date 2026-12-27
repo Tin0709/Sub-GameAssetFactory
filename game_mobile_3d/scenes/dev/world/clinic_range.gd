@@ -5,6 +5,39 @@ const EXTERIOR=["Roof","Shell","Site","Parking","UpperWalls","Doors"]
 const OUTER_DOORS=["entrance","service-exit","west-exit","ambulance","lobby"]
 var source:Node3D
 var anchor:Vector3
+var tracking=false
+var masks={}
+var lights={}
+
+func setup_view():
+	# Build the distant mesh first with its native materials. The matching
+	# close shader only needs two booleans when changing mode or circuit.
+	for group in ["Roof","UpperWalls","Ceilings","Shell"]:
+		for part in source.find_child(group,true,false).find_children("*","MeshInstance3D",true,false):
+			if not part.mesh:continue
+			for i in part.mesh.get_surface_count():
+				var m=part.get_active_material(i)
+				if not m is StandardMaterial3D or m.transparency==BaseMaterial3D.TRANSPARENCY_ALPHA:continue
+				if not masks.has(m):
+					var mat=ShaderMaterial.new()
+					mat.shader=preload("clinic_view.gdshader")
+					mat.set_shader_parameter("tint",m.albedo_color)
+					var clip=m.alpha_scissor_threshold if m.transparency==BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR else 0.
+					mat.set_shader_parameter("properties",Vector3(m.roughness,m.metallic_specular,clip))
+					if m.albedo_texture:mat.set_shader_parameter("exterior",m.albedo_texture)
+					if m.emission_enabled:
+						lights[m]=mat
+						emission(m,mat)
+					masks[m]=mat
+				part.set_surface_override_material(i,masks[m])
+
+func emission(original,mat):
+	var light:Color=original.emission.srgb_to_linear()*original.emission_energy_multiplier
+	mat.set_shader_parameter("lamp",Vector3(light.r,light.g,light.b))
+
+func sync_power():
+	for m in lights:emission(m,lights[m])
+
 
 func build(clinic)->bool:
 	source=clinic.get_child(0)
@@ -37,9 +70,15 @@ func build(clinic)->bool:
 	visible=false
 	clinic.add_child(self)
 	anchor=clinic.to_global(get_aabb().get_center())
+	var args=OS.get_cmdline_user_args()
+	if "plain_clinic" not in args and "fixed_parapet" not in args:setup_view()
 	return true
 
-func observe(eye:Vector3,inside:bool):
+func observe(eye:Vector3,inside:bool,follow:=false):
+	var active=follow and not inside and eye.distance_squared_to(anchor)<54.*54.
+	if tracking!=active:
+		tracking=active
+		for mat in masks.values():mat.set_shader_parameter("tracking",active)
 	var radius=86. if visible else 98.
 	var distant=not inside and eye.distance_squared_to(anchor)>radius*radius
 	if distant==visible:return

@@ -27,6 +27,7 @@ func clinic_power(on:bool):
 	var room_lights=clinic.get_node_or_null("RoomLighting")
 	if room_lights:room_lights.visible=on
 	for m in clinic_lights:m.emission_energy_multiplier=clinic_lights[m] if on else 0.
+	if clinic_range:clinic_range.sync_power()
 
 var yards=[]
 var outbreak=Node3D.new()
@@ -322,7 +323,7 @@ func update_houses(point:Vector3,eye:Vector3,follow:bool,overview:=false,warm:=f
 		var inside=clinic.to_local(point)
 		var cut=follow and clinic_footprint.grow_individual(2.,4.,2.,3.).has_point(Vector2(inside.x,inside.z))
 		clinic.set_cutaway(cut)
-		if clinic_range:clinic_range.observe(point if follow else eye,cut)
+		if clinic_range:clinic_range.observe(point if follow else eye,cut,follow)
 	var night=market.mat.get_shader_parameter("night")
 	var reveal_wire:=0.
 	var can_prepare=warm and warm_furniture and not overview
