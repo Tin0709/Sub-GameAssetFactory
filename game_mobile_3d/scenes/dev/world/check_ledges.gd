@@ -12,6 +12,13 @@ func run():
 	var world=current_scene
 	var land=world.valley
 	var bad=false
+	if "stand" in OS.get_cmdline_user_args():
+		for tree in land.flora.stands[Vector2i(-600,-300)]:
+			if tree.origin.distance_to(Vector3(-553.,5.,-292.))<5.:
+				print("Twin ridge stem ",tree.origin," scale ",tree.basis.get_scale())
+		for rock in land.flora.outcrops.get(Vector2i(-600,-300),[]):
+			if rock.origin.distance_to(Vector3(-553.,5.,-292.))<5.:
+				print("Twin ridge rock ",rock.origin)
 	for key in BANKS:
 		var waypoints=[]
 		var corners=BANKS[key]
