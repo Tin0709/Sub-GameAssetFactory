@@ -95,6 +95,10 @@ def encode(style):
     # A zero direction marks footpaths and bridge decks. Never let a
     # centreline extend indefinitely along the tangent beyond a field gate.
     use=(dist<3.4)&(dist**2-lateral**2<.36)&(wood[indices]>2.)
+    if not trial:
+        # Industrial shoulders are worn earth, not the tall twin grass
+        # ridges of the farm lanes. Keep both wheel impressions intact.
+        use&=(near<len(samples)-len(paths[-1]))|(dist<1.76)
     valid=tuple(axis[use] for axis in indices)
     atlas[indices[0],indices[1],1:]=0
     angle=np.arctan2(normal[use,1],normal[use,0])
