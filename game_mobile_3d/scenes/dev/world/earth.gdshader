@@ -956,5 +956,12 @@ void fragment(){
  ALBEDO=pow(max(vec3(.02),dye*(1.+variation)),vec3(2.2))*ao;
  if(k!=12 && k!=14)EMISSION+=sky_return(ALBEDO)*(k==4?.45:1.);
  if(grid_energy>0. && abs(p.y)<.4)EMISSION+=road_spill(p,CAMERA_POSITION_WORLD,ALBEDO);
+#ifdef TURF_PROOF
+ // Instrument only horizontal woodland turf. Calibration chip is linear
+ // reflectance converted from an sRGB swatch, not an atlas or texture.
+ if(k!=1 || n.y<.98 || woodland<.8)ALBEDO=vec3(0.);
+ if(FRAGCOORD.x<64.)ALBEDO=vec3(.10224,.14413,.04519);
+ EMISSION=vec3(0.);
+#endif
 }
 void vertex(){p=(MODEL_MATRIX*vec4(VERTEX,1.)).xyz;}

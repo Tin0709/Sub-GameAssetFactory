@@ -2070,6 +2070,44 @@ func fan_motion(w,path):
 		w.manual=false
 	field.set_process(true)
 
+# Fixed horizontal forest matte and camera. Reuse the same green pixels for
+# each ink. Read uncompressed before the proof JPEG and check the display curve.
+func turf_meter(w,tag):
+	var materials=[w.valley.mat,w.valley.park]
+	var current=materials[0].get_shader_parameter("shade")
+	var accepted=PackedVector2Array()
+	var palette=w.valley.UNDERWOOD
+	for name in palette:
+		var paint=Color(palette[name])
+		for mat in materials:mat.set_shader_parameter("shade",Vector3(paint.r,paint.g,paint.b))
+		await wait_frames(4)
+		var image=w.get_viewport().get_texture().get_image()
+		var chip=image.get_pixel(32,image.get_height()/2)
+		if chip.to_html(false)!="5a6a3c":
+			push_error("Invalid calibration chip %s"%chip.to_html(false))
+			break
+		if name=="cool_woods":
+			for y in range(40,image.get_height()-40,5):
+				for x in range(80,image.get_width()-80,5):
+					var sample=image.get_pixel(x,y)
+					if sample.g>.19 and sample.g>maxf(sample.r,sample.b) and minf(sample.r,sample.b)>.06:
+						accepted.append(Vector2(x,y))
+		var ratios=[[],[],[]]
+		for xy in accepted:
+			var p=image.get_pixelv(xy).srgb_to_linear()
+			if p.g<=0. or p.r<=0. or p.b<=0.:continue
+			ratios[0].append(log(p.r/p.g)/log(2.))
+			ratios[1].append(log(p.b/p.g)/log(2.))
+			ratios[2].append(p.g)
+		var n=ratios[0].size()
+		if not n or n!=accepted.size():push_error("Invalid turf sample %s"%tag)
+		var result=[]
+		for values in ratios:
+			values.sort()
+			if n:result.append(snappedf(values[n/2],.001))
+		print("TURF EV ",tag," ",name," ",n," ",result)
+	for mat in materials:mat.set_shader_parameter("shade",current)
+
 func swatches(w,path):
 	var cuts={
 		"blade":[619.26,420.2,618.3,421.94,.85,-.71],
@@ -2086,6 +2124,13 @@ func swatches(w,path):
 		"valley":[-187,-373,-388,-518,60.,-.27],
 		"farm":[234,6,233,1,1.8,-.75],
 		"jade":[617,422],"woods":[-211,-420],"ridge":[331,-69]}
+	if "underpine" in w.args:
+		cuts={"fir":[-424.,-514.,-424.,-515.,8.,-5.],
+			"hemlock":[-211.,-420.,-211.,-421.,8.,-5.],
+			"north":[-702.,-368.,-702.,-369.,8.,-5.],
+			"oak":[331.,-53.,331.,-54.,8.,-5.],
+			"millrun":[-450.,201.,-450.,200.,8.,-5.],
+			"crow":[-325.,-580.,-325.,-581.,8.,-5.]}
 	if "folds" in w.args:
 		cuts={"step":cuts.step,"field":cuts.field,"slope":cuts.slope,"jade":cuts.jade,
 			"high":[625.,404.,605.,462.,36.,-.78],"crest":[599.,412.,633.,438.,7.5,-.23],
@@ -2154,3 +2199,4 @@ func swatches(w,path):
 				env.fog_enabled=false
 				if "albedo" in w.args:w.get_viewport().debug_draw=Viewport.DEBUG_DRAW_UNSHADED
 			await snap(w,path,"%s-%04d"%[key,m])
+			if "turf_proof" in w.args and "albedo" in w.args and "underpine" in w.args:await turf_meter(w,key)

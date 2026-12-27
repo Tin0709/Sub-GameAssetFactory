@@ -43,6 +43,10 @@ const EDITIONS={
 	"D":["78a446","3f794b","a0b45a","98633d","737e8b",.84],
 	"E":["73a342","4b7c41","99ac4e","9e633c","817e79",.95],
 	"F":["70a047","427643","9caa51","9e633c","777b82",.98]}
+# Alternate woodland swatches only. Preserve the calibrated open meadow,
+# wet banks and harvest washes. "cool_woods" recalls the first F proof.
+const UNDERWOOD={"cool_woods":"427643","olive":"677944","hazel":"577643",
+	"lichen":"5c6c3d","cress":"5f7242","wood_fern":"5d7244"}
 func paint_surface():
 	var args=OS.get_cmdline_user_args()
 	var edition="F" if mode=="World" else "old"
@@ -50,12 +54,17 @@ func paint_surface():
 		if arg.begins_with("paint="):edition=arg.substr(6)
 	if not EDITIONS.has(edition) or "--plain-ground" in args:return
 	var script=Shader.new()
-	script.code="#define PRINTED_EARTH\n"+("#define BRUSH\n" if edition in ["E","F"] else "")+("#define HOMESTEAD\n" if edition=="F" else "")+mat.shader.code
+	var proof="#define TURF_PROOF\n" if "turf_proof" in args and "gallery" in args and "albedo" in args else ""
+	script.code=proof+"#define PRINTED_EARTH\n"+("#define BRUSH\n" if edition in ["E","F"] else "")+("#define HOMESTEAD\n" if edition=="F" else "")+mat.shader.code
 	mat.shader=script
 	var colors=EDITIONS[edition]
 	var slots=["lawn","shade","seed_head","loam","bedrock"]
 	for i in slots.size():
 		var c=Color(colors[i])
+		if edition=="F" and slots[i]=="shade":
+			c=Color(UNDERWOOD.cress)
+			for option in UNDERWOOD:
+				if option in args:c=Color(UNDERWOOD[option])
 		mat.set_shader_parameter(slots[i],Vector3(c.r,c.g,c.b))
 	mat.set_shader_parameter("ink_strength",colors[5])
 	mat.set_shader_parameter("plate_scale",.25 if "px32" in args else .125)
