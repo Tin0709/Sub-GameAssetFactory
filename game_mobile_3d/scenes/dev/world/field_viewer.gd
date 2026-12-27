@@ -956,7 +956,7 @@ var print_flowers:=false
 func enable_contacts(depth:float):
 	print_flowers=cover_profile!=null and cover_profile.flower_contact>0. and _meshes.size()>=FIRST_FLOWER+FlowerPrint.KINDS
 	var blank=Image.create_empty(50,50,false,Image.FORMAT_RGBA8 if print_flowers else Image.FORMAT_RG8)
-	blank.fill(Color(0,0,0))
+	blank.fill(Color(0,0,0,0))
 	var pages:Array[Image]=[]
 	pages.resize(49)
 	pages.fill(blank)
