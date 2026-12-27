@@ -65,9 +65,21 @@ func frontage():
 		path.slab(l,r,19.62,19.88,"978e80",.016)
 		p.box((l+r)/2.,.045,19.67,r-l,.104,.153,"c9bca3")
 	path.walk(-153.14,-146.86,19.,20.)
-	# The original ramp joins the east and west paths at grade.
-	for x in [-179.52,-122.15]:
-		for j in 5:p.patch(x+.7*(j-2),18.68,.336,1.32,"ddd4bc",.024)
+	# Observe the actual edge of the asphalt rather than the lot limit.
+	path.walk(-186.45,-182.,17.94,19.62)
+	path.walk(-186.45,-184.18,13.86,17.94,true)
+	for opening in [[-182.,-177.5,7],[-125.,-116.97,12]]:
+		var a=opening[0]
+		var d=(opening[1]-a)/opening[2]
+		for i in opening[2]:p.patch(a+d*(i+.5),18.76,.347,1.39,"ded6bd",.026)
+	# East walkway meets the existing paving at the clinic corner.
+	# Keep the planting strip and the two storm drains open.
+	path.walk(-115.68,-114.02,-8.07,6.8335,true)
+	path.walk(-117.,-115.68,-8.07,-6.37)
+	path.walk(-128.,-126.,-8.07,-6.37)
+	for i in 13:p.patch(-125.66+i*.694,-7.22,.342,1.42,"e5dbbd",.026)
+	for side in [-1.,1.]:
+		p.patch(-121.50,-7.22+side*.789,8.96,.083,"d1c6ae",.024)
 
 func neighbour():
 	# Replace the overgrown gap by a shared waiting niche along the
@@ -79,13 +91,12 @@ func neighbour():
 			if land.land[idx]<=2:
 				land.land[idx+2]=255
 	path.walk(-113.79,-108.97,4.91,6.8335)
-	path.walk(-117.45,-113.088,6.8335,8.4465)
+	path.walk(-115.68,-113.088,6.8335,8.4465)
 	p.frame.origin=Vector3(SEAT.x,path.wearing,SEAT.y)
 	preload("clinic_seat.gd").build(p)
 	p.frame=Transform3D.IDENTITY
-	path.walk(-113.99,-109.25,8.4465,19.97,true)
+	path.walk(-114.,-109.25,8.4465,19.97,true)
 	path.walk(-116.97,-114.,17.93,19.97)
-	path.slab(-114.,-113.99,17.93,19.97,"978c77",.021)
 	if "open_gardens" in OS.get_cmdline_user_args():return
 	Beds.mulch(p,-111.43,4.21,3.86,1.37)
 	Beds.tree(p,-112.41,4.06,7.1,.81,3)
@@ -119,7 +130,7 @@ func gardens():
 		if minf(absf(z+31.),minf(absf(z+17.),absf(z+1.6)))<1.:continue
 		self.seed(-183.+.29*cos(i*.917),z,.265,-2 if i%4 else -1,.7+.35*cos(i*.83),i*.3)
 	for row in [[-168.53,16.51,7.46,2],[-156.18,16.63,5.73,4],[-141.,16.36,8.27,3],
-			[-131.1,16.6,6.48,4],[-115.51,-6.51,8.87,2],[-115.72,-14.48,6.3,4]]:
+			[-131.1,16.6,6.48,4],[-115.51,-11.2,8.87,2],[-115.72,-25.48,6.3,4]]:
 		var x=row[0]
 		var z=row[1]
 		Beds.mulch(p,x,z,2.33,1.58)
@@ -127,6 +138,46 @@ func gardens():
 		for s in [-1,1]:
 			Beds.plant(p,x+.78*s,z+.19*s,-1,.69,s)
 			Beds.tuft(p,x+.69*s,z-.32*s,x,2 if s<0 else -1)
+
+	verges()
+
+func verges():
+	# Irregular swathes follow the outside of the walkway. Low grasses at
+	# each crossing, two different hedges before the ambulance canopy.
+	for strip in [[-28.6,-20.2],[-17.32,-8.48],[-5.99,17.64]]:
+		var start=strip[0]
+		var length=strip[1]-start
+		var x=-116.35 if start>-6. else -115.6
+		var width=1.21 if start>-6. else 2.58
+		path.slab(-117.,-116.87,start,start+length,"b1a690",.127)
+		for i in ceili(length/.69):
+			var z=start+.38+i*.69
+			if z>start+length-.22 or absf(z+11.2)<.8 or absf(z+25.48)<.75:continue
+			var turn=z*1.17
+			var size=.52+.21*cos(.84*z)+.09*sin(z*3.1)
+			var offset=.16*sin(turn)
+			if sin(z*.66)>.17 and minf(z-start,length+start-z)>1.:
+				self.seed(x+offset,z,.015,-2,size+.25,turn)
+			for j in 3:
+				var u=x+width*(j-1)*.31+offset*.37
+				self.seed(u,z+.16*sin(turn+j),.015,-1,size*(.86+.36*cos(j+turn)),turn+j*.85)
+				if j==1 and cos(z*.59)>.46:self.seed(u+.06,z-.05,.015,2 if z<0 else 0,.58,turn)
+	# Turn the west return into a shaded terminus beside the small field.
+	Beds.mulch(p,-184.66,12.34,2.52,2.85)
+	Beds.tree(p,-184.79,12.25,8.3,.96,3)
+	for i in 13:
+		var x=-185.42+i*.34
+		var z=14.83 if i>=6 else 13.51
+		if i>=6:Beds.plant(p,x,z-.41,-2,.96+.15*sin(i),i)
+		Beds.tuft(p,x,z,i,1 if i%3==0 else -1)
+	for band in [[-177.56,-14.22,4],[-179.12,-33.41,5]]:
+		var at=Vector3(band[0],ASPHALT,band[1])
+		p.terrain.flora.street_tree(at,10.2,.99,false,band[2])
+		p.wall(at.x,2.,at.z,.54,4.,.54)
+		for i in 39:
+			var spin=i*2.39996
+			var d=.39+sqrt(i)*.33
+			self.seed(at.x+d*cos(spin),at.z+d*sin(spin),ASPHALT,-2 if i<8 else -1,.69+.27*cos(.71*i),spin)
 
 func seed(x,z,y,id,size,turn):
 	var cell=Vector2i(floori(x*.02),floori(z*.02))*50

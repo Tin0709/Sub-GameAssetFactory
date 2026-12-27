@@ -20,7 +20,13 @@ func run() -> void:
 	var scale_picker := lab.get_node_or_null("HUD/RenderScale") as OptionButton
 	var mobile := RenderingServer.get_current_rendering_method() == &"mobile"
 	check(is_equal_approx(root.scaling_3d_scale, inherited_scale), "Entering the Lab preserves its inherited render scale")
-	check(scale_picker != null and scale_picker.visible == mobile, "Only the Mobile renderer shows the Lab render scale picker")
+	var settings := lab.get_node("HUD/Settings") as Button
+	check(scale_picker != null and not scale_picker.visible, "Collapsed HUD hides the render scale picker")
+	settings.button_pressed = true
+	var system_tab := lab.get_node("HUD/Tab2") as Button
+	check(system_tab.is_visible_in_tree(), "Settings exposes the System tab")
+	system_tab.pressed.emit()
+	check(scale_picker != null and scale_picker.is_visible_in_tree() == mobile, "Only the Mobile renderer shows the Lab render scale picker")
 	if mobile and scale_picker != null:
 		check(scale_picker.get_item_count() == 3 and scale_picker.selected == 0,
 			"The picker offers the inherited scale and both lower render scales")
@@ -31,6 +37,8 @@ func run() -> void:
 			await settle()
 			check(is_equal_approx(root.scaling_3d_scale, choice.y), "The selected 3D scale is applied")
 			check(root.get_visible_rect() == original_rect, "3D render scale leaves the canvas dimensions intact")
+	settings.button_pressed = false
+	check(not scale_picker.visible, "Closing settings hides the render scale picker")
 	var sun := lab.get_node("Sun") as DirectionalLight3D
 	var environment: Environment = lab.get_node("WorldEnvironment").environment
 	var noon := [sun.basis, sun.light_color, sun.light_energy, environment.ambient_light_color,
