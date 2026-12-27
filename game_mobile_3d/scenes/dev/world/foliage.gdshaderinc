@@ -35,6 +35,17 @@ void vertex(){
     tint*=mix(vec3(.84,.93,1.11),vec3(1.19,1.06,.87),family);
  }
 #endif
+#ifndef TREE_CROWN
+ // A fractured cap. Preserve the load-bearing base and keep the lower
+ // polygon inside it even as the cap changes shape across the hillside.
+ if(blade==-.75 && UV.y>.5){
+    vec2 fault=fract(MODEL_MATRIX[3].xz*mat2(vec2(.738,.233),vec2(.314,.677)))-.5;
+    float upper=smoothstep(.28,1.22,VERTEX.y);
+    VERTEX.xz=mix(VERTEX.xz*.77+vec2(.13,0.),VERTEX.xz+vec2(.31*fault.x+.15*fault.y,.21*fault.y),upper);
+    VERTEX.y+=upper*(.25*fault.x+VERTEX.x*(.093+.2*fault.y)-.061*VERTEX.z);
+    tint*=mix(.69,1.,smoothstep(.63,.98,VERTEX.y));
+ }
+#endif
  p=(MODEL_MATRIX*vec4(VERTEX,1.)).xyz;
  axis=normalize(mat3(MODEL_MATRIX)*NORMAL);
 #ifndef TREE_CROWN
@@ -104,7 +115,7 @@ void fragment(){
     ALBEDO=tint*(.68+.45*bed+.26*stripe+.17*v);
 #ifndef TREE_CROWN
     if(cut_stone){
-       vec4 chip=texture(slab_ink,q*.125)-.502;
+       vec4 chip=texture(slab_ink,face*.125)-.502;
        float joint=smoothstep(.19,.30,-chip.b);
        float growth=smoothstep(.27,.51,axis.y*.35+chip.r+tile*.39);
        vec3 shard=tint*vec3(.98,1.04,1.31);

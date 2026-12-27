@@ -6,6 +6,8 @@ var damp_wood=false
 var fallen={}
 var log_shadows=false
 var wet_stones=false
+var fit_ledge=false
+var stone_feet:Array[AABB]=[]
 var map
 var outcrops={}
 const FloorPrint=preload("woodland_floor.gd")
@@ -164,10 +166,24 @@ func setup(m,t):
 	for draw in 2*53+4*47:rng.randf()
 	batch=SurfaceTool.new()
 	batch.begin(Mesh.PRIMITIVE_TRIANGLES)
-	Ecology.stone(batch,Vector3(0,-.27,0),Vector3(2.45,2.54,1.92),Color("79756c"),Color("919081"))
-	Ecology.stone(batch,Vector3(-.13,.75,.016),Vector3(2.14,1.1,1.63),Color("837d74"),Color("839053"))
-	Ecology.stone(batch,Vector3(.99,-.16,.52),Vector3(1.38,1.68,1.26),Color("706f66"),Color("949083"))
+	fit_ledge=map.mode=="World" and "hanging_stone" not in args
+	if fit_ledge:
+		Ecology.stone(batch,Vector3(-.038,-.255,.0),Vector3(2.31,2.04,1.93),Color("80766f"),Color("a09784"),-2.48)
+		Ecology.stone(batch,Vector3(-.25,.803,.018),Vector3(1.946,.996,1.74),Color("847973"),Color("929052"),0.,true)
+		Ecology.stone(batch,Vector3(.81,-.16,.38),Vector3(1.12,1.13,1.15),Color("736e63"),Color("89856a"),-2.13)
+	else:
+		Ecology.stone(batch,Vector3(0,-.27,0),Vector3(2.45,2.54,1.92),Color("79756c"),Color("919081"))
+		Ecology.stone(batch,Vector3(-.13,.75,.016),Vector3(2.14,1.1,1.63),Color("837d74"),Color("839053"))
+		Ecology.stone(batch,Vector3(.99,-.16,.52),Vector3(1.38,1.68,1.26),Color("706f66"),Color("949083"))
 	var rock=batch.commit()
+	if fit_ledge:
+		# Two rectangular supports, kept separate so the missing corner
+		# between the two pieces can overhang a drop. Only quarter-turn yaw.
+		var bases:Dictionary={}
+		for p in rock.get_faces():
+			if p.y< -1.:
+				bases[p.y]=bases.get(p.y,AABB(p,Vector3.ZERO)).expand(p)
+		for box in bases.values():stone_feet.append(box)
 	rock.surface_set_material(0,mat)
 	variants.append(rock)
 	for i in [8,9]:
@@ -401,6 +417,52 @@ func natural_site(key:Vector2i,loc:Vector3,occupied:Dictionary)->Vector3:
 		return site
 	return loc
 
+# Choose a nearby bed for an exposed toe without moving a supported rock.
+# Sample the lower core and the offset fragment separately at their bases.
+func hanging(tr:Transform3D)->float:
+	var worst:=0.
+	for box in stone_feet:
+		var contact:AABB=tr*box
+		for z in range(floori(contact.position.z),ceili(contact.end.z)):
+			for x in range(floori(contact.position.x),ceili(contact.end.x)):
+				worst=maxf(worst,contact.position.y-map.ground(x,z))
+	return worst
+
+func ledge_site(original:Transform3D,cell:Vector2i,others:Array,trunks:Array)->Transform3D:
+	var best:=original
+	var mark:=hanging(best)
+	if mark==0.:return original
+	mark+=.4
+	for step in [Vector2i.ZERO,Vector2.LEFT*.38,Vector2.RIGHT*.38,Vector2.UP*.38,Vector2.DOWN*.38,
+			Vector2i.LEFT,Vector2i.RIGHT,Vector2i.UP,Vector2i.DOWN,
+			Vector2i(-1,-1),Vector2i(1,1),Vector2i(-1,1),Vector2i(1,-1),
+			Vector2i.LEFT*2,Vector2i.RIGHT*2,Vector2i.UP*2,Vector2i.DOWN*2]:
+		var distance=step.length()
+		if distance*.047>mark:break
+		var x=original.origin.x+step.x
+		var z=original.origin.z+step.y
+		if x<cell.x or z<cell.y or x>=cell.x+50 or z>=cell.y+50 or map.kind(x,z)!=15:continue
+		if Vector2(x,z).distance_squared_to(Vector2(276.5,-80.5))<64.:continue
+		var root=Vector3(x,map.ground(x,z)-.15,z)
+		var safe=true
+		for d in [Vector2.LEFT,Vector2.RIGHT,Vector2.UP,Vector2.DOWN]:
+			if map.kind(x+d.x*2.,z+d.y*2.) not in [0,1,2,15]:safe=false
+		if not safe:continue
+		if distance>0.:
+			for placed in [others,trunks]:
+				for t in placed:
+					if Vector2(t.origin.x-x,t.origin.z-z).length_squared()<6.:safe=false
+		if not safe:continue
+		for turn in 4:
+			var probe=Transform3D(original.basis.rotated(Vector3.UP,turn*PI*.5),root)
+			var gap=hanging(probe)
+			var score=gap+(.4 if gap>0. else 0.)+.047*distance+.031*absf(root.y-original.origin.y)
+			if score<mark:
+				mark=score
+				best=probe
+				if mark<.001:return probe
+	return best
+
 func canopy(key):
 	rng.seed=hash(key)+1971
 	var groups={}
@@ -549,7 +611,7 @@ func canopy(key):
 			if not safe:continue
 			var size=.65+.61*rand()
 			var ledge=Transform3D(Basis(Vector3.UP,rng.randi_range(0,3)*PI*.5).scaled(Vector3.ONE*size),Vector3(x,height_at(x,z)-.15,z))
-			stone_rows.append(ledge)
+			stone_rows.append(ledge_site(ledge,key,stone_rows,trunks) if fit_ledge else ledge)
 	if not stone_rows.is_empty():
 		groups[OUTCROP]=stone_rows
 		outcrops[key]=stone_rows

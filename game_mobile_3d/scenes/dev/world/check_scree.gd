@@ -54,5 +54,29 @@ func run():
 				for coord in [p.x,p.z]:
 					if absf(fposmod(coord,1.)-.5)+ext>.5001:errors+=1
 				chips+=1
+	if v.flora.fit_ledge:
+		var mesh=v.flora.variants[v.flora.OUTCROP].get_faces()
+		var base:=PackedVector3Array()
+		# All bottom triangles are a fan, sample rim and spokes separately.
+		for i in range(0,mesh.size(),3):
+			if maxf(mesh[i].y,maxf(mesh[i+1].y,mesh[i+2].y))>=-1.:continue
+			for j in 2:
+				var a=mesh[i]
+				var b=mesh[i+j+1]
+				for step in 32:base.append(a.lerp(b,float(step)/32.))
+		var worst=0.
+		var count_bad=0
+		for key in v.flora.outcrops:
+			for tr in v.flora.outcrops[key]:
+				var gap=0.
+				for point in base:
+					var p=tr*point
+					gap=maxf(gap,p.y-v.ground(p.x,p.z))
+				if gap>.001:
+					count_bad+=1
+					if count_bad<=5:print("BED issue ",tr.origin," gap ",gap)
+				worst=maxf(worst,gap)
+		print("BED support probes ",base.size()*large," worst ",worst," lifted ",count_bad)
+		if base.is_empty() or count_bad>0:errors+=1
 	print("BEDS ",large," chips ",chips," talus ",fans," errors ",errors)
 	quit(int(errors>0 or fans==0 or large==0))

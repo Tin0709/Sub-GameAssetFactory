@@ -65,13 +65,14 @@ static func frond(st:SurfaceTool,root:Vector3,angle:float,width:float,reach:floa
 		st.add_vertex(root+tangent*width*(.5 if right else -.5)+(outward-Vector3.UP*.68)*reach*float(tip))
 
 ## Blocky sandstone, clipped corners and a narrow sun-facing bevel.
-static func stone(st:SurfaceTool,center:Vector3,extent:Vector3,paint:Color,cap:Color):
+static func stone(st:SurfaceTool,center:Vector3,extent:Vector3,paint:Color,cap:Color,seat:=0.,split:=false):
+	var foot=seat-center.y if seat<0. else -.67*extent.y
 	var ring=[Vector2(-.5,-.36),Vector2(-.31,-.5),Vector2(.39,-.5),Vector2(.5,-.24),
 		Vector2(.5,.36),Vector2(.32,.5),Vector2(-.42,.5),Vector2(-.5,.41)]
 	var base=paint.srgb_to_linear()
 	var crown=cap.srgb_to_linear()
 	# Reserve -0.75 for persistent outcrops. Loose scree uses -1 or -2.
-	st.set_uv(Vector2(-.75,0.))
+	st.set_uv(Vector2(-.75,1. if split else 0.))
 	for j in 8:
 		var a=Vector3(ring[j].x,0,ring[j].y)*extent
 		var b=Vector3(ring[(j+1)%8].x,0,ring[(j+1)%8].y)*extent
@@ -82,12 +83,12 @@ static func stone(st:SurfaceTool,center:Vector3,extent:Vector3,paint:Color,cap:C
 				var point=a if i in [0,3] else b
 				var row=layer+int(i>=2)
 				st.set_color([base*.42,base,base.lerp(crown,.6)*1.17][row])
-				st.add_vertex(center+point*[1.,.96,.83][row]+Vector3.UP*extent.y*[-.67,.39,.5][row])
+				st.add_vertex(center+point*[1.,.96,.83][row]+Vector3.UP*[foot,.39*extent.y,.5*extent.y][row])
 		# Seal the bottom where the rock projects over a steep drop.
 		st.set_normal(Vector3.DOWN)
 		st.set_color(base*.36)
 		for v in [b,a,Vector3.ZERO]:
-			st.add_vertex(center+v-Vector3.UP*extent.y*.67)
+			st.add_vertex(center+v+Vector3.UP*foot)
 		st.set_normal(Vector3.UP)
 		st.set_color(crown)
 		for v in [a,b,Vector3.ZERO]:
