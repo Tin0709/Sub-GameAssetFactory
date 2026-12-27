@@ -80,6 +80,25 @@ func at_lamp(w,key):
 func run(w,path):
 	await wait_frames(14)
 	w.get_node("Interface").hide()
+	if "blue_distance" in w.args:
+		# From a ridge in the playable forest to the lower valley, then back
+		# through the canopy and through built landmarks in the town.
+		var views={"shadows":treeline(w,"shadows"),"edge":treeline(w,"edge"),
+			"north":[-434,48.,-506,-445,47.,-553],"crest":[-434,58.,-506,-445,52.,-553],
+			"meadow":SPOTS.meadow,"knob":[278,20.,-87,233,11.,-56],
+			"main":SPOTS.driver,"ridge":SKYLINE.ridge,"town":SPOTS.town,
+			"ford":SPOTS.creek,"east":[938,18.,-415,1030,11.,-402],
+			"hill":SPOTS.hill,"silo":SPOTS.farm}
+		for tag in views:
+			var v=views[tag].duplicate()
+			if tag=="knob" or tag=="east":
+				v[1]=w.valley.ground(v[0],v[2])+2.
+				v[4]=v[1]-(7. if tag=="knob" else 2.)
+			pose(w,v)
+			for h in ([390,930,1050,1260] if "hours" in w.args else [930]):
+				w.set_hour(h)
+				await snap(w,path,tag+"-%04d"%h)
+		return
 	if "root_study" in w.args:
 		var seen=0
 		for key in [Vector2i(-450,-550),Vector2i(-250,-450),Vector2i(-500,200)]:

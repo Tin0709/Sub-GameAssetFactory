@@ -7,6 +7,7 @@ uniform float valley_blend=0.;
 uniform vec3 valley_air=vec3(0.);
 uniform float moon=0.;
 uniform float low_sun=0.;
+uniform float hollows=0.;
 float hash21(vec2 v){return fract(sin(dot(v,vec2(16.42,72.13)))*1478.14);}
 float mist(vec2 uv){
  vec2 cell=floor(uv);
@@ -60,5 +61,28 @@ void sky(){
  float foot=1.-smoothstep(.016,ridge*.91,v.y);
  vec3 source=valley_air+vec3(1.,.76,.49)*day*glow*.17;
  color=mix(color,source,foot*valley_blend);
+ // A sky silhouette at infinity, not extra playable terrain. Keep the
+ // existing scattering colour at the lower seam and light-facing slopes.
+ if(hollows>0. && !AT_CUBEMAP_PASS && v.y<.21 && v.y>-.16){
+    vec2 ray=v.xz/max(.01,length(v.xz));
+    vec2 steps=floor(ray*428.)/428.;
+    float sweep=mist(steps*4.65+vec2(4.,17.));
+    float saddle=mist(steps*12.73+vec2(9.,6.));
+    float canopy=mist(steps*88.7);
+    float crown=hash21(floor(ray*517.));
+    float far_top=.071+.108*sweep+.024*saddle+.005*canopy;
+    float mid_top=.036+.053*saddle+.04*(1.-sweep)+.008*canopy+.003*crown;
+    float near_top=.011+.048*mist(steps*9.31)+.015*canopy+.006*crown;
+    float border=clamp(fwidth(v.y),.001,.012);
+    float back=1.-smoothstep(far_top-border,far_top+border,v.y);
+    float mid=1.-smoothstep(mid_top-border,mid_top+border,v.y);
+    float front=1.-smoothstep(near_top-border,near_top+border,v.y);
+    float toe=smoothstep(-.128,.021,v.y);
+    vec3 ink=source*mix(vec3(.68,.807,.95),vec3(1.),glow*.64);
+    vec3 ridge_air=mix(source,ink,.32+.46*smoothstep(.015,far_top,v.y));
+    ridge_air=mix(ridge_air,ink*vec3(.92,.95,.98),mid*(.47+.44*toe));
+    ridge_air=mix(ridge_air,ink*vec3(.62,.8,.8),front*(.46+.48*toe));
+    color=mix(color,ridge_air,back*toe*(hollows>1.5?.94:.59));
+ }
  COLOR=color;
 }
