@@ -5,6 +5,8 @@ const Pines=preload("../first_morning/forest.gd")
 var forest=Pines.new()
 var batches_by_tree={}
 var last_eye=Vector2.INF
+var last_height:=0.
+var height_lod="two_axis" not in OS.get_cmdline_user_args()
 var pine_ok=false
 var oaks
 var oak_ok=false
@@ -184,14 +186,19 @@ static func tree_pose(point:Transform3D,span:float,size:float,shift:Transform3D)
 	var basis=point.basis.scaled(Vector3(span,size,span))
 	return Transform3D(basis,point.origin)*shift
 
-func trees(eye,force):
-	if not (pine_ok or oak_ok) or (not force and last_eye.distance_squared_to(eye)<36.):return
+func trees(eye,force,altitude:=0.):
+	if not (pine_ok or oak_ok):return
+	var height=maxf(0.,altitude-48.) if height_lod else 0.
+	if not force and last_eye.distance_squared_to(eye)<36. and absf(height-last_height)<4.:return
 	last_eye=eye
+	last_height=height
 	if force:
 		for batch in stands_in_flight.keys():finish_stand(batch)
 	for batch in batches_by_tree:
 		var entry=batches_by_tree[batch]
-		var distance=eye.distance_squared_to(entry[2])
+		# The private crowns are local detail, not a second tree layer.
+		# Retire before the 213 m distant silhouette can replace the mesh.
+		var distance=eye.distance_squared_to(entry[2])+height*height*.36
 		if batch.material_override:
 			# Keep hysteresis while moving. Forced bookmarks and teleports must
 			# reproduce a cold arrival, independent of the previous camera.

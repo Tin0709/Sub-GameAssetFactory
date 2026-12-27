@@ -387,7 +387,7 @@ func canopy(key):
 
 # Full crowns are preloaded before the silhouette handoff. A wider
 # release radius keeps a turn at a cell boundary from reloading them.
-func stream(here:Vector2,force):
+func stream(here:Vector2,force,altitude:=0.):
 	if force or cursor.distance_squared_to(here)>1024:
 		cursor=here
 		waiting.clear()
@@ -406,7 +406,7 @@ func stream(here:Vector2,force):
 		detail(key,catalog[key])
 		if not force and Time.get_ticks_usec()-start>300:break
 
-	if viewer:viewer.trees(here,force)
+	if viewer:viewer.trees(here,force,altitude)
 
 func detail(key,groups):
 	var cluster=Node3D.new()

@@ -374,7 +374,7 @@ func set_floor_layer(tile):
 
 func refresh(pos:Vector3,force=false):
 	var here=Vector2(pos.x,pos.z)
-	flora.stream(here,force)
+	flora.stream(here,force,pos.y)
 	if force or anchor.distance_squared_to(here)>64.:
 		anchor=here
 		queue.clear()

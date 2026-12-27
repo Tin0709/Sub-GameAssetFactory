@@ -112,6 +112,15 @@ func run():
 			var batch=layer.batches_by_tree.keys()[0]
 			var entry=layer.batches_by_tree[batch]
 			var center=entry[2]
+			if layer.height_lod:
+				layer.trees(center,true,56.)
+				if not batch.material_override:failed+=1
+				layer.trees(center,false,213.)
+				if batch.material_override:failed+=1
+				layer.trees(center,true,300.)
+				for other in layer.batches_by_tree:
+					if other.material_override:failed+=1
+				if not layer.stands_in_flight.is_empty():failed+=1
 			layer.trees(center,true)
 			layer.trees(center+Vector2(73,0),false)
 			if not batch.material_override:failed+=1

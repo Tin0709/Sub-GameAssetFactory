@@ -80,7 +80,18 @@ func at_lamp(w,key):
 func run(w,path):
 	await wait_frames(14)
 	w.get_node("Interface").hide()
-	if "lawns" in w.args:
+	if "pine_rise" in w.args:
+		var cameras={"east":[-451,75,-428,-425,45.,-500],"cross":[-410,75,-511,-476,51.,-440],
+			"notch":[-470,66,-452,-441,48,-503],"green":[-452,84,-484,-373,32,-525],
+			"light":[-434,48.,-506,-445,47.,-553]}
+		for level in [156,236,272,344,518]:
+			cameras[str(level)]=[-451,level,-428,-425,45.,-500]
+		for key in cameras:
+			pose(w,cameras[key])
+			w.set_hour(930)
+			await snap(w,path,key+"-0930")
+		return
+	if "verge_study" in w.args:
 		if "bare" in w.args:w.valley.show_nature(2)
 		var stops={"stoop":[-164.7,1.65,173.,-184.,1.89,157.],
 				"left":[-200,1.7,147,-186,2.,172],"turn":[-154,2.12,147,-172,3.,158],
@@ -1325,6 +1336,7 @@ func measure(w,path):
 			shots=["corn","stands","long","wheat","oakes","hyde","willow","rolls"]
 		if "skyline" in w.args:shots=SKYLINE.keys()
 		if "ascend" in w.args:shots=["hill","town"]
+		if "pine_ascent" in w.args:shots=["slope","rim"]
 		if "lampspeed" in w.args:
 			shots=LANTERN.keys()
 			w.cycle_state()
@@ -1335,7 +1347,7 @@ func measure(w,path):
 		if "narrow" in w.args:w.valley.frame_budget_usec=640
 		if w.mode!="World":shots=["dairy","forest","farm"]
 		for key in shots:
-			var entry=STILL[key] if "poolbench" in w.args else MERCURY[key] if mercury else [] if "lampspeed" in w.args else SKYLINE[key] if "skyline" in w.args else treeline(w,key) if crowns else SPOTS["town" if key=="night" else "driver" if key in ["travel","boost"] else key]
+			var entry=STILL[key] if "poolbench" in w.args else MERCURY[key] if mercury else [] if "lampspeed" in w.args else SKYLINE[key] if "skyline" in w.args or "pine_ascent" in w.args else treeline(w,key) if crowns else SPOTS["town" if key=="night" else "driver" if key in ["travel","boost"] else key]
 			if "lampspeed" in w.args:
 				at_lamp(w,key)
 				w.set_hour(1260)
@@ -1347,6 +1359,7 @@ func measure(w,path):
 			var last=Time.get_ticks_usec()
 			var running=key in ["travel","boost"]
 			for i in (1000 if running else 300):
+				if "pine_ascent" in w.args:w.fly.y=80.+460.*sin(PI*i/299.)
 				if "ascend" in w.args:
 					w.fly.y=34.+545.*sin(PI*i/299.)
 				if key=="travel":w.fly.x+=.72
