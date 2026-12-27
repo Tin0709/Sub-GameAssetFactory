@@ -292,13 +292,21 @@ void fragment(){
     if(abs(n.y)<.42)dye*=.88;
 #ifdef HOMESTEAD
     if(loc.g>.001 && abs(n.y)>.52){
-       float margin=abs((loc.b*255.-128.)/32.)+ink.r*.9+ink.g*.52+mottled*.42;
+       float a=(loc.g*255.-1.)*(TAU/254.)-PI;
+       vec2 axis=vec2(cos(a),sin(a));
+       float along_rut=(loc.b*255.-128.)/32.+dot(axis,fract(center)-.5);
+       float distance_to_road=abs(along_rut+.07*ink.g+.05*broad);
+       float tread=1.-smoothstep(.095,.267,abs(distance_to_road-.845)+.051*mottled);
+       float spine=1.-smoothstep(.075,.49,distance_to_road+.36*ink.r+.125*mottled);
+       float definition=1.-smoothstep(.071,.48,length(fwidth(p.xz)));
+       dye=mix(dye,vec3(.395,.259,.164)+.22*ink.g,tread*definition*.37);
+       dye=mix(dye,paint_turf(vec3(.518,.525,.248),ink.r,broad),spine*.76*definition);
+       float margin=distance_to_road+ink.r*.9+ink.g*.52+mottled*.42;
        float border=smoothstep(1.42,2.22,margin);
        if(border>.0){
-          float a=(loc.g*255.-1.)*(TAU/254.)-PI;
-          vec2 outside=center+sign(loc.b*255.-128.)*vec2(cos(a),sin(a))*1.58;
+          vec2 outside=center+sign(along_rut)*axis*1.36;
           float flora=round(textureLod(survey,(outside-domain.xy)/domain.zw,0.).r*255.);
-          vec3 verge_tone=flora==1.?shade:mix(lawn,seed_head,.33);
+          vec3 verge_tone=flora==1.?shade:(flora==13.||flora>=20.?pigments[13]:mix(lawn,seed_head,.33));
           dye=mix(dye,paint_turf(verge_tone,ink.r,patchwork),border*.93);
        }
     }
@@ -353,6 +361,26 @@ void fragment(){
     }
 #endif
  }
+#ifdef HOMESTEAD
+ // The mowing line softens into the woods. Sample only the adjoining
+ // natural ground, keeping the curb, slab and painted edges untouched.
+ if((k==1 || k==13) && abs(n.y)>.52 && detail>0.){
+    vec2 at=fract(center)-.5;
+    vec2 toward=abs(at.x)>abs(at.y)?vec2(sign(at.x),0.):vec2(0.,sign(at.y));
+    float distance_to_edge=.5-abs(dot(at,toward));
+    float feather=clamp(.36-distance_to_edge+.36*ink.r+.31*mottled+.19*broad,0.,.53);
+    if(feather>.0){
+       float other=round(textureLod(survey,(center+toward-domain.xy)/domain.zw,0.).r*255.);
+       if((k==1 && (other==13. || other>=20.)) || (k==13 && other==1.)){
+           vec3 under=k==1?pigments[13]:shade;
+           dye=mix(dye,paint_turf(under,ink.r,patchwork),smoothstep(.012,.51,feather)*detail*.87);
+       }
+       if(other==9. || other==10.){
+           dye=mix(dye,paint_loam(loam,ink.g),smoothstep(.172,.56,feather)*detail*.83);
+       }
+    }
+ }
+#endif
  if(stored>=20 && yard_shading){
     vec2 tile=round(loc.gb*255.)+fract(p.xz-n.xz*.012);
     float contact=texture(plot_contact,tile/256.).r;
