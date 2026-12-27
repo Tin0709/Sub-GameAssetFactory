@@ -40,7 +40,7 @@ static func support(p,x):
 	p.box(x,.576,.265,.072,.152,.068,TEAL)
 	p.box(x,.684,.022,.108,.064,.582,ENAMEL)
 	p.box(x,.697,.323,.101,.031,.02,"92b7a4")
-	p.box(x,.667,.282,.052,.016,.064,"427775")
+	p.box(x+signf(x)*.06,.667,.23,.012,.016,.108,"427775")
 
 static func back(p):
 	var saved:Transform3D=p.frame
@@ -70,7 +70,7 @@ static func planter(p):
 	# Three gold and two cream heads at different stages above the foliage.
 	var saved:Transform3D=p.frame
 	for row in [[-.162,-.109,.326,-.51],[.062,-.148,.283,.19],
-			[.166,.071,.238,.46],[-.093,.147,.195,-.18],[.013,.024,.343,.06]]:
+			[.174,.086,.238,.46],[-.093,.147,.211,-.18],[.013,.024,.343,.27]]:
 		p.frame=saved.translated_local(Vector3(row[0],.462,row[1])).rotated_local(Vector3.UP,row[3])
 		daisy(p,row[2],row[2]<.22 or row[2]>.34)
 	p.frame=saved
@@ -78,7 +78,7 @@ static func planter(p):
 static func daisy(p,h,cream):
 	p.box(0,h*.5,0,.026,h,.027,"486135")
 	for side in [-1,1]:
-		var y=.099+.028*side
+		var y=.091+.024*side
 		p.box(.055*side,y,0,.084,.065,.084,"5d7b40" if side<0 else "799040")
 	p.frame=p.frame.translated_local(Vector3(0,h,0)).rotated_local(Vector3.RIGHT,-.79)
 	var petals="ead8ae" if cream else "e6a337"
