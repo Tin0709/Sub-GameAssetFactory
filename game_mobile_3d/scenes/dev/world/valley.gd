@@ -113,6 +113,7 @@ func setup(version:String):
 			flora.canopy(key)
 	for group in batches:
 		pages[group]=mesh_for(batches[group],mat)
+	if flora.resettled:print("Pines resettled ",flora.resettled)
 	print("REGION ",mode," tiles ",sizes.size()," height ",survey.heights)
 
 # Half-resolution skyline proxy for water. Keep it independent of which

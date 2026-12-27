@@ -24,6 +24,8 @@ var herbs=[]
 var viewer
 var yard_cuts={}
 var mowing=0
+var lean=0
+var resettled=0
 var uneven=false
 var sedge=0
 func private_preview(body):
@@ -91,6 +93,7 @@ func setup(m,t):
 	skyline.shader=preload("skyline.gdshader")
 	var args=OS.get_cmdline_user_args()
 	if map.mode=="World" and "old_reeds" not in args:sedge=1 if "cove_fans" in args else 2 if "cove_wall" in args else 3
+	if map.mode=="World" and "nursery" not in args:lean=1 if "pockets" in args else 2 if "ridge_full" in args else 3
 	uneven=map.mode=="World" and "even_firs" not in args
 	if map.mode=="World" and "flat_crowns" not in args:
 		skyline.set_shader_parameter("printed",true)
@@ -297,6 +300,53 @@ func finish_street_trees():
 		layer.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		overview.add_child(layer)
 
+# Domain warp in metres, evaluated across the ridge rather than in a
+# repeating tile. Move a trunk only onto untouched forest floor. Keeping
+# the same owner also keeps physics, the overview and all LODs together.
+func natural_site(key:Vector2i,loc:Vector3,occupied:Dictionary)->Vector3:
+	var x:=loc.x
+	var z:=loc.z
+	var seed:=hash(Vector2i(floori(x),floori(z)))
+	var u:=.137*x+.103*z+.84*cos(.19*z)
+	var v:=.121*z-.105*x+.72*sin(.107*x)
+	var dx:=.014*float(seed&255)-1.78
+	var dz:=.014*float((seed>>8)&255)-1.78
+	var power:=3.4 if lean==1 else 6.9
+	var off:=Vector2(dx+power*sin(u),dz+power*cos(v))
+	for amount in [1.,-.62]:
+		var px:=x+off.x*float(amount)
+		var pz:=z+off.y*float(amount)
+		if px<key.x+1.62 or px>key.x+48.38 or pz<key.y+1.62 or pz>key.y+48.38:continue
+		var tile:=Vector2i(floori(px),floori(pz))
+		if occupied.has(tile):continue
+		if tile.x<map.offset.x+3 or tile.y<map.offset.y+3 or tile.x>=map.offset.x+map.span.x-3:continue
+		px=tile.x+clampf(px-tile.x,.21,.79)
+		pz=tile.y+clampf(pz-tile.y,.21,.79)
+		var idx:int=map.index(px,pz)
+		var ground:PackedByteArray=map.land
+		if ground[3*idx]!=1 or ground[3*idx+2]>0:continue
+		var stride:int=map.span.x
+		var open:=true
+		for step in [-3,3,-3*stride,3*stride,-2-2*stride,2-2*stride,-2+2*stride,2+2*stride]:
+			if ground[(idx+step)*3]!=1:
+				open=false
+				break
+		if not open:continue
+		for j in range(-2,3):
+			for i in range(-2,3):
+				var other=occupied.get(Vector2i(tile.x+i,tile.y+j))
+				if other!=null and (px-other.x)**2+(pz-other.z)**2<4.41:
+					open=false
+					break
+			if not open:break
+		if not open:continue
+		occupied.erase(Vector2i(floori(x),floori(z)))
+		var site:=Vector3(px,map.top[idx]-.08,pz)
+		occupied[tile]=site
+		resettled+=1
+		return site
+	return loc
+
 func canopy(key):
 	rng.seed=hash(key)+1971
 	var groups={}
@@ -307,6 +357,12 @@ func canopy(key):
 		for i in 10:
 			var x=key.x+i*5+rand()*4+.5
 			var z=key.y+j*5+rand()*4+.5
+			# A double just below an integer can round onto the next
+			# half-block when written to the float32 instance transform.
+			# Keep the chosen survey square and the order of RNG draws.
+			var stored:=Vector2(x,z)
+			if floori(stored.x)!=floori(x):x=floorf(x)+.875
+			if floori(stored.y)!=floori(z):z=floorf(z)+.875
 			var k=map.kind(x,z)
 			if k in [3,5]:
 				var u=floori(x)
@@ -340,9 +396,32 @@ func canopy(key):
 				var copse=sin(.074*x+.142*z+sin(.055*z)*1.4)+cos(.089*x-.068*z)
 				var age=(hash(Vector2i(floori(x),floori(z)))&255)/255.
 				var growth=.67+.49*smoothstep(-1.42,1.32,copse)+.22*(age-.44)
+				if lean==3 and z< -320. and tr.origin.y>20.:
+					# Cohorts of first-growth trees mark old windthrow gaps.
+					var exposure=sin(x*.066-z*.043+sin(z*.121))+cos(z*.115+sin(x*.132)*.64)
+					var gap=smoothstep(.42,1.48,exposure+.38*(age-.5))
+					s=maxf(.34,s*(1.-gap*.53))
+					tr.basis=tr.basis.orthonormalized().scaled(Vector3.ONE*s)
 				tr.basis.y.y=clampf(s*growth,.34,1.56)
 			groups[id].append(tr)
 			trunks.append(tr)
+	if lean and key.y<=-350 and (groups.has(0) or groups.has(1)):
+		var occupied={}
+		for tr in trunks:occupied[Vector2i(floori(tr.origin.x),floori(tr.origin.z))]=tr.origin
+		var moved={}
+		for species in [0,1]:
+			if not groups.has(species):continue
+			var pines=groups[species]
+			for i in pines.size():
+				var old=pines[i].origin
+				if old.y<20. or map.kind(old.x,old.z)!=1 or map.land[map.index(old.x,old.z)*3+2]!=0:continue
+				var at=natural_site(key,old,occupied)
+				if at!=old:
+					moved[old]=at
+					pines[i].origin=at
+		for i in trunks.size():
+			var pt=trunks[i].origin
+			if pt in moved:trunks[i].origin=moved[pt]
 	# A separate seed keeps neighbouring, previously reviewed stands intact.
 	var state=rng.state
 	rng.seed=hash(key)+1986

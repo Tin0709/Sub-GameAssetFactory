@@ -19,6 +19,9 @@ func run():
 		for tx:Transform3D in batch:
 			var at=tx.origin
 			var i=valley.index(at.x,at.z)*3
+			if absf(valley.ground(at.x,at.z)-.08-at.y)>.001:
+				print("Root elevation ",at," expected ",valley.ground(at.x,at.z)-.08)
+				failed+=1
 			if data[i]>2:continue
 			if valley.land[i+2]!=255 or data[i+2]<240:failed+=1
 			var code=data[i+2]-240
@@ -45,6 +48,23 @@ func run():
 			for point in [Vector2i(399,319),Vector2i(285,90),Vector2i(-486,335),Vector2i(214,-136)]:
 				if field.get_pixelv((point-valley.offset)/4).g>.48:failed+=1
 			if field.get_pixelv((Vector2i(586,429)-valley.offset)/4).g<.52:failed+=1
+	var paired=0
+	for cell in woods.stands:
+		if cell.y> -350:continue
+		var slots={}
+		for tree in woods.stands[cell]:slots[tree.origin]=tree.basis
+		for species in [0,1]:
+			for tr in woods.catalog[cell].get(species,[]):
+				var prev=failed
+				var pt=tr.origin
+				if not slots.has(pt) or slots[pt]!=tr.basis:failed+=1
+				if absf(valley.ground(pt.x,pt.z)-.08-pt.y)>.001:failed+=1
+				if pt.x<cell.x or pt.x>=cell.x+50 or pt.z<cell.y or pt.z>=cell.y+50:failed+=1
+				if valley.kind(pt.x,pt.z) in [9,10,11,12,13,14]:failed+=1
+				if prev!=failed:print("Stem mismatch ",cell," ",pt," ",valley.kind(pt.x,pt.z)," ",valley.ground(pt.x,pt.z)," ",slots.get(pt))
+				paired+=1
+	if woods.resettled>paired or paired==0:failed+=1
+	print("Highland stems matched ",paired," moved ",woods.resettled)
 	var n=0
 	var anchored=0
 	var placed={}
