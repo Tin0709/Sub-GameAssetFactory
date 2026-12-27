@@ -213,6 +213,10 @@ func sky_depth(env,sky):
 	if pockets.stronger:
 		veil=veil.lerp(Vector3(.086,.096,.084),dusk)
 		env.fog_depth_end*=1.+.25*dusk
+		# Below the floodplain, the river carries more moisture. Leave the
+		# close orthographic volume and the distant ridgeline independent.
+		env.fog_height=1.85
+		env.fog_height_density=(.067+.044*dusk)*night
 	env.fog_sun_scatter=0.
 	env.fog_density=1.
 	level.street.valley_density=env.fog_density

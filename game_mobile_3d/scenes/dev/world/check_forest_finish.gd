@@ -103,6 +103,23 @@ func run():
 		check_value("fog plus",look.pockets.stronger,i==1)
 		check_value("hdr",root.use_hdr_2d,i!=2 or old)
 		if i!=2:check_value("phase ready",look.phase.active,true)
+	# Switch between the portable, calibrated and optional evening finishes.
+	# The height layer belongs only to the low floodplain in wide views.
+	for lens in [2,1,0]:
+		w.set_camera(lens)
+		for h in [1260,720]:
+			w.set_hour(h)
+			for i in [1,0,1,2,0]:
+				w.air_choice(i)
+				await frames(5)
+				var evening=i==1 and h==1260
+				var low=evening and lens!=0
+				check_value("shallow",w.camera.environment.fog_height_density>0.,low)
+				for mat in [w.valley.mat,w.valley.park,w.valley.backdrop.ground_material]:
+					check_value("tint",mat.get_shader_parameter("stream_mist")>0.,evening)
+					check_value("moon",mat.get_shader_parameter("moon_return")>0.,low)
+	w.set_hour(1260)
+	await frames(9)
 	check_crossing(look)
 	for on in [false,true]:
 		var key=InputEventKey.new()

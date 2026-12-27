@@ -530,18 +530,12 @@ func run(w,path):
 		return
 	if "fog_bench" in w.args:
 		if w.valley.flora.viewer and w.valley.flora.viewer.blades:still_grass(w.valley.flora.viewer)
-		for tag in ["pier","lily","reach","cove","timbers","bridge","forest","farm","shops","block","supper","stoop","lanterns"]:
+		for tag in ["pier","lily","reach","cove","timbers","ford","spill","bridge","forest","farm","shops","block","supper","stoop","lanterns"]:
 			if "select" in w.args and tag not in w.args:continue
 			var mark=STILL[tag] if tag in STILL else SPOTS[tag] if tag in SPOTS else BLUE_HOUR[tag]
 			pose(w,mark)
 			for h in ([390,720,1180,1260,0] if "hours" in w.args else [1180,1260]):
 				w.set_hour(h)
-				if "close_fog" in w.args:
-					w.camera.environment.fog_height=2.
-					w.camera.environment.fog_height_density=.024
-				if "cove_fog" in w.args:
-					w.camera.environment.fog_height=1.
-					w.camera.environment.fog_height_density=.078
 				await snap(w,path,"%s-%04d"%[tag,h])
 		return
 	if "blue_hour" in w.args:

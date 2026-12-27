@@ -1027,7 +1027,7 @@ void fragment(){
    ao=1.;
    variation=grain*.029+ripple*.135+patchwork*.15;
    ROUGHNESS=.51+.08*shallow;
-   SPECULAR=.205;
+   SPECULAR=.205-.114*stream_mist;
  }else{ROUGHNESS=.94;SPECULAR=.08;}
  variation+=lip*(.038+.069*smoothstep(.25,.47,grain+mottled*.38));
  ALBEDO=pow(max(vec3(.02),dye*(1.+variation)),vec3(2.2))*ao;

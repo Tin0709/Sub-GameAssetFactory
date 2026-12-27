@@ -33,6 +33,10 @@ vec3 bed_color(float grazing,float ripple,float shallow,float mottled,float grai
    dye=mix(dye,under,shallow*(.55-.36*sheen));
    return dye;
 }
+// Deeper channels pick up the colour of the valley rather than the
+// high blue moon. Keep wave and foam markings visible on still evenings.
+uniform float stream_mist=0.;
+uniform float moon_return=0.;
 vec3 river_light(vec3 ray,float sky,float fresnel,float foam,float shallow,inout vec3 dye){
       float warmth=smoothstep(.17,1.,dot(ray,sun_axis))*low_sun;
       vec3 light=mix(haze,zenith,smoothstep(.0,.63,ray.y));
@@ -40,5 +44,15 @@ vec3 river_light(vec3 ray,float sky,float fresnel,float foam,float shallow,inout
       float tint=(.062+.523*fresnel)*(1.-foam)*(1.-.39*shallow);
       vec3 result=light*tint*sky*(.23+.61*day);
       dye*=1.-tint*(.45-.09*sky);
+      dye=mix(dye,dye*vec3(1.12,.96,.45),stream_mist);
+      result=mix(result,result*vec3(1.12,1.05,.59)+vec3(.003,.005,.006)*sky,stream_mist);
+      if(moon_return>0.){
+         // Reflect the same moon axis as the sky, spread along the wave
+         // slope. The surveyed bank above the ray cuts off the glint.
+         vec3 delta=(normalize(ray)-sun_axis)*vec3(1.,.49,1.);
+         float dist2=dot(delta,delta);
+         float arc=.16*(1.-smoothstep(.0,.048,dist2))+.58*(1.-smoothstep(.0,.003,dist2));
+         result+=moon_return*sky*arc*vec3(.62,.78,1.)*(1.-foam)*(.22+.78*fresnel);
+      }
       return result;
 }

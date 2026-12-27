@@ -129,6 +129,11 @@ func lighting()->void:
 		if not ground.shader:continue
 		var sheen=creek_light and lab.lighting.lit and terrain.mode=="World" and not "--flat-water" in OS.get_cmdline_user_args()
 		ground.set_shader_parameter("sky_sheen",sheen)
+		var bank=lab.look and lab.look.wanted() and lab.look.pockets.stronger
+		var mist=(1.-smoothstep(303.,410.,mins)+smoothstep(1085.,1184.,mins)) if bank and sheen else 0.
+		ground.set_shader_parameter("stream_mist",mist*(.86-evening*.32))
+		var moon=env.sky.sky_material.get_shader_parameter("moon") if bank and sheen and lab.lens_id>0 else 0.
+		ground.set_shader_parameter("moon_return",moon)
 		ground.set_shader_parameter("house_power",inside)
 		ground.set_shader_parameter("day",exposure)
 		if sheen:
