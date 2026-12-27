@@ -23,12 +23,16 @@ func run():
 	for i in 15: await physics_frame
 	var slot = lab.Weapon.ROCKET_JUMPER
 	check(menu.get_item_text(slot) == "Rocket Jumper" and menu.get_item_icon(slot) != null, "selector")
+	var rows := lab.get_node("HUD/ImpactFxPanel/Rows") as Control
+	rows.get_node("RibbonOpacity/Slider").value = 0
 	menu.select(slot)
 	menu.item_selected.emit(slot)
 	if lab._equipped_weapon != slot:
 		quit(2)
 		return
 	var rifle = lab._rifle
+	check(rifle.rocket._trail_gain == 0.0, "pre-equip trail preference")
+	rows.get_node("RibbonOpacity/Slider").value = 100
 	for mode in ["idle", "walk", "run", "aim"]:
 		p.requested_run = mode == "run"
 		p.requested_direction = Vector2.DOWN if mode in ["walk", "run"] else Vector2.ZERO
@@ -121,6 +125,38 @@ func run():
 		menu.item_selected.emit(index)
 		check(lab._equipped_weapon == index and rifle.motion.launcher == (index == slot), "switch " + str(index))
 		for i in 10: await physics_frame
+	menu.select(slot)
+	menu.item_selected.emit(slot)
+	var rocket = rifle.rocket
+	var picker := rows.get_node("ContactSparkQuality") as OptionButton
+	rows.get_node("RibbonOpacity/Slider").value = 0
+	rows.get_node("SlamDuration/Slider").value = 200
+	rows.get_node("Duration/Slider").value = 50
+	rocket.launch(Vector3(8,1,8), Vector3(8,1,9), Vector3.BACK, 989)
+	for i in 3: await physics_frame
+	check(rocket.stream.visible_instance_count == 1 and not rocket.detonated, "projectile without trail")
+	rocket.explode({"position":Vector3(8,0.2,11),"normal":Vector3.UP}, [])
+	for i in 4:
+		picker.select(i)
+		picker.item_selected.emit(i)
+		rocket.draw_blast(0, 7)
+		check(rocket.mm.visible_instance_count == [84,71,58,20][i], "budget " + str(i))
+	picker.select(0)
+	picker.item_selected.emit(0)
+	rows.get_node("Opacity/Slider").value = 0
+	rows.get_node("SlamOpacity/Slider").value = 0
+	rocket.draw_blast(0, 7)
+	check(rocket.mm.visible_instance_count == 20 and not rocket.ring.visible, "core only")
+	rows.get_node("Opacity/Slider").value = 100
+	rows.get_node("SlamOpacity/Slider").value = 50
+	for i in 12: await physics_frame
+	var prior: float = rocket._spark_age
+	rows.get_node("Duration/Slider").value = 200
+	for i in 12: await physics_frame
+	check(is_equal_approx(rocket._spark_age - prior, 0.1) and rocket.ring.visible
+		and rocket.mat.get_shader_parameter("wave_gain") == 0.5, "live clocks")
+	for i in 30: await physics_frame
+	check(not rocket.fx.visible and not rocket.is_physics_processing(), "scaled cleanup")
 	print("ROCKET ", failures)
 	lab.free()
 	quit(int(not failures.is_empty()))
