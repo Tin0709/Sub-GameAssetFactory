@@ -80,6 +80,43 @@ func at_lamp(w,key):
 func run(w,path):
 	await wait_frames(14)
 	w.get_node("Interface").hide()
+	if "air_levels" in w.args:
+		for row in [["shallow",-665,228,544,-69,3.,12],["hill",-243,44.18,-464,-89,3.,36],
+				["rise",-130,89,348,-55,8,22],["straight",-31,575,46,-29,0,42],
+				["roof",-46,54,201,-19,6,-20],["range",616,357,525,293,0,-51],
+				["bank",-176,430,387,-18,6,-462],["climb",67,576,335,-17,4,-363]]:
+			pose(w,row.slice(1))
+			for h in ([390,720,1050,1260] if "hours" in w.args else [930]):
+				w.set_hour(h)
+				await snap(w,path,"%s-%04d"%[row[0],h])
+		return
+	if "county_walk" in w.args:
+		# A pair per district: approach at walking height and a landscape
+		# view. Absolute eye heights keep every A/B shot reproducible.
+		var places={
+			"downtown":[[-13,1.68,28.8,-53,3.4,34.],[-12,39,64,-30,1.,12]],
+			"old":[[-161,1.7,146,-189,2.,153],[-174,28,109,-191,1.,165]],
+			"family":[[-254,1.67,84,-281,2.,76],[-235,27,132,-278,1.,74]],
+			"church":[[23,1.67,28,12,5.,48],[52,34,81,13,5,41]],
+			"mill":[[231,1.65,26,165,3.,21],[344,32,48,201,2.,13]],
+			"holloway":[[155,1.68,16,177,3.,-6],[235,27,36,164,1.,-4]],
+			"south":[[-345,3.7,458,-293,6.,480],[-341,52,401,-366,2.,516]],
+			"pine":[[-430,47.7,-486,-440,49.,-507],[-451,75,-428,-425,45.,-500]],
+			"bishop":[[-211,32.18,-419,-213,29.,-392],[-177,72,-389,-216,32.,-463]],
+			"creek":[[223,3.18,-126,230,-2.,-141],[256,32,-90,210,-2,-138]],
+			"west":[[-461,2.6,310,-480,-.65,329],[-451,39,379,-483,1,319]],
+			"east":[[617,7.68,422,673,9.,463],[671,43,489,595,5.,427]],
+			"yard":[[-675,1.68,24,-666,4.,-8],[-634,39,37,-667,0.,-8]],
+			"oxbow":[[409,4.5,297,403,-1.,316],[464,39,364,403,1.,299]],
+			"overview":[[-243,43.2,-455,-166,9.,-107],[-233,163,301,-69,3.,12]]}
+		for key in places:
+			if "select" in w.args and key not in w.args:continue
+			for lens in [0,1]:
+				pose(w,places[key][lens])
+				for h in ([390,720,1050,1260] if "hours" in w.args else [930]):
+					w.set_hour(h)
+					await snap(w,path,"%s-%d-%04d"%[key,lens,h])
+		return
 	if "layer_review" in w.args:
 		for mark in [["ridge",-211,-420],["meadow",617,422],["grove",152,-283],["brook",257,-132]]:
 			w.teleport(mark[1],mark[2])
@@ -1274,6 +1311,7 @@ func measure(w,path):
 			crowns=true
 			shots=["corn","stands","long","wheat","oakes","hyde","willow","rolls"]
 		if "skyline" in w.args:shots=SKYLINE.keys()
+		if "ascend" in w.args:shots=["hill","town"]
 		if "lampspeed" in w.args:
 			shots=LANTERN.keys()
 			w.cycle_state()
@@ -1296,6 +1334,8 @@ func measure(w,path):
 			var last=Time.get_ticks_usec()
 			var running=key in ["travel","boost"]
 			for i in (1000 if running else 300):
+				if "ascend" in w.args:
+					w.fly.y=34.+545.*sin(PI*i/299.)
 				if key=="travel":w.fly.x+=.72
 				if key=="boost":w.fly.x=-248.+absf(fposmod(i*5.+1200.,2400.)-1200.)
 				await RenderingServer.frame_post_draw

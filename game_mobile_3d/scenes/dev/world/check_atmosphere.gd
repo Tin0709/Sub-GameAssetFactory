@@ -47,6 +47,7 @@ func test():
 		var env=world.camera.environment
 		var start=env.fog_depth_begin
 		var end=env.fog_depth_end
+		var density=env.fog_density
 		for angle in [1.48,.78,.23,-.61]:
 			air.pitch=angle
 			var last=0.
@@ -58,6 +59,14 @@ func test():
 				last=shift
 			air.flight_air(5.)
 			assert(is_equal_approx(start,env.fog_depth_begin) and is_equal_approx(end,env.fog_depth_end))
+			assert(is_equal_approx(density,env.fog_density))
+			if air.lift_horizon and air.lift_air:
+				assert(env.sky.sky_material.get_shader_parameter("horizon_dip")==0.)
+				air.pitch=.25
+				assert(air.flight_air(340.)>250.)
+				assert(env.fog_density==1.)
+				air.flight_air(5.)
+				assert(is_equal_approx(density,env.fog_density))
 	if world.meter.effect:
 		for i in 10:await process_frame
 		var stats=world.meter.effect.snapshot()

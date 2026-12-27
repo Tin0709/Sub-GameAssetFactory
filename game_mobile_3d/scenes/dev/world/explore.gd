@@ -44,14 +44,31 @@ func use_valley_sky()->bool:
 var valley_start:float
 var valley_end:float
 var last_shift=-1.
+var last_drop=-1.
 var lift_air:=not "--deep-air" in OS.get_cmdline_user_args()
+var valley_density:float
+var lift_horizon:=not "low_flight" in OS.get_cmdline_user_args()
+
 func flight_air(altitude:float)->float:
 	if not creek_light or not lift_air:return 0.
 	var drop=maxf(0.,altitude-48.)
 	var shift=.83*drop*smoothstep(.13,.86,sin(pitch))
+	var reach=.76
+	if lift_horizon and terrain.mode=="World":
+		# The lower frustum sees land even at shallow pitch. Keep this one
+		# fog ramp, with the original valley response up to ridge height.
+		var view_down=smoothstep(-.52,.15,sin(pitch))
+		var lift=smoothstep(0.,112.,drop)*view_down
+		shift=maxf(shift,.958*drop*lift)
+		reach=1.43
+		if absf(drop-last_drop)>.6 or (drop==0. and last_drop!=0.):
+			var sky=view.environment.sky.sky_material
+			sky.set_shader_parameter("horizon_dip",drop/sqrt(1370.*1370.+drop*drop))
+			view.environment.fog_density=lerpf(valley_density,1.,smoothstep(0.,200.,drop))
+			last_drop=drop
 	if absf(shift-last_shift)>.12 or (shift==0. and last_shift!=0.):
 		view.environment.fog_depth_begin=valley_start+shift
-		view.environment.fog_depth_end=valley_end+.76*shift
+		view.environment.fog_depth_end=valley_end+reach*shift
 		last_shift=shift
 	return shift
 
@@ -91,8 +108,10 @@ func lighting()->void:
 		env.fog_depth_curve=1.24
 		env.fog_light_color=horizon.darkened(.139)
 	lab.meter.apply(creek_light and lab.lighting.lit and lab.lens_id!=4)
+	valley_density=env.fog_density
 	valley_start=env.fog_depth_begin
 	valley_end=env.fog_depth_end
 	last_shift=-1.
+	last_drop=-1.
 	lab.lighting.sun.directional_shadow_max_distance=132. if lens==2 else 58.
 func _process(_dt):pass

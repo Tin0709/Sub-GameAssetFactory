@@ -8,6 +8,7 @@ uniform vec3 valley_air=vec3(0.);
 uniform float moon=0.;
 uniform float low_sun=0.;
 uniform float hollows=0.;
+uniform float horizon_dip=0.;
 float hash21(vec2 v){return fract(sin(dot(v,vec2(16.42,72.13)))*1478.14);}
 float mist(vec2 uv){
  vec2 cell=floor(uv);
@@ -54,6 +55,9 @@ void sky(){
  if(moon>0. && !AT_CUBEMAP_PASS){
     color+=moon*starlight(v,a,facing);
  }
+ // Perspective sky for high flights. The successive valley folds are
+ // closer to the camera and sink faster than the most distant silhouette.
+ float dip=AT_CUBEMAP_PASS?0.:horizon_dip;
  float ridge=.038+.078*mist(floor(v.xz*124.)*.05)+.023*mist(floor(v.xz*256.)*.24);
  if(v.y<ridge)color=haze*vec3(.62,.683,.76);
  if(v.y<ridge*.6+.032*mist(floor(v.xz*380.)*.06))color=haze*vec3(.4,.495,.544);
@@ -64,7 +68,8 @@ void sky(){
  color=mix(color,source,foot*valley_blend);
  // A sky silhouette at infinity, not extra playable terrain. Keep the
  // existing scattering colour at the lower seam and light-facing slopes.
- if(hollows>0. && !AT_CUBEMAP_PASS && v.y<.23 && v.y>-.16){
+ if(dip>0.)color=mix(color,mix(haze,source,.58),smoothstep(0.,.067,dip)*(1.-smoothstep(.068,.158,v.y)));
+ if(hollows>0. && !AT_CUBEMAP_PASS && v.y<.23 && v.y>-.16-dip){
     vec2 ray=v.xz/max(.01,length(v.xz));
     vec2 steps=floor(ray*428.)/428.;
     float sweep=mist(steps*4.65+vec2(4.,17.));
@@ -75,12 +80,16 @@ void sky(){
     float mid_top=.036+.053*saddle+.04*(1.-sweep)+.008*canopy+.003*crown;
     float near_top=.011+.048*mist(steps*9.31)+.015*canopy+.006*crown;
     float border=sky_pixel;
+    float folded=v.y+dip;
+    far_top-=.36*dip;
+    mid_top-=.59*dip;
+    near_top-=.83*dip;
     float back=1.-smoothstep(far_top-border,far_top+border,v.y);
     float mid=1.-smoothstep(mid_top-border,mid_top+border,v.y);
     float front=1.-smoothstep(near_top-border,near_top+border,v.y);
-    float toe=hollows>2.5?smoothstep(-.032,.091,v.y):smoothstep(-.128,.021,v.y);
+    float toe=hollows>2.5?smoothstep(-.032,.091,folded):smoothstep(-.128,.021,v.y);
     vec3 ink=source*mix(vec3(.68,.807,.95),vec3(1.),glow*.64);
-    vec3 ridge_air=mix(source,ink,.32+.46*smoothstep(.015,far_top,v.y));
+    vec3 ridge_air=mix(source,ink,.32+.46*smoothstep(.015,far_top+.36*dip,v.y+.36*dip));
     ridge_air=mix(ridge_air,ink*vec3(.92,.95,.98),mid*(.47+.44*toe));
     ridge_air=mix(ridge_air,ink*vec3(.62,.8,.8),front*(.46+.48*toe));
     if(hollows>2.5){
@@ -88,7 +97,7 @@ void sky(){
        // forward-scattering highlight on terrain is broader than the disc.
        vec3 foot_air=valley_air+vec3(1.,.61,.31)*day*low_sun*pow(facing,7.)*.28;
        vec3 far_air=mix(foot_air,ridge_air,toe);
-       color=mix(color,far_air,back*.95*smoothstep(-.158,-.08,v.y));
+       color=mix(color,far_air,back*.95*smoothstep(-.158,-.08,folded));
     }else{
        color=mix(color,ridge_air,back*toe*(hollows>1.5?.94:.59));
     }
