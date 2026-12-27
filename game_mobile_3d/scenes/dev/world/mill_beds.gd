@@ -55,27 +55,27 @@ static func build(p):
 static func mulch(p,x,z,w,d):
 	p.patch(x,z,w,d,"82613f",SOIL)
 
-static func tree(p,x,z,height,spread,species):
+static func tree(p,x,z,height,spread,species,soil:=SOIL):
 	# Match Grove's streamed street trees and keep the trunk body fixed
 	# inside the planting recess. No district RNG consumption.
-	p.terrain.flora.street_tree(Vector3(x,SOIL,z),height,spread,false,species)
+	p.terrain.flora.street_tree(Vector3(x,soil,z),height,spread,false,species)
 	p.wall(x,2.,z,.42,4.,.42)
 	p.shade(x,z,.39,.39,1.12,.87)
 
-static func plant(p,x,z,role,size,yaw):
+static func plant(p,x,z,role,size,yaw,soil:=SOIL):
 	var cells=p.terrain.flora.borders.cells
 	var key=Vector2i(floori(x/50.),floori(z/50.))*50
 	if not cells.has(key):cells[key]=[]
-	var point=[Vector3(x,SOIL,z),role,size,yaw]
+	var point=[Vector3(x,soil,z),role,size,yaw]
 	if role==SHRUB:
 		point.append(size*.71)
 		p.shade(x,z,size*.52,size*.52,size*.56,.64)
 	cells[key].append(point)
 
-static func tuft(p,x,z,turn,flower:=-1):
+static func tuft(p,x,z,turn,flower:=-1,soil:=SOIL):
 	for i in 3:
 		var yaw=turn+i*TAU/3.
-		plant(p,x+.16*cos(yaw),z+.14*sin(yaw),GRASS,.31+.051*i,yaw)
+		plant(p,x+.16*cos(yaw),z+.14*sin(yaw),GRASS,.31+.051*i,yaw,soil)
 	if flower>=0:
-		plant(p,x,z,flower,.48,turn)
-		plant(p,x+.106,z-.073,flower,.36,turn+1.3)
+		plant(p,x,z,flower,.48,turn,soil)
+		plant(p,x+.106,z-.073,flower,.36,turn+1.3,soil)

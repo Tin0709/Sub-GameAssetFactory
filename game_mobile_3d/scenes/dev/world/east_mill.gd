@@ -21,6 +21,8 @@ static func build(p):
 	if "bare_pine" not in OS.get_cmdline_user_args() and p.get_node_or_null("Pine Hollow"):
 		preload("pine_court.gd").build(p)
 	pike(p)
+	if "bare_tow" not in OS.get_cmdline_user_args():
+		preload("pike_lane.gd").build(p)
 	p.place(73.,-11.65,180.)
 	p.frame.origin.y=-.065
 	preload("pike_reclaim.gd").build(p)
