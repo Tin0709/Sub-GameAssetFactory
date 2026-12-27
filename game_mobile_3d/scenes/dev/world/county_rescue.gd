@@ -31,7 +31,7 @@ static func build(p):
 static func chassis(p):
 	# Clinic asphalt lies west of the town's contact atlas. Inset a soft
 	# two-step belly shadow with small patches at the four flat treads.
-	p.box(0,.003,0,1.939,.006,5.272,"53535a")
+	p.box(0,.0035,0,1.939,.005,5.272,"53535a")
 	p.box(0,.009,0,1.645,.008,4.92,"393b40")
 	p.box(0,.521,0,1.348,.486,5.251,RUBBER)
 	p.box(0,.578,-2.308,2.018,.434,.636,WHITE)
@@ -40,7 +40,7 @@ static func chassis(p):
 	for z in [-1.561,1.761]:
 		p.box(0,.36,z,1.671,.203,.188,IRON)
 		for s in [-1.,1.]:
-			p.box(s*.852,.011,z,.343,.012,.424,"2b2b30")
+			p.box(s*.852,.012,z,.343,.01,.424,"2b2b30")
 			var home=p.frame
 			var axle=home.translated_local(Vector3(s*.852,.36,z))
 			for i in 4:
@@ -50,7 +50,7 @@ static func chassis(p):
 			p.box(s*1.004,.36,z,.042,.381,.381,CHROME)
 			p.box(s*1.026,.36,z,.023,.283,.283,STEEL)
 			p.box(s*1.046,.36,z,.036,.157,.157,CHROME)
-			p.box(s*.855,.232,z-.402,.292,.293,.047,IRON)
+			p.box(s*.855,.241,z-.417,.292,.311,.047,IRON)
 			p.box(s*1.011,.79,z,.061,.077,.959,SHADE)
 			for lip in [-.451,.451]:
 				p.box(s*1.011,.575,z+lip,.053,.362,.062,SHADE)
@@ -90,7 +90,7 @@ static func compartment(p):
 		p.box(-1.025,1.595,z,.038,.637,.539,RUBBER)
 		p.box(-1.049,1.595,z,.024,.55,.466,GLASS)
 		p.box(-1.064,1.75,z,.016,.065,.448,SKY)
-	p.box(-1.068,1.027,-.258,.056,.183,.066,CHROME)
+	p.box(-1.061,1.027,-.258,.061,.183,.066,CHROME)
 	for y in [.672,1.501]:
 		p.box(-1.057,y,-1.112,.096,.049,.052,STEEL)
 	p.box(-1.112,1.088,-1.112,.039,.884,.047,CHROME)
@@ -114,9 +114,9 @@ static func cab(p):
 		p.box(s*1.162,1.478,1.345,.126,.327,.164,RUBBER)
 		p.box(s*1.162,1.489,1.257,.098,.242,.033,CHROME)
 	# Seat the raked windscreen against a stepped core, with low wipers.
-	for i in 4:
-		var d=(3.05-i)*.112
-		p.box(0,1.255+(i+.5)*.19,1.408+d*.5,1.873,.19,d,GLASS)
+	for i in 6:
+		var d=(5.5-i)*.448/6.
+		p.box(0,1.255+(i+.5)*.76/6.,1.408+d*.5,1.873,.76/6.,d,GLASS)
 	var home=p.frame
 	p.frame=home.translated_local(Vector3(0,1.635,1.632)).rotated_local(Vector3.RIGHT,atan2(-.448,.76))
 	p.box(0,0,0,1.884,.884,.09,"406073")

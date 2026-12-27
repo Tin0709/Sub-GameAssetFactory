@@ -1,0 +1,87 @@
+extends SceneTree
+
+var failures := []
+var impacts := 0
+
+func _initialize():
+	run.call_deferred()
+
+func check(ok: bool, label: String):
+	if not ok:
+		failures.append(label)
+
+func on_voice(key: StringName):
+	if key == &"rifle_Rocket Jumper_impact":
+		impacts += 1
+
+func select(menu: OptionButton, index: int):
+	menu.select(index)
+	menu.item_selected.emit(index)
+	check(menu.selected == index, "selection %d" % index)
+
+func run():
+	if AudioServer.get_driver_name() != "Dummy":
+		quit(2)
+		return
+	var baseline := []
+	for switch in [-1, 0, 12]:
+		var lab = load("res://scenes/dev/MechanicLab.tscn").instantiate()
+		root.add_child(lab)
+		current_scene = lab
+		var p = lab.player
+		p.scripted_input = true
+		lab._set_combat_audio(true)
+		lab._combat_audio.weapon_voice_started.connect(on_voice)
+		impacts = 0
+		for i in 15: await physics_frame
+		var menu = lab.get_node("HUD/Weapon")
+		select(menu, lab.Weapon.ROCKET_JUMPER)
+		var group = lab.get_node("Zombies")
+		group._spawn_at(p.global_position + Vector3.BACK * 8, p.global_position, p, lab.get_node("CombatEffects"), true, false, false)
+		var target = group.get_child(-1)
+		target._play_loop(target.IDLE)
+		target.set_physics_process(false)
+		target.max_health = 100
+		target.health = 100
+		p._q = true
+		p._c = true
+		for i in 24: await physics_frame
+		var r = lab._rifle
+		var rocket = r.rocket
+		p.attack(true)
+		for i in 4: await physics_frame
+		p.attack(false)
+		p._q = false
+		p._c = false
+		check(r.ammo == 0 and not rocket.detonated, "launch")
+		if switch >= 0:
+			select(menu, switch)
+		var rows = lab.get_node("HUD/ImpactFxPanel/Rows")
+		rows.get_node("RibbonOpacity/Slider").value = 0
+		for i in 3: await physics_frame
+		check(rocket.stream.visible_instance_count == 1, "live trail %d" % switch)
+		var ticks := 0
+		while not rocket.detonated and ticks < 40:
+			await physics_frame
+			ticks += 1
+		var result := [ticks, target.health, target._hit_index, rocket.cursor, target._knockback]
+		print("SWAP ", switch, " ", result)
+		if switch == -1:
+			baseline = result
+		check(result == baseline and target.health < 100 and target._hit_index == 1, "impact %d" % switch)
+		check(rocket.fx.is_visible_in_tree() and rocket.ring.visible, "blast")
+		rows.get_node("SlamOpacity/Slider").value = 0
+		for i in 2: await physics_frame
+		check(not rocket.ring.visible, "live ring %d" % switch)
+		for i in 42: await physics_frame
+		check(impacts == 1 and target._hit_index == 1, "single impact %d sound %d" % [switch, impacts])
+		check(not rocket.is_physics_processing(), "cleanup")
+		if switch >= 0:
+			select(menu, lab.Weapon.ROCKET_JUMPER)
+			check(r.ammo == 0, "empty on return")
+			for i in 112: await physics_frame
+			check(r.ammo == 1 and r.reload_time < 0, "reload")
+		lab.free()
+		await process_frame
+	print("SWAP failures ", failures)
+	quit(int(not failures.is_empty()))
