@@ -1,6 +1,7 @@
 extends Node3D
 const Ecology=preload("ecology.gd")
 const OUTCROP=7
+const Oxbow=preload("oxbow_reach.gd")
 const ReedBank=preload("reed_bank.gd")
 const Glade=preload("deerlick.gd")
 var dress_glade=false
@@ -585,6 +586,7 @@ func canopy(key):
 		groups[id].append(tr)
 		trunks.append(tr)
 	rng.state=state
+	var oxbow=map.mode=="World" and key.x in [300,350] and key.y in [300,350] and "bare_oxbow" not in OS.get_cmdline_user_args()
 	for point in shore:
 		var u=point.x
 		var v=point.y
@@ -623,6 +625,9 @@ func canopy(key):
 	var glade=dress_glade and key.y in [-550,-500] and key.x>=-450 and key.x<=-300
 	if glade:HighFork.plant(map,key,stand,Glade.RIDGE,Glade.PINES)
 	var landing=map.mode=="World" and key.x in [600,650] and key.y in [0,50] and "bare_landing" not in OS.get_cmdline_user_args()
+	if oxbow:
+		Oxbow.clear_bed(groups,trunks)
+		HighFork.plant(map,key,stand,Oxbow.FIELD,Oxbow.PINES)
 	if landing:HighFork.plant(map,key,stand,ReedBank.BEND,ReedBank.PINES)
 	var row=borders.woodlots.get(key,[])
 	if not row.is_empty():stand.append_array(row)
@@ -646,6 +651,7 @@ func canopy(key):
 	stands[key]=trunks
 	if fork:UpperFork.bloom(map,key,borders.cells,trunks)
 	if upper:HighFork.bloom(map,key,borders.cells,trunks)
+	if oxbow:HighFork.bloom(map,key,borders.cells,trunks,Oxbow.FIELD,Oxbow.FLOWERS)
 	if landing:HighFork.bloom(map,key,borders.cells,trunks,ReedBank.BEND,ReedBank.FLOWERS)
 	if glade:HighFork.bloom(map,key,borders.cells,trunks,Glade.RIDGE,Glade.GLADE)
 	# Separate RNG stream, sparse ledges on exposed bedrock. Do not seed
@@ -671,6 +677,9 @@ func canopy(key):
 		# within this footprint. Preserve the seed sequence of other sites.
 		stone_rows=stone_rows.filter(func(t):return not Rect2(-671,-260,106,51).has_point(Vector2(t.origin.x,t.origin.z)))
 		UpperFork.stones(self,key,stone_rows,trunks)
+	if oxbow and fit_ledge:
+		stone_rows=stone_rows.filter(func(t):return not Oxbow.FIELD.has_point(Vector2(t.origin.x,t.origin.z)))
+		UpperFork.stones(self,key,stone_rows,trunks,Oxbow.LEDGES)
 	if landing and fit_ledge:
 		stone_rows=stone_rows.filter(func(t):return not ReedBank.BEND.has_point(Vector2(t.origin.x,t.origin.z)))
 		UpperFork.stones(self,key,stone_rows,trunks,ReedBank.LEDGES)
@@ -1015,6 +1024,8 @@ func seed_strip(key:Vector2i,state:Array,rows:int=10):
 			HighFork.shingle(self,groups)
 		if key.x in [600,650] and key.y in [0,50] and map.mode=="World" and "bare_landing" not in OS.get_cmdline_user_args():
 			ReedBank.landing(self,key,groups)
+		if key==Vector2i(350,300) and map.mode=="World" and "bare_oxbow" not in OS.get_cmdline_user_args():
+			Oxbow.shingle(groups)
 		borders.populate(key,state,viewer)
 
 # One shared variant per visible wood batch. Do not split the draw

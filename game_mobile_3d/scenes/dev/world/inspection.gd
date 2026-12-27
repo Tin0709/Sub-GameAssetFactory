@@ -185,6 +185,21 @@ func pose(w,entry):
 	w.street.pitch=-asin(diff.normalized().y)
 	w.valley.refresh(w.fly,true)
 const MILL_BLOCK={
+	"bow_spur":[375,4,352,372,-1.9,347],
+	"bow_angled":[366,1.65,351,374,-1.6,347],
+	"bow_toe":[374.5,0,347.5],
+	"bow_shore":[380,-0.39,345,370,-0.9,348],
+	"bow_bend":[369,0,351],
+	"bow_low":[357,6.2,366,373,-0.34,346],
+	"bow_hollow":[343,26,394,375,1,341],
+	"bow_wash":[354,12,369,370,0,343],
+	"bow_water":[383,-0.26,344,365,2,351],
+	"bow_near":[369,1.1,352,361,1.05,354],
+	"bow_rise":[351,4.25,363,368,0,346],
+	"bow_look":[337,23,376,385,-0.45,341],
+	"bow_west":[325,38,352,378,0.7,335],
+	"bow_over":[369,10,347,358,1.1,356],
+	"bow_roots":[364,0,357],
 	"dawn_west":[-589,68,62,-54,3,30],
 	"dawn_east":[557,81,-60,-19,2,20],
 	"dawn_cattle":[-330,135,491,-62,0,84],
@@ -2979,6 +2994,7 @@ func measure(w,path):
 			if "elm_cost" in w.args:shots=["elm_strip","mann","mann_jade","webb_foot","webb_yard","boyd_foot"]
 			if "upper_cost" in w.args:shots=["wells_front","sloan_gate","sloan_path","tricycle","laurel_view","steps_tall","upper_wade","upper_shingle","steps_bar"]
 			if "reed_cost" in w.args:shots=["reed_park","derby","reed_jade","reed_glen","reed_water","reed_ford"]
+			if "bow_cost" in w.args:shots=["bow_sky","bow_point","bow_swale","bow_bar","bow_gap","bow_pond","bow_loop","bow_beach"]
 			if "distant_cost" in w.args:shots=["dawn_west","dawn_east","dawn_cattle","dawn_terrace","dawn_flight","dawn_oblique","reed_water","street_ref"]
 			if "link_cost" in w.args:shots=["cove_post","cove_mill","cove_foot","cove_zebra","cove_gate","cove_head"]
 			if "pike_cost" in w.args:shots=["street_ref","pike_truck","pike_walk","pike_shop","pike_slide","pike_return"]

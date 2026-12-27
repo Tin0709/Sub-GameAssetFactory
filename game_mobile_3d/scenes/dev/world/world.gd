@@ -171,8 +171,9 @@ var PLACES={
 	"Fork Field":[-159,-77],"Oxbow Lane":[405,283],"West Pond":[-478,305],
 	"Đường ra phía đông":[1023,24],"Đồi phía bắc":[-105,-543],"Đồng cỏ phía nam":[249,576],"Mill Green":[-36,62],"Maple Street":[14,-21],"Oak Lane":[35,-49],"Alder · Giao hàng":[-27,-35],
 	"Miller & Sons Hardware":[-34,30],"Hollow Creek Pharmacy":[-44,30],"Moonlight Video":[-54,30],
-	"Alder Run":[-626.5,-217.5],"Twin Ledges":[-578.5,-279.5],"Deerlick Glade":[-374.,-493.],"Bến Reed":[655.43,50.33]}
-var fronts={}
+	"Alder Run":[-626.5,-217.5],"Twin Ledges":[-578.5,-279.5],"Deerlick Glade":[-374.,-493.],"Bến Reed":[655.43,50.33],
+	"Khe Oxbow":[366.5,353.5]}
+var fronts={"Khe Oxbow":-1.47}
 var initial="Holloway Farm"
 var lens_id=0
 var hud
@@ -249,7 +250,9 @@ const VIEWS=[
 	["Sân nghỉ Pine Hollow",1180,[96.,10.,-57.,76.,2.,-29.]],
 	["Chuyến câu phòng 102",930,[78.27,-32.90,2.51]],
 	["Tiệm câu Reed lên đèn",1180,[684.8,5.35,30.98,674.8,1.31,39.]],
-	["Lối xuống bến Reed",930,[655.43,50.33,1.38]]
+	["Lối xuống bến Reed",930,[655.43,50.33,1.38]],
+	["Vịnh Oxbow",930,[354.,12.,369.,370.,0.,343.]],
+	["Doi sỏi Oxbow",930,[374.5,347.5,-.76]]
 ]
 func choose_lens(index:int):
 	if index<5:

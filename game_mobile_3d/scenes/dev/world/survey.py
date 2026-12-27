@@ -552,6 +552,8 @@ if not trial:
     narrow(x,z,h,mat,water,x0,z0)
     from pine_glade import carve
     deerlick,shallow=carve(x,z,h,mat,water,flow,x0,z0,spline)
+    from oxbow import wash
+    wash(x,z,h,mat,water,flow,x0,z0)
 # A dry voxel next to a pool must reach its surface even after quantisation.
 wet=mat==4
 rim=nd.maximum_filter(np.where(wet,water,-100.),footprint=nd.generate_binary_structure(2,1))
