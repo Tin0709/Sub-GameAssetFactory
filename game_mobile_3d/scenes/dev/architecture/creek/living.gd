@@ -212,6 +212,9 @@ func dining()->void:
 		chair(.23,.789)
 		frame=save
 
+func fridge_door(index:int)->int:
+	return 38+index
+
 func kitchen(c,fit_x:=1.,back_depth:=.48)->void:
 	# Same modular run in each house. Fit across the alcove, keep heights/depths fixed.
 	var start:=frame
@@ -245,7 +248,7 @@ func kitchen(c,fit_x:=1.,back_depth:=.48)->void:
 	tag_item("fridge","Tủ lạnh","kitchen",furnishing_slot,"base","living.gd::kitchen")
 	base(-1.989,.949,0,.851,1.897,.782,"bdb69f",METAL,0.)
 	for i in 2:
-		box(-1.989,.674+i*.938,.427,.858,1.253-i*.689,.092,MILK,print_face(38+i,METAL))
+		box(-1.989,.674+i*.938,.427,.858,1.253-i*.689,.092,MILK,print_face(fridge_door(i),METAL))
 		box(-1.672,1.033+i*.473,.506,.063,.333,.066,IRON,METAL)
 	end_item()
 	frame=start

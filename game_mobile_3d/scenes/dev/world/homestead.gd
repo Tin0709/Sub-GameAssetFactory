@@ -668,6 +668,12 @@ func build_wing():
 func age_lot():
 	preload("home_story.gd").build(self)
 
+func fridge_door(index:int)->int:
+	if "old_notes" in OS.get_cmdline_user_args():return super.fridge_door(index)
+	var notes=preload("kitchen_life.gd").NOTES.get(address)
+	if not notes:return super.fridge_door(index)
+	return notes[index]
+
 func kitchen(c,fit_x:=1.,back_depth:=.48)->void:
 	super.kitchen(c,fit_x,back_depth)
 	if address in LOTS:

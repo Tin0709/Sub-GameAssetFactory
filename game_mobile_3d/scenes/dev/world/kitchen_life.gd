@@ -13,6 +13,18 @@ const WALNUT="674632"
 const HONEY="ab7043"
 # Cupboard profile, countertop task and accent. Families deliberately share
 # each appliance definition. No ID depends on the order of loaded neighbours.
+# Bottom and freezer plates are independent. Household marks are part
+# of the existing enamel, not new selectable props or feedback keys.
+const NOTES={
+	"Mill-0":[104,105],"Mill-1":[103,107],"Mill-2":[102,106],"Mill-3":[103,105],"Mill-4":[38,106],
+	"Laurel-0":[103,39],"Laurel-1":[104,107],"Laurel-2":[102,105],"Laurel-3":[38,107],"Laurel-4":[104,106],
+	"Elm-0":[104,39],"Elm-1":[102,107],"Elm-2":[38,105],"Elm-3":[102,106],"Elm-4":[104,105],
+	"Elm-5":[103,106],"Elm-6":[38,107],"Elm-7":[104,39],"Elm-8":[103,107],"Elm-9":[102,105],
+	"Ridge-0":[102,106],"Ridge-1":[103,39],"Ridge-2":[103,105],"Ridge-3":[104,107],"Ridge-4":[103,106],
+	"Ridge-5":[38,105],"Ridge-6":[104,106],"Ridge-7":[103,107],
+	"Oak-1":[102,39],"Oak-2":[103,106],"Oak-3":[104,107],"Oak-4":[102,105],"Oak-5":[38,106],"Oak-6":[103,107],
+	"Park-1":[103,105],"Park-2":[38,107],"Park-3":[104,39],"Park-4":[102,106],
+	"Six-1":[102,107],"Six-2":[103,39],"Six-3":[38,106],"Six-4":[104,105]}
 const HOMES={
 	"Mill-0":[2,"coffee",WATER],"Mill-1":[3,"toast",GOLD],"Mill-2":[1,"coffee",RED],
 	"Mill-3":[0,"pots",OLIVE],"Mill-4":[3,"tea",RED],

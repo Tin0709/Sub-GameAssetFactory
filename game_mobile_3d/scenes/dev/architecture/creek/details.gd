@@ -15,7 +15,7 @@ const LIGHT="f3f3f300"
 var loom_ref
 func paint(l,dst):
 	loom_ref=l
-	for t in 102:
+	for t in 108:
 		p=Image.create_empty(32,24,false,Image.FORMAT_RGBA8)
 		l.page=p
 		l.size=Vector2i(32,24)
@@ -246,6 +246,8 @@ func draw_panel(t):
 				for y in [0,23]:r(x,y,1,1,"dec595")
 			if t==44:
 				for x in [3,8,23,27]:r(x,0,2,16+x%7,SHADE)
+		102,103,104,105,106,107:
+			door_notes(t)
 		38,39:
 			border(0,M)
 			border(1,LIGHT)
@@ -569,3 +571,60 @@ func draw_panel(t):
 			r(17,8,2,2,K)
 			text("C",22,8,L)
 const LINEN_PRINT="e4dcb9"
+
+# The last six unused cells of row nine. Both doors are 32x24 but
+# a texel on the bottom door is twice as tall as the one above it.
+func door_notes(t):
+	border(0,M)
+	border(1,LIGHT)
+	if t<105:
+		for j in [20,21]:r(2,j,22,1,M)
+		# A clean door, a child's crayon drawing, or a pad with a coupon.
+		if t==103:
+			r(5,5,15,8,SHADE)
+			r(4,4,15,8,P)
+			r(5,10,13,1,"71944c")
+			r(7,7,7,3,RED)
+			r(9,8,2,2,"693224")
+			r(6,7,9,1,"803724")
+			r(8,6,5,1,"b55633")
+			r(15,5,2,1,GOLD)
+			r(16,8,1,2,"67573c")
+			r(15,7,3,2,TEAL)
+			r(10,3,3,2,B)
+			r(10,3,2,1,SKY)
+		if t==104:
+			r(13,3,9,8,SHADE)
+			r(12,2,9,8,"ffe19a")
+			for i in 3:
+				r(14,4+i*2,5-i,1,W)
+			r(15,2,3,1,RED)
+			r(4,6,6,2,TEAL)
+			r(5,6,3,1,P)
+		return
+	# A tiny manufacturer badge remains on the unadorned freezer.
+	r(3,3,6,2,S)
+	r(3,3,5,1,"486371")
+	if t==106:
+		# Instant photo of the blue ridge at dusk, cream margin.
+		r(11,6,12,14,SHADE)
+		r(10,5,12,14,P)
+		r(11,6,10,10,"e59563")
+		r(17,8,2,2,"ffdf92")
+		for i in 10:
+			var h=3+maxi(0,4-absi(i-3))
+			r(11+i,16-h,1,h,"516880")
+			r(11+i,15-i/3,1,1+i/3,"263d4c")
+		r(13,4,4,3,RED)
+		r(13,4,3,1,"ff8251")
+		r(5,13,2,3,TEAL)
+	if t==107:
+		# Month grid with the family appointment circled.
+		r(5,9,15,13,SHADE)
+		r(4,8,15,13,P)
+		r(4,8,15,3,TEAL)
+		for j in 3:
+			for i in 6:r(6+2*i,12+3*j,1,2,M if i<5 else RED)
+		r(9,14,3,3,RED)
+		r(10,15,1,1,P)
+		for x in [6,15]:r(x,7,2,2,GOLD)

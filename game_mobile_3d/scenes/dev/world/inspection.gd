@@ -1444,9 +1444,14 @@ func run(w,path):
 				await wait_frames(5)
 				for item in b.furniture_rows:
 					if item.id!="creek.kitchen":continue
-					var eye=b.to_global(item.frame*Vector3(.178,1.72,2.612))
-					var aim=b.to_global(item.frame*Vector3(-.356,1.398,-.453))
-					pose(w,[eye.x,eye.y,eye.z,aim.x,aim.y,aim.z])
+					if "door_art" in w.args:
+						var close=b.to_global(item.frame*Vector3(-1.566,1.53,1.941))
+						var latch=b.to_global(item.frame*Vector3(-1.974,1.271,.434))
+						pose(w,[close.x,close.y,close.z,latch.x,latch.y,latch.z])
+						await wait_frames(10)
+						await snap(w,path,b.address)
+						continue
+					basin_pose(w,b,item)
 					await snap(w,path,b.address)
 			return
 		if "panes" in w.args:
@@ -1595,6 +1600,11 @@ func garden_view(w,key):
 	assert(false,"Missing yard "+key)
 	return []
 
+func basin_pose(w,b,item):
+	var eye=b.to_global(item.frame*Vector3(.178,1.72,2.612))
+	var aim=b.to_global(item.frame*Vector3(-.356,1.398,-.453))
+	pose(w,[eye.x,eye.y,eye.z,aim.x,aim.y,aim.z])
+
 func measure(w,path):
 	var vp=w.get_viewport()
 	var rid=vp.get_viewport_rid()
@@ -1630,14 +1640,26 @@ func measure(w,path):
 		if "gardenspeed" in w.args:shots=["Laurel-2","Elm-9","Ridge-4","Mill-0"]
 		if "gardenspeed" in w.args and "fabric" in w.args:shots=["Elm-7","Park-3","Ridge-3"]
 		var ford="shoal_speed" in w.args
+		var fit_doors="basins" in w.args
+		if fit_doors:shots=["Mill-1","Elm-2","Six-1"]
 		if ford:shots=["idle","walk","run"]
 		if "timberspeed" in w.args:shots=["ridge_log","axe","foot","reeds"]
 		if "sprint" in w.args:shots=["travel","boost"]
 		if "narrow" in w.args:w.valley.frame_budget_usec=640
 		if w.mode!="World":shots=["dairy","forest","farm"]
 		for key in shots:
-			var entry=MILL_WALK[key] if "row_speed" in w.args else [] if ford or "timberspeed" in w.args else wild_view(w,key) if "wilds" in w.args else garden_view(w,key) if "gardenspeed" in w.args else STILL[key] if "poolbench" in w.args else MERCURY[key] if mercury else [] if "lampspeed" in w.args else SKYLINE[key] if "skyline" in w.args or "pine_ascent" in w.args else treeline(w,key) if crowns else SPOTS["town" if key=="night" else "driver" if key in ["travel","boost"] else key]
-			if ford:
+			var entry=[] if fit_doors else MILL_WALK[key] if "row_speed" in w.args else [] if ford or "timberspeed" in w.args else wild_view(w,key) if "wilds" in w.args else garden_view(w,key) if "gardenspeed" in w.args else STILL[key] if "poolbench" in w.args else MERCURY[key] if mercury else [] if "lampspeed" in w.args else SKYLINE[key] if "skyline" in w.args or "pine_ascent" in w.args else treeline(w,key) if crowns else SPOTS["town" if key=="night" else "driver" if key in ["travel","boost"] else key]
+			if fit_doors:
+				for lot in w.street.plan.yards:
+					var b=lot[2]
+					if b.address!=key:continue
+					w.teleport(lot[1].x,lot[1].y)
+					await wait_frames(8)
+					for item in b.furniture_rows:
+						if item.id=="creek.kitchen":basin_pose(w,b,item)
+					break
+				w.set_hour(930)
+			elif ford:
 				w.teleport({"idle":682.,"walk":679.,"run":675.}[key],390.)
 				w.street.orbit=.69
 				w.street.zoom=.45
