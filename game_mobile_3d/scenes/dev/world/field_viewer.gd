@@ -38,22 +38,18 @@ func link_ground(wash):
 		var base=mat.shader
 		if not variants.has(base):
 			var src:String=base.code
-			var marker="height_fraction=u;"
 			var albedo="ALBEDO=color;"
-			if not src.contains(marker) or not src.contains(albedo):continue
+			if not src.contains("varying vec3 foliage_world;") or not src.contains(albedo):continue
 			var shade=Shader.new()
-			src=src.replace("varying float height_fraction;", """uniform sampler2D creek_wash : filter_linear_mipmap,repeat_enable;
-varying float creek_tone;
-varying float height_fraction;""")
-			src=src.replace(marker,marker+"""
-	creek_tone=0.;
-	if(!IN_SHADOW_PASS){
-		vec2 field_xz=MODEL_MATRIX[3].xz;
-		float cool=textureLod(creek_wash,field_xz*(.104/128.),0.).r-.5;
-		float warm=textureLod(creek_wash,field_xz*(.55/128.),0.).r-.5;
-		creek_tone=clamp(.92*cool+.64*warm,-.59,.59);
-	}""")
-			shade.code=src.replace(albedo,"""color*=vec3(.91,.977,1.02)+creek_tone*vec3(.52,.29,-.27);
+			src=src.replace("varying vec3 foliage_world;", """uniform sampler2D creek_wash : filter_linear_mipmap,repeat_enable;
+varying vec3 foliage_world;""")
+			# The Mobile lighting variant already uses all 32 varyings.
+			shade.code=src.replace(albedo,"""if(!IN_SHADOW_PASS){
+		float cool=textureLod(creek_wash,foliage_world.xz*(.104/128.),0.).r-.5;
+		float warm=textureLod(creek_wash,foliage_world.xz*(.55/128.),0.).r-.5;
+		float tone=clamp(.92*cool+.64*warm,-.59,.59);
+		color*=vec3(.91,.977,1.02)+tone*vec3(.52,.29,-.27);
+	}
 	ALBEDO=color;""")
 			variants[base]=shade
 		var values={}
