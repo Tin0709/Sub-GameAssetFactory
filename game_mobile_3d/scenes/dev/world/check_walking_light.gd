@@ -17,6 +17,15 @@ func check():
 	var lamps=s.plan.lamps
 	assert(s.plan.streetlamps.size()==19 and lamps.multimesh.instance_count>19)
 	var grid=lamps.receivers[0].get_shader_parameter("fixture_grid").get_image()
+	assert(s.plan.path_lamps.size()==6)
+	for bulb in s.plan.path_lamps:
+		var q=(Vector2(bulb.position.x,bulb.position.z)+Vector2(352.,64.))*.25
+		for dx in [-1,0,1]:
+			for dz in [-1,0,1]:
+				var cell=Vector2i(q)+Vector2i(dx,dz)
+				var c=grid.get_pixel(cell.x,cell.y)
+				var offset=(Vector2(c.r8,c.g8)-Vector2.ONE*128.)*.125
+				assert(c.b8==255 and (((Vector2(cell)+Vector2.ONE*.5)-q)*4.-offset).length()<.09)
 	for bulb in s.plan.streetlamps:
 		assert(bulb is SpotLight3D and bulb.spot_angle<90.)
 		assert((-bulb.global_basis.z).dot(Vector3.DOWN)>.999)
@@ -35,8 +44,10 @@ func check():
 				await process_frame
 				var live=not aged and m in [0,390,1140,1260,1440]
 				assert(lamps.visible==live)
-				for material in lamps.receivers:assert((material.get_shader_parameter("grid_energy")>0.)==live)
-				for bulb in s.plan.streetlamps:assert(bulb.visible==live)
+				for material in lamps.receivers:
+					assert((material.get_shader_parameter("grid_energy")>0.)==live)
+					assert((material.get_shader_parameter("path_energy")>0.)==live)
+				for bulb in s.plan.streetlamps+s.plan.path_lamps:assert(bulb.visible==live)
 				var on=mode<2 and m in [0,390,1140,1260,1440]
 				if w.look and w.look.active:
 					# The captured lamp is already off at 06:30. Street lamps
@@ -127,6 +138,8 @@ func check_homes(w):
 				var shining=not blackout and minute!=720 and circuit in [0,1]
 				assert((w.valley.mat.get_shader_parameter("house_power")>0.)==shining)
 				assert((s.plan.clay.get_shader_parameter("counter_watts")>0.)==shining)
+				for bulb in s.plan.path_lamps:
+					assert(bulb.visible==(not blackout and minute!=720 and circuit in [0,3]))
 				var houses=0
 				for house in s.plan.pool:
 					if house.porch_panes.is_empty():continue

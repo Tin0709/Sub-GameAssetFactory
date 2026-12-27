@@ -421,6 +421,8 @@ func mill_green():
 		p.tree(x,57.5 if x%3 else 67.,8.6+sin(x))
 	if p.park_seats:
 		land.flora.borders.reading_garden(p)
+		if "dormant_walk" not in OS.get_cmdline_user_args() and "--old-lamps" not in OS.get_cmdline_user_args():
+			preload("lamps.gd").promenade(p)
 	for x in [-36,4,81]:
 		p.patch(x,71.85,1.84,17.25,"c6aa79",-.032)
 	for a in [[-95,39],[-34.4,69],[64,74]]:

@@ -33,6 +33,7 @@ var outbreak=Node3D.new()
 var pool=[]
 var streetlamps=[]
 var park_seats=[]
+var path_lamps=[]
 var lamps
 var trial=false
 var field_screen

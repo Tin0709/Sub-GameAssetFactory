@@ -20,7 +20,11 @@ void vertex(){
     scatter=energy*vapor*(1.-below)*smoothstep(2.,10.,d)*(1.-smoothstep(58.,158.,d));
     vec3 center=(VIEW_MATRIX*vec4(bulb,1.)).xyz;
     center.z+=.22;
-    POSITION=PROJECTION_MATRIX*vec4(center+VERTEX,1.);
+    // The smaller lanterns have frosted side panes and lower wattage.
+    float scale=bulb.y<3.?.61:1.;
+    gain*=scale;
+    scatter*=scale;
+    POSITION=PROJECTION_MATRIX*vec4(center+VERTEX*scale,1.);
 }
 void fragment(){
     vec2 v=(UV-.5)*2.;

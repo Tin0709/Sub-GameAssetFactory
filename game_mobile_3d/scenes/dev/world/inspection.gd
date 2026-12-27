@@ -580,15 +580,17 @@ func run(w,path):
 	if "pole_range" in w.args:
 		# Dolly zoom around the Mill Green crosswalk, keeping the same patch
 		# of tarmac framed through the dynamic to baked handover.
-		var center=Vector3(-4.,.02,80.7)
+		var park="path_range" in w.args
+		var center=Vector3(-33.09,-.031,63.83) if park else Vector3(-4.,.02,80.7)
 		if "outbreak" in w.args:w.cycle_state()
-		for distance_m in [45,52,55,58,61,64,67,72,81]:
+		for distance_m in ([29,34,36,39,41,43,46,48,52] if park else [45,52,55,58,61,64,67,72,81]):
 			var direction=Vector3(.29,.71,.55).normalized()
-			var h=direction.y*6.48
-			var d=h+sqrt(distance_m*distance_m+h*h-6.48*6.48)
+			var mast=2.584 if park else 6.48
+			var h=direction.y*mast
+			var d=h+sqrt(distance_m*distance_m+h*h-mast*mast)
 			var eye=center+direction*d
 			pose(w,[eye.x,eye.y,eye.z,center.x,center.y,center.z])
-			w.fly_fov=rad_to_deg(2.*atan(12./d))
+			w.fly_fov=rad_to_deg(2.*atan((6. if park else 12.)/d))
 			for minute in [1180,1260]:
 				w.set_hour(minute)
 				await snap(w,path,"pole%d-%04d"%[distance_m,minute])
