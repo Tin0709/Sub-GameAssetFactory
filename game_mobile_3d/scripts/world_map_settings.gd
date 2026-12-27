@@ -71,6 +71,7 @@ const NAMED := {
 	"PortableTerrainIrradiance": "portable_terrain_irradiance",
 	"PortableWallSkyTint": "portable_wall_sky_tint",
 	"PortableGrassRootContact": "source_grass_root_match",
+	"PortableMeadowPrint": "meadow_print",
 	"PortableGrassBlade": "grass_blade_color",
 	"PortableTurfShade": "turf_shade_key",
 	"PortableTurfBalance": "turf_sun_balance",

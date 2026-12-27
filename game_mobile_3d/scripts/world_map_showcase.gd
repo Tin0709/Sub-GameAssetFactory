@@ -252,6 +252,7 @@ const LIGHTING_MIX_CONTROLS := {
 	&"source_grass_atlas_blend": ["Phối texture khối cỏ", 1.],
 	&"source_grass_top_match": ["Texture mặt trên khối cỏ", 1.],
 	&"source_grass_root_match": ["Chân cỏ theo mặt nền", 1.],
+	&"meadow_print": ["Họa tiết bãi cỏ", 1.],
 	&"grass_blade_color": ["Sắc lá cỏ theo giờ", 1.],
 	&"source_path_atlas_blend": ["Vân lối đất", 1.],
 	&"source_stone_atlas_blend": ["Vân đá theo atlas", 1.],
@@ -4564,7 +4565,7 @@ func _refresh_lighting_mix(changed_effect: StringName = &"") -> void:
 		if level.biome_controller != null:
 			level.biome_controller.refresh()
 		return
-	if changed_effect in [&"source_grass_root_match", &"grass_blade_color", &"turf_sun_balance", &"turf_shade_key"] and level.biome_controller != null:
+	if changed_effect in [&"meadow_print", &"source_grass_root_match", &"grass_blade_color", &"turf_sun_balance", &"turf_shade_key"] and level.biome_controller != null:
 		level.biome_controller.refresh_grass_root_contact_settings()
 		return
 	if changed_effect in [&"", &"ambient_tint_by_hour", &"sky_blend", &"twilight_sky_chroma", &"twilight_ambient", &"dusk_key_fade",
