@@ -67,6 +67,7 @@ func lighting()->void:
 		l.light_energy=power*2.2
 	for material in [terrain.flora.mat,terrain.flora.canopy_mat]:
 		Atmosphere.foliage(lab.lighting,material,creek_light)
+	if terrain.flora.viewer:terrain.flora.viewer.light_at(lab.lighting)
 	var env=view.environment
 	var horizon=Atmosphere.landscape(lab.lighting,env,creek_light,ARM.length() if lens==3 and not eyes else 0.)
 	for ground in [terrain.mat,terrain.park]:

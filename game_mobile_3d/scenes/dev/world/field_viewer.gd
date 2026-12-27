@@ -20,17 +20,28 @@ func open(body):
 		loader.free()
 	if pine_ok:
 		var atlas=forest.canopy.get_shader_parameter("atlas")
-		forest.canopy.shader=preload("../map_and_gameplay/pine.gdshader")
+		forest.canopy.shader=preload("field_spruce.gdshader")
 		forest.canopy.set_shader_parameter("atlas",atlas)
-		forest.canopy.set_shader_parameter("receive_mist",false)
-		forest.canopy.set_shader_parameter("pine_atmosphere",Vector3(0.,.83,0.))
 	print("Creek local viewer · ground ",blades," · spruce ",pine_ok)
 	return blades or pine_ok
 
-func sync_camera(camera,pos,follow):
+func sync_camera(_camera,pos,follow):
 	if pine_ok:
-		forest.canopy.set_shader_parameter("focus",pos+Vector3.UP)
-		forest.canopy.set_shader_parameter("view_ray",camera.global_basis.z if follow else Vector3.ZERO)
+		forest.canopy.set_shader_parameter("walker",pos)
+		forest.canopy.set_shader_parameter("follow",follow)
+
+func light_at(light):
+	var hour=light.minutes/60.
+	var day=smoothstep(5.25,7.6,hour)*(1.-smoothstep(16.85,20.4,hour))
+	if pine_ok:
+		var tint=Forest.canopy_tint(hour,.32*day)
+		forest.canopy.set_shader_parameter("sky_gain",Vector3.ONE.lerp(tint,.74))
+	if blades:
+		var tip=Forest.grass_blade_gain(hour,.46*day)
+		for plant in _plants:
+			if plant.get_shader_parameter("tinted_grass")==true:
+				plant.set_shader_parameter("grass_blade_gain",tip*Vector3(1.+.45*day,1.+.48*day,.91+.12*day))
+				plant.set_shader_parameter("study_grass_root_palette",Vector2(0.,.34*day))
 
 # Use the same number of stable transform buckets as the distant trees.
 func track(batch,points,key,id):
@@ -48,11 +59,11 @@ func trees(eye,force):
 		var entry=batches_by_tree[batch]
 		var distance=eye.distance_squared_to(entry[2])
 		if batch.material_override:
-			if distance>108.*108.:
+			if distance>79.*79.:
 				batch.multimesh=entry[0]
 				batch.material_override=null
 			continue
-		if distance>94.*94.:continue
+		if distance>67.*67.:continue
 		var idx=entry[3]
 		var mesh=forest.meshes[idx]
 		var shift=forest.offsets[idx]
@@ -81,18 +92,23 @@ func tuft(groups:Dictionary,k:int,p:Vector3,s:float,yaw:float):
 	if k==1:
 		if fern_index>=0 and bits%13==0:kind=fern_index
 		elif (bits&15)<5:kind=(bits>>8)&1
-		scale*=.84
-	elif k==4:scale*=.84
-	elif k==14:scale*=1.12
-	var extent=_bounds[kind].size
+		scale*=.81
+	elif k==4:scale*=.81
+	elif k==14:scale*=.97
+	var extent:Vector3=_bounds[kind].size
 	var width:=maxf(extent.x,extent.z)*.96
 	var h:float=extent.y*scale
 	var phase:=float((bits>>12)&255)*.02454
 	var root=p-Vector3.UP*.012
-	var pivot=_bounds[kind].get_center()
-	if kind>=3 and kind<=8:root+=Basis(Vector3.UP,yaw)*Vector3(pivot.x,0.,pivot.z)
 	if not groups.has(kind):groups[kind]=PackedFloat32Array()
-	_layout._add_patch(groups[kind],_bounds[kind],root,yaw,Vector2(width,h),phase,0.)
+	if kind>=3 and kind<=8:
+		# Fan pivots are already at soil height. Upload the rigid transform
+		# directly in MultiMesh row order, without two basis multiplies per tuft.
+		var c=cos(yaw)*.97
+		var d=sin(yaw)*.97
+		groups[kind].append_array(PackedFloat32Array([c,0.,d,root.x,0.,scale,0.,root.y,-d,0.,c,root.z,phase,0.,0.,1.]))
+	else:
+		_layout._add_patch(groups[kind],_bounds[kind],root,yaw,Vector2(width,h),phase,0.)
 	if k in [4,0,2,14]:
 		var wave=belt.get_noise_2d(p.x,p.z)
 		if wave>.13 and (bits&255)<smoothstep(.13,.38,wave)*189.:

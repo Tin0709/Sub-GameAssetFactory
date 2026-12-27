@@ -480,7 +480,9 @@ func seed_strip(key:Vector2i,state:Array):
 			if k==9 or (k>=11 and k<=14):continue
 			if k<=2 and pixels[3*idx+2]==255:continue
 			var row:=k>=6 and k<=8
-			if not row and rng.randf()>.68+.27*sin(x*.24+cos(z*.315)):continue
+			if not row:
+				var roll=rng.randf()
+				if roll>.68+.27*sin(x*.24+cos(z*.315)):continue
 			var y=heights[idx]
 			var p=Vector3(x+(.45 if row else .23+rng.randf()*.54),y,z+.24+rng.randf()*.52)
 			if sloped:p.y=height_at(p.x,p.z)-.04
@@ -578,7 +580,7 @@ func seed_strip(key:Vector2i,state:Array):
 	if damp_wood and state[1]==50:Deadfall.space(groups)
 
 func plant(n,groups):
-	if not visible:return
+	if viewer==null and not visible:return
 	for id in groups:
 		var mm=MultiMesh.new()
 		mm.transform_format=MultiMesh.TRANSFORM_3D
