@@ -720,35 +720,44 @@ func detail(key,groups,scenery:=false):
 		active[key]=cluster
 		harvest.render(key,cluster)
 	if viewer and viewer.pine_ok:groups=viewer.mix_stand(groups)
+	var banks=dress_glade and key.x in [-400,-350] and key.y in [-550,-500] and "cut_glade" in OS.get_cmdline_user_args()
 	for id in groups:
-		var mm=MultiMesh.new()
-		mm.transform_format=MultiMesh.TRANSFORM_3D
-		mm.mesh=variants[id]
-		mm.instance_count=groups[id].size()
-		for i in mm.instance_count:mm.set_instance_transform(i,groups[id][i])
-		var n=MultiMeshInstance3D.new()
-		n.multimesh=mm
-		cluster.add_child(n)
-		if viewer and ((viewer.pine_ok and id<2) or (viewer.oak_ok and id==2)):
-			viewer.track(n,groups[id],key,id)
-		n.extra_cull_margin=.65
-		# Allow an extra half diagonal for the grouped street blocks.
-		n.visibility_range_end=366. if id==OUTCROP or key.x%50!=0 else 312.
-		n.visibility_range_end_margin=20
-		if crop_stands and id!=OUTCROP:
-			# stand_range() retires each root by 249 m. Keep every root
-			# reachable on the way in too, accounting for hysteresis and
-			# the true batch centre (street groups can span 100 m).
-			var box=mm.mesh.get_aabb()
-			var bounds=groups[id][0]*box
-			for j in range(1,groups[id].size()):
-				bounds=bounds.merge(groups[id][j]*box)
-			var middle=bounds.get_center()
-			var radius_sq=0.
-			for point:Transform3D in groups[id]:
-				radius_sq=maxf(radius_sq,point.origin.distance_squared_to(middle))
-			n.visibility_range_end_margin=3.
-			n.visibility_range_end=250.+sqrt(radius_sq)+n.visibility_range_end_margin
+		var points=groups[id]
+		if banks and id<2 and points.size()>=8:
+			for part in Glade.banks(points,key):
+				draw_stand(cluster,key,id,part)
+		else:
+			draw_stand(cluster,key,id,points)
+
+func draw_stand(cluster,key,id,points):
+	var mm=MultiMesh.new()
+	mm.transform_format=MultiMesh.TRANSFORM_3D
+	mm.mesh=variants[id]
+	mm.instance_count=points.size()
+	for i in mm.instance_count:mm.set_instance_transform(i,points[i])
+	var n=MultiMeshInstance3D.new()
+	n.multimesh=mm
+	cluster.add_child(n)
+	if viewer and ((viewer.pine_ok and id<2) or (viewer.oak_ok and id==2)):
+		viewer.track(n,points,key,id)
+	n.extra_cull_margin=.65
+	# Allow an extra half diagonal for the grouped street blocks.
+	n.visibility_range_end=366. if id==OUTCROP or key.x%50!=0 else 312.
+	n.visibility_range_end_margin=20
+	if crop_stands and id!=OUTCROP:
+		# stand_range() retires each root by 249 m. Keep every root
+		# reachable on the way in too, accounting for hysteresis and
+		# the true batch centre (street groups can span 100 m).
+		var box=mm.mesh.get_aabb()
+		var bounds=points[0]*box
+		for j in range(1,points.size()):
+			bounds=bounds.merge(points[j]*box)
+		var middle=bounds.get_center()
+		var radius_sq=0.
+		for point:Transform3D in points:
+			radius_sq=maxf(radius_sq,point.origin.distance_squared_to(middle))
+		n.visibility_range_end_margin=3.
+		n.visibility_range_end=250.+sqrt(radius_sq)+n.visibility_range_end_margin
 
 func sprig(p,axis,h,c):
 	var top=Vector3.UP*h

@@ -49,3 +49,16 @@ static func clear_banks(groups,trunks):
 		trunks.remove_at(i)
 	for type in groups.keys():
 		if groups[type].is_empty():groups.erase(type)
+
+# Stands spanning an opening include many crowns well outside Jade's view.
+# Keep the source cell, species and changeover distance for both banks.
+static func banks(points,key):
+	var near=[]
+	var far=[]
+	for t:Transform3D in points:
+		var root=t.origin
+		var rim=root.z< -516. if key.y==-550 else root.z> -484.
+		if key.x==-350:rim=root.x> -334.
+		if rim:far.append(t)
+		else:near.append(t)
+	return [points] if near.is_empty() or far.is_empty() else [near,far]
