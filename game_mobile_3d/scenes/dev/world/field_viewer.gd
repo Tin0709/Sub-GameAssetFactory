@@ -36,10 +36,13 @@ func open(body):
 var blade_shadows=false
 var drifts=true
 var bushes=false
+var fringe=0
 func link_ground(wash):
 	var args=OS.get_cmdline_user_args()
 	blade_shadows="blade_shadows" in args
 	drifts="thin_cover" not in args
+	if drifts and "flat_blades" not in args:
+		fringe=2 if "bank_tall" in args else 1 if "bank_loose" in args else 0
 	bushes=shrub_start>=0 and "old_bush" not in args
 	if "flat_blades" in args:return
 	var variants={}
@@ -54,7 +57,12 @@ func link_ground(wash):
 			if drifts:
 				# Ease the fan open at the tip along its own normal. This remains
 				# rigid at ground level and doesn't rotate to chase a moving eye.
-				src=src.replace("if(splayed_rest_motion){", """if(!IN_SHADOW_PASS){
+				src=src.replace("if(splayed_rest_motion){", """// Creek fan contact. The otherwise unused green channel stores a safe
+	// local radius on steep tiers. Only the foot must fit on the block.
+	if(INSTANCE_CUSTOM.g>0. && u<.5){
+		VERTEX.xz*=min(1.,INSTANCE_CUSTOM.g/max(.001,length(VERTEX.xz)));
+	}
+	if(!IN_SHADOW_PASS){
 		vec2 slope=NORMAL.xz;
 		VERTEX.xz+=slope*(u*u*h*(.23+.16*fract(INSTANCE_CUSTOM.r)));
 		VERTEX.xz=mix(VERTEX.xz,UV2.xy,.118*u*u);
@@ -215,7 +223,14 @@ func tuft(groups:Dictionary,k:int,p:Vector3,s:float,yaw:float,rim:bool):
 	var h:float=extent.y*scale
 	var phase:=float((bits>>12)&255)*.02454
 	var spread=1.038 if drifts else .97
-	if rim:
+	var socket=0.
+	if rim and fringe>0 and kind>=3 and kind<=8:
+		var offset=Vector2(p.x-floor(p.x)-.5,p.z-floor(p.z)-.5)*(.76 if fringe==2 else .54)
+		p.x=floor(p.x)+.5+offset.x
+		p.z=floor(p.z)+.5+offset.y
+		spread=(1.035 if fringe==2 else .87)+.005*float((bits>>18)&31)
+		socket=(.45-maxf(absf(offset.x),absf(offset.y)))/spread
+	elif rim:
 		# Only slopes encoded with a neighbouring terrace need a narrower
 		# footprint. Keep the card roots inside this block even at 45 degrees.
 		p.x=floor(p.x)+.5+(p.x-floor(p.x)-.5)*.22
@@ -227,10 +242,12 @@ func tuft(groups:Dictionary,k:int,p:Vector3,s:float,yaw:float,rim:bool):
 	if kind>=3 and kind<=8:
 		# Fan pivots are already at soil height. Upload the rigid transform
 		# directly in MultiMesh row order, without two basis multiplies per tuft.
-		if drifts:scale=(scale*.74+.303)*(.76 if rim else 1.)
+		if drifts:
+			var strength=[.76,.87,.955][fringe] if rim else 1.
+			scale=(scale*.74+.303)*strength
 		var c=cos(yaw)*spread
 		var d=sin(yaw)*spread
-		groups[kind].append_array(PackedFloat32Array([c,0.,d,root.x,0.,scale,0.,root.y,-d,0.,c,root.z,phase,0.,0.,1.]))
+		groups[kind].append_array(PackedFloat32Array([c,0.,d,root.x,0.,scale,0.,root.y,-d,0.,c,root.z,phase,socket,0.,1.]))
 	else:
 		_layout._add_patch(groups[kind],_bounds[kind],root,yaw,Vector2(width,h),phase,0.)
 	if k in [4,0,2,14]:
@@ -249,14 +266,25 @@ func understory(groups:Dictionary,x:int,z:int,y:float,rim:bool):
 	var seed=hash(Vector2i(x,z))&0x7fffffff
 	var kind=3+((seed>>10)%6)
 	var turn=.01227*(seed&255)
+	var socket=0.
 	var width=.75 if rim else 1.09
 	var c=cos(turn)*width
 	var d=sin(turn)*width
 	var h=.66+.24*((seed>>21)&63)/63.
 	var rx=x+.5 if rim else x+.23+.017*((seed>>15)&31)
 	var rz=z+.5 if rim else z+.23+.017*((seed>>23)&31)
+	if rim and fringe>0:
+		var fraction=.015 if fringe==2 else .01
+		var dx=fraction*float(((seed>>15)&31)-16)
+		var dz=fraction*float(((seed>>23)&31)-16)
+		rx+=dx
+		rz+=dz
+		width=1.09 if fringe==2 else .94
+		c=cos(turn)*width
+		d=sin(turn)*width
+		socket=(.45-maxf(absf(dx),absf(dz)))/width
 	if not groups.has(kind):groups[kind]=PackedFloat32Array()
-	groups[kind].append_array(PackedFloat32Array([c,0.,d,rx,0.,h,0.,y-.03,-d,0.,c,rz,turn,0.,0.,1.]))
+	groups[kind].append_array(PackedFloat32Array([c,0.,d,rx,0.,h,0.,y-.03,-d,0.,c,rz,turn,socket,0.,1.]))
 
 func shrub(groups:Dictionary,p:Vector3,s:float,yaw:float,rim:bool):
 	var seed=hash(Vector2i(floori(p.x),floori(p.z)))
