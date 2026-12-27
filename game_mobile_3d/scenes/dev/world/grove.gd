@@ -585,7 +585,9 @@ func seed_strip(key:Vector2i,state:Array,rows:int=10):
 				continue
 			if viewer and viewer.blades and k in [0,1,2,4,14]:
 				if state.size()==3:state.append({})
-				viewer.tuft(state[3],k,p,s,yaw,not sloped and pixels[3*idx]<=2 and pixels[3*idx+1]%81!=0)
+				var on_edge=not sloped and pixels[3*idx]<=2 and pixels[3*idx+1]%81!=0
+				var profile=viewer.bank_profile(pixels,idx,stride,k) if on_edge else 0
+				viewer.tuft(state[3],k,p,s,yaw,on_edge,profile)
 				continue
 			if not groups.has(k):groups[k]=[]
 			groups[k].append(Transform3D(Basis(Vector3.UP,yaw).scaled(Vector3(1.,s,1.)),p))

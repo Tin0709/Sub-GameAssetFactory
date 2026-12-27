@@ -28,6 +28,7 @@ func run():
 			checked+=1
 	if checked!=count or count==0 or worst>.12501:failed+=1
 	var n=0
+	var anchored=0
 	var placed={}
 	var with_local="study" in OS.get_cmdline_user_args()
 	if with_local and (not woods.viewer or not woods.viewer.blades or not woods.viewer.pine_ok):failed+=1
@@ -49,7 +50,13 @@ func run():
 				for j in range(0,buf.size(),16):
 					var pt=Vector3(buf[j+3],buf[j+7],buf[j+11])
 					if not pt.is_finite() or buf[j+5]<=0.:failed+=1
+					if buf[j+13]>0:
+						var radius=buf[j+13]*Vector2(buf[j],buf[j+2]).length()
+						var gap=maxf(absf(pt.x-floor(pt.x)-.5),absf(pt.z-floor(pt.z)-.5))
+						if radius+gap>.451:failed+=1
+						anchored+=1
 	if with_local and woods.viewer:
+		if woods.viewer.fringe>0 and not anchored:failed+=1
 		var required=[3,4,5,6,7,8,9,10,11,12,woods.viewer.fern_index]
 		if woods.viewer.bushes:required.append_array([woods.viewer.shrub_start,woods.viewer.shrub_start+1])
 		for kind in required:
@@ -70,7 +77,7 @@ func run():
 			layer.trees(center,false)
 			layer.trees(center+Vector2(86,0),true)
 			if batch.get_child_count()!=0 or batch.multimesh!=entry[0]:failed+=1
-	print("Roots ",count," worst axis ",worst," strips ",n," failures ",failed," batches ",placed)
+	print("Roots ",count," worst axis ",worst," strips ",n," failures ",failed," terrace fans ",anchored," batches ",placed)
 	w.queue_free()
 	await process_frame
 	quit(int(failed>0 or n==0))

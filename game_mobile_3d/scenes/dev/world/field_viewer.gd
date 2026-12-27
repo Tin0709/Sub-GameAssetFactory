@@ -9,8 +9,7 @@ var pine_ok=false
 var stands_in_flight={}
 var gradual=not "instant_pines" in OS.get_cmdline_user_args()
 var blades=false
-var mixed="mixed_stand" in OS.get_cmdline_user_args() or "spruce_light" in OS.get_cmdline_user_args()
-
+var mixed="plain_stand" not in OS.get_cmdline_user_args()
 
 func open(body):
 	add_child(forest)
@@ -27,7 +26,7 @@ func open(body):
 		var atlas=forest.canopy.get_shader_parameter("atlas")
 		forest.canopy.shader=preload("field_spruce.gdshader")
 		forest.canopy.set_shader_parameter("atlas",atlas)
-		forest.canopy.set_shader_parameter("sunlit_needles","spruce_light" in args)
+		forest.canopy.set_shader_parameter("sunlit_needles",mixed and "mixed_stand" not in args)
 	print("Creek local viewer · ground ",blades," · spruce ",pine_ok)
 	return blades or pine_ok
 
@@ -42,7 +41,7 @@ func link_ground(wash):
 	blade_shadows="blade_shadows" in args
 	drifts="thin_cover" not in args
 	if drifts and "flat_blades" not in args:
-		fringe=2 if "bank_tall" in args else 1 if "bank_loose" in args else 0
+		fringe=2 if "bank_tall" in args else 1 if "bank_loose" in args else 0 if "bank_grid" in args else 3
 	bushes=shrub_start>=0 and "old_bush" not in args
 	if "flat_blades" in args:return
 	var variants={}
@@ -208,7 +207,19 @@ func trees(eye,force):
 
 # Preserve the CP12 root sites and RNG stream. Flowers form colonies across
 # cell edges. Native fans use their asymmetric ground pivots.
-func tuft(groups:Dictionary,k:int,p:Vector3,s:float,yaw:float,rim:bool):
+# Use the lower fans on walkable shoulders. Taller drifts only occur
+# beside wet sand, creeks and reeds and never grow on forest paths.
+func bank_profile(ground:PackedByteArray,idx:int,stride:int,k:int)->int:
+	if fringe!=3:return fringe
+	if k==1:return 0
+	if idx<stride*3 or idx>=ground.size()/3-stride*3:return 1
+	if idx%stride<3 or idx%stride>=stride-3:return 1
+	for offset in [-3,3,-stride*3,stride*3]:
+		var cover=ground[(idx+offset)*3]
+		if cover>=3 and cover<=5:return 2
+	return 1
+
+func tuft(groups:Dictionary,k:int,p:Vector3,s:float,yaw:float,rim:bool,profile:int):
 	var bits=hash(Vector2i(floori(p.x),floori(p.z)))
 	var kind=3+posmod(bits,6)
 	var scale=clampf(s,.75,1.14)
@@ -224,11 +235,11 @@ func tuft(groups:Dictionary,k:int,p:Vector3,s:float,yaw:float,rim:bool):
 	var phase:=float((bits>>12)&255)*.02454
 	var spread=1.038 if drifts else .97
 	var socket=0.
-	if rim and fringe>0 and kind>=3 and kind<=8:
-		var offset=Vector2(p.x-floor(p.x)-.5,p.z-floor(p.z)-.5)*(.76 if fringe==2 else .54)
+	if rim and profile>0 and kind>=3 and kind<=8:
+		var offset=Vector2(p.x-floor(p.x)-.5,p.z-floor(p.z)-.5)*(.69 if profile==2 else .54)
 		p.x=floor(p.x)+.5+offset.x
 		p.z=floor(p.z)+.5+offset.y
-		spread=(1.035 if fringe==2 else .87)+.005*float((bits>>18)&31)
+		spread=(1.01 if profile==2 else .87)+.005*float((bits>>18)&31)
 		socket=(.45-maxf(absf(offset.x),absf(offset.y)))/spread
 	elif rim:
 		# Only slopes encoded with a neighbouring terrace need a narrower
@@ -243,7 +254,7 @@ func tuft(groups:Dictionary,k:int,p:Vector3,s:float,yaw:float,rim:bool):
 		# Fan pivots are already at soil height. Upload the rigid transform
 		# directly in MultiMesh row order, without two basis multiplies per tuft.
 		if drifts:
-			var strength=[.76,.87,.955][fringe] if rim else 1.
+			var strength=(.915 if profile==2 else .87 if profile==1 else .76) if rim else 1.
 			scale=(scale*.74+.303)*strength
 		var c=cos(yaw)*spread
 		var d=sin(yaw)*spread
