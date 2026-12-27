@@ -29,28 +29,7 @@ static func build(p):
 		# removable rubber gets a separate draw, sharing the stand collider.
 		p.box(x,.206,.104,.081,.012,.32,"dbc69e",.16)
 		p.box(x-.036,.206,-.133,.055,.012,.109,"dbc69e",.34)
-		var previous=p.sectors
-		p.sectors={}
-		tire(p,x,false)
-		var data=[]
-		for row in p.sectors.values():data.append_array(row)
-		p.sectors=previous
-		var stock=MultiMesh.new()
-		stock.mesh=BoxMesh.new()
-		stock.mesh.material=p.clay
-		stock.transform_format=MultiMesh.TRANSFORM_3D
-		stock.use_colors=true
-		stock.instance_count=data.size()/2
-		for j in stock.instance_count:
-			stock.set_instance_transform(j,data[j*2])
-			stock.set_instance_color(j,data[j*2+1])
-		var wheel=MultiMeshInstance3D.new()
-		wheel.multimesh=stock
-		wheel.name="Pike replacement"
-		wheel.visibility_range_end=82.
-		p.add_child(wheel)
-		wheel.visible=not p.outbreak.visible
-		p.outbreak.visibility_changed.connect(func():wheel.visible=not p.outbreak.visible)
+		preload("street_stock.gd").fresh(p,"Pike replacement",82.,tire.bind(p,x,false))
 	signboard(p)
 
 static func tire(p,x:float,sample:bool):

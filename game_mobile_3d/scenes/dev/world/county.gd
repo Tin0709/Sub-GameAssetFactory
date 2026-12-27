@@ -328,7 +328,11 @@ func lot_home(lot,urban:=false):
 		if j<6:
 			for level in [.45,.99]:p.box(-11,level,j*2.3-7.85,.102,.13,2.3,"b69a70")
 	p.frame=Transform3D.IDENTITY
-	p.tree(x-11,z-11,6+int(lot[4])%7)
+	# Two wide car bays nearly touched the maple at local x=11.
+	var offset=11.
+	if yaw==180 and source.spec[7]=="car" and "old_elm" not in OS.get_cmdline_user_args():
+		offset=maxf(offset,source.width+4.51)
+	p.tree(x-offset,z-11,6+int(lot[4])%7)
 	if int(lot[4])%2:
 		# The county-road lots face east. A fixed north-side maple lands
 		# exactly on their right-hand approach, across the car shelter.

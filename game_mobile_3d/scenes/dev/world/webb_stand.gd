@@ -14,11 +14,12 @@ const DECK=.79
 static func build(p):
 	var saved:Transform3D=p.frame
 	p.wall(0,.53,0,2.32,1.06,1.056)
+	p.shade(0,0,2.3,1.07,.41,.79)
 	counter(p)
 	awning(p)
 	p.frame=saved.translated_local(Vector3(-.574,DECK,.061))
 	crate(p,.85,.708)
-	tomatoes(p)
+	var first=p.frame
 	p.frame=saved.translated_local(Vector3(.228,DECK,-.055))
 	# Set the second crate on two blocks and a board so its crop shows
 	# above the front edge even from the far side of the road.
@@ -26,9 +27,10 @@ static func build(p):
 	p.box(0,.14,0,.66,.048,.704,SHADE)
 	p.frame=p.frame.translated_local(Vector3.UP*.164)
 	crate(p,.652,.704)
-	squash(p)
+	var second=p.frame
 	p.frame=saved.translated_local(Vector3(.807,DECK,.235))
 	honor_box(p)
+	preload("street_stock.gd").fresh(p,"Webb harvest",70.,harvest.bind(p,first,second))
 	p.frame=saved
 	price(p)
 
@@ -110,11 +112,17 @@ static func honor_box(p):
 	p.box(0,.337,-.15,.359,.274,.032,GREEN)
 	p.box(0,.138,.179,.072,.072,.024,TIN)
 	p.box(0,.142,.196,.028,.024,.01,INK)
-	p.box(-.026,.049,.018,.161,.022,.073,"9fb37d",-.23)
-	p.box(.088,.045,.049,.039,.014,.039,"c79557")
 	# Hand-painted dollar on the inside of the lid.
 	for r in [[1,-1,1],[0,0,3],[0,1,1],[0,2,3],[2,3,1],[0,4,3],[1,5,1]]:
 		p.box((r[0]+r[2]*.5-1.5)*.04,.337+(2-r[1])*.035,-.126,r[2]*.04,.035,.016,CLOTH)
+
+static func harvest(p,first,second):
+	p.box(-.026,.049,.018,.161,.022,.073,"9fb37d",-.23)
+	p.box(.088,.045,.049,.039,.014,.039,"c79557")
+	p.frame=first
+	tomatoes(p)
+	p.frame=second
+	squash(p)
 
 static func price(p):
 	# A single price for either tray. Pixel runs read 25¢ across the apron.

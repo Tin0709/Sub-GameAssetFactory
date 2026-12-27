@@ -88,6 +88,9 @@ uniform float grass_bed_shade=0.;
 uniform sampler2D ground_motifs : filter_nearest_mipmap,repeat_enable;
 uniform float painted_ground=0.;
 uniform float track_relief=0.;
+#ifdef PRINTED_LANES
+#include "res://materials/ground_lane.gdshaderinc"
+#endif
 uniform float footpath=0.;
 uniform float path_face=0.;
 uniform sampler2D depth_wash : filter_linear,repeat_disable;
@@ -997,7 +1000,12 @@ void fragment(){
  }
  if(k==1 && grain>.37 && mottled>.09)dye=mix(dye,vec3(.58,.395,.165),.65);
 #ifdef HOMESTEAD
- if(painted_ground>0. && (k<=3 || k==5 || (k>=9 && k<=11) || k==13 || k==15)){
+#ifdef PRINTED_LANES
+ bool lane_receiver=k==13 && n.y>.52 && lane_uv.z>0.;
+#else
+ bool lane_receiver=false;
+#endif
+ if((painted_ground>0. || lane_receiver) && (k<=3 || k==5 || (k>=9 && k<=11) || k==13 || k==15)){
     vec4 print_ink=texture(ground_motifs,plane*.125);
     vec3 pigment=print_ink.rba-vec3(.502);
     float amount=painted_ground*(1.-smoothstep(.085,.32,footprint));
@@ -1028,6 +1036,9 @@ void fragment(){
        dye+=amount*(pigment.x*vec3(.16,.147,.128)+pigment.z*chip);
     }
     variation*=1.-.68*amount;
+#ifdef PRINTED_LANES
+    if(lane_receiver)paint_lane(center,print_ink,grain,patchwork,amount,dye,variation);
+#endif
  }
 #endif
  if(k==12){
