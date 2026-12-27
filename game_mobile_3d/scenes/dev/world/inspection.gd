@@ -16,6 +16,14 @@ const MERCURY={"driver":SPOTS.driver,"mill":[-129,1.61,21.,-252.,3.5,25.],"route
 			"corner":[20.,2.16,21.6,-9.,2.48,26.],"east":[162.,1.49,24.,74.,2.97,24.],"porch":[-234.,1.62,162.,-227.,3.38,139.],
 			"junction":[4.,2.1,-48.,8.,6.29,-44.],"walkway":[-40.,1.612,-35.14,-39.,3.26,-47.],"ridge":[-235.,58.,-36.,-158.,1.58,23.],"alder":[-38.,2.11,15.,-7.,3.765,2.]}
 const BLUE_HOUR={
+	"orchard_north":[-68.,32.,14.,-1.,3.,-81.],
+	"north_fence":[46.,19.,-164.,1.,2.,-78.],
+	"rolling":[-85.,31.,26.,5.,4.,110.],
+	"scarp":[80.,27.,199.,-8.,4.,112.],
+	"oak_eye":[-33.,1.68,-50.,3.,2.,-68.],
+	"elm_eye":[-75.,1.68,142.,-36.,2.,100.],
+	"gate_eye":[-46.,1.68,-111.,-27.,2.,-87.],
+	"six_lines":[26.,55.,53.,-42.,1.,-63.],
 	"lanterns":[-75.,73.,199.,-10.,.1,31.],
 	"terrace":[-127.,54.,156.,-216.,1.,108.],
 	"maple":[-139.,38.,106.,-213.,1.,162.],
@@ -2357,6 +2365,7 @@ func measure(w,path):
 		if "timberspeed" in w.args:shots=["ridge_log","axe","foot","reeds"]
 		if "park_speed" in w.args:shots=["shade","porch","strip","avenue","east","walk"]
 		if "lane_speed" in w.args:shots=["maple","sill","block","terrace","supper","lanterns"]
+		if "lane_speed" in w.args and "oak_speed" in w.args:shots=["orchard_north","north_fence","rolling","elm_eye","gate_eye","lanterns"]
 		if "air_speed" in w.args:shots=COUNTER_WALK if "glass_walk" in w.args else ["fir"] if "fir_hold" in w.args else FOG_WALK.keys()
 		if "curb_speed" in w.args:shots=["post","walk","high","cross","mail"]
 		if "sprint" in w.args:shots=["travel","boost"]

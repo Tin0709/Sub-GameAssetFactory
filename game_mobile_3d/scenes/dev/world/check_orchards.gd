@@ -34,10 +34,33 @@ func run():
 	var faults=0
 	var edges=0
 	var land=current_scene.valley
-	var row_trees=land.flora.borders.windbreak
+	var garden=land.flora.borders
+	var row_trees=garden.windbreak
 	var flags=OS.get_cmdline_user_args()
 	if current_scene.mode=="World" and "--legacy-trees" not in flags and "block_row" not in flags:
 		if row_trees.size()!=19:faults+=1
+		if not ["open_oak","deep_oak","open_gardens"].any(func(flag):return flag in flags) and garden.lawn_corners.size()!=garden.YARDS.size():faults+=1
+		for root in garden.lawn_corners:
+			var min_gap=999.
+			var other
+			for t in trees:
+				var d=Vector2(t.x-root.x,t.z-root.z).length()
+				if d>.01 and d<min_gap:
+					min_gap=d
+					other=t
+			for parcel in plan.yards:
+				var home=parcel[2]
+				if parcel[1].distance_to(Vector2(root.x,root.z))>24.:continue
+				for part in home.solid.get_children():
+					if not part is CollisionShape3D or not part.shape is BoxShape3D:continue
+					var rect=part.global_transform*AABB(-.5*part.shape.size,part.shape.size)
+					if rect.grow(.53).intersects(AABB(root,Vector3(.01,4.,.01))):
+						print("Curb trunks hit ",root,home.address,rect)
+						faults+=1
+			if min_gap<3.6:
+				print("Curb trunks close ",root,other,min_gap)
+				faults+=1
+		print("Curb trunks in yard ",garden.lawn_corners.size())
 		var distance=999.
 		for root in row_trees:
 			if land.kind(root.x,root.z)!=13 or absf(land.ground(root.x,root.z)-root.y)>.001:faults+=1

@@ -98,12 +98,64 @@ func ground_cover(plan,root,family):
 		var size=(.81 if type==-2 else .51 if j<10 else .37)+.11*sin(angle*1.7)
 		cells[cell].append([p,type,size,angle])
 
+# Riparian remnants behind Oak, and two hedges turning away from the
+# former lot line south of Park. Gaps frame the hills and courthouse.
+const COPSES=[
+	[-37,-107,4,0.76],[-34,-102,2,1.21],[-29,-104,3,0.91],[-29,-111,2,1.18],
+	[-24,-101,4,0.58],[-22,-107,2,0.97],[-20,-114,0,1.17],[-26,-118,1,0.89],
+	[-27,-128,0,1.24],[-22,-124,1,1.02],[-14,-123,3,0.85],[-1,-102,2,0.92],
+	[9,-119,1,0.93],[38,-114,2,0.87],[44,-112,2,1.12],[48,-107,4,0.76],
+	[55,-109,5,0.69],[58,-103,3,1.13],[65,-101,2,1.22],[63,-109,3,0.88],
+	[71,-105,4,0.63],[77,-100,2,0.86],[83,-103,1,1.15],[87,-106,0,1.18],
+	[83,-112,0,0.92],[-65,121,3,0.74],[-61,115,2,1.18],[-52,117,2,0.97],
+	[-57,110,4,0.63],[-44,115,4,0.52],[-45,122,2,0.98],[-49,127,3,0.63],
+	[-20,110,2,0.97],[-11,110,4,0.65],[-8,125,4,0.54],[17,112,3,0.87],
+	[22,110,2,1.06],[27,116,4,0.64],[22,118,2,0.76]]
+# Keep the views to the houses open from the bend and Elm Street.
+const RIDGE=[
+	[-35,-114,2,0.66],[-37,-119,3,1.02],[-32,-122,1,1.13],[-27,-98,3,0.47],
+	[-16,-110,4,0.64],[-19,-118,2,0.86],[-8,-102,3,0.49],[-3,-110,2,0.77],
+	[-1,-116,4,0.68],[8,-116,3,0.59],[-5,-98,4,0.51],[34,-126,2,1.07],
+	[39,-132,1,1.12],[43,-123,0,1.31],[37,-119,4,0.56],[42,-106,3,0.73],
+	[48,-117,0,1.05],[51,-111,2,0.54],[57,-98,3,0.66],[70,-114,2,0.84],
+	[-64,110,3,0.59],[-54,121,3,0.86],[-42,129,2,0.61],[-39,120,4,0.7],
+	[-37,113,3,0.49],[-23,115,4,0.54],[-17,117,3,0.98],[-8,123,4,0.43],
+	[13,116,3,0.53],[19,122,3,0.77],[26,125,4,0.48]]
+# Reproduce the denser river window trial using deep_oak.
+const CLOSED_VIEW=[
+	[5,-100,2,1.28],[2,-108,4,0.73],[7,-106,1,1.04],[13,-99,3,0.56],
+	[13,-112,0,1.17],[16,-104,2,0.98],[21,-109,3,1.16],[25,-105,4,0.64],
+	[21,-116,1,1.24],[15,-122,0,1.31],[-45,111,3,0.84],[-14,113,2,1.23],
+	[-8,115,2,0.86],[-12,121,3,0.78]]
+# Property corner trees on authored plots. Sizes are heights in m.
+const YARDS=[
+	[-36.51,-78.71,8.29,2],[-31.42,-89.6,10.38,3],[-17.37,-87.75,7.34,4],
+	[-3.71,-78.5,9.18,2],[3.72,-83.74,6.38,3],[41.93,-80.31,7.6,3],
+	[56.24,-86.22,9.83,2],[74.65,-74.2,6.46,3],
+	[-84.72,-48.16,8.15,3],[-82.13,-55.32,7.73,2],[-77.5,-35.96,6.05,4]]
+var lawn_corners=[]
+func mark_corners(district):
+	var land=district.terrain
+	if land.mode!="World" or not district.street_canopy.is_valid():return
+	for v in YARDS:
+		var x=v[0]
+		var z=v[1]
+		if land.kind(x,z)!=13:continue
+		var pt=Vector3(x,land.ground(x,z),z)
+		land.flora.street_tree(pt,v[2],1.,false,v[3])
+		district.wall(x,2.,z,.52,4.,.52)
+		district.shade(x,z,.69,.69,v[2]*.38,.77)
+		lawn_corners.append(pt)
+
 var woodlots={}
 var stems=[]
 func prepare_rows(map,args):
 	if map.mode!="World" or "open_fields" in args or "open_gardens" in args:return
 	var plan=HEDGEROW.duplicate() if "avenue" in args or "elm_row" in args else SEAMS.duplicate()
 	if "avenue" in args:plan.append_array(RETAINED)
+	if "open_oak" not in args:
+		plan.append_array(COPSES)
+		plan.append_array(CLOSED_VIEW if "deep_oak" in args else RIDGE)
 	for row in plan:
 		var x=row[0]+.5
 		var z=row[1]+.5
@@ -122,6 +174,8 @@ func arrange(district):
 	var land=district.terrain
 	var previous=district.frame
 	district.frame=Transform3D.IDENTITY
+	var args=OS.get_cmdline_user_args()
+	if "open_oak" not in args and "deep_oak" not in args:mark_corners(district)
 	for row in district.yards:
 		var house=row[2]
 		var address=house.address
