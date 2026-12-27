@@ -62,6 +62,52 @@ func check_mask(look):
 	check_value("no shadow",bank.blockers(Vector3.ZERO,0.).size(),0)
 	print("PROOF solid samples ",samples)
 
+func roadside(w):
+	var look=w.look
+	var lights=w.street.plan.streetlamps
+	w.teleport(130,32)
+	w.set_hour(1260)
+	await frames(22)
+	var provider=look.mist.path_light_provider
+	var original=w.street.player.position
+	var closest=INF
+	for lamp in lights:
+		var at=lamp.global_position
+		for other in lights:
+			if lamp==other:continue
+			var diff=at-other.global_position
+			closest=minf(closest,Vector2(diff.x,diff.z).length())
+		w.street.player.global_position=at-Vector3.UP*6.5
+		var source=provider.call()
+		check_value("position",source.slice(0,3),PackedFloat32Array([at.x,at.y,at.z]))
+		check_value("road response",source.slice(3),look.row.road_air)
+	check_value("pole clearance",closest>=40.,true)
+	print("PROOF street posts ",lights.size()," closest ",closest)
+	var peak=0.
+	var last=0.
+	for i in 801:
+		w.street.player.global_position=Vector3(107.+i*.05,0.,28.)
+		var source=provider.call()
+		var value=0. if source.is_empty() else source[7]
+		peak=maxf(peak,absf(last-value))
+		last=value
+	w.street.player.position=original
+	check_value("lamp transition",peak>0. and peak<.0011,true)
+	for h in [0,390,720,1140,1180,1260]:
+		w.set_hour(h)
+		await frames(7)
+		check_value("road light clock",provider.call().slice(3),look.row.road_air)
+	w.cycle_state()
+	await frames(9)
+	check_value("outage",provider.call().is_empty(),true)
+	w.cycle_state()
+	await frames(9)
+	check_value("power restored",provider.call().size(),12)
+	print("PROOF lamp response per 5 cm ",peak," failures ",faults.size())
+	w.queue_free()
+	await frames(4)
+	quit(1 if faults else 0)
+
 func transitions(w):
 	var look=w.look
 	if "maple" in OS.get_cmdline_user_args():w.teleport(-177,167)
@@ -204,6 +250,9 @@ func run():
 	if not w.look or not w.look.active:
 		print("PROOF no gameplay lighting")
 		quit(1)
+		return
+	if "roadside" in OS.get_cmdline_user_args():
+		await roadside(w)
 		return
 	if "sky_steps" in OS.get_cmdline_user_args():
 		await follow_mist(w)

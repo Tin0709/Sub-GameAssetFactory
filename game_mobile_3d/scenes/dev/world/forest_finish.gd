@@ -115,6 +115,7 @@ func setup(w):
 	if w.valley.sky_air:mist.set_sky_field(w.valley.sky_air,canopy_live)
 	pockets.setup(w.valley,w.args)
 	mist.lantern_light=_player_light
+	mist.path_light_provider=road_light
 	mist.lantern_blockers=pockets.blockers
 	cached_shadow=Track.read_values(_player_light,Clock.TORCH+["shadow_opacity"])
 	fog_on="dry_walk" not in w.args
@@ -124,6 +125,21 @@ func setup(w):
 	cached_lamp=_player_light.omni_attenuation
 	enabled="creek_air" not in w.args
 	print("FOREST clock ",rows.size()*Clock.STEP," original HDR ",original_hdr)
+
+# WorldMap has one stationary light slot in the fog volume. Each pair
+# of town lights is more than 40 m apart. Fade out before changing poles.
+func road_light()->PackedFloat32Array:
+	if not row.has("road_air") or row.road_air.is_empty() or not active or wide or not fog_on:return PackedFloat32Array()
+	var here=player_position()
+	for lamp in level.street.plan.streetlamps:
+		var at=lamp.global_position
+		var r2=(at.x-here.x)**2+(at.z-here.z)**2
+		if r2>=400. or not lamp.is_visible_in_tree() or lamp.light_energy<=0.:continue
+		var result=PackedFloat32Array([at.x,at.y,at.z])
+		result.append_array(row.road_air)
+		result[7]*=1.-smoothstep(14.,20.,sqrt(r2))
+		return result
+	return PackedFloat32Array()
 
 func canopy_live():return level.valley.nature_layer!=2
 

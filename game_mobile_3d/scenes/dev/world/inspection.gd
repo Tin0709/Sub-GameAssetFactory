@@ -1094,6 +1094,29 @@ func run(w,path):
 				w.set_hour(m)
 				await snap(w,path,"%s-%04d"%[key,m])
 		return
+	if "light_pair" in w.args:
+		var v=w.valley.flora.viewer
+		if v and v.blades:still_grass(v)
+		var air=w.look.mist
+		var original=air.path_light_provider
+		for mark in [["red",130,32,.64],["pine",-129,30,.66],["porch",-81,93,0.],["lane",-222,151,1.24]]:
+			w.teleport(mark[1],mark[2])
+			w.street.zoom=1.65 if "pole_frame" in w.args else 1.
+			w.street.pitch=asin(.6)
+			w.street.orbit=mark[3]
+			await wait_frames(40)
+			var speed=Engine.time_scale
+			Engine.time_scale=0.
+			for m in [720,1140,1180,1260]:
+				w.set_hour(m)
+				await wait_frames(8)
+				print("ROAD ",mark[0]," ",m," ",original.call())
+				for label in ["absent","loaded","again"]:
+					air.path_light_provider=original if label=="loaded" else Callable()
+					await snap(w,path,"%s-%s-%04d"%[label,mark[0],m])
+			Engine.time_scale=speed
+			air.path_light_provider=original
+		return
 	if "sky_pair" in w.args:
 		var v=w.valley.flora.viewer
 		if v and v.blades:still_grass(v)

@@ -25,9 +25,11 @@ static func read(level):
 	for key in SIGNALS:values[key]=sc.call(key)
 	for key in SCALES:values[key]=sc._lighting_scale(key)
 	values["zoom"]=sc.zoom_exposure_blur_scale(14.5)
+	# Preserve only the atmospheric response. The source is placed at a real county fixture.
+	var source:PackedFloat32Array=sc._path_air_source()
 	var point=Track.read_values(sc._player_light,TORCH)
 	point.append(sc._player_light.shadow_opacity if sc._player_light.shadow_enabled else 0.)
-	return {"torch":point,"light":light,"sky":before,"fx":Track.read_values(fx,FX),"sun":Track.read_values(level.get_node("Sun"),SHADOW),
+	return {"road_air":source.slice(3) if not source.is_empty() else source,"torch":point,"light":light,"sky":before,"fx":Track.read_values(fx,FX),"sun":Track.read_values(level.get_node("Sun"),SHADOW),
 		"mist":mist,"signals":values,"base":sc.mist._base,"lut":env.adjustment_color_correction.resource_path,
 		"scatter":scatter,"regions":Vector3(sc.mist._local_gain,sc.mist._other_local_gain,sc.mist._additional_gain),
 		"night":sc.mist._additional_region==level.night_mist_region,
@@ -54,6 +56,7 @@ const SOURCES=[
 	"scenes/WorldMap.tscn","scenes/dev/map_and_gameplay/forest_track.gd",
 	"scripts/world_map_showcase.gd","scripts/world_map_showcase_palette.gd",
 	"scripts/world_map_forest_atmosphere.gd","scripts/world_map_ambient_recipe.gd",
+	"scripts/world_map_path_lamppost.gd","scripts/world_map_forest_path_light.gd",
 	"scripts/world_map_atmosphere_volume.gd","scripts/world_map_phase_finish.gd",
 	"scripts/world_map_bloom_source.gd","scripts/world_map_player_lantern.gd",
 	"scripts/biome_graphics_profile.gd","scripts/biome_day_night.gd",
@@ -61,7 +64,7 @@ const SOURCES=[
 	"assets/graphics/biomes/forest_reference.tres","assets/graphics/biomes/forest_overcast.tres",
 	"assets/graphics/biomes/grass_blade_daylight.tres"]
 static func signature():
-	var keys=PackedStringArray(["clock4.2",Engine.get_version_info().string])
+	var keys=PackedStringArray(["clock4.3",Engine.get_version_info().string])
 	for path in SOURCES:
 		var digest=FileAccess.get_sha256("res://"+path)
 		if digest.is_empty():return ""
@@ -118,6 +121,7 @@ static func local(status:Dictionary={}):
 
 static func valid(row):
 	if not row is Dictionary or not row.has_all(["scatter","regions","night","poles","mist","light","fx","sky","sun","signals","sky_rgb","lut","tile","order","radius","spawn_y","base","noise","kernel"]):return false
+	if row.has("road_air") and (not row.road_air is PackedFloat32Array or row.road_air.size() not in [0,9]):return false
 	if row.lut!="res://assets/graphics/meadow_daylight_v5/day_balanced.res" or row.sky.size()!=Track.SKY.size()+MORE.size():return false
 	if row.light.size()!=12 or row.fx.size()!=FX.size() or row.sun.size()!=SHADOW.size() or row.mist.is_empty():return false
 	return true
