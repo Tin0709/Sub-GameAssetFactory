@@ -58,7 +58,8 @@ def audit(stem):
                     slopes=far[:,corner,1].reshape(10,10)
                     assert np.all(np.isnan(coarse)|(coarse==slopes)),(j,i,corner)
                     coarse[:]=slopes
-                if np.any(surface[max(j-1,0):j+50,max(i-1,0):i+50]<=2) or np.any(surface[max(j-1,0):j+50,max(i-1,0):i+50]==15):
+                region=surface[max(j-1,0):j+50,max(i-1,0):i+50]
+                if np.any((region<=2)|(region==15)):
                     # Pairs 0/1 and 2/3 must still run along the positive
                     # and negative sides of the same edge. Test against
                     # survey heights, independently of which side rises.

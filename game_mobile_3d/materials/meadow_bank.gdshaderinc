@@ -3,9 +3,14 @@
 uniform float meadow_bank : hint_range(0.,1.) = 0.;
 float meadow_bank_finish(inout vec3 color,vec2 rim,vec3 print_color,
         float coverage,float down,float panel_fraction,float footprint,float woods,float amount){
+    float height=down/max(panel_fraction,.001);
+    float above=max(0.,height-down);
+    // Shallow paving joins are not grassy terrain steps.
+    float weight=amount*smoothstep(.14,.36,height)*(1.-smoothstep(.045,.20,footprint));
+    if(weight<=0.)return 1.;
     // The existing print is 16 texels/m. Read the actual top pixel, not
     // another copy of the pattern projected through the vertical face.
-    float close_up=amount*(1.-smoothstep(.035,.11,footprint));
+    float close_up=weight*(1.-smoothstep(.035,.11,footprint));
     if(coverage>0. && close_up>0.){
         vec3 top=textureLod(ground_motifs,rim*.125,0.).rgb;
         vec3 cap=color+(top.r-.502)*vec3(.135,.11,.041)+(top.b-.502)*vec3(.12,.09,.03);
@@ -21,13 +26,10 @@ float meadow_bank_finish(inout vec3 color,vec2 rim,vec3 print_color,
         }
         color=mix(color,cap,close_up*coverage);
     }
-    float height=down/max(panel_fraction,.001);
-    float above=max(0.,height-down);
     // Keep the contact attached to the sole of the wall, even on tall
     // banks. Avoid dark seams on shallow joins to paving.
     float toe=1.-smoothstep(.012,.46,above);
     float occlusion=toe*.264+(1.-smoothstep(.0,.115,above))*.092;
-    float weight=amount*smoothstep(.14,.36,height)*(1.-smoothstep(.045,.20,footprint));
     vec3 clay=mix(vec3(.609,.46,.331),vec3(.412,.337,.266),woods);
     float soil=(1.-coverage)*(1.-smoothstep(.40,.92,down));
     color=mix(color,clay+print_color.x*vec3(.22,.19,.13),soil*weight*.34);
