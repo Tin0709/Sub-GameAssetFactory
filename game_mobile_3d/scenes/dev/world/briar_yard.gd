@@ -112,6 +112,26 @@ static func board(county,inbound):
 		p.box(0,.809,.118,1.601,.355,.104,WOOD)
 		p.box(0,.807,.179,1.546,.309,.032,TEAL)
 		notice(county,"OFFICE  >",Vector3(0,.813,.203),.00567)
+		if "--old-lamps" not in OS.get_cmdline_user_args():
+			# A hooded sign light only on the receiving side of the drive.
+			for s in [-1.,1.]:
+				p.box(s*.641,1.805,.37,.067,.066,.75,IRON)
+			p.box(0,1.834,.754,1.593,.105,.214,TEAL)
+			p.box(0,1.774,.731,1.412,.025,.116,PALE)
+			p.box(0,1.785,.868,1.609,.091,.027,IRON)
+			var bulb=SpotLight3D.new()
+			bulb.name="Briar dispatch sign"
+			bulb.visible=false
+			bulb.light_color=Color("ffdfaa")
+			bulb.spot_range=1.63
+			bulb.spot_angle=59.
+			bulb.spot_angle_attenuation=.54
+			bulb.shadow_enabled=false
+			bulb.distance_fade_enabled=true
+			bulb.distance_fade_begin=19.
+			bulb.distance_fade_length=9.
+			bulb.transform=p.frame.translated_local(Vector3(0,1.73,.726)).rotated_local(Vector3.RIGHT,-.89)
+			p.add_child(bulb)
 	else:
 		p.box(0,1.365,-.119,1.789,.632,.1,"8d3a30")
 		p.frame=p.frame.rotated_local(Vector3.UP,PI)

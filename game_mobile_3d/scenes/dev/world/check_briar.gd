@@ -27,6 +27,13 @@ func run():
 	for aged in [false,true]:
 		if plan.market.aged!=aged:world.cycle_state()
 		world.teleport(GATE.x,GATE.y)
+		for minute in [720,1260]:
+			world.set_hour(minute)
+			await process_frame
+			var lamp=plan.get_node_or_null("Briar dispatch sign")
+			if not lamp or lamp.visible!=(not aged and minute==1260):
+				print("BRIAR sign power mismatch ",minute," aged ",aged)
+				failed+=1
 		for i in 12:await physics_frame
 		if Vector2(jade.position.x,jade.position.z).distance_to(GATE)>.2:
 			print("BRIAR gate landing displaced ",jade.position)
