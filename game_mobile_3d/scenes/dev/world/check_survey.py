@@ -21,6 +21,7 @@ def audit(stem):
         assert np.max(abs(atlas[:,:,2][wheel].astype(int)-128)[atlas[:,:,1][wheel]>0])<=32
         print(stem,'centrelines',np.count_nonzero(wheel),'with normals',np.count_nonzero(atlas[:,:,1][wheel]))
     heights=np.frombuffer(read(),'<f4').reshape(h,w)
+    expected_sod=0
     if stem!='trialC':
         steep=np.isin(surface,[0,1,2,6,7,8,16,17,18,19])
         flags=atlas[:,:,1]
@@ -34,6 +35,7 @@ def audit(stem):
             border[axis]=0 if delta>0 else -1
             neighbor[tuple(border)]=heights[tuple(border)]
             gap=neighbor-heights
+            expected_sod+=np.count_nonzero((surface<=2)&(gap<-.31))
             trit=(flags//bit)%3
             assert np.all((trit==1)[normal]==(gap>.31)[normal])
             assert np.all((trit==2)[normal]==(gap<-.31)[normal])
@@ -218,7 +220,7 @@ def audit(stem):
         assert np.all(np.abs(heights[surface==12])<.12)
         assert np.allclose(heights[(surface!=12)&(surface!=13)&(surface!=14)]*2,np.round(heights[(surface!=12)&(surface!=13)&(surface!=14)]*2))
     if stem=="forkB":
-        assert sod_edges>0
+        assert sod_edges==expected_sod and sod_edges>0,(sod_edges,expected_sod)
         print(stem,"meadow risers",sod_edges)
     print(stem,len(counts),'cells',seams,'matched collider edges, near triangles median / p95 / peak',np.percentile(counts,[50,95,100]))
 
