@@ -19,7 +19,7 @@ uniform int blast_cylinder_count = 0;
 uniform int blast_blocker_count = 0;
 uniform vec4 blast_blocker_axes[24];
 
-vec3 lab_grass_blast_bend(vec3 root, vec3 rest, float height) {
+vec3 lab_grass_blast_bend(vec3 root, float height) {
 	vec2 offset = root.xz - lab_grass_blast.xz;
 	float r2 = dot(offset, offset);
 	if (height <= 0.0 || r2 >= 9.0 || abs(root.y - lab_grass_blast.y) > 0.09) {
@@ -37,17 +37,20 @@ vec3 lab_grass_blast_bend(vec3 root, vec3 rest, float height) {
 	float recovery = 1.0 - smoothstep(0.65, 1.6, lab_grass_blast.w);
 	vec2 dir = offset / max(r, 0.28);
 	vec3 bend = vec3(dir.x * 0.72, -0.84, dir.y * 0.72) * height * wake * recovery;
-	// Even a blade rooted on the near side can reach through a narrow wall.
-	// Test its maximum deflection so recovery cannot snap the tip sideways.
-	if (blast_blocker_count > 0) {
-		vec2 end = rest.xz - lab_grass_blast.xz + dir * ((rest.y - root.y) * 0.72 + 0.12);
-		if (!lab_wave_covers(end, blast_clip_count, blast_clip_planes, blast_support_plane_count,
-				blast_neighbor_count, blast_wave_to_support, blast_support_caps, blast_cylinder_count,
-				blast_blocker_count, blast_blocker_axes)) {
-			return vec3(0.0);
-		}
+	// Use one clearance weight per root. Testing individual vertices tears
+	// wide blades when one corner can swing over a thin wall in the wind.
+	float freedom = 1.0;
+	for (int i = 0; i < blast_blocker_count; i++) {
+		vec4 x = blast_blocker_axes[3*i];
+		vec4 z = blast_blocker_axes[3*i+2];
+		vec2 local = vec2(dot(x.xz, offset) + x.w, dot(z.xz, offset) + z.w);
+		vec2 half_span = inversesqrt(max(vec2(dot(x.xz,x.xz), dot(z.xz,z.xz)), vec2(0.000001)));
+		float gap = i < blast_cylinder_count
+			? (length(local) - 1.0) * min(half_span.x, half_span.y)
+			: length(max(abs(local) - vec2(1.0), vec2(0.0)) * half_span);
+		freedom = min(freedom, smoothstep(0.30, 0.85, gap));
 	}
-	return bend;
+	return bend * freedom;
 }
 
 vec3 lab_grass_slam_bend(vec3 root, float height) {
