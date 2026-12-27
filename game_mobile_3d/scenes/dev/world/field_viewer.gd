@@ -9,6 +9,8 @@ var pine_ok=false
 var stands_in_flight={}
 var gradual=not "instant_pines" in OS.get_cmdline_user_args()
 var blades=false
+var mixed="mixed_stand" in OS.get_cmdline_user_args() or "spruce_light" in OS.get_cmdline_user_args()
+
 
 func open(body):
 	add_child(forest)
@@ -25,6 +27,7 @@ func open(body):
 		var atlas=forest.canopy.get_shader_parameter("atlas")
 		forest.canopy.shader=preload("field_spruce.gdshader")
 		forest.canopy.set_shader_parameter("atlas",atlas)
+		forest.canopy.set_shader_parameter("sunlit_needles","spruce_light" in args)
 	print("Creek local viewer · ground ",blades," · spruce ",pine_ok)
 	return blades or pine_ok
 
@@ -96,6 +99,22 @@ func light_at(light):
 				plant.set_shader_parameter("grass_blade_gain",tip*Vector3(1.+.45*day,1.+.48*day,.91+.12*day))
 				plant.set_shader_parameter("study_grass_root_palette",Vector2(0.,.34*day))
 
+# Keep the survey and collisions untouched. The two canopy shapes formerly
+# tracked contour bands exactly, producing rows of identical profiles.
+func mix_stand(original):
+	var total=original.get(0,[]).size()+original.get(1,[]).size()
+	if not mixed or total<6:return original
+	var groups=original.duplicate()
+	groups.erase(0)
+	groups.erase(1)
+	for kind in 2:
+		for t:Transform3D in original.get(kind,[]):
+			var bits=hash(Vector2i(floori(t.origin.x),floori(t.origin.z)))
+			var bucket=kind^(1 if (bits&15)<6 else 0)
+			if not groups.has(bucket):groups[bucket]=[]
+			groups[bucket].append(t)
+	return groups
+
 # Use the same number of stable transform buckets as the distant trees.
 func track(batch,points,key,id):
 	var species=posmod(hash(key)+id*3,5)
@@ -121,6 +140,8 @@ func change_stand(batch,mesh,material,force):
 		old.extra_cull_margin=batch.extra_cull_margin
 		old.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		batch.add_child(old)
+		if mixed and old.material_override:
+			old.set_instance_shader_parameter("core_ratio",batch.get_instance_shader_parameter("core_ratio"))
 		old.set_instance_shader_parameter("stand_mix",-1.)
 		batch.set_instance_shader_parameter("stand_mix",0.)
 		stands_in_flight[batch]=[old,0.]
@@ -175,6 +196,7 @@ func trees(eye,force):
 			mm.set_instance_transform(i,Transform3D(basis,root)*shift)
 			mm.set_instance_custom_data(i,Color(root.x,root.y,root.z,basis.y.length()*bounds.size.y))
 		change_stand(batch,mm,forest.canopy,force)
+		if mixed:batch.set_instance_shader_parameter("core_ratio",forest.widths[idx]/bounds.size.y)
 
 # Preserve the CP12 root sites and RNG stream. Flowers form colonies across
 # cell edges. Native fans use their asymmetric ground pivots.

@@ -6,6 +6,8 @@ uniform sampler2D atlas : source_color,filter_nearest_mipmap,repeat_disable;
 uniform vec3 walker;
 uniform vec3 sky_gain=vec3(1.);
 uniform float wind=1.;
+instance uniform float core_ratio=0.;
+uniform bool sunlit_needles=false;
 uniform bool follow;
 varying float height;
 varying float family;
@@ -15,6 +17,17 @@ void vertex(){
  vec3 root=INSTANCE_CUSTOM.xyz;
  height=clamp((VERTEX.y-root.y)/max(1.,INSTANCE_CUSTOM.w),0.,1.);
  family=fract(dot(root.xz,vec2(.1761,.5339)));
+ if(core_ratio>0.){
+     // Keep the central shaft near the 0.5 m collision footprint. Apply the
+     // same mapping to every joined branch, tapering the correction to zero
+     // at the outside of the crown. No modification to the source geometry.
+     vec2 offset=VERTEX.xz-root.xz;
+     float half_core=.5*core_ratio*INSTANCE_CUSTOM.w;
+     float radius=INSTANCE_CUSTOM.w*(.0225+.0025*family);
+     vec2 core=clamp(offset/half_core,vec2(-1.),vec2(1.));
+     vec2 taper=1.-smoothstep(vec2(half_core),vec2(INSTANCE_CUSTOM.w*.185),abs(offset));
+     VERTEX.xz+=core*(radius-half_core)*taper;
+ }
  float phase=root.x*.45+root.z*.82;
  float sway=sin(2.2*TIME-phase+height*.25);
  VERTEX.xz+=vec2(.092,.04)*wind*sway*height*height;
@@ -39,9 +52,16 @@ void fragment(){
    float distance_mix=smoothstep(23.,76.,length(site.xz-CAMERA_POSITION_WORLD.xz));
    vec3 distant=mix(vec3(1.),vec3(1.16,1.24,1.19),distance_mix);
    ALBEDO=(surface.rgb+.007)*cast*sky_gain*sunward*(.88+.28*max(0.,n.y))*distant;
-   NORMAL=normalize(mat3(VIEW_MATRIX)*(n+vec3(0.,.32,0.)));
+   if(sunlit_needles){
+     float sky=smoothstep(.28,1.,height);
+     vec3 rim=mix(vec3(.83,1.12,1.28),vec3(1.76,1.41,1.09),sky);
+     ALBEDO=ALBEDO*rim+sky_gain*vec3(.005,.014,.009)*(.42+.86*sky);
+     n=FRONT_FACING?n:-n;
+   }
+   NORMAL=normalize(mat3(VIEW_MATRIX)*(n+vec3(0.,sunlit_needles?.49:.32,0.)));
  }else{
    ALBEDO=surface.rgb*vec3(1.23,1.08,.94)*(.65+.72*smoothstep(0.,.22,height));
+   if(sunlit_needles)ALBEDO*=mix(vec3(.55,.63,.78),vec3(.84,.84,.87),family);
  }
  ROUGHNESS=1.;
 }

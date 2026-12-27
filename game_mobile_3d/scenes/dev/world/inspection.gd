@@ -758,6 +758,7 @@ func run(w,path):
 			return
 		if "crowns" in w.args:
 			for tag in TREELINE:
+				if "groves" in w.args and tag not in ["edge","pine","larch","fork","porchpine","shadows","rise"]:continue
 				pose(w,treeline(w,tag))
 				for h in [480,930]:
 					w.set_hour(h)

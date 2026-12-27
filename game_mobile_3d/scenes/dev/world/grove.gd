@@ -369,6 +369,7 @@ func detail(key,groups):
 	add_child(cluster)
 	active[key]=cluster
 	harvest.render(key,cluster)
+	if viewer and viewer.pine_ok:groups=viewer.mix_stand(groups)
 	for id in groups:
 		var mm=MultiMesh.new()
 		mm.transform_format=MultiMesh.TRANSFORM_3D
