@@ -297,9 +297,10 @@ void vertex(){
 void fragment(){
  float r=length(floor_pos);
  float edge_width=fwidth(r);
- if(r>3.0 || !lab_ground_slam_covers(floor_pos)){discard;}
+
  float p=clamp(age/0.32,0.,1.);
  float d=r-(0.22+2.47*(1.-pow(1.-p,2.)));
+ if(d>0.85+edge_width || !lab_ground_slam_covers(floor_pos)){discard;}
  float line=1.-smoothstep(0.01,0.044+edge_width,abs(d));
  float glow=exp(-abs(d)*12.);
  float inner=0.3*exp(-abs(d+0.18)*32.);

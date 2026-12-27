@@ -168,6 +168,24 @@ func run():
 		and rocket.mat.get_shader_parameter("wave_gain") == 0.5, "live clocks")
 	for i in 30: await physics_frame
 	check(not rocket.fx.visible and not rocket.is_physics_processing(), "scaled cleanup")
+	# A single pooled rocket must replace its wall mask with a cap mask,
+	# then remove both on open ground, even with walls elsewhere in the Lab.
+	var center := Vector3(8,0,8)
+	for fixture in ["wall", "ledge", "open"]:
+		var size := Vector3(0.22,1.8,6) if fixture == "wall" else Vector3(2.6,0.896,6)
+		col.shape.size = size
+		wall.global_position = center + Vector3({"wall":0.84, "ledge":-0.55, "open":8.0}[fixture], size.y*0.5, 0)
+		for i in 3: await physics_frame
+		var at := center + Vector3.UP * (0.94 if fixture == "ledge" else 0.05)
+		rocket.launch(at+Vector3.UP*0.1, at, Vector3(0.01,-1,0).normalized(), 999)
+		for i in 5: await physics_frame
+		check(rocket.detonated and rocket.ring.visible, fixture+" ground contact")
+		var walls: int = rocket.mat.get_shader_parameter("blocker_count")
+		var planes: int = rocket.mat.get_shader_parameter("clip_count")
+		check((walls > 0) == (fixture == "wall") and (planes > 0) == (fixture == "ledge"), fixture+" wave cover")
+		check(rocket.debris_material.get_shader_parameter("clipped") == (fixture != "open"), fixture+" debris cover")
+		check((grass._blast.w > 0.0) == (fixture == "open"), fixture+" local grass")
+		rocket.clear()
 	print("ROCKET ", failures)
 	lab.free()
 	quit(int(not failures.is_empty()))
