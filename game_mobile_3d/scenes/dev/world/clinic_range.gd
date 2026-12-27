@@ -8,6 +8,7 @@ var anchor:Vector3
 var tracking=false
 var masks={}
 var lights={}
+var court
 
 func setup_view():
 	# Build the distant mesh first with its native materials. The matching
@@ -41,6 +42,9 @@ func sync_power():
 
 func build(clinic)->bool:
 	source=clinic.get_child(0)
+	if preload("clinic_pools.gd").enabled() and clinic.get_parent().mill_block:
+		court=preload("clinic_pools.gd").new()
+		court.build(source)
 	var surfaces={}
 	for key in EXTERIOR:
 		var group=source.find_child(key,true,false)

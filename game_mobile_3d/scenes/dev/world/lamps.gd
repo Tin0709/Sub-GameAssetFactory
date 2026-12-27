@@ -78,6 +78,7 @@ static func promenade(plan):
 	plan.frame=Transform3D.IDENTITY
 
 var walkway=[]
+var court
 func build(plan):
 	if "dark_counter" not in OS.get_cmdline_user_args():stores(plan)
 	walkway=plan.path_lamps
@@ -112,6 +113,9 @@ func build(plan):
 		var along:=Vector2(0,-1) if pole.y>25. else Vector2(.52,.854)
 		var point=pole+along*2.51
 		points.append(Vector3(point.x,5.875,point.y))
+	if plan.clinic_range and plan.clinic_range.court:
+		court=plan.clinic_range.court
+		for head in court.HEADS:points.append(Vector3(head[0],4.31,head[1]))
 	halo.shader=preload("halo.gdshader")
 	var mesh=QuadMesh.new()
 	mesh.size=Vector2(5.1,4.72)
@@ -148,6 +152,7 @@ func spectrum(fixtures,wet:bool,args)->float:
 	return lumens
 
 func dim(power:float,evening:=0.):
+	if court:court.dim(power,evening)
 	visible=power>.001
 	for lamp in walkway:
 		lamp.visible=visible

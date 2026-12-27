@@ -57,6 +57,7 @@ func build(plan):
 	path.mortar=.018
 	path.wearing=.028
 	if p.clinic:
+		preload("clinic_pools.gd").bulbs(plan)
 		arrivals()
 		frontage()
 		if "open_gardens" not in OS.get_cmdline_user_args():gardens()
