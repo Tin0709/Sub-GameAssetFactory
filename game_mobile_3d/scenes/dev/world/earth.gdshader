@@ -135,7 +135,8 @@ void fragment(){
  vec3 eye=PROJECTION_MATRIX[3].w>.5?INV_VIEW_MATRIX[2].xyz:CAMERA_POSITION_WORLD-p;
  if(dot(n,eye)<0.)n=-n;
  NORMAL=mat3(VIEW_MATRIX)*n;
- vec3 loc=texture(survey,(p.xz-domain.xy-n.xz*.012)/domain.zw).rgb;
+ vec4 stamped=texture(survey,(p.xz-domain.xy-n.xz*.012)/domain.zw);
+ vec3 loc=stamped.rgb;
  int stored=int(round(loc.r*255.));
 #ifdef HOMESTEAD
  float rapids=float(max(0,stored-29));
@@ -406,7 +407,11 @@ void fragment(){
  }
  if(planted && k<=2 && n.y>.52 && detail>0.){
     vec2 in_cell=fract(center);
+#ifdef ROOT_CHANNEL
+    float code_b=255.-round(stamped.a*255.);
+#else
     float code_b=round(loc.b*255.);
+#endif
     float root=code_b>=240.?root_distance(in_cell,code_b):2.;
     // Continue the contact onto the adjacent face. Only level edges can
     // share a root. Do not stamp a halo down the outside of a terrace.
@@ -415,7 +420,12 @@ void fragment(){
     vec2 side=near_x?vec2(sign(from_centre.x),0.):vec2(0.,sign(from_centre.y));
     float digit=near_x?(side.x<0.?1.:3.):(side.y<0.?9.:27.);
     if(root>.4 && code<243. && mod(floor(code/digit),3.)==0.){
+#ifdef ROOT_CHANNEL
+       vec3 adjacent=round(textureLod(survey,(center+side-domain.xy)/domain.zw,0.).rga*255.);
+       adjacent.b=255.-adjacent.b;
+#else
        vec3 adjacent=round(textureLod(survey,(center+side-domain.xy)/domain.zw,0.).rgb*255.);
+#endif
        if(adjacent.r<=2. && adjacent.b>=240.)root=min(root,root_distance(in_cell-side,adjacent.b));
     }
     if(root<.89){

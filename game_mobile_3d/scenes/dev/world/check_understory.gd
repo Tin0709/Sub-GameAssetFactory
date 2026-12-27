@@ -192,6 +192,31 @@ func run():
 	if "sow" in OS.get_cmdline_user_args():failed+=cover_timing(woods)
 	var data=valley.land.duplicate()
 	var count=valley.place_roots(data)
+	if valley.mat.shader.code.contains("#define ROOT_CHANNEL"):
+		# Verify actual RGB against the raw earth under every tree and
+		# alpha against the independent, legacy three-channel encoding.
+		var fresh=FileAccess.open(valley.file.get_path(),FileAccess.READ)
+		var length=fresh.get_32()
+		var base=fresh.get_buffer(fresh.get_32()).decompress(length,FileAccess.COMPRESSION_DEFLATE)
+		var sheet:Image=valley.mat.get_shader_parameter("survey").get_image()
+		if sheet==null or sheet.get_format()!=Image.FORMAT_RGBA8:failed+=1
+		else:
+			var pixels=sheet.get_data()
+			var wet=0
+			var rock=0
+			var mismatch=0
+			for batch in woods.stands.values():
+				for tx:Transform3D in batch:
+					var index=valley.index(tx.origin.x,tx.origin.z)
+					var i=index*3
+					if data[i]>2:continue
+					var j=index*4
+					if 255-pixels[j+3]!=data[i+2]:mismatch+=1
+					if pixels[j]!=base[i] or pixels[j+1]!=base[i+1] or pixels[j+2]!=base[i+2]:mismatch+=1
+					if base[i+2]>=189:rock+=1
+					elif base[i+2]>0:wet+=1
+			print("SOIL ",count," moisture ",wet," scree ",rock," mismatch ",mismatch)
+			failed+=mismatch
 	var checked=0
 	var worst=0.
 	for batch in woods.stands.values():

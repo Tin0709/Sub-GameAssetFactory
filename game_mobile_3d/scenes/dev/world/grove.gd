@@ -19,6 +19,9 @@ var variants=[]
 var rng:=RandomNumberGenerator.new()
 var base=BoxMesh.new()
 var stands={}
+# Sparse exceptions where the CPU trunk flag would erase a wet or
+# stony surface from the GPU's colour survey.
+var underfoot:Dictionary[int,int]={}
 var catalog={}
 var active={}
 var waiting=[]
@@ -598,6 +601,8 @@ func canopy(key):
 	for t in trunks:
 		var idx=map.index(t.origin.x,t.origin.z)*3
 		if map.land[idx]<=2:
+			if map.land[idx+2]>0 and map.land[idx+2]!=255:
+				underfoot[idx]=map.land[idx+2]
 			map.land[idx+2]=255
 	stands[key]=trunks
 	# Separate RNG stream, sparse ledges on exposed bedrock. Do not seed

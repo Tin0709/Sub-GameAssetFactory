@@ -165,6 +165,12 @@ func run(w,path):
 			"summit":[-412.5,-500.,45.5,-1.],"ford":[271.5,-132.,3.5,-1.],
 			"needle":[-185.5,-410.,30.,1.],"oxbow":[674.5,54.,.5,-1.],
 			"corner":[617.,420.,6.,-1.]}
+		if "soil_rows" in w.args:
+			steps={"pine":[-492.5,-268.,5.5,1.],"edge":[22.5,-270.,3.,1.],
+				"hill":[-408.5,-51.,10.5,1.],"field":[-311.5,-91.,9.,1.],
+				"patch":[420.5,-77.,1.5,1.],"grove":[61.5,382.,-.5,1.],
+				"wet":[122.5,-157.,-2.5,1.],"stone":[-64.5,-718.,4.5,1.],
+				"scree":[321.5,-64.,5.,1.],"clay":[333.5,-57.,2.,1.]}
 		if "bare" in w.args:w.valley.show_nature(2)
 		for tag in steps:
 			if "select" in w.args and tag not in w.args:continue
@@ -173,6 +179,8 @@ func run(w,path):
 			if tag=="oxbow":reach=minf(reach,2.55) # Fit between the bank and the adjacent home.
 			var y=a[2]+.26
 			var line=[a[0],y,a[1]+reach*a[3],a[0],a[2]-.24,a[1]]
+			if "root_top" in w.args:
+				line=[a[0],a[2]+3.,a[1]+1.,a[0],a[2],a[1]-.5]
 			pose(w,line)
 			await wait_frames(23)
 			for m in ([390,720,1050,1260] if "hours" in w.args else [720]):

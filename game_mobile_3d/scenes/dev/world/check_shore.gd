@@ -10,7 +10,10 @@ func check_rapids(v)->int:
 	if survey!=v.park.get_shader_parameter("survey"):return 1
 	if not v.mat.shader.code.contains("#define HOMESTEAD"):return 0
 	if survey!=v.mat.get_shader_parameter("depth_wash"):return 1
-	var sheet:PackedByteArray=survey.get_image().get_data()
+	var rgb:Image=survey.get_image()
+	# Tree offsets may occupy alpha. The hydrographic codes remain RGB.
+	if rgb.get_format()==Image.FORMAT_RGBA8:rgb.convert(Image.FORMAT_RGB8)
+	var sheet:PackedByteArray=rgb.get_data()
 	var errors=0
 	var count=0
 	var still=0

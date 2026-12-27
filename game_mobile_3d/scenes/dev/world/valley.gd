@@ -55,6 +55,7 @@ func paint_surface():
 	if not EDITIONS.has(edition) or "--plain-ground" in args:return
 	var script=Shader.new()
 	var proof="#define TURF_PROOF\n" if "turf_proof" in args and "gallery" in args and "albedo" in args else ""
+	if mode=="World" and edition=="F" and "soil_flags" not in args:proof+="#define ROOT_CHANNEL\n"
 	script.code=proof+"#define PRINTED_EARTH\n"+("#define BRUSH\n" if edition in ["E","F"] else "")+("#define HOMESTEAD\n" if edition=="F" else "")+mat.shader.code
 	mat.shader=script
 	var colors=EDITIONS[edition]
@@ -166,17 +167,24 @@ func bank_rise()->ImageTexture:
 	rise.convert(Image.FORMAT_RH)
 	return ImageTexture.create_from_image(rise)
 
-# Grass byte 189..231 belongs to scree. 240..255 can locate the trunk
-# to within 12.5 cm on each axis in the renderer's copy. Keep gameplay's
-# sentinel (255), world coordinates, heights and resident RNG intact.
-func place_roots(data:PackedByteArray)->int:
+# Blue 189..231 belongs to scree. Old RGB previews store the trunk in
+# 240..255. World uses alpha 0..15 instead. Both locate it to 12.5 cm
+# along each axis. Keep the original CPU sentinel (255) intact.
+func place_roots(data:PackedByteArray,layer:Image=null)->int:
 	var count=0
 	for stand in flora.stands.values():
 		for tree:Transform3D in stand:
 			var pt=tree.origin
 			var base=3*index(pt.x,pt.z)
 			if data[base]>2 or data[base+2]!=255:continue
-			data[base+2]=240+(floori(pt.x*4.)&3)+4*(floori(pt.z*4.)&3)
+			var nibble=(floori(pt.x*4.)&3)+4*(floori(pt.z*4.)&3)
+			if layer:
+				var address=base/3
+				# Alpha 255 is empty. Blue remains the actual soil, even
+				# for bilinear samples near the edge of a pond.
+				layer.set_pixel(address%span.x,address/span.x,Color8(data[base],data[base+1],flora.underfoot.get(base,0),15-nibble))
+			else:
+				data[base+2]=240+nibble
 			count+=1
 	return count
 
@@ -400,7 +408,7 @@ func upload_survey(plan):
 		data=preload("plot_shade.gd").new().bake(plan,self)
 	if mat.shader.code.contains("#define HOMESTEAD"):
 		if "--no-plot-shade" in OS.get_cmdline_user_args() or mode!="World":data=land.duplicate()
-		place_roots(data)
+		if not mat.shader.code.contains("#define ROOT_CHANNEL"):place_roots(data)
 	var args=OS.get_cmdline_user_args()
 	if mode=="World" and mat.shader.code.contains("#define HOMESTEAD"):
 		var strips=preload("earth_print.gd").edge_strip()
@@ -449,7 +457,13 @@ func upload_survey(plan):
 			ground.set_shader_parameter("needle_map",cover)
 	var ripples=mode=="World" and mat.shader.code.contains("#define HOMESTEAD") and "old_stream" not in args
 	if ripples:print("Shared whitewater cells ",print_rapids(data))
-	var sheet=ImageTexture.create_from_image(Image.create_from_data(span.x,span.y,false,Image.FORMAT_RGB8,data))
+	var raster=Image.create_from_data(span.x,span.y,false,Image.FORMAT_RGB8,data)
+	if mat.shader.code.contains("#define ROOT_CHANNEL"):
+		var started=Time.get_ticks_usec()
+		raster.convert(Image.FORMAT_RGBA8)
+		var trunks=place_roots(data,raster)
+		print("STAIN ",trunks," exceptions ",flora.underfoot.size()," us ",Time.get_ticks_usec()-started)
+	var sheet=ImageTexture.create_from_image(raster)
 	mat.set_shader_parameter("survey",sheet)
 	if mat.shader.code.contains("#define HOMESTEAD"):
 		for surface in [mat,park]:
