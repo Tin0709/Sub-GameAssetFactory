@@ -90,14 +90,14 @@ def carve(x,z,height,kind,water,flow,x0,z0,spline):
     soil[rock]=15
     sand=(rim<1.75+.46*wave+.24*edge) & ~rock
     apron=np.maximum.reduce([swell(-352,-493,6.5,3.6,-.23),
-        swell(-332,-500,7.,3.5,-.52),swell(-383,-498,6.7,2.2,-.31),
+        swell(-332,-500,5.6,2.78,-.52),swell(-383,-498,6.7,2.2,-.31),
         swell(-403,-520,5.,3.,.27),swell(-365,-505,6.,4.,.18)])
     soil[~rock & ((apron+.21*edge>0.)|sand)]=9
     soil[(sand & (np.sin(.21*u+.52*v)+wave>.24))|((ford<1.32+.23*edge)&(rim<3.7))]=5
     # Scour a narrow gravel toe into the bare earth. Keep a strip
     # of grass where tread and exposed mud nearly meet at the bend.
     soil[(soil==9) & (rim<=1.45) & (np.cos(u*.31+v*.37)+.37*edge>-.44)]=5
-    soil[(soil==9) & (rim>2.) & (path<2.26)]=0
+    soil[(soil==9) & (rim>2.) & (rim<8.) & (path<2.26)]=0
     soil[wet]=4
     flow[window][wet]=0
     water[window][wet]=WATER

@@ -20,7 +20,7 @@ const LEDGES=[
 	[-387,-528,1.31,0],[-382,-526,.72,0],
 	[-345,-517,1.49,3],[-341,-515,.78,2],[-338,-512,.91,2],
 	[-321,-477,1.12,1],[-317,-480,.72,0],
-	[-314,-504,1.24,3],[-311,-505,.69,2]]
+	[-315,-502,.91,3],[-312,-505,.69,2]]
 # Flares of white along the grass contours. Leave deep grass between.
 const GLADE=[
 	[-368,-495,5.,-.29,10,2],[-364,-509,6.,.48,11,2],
@@ -37,3 +37,15 @@ static func reeds(x:int,z:int)->bool:
 		return (z<=-515 and x>=-395) or x<=-401 or (z>=-504 and x<=-387)
 	# The seep is at most three cells across. Keep the centre open.
 	return (x<=-367 and z<=-504) or (x>=-355 and x<=-353 and z>=-495) or (x>=-336 and x<=-333 and z<=-497) or (x>=-324 and x<=-322 and z>=-503)
+
+# Keep camera and crossing clear. Cull only after generating the stand so
+# the same seed continues to locate the rest of the neighbouring wood.
+static func clear_banks(groups,trunks):
+	for i in range(trunks.size()-1,-1,-1):
+		var stem=trunks[i]
+		var root=Vector2(stem.origin.x,stem.origin.z)
+		if not (Rect2(-320,-510,8,10).has_point(root) or Rect2(-365,-508,5,12).has_point(root)):continue
+		for trees in groups.values():trees.erase(stem)
+		trunks.remove_at(i)
+	for type in groups.keys():
+		if groups[type].is_empty():groups.erase(type)

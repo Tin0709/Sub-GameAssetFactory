@@ -633,6 +633,7 @@ func canopy(key):
 			trunks.append(tr)
 			if not row.is_empty():borders.stems.append(root)
 	if upper and key.x==-600:HighFork.open_walk(map,groups,trunks)
+	if glade:Glade.clear_banks(groups,trunks)
 	for t in trunks:
 		var idx=map.index(t.origin.x,t.origin.z)*3
 		if map.land[idx]<=2:
