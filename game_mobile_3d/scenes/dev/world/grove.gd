@@ -24,6 +24,7 @@ var herbs=[]
 var viewer
 var yard_cuts={}
 var mowing=0
+var uneven=false
 func private_preview(body):
 	var args=OS.get_cmdline_user_args()
 	if not OS.has_feature("editor") or "bare" in args or "cp12-cover" in args:return
@@ -84,6 +85,7 @@ func setup(m,t):
 	add_child(overview)
 	skyline.shader=preload("skyline.gdshader")
 	var args=OS.get_cmdline_user_args()
+	uneven=map.mode=="World" and "even_firs" not in args
 	if map.mode=="World" and "flat_crowns" not in args:
 		skyline.set_shader_parameter("printed",true)
 		skyline.set_shader_parameter("fleck",t)
@@ -318,6 +320,13 @@ func canopy(key):
 			if k==3:s*=.76
 			if not groups.has(id):groups[id]=[]
 			var tr=Transform3D(Basis(Vector3.UP,round(rand()*4)*PI*.5).scaled(Vector3.ONE*s),Vector3(x,height_at(x,z)-.08,z))
+			# Short wind-scoured cohorts and sporadic leaders break horizontal
+			# rows. Preserve trunk clearances, stand RNG and survey coordinates.
+			if uneven and k==1 and id<2:
+				var copse=sin(.074*x+.142*z+sin(.055*z)*1.4)+cos(.089*x-.068*z)
+				var age=(hash(Vector2i(floori(x),floori(z)))&255)/255.
+				var growth=.67+.49*smoothstep(-1.42,1.32,copse)+.22*(age-.44)
+				tr.basis.y.y=clampf(s*growth,.34,1.56)
 			groups[id].append(tr)
 			trunks.append(tr)
 	# A separate seed keeps neighbouring, previously reviewed stands intact.
