@@ -12,7 +12,7 @@ const PAPER="f2deb6"
 static func build(p):
 	var home=p.frame
 	p.frame=home.translated_local(Vector3(6.85,0,-8.67)).rotated_local(Vector3.UP,PI)
-	# Leave the centre aisle, the return loop and both fork pockets clear.
+	# Keep the centre aisle and the truck return loop clear.
 	p.wall(0,.419,0,4.328,.838,1.185)
 	p.wall(0,.482,1.016,.564,.964,.882)
 	lift(p)
@@ -24,14 +24,13 @@ static func build(p):
 static func lift(p):
 	# Outside town contact coverage. Short bearers lift the bundle above
 	# the gravel and leave daylight under the fork entrances.
-	p.box(0,.004,0,4.198,.008,1.041,"776049")
+	p.box(0,.0045,0,4.198,.007,1.041,"776049")
 	for x in [-1.54,1.54]:
 		p.box(x,.008,0,.274,.01,1.166,"544533")
 		p.box(x,.082,0,.201,.164,1.192,"835334")
 		p.box(x,.085,.598,.17,.124,.022,"b57847")
 	p.box(0,.196,0,4.224,.064,1.146,"a46b43")
-	# Separate courses on the broad face. Expose individual end grain
-	# and stagger the crown planks rather than repeating the yard stacks.
+	# Separate courses on the broad face and stagger the exposed top boards.
 	for i in 4:
 		var y=.288+i*.12
 		p.box(0,y,0,4.294,.12,1.127,["ba804e","c79055","af7041","d49c62"][i])
@@ -68,7 +67,7 @@ static func ticket(p):
 		p.box(x,y,.619,stroke[2]*.024,stroke[3]*.03,.015,IRON)
 
 static func pallet_jack(p):
-	p.box(0,.005,.886,.564,.01,.677,"705b45")
+	p.box(0,.0055,.886,.564,.009,.677,"705b45")
 	for s in [-1.,1.]:
 		# Two low steel forks with load rollers tucked beneath the bundle.
 		p.box(s*.208,.105,.201,.153,.075,1.304,YELLOW)
@@ -84,7 +83,7 @@ static func pallet_jack(p):
 	var home=p.frame
 	p.frame=home.translated_local(Vector3(0,.308,1.139)).rotated_local(Vector3.RIGHT,.295)
 	p.box(0,.378,0,.069,.805,.071,IRON)
-	p.box(0,.762,0,.327,.055,.062,IRON)
+	p.box(0,.762,0,.338,.055,.062,IRON)
 	for s in [-1.,1.]:p.box(s*.144,.848,0,.039,.149,.054,IRON)
 	p.box(0,.926,0,.342,.054,.067,TYRE)
 	p.box(.067,.871,0,.112,.027,.032,OXIDE)
@@ -96,8 +95,8 @@ static func weathering(p):
 	p.box(-1.539,.642,.586,.048,.149,.015,OXIDE)
 	p.box(-1.494,.612,.571,.039,.105,.018,"a5653e")
 	p.box(.146,.253,.918,.094,.067,.02,"b4672e")
-	p.box(-.922,.012,1.113,.271,.017,.189,"d2bc8d",.46)
-	p.box(-.941,.023,1.148,.166,.009,.028,TEAL,.46)
+	p.box(-.922,.0085,1.113,.271,.017,.189,"d2bc8d",.46)
+	p.box(-.941,.0195,1.148,.166,.009,.028,TEAL,.46)
 	for i in 4:
 		var h=.153+.11*sin(i*1.83)
 		p.box(1.49+.069*i,h*.5,.703+.06*cos(i),.061,h,.065,"807942" if i%2 else "606a39")

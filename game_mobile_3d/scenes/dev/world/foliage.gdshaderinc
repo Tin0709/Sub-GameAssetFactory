@@ -165,7 +165,14 @@ void fragment(){
     }
 #endif
     if(follow && p.y>hero.y+.58 && length(p-hero)<35.){
-       if(behind_crown(p-hero,mat3(VIEW_MATRIX),FRAGCOORD.xy))discard;
+       // A solid shelf can mask the boots. Keep its cap intact below
+       // chest level instead of cutting a view into the dark stone core.
+#ifndef TREE_CROWN
+       if(blade!=-.75 || p.y>hero.y+1.28)
+#endif
+       {
+          if(behind_crown(p-hero,mat3(VIEW_MATRIX),FRAGCOORD.xy))discard;
+       }
     }
  }
  vec2 q=abs(axis.y)>.75?p.xz:vec2(p.x+p.z,p.y);

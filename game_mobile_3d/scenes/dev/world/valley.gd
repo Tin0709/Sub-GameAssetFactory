@@ -157,10 +157,14 @@ func setup(version:String):
 func bank_rise()->ImageTexture:
 	var rise=Image.create_from_data(span.x,span.y,false,Image.FORMAT_RF,top.to_byte_array())
 	rise.resize(span.x/2,span.y/2,Image.INTERPOLATE_BILINEAR)
+	# The old 8 m shortcut assumed all five riverside reaches were in
+	# the lowlands. The high spring also needs the 58 m reflection ring.
+	var high_pool=survey.has("glade_trail") and "open_pool" not in OS.get_cmdline_user_args()
+	var rim=Rect2(-467,-583,211,149)
 	for group in flora.stands.values():
 		for t in group:
 			var base:Vector3=t.origin
-			if base.y>8.:continue
+			if base.y>8. and not (high_pool and rim.has_point(Vector2(base.x,base.z))):continue
 			var at:=Vector2i(floori(base.x),floori(base.z))-offset
 			at=at/2
 			var height:float=7.8*t.basis.y.length()

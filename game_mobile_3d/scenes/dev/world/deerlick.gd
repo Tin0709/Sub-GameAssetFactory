@@ -3,7 +3,7 @@ extends RefCounted
 const RIDGE=Rect2(-417,-533,124,64)
 const PINES=[
 	# Three canopy heights at the old spring, then a gap at the fork.
-	[-311,-511,0,1.24],[-315,-508,1,.68],[-307,-513,1,.96],
+	[-313,-516,0,1.06],[-307,-513,1,.84],
 	[-323,-511,5,.79],[-327,-516,0,1.2],[-331,-512,1,.67],
 	# Red maple and a nursing pine at the shoulder above the seep.
 	[-344,-511,3,1.14],[-340,-508,1,.59],[-346,-507,5,.43],
