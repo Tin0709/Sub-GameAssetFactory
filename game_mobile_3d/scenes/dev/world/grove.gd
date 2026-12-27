@@ -23,7 +23,9 @@ var skyline=ShaderMaterial.new()
 var herbs=[]
 var viewer
 func private_preview(body):
-	if not OS.has_feature("editor") or not "study" in OS.get_cmdline_user_args():return
+	var args=OS.get_cmdline_user_args()
+	if not OS.has_feature("editor") or "bare" in args or "cp12-cover" in args:return
+	if "study" not in args and (map.mode!="World" or DisplayServer.get_name()=="headless"):return
 	var layer=load("res://scenes/dev/world/field_viewer.gd").new()
 	add_child(layer)
 	if layer.open(body):
@@ -409,7 +411,7 @@ func trunks_for(key):
 		hit.position=t.origin+Vector3.UP*2.
 		map.hits[key].add_child(hit)
 
-func seed_strip(key:Vector2i,state:Array):
+func seed_strip(key:Vector2i,state:Array,rows:int=10):
 	# Cells are complete, aligned 50 m squares. Map the first survey pixel
 	# once, then walk contiguous rows without dynamic map calls per plant.
 	var pixels:PackedByteArray=map.land
@@ -422,7 +424,8 @@ func seed_strip(key:Vector2i,state:Array):
 	var start:int=state[1]
 	if start==0:rng.seed=hash(key)+710
 	else:rng.state=state[2]
-	for j:int in range(start,start+10):
+	var end=mini(50,start+rows)
+	for j:int in range(start,end):
 		var line:=origin+j*stride
 		for i:int in 50:
 			var x=key.x+i
@@ -483,7 +486,9 @@ func seed_strip(key:Vector2i,state:Array):
 			if k<=2 and pixels[3*idx+2]==255:continue
 			var row:=k>=6 and k<=8
 			if not row and rng.randf()>.68+.27*sin(x*.24+cos(z*.315)):
-				if k in [0,2] and viewer and viewer.blades and viewer.drifts and not sloped and pixels[3*idx+2]<188:
+				if (k==0 or k==2) and viewer and viewer.blades and viewer.drifts and not sloped and pixels[3*idx+2]<188:
+					# Open short gaps along the same swaths as the taller fans.
+					if sin(x*.18+cos(z*.243))+cos(z*.133+x*.12)<-.81:continue
 					if state.size()==3:state.append({})
 					viewer.understory(state[3],x,z,heights[idx],pixels[3*idx+1]%81!=0)
 				continue
@@ -579,7 +584,7 @@ func seed_strip(key:Vector2i,state:Array):
 				continue
 			if not groups.has(k):groups[k]=[]
 			groups[k].append(Transform3D(Basis(Vector3.UP,yaw).scaled(Vector3(1.,s,1.)),p))
-	state[1]+=10
+	state[1]=end
 	state[2]=rng.state
 	if damp_wood and state[1]==50:Deadfall.space(groups)
 

@@ -53,7 +53,7 @@ func _ready():
 	valley.flora.private_preview(street.player)
 	camera=street.view
 	RenderingServer.viewport_set_measure_render_time(get_viewport().get_viewport_rid(),true)
-	DisplayServer.window_set_title("The Creek   ·   Sycamore Fork    /    1996    ·    CP12")
+	DisplayServer.window_set_title("The Creek   ·   Sycamore Fork    /    1996    ·    CP13" if mode=="World" else "The Creek   ·   Terrain "+mode)
 	var requested=get_tree().get_meta("cp12_lot","")
 	get_tree().remove_meta("cp12_lot")
 	if mode=="World":

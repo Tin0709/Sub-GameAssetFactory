@@ -144,7 +144,7 @@ func tuft(groups:Dictionary,k:int,p:Vector3,s:float,yaw:float,rim:bool):
 	var width:=maxf(extent.x,extent.z)*.96
 	var h:float=extent.y*scale
 	var phase:=float((bits>>12)&255)*.02454
-	var spread=1.07 if drifts else .97
+	var spread=1.038 if drifts else .97
 	if rim:
 		# Only slopes encoded with a neighbouring terrace need a narrower
 		# footprint. Keep the card roots inside this block even at 45 degrees.
@@ -157,7 +157,7 @@ func tuft(groups:Dictionary,k:int,p:Vector3,s:float,yaw:float,rim:bool):
 	if kind>=3 and kind<=8:
 		# Fan pivots are already at soil height. Upload the rigid transform
 		# directly in MultiMesh row order, without two basis multiplies per tuft.
-		if drifts:scale=scale*.64+.41
+		if drifts:scale=scale*.74+.303
 		var c=cos(yaw)*spread
 		var d=sin(yaw)*spread
 		groups[kind].append_array(PackedFloat32Array([c,0.,d,root.x,0.,scale,0.,root.y,-d,0.,c,root.z,phase,0.,0.,1.]))
@@ -176,7 +176,7 @@ func tuft(groups:Dictionary,k:int,p:Vector3,s:float,yaw:float,rim:bool):
 # Fill sheltered gaps with short fans. Hash only, never consume the shared
 # placement stream that controls other plants, trees and harvested fields.
 func understory(groups:Dictionary,x:int,z:int,y:float,rim:bool):
-	var seed=hash(Vector2i(x,z))
+	var seed=hash(Vector2i(x,z))&0x7fffffff
 	var kind=3+((seed>>10)%6)
 	var turn=.01227*(seed&255)
 	var width=.75 if rim else 1.09

@@ -44,7 +44,7 @@ const EDITIONS={
 	"F":["70a047","427643","9caa51","9e633c","777b82",.98]}
 func paint_surface():
 	var args=OS.get_cmdline_user_args()
-	var edition="old"
+	var edition="F" if mode=="World" else "old"
 	for arg in args:
 		if arg.begins_with("paint="):edition=arg.substr(6)
 	if not EDITIONS.has(edition) or "--plain-ground" in args:return
@@ -302,7 +302,7 @@ func refresh(pos:Vector3,force=false):
 			var key=pending.keys()[0]
 			var state=pending[key]
 			if state[1]<50:
-				flora.seed_strip(key,state)
+				flora.seed_strip(key,state,5 if not force and flora.viewer else 10)
 			else:
 				flora.plant(near[key],state[0])
 				if state.size()>3 and flora.visible:flora.viewer.attach_cover(near[key],state[3])

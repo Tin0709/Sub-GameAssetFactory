@@ -243,7 +243,7 @@ void fragment(){
         vec3 shell=mix(vec3(.413,.416,.436),vec3(.675,.584,.456),clamp(.54+marks16.a*2.+broad*.43,0.,1.));
         shell+=marks16.g*vec3(.53,.48,.375);
         float rock=detail*smoothstep(.014,.082,abs(marks16.g)+abs(marks16.a)*.58);
-        dye=mix(silt,shell,rock*(.31+.66*bed+.21*pocket));
+        dye=mix(silt,shell,rock*min(1.,.31+.66*bed+.21*pocket));
         if(k==11 && abs(n.y)>.52 && detail>.0){
            // Only sample the neighbour towards this pixel's closest verge.
            vec2 shift=center-floor(center)-.5;
@@ -293,8 +293,14 @@ void fragment(){
 #ifdef HOMESTEAD
     if(loc.g>.001 && abs(n.y)>.52){
        float margin=abs((loc.b*255.-128.)/32.)+ink.r*.9+ink.g*.52+mottled*.42;
-       float border=smoothstep(1.39,2.21,margin);
-       dye=mix(dye,paint_turf(mix(lawn,seed_head,.33),ink.r,patchwork),border*.89);
+       float border=smoothstep(1.42,2.22,margin);
+       if(border>.0){
+          float a=(loc.g*255.-1.)*(TAU/254.)-PI;
+          vec2 outside=center+sign(loc.b*255.-128.)*vec2(cos(a),sin(a))*1.58;
+          float flora=round(textureLod(survey,(outside-domain.xy)/domain.zw,0.).r*255.);
+          vec3 verge_tone=flora==1.?shade:mix(lawn,seed_head,.33);
+          dye=mix(dye,paint_turf(verge_tone,ink.r,patchwork),border*.93);
+       }
     }
 #endif
  }
@@ -368,9 +374,10 @@ void fragment(){
       vec3 soil=paint_loam(loam*vec3(.88,.86,.77),ink.g);
       vec3 stubble=k==6?vec3(.822,.656,.307):vec3(.554,.654,.253);
       vec3 face=mix(dye,stubble,sprouts*.73);
-      face=mix(face,soil,.22+.46*trough);
+      float broken=smoothstep(-.28,.24,ink.r*.52+ink.g*.81+.41*broad+.44*mottled);
+      face=mix(face,soil,.14+(.35-.21*broken)*trough+.19*broken);
       face+=ink.a*vec3(.29,.229,.071);
-      variation=variation*.52+focus*(.091*(1.-smoothstep(.03,.19,abs(lane-.31)))-trough*.12);
+      variation=variation*.52+focus*(.062*(1.-smoothstep(.03,.19,abs(lane-.31)))-trough*.065);
       dye=mix(dye*.931,face,focus);
    }
 #else
