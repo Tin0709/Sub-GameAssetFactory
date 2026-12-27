@@ -178,30 +178,37 @@ func cast(space: PhysicsDirectSpaceState3D, p: Vector3, q: Vector3, live: Array[
     return result
 
 
-const R=2.688
-func burst(origin, candidates, fallback, feet):
+const R := 2.688
+const COVER_HEIGHTS := [0.25, 0.55, 0.85]
+
+func burst(origin: Vector3, candidates, fallback: Vector3, feet):
     var seen := {}
+    # All cover samples share this blast's origin and terrain mask.
+    var ray := PhysicsRayQueryParameters3D.create(origin, origin, 1)
+    ray.hit_from_inside = true
     for a in candidates:
-        if seen.has(a) or a.health <= 0:
+        if a.health <= 0:
             continue
-        seen[a] = 0
-        var at_contact=feet[a]
-        var delta = at_contact - origin
+        var at_contact: Vector3 = feet[a]
+        var delta := at_contact - origin
         delta.y = 0
-        var gap = origin.y-clampf(origin.y,at_contact.y,at_contact.y+a._body_height)
-        var distance = sqrt(delta.length_squared()+gap*gap)
-        if distance >= R:
+        var height: float = a._body_height
+        var gap := origin.y - clampf(origin.y, at_contact.y, at_contact.y + height)
+        var horizontal_sq := delta.length_squared()
+        var distance_sq := horizontal_sq + gap * gap
+        if distance_sq >= R * R or seen.has(a):
             continue
-        for fraction in [0.25,0.55,0.85]:
-            var end = at_contact + Vector3.UP*a._body_height*fraction
-            var ray = PhysicsRayQueryParameters3D.create(origin,end,1)
-            ray.hit_from_inside = true
-            if a.get_world_3d().direct_space_state.intersect_ray(ray).is_empty():
-                seen[a] += 1
-        if seen[a] == 0:
+        seen[a] = true
+        var space: PhysicsDirectSpaceState3D = a.get_world_3d().direct_space_state
+        var exposed := 0
+        for fraction in COVER_HEIGHTS:
+            ray.to = at_contact + Vector3.UP * height * fraction
+            if space.intersect_ray(ray).is_empty():
+                exposed += 1
+        if exposed == 0:
             continue
-        var w = (1.0-smoothstep(0.0,R,distance))*seen[a]/3.0
-        var radial = fallback.slide(Vector3.UP).normalized() if delta.length_squared() < 0.000001 else delta.normalized()
+        var w := (1.0 - smoothstep(0.0, R, sqrt(distance_sq))) * exposed / 3.0
+        var radial := fallback.slide(Vector3.UP).normalized() if horizontal_sq < 0.000001 else delta.normalized()
         var scale=a.BABY_DEATH_LAUNCH_SCALE if a.is_baby else 1.0
         var lift=clampf(1.-(origin.y-at_contact.y)/0.9,0.,1.)
         var kick=Vector2(8.,4.5+5.5*lift)*w*scale
