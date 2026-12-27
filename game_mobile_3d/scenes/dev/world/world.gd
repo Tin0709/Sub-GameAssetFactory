@@ -158,7 +158,7 @@ var PLACES={
 	"Fork Field":[-159,-77],"Oxbow Lane":[405,283],"West Pond":[-478,305],
 	"Đường ra phía đông":[1023,24],"Đồi phía bắc":[-105,-543],"Đồng cỏ phía nam":[249,576],"Mill Green":[-36,62],"Maple Street":[14,-21],"Oak Lane":[35,-49],"Alder · Giao hàng":[-27,-35],
 	"Miller & Sons Hardware":[-34,30],"Hollow Creek Pharmacy":[-44,30],"Moonlight Video":[-54,30],
-	"Alder Run":[-626.5,-217.5]}
+	"Alder Run":[-626.5,-217.5],"Twin Ledges":[-578.5,-279.5]}
 var fronts={}
 var initial="Holloway Farm"
 var lens_id=0
@@ -222,7 +222,11 @@ const VIEWS=[
 	["Xưởng Pike và Red Finch",930,[98.,27.,37.,61.,.8,3.]],
 	["Sân sau bưu điện",930,[53.,5.1,-18.7,37.,.9,-25.7]],
 	["Sạp rau nhà Webb",930,[-15.8,149.85,2.51]],
-	["Chiều trên phố Elm",1060,[-22.,31.,118.,-17.,1.,168.]]
+	["Chiều trên phố Elm",1060,[-22.,31.,118.,-17.,1.,168.]],
+	["Cổng nhà Sloan",930,[-143.4,1.59,146.61,-140.,1.45,167.]],
+	["Nhà Wells phơi chăn",930,[-226.,5.,151.,-217.,1.,171.]],
+	["Ghềnh Twin Ledges",930,[-554.,19.,-267.,-582.,-1.,-292.]],
+	["Bãi sỏi Twin Ledges",930,[-578.5,-279.5,-.53]]
 ]
 func choose_lens(index:int):
 	if index<5:
