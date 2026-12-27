@@ -33,10 +33,11 @@ func set_meadow_opening(amount:float):
 	meadow_opening=clampf(amount,0.,1.)
 	var viewer=valley.flora.viewer
 	if not viewer or viewer.shade_receivers.is_empty():return
-	for blade in viewer.shade_receivers:
-		blade.set_shader_parameter("meadow_opening",meadow_opening)
-	for surface in [valley.mat,valley.park]:
-		if surface.shader:surface.set_shader_parameter("meadow_opening",meadow_opening)
+	var contrast=valley.cover_profile.clearing_contrast if valley.cover_profile else 0.
+	for surface in viewer.shade_receivers+[valley.mat,valley.park]:
+		if not surface.shader:continue
+		surface.set_shader_parameter("meadow_opening",meadow_opening)
+		surface.set_shader_parameter("meadow_contrast",contrast)
 
 func air_choice(index:int):
 	if not look or not look.phase:return

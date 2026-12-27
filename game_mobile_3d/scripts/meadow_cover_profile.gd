@@ -10,6 +10,9 @@ extends Resource
 ## Share of the meadow pattern followed by short infill grass. A zero
 ## value keeps this layer intact on maps without a matching plant layout.
 @export_range(0.,1.,.01) var understory_response:=0.
+## Press the shortest grass into the turf, leaving occasional taller
+## blades in clearings. Shared by the fans and their contact footprints.
+@export_range(0.,1.,.01) var clearing_contrast:=0.
 ## Share of the grass foot's illumination returned to upper blades.
 @export_range(0.,1.,.01) var lantern_fill:=0.
 @export_range(-1.,1.,.01) var thin_start:=-.21
@@ -21,4 +24,8 @@ extends Resource
 ## for the original movement, slope limits and atlas selection.
 func fan_cover(field:float,flowers:float,bits:int)->float:
 	var pocket:=field+flower_bias*flowers+scatter*float(bits&15)/15.
-	return 1.-smoothstep(thin_start,maxf(thin_start+.001,thin_end),pocket)
+	var cover:=1.-smoothstep(thin_start,maxf(thin_start+.001,thin_end),pocket)
+	if cover<.43 and clearing_contrast>0.:
+		var accent:=float((bits>>16)&255)/255.
+		cover=maxf(cover,.43*clearing_contrast*smoothstep(.60,1.,accent))
+	return cover

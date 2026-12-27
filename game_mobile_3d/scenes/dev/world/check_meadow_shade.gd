@@ -96,6 +96,7 @@ func run():
 	panel.gap.value=0.
 	for m in blades+[w.valley.mat,w.valley.park]:
 		check(m.get_shader_parameter("meadow_opening")==0.,"Fan/footprint off")
+		check(is_equal_approx(m.get_shader_parameter("meadow_contrast"),w.meadow_profile.clearing_contrast),"Fan/contact contrast")
 	panel.paint.value=0.
 	check(w.valley.mat.get_shader_parameter("painted_ground")==0. and w.valley.park.get_shader_parameter("painted_ground")==0.,"Ground off")
 	check(w.street.plan.clay.get_shader_parameter("painted_ground")==0.,"Path off")
