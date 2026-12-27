@@ -211,6 +211,7 @@ func parking(x,z,n:int,angle:=0.)->void:
 	super.parking(x,z,n,angle)
 
 func build(_index:int)->void:
+	street_daylight=not trial and terrain.cover_profile!=null and "plain_street" not in OS.get_cmdline_user_args()
 	var options=OS.get_cmdline_user_args()
 	mill_block=not trial and terrain.mode=="World" and not ("old_mill_block" in options or "--cp06" in options or "--cp07" in options)
 	if not trial and not "--legacy-trees" in OS.get_cmdline_user_args():

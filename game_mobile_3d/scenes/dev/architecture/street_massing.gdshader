@@ -13,6 +13,11 @@ uniform float painted_ground=0.;
 // their own alpha channels and the original sightline.
 uniform float wire_open=-1.;
 uniform bool preserve_shadows=false;
+#ifdef GAF_STREET_DAYLIGHT
+#include "res://materials/world_map_clouds.gdshaderinc"
+#include "res://materials/world_map_player_contact.gdshaderinc"
+#include "res://materials/street_paving.gdshaderinc"
+#endif
 varying vec3 world;
 varying vec3 n;
 varying vec3 local;
@@ -96,6 +101,18 @@ void fragment(){
 		clay=mix(clay,turf,verge*wear+shoulder*moss);
 		ALBEDO=mix(ALBEDO,clay*visibility,strength);
 	}
+#ifdef GAF_STREET_DAYLIGHT
+	street_sun=1.;
+	if(!IN_SHADOW_PASS){
+		if(clouds_enabled && street_day*paving_clouds>0.)
+			street_sun=mix(1.,world_cloud_shade(world),street_day*paving_clouds);
+		if(n.y>.98){
+			if(paving_print*painted_ground>0. && COLOR.a>.904 && COLOR.a<.927)
+				ALBEDO=print_paving(ALBEDO,world.xz,local.xz,extent.xz,COLOR.a>.916);
+			ALBEDO*=gaf_player_contact(world,CAMERA_POSITION_WORLD);
+		}
+	}
+#endif
 	if(lamp_power>0.){
 		if(world.y<.12){
 			float pool=texture(contacts,world.xz/224.+.5).g;

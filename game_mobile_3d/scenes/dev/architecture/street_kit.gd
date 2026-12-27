@@ -98,6 +98,7 @@ func batch(t:Transform3D,c:Color)->void:
 	sectors[cell].append(c.srgb_to_linear())
 
 var street_lights:=false
+var street_daylight:=false
 func road_lighting()->void:
 	# Bake the pool once after all contact marks. Anchored to existing utility poles.
 	contacts.convert(Image.FORMAT_RG8)
@@ -121,7 +122,13 @@ func road_lighting()->void:
 func finish()->void:
 	if street_lights:road_lighting()
 	var mesh:=BoxMesh.new()
-	clay.shader=preload("res://scenes/dev/architecture/street_massing.gdshader")
+	var base=preload("res://scenes/dev/architecture/street_massing.gdshader")
+	if street_daylight:
+		var lit=Shader.new()
+		lit.code=base.code.replace("shader_type spatial;", "shader_type spatial;\n#define GAF_STREET_DAYLIGHT")
+		clay.shader=lit
+	else:
+		clay.shader=base
 	clay.set_shader_parameter("contacts",ImageTexture.create_from_image(contacts))
 	mesh.material=clay
 	contacts=null
@@ -157,6 +164,13 @@ func patch(x,z,w,d,color,level:float)->void:
 		var soil:=Color(color)
 		soil.a=.986 if color=="937a54" else .968 if color=="998657" else .977
 		color=soil
+	elif street_daylight and color is String and minf(w,d)>.36:
+		# Two opaque surface IDs between the luminaire and wire tags.
+		# Keep line paint, grass, wooden platforms and walls unprinted.
+		var tint:=Color(color)
+		if color=="c6aa79" or tint.s<.27 and tint.v<.87:
+			tint.a=.922 if color=="c6aa79" else .91
+			color=tint
 	box(x,level-.10,z,w,.2,d,color)
 
 func lot(x,z,w,d,angle:=0.)->void:
