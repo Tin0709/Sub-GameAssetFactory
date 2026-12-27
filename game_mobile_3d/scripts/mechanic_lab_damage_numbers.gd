@@ -80,7 +80,7 @@ func setup(glyphs: Array[Texture2D]) -> void:
 		atlas.blit_rect(glyphs[i].get_image(), Rect2i(0, 0, DIGIT_SIZE, DIGIT_SIZE), Vector2i(i * DIGIT_SIZE, 0))
 	var material := ShaderMaterial.new()
 	material.shader = SHADER
-	material.render_priority = 1
+	material.render_priority = 102
 	material.set_shader_parameter("digits", ImageTexture.create_from_image(atlas))
 	material_override = material
 	cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF

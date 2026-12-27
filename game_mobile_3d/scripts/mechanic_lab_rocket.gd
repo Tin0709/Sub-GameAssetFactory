@@ -302,8 +302,8 @@ void fragment(){
  ALPHA=wave_gain*(1.-smoothstep(0.08,0.32,age))*(1.-smoothstep(0.95,1.5,cover));
 }
 """
-    # Add light before damage glyphs (+1/+2), after the grass stencil (-2).
-    mat.render_priority = -1
+    # Above foliage and contact sparks, below combat glyphs.
+    mat.render_priority = 100
     ring.material_override=mat
     fx.add_child(ring)
     halo=MeshInstance3D.new()
@@ -327,7 +327,7 @@ void fragment(){
  ALPHA=clip_wall*(1.-smoothstep(0.,0.27,age))*(1.-smoothstep(0.31,0.49,d));
 }
 """
-    glow.render_priority = 0
+    glow.render_priority = 101
     halo.material_override=glow
     fx.add_child(halo)
     var bits=MultiMeshInstance3D.new()

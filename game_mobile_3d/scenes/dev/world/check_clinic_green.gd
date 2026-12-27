@@ -3,8 +3,8 @@ extends "check_mill_block.gd"
 ## substitute bare apron dimensions for a pass through the loaded scene.
 const VISITS=[
 	[Vector2(-150,19),Vector2(-150,4),Vector2(-150,-10)],
-	[Vector2(-111.3,19),Vector2(-111.3,7.6),Vector2(-114.89,7.6),Vector2(-114.89,-7.22),Vector2(-128.7,-7.22),Vector2(-128.7,-5.64),Vector2(-142.,-5.64),Vector2(-150,-5.64)],
-	[Vector2(-126,-22),Vector2(-126,-9),Vector2(-126,-7.2),Vector2(-114.92,-7.2)],
+	[Vector2(-111.3,19),Vector2(-111.3,7.6),Vector2(-114.89,7.6),Vector2(-114.89,-7.22),Vector2(-128.7,-7.22),Vector2(-128.7,-9.3),Vector2(-142.,-9.3),Vector2(-150,-9.3)],
+	[Vector2(-125,-22),Vector2(-125,-9),Vector2(-125,-7.2),Vector2(-114.92,-7.2)],
 	[Vector2(-185.,18.82),Vector2(-150.,18.82),Vector2(-111.3,18.82)],
 	[Vector2(-158,7.3),Vector2(-158,5),Vector2(-150,5),Vector2(-150,-8)]]
 
@@ -20,8 +20,8 @@ func run():
 	probe.shape=hull
 	probe.collision_mask=1
 	probe.exclude=[world.street.player.get_rid()]
-	var loop=[Vector2(-179.46,24)]
-	for i in 21:loop.append(Vector2(-173.46,11)+Vector2.from_angle(PI+i*PI/40.)*6)
+	var loop=[Vector2(-178.83,24)]
+	for i in 21:loop.append(Vector2(-172.83,11)+Vector2.from_angle(PI+i*PI/40.)*6)
 	for i in 21:loop.append(Vector2(-127.11,11)+Vector2.from_angle(-PI*.5+i*PI/40.)*6)
 	loop.append(Vector2(-121.11,24))
 	for phase in 3:
@@ -32,10 +32,12 @@ func run():
 		section("Patients",loop,2.22,4.85,1.95)
 		section("Ambulance departure",[Vector2(-122.26,-16.95),Vector2(-121.75,-6.4),Vector2(-121.75,24)],2.49,5.66,2.68)
 		section("Ambulance transfer",[Vector2(-125.09,-25.),Vector2(-125.09,-20.)],1.32,2.22,1.98)
-		for x in [-174,-166,-158,-154,-145,-141,-133,-129,-125]:
+		for x in [-174,-166,-158,-154.78,-145,-141,-133,-129,-125]:
 			section("North bay "+str(x),[Vector2(x,5),Vector2(x,-1.1)],2.17,4.72,1.89)
-		for x in [-174,-170,-166,-162,-154,-145,-141,-137,-129,-125]:
+		for x in [-174,-170,-166,-162,-154.78,-145,-141,-137,-129]:
 			section("South bay "+str(x),[Vector2(x,5),Vector2(x,11.)],2.17,4.72,1.89)
+		# A lamp occupies the final 1.3 m of the east end bay.
+		section("South compact",[Vector2(-125,5),Vector2(-125,10.34)],2.17,4.48,1.89)
 		if phase<2:
 			for route in VISITS:await walk(route)
 	print("MILL Clinic ",count," sweeps, ",VISITS.size()*2," Jade routes, ",failed," failures")
