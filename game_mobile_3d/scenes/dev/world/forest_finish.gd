@@ -236,6 +236,7 @@ func restore_materials():
 	receivers.clear()
 
 func leave():
+	street_haze(0.)
 	if not active:return
 	phase.release()
 	active=false
@@ -258,6 +259,10 @@ func close():
 	var effect=_exposure_effect
 	effect.enabled=false
 	RenderingServer.call_on_render_thread(func():effect.release_on_render_thread())
+
+func street_haze(gain:float):
+	var batch=level.street.plan.lamps
+	if batch:batch.halo.set_shader_parameter("vapor",gain)
 
 func prepare():
 	if not active:return
@@ -417,6 +422,12 @@ func sync():
 				original_plants[plant]={}
 				for key in BLADE:original_plants[plant][key]=plant.get_shader_parameter(key)
 			for i in BLADE.size():plant.set_shader_parameter(BLADE[i],l[3+i])
+	var vapor=0.
+	if pockets.stronger and fog_on and row.has("road_air") and not row.road_air.is_empty() and "dry_post" not in level.args:
+		var dusk=preload("blue_hour.gd").phase(hour*60.)
+		vapor=clampf(row.road_air[4]/.0855,0.,1.)*(1.-dusk)
+		if "hot_post" in level.args:vapor*=4.
+	street_haze(vapor)
 	mist.screen_tile_pixels=row.tile
 	mist.noise_strength=row.noise
 	mist.recovered_point_kernel=row.kernel

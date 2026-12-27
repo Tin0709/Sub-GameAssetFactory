@@ -1110,6 +1110,9 @@ func run(w,path):
 			for m in [720,1140,1180,1260]:
 				w.set_hour(m)
 				await wait_frames(8)
+				if "vapor" in w.args:
+					await snap(w,path,"%s-%04d"%[mark[0],m])
+					continue
 				print("ROAD ",mark[0]," ",m," ",original.call())
 				for label in ["absent","loaded","again"]:
 					air.path_light_provider=original if label=="loaded" else Callable()

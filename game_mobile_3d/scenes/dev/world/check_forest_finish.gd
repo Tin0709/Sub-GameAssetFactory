@@ -103,6 +103,13 @@ func roadside(w):
 	w.cycle_state()
 	await frames(9)
 	check_value("power restored",provider.call().size(),12)
+	for mode in [0,1,2,0]:
+		w.air_choice(mode)
+		for t in [720,1260]:
+			w.set_hour(t)
+			await frames(6)
+			var haze=w.street.plan.lamps.halo.get_shader_parameter("vapor")
+			check_value("haze only in optional night",haze>0.,mode==1 and t==1260)
 	print("PROOF lamp response per 5 cm ",peak," failures ",faults.size())
 	w.queue_free()
 	await frames(4)
