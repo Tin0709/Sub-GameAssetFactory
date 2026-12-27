@@ -81,7 +81,7 @@ func _ready():
 	var rebuild=not FileAccess.file_exists(cells)
 	if OS.has_feature("editor") and not rebuild:
 		var stamp=FileAccess.get_modified_time(cells)
-		for script in ["survey.py","tiles.py","parcels.py"]:
+		for script in ["survey.py","tiles.py","parcels.py","alder_run.py","twin_ledges.py"]:
 			if FileAccess.get_modified_time(path+script)>stamp:rebuild=true
 	if rebuild:
 		var builder=ProjectSettings.globalize_path(path+"tiles.py")

@@ -1,6 +1,7 @@
 extends Node3D
 const Ecology=preload("ecology.gd")
 const OUTCROP=7
+const HighFork=preload("high_fork.gd")
 const UpperFork=preload("creek_bend.gd")
 const Deadfall=preload("deadfall.gd")
 var damp_wood=false
@@ -613,6 +614,8 @@ func canopy(key):
 			stand=[[269.5,-118.5,2,.76],[266.5,-117.5,1,.59],[254.5,-134.5,4,.51]]
 	var fork=map.mode=="World" and key.y>=-300 and key.y<=-200 and key.x>=-700 and key.x<=-550 and "empty_swale" not in OS.get_cmdline_user_args()
 	if fork:UpperFork.plant(map,key,stand)
+	var upper=map.mode=="World" and key.x>=-650 and key.x<=-550 and key.y in [-350,-300] and "bare_ledges" not in OS.get_cmdline_user_args()
+	if upper:HighFork.plant(map,key,stand)
 	var row=borders.woodlots.get(key,[])
 	if not row.is_empty():stand.append_array(row)
 	if not stand.is_empty():
@@ -632,6 +635,7 @@ func canopy(key):
 			map.land[idx+2]=255
 	stands[key]=trunks
 	if fork:UpperFork.bloom(map,key,borders.cells,trunks)
+	if upper:HighFork.bloom(map,key,borders.cells,trunks)
 	# Separate RNG stream, sparse ledges on exposed bedrock. Do not seed
 	# cliff props on the farm road, the playable ford, or the survey lookout.
 	rng.seed=hash(key)+4201

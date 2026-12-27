@@ -97,10 +97,11 @@ static func model() -> Mesh:
     st.index()
     return st.commit()
 
-var previous := {}
-func sample(actors):
-    for a in actors:
-        previous[a]=a._live_collision.global_position
+const Zombie := preload("res://scripts/mechanic_lab_zombie.gd")
+var previous: Dictionary[Zombie, Vector3] = {}
+var _motion := PackedVector3Array()
+var _live: Array[Zombie] = []
+var _cover_query := PhysicsRayQueryParameters3D.new()
 
 static func entry(p:Vector3,q:Vector3,dims:Vector2)->float:
     var top=Vector3.UP*dims.y
@@ -121,33 +122,48 @@ static func entry(p:Vector3,q:Vector3,dims:Vector2)->float:
             lo=t
     return hi
 
-func cast(space,p:Vector3,q:Vector3,actors)->Dictionary:
-    var ray=PhysicsRayQueryParameters3D.create(p,q,1)
-    ray.hit_from_inside=true
-    var result=space.intersect_ray(ray)
-    var best=INF if result.is_empty() else p.distance_to(result.position)/p.distance_to(q)
+# Compare both ends in the moving capsule's frame. Neither endpoint
+# alone is sufficient for a fast crossing. Keep tangencies for entry().
+func cast(space: PhysicsDirectSpaceState3D, p: Vector3, q: Vector3, live: Array[Zombie]) -> Dictionary:
+    _cover_query.from = p
+    _cover_query.to = q
+    _cover_query.collision_mask = 1
+    _cover_query.hit_from_inside = true
+    var result := space.intersect_ray(_cover_query)
+    var best := INF if result.is_empty() else p.distance_to(result.position) / maxf(p.distance_to(q), 1e-9)
     if not result.is_empty() and result.normal.is_zero_approx():
-        result.normal=(p-q).normalized()
-    for a in actors:
-        if a.health<=0 or not (a.collision_layer & 4): continue
-        var now=a._live_collision.global_position
-        var local_from=p-previous.get(a,now)
-        var end=q-now
-        var dims=a.contact_capsule_dimensions()
-        var t=entry(local_from,end,dims)
-        if t>=best: continue
-        var offset=local_from.lerp(end,t)
-        offset.y-=clampf(offset.y,-dims.y,dims.y)
-        best=t
-        result={"position":p.lerp(q,t),"normal":offset.normalized() if not offset.is_zero_approx() else (p-q).normalized(),"collider":a}
+        result.normal = (p - q).normalized()
+    if _motion.size() < live.size():
+        _motion.resize(live.size())
+    for i in live.size():
+        var a := live[i]
+        var now := a._live_collision.global_position
+        var prior: Vector3 = previous.get(a, now)
+        _motion[i] = prior - now
+        previous[a] = now
+        var local_from := p - prior
+        var end := q - now
+        var radius := a._live_capsule.radius + 0.00001
+        if minf(local_from.x, end.x) > radius or maxf(local_from.x, end.x) < -radius \
+                or minf(local_from.z, end.z) > radius or maxf(local_from.z, end.z) < -radius:
+            continue
+        var dims := a.contact_capsule_dimensions()
+        if minf(local_from.y, end.y) > dims.y + radius or maxf(local_from.y, end.y) < -dims.y - radius:
+            continue
+        var t := entry(local_from, end, dims)
+        if t >= best:
+            continue
+        var offset := local_from.lerp(end, t)
+        offset.y -= clampf(offset.y, -dims.y, dims.y)
+        best = t
+        result = {"position":p.lerp(q,t), "normal":offset.normalized() if not offset.is_zero_approx() else (p-q).normalized(), "collider":a}
     if not result.is_empty():
-        var feet={}
-        for a in actors:
-            var now=a._live_collision.global_position
-            feet[a]=a.global_position+(previous.get(a,now)-now)*(1.-best)
-        result["feet"]=feet
-        result["fraction"]=best
-    sample(actors)
+        var feet := {}
+        for i in live.size():
+            var a := live[i]
+            feet[a] = a.global_position + _motion[i] * (1.0 - best)
+        result["feet"] = feet
+        result["fraction"] = best
     return result
 
 
@@ -323,15 +339,18 @@ func clear():
     fx.hide()
     stream.visible_instance_count=0
     previous.clear()
+    _live.clear()
     detonated=false
     set_physics_process(false)
 
-func actors():
-    var live=[]
-    for a in zombies.get_children():
-        if a is CharacterBody3D and (a.collision_layer & 4) and a.health>0 and is_instance_valid(a._live_collision) and not a.is_queued_for_deletion():
-            live.append(a)
-    return live
+func actors() -> Array[Zombie]:
+    _live.clear()
+    for child in zombies.get_children():
+        var a := child as Zombie
+        if a != null and (a.collision_layer & Zombie.LIVING_ZOMBIE_LAYER) and a.health > 0 \
+                and is_instance_valid(a._live_collision) and not a.is_queued_for_deletion():
+            _live.append(a)
+    return _live
 
 func launch(origin:Vector3,tip:Vector3,direction:Vector3,id:int):
     clear()
@@ -346,7 +365,6 @@ func launch(origin:Vector3,tip:Vector3,direction:Vector3,id:int):
     detonated=false
     set_physics_process(true)
     var live=actors()
-    sample(live)
     var space=get_world_3d().direct_space_state
     var close=cast(space,origin,tip,live)
     if not close.is_empty():

@@ -528,6 +528,8 @@ if not trial:
     shingle=(lip<1.78+.64*bankline)&((v<-219)|(u< -623)|(v> -212))
     gravel=dry & ~pool & ((thread | shingle) & (mat[patch]!=15))
     mat[patch][gravel]=5
+    from twin_ledges import narrow
+    narrow(x,z,h,mat,water,x0,z0)
 # A dry voxel next to a pool must reach its surface even after quantisation.
 wet=mat==4
 rim=nd.maximum_filter(np.where(wet,water,-100.),footprint=nd.generate_binary_structure(2,1))
