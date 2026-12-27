@@ -83,7 +83,7 @@ func tuft(groups:Dictionary,k:int,p:Vector3,s:float,yaw:float):
 	elif k==14:scale*=1.12
 	var extent=_bounds[kind].size
 	var width:=maxf(extent.x,extent.z)*.96
-	var h:=extent.y*scale
+	var h:float=extent.y*scale
 	var phase:=float((bits>>12)&255)*.02454
 	var root=p-Vector3.UP*.012
 	var pivot=_bounds[kind].get_center()
