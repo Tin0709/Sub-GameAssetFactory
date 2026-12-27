@@ -43,7 +43,7 @@ float tex(vec2 q){return texture(fleck,q/128.).r-.5;}
 #ifdef PRINTED_EARTH
 // A deliberately cooler toe and a warm cut edge. The plate changes hue
 // along with value, unlike the scalar grain used by the earlier material.
-uniform sampler2D relief : filter_nearest_mipmap, repeat_enable;
+uniform sampler2DArray relief : filter_nearest_mipmap, repeat_enable;
 uniform float plate_scale=.125;
 #ifdef BRUSH
 uniform sampler2D wash_plate : filter_linear_mipmap, repeat_enable;
@@ -159,7 +159,9 @@ void fragment(){
 #endif
  vec3 dye=pigments[k];
 #ifdef PRINTED_EARTH
- vec4 ink=texture(relief,plane*plate_scale)-vec4(.502);
+ // Keep the base face for paths, stairs, moss and all cliff walls.
+ float top_sheet=k<=2 && n.y>.52 ? float(textureSize(relief,0).z-1) : 0.;
+ vec4 ink=texture(relief,vec3(plane*plate_scale,top_sheet))-vec4(.502);
  if(k<=2)dye=turf_color(k);
 #endif
  float woodland=k==1?1.:0.;
@@ -783,7 +785,7 @@ void fragment(){
       float level=floor((p.y-dip+.12*ink.b+.14*mottled)*16.)/16.;
       float course=fract(level/3.75);
       vec2 tablet=shelves>2.5?vec2(.061,.092):vec2(.043,.072);
-      vec4 chip=texture(relief,plane*tablet)-.502;
+      vec4 chip=texture(relief,vec3(plane*tablet,0.))-.502;
       float vein=chip.b*.71+ink.b*.54+ink.a*.18;
       float band=smoothstep(.24,.33,course)-smoothstep(.48,.57,course);
       float split=1.-smoothstep(.012,.044,abs(course-.651)+ink.b*.04);

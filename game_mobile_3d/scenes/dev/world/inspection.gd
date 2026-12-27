@@ -2226,8 +2226,11 @@ func jade_grass_view(w,view):
 
 func fan_motion(w,path):
 	var field=w.valley.flora.viewer
-	assert(field and field.blades)
-	still_grass(field)
+	if not field or not field.blades:
+		if "sod_delta" not in w.args:
+			push_error("fan_motion requires the local blade viewer")
+			return
+	else:still_grass(field)
 	var views=[["meadow",617.,420.,1.76,.39],["trail",-211.53,-421.9,1.49,.52],
 		["game",617.,420.,9.5,.91],["grass",619.26,420.2,.85,.69]]
 	if "foot_delta" in w.args:
@@ -2286,7 +2289,7 @@ func fan_motion(w,path):
 			prev=pix
 		print("DRIFT ",view[0]," second delta ",changes/samples," over25 per 1000 ",1000.*pop/samples," n ",samples)
 		w.manual=false
-	field.set_process(true)
+	if field and field.blades:field.set_process(true)
 
 # Fixed horizontal forest matte and camera. Reuse the same green pixels for
 # each ink. Read uncompressed before the proof JPEG and check the display curve.
@@ -2378,6 +2381,16 @@ func swatches(w,path):
 			"low-wood":[331.73,-51.74,330.92,-53.71,1.61,-.94],
 			"hickory":[-699.32,-370.05,-699.92,-371.06,1.58,-1.25],
 			"bend":cuts.loam,"high":[-424.,-514.],"low":[331.,-53.]}
+	if "pastures" in w.args:
+		cuts={"blade":cuts.blade,"slope":cuts.slope,"field":cuts.field,"fern":cuts.fern,"jade":cuts.jade,
+			"mulch":[254.4,-130.88,256.,-137.,1.48,-.98],
+			"warm":[632.,411.,631.,414.,1.48,-.82],
+			"verge":[617.,422.,616.,420.,4.1,-1.49],
+			"lawn":[-106.,-31.,-108.,-31.,1.66,-.87],
+			"rise":[374.,501.,368.,497.,4.4,-1.17],
+			"grassland":[636.5,395.,637.,399.,6.,-2.61],
+			"deep":[-424.,-514.,-424.,-515.,5.,-3.2],
+			"reed":[667.,46.,660.,47.,1.61,-.81]}
 	if "surfaces" in w.args:
 		cuts={
 			"wheat":[-215.1,429.4,-215.35,432.2,1.63,-.72],

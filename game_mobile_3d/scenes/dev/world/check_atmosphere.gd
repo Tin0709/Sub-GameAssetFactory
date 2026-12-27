@@ -4,11 +4,40 @@ extends SceneTree
 func _initialize():
 	test.call_deferred()
 
+# Verify the actual uploaded array including its mip chain. The headless
+# dummy driver has no readable image, but material sharing is still testable.
+func check_plates(v)->bool:
+	if not v.mat.shader.code.contains("#define HOMESTEAD"):return true
+	var plates=v.mat.get_shader_parameter("relief")
+	if not plates is Texture2DArray or plates!=v.park.get_shader_parameter("relief"):return false
+	if v.flora.mat.get_shader_parameter("cut_stone") and plates!=v.flora.mat.get_shader_parameter("slab_ink"):return false
+	if v.mat.get_shader_parameter("sod_ink")!=v.park.get_shader_parameter("sod_ink"):return false
+	if DisplayServer.get_name()=="headless":return true
+	var count=1 if "plain_sprigs" in OS.get_cmdline_user_args() else 2
+	if plates.get_layers()!=count or not plates.has_mipmaps():return false
+	var base=plates.get_layer_data(0).get_data()
+	var proof=preload("earth_print.gd").new().bake(5).get_layer_data(0)
+	if not proof or proof.get_data()!=base:return false
+	if count==1:return true
+	var tips=plates.get_layer_data(1).get_data()
+	if tips.size()!=base.size():return false
+	var differences=0
+	for i in tips.size():
+		if tips[i]==base[i]:continue
+		if i%4!=0:return false
+		differences+=1
+	print("Plate differences ",differences," in R only, shared with park and stone")
+	return differences>0
+
 func test():
 	var world=preload("World.tscn").instantiate()
 	root.add_child(world)
 	await process_frame
 	var options=OS.get_cmdline_user_args()
+	if world.mode=="World" and not check_plates(world.valley):
+		printerr("Terrain atlas or layer isolation failed")
+		quit(1)
+		return
 	if world.mode=="World" and "no_print" not in options and "raw" not in options and "albedo" not in options:
 		world.street.creek_light=true
 		world.set_camera(0)

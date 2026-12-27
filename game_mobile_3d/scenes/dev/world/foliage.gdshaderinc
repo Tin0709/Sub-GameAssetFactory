@@ -118,7 +118,7 @@ void fragment(){
     ALBEDO=tint*(.68+.45*bed+.26*stripe+.17*v);
 #ifndef TREE_CROWN
     if(cut_stone){
-       vec4 chip=texture(slab_ink,face*.125)-.502;
+       vec4 chip=texture(slab_ink,vec3(face*.125,0.))-.502;
        if(blade==-.75)chip.b*=mix(.45,1.,smoothstep(-.06,.065,tile));
        float joint=smoothstep(.19,.30,-chip.b);
        float growth=smoothstep(.27,.51,axis.y*.35+chip.r+tile*.39);

@@ -66,9 +66,10 @@ func scatter(c:int,stamps:Array,count:int,span:int,shade:int,glint:int,pack:int,
 			stamp(c,shape,x+rng.randi_range(-span,span),z+rng.randi_range(-span,span),
 				tone+rng.randi_range(-10,10),rng.randi()&1,carved)
 
-func bake(style:int)->ImageTexture:
+func bake(style:int,sprigs:=0)->Texture2DArray:
 	ink.resize(W*W*4)
 	ink.fill(128)
+	var before_sprouts=PackedByteArray()
 	rng.seed=19960930
 	# A square tesserae, B broad lobes, C broken diagonal strokes, D soft islands.
 	match style:
@@ -84,6 +85,7 @@ func bake(style:int)->ImageTexture:
 		5:
 			scatter(0,CLOVER,214,6,-46,39,4)
 			scatter(0,DABS,97,5,-40,43,4)
+			if sprigs:before_sprouts=ink.duplicate()
 			scatter(0,WISPS,39,3,33,54,3)
 		4:
 			scatter(0,CLOVER,211,4,-37,36,5)
@@ -101,9 +103,25 @@ func bake(style:int)->ImageTexture:
 	# across the cut, independently of how many half blocks are exposed.
 	scatter(3,CLOVER,327,3,-46,50,3)
 	scatter(3,WISPS,48,5,30,52,2)
+	# Keep the red channel that also shapes moss, trail edges and harvest
+	# furrows intact. Both layers use the same repeat and mip chain.
+	var pages:Array[Image]=[sheet()]
+	if not before_sprouts.is_empty():
+		# The horizontal plate replaces the older scattered glints. Preserve
+		# the wider pigment clusters and reserve contrast for grouped blades.
+		for i in range(0,ink.size(),4):
+			ink[i]=roundi(128.+.84*(before_sprouts[i]-128))
+		meadow_tips(sprigs)
+		pages.append(sheet())
+	var atlas=Texture2DArray.new()
+	var error=atlas.create_from_images(pages)
+	if error!=OK:push_error("Terrain plates: "+error_string(error))
+	return atlas
+
+func sheet()->Image:
 	var tile=Image.create_from_data(W,W,false,Image.FORMAT_RGBA8,ink)
 	tile.generate_mipmaps()
-	return ImageTexture.create_from_image(tile)
+	return tile
 
 # A column profile rather than a painted elevation. Two adjacent cuts can
 # be different heights but their mats must still hang from the top pixel.
@@ -135,3 +153,42 @@ static func edge_strip():
 				pixels.append(rand.randi_range(65,198))
 				x+=1
 	return ImageTexture.create_from_image(Image.create_from_data(W,32,false,Image.FORMAT_RGBA8,pixels))
+
+# Paired light tips and shaded leaf bases. Stamped in small drifts, separate
+# from the seeded colour wash and from the tree contact survey.
+const SPROUTS=[
+	["...P....","p..h..P.",".hlh.hp.","..llhl..","...rr..."],
+	[".p...P",".hp.hp","..llh.","...r.."],
+	["...P...","...p...","p..h..p","hl.llh.",".rrr..."],
+	[".p..","lh.p",".rlh","..r."],
+	[".....p","p.hlh.",".llr..","..r..."]]
+const MEADOW=[
+	[".......p..","...P.phh..","..phhlr..p","..hlrlphhl","...rlhhlr.",".....rr..."],
+	["..hhl..","phllr..",".lr..ph","...phlr","....rr."],
+	["..Pp..","h.hl..","llr.ph",".r.hlr","....r."],
+	["...pp...","..phl.hp","..hlr.hl","...rlhr.","....rr.."],
+	["..pp.","phhl.","llrr.",".r..h"]]
+const PENS={"P":246,"p":215,"h":177,"l":89,"r":40}
+func meadow_tips(style:int):
+	var rand=RandomNumberGenerator.new()
+	rand.seed=954301
+	for group in (81 if style==1 else 53):
+		var forms=SPROUTS if rand.randf()<.79 else MEADOW
+		var x=rand.randi()&127
+		var z=rand.randi()&127
+		var light=rand.randf_range(.4,.73)
+		var turn=rand.randi()&7
+		for tuft in rand.randi_range(1,3):
+			var form=forms[rand.randi()%forms.size()]
+			var u=x+rand.randi_range(-6,6)
+			var v=z+rand.randi_range(-6,6)
+			for y in form.size():
+				var line:String=form[y]
+				for j in line.length():
+					var key=line[j]
+					if key==".":continue
+					var a=j if turn&1 else line.length()-1-j
+					var b=y if turn&2 else form.size()-1-y
+					var at=((u+(b if turn&4 else a))&127)+W*((v+(a if turn&4 else b))&127)
+					var tone=(PENS[key]-128)*light
+					ink[at*4]=clampi(roundi(128.+tone+(ink[at*4]-128)*.68),12,245)

@@ -68,7 +68,10 @@ func paint_surface():
 		mat.set_shader_parameter(slots[i],Vector3(c.r,c.g,c.b))
 	mat.set_shader_parameter("ink_strength",colors[5])
 	mat.set_shader_parameter("plate_scale",.25 if "px32" in args else .125)
-	mat.set_shader_parameter("relief",preload("earth_print.gd").new().bake(mini(5,1+EDITIONS.keys().find(edition))))
+	var sprigs=0
+	if edition=="F" and mode=="World" and "plain_sprigs" not in args:
+		sprigs=1 if "sprigs" in args else 2
+	mat.set_shader_parameter("relief",preload("earth_print.gd").new().bake(mini(5,1+EDITIONS.keys().find(edition)),sprigs))
 
 func setup(version:String):
 	mode=version

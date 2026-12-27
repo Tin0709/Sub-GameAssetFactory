@@ -1,7 +1,7 @@
 shader_type spatial;
 render_mode cull_disabled,specular_disabled;
 uniform sampler2D meadow:source_color,filter_nearest_mipmap,repeat_disable;
-uniform sampler2D slab_ink:filter_nearest_mipmap,repeat_enable;
+uniform sampler2DArray slab_ink:filter_nearest_mipmap,repeat_enable;
 uniform bool cut_stone=false;
 uniform bool ranged=false;
 #include "foliage.gdshaderinc"
