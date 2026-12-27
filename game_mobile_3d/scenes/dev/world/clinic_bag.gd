@@ -46,7 +46,8 @@ static func pocket(p):
 	p.box(0,.105,.161,.246,.078,.018,"54749b")
 	p.box(0,.157,.161,.246,.026,.018,"d9bd89")
 	var saved:Transform3D=p.frame
-	p.frame=saved.translated_local(Vector3(0,.0673,.14)).rotated_local(Vector3.RIGHT,-.13)
+	var lean=.13
+	p.frame=saved.translated_local(Vector3(.004,.066+.01*sin(lean),.14)).rotated_local(Vector3.RIGHT,-lean)
 	p.box(0,.137,0,.2,.274,.02,PAPER)
 	p.box(-.104,.137,0,.008,.274,.018,"b2a993")
 	# County masthead, a two-tone photograph and short columns of print.
