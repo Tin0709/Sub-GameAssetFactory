@@ -56,6 +56,10 @@ func run():
 				await physics_frame
 			jade.requested_direction=Vector2.ZERO
 			for i in 8:await physics_frame
+			if proxy.masks:
+				assert(proxy.tracking==(target> -7.))
+				for mat in proxy.masks.values():assert(mat.get_shader_parameter("tracking")==proxy.tracking)
+				for mat in proxy.lights.values():assert((mat.get_shader_parameter("lamp").length_squared()==0.)==aged)
 			print(target," ",jade.position)
 			if DisplayServer.get_name()!="headless":
 				var tag="after" if aged else "before"

@@ -46,6 +46,12 @@ func check():
 				await process_frame
 				var live=not aged and m in [0,390,1140,1260,1440]
 				assert(lamps.visible==live)
+				if lamps.court:
+					assert(lamps.court.receivers.size()==5)
+					for receiver in lamps.court.receivers:assert((receiver.get_shader_parameter("strength")>0.)==live)
+					for row in lamps.court.spill:
+						assert(row[0].visible==live and (row[0].light_energy>0.)==live)
+						assert(not row[0].shadow_enabled and row[0].distance_fade_enabled)
 				for material in lamps.receivers:
 					assert((material.get_shader_parameter("grid_energy")>0.)==live)
 					assert((material.get_shader_parameter("path_energy")>0.)==live)
