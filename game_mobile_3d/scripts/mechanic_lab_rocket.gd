@@ -149,12 +149,14 @@ func cast(space: PhysicsDirectSpaceState3D, p: Vector3, q: Vector3, live: Array[
         _previous[i] = now
         var local_from := p - prior
         var end := q - now
-        var radius := a._live_collision.original_radius + 0.00001
-        if minf(local_from.x, end.x) > radius or maxf(local_from.x, end.x) < -radius \
-                or minf(local_from.z, end.z) > radius or maxf(local_from.z, end.z) < -radius:
+        var radius := a._live_capsule.radius + 0.00001
+        # A closer contact already bounds the part of this segment worth testing.
+        var limit := local_from.lerp(end, best) if best < 1.0 else end
+        if minf(local_from.x, limit.x) > radius or maxf(local_from.x, limit.x) < -radius \
+                or minf(local_from.z, limit.z) > radius or maxf(local_from.z, limit.z) < -radius:
             continue
         var dims := a.contact_capsule_dimensions()
-        if minf(local_from.y, end.y) > dims.y + radius or maxf(local_from.y, end.y) < -dims.y - radius:
+        if minf(local_from.y, limit.y) > dims.y + radius or maxf(local_from.y, limit.y) < -dims.y - radius:
             continue
         var t := entry(local_from, end, dims)
         if t >= best:
