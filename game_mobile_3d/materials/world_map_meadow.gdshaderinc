@@ -21,8 +21,9 @@ vec3 painted_turf(vec3 base, vec2 xz, float lod) {
 }
 
 vec3 turf_surface(vec3 base, vec2 xz, float top) {
-    if (meadow_print<=0. || top<.998 || ground_grade!=1) return base;
+    if (meadow_print<=0. || ground_grade!=1) return base;
     vec2 span=fwidth(xz)*16.;
+    if (top<.998) return base;
     float lod=log2(max(1.,max(span.x,span.y)));
     return painted_turf(base,xz,lod);
 }

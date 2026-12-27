@@ -493,11 +493,12 @@ func add_settings_controls(parent: VBoxContainer) -> Label:
 						&"portable_wall_sky_tint", _wall_sky_tint_before)))
 			parent.add_child(_wall_sky_tint_slider)
 
+	if RenderingServer.get_current_rendering_method() == &"mobile" and _world.look.meadow_print_ready():
+		if _choices.any(func(profile: Profile) -> bool: return profile.meadow_print_strength > 0.):
+			_meadow_slider = _mix_slider(parent, "PortableMeadowPrint", &"meadow_print")
 	if RenderingServer.get_current_rendering_method() == &"mobile" and _world.look.grass_root_contact_ready():
 		if _choices.any(func(profile: Profile) -> bool: return profile.grass_root_contact_by_hour != null):
 			_grass_root_contact_slider = _mix_slider(parent, "PortableGrassRootContact", &"source_grass_root_match")
-		if _choices.any(func(profile: Profile) -> bool: return profile.meadow_print_strength > 0.):
-			_meadow_slider = _mix_slider(parent, "PortableMeadowPrint", &"meadow_print")
 		if _choices.any(func(profile: Profile) -> bool: return profile.grass_blade_by_hour != null):
 			_grass_blade_slider = _mix_slider(parent, "PortableGrassBlade", &"grass_blade_color")
 		if _world.look.foliage_light_available():
@@ -775,7 +776,7 @@ func _refresh_settings() -> void:
 		_grass_root_contact_slider.editable = _grass_palette_available() and _profile.grass_root_contact_by_hour != null
 	if _meadow_slider != null:
 		_meadow_slider.set_value_no_signal(_world.showcase._lighting_scale(&"meadow_print"))
-		_meadow_slider.editable = _grass_palette_available() and _profile.meadow_print_strength > 0.
+		_meadow_slider.editable = _meadow_available()
 	if _grass_blade_slider != null:
 		_grass_blade_slider.set_value_no_signal(_world.showcase._lighting_scale(&"grass_blade_color"))
 		_grass_blade_slider.editable = _grass_palette_available() and _profile.grass_blade_by_hour != null
@@ -800,6 +801,11 @@ func _mix_slider(parent: VBoxContainer, node_name: String, effect: StringName) -
 	parent.add_child(slider)
 	return slider
 
+func _meadow_available() -> bool:
+	# Grass tops are sufficient, even before a map has plant instances.
+	return _profile.meadow_print_strength > 0. and _world.look.stage == 2 and _world.view_mode == "gameplay" \
+		and _world.look.meadow_print_ready() and RenderingServer.get_current_rendering_method() == &"mobile"
+
 func _grass_palette_available() -> bool:
 	return _world.look.stage == 2 \
 		and _world.view_mode == "gameplay" and _world.look.grass_root_contact_ready() \
@@ -810,9 +816,9 @@ func _update_grass_root_contact() -> void:
 	var blades := Vector3.ONE
 	var lift := 0.
 	var pigment := 0.
+	if _meadow_available():
+		pigment = minf(_profile.meadow_print_strength, 1.) * _world.showcase._lighting_scale(&"meadow_print")
 	if _grass_palette_available():
-		if _profile.meadow_print_strength > 0.:
-			pigment = minf(_profile.meadow_print_strength, 1.) * _world.showcase._lighting_scale(&"meadow_print")
 		var hour: float = _world.showcase.hour
 		var amount := DayNight.sample_curve(_profile.grass_root_contact_by_hour, fposmod(hour, 24.) / 24., 0.)
 		contact = clampf(amount, 0., .6) * _world.showcase._lighting_scale(&"source_grass_root_match")

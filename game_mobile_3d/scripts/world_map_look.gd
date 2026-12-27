@@ -659,6 +659,9 @@ func _bind_meadow(material: ShaderMaterial) -> void:
 		material.set_shader_parameter("meadow_page", _meadow_page)
 		material.set_shader_parameter("meadow_print", _meadow_print)
 
+func meadow_print_ready() -> bool:
+	return not _flat_lab and not _turf_materials.is_empty() and level._uses_portable_biome()
+
 func set_meadow_print(amount: float) -> void:
 	if _meadow_print == amount: return
 	_meadow_print = amount

@@ -57,7 +57,7 @@ static func banks(points,key):
 	var far=[]
 	for t:Transform3D in points:
 		var root=t.origin
-		var rim=root.z< -516. if key.y==-550 else root.z> -484.
+		var rim=root.z< -525. if key.y==-550 else root.z> -477.
 		if key.x==-350:rim=root.x> -334.
 		if rim:far.append(t)
 		else:near.append(t)
