@@ -201,6 +201,18 @@ func run(w,path):
 				await wait_frames(20)
 				await snap(w,path,"hud-%d"%lens)
 		return
+	if "backlight" in w.args:
+		for tag in ["pine","edge","shadows","larch","oak","maples","dairy","sycamore"]:
+			var view=treeline(w,tag)
+			if tag in ["pine","edge","larch","oak","maples"]:
+				var y=w.valley.ground(view[0],view[2])
+				view[1]=y+1.68
+				view[4]=y+8.
+			pose(w,view)
+			for m in [420,720,990,1260]:
+				w.set_hour(m)
+				await snap(w,path,"%s-%04d"%[tag,m])
+		return
 	if "oak_portraits" in w.args:
 		var placed={}
 		# Prefer a moderate height on the edge of an open lot. Use the same

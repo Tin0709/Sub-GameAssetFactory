@@ -3,6 +3,15 @@ render_mode world_vertex_coords,cull_disabled,specular_disabled;
 #include "res://scenes/dev/architecture/creek/sightline.gdshaderinc"
 #include "walk_window.gdshaderinc"
 uniform sampler2D atlas : source_color,filter_nearest_mipmap,repeat_disable;
+// Reuse WorldMap's directional response only. The valley owns shadowing
+// and fog, without WorldMap's scene-specific projected sun or lamp masks.
+#define GAF_WORLD_FOLIAGE_LOBE_ONLY
+#include "res://materials/world_map_foliage_light.gdshaderinc"
+uniform float leaf_pass=.2652;
+uniform float crown_depth=0.;
+varying float shell;
+varying vec3 raw_facing;
+varying float through;
 uniform vec3 walker;
 uniform vec3 sky_gain=vec3(1.);
 uniform float wind=1.;
@@ -38,6 +47,11 @@ void vertex(){
      vec2 taper=1.-smoothstep(vec2(half_core),vec2(INSTANCE_CUSTOM.w*.185),abs(offset));
      VERTEX.xz+=core*(radius-half_core)*taper;
  }
+ // Interpolate the open boundary across each voxel face. Scale by the
+ // planted height, so a sapling keeps a readable dark centre.
+ vec2 lateral=abs(VERTEX.xz-root.xz)/max(INSTANCE_CUSTOM.w,1.);
+ float boundary=broadleaf?.29:mix(.185,.073,smoothstep(.44,.95,height));
+ shell=smoothstep(.03,boundary,max(lateral.x,lateral.y));
  float phase=root.x*.45+root.z*.82;
  float sway=sin(2.2*TIME-phase+height*.25);
  VERTEX.xz+=vec2(.092,.04)*wind*sway*height*height;
@@ -46,6 +60,8 @@ void vertex(){
 void fragment(){
  vec4 surface=texture(atlas,UV);
  bool leaf=UV.x<.5;
+ raw_facing=NORMAL;
+ through=leaf?leaf_pass:0.;
  if(has_tips && leaf)surface=texture(oak_tips,UV*vec2(2.,1.));
  float gate=.353;
  if(oak_lift>0. && leaf){
@@ -84,11 +100,28 @@ void fragment(){
      vec3 rim=mix(vec3(.83,1.12,1.28),vec3(1.76,1.41,1.09),sky);
      ALBEDO=ALBEDO*rim+sky_gain*vec3(.005,.014,.009)*(.42+.86*sky);
    }
+   if(crown_depth>0.){
+      // Branch sockets stay cool. Sunlit tips catch a warmer green.
+      float fringe=clamp(.79*shell+.21*rise,0.,1.);
+      vec3 edge=mix(vec3(.51,.63,.82),vec3(1.69,1.35,1.06),fringe);
+      ALBEDO*=mix(vec3(1.),edge,crown_depth);
+      through*=.38+.94*fringe;
+   }
    if(sunlit_needles)n=FRONT_FACING?n:-n;
    NORMAL=normalize(mat3(VIEW_MATRIX)*(n+vec3(0.,sunlit_needles?.49:.32,0.)));
  }else{
    ALBEDO=surface.rgb*vec3(1.23,1.08,.94)*(.65+.72*smoothstep(0.,.22,height));
    if(sunlit_needles)ALBEDO*=mix(vec3(.55,.63,.78),vec3(.84,.84,.87),family);
+   ALBEDO*=mix(vec3(1.),vec3(.63,.79,.96),crown_depth);
  }
  ROUGHNESS=1.;
+}
+
+void light(){
+ float direct=clamp(dot(NORMAL,LIGHT),0.,1.);
+ vec3 weight=vec3(direct);
+ if(LIGHT_IS_DIRECTIONAL && through>0.){
+    weight+=world_foliage_lobe(raw_facing,LIGHT,VIEW,direct,through,1.);
+ }
+ DIFFUSE_LIGHT+=weight*LIGHT_COLOR*(ATTENUATION/PI);
 }

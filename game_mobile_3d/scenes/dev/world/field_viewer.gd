@@ -17,6 +17,9 @@ var bloom_style=Bloom.SWATHS
 var blades=false
 var mixed="plain_stand" not in OS.get_cmdline_user_args()
 
+var conifer_depth=.78
+var hardwood_depth=.47
+
 func open(body):
 	add_child(forest)
 	var source=preload("../wilderness/windmill.gd").private_source().root
@@ -40,6 +43,16 @@ func open(body):
 		oaks=preload("field_oaks.gd").new()
 		add_child(oaks)
 		oak_ok=oaks.open()
+	if "closed_leaves" in args or "flat_leaf" in args:
+		conifer_depth=0.
+		hardwood_depth=0.
+	elif "edge_leaf" in args or "wash_leaf" in args:
+		conifer_depth=1. if "edge_leaf" in args else .58
+		hardwood_depth=conifer_depth
+	for stand in [forest if pine_ok else null,oaks if oak_ok else null]:
+		if not stand:continue
+		stand.canopy.set_shader_parameter("leaf_pass",.48 if "warm_leaves" in args else .0 if "closed_leaves" in args else .2652)
+		if "still_leaf" in args:stand.canopy.set_shader_parameter("wind",0.)
 	print("Creek local viewer · ground ",blades," · spruce ",pine_ok," · oak ",oak_ok)
 	return blades or pine_ok or oak_ok
 
@@ -130,9 +143,11 @@ func light_at(light):
 	var hour=light.minutes/60.
 	var day=smoothstep(5.25,7.6,hour)*(1.-smoothstep(16.85,20.4,hour))
 	if pine_ok:
+		forest.canopy.set_shader_parameter("crown_depth",conifer_depth*day)
 		var tint=Forest.canopy_tint(hour,.32*day)
 		forest.canopy.set_shader_parameter("sky_gain",Vector3.ONE.lerp(tint,.74))
 	if oak_ok:
+		oaks.canopy.set_shader_parameter("crown_depth",hardwood_depth*day)
 		oaks.canopy.set_shader_parameter("sky_gain",Forest.canopy_tint(hour,.32*day))
 	if blades:
 		var tip=Forest.grass_blade_gain(hour,.46*day)
