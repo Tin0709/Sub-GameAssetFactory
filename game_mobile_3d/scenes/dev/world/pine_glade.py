@@ -61,7 +61,8 @@ def carve(x,z,height,kind,water,flow,x0,z0,spline):
     ribs=np.maximum.reduce([swell(-408,-502,9,3,-.58),
         swell(-392,-498,3.6,4.,-.2),swell(-385,-527,9.,2.4,.26),
         swell(-344,-516,4.7,2.2,.5),swell(-339,-513,3.,1.4,.62),
-        swell(-321,-477,6.7,2.4,-.54),swell(-305,-496,2.,1.6)])
+        swell(-321,-477,6.7,2.4,-.54),swell(-305,-496,2.,1.6),
+        swell(-313,-504,4.9,2.36,-.28),swell(-315,-502,2.3,1.48,.45)])
     fold=np.maximum(0.,ribs+.19*edge)
     rough=smooth((rim-1.)/7.)
     shelf=WATER+.08+.096*rim+grain+rough*(.36*np.sin(.16*u+.21*v)+.21*np.cos(.37*v-.06*u))
@@ -84,7 +85,7 @@ def carve(x,z,height,kind,water,flow,x0,z0,spline):
     stand=np.maximum.reduce([swell(-357,-527,12.,12.,-.21),
         swell(-320,-513,8.1,8.9,.43),swell(-371,-474,11.,14.,.06)])
     glade=(clear+.087*wave+.09*edge-.62*np.maximum(0.,stand)>0.)|(rim<5.)
-    soil[glade]=np.where((wave+.64*np.sin(u*.14+v*.06)>-.18)[glade],0,2)
+    soil[glade]=np.where((wave+.64*np.sin(u*.14+v*.06)>-.67)[glade],0,2)
     rock=(ribs+.28*edge>0.) & (rim>1.)
     soil[rock]=15
     sand=(rim<1.75+.46*wave+.24*edge) & ~rock
@@ -93,6 +94,10 @@ def carve(x,z,height,kind,water,flow,x0,z0,spline):
         swell(-403,-520,5.,3.,.27),swell(-365,-505,6.,4.,.18)])
     soil[~rock & ((apron+.21*edge>0.)|sand)]=9
     soil[(sand & (np.sin(.21*u+.52*v)+wave>.24))|((ford<1.32+.23*edge)&(rim<3.7))]=5
+    # Scour a narrow gravel toe into the bare earth. Keep a strip
+    # of grass where tread and exposed mud nearly meet at the bend.
+    soil[(soil==9) & (rim<=1.45) & (np.cos(u*.31+v*.37)+.37*edge>-.44)]=5
+    soil[(soil==9) & (rim>2.) & (path<2.26)]=0
     soil[wet]=4
     flow[window][wet]=0
     water[window][wet]=WATER
