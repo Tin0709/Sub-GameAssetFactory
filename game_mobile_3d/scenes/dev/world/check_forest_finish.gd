@@ -318,6 +318,34 @@ func follow_mist(w):
 	quit(1 if faults else 0)
 
 var reference:Image
+func turn_crown(w):
+	var dir=OS.get_cmdline_user_args()[0]
+	w.set_camera(0)
+	w.teleport(-426.,-514.)
+	w.get_node("Interface").hide()
+	w.street.zoom=2.7
+	for i in range(5):
+		w.street.pitch=[.23,.38,.54,.65,1.05][i]
+		for h in [420,930,1260]:
+			w.street.orbit=atan2(12.,16.)+(1.6 if h==930 else 0.)
+			w.set_hour(h)
+			await frames(14)
+			print("PROOF crown ",i," ",h," near ",w.camera.near," size ",w.camera.size)
+			if "short_near" not in w.args:
+				var bottom=(25.-w.camera.near)*sin(w.street.pitch)-w.camera.size*.5*cos(w.street.pitch)
+				check_value("foreground covered",bottom>15.,true)
+			if "clear_sky_edge" not in w.args and w.look.fog_on and i==0:
+				check_value("ridge fog",w.look.horizon and w.look.horizon.visible,true)
+			var file=dir+"/low%d-%04d.jpg"%[i,h]
+			check_value("save",preload("review_color.gd").capture(root).save_jpg(file,.962),OK)
+	for lens in [1,2,3,4,0]:
+		w.set_camera(lens)
+		await frames(5)
+		check_value("no mist sheet outside low angle",not w.look.horizon or not w.look.horizon.visible,true)
+		if lens==0:check_value("original game plane",w.camera.near,-8.)
+	print("PROOF corners ",faults.size())
+	quit(0 if faults.is_empty() else 1)
+
 func zoom_walk(w):
 	var look=w.look
 	var dir=OS.get_cmdline_user_args()[0]
@@ -339,6 +367,8 @@ func zoom_walk(w):
 			var actual=w.camera.size
 			check_value("span",actual,float(span))
 			check_value("phase weight",look.phase.active,look.phase.phase_weight(h/60.)>0.)
+			for mat in [w.valley.flora.mat,w.valley.flora.canopy_mat,w.valley.flora.deadwood]:
+				if mat and "clear_branches" not in w.args:check_value("branch air",look.receivers.has(mat),true)
 			if not look.phase.active:continue
 			var observed=look.phase._native._statistics_blur_scale()
 			var expected=1. if fixed else Clock.zoom_response(look.row.signals.zoom_kernel,actual)
@@ -363,6 +393,9 @@ func run():
 	if not w.look or not w.look.active:
 		print("PROOF no gameplay lighting")
 		quit(1)
+		return
+	if "turn_crown" in OS.get_cmdline_user_args():
+		await turn_crown(w)
 		return
 	if "zoom_walk" in OS.get_cmdline_user_args():
 		await zoom_walk(w)

@@ -287,7 +287,7 @@ func set_camera(which):
 	if which==3:fly=street.target
 	if which==4:
 		fly=Vector3(valley.offset.x+valley.span.x*.5,0,valley.offset.y+valley.span.y*.5)
-	# The gameplay orbit only renders the first 72 m.
+	# Walking uses the local stands. The overview is for long lenses.
 	valley.flora.overview.visible=which!=0
 	if valley.backdrop and valley.backdrop.visible!=(which<3):
 		valley.backdrop.visible=which<3
@@ -519,6 +519,12 @@ func _process(dt):
 		street.cam_y=lerpf(street.cam_y,pos.y,1.-exp(-dt*17.))
 		if lens_id==0:street.target.y=street.cam_y
 		street.frame_view()
+		if lens_id==0 and "short_near" not in args:
+			# Watch the lower edge of the orthographic frame. An elevated
+			# bank can put tree tops behind the eye without occluding Jade.
+			var height=15.65+2.6*smoothstep(11.,24.,camera.size)
+			var run=height+.5*camera.size*cos(street.pitch)
+			camera.near=clampf(25.-run/maxf(.21,sin(street.pitch)),-132.,-8.)
 	else:
 		if lens_id!=4:
 			var v=Input.get_vector("move_left","move_right","move_forward","move_backward")

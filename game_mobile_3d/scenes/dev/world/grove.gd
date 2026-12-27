@@ -4,6 +4,7 @@ const OUTCROP=7
 const Deadfall=preload("deadfall.gd")
 var damp_wood=false
 var fallen={}
+var deadwood:ShaderMaterial
 var log_shadows=false
 var wet_stones=false
 var fit_ledge=false
@@ -214,6 +215,7 @@ func setup(m,t):
 	log_shadows=damp_wood and "timber_shadow" in args
 	wet_stones=printed and m.mode=="World" and "old_stream" not in args and "dry_stones" not in args
 	var wood=Deadfall.new() if damp_wood else null
+	deadwood=wood.mat if wood else null
 	for k in 18:
 		if damp_wood and k in [13,16]:
 			var brackets=wood.rooted and "old_brackets" not in args

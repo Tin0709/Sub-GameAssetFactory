@@ -17,6 +17,7 @@ var _player_light
 var mist
 var phase
 var forest_sky
+var horizon:MeshInstance3D
 var _forest_expected={}
 var unavailable_reason=""
 var atmosphere_review="combined"
@@ -200,7 +201,10 @@ func air_ready(ready,error):
 	var v=level.valley
 	var p=level.street.plan
 	var mats=[p.clay]+walker.surfaces
-	if v:mats.append_array([v.mat,v.park,v.flora.mat,v.flora.canopy_mat])
+	if v:
+		mats.append_array([v.mat,v.park])
+		if "clear_branches" not in level.args:
+			mats.append_array([v.flora.mat,v.flora.canopy_mat,v.flora.deadwood])
 	elif p.country:
 		var land=p.country
 		mats.append_array([land.mat,land.props.clay,land.wear.clay,land.field.material,land.gear.mat])
@@ -287,6 +291,7 @@ func crown_sky(amount:float):
 		stand.canopy.set_shader_parameter("needles",Vector2(tint,peak)*scale)
 
 func leave():
+	if horizon:horizon.hide()
 	crown_sky(0.)
 	walker.restore()
 	drift.stop()
@@ -547,7 +552,41 @@ func sync():
 	phase.source_order=row.order
 	phase.refresh()
 
+# At shallow walk angles, gaps between peaks at the far clip plane
+# used to expose the solid clear colour behind the fog volume. End
+# these rays in the same final slice as the most distant solids.
+func far_bank():
+	var cam=level.camera
+	var draw_edge=active and not wide and level.valley and fog_on and not receivers.is_empty() and "clear_sky_edge" not in level.args
+	if draw_edge:
+		var dip=cam.global_basis.z.y
+		draw_edge=(cam.far-25.)*dip-.5*cam.size<62.
+	if not draw_edge:
+		if horizon:horizon.hide()
+		return
+	if not horizon:
+		var sheet=QuadMesh.new()
+		var mat=ShaderMaterial.new()
+		mat.shader=Shader.new()
+		mat.shader.code="""shader_type spatial;
+render_mode unshaded,fog_disabled,depth_draw_never;
+#include "res://materials/world_map_mist.gdshaderinc"
+void fragment(){
+	vec4 mist=gaf_surface_mist(SCREEN_UV,-VERTEX.z,INV_VIEW_MATRIX[3].xyz,-INV_VIEW_MATRIX[2].xyz,vec2(PROJECTION_MATRIX[0][0],PROJECTION_MATRIX[1][1]));
+	ALBEDO=mix(vec3(.035,.061,.072),mist.rgb,mist.a);
+}"""
+		sheet.material=mat
+		horizon=MeshInstance3D.new()
+		horizon.name="FarBank"
+		horizon.mesh=sheet
+		horizon.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		cam.add_child(horizon)
+	horizon.position.z=.02-cam.far
+	horizon.scale=Vector3(cam.size*cam.get_viewport().get_visible_rect().size.aspect(),cam.size,1.)*1.002
+	horizon.show()
+
 func update_fog(dt:=0.):
+	far_bank()
 	if active:
 		if dt>0.:adjust_pool(dt)
 		drift.tick(dt,level.camera.global_position)

@@ -5,7 +5,7 @@ const BARK=0
 const LICHEN=1
 const WHITE=2
 const face=["5a3726","68452c","46301e","87593a"]
-var mat=StandardMaterial3D.new()
+var mat=ShaderMaterial.new()
 var block=BoxMesh.new().get_mesh_arrays()
 var st=SurfaceTool.new()
 var rooted="bare_bark" not in OS.get_cmdline_user_args()
@@ -34,10 +34,16 @@ func _init():
 			var green=["51672d","647639","86923d","738635"]
 			sheet.set_pixel(32+x,32+z,Color(green[rng.randi()&3]) if x<21 else Color.WHITE)
 	sheet.generate_mipmaps()
-	mat.albedo_texture=ImageTexture.create_from_image(sheet)
-	mat.texture_filter=BaseMaterial3D.TEXTURE_FILTER_NEAREST_WITH_MIPMAPS
-	mat.vertex_color_use_as_albedo=true
-	mat.roughness=1.
+	# Same opaque wood as in flight. The orthographic lens can also
+	# bind this shader to the shared atmospheric volume.
+	mat.shader=Shader.new()
+	mat.shader.code="""shader_type spatial;
+uniform sampler2D bark:source_color,filter_nearest_mipmap,repeat_enable;
+void fragment(){
+	ALBEDO=texture(bark,UV).rgb*COLOR.rgb;
+	ROUGHNESS=1.;
+}"""
+	mat.set_shader_parameter("bark",ImageTexture.create_from_image(sheet))
 
 func piece(x,y,z,w,h,d,kind=BARK,tint="ffffff",upright=false):
 	var center=Vector3(x,y,z)

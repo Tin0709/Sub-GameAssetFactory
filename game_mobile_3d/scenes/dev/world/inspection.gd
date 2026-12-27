@@ -2264,7 +2264,7 @@ func measure(w,path):
 		if ford:shots=["idle","walk","run"]
 		if "timberspeed" in w.args:shots=["ridge_log","axe","foot","reeds"]
 		if "lane_speed" in w.args:shots=["maple","sill","block","terrace","supper","lanterns"]
-		if "air_speed" in w.args:shots=COUNTER_WALK if "glass_walk" in w.args else FOG_WALK.keys()
+		if "air_speed" in w.args:shots=COUNTER_WALK if "glass_walk" in w.args else ["fir"] if "fir_hold" in w.args else FOG_WALK.keys()
 		if "curb_speed" in w.args:shots=["post","walk","high","cross","mail"]
 		if "sprint" in w.args:shots=["travel","boost"]
 		if "narrow" in w.args:w.valley.frame_budget_usec=640
@@ -2277,6 +2277,9 @@ func measure(w,path):
 			elif "air_speed" in w.args:
 				if "glass_walk" in w.args:counter_camera(w,key)
 				else:fog_camera(w,key)
+				if "wide_fog" in w.args:
+					w.street.zoom=2.7
+					w.street.pitch=.48 if key in ["grove","fir","lawn"] else asin(.6)
 				w.set_hour(990 if "canopy" in w.args else 1260)
 			elif county_edge:
 				for mark in WOODLOT:
@@ -2332,7 +2335,7 @@ func measure(w,path):
 			var times=[]
 			var last=Time.get_ticks_usec()
 			var running=key in ["travel","boost"]
-			for i in (1000 if running else 300):
+			for i in (1000 if running or "fir_hold" in w.args else 300):
 				if "pine_ascent" in w.args:w.fly.y=80.+460.*sin(PI*i/299.)
 				if "ascend" in w.args:
 					w.fly.y=34.+545.*sin(PI*i/299.)
