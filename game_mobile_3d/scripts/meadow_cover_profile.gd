@@ -7,6 +7,9 @@ extends Resource
 ## Contrast and turf wrap on stepped wheel tracks when the height mask exists.
 @export_range(0.,1.,.01) var track_relief:=0.
 @export_range(0.,1.,.01) var opening:=0.
+## Share of the meadow pattern followed by short infill grass. A zero
+## value keeps this layer intact on maps without a matching plant layout.
+@export_range(0.,1.,.01) var understory_response:=0.
 ## Share of the grass foot's illumination returned to upper blades.
 @export_range(0.,1.,.01) var lantern_fill:=0.
 @export_range(-1.,1.,.01) var thin_start:=-.21

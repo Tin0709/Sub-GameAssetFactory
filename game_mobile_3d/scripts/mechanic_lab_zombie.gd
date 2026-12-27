@@ -3480,6 +3480,8 @@ func _update_landing_forces(delta: float, sabre_finisher: bool, supported: bool,
 			_release_blast_head(delta, motion)
 		else:
 			_blast_step_supported = _damp_blast_step(delta, motion)
+			if _blast_step_supported:
+				roll_weight = maxf(roll_weight, move_toward(_roll_damping_weight, 1.0, delta / DEATH_LANDING_BLEND_TIME))
 	var wall_gravity := _update_wall_brace(delta, motion)
 	# A slow corpse propped on its upper body can take seconds for its
 	# feet to come down. Restore some flight gravity until it rolls off.

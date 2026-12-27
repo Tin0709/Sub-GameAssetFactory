@@ -908,7 +908,13 @@ func understory(groups:Dictionary,x:int,z:int,y:float,rim:bool,grade:=0):
 		d=sin(turn)*width
 		if rim:socket=(.45-maxf(absf(rx-x-.5),absf(rz-z-.5)))/width
 	if not groups.has(kind):groups[kind]=PackedFloat32Array()
-	groups[kind].append_array(PackedFloat32Array([c,0.,d,rx,0.,h,0.,y-.03,-d,0.,c,rz,turn,socket,0.,1.]))
+	# Short infill used to close the same gaps the tall fans opened.
+	# Sample the shared fields at the root, independent of streaming order.
+	var cover:=1.
+	if drifts and cover_profile and cover_profile.understory_response>0.:
+		var local_cover:=cover_profile.fan_cover(drift.get_noise_2d(rx,rz),belt.get_noise_2d(rx,rz),seed)
+		cover=lerpf(1.,local_cover,cover_profile.understory_response)
+	groups[kind].append_array(PackedFloat32Array([c,0.,d,rx,0.,h,0.,y-.03,-d,0.,c,rz,turn,socket,0.,cover]))
 
 func shrub(groups:Dictionary,p:Vector3,s:float,yaw:float,rim:bool):
 	var seed=hash(Vector2i(floori(p.x),floori(p.z)))
