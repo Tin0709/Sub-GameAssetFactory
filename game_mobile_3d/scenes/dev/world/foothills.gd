@@ -4,6 +4,7 @@ extends Node3D
 const BANDS=[0.,6.,18.,39.,72.,112.,162.,232.,321.,445.,615.,836.,1100.]
 # Same roots as the distant cards, only the near strip gets a volume.
 # Never register these batches with the walkable survey or the atlas.
+var shore={}
 var fringe={}
 var loaded={}
 var border=Node3D.new()
@@ -24,8 +25,11 @@ func build(world):
 	var paved=world.mat.shader.code.contains("#define HOMESTEAD") and "paper_ground" not in args
 	shader.set_shader_parameter("paved",paved)
 	if paved:
-		for key in ["plate_scale","relief","wash_plate"]:
+		shader.set_shader_parameter("printed","fold_checker" not in args)
+		if "freeze_river" in args:shader.set_shader_parameter("water_clock",4.17)
+		for key in ["plate_scale","relief","wash_plate","lawn","shade","seed_head","loam","ink_strength"]:
 			shader.set_shader_parameter(key,world.mat.get_shader_parameter(key))
+	var level_water=paved and "fold_checker" not in args and "sloped_banks" not in args
 	var sparse="empty_folds" in args
 	var span_3d=0. if "paper_edge" in args else 81. if "deep_edge" in args else 36. if "thin_edge" in args else 49.
 	var card=QuadMesh.new()
@@ -80,6 +84,7 @@ func build(world):
 				var lift=smoothstep(0.,223.,d)
 				var height=lerpf(edge,rise,lift*channel)
 				height+=smoothstep(0.,75.,d)*(1.-lift)*ridge*2.5*channel
+				if level_water and d>0. and brook<=(6.5 if vertical else 6.):height=water
 				var j=points.size()
 				points.append(Vector3(p.x,height,p.y))
 				paint.append(Vector2(d,side))
@@ -133,10 +138,38 @@ func build(world):
 				vertices.append_array(points.slice(first,last))
 				primary.append_array(paint.slice(first,last))
 				secondary.append_array(surface.slice(first,last))
-				if not b:continue
+			# Insert the waterline only where the creek cuts one coarse quad.
+			# Keep both the far mesh and the tree seeding lattice unchanged.
+			var margin=6.5 if vertical else 6.
+			var pool=-1.55 if vertical else -4.05
+			for b in range(1,BANDS.size()):
 				for i in cells:
 					var k=(b-1)*(cells+1)+i
-					indices.append_array(PackedInt32Array([k,k+1,k+cells+2,k,k+cells+2,k+cells+1]))
+					var l=k+cells+1
+					var left=absf(secondary[k].x)
+					var right=absf(secondary[k+1].x)
+					if level_water and minf(left,right)<margin and maxf(left,right)>margin:
+						var cut=inverse_lerp(left,right,margin)
+						var q=vertices.size()
+						for index in [k,l]:
+							var waterline=vertices[index].lerp(vertices[index+1],cut)
+							waterline.y=pool
+							vertices.append(waterline)
+							primary.append(primary[index])
+							secondary.append(secondary[index].lerp(secondary[index+1],cut))
+						indices.append_array(PackedInt32Array([k,q,q+1,k,q+1,l,q,k+1,l+1,q,l+1,q+1]))
+						if b==1:
+							# The streamed skirt is sampled at metre intervals.
+							# Store only the three short runs changed by the cuts.
+							for step in 5:
+								var ends=Vector2.ZERO
+								for end in 2:
+									var r=(step+end)*.2
+									ends[end]=lerpf(vertices[k].y,pool,r/cut) if r<cut else lerpf(pool,vertices[k+1].y,(r-cut)/(1.-cut))
+								var base=vertices[k]
+								shore[Vector2i(Vector2(base.x,base.z)+along*step)]=ends
+					else:
+						indices.append_array(PackedInt32Array([k,k+1,l+1,k,l+1,l]))
 			var base=ArrayMesh.new()
 			var trees=rows[start/stride]
 			var arrays=[]
@@ -164,3 +197,16 @@ func build(world):
 				row.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 				row.extra_cull_margin=19.
 				add_child(row)
+
+# tiles.py spans each detailed column up to the old five metre chord.
+# Lower the top AND base of that vertical join to follow the new banks.
+func fit_shore(world,strip:PackedVector3Array):
+	if shore.is_empty():return
+	for i in range(0,strip.size(),4):
+		var key=Vector2i(roundi(strip[i].x),roundi(strip[i].z))
+		if not shore.has(key):continue
+		var y=world.ground(key.x,key.y)
+		var levels=shore[key]
+		for j in 2:
+			strip[i+j].y=maxf(y,levels[j])
+			strip[i+3-j].y=minf(y,levels[j])-.018

@@ -514,6 +514,9 @@ func upload_survey(plan):
 
 	if mode=="World" and "--flat-water" not in OS.get_cmdline_user_args():
 		mat.set_shader_parameter("bank_rise",bank_rise())
+	if backdrop and backdrop.ground_material.get_shader_parameter("printed"):
+		for param in ["bank_rise","depth_wash","domain"]:
+			backdrop.ground_material.set_shader_parameter(param,mat.get_shader_parameter(param))
 	if park.shader:
 		for param in ["bank_rise","survey","domain","fleck","plot_contact","aged","yard_shading","banks","aggregate"]:
 			park.set_shader_parameter(param,mat.get_shader_parameter(param))
@@ -566,7 +569,9 @@ func surface(key,detail:=false):
 		var first=v.size()-SIDE_VERTS*4
 		for side in ACROSS.size():
 			var start=first+side*SIDE_VERTS
-			edges.append(v.slice(start,start+SIDE_VERTS))
+			var edge=v.slice(start,start+SIDE_VERTS)
+			if backdrop and not sizes.has(key+ACROSS[side]):backdrop.fit_shore(self,edge)
+			edges.append(edge)
 		v.resize(first)
 		rim_data[key]=edges
 		rim_dirty=true

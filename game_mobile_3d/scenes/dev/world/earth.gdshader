@@ -19,20 +19,6 @@ uniform vec3 sun_axis;
 uniform float day;
 uniform float low_sun;
 varying vec3 p;
-// Conservative angular horizon, not a second rendered view. Rising
-// distances keep the footprint compact on mobile. The first 3 samples
-// keep narrow streams sheltered, the last two pick up the far shore.
-float open_sky(vec3 ray){
- float crest=-1.;
- float step_m=2.;
- for(int i=0;i<6;i++){
-    vec2 uv=(p.xz-domain.xy+ray.xz*step_m)/domain.zw;
-    float h=textureLod(bank_rise,uv,0.).r;
-    crest=max(crest,(h-p.y)/step_m);
-    step_m*=1.96;
- }
- return smoothstep(-.085,.09,ray.y-crest);
-}
 const vec3 pigments[20]=vec3[20](
  vec3(.51,.63,.24),vec3(.305,.457,.205),vec3(.63,.659,.297),vec3(.57,.52,.363),
  vec3(.145,.379,.397),vec3(.758,.68,.48),vec3(.688,.552,.271),vec3(.418,.519,.158),
@@ -60,14 +46,7 @@ uniform float ink_strength=1.;
 vec3 turf_color(int k){
  return k==1?shade:(k==2?seed_head:lawn);
 }
-vec3 paint_turf(vec3 color,float value,float tone){
- float a=ink_strength*value;
- return color+max(a,0.)*vec3(.41,.305,.062)+min(a,0.)*vec3(.33,.223,-.057)
-             +tone*vec3(.107,.065,-.046);
-}
-vec3 paint_loam(vec3 color,float value){
- return color+ink_strength*(max(value,0.)*vec3(.397,.359,.24)+min(value,0.)*vec3(.42,.383,.246));
-}
+#include "res://scenes/dev/world/meadow_ink.gdshaderinc"
 vec3 paint_shale(vec3 color,float value){
  return color+ink_strength*(max(value,0.)*vec3(.414,.372,.307)+min(value,0.)*vec3(.51,.49,.406));
 }
@@ -132,6 +111,7 @@ vec2 bank_texel(vec3 pos,vec3 surface_normal){
  return (floor((pos.xz-surface_normal.xz*.012)*16.)+.5)/16.;
 }
 #include "res://scenes/dev/world/county_paving.gdshaderinc"
+#include "res://scenes/dev/world/creek_surface.gdshaderinc"
 void fragment(){
  vec3 n=normalize(cross(dFdx(p),dFdy(p)));
  vec3 eye=PROJECTION_MATRIX[3].w>.5?INV_VIEW_MATRIX[2].xyz:CAMERA_POSITION_WORLD-p;
@@ -908,10 +888,7 @@ void fragment(){
 #ifdef HOMESTEAD
    if(water_clock>=0.)clock=water_clock;
 #endif
-   float phase=fract(clock*.295);
-   vec2 scale=vec2(1.85,5.5);
-   float ripple=mix(tex((plane-drift*phase)*scale),
-                    tex((plane-drift*fract(phase+.5))*scale),abs(phase*2.-1.));
+   float ripple=moving_water(clock,plane,drift);
    float shallow=1.-smoothstep(.55,.921,loc.b);
 #ifdef HOMESTEAD
    if(brook>0.){
@@ -925,15 +902,7 @@ void fragment(){
    }
 #endif
    float grazing=1.-abs(dot(normalize(CAMERA_POSITION_WORLD-p),n));
-   float sheen=smoothstep(.18,.94,grazing+ripple*.24);
-   dye=mix(vec3(.122,.321,.333),vec3(.385,.578,.481),shallow);
-   dye=mix(dye,vec3(.531,.706,.773),sheen*.69);
-   // A gravel bed shows through the shallows. A calm oxbow carries
-   // fewer froth streaks than the drop at a moving reach.
-   float gravel=smoothstep(-.22,.43,mottled+.42*grain);
-   vec3 under=vec3(.416,.39,.256)+vec3(.245,.254,.237)*gravel;
-   under+=detail*marks16.g*vec3(.56,.52,.46);
-   dye=mix(dye,under,shallow*(.55-.36*sheen));
+   dye=bed_color(grazing,ripple,shallow,mottled,grain,detail,marks16);
    float foam=smoothstep(.28,.46,ripple)*(.12+.21*shallow)*(still?.16:1.);
    bool frothy=reach!=0;
 #ifdef HOMESTEAD
@@ -1021,13 +990,8 @@ void fragment(){
       float fresnel=rake*rake*rake;
       ray.xz+=vec2(ripple,broad)*.082;
       ray.y+=.129*ripple+.04*grain;
-      float sky=open_sky(ray);
-      float warmth=smoothstep(.17,1.,dot(ray,sun_axis))*low_sun;
-      vec3 light=mix(haze,zenith,smoothstep(.0,.63,ray.y));
-      light=mix(light,vec3(1.,.66,.37),warmth*.61);
-      float tint=(.062+.523*fresnel)*(1.-foam)*(1.-.39*shallow);
-      EMISSION=light*tint*sky*(.23+.61*day);
-      dye*=1.-tint*(.45-.09*sky);
+      float sky=open_sky(ray,p);
+      EMISSION=river_light(ray,sky,fresnel,foam,shallow,dye);
    }
    ao=1.;
    variation=grain*.029+ripple*.135+patchwork*.15;

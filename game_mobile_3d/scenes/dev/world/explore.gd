@@ -104,7 +104,11 @@ func lighting()->void:
 	for receiver in [terrain.mat,terrain.park,terrain.flora.mat,terrain.flora.canopy_mat,terrain.flora.skyline]:
 		receiver.set_shader_parameter("night_return",cast)
 	if terrain.flora.viewer:terrain.flora.viewer.night_at(cast)
-	for ground in [terrain.mat,terrain.park]:
+	var grounds=[terrain.mat,terrain.park]
+	if terrain.backdrop:
+		grounds.append(terrain.backdrop.ground_material)
+		terrain.backdrop.ground_material.set_shader_parameter("night_return",cast)
+	for ground in grounds:
 		if not ground.shader:continue
 		var sheen=creek_light and lab.lighting.lit and terrain.mode=="World" and not "--flat-water" in OS.get_cmdline_user_args()
 		ground.set_shader_parameter("sky_sheen",sheen)

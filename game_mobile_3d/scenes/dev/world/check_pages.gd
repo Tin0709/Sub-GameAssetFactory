@@ -14,18 +14,41 @@ func check_backdrop(v):
 			if p.x in [lo.x,hi.x] or p.y in [lo.y,hi.y]:border[p]=vertex.y
 	var found={}
 	var worst=0.
+	var sections=0
 	for node in v.backdrop.get_children():
 		if node==v.backdrop.border:continue
 		assert(node.cast_shadow==GeometryInstance3D.SHADOW_CASTING_SETTING_OFF)
 		if not node is MeshInstance3D:continue
-		for vertex in node.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]:
+		var arrays=node.mesh.surface_get_arrays(0)
+		var points=arrays[Mesh.ARRAY_VERTEX]
+		var uv=arrays[Mesh.ARRAY_TEX_UV]
+		var bank=arrays[Mesh.ARRAY_TEX_UV2]
+		var indices=arrays[Mesh.ARRAY_INDEX]
+		if v.backdrop.ground_material.get_shader_parameter("printed") and "sloped_banks" not in OS.get_cmdline_user_args():
+			for i in range(0,indices.size(),3):
+				var id=indices[i]
+				var west=uv[id].y<1.5
+				var width=6.5 if west else 6.
+				var wet=false
+				var dry=false
+				for j in 3:
+					var edge=absf(bank[indices[i+j]].x)
+					if edge<width-.004:wet=true
+					if edge>width+.004:dry=true
+				if not wet:continue
+				assert(not dry)
+				sections+=1
+				for j in 3:
+					var water=points[indices[i+j]]
+					assert(absf(water.y-(-1.55 if west else -4.05))<.051)
+		for vertex in points:
 			var p=Vector2i(roundi(vertex.x),roundi(vertex.z))
 			if not border.has(p):continue
 			var err=absf(vertex.y-border[p])
 			if err>.002:print("Backdrop seam ",p," ",vertex.y," expected ",border[p])
 			worst=maxf(worst,err)
 			found[p]=1
-	print("Backdrop anchors ",found.size()," gap ",worst)
+	print("Backdrop anchors ",found.size()," gap ",worst," wet faces ",sections)
 	return found.size()==1400 and worst<.002
 
 func check_fringe(v):
@@ -70,6 +93,8 @@ func audit():
 	var poses=[Vector3(-899,0,-749),Vector3(1099,0,-749),Vector3(1099,0,749),Vector3(-899,0,749),
 		Vector3(-201,0,-97),Vector3(-155,0,-105),Vector3(-105,0,-82),Vector3(-70,0,-122),Vector3(500,0,650),Vector3(614,16,405)]
 	for i in range(-340,372,19):poses.append(Vector3(i,0,sin(i*.023)*96.))
+	var fitted={}
+	poses.append_array([Vector3(-894,0,-258),Vector3(828,0,744)])
 	var checks=0
 	for point in poses:
 		v.refresh(point,true)
@@ -96,10 +121,29 @@ func audit():
 				for direction in v.ACROSS:
 					if (v.sizes.has(key+direction) or v.backdrop) and not v.near.has(key+direction):joins+=1
 			assert(v.rim_node.mesh.surface_get_array_len(0)==joins*v.SIDE_VERTS)
+			if v.backdrop and (point.x==-894 or point.x==828):
+				for key in v.rim_data:
+					for side in v.ACROSS.size():
+						if v.sizes.has(key+v.ACROSS[side]):continue
+						var edge=v.rim_data[key][side]
+						for i in range(0,edge.size(),4):
+							var site=Vector2i(roundi(edge[i].x),roundi(edge[i].z))
+							if not v.backdrop.shore.has(site):continue
+							var height=v.ground(site.x,site.y)
+							for j in 2:
+								var y=v.backdrop.shore[site][j]
+								if v.kind(site.x,site.y)==4:
+									assert(absf(y-(-1.55 if point.x==-894 else -4.05))<.002)
+								assert(absf(edge[i+j].y-maxf(y,height))<.002)
+								assert(absf(edge[i+3-j].y-minf(y,height)+.018)<.002)
+							fitted[site]=true
 			if point.x==614:
 				assert(v.near.has(Vector2i(550,400)) and v.near.has(Vector2i(600,400)))
 				for vertex in v.rim_node.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]:
 					assert(vertex.x!=600. or vertex.z<425. or vertex.z>430.)
 		await process_frame
+	if v.backdrop and not v.old_rims:
+		assert(fitted.size()==v.backdrop.shore.size())
+		print("Waterline joins ",fitted.size())
 	print("PASS ",checks," unique terrain covers including park, partial page, corners and moving origin")
 	quit()
