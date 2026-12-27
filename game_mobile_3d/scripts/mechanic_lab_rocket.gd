@@ -285,14 +285,21 @@ func setup(group,mixer,view):
     mat.shader=Shader.new()
     mat.shader.code="""
 shader_type spatial;
-render_mode unshaded,blend_add,cull_disabled,depth_draw_never,depth_test_disabled;
-uniform sampler2D zbuf : hint_depth_texture,filter_nearest;
+render_mode unshaded,blend_add,cull_disabled,depth_draw_never;
 uniform float age;
 uniform float wave_gain = 1.;
 #include "res://materials/mechanic_lab_ground_slam_cover.gdshaderinc"
 varying vec2 floor_pos;
 void vertex(){
  floor_pos=VERTEX.xz;
+ // Test against opaque geometry without forcing a depth copy on Mobile.
+ // Bias only depth, preserving the projected footprint at every camera angle.
+ vec4 view_pos=MODELVIEW_MATRIX*vec4(VERTEX,1.);
+ vec4 clip=PROJECTION_MATRIX*view_pos;
+ view_pos.z=min(view_pos.z+1.225,-0.05);
+ vec4 biased=PROJECTION_MATRIX*view_pos;
+ clip.z=biased.z/biased.w*clip.w;
+ POSITION=clip;
 }
 void fragment(){
  float r=length(floor_pos);
@@ -305,11 +312,8 @@ void fragment(){
  float glow=exp(-abs(d)*12.);
  float inner=0.3*exp(-abs(d+0.18)*32.);
  ALBEDO=vec3(1.,0.74,0.34)*line+vec3(1.,0.32,0.035)*(glow+inner+0.85*exp(-r*r*1.5-age*15.));
- float z=textureLod(zbuf,SCREEN_UV,0.0).r;
- vec4 hit=INV_PROJECTION_MATRIX*vec4(SCREEN_UV*2.-1.,z,1.);
- float cover=hit.z/hit.w-VERTEX.z;
  ALBEDO *= 3.2;
- ALPHA=wave_gain*(1.-smoothstep(0.08,0.32,age))*(1.-smoothstep(0.95,1.5,cover));
+ ALPHA=wave_gain*(1.-smoothstep(0.08,0.32,age));
 }
 """
     # Above foliage and contact sparks, below combat glyphs.
