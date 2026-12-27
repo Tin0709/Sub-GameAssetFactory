@@ -18,6 +18,28 @@ func check_keys(source,keys,values):
 func frames(n):
 	for i in n:await process_frame
 	await RenderingServer.frame_post_draw
+func check_clouds(w,row):
+	var drift=w.look.drift
+	if "clear_county" in w.args:
+		check_value("clear",drift.running,false)
+		return
+	check_value("cloud receivers",drift.recipients.size()>=2,true)
+	for mat in drift.recipients:
+		check_value("shared field",mat.get_shader_parameter("cloud_field"),drift.field)
+		check_value("moving field",mat.get_shader_parameter("clouds_enabled"),row.clouds[0])
+		check_value("weather",mat.get_shader_parameter("cloud_shape"),row.clouds[1])
+		check_value("synchronized",mat.get_shader_parameter("cloud_time"),drift.elapsed)
+	var sun=drift.projector
+	if sun.available() and "moving_only" not in w.args:
+		check_value("sun patch",sun._weight,row.clouds[2])
+		check_value("patch offset",sun._shift,row.clouds[3])
+		check_value("softness",sun._softness,row.clouds[4])
+		check_value("mips",sun._mip_bias,row.clouds[5])
+		check_value("openings",sun._opening_recovery,row.clouds[6])
+		check_value("contrast",sun._contrast.w,row.clouds[7].w)
+	if w.lighting.minutes==930:
+		print("PROOF clouds ",drift.recipients.size()," ",sun._weight," ",sun._opening_recovery," ",drift.elapsed)
+
 func check_crossing(look):
 	var bank=look.pockets
 	var before=0.
@@ -331,6 +353,7 @@ func run():
 			w.set_hour(h)
 			await frames(9)
 			var row=Clock.unpack(src,h%1440)[h%Clock.STEP]
+			check_clouds(w,row)
 			var env=w.camera.environment
 			check_value("clock",look.hour,(h%1440)/60.)
 			var visitor=w.valley.flora.viewer
@@ -367,6 +390,7 @@ func run():
 		w.set_camera(lens)
 		await frames(12)
 		check_value("restore",look.active,lens<3)
+		check_value("release sky",look.drift.running,lens<3 and "clear_county" not in w.args)
 		check_value("restore HDR",root.use_hdr_2d,true if lens<3 else old)
 		check_value("restore shader",look.receivers.is_empty(),lens!=0)
 		check_value("restore compositor",w.camera.compositor==look._exposure_compositor,lens<3)

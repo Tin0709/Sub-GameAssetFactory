@@ -3,8 +3,8 @@ render_mode world_vertex_coords,cull_disabled,specular_disabled;
 #include "res://scenes/dev/architecture/creek/sightline.gdshaderinc"
 #include "walk_window.gdshaderinc"
 uniform sampler2D atlas : source_color,filter_nearest_mipmap,repeat_disable;
-// Reuse WorldMap's directional response only. The valley owns shadowing
-// and fog, without WorldMap's scene-specific projected sun or lamp masks.
+#include "res://materials/world_map_clouds.gdshaderinc"
+varying float cloud_visibility;
 #define GAF_WORLD_FOLIAGE_LOBE_ONLY
 #include "res://materials/world_map_foliage_light.gdshaderinc"
 #include "res://scenes/dev/world/night_return.gdshaderinc"
@@ -127,6 +127,7 @@ void fragment(){
    if(sunlit_needles)ALBEDO*=mix(vec3(.55,.63,.78),vec3(.84,.84,.87),family);
    ALBEDO*=mix(vec3(1.),vec3(.63,.79,.96),crown_depth);
  }
+ cloud_visibility=IN_SHADOW_PASS?1.:world_cloud_shade(site);
  EMISSION=sky_return(ALBEDO);
  ROUGHNESS=1.;
 }
@@ -137,5 +138,6 @@ void light(){
  if(LIGHT_IS_DIRECTIONAL && through>0.){
     weight+=world_foliage_lobe(raw_facing,LIGHT,VIEW,direct,through,1.);
  }
+ if(LIGHT_IS_DIRECTIONAL)weight*=cloud_visibility;
  DIFFUSE_LIGHT+=weight*LIGHT_COLOR*(ATTENUATION/PI);
 }

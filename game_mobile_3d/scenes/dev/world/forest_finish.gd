@@ -67,6 +67,7 @@ var last_y=INF
 var sky_key=Vector3.ZERO
 var fog_on=true
 var follow_sky=false
+var drift=preload("sky_drift.gd").new()
 var sun_air=preload("sunlit_air.gd").new()
 var pockets=preload("forest_banks.gd").new()
 
@@ -246,6 +247,7 @@ func restore_materials():
 	receivers.clear()
 
 func leave():
+	drift.stop()
 	street_haze(0.)
 	if not active:return
 	phase.release()
@@ -264,6 +266,7 @@ func leave():
 	level.get_node("WorldEnvironment").environment=level.lighting.env
 
 func close():
+	drift.stop()
 	if active:level.get_viewport().use_hdr_2d=original_hdr
 	if not _exposure_effect:return
 	var effect=_exposure_effect
@@ -413,6 +416,9 @@ func sync():
 		for pair in [["center",center],["vertical",vert],["horizontal",horiz]]:
 			forest_sky.sky_material.set_shader_parameter(pair[0],pair[1])
 	light_guide()
+	for ground in [level.valley.mat,level.valley.park]:
+		ground.set_shader_parameter("sun_axis",sun.global_basis.z)
+	drift.apply(level,row)
 	var fx=row.fx
 	var effect=_exposure_effect
 	effect.set_review_strength(fx[0])
@@ -449,6 +455,7 @@ func sync():
 	phase.refresh()
 
 func update_fog(dt:=0.):
+	if active:drift.tick(dt,level.camera.global_position)
 	if not active or wide:return
 	elapsed+=dt
 	mist._clock=elapsed

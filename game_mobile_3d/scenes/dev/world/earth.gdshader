@@ -6,6 +6,7 @@ uniform sampler2D fleck : filter_nearest_mipmap, repeat_enable;
 uniform sampler2D plot_contact : filter_linear, repeat_disable;
 uniform vec4 domain;
 #include "res://scenes/dev/world/night_return.gdshaderinc"
+#include "res://materials/world_map_clouds.gdshaderinc"
 uniform bool planted=true;
 uniform bool aged=false;
 uniform bool banks=false;
@@ -1041,6 +1042,12 @@ void fragment(){
  }
  if(window_light>0. && !aged)EMISSION+=window_light*vec3(1.,.456,.102)*(.134+.87*ALBEDO);
  if(grid_energy>0. && abs(p.y)<.4)EMISSION+=road_spill(p,CAMERA_POSITION_WORLD,ALBEDO);
+ // Approximate the direct share on opaque ground. Leave reflected light,
+ // window spill, river glints and the unlit night palette independent.
+ if(!IN_SHADOW_PASS && clouds_enabled && day>0.){
+   float sun_share=.87*day*smoothstep(-.07,.53,dot(n,sun_axis));
+   ALBEDO*=mix(1.,world_cloud_shade(p),sun_share);
+ }
 #ifdef TURF_PROOF
  // Instrument only horizontal woodland turf. Calibration chip is linear
  // reflectance converted from an sRGB swatch, not an atlas or texture.
