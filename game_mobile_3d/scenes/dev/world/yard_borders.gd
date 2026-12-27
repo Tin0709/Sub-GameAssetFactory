@@ -153,6 +153,12 @@ func prepare_rows(map,args):
 	if map.mode!="World" or "open_fields" in args or "open_gardens" in args:return
 	var plan=HEDGEROW.duplicate() if "avenue" in args or "elm_row" in args else SEAMS.duplicate()
 	if "avenue" in args:plan.append_array(RETAINED)
+	if "old_elm" not in args and "old_mill_block" not in args:
+		# Old stream of trees surviving between residential paddocks.
+		plan.append_array([[-49,167,2,.81],[-45,164,3,.64],[-41,165,2,1.03],[-43,172,4,.57],
+			[-46,184,2,.85],[-39,190,4,1.07],[-32,194,3,.7],[-25,197,2,.57],
+			[-6,178,2,.87],[-3,181,4,1.04],[1,185,2,.62],[9,196,2,.84],
+			[1,157,3,.79],[5,154,2,.66],[1,151,2,1.03]])
 	if "open_oak" not in args:
 		plan.append_array(COPSES)
 		plan.append_array(CLOSED_VIEW if "deep_oak" in args else RIDGE)
@@ -188,6 +194,7 @@ func arrange(district):
 				district.wall(pt.x,2.,pt.z,.52,4.,.52)
 		if address in STOOPS and "box_rows" not in args:stoop(house,land)
 		else:plan(house,land)
+		if not house.tray_planting.is_empty():plant_tray(house)
 	district.frame=previous
 	print("Front lawns ",trees.size()," trees, ",count," plants")
 
@@ -242,6 +249,8 @@ func stoop(house,land):
 					seed_stoop(house,land,points,x+.28,depth-.062,recipe[0],h*.91,turn+.77)
 					seed_stoop(house,land,points,x+.23,depth+.07,-1,.53,turn-.32)
 	parcels[name]=points
+
+func plant_tray(house):
 	for item in house.tray_planting:
 		var chip=item.duplicate()
 		chip[0]=house.transform*item[0]

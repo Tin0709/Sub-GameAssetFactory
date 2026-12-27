@@ -1,5 +1,7 @@
 extends Node3D
 ## Field Set shares one animation bank, audio pool and attachment across models.
+const Rocket := preload("res://scripts/mechanic_lab_rocket.gd")
+var rocket: Rocket
 const Source := preload("res://scripts/mechanic_lab_weapon_source.gd")
 const Motion := preload("res://scripts/mechanic_lab_rifle_motion.gd")
 const Face := preload("res://scripts/mechanic_lab_rifle_face.gd")
@@ -86,6 +88,8 @@ static func manifest() -> Dictionary:
 	return {} if path.is_empty() else JSON.parse_string(FileAccess.get_file_as_string(path))
 
 static func icon(catalog: Dictionary, label: String) -> Texture2D:
+	if label == Rocket.LABEL:
+		return Rocket.icon()
 	if catalog.is_empty() or not catalog.models.has(label):
 		return null
 	var path := Source.verified_path(library().path_join("Field Set/Survivor"), label + " Icon.png", catalog.models[label].icon)
@@ -107,6 +111,10 @@ func prepare_model(label: String) -> bool:
 	return true
 
 func _prepare_model_bank(label: String, bank: Dictionary) -> bool:
+	if label == Rocket.LABEL:
+		field.prepare_sounds("Flint", bank)
+		_models[label] = Rocket.model()
+		return true
 	if not SPAN_RATIOS.has(label) or not profile.models.has(label) or not field.profiles.has(label):
 		return false
 	var path := Source.verified_path(library().path_join("MechanicLab"), label + ".glb", profile.models[label].sha256)
@@ -130,6 +138,8 @@ func _prepare_model_bank(label: String, bank: Dictionary) -> bool:
 	return true
 
 func _display_offset(label: String) -> Transform3D:
+	if label == Rocket.LABEL:
+		return Transform3D.IDENTITY
 	var size: Vector3 = _models[label].get_aabb().size
 	var factor := MD2_HEIGHT * float(SPAN_RATIOS[label]) / size[size.max_axis_index()]
 	return Transform3D(Basis.from_scale(Vector3.ONE * factor), HAND_PIVOT * (1.0 - factor))
@@ -153,6 +163,8 @@ static func prepare_surface(icon_texture: Texture2D) -> StandardMaterial3D:
 
 static func prepare_motion(rig: Skeleton3D, catalog: Dictionary) -> Motion:
 	var bank := Motion.new()
+	if label == Rocket.LABEL:
+		return Rocket.icon()
 	if catalog.is_empty() or not bank.bind_rig(rig, catalog):
 		return null
 	var result := {}
@@ -221,10 +233,10 @@ func _sound(key: String, point: Vector3, gain := -15.0) -> void:
 			cue = CombatAudio.WeaponCue.LAUNCH
 		elif key == "flesh_hit":
 			cue = CombatAudio.WeaponCue.CONTACT
-		_audio._play_weapon_cue(Field.sound_group(_selected, key), point, gain, cue)
+		_audio._play_weapon_cue(Field.sound_group("Flint" if _selected == Rocket.LABEL else _selected, key), point, gain, cue)
 
 func preview_sound() -> StringName:
-	return Field.sound_group(_selected, "shoot")
+	return Field.sound_group("Flint" if _selected == Rocket.LABEL else _selected, "shoot")
 
 func _set_mode(value: String) -> void:
 	mode = value
@@ -253,6 +265,7 @@ func equip(label: String, point: Vector3) -> void:
 		_sound("put_away", point)
 	reset(false)
 	_selected = label
+	motion.launcher = label == Rocket.LABEL
 	_audio.field_stone_active = not label.is_empty()
 	_audio.prime_field_stone()
 	mount.visible = not label.is_empty()
@@ -261,13 +274,21 @@ func equip(label: String, point: Vector3) -> void:
 	mount.mesh = _models[label]
 	mount.transform = _display_offset(label)
 	reload_visual.select(label)
-	stats = field.profiles[label]
-	profile.strike = SHARED.strike.merged({"death_motion": DEATH_MOTION[label]})
+	if motion.launcher:
+		stats = Rocket.STATS
+		profile.tip = Rocket.TIP
+		if rocket == null:
+			rocket = Rocket.new()
+			add_child(rocket)
+			rocket.setup(_zombies, _audio, fx.get_viewport().get_camera_3d())
+	else:
+		stats = field.profiles[label]
+		profile.strike = SHARED.strike.merged({"death_motion": DEATH_MOTION[label]})
+		var edge: Array = profile.models[label].edge
+		profile.tip = Vector3(edge[0], edge[1], edge[2])
 	capacity = int(stats.capacity)
 	_set_mode(_modes.get(label, stats.modes[0]))
 	motion.aim_seconds = stats.aim
-	var edge: Array = profile.models[label].edge
-	profile.tip = Vector3(edge[0], edge[1], edge[2])
 	ammo = _remaining.get(label, capacity)
 	_sound("draw", point)
 	_update_label()
@@ -278,6 +299,8 @@ func reset(refill: bool) -> void:
 	_cooldown = 0.0
 	motion.reset()
 	if refill:
+		if rocket != null:
+			rocket.clear()
 		_remaining.clear()
 		ammo = capacity
 		shots = 0
@@ -313,7 +336,7 @@ func attack(pressed: bool) -> void:
 		_reload_click_sent = reload_time >= 0.0 and _audio.enabled
 		_sound("dry_fire", mount.global_position)
 	if pressed and not held and reload_time >= 0.0 and stats.has("incremental") and ammo > 0:
-		_audio.cancel_rifle_reload(Field.sound_group(_selected, "reload_"))
+		_audio.cancel_rifle_reload(Field.sound_group("Flint" if _selected == Rocket.LABEL else _selected, "reload_"))
 		reload_time = -1.0
 		_update_label()
 	if pressed and not held and reload_time < 0.0 and _burst_left == 0 and _cooldown <= 0.12:
@@ -450,6 +473,10 @@ func _fire(actor) -> void:
 	var tip := mount.to_global(profile.tip)
 	var query := PhysicsRayQueryParameters3D.create(start, tip, 1, [actor.get_rid()])
 	var cover := space.intersect_ray(query)
+	if motion.launcher:
+		_sound("shoot", tip, -12.0)
+		rocket.launch(start, tip, direction, _serial, cover)
+		return
 	var plane := Plane()
 	if not cover.is_empty():
 		plane = Plane(cover.normal, cover.position)

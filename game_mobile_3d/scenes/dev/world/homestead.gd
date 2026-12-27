@@ -718,7 +718,10 @@ func build_wing():
 		at(width,0,middle)
 		layer="outside"
 		base(extension*.5,1.153,-run*.5,extension,2.31,.159,paint,WOOD)
-		box(extension*.5,-.064,(11.08-depth+run)*.5,extension,.121,11.08-depth,"aaa18c",STONE)
+		# Same +5 mm finish as the carport. A recessed top was entirely
+		# under the level turf on eight of the ten family lots.
+		var surface=-.0035 if "old_elm" in OS.get_cmdline_user_args() else .005
+		box(extension*.5,surface-.061,(11.08-depth+run)*.5,extension,.122,11.08-depth,"aaa18c",STONE)
 	elif wing=="woodshed":
 		for j in 7:box(extension-.14,.205+.31*j,0,.131,.239,run-.545,accent,WOOD)
 		hit(extension-.14,1.07,0,.258,2.14,run)

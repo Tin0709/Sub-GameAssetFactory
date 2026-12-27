@@ -294,6 +294,7 @@ var _knockback := Vector3.ZERO
 var _knockback_deceleration := KNOCKBACK_DECELERATION
 var _knockback_control_left := 0.0
 var _death_direction := Vector3.ZERO
+var blast_velocity := Vector2.ZERO
 var _death_strength := 500.0
 var _death_strike := DeathStrike.GROUND
 var _death_rng := RandomNumberGenerator.new()
@@ -3267,8 +3268,11 @@ func _update_death(delta: float) -> void:
 			profile.angular_damping *= _death_damping_multiplier
 			if scale_fallback_limits:
 				profile.limit_scale *= ragdoll.joint_span_multiplier
+		var launch := Vector2(cos(angle), sin(angle)) * launch_impulse
+		if blast_velocity != Vector2.ZERO:
+			launch = blast_velocity * reference_mass * ragdoll_launch_multiplier
 		if ragdoll.begin(profile, direction, "Chest", 0.0, flight_gravity,
-				_corpse_floor, floor_impact_limb_share, sabre_finisher, cos(angle) * launch_impulse, sin(angle) * launch_impulse):
+				_corpse_floor, floor_impact_limb_share, sabre_finisher, launch.x, launch.y):
 			_apply_death_tumble(_death_spin(direction) * death_motion.y, ragdoll.handoff_center_of_mass)
 			if lab_floor:
 				if ragdoll_launch_multiplier > Ragdoll.TUNED_LAUNCH_MIN_MULTIPLIER:

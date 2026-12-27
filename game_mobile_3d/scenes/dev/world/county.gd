@@ -138,7 +138,9 @@ func lot_home(lot,urban:=false):
 	p.add_child(source)
 	if id in ["Pine-R","Pond-F"]:p.frame.origin.y=land.ground(x,z)
 	source.transform=p.frame
-	if urban:
+	const Elm=preload("elm_fronts.gd")
+	var front=p.mill_block and id in Elm.FAMILIES and "old_elm" not in OS.get_cmdline_user_args()
+	if urban or front:
 		var flags=OS.get_cmdline_user_args()
 		source.leaf_trays=not ("open_gardens" in flags or "box_rows" in flags or "box_tray" in flags)
 	source.build_lot(id,true)
@@ -281,8 +283,7 @@ func lot_home(lot,urban:=false):
 		for i in 5:p.box(0.,.023,8.98+i*1.55,1.85,.012,.023,"756e62")
 		p.frame=Transform3D.IDENTITY
 		return
-	const Elm=preload("elm_fronts.gd")
-	if p.mill_block and id in Elm.FAMILIES and "old_elm" not in OS.get_cmdline_user_args():
+	if front:
 		Elm.new().lay(p,source)
 	else:
 		var mid=(dist+11.)/2.

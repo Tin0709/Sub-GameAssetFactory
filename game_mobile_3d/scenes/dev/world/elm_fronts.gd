@@ -37,7 +37,7 @@ func mann(x,d):
 	# Flagstone at the screened porch. A wider landing halfway along
 	# takes the kids from the front door to a chalked concrete key.
 	apron(d,1.625,.71)
-	path.slab(x-.842,x+.842,147.855,171.,"756e60",-.026)
+	path.slab(x-.842,x+.842,147.855,171.,"756e60",.001)
 	for i in 21:
 		var z=147.855+(i+.5)*23.145/21.
 		var split=[-.04,.32,-.31,.12,-.24,.23][i%6]
@@ -47,7 +47,7 @@ func mann(x,d):
 	path.slab(d-1.625,d+1.625,149.82,157.4,"908b7e",.004)
 	path.slab(d-1.625,d+1.625,165.6,173.35,"969186",.004)
 	path.walk(-67.22,x-.842,162.27,163.78)
-	path.slab(-74.64,-67.22,157.4,165.6,"7d7665",-.012)
+	path.slab(-74.64,-67.22,157.4,165.6,"7d7665",.002)
 	for i in 3:
 		for j in 3:
 			var width=7.42/3.
@@ -103,11 +103,23 @@ func boyd(x,d):
 	path.walk(x-.75,x+.75,147.855,167.,true)
 	p.place(12.16,161.83,181.)
 	p.frame.origin.y=.003
+	# The town contact atlas stops at z=112. Darken the sheltered
+	# gravel between the wheels, with four individual contact patches.
+	p.box(0,.005,0,1.64,.01,3.95,"786249")
+	p.box(0,.014,0,1.48,.01,3.69,"534633")
+	for side in [-1,1]:
+		for end in [-1,1]:p.box(.766*side,.009,1.361*end,.293,.018,.61,"423932")
 	preload("mill_cars.gd").wagon(p,"7b3730",true)
 	p.frame=Transform3D.IDENTITY
 	fence(28.47,151.64,6,0.)
 	fence(28.47,151.64,2,-90.)
 	flowers(25.03,152.36,5,0)
+	flowers(26.41,153.23,3,0)
+	if p.street_canopy.is_valid() and "open_gardens" not in OS.get_cmdline_user_args():
+		for i in 8:
+			var z=164.26-1.12*i
+			Beds.plant(p,9.91-.19*cos(i),z,-2,.74+.21*sin(i*1.72),i)
+			Beds.tuft(p,9.69,z+.29,i*.68,1 if i in [1,4,5] else -1)
 
 func fence(x,z,n,turn):
 	p.place(x,z,turn)
@@ -123,8 +135,9 @@ func fence(x,z,n,turn):
 
 func flowers(x,z,n,family):
 	if not p.street_canopy.is_valid() or "open_gardens" in OS.get_cmdline_user_args():return
-	Beds.mulch(p,x+(n-1)*.33,z,n*.66,.92)
+	Beds.mulch(p,x+n*.33,z,(n-1)*.66,.82)
+	Beds.mulch(p,x,z,.66,.59)
 	for i in n:
 		var u=x+.66*i
-		Beds.plant(p,u,z+.057*sin(i),-2,.6+.13*sin(2*i+family),i)
-		Beds.tuft(p,u,z-.24,1.367*i,family if i%2==0 else -1)
+		if i: Beds.plant(p,u,z+.094*sin(i),-2,.68+.163*sin(2*i+family),i)
+		Beds.tuft(p,u,z-.14-.13*sin(i),1.367*i,family if i%2==0 else -1)

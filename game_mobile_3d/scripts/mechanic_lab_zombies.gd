@@ -1398,6 +1398,7 @@ func _apply_contact(zombie: Zombie, point: Vector3, clip: String, index: int, se
 	elif sabre_ground:
 		death_strike = Zombie.DeathStrike.SABRE_GROUND
 	if damage >= zombie.health:
+		zombie.blast_velocity = strike.get("blast_velocity", Vector2.ZERO)
 		zombie.death_motion = strike.get("death_motion", Vector2.ONE)
 		# Field Set contacts can interrupt pursuit or an attack without a stagger pose.
 		zombie.ragdoll.release_field_wall_brace = strike.has("death_motion") and not zombie.is_baby

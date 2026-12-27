@@ -232,11 +232,12 @@ const FLOOR_SURFACES := ["grass", "dirt", "stone"]
 
 const Rifle := preload("res://scripts/mechanic_lab_rifle.gd")
 enum Weapon { SABRE, SWORD, CURVED_GREATSWORD, CROSS_POLLINATOR, GAUNTLETS,
-	CLEAVER, BOW, BASIC_GAUNTLETS, PICKAXE, SHOVEL, AXE, FLINT, COPPER, BIRCH, MOSS, SLATE }
+	CLEAVER, BOW, BASIC_GAUNTLETS, PICKAXE, SHOVEL, AXE, FLINT, COPPER, BIRCH, MOSS, SLATE, ROCKET_JUMPER }
 const FIELD_SET := {
 	Weapon.FLINT: "Flint", Weapon.COPPER: "Copper", Weapon.BIRCH: "Birch",
 	Weapon.MOSS: "Moss", Weapon.SLATE: "Slate",
 }
+var _guns := FIELD_SET.merged({Weapon.ROCKET_JUMPER: Rifle.Rocket.LABEL})
 var _rifle: Rifle
 # Base radius in metres and lifetime in seconds. Some Original rims can spread
 # farther when their base footprint covers only a few render pixels.
@@ -270,7 +271,7 @@ const MELEE_NEON_PALETTES := {
 const FIELD_PALETTES := {
 	Weapon.FLINT: NeonPalette.CORAL, Weapon.COPPER: NeonPalette.AMBER,
 	Weapon.BIRCH: NeonPalette.ELECTRIC, Weapon.MOSS: NeonPalette.JADE,
-	Weapon.SLATE: NeonPalette.VIOLET,
+	Weapon.SLATE: NeonPalette.VIOLET, Weapon.ROCKET_JUMPER: NeonPalette.AMBER,
 }
 const TOOL_TYPES := {
 	Weapon.CLEAVER: MeleeTools.Tool.CLEAVER,
@@ -899,7 +900,7 @@ func _setup_weapon_selector() -> void:
 	if not catalog.is_empty() and RenderingServer.get_current_rendering_method() == &"mobile" and DisplayServer.get_name() != "headless":
 		_pending_field_shaders.assign([Rifle.FieldFX.Pulse, Rifle.FieldFX.Brass])
 		_field_preparation.assign([_prepare_field_surface, _prepare_field_mist, _prepare_field_motion])
-	for label: String in FIELD_SET.values():
+	for label: String in _guns.values():
 		_add_weapon_option(label, Rifle.icon(catalog, label))
 	_weapon_mesh = player.model.find_child("SabrePrototypeSabre", true, false) as MeshInstance3D
 	if _weapon_mesh == null or not player.combo.native_enabled:
@@ -959,8 +960,8 @@ func _select_weapon(index: int) -> void:
 		return
 	if not _load_weapon(index):
 		$HUD/Weapon.select(_equipped_weapon)
-		if FIELD_SET.has(index):
-			$HUD/SpawnStatus.text = "Thiếu hoặc sai dữ liệu %s trong Guns Animation/MechanicLab." % FIELD_SET[index]
+		if _guns.has(index):
+			$HUD/SpawnStatus.text = "Thiếu hoặc sai dữ liệu %s trong Guns Animation/MechanicLab." % _guns[index]
 			return
 		$HUD/SpawnStatus.text = "Không tải được dữ liệu %s đã xác minh trong MD2 Research." % $HUD/Weapon.get_item_text(index)
 		return
@@ -978,7 +979,7 @@ func _select_weapon(index: int) -> void:
 	var tool: int = TOOL_TYPES.get(index, -1)
 	var tool_weapon: Dictionary = _tools.get(index, {})
 	var bow_equipped := index == Weapon.BOW
-	var rifle_equipped := FIELD_SET.has(index)
+	var rifle_equipped := _guns.has(index)
 	var basic_gauntlets := index == Weapon.BASIC_GAUNTLETS
 	var gauntlets_equipped := index == Weapon.GAUNTLETS or basic_gauntlets
 	_weapon_mesh.transform = _sabre_mesh_transform
@@ -1073,8 +1074,8 @@ func _select_weapon(index: int) -> void:
 			_pending_melee_pipeline_samples.remove_at(pending_trail)
 			_prepare_pipeline_sample(trail_sample)
 	var switch_point := player.global_position + Vector3.UP
-	if rifle_equipped or FIELD_SET.has(previous):
-		_rifle.equip(FIELD_SET.get(index, ""), switch_point)
+	if rifle_equipped or _guns.has(previous):
+		_rifle.equip(_guns.get(index, ""), switch_point)
 		player.rifle = _rifle if rifle_equipped else null
 	if _combat_audio.enabled and MELEE_AUDIO_NAMES.has(index):
 		_combat_audio.prepare_melee_tool(WeaponSource.research_root(), MELEE_AUDIO_NAMES[index])
@@ -1247,11 +1248,11 @@ func _weapon_profile(index: int) -> Dictionary:
 	return _sabre_profile
 
 func _load_weapon(index: int) -> bool:
-	if FIELD_SET.has(index):
+	if _guns.has(index):
 		if _rifle != null:
-			return _rifle.prepare_model(FIELD_SET[index])
+			return _rifle.prepare_model(_guns[index])
 		var candidate := Rifle.new()
-		if not candidate.setup(self, FIELD_SET[index], _field_motion, _field_mist):
+		if not candidate.setup(self, _guns[index], _field_motion, _field_mist):
 			candidate.free()
 			return false
 		_rifle = candidate
@@ -2718,7 +2719,7 @@ func _set_combat_audio(enabled: bool) -> void:
 		if not enabled:
 			_movement_audio.reset_contacts()
 	var melee_tool: StringName = MELEE_AUDIO_NAMES.get(_equipped_weapon, &"")
-	var preview: StringName = _rifle.preview_sound() if FIELD_SET.has(_equipped_weapon) else WEAPON_AUDIO_PREVIEWS.get(_equipped_weapon, &"")
+	var preview: StringName = _rifle.preview_sound() if _guns.has(_equipped_weapon) else WEAPON_AUDIO_PREVIEWS.get(_equipped_weapon, &"")
 	_combat_audio.set_enabled(enabled, player.global_position + Vector3.UP, melee_tool, preview)
 	$Zombies.corpse_impact_audio_enabled = _combat_audio.enabled
 
@@ -4771,7 +4772,7 @@ func _apply_weapon_vfx_settings() -> void:
 		if _tool_slam_opacity == 0.0:
 			_tool_slam_ring.hide()
 	var trail_opacity := ribbon * 0.01
-	if FIELD_SET.has(_equipped_weapon):
+	if _guns.has(_equipped_weapon):
 		_apply_field_fx_settings()
 	if player.effects != null and player.effects.ribbon != null:
 		var blade_ribbon: MeshInstance3D = player.effects.ribbon
@@ -4975,11 +4976,14 @@ func _preset_trial_problem(settings: Dictionary, fixture: Variant) -> String:
 	if fixture.get("duffel", false) and ($HUD/PinkDuffel.disabled or $HUD.Duffel.verified_mesh_path().is_empty()):
 		return "Thiếu dữ liệu túi hồng đã lưu."
 	if fixture.has("fire_mode"):
-		var label: String = FIELD_SET.get(fixture.get("weapon", Weapon.SABRE), "")
+		var label: String = _guns.get(fixture.get("weapon", Weapon.SABRE), "")
 		if label.is_empty() or not fixture.fire_mode is String:
 			return "Chế độ bắn trong preset không hợp lệ."
 		var catalog := Rifle.Field.new()
-		if not catalog.load_catalog(Rifle.library().path_join("MechanicLab")) or not catalog.profiles.has(label):
+		if not catalog.load_catalog(Rifle.library().path_join("MechanicLab")):
+			return "Không đọc được thông số súng đã lưu."
+		catalog.profiles[Rifle.Rocket.LABEL] = Rifle.Rocket.STATS
+		if not catalog.profiles.has(label):
 			return "Không đọc được thông số súng đã lưu."
 		if not fixture.fire_mode in catalog.profiles[label].modes:
 			return "Súng đã lưu không hỗ trợ chế độ bắn này."
@@ -5008,7 +5012,7 @@ func _apply_preset_action(action: int) -> void:
 			"duffel": $HUD/PinkDuffel.button_pressed,
 			"hour": showcase.hour, "zoom": camera.size,
 		}
-		if FIELD_SET.has(_equipped_weapon) and player.rifle != null:
+		if _guns.has(_equipped_weapon) and player.rifle != null:
 			fixture["fire_mode"] = player.rifle.mode
 		config.set_value("preset", "trial", fixture)
 		var error := DirAccess.make_dir_recursive_absolute(tuning_preset_directory)
