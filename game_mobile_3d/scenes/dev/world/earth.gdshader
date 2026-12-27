@@ -544,7 +544,7 @@ void fragment(){
         vec2 lateral=vec2(cos(angle),sin(angle));
         vec2 pix=(floor(fract(p.xz)*16.)+.5)/16.-.5;
 #ifdef HOMESTEAD
-        if(track_cut>0. && abs(n.y)<.42)pix=fract(bank_texel(p,n))-.5;
+        if(track_cut>0. && abs(n.y)<.42)pix=mix(pix,fract(bank_texel(p,n))-.5,track_cut);
 #endif
         float axis=(loc.b*255.-128.)/32.+dot(pix,lateral);
         float d=abs(axis+patchwork*.16+broad*.073);
@@ -567,17 +567,17 @@ void fragment(){
            // Interpolated from each panel's true edge endpoints. Orientation
            // flips when the higher tile is on the far side of the seam.
            float down=n.x+n.z>0.?1.-across_panel:across_panel;
-           float crumb=.29+.37*ink.a+.22*mottled;
-           float cap=1.-smoothstep(crumb-.08,crumb+.07,down);
-           float toe=smoothstep(.55,1.,down+.11*mottled);
-           float grass=max(turf,verge);
-           vec3 tread=mix(base,vec3(.459,.561,.254),grass*.84);
+           float grass=max(turf,smoothstep(1.37,2.03,d+.22*mottled));
+           float crumb=.18+grass*.26+.39*ink.a+.21*mottled;
+           float cap=1.-smoothstep(crumb-.07,crumb+.06,down);
+           float toe=smoothstep(.52,1.,down+.11*mottled);
+           vec3 tread=mix(base,mix(lawn,seed_head,.43),grass);
            vec3 soil=paint_loam(vec3(.516,.366,.244),ink.g);
            vec3 bank_color=mix(soil,tread,cap);
            float amount=track_cut*(1.-smoothstep(.05,.62,footprint));
            dye=mix(dye,bank_color,amount);
-           ao*=1.-amount*(.19*toe+.10*(1.-cap)*(1.-smoothstep(crumb,crumb+.21,down)));
-           NORMAL=mat3(VIEW_MATRIX)*normalize(n+vec3(0.,amount*(.1+.64*cap),0.));
+           ao*=1.-amount*(.29*toe+.17*(1.-cap)*(1.-smoothstep(crumb,crumb+.21,down)));
+           NORMAL=mat3(VIEW_MATRIX)*normalize(n+vec3(0.,amount*(.08+(.42+.52*grass)*cap),0.));
         }
 #endif
     }else{
@@ -588,7 +588,11 @@ void fragment(){
 
 #ifdef PRINTED_EARTH
  if(k==9 || k==10){
-    dye=paint_loam(mix(dye,loam,abs(n.y)>.52?.29:.6),ink.g);
+    float clay_mix=abs(n.y)>.52?.29:.6;
+#ifdef HOMESTEAD
+    if(abs(n.y)<.42)clay_mix*=1.-track_cut;
+#endif
+    dye=paint_loam(mix(dye,loam,clay_mix),ink.g);
     if(abs(n.y)<.42)dye*=.88;
 #ifdef HOMESTEAD
     if(footpath>0. && k==9 && loc.g<.001 && (footstep || abs(n.y)>.52)){
