@@ -38,6 +38,78 @@ func check_crossing(look):
 	look.last_y=INF
 	look.update_fog()
 
+func transitions(w):
+	var look=w.look
+	if "maple" in OS.get_cmdline_user_args():w.teleport(-177,167)
+	else:w.teleport(-426,-514)
+	w.set_hour(1260)
+	await frames(30)
+	var times=[]
+	var cold=0
+	var gaps=0
+	var rebuilt=0
+	for pass_id in 7:
+		for lens in [2,0,1,0]:
+			var old=look.phase._native
+			var start=Time.get_ticks_usec()
+			w.set_camera(lens)
+			if old!=look.phase._native:rebuilt+=1
+			for k in 14:
+				await process_frame
+				await RenderingServer.frame_post_draw
+				var end=Time.get_ticks_usec()
+				if pass_id>0:
+					if not look.phase.active:gaps+=1
+					times.append((end-start)*.001)
+					if k<4:cold=maxf(cold,times.back())
+				start=end
+			check_value("settled",look.phase.active,true)
+			var chain=w.camera.compositor.compositor_effects
+			check_value("chain",chain,[look.phase._native,look._exposure_effect,look.mist.effect])
+			check_value("receiver field",look.mist.effect.enabled,lens==0)
+			check_value("material",look.receivers.is_empty(),lens!=0)
+			if pass_id==6:
+				root.get_texture().get_image().save_jpg(OS.get_cmdline_user_args()[0]+"/switch-%s.jpg"%lens,.94)
+	times.sort()
+	check_value("grade gaps",gaps,0)
+	check_value("exposure rebuilds",rebuilt,0)
+	print("PROOF lens ",times.size()," P50 ",times[168]," P95 ",times[319]," P99 ",times[332]," cold ",cold," gaps ",gaps," rebuilt ",rebuilt)
+	w.queue_free()
+	await frames(4)
+	quit(1 if faults else 0)
+
+func district(w):
+	var look=w.look
+	w.teleport(-177,167)
+	w.set_hour(1260)
+	await frames(30)
+	var lots=w.street.plan.pool
+	var initial=look.seen_lots.size()
+	check_value("near density",initial>0 and initial<lots.size(),true)
+	var address_count=0
+	for home in lots:
+		var entry=home.global_transform*Vector3(0.,0.,6.)
+		w.teleport(entry.x,entry.z)
+		w.street.pitch=.24 if address_count%2 else 1.12
+		w.street.orbit=address_count*1.47
+		w.street.zoom=2.7 if address_count%3==0 else .41
+		await frames(3)
+		check_value(home.name,look.seen_lots.has(home),true)
+		for mat in [home.mat,home.glass_mat]:
+			if mat is ShaderMaterial and mat.shader and not mat.shader.code.contains("fog_disabled"):
+				check_value(home.name,look.receivers.has(mat),true)
+		address_count+=1
+	check_value("all lots",look.seen_lots.size(),lots.size())
+	print("PROOF visible houses ",initial," / ",lots.size()," cumulative ",look.seen_lots.size()," receivers ",look.receivers.size())
+	w.set_camera(2)
+	await frames(10)
+	check_value("released materials",look.receivers.is_empty(),true)
+	check_value("released lots",look.seen_lots.is_empty(),true)
+	print("PROOF addresses ",address_count," failures ",faults.size())
+	w.queue_free()
+	await frames(3)
+	quit(1 if faults else 0)
+
 func run():
 	var old=root.use_hdr_2d
 	var w=preload("World.tscn").instantiate()
@@ -47,6 +119,12 @@ func run():
 	if not w.look or not w.look.active:
 		print("PROOF no gameplay lighting")
 		quit(1)
+		return
+	if "district" in OS.get_cmdline_user_args():
+		await district(w)
+		return
+	if "switches" in OS.get_cmdline_user_args():
+		await transitions(w)
 		return
 	var look=w.look
 	check_value("current gameplay inputs",look.baseline.get("current",false),true)

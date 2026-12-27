@@ -45,6 +45,10 @@ var hour=12.
 var enabled=true
 var original_hdr=false
 var receivers={}
+var last_window=Vector3.INF
+var facing=Vector3.ZERO
+var size_seen=Vector2.ZERO
+var seen_lots={}
 var compiled={}
 var cached_sun=[]
 var cached_lamp=0.
@@ -147,7 +151,9 @@ func air_ready(ready,error):
 		restore_materials()
 		if error!="":push_warning(error)
 		return
-	if not receivers.is_empty():return
+	if not receivers.is_empty():
+		nearby_windows()
+		return
 	var v=level.valley
 	var p=level.street.plan
 	var mats=[v.mat,v.park,v.flora.mat,v.flora.canopy_mat,p.clay]
@@ -156,19 +162,52 @@ func air_ready(ready,error):
 		if viewer.pine_ok:mats.append(viewer.forest.canopy)
 		if viewer.oak_ok:mats.append(viewer.oaks.canopy)
 		if viewer.blades:mats.append_array(viewer._plants)
-	for house in [p.market,p.station]+p.homes+p.pool:
-		if house.get("mat"):mats.append(house.mat)
-		if house.get("glass_mat"):mats.append(house.glass_mat)
-		if house.get("upper") is ShaderMaterial:mats.append(house.upper)
+	for house in [p.market,p.station]+p.homes:
+		append_house(mats,house)
+	receive(mats)
+	nearby_windows()
+	if "air_check" in level.args:print("FOREST mist ",receivers.size()," materials ",compiled.size()," programs")
+
+# Avoid changing 100+ material RIDs on distant properties when returning
+# from flight. Keep every admitted house until leaving the Jade camera.
+func nearby_windows():
+	var c:Camera3D=level.camera
+	if c.projection!=Camera3D.PROJECTION_ORTHOGONAL:return
+	var view=c.global_transform
+	var half=c.get_camera_projection().get_viewport_half_extents()
+	if last_window.distance_squared_to(view.origin)<25. and facing.distance_squared_to(view.basis.z)<.0016 and size_seen.is_equal_approx(half):return
+	last_window=view.origin
+	facing=view.basis.z
+	size_seen=half
+	var local=view.affine_inverse()
+	# Include yards up to 30m from the anchor and another 15m of motion
+	# (5m translation + .04 rad over the complete 180m depth range).
+	var mats=[]
+	for house in level.street.plan.pool:
+		if seen_lots.has(house):continue
+		var offset=local*house.global_position
+		if absf(offset.x)>half.x+45. or absf(offset.y)>half.y+45.:continue
+		if -offset.z>c.far+45. or -offset.z<c.near-45.:continue
+		seen_lots[house]=true
+		append_house(mats,house)
+	receive(mats)
+
+func append_house(mats,house):
+	if house.get("mat"):mats.append(house.mat)
+	if house.get("glass_mat"):mats.append(house.glass_mat)
+	if house.get("upper") is ShaderMaterial:mats.append(house.upper)
+
+func receive(mats):
 	for mat in mats:
 		if not mat is ShaderMaterial or not mat.shader or receivers.has(mat):continue
 		var variant=mist_shader(mat.shader)
 		if variant:
 			receivers[mat]=mat.shader
 			mat.shader=variant
-	if "air_check" in level.args:print("FOREST mist ",receivers.size()," materials ",compiled.size()," programs")
 
 func restore_materials():
+	last_window=Vector3.INF
+	seen_lots.clear()
 	for mat in receivers:mat.shader=receivers[mat]
 	receivers.clear()
 
@@ -198,7 +237,13 @@ func close():
 func prepare():
 	if not active:return
 	phase.restore_environment()
-	if not wanted() or wide!=(level.lens_id!=0):leave()
+	if not wanted():
+		leave()
+	elif not wide and level.lens_id!=0:
+		# These cameras share the same viewport, HDR and grade. Switch
+		# receivers, without discarding the exposure graph between lenses.
+		mist.suspend()
+		restore_materials()
 
 func wanted():
 	return phase and enabled and level.lens_id<3 and level.street.creek_light and level.lighting.lit
