@@ -226,6 +226,24 @@ const MILL_BLOCK={
 	"east_walk":[65.8,1.7,19.05,48.,1.28,17.7],
 	"awning":[23.4,2.4,-48.3,34.,1.63,-38.3],
 	"link":[12.,24.,-36.,33.,1.,-23.],
+	"elm_strip":[-22.,31.,118.,-17.,1.,168.],
+	"elm_span":[-96.,35.,150.,-38.,0.,167.],
+	"elm_back":[13.,30.,218.,-20.,0.,174.],
+	"mann":[-77.,1.65,147.,-59.,2.,177.],
+	"webb":[-29.,1.65,149.,-20.,2.,170.],
+	"boyd":[-10.,2.1,147.,19.,2.,173.],
+	"elm_cross":[37.9,2.05,146.,13.,1.3,149.],
+	"mann_yard":[-66.,13.,146.,-65.,0.,166.],
+	"webb_yard":[-39.,15.,150.,-18.,0.,161.],
+	"boyd_yard":[9.,15.,146.,20.,0.,165.],
+	"elm_west":[-45.,6.,147.,-70.,2.,157.],
+	"webb_foot":[-18.,1.6,147.,-14.,1.1,152.],
+	"boyd_foot":[20.,1.62,150.,13.,1.5,169.],
+	"mann_foot":[-65.,1.62,155.,-71.,1.4,162.],
+	"mann_jade":[-69.58,0.,162.],
+	"webb_jade":[-15.8,0.,149.85],
+	"boyd_jade":[15.26,0.,160.],
+	"boyd_side":[6.1,2.2,164.,18.,1.47,175.],
 	"street_ref":[112.,36.,49.,65.,.8,5.],
 	"east_high":[102.,48.,42.,58.,0.,-7.],
 	"pump_jade":[46.93,0.,7.5],
@@ -2645,6 +2663,7 @@ func measure(w,path):
 		if "mill_cost" in w.args:
 			shots=["corner","rear","parking","front","walk","bay"]
 			if "wash_cost" in w.args:shots=["branch","basin","fan","feet","swale","brook"]
+			if "elm_cost" in w.args:shots=["elm_strip","mann","mann_jade","webb_foot","webb_yard","boyd_foot"]
 			if "east_cost" in w.args:shots=["street_ref","pump_jade","garage_eye","post_apron","east_walk","postal_dispatch"]
 		if "sprint" in w.args:shots=["travel","boost"]
 		if "narrow" in w.args:w.valley.frame_budget_usec=640

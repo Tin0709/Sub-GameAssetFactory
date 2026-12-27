@@ -216,6 +216,7 @@ void fragment(){
     code=round(stamped.a*255.)-20.;
     ledged=true;
     track_cut=painted_ground*track_relief;
+    if(abs(n.y)<.42)track_cut*=1.-smoothstep(.05,.62,footprint);
  }
 #endif
  if(k==15 && shelves>0.){
@@ -543,9 +544,6 @@ void fragment(){
         float angle=(loc.g*255.-1.)*(TAU/254.)-PI;
         vec2 lateral=vec2(cos(angle),sin(angle));
         vec2 pix=(floor(fract(p.xz)*16.)+.5)/16.-.5;
-#ifdef HOMESTEAD
-        if(track_cut>0. && abs(n.y)<.42)pix=mix(pix,fract(bank_texel(p,n))-.5,track_cut);
-#endif
         float axis=(loc.b*255.-128.)/32.+dot(pix,lateral);
         float d=abs(axis+patchwork*.16+broad*.073);
         float fade=1.-smoothstep(.05,.62,length(fwidth(p.xz)));
@@ -567,17 +565,22 @@ void fragment(){
            // Interpolated from each panel's true edge endpoints. Orientation
            // flips when the higher tile is on the far side of the seam.
            float down=n.x+n.z>0.?1.-across_panel:across_panel;
-           float grass=max(turf,smoothstep(1.37,2.03,d+.22*mottled));
-           float crumb=.18+grass*.26+.39*ink.a+.21*mottled;
+           // Sample the high tile at full strength before blending the
+           // finish, so changing the slider never moves the two tracks.
+           float offset=abs(axis+dot(fract(bank_texel(p,n))-.5-pix,lateral)+.07*ink.g+.05*broad);
+           float stripe=1.-smoothstep(.13,.47,offset+.22*ink.r+.13*mottled);
+           float grass=max(stripe*(.52+stressed*.48),smoothstep(1.37,2.03,offset+.22*mottled));
+           float crumb=clamp(.18+grass*.24+.31*ink.a+.16*mottled,.11,.56);
            float cap=1.-smoothstep(crumb-.07,crumb+.06,down);
            float toe=smoothstep(.52,1.,down+.11*mottled);
-           vec3 tread=mix(base,mix(lawn,seed_head,.43),grass);
+           float worn=1.-smoothstep(.12,.32,abs(offset-.845)+.05*mottled);
+           vec3 track=mix(vec3(.548,.404,.279),vec3(.728,.563,.38),wear);
+           vec3 tread=mix(track*(1.-.23*worn),mix(lawn,seed_head,.43),grass);
            vec3 soil=paint_loam(vec3(.516,.366,.244),ink.g);
            vec3 bank_color=mix(soil,tread,cap);
-           float amount=track_cut*(1.-smoothstep(.05,.62,footprint));
-           dye=mix(dye,bank_color,amount);
-           ao*=1.-amount*(.29*toe+.17*(1.-cap)*(1.-smoothstep(crumb,crumb+.21,down)));
-           NORMAL=mat3(VIEW_MATRIX)*normalize(n+vec3(0.,amount*(.08+(.42+.52*grass)*cap),0.));
+           dye=mix(dye,bank_color,track_cut);
+           ao*=1.-track_cut*(.26*toe+.16*(1.-cap)*(1.-smoothstep(crumb,crumb+.21,down)));
+           NORMAL=mat3(VIEW_MATRIX)*normalize(n+vec3(0.,track_cut*(.08+(.42+.52*grass)*cap),0.));
         }
 #endif
     }else{
@@ -689,7 +692,7 @@ void fragment(){
         if(k<=2 && seam_loam>=0.)silt_depth=seam_loam*smoothstep(.03,.96,woodland);
 #endif
 #ifdef HOMESTEAD
-        silt_depth*=1.-track_cut*(1.-smoothstep(.05,.62,footprint));
+        silt_depth*=1.-track_cut;
 #endif
         dye=mix(dye,vec3(.49,.347,.215),silt_depth);
     }

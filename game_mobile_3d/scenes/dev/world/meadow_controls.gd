@@ -46,7 +46,7 @@ func setup(world,blades:bool):
 	column.custom_minimum_size.x=322
 	column.add_theme_constant_override("separation",8)
 	control_row(column,"Họa tiết nền",paint,paint_value,
-		"Cụm cỏ, đất lộ và sỏi nhỏ. Kéo về 0% để xem nền cũ.",
+		"Cụm cỏ, đất lộ, sỏi và bậc đường đất. Kéo về 0% để xem nền cũ.",
 		level.valley.mat.get_shader_parameter("ground_motifs")!=null)
 	control_row(column,"Độ thưa của cỏ",gap,gap_value,
 		"Thu nhỏ từng cụm để lộ hoa và nền đất. 0% giữ độ phủ ban đầu.",
