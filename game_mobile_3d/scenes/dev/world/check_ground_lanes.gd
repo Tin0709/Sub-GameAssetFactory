@@ -31,6 +31,39 @@ func test_print():
 	site.add(p,dir,Vector2(500.,5.))
 	check(site.bake().is_empty(),"Oversized site should keep the original geometry")
 
+# Read back the actual streamed vertices, including both sides of tile
+# boundaries. The same interpolated ground is used for contact shadows.
+func check_surface(w):
+	var valley=w.valley
+	var bed=valley.lane_surface
+	check(bed!=null,"Missing lane profile")
+	if not bed:return
+	w.teleport(157.,14.)
+	var seen=0
+	var shoulders=0
+	var count=0
+	for key in valley.near:
+		if not bed.area.intersects(Rect2i(key,Vector2i(50,50))):continue
+		var verts:PackedVector3Array=valley.near[key].mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
+		for i in range(0,verts.size(),4):
+			var a=verts[i]
+			var c=verts[i+2]
+			if c.x<=a.x or c.z<=a.z or a.y<bed.bed-.001 or a.y>-.002:continue
+			for x in range(int(a.x),int(c.x)):
+				var z=int(a.z)
+				if not bed.area.has_point(Vector2i(x,z)) or valley.kind(x,z)!=13:continue
+				var u=(x+.5-a.x)/(c.x-a.x)
+				var p=a.lerp(c,.5)+(verts[i+1]-a if u>.5 else verts[i+3]-a)*absf(u-.5)
+				var y=valley.visible_ground(x+.5,z+.5)
+				check(absf(p.y-y)<.0001,"Mesh / sole disagreement "+str(p))
+				if y>-.006:seen+=1
+				elif y>bed.bed+.001:shoulders+=1
+				count+=1
+	check(seen>300 and shoulders>100,"No lane tops or shoulders")
+	check(absf(valley.visible_ground(157.,14.)+.004)<.001,"Yard gap")
+	check(absf(valley.ground(157.,14.)+.113)<.001,"Changed survey")
+	print("SURFACE ",count," crowns ",seen," shoulders ",shoulders)
+
 func _initialize():
 	run.call_deferred()
 
@@ -83,6 +116,7 @@ func run():
 					var tracks=sample(sheet,uv,pos+side*segment[2]*.193*signum)
 					check(tracks.g>.48,"Missing tyre print at "+str(pos))
 					ruts+=1
+		if "flat_lanes" not in OS.get_cmdline_user_args():check_surface(w)
 		for lens in [1,2,4,0]:
 			w.set_camera(lens)
 			for i in 5:await process_frame
