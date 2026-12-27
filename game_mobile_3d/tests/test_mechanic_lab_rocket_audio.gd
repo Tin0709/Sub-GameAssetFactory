@@ -66,6 +66,11 @@ func run():
 				check(audio._space_current!=null and audio._space_current.stream.get_length()>1.4 and
 					audio._space_current.global_position.distance_to(r.rocket.cursor)<0.001,"spatial decay")
 		check(cues==["shoot","impact","reload_empty_0","reload_empty_1","reload_empty_2","reload_empty_3"],"reload "+str(distance))
+	# A borrowed impact channel must also trigger the decay at the new position.
+	audio.reset()
+	var probe := Vector3(2,1,2)
+	var borrowed = audio._play_borrowed_contact(StringName(PREFIX+"impact"),probe,-9.0)
+	check(borrowed and audio._space_current!=null and audio._space_current.global_position.is_equal_approx(probe),"borrowed decay")
 	cues.clear()
 	lab._set_combat_audio(false)
 	p.attack(true)
