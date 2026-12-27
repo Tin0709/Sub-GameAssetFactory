@@ -77,12 +77,20 @@ void sky(){
     float back=1.-smoothstep(far_top-border,far_top+border,v.y);
     float mid=1.-smoothstep(mid_top-border,mid_top+border,v.y);
     float front=1.-smoothstep(near_top-border,near_top+border,v.y);
-    float toe=smoothstep(-.128,.021,v.y);
+    float toe=hollows>2.5?smoothstep(-.032,.091,v.y):smoothstep(-.128,.021,v.y);
     vec3 ink=source*mix(vec3(.68,.807,.95),vec3(1.),glow*.64);
     vec3 ridge_air=mix(source,ink,.32+.46*smoothstep(.015,far_top,v.y));
     ridge_air=mix(ridge_air,ink*vec3(.92,.95,.98),mid*(.47+.44*toe));
     ridge_air=mix(ridge_air,ink*vec3(.62,.8,.8),front*(.46+.48*toe));
-    color=mix(color,ridge_air,back*toe*(hollows>1.5?.94:.59));
+    if(hollows>2.5){
+       // Return to the valley colour below the crest. At low sun the
+       // forward-scattering highlight on terrain is broader than the disc.
+       vec3 foot_air=valley_air+vec3(1.,.61,.31)*day*low_sun*pow(facing,7.)*.28;
+       vec3 far_air=mix(foot_air,ridge_air,toe);
+       color=mix(color,far_air,back*.95*smoothstep(-.158,-.08,v.y));
+    }else{
+       color=mix(color,ridge_air,back*toe*(hollows>1.5?.94:.59));
+    }
  }
  COLOR=color;
 }
