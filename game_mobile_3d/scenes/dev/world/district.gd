@@ -57,6 +57,12 @@ func tree(x:float,z:float,h:float,y:=0.,street:=true)->void:
 		# Park Street library occupies the former south lawn.
 		x=-42.
 		z=68.
+	# The path is 1.84 m across. Keep roots off the paving and use
+	# the lawn surface, which sits below the street collision plane.
+	if not trial and street and street_canopy.is_valid() and frame==Transform3D.IDENTITY and terrain.mode=="World" and "old_green" not in OS.get_cmdline_user_args():
+		if z>55 and z<80 and absf(x)<100 and y==0:
+			if x==-37 and z==72:x=-38.32
+			if terrain.kind(x,z)==13:y=terrain.ground(x,z)
 	if not trial and x==211 and z==-11:
 		# Keep the crown clear of the grain silo and its service ladder.
 		x=215.

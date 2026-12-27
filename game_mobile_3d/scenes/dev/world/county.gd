@@ -402,7 +402,7 @@ func mill_green():
 		if not p.trial and p.terrain.mode=="World" and "old_green" not in OS.get_cmdline_user_args():
 			var bench=preload("park_seat.gd").new()
 			p.add_child(bench)
-			bench.build(p,x,z,side,p.park_seats.size(),p.park_seats.front() if p.park_seats else null)
+			bench.build(p,Vector3(x,-.027,z),180 if side>0 else 0,p.park_seats.size(),p.park_seats.front() if p.park_seats else null)
 			p.park_seats.append(bench)
 			continue
 		for i in 4:
@@ -425,7 +425,18 @@ func mill_green():
 			preload("lamps.gd").promenade(p)
 	for x in [-36,4,81]:
 		p.patch(x,71.85,1.84,17.25,"c6aa79",-.032)
-	for a in [[-95,39],[-34.4,69],[64,74]]:
+	var small=null
+	var bays=preload("park_seat.gd")
+	for i in bays.SMALL.size():
+		if p.park_seats:
+			var loc=bays.SMALL[i]
+			var seat=bays.new()
+			p.add_child(seat)
+			seat.build(p,Vector3(loc[0],-.04,loc[1]),loc[2],-1-i,small)
+			p.park_seats.append(seat)
+			small=seat
+			continue
+		var a=[[-95,39],[-34.4,69],[64,74]][i]
 		p.place(a[0],a[1],180 if a[1]>65 else 0)
 		p.patch(0,0,4,2.56,"ac966f",-.04)
 		for j in 4:p.box(0,.53,-.27+j*.169,2.5,.13,.142,"995e35")

@@ -5,11 +5,17 @@ const GARDENS=[[0,3],[1,2],[2,0],[3,1],[0,1],[1,0]]
 const SLATS=["ac6739","b97543","a46337","b7703d"]
 const FRAME="28423f"
 const STONE_CAP="c2ad88"
-const STEP_Y=-.027
-
-func build(plan,x,z,direction,index,other):
-	position=Vector3(x,STEP_Y,z)
-	rotation.y=PI if direction>0 else 0.
+# The reading bays have planters. Street seats face their access paths
+# with the entire seat on a smaller pad, away from the passing lane.
+const SMALL=[[-95.16,39.,90.,2.38],[-33.66,68.93,-90.,2.04],[64.,73.53,0.,2.54]]
+var has_pots=false
+func build(plan,point,degrees,index,other):
+	position=point
+	rotation.y=deg_to_rad(degrees)
+	has_pots=index>=0
+	var previous=plan.frame
+	plan.frame=transform
+	if not has_pots:plan.patch(0,.435,3.34,SMALL[-index-1][3],"ac966f",0.)
 	joint_span=6
 	joint_origin=Vector3(3.,1.,3.)
 	if other:reuse_static_geometry(other)
@@ -18,7 +24,7 @@ func build(plan,x,z,direction,index,other):
 	mat.set_shader_parameter("contact_scale",Vector3(1./6.,1./12.,1./6.))
 	layer="park"
 	# Continuous seat and posts allow the player to slide along the front.
-	plan.shade(x,z,2.04,.395,.615,.63)
+	plan.shade(0,0,2.08,.414,.66,.72)
 	hit(0,.51,-.042,2.31,1.04,.676)
 	for i in 4:
 		box(0,.465,-.203+.139*i,2.306,.086,.13,SLATS[i],WOOD,.016)
@@ -33,7 +39,7 @@ func build(plan,x,z,direction,index,other):
 		box(leg,.546,-.274,.106,.34,.102,FRAME,METAL,.01)
 		box(leg,.582,.204,.079,.171,.072,FRAME,METAL,.013)
 		box(leg,.681,-.01,.105,.071,.548,"36514a",METAL,.019)
-		plan.shade(x+leg,z,.164,.48,.48,.94)
+		plan.shade(leg,0,.236,.54,.49,.98)
 	frame=Transform3D(Basis(Vector3.RIGHT,-.151),Vector3(0,.617,-.268))
 	for i in 3:
 		box(0,.076+i*.158,.049,2.306,.139,.084,SLATS[2-i],WOOD,.013)
@@ -42,14 +48,18 @@ func build(plan,x,z,direction,index,other):
 		for i in [0,2]:
 			box(.884*s,.076+i*.158,.097,.046,.046,.019,"ad966b",METAL,.006)
 	at(0,0,0)
+	if has_pots:pots(plan,index)
+	plan.frame=previous
+	finish()
+	for node in batch_nodes.values():node.visibility_range_end=143.
+
+func pots(plan,index):
 	for s in [-1,1]:
 		var pot=1.938*s
 		planter(pot)
 		var point=transform*Vector3(pot,.522,0.)
-		plan.shade(point.x,point.z,.731,.724,.56,.92)
+		plan.shade(pot,0,.766,.77,.61,.98)
 		arrange(plan.terrain.flora.borders.cells,point,index,s)
-	finish()
-	for node in batch_nodes.values():node.visibility_range_end=143.
 
 func planter(x):
 	hit(x,.307,0,.903,.621,.903)
