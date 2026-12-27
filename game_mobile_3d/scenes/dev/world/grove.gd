@@ -379,7 +379,8 @@ func detail(key,groups):
 		var n=MultiMeshInstance3D.new()
 		n.multimesh=mm
 		cluster.add_child(n)
-		if viewer and viewer.pine_ok and id<2:viewer.track(n,groups[id],key,id)
+		if viewer and ((viewer.pine_ok and id<2) or (viewer.oak_ok and id==2)):
+			viewer.track(n,groups[id],key,id)
 		n.extra_cull_margin=.65
 		# Allow an extra half diagonal for the grouped street blocks.
 		n.visibility_range_end=366. if id==OUTCROP or key.x%50!=0 else 312.

@@ -11,6 +11,11 @@ func open()->bool:
 	if not _build_source_oaks(self) or meshes.size()!=4:return false
 	canopy.shader=preload("field_spruce.gdshader")
 	canopy.set_shader_parameter("atlas",_source_atlas)
+	canopy.set_shader_parameter("broadleaf",true)
+	if _oak_leaf_mips:
+		canopy.set_shader_parameter("oak_tips",_oak_leaf_mips)
+		canopy.set_shader_parameter("has_tips",true)
+	canopy.set_shader_parameter("sunlit_needles","oak_raw" not in OS.get_cmdline_user_args())
 	return true
 
 func _place_tree(_level:Node3D, tree:Node3D, _placement:Vector4)->bool:

@@ -6,6 +6,8 @@ var forest=Pines.new()
 var batches_by_tree={}
 var last_eye=Vector2.INF
 var pine_ok=false
+var oaks
+var oak_ok=false
 var stands_in_flight={}
 var gradual=not "instant_pines" in OS.get_cmdline_user_args()
 var blades=false
@@ -27,8 +29,12 @@ func open(body):
 		forest.canopy.shader=preload("field_spruce.gdshader")
 		forest.canopy.set_shader_parameter("atlas",atlas)
 		forest.canopy.set_shader_parameter("sunlit_needles",mixed and "mixed_stand" not in args)
-	print("Creek local viewer · ground ",blades," · spruce ",pine_ok)
-	return blades or pine_ok
+	if "oak_view" in args or "oak_raw" in args:
+		oaks=preload("field_oaks.gd").new()
+		add_child(oaks)
+		oak_ok=oaks.open()
+	print("Creek local viewer · ground ",blades," · spruce ",pine_ok," · oak ",oak_ok)
+	return blades or pine_ok or oak_ok
 
 # Only the local viewer's tinted fans receive the terrain wash. Preserve
 # the wind field, interaction data, textures and original flower shaders.
@@ -88,10 +94,11 @@ varying vec3 foliage_world;""")
 		mat.set_shader_parameter("creek_wash",wash)
 
 func sync_camera(pos,follow,lead):
-	if pine_ok:
-		forest.canopy.set_shader_parameter("sight_lead",lead)
-		forest.canopy.set_shader_parameter("walker",pos)
-		forest.canopy.set_shader_parameter("follow",follow)
+	for source in [forest if pine_ok else null,oaks if oak_ok else null]:
+		if not source:continue
+		source.canopy.set_shader_parameter("sight_lead",lead)
+		source.canopy.set_shader_parameter("walker",pos)
+		source.canopy.set_shader_parameter("follow",follow)
 
 func light_at(light):
 	var hour=light.minutes/60.
@@ -99,6 +106,8 @@ func light_at(light):
 	if pine_ok:
 		var tint=Forest.canopy_tint(hour,.32*day)
 		forest.canopy.set_shader_parameter("sky_gain",Vector3.ONE.lerp(tint,.74))
+	if oak_ok:
+		oaks.canopy.set_shader_parameter("sky_gain",Forest.canopy_tint(hour,.32*day))
 	if blades:
 		var tip=Forest.grass_blade_gain(hour,.46*day)
 		for plant in _plants:
@@ -124,7 +133,7 @@ func mix_stand(original):
 
 # Use the same number of stable transform buckets as the distant trees.
 func track(batch,points,key,id):
-	var species=posmod(hash(key)+id*3,5)
+	var species=posmod(hash(key)+id*3,5) if id<2 else 5+posmod(hash(key),4)
 	batches_by_tree[batch]=[batch.multimesh,points,Vector2(key)+Vector2(25,25),species]
 	batch.tree_exiting.connect(forget_stand.bind(batch),CONNECT_ONE_SHOT)
 
@@ -147,7 +156,7 @@ func change_stand(batch,mesh,material,force):
 		old.extra_cull_margin=batch.extra_cull_margin
 		old.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		batch.add_child(old)
-		if mixed and old.material_override:
+		if (mixed or oak_ok) and old.material_override:
 			old.set_instance_shader_parameter("core_ratio",batch.get_instance_shader_parameter("core_ratio"))
 		old.set_instance_shader_parameter("stand_mix",-1.)
 		batch.set_instance_shader_parameter("stand_mix",0.)
@@ -172,7 +181,7 @@ func _process(dt:float):
 	advance_stands(dt)
 
 func trees(eye,force):
-	if not pine_ok or (not force and last_eye.distance_squared_to(eye)<36.):return
+	if not (pine_ok or oak_ok) or (not force and last_eye.distance_squared_to(eye)<36.):return
 	last_eye=eye
 	if force:
 		for batch in stands_in_flight.keys():finish_stand(batch)
@@ -186,11 +195,14 @@ func trees(eye,force):
 				change_stand(batch,entry[0],null,force)
 			continue
 		if distance>67.*67.:continue
-		var idx=entry[3]
-		var mesh=forest.meshes[idx]
-		var shift=forest.offsets[idx]
+		var oak=entry[3]>=5
+		var source=oaks if oak else forest
+		var idx=entry[3]-5 if oak else entry[3]
+		var mesh=source.meshes[idx]
+		var shift=source.offsets[idx]
 		var bounds=shift*mesh.get_aabb()
-		var size=12.1/bounds.size.y
+		var size=(11.11 if oak else 12.1)/bounds.size.y
+		var span=6.84/maxf(bounds.size.x,bounds.size.z) if oak else size
 		var mm=MultiMesh.new()
 		mm.transform_format=MultiMesh.TRANSFORM_3D
 		mm.use_custom_data=true
@@ -199,11 +211,14 @@ func trees(eye,force):
 		for i in mm.instance_count:
 			var point=entry[1][i]
 			var root=point.origin
-			var basis=point.basis.scaled(Vector3.ONE*size)
+			var basis=point.basis.scaled(Vector3(span,size,span))
 			mm.set_instance_transform(i,Transform3D(basis,root)*shift)
+			# For broadleaf, store height at the real lot scale. Transform X/Z
+			# only to the existing crown envelope, leaving porch clearance.
 			mm.set_instance_custom_data(i,Color(root.x,root.y,root.z,basis.y.length()*bounds.size.y))
-		change_stand(batch,mm,forest.canopy,force)
-		if mixed:batch.set_instance_shader_parameter("core_ratio",forest.widths[idx]/bounds.size.y)
+		change_stand(batch,mm,source.canopy,force)
+		var ratio=span/11.11 if oak else forest.widths[idx]/bounds.size.y if mixed else 0.
+		batch.set_instance_shader_parameter("core_ratio",ratio)
 
 # Preserve the CP12 root sites and RNG stream. Flowers form colonies across
 # cell edges. Native fans use their asymmetric ground pivots.
