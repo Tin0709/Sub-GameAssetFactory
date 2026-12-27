@@ -44,6 +44,7 @@ def audit(stem):
     water=np.full((h,w),-100.,'f')
     joins=set()
     rock_edges=0
+    sod_edges=0
     counts=[]
     grid=np.full((h+1,w+1),np.nan,'f')
     for j in range(0,h,50):
@@ -57,7 +58,7 @@ def audit(stem):
                     slopes=far[:,corner,1].reshape(10,10)
                     assert np.all(np.isnan(coarse)|(coarse==slopes)),(j,i,corner)
                     coarse[:]=slopes
-                if np.any(surface[max(j-1,0):j+50,max(i-1,0):i+50]==15):
+                if np.any(surface[max(j-1,0):j+50,max(i-1,0):i+50]<=2) or np.any(surface[max(j-1,0):j+50,max(i-1,0):i+50]==15):
                     # Pairs 0/1 and 2/3 must still run along the positive
                     # and negative sides of the same edge. Test against
                     # survey heights, independently of which side rises.
@@ -79,6 +80,23 @@ def audit(stem):
                         rise=(pair.max(axis=1)-y)*(1.-fraction)/fraction
                         assert np.allclose(rise,y-pair.min(axis=1),atol=.001)
                     rock_edges+=len(pair)
+                    # Meadow faces use the upper tile's wrapped phase, not a
+                    # fixed 0.5 m gradient. Exclude duplicated water surfaces.
+                    sod=(np.where(hi,surface[r,c],surface[rr,cc])<=2)
+                    sod &= (side[:,0,1]==heights[r,c]) & (side[:,2,1]==heights[rr,cc])
+                    sod &= np.abs(side[:,0,1]-side[:,2,1])>.31
+                    pair=side[sod,:,1]
+                    assert np.all(pair[:,0]==pair[:,1]) and np.all(pair[:,2]==pair[:,3])
+                    tag=np.where(hi,flags[r,c],flags[rr,cc])[sod].astype(int)
+                    assert np.all(tag>0)
+                    phase=np.where(tag>=243,tag-243,tag//81)
+                    for f0 in [.025,.125,.54,.94]:
+                        t=np.where(hi[sod],f0,1.-f0)
+                        y=(1.-f0)*pair[:,0]+f0*pair[:,2]
+                        down=(.5*phase-y+.00002)%np.where(tag>=243,4.,1.5)
+                        above=down*(1.-t)/t
+                        assert np.allclose(above,y-pair.min(axis=1),atol=.0015)
+                    sod_edges+=len(pair)
                 wet=surface[j:j+50,i:i+50]==4
                 if wet.any():
                     # The wet top has a second panel above the terrain bed.
@@ -198,6 +216,9 @@ def audit(stem):
         assert (surface[reach]==12).all() and np.allclose(heights[reach],-.015)
         assert np.all(np.abs(heights[surface==12])<.12)
         assert np.allclose(heights[(surface!=12)&(surface!=13)&(surface!=14)]*2,np.round(heights[(surface!=12)&(surface!=13)&(surface!=14)]*2))
+    if stem=="forkB":
+        assert sod_edges>0
+        print(stem,"meadow risers",sod_edges)
     print(stem,len(counts),'cells',seams,'matched collider edges, near triangles median / p95 / peak',np.percentile(counts,[50,95,100]))
 
 for version in ['trialA','trialB','trialC','forkB']:audit(version)

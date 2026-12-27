@@ -5,6 +5,7 @@
 [resource]
 script = ExtResource("profile")
 ground_print = 1.0
+bank_finish = 0.86
 track_relief = 1.0
 painted_lanes = true
 opening = 0.84

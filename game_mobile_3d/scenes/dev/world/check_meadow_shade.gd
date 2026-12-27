@@ -55,6 +55,9 @@ func run():
 	root.add_child(w)
 	current_scene=w
 	await settle()
+	for ground in [w.valley.mat,w.valley.park]:
+		var bank=ground.get_shader_parameter("meadow_bank")
+		check(bank!=null and bank>0. and is_equal_approx(bank,w.meadow_profile.bank_finish),"Grass bank profile")
 	var panel=w.grass_panel
 	if not panel or not w.look.active:
 		push_error("Needs Creek lighting and planted grass")
