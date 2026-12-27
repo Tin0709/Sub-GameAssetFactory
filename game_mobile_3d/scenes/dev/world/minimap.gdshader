@@ -16,7 +16,12 @@ void fragment(){
 	vec2 coord=(p-domain.xy)/domain.zw;
 	vec3 sample_data=texture(survey,coord).rgb;
 	int soil=int(round(sample_data.r*255.));
-	vec3 dye=palette[soil>=20 ? 13 : clamp(soil,0,19)];
+	// The render survey packs yard shade (20..27), path corners (28)
+	// and the river's four ternary corner weights (30..109) in red.
+	if(soil==28)soil=9;
+	else if(soil>=30 && soil<=109)soil=4;
+	else if(soil>=20)soil=13;
+	vec3 dye=palette[soil];
 	if(any(lessThan(coord,vec2(0.))) || any(greaterThanEqual(coord,vec2(1.)))) dye=vec3(.09,.17,.17);
 	COLOR=vec4(dye*(1.-.29*dot(UV-.5,UV-.5)),1.);
 }

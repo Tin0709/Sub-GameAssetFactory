@@ -5,11 +5,66 @@ func wait_view(tag):
 	for frame in 7:await process_frame
 	if DisplayServer.get_name()!="headless":
 		root.get_texture().get_image().save_jpg(OS.get_cmdline_user_args()[0]+"/"+tag+".jpg",.93)
+# Compare the actual colours under the vector overlay to the CPU map.
+# Keep a representative normal HUD crop before isolating terrain.
+func stream_key(w):
+	var mini=w.minimap
+	var v=w.valley
+	var folder=OS.get_cmdline_user_args()[0]
+	var total=0
+	var missed=0
+	var dry=0
+	var trail=0
+	var false_water=0
+	var markers={"lip":Vector3(661,17,-13),"fork":Vector3(-51,22,-189),
+			"green":Vector3(246,19,-129),"hill":Vector3(-187,53,-425)}
+	for tag in markers:
+		w.fly=markers[tag]
+		v.refresh(w.fly,true)
+		mini.streets.show()
+		mini.overlay.show()
+		mini.zoom=2
+		mini.apply_zoom()
+		for tick in 8:await process_frame
+		var rect=Rect2i(mini.chart.get_global_rect())
+		await RenderingServer.frame_post_draw
+		root.get_texture().get_image().get_region(rect).save_png(folder+"/"+tag+".png")
+		mini.streets.hide()
+		mini.overlay.hide()
+		for z in [1,2]:
+			mini.zoom=z
+			mini.apply_zoom()
+			for tick in 3:await process_frame
+			await RenderingServer.frame_post_draw
+			var raw=root.get_texture().get_image().get_region(rect)
+			var tint=mini.ZOOMS[z]
+			for y in rect.size.y:
+				for x in rect.size.x:
+					var at=mini.location+(Vector2(x+.5,y+.5)-mini.SIZE*.5)/tint
+					var id=3*v.index(at.x,at.y)
+					var color=raw.get_pixel(x,y)
+					var blue=color.b>color.r*1.44 and color.b>color.g
+					if v.land[id]==4:
+						total+=1
+						if not blue:missed+=1
+					elif v.land[id]==9:
+						trail+=1
+						if color.r<=color.g*1.177 or color.r>color.g*1.264:dry+=1
+					elif blue:false_water+=1
+	print("STREAM_KEY wet ",total," missed ",missed," paths ",trail," wrong ",dry," false water ",false_water)
+	return int(mini.location==Vector2.INF or total==0 or trail==0 or missed+dry+false_water>0)
+
 func run():
 	var w=preload("World.tscn").instantiate()
 	root.add_child(w)
 	await process_frame
 	w.set_camera(2)
+	if "creek_key" in OS.get_cmdline_user_args():
+		var status=await stream_key(w)
+		w.queue_free()
+		await process_frame
+		quit(status)
+		return
 	w.fly=Vector3(-45,33,18)
 	w.street.pitch=.44
 	var prepared=w.street.plan.yards.filter(func(row):return row[2].fitted).size()
