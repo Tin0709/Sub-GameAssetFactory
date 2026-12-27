@@ -228,7 +228,7 @@ func patch(x,z,w,d,color,level:float)->void:
 var preparing
 var wire_open:=-1.
 var warm_furniture=not "--immediate-homes" in OS.get_cmdline_user_args()
-func update_houses(point:Vector3,eye:Vector3,follow:bool,overview:=false,warm:=false):
+func update_houses(point:Vector3,eye:Vector3,follow:bool,overview:=false,warm:=false,sight:=Vector3.ZERO):
 	if trial:return
 	var p=Vector2(point.x,point.z)
 	if clinic:
@@ -257,6 +257,7 @@ func update_houses(point:Vector3,eye:Vector3,follow:bool,overview:=false,warm:=f
 		elif can_prepare and not nearby and not b.fitted and distance<limit:
 			limit=distance
 			candidate=b
+		if not b.shell_counts.is_empty():b.range_shell(b.position-eye,sight)
 		if b.aged!=market.aged:b.condition(market.aged)
 		if b.dusk!=night:b.param("night",night)
 		if b.active:

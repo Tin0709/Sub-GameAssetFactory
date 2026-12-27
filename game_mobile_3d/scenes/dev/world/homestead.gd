@@ -175,6 +175,47 @@ func build_lot(id:String,defer_fit:=false):
 		if not "--split-shells" in OS.get_cmdline_user_args():pack_shell()
 		stream(false)
 
+# Only the dormant World shell is sorted. Keep its printed components in
+# complete 20-float records. Every studio, fit and feedback index belongs
+# to the original layer batches and is independent of the display order.
+var shell_counts:=PackedInt32Array()
+var shell_band:=0
+var shell_radius:=0.
+const SIZES=[.19,.33,.52,.79]
+
+func sort_shell(packed:PackedFloat32Array)->PackedFloat32Array:
+	var levels=[PackedFloat32Array(),PackedFloat32Array(),PackedFloat32Array(),PackedFloat32Array(),PackedFloat32Array()]
+	var extent=0.
+	for j in range(0,packed.size(),20):
+		var x=Vector3(packed[j],packed[j+1],packed[j+2])
+		var y=Vector3(packed[j+4],packed[j+5],packed[j+6])
+		var z=Vector3(packed[j+8],packed[j+9],packed[j+10])
+		var size_sq=x.length_squared()+y.length_squared()+z.length_squared()
+		var offset=Vector3(packed[j+3],packed[j+7],packed[j+11])
+		var diameter=sqrt(size_sq)
+		extent=maxf(extent,offset.length()+diameter*.5)
+		var band=SIZES.bsearch(diameter,false)
+		levels[band].append_array(packed.slice(j,j+20))
+	shell_radius=extent
+	var ordered=PackedFloat32Array()
+	shell_counts.resize(5)
+	for band in range(4,-1,-1):
+		ordered.append_array(levels[band])
+		shell_counts[band]=ordered.size()/20
+	return ordered
+
+func range_shell(delta:Vector3,sight:Vector3):
+	if shell_counts.is_empty():return
+	# Perspective depth to the nearest point, not radial distance. Bands
+	# never remove a long but thin beam or an entire run of siding.
+	var size=delta.dot(sight)-shell_radius*sight.length()
+	var band=0
+	if not active and size>SIZES[0]:
+		band=SIZES.bsearch(size)
+	if shell_band!=band:
+		shell_band=band
+		silhouette.multimesh.visible_instance_count=shell_counts[band]
+
 # The distant form uses precisely the same instance records, including print
 # indices, paint and roof flags. Glass and outbreak layers stay independent.
 func pack_shell():
@@ -195,7 +236,7 @@ func pack_shell():
 	mm.use_custom_data=true
 	mm.mesh=cube
 	mm.instance_count=total
-	mm.buffer=packed
+	mm.buffer=packed if "full_shells" in OS.get_cmdline_user_args() else sort_shell(packed)
 	silhouette=MultiMeshInstance3D.new()
 	silhouette.multimesh=mm
 	silhouette.material_override=mat

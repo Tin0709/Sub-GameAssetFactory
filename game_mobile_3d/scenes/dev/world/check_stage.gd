@@ -4,6 +4,31 @@ const Factory=preload("lot_factory.gd")
 func _initialize():
 	run.call_deferred()
 
+func check_shell(b):
+	if not b.silhouette or b.shell_counts.is_empty():return 0
+	var mm=b.silhouette.multimesh
+	var start=0
+	var seen=0
+	for band in range(b.SIZES.size(),-1,-1):
+		var stop=b.shell_counts[band]
+		assert(stop>=start and stop<=mm.instance_count)
+		for i in range(start,stop):
+			var tx=mm.get_instance_transform(i)
+			var span=tx.basis.get_scale().length()
+			assert(b.SIZES.bsearch(span+.00001,false)>=band)
+			assert(b.SIZES.bsearch(span-.00001,false)<=band)
+			assert(tx.origin.length()+.5*span<=b.shell_radius+.001)
+			seen+=1
+		start=stop
+		var reach=b.shell_radius+1000.*(.9 if band==4 else b.SIZES[band]-.01)
+		b.range_shell(Vector3.FORWARD*reach,Vector3.FORWARD*.001)
+		assert(b.shell_band==band and mm.visible_instance_count==stop)
+	assert(seen==mm.instance_count)
+	b.range_shell(Vector3.FORWARD*1200.,Vector3.FORWARD*.001)
+	b.range_shell(Vector3.FORWARD*1200.,Vector3.ZERO)
+	assert(b.shell_band==0 and mm.visible_instance_count==seen)
+	return seen
+
 func run():
 	change_scene_to_file("res://scenes/dev/world/World.tscn")
 	await scene_changed
@@ -11,6 +36,7 @@ func run():
 	w.manual=true
 	var plan=w.street.plan
 	var tested=0
+	var parts=0
 	var placements=0
 	# Test one address at a time, so the first arrival cannot prewarm neighbours.
 	var all_rows=plan.yards.duplicate()
@@ -18,6 +44,7 @@ func run():
 		plan.yards.assign([row])
 		var b=row[2]
 		if b.fitted:continue
+		if DisplayServer.get_name()!="headless":parts+=check_shell(b)
 		var pos=b.to_global(Vector3(b.entrance,0.,b.depth+2.))
 		var interior=b.to_global(Vector3(b.entrance,0.,b.depth-.8))
 		b.stage_furniture()
@@ -51,5 +78,6 @@ func run():
 		await process_frame
 	plan.yards.assign(all_rows)
 	assert(tested==all_rows.size())
+	print("Dormant shell records ",parts)
 	print("STAGE ",tested," houses ",placements," placements")
 	quit()

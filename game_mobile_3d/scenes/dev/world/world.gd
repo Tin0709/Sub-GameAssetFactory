@@ -496,7 +496,15 @@ func _process(dt):
 		sight_lead=sight_lead.lerp((motion*.29).limit_length(1.06),1.-exp(-dt*10.))
 	else:sight_lead=Vector3.ZERO
 	if valley.flora.viewer:valley.flora.viewer.sync_camera(pos,lens_id==0,sight_lead)
-	street.plan.update_houses(focus,camera.position,lens_id==0,lens_id>=3,true)
+	var sight=Vector3.ZERO
+	if lens_id==2:
+		var screen=get_viewport().get_visible_rect().size
+		var pixel=2.*tan(deg_to_rad(camera.fov)*.5)/screen.y
+		# At the corners a receding segment is enlarged by sec(ray).
+		# Use the most conservative footprint across the whole viewport.
+		var slope_sq=screen.length_squared()*.25*pixel*pixel
+		sight=-camera.global_basis.z*(pixel/sqrt(1.+slope_sq))
+	street.plan.update_houses(focus,camera.position,lens_id==0,lens_id>=3,true,sight)
 	for material in [valley.flora.mat,valley.flora.canopy_mat]:
 		material.set_shader_parameter("hero",pos)
 		material.set_shader_parameter("sight_lead",sight_lead)

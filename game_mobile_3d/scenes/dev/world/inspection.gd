@@ -121,6 +121,70 @@ func run(w,path):
 				w.set_hour(h)
 				await snap(w,path,"%s-%04d"%[key,h])
 		return
+	if "beyond" in w.args:
+		# Compare the visible seam on four sides, along road and creek,
+		# on a low approach and looking back at the corner from a high flight.
+		var views={
+			"north":[-451,518,-428,-425,45.,-500],"corner":[-710,240,-554,-874,39.,-728],
+			"cliff":[-688,86,-574,-794,41.,-743],"pass":[-55.,7.,-647.,-46.,0.,-749.],
+			"mill":[978.,34.,25.,1092.,0.,25.],"creek":[-760.,104.,-232.,-884.,0.,-267.],
+			"south":[718.,269.,594.,685.,0.,736.],"east":[830.,162.,-543.,1068.,20.,-704.],
+			"road":[-834.,1.68,25.,-900.,1.3,25.],"low":[-868.,46.,-628.,-896.,42.,-643.]}
+		for key in views:
+			pose(w,views[key])
+			for h in ([390,930,1050,1260] if "hours" in w.args else [930]):
+				w.set_hour(h)
+				await snap(w,path,key+"-%04d"%h)
+		return
+	if "postage" in w.args:
+		var rooftops={
+			"west":[-402.,94.,210.,-15.,3.,22.],"viaduct":[-160.,132.,-213.,0.,5.,0.],
+			"church":[10.,187.,435.,-23.,3.,48.],"school":[35.,110.,-214.,15.,6.,101.],
+			"mill":[212.,42.,227.,-90.,5.,39.],"rim":[-424.,137.,-518.,0.,0.,0.],
+			"farm":[355.,69.,-186.,-92.,5.,88.],"ridge":[-72.,475.,63.,-75.,0.,53.]}
+		for key in rooftops:
+			pose(w,rooftops[key])
+			for h in [510,1050,1260]:
+				w.set_hour(h)
+				await snap(w,path,key+"-%04d"%h)
+		return
+	if "tree_load" in w.args:
+		# Take successive submission counts at the same camera. Never
+		# disable collision or change the survey to isolate a render layer.
+		var port=w.get_viewport()
+		var flora=w.valley.flora
+		for tag in ["pine","rise","hardwood","pasture"]:
+			pose(w,treeline(w,tag))
+			w.set_hour(720)
+			await wait_frames(60)
+			var private_stands=[]
+			if flora.viewer:
+				for b in flora.viewer.batches_by_tree:
+					if b.material_override:private_stands.append(b)
+			for level in ["all","grass_out","local_out","stands_out","all_out","terrain_out","lots_out","core_out"]:
+				if level=="grass_out":w.valley.show_nature(1)
+				if level=="local_out":
+					for b in private_stands:b.hide()
+				if level=="stands_out":
+					for tile in flora.active.values():tile.hide()
+				if level=="all_out":w.valley.show_nature(2)
+				if level=="terrain_out":w.valley.hide()
+				if level=="lots_out":
+					for row in w.street.plan.yards:row[2].hide()
+				if level=="core_out":w.street.plan.hide()
+				await wait_frames(10)
+				var values=[]
+				for group in [Viewport.RENDER_INFO_TYPE_VISIBLE,Viewport.RENDER_INFO_TYPE_SHADOW]:
+					for attr in [Viewport.RENDER_INFO_DRAW_CALLS_IN_FRAME,Viewport.RENDER_INFO_PRIMITIVES_IN_FRAME]:
+						values.append(port.get_render_info(group,attr))
+				print("TREES ",tag," ",level," ",values)
+			w.street.plan.show()
+			for row in w.street.plan.yards:row[2].show()
+			w.valley.show()
+			for tile in flora.active.values():tile.show()
+			for b in private_stands:b.show()
+			w.valley.show_nature(0)
+		return
 	if "pine_rise" in w.args:
 		var cameras={"east":[-451,75,-428,-425,45.,-500],"cross":[-410,75,-511,-476,51.,-440],
 			"notch":[-470,66,-452,-441,48,-503],"green":[-452,84,-484,-373,32,-525],
