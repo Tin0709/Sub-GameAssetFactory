@@ -281,41 +281,33 @@ func lot_home(lot,urban:=false):
 		for i in 5:p.box(0.,.023,8.98+i*1.55,1.85,.012,.023,"756e62")
 		p.frame=Transform3D.IDENTITY
 		return
-	var Elm=preload("elm_fronts.gd")
+	const Elm=preload("elm_fronts.gd")
 	if p.mill_block and id in Elm.FAMILIES and "old_elm" not in OS.get_cmdline_user_args():
 		Elm.new().lay(p,source)
-		mailbox(-2.32,dist-2.485,id)
-		for j in 7:
-			p.box(-11,.61,j*2.3-9,.17,1.32,.17,"806345")
-			if j<6:
-				for level in [.45,.99]:p.box(-11,level,j*2.3-7.85,.102,.13,2.3,"b69a70")
-		p.frame=Transform3D.IDENTITY
-		p.tree(x-11,z-11,6+int(lot[4])%7)
-		if int(lot[4])%2:p.tree(x+11,z-9,8.7)
-		return
-	var mid=(dist+11.)/2.
-	p.patch(source.entrance,mid,1.77,dist-11.,"c3b598",.006)
-	if postal:
-		p.patch(0,8.61,16.75,1.88,"cebe9e",.016)
-		p.patch(-14.15,2.5,12.18,20.6,"827d74",.002)
-		for j in 5:
-			p.box(-10.88,.017,-3.75+2.67*j,5.1,.02,.112,"e5d9ae")
-			if j<4:p.box(-8.72,.115,-2.42+2.67*j,.26,.22,1.72,"d9ae59")
-		p.patch(-4.82,-7.91,13.21,5.48,"998f82",.003)
-		p.patch(-8.,-.52,1.41,15.9,"cabc9f",.022)
-		p.patch(-8.14,8.55,1.7,1.99,"cabc9f",.024)
-		p.frame=Transform3D.IDENTITY
-		return
-	if source.spec[7]=="car":
-		p.patch(source.width+1.79,mid,3.58,dist-11.,"aaa493",.013)
 	else:
-		var start=source.depth+source.spec[6][2]+.62
-		var width=3.25 if int(lot[4])%2 else 3.86
-		var drive_x=source.width-.58
-		var tint="ac997d" if id.begins_with("Ridge") else "a19e8e"
-		p.patch(drive_x,(dist+start)*.5,width,dist-start,tint,.009)
-		for side in [-1,1]:
-			p.patch(drive_x+side*.82,(dist+start)*.5,.39,dist-start-.28,"958c77",.012)
+		var mid=(dist+11.)/2.
+		p.patch(source.entrance,mid,1.77,dist-11.,"c3b598",.006)
+		if postal:
+			p.patch(0,8.61,16.75,1.88,"cebe9e",.016)
+			p.patch(-14.15,2.5,12.18,20.6,"827d74",.002)
+			for j in 5:
+				p.box(-10.88,.017,-3.75+2.67*j,5.1,.02,.112,"e5d9ae")
+				if j<4:p.box(-8.72,.115,-2.42+2.67*j,.26,.22,1.72,"d9ae59")
+			p.patch(-4.82,-7.91,13.21,5.48,"998f82",.003)
+			p.patch(-8.,-.52,1.41,15.9,"cabc9f",.022)
+			p.patch(-8.14,8.55,1.7,1.99,"cabc9f",.024)
+			p.frame=Transform3D.IDENTITY
+			return
+		if source.spec[7]=="car":
+			p.patch(source.width+1.79,mid,3.58,dist-11.,"aaa493",.013)
+		else:
+			var start=source.depth+source.spec[6][2]+.62
+			var width=3.25 if int(lot[4])%2 else 3.86
+			var drive_x=source.width-.58
+			var tint="ac997d" if id.begins_with("Ridge") else "a19e8e"
+			p.patch(drive_x,(dist+start)*.5,width,dist-start,tint,.009)
+			for side in [-1,1]:
+				p.patch(drive_x+side*.82,(dist+start)*.5,.39,dist-start-.28,"958c77",.012)
 	var sidewalk=urban or id.begins_with("Elm-") or id.begins_with("Laurel-")
 	var setback=2.485 if sidewalk else 1.3
 	# Keep the Monroe planting bed and the short right-of-way separate.
