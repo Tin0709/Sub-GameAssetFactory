@@ -1056,7 +1056,6 @@ func _select_weapon(index: int) -> void:
 	var palette: int = MELEE_NEON_PALETTES.get(index, NeonPalette.ELECTRIC)
 	if rifle_equipped:
 		palette = FIELD_PALETTES[index]
-		_apply_field_fx_settings()
 	var ribbon_material := player.effects.ribbon.material_override as ShaderMaterial
 	if ribbon_material != null:
 		ribbon_material.set_shader_parameter(&"sword_ribbon_head", sword_equipped)
@@ -1076,6 +1075,8 @@ func _select_weapon(index: int) -> void:
 	var switch_point := player.global_position + Vector3.UP
 	if rifle_equipped or _guns.has(previous):
 		_rifle.equip(_guns.get(index, ""), switch_point)
+		if rifle_equipped:
+			_apply_field_fx_settings()
 		player.rifle = _rifle if rifle_equipped else null
 	if _combat_audio.enabled and MELEE_AUDIO_NAMES.has(index):
 		_combat_audio.prepare_melee_tool(WeaponSource.research_root(), MELEE_AUDIO_NAMES[index])
@@ -4792,6 +4793,13 @@ func _apply_field_fx_settings() -> void:
 	_rifle.fx.configure(_neon_combat_fx, FIELD_PALETTES[_equipped_weapon],
 		rows.get_node("Opacity/Slider").value * 0.01, rows.get_node("Duration/Slider").value * 0.01,
 		rows.get_node("RibbonOpacity/Slider").value * 0.01, rows.get_node("DebrisQuality").get_selected_id())
+	if _equipped_weapon == Weapon.ROCKET_JUMPER:
+		var budget: int = rows.get_node("ContactSparkQuality").get_selected_id()
+		_rifle.rocket.configure_fx(SPARK_SPAWN_SCALES.get(budget, 1.0),
+			rows.get_node("Opacity/Slider").value * 0.01, rows.get_node("Duration/Slider").value * 0.01,
+			rows.get_node("RibbonOpacity/Slider").value * 0.01,
+			rows.get_node("SlamOpacity/Slider").value * 0.01, rows.get_node("SlamDuration/Slider").value * 0.01,
+			rows.get_node("DebrisQuality").get_selected_id() != DebrisMode.OFF, _neon_combat_fx)
 
 func _on_casing_landed(point: Vector3, on_fixture: bool, hull: bool, generation: int) -> void:
 	if generation == _combat_audio.playback_generation:

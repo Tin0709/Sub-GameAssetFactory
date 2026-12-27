@@ -247,6 +247,27 @@ var _dust_height := 0.0
 var _dust_enabled := false
 var distance_left:=0.
 
+var _spark_age := 0.0
+var _wave_age := 0.0
+var _spark_count := 64
+var _spark_gain := 1.0
+var _spark_duration := 1.0
+var _trail_gain := 1.0
+var _wave_gain := 1.0
+var _wave_duration := 1.0
+var _show_dust := true
+
+func configure_fx(budget: float, opacity: float, duration: float, trail_gain: float,
+        wave_gain: float, wave_duration: float, dust: bool, neon: bool) -> void:
+    _spark_count = roundi(64 * budget) if opacity > 0.0 else 0
+    _spark_gain = opacity * (1.0 if neon else 0.48)
+    _spark_duration = duration
+    _trail_gain = trail_gain
+    _wave_gain = wave_gain
+    _wave_duration = wave_duration
+    _show_dust = dust
+    mat.set_shader_parameter("wave_gain", wave_gain)
+
 func setup(group,mixer,view):
     zombies=group
     zombies.child_order_changed.connect(_invalidate_children)
@@ -264,6 +285,7 @@ shader_type spatial;
 render_mode unshaded,blend_add,cull_disabled,depth_draw_never,depth_test_disabled;
 uniform sampler2D zbuf : hint_depth_texture,filter_nearest;
 uniform float age;
+uniform float wave_gain = 1.;
 void fragment(){
  float r=length(UV-vec2(0.5))*6.;
  float p=clamp(age/0.32,0.,1.);
@@ -276,7 +298,7 @@ void fragment(){
  vec4 hit=INV_PROJECTION_MATRIX*vec4(SCREEN_UV*2.-1.,z,1.);
  float cover=hit.z/hit.w-VERTEX.z;
  ALBEDO *= 3.2;
- ALPHA=(1.-smoothstep(0.08,0.32,age))*(1.-smoothstep(0.95,1.5,cover));
+ ALPHA=wave_gain*(1.-smoothstep(0.08,0.32,age))*(1.-smoothstep(0.95,1.5,cover));
 }
 """
     mat.render_priority=100
@@ -392,6 +414,8 @@ func launch(origin:Vector3,tip:Vector3,direction:Vector3,id:int):
     cursor=tip
     heading=direction
     ahead=Vector3.UP.cross(heading).normalized()
+    _spark_age = 0.0
+    _wave_age = 0.0
     age=0.
     elapsed=0.
     distance_left=24.
@@ -427,7 +451,10 @@ func _physics_process(delta):
     elapsed+=delta
     if detonated:
         age+=delta
-        if age>=0.60:
+        # Integrate independently so changing a live slider cannot rewind the blast.
+        _spark_age += delta / _spark_duration
+        _wave_age += delta / _wave_duration
+        if age >= 0.60 and (_spark_count == 0 or _spark_age >= 0.58) and (_wave_gain == 0.0 or _wave_age >= 0.32):
             clear()
             return
         draw_blast(age,_active_view().size)
@@ -518,7 +545,7 @@ func draw_flight():
     if age<0.16 and travelled >= 0.0:
         var local_tip=to_local(cursor)
         var rotation=Basis.looking_at(heading)
-        for k in 18:
+        for k in (18 if _trail_gain > 0.0 else 1):
             if k*0.105>travelled: break
             var fade=1.0-age/0.16-k*0.035
             if fade<=0 or (detonated and k<4): continue
@@ -530,6 +557,9 @@ func draw_flight():
                 pos+=ahead*0.066*sin(drift)+Vector3.UP*(0.07*cos(drift)+age)
                 color=Color("494148").lerp(Color("3a333c"),k/18.0)
                 width*=1.15 if k<8 else (0.8 if k%2 else 0.35)
+            # The projectile itself stays readable with a disabled trail.
+            if k > 0:
+                width *= sqrt(_trail_gain)
             stream.set_instance_transform(n,Transform3D(rotation*Basis.from_scale(Vector3(width,width,width*1.45)),pos))
             stream.set_instance_color(n,color)
             n+=1
@@ -538,10 +568,10 @@ func draw_flight():
 func draw_blast(t: float, zoom: float) -> void:
     halo.visible=t<0.27
     glow.set_shader_parameter("age",t)
-    ring.visible=ring.position.y>-5. and not wall_mode and t<0.32
-    mat.set_shader_parameter("age",t)
+    ring.visible=_wave_gain > 0.0 and ring.position.y>-5. and not wall_mode and _wave_age<0.32
+    mat.set_shader_parameter("age",_wave_age)
     var count=0
-    for i in 84:
+    for i in (20 + _spark_count):
         var u=seeds[i]
         var axis=Vector3(cos(u.x*TAU),0,sin(u.x*TAU))
         if wall_mode and axis.dot(contact_normal)<0: axis=axis.bounce(contact_normal)
@@ -556,14 +586,14 @@ func draw_blast(t: float, zoom: float) -> void:
             b=Basis(Vector3.UP,u.x*4.+t*3.).scaled(Vector3.ONE*extent)
             c=Color("fff9ca").lerp(Color("ef3908"),clampf(life+u.z*0.55,0,1))
         else:
-            var life=t/(0.26+u.y*0.32)
+            var life=_spark_age/(0.26+u.y*0.32)
             if life>=1: continue
             var v=axis*(4.+u.y*5.)+Vector3.UP*(1.5+u.z*7.)
-            pos=Vector3.UP*0.42+v*t-Vector3.UP*15.*t*t
+            pos=Vector3.UP*0.42+v*_spark_age-Vector3.UP*15.*_spark_age*_spark_age
             if pos.y<0.1: continue
             var w=(0.039+0.039*u.z)*maxf(1.,zoom/13.)*(1.-life)
-            b=Basis.looking_at(v-Vector3.UP*30.*t)*Basis.from_scale(Vector3(w,w,w*5.2))
-            c=Color("fff7a1").lerp(Color("fc450d"),life)
+            b=Basis.looking_at(v-Vector3.UP*30.*_spark_age)*Basis.from_scale(Vector3(w,w,w*5.2))
+            c=Color("fff7a1").lerp(Color("fc450d"),life) * _spark_gain
         if wall_mode:
             var support=0.5*(absf(b.x.dot(contact_normal))+absf(b.y.dot(contact_normal))+absf(b.z.dot(contact_normal)))
             pos+=contact_normal*maxf(0.,support-pos.dot(contact_normal))
@@ -572,7 +602,7 @@ func draw_blast(t: float, zoom: float) -> void:
         count+=1
     # Reuse expired flame slots. Dust trails the wave at floor height
     # and stays outside the centre where damage and bodies are read.
-    if _dust_enabled and t > 0.095 and t < 0.52:
+    if _show_dust and _dust_enabled and t > 0.095 and t < 0.52:
         for i in 18:
             if count >= mm.instance_count:
                 break
