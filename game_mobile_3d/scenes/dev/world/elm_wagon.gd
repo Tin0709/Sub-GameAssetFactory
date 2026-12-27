@@ -30,14 +30,14 @@ static func build(p):
 	p.frame=home
 
 static func wheel(p,side,z):
-	var x=side*.187
+	var x=side*.182
 	p.shade(x,z,.067,.113,.129,1.)
 	p.box(x,.098,z,.063,.116,.196,RUBBER)
 	for y in [.02,.176]:
 		p.box(x,y,z,.063,.04,.121,RUBBER)
-	p.box(side*.219,.098,z,.017,.106,.106,CREAM)
-	p.box(side*.228,.098,z,.012,.066,.066,RED)
-	p.box(side*.236,.098,z,.012,.034,.034,BRIGHT)
+	p.box(side*.214,.098,z,.017,.106,.106,CREAM)
+	p.box(side*.223,.098,z,.012,.066,.066,RED)
+	p.box(side*.231,.098,z,.012,.034,.034,BRIGHT)
 
 static func tray(p):
 	# Recessed pan and rolled lip. The blocks sit on the rib crests.
@@ -45,10 +45,10 @@ static func tray(p):
 	for x in [-.154,-.077,0.,.077,.154]:
 		p.box(x,.246,0,.036,.008,.816,RED)
 	for s in [-1.,1.]:
-		p.box(s*.207,.311,0,.026,.146,.891,RED)
+		p.box(s*.207,.311,0,.026,.146,.869,RED)
 		p.box(0,.311,s*.447,.432,.146,.025,RED)
 		p.box(s*.217,.384,0,.033,.029,.948,LIP)
-		p.box(0,.384,s*.456,.399,.029,.036,LIP)
+		p.box(0,.384,s*.456,.401,.029,.036,LIP)
 		p.box(s*.22,.255,0,.011,.018,.838,SEAM)
 		# Cream speed lines and a pair of carriage bolts on each flank.
 		p.box(s*.221,.333,0,.009,.022,.505,CREAM)
