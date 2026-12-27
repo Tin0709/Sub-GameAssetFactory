@@ -83,6 +83,10 @@ func setup(m,t):
 	map=m
 	add_child(overview)
 	skyline.shader=preload("skyline.gdshader")
+	var args=OS.get_cmdline_user_args()
+	if map.mode=="World" and "flat_crowns" not in args:
+		skyline.set_shader_parameter("printed",true)
+		skyline.set_shader_parameter("fleck",t)
 	mat.shader=preload("leaves.gdshader")
 	var printed="--old-grass" not in OS.get_cmdline_user_args()
 	if printed:mat.set_shader_parameter("meadow",FloorPrint.new().bake())
