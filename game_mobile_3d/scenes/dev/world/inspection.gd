@@ -139,6 +139,9 @@ func still_grass(field,isolated=false):
 func run(w,path):
 	await wait_frames(14)
 	w.get_node("Interface").hide()
+	if "contact_meter" in w.args:
+		await preload("turf_contact.gd").new().run(self,w,path)
+		return
 	if "skimming" in w.args:
 		var field=w.valley.flora.viewer
 		if "sample" in w.args and field and field.blades:still_grass(field,true)
@@ -2186,6 +2189,10 @@ func fan_motion(w,path):
 	still_grass(field)
 	var views=[["meadow",617.,420.,1.76,.39],["trail",-211.53,-421.9,1.49,.52],
 		["game",617.,420.,9.5,.91],["grass",619.26,420.2,.85,.69]]
+	if "foot_delta" in w.args:
+		for key in ["rill","straw","bank","pine"]:
+			var pair=preload("turf_contact.gd").FRAMES[key]
+			views.append([key,pair[0],pair[1],w.valley.ground(pair[0],pair[1])+1.44,.78,-.327,-1.])
 	if "pine_delta" in w.args:
 		views.append_array([["pine",-426.,-514.,1.57,.37],["hickory",-699.32,-370.05,1.58,1.25],
 			["edge",331.73,-51.74,1.61,.94]])

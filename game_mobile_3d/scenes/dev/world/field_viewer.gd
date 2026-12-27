@@ -61,6 +61,7 @@ func open(body):
 
 # Only the local viewer's tinted fans receive the terrain wash. Preserve
 # the wind field, interaction data, textures and original flower colours.
+var printed_roots="atlas_foot" not in OS.get_cmdline_user_args()
 var blade_shadows=false
 var drifts=true
 var bushes=false
@@ -188,7 +189,18 @@ func link_ground(wash,reach=0):
 		float crease=.198*(pen-.5)-.076+.12*smoothstep(split-1.,split+.5,row)+.084*smoothstep(end-3.,end-2.,row);
 		ALBEDO*=vec3(1.)+fade*smoothstep(.16,.41,height_fraction)*mix(crease+.037,-.158,cut)*vec3(1.17,.94,.56);
 	}"""
+				var rake="" if "flat_cross" in args or not grass_reach else """	// At grazing angles several paper-thin planes may project to a single
+	// straight line. Taper only the unresolved portion in close perspective.
+	float sliver=fwidth(height_fraction);
+	if(!IN_SHADOW_PASS && -VERTEX.z<5.2 && PROJECTION_MATRIX[3][3]<.5){
+		float width=sliver*VIEWPORT_SIZE.y;
+		float z=max(.01,-VERTEX.z);
+		float rake=smoothstep(16.*z,42.*z,width)*(1.-smoothstep(2.35,5.2,z));
+		ALPHA*=1.-rake;
+		ALBEDO*=1.-rake*.31;
+	}"""
 				src=src.replace("if(ground_mask_enabled){","""float creek_width=fwidth(UV.x)*float(textureSize(atlas,0).x);
+	"""+rake+"""
 	"""+tips+"""
 	if(!IN_SHADOW_PASS && !creek_tips && height_fraction>.19 && -VERTEX.z<(creek_comb.y<.999?7.4:22.)){
 		float column=floor(UV.x*float(textureSize(atlas,0).x));
@@ -210,6 +222,10 @@ func link_ground(wash,reach=0):
 uniform vec2 creek_comb=vec2(.4,.57);
 uniform bool creek_tips=false;
 uniform float creek_plane=0.;
+uniform float sole_grade=0.;
+uniform vec3 sole_green;
+uniform vec3 sole_hay;
+uniform vec3 sole_shade;
 uniform sampler2D pasture : filter_linear,repeat_disable;
 uniform vec4 county;
 uniform float catchment=0.;
@@ -230,6 +246,20 @@ varying vec3 foliage_world;""")
 			float raw=(mask.g-.502)*2.01;
 			vec2 season=catchment*smoothstep(vec2(.055),vec2(.91),vec2(raw,-raw))*(1.-mask.r);
 			color*=vec3(1.)+season.x*vec3(.69,-.045,-.19)+season.y*vec3(-.44,-.12,.36);
+			// Anchor the foot in the same pigments as earth.gdshader. Preserve
+			// the darkest crease and release the lift below the blade tips.
+			if(sole_grade>0. && height_fraction<.397){
+				float stand=smoothstep(.14,.81,mask.r);
+				float light_patch=smoothstep(-.29,.41,tone);
+				float dry=smoothstep(.08,.95,raw);
+				vec3 moss=mix(sole_green,sole_hay,mix(dry,light_patch,.45));
+				moss=mix(moss,vec3(.78,.636,.248),season.x*(.49+.32*light_patch));
+				moss=mix(moss,vec3(.235,.472,.255),season.y*(.89-.32*light_patch));
+				moss=mix(moss,sole_shade,stand);
+				moss+=tone*vec3(.107,.065,-.046);
+				float bed=(1.-smoothstep(.052,.397,height_fraction))*(.59+.41*smoothstep(.013,.146,height_fraction));
+				color=mix(color,moss*moss*mix(vec3(1.075,.933,.751),vec3(1.045,.681,.531),stand),bed*sole_grade*.947);
+			}
 		}
 		float tip=floor(clamp(height_fraction,0.,1.)*4.)*.25;
 		color*=vec3(.91,.977,1.02)+tone*vec3(.52,.29,-.27)+(tip-.5)*vec3(.208,.151,.04);
@@ -282,11 +312,17 @@ func use_variant(mat,shader):
 	for key in kept:mat.set_shader_parameter(key,kept[key])
 
 var shade_strength=0.
-func link_pasture(mass,domain,strength,shade):
-	shade_strength=shade
+func link_pasture(ground):
+	var mass=ground.get_shader_parameter("thicket")
+	var domain=ground.get_shader_parameter("domain")
+	var strength=ground.get_shader_parameter("catchment")
+	shade_strength=ground.get_shader_parameter("sky_block")
 	var linked=0
 	for mat in _plants:
 		if mat.get_shader_parameter("creek_wash")==null:continue
+		mat.set_shader_parameter("sole_green",ground.get_shader_parameter("lawn"))
+		mat.set_shader_parameter("sole_hay",ground.get_shader_parameter("seed_head"))
+		mat.set_shader_parameter("sole_shade",ground.get_shader_parameter("shade"))
 		mat.set_shader_parameter("pasture",mass)
 		mat.set_shader_parameter("county",domain)
 		mat.set_shader_parameter("catchment",strength)
@@ -355,6 +391,7 @@ func light_at(light,sunlight):
 			if plant.get_shader_parameter("tinted_grass")==true:
 				plant.set_shader_parameter("grass_blade_gain",tip*Vector3(1.+.45*day,1.+.48*day,.91+.12*day))
 				plant.set_shader_parameter("sky_block",shade_strength*sunlight)
+				plant.set_shader_parameter("sole_grade",day if printed_roots else 0.)
 				plant.set_shader_parameter("study_grass_root_palette",Vector2(0.,.34*day))
 
 # Keep the survey and collisions untouched. The two canopy shapes formerly
