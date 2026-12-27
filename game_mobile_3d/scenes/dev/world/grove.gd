@@ -507,9 +507,19 @@ func canopy(key):
 		if not groups.has(id):groups[id]=[]
 		groups[id].append(tr)
 		trunks.append(tr)
-	# A pair of shade trees frame the pier from the far bank.
+	# The pier pair and the two shelves just upstream of the timber bridge.
+	var stand=[]
 	if key==Vector2i(-500,300):
-		for tree in [[-482.5,306.5,3,.87],[-466.5,309.5,4,.71],[-463.5,305.5,2,.48]]:
+		stand=[[-482.5,306.5,3,.87],[-466.5,309.5,4,.71],[-463.5,305.5,2,.48]]
+	elif map.mode=="World" and key.y==-150 and key.x in [200,250] and "open_bend" not in OS.get_cmdline_user_args():
+		# Leave a clear view up the hollow between these two groups.
+		if key.x==200:
+			stand=[[247.5,-123.5,2,.89],[245.5,-119.5,0,1.04],[241.5,-114.5,1,.63],
+				[236.5,-124.5,4,.56],[234.5,-133.5,2,.8]]
+		else:
+			stand=[[269.5,-118.5,2,.76],[266.5,-117.5,1,.59],[254.5,-134.5,4,.51]]
+	if not stand.is_empty():
+		for tree in stand:
 			var root=Vector3(tree[0],map.ground(tree[0],tree[1])-.08,tree[1])
 			if trunks.any(func(t):return t.origin.distance_squared_to(root)<10.):continue
 			var tr=Transform3D(Basis.IDENTITY.scaled(Vector3.ONE*tree[3]),root)

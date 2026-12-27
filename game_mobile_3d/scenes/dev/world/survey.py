@@ -441,8 +441,48 @@ def fold_meadow():
     saddle=.84*roll(41.,-12.,16.,7.,-.61)-.8*roll(-13.,14.,18.,6.4,-.52)
     finger=1.03*roll(-36.,14.,8.,24.,.58)-.96*roll(-50.,21.,8.,25.,.44)
     h[s]+=fade*(swell+gully+saddle+finger+.16*cos(.24*u+.59*sin(.21*v))*sin(.174*v-.1*u))
+def scallop_stream():
+    # Below the high cut near the timber bridge, grade two noses around
+    # a narrow swale. Keep the foot of the gravel bar and bridge landings.
+    s=np.s_[-155-z0:-94-z0,219-x0:301-x0]
+    a=x[s]-257.
+    t=bank[s]-11.
+    turf=np.isin(mat[s],[0,1,2])
+    def lobe(at,width,tilt,mid,reach):
+        edge=a-at-tilt*t-1.7*sin(t*.31+at*.08)
+        return np.exp(-((edge/width)**2+((t-mid)/reach)**2))
+    weight=ease((nd.distance_transform_edt(turf)-.75)/4.)
+    weight*=ease((36.-abs(a))/9.)*ease((19.-abs(t-8.))/5.)*ease((-z[s]-97.)/6.)
+    # Avoid terrace-height chatter across the steepest ledges.
+    base=h[s]
+    nose=1.56*lobe(-9.,6.3,-.48,.5,11.)+.92*lobe(9.,5.6,.16,.3,8.6)
+    runnel=-1.86*lobe(.84,5.4,-.37,2.,12.4)-1.33*lobe(-21.,5.1,.39,1.,10.)
+    spur=.78*lobe(-26.,5.,.36,3.,7.6)-.91*lobe(19.,4.5,-.16,3.,9.)
+    banked=nose+runnel+spur
+    # Two scalloped ledges above the high-water mark.
+    bench=t+.086*a+1.7*sin(.21*a)
+    over=.95*sin(.57*bench+.43)*np.exp(-.009*(t-2.)**2)
+    wedge=1.34*lobe(-12.,9.,-.74,7.,11.)-1.56*lobe(-2.7,9.,-.33,4.,14.)
+    # A shallow diagonal hollow running up towards the wooded divide.
+    rib=a+.56*t-5.3-1.18*sin(.43*t)
+    crown=ease((t-1.)/14.)*np.exp(-((t-16.)/13.)**2)
+    finger=(-2.67*np.exp(-(rib/6.6)**2)+1.56*np.exp(-((rib+11.)/7.2)**2))
+    relief=banked*.82+over*.87+wedge*.53+finger*crown+.18*cos(.54*a-.25*t)
+    # Constrain new grades while holding the apron and bars fixed.
+    fixed=weight<=0.
+    prior=base.copy()
+    target=prior+relief*weight
+    # Adjacent faces alone leave 1.5 m diagonal corners that catch Jade.
+    moore=nd.generate_binary_structure(2,2)
+    for _ in range(28):
+        low=nd.maximum_filter(target,footprint=moore)-.92
+        high=nd.minimum_filter(target,footprint=moore)+.92
+        target=np.where(fixed,prior,.5*(np.maximum(low,target)+np.minimum(high,target)))
+    base[:]=target
+
 if not trial:
     fold_meadow()
+    scallop_stream()
 # A dry voxel next to a pool must reach its surface even after quantisation.
 wet=mat==4
 rim=nd.maximum_filter(np.where(wet,water,-100.),footprint=nd.generate_binary_structure(2,1))

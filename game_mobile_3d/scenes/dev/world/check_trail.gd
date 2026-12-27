@@ -71,8 +71,12 @@ func run():
 			routes={"flower":[[589.,406.],[613.,415.],[628.,431.],[644.,444.]],
 				"saddle":[[600.,472.],[618.,496.],[643.,517.],[651.,539.]],
 				"swale":[[642.,471.],[660.,493.],[679.,502.],[692.,516.]]}
+		if "cutbank" in args:
+			routes={"spillway":[[257.5,-138.5],[257.5,-131.5],[253.5,-126.5],[250.5,-118.5]],
+				"nose":[[240.5,-136.5],[241.5,-129.5],[244.5,-123.5]],
+				"traverse":[[232.5,-128.5],[247.5,-131.5],[257.5,-132.5],[272.5,-133.5]]}
 		for key in routes:
-			if "folds" not in args and args.size()>1 and key not in args:continue
+			if "folds" not in args and "cutbank" not in args and args.size()>1 and key not in args:continue
 			var route=[]
 			var a=Vector2(routes[key][0][0],routes[key][0][1])
 			for pair in routes[key]:
