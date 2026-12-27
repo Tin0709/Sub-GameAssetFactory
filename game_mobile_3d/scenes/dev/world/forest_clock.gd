@@ -7,7 +7,7 @@ const FX=["_review_strength","_air_bloom","_air_response","_air_spread","_bloom_
 const TORCH=["shadow_bias","shadow_normal_bias","shadow_blur","shadow_enabled"]
 const SHADOW=["shadow_bias","shadow_normal_bias","directional_shadow_max_distance","directional_shadow_mode","directional_shadow_blend_splits","directional_shadow_split_1","directional_shadow_split_2","directional_shadow_split_3","directional_shadow_fade_start","light_angular_distance"]
 const SIGNALS=["reference_hour","local_exposure_mix_scale","local_exposure_shadow_lift","green_shadow_exposure_trim","reference_finish_mix_scale","daylight_exposure_neighborhood_weight","lantern_exposure_amount","shadow_color_detail_weight","daylight_shadow_grade_weight","daylight_green_grade_weight","daylight_shadow_luminance","daylight_shadow_edge_contrast","night_soft_bloom_weight","twilight_soft_bloom_weight","daylight_bloom_diffusion_weight","daylight_air_chroma","daylight_shade_retention"]
-const SCALES=["zoom_exposure_guide","bloom_diffusion","display_edge_strength","humid_depth","daylight_haze","humid_light","daylight_haze_spill"]
+const SCALES=["foot_contact","zoom_exposure_guide","bloom_diffusion","display_edge_strength","humid_depth","daylight_haze","humid_light","daylight_haze_spill"]
 static func blade_profile(mat):
 	var data=[]
 	for field in ["tinted_grass","native_grass_albedo","base_tint","tip_tint","grass_blade_gain","study_grass_up_weight","study_transmission","study_grass_direct_light","splayed_rest_motion","study_grass_shadow_height","study_grass_ground_tone","study_grass_sky_height","grass_step_coverage","study_ground_sky_mix","study_twilight_ground_ambient","ground_mask_enabled","study_grass_sunlight_stability","study_grass_night_albedo"]:
@@ -104,10 +104,11 @@ const SOURCES=[
 	"scripts/world_map_bloom_source.gd","scripts/world_map_player_lantern.gd",
 	"scripts/biome_graphics_profile.gd","scripts/biome_day_night.gd",
 	"scripts/biome_render_settings.gd","scripts/ground_haze_profile.gd",
+	"scripts/world_map_player_contact.gd","materials/world_map_player_contact.gdshaderinc",
 	"assets/graphics/biomes/forest_reference.tres","assets/graphics/biomes/forest_overcast.tres",
 	"assets/graphics/biomes/grass_blade_daylight.tres"]
 static func signature():
-	var keys=PackedStringArray(["clock4.7",Engine.get_version_info().string])
+	var keys=PackedStringArray(["clock4.8",Engine.get_version_info().string])
 	for path in SOURCES:
 		var digest=FileAccess.get_sha256("res://"+path)
 		if digest.is_empty():return ""

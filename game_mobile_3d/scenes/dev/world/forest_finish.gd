@@ -18,6 +18,46 @@ var mist
 var phase
 var forest_sky
 var horizon:MeshInstance3D
+var gameplay_atlas=false
+var can_depth16=false
+const Preset=preload("res://assets/graphics/meadow_daylight_v5/preset.tres")
+
+# Both source labs enter with a 4096 / full-depth atlas. Restore it for
+# Studio, flight and the legacy appearance. Preset controls the F5 atlas.
+func atlas_for_walk(on:bool):
+	if gameplay_atlas==on:return
+	gameplay_atlas=on
+	RenderingServer.directional_shadow_atlas_set_size(Preset.shadow_atlas_size if on else 4096,on and (Preset.shadow_16bit or can_depth16))
+
+var soles
+
+# Reuse gameplay's pose sampler, sole falloff, late render priority and
+# release path. Only the actor, orbit and supporting terrain live elsewhere.
+class ValleySoles extends "res://scripts/world_map_player_contact.gd":
+	func attach(world):
+		var jade=world.street.player
+		if not jade or not jade.primary_ready or not is_instance_valid(jade.render_presenter):return
+		if _owner and _owner.get_ref():return
+		for side in 2:
+			for item in jade.direction_adapter._sole_points[side]:
+				_soles[side].append([item.bone,Transform3D(item.bind)*Vector3(item.point)])
+			if _soles[side].is_empty():return
+		_level=world
+		_camera=world.camera
+		_presenter=jade.render_presenter
+		_owner=weakref(self)
+		process_priority=92
+		set_process(true)
+
+	func _floor_height(center:Vector2,_bottom:float)->float:
+		return _level.valley.ground(center.x,center.y)
+
+	func _strength()->float:
+		if not _level or not _camera.is_current() or _level.lens_id!=0:return 0.
+		var look=_level.look
+		if not look.active or not look.row.signals.has("foot_contact"):return 0.
+		return STRENGTH*Phase.phase_weight(look.hour)*look.row.signals.foot_contact
+
 var _forest_expected={}
 var unavailable_reason=""
 var atmosphere_review="combined"
@@ -124,6 +164,9 @@ func setup(w):
 		phase=null
 		return
 	add_child(phase)
+	var device=RenderingServer.get_rendering_device()
+	var usage=RenderingDevice.TEXTURE_USAGE_SAMPLING_BIT|RenderingDevice.TEXTURE_USAGE_DEPTH_STENCIL_ATTACHMENT_BIT
+	can_depth16=device!=null and device.texture_is_format_supported_for_usage(RenderingDevice.DATA_FORMAT_D16_UNORM,usage)
 	original_hdr=w.get_viewport().use_hdr_2d
 	forest_sky=SkyRecipe.create_sky()
 	mist=Volume.new()
@@ -134,6 +177,11 @@ func setup(w):
 		sun_air.attach(mist.effect)
 	mist.lantern_light=_player_light
 	if w.valley:
+		if "bare_boots" not in w.args:
+			soles=ValleySoles.new()
+			add_child(soles)
+			soles.set_process(false)
+			soles.attach(w)
 		pockets.setup(w.valley,w.args)
 		mist.path_light_provider=road_light
 		mist.lantern_blockers=pockets.blockers
@@ -291,6 +339,7 @@ func crown_sky(amount:float):
 		stand.canopy.set_shader_parameter("needles",Vector2(tint,peak)*scale)
 
 func leave():
+	atlas_for_walk(false)
 	if horizon:horizon.hide()
 	crown_sky(0.)
 	walker.restore()
@@ -314,6 +363,7 @@ func leave():
 	level.get_node("WorldEnvironment").environment=level.lighting.env
 
 func close():
+	atlas_for_walk(false)
 	walker.restore()
 	drift.stop()
 	if active:level.get_viewport().use_hdr_2d=original_hdr
@@ -455,6 +505,7 @@ func sync():
 		return
 	active=true
 	wide=level.lens_id!=0
+	atlas_for_walk(not wide and not pockets.stronger and "hi_atlas" not in level.args)
 	var lamp=level.lighting
 	var sun=lamp.sun
 	var camera=level.camera

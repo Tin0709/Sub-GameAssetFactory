@@ -30,6 +30,7 @@ func transitions(s,hdr):
 		s.command("sky_mode")
 		await frames(12)
 		check("mode",s.street_finish.choice==mode)
+		check("walk atlas",look.gameplay_atlas==(mode==0 and "hi_atlas" not in args))
 		check("live",look.active==(mode!=2))
 		check("layers",look.receivers.has(clay)==(mode!=2))
 		if mode==2:
@@ -44,6 +45,7 @@ func transitions(s,hdr):
 		s.set_lens(lens)
 		await frames(10)
 		check("swap",look.active==(lens==3))
+		check("studio atlas",look.gameplay_atlas==(lens==3 and "hi_atlas" not in args))
 		check("HDR restored",root.use_hdr_2d==(true if lens==3 else hdr))
 	s.command("aged")
 	await frames(10)

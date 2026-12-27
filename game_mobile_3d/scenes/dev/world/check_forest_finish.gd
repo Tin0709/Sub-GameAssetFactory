@@ -166,6 +166,7 @@ func transitions(w):
 			var chain=w.camera.compositor.compositor_effects
 			check_value("chain",chain,[look.phase._native,look._exposure_effect,look.mist.effect])
 			check_value("receiver field",look.mist.effect.enabled,lens==0)
+			check_value("shadow atlas",look.gameplay_atlas,lens==0 and not look.pockets.stronger and "hi_atlas" not in w.args)
 			check_value("material",look.receivers.is_empty(),lens!=0)
 			if pass_id==6:
 				preload("review_color.gd").capture(root).save_jpg(OS.get_cmdline_user_args()[0]+"/switch-%s.jpg"%lens,.94)
@@ -318,6 +319,49 @@ func follow_mist(w):
 	quit(1 if faults else 0)
 
 var reference:Image
+func boot_light(w):
+	var dir=OS.get_cmdline_user_args()[0]
+	var probes=w.look.soles
+	w.set_camera(0)
+	if "level_boots" in w.args:w.teleport(617.5,424.5)
+	else:w.teleport(617,422)
+	w.get_node("Interface").hide()
+	w.street.orbit=PI*.5
+	w.street.pitch=.73
+	w.street.zoom=.4
+	if "bare" in w.args:w.valley.show_nature(2)
+	await frames(30)
+	for h in [390,720,930,1050,1260]:
+		w.set_hour(h)
+		await frames(10)
+		var light=w.lighting.sun
+		await frames(5)
+		print("SOLES ",h," bias ",light.shadow_bias," normal ",light.shadow_normal_bias," axis ",light.global_basis.z," probes ",probes.feet if probes else [])
+		if probes:
+			if h==1050:
+				var actor=w.street.player
+				print("SOLES player ",actor.position," visible ",actor.showcase_display_position()," floor ",actor.is_on_floor()," motion ",actor.movement_meter.sole_height)
+				for side in 2:
+					var box=AABB()
+					var first=true
+					for tuple in probes._soles[side]:
+						var point=Transform3D(probes._presenter.display_world[tuple[0]])*Vector3(tuple[1])
+						box=AABB(point,Vector3.ZERO) if first else box.expand(point)
+						first=false
+					print("SOLES shoe ",side," ",box)
+			check_value("sole owner",probes.available(),true)
+			if "level_boots" in w.args:
+				for shoe in probes.feet:check_value("flat support",shoe.w,probes._strength())
+		var file=dir+"/jade-%04d.jpg"%h
+		check_value("save",preload("review_color.gd").capture(root).save_jpg(file,.978),OK)
+	if probes:
+		for lens in [1,2,3,4]:
+			w.set_camera(lens)
+			await frames(5)
+			check_value("reset sole "+str(lens),probes.feet,[Vector4.ZERO,Vector4.ZERO])
+	print("SOLES failures ",faults)
+	quit(0 if faults.is_empty() else 1)
+
 func turn_crown(w):
 	var dir=OS.get_cmdline_user_args()[0]
 	w.set_camera(0)
@@ -393,6 +437,9 @@ func run():
 	if not w.look or not w.look.active:
 		print("PROOF no gameplay lighting")
 		quit(1)
+		return
+	if "boot_light" in OS.get_cmdline_user_args():
+		await boot_light(w)
 		return
 	if "turn_crown" in OS.get_cmdline_user_args():
 		await turn_crown(w)

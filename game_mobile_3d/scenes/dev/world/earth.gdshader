@@ -7,6 +7,9 @@ uniform sampler2D plot_contact : filter_linear, repeat_disable;
 uniform vec4 domain;
 #include "res://scenes/dev/world/night_return.gdshaderinc"
 #include "res://materials/world_map_clouds.gdshaderinc"
+#ifdef HOMESTEAD
+#include "res://materials/world_map_player_contact.gdshaderinc"
+#endif
 uniform bool planted=true;
 uniform bool aged=false;
 uniform bool banks=false;
@@ -1034,6 +1037,9 @@ void fragment(){
  }else{ROUGHNESS=.94;SPECULAR=.08;}
  variation+=lip*(.038+.069*smoothstep(.25,.47,grain+mottled*.38));
  ALBEDO=pow(max(vec3(.02),dye*(1.+variation)),vec3(2.2))*ao;
+#ifdef HOMESTEAD
+ if(n.y>.9 && k!=12 && k!=14)ALBEDO*=gaf_player_contact(p,CAMERA_POSITION_WORLD);
+#endif
  if(k!=12 && k!=14)EMISSION+=sky_return(ALBEDO)*(k==4?.45:1.);
  // Diffuse return from neighboring grass and the bare cut beneath it.
  // Keep the contact and texture differences in the reflected light.

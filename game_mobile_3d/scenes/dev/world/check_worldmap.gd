@@ -42,6 +42,10 @@ func run():
 	var camera=level.get_node("Camera3D")
 	var env=level.get_node("WorldEnvironment").environment
 	print("WREF ",sc.forest_active()," ",sc._biome_profile.resource_path," camera ",camera.size," ",camera.position-level.player.position," msaa ",root.msaa_3d," sky ",env.sky)
+	var review=level.look.directional_shadow_review_active()
+	var settings=level.look.PRESET
+	var usage=RenderingDevice.TEXTURE_USAGE_SAMPLING_BIT|RenderingDevice.TEXTURE_USAGE_DEPTH_STENCIL_ATTACHMENT_BIT
+	print("WREF atlas ",settings.shadow_atlas_size," review ",review," depth16 ",settings.shadow_16bit or (review and RenderingServer.get_rendering_device().texture_is_format_supported_for_usage(RenderingDevice.DATA_FORMAT_D16_UNORM,usage)))
 	level.get_node("HUD").hide()
 	var frames=[]
 	var slabs=[] if record else Clock.local()
@@ -76,8 +80,17 @@ func run():
 			zoom_error=maxf(zoom_error,absf(value-from_cache))
 			fixed_error=maxf(fixed_error,absf(value-row.signals.zoom))
 			zoom_count+=1
+		if sc.player_contact and sc.player_contact.available():
+			var floor_gain=preload("res://scripts/world_map_player_contact.gd").STRENGTH*row.signals.foot_contact*sc.phase_finish.phase_weight(sc.hour)
+			if not is_equal_approx(floor_gain,sc.player_contact._strength()):
+				printerr("WREF sole gain mismatch ",minute)
+				quit(1)
+				return
 		if record:frames.append(row)
 		if minute not in checks:continue
+		if "sole_probe" in args:
+			var taps=sc.player_contact
+			print("SOLES ",minute," gain ",taps._strength() if taps else -1," scale ",sc._lighting_scale(&"foot_contact")," feet ",taps.feet if taps else []," biome ",level.biome_controller.sole_strength() if level.biome_controller else -1)
 		if "tuft_probe" in args and minute==930:
 			for blade in sc.plants.grass_light._records:
 				if not blade.turf:continue
