@@ -110,7 +110,7 @@ func link_ground(wash,reach=0):
 		VERTEX.y*=1.+u*creek_comb.x*(grain-.55);
 		VERTEX.xz+=vec2(-slope.y,slope.x)*((grain-.5)*creek_comb.x*u*u*h);
 		VERTEX.xz+=slope*""")
-				var tips="""	if(!IN_SHADOW_PASS && creek_tips && height_fraction>.18 && -VERTEX.z<4.1){
+				var tips="""	if(!IN_SHADOW_PASS && creek_tips && height_fraction>.18 && -VERTEX.z<7.2){
 		// Source fans are 16–23 texels per card. Split into groups of
 		// three and fade the actual cut before the colour folds.
 		float h=clamp(height_fraction,0.,1.);
@@ -125,7 +125,7 @@ func link_ground(wash,reach=0):
 		ALBEDO*=vec3(1.)+near_cover*smoothstep(.18,.54,h)*ink*vec3(1.13,.86,.46);
 	}"""
 				if "round_tips" not in args:
-					tips="""if(!IN_SHADOW_PASS && creek_tips && height_fraction>.18 && -VERTEX.z<4.1){
+					tips="""if(!IN_SHADOW_PASS && creek_tips && height_fraction>.18 && -VERTEX.z<7.2){
 		// These cuts stay in card space as the fan moves. Fade the outline
 		// sooner than the larger colour steps to keep distant tufts still.
 		float h=clamp(height_fraction,0.,1.);
@@ -142,7 +142,22 @@ func link_ground(wash,reach=0):
 		float near_cover=(1.-smoothstep(.14,.46,creek_width))*(1.-smoothstep(1.62,4.1,-VERTEX.z));
 		ALPHA*=1.-near_cover*cut*(1.-smoothstep(.79,2.31,-VERTEX.z));
 		float fold=.42*(pen-.5)-.107+.14*step(split,row)+.125*step(end-3.,row);
-		ALBEDO*=vec3(1.)+smoothstep(.2,.46,h)*near_cover*fold*vec3(1.21,.91,.52);
+		float value=near_cover*fold;
+		if(creek_plane>0.){
+			// Mid-distance ridges just beyond the cut. Keep both facets in
+			// card space so an edge doesn't flip with the camera heading.
+			float far_wash=smoothstep(.82,1.92,-VERTEX.z)*(1.-smoothstep(3.25,7.2,-VERTEX.z));
+			far_wash*=1.-smoothstep(.33,.73,creek_width);
+			float seam=smoothstep(.28-edge,.28+edge,fract(lane));
+			float cap=smoothstep(end-3.2,end-2.5,row);
+			float light=pen*.33-.309+.189*seam+.14*cap-.077*(1.-step(split,row));
+			// Feather the *paint* across the split. Hard jumps in luminance
+			// here would give every moving leaflet a second, crawling edge.
+			float fold_lip=smoothstep(.36-edge,.51,width);
+			light=mix(light,-.092,fold_lip);
+			value=mix(value,light*creek_plane,far_wash);
+		}
+		ALBEDO*=vec3(1.)+smoothstep(.2,.46,h)*value*vec3(1.21,.91,.52);
 	}"""
 				src=src.replace("if(ground_mask_enabled){","""float creek_width=fwidth(UV.x)*float(textureSize(atlas,0).x);
 	"""+tips+"""
@@ -165,6 +180,7 @@ func link_ground(wash,reach=0):
 			src=src.replace("varying vec3 foliage_world;", """uniform sampler2D creek_wash : filter_linear_mipmap,repeat_enable;
 uniform vec2 creek_comb=vec2(.4,.57);
 uniform bool creek_tips=false;
+uniform float creek_plane=0.;
 uniform sampler2D pasture : filter_linear,repeat_disable;
 uniform vec4 county;
 uniform float catchment=0.;
@@ -193,6 +209,7 @@ varying vec3 foliage_world;""")
 			variants[base]=shade
 		use_variant(mat,variants[base])
 		mat.set_shader_parameter("creek_wash",wash)
+		mat.set_shader_parameter("creek_plane",0. if "flat_fold" in args or "round_tips" in args else .84)
 		if drifts and mat.get_shader_parameter("native_grass_albedo")!=true:
 			var legacy=["old_fans","straight_fans","open_fans","deep_fans","tilt_fans","carve_fans"]
 			mat.set_shader_parameter("creek_tips",not legacy.any(func(arg):return arg in args))

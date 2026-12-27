@@ -2036,7 +2036,12 @@ func fan_motion(w,path):
 	for mat in field._plants:
 		mat.set_shader_parameter("wind_intensity",0.)
 		mat.set_shader_parameter("wind_time",0.)
-	for view in [["meadow",617.,420.,1.76,.39],["trail",-211.53,-421.9,1.49,.52],["game",617.,420.,9.5,.91],["grass",619.26,420.2,.85,.69]]:
+	var views=[["meadow",617.,420.,1.76,.39],["trail",-211.53,-421.9,1.49,.52],
+		["game",617.,420.,9.5,.91],["grass",619.26,420.2,.85,.69]]
+	if "pine_delta" in w.args:
+		views.append_array([["pine",-426.,-514.,1.57,.37],["hickory",-699.32,-370.05,1.58,1.25],
+			["edge",331.73,-51.74,1.61,.94]])
+	for view in views:
 		var y=w.valley.ground(view[1],view[2])+view[3]
 		pose(w,[view[1],y,view[2],view[1]-.43,y-view[4],view[2]-1.])
 		w.set_hour(720)
@@ -2124,6 +2129,13 @@ func swatches(w,path):
 		"valley":[-187,-373,-388,-518,60.,-.27],
 		"farm":[234,6,233,1,1.8,-.75],
 		"jade":[617,422],"woods":[-211,-420],"ridge":[331,-69]}
+	if "cutbank" in w.args:
+		cuts={"wall":[257.,-132.],"ankle":[254.4,-130.88,256.,-137.,1.48,-.98],
+			"run":[261.5,-136.,251.,-135.,3.72,-.57],
+			"ledge":[274.5,-135.,229.,-135.,10.,-.42],
+			"mouth":[253.,-145.,258.,-131.,1.54,.32],
+			"county":[251.,-164.,259.,-131.,22.6,-.48],
+			"spur":[240.,-129.],"elbow":[268.,-133.]}
 	if "underpine" in w.args:
 		cuts={"fir":[-424.,-514.,-424.,-515.,8.,-5.],
 			"hemlock":[-211.,-420.,-211.,-421.,8.,-5.],
@@ -2182,6 +2194,8 @@ func swatches(w,path):
 			w.street.pitch=.73
 		else:
 			var eye=w.valley.ground(a[0],a[1])+a[4]
+			if "cutbank" in w.args:
+				eye=a[4]+{"ankle":3.5,"run":0.,"ledge":2.,"mouth":-2.55,"county":0.}[key]
 			if "folds" in w.args:
 				# Keep the same eye plane even if one of the test beds rises.
 				eye=a[4]+{"step":5.5,"field":5.,"slope":4.,"high":3.5,"crest":5.5,
