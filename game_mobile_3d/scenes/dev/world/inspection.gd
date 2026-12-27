@@ -593,7 +593,7 @@ func run(w,path):
 				w.set_hour(h)
 				if key=="lanterns":
 					var env=w.camera.environment
-					print("BLUE ",h," air ",env.ambient_light_energy,env.ambient_light_color," sun ",w.lighting.sun.light_energy,w.lighting.sun.light_color," fog ",env.fog_light_color,env.fog_light_energy," expo ",env.tonemap_exposure)
+					print("BLUE ",h," air ",env.ambient_light_energy,env.ambient_light_color," sun ",w.lighting.sun.light_energy,w.lighting.sun.light_color," fog ",env.fog_light_color,env.fog_light_energy," expo ",env.tonemap_exposure," center ",env.sky.sky_material.get_shader_parameter("center"))
 				await snap(w,path,"%s-%04d"%[key,h])
 		return
 	if "curb_walk" in w.args:

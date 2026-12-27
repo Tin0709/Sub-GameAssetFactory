@@ -412,10 +412,24 @@ func sky_depth(env,sky):
 	# Reduce the long-range transfer before the twilight fill falls off.
 	# Mixing the full daytime return in between the two causes a second sunset.
 	var moon=smoothstep(1128.,1215.,hour*60.)+1.-smoothstep(277.,394.,hour*60.)
+	var tint=0.
+	var trim=0.
 	if pockets.stronger:
 		var scatter=Vector3(.004,.006,.005)
+		# The temporary blue-hour sky and the gameplay moon both contribute
+		# between 19:20 and 21:00. Ease only the wide sky and its scatter,
+		# leaving all direct lights, emissive surfaces and exposure alone.
+		var minute=hour*60.
+		if "late_pool" not in level.args:
+			trim=.42*smoothstep(1160.,1220.,minute)*(1.-smoothstep(1220.,1260.,minute))
+		var wood=smoothstep(1110.,1168.,minute)*(1.-smoothstep(1198.,1260.,minute))
+		var reach=0. if "plain_ridge" in level.args else .64
+		# Hold the near road and windows clear. Concentrate the return
+		# beyond the last lots as the direct light leaves the valley.
+		tint=wood*reach
 		veil=(veil*(1.-.895*moon)).lerp(scatter,dusk)
-		env.fog_depth_end*=1.+.25*dusk
+		veil=veil.lerp(Vector3(.0059,.0107,.0111),tint)*(1.-trim*.79)
+		env.fog_depth_end*=1.+.25*dusk-.136*tint
 		# Below the floodplain, the river carries more moisture. Leave the
 		# close orthographic volume and the distant ridgeline independent.
 		env.fog_height=1.85
@@ -437,12 +451,13 @@ func sky_depth(env,sky):
 	env.fog_depth_begin=lerpf(env.fog_depth_begin,9.,night)
 	env.fog_depth_end*=1.-night*.26
 	env.fog_depth_curve=lerpf(env.fog_depth_curve,.92,night)
+	env.fog_depth_curve+=tint*.69
 	var light=air.srgb_to_linear()
 	sky.set_shader_parameter("valley_air",Vector3(light.r,light.g,light.b)*env.fog_light_energy)
 	sky.set_shader_parameter("haze",Color(sky.get_shader_parameter("haze")).lerp(air,night))
 	if pockets.stronger:
 		var bounce=Vector3(.034,.028,.028)
-		var fill=(row.sky_rgb*(1.-.78*moon)).lerp(bounce,dusk*.94)
+		var fill=(row.sky_rgb*(1.-.78*moon)).lerp(bounce,dusk*.94)*(1.-trim)
 		sky.set_shader_parameter("center",fill)
 		sky.set_shader_parameter("vertical",fill*SkyRecipe.VERTICAL)
 		sky.set_shader_parameter("horizontal",fill*SkyRecipe.HORIZONTAL)

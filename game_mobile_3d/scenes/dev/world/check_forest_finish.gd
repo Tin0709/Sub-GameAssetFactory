@@ -440,6 +440,31 @@ func turn_crown(w):
 	print("PROOF corners ",faults.size())
 	quit(0 if faults.is_empty() else 1)
 
+func ridge_walk(w):
+	# Test the final Environment on the mobile renderer, including a switch
+	# back to the original WorldMap transfer from the alternative blue hour.
+	for lens in [1,2]:
+		w.set_camera(lens)
+		for h in [720,1110,1170,1220,1260,0]:
+			w.set_hour(h)
+			var baseline=[]
+			for i in [0,1,0]:
+				w.air_choice(i)
+				await frames(4)
+				var env=w.camera.environment
+				var sky=env.sky.sky_material
+				var values=[env.fog_depth_curve,env.fog_light_color,sky.get_shader_parameter("center"),env.fog_height_density]
+				if baseline.is_empty():baseline=values
+				elif i==0:
+					for k in values.size():check_value("wide restore",values[k],baseline[k])
+				else:
+					check_value("ridge ramp",values[0]>baseline[0],h in [1170,1220])
+					check_value("sky changed",values[2]!=baseline[2],h!=720)
+				check_value("one fog source",w.look.mist.visible,false)
+				check_value("clear receivers",w.look.receivers.is_empty(),true)
+	print("PROOF ridge switches 36 failures ",faults.size())
+	quit(0 if faults.is_empty() else 1)
+
 func zoom_walk(w):
 	var look=w.look
 	var dir=OS.get_cmdline_user_args()[0]
@@ -493,6 +518,9 @@ func run():
 		return
 	if "turn_crown" in OS.get_cmdline_user_args():
 		await turn_crown(w)
+		return
+	if "ridge_walk" in OS.get_cmdline_user_args():
+		await ridge_walk(w)
 		return
 	if "zoom_walk" in OS.get_cmdline_user_args():
 		await zoom_walk(w)
