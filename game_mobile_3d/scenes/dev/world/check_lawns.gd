@@ -11,9 +11,23 @@ func run():
 	var failures={}
 	var borders=land.flora.borders
 	var tested=0
+	var trays=0
 	for row in current_scene.street.plan.yards:
 		var house=row[2]
 		if house.address not in house.LOTS:continue
+		if house.leaf_trays and house.address in preload("front_garden.gd").BEDS:
+			var tags=house.furniture_rows.filter(func(item):return item.id=="creek.front_border")
+			if tags.size()!=1 or house.tray_planting.is_empty():
+				failures[house.address+"-tray"]="missing tray"
+			else:
+				trays+=1
+				for item in house.tray_planting:
+					var q=tags[0].frame.affine_inverse()*item[0]
+					if absf(q.z)>.373 or absf(q.y-.039)>.001:failures[house.address+"-seat"]=q
+					var plant=house.transform*item[0]
+					var tile=Vector2i(floori(plant.x*.02),floori(plant.z*.02))*50
+					if not borders.cells.get(tile,[]).any(func(entry):return entry[0].is_equal_approx(plant) and entry[1]==item[1]):
+						failures[house.address+"-streaming"]=plant
 		var car=house.spec[7]=="car"
 		var center=house.width+(1.79 if car else -.58)
 		var start=house.depth-(6.51 if car else -house.spec[6][2])
@@ -92,5 +106,6 @@ func run():
 		if found!=1 or near<3. or clearance<1.5:failures[str(root)]=[found,near,clearance]
 	print("Curb trunks ",borders.stems.size())
 	print("Border points ",tested)
+	print("LAWN window trays ",trays)
 	print("LAWN ",checked," sites ",total," weighted samples. Conflicts ",failures)
 	quit(int(not failures.is_empty() or total==0))

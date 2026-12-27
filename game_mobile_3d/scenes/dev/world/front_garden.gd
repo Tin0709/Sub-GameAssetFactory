@@ -62,6 +62,21 @@ static func plant(k):
 			var h=.53+sin(j*2.49+kind)*.115
 			if kind==1:h=.723
 			if kind==4:h+=.47 if j==0 else -.14
+			if k.leaf_trays:
+				# Keep soil, rim and dark low growth in the tagged object.
+				# The outer leaves stream in the existing meadow batches.
+				var foot=Vector3(x+u,.039,z)
+				var crown=clampf(span*.998,.68,.91)
+				var yaw=((j+kind)%4)*PI*.5
+				k.box(u,.142,0.,span*.73,.226,.459,"38502e",0,.012)
+				k.box(u+.04,.247,-.047,span*.52,.15,.334,"4b662e",0,.015)
+				k.tray_planting.append([foot,-2,crown,yaw,h+.12])
+				k.tray_planting.append([foot+Vector3(.129,0,.23),-1,.54,yaw+.42,.39])
+				if kind in [2,3] and (j%3!=1 or count<3):
+					for side_shoot in [-1,1]:
+						var tip=foot+Vector3(side_shoot*.147,0,.214+.069*side_shoot)
+						k.tray_planting.append([tip,0 if kind==2 else 2,h+.203+side_shoot*.066,yaw+.46*side_shoot])
+				continue
 			k.box(u,h*.5,.0,span*.875,h,.602,"3e592e" if kind!=4 else "354e37",0)
 			k.box(u+.083,h*.74,.057,span*.716,h*.697,.687,"607c3e" if kind!=4 else "426344",0)
 			k.box(u-.115,h*.84,-.044,span*.494,h*.593,.604,"748646" if kind!=4 else "597348",0)

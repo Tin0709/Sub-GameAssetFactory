@@ -234,9 +234,21 @@ func stoop(house,land):
 			var depth=z+.44*j+random.randf_range(-.19,.13)
 			var h=random.randf_range(.38,.61)
 			seed_stoop(house,land,points,x,depth,-1,h,random.randf()*TAU)
-			if recipe[0]>=0 and (width==0. or random.randf()<.61):
-				seed_stoop(house,land,points,x+.14,depth+.15,recipe[0],h+.071,random.randf()*TAU)
+			var bloom=recipe[0]>=0 and (width==0. or random.randf()<.61)
+			if bloom:
+				var turn=random.randf()*TAU
+				if (i+recipe[0])%3!=0:
+					seed_stoop(house,land,points,x+.14,depth+.15,recipe[0],h+.071,turn)
+					seed_stoop(house,land,points,x+.28,depth-.062,recipe[0],h*.91,turn+.77)
+					seed_stoop(house,land,points,x+.23,depth+.07,-1,.53,turn-.32)
 	parcels[name]=points
+	for item in house.tray_planting:
+		var chip=item.duplicate()
+		chip[0]=house.transform*item[0]
+		chip[3]+=house.rotation.y
+		var key=Vector2i(floori(chip[0].x*.02),floori(chip[0].z*.02))*50
+		if not cells.has(key):cells[key]=[]
+		cells[key].append(chip)
 
 func seed_stoop(house,land,points,x,z,role,size,yaw):
 	# Hold the porch envelope clear even on the narrow turning beds.

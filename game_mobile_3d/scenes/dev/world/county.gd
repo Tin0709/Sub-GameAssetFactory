@@ -135,6 +135,9 @@ func lot_home(lot,urban:=false):
 	p.add_child(source)
 	if id in ["Pine-R","Pond-F"]:p.frame.origin.y=land.ground(x,z)
 	source.transform=p.frame
+	if urban:
+		var flags=OS.get_cmdline_user_args()
+		source.leaf_trays=not ("open_gardens" in flags or "box_rows" in flags or "box_tray" in flags)
 	source.build_lot(id,true)
 	p.yards.append([id,Vector2(x,z),source,p.pool.size()])
 	p.pool.append(source)

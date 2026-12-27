@@ -880,6 +880,7 @@ func garden(groups,points):
 		var kind=FIRST_FLOWER+role if role>=0 else shrub_start if role==-2 and bushes else 5
 		var box=_bounds[kind]
 		var measure=Vector2(size,size*box.size.y/maxf(box.size.x,box.size.z))
+		if point.size()>4:measure.y=point[4]
 		if role>=0:measure=Vector2(size*maxf(box.size.x,box.size.z)/box.size.y,size)
 		if not groups.has(kind):groups[kind]=PackedFloat32Array()
 		_layout._add_patch(groups[kind],box,pos-Vector3.UP*.018,yaw,measure,yaw,0.)

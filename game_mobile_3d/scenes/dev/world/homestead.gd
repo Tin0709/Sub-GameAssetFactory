@@ -101,6 +101,8 @@ const SHELL_GROUPS=["walls","roof","outside"]
 const COUNTERS=["Mill-D","Main-W","Oak-PO","Mill-G","Park-L","Maple-H","Main-B"]
 var counter_front=false
 var porch_panes:Array[Transform3D]=[]
+var leaf_trays=false
+var tray_planting=[]
 static var lane_finish:Shader
 static func outdoor_response(original:Shader)->Shader:
 	if lane_finish:return lane_finish
