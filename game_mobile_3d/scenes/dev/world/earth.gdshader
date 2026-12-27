@@ -81,6 +81,7 @@ uniform sampler2D depth_wash : filter_linear,repeat_disable;
 uniform sampler2D needle_map:filter_linear,repeat_disable;
 uniform float duff=0.;
 uniform float brook=0.;
+uniform float breakwater=0.;
 uniform float water_clock=-1.;
 uniform vec4 boots=vec4(0.,-990.,0.,0.);
 uniform bool wading=false;
@@ -104,6 +105,16 @@ float root_distance(vec2 local,float byte_code){
  return mix(length(gap),max(gap.x,gap.y),.54);
 }
 #endif
+#ifdef HOMESTEAD
+// Only called in the pool directly below a fall. Reach 1 is the high
+// lip, reach 2 the plunge pool. check_shore verifies all four sides.
+float lip_distance(vec2 cell,vec2 dir,float dist){
+   vec2 other=round(textureLod(survey,(cell+dir-domain.xy)/domain.zw,0.).rg*255.);
+   bool channel=other.x==4. || other.x>=30.;
+   return channel && other.y>=64. && other.y<128. ? dist : 1.;
+}
+#endif
+
 void fragment(){
  vec3 n=normalize(cross(dFdx(p),dFdy(p)));
  vec3 eye=PROJECTION_MATRIX[3].w>.5?INV_VIEW_MATRIX[2].xyz:CAMERA_POSITION_WORLD-p;
@@ -854,6 +865,30 @@ void fragment(){
          if(cascade){
             aeration=.91;
             dye=mix(dye,vec3(.235,.505,.539),.48);
+         }
+         if(breakwater>0. && (cascade || reach==2)){
+            vec2 axis=step(vec2(.5),blend);
+            vec2 edge=abs(axis-blend);
+            float rim=1.;
+            if(cascade)rim=fract((p.y+.05)*2.+.0001)*.5;
+            else if(min(edge.x,edge.y)<.43){
+               vec2 c=floor(p.xz)+.5;
+               rim=min(lip_distance(c,vec2(2.*axis.x-1.,0.),edge.x),
+                       lip_distance(c,vec2(0.,2.*axis.y-1.),edge.y));
+            }
+            float curl=clamp(.62+.49*turbulence+.37*broken+.35*mottled,.07,1.);
+            float distance_px=floor(rim*16.)+.5;
+            float granular=clamp(curl+.57*grain+.43*broken,.0,1.);
+            float size_px=cascade?2.6:6.1;
+            float spray=1.-smoothstep(.42,.9+size_px*granular,distance_px);
+            float bubbles=spray*(.43+.7*granular)*breakwater;
+            if(cascade){
+               // Thin streaks just over the lip, intermittent at eye height.
+               float curl_top=smoothstep(.395,.47,rim)*smoothstep(.29,.78,granular);
+               bubbles=max(bubbles,.67*curl_top*breakwater);
+            }
+            foam=max(foam,bubbles);
+            dye=mix(dye,vec3(.52,.74,.675),.5*spray);
          }
       }
 #endif

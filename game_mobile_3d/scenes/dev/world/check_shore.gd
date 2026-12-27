@@ -16,6 +16,7 @@ func check_rapids(v)->int:
 	var still=0
 	var flowing=0
 	var corners={}
+	var falls=0
 	var i=v.land.find(4)
 	while i>=0:
 		if i%3==0:
@@ -29,6 +30,18 @@ func check_rapids(v)->int:
 				if quiet or code<30 or code>109:errors+=1
 			var value=0 if code==4 else code-29
 			var j=i/3
+			if not quiet:
+				var h=v.top[j]+.5*roundf((v.land[i+2]-128.)/34.)
+				for step in [1,-1,v.span.x,-v.span.x]:
+					var q=j+step
+					if q<0 or q>=v.top.size() or (abs(step)==1 and j/v.span.x!=q/v.span.x):continue
+					if v.land[3*q]!=4:continue
+					var nh=v.top[q]+.5*roundf((v.land[3*q+2]-128.)/34.)
+					var painted=(sheet[i+1]>>6)==2 and (sheet[3*q+1]>>6)==1
+					if painted!=(nh>h+.1):errors+=1
+					if painted:
+						falls+=1
+						if absf(nh-h-.5)>.001:errors+=1
 			var corner=j+j/v.span.x
 			for offset in [0,1,v.span.x+1,v.span.x+2]:
 				var key=corner+offset
@@ -36,7 +49,7 @@ func check_rapids(v)->int:
 				corners[key]=value%3
 				value=value/3
 		i=v.land.find(4,i+1)
-	print("FLOW ",flowing," still ",still," whitewater ",count," corners ",corners.size()," errors ",errors)
+	print("FLOW ",flowing," still ",still," whitewater ",count," lips ",falls," corners ",corners.size()," errors ",errors)
 	if (count>0)!=(v.mat.get_shader_parameter("brook")>0.):errors+=1
 	return errors
 

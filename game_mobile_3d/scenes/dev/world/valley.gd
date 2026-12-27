@@ -400,6 +400,7 @@ func upload_survey(plan):
 		for surface in [mat,park]:
 			surface.set_shader_parameter("depth_wash",sheet)
 			surface.set_shader_parameter("brook",0. if not ripples else 1. if "foam_caps" in args else 2. if "lace" in args else 3.)
+			surface.set_shader_parameter("breakwater",0. if "no_lip" in args else .68 if "soft_lip" in args else 1.)
 			if "freeze_river" in args:surface.set_shader_parameter("water_clock",4.17)
 
 	if mode=="World" and "--flat-water" not in OS.get_cmdline_user_args():
