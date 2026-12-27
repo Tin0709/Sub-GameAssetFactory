@@ -185,6 +185,20 @@ func pose(w,entry):
 	w.street.pitch=-asin(diff.normalized().y)
 	w.valley.refresh(w.fly,true)
 const MILL_BLOCK={
+	"green_link":[-116,1.66,12,-111,0.75,5.7],
+	"green_front":[-111,1.47,9.76,-111,0.65,5.9],
+	"green_top":[-111,16,10,-111,0,9.8],
+	"green_ems":[-125.04,1.66,-15.53,-122.3,1.42,-22],
+	"green_side":[-126.2,1.63,-23.55,-121.6,1.22,-22.87],
+	"green_beds":[-157,1.58,-4.9,-167,0.64,-7.31],
+	"green_van":[-123.36,1.65,-28.2,-121.57,1.3,-21.83],
+	"green_ramp":[-178,1.68,16.6,-158,0,16.8],
+	"green_drive":[-118,2,23,-121,0,-3],
+	"green_park":[-159,1.48,6,-157,0.8,11],
+	"green_jade":[-111.27,0,7.86],
+	"green_view":[-122,0,-17.45],
+	"green_end":[-143,1.43,-28,-130,1,-27],
+	"green_tree":[-115.4,1.66,1.9,-115.7,0,-8.3],
 	"ambulance_lane":[-119,2,3,-122,1.4,-23],
 	"ambulance_canopy":[-115,2.38,-15,-124,1.6,-23],
 	"ambulance_back":[-128,5.1,-34.8,-122,1,-22],
@@ -2748,6 +2762,7 @@ func measure(w,path):
 			if "wash_cost" in w.args:shots=["branch","basin","fan","feet","swale","brook"]
 			if "elm_cost" in w.args:shots=["elm_strip","mann","mann_jade","webb_foot","webb_yard","boyd_foot"]
 			if "upper_cost" in w.args:shots=["wells_front","sloan_gate","sloan_path","tricycle","laurel_view","steps_tall","upper_wade","upper_shingle","steps_bar"]
+			if "clinic_cost" in w.args:shots=["clinic_strip","clinic_entry","clinic_foot","clinic_park","sheriff_row","ambulance_canopy","ambulance_jade","green_front","green_jade","clinic_north"]
 			if "east_cost" in w.args:shots=["street_ref","pump_jade","garage_eye","post_apron","east_walk","postal_dispatch"]
 		if "sprint" in w.args:shots=["travel","boost"]
 		if "narrow" in w.args:w.valley.frame_budget_usec=640
