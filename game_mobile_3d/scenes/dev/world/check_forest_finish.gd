@@ -131,6 +131,13 @@ func roadside(w):
 			w.set_hour(t)
 			await frames(6)
 			var haze=w.street.plan.lamps.halo.get_shader_parameter("vapor")
+			var lamps=w.street.plan.lamps
+			var warm=mode==1 and "old_sodium" not in w.args
+			for lamp in lights:
+				check_value("road colour follows menu",lamp.light_color.is_equal_approx(lamps.STOCK),not warm)
+			for mat in lamps.receivers:
+				var hue=mat.get_shader_parameter("street_spectrum")
+				check_value("same street lighting near and far",hue.is_equal_approx(Vector3(.485,.246,.058)),not warm)
 			check_value("haze only in optional night",haze>0.,mode==1 and t==1260)
 	print("PROOF lamp response per 5 cm ",peak," failures ",faults.size())
 	w.queue_free()

@@ -2387,6 +2387,7 @@ func measure(w,path):
 		if "timberspeed" in w.args:shots=["ridge_log","axe","foot","reeds"]
 		if "park_speed" in w.args:
 			shots=["back_track","lawn","avenue"] if "sill_run" in w.args else ["shade","porch","strip","avenue","east","walk"]
+		if "park_speed" in w.args and "bed_speed" in w.args:shots=["bowen","dunbar","six_wide","oak_wide","back_track"]
 		if "lane_speed" in w.args:shots=["maple","sill","block","terrace","supper","lanterns"]
 		if "lane_speed" in w.args and "oak_speed" in w.args:shots=["orchard_north","north_fence","rolling","elm_eye","gate_eye","lanterns"]
 		var roof_run="lane_speed" in w.args and "roof_run" in w.args

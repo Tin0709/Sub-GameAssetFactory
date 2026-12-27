@@ -126,6 +126,27 @@ func build(plan):
 	extra_cull_margin=3.
 	cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
+# Match the two radiance sources in linear space. Do not recolour
+# the park lanterns or the lights carried by the player.
+const STOCK=Color("ffb862")
+const AMBER=Color("ffab60")
+const PALE=Color("ffae83")
+const RUST=Color("ffa061")
+var installed=Color.TRANSPARENT
+func spectrum(fixtures,wet:bool,args)->float:
+	var grade=wet and "old_sodium" not in args
+	var pale="pale_sodium" in args
+	var rust="rust_sodium" in args
+	var color=(PALE if pale else RUST if rust else AMBER) if grade else STOCK
+	var lumens=(.89 if pale else .958 if rust else .91) if grade else 1.
+	if installed!=color:
+		installed=color
+		var linear=color.srgb_to_linear()/STOCK.srgb_to_linear()
+		var radiance=Vector3(.485,.246,.058)*Vector3(linear.r,linear.g,linear.b)*lumens
+		for lamp in fixtures:lamp.light_color=color
+		for material in receivers:material.set_shader_parameter("street_spectrum",radiance)
+	return lumens
+
 func dim(power:float,evening:=0.):
 	visible=power>.001
 	for lamp in walkway:
@@ -134,5 +155,5 @@ func dim(power:float,evening:=0.):
 	halo.set_shader_parameter("energy",power)
 	halo.set_shader_parameter("evening",evening)
 	for material in receivers:
-		material.set_shader_parameter("grid_energy",power*(1.+evening*2.1))
+		material.set_shader_parameter("grid_energy",power*(1.+evening*(1.79 if installed==AMBER else 2.1)))
 		material.set_shader_parameter("path_energy",power*(1.+evening*1.55))

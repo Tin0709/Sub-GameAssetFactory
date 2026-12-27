@@ -86,14 +86,16 @@ func lighting()->void:
 		if house.mat.get_shader_parameter("circuit")!=circuit:
 			house.param("circuit",circuit)
 			house.light_windows()
+	var street_lumens=1.
 	if plan.lamps:
+		street_lumens=plan.lamps.spectrum(plan.streetlamps,lab.look and lab.look.wanted() and lab.look.pockets.stronger,lab.args)
 		plan.lamps.dim(power,evening)
 		plan.clay.set_shader_parameter("lamp_power",power)
 		if "dark_counter" not in lab.args:
 			plan.clay.set_shader_parameter("counter_watts",inside*(2.1 if "bright_shop" in lab.args else 1.))
 	for l in plan.streetlamps:
 		l.visible=power>.001
-		l.light_energy=power*2.2*(1.+evening*1.55)
+		l.light_energy=power*2.2*(1.+evening*1.55)*street_lumens
 	for material in [terrain.flora.mat,terrain.flora.canopy_mat]:
 		Atmosphere.foliage(lab.lighting,material,creek_light)
 	var env=view.environment
