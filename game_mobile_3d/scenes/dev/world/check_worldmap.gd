@@ -109,7 +109,7 @@ func run():
 			for key in row:compare_fields(key,row[key],before[key],mismatch)
 			errors+=mismatch.size()
 		print("WREF ",minute," ",mismatch)
-		if images!="" and root.get_texture().get_image().save_jpg(images+"/source-%04d.jpg"%minute,.94)!=OK:
+		if images!="" and preload("review_color.gd").capture(root).save_jpg(images+"/source-%04d.jpg"%minute,.94)!=OK:
 			printerr("WREF image output failed")
 			quit(1)
 			return

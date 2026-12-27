@@ -19,9 +19,14 @@ func run():
 			s.lighting()
 			for i in 6:await process_frame
 			var env=s.view.environment
-			assert(env.glow_enabled and env.tonemap_exposure>0)
+			assert(env.tonemap_exposure>0)
+			if s.street_finish and s.street_finish.look.active:
+				var pass_fx=s.street_finish.look
+				assert(pass_fx.wide and not env.glow_enabled and pass_fx._exposure_effect.failure().is_empty())
+				assert(s.view.compositor==pass_fx._exposure_compositor and pass_fx._exposure_effect.enabled)
+			else:assert(env.glow_enabled)
 			if DisplayServer.get_name()!="headless":
-				root.get_texture().get_image().save_jpg(OS.get_cmdline_user_args()[0]+"/"+id+"-%04d.jpg"%m,.93)
+				preload("review_color.gd").capture(root).save_jpg(OS.get_cmdline_user_args()[0]+"/"+id+"-%04d.jpg"%m,.93)
 	bench.navigate("cp12:Oak-PO")
 	var street=current_scene.street
 	light.set_minutes(1260)
@@ -36,7 +41,7 @@ func run():
 		assert(street.trail_light.visible==enabled)
 		assert(street.trail_light.bounce>0. if enabled else street.trail_light.bounce==0.)
 		if DisplayServer.get_name()!="headless":
-			root.get_texture().get_image().save_jpg(OS.get_cmdline_user_args()[0]+"/post-light-"+str(enabled)+".jpg",.94)
+			preload("review_color.gd").capture(root).save_jpg(OS.get_cmdline_user_args()[0]+"/post-light-"+str(enabled)+".jpg",.94)
 	bench.navigate("layout0")
 	await process_frame
 	assert(original==Vector2(light.sun.shadow_blur,light.sun.shadow_opacity))

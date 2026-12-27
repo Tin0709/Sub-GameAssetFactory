@@ -157,7 +157,7 @@ func wait_frames(n):
 	for i in n:await RenderingServer.frame_post_draw
 func snap(w,path,tag):
 	await wait_frames(6)
-	var im=w.camera.get_viewport().get_texture().get_image()
+	var im=preload("review_color.gd").capture(w.camera.get_viewport())
 	im.save_jpg(path+"/"+tag+".jpg",.946)
 	print("SHOT ",tag)
 func pose(w,entry):
@@ -306,7 +306,7 @@ func run(w,path):
 			side+=int(v.pending.has(flank) or not v.near.has(flank))
 			miss+=int(not v.hits.has(cell) or not v.hits.has(lead))
 			if capture:
-				w.camera.get_viewport().get_texture().get_image().save_jpg(path+"/view"+str(i)+"-0720.jpg",.946)
+				preload("review_color.gd").capture(w.camera.get_viewport()).save_jpg(path+"/view"+str(i)+"-0720.jpg",.946)
 		while (not v.pending.is_empty() or not v.queue.is_empty()) and cool<250:
 			await RenderingServer.frame_post_draw
 			cool+=1
@@ -338,7 +338,7 @@ func run(w,path):
 					if key=="fence" and m==720:
 						var petals=viewer._lighting._flower_materials
 						print("PETAL ",m," ",modes[i]," ",petals.size()," ",viewer._lighting._petal_sun," ",viewer._lighting._petal_shadow_return," ",viewer._lighting._petal_open_return)
-					var img=w.camera.get_viewport().get_texture().get_image()
+					var img=preload("review_color.gd").capture(w.camera.get_viewport())
 					var tag=path+"/"+key+"-"+modes[i]+"-%04d"%m
 					if "pixels" in w.args:img.save_png(tag+".png")
 					else:img.save_jpg(tag+".jpg",.96)
@@ -814,7 +814,7 @@ func run(w,path):
 			for m in [720,1260]:
 				w.set_hour(m)
 				await wait_frames(7)
-				var picture=w.get_viewport().get_texture().get_image()
+				var picture=preload("review_color.gd").capture(w.get_viewport())
 				var name=path+"/%s-%04d"%[tag,m]
 				picture.save_jpg(name+".jpg",.954)
 				# Lossless in the centre so faint edges can be measured.
@@ -2376,7 +2376,7 @@ func measure(w,path):
 			old=player.position
 			if recording and j%2==0:
 				await RenderingServer.frame_post_draw
-				vp.get_texture().get_image().save_jpg(path+"/film/%04d.jpg"%photo,.9)
+				preload("review_color.gd").capture(vp).save_jpg(path+"/film/%04d.jpg"%photo,.9)
 				photo+=1
 		player.scripted_input=false
 		player.requested_direction=Vector2.ZERO

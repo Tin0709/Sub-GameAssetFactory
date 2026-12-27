@@ -66,7 +66,7 @@ func run():
 			view.cam.h_offset=0.
 			await wait_for(12)
 			await RenderingServer.frame_post_draw
-			var image=root.get_texture().get_image()
+			var image=preload("review_color.gd").capture(root)
 			if image.save_jpg(out+"/"+key+"-"+str(m)+".jpg",.96)!=OK:
 				quit(1)
 				return

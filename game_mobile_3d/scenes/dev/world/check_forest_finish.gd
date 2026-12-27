@@ -168,7 +168,7 @@ func transitions(w):
 			check_value("receiver field",look.mist.effect.enabled,lens==0)
 			check_value("material",look.receivers.is_empty(),lens!=0)
 			if pass_id==6:
-				root.get_texture().get_image().save_jpg(OS.get_cmdline_user_args()[0]+"/switch-%s.jpg"%lens,.94)
+				preload("review_color.gd").capture(root).save_jpg(OS.get_cmdline_user_args()[0]+"/switch-%s.jpg"%lens,.94)
 	times.sort()
 	check_value("grade gaps",gaps,0)
 	check_value("exposure rebuilds",rebuilt,0)
@@ -478,7 +478,7 @@ func run():
 		check_value("lantern grid Y",look.mist._lantern_grid().size(),592 if on else 0)
 		check_value("air",look.mist._profile.player_light_weight>0.,on)
 	if "hud" in OS.get_cmdline_user_args():
-		root.get_texture().get_image().save_jpg(OS.get_cmdline_user_args()[0]+"/hud.jpg",.94)
+		preload("review_color.gd").capture(root).save_jpg(OS.get_cmdline_user_args()[0]+"/hud.jpg",.94)
 	w.cycle_state()
 	w.set_hour(0)
 	await frames(12)

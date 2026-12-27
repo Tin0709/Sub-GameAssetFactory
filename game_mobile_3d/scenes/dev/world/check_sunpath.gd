@@ -5,7 +5,7 @@ func _initialize():
 func shot(tag):
 	for i in 7:await process_frame
 	if DisplayServer.get_name()!="headless":
-		root.get_texture().get_image().save_jpg(OS.get_cmdline_user_args()[0]+"/"+tag+".jpg",.95)
+		preload("review_color.gd").capture(root).save_jpg(OS.get_cmdline_user_args()[0]+"/"+tag+".jpg",.95)
 
 func run():
 	change_scene_to_file("res://scenes/dev/world/World.tscn")

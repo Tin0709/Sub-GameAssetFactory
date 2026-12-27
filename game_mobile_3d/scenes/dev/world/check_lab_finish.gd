@@ -124,9 +124,7 @@ func run():
 			print("LABCHECK ",stop," ",minute," feet ",s.player.position," fog ",s.view.environment.fog_density," hdr ",root.use_hdr_2d)
 			if "shots" in args:
 				var file=args[0].path_join("%s-%04d.jpg"%[stop,minute])
-				var image=root.get_texture().get_image()
-				image.convert(Image.FORMAT_RGBA8)
-				if root.use_hdr_2d:image.linear_to_srgb()
+				var image=preload("review_color.gd").capture(root)
 				check("save",image.save_jpg(file,.96)==OK)
 	if "verify" in args:
 		await transitions(s,hdr)
