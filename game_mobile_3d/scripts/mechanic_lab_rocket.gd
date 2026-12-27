@@ -3,6 +3,9 @@ extends Node3D
 signal ground_burst(ground: Dictionary)
 const WAVE_LIFT := 0.32
 const LABEL := "Rocket Jumper"
+# Mesh and rigid-arm solver share local grip centers (Y along the barrel).
+const REAR_GRIP := Vector3(0, -0.218, -0.218)
+const FORE_GRIP := Vector3(-0.087, 0.039, -0.208)
 const TIP := Vector3(0, 0.72, 0)
 const Field := preload("res://scripts/mechanic_lab_field_set.gd")
 const CombatAudio := preload("res://scripts/mechanic_lab_combat_audio.gd")
@@ -81,7 +84,8 @@ static func model() -> Mesh:
         [0,0.557,0,0.26,0.055,0.26,3],[0,0.61,0,0.28,0.07,0.28,5],
         [0,0.646,0,0.31,0.025,0.31,0],[0,0.27,0.177,0.105,0.03,0.13,5],
         [0,0.252,0.179,0.068,0.012,0.08,11],
-        [0,-0.218,-0.218,0.105,0.11,0.23,1],[-0.052,0.08,-0.208,0.12,0.105,0.22,2]]
+        [REAR_GRIP.x,REAR_GRIP.y,REAR_GRIP.z,0.105,0.11,0.23,1],
+        [FORE_GRIP.x,FORE_GRIP.y,FORE_GRIP.z,0.12,0.105,0.22,2]]
     for sign_i in [-1,1]:
         parts.append([sign_i*0.152,0.68,0,0.056,0.08,0.248,4])
         parts.append([0,0.68,sign_i*0.152,0.36,0.08,0.056,5])

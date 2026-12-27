@@ -1,5 +1,6 @@
 extends RefCounted
 ## Read-only, local Blender poses on the MechanicLab rig. All clocks use seconds.
+const Rocket := preload("res://scripts/mechanic_lab_rocket.gd")
 const CHANNELS := 12
 const Sampler := preload("res://scripts/animation_pose_sampler.gd")
 # Travel per cycle measured from the Master clips' supporting foot, in metres.
@@ -324,11 +325,14 @@ func _launcher_pose(pose: Array[Transform3D], base: String, action: String, fram
 	for i in range(_arms, _weapon + 1):
 		var parent := world[_parents[i]]
 		if i == _arms or i == _arms + 2:
-			var target := grip
+			var target := socket * Rocket.REAR_GRIP
 			if i == _arms:
-				target = socket * Vector3(-0.09, 0.08 - 0.26 * reload_arc, -0.22)
+				target = socket * (Rocket.FORE_GRIP + Vector3(-0.055, -0.10, -0.12) * reload_arc)
 			var arm := world[i].basis
-			var swing := Quaternion(arm.z.normalized(), world[i].origin.direction_to(target))
+			# The hand bone is offset from the arm's Z axis on this rig.
+			# Aim the actual pivot-to-palm vector without stretching the limb.
+			var palm := arm * pose[i + 1].origin
+			var swing := Quaternion(palm.normalized(), world[i].origin.direction_to(target))
 			pose[i].basis = parent.basis.inverse() * Basis(swing) * arm
 		elif i == _weapon:
 			pose[i] = parent.affine_inverse() * socket

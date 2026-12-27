@@ -1199,7 +1199,30 @@ func check_sky_blend(map: Node3D, hour: float) -> void:
 	review.set_hour(saved_hour)
 
 
+func check_meadow_print(map: Node3D) -> void:
+	var review = map.showcase
+	var slider := review._settings._sliders.get("meadow_print") as HSlider
+	var strength: float = map.biome_controller._profile.meadow_print_strength
+	check(slider != null and slider.editable and strength > 0., "Woodland exposes grass print")
+	if slider == null or map.look._turf_materials.is_empty(): return
+	var page: Texture2D = map.look._meadow_page
+	check(page != null and page.get_size() == Vector2(128,128), "Shared turf page size")
+	for mat: ShaderMaterial in map.look._turf_materials + map.look._ground_blended_grass:
+		check(mat.shader.code.contains("#define GAF_WORLD_MEADOW") and mat.get_shader_parameter("meadow_page") == page
+			and is_equal_approx(mat.get_shader_parameter("meadow_print"), strength), "Turf and blades share the biome print")
+	var cut: ShaderMaterial = map.geometry._make_cutaway_material(map.look._turf_materials[0])
+	check(cut.get_shader_parameter("meadow_page") == page and cut.shader.code.contains("#define GAF_WORLD_MEADOW"),
+		"New cutaway keeps the print")
+	var gain: Vector3 = map.look._grass_blade_gain
+	slider.drag_started.emit()
+	slider.value = 0.
+	slider.drag_ended.emit(true)
+	check(map.look._meadow_print == 0. and gain == map.look._grass_blade_gain, "Print leaves daylight intact")
+	review._settings._undo_last()
+	check(is_equal_approx(map.look._meadow_print, strength) and page == map.look._meadow_page, "Undo reuses the turf page")
+
 func check_grass_blades(map: Node3D) -> void:
+	check_meadow_print(map)
 	var review = map.showcase
 	var slider := review._settings._sliders.get("grass_blade_color") as HSlider
 	check(slider != null and slider.editable, "Woodland exposes its blade palette")
@@ -1248,6 +1271,7 @@ func check_portable_recipe(map: Node3D) -> void:
 	graphics.set_quality(graphics.Quality.BALANCED)
 	review.set_lighting_scale(&"source_grass_root_match", .4)
 	review.set_lighting_scale(&"grass_blade_color", .55)
+	review.set_lighting_scale(&"meadow_print", .65)
 	review.set_lighting_scale(&"sky_blend", .6)
 	review.set_lighting_scale(&"lantern", .65)
 	review.set_lighting_scale(&"night_leaf_lamp_shoulder", .42)
@@ -1269,6 +1293,8 @@ func check_portable_recipe(map: Node3D) -> void:
 	review.set_lighting_scale(&"lamp_highlights", .1)
 	review.set_lighting_scale(&"source_grass_root_match", .8)
 	review.set_lighting_scale(&"grass_blade_color", .25)
+	review.set_lighting_scale(&"meadow_print", .25)
+	check(map.look._meadow_print == 0., "Unpainted biome clears the grass print")
 	review.set_lighting_scale(&"sky_blend", .1)
 	review.set_lighting_scale(&"lantern", .35)
 	review.set_lighting_scale(&"night_leaf_lamp_shoulder", .15)
@@ -1294,6 +1320,7 @@ func check_portable_recipe(map: Node3D) -> void:
 		"Loading a portable mix restores its selectable biome and quality")
 	check(is_equal_approx(review._lighting_scale(&"sky_blend"), .6), "Mix restores sky blend strength")
 	check(is_equal_approx(review._lighting_scale(&"grass_blade_color"), .55), "Mix restores grass blade response")
+	check(is_equal_approx(map.look._meadow_print, .65 * woodland.meadow_print_strength), "Mix restores biome print strength")
 	check(is_equal_approx(review._lighting_scale(&"lantern"), .65), "Mix restores player light strength")
 	check(is_equal_approx(review._lighting_scale(&"night_leaf_lamp_shoulder"), .42),
 		"Leaf response survives a preset round trip independently of lamp energy")

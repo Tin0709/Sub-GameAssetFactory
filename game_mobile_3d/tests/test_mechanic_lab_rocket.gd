@@ -52,13 +52,13 @@ func run():
 			low = minf(low, pose.basis.y.y)
 			high = maxf(high, pose.basis.y.y)
 			for right in [true, false]:
-				var grip := Vector3(0,-0.218,-0.21) if right else Vector3(-0.09,0.08,-0.22)
+				var grip: Vector3 = rifle.Rocket.REAR_GRIP if right else rifle.Rocket.FORE_GRIP
 				var bone = p.skeleton.find_bone("J_R_Hand" if right else "J_L_Hand")
 				var palm: Vector3 = p.skeleton.get_bone_global_pose(bone).origin
 				worst = maxf(worst, palm.distance_to(pose * grip))
 		print("POSE ", mode, " pitch ", low, " ", high, " grip ", worst, " tip_step ", step)
 		check(rifle.motion._mode.begins_with("idle/aim" if mode == "aim" else mode + "/"),mode)
-		check(worst < 0.19 and step < 0.21, "grip or transition " + mode)
+		check(worst < 0.065 and step < 0.21, "grip or transition " + mode)
 		if mode in ["walk", "run"]: check(high-low > 0.015, "frozen " + mode)
 		if mode == "aim": check(absf(high) < 0.01, "aim elevation")
 	var grass = lab._lab_grass
