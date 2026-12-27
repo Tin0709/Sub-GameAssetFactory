@@ -12,7 +12,23 @@ func check_plates(v)->bool:
 	if not plates is Texture2DArray or plates!=v.park.get_shader_parameter("relief"):return false
 	if v.flora.mat.get_shader_parameter("cut_stone") and plates!=v.flora.mat.get_shader_parameter("slab_ink"):return false
 	if v.mat.get_shader_parameter("sod_ink")!=v.park.get_shader_parameter("sod_ink"):return false
+	var tree=v.flora.canopy_mat
+	var leaves=tree.get_shader_parameter("leaf_print")
+	if leaves!=v.flora.mat.get_shader_parameter("leaf_print"):return false
 	if DisplayServer.get_name()=="headless":return true
+	if tree.get_shader_parameter("woodcut"):
+		var old=preload("ecology.gd").canopy_print().get_image().get_data()
+		var packed=leaves.get_image().get_data()
+		if packed.size()!=old.size()*2:return false
+		var scars=0
+		var moss=0
+		for i in range(0,old.size(),2):
+			if old[i]!=packed[i*2] or old[i+1]!=packed[i*2+1]:return false
+			if i<128*128*2:
+				if abs(packed[i*2+2]-128)>5:scars+=1
+				if packed[i*2+3]>0:moss+=1
+		print("Bark ",scars," lichen ",moss," original RG intact, added bytes ",old.size())
+		if moss==0 or scars==0:return false
 	var count=1 if "plain_sprigs" in OS.get_cmdline_user_args() else 2
 	if plates.get_layers()!=count or not plates.has_mipmaps():return false
 	var base=plates.get_layer_data(0).get_data()

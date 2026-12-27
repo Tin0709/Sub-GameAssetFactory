@@ -6,6 +6,7 @@ uniform vec3 hero=vec3(0.,-900.,0.);
 uniform bool follow;
 #ifdef TREE_CROWN
 uniform bool low_boughs=false;
+uniform float woodcut=0.;
 #endif
 #include "res://scenes/dev/world/night_return.gdshaderinc"
 uniform bool aged;
@@ -41,8 +42,17 @@ void vertex(){
     float eye=(MAIN_CAM_INV_VIEW_MATRIX[3].y-MODEL_MATRIX[3].y)/max(.1,MODEL_MATRIX[1].y);
     UV.x=low_boughs?clamp(3.09-eye*1.31,0.,1.64):0.;
  }
+ if(blade>=0. && blade<.5){
+    // A horizontal arm extends slightly past the axis. Preserve its
+    // signed coordinate until after interpolation across the face.
+    float run=UV.y<-1.5?VERTEX.z:VERTEX.x;
+    UV.x=UV.y<0.?-4.-run:max(0.,VERTEX.y);
+    // Rotate the starting row per tree on whole texels. Bark does not
+    // slide when the crown moves in the wind or the camera turns.
+    UV2=floor(vec2(width,family)*128.)*.0625;
+ }
  // Tie the terminal branches to their leader as the camera crosses it.
- if(clear_lens && low_boughs && blade==0.)UV.y=-(MODELVIEW_MATRIX*vec4(0.,VERTEX.y,0.,1.)).z;
+ if(clear_lens && low_boughs && blade>=0. && blade<.5)UV.y=-(MODELVIEW_MATRIX*vec4(0.,VERTEX.y,0.,1.)).z;
  float crown=smoothstep(1.5,3.2,VERTEX.y);
  VERTEX.xz*=mix(1.,.78+.22*width,crown);
  VERTEX.xz+=vec2(family-.5,width-.5)*crown*VERTEX.y*.086;
@@ -107,7 +117,7 @@ void fragment(){
     if(skip_stand(FRAGCOORD.xy))discard;
     // No actor collision in flight. Clear timber immediately in front
     // of the lens before the near plane slices through a solid stem.
-    if(clear_lens && low_boughs && blade==0.){
+    if(clear_lens && low_boughs && blade>=0. && blade<.5){
         float timber=min(smoothstep(.21,.92,-VERTEX.z),smoothstep(.52,1.51,UV.y));
         if(timber<=0. || (timber<1. && leaf_screen(FRAGCOORD.xy)>timber))discard;
     }
@@ -194,6 +204,29 @@ void fragment(){
       ALBEDO*=.996+.17*axis.y+.24*tile+.57*(leaf-.45);
       ALBEDO+=tint*vec3(.23,.19,.04)*accents;
    }else ALBEDO*=.93+.19*axis.y+.38*tile;
+#ifdef TREE_CROWN
+ }else if(woodcut>0. && blade>=0. && blade<.5 && abs(axis.y)<.35){
+    vec2 face=vec2(abs(axis.x)>abs(axis.z)?p.z:p.x,p.y);
+    vec2 along=UV.x<0.?face.yx:face;
+    vec2 print_wood=texture(leaf_print,(along+UV2)*.125).ba;
+    float ridges=print_wood.r-.5;
+    ALBEDO=tint*(vec3(1.017,1.055,1.034)+.26*tile+.14*v+vec3(1.1,1.17,1.25)*ridges);
+    if(woodcut>1.5){
+        float foot=UV.x<0.?.08:1.-smoothstep(.36,1.85,UV.x);
+        float patina=print_wood.g*(.11+.66*foot);
+        ALBEDO=mix(ALBEDO,vec3(.138,.135,.044)*(.74+print_wood.g*.64),patina);
+        if(woodcut>2.5 && blade>.1){
+            // Pruned tree: the collar rises 0.495 m and all four arms
+            // cross at 1.79 m. Shade only the actual timber contacts.
+            float h=UV.x;
+            float seam=h<0.?abs(abs(h+4.)-.246):min(abs(h-.495),max(0.,abs(h-1.79)-.14));
+            ALBEDO*=.74+.26*smoothstep(.004,.108,seam);
+            // A few flecks of pale exposed bark at the root collar.
+            float lip=1.-smoothstep(.011,.041,abs(h-.494));
+            ALBEDO*=1.+lip*.25*smoothstep(-.058,.14,ridges);
+        }
+    }
+#endif
  }else if(tint.r>tint.g*1.42 && abs(axis.y)<.2){
    ALBEDO*=.78+.44*texture(fleck,q*vec2(.125,.016)).r;
  }

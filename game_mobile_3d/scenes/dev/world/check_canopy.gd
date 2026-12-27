@@ -7,6 +7,7 @@ func run():
 	var grove=preload("grove.gd").new()
 	root.add_child(grove)
 	grove.add_child(grove.overview)
+	grove.bark_pass=true
 	var faults=0
 	for id in range(7)+[8,9]:
 		var kit=preload("canopy.gd").new()
@@ -17,6 +18,7 @@ func run():
 		var boxes=[]
 		var fruit=0
 		var low_leaves=0
+		var arms=Vector2i.ZERO
 		var n=0
 		while n<ids.size():
 			if uv[ids[n]].x>1.5:
@@ -24,6 +26,9 @@ func run():
 				continue
 			var box=AABB(points[ids[n]],Vector3.ZERO)
 			for j in 36:box=box.expand(points[ids[n+j]])
+			if uv[ids[n]].x==.125:
+				if uv[ids[n]].y==-1.:arms.x+=1
+				if uv[ids[n]].y==-2.:arms.y+=1
 			if is_equal_approx(uv[ids[n]].x,-.3):
 				low_leaves+=1
 				for j in 36:
@@ -34,6 +39,7 @@ func run():
 					if not is_equal_approx(uv[ids[n+j]].x,-.42) or uv[ids[n+j]].y!=0.:faults+=1
 			boxes.append(box)
 			n+=36
+		if arms!=(Vector2i(2,2) if id>=8 else Vector2i.ZERO):faults+=1
 		if low_leaves!=(14 if id>=8 else 0) or fruit!=(12 if id>=8 else 0):
 			print("Tree ",id," unexpected fruit tags ",fruit," or leaf tags ",low_leaves)
 			faults+=1

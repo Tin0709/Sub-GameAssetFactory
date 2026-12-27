@@ -158,7 +158,9 @@ func setup(m,t):
 	var printed="--old-grass" not in OS.get_cmdline_user_args()
 	if printed:mat.set_shader_parameter("meadow",FloorPrint.new().bake())
 	canopy_mat.shader=preload("crown.gdshader")
-	var leaf_print=Ecology.canopy_print()
+	var grain=m.mode=="World" and "plain_bark" not in args
+	var leaf_print=Ecology.canopy_print(grain)
+	if grain:canopy_mat.set_shader_parameter("woodcut",1. if "dry_bark" in args else 2. if "flush_bark" in args else 3.)
 	canopy_mat.set_shader_parameter("leaf_print",leaf_print)
 	mat.set_shader_parameter("leaf_print",leaf_print)
 	var spray=Ecology.spray()
@@ -306,13 +308,17 @@ func rand():return rng.randf()
 func timber(x,y,z,w,h,d,col,bush=false):
 	var arr=base.get_mesh_arrays()
 	var c=col.srgb_to_linear()
+	# Keep the long axis on the branch, even on end faces.
+	var along=0.
+	if bark_pass and maxf(w,d)>h*1.5:along=-1. if w>d else -2.
 	for i in arr[Mesh.ARRAY_INDEX]:
 		var normal=arr[Mesh.ARRAY_NORMAL][i]
 		var point=arr[Mesh.ARRAY_VERTEX][i]
 		batch.set_normal(normal)
 		if bark_pass or bush:batch.set_uv2(Vector2(point.x,point.z) if normal.y else Vector2(point.z if normal.x else point.x,point.y))
 		batch.set_color(c)
-		batch.set_uv(Vector2(-.25,0.) if bush else Vector2.ZERO)
+		# Reserve the second coordinate on horizontal wooden boughs.
+		batch.set_uv(Vector2(-.25,0.) if bush else Vector2(0.,along))
 		batch.add_vertex(Vector3(x,y,z)+arr[Mesh.ARRAY_VERTEX][i]*Vector3(w,h,d))
 func height_at(x,z):
 	if map.mode!="C" or map.kind(x,z) in [3,4,5,13,15]:return map.ground(x,z)

@@ -41,6 +41,7 @@ func build(grove,id:int)->ArrayMesh:
 			# Pruned trees have limbs just above eye level. The free
 			# camera can move beneath them without entering the crown.
 			coords[index]=Vector2(-.3 if id>=8 else -.25,1. if id<2 else 0.)
+		elif id>=8:coords[index]=Vector2(.125,coords[index].y)
 	data[Mesh.ARRAY_TEX_UV]=coords
 	var full=data[Mesh.ARRAY_INDEX]
 	var mesh=ArrayMesh.new()

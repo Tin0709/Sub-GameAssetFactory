@@ -1,9 +1,9 @@
 extends RefCounted
 # Two tileable 8 m leaf swatches: red broadleaf clusters, green needle
 # combs. Both channels share the same sampler and mip chain.
-static func canopy_print():
-	var sheet=Image.create_empty(128,128,false,Image.FORMAT_RG8)
-	sheet.fill(Color(.095,.082,0))
+static func canopy_print(bark:=false):
+	var sheet=Image.create_empty(128,128,false,Image.FORMAT_RGBA8 if bark else Image.FORMAT_RG8)
+	sheet.fill(Color(.095,.082,.5,0.))
 	var rng=RandomNumberGenerator.new()
 	rng.seed=195807
 	for i in 1356:
@@ -28,8 +28,61 @@ static func canopy_print():
 				var c=sheet.get_pixel(u,v)
 				c.g=tone*(.61+.129*k)
 				sheet.set_pixel(u,v,c)
+	if bark:woodcut(sheet)
 	sheet.generate_mipmaps()
 	return ImageTexture.create_from_image(sheet)
+
+# B follows the grain. A holds little clusters of lichen. All four
+# inks share a mip chain with the same physical 16 px/m density.
+const FURROWS=[
+	["120","120","120","120","012","012","012","010"],
+	["010","210","210","200","200","200","200","230","230","030"],
+	["0200","1200","1200","1230","1200","1200","1200","2000"],
+	["010","021","021","021","020"],
+	["0010","0121","1202","1202","0121","0120","0100"]]
+const LICHEN=[
+	["00110","01221","12210","11000"],
+	["0010","0121","0200","1100","0010"],
+	["10010","01221","12210"]]
+static func woodcut(sheet:Image):
+	var gen:=RandomNumberGenerator.new()
+	gen.seed=2904
+	# Long strips of slightly different cambium, laid under the short
+	# incisions. Keep a broad value rhythm through the shaded faces.
+	for i in 416:
+		var x0=gen.randi()&127
+		var y0=gen.randi()&127
+		var breadth=gen.randi_range(1,3)
+		var length=gen.randi_range(7,21)
+		var value=gen.randf_range(-.144,.16)
+		for j in length:
+			for k in breadth:
+				if (j==0 or j==length-1) and k==0:continue
+				var x=(x0+k)&127
+				var y=(y0+j)&127
+				var c=sheet.get_pixel(x,y)
+				c.b=.5+value
+				sheet.set_pixel(x,y,c)
+	gen.seed=2904
+	for patches in [false,true]:
+		var stamps=LICHEN if patches else FURROWS
+		for i in (96 if patches else 364):
+			var form=stamps[gen.randi()%stamps.size()]
+			var x0=gen.randi()&127
+			var y0=gen.randi()&127
+			var dx=1 if i%3 else -1
+			var gain=gen.randf_range(.52,1.)
+			for j in form.size():
+				var line:String=form[j]
+				for k in line.length():
+					var ink=line.unicode_at(k)-48
+					if ink==0:continue
+					var x=(x0+k*dx)&127
+					var y=(y0+j)&127
+					var c=sheet.get_pixel(x,y)
+					if patches:c.a=gain*(.53 if ink==1 else 1.)
+					else:c.b=clampf(c.b+gain*[0.,-.199,.156,.31][ink],.08,.98)
+					sheet.set_pixel(x,y,c)
 
 ## A local 16 px/m leaf spray shared by every tree.
 static func spray() -> ImageTexture:
