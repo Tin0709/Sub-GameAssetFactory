@@ -13,7 +13,21 @@ const LITTER=[
 	["..g.",".ggx","gxdd","xd.."],
 	[".x....",".xx...","..x..x","..oxx.","...x..","...ox.","....xd"],
 	[".....x..","...xxxd.","..xod...","x.xd....",".xd.....","x......."]]
-const PAINT={"o":211,"y":228,"r":190,"g":156,"x":75,"d":30}
+const PAINT={"o":211,"y":228,"r":190,"g":156,"x":75,"d":30,"n":250,"t":9}
+# Signed inks in B. The palest ink is reserved for the dropped needles.
+const MAPLE=[
+	["..r..",".ror.","rroyx",".oxd.","x.d.."],
+	["..o.",".ryo","orxd","xrd.","xd.."],
+	[".g...","gorr.","goyox",".xxd.","..dx."],
+	["..o..","gro..","groyx",".rrd.","..xd."],
+	[".x...","..x.x","..ox.","...x.","...ox","..x.."]]
+const STRAW=[
+	["n....",".nn..","..t.n","...n."],
+	["....n",".n.n.","..n..",".t.n."],
+	["n.n..",".n..t",".tnn.","..t.."],
+	["nnn..","...nn",".t..."],
+	["..nt..","..n...","ntn...","..nnn.","..t.tn"],
+	["n...",".nn.","...t"]]
 var pixels=PackedByteArray()
 var rng=RandomNumberGenerator.new()
 
@@ -39,7 +53,7 @@ func draw(shape,x,z,turn,value,warm):
 			pixels[index+1]=clampi(value+rim,14,249)
 			pixels[index+3]=warm
 
-func bake(noise:PackedByteArray):
+func bake(noise:PackedByteArray,duff:=0):
 	pixels.resize(128*128*4)
 	pixels.fill(128)
 	for i in noise.size():pixels[i*4]=noise[i]
@@ -52,7 +66,21 @@ func bake(noise:PackedByteArray):
 			var pick=rng.randi_range(0,6 if j<2 else 4)
 			draw(GRAVEL[pick],x+rng.randi_range(-7,7),z+rng.randi_range(-7,7),
 				rng.randi()&7,rng.randi_range(110,187),rng.randi_range(46,219))
-	for i in 73:
+	if duff:
+		# Leave quiet islands. A second, denser hand is the print proof.
+		for style in [MAPLE,STRAW]:
+			var pine=style==STRAW
+			var bunches=(82 if pine else 45) if duff==1 else 126 if pine else 72
+			if duff==3:bunches=110 if pine else 48
+			for i in bunches:
+				var x=rng.randi()&127
+				var z=rng.randi()&127
+				var turn=rng.randi()&7
+				for j in rng.randi_range(2,5):
+					var pick=rng.randi_range(0,style.size()-1 if pine or j==0 else 3)
+					draw(style[pick],x+rng.randi_range(-7,7),z+rng.randi_range(-7,7),
+						turn if pine and j>0 else rng.randi()&7,0,0)
+	for i in (0 if duff else 73):
 		var x=rng.randi()&127
 		var z=rng.randi()&127
 		for j in rng.randi_range(2,5):

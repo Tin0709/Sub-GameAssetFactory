@@ -89,7 +89,14 @@ func setup(version:String):
 	flora.setup(self,mat.get_shader_parameter("fleck"))
 	# Use the original R8 in the heavily sampled canopy shader.
 	if "--plain-ground" not in OS.get_cmdline_user_args():
-		mat.set_shader_parameter("fleck",preload("ground_print.gd").new().bake(noise))
+		var args=OS.get_cmdline_user_args()
+		var duff=0
+		if version=="World" and mat.shader.code.contains("#define HOMESTEAD") and "old_litter" not in args:
+			duff=2 if "thick_litter" in args else 1 if "thin_litter" in args else 3
+		mat.set_shader_parameter("fleck",preload("ground_print.gd").new().bake(noise,duff))
+		if duff:
+			for material in [mat,park]:
+				material.set_shader_parameter("duff",float(duff))
 		mat.set_shader_parameter("aggregate",true)
 	if mat.shader.code.contains("#define BRUSH"):
 		mat.set_shader_parameter("wash_plate",mat.get_shader_parameter("fleck"))
@@ -325,6 +332,22 @@ func print_rapids(data:PackedByteArray):
 				total+=1
 	return total
 
+# Conifer influence from actual surveyed stands. The coarse 8 m swatch is
+# stable across streaming and LOD transitions. Empty cells hold no needles.
+func needle_cover():
+	var dims=Vector2i(span.x/8,(span.y+7)/8)
+	var field=PackedByteArray()
+	field.resize(dims.x*dims.y)
+	for group in flora.catalog.values():
+		for species in [0,1]:
+			for tree in group.get(species,[]):
+				var p:Vector3=tree.origin
+				var col=clampi(floori((p.x-offset.x)*.125),0,dims.x-1)
+				var row=clampi(floori((p.z-offset.y)*.125),0,dims.y-1)
+				var i=row*dims.x+col
+				field[i]=mini(255,field[i]+95+roundi(73.*tree.basis.y.y))
+	return ImageTexture.create_from_image(Image.create_from_data(dims.x,dims.y,false,Image.FORMAT_R8,field))
+
 func upload_survey(plan):
 	# Upload once, after both the canopy and building passes.
 	var data:PackedByteArray=land
@@ -365,6 +388,10 @@ func upload_survey(plan):
 			ground.set_shader_parameter("lawn_edge",mowing)
 			ground.set_shader_parameter("woodline",version)
 		print("Woodline us ",Time.get_ticks_usec()-start)
+	if mat.shader.code.contains("#define HOMESTEAD") and mat.get_shader_parameter("duff"):
+		var cover=needle_cover()
+		for ground in [mat,park]:
+			ground.set_shader_parameter("needle_map",cover)
 	var ripples=mode=="World" and mat.shader.code.contains("#define HOMESTEAD") and "old_stream" not in args
 	if ripples:print("Shared whitewater cells ",print_rapids(data))
 	var sheet=ImageTexture.create_from_image(Image.create_from_data(span.x,span.y,false,Image.FORMAT_RGB8,data))

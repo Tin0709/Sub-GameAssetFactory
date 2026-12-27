@@ -78,6 +78,8 @@ uniform float shelves=0.;
 uniform float footpath=0.;
 uniform float path_face=0.;
 uniform sampler2D depth_wash : filter_linear,repeat_disable;
+uniform sampler2D needle_map:filter_linear,repeat_disable;
+uniform float duff=0.;
 uniform float brook=0.;
 uniform float water_clock=-1.;
 uniform bool lawn_edge=false;
@@ -479,8 +481,35 @@ void fragment(){
         float leaf=marks16.b;
         vec3 mulch=mix(vec3(.506,.305,.121),vec3(.836,.66,.255),bleached);
         float weight=detail*trail*(.57+.43*melt)*(k<=2?woodland:1.);
-        dye=mix(dye,mulch,weight*smoothstep(.04,.318,leaf)*.91);
-        dye=mix(dye,vec3(.235,.166,.087),weight*smoothstep(.027,.26,-leaf)*.79);
+#ifdef HOMESTEAD
+        if(duff>0. && detail>0.){
+            vec2 grid_size=ceil(domain.zw*.125)*8.;
+            float conifer=textureLod(needle_map,(center-domain.xy)/grid_size,0.).r;
+            float pine=smoothstep(.04,.81,conifer+.15*broad);
+            float scatter=smoothstep(-.39,.38,patchwork+.54*broad+.15*mottled);
+            float needle=smoothstep(.421,.458,abs(leaf));
+            float layer=mix(.98-.82*pine,.12+.86*pine,needle);
+            float fall=weight*(.49+.57*scatter)*layer;
+            vec3 cinnamon=mix(vec3(.433,.278,.106),vec3(.819,.539,.186),bleached);
+            vec3 gold=mix(vec3(.561,.302,.107),vec3(.994,.758,.235),bleached);
+            float pocket=smoothstep(-.16,.42,.85*broad+.57*ink.g-.26*patchwork);
+            if(duff>2.5){
+                // Honey-coloured rolled edges and brown cast undersides.
+                float curl=smoothstep(.11,.34,leaf);
+                gold=mix(vec3(.489,.255,.099),vec3(.916,.628,.218),.56*bleached+.44*curl);
+                cinnamon=mix(vec3(.405,.248,.111),vec3(.815,.534,.156),.27+.73*bleached);
+                float cluster=smoothstep(-.298,.269,broad-.72*patchwork+.21*mottled);
+                fall*=mix(.76,1.03,cluster);
+                dye=mix(dye,vec3(.415,.276,.139),pine*pocket*weight*.84);
+            }else dye=mix(dye,vec3(.378,.276,.145),pine*pocket*weight*.59);
+            dye=mix(dye,mix(gold,cinnamon,needle),fall*smoothstep(.047,.251,leaf));
+            dye=mix(dye,vec3(.206,.143,.079),fall*smoothstep(.042,.29,-leaf)*.89);
+        }else
+#endif
+        {
+            dye=mix(dye,mulch,weight*smoothstep(.04,.318,leaf)*.91);
+            dye=mix(dye,vec3(.235,.166,.087),weight*smoothstep(.027,.26,-leaf)*.79);
+        }
     }
     if(k!=1 && (k>=3 || loc.b>.738))dye+=detail*marks16.g*(.13+.32*melt)*trail;
  }

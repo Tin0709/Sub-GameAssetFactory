@@ -65,6 +65,23 @@ func run():
 			worst=maxf(maxf(dx,dz),worst)
 			checked+=1
 	if checked!=count or count==0 or worst>.12501:failed+=1
+	if valley.mat.get_shader_parameter("duff"):
+		var map=valley.mat.get_shader_parameter("needle_map")
+		if map==null or map!=valley.park.get_shader_parameter("needle_map"):failed+=1
+		else:
+			var mask=map.get_image()
+			var found=0
+			var used={}
+			for group in woods.catalog.values():
+				for species in [0,1]:
+					for tree in group.get(species,[]):
+						var p=tree.origin
+						var slot=(Vector2i(floori(p.x),floori(p.z))-valley.offset)/8
+						if mask.get_pixelv(slot).r<.36:failed+=1
+						used[slot]=true
+						found+=1
+			if mask.get_data().count(0)+used.size()!=mask.get_data().size():failed+=1
+			print("Needle canopy ",found," occupied ",used.size()," errors ",failed)
 	if valley.mat.get_shader_parameter("catchment"):
 		var mass=valley.mat.get_shader_parameter("thicket")
 		if mass==null or valley.park.get_shader_parameter("thicket")!=mass:failed+=1
