@@ -42,6 +42,27 @@ var field_screen
 var map_roads=[]
 var map_roofs=[]
 var map_tracks=[]
+var lane_print
+var held_patches=[]
+
+func finish_lanes():
+	var start=Time.get_ticks_usec()
+	var layout=lane_print.bake()
+	if layout.is_empty():
+		# A site beyond the small local texture budget keeps its original geometry.
+		var saved=frame
+		for row in held_patches:
+			frame=row[0]
+			super.patch(row[1],row[2],row[3],row[4],row[5],row[6])
+		frame=saved
+	else:
+		for mat in [terrain.mat,terrain.park]:
+			mat.set_shader_parameter("lane_chart",layout.texture)
+			mat.set_shader_parameter("lane_uv",layout.uv)
+		print("Ground lanes ",layout.texture.get_size()," boxes ",held_patches.size()," us ",Time.get_ticks_usec()-start)
+	lane_print=null
+	held_patches.clear()
+
 func road(x,z,u,v,width:=8.5,kind:="main",lines:=true)->void:
 	map_roads.append([Vector2(x,z),Vector2(u,v),width])
 	super.road(x,z,u,v,width,kind,lines)
@@ -196,7 +217,10 @@ func build(_index:int)->void:
 	street_lights=true
 	var active=not trial and terrain.mode=="World" and street_canopy.is_valid() and "block_row" not in OS.get_cmdline_user_args()
 	if active:field_screen=preload("windrows.gd").new()
+	if not trial and terrain.mat.shader.code.contains("#define PRINTED_LANES"):
+		lane_print=preload("res://scripts/ground_lane_print.gd").new()
 	preload("../architecture/creek/holloway_site.gd").new().build(self,not trial)
+	if lane_print:finish_lanes()
 	if active:
 		field_screen.finish(terrain)
 		field_screen=null
@@ -266,6 +290,15 @@ func patch(x,z,w,d,color,level:float)->void:
 		var left=frame*Vector3(x-w*.5,0,z)
 		var right=frame*Vector3(x+w*.5,0,z)
 		map_tracks.append([Vector2(left.x,left.z),Vector2(right.x,right.z),d])
+	if lane_print and color is String and color in ["ac9268","a38458","937a54","998657"]:
+		held_patches.append([frame,x,z,w,d,color,level])
+		# The edge is painted from the unified footprint. Separate verge
+		# boxes would stamp grass across adjacent lanes at junctions.
+		if color!="998657":
+			var center=frame*Vector3(x,0,z)
+			var axis=frame.basis.x
+			lane_print.add(Vector2(center.x,center.z),Vector2(axis.x,axis.z),Vector2(w,d),color=="937a54")
+		return
 	# Match survey asphalt at the four boundaries of the authored street kit.
 	if not trial and color==ROAD:color="696867"
 	# The legacy kit drew driveway and collector surfaces on the same

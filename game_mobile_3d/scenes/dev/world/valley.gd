@@ -58,6 +58,8 @@ func paint_surface():
 	if not EDITIONS.has(edition) or "--plain-ground" in args:return
 	var script=Shader.new()
 	var proof="#define TURF_PROOF\n" if "turf_proof" in args and "gallery" in args and "albedo" in args else ""
+	if mode=="World" and edition=="F" and cover_profile and cover_profile.painted_lanes and "old_ground" not in args and "raised_lanes" not in args:
+		proof+="#define PRINTED_LANES\n"
 	if mode=="World" and edition=="F" and "soil_flags" not in args:
 		proof+="#define ROOT_CHANNEL\n"
 		if "root_ring" in args:proof+="#define ROOT_RING\n"

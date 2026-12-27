@@ -2,6 +2,8 @@ extends Resource
 ## Local meadow style. The map supplies the noise fields and the plant
 ## transforms. No bounds, camera, clock, mutable state or texture assets.
 @export_range(0.,1.,.01) var ground_print:=1.
+## Project authored dirt lanes onto the ground of supported sites.
+@export var painted_lanes:=false
 ## Contrast and turf wrap on stepped wheel tracks when the height mask exists.
 @export_range(0.,1.,.01) var track_relief:=0.
 @export_range(0.,1.,.01) var opening:=0.
