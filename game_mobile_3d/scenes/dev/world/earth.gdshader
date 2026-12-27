@@ -551,6 +551,7 @@ void fragment(){
 #endif
     }
  }
+ float lane_growth=1.;
  if(k==9 || k==10){
     float wear=clamp(.39+broad*.41+patchwork*.59,0.,1.);
     dye=mix(dye,vec3(.75,.616,.411),wear*.39);
@@ -583,7 +584,8 @@ void fragment(){
         if(k==9 && abs(p.x+666.)<29. && abs(p.z+5.5)<26.){
             float fines=smoothstep(-.25,.38,broad+.54*patchwork);
             base=mix(base,vec3(.54,.467,.365),.34+.31*fines);
-            shoots*=aged?.42+.38*fines:.038+.12*fines;
+            lane_growth=aged?.31+.32*fines:.035+.088*fines;
+            shoots*=lane_growth;
             marks*=1.-smoothstep(1.29,1.94,d);
         }
 #endif
@@ -699,9 +701,9 @@ void fragment(){
        float spine=1.-smoothstep(.075,.49,distance_to_road+.36*ink.r+.125*mottled);
        float definition=1.-smoothstep(.071,.48,length(fwidth(p.xz)));
        dye=mix(dye,vec3(.395,.259,.164)+.22*ink.g,tread*definition*.37);
-       dye=mix(dye,paint_turf(vec3(.518,.525,.248),ink.r,broad),spine*.76*definition);
+       dye=mix(dye,paint_turf(vec3(.518,.525,.248),ink.r,broad),spine*.76*definition*lane_growth);
        float margin=distance_to_road+ink.r*.9+ink.g*.52+mottled*.42;
-       float border=smoothstep(1.42,2.22,margin);
+       float border=smoothstep(1.42,2.22,margin)*lane_growth;
        if(border>.0){
           vec2 outside=center+sign(along_rut)*axis*1.36;
           float flora=round(textureLod(survey,(outside-domain.xy)/domain.zw,0.).r*255.);
