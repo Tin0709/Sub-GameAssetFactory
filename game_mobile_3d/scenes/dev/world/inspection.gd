@@ -185,6 +185,19 @@ func pose(w,entry):
 	w.street.pitch=-asin(diff.normalized().y)
 	w.valley.refresh(w.fly,true)
 const MILL_BLOCK={
+	"pine_court":[96,10,-57,76,2,-29],
+	"pine_guest":[78.03,1.54,-35.7,81.2,1.29,-30],
+	"pine_last":[89,1.6,-37,96,1.9,-31],
+	"pine_end":[101,12,-56,91,0,-35],
+	"pine_rod":[80.15,1.18,-31.3,78.7,0.77,-29.9],
+	"pine_byway":[45,1.65,-49,85,1.89,-44],
+	"pine_lane":[79,2.54,-54,86,1.1,-40],
+	"pine_back":[96.3,1.61,-14,78,1.3,-19],
+	"pine_alley":[65,1.55,-17.3,90,1.22,-19],
+	"pine_approach":[76.5,0,-36.5],
+	"pine_green":[89,0,-38],
+	"pine_room":[81.36,0,-25.8],
+	"pine_park":[63,0,-37.6],
 	"pine_motel":[66,2,-39,83,2,-22],
 	"pine_hollow":[54,24,-66,81,1,-33],
 	"pine_sign":[63,2.4,-51,78,2.56,-31],
