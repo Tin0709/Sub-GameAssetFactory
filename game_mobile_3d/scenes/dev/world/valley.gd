@@ -400,7 +400,10 @@ func upload_survey(plan):
 		place_roots(data)
 	var args=OS.get_cmdline_user_args()
 	if mode=="World" and mat.shader.code.contains("#define HOMESTEAD"):
+		var strips=preload("earth_print.gd").edge_strip()
 		for ground in [mat,park]:
+			ground.set_shader_parameter("sod_ink",strips)
+			ground.set_shader_parameter("hanging","straight_sod" not in args)
 			ground.set_shader_parameter("tuft_edge",0. if "trim_banks" in args else 1.17)
 			ground.set_shader_parameter("mantle",0. if "bare_risers" in args else 1.14 if "sod_high" in args else .77)
 	if mode=="World" and mat.shader.code.contains("#define HOMESTEAD") and "plain_rock" not in args:

@@ -2240,6 +2240,12 @@ func fan_motion(w,path):
 	if "ledge_delta" in w.args:
 		views.append_array([["ledge",274.5,-135.,12.,.42,-1.,0.],
 			["lip",261.5,-136.,3.72,.57,-1.,.1],["shelf",254.4,-130.88,4.98,.98,.32,-1.]])
+	if "sod_delta" in w.args:
+		w.valley.show_nature(2)
+		views=[["grass",634.5,404.,7.,3.25,0.,8.],
+			["ford",274.5,-150.,10.,6.75,-3.,18.],
+			["ridge",267.,-174.,19.,14.,5.,42.],
+			["bank",-418.,-555.,63.,18.,6.,55.]]
 	if "jade_delta" in w.args:
 		views=JADE_FANS
 	for view in views:
@@ -2254,6 +2260,8 @@ func fan_motion(w,path):
 		w.manual=true
 		var eye=w.camera.position
 		var step=w.camera.global_basis.x*.009
+		# A fixed backward dolly, from crisp tufts through subpixel drapes.
+		if "sod_delta" in w.args:step=w.camera.global_basis.z*.118
 		var prev=PackedByteArray()
 		var old=PackedByteArray()
 		var pop=0

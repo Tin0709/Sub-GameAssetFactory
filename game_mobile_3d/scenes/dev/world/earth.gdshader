@@ -80,6 +80,8 @@ uniform float foot_tone=0.;
 varying float across_panel;
 uniform float mantle=0.;
 uniform float tuft_edge=0.;
+uniform sampler2D sod_ink : filter_nearest,repeat_enable;
+uniform bool hanging=false;
 uniform float footpath=0.;
 uniform float path_face=0.;
 uniform sampler2D depth_wash : filter_linear,repeat_disable;
@@ -144,7 +146,8 @@ void fragment(){
  vec2 plane=abs(n.y)>.52?p.xz:vec2(p.x+p.z,p.y);
  vec4 marks16=texture(fleck,plane*.125)-.5;
  float grain=marks16.r;
- float detail=aggregate?1.-smoothstep(.064,.28,length(fwidth(plane))):0.;
+ float footprint=length(fwidth(plane));
+ float detail=aggregate?1.-smoothstep(.064,.28,footprint):0.;
  float mottled=tex(plane*4.);
 #ifdef BRUSH
  vec2 center=(floor(plane*16.)+.5)/16.;
@@ -239,6 +242,8 @@ void fragment(){
 #ifdef PRINTED_EARTH
         // Keep the sod at the top of the cut, with a ragged shadow beneath.
         float drop=floor(down*16.)*.0625;
+        vec4 strands=vec4(0.);
+        float streaks=0.;
 #ifdef BRUSH
         float drape=.09375+floor((ink.a+.46)*4.)*.0625+.076*mottled;
 #ifdef HOMESTEAD
@@ -248,8 +253,19 @@ void fragment(){
             vec2 anchor=bank_texel(p,n);
             float soil=textureLod(wash_plate,(anchor+vec2(7.1,4.7))*.017,0.).r-.5;
             float mantle_depth=smoothstep(-.21,.24,soil);
-            float extra=tuft_edge*mantle_depth*(1.-.54*woodland)*detail;
-            drape=min(.5,drape+floor(5.5*extra)*.0625);
+            float mass=tuft_edge*mantle_depth*(1.-.54*woodland);
+            float extra=mass*detail;
+            if(hanging){
+                streaks=smoothstep(-.18,.31,soil);
+                vec2 course=abs(n.x)>.5?anchor.yx:anchor;
+                // The perpendicular bank uses a different row of the same plate.
+                float line=floor(course.y)+step(.5,abs(n.x))*13.;
+                strands=textureLod(sod_ink,vec2((course.x+line*1.57)*.125,(line+.5)/32.),0.);
+                float length_px=round(.51*(round(strands.r*8.)-3.)+3.33*mass+2.384);
+                // Keep one profile through the mip transition. Soften its boundary
+                // below two display pixels per blade rather than shortening it.
+                drape=clamp(length_px,1.,7.)*.0625;
+            }else drape=min(.5,drape+floor(5.5*extra)*.0625);
             tilt=max(tilt,.63*extra*(1.-smoothstep(drape-.08,drape,drop)));
         }
 #endif
@@ -260,7 +276,18 @@ void fragment(){
         dye=mix(clay,paint_shale(bedrock,ink.b),stone*.86);
         dye*=.81+.17*smoothstep(.16,.46,down);
         dye*=mix(vec3(1.),vec3(.82,.87,.79),woodland);
-        if(drop<drape){
+        float coverage=drop<drape?1.:0.;
+        float contact=drop>=drape && drop<drape+.0625?1.:0.;
+#ifdef HOMESTEAD
+        if(strands.r>0.){
+           float filter_width=smoothstep(.008,.076,footprint);
+           float shade_depth=.001+filter_width*.149;
+           coverage=1.-smoothstep(-shade_depth,shade_depth,down-drape);
+           contact=(1.-smoothstep(.03125-shade_depth,.03125+shade_depth,abs(down-drape-.03125)))*(1.-.96*filter_width);
+        }
+#endif
+        dye*=1.-.3*contact;
+        if(coverage>0.){
            vec3 top_color=k<3?turf_color(k):pigments[k];
 #ifdef HOMESTEAD
            if(woodline>0. && k<=2){
@@ -269,8 +296,26 @@ void fragment(){
               top_color=mix(top_color,vec3(.235,.472,.255),climate.y*.78*(1.-woodland));
            }
 #endif
-           dye=paint_turf(top_color,ink.r,0.)*(.78+.25*tilt);
-        }else if(drop<drape+.0625)dye*=.7;
+           dye=mix(dye,paint_turf(top_color,ink.r,0.)*(.78+.25*tilt),coverage);
+        }
+#ifdef HOMESTEAD
+        if(strands.r>0.){
+           float line=(drop-drape)*16.;
+           float strength=1.-smoothstep(.013,.072,footprint);
+           float stroke=strands.g-.502;
+           if(line<0.){
+              float edge_ink=(.34+smoothstep(-4.,-1.,line)*.96)*(.29+.71*streaks);
+              dye+=strength*(stroke*edge_ink*vec3(.254,.192,.015)+(strands.a-.5)*vec3(.11,.07,.025));
+           }else{
+              if(line<1.)dye*=1.+strength*.086;
+              float pebble=marks16.g;
+              dye+=strength*pebble*vec3(.41,.31,.24);
+              if(line>=.9 && line<strands.b*3.16+.95 && strands.b>.0){
+                 dye=mix(dye,vec3(.75,.569,.274)*(.867+stroke),strength*.62);
+              }
+           }
+        }
+#endif
 #endif
         float turn=.095+tilt*.59;
 #ifdef HOMESTEAD

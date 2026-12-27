@@ -104,3 +104,34 @@ func bake(style:int)->ImageTexture:
 	var tile=Image.create_from_data(W,W,false,Image.FORMAT_RGBA8,ink)
 	tile.generate_mipmaps()
 	return ImageTexture.create_from_image(tile)
+
+# A column profile rather than a painted elevation. Two adjacent cuts can
+# be different heights but their mats must still hang from the top pixel.
+# Each digit is one column at 16 px/m, grouped by growth or a bare notch.
+# RGBA = length, blade stroke, fine root and dry tips. 16 KiB shared.
+const FRINGES=[
+	"2223334443332","3344433323","333344454433","223332221122",
+	"3444332233","233444334332","333223333","233343332",
+	"3334445543333","322211222","23323333222","333443333222"]
+static func edge_strip():
+	var pixels=PackedByteArray()
+	var rand=RandomNumberGenerator.new()
+	rand.seed=47935
+	for row in 32:
+		var x=0
+		while x<W:
+			var run:String=FRINGES[rand.randi_range(0,FRINGES.size()-1)]
+			if rand.randi()%2:run=run.reverse()
+			var hot=rand.randi_range(1,run.length()-3)
+			var tap=rand.randi_range(1,run.length()-2) if rand.randf()<.31 else -1
+			var age=rand.randi_range(-30,30)
+			for i in run.length():
+				if x>=W:break
+				var drop=run.unicode_at(i)-48
+				var streak=62 if i==hot else 33 if i==hot+1 else -46 if i==hot-1 else 0
+				pixels.append(32*drop)
+				pixels.append(128+age+streak)
+				pixels.append(rand.randi_range(1,3)*80 if i==tap else 0)
+				pixels.append(rand.randi_range(65,198))
+				x+=1
+	return ImageTexture.create_from_image(Image.create_from_data(W,32,false,Image.FORMAT_RGBA8,pixels))
