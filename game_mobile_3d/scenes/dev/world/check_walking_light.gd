@@ -93,8 +93,29 @@ func check_homes(w):
 		if values[i]>0:warm+=1
 	assert(warm>1000)
 	var shop=s.plan.clay.get_shader_parameter("storefront").get_image()
-	assert(shop.get_size()==Vector2i(416,264))
-	assert(shop.get_pixel(104,116).r>.35)
+	assert(shop.get_size()==Vector2i(416,448))
+	assert(shop.get_pixel(104,244).r>.35)
+	var lanes=0
+	var yards=0
+	var lit=0
+	var lamps=preload("lamps.gd")
+	for home in s.plan.pool:
+		if home.porch_panes.is_empty() or not home.address.get_slice("-",0) in ["Oak","Park","Six"]:continue
+		var peak=0.
+		yards+=1
+		for pane in home.porch_panes:
+			var at=Vector2(pane.origin.x,pane.origin.z)
+			var out=Vector2(pane.basis.z.x,pane.basis.z.z).normalized()
+			if (at-Vector2(home.position.x,home.position.z)).dot(out)<0.:out=-out
+			var px=Vector2i((at+out+lamps.OFFSET)*2.)
+			var level=shop.get_pixelv(px).r
+			peak=maxf(peak,level)
+			if preload("plot_shade.gd").bulb(pane).a>.66:
+				assert(level>.21)
+				lit+=1
+		if peak>.05:lanes+=1
+	print("WALK lawns ",lanes,"/",yards," bright panes ",lit)
+	assert(lanes==14 and lit>0)
 	var panes=0
 	var toward={}
 	for home in s.plan.pool:
@@ -122,7 +143,7 @@ func check_homes(w):
 				var power=b.field.get_pixel(i,j).b
 				if power<.05:continue
 				var at=b.transform*p
-				assert(shop.get_pixel(floori((at.x+104.)*2.),floori((at.z+48.)*2.)).r>=power-.01)
+				assert(shop.get_pixel(floori((at.x+104.)*2.),floori((at.z+112.)*2.)).r>=power-.01)
 				count_warm+=1
 		print("FRONT ",b.name," ",count_warm)
 		assert(count_warm>0)

@@ -127,6 +127,14 @@ static func on_trim(image:Image,house):
 				texel.b=maxf(texel.b,light*(.97 if house.counter_front else .67))
 				image.set_pixel(i,j,texel)
 
+# Along Park, the clipped lawns end only a metre behind the sills.
+# Include the adjoining meadow in the same footprint. Leave roads out.
+const MEADOW=Rect2(-75.,106.,112.,7.)
+var road_edge=false
+func receiver(pos:Vector2,land):
+	var kind=land.kind(pos.x,pos.y)
+	return kind==13 or (road_edge and (kind==0 or kind==2) and MEADOW.has_point(pos))
+
 func pool(pane:Transform3D,home:Vector2,land):
 	var at=Vector2(pane.origin.x,pane.origin.z)
 	var facing=Vector2(pane.basis.z.x,pane.basis.z.z).normalized()
@@ -154,21 +162,83 @@ func pool(pane:Transform3D,home:Vector2,land):
 			# Feather over the last metre of grass. Asphalt, concrete and
 			# other survey classes retain their own road-light treatment.
 			var world=origin+Vector2(x+.5,z+.5)/PITCH
-			if land.kind(world.x,world.y)!=13:continue
+			if not receiver(world,land):continue
 			var f=world-world.floor()
-			if land.kind(world.x+1.,world.y)!=13:power*=smoothstep(.07,.95,1.-f.x)
-			if land.kind(world.x-1.,world.y)!=13:power*=smoothstep(.07,.95,f.x)
-			if land.kind(world.x,world.y+1.)!=13:power*=smoothstep(.07,.95,1.-f.y)
-			if land.kind(world.x,world.y-1.)!=13:power*=smoothstep(.07,.95,f.y)
+			if not receiver(world+Vector2.RIGHT,land):power*=smoothstep(.07,.95,1.-f.x)
+			if not receiver(world+Vector2.LEFT,land):power*=smoothstep(.07,.95,f.x)
+			if not receiver(world+Vector2.DOWN,land):power*=smoothstep(.07,.95,1.-f.y)
+			if not receiver(world+Vector2.UP,land):power*=smoothstep(.07,.95,f.y)
 			var p=page.get_pixel(corner.x+x,corner.y+z)
 			p.g=1.-(1.-p.g)*(1.-power)
 			page.set_pixel(corner.x+x,corner.y+z,p)
+
+# Oak, Sixth and Park have narrower yards than the outlying houses.
+# Page by street, not by owner. The two-metre apron on each tile receives
+# the same windows as its neighbour so interpolation crosses the join.
+func street_lawns(rows:Array,tile:int,pixels:PackedByteArray,land)->int:
+	var bases=[]
+	for i in 5:bases.append(Vector2(-45.+28*i,-82.))
+	for i in 3:bases.append(Vector2(-78.,-92.+28*i))
+	for i in 4:bases.append(Vector2(MEADOW.position.x+28*i,85.))
+	if tile+bases.size()>64:
+		push_warning("Street lawns need 12 free chart tiles")
+		return tile
+	var lamps=preload("lamps.gd")
+	downtown=false
+	if not "--old-lamps" in OS.get_cmdline_user_args() and "dark_counter" not in OS.get_cmdline_user_args():
+		plan.porch_strip=Image.create_empty(lamps.DIM.x,lamps.DIM.y,false,Image.FORMAT_R8)
+	for base in bases:
+		road_edge=base.y==85.
+		if road_edge and base.x==MEADOW.position.x:
+			land.mat.set_shader_parameter("park_back",Vector4(base.x,base.y,tile,MEADOW.position.y))
+		var core=Rect2(base,Vector2(28.,28.))
+		var edge=core.grow(2.)
+		# Preserve contiguous addresses even on an unoccupied parcel.
+		stamp_tile(base-Vector2(2.,2.),tile,pixels,land)
+		tile+=1
+		for home in rows:
+			var pos=Vector2(home.position.x,home.position.z)
+			if not edge.grow(16.).has_point(pos):continue
+			for pane in home.porch_panes:pool(pane,pos,land)
+		# Continue exactly the same pool across asphalt, concrete or pavers.
+		# Each 28 m core owns its street pixels exclusively. Leave the texture
+		# perimeter dark so distant clamped samples cannot inherit the glow.
+		if plan.porch_strip:
+			var start=Vector2i((base+lamps.OFFSET)*2.)
+			for j in mini(56,lamps.DIM.y-1-start.y):
+				var y=corner.y+6+floori((j+.5)*1.5)
+				for i in 56:
+					var x=corner.x+6+floori((i+.5)*1.5)
+					var flux=page.get_pixel(x,y).g
+					if flux>.0:plan.porch_strip.set_pixel(start.x+i,start.y+j,Color(flux*.95,0.,0.))
+	if plan.porch_strip:
+		for home in rows:
+			if home.spec[7]=="car":cross_drive(home,lamps.OFFSET)
+	return tile
+
+# A garage apron belongs to its house as far as z=11 m. Catch light
+# from the adjacent house as well as from its own wall.
+func cross_drive(home,offset:Vector2):
+	var changed=false
+	for j in range(floori((20.+home.depth)*2.),63):
+		for i in range(floori((24.+home.width)*2.),ceili((28.+home.width)*2.)):
+			var at=home.transform*Vector3((i+.5)*.5-24.,0.,(j+.5)*.5-20.)
+			var px=Vector2i((Vector2(at.x,at.z)+offset)*2.)
+			var flux=plan.porch_strip.get_pixelv(px).r*.48
+			if flux<.004:continue
+			var c=home.field.get_pixel(i,j)
+			if c.b>=flux:continue
+			c.b=flux
+			home.field.set_pixel(i,j,c)
+			changed=true
+	if changed:home.mat.get_shader_parameter("irradiance").update(home.field)
 
 func bake(district,land):
 	page=Image.create_empty(8*SIZE,8*SIZE,false,Image.FORMAT_RG8)
 	plan=district
 	var tile=0
 	var saved=district.frame
+	var street=[]
 	var pixels:PackedByteArray=land.land.duplicate()
 	for row in district.yards:
 		var b=row[2]
@@ -189,6 +259,7 @@ func bake(district,land):
 				rect(Vector2(tx.origin.x,tx.origin.z),Vector2(half.x,half.z),tx.basis.get_euler().y,.64,.56)
 		if not downtown:
 			for pane in b.porch_panes:pool(pane,pos,land)
+		elif not b.porch_panes.is_empty():street.append(b)
 	# The farm lots share the existing 8x8 atlas. Tile only occupied
 	# segments of the two verges, with two extra border metres per edge.
 	var shelter=land.flora.borders.windbreak
@@ -207,6 +278,9 @@ func bake(district,land):
 						tile+=1
 						hits=true
 					rect(pos,Vector2(.28,.28),0.,1.88,.86)
+	if not street.is_empty() and "unlit_lawn" not in OS.get_cmdline_user_args():
+		tile=street_lawns(street,tile,pixels,land)
 	district.frame=saved
+	if "lamp_data" in OS.get_cmdline_user_args():print("GREEN tiles ",tile)
 	land.mat.set_shader_parameter("plot_contact",ImageTexture.create_from_image(page))
 	return pixels

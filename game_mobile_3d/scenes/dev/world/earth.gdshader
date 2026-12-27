@@ -29,6 +29,8 @@ uniform bool banks=false;
 uniform bool aggregate=false;
 uniform bool yard_shading=true;
 uniform float house_power=0.;
+// Origin, first chart page, and meadow boundary behind Park Street.
+uniform vec4 park_back=vec4(0.,0.,-1.,0.);
 uniform bool sky_sheen=false;
 uniform float floor_return=0.;
 uniform float soil_bounce=0.;
@@ -777,6 +779,17 @@ void fragment(){
     float scuff=smoothstep(.045,.47,contact*(.76+mottled*.53+broad*.33));
     dye=mix(dye,vec3(.526,.412,.251),scuff*.52);
  }
+#ifdef HOMESTEAD
+ // Keep the actual meadow biome and root data. Only its narrow strip
+ // behind the porches receives the border pixels from the lawn chart.
+ if(house_power>0. && park_back.z>=0. && p.z>=park_back.w && p.z<park_back.y+28.
+    && p.x>=park_back.x && p.x<park_back.x+112. && (k==0 || k==2) && yard_shading){
+    vec2 pos=p.xz-park_back.xy;
+    float slot=park_back.z+floor(pos.x/28.);
+    vec2 tile=vec2(mod(slot,8.),floor(slot/8.))*32.+2.+vec2(mod(pos.x,28.),pos.y);
+    window_light=texture(plot_contact,tile/256.).g*house_power*max(n.y,0.);
+ }
+#endif
 #ifdef ROOT_CHANNEL
  if(k==13 && planted && n.y>.52 && stamped.a<.08 && detail>0.){
     float corner=round(stamped.a*255.)-16.;

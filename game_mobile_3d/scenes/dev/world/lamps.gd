@@ -3,8 +3,10 @@ extends MultiMeshInstance3D
 var receivers=[]
 var halo=ShaderMaterial.new()
 
-# One R8 sheet on the street material, from the same light fields that
-# reach Jade. World x [-104,104], z [-48,84], two texels per metre.
+# One R8 sheet for shops and residential paving, 2 texels per metre.
+# Shop coordinates retain the half-metre grid of the original sheet.
+const OFFSET=Vector2(104.,112.)
+const DIM=Vector2i(416,448)
 static func stores(plan):
 	var street=plan.clay
 	var mat=Shader.new()
@@ -13,13 +15,14 @@ static func stores(plan):
 	mat.code=street.shader.code.replace("uniform float lamp_power","uniform float counter_watts=0.;\nuniform sampler2D storefront : filter_linear, repeat_disable;\nuniform float lamp_power").replace(marker,"""
 	if(world.y<.12 && n.y>.5){
 		if(counter_watts>0.){
-			float watts=texture(storefront,(world.xz+vec2(104.,48.))/vec2(208.,132.)).r;
+			float watts=texture(storefront,(world.xz+vec2(104.,112.))/vec2(208.,224.)).r;
 			EMISSION+=counter_watts*watts*vec3(1.,.515,.19)*(.07+.64*ALBEDO);
 		}
 	}
 	ROUGHNESS=1.;""")
 	street.shader=mat
-	var light=Image.create_empty(416,264,false,Image.FORMAT_R8)
+	var light=plan.porch_strip if plan.porch_strip else Image.create_empty(DIM.x,DIM.y,false,Image.FORMAT_R8)
+	plan.porch_strip=null
 	for b in plan.pool:
 		if not b.counter_front:continue
 		var field:Image=b.field
@@ -30,9 +33,9 @@ static func stores(plan):
 				var p=Vector3((i+.5)*.5-24.,0.,(j+.5)*.5-20.)
 				if absf(p.x)<b.width and absf(p.z)<b.depth:continue
 				var pos=b.transform*p
-				var x=floori((pos.x+104.)*2.)
-				var y=floori((pos.z+48.)*2.)
-				if x<1 or y<1 or x>=415 or y>=263:continue
+				var x=floori((pos.x+OFFSET.x)*2.)
+				var y=floori((pos.z+OFFSET.y)*2.)
+				if x<1 or y<1 or x>=DIM.x-1 or y>=DIM.y-1:continue
 				light.set_pixel(x,y,Color(watts,0.,0.))
 	street.set_shader_parameter("storefront",ImageTexture.create_from_image(light))
 

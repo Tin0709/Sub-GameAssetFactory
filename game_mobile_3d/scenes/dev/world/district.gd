@@ -32,6 +32,7 @@ var yards=[]
 var outbreak=Node3D.new()
 var pool=[]
 var streetlamps=[]
+var porch_strip:Image
 var park_seats=[]
 var path_lamps=[]
 var lamps
