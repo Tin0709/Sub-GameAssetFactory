@@ -11,10 +11,10 @@ const BRIGHT="b1b9b7"
 
 static func build(p):
 	var home=p.frame
-	p.wall(0,.196,-.012,.451,.392,.829)
+	p.wall(0,.196,.016,.451,.392,.856)
 	p.shade(0,-.033,.216,.681,.201,.59)
 	p.shade(0,-.316,.396,.161,.182,.76)
-	p.box(0,.099,-.316,.407,.037,.037,IRON)
+	p.box(0,.099,-.316,.384,.037,.037,IRON)
 	for s in [-1.,1.]:
 		wheel(p,s*.182,-.316,.099,.049)
 		p.box(s*.21,.099,-.316,.019,.069,.069,RED)
@@ -46,7 +46,7 @@ static func wheel(p,x,z,r,w):
 static func frame_and_seat(p):
 	tube(p,Vector3(0,.184,-.319),Vector3(0,.258,-.106),.063,RED)
 	tube(p,Vector3(0,.258,-.106),Vector3(0,.414,.245),.073,RED)
-	tube(p,Vector3(0,.293,-.089),Vector3(0,.433,.224),.015,CREAM)
+	tube(p,Vector3(0,.308,-.089),Vector3(0,.447,.224),.015,CREAM)
 	p.box(0,.313,-.12,.049,.14,.055,BRIGHT)
 	p.box(0,.273,-.12,.076,.047,.082,SEAM)
 	# Piped saddle with a narrower nose and a raised heel.
@@ -64,12 +64,12 @@ static func fork(p):
 		p.box(s*.086,.161+s*.043,.306,.023,.107,.024,BRIGHT)
 		p.box(s*.121,.161+s*.086,.306,.078,.029,.056,RUBBER)
 		p.box(s*.162,.161+s*.086,.306,.011,.017,.038,"dc9a3b")
-	p.box(0,.366,.254,.132,.033,.049,RED)
+	p.box(0,.366,.254,.136,.033,.049,RED)
 	# Short curved mudguard above the front tyre.
 	for i in range(-2,3):
 		var home=p.frame
 		p.frame=home.translated_local(Vector3(0,.161,.306)).rotated_local(Vector3.RIGHT,i*.379)
-		p.box(0,.184,0,.082,.016,.075,LIP)
+		p.box(0,.184,0,.086-.002*absi(i),.016,.075,LIP)
 		p.frame=home
 
 static func bars(p):

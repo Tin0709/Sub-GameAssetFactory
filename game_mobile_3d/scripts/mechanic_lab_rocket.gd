@@ -2,11 +2,47 @@ extends Node3D
 ## Single-round shoulder launcher. One reusable flight and blast per lab.
 const LABEL := "Rocket Jumper"
 const TIP := Vector3(0, 0.72, 0)
+const Field := preload("res://scripts/mechanic_lab_field_set.gd")
+const CombatAudio := preload("res://scripts/mechanic_lab_combat_audio.gd")
+const PRIVATE_PCM := {
+    "draw": "4a8ebf165a9cb35014381e4445d832d8c50822212255c3425d76380a65bc1b15",
+    "dry_fire": "57b8d4431d03406c4ab11a22b59591e917b6014a275cc2166d94ae5e4f1333c9",
+    "impact": "ff9b7a94979eac0999b00440459d8b00972c15badc4adfc84831d1db427eeafc",
+    "put_away": "2b87f3a9d8b747246c5995103287db0407aa988619df5edd95426ae30541568c",
+    "reload_empty_0": "05f2b50f1d808613344a8c6d6e51985000297222e553d34ebbf144f7e6a1fc8f",
+    "reload_empty_1": "dc3c72e7bae6fbedf9b66b4e6e91ed9a49d8af6ec99bebda4b513fe7d7b01b16",
+    "reload_empty_2": "6ab026dc05d320785796d15b31933c3d83466c5929dcc5dbd1dbc52c385dfa0c",
+    "reload_empty_3": "ec23362ad66b3e6f788d970ea3d561b0dd51e276fdcb9c8aafdb1331f475ecb8",
+    "shoot": "083a45974e779bfa5bd5b571b2bc3e403d4b53734928c29072fb7dd87e7650a3",
+    "space": "2785c121e91977a6021d4d68ec3fdd527b9f03a916701a691b69fa606078c4c4",
+}
+
+# Publish only complete sets. A missing local library keeps the previous
+# launcher fallback, never a dry 100 ms detonation without its decay.
+static func prepare_sounds(folder: String, bank: Dictionary) -> bool:
+    var clips := {}
+    for cue: String in PRIVATE_PCM:
+        var file := Field.Source.verified_path(folder, LABEL + "/" + cue + ".wav", PRIVATE_PCM[cue])
+        if file.is_empty():
+            return false
+        var stream := AudioStreamWAV.load_from_file(file)
+        if stream == null:
+            return false
+        clips[cue] = stream
+    clips.impact.set_meta(&"lab_space", clips.space)
+    Field.Reflections.prepare(clips.impact)
+    Field.Reflections.prepare(clips.shoot)
+    clips.erase("space")
+    for cue: String in clips:
+        bank[Field.sound_group(LABEL, cue)] = [clips[cue]]
+    return true
+
 const STATS := {
     "modes":["semi"], "capacity":1, "rpm":100.0, "aim":0.20, "rays":1,
     "spread":{"move":0., "aim":0., "stand":0.},
     "mag":{"empty":{"feed":1.25,"cooldown":1.65}},
-    "sequences":{"reload_empty":[[0.1,"reload_empty_0"],[0.72,"reload_empty_1"]]}
+    "sequences":{"reload_empty":[[0.08,"reload_empty_0"],[0.39,"reload_empty_1"],
+        [0.71,"reload_empty_2"],[0.92,"reload_empty_3"]]}
 }
 const PALETTE := ["281a18","473027","69452c","93613a","bc702d","df963c","ffc565","39343b","61575b","91827b","c7b5a0","fff0cf"]
 static func icon() -> Texture2D:
@@ -360,7 +396,12 @@ func explode(hit,live):
     for a in live:
         if not feet.has(a): feet[a]=a.global_position
     burst(cursor+contact_normal*0.035,live,heading,feet)
-    audio.slam_landed(cursor)
+    if audio.enabled:
+        var boom := Field.sound_group(LABEL, "impact")
+        if not audio._groups.has(boom):
+            audio.slam_landed(cursor)
+        else:
+            audio._play_weapon_cue(boom, cursor, -9.0, CombatAudio.WeaponCue.CONTACT)
     fx.global_position=cursor
     halo.basis=camera.global_basis
     halo.position=Vector3.UP*0.46+halo.basis.z*0.75

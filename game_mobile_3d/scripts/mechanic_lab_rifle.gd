@@ -112,7 +112,8 @@ func prepare_model(label: String) -> bool:
 
 func _prepare_model_bank(label: String, bank: Dictionary) -> bool:
 	if label == Rocket.LABEL:
-		field.prepare_sounds("Flint", bank)
+		if not Rocket.prepare_sounds(library().path_join("MechanicLab"), bank):
+			field.prepare_sounds("Flint", bank)
 		_models[label] = Rocket.model()
 		return true
 	if not SPAN_RATIOS.has(label) or not profile.models.has(label) or not field.profiles.has(label):
@@ -222,6 +223,12 @@ func setup(lab, label: String, prepared: Motion = null, mist: StandardMaterial3D
 	reload_visual.setup(actor, mount, mesh_index)
 	return true
 
+func _cue_group(key: String) -> StringName:
+	var label := _selected
+	if label == Rocket.LABEL and not _audio._groups.has(Field.sound_group(label, "shoot")):
+		label = "Flint"
+	return Field.sound_group(label, key)
+
 func _sound(key: String, point: Vector3, gain := -15.0) -> void:
 	if _audio.enabled:
 		# The muzzle onset and confirmed hit can share a tick with a reload
@@ -231,10 +238,10 @@ func _sound(key: String, point: Vector3, gain := -15.0) -> void:
 			cue = CombatAudio.WeaponCue.LAUNCH
 		elif key == "flesh_hit":
 			cue = CombatAudio.WeaponCue.CONTACT
-		_audio._play_weapon_cue(Field.sound_group("Flint" if _selected == Rocket.LABEL else _selected, key), point, gain, cue)
+		_audio._play_weapon_cue(_cue_group(key), point, gain, cue)
 
 func preview_sound() -> StringName:
-	return Field.sound_group("Flint" if _selected == Rocket.LABEL else _selected, "shoot")
+	return _cue_group("shoot")
 
 func _set_mode(value: String) -> void:
 	mode = value
@@ -334,7 +341,7 @@ func attack(pressed: bool) -> void:
 		_reload_click_sent = reload_time >= 0.0 and _audio.enabled
 		_sound("dry_fire", mount.global_position)
 	if pressed and not held and reload_time >= 0.0 and stats.has("incremental") and ammo > 0:
-		_audio.cancel_rifle_reload(Field.sound_group("Flint" if _selected == Rocket.LABEL else _selected, "reload_"))
+		_audio.cancel_rifle_reload(_cue_group("reload_"))
 		reload_time = -1.0
 		_update_label()
 	if pressed and not held and reload_time < 0.0 and _burst_left == 0 and _cooldown <= 0.12:
