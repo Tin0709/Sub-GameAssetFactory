@@ -229,7 +229,7 @@ func next_stop(index:=-1)->void:
 
 # Look from each visit marker towards the activity, not always due north.
 func home_yaw()->float:
-	if point<0:return PI
+	if point<0:return home().rotation.y
 	var angles:Array=[[0.,-112.,-43.,27.,151.,7.,4.,92.],[0.,51.,42.,-19.,-148.,1.,0.,61.],[0.,46.,-45.,62.,0.,148.,23.,-141.]]
 	if residential>=9:return home().rotation.y+deg_to_rad(home().yaw_stops[point])
 	if residential==8:return PI+deg_to_rad([0.,0.,0.,92.,180.,0.,-90.,0.][point])
