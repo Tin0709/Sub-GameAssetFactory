@@ -36,7 +36,10 @@ func sync_camera(camera,pos,follow):
 func track(batch,points,key,id):
 	var species=posmod(hash(key)+id*3,5)
 	batches_by_tree[batch]=[batch.multimesh,points,Vector2(key)+Vector2(25,25),species]
-	batch.tree_exiting.connect(batches_by_tree.erase.bind(batch),CONNECT_ONE_SHOT)
+	batch.tree_exiting.connect(forget_stand.bind(batch),CONNECT_ONE_SHOT)
+
+func forget_stand(batch):
+	batches_by_tree.erase(batch)
 
 func trees(eye,force):
 	if not pine_ok or (not force and last_eye.distance_squared_to(eye)<36.):return
