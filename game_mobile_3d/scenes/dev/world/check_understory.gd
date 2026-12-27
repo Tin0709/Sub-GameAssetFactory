@@ -4,6 +4,41 @@ extends SceneTree
 func _initialize():
 	run.call_deferred()
 
+# Exercise every sector with the real renderer. Check the bounds that
+# Godot reports, independently of the batch centre estimated at stream-in.
+func check_ranges(woods):
+	var seen={}
+	var batches=0
+	var roots=0
+	var failures=0
+	var room=INF
+	for z in range(-600,601,400):
+		for x in range(-700,901,400):
+			woods.stream(Vector2(x,z),true,450.)
+			for key in woods.active:
+				if seen.has(key):continue
+				seen[key]=true
+				for tree in woods.active[key].get_children():
+					if not tree is MultiMeshInstance3D or not tree.multimesh.mesh in woods.variants:continue
+					if tree.multimesh.mesh==woods.variants[woods.OUTCROP]:continue
+					var mm=tree.multimesh
+					var box=mm.get_aabb()
+					if not box.has_volume():
+						failures+=1
+						continue
+					var center=box.get_center()
+					var reach=tree.visibility_range_end-tree.visibility_range_end_margin
+					for i in mm.instance_count:
+						var space=reach-center.distance_to(mm.get_instance_transform(i).origin)-249.
+						room=minf(space,room)
+						if space<0.:failures+=1
+						roots+=1
+					batches+=1
+	for key in woods.catalog:
+		if not woods.catalog[key].is_empty() and not seen.has(key):failures+=1
+	print("Stand ranges ",batches," roots ",roots," margin ",room," failures ",failures)
+	return failures+int(batches==0)
+
 func run():
 	var w=preload("World.tscn").instantiate()
 	root.add_child(w)
@@ -167,6 +202,7 @@ func run():
 			layer.trees(center,false)
 			layer.trees(center+Vector2(86,0),true)
 			if batch.get_child_count()!=0 or batch.multimesh!=entry[0]:failed+=1
+	if "ranges" in OS.get_cmdline_user_args() and DisplayServer.get_name()!="headless":failed+=check_ranges(woods)
 	print("Roots ",count," worst axis ",worst," strips ",n," failures ",failed," terrace fans ",anchored," batches ",placed)
 	w.queue_free()
 	await process_frame

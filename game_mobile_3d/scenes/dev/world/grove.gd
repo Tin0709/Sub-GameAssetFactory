@@ -28,6 +28,7 @@ var mowing=0
 var lean=0
 var resettled=0
 var uneven=false
+var crop_stands=false
 var sedge=0
 func private_preview(body):
 	var args=OS.get_cmdline_user_args()
@@ -96,6 +97,7 @@ func setup(m,t):
 	var args=OS.get_cmdline_user_args()
 	if map.mode=="World" and "old_reeds" not in args:sedge=1 if "cove_fans" in args else 2 if "cove_wall" in args else 3
 	if map.mode=="World" and "nursery" not in args:lean=1 if "pockets" in args else 2 if "ridge_full" in args else 3
+	crop_stands=map.mode=="World" and "wide_batches" not in args
 	uneven=map.mode=="World" and "even_firs" not in args
 	if map.mode=="World" and "flat_crowns" not in args:
 		skyline.set_shader_parameter("printed",true)
@@ -537,6 +539,21 @@ func detail(key,groups):
 		# Allow an extra half diagonal for the grouped street blocks.
 		n.visibility_range_end=366. if id==OUTCROP or key.x%50!=0 else 312.
 		n.visibility_range_end_margin=20
+		if crop_stands and id!=OUTCROP:
+			# stand_range() retires each root by 249 m. Keep every root
+			# reachable on the way in too, accounting for hysteresis and
+			# the true batch centre (street groups can span 100 m).
+			var box=mm.mesh.get_aabb()
+			var bounds=groups[id][0]*box
+			for j in range(1,groups[id].size()):
+				bounds=bounds.merge(groups[id][j]*box)
+			var middle=bounds.get_center()
+			var radius_sq=0.
+			for point:Transform3D in groups[id]:
+				radius_sq=maxf(radius_sq,point.origin.distance_squared_to(middle))
+			n.visibility_range_end_margin=3.
+			n.visibility_range_end=250.+sqrt(radius_sq)+n.visibility_range_end_margin
+
 func sprig(p,axis,h,c):
 	var top=Vector3.UP*h
 	var shade=c*.4
