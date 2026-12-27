@@ -2,6 +2,13 @@
 
 **Mở để chơi thử.** Mở `scenes/maps/m2_v1/MeadowBiomeReview.tscn` trong Godot và bấm **F6**. **F5** mở WorldMap với preset Forest tham chiếu. Map thử mặc định dùng Rìa rừng ẩm. Mở **⚙ Cài đặt → Đồ họa bản đồ** để chọn **Biome** và **Chất lượng** bằng chuột. **Hoàn tác** khôi phục lựa chọn trước đó. **F8** đổi biome, **Shift+F7** đổi chất lượng và **L** ẩn hoặc hiện HUD, gồm nút Cài đặt. **J** so sánh volume với fog chuẩn trong cùng preset. **F7** so hậu kỳ khi rời buổi trưa. Trên cả hai map, **T** chọn giờ, **Shift+T** bật đồng hồ và **F6** trong cửa sổ game chuyển trời quang/nhiều mây. Forest cũng có nút **Trời nhiều mây** trong Cài đặt. **H** tắt/bật sương và **B** so đồ họa gốc. WASD, chuột cuộn và Space dùng chung với WorldMap.
 
+## Họa tiết bãi cỏ cho map mới
+
+- Với map Litematica dùng renderer Mobile, chọn preset Rìa rừng ẩm hoặc đặt `meadow_print_strength` trong biome riêng. Mức 0 giữ nền gốc, Rìa rừng ẩm dùng 0,85. Trong gameplay, tìm **Địa hình & cây cỏ → Họa tiết bãi cỏ**. Thanh 100% dùng đúng mức của biome. Thanh 0% tắt họa tiết. Hoàn tác và lưu preset dùng menu hiện có.
+- Map cần vật liệu mặt cỏ thuộc nhóm grass (ground_grade 1). Kiểm tra mặt trên, chân cỏ, hoa, bậc đất và mép đường ở camera gần và xa. Vùng phủ màu bám tọa độ XZ theo mét. Cỏ thấp và thân xanh ở cỏ cao lấy mẫu theo gốc khi có cả bảng màu cỏ và đất. Hoa, đầu hạt và mặt đứng trên map này giữ vật liệu riêng.
+- The Creek có bảng điều khiển riêng trong game ở **F6 → Mặt đất → Họa tiết nền**. The Creek dùng màu theo vùng của bản đồ và còn điều khiển họa tiết trên đường đất, bờ cỏ và đá. Hai hệ thống dùng chung `scripts/meadow_motifs.gd` và `materials/meadow_paint.gdshaderinc`. Mỗi map tạo một tấm 128 × 128 trong bộ nhớ. Không cần xuất texture theo diện tích hay tính lại ánh sáng gián tiếp.
+- Dùng `tests/validate_biome_render_reuse.gd` trên Mobile để kiểm tra đổi giữa Rìa rừng ẩm và Đồng cỏ, thanh chỉnh, hoàn tác, lưu và tải. Dùng `scenes/dev/world/check_meadow_shade.gd` để kiểm tra The Creek.
+
 ## Duyệt ánh sáng xuyên suốt ngày đêm
 
 Trước khi đặt một thay đổi làm mặc định, so cả chuỗi 07:00, 12:00, 16:30, 19:30 và 22:00 từ cùng vị trí, một lượt toàn cảnh và một lượt cận nhân vật. Giữ ánh sáng trưa đã duyệt làm mốc. Mỗi buổi có sắc thái riêng, nhưng màu vật liệu, chi tiết trong bóng râm và độ dễ nhìn của nhân vật phải nhất quán.
