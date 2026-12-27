@@ -76,9 +76,16 @@ func run():
 				var fade=smoothstep(8.,11.,h)*(1.-smoothstep(14.,17.5,h))
 				for mat in flowers_lit:
 					var ray=mat.get_shader_parameter("petal_sun")
+					var tint=mat.get_shader_parameter("petal_sky_tint")
 					var shade=mat.get_shader_parameter("petal_shadow_return")
 					var broad=mat.get_shader_parameter("petal_open_return")
 					var active=fade>0. and layer.petals!=layer.Petals.PLAIN
+					var expected=Vector4.ZERO
+					if active and ray.w>0. and w.look and w.look.active and w.camera.environment.sky==w.look.forest_sky and layer.cover_profile:
+						var center=w.look.sky_key
+						var weight=layer.Forest.flower_petal_sky_tint.x*layer.cover_profile.flower_sky_return
+						if weight>0.:expected=Vector4(center.x,center.y,center.z,weight)
+					if not tint.is_equal_approx(expected):failed+=1
 					if not active:
 						if ray!=Vector4.ZERO or shade!=0. or broad!=0.:failed+=1
 					else:
@@ -92,6 +99,7 @@ func run():
 		layer.sync_petals(w.lighting,0.)
 		for mat in flowers_lit:
 			if mat.get_shader_parameter("petal_sun")!=Vector4.ZERO:failed+=1
+			if mat.get_shader_parameter("petal_sky_tint")!=Vector4.ZERO:failed+=1
 		print("PETAL hours ",probe," response ",layer.petals," errors ",failed)
 	print("BLOOMS ",counts," roots ",samples," surfaces ",cover," cells ",cells," errors ",failed)
 	quit(int(failed!=0 or samples==0))
