@@ -26,6 +26,13 @@ var biome_graphics=preload("res://assets/graphics/biomes/forest_reference.tres")
 @export var grass_shade_enabled:=true
 const MeadowProfile=preload("res://scripts/meadow_cover_profile.gd")
 @export var meadow_profile:MeadowProfile=preload("res://assets/graphics/biomes/creek_meadow.tres")
+## Metres of render-only adjustment on stepped terrain. Zero opts out.
+@export_range(0.,.65,.01) var step_fit:=.60
+var step_support
+func step_surface(x:float,z:float)->float:
+	var kind=valley.kind(x,z)
+	return valley.visible_ground(x,z) if kind<=2 or kind==15 else NAN
+
 var meadow_opening:=0.
 var grass_panel
 var air_menu:OptionButton
@@ -96,6 +103,9 @@ func _ready():
 	valley.cover_profile=meadow_profile if mode=="World" else null
 	valley.setup(mode)
 	street.prepare(self)
+	if mode=="World" and street.player and step_fit>0. and "smooth_capsule" not in args:
+		step_support=preload("res://scripts/stepped_pose_support.gd").new()
+		step_support.setup(street.player,step_surface,step_fit)
 	if valley.mat.get_shader_parameter("ground_motifs"):
 		for key in ["ground_motifs","painted_ground"]:
 			street.plan.clay.set_shader_parameter(key,valley.mat.get_shader_parameter(key))

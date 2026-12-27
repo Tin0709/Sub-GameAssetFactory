@@ -13,6 +13,9 @@ var previous:Dictionary={}
 var current:Dictionary={}
 var display_world:Array=[]
 var display_meshes:Array[Transform3D]=[]
+## Optional map adapter. Apply a common translation to render snapshots
+## before interpolation, leaving gameplay coordinates and markers intact.
+var support_lift:Callable
 var display_actor:=Vector3.ZERO
 var display_clock:=0.
 var render_alpha:=1.
@@ -68,8 +71,15 @@ func capture()->void:
 	var offsets: Dictionary[int, Transform3D] = {}
 	for index: int in attached_meshes:
 		offsets[index] = meshes[index].transform
+	var shown_rig:=rig.global_transform
+	if support_lift.is_valid():
+		var lift:float=support_lift.call(actor,world,current.is_empty())
+		if lift!=0. and is_finite(lift):
+			shown_rig.origin.y+=lift
+			for i in world.size():world[i].origin.y+=lift
+			for i in transforms.size():transforms[i].origin.y+=lift
 	previous=current
-	current={"poses":poses,"world":world,"rig":rig.global_transform,"meshes":transforms,"offsets":offsets,"actor":actor.global_position,"clock":actor.effects.clock if actor.effects!=null else actor.simulation_clock}
+	current={"poses":poses,"world":world,"rig":shown_rig,"meshes":transforms,"offsets":offsets,"actor":actor.global_position,"clock":actor.effects.clock if actor.effects!=null else actor.simulation_clock}
 	if previous.is_empty():previous=current
 
 func reset_history()->void:
