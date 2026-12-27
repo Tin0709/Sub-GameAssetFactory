@@ -24,8 +24,11 @@ func run():
 		quit(2)
 		return
 	var baseline := []
-	for switch in [-1, 0, 12]:
-		var lab = load("res://scenes/dev/MechanicLab.tscn").instantiate()
+	var scene = load("res://scenes/dev/MechanicLab.tscn")
+	for weapon in ["", "SABRE", "COPPER"]:
+		var lab = scene.instantiate()
+		var switch: int = lab.Weapon.get(weapon, -1)
+		check(weapon.is_empty() or switch >= 0, weapon)
 		root.add_child(lab)
 		current_scene = lab
 		var p = lab.player
@@ -81,7 +84,13 @@ func run():
 			check(r.ammo == 0, "empty on return")
 			for i in 112: await physics_frame
 			check(r.ammo == 1 and r.reload_time < 0, "reload")
+		lab._set_combat_audio(false)
 		lab.free()
+		await process_frame
+	# Dummy playback is mixed in wall time even under --fixed-fps.
+	var deadline := Time.get_ticks_msec() + 180
+	while Time.get_ticks_msec() < deadline:
+		OS.delay_msec(10)
 		await process_frame
 	print("SWAP failures ", failures)
 	quit(int(not failures.is_empty()))
