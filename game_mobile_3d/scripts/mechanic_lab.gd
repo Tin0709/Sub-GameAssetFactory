@@ -4775,6 +4775,10 @@ func _apply_weapon_vfx_settings() -> void:
 	var trail_opacity := ribbon * 0.01
 	if _guns.has(_equipped_weapon):
 		_apply_field_fx_settings()
+	# A fired rocket survives switching to another weapon.
+	if _equipped_weapon != Weapon.ROCKET_JUMPER and _rifle != null and _rifle.rocket != null \
+			and _rifle.rocket.is_physics_processing():
+		_apply_rocket_fx_settings(rows)
 	if player.effects != null and player.effects.ribbon != null:
 		var blade_ribbon: MeshInstance3D = player.effects.ribbon
 		blade_ribbon.visible = trail_opacity > 0.0
@@ -4794,12 +4798,15 @@ func _apply_field_fx_settings() -> void:
 		rows.get_node("Opacity/Slider").value * 0.01, rows.get_node("Duration/Slider").value * 0.01,
 		rows.get_node("RibbonOpacity/Slider").value * 0.01, rows.get_node("DebrisQuality").get_selected_id())
 	if _equipped_weapon == Weapon.ROCKET_JUMPER:
-		var budget: int = rows.get_node("ContactSparkQuality").get_selected_id()
-		_rifle.rocket.configure_fx(SPARK_SPAWN_SCALES.get(budget, 1.0),
-			rows.get_node("Opacity/Slider").value * 0.01, rows.get_node("Duration/Slider").value * 0.01,
-			rows.get_node("RibbonOpacity/Slider").value * 0.01,
-			rows.get_node("SlamOpacity/Slider").value * 0.01, rows.get_node("SlamDuration/Slider").value * 0.01,
-			rows.get_node("DebrisQuality").get_selected_id() != DebrisMode.OFF, _neon_combat_fx)
+		_apply_rocket_fx_settings(rows)
+
+func _apply_rocket_fx_settings(rows: Node) -> void:
+	var budget: int = rows.get_node("ContactSparkQuality").get_selected_id()
+	_rifle.rocket.configure_fx(SPARK_SPAWN_SCALES.get(budget, 1.0),
+		rows.get_node("Opacity/Slider").value * 0.01, rows.get_node("Duration/Slider").value * 0.01,
+		rows.get_node("RibbonOpacity/Slider").value * 0.01,
+		rows.get_node("SlamOpacity/Slider").value * 0.01, rows.get_node("SlamDuration/Slider").value * 0.01,
+		rows.get_node("DebrisQuality").get_selected_id() != DebrisMode.OFF, _neon_combat_fx)
 
 func _on_casing_landed(point: Vector3, on_fixture: bool, hull: bool, generation: int) -> void:
 	if generation == _combat_audio.playback_generation:
