@@ -234,6 +234,26 @@ void fragment(){
         vec3 gravel=vec3(.63,.589,.513)+.54*marks16.g+marks16.a*vec3(.16,.069,-.042);
         dye=mix(dye,gravel,detail*bed*smoothstep(.005,.102,abs(marks16.g)+.31*abs(marks16.a)));
         variation*=1.-.51*detail;
+#ifdef HOMESTEAD
+        // Colour a complete stone as one unit. Use the directional edge
+        // ink for its facets, and let the silt show between groups.
+        vec3 silt=k==11?vec3(.543,.485,.403):mix(vec3(.671,.524,.347),vec3(.422,.327,.251),smoothstep(.03,.47,loc.b));
+        silt=paint_loam(silt,ink.g*.56);
+        float pocket=smoothstep(-.17,.32,patchwork+broad*.81+.35*ink.a);
+        vec3 shell=mix(vec3(.413,.416,.436),vec3(.675,.584,.456),clamp(.54+marks16.a*2.+broad*.43,0.,1.));
+        shell+=marks16.g*vec3(.53,.48,.375);
+        float rock=detail*smoothstep(.014,.082,abs(marks16.g)+abs(marks16.a)*.58);
+        dye=mix(silt,shell,rock*(.31+.66*bed+.21*pocket));
+        if(k==11 && abs(n.y)>.52 && detail>.0){
+           // Only sample the neighbour towards this pixel's closest verge.
+           vec2 shift=center-floor(center)-.5;
+           vec2 near_axis=abs(shift.x)>abs(shift.y)?vec2(sign(shift.x),0.):vec2(0.,sign(shift.y));
+           float neighbour=round(textureLod(survey,(center+near_axis-domain.xy)/domain.zw,0.).r*255.);
+           float scatter=abs(dot(shift,near_axis))+.43*ink.r+.39*mottled+.23*broad;
+           if(neighbour<3.)dye=mix(dye,paint_turf(turf_color(int(neighbour)),ink.r,broad),smoothstep(.19,.53,scatter)*detail);
+           if(neighbour==12.)dye=mix(dye,pigments[12],smoothstep(.37,.66,scatter)*detail);
+        }
+#endif
     }
  }
  if(k==9 || k==10){
@@ -270,6 +290,13 @@ void fragment(){
  if(k==9 || k==10){
     dye=paint_loam(mix(dye,loam,abs(n.y)>.52?.29:.6),ink.g);
     if(abs(n.y)<.42)dye*=.88;
+#ifdef HOMESTEAD
+    if(loc.g>.001 && abs(n.y)>.52){
+       float margin=abs((loc.b*255.-128.)/32.)+ink.r*.9+ink.g*.52+mottled*.42;
+       float border=smoothstep(1.39,2.21,margin);
+       dye=mix(dye,paint_turf(mix(lawn,seed_head,.33),ink.r,patchwork),border*.89);
+    }
+#endif
  }
 #endif
  if(aggregate && (k==1 || k==9 || k==10 || (k<3 && loc.b>.738))){
@@ -329,7 +356,26 @@ void fragment(){
  }
  if(k==6 || k==7){
    float row=loc.b>.5?p.z:p.x;
+   #ifdef HOMESTEAD
+   if(n.y>.52){
+      // The parting lies between the planted roots. Alternate seed rows
+      // with exposed soil, and break the ridges into clumps of stubble.
+      float row_px=loc.b>.5?center.y:center.x;
+      float lane=fract(row_px)+ink.g*.22+ink.a*.17;
+      float focus=1.-smoothstep(.057,.48,fwidth(row));
+      float trough=1.-smoothstep(.02,.245,min(lane,1.-lane));
+      float sprouts=smoothstep(.08,.35,ink.r+.24*patchwork+.25*mottled);
+      vec3 soil=paint_loam(loam*vec3(.88,.86,.77),ink.g);
+      vec3 stubble=k==6?vec3(.822,.656,.307):vec3(.554,.654,.253);
+      vec3 face=mix(dye,stubble,sprouts*.73);
+      face=mix(face,soil,.22+.46*trough);
+      face+=ink.a*vec3(.29,.229,.071);
+      variation=variation*.52+focus*(.091*(1.-smoothstep(.03,.19,abs(lane-.31)))-trough*.12);
+      dye=mix(dye*.931,face,focus);
+   }
+#else
    variation+=.064*(step(.54,fract(row))*2.-1.)*(1.-smoothstep(.14,.48,fwidth(row)));
+#endif
    if(aged)dye=mix(dye,pigments[2],.33);
  }
  if(k==8 || k>=16){
@@ -352,6 +398,21 @@ void fragment(){
    if(k==17)dye=mix(dye,vec3(.48,.521,.206),smoothstep(.05,.42,broad+mottled*.26));
    if(k==18 || k==16)dye=mix(dye,vec3(.731,.634,.31),smoothstep(.05,.48,broad+patchwork*.48)*.6);
  }
+#ifdef HOMESTEAD
+ if((k==8 || k>=16) && n.y>.52){
+    float regrowth=smoothstep(-.33,.47,patchwork+broad*.69+.24*mottled+ink.r*.39);
+    if(k==17){
+       float old_row=abs(fract(center.x+.26*ink.g)-.5);
+       float packed=smoothstep(.32,.49,old_row)*(1.-smoothstep(.06,.58,fwidth(p.x)));
+       dye=mix(paint_loam(loam,ink.g),dye,.39+.56*regrowth-packed*.2);
+    }
+    if(k==8)dye=mix(dye,vec3(.798,.622,.259),regrowth*.41);
+    float straw=clamp(.27+regrowth*.62+ink.a,0.,1.);
+    dye=paint_turf(dye,ink.r*.69+ink.a*.26,patchwork*.64);
+    dye+=max(ink.g,0.)*straw*vec3(.29,.247,.083);
+    variation-=grain*.056+mottled*.056;
+ }
+#endif
  if(k==15){
    float ledge=tex(abs(n.y)>.52 ? plane*vec2(2.,.5) : vec2((p.x+p.z)*.5,p.y*6.));
    variation+=ledge*.18;
@@ -388,6 +449,17 @@ void fragment(){
     float footprint=max(fwidth(across),.0001);
     float visibility=1.-smoothstep(.13,.67,footprint);
     variation*=.55;
+#ifdef HOMESTEAD
+    if(abs(n.y)>.52){
+       // Patched blue-grey chipseal, fine cracks confined to weathered
+       // patches. Road markings are painted after all the repairs.
+       float age=smoothstep(-.14,.36,patchwork+broad*.46+.21*ink.g);
+       vec3 pavement=mix(vec3(.357,.368,.385),vec3(.464,.451,.414),age);
+       float seal=smoothstep(.24,.355,-ink.b)*smoothstep(-.21,.39,broad+.47*patchwork);
+       dye=pavement+ink.g*vec3(.088,.083,.076)+marks16.g*.11;
+       variation=variation*.56-.36*seal*detail;
+    }
+#endif
     if(trunk){
        float edge=ew?3.66:3.18;
        float offset=t-edge;
