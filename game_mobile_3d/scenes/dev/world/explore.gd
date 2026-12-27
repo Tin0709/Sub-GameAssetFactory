@@ -147,6 +147,8 @@ func lighting()->void:
 		ground.set_shader_parameter("stream_mist",mist*(.86-evening*.32))
 		var moon=env.sky.sky_material.get_shader_parameter("moon") if bank and sheen and lab.lens_id>0 else 0.
 		ground.set_shader_parameter("moon_return",moon)
+		var wind=bank and sheen and lab.lens_id in [1,2] and "smooth_pool" not in lab.args
+		ground.set_shader_parameter("wave_angle",.14 if wind else 0.)
 		ground.set_shader_parameter("house_power",inside)
 		ground.set_shader_parameter("day",exposure)
 		if ground==terrain.mat or ground==terrain.park:ground.set_shader_parameter("soil_bounce",soil)

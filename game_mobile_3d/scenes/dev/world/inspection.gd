@@ -2514,7 +2514,10 @@ func measure(w,path):
 				w.set_hour(1260)
 			else:
 				pose(w,entry)
-				w.set_hour(1260 if mercury or key=="night" else 720)
+				if "poolbench" in w.args and "pool_hours" in w.args:
+					w.set_hour({"pier":390,"lily":390,"oxbow":390,"ford":1050,"deck":480,
+						"narrows":1140,"spill":720,"open":0}.get(key,720))
+				else:w.set_hour(1260 if mercury or key=="night" else 720)
 			await wait_frames(60)
 			if ford:
 				w.street.player.scripted_input=true
@@ -2902,14 +2905,18 @@ func fan_motion(w,path):
 		# Trunks and crowns in front of Jade. Concentrate the motion probe
 		# around the silhouette, including the outer ring at close zoom.
 		views=RIM_VIEWS
+	var water="water_delta" in w.args
+	if water:
+		views=[["pier",390],["oxbow",390],["ford",1050],["open",0],["spill",720]]
 	for view in views:
-		if view.size()==4:
+		if water:pose(w,STILL[view[0]])
+		elif view.size()==4:
 			jade_grass_view(w,view)
 		else:
 			var fixed=view.size()==7
 			var y=view[3] if fixed else w.valley.ground(view[1],view[2])+view[3]
 			pose(w,[view[1],y,view[2],view[1]+(view[5] if fixed else -.43),y-view[4],view[2]+(view[6] if fixed else -1.)])
-		w.set_hour(1210 if window and "night_rim" in w.args else 720)
+		w.set_hour(view[1] if water else 1210 if window and "night_rim" in w.args else 720)
 		await wait_frames(22)
 		w.manual=true
 		var eye=w.camera.position
@@ -2930,6 +2937,10 @@ func fan_motion(w,path):
 		var changes=0.
 		var samples=0
 		for frame in 35:
+			if water:
+				for mat in [w.valley.mat,w.valley.park,w.valley.backdrop.ground_material]:
+					mat.set_shader_parameter("water_clock",4.17+frame/60.)
+				if "water_slide" not in w.args:step=Vector3.ZERO
 			if window and "pan" in w.args:
 				var turn=Basis(Vector3.UP,(frame-16)*.00425)
 				w.camera.transform=Transform3D(turn*basis,pivot+turn*(eye-pivot))
@@ -2945,6 +2956,11 @@ func fan_motion(w,path):
 				review.save_jpg(path+"/"+view[0]+("-%04d.jpg"%w.lighting.minutes),.946)
 				if window and "square" in w.args:
 					review.get_region(Rect2i(380,100,520,520)).save_png(path+"/"+view[0]+".png")
+			# Display transfer matters for the dimmest reflected crests.
+			if water:
+				var size=image.get_size()
+				image=image.get_region(Rect2i(size.x/4,size.y*5/8,size.x/2,size.y*3/8))
+				image=preload("review_color.gd").display(image,w.get_viewport().use_hdr_2d)
 			image.convert(Image.FORMAT_L8)
 			var pix=image.get_data()
 			var area=image.get_size()
@@ -2959,7 +2975,7 @@ func fan_motion(w,path):
 					peak=maxf(peak,delta/mean.size())
 				low=mean
 			if frame>=2:
-				for row in range(100,area.y-40,6):
+				for row in range(0 if water else 100,area.y-40,6):
 					# Stride 6 alone only hits four of the sixteen Bayer
 					# phases. Move rows and columns independently for lens QA.
 					var y=row

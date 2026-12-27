@@ -986,8 +986,23 @@ void fragment(){
       float across=dot(p.xz,vec2(-tangent.y,tangent.x));
       float along=dot(p.xz,tangent);
       vec2 stream=cascade?vec2(across*7.,-p.y*2.):vec2(across*6.,along*4.);
-      float turbulence=tex(stream-vec2(0.,clock*3.));
-      float broken=tex(stream*vec2(2.14,2.27)-vec2(.0,clock*5.7));
+      float turbulence,broken;
+#ifdef BRUSH
+      if(wave_angle>0.){
+         // Freeze spatial coverage on a 16 px/m grid but advance the
+         // two foam layers continuously. Derivatives precede snapping.
+         vec2 cell=(floor(vec2(across,cascade?-p.y:along)*16.)+.5)/16.;
+         vec2 plate=cell*(cascade?vec2(7.,2.):vec2(6.,4.));
+         vec2 rush=plate/128.-vec2(0.,clock*(84./3600.));
+         vec2 crown=plate*vec2(2.14,2.27)/128.-vec2(0.,clock*(160./3600.));
+         turbulence=1.27*(textureGrad(wash_plate,rush,dFdx(stream)/128.,dFdy(stream)/128.).r-.5);
+         broken=1.27*(textureGrad(wash_plate,crown,dFdx(stream)/58.,dFdy(stream)/58.).r-.5);
+      }else
+#endif
+      {
+         turbulence=tex(stream-vec2(0.,clock*3.));
+         broken=tex(stream*vec2(2.14,2.27)-vec2(.0,clock*5.7));
+      }
       float run=dot(fract(p.xz)-.5,tangent);
       float aeration=reach==1?smoothstep(-.09,.54,run):reach==2?.96-.5*run:.31-.42*run;
       if(cascade)aeration=.89;
@@ -1060,13 +1075,27 @@ void fragment(){
       float fresnel=rake*rake*rake;
       ray.xz+=vec2(ripple,broad)*.082;
       ray.y+=.129*ripple+.04*grain;
+#ifdef BRUSH
+      if(wave_angle>0.){
+         // A single filtered read of the shared 128 px stone grain. The wind
+         // crosses the pond independently of the current, even where it bends.
+         vec2 sweep=center*vec2(1.8,6.7)+clock*(128./3600.)*vec2(5.,-29.);
+         vec2 wave=textureLod(wash_plate,sweep/128.,0.).rg-.5;
+         float width=1.-smoothstep(.10,.54,footprint);
+         vec2 slope=wave_angle*width*(1.-foam)*(vec2(.41,1.)*wave.gr+.29*vec2(mottled,ripple));
+         NORMAL=mat3(VIEW_MATRIX)*normalize(vec3(slope.x,1.,slope.y));
+         float crest=dot(ray.xz,slope);
+         ray.y+=crest*.5-low_sun*(.068*ripple+.029*grain);
+         fresnel=clamp(fresnel*(1.+crest*2.85),.0,1.);
+      }
+#endif
       float sky=open_sky(ray,p);
       EMISSION=river_light(ray,sky,fresnel,foam,shallow,dye);
    }
    ao=1.;
    variation=grain*.029+ripple*.135+patchwork*.15;
    ROUGHNESS=.51+.08*shallow;
-   SPECULAR=.205-.114*stream_mist;
+   SPECULAR=(.205-.114*stream_mist)*(1.-(wave_angle>0.?.35:0.)*low_sun);
  }else{ROUGHNESS=.94;SPECULAR=.08;}
  variation+=lip*(.038+.069*smoothstep(.25,.47,grain+mottled*.38));
  ALBEDO=pow(max(vec3(.02),dye*(1.+variation)),vec3(2.2))*ao;

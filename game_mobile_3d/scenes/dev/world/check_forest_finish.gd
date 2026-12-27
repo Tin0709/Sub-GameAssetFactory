@@ -648,6 +648,8 @@ func run():
 					var basin=w.camera.environment.sky.sky_material.get_shader_parameter("basin")
 					check_value("distant canopy",basin!=null and basin>0.,low)
 				for mat in [w.valley.mat,w.valley.park,w.valley.backdrop.ground_material]:
+					var wind=i==1 and lens!=0 and "smooth_pool" not in w.args
+					check_value("wind angle",mat.get_shader_parameter("wave_angle")>0.,wind)
 					check_value("tint",mat.get_shader_parameter("stream_mist")>0.,evening)
 					check_value("moon",mat.get_shader_parameter("moon_return")>0.,low)
 	w.set_hour(1260)

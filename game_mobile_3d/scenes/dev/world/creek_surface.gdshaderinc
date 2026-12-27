@@ -37,15 +37,30 @@ vec3 bed_color(float grazing,float ripple,float shallow,float mottled,float grai
 // high blue moon. Keep wave and foam markings visible on still evenings.
 uniform float stream_mist=0.;
 uniform float moon_return=0.;
+uniform float wave_angle=0.;
 vec3 river_light(vec3 ray,float sky,float fresnel,float foam,float shallow,inout vec3 dye){
       float warmth=smoothstep(.17,1.,dot(ray,sun_axis))*low_sun;
       vec3 light=mix(haze,zenith,smoothstep(.0,.63,ray.y));
       light=mix(light,vec3(1.,.66,.37),warmth*.61);
+      if(wave_angle>0. && low_sun>0.){
+         float raked=low_sun*day*(.17+.83*smoothstep(.02,.43,fresnel));
+         light=mix(light,vec3(.19,.48,.57),raked*.64);
+         dye*=1.-.53*raked;
+         light+=raked*vec3(.04,.27,.26);
+      }
       float tint=(.062+.523*fresnel)*(1.-foam)*(1.-.39*shallow);
       vec3 result=light*tint*sky*(.23+.61*day);
       dye*=1.-tint*(.45-.09*sky);
       dye=mix(dye,dye*vec3(1.12,.96,.45),stream_mist);
       result=mix(result,result*vec3(1.12,1.05,.59)+vec3(.003,.005,.006)*sky,stream_mist);
+      if(wave_angle>0. && low_sun>0.){
+         // Only sun-facing facets just inside the angular horizon can glint.
+         vec3 delta=(normalize(ray)-sun_axis)*vec3(1.,.62,1.);
+         float dist2=dot(delta,delta);
+         float scatter=.20*(1.-smoothstep(.0,.019,dist2))+
+                       .89*(1.-smoothstep(.0,.0028,dist2));
+         result+=low_sun*day*sky*scatter*vec3(1.,.77,.46)*(1.-foam)*fresnel;
+      }
       if(moon_return>0.){
          // Reflect the same moon axis as the sky, spread along the wave
          // slope. The surveyed bank above the ray cuts off the glint.
