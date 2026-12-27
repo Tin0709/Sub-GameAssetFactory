@@ -160,7 +160,9 @@ func lot_home(lot,urban:=false):
 		p.shade(0,0,source.width*2.,source.depth*2.,1.4,.74)
 		p.buildings+=1
 	if id=="Mill-Y":
-		source.extend_yard(p)
+		var dispatch=p.mill_block and "bare_briar" not in OS.get_cmdline_user_args()
+		source.extend_yard(p,11.27 if dispatch else 10.87)
+		if dispatch:preload("briar_yard.gd").build(self)
 		p.frame=Transform3D.IDENTITY
 		return
 	if id=="Pond-F":

@@ -261,7 +261,7 @@ func rollers():
 	box(.58,1.051,.225,4.962,.177,.536,"d9a562",WOOD,.009)
 	end_item()
 
-func extend_yard(p):
+func extend_yard(p,west_bay:=10.87):
 	# Kept out of the isolated Lab footprint, like the school bus loop.
 	for s in [-1,1]:
 		for j in 3:
@@ -284,7 +284,7 @@ func extend_yard(p):
 					p.box(x,.424+i*.31,z,5.629,.277,3.383,["b6804a","d59d5e","c59053"][(i+j)%3])
 					for t in [-1,1]:p.box(x+1.88*t,.424+i*.31,z,.064,.314,3.427,BAND)
 		for j in 3:
-			p.box(s*10.87,.013,14.41+j*2.695,5.44,.026,.092,"e6d4ad")
+			p.box(-west_bay if s<0 else 10.87,.013,14.41+j*2.695,5.44,.026,.092,"e6d4ad")
 	for segment in [[-16.35,-8.89],[-6.31,16.35]]:
 		var span=segment[1]-segment[0]
 		var center=(segment[0]+segment[1])*.5

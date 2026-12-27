@@ -1,0 +1,91 @@
+extends RefCounted
+## Briar Run. Local +Z faces Mill Road. Keep a drive-through one-way
+## truck circuit and the level gravel apron on the existing survey.
+const GOLD="e3ac42"
+const IRON="323c38"
+const TEAL="2e5552"
+const WOOD="745038"
+const PALE="e1d1aa"
+
+static func build(county):
+	var p=county.p
+	var lot=p.frame
+	weigh_walk(p)
+	for west in [true,false]:
+		var center=-11.2 if west else 11.01
+		var depth=18.4525 if west else 15.7575
+		p.frame=lot.translated_local(Vector3(center,0,depth)).rotated_local(Vector3.UP,-PI*.5 if west else PI*.5)
+		# Contact proxy outside the town's shade atlas. A recess beneath
+		# both wheel tracks avoids painting through open arches.
+		p.box(0,.003,0,1.679,.006,3.86,"665c50")
+		p.box(0,.009,0,1.495,.007,3.63,"51473e")
+		if west:
+			preload("mill_cars.gd").wagon(p,"648084",true)
+		else:
+			preload("mill_pickup.gd").pickup(p,"994436")
+			# Canvas roll and wood handled maul in the short box.
+			p.box(-.19,.845,-1.66,.57,.282,.706,"65613c")
+			for z in [-1.88,-1.47]:p.box(-.19,.859,z,.589,.301,.058,"59402c")
+			p.box(.265,.761,-1.576,.053,.115,1.087,"c29053")
+			p.box(.265,.806,-1.119,.305,.178,.137,IRON)
+		p.frame=lot
+	# Two short cast-in-place pads, only under the stacked boards
+	# and the scale approach. Leave the rest of the yard permeable.
+	for z in [-8.28,-10.76]:
+		for x in [5.42,8.28]:
+			p.patch(x,z,2.829,2.451,"a49883" if z> -9 else "a59988",.002)
+	for side in [-1,1]:
+		p.patch(6.85+side*2.741,-9.49,.084,4.69,GOLD,.013)
+		p.patch(6.85+side*2.19,-11.798,1.01,.078,GOLD,.013)
+	preload("briar_dispatch.gd").build(p)
+	p.frame=lot
+	for s in [-1.,1.]:
+		# Gate notices point towards approaching traffic. The exit has
+		# two different faces as seen by arriving and leaving drivers.
+		p.frame=lot.translated_local(Vector3(s*17.78,0,26.29))
+		board(county,s<0.)
+		p.frame=lot
+		bumpers(p,s)
+	p.frame=lot
+
+static func weigh_walk(p):
+	# Align the 1.56 m slab joints with the existing apron and flare
+	# just past the two parking spaces. Keep the grass-side path dirt.
+	p.patch(-7.6,13.25,1.56,8.91,"796952",.006)
+	for i in 5:
+		p.patch(-7.6,9.686+i*1.782,1.558,1.752,["b8ad98","b1a794","b4a994"][i%3],.023)
+	p.patch(-7.11,18.315,2.54,1.218,"b7ab94",.021)
+	# The grate drains towards the yard, clear of the scale house threshold.
+	p.patch(-7.61,9.54,1.332,.289,"43423a",.029)
+	for i in 11:p.patch(-8.21+.12*i,9.54,.041,.286,"7c7669",.035)
+	for x in [-8.18,-7.02]:
+		p.patch(x,12.48,.063,4.925,"dac482",.029)
+	# Split a strip of concrete off the trolley apron. The handling lane
+	# crosses the threshold beside the office without a raised kerb.
+	for i in 3:
+		p.patch(-2.77+i*2.36,8.68,2.331,4.035,["a79987","ad9e89","aa9e8c"][i],.012)
+	for x in [-3.81,2.971]:p.patch(x,8.66,.104,3.92,GOLD,.019)
+
+static func bumpers(p,s):
+	var x=-8.74 if s<0 else 8.47
+	for z in [15.7575,18.4525]:
+		p.box(x,.075,z,.243,.15,1.676,"a49780")
+		for d in [-.51,.51]:
+			p.box(x,.153,z+d,.242,.015,.244,"ddbd69")
+			p.box(x,.164,z+d,.056,.01,.058,IRON)
+
+static func board(county,inbound):
+	var p=county.p
+	for s in [-1.,1.]:
+		p.box(s*.641,.861,0,.138,1.865,.153,WOOD)
+		p.box(s*.641,.189,0,.201,.38,.213,"958976")
+		p.box(s*.641,1.803,0,.155,.038,.179,"967457")
+	p.wall(0,.931,0,1.516,1.865,.243)
+	p.box(0,1.392,.115,1.791,.711,.109,PALE)
+	p.box(0,1.392,.18,1.735,.652,.028,TEAL if inbound else "8d3a30")
+	county.road_label("TRUCKS IN" if inbound else "EXIT ONLY",Vector3(0,1.463,.207),.00668)
+	p.box(0,1.216,.204,1.48,.041,.019,GOLD)
+	if not inbound:
+		p.box(0,1.365,-.119,1.789,.632,.1,"8d3a30")
+		p.frame=p.frame.rotated_local(Vector3.UP,PI)
+		county.road_label("STOP",Vector3(0,1.37,.18),.0099)
