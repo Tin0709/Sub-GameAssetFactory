@@ -39,7 +39,8 @@ const EDITIONS={
 	"A":["70a640","497b42","a3ac51","996537","79768a",1.05],
 	"B":["6da43b","39794a","a7b74c","a26035","747994",1.02],
 	"C":["79a946","397449","aeb94c","aa6a3d","7a8099",1.13],
-	"D":["78a446","3f794b","a0b45a","98633d","737e8b",.84]}
+	"D":["78a446","3f794b","a0b45a","98633d","737e8b",.84],
+	"E":["73a342","4b7c41","99ac4e","9e633c","817e79",.95]}
 func paint_surface():
 	var args=OS.get_cmdline_user_args()
 	var edition="old"
@@ -47,7 +48,7 @@ func paint_surface():
 		if arg.begins_with("paint="):edition=arg.substr(6)
 	if not EDITIONS.has(edition) or "--plain-ground" in args:return
 	var script=Shader.new()
-	script.code="#define PRINTED_EARTH\n"+mat.shader.code
+	script.code="#define PRINTED_EARTH\n"+("#define BRUSH\n" if edition=="E" else "")+mat.shader.code
 	mat.shader=script
 	var colors=EDITIONS[edition]
 	var slots=["lawn","shade","seed_head","loam","bedrock"]
@@ -88,6 +89,8 @@ func setup(version:String):
 	if "--plain-ground" not in OS.get_cmdline_user_args():
 		mat.set_shader_parameter("fleck",preload("ground_print.gd").new().bake(noise))
 		mat.set_shader_parameter("aggregate",true)
+	if mat.shader.code.contains("#define BRUSH"):
+		mat.set_shader_parameter("wash_plate",mat.get_shader_parameter("fleck"))
 	grouped=mode=="World" and "--separate-ground" not in OS.get_cmdline_user_args()
 	var batches={}
 	for z in range(offset.y,offset.y+span.y,50):
@@ -149,6 +152,8 @@ func upload_survey(plan):
 		for param in ["bank_rise","survey","domain","fleck","plot_contact","aged","yard_shading","banks","aggregate"]:
 			park.set_shader_parameter(param,mat.get_shader_parameter(param))
 		if mat.shader.code.contains("#define PRINTED_EARTH"):
+			if mat.shader.code.contains("#define BRUSH"):
+				park.set_shader_parameter("wash_plate",mat.get_shader_parameter("wash_plate"))
 			for param in ["lawn","shade","seed_head","loam","bedrock","ink_strength","plate_scale","relief"]:
 				park.set_shader_parameter(param,mat.get_shader_parameter(param))
 

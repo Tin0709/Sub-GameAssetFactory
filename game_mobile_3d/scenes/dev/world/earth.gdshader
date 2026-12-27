@@ -43,6 +43,12 @@ float tex(vec2 q){return texture(fleck,q/128.).r-.5;}
 // along with value, unlike the scalar grain used by the earlier material.
 uniform sampler2D relief : filter_nearest_mipmap, repeat_enable;
 uniform float plate_scale=.125;
+#ifdef BRUSH
+uniform sampler2D wash_plate : filter_linear_mipmap, repeat_enable;
+float wash_ink(vec2 plane,float scale){
+ return texture(wash_plate,plane*scale/128.).r-.5;
+}
+#endif
 uniform vec3 lawn;
 uniform vec3 shade;
 uniform vec3 seed_head;
@@ -77,7 +83,14 @@ void fragment(){
  float grain=marks16.r;
  float detail=aggregate?1.-smoothstep(.064,.28,length(fwidth(plane))):0.;
  float mottled=tex(plane*4.);
+#ifdef BRUSH
+ vec2 center=(floor(plane*16.)+.5)/16.;
+ // The wide strokes wash across survey squares. Keep open water's
+ // original eddies and the sharp stones below the riffles.
+ float broad=k==4?tex(plane*.5):wash_ink(center+vec2(.42*mottled,.35*grain),.55);
+#else
  float broad=tex(plane*.5);
+#endif
  vec3 dye=pigments[k];
 #ifdef PRINTED_EARTH
  vec4 ink=texture(relief,plane*plate_scale)-vec4(.502);
@@ -128,7 +141,11 @@ void fragment(){
 #ifdef PRINTED_EARTH
         // Keep the sod at the top of the cut, with a ragged shadow beneath.
         float drop=floor(down*16.)*.0625;
+#ifdef BRUSH
+        float drape=.09375+floor((ink.a+.46)*4.)*.0625+.076*mottled;
+#else
         float drape=.156+floor((ink.a+.46)*4.)*.0625+.066*mottled;
+#endif
         vec3 clay=paint_loam(loam,ink.g);
         dye=mix(clay,paint_shale(bedrock,ink.b),stone*.86);
         dye*=.81+.17*smoothstep(.16,.46,down);
@@ -145,7 +162,11 @@ void fragment(){
    }else dye*=.86;
  }
  // Soft 8-20 metre colour families underneath the half-metre tufts.
+#ifdef BRUSH
+ float patchwork=k==4?tex(plane*.097):wash_ink(center+vec2(broad,mottled)*.71,.104);
+#else
  float patchwork=tex(plane*.097);
+#endif
  float variation=grain*.112+mottled*.132+broad*.115+patchwork*.135;
  if(k<=2 && abs(n.y)>.52){
     float damp=clamp(min(loc.b,.73)+(bank?recess*.27:loc.g*.4),0.,1.);
@@ -160,7 +181,15 @@ void fragment(){
 #ifdef PRINTED_EARTH
  if(k<=2 && abs(n.y)>.52){
     float island=clamp(patchwork*.92+broad*.64+.29*mottled,-.59,.59);
+#ifdef BRUSH
+    // Favour moss or straw in pockets rather than hard metre-square changes.
+    float light_patch=smoothstep(-.29,.41,island+.29*ink.a+.18*ink.r);
+    if(k!=1)dye=mix(dye,mix(lawn,seed_head,light_patch),.45);
+    if(k==1)dye=mix(dye,loam,smoothstep(.08,.49,island+.42*ink.g)*.48);
+    dye=paint_turf(dye,ink.r*(.59+.73*light_patch),island);
+#else
     dye=paint_turf(dye,ink.r,island);
+#endif
  }
  if(k<=2 || k==9 || k==10 || k==15){
     variation=grain*.027+mottled*.073+broad*.091+patchwork*.112;
@@ -327,7 +356,11 @@ void fragment(){
    variation+=ledge*.18;
    dye=mix(dye,vec3(.353,.404,.424),.31+patchwork*.31);
 #ifdef PRINTED_EARTH
+#ifdef BRUSH
+   dye=paint_shale(bedrock,ink.b*.72);
+#else
    dye=paint_shale(bedrock,ink.b);
+#endif
    dye+=vec3(.085,.058,.025)*broad;
    variation-=ledge*.083;
 #endif

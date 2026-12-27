@@ -81,6 +81,10 @@ func bake(style:int)->ImageTexture:
 			scatter(0,CLOVER,200,5,-56,34,4)
 			scatter(0,DABS,214,6,-44,67,4)
 			scatter(0,WISPS,61,3,33,55,3)
+		5:
+			scatter(0,CLOVER,214,6,-46,39,4)
+			scatter(0,DABS,97,5,-40,43,4)
+			scatter(0,WISPS,39,3,33,54,3)
 		4:
 			scatter(0,CLOVER,211,4,-37,36,5)
 			scatter(0,WISPS,22,4,24,43,3)
