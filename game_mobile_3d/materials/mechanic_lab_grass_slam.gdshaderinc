@@ -19,8 +19,7 @@ uniform int blast_cylinder_count = 0;
 uniform int blast_blocker_count = 0;
 uniform vec4 blast_blocker_axes[24];
 
-vec3 lab_grass_blast_bend(vec3 root, vec3 tip) {
-	float height = tip.y - root.y;
+vec3 lab_grass_blast_bend(vec3 root, vec3 rest, float height) {
 	vec2 offset = root.xz - lab_grass_blast.xz;
 	float r2 = dot(offset, offset);
 	if (height <= 0.0 || r2 >= 9.0 || abs(root.y - lab_grass_blast.y) > 0.09) {
@@ -41,7 +40,7 @@ vec3 lab_grass_blast_bend(vec3 root, vec3 tip) {
 	// Even a blade rooted on the near side can reach through a narrow wall.
 	// Test its maximum deflection so recovery cannot snap the tip sideways.
 	if (blast_blocker_count > 0) {
-		vec2 end = tip.xz - lab_grass_blast.xz + dir * (height * 0.72);
+		vec2 end = rest.xz - lab_grass_blast.xz + dir * ((rest.y - root.y) * 0.72 + 0.12);
 		if (!lab_wave_covers(end, blast_clip_count, blast_clip_planes, blast_support_plane_count,
 				blast_neighbor_count, blast_wave_to_support, blast_support_caps, blast_cylinder_count,
 				blast_blocker_count, blast_blocker_axes)) {

@@ -199,8 +199,8 @@ void vertex(){
 	}
 #ifdef GAF_LAB_GRASS_SLAM
 	if (lab_grass_blast.w > 0.0) {
-		vec3 tip = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz + world_offset;
-		world_offset += lab_grass_blast_bend(root, tip);
+		vec3 rest = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+		world_offset += lab_grass_blast_bend(root, rest, rest.y + world_offset.y - root.y);
 	}
 	if (lab_grass_slam_rim.y > 0.0) {
 		float blade_height = (MODEL_MATRIX * vec4(VERTEX, 1.0)).y + world_offset.y - root.y;
