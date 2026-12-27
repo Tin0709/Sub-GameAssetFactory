@@ -18,6 +18,9 @@ func run():
 	var foot_vertices=0
 	var touched=0
 	var soles={}
+	var used={}
+	var shapes={}
+	var spots={}
 	for kind in [13,16]:
 		# These are the actual vertex positions, not the bounding box.
 		var floor_points=PackedVector3Array()
@@ -25,6 +28,14 @@ func run():
 			if p.y<=.075:floor_points.append(p)
 		assert(not floor_points.is_empty())
 		soles[kind]=floor_points
+		for mesh in flora.fallen.get(kind,[]):
+			var geo=mesh.surface_get_arrays(0)
+			var feet=PackedVector3Array()
+			for pt in geo[Mesh.ARRAY_VERTEX]:
+				if pt.y<=.075:feet.append(pt)
+			if feet!=floor_points:clipped+=1
+			if mesh.surface_get_material(0)!=flora.herbs[kind].surface_get_material(0):clipped+=1
+			if geo[Mesh.ARRAY_INDEX].size()>900:clipped+=1
 	for cell in flora.stands:
 		if v.mode!="World":continue
 		var seeds=[{},0,0]
@@ -36,6 +47,13 @@ func run():
 					if absf(t.basis.x.z)>.7:z_runs+=1
 				else:stumps+=1
 				var p=t.origin
+				var patch=flora.fruiting(id,p)
+				var name=Vector2i(id,patch)
+				used[name]=used.get(name,0)+1
+				if not spots.has(name) or (p.distance_squared_to(Vector3(-211,34,-420))<spots[name].distance_squared_to(Vector3(-211,34,-420))):spots[name]=p
+				var batch=Vector3i(cell.x,id,cell.y)
+				if shapes.get(batch,patch)!=patch:clipped+=1
+				shapes[batch]=patch
 				for q in ([-1.,0.,1.] if id==13 else [0.]):
 					var loc=t*Vector3(q,0.,0.)
 					var address=v.index(loc.x,loc.z)
@@ -56,6 +74,8 @@ func run():
 					if v.land[3*ix+2]==255 or v.land[3*ix]!=1 or not is_equal_approx(v.top[ix],p.y):touched+=1
 				if clash:clipped+=1
 				if high:tilted+=1
+	print("Bracket count ",used," nearest ",spots)
+	if not flora.fallen.is_empty() and used.size()!=5:clipped+=1
 	print("DEADFALL logs ",count," north-south ",z_runs," stumps ",stumps," off-shelf ",tilted," occupied ",clipped," shared wood slots ",shared)
 	print("Foot geometry ",foot_vertices," off support ",touched)
 	quit(1 if tilted+clipped+shared+touched or z_runs==0 or stumps==0 else 0)

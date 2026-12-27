@@ -1769,8 +1769,11 @@ func flyby(w,path):
 # Pick the closest *rendered* piece rather than relying on CP12 seeds.
 func timber(w,path):
 	var flora=w.valley.flora
-	for mark in [["ravine",-220,-446,13],["broken",-235,-475,13],["bark",-212,-410,13],
-			["bend",-211,-420,16],["top",-244,-508,16],["lower",-175,-353,16]]:
+	var targets=[["ravine",-220,-446,13],["broken",-235,-475,13],["bark",-212,-410,13],
+			["bend",-211,-420,16],["top",-244,-508,16],["lower",-175,-353,16]]
+	if "fungi" in w.args:
+		targets=[targets[0],["saddle",-254.5,-423.5,13],["flank",-208.5,-452.5,16]]
+	for mark in targets:
 		var key=Vector2i(floori(mark[1]*.02),floori(mark[2]*.02))*50
 		var group=[{},0,0]
 		for i in 5:flora.seed_strip(key,group)
@@ -1779,19 +1782,34 @@ func timber(w,path):
 		var tr=Transform3D()
 		for piece in group[0].get(mark[3],[]):
 			var dist=Vector2(piece.origin.x,piece.origin.z).distance_to(target)
+			if "fungi" in w.args:
+				var patch_id=flora.fruiting(mark[3],piece.origin)
+				var x=.38 if patch_id==2 else -.817 if mark[3]==13 else .084
+				var near=piece*Vector3(x,.0,.6)
+				if w.valley.ground(near.x,near.z)>piece.origin.y+.05:continue
 			if dist<nearest:
 				nearest=dist
 				tr=piece
 		if nearest==INF:continue
 		var c=tr.origin+Vector3.UP*.206
+		var patch=flora.fruiting(mark[3],tr.origin)
+		print("Bracket ",mark[0]," ",patch)
 		var eyes=[Vector3(1.96,.99,1.82),Vector3(-.93,2.61,1.324)] if mark[3]==13 else [Vector3(.71,.66,.83),Vector3(-.94,1.52,-.53)]
+		if "fungi" in w.args:
+			c=tr*Vector3((.38 if patch==2 else -.817) if mark[3]==13 else .084,.217,.231)
+			eyes=[Vector3(.143,.26,.408),Vector3(-.156,-.079,.336)]
 		for i in eyes.size():
 			var eye=c+tr.basis.orthonormalized()*eyes[i]
 			pose(w,[eye.x,eye.y,eye.z,c.x,c.y,c.z])
 			await wait_frames(16)
+			# Look beneath the 62 cm gameplay fly-camera floor only in this macro study.
+			if "fungi" in w.args:
+				w.manual=true
+				w.camera.global_position=eye
 			for m in ([480,930,1050] if "hours" in w.args else [930]):
 				w.set_hour(m)
 				await snap(w,path,"%s-%d-%04d"%[mark[0],i,m])
+			w.manual=false
 
 # Separate spatial alias review from timing. Read back only during this
 # diagnostic. The second difference also includes genuine parallax/edges.

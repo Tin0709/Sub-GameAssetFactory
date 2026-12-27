@@ -3,6 +3,7 @@ const Ecology=preload("ecology.gd")
 const OUTCROP=7
 const Deadfall=preload("deadfall.gd")
 var damp_wood=false
+var fallen={}
 var log_shadows=false
 var wet_stones=false
 var map
@@ -173,7 +174,11 @@ func setup(m,t):
 	var wood=Deadfall.new() if damp_wood else null
 	for k in 18:
 		if damp_wood and k in [13,16]:
-			herbs.append(wood.build(k))
+			var brackets=wood.rooted and "old_brackets" not in args
+			herbs.append(wood.build(k,0 if brackets else -1))
+			if brackets:
+				fallen[k]=[herbs[k],wood.build(k,1)]
+				if k==13:fallen[k].append(wood.build(k,2))
 			continue
 		if sedge>0 and k in [3,17]:
 			# Keep the previous draw order of the seed generator. No
@@ -827,14 +832,24 @@ func seed_strip(key:Vector2i,state:Array,rows:int=10):
 			groups[k].append(Transform3D(Basis(Vector3.UP,yaw).scaled(Vector3(1.,s,1.)),p))
 	state[1]=end
 	state[2]=rng.state
-	if damp_wood and state[1]==50:Deadfall.space(groups)
+	if damp_wood and state[1]==50:Deadfall.space(groups,state[3] if state.size()>3 and not fallen.is_empty() else null)
 	if state[1]==50:borders.populate(key,state,viewer)
+
+# One shared variant per visible wood batch. Do not split the draw
+# by individual log, or consume RNG from the surrounding forest.
+func fruiting(id,root):
+	if not fallen.has(id):return -1
+	var cell=Vector2i(floori(root.x/50.),floori(root.z/50.))
+	var dice=hash(Vector3i(cell.x,id,cell.y))%10
+	if id==16:return 1 if dice<3 else 0
+	return 0 if dice<4 else 1 if dice<8 else 2
 
 func plant(n,groups):
 	for id in groups:
 		var mm=MultiMesh.new()
 		mm.transform_format=MultiMesh.TRANSFORM_3D
-		mm.mesh=herbs[id]
+		var patch=fruiting(id,groups[id][0].origin) if fallen.has(id) and not groups[id].is_empty() else -1
+		mm.mesh=herbs[id] if patch<0 else fallen[id][patch]
 		mm.use_custom_data=wet_stones and id==18
 		mm.instance_count=groups[id].size()
 		for i in mm.instance_count:

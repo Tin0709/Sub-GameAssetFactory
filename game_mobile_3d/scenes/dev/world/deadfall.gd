@@ -89,7 +89,41 @@ func spur(side:int,shift:float,height:float,reach:float,width:float):
 		st.set_uv((Vector2(26.+side*5.,13.)+uv*16.)/64.)
 		st.add_vertex(basis*pos)
 
-func build(id):
+# Bracket fungi grow from the bark. Use the white swatch in the
+# existing sheet with flat rings of ochre and a pale, scalloped rim.
+var graft_depth=0.
+func fan_face(a,b,c,colour):
+	var normal=(c-a).cross(b-a).normalized()
+	st.set_normal(normal)
+	var pigment=Color(colour).srgb_to_linear()
+	st.set_uv(Vector2(58,48)/64.)
+	for point in [a,b,c]:
+		var stain=smoothstep(.014,.092,point.z-graft_depth)
+		st.set_color(pigment*Color(.36,.245,.18).lerp(Color.WHITE,stain))
+		st.add_vertex(point)
+
+func bracket(u,y,d,r,warm):
+	var outline=[Vector2(-1.,0.),Vector2(-.87,.65),Vector2(-.46,.93),Vector2(.46,1.),Vector2(.96,.56),Vector2(1.,.0)]
+	graft_depth=d
+	var root=Vector3(u,y,d)
+	var crown=root+Vector3.UP*r*.23
+	var gill=root-Vector3.UP*r*.28
+	for i in outline.size()-1:
+		var p=root+Vector3(outline[i].x,0.,outline[i].y)*r
+		var q=root+Vector3(outline[i+1].x,0.,outline[i+1].y)*r
+		var a=crown.lerp(p,.68)
+		var b=crown.lerp(q,.68)
+		var h=p-Vector3.UP*r*.119
+		var k=q-Vector3.UP*r*.119
+		fan_face(crown,b,a,"a84823" if warm else "875039")
+		var coat="d9823d" if warm else "c1824b"
+		fan_face(a,b,q,coat)
+		fan_face(a,q,p,coat)
+		fan_face(p,q,k,"ffe2a0")
+		fan_face(p,k,h,"ffe2a0")
+		fan_face(gill,h,k,"937044")
+
+func build(id,patch=-1):
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	if id==13:
 		piece(0,.166,0,2.414,.448,.454,BARK,"dfd3c3")
@@ -100,10 +134,18 @@ func build(id):
 		piece(-.409,.322,.229,.51,.158,.053,LICHEN,"d8d3bf")
 		piece(.838,.353,.214,.576,.086,.065,BARK,"bb9978")
 		piece(.509,.545,-.032,.106,.122,.139,BARK,"ffedcf",true)
-		for i in 2:
-			var u=-.85+i*.119
-			piece(u,.147+i*.076,.267,.193,.071,.139,WHITE,"d2af83")
-			piece(u,.173+i*.076,.273,.2,.054,.145,WHITE,"a5552d")
+		if patch<0:
+			for i in 2:
+				var u=-.85+i*.119
+				piece(u,.147+i*.076,.267,.193,.071,.139,WHITE,"d2af83")
+				piece(u,.173+i*.076,.273,.2,.054,.145,WHITE,"a5552d")
+		elif patch==1:
+			bracket(-.988,.156,.195,.102,false)
+			bracket(-.812,.226,.205,.149,true)
+			bracket(-.646,.302,.223,.089,true)
+		elif patch==2:
+			bracket(.436,.164,.211,.158,false)
+			bracket(.317,.246,.197,.089,false)
 	else:
 		piece(0,.126,0,.49,.538,.487,BARK,"ffffff",true)
 		piece(-.16,.293,.14,.196,.275,.214,BARK,"efe6cd",true)
@@ -118,6 +160,9 @@ func build(id):
 			spur(0,-.091,.181,.362,.164)
 			spur(2,-.115,.265,.438,.159)
 			spur(3,.122,.102,.427,.117)
+		if patch==1:
+			bracket(.114,.215,.224,.136,false)
+			bracket(.039,.291,.225,.074,true)
 	if litter:
 		# Decayed material is a few centimetres thick and enters the
 		# soil. Break up the straight line where the trunk meets turf.
@@ -161,7 +206,7 @@ static func drop(v,x,z,y,groups):
 	if not groups.has(13):groups[13]=[]
 	groups[13].append(Transform3D(tr,Vector3(x+.5,y,z+.5)))
 
-static func space(groups):
+static func space(groups,plants=null):
 	if not groups.has(13):return
 	var slots={}
 	var logs=[]
@@ -178,3 +223,13 @@ static func space(groups):
 	if groups.has(16):
 		groups[16]=groups[16].filter(func(t):return not slots.has(Vector3i(t.origin.floor())))
 		if groups[16].is_empty():groups.erase(16)
+	if plants==null:return
+	# Flatten grass rooted under either end of a fallen trunk. The middle
+	# cell is already free. Per-batch lookup only, no change to RNG or count.
+	for kind in plants:
+		var records:PackedFloat32Array=plants[kind]
+		for i in range(0,records.size(),16):
+			var root=Vector3i(floori(records[i+3]),floori(roundf(records[i+7]*2.)*.5),floori(records[i+11]))
+			if slots.has(root):
+				records[i+5]*=.11
+				for lane in [0,2,8,10]:records[i+lane]*=.67
