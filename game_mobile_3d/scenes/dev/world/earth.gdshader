@@ -121,6 +121,11 @@ float lip_distance(vec2 cell,vec2 dir,float dist){
 }
 #endif
 
+// Vertical faces can straddle an exact integer by a few ulps. Choose
+// the same side as the survey before snapping to the pixel under the lip.
+vec2 bank_texel(vec3 pos,vec3 surface_normal){
+ return (floor((pos.xz-surface_normal.xz*.012)*16.)+.5)/16.;
+}
 void fragment(){
  vec3 n=normalize(cross(dFdx(p),dFdy(p)));
  vec3 eye=PROJECTION_MATRIX[3].w>.5?INV_VIEW_MATRIX[2].xyz:CAMERA_POSITION_WORLD-p;
@@ -159,7 +164,7 @@ void fragment(){
  vec2 climate=vec2(0.);
  if(woodline>0. && k<=2){
     // Stagger moss and seed-head islands in world texels across cell edges.
-    vec2 grid=(floor(p.xz*16.)+.5)/16.;
+    vec2 grid=bank_texel(p,n);
     vec2 drift=vec2(broad+mottled*.45,grain*.23+ink.a*.44);
     vec2 chart=(grid+drift*1.42-domain.xy)/domain.zw;
     if(woodline>2.5)chart=(grid+.5+drift*1.13-domain.xy)/domain.zw;
@@ -240,7 +245,7 @@ void fragment(){
         if(tuft_edge>0. && k<=2 && down<.52){
             // Sample on the horizontal lip. Every pixel beneath the same
             // column follows its root instead of painting loose green flecks.
-            vec2 anchor=(floor(p.xz*16.)+.5)/16.;
+            vec2 anchor=bank_texel(p,n);
             float soil=textureLod(wash_plate,(anchor+vec2(7.1,4.7))*.017,0.).r-.5;
             float mantle_depth=smoothstep(-.21,.24,soil);
             float extra=tuft_edge*mantle_depth*(1.-.54*woodland)*detail;
@@ -449,7 +454,7 @@ void fragment(){
     if(abs(n.y)<.42)dye*=.88;
 #ifdef HOMESTEAD
     if(footpath>0. && k==9 && loc.g<.001 && (footstep || abs(n.y)>.52)){
-       vec2 street=(floor((p.xz-n.xz*.012)*16.)+.5)/16.;
+       vec2 street=bank_texel(p,n);
        vec4 coverage=mod(floor(round(loc.b*255.)/vec4(64.,16.,4.,1.)),4.)/3.;
        vec2 uv=fract(street);
        vec2 edge=mix(coverage.xy,coverage.zw,uv.y);
@@ -860,7 +865,7 @@ void fragment(){
 #ifdef HOMESTEAD
    if(brook>0.){
       // Vertical falls use planar UVs for the streaks, xz for the bed.
-      vec2 bed_cell=(floor((p.xz-n.xz*.012)*16.)+.5)/16.;
+      vec2 bed_cell=bank_texel(p,n);
       vec2 uv=(bed_cell+vec2(mottled,grain)*.157-domain.xy)/domain.zw;
       float bed=textureLod(depth_wash,uv,0.).b;
       float depth=mix(loc.b,clamp(bed,.56,.917),.954)+.033*ink.g+.021*broad;

@@ -136,9 +136,50 @@ func still_grass(field,isolated=false):
 		mat.set_shader_parameter("wind_time",0.)
 		if isolated:mat.set_shader_parameter("interaction_center",Vector2(10000.,10000.))
 
+# One-pixel horizontal reversals flag opposing soil and sod colours on the
+# same column. Sample at 720p across the central, projected half metre.
+func sod_read(w,tag,reach):
+	var frame=w.get_viewport().get_texture().get_image()
+	frame.convert(Image.FORMAT_L8)
+	var data=frame.get_data()
+	var width=frame.get_width()
+	var mid=frame.get_height()>>1
+	var span=floori(.215*mid/tan(.5*deg_to_rad(w.camera.fov))/reach)
+	var count=0
+	var changes=0
+	for y in range(mid-span,mid+span):
+		for j in range(y*width+12,(y+1)*width-12):
+			var d=int(data[j])-data[j-width]
+			if absi(d)<16:continue
+			changes+=1
+			var d2=int(data[j+width])-data[j]
+			if d*d2<0 and absi(d2)>=16:count+=1
+	print("SOD ",tag," ",reach," ",count," / ",changes)
+
 func run(w,path):
 	await wait_frames(14)
 	w.get_node("Interface").hide()
+	if "sod_rows" in w.args:
+		# Known continuous half-block banks, viewed across the cut.
+		var steps={"stack":[634.5,412.,4.,-1.],"wood":[333.5,-57.,2.,1.],
+			"summit":[-412.5,-500.,45.5,-1.],"ford":[271.5,-132.,3.5,-1.],
+			"needle":[-185.5,-410.,30.,1.],"oxbow":[674.5,54.,.5,-1.],
+			"corner":[617.,420.,6.,-1.]}
+		if "bare" in w.args:w.valley.show_nature(2)
+		for tag in steps:
+			if "select" in w.args and tag not in w.args:continue
+			var a=steps[tag]
+			var reach=2.15 if "close" in w.args else 3.9
+			if tag=="oxbow":reach=minf(reach,2.55) # Fit between the bank and the adjacent home.
+			var y=a[2]+.26
+			var line=[a[0],y,a[1]+reach*a[3],a[0],a[2]-.24,a[1]]
+			pose(w,line)
+			await wait_frames(23)
+			for m in ([390,720,1050,1260] if "hours" in w.args else [720]):
+				w.set_hour(m)
+				await snap(w,path,tag+"-%04d"%m)
+				if "bare" in w.args:sod_read(w,tag,reach)
+		return
 	if "contact_meter" in w.args:
 		await preload("turf_contact.gd").new().run(self,w,path)
 		return
