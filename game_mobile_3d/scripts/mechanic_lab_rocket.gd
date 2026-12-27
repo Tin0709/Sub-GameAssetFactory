@@ -241,6 +241,10 @@ var age:=0.
 var elapsed:=0.
 var detonated:=false
 var wall_mode:=false
+const FLASH_TIME := 0.072
+var _flashing := false
+var _dust_height := 0.0
+var _dust_enabled := false
 var distance_left:=0.
 
 func setup(group,mixer,view):
@@ -346,6 +350,9 @@ void fragment(){
     clear()
 
 func clear():
+    _flashing = false
+    _dust_enabled = false
+    mm.visible_instance_count = 0
     fx.hide()
     stream.visible_instance_count=0
     _previous.clear()
@@ -403,6 +410,13 @@ func launch(origin:Vector3,tip:Vector3,direction:Vector3,id:int):
             heading=tip.direction_to(dest)
         elif not aim.is_empty():
             explode(aim,live)
+    if not detonated:
+        _flashing = true
+        fx.global_position = start
+        ring.hide()
+        halo.show()
+        glow.set_shader_parameter("wall_plane",Vector4(0,0,0,1))
+        fx.show()
     draw_flight()
 
 func _physics_process(delta):
@@ -428,6 +442,7 @@ func _physics_process(delta):
     draw_flight()
 
 func explode(hit,live):
+    _flashing = false
     detonated=true
     cursor=hit.position
     contact_normal=hit.normal
@@ -450,12 +465,43 @@ func explode(hit,live):
     glow.set_shader_parameter("wall_plane",Vector4(contact_normal.x,contact_normal.y,contact_normal.z,-cursor.dot(contact_normal)) if wall_mode else Vector4(0,0,0,1))
     var ground=get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(cursor+Vector3.UP*0.08,cursor-Vector3.UP*1.85,1))
     ring.position.y=ground.position.y-cursor.y+0.32 if ground else -10.
+    _dust_enabled = not ground.is_empty() and not wall_mode and ground.normal.y > 0.8
+    _dust_height = ring.position.y - 0.32
     fx.show()
     draw_blast(0.,camera.size)
 
+# The flash and the detonation never overlap. Reuse the same halo and
+# instance buffer. Suppress the flash when the barrel starts behind cover.
+func _draw_muzzle() -> void:
+    if elapsed >= FLASH_TIME:
+        _flashing = false
+        fx.hide()
+        mm.visible_instance_count = 0
+        return
+    var t := elapsed / FLASH_TIME
+    var scale_factor := clampf(camera.size / 12.0, 1.0, 1.6)
+    var aperture := (0.40 - 0.20*t) * scale_factor
+    halo.basis = camera.global_basis * Basis.from_scale(Vector3.ONE * aperture)
+    halo.position = heading * 0.16 + camera.global_basis.z * 0.14
+    glow.set_shader_parameter("age", 0.27*t)
+    var basis := Basis.looking_at(heading)
+    for i in 8:
+        var angle := TAU * (i + 0.16 * sin(float(serial))) / 8.0
+        var spoke := basis.x * cos(angle) + basis.y * sin(angle)
+        var dir := (spoke + heading * (0.36 if i%2 else 0.63)).normalized()
+        var length := (0.27 if i%2 else 0.48) * (1.0 - t*t) * scale_factor
+        var width := 0.084 * (1.0 - t) * scale_factor
+        var center := heading*0.10 + dir*(0.07 + length*0.5 + t*0.29)
+        var axes := Basis.looking_at(dir, heading) * Basis.from_scale(Vector3(width,width,length))
+        mm.set_instance_transform(i,Transform3D(axes,center))
+        mm.set_instance_color(i,Color("fff7af").lerp(Color("fb4b09"),0.25 + t*0.75))
+    mm.visible_instance_count = 8
+
 func draw_flight():
+    if _flashing:
+        _draw_muzzle()
     var n=0
-    if age<0.16:
+    if age<0.16 and not (detonated and elapsed == 0.0):
         var travelled=cursor.distance_to(start)
         var local_tip=to_local(cursor)
         var rotation=Basis.looking_at(heading)
@@ -511,4 +557,23 @@ func draw_blast(t,zoom):
         mm.set_instance_transform(count,Transform3D(b,pos))
         mm.set_instance_color(count,c)
         count+=1
+    # Reuse expired flame slots. Dust trails the wave at floor height
+    # and stays outside the centre where damage and bodies are read.
+    if _dust_enabled and t > 0.095 and t < 0.52:
+        for i in 18:
+            if count >= mm.instance_count:
+                break
+            var seed_point: Vector3 = seeds[i]
+            var life := (t - 0.095 - 0.055*seed_point.x)/(0.26 + 0.11*seed_point.y)
+            if life <= 0.0 or life >= 1.0:
+                continue
+            var angle := (i + seed_point.z*0.75) * TAU / 18.0
+            var axis := Vector3(cos(angle),0,sin(angle))
+            var radius := 0.92 + (0.95 + 0.7*seed_point.x)*life*(2.0-life)
+            var height := _dust_height + 0.15 + (0.38+0.26*seed_point.z)*life*(2.0-life)
+            var extent := (0.13+0.14*seed_point.y)*sin(PI*life)
+            var axes := Basis(Vector3.UP,-angle) * Basis.from_scale(Vector3(1.1,0.52,0.78)*extent)
+            mm.set_instance_transform(count,Transform3D(axes,axis*radius+Vector3.UP*height))
+            mm.set_instance_color(count,Color("826850").lerp(Color("423c39"),life))
+            count+=1
     mm.visible_instance_count=count
