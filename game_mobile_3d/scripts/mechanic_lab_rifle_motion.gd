@@ -202,7 +202,10 @@ func _master_step(actor, pose: Array[Transform3D]) -> void:
 		pose[i] = pose[i].interpolate_with(target, weight)
 
 func _advance_step(actor, action: String, delta: float, period: float) -> void:
-	var stepping: bool = action in ["aim", "fire"] and actor.source_gait != null
+	# The launcher can reload through a strafe or a turn. Keep the same leg
+	# phase until the reload ends, even if aim is released midway.
+	var stepping: bool = actor.source_gait != null and (action in ["aim", "fire"] \
+			or (launcher and action == "reload"))
 	if stepping:
 		var travel: Vector3 = actor.get_real_velocity()
 		var heading := atan2(travel.x, travel.z)
