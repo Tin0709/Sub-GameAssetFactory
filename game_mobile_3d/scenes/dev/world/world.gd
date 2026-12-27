@@ -38,6 +38,9 @@ func set_meadow_opening(amount:float):
 		if not surface.shader:continue
 		surface.set_shader_parameter("meadow_opening",meadow_opening)
 		surface.set_shader_parameter("meadow_contrast",contrast)
+	if viewer.print_flowers and viewer.tuft_map:
+		for ground in [valley.mat,valley.park]:
+			if ground.shader:ground.set_shader_parameter("flower_contact",valley.cover_profile.flower_contact)
 
 func air_choice(index:int):
 	if not look or not look.phase:return

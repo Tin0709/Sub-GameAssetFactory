@@ -951,12 +951,17 @@ func garden(groups,points):
 var tuft_map:Texture2DArray
 var contact_depth=0.
 var empty_bed:Image
+const FlowerPrint=preload("res://scripts/meadow_flower_print.gd")
+var print_flowers:=false
 func enable_contacts(depth:float):
-	var blank=Image.create_empty(50,50,false,Image.FORMAT_RG8)
+	print_flowers=cover_profile!=null and cover_profile.flower_contact>0. and _meshes.size()>=FIRST_FLOWER+FlowerPrint.KINDS
+	var blank=Image.create_empty(50,50,false,Image.FORMAT_RGBA8 if print_flowers else Image.FORMAT_RG8)
 	blank.fill(Color(0,0,0))
 	var pages:Array[Image]=[]
 	pages.resize(49)
 	pages.fill(blank)
+	if print_flowers:
+		for id in FlowerPrint.KINDS:pages.append(FlowerPrint.stamp(_meshes[FIRST_FLOWER+id]))
 	empty_bed=blank
 	var atlas=Texture2DArray.new()
 	if atlas.create_from_images(pages)!=OK:
@@ -970,11 +975,15 @@ func clear_imprint(key:Vector2i):
 
 func imprint(key:Vector2i,cards:Dictionary):
 	var pixels:=PackedByteArray()
-	pixels.resize(5000)
+	var stride:=4 if print_flowers else 2
+	pixels.resize(2500*stride)
 	var col:=posmod(key.x/50,7)
 	var row:=posmod(key.y/50,7)
 	var label:=1+posmod(floori(key.x/350.),7)+7*posmod(floori(key.y/350.),7)
 	for kind:int in cards:
+		if print_flowers and kind>=FIRST_FLOWER and kind<FIRST_FLOWER+FlowerPrint.KINDS:
+			FlowerPrint.write(pixels,key,cards[kind],_bounds[kind],kind-FIRST_FLOWER)
+			continue
 		if kind>=FIRST_FLOWER and kind!=fern_index:continue
 		var buf:PackedFloat32Array=cards[kind]
 		var pivot:=Vector3.ZERO
@@ -988,13 +997,13 @@ func imprint(key:Vector2i,cards:Dictionary):
 			var x:=floori(16.*(px-key.x))
 			var z:=floori(16.*(pz-key.y))
 			if x<0 or z<0 or x>=800 or z>=800:continue
-			var at:=((x>>4)+50*(z>>4))*2
+			var at:=((x>>4)+50*(z>>4))*stride
 			pixels[at]=(x&15)|((z&15)<<4)
 			# Low six bits keep the 49 slot owners. The high two describe
 			# the footprint for the matching fan, without another atlas.
 			var opening:=roundi(3.*(1.-buf[i+12])) if kind>=3 and kind<=8 else 0
 			pixels[at+1]=label|(opening<<6)
-	tuft_map.update_layer(Image.create_from_data(50,50,false,Image.FORMAT_RG8,pixels),col+7*row)
+	tuft_map.update_layer(Image.create_from_data(50,50,false,empty_bed.get_format(),pixels),col+7*row)
 
 func attach_cover(cell,buf,extra=null,cuts=null):
 	var groups:Dictionary=buf

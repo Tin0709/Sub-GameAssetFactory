@@ -82,6 +82,7 @@ uniform float tuft_edge=0.;
 uniform sampler2D sod_ink : filter_nearest,repeat_enable;
 uniform bool hanging=false;
 uniform sampler2DArray roots:filter_nearest,repeat_disable;
+#include "res://materials/meadow_flower_print.gdshaderinc"
 uniform float leaf_bed=0.;
 uniform float grass_bed_shade=0.;
 #include "res://materials/meadow_cover.gdshaderinc"
@@ -413,7 +414,7 @@ void fragment(){
     vec2 tile=floor(p.xz/50.);
     vec2 slot=mod(tile,7.);
     vec2 sub=mod(floor(p.xz),50.);
-    vec2 stamp=round(textureLod(roots,vec3((sub+.5)/50.,dot(slot,vec2(1.,7.))),0.).rg*255.);
+    vec4 stamp=round(textureLod(roots,vec3((sub+.5)/50.,dot(slot,vec2(1.,7.))),0.)*255.);
     float label=1.+dot(mod(floor(tile/7.),7.),vec2(1.,7.));
     if(mod(stamp.y,64.)==label){
         vec2 base=(vec2(mod(stamp.x,16.),floor(stamp.x/16.))+.5)/16.;
@@ -436,6 +437,10 @@ void fragment(){
         float contact=leaf_bed*weight*soft;
         dye*=vec3(1.)-vec3(.40,.29,.07)*(contact*grass_bed_shade);
         ao*=1.-contact;
+        if(flower_contact>0. && stamp.z>0.){
+           float bed=flower_bed(stamp.zw,pos,sun_axis,day);
+           ao*=1.-flower_contact*weight*bed*(1.-contact);
+        }
     }
  }
 #ifdef ROOT_RING

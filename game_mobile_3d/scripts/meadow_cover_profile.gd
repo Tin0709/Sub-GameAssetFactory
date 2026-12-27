@@ -13,6 +13,8 @@ extends Resource
 ## Press the shortest grass into the turf, leaving occasional taller
 ## blades in clearings. Shared by the fans and their contact footprints.
 @export_range(0.,1.,.01) var clearing_contrast:=0.
+## Soft occlusion below meadow flower assemblies. Zero keeps RG8 grass pages.
+@export_range(0.,1.,.01) var flower_contact:=0.
 ## Share of the grass foot's illumination returned to upper blades.
 @export_range(0.,1.,.01) var lantern_fill:=0.
 @export_range(-1.,1.,.01) var thin_start:=-.21
