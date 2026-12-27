@@ -290,6 +290,7 @@ func leave():
 	drift.stop()
 	street_haze(0.)
 	if not active:return
+	paving(0.)
 	phase.release()
 	active=false
 	mist.suspend()
@@ -391,6 +392,25 @@ func sky_depth(env,sky):
 		for key in ["sun_axis","haze","zenith"]:
 			ground.set_shader_parameter(key,sky.get_shader_parameter(key))
 
+func paving(gain):
+	var p=level.street.plan
+	for surface in [p.clay,p.market.mat,p.station.mat]:
+		surface.set_shader_parameter("stone_sky",gain)
+
+var lamp_factor=1.
+var fuel=0.
+var dim=1.
+func adjust_pool(dt):
+	# In the optional night study only, let the practicals take over
+	# gradually as Jade steps inside. The same atlas controls her fill.
+	if not pockets.stronger or not _player_light.visible:return
+	var lit=level.street.plan.market.ambient.previous.g
+	var target=.91-.44*smoothstep(.035,.32,lit)
+	if absf(target-dim)<.0005:return
+	dim=lerpf(dim,target,1.-exp(-dt*9.))
+	_player_light.light_energy=fuel*dim
+	_player_light.bounce=.19*_player_light.light_energy
+
 func light_guide():
 	var l=row.light
 	Track.write_values(_player_light,Track.LAMP,l[2])
@@ -403,9 +423,15 @@ func light_guide():
 	if not _player_light.visible:_player_light.bounce=0.
 	for mesh in _player_light.skin_masks:
 		mesh.layers=2 if _player_light.visible else _player_light.skin_masks[mesh]
+	lamp_factor=1.
 	if pockets.stronger and _player_light.visible:
 		_player_light.omni_attenuation=.13
-		_player_light.light_color=Color("ffad5d")
+		_player_light.light_color=Color("ffb879")
+		lamp_factor=.74 if "porch_short" in level.args else .89 if "porch_wide" in level.args else .803
+		_player_light.omni_range*=lamp_factor
+		fuel=_player_light.light_energy
+		dim=.91-.44*smoothstep(.035,.32,level.street.plan.market.ambient.previous.g)
+		_player_light.light_energy*=dim
 		_player_light.bounce=.19*_player_light.light_energy
 	last_y=INF
 
@@ -502,6 +528,10 @@ func sync():
 		vapor=clampf(row.road_air[4]/.0855,0.,1.)*(1.-dusk)
 		if "hot_post" in level.args:vapor*=4.
 	street_haze(vapor)
+	var cool=0.
+	if pockets.stronger:
+		cool=1.-smoothstep(290.,404.,lamp.minutes)+smoothstep(1120.,1235.,lamp.minutes)
+	paving(cool*(.33 if "coal" in level.args else 1. if "quarry" in level.args else .67))
 	mist.screen_tile_pixels=row.tile
 	mist.noise_strength=row.noise
 	mist.recovered_point_kernel=row.kernel
@@ -513,6 +543,7 @@ func sync():
 
 func update_fog(dt:=0.):
 	if active:
+		if dt>0.:adjust_pool(dt)
 		drift.tick(dt,level.camera.global_position)
 		if not wide:walker.tick(level)
 	if not active or wide:return
@@ -546,7 +577,7 @@ func update_fog(dt:=0.):
 			settings.linear_scatter_rgb=settings.linear_scatter_rgb.lerp(green,n*.74)
 			if settings.has("depth_scatter_color"):settings.depth_scatter_color*=1.-.48*n
 		follow_sky=(sun_air.texture and row.has("sunlight") and row.sunlight[3]>0.) or settings.get("sky_scatter_source",Vector4.ZERO).w>0. or settings.get("canopy_scatter_occlusion",Vector2.ZERO).x>0.
-		mist.publish(settings,foot,row.base+plane-row.spawn_y,elapsed,true,row.radius)
+		mist.publish(settings,foot,row.base+plane-row.spawn_y,elapsed,true,row.radius*lamp_factor)
 	var live=canopy_live() and fog_on
 	var beam=live and sun_air.texture and row.has("sunlight") and row.sunlight[3]>0. and level.lighting.sun.shadow_enabled
 	if follow_sky and live:level.valley.follow_cover(foot)

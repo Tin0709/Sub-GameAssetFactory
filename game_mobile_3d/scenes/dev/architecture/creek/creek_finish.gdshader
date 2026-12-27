@@ -23,6 +23,7 @@ uniform bool use_zones=false;
 uniform bool use_spill=false;
 uniform int finish_mode=2;
 uniform float edge_gain[9];
+#include "res://scenes/dev/architecture/creek/paving_light.gdshaderinc"
 uniform bool fuel_apron=false;
 uniform float spill_start=9.7;
 uniform float canopy_reveal=0.;
@@ -340,6 +341,9 @@ void fragment(){
 		}
 	}
 	EMISSION=col*ao*bounce;
+	if(stone_sky>0. && !interior && p.y<.12 && normal.y>.5 && (id==7. || id==8.)){
+		EMISSION+=reflected_paving(ALBEDO);
+	}
 	if(tenant==4){
 		#include "res://scenes/dev/architecture/creek/parish_light.gdshaderinc"
 	}else if(mercer && glass_gain>0. && night<1. && abs(p.x)<5.42 && abs(p.z)<6.97 && p.y<3.47){

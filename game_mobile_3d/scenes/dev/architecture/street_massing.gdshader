@@ -4,6 +4,7 @@ uniform sampler2D contacts : filter_linear, repeat_disable;
 #include "res://scenes/dev/architecture/creek/sightline.gdshaderinc"
 #include "res://scenes/dev/architecture/creek/lamplight.gdshaderinc"
 uniform float lamp_power=0.;
+#include "res://scenes/dev/architecture/creek/paving_light.gdshaderinc"
 uniform bool following=false;
 uniform bool rural_finish=false;
 // Only the county line builder tags spans. The Lab and countryside retain
@@ -75,5 +76,10 @@ void fragment(){
 		}else if(COLOR.a>.68 && COLOR.a<.90)EMISSION=vec3(2.7,1.68,.64)*lamp_power;
 	}
 	if(grid_energy>0. && world.y<.12)EMISSION+=road_spill(world,CAMERA_POSITION_WORLD,ALBEDO);
+	// Return indirect warmth on neutral paving. Preserve green yards,
+	// painted markings and the direct pools from windows and lamp arms.
+	if(stone_sky>0. && world.y<.12 && n.y>.5){
+		EMISSION+=reflected_paving(ALBEDO);
+	}
 	ROUGHNESS=1.;
 }

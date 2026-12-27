@@ -91,10 +91,6 @@ func lighting()->void:
 		plan.clay.set_shader_parameter("lamp_power",power)
 		if "dark_counter" not in lab.args:
 			plan.clay.set_shader_parameter("counter_watts",inside*(2.1 if "bright_shop" in lab.args else 1.))
-			var cool=0.
-			if lab.look and lab.look.wanted() and lab.look.pockets.stronger:
-				cool=1.-smoothstep(290.,404.,mins)+smoothstep(1120.,1235.,mins)
-			plan.clay.set_shader_parameter("stone_sky",cool*(.33 if "coal" in lab.args else 1. if "quarry" in lab.args else .67))
 	for l in plan.streetlamps:
 		l.visible=power>.001
 		l.light_energy=power*2.2*(1.+evening*1.55)

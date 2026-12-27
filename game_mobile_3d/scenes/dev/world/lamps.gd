@@ -10,12 +10,8 @@ static func stores(plan):
 	var mat=Shader.new()
 	var marker="ROUGHNESS=1.;"
 	assert(street.shader.code.contains(marker))
-	mat.code=street.shader.code.replace("uniform float lamp_power","uniform float counter_watts=0.;\nuniform float stone_sky=0.;\nuniform sampler2D storefront : filter_linear, repeat_disable;\nuniform float lamp_power").replace(marker,"""
+	mat.code=street.shader.code.replace("uniform float lamp_power","uniform float counter_watts=0.;\nuniform sampler2D storefront : filter_linear, repeat_disable;\nuniform float lamp_power").replace(marker,"""
 	if(world.y<.12 && n.y>.5){
-		if(stone_sky>0.){
-			ALBEDO*=mix(vec3(1.),vec3(1.,.95,.72),stone_sky);
-			EMISSION+=vec3(.069,.039,.044)*ALBEDO*stone_sky;
-		}
 		if(counter_watts>0.){
 			float watts=texture(storefront,(world.xz+vec2(104.,48.))/vec2(208.,132.)).r;
 			EMISSION+=counter_watts*watts*vec3(1.,.515,.19)*(.07+.64*ALBEDO);

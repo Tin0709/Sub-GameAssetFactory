@@ -429,6 +429,13 @@ func run():
 				await frames(5)
 				var evening=i==1 and h==1260
 				var low=evening and lens!=0
+				var plan=w.street.plan
+				for mat in [plan.clay,plan.market.mat,plan.station.mat]:
+					check_value("paving",mat.get_shader_parameter("stone_sky")>0.,evening)
+				if lens==0 and h==1260 and i!=2:
+					var ratio=look._player_light.omni_range/look.row.light[2][2]
+					check_value("lamp reach",ratio<.9 if evening else is_equal_approx(ratio,1.),true)
+					check_value("scatter reach",is_equal_approx(look.mist._radius,look.row.radius*ratio),true)
 				check_value("shallow",w.camera.environment.fog_height_density>0.,low)
 				if lens!=0:
 					var basin=w.camera.environment.sky.sky_material.get_shader_parameter("basin")

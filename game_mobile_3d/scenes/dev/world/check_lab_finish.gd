@@ -78,6 +78,40 @@ func controls(s,hdr):
 	await frames(12)
 	check("resume",s.street_finish.look.active and root.use_hdr_2d and s.street_finish.look.mist.effect.snapshot().ready)
 
+func doorway(s):
+	lab.lighting.set_minutes(1260)
+	s.lighting()
+	var market=s.plan.market
+	var axis=market.global_basis.z
+	s.player._reset_map_actor_at(market.to_global(Vector3(-6.,.01,20.)),market.rotation.y)
+	print("LABCHECK door ",market.transform)
+	await frames(15)
+	var p=s.player
+	var l=s.street_finish.look
+	var first=p.position
+	var low=INF
+	var high=0.
+	var peak=0.
+	var before=l.dim
+	p.scripted_input=true
+	p.requested_run=true
+	for i in 340:
+		p.requested_direction=Vector2(axis.x,axis.z)*(-1. if i<170 else 1.)
+		await physics_frame
+		low=minf(low,l.dim)
+		high=maxf(high,l.dim)
+		peak=maxf(peak,absf(l.dim-before))
+		before=l.dim
+		if i in [0,60,99,140,169,218,336]:
+			print("LABCHECK entry ",i," ",p.position," dim ",l.dim)
+			await RenderingServer.frame_post_draw
+			preload("review_color.gd").capture(root).save_jpg(args[0].path_join("spill-%04d.jpg"%i),.95)
+	p.scripted_input=false
+	p.requested_direction=Vector2.ZERO
+	print("LABCHECK lamp range ",low," ",high," peak ",peak," loop ",p.position.distance_to(first))
+	check("lamp adapted",low<.65 and high>.88 and peak<.09)
+	check("loop",p.position.distance_to(first)<1.1)
+
 func run():
 	lab=preload("../architecture/ArchitectureLab.tscn").instantiate()
 	if "interface" in args:
@@ -99,7 +133,8 @@ func run():
 		if "no_grade" in args:s.street_finish.look.phase.set_requested(false)
 		if "unlit" in args:s.toggle_lamp()
 	await frames(18)
-	for stop in ["alder","shop","finch","home"]:
+	if "door" in args:await doorway(s)
+	for stop in ([] if "door" in args else ["alder","shop","finch","home"]):
 		if stop=="shop":s.next_stop(2)
 		if stop=="finch":s.command("fuel")
 		if stop=="home":s.select_house(0)
