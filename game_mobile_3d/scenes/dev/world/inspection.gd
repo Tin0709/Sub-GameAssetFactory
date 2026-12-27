@@ -1617,6 +1617,8 @@ func run(w,path):
 			if "chart_walk" in w.args:
 				w.get_node("Interface").show()
 				await wait_frames(27)
+				if not moving and w.mode=="World":
+					assert(w.minimap.vicinity.text==v[0])
 				await snap(w,path,label+"-screen")
 				if "map_zoom" in w.args:
 					for z in [0,2]:

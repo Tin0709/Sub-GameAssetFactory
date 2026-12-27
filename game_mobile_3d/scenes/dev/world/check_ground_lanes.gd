@@ -63,10 +63,20 @@ func run():
 		var uv:Vector4=mat.get_shader_parameter("lane_uv")
 		check(sheet.get_format()==Image.FORMAT_RG8,"Chart format")
 		for segment in plan.map_tracks:
-			var side:Vector2=(segment[1]-segment[0]).normalized().orthogonal()
+			var line:Vector2=segment[1]-segment[0]
+			var side:=line.normalized().orthogonal()
 			for i in range(1,20):
 				var pos:Vector2=segment[0].lerp(segment[1],i*.05)
-				check(sample(sheet,uv,pos).r>.72,"Missing bed at "+str(pos))
+				# A sample 5% into a short walk is still inside the edge ramp.
+				# Compare at the actual texel centre. A crossing may increase
+				# this value, but must never erase an existing patch.
+				var base:=Vector2(uv.x,uv.y)
+				var cell:=base+(((pos-base)*Print.RATE).floor()+Vector2(.5,.5))/Print.RATE
+				var delta:Vector2=cell-segment[0]
+				var along:=delta.dot(line.normalized())
+				var margin:=minf(segment[2]*.5-absf(delta.dot(side)),minf(along,line.length()-along))
+				var expected:=clampi(roundi(128.+153.*margin),0,255)
+				check(expected>128 and sample(sheet,uv,pos).r8>=expected-1,"Missing bed at "+str(pos))
 				tested+=1
 				if i<=3 or i>=17:continue
 				for signum in [-1.,1.]:

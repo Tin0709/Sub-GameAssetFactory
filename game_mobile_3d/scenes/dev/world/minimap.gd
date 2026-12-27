@@ -84,14 +84,25 @@ func route_changed():
 	overlay.queue_redraw()
 	area_name()
 
+# A scenic flight can be looking across an unrelated building. Show
+# the view's name while framed, then resume proximity labels on movement.
+func flight_title():
+	if previous!=2 or world.mode!="World":return ""
+	for view in world.VIEWS:
+		var v=view[2]
+		if v.size()!=6 or world.fly.distance_squared_to(Vector3(v[0],v[1],v[2]))>2.25:continue
+		var direction=Vector2(v[3]-v[0],v[5]-v[2]).normalized()
+		if heading.dot(direction)>.965:return view[0]
+	return ""
+
 func area_name():
 	if not is_visible_in_tree() or location==Vector2.INF:return
-	var title=""
+	var title=flight_title() if world.waypoint==Vector2.INF else ""
 	if world.waypoint!=Vector2.INF:
 		var delta=world.waypoint-location
 		var where=world.waypoint_name.get_slice(" · ",0)
 		title="%s  ·  %d m   [X]"%[where,roundi(delta.length())]
-	else:
+	elif title=="":
 		# Report local coordinates rather than the dropdown's last destination.
 		var nearest=INF
 		for row in world.street.plan.yards:
