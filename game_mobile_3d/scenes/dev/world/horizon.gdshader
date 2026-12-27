@@ -38,6 +38,7 @@ vec3 starlight(vec3 dir,float coverage,float facing){
 }
 void sky(){
  vec3 v=EYEDIR;
+ float sky_pixel=clamp(fwidth(v.y),.001,.012);
  float y=max(v.y,0.);
  float glow=pow(max(dot(sun_axis,v),0.),18.);
  vec3 color=mix(haze,zenith,smoothstep(0.,.74,pow(y,.7)));
@@ -63,7 +64,7 @@ void sky(){
  color=mix(color,source,foot*valley_blend);
  // A sky silhouette at infinity, not extra playable terrain. Keep the
  // existing scattering colour at the lower seam and light-facing slopes.
- if(hollows>0. && !AT_CUBEMAP_PASS && v.y<.21 && v.y>-.16){
+ if(hollows>0. && !AT_CUBEMAP_PASS && v.y<.23 && v.y>-.16){
     vec2 ray=v.xz/max(.01,length(v.xz));
     vec2 steps=floor(ray*428.)/428.;
     float sweep=mist(steps*4.65+vec2(4.,17.));
@@ -73,7 +74,7 @@ void sky(){
     float far_top=.071+.108*sweep+.024*saddle+.005*canopy;
     float mid_top=.036+.053*saddle+.04*(1.-sweep)+.008*canopy+.003*crown;
     float near_top=.011+.048*mist(steps*9.31)+.015*canopy+.006*crown;
-    float border=clamp(fwidth(v.y),.001,.012);
+    float border=sky_pixel;
     float back=1.-smoothstep(far_top-border,far_top+border,v.y);
     float mid=1.-smoothstep(mid_top-border,mid_top+border,v.y);
     float front=1.-smoothstep(near_top-border,near_top+border,v.y);

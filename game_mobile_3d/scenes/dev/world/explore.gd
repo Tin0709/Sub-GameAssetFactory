@@ -70,6 +70,10 @@ func lighting()->void:
 	if terrain.flora.viewer:terrain.flora.viewer.light_at(lab.lighting)
 	var env=view.environment
 	var horizon=Atmosphere.landscape(lab.lighting,env,creek_light,ARM.length() if lens==3 and not eyes else 0.)
+	if terrain.mode=="World" and creek_light and lab.lighting.lit:
+		var args=OS.get_cmdline_user_args()
+		if "--flat-air" not in args and "old_ridges" not in args:
+			env.sky.sky_material.set_shader_parameter("hollows",2. if "long_ridges" in args else 1. if "ridge_haze" in args else 3.)
 	for ground in [terrain.mat,terrain.park]:
 		if not ground.shader:continue
 		var sheen=creek_light and lab.lighting.lit and terrain.mode=="World" and not "--flat-water" in OS.get_cmdline_user_args()
