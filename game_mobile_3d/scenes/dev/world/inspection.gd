@@ -129,16 +129,61 @@ func at_lamp(w,key):
 	w.street.zoom=.49
 	w.street.pitch=.73
 
+func still_grass(field,isolated=false):
+	field.set_process(false)
+	for mat in field._plants:
+		mat.set_shader_parameter("wind_intensity",0.)
+		mat.set_shader_parameter("wind_time",0.)
+		if isolated:mat.set_shader_parameter("interaction_center",Vector2(10000.,10000.))
+
 func run(w,path):
 	await wait_frames(14)
 	w.get_node("Interface").hide()
+	if "skimming" in w.args:
+		var field=w.valley.flora.viewer
+		if "sample" in w.args and field and field.blades:still_grass(field,true)
+		# Ground is preloaded normally at the start. Keep readings separate
+		# from the screenshot pass, which synchronizes to the GPU.
+		var z=274. if "diagonal" in w.args else 449. if "boundary" in w.args else 424.
+		var axis=Vector2(.8,.6) if "diagonal" in w.args else Vector2.RIGHT
+		var flank_offset=axis.orthogonal()*-9.
+		var forward_offset=axis*22.
+		var speed=5. if "ctrl" in w.args else 2. if "fast" in w.args else .47
+		var steps=ceili(600./speed)
+		var front=0
+		var center=0
+		var miss=0
+		var side=0
+		var cool=0
+		var v=w.valley
+		pose(w,[238.,18.,z,238.+21.*axis.x,5.,z+21.*axis.y])
+		w.set_hour(720)
+		await wait_frames(32)
+		for i in steps*2:
+			var point=Vector2(238.,z)+axis*speed*(steps-absi(i-steps))
+			w.fly.x=point.x
+			w.fly.z=point.y
+			var capture="sample" in w.args and i in [55,67,76,81,98,146,155,164,168]
+			if capture and "resident" in w.args:v.refresh(w.fly,true)
+			await RenderingServer.frame_post_draw
+			var cell=Vector2i((point/50.).floor())*50
+			var lead=Vector2i(((point+forward_offset)/50.).floor())*50
+			var flank=Vector2i(((point+forward_offset+flank_offset)/50.).floor())*50
+			center+=int(v.pending.has(cell) or not v.near.has(cell))
+			front+=int(v.pending.has(lead) or not v.near.has(lead))
+			side+=int(v.pending.has(flank) or not v.near.has(flank))
+			miss+=int(not v.hits.has(cell) or not v.hits.has(lead))
+			if capture:
+				w.camera.get_viewport().get_texture().get_image().save_jpg(path+"/view"+str(i)+"-0720.jpg",.946)
+		while (not v.pending.is_empty() or not v.queue.is_empty()) and cool<250:
+			await RenderingServer.frame_post_draw
+			cool+=1
+		print("SKIM ",z," step ",speed," frames ",steps*2," center ",center," forward ",front," flank ",side," collision ",miss," settle ",cool)
+		return
 	if "petals" in w.args:
 		var viewer=w.valley.flora.viewer
 		assert(viewer and viewer.blades)
-		viewer.set_process(false)
-		for plant in viewer._plants:
-			plant.set_shader_parameter("wind_intensity",0.)
-			plant.set_shader_parameter("wind_time",0.)
+		still_grass(viewer)
 		var shots={"fence":[617.,420.,.41],"bar":[240.,-129.,.41],"brook":[257.,-132.,.41],
 			"dry":[643.,448.,.52],"bloom":[586.,429.,.42],"bank":[268.,-133.,.38],
 			"close":WILDS.patch,"west":WILDS.seedhead}
@@ -170,10 +215,7 @@ func run(w,path):
 	if "shelter" in w.args:
 		var viewer=w.valley.flora.viewer
 		if viewer and viewer.blades:
-			viewer.set_process(false)
-			for material in viewer._plants:
-				material.set_shader_parameter("wind_intensity",0.)
-				material.set_shader_parameter("wind_time",0.)
+			still_grass(viewer)
 		if "floor_only" in w.args:w.valley.show_nature(1)
 		if "terrain_only" in w.args:w.valley.show_nature(2)
 		for spot in [["hollow",331.,-69.,1.63,.49],["pine",-426.,-514.,1.57,.37],
@@ -2051,11 +2093,7 @@ func cover_height(w,path):
 	if not field or not field.blades:
 		push_error("cover_height requires local ground cover")
 		return
-	field.set_process(false)
-	for mat in field._plants:
-		mat.set_shader_parameter("wind_intensity",0.)
-		mat.set_shader_parameter("wind_time",0.)
-		mat.set_shader_parameter("interaction_center",Vector2(10000.,10000.))
+	still_grass(field,true)
 	if "steady_band" in w.args:
 		await steady_band(w,path)
 		field.set_process(true)
@@ -2145,10 +2183,7 @@ func jade_grass_view(w,view):
 func fan_motion(w,path):
 	var field=w.valley.flora.viewer
 	assert(field and field.blades)
-	field.set_process(false)
-	for mat in field._plants:
-		mat.set_shader_parameter("wind_intensity",0.)
-		mat.set_shader_parameter("wind_time",0.)
+	still_grass(field)
 	var views=[["meadow",617.,420.,1.76,.39],["trail",-211.53,-421.9,1.49,.52],
 		["game",617.,420.,9.5,.91],["grass",619.26,420.2,.85,.69]]
 	if "pine_delta" in w.args:

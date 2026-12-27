@@ -594,8 +594,34 @@ func set_floor_layer(tile):
 	for child in tile.get_children():
 		if child is MultiMeshInstance3D:child.visible=nature_layer==0
 
+# Project one short segment along a fast flight. Load its collision and land
+# before starting more distant planting, but keep the inner collision ring first.
+var last_eye:=Vector2.INF
+var anticipate="fifo_cover" not in OS.get_cmdline_user_args()
+
+func next_cover(target:Vector2)->Vector2i:
+	var first:=Vector2i.ZERO
+	var best:=INF
+	for key:Vector2i in pending:
+		if not target.is_finite() or pending.size()==1:return key
+		var mid:=Vector2(key)+Vector2(25,25)
+		# A partly planted tile may finish before a fresh job can catch up.
+		var score:=target.distance_squared_to(mid)-float(pending[key][1])*24.
+		if score<best:
+			first=key
+			best=score
+	return first
+
 func refresh(pos:Vector3,force=false):
-	var here=Vector2(pos.x,pos.z)
+	var here:=Vector2(pos.x,pos.z)
+	var travel:=Vector2.ZERO
+	if anticipate and not force and last_eye.is_finite():travel=here-last_eye
+	last_eye=here
+	var boost:=travel.length_squared()>6.25
+	var target:=here+(travel*13.).limit_length(65.) if anticipate and not force else Vector2.INF
+	var lead:=here+(travel*17.).limit_length(85.)
+	# Leave walking, regular flight and low canopy cost on the normal budget.
+	var allowance:int=frame_budget_usec+(430 if boost and flora.viewer else 0)
 	flora.stream(here,force,pos.y)
 	if force or anchor.distance_squared_to(here)>64.:
 		anchor=here
@@ -614,7 +640,10 @@ func refresh(pos:Vector3,force=false):
 			for i in range(-3,4):
 				var key=origin+Vector2i(i,j)*50
 				if not sizes.has(key) or near.has(key):continue
-				var dist=here.distance_to(Vector2(key)+Vector2(25,25))
+				var mid:=Vector2(key)+Vector2(25,25)
+				var dist:=here.distance_to(mid)
+				if boost and lead.distance_squared_to(mid)<35.*35.:
+					dist=minf(dist,76.)
 				if dist<139:queue.append([dist,key])
 		queue.sort_custom(func(a,b):return a[0]<b[0])
 	var start=Time.get_ticks_usec()
@@ -622,7 +651,7 @@ func refresh(pos:Vector3,force=false):
 		if not queue.is_empty() and (queue.front()[0]<77. or pending.is_empty()):
 			populate(queue.pop_front()[1])
 		else:
-			var key=pending.keys()[0]
+			var key=next_cover(target)
 			var state=pending[key]
 			if state[1]<50:
 				flora.seed_strip(key,state,5 if not force and flora.viewer else 10)
@@ -631,6 +660,6 @@ func refresh(pos:Vector3,force=false):
 				if state.size()>3:flora.viewer.attach_cover(near[key],state[3])
 				if nature_layer!=0:set_floor_layer(near[key])
 				pending.erase(key)
-		if not force and Time.get_ticks_usec()-start>=frame_budget_usec:break
+		if not force and Time.get_ticks_usec()-start>=allowance:break
 	refresh_rim()
 	last_stream=Time.get_ticks_usec()-start
