@@ -228,6 +228,7 @@ var camera:Camera3D
 var fx:=Node3D.new()
 var ring:MeshInstance3D
 var halo:MeshInstance3D
+var debris_material: ShaderMaterial
 var mat:ShaderMaterial
 var glow:ShaderMaterial
 var mm:MultiMesh
@@ -350,13 +351,35 @@ void fragment(){
     fire.shader.code="""
 shader_type spatial;
 render_mode unshaded;
+#include "res://materials/mechanic_lab_ground_slam_cover.gdshaderinc"
+uniform bool clipped = false;
+uniform vec3 wave_origin;
+void vertex(){
+ if(clipped){
+  vec3 pos=MODEL_MATRIX[3].xyz-wave_origin;
+  // Ground dust stays on connected surfaces. Airborne sparks can clear an edge.
+  bool hidden=false;
+  if(COLOR.a==0.0){
+   hidden=!lab_ground_slam_covers(pos.xz);
+  }else{
+   for(int i=0;i<blocker_count;i++){
+    if(lab_unit_solid_occludes(vec3(0.),pos,blocker_axes[3*i],blocker_axes[3*i+1],blocker_axes[3*i+2],i<cylinder_count)){
+     hidden=true;
+     break;
+    }
+   }
+  }
+  if(hidden){VERTEX=vec3(0.);}
+ }
+}
 void fragment(){
  float k=0.8+0.4*max(0.,NORMAL.y);
  ALBEDO=COLOR.rgb*k*vec3(4.,2.5,1.6);
 }
 """
 
-    bits.material_override=fire
+    debris_material=fire.duplicate() as ShaderMaterial
+    bits.material_override=debris_material
     bits.cast_shadow=0
     fx.add_child(bits)
     fx.hide()
@@ -382,6 +405,7 @@ void fragment(){
     clear()
 
 func clear():
+    debris_material.set_shader_parameter("clipped", false)
     _flashing = false
     _dust_enabled = false
     mm.visible_instance_count = 0
@@ -629,6 +653,7 @@ func draw_blast(t: float, zoom: float) -> void:
             var extent := (0.055+0.15*seed_point.y)*sin(PI*life)
             var axes := Basis(Vector3.UP,-angle) * Basis.from_scale(Vector3(1.1,0.52,0.78)*extent)
             mm.set_instance_transform(count,Transform3D(axes,axis*radius+Vector3.UP*height))
-            mm.set_instance_color(count,Color("6c5c4a").lerp(Color("393532"),life))
+            # Alpha is a ground-dust tag in this opaque material.
+            mm.set_instance_color(count,Color(Color("6c5c4a").lerp(Color("393532"),life),0.0))
             count+=1
     mm.visible_instance_count=count

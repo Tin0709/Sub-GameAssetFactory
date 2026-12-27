@@ -4815,7 +4815,11 @@ func _on_rocket_ground_burst(ground: Dictionary) -> void:
 		return
 	var clipped := int(rocket.mat.get_shader_parameter("clip_count")) > 0 \
 		or int(rocket.mat.get_shader_parameter("blocker_count")) > 0
-	if not clipped and _lab_grass != null and _lab_grass.visible:
+	if clipped:
+		LabGrass._sync_effect_uniforms(rocket.mat, rocket.debris_material, LabGrass.SLAM_COVER_PARAMETERS)
+		rocket.debris_material.set_shader_parameter("wave_origin", wave.origin)
+		rocket.debris_material.set_shader_parameter("clipped", true)
+	elif _lab_grass != null and _lab_grass.visible:
 		_lab_grass.start_blast(ground.position)
 
 func _apply_rocket_fx_settings(rows: Node) -> void:
