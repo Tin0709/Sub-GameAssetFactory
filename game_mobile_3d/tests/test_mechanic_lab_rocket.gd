@@ -103,7 +103,19 @@ func run():
 	for i in 18: await physics_frame
 	for i in 3:
 		check(actors[i].ragdoll.running, "ragdoll " + str(i))
-	for i in 110: await physics_frame
+	var right_hand: int = p.skeleton.find_bone("J_R_Hand")
+	var left_hand: int = p.skeleton.find_bone("J_L_Hand")
+	var closest := INF
+	var reload_samples := 0
+	for i in 110:
+		await physics_frame
+		if rifle.reload_time >= 0.0:
+			var rear: Vector3 = p.skeleton.get_bone_global_pose(right_hand).origin
+			var support: Vector3 = p.skeleton.get_bone_global_pose(left_hand).origin
+			closest = minf(closest, rear.distance_to(support))
+			reload_samples += 1
+	print("RELOAD_HANDS ", reload_samples, " nearest=", closest)
+	check(reload_samples > 30 and closest > 0.23, "support hand clears rear hand during reload")
 	check(rifle.ammo == 1 and rifle.reload_time < 0 and not rifle.rocket.fx.visible, "reload and cleanup")
 	check(grass._blast == Vector4.ZERO, "grass recovered")
 	grass.start_blast(Vector3.ZERO)
