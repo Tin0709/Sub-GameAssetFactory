@@ -350,8 +350,12 @@ func sky_depth(env,sky):
 	var veil=rgb*Vector3.ONE.lerp(aim,night)
 	# A stronger dusk transfer keeps warm windows separated from cool hills.
 	var dusk=preload("blue_hour.gd").phase(hour*60.)
+	# Reduce the long-range transfer before the twilight fill falls off.
+	# Mixing the full daytime return in between the two causes a second sunset.
+	var moon=smoothstep(1128.,1215.,hour*60.)+1.-smoothstep(277.,394.,hour*60.)
 	if pockets.stronger:
-		veil=veil.lerp(Vector3(.086,.096,.084),dusk)
+		var scatter=Vector3(.004,.006,.005)
+		veil=(veil*(1.-.895*moon)).lerp(scatter,dusk)
 		env.fog_depth_end*=1.+.25*dusk
 		# Below the floodplain, the river carries more moisture. Leave the
 		# close orthographic volume and the distant ridgeline independent.
@@ -378,8 +382,8 @@ func sky_depth(env,sky):
 	sky.set_shader_parameter("valley_air",Vector3(light.r,light.g,light.b)*env.fog_light_energy)
 	sky.set_shader_parameter("haze",Color(sky.get_shader_parameter("haze")).lerp(air,night))
 	if pockets.stronger:
-		var bounce=Vector3(.41,.305,.32)
-		var fill=row.sky_rgb.lerp(bounce,dusk*.94)
+		var bounce=Vector3(.034,.028,.028)
+		var fill=(row.sky_rgb*(1.-.78*moon)).lerp(bounce,dusk*.94)
 		sky.set_shader_parameter("center",fill)
 		sky.set_shader_parameter("vertical",fill*SkyRecipe.VERTICAL)
 		sky.set_shader_parameter("horizontal",fill*SkyRecipe.HORIZONTAL)
@@ -487,7 +491,7 @@ func sync():
 	if pockets.stronger and not wide:
 		var t=preload("blue_hour.gd").phase(lamp.minutes)
 		var weight=.44 if "ember" in level.args else .94 if "starlit" in level.args else .71
-		var fill=Vector3(.41,.305,.32)
+		var fill=Vector3(.061,.049,.052)
 		center=center.lerp(fill,t*weight)
 		vert=vert.lerp(fill*SkyRecipe.VERTICAL,t*weight)
 		horiz=horiz.lerp(fill*SkyRecipe.HORIZONTAL,t*weight)

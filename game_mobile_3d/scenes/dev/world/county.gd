@@ -62,12 +62,17 @@ func build(plan):
 		p.box(a[0],7.,a[1]+side,.14,.124,2.1,"707577")
 		p.box(a[0],6.92,a[1]+2.*side,.63,.23,1.14,"4a5457")
 		p.box(a[0],6.76,a[1]+2.*side,.51,.115,.94,Color(1.,.904,.676,.79))
-		var lamp=OmniLight3D.new()
+		# The cap blocks uplight. Keep its ground footprint in sync with
+		# lamplight.gdshaderinc where the renderer fades out distant bulbs.
+		var lamp=SpotLight3D.new()
 		p.add_child(lamp)
-		lamp.light_color=Color("ffcf83")
 		lamp.position=Vector3(a[0],6.5,a[1]+2.*side)
-		lamp.omni_range=16
-		lamp.omni_attenuation=.74
+		lamp.spot_range=16
+		lamp.spot_attenuation=.74
+		lamp.spot_angle=69.
+		lamp.spot_angle_attenuation=.39
+		lamp.rotation.x=-PI/2.
+		lamp.light_color=Color("ffb862")
 		lamp.light_energy=2.2
 		lamp.distance_fade_enabled=true
 		lamp.distance_fade_begin=52

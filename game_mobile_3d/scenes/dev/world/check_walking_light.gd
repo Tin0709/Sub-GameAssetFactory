@@ -18,6 +18,9 @@ func check():
 	assert(s.plan.streetlamps.size()==19 and lamps.multimesh.instance_count>19)
 	var grid=lamps.receivers[0].get_shader_parameter("fixture_grid").get_image()
 	for bulb in s.plan.streetlamps:
+		assert(bulb is SpotLight3D and bulb.spot_angle<90.)
+		assert((-bulb.global_basis.z).dot(Vector3.DOWN)>.999)
+		assert(bulb.distance_fade_begin==52. and bulb.distance_fade_length==15.)
 		var q=(Vector2(bulb.position.x,bulb.position.z)+Vector2(352.,64.))*.25
 		var cell=Vector2i(q)
 		var c=grid.get_pixel(cell.x,cell.y)

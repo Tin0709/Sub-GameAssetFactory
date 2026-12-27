@@ -548,6 +548,22 @@ func run(w,path):
 				w.set_hour(h)
 				await snap(w,path,"%s-%04d"%[tag,h])
 		return
+	if "pole_range" in w.args:
+		# Dolly zoom around the Mill Green crosswalk, keeping the same patch
+		# of tarmac framed through the dynamic to baked handover.
+		var center=Vector3(-4.,.02,80.7)
+		if "outbreak" in w.args:w.cycle_state()
+		for distance_m in [45,52,55,58,61,64,67,72,81]:
+			var direction=Vector3(.29,.71,.55).normalized()
+			var h=direction.y*6.48
+			var d=h+sqrt(distance_m*distance_m+h*h-6.48*6.48)
+			var eye=center+direction*d
+			pose(w,[eye.x,eye.y,eye.z,center.x,center.y,center.z])
+			w.fly_fov=rad_to_deg(2.*atan(12./d))
+			for minute in [1180,1260]:
+				w.set_hour(minute)
+				await snap(w,path,"pole%d-%04d"%[distance_m,minute])
+		return
 	if "blue_hour" in w.args:
 		if "outbreak" in w.args:w.cycle_state()
 		if w.valley.flora.viewer and w.valley.flora.viewer.blades:still_grass(w.valley.flora.viewer)

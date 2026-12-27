@@ -117,7 +117,7 @@ func lighting()->void:
 		cast=Vector3.ZERO
 		if lab.look.pockets.stronger:
 			cast=Vector3(.010,.018,.020)*(1.-smoothstep(288.,408.,mins)+smoothstep(1100.,1205.,mins))
-			var wet=Vector3(.259,.077,.064)
+			var wet=Vector3(.022,.009,.003) if lab.lens_id!=0 else Vector3(.041,.016,.006)
 			cast=cast.lerp(wet,evening)
 	for receiver in [terrain.mat,terrain.park,terrain.flora.mat,terrain.flora.canopy_mat,terrain.flora.skyline]:
 		receiver.set_shader_parameter("night_return",cast)
