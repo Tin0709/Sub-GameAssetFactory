@@ -3,7 +3,7 @@ extends "check_mill_block.gd"
 ## substitute bare apron dimensions for a pass through the loaded scene.
 const VISITS=[
 	[Vector2(-150,19),Vector2(-150,4),Vector2(-150,-10)],
-	[Vector2(-111.3,19),Vector2(-111.3,7.6),Vector2(-114.89,7.6),Vector2(-114.89,-7.22),Vector2(-128.7,-7.22),Vector2(-128.7,-9.3),Vector2(-142.,-9.3),Vector2(-150,-9.3)],
+	[Vector2(-111.3,19),Vector2(-111.3,7.6),Vector2(-114.89,7.6),Vector2(-114.89,-7.22),Vector2(-129.92,-7.22),Vector2(-129.92,-4.4),Vector2(-142.,-4.4),Vector2(-142.,-6.95),Vector2(-150,-6.95)],
 	[Vector2(-125,-22),Vector2(-125,-9),Vector2(-125,-7.2),Vector2(-114.92,-7.2)],
 	[Vector2(-185.,18.82),Vector2(-150.,18.82),Vector2(-111.3,18.82)],
 	[Vector2(-158,7.3),Vector2(-158,5),Vector2(-150,5),Vector2(-150,-8)]]
