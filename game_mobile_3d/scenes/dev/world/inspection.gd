@@ -1376,6 +1376,50 @@ func run(w,path):
 				w.set_hour(m)
 				await snap(w,path,"%s-%04d"%[front,m])
 		return
+	if "light_tour" in w.args:
+		var menu=w.lens_menu
+		w.get_node("Interface").show()
+		if "menu" in w.args:
+			menu.show_popup()
+			await snap(w,path,"camera-list")
+			menu.get_popup().hide()
+		w.get_node("Interface").hide()
+		for i in w.VIEWS.size():
+			var v=w.VIEWS[i]
+			var moving=v[2].size()==3
+			var label="view"+str(i)
+			if "select" in w.args and label not in w.args:continue
+			var mode=w.air_menu.selected
+			var position=w.street.player.position
+			menu.select(i+6)
+			menu.item_selected.emit(i+6)
+			await wait_frames(28)
+			var eye=w.street.player.position if moving else w.fly
+			var axis=Vector2(v[2][0],v[2][1 if moving else 2])
+			var error=Vector2(eye.x,eye.z).distance_to(axis)
+			print("PROOF tour ",label," error ",error," mode ",mode," hour ",w.lighting.minutes)
+			assert(w.lens_id==(0 if moving else 2) and w.air_menu.selected==mode)
+			assert(error<.75 and w.lighting.minutes==v[1] and menu.selected==w.lens_id)
+			if not moving:assert(position.distance_to(w.street.player.position)<.05)
+			await snap(w,path,"%s-%04d"%[label,v[1]])
+			if "chart_walk" in w.args:
+				w.get_node("Interface").show()
+				await wait_frames(27)
+				await snap(w,path,label+"-screen")
+				if "map_zoom" in w.args:
+					for z in [0,2]:
+						w.minimap.zoom=z
+						w.minimap.apply_zoom()
+						await snap(w,path,label+"-zoom"+str(z))
+					w.minimap.zoom=1
+					w.minimap.apply_zoom()
+				w.get_node("Interface").hide()
+			if "menu" in w.args and i==6:
+				w.get_node("Interface").show()
+				await wait_frames(32)
+				await snap(w,path,"tour-ui")
+				w.get_node("Interface").hide()
+		return
 	if "night_watch" in w.args:
 		w.sparks.freeze=true
 		for spot in ["grove","fir","water","street","valley","lawn","ford","pier","timbers"]:
@@ -1684,9 +1728,10 @@ func run(w,path):
 		return
 	if "still" in w.args:
 		for key in STILL:
+			if "select" in w.args and key not in w.args:continue
 			pose(w,STILL[key])
 			await wait_frames(18)
-			for m in ([390,480,720,930,1050,1140,1260,0] if "hours" in w.args else [480,1050]):
+			for m in ([390] if "dawn" in w.args else [390,480,720,930,1050,1140,1260,0] if "hours" in w.args else [480,1050]):
 				w.set_hour(m)
 				await snap(w,path,key+"-%04d"%m)
 		return

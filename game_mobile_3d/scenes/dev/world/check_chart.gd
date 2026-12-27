@@ -4,7 +4,7 @@ func _initialize():
 func wait_view(tag):
 	for frame in 7:await process_frame
 	if DisplayServer.get_name()!="headless":
-		root.get_texture().get_image().save_jpg(OS.get_cmdline_user_args()[0]+"/"+tag+".jpg",.93)
+		preload("review_color.gd").capture(root).save_jpg(OS.get_cmdline_user_args()[0]+"/"+tag+".jpg",.93)
 # Compare the actual colours under the vector overlay to the CPU map.
 # Keep a representative normal HUD crop before isolating terrain.
 func stream_key(w):
@@ -16,6 +16,17 @@ func stream_key(w):
 	var dry=0
 	var trail=0
 	var false_water=0
+	if mini.chart.material.get_shader_parameter("hillshade"):
+		var relief=mini.chart.material.get_shader_parameter("grove").get_image()
+		var data:PackedByteArray=relief.get_data()
+		var errors=0
+		for z in relief.get_height():
+			var origin=(4*z+2)*v.span.x+2
+			for x in relief.get_width():
+				var sample_at=(z*relief.get_width()+x)*4+3
+				if data[sample_at]!=32+roundi(2.*v.top[origin+4*x]):errors+=1
+		print("STREAM_KEY contour ",relief.get_size()," mismatches ",errors)
+		if errors>0:return 1
 	var markers={"lip":Vector3(661,17,-13),"fork":Vector3(-51,22,-189),
 			"green":Vector3(246,19,-129),"hill":Vector3(-187,53,-425)}
 	for tag in markers:

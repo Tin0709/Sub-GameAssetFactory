@@ -178,6 +178,41 @@ func mark_route(target:Vector2,title:=""):
 	minimap.route_changed()
 	tick=1.
 
+# Lens menu bookmarks. Keep the chosen lighting model and outbreak
+# state so I and N compare the exact same sightline. Air views leave
+# Jade where she was. The walking views use real landing checks.
+const VIEWS=[
+	["Bến West Pond",390,[-470.,1.25,311.,-480.,-1.65,333.]],
+	["Ven rừng",930,[331.,-69.,.64]],
+	["Đồng cỏ",1050,[617.,422.,.64]],
+	["Phố lên đèn",1180,[-68.,32.,14.,-1.,3.,-81.]],
+	["Dãy nhà ven đồi",1180,[-85.,31.,26.,5.,4.,110.]],
+	["Bến cạn",1210,[682.,390.,1.1]],
+	["Rừng thông",1210,[-426.,-514.,1.44]],
+	["Đêm ở Mill Road",0,[64.,46.,-89.,7.,1.,46.]]
+]
+func choose_lens(index:int):
+	if index<5:
+		set_camera(index)
+		return
+	if index<6 or index>=VIEWS.size()+6:return
+	var target=VIEWS[index-6]
+	var v=target[2]
+	if v.size()==3:
+		teleport(v[0],v[1])
+		street.zoom=1.
+		street.pitch=asin(.6)
+		street.orbit=v[2]
+		street.frame_view()
+	else:
+		set_camera(2)
+		fly=Vector3(v[0],v[1],v[2])
+		var axis=Vector3(v[3],v[4],v[5])-fly
+		street.orbit=atan2(-axis.x,-axis.z)
+		street.pitch=-asin(axis.normalized().y)
+		valley.refresh(fly,true)
+	set_hour(target[1])
+
 var lens_menu
 var dropdown
 var clock
@@ -336,7 +371,7 @@ func set_hour(value):
 	lighting.set_minutes(mins)
 	street.lighting()
 	if lens_id>=3:camera.environment.fog_enabled=false
-	hour_label.text="%02d:%02d  ·  %s"%[mins/60,mins%60,"Đông–Tây" if lighting.east_west else "WorldMap"]
+	hour_label.text="%02d:%02d  ·  %s"%[mins/60,mins%60,"Đông–Tây" if lighting.east_west else "Trục F5"]
 	clock.set_value_no_signal(value)
 func field():
 	var f=StyleBoxFlat.new()
@@ -372,13 +407,21 @@ func ui():
 		teleport(loc[0],loc[1]))
 	lens_menu=tool(hud,OptionButton.new())
 	for n in ["Jade","Tầm mắt","Bay tự do","Từ trên","Bản đồ"]:lens_menu.add_item(n)
-	lens_menu.item_selected.connect(set_camera)
+	if mode=="World":
+		lens_menu.fit_to_longest_item=false
+		lens_menu.custom_minimum_size.x=110
+		lens_menu.add_separator("Góc ngắm · giữ chế độ ánh sáng")
+		for spot in VIEWS:
+			lens_menu.add_item("%02d:%02d   %s"%[spot[1]/60,spot[1]%60,spot[0]])
+			lens_menu.set_item_tooltip(lens_menu.item_count-1,"Đưa Jade tới đây" if spot[2].size()==3 else "Bay tự do · Esc về Jade")
+		lens_menu.tooltip_text="Máy quay và góc ngắm theo giờ · I đổi ánh sáng"
+	lens_menu.item_selected.connect(choose_lens)
 	if look and look.phase:
 		air_menu=tool(hud,OptionButton.new())
-		for nameplate in ["WorldMap","Sương đêm +","Creek cũ"]:air_menu.add_item(nameplate)
+		for nameplate in ["WorldMap","Sương đêm +","Creek cũ"]:air_menu.add_item("I · "+nameplate)
 		air_menu.tooltip_text="I · Ánh sáng Jade, góc mắt và bay. WorldMap dùng hệ thống gameplay. Sương đêm + nhấn mạnh sương thấp ở rừng và bờ suối. Creek cũ để đối chiếu."
 		if not look.baseline.get("current",false):
-			air_menu.set_item_text(0,"WorldMap · cũ")
+			air_menu.set_item_text(0,"I · WorldMap · cũ")
 			air_menu.tooltip_text+="\nBản lưu chưa đối chiếu với WorldMap hiện tại. Chạy check_worldmap.gd với -- sample để cập nhật."
 		air_menu.select(2 if not look.enabled else 1 if look.pockets.stronger else 0)
 		air_menu.item_selected.connect(air_choice)

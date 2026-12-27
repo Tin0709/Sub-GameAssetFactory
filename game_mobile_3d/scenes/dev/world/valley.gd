@@ -259,7 +259,7 @@ func woodline(margin:bool,compact:bool,lawns:bool,catchment:=false,skylight:=fal
 		# Sample only the 4 m average. The existing fine details remain
 		# at full density, without a second bilinear fetch per fragment.
 		sheet.resize(size.x/2,size.y/2,Image.INTERPOLATE_BILINEAR)
-		if catchment:paint_hollows(sheet)
+		if catchment:paint_hollows(sheet,skylight)
 		if skylight:paint_crowns(sheet)
 	else:sheet.generate_mipmaps()
 	return ImageTexture.create_from_image(sheet)
@@ -360,7 +360,11 @@ func sky_window(first:Vector2i,width:int,rows:int):
 
 # The same RG sheet now carries a signed field in G. Neutral pasture
 # sits at 128, straw above and cool seepage below. Keep R for forest.
-func paint_hollows(sheet:Image):
+func paint_hollows(sheet:Image,relief:bool):
+	# Reuse the unused alpha of the shared 4 m crown sheet. A half
+	# metre per code, sampled from the ground before trees or roofs.
+	if relief:sheet.convert(Image.FORMAT_RGBA8)
+	var stride:=4 if relief else 2
 	var pixels:=sheet.get_data()
 	var width:=sheet.get_width()
 	var rows:=sheet.get_height()
@@ -382,7 +386,8 @@ func paint_hollows(sheet:Image):
 				var warmth:=(1.-smoothstep(.38,1.,u*u+v*v))*(.19+.81*smoothstep(-1.1,1.46,swath))
 				straw=maxi(straw,roundi(127.*warmth))
 			pixels[at]=128+straw
-			at+=2
+			if relief:pixels[at+2]=clampi(32+roundi(2.*top[point]),0,255)
+			at+=stride
 			point+=4
 	# Stamp from water and gravel into pasture without a per-frame
 	# shoreline search or a second sampler on the terrain.
@@ -393,9 +398,9 @@ func paint_hollows(sheet:Image):
 			for i in range(maxi(0,x-3),mini(width,x+4)):
 				var d:=(x-i)*(x-i)+(z-j)*(z-j)
 				if d>=13:continue
-				var p:=(j*width+i)*2+1
+				var p:=(j*width+i)*stride+1
 				pixels[p]=mini(pixels[p],d*14)
-	sheet.set_data(width,rows,false,Image.FORMAT_RG8,pixels)
+	sheet.set_data(width,rows,false,sheet.get_format(),pixels)
 
 # Use only the renderer's rock pixels. The original green channel is
 # quantised lee shelter. Store its three levels above four edge trits.

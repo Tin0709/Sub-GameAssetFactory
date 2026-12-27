@@ -44,6 +44,11 @@ func setup(w):
 	mat.shader=preload("minimap.gdshader")
 	mat.set_shader_parameter("survey",w.valley.mat.get_shader_parameter("survey"))
 	mat.set_shader_parameter("domain",w.valley.mat.get_shader_parameter("domain"))
+	if w.mode=="World" and "plain_chart" not in w.args:
+		var grove=w.valley.mat.get_shader_parameter("thicket")
+		if grove and w.valley.mat.get_shader_parameter("sky_block")>0.:
+			mat.set_shader_parameter("grove",grove)
+			mat.set_shader_parameter("hillshade",true)
 	chart.material=mat
 	chart.add_child(streets)
 	streets.draw.connect(paint_streets)
@@ -117,6 +122,12 @@ func area_name():
 				if d<nearest and d<32.*32.:
 					title=key
 					nearest=d
+		if title=="" and world.mode=="World":
+			for view in world.VIEWS:
+				var v=view[2]
+				if v.size()==3 and location.distance_squared_to(Vector2(v[0],v[1]))<32.*32.:
+					title=view[0]
+					break
 	vicinity.visible=title!=""
 	if vicinity.text!=title:
 		vicinity.add_theme_color_override("font_color",IVORY if world.waypoint==Vector2.INF else Color("ffb198"))
