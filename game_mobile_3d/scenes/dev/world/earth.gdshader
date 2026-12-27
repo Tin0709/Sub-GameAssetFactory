@@ -77,6 +77,9 @@ uniform float woodline=0.;
 uniform float shelves=0.;
 uniform float footpath=0.;
 uniform float path_face=0.;
+uniform sampler2D depth_wash : filter_linear,repeat_disable;
+uniform float brook=0.;
+uniform float water_clock=-1.;
 uniform bool lawn_edge=false;
 uniform float catchment=0.;
 float root_distance(vec2 local,float byte_code){
@@ -94,6 +97,8 @@ void fragment(){
  vec3 loc=texture(survey,(p.xz-domain.xy-n.xz*.012)/domain.zw).rgb;
  int stored=int(round(loc.r*255.));
 #ifdef HOMESTEAD
+ float rapids=float(max(0,stored-29));
+ if(rapids>0.)stored=4;
  bool footstep=stored==28;
  float step_code=round(loc.g*255.);
  if(footstep){stored=9;loc.g=0.;}
@@ -742,11 +747,26 @@ void fragment(){
    float bearing=(float(flow_code&63)-1.)*(6.2831853/62.)-3.141593;
    bool still=loc.g<.002;
    vec2 drift=still?vec2(.11,.05):vec2(cos(bearing),sin(bearing))*.89;
-   float phase=fract(TIME*.295);
+   float clock=TIME;
+#ifdef HOMESTEAD
+   if(water_clock>=0.)clock=water_clock;
+#endif
+   float phase=fract(clock*.295);
    vec2 scale=vec2(1.85,5.5);
    float ripple=mix(tex((plane-drift*phase)*scale),
                     tex((plane-drift*fract(phase+.5))*scale),abs(phase*2.-1.));
    float shallow=1.-smoothstep(.55,.921,loc.b);
+#ifdef HOMESTEAD
+   if(brook>0.){
+      // Vertical falls use planar UVs for the streaks, xz for the bed.
+      vec2 bed_cell=(floor((p.xz-n.xz*.012)*16.)+.5)/16.;
+      vec2 uv=(bed_cell+vec2(mottled,grain)*.157-domain.xy)/domain.zw;
+      float bed=textureLod(depth_wash,uv,0.).b;
+      float depth=mix(loc.b,clamp(bed,.56,.917),.954)+.033*ink.g+.021*broad;
+      shallow=1.-smoothstep(.558,.935,depth);
+      if(brook>1.5)ripple*=still?.73:.88;
+   }
+#endif
    float grazing=1.-abs(dot(normalize(CAMERA_POSITION_WORLD-p),n));
    float sheen=smoothstep(.18,.94,grazing+ripple*.24);
    dye=mix(vec3(.122,.321,.333),vec3(.385,.578,.481),shallow);
@@ -758,7 +778,11 @@ void fragment(){
    under+=detail*marks16.g*vec3(.56,.52,.46);
    dye=mix(dye,under,shallow*(.55-.36*sheen));
    float foam=smoothstep(.28,.46,ripple)*(.12+.21*shallow)*(still?.16:1.);
-   if(reach!=0){
+   bool frothy=reach!=0;
+#ifdef HOMESTEAD
+   frothy=frothy || rapids>0.;
+#endif
+   if(frothy){
       // A narrow broken crest and an irregular tongue of bubbles.
       // Falling sheets move vertically, regardless of compass direction.
       bool cascade=abs(n.y)<.42;
@@ -766,12 +790,31 @@ void fragment(){
       float across=dot(p.xz,vec2(-tangent.y,tangent.x));
       float along=dot(p.xz,tangent);
       vec2 stream=cascade?vec2(across*7.,-p.y*2.):vec2(across*6.,along*4.);
-      float turbulence=tex(stream-vec2(0.,TIME*3.));
-      float broken=tex(stream*vec2(2.14,2.27)-vec2(.0,TIME*5.7));
+      float turbulence=tex(stream-vec2(0.,clock*3.));
+      float broken=tex(stream*vec2(2.14,2.27)-vec2(.0,clock*5.7));
       float run=dot(fract(p.xz)-.5,tangent);
       float aeration=reach==1?smoothstep(-.09,.54,run):reach==2?.96-.5*run:.31-.42*run;
       if(cascade)aeration=.89;
       float froth=smoothstep(-.24,.39,.58*turbulence+.55*broken+.31*grain+.53*patchwork);
+#ifdef HOMESTEAD
+      if(brook>0.){
+         vec4 corners=mod(floor(rapids/vec4(1.,3.,9.,27.)),3.)*.5;
+         vec2 blend=fract(p.xz-n.xz*.012);
+         vec2 wake=mix(corners.xy,corners.zw,blend.y);
+         float white=mix(wake.x,wake.y,blend.x);
+         float foamline=smoothstep(.046,.96,white*(1.08+.26*mottled+.31*broad));
+         if(brook<1.5)aeration=foamline;
+         else{
+            float streak=smoothstep(-.23,.41,turbulence+.35*broken+.14*mottled+.28*patchwork);
+            froth=mix(froth,streak,.42);
+            aeration=mix(foamline,white,.51)*(brook<2.5?.79:1.);
+         }
+         if(cascade){
+            aeration=.91;
+            dye=mix(dye,vec3(.235,.505,.539),.48);
+         }
+      }
+#endif
       foam=clamp(foam+aeration*(.13+.73*froth),0.,.96);
    }
    dye=mix(dye,vec3(.826,.862,.765),foam);

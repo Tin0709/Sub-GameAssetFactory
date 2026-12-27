@@ -3,6 +3,43 @@ extends SceneTree
 func _initialize():
 	run.call_deferred()
 
+# Read back the actual sheet for both ground passes. Reconstruct shared
+# corner weights independently of the order used by the survey painter.
+func check_rapids(v)->int:
+	var survey=v.mat.get_shader_parameter("survey")
+	if survey!=v.park.get_shader_parameter("survey"):return 1
+	if not v.mat.shader.code.contains("#define HOMESTEAD"):return 0
+	if survey!=v.mat.get_shader_parameter("depth_wash"):return 1
+	var sheet:PackedByteArray=survey.get_image().get_data()
+	var errors=0
+	var count=0
+	var still=0
+	var flowing=0
+	var corners={}
+	var i=v.land.find(4)
+	while i>=0:
+		if i%3==0:
+			var quiet=v.land[i+1]==0
+			if quiet:still+=1
+			else:flowing+=1
+			if sheet[i+1]!=v.land[i+1] or sheet[i+2]!=v.land[i+2]:errors+=1
+			var code=int(sheet[i])
+			if code!=4:
+				count+=1
+				if quiet or code<30 or code>109:errors+=1
+			var value=0 if code==4 else code-29
+			var j=i/3
+			var corner=j+j/v.span.x
+			for offset in [0,1,v.span.x+1,v.span.x+2]:
+				var key=corner+offset
+				if corners.has(key) and corners[key]!=value%3:errors+=1
+				corners[key]=value%3
+				value=value/3
+		i=v.land.find(4,i+1)
+	print("FLOW ",flowing," still ",still," whitewater ",count," corners ",corners.size()," errors ",errors)
+	if (count>0)!=(v.mat.get_shader_parameter("brook")>0.):errors+=1
+	return errors
+
 func run():
 	change_scene_to_file("res://scenes/dev/world/World.tscn")
 	await scene_changed
@@ -11,7 +48,7 @@ func run():
 	var pools=0
 	var reeds=0
 	var clusters=0
-	var errors=0
+	var errors=check_rapids(valley)
 	var saplings=0
 	# Wind weights must start at zero for all the roots. Bound the
 	# number of triangles per clump independent of the density option.

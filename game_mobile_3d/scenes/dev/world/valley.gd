@@ -294,6 +294,37 @@ func footpath_ink(data:PackedByteArray,steps:=true)->int:
 		at=data.find(9,at+1)
 	return count
 
+# Flow and physical depth stay intact. Store four shared foam corners as
+# base-3 digits in the existing material byte, only around real drops.
+func print_rapids(data:PackedByteArray):
+	var points={}
+	var at=land.find(4)
+	while at>=0:
+		if at%3==0 and land[at+1]>=64:
+			var id=at/3
+			var p=Vector2i(id%span.x,id/span.x)
+			var source=land[at+1]>>6
+			var weight=[0.,.37,1.,.36][source]
+			for delta in [Vector2i.ZERO,Vector2i.RIGHT,Vector2i.DOWN,Vector2i.ONE]:
+				var c=p+delta
+				points[c]=points.get(c,0.)+weight
+		at=land.find(4,at+1)
+	var total=0
+	for corner in points:
+		for dir in [Vector2i.ZERO,Vector2i.RIGHT,Vector2i.DOWN,Vector2i.ONE]:
+			var q=corner-dir
+			if q.x<0 or q.y<0 or q.x>=span.x or q.y>=span.y:continue
+			var i=3*(q.y*span.x+q.x)
+			if data[i]!=4:continue
+			var packed=0
+			for offset in [Vector2i.ONE,Vector2i.DOWN,Vector2i.RIGHT,Vector2i.ZERO]:
+				var strength=points.get(q+offset,0.)
+				packed=3*packed+(2 if strength>=2.21 else 1 if strength>=.69 else 0)
+			if packed>0:
+				data[i]=29+packed
+				total+=1
+	return total
+
 func upload_survey(plan):
 	# Upload once, after both the canopy and building passes.
 	var data:PackedByteArray=land
@@ -334,7 +365,15 @@ func upload_survey(plan):
 			ground.set_shader_parameter("lawn_edge",mowing)
 			ground.set_shader_parameter("woodline",version)
 		print("Woodline us ",Time.get_ticks_usec()-start)
-	mat.set_shader_parameter("survey",ImageTexture.create_from_image(Image.create_from_data(span.x,span.y,false,Image.FORMAT_RGB8,data)))
+	var ripples=mode=="World" and mat.shader.code.contains("#define HOMESTEAD") and "old_stream" not in args
+	if ripples:print("Shared whitewater cells ",print_rapids(data))
+	var sheet=ImageTexture.create_from_image(Image.create_from_data(span.x,span.y,false,Image.FORMAT_RGB8,data))
+	mat.set_shader_parameter("survey",sheet)
+	if mat.shader.code.contains("#define HOMESTEAD"):
+		for surface in [mat,park]:
+			surface.set_shader_parameter("depth_wash",sheet)
+			surface.set_shader_parameter("brook",0. if not ripples else 1. if "foam_caps" in args else 2. if "lace" in args else 3.)
+			if "freeze_river" in args:surface.set_shader_parameter("water_clock",4.17)
 
 	if mode=="World" and "--flat-water" not in OS.get_cmdline_user_args():
 		mat.set_shader_parameter("bank_rise",bank_rise())
