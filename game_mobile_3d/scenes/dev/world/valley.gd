@@ -156,7 +156,7 @@ func place_roots(data:PackedByteArray)->int:
 
 # A 2 m swatch of woodland and dry-grass coverage. Use the CPU survey,
 # never a GPU read-back, so walking through a new page cannot change tint.
-func woodline(margin:bool):
+func woodline(margin:bool,compact:bool):
 	var size=span/2
 	var pixels=PackedByteArray()
 	pixels.resize(size.x*size.y*2)
@@ -172,7 +172,11 @@ func woodline(margin:bool):
 			dest+=2
 			point+=6
 	var sheet=Image.create_from_data(size.x,size.y,false,Image.FORMAT_RG8,pixels)
-	sheet.generate_mipmaps()
+	if compact:
+		# Sample only the 4 m average. The existing fine details remain
+		# at full density, without a second bilinear fetch per fragment.
+		sheet.resize(size.x/2,size.y/2,Image.INTERPOLATE_BILINEAR)
+	else:sheet.generate_mipmaps()
 	return ImageTexture.create_from_image(sheet)
 
 # Use only the renderer's rock pixels. The original green channel is
@@ -220,7 +224,7 @@ func upload_survey(plan):
 	if mode=="World" and mat.shader.code.contains("#define HOMESTEAD") and "square_woods" not in args:
 		var start=Time.get_ticks_usec()
 		var version=1. if "woods_wash" in args else 2. if "woods_patches" in args else 3.
-		var mass=woodline(version==3.)
+		var mass=woodline(version==3.,version==3. and "woods_path" not in args)
 		for ground in [mat,park]:
 			ground.set_shader_parameter("thicket",mass)
 			ground.set_shader_parameter("woodline",version)
