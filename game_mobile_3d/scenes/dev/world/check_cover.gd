@@ -38,5 +38,20 @@ func check():
 				empty=false
 		print("FOOT ",i," ",foot," stated ",spruces.widths[i])
 		print("SPRUCE ",i," ",spruces.offsets[i]*mesh.get_aabb()," triangles ",max(mesh.surface_get_array_index_len(0),mesh.surface_get_array_len(0))/3)
+	var oak=preload("field_oaks.gd").new()
+	var present=oak.open()
+	print("OAK viewer ",present)
+	for i in oak.meshes.size():
+		var mesh=oak.meshes[i]
+		var box=oak.offsets[i]*mesh.get_aabb()
+		var foot=AABB()
+		var empty=true
+		for p in mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]:
+			var q=oak.offsets[i]*p
+			if q.y>box.position.y+.065:continue
+			foot=AABB(q,Vector3.ZERO) if empty else foot.expand(q)
+			empty=false
+		print("OAK ",i," ",box," foot ",foot," tris ",mesh.surface_get_array_index_len(0)/3)
+	oak.free()
 	await process_frame
-	quit(int(not found or not loaded))
+	quit(int(not found or not loaded or (not present and "oak" in OS.get_cmdline_user_args())))
