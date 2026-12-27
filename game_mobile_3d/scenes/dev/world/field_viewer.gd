@@ -266,6 +266,7 @@ varying vec3 foliage_world;""")
 		color*=vec3(.91,.977,1.02)+tone*vec3(.52,.29,-.27)+(tip-.5)*vec3(.208,.151,.04);
 	}
 	ALBEDO=color;""")
+			if "flat_roots" not in args:shade.code=local_sky(shade.code)
 			variants[base]=shade
 		use_variant(mat,variants[base])
 		mat.set_shader_parameter("creek_wash",wash)
@@ -280,6 +281,30 @@ varying vec3 foliage_world;""")
 
 # A 50 m tile may be visible from a corner long before its centre.
 # Ease individual plants out before the engine drops their entire batch.
+# The F5 ground receiver expects one texel per square metre. The county
+# already carries filtered cover at the root. Use the measured clear and
+# sheltered sky endpoints without copying a spatial bake from another site.
+func local_sky(src:String)->String:
+	var read="study_ground_sky_at_root = study_ground_sky_mix > 0.0 ? grass_ground_sky(MODEL_MATRIX[3].xz) : vec4(0.0);"
+	var top="vec3 top_color = textureLod(study_grass_root_tiles, vec3(root_uv, 5.0), 0.0).rgb;"
+	assert(src.contains(read) and src.contains(top))
+	src=src.replace("varying vec3 foliage_world;", "uniform bool rooted_sky=false;\nvarying vec3 foliage_world;")
+	src=src.replace(read,"""vec3 creek_root=vec3(0.);
+	if(rooted_sky && !IN_SHADOW_PASS){
+		creek_root=textureLod(pasture,(MODEL_MATRIX[3].xz+.5-county.xy)/county.zw,0.).rgb;
+	}
+	float shelter=smoothstep(.16,.77,creek_root.r)*.32+.68*creek_root.b;
+	study_ground_sky_at_root=vec4(mix(vec3(.1028,.1917,.3030),vec3(.0541,.0978,.1436),shelter),float(rooted_sky));""")
+	var canopy="study_canopy_sky_at_root = gaf_ground_canopy_sky(study_raw_canopy_sky);"
+	src=src.replace(canopy,canopy+"""
+	if(rooted_sky)study_canopy_sky_at_root*=1.-sky_block*creek_root.b*.87;""")
+	src=src.replace(" * open_sky;"," * (rooted_sky?1.:open_sky);")
+	# Match the current meadow's own base, harvest and forest pigments.
+	# The palette amount follows F5 even though its terrain array is absent.
+	return src.replace(top,"""float dry=smoothstep(.08,.95,(creek_root.g-.502)*2.01);
+		vec3 cap=mix(mix(sole_green,sole_hay,dry),sole_shade,smoothstep(.14,.81,creek_root.r));
+		vec3 top_color=cap*cap;""")
+
 var grass_reach=0
 func cover_variant(src:String)->String:
 	if not grass_reach:return src

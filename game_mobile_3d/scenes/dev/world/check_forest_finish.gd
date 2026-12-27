@@ -333,6 +333,17 @@ func run():
 			var row=Clock.unpack(src,h%1440)[h%Clock.STEP]
 			var env=w.camera.environment
 			check_value("clock",look.hour,(h%1440)/60.)
+			var visitor=w.valley.flora.viewer
+			if visitor and visitor.blades and "flat_roots" not in w.args:
+				var attached=0
+				for plant in visitor._plants:
+					if not plant.get_shader_parameter("tinted_grass") or not plant.get_shader_parameter("pasture"):continue
+					check_value("local sky",plant.get_shader_parameter("rooted_sky"),true)
+					check_value("root palette",plant.get_shader_parameter("study_grass_root_palette"),row.roots[6])
+					check_value("ground mix",plant.get_shader_parameter("study_ground_sky_mix"),row.roots[0].w)
+					check_value("twilight",plant.get_shader_parameter("study_twilight_ground_ambient"),row.roots[8])
+					attached+=1
+				check_value("ground coverage",attached>0,true)
 			check_keys(w.lighting.sun,Track.LIGHT,row.light[0])
 			check_keys(w.lighting.sun,Clock.SHADOW,row.sun)
 			check_keys(env,Track.SKY,row.light[1])

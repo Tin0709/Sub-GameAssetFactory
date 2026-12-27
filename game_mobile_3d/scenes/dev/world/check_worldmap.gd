@@ -69,6 +69,20 @@ func run():
 			return
 		if record:frames.append(row)
 		if minute not in checks:continue
+		if "blades" in args:
+			var grass=sc.plants.grass_light
+			print("GRASS ",minute," ",grass._ground_sky_state," ",grass._grass_shade_color," ",grass._turf_ambient_color," ",grass._grass_root_tone," ",grass._grass_ground_tone," ",grass._sky_height," ",grass._grass_root_palette," step ",grass._step_coverage," sky ",grass._twilight_ambient)
+			if minute==930 and grass._ground_sky:
+				var tex=grass._ground_sky.get_image()
+				var incident:Array[Color]=[]
+				for z in tex.get_height():
+					for x in tex.get_width():
+						var pixel=tex.get_pixel(x,z)
+						if pixel.a>.95:incident.append(pixel)
+				incident.sort_custom(func(a,b):return a.get_luminance()<b.get_luminance())
+				print("GRASS diffuse ",tex.get_size()," ",tex.get_format()," ",incident.size())
+				if not incident.is_empty():
+					for t in [.02,.15,.45,.75,.92,.99]:print("GRASS p ",t," ",incident[int(t*incident.size())])
 		if "probe" in args:
 			var shaft=sc.directional_air
 			print("SHAFT ",minute," ",shaft.available()," ",shaft.parameters().slice(0,8)," ",sc._directional_mist_response())

@@ -55,6 +55,13 @@ var cached_lamp=0.
 var cached_shadow=[]
 var original_plants={}
 const BLADE=["grass_blade_gain","study_grass_shadow_height","study_grass_shadow_tip_taper","study_grass_shadow_footprint","study_grass_shadow_wind","study_grass_sunlight_stability","study_grass_direct_light","study_grass_night_albedo"]
+const ROOTS=["rooted_sky","study_ground_sky_scale","study_ground_sky_mix","study_grass_shade_color","turf_ambient_color","study_grass_root_tone","study_grass_ground_tone","study_grass_sky_height","study_grass_root_palette","grass_step_coverage","study_twilight_ground_ambient"]
+func apply_roots(plant):
+	if not row.has("roots") or row.roots.is_empty() or not plant.get_shader_parameter("pasture") or "flat_roots" in level.args:return
+	var r=row.roots
+	var state=r[0]
+	var values=[true,Vector3(state.x,state.y,state.z),state.w,r[1],r[2],r[3],r[4],r[5],r[6],r[7],r[8]]
+	for i in ROOTS.size():plant.set_shader_parameter(ROOTS[i],values[i])
 var elapsed=0.
 var last_y=INF
 var sky_key=Vector3.ZERO
@@ -423,8 +430,9 @@ func sync():
 			if not plant.get_shader_parameter("tinted_grass"):continue
 			if not original_plants.has(plant):
 				original_plants[plant]={}
-				for key in BLADE:original_plants[plant][key]=plant.get_shader_parameter(key)
+				for key in BLADE+ROOTS:original_plants[plant][key]=plant.get_shader_parameter(key)
 			for i in BLADE.size():plant.set_shader_parameter(BLADE[i],l[3+i])
+			apply_roots(plant)
 	var vapor=0.
 	if pockets.stronger and fog_on and row.has("road_air") and not row.road_air.is_empty() and "dry_post" not in level.args:
 		var dusk=preload("blue_hour.gd").phase(hour*60.)

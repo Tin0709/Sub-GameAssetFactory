@@ -30,9 +30,15 @@ static func read(level):
 	# Neither the original atlas nor the original placement indices apply to this terrain.
 	var sunlight=sc.directional_air.parameters().slice(0,4)
 	var response=sc._directional_mist_response()
+	var grass=sc.plants.grass_light if sc.plants else null
+	var roots=[]
+	if grass and grass.active:
+		roots=[grass._ground_sky_state,grass._grass_shade_color,grass._turf_ambient_color,
+			grass._grass_root_tone,grass._grass_ground_tone,grass._sky_height,grass._grass_root_palette,
+			grass._step_coverage,grass._twilight_ambient]
 	var point=Track.read_values(sc._player_light,TORCH)
 	point.append(sc._player_light.shadow_opacity if sc._player_light.shadow_enabled else 0.)
-	return {"sunlight":sunlight,"response":response,"road_air":source.slice(3) if not source.is_empty() else source,"torch":point,"light":light,"sky":before,"fx":Track.read_values(fx,FX),"sun":Track.read_values(level.get_node("Sun"),SHADOW),
+	return {"roots":roots,"sunlight":sunlight,"response":response,"road_air":source.slice(3) if not source.is_empty() else source,"torch":point,"light":light,"sky":before,"fx":Track.read_values(fx,FX),"sun":Track.read_values(level.get_node("Sun"),SHADOW),
 		"mist":mist,"signals":values,"base":sc.mist._base,"lut":env.adjustment_color_correction.resource_path,
 		"scatter":scatter,"regions":Vector3(sc.mist._local_gain,sc.mist._other_local_gain,sc.mist._additional_gain),
 		"night":sc.mist._additional_region==level.night_mist_region,
@@ -59,6 +65,7 @@ const SOURCES=[
 	"scenes/WorldMap.tscn","scenes/dev/map_and_gameplay/forest_track.gd",
 	"scripts/world_map_showcase.gd","scripts/world_map_showcase_palette.gd",
 	"scripts/world_map_forest_atmosphere.gd","scripts/world_map_ambient_recipe.gd",
+	"scenes/dev/actions_stuff_research/overworld_fidelity_v001/world_map_grass_light.gd",
 	"scripts/world_map_directional_air.gd",
 	"scripts/world_map_path_lamppost.gd","scripts/world_map_forest_path_light.gd",
 	"scripts/world_map_atmosphere_volume.gd","scripts/world_map_phase_finish.gd",
@@ -68,7 +75,7 @@ const SOURCES=[
 	"assets/graphics/biomes/forest_reference.tres","assets/graphics/biomes/forest_overcast.tres",
 	"assets/graphics/biomes/grass_blade_daylight.tres"]
 static func signature():
-	var keys=PackedStringArray(["clock4.4",Engine.get_version_info().string])
+	var keys=PackedStringArray(["clock4.5",Engine.get_version_info().string])
 	for path in SOURCES:
 		var digest=FileAccess.get_sha256("res://"+path)
 		if digest.is_empty():return ""
@@ -125,6 +132,7 @@ static func local(status:Dictionary={}):
 
 static func valid(row):
 	if not row is Dictionary or not row.has_all(["scatter","regions","night","poles","mist","light","fx","sky","sun","signals","sky_rgb","lut","tile","order","radius","spawn_y","base","noise","kernel"]):return false
+	if row.has("roots") and (not row.roots is Array or row.roots.size() not in [0,9]):return false
 	if row.has("sunlight") and (not row.sunlight is PackedFloat32Array or row.sunlight.size()!=4 or not row.get("response") is Vector2):return false
 	if row.has("road_air") and (not row.road_air is PackedFloat32Array or row.road_air.size() not in [0,9]):return false
 	if row.lut!="res://assets/graphics/meadow_daylight_v5/day_balanced.res" or row.sky.size()!=Track.SKY.size()+MORE.size():return false

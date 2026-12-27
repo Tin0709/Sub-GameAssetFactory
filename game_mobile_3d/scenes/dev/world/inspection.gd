@@ -1120,6 +1120,24 @@ func run(w,path):
 			Engine.time_scale=speed
 			air.path_light_provider=original
 		return
+	if "meadow_clock" in w.args:
+		var v=w.valley.flora.viewer
+		if v and v.blades:still_grass(v)
+		for key in ["lawn","fir","grove","valley","water"]:
+			fog_camera(w,key)
+			await wait_frames(28)
+			var speed=Engine.time_scale
+			Engine.time_scale=0.
+			for m in [390,720,930,1180,1260]:
+				w.set_hour(m)
+				await snap(w,path,"%s-%04d"%[key,m])
+				if key=="lawn" and v:
+					for plant in v._plants:
+						if plant.get_shader_parameter("tinted_grass"):
+							print("GRASS ",m," ",plant.get_shader_parameter("rooted_sky")," ",plant.get_shader_parameter("study_ground_sky_mix")," ",plant.get_shader_parameter("study_grass_root_palette"))
+							break
+			Engine.time_scale=speed
+		return
 	if "beam_pair" in w.args:
 		var v=w.valley.flora.viewer
 		if v and v.blades:still_grass(v)
