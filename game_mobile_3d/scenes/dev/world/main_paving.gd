@@ -16,6 +16,7 @@ func build(plan):
 	customer_lot()
 	receiving()
 	opposite_walk()
+	alder_stop()
 	p.frame=saved
 
 func slab(left,right,near_z,far_z,tint,top):
@@ -157,9 +158,45 @@ func opposite_walk():
 	walk(-42.5,-39.525,17.80,19.18)
 	channel(-42.5,-39.525,-1)
 	for z in [17.96,19.09]:p.box(-37.3,-.014,z,4.21,.019,.14,PAINT)
-	walk(-35.075,-18.,17.80,19.18)
+	walk(-35.075,-23.23,17.80,19.18)
+	walk(-23.23,-20.77,17.80,19.18)
+	walk(-20.77,.70,17.80,19.18)
 	channel(-35.075,-24.20,-1)
 	cut(-24.20,-21.80,-1)
-	channel(-21.80,-18.,-1)
+	channel(-21.80,.70,-1)
 	inlet(-29.75,-1)
 	bed(-34.98,-24.20,16.16,17.80)
+
+func alder_stop():
+	# Short walk from the marked shop aisle to the zebra, flaring into a
+	# waiting area beside the community phone. The east return doubles as
+	# the way home from the till on the other side of the row.
+	walk(-23.23,-20.77,14.24,17.80,true)
+	walk(-20.77,-2.12,14.24,16.16)
+	walk(-2.12,-.29,11.05,17.8,true)
+	walk(-11.04,-6.53,16.16,17.80)
+	slab(-16.1,-11.1,13.,14.24,"ad9e89",-.05)
+	slab(-11.1,-7.74,13.,14.24,"c2b499",.003)
+	slab(-23.32,-20.68,11.05,14.24,"817d76",-.04)
+	for i in 5:p.box(-22,-.007,11.77+i*.5,2.32,.012,.235,"e9e2cc")
+	for z in [17.96,19.09]:p.box(3.5,-.014,z,5.36,.019,.142,PAINT)
+	walk(6.3,10.6,17.80,19.18)
+	channel(6.3,10.6,-1)
+	bed(-6.53,-2.12,16.16,17.8)
+	bed(-28.93,-25.48,11.8,13.67)
+	bed(-7.31,-2.76,11.97,13.63)
+	p.frame=Transform3D(Basis.IDENTITY,Vector3(-9.37,.003,13.834))
+	preload("mill_sidewalk.gd").bench(p)
+	p.frame=Transform3D.IDENTITY
+	# Small county bus marker, readable from the opposite side of Mill.
+	var x=-7.21
+	p.wall(x,1.16,17.4,.103,2.32,.103)
+	p.shade(x,17.4,.16,.16,.29,.82)
+	p.box(x,1.16,17.4,.093,2.32,.093,"636859")
+	p.box(x,2.07,17.5,.59,.745,.11,"ede0c2")
+	p.box(x,2.071,17.56,.523,.658,.025,"265457")
+	p.box(x,2.12,17.587,.375,.347,.033,PAINT)
+	p.box(x,2.141,17.61,.306,.159,.021,"24454a")
+	for side in [-1.,1.]:
+		p.box(x+side*.114,1.917,17.59,.07,.092,.026,PAINT)
+		p.box(x+side*.114,2.015,17.61,.061,.043,.014,"b5603a")

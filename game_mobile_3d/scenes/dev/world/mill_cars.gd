@@ -16,22 +16,41 @@ const CUSTOMERS=[[-5,0,"567076"],[-2,2,"aa503b"],[1,1,"46645a"],[2,0,"cbad87"]]
 
 static func build(p):
 	var saved=p.frame
-	for bay in SLOTS:
+	# Stock sectors straddle both sides of Mill. Their AABBs span 32 m
+	# and stay visible from inside the opposite shop. Reuse the street kit
+	# batch builder, with a separate non-roof key per parking row.
+	var street=p.sectors
+	var compact="wide_bays" not in OS.get_cmdline_user_args()
+	if compact:p.sectors={}
+	for i in SLOTS.size():
+		var bay=SLOTS[i]
 		p.place(bay[0],bay[1],bay[2])
 		p.frame.origin.y=bay[3]
 		if bay[5]==2:preload("mill_pickup.gd").pickup(p,bay[4])
 		else:wagon(p,bay[4],bay[5]==1)
+		if compact and i%2==1:
+			finish_row(p,street,Vector3i(-2,2,1 if bay[1]>30 else 0))
 	for bay in CUSTOMERS:
 		var x=-16.+bay[0]*2.86+2.58
 		p.place(x,7.42,179. if bay[0]==1 else 0.)
 		p.frame.origin.y=-.025
 		# The market uses its own yard material. Inset undersides keep
 		# the tyres grounded here even when sun shadows are culled.
-		p.box(0,.005,0,1.86,.01,4.245,"6a645c")
-		p.box(0,.012,0,1.677,.008,3.948,"524f4c")
+		p.box(0,.005,0,1.667,.01,3.805,"6b665e")
+		p.box(0,.012,0,1.452,.008,3.42,"57524e")
 		if bay[1]==2:preload("mill_pickup.gd").pickup(p,bay[2])
 		else:wagon(p,bay[2],bay[1]==1)
+	if compact:
+		finish_row(p,street,Vector3i(-1,2,0))
+		p.sectors=street
 	p.frame=saved
+
+static func finish_row(p,street,key):
+	var parts=[]
+	for group in p.sectors.values():parts.append_array(group)
+	assert(not street.has(key))
+	street[key]=parts
+	p.sectors.clear()
 
 static func wagon(p,paint:String,estate:bool):
 	var lower=Color(paint).darkened(.19)

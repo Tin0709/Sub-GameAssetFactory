@@ -2,6 +2,8 @@ extends "check_roads.gd"
 ## Verify the loaded block with the same swept boxes used by county traffic.
 ## Occupied bays are tested up to the bumper. Vacant bays take a full car.
 const ROUTES=[
+	[Vector2(-22.,15.12),Vector2(-1.17,15.12),Vector2(-1.17,11.)],
+	[Vector2(-15.,15.26),Vector2(-9.,15.26),Vector2(-9.,18.5)],
 	[Vector2(-58.5,11.24),Vector2(-58.5,18.51),Vector2(-59.2,19.76),Vector2(-59.2,30.),Vector2(-30.,30.)],
 	[Vector2(-59.99,30.),Vector2(-60.22,47.8),Vector2(-31.,47.8)],
 	[Vector2(-27.,31.9),Vector2(-27.,51.),Vector2(-41.,51.)],
@@ -19,6 +21,7 @@ func run():
 	probe.exclude=[world.street.player.get_rid()]
 	var plan=world.street.plan
 	var spill=plan.get_node("Miller interrupted delivery")
+	var flyer=plan.get_node("Alder event flyer")
 	var sheet=plan.clay.get_shader_parameter("contacts").get_image()
 	for pt in [Vector2(-63.5,37.39),Vector2(-36.4,53.12),Vector2(-41.17,53.77)]:
 		var tone=sheet.get_pixelv(Vector2i((pt+Vector2.ONE*112.)*4.)).r
@@ -29,7 +32,7 @@ func run():
 		var aged=phase==1
 		if plan.market.aged!=aged:world.cycle_state()
 		for i in 4:await physics_frame
-		if spill.visible!=aged or plan.outbreak.get_child_count()!=5:failed+=1
+		if spill.visible!=aged or flyer.visible==aged or plan.outbreak.get_child_count()!=5:failed+=1
 		section("Rear access",[Vector2(-66.,50.),Vector2(-10.,50.)],2.54,6.15,3.21)
 		section("Food aisle",[Vector2(-35.,2.),Vector2(3.,2.)],2.18,4.84,1.9)
 		for i in 5:

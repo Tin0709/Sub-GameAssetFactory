@@ -185,8 +185,14 @@ func pose(w,entry):
 	w.street.pitch=-asin(diff.normalized().y)
 	w.valley.refresh(w.fly,true)
 const MILL_BLOCK={
+	"call":[-16.5,1.46,17.81,-13.78,1.14,13.46],
+	"pickup":[-6.26,1.59,22.52,-11.55,1.2,13.22],
+	"exchange":[-12.49,0.,15.32],
 	"shopping":[-31.,1.61,2.,-18.,1.19,8.],
 	"bell":[-71.,1.51,19.44,-55.,.89,15.],
+	"swale":[-632.,14.,-202.,-615.,-1.,-233.],
+	"tongue":[-651.,10.,-234.,-612.,-1.,-239.],
+	"oxeye":[-584.,9.,-212.,-593.,1.,-243.],
 	"branch":[-625.,29.,-191.,-615.,1.,-257.],
 	"brook":[-570.,11.,-267.,-587.,0.,-292.],
 	"branch_eye":[-600.,5.66,-279.,-605.,.7,-221.],
@@ -220,7 +226,7 @@ func mill_camera(w,key):
 	if view.size()==3:
 		w.set_camera(0)
 		w.teleport(view[0],view[2])
-		w.street.orbit=2.64 if key=="walk" else 2.51
+		w.street.orbit=.39 if key=="exchange" else 2.64 if key=="walk" else 2.51
 		w.street.pitch=.71
 		w.street.zoom=.48
 	else:

@@ -123,14 +123,15 @@ func market_delivery()->void:
 	road(4,2,14,2,5.6,"lane")
 	road(-37.3,2,-37.3,20,4.45,"lane")
 	road(3.5,10,3.5,20,5.6,"lane")
-	patch(-16,15.2,25,1.92,"ccbfa9",-.046)
-	patch(-22,17.8,2.45,4.04,"ccbfa9",-.044)
-	patch(-22,12.61,2.64,3.29,"817d76",-.04)
-	for i in 5:
-		box(-22,-.007,11.87+i*.5,2.32,.012,.235,"e9e2cc")
-	for x in [-28,-12,-5]:
-		patch(x,12.94,3.27,1.17,"80694b",-.052)
-		for j in 5:box(x-1.2+j*.6,.28,12.94,.595,.59+.14*cos(j),.96,"608345")
+	if not mill_block:
+		patch(-16,15.2,25,1.92,"ccbfa9",-.046)
+		patch(-22,17.8,2.45,4.04,"ccbfa9",-.044)
+		patch(-22,12.61,2.64,3.29,"817d76",-.04)
+		for i in 5:
+			box(-22,-.007,11.87+i*.5,2.32,.012,.235,"e9e2cc")
+		for x in [-28,-12,-5]:
+			patch(x,12.94,3.27,1.17,"80694b",-.052)
+			for j in 5:box(x-1.2+j*.6,.28,12.94,.595,.59+.14*cos(j),.96,"608345")
 	for x in [-42.,8.]:
 		for z in [-22.,-10.,9.]:tree(x,z,6.6)
 	for x in [-38,4]:tree(x,-39,8.)
@@ -242,6 +243,7 @@ func build(_index:int)->void:
 			preload("mill_sidewalk.gd").build(self)
 			preload("mill_cars.gd").build(self)
 			preload("mill_beds.gd").build(self)
+			preload("alder_exchange.gd").build(self)
 	if not trial and "open_gardens" not in OS.get_cmdline_user_args():
 		terrain.flora.borders.arrange(self)
 	if not trial:

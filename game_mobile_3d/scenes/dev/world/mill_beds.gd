@@ -42,6 +42,14 @@ static func build(p):
 	tuft(p,-27.31,17.16,-2.28)
 	tuft(p,-26.10,16.91,.91,0)
 	tuft(p,-25.68,16.99,2.81)
+	for garden in [[-27.21,12.67,3],[-5.,12.84,5],[-4.48,16.95,4]]:
+		var x=garden[0]
+		var z=garden[1]
+		mulch(p,x,z,garden[2]*.68,.74)
+		for i in garden[2]:
+			var u=x+(i-(garden[2]-1)*.5)*.68
+			plant(p,u,z+.085*sin(u),SHRUB,.68+.19*cos(i+z),u)
+			if i%2==0:tuft(p,u+.16,z+.235,sin(x),i%3)
 	p.frame=saved
 
 static func mulch(p,x,z,w,d):
