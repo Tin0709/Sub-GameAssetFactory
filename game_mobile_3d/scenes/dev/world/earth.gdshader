@@ -1047,9 +1047,10 @@ void fragment(){
        if(n.y>.52){
           // Warmer hay and cooler undergrowth share the same stepped marks.
           float dry=clamp(.5+patchwork+.38*broad+climate.x-climate.y,0.,1.);
-          float wear=print_ink.g*smoothstep(-.27,.37,.13+patchwork-.39*broad);
+          vec3 grass_stamp=print_ink.rgb;
+          float wear=meadow_wear(grass_stamp,smoothstep(-.27,.37,.13+patchwork-.39*broad));
           if(k==13)wear*=.18;
-          vec3 sod=meadow_paint(dye,print_ink.rgb,dry,woodland,wear,k==13?.47:.86);
+          vec3 sod=meadow_paint(dye,grass_stamp,dry,woodland,wear,k==13?.47:.86);
           dye=mix(dye,sod,amount);
        }else{
           dye+=amount*(pigment.x*vec3(.131,.097,.052)+pigment.z*vec3(.19,.163,.094));

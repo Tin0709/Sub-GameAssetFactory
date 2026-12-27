@@ -10,7 +10,13 @@ vec3 painted_turf(vec3 base, vec2 xz, float lod) {
     vec3 stamp=textureLod(meadow_page,xz*.125,lod).rgb;
     vec3 pigment=sqrt(max(base,vec3(0.)));
     float dry=smoothstep(.54,.96,pigment.r/max(.001,pigment.g));
-    vec3 paint=meadow_paint(pigment,stamp,dry,0.,stamp.g*.45,.48);
+    // Imported maps have no Creek wash plate. Two oblique, continuous
+    // fields vary soil and shoots without another texture or map bake.
+    vec2 phase=vec2(dot(xz,vec2(.106,.048)),dot(xz,vec2(-.064,.133)));
+    vec2 zone=abs(fract(phase)-.5);
+    float exposed=smoothstep(.23,.79,zone.x+zone.y);
+    float wear=meadow_wear(stamp,exposed);
+    vec3 paint=meadow_paint(pigment,stamp,dry,0.,wear*.69,.48);
     return mix(base,paint*paint,meadow_print*green);
 }
 

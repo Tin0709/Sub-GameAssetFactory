@@ -1,3 +1,10 @@
+// Break up the repeated page in broad regions. Keep the little paired
+// leaf marks together and reserve the strongest ones for sheltered turf.
+float meadow_wear(inout vec3 stamp, float exposure) {
+    stamp.b = .502 + (stamp.b - .502) * mix(1.14,.17,exposure*exposure);
+    return stamp.g * exposure;
+}
+
 // World-space turf pigment. Incoming and outgoing colours are in the
 // palette's display space. Keep light response outside the paint pass.
 vec3 meadow_paint(vec3 base, vec3 stamp, float dry, float woods, float wear, float amount){
