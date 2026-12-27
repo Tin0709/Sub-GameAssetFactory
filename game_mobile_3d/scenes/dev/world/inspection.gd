@@ -184,6 +184,31 @@ func pose(w,entry):
 	w.street.orbit=atan2(-diff.x,-diff.z)
 	w.street.pitch=-asin(diff.normalized().y)
 	w.valley.refresh(w.fly,true)
+const MILL_BLOCK={
+	"district":[-158.,91.,-96.,-34.,0.,21.],
+	"corner":[-83.,26.,-8.,-43.,1.7,30.],
+	"front":[-33.,1.59,19.,-45.,2.37,31.],
+	"jade_eye":[-57.,1.55,29.98,-38.,1.45,29.64],
+	"back":[-18.,15.,65.,-45.,.65,46.],
+	"rear":[-56.,1.6,50.76,-32.,1.68,47.8],
+	"roof":[-22.,16.,30.,-44.,4.8,39.],
+	"loading":[-29.,2.1,48.4,-40.,1.,52.1],
+	"parking":[-78.,8.3,30.,-61.,.45,40.],
+	"junction":[-12.,8.,14.,-29.,0.,29.],
+	"block":[-44.,78.,32.,-44.,0.,32.25],
+	"west":[-80.,1.57,23.,-35.,1.8,28.],
+	"porches":[-86.,14.,120.,-55.,1.,119.],
+	"walk":[-43.,0.,30.],
+	"bay":[-43.,0.,50.]}
+func mill_camera(w,key):
+	var view=MILL_BLOCK[key]
+	if view.size()==3:
+		w.set_camera(0)
+		w.teleport(view[0],view[2])
+		w.street.orbit=2.64 if key=="walk" else -.73
+		w.street.pitch=.71
+		w.street.zoom=.48
+	else:pose(w,view)
 const STILL={
 	"pier":[-474.,-.04,322.47,-482.,-.92,349.],
 	"millrun":[657.,2.97,24.,651.,-2.55,8.],
@@ -1296,6 +1321,18 @@ func run(w,path):
 			for minute in ([720,1180] if "hours" in w.args else [720]):
 				w.set_hour(minute)
 				await snap(w,path,"%s-%04d"%[tag,minute])
+		return
+	if "mill_block" in w.args:
+		for aged in ([false,true] if "eras" in w.args else ["outbreak" in w.args]):
+			if w.street.plan.market.aged!=aged:w.cycle_state()
+			for tag in MILL_BLOCK:
+				if "select" in w.args and tag not in w.args:continue
+				mill_camera(w,tag)
+				await wait_frames(25)
+				for minute in ([930,1260] if "hours" in w.args else [930]):
+					w.set_hour(minute)
+					await wait_frames(10)
+					await snap(w,path,"%s%s-%04d"%[tag,"-after" if aged else "",minute])
 		return
 	if "flight_rim" in w.args:
 		# The base of the hill silhouette should blend into the last
@@ -2526,12 +2563,16 @@ func measure(w,path):
 		if roof_run:shots=["lanterns"]
 		if "air_speed" in w.args:shots=COUNTER_WALK if "glass_walk" in w.args else ["fir"] if "fir_hold" in w.args else FOG_WALK.keys()
 		if "curb_speed" in w.args:shots=["post","walk","high","cross","mail"]
+		if "mill_cost" in w.args:shots=["corner","rear","parking","front","walk","bay"]
 		if "sprint" in w.args:shots=["travel","boost"]
 		if "narrow" in w.args:w.valley.frame_budget_usec=640
 		if w.mode!="World":shots=["dairy","forest","farm"]
 		for key in shots:
-			var entry=GREEN_WALK[key] if "park_speed" in w.args else BLUE_HOUR[key] if "lane_speed" in w.args else [] if "air_speed" in w.args else CURBS[key] if "curb_speed" in w.args else [] if fit_doors or tuft or county_edge else MILL_WALK[key] if "row_speed" in w.args else [] if ford or "timberspeed" in w.args else wild_view(w,key) if "wilds" in w.args else garden_view(w,key) if "gardenspeed" in w.args else STILL[key] if "poolbench" in w.args else MERCURY[key] if mercury else [] if "lampspeed" in w.args else SKYLINE[key] if "skyline" in w.args or "pine_ascent" in w.args else treeline(w,key) if crowns else SPOTS["town" if key=="night" else "driver" if key in ["travel","boost"] else key]
-			if "lane_speed" in w.args or "park_speed" in w.args:
+			var entry=MILL_BLOCK[key] if "mill_cost" in w.args else GREEN_WALK[key] if "park_speed" in w.args else BLUE_HOUR[key] if "lane_speed" in w.args else [] if "air_speed" in w.args else CURBS[key] if "curb_speed" in w.args else [] if fit_doors or tuft or county_edge else MILL_WALK[key] if "row_speed" in w.args else [] if ford or "timberspeed" in w.args else wild_view(w,key) if "wilds" in w.args else garden_view(w,key) if "gardenspeed" in w.args else STILL[key] if "poolbench" in w.args else MERCURY[key] if mercury else [] if "lampspeed" in w.args else SKYLINE[key] if "skyline" in w.args or "pine_ascent" in w.args else treeline(w,key) if crowns else SPOTS["town" if key=="night" else "driver" if key in ["travel","boost"] else key]
+			if "mill_cost" in w.args:
+				mill_camera(w,key)
+				w.set_hour(1260 if "dark" in w.args else 930)
+			elif "lane_speed" in w.args or "park_speed" in w.args:
 				pose(w,entry)
 				w.set_hour(1180)
 			elif "air_speed" in w.args:
