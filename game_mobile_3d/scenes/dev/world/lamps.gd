@@ -77,11 +77,13 @@ static func promenade(plan):
 		plan.path_lamps.append(l)
 	plan.frame=Transform3D.IDENTITY
 
+var reed_light:SpotLight3D
 var dispatch_light:SpotLight3D
 var walkway=[]
 var court
 func build(plan):
 	if "dark_counter" not in OS.get_cmdline_user_args():stores(plan)
+	reed_light=plan.get_node_or_null("Reed lettering")
 	dispatch_light=plan.get_node_or_null("Briar dispatch sign")
 	walkway=plan.path_lamps
 	var grid=Image.create(128,64,false,Image.FORMAT_RGBA8 if walkway else Image.FORMAT_RG8)
@@ -156,6 +158,9 @@ func spectrum(fixtures,wet:bool,args)->float:
 
 func dim(power:float,evening:=0.):
 	if court:court.dim(power,evening)
+	if reed_light:
+		reed_light.visible=power>.001
+		reed_light.light_energy=power*.82
 	if dispatch_light:
 		dispatch_light.visible=power>.001
 		dispatch_light.light_energy=power*.57

@@ -123,10 +123,10 @@ const SHOALS=[
 	[-576,-281,1.72,.23,3],[-575,-282,.82,.11,2],
 	[-571,-278,1.35,.24,1],[-570,-277,1.86,.39,1],[-568,-276,.93,.14,0],
 	[-564,-284,1.32,.22,0],[-563,-284,2.13,.35,3]]
-static func shingle(grove,groups):
+static func shingle(grove,groups,sites=SHOALS):
 	var map=grove.map
 	var stones=groups.get(18,[])
-	for site in SHOALS:
+	for site in sites:
 		var idx=map.index(site[0],site[1])
 		if map.land[idx*3]!=4 or not map.land[idx*3+1]:continue
 		var depth=roundf((map.land[idx*3+2]-128.)/34.)*.5-.05

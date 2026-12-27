@@ -107,6 +107,10 @@ func run():
 		for id in [17,18]:
 			for t in state[0].get(id,[]):
 				var p=t.origin
+				# Keep the casting line across the last dirt tread clear.
+				if id==17 and p.x>=651. and p.x<656. and p.z>=49. and p.z<52. and "bare_landing" not in OS.get_cmdline_user_args():
+					print("REED shoreline ",p)
+					errors+=1
 				if valley.kind(p.x,p.z)!=4:continue
 				var index=3*valley.index(p.x,p.z)
 				var still=valley.land[index+1]==0

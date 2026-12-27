@@ -1013,6 +1013,8 @@ func seed_strip(key:Vector2i,state:Array,rows:int=10):
 	if state[1]==50:
 		if key==Vector2i(-600,-300) and map.mode=="World" and "bare_rapids" not in OS.get_cmdline_user_args():
 			HighFork.shingle(self,groups)
+		if key.x in [600,650] and key.y in [0,50] and map.mode=="World" and "bare_landing" not in OS.get_cmdline_user_args():
+			ReedBank.landing(self,key,groups)
 		borders.populate(key,state,viewer)
 
 # One shared variant per visible wood batch. Do not split the draw

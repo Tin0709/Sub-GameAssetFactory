@@ -185,6 +185,10 @@ func pose(w,entry):
 	w.street.pitch=-asin(diff.normalized().y)
 	w.valley.refresh(w.fly,true)
 const MILL_BLOCK={
+	"reed_side":[683.6,4.8,31.17,674,1.38,40.2],
+	"reed_slate":[674.62,1.52,34.7,671.1,1.27,37.6],
+	"reed_cast":[655.3,-1.62,50.22,641.7,-2.13,47.5],
+	"reed_lamp":[675,1.77,34,674,2.94,40.9],
 	"reed_cut":[640,1.2,42,627,-1,49],
 	"reed_up":[652,-0.15,50,634,-1.4,44],
 	"reed_down":[645,-1.1,59,659,-0.8,65],

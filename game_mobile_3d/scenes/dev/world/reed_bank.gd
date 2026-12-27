@@ -26,3 +26,18 @@ const FLOWERS=[
 	[627,39,7.,2.09,10,-2],[632,46,4.7,2.21,6,2],[624,55,6.3,1.91,8,-1],
 	[618,63,7.8,2.53,9,2],[614,72,6.,1.36,8,-2],[684.4,40,5.2,1.4,7,2]
 ]
+
+# Two openings among the cattails. Filter the final batch rather than
+# skipping random draws and rearranging the rest of the bank at each cut.
+const CAST=Rect2(651,49,5,3)
+const RECESS=Rect2(638,42,6,4)
+const SHOAL=[[642,44,1.44,.22,2],[643,43,1.94,.38,1],[644,45,.83,.076,3]]
+static func landing(grove,key,groups):
+	var gap=CAST if key.x==650 else RECESS
+	if groups.has(17):
+		var stalks=groups[17]
+		for i in range(stalks.size()-1,-1,-1):
+			var pt=stalks[i].origin
+			if gap.has_point(Vector2(pt.x,pt.z)):stalks.remove_at(i)
+	if key==Vector2i(600,0):
+		preload("high_fork.gd").shingle(grove,groups,SHOAL)

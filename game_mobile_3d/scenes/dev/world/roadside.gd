@@ -111,7 +111,10 @@ func waymark(x,z,yaw,title):
 		p.box(0,1.04+.135*row,.12,1.22,.131,.1,["553825","67442a"][row])
 	for side in [-.54,.54]:
 		p.box(side,1.105,.173,.031,.031,.013,"aea082")
-	county.road_label(title,Vector3(0,1.105,.18),.00355)
+	var words=county.road_label(title,Vector3(0,1.105,.18),.00355)
+	if title=="BANK ACCESS" and p.mill_block:
+		words.shaded=true
+		words.modulate=Color("f4e6c2")
 
 func stop(street,offset,setback:=0.):
 	var x=setback if setback>0. else 6.78 if street=="ELM ST" else 5.64 if offset>7. else 4.64

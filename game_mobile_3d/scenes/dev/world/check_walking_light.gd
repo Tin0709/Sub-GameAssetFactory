@@ -178,8 +178,14 @@ func check_homes(w):
 				assert((s.plan.clay.get_shader_parameter("counter_watts")>0.)==shining)
 				for receiver in sills:
 					assert(receiver.get_shader_parameter("sill_power")==w.valley.mat.get_shader_parameter("house_power"))
+				var grid_lit=not blackout and minute!=720 and circuit in [0,3]
 				for bulb in s.plan.path_lamps:
-					assert(bulb.visible==(not blackout and minute!=720 and circuit in [0,3]))
+					assert(bulb.visible==grid_lit)
+				if s.plan.mill_block and "bare_landing" not in w.args:
+					var wash=s.plan.lamps.reed_light
+					assert(wash and wash.visible==grid_lit and (wash.light_energy>0.)==grid_lit)
+					assert(not wash.shadow_enabled and wash.distance_fade_enabled)
+					assert(wash.position.distance_to(Vector3(673.35,3.69,39.55))<.01)
 				var houses=0
 				for house in s.plan.pool:
 					if house.porch_panes.is_empty():continue
