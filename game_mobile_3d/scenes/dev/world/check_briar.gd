@@ -27,10 +27,16 @@ func run():
 		if plan.market.aged!=aged:world.cycle_state()
 		world.teleport(GATE.x,GATE.y)
 		for i in 12:await physics_frame
+		if Vector2(jade.position.x,jade.position.z).distance_to(GATE)>.2:
+			print("BRIAR gate landing displaced ",jade.position)
+			failed+=1
 		var building=mill.front()[2]
 		if not building.active or building.aged!=aged or weather.visible!=aged:
 			print("BRIAR stream or phase mismatch ",aged)
 			failed+=1
+		# The grading entrance closes after the outbreak. The west
+		# path to dispatch must remain accessible in either state.
+		occupied("Grading barrier",Vector2(-659.17,-2.23),building.solid,aged)
 		parking()
 		access()
 		jade.scripted_input=true
@@ -46,15 +52,16 @@ func run():
 	print("BRIAR ",count," collision samples, ",failed," failures")
 	quit(int(failed>0))
 
-func occupied(label,point):
+func occupied(label,point,body=null,expected:=true):
 	# A clear aisle means little if the vehicle or the load never spawned.
 	# Test support at working height independently of the number of boxes.
 	hull.size=Vector3(.1,.12,.1)
 	probe.transform=Transform3D(Basis.IDENTITY,Vector3(point.x,.58,point.y))
 	var hits=world.get_world_3d().direct_space_state.intersect_shape(probe)
 	count+=1
-	if not hits.any(func(hit):return hit.collider==world.street.plan.solid):
-		print("BRIAR missing collision ",label," ",point)
+	if body==null:body=world.street.plan.solid
+	if hits.any(func(hit):return hit.collider==body)!=expected:
+		print("BRIAR collision mismatch ",label," ",point," expected ",expected)
 		failed+=1
 
 func parking():
