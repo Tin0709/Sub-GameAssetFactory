@@ -1,0 +1,73 @@
+extends SceneTree
+
+const Rifle := preload("res://scripts/mechanic_lab_rifle.gd")
+const PREFIX := "rifle_Rocket Jumper_"
+var failures := []
+var cues := []
+
+func _initialize():
+	run.call_deferred()
+
+func check(ok: bool, what: String):
+	if not ok:
+		failures.append(what)
+
+func _heard(group: StringName):
+	cues.append(String(group).trim_prefix(PREFIX))
+	print(Engine.get_physics_frames(), " ", group)
+
+func run():
+	if AudioServer.get_driver_name() != "Dummy":
+		quit(2)
+		return
+	var lab = load("res://scenes/dev/MechanicLab.tscn").instantiate()
+	root.add_child(lab)
+	current_scene = lab
+	var p = lab.player
+	p.scripted_input = true
+	var audio = lab._combat_audio
+	lab._set_combat_audio(true)
+	audio.weapon_voice_started.connect(_heard)
+	for i in 15: await physics_frame
+	var menu = lab.get_node("HUD/Weapon")
+	menu.select(lab.Weapon.ROCKET_JUMPER)
+	menu.item_selected.emit(menu.selected)
+	var r = lab._rifle
+	check(r.preview_sound() == StringName(PREFIX+"shoot"), "preview group")
+	for key in ["shoot","impact"]:
+		var streams = audio._groups.get(StringName(PREFIX+key),[])
+		check(streams.size()==1 and streams[0].has_meta(&"lab_wall_pulse"),key+" reflection")
+	var incomplete := {}
+	check(not Rifle.Rocket.prepare_sounds("missing",incomplete) and incomplete.is_empty(), "atomic fallback")
+	var wall := StaticBody3D.new()
+	var col := CollisionShape3D.new()
+	col.shape = BoxShape3D.new()
+	col.shape.size = Vector3(5,4,0.12)
+	wall.add_child(col)
+	lab.add_child(wall)
+	p._q = true
+	p._c = true
+	for distance in [6.0,0.9]:
+		wall.global_position = p.global_position + Vector3(0,2,distance)
+		for i in 20: await physics_frame
+		cues.clear()
+		p.attack(true)
+		for i in 150:
+			await physics_frame
+			if i==2: p.attack(false)
+			if i==3 and distance>5.:
+				check(cues==["shoot"],"premature impact")
+			if i==24:
+				check(cues==["shoot","impact"],"flight cues")
+				check(audio._space_current!=null and audio._space_current.stream.get_length()>1.4 and
+					audio._space_current.global_position.distance_to(r.rocket.cursor)<0.001,"spatial decay")
+		check(cues==["shoot","impact","reload_empty_0","reload_empty_1","reload_empty_2","reload_empty_3"],"reload "+str(distance))
+	cues.clear()
+	lab._set_combat_audio(false)
+	p.attack(true)
+	for i in 8: await physics_frame
+	p.attack(false)
+	check(cues.is_empty() and r.rocket.detonated,"muted wall")
+	print("ROCKET_AUDIO ", failures)
+	lab.free()
+	quit(int(not failures.is_empty()))
