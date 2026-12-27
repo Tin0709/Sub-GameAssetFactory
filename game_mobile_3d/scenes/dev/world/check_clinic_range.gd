@@ -45,11 +45,13 @@ func run():
 		assert(district.clinic_footprint.is_equal_approx(Rect2(-22.,-36.,44.,36.)))
 		var jade=w.street.player
 		jade.scripted_input=true
-		jade.requested_run=true
 		for target in [-5.,-11.,-16.,-11.,-5.,2.]:
 			for i in 195:
 				var delta=Vector2(-150.-jade.position.x,target-jade.position.z)
 				if delta.length()<.16:break
+				# Losing window focus releases held controls. Replay both
+				# inputs together, keeping the same route and frame budget.
+				jade.requested_run=true
 				jade.requested_direction=delta.normalized()
 				await physics_frame
 			jade.requested_direction=Vector2.ZERO
