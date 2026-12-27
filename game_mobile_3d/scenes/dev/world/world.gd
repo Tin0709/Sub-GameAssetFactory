@@ -271,6 +271,8 @@ func choose_lens(index:int):
 
 var lens_menu
 var dropdown
+var arrival_slot=-1
+var arrival_point=Vector2.ZERO
 var clock
 var outbreak_button
 var hour_label
@@ -331,10 +333,8 @@ func landing(x,z):
 func teleport(x,z):
 	wading.reset()
 	if dropdown:
-		var loc=Vector2(x,z)
-		var slot=PLACES.values().slice(0,dropdown.item_count).find_custom(func(v):return Vector2(v[0],v[1])==loc)
-		dropdown.select(slot)
-		if slot<0:dropdown.text="Đến địa điểm"
+		arrival_point=Vector2(x,z)
+		arrival_slot=PLACES.values().slice(0,dropdown.item_count).find_custom(func(v):return Vector2(v[0],v[1])==arrival_point)
 	var pos=Vector3(x,spawn_height(x,z),z)
 	valley.refresh(pos,true)
 	street.plan.update_houses(pos,pos,false)
@@ -342,7 +342,8 @@ func teleport(x,z):
 	street.player._reset_map_actor_at(pos,.19)
 	street.target=pos
 	street.cam_y=pos.y
-	street.orbit=fronts.get(dropdown.text,PI if dropdown.text in labels.ROW else 0.)+.54
+	var place=dropdown.get_item_text(arrival_slot) if arrival_slot>=0 else ""
+	street.orbit=fronts.get(place,PI if place in labels.ROW else 0.)+.54
 	street.pitch=.65
 	street.zoom=.88
 	last_ok=pos
@@ -350,6 +351,13 @@ func teleport(x,z):
 	street.plan.update_houses(pos,camera.position,true)
 	street.frame_view()
 	tick=1.
+
+# The destination belongs to Jade. The minimap follows the lens independently.
+func sync_destination():
+	if not dropdown:return
+	var slot=arrival_slot if lens_id<2 else -1
+	dropdown.select(slot)
+	if slot<0:dropdown.text="Đến địa điểm"
 
 func set_camera(which):
 	if which==4 and lens_id!=4:
@@ -360,6 +368,7 @@ func set_camera(which):
 		map_pitch=street.pitch
 		map_zoom=street.zoom
 	lens_id=which
+	sync_destination()
 	if air_menu:air_menu.visible=which<3
 	tick=1.
 	if minimap:minimap.visible=which!=4
@@ -703,6 +712,9 @@ func _process(dt):
 	tick+=dt
 	if tick>.2:
 		meter.inspect()
+		if arrival_slot>=0 and Vector2(pos.x,pos.z).distance_squared_to(arrival_point)>25.*25.:
+			arrival_slot=-1
+			sync_destination()
 		tick=0.
 		var suffix="" if marker==Vector3.INF else "    Δ %.1f m"%focus.distance_to(marker)
 		var hint="WASD · Shift   /   Chuột phải xoay   /   F Bay   M Bản đồ   R Đo   P FPS   H Ẩn"

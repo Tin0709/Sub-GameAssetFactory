@@ -236,6 +236,14 @@ func run():
 		var p=w.street.player.position
 		assert(w.lens_id==0 and w.dropdown.text==label and Vector2(p.x,p.z).distance_to(at)<.35)
 		print("MAIN STREET ",label," ",p)
+		w.set_camera(2)
+		assert(w.dropdown.selected==-1 and w.dropdown.text=="Đến địa điểm")
+		w.toggle_map()
+		assert(w.dropdown.selected==-1)
+		w.toggle_map()
+		assert(w.dropdown.selected==-1)
+		w.set_camera(0)
+		assert(w.dropdown.text==label)
 	w.queue_free()
 	await process_frame
 	quit()
