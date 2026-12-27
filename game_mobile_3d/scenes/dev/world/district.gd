@@ -201,6 +201,8 @@ func build(_index:int)->void:
 		road(-46,-96,-46,-92,7.,"side")
 		road(37,104,37,106,7.,"side")
 		preload("county.gd").new().build(self)
+	if not trial and "open_gardens" not in OS.get_cmdline_user_args():
+		terrain.flora.borders.arrange(self)
 	terrain.flora.finish_street_trees()
 	terrain.upload_survey(self)
 	finish()

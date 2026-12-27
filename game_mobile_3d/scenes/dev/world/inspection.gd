@@ -1284,6 +1284,7 @@ func run(w,path):
 			for row in w.street.plan.yards:
 				var b=row[2]
 				if b.address not in b.LOTS or ("all" not in w.args and not b.address.begins_with(w.args[w.args.find("fronts")+1])):continue
+				if "border" in w.args and not (b.address in w.valley.flora.borders.PLANS or b.address in w.valley.flora.borders.TREES):continue
 				for view in [[6.,5.,19.],[-6.,1.73,14.]]:
 					var eye=b.to_global(Vector3(view[0],view[1],view[2]))
 					var aim=b.to_global(Vector3(0,2.2,0))
@@ -1329,6 +1330,16 @@ func run(w,path):
 		await snap(w,path,"controls")
 
 
+func garden_view(w,key):
+	for row in w.street.plan.yards:
+		var house=row[2]
+		if house.address!=key:continue
+		var eye=house.to_global(Vector3(6.,5.,19.))
+		var aim=house.to_global(Vector3(0,2.2,0))
+		return [eye.x,eye.y,eye.z,aim.x,aim.y,aim.z]
+	assert(false,"Missing yard "+key)
+	return []
+
 func measure(w,path):
 	var vp=w.get_viewport()
 	var rid=vp.get_viewport_rid()
@@ -1359,11 +1370,12 @@ func measure(w,path):
 		if "poolbench" in w.args:shots=["pier","lily","oxbow","ford","deck","narrows","spill","open"]
 		if "poolbench" in w.args and "select" in w.args:
 			shots=STILL.keys().filter(func(tag):return tag in w.args)
+		if "gardenspeed" in w.args:shots=["Laurel-2","Elm-9","Ridge-4","Mill-0"]
 		if "sprint" in w.args:shots=["travel","boost"]
 		if "narrow" in w.args:w.valley.frame_budget_usec=640
 		if w.mode!="World":shots=["dairy","forest","farm"]
 		for key in shots:
-			var entry=STILL[key] if "poolbench" in w.args else MERCURY[key] if mercury else [] if "lampspeed" in w.args else SKYLINE[key] if "skyline" in w.args or "pine_ascent" in w.args else treeline(w,key) if crowns else SPOTS["town" if key=="night" else "driver" if key in ["travel","boost"] else key]
+			var entry=garden_view(w,key) if "gardenspeed" in w.args else STILL[key] if "poolbench" in w.args else MERCURY[key] if mercury else [] if "lampspeed" in w.args else SKYLINE[key] if "skyline" in w.args or "pine_ascent" in w.args else treeline(w,key) if crowns else SPOTS["town" if key=="night" else "driver" if key in ["travel","boost"] else key]
 			if "lampspeed" in w.args:
 				at_lamp(w,key)
 				w.set_hour(1260)

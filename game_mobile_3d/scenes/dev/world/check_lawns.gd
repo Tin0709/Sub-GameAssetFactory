@@ -9,6 +9,8 @@ func run():
 	var checked=0
 	var total=0
 	var failures={}
+	var borders=land.flora.borders
+	var tested=0
 	for row in current_scene.street.plan.yards:
 		var house=row[2]
 		if house.address not in house.LOTS:continue
@@ -32,6 +34,24 @@ func run():
 				var walk=z+.5>house.depth-.53 and absf(x+.5-house.entrance)<1.41
 				if drive or walk or (absf(x+.5)<house.width+.5 and absf(z+.5)<house.depth+.5):
 					failures[house.address]=Vector2(x+.5,z+.5)
+		var rows=borders.parcels.get(house.address,[]).duplicate()
+		if house.address in borders.trees:
+			rows.append([borders.trees[house.address],-3,1.04])
+		for point in rows:
+			var r=point[2]*.57
+			var pos=point[0]
+			var local=house.to_local(pos)
+			var lane=absf(local.x-center)<2.05+r and local.z>start-r
+			var path=absf(local.x-house.entrance)<1.+r
+			var porch=local.z<house.depth+house.spec[6][2]+r and absf(local.x)<house.width+r
+			if land.kind(pos.x,pos.z)!=13 or absf(land.ground(pos.x,pos.z)-pos.y)>.01 or lane or path or porch:
+				failures[house.address]=local
+			tested+=1
 		checked+=1
+	if "open_gardens" not in OS.get_cmdline_user_args():
+		if borders.trees.size()!=borders.TREES.size() or tested!=borders.count+borders.trees.size():failures["total"]=tested
+		for key in borders.PLANS:
+			if borders.parcels.get(key,[]).size()<6:failures[key]="sparse"
+	print("Border points ",tested)
 	print("LAWN ",checked," sites ",total," weighted samples. Conflicts ",failures)
 	quit(int(not failures.is_empty() or total==0))

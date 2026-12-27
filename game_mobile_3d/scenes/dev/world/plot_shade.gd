@@ -76,6 +76,7 @@ func bake(district,land):
 						pixels[idx+2]=int(corner.y/PITCH)+z
 					idx+=3
 			rect(pos,Vector2(b.width,b.depth),b.rotation.y,1.32,.82)
+		land.flora.borders.contact(b,self)
 		for item in b.furniture_rows:
 			if item.room!="Sân sau" and item.id!="creek.firewood":continue
 			for i in range(item.first,item.last):

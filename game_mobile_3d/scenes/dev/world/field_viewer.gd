@@ -356,6 +356,21 @@ func shrub(groups:Dictionary,p:Vector3,s:float,yaw:float,rim:bool):
 	if not groups.has(kind):groups[kind]=PackedFloat32Array()
 	_layout._add_patch(groups[kind],box,p,roundf(yaw*2./PI)*PI*.5,Vector2(width,height),yaw,0.)
 
+# Single-species borders use the same resident batches as nearby
+# pastures. No bloom lottery in a hand-planted garden.
+func garden(groups,points):
+	for point in points:
+		var pos=point[0]
+		var role=point[1]
+		var size=point[2]
+		var yaw=point[3]
+		var kind=FIRST_FLOWER+role if role>=0 else shrub_start if role==-2 and bushes else 5
+		var box=_bounds[kind]
+		var measure=Vector2(size,size*box.size.y/maxf(box.size.x,box.size.z))
+		if role>=0:measure=Vector2(size*maxf(box.size.x,box.size.z)/box.size.y,size)
+		if not groups.has(kind):groups[kind]=PackedFloat32Array()
+		_layout._add_patch(groups[kind],box,pos-Vector3.UP*.018,yaw,measure,yaw,0.)
+
 func attach_cover(cell,buf):
 	for kind in buf:
 		var node=_batch(_meshes[kind],buf[kind],blade_shadows and kind<FIRST_FLOWER)

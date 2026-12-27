@@ -22,6 +22,7 @@ var overview=Node3D.new()
 var skyline=ShaderMaterial.new()
 var herbs=[]
 var viewer
+var borders=preload("yard_borders.gd").new()
 var yard_cuts={}
 var mowing=0
 var lean=0
@@ -770,6 +771,7 @@ func seed_strip(key:Vector2i,state:Array,rows:int=10):
 	state[1]=end
 	state[2]=rng.state
 	if damp_wood and state[1]==50:Deadfall.space(groups)
+	if state[1]==50:borders.populate(key,state,viewer)
 
 func plant(n,groups):
 	for id in groups:

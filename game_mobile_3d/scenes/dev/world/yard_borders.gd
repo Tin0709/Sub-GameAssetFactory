@@ -1,0 +1,109 @@
+extends RefCounted
+## Street gardens belong to the terrain page. None of these plants own a
+## house feedback ID or obstruct an entrance. Measurements in lot metres.
+# Address, centre offset, distance from the house facade, length, sweep,
+# planting style and bloom family. Blank lawns are deliberate.
+const PLANS={
+	"Mill-0":[-6.8,5.7,4.6,.19,"bank",3],
+	"Mill-1":[2.07,6.12,3.88,1.55,"ribbon",0],
+	"Mill-3":[-6.3,4.4,5.,.72,"bank",2],
+	"Laurel-0":[-5.,5.5,4.,-.55,"island",0],
+	"Laurel-2":[-6.7,4.7,4.5,1.36,"bank",1],
+	"Laurel-3":[-2.04,5.,4.,1.57,"ribbon",2],
+	"Elm-0":[-5.,5.,4.5,.14,"island",2],
+	"Elm-2":[-6.76,5.69,5.2,1.03,"bank",3],
+	"Elm-5":[2.11,6.5,4.3,1.57,"ribbon",0],
+	"Elm-8":[-7.7,3.6,4.8,.82,"bank",2],
+	"Elm-9":[-4.93,4.85,4.8,-.42,"island",1],
+	"Ridge-0":[-5.66,5.5,5.72,.4,"bank",2],
+	"Ridge-2":[-4.66,5.51,4.13,.24,"island",3],
+	"Ridge-4":[-6.04,6.25,5.2,.72,"bank",1],
+	"Ridge-7":[-6.82,4.25,4.27,1.3,"bank",3]}
+# Long lawns facing the fields. Keep mature crowns away from the
+# house, its utility feed and the parking side of the lot.
+const TREES={
+	"Mill-0":[-7.34,11.86,7.3],"Mill-2":[-4.18,10.69,8.45],
+	"Laurel-2":[-6.3,9.92,6.12],"Laurel-4":[11.63,11.97,7.85],
+	"Elm-1":[-5.73,12.26,8.8],"Elm-2":[-7.87,9.19,5.83],
+	"Elm-6":[-5.8,10.91,7.48],"Elm-9":[9.47,9.54,6.34],
+	"Ridge-1":[9.13,12.52,7.67],"Ridge-4":[-8.46,8.94,7.23],
+	"Ridge-7":[-8.13,12.5,7.91]}
+var trees={}
+var cells={}
+var parcels={}
+var count:=0
+
+func arrange(district):
+	var land=district.terrain
+	var previous=district.frame
+	district.frame=Transform3D.IDENTITY
+	for row in district.yards:
+		var house=row[2]
+		var address=house.address
+		if address in TREES and "no_lawn_trees" not in OS.get_cmdline_user_args():
+			var spec=TREES[address]
+			var pt:Vector3=house.transform*Vector3(spec[0],0,spec[1])
+			if land.kind(pt.x,pt.z)==13 and absf(land.ground(pt.x,pt.z))<.01:
+				trees[address]=pt
+				land.flora.street_tree(pt,spec[2],.97)
+				district.wall(pt.x,2.,pt.z,.52,4.,.52)
+		plan(house,land)
+	district.frame=previous
+	print("Front lawns ",trees.size()," trees, ",count," plants")
+
+func plan(house,land):
+	if not PLANS.has(house.address):return
+	var recipe=PLANS[house.address]
+	var center=Vector2(recipe[0],house.depth+recipe[1])
+	var tangent=Vector2.from_angle(recipe[3])
+	var depth=Vector2(-tangent.y,tangent.x)
+	var length:float=recipe[2]
+	var random=RandomNumberGenerator.new()
+	random.seed=hash(house.address)
+	var mode=recipe[4]
+	var row=[]
+	for i in range(ceili(length/.31)):
+		var t=(i+.5)/ceilf(length/.31)-.5
+		var arc=0. if mode=="ribbon" else .67-3.2*t*t if mode=="bank" else -.51+2.57*t*t
+		var mid=center+tangent*t*length+depth*arc
+		for line in [0,1,2]:
+			if line==0 and (mode=="ribbon" or i%3 or absf(t)>.41):continue
+			if line==2 and (i%2==0 or (mode=="bank" and random.randf()<.44)):continue
+			var local=mid+depth*([-.47,.0,.267][line]+random.randf_range(-.076,.076))
+			var size= (1.16-.84*absf(t) if mode=="island" else .85)+random.randf_range(-.1,.14)
+			if line==1:size=random.randf_range(.34,.57) if mode=="ribbon" else random.randf_range(.46,.75)
+			if line==2:size=random.randf_range(.44,.63)
+			if absf(local.x-house.entrance)<1.23+size*.62:continue
+			var pos:Vector3=house.transform*Vector3(local.x,0,local.y)
+			if land.kind(pos.x,pos.z)!=13 or absf(land.ground(pos.x,pos.z))>.01:continue
+			var cell=Vector2i(floori(pos.x*.02),floori(pos.z*.02))*50
+			if house.address in trees and trees[house.address].distance_to(pos)<.32+size*.46:continue
+			if not cells.has(cell):cells[cell]=[]
+			var type=-2 if line==0 else -1 if line==1 else recipe[5]
+			var point=[pos,type,size,random.randf()*TAU]
+			cells[cell].append(point)
+			row.append(point)
+			count+=1
+	parcels[house.address]=row
+
+func contact(house,atlas):
+	if house.address in trees:
+		var pt=trees[house.address]
+		atlas.rect(Vector2(pt.x,pt.z),Vector2(.29,.29),0.,1.35,.82)
+	for point in parcels.get(house.address,[]):
+		var p=point[0]
+		var radius=point[2]*(.37 if point[1]==-2 else .22)
+		atlas.rect(Vector2(p.x,p.z),Vector2.ONE*radius,0.,radius+.28,.69 if point[1]==-2 else .46)
+
+func populate(key,state,viewer):
+	if not cells.has(key):return
+	var groups=state[0]
+	if viewer and viewer.blades:
+		if state.size()==3:state.append({})
+		viewer.garden(state[3],cells[key])
+		return
+	for point in cells[key]:
+		var id=11 if point[1]==-2 else 4 if point[1]==-1 else 2 if point[1]==1 else 0
+		if not groups.has(id):groups[id]=[]
+		var scale=point[2]*(.75 if id==11 else .81)
+		groups[id].append(Transform3D(Basis(Vector3.UP,point[3]).scaled(Vector3.ONE*scale),point[0]))
