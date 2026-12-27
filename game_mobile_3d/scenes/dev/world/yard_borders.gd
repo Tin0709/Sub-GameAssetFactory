@@ -20,13 +20,14 @@ const PLANS={
 	"Ridge-4":[-6.04,6.25,5.2,.72,"bank",1],
 	"Ridge-7":[-6.82,4.25,4.27,1.3,"bank",3]}
 # Long lawns facing the fields. Keep mature crowns away from the
-# house, its utility feed and the parking side of the lot.
+# house, its utility feed and the parking side of the lot. A fourth
+# value fixes the tree family when relocating it to clear a roof.
 const TREES={
 	"Mill-0":[-7.34,11.86,7.3],"Mill-2":[-4.18,10.69,8.45],
-	"Laurel-2":[-6.3,9.92,6.12],"Laurel-4":[11.63,11.97,7.85],
-	"Elm-1":[-5.73,12.26,8.8],"Elm-2":[-7.87,9.19,5.83],
+	"Laurel-2":[-6.3,11.79,6.12,2],"Laurel-4":[11.63,11.97,7.85],
+	"Elm-1":[-5.73,12.26,8.8],"Elm-2":[-7.87,11.27,5.83,2],
 	"Elm-6":[-5.8,10.91,7.48],"Elm-9":[9.47,9.54,6.34],
-	"Ridge-1":[9.13,12.52,7.67],"Ridge-4":[-8.46,8.94,7.23],
+	"Ridge-1":[9.13,12.52,7.67],"Ridge-4":[-8.46,10.92,7.23,4],
 	"Ridge-7":[-8.13,12.5,7.91]}
 var trees={}
 var cells={}
@@ -46,7 +47,7 @@ func arrange(district):
 			var pt:Vector3=house.transform*Vector3(spec[0],0,spec[1])
 			if land.kind(pt.x,pt.z)==13 and absf(land.ground(pt.x,pt.z))<.01:
 				trees[address]=pt
-				land.flora.street_tree(pt,spec[2],.97)
+				land.flora.street_tree(pt,spec[2],.97,false,spec[3] if spec.size()>3 else -1)
 				district.wall(pt.x,2.,pt.z,.52,4.,.52)
 		plan(house,land)
 	district.frame=previous
