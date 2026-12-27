@@ -58,12 +58,15 @@ func run():
 		if mode in ["walk", "run"]: check(high-low > 0.015, "frozen " + mode)
 		if mode == "aim": check(absf(high) < 0.01, "aim elevation")
 	var actors := []
-	for i in 4:
-		var position: Vector3 = p.global_position + Vector3([0.,1.,-1.,3.5][i],0,5)
+	for i in 5:
+		var position: Vector3 = p.global_position + Vector3([0.,1.,-1.,3.5,1.85][i],0,5)
 		group._spawn_at(position, p.global_position, p, lab.get_node("CombatEffects"), true, i==1, i==2)
 		var a = group.get_child(-1)
 		a._play_loop(a.IDLE)
 		a.set_physics_process(false)
+		if i == 4:
+			a.max_health = 100
+			a.health = 100
 		actors.append(a)
 	for i in 4: await physics_frame
 	p.attack(true)
@@ -79,11 +82,31 @@ func run():
 		if i<3:
 			check(a.blast_velocity.x > 0 and a.blast_velocity.y > 0, "impulse " + str(i))
 			a.set_physics_process(true)
+	var survivor = actors[4]
+	check(survivor._knockback.x > 0.0 and survivor.health > 0 and survivor.health < 100, "live push")
 	for i in 18: await physics_frame
 	for i in 3:
 		check(actors[i].ragdoll.running, "ragdoll " + str(i))
 	for i in 110: await physics_frame
 	check(rifle.ammo == 1 and rifle.reload_time < 0 and not rifle.rocket.fx.visible, "reload and cleanup")
+	# A wall closer than the muzzle must intercept the shot and all blast rays.
+	var wall := StaticBody3D.new()
+	var col := CollisionShape3D.new()
+	col.shape = BoxShape3D.new()
+	col.shape.size = Vector3(5,4,0.12)
+	wall.add_child(col)
+	lab.add_child(wall)
+	wall.global_position = p.global_position + Vector3(0,2,0.9)
+	survivor.global_position = p.global_position + Vector3(0,0,1.7)
+	var hp_before = survivor.health
+	for i in 3: await physics_frame
+	p.attack(true)
+	for i in 2: await physics_frame
+	p.attack(false)
+	check(rifle.rocket.wall_mode and rifle.rocket.detonated and survivor.health == hp_before, "wall shielding")
+	lab.reset_player()
+	check(not rifle.rocket.is_physics_processing() and not rifle.rocket.fx.visible, "reset")
+	for i in 15: await physics_frame
 	for index in [lab.Weapon.COPPER, slot, lab.Weapon.SABRE]:
 		menu.select(index)
 		menu.item_selected.emit(index)

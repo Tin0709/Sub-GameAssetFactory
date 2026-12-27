@@ -139,11 +139,24 @@ func burst(origin, candidates, fallback, feet):
             continue
         var w = (1.0-smoothstep(0.0,R,distance))*seen[a]/3.0
         var radial = fallback.slide(Vector3.UP).normalized() if delta.length_squared() < 0.000001 else delta.normalized()
-        var scale=0.85 if a.is_baby else 1.0
+        var scale=a.BABY_DEATH_LAUNCH_SCALE if a.is_baby else 1.0
         var lift=clampf(1.-(origin.y-at_contact.y)/0.9,0.,1.)
         var kick=Vector2(8.,4.5+5.5*lift)*w*scale
-        var strike={"damage":maxi(1,roundi(32*w)),"angle":0.,"strength":kick.x*80./0.43,
-            "blast_velocity":kick,"stagger":8.}
+        # Live targets slide to rest. A lethal contact uses the impulse
+        # instead, so it cannot receive both the slide and a second kick.
+        var damage=maxi(1,roundi(32*w))
+        var travel=1.6*w
+        var strength=500.
+        var stagger=0.
+        if damage<a.health:
+            var speed=sqrt(2.*a.KNOCKBACK_DECELERATION*travel)
+            if a.is_baby:
+                speed*=a._knockback_resistance*scale
+            strength=speed*80./zombies.IMPULSE_PER_STRENGTH
+            if travel>=0.01:
+                stagger=a._max_poise if w>0.2 else 0.1
+        var strike={"damage":damage,"angle":0.,"strength":strength,
+            "blast_velocity":kick,"stagger":stagger,"push_duration":0.35}
         zombies.strike_bolt({"position":a.combat_center(),"collider":a,"shot_origin":start},radial,serial,strike,"LabRifleFire")
 
 var zombies
