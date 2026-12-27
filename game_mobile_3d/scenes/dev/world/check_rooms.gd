@@ -57,6 +57,10 @@ func run():
 			var door=Vector2(b.entrance,5.92)
 			var tea=Vector2(-3.01,5.92)
 			if not await visit(p,b,[door,tea,Vector2(-2.62,8.),tea,door]):quit(1);return
+		if b.address=="Ridge-3":
+			var turn=Vector2(-b.width-1.,b.depth+1.21)
+			var door=Vector2(b.entrance,turn.y)
+			if not await visit(p,b,[door,turn,Vector2(turn.x,.72),turn,door]):quit(1);return
 		if b.address=="Laurel-1":
 			var from_door=Vector2(b.entrance,b.depth+1.665)
 			var screen=Vector2(5.821,from_door.y)

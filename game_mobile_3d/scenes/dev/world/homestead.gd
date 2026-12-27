@@ -32,7 +32,7 @@ const LOTS = {
 	"Ridge-0":["Hyde","Timber cabin",5.94,6.65,"front",2.83,[5.94,5.94,2.58],"none",-1,2,"den","8f613f","3d5343",.12],
 	"Ridge-1":["Finley","Tenant cottage with music room",6.28,4.67,"side",2.11,[6.28,1.48,1.86],"woodshed",0,2,"child","ba8b68","854535",-.43],
 	"Ridge-2":["Justice","Orchard ranch",7.36,5.15,"hip",1.96,[1.61,5.8,2.43],"car",-1,0,"child","a7644f","5d5247",.31],
-	"Ridge-3":["Tate","Field cottage",5.86,5.34,"cross",2.52,[5.86,5.86,2.93],"woodshed",0,1,"sew","efdbb8","556777",0.],
+	"Ridge-3":["Tate","Field cottage",5.86,5.34,"side",2.52,[5.86,5.86,2.93],"woodshed",0,1,"sew","efdbb8","556777",0.],
 	"Ridge-4":["Oakes","Sunroom ranch",7.76,4.72,"side",1.67,[7.76,7.76,2.26],"bay",-1,1,"child","bf8862","514336",-.2],
 	"Ridge-5":["Price","Asymmetric farm cottage",6.15,6.21,"price",3.89,[1.49,4.62,2.78],"woodshed",1,2,"sew","bcc9b4","674339",0.],
 	"Ridge-6":["Trent","Hunting lodge",6.7,5.5,"cross",3.01,[1.63,6.7,2.66],"bay",-1,0,"den","936247","3d4d47",.24],
@@ -119,7 +119,7 @@ func build_lot(id:String,defer_fit:=false):
 	cover.footprint=Rect2(-width,-depth,width*2,depth*2+float(spec[6][2]))
 	begin()
 	add_child(glass_above)
-	street_hinge_right=address=="Ridge-4"
+	street_hinge_right=address in ["Ridge-4","Ridge-3"]
 	build_plan()
 	build_roofs()
 	build_entry()
@@ -486,7 +486,8 @@ func build_roofs():
 				box(side*(ridge+.498),base_y+dy*.5,shift,.044,dy,shoulder*2-.22,paint,WOOD)
 		if i==0:
 			for side in [-1,1]:
-				box(0,3.015,side*(shoulder-.08),2.*end,.167,.167,trim,WOOD,.015)
+				var fascia=ridge if side>0 and address=="Ridge-3" else end
+				box(0,3.015,side*(shoulder-.08),2.*fascia,.167,.167,trim,WOOD,.015)
 	box(0,3.11+rise,(span+.49)*.32 if spec[4]=="salt" else 0.,2.*(ridge+.51-(span*.68 if hip else 0.)),.17,.29,Color(spec[12]).darkened(.18),TAR,.016)
 	if spec[4]=="cross":
 		gable(-width*.61,depth-.73,1.86,2.32,3.25,rise*.54,spec[12],8,0.,90.)
@@ -533,6 +534,9 @@ func build_entry():
 	layer="roof"
 	if address=="Elm-2":
 		Frontage.Joinery.pearce_porch(self)
+	elif address=="Ridge-3":
+		# Front and side are fitted together by Frontage.wrap.
+		pass
 	elif half<2.:
 		gable(center,depth+length*.5,length*.5+.26,half+.32,2.848,1.088,spec[12],7,0.,90.)
 	else:
