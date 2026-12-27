@@ -95,12 +95,12 @@ func cast(space,p:Vector3,q:Vector3,actors)->Dictionary:
     for a in actors:
         if a.health<=0 or not (a.collision_layer & 4): continue
         var now=a._live_collision.global_position
-        var start=p-previous.get(a,now)
+        var local_from=p-previous.get(a,now)
         var end=q-now
         var dims=a.contact_capsule_dimensions()
-        var t=entry(start,end,dims)
+        var t=entry(local_from,end,dims)
         if t>=best: continue
-        var offset=start.lerp(end,t)
+        var offset=local_from.lerp(end,t)
         offset.y-=clampf(offset.y,-dims.y,dims.y)
         best=t
         result={"position":p.lerp(q,t),"normal":offset.normalized() if not offset.is_zero_approx() else (p-q).normalized(),"collider":a}
@@ -138,7 +138,7 @@ func burst(origin, candidates, fallback, feet):
         if seen[a] == 0:
             continue
         var w = (1.0-smoothstep(0.0,R,distance))*seen[a]/3.0
-        var radial = fallback if delta.length_squared() < 0.000001 else delta.normalized()
+        var radial = fallback.slide(Vector3.UP).normalized() if delta.length_squared() < 0.000001 else delta.normalized()
         var scale=0.85 if a.is_baby else 1.0
         var lift=clampf(1.-(origin.y-at_contact.y)/0.9,0.,1.)
         var kick=Vector2(8.,4.5+5.5*lift)*w*scale
@@ -245,8 +245,6 @@ void fragment(){
 }
 """
 
-
-
     bits.material_override=fire
     bits.cast_shadow=0
     fx.add_child(bits)
@@ -276,16 +274,17 @@ func clear():
     fx.hide()
     stream.visible_instance_count=0
     previous.clear()
+    detonated=false
     set_physics_process(false)
 
 func actors():
     var live=[]
     for a in zombies.get_children():
-        if a is CharacterBody3D and a.health>0 and is_instance_valid(a._live_collision) and not a.is_queued_for_deletion():
+        if a is CharacterBody3D and (a.collision_layer & 4) and a.health>0 and is_instance_valid(a._live_collision) and not a.is_queued_for_deletion():
             live.append(a)
     return live
 
-func launch(origin:Vector3,tip:Vector3,direction:Vector3,id:int,_cover:Dictionary):
+func launch(origin:Vector3,tip:Vector3,direction:Vector3,id:int):
     clear()
     serial=id
     start=tip
@@ -307,6 +306,10 @@ func launch(origin:Vector3,tip:Vector3,direction:Vector3,id:int,_cover:Dictionar
         # Converge to the reticle at the first visible target, then fly freely.
         var aim=cast(space,origin,origin+direction*24.,live)
         var dest:Vector3=aim.get("position",origin+direction*24.)
+        # With no crosshair contact, pitch down towards the end of the lane
+        # instead of detonating the rocket at chest height in empty air.
+        if aim.is_empty() and absf(direction.y)<0.001:
+            dest.y=origin.y-1.4
         if (dest-tip).dot(direction)>0.05:
             heading=tip.direction_to(dest)
         elif not aim.is_empty():
@@ -357,10 +360,14 @@ func explode(hit,live):
 func draw_flight():
     var n=0
     if age<0.16:
+        var travelled=cursor.distance_to(start)
+        var local_tip=to_local(cursor)
+        var rotation=Basis.looking_at(heading)
         for k in 18:
+            if k*0.105>travelled: break
             var fade=1.0-age/0.16-k*0.035
             if fade<=0 or (detonated and k<4): continue
-            var pos=to_local(cursor)-heading*minf(k*0.105,cursor.distance_to(start))
+            var pos=local_tip-heading*k*0.105
             var width=0.23*fade
             var color=Color("fffac0") if k==0 else Color("ff7614")
             if k>=4:
@@ -368,7 +375,7 @@ func draw_flight():
                 pos+=ahead*0.066*sin(drift)+Vector3.UP*(0.07*cos(drift)+age)
                 color=Color("494148").lerp(Color("3a333c"),k/18.0)
                 width*=1.15 if k<8 else (0.8 if k%2 else 0.35)
-            stream.set_instance_transform(n,Transform3D(Basis.looking_at(heading)*Basis.from_scale(Vector3(width,width,width*1.45)),pos))
+            stream.set_instance_transform(n,Transform3D(rotation*Basis.from_scale(Vector3(width,width,width*1.45)),pos))
             stream.set_instance_color(n,color)
             n+=1
     stream.visible_instance_count=n

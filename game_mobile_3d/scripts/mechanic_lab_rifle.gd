@@ -470,11 +470,11 @@ func _fire(actor) -> void:
 	# Probe its reach once per trigger, independently of pellet damage.
 	var tip := mount.to_global(profile.tip)
 	var query := PhysicsRayQueryParameters3D.create(start, tip, 1, [actor.get_rid()])
-	var cover := space.intersect_ray(query)
 	if motion.launcher:
 		_sound("shoot", tip, -12.0)
-		rocket.launch(start, tip, direction, _serial, cover)
+		rocket.launch(start, tip, direction, _serial)
 		return
+	var cover := space.intersect_ray(query)
 	var plane := Plane()
 	if not cover.is_empty():
 		plane = Plane(cover.normal, cover.position)
