@@ -1094,6 +1094,27 @@ func run(w,path):
 				w.set_hour(m)
 				await snap(w,path,"%s-%04d"%[key,m])
 		return
+	if "sky_pair" in w.args:
+		var v=w.valley.flora.viewer
+		if v and v.blades:still_grass(v)
+		var air=w.look.mist
+		assert(air.has_sky_field())
+		var original=air._sky_current
+		for key in ["fir","valley","lawn"]:
+			fog_camera(w,key)
+			await wait_frames(35)
+			var scale=Engine.time_scale
+			Engine.time_scale=0.
+			for m in [420,720,990,1170,1260]:
+				w.set_hour(m)
+				await wait_frames(8)
+				for label in ["absent","loaded","again"]:
+					air._sky_current=original if label=="loaded" else func():return false
+					await snap(w,path,"%s-%s-%04d"%[label,key,m])
+					if label=="loaded" and key=="fir":print("SKYCOVER ",m," ",air._sky_parameters())
+			Engine.time_scale=scale
+			air._sky_current=original
+		return
 	if "glass_walk" in w.args:
 		if "blackout" in w.args:w.cycle_state()
 		for front in COUNTER_WALK:
@@ -1110,6 +1131,7 @@ func run(w,path):
 			fog_camera(w,spot)
 			await wait_frames(24)
 			var test_hours=[390,720,1050,1180,1260,0] if "hours" in w.args else [1260]
+			if "canopy" in w.args:test_hours=[420,480,720,990,1170,1200,1260]
 			if "dusk" in w.args:test_hours=[1110,1140,1160,1180,1200,1230,1260]
 			for m in test_hours:
 				w.set_hour(m)
@@ -2099,7 +2121,7 @@ func measure(w,path):
 			elif "air_speed" in w.args:
 				if "glass_walk" in w.args:counter_camera(w,key)
 				else:fog_camera(w,key)
-				w.set_hour(1260)
+				w.set_hour(990 if "canopy" in w.args else 1260)
 			elif county_edge:
 				for mark in WOODLOT:
 					if mark[0]==key:pose(w,woodlot_view(w,mark))

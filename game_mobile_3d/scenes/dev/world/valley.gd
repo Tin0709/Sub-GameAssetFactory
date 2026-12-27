@@ -268,6 +268,7 @@ func woodline(margin:bool,compact:bool,lawns:bool,catchment:=false,skylight:=fal
 # of the sun's moving shadow. Only used by the compact 4 m World map.
 # B holds projected crown coverage, with dead snags excluded. Copy the
 # existing forest and moisture channels verbatim.
+var sky_air
 func paint_crowns(sheet:Image):
 	var start=Time.get_ticks_usec()
 	sheet.convert(Image.FORMAT_RGBA8)
@@ -295,6 +296,37 @@ func paint_crowns(sheet:Image):
 						pixels[at]=mini(255,pixels[at]+roundi(energy*weight*weight))
 	sheet.set_data(width,rows,false,Image.FORMAT_RGBA8,pixels)
 	print("Diffuse sky us ",Time.get_ticks_usec()-start)
+	if RenderingServer.get_rendering_device()!=null and "flat_crowns" not in OS.get_cmdline_user_args():
+		mist_cover(width,rows,pixels)
+
+# Reproject the existing top-down diffuse coverage to the native F5
+# volume. Its Y coordinate is absolute, not relative to the camera.
+# Taper from trunk to crown and keep the empty meadows completely open.
+func mist_cover(width:int,rows:int,pixels:PackedByteArray):
+	var start=Time.get_ticks_usec()
+	var layers=21
+	var slices:Array[Image]=[]
+	for z in rows:
+		var data=PackedByteArray()
+		data.resize(width*layers)
+		var at=((z*4+2)*span.x+2)
+		for x in width:
+			var shade:int=pixels[(z*width+x)*4+2]
+			if shade<2:continue
+			var ground_y:float=top[at+x*4]
+			var height:float=(ground_y+12.)*.25
+			var base:int=floori(height)
+			for y in range(maxi(0,base-1),mini(layers,base+4)):
+				var ratio:float=1.-smoothstep(.42,3.,y-height)
+				data[width*y+x]=roundi(shade*ratio)
+		slices.append(Image.create_from_data(width,layers,false,Image.FORMAT_R8,data))
+	var texture=ImageTexture3D.new()
+	if texture.create(Image.FORMAT_R8,width,layers,rows,false,slices)!=OK:return
+	sky_air=preload("res://scripts/mist_sky_field.gd").new()
+	sky_air.texture=texture
+	sky_air.origin=Vector3(offset.x+2.,-12.,offset.y+2.)
+	sky_air.spacing=Vector3.ONE*4.
+	print("SKYCOVER us ",Time.get_ticks_usec()-start," bytes ",width*layers*rows)
 
 # The same RG sheet now carries a signed field in G. Neutral pasture
 # sits at 128, straw above and cool seepage below. Keep R for forest.

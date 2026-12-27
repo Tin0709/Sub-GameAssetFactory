@@ -111,6 +111,7 @@ func setup(w):
 	mist=Volume.new()
 	w.camera.add_child(mist)
 	mist.setup()
+	if w.valley.sky_air:mist.set_sky_field(w.valley.sky_air,canopy_live)
 	pockets.setup(w.valley,w.args)
 	mist.lantern_light=_player_light
 	mist.lantern_blockers=pockets.blockers
@@ -122,6 +123,8 @@ func setup(w):
 	cached_lamp=_player_light.omni_attenuation
 	enabled="creek_air" not in w.args
 	print("FOREST clock ",rows.size()*Clock.STEP," original HDR ",original_hdr)
+
+func canopy_live():return level.valley.nature_layer!=2
 
 func owns(c):return c==_exposure_compositor
 

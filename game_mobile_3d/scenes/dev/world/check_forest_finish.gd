@@ -230,6 +230,17 @@ func run():
 	await frames(9)
 	check_crossing(look)
 	check_mask(look)
+	w.set_hour(420)
+	await frames(8)
+	check_value("canopy field",look.mist.has_sky_field(),true)
+	for visibility in [0,1,2,0]:
+		w.valley.show_nature(visibility)
+		await frames(4)
+		var sky=look.mist._sky_parameters()
+		check_value("canopy grid",sky.size(),12)
+		if sky.size()==12:
+			check_value("sky scatter",sky[3]>0.,visibility!=2)
+			check_value("ambient shade",sky[7]>0.,visibility!=2)
 	w.set_hour(1180)
 	for i in [1,0,1,2,0]:
 		w.air_choice(i)
