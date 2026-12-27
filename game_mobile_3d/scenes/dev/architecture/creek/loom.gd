@@ -166,7 +166,7 @@ func art(i):
 
 func bake(glyphs):
 	font=glyphs
-	var sheet=Image.create_empty(512,1488,false,Image.FORMAT_RGBA8)
+	var sheet=Image.create_empty(512,1520,false,Image.FORMAT_RGBA8)
 	for i in SIZES.size():
 		size=SIZES[i]
 		page=Image.create_empty(size.x,size.y,false,Image.FORMAT_RGBA8)

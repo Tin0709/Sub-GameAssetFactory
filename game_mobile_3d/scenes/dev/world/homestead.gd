@@ -759,8 +759,7 @@ func fit():
 		at(x,0,.82-depth)
 		sofa(cloth,3)
 		at(x,0,-depth*.49)
-		table(1.193,.639,.474)
-		mug(.171,.475,0,LINEN)
+		preload("parlour.gd").table(self)
 		at(x,0,-.673,180.)
 		crt()
 	else:
@@ -771,7 +770,6 @@ func fit():
 		at(width-.79 if wide else 1.764,0,depth*.531,-90. if wide else 90.)
 		sofa(cloth,2 if depth<5. else 3)
 		at(x,0,depth*.531,90)
-		table(1.193,.639,.474)
-		mug(.171,.475,0,LINEN)
+		preload("parlour.gd").table(self)
 		at(1.69 if wide else width-.718,0,depth*.531,90. if wide else -90.)
 		crt()

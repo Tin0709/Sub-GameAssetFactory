@@ -1435,6 +1435,22 @@ func run(w,path):
 						w.set_hour(h)
 						await snap(w,path,"tea-"+str(h))
 			return
+		if "sitting" in w.args:
+			for row in w.street.plan.yards:
+				var b=row[2]
+				if not b.address in b.LOTS or ("all" not in w.args and b.address not in w.args):continue
+				w.teleport(row[1].x,row[1].y)
+				await wait_frames(6)
+				for item in b.furniture_rows:
+					if item.id!="creek.table" or item.slot!="lounge":continue
+					for detail in [false,true]:
+						var eye=b.to_global(item.frame*(Vector3(.125,1.183,.681) if detail else Vector3(.476,1.361,1.493)))
+						var aim=b.to_global(item.frame*(Vector3(-.094,.485,0) if detail else Vector3(0,.594,-.172)))
+						pose(w,[eye.x,eye.y,eye.z,aim.x,aim.y,aim.z])
+						for hour in ([930,1260] if "hours" in w.args else [930]):
+							w.set_hour(hour)
+							await snap(w,path,b.address+("-top-" if detail else "-room-")+str(hour))
+			return
 		if "basins" in w.args:
 			w.set_hour(930)
 			for row in w.street.plan.yards:

@@ -15,7 +15,7 @@ const LIGHT="f3f3f300"
 var loom_ref
 func paint(l,dst):
 	loom_ref=l
-	for t in 108:
+	for t in 112:
 		p=Image.create_empty(32,24,false,Image.FORMAT_RGBA8)
 		l.page=p
 		l.size=Vector2i(32,24)
@@ -246,6 +246,8 @@ func draw_panel(t):
 				for y in [0,23]:r(x,y,1,1,"dec595")
 			if t==44:
 				for x in [3,8,23,27]:r(x,0,2,16+x%7,SHADE)
+		108,109,110,111:
+			parlour(t)
 		102,103,104,105,106,107:
 			door_notes(t)
 		38,39:
@@ -628,3 +630,53 @@ func door_notes(t):
 		r(9,14,3,3,RED)
 		r(10,15,1,1,P)
 		for x in [6,15]:r(x,7,2,2,GOLD)
+
+# Top projections, 108–111 complete the existing 112-slot route.
+# Four-texel padding keeps the small prints separate through mip 2.
+func parlour(t):
+	match t:
+		108:
+			for j in 8:
+				for i in 8:
+					r(i*4,j*3,4,3,"f2c682" if (i+j)%2==0 else "674032")
+		109:
+			p.fill(Color("242629"))
+			border(1,K)
+			r(1,2,30,1,"616669")
+			r(0,5,32,1,"14171a")
+			for x in [6,25]:
+				r(x-4,7,8,12,M)
+				r(x-3,8,6,10,"15181a")
+				disc(x,13,3,"b2ad96")
+				disc(x,13,1,K)
+			r(11,8,10,10,P)
+			r(11,8,10,2,RED)
+			r(12,12,8,1,K)
+			r(12,14,5,1,K)
+			r(11,20,11,1,"434446")
+		110:
+			p.fill(Color("27345a"))
+			r(0,0,32,4,"1a2432")
+			r(5,2,22,1,P)
+			for j in [3,6,9,13,24,29]:r(j,5+j%6,1,1,P)
+			disc(20,10,5,"ffd07f")
+			disc(18,9,4,"27345a")
+			for x in 32:
+				var ridge=11+int(mini(absi(x-6),absi(x-26))*.53)
+				r(x,ridge,1,24-ridge,"576984")
+				var hill=13+int(absi(x-17)*.44)
+				r(x,hill,1,24-hill,"122735")
+			r(1,18,30,5,"ba492b")
+			r(5,19,22,1,P)
+			r(8,21,16,1,P)
+		111:
+			p.fill(Color("e5cea4"))
+			for j in 3:
+				for i in 4:
+					var x=i*8
+					var y=j*8
+					var patch=[RED,B,"688674"][(i+j*2)%3]
+					for k in 7:
+						r(x,y+k,7-k,1,patch)
+					r(x+5,y+5,2,2,patch)
+			border(0,"754736")
