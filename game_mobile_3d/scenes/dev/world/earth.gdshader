@@ -1087,7 +1087,7 @@ void fragment(){
  if(soil_bounce>0. && abs(n.y)<.25 && (k<=3 || k==5 || k==9 || k==10 || k==15)){
     EMISSION+=bank_return(ALBEDO,n,sun_axis,soil_bounce*(1.-woodland*.24)*(k==15?.58:1.));
  }
- if(window_light>0. && !aged)EMISSION+=window_light*vec3(1.,.456,.102)*(.134+.87*ALBEDO);
+ if(window_light>0. && !aged)EMISSION+=window_light*vec3(1.,.388,.109)*(.129+.812*ALBEDO);
  if(grid_energy>0. && abs(p.y)<.4)EMISSION+=road_spill(p,CAMERA_POSITION_WORLD,ALBEDO);
  // Diffuse return from low grass, fading with the relief and foliage.
  if(floor_return>0. && woodland>0. && detail>0.){

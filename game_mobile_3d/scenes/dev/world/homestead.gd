@@ -126,6 +126,16 @@ static func outdoor_response(original:Shader)->Shader:
 			fill=facing*vec3(.141,.16,.182)*min(vec3(.366),.52*pigment+1.58*col);
 		}"""
 	if "blue_tile" in OS.get_cmdline_user_args():roof_light=""
+	if "wall_strips" not in OS.get_cmdline_user_args():
+		# The apron bake is horizontal. Its full intensity belongs on
+		# porch boards, never in vertical stripes on clapboards or brick.
+		var beam="float projection=field.b*night*(1.-smoothstep(1.1,3.8,p.y));"
+		assert(src.contains(beam))
+		src=src.replace(beam,beam+"""
+			float casing=smoothstep(.06,1.42,p.y)*(1.-smoothstep(1.79,2.94,p.y));
+			float vertical=.076+.188*casing*casing;
+			projection*=mix(vertical,1.,smoothstep(.28,.81,normal.y));
+			""")
 	lane_finish.code=src.replace(door,"if(overhead && use_spill && night>.0 && !loft && !interior)").replace(shade,shade+"""
 	if(!interior && night>0. && p.y>2.96 && normal.y>-.1){
 		float skyward=normal.y>.45?normal.y:0.;
