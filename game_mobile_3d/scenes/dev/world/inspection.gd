@@ -4,6 +4,13 @@ const WASH_SHOTS={"face":[-10,2.8,18,-18,2.,34],"entry":[-21.3,1.66,28,-18,1.55,
 const GARAGE_SHOTS={"face":[68,3.6,21,79,2,0],"entry":[71,1.69,9,72,1.6,3],"joint":[105,56,42,71,0,-5],"rear":[94,4,-14,79,2,-6],"office":[72.,1.62,2.89,70.4,1.3,-4],"lift":[80.7,1.74,2.6,78,1.49,-4],"tools":[78,1.69,-4.35,86,1.22,-6],"tires":[92,1.68,6.5,88,1.1,2]}
 const DINER_SHOTS={"face":[-52,2.3,21,-58,2.,7],"entry":[-59.7,1.65,13,-58.25,1.6,7],"joint":[-28,42,57,-48,1,5],"rear":[-65,5,-12,-58,2,5],"seats":[-58.7,1.58,7.9,-65,1.1,5.1],"bar":[-59.4,1.6,6,-53,1.2,4],"kitchen":[-58.7,1.6,1.7,-52,1.2,.5]}
 const SKYLINE={"slope":[-560,142,-520,-517,29,-441],"rim":[-187,38,-373,-388,17,-518],"ridge":[-4,67,-67,-221,34,-482],"lawn":[664,35,421,650,17,654],"knob":[-305,208,-85,-249,18,-507],"lookout":[100,376,0,143,0,-110]}
+const MILL_WALK={"west":[162.,1.49,24.,74.,2.97,24.],"east":[114.,1.67,25.,152.,3.8,37.],
+			"south":[154.,1.7,28.,149.,3.,52.],"drive":[119.,1.61,36.,135.,3.6,43.],
+			"porch":[145.,2.14,13.,149.,3.7,43.],"silo":[190.,9.,-26.,158.,4.,-49.],
+			"hay":[183.,2.6,54.,151.,3.6,42.],"fence":[142.,2.,-38.,133.,3.,-52.],
+			"lot":[162.,81.,11.,162.,0.,11.1],"verge":[201.,4.,35.,165.,1.8,39.],
+			"foot":[130.6,1.45,38.7,130.2,.43,40.8],"base":[170.,1.43,50.,174.,.6,52.6],
+			"shadow":[166.,2.65,39.,175.,.23,46.],"north":[155.,1.7,-49.,160.,2.2,-54.]}
 const MERCURY={"driver":SPOTS.driver,"mill":[-129,1.61,21.,-252.,3.5,25.],"route":[-107.,1.65,143.5,-299.,2.3,143.5],
 			"walk":[-215.,1.74,29.,-200.,4.72,26.],"high":[-165.,102.,99.,-148.,.22,26.],"station":[-53.,1.598,20.,-11.,3.18,29.],
 			"corner":[20.,2.16,21.6,-9.,2.48,26.],"east":[162.,1.49,24.,74.,2.97,24.],"porch":[-234.,1.62,162.,-227.,3.38,139.],
@@ -491,6 +498,17 @@ func run(w,path):
 			for m in ([390,720,930,1050] if "hours" in w.args else [930]):
 				w.set_hour(m)
 				await snap(w,path,"%s-%04d"%[key,m])
+		return
+	if "mill_walk" in w.args:
+		var marks=MILL_WALK
+		if "outage" in w.args:w.cycle_state()
+		for key in marks:
+			if "select" in w.args and key not in w.args:continue
+			pose(w,marks[key])
+			for t in ([390,720,1050,1260] if "hours" in w.args else [720]):
+				w.set_hour(t)
+				await wait_frames(15)
+				await snap(w,path,"%s-%04d"%[key,t])
 		return
 	if "tree_eyes" in w.args:
 		w.teleport(-426,-514)
@@ -1492,6 +1510,9 @@ func run(w,path):
 					marks["sitting"]=[-.746,1.28,b.depth+2.22,-3.305,.814,b.depth+.77]
 					marks["joint"]=[14.35,4.86,-6.21,5.51,3.294,-.98]
 					marks["parlor"]=[1.61,1.655,.695,3.91,1.08,5.43]
+				if "crown_clearance" in w.args:
+					marks={"gutter":[-13.,3.65,9.,-5.,3.6,8.],"porch":[-.5,1.62,b.depth+2.96,-7.,3.2,8.],
+						"corner":[-9.45,9.,16.,-5.,2.55,7.],"walk":[-5.3,1.6,18.,-3.9,2.48,6.]}
 				for angle in marks:
 					var view=marks[angle]
 					var eye=b.to_global(Vector3(view[0],view[1],view[2]))
@@ -1601,6 +1622,7 @@ func measure(w,path):
 			w.cycle_state()
 		var mercury="mercurybench" in w.args
 		if mercury:shots=["walk","mill","route","high","station","ridge"]
+		if "row_speed" in w.args:shots=["drive","west","south","silo"]
 		if "poolbench" in w.args:shots=["pier","lily","oxbow","ford","deck","narrows","spill","open"]
 		if "poolbench" in w.args and "select" in w.args:
 			shots=STILL.keys().filter(func(tag):return tag in w.args)
@@ -1614,7 +1636,7 @@ func measure(w,path):
 		if "narrow" in w.args:w.valley.frame_budget_usec=640
 		if w.mode!="World":shots=["dairy","forest","farm"]
 		for key in shots:
-			var entry=[] if ford or "timberspeed" in w.args else wild_view(w,key) if "wilds" in w.args else garden_view(w,key) if "gardenspeed" in w.args else STILL[key] if "poolbench" in w.args else MERCURY[key] if mercury else [] if "lampspeed" in w.args else SKYLINE[key] if "skyline" in w.args or "pine_ascent" in w.args else treeline(w,key) if crowns else SPOTS["town" if key=="night" else "driver" if key in ["travel","boost"] else key]
+			var entry=MILL_WALK[key] if "row_speed" in w.args else [] if ford or "timberspeed" in w.args else wild_view(w,key) if "wilds" in w.args else garden_view(w,key) if "gardenspeed" in w.args else STILL[key] if "poolbench" in w.args else MERCURY[key] if mercury else [] if "lampspeed" in w.args else SKYLINE[key] if "skyline" in w.args or "pine_ascent" in w.args else treeline(w,key) if crowns else SPOTS["town" if key=="night" else "driver" if key in ["travel","boost"] else key]
 			if ford:
 				w.teleport({"idle":682.,"walk":679.,"run":675.}[key],390.)
 				w.street.orbit=.69

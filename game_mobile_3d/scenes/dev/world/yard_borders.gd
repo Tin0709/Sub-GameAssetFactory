@@ -30,6 +30,7 @@ const TREES={
 	"Ridge-7":[-8.13,12.5,7.91]}
 var trees={}
 var cells={}
+var windbreak:Array[Vector3]=[]
 var parcels={}
 var count:=0
 

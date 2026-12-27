@@ -33,6 +33,29 @@ func run():
 		for tx in group:trees.append(tx.origin)
 	var faults=0
 	var edges=0
+	var land=current_scene.valley
+	var row_trees=land.flora.borders.windbreak
+	var flags=OS.get_cmdline_user_args()
+	if current_scene.mode=="World" and "--legacy-trees" not in flags and "block_row" not in flags:
+		if row_trees.size()!=19:faults+=1
+		var distance=999.
+		for root in row_trees:
+			if land.kind(root.x,root.z)!=13 or absf(land.ground(root.x,root.z)-root.y)>.001:faults+=1
+			if root.z>0. and absf(root.x-119.)<5.6:faults+=1
+			var found=0
+			for i in street_count:
+				var d=(trees[i]-root-Vector3.UP*2.).length()
+				if d<.01:found+=1
+				else:distance=minf(distance,d)
+			if found!=1:faults+=1
+			var cell=Vector2i(floori(root.x/50.),floori(root.z/50.))*50
+			var placed=0
+			for kind in [2,3,4,5]:
+				for tree in land.flora.catalog[cell].get(kind,[]):
+					if tree.origin.is_equal_approx(root):placed+=1
+			if placed!=1:faults+=1
+		if distance<2.65:faults+=1
+		print("Windbreak matches ",row_trees.size()," min ",distance," faults ",faults)
 	for row in plan.yards:
 		var b=row[2]
 		var zones=areas(b)

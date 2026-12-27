@@ -289,7 +289,7 @@ func height_at(x,z):
 	var t=x-.5-u
 	return lerpf(lerpf(map.ground(u,v),map.ground(u+1,v),t),lerpf(map.ground(u,v+1),map.ground(u+1,v+1),t),z-.5-v)
 # These receive permanent collision from StreetKit. Only stream the visuals.
-func street_tree(point:Vector3,h:float,spread:float,fruit:=false):
+func street_tree(point:Vector3,h:float,spread:float,fruit:=false,species:=-1):
 	# Group sparse streets from four neighbouring cells at their centre.
 	# Keep each rural cell separate where natural stands already use the batch.
 	var tile=Vector2i(floori(point.x/50.),floori(point.z/50.))*50
@@ -298,6 +298,7 @@ func street_tree(point:Vector3,h:float,spread:float,fruit:=false):
 		if not catalog.has(tile):catalog[tile]={}
 	var seed_id=absi(hash(Vector2i(roundi(point.x*8),roundi(point.z*8))))
 	var kind=[2,3,2,4,3,2,3,5,4,3,2][seed_id%11]
+	if species>=2:kind=species
 	var height=h/[11.11,10.19,11.96,10.44][kind-2]
 	var reach=clampf(height*spread*.94,.48,1.05)
 	if fruit:

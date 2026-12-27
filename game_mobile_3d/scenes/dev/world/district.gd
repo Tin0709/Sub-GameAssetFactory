@@ -34,6 +34,7 @@ var pool=[]
 var streetlamps=[]
 var lamps
 var trial=false
+var field_screen
 # Record the authored CP10 street segments and building footprints for the 2D map.
 var map_roads=[]
 var map_roofs=[]
@@ -53,6 +54,14 @@ func tree(x:float,z:float,h:float,y:=0.,street:=true)->void:
 	if not trial and x==211 and z==-11:
 		# Keep the crown clear of the grain silo and its service ladder.
 		x=215.
+	if field_screen and not street:
+		# Consume exactly the five draws of CP09's decorative tree. Leave
+		# every subsequent crop, utility pole and approved building alone.
+		var spread=rng.randf_range(.85,1.15)
+		rng.randi()
+		for j in 3:rng.randf_range(.48,.81)
+		field_screen.place(self,x,z,h,spread)
+		return
 	super.tree(x,z,h,y,street)
 
 var utility=preload("pole_line.gd").new()
@@ -163,7 +172,12 @@ func build(_index:int)->void:
 	add_child(solid)
 	fork(true)
 	street_lights=true
+	var active=not trial and terrain.mode=="World" and street_canopy.is_valid() and "block_row" not in OS.get_cmdline_user_args()
+	if active:field_screen=preload("windrows.gd").new()
 	preload("../architecture/creek/holloway_site.gd").new().build(self,not trial)
+	if active:
+		field_screen.finish(terrain)
+		field_screen=null
 	var mercer=preload("../architecture/creek/mercer.gd").new()
 	add_child(mercer)
 	mercer.position=Vector3(364,6,-98)
