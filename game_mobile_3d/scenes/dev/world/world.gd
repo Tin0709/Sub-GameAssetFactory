@@ -9,6 +9,7 @@ var args=OS.get_cmdline_user_args()
 var mode="World"
 var camera
 var manual=false
+var wash=preload("washday.gd").new()
 var started=Time.get_ticks_msec()
 func on_focus(active:bool):
 	if active or args.is_empty():Engine.max_fps=120 if active else 30
@@ -54,7 +55,9 @@ func _ready():
 	street.prepare(self)
 	valley.flora.private_preview(street.player)
 	camera=street.view
-	if mode=="World":meter.install(camera,args)
+	if mode=="World":
+		meter.install(camera,args)
+		wash.setup(street.plan.yards,args)
 	if "tight_walk" in args:
 		for mat in [valley.flora.mat,valley.flora.canopy_mat]:mat.set_shader_parameter("tight_walk",true)
 		if valley.flora.viewer and valley.flora.viewer.pine_ok:valley.flora.viewer.forest.canopy.set_shader_parameter("tight_walk",true)
@@ -406,6 +409,8 @@ func _unhandled_input(e):
 				if mode=="World" and lens_id!=4:
 					valley.show_nature(valley.nature_layer+1)
 					tick=1.
+			KEY_K:
+				if mode=="World":wash.quality=(wash.quality+1)%3
 			KEY_P:stats=not stats
 			KEY_T:set_hour((lighting.minutes+90)%1440)
 			KEY_X:mark_route(Vector2.INF)
@@ -509,6 +514,7 @@ func _process(dt):
 		var slope_sq=screen.length_squared()*.25*pixel*pixel
 		sight=-camera.global_basis.z*(pixel/sqrt(1.+slope_sq))
 	street.plan.update_houses(focus,camera.position,lens_id==0,lens_id>=3,true,sight)
+	if not wash.lines.is_empty():wash.update(dt,camera.position,-camera.global_basis.z,lens_id>=3)
 	for material in [valley.flora.mat,valley.flora.canopy_mat]:
 		material.set_shader_parameter("hero",pos)
 		material.set_shader_parameter("sight_lead",sight_lead)
@@ -529,6 +535,7 @@ func _process(dt):
 		if lens_id!=4 and minimap.is_visible_in_tree():minimap.area_name()
 		if mode=="World" and lens_id!=4:
 			hint+="   /   V "+["Thiên nhiên","Ẩn lớp sát đất","Nền trống · vẫn có va chạm"][valley.nature_layer]
+		if wash.nearby:hint+="    K Vải · "+["gió","nhẹ","tĩnh"][wash.quality]
 		readout.text=hint+suffix
 		if stats:
 			readout.text+="\nX %.1f    Y %.1f    Z %.1f     ·     %d FPS    %d ô gần / %d chờ    %d draws    %d tris"%[focus.x,focus.y,focus.z,Engine.get_frames_per_second(),valley.near.size(),valley.queue.size(),Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME),Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME)]

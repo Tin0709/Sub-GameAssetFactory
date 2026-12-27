@@ -121,6 +121,22 @@ func run(w,path):
 				w.set_hour(h)
 				await snap(w,path,"%s-%04d"%[key,h])
 		return
+	if "washday" in w.args:
+		w.set_hour(930)
+		for rail in w.wash.lines:
+			var xform=rail.home.global_transform*rail.frame
+			var eye=xform*Vector3(3.35,1.58,-3.18)
+			var aim=xform*Vector3(0,1.46,0)
+			pose(w,[eye.x,eye.y,eye.z,aim.x,aim.y,aim.z])
+			await wait_frames(15)
+			w.manual=true
+			for i in 3:
+				w.wash.quality=2 if i==0 else 0
+				w.wash.clock=[0.,1.17,3.15][i]-rail.phase/1.38
+				w.wash.update(0.,w.camera.position,-w.camera.global_basis.z,false)
+				await snap(w,path,rail.home.address+"-"+str(i))
+			w.manual=false
+		return
 	if "beyond" in w.args:
 		# Compare the visible seam on four sides, along road and creek,
 		# on a low approach and looking back at the corner from a high flight.
