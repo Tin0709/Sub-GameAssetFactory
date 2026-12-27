@@ -19,7 +19,9 @@ func check():
 	assert(s.plan.streetlamps.size()==fixtures and lamps.multimesh.instance_count>fixtures)
 	if s.plan.mill_block:assert(s.plan.streetlamps.back().position==Vector3(-58.,6.5,27.25))
 	var grid=lamps.receivers[0].get_shader_parameter("fixture_grid").get_image()
-	assert(s.plan.path_lamps.size()==6)
+	var post=s.plan.mill_block and "old_east" not in w.args and "bare_link" not in w.args
+	assert(s.plan.path_lamps.size()==(7 if post else 6))
+	if post:assert(s.plan.path_lamps.back().position==Vector3(54.79,2.553,-25.68))
 	for bulb in s.plan.path_lamps:
 		var q=(Vector2(bulb.position.x,bulb.position.z)+Vector2(352.,64.))*.25
 		for dx in [-1,0,1]:

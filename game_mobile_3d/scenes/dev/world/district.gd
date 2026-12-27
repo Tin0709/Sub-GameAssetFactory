@@ -137,7 +137,9 @@ func north_streets()->void:
 			# World stop bars follow posted approaches in roadside.gd.
 			if trial:box(x+side*1.48,-.006,z+side*5.8,2.67,.011,.3,"eee4c8")
 		for z in range(-41,16,7):
-			box(x,-.018,z,.102,.012,2.86,"dfb14d")
+			if oak_walk and x==60 and z==-27:
+				box(x,-.018,z-.31,.102,.012,2.24,"dfb14d")
+			else:box(x,-.018,z,.102,.012,2.86,"dfb14d")
 
 func market_site()->void:
 	place(-16,-14,0)
@@ -220,6 +222,9 @@ func build(_index:int)->void:
 	rural_exit=true
 	rng.seed=429
 	add_child(solid)
+	# Relocate the original trunk together with its shade, collider and
+	# reserved crown. Leave the Architecture Lab survey unchanged.
+	oak_walk=mill_block and "old_east" not in options and "bare_link" not in options
 	fork(true)
 	street_lights=true
 	var active=not trial and terrain.mode=="World" and street_canopy.is_valid() and "block_row" not in OS.get_cmdline_user_args()
@@ -294,6 +299,7 @@ func build(_index:int)->void:
 	if street_daylight:
 		clay.set_shader_parameter("paving_clouds",terrain.cover_profile.paving_clouds)
 		clay.set_shader_parameter("paving_print",terrain.cover_profile.paving_print)
+		clay.set_shader_parameter("asphalt_print",terrain.cover_profile.asphalt_print)
 func patch(x,z,w,d,color,level:float)->void:
 	if color=="869449" and w==118:return
 	if color=="ac9268" and d>=1.5:

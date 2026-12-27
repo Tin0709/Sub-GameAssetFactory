@@ -15,6 +15,8 @@ const LOT_SRC="pine_hollow.gd::court"
 const ROOMS=["101","102","103","104","105"]
 const QUILTS=["bc6539","4a8084","9e4540","57785e","bd853b"]
 
+var county_walk:=false
+
 func build(index:int)->void:
 	name="Pine Hollow"
 	style=index
@@ -394,7 +396,9 @@ func court():
 	for i in 2:
 		var edge:float=-8.587+i*6.974
 		box(edge,.036,18.685-i*.974,.142,.167,7.13-i*1.948,CREAM,STONE)
-	box(17.46,-.072,3.379,2.64,.116,19.7,"aca695",ROAD)
+	# The county provides a sidewalk and a drive cut up to the laundry.
+	# Keep the original freestanding apron on the Architecture Lab plot.
+	if not county_walk:box(17.46,-.072,3.379,2.64,.116,19.7,"aca695",ROAD)
 	box(.95,-.046,-7.334,24.08,.106,1.683,"788249",CLOTH)
 	for x in [-11.,12.9]:box(x,.034,-7.33,.18,.193,1.697,"b7aa92",STONE)
 	box(.95,.034,-6.53,24.08,.193,.097,"b7aa92",STONE)

@@ -44,7 +44,10 @@ static func stores(plan):
 # share the road atlas and power circuit, leaving the main fog light alone.
 const POSTS=[[-85.75,63.76],[-59.22,60.26],[-33.09,63.83],[5.77,60.21],[52.85,63.83],[85.81,60.26]]
 static func promenade(plan):
-	for point in POSTS:
+	var points=POSTS.duplicate()
+	if plan.oak_walk:
+		points.append([54.79,-25.68])
+	for point in points:
 		var x=point[0]
 		var z=point[1]
 		plan.place(x,z,0)

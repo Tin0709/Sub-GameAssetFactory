@@ -18,6 +18,7 @@ static func build(p):
 	p.frame=Transform3D.IDENTITY
 	preload("east_walk.gd").build(p)
 	postal(p)
+	if p.oak_walk:preload("oak_link.gd").build(p)
 	if "bare_pine" not in OS.get_cmdline_user_args() and p.get_node_or_null("Pine Hollow"):
 		preload("pine_court.gd").build(p)
 	pike(p)

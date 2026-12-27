@@ -6,6 +6,7 @@ var station:Station
 const Motel=preload("res://scenes/dev/architecture/creek/pine_hollow.gd")
 const Home=preload("res://scenes/dev/architecture/creek/residential.gd")
 var homes:Array[Home]=[]
+var oak_walk:=false
 func add_home(i:int)->void:
 	var b:=Home.new()
 	place([54.8,70.,87.][i],41.,180.)
@@ -362,6 +363,7 @@ func fork(upgrade:=false)->void:
 		var lodge:=Motel.new()
 		add_child(lodge)
 		lodge.transform=frame
+		lodge.county_walk=oak_walk
 		lodge.build(3)
 		homes.append(lodge)
 		buildings+=1
@@ -370,7 +372,8 @@ func fork(upgrade:=false)->void:
 		var old_bounds:=exclusions.size()
 		road(60.,-34.,64.,-34.,5.1,"lane")
 		exclusions.resize(old_bounds)
-		for t in [Vector3(64,5,-19),Vector3(100,6,-26),Vector3(100,6,-37),Vector3(70,6,-16),Vector3(74,9,-16),Vector3(84,8,-16),Vector3(89,6,-16)]:
+		var motel_corner:=Vector3(65.88,5.,-16.88) if oak_walk else Vector3(64,5,-19)
+		for t in [motel_corner,Vector3(100,6,-26),Vector3(100,6,-37),Vector3(70,6,-16),Vector3(74,9,-16),Vector3(84,8,-16),Vector3(89,6,-16)]:
 			super.tree(t.x,t.z,t.y)
 		rng.state=prior_state
 		if fire_plot:

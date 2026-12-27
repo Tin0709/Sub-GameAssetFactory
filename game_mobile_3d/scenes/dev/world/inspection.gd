@@ -185,6 +185,40 @@ func pose(w,entry):
 	w.street.pitch=-asin(diff.normalized().y)
 	w.valley.refresh(w.fly,true)
 const MILL_BLOCK={
+	"cove_laundry":[62.99,1.68,-22.16,66.62,1.29,-22.16],
+	"cove_exit":[66.59,1.59,-22.09,59.4,1.2,-22.82],
+	"cove_soap":[66.42,0,-22.08],
+	"cove_door":[62.27,1.59,-25.74,65.3,0.73,-24.7],
+	"cove_step":[64.11,1.67,-23.1,65.62,0.37,-24.9],
+	"cove_staff":[55.77,1.68,-16.97,55.39,1.04,-30],
+	"cove_court":[44.8,1.59,-42.77,52.5,0.7,-37.4],
+	"cove_walk":[57.8,1.61,-24.8,43.6,1,-24.8],
+	"cove_hollow":[63.86,0,-24.88],
+	"cove_mail":[51.38,1.6,-40.43,54.42,1,-27.33],
+	"cove_store":[68.3,1.57,9.52,64.5,0.71,6.14],
+	"cove_lodge":[63.84,1.61,-41.5,63.8,0.97,-11],
+	"cove_mill":[63.8,1.67,16.3,63.81,1.24,-6.41],
+	"cove_zebra":[51.74,1.63,-23.86,64.16,1.25,-24.11],
+	"cove_trunk":[60.62,1.58,-12.51,65.85,0.99,-16.9],
+	"cove_jade":[63.83,0,-17.44],
+	"cove_low":[63.84,0,-34],
+	"cove_gate":[63.81,0,3.41],
+	"cove_head":[63.85,1.66,-30.7,62,0.75,-18.1],
+	"cove_north":[55.7,1.62,18.45,56.4,0.89,-4.6],
+	"cove_south":[55.55,1.65,-44,56.31,0.98,-22.4],
+	"cove_pike":[64,1.56,-27.4,58.95,1.3,-8.9],
+	"cove_corner":[66.25,4.45,-10.8,54.7,0.39,-20.9],
+	"cove_link":[70.1,28,16,54,0,-7.2],
+	"cove_post":[69.24,19,-45.7,55,0.25,-23.7],
+	"cove_loading":[45.8,1.8,-19.45,58,0.78,-20],
+	"cove_air":[60,72,-12,60,0,-12.1],
+	"cove_pump":[48.5,1.55,12.51,57.7,1.13,-5.8],
+	"cove_driver":[60.94,1.21,12.82,60,0.94,-9.7],
+	"cove_dark":[57.14,1.48,-8.5,55.95,0.72,-24.13],
+	"cove_foot":[55.86,0,-19.4],
+	"cove_hotel":[55.31,0,-36.59],
+	"cove_apron":[55.84,0,6.8],
+	"cove_oak":[61.52,1.63,-51.52,54.9,0.73,-33.64],
 	"pike_keys":[88.52,1.62,-12.34,87.76,1.52,-9.86],
 	"pike_close":[84.1,1.52,-13.7,82.45,1.48,-9.94],
 	"pike_meter":[77.8,1.74,-13.01,75.15,1.54,-9.75],
@@ -2918,6 +2952,7 @@ func measure(w,path):
 			if "elm_cost" in w.args:shots=["elm_strip","mann","mann_jade","webb_foot","webb_yard","boyd_foot"]
 			if "upper_cost" in w.args:shots=["wells_front","sloan_gate","sloan_path","tricycle","laurel_view","steps_tall","upper_wade","upper_shingle","steps_bar"]
 			if "reed_cost" in w.args:shots=["reed_park","derby","reed_jade","reed_glen","reed_water","reed_ford"]
+			if "link_cost" in w.args:shots=["cove_post","cove_mill","cove_foot","cove_zebra","cove_gate","cove_head"]
 			if "pike_cost" in w.args:shots=["street_ref","pike_truck","pike_walk","pike_shop","pike_slide","pike_return"]
 			if "pine_cost" in w.args:shots=["pine_hollow","pine_guest","pine_room","pine_walk","pine_park","pine_lane"]
 			if "briar_cost" in w.args:shots=["briar_tower","briar_eye","briar_scale","briar_bill","briar_jade","briar_park"]

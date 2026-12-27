@@ -25,8 +25,8 @@ static func build(p):
 	p.frame.origin.y=FLOOR
 	# The cast shadow follows time of day. These narrow contact bands
 	# hold the wheel patches down even under overcast sky and at night.
-	p.box(0,.004,.21,1.838,.007,5.37,"80796e")
-	p.box(0,.009,.21,1.592,.007,4.836,"645f59")
+	p.box(0,.004,.116,1.792,.007,5.182,"80796e")
+	p.box(0,.009,.142,1.53,.007,4.674,"645f59")
 	for side in [-.85536,.85536]:
 		for axle in preload("pike_wrecker.gd").AXLES:
 			p.box(side,.011,axle,.411,.009,.726,"635f58")
