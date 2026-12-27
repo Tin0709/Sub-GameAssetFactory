@@ -78,6 +78,11 @@ func lighting()->void:
 	super.lighting()
 	var mins=lab.lighting.minutes
 	var power=0. if plan.market.aged or circuit not in [0,3] else 1.-smoothstep(345.,422.,mins)+smoothstep(1060.,1140.,mins)
+	var inside=0. if plan.market.aged or circuit not in [0,1] else float(plan.market.mat.get_shader_parameter("night"))
+	for house in plan.pool:
+		if house.mat.get_shader_parameter("circuit")!=circuit:
+			house.param("circuit",circuit)
+			house.light_windows()
 	if plan.lamps:
 		plan.lamps.dim(power)
 		plan.clay.set_shader_parameter("lamp_power",power)
@@ -107,7 +112,7 @@ func lighting()->void:
 		cast=Vector3.ZERO
 		if lab.look.pockets.stronger:
 			cast=Vector3(.010,.018,.020)*(1.-smoothstep(288.,408.,mins)+smoothstep(1100.,1205.,mins))
-			if lab.lens_id>0:cast=cast.lerp(Vector3(.029,.035,.026),preload("blue_hour.gd").phase(mins))
+			if lab.lens_id>0:cast=cast.lerp(Vector3(.036,.023,.021),preload("blue_hour.gd").phase(mins))
 	for receiver in [terrain.mat,terrain.park,terrain.flora.mat,terrain.flora.canopy_mat,terrain.flora.skyline]:
 		receiver.set_shader_parameter("night_return",cast)
 	if terrain.flora.viewer:terrain.flora.viewer.night_at(cast)
@@ -119,6 +124,7 @@ func lighting()->void:
 		if not ground.shader:continue
 		var sheen=creek_light and lab.lighting.lit and terrain.mode=="World" and not "--flat-water" in OS.get_cmdline_user_args()
 		ground.set_shader_parameter("sky_sheen",sheen)
+		ground.set_shader_parameter("house_power",inside)
 		ground.set_shader_parameter("day",exposure)
 		if sheen:
 			for key in ["sun_axis","zenith","haze","low_sun"]:

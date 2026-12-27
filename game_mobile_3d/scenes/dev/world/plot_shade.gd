@@ -1,5 +1,5 @@
 extends RefCounted
-## 64 plots share one 576 KiB R8 atlas. Each footprint occupies a 32 m tile.
+## 64 plots share one 1.125 MiB RG8 atlas. Each footprint occupies a 32 m tile.
 ## Stamp only fixed outdoor solids before deferred furniture streams in.
 const PITCH=3
 const SIDE=32
@@ -65,8 +65,76 @@ func stamp_tile(base:Vector2,tile:int,pixels:PackedByteArray,land):
 				pixels[idx+2]=int(corner.y/PITCH)+z
 			idx+=3
 
+# Project window light onto the existing lawn chart. One channel for
+# fixed occlusion, one for warm light. No extra lamp nodes or shadow maps.
+static func intensity(at:Vector2):
+	var index=posmod(floori(at.x*2.+.5)*7+floori(at.y*2.+.5)*13,17)
+	return 0. if index<3 else .31 if index<6 else .92 if index<10 else .71 if index<14 else 1.
+
+static func on_trim(image:Image,house):
+	# The same blue channel as the existing doorway. Project only onto
+	# the short return, with a narrow penumbra above the casing.
+	var ppm=float(image.get_width())/48.
+	var back=house.transform.affine_inverse()
+	for pane in house.porch_panes:
+		var flux=intensity(Vector2(pane.origin.x,pane.origin.z))
+		if flux==0.:continue
+		var local=back*pane
+		var centre=Vector2(local.origin.x,local.origin.z)
+		var facing=Vector2(local.basis.z.x,local.basis.z.z).normalized()
+		if facing.dot(centre)<0.:facing=-facing
+		var half=local.basis.x.length()*.5
+		var reach=ceili((half+3.3)*ppm)
+		var base=(centre+Vector2(24.,20.))*ppm
+		for j in range(maxi(0,int(base.y)-reach),mini(image.get_height(),int(base.y)+reach)):
+			for i in range(maxi(0,int(base.x)-reach),mini(image.get_width(),int(base.x)+reach)):
+				var rel=(Vector2(i+.5,j+.5)-base)/ppm
+				var d=rel.dot(facing)
+				if d<-.4 or d>3.2:continue
+				var side=absf(rel.cross(facing))
+				var core=half+.22*d
+				if side>core+1.:continue
+				var light=flux*(1.-smoothstep(core*.54,core+1.,side))
+				light*=smoothstep(-.42,.18,d)*(1.-smoothstep(.42,3.2,d))
+				var texel=image.get_pixel(i,j)
+				texel.b=maxf(texel.b,light*.67)
+				image.set_pixel(i,j,texel)
+
+func pool(pane:Transform3D,home:Vector2,land):
+	var at=Vector2(pane.origin.x,pane.origin.z)
+	var facing=Vector2(pane.basis.z.x,pane.basis.z.z).normalized()
+	if facing.dot(at-home)<0.:facing=-facing
+	var flux=intensity(at)
+	if flux==0.:return
+	var width=pane.basis.x.length()*.47
+	var reach=3.9+1.15*width
+	var mid=(at+facing*(reach*.5)-origin)*PITCH
+	var extent=ceili((reach*.5+width+1.)*PITCH)
+	for z in range(maxi(0,int(mid.y)-extent),mini(SIZE,int(mid.y)+extent)):
+		for x in range(maxi(0,int(mid.x)-extent),mini(SIZE,int(mid.x)+extent)):
+			var rel=origin+Vector2(x+.5,z+.5)/PITCH-at
+			var d=facing.dot(rel)
+			if d<0. or d>=reach:continue
+			var crossfall=absf(rel.cross(facing))
+			var core=width+.22*d
+			if crossfall>=core+1.:continue
+			var fade=1.-smoothstep(.42*core,core+1.,crossfall)
+			var power=flux*fade*smoothstep(0.,.85,d)*(1.-smoothstep(.9,reach,d))
+			# Feather over the last metre of grass. Asphalt, concrete and
+			# other survey classes retain their own road-light treatment.
+			var world=origin+Vector2(x+.5,z+.5)/PITCH
+			if land.kind(world.x,world.y)!=13:continue
+			var f=world-world.floor()
+			if land.kind(world.x+1.,world.y)!=13:power*=smoothstep(.07,.95,1.-f.x)
+			if land.kind(world.x-1.,world.y)!=13:power*=smoothstep(.07,.95,f.x)
+			if land.kind(world.x,world.y+1.)!=13:power*=smoothstep(.07,.95,1.-f.y)
+			if land.kind(world.x,world.y-1.)!=13:power*=smoothstep(.07,.95,f.y)
+			var p=page.get_pixel(corner.x+x,corner.y+z)
+			p.g=1.-(1.-p.g)*(1.-power)
+			page.set_pixel(corner.x+x,corner.y+z,p)
+
 func bake(district,land):
-	page=Image.create_empty(8*SIZE,8*SIZE,false,Image.FORMAT_R8)
+	page=Image.create_empty(8*SIZE,8*SIZE,false,Image.FORMAT_RG8)
 	plan=district
 	var tile=0
 	var saved=district.frame
@@ -88,6 +156,8 @@ func bake(district,land):
 				var half:Vector3=part.shape.size*.5
 				if tx.origin.y-half.y-b.position.y>.22:continue
 				rect(Vector2(tx.origin.x,tx.origin.z),Vector2(half.x,half.z),tx.basis.get_euler().y,.64,.56)
+		if not downtown:
+			for pane in b.porch_panes:pool(pane,pos,land)
 	# The farm lots share the existing 8x8 atlas. Tile only occupied
 	# segments of the two verges, with two extra border metres per edge.
 	var shelter=land.flora.borders.windbreak

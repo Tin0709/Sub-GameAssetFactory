@@ -227,7 +227,7 @@ func sky_depth(env,sky):
 	sky.set_shader_parameter("valley_air",Vector3(light.r,light.g,light.b)*env.fog_light_energy)
 	sky.set_shader_parameter("haze",Color(sky.get_shader_parameter("haze")).lerp(air,night))
 	if pockets.stronger:
-		var fill=row.sky_rgb.lerp(Vector3(.235,.167,.125),dusk*.93)
+		var fill=row.sky_rgb.lerp(Vector3(.205,.160,.151),dusk*.91)
 		sky.set_shader_parameter("center",fill)
 		sky.set_shader_parameter("vertical",fill*SkyRecipe.VERTICAL)
 		sky.set_shader_parameter("horizontal",fill*SkyRecipe.HORIZONTAL)
@@ -238,6 +238,22 @@ func sky_depth(env,sky):
 		if not ground.shader:continue
 		for key in ["sun_axis","haze","zenith"]:
 			ground.set_shader_parameter(key,sky.get_shader_parameter(key))
+
+func light_guide():
+	var l=row.light
+	Track.write_values(_player_light,Track.LAMP,l[2])
+	_player_light.strength=l[2][0] if l[2][4] else 0.
+	if not _player_light.enabled or level.lens_id==2:
+		_player_light.hide()
+		_player_light.light_energy=0.
+	if not _player_light.visible:_player_light.bounce=0.
+	for mesh in _player_light.skin_masks:
+		mesh.layers=2 if _player_light.visible else _player_light.skin_masks[mesh]
+	if pockets.stronger and _player_light.visible:
+		_player_light.omni_attenuation=.13
+		_player_light.light_color=Color("ffad5d")
+		_player_light.bounce=.19*_player_light.light_energy
+	last_y=INF
 
 func sync():
 	if not wanted():return
@@ -290,12 +306,7 @@ func sync():
 		sky_key=center
 		for pair in [["center",center],["vertical",row.poles[0]],["horizontal",row.poles[1]]]:
 			forest_sky.sky_material.set_shader_parameter(pair[0],pair[1])
-	Track.write_values(_player_light,Track.LAMP,l[2])
-	if not _player_light.enabled or level.lens_id==2:_player_light.hide()
-	if pockets.stronger and _player_light.visible:
-		_player_light.omni_attenuation=.13
-		_player_light.light_color=Color("ffad5d")
-		_player_light.bounce=.19*_player_light.light_energy
+	light_guide()
 	var fx=row.fx
 	var effect=_exposure_effect
 	effect.set_review_strength(fx[0])

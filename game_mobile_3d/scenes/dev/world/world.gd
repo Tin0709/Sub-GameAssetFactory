@@ -436,7 +436,7 @@ func _unhandled_input(e):
 				if lens_id<2:
 					street.trail_light.enabled=not street.trail_light.enabled
 					street.trail_light.sync(lighting,street.walk_lighting())
-					if look and look.active:set_hour(lighting.minutes)
+					if look and look.active:look.light_guide()
 					tick=1.
 			KEY_H:$Interface.visible=not $Interface.visible
 			KEY_TAB:set_camera((lens_id+1)%5)

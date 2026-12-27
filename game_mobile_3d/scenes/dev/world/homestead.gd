@@ -98,6 +98,25 @@ var silhouette:MultiMeshInstance3D
 const SHELL_GROUPS=["walls","roof","outside"]
 
 
+var porch_panes:Array[Transform3D]=[]
+static var lane_finish:Shader
+static func outdoor_response(original:Shader)->Shader:
+	if lane_finish:return lane_finish
+	# The World alone carries window footprints on this channel. Retain
+	# the Lab's existing house shader and all its other surface responses.
+	var src=original.code
+	var door="if(yard && use_spill && night>.0 && p.z>spill_start)"
+	var shade="EMISSION=col*ao*bounce;"
+	assert(src.contains(door) and src.contains(shade))
+	lane_finish=Shader.new()
+	lane_finish.code=src.replace(door,"if(overhead && use_spill && night>.0 && !loft && !interior)").replace(shade,shade+"""
+	if(!interior && night>0. && p.y>2.96 && normal.y>.45){
+		float skyward=smoothstep(2.96,3.45,p.y)*max(0.,normal.y);
+		EMISSION+=ao*skyward*night*vec3(.061,.075,.091)*min(vec3(.24),sqrt(col));
+	}
+	""")
+	return lane_finish
+
 func build_lot(id:String,defer_fit:=false):
 	address=id
 	television_lift=.0125
@@ -131,6 +150,10 @@ func build_lot(id:String,defer_fit:=false):
 	if address in LOTS:
 		preload("backyard.gd").dress(self)
 		preload("front_garden.gd").plant(self)
+	if defer_fit and address in LOTS and "quiet_lane" not in OS.get_cmdline_user_args():
+		glass_mat.shader=preload("porch_light.gdshader")
+		for pane in layers.glass.get_children():
+			porch_panes.append(transform*pane.transform.scaled_local(pane.mesh.size))
 	batch_glass(layers.glass)
 	if not defer_fit:fit()
 	finish()
@@ -142,6 +165,9 @@ func build_lot(id:String,defer_fit:=false):
 		layers.story.visibility_changed.connect(sync_story)
 	condition(false)
 	field=SunMap.bake(illumination.bind(0),SunMap.RECT,2 if defer_fit else SunMap.PPM)
+	if not porch_panes.is_empty():
+		preload("plot_shade.gd").on_trim(field,self)
+		mat.shader=outdoor_response(mat.shader)
 	use_light(mat,field)
 	cover.setup(mat,[layers.roof])
 	var street_kitchen=address in STREET_KITCHENS

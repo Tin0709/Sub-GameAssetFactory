@@ -35,6 +35,11 @@ func check():
 				for material in lamps.receivers:assert((material.get_shader_parameter("grid_energy")>0.)==live)
 				for bulb in s.plan.streetlamps:assert(bulb.visible==live)
 				var on=mode<2 and m in [0,390,1140,1260,1440]
+				if w.look and w.look.active:
+					# The captured lamp is already off at 06:30. Street lamps
+					# and household circuits run on the town clock instead.
+					on=mode<2 and m in [0,1140,1260,1440]
+					if on:assert(is_equal_approx(lamp.light_energy,w.look.row.light[2][0]))
 				assert(lamp.visible==on)
 				assert((lamp.light_energy>0.)==on and (lamp.bounce>0.)==on)
 				assert(s.plan.market.aged==aged)
@@ -53,8 +58,41 @@ func check():
 			await process_frame
 			assert(lamp.visible and env==s.view.environment and s.plan.market.ambient.previous_bounce>0.)
 			assert(not aged or s.practicals.owners.is_empty())
+	if s.plan.pool.size()>0:
+		await check_homes(w)
 	s.creek_light=false
 	w.set_hour(1260)
 	assert(not lamp.visible)
 	print("WALK LIGHT ",runs," clock/camera states and 6 on/off pairs")
 	quit()
+
+func check_homes(w):
+	var s=w.street
+	w.set_camera(2)
+	w.fly=Vector3(-161.,47.,140.)
+	var count=0
+	var atlas=w.valley.mat.get_shader_parameter("plot_contact").get_image()
+	assert(atlas.get_format()==Image.FORMAT_RG8)
+	var values=atlas.get_data()
+	var warm=0
+	for i in range(1,values.size(),2):
+		if values[i]>0:warm+=1
+	assert(warm>1000)
+	for blackout in [true,false,true]:
+		if s.plan.market.aged!=blackout:w.cycle_state()
+		for circuit in [0,1,2,3,4,0]:
+			s.circuit=circuit
+			for minute in [0,720,1180]:
+				w.set_hour(minute)
+				for i in 2:await process_frame
+				var shining=not blackout and minute!=720 and circuit in [0,1]
+				assert((w.valley.mat.get_shader_parameter("house_power")>0.)==shining)
+				var houses=0
+				for house in s.plan.pool:
+					if house.porch_panes.is_empty():continue
+					houses+=1
+					assert(house.mat.get_shader_parameter("circuit")==circuit)
+					assert((house.glass_mat.get_shader_parameter("room_glow")>0.)==(shining and house.window_exposed))
+					count+=1
+				assert(houses==42)
+	print("WALK windows ",count," yard samples ",warm)
