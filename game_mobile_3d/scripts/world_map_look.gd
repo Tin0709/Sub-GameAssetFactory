@@ -322,6 +322,7 @@ func make_material(native: BaseMaterial3D,kind: String) -> ShaderMaterial:
 		material.set_shader_parameter("ground_grade",grade)
 		if grade == 1:
 			_turf_materials.append(material)
+			_bind_meadow(material)
 			_bind_turf_pool(material)
 			material.set_shader_parameter("portable_turf_direct_lift", _turf_direct_lift)
 		material.set_shader_parameter("texture_contrast",.38 if grade!=3 else .42)
@@ -614,6 +615,7 @@ func configure_path_materials() -> void:
 		material.set_shader_parameter("grass_blade_gain", _grass_blade_gain if has_ground_palette else Vector3.ONE)
 		if has_ground_palette:
 			_ground_blended_grass.append(material)
+			_bind_meadow(material)
 			_bind_turf_pool(material)
 		material.set_shader_parameter("ground_grade",1)
 		material.set_shader_parameter("texture_contrast",.38)
@@ -648,6 +650,26 @@ func set_turf_pool(pool: Vector4, weight: float, grid := PackedByteArray()) -> v
 		_bind_turf_pool(ground, grid_changed)
 	for grass in _ground_blended_grass:
 		_bind_turf_pool(grass, grid_changed)
+
+var _meadow_page: Texture2D
+var _meadow_print := 0.
+
+func _bind_meadow(material: ShaderMaterial) -> void:
+	if _meadow_page != null:
+		material.set_shader_parameter("meadow_page", _meadow_page)
+		material.set_shader_parameter("meadow_print", _meadow_print)
+
+func set_meadow_print(amount: float) -> void:
+	if _meadow_print == amount: return
+	_meadow_print = amount
+	if _meadow_page == null:
+		_meadow_page = preload("res://scripts/meadow_motifs.gd").new().bake()
+		level.geometry.update_terrain_color(&"meadow_page", _meadow_page)
+	for ground in _turf_materials:
+		_bind_meadow(ground)
+	for grass in _ground_blended_grass:
+		_bind_meadow(grass)
+	level.geometry.update_terrain_color(&"meadow_print", amount)
 
 func grass_root_contact_ready() -> bool:
 	return not _ground_blended_grass.is_empty()
@@ -964,9 +986,13 @@ func _review_variant(original: Shader, direct: bool, canopy: bool, foliage: bool
 	var sole_receiver: bool = terrain_receiver and not spatial and not _flat_lab and stage == 2 \
 		and level._uses_portable_biome() and RenderingServer.get_current_rendering_method() == &"mobile"
 	var turf_shader := _portable_turf_enabled and not direct and not foliage and stage == 2 and (turf_receiver or original == PRESET.cutaway_shader)
-	if not (turf_shader or sole_receiver or roof_cap or direct or canopy or foliage or filtered_leaves or bounce or terrain_sky or grove_coverage or tree_sky or grove_cue or portable_shelf or portable_irradiance or plant_sky or portable_leaf_lamp): return original
+	var meadow: bool = (turf_receiver or original == PRESET.cutaway_shader) and stage == 2 and not _flat_lab \
+		and level._uses_portable_biome() and RenderingServer.get_current_rendering_method() == &"mobile"
+	if not (meadow or turf_shader or sole_receiver or roof_cap or direct or canopy or foliage or filtered_leaves or bounce or terrain_sky or grove_coverage or tree_sky or grove_cue or portable_shelf or portable_irradiance or plant_sky or portable_leaf_lamp): return original
 	var flat_turf := _flat_lab and direct and original == PRESET.ground_shader
 	var key := Vector4i(int(direct), int(canopy), int(foliage), int(filtered_leaves) | (int(bounce) << 1) | (int(terrain_sky) << 2) | (int(spatial)<<3) | (int(grove_coverage) << 4) | (int(tree_sky) << 5) | (int(grove_cue) << 6) | (int(flat_turf) << 7) | (int(portable_shelf) << 8) | (int(portable_irradiance) << 9) | (int(plant_sky) << 10))
+	if meadow:
+		key.w |= 1 << 16
 	if turf_shader:
 		key.w |= 1 << 15
 	if sole_receiver:
@@ -982,6 +1008,8 @@ func _review_variant(original: Shader, direct: bool, canopy: bool, foliage: bool
 	if not variants.has(key):
 		var shader := Shader.new()
 		var defines := "shader_type spatial;"
+		if meadow:
+			defines += "\n#define GAF_WORLD_MEADOW"
 		if roof_cap:
 			defines += "\n#define GAF_ROOF_CAP"
 		if canopy:
@@ -1116,6 +1144,8 @@ func _apply_review_shaders() -> void:
 		material.shader = target
 		for parameter: String in params:
 			if params[parameter] != null: material.set_shader_parameter(parameter, params[parameter])
+		if material in _turf_materials or material in _ground_blended_grass:
+			_bind_meadow(material)
 		if leaves:
 			material.set_shader_parameter("leaf_player_lamp", _leaf_player_lamp)
 			if level._uses_portable_biome():

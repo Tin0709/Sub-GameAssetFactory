@@ -23,6 +23,8 @@ const LINEAR_LUMA := Vector3(.2126, .7152, .0722)
 @export var grass_root_contact_by_hour: Curve
 ## Linear reflectance multiplier for green blades above the root. White is neutral.
 @export var grass_blade_rgb := Vector3.ONE
+## World-space pixel patches on grass tops and at the base of green blades.
+@export_range(0., 1., .01) var meadow_print_strength := 0.
 ## Blend weight over normalized time of day. Omit to preserve the original grass.
 @export var grass_blade_by_hour: Curve
 ## Optional ground tiles in the verified local atlas. XY is the path, ZW is the stone.
