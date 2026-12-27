@@ -362,6 +362,8 @@ func _update_label() -> void:
 	if mode == "burst":
 		style = "Loạt %d" % int(stats.burst.count)
 	var title := "Đang nạp" if reload_time >= 0.0 else _selected + " · " + style
+	if motion.launcher and reload_time < 0.0:
+		title = _selected
 	_status.text = "%s  %d/%d" % [title, ammo, capacity]
 
 func advance(actor, delta: float) -> void:

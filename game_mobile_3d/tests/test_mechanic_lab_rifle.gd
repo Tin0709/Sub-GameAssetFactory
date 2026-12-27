@@ -356,7 +356,8 @@ func check_field_set() -> void:
 	var ammo := {}
 	var r = lab.player.rifle
 	var hud: Label = lab.get_node("CombatHUD/CrossbowAmmo")
-	check(menu.item_count == 11 + labels.size(), "original slots plus five models")
+	check(menu.item_count == 11 + labels.size() + 1 and menu.get_item_text(11 + labels.size()) == "Rocket Jumper",
+		"original slots, five Field Set models and the shoulder launcher")
 	lab.reset_player()
 	await ticks(5)
 	for i in labels.size():
