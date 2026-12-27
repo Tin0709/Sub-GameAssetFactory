@@ -111,10 +111,26 @@ static func outdoor_response(original:Shader)->Shader:
 	var shade="EMISSION=col*ao*bounce;"
 	assert(src.contains(door) and src.contains(shade))
 	lane_finish=Shader.new()
+	# Preserve the block silhouette. At distance the two surfaces of a
+	# shingle step share skylight, as on a pitched roof. Unlit fascias
+	# and soffits retain their deep shadows.
+	var roof_light="""
+		if(id==5. && spec.w>=2. && spec.w<4.){
+			// Project the step width in both orthographic and perspective views.
+			float w=mix(-VERTEX.z,1.,PROJECTION_MATRIX[3][3]);
+			float metre=w/max(.01,abs(PROJECTION_MATRIX[1][1])*VIEWPORT_SIZE.y*.5);
+			float pitch=smoothstep(.008,.067,metre);
+			float facing=mix(.53*skyward+.032,.25+.138*skyward,pitch);
+			fill=facing*vec3(.141,.16,.182)*min(vec3(.366),.52*pigment+1.58*col);
+		}"""
+	if "blue_tile" in OS.get_cmdline_user_args():roof_light=""
 	lane_finish.code=src.replace(door,"if(overhead && use_spill && night>.0 && !loft && !interior)").replace(shade,shade+"""
-	if(!interior && night>0. && p.y>2.96 && normal.y>.45){
-		float skyward=smoothstep(2.96,3.45,p.y)*max(0.,normal.y);
-		EMISSION+=ao*skyward*night*vec3(.124,.176,.197)*min(vec3(.24),sqrt(max(vec3(0.),col)));
+	if(!interior && night>0. && p.y>2.96 && normal.y>-.1){
+		float skyward=normal.y>.45?normal.y:0.;
+		vec3 pigment=sqrt(max(vec3(0.),col));
+		vec3 fill=skyward*vec3(.124,.176,.197)*min(vec3(.24),pigment);
+		"""+roof_light+"""
+		EMISSION+=ao*smoothstep(2.96,3.45,p.y)*night*fill;
 	}
 	""")
 	return lane_finish
