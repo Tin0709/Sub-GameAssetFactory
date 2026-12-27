@@ -6,3 +6,6 @@ vec3 paint_turf(vec3 color,float value,float tone){
 vec3 paint_loam(vec3 color,float value){
  return color+ink_strength*(max(value,0.)*vec3(.397,.359,.24)+min(value,0.)*vec3(.42,.383,.246));
 }
+vec3 paint_shale(vec3 color,float value){
+ return color+ink_strength*(max(value,0.)*vec3(.414,.372,.307)+min(value,0.)*vec3(.51,.49,.406));
+}

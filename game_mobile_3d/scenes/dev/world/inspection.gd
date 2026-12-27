@@ -226,7 +226,9 @@ func run(w,path):
 		if "sample" in w.args and field and field.blades:still_grass(field,true)
 		# Ground is preloaded normally at the start. Keep readings separate
 		# from the screenshot pass, which synchronizes to the GPU.
-		var z=274. if "diagonal" in w.args else 449. if "boundary" in w.args else 424.
+		var verge="verge_run" in w.args
+		var x=419. if verge else 238.
+		var z=738. if verge else 274. if "diagonal" in w.args else 449. if "boundary" in w.args else 424.
 		var axis=Vector2(.8,.6) if "diagonal" in w.args else Vector2.RIGHT
 		var flank_offset=axis.orthogonal()*-9.
 		var forward_offset=axis*22.
@@ -238,11 +240,14 @@ func run(w,path):
 		var side=0
 		var cool=0
 		var v=w.valley
-		pose(w,[238.,18.,z,238.+21.*axis.x,5.,z+21.*axis.y])
+		if verge:
+			flank_offset=Vector2(0.,8.)
+			pose(w,[x,31.,z,x+19.,13.,z+16.])
+		else:pose(w,[238.,18.,z,238.+21.*axis.x,5.,z+21.*axis.y])
 		w.set_hour(720)
 		await wait_frames(32)
 		for i in steps*2:
-			var point=Vector2(238.,z)+axis*speed*(steps-absi(i-steps))
+			var point=Vector2(x,z)+axis*speed*(steps-absi(i-steps))
 			w.fly.x=point.x
 			w.fly.z=point.y
 			var capture="sample" in w.args and i in [55,67,76,81,98,146,155,164,168]

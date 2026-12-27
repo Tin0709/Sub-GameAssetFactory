@@ -47,9 +47,6 @@ vec3 turf_color(int k){
  return k==1?shade:(k==2?seed_head:lawn);
 }
 #include "res://scenes/dev/world/meadow_ink.gdshaderinc"
-vec3 paint_shale(vec3 color,float value){
- return color+ink_strength*(max(value,0.)*vec3(.414,.372,.307)+min(value,0.)*vec3(.51,.49,.406));
-}
 #endif
 #ifdef HOMESTEAD
 uniform sampler2D thicket : filter_linear_mipmap,repeat_disable;

@@ -15,6 +15,7 @@ uniform vec3 lawn;
 uniform vec3 shade;
 uniform vec3 seed_head;
 uniform vec3 loam;
+uniform vec3 bedrock;
 uniform float ink_strength=1.;
 uniform bool sky_sheen=false;
 uniform vec3 zenith:source_color;
@@ -29,8 +30,14 @@ float tex(vec2 q){return texture(ink,q/128.).r-.5;}
 #include "res://scenes/dev/world/county_paving.gdshaderinc"
 #include "res://scenes/dev/world/meadow_ink.gdshaderinc"
 #include "res://scenes/dev/world/creek_surface.gdshaderinc"
+uniform sampler2D lip_pages:filter_nearest,repeat_disable;
 varying vec3 loc;
 void vertex(){
+ if(UV.y>3.5){
+    int slot=int(round(UV.y))/4-1;
+    UV.y=mod(UV.y,4.);
+    if(texelFetch(lip_pages,ivec2(slot,0),0).r<.5)VERTEX.y=CUSTOM0.r;
+ }
  loc=VERTEX;
  NORMAL=vec3(0.,1.,0.);
 }
@@ -154,7 +161,29 @@ void fragment(){
    dye=mix(dye,vec3(.48,.42,.293)+gravel*.35,shallow*(.55-.36*sheen));
    ALBEDO=mix(ALBEDO,pow(dye*(1.+moss*.17+fold.r*.16),vec3(2.2)),1.-local);
  }
- NORMAL=normalize(mat3(VIEW_MATRIX)*((road || printed)?vec3(0.,1.,0.):vec3(.03,1.,.05)));
+ vec3 face=(road || printed)?vec3(0.,1.,0.):vec3(.03,1.,.05);
+ vec3 grad=cross(dFdx(loc),dFdy(loc));
+ if(printed && d<6. && abs(grad.y)<.51*length(grad)){
+    // Project upright cuts into the same 16 px/m earth and shale print.
+    face=normalize(grad);
+    if(dot(face,CAMERA_POSITION_WORLD-loc)<0.)face=-face;
+    vec2 wall=vec2(p.x+p.y,loc.y);
+    vec4 seam=texture(relief,vec3(wall*plate_scale,0.))-vec4(.502);
+    float down=mod(-loc.y+.00002,.5);
+    float drop=floor(down*16.)*.0625;
+    vec3 clay=paint_loam(loam,seam.g);
+    float shelf=tex(wall*4.);
+    vec3 soil=mix(clay,paint_shale(bedrock,seam.b),.2+.22*shelf);
+    soil*=.78+.16*smoothstep(.16,.46,down);
+    float drape=.09375+floor((seam.a+.46)*4.)*.0625+.076*shelf;
+    vec3 sod=paint_turf(mix(shade,lawn,clamp(UV2.y,0.,1.)),seam.r,patch);
+    if(brook<9.4)soil=mix(vec3(.392,.325,.241)+seam.g*.31,paint_shale(bedrock,seam.b),.44);
+    else if(drop<drape)soil=.88*sod;
+    else if(drop<drape+.07)soil*=.74;
+    ALBEDO=pow(max(vec3(.02),soil),vec3(2.2));
+    EMISSION=sky_return(ALBEDO);
+ }
+ NORMAL=normalize(mat3(VIEW_MATRIX)*face);
  ALBEDO*=1.-smoothstep(0.,120.,d)*.25;
  ROUGHNESS=1.;
 }

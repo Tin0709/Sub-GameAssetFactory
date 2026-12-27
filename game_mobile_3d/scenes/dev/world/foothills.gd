@@ -5,6 +5,7 @@ const BANDS=[0.,6.,18.,39.,72.,112.,162.,232.,321.,445.,615.,836.,1100.]
 # Same roots as the distant cards, only the near strip gets a volume.
 # Never register these batches with the walkable survey or the atlas.
 var grasses
+var lip
 var shore={}
 var fringe={}
 var loaded={}
@@ -28,13 +29,17 @@ func build(world):
 	if paved:
 		shader.set_shader_parameter("printed","fold_checker" not in args)
 		if "freeze_river" in args:shader.set_shader_parameter("water_clock",4.17)
-		for key in ["plate_scale","relief","wash_plate","lawn","shade","seed_head","loam","ink_strength"]:
+		for key in ["plate_scale","relief","wash_plate","lawn","shade","seed_head","loam","bedrock","ink_strength"]:
 			shader.set_shader_parameter(key,world.mat.get_shader_parameter(key))
 	var level_water=paved and "fold_checker" not in args and "sloped_banks" not in args
 	if level_water and OS.has_feature("editor") and "dry_fringe" not in args and "bare" not in args and "cp12-cover" not in args:
 		grasses=preload("outer_grass.gd").new()
 		grasses.density=.58 if "light_fringe" in args else 1.68 if "lush_fringe" in args else 1.
 		add_child(grasses)
+	if level_water and "coarse_shelf" not in args and not world.old_rims:
+		lip=preload("lip.gd").new()
+		lip.open(shader)
+		if "long_shelf" in args:lip.length=4.
 	var sparse="empty_folds" in args
 	var span_3d=0. if "paper_edge" in args else 81. if "deep_edge" in args else 36. if "thin_edge" in args else 49.
 	var card=QuadMesh.new()
@@ -53,8 +58,11 @@ func build(world):
 		var surface=PackedVector2Array()
 		var rng=RandomNumberGenerator.new()
 		rng.seed=1471+side
+		if grasses and stream<9000. and "plain_banks" not in args:
+			outflow(world.flora,a+along*(stream-a.dot(along)),along,away,vertical,args)
 		var count=int(span/5.)+1
 		var stride=400 if "wide_folds" in args else 80 if "short_folds" in args else int(span/10.)
+		var near_roots={}
 		var rows=[]
 		for start in range(0,count-1,stride):rows.append(PackedFloat32Array())
 		for band in BANDS.size():
@@ -68,7 +76,7 @@ func build(world):
 				var bank=line.dot(along)-stream
 				# Continue the angle of the stream on the survey. Bend the
 				# bank as well as the water and leave the two roads straight.
-				var bend=-43.*sin(.015*d)-36.*sin(.007*d)
+				var bend=brook_turn(d)
 				var turn=1.-smoothstep(14.,143.,absf(bank))
 				var p=line+away*d+along*(delta+turn*bend)
 				var before=line-along
@@ -126,6 +134,9 @@ func build(world):
 								marker=0. if fir else .2
 								if not fringe[tile].has(kind):fringe[tile][kind]=[]
 								var basis=Basis(Vector3.UP,(bits%4)*PI*.5).scaled(Vector3(xz,s,xz))
+								if lip and band==1:
+									if not near_roots.has(i-1):near_roots[i-1]=[]
+									near_roots[i-1].append([fringe[tile][kind],fringe[tile][kind].size()])
 								fringe[tile][kind].append(Transform3D(basis,anchor-Vector3.UP*.12))
 							rows[(i-1)/stride].append_array(PackedFloat32Array([xz,0,0,anchor.x,0,s,0,anchor.y-.29,0,0,xz,anchor.z,
 								tone.x,tone.y,tone.z,marker]))
@@ -137,6 +148,7 @@ func build(world):
 			var primary=PackedVector2Array()
 			var secondary=PackedVector2Array()
 			var indices=PackedInt32Array()
+			var heights=PackedFloat32Array()
 			for b in BANDS.size():
 				var first=b*count+start
 				var last=first+cells+1
@@ -176,10 +188,13 @@ func build(world):
 								shore[Vector2i(Vector2(base.x,base.z)+along*step)]=ends
 					else:
 						indices.append_array(PackedInt32Array([k,k+1,l+1,k,l+1,l]))
-					if grasses and b<=2:
+					if (grasses and b<=2) or (lip and b==1):
 						var page=a+along*(5.*(start+i))-away*.5
 						page=Vector2i((Vector2(page)/50.).floor())*50
-						grasses.record(page,side,vertices,secondary,indices,begin)
+						if lip and b==1:
+							lip.fill(world,page,side,vertices,primary,secondary,indices,heights,begin)
+							if near_roots.has(start+i):lip.seat(near_roots[start+i],vertices,indices,heights,begin)
+						if grasses:grasses.record(page,side,vertices,secondary,indices,begin)
 			var base=ArrayMesh.new()
 			var trees=rows[start/stride]
 			var arrays=[]
@@ -188,7 +203,11 @@ func build(world):
 			arrays[Mesh.ARRAY_TEX_UV]=primary
 			arrays[Mesh.ARRAY_TEX_UV2]=secondary
 			arrays[Mesh.ARRAY_INDEX]=indices
-			base.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,arrays)
+			if lip:
+				heights.resize(vertices.size())
+				arrays[Mesh.ARRAY_CUSTOM0]=heights
+				base.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,arrays,[],{},Mesh.ARRAY_CUSTOM_R_FLOAT<<Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT)
+			else:base.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,arrays)
 			var panel=MeshInstance3D.new()
 			panel.mesh=base
 			panel.material_override=shader
@@ -208,14 +227,52 @@ func build(world):
 				row.extra_cull_margin=19.
 				add_child(row)
 
+func brook_turn(d):
+	return -43.*sin(.015*d)-36.*sin(.007*d)
+
+# The two openings of the channel use the exact piecewise-linear
+# water edge of the mesh. No lookups past the end of the heightfield.
+func outflow(flora,origin,along,away,west,args):
+	var pool=-1.55 if west else -4.05
+	var half=6.5 if west else 6.
+	var groups={17:[],18:[]}
+	var rng=RandomNumberGenerator.new()
+	rng.seed=945 if west else 573
+	for bank in [-1,1]:
+		var shift=1.3 if west else 3.8
+		for i in 33:
+			var d=.55+.69*i+rng.randf_range(-.17,.17)
+			var shelter=sin(.64*d+shift*bank)+.66*cos(.95*d+bank)
+			if shelter<-.55:continue
+			var reeds=shelter>.44
+			var b=0 if d<6. else 1 if d<18. else 2
+			var u=inverse_lerp(BANDS[b],BANDS[b+1],d)
+			var bend=lerpf(brook_turn(BANDS[b]),brook_turn(BANDS[b+1]),u)
+			var reach=rng.randf_range(.13,.71 if reeds else 1.34)
+			var p=origin+away*d+along*(bend+bank*(half-reach))
+			var s=rng.randf_range(.66,1.15)
+			var scale=Vector3(s,s+.27,s) if reeds else Vector3(s*1.23,1.12,s*.89)
+			var y=pool-(.44 if reeds else .285)
+			if "thick_banks" in args:scale*=1.26
+			var basis=Basis(Vector3.UP,rng.randf_range(0.,TAU)).scaled(scale)
+			groups[17 if reeds else 18].append(Transform3D(basis,Vector3(p.x,y,p.y)))
+	flora.plant(grasses,groups,pool)
+
 # tiles.py spans each detailed column up to the old five metre chord.
 # Lower the top AND base of that vertical join to follow the new banks.
 func fit_shore(world,strip:PackedVector3Array):
-	if shore.is_empty():return
+	if not lip and shore.is_empty():return
 	for i in range(0,strip.size(),4):
 		var key=Vector2i(roundi(strip[i].x),roundi(strip[i].z))
-		if not shore.has(key):continue
 		var y=world.ground(key.x,key.y)
+		if lip and world.kind(key.x,key.y)!=4:
+			for j in 2:
+				var p=strip[i+j]
+				if (roundi(p.z) if strip[i].x==strip[i+1].x else roundi(p.x))%50:
+					strip[i+j].y=y
+					strip[i+3-j].y=y-.018
+			continue
+		if not shore.has(key):continue
 		var levels=shore[key]
 		for j in 2:
 			strip[i+j].y=maxf(y,levels[j])

@@ -970,7 +970,7 @@ func fruiting(id,root):
 	if id==16:return 1 if dice<3 else 0
 	return 0 if dice<4 else 1 if dice<8 else 2
 
-func plant(n,groups):
+func plant(n,groups,external_pool:float=INF):
 	for id in groups:
 		var mm=MultiMesh.new()
 		mm.transform_format=MultiMesh.TRANSFORM_3D
@@ -982,7 +982,8 @@ func plant(n,groups):
 			var transform:Transform3D=groups[id][i]
 			mm.set_instance_transform(i,transform)
 			if mm.use_custom_data:
-				mm.set_instance_custom_data(i,stone_contact(transform.origin))
+				var contact=stone_contact(transform.origin) if is_inf(external_pool) else Color(external_pool-transform.origin.y,1.,0.,0.)
+				mm.set_instance_custom_data(i,contact)
 		var node=MultiMeshInstance3D.new()
 		node.multimesh=mm
 		node.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF

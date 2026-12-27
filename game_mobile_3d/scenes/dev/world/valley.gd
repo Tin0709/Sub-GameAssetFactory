@@ -626,6 +626,7 @@ func populate(key):
 	file.seek(sizes[key])
 	var n=surface(key,true)
 	near[key]=n
+	if backdrop and backdrop.lip:backdrop.lip.select(key,true)
 	far[key].hide()
 	var body=StaticBody3D.new()
 	var col=CollisionShape3D.new()
@@ -699,6 +700,7 @@ func refresh(pos:Vector3,force=false):
 			if here.distance_to(Vector2(key)+Vector2(25,25))>164:
 				if flora.viewer and flora.viewer.tuft_map:flora.viewer.clear_imprint(key)
 				if backdrop and backdrop.grasses:backdrop.grasses.unload(key)
+				if backdrop and backdrop.lip:backdrop.lip.select(key,false)
 				near[key].free()
 				near.erase(key)
 				if rim_data.erase(key):rim_dirty=true
@@ -737,4 +739,5 @@ func refresh(pos:Vector3,force=false):
 				pending.erase(key)
 		if not force and Time.get_ticks_usec()-start>=allowance:break
 	refresh_rim()
+	if backdrop and backdrop.lip:backdrop.lip.sync()
 	last_stream=Time.get_ticks_usec()-start

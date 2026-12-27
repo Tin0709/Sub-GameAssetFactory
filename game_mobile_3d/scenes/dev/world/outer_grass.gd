@@ -41,7 +41,12 @@ func seed(key:Vector2i,viewer,start:int,end:int):
 		var c:=strip[3*index+2]-a
 		var area:=absf(b.x*c.z-b.z*c.x)*.5
 		var code:=hash(Vector3i(key.x,index,key.y))
-		for i in ceili(area*1.14*density):
+		# Fractional coverage on narrow stair treads. Rounding up
+		# each triangle would double-plant the smallest steps.
+		var target:float=area*1.14*density
+		var amount:=ceili(target)
+		if area<6. and float((code>>12)&4095)/4096.>=target-floorf(target):amount=floori(target)
+		for i in amount:
 			var bits:=hash(Vector2i(code,i))
 			var u:=(.5+float(bits&1023))*.0009765625
 			var v:=(.5+float((bits>>10)&1023))*.0009765625
