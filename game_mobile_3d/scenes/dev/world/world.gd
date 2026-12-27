@@ -58,6 +58,7 @@ func _ready():
 	camera=street.view
 	if mode=="World":
 		meter.install(camera,args)
+		meter.index_trees(valley)
 		valley.flora.canopy_mat.set_shader_parameter("low_boughs","high_lens" not in args)
 		wash.setup(street.plan.yards,args)
 		wading.setup(valley,street.player,args)
@@ -517,6 +518,7 @@ func _process(dt):
 		motion.y=0.
 		sight_lead=sight_lead.lerp((motion*.29).limit_length(1.06),1.-exp(-dt*10.))
 	else:sight_lead=Vector3.ZERO
+	meter.track(pos,sight_lead,lens_id==0 and valley.nature_layer!=2)
 	if valley.flora.viewer:valley.flora.viewer.sync_camera(pos,lens_id==0,sight_lead)
 	var sight=Vector3.ZERO
 	if lens_id==2:

@@ -50,6 +50,20 @@ func test():
 	root.add_child(world)
 	await process_frame
 	var options=OS.get_cmdline_user_args()
+	if world.meter.cutting:
+		var meter=world.meter
+		var ray=Vector3(.745,.667,0.).normalized()
+		var pine=Vector3(-426.,world.valley.ground(-426.,-514.),-514.)
+		var field=Vector3(461.,world.valley.ground(461.,261.),261.)
+		if not meter.has_cover(pine,ray) or meter.has_cover(field,ray):
+			printerr("Crown coverage guard failed")
+			quit(1)
+			return
+		world.set_camera(0)
+		meter.track(pine,Vector3.ZERO,true)
+		assert(meter.tracking)
+		meter.track(pine,Vector3.ZERO,false)
+		assert(not meter.tracking)
 	if world.mode=="World" and not check_plates(world.valley):
 		printerr("Terrain atlas or layer isolation failed")
 		quit(1)
@@ -153,6 +167,7 @@ func test():
 		for i in 10:await process_frame
 		var stats=world.meter.effect.snapshot()
 		if (stats.frames==0 or not stats.error.is_empty() or not stats.get("scene_edges_error","").is_empty()
+				or (world.meter.cutting and stats.get("rim_bytes",0)!=32)
 				or stats.get("scene_edges_active",false)!=(world.meter.edge_weight>0.)):
 			printerr("Meter failed ",stats)
 			quit(1)

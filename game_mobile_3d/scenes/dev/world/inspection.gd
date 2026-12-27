@@ -1890,7 +1890,7 @@ func measure(w,path):
 			shots=STILL.keys().filter(func(tag):return tag in w.args)
 		var tuft="leafspeed" in w.args
 		var jade_fans=tuft and "jade_delta" in w.args
-		if jade_fans:shots=["bend","wild","tight","pine"]
+		if jade_fans:shots=["pines","fir","green","apple","scrub","maple","tight"] if "rim_speed" in w.args else ["bend","wild","tight","pine"]
 		elif tuft:shots=["ledge","lip","shelf"] if "cutbank" in w.args else ["grass","step","loam"]
 		if "wilds" in w.args:shots=["lane","tide","patch","crest"]
 		if "gardenspeed" in w.args:shots=["Laurel-2","Elm-9","Ridge-4","Mill-0"]
@@ -1906,7 +1906,7 @@ func measure(w,path):
 		for key in shots:
 			var entry=[] if fit_doors or tuft else MILL_WALK[key] if "row_speed" in w.args else [] if ford or "timberspeed" in w.args else wild_view(w,key) if "wilds" in w.args else garden_view(w,key) if "gardenspeed" in w.args else STILL[key] if "poolbench" in w.args else MERCURY[key] if mercury else [] if "lampspeed" in w.args else SKYLINE[key] if "skyline" in w.args or "pine_ascent" in w.args else treeline(w,key) if crowns else SPOTS["town" if key=="night" else "driver" if key in ["travel","boost"] else key]
 			if jade_fans:
-				for view in JADE_FANS:
+				for view in JADE_FANS+RIM_VIEWS:
 					if view[0]==key:jade_grass_view(w,view)
 			elif tuft and "cutbank" in w.args:
 				var spot={"ledge":[274.5,12.,-135.,264.5,7.8,-135.],
@@ -2267,6 +2267,8 @@ func steady_band(w,path):
 
 # Separate spatial alias review from timing. Read back only during this
 # diagnostic. The second difference also includes genuine parallax/edges.
+const RIM_VIEWS=[["pines",-426.,-514.,.88],["fir",-426.,-514.,.48],["green",331.,-69.,.72],
+			["maple",-143.,142.,.62],["scrub",461.,261.,.72],["apple",142.,-38.,.7]]
 const JADE_FANS=[["bend",257.,-132.,.61],["spur",240.,-129.,.61],["ford",268.,-133.,.88],
 	["lawn",617.,420.,.61],["wild",617.,420.,.88],["tight",617.,420.,.38],
 	["path",-211.53,-421.9,.72],["pine",-426.,-514.,.88]]
@@ -2323,8 +2325,7 @@ func fan_motion(w,path):
 	if window:
 		# Trunks and crowns in front of Jade. Concentrate the motion probe
 		# around the silhouette, including the outer ring at close zoom.
-		views=[["pines",-426.,-514.,.88],["fir",-426.,-514.,.48],["green",331.,-69.,.72],
-			["maple",-143.,142.,.62],["scrub",461.,261.,.72],["apple",142.,-38.,.7]]
+		views=RIM_VIEWS
 	for view in views:
 		if view.size()==4:
 			jade_grass_view(w,view)
@@ -2357,11 +2358,16 @@ func fan_motion(w,path):
 				var turn=Basis(Vector3.UP,(frame-16)*.00425)
 				w.camera.transform=Transform3D(turn*basis,pivot+turn*(eye-pivot))
 			else:w.camera.position=eye+step*frame
+			if window:
+				w.meter.track(w.street.player.showcase_display_position(),w.sight_lead,w.lens_id==0 and w.valley.nature_layer!=2)
 			await RenderingServer.frame_post_draw
 			var image=w.get_viewport().get_texture().get_image()
 			if "lens_delta" in w.args and frame in [0,8,24,32]:
 				image.save_jpg(path+"/%s-%02d.jpg"%[view[0],frame],.946)
-			if frame==16:image.save_jpg(path+"/"+view[0]+"-0720.jpg",.946)
+			if frame==16:
+				image.save_jpg(path+"/"+view[0]+"-0720.jpg",.946)
+				if window and "square" in w.args:
+					image.get_region(Rect2i(380,100,520,520)).save_png(path+"/"+view[0]+".png")
 			image.convert(Image.FORMAT_L8)
 			var pix=image.get_data()
 			var area=image.get_size()
@@ -2395,6 +2401,7 @@ func fan_motion(w,path):
 			old=prev
 			prev=pix
 		if "lens_run" in w.args:print("PEAK ",view[0]," ",peak)
+		if window:print("RIM ",view[0]," ",w.meter.tracking)
 		print("DRIFT ",view[0]," second delta ",changes/samples," over25 per 1000 ",1000.*pop/samples," n ",samples)
 		w.manual=false
 	if field and field.blades:field.set_process(true)
