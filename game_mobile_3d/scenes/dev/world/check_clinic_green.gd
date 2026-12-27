@@ -3,7 +3,7 @@ extends "check_mill_block.gd"
 ## substitute bare apron dimensions for a pass through the loaded scene.
 const VISITS=[
 	[Vector2(-150,19),Vector2(-150,4),Vector2(-150,-10)],
-	[Vector2(-111.3,19),Vector2(-111.3,7.6),Vector2(-114.89,7.6),Vector2(-114.89,-7.22),Vector2(-129.92,-7.22),Vector2(-129.92,-4.4),Vector2(-142.,-4.4),Vector2(-142.,-6.95),Vector2(-150,-6.95)],
+	[Vector2(-111.3,19),Vector2(-111.3,7.6),Vector2(-114.89,7.6),Vector2(-114.89,-7.22),Vector2(-129.92,-7.22),Vector2(-129.92,-5.87),Vector2(-142.,-5.87),Vector2(-142.,-6.95),Vector2(-150,-6.95)],
 	[Vector2(-125,-22),Vector2(-125,-9),Vector2(-125,-7.2),Vector2(-114.92,-7.2)],
 	[Vector2(-185.,18.82),Vector2(-150.,18.82),Vector2(-111.3,18.82)],
 	[Vector2(-158,7.3),Vector2(-158,5),Vector2(-150,5),Vector2(-150,-8)]]
@@ -29,6 +29,8 @@ func run():
 		if plan.market.aged!=aged:world.cycle_state()
 		world.teleport(-150,2)
 		for i in 12:await physics_frame
+		if plan.get_node("Forgotten satchel").visible!=aged or plan.outbreak.get_child_count()!=5:failed+=1
+		section("Path between planters and curb",[Vector2(-130.8,-5.8),Vector2(-138.2,-5.8)],1.43,.28,1.92)
 		section("Patients",loop,2.22,4.85,1.95)
 		section("Ambulance departure",[Vector2(-122.26,-16.95),Vector2(-121.75,-6.4),Vector2(-121.75,24)],2.49,5.66,2.68)
 		section("Ambulance transfer",[Vector2(-125.09,-25.),Vector2(-125.09,-20.)],1.32,2.22,1.98)

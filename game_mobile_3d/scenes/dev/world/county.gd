@@ -20,6 +20,8 @@ func build(plan):
 		p.clinic=null
 	else:
 		print("CLINIC ",p.clinic.geometry_count)
+		if p.mill_block and "plain_clinic" not in OS.get_cmdline_user_args():
+			if not preload("clinic_green.gd").widen(p.clinic):push_warning("Check clinic planter dimensions before routing patients")
 		p.wire_clinic()
 		var exterior=preload("clinic_range.gd").new()
 		if exterior.build(p.clinic):p.clinic_range=exterior

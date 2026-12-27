@@ -15,6 +15,40 @@ const SLOTS=[
 var p
 var path=preload("main_paving.gd").new()
 
+# Recess only the two street-facing beds by 1.24 m. Their former
+# 430 mm gap to the curb was narrower than Jade. Keep the model,
+# Lab, rear planters, UV margins and drainage openings independent.
+# Update the sector proxy from this same geometry in county.build.
+static func widen(clinic):
+	var updates=[]
+	for label in ["Planters - masonry coping","Planters - growing medium"]:
+		var part=clinic.find_child(label,true,false)
+		if not part or part.mesh.get_surface_count()!=1:return false
+		var shape=part.get_node_or_null("Solid/CollisionShape3D")
+		if not shape:shape=part.find_child("*","CollisionShape3D",true,false)
+		if not shape:return false
+		var arrays=part.mesh.surface_get_arrays(0)
+		var points=arrays[Mesh.ARRAY_VERTEX]
+		var adjusted=0
+		for i in points.size():
+			var v=points[i]
+			if v.z<4.47 or v.z>4.61 or absf(v.x)<11.9 or absf(v.x)>20.1:continue
+			v.z-=1.24
+			points[i]=v
+			adjusted+=1
+		if adjusted!=24:return false
+		arrays[Mesh.ARRAY_VERTEX]=points
+		var mesh=ArrayMesh.new()
+		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,arrays)
+		mesh.surface_set_material(0,part.mesh.surface_get_material(0))
+		var collision=mesh.create_trimesh_shape()
+		collision.backface_collision=true
+		updates.append([part,mesh,shape,collision])
+	for row in updates:
+		row[0].mesh=row[1]
+		row[2].shape=row[3]
+	return true
+
 func build(plan):
 	p=plan
 	var save=p.frame
@@ -94,6 +128,7 @@ func neighbour():
 	path.walk(-115.68,-113.088,6.8335,8.4465)
 	p.frame.origin=Vector3(SEAT.x,path.wearing,SEAT.y)
 	preload("clinic_seat.gd").build(p)
+	preload("street_stock.gd").season(p,"Forgotten satchel",38.,func():preload("clinic_bag.gd").build(p),true)
 	p.frame=Transform3D.IDENTITY
 	path.walk(-114.,-109.25,8.4465,19.97,true)
 	path.walk(-116.97,-114.,17.93,19.97)
@@ -111,10 +146,10 @@ func gardens():
 	for bed in [-166.5,-134.5]:
 		for i in 8:
 			var x=bed+(i-3.5)*.79
-			self.seed(x,-7.62+.19*sin(i),.265,-2,.79+.36*cos(i*.61+bed),i*.43)
-			self.seed(x+.13,-6.88,.265,-1,.73+.17*sin(i),i*1.37)
+			self.seed(x,-8.09+.12*sin(i),.265,-2,.79+.36*cos(i*.61+bed),i*.43)
+			self.seed(x+.13,-7.61,.265,-1,.73+.17*sin(i),i*1.37)
 			if i in [0,1,2,5,6]:
-				for j in 3:self.seed(x+j*.19-.24,-6.25+.19*cos(i+j),.265,0 if bed< -150 else 2,.61+.09*cos(i*1.29+j),i+j)
+				for j in 3:self.seed(x+j*.19-.24,-7.12+.13*cos(i+j),.265,0 if bed< -150 else 2,.61+.09*cos(i*1.29+j),i+j)
 	for i in 8:
 		self.seed(-152.41,8.98+.61*i,.265,-1,.57+.1*cos(i),i*.66)
 		if i%3!=1:self.seed(-152.41,9.18+.61*i,.265,2,.48,i*1.55)

@@ -2,6 +2,9 @@ extends RefCounted
 ## One local batch for items taken after evacuation. Keep the fixture,
 ## road closures, minimap markers and colliders entirely independent.
 static func fresh(p,label:String,reach:float,paint:Callable):
+	season(p,label,reach,paint,false)
+
+static func season(p,label:String,reach:float,paint:Callable,after:bool):
 	var street=p.sectors
 	var frame=p.frame
 	p.sectors={}
@@ -24,5 +27,5 @@ static func fresh(p,label:String,reach:float,paint:Callable):
 	node.multimesh=mesh
 	node.visibility_range_end=reach
 	p.add_child(node)
-	node.visible=not p.outbreak.visible
-	p.outbreak.visibility_changed.connect(func():node.visible=not p.outbreak.visible)
+	node.visible=p.outbreak.visible==after
+	p.outbreak.visibility_changed.connect(func():node.visible=p.outbreak.visible==after)
