@@ -12,6 +12,8 @@ var oaks
 var oak_ok=false
 var stands_in_flight={}
 var gradual=not "instant_pines" in OS.get_cmdline_user_args()
+enum Bloom { SPARSE, RIBBON, POCKETS, SWATHS }
+var bloom_style=Bloom.SWATHS
 var blades=false
 var mixed="plain_stand" not in OS.get_cmdline_user_args()
 
@@ -20,6 +22,9 @@ func open(body):
 	var source=preload("../wilderness/windmill.gd").private_source().root
 	if source.is_empty():return false
 	var args=OS.get_cmdline_user_args()
+	if "thin_bloom" in args:bloom_style=Bloom.SPARSE
+	elif "ribbon_bloom" in args:bloom_style=Bloom.RIBBON
+	elif "pocket_bloom" in args:bloom_style=Bloom.POCKETS
 	if "noherb" not in args and FileAccess.file_exists(source.path_join("godot_lab/overworld_fidelity_v001/bundle.private.json")):
 		blades=grow(body)
 	if "nopine" not in args:
@@ -263,6 +268,59 @@ func bank_profile(ground:PackedByteArray,idx:int,stride:int,k:int)->int:
 		if cover>=3 and cover<=5:return 2
 	return 1
 
+# Eastern Meadows. On the low shoulder of the hay road there is a broad
+# margin of daisies. Further up the slope, pockets of blue and pink
+# follow the seep. The western pastures keep the original flower recipe.
+func wild_margin(groups:Dictionary,p:Vector3,yaw:float,phase:float,wave:float,bits:int,rim:bool,scale:float):
+	var x=p.x-600.
+	var z=p.z-474.-.534*x
+	var t=drift.get_noise_2d(p.x,p.z)
+	var end=1.-smoothstep(66.,95.,absf(x+4.))
+	var lane=absf(z+9.+sin(x*.087)*4.+t*4.)
+	var spring=absf(z+56.-9.*sin(.107*x+1.74)+wave*5.)
+	var white=lane<spring*.59
+	var off=lane if white else spring
+	var a=(1.-smoothstep(1.,9. if white else 18.,off))*end
+	var reach=a
+	if bloom_style==Bloom.POCKETS:
+		var pocket=sin(.167*x+.064*z+1.8*t)+1.82*wave
+		reach*=smoothstep(-.6,1.,pocket)
+	elif bloom_style==Bloom.SWATHS:
+		# Narrow breaks in the two hay swaths. Deliberately different spacing,
+		# widths and grouping on the gravel verge and on the hollow above it.
+		var tongue=sin(.132*x+1.19+t*1.17) if white else sin(x*.206-.85+wave*1.53)
+		var patch=smoothstep(-.75,1.,tongue*.75+wave*1.59)
+		var core=1.-smoothstep(1.,7.,absf(z+60.+3.*t-.21*x))
+		var blue=core*(1.-smoothstep(4.,13.,absf(x-13.)))
+		reach=maxf(blue,a*(.093+.907*patch))*end
+	var amount=lerpf(smoothstep(.13,.38,wave)*189.,171.5 if bloom_style==Bloom.SWATHS else 197.12,reach)
+	if float(bits&255)>=amount:return
+	var tone=t+float((bits>>9)&31)*.007-.11
+	var id=1 if tone<-.12 else 2 if tone>.25 else 3 if tone>.08 else 0
+	if reach>.13:
+		if white:id=3 if tone<-.23 else 2
+		else:id=0 if tone>.09 else 1
+	var bloom=FIRST_FLOWER+id
+	var b=_bounds[bloom]
+	var wide=maxf(b.size.x,b.size.z)/b.size.y
+	var h=(.72 if id<2 else .59)*lerpf(scale,1.11+.16*float((bits>>5)&7)/7.,reach)
+	if not groups.has(bloom):groups[bloom]=PackedFloat32Array()
+	if bloom_style==Bloom.SWATHS and reach>0.:
+		# Break the grid without shifting a root across a step.
+		var angle=yaw+phase
+		var p1=p+Vector3(.22*cos(angle),0.,.22*sin(angle))*minf(1.,4.*reach)
+		p1.x=clampf(p1.x,floor(p.x)+.16,floor(p.x)+.84)
+		p1.z=clampf(p1.z,floor(p.z)+.16,floor(p.z)+.84)
+		p=p1
+	_layout._add_patch(groups[bloom],b,p,yaw,Vector2(h*wide,h),phase,0.)
+	if bloom_style==Bloom.POCKETS and reach>.32 and (bits&4096)==0:
+		# A smaller companion on the same square, towards the open side.
+		var dx=.354 if p.x-floor(p.x)<.5 else -.354
+		var dz=.276 if p.z-floor(p.z)<.5 else -.276
+		var other=p+Vector3(dx,0,dz)
+		var height=h*(.79 if rim else .886)
+		_layout._add_patch(groups[bloom],b,other,yaw+1.13,Vector2(height*wide,height),phase+.42,0.)
+
 func tuft(groups:Dictionary,k:int,p:Vector3,s:float,yaw:float,rim:bool,profile:int,kept:=1.):
 	var bits=hash(Vector2i(floori(p.x),floori(p.z)))
 	var kind=3+posmod(bits,6)
@@ -309,6 +367,9 @@ func tuft(groups:Dictionary,k:int,p:Vector3,s:float,yaw:float,rim:bool,profile:i
 		_layout._add_patch(groups[kind],_bounds[kind],root,yaw,Vector2(width,h),phase,0.)
 	if kept>.63 and k in [4,0,2,14]:
 		var wave=belt.get_noise_2d(p.x,p.z)
+		if bloom_style!=Bloom.SPARSE and p.x>501. and p.x<691. and p.z>310. and p.z<546. and kept>=.99:
+			wild_margin(groups,p,yaw,phase,wave,bits,rim,scale)
+			return
 		if wave>.13 and (bits&255)<smoothstep(.13,.38,wave)*189.:
 			var tone=drift.get_noise_2d(p.x,p.z)+float((bits>>9)&31)*.007-.11
 			var bloom=FIRST_FLOWER+(1 if tone<-.12 else 2 if tone>.25 else 3 if tone>.08 else 0)

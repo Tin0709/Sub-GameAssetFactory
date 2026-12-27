@@ -16,6 +16,18 @@ const TREELINE={"pasture":[-460,205,-495,185,2.,5.],"pine":[-426,-517,-404,-503,
 	"canal":[-47,-162,-55,-176,3.1,6.],"maples":[-248,145,-236,134,1.73,5.5],
 	"apples":[120,-36,127,-41,1.7,3.8],"sycamore":[196,-32,210,-31,1.78,4.6],
 	"rise":[-45,-511,-88,-489,10.,12.],"dairy":[278,-87,312,-64,3.,-3.]}
+const WILDS={
+	"lane":[573,449,624,416,2.4,-.43],"bench":[569,15,449,612,7.6,413],
+	"trail":[623,491,598,437,1.68,1.81],"crest":[595,426,667,439,4.88,1.15],
+	"gully":[664,435,647,422,6.1,5.32],"path":[567,415,581,444,9.1,2.9],
+	"tide":[668,47,488,598,5,427],"fringe":[561,373,570,404,3.37,1.37],
+	"seedhead":[586,429,590,428,1.23,.68],"patch":[613,420,618,423,1.08,.39]}
+func wild_view(w,key):
+	var v=WILDS[key]
+	if key in ["tide","bench"]:return v
+	var y=w.valley.ground(v[0],v[1])
+	return [v[0],y+v[4],v[1],v[2],y+v[5],v[3]]
+
 const GRAIN={
 	"corn":[383,10,382,-24,1.68,1.28],"tassel":[380,-5,380,-8,1.84,1.5],
 	"end":[317,19,388,-8,5.62,1.9],"long":[346,52,422,-16,25.,1.1],
@@ -80,6 +92,21 @@ func at_lamp(w,key):
 func run(w,path):
 	await wait_frames(14)
 	w.get_node("Interface").hide()
+	if "wilds" in w.args and "perf" not in w.args:
+		var hours=[390,720,930,1050,1260] if "hours" in w.args else [930]
+		for key in WILDS:
+			pose(w,wild_view(w,key))
+			for m in hours:
+				w.set_hour(m)
+				await snap(w,path,key+"-%04d"%m)
+		for mark in [["high",617,422],["blue",586,429],["low",643,448],["rill",604,392]]:
+			w.teleport(mark[1],mark[2])
+			w.street.orbit=1.37
+			await wait_frames(20)
+			for m in hours:
+				w.set_hour(m)
+				await snap(w,path,"%s-%04d"%[mark[0],m])
+		return
 	if "waterline" in w.args:
 		var cameras={"cut":[617,7.68,422,673,9.,463],"plain":[671,43,489,595,5.,427],
 			"seed":[586,8.45,429,589,7.,430],"loop":[403,11,291,404,-1.,319],
@@ -1376,12 +1403,13 @@ func measure(w,path):
 		if "poolbench" in w.args:shots=["pier","lily","oxbow","ford","deck","narrows","spill","open"]
 		if "poolbench" in w.args and "select" in w.args:
 			shots=STILL.keys().filter(func(tag):return tag in w.args)
+		if "wilds" in w.args:shots=["lane","tide","patch","crest"]
 		if "gardenspeed" in w.args:shots=["Laurel-2","Elm-9","Ridge-4","Mill-0"]
 		if "sprint" in w.args:shots=["travel","boost"]
 		if "narrow" in w.args:w.valley.frame_budget_usec=640
 		if w.mode!="World":shots=["dairy","forest","farm"]
 		for key in shots:
-			var entry=garden_view(w,key) if "gardenspeed" in w.args else STILL[key] if "poolbench" in w.args else MERCURY[key] if mercury else [] if "lampspeed" in w.args else SKYLINE[key] if "skyline" in w.args or "pine_ascent" in w.args else treeline(w,key) if crowns else SPOTS["town" if key=="night" else "driver" if key in ["travel","boost"] else key]
+			var entry=wild_view(w,key) if "wilds" in w.args else garden_view(w,key) if "gardenspeed" in w.args else STILL[key] if "poolbench" in w.args else MERCURY[key] if mercury else [] if "lampspeed" in w.args else SKYLINE[key] if "skyline" in w.args or "pine_ascent" in w.args else treeline(w,key) if crowns else SPOTS["town" if key=="night" else "driver" if key in ["travel","boost"] else key]
 			if "lampspeed" in w.args:
 				at_lamp(w,key)
 				w.set_hour(1260)

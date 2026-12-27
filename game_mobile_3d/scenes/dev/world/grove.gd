@@ -38,6 +38,7 @@ func private_preview(body):
 	if layer.open(body):
 		viewer=layer
 		if layer.blades:
+			if map.mode!="World":layer.bloom_style=layer.Bloom.SPARSE
 			var ground=map.mat
 			layer.link_ground(ground.get_shader_parameter("fleck"))
 			# The street survey finishes before Jade and the local viewer exist.
