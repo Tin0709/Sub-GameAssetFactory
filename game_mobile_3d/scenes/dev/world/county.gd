@@ -398,7 +398,13 @@ func mill_green():
 	for x in [-89,-56,-30,9,56,89]:
 		var side=1 if x in [-89,-30,56] else -1
 		var z=62+side*3.25
-		p.patch(x,z-side,5,2.3,"c6aa79",-.027)
+		p.patch(x,z-side*.71,5,2.63,"c6aa79",-.027)
+		if not p.trial and p.terrain.mode=="World" and "old_green" not in OS.get_cmdline_user_args():
+			var bench=preload("park_seat.gd").new()
+			p.add_child(bench)
+			bench.build(p,x,z,side,p.park_seats.size(),p.park_seats.front() if p.park_seats else null)
+			p.park_seats.append(bench)
+			continue
 		for i in 4:
 			p.box(x,.49,z+(i-1.5)*.15,2.35,.09,.14,"a96a3f")
 		for dx in [-.87,.87]:
@@ -413,6 +419,8 @@ func mill_green():
 			for j in 3:p.box(x+dx+.22*(j-1),.92,z+.11*cos(j*3.),.16,.16,.16,"ffca5d" if j%2 else "eee8cc")
 	for x in [-97,-67,-40,-17,26,46,74,96]:
 		p.tree(x,57.5 if x%3 else 67.,8.6+sin(x))
+	if p.park_seats:
+		land.flora.borders.reading_garden(p)
 	for x in [-36,4,81]:
 		p.patch(x,71.85,1.84,17.25,"c6aa79",-.032)
 	for a in [[-95,39],[-34.4,69],[64,74]]:

@@ -58,6 +58,46 @@ const SEAMS=[
 	[-238,75,2,.72],[-234,71,2,.98],[-227,76,5,.51],
 	[-187,75,2,.76],[-181,72,4,.61],
 	[-275,93,2,.83],[-193,94,2,.67],[-148,93,2,.87]]
+# Break the long straight walk into a few pools of shade. Leave a
+# sightline to the church, the rear book drop and both road crossings.
+const READING=[
+	[-85.5,67.45,10.8,2],[-92.65,56.64,6.9,4],
+	[-60.35,57.18,11.3,2],[-51.38,57.92,7.62,3],[-47.66,67.65,9.1,4],
+	[-34.65,55.08,7.9,3],
+	[-2.8,67.64,10.63,2],[16.69,55.3,9.3,3],
+	[21.13,68.67,7.91,4],[51.71,67.48,11.92,2],
+	[67.34,57.64,12.03,3],[86.17,55.62,10.35,2]]
+var commons=[]
+func reading_garden(plan):
+	var land=plan.terrain
+	for tree in READING:
+		var x=tree[0]
+		var z=tree[1]
+		var point=Vector3(x,land.ground(x,z),z)
+		land.flora.street_tree(point,tree[2],1.05,false,tree[3])
+		plan.wall(x,2.,z,.54,4.,.54)
+		plan.shade(x,z,.93,.93,tree[2]*.42,.69)
+		commons.append(point)
+		if x in [-85.5,-60.35,-47.66,-2.8,16.69,51.71,67.34,86.17]:
+			ground_cover(plan,point,tree[3])
+
+# Low drifts on the sheltered side of a trunk. Leave room for the mower
+# beside the paths, and keep flowers clustered at the reading benches.
+func ground_cover(plan,root,family):
+	var start=sin(root.x*2.2)*2.9
+	for j in 17:
+		var angle=start+j*.59
+		var length=.77+.15*sin(2.9*angle) if j<10 else 1.19+.21*cos(3.7*angle)
+		var p=root+Vector3(cos(angle),0,sin(angle))*length
+		if plan.terrain.kind(p.x,p.z)!=13 or absf(p.y-plan.terrain.ground(p.x,p.z))>.01:continue
+		if absf(p.z-62.)<1.97:continue
+		if absf(p.x-4.)<1.49 and p.z>62.:continue
+		var cell=Vector2i(floori(p.x*.02),floori(p.z*.02))*50
+		if not cells.has(cell):cells[cell]=[]
+		var type=-2 if j<3 and family!=3 else -1
+		var size=(.81 if type==-2 else .51 if j<10 else .37)+.11*sin(angle*1.7)
+		cells[cell].append([p,type,size,angle])
+
 var woodlots={}
 var stems=[]
 func prepare_rows(map,args):

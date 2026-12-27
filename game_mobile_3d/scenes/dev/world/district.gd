@@ -32,6 +32,7 @@ var yards=[]
 var outbreak=Node3D.new()
 var pool=[]
 var streetlamps=[]
+var park_seats=[]
 var lamps
 var trial=false
 var field_screen
@@ -47,6 +48,10 @@ func tree(x:float,z:float,h:float,y:=0.,street:=true)->void:
 	# The standalone CP09 field had no southbound Farm Lane.
 	if not trial and z>=28 and z<61 and absf(x-119)<5.6:
 		x+=6. if x>=119 else -6.
+	# Split the old row of three trunks at 26 m along the church fence.
+	if not trial and x==26 and z==53 and terrain.mode=="World" and "old_green" not in OS.get_cmdline_user_args():
+		x=30.56
+		z=56.6
 	if not trial and x==-21 and z==70:
 		# Park Street library occupies the former south lawn.
 		x=-42.

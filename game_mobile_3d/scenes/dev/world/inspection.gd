@@ -218,6 +218,16 @@ func sod_read(w,tag,reach):
 			if d*d2<0 and absi(d2)>=16:count+=1
 	print("SOD ",tag," ",reach," ",count," / ",changes)
 
+const GREEN_WALK={
+	"strip":[-17.,58.,75.,-16.,0.,61.],
+	"lawn":[-14.,18.,85.,-12.,0.,61.],
+	"avenue":[-39.,1.58,62.,12.,1.4,62.],
+	"porch":[-24.2,1.65,63.6,-29.,1.,65.],
+	"shade":[-28.,1.52,62.,-30.,.62,65.],
+	"walk":[-47.,2.35,61.8,-65.,.53,62.],
+	"east":[80.,1.65,69.,56.,1.,62.],
+	"jade":[-28.3,62.,.73],"bench":[9.,62.,3.21],"turn":[-5.4,62.,1.4]}
+
 func run(w,path):
 	await wait_frames(14)
 	w.get_node("Interface").hide()
@@ -545,6 +555,25 @@ func run(w,path):
 			var mark=STILL[tag] if tag in STILL else BLUE_HOUR[tag] if tag in BLUE_HOUR else SPOTS[tag]
 			pose(w,mark)
 			for h in ([390,720,1180,1260,0] if "hours" in w.args else [1180,1260]):
+				w.set_hour(h)
+				await snap(w,path,"%s-%04d"%[tag,h])
+		return
+	if "green_walk" in w.args:
+		if "outbreak" in w.args:w.cycle_state()
+		if w.valley.flora.viewer and w.valley.flora.viewer.blades:still_grass(w.valley.flora.viewer)
+		var cuts=GREEN_WALK
+		for tag in cuts:
+			if "select" in w.args and tag not in w.args:continue
+			var pose_data=cuts[tag]
+			if pose_data.size()==3:
+				w.set_camera(0)
+				w.teleport(pose_data[0],pose_data[1])
+				w.street.pitch=.66
+				w.street.orbit=pose_data[2]
+				w.street.zoom=.68
+			else:pose(w,pose_data)
+			await wait_frames(14)
+			for h in ([390,720,1050,1180,1260] if "hours" in w.args else [930,1180]):
 				w.set_hour(h)
 				await snap(w,path,"%s-%04d"%[tag,h])
 		return
@@ -2264,6 +2293,7 @@ func measure(w,path):
 		if fit_doors:shots=["Mill-1","Elm-2","Six-1"]
 		if ford:shots=["idle","walk","run"]
 		if "timberspeed" in w.args:shots=["ridge_log","axe","foot","reeds"]
+		if "park_speed" in w.args:shots=["shade","porch","strip","avenue","east","walk"]
 		if "lane_speed" in w.args:shots=["maple","sill","block","terrace","supper","lanterns"]
 		if "air_speed" in w.args:shots=COUNTER_WALK if "glass_walk" in w.args else ["fir"] if "fir_hold" in w.args else FOG_WALK.keys()
 		if "curb_speed" in w.args:shots=["post","walk","high","cross","mail"]
@@ -2271,8 +2301,8 @@ func measure(w,path):
 		if "narrow" in w.args:w.valley.frame_budget_usec=640
 		if w.mode!="World":shots=["dairy","forest","farm"]
 		for key in shots:
-			var entry=BLUE_HOUR[key] if "lane_speed" in w.args else [] if "air_speed" in w.args else CURBS[key] if "curb_speed" in w.args else [] if fit_doors or tuft or county_edge else MILL_WALK[key] if "row_speed" in w.args else [] if ford or "timberspeed" in w.args else wild_view(w,key) if "wilds" in w.args else garden_view(w,key) if "gardenspeed" in w.args else STILL[key] if "poolbench" in w.args else MERCURY[key] if mercury else [] if "lampspeed" in w.args else SKYLINE[key] if "skyline" in w.args or "pine_ascent" in w.args else treeline(w,key) if crowns else SPOTS["town" if key=="night" else "driver" if key in ["travel","boost"] else key]
-			if "lane_speed" in w.args:
+			var entry=GREEN_WALK[key] if "park_speed" in w.args else BLUE_HOUR[key] if "lane_speed" in w.args else [] if "air_speed" in w.args else CURBS[key] if "curb_speed" in w.args else [] if fit_doors or tuft or county_edge else MILL_WALK[key] if "row_speed" in w.args else [] if ford or "timberspeed" in w.args else wild_view(w,key) if "wilds" in w.args else garden_view(w,key) if "gardenspeed" in w.args else STILL[key] if "poolbench" in w.args else MERCURY[key] if mercury else [] if "lampspeed" in w.args else SKYLINE[key] if "skyline" in w.args or "pine_ascent" in w.args else treeline(w,key) if crowns else SPOTS["town" if key=="night" else "driver" if key in ["travel","boost"] else key]
+			if "lane_speed" in w.args or "park_speed" in w.args:
 				pose(w,entry)
 				w.set_hour(1180)
 			elif "air_speed" in w.args:

@@ -253,6 +253,7 @@ func air_ready(ready,error):
 	var mats=[p.clay]+walker.surfaces
 	if v:
 		mats.append_array([v.mat,v.park])
+		for seat in p.park_seats:mats.append(seat.mat)
 		if "clear_branches" not in level.args:
 			mats.append_array([v.flora.mat,v.flora.canopy_mat,v.flora.deadwood])
 	elif p.country:
