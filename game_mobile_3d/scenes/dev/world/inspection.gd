@@ -1601,7 +1601,9 @@ func run(w,path):
 				if "select" in w.args and tag not in w.args:continue
 				mill_camera(w,tag)
 				await wait_frames(25)
-				for minute in ([930,1260] if "hours" in w.args else [930]):
+				var hours=[930,1260] if "hours" in w.args else [930]
+				if "dusk" in w.args:hours.append(1180)
+				for minute in hours:
 					w.set_hour(minute)
 					await wait_frames(10)
 					await snap(w,path,"%s%s-%04d"%[tag,"-after" if aged else "",minute])
