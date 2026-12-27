@@ -249,6 +249,10 @@ func set_camera(which):
 	street.player.set_physics_process(which<2)
 	street.actor.visible=which==0
 	street.eyes=which==1
+	var viewer=valley.flora.viewer
+	if viewer:
+		for source in [viewer.forest if viewer.pine_ok else null,viewer.oaks if viewer.oak_ok else null]:
+			if source:source.canopy.set_shader_parameter("eye_level",street.eyes and "fly_dither" not in args)
 	street.lens=[3,3,2,0,0][which]
 	street.pitch=[.65,.061,.20,PI*.5,PI*.5][which]
 	street.zoom=.726 if which==0 else 1.

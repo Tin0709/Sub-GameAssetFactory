@@ -492,6 +492,19 @@ func run(w,path):
 				w.set_hour(m)
 				await snap(w,path,"%s-%04d"%[key,m])
 		return
+	if "tree_eyes" in w.args:
+		w.teleport(-426,-514)
+		w.set_camera(1)
+		var turn=0
+		for azimuth in [.54,.28,.06,-.19,-.47,-.87,1.]:
+			w.street.orbit=azimuth
+			await wait_frames(15)
+			for m in [720,0]:
+				w.set_hour(m)
+				await wait_frames(7)
+				await snap(w,path,"eye%d-%04d"%[turn,m])
+			turn+=1
+		return
 	if "moonwalk" in w.args:
 		var hours=[1170,1210,1260,0,330] if "hours" in w.args else [1260,0]
 		var guides={"hollow":[331,-69],"forest":[-426,-514],"path":[-211,-420],

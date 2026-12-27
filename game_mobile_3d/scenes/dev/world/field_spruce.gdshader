@@ -23,6 +23,7 @@ uniform float oak_lift=0.;
 uniform bool has_tips=false;
 uniform sampler2D oak_tips : source_color,filter_nearest_mipmap,repeat_disable;
 uniform bool follow;
+uniform bool eye_level=false;
 varying float height;
 varying float family;
 varying vec3 site;
@@ -73,7 +74,13 @@ void fragment(){
  if(surface.a<gate)discard;
  if(!IN_SHADOW_PASS){
    if(skip_stand(FRAGCOORD.xy))discard;
-   if(!follow && threshold(FRAGCOORD.xy)>smoothstep(.98,leaf?3.15:1.45,-VERTEX.z))discard;
+   if(!follow){
+       // A walker can approach the bark but never fly through it. Distance
+       // to the eye stays fixed during a pan, unlike camera-space depth.
+       float cover=eye_level?(leaf?smoothstep(.84,1.68,length(VERTEX)):smoothstep(.085,.215,length(VERTEX))):
+                             smoothstep(.98,leaf?3.15:1.45,-VERTEX.z);
+       if(threshold(FRAGCOORD.xy)>cover)discard;
+   }
    if(follow && site.y>walker.y+.54){
        if(behind_crown(site-walker,mat3(VIEW_MATRIX),FRAGCOORD.xy))discard;
    }
