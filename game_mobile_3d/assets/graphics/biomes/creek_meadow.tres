@@ -5,6 +5,7 @@
 [resource]
 script = ExtResource("profile")
 ground_print = 1.0
+root_pigment = 0.62
 bank_finish = 0.86
 stone_finish = 1.0
 track_relief = 1.0

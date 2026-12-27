@@ -95,6 +95,11 @@ func run():
 	check(page==w.valley.park.get_shader_parameter("ground_motifs"),"Duplicate print")
 	check(page==w.street.plan.clay.get_shader_parameter("ground_motifs"),"Path print")
 	check(panel.paint.visible and panel.paint.value==1.,"Ground default")
+	var pigment=w.meadow_profile.root_pigment
+	check(pigment>0.,"Missing pigment default")
+	for blade in blades:
+		check(blade.get_shader_parameter("meadow_pigment")==page,"Blade must share ground texture")
+		check(is_equal_approx(blade.get_shader_parameter("meadow_tint"),pigment),"Root pigment default")
 	check(panel.gap.visible and is_equal_approx(panel.gap.value,w.meadow_profile.opening),"Meadow default")
 	check(panel.lantern.visible and is_equal_approx(panel.lantern.value,w.meadow_profile.lantern_fill),"Lantern default")
 	panel.lantern.value=0.
@@ -105,6 +110,7 @@ func run():
 	panel.paint.value=0.
 	check(w.valley.mat.get_shader_parameter("painted_ground")==0. and w.valley.park.get_shader_parameter("painted_ground")==0.,"Ground off")
 	check(w.street.plan.clay.get_shader_parameter("painted_ground")==0.,"Path off")
+	for blade in blades:check(blade.get_shader_parameter("meadow_tint")==0.,"Root pigment off")
 	panel.action("Hoàn tác")
 	var restored=panel.snapshot()
 	for key in panel.previous:
@@ -129,6 +135,8 @@ func run():
 	check(panel.load_preset(file)==OK and panel.toggle.button_pressed and is_equal_approx(w.grass_shade,.42),"Preset load")
 	check(is_equal_approx(w.valley.mat.get_shader_parameter("painted_ground"),.57),"Ground preset")
 	check(is_equal_approx(w.valley.park.get_shader_parameter("painted_ground"),.57),"Park preset")
+	for blade in blades:
+		check(is_equal_approx(blade.get_shader_parameter("meadow_tint"),.57*pigment),"Root pigment preset")
 	for m in blades+[w.valley.mat,w.valley.park]:
 		check(is_equal_approx(m.get_shader_parameter("meadow_opening"),.33),"Fan/footprint preset")
 	check(is_equal_approx(w.meadow_profile.opening,panel.defaults.opening),"Shared preset mutated")

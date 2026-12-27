@@ -500,8 +500,16 @@ func use_variant(mat,shader):
 	for key in kept:mat.set_shader_parameter(key,kept[key])
 
 var shade_strength=0.
+# The same print strength drives ground and rooted grass. A missing
+# local print (or a viewer without a profile) keeps authored blade colour.
+func set_root_pigment(intensity:float):
+	for blade in shade_receivers:
+		var linked=cover_profile and blade.get_shader_parameter("meadow_pigment")
+		blade.set_shader_parameter("meadow_tint",intensity*cover_profile.root_pigment if linked else 0.)
+
 func link_pasture(ground):
 	link_sills(ground)
+	var print_page=ground.get_shader_parameter("ground_motifs")
 	var mass=ground.get_shader_parameter("thicket")
 	var domain=ground.get_shader_parameter("domain")
 	var strength=ground.get_shader_parameter("catchment")
@@ -513,13 +521,11 @@ func link_pasture(ground):
 		mat.set_shader_parameter("sole_hay",ground.get_shader_parameter("seed_head"))
 		mat.set_shader_parameter("sole_shade",ground.get_shader_parameter("shade"))
 		mat.set_shader_parameter("pasture",mass)
-		var print_page=ground.get_shader_parameter("ground_motifs")
-		if print_page and cover_profile:
-			mat.set_shader_parameter("meadow_pigment",print_page)
-			mat.set_shader_parameter("meadow_tint",cover_profile.root_pigment*ground.get_shader_parameter("painted_ground"))
+		if mat in shade_receivers:mat.set_shader_parameter("meadow_pigment",print_page)
 		mat.set_shader_parameter("county",domain)
 		mat.set_shader_parameter("catchment",strength)
 		linked+=1
+	set_root_pigment(float(ground.get_shader_parameter("painted_ground")) if print_page else 0.)
 	print("Pasture linked ",linked," strength ",strength)
 
 func sync_camera(pos,follow,lead):
