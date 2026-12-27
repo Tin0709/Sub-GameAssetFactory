@@ -409,6 +409,7 @@ func upload_survey(plan):
 		var style=1. if "honey_rock" in args else 2. if "blue_rock" in args else 3.
 		for ground in [mat,park]:
 			ground.set_shader_parameter("shelves",style)
+			ground.set_shader_parameter("foot_tone",0. if "flat_slate" in args else .32 if "slate_high" in args else .19)
 		if style==3.:
 			flora.mat.set_shader_parameter("slab_ink",mat.get_shader_parameter("relief"))
 			flora.mat.set_shader_parameter("cut_stone",true)

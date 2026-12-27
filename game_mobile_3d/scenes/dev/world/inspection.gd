@@ -58,6 +58,39 @@ const SPOTS={
  "barn":[160,6.,6,178,2,-16],"driver":[-248,1.54,26,-110,2,24],
  "station":[34,2.,19,49,2,-4],"motel":[66,2.,-39,83,2,-22],
  "hill":[225,20,121,26,2,35],"timber":[215,3.7,-122,214,2.,-150],"pond":[-13,3.42,69,13,5.4,41],"crestrun":[226,23,95,14,5,40]}
+# Same rendered pixels with shading toggled, not a proxy for HDR scene values.
+# Surveyed 1.5+ metre faces kept clear of loose rock in bare mode.
+func ledge_meter(w,tag):
+	var marks={"face":[Vector3(288.82,9.5,-65.),Vector3.RIGHT],
+		"step":[Vector3(284.68,13.,-67.),Vector3.RIGHT],
+		"north_face":[Vector3(-125.5,16.5,-533.),Vector3.RIGHT],
+		"west_face":[Vector3(-18.,7.,-682.5),Vector3.BACK],
+		"side":[Vector3(-75.,9.,-526.6),Vector3.BACK]}
+	if not marks.has(tag):return
+	var mat=w.valley.mat
+	var original=mat.get_shader_parameter("foot_tone")
+	var previous=[]
+	for level in [0.,.19,.32]:
+		mat.set_shader_parameter("foot_tone",level)
+		await wait_frames(7)
+		var im=w.get_viewport().get_texture().get_image()
+		var result=[]
+		for y in [.03125,.09375,.28125,.34375,.40625,.53125,.65625]:
+			var values=[]
+			var j=result.size()
+			for i in 53:
+				var sample_point=marks[tag][0]+marks[tag][1]*float(i-26)*.018+Vector3.UP*y
+				var pos=Vector2i(w.camera.unproject_position(sample_point))
+				if not Rect2i(Vector2i.ZERO,im.get_size()).has_point(pos):continue
+				var l=im.get_pixelv(pos).srgb_to_linear().get_luminance()
+				if level==0.:values.append(l)
+				else:values.append(log(maxf(.0001,previous[j][values.size()])/maxf(.0001,l))/log(2.))
+			if level==0.:previous.append(values.duplicate())
+			values.sort()
+			result.append(snappedf(values[values.size()/2],.001) if values.size()>25 else -99.)
+		if level>0.:print("SHOE ",tag," ",level," ",result)
+	mat.set_shader_parameter("foot_tone",original)
+
 func wait_frames(n):
 	for i in n:await RenderingServer.frame_post_draw
 func snap(w,path,tag):
@@ -1044,7 +1077,7 @@ func run(w,path):
 				w.set_hour(m)
 				await snap(w,path,tag+"-%04d"%m)
 		return
-	if "diner" in w.args or "garage" in w.args or "wash" in w.args:
+	if "diner" in w.args or "garage" in w.args or ("wash" in w.args and "shale" not in w.args):
 		var wash="wash" in w.args
 		var garage="garage" in w.args
 		var shots=WASH_SHOTS if wash else GARAGE_SHOTS if garage else DINER_SHOTS
@@ -1155,10 +1188,22 @@ func run(w,path):
 					await snap(w,path,tag+"-%04d"%h)
 			return
 		if "shale" in w.args:
+			if "bare" in w.args:w.valley.show_nature(2)
 			var cuts={"road":[-51,2,-525,-85,11,-525],"cut":[-69,8,-525,-76,10,-526],"wash":[286,4.8,-54,290,7,-60],"toe":[287,8,-58,287,11,-66],"cap":[289,21,-68,285,13,-65],"hill":[276,9,-15,282,15,-72],"scarp":[322,17,-87,316,17,-87],"grit":[222,-.1,-141,223,-2.42,-146],"north":[-48,20,-480,-82,14,-530]}
+			if "abutment" in w.args:
+				cuts={"face":[288.,11.04,-62.6,288.,10.04,-65.],"step":[285.,14.48,-65.14,284.82,13.56,-67.],
+					"north_face":[-125.5,17.67,-535.2,-125.5,16.9,-533.],
+					"west_face":[-20.2,8.17,-682.5,-18.,7.4,-682.5],
+					"side":[-73.39,10.51,-526.6,-75.,9.54,-526.6],"bench":[-72.3,11.38,-522.,-75.,10.61,-523.7],
+					"pillar":[-69.4,10.75,-495.,-74.,9.74,-502.],"retreat":[285.,17.9,-62.89,288.,10.,-66.5]}
 			for tag in cuts:
+				if "select" in w.args and tag not in w.args:continue
 				pose(w,cuts[tag])
-				for h in [480,930]:
+				if "foot_meter" in w.args and "bare" in w.args:
+					w.set_hour(930)
+					await wait_frames(16)
+					await ledge_meter(w,tag)
+				for h in ([390,720,1050,1260] if "hours" in w.args else [480,930]):
 					w.set_hour(h)
 					await snap(w,path,tag+"-%04d"%h)
 			return

@@ -76,6 +76,8 @@ vec3 paint_shale(vec3 color,float value){
 uniform sampler2D thicket : filter_linear_mipmap,repeat_disable;
 uniform float woodline=0.;
 uniform float shelves=0.;
+uniform float foot_tone=0.;
+varying float across_panel;
 uniform float mantle=0.;
 uniform float tuft_edge=0.;
 uniform float footpath=0.;
@@ -760,6 +762,17 @@ void fragment(){
       }
       dye=mix(dye,olive,moss*.88);
       variation=grain*.026+mottled*.043+broad*.105+patchwork*.118+ledge*.042;
+      // Each wall is one quad. tiles.py emits the positive side's two
+      // vertices first, then the negative side. Use the surveyed top to
+      // recover distance to the real support, including tall scarps.
+      if(foot_tone>0. && abs(n.y)<.12){
+          float t=(n.x+n.z)>0.?1.-across_panel:across_panel;
+          float above=drop*(1.-t)/max(.001,t);
+          float line=1.-smoothstep(.02,.49,above);
+          float skirt=1.-smoothstep(.0,.117,above);
+          float patch=clamp(1.+chip.a*.33+ink.b*.24,.8,1.2);
+          ao*=1.-foot_tone*(.84*line+.16*skirt)*patch*smoothstep(.035,.12,drop);
+      }
       variation+=.078*glint-.215*split+.11*catch_light;
       NORMAL=mat3(VIEW_MATRIX)*normalize(n+vec3(0.,.38*catch_light,0.));
    }
@@ -977,4 +990,9 @@ void fragment(){
  EMISSION=vec3(0.);
 #endif
 }
-void vertex(){p=(MODEL_MATRIX*vec4(VERTEX,1.)).xyz;}
+void vertex(){
+ p=(MODEL_MATRIX*vec4(VERTEX,1.)).xyz;
+#ifdef HOMESTEAD
+ across_panel=float((VERTEX_ID>>1)&1);
+#endif
+}

@@ -43,6 +43,7 @@ def audit(stem):
     overview=np.full((h//5+1,w//5+1),np.nan,'f')
     water=np.full((h,w),-100.,'f')
     joins=set()
+    rock_edges=0
     counts=[]
     grid=np.full((h+1,w+1),np.nan,'f')
     for j in range(0,h,50):
@@ -56,6 +57,28 @@ def audit(stem):
                     slopes=far[:,corner,1].reshape(10,10)
                     assert np.all(np.isnan(coarse)|(coarse==slopes)),(j,i,corner)
                     coarse[:]=slopes
+                if np.any(surface[max(j-1,0):j+50,max(i-1,0):i+50]==15):
+                    # Pairs 0/1 and 2/3 must still run along the positive
+                    # and negative sides of the same edge. Test against
+                    # survey heights, independently of which side rises.
+                    faces=near[:-200]
+                    side=faces[(faces[:,0,0]==faces[:,2,0])|(faces[:,0,2]==faces[:,2,2])]
+                    r=side[:,0,2].astype(int)-z0
+                    c=side[:,0,0].astype(int)-x0
+                    along=side[:,0,2]==side[:,1,2]
+                    rr=np.maximum(0,r-along.astype(int))
+                    cc=np.maximum(0,c-(~along).astype(int))
+                    hi=heights[r,c]>heights[rr,cc]
+                    stone=np.where(hi,surface[r,c],surface[rr,cc])==15
+                    pair=side[stone,:,1]
+                    assert np.all(pair[:,0]==pair[:,1]) and np.all(pair[:,2]==pair[:,3])
+                    assert np.all(pair[:,0]==heights[r,c][stone]) and np.all(pair[:,2]==heights[rr,cc][stone])
+                    for f0 in [.025,.125,.54,.94]:
+                        fraction=np.where(hi[stone],f0,1.-f0)
+                        y=(1.-f0)*pair[:,0]+f0*pair[:,2]
+                        rise=(pair.max(axis=1)-y)*(1.-fraction)/fraction
+                        assert np.allclose(rise,y-pair.min(axis=1),atol=.001)
+                    rock_edges+=len(pair)
                 wet=surface[j:j+50,i:i+50]==4
                 if wet.any():
                     # The wet top has a second panel above the terrain bed.
@@ -76,6 +99,9 @@ def audit(stem):
             g[:]=hit
     assert f.read()==b'' and np.isfinite(grid).all()
     if stem=='forkB':
+        expected=sum(np.sum((surface==15)&(heights>np.roll(heights,off,axis))) for off in (-1,1) for axis in (0,1))
+        assert rock_edges==expected and rock_edges>0,(rock_edges,expected)
+        print("Verified stone supports",rock_edges)
         assert np.array_equal(water>-100,surface==4)
         from scipy.ndimage import label
         # The river is one channel with six connected levels. A stray
