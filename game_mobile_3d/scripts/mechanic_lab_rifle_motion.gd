@@ -114,6 +114,7 @@ func reset() -> void:
 	_leg_phase = 0.0
 	_reverse = false
 	_mode = ""
+	_from_air = false
 
 func cancel_inspection() -> void:
 	_idle_seconds = 0.0
@@ -168,7 +169,7 @@ func _master_step(actor, pose: Array[Transform3D]) -> void:
 		_run = Sampler.new(actor.source_gait.animations.Run, rig)
 	var walk_time := _leg_phase * _walk.clip.length
 	var run_time := fposmod(_leg_phase + RUN_PHASE_OFFSET, 1.0) * _run.clip.length
-	var weight := smoothstep(0.0, 1.0, _step_weight)
+	var weight := 1.0 if _from_air else smoothstep(0.0, 1.0, _step_weight)
 	var root := rig.get_bone_rest(ids[_root])
 	root.basis = Basis(_walk.rotation(ids[_root], walk_time).slerp(_run.rotation(ids[_root], run_time), _running))
 	var hip := rig.get_bone_rest(ids[_hip])
@@ -232,6 +233,7 @@ func _advance_step(actor, action: String, delta: float, period: float) -> void:
 	_leg_phase = fposmod(_leg_phase + (-advance if _reverse else advance), 1.0)
 
 var launcher := false
+var _from_air := false
 
 func apply(actor, delta: float, action: String, frame: float) -> void:
 	_clock += delta
@@ -284,6 +286,7 @@ func apply(actor, delta: float, action: String, frame: float) -> void:
 	if mode != _mode:
 		# The MD2 lower body is already playing continuously across both idle takes.
 		_blend_start = _spine if resting and _mode in ["idle/", "idle/inspect"] else 0
+		_from_air = launcher and _mode.begins_with("air/") and moving
 		_from = _last
 		_blend_age = 0.0
 		_mode = mode
@@ -292,10 +295,16 @@ func apply(actor, delta: float, action: String, frame: float) -> void:
 	if inspect_time >= 0.0:
 		transition = 0.22
 	var mix := smoothstep(0.0, 0.055 if action == "fire" else transition, _blend_age)
-	if mix < 1.0 and not _from.is_empty():
+	# Blend once from flight into the final directional stride. Applying
+	# a second gait fade here sweeps the legs through a forward run first.
+	if _step_weight > 0.0 and _from_air:
+		_master_step(actor, pose)
+	# The 55 ms recoil response is too short for a jumping stride.
+	var lower_mix := smoothstep(0.0, 0.16, _blend_age) if launcher and action == "fire" else mix
+	if (mix < 1.0 or lower_mix < 1.0) and not _from.is_empty():
 		for i in range(_blend_start, ids.size()):
-			pose[i] = _from[i].interpolate_with(pose[i], mix)
-	if _step_weight > 0.0:
+			pose[i] = _from[i].interpolate_with(pose[i], lower_mix if i < _spine else mix)
+	if _step_weight > 0.0 and not _from_air:
 		_master_step(actor, pose)
 	for i in ids.size():
 		rig.set_bone_pose(ids[i], pose[i])

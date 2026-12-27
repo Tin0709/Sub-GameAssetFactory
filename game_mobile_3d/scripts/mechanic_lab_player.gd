@@ -418,6 +418,12 @@ func _physics_process(delta: float) -> void:
 	_crowd_push_off_this_tick = false
 	var shots_before := rifle.shots if rifle != null else 0
 	super._physics_process(delta)
+	if rifle != null and rifle.motion.launcher and _grounded and active_clip == "JumpLanding" \
+			and _uses_native_jump_pose(active_clip) and foot_placement != null and review_clip.is_empty() and not is_dead:
+		# The native landing bypasses placement, but the launcher blends
+		# its own legs over that pose. Clear the ground without locking a step.
+		foot_placement.apply(delta, true, false, false, combo.serial)
+		_refresh_markers()
 	if rifle != null and rifle.shots > shots_before:
 		_align_shot_heading()
 	if _crowd_wall_contact and _crowd_stall_time > 0.0 and _crowd_stall_time + delta >= CROWD_STALL_SECONDS:
