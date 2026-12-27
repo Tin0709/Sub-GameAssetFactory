@@ -413,6 +413,36 @@ bed=(height+rib-dip)/3.75
 shelf=np.floor(bed)+ease(((bed%1)-.34)/.32)
 face=dip+3.75*shelf
 h[cliff]+=ease((inset-.6)/2.1)*(.77*(face-height)+.15*rib)
+def fold_meadow():
+    # Eastern Meadows: two low spurs running out above the old ford,
+    # feathering down to the track. Keep the compacted verges and the bed
+    # at their surveyed heights. Round once, in tiles.encode, never here.
+    s=np.s_[330-z0:506-z0,530-x0:699-x0]
+    u,v=x[s]-617.,z[s]-420.
+    toe=nd.distance_transform_edt((mat[s]==0)|(mat[s]==2))
+    fade=ease((toe-4.)/12.)*ease((1.-(u/78.)**2-(v/81.)**2)*3.)
+    def roll(dx,dz,width,depth,tilt=0.):
+        return np.exp(-((u-dx)/width)**2-((v-dz-tilt*(u-dx))/depth)**2)
+    ridge=(.48*roll(-3.,4.,16.,6.,.43)-.37*roll(12.,-8.,19.,8.,.3)
+           +.44*roll(-16.,-22.,20.,7.,-.27)-.34*roll(-8.,23.,25.,9.,-.48)
+           +.62*roll(11.,37.,18.,7.,.55)-.43*roll(-34.,-39.,21.,6.,.23))
+    # Two scales of short finger ridges above the swale.
+    drift=.12*sin(.198*u-.063*v+.82*cos(v*.164))*cos(.235*v+.39*sin(.118*u))
+    h[s]+=fade*(1.31*ridge+drift)
+    # South of the cart track an old drainage hollow separates two noses.
+    # Lower the crest on the river side rather than extending the bank.
+    s=np.s_[435-z0:593-z0,540-x0:754-x0]
+    u,v=x[s]-647.,z[s]-514.
+    toe=nd.distance_transform_edt((mat[s]==0)|(mat[s]==2))
+    fade=ease((toe-5.)/11.)*ease((1.-(u/105.)**2-(v/76.)**2)*3.6)
+    cheek=u+.43*v+2.4*sin(v*.108)
+    swell=1.09*np.exp(-((cheek-14.)/9.)**2-((v+7.)/25.)**2)
+    gully=-1.24*np.exp(-((cheek-29.)/7.7)**2-(v/28.)**2)
+    saddle=.84*roll(41.,-12.,16.,7.,-.61)-.8*roll(-13.,14.,18.,6.4,-.52)
+    finger=1.03*roll(-36.,14.,8.,24.,.58)-.96*roll(-50.,21.,8.,25.,.44)
+    h[s]+=fade*(swell+gully+saddle+finger+.16*cos(.24*u+.59*sin(.21*v))*sin(.174*v-.1*u))
+if not trial:
+    fold_meadow()
 # A dry voxel next to a pool must reach its surface even after quantisation.
 wet=mat==4
 rim=nd.maximum_filter(np.where(wet,water,-100.),footprint=nd.generate_binary_structure(2,1))

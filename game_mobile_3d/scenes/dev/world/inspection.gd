@@ -1996,6 +1996,12 @@ func swatches(w,path):
 		"valley":[-187,-373,-388,-518,60.,-.27],
 		"farm":[234,6,233,1,1.8,-.75],
 		"jade":[617,422],"woods":[-211,-420],"ridge":[331,-69]}
+	if "folds" in w.args:
+		cuts={"step":cuts.step,"field":cuts.field,"slope":cuts.slope,"jade":cuts.jade,
+			"high":[625.,404.,605.,462.,36.,-.78],"crest":[599.,412.,633.,438.,7.5,-.23],
+			"lip":[613.,424.,618.,432.,1.69,-.42],"across":[638.,397.,594.,426.,4.7,-.13],
+			"spurs":[647.,432.,540.,416.,22.,-.43],"valley":[615.,429.,615.,427.,86.,-35.],
+			"foot":[627.,419.],"lawn":[599.,430.],"tall":[623.,452.]}
 	if "sylvan" in w.args:
 		cuts={"loam":cuts.loam,"fern":cuts.fern,"woods":cuts.woods,"foot":cuts.trail,
 			"switch":[-210.5,-420.5,-214.,-428.,10.,-1.78],
@@ -2041,6 +2047,10 @@ func swatches(w,path):
 			w.street.pitch=.73
 		else:
 			var eye=w.valley.ground(a[0],a[1])+a[4]
+			if "folds" in w.args:
+				# Keep the same eye plane even if one of the test beds rises.
+				eye=a[4]+{"step":5.5,"field":5.,"slope":4.,"high":3.5,"crest":5.5,
+					"lip":6.,"across":2.,"spurs":5.,"valley":6.5}[key]
 			pose(w,[a[0],eye,a[1],a[2],eye+a[5]*Vector2(a[0]-a[2],a[1]-a[3]).length(),a[3]] if key!="cliff" else [322,17,-87,316,17,-87])
 		await wait_frames(22)
 		for m in ([390,720,1050,1260] if "hours" in w.args else [720]):

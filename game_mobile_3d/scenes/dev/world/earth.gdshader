@@ -76,6 +76,7 @@ vec3 paint_shale(vec3 color,float value){
 uniform sampler2D thicket : filter_linear_mipmap,repeat_disable;
 uniform float woodline=0.;
 uniform float shelves=0.;
+uniform float mantle=0.;
 uniform float footpath=0.;
 uniform float path_face=0.;
 uniform sampler2D depth_wash : filter_linear,repeat_disable;
@@ -251,7 +252,22 @@ void fragment(){
            dye=paint_turf(top_color,ink.r,0.)*(.78+.25*tilt);
         }else if(drop<drape+.0625)dye*=.7;
 #endif
-        NORMAL=mat3(VIEW_MATRIX)*normalize(n+vec3(0.,.095+tilt*.59,0.));
+        float turn=.095+tilt*.59;
+#ifdef HOMESTEAD
+        if(mantle>0. && k<=2 && down<.55){
+            // When the half-block risers shrink to a few pixels, include
+            // the sunlit grass that overhangs them, not just the dark cut.
+            float far_cover=smoothstep(19.,91.,length(eye))*(1.-woodland*.73);
+            float growth=smoothstep(-.31,.46,broad+.29*ink.a+.46*mottled);
+            float wrap=clamp(mantle*far_cover*(.72+.49*growth),0.,1.);
+            vec3 straw=mix(lawn,seed_head,.58+.4*growth);
+            straw=mix(straw,vec3(.78,.636,.248),climate.x*.7);
+            straw=mix(straw,vec3(.235,.472,.255),climate.y*.78);
+            dye=mix(dye,mix(straw,shade,woodland),wrap*.861);
+            turn+=wrap*2.1;
+        }
+#endif
+        NORMAL=mat3(VIEW_MATRIX)*normalize(n+vec3(0.,turn,0.));
     }else if(k<=2 && band>.58+grain*.39)dye=pigments[k]*.9;
     if(k==3 || k==5)dye=pigments[k]*.84;
     ao=bank?.91:.76+.24*band;

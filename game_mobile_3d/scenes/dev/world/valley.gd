@@ -390,6 +390,9 @@ func upload_survey(plan):
 		if "--no-plot-shade" in OS.get_cmdline_user_args() or mode!="World":data=land.duplicate()
 		place_roots(data)
 	var args=OS.get_cmdline_user_args()
+	if mode=="World" and mat.shader.code.contains("#define HOMESTEAD"):
+		for ground in [mat,park]:
+			ground.set_shader_parameter("mantle",0. if "bare_risers" in args else 1.14 if "sod_high" in args else .77)
 	if mode=="World" and mat.shader.code.contains("#define HOMESTEAD") and "plain_rock" not in args:
 		var start=Time.get_ticks_usec()
 		var total=paint_shelves(data)

@@ -65,8 +65,14 @@ func run():
 			"post":[[-36,-53.26],[-36,-44.83],[51,-44.83],[51,-53.26]],
 			"shops":[[51,-44.83],[71,-44.83]],
 			"library":[[-36,62.],[4,62.],[4,88.08],[-36,88.08],[-36,62.]]}
+		if "folds" in args:
+			# Cross the flower bank, the saddle below the track and the deep
+			# southern swale. The longer diagonals also cross tile boundaries.
+			routes={"flower":[[589.,406.],[613.,415.],[628.,431.],[644.,444.]],
+				"saddle":[[600.,472.],[618.,496.],[643.,517.],[651.,539.]],
+				"swale":[[642.,471.],[660.,493.],[679.,502.],[692.,516.]]}
 		for key in routes:
-			if args.size()>1 and key not in args:continue
+			if "folds" not in args and args.size()>1 and key not in args:continue
 			var route=[]
 			var a=Vector2(routes[key][0][0],routes[key][0][1])
 			for pair in routes[key]:
