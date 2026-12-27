@@ -353,6 +353,16 @@ if not trial:
     # A narrow grass buffer remains on the road side of the front fence.
     milling=box(-666,-11.,19.7,22.5)+.66*sin(x*.855)+.45*cos(z*.73)
     mat[(milling<0)&(mat==13)]=11
+    # Briar Run. Widen the two truck entrances, preserve room for the
+    # pickup beside the weight office and break up hard shoulders with shale.
+    brim=np.minimum(np.abs(x+689),np.abs(x+643))
+    yard_wear=.46*np.sin(x*.84+z*.68)+.19*np.cos(x*2.-z*.38)
+    turning=(z>=13)&(z<20)&(brim < 3.41+.052*(z-13.)**2+.37*yard_wear)
+    mat[(mat==13)&(truck<1.14+yard_wear)&(industrial<0)]=11
+    mat[(road>0)&turning]=9
+    mat[(road>0)&(z>=13)&(z<20)&(brim<4.7+.051*(z-13.)**2)&~turning]=11
+    stock=(abs(x+666)<19.15+yard_wear)&(z<=-1.)&(z>=-20.)
+    mat[(mat==13)&stock]=11
     mat[(box(-673.6,14.4,.97,5.7)<0)&(road>0)]=9
     # West Pond: cut the bunkhouse into the upper bank. Keep the county
     # wet edge intact below the timber steps. Grade a gravel lay-by

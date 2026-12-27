@@ -70,6 +70,17 @@ def encode(style):
     # both tyre ruts at the same pixel pitch as the surrounding soil.
     from scipy.spatial import cKDTree
     paths=[spline(path) for j,path in enumerate(routes) if j not in trail_ids]
+    if not trial:
+        # Follow the actual clearance replay (7 m rear axle turns). Include
+        # dense tangent samples so the two tread marks continue round each
+        # shoulder without painting a road over the centre of the yard.
+        a=np.linspace(np.pi,1.5*np.pi,36)
+        bend=np.stack((-682+7*np.cos(a),-19.5+7*np.sin(a)),axis=1)
+        turn=bend[::-1].copy()
+        turn[:,0]=-1332-turn[:,0]
+        lead=np.stack((np.full(105,-689.),np.linspace(20.,-19.5,105,endpoint=False)),axis=1)
+        rear=np.stack((np.linspace(-682.,-650.,86)[1:-1],np.full(84,-26.5)),axis=1)
+        paths.append(np.vstack((lead,bend,rear,turn,lead[::-1]+[46.,0.])))
     normals=[]
     for path in paths:
         along=np.gradient(path,axis=0)
