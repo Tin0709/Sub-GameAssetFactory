@@ -22,6 +22,11 @@ func run():
 		print("PINE COURT missing Pine Hollow in World")
 		quit(1)
 		return
+	if DisplayServer.get_name()!="headless":
+		check_surface(plan)
+		if "paving" in OS.get_cmdline_user_args():
+			quit(int(failed>0))
+			return
 	var jade=world.street.player
 	probe.shape=hull
 	probe.collision_mask=1
@@ -112,3 +117,35 @@ func visit(jade,lodge):
 	jade.requested_run=false
 	jade.scripted_input=false
 	print("PINE COURT ",phase," Jade ",jade.position," cumulative failures ",failed)
+
+# A kerb doesn't need collision to look like a barrier. Sample the actual
+# horizontal road boxes uploaded to the renderer, including thin overlays.
+func check_surface(plan):
+	var lane=Rect2(77.,-51.6,12.,5.4)
+	var entry=Rect2(83.,-46.2,6.,1.7)
+	var patches=[]
+	for n in plan.get_children():
+		if not n is MultiMeshInstance3D or not n.multimesh or not n.multimesh.mesh is BoxMesh:continue
+		if not n.is_visible_in_tree():continue
+		if not (n.global_transform*n.get_aabb()).intersects(AABB(Vector3(76.,-.15,-52.),Vector3(14.,.56,8.))):continue
+		var mesh=n.multimesh
+		for i in mesh.instance_count:
+			var box=(n.global_transform*mesh.get_instance_transform(i))*mesh.mesh.get_aabb()
+			if box.end.y<-.07 or box.end.y>.35:continue
+			var area=Rect2(box.position.x,box.position.z,box.size.x,box.size.z)
+			if lane.intersects(area) or entry.intersects(area):patches.append([area,box.end.y])
+	var tested=0
+	var bad=0
+	for strip in [lane,entry]:
+		for i in ceili(strip.size.x*10.):
+			for j in ceili(strip.size.y*10.):
+				var at=strip.position+Vector2(i*.1+.05,j*.1+.05)
+				var top=-1.
+				for row in patches:
+					if row[0].has_point(at):top=maxf(top,row[1])
+				tested+=1
+				if top<-.06 or top>.02:
+					if bad==0:print("PINE COURT surface discontinuity ",at," y ",top)
+					bad+=1
+	print("PINE COURT drive samples ",tested," invalid ",bad)
+	if bad>0:failed+=1

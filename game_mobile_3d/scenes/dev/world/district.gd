@@ -291,6 +291,9 @@ func build(_index:int)->void:
 		lamps=preload("lamps.gd").new()
 		add_child(lamps)
 		lamps.build(self)
+	if street_daylight:
+		clay.set_shader_parameter("paving_clouds",terrain.cover_profile.paving_clouds)
+		clay.set_shader_parameter("paving_print",terrain.cover_profile.paving_print)
 func patch(x,z,w,d,color,level:float)->void:
 	if color=="869449" and w==118:return
 	if color=="ac9268" and d>=1.5:

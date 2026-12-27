@@ -23,6 +23,8 @@ func setup(w):
 	if valley:
 		for surface in [valley.mat,valley.park]:
 			if surface.shader:recipients.append(surface)
+	if w.street.plan.street_daylight:
+		recipients.append(w.street.plan.clay)
 	recipients.append_array(w.look.walker.surfaces)
 	var v=valley.flora.viewer if valley else null
 	if v:

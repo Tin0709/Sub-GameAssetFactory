@@ -8,6 +8,8 @@ var value:=Label.new()
 var notice:=Label.new()
 var paint:=HSlider.new()
 var paint_value:=Label.new()
+var sky:=HSlider.new()
+var sky_value:=Label.new()
 var gap:=HSlider.new()
 var gap_value:=Label.new()
 var lantern:=HSlider.new()
@@ -19,6 +21,7 @@ func snapshot()->Dictionary:
 	var strength=level.valley.mat.get_shader_parameter("painted_ground")
 	return {"strength":level.grass_shade,"enabled":level.grass_shade_enabled,
 		"intensity":float(strength) if strength!=null else 0.,
+		"paving_clouds":float(level.street.plan.clay.get_shader_parameter("paving_clouds")) if level.street.plan.street_daylight else 0.,
 		"opening":level.meadow_opening,"lantern_fill":level.look.grass_lamp_fill}
 
 func control_row(column:VBoxContainer,caption:String,bar:HSlider,label:Label,tip:String,shown:bool):
@@ -48,6 +51,9 @@ func setup(world,blades:bool):
 	control_row(column,"Họa tiết nền",paint,paint_value,
 		"Họa tiết cỏ, đất, đá và màu ở gốc cỏ. Kéo về 0% để xem nền cũ.",
 		level.valley.mat.get_shader_parameter("ground_motifs")!=null)
+	control_row(column,"Bóng mây trên phố",sky,sky_value,
+		"Cho bóng mây đi từ bãi cỏ qua đường, vỉa hè và cầu. Chỉ tác động lên nắng trực tiếp.",
+		level.street.plan.street_daylight)
 	control_row(column,"Độ thưa của cỏ",gap,gap_value,
 		"Thu nhỏ từng cụm để lộ hoa và nền đất. 0% giữ độ phủ ban đầu.",
 		blades and level.valley.cover_profile!=null)
@@ -87,10 +93,12 @@ func open():
 		return
 	previous=snapshot()
 	display(previous)
-	popup(Rect2i(Vector2i(14,125),get_contents_minimum_size().ceil()))
+	var box:=Vector2i(get_contents_minimum_size().ceil())
+	popup(Rect2i(Vector2i(14,clampi(level.get_viewport().size.y-box.y-10,0,125)),box))
 
 func display(state:Dictionary):
 	lantern.set_value_no_signal(state.lantern_fill)
+	sky.set_value_no_signal(state.paving_clouds)
 	gap.set_value_no_signal(state.opening)
 	paint.set_value_no_signal(state.intensity)
 	toggle.set_pressed_no_signal(state.enabled)
@@ -98,6 +106,9 @@ func display(state:Dictionary):
 	apply_controls()
 
 func apply_controls():
+	if sky.visible:
+		level.street.plan.clay.set_shader_parameter("paving_clouds",sky.value)
+		sky_value.text="%d%%"%roundi(sky.value*100.)
 	if paint.visible:
 		for mat in [level.valley.mat,level.valley.park,level.street.plan.clay]:
 			if mat.get_shader_parameter("ground_motifs"):
@@ -124,6 +135,7 @@ func apply_controls():
 
 func save_preset(path:=PRESET)->Error:
 	var config:=ConfigFile.new()
+	if sky.visible:config.set_value("ground","paving_clouds",sky.value)
 	if paint.visible:config.set_value("ground","intensity",paint.value)
 	if level.valley.cover_profile:
 		config.set_value("grass","opening",level.meadow_opening)
@@ -139,8 +151,8 @@ func load_preset(path:=PRESET)->Error:
 	var state=defaults.duplicate()
 	state.enabled=config.get_value("grass","enabled",null)
 	if not state.enabled is bool or not config.has_section_key("grass","strength"):return ERR_INVALID_DATA
-	for key in ["strength","intensity","opening","lantern_fill"]:
-		var scope="ground" if key=="intensity" else "grass"
+	for key in ["strength","intensity","opening","lantern_fill","paving_clouds"]:
+		var scope="ground" if key in ["intensity","paving_clouds"] else "grass"
 		var amount=config.get_value(scope,key,defaults[key])
 		if not (amount is float or amount is int):return ERR_INVALID_DATA
 		if not is_finite(amount) or amount<0. or amount>1.:return ERR_INVALID_DATA
