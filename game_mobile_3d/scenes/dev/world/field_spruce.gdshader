@@ -8,6 +8,8 @@ varying float cloud_visibility;
 #define GAF_WORLD_FOLIAGE_LOBE_ONLY
 #include "res://materials/world_map_foliage_light.gdshaderinc"
 #include "res://scenes/dev/world/night_return.gdshaderinc"
+uniform vec3 return_sky=vec3(0.);
+uniform vec2 needles=vec2(0.);
 uniform float leaf_pass=.2652;
 uniform float crown_depth=0.;
 varying float shell;
@@ -120,6 +122,15 @@ void fragment(){
       ALBEDO*=mix(vec3(1.),edge,crown_depth);
       through*=.38+.94*fringe;
    }
+   if(needles.x>0.){
+      // Blue-green foot of the crown, with warmer, less saturated shoots
+      // in direct light. Keep the value texture of the original leaf.
+      float value=dot(ALBEDO,vec3(.2126,.7152,.0722));
+      float outer=clamp(.32*shell+.68*rise,0.,1.);
+      vec3 tone=mix(vec3(.52,1.05,.91),vec3(.94,.91,.44),outer);
+      ALBEDO=mix(ALBEDO,value*tone,needles.x);
+      ALBEDO*=1.-needles.y*smoothstep(.14,.54,value);
+   }
    if(sunlit_needles)n=FRONT_FACING?n:-n;
    NORMAL=normalize(mat3(VIEW_MATRIX)*(n+vec3(0.,sunlit_needles?.49:.32,0.)));
  }else{
@@ -138,6 +149,11 @@ void light(){
  if(LIGHT_IS_DIRECTIONAL && through>0.){
     weight+=world_foliage_lobe(raw_facing,LIGHT,VIEW,direct,through,1.);
  }
- if(LIGHT_IS_DIRECTIONAL)weight*=cloud_visibility;
+ if(LIGHT_IS_DIRECTIONAL){
+    weight*=cloud_visibility;
+    // Broad sky return in geometric shade, not a glow in passing clouds.
+    float blocked=1.-smoothstep(.03,.87,ATTENUATION);
+    DIFFUSE_LIGHT+=return_sky*blocked;
+ }
  DIFFUSE_LIGHT+=weight*LIGHT_COLOR*(ATTENUATION/PI);
 }

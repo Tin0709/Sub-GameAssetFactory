@@ -1131,6 +1131,42 @@ func run(w,path):
 			var data=preload("forest_clock.gd").blade_profile(plant)
 			print("STALK ",i," ",data)
 		return
+	if "hill_air" in w.args:
+		for tag in ["high","rim","slope","ridge","knob","lawn"]:
+			var y=w.valley.ground(-421.,-498.)+23.
+			pose(w,SKYLINE.get(tag,[-421.,y,-498.,-428.,y-9.,-522.]))
+			await wait_frames(25)
+			for h in ([720] if "check_air" in w.args else [390,720,930,1050,1180,1260]):
+				w.set_hour(h)
+				await snap(w,path,"%s-%04d"%[tag,h])
+				if "check_air" not in w.args:continue
+				var env=w.camera.environment
+				print("SKYTEST ",tag," ",env.fog_depth_begin," ",env.fog_depth_end," ",env.fog_density," ",env.fog_sky_affect)
+				var sky=env.background_mode
+				var base=env.background_color
+				env.background_mode=Environment.BG_COLOR
+				env.background_color=Color.MAGENTA
+				await snap(w,path,tag+"-back")
+				env.fog_enabled=false
+				await snap(w,path,tag+"-reveal")
+				env.background_color=base
+				env.background_mode=sky
+				env.fog_enabled=true
+		return
+	if "pine_sky" in w.args:
+		var v=w.valley.flora.viewer
+		if v and v.blades:still_grass(v)
+		for key in ["fir","grove","valley","trail","high","edge","woods"]:
+			if key in FOG_WALK:fog_camera(w,key)
+			else:
+				var camera={"trail":[-211.,-420.,1.6,-1.5,-.12,-3.],"high":[-421.,-498.,23.,-7.,-9.,-24.],"edge":[331.,-52.,2.2,.35,.06,-1.],"woods":[-426.,-514.,1.6,.37,-.07,-1.]}[key]
+				var y=w.valley.ground(camera[0],camera[1])+camera[2]
+				pose(w,[camera[0],y,camera[1],camera[0]+camera[3],y+camera[4],camera[1]+camera[5]])
+			await wait_frames(31)
+			for m in [390,720,930,1050,1260]:
+				w.set_hour(m)
+				await snap(w,path,"%s-%04d"%[key,m])
+		return
 	if "door_shade" in w.args:
 		for slot in [0,8]:
 			var b=w.street.plan.yards[slot][2]

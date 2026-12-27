@@ -247,7 +247,29 @@ func restore_materials():
 	for mat in receivers:mat.shader=receivers[mat]
 	receivers.clear()
 
+func crown_sky(amount:float):
+	var v=level.valley.flora.viewer
+	if not v:return
+	var a=level.args
+	var tint=.47
+	var shade=.243
+	var peak=.1
+	if "deep_pine" in a:
+		tint=.71
+		shade=.415
+		peak=.17
+	if "pine_return" in a:
+		tint=0.
+		shade=.3
+		peak=0.
+	for stand in [v.forest if v.pine_ok else null,v.oaks if v.oak_ok else null]:
+		if not stand:continue
+		var scale=amount*(.48 if stand==v.oaks else 1.)
+		stand.canopy.set_shader_parameter("return_sky",Vector3(.71,.96,1.44)*shade*scale)
+		stand.canopy.set_shader_parameter("needles",Vector2(tint,peak)*scale)
+
 func leave():
+	crown_sky(0.)
 	walker.restore()
 	drift.stop()
 	street_haze(0.)
@@ -423,6 +445,7 @@ func sync():
 		ground.set_shader_parameter("sun_axis",sun.global_basis.z)
 	if "plain_jade" not in level.args:walker.sync(level)
 	drift.apply(level,row)
+	if "pine_old" not in level.args:crown_sky(level.valley.mat.get_shader_parameter("day"))
 	var fx=row.fx
 	var effect=_exposure_effect
 	effect.set_review_strength(fx[0])
