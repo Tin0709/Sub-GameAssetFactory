@@ -982,7 +982,10 @@ func seed_strip(key:Vector2i,state:Array,rows:int=10):
 	if blades and map.backdrop and map.backdrop.grasses and map.backdrop.grasses.faces.has(key):
 		map.backdrop.grasses.seed(key,viewer,start,end)
 	if damp_wood and state[1]==50:Deadfall.space(groups,state[3] if state.size()>3 and not fallen.is_empty() else null)
-	if state[1]==50:borders.populate(key,state,viewer)
+	if state[1]==50:
+		if key==Vector2i(-600,-300) and map.mode=="World" and "bare_rapids" not in OS.get_cmdline_user_args():
+			HighFork.shingle(self,groups)
+		borders.populate(key,state,viewer)
 
 # One shared variant per visible wood batch. Do not split the draw
 # by individual log, or consume RNG from the surrounding forest.

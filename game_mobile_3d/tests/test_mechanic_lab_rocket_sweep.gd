@@ -49,7 +49,12 @@ func run():
 	if not hit.is_empty():
 		var contact: Vector3 = hit.feet[runner]
 		check(absf(contact.x-lerpf(-0.31,0.31,hit.fraction))<0.00001,"feet at substep")
-		check(absf(contact.distance_to(Vector3(0,0,hit.position.z))-0.24)<0.00001,"first contact")
+		# The live shape can lean a few millimetres away from the feet.
+		var center: Vector3 = contact + (runner._live_collision.global_position - runner.global_position)
+		var dims: Vector2 = runner.contact_capsule_dimensions()
+		var offset: Vector3 = hit.position - center
+		offset.y -= clampf(offset.y, -dims.y, dims.y)
+		check(absf(offset.length()-dims.x)<0.00001,"first contact")
 		check(hit.feet.size()==3 and hit.feet[added].is_equal_approx(added.global_position),"spawn inherits no travel")
 	runner.collision_layer = 0
 	runner.position.x = -1.

@@ -78,3 +78,36 @@ static func bloom(map,key,cells,trunks):
 			occupied[slot]=true
 			sites.append([Vector3(at.x,map.ground(at.x,at.y),at.y),role,size,yaw])
 	if not sites.is_empty():cells[key]=sites
+
+# One broken seam tilted across the flow and a smaller apron beneath
+# the plunge. Keep these low enough to wade over. Share the same stone
+# mesh and water contact data as the ordinary streambed.
+const SHOALS=[
+	[-585,-292,1.11,.2,2],[-584,-291,1.96,.42,0],[-583,-291,.85,.16,1],
+	[-581,-288,1.39,.32,1],[-579,-289,.95,.13,2],
+	[-575,-288,1.84,.38,0],[-574,-288,2.4,.46,0],[-573,-287,1.48,.26,3],
+	[-571,-288,1.05,.15,1],[-572,-287,.99,.17,1],
+	[-578,-284,1.23,.27,2],[-577,-283,2.09,.42,3],[-577,-282,1.42,.34,1],
+	[-576,-281,1.72,.23,3],[-575,-282,.82,.11,2],
+	[-571,-278,1.35,.24,1],[-570,-277,1.86,.39,1],[-568,-276,.93,.14,0],
+	[-564,-284,1.32,.22,0],[-563,-284,2.13,.35,3]]
+static func shingle(grove,groups):
+	var map=grove.map
+	var stones=groups.get(18,[])
+	for site in SHOALS:
+		var idx=map.index(site[0],site[1])
+		if map.land[idx*3]!=4 or not map.land[idx*3+1]:continue
+		var depth=roundf((map.land[idx*3+2]-128.)/34.)*.5-.05
+		var bed=map.top[idx]
+		var up=(depth+.06+site[3])/1.243
+		var pos=Vector3(site[0]+.5,bed-.06+.84*up,site[1]+.5)
+		var basis=Basis(Vector3.UP,site[4]*PI*.5).scaled_local(Vector3(site[2],up,.79*site[2]))
+		var slab=grove.fit_riffle(Transform3D(basis,pos),bed+depth)
+		for id in [17,18]:
+			if groups.has(id):
+				var rows=groups[id]
+				for i in range(rows.size()-1,-1,-1):
+					var pt=rows[i].origin
+					if absf(pt.x-pos.x)<.53 and absf(pt.z-pos.z)<.53:rows.remove_at(i)
+		stones.append(slab)
+	if not stones.is_empty():groups[18]=stones
