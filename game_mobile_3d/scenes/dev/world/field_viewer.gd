@@ -306,6 +306,7 @@ uniform float sole_grade=0.;
 uniform bool creek_upright=false;
 uniform float creek_tuck=0.;
 #include "res://materials/meadow_cover.gdshaderinc"
+#include "res://materials/meadow_base.gdshaderinc"
 uniform vec3 crest_gain=vec3(0.);
 uniform vec3 sole_green;
 uniform vec3 sole_hay;
@@ -324,6 +325,10 @@ varying vec3 foliage_world;""")
 		float cool=textureLod(creek_wash,foliage_world.xz*(.104/128.),0.).r-.5;
 		float warm=textureLod(creek_wash,foliage_world.xz*(.55/128.),0.).r-.5;
 		float tone=clamp(.92*cool+.64*warm,-.59,.59);
+		vec3 field_tint=vec3(0.);
+		float blend_climate=0.;
+		float stand=0.;
+		bool painted=meadow_tint>0. && height_fraction<.59 && catchment>0.;
 		if(catchment>0.){
 			vec3 mask=textureLod(pasture,(foliage_world.xz+.5-county.xy)/county.zw,0.).rgb;
 			open_sky=1.-sky_block*mask.b*(1.-.22*smoothstep(.13,.91,height_fraction));
@@ -332,8 +337,8 @@ varying vec3 foliage_world;""")
 			color*=vec3(1.)+season.x*vec3(.69,-.045,-.19)+season.y*vec3(-.44,-.12,.36);
 			// Anchor the foot in the same pigments as earth.gdshader. Preserve
 			// the darkest crease and release the lift below the blade tips.
-			if(sole_grade>0. && height_fraction<.397){
-				float stand=smoothstep(.14,.81,mask.r);
+			if((sole_grade>0. && height_fraction<.397) || painted){
+				stand=smoothstep(.14,.81,mask.r);
 				float light_patch=smoothstep(-.29,.41,tone);
 				float dry=smoothstep(.08,.95,raw);
 				vec3 moss=mix(sole_green,sole_hay,mix(dry,light_patch,.45));
@@ -341,6 +346,8 @@ varying vec3 foliage_world;""")
 				moss=mix(moss,vec3(.235,.472,.255),season.y*(.89-.32*light_patch));
 				moss=mix(moss,sole_shade,stand);
 				moss+=tone*vec3(.107,.065,-.046);
+				field_tint=moss;
+				blend_climate=season.x-season.y;
 				float bed=(1.-smoothstep(.052,.397,height_fraction))*(.59+.41*smoothstep(.013,.146,height_fraction));
 				color=mix(color,moss*moss*mix(vec3(1.075,.933,.751),vec3(1.045,.681,.531),stand),bed*sole_grade*.947);
 			}
@@ -359,6 +366,7 @@ varying vec3 foliage_world;""")
 		}
 		float tip=floor(clamp(height_fraction,0.,1.)*4.)*.25;
 		color*=vec3(.91,.977,1.02)+tone*vec3(.52,.29,-.27)+(tip-.5)*vec3(.208,.151,.04);
+		if(painted)color=meadow_base_color(color,field_tint,foliage_world.xz,cool,warm,blend_climate,stand,height_fraction);
 	}
 	ALBEDO=color;""")
 			if "flat_roots" not in args and shade.code.contains("#define GAF_REFERENCE_GRASS_LIGHTING"):
@@ -505,6 +513,10 @@ func link_pasture(ground):
 		mat.set_shader_parameter("sole_hay",ground.get_shader_parameter("seed_head"))
 		mat.set_shader_parameter("sole_shade",ground.get_shader_parameter("shade"))
 		mat.set_shader_parameter("pasture",mass)
+		var print_page=ground.get_shader_parameter("ground_motifs")
+		if print_page and cover_profile:
+			mat.set_shader_parameter("meadow_pigment",print_page)
+			mat.set_shader_parameter("meadow_tint",cover_profile.root_pigment*ground.get_shader_parameter("painted_ground"))
 		mat.set_shader_parameter("county",domain)
 		mat.set_shader_parameter("catchment",strength)
 		linked+=1

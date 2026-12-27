@@ -2,6 +2,8 @@ extends Resource
 ## Local meadow style. The map supplies the noise fields and the plant
 ## transforms. No bounds, camera, clock, mutable state or texture assets.
 @export_range(0.,1.,.01) var ground_print:=1.
+## Match the hue of the lower blades to the printed turf, keeping their shade.
+@export_range(0.,1.,.01) var root_pigment:=0.
 ## Blend the top print over a surveyed grassy riser and shade its foot.
 @export_range(0.,1.,.01) var bank_finish:=0.
 ## Blocky pigment on surveyed rock shelves. Shares the terrain print.

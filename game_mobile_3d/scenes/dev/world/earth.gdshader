@@ -88,6 +88,7 @@ uniform float grass_bed_shade=0.;
 #include "res://materials/meadow_cover.gdshaderinc"
 uniform sampler2D ground_motifs : filter_nearest_mipmap,repeat_enable;
 #include "res://materials/meadow_bank.gdshaderinc"
+#include "res://materials/meadow_paint.gdshaderinc"
 #include "res://materials/ground_stone.gdshaderinc"
 uniform float painted_ground=0.;
 uniform float track_relief=0.;
@@ -1031,16 +1032,10 @@ void fragment(){
     if(k<=2 || k==13){
        if(n.y>.52){
           // Warmer hay and cooler undergrowth share the same stepped marks.
-          float fresh=smoothstep(-.042,.105,dye.g-dye.r);
           float dry=clamp(.5+patchwork+.38*broad+climate.x-climate.y,0.,1.);
-          vec3 green=mix(vec3(.345,.515,.287),vec3(.576,.615,.293),dry);
-          green=mix(green,vec3(.297,.445,.264),woodland);
-          vec3 sod=mix(dye,green,(.28+.52*fresh)*(k==13?.47:.86));
           float wear=print_ink.g*smoothstep(-.27,.37,.13+patchwork-.39*broad);
           if(k==13)wear*=.18;
-          sod=mix(sod,mix(vec3(.584,.457,.368),vec3(.396,.339,.261),woodland),wear);
-          sod+=pigment.x*vec3(.162,.129,.053);
-          sod+=pigment.y*vec3(.29,.259,.072)*(1.-wear);
+          vec3 sod=meadow_paint(dye,print_ink.rgb,dry,woodland,wear,k==13?.47:.86);
           dye=mix(dye,sod,amount);
        }else{
           dye+=amount*(pigment.x*vec3(.131,.097,.052)+pigment.z*vec3(.19,.163,.094));
