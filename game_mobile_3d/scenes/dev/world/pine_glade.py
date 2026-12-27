@@ -92,7 +92,7 @@ def carve(x,z,height,kind,water,flow,x0,z0,spline):
         swell(-332,-500,7.,3.5,-.52),swell(-383,-498,6.7,2.2,-.31),
         swell(-403,-520,5.,3.,.27),swell(-365,-505,6.,4.,.18)])
     soil[~rock & ((apron+.21*edge>0.)|sand)]=9
-    soil[(sand & (np.sin(.21*u+.52*v)+wave>.24))|(ford<1.32)]=5
+    soil[(sand & (np.sin(.21*u+.52*v)+wave>.24))|((ford<1.32+.23*edge)&(rim<3.7))]=5
     soil[wet]=4
     flow[window][wet]=0
     water[window][wet]=WATER

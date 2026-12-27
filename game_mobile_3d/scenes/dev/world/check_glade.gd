@@ -37,17 +37,17 @@ func run():
 	quit(int(failed))
 
 func check_pool(v):
-	# Decode the shipped bed and depth bytes, including the inlet's lower
-	# moving surface. A dry neighbour below the sheet leaves an open edge.
+	# Decode the shipped bed and depth bytes, across both the still pond
+	# and its flooded swale. A dry neighbour below the sheet leaves an open edge.
 	var rim=0
-	for z in range(POOL.y-20,POOL.y+21):
-		for x in range(POOL.x-20,POOL.x+21):
+	for z in range(-529,-485):
+		for x in range(-413,-312):
 			var i=v.index(x,z)
 			if v.land[i*3]!=4:continue
 			var still=v.land[i*3+1]==0
 			var depth=.5*roundf((v.land[i*3+2]-128.)/34.)-(0. if still else .05)
 			var y=v.top[i]+depth
-			if depth<=0. or (still and not is_equal_approx(y,LEVEL)):
+			if not still or depth<=0. or not is_equal_approx(y,LEVEL):
 				print("Glade water ",Vector2i(x,z)," face ",y," depth ",depth)
 				return false
 			for j in [i-1,i+1,i-v.span.x,i+v.span.x]:
