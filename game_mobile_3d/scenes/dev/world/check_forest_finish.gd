@@ -318,6 +318,42 @@ func follow_mist(w):
 	quit(1 if faults else 0)
 
 var reference:Image
+func zoom_walk(w):
+	var look=w.look
+	var dir=OS.get_cmdline_user_args()[0]
+	var tested=0
+	var changes=0
+	var fixed="fixed_kernel" in w.args
+	w.set_camera(0)
+	w.teleport(-426.,-514.)
+	w.street.orbit=atan2(12.,16.)
+	w.street.pitch=asin(.6)
+	w.get_node("Interface").hide()
+	for h in [420,480,720,930,1180,1260]:
+		w.street.orbit=atan2(12.,16.)+(.96 if h==480 else 0.)
+		w.set_hour(h)
+		await frames(10)
+		for span in [14.5,18.,21.,24.,26.,27.5,29.,31.,35.,39.15,26.,14.5]:
+			w.street.zoom=span/14.5
+			await frames(5)
+			var actual=w.camera.size
+			check_value("span",actual,float(span))
+			check_value("phase weight",look.phase.active,look.phase.phase_weight(h/60.)>0.)
+			if not look.phase.active:continue
+			var observed=look.phase._native._statistics_blur_scale()
+			var expected=1. if fixed else Clock.zoom_response(look.row.signals.zoom_kernel,actual)
+			check_value("zoom response",observed,expected)
+			tested+=1
+			if observed<.999:changes+=1
+			if span in [14.5,26.,31.,39.15] and "shots" in w.args:
+				var file=dir+"/size%d-%04d.jpg"%[roundi(span*10.),h]
+				check_value("save",preload("review_color.gd").capture(root).save_jpg(file,.969),OK)
+		print("PROOF zoom ",h," active ",look.phase.active," kernel ",look.row.signals.zoom_kernel)
+	check_value("zoom active",tested>0,true)
+	check_value("zoom variable",changes>0,not fixed)
+	print("PROOF zoom count ",tested," varied ",changes," faults ",faults.size())
+	quit(0 if faults.is_empty() else 1)
+
 func run():
 	var old=root.use_hdr_2d
 	var w=preload("World.tscn").instantiate()
@@ -327,6 +363,9 @@ func run():
 	if not w.look or not w.look.active:
 		print("PROOF no gameplay lighting")
 		quit(1)
+		return
+	if "zoom_walk" in OS.get_cmdline_user_args():
+		await zoom_walk(w)
 		return
 	if "roadside" in OS.get_cmdline_user_args():
 		await roadside(w)

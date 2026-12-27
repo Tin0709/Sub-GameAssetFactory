@@ -78,7 +78,9 @@ func day_finish_active():return active
 func local_exposure_active():return active
 func player_position():return level.street.player.global_position
 func _lighting_scale(key):return row.signals[key]
-func zoom_exposure_blur_scale(_size):return row.signals.zoom
+func zoom_exposure_blur_scale(size):
+	if not row.signals.has("zoom_kernel") or "fixed_kernel" in level.args:return row.signals.zoom
+	return Clock.zoom_response(row.signals.zoom_kernel,size)
 func reference_hour():return row.signals.reference_hour
 func local_exposure_mix_scale():return row.signals.local_exposure_mix_scale
 func local_exposure_shadow_lift():return row.signals.local_exposure_shadow_lift

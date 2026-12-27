@@ -14,6 +14,25 @@ static func blade_profile(mat):
 		data.append(mat.get_shader_parameter(field))
 	return data
 
+# Orthographic exposure uses independent night and day kernels. The
+# previous fixed sample at 14.5 m is exactly 1 even with both enabled.
+static func exposure_kernel(sc)->Vector4:
+	var profile=sc._biome_profile
+	var scale=sc._lighting_scale(&"zoom_exposure_blur")
+	var curve=preload("res://scripts/biome_day_night.gd")
+	var time=fposmod(sc.hour,24.)/24.
+	var day=sc._daylight_grade_phase()*profile.zoom_exposure_blur_strength
+	var night=curve.sample_curve(profile.night_zoom_exposure_blur_by_hour,time,0.)
+	var detail=curve.sample_curve(profile.daylight_zoom_exposure_footprint_by_hour,time,0.)
+	return Vector4(day*scale,clampf(night,0.,1.)*scale,detail*scale,profile.zoom_exposure_reference_size)
+
+static func zoom_response(params:Vector4,size:float)->float:
+	if size<=18.:return 1.
+	var weight=maxf(params.x,params.y*(1.-smoothstep(26.,29.,size)))
+	var base=lerpf(1.,18./minf(size,26.),weight)
+	var window=smoothstep(20.,26.,size)*(1.-smoothstep(31.,38.,size))
+	return lerpf(base,clampf(params.w/maxf(params.w,size),.5,base),window*params.z)
+
 static func read(level):
 	var sc=level.showcase
 	var env=level.get_node("WorldEnvironment").environment
@@ -31,6 +50,7 @@ static func read(level):
 	for key in SIGNALS:values[key]=sc.call(key)
 	for key in SCALES:values[key]=sc._lighting_scale(key)
 	values["zoom"]=sc.zoom_exposure_blur_scale(14.5)
+	values["zoom_kernel"]=exposure_kernel(sc)
 	# Preserve only the atmospheric response. The source is placed at a real county fixture.
 	var source:PackedFloat32Array=sc._path_air_source()
 	# Neither the original atlas nor the original placement indices apply to this terrain.
@@ -87,7 +107,7 @@ const SOURCES=[
 	"assets/graphics/biomes/forest_reference.tres","assets/graphics/biomes/forest_overcast.tres",
 	"assets/graphics/biomes/grass_blade_daylight.tres"]
 static func signature():
-	var keys=PackedStringArray(["clock4.6",Engine.get_version_info().string])
+	var keys=PackedStringArray(["clock4.7",Engine.get_version_info().string])
 	for path in SOURCES:
 		var digest=FileAccess.get_sha256("res://"+path)
 		if digest.is_empty():return ""

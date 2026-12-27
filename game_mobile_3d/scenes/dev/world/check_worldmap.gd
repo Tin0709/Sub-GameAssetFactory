@@ -46,6 +46,9 @@ func run():
 	var frames=[]
 	var slabs=[] if record else Clock.local()
 	var errors=0
+	var zoom_error=0.
+	var fixed_error=0.
+	var zoom_count=0
 	if not record and slabs.is_empty():
 		printerr("WREF no local baseline, run with -- sample")
 		quit(1)
@@ -67,6 +70,12 @@ func run():
 			printerr("WREF invalid ",minute," ",row.sky)
 			quit(1)
 			return
+		for width in [4.93,10.53,14.5,18.,19.56,20.,23.1,25.,26.,26.8,27.51,28.78,29.,31.,34.5,38.,39.15,46.]:
+			var value=sc.zoom_exposure_blur_scale(width)
+			var from_cache=Clock.zoom_response(row.signals.zoom_kernel,width)
+			zoom_error=maxf(zoom_error,absf(value-from_cache))
+			fixed_error=maxf(fixed_error,absf(value-row.signals.zoom))
+			zoom_count+=1
 		if record:frames.append(row)
 		if minute not in checks:continue
 		if "tuft_probe" in args and minute==930:
@@ -113,6 +122,10 @@ func run():
 			printerr("WREF image output failed")
 			quit(1)
 			return
+	print("WREF zoom samples ",zoom_count," fixed error ",fixed_error," restored ",zoom_error)
+	if zoom_error>.000001:
+		quit(1)
+		return
 	if record:
 		if signature!=Clock.signature() or not Clock.store_day(frames,signature):
 			quit(1)
