@@ -79,6 +79,30 @@ static func bloom(map,key,cells,trunks):
 			sites.append([Vector3(at.x,map.ground(at.x,at.y),at.y),role,size,yaw])
 	if not sites.is_empty():cells[key]=sites
 
+# Shift the young trees off the narrow ridge walk and the gravel
+# lookout. Reuse their existing rotation and scale without rerolling
+# the stand or changing another cell. Run before recording trunk masks.
+static func open_walk(land,groups,trunks):
+	for i in trunks.size():
+		var tree=trunks[i]
+		var at=Vector2(tree.origin.x,tree.origin.z)
+		var ledge=at.distance_squared_to(Vector2(-553.,-292.1))<1.
+		var bar=at.distance_squared_to(Vector2(-577.6,-278.1))<5.3
+		if not ledge and not bar:continue
+		var options=[Vector2(-553.5,-296.5),Vector2(-554.5,-297.5),Vector2(-552.5,-295.5)] if ledge else [
+			Vector2(-580.5,-273.5),Vector2(-584.5,-276.5),Vector2(-574.5,-270.5)]
+		for to in options:
+			if land.kind(to.x,to.y) not in [0,1,2]:continue
+			if trunks.any(func(t):return Vector2(t.origin.x,t.origin.z).distance_squared_to(to)<9.):continue
+			var move=Transform3D(tree.basis,Vector3(to.x,land.ground(to.x,to.y)-.08,to.y))
+			for id in groups:
+				var j=groups[id].find(tree)
+				if j<0:continue
+				groups[id][j]=move
+				trunks[i]=move
+				break
+			break
+
 # One broken seam tilted across the flow and a smaller apron beneath
 # the plunge. Keep these low enough to wade over. Share the same stone
 # mesh and water contact data as the ordinary streambed.
