@@ -15,6 +15,41 @@ func settle():
 	for i in 5:await process_frame
 	await RenderingServer.frame_post_draw
 
+func check_infill(woods):
+	# Compare both layouts in one run. Only the cover weight may change,
+	# even when a tile is streamed five rows at a time.
+	var viewer=woods.viewer
+	var current=viewer.cover_profile
+	var legacy=current.duplicate()
+	legacy.understory_response=0.
+	var changed=0
+	var flowers=0
+	for key in [Vector2i(600,400),Vector2i(600,450),Vector2i(200,-150)]:
+		var before=[{},0,0]
+		var after=[{},0,0]
+		viewer.cover_profile=legacy
+		woods.seed_strip(key,before,50)
+		viewer.cover_profile=current
+		while after[1]<50:woods.seed_strip(key,after,5)
+		check(before[2]==after[2] and hash(before[0])==hash(after[0]),"Placement stream changed")
+		if before.size()!=4 or after.size()!=4:
+			check(false,"Missing meadow")
+			continue
+		check(before[3].size()==after[3].size(),"Species changed")
+		for kind in before[3]:
+			var a:PackedFloat32Array=before[3][kind]
+			var b:PackedFloat32Array=after[3].get(kind,PackedFloat32Array())
+			if kind>=viewer.FIRST_FLOWER and kind<viewer.FIRST_FLOWER+4:flowers+=a.size()/16
+			if kind>=3 and kind<=8 and a.size()==b.size():
+				for i in range(15,a.size(),16):
+					if a[i]==b[i]:continue
+					check(a[i]==1. and b[i]>=0. and b[i]<1.,"Invalid infill weight")
+					changed+=1
+					b[i]=a[i]
+			check(a==b,"Infill moved a root or changed a flower")
+	check(changed>0 and flowers>0,"Missing infill or flower controls")
+	print("MEADOW short fans ",changed," unchanged flowers ",flowers)
+
 func run():
 	var w=preload("World.tscn").instantiate()
 	root.add_child(w)
@@ -37,6 +72,7 @@ func run():
 		print("BARE faults ",faults)
 		quit(0 if faults.is_empty() else 1)
 		return
+	check_infill(w.valley.flora)
 	var blades=[]
 	for p in w.valley.flora.viewer._plants:
 		if p.get_shader_parameter("tinted_grass")==true:
