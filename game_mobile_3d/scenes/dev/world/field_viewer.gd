@@ -25,6 +25,45 @@ func open(body):
 	print("Creek local viewer · ground ",blades," · spruce ",pine_ok)
 	return blades or pine_ok
 
+# Only the local viewer's tinted fans receive the terrain wash. Preserve
+# the wind field, interaction data, textures and original flower shaders.
+var blade_shadows=false
+func link_ground(wash):
+	var args=OS.get_cmdline_user_args()
+	blade_shadows="blade_shadows" in args
+	if "flat_blades" in args:return
+	var variants={}
+	for mat in _plants:
+		if mat.get_shader_parameter("tinted_grass")!=true:continue
+		var base=mat.shader
+		if not variants.has(base):
+			var src:String=base.code
+			var marker="height_fraction=u;"
+			var albedo="ALBEDO=color;"
+			if not src.contains(marker) or not src.contains(albedo):continue
+			var shade=Shader.new()
+			src=src.replace("varying float height_fraction;", """uniform sampler2D creek_wash : filter_linear_mipmap,repeat_enable;
+varying float creek_tone;
+varying float height_fraction;""")
+			src=src.replace(marker,marker+"""
+	creek_tone=0.;
+	if(!IN_SHADOW_PASS){
+		vec2 field_xz=MODEL_MATRIX[3].xz;
+		float cool=textureLod(creek_wash,field_xz*(.104/128.),0.).r-.5;
+		float warm=textureLod(creek_wash,field_xz*(.55/128.),0.).r-.5;
+		creek_tone=clamp(.92*cool+.64*warm,-.59,.59);
+	}""")
+			shade.code=src.replace(albedo,"""color*=vec3(.91,.977,1.02)+creek_tone*vec3(.52,.29,-.27);
+	ALBEDO=color;""")
+			variants[base]=shade
+		var values={}
+		for u in base.get_shader_uniform_list():
+			var value=mat.get_shader_parameter(u.name)
+			if value!=null:values[u.name]=value
+		mat.shader=variants[base]
+		for key in values:mat.set_shader_parameter(key,values[key])
+		mat.set_shader_parameter("creek_wash",wash)
+
 func sync_camera(_camera,pos,follow):
 	if pine_ok:
 		forest.canopy.set_shader_parameter("walker",pos)
@@ -85,7 +124,7 @@ func trees(eye,force):
 
 # Preserve the CP12 root sites and RNG stream. Flowers form colonies across
 # cell edges. Native fans use their asymmetric ground pivots.
-func tuft(groups:Dictionary,k:int,p:Vector3,s:float,yaw:float):
+func tuft(groups:Dictionary,k:int,p:Vector3,s:float,yaw:float,rim:bool):
 	var bits=hash(Vector2i(floori(p.x),floori(p.z)))
 	var kind=3+posmod(bits,6)
 	var scale=clampf(s,.75,1.14)
@@ -99,13 +138,21 @@ func tuft(groups:Dictionary,k:int,p:Vector3,s:float,yaw:float):
 	var width:=maxf(extent.x,extent.z)*.96
 	var h:float=extent.y*scale
 	var phase:=float((bits>>12)&255)*.02454
-	var root=p-Vector3.UP*.012
+	var spread=.97
+	if rim:
+		# Only slopes encoded with a neighbouring terrace need a narrower
+		# footprint. Keep the card roots inside this block even at 45 degrees.
+		p.x=floor(p.x)+.5+(p.x-floor(p.x)-.5)*.22
+		p.z=floor(p.z)+.5+(p.z-floor(p.z)-.5)*.22
+		spread=.73
+		width*=.74
+	var root=p-Vector3.UP*(.034 if rim else .012)
 	if not groups.has(kind):groups[kind]=PackedFloat32Array()
 	if kind>=3 and kind<=8:
 		# Fan pivots are already at soil height. Upload the rigid transform
 		# directly in MultiMesh row order, without two basis multiplies per tuft.
-		var c=cos(yaw)*.97
-		var d=sin(yaw)*.97
+		var c=cos(yaw)*spread
+		var d=sin(yaw)*spread
 		groups[kind].append_array(PackedFloat32Array([c,0.,d,root.x,0.,scale,0.,root.y,-d,0.,c,root.z,phase,0.,0.,1.]))
 	else:
 		_layout._add_patch(groups[kind],_bounds[kind],root,yaw,Vector2(width,h),phase,0.)
@@ -121,7 +168,7 @@ func tuft(groups:Dictionary,k:int,p:Vector3,s:float,yaw:float):
 
 func attach_cover(cell,buf):
 	for kind in buf:
-		var node=_batch(_meshes[kind],buf[kind],false)
+		var node=_batch(_meshes[kind],buf[kind],blade_shadows and kind<FIRST_FLOWER)
 		node.visibility_range_end=95.
 		node.visibility_range_end_margin=10.
 		cell.add_child(node)

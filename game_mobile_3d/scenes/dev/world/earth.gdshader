@@ -5,6 +5,7 @@ uniform sampler2D survey : filter_nearest, repeat_disable;
 uniform sampler2D fleck : filter_nearest_mipmap, repeat_enable;
 uniform sampler2D plot_contact : filter_linear, repeat_disable;
 uniform vec4 domain;
+uniform bool planted=true;
 uniform bool aged=false;
 uniform bool banks=false;
 uniform bool aggregate=false;
@@ -201,7 +202,7 @@ void fragment(){
     vec3 scree=mix(vec3(.411,.346,.265),vec3(.537,.505,.429),smoothstep(-.28,.38,grain*.48+mottled*.84));
     dye=mix(dye,scree,wash*(abs(n.y)>.52?.89:.65));
  }
- if(k<=2 && loc.b>.92){
+ if(planted && k<=2 && loc.b>.92){
     float soil=1.-smoothstep(.25,.67,length(fract(p.xz)-.5)+mottled*.21);
     dye=mix(dye,vec3(.386,.275,.179),soil*.97);
     ao*=1.-.44*soil;

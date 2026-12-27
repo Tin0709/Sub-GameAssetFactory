@@ -1360,6 +1360,8 @@ func swatches(w,path):
 		"jade":[617,422],"woods":[-211,-420],"ridge":[331,-69]}
 	if "bare" in w.args:
 		w.valley.flora.hide()
+		w.valley.mat.set_shader_parameter("planted",false)
+		if w.valley.park.shader:w.valley.park.set_shader_parameter("planted",false)
 		# The loaded grass and stream rocks live below the collision cells.
 		for cell in w.valley.near.values():
 			for part in cell.get_children():

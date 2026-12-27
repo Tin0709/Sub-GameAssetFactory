@@ -26,7 +26,9 @@ func private_preview(body):
 	if not OS.has_feature("editor") or not "study" in OS.get_cmdline_user_args():return
 	var layer=load("res://scenes/dev/world/field_viewer.gd").new()
 	add_child(layer)
-	if layer.open(body):viewer=layer
+	if layer.open(body):
+		viewer=layer
+		if layer.blades:layer.link_ground(map.mat.get_shader_parameter("fleck"))
 	else:layer.free()
 
 var batch=SurfaceTool.new()
@@ -480,9 +482,7 @@ func seed_strip(key:Vector2i,state:Array):
 			if k==9 or (k>=11 and k<=14):continue
 			if k<=2 and pixels[3*idx+2]==255:continue
 			var row:=k>=6 and k<=8
-			if not row:
-				var roll=rng.randf()
-				if roll>.68+.27*sin(x*.24+cos(z*.315)):continue
+			if not row and rng.randf()>.68+.27*sin(x*.24+cos(z*.315)):continue
 			var y=heights[idx]
 			var p=Vector3(x+(.45 if row else .23+rng.randf()*.54),y,z+.24+rng.randf()*.52)
 			if sloped:p.y=height_at(p.x,p.z)-.04
@@ -571,7 +571,7 @@ func seed_strip(key:Vector2i,state:Array):
 			var yaw=rng.randf()*PI if k!=13 else 0.
 			if viewer and viewer.blades and k in [0,1,2,4,14]:
 				if state.size()==3:state.append({})
-				viewer.tuft(state[3],k,p,s,yaw)
+				viewer.tuft(state[3],k,p,s,yaw,not sloped and pixels[3*idx]<=2 and pixels[3*idx+1]%81!=0)
 				continue
 			if not groups.has(k):groups[k]=[]
 			groups[k].append(Transform3D(Basis(Vector3.UP,yaw).scaled(Vector3(1.,s,1.)),p))
@@ -580,7 +580,7 @@ func seed_strip(key:Vector2i,state:Array):
 	if damp_wood and state[1]==50:Deadfall.space(groups)
 
 func plant(n,groups):
-	if viewer==null and not visible:return
+	if not visible:return
 	for id in groups:
 		var mm=MultiMesh.new()
 		mm.transform_format=MultiMesh.TRANSFORM_3D
