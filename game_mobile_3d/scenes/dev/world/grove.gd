@@ -597,7 +597,6 @@ func seed_strip(key:Vector2i,state:Array,rows:int=10):
 	if damp_wood and state[1]==50:Deadfall.space(groups)
 
 func plant(n,groups):
-	if not visible:return
 	for id in groups:
 		var mm=MultiMesh.new()
 		mm.transform_format=MultiMesh.TRANSFORM_3D

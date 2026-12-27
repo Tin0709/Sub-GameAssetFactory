@@ -80,6 +80,25 @@ func at_lamp(w,key):
 func run(w,path):
 	await wait_frames(14)
 	w.get_node("Interface").hide()
+	if "layer_review" in w.args:
+		for mark in [["ridge",-211,-420],["meadow",617,422],["grove",152,-283],["brook",257,-132]]:
+			w.teleport(mark[1],mark[2])
+			w.street.orbit=PI*.5
+			w.street.zoom=.73
+			w.set_hour(930)
+			await wait_frames(24)
+			for layer in [0,1,2]:
+				w.valley.show_nature(layer)
+				await snap(w,path,"%s-%d"%[mark[0],layer])
+		if "ui" in w.args:
+			w.get_node("Interface").show()
+			for lens in [0,2]:
+				w.set_camera(lens)
+				w.valley.show_nature(2)
+				w.tick=1.
+				await wait_frames(20)
+				await snap(w,path,"hud-%d"%lens)
+		return
 	if "oak_portraits" in w.args:
 		var placed={}
 		# Prefer a moderate height on the edge of an open lot. Use the same
@@ -1486,13 +1505,7 @@ func swatches(w,path):
 			"lane":[213.,-150.,212.,-155.,1.61,-.47],
 			"road":cuts.mill,"trail":cuts.trail,"bar":cuts.bank}
 	if "bare" in w.args:
-		w.valley.flora.hide()
-		w.valley.mat.set_shader_parameter("planted",false)
-		if w.valley.park.shader:w.valley.park.set_shader_parameter("planted",false)
-		# The loaded grass and stream rocks live below the collision cells.
-		for cell in w.valley.near.values():
-			for part in cell.get_children():
-				if part is MultiMeshInstance3D:part.hide()
+		w.valley.show_nature(2)
 	for key in cuts:
 		if "short" in w.args and key not in ["blade","step","loam","cliff","jade","hollow"]:continue
 		var a=cuts[key]

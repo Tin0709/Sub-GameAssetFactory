@@ -398,6 +398,10 @@ func _unhandled_input(e):
 					labels.queue_redraw()
 			KEY_N:cycle_state()
 			KEY_G:sunpath()
+			KEY_V:
+				if mode=="World" and lens_id!=4:
+					valley.show_nature(valley.nature_layer+1)
+					tick=1.
 			KEY_P:stats=not stats
 			KEY_T:set_hour((lighting.minutes+90)%1440)
 			KEY_X:mark_route(Vector2.INF)
@@ -511,6 +515,8 @@ func _process(dt):
 			hint="Vàng · Jade   /   Xanh · Camera" if before_map in [2,3] else "Vàng · Jade"
 			hint+="   /   Lăn zoom · Kéo phải · 1–8 khu · Home toàn vùng · L %s · Nhấp đến · Shift + nhấp ghim · X xóa · M về"%["tất cả","địa danh","ẩn nhãn"][labels.layer]
 		if lens_id!=4 and minimap.is_visible_in_tree():minimap.area_name()
+		if mode=="World" and lens_id!=4:
+			hint+="   /   V "+["Thiên nhiên","Ẩn lớp sát đất","Nền trống · vẫn có va chạm"][valley.nature_layer]
 		readout.text=hint+suffix
 		if stats:
 			readout.text+="\nX %.1f    Y %.1f    Z %.1f     ·     %d FPS    %d ô gần / %d chờ    %d draws    %d tris"%[focus.x,focus.y,focus.z,Engine.get_frames_per_second(),valley.near.size(),valley.queue.size(),Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME),Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME)]

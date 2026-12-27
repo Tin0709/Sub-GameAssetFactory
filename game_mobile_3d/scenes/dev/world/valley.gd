@@ -288,6 +288,21 @@ func populate(key):
 	flora.trunks_for(key)
 	pending[key]=[{},0,0]
 
+# 0: complete, 1: large forms, 2: terrain. Keep collision and the stream
+# alive in all three so a framing can be compared without reloading.
+var nature_layer=0
+
+func show_nature(layer:int):
+	nature_layer=posmod(layer,3)
+	for tile in near.values():set_floor_layer(tile)
+	flora.visible=nature_layer!=2
+	for ground in [mat,park]:
+		if ground.shader:ground.set_shader_parameter("planted",nature_layer!=2)
+
+func set_floor_layer(tile):
+	for child in tile.get_children():
+		if child is MultiMeshInstance3D:child.visible=nature_layer==0
+
 func refresh(pos:Vector3,force=false):
 	var here=Vector2(pos.x,pos.z)
 	flora.stream(here,force)
@@ -322,7 +337,8 @@ func refresh(pos:Vector3,force=false):
 				flora.seed_strip(key,state,5 if not force and flora.viewer else 10)
 			else:
 				flora.plant(near[key],state[0])
-				if state.size()>3 and flora.visible:flora.viewer.attach_cover(near[key],state[3])
+				if state.size()>3:flora.viewer.attach_cover(near[key],state[3])
+				if nature_layer!=0:set_floor_layer(near[key])
 				pending.erase(key)
 		if not force and Time.get_ticks_usec()-start>=frame_budget_usec:break
 	refresh_rim()
