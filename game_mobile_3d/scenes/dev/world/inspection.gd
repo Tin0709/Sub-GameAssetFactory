@@ -132,6 +132,41 @@ func at_lamp(w,key):
 func run(w,path):
 	await wait_frames(14)
 	w.get_node("Interface").hide()
+	if "petals" in w.args:
+		var viewer=w.valley.flora.viewer
+		assert(viewer and viewer.blades)
+		viewer.set_process(false)
+		for plant in viewer._plants:
+			plant.set_shader_parameter("wind_intensity",0.)
+			plant.set_shader_parameter("wind_time",0.)
+		var shots={"fence":[617.,420.,.41],"bar":[240.,-129.,.41],"brook":[257.,-132.,.41],
+			"dry":[643.,448.,.52],"bloom":[586.,429.,.42],"bank":[268.,-133.,.38],
+			"close":WILDS.patch,"west":WILDS.seedhead}
+		var modes=["plain","shade","day","soft","again"]
+		for key in shots:
+			if "select" in w.args and key not in w.args:continue
+			var a=shots[key]
+			if a.size()==3:
+				jade_grass_view(w,[key,a[0],a[1],a[2]])
+			else:
+				pose(w,wild_view(w,"patch" if key=="close" else "seedhead"))
+			await wait_frames(39)
+			w.manual=true
+			viewer.set_physics_process(false)
+			for m in ([390,480,720,930,1050,1260] if "hours" in w.args else [720]):
+				for i in modes.size():
+					viewer.petals=i%4
+					w.set_hour(m)
+					await wait_frames(8)
+					if key=="fence" and m==720:
+						var petals=viewer._lighting._flower_materials
+						print("PETAL ",m," ",modes[i]," ",petals.size()," ",viewer._lighting._petal_sun," ",viewer._lighting._petal_shadow_return," ",viewer._lighting._petal_open_return)
+					var img=w.camera.get_viewport().get_texture().get_image()
+					var tag=path+"/"+key+"-"+modes[i]+"-%04d"%m
+					if "pixels" in w.args:img.save_png(tag+".png")
+					else:img.save_jpg(tag+".jpg",.96)
+			w.manual=false
+		return
 	if "shelter" in w.args:
 		var viewer=w.valley.flora.viewer
 		if viewer and viewer.blades:

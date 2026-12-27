@@ -25,6 +25,9 @@ func open(body):
 	var source=preload("../wilderness/windmill.gd").private_source().root
 	if source.is_empty():return false
 	var args=OS.get_cmdline_user_args()
+	if "plain_petals" in args:petals=Petals.PLAIN
+	elif "shade_petals" in args:petals=Petals.SHADE
+	elif "full_petals" in args:petals=Petals.DAY
 	if "thin_bloom" in args:bloom_style=Bloom.SPARSE
 	elif "ribbon_bloom" in args:bloom_style=Bloom.RIBBON
 	elif "pocket_bloom" in args:bloom_style=Bloom.POCKETS
@@ -303,6 +306,38 @@ func night_at(energy):
 	for plant in _plants:
 		if plant.get_shader_parameter("creek_wash")!=null:plant.set_shader_parameter("night_return",energy)
 
+# Adapt the standalone WorldMap flower lighting to the Creek clock and
+# directional light. Material targets remain owned by the private viewer.
+enum Petals { PLAIN, SHADE, DAY, SOFT }
+var petals=Petals.SOFT
+var petal_phase:=0.
+var petal_axis:=Vector3.ZERO
+
+func sync_petals(light,sunlight):
+	var h:float=light.minutes/60.
+	petal_phase=smoothstep(8.,11.,h)*(1.-smoothstep(14.,17.5,h))
+	if petals==Petals.PLAIN or sunlight<=0. or not light.sun.is_visible_in_tree() or light.sun.light_energy<=0.:
+		petal_phase=0.
+	petal_axis=light.sun.global_basis.z.normalized()
+	_lighting.sync_flowers(self,Forest)
+
+func flower_sun_response(profile):
+	if petal_phase<=0.:return Vector4.ZERO
+	var soft=profile.flower_sun_softness*petal_phase
+	if petals==Petals.SHADE:soft=0.
+	elif petals==Petals.SOFT:soft*=.52
+	return Vector4(petal_axis.x,petal_axis.y,petal_axis.z,soft)
+
+func flower_shadow_return_strength(profile):
+	return profile.flower_shadow_return*petal_phase
+
+func flower_open_return_strength(profile):
+	return profile.flower_open_return
+
+func flower_overcast_weight():
+	# The Creek has no dynamic cloud cover.
+	return 0.
+
 func light_at(light,sunlight):
 	var hour=light.minutes/60.
 	var day=smoothstep(5.25,7.6,hour)*(1.-smoothstep(16.85,20.4,hour))
@@ -314,6 +349,7 @@ func light_at(light,sunlight):
 		oaks.canopy.set_shader_parameter("crown_depth",hardwood_depth*day)
 		oaks.canopy.set_shader_parameter("sky_gain",Forest.canopy_tint(hour,.32*day))
 	if blades:
+		sync_petals(light,sunlight)
 		var tip=Forest.grass_blade_gain(hour,.46*day)
 		for plant in _plants:
 			if plant.get_shader_parameter("tinted_grass")==true:

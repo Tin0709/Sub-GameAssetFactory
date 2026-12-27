@@ -63,5 +63,35 @@ func run():
 					samples+=1
 	for count in counts:
 		if count==0:failed+=1
+	if "petal_hours" in OS.get_cmdline_user_args():
+		var flowers_lit=layer._lighting._flower_materials
+		if flowers_lit.is_empty():failed+=1
+		var probe=0
+		for east in [false,true]:
+			w.lighting.east_west=east
+			for m in range(0,1440,15):
+				w.set_hour(m)
+				var sun=w.lighting.sun
+				var h=float(m)/60.
+				var fade=smoothstep(8.,11.,h)*(1.-smoothstep(14.,17.5,h))
+				for mat in flowers_lit:
+					var ray=mat.get_shader_parameter("petal_sun")
+					var shade=mat.get_shader_parameter("petal_shadow_return")
+					var broad=mat.get_shader_parameter("petal_open_return")
+					var active=fade>0. and layer.petals!=layer.Petals.PLAIN
+					if not active:
+						if ray!=Vector4.ZERO or shade!=0. or broad!=0.:failed+=1
+					else:
+						if not Vector3(ray.x,ray.y,ray.z).is_equal_approx(sun.global_basis.z):failed+=1
+						if absf(shade-layer.Forest.flower_shadow_return*fade)>.0001:failed+=1
+						if layer.petals==layer.Petals.SOFT:
+							if absf(ray.w-layer.Forest.flower_sun_softness*fade*.52)>.0001:failed+=1
+							if absf(broad-layer.Forest.flower_open_return)>.0001:failed+=1
+					probe+=1
+		w.set_hour(720)
+		layer.sync_petals(w.lighting,0.)
+		for mat in flowers_lit:
+			if mat.get_shader_parameter("petal_sun")!=Vector4.ZERO:failed+=1
+		print("PETAL hours ",probe," response ",layer.petals," errors ",failed)
 	print("BLOOMS ",counts," roots ",samples," surfaces ",cover," cells ",cells," errors ",failed)
 	quit(int(failed!=0 or samples==0))
