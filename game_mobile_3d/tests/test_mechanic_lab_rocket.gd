@@ -71,9 +71,16 @@ func run():
 	for i in 4: await physics_frame
 	p.attack(true)
 	for i in 4: await physics_frame
+	check(rifle.rocket._flashing and rifle.rocket.fx.visible and not rifle.rocket.ring.visible
+		and rifle.rocket.mm.visible_instance_count>0 and rifle.rocket.stream.visible_instance_count>0, "launch flash")
 	check(rifle.shots == 1 and rifle.ammo == 0 and actors[0]._hit_index == 0, "flight time")
 	p.attack(false)
-	for i in 20: await physics_frame
+	for i in 4: await physics_frame
+	check(not rifle.rocket._flashing and not rifle.rocket.fx.visible
+		and rifle.rocket.stream.visible_instance_count>0, "trail after flash")
+	for i in 16: await physics_frame
+	check(rifle.rocket._dust_enabled and rifle.rocket.ring.visible
+		and rifle.rocket.mm.visible_instance_count<=84, "grounded shockwave")
 	check(rifle.rocket.detonated and rifle.rocket.fx.visible, "blast")
 	for i in 4:
 		var a = actors[i]
@@ -104,6 +111,8 @@ func run():
 	for i in 2: await physics_frame
 	p.attack(false)
 	check(rifle.rocket.wall_mode and rifle.rocket.detonated and survivor.health == hp_before, "wall shielding")
+	check(not rifle.rocket._flashing and not rifle.rocket._dust_enabled
+		and rifle.rocket.stream.visible_instance_count==0 and not rifle.rocket.ring.visible, "no flash through wall")
 	lab.reset_player()
 	check(not rifle.rocket.is_physics_processing() and not rifle.rocket.fx.visible, "reset")
 	for i in 15: await physics_frame
