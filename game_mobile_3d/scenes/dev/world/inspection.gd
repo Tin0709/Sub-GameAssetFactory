@@ -80,6 +80,32 @@ func at_lamp(w,key):
 func run(w,path):
 	await wait_frames(14)
 	w.get_node("Interface").hide()
+	if "canopy_seam" in w.args:
+		# Keep the camera stationary. Move the streaming reference across
+		# each radius, isolating the LOD change from parallax.
+		var field=w.valley.flora.viewer
+		if not field or not field.pine_ok:return
+		var cx=-425
+		var cz=-525
+		var y=w.valley.ground(cx,cz)
+		pose(w,[cx,y+26,cz+66,cx,y+4,cz])
+		w.set_hour(930)
+		await wait_frames(24)
+		w.manual=true
+		field.set_process(false)
+		var eye=Vector2(cx,cz)
+		field.trees(eye+Vector2(0.,85.),true)
+		await snap(w,path,"far-0000")
+		field.trees(eye+Vector2(0.,65.),false)
+		for frame in 5:
+			if frame>0 and field.has_method("advance_stands"):field.advance_stands(.08)
+			await snap(w,path,"approach-%04d"%frame)
+		field.trees(eye+Vector2(0.,82.),false)
+		for frame in 5:
+			if frame>0 and field.has_method("advance_stands"):field.advance_stands(.08)
+			await snap(w,path,"return-%04d"%frame)
+		field.set_process(true)
+		return
 	if "lightchart" in w.args:
 		for mark in [["pine",-426,-514],["ford",257,-132],["green",-36,62],["gas",48,15],["lamp",-20,24],["red",176,-6]]:
 			w.teleport(mark[1],mark[2])
