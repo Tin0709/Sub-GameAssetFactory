@@ -90,7 +90,9 @@ func link_ground(wash):
 	if(!IN_SHADOW_PASS){
 		vec2 slope=NORMAL.xz;
 		VERTEX.xz+=slope*(u*u*h*(.23+.16*fract(INSTANCE_CUSTOM.r)));
-		VERTEX.xz=mix(VERTEX.xz,UV2.xy,.118*u*u);
+		float lift=creek_tips?1.-smoothstep(2.7,6.2,length(MODELVIEW_MATRIX[3].xyz)):0.;
+		VERTEX.xz=mix(VERTEX.xz,UV2.xy,(.118+.146*lift)*u*u);
+		VERTEX.y+=u*h*.055*lift;
 	}
 	if(splayed_rest_motion){""")
 			if drifts and "straight_fans" not in args:
@@ -101,7 +103,21 @@ func link_ground(wash):
 		VERTEX.xz+=vec2(-slope.y,slope.x)*((grain-.5)*creek_comb.x*u*u*h);
 		VERTEX.xz+=slope*""")
 				src=src.replace("if(ground_mask_enabled){","""float creek_width=fwidth(UV.x)*float(textureSize(atlas,0).x);
-	if(!IN_SHADOW_PASS && height_fraction>.19 && -VERTEX.z<(creek_comb.y<.999?7.4:22.)){
+	if(!IN_SHADOW_PASS && creek_tips && height_fraction>.18 && -VERTEX.z<4.1){
+		// Source fans are 16–23 texels per card. Split into groups of
+		// three and fade the actual cut before the colour folds.
+		float h=clamp(height_fraction,0.,1.);
+		float near_cover=(1.-smoothstep(.14,.43,creek_width))*(1.-smoothstep(1.55,4.1,-VERTEX.z));
+		float lane=UV.x*float(textureSize(atlas,0).x)/3.;
+		float mid=fract(floor(lane)*.495+.213);
+		float lip=smoothstep(.69+.26*mid,.76+.26*mid,h);
+		float slit=smoothstep(.48,.64,h)*smoothstep(.76,.98,fract(lane));
+		float fade=1.-smoothstep(1.14,2.75,-VERTEX.z);
+		ALPHA*=1.-near_cover*fade*max(lip,slit);
+		float ink=.29*(mid-.5)+.109*step(.78,h)-.05;
+		ALBEDO*=vec3(1.)+near_cover*smoothstep(.18,.54,h)*ink*vec3(1.13,.86,.46);
+	}
+	if(!IN_SHADOW_PASS && !creek_tips && height_fraction>.19 && -VERTEX.z<(creek_comb.y<.999?7.4:22.)){
 		float column=floor(UV.x*float(textureSize(atlas,0).x));
 		float family=fract(column*.381966+.237);
 		float near_cover=1.-smoothstep(9.,22.,-VERTEX.z);
@@ -119,6 +135,7 @@ func link_ground(wash):
 	if(ground_mask_enabled){""")
 			src=src.replace("varying vec3 foliage_world;", """uniform sampler2D creek_wash : filter_linear_mipmap,repeat_enable;
 uniform vec2 creek_comb=vec2(.4,.57);
+uniform bool creek_tips=false;
 uniform sampler2D pasture : filter_linear,repeat_disable;
 uniform vec4 county;
 uniform float catchment=0.;
@@ -146,6 +163,9 @@ varying vec3 foliage_world;""")
 		mat.shader=variants[base]
 		for key in values:mat.set_shader_parameter(key,values[key])
 		mat.set_shader_parameter("creek_wash",wash)
+		if drifts and mat.get_shader_parameter("native_grass_albedo")!=true:
+			var legacy=["old_fans","straight_fans","open_fans","deep_fans","tilt_fans","carve_fans"]
+			mat.set_shader_parameter("creek_tips",not legacy.any(func(arg):return arg in args))
 		if "open_fans" in args:mat.set_shader_parameter("creek_comb",Vector2(.31,1.))
 		elif "deep_fans" in args:mat.set_shader_parameter("creek_comb",Vector2(.38,.71))
 		elif "tilt_fans" in args:mat.set_shader_parameter("creek_comb",Vector2(.52,0.))
