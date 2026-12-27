@@ -121,7 +121,7 @@ func lighting()->void:
 			cast=cast.lerp(wet,evening)
 	for receiver in [terrain.mat,terrain.park,terrain.flora.mat,terrain.flora.canopy_mat,terrain.flora.skyline]:
 		receiver.set_shader_parameter("night_return",cast)
-	if terrain.flora.viewer:terrain.flora.viewer.night_at(cast)
+	if terrain.flora.viewer:terrain.flora.viewer.night_at(cast,inside)
 	# Compensate only the vertical cut faces hidden from the noon key.
 	# This is a material response, independent of the gameplay transfer.
 	var soil=0.

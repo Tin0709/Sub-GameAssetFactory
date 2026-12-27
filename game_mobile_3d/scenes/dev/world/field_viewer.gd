@@ -372,7 +372,37 @@ func local_sky(src:String)->String:
 		vec3 top_color=cap*cap;""")
 
 var grass_reach=0
+# Reuse the yard atlas on both the tinted fans and the flower cards.
+# The ceiling on Mobile varyings rules out a second world coordinate.
+var sill_plants=[]
+func link_sills(ground):
+	sill_plants.clear()
+	var strip=ground.get_shader_parameter("park_back")
+	var page=ground.get_shader_parameter("plot_contact")
+	if not page or strip==null or strip.z<0.:return
+	for mat in _plants:
+		if not mat.shader.code.contains("uniform vec4 sill_edge"):continue
+		mat.set_shader_parameter("sill_page",page)
+		mat.set_shader_parameter("sill_edge",strip)
+		sill_plants.append(mat)
+
 func cover_variant(src:String)->String:
+	var after="study_cloud=world_cloud_shade(study_cloud_position);"
+	if src.contains(after) and "dry_stalks" not in OS.get_cmdline_user_args():
+		src=src.replace("varying vec3 foliage_world;", """uniform sampler2D sill_page : filter_linear,repeat_disable;
+uniform vec4 sill_edge;
+uniform float sill_power=0.;
+varying vec3 foliage_world;""")
+		src=src.replace(after,after+"""
+	if(sill_power>0. && foliage_world.z>=sill_edge.w-.65 && foliage_world.z<sill_edge.y+28.
+		&& foliage_world.x>=sill_edge.x && foliage_world.x<sill_edge.x+112. && !IN_SHADOW_PASS){
+		vec2 q=foliage_world.xz-sill_edge.xy;
+		float slot=sill_edge.z+floor(q.x/28.);
+		vec2 tile=vec2(mod(slot,8.),floor(slot/8.))*32.+2.+vec2(mod(q.x,28.),q.y);
+		float light=textureLod(sill_page,tile/256.,0.).g*sill_power;
+		float lit_tip=smoothstep(.23,.92,height_fraction);
+		EMISSION+=light*sole*vec3(1.,.585,.154)*(.033+1.18*ALBEDO)*(.41+1.45*lit_tip);
+	}""")
 	if not grass_reach:return src
 	var anchor="foliage_world=(MODEL_MATRIX*vec4(VERTEX,1.0)).xyz;"
 	if not src.contains(anchor):
@@ -405,6 +435,7 @@ func use_variant(mat,shader):
 
 var shade_strength=0.
 func link_pasture(ground):
+	link_sills(ground)
 	var mass=ground.get_shader_parameter("thicket")
 	var domain=ground.get_shader_parameter("domain")
 	var strength=ground.get_shader_parameter("catchment")
@@ -428,7 +459,8 @@ func sync_camera(pos,follow,lead):
 		source.canopy.set_shader_parameter("walker",pos)
 		source.canopy.set_shader_parameter("follow",follow)
 
-func night_at(energy):
+func night_at(energy,inside=0.):
+	for plant in sill_plants:plant.set_shader_parameter("sill_power",inside)
 	for layer in [forest if pine_ok else null,oaks if oak_ok else null]:
 		if layer:layer.canopy.set_shader_parameter("night_return",energy)
 	for plant in _plants:

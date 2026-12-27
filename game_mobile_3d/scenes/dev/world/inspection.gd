@@ -236,6 +236,7 @@ func sod_read(w,tag,reach):
 	print("SOD ",tag," ",reach," ",count," / ",changes)
 
 const GREEN_WALK={
+	"back_gate":[8.,106.95,.23],"back_track":[13.,1.04,108.,7.,.32,105.],
 	"strip":[-17.,58.,75.,-16.,0.,61.],
 	"lawn":[-14.,18.,85.,-12.,0.,61.],
 	"avenue":[-39.,1.58,62.,12.,1.4,62.],
@@ -2372,7 +2373,8 @@ func measure(w,path):
 		if fit_doors:shots=["Mill-1","Elm-2","Six-1"]
 		if ford:shots=["idle","walk","run"]
 		if "timberspeed" in w.args:shots=["ridge_log","axe","foot","reeds"]
-		if "park_speed" in w.args:shots=["shade","porch","strip","avenue","east","walk"]
+		if "park_speed" in w.args:
+			shots=["back_track","lawn","avenue"] if "sill_run" in w.args else ["shade","porch","strip","avenue","east","walk"]
 		if "lane_speed" in w.args:shots=["maple","sill","block","terrace","supper","lanterns"]
 		if "lane_speed" in w.args and "oak_speed" in w.args:shots=["orchard_north","north_fence","rolling","elm_eye","gate_eye","lanterns"]
 		var roof_run="lane_speed" in w.args and "roof_run" in w.args

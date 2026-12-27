@@ -81,6 +81,15 @@ func check():
 	quit()
 
 func check_homes(w):
+	var viewer=w.valley.flora.viewer
+	var sills=[]
+	if viewer and viewer.blades and "dry_stalks" not in w.args:
+		sills=viewer.sill_plants
+		print("WALK meadow materials ",sills.size())
+		assert(not sills.is_empty())
+		for receiver in sills:
+			assert(receiver.get_shader_parameter("sill_page")==w.valley.mat.get_shader_parameter("plot_contact"))
+			assert(receiver.get_shader_parameter("sill_edge")==w.valley.mat.get_shader_parameter("park_back"))
 	var s=w.street
 	w.set_camera(2)
 	w.fly=Vector3(-161.,47.,140.)
@@ -159,6 +168,8 @@ func check_homes(w):
 				var shining=not blackout and minute!=720 and circuit in [0,1]
 				assert((w.valley.mat.get_shader_parameter("house_power")>0.)==shining)
 				assert((s.plan.clay.get_shader_parameter("counter_watts")>0.)==shining)
+				for receiver in sills:
+					assert(receiver.get_shader_parameter("sill_power")==w.valley.mat.get_shader_parameter("house_power"))
 				for bulb in s.plan.path_lamps:
 					assert(bulb.visible==(not blackout and minute!=720 and circuit in [0,3]))
 				var houses=0
