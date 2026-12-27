@@ -102,8 +102,7 @@ func link_ground(wash):
 		VERTEX.y*=1.+u*creek_comb.x*(grain-.55);
 		VERTEX.xz+=vec2(-slope.y,slope.x)*((grain-.5)*creek_comb.x*u*u*h);
 		VERTEX.xz+=slope*""")
-				src=src.replace("if(ground_mask_enabled){","""float creek_width=fwidth(UV.x)*float(textureSize(atlas,0).x);
-	if(!IN_SHADOW_PASS && creek_tips && height_fraction>.18 && -VERTEX.z<4.1){
+				var tips="""	if(!IN_SHADOW_PASS && creek_tips && height_fraction>.18 && -VERTEX.z<4.1){
 		// Source fans are 16–23 texels per card. Split into groups of
 		// three and fade the actual cut before the colour folds.
 		float h=clamp(height_fraction,0.,1.);
@@ -116,7 +115,29 @@ func link_ground(wash):
 		ALPHA*=1.-near_cover*fade*max(lip,slit);
 		float ink=.29*(mid-.5)+.109*step(.78,h)-.05;
 		ALBEDO*=vec3(1.)+near_cover*smoothstep(.18,.54,h)*ink*vec3(1.13,.86,.46);
-	}
+	}"""
+				if "round_tips" not in args:
+					tips="""if(!IN_SHADOW_PASS && creek_tips && height_fraction>.18 && -VERTEX.z<4.1){
+		// These cuts stay in card space as the fan moves. Fade the outline
+		// sooner than the larger colour steps to keep distant tufts still.
+		float h=clamp(height_fraction,0.,1.);
+		float row=h*15.;
+		float lane=UV.x*float(textureSize(atlas,0).x)/2.45;
+		float pen=fract(floor(lane)*.613+.17);
+		float width=abs(fract(lane)-.49);
+		float end=10.+floor(pen*6.);
+		float split=4.+floor(fract(pen*3.7)*5.);
+		float edge=.056+.31*min(.6,creek_width);
+		float cut=smoothstep(end-.54,end+.21,row);
+		cut=max(cut,smoothstep(split,split+1.9,row)*smoothstep(.392-edge,.392+edge,width));
+		cut=max(cut,smoothstep(end-2.6,end-1.8,row)*smoothstep(.249-edge,.249+edge,width));
+		float near_cover=(1.-smoothstep(.14,.46,creek_width))*(1.-smoothstep(1.62,4.1,-VERTEX.z));
+		ALPHA*=1.-near_cover*cut*(1.-smoothstep(.79,2.31,-VERTEX.z));
+		float fold=.42*(pen-.5)-.107+.14*step(split,row)+.125*step(end-3.,row);
+		ALBEDO*=vec3(1.)+smoothstep(.2,.46,h)*near_cover*fold*vec3(1.21,.91,.52);
+	}"""
+				src=src.replace("if(ground_mask_enabled){","""float creek_width=fwidth(UV.x)*float(textureSize(atlas,0).x);
+	"""+tips+"""
 	if(!IN_SHADOW_PASS && !creek_tips && height_fraction>.19 && -VERTEX.z<(creek_comb.y<.999?7.4:22.)){
 		float column=floor(UV.x*float(textureSize(atlas,0).x));
 		float family=fract(column*.381966+.237);

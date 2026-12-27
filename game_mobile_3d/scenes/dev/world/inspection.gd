@@ -1652,6 +1652,8 @@ func measure(w,path):
 		if "poolbench" in w.args:shots=["pier","lily","oxbow","ford","deck","narrows","spill","open"]
 		if "poolbench" in w.args and "select" in w.args:
 			shots=STILL.keys().filter(func(tag):return tag in w.args)
+		var tuft="leafspeed" in w.args
+		if tuft:shots=["grass","step","loam"]
 		if "wilds" in w.args:shots=["lane","tide","patch","crest"]
 		if "gardenspeed" in w.args:shots=["Laurel-2","Elm-9","Ridge-4","Mill-0"]
 		if "gardenspeed" in w.args and "fabric" in w.args:shots=["Elm-7","Park-3","Ridge-3"]
@@ -1664,8 +1666,14 @@ func measure(w,path):
 		if "narrow" in w.args:w.valley.frame_budget_usec=640
 		if w.mode!="World":shots=["dairy","forest","farm"]
 		for key in shots:
-			var entry=[] if fit_doors else MILL_WALK[key] if "row_speed" in w.args else [] if ford or "timberspeed" in w.args else wild_view(w,key) if "wilds" in w.args else garden_view(w,key) if "gardenspeed" in w.args else STILL[key] if "poolbench" in w.args else MERCURY[key] if mercury else [] if "lampspeed" in w.args else SKYLINE[key] if "skyline" in w.args or "pine_ascent" in w.args else treeline(w,key) if crowns else SPOTS["town" if key=="night" else "driver" if key in ["travel","boost"] else key]
-			if fit_doors:
+			var entry=[] if fit_doors or tuft else MILL_WALK[key] if "row_speed" in w.args else [] if ford or "timberspeed" in w.args else wild_view(w,key) if "wilds" in w.args else garden_view(w,key) if "gardenspeed" in w.args else STILL[key] if "poolbench" in w.args else MERCURY[key] if mercury else [] if "lampspeed" in w.args else SKYLINE[key] if "skyline" in w.args or "pine_ascent" in w.args else treeline(w,key) if crowns else SPOTS["town" if key=="night" else "driver" if key in ["travel","boost"] else key]
+			if tuft:
+				var spot={"grass":[619.26,420.2,618.3,421.94,.85,-.71],"step":[621.,420.,618.,425.,1.24,-.11],"loam":[-211.53,-421.9,-214.28,-426.48,1.384,-.455]}[key]
+				var eye=w.valley.ground(spot[0],spot[1])+spot[4]
+				var length_xz=Vector2(spot[0]-spot[2],spot[1]-spot[3]).length()
+				pose(w,[spot[0],eye,spot[1],spot[2],eye+spot[5]*length_xz,spot[3]])
+				w.set_hour(720)
+			elif fit_doors:
 				for lot in w.street.plan.yards:
 					var b=lot[2]
 					if b.address!=key:continue
@@ -1938,7 +1946,7 @@ func fan_motion(w,path):
 	for mat in field._plants:
 		mat.set_shader_parameter("wind_intensity",0.)
 		mat.set_shader_parameter("wind_time",0.)
-	for view in [["meadow",617.,420.,1.76,.39],["trail",-211.53,-421.9,1.49,.52],["game",617.,420.,9.5,.91]]:
+	for view in [["meadow",617.,420.,1.76,.39],["trail",-211.53,-421.9,1.49,.52],["game",617.,420.,9.5,.91],["grass",619.26,420.2,.85,.69]]:
 		var y=w.valley.ground(view[1],view[2])+view[3]
 		pose(w,[view[1],y,view[2],view[1]-.43,y-view[4],view[2]-1.])
 		w.set_hour(720)
