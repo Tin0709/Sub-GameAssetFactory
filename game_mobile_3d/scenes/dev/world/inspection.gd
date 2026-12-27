@@ -80,6 +80,24 @@ func at_lamp(w,key):
 func run(w,path):
 	await wait_frames(14)
 	w.get_node("Interface").hide()
+	if "lightchart" in w.args:
+		for mark in [["pine",-426,-514],["ford",257,-132],["green",-36,62],["gas",48,15],["lamp",-20,24],["red",176,-6]]:
+			w.teleport(mark[1],mark[2])
+			w.street.orbit=.54
+			w.street.pitch=.73
+			w.street.zoom=.54
+			await wait_frames(22)
+			for m in [390,720,1050,1260]:
+				w.set_hour(m)
+				await snap(w,path,"%s-%04d"%[mark[0],m])
+		for key in ["street","pine"]:
+			at_lamp(w,key)
+			w.set_camera(1)
+			await wait_frames(22)
+			for m in [390,720,1050,1260]:
+				w.set_hour(m)
+				await snap(w,path,"%s-eye-%04d"%[key,m])
+		return
 	if "swatches" in w.args:
 		await swatches(w,path)
 		return

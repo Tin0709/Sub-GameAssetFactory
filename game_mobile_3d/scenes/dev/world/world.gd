@@ -13,7 +13,9 @@ var started=Time.get_ticks_msec()
 func on_focus(active:bool):
 	if active or args.is_empty():Engine.max_fps=120 if active else 30
 
+var meter=preload("valley_meter.gd").new()
 func _exit_tree():
+	meter.close()
 	if camera:
 		get_viewport().positional_shadow_atlas_size=street.old_atlas
 		RenderingServer.viewport_set_measure_render_time(get_viewport().get_viewport_rid(),false)
@@ -52,6 +54,7 @@ func _ready():
 	street.prepare(self)
 	valley.flora.private_preview(street.player)
 	camera=street.view
+	if mode=="World":meter.install(camera,args)
 	if "tight_walk" in args:
 		for mat in [valley.flora.mat,valley.flora.canopy_mat]:mat.set_shader_parameter("tight_walk",true)
 		if valley.flora.viewer and valley.flora.viewer.pine_ok:valley.flora.viewer.forest.canopy.set_shader_parameter("tight_walk",true)
@@ -495,6 +498,7 @@ func _process(dt):
 		material.set_shader_parameter("sight_lead",sight_lead)
 	tick+=dt
 	if tick>.2:
+		meter.inspect()
 		tick=0.
 		var suffix="" if marker==Vector3.INF else "    Δ %.1f m"%focus.distance_to(marker)
 		var hint="WASD · Shift   /   Chuột phải xoay   /   F Bay   M Bản đồ   R Đo   P FPS   H Ẩn"

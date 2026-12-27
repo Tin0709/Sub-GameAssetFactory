@@ -86,6 +86,7 @@ func lighting()->void:
 		env.fog_sky_affect=.26
 		env.fog_depth_curve=1.24
 		env.fog_light_color=horizon.darkened(.139)
+	lab.meter.apply(creek_light and lab.lighting.lit and lab.lens_id!=4)
 	valley_start=env.fog_depth_begin
 	valley_end=env.fog_depth_end
 	last_shift=-1.
