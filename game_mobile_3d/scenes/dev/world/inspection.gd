@@ -558,6 +558,35 @@ func run(w,path):
 				w.set_hour(h)
 				await snap(w,path,"%s-%04d"%[tag,h])
 		return
+	if "eaves" in w.args:
+		var cuts={
+			"tip":[-28.3,62.,.73,.66],
+			"north":[-22.,62.,.04,.66],
+			"gable":[-13.,62.,-.15,.72],
+			"flat":[-19.,62.71,.41,.61],
+			"shallow":[-19.,62.,.22,.31],
+			"step":[-19.,76.8,3.14,.72],
+			"chapel":[14.,54.94,3.11,.57],
+			"alder":[-24.,17.3,3.,.74],
+			"parlor":[-16.83,67.65,.35,.86],
+			"behind":[-16.83,66.45,3.14,.71],
+			"gate":[-19.,74.31,.11,.68],
+			"tower":[-28.1,64.,.9,1.04]}
+		if "outbreak" in w.args:w.cycle_state()
+		w.set_camera(0)
+		if w.valley.flora.viewer and w.valley.flora.viewer.blades:still_grass(w.valley.flora.viewer)
+		for tag in cuts:
+			if "select" in w.args and tag not in w.args:continue
+			var data=cuts[tag]
+			w.teleport(data[0],data[1])
+			w.street.pitch=data[3]
+			w.street.orbit=data[2]
+			w.street.zoom=.68
+			await wait_frames(37)
+			for h in [930,1180]:
+				w.set_hour(h)
+				await snap(w,path,"%s-%04d"%[tag,h])
+		return
 	if "green_walk" in w.args:
 		if "outbreak" in w.args:w.cycle_state()
 		if w.valley.flora.viewer and w.valley.flora.viewer.blades:still_grass(w.valley.flora.viewer)
@@ -2262,6 +2291,31 @@ func measure(w,path):
 	 ["jump",243,25,1.,0.,true],["up",235,56,.56,.78,false],["market",-22,1,0.,-1.,false],
 	 ["forest",334,-69,-.91,-.36,false],["down",242,65,-.56,-.78,false],["bank",219,-119,0.,-1.,false],["corn",378,12,0.,-1.,false],["border",1093,24,1.,0.,false],["home",55.5,31.,0.,1.,false],["ford",665,390,1.,0.,false]]
 	if w.mode!="World":route=[route[4],route[8],route[10]]
+	if "bench_lights" in w.args:
+		# Separate the cost of direct light from that of the bench geometry.
+		# Alternate short samples so GPU clock changes affect both groups.
+		for pose_name in ["shade","avenue"]:
+			pose(w,GREEN_WALK[pose_name])
+			w.set_hour(1180)
+			await wait_frames(140)
+			var on=[]
+			var off=[]
+			for i in 28:
+				var active=i%4 in [0,3]
+				for lamp in w.street.plan.path_lamps:lamp.visible=active
+				await wait_frames(3)
+				if w.street.plan.path_lamps[0].visible!=active:
+					push_error("Light reset during benchmark")
+					return
+				for j in 20:
+					await RenderingServer.frame_post_draw
+					var t=RenderingServer.viewport_get_measured_render_time_gpu(rid)
+					if active:on.append(t)
+					else:off.append(t)
+			on.sort()
+			off.sort()
+			print("LAMP ",pose_name," off on median / p95 ",[off[139],on[139],off[265],on[265]])
+		return
 	if "perf" in w.args:
 		var shots=["town","farm","forest","elm","timber","station","dairy","meadow","night","travel"]
 		var crowns="crowns" in w.args

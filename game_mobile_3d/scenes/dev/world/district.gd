@@ -223,6 +223,11 @@ func build(_index:int)->void:
 		preload("county.gd").new().build(self)
 	if not trial and "open_gardens" not in OS.get_cmdline_user_args():
 		terrain.flora.borders.arrange(self)
+	if not trial:
+		var flags=OS.get_cmdline_user_args()
+		var edge=0. if "round_hole" in flags else .724
+		for m in [market,station]:m.mat.set_shader_parameter("player_edge",edge)
+		for m in homes+pool:m.param("player_edge",edge)
 	terrain.flora.finish_street_trees()
 	terrain.upload_survey(self)
 	finish()

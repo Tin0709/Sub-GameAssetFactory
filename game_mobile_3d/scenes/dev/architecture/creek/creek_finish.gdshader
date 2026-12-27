@@ -17,6 +17,9 @@ uniform bool flat_lod=false;
 uniform bool loft=false;
 uniform float upper_fade=0.;
 uniform bool cutaway;
+// World-only shoulder clearance. Project a standing figure onto the
+// orthographic view instead of moving a fixed circle over every eave.
+uniform float player_edge=0.;
 #include "res://scenes/dev/architecture/creek/sightline.gdshaderinc"
 uniform sampler2D irradiance : filter_linear, repeat_disable;
 uniform bool use_zones=false;
@@ -172,7 +175,22 @@ void fragment(){
 		if(spec.w>=6. && threshold(FRAGCOORD.xy)<canopy_reveal)discard;
 		if(spec.w>=4. && spec.w<6. && threshold(FRAGCOORD.xy)<smoothstep(.02,.69,reveal))discard;
 		if(spec.w>=2. && spec.w<4. && uncover(VERTEX,FRAGCOORD.xy))discard;
-		if(cutaway && p.y>.14 && obstructs(VERTEX,FRAGCOORD.xy))discard;
+		if(cutaway && p.y>.14){
+			if(player_edge<.01){
+				if(obstructs(VERTEX,FRAGCOORD.xy))discard;
+			}else if(VERTEX.z+eye_distance>.18 && abs(VERTEX.x)<2.6 && abs(VERTEX.y-.81)<3.1){
+				float depth=smoothstep(.18,.89,VERTEX.z+eye_distance);
+				float up=length(VIEW_MATRIX[1].xy);
+				float top=.11+1.65*up;
+				vec2 q=vec2(VERTEX.x,VERTEX.y-clamp(VERTEX.y,.0,top));
+				q.y*=q.y<0.?mix(1.067,1.18,smoothstep(.04,.6,up)):1.14;
+				float gap=length(q);
+				float span=mix(.67,1.,smoothstep(-.83,.0,q.y));
+				float fade=1.-smoothstep(.822,.822+player_edge*span,gap/max(.001,depth));
+				float rank=threshold(FRAGCOORD.xy);
+				if(rank<fade)discard;
+			}
+		}
 	}
 	float id=mod(spec.y,32.);
 	float print_id=floor(spec.y/32.);

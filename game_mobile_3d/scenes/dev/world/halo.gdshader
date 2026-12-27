@@ -22,7 +22,7 @@ void vertex(){
     center.z+=.22;
     // The smaller lanterns have frosted side panes and lower wattage.
     float scale=bulb.y<3.?.61:1.;
-    gain*=scale;
+    gain*=scale<1.?.52:1.;
     scatter*=scale;
     POSITION=PROJECTION_MATRIX*vec4(center+VERTEX*scale,1.);
 }
