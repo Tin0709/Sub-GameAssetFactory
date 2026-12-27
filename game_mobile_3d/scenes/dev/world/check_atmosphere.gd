@@ -8,6 +8,15 @@ func test():
 	var world=preload("World.tscn").instantiate()
 	root.add_child(world)
 	await process_frame
+	var options=OS.get_cmdline_user_args()
+	if world.mode=="World" and "no_print" not in options and "raw" not in options and "albedo" not in options:
+		world.street.creek_light=true
+		world.set_camera(0)
+		var cube=world.camera.environment.adjustment_color_correction
+		if cube==null or cube.get_width()!=32 or cube.get_depth()!=32 or cube.get_height()!=32:
+			printerr("Missing camera colour cube")
+			quit(1)
+			return
 	var records={}
 	var count=0
 	for aged in [false,true]:
@@ -26,6 +35,9 @@ func test():
 						sun.shadow_blur,sun.shadow_opacity,env.glow_intensity,env.glow_bloom,env.adjustment_saturation]
 					var valid=env.fog_enabled==(lens<3) and env.fog_depth_end>env.fog_depth_begin and env.tonemap_exposure>0.
 					var meter=world.meter
+					var film=world.street.film
+					var applied=null if film==null or not enabled or lens==4 else film.cube
+					valid=valid and env.adjustment_color_correction==applied and world.lighting.env.adjustment_color_correction==null
 					var effect_expected=enabled and lens!=4 and meter.effect!=null
 					var halo_expected=effect_expected and meter.halo
 					valid=valid and world.street.plan.market.aged==aged and env.glow_enabled!=halo_expected

@@ -1,5 +1,6 @@
 extends "res://scenes/dev/architecture/main_street.gd"
 var terrain
+var film
 var creek_light:=not "--cp11-light" in OS.get_cmdline_user_args()
 const Atmosphere=preload("creek_atmosphere.gd")
 func show_layout(index:int,_review_pad:=false)->void:
@@ -89,6 +90,9 @@ func lighting()->void:
 	var horizon=Atmosphere.landscape(lab.lighting,env,creek_light,ARM.length() if lens==3 and not eyes else 0.)
 	if terrain.mode=="World" and creek_light and lab.lighting.lit:
 		var args=OS.get_cmdline_user_args()
+		if lab.lens_id!=4 and "raw" not in args and "albedo" not in args:
+			if film==null:film=preload("county_print.gd").new(args)
+			if film.cube:env.adjustment_color_correction=film.cube
 		if "--flat-air" not in args and "old_ridges" not in args:
 			env.sky.sky_material.set_shader_parameter("hollows",2. if "long_ridges" in args else 1. if "ridge_haze" in args else 3.)
 	for ground in [terrain.mat,terrain.park]:
