@@ -1,6 +1,7 @@
 extends Node3D
 ## Single-round shoulder launcher. One reusable flight and blast per lab.
-signal ground_burst(point: Vector3)
+signal ground_burst(ground: Dictionary)
+const WAVE_LIFT := 0.32
 const LABEL := "Rocket Jumper"
 const TIP := Vector3(0, 0.72, 0)
 const Field := preload("res://scripts/mechanic_lab_field_set.gd")
@@ -278,7 +279,7 @@ func setup(group,mixer,view):
     ring=MeshInstance3D.new()
     ring.mesh=PlaneMesh.new()
     ring.mesh.size=Vector2(6,6)
-    ring.position.y=0.32
+    ring.position.y=WAVE_LIFT
     mat=ShaderMaterial.new()
     mat.shader=Shader.new()
     mat.shader.code="""
@@ -287,11 +288,18 @@ render_mode unshaded,blend_add,cull_disabled,depth_draw_never,depth_test_disable
 uniform sampler2D zbuf : hint_depth_texture,filter_nearest;
 uniform float age;
 uniform float wave_gain = 1.;
+#include "res://materials/mechanic_lab_ground_slam_cover.gdshaderinc"
+varying vec2 floor_pos;
+void vertex(){
+ floor_pos=VERTEX.xz;
+}
 void fragment(){
- float r=length(UV-vec2(0.5))*6.;
+ float r=length(floor_pos);
+ float edge_width=fwidth(r);
+ if(r>3.0 || !lab_ground_slam_covers(floor_pos)){discard;}
  float p=clamp(age/0.32,0.,1.);
  float d=r-(0.22+2.47*(1.-pow(1.-p,2.)));
- float line=1.-smoothstep(0.01,0.044+fwidth(r),abs(d));
+ float line=1.-smoothstep(0.01,0.044+edge_width,abs(d));
  float glow=exp(-abs(d)*12.);
  float inner=0.3*exp(-abs(d+0.18)*32.);
  ALBEDO=vec3(1.,0.74,0.34)*line+vec3(1.,0.32,0.035)*(glow+inner+0.85*exp(-r*r*1.5-age*15.));
@@ -497,11 +505,11 @@ func explode(hit,live):
     halo.position=Vector3.UP*0.46+halo.basis.z*0.75
     glow.set_shader_parameter("wall_plane",Vector4(contact_normal.x,contact_normal.y,contact_normal.z,-cursor.dot(contact_normal)) if wall_mode else Vector4(0,0,0,1))
     var ground=get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(cursor+Vector3.UP*0.08,cursor-Vector3.UP*1.85,1))
-    ring.position.y=ground.position.y-cursor.y+0.32 if ground else -10.
+    ring.position.y=ground.position.y-cursor.y+WAVE_LIFT if ground else -10.
     _dust_enabled = not ground.is_empty() and not wall_mode and ground.normal.y > 0.8
-    _dust_height = ring.position.y - 0.32
+    _dust_height = ring.position.y - WAVE_LIFT
     if _dust_enabled:
-        ground_burst.emit(ground.position)
+        ground_burst.emit(ground)
     fx.show()
     draw_blast(0.,_active_view().size)
 

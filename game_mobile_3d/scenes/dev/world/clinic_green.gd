@@ -24,9 +24,9 @@ static func widen(clinic):
 	for label in ["Planters - masonry coping","Planters - growing medium"]:
 		var part=clinic.find_child(label,true,false)
 		if not part or part.mesh.get_surface_count()!=1:return false
-		var shape=part.get_node_or_null("Solid/CollisionShape3D")
-		if not shape:shape=part.find_child("*","CollisionShape3D",true,false)
-		if not shape:return false
+		var hits=part.find_children("*","CollisionShape3D",true,false)
+		if hits.size()!=1:return false
+		var shape=hits[0]
 		var arrays=part.mesh.surface_get_arrays(0)
 		var points=arrays[Mesh.ARRAY_VERTEX]
 		var adjusted=0

@@ -87,6 +87,7 @@ uniform float leaf_bed=0.;
 uniform float grass_bed_shade=0.;
 #include "res://materials/meadow_cover.gdshaderinc"
 uniform sampler2D ground_motifs : filter_nearest_mipmap,repeat_enable;
+#include "res://materials/meadow_bank.gdshaderinc"
 uniform float painted_ground=0.;
 uniform float track_relief=0.;
 #ifdef PRINTED_LANES
@@ -208,6 +209,10 @@ void fragment(){
  float ao=bank?1.:1.-loc.g*.23;
  float recess=0.;
  float lip=0.;
+#ifdef HOMESTEAD
+ float bank_cover=0.;
+ float bank_depth=-1.;
+#endif
  float code=round(loc.g*255.);
  bool ledged=bank;
 #ifdef HOMESTEAD
@@ -343,6 +348,12 @@ void fragment(){
            }
         }
 #endif
+#endif
+#ifdef HOMESTEAD
+        if(k<=2 && code>0. && abs(n.y)<.12){
+            bank_cover=coverage;
+            bank_depth=down;
+        }
 #endif
         float turn=.095+tilt*.59;
 #ifdef HOMESTEAD
@@ -1030,6 +1041,11 @@ void fragment(){
           dye=mix(dye,sod,amount);
        }else{
           dye+=amount*(pigment.x*vec3(.131,.097,.052)+pigment.z*vec3(.19,.163,.094));
+          if(bank_depth>=0. && meadow_bank*amount>0.){
+             float t=n.x+n.z>0.?1.-across_panel:across_panel;
+             ao*=meadow_bank_finish(dye,bank_texel(p,n),pigment,bank_cover,
+                    bank_depth,t,footprint,woodland,amount*meadow_bank);
+          }
        }
     }else{
        // The same chips read as gravel in paths and facets in bedrock.

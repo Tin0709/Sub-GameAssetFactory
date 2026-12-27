@@ -4802,9 +4802,21 @@ func _apply_field_fx_settings() -> void:
 	if _equipped_weapon == Weapon.ROCKET_JUMPER:
 		_apply_rocket_fx_settings(rows)
 
-func _on_rocket_ground_burst(point: Vector3) -> void:
-	if _lab_grass != null and _lab_grass.visible and $Zombies.has_only_lab_floor($Ground/Collision):
-		_lab_grass.start_blast(point)
+func _on_rocket_ground_burst(ground: Dictionary) -> void:
+	var rocket := _rifle.rocket
+	var body := ground.collider as CollisionObject3D
+	var owner_id := body.shape_find_owner(ground.shape)
+	var floor := body.shape_owner_get_owner(owner_id) as CollisionShape3D
+	var wave := Transform3D(Basis.IDENTITY, ground.position + Vector3.UP * Rifle.Rocket.WAVE_LIFT)
+	# Capture the receiver and blockers once. The melee ring has its own material.
+	if floor == null or not _sample_tool_slam_cover(ground.position, wave, floor, rocket.mat, 3.0):
+		rocket.ring.position.y = -10.0
+		rocket._dust_enabled = false
+		return
+	var clipped := int(rocket.mat.get_shader_parameter("clip_count")) > 0 \
+		or int(rocket.mat.get_shader_parameter("blocker_count")) > 0
+	if not clipped and _lab_grass != null and _lab_grass.visible:
+		_lab_grass.start_blast(ground.position)
 
 func _apply_rocket_fx_settings(rows: Node) -> void:
 	var budget: int = rows.get_node("ContactSparkQuality").get_selected_id()

@@ -522,6 +522,8 @@ func upload_survey(plan):
 		var strips=preload("earth_print.gd").edge_strip()
 		for ground in [mat,park]:
 			ground.set_shader_parameter("sod_ink",strips)
+			if cover_profile and mat.get_shader_parameter("ground_motifs"):
+				ground.set_shader_parameter("meadow_bank",cover_profile.bank_finish)
 			ground.set_shader_parameter("seam_loam",-1. if "mud_lip" in args or "soil_flags" in args else .0 if "grass_lip" in args else .24)
 			ground.set_shader_parameter("hanging","straight_sod" not in args)
 			ground.set_shader_parameter("tuft_edge",0. if "trim_banks" in args else 1.17)
