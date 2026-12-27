@@ -720,6 +720,11 @@ func contents(box):
 		"light":
 			options(box,["07:00   Sáng","12:00   Trưa","16:30   Chiều","22:00   Đêm"],"time",lab.lighting.phase)
 			if s and s.use_valley_sky():
+				if s.walk_lighting():
+					if s.street_finish and s.street_finish.look.phase:
+						var sky=s.street_finish.choice
+						choice(box,"Đồ họa   ·   "+["WorldMap","Sương đêm +","Creek cũ"][sky],"sky_mode",sky!=2,"So sánh ánh sáng và sương khi đi cùng Jade.")
+					choice(box,"Đèn Jade   ·   Y","torch",s.trail_light.enabled)
 				choice(box,"Hướng nắng   ·   "+("Đông → Tây" if lab.lighting.east_west else "WorldMap"),"sunpath",lab.lighting.east_west,"Đổi hướng mặt trời để so sánh bóng sáng và chiều. Giữ màu và độ cao.")
 			if m:
 				choice(box,"Mạch đèn   ·   "+s.CIRCUITS[s.circuit],"lamps",false,"Nhấn để đổi mạch. Dùng trước dịch lúc 22 giờ để xem đèn.")

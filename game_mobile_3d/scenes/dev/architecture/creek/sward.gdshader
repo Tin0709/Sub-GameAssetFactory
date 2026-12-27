@@ -2,7 +2,7 @@ shader_type spatial;
 render_mode cull_disabled, specular_disabled;
 uniform sampler2D mask: filter_nearest,repeat_disable;
 uniform bool fallow=false;
-uniform vec2 offset;
+uniform vec2 land_offset;
 varying vec3 pt;
 float hash(vec2 v){
 	vec3 q=fract(vec3(v.xyx)*.1031);
@@ -19,7 +19,7 @@ void fragment(){
 	float wide=hash(floor(p*.16));
 	float fine=mix(hash(floor(p*7.)),.5,smoothstep(.13,.44,length(fwidth(p))));
 	float patch=sin(.196*p.x+.156*p.y+sin(.31*p.y))*.5+.5;
-	int id=int(texture(mask,(p+offset)/vec2(textureSize(mask,0)) * 2.).r*255.+.5);
+	int id=int(texture(mask,(p+land_offset)/vec2(textureSize(mask,0)) * 2.).r*255.+.5);
 	float furrow=fract((p.x+sin(p.y*.076)*.42)*.834);
 	vec3 c=mix(vec3(.122,.231,.049),vec3(.354,.483,.103),.26*wide+.27*band+.47*patch);
 	vec3 soil=vec3(.315,.186,.088);

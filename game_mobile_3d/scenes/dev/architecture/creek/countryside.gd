@@ -27,7 +27,7 @@ func build(seed_id=1926,plots=Survey.PLOTS,lanes=[]):
 	name="Holloway Dale"
 	v=Survey.new(seed_id,plots,lanes)
 	mat.shader=preload("sward.gdshader")
-	mat.set_shader_parameter("offset",-v.LO)
+	mat.set_shader_parameter("land_offset",-v.LO)
 	mat.set_shader_parameter("mask",ImageTexture.create_from_image(v.land))
 	rebuild(2)
 

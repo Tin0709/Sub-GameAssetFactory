@@ -97,9 +97,13 @@ func daylight_bloom_diffusion_weight():return row.signals.daylight_bloom_diffusi
 func daylight_air_chroma():return row.signals.daylight_air_chroma
 func daylight_shade_retention():return row.signals.daylight_shade_retention
 
+var prior_stack:Compositor
+
 func setup(w):
 	level=w
-	if not w.meter.effect or not w.meter.halo or not w.lighting.active:return
+	if not w.lighting.active:return
+	if w.valley and (not w.meter.effect or not w.meter.halo):return
+	prior_stack=w.camera.compositor
 	rows=Clock.local(baseline)
 	if not baseline.get("current",false):
 		push_warning("Creek · Gameplay cache missing or outdated. Refresh from game_mobile_3d with --audio-driver Dummy --rendering-method mobile --script res://scenes/dev/world/check_worldmap.gd -- sample")
@@ -122,13 +126,14 @@ func setup(w):
 	mist=Volume.new()
 	w.camera.add_child(mist)
 	mist.setup()
-	if w.valley.sky_air:mist.set_sky_field(w.valley.sky_air,canopy_live)
-	if not w.valley.sky_plane.is_empty() and "flat_beam" not in w.args:
+	if w.valley and w.valley.sky_air:mist.set_sky_field(w.valley.sky_air,canopy_live)
+	if w.valley and not w.valley.sky_plane.is_empty() and "flat_beam" not in w.args:
 		sun_air.attach(mist.effect)
-	pockets.setup(w.valley,w.args)
 	mist.lantern_light=_player_light
-	mist.path_light_provider=road_light
-	mist.lantern_blockers=pockets.blockers
+	if w.valley:
+		pockets.setup(w.valley,w.args)
+		mist.path_light_provider=road_light
+		mist.lantern_blockers=pockets.blockers
 	cached_shadow=Track.read_values(_player_light,Clock.TORCH+["shadow_opacity"])
 	fog_on="dry_walk" not in w.args
 	mist.compositor_owned=owns
@@ -153,7 +158,7 @@ func road_light()->PackedFloat32Array:
 		return result
 	return PackedFloat32Array()
 
-func canopy_live():return level.valley.nature_layer!=2
+func canopy_live():return level.valley!=null and level.valley.nature_layer!=2
 
 func owns(c):return c==_exposure_compositor
 
@@ -192,8 +197,12 @@ func air_ready(ready,error):
 		return
 	var v=level.valley
 	var p=level.street.plan
-	var mats=[v.mat,v.park,v.flora.mat,v.flora.canopy_mat,p.clay]+walker.surfaces
-	var viewer=v.flora.viewer
+	var mats=[p.clay]+walker.surfaces
+	if v:mats.append_array([v.mat,v.park,v.flora.mat,v.flora.canopy_mat])
+	elif p.country:
+		var land=p.country
+		mats.append_array([land.mat,land.props.clay,land.wear.clay,land.field.material,land.gear.mat])
+	var viewer=v.flora.viewer if v else null
 	if viewer:
 		if viewer.pine_ok:mats.append(viewer.forest.canopy)
 		if viewer.oak_ok:mats.append(viewer.oaks.canopy)
@@ -207,6 +216,7 @@ func air_ready(ready,error):
 # Avoid changing 100+ material RIDs on distant properties when returning
 # from flight. Keep every admitted house until leaving the Jade camera.
 func nearby_windows():
+	if not level.valley:return
 	var c:Camera3D=level.camera
 	if c.projection!=Camera3D.PROJECTION_ORTHOGONAL:return
 	var view=c.global_transform
@@ -248,6 +258,7 @@ func restore_materials():
 	receivers.clear()
 
 func crown_sky(amount:float):
+	if not level.valley:return
 	var v=level.valley.flora.viewer
 	var a=level.args
 	var return_gain=amount*(.66 if "root_glow" in a else 0. if "old_shade" in a else .29)
@@ -283,7 +294,7 @@ func leave():
 	active=false
 	mist.suspend()
 	restore_materials()
-	level.camera.compositor=level.meter.stack
+	level.camera.compositor=prior_stack
 	level.get_viewport().use_hdr_2d=original_hdr
 	Track.write_values(level.lighting.sun,Clock.SHADOW,cached_sun)
 	_player_light.omni_attenuation=cached_lamp
@@ -303,7 +314,14 @@ func close():
 	effect.enabled=false
 	RenderingServer.call_on_render_thread(func():effect.release_on_render_thread())
 
+func reset_plot():
+	# A rebuilt street replaces the complete set of actor lighting proxies.
+	walker.restore()
+	walker=preload("walker_sky.gd").new()
+	compiled.clear()
+
 func street_haze(gain:float):
+	if not level.valley:return
 	var batch=level.street.plan.lamps
 	if batch:batch.halo.set_shader_parameter("vapor",gain)
 
@@ -319,7 +337,7 @@ func prepare():
 		restore_materials()
 
 func wanted():
-	return phase and enabled and level.lens_id<3 and level.street.creek_light and level.lighting.lit
+	return phase and enabled and level.lens_id<3 and (not level.valley or level.street.creek_light) and level.lighting.lit
 
 # A single depth term replaces the close-range volume on the long lens.
 # Scale the horizon illumination from the sampled in-scatter before display.
@@ -347,7 +365,7 @@ func sky_depth(env,sky):
 	# Leave the long lens a thin wash of actual distant detail. Adding
 	# darker silhouettes to the sky exposed the far terrain's hard outline.
 	if "distant_old" not in level.args:env.fog_density-=.105*clear
-	level.street.valley_density=env.fog_density
+	if level.valley:level.street.valley_density=env.fog_density
 	var c=Color(veil.x,veil.y,veil.z).linear_to_srgb()
 	var air=env.fog_light_color.lerp(c,.56+.44*night)
 	var dome=Color("29292a")
@@ -365,6 +383,7 @@ func sky_depth(env,sky):
 		sky.set_shader_parameter("vertical",fill*SkyRecipe.VERTICAL)
 		sky.set_shader_parameter("horizontal",fill*SkyRecipe.HORIZONTAL)
 	sky.set_shader_parameter("zenith",Color(sky.get_shader_parameter("zenith")).lerp(dome,night))
+	if not level.valley:return
 	level.street.valley_start=env.fog_depth_begin
 	level.street.valley_end=env.fog_depth_end
 	for ground in [level.valley.mat,level.valley.park]:
@@ -451,11 +470,12 @@ func sync():
 		for pair in [["center",center],["vertical",vert],["horizontal",horiz]]:
 			forest_sky.sky_material.set_shader_parameter(pair[0],pair[1])
 	light_guide()
-	for ground in [level.valley.mat,level.valley.park]:
-		ground.set_shader_parameter("sun_axis",sun.global_basis.z)
+	if level.valley:
+		for ground in [level.valley.mat,level.valley.park]:
+			ground.set_shader_parameter("sun_axis",sun.global_basis.z)
 	if "plain_jade" not in level.args:walker.sync(level)
 	drift.apply(level,row)
-	if "pine_old" not in level.args:crown_sky(level.valley.mat.get_shader_parameter("day"))
+	if level.valley and "pine_old" not in level.args:crown_sky(level.valley.mat.get_shader_parameter("day"))
 	var fx=row.fx
 	var effect=_exposure_effect
 	effect.set_review_strength(fx[0])
@@ -467,7 +487,7 @@ func sync():
 	effect.set_bloom_prefilter(fx[6])
 	effect.set_coherent_bloom_source(fx[7])
 	effect.set_scene_edges(fx[8].x,fx[8].y)
-	var viewer=level.valley.flora.viewer
+	var viewer=level.valley.flora.viewer if level.valley else null
 	if viewer and viewer.blades:
 		for plant in viewer._plants:
 			if not plant.get_shader_parameter("tinted_grass"):continue
@@ -532,6 +552,6 @@ func update_fog(dt:=0.):
 	if follow_sky and live:level.valley.follow_cover(foot)
 	if beam or sun_air.parameters[3]>0.:
 		sun_air.bind(level.valley,row,level.lighting.sun.global_basis.z,beam)
-	pockets.follow(Vector2(foot.x,foot.z),mist,row,refresh)
+	if level.valley:pockets.follow(Vector2(foot.x,foot.z),mist,row,refresh)
 	if _player_light.visible:mist.set_warm_emitter(_player_light.global_position)
 	else:mist._actor=foot

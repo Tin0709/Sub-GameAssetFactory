@@ -20,10 +20,11 @@ func setup(w):
 	projector.setup()
 	frozen="frozen_clouds" in w.args
 	var valley=w.valley
-	for surface in [valley.mat,valley.park]:
-		if surface.shader:recipients.append(surface)
+	if valley:
+		for surface in [valley.mat,valley.park]:
+			if surface.shader:recipients.append(surface)
 	recipients.append_array(w.look.walker.surfaces)
-	var v=valley.flora.viewer
+	var v=valley.flora.viewer if valley else null
 	if v:
 		if v.pine_ok:recipients.append(v.forest.canopy)
 		if v.oak_ok:recipients.append(v.oaks.canopy)

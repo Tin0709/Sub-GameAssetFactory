@@ -29,6 +29,8 @@ var old_time:=0
 var old_atlas:=0
 var old_distance:=0.
 var old_shadows:=Vector2.ONE
+const StreetFinish=preload("../world/street_finish.gd")
+var street_finish
 var trail_light=preload("../world/walking_light.gd").new()
 const ValleySky=preload("../world/creek_atmosphere.gd")
 func use_valley_sky()->bool:
@@ -240,6 +242,7 @@ func pov()->void:
 	if not plan.market or not player:return
 	if lens!=3:set_lens(3)
 	eyes=not eyes
+	if street_finish:lighting()
 	actor.visible=not eyes
 	zoom=1.
 	orbit=(home_yaw() if eyes else home().rotation.y+.42 if residential>=9 else .42 if residential==4 else PI+.49) if home() else (deg_to_rad(31.) if eyes else atan2(ARM.x,ARM.z))
@@ -296,6 +299,7 @@ func prepare(owner_lab)->void:
 	show_layout(3)
 
 func restore()->void:
+	if street_finish:street_finish.reset()
 	for node in saved:node.visible=saved[node]
 	get_viewport().positional_shadow_atlas_size=old_atlas
 	lab.mill.paused=paused
@@ -334,6 +338,9 @@ func preview_lot(lot:String)->void:
 	lighting()
 
 func show_layout(index:int,review_pad:=false)->void:
+	if street_finish:
+		street_finish.reset()
+		street_finish.look.reset_plot()
 	if index!=3 and lab.lighting.east_west:
 		lab.lighting.east_west=false
 		lab.lighting.set_minutes(lab.lighting.minutes)
@@ -363,6 +370,13 @@ func show_layout(index:int,review_pad:=false)->void:
 	set_lens(lens)
 
 func lighting()->void:
+	var walk:=use_valley_sky() and lens==3 and is_instance_valid(player)
+	if walk and not street_finish and "creek_air" not in OS.get_cmdline_user_args() and StreetFinish.supported(view):
+		street_finish=StreetFinish.new()
+		add_child(street_finish)
+		street_finish.bind(self)
+		if street_finish.look.phase:trail_light.enabled="--no-lamp" not in OS.get_cmdline_user_args()
+	if street_finish:street_finish.prepare(walk)
 	var env:Environment=lab.lighting.env.duplicate()
 	view.environment=env
 	var day:=smoothstep(330.,460.,lab.lighting.minutes)*(1.-smoothstep(1000.,1230.,lab.lighting.minutes))
@@ -419,6 +433,7 @@ func lighting()->void:
 			env.fog_depth_end=maxf(526.,env.fog_depth_end)
 	else:restore_sun()
 	lab.lighting.sun.directional_shadow_max_distance=[390.,300.,114.,46.][lens]
+	if walk and street_finish:street_finish.apply()
 
 func set_lens(index:int,extra:=false)->void:
 	wide_area=false
@@ -626,6 +641,7 @@ func _process(dt:float)->void:
 			cam_y=lerpf(cam_y,maxf(0.,target.y),1.-exp(-dt*17.))
 			target.y=cam_y if not eyes else target.y
 			frame_view()
+			if street_finish:street_finish.look.update_fog(dt)
 		return
 	var input:=Input.get_vector("move_left","move_right","move_forward","move_backward")
 	if input.is_zero_approx():return
@@ -655,11 +671,19 @@ func option(key:String,index:=-1)->void:
 				m.cover.mode=(m.cover.mode+1)%3 if index<0 else index
 				m.mat.set_shader_parameter("reveal_mode",m.cover.mode)
 
+func toggle_lamp():
+	if not walk_lighting():return
+	trail_light.enabled=not trail_light.enabled
+	trail_light.sync(lab.lighting,true)
+	if street_finish and street_finish.look.active:street_finish.look.light_guide()
+	update_cover()
+
 func command(action:String)->void:
 	if action.begins_with("r10") and plan.country:
 		var prefs=plan.country.settings()
 		prefs[int(action[3])]=int(action[4])
 		plan.country.change(prefs)
+		if street_finish and street_finish.look.active:street_finish.look.restore_materials()
 		if lens==3 and player and target.x>100.:
 			var a=plan.country.to_local(target)
 			if not plan.country.v.old(a.x,a.z):
@@ -720,6 +744,12 @@ func command(action:String)->void:
 			covered=not covered
 			for part in plan.roofs:part.visible=covered
 			update_cover()
+		"torch":toggle_lamp()
+		"sky_mode":
+			if street_finish:
+				street_finish.select((street_finish.choice+1)%3)
+				lighting()
+				update_cover()
 		"sunpath":
 			if use_valley_sky():
 				lab.lighting.east_west=not lab.lighting.east_west
@@ -745,11 +775,7 @@ func handle(event:InputEvent)->void:
 			KEY_BRACKETLEFT:lab.command("prev")
 			KEY_BRACKETRIGHT:lab.command("next")
 			KEY_X:lab.command("swap")
-			KEY_Y:
-				if walk_lighting():
-					trail_light.enabled=not trail_light.enabled
-					trail_light.sync(lab.lighting,true)
-					update_cover()
+			KEY_Y:toggle_lamp()
 			KEY_Q:lab.command("pair")
 			KEY_U:lab.command("block")
 			KEY_5,KEY_6,KEY_7:lab.command("house"+str(event.keycode-KEY_5))

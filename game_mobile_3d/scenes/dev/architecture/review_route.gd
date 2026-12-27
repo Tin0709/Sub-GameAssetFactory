@@ -343,7 +343,9 @@ func restore(row)->bool:
 			s.review.saved=saved
 			s.review.showing_a=showing
 		s.inspect_lower=row.lower
-		s.eyes=row.eyes
+		if s.eyes!=row.eyes:
+			s.eyes=row.eyes
+			if s.street_finish:s.lighting()
 		s.orbit=row.orbit
 		s.pitch=row.pitch
 		s.zoom=row.zoom

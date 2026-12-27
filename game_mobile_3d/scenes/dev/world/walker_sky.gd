@@ -43,7 +43,7 @@ func sync(w):
 	if not enabled:
 		for pair in suit._rows:pair[0].set_surface_override_material(pair[1],pair[3])
 		enabled=true
-	var fill=w.valley.mat.get_shader_parameter("day")
+	var fill=w.valley.mat.get_shader_parameter("day") if w.valley else w.day
 	var gain=Evergreen.actor_shade_return
 	if "shade_half" in w.args:gain*=.52
 	if "shade_lift" in w.args:gain*=1.58
