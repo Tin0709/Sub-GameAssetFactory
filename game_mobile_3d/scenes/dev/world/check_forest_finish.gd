@@ -520,6 +520,9 @@ func run():
 		print("PROOF no gameplay lighting")
 		quit(1)
 		return
+	if "fireflies" in OS.get_cmdline_user_args():
+		await visit_banks(w)
+		return
 	if "boot_light" in OS.get_cmdline_user_args():
 		await boot_light(w)
 		return
@@ -699,4 +702,71 @@ func run():
 	await frames(3)
 	check_value("root HDR",root.use_hdr_2d,old)
 	print("PROOF checks ",count," failures ",faults.size()," HDR ",root.use_hdr_2d)
+	quit(0 if faults.is_empty() else 1)
+
+func visit_banks(w):
+	var bugs=w.sparks
+	w.air_choice(0)
+	w.teleport(682.,390.)
+	w.set_hour(1210)
+	await frames(6)
+	check_value("standard WorldMap",bugs.group,null)
+	w.air_choice(1)
+	await frames(6)
+	if not bugs.group:
+		print("PROOF no swarm")
+		quit(1)
+		return
+	var swarm=bugs.group.multimesh
+	var count=swarm.instance_count
+	check_value("resident",count>0 and bugs.group.visible,true)
+	var key=InputEventKey.new()
+	key.keycode=KEY_O
+	key.pressed=true
+	for level in [1,2,0]:
+		w._unhandled_input(key)
+		await frames(3)
+		check_value("quality",bugs.quality,level)
+		check_value("switch",bugs.group.visible,level!=2)
+		if level==1:check_value("light",swarm.instance_count<count and swarm.instance_count>0,true)
+	for lens in [1,2,3,4,0]:
+		w.set_camera(lens)
+		await frames(4)
+		check_value("lens "+str(lens),bugs.group.visible,lens<3)
+	for m in [720,1140,1170,1200,1260,1340,0,1210]:
+		w.set_hour(m)
+		await frames(4)
+		check_value("time "+str(m),bugs.group.visible,m>1140 and m<1340)
+	for layer in [1,2,0]:
+		w.valley.show_nature(layer)
+		await frames(3)
+		check_value("nature",bugs.group.visible,layer==0)
+	for option in [2,0,1]:
+		w.air_choice(option)
+		await frames(3)
+		check_value("atmosphere",bugs.group.visible,option==1)
+	var pockets=w.look.pockets
+	var n=0
+	var high=0
+	var costs=[]
+	# Sweep across bin edges. Every flashing individual inside the
+	# visible radius must keep the same position and animation data.
+	for place in pockets.main.slice(0,180):
+		var a=Vector2(place.x,place.z)
+		var b=a+Vector2(5.,-3.)
+		var start=Time.get_ticks_usec()
+		var one=bugs.scatter(pockets,a,0)
+		costs.append(Time.get_ticks_usec()-start)
+		high=maxi(high,one.size()/16)
+		var two=bugs.scatter(pockets,b,0)
+		var live={}
+		for i in range(0,two.size(),16):
+			live[Vector2(two[i+3],two[i+11])]=two.slice(i+12,i+16)
+		for i in range(0,one.size(),16):
+			var root_pos=Vector2(one[i+3],one[i+11])
+			if root_pos.distance_to(b)>=26.:continue
+			n+=1
+			check_value("phase",live.get(root_pos),one.slice(i+12,i+16))
+	costs.sort()
+	print("PROOF fireflies ",count," continuity ",n," worst group ",high," P95 us ",costs[floori(costs.size()*.95)]," faults ",faults)
 	quit(0 if faults.is_empty() else 1)

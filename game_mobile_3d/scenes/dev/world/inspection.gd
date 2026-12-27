@@ -1376,6 +1376,21 @@ func run(w,path):
 				w.set_hour(m)
 				await snap(w,path,"%s-%04d"%[front,m])
 		return
+	if "night_watch" in w.args:
+		w.sparks.freeze=true
+		for spot in ["grove","fir","water","street","valley","lawn","ford","pier","timbers"]:
+			if "select" in w.args and spot not in w.args:continue
+			if spot in FOG_WALK:
+				w.set_camera(0)
+				fog_camera(w,spot)
+			else:pose(w,STILL[spot])
+			w.set_hour(1210)
+			await wait_frames(21)
+			for t in ([0.,.3,.6,.9,1.2,1.5,2.] if "series" in w.args else [0.]):
+				w.sparks.flight=t
+				await snap(w,path,"%s-%04d"%[spot,roundi(t*100.)])
+				print("LAWN flies ",spot," ",w.sparks.nearby," ",w.sparks.group.multimesh.instance_count if w.sparks.group else 0)
+		return
 	if "air_check" in w.args:
 		if "blackout" in w.args:w.cycle_state()
 		for spot in FOG_WALK:

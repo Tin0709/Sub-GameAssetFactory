@@ -10,6 +10,7 @@ var mode="World"
 var camera
 var manual=false
 var wading=preload("wading.gd").new()
+var sparks=preload("fireflies.gd").new()
 var wash=preload("washday.gd").new()
 var started=Time.get_ticks_msec()
 func on_focus(active:bool):
@@ -83,6 +84,7 @@ func _ready():
 			look.setup(self)
 		valley.flora.canopy_mat.set_shader_parameter("low_boughs","high_lens" not in args)
 		wash.setup(street.plan.yards,args)
+		sparks.quality=2 if "still_air" in args else 1 if "few_flies" in args else 0
 		wading.setup(valley,street.player,args)
 	if "tight_walk" in args:
 		for mat in [valley.flora.mat,valley.flora.canopy_mat]:mat.set_shader_parameter("tight_walk",true)
@@ -459,6 +461,10 @@ func _unhandled_input(e):
 				if wading.nearby:
 					wading.quality=(wading.quality+1)%3
 					tick=1.
+			KEY_O:
+				if sparks.nearby:
+					sparks.quality=(sparks.quality+1)%3
+					tick=1.
 			KEY_K:
 				if mode=="World":wash.quality=(wash.quality+1)%3
 			KEY_P:stats=not stats
@@ -575,6 +581,7 @@ func _process(dt):
 		sight=-camera.global_basis.z*(pixel/sqrt(1.+slope_sq))
 	street.plan.update_houses(focus,camera.position,lens_id==0,lens_id>=3,true,sight)
 	wading.update(pos,lens_id<2,dt)
+	if look:sparks.update(self,dt)
 	if not wash.lines.is_empty():wash.update(dt,camera.position,-camera.global_basis.z,lens_id>=3)
 	for material in [valley.flora.mat,valley.flora.canopy_mat]:
 		material.set_shader_parameter("hero",pos)
@@ -597,6 +604,7 @@ func _process(dt):
 		if mode=="World" and lens_id!=4:
 			hint+="   /   V "+["Thiên nhiên","Ẩn lớp sát đất","Nền trống · vẫn có va chạm"][valley.nature_layer]
 		if wading.nearby:hint+="    U Gợn nước · "+["theo bước","nhẹ","tắt"][wading.quality]
+		if sparks.nearby:hint+="    O Đom đóm · "+["đầy đủ","ít","tắt"][sparks.quality]
 		if wash.nearby:hint+="    K Vải · "+["gió","nhẹ","tĩnh"][wash.quality]
 		readout.text=hint+suffix
 		if stats:
