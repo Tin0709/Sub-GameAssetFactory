@@ -134,6 +134,67 @@ func district(w):
 	await frames(3)
 	quit(1 if faults else 0)
 
+func follow_mist(w):
+	var valley=w.valley
+	var viewer=valley.flora.viewer
+	if viewer and viewer.blades:
+		for plant in viewer._plants:
+			plant.set_shader_parameter("wind_intensity",0.)
+	w.set_hour(990)
+	w.teleport(-426.,-514.)
+	await frames(40)
+	Engine.time_scale=0.
+	await frames(12)
+	var depth=valley.SKY_SPAN
+	var tex=valley.sky_air.texture
+	var serial=tex.get_rid()
+	var home=valley.sky_start
+	w.look.follow_sky=false
+	var peak=0.
+	var mean=0.
+	var copies=[]
+	for j in 13:
+		var next=home+[Vector2i.ZERO,Vector2i(-4,0),Vector2i(0,-4),Vector2i(4,0),Vector2i(0,4)][j%5]
+		valley.sky_window(next,depth,depth)
+		check_value("shared rid",tex.get_rid(),serial)
+		copies.append(valley.sky_us)
+		for i in 3:
+			await RenderingServer.frame_post_draw
+			var frame=root.get_texture().get_image()
+			frame.convert(Image.FORMAT_RGB8)
+			if j==0 and i==0:
+				reference=frame
+				continue
+			var delta=reference.compute_image_metrics(frame,false)
+			peak=maxf(peak,delta.max)
+			mean=maxf(mean,delta.mean)
+	Engine.time_scale=1.
+	var revision=valley.sky_revision
+	for i in range(520):
+		var x=-471.+i*.25
+		var p=Vector3(x,0.,-515.)
+		var prev=valley.sky_revision
+		valley.follow_cover(p)
+		if prev!=valley.sky_revision:copies.append(valley.sky_us)
+		var offset=p-valley.sky_air.origin
+		check_value("inner",minf(offset.x,offset.z)>42. and maxf(offset.x,offset.z)<86.,true)
+		if i%8==0:await process_frame
+	check_value("paging",valley.sky_revision-revision in range(7,13),true)
+	for p in [Vector3(-899.,0.,-749.),Vector3(1099.,0.,749.)]:
+		valley.follow_cover(p)
+		var before=valley.sky_revision
+		for i in 100:valley.follow_cover(p)
+		check_value("clamped border",valley.sky_revision,before)
+	# RGB8 levels, mean over the complete 720p image. Isolated animated
+	# pixels may jump by more when a silhouette crosses the cutaway.
+	check_value("page continuity",is_finite(peak) and mean<.03,true)
+	copies.sort()
+	print("PROOF scrolling field, max ",peak," mean ",mean," samples ",copies," failures ",faults.size())
+	w.queue_free()
+	await frames(4)
+	quit(1 if faults else 0)
+
+var reference:Image
 func run():
 	var old=root.use_hdr_2d
 	var w=preload("World.tscn").instantiate()
@@ -143,6 +204,9 @@ func run():
 	if not w.look or not w.look.active:
 		print("PROOF no gameplay lighting")
 		quit(1)
+		return
+	if "sky_steps" in OS.get_cmdline_user_args():
+		await follow_mist(w)
 		return
 	if "district" in OS.get_cmdline_user_args():
 		await district(w)

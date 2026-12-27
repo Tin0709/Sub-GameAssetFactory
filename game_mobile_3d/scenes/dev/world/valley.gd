@@ -302,31 +302,61 @@ func paint_crowns(sheet:Image):
 # Reproject the existing top-down diffuse coverage to the native F5
 # volume. Its Y coordinate is absolute, not relative to the camera.
 # Taper from trunk to crown and keep the empty meadows completely open.
+const SKY_LAYERS=21
+const SKY_SPAN=33
+var sky_plane=PackedByteArray()
+var sky_start=Vector2i(-10000,-10000)
+var sky_revision=0
+var sky_us=0
 func mist_cover(width:int,rows:int,pixels:PackedByteArray):
+	var full="whole_sky" in OS.get_cmdline_user_args()
+	sky_plane.resize(width*rows)
+	for i in sky_plane.size():sky_plane[i]=pixels[i*4+2]
+	sky_air=preload("res://scripts/mist_sky_field.gd").new()
+	sky_air.spacing=Vector3.ONE*4.
+	sky_window(Vector2i.ZERO,width if full else SKY_SPAN,rows if full else SKY_SPAN)
+	if full:sky_plane.clear()
+
+func follow_cover(foot:Vector3):
+	if sky_plane.is_empty():return
+	var pos=Vector2i(floori(foot.x),floori(foot.z))-offset
+	var delta=pos-sky_start*4-Vector2i.ONE*(SKY_SPAN*2)
+	# 16 m of hysteresis. The remaining 50 m border extends beyond the
+	# orthographic scattering region even while backtracking across a cell.
+	if maxi(absi(delta.x),absi(delta.y))<16:return
+	var start=(pos/4-Vector2i.ONE*(SKY_SPAN/2)).clamp(Vector2i.ZERO,span/4-Vector2i.ONE*SKY_SPAN)
+	if start!=sky_start:sky_window(start,SKY_SPAN,SKY_SPAN)
+
+func sky_window(first:Vector2i,width:int,rows:int):
 	var start=Time.get_ticks_usec()
-	var layers=21
+	sky_start=first
 	var slices:Array[Image]=[]
 	for z in rows:
 		var data=PackedByteArray()
-		data.resize(width*layers)
-		var at=((z*4+2)*span.x+2)
+		data.resize(width*SKY_LAYERS)
+		var at=(((first.y+z)*4+2)*span.x+first.x*4+2)
+		var stride=(first.y+z)*(span.x/4)+first.x
 		for x in width:
-			var shade:int=pixels[(z*width+x)*4+2]
+			var shade:int=sky_plane[stride+x]
 			if shade<2:continue
-			var ground_y:float=top[at+x*4]
-			var height:float=(ground_y+12.)*.25
+			var height:float=(top[at+x*4]+12.)*.25
 			var base:int=floori(height)
-			for y in range(maxi(0,base-1),mini(layers,base+4)):
+			for y in range(maxi(0,base-1),mini(SKY_LAYERS,base+4)):
 				var ratio:float=1.-smoothstep(.42,3.,y-height)
 				data[width*y+x]=roundi(shade*ratio)
-		slices.append(Image.create_from_data(width,layers,false,Image.FORMAT_R8,data))
-	var texture=ImageTexture3D.new()
-	if texture.create(Image.FORMAT_R8,width,layers,rows,false,slices)!=OK:return
-	sky_air=preload("res://scripts/mist_sky_field.gd").new()
-	sky_air.texture=texture
-	sky_air.origin=Vector3(offset.x+2.,-12.,offset.y+2.)
-	sky_air.spacing=Vector3.ONE*4.
-	print("SKYCOVER us ",Time.get_ticks_usec()-start," bytes ",width*layers*rows)
+		slices.append(Image.create_from_data(width,SKY_LAYERS,false,Image.FORMAT_R8,data))
+	if not sky_air.texture:
+		var texture=ImageTexture3D.new()
+		if texture.create(Image.FORMAT_R8,width,SKY_LAYERS,rows,false,slices)!=OK:
+			sky_air=null
+			sky_plane.clear()
+			return
+		sky_air.texture=texture
+		print("SKYCOVER init ",Time.get_ticks_usec()-start," bytes ",width*SKY_LAYERS*rows)
+	else:sky_air.texture.update(slices)
+	sky_air.origin=Vector3(offset.x+first.x*4+2.,-12.,offset.y+first.y*4+2.)
+	sky_revision+=1
+	sky_us=Time.get_ticks_usec()-start
 
 # The same RG sheet now carries a signed field in G. Neutral pasture
 # sits at 128, straw above and cool seepage below. Keep R for forest.

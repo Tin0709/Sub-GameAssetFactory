@@ -59,6 +59,7 @@ var elapsed=0.
 var last_y=INF
 var sky_key=Vector3.ZERO
 var fog_on=true
+var follow_sky=false
 var pockets=preload("forest_banks.gd").new()
 
 func set_requested(value):requested=value
@@ -440,7 +441,9 @@ func update_fog(dt:=0.):
 				settings.scatter_energy*=1.+.36*n*weight
 			settings.linear_scatter_rgb=settings.linear_scatter_rgb.lerp(green,n*.74)
 			if settings.has("depth_scatter_color"):settings.depth_scatter_color*=1.-.48*n
+		follow_sky=settings.get("sky_scatter_source",Vector4.ZERO).w>0. or settings.get("canopy_scatter_occlusion",Vector2.ZERO).x>0.
 		mist.publish(settings,foot,row.base+plane-row.spawn_y,elapsed,true,row.radius)
+	if follow_sky and canopy_live():level.valley.follow_cover(foot)
 	pockets.follow(Vector2(foot.x,foot.z),mist,row,refresh)
 	if _player_light.visible:mist.set_warm_emitter(_player_light.global_position)
 	else:mist._actor=foot
