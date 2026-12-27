@@ -364,6 +364,7 @@ var _idle_audio_period := 0.0
 var _crowd_slot := 0
 var _blocked_walk := false
 var _last_wall_motion := Vector3.ZERO
+var _pinch_tick := -2
 var _last_wall_motion_tick := -2
 var _blocking_zombie_id := 0
 var _blocking_collider: WalkCapsule
@@ -863,6 +864,13 @@ func _physics_process(delta: float) -> void:
 func _resolve_live_step(position_now: Vector3, travel: Vector3, delta: float, walking: bool,
 		crowd: bool, in_lab: bool, crowd_walking: bool, destination: Vector3) -> void:
 	if walking and is_on_wall():
+		if crowd_walking and not _blocked_walk and absf(position_now.y) < 0.005 and not _corpse_floor.disabled \
+				and _yield_after_repeated_pinch(position_now):
+			# Zero velocity still triggers depenetration. Defer only this attempt,
+			# leaving sight, animation and pose sampling on their normal clocks.
+			_skipped_blocked_step = true
+			_last_wall_motion_tick = -2
+			return
 		_limit_peer_rebound(position_now, travel, delta)
 		if crowd and not _blocked_walk and absf(position_now.y) < 0.005 and not _corpse_floor.disabled \
 				and get_parent().closing_crowd_gap(_corpse_floor, position_now):
@@ -989,6 +997,39 @@ func _follow_moving_peer(point: Vector3, delta: float) -> void:
 	# A head-on queue needs the usual blocker tracking and movement retries.
 	if closing > available and closing * closing < 0.90 * velocity.length_squared():
 		velocity += normal * (closing - available)
+
+func _yield_after_repeated_pinch(point: Vector3) -> bool:
+	var tick := Engine.get_physics_frames()
+	if tick != _last_wall_motion_tick + 1:
+		return false
+	var motion := get_real_velocity().slide(Vector3.UP)
+	var dot := motion.dot(_last_wall_motion)
+	if dot >= 0.0 or dot * dot <= 0.49 * motion.length_squared() * _last_wall_motion.length_squared() \
+			or (motion + _last_wall_motion).length_squared() >= STALLED_GAIT_CLEAR_SPEED_SQUARED:
+		return false
+	var group := get_parent()
+	if not group.closing_crowd_gap(_corpse_floor, point) or not group.has_only_lab_floor(_corpse_floor):
+		return false
+
+	# The two sides can be reported in separate slides with a floor hit between them.
+	var first: CharacterBody3D
+	var normal := Vector3.ZERO
+	for i in get_slide_collision_count():
+		var slide := get_slide_collision(i)
+		for j in slide.get_collision_count():
+			var peer := slide.get_collider(j) as CharacterBody3D
+			if peer == null or peer == first or peer.get_script() != get_script() \
+					or (peer.collision_layer & LIVING_ZOMBIE_LAYER) == 0:
+				continue
+			if first == null:
+				first = peer
+				normal = slide.get_normal(j)
+			elif normal.dot(slide.get_normal(j)) < -0.5:
+				# A single turn may be intentional. Require a second reversal.
+				var repeated := tick == _pinch_tick + 1
+				_pinch_tick = tick
+				return repeated
+	return false
 
 func _pinched_by_living_peers() -> bool:
 	var hit := get_slide_collision(0)

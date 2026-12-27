@@ -9,6 +9,8 @@ var actors := []
 var positions := {}
 var steps := {}
 var last_reverse := {}
+var reverse_runs := {}
+var longest_run := 0
 var samples := 0
 var pauses := 0
 var turns := 0
@@ -100,7 +102,7 @@ func run() -> void:
 		"in_view": in_view, "hits": hits, "dead": dead, "peak_ragdolls": peak,
 		"duplicates": duplicates, "samples": samples, "slow_steps": pauses,
 		"turns": turns, "reversals": reversals, "consecutive": consecutive,
-		"max_retrace_m": worst, "approach_m": advance, "step_variation_m": variation,
+		"longest_run": longest_run, "max_retrace_m": worst, "approach_m": advance, "step_variation_m": variation,
 		"passed": passed}))
 	lab.free()
 	quit(0 if passed else 1)
@@ -129,7 +131,11 @@ func sample_motion(tick: int, base: Vector3) -> int:
 					turns += 1
 					if dot < -0.7 * product:
 						reversals += 1
-						consecutive += int(last_reverse.get(actor, -1) == tick - 1)
+						var repeated: bool = last_reverse.get(actor, -1) == tick - 1
+						consecutive += int(repeated)
+						var run_size: int = reverse_runs[actor] + 1 if repeated else 1
+						reverse_runs[actor] = run_size
+						longest_run = maxi(longest_run, run_size)
 						last_reverse[actor] = tick
 						worst = maxf(worst, minf(step.length(), prior.length()))
 			steps[actor] = step
