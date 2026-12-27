@@ -130,7 +130,13 @@ def audit(stem):
         still=(surface==4)&(atlas[:,:,1]==0)
         running=(surface==4)&~still
         ponds,n_ponds=label(still)
-        assert n_ponds==4 and label(running)[1]==1
+        assert n_ponds==5 and label(running)[1]==1
+        high=ponds[-511-z0,-383-x0]
+        assert high and 600<np.count_nonzero(ponds==high)<1100
+        assert np.allclose(water[ponds==high],43.5)
+        assert ponds[-502-z0,-362-x0]==high
+        approach=np.array(info["glade_trail"])
+        assert np.all(surface[tuple(np.floor(approach[:,::-1]-[z0,x0]).astype(int).T)]==9)
         wash=ponds[-213-z0,-619-x0]
         assert wash and np.allclose(water[ponds==wash],-1.5)
         assert np.count_nonzero(ponds==wash)>200

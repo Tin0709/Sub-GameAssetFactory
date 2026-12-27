@@ -530,6 +530,8 @@ if not trial:
     mat[patch][gravel]=5
     from twin_ledges import narrow
     narrow(x,z,h,mat,water,x0,z0)
+    from pine_glade import carve
+    deerlick,shallow=carve(x,z,h,mat,water,flow,x0,z0,spline)
 # A dry voxel next to a pool must reach its surface even after quantisation.
 wet=mat==4
 rim=nd.maximum_filter(np.where(wet,water,-100.),footprint=nd.generate_binary_structure(2,1))
@@ -549,6 +551,8 @@ if not trial:
         points=np.vstack((spline(path)[::9],path[-1]))
         meta["lanes"].append(points.round(2).ravel().tolist())
     meta["reed_trail"]=meta_path.tolist()
+    meta["glade_trail"]=deerlick
+    meta["glade_ford"]=shallow
     meta["bishop_trail"]=np.vstack([trail[::8],bridle[-1]]).round(2).tolist()
     meta["bishop_m"]=round(float(np.linalg.norm(np.diff(trail,axis=0),axis=1).sum()))
 (out/(name+'.json')).write_text(json.dumps(meta,indent=1)+'\n')

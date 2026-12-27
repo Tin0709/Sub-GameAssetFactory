@@ -196,7 +196,7 @@ static func paint_trail(canvas,survey,offset,scale_m):
 		for i in range(0,packed.size(),2):
 			xy.append(offset+Vector2(packed[i],packed[i+1])*scale_m)
 		canvas.draw_polyline(xy,Color("b78c56cd"),maxf(1.5,2.7*scale_m),true)
-	for key in ["bishop_trail","reed_trail"]:
+	for key in ["bishop_trail","reed_trail","glade_trail"]:
 		paint_route(canvas,survey.get(key,[]),offset,scale_m)
 
 static func paint_route(canvas,route,offset,scale_m):

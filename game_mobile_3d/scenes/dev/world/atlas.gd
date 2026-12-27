@@ -88,7 +88,7 @@ func _draw():
 				elif key in ROW:
 					if w.atlas_zoom<6.:continue
 				elif key=="Main Street" and w.atlas_zoom>=6.:continue
-				elif key not in ["Alder Foods","Red Finch","Community Church","Holloway Farm","Station 1","Pine Hollow Motel","Main Street","Creek Clinic","Mercer Barn","Mill Green","Fork Field","Oak Lane","Maple Street","Elm Street","Laurel","Red Barn · H-72","Alder Run","Twin Ledges"]:continue
+				elif key not in ["Alder Foods","Red Finch","Community Church","Holloway Farm","Station 1","Pine Hollow Motel","Main Street","Creek Clinic","Mercer Barn","Mill Green","Fork Field","Oak Lane","Maple Street","Elm Street","Laurel","Red Barn · H-72","Alder Run","Twin Ledges","Deerlick Glade"]:continue
 				groups[priority(key)].append([key,point[0],point[1]])
 			pins=groups[0]+groups[1]+groups[2]+groups[3]+pins
 	if layer==2:pins=[]

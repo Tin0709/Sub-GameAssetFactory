@@ -13,6 +13,9 @@ func build(owner):
 		waymark(-211.5,-417.5,-24,"")
 		waymark(-245.5,-465.5,5,"OVERLOOK")
 		waymark(-241.5,-511.5,-36,"PINE KNOB")
+	if owner.land.survey.has("glade_trail"):
+		waymark(-248.5,-512.5,27,"DEERLICK")
+		waymark(-289.5,-506.5,90,"")
 	for a in [
 		[-323,24,0,"MILL RD"],[-75,24,0,"MILL RD"],[-46,24,180,"MILL RD"],
 		[14,24,180,"MILL RD"],[37,24,0,"MILL RD"],[60,24,180,"MILL RD"],

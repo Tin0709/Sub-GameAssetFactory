@@ -92,7 +92,7 @@ func _ready():
 	var rebuild=not FileAccess.file_exists(cells)
 	if OS.has_feature("editor") and not rebuild:
 		var stamp=FileAccess.get_modified_time(cells)
-		for script in ["survey.py","tiles.py","parcels.py","alder_run.py","twin_ledges.py"]:
+		for script in ["survey.py","tiles.py","parcels.py","alder_run.py","twin_ledges.py","pine_glade.py"]:
 			if FileAccess.get_modified_time(path+script)>stamp:rebuild=true
 	if rebuild:
 		var builder=ProjectSettings.globalize_path(path+"tiles.py")
@@ -171,7 +171,7 @@ var PLACES={
 	"Fork Field":[-159,-77],"Oxbow Lane":[405,283],"West Pond":[-478,305],
 	"Đường ra phía đông":[1023,24],"Đồi phía bắc":[-105,-543],"Đồng cỏ phía nam":[249,576],"Mill Green":[-36,62],"Maple Street":[14,-21],"Oak Lane":[35,-49],"Alder · Giao hàng":[-27,-35],
 	"Miller & Sons Hardware":[-34,30],"Hollow Creek Pharmacy":[-44,30],"Moonlight Video":[-54,30],
-	"Alder Run":[-626.5,-217.5],"Twin Ledges":[-578.5,-279.5]}
+	"Alder Run":[-626.5,-217.5],"Twin Ledges":[-578.5,-279.5],"Deerlick Glade":[-374.,-493.]}
 var fronts={}
 var initial="Holloway Farm"
 var lens_id=0
