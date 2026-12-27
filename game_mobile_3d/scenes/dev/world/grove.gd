@@ -68,10 +68,6 @@ func prepare_verges():
 			var z=bz+side*j
 			for i in range(-25,26):
 				var x=bx+i
-				var idx=map.index(x,z)*3
-				var k:int=map.land[idx]
-				if k!=0 and k!=2 and not (k==13 and map.land[idx+2]>0):continue
-				if k!=13 and map.land[idx+2]>=189:continue
 				var drift=sin(float(x)*.21+float(z)*.34)+cos(float(z)*.41+seed)
 				var cut=extent+(2.1 if i<0 else -.7)+drift*1.57+smoothstep(.0,14.,j)*2.2
 				var keep=1.-smoothstep(cut-1.,cut+6.8,absf(i+.5))
@@ -83,6 +79,11 @@ func prepare_verges():
 				clip_grass(x,z,keep)
 
 func clip_grass(x:int,z:int,amount:float):
+	# Keep the same exclusion for lawn borders and rear activity zones.
+	var idx=map.index(x,z)*3
+	var k:int=map.land[idx]
+	if k!=0 and k!=2 and not (k==13 and map.land[idx+2]>0):return
+	if k!=13 and map.land[idx+2]>=189:return
 	var key=Vector2i(floori(x*.02),floori(z*.02))*50
 	if not yard_cuts.has(key):
 		var stamps=PackedByteArray()
