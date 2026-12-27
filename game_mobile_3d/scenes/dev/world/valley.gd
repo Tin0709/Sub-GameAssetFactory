@@ -55,7 +55,9 @@ func paint_surface():
 	if not EDITIONS.has(edition) or "--plain-ground" in args:return
 	var script=Shader.new()
 	var proof="#define TURF_PROOF\n" if "turf_proof" in args and "gallery" in args and "albedo" in args else ""
-	if mode=="World" and edition=="F" and "soil_flags" not in args:proof+="#define ROOT_CHANNEL\n"
+	if mode=="World" and edition=="F" and "soil_flags" not in args:
+		proof+="#define ROOT_CHANNEL\n"
+		if "root_ring" in args:proof+="#define ROOT_RING\n"
 	script.code=proof+"#define PRINTED_EARTH\n"+("#define BRUSH\n" if edition in ["E","F"] else "")+("#define HOMESTEAD\n" if edition=="F" else "")+mat.shader.code
 	mat.shader=script
 	var colors=EDITIONS[edition]
@@ -172,13 +174,27 @@ func bank_rise()->ImageTexture:
 # along each axis. Keep the original CPU sentinel (255) intact.
 func place_roots(data:PackedByteArray,layer:Image=null)->int:
 	var count=0
+	var ring=layer!=null and mat.shader.code.contains("#define ROOT_RING")
+	var bytes=layer.get_data() if ring else PackedByteArray()
+	var stride=4*span.x
+	var end=bytes.size()-stride
 	for stand in flora.stands.values():
 		for tree:Transform3D in stand:
 			var pt=tree.origin
 			var base=3*index(pt.x,pt.z)
 			if data[base]>2 or data[base+2]!=255:continue
 			var nibble=(floori(pt.x*4.)&3)+4*(floori(pt.z*4.)&3)
-			if layer:
+			if ring:
+				# Mark just the four possible neighbouring contacts so
+				# unrelated grass needs no second texture lookup.
+				var slot=4*(base/3)+3
+				bytes[slot]=15-nibble
+				bytes[slot-1]=flora.underfoot.get(base,0)
+				if slot>=stride and bytes[slot-stride]==255:bytes[slot-stride]=254
+				if slot<end and bytes[slot+stride]==255:bytes[slot+stride]=254
+				if slot%stride>3 and bytes[slot-4]==255:bytes[slot-4]=254
+				if slot%stride<stride-1 and bytes[slot+4]==255:bytes[slot+4]=254
+			elif layer:
 				var address=base/3
 				# Alpha 255 is empty. Blue remains the actual soil, even
 				# for bilinear samples near the edge of a pond.
@@ -186,6 +202,7 @@ func place_roots(data:PackedByteArray,layer:Image=null)->int:
 			else:
 				data[base+2]=240+nibble
 			count+=1
+	if ring:layer.set_data(span.x,span.y,false,Image.FORMAT_RGBA8,bytes)
 	return count
 
 # A 2 m swatch of woodland and dry-grass coverage. Use the CPU survey,
@@ -414,6 +431,7 @@ func upload_survey(plan):
 		var strips=preload("earth_print.gd").edge_strip()
 		for ground in [mat,park]:
 			ground.set_shader_parameter("sod_ink",strips)
+			ground.set_shader_parameter("seam_loam",-1. if "mud_lip" in args or "soil_flags" in args else .0 if "grass_lip" in args else .24)
 			ground.set_shader_parameter("hanging","straight_sod" not in args)
 			ground.set_shader_parameter("tuft_edge",0. if "trim_banks" in args else 1.17)
 			ground.set_shader_parameter("mantle",0. if "bare_risers" in args else 1.14 if "sod_high" in args else .77)

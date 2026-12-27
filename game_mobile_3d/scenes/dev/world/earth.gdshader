@@ -107,6 +107,7 @@ float step_ripple(vec4 step_at,vec3 point,vec2 drift,float jitter){
     return (crest+.41*echo*smoothstep(.24,.51,t))*(1.-t*t);
 }
 uniform bool lawn_edge=false;
+uniform float seam_loam=-1.;
 uniform float catchment=0.;
 float root_distance(vec2 local,float byte_code){
  float q=byte_code-240.;
@@ -405,7 +406,11 @@ void fragment(){
         ao*=1.-leaf_bed*weight*soft;
     }
  }
+#ifdef ROOT_RING
+ if(planted && k<=2 && n.y>.52 && detail>0. && stamped.a<.998){
+#else
  if(planted && k<=2 && n.y>.52 && detail>0.){
+#endif
     vec2 in_cell=fract(center);
 #ifdef ROOT_CHANNEL
     float code_b=255.-round(stamped.a*255.);
@@ -617,7 +622,14 @@ void fragment(){
     if(abs(n.y)<.52){
         // Fine sediment continues through a trail cut. Leaves sit flat.
         trail=.21;
-        dye=mix(dye,vec3(.49,.347,.215),.59);
+        float silt_depth=.59;
+#ifdef HOMESTEAD
+        // Turf is already wrapped and scree already painted on the
+        // riser. Let the woods tint the earth gradually, without a
+        // brown cut at the first non-zero sample of woodland.
+        if(k<=2 && seam_loam>=0.)silt_depth=seam_loam*smoothstep(.03,.96,woodland);
+#endif
+        dye=mix(dye,vec3(.49,.347,.215),silt_depth);
     }
     float melt=smoothstep(-.36,.26,patchwork+broad*.74+.41*mottled);
     float bleached=smoothstep(-.19,.4,patchwork-broad*.63+.21*grain);

@@ -166,6 +166,9 @@ func run(w,path):
 			"needle":[-185.5,-410.,30.,1.],"oxbow":[674.5,54.,.5,-1.],
 			"corner":[617.,420.,6.,-1.]}
 		if "soil_rows" in w.args:
+			var viewer=w.valley.flora.viewer
+			if "still_leaf" in w.args and viewer and viewer.blades:still_grass(viewer,true)
+			if "floor_only" in w.args:w.valley.show_nature(1)
 			steps={"pine":[-492.5,-268.,5.5,1.],"edge":[22.5,-270.,3.,1.],
 				"hill":[-408.5,-51.,10.5,1.],"field":[-311.5,-91.,9.,1.],
 				"patch":[420.5,-77.,1.5,1.],"grove":[61.5,382.,-.5,1.],

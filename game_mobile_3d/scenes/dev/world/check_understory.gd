@@ -205,6 +205,9 @@ func run():
 			var wet=0
 			var rock=0
 			var mismatch=0
+			var ring=valley.mat.shader.code.contains("#define ROOT_RING")
+			var marked=PackedByteArray()
+			if ring:marked.resize(valley.span.x*valley.span.y)
 			for batch in woods.stands.values():
 				for tx:Transform3D in batch:
 					var index=valley.index(tx.origin.x,tx.origin.z)
@@ -213,8 +216,16 @@ func run():
 					var j=index*4
 					if 255-pixels[j+3]!=data[i+2]:mismatch+=1
 					if pixels[j]!=base[i] or pixels[j+1]!=base[i+1] or pixels[j+2]!=base[i+2]:mismatch+=1
+					if ring:
+						for side in [Vector2i.LEFT,Vector2i.UP,Vector2i.RIGHT,Vector2i.DOWN]:
+							marked[valley.index(tx.origin.x+side.x,tx.origin.z+side.y)]=1
+						marked[index]=1
 					if base[i+2]>=189:rock+=1
 					elif base[i+2]>0:wet+=1
+			if ring:
+				for cell in marked.size():
+					if (marked[cell]!=0)!=(pixels[cell*4+3]!=255):mismatch+=1
+				print("SOIL ring ",marked.count(1)," of ",marked.size())
 			print("SOIL ",count," moisture ",wet," scree ",rock," mismatch ",mismatch)
 			failed+=mismatch
 	var checked=0
