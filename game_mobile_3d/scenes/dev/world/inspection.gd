@@ -185,6 +185,33 @@ func pose(w,entry):
 	w.street.pitch=-asin(diff.normalized().y)
 	w.valley.refresh(w.fly,true)
 const MILL_BLOCK={
+	"dawn_west":[-589,68,62,-54,3,30],
+	"dawn_east":[557,81,-60,-19,2,20],
+	"dawn_cattle":[-330,135,491,-62,0,84],
+	"dawn_from_river":[430,22,23,-70,5,24],
+	"dawn_terrace":[-96,46,477,-42,1,-65],
+	"dawn_flight":[-28,465,410,-11,2,21],
+	"dawn_oblique":[-447,172,-216,-30,4,39],
+	"dawn_road":[-571,8,24,8,1,24],
+	"bow_loop":[403,11,291,404,-1,319],
+	"bow_facing":[421,1.94,324,405,-0.75,327],
+	"bow_pond":[436,18,337,401,0,312],
+	"bow_sky":[345,67,380,380,0,343],
+	"bow_point":[400,14,342,373,0.4,348],
+	"bow_way":[379,3.5,357,386,1.12,328],
+	"bow_swale":[353,4.27,365,372,0.08,347],
+	"bow_lip":[363,0,353],
+	"bow_bar":[371,0,351],
+	"bow_fern":[383,0,352],
+	"bow_beach":[376,0.64,349,391,-0.92,329],
+	"bow_reeds":[379,-0.29,341,366,1.06,349],
+	"bow_pasture":[335,15,349,384,1.6,340],
+	"bow_bark":[364,4.05,335,383,-1,342],
+	"bow_gap":[371,2.03,349,378,0.12,345],
+	"bow_rock":[386,0.35,349,374,0.4,345],
+	"bow_north":[397,12,296,371,1,349],
+	"bow_flank":[417,29,353,351,0,348],
+	"bow_spring":[357,0,359],
 	"cove_laundry":[62.99,1.68,-22.16,66.62,1.29,-22.16],
 	"cove_exit":[66.59,1.59,-22.09,59.4,1.2,-22.82],
 	"cove_soap":[66.42,0,-22.08],
@@ -2952,6 +2979,7 @@ func measure(w,path):
 			if "elm_cost" in w.args:shots=["elm_strip","mann","mann_jade","webb_foot","webb_yard","boyd_foot"]
 			if "upper_cost" in w.args:shots=["wells_front","sloan_gate","sloan_path","tricycle","laurel_view","steps_tall","upper_wade","upper_shingle","steps_bar"]
 			if "reed_cost" in w.args:shots=["reed_park","derby","reed_jade","reed_glen","reed_water","reed_ford"]
+			if "distant_cost" in w.args:shots=["dawn_west","dawn_east","dawn_cattle","dawn_terrace","dawn_flight","dawn_oblique","reed_water","street_ref"]
 			if "link_cost" in w.args:shots=["cove_post","cove_mill","cove_foot","cove_zebra","cove_gate","cove_head"]
 			if "pike_cost" in w.args:shots=["street_ref","pike_truck","pike_walk","pike_shop","pike_slide","pike_return"]
 			if "pine_cost" in w.args:shots=["pine_hollow","pine_guest","pine_room","pine_walk","pine_park","pine_lane"]

@@ -14,10 +14,18 @@ func check_shell(b):
 		assert(stop>=start and stop<=mm.instance_count)
 		for i in range(start,stop):
 			var tx=mm.get_instance_transform(i)
-			var span=tx.basis.get_scale().length()
+			var axes=tx.basis
+			var diameter=sqrt(axes.x.length_squared()+axes.y.length_squared()+axes.z.length_squared())
+			var span=b.shell_span(axes.x,axes.y,axes.z,diameter) if b.area_shell else diameter
 			assert(b.SIZES.bsearch(span+.00001,false)>=band)
 			assert(b.SIZES.bsearch(span-.00001,false)<=band)
-			assert(tx.origin.length()+.5*span<=b.shell_radius+.001)
+			assert(tx.origin.length()+.5*diameter<=b.shell_radius+.001)
+			if band<b.SIZES.size() and diameter>b.SIZES[band]+.00001:
+				assert(b.area_shell and band>=1)
+				var size=axes.get_scale().abs()
+				var areas=Vector3(size.y*size.z,size.x*size.z,size.x*size.y)
+				assert(areas.length()<=.25*b.SIZES[band]*b.SIZES[band]+.00001)
+				assert(diameter<2.*b.SIZES[band]+.00001)
 			seen+=1
 		start=stop
 		var reach=b.shell_radius+1000.*(.9 if band==4 else b.SIZES[band]-.01)

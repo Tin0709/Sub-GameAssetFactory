@@ -247,6 +247,26 @@ var shell_band:=0
 var shell_radius:=0.
 const SIZES=[.19,.33,.52,.79]
 
+# A long, thin batten can cover far less of a pixel than its diagonal
+# suggests. Keep the first two levels intact. At greater distances require
+# BOTH < 2 px diagonal and < 0.25 pixels² of projected area for any extra
+# omissions. The camera sends the conservative metre/pixel bound, including
+# corner magnification. Never use this for gameplay, the map or interiors.
+# Opt-in for review only. High aerial shots still lose isolated glints.
+var area_shell=false
+
+static func shell_span(x:Vector3,y:Vector3,z:Vector3,diameter:float)->float:
+	if diameter<.33 or diameter>=1.58:return diameter
+	# Columns measure the three local axes in world metres. Keep sheared
+	# parts in their original tier. For an orthogonal box, Cauchy-Schwarz
+	# bounds projected area by the length of its three face areas.
+	if absf(x.dot(y))+absf(x.dot(z))+absf(y.dot(z))>.00001:return diameter
+	var a=x.length_squared()
+	var b=y.length_squared()
+	var c=z.length_squared()
+	var area=sqrt(a*b+b*c+c*a)
+	return minf(diameter,maxf(.20,maxf(diameter/2.,sqrt(4.*area))))
+
 func sort_shell(packed:PackedFloat32Array)->PackedFloat32Array:
 	var levels=[PackedFloat32Array(),PackedFloat32Array(),PackedFloat32Array(),PackedFloat32Array(),PackedFloat32Array()]
 	var extent=0.
@@ -258,7 +278,10 @@ func sort_shell(packed:PackedFloat32Array)->PackedFloat32Array:
 		var offset=Vector3(packed[j+3],packed[j+7],packed[j+11])
 		var diameter=sqrt(size_sq)
 		extent=maxf(extent,offset.length()+diameter*.5)
-		var band=SIZES.bsearch(diameter,false)
+		var span=diameter
+		if area_shell:
+			span=shell_span(Vector3(x.x,y.x,z.x),Vector3(x.y,y.y,z.y),Vector3(x.z,y.z,z.z),diameter)
+		var band=SIZES.bsearch(span,false)
 		levels[band].append_array(packed.slice(j,j+20))
 	shell_radius=extent
 	var ordered=PackedFloat32Array()
@@ -270,8 +293,8 @@ func sort_shell(packed:PackedFloat32Array)->PackedFloat32Array:
 
 func range_shell(delta:Vector3,sight:Vector3):
 	if shell_counts.is_empty():return
-	# Perspective depth to the nearest point, not radial distance. Bands
-	# never remove a long but thin beam or an entire run of siding.
+	# Perspective depth to the nearest point. Keep long outlines even
+	# if a beam or a whole course of siding is very thin.
 	var size=delta.dot(sight)-shell_radius*sight.length()
 	var band=0
 	if not active and size>SIZES[0]:
@@ -300,6 +323,7 @@ func pack_shell():
 	mm.use_custom_data=true
 	mm.mesh=cube
 	mm.instance_count=total
+	area_shell="area_shell" in OS.get_cmdline_user_args()
 	mm.buffer=packed if "full_shells" in OS.get_cmdline_user_args() else sort_shell(packed)
 	silhouette=MultiMeshInstance3D.new()
 	silhouette.multimesh=mm
