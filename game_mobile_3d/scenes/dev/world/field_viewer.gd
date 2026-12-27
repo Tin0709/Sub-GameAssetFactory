@@ -57,25 +57,33 @@ func open(body):
 	return blades or pine_ok or oak_ok
 
 # Only the local viewer's tinted fans receive the terrain wash. Preserve
-# the wind field, interaction data, textures and original flower shaders.
+# the wind field, interaction data, textures and original flower colours.
 var blade_shadows=false
 var drifts=true
 var bushes=false
 var fringe=0
-func link_ground(wash):
+func link_ground(wash,reach=0):
+	grass_reach=reach
 	var args=OS.get_cmdline_user_args()
 	blade_shadows="blade_shadows" in args
 	drifts="thin_cover" not in args
 	if drifts and "flat_blades" not in args:
 		fringe=2 if "bank_tall" in args else 1 if "bank_loose" in args else 0 if "bank_grid" in args else 3
 	bushes=shrub_start>=0 and "old_bush" not in args
-	if "flat_blades" in args:return
 	var variants={}
+	var untinted={}
 	for mat in _plants:
-		if mat.get_shader_parameter("tinted_grass")!=true:continue
 		var base=mat.shader
+		if "flat_blades" in args or mat.get_shader_parameter("tinted_grass")!=true:
+			if grass_reach:
+				if not untinted.has(base):
+					var plain=Shader.new()
+					plain.code=cover_variant(base.code)
+					untinted[base]=plain
+				use_variant(mat,untinted[base])
+			continue
 		if not variants.has(base):
-			var src:String=base.code
+			var src:String=cover_variant(base.code)
 			var albedo="ALBEDO=color;"
 			if not src.contains("varying vec3 foliage_world;") or not src.contains(albedo):continue
 			var shade=Shader.new()
@@ -183,12 +191,7 @@ varying vec3 foliage_world;""")
 	}
 	ALBEDO=color;""")
 			variants[base]=shade
-		var values={}
-		for u in base.get_shader_uniform_list():
-			var value=mat.get_shader_parameter(u.name)
-			if value!=null:values[u.name]=value
-		mat.shader=variants[base]
-		for key in values:mat.set_shader_parameter(key,values[key])
+		use_variant(mat,variants[base])
 		mat.set_shader_parameter("creek_wash",wash)
 		if drifts and mat.get_shader_parameter("native_grass_albedo")!=true:
 			var legacy=["old_fans","straight_fans","open_fans","deep_fans","tilt_fans","carve_fans"]
@@ -197,6 +200,40 @@ varying vec3 foliage_world;""")
 		elif "deep_fans" in args:mat.set_shader_parameter("creek_comb",Vector2(.38,.71))
 		elif "tilt_fans" in args:mat.set_shader_parameter("creek_comb",Vector2(.52,0.))
 		elif "carve_fans" in args:mat.set_shader_parameter("creek_comb",Vector2(.09,1.))
+
+# A 50 m tile may be visible from a corner long before its centre.
+# Ease individual plants out before the engine drops their entire batch.
+var grass_reach=0
+func cover_variant(src:String)->String:
+	if not grass_reach:return src
+	var anchor="foliage_world=(MODEL_MATRIX*vec4(VERTEX,1.0)).xyz;"
+	if not src.contains(anchor):
+		push_warning("No local cover anchor")
+		return src
+	# Each local blade and flower mesh has its foot at y=0. Use the
+	# transformed origin so the whole plant fades together. Keep more
+	# coverage in near-vertical views where the footprint stays centred.
+	var curve=[
+		"", "44.,77.,reach", "53.,89.,reach",
+		"47.,73.,reach+fract(INSTANCE_CUSTOM.r)*5.",
+		"51.+lift,76.+lift,reach+fract(INSTANCE_CUSTOM.r)*4."
+	]
+	var blend="""if(!IN_SHADOW_PASS){
+		float reach=length(MODELVIEW_MATRIX[3].xyz);
+		float lift=14.*smoothstep(32.,81.,abs(MODEL_MATRIX[3].y-INV_VIEW_MATRIX[3].y));
+		float keep=1.-smoothstep(%s);
+		VERTEX*=keep;
+	}
+	"""%curve[grass_reach]
+	return src.replace(anchor,blend+anchor)
+
+func use_variant(mat,shader):
+	var kept={}
+	for u in mat.shader.get_shader_uniform_list():
+		var value=mat.get_shader_parameter(u.name)
+		if value!=null:kept[u.name]=value
+	mat.shader=shader
+	for key in kept:mat.set_shader_parameter(key,kept[key])
 
 var shade_strength=0.
 func link_pasture(mass,domain,strength,shade):
@@ -535,6 +572,6 @@ func garden(groups,points):
 func attach_cover(cell,buf):
 	for kind in buf:
 		var node=_batch(_meshes[kind],buf[kind],blade_shadows and kind<FIRST_FLOWER)
-		node.visibility_range_end=95.
-		node.visibility_range_end_margin=10.
+		node.visibility_range_end=99. if grass_reach else 95.
+		node.visibility_range_end_margin=1.5 if grass_reach else 10.
 		cell.add_child(node)

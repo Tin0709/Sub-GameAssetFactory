@@ -45,7 +45,13 @@ func private_preview(body):
 		if layer.blades:
 			if map.mode!="World":layer.bloom_style=layer.Bloom.SPARSE
 			var ground=map.mat
-			layer.link_ground(ground.get_shader_parameter("fleck"))
+			var reach=4
+			if map.mode!="World" or "tile_grass" in args:reach=0
+			elif "soft_ground" in args:reach=1
+			elif "long_ground" in args:reach=2
+			elif "ranged" in args:reach=3
+			layer.link_ground(ground.get_shader_parameter("fleck"),reach)
+			mat.set_shader_parameter("ranged",reach>=3)
 			# The street survey finishes before Jade and the local viewer exist.
 			if ground.get_shader_parameter("catchment"):
 				layer.link_pasture(ground.get_shader_parameter("thicket"),ground.get_shader_parameter("domain"),ground.get_shader_parameter("catchment"),ground.get_shader_parameter("sky_block"))
@@ -862,8 +868,12 @@ func plant(n,groups):
 		node.multimesh=mm
 		node.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		if log_shadows and id in [13,16]:node.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_ON
-		node.visibility_range_end=95.
-		node.visibility_range_end_margin=10.
+		if viewer and viewer.grass_reach>=3:
+			node.visibility_range_end=100.
+			node.visibility_range_end_margin=1.
+		else:
+			node.visibility_range_end=95.
+			node.visibility_range_end_margin=10.
 		n.add_child(node)
 
 # Relative height for precision. All gravel instances are rooted in running water.

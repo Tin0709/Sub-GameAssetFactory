@@ -121,11 +121,13 @@ func run(w,path):
 	if "wilds" in w.args and "perf" not in w.args:
 		var hours=[390,720,930,1050,1260] if "hours" in w.args else [930]
 		for key in WILDS:
+			if "select" in w.args and key not in w.args:continue
 			pose(w,wild_view(w,key))
 			for m in hours:
 				w.set_hour(m)
 				await snap(w,path,key+"-%04d"%m)
 		for mark in [["high",617,422],["blue",586,429],["low",643,448],["rill",604,392]]:
+			if "select" in w.args and mark[0] not in w.args:continue
 			w.teleport(mark[1],mark[2])
 			w.street.orbit=1.37
 			await wait_frames(20)
@@ -423,6 +425,9 @@ func run(w,path):
 				await wait_frames(16)
 				await snap(w,path,"foot%d-0930"%seen)
 				seen+=1
+		return
+	if "cover_height" in w.args:
+		await cover_height(w,path)
 		return
 	if "fan_motion" in w.args:
 		await fan_motion(w,path)
@@ -1936,6 +1941,91 @@ func timber(w,path):
 				w.set_hour(m)
 				await snap(w,path,"%s-%d-%04d"%[mark[0],i,m])
 			w.manual=false
+
+# The same projection reached from above and below. A whole patch can
+# persist on ascent but fail to appear on descent due to distance hysteresis.
+func cover_height(w,path):
+	var field=w.valley.flora.viewer
+	if not field or not field.blades:
+		push_error("cover_height requires local ground cover")
+		return
+	field.set_process(false)
+	for mat in field._plants:
+		mat.set_shader_parameter("wind_intensity",0.)
+		mat.set_shader_parameter("wind_time",0.)
+		mat.set_shader_parameter("interaction_center",Vector2(10000.,10000.))
+	if "steady_band" in w.args:
+		await steady_band(w,path)
+		field.set_process(true)
+		return
+	pose(w,[617.,31.,411.,617.,3.,410.9])
+	w.set_hour(720)
+	await wait_frames(32)
+	w.manual=true
+	var above={}
+	var samples=[34,46,54,61,72,78,83,88,93,98,103,108,115,124,138]
+	for pass_id in 2:
+		w.camera.position=Vector3(617.,151. if pass_id else 15.,411.)
+		await wait_frames(10)
+		for h in samples:
+			w.camera.position=Vector3(617.,h+5.,411.)
+			await wait_frames(6)
+			var image=w.get_viewport().get_texture().get_image()
+			if h in [46,54,61,72,78,88,98,108]:
+				image.save_jpg(path+("/down" if pass_id else "/up")+str(h)+".jpg",.95)
+			image.resize(480,270,Image.INTERPOLATE_BILINEAR)
+			image.convert(Image.FORMAT_L8)
+			var pixels=image.get_data()
+			if not pass_id:
+				above[h]=pixels
+				continue
+			var before=above[h]
+			var err=0
+			var count=0
+			for j in pixels.size():
+				var change=absi(pixels[j]-before[j])
+				err+=change
+				count+=int(change>=12)
+			print("GRASS BAND ",h," ",snappedf(float(err)/pixels.size(),.01)," ",snappedf(float(count)*100./pixels.size(),.01))
+		samples.reverse()
+	w.manual=false
+	field.set_process(true)
+
+# Remove parallax from a vertical sweep. At constant ground footprint a
+# jump in the retired grass count shows up as a local luminance spike.
+func steady_band(w,path):
+	pose(w,[589.,48.,438.,589.,0.,437.97])
+	w.set_hour(720)
+	await wait_frames(26)
+	w.manual=true
+	w.camera.set_orthogonal(68.,.1,600.)
+	w.camera.basis=Basis(Vector3.RIGHT,-PI/2.)
+	await wait_frames(12)
+	var last=PackedByteArray()
+	var series=[]
+	var peak=0
+	var at=0
+	for i in 137:
+		w.camera.position.y=43.+i*.55
+		await RenderingServer.frame_post_draw
+		var image=w.get_viewport().get_texture().get_image()
+		if i in [12,41,63,80,99,112]:
+			image.save_jpg(path+"/at"+str(i)+".jpg",.92)
+		image.resize(320,180,Image.INTERPOLATE_BILINEAR)
+		image.convert(Image.FORMAT_L8)
+		var raw=image.get_data()
+		if i:
+			var jump=0
+			for j in raw.size():
+				jump+=int(absi(raw[j]-last[j])>12)
+			series.append(jump)
+			if jump>peak:
+				peak=jump
+				at=i
+		last=raw
+	series.sort()
+	print("GRASS BAND steady 57600 median ",series[68]," p95 ",series[129]," p99 ",series[134]," peak ",peak," at ",at)
+	w.manual=false
 
 # Separate spatial alias review from timing. Read back only during this
 # diagnostic. The second difference also includes genuine parallax/edges.

@@ -70,7 +70,8 @@ static func stone(st:SurfaceTool,center:Vector3,extent:Vector3,paint:Color,cap:C
 		Vector2(.5,.36),Vector2(.32,.5),Vector2(-.42,.5),Vector2(-.5,.41)]
 	var base=paint.srgb_to_linear()
 	var crown=cap.srgb_to_linear()
-	st.set_uv(Vector2(-1.,0.))
+	# Reserve -0.75 for persistent outcrops. Loose scree uses -1 or -2.
+	st.set_uv(Vector2(-.75,0.))
 	for j in 8:
 		var a=Vector3(ring[j].x,0,ring[j].y)*extent
 		var b=Vector3(ring[(j+1)%8].x,0,ring[(j+1)%8].y)*extent

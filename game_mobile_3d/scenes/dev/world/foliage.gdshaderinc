@@ -63,6 +63,12 @@ void vertex(){
     vec3 direction=transpose(mat3(MODEL_MATRIX))*vec3(sway.x,0.,sway.y);
     VERTEX.xz+=UV.y*direction.xz;
  }
+#ifndef TREE_CROWN
+ if(ranged && blade!=-.75){
+    float reach=distance(MAIN_CAM_INV_VIEW_MATRIX[3].xyz,MODEL_MATRIX[3].xyz);
+    VERTEX*=1.-smoothstep(58.,78.,reach);
+ }
+#endif
 }
 void fragment(){
  if(!IN_SHADOW_PASS){
