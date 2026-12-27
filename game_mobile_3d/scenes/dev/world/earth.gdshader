@@ -9,6 +9,19 @@ uniform vec4 domain;
 #include "res://materials/world_map_clouds.gdshaderinc"
 #ifdef HOMESTEAD
 #include "res://materials/world_map_player_contact.gdshaderinc"
+uniform float casting_boots=0.;
+// The soft cascade loses the short shadow before the ankle. Hold the
+// planted end in place and widen the penumbra away from the sole.
+float ankle_contact(vec3 point,vec3 sun,vec4 shoe){
+    vec3 d=point-shoe.xyz;
+    if(shoe.w<=0. || abs(d.y)>.38 || dot(d.xz,d.xz)>1.44)return 0.;
+    vec2 stride=-sun.xz*min(1.05,.55/max(.28,sun.y));
+    float along=clamp(dot(d.xz,stride)/max(.001,dot(stride,stride)),0.,1.);
+    vec2 perp=d.xz-stride*along;
+    float edge=.266+.16*along;
+    float coverage=(1.-smoothstep(.009,edge*edge,dot(perp,perp)))*(1.-.64*along);
+    return shoe.w*coverage*(1.-smoothstep(.07,.38,abs(d.y)));
+}
 #endif
 uniform bool planted=true;
 uniform bool aged=false;
@@ -1038,7 +1051,15 @@ void fragment(){
  variation+=lip*(.038+.069*smoothstep(.25,.47,grain+mottled*.38));
  ALBEDO=pow(max(vec3(.02),dye*(1.+variation)),vec3(2.2))*ao;
 #ifdef HOMESTEAD
- if(n.y>.9 && k!=12 && k!=14)ALBEDO*=gaf_player_contact(p,CAMERA_POSITION_WORLD);
+ if(n.y>.9 && k!=4){
+    float light=gaf_player_contact(p,CAMERA_POSITION_WORLD);
+    vec3 view_delta=CAMERA_POSITION_WORLD-gaf_player_sole_camera;
+    if(casting_boots>0. && max(gaf_player_sole_left.w,gaf_player_sole_right.w)>0. && dot(view_delta,view_delta)<=.0001){
+       float ankle=max(ankle_contact(p,sun_axis,gaf_player_sole_left),ankle_contact(p,sun_axis,gaf_player_sole_right));
+       light=mix(light,1.-max(.47*(1.-light),ankle*1.36),casting_boots);
+    }
+    ALBEDO*=light;
+ }
 #endif
  if(k!=12 && k!=14)EMISSION+=sky_return(ALBEDO)*(k==4?.45:1.);
  // Diffuse return from neighboring grass and the bare cut beneath it.

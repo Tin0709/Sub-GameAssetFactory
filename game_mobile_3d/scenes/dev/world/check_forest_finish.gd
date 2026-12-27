@@ -355,12 +355,62 @@ func boot_light(w):
 		var file=dir+"/jade-%04d.jpg"%h
 		check_value("save",preload("review_color.gd").capture(root).save_jpg(file,.978),OK)
 	if probes:
+		if "stride" in w.args:await follow_shoes(w,probes,dir)
 		for lens in [1,2,3,4]:
 			w.set_camera(lens)
 			await frames(5)
 			check_value("reset sole "+str(lens),probes.feet,[Vector4.ZERO,Vector4.ZERO])
 	print("SOLES failures ",faults)
 	quit(0 if faults.is_empty() else 1)
+
+func follow_shoes(w,probes,dir):
+	w.teleport(145.,24.1)
+	w.street.zoom=.47
+	w.street.orbit=.52
+	w.set_hour(990)
+	await frames(25)
+	var p=w.street.player
+	p.scripted_input=true
+	p.requested_run=true
+	p.requested_direction=Vector2.RIGHT
+	var start=p.position
+	var flight=0
+	var landing=0
+	var peak=0.
+	var placed=0
+	var shots={}
+	for i in 190:
+		p.requested_jump=i>=40 and i<45
+		await frames(1)
+		var shown=p.showcase_display_position()
+		var above=shown.y-w.valley.ground(shown.x,shown.z)
+		peak=maxf(peak,above)
+		var weight=maxf(probes.feet[0].w,probes.feet[1].w)
+		if above>.6:
+			flight+=1
+			check_value("airborne",weight,0.)
+		for shoe in probes.feet:
+			if shoe.w<=0.:continue
+			check_value("power",shoe.w<=probes._strength()+.00001,true)
+			check_value("support",shoe.y,w.valley.ground(shoe.x,shoe.z))
+			placed+=1
+		var label=""
+		if i>9 and i<39 and weight>0.:label="run"
+		if above>.3 and flight==0:label="rise"
+		if flight==4:label="air"
+		if flight>0 and weight>0.:
+			landing+=1
+			label="touch" if landing==1 else "runout"
+		if label!="" and not shots.has(label):
+			shots[label]=i
+			check_value("save gait",preload("review_color.gd").capture(root).save_jpg(dir+"/"+label+".jpg",.978),OK)
+	p.requested_direction=Vector2.ZERO
+	p.requested_run=false
+	p.scripted_input=false
+	print("SOLES stride ",p.position-start," peak ",peak," flight ",flight," landing ",landing," contacts ",placed," shots ",shots)
+	check_value("running",p.position.x-start.x>2.,true)
+	check_value("jump",flight>=3,true)
+	if probes._strength()>0.:check_value("recovery",landing>2,true)
 
 func turn_crown(w):
 	var dir=OS.get_cmdline_user_args()[0]

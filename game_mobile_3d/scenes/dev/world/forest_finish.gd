@@ -34,6 +34,7 @@ var soles
 # Reuse gameplay's pose sampler, sole falloff, late render priority and
 # release path. Only the actor, orbit and supporting terrain live elsewhere.
 class ValleySoles extends "res://scripts/world_map_player_contact.gd":
+	var fill_gain=0.
 	func attach(world):
 		var jade=world.street.player
 		if not jade or not jade.primary_ready or not is_instance_valid(jade.render_presenter):return
@@ -56,7 +57,8 @@ class ValleySoles extends "res://scripts/world_map_player_contact.gd":
 		if not _level or not _camera.is_current() or _level.lens_id!=0:return 0.
 		var look=_level.look
 		if not look.active or not look.row.signals.has("foot_contact"):return 0.
-		return STRENGTH*Phase.phase_weight(look.hour)*look.row.signals.foot_contact
+		var gain=STRENGTH*Phase.phase_weight(look.hour)*look.row.signals.foot_contact
+		return maxf(gain,fill_gain)
 
 var _forest_expected={}
 var unavailable_reason=""
@@ -559,6 +561,10 @@ func sync():
 			forest_sky.sky_material.set_shader_parameter(pair[0],pair[1])
 	light_guide()
 	if level.valley:
+		var enhance=pockets.stronger and "game_boots" not in level.args
+		var daylight=smoothstep(5.25,7.25,hour)*(1.-smoothstep(17.63,19.15,hour))
+		if soles:soles.fill_gain=lerpf(.16,.37,daylight) if enhance else 0.
+		level.valley.mat.set_shader_parameter("casting_boots",daylight if enhance and "round_sole" not in level.args else 0.)
 		for ground in [level.valley.mat,level.valley.park,level.valley.flora.mat]:
 			ground.set_shader_parameter("sun_axis",sun.global_basis.z)
 	if "plain_jade" not in level.args:walker.sync(level)
