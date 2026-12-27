@@ -4819,8 +4819,8 @@ func _on_rocket_ground_burst(ground: Dictionary) -> void:
 		LabGrass._sync_effect_uniforms(rocket.mat, rocket.debris_material, LabGrass.SLAM_COVER_PARAMETERS)
 		rocket.debris_material.set_shader_parameter("wave_origin", wave.origin)
 		rocket.debris_material.set_shader_parameter("clipped", true)
-	elif _lab_grass != null and _lab_grass.visible:
-		_lab_grass.start_blast(ground.position)
+	if _lab_grass != null and _lab_grass.visible:
+		_lab_grass.start_blast(ground.position, rocket.mat if clipped else null)
 
 func _apply_rocket_fx_settings(rows: Node) -> void:
 	var budget: int = rows.get_node("ContactSparkQuality").get_selected_id()

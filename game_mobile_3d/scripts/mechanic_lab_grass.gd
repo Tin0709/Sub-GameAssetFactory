@@ -108,7 +108,18 @@ func set_grass_visible(value: bool) -> void:
 		_clear_slash_overlay()
 
 
-func start_blast(point: Vector3) -> void:
+func start_blast(point: Vector3, source: ShaderMaterial = null) -> void:
+	# Copy at contact only. Stencil markers created later duplicate these uniforms.
+	var targets := materials + _slash_markers.values()
+	for key: StringName in SLAM_COVER_PARAMETERS:
+		var value: Variant = source.get_shader_parameter(key) if source != null else null
+		if value == null:
+			if key != &"clip_count" and key != &"blocker_count":
+				continue
+			value = 0
+		var parameter := StringName("blast_" + String(key))
+		for target: ShaderMaterial in targets:
+			target.set_shader_parameter(parameter, value)
 	_blast = Vector4(point.x, point.y, point.z, 0.001)
 
 func _advance_blast(delta: float) -> void:

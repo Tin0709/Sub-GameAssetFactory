@@ -37,37 +37,37 @@ bool crosses_shared_cap(vec4 cap, vec4 next_cap, vec2 point) {
 	return entry <= exit;
 }
 
-bool has_cap_path(vec2 point) {
+bool has_cap_path(vec2 point, int mask_neighbor_count, vec4 mask_support_caps[9]) {
 	int targets = 0;
-	for (int i = 1; i <= neighbor_count; i++) {
-		vec4 cap = support_caps[i];
+	for (int i = 1; i <= mask_neighbor_count; i++) {
+		vec4 cap = mask_support_caps[i];
 		if (all(greaterThanEqual(point, cap.xy)) && all(lessThanEqual(point, cap.zw))) {
-			if (crosses_shared_cap(support_caps[0], cap, point)) {
+			if (crosses_shared_cap(mask_support_caps[0], cap, point)) {
 				return true;
 			}
 			targets |= 1 << i;
 		}
 	}
-	if (targets == 0 || neighbor_count < 2) {
+	if (targets == 0 || mask_neighbor_count < 2) {
 		return false;
 	}
 	// A level cap can receive the wave only along a continuous radial path.
 	// Visit each cap once, following only shared footprints crossed by this ray.
 	int pending = 1;
 	int reached = 1;
-	for (int pass = 0; pass < neighbor_count && pending != 0; pass++) {
+	for (int pass = 0; pass < mask_neighbor_count && pending != 0; pass++) {
 		int current = 0;
 		while ((pending & (1 << current)) == 0) {
 			current++;
 		}
 		pending &= ~(1 << current);
-		for (int i = 1; i <= neighbor_count; i++) {
+		for (int i = 1; i <= mask_neighbor_count; i++) {
 			int bit = 1 << i;
 			if ((reached & bit) != 0) {
 				continue;
 			}
-			vec4 cap = support_caps[i];
-			if (!crosses_shared_cap(support_caps[current], cap, point)) {
+			vec4 cap = mask_support_caps[i];
+			if (!crosses_shared_cap(mask_support_caps[current], cap, point)) {
 				continue;
 			}
 			if ((targets & bit) != 0) {
@@ -80,36 +80,43 @@ bool has_cap_path(vec2 point) {
 	return false;
 }
 
-bool lab_ground_slam_covers(vec2 floor_position) {
+bool lab_wave_covers(vec2 floor_position, int mask_clip_count, vec3 mask_clip_planes[8],
+		int mask_support_plane_count, int mask_neighbor_count, vec4 mask_wave_to_support,
+		vec4 mask_support_caps[9], int mask_cylinder_count, int mask_blocker_count, vec4 mask_blocker_axes[24]) {
 	bool outside_support = false;
-	for (int i = 0; i < clip_count; i++) {
-		if (dot(floor_position, clip_planes[i].xy) + clip_planes[i].z < 0.0) {
-			if (neighbor_count == 0 || i >= support_plane_count) {
+	for (int i = 0; i < mask_clip_count; i++) {
+		if (dot(floor_position, mask_clip_planes[i].xy) + mask_clip_planes[i].z < 0.0) {
+			if (mask_neighbor_count == 0 || i >= mask_support_plane_count) {
 				return false;
 			}
 			outside_support = true;
 		}
 	}
 	if (outside_support) {
-		vec2 point_on_cap = vec2(dot(floor_position, wave_to_support.xy),
-				dot(floor_position, wave_to_support.zw));
-		if (!has_cap_path(point_on_cap)) {
+		vec2 point_on_cap = vec2(dot(floor_position, mask_wave_to_support.xy),
+				dot(floor_position, mask_wave_to_support.zw));
+		if (!has_cap_path(point_on_cap, mask_neighbor_count, mask_support_caps)) {
 			return false;
 		}
 	}
 	// Blocker transforms map from the centre of the wave to each unit shape.
 	vec3 point = vec3(floor_position.x, 0.0, floor_position.y);
-	int boxes_start = min(cylinder_count, blocker_count);
+	int boxes_start = min(mask_cylinder_count, mask_blocker_count);
 	for (int unit = 0; unit < boxes_start; unit++) {
-		if (lab_unit_cylinder_occludes(vec3(0.0), point, blocker_axes[3 * unit], blocker_axes[3 * unit + 1], blocker_axes[3 * unit + 2])) {
+		if (lab_unit_cylinder_occludes(vec3(0.0), point, mask_blocker_axes[3 * unit], mask_blocker_axes[3 * unit + 1], mask_blocker_axes[3 * unit + 2])) {
 			return false;
 		}
 	}
-	for (int unit = boxes_start; unit < blocker_count; unit++) {
-		if (lab_unit_box_occludes(vec3(0.0), point, blocker_axes[3 * unit],
-				blocker_axes[3 * unit + 1], blocker_axes[3 * unit + 2])) {
+	for (int unit = boxes_start; unit < mask_blocker_count; unit++) {
+		if (lab_unit_box_occludes(vec3(0.0), point, mask_blocker_axes[3 * unit],
+				mask_blocker_axes[3 * unit + 1], mask_blocker_axes[3 * unit + 2])) {
 			return false;
 		}
 	}
 	return true;
+}
+
+bool lab_ground_slam_covers(vec2 floor_position) {
+	return lab_wave_covers(floor_position, clip_count, clip_planes, support_plane_count, neighbor_count,
+			wave_to_support, support_caps, cylinder_count, blocker_count, blocker_axes);
 }

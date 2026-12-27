@@ -187,7 +187,10 @@ func run():
 		var planes: int = rocket.mat.get_shader_parameter("clip_count")
 		check((walls > 0) == (fixture == "wall") and (planes > 0) == (fixture == "ledge"), fixture+" wave cover")
 		check(rocket.debris_material.get_shader_parameter("clipped") == (fixture != "open"), fixture+" debris cover")
-		check((grass._blast.w > 0.0) == (fixture == "open"), fixture+" local grass")
+		check(grass._blast.w > 0.0, fixture+" local grass")
+		var foliage: ShaderMaterial = grass.materials[0]
+		check(foliage.get_shader_parameter("blast_blocker_count") == walls
+			and foliage.get_shader_parameter("blast_clip_count") == planes, fixture+" independent grass cover")
 		rocket.clear()
 	print("ROCKET ", failures)
 	lab.free()

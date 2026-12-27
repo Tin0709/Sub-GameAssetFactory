@@ -5,13 +5,30 @@ uniform vec3 lab_grass_slam_origin;
 uniform vec2 lab_grass_slam_bounds;
 uniform vec2 lab_grass_slam_rim = vec2(0.0);
 
-// xyz is the impact projected onto the verified open floor. w is time since impact.
+// xyz is the impact projected onto the receiving surface. w is time since impact.
 uniform vec4 lab_grass_blast = vec4(0.0);
+
+// Keep a separate snapshot while a melee wave and a rocket wake overlap.
+uniform int blast_clip_count = 0;
+uniform vec3 blast_clip_planes[8];
+uniform int blast_support_plane_count = 0;
+uniform int blast_neighbor_count = 0;
+uniform vec4 blast_wave_to_support;
+uniform vec4 blast_support_caps[9];
+uniform int blast_cylinder_count = 0;
+uniform int blast_blocker_count = 0;
+uniform vec4 blast_blocker_axes[24];
 
 vec3 lab_grass_blast_bend(vec3 root, float height) {
 	vec2 offset = root.xz - lab_grass_blast.xz;
 	float r2 = dot(offset, offset);
 	if (height <= 0.0 || r2 >= 9.0 || abs(root.y - lab_grass_blast.y) > 0.09) {
+		return vec3(0.0);
+	}
+	if ((blast_clip_count > 0 || blast_blocker_count > 0)
+			&& !lab_wave_covers(offset, blast_clip_count, blast_clip_planes, blast_support_plane_count,
+				blast_neighbor_count, blast_wave_to_support, blast_support_caps, blast_cylinder_count,
+				blast_blocker_count, blast_blocker_axes)) {
 		return vec3(0.0);
 	}
 	float r = sqrt(r2);
