@@ -10,6 +10,7 @@ const SLASH_GRASS_MOTION := [
 ]
 
 const MAX_SLAM_COVER_BOXES := 3
+var _blast := Vector4.ZERO
 
 var _ground_bounds: AABB
 var _support_bounds: Array[AABB] = []
@@ -102,12 +103,10 @@ func set_grass_visible(value: bool) -> void:
 	if value:
 		reset()
 	else:
-		_advance_blast(2.0)
+		_clear_blast()
 		clear_shockwave()
 		_clear_slash_overlay()
 
-
-var _blast := Vector4.ZERO
 
 func start_blast(point: Vector3) -> void:
 	_blast = Vector4(point.x, point.y, point.z, 0.001)
@@ -118,11 +117,19 @@ func _advance_blast(delta: float) -> void:
 	_blast.w += delta
 	if _blast.w >= 1.6:
 		_blast = Vector4.ZERO
+	_publish_blast()
+
+func _clear_blast() -> void:
+	if _blast.w > 0.0:
+		_blast = Vector4.ZERO
+		_publish_blast()
+
+func _publish_blast() -> void:
 	for material: ShaderMaterial in materials:
 		material.set_shader_parameter(&"lab_grass_blast", _blast)
 
 func reset() -> void:
-	_advance_blast(2.0)
+	_clear_blast()
 	clear_shockwave()
 	_clear_slash_overlay()
 	super.reset()
@@ -428,7 +435,7 @@ func _set_shockwave_rim(value: Vector2) -> void:
 
 
 func refresh_caps(fixtures: Node3D) -> void:
-	_advance_blast(2.0)
+	_clear_blast()
 	_clear_slash_overlay()
 	for batch: MultiMeshInstance3D in _cap_batches:
 		_slash_grass_batches.erase(batch)

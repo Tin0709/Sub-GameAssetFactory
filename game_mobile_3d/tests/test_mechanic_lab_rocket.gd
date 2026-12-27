@@ -61,6 +61,10 @@ func run():
 		check(worst < 0.19 and step < 0.21, "grip or transition " + mode)
 		if mode in ["walk", "run"]: check(high-low > 0.015, "frozen " + mode)
 		if mode == "aim": check(absf(high) < 0.01, "aim elevation")
+	var grass = lab._lab_grass
+	var digits = lab._zombie_damage_numbers.material_override
+	check(digits.render_priority > maxi(rifle.rocket.glow.render_priority, rifle.rocket.mat.render_priority)
+		and lab.PLAYER_DAMAGE_DRAW_PRIORITY > digits.render_priority, "damage above rocket light")
 	var actors := []
 	for i in 5:
 		var position: Vector3 = p.global_position + Vector3([0.,1.,-1.,3.5,1.85][i],0,5)
@@ -86,6 +90,7 @@ func run():
 	check(rifle.rocket._dust_enabled and rifle.rocket.ring.visible
 		and rifle.rocket.mm.visible_instance_count<=84, "grounded shockwave")
 	check(rifle.rocket.detonated and rifle.rocket.fx.visible, "blast")
+	check(grass._blast.w > 0.0, "ground blast bends grass")
 	for i in 4:
 		var a = actors[i]
 		print("CONTACT ",i," ",a.health," ",a._hit_index," ",a.blast_velocity)
@@ -100,6 +105,11 @@ func run():
 		check(actors[i].ragdoll.running, "ragdoll " + str(i))
 	for i in 110: await physics_frame
 	check(rifle.ammo == 1 and rifle.reload_time < 0 and not rifle.rocket.fx.visible, "reload and cleanup")
+	check(grass._blast == Vector4.ZERO, "grass recovered")
+	grass.start_blast(Vector3.ZERO)
+	grass.set_grass_visible(false)
+	grass.set_grass_visible(true)
+	check(grass._blast == Vector4.ZERO, "toggle clears grass wake")
 	# A wall closer than the muzzle must intercept the shot and all blast rays.
 	var wall := StaticBody3D.new()
 	var col := CollisionShape3D.new()
@@ -117,6 +127,7 @@ func run():
 	check(rifle.rocket.wall_mode and rifle.rocket.detonated and survivor.health == hp_before, "wall shielding")
 	check(not rifle.rocket._flashing and not rifle.rocket._dust_enabled
 		and rifle.rocket.stream.visible_instance_count==0 and not rifle.rocket.ring.visible, "no flash through wall")
+	check(grass._blast == Vector4.ZERO, "no grass wake behind wall")
 	lab.reset_player()
 	check(not rifle.rocket.is_physics_processing() and not rifle.rocket.fx.visible, "reset")
 	for i in 15: await physics_frame
