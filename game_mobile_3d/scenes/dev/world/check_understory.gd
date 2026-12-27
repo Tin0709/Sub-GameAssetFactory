@@ -85,6 +85,39 @@ func check_banks(woods):
 	print("Sloping fans ",moved," of ",tested," blooms ",blooms," failures ",failed)
 	return failed+int(moved==0 or blooms==0)
 
+# Compare the placement stream and packed transforms independently of
+# renderer timings. Replay the same itinerary in uninterrupted and sliced jobs.
+func cover_timing(woods):
+	var errors=0
+	var zones={"pasture":Vector2i(300,400),"woods":Vector2i(-550,-550),
+		"farm":Vector2i(50,0),"creek":Vector2i(200,-200)}
+	for unit in zones:
+		var origin:Vector2i=zones[unit]
+		var fixture={}
+		var times=[]
+		var parts=[]
+		for span in [50,5,5]:
+			for j in 3:
+				for i in 8:
+					var key=origin+50*Vector2i(i,j)
+					var state=[{},0,0]
+					var total=0
+					while state[1]<50:
+						var tick=Time.get_ticks_usec()
+						woods.seed_strip(key,state,span)
+						var cost=Time.get_ticks_usec()-tick
+						total+=cost
+						if span==5:parts.append(cost)
+					if span==50:fixture[key]=hash(state)
+					else:
+						times.append(total)
+						if fixture[key]!=hash(state):errors+=1
+		times.sort()
+		parts.sort()
+		print("GROW ",unit," checksum ",hash(fixture)," us mid ",times[times.size()>>1]," p95 ",times[ceili(times.size()*.95)-1],
+			" strip ",parts[parts.size()>>1],"/",parts[ceili(parts.size()*.95)-1]," errors ",errors)
+	return errors
+
 func run():
 	var w=preload("World.tscn").instantiate()
 	root.add_child(w)
@@ -92,6 +125,7 @@ func run():
 	var valley=w.valley
 	var woods=valley.flora
 	var failed=0
+	if "sow" in OS.get_cmdline_user_args():failed+=cover_timing(woods)
 	var data=valley.land.duplicate()
 	var count=valley.place_roots(data)
 	var checked=0

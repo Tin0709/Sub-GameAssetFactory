@@ -479,8 +479,8 @@ func bank_profile(ground:PackedByteArray,idx:int,stride:int,k:int)->int:
 	if k==1:return 0
 	if idx<stride*3 or idx>=ground.size()/3-stride*3:return 1
 	if idx%stride<3 or idx%stride>=stride-3:return 1
-	for offset in [-3,3,-stride*3,stride*3]:
-		var cover=ground[(idx+offset)*3]
+	for offset:int in [-3,3,-stride*3,stride*3]:
+		var cover:int=ground[(idx+offset)*3]
 		if cover>=3 and cover<=5:return 2
 	return 1
 
@@ -488,53 +488,53 @@ func bank_profile(ground:PackedByteArray,idx:int,stride:int,k:int)->int:
 # margin of daisies. Further up the slope, pockets of blue and pink
 # follow the seep. The western pastures keep the original flower recipe.
 func wild_margin(groups:Dictionary,p:Vector3,yaw:float,phase:float,wave:float,bits:int,rim:bool,scale:float):
-	var x=p.x-600.
-	var z=p.z-474.-.534*x
-	var t=drift.get_noise_2d(p.x,p.z)
-	var end=1.-smoothstep(66.,95.,absf(x+4.))
-	var lane=absf(z+9.+sin(x*.087)*4.+t*4.)
-	var spring=absf(z+56.-9.*sin(.107*x+1.74)+wave*5.)
-	var white=lane<spring*.59
-	var off=lane if white else spring
-	var a=(1.-smoothstep(1.,9. if white else 18.,off))*end
-	var reach=a
+	var x:=p.x-600.
+	var z:=p.z-474.-.534*x
+	var t:=drift.get_noise_2d(p.x,p.z)
+	var end:=1.-smoothstep(66.,95.,absf(x+4.))
+	var lane:=absf(z+9.+sin(x*.087)*4.+t*4.)
+	var spring:=absf(z+56.-9.*sin(.107*x+1.74)+wave*5.)
+	var white:=lane<spring*.59
+	var off:=lane if white else spring
+	var a:=(1.-smoothstep(1.,9. if white else 18.,off))*end
+	var reach:=a
 	if bloom_style==Bloom.POCKETS:
-		var pocket=sin(.167*x+.064*z+1.8*t)+1.82*wave
+		var pocket:=sin(.167*x+.064*z+1.8*t)+1.82*wave
 		reach*=smoothstep(-.6,1.,pocket)
 	elif bloom_style==Bloom.SWATHS:
 		# Narrow breaks in the two hay swaths. Deliberately different spacing,
 		# widths and grouping on the gravel verge and on the hollow above it.
-		var tongue=sin(.132*x+1.19+t*1.17) if white else sin(x*.206-.85+wave*1.53)
-		var patch=smoothstep(-.75,1.,tongue*.75+wave*1.59)
-		var core=1.-smoothstep(1.,7.,absf(z+60.+3.*t-.21*x))
-		var blue=core*(1.-smoothstep(4.,13.,absf(x-13.)))
+		var tongue:=sin(.132*x+1.19+t*1.17) if white else sin(x*.206-.85+wave*1.53)
+		var patch:=smoothstep(-.75,1.,tongue*.75+wave*1.59)
+		var core:=1.-smoothstep(1.,7.,absf(z+60.+3.*t-.21*x))
+		var blue:=core*(1.-smoothstep(4.,13.,absf(x-13.)))
 		reach=maxf(blue,a*(.093+.907*patch))*end
-	var amount=lerpf(smoothstep(.13,.38,wave)*189.,171.5 if bloom_style==Bloom.SWATHS else 197.12,reach)
+	var amount:=lerpf(smoothstep(.13,.38,wave)*189.,171.5 if bloom_style==Bloom.SWATHS else 197.12,reach)
 	if float(bits&255)>=amount:return
-	var tone=t+float((bits>>9)&31)*.007-.11
-	var id=1 if tone<-.12 else 2 if tone>.25 else 3 if tone>.08 else 0
+	var tone:=t+float((bits>>9)&31)*.007-.11
+	var id:=1 if tone<-.12 else 2 if tone>.25 else 3 if tone>.08 else 0
 	if reach>.13:
 		if white:id=3 if tone<-.23 else 2
 		else:id=0 if tone>.09 else 1
-	var bloom=FIRST_FLOWER+id
-	var b=_bounds[bloom]
-	var wide=maxf(b.size.x,b.size.z)/b.size.y
-	var h=(.72 if id<2 else .59)*lerpf(scale,1.11+.16*float((bits>>5)&7)/7.,reach)
+	var bloom:=FIRST_FLOWER+id
+	var b:AABB=_bounds[bloom]
+	var wide:=maxf(b.size.x,b.size.z)/b.size.y
+	var h:=(.72 if id<2 else .59)*lerpf(scale,1.11+.16*float((bits>>5)&7)/7.,reach)
 	if not groups.has(bloom):groups[bloom]=PackedFloat32Array()
 	if bloom_style==Bloom.SWATHS and reach>0.:
 		# Break the grid without shifting a root across a step.
-		var angle=yaw+phase
-		var p1=p+Vector3(.22*cos(angle),0.,.22*sin(angle))*minf(1.,4.*reach)
-		p1.x=clampf(p1.x,floor(p.x)+.16,floor(p.x)+.84)
-		p1.z=clampf(p1.z,floor(p.z)+.16,floor(p.z)+.84)
+		var angle:=yaw+phase
+		var p1:=p+Vector3(.22*cos(angle),0.,.22*sin(angle))*minf(1.,4.*reach)
+		p1.x=clampf(p1.x,floorf(p.x)+.16,floorf(p.x)+.84)
+		p1.z=clampf(p1.z,floorf(p.z)+.16,floorf(p.z)+.84)
 		p=p1
 	_layout._add_patch(groups[bloom],b,p,yaw,Vector2(h*wide,h),phase,0.)
 	if bloom_style==Bloom.POCKETS and reach>.32 and (bits&4096)==0:
 		# A smaller companion on the same square, towards the open side.
-		var dx=.354 if p.x-floor(p.x)<.5 else -.354
-		var dz=.276 if p.z-floor(p.z)<.5 else -.276
-		var other=p+Vector3(dx,0,dz)
-		var height=h*(.79 if rim else .886)
+		var dx:=.354 if p.x-floorf(p.x)<.5 else -.354
+		var dz:=.276 if p.z-floorf(p.z)<.5 else -.276
+		var other:=p+Vector3(dx,0,dz)
+		var height:=h*(.79 if rim else .886)
 		_layout._add_patch(groups[bloom],b,other,yaw+1.13,Vector2(height*wide,height),phase+.42,0.)
 
 # Clumps cut across successive banks in world space. Keep flower placement
@@ -560,9 +560,9 @@ func stand_height(x:float,z:float,bits:int)->float:
 	return .61+toe*(.58+.34*seed)
 
 func tuft(groups:Dictionary,k:int,p:Vector3,s:float,yaw:float,rim:bool,profile:int,kept:=1.,grade:=0):
-	var bits=hash(Vector2i(floori(p.x),floori(p.z)))
-	var kind=3+posmod(bits,6)
-	var scale=clampf(s,.75,1.14)
+	var bits:=hash(Vector2i(floori(p.x),floori(p.z)))
+	var kind:=3+posmod(bits,6)
+	var scale:=clampf(s,.75,1.14)
 	if k==1:
 		if fern_index>=0 and bits%13==0:kind=fern_index
 		elif (bits&15)<5:kind=(bits>>8)&1
@@ -573,54 +573,54 @@ func tuft(groups:Dictionary,k:int,p:Vector3,s:float,yaw:float,rim:bool,profile:i
 	var width:=maxf(extent.x,extent.z)*.96
 	var h:float=extent.y*scale
 	var phase:=float((bits>>12)&255)*.02454
-	var spread=1.038 if drifts else .97
-	var socket=0.
+	var spread:=1.038 if drifts else .97
+	var socket:=0.
 	if rim and profile>0 and kind>=3 and kind<=8:
-		var offset=Vector2(p.x-floor(p.x)-.5,p.z-floor(p.z)-.5)*(.69 if profile==2 else .54)
-		p.x=floor(p.x)+.5+offset.x
-		p.z=floor(p.z)+.5+offset.y
+		var offset:=Vector2(p.x-floorf(p.x)-.5,p.z-floorf(p.z)-.5)*(.69 if profile==2 else .54)
+		p.x=floorf(p.x)+.5+offset.x
+		p.z=floorf(p.z)+.5+offset.y
 		spread=(1.01 if profile==2 else .87)+.005*float((bits>>18)&31)
 		socket=(.45-maxf(absf(offset.x),absf(offset.y)))/spread
 	elif rim:
 		# Only slopes encoded with a neighbouring terrace need a narrower
 		# footprint. Keep the card roots inside this block even at 45 degrees.
-		p.x=floor(p.x)+.5+(p.x-floor(p.x)-.5)*.22
-		p.z=floor(p.z)+.5+(p.z-floor(p.z)-.5)*.22
+		p.x=floorf(p.x)+.5+(p.x-floorf(p.x)-.5)*.22
+		p.z=floorf(p.z)+.5+(p.z-floorf(p.z)-.5)*.22
 		spread=.73
 		width*=.74
-	var root=p-Vector3.UP*(.034 if rim else .012)
+	var root:=p-Vector3.UP*(.034 if rim else .012)
 	if not groups.has(kind):groups[kind]=PackedFloat32Array()
 	if kind>=3 and kind<=8:
 		# Fan pivots are already at soil height. Upload the rigid transform
 		# directly in MultiMesh row order, without two basis multiplies per tuft.
 		if drifts:
-			var strength=(.915 if profile==2 else .87 if profile==1 else .76) if rim else 1.
+			var strength:=(.915 if profile==2 else .87 if profile==1 else .76) if rim else 1.
 			scale=(scale*.74+.303)*strength
 		scale*=kept
 		spread*=.4+.6*kept
-		var leaf_height=scale
+		var leaf_height:=scale
 		if hummocks and rim and profile>0 and kept>=.99 and on_shelf(grade):
-			var fullness=stand_height(p.x,p.z,bits)
+			var fullness:=stand_height(p.x,p.z,bits)
 			leaf_height*=fullness
-			var move=bank_offset(p.x,p.z,bits)
+			var move:=bank_offset(p.x,p.z,bits)
 			root.x=floorf(p.x)+.5+move.x
 			root.z=floorf(p.z)+.5+move.y
 			spread*=.94+.23*fullness
 			socket=(.45-maxf(absf(move.x),absf(move.y)))/spread
-		var c=cos(yaw)*spread
-		var d=sin(yaw)*spread
+		var c:=cos(yaw)*spread
+		var d:=sin(yaw)*spread
 		groups[kind].append_array(PackedFloat32Array([c,0.,d,root.x,0.,leaf_height,0.,root.y,-d,0.,c,root.z,phase,socket,0.,1.]))
 	else:
 		_layout._add_patch(groups[kind],_bounds[kind],root,yaw,Vector2(width,h),phase,0.)
-	if kept>.63 and k in [4,0,2,14]:
-		var wave=belt.get_noise_2d(p.x,p.z)
+	if kept>.63 and (k==4 or k==0 or k==2 or k==14):
+		var wave:=belt.get_noise_2d(p.x,p.z)
 		if bloom_style!=Bloom.SPARSE and p.x>501. and p.x<691. and p.z>310. and p.z<546. and kept>=.99:
 			wild_margin(groups,p,yaw,phase,wave,bits,rim,scale)
 			return
 		if wave>.13 and (bits&255)<smoothstep(.13,.38,wave)*189.:
-			var tone=drift.get_noise_2d(p.x,p.z)+float((bits>>9)&31)*.007-.11
-			var bloom=FIRST_FLOWER+(1 if tone<-.12 else 2 if tone>.25 else 3 if tone>.08 else 0)
-			var b=_bounds[bloom]
+			var tone:=drift.get_noise_2d(p.x,p.z)+float((bits>>9)&31)*.007-.11
+			var bloom:=FIRST_FLOWER+(1 if tone<-.12 else 2 if tone>.25 else 3 if tone>.08 else 0)
+			var b:AABB=_bounds[bloom]
 			h=(.72 if bloom<FIRST_FLOWER+2 else .59)*scale
 			if not groups.has(bloom):groups[bloom]=PackedFloat32Array()
 			_layout._add_patch(groups[bloom],b,p,yaw,Vector2(h*maxf(b.size.x,b.size.z)/b.size.y,h),phase,0.)
@@ -628,27 +628,27 @@ func tuft(groups:Dictionary,k:int,p:Vector3,s:float,yaw:float,rim:bool,profile:i
 # Fill sheltered gaps with short fans. Hash only, never consume the shared
 # placement stream that controls other plants, trees and harvested fields.
 func understory(groups:Dictionary,x:int,z:int,y:float,rim:bool,grade:=0):
-	var seed=hash(Vector2i(x,z))&0x7fffffff
-	var kind=3+((seed>>10)%6)
-	var turn=.01227*(seed&255)
-	var socket=0.
-	var width=.75 if rim else 1.09
-	var c=cos(turn)*width
-	var d=sin(turn)*width
-	var h=.66+.24*((seed>>21)&63)/63.
-	var rx=x+.5 if rim else x+.23+.017*((seed>>15)&31)
-	var rz=z+.5 if rim else z+.23+.017*((seed>>23)&31)
+	var seed:=hash(Vector2i(x,z))&0x7fffffff
+	var kind:=3+((seed>>10)%6)
+	var turn:=.01227*(seed&255)
+	var socket:=0.
+	var width:=.75 if rim else 1.09
+	var c:=cos(turn)*width
+	var d:=sin(turn)*width
+	var h:=.66+.24*((seed>>21)&63)/63.
+	var rx:=x+.5 if rim else x+.23+.017*((seed>>15)&31)
+	var rz:=z+.5 if rim else z+.23+.017*((seed>>23)&31)
 	if rim and fringe>0:
-		var fraction=.015 if fringe==2 else .01
-		var dx=fraction*float(((seed>>15)&31)-16)
-		var dz=fraction*float(((seed>>23)&31)-16)
+		var fraction:=.015 if fringe==2 else .01
+		var dx:=fraction*float(((seed>>15)&31)-16)
+		var dz:=fraction*float(((seed>>23)&31)-16)
 		rx+=dx
 		rz+=dz
 		width=1.09 if fringe==2 else .94
 		if hummocks and on_shelf(grade):
-			var fullness=stand_height(rx,rz,seed)
+			var fullness:=stand_height(rx,rz,seed)
 			h*=fullness
-			var move=bank_offset(rx,rz,seed)
+			var move:=bank_offset(rx,rz,seed)
 			dx=move.x
 			dz=move.y
 			rx=x+.5+dx

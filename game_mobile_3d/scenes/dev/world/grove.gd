@@ -713,18 +713,21 @@ func seed_strip(key:Vector2i,state:Array,rows:int=10):
 	var offset:Vector2i=map.offset
 	var origin:=(key.y-offset.y)*stride+key.x-offset.x
 	var sloped:bool=map.mode=="C"
+	var blades:bool=viewer and viewer.blades
+	var drifts:bool=blades and viewer.drifts and not sloped
+	var bushes:bool=viewer and viewer.bushes
 	var groups:Dictionary=state[0]
 	var start:int=state[1]
 	if start==0:rng.seed=hash(key)+710
 	else:rng.state=state[2]
-	var end=mini(50,start+rows)
+	var end:=mini(50,start+rows)
 	var cuts:PackedByteArray=yard_cuts.get(key,PackedByteArray()) if mowing else PackedByteArray()
 	var untended:=cuts.is_empty()
 	for j:int in range(start,end):
 		var line:=origin+j*stride
 		for i:int in 50:
-			var x=key.x+i
-			var z=key.y+j
+			var x:=key.x+i
+			var z:=key.y+j
 			var idx:=line+i
 			var k:int=pixels[3*idx]
 			var cut:float=0. if untended else cuts[50*j+i]/255.
@@ -737,7 +740,7 @@ func seed_strip(key:Vector2i,state:Array,rows:int=10):
 						var angle:=float((bits>>8)&255)*.02454
 						var size:=.41+.42*weight+.001*float((bits>>16)&255)
 						var loc:=Vector3(x+.5,heights[idx],z+.5)
-						if not untended and viewer and viewer.blades:
+						if not untended and blades:
 							if (bits&255)<weight*(189.-cut*126.):
 								if state.size()==3:state.append({})
 								viewer.tuft(state[3],4,loc,size,angle,false,0,maxf(.47,.54+.41*weight-.37*cut))
@@ -764,7 +767,7 @@ func seed_strip(key:Vector2i,state:Array,rows:int=10):
 						pos.z+=float(((slab>>21)&15)-8)*.025
 						var basis:=Basis(Vector3.UP,(slab>>8&7)*PI*.25).scaled(Vector3(wide*(1.07+.052*((slab>>25)&7)),size_y,wide*.84))
 						if not groups.has(18):groups[18]=[]
-						var slab_transform=Transform3D(basis,pos)
+						var slab_transform:=Transform3D(basis,pos)
 						if wet_stones:slab_transform=fit_riffle(slab_transform,heights[idx]+bed_depth)
 						groups[18].append(slab_transform)
 						continue
@@ -800,16 +803,16 @@ func seed_strip(key:Vector2i,state:Array,rows:int=10):
 			if k<=2 and pixels[3*idx+2]==255:continue
 			var row:=k>=6 and k<=8
 			if not row and rng.randf()>.68+.27*sin(x*.24+cos(z*.315)):
-				if (k==0 or k==2) and viewer and viewer.blades and viewer.drifts and not sloped and pixels[3*idx+2]<188:
+				if (k==0 or k==2) and drifts and pixels[3*idx+2]<188:
 					# Open short gaps along the same swaths as the taller fans.
 					if sin(x*.18+cos(z*.243))+cos(z*.133+x*.12)<-.81:continue
 					if state.size()==3:state.append({})
 					if cut<.49:viewer.understory(state[3],x,z,heights[idx],pixels[3*idx+1]%81!=0,pixels[3*idx+1])
 				continue
-			var y=heights[idx]
-			var p=Vector3(x+(.45 if row else .23+rng.randf()*.54),y,z+.24+rng.randf()*.52)
+			var y:=heights[idx]
+			var p:=Vector3(x+(.45 if row else .23+rng.randf()*.54),y,z+.24+rng.randf()*.52)
 			if sloped:p.y=height_at(p.x,p.z)-.04
-			var choice=rng.randf()
+			var choice:=rng.randf()
 			if row:
 				if pixels[3*idx+2]>127:p.z=z+.5+.12*(p.z-z-.5)
 				else:p.x=x+.5+.12*(p.x-x-.5)
@@ -822,9 +825,9 @@ func seed_strip(key:Vector2i,state:Array,rows:int=10):
 			elif k==10 and pixels[3*idx+1]>0:
 				# Correct the tuft relative to the curve rather than the block edge.
 				# The correction consumes no random values from adjacent lots.
-				var lateral=Vector2.from_angle((pixels[3*idx+1]-1)*TAU/254.-PI)
-				var off=(pixels[3*idx+2]-128)/32.+lateral.dot(Vector2(p.x-x-.5,p.z-z-.5))
-				var shift=lateral*clampf(-off*.86,-.64,.64)
+				var lateral:=Vector2.from_angle((pixels[3*idx+1]-1)*TAU/254.-PI)
+				var off:=(pixels[3*idx+2]-128)/32.+lateral.dot(Vector2(p.x-x-.5,p.z-z-.5))
+				var shift:=lateral*clampf(-off*.86,-.64,.64)
 				p.x=clampf(p.x+shift.x,x+.04,x+.96)
 				p.z=clampf(p.z+shift.y,z+.04,z+.96)
 				if sloped:p.y=height_at(p.x,p.z)-.04
@@ -835,12 +838,12 @@ func seed_strip(key:Vector2i,state:Array,rows:int=10):
 			elif k==18:
 				k=11 if choice>.94 else 14 if choice>.22 else 2
 			elif k==0 or k==2:
-				var swath=sin(x*.18+cos(z*.243))+cos(z*.133+x*.12)
+				var swath:=sin(x*.18+cos(z*.243))+cos(z*.133+x*.12)
 				if swath<.77 and choice>.056:k=4
 				elif choice>.39:k=14
 			elif k==3 or k==5:
 				if absf(x+474.5)<1.92 and z>=310 and z<316:continue
-				var clump=sin(x*.37+z*.14)+cos(z*.46)
+				var clump:=sin(x*.37+z*.14)+cos(z*.46)
 				if clump>.43 and pixels[3*idx+2]>=86 and choice<.66:k=17
 				elif choice>.89:k=12
 				elif choice>.51:k=15
@@ -852,7 +855,7 @@ func seed_strip(key:Vector2i,state:Array,rows:int=10):
 				if choice<.048:k=11
 				elif choice>.996 and map.kind(x+1,z)==1 and map.kind(x-1,z)==1 and map.ground(x+1,z)==y and map.ground(x-1,z)==y:k=13
 				elif choice>.989:k=16
-			var s=.66+rng.randf()*.62 if k!=13 else 1.
+			var s:=.66+rng.randf()*.62 if k!=13 else 1.
 			if damp_wood and k==13:
 				Deadfall.drop(map,x,z,y,groups)
 				continue
@@ -862,14 +865,14 @@ func seed_strip(key:Vector2i,state:Array,rows:int=10):
 				p.z=z+.5
 			if k==8:
 				# Preserve the random stream for the rest of the 50 m cell.
-				var cross_row=z if pixels[3*idx+2]>127 else x
-				var piled=(x<0 or (x>=234 and x<400)) and posmod(cross_row,9)==0
+				var cross_row:=z if pixels[3*idx+2]>127 else x
+				var piled:=(x<0 or (x>=234 and x<400)) and posmod(cross_row,9)==0
 				if piled:
-					var scale=Vector3(1.,.16+.88*s,.25+.71*s)
+					var scale:=Vector3(1.,.16+.88*s,.25+.71*s)
 					p.x=x+.5+(.32*choice-.16 if x>=0 else 0.)
 					p.z=z+.5+(.32*choice-.16 if x<0 else 0.)
 					k=19
-					var yaw=0. if x<0 else PI*.5
+					var yaw:=0. if x<0 else PI*.5
 					if not groups.has(k):groups[k]=[]
 					groups[k].append(Transform3D(Basis(Vector3.UP,yaw+(rng.randf()-.5)*.061).scaled_local(scale),p))
 					continue
@@ -878,33 +881,33 @@ func seed_strip(key:Vector2i,state:Array,rows:int=10):
 			# Dry fragments tumble onto the lower, grassy ledges. Preserve
 			# the draw sequence even when replacing tufts with scree.
 			if pixels[3*idx]<=2 and pixels[3*idx+2]>188 and k!=13:
-				var fraction=(pixels[3*idx+2]-189)/42.
+				var fraction:=(pixels[3*idx+2]-189)/42.
 				if choice<.74*fraction:k=12 if choice<.26*fraction else 15
 			if k==12 or k==15:
 				# Reuse the same two random draws even on bare shelves.
-				var size_bias=.57+.63*(.5+.5*cos(x*.51-z*.78+sin(z*.82)))
-				var angle=rng.randf()*PI
+				var size_bias:=.57+.63*(.5+.5*cos(x*.51-z*.78+sin(z*.82)))
+				var angle:=rng.randf()*PI
 				if pixels[3*idx]==15 and choice<.37 and size_bias<.94:continue
-				var radius=minf(size_bias,.905)
+				var radius:=minf(size_bias,.905)
 				p.x=clampf(p.x,x+.456*radius,x+1.-.456*radius)
 				p.z=clampf(p.z,z+.456*radius,z+1.-.456*radius)
 				if not groups.has(k):groups[k]=[]
 				groups[k].append(Transform3D(Basis(Vector3.UP,angle).scaled(Vector3(radius,s*size_bias,radius)),p))
 				continue
-			if sedge and k in [3,17]:
+			if sedge and (k==3 or k==17):
 				# Keep the bent leaves free to reach over a ledge but put
 				# every stem and its shadow on the same piece of gravel.
 				p.x=clampf(p.x,x+.32,x+.68)
 				p.z=clampf(p.z,z+.32,z+.68)
-			var yaw=rng.randf()*PI if k!=13 else 0.
-			if k==11 and viewer and viewer.bushes:
+			var yaw:=rng.randf()*PI if k!=13 else 0.
+			if k==11 and bushes:
 				if state.size()==3:state.append({})
 				viewer.shrub(state[3],p,s,yaw,pixels[3*idx+1]%81!=0)
 				continue
-			if viewer and viewer.blades and k in [0,1,2,4,14]:
+			if blades and (k<=2 or k==4 or k==14):
 				if state.size()==3:state.append({})
-				var on_edge=not sloped and pixels[3*idx]<=2 and pixels[3*idx+1]%81!=0
-				var profile=viewer.bank_profile(pixels,idx,stride,k) if on_edge else 0
+				var on_edge:=not sloped and pixels[3*idx]<=2 and pixels[3*idx+1]%81!=0
+				var profile:int=viewer.bank_profile(pixels,idx,stride,k) if on_edge else 0
 				if cut>.61 and choice<.62*cut:continue
 				viewer.tuft(state[3],k,p,s,yaw,on_edge,profile,1.-(.55 if mowing==3 else .76)*cut,pixels[3*idx+1])
 				continue
