@@ -187,6 +187,54 @@ func district(w):
 	await frames(3)
 	quit(1 if faults else 0)
 
+func check_beam(w):
+	var beam=w.look.sun_air
+	var valley=w.valley
+	w.teleport(-426.,-514.)
+	w.set_hour(390)
+	await frames(24)
+	var sun=w.lighting.sun.global_basis.z
+	var home=valley.sky_start
+	var before=beam.uploads
+	await frames(20)
+	check_value("stationary",before,beam.uploads)
+	var whole=[]
+	var fringe=[]
+	var tested=0
+	var rid=beam.texture.get_rid()
+	for step in [Vector2i(4,0),Vector2i(0,-4),Vector2i(-3,-5),Vector2i(-6,3),Vector2i(1,-1),Vector2i.ZERO,Vector2i(40,50),Vector2i(-45,3)]:
+		var at=home+step
+		beam.project(at,valley.span,valley.top,valley.sky_plane,sun)
+		fringe.append(beam.upload_us)
+		var candidate=beam.cache.duplicate()
+		beam.cache.clear()
+		beam.project(at,valley.span,valley.top,valley.sky_plane,sun)
+		whole.append(beam.upload_us)
+		for i in beam.WIDTH:
+			var pixels=candidate[i].get_data()
+			check_value("air overlap",pixels==beam.cache[i].get_data(),true)
+			tested+=pixels.size()
+		check_value("persistent grid",rid,beam.texture.get_rid())
+	beam.revision=-1
+	for t in [390,480,720,930,1050,1140,1260]:
+		w.set_hour(t)
+		await frames(7)
+		check_value("beam response",beam.parameters.slice(0,4),w.look.row.sunlight)
+		if t==930:
+			w.sunpath()
+			await frames(7)
+			check_value("sun moved",beam.previous.is_equal_approx(w.lighting.sun.global_basis.z),true)
+			w.sunpath()
+			await frames(7)
+			for layer in [0,1,2,0]:
+				valley.show_nature(layer)
+				await frames(7)
+				check_value("beam live",beam.parameters[3]>0.,layer!=2)
+	print("PROOF sun transport ",tested," recast ",whole," fringe ",fringe," failures ",faults.size())
+	w.queue_free()
+	await frames(4)
+	quit(1 if faults else 0)
+
 func follow_mist(w):
 	var valley=w.valley
 	var viewer=valley.flora.viewer
@@ -260,6 +308,9 @@ func run():
 		return
 	if "roadside" in OS.get_cmdline_user_args():
 		await roadside(w)
+		return
+	if "sun_grid" in OS.get_cmdline_user_args():
+		await check_beam(w)
 		return
 	if "sky_steps" in OS.get_cmdline_user_args():
 		await follow_mist(w)

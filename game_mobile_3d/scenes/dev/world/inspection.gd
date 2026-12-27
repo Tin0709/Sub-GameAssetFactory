@@ -1120,6 +1120,27 @@ func run(w,path):
 			Engine.time_scale=speed
 			air.path_light_provider=original
 		return
+	if "beam_pair" in w.args:
+		var v=w.valley.flora.viewer
+		if v and v.blades:still_grass(v)
+		var beam=w.look.sun_air
+		var field=w.look.mist.effect
+		var before=field.directional_provider
+		for key in ["fir","lawn","grove","street"]:
+			fog_camera(w,key)
+			await wait_frames(29)
+			var speed=Engine.time_scale
+			Engine.time_scale=0.
+			for m in [390,480,720,930,1050,1260]:
+				w.set_hour(m)
+				await wait_frames(8)
+				print("BEAM ",key," ",m," ",beam.parameters[3]," upload ",beam.upload_us," total ",beam.uploads)
+				for label in ["absent","loaded","again"]:
+					field.directional_provider=before if label=="loaded" else func():return beam.unlit
+					await snap(w,path,"%s-%s-%04d"%[label,key,m])
+			Engine.time_scale=speed
+			field.directional_provider=before
+		return
 	if "sky_pair" in w.args:
 		var v=w.valley.flora.viewer
 		if v and v.blades:still_grass(v)

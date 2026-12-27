@@ -70,6 +70,8 @@ func run():
 		if record:frames.append(row)
 		if minute not in checks:continue
 		if "probe" in args:
+			var shaft=sc.directional_air
+			print("SHAFT ",minute," ",shaft.available()," ",shaft.parameters().slice(0,8)," ",sc._directional_mist_response())
 			print("FIXTURE ",minute," ",sc._path_air_source()," ",sc.air_field().get("valid",false)," ",sc._lighting_scale(&"forest_path_air")," ",sc._lighting_scale(&"forest_path_air_beam"))
 			print("PROBE ",minute," on ",sc._player_light.shadow_enabled," opacity ",sc._player_light.shadow_opacity," buffer ",sc.mist._lantern_grid().size()," add ",row.regions," sky ",sc.mist.has_sky_field())
 			if minute==1260:print("PROBE night ",row.mist)

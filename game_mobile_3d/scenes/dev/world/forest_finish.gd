@@ -60,6 +60,7 @@ var last_y=INF
 var sky_key=Vector3.ZERO
 var fog_on=true
 var follow_sky=false
+var sun_air=preload("sunlit_air.gd").new()
 var pockets=preload("forest_banks.gd").new()
 
 func set_requested(value):requested=value
@@ -113,6 +114,8 @@ func setup(w):
 	w.camera.add_child(mist)
 	mist.setup()
 	if w.valley.sky_air:mist.set_sky_field(w.valley.sky_air,canopy_live)
+	if not w.valley.sky_plane.is_empty() and "flat_beam" not in w.args:
+		sun_air.attach(mist.effect)
 	pockets.setup(w.valley,w.args)
 	mist.lantern_light=_player_light
 	mist.path_light_provider=road_light
@@ -468,9 +471,13 @@ func update_fog(dt:=0.):
 				settings.scatter_energy*=1.+.36*n*weight
 			settings.linear_scatter_rgb=settings.linear_scatter_rgb.lerp(green,n*.74)
 			if settings.has("depth_scatter_color"):settings.depth_scatter_color*=1.-.48*n
-		follow_sky=settings.get("sky_scatter_source",Vector4.ZERO).w>0. or settings.get("canopy_scatter_occlusion",Vector2.ZERO).x>0.
+		follow_sky=(sun_air.texture and row.has("sunlight") and row.sunlight[3]>0.) or settings.get("sky_scatter_source",Vector4.ZERO).w>0. or settings.get("canopy_scatter_occlusion",Vector2.ZERO).x>0.
 		mist.publish(settings,foot,row.base+plane-row.spawn_y,elapsed,true,row.radius)
-	if follow_sky and canopy_live():level.valley.follow_cover(foot)
+	var live=canopy_live() and fog_on
+	var beam=live and sun_air.texture and row.has("sunlight") and row.sunlight[3]>0. and level.lighting.sun.shadow_enabled
+	if follow_sky and live:level.valley.follow_cover(foot)
+	if beam or sun_air.parameters[3]>0.:
+		sun_air.bind(level.valley,row,level.lighting.sun.global_basis.z,beam)
 	pockets.follow(Vector2(foot.x,foot.z),mist,row,refresh)
 	if _player_light.visible:mist.set_warm_emitter(_player_light.global_position)
 	else:mist._actor=foot
