@@ -185,6 +185,16 @@ func pose(w,entry):
 	w.street.pitch=-asin(diff.normalized().y)
 	w.valley.refresh(w.fly,true)
 const MILL_BLOCK={
+	"knob_heart":[-305,47.5,-500,-321,43,-504],
+	"knob_crown":[-302,66,-476,-375,42,-506],
+	"knob_sun":[-326,63,-472,-365,43,-510],
+	"knob_bluff":[-347,54,-472,-357,44,-507],
+	"knob_brook":[-362.5,0,-497],
+	"knob_sip":[-374,0,-493],
+	"knob_source":[-318.5,0,-501.5],
+	"knob_ford":[-362.5,0,-502.5],
+	"knob_pool":[-373,45.62,-493,-388,43,-511],
+	"knob_loft":[-320,73,-457,-375,44,-540],
 	"knob_air":[-322,94,-446,-387,43,-503],
 	"knob_mist":[-421,72,-439,-378,43,-528],
 	"knob_clearing":[-303,73,-456,-384,44,-511],
