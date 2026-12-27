@@ -45,7 +45,7 @@ func build(world):
 				var bank=line.dot(along)-stream
 				# Continue the angle of the stream on the survey. Bend the
 				# bank as well as the water and leave the two roads straight.
-				var bend=-29.*sin(.027*d)-13.*sin(.013*d)
+				var bend=-43.*sin(.015*d)-36.*sin(.007*d)
 				var turn=1.-smoothstep(14.,143.,absf(bank))
 				var p=line+away*d+along*(delta+turn*bend)
 				var before=line-along
@@ -55,6 +55,8 @@ func build(world):
 				var lane=absf(across-road)
 				var brook=absf(bank)
 				var clearing=0. if world.kind(line.x,line.y) in [1,15] else 1.-smoothstep(21.,133.,d)
+				if brook<41.:clearing*=1.-.47*smoothstep(3.,73.,d)
+				if clearing>0.:clearing*=1.-.27*smoothstep(0.,54.,d)*sin(.172*p.x+.087*p.y)
 				var water=-1.55 if side==0 else -4.05
 				if world.kind(line.x,line.y)==4:edge=maxf(edge,water)
 				var ridge=sin(.014*p.x+.024*p.y)+.69*cos(.022*p.x-.012*p.y)+.45*sin(.041*p.y+.039*p.x)
@@ -81,8 +83,18 @@ func build(world):
 							var s=rng.randf_range(.59,1.24)
 							var xz=rng.randf_range(.77,1.18)
 							var fir=anchor.y>16. or rng.randf()<.37
+							var bits=absi(hash(Vector2i(floori(anchor.x),floori(anchor.z))))
+							var variety=(bits%100)
+							var clearing_age=.5+.5*cos(.082*anchor.x+.061*anchor.z+sin(anchor.x*.04))
+							if variety<int(4.+clearing_age*10.):fir=false
+							var red=not fir and variety<3
+							var fade=clampf(d/172.,.0,1.)
+							var shade=lerpf(.68,1.01,fade)*(.74+.6*(bits%51)/50.)
+							var tone=Vector3(.32,.109,.017) if red else Vector3(.02,.071,.026) if fir else Vector3(.133,.186,.034)
+							tone*=shade
+							s*=.74+.38*clearing_age
 							rows[(i-1)/stride].append_array(PackedFloat32Array([xz,0,0,anchor.x,0,s,0,anchor.y-.29,0,0,xz,anchor.z,
-								.039 if fir else .131,.114 if fir else .189,.039,.1 if fir else .3]))
+								tone.x,tone.y,tone.z,.1 if fir else .3]))
 		# The fan at each end has very different bounds. Split along
 		# the edge for frustum culling without reseeding trees or splitting UVs.
 		for start in range(0,count-1,stride):
