@@ -48,7 +48,7 @@ vec3 lab_grass_blast_bend(vec3 root, float height) {
 		float gap = i < blast_cylinder_count
 			? (length(local) - 1.0) * min(half_span.x, half_span.y)
 			: length(max(abs(local) - vec2(1.0), vec2(0.0)) * half_span);
-		freedom = min(freedom, smoothstep(0.30, 0.85, gap));
+		freedom = min(freedom, smoothstep(0.34, 0.52, gap));
 	}
 	return bend * freedom;
 }
