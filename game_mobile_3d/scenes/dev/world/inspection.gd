@@ -2718,6 +2718,7 @@ func measure(w,path):
 			shots=["corner","rear","parking","front","walk","bay"]
 			if "wash_cost" in w.args:shots=["branch","basin","fan","feet","swale","brook"]
 			if "elm_cost" in w.args:shots=["elm_strip","mann","mann_jade","webb_foot","webb_yard","boyd_foot"]
+			if "upper_cost" in w.args:shots=["wells_front","sloan_gate","sloan_path","tricycle","laurel_view","steps_tall","upper_wade","upper_shingle","steps_bar"]
 			if "east_cost" in w.args:shots=["street_ref","pump_jade","garage_eye","post_apron","east_walk","postal_dispatch"]
 		if "sprint" in w.args:shots=["travel","boost"]
 		if "narrow" in w.args:w.valley.frame_budget_usec=640
