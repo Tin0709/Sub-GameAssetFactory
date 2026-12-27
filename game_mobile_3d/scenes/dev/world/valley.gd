@@ -260,6 +260,40 @@ func paint_shelves(data:PackedByteArray)->int:
 		at=data.find(15,at+1)
 	return count
 
+# Footpaths carry no signed wheel coordinate. On the uploaded copy only,
+# count the turf quadrants at each corner (4 x 2 bits). Crossing a 50 m
+# cell changes neither the samples nor the placement of any blade.
+func footpath_ink(data:PackedByteArray,steps:=true)->int:
+	var count=0
+	var stride=span.x
+	var at=data.find(9)
+	while at>=0:
+		if at%3==0 and land[at+1]==0:
+			var idx=at/3
+			var x=idx%stride
+			var z=idx/stride
+			var nib=0
+			for j in [-1,1]:
+				for i in [-1,1]:
+					var dx=clampi(x+i,0,stride-1)-x
+					var dz=(clampi(z+j,0,span.y-1)-z)*stride
+					var cover=int(land[(idx+dx)*3]<3)+int(land[(idx+dz)*3]<3)+int(land[(idx+dx+dz)*3]<3)
+					nib=(nib<<2)|cover
+			data[at+2]=nib
+			if steps:
+				# 20..27 are yard tiles. Reserve 28 on the GPU only.
+				var digits=0
+				var step=1
+				for other in [idx-1 if x>0 else idx,idx+1 if x+1<stride else idx,idx-stride if z>0 else idx,idx+stride if z+1<span.y else idx]:
+					var delta=top[other]-top[idx]
+					if absf(delta)>.31:digits+=step if delta>0. else 2*step
+					step*=3
+				data[at]=28
+				data[at+1]=digits+81*posmod(roundi(top[idx]*2.),3)
+			count+=1
+		at=data.find(9,at+1)
+	return count
+
 func upload_survey(plan):
 	# Upload once, after both the canopy and building passes.
 	var data:PackedByteArray=land
@@ -285,6 +319,11 @@ func upload_survey(plan):
 		var mowing="straight_lawns" not in args and "mow_lanes" not in args and "mow_pockets" not in args
 		var compact=version==3. and "woods_path" not in args
 		var climate=0. if not compact or "uniform_hay" in args else .55 if "pale_hay" in args else 1. if "gold_hay" in args else .84
+		if version==3. and "block_paths" not in args:
+			var count=footpath_ink(data,"dry_steps" not in args)
+			var style=1. if "faint_paths" in args else 2. if "wild_paths" in args else 3.
+			for ground in [mat,park]:ground.set_shader_parameter("footpath",style)
+			print("Footpath edges ",count)
 		flora.park_lawns(plan.yards)
 		var mass=woodline(version==3.,compact,mowing,climate>0.)
 		for ground in [mat,park]:

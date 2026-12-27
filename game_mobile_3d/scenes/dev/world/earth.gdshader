@@ -75,6 +75,7 @@ vec3 paint_shale(vec3 color,float value){
 uniform sampler2D thicket : filter_linear_mipmap,repeat_disable;
 uniform float woodline=0.;
 uniform float shelves=0.;
+uniform float footpath=0.;
 uniform bool lawn_edge=false;
 uniform float catchment=0.;
 float root_distance(vec2 local,float byte_code){
@@ -91,6 +92,11 @@ void fragment(){
  NORMAL=mat3(VIEW_MATRIX)*n;
  vec3 loc=texture(survey,(p.xz-domain.xy-n.xz*.012)/domain.zw).rgb;
  int stored=int(round(loc.r*255.));
+#ifdef HOMESTEAD
+ bool footstep=stored==28;
+ float step_code=round(loc.g*255.);
+ if(footstep){stored=9;loc.g=0.;}
+#endif
  int k=stored>=20 ? 13 : clamp(stored,0,19);
  vec2 plane=abs(n.y)>.52?p.xz:vec2(p.x+p.z,p.y);
  vec4 marks16=texture(fleck,plane*.125)-.5;
@@ -139,6 +145,7 @@ void fragment(){
  float code=round(loc.g*255.);
  bool ledged=bank;
 #ifdef HOMESTEAD
+ if(footstep){ledged=true;code=step_code;}
  if(k==15 && shelves>0.){
     ledged=true;
     ao=1.-floor(code/81.)*.1;
@@ -340,7 +347,7 @@ void fragment(){
  if(k==9 || k==10){
     float wear=clamp(.39+broad*.41+patchwork*.59,0.,1.);
     dye=mix(dye,vec3(.75,.616,.411),wear*.39);
-    ao=1.;
+    ao=1.-recess*.214;
     if(loc.g>.001){
         float angle=(loc.g*255.-1.)*(TAU/254.)-PI;
         vec2 lateral=vec2(cos(angle),sin(angle));
@@ -372,7 +379,36 @@ void fragment(){
     dye=paint_loam(mix(dye,loam,abs(n.y)>.52?.29:.6),ink.g);
     if(abs(n.y)<.42)dye*=.88;
 #ifdef HOMESTEAD
-    if(woodline>2.5 && loc.g<.001 && abs(n.y)>.52 && detail>0.){
+    if(footpath>0. && k==9 && loc.g<.001 && (footstep || abs(n.y)>.52)){
+       vec2 street=(floor((p.xz-n.xz*.012)*16.)+.5)/16.;
+       vec4 coverage=mod(floor(round(loc.b*255.)/vec4(64.,16.,4.,1.)),4.)/3.;
+       vec2 uv=fract(street);
+       vec2 edge=mix(coverage.xy,coverage.zw,uv.y);
+       float mass=mix(edge.x,edge.y,uv.x);
+       float chatter=grain*.053+.13*mottled+.23*ink.g+.17*ink.r+.11*broad;
+       float fringe=smoothstep(.11,.64,mass+detail*chatter);
+       if(footpath<1.5)fringe=smoothstep(.24,.75,mass+detail*chatter*.77);
+       if(footpath>1.5 && footpath<2.5)fringe=smoothstep(.048,.49,mass+detail*chatter*1.38);
+       vec2 belt=textureLod(thicket,(street+.5-domain.xy)/domain.zw,.78).rg;
+       float stand=smoothstep(.59,.91,belt.r+.085*broad);
+       float straw=smoothstep(.54,.88,belt.g+.14*mottled);
+       vec3 verge=mix(mix(lawn,seed_head,straw),shade,stand);
+       vec3 moss=paint_turf(verge,ink.r*.85,broad*.55+patchwork*.46);
+       if(abs(n.y)<.52){
+           // Grass hangs off unwalked corners while the tread stays clay.
+           float depth=mod(floor(step_code/81.)*.5-p.y+.00002,1.5);
+           float level=floor(depth*16.)*.0625;
+           float sod=.094+floor((ink.a+.46)*4.)*.0625+.076*mottled;
+           float turn=1.-smoothstep(.024,.2,depth);
+           dye=paint_loam(loam,ink.g)*(.77+.18*turn);
+           dye*=1.-.18*fringe*step(sod,level)*(1.-step(sod+.0625,level));
+           fringe*=1.-step(sod,level);
+           moss*=.79+.18*turn;
+           NORMAL=mat3(VIEW_MATRIX)*normalize(n+vec3(0.,.08+turn*.51,0.));
+       }
+       dye=mix(dye,moss,fringe*.958);
+       woodland=stand*fringe;
+    }else if(woodline>2.5 && loc.g<.001 && abs(n.y)>.52 && detail>0.){
        // Preserve the walked centre. Let leaf litter and moss interrupt
        // only the dusty outer pixels bordering undisturbed ground.
        vec2 uv=fract(center)-.5;

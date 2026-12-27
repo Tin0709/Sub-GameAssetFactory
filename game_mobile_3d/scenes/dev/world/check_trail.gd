@@ -3,6 +3,46 @@ extends SceneTree
 func _initialize():
 	run.call_deferred()
 
+# Verify both sides of the survey-to-shader boundary, including paths
+# crossing a stream cell. Wheel tracks and the CPU map keep all bytes.
+func check_footprint(v):
+	var data=v.land.duplicate()
+	var encoded=v.footpath_ink(data)
+	var corners={}
+	var edges=0
+	var cells=0
+	var steps=0
+	for idx in v.top.size():
+		var at=3*idx
+		if v.land[at]!=9 or v.land[at+1]!=0:
+			if data[at]!=v.land[at] or data[at+1]!=v.land[at+1] or data[at+2]!=v.land[at+2]:return false
+			continue
+		if data[at]!=28 or v.land[at+2]!=0:return false
+		var pos=Vector2i(idx%v.span.x,idx/v.span.x)+v.offset
+		var y=v.top[idx]
+		var code=data[at+1]
+		for dir in [Vector2i.LEFT,Vector2i.RIGHT,Vector2i.UP,Vector2i.DOWN]:
+			var d=v.ground(pos.x+dir.x,pos.y+dir.y)-y
+			var expected=1 if d>.31 else 2 if d<-.31 else 0
+			if code%3!=expected:return false
+			if expected:steps+=1
+			code/=3
+		if code!=posmod(roundi(y*2),3):return false
+		var bits=data[at+2]
+		for delta in [Vector2i.ONE,Vector2i.DOWN,Vector2i.RIGHT,Vector2i.ZERO]:
+			var corner=pos+delta
+			if not corners.has(corner):
+				var n=0
+				for side in [Vector2i.ZERO,Vector2i.UP,Vector2i.LEFT,-Vector2i.ONE]:
+					n+=int(v.kind(corner.x+side.x,corner.y+side.y)<3)
+				corners[corner]=n
+			if bits%4!=corners[corner]:return false
+			bits/=4
+			if posmod(corner.x,50)==0 or posmod(corner.y,50)==0:edges+=1
+		cells+=1
+	print("Footpaths ",cells," corners ",corners.size()," border samples ",edges," step edges ",steps)
+	return encoded==cells and steps>0 and edges>0
+
 func run():
 	change_scene_to_file("res://scenes/dev/world/World.tscn")
 	await scene_changed
@@ -10,6 +50,9 @@ func run():
 	var p=world.street.player
 	var failed=false
 	var args=OS.get_cmdline_user_args()
+	if "footprint" in args:
+		quit(0 if check_footprint(world.valley) else 1)
+		return
 	if "walks" in args:
 		var routes={
 			"west":[[-80.16,30.16],[-80.16,147.08],[-36,147.08]],
