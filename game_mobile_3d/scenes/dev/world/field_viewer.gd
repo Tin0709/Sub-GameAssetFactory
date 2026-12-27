@@ -113,6 +113,21 @@ func link_ground(wash,reach=0):
 		float lift=creek_tips?1.-smoothstep(2.7,6.2,length(MODELVIEW_MATRIX[3].xyz)):0.;
 		VERTEX.xz=mix(VERTEX.xz,UV2.xy,(.118+.146*lift)*u*u);
 		VERTEX.y+=u*h*.055*lift;
+		if(creek_part>0. && PROJECTION_MATRIX[3][3]<.5){
+			// A close perspective lens would slice through the flared tips.
+			// Lower the whole tuft around its own foot, leaving a narrow
+			// foreground fringe. Never move the upright gameplay silhouette.
+			vec3 eye=INV_VIEW_MATRIX[3].xyz-MODEL_MATRIX[3].xyz;
+			float open=1.-smoothstep(.22,2.55,length(eye.xz));
+			float step_up=1.-smoothstep(1.18,2.12,abs(eye.y));
+			float bow=creek_part*open*step_up;
+			VERTEX.y*=1.-bow;
+			float tip=fract(dot(slope,vec2(5.47,7.19))+INSTANCE_CUSTOM.r);
+			float tuck=creek_stems*lift;
+			VERTEX.xz*=1.-.23*bow-tuck*mix(.32,.064,u);
+			VERTEX.xz+=tuck*h*u*slope*(tip*.21-.24);
+			VERTEX.y-=tuck*h*(1.-u)*(.023+.069*tip);
+		}
 		}
 	}
 	if(splayed_rest_motion){""")
@@ -207,6 +222,21 @@ func link_ground(wash,reach=0):
 		float rake=smoothstep(16.*z,42.*z,width)*(1.-smoothstep(2.35,5.2,z));
 		ALPHA*=1.-rake;
 		ALBEDO*=1.-rake*.31;
+		if(creek_tips && creek_stems>0. && height_fraction<.61){
+			// Continue the cut of the upper blades down to the sward.
+			// Vary each notch in texture space, never from the wind position.
+			float lane=UV.x*float(textureSize(atlas,0).x)/2.45;
+			float pen=fract(floor(lane)*.613+.17);
+			float row=height_fraction*15.;
+			float foot=2.+floor(3.*fract(pen*3.73));
+			float split=abs(fract(lane)-.49);
+			float edge=.054+.24*min(.65,creek_width);
+			float base=(1.-smoothstep(.16,.53,creek_width))*(1.-smoothstep(1.55,3.72,z));
+			float nick=smoothstep(.375-edge,.375+edge,split)*(1.-smoothstep(foot,foot+3.,row));
+			ALPHA*=1.-base*nick*creek_stems*(.3+.65*pen);
+			float fold=(.36*(pen-.5)-.13)*(.84+.16*step(.32,fract(lane)));
+			ALBEDO*=1.+creek_stems*base*(1.-smoothstep(.22,.6,height_fraction))*fold*vec3(1.24,.98,.44);
+		}
 	}"""
 				src=src.replace("if(ground_mask_enabled){","""float creek_width=fwidth(UV.x)*float(textureSize(atlas,0).x);
 	"""+rake+"""
@@ -231,6 +261,9 @@ func link_ground(wash,reach=0):
 uniform vec2 creek_comb=vec2(.4,.57);
 uniform bool creek_tips=false;
 uniform float creek_plane=0.;
+uniform float creek_part=0.;
+uniform float creek_hollow=0.;
+uniform float creek_stems=0.;
 uniform float sole_grade=0.;
 uniform bool creek_upright=false;
 uniform float creek_tuck=0.;
@@ -273,6 +306,14 @@ varying vec3 foliage_world;""")
 				color=mix(color,moss*moss*mix(vec3(1.075,.933,.751),vec3(1.045,.681,.531),stand),bed*sole_grade*.947);
 			}
 		}
+		// Give the bases a cool occlusion ramp in the foreground. A tuft
+		// that bends under the lens stays shaded below the neighbouring tips.
+		if(PROJECTION_MATRIX[3][3]<.5 && creek_hollow>0. && -VERTEX.z<6.8){
+			float near=1.-smoothstep(1.32,6.8,-VERTEX.z);
+			float sunlit=smoothstep(.29,.99,height_fraction);
+			float shade=near*creek_hollow*(1.-.88*sunlit);
+			color*=1.-shade*vec3(.77,.645,.31);
+		}
 		if(creek_upright && crest_gain.g>0.){
 			float shoot=smoothstep(.09,.81,height_fraction);
 			color*=vec3(1.)+sole_grade*(shoot*crest_gain-vec3(.12,.094,.09));
@@ -288,6 +329,10 @@ varying vec3 foliage_world;""")
 		var upright=carpet_grade>0 and drifts and "straight_fans" not in args
 		mat.set_shader_parameter("creek_upright",upright)
 		mat.set_shader_parameter("creek_tuck",.21 if carpet_grade>1 else 0.)
+		if "tall_grass" not in args:
+			mat.set_shader_parameter("creek_part",.39)
+			mat.set_shader_parameter("creek_stems",.49)
+			mat.set_shader_parameter("creek_hollow",.55)
 		var gain=Vector3(.56,.56,.63) if "cool_tips" in args else Vector3(.61,.71,.48)
 		mat.set_shader_parameter("crest_gain",gain if carpet_grade>1 and "raw_tips" not in args else Vector3.ZERO)
 		mat.set_shader_parameter("creek_wash",wash)

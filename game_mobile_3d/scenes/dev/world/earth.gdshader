@@ -402,6 +402,13 @@ void fragment(){
         float weight=smoothstep(.0,.136,min(edge.x,edge.y))*(1.-smoothstep(.036,.143,footprint));
         float soft=1.-smoothstep(.075,.493,d);
         weight*=1.-smoothstep(34.,55.,length(CAMERA_POSITION_WORLD-p));
+        // At eye height the fan opens, exposing the pixel lawn beneath
+        // the tips. Keep their footprint cool, fading out before midrange.
+        if(PROJECTION_MATRIX[3][3]<.5){
+            float close=1.-smoothstep(1.5,6.8,-VERTEX.z);
+            float pool=(1.-smoothstep(.18,.645,d))*weight*close*leaf_bed;
+            dye*=1.-vec3(.56,.41,.19)*pool;
+        }
         ao*=1.-leaf_bed*weight*soft;
     }
  }
