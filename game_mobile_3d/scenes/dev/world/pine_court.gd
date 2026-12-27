@@ -37,11 +37,11 @@ static func approach(path):
 	# left the NE corner uncovered and clipped its width at the centre line.
 	path.slab(82.696,89.504,-52.20,-45.8,p.ROAD,-.016)
 	path.slab(82.696,89.504,-45.8,-44.37,"958a7c",-.019)
-	for s in [-1.,1.]:
-		p.box(86.10+s*3.494,.031,-48.73,.178,.176,7.0,"b6ab95")
+	# Only the outside return is raised. The west edge is the through lane.
+	p.box(89.594,.031,-48.70,.178,.176,7.0,"b6ab95")
 	p.box(86.10,.033,-52.289,7.163,.175,.178,"b6ab95")
 	# Oak sidewalk and a short path to the porch, not another forecourt.
-	path.walk(63.,82.51,-45.8,-44.18)
+	path.walk(63.,82.696,-45.8,-44.18)
 	path.walk(69.105,70.775,-44.18,-38.53,true)
 	path.walk(63.,64.53,-44.18,-38.56,true)
 	# The painted crossing points at the office. Stop before the stoop.
@@ -52,8 +52,8 @@ static func approach(path):
 	path.slab(63.,65.32,-38.56,-36.15,"988c7e",-.008)
 	path.slab(63.,65.32,-36.15,-31.62,"a29889",-.005)
 	# Low scupper on the driveway shoulder.
-	p.box(82.042,.01,-44.979,.667,.027,.945,"4e5048")
-	for i in 7:p.box(82.04,.03,-45.359+i*.128,.607,.022,.045,"908d78")
+	p.box(82.042,-.025,-46.048,.877,.026,.423,"4e5048")
+	for i in 7:p.box(81.67+i*.124,-.005,-46.048,.048,.015,.374,"908d78")
 
 static func plant(p):
 	if not p.street_canopy.is_valid() or "open_gardens" in OS.get_cmdline_user_args():return
@@ -63,7 +63,7 @@ static func plant(p):
 	Beds.mulch(p,68.02,-41.48,.93,.66)
 	Beds.mulch(p,75.22,-40.369,4.29,.93)
 	Beds.mulch(p,74.01,-39.60,2.13,.632)
-	Beds.tree(p,66.49,-40.28,6.59,.83,3)
+	Beds.tree(p,65.83,-40.33,6.27,.78,3)
 	for mark in [[65.67,-39.62,.79],[67.27,-40.67,.94],[67.78,-39.71,.61],
 			[73.29,-39.63,.65],[74.1,-40.25,.75],[75.64,-40.32,.58],[76.89,-40.37,.79]]:
 		Beds.plant(p,mark[0],mark[1],Beds.SHRUB,mark[2],mark[0])

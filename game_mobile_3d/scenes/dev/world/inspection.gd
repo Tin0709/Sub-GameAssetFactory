@@ -185,6 +185,9 @@ func pose(w,entry):
 	w.street.pitch=-asin(diff.normalized().y)
 	w.valley.refresh(w.fly,true)
 const MILL_BLOCK={
+	"pine_anglers":[77.4,1.6,-34.8,80.3,1.2,-29.5],
+	"pine_room_walk":[79.3,0,-32.58],
+	"pine_bend":[84,6.8,-58,86,.41,-44],
 	"pine_court":[96,10,-57,76,2,-29],
 	"pine_guest":[78.03,1.54,-35.7,81.2,1.29,-30],
 	"pine_last":[89,1.6,-37,96,1.9,-31],
@@ -2857,6 +2860,7 @@ func measure(w,path):
 			if "wash_cost" in w.args:shots=["branch","basin","fan","feet","swale","brook"]
 			if "elm_cost" in w.args:shots=["elm_strip","mann","mann_jade","webb_foot","webb_yard","boyd_foot"]
 			if "upper_cost" in w.args:shots=["wells_front","sloan_gate","sloan_path","tricycle","laurel_view","steps_tall","upper_wade","upper_shingle","steps_bar"]
+			if "pine_cost" in w.args:shots=["pine_hollow","pine_guest","pine_room","pine_walk","pine_park","pine_lane"]
 			if "briar_cost" in w.args:shots=["briar_tower","briar_eye","briar_scale","briar_bill","briar_jade","briar_park"]
 			if "glade_cost" in w.args:shots=["knob_gap","knob_mist","knob_brook","knob_spring","knob_sip","knob_east"]
 			if "clinic_cost" in w.args:shots=["clinic_strip","clinic_entry","clinic_foot","clinic_park","sheriff_row","ambulance_canopy","ambulance_jade","green_front","green_jade","clinic_north"]
