@@ -34,6 +34,10 @@ static func build(county):
 	for z in [-8.28,-10.76]:
 		for x in [5.42,8.28]:
 			p.patch(x,z,2.829,2.451,"a49883" if z> -9 else "a59988",.002)
+	# The new slab returns to the open bay alongside the lift.
+	for i in 3:
+		p.patch(2.322,-7.506-i*1.78,3.305,1.75,"ada08b" if i==1 else "a69784",.009)
+	for x in [.55,3.85]:p.patch(x,-9.285,.081,5.221,GOLD,.016)
 	for side in [-1,1]:
 		p.patch(6.85+side*2.741,-9.49,.084,4.69,GOLD,.013)
 		p.patch(6.85+side*2.19,-11.798,1.01,.078,GOLD,.013)
@@ -54,7 +58,8 @@ static func weigh_walk(p):
 	p.patch(-7.6,13.25,1.56,8.91,"796952",.006)
 	for i in 5:
 		p.patch(-7.6,9.686+i*1.782,1.558,1.752,["b8ad98","b1a794","b4a994"][i%3],.023)
-	p.patch(-7.11,18.315,2.54,1.218,"b7ab94",.021)
+	p.patch(-7.6,18.315,1.56,1.218,"b7ab94",.021)
+	p.patch(-7.6,19.562,1.557,1.237,"b1a794",.021)
 	# The grate drains towards the yard, clear of the scale house threshold.
 	p.patch(-7.61,9.54,1.332,.289,"43423a",.029)
 	for i in 11:p.patch(-8.21+.12*i,9.54,.041,.286,"7c7669",.035)
@@ -85,7 +90,13 @@ static func board(county,inbound):
 	p.box(0,1.392,.18,1.735,.652,.028,TEAL if inbound else "8d3a30")
 	county.road_label("TRUCKS IN" if inbound else "EXIT ONLY",Vector3(0,1.463,.207),.00668)
 	p.box(0,1.216,.204,1.48,.041,.019,GOLD)
-	if not inbound:
+	if inbound:
+		# Turn toward the office after entering. In the reverse frame
+		# (northbound driver's view) east is to the driver's right.
+		p.box(0,.809,.118,1.601,.355,.104,WOOD)
+		p.box(0,.807,.179,1.546,.309,.032,TEAL)
+		county.road_label("OFFICE  >",Vector3(0,.813,.203),.00567)
+	else:
 		p.box(0,1.365,-.119,1.789,.632,.1,"8d3a30")
 		p.frame=p.frame.rotated_local(Vector3.UP,PI)
 		county.road_label("STOP",Vector3(0,1.37,.18),.0099)

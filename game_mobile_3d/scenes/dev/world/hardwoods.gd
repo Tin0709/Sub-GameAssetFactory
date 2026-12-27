@@ -7,6 +7,7 @@ const CREAM_TRIM="eee2be"
 const IRONWOOD="654431"
 const SIGNAL="edb43e"
 const BAND="313c3f"
+var shipping=false
 
 func build_lot(id:String,defer_fit:=false):
 	super.build_lot(id,defer_fit)
@@ -44,8 +45,24 @@ func build_plan():
 	# Rear timber knee walls with an opening to reach the north loading lane.
 	for x in [-7.96,0.,7.96]:
 		var span=10.29 if x==0. else 4.93
+		if shipping and x==0.:
+			span=4.942
+			x=-2.657
 		base(x,.552,-depth,span,1.104,.234,TEAL,RIB)
 		box(x,1.13,-depth,span,.109,.294,HONEY,WOOD,.014)
+	if shipping:
+		# The graded bundles rest against the end two screens. The next
+		# bay aligns with the open floor behind the roller table.
+		at(2.65,0,-depth,180.)
+		for s in [-1.,1.]:
+			box(s*2.438,1.797,.099,.097,2.71,.164,BAND,METAL,.018)
+			for j in 3:box(s*2.438,.861+.32*j,.184,.099,.159,.018,SIGNAL,METAL)
+		box(0,3.582,.137,3.01,.557,.162,TEAL,METAL,.02)
+		word("BAY 2",0,3.58,.232,.054,CREAM_TRIM,0.)
+		box(0,3.059,0,4.799,.263,.288,TEAL,RIB,.022)
+		box(0,2.924,0,4.805,.064,.324,BAND,METAL,.006)
+		for x in [-2.111,2.111]:box(x,.014,-2.679,.078,.008,4.987,SIGNAL,ROAD)
+		at(0,0,0)
 	for s in [-1,1]:
 		for z in [-3.14,3.14]:
 			if s<0. and z>0.:continue
@@ -267,7 +284,8 @@ func extend_yard(p,west_bay:=10.87):
 		for j in 3:
 			var x=s*(14.79+(j%2)*.45)
 			var z=-7.32+j*6.53
-			var rise=(1.689+.469*(j%2)) if s<0 else (1.803+.31*(j%2))
+			var partial=shipping and s>0 and j==2
+			var rise=1.418 if partial else (1.689+.469*(j%2)) if s<0 else (1.803+.31*(j%2))
 			p.wall(x,rise*.5,z,5.63,rise,3.44)
 			for a in [-1,1]:p.box(x+a*1.89,.116,z,.26,.232,3.62,IRONWOOD)
 			if s<0:
@@ -280,9 +298,12 @@ func extend_yard(p,west_bay:=10.87):
 						for d in [-1,1]:
 							p.box(x+d*(length*.5+.011),h,zz,.022,.409,.416,"c08a4f")
 			else:
-				for i in 5+j%2:
+				for i in (3 if partial else 5+j%2):
 					p.box(x,.424+i*.31,z,5.629,.277,3.383,["b6804a","d59d5e","c59053"][(i+j)%3])
 					for t in [-1,1]:p.box(x+1.88*t,.424+i*.31,z,.064,.314,3.427,BAND)
+				if partial:
+					for t in [-1,1]:p.box(x+1.88*t,1.211,z,.196,.087,3.281,HONEY)
+					for t in 4:p.box(x+.183*cos(t),1.336,z+.161+.378*t,5.491,.173,.357,["c68d54","d6a56b"][t%2])
 		for j in 3:
 			p.box(-west_bay if s<0 else 10.87,.013,14.41+j*2.695,5.44,.026,.092,"e6d4ad")
 	for segment in [[-16.35,-8.89],[-6.31,16.35]]:

@@ -149,6 +149,8 @@ func lot_home(lot,urban:=false):
 	if urban or front or garden:
 		var flags=OS.get_cmdline_user_args()
 		source.leaf_trays=not ("open_gardens" in flags or "box_rows" in flags or "box_tray" in flags)
+	var dispatch=id=="Mill-Y" and p.mill_block and "bare_briar" not in OS.get_cmdline_user_args()
+	if dispatch:source.shipping=true
 	source.build_lot(id,true)
 	p.yards.append([id,Vector2(x,z),source,p.pool.size()])
 	p.pool.append(source)
@@ -160,7 +162,6 @@ func lot_home(lot,urban:=false):
 		p.shade(0,0,source.width*2.,source.depth*2.,1.4,.74)
 		p.buildings+=1
 	if id=="Mill-Y":
-		var dispatch=p.mill_block and "bare_briar" not in OS.get_cmdline_user_args()
 		source.extend_yard(p,11.27 if dispatch else 10.87)
 		if dispatch:preload("briar_yard.gd").build(self)
 		p.frame=Transform3D.IDENTITY

@@ -6,7 +6,8 @@ const WALK=[
 	Vector2(-673.6,17.34),Vector2(-673.6,-.8),Vector2(-673.6,-5.42),
 	Vector2(-673.6,1.32),Vector2(-677.35,1.32),Vector2(-677.35,-20.1),
 	Vector2(-660.1,-20.1),Vector2(-660.1,-18.91),Vector2(-660.1,-20.1),
-	Vector2(-659.15,-20.1)]
+	Vector2(-659.15,-20.1),Vector2(-663.35,-20.1),
+	Vector2(-663.35,-12.),Vector2(-663.35,-20.1)]
 
 func run():
 	change_scene_to_file("res://scenes/dev/world/World.tscn")
@@ -83,6 +84,7 @@ func access():
 	occupied("Graded boards",Vector2(-660.69,-17.67))
 	occupied("Pallet jack",Vector2(-659.15,-18.686))
 	section("Dispatch face",[Vector2(-662.9,-20.1),Vector2(-655.8,-20.1)],1.45,.52,2.)
+	section("Bay 2",[Vector2(-663.35,-20.1),Vector2(-663.35,-12.)],2.65,.57,2.56)
 	section("Tally access",[Vector2(-660.1,-20.1),Vector2(-660.1,-18.91)],.95,.48,1.94)
 	section("Truck return",[Vector2(-682.,-26.5),Vector2(-650.,-26.5)],2.59,9.25,3.91)
 
