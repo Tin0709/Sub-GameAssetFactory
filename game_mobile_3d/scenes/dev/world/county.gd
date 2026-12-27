@@ -299,11 +299,12 @@ func lot_home(lot,urban:=false):
 	var mail_x=-1.506 if id=="Oak-6" else -3.078 if id=="Park-2" else -2.32
 	mailbox(mail_x,dist-setback,id)
 	if urban:
-		# Tight sites have garden borders instead of rural paddock rails.
-		var edge=-source.width-.99
-		for j in 5:
-			if source.depth+1.+j*.79>dist-2.391:break
-			p.box(edge,.34,source.depth+1.+.79*j,.72,.58+.09*(j%3),.81,["597136","465d31","536c36"][j%3])
+		# Street planting streams with the other front gardens.
+		if "box_rows" in OS.get_cmdline_user_args():
+			var edge=-source.width-.99
+			for j in 5:
+				if source.depth+1.+j*.79>dist-2.391:break
+				p.box(edge,.34,source.depth+1.+.79*j,.72,.58+.09*(j%3),.81,["597136","465d31","536c36"][j%3])
 		p.frame=Transform3D.IDENTITY
 		return
 	for j in 7:

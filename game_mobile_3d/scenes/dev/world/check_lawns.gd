@@ -46,12 +46,31 @@ func run():
 			var porch=local.z<house.depth+house.spec[6][2]+r and absf(local.x)<house.width+r
 			if land.kind(pos.x,pos.z)!=13 or absf(land.ground(pos.x,pos.z)-pos.y)>.01 or lane or path or porch:
 				failures[house.address]=local
+			if house.address in borders.STOOPS:
+				for trunk in borders.lawn_corners:
+					if Vector2(pos.x-trunk.x,pos.z-trunk.z).length()<r+.28:
+						failures[house.address+"-trunk"]=local
+				var wrap=preload("frontage.gd").RETURN.get(house.address)
+				if wrap and local.z<house.depth+house.spec[6][2]+r and local.x> -house.width-wrap[0]-r:
+					failures[house.address+"-return"]=local
+				for lot in house.BLOCKS:
+					var other=lot[0]
+					var kin=house.LOTS[other]
+					var carport=kin[7]=="car"
+					var neighbour=Vector2(pos.x-lot[1],pos.z-lot[2]).rotated(deg_to_rad(lot[3]))
+					var px=kin[2]+(1.79 if carport else -.58)
+					var curb=kin[3]+(-6.51 if carport else kin[6][2])
+					if neighbour.y>curb-r and neighbour.y<lot[4]+r and absf(neighbour.x-px)<r+(1.79 if carport else 1.93):
+						failures[house.address+"-drive-"+other]=neighbour
 			tested+=1
 		checked+=1
 	if "open_gardens" not in OS.get_cmdline_user_args():
 		if borders.trees.size()!=borders.TREES.size() or tested!=borders.count+borders.trees.size():failures["total"]=tested
 		for key in borders.PLANS:
 			if borders.parcels.get(key,[]).size()<6:failures[key]="sparse"
+	if "box_rows" not in OS.get_cmdline_user_args() and "open_gardens" not in OS.get_cmdline_user_args():
+		for name in borders.STOOPS:
+			if borders.parcels.get(name,[]).size()<6:failures[name]="sparse"
 	for root in borders.stems:
 		var near=INF
 		var found=0

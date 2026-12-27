@@ -394,14 +394,27 @@ uniform vec4 sill_edge;
 uniform float sill_power=0.;
 varying vec3 foliage_world;""")
 		src=src.replace(after,after+"""
-	if(sill_power>0. && foliage_world.z>=sill_edge.w-.65 && foliage_world.z<sill_edge.y+28.
-		&& foliage_world.x>=sill_edge.x && foliage_world.x<sill_edge.x+112. && !IN_SHADOW_PASS){
+	if(sill_power>0. && !IN_SHADOW_PASS && abs(foliage_world.x)<96. && abs(foliage_world.z)<113.){
+		// Same ordered strips as plot_shade.street_lawns. Six runs
+		// perpendicular to the two east-west streets.
 		vec2 q=foliage_world.xz-sill_edge.xy;
-		float slot=sill_edge.z+floor(q.x/28.);
-		vec2 tile=vec2(mod(slot,8.),floor(slot/8.))*32.+2.+vec2(mod(q.x,28.),q.y);
-		float light=textureLod(sill_page,tile/256.,0.).g*sill_power;
-		float lit_tip=smoothstep(.23,.92,height_fraction);
-		EMISSION+=light*sole*vec3(1.,.585,.154)*(.033+1.18*ALBEDO)*(.41+1.45*lit_tip);
+		float slot=sill_edge.z;
+		bool on_strip=q.x>=0. && q.x<112.;
+		if(foliage_world.z<0.){
+			bool six=foliage_world.x< -45.;
+			q=foliage_world.xz+(six?vec2(78.,92.):vec2(45.,82.));
+			slot-=six?3.:8.;
+			on_strip=q.x>=0. && q.x<(six?28.:140.) && q.y>=0. && q.y<(six?84.:28.);
+			if(six){slot+=floor(q.y/28.);q.y=mod(q.y,28.);}
+		}
+		slot+=floor(q.x/28.);
+		q.x=mod(q.x,28.);
+		if(on_strip && q.y>=0. && q.y<28.){
+			vec2 tile=vec2(mod(slot,8.),floor(slot/8.))*32.+2.+q;
+			float light=textureLod(sill_page,tile/256.,0.).g*sill_power;
+			float lit_tip=smoothstep(.23,.92,height_fraction);
+			EMISSION+=light*sole*vec3(1.,.585,.154)*(.033+1.18*ALBEDO)*(.41+1.45*lit_tip);
+		}
 	}""")
 	if not grass_reach:return src
 	var anchor="foliage_world=(MODEL_MATRIX*vec4(VERTEX,1.0)).xyz;"

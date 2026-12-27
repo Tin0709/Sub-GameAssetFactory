@@ -196,6 +196,11 @@ func street_lawns(rows:Array,tile:int,pixels:PackedByteArray,land)->int:
 		# Preserve contiguous addresses even on an unoccupied parcel.
 		stamp_tile(base-Vector2(2.,2.),tile,pixels,land)
 		tile+=1
+		# Urban lawn geometry reads this chart, not the road contact
+		# texture. Stamp all root shade before writing the second channel.
+		for home in rows:
+			if edge.grow(16.).has_point(Vector2(home.position.x,home.position.z)):
+				land.flora.borders.contact(home,self)
 		for home in rows:
 			var pos=Vector2(home.position.x,home.position.z)
 			if not edge.grow(16.).has_point(pos):continue
@@ -248,7 +253,7 @@ func bake(district,land):
 			stamp_tile(pos.floor()-Vector2(16,16),tile,pixels,land)
 			tile+=1
 			rect(pos,Vector2(b.width,b.depth),b.rotation.y,1.32,.82)
-		land.flora.borders.contact(b,self)
+			land.flora.borders.contact(b,self)
 		for item in b.furniture_rows:
 			if item.room!="Sân sau" and item.id!="creek.firewood":continue
 			for i in range(item.first,item.last):

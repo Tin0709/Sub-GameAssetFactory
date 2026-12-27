@@ -186,9 +186,71 @@ func arrange(district):
 				trees[address]=pt
 				land.flora.street_tree(pt,spec[2],.97,false,spec[3] if spec.size()>3 else -1)
 				district.wall(pt.x,2.,pt.z,.52,4.,.52)
-		plan(house,land)
+		if address in STOOPS and "box_rows" not in args:stoop(house,land)
+		else:plan(house,land)
 	district.frame=previous
 	print("Front lawns ",trees.size()," trees, ",count," plants")
+
+# Short frontages. The first column is the flower family (-1 is foliage
+# only). The remaining numbers are successive crown diameters in metres.
+# A zero leaves a break in the hedge. Turn a few beds around the corner.
+const STOOPS={
+	"Oak-1":[1,1.25,1.07,.88,.0,.64],
+	"Oak-2":[3,1.1,.0,.0,.0,1.27,.91,1.08],
+	"Oak-3":[-1,1.19,.85,.63],
+	"Oak-4":[0,.64,.0,.91,1.18,1.23],
+	"Oak-5":[1,1.25,.0,1.31],
+	"Oak-6":[-1,1.19,1.05,.87],
+	"Park-1":[2,.76,1.05,1.26,1.02],
+	"Park-2":[-1,1.37,.0,.0,1.29],
+	"Park-3":[3,1.2,1.07,.94,.87,.76],
+	"Park-4":[0,1.03,1.31,.0,.0,.81],
+	"Six-1":[3,1.22,.0,.0,1.06],
+	"Six-2":[1,1.33,1.28,1.19,1.29,1.03,1.06],
+	"Six-3":[-1,1.13,.93,.74],
+	"Six-4":[2,1.35,.0,.87,1.11,.93]}
+func stoop(house,land):
+	var name=house.address
+	var recipe=STOOPS[name]
+	var random=RandomNumberGenerator.new()
+	random.seed=hash(name)
+	var points=[]
+	var edge=-house.width-.95
+	var drift=random.randf_range(-.16,.13)
+	for i in range(1,recipe.size()):
+		var width=recipe[i]
+		var z=house.depth+.21+.82*i
+		var base=edge+drift*(i-1)
+		if name in ["Oak-3","Six-4","Park-1"]:base+=.13*(i-1)*(i-1)
+		if name=="Six-1":
+			# The Cobb house has a 1.65 m wraparound porch. Turn the
+			# bed parallel to the front balustrade, not through it.
+			z=house.depth+house.spec[6][2]+.96+.17*sin(i*2.)
+			base=edge+.93*(i-1)
+		if width>0.:
+			seed_stoop(house,land,points,base,z,-2,width,random.randi_range(0,3)*PI*.5)
+		for j in 2:
+			var x=base+.22+random.randf_range(.11,.43)
+			var depth=z+.44*j+random.randf_range(-.19,.13)
+			var h=random.randf_range(.38,.61)
+			seed_stoop(house,land,points,x,depth,-1,h,random.randf()*TAU)
+			if recipe[0]>=0 and (width==0. or random.randf()<.61):
+				seed_stoop(house,land,points,x+.14,depth+.15,recipe[0],h+.071,random.randf()*TAU)
+	parcels[name]=points
+
+func seed_stoop(house,land,points,x,z,role,size,yaw):
+	# Hold the porch envelope clear even on the narrow turning beds.
+	if z<house.depth+house.spec[6][2]+.64*size:
+		x=minf(x,-house.width-.64*size-.04)
+	var pos:Vector3=house.transform*Vector3(x,0.,z)
+	if land.kind(pos.x,pos.z)!=13:return
+	pos.y=land.ground(pos.x,pos.z)
+	var key=Vector2i(floori(pos.x*.02),floori(pos.z*.02))*50
+	if not cells.has(key):cells[key]=[]
+	var patch=[pos,role,size,yaw]
+	points.append(patch)
+	cells[key].append(patch)
+	count+=1
 
 func plan(house,land):
 	if not PLANS.has(house.address):return
