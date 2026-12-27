@@ -11,14 +11,15 @@ void paint_lane(vec2 pixel,vec4 ink,float grain,float patch,float strength,inout
         float gravel=ink.a-.502;
         float chip=ink.g;
         float edge=dist.r+strength*(patch_ink*.48+gravel*.23+chip*.19+grain*.14+.18*patch);
-        float cover=mix(smoothstep(.47,.54,dist.r),smoothstep(.31,.62,edge),strength);
-        float trail=smoothstep(.33,.66,dist.g+strength*(.31*patch_ink+.11*grain-.13*chip));
-        vec3 sand=mix(vec3(.665,.563,.401),vec3(.628,.503,.384),strength);
-        sand*=1.-trail*mix(.15,.092,strength);
-        sand+=strength*(vec3(.17,.151,.105)*patch_ink+vec3(.23,.228,.2)*gravel+
-            vec3(.065,.04,.023)*chip+vec3(.126,.095,.055)*patch);
-        float grass=(1.-smoothstep(.47,.77,edge))*strength;
-        sand=mix(sand,ground,grass*.32);
+        float cover=mix(smoothstep(.47,.54,dist.r),smoothstep(.35,.56,edge),strength);
+        cover*=smoothstep(.0,.18,dist.r);
+        float trail=smoothstep(.31,.7,dist.g+strength*(.26*patch_ink+.08*grain-.13*chip));
+        vec3 sand=mix(vec3(.665,.563,.401),vec3(.611,.507,.419),strength);
+        sand*=1.-trail*mix(.15,.14,strength);
+        sand+=strength*(vec3(.211,.196,.158)*patch_ink+vec3(.26,.248,.219)*gravel+
+            vec3(.037,.028,.018)*chip+vec3(.076,.068,.047)*patch);
+        float grass=(1.-smoothstep(.52,.92,edge))*strength;
+        sand=mix(sand,ground,grass*.26);
         ground=mix(ground,sand,cover);
         variation*=1.-cover*.78;
     }
