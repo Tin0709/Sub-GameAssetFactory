@@ -25,7 +25,13 @@ func test():
 						env.fog_light_color,env.ambient_light_color,env.ambient_light_energy,sun.light_color,
 						sun.shadow_blur,sun.shadow_opacity,env.glow_intensity,env.glow_bloom,env.adjustment_saturation]
 					var valid=env.fog_enabled==(lens<3) and env.fog_depth_end>env.fog_depth_begin and env.tonemap_exposure>0.
-					valid=valid and world.street.plan.market.aged==aged and env.glow_enabled
+					var meter=world.meter
+					var effect_expected=enabled and lens!=4 and meter.effect!=null
+					var halo_expected=effect_expected and meter.halo
+					valid=valid and world.street.plan.market.aged==aged and env.glow_enabled!=halo_expected
+					if meter.effect:
+						valid=valid and meter.effect.enabled==effect_expected and meter.effect.failure().is_empty()
+						valid=valid and world.camera.compositor==meter.stack and meter.stack.compositor_effects.size()==1
 					if enabled and lens==0:
 						valid=valid and env.fog_depth_begin>=world.street.ARM.length()
 					if not valid or records.get(key,pass_data)!=pass_data:
@@ -52,7 +58,14 @@ func test():
 				last=shift
 			air.flight_air(5.)
 			assert(is_equal_approx(start,env.fog_depth_begin) and is_equal_approx(end,env.fog_depth_end))
-	print("CP12 light states ",records.size()," visits ",count," private ",world.lighting.active)
+	if world.meter.effect:
+		for i in 10:await process_frame
+		var stats=world.meter.effect.snapshot()
+		if stats.frames==0 or not stats.error.is_empty():
+			printerr("Meter failed ",stats)
+			quit(1)
+			return
+	print("Creek light states ",records.size()," visits ",count," private ",world.lighting.active," metered ",world.meter.effect!=null)
 	world.queue_free()
 	await process_frame
 	quit()
