@@ -337,6 +337,11 @@ func sky_depth(env,sky):
 	env.fog_sun_scatter=0.
 	env.fog_density=1.
 	if pockets.stronger:env.fog_density-=.131*night
+	# Keep the original night banks and the orthographic volume unmodified.
+	var clear=smoothstep(5.16,7.4,hour)*(1.-smoothstep(17.2,19.55,hour))
+	# Leave the long lens a thin wash of actual distant detail. Adding
+	# darker silhouettes to the sky exposed the far terrain's hard outline.
+	if "distant_old" not in level.args:env.fog_density-=.105*clear
 	level.street.valley_density=env.fog_density
 	var c=Color(veil.x,veil.y,veil.z).linear_to_srgb()
 	var air=env.fog_light_color.lerp(c,.56+.44*night)
