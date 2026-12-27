@@ -2298,6 +2298,12 @@ func fan_motion(w,path):
 			["branch",142.,-38.,2.64,-1.,-9.,-14.],["row",140.2,-39.,2.1,-.31,-.24,-1.]]
 	if "jade_delta" in w.args:
 		views=JADE_FANS
+	var window="window_delta" in w.args
+	if window:
+		# Trunks and crowns in front of Jade. Concentrate the motion probe
+		# around the silhouette, including the outer ring at close zoom.
+		views=[["pines",-426.,-514.,.88],["fir",-426.,-514.,.48],["green",331.,-69.,.72],
+			["maple",-143.,142.,.62],["scrub",461.,261.,.72],["apple",142.,-38.,.7]]
 	for view in views:
 		if view.size()==4:
 			jade_grass_view(w,view)
@@ -2309,6 +2315,8 @@ func fan_motion(w,path):
 		await wait_frames(22)
 		w.manual=true
 		var eye=w.camera.position
+		var basis=w.camera.global_basis
+		var pivot=w.street.target
 		var step=w.camera.global_basis.x*.009
 		# A fixed backward dolly, from crisp tufts through subpixel drapes.
 		if "sod_delta" in w.args:step=w.camera.global_basis.z*.118
@@ -2323,7 +2331,10 @@ func fan_motion(w,path):
 		var changes=0.
 		var samples=0
 		for frame in 35:
-			w.camera.position=eye+step*frame
+			if window and "pan" in w.args:
+				var turn=Basis(Vector3.UP,(frame-16)*.00425)
+				w.camera.transform=Transform3D(turn*basis,pivot+turn*(eye-pivot))
+			else:w.camera.position=eye+step*frame
 			await RenderingServer.frame_post_draw
 			var image=w.get_viewport().get_texture().get_image()
 			if "lens_delta" in w.args and frame in [0,8,24,32]:
@@ -2348,11 +2359,13 @@ func fan_motion(w,path):
 					# phases. Move rows and columns independently for lens QA.
 					var y=row
 					var shift=0
-					if "lens_delta" in w.args:
+					if "lens_delta" in w.args or window:
 						y+=((row-100)/12)&1
 						shift=((row-100)/24)&1
 					var start=y*area.x+shift
-					for j in range(start+30,start+area.x-30,6):
+					var border=maxi(30,area.x/2-226) if window else 30
+					if window and absi(y-area.y/2)>226:continue
+					for j in range(start+border,start+area.x-border,6):
 						var diff=absi(pix[j]-2*prev[j]+old[j])
 						pop+=int(diff>25)
 						changes+=diff
