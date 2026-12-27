@@ -13,6 +13,17 @@ func run():
 	var clusters=0
 	var errors=0
 	var saplings=0
+	# Wind weights must start at zero for all the roots. Bound the
+	# number of triangles per clump independent of the density option.
+	if valley.flora.sedge>0:
+		for species in [3,17]:
+			var data=valley.flora.herbs[species].surface_get_arrays(0)
+			if data[Mesh.ARRAY_INDEX].size()>3*(24 if species==3 else 56):errors+=1
+			for i in data[Mesh.ARRAY_VERTEX].size():
+				var vertex=data[Mesh.ARRAY_VERTEX][i]
+				var weight=data[Mesh.ARRAY_TEX_UV][i].y
+				if absf(weight-maxf(vertex.y,0.)*.66)>.001:errors+=1
+				if vertex.y<=0. and Vector2(vertex.x,vertex.z).length()>.25:errors+=1
 	for tile in valley.sizes:
 		var wet=false
 		for z in range(tile.y,tile.y+50):

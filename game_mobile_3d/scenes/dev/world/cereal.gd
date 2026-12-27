@@ -13,6 +13,37 @@ static func ribbon(st,p,q,span,tip,a,b,scale):
 		var side=1. if i==1 or i==2 else -1.
 		point(st,(p if i<2 else q)+width*side,a if i<2 else b,scale)
 
+# Sedge and cattail. Twin strips share one wind mask from the lake
+# bed to the starchy heads. Leaves bend out in two distinct planes.
+static func rushes(spikes:bool)->ArrayMesh:
+	var st=SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for i in (8 if spikes else 6):
+		var dir=Vector3(cos(i*2.4),0,sin(i*2.4))
+		var side=Vector3(dir.z,0,-dir.x)
+		var foot=dir*(.105 if i%2 else .148)
+		var tip=Color(["b4c75a","819944","d8be54","859d38"][i%4]).srgb_to_linear()
+		var length=[.65,.81,.57,1.13,.85,.6,1.05,.91][i]*(1. if spikes else .79)
+		var radius=.147 if i==3 or i==6 else .24+i*.021
+		var width=side*(.048 if i%2 else .067)
+		var joint=foot+Vector3.UP*(length*.7)+dir*radius*.29
+		var end=foot+Vector3.UP*length+dir*radius
+		var mid=tip*.64
+		ribbon(st,foot-Vector3.UP*.045,joint,width*.7,width,Color("344322").srgb_to_linear(),mid,.66)
+		ribbon(st,joint,end,width,width*.26,mid,tip,.66)
+	if spikes:
+		for i in 2:
+			var root=Vector3(-.15,0,-.13) if i==0 else Vector3(.106,0,.102)
+			var foot=root-Vector3.UP*.045
+			var stem=root*1.32+Vector3.UP*(1.04 if i==0 else .82)
+			var end=stem+Vector3.UP*(.246 if i==0 else .185)
+			for side in [Vector3.RIGHT,Vector3.FORWARD]:
+				ribbon(st,foot,stem,side*.024,side*.016,Color("3a431b").srgb_to_linear(),Color("a29b51").srgb_to_linear(),.66)
+				ribbon(st,stem,end,side*.046,side*.038,Color("512c21").srgb_to_linear(),Color("9c5f2f").srgb_to_linear(),.66)
+				ribbon(st,end,end+Vector3.UP*.059,side*.015,side*.009,Color("bc8643").srgb_to_linear(),Color("ecd480").srgb_to_linear(),.66)
+	st.index()
+	return st.commit()
+
 static func wheat(st,base,axis,h,c,slot):
 	var lean=axis*(.05+.11*h)
 	var joint=base+Vector3.UP*h+lean

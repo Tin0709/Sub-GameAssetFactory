@@ -85,7 +85,7 @@ func run(w,path):
 			"seed":[586,8.45,429,589,7.,430],"loop":[403,11,291,404,-1.,319],
 			"bar":[229,3.4,-129,245,-1.3,-136],"pond":[436,18,337,401,0.,312],
 			"ford":[256,32,-90,210,-2,-138]}
-		for mark in ["pier","lily","oxbow","timbers","cove"]:cameras[mark]=STILL[mark]
+		for mark in ["pier","lily","oxbow","timbers","cove","deck","reed","spill","open"]:cameras[mark]=STILL[mark]
 		if "bare" in w.args:w.valley.show_nature(2)
 		for key in cameras:
 			if "select" in w.args and key not in w.args:continue
@@ -1357,6 +1357,8 @@ func measure(w,path):
 		var mercury="mercurybench" in w.args
 		if mercury:shots=["walk","mill","route","high","station","ridge"]
 		if "poolbench" in w.args:shots=["pier","lily","oxbow","ford","deck","narrows","spill","open"]
+		if "poolbench" in w.args and "select" in w.args:
+			shots=STILL.keys().filter(func(tag):return tag in w.args)
 		if "sprint" in w.args:shots=["travel","boost"]
 		if "narrow" in w.args:w.valley.frame_budget_usec=640
 		if w.mode!="World":shots=["dairy","forest","farm"]

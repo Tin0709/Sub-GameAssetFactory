@@ -25,6 +25,7 @@ var viewer
 var yard_cuts={}
 var mowing=0
 var uneven=false
+var sedge=0
 func private_preview(body):
 	var args=OS.get_cmdline_user_args()
 	if not OS.has_feature("editor") or "bare" in args or "cp12-cover" in args:return
@@ -89,6 +90,7 @@ func setup(m,t):
 	add_child(overview)
 	skyline.shader=preload("skyline.gdshader")
 	var args=OS.get_cmdline_user_args()
+	if map.mode=="World" and "old_reeds" not in args:sedge=1 if "cove_fans" in args else 2 if "cove_wall" in args else 3
 	uneven=map.mode=="World" and "even_firs" not in args
 	if map.mode=="World" and "flat_crowns" not in args:
 		skyline.set_shader_parameter("printed",true)
@@ -130,6 +132,14 @@ func setup(m,t):
 	for k in 18:
 		if damp_wood and k in [13,16]:
 			herbs.append(wood.build(k))
+			continue
+		if sedge>0 and k in [3,17]:
+			# Keep the previous draw order of the seed generator. No
+			# adjacent cereal, orchard, or herb changes in a reed A/B.
+			for unused in (9 if k==17 else 32):rand()
+			var clump=Cereal.rushes(k==17)
+			clump.surface_set_material(0,mat)
+			herbs.append(clump)
 			continue
 		if printed and k in FloorPrint.SHAPES:
 			# Eight old sprigs consumed angle, radius, height and tone. Keep
@@ -540,7 +550,14 @@ func seed_strip(key:Vector2i,state:Array,rows:int=10):
 					var b:=hash(Vector2i(x,z))
 					var quiet:=pixels[3*idx+1]==0
 					var pocket:=sin(x*.382-z*.184)+cos(.711*z+x*.179)
-					if pocket>(-.34 if quiet else .28 if level==158 else .91) and (b&255)<(198 if quiet else 135 if level==158 else 79):
+					var inlet:=quiet and sedge>=2
+					var shelter:=1.
+					if inlet and sedge==3:
+						# Leave bays open between colonies. Sheltered pockets
+						# use the taller silhouettes, without filling the whole shore.
+						shelter=smoothstep(-1.31,1.15,sin(x*.24+z*.19)+cos(z*.35-x*.04))
+					var threshold:=(-.79 if inlet else -.34 if quiet else .28 if level==158 else .91)
+					if pocket>threshold+1.79*(1.-shelter) and (b&255)<(238 if inlet else 198 if quiet else 135 if level==158 else 79):
 						var surface:=heights[idx]+(level-128.)/68.
 						var reed:=quiet or (level==158 and ((b>>8)&7)<4)
 						var id:=17 if reed else 18
@@ -550,6 +567,10 @@ func seed_strip(key:Vector2i,state:Array,rows:int=10):
 						root.x+=float(((b>>18)&15)-8)*(.021 if reed else .008)
 						root.z+=float(((b>>23)&15)-8)*(.021 if reed else .008)
 						var scale:=Vector3(size,size+.38,size) if reed else Vector3(radius,1.08,radius)
+						if inlet:
+							scale.y+=shelter*(.29+.19*clampf(pocket,0.,1.))
+							scale.x*=1.17
+							scale.z*=1.17
 						if not groups.has(id):groups[id]=[]
 						groups[id].append(Transform3D(Basis(Vector3.UP,(b&3)*PI*.5).scaled(scale),root))
 				continue
@@ -648,6 +669,11 @@ func seed_strip(key:Vector2i,state:Array,rows:int=10):
 				if not groups.has(k):groups[k]=[]
 				groups[k].append(Transform3D(Basis(Vector3.UP,angle).scaled(Vector3(radius,s*size_bias,radius)),p))
 				continue
+			if sedge and k in [3,17]:
+				# Keep the bent leaves free to reach over a ledge but put
+				# every stem and its shadow on the same piece of gravel.
+				p.x=clampf(p.x,x+.32,x+.68)
+				p.z=clampf(p.z,z+.32,z+.68)
 			var yaw=rng.randf()*PI if k!=13 else 0.
 			if k==11 and viewer and viewer.bushes:
 				if state.size()==3:state.append({})
