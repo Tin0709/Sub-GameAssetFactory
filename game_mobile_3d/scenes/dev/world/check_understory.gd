@@ -1,0 +1,58 @@
+extends SceneTree
+## Run with --headless --audio-driver Dummy and optionally -- study.
+## Check the live survey, including terrain anchors in negative quadrants.
+func _initialize():
+	run.call_deferred()
+
+func run():
+	var w=preload("World.tscn").instantiate()
+	root.add_child(w)
+	await process_frame
+	var valley=w.valley
+	var woods=valley.flora
+	var failed=0
+	var data=valley.land.duplicate()
+	var count=valley.place_roots(data)
+	var checked=0
+	var worst=0.
+	for batch in woods.stands.values():
+		for tx:Transform3D in batch:
+			var at=tx.origin
+			var i=valley.index(at.x,at.z)*3
+			if data[i]>2:continue
+			if valley.land[i+2]!=255 or data[i+2]<240:failed+=1
+			var code=data[i+2]-240
+			var dx=absf(at.x-floorf(at.x)-float(code&3)*.25-.125)
+			var dz=absf(at.z-floorf(at.z)-float(code>>2)*.25-.125)
+			worst=maxf(maxf(dx,dz),worst)
+			checked+=1
+	if checked!=count or count==0 or worst>.12501:failed+=1
+	var n=0
+	var placed={}
+	var with_local="study" in OS.get_cmdline_user_args()
+	if with_local and (not woods.viewer or not woods.viewer.blades or not woods.viewer.pine_ok):failed+=1
+	for cell in valley.sizes:
+		if posmod(hash(cell),17)!=0:continue
+		var slices=[{},0,0]
+		var whole=[{},0,0]
+		while slices[1]<50:woods.seed_strip(cell,slices,5)
+		woods.seed_strip(cell,whole,50)
+		if hash(slices)!=hash(whole):
+			failed+=1
+			print("Stream mismatch ",cell)
+		n+=1
+		if slices.size()==4:
+			for kind in slices[3]:
+				var buf=slices[3][kind]
+				placed[kind]=placed.get(kind,0)+buf.size()/16
+				if buf.size()%16!=0:failed+=1
+				for j in range(0,buf.size(),16):
+					var pt=Vector3(buf[j+3],buf[j+7],buf[j+11])
+					if not pt.is_finite() or buf[j+5]<=0.:failed+=1
+	if with_local:
+		for kind in [3,4,5,6,7,8,9,10,11,12,woods.viewer.fern_index,woods.viewer.shrub_start]:
+			if kind>=0 and not placed.has(kind):failed+=1
+	print("Roots ",count," worst axis ",worst," strips ",n," failures ",failed," batches ",placed)
+	w.queue_free()
+	await process_frame
+	quit(int(failed>0 or n==0))
