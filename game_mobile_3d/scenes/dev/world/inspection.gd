@@ -358,6 +358,9 @@ func run(w,path):
 				await snap(w,path,"foot%d-0930"%seen)
 				seen+=1
 		return
+	if "fan_motion" in w.args:
+		await fan_motion(w,path)
+		return
 	if "canopy_seam" in w.args:
 		# Keep the camera stationary. Move the streaming reference across
 		# each radius, isolating the LOD change from parallax.
@@ -1698,6 +1701,49 @@ func flyby(w,path):
 	FileAccess.open(path+"/flight.json",FileAccess.WRITE).store_string(JSON.stringify(results))
 
 # Matched shots. Keep fly poses independent of Jade's last compass heading.
+# Separate spatial alias review from timing. Read back only during this
+# diagnostic. The second difference also includes genuine parallax/edges.
+func fan_motion(w,path):
+	var field=w.valley.flora.viewer
+	assert(field and field.blades)
+	field.set_process(false)
+	for mat in field._plants:
+		mat.set_shader_parameter("wind_intensity",0.)
+		mat.set_shader_parameter("wind_time",0.)
+	for view in [["meadow",617.,420.,1.76,.39],["trail",-211.53,-421.9,1.49,.52],["game",617.,420.,9.5,.91]]:
+		var y=w.valley.ground(view[1],view[2])+view[3]
+		pose(w,[view[1],y,view[2],view[1]-.43,y-view[4],view[2]-1.])
+		w.set_hour(720)
+		await wait_frames(22)
+		w.manual=true
+		var eye=w.camera.position
+		var step=w.camera.global_basis.x*.009
+		var prev=PackedByteArray()
+		var old=PackedByteArray()
+		var pop=0
+		var changes=0.
+		var samples=0
+		for frame in 35:
+			w.camera.position=eye+step*frame
+			await RenderingServer.frame_post_draw
+			var image=w.get_viewport().get_texture().get_image()
+			if frame==16:image.save_jpg(path+"/"+view[0]+"-0720.jpg",.946)
+			image.convert(Image.FORMAT_L8)
+			var pix=image.get_data()
+			if frame>=2:
+				for row in range(100,image.get_height()-40,6):
+					var start=row*image.get_width()
+					for j in range(start+30,start+image.get_width()-30,6):
+						var diff=absi(pix[j]-2*prev[j]+old[j])
+						pop+=int(diff>25)
+						changes+=diff
+						samples+=1
+			old=prev
+			prev=pix
+		print("DRIFT ",view[0]," second delta ",changes/samples," over25 per 1000 ",1000.*pop/samples," n ",samples)
+		w.manual=false
+	field.set_process(true)
+
 func swatches(w,path):
 	var cuts={
 		"blade":[619.26,420.2,618.3,421.94,.85,-.71],
@@ -1741,6 +1787,7 @@ func swatches(w,path):
 	if "bare" in w.args:
 		w.valley.show_nature(2)
 	for key in cuts:
+		if "select" in w.args and key not in w.args:continue
 		if "short" in w.args and key not in ["blade","step","loam","cliff","jade","hollow"]:continue
 		var a=cuts[key]
 		if a.size()==2:

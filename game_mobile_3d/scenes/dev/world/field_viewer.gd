@@ -93,7 +93,32 @@ func link_ground(wash):
 		VERTEX.xz=mix(VERTEX.xz,UV2.xy,.118*u*u);
 	}
 	if(splayed_rest_motion){""")
+			if drifts and "straight_fans" not in args:
+				# Keep both the colour and the notches in blade coordinates.
+				# Sampling the world position would crawl as the fan bends.
+				src=src.replace("VERTEX.xz+=slope*", """float grain=fract(dot(NORMAL.xz,vec2(2.19,3.53))+INSTANCE_CUSTOM.r*1.32+UV2.x*.53);
+		VERTEX.y*=1.+u*creek_comb.x*(grain-.55);
+		VERTEX.xz+=vec2(-slope.y,slope.x)*((grain-.5)*creek_comb.x*u*u*h);
+		VERTEX.xz+=slope*""")
+				src=src.replace("if(ground_mask_enabled){","""float creek_width=fwidth(UV.x)*float(textureSize(atlas,0).x);
+	if(!IN_SHADOW_PASS && height_fraction>.19 && -VERTEX.z<(creek_comb.y<.999?7.4:22.)){
+		float column=floor(UV.x*float(textureSize(atlas,0).x));
+		float family=fract(column*.381966+.237);
+		float near_cover=1.-smoothstep(9.,22.,-VERTEX.z);
+		if(creek_comb.y<.999){
+			near_cover=(1.-smoothstep(.21,.69,creek_width))*(1.-smoothstep(2.6,7.4,-VERTEX.z));
+		}
+		if(creek_comb.y<.6){
+			near_cover=(1.-smoothstep(.16,.47,creek_width))*(1.-smoothstep(1.55,4.8,-VERTEX.z));
+		}
+		float split=step(.824,family)*step(.27+fract(column*.713)*.42,height_fraction);
+		float end=step(.77+family*.38,height_fraction);
+		ALPHA*=1.-near_cover*creek_comb.y*max(split,end);
+		ALBEDO*=vec3(1.)+near_cover*creek_comb.y*(family-.49)*vec3(.259,.198,.046);
+	}
+	if(ground_mask_enabled){""")
 			src=src.replace("varying vec3 foliage_world;", """uniform sampler2D creek_wash : filter_linear_mipmap,repeat_enable;
+uniform vec2 creek_comb=vec2(.4,.57);
 uniform sampler2D pasture : filter_linear,repeat_disable;
 uniform vec4 county;
 uniform float catchment=0.;
@@ -121,6 +146,10 @@ varying vec3 foliage_world;""")
 		mat.shader=variants[base]
 		for key in values:mat.set_shader_parameter(key,values[key])
 		mat.set_shader_parameter("creek_wash",wash)
+		if "open_fans" in args:mat.set_shader_parameter("creek_comb",Vector2(.31,1.))
+		elif "deep_fans" in args:mat.set_shader_parameter("creek_comb",Vector2(.38,.71))
+		elif "tilt_fans" in args:mat.set_shader_parameter("creek_comb",Vector2(.52,0.))
+		elif "carve_fans" in args:mat.set_shader_parameter("creek_comb",Vector2(.09,1.))
 
 func link_pasture(mass,domain,strength):
 	var linked=0

@@ -76,6 +76,7 @@ uniform sampler2D thicket : filter_linear_mipmap,repeat_disable;
 uniform float woodline=0.;
 uniform float shelves=0.;
 uniform float footpath=0.;
+uniform float path_face=0.;
 uniform bool lawn_edge=false;
 uniform float catchment=0.;
 float root_distance(vec2 local,float byte_code){
@@ -401,6 +402,22 @@ void fragment(){
            float sod=.094+floor((ink.a+.46)*4.)*.0625+.076*mottled;
            float turn=1.-smoothstep(.024,.2,depth);
            dye=paint_loam(loam,ink.g)*(.77+.18*turn);
+           if(path_face>0.){
+              // Sun-bleached tread crumbles over the riser. Keep the
+              // contact at its foot, with small inclusions revealed by wear.
+              float tread=1.-step(.12+.1*mottled+.07*ink.a,level);
+              float toe=smoothstep(.305,.50,depth+.052*mottled);
+              vec3 clay=mix(loam,vec3(.665,.519,.327),.29+.69*tread);
+              float chip=smoothstep(.084,.213,abs(marks16.g)+.23*ink.b);
+              vec3 stone=vec3(.671,.557,.444)+marks16.g*.62;
+              dye=mix(paint_loam(clay,ink.g),stone,chip*detail*.71);
+              dye*=1.-toe*.19;
+              turn=.31+.55*tread+.32*turn-.21*toe;
+              if(path_face>1.5){
+                 turn+=.38-.29*toe;
+                 dye*=1.078;
+              }
+           }
            dye*=1.-.18*fringe*step(sod,level)*(1.-step(sod+.0625,level));
            fringe*=1.-step(sod,level);
            moss*=.79+.18*turn;

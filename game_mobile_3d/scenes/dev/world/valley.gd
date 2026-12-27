@@ -322,7 +322,9 @@ func upload_survey(plan):
 		if version==3. and "block_paths" not in args:
 			var count=footpath_ink(data,"dry_steps" not in args)
 			var style=1. if "faint_paths" in args else 2. if "wild_paths" in args else 3.
-			for ground in [mat,park]:ground.set_shader_parameter("footpath",style)
+			for ground in [mat,park]:
+				ground.set_shader_parameter("footpath",style)
+				ground.set_shader_parameter("path_face",0. if "clay" in args else 2. if "sun_clay" in args else 1.)
 			print("Footpath edges ",count)
 		flora.park_lawns(plan.yards)
 		var mass=woodline(version==3.,compact,mowing,climate>0.)
