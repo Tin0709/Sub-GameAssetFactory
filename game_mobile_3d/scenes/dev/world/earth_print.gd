@@ -1,0 +1,102 @@
+extends RefCounted
+## Original four-ink plate, periodic in both axes. One fetch for all three
+## surfaces plus a fringe profile. 128 texels = 8 m (4 m at proof density).
+## Signed midtones survive mips. No lighting or shadow direction is baked in.
+const W=128
+const CLASSIC=[
+	["222","122"],["12","22","21"],["1121","1222","0110"],
+	["111","220"],["112","012","011"]]
+const CLOVER=[
+	["0001100","0012211","1122221","1222110","0111000"],
+	["00110000","11221100","12222211","01112221","00001110"],
+	["000110","001221","112221","122110","011000"],
+	["01100","12211","11221","00110"],
+	["00111000","01122110","12222221","01222110","00111000"]]
+const WISPS=[
+	["003000","102030","021220","001100"],
+	["00003","03021","12110","01100"],
+	["0300","0203","0121","0010"],
+	["0003000","0302003","0212120","0011100"]]
+const DABS=[
+	["000001110","001122210","112221100","011100000"],
+	["000111","011220","122100","010000"],
+	["0011110000","0112221110","1222112221","0110000110"],
+	["0110","1221","0011"]]
+const LOAM=[
+	["011000","122110","112221","011110"],
+	["00011100","01122211","12222221","01111100"],
+	["01110","12221","11210"],["0110","1221","1110"]]
+const ROOT=[
+	["1000000000","0100111000","0111000100","0010000011","0001100000"],
+	["000000010","110001100","001110000","000010000","000001100"]]
+const SLABS=[
+	["000001111111000","000112222222110","011222222222221","122222222221110","111122211110000","000011100000000"],
+	["000111111100","011222222211","122222222221","122222222110","011222221000","000111110000"],
+	["001111110000000","012222221111100","122222222222211","111122222222221","000011111111110"],
+	["00111100","01222211","12222221","01111110"]]
+const SPLITS=[
+	["000000100000000","000001000000000","000010000000000","011110000000000","100001111100000","000000000011100","000000000000011"],
+	["0000000000001000","0000000000010000","0000001111100000","0000110000010000","1111000000001100","0000000000000011"]]
+var ink:=PackedByteArray()
+var rng:=RandomNumberGenerator.new()
+
+func stamp(channel:int,form:Array,x:int,y:int,delta:int,flip:int,carved:=false):
+	var width:int=form[0].length()
+	for row in form.size():
+		var line:String=form[row]
+		var v:int=(y+row)&127
+		for col in width:
+			var weight=line.unicode_at(col)-48
+			if weight==0:continue
+			var u:int=(x+((width-1-col) if flip else col))&127
+			var at=(v*W+u)*4+channel
+			var value=delta if weight==2 else delta*2 if weight==3 else delta*2/3
+			if carved:
+				if row==0 or form[row-1][col]=="0":value+=21
+				elif row+1==form.size() or form[row+1][col]=="0":value-=27
+			ink[at]=clampi(128+value,12,245)
+
+func scatter(c:int,stamps:Array,count:int,span:int,shade:int,glint:int,pack:int,carved:=false):
+	for i in count:
+		var x=rng.randi()&127
+		var z=rng.randi()&127
+		var tone=rng.randi_range(shade,glint)
+		for j in rng.randi_range(1,pack):
+			var shape=stamps[rng.randi()%stamps.size()]
+			stamp(c,shape,x+rng.randi_range(-span,span),z+rng.randi_range(-span,span),
+				tone+rng.randi_range(-10,10),rng.randi()&1,carved)
+
+func bake(style:int)->ImageTexture:
+	ink.resize(W*W*4)
+	ink.fill(128)
+	rng.seed=19960930
+	# A square tesserae, B broad lobes, C broken diagonal strokes, D soft islands.
+	match style:
+		1:
+			for ch in 3:scatter(ch,CLASSIC,578,3,-55,51,3)
+		2:
+			scatter(0,CLOVER,251,5,-49,50,4)
+			scatter(0,WISPS,36,3,37,52,2)
+		3:
+			scatter(0,CLOVER,200,5,-56,34,4)
+			scatter(0,DABS,214,6,-44,67,4)
+			scatter(0,WISPS,61,3,33,55,3)
+		4:
+			scatter(0,CLOVER,211,4,-37,36,5)
+			scatter(0,WISPS,22,4,24,43,3)
+	if style!=1:
+		scatter(1,LOAM,320,5,-49,46,4)
+		scatter(1,CLASSIC,66,4,-25,55,3,true)
+		scatter(1,ROOT,8,4,-104,-65,1)
+		scatter(2,SLABS,141,8,-46,44,4,true)
+		scatter(2,SPLITS,18,4,-111,-91,1)
+		if style==3:
+			scatter(1,DABS,154,4,-38,54,3)
+			scatter(2,DABS,83,5,-58,47,4,true)
+	# Tufts flow over the ledge. The alpha at a fixed world height is read
+	# across the cut, independently of how many half blocks are exposed.
+	scatter(3,CLOVER,327,3,-46,50,3)
+	scatter(3,WISPS,48,5,30,52,2)
+	var tile=Image.create_from_data(W,W,false,Image.FORMAT_RGBA8,ink)
+	tile.generate_mipmaps()
+	return ImageTexture.create_from_image(tile)
