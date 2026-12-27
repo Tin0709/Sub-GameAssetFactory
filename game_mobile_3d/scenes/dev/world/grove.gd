@@ -21,6 +21,14 @@ var cursor=Vector2.INF
 var overview=Node3D.new()
 var skyline=ShaderMaterial.new()
 var herbs=[]
+var viewer
+func private_preview(body):
+	if not OS.has_feature("editor") or not "study" in OS.get_cmdline_user_args():return
+	var layer=load("res://scenes/dev/world/field_viewer.gd").new()
+	add_child(layer)
+	if layer.open(body):viewer=layer
+	else:layer.free()
+
 var batch=SurfaceTool.new()
 var bark_pass=false
 func setup(m,t):
@@ -350,6 +358,8 @@ func stream(here:Vector2,force):
 		detail(key,catalog[key])
 		if not force and Time.get_ticks_usec()-start>300:break
 
+	if viewer:viewer.trees(here,force)
+
 func detail(key,groups):
 	var cluster=Node3D.new()
 	add_child(cluster)
@@ -364,6 +374,7 @@ func detail(key,groups):
 		var n=MultiMeshInstance3D.new()
 		n.multimesh=mm
 		cluster.add_child(n)
+		if viewer and viewer.pine_ok and id<2:viewer.track(n,groups[id],key,id)
 		n.extra_cull_margin=.65
 		# Allow an extra half diagonal for the grouped street blocks.
 		n.visibility_range_end=366. if id==OUTCROP or key.x%50!=0 else 312.
@@ -555,8 +566,13 @@ func seed_strip(key:Vector2i,state:Array):
 				if not groups.has(k):groups[k]=[]
 				groups[k].append(Transform3D(Basis(Vector3.UP,angle).scaled(Vector3(radius,s*size_bias,radius)),p))
 				continue
+			var yaw=rng.randf()*PI if k!=13 else 0.
+			if viewer and viewer.blades and k in [0,1,2,4,14]:
+				if state.size()==3:state.append({})
+				viewer.tuft(state[3],k,p,s,yaw)
+				continue
 			if not groups.has(k):groups[k]=[]
-			groups[k].append(Transform3D(Basis(Vector3.UP,rng.randf()*PI if k!=13 else 0.).scaled(Vector3(1.,s,1.)),p))
+			groups[k].append(Transform3D(Basis(Vector3.UP,yaw).scaled(Vector3(1.,s,1.)),p))
 	state[1]+=10
 	state[2]=rng.state
 	if damp_wood and state[1]==50:Deadfall.space(groups)

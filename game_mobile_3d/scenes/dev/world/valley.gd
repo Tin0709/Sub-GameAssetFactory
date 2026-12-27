@@ -304,6 +304,7 @@ func refresh(pos:Vector3,force=false):
 				flora.seed_strip(key,state)
 			else:
 				flora.plant(near[key],state[0])
+				if state.size()>3 and flora.visible:flora.viewer.attach_cover(near[key],state[3])
 				pending.erase(key)
 		if not force and Time.get_ticks_usec()-start>=frame_budget_usec:break
 	refresh_rim()

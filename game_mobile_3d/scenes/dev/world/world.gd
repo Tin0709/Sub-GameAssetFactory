@@ -50,6 +50,7 @@ func _ready():
 			return
 	valley.setup(mode)
 	street.prepare(self)
+	valley.flora.private_preview(street.player)
 	camera=street.view
 	RenderingServer.viewport_set_measure_render_time(get_viewport().get_viewport_rid(),true)
 	DisplayServer.window_set_title("The Creek   ·   Sycamore Fork    /    1996    ·    CP12")
@@ -477,6 +478,7 @@ func _process(dt):
 		street.update_cover()
 	if lens_id!=4:
 		valley.refresh(focus)
+	if valley.flora.viewer:valley.flora.viewer.sync_camera(camera,pos,lens_id==0)
 		if minimap.is_visible_in_tree():minimap.track(focus,camera.global_basis.z)
 	street.plan.update_houses(focus,camera.position,lens_id==0,lens_id>=3,true)
 	for material in [valley.flora.mat,valley.flora.canopy_mat]:material.set_shader_parameter("hero",pos)
