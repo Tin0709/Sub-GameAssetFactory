@@ -92,7 +92,13 @@ static func open_walk(land,groups,trunks):
 		if not ledge and not ridge and not bar:continue
 		var options=[Vector2(-553.5,-296.5),Vector2(-554.5,-297.5),Vector2(-552.5,-295.5)] if ledge else [
 			Vector2(-580.5,-273.5),Vector2(-584.5,-276.5),Vector2(-574.5,-270.5)]
-		if ridge:options=[Vector2(-582.5,-316.5),Vector2(-581.5,-318.5),Vector2(-586.5,-310.5)]
+		if ridge:
+			options=[Vector2(-582.5,-316.5),Vector2(-581.5,-318.5),Vector2(-586.5,-310.5)]
+			for radius in [3.8,5.6,8.1]:
+				for j in 10:
+					var spot=(at+Vector2.from_angle(j*.63)*radius).floor()+Vector2(.5,.5)
+					if spot.y> -315. or spot.x< -596.:continue
+					options.append(spot)
 		for to in options:
 			if land.kind(to.x,to.y) not in [0,1,2]:continue
 			if trunks.any(func(t):return Vector2(t.origin.x,t.origin.z).distance_squared_to(to)<9.):continue

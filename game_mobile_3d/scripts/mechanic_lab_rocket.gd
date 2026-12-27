@@ -522,7 +522,7 @@ func draw_flight():
             n+=1
     stream.visible_instance_count=n
 
-func draw_blast(t,zoom):
+func draw_blast(t: float, zoom: float) -> void:
     halo.visible=t<0.27
     glow.set_shader_parameter("age",t)
     ring.visible=ring.position.y>-5. and not wall_mode and t<0.32
