@@ -285,7 +285,8 @@ func has_clear_aim_path(point: Vector3, muzzle: Vector3) -> bool:
 	return hit.is_empty() or (collider != null and (collider.collision_layer & WORLD_MASK) == 0)
 
 func _fire_projectile(origin: Vector3, direction: Vector3, serial: int, clearance_start: Vector3,
-		speed: float, strike: Dictionary = STRIKE, charged := false, launch_sample := -1.0) -> bool:
+		speed: float, strike: Dictionary = STRIKE, charged := false, launch_sample := -1.0,
+		close_point := Vector3.INF) -> bool:
 	if ammo == 0:
 		return false
 	ammo -= 1
@@ -301,16 +302,19 @@ func _fire_projectile(origin: Vector3, direction: Vector3, serial: int, clearanc
 		_play_release_audio(origin)
 	var space := get_world_3d().direct_space_state
 	var obstruction := _sweep_bolt(space, clearance_start, origin, BOLT_MASK)
+	var impact_direction := direction
+	if obstruction.is_empty() and close_point.is_finite():
+		obstruction = _sweep_bolt(space, clearance_start, close_point, BOLT_MASK)
+		impact_direction = clearance_start.direction_to(close_point)
 	if not obstruction.is_empty():
 		var terrain := _is_terrain_hit(obstruction)
-		var impact_direction := direction
 		var muzzle_path := origin - clearance_start
 		if not terrain and direction.dot(muzzle_path) < 0.0:
 			# Assisted aim can point back from the muzzle to a close target.
 			# Contact is on the outward path before the shot gains that heading.
 			impact_direction = muzzle_path.normalized()
-		var prop_direction := direction
-		if terrain and direction.dot(obstruction.normal) >= 0.0:
+		var prop_direction := impact_direction
+		if terrain and prop_direction.dot(obstruction.normal) >= 0.0:
 			# The clearance sweep can reach a side wall while the shot aims away.
 			prop_direction = muzzle_path.normalized()
 		var shaft_room := INF

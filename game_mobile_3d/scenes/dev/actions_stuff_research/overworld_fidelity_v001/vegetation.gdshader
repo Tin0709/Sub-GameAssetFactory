@@ -18,11 +18,13 @@ render_mode cull_disabled, diffuse_burley, specular_disabled;
 #ifdef GAF_LAB_GRASS_SLAM
 #include "res://materials/mechanic_lab_grass_slam.gdshaderinc"
 #endif
+varying vec3 foliage_world;
 uniform bool tinted_grass=false;
 #ifdef GAF_REFERENCE_GRASS_LIGHTING
 #include "res://materials/world_map_replay_bounce.gdshaderinc"
 #include "res://materials/world_map_local_diffuse.gdshaderinc"
 #include "res://materials/world_map_turf_ambient.gdshaderinc"
+varying flat vec3 grass_support_cell;
 varying flat float study_canopy_sky_at_root;
 #include "res://scenes/dev/actions_stuff_research/overworld_fidelity_v001/world_map_grass_light.gdshaderinc"
 #ifdef GAF_FLOWER_DAYLIGHT_RESPONSE
@@ -126,9 +128,7 @@ uniform vec2 ground_coverage_origin=vec2(0.0);
 uniform vec2 ground_coverage_extent=vec2(1.0);
 #ifdef GAF_REFERENCE_GRASS_LIGHTING
 uniform float grass_step_coverage = 0.0;
-varying flat vec3 grass_support_cell;
 #endif
-varying vec3 foliage_world;
 varying float height_fraction;
 varying vec3 root_color;
 varying vec3 wrapped_normal_world;

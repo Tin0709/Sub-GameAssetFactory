@@ -886,6 +886,16 @@ func set_source_path_edge_filter(strength: float) -> void:
 func _publish_source_path_edge_filter() -> void:
 	_set_terrain_color(&"source_path_edge_filter", _source_path_edge_filter if stage == 2 else 0.)
 
+var _portable_turf_enabled := false
+
+func set_portable_turf_enabled(value: bool) -> void:
+	if value == _portable_turf_enabled:
+		return
+	_portable_turf_enabled = value
+	level.geometry.reset_cutaway_materials()
+	_apply_review_shaders()
+	level.refresh_terrain_cutaway(level.player.global_position)
+
 func _refresh_cloud_look() -> void:
 	level.geometry.reset_cutaway_materials()
 	_apply_review_shaders()
@@ -928,7 +938,7 @@ func penumbra_receiver_shaders() -> Array[Shader]:
 	return variants
 
 
-func _review_variant(original: Shader, direct: bool, canopy: bool, foliage: bool = false, grove_coverage: bool = false, grove_cue: bool = false, plant_sky: bool = false, portable_irradiance_override: Variant = null, roof_cap: bool = false, roof_leaves: bool = false) -> Shader:
+func _review_variant(original: Shader, direct: bool, canopy: bool, foliage: bool = false, grove_coverage: bool = false, grove_cue: bool = false, plant_sky: bool = false, portable_irradiance_override: Variant = null, roof_cap: bool = false, roof_leaves: bool = false, turf_receiver: bool = false) -> Shader:
 	var terrain_receiver := original in [PRESET.ground_shader, PRESET.cutaway_shader]
 	var portable_irradiance := false
 	if terrain_receiver:
@@ -953,9 +963,12 @@ func _review_variant(original: Shader, direct: bool, canopy: bool, foliage: bool
 		portable_shelf = false
 	var sole_receiver: bool = terrain_receiver and not spatial and not _flat_lab and stage == 2 \
 		and level._uses_portable_biome() and RenderingServer.get_current_rendering_method() == &"mobile"
-	if not (sole_receiver or roof_cap or direct or canopy or foliage or filtered_leaves or bounce or terrain_sky or grove_coverage or tree_sky or grove_cue or portable_shelf or portable_irradiance or plant_sky or portable_leaf_lamp): return original
+	var turf_shader := _portable_turf_enabled and not direct and not foliage and stage == 2 and (turf_receiver or original == PRESET.cutaway_shader)
+	if not (turf_shader or sole_receiver or roof_cap or direct or canopy or foliage or filtered_leaves or bounce or terrain_sky or grove_coverage or tree_sky or grove_cue or portable_shelf or portable_irradiance or plant_sky or portable_leaf_lamp): return original
 	var flat_turf := _flat_lab and direct and original == PRESET.ground_shader
 	var key := Vector4i(int(direct), int(canopy), int(foliage), int(filtered_leaves) | (int(bounce) << 1) | (int(terrain_sky) << 2) | (int(spatial)<<3) | (int(grove_coverage) << 4) | (int(tree_sky) << 5) | (int(grove_cue) << 6) | (int(flat_turf) << 7) | (int(portable_shelf) << 8) | (int(portable_irradiance) << 9) | (int(plant_sky) << 10))
+	if turf_shader:
+		key.w |= 1 << 15
 	if sole_receiver:
 		key.w |= 1 << 14
 	if portable_leaf_lamp:
@@ -1010,6 +1023,10 @@ func _review_variant(original: Shader, direct: bool, canopy: bool, foliage: bool
 			defines += "\n#define GAF_PORTABLE_STONE_SHELF"
 		if (direct or foliage) and ProjectSettings.get_setting_with_override("rendering/shading/overrides/force_lambert_over_burley"):
 			defines += "\n#define GAF_WORLD_FORCE_LAMBERT"
+		if turf_shader and terrain_receiver:
+			defines += "\n#define GAF_TURF_SURFACE"
+			if ProjectSettings.get_setting_with_override("rendering/shading/overrides/force_lambert_over_burley"):
+				defines += "\n#define GAF_PENUMBRA_LAMBERT"
 		var code := original.code.replace("shader_type spatial;", defines)
 		if flat_turf and not spatial:
 			# Keep the recipe that the Overworld's irradiance bake validates intact.
@@ -1018,6 +1035,8 @@ func _review_variant(original: Shader, direct: bool, canopy: bool, foliage: bool
 			code = code.replace('#include "%s"' % SURFACE_RECIPE.resource_path, flat_surface)
 		if spatial:
 			code = code.replace("render_mode ", "render_mode ambient_light_disabled, ")
+		if turf_shader:
+			code += '\n#include "res://materials/world_map_portable_turf.gdshaderinc"\n'
 		shader.code = code
 		variants[key] = shader
 	return variants[key]
@@ -1089,7 +1108,7 @@ func _apply_review_shaders() -> void:
 		var tree := leaves and material in _tree_leaves
 		var roof_leaves := leaves and material in _leaf_roofs
 		var target := _review_variant(native, direct, canopy and not leaves, transmit,
-			false, tree, plants.has(material), null, material in _roof_materials, roof_leaves)
+			false, tree, plants.has(material), null, material in _roof_materials, roof_leaves, material in _turf_materials or plant_kind in [0, 2])
 		if target == material.shader: continue
 		var params: Dictionary = {}
 		for row: Dictionary in native.get_shader_uniform_list():

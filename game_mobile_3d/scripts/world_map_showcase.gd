@@ -2041,6 +2041,8 @@ func _release_lantern_shadow_atlas() -> void:
 	_lantern_shadow_viewport = null
 
 func _turf_shade_available() -> bool:
+	if level != null and level.biome_controller != null:
+		return level.biome_controller.turf_shade_available()
 	return not _flat_lab and _biome_profile != null and source_terrain_active and level != null \
 		and RenderingServer.get_current_rendering_method() == &"mobile" and level.look.direct_clouds_active()
 
@@ -2081,11 +2083,11 @@ func _sync_turf_sun_chroma() -> void:
 	var shade_key := Vector4.ZERO
 	if _turf_shade_available() and not _balanced_preview and level.view_mode == "gameplay" \
 			and atmosphere_review == "combined" and level.look.terrain_review == "combined":
-		var weight := _lighting_scale(&"turf_shade_key") * smoothstep(9., 12., hour) * (1. - smoothstep(12., 15., hour))
+		var weight := BiomeProfile.turf_shade_weight(hour, _weather.weight, _lighting_scale(&"turf_shade_key"))
 		var key: DirectionalLight3D = level.get_node("Sun")
 		if weight > 0. and key.shadow_enabled and key.is_visible_in_tree() and key.light_energy > 0.:
 			var axis := key.global_basis.z.normalized()
-			shade_key = Vector4(axis.x, axis.y, axis.z, weight * lerpf(1., .35, _weather.weight))
+			shade_key = Vector4(axis.x, axis.y, axis.z, weight)
 	if shade_key != _turf_shade_key:
 		_turf_shade_key = shade_key
 		RenderingServer.global_shader_parameter_set("gaf_turf_shade_key", shade_key)
@@ -2973,6 +2975,8 @@ func _refresh_direct_shadow_opacity() -> void:
 
 func _lighting_scale_default(effect: StringName) -> float:
 	if effect == &"turf_shade_key":
+		if level != null and level.biome_controller != null:
+			return level.biome_controller.turf_shade_default()
 		if _biome_profile != null and is_finite(_biome_profile.turf_shade_key):
 			return clampf(_biome_profile.turf_shade_key, 0., 1.)
 		return 0.
@@ -4560,7 +4564,7 @@ func _refresh_lighting_mix(changed_effect: StringName = &"") -> void:
 		if level.biome_controller != null:
 			level.biome_controller.refresh()
 		return
-	if changed_effect in [&"source_grass_root_match", &"grass_blade_color", &"turf_sun_balance"] and level.biome_controller != null:
+	if changed_effect in [&"source_grass_root_match", &"grass_blade_color", &"turf_sun_balance", &"turf_shade_key"] and level.biome_controller != null:
 		level.biome_controller.refresh_grass_root_contact_settings()
 		return
 	if changed_effect in [&"", &"ambient_tint_by_hour", &"sky_blend", &"twilight_sky_chroma", &"twilight_ambient", &"dusk_key_fade",

@@ -1,6 +1,37 @@
 extends "res://tests/benchmark_mechanic_lab_population.gd"
 
 func run() -> void:
+	var stride := VisiblePlayback.new()
+	for i in 14:
+		if stride.asymmetric_stride(true, true, false) or stride.asymmetric_stride(true, false, false):
+			failures.append("Short asymmetric steps and planted holds are allowed")
+	if not stride.asymmetric_stride(true, true, false) or stride.asymmetric_stride(false, true, false) \
+			or stride.one_sided != 0:
+		failures.append("Detect a held right leg and reset at a visibility gap")
+	for i in 15:
+		if stride.asymmetric_stride(true, false, true) != (i == 14):
+			failures.append("Detect a held left leg at the same threshold")
+	var coverage := GaitCoverage.new()
+	coverage.record(1, true, false)
+	coverage.record(2, false, true)
+	if not coverage.moving.is_empty():
+		failures.append("Separate actors must not combine into one complete stride")
+	coverage.record(1, false, true)
+	if coverage.moving.size() != 1:
+		failures.append("Count a two-leg stride on the same actor")
+	# Center outside the right edge. Rotating the long axis into view must
+	# register, while a smaller version of the same limb stays outside.
+	var planes: Array[Plane] = [Plane(Vector3.RIGHT, 1.0), Plane(Vector3.UP, 1.0)]
+	var extent := Vector3(0.125, 0.5, 0.125)
+	var limb := Transform3D(Basis.IDENTITY, Vector3(1.375, 0.0, 0.0))
+	if part_in_view(limb, extent, planes):
+		failures.append("Narrow limb beyond the edge was counted")
+	limb.basis = Basis(Vector3.FORWARD, PI * 0.5)
+	if not part_in_view(limb, extent, planes) or part_in_view(limb.scaled_local(Vector3.ONE * 0.5), extent, planes):
+		failures.append("Projected limb extent must include rotation and rig scale")
+	limb.origin.y = 1.5
+	if part_in_view(limb, extent, planes):
+		failures.append("A limb beyond the top edge cannot enter through the right edge")
 	if not replay_batches_match(1, PackedInt32Array([0, 1])) or not replay_batches_match(10, PackedInt32Array([0, 5, 5])) \
 			or replay_batches_match(10, PackedInt32Array([0, 0, 5, 5])) or replay_batches_match(10, PackedInt32Array([0, 5, 3, 2])) \
 			or replay_batches_match(10, PackedInt32Array([0, 5])):

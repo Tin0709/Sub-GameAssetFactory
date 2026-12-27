@@ -1,0 +1,14 @@
+[gd_resource type="Resource" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/meadow_cover_profile.gd" id="profile"]
+
+[resource]
+script = ExtResource("profile")
+ground_print = 1.0
+track_relief = 1.0
+opening = 0.84
+lantern_fill = 0.72
+thin_start = -0.21
+thin_end = 0.44
+flower_bias = 0.35
+scatter = 0.13

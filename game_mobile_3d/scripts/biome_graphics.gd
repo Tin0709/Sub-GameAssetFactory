@@ -109,6 +109,7 @@ var _wall_sky_tint_before := 1.
 var _terrain_irradiance_before := 1.
 var _grass_root_contact_slider: HSlider
 var _grass_blade_slider: HSlider
+var _turf_shade_slider: HSlider
 var _turf_balance_slider: HSlider
 var _penumbra_before := 1.
 var _stone_ledge_drag_before := 1.
@@ -496,6 +497,8 @@ func add_settings_controls(parent: VBoxContainer) -> Label:
 			_grass_root_contact_slider = _mix_slider(parent, "PortableGrassRootContact", &"source_grass_root_match")
 		if _choices.any(func(profile: Profile) -> bool: return profile.grass_blade_by_hour != null):
 			_grass_blade_slider = _mix_slider(parent, "PortableGrassBlade", &"grass_blade_color")
+		if _world.look.foliage_light_available():
+			_turf_shade_slider = _mix_slider(parent, "PortableTurfShade", &"turf_shade_key")
 		if _choices.any(func(profile: Profile) -> bool: return profile.has_turf_balance()):
 			_turf_balance_slider = _mix_slider(parent, "PortableTurfBalance", &"turf_sun_balance")
 
@@ -770,6 +773,9 @@ func _refresh_settings() -> void:
 	if _grass_blade_slider != null:
 		_grass_blade_slider.set_value_no_signal(_world.showcase._lighting_scale(&"grass_blade_color"))
 		_grass_blade_slider.editable = _grass_palette_available() and _profile.grass_blade_by_hour != null
+	if _turf_shade_slider != null:
+		_turf_shade_slider.set_value_no_signal(_world.showcase._lighting_scale(&"turf_shade_key"))
+		_turf_shade_slider.editable = turf_shade_available()
 	if _turf_balance_slider != null:
 		_turf_balance_slider.set_value_no_signal(_world.showcase._lighting_scale(&"turf_sun_balance"))
 		_turf_balance_slider.editable = _grass_palette_available() and _profile.has_turf_balance()
@@ -806,7 +812,30 @@ func _update_grass_root_contact() -> void:
 		lift = _profile.turf_balance_lift(hour, weight)
 	_world.look.set_grass_palette(contact, blades, lift)
 
+func turf_shade_default() -> float:
+	return clampf(_profile.turf_shade_key, 0., 1.) if _profile != null and is_finite(_profile.turf_shade_key) else 0.
+
+func turf_shade_available() -> bool:
+	return _world.look.stage == 2 and _world.view_mode == "gameplay" and _world.look.foliage_light_available() \
+		and not _world.look.direct_clouds_active() and not _world.look.foliage_light_active() and not _world.showcase._balanced_preview
+
+func _sync_turf_shade() -> void:
+	if not DiffuseRegion.owns(self):
+		return
+	var state := Vector4.ZERO
+	var weight := Profile.turf_shade_weight(_world.showcase.hour, weather_weight, _world.showcase._lighting_scale(&"turf_shade_key"))
+	if weight > 0. and turf_shade_available():
+		var sun: DirectionalLight3D = _world.get_node("Sun")
+		if sun.shadow_enabled and sun.is_visible_in_tree() and sun.light_energy > 0.:
+			var axis := sun.global_basis.z.normalized()
+			state = Vector4(axis.x, axis.y, axis.z, weight)
+	if state != _world.showcase._turf_shade_key:
+		_world.showcase._turf_shade_key = state
+		RenderingServer.global_shader_parameter_set("gaf_portable_turf_shade", state)
+		_world.look.set_portable_turf_enabled(state.w > 0.)
+
 func refresh_grass_root_contact_settings() -> void:
+	_sync_turf_shade()
 	_update_grass_root_contact()
 	_refresh_settings()
 
@@ -1487,6 +1516,7 @@ func refresh() -> void:
 		_update_spatial_mist()
 		_update_finish()
 		_update_stone_penumbra()
+		_sync_turf_shade()
 		return
 	var env: Environment = _world.get_node("WorldEnvironment").environment
 	var sun: DirectionalLight3D = _world.get_node("Sun")
@@ -1604,6 +1634,7 @@ func refresh() -> void:
 	_update_local_diffuse()
 	_update_finish()
 	_update_stone_penumbra()
+	_sync_turf_shade()
 
 func _fallback_fog_gain(time: float) -> float:
 	var clear_scale := DayNight.sample_curve(_profile.essential_fog_scale_by_hour, time, 1.)
@@ -1753,6 +1784,7 @@ func _exit_tree() -> void:
 	if is_instance_valid(_exterior_ground):
 		_exterior_ground.queue_free()
 	if DiffuseRegion.owns(self):
+		RenderingServer.global_shader_parameter_set("gaf_portable_turf_shade", Vector4.ZERO)
 		RenderingServer.global_shader_parameter_set("gaf_portable_ledge_occlusion", 0.)
 		RenderingServer.global_shader_parameter_set("gaf_portable_tread_contact_transport", 0.)
 		RenderingServer.global_shader_parameter_set("gaf_stone_shelf_state", Vector3.ZERO)

@@ -29,6 +29,11 @@ vec3 gaf_diffuse_chroma_scale(vec3 albedo, vec3 incident, vec3 factors, float st
  float adjusted = dot(reflected * factors, luma);
  return mix(vec3(1.0), factors * (original / max(adjusted, 0.00001)), strength);
 }
+vec3 gaf_turf_cast_scale(vec3 albedo, vec3 incident, float visibility, float weight) {
+	float amount = weight * (1.0 - smoothstep(.23, .63, visibility));
+	return gaf_diffuse_chroma_scale(albedo, incident, vec3(.48, 1.0, 2.6), amount);
+}
+
 float gaf_point_transfer(bool directional,vec3 light_dir,vec2 screen,float depth,mat4 inverse_projection,mat4 inverse_view,float light_blue){
  if (!directional && light_blue == 0.0 && gaf_path_beam.w > 0.0
    && distance(inverse_view[3].xyz, gaf_point_kernel_camera) <= .005) {

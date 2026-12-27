@@ -69,6 +69,24 @@ class PhysicsCallbackTail extends Node:
 	func _physics_process(_delta: float) -> void:
 		sample.call()
 
+class GaitCoverage:
+	var samples := 0
+	var edge_draws := 0
+	var actors := {}
+	var moving := {}
+
+	func record(id: int, left_changed: bool, right_changed: bool) -> void:
+		samples += 1
+		var mask: int = actors.get(id, 0)
+		mask |= int(left_changed) | (int(right_changed) << 1)
+		actors[id] = mask
+		if mask == 3:
+			moving[id] = true
+
+	func report() -> Dictionary:
+		return {"samples": samples, "edge_draws": edge_draws, "actors": actors.size(),
+			"both_legs_moved": moving.size()}
+
 class VisiblePlayback:
 	var clip: StringName
 	var position := 0.0
@@ -78,11 +96,24 @@ class VisiblePlayback:
 	var right_pose := Transform3D.IDENTITY
 	var leg_anchor := Vector2.ZERO
 	var leg_tick := -1
-	var last_draw := -2
+	var one_sided := 0
+
 	var unchanged_since_tick := 0
 	var anchor := Vector2.ZERO
 	var reported := false
 
+	# Ignore planted holds. Count only updates where one leg changes
+	# repeatedly while the other never does, within a continuous clip.
+	func asymmetric_stride(continuous: bool, left: bool, right: bool) -> bool:
+		if not continuous or (left and right):
+			one_sided = 0
+		elif left:
+			one_sided = maxi(one_sided, 0) + 1
+		elif right:
+			one_sided = mini(one_sided, 0) - 1
+		return absi(one_sided) == 15 and (left or right)
+
+	var last_draw := -2
 const LAB := preload("res://scenes/dev/MechanicLab.tscn")
 const MechanicLab := preload("res://scripts/mechanic_lab.gd")
 const ArenaFixtures := preload("res://scripts/mechanic_lab_arena_fixtures.gd")
@@ -252,8 +283,14 @@ var widest_view := 0.0
 var voice_audit := false
 var view_audit := false
 var gait_audit := false
+var edge_samples := 0
+var edge_pending := 0
+var edge_hidden := 0
 var leg_samples := 0
 var measured_gait := false
+var gait_groups := {}
+var verified_gaits := {}
+
 var leg_drift := 0.0
 var leg_drift_clip: StringName
 var leg_drift_slot := -1
@@ -577,7 +614,15 @@ func run() -> void:
 		cycle = pass_index + 1
 		for count: int in counts:
 			population = count
+			verified_gaits.clear()
+			measured_gait = false
 			await run_population()
+			if gait_audit and all_types:
+				for kind in ["adult", "baby", "mossy"]:
+					if not verified_gaits.has(kind):
+						failures.append("No continuous visible stride moving both legs for " + kind)
+			if gait_audit and not measured_gait:
+				failures.append("No visible grounded stride sampled during gait audit")
 			record_soak_boundary("after_population")
 			if not failures.is_empty():
 				break
@@ -602,8 +647,6 @@ func run() -> void:
 	OS.remove_logger(runtime_errors)
 	if runtime_errors.count:
 		failures.append("%d runtime errors, first at %s" % [runtime_errors.count, runtime_errors.first])
-	if gait_audit and not measured_gait:
-		failures.append("No visible grounded stride sampled during gait audit")
 	print("POPULATION_END ", JSON.stringify({"failures": failures}))
 	quit(0 if failures.is_empty() else 1)
 
@@ -1283,6 +1326,10 @@ func start_phase(name: String) -> void:
 	closest_view = INF
 	widest_view = 0.0
 	visible_playback.clear()
+	gait_groups.clear()
+	edge_samples = 0
+	edge_pending = 0
+	edge_hidden = 0
 	leg_samples = 0
 	leg_drift = 0.0
 	leg_drift_clip = &""
@@ -1532,12 +1579,31 @@ func mark_pre_draw() -> void:
 	if phase == "death" and death_burst_callbacks_end_us > 0 and death_first_draw_start_us == 0:
 		death_first_draw_start_us = pre_draw_us
 
+# Conservative oriented-box test against the draw camera. Use the current
+# animation, not dormant physical bones or the runtime visibility margin.
+static func part_in_view(pose: Transform3D, half: Vector3, planes: Array[Plane]) -> bool:
+	for plane in planes:
+		var extent := (pose.basis.transposed() * plane.normal).abs().dot(half)
+		if plane.distance_to(pose.origin) > extent:
+			return false
+	return true
+
+func edge_in_view(zombie: Zombie, planes: Array[Plane]) -> bool:
+	var rig := zombie.ragdoll
+	var world := rig.skeleton.get_global_transform_interpolated()
+	for part in rig._physical_parts:
+		var bone := rig.skeleton.get_bone_global_pose(part.body.get_bone_id())
+		if part_in_view(world * bone * part.body.body_offset, part.half_size, planes):
+			return true
+	return false
+
 func sample_view() -> void:
 	if phase.is_empty():
 		return
 	var camera: Camera3D = lab.camera
 	var tick := Engine.get_physics_frames()
 	var living := 0
+	var planes: Array[Plane] = camera.get_frustum() if gait_audit else []
 	var living_in_frustum := 0
 	var ragdolls_in_frustum := 0
 	for zombie: Zombie in group.get_children():
@@ -1549,6 +1615,15 @@ func sample_view() -> void:
 			continue
 		living += 1
 		if not camera.is_position_in_frustum(zombie.combat_center()):
+			if gait_audit and edge_in_view(zombie, planes):
+				edge_samples += 1
+				gait_group(zombie).edge_draws += 1
+				edge_pending += int(zombie._background_pose_seconds > 0.0)
+				if not zombie._mesh.is_visible_in_tree():
+					edge_hidden += 1
+				else:
+					sample_visible_playback(zombie, tick)
+				continue
 			if zombie._target_aggressive and zombie.animation.current_animation in Zombie.WALK_STEP_NOTIFIES:
 				offscreen_pursuit_samples += 1
 				pending_pursuit_samples += int(zombie._background_pose_seconds > 0.0)
@@ -1567,6 +1642,19 @@ func sample_view() -> void:
 	all_living_in_view_frames += int(living > 0 and living_in_frustum == living)
 	peak_ragdolls_in_frustum = maxi(peak_ragdolls_in_frustum, ragdolls_in_frustum)
 	peak_living_and_ragdolls_in_frustum = maxi(peak_living_and_ragdolls_in_frustum, living_in_frustum + ragdolls_in_frustum)
+
+func gait_group(zombie: Zombie) -> GaitCoverage:
+	var kind := "baby" if zombie.is_baby else ("mossy" if zombie.is_mossy else "adult")
+	if not gait_groups.has(kind):
+		gait_groups[kind] = GaitCoverage.new()
+	return gait_groups[kind]
+
+func gait_report() -> Dictionary:
+	var result := {}
+	for kind in gait_groups:
+		var coverage: GaitCoverage = gait_groups[kind]
+		result[kind] = coverage.report()
+	return result
 
 func sample_visible_legs(zombie: Zombie, playback: VisiblePlayback, clip: StringName, tick: int) -> void:
 	if clip not in Zombie.WALK_STEP_NOTIFIES or not zombie.is_on_floor():
@@ -1588,8 +1676,14 @@ func sample_visible_legs(zombie: Zombie, playback: VisiblePlayback, clip: String
 	var left := skeleton.get_bone_pose(playback.left_id)
 	var right := skeleton.get_bone_pose(playback.right_id)
 	var point := Vector2(zombie.global_position.x, zombie.global_position.z)
-	if playback.leg_tick < 0 or playback.last_draw != view_samples - 1 or playback.clip != clip \
-			or not left.is_equal_approx(playback.left_pose) or not right.is_equal_approx(playback.right_pose):
+	var continuous := playback.leg_tick >= 0 and playback.last_draw == view_samples - 1 and playback.clip == clip
+	var changed_left := continuous and not left.is_equal_approx(playback.left_pose)
+	var changed_right := continuous and not right.is_equal_approx(playback.right_pose)
+	if playback.asymmetric_stride(continuous, changed_left, changed_right):
+		failures.append("%d %s: one leg held for 15 opposite-leg changes (%s, slot %d)"
+			% [population, phase, clip, zombie._crowd_slot])
+	gait_group(zombie).record(zombie.get_instance_id(), changed_left, changed_right)
+	if not continuous or changed_left or changed_right:
 		playback.leg_tick = tick
 		playback.leg_anchor = point
 		playback.left_pose = left
@@ -1931,6 +2025,11 @@ func finish_phase() -> void:
 		if hold_seconds >= 0.25 or max_hold_displacement >= 0.10:
 			failures.append("%d %s: visible pose hold %.3f s (%s, slot %d), peak drift across holds %.3f m"
 				% [population, phase, hold_seconds, longest_visible_hold_clip, longest_visible_hold_zombie, max_hold_displacement])
+		for kind in gait_groups:
+			if not gait_groups[kind].moving.is_empty():
+				verified_gaits[kind] = true
+		if edge_pending or edge_hidden:
+			failures.append("%d %s: %d pending and %d hidden edge poses" % [population, phase, edge_pending, edge_hidden])
 		if gait_audit and leg_drift >= 0.10:
 			failures.append("%d %s: frozen legs moving %.3f m (%s, slot %d)"
 				% [population, phase, leg_drift, leg_drift_clip, leg_drift_slot])
@@ -1939,6 +2038,8 @@ func finish_phase() -> void:
 				% [population, phase, hidden_centers, visible_pending_poses])
 		print("POPULATION_VIEW ", JSON.stringify({
 			"cycle": cycle, "population": population, "phase": phase, "draw_samples": view_samples,
+			"gait_groups": gait_report(),
+			"edge_samples": edge_samples, "edge_pending": edge_pending, "edge_hidden": edge_hidden,
 			"leg_samples": leg_samples, "held_leg_drift_m": leg_drift, "leg_clip": leg_drift_clip,
 			"view_returns": view_returns, "zoom_range": [closest_view, widest_view] if view_samples else [],
 			"camera_size": lab.camera.size, "peak_centers_in_frustum": peak_zombies_in_frustum,

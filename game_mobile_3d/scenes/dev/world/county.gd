@@ -268,7 +268,12 @@ func lot_home(lot,urban:=false):
 			p.box(stripe,-.046,17.2,.107,.016,5.2,"e7b047")
 		for axle in [-.53,6.25]:
 			for s in [-1,1]:
-				p.patch(axle+s*.845,14.83,.241,10.95,"716d69",-.052)
+				if not p.mill_block or "old_east" in OS.get_cmdline_user_args():
+					p.patch(axle+s*.845,14.83,.241,10.95,"716d69",-.052)
+					continue
+				var wear=.21*s if axle>0 else -.16*s
+				for segment in [[7.43,.98,.246,"706d66"],[9.08,1.87,.183,"827e78"],[10.57,.74,.261,"8c8982"],[12.56+wear,1.61,.211,"898780"],[15.63+wear,1.96,.165,"908d86"]]:
+					p.patch(axle+s*.845,segment[0]+3.,segment[2],segment[1],segment[3],-.043)
 		p.frame=Transform3D.IDENTITY
 		return
 	if id=="Mill-D":

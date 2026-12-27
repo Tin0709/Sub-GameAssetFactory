@@ -68,6 +68,7 @@ class DamageNumber:
 
 var health_bars: HealthBars
 var _numbers: Array[DamageNumber] = []
+var _visible_numbers: Array[DamageNumber] = []
 var _instance_buffer := PackedFloat32Array()
 var _next_hit_order := 0
 var _available_numbers: Array[DamageNumber] = []
@@ -155,11 +156,6 @@ func present(delta: float, player_popups: Node3D = null) -> void:
 	if glyph_count == 0:
 		multimesh.visible_instance_count = 0
 		return
-	if glyph_count > multimesh.instance_count:
-		multimesh.instance_count = nearest_po2(glyph_count)
-	var upload_buffer := glyph_count >= BUFFER_UPLOAD_MIN_GLYPHS
-	if upload_buffer:
-		_instance_buffer.resize(multimesh.instance_count * INSTANCE_FLOATS)
 	var camera_side := camera.global_basis.x if camera != null else Vector3.RIGHT
 	var camera_up := camera.global_basis.y if camera != null else Vector3.UP
 	var camera_back := camera.global_basis.z if camera != null else Vector3.BACK
@@ -202,13 +198,40 @@ func present(delta: float, player_popups: Node3D = null) -> void:
 			_place_new_numbers(camera, camera_side, camera_up, player_bounds)
 		elif _numbers.size() == 1:
 			_numbers[0].layout_pending = false
+	# Keep timing, placement and depth order independent of zoom. Cull only
+	# the upload, with room for the entire billboard at peak pop scale.
+	var draw_numbers := _numbers
+	if camera != null and camera.projection == Camera3D.PROJECTION_ORTHOGONAL \
+			and camera.size <= HealthBars.CULL_MAX_CAMERA_SIZE and _numbers.size() >= DENSE_LAYOUT_MIN_LABELS:
+		var limits := camera.get_camera_projection().get_viewport_half_extents()
+		var view := camera.get_camera_transform().affine_inverse()
+		_visible_numbers.clear()
+		for number in _numbers:
+			var projected := view * number.centre
+			var point := Vector2(projected.x, projected.y) + number.layout_offset
+			var reach := limits + number.layout_extent
+			if absf(point.x) <= reach.x and absf(point.y) <= reach.y:
+				_visible_numbers.append(number)
+			else:
+				glyph_count -= number.ascii_digits.size()
+				if not number.splash:
+					direct_glyph_count -= number.ascii_digits.size()
+		if glyph_count == 0:
+			multimesh.visible_instance_count = 0
+			return
+		draw_numbers = _visible_numbers
+	if glyph_count > multimesh.instance_count:
+		multimesh.instance_count = nearest_po2(glyph_count)
+	var upload_buffer := glyph_count >= BUFFER_UPLOAD_MIN_GLYPHS
+	if upload_buffer:
+		_instance_buffer.resize(multimesh.instance_count * INSTANCE_FLOATS)
 	# Emit splash glyphs before primary hits in the same instance batch.
 	var splash_slot := 0
 	var direct_slot := glyph_count - direct_glyph_count
 	var local_from_world := global_transform.affine_inverse()
 	var last_scale_age := -1.0
 	var scale := POP_START_SCALE
-	for number in _numbers:
+	for number in draw_numbers:
 		if number.age != last_scale_age:
 			last_scale_age = number.age
 			scale = _number_scale(number.age)
@@ -251,6 +274,7 @@ func present(delta: float, player_popups: Node3D = null) -> void:
 	if upload_buffer:
 		multimesh.buffer = _instance_buffer
 	multimesh.visible_instance_count = glyph_count
+	_visible_numbers.clear()
 
 static func direct_glyph_scale(camera: Camera3D) -> float:
 	var pixels := BillboardSize.orthographic_height(camera, DIGIT_SIZE * NUMBER_PIXEL_SIZE)

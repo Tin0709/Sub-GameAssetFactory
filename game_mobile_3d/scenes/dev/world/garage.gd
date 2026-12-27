@@ -71,6 +71,8 @@ func build_plan():
 			end_item()
 
 func build_roofs():
+	var args=OS.get_cmdline_user_args()
+	var legacy="old_mill_block" in args or "old_east" in args
 	layer="roof"
 	at(0,0,0)
 	box(-7.34,3.102,0,6.57,.273,13.96,"494846",TAR,.012)
@@ -82,12 +84,14 @@ func build_roofs():
 		box(3.18+s*7.43,4.76,0,.269,.819,13.61,MARINE,RIB)
 		box(3.18+s*7.43,5.216,0,.393,.1,14.27,SILVER,METAL,.008)
 		box(3.18,5.216,s*6.993,14.47,.1,.412,SILVER,METAL,.008)
-		for j in 2:
-			var x=3.15+s*4.21
-			var z=-3.27+6.54*j
-			box(x,4.72,z,1.16,.248,1.16,RUBBER,TAR)
-			box(x,5.032,z,.733,.44,.733,SILVER,RIB,.012)
-			box(x,5.281,z,.951,.105,.951,IRON,METAL,.014)
+		if legacy:
+			for j in 2:
+				var x=3.15+s*4.21
+				var z=-3.27+6.54*j
+				box(x,4.72,z,1.16,.248,1.16,RUBBER,TAR)
+				box(x,5.032,z,.733,.44,.733,SILVER,RIB,.012)
+				box(x,5.281,z,.951,.105,.951,IRON,METAL,.014)
+	if not legacy:preload("pike_roof.gd").build(self)
 	box(-10.53,3.41,0,.29,.54,13.64,OXIDE,METAL,.014)
 	word("AUTO SERVICE",3.21,4.58,7.187,.074,CREAM,.78)
 	at(-7.21,0,depth)
@@ -136,7 +140,7 @@ func build_wing():
 func age_lot():
 	layer="wear"
 	at(-8.97,0,depth+.42)
-	for i in 3:box(0,1.22+i*.355,0,2.74,.22,.108,CEDAR,WOOD,.013)
+	for i in 3:box(-.055,1.22+i*.355,0,2.56,.22,.108,CEDAR,WOOD,.013)
 	layer="greenery"
 	at(0,0,0)
 	for j in 12:box(-3.12+.22*sin(j),.162,7.51+j*.256,.318,.32+.25*sin(j*.78),.368,MOSS,CLOTH)

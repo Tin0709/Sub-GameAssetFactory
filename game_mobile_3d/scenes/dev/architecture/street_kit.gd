@@ -151,6 +151,12 @@ func place(x,z,degrees)->void:
 	frame=Transform3D(Basis(Vector3.UP,deg_to_rad(degrees)),Vector3(x,0,z))
 
 func patch(x,z,w,d,color,level:float)->void:
+	# Carry dirt, wheel tracks and crumbling verges through the opaque batch.
+	# Reserve the gap above the wire tag. These are material IDs, not opacity.
+	if color is String and color in ["ac9268","a38458","937a54","998657"]:
+		var soil:=Color(color)
+		soil.a=.986 if color=="937a54" else .968 if color=="998657" else .977
+		color=soil
 	box(x,level-.10,z,w,.2,d,color)
 
 func lot(x,z,w,d,angle:=0.)->void:

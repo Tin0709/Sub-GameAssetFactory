@@ -16,11 +16,16 @@ func _marker_pixels() -> int:
 	marker.global_position = lab.player.global_position + Vector3.UP * 1.45
 	await RenderingServer.frame_post_draw
 	var img := root.get_texture().get_image()
-	var center := Vector2i(lab.camera.unproject_position(marker.global_position))
+	# The camera projects into logical viewport units. The frame readback
+	# uses render pixels and excludes the window letterbox bars.
+	var projected: Vector2 = lab.camera.unproject_position(marker.global_position)
+	var viewport_rect := root.get_visible_rect()
+	var center := Vector2i((projected - viewport_rect.position) / viewport_rect.size * Vector2(img.get_size()))
 	marker.queue_free()
 	var count := 0
-	for y in range(center.y-48,center.y+48):
-		for x in range(center.x-48,center.x+48):
+	var sample := Rect2i(center - Vector2i(48, 48), Vector2i(96, 96)).intersection(Rect2i(Vector2i.ZERO, img.get_size()))
+	for y in range(sample.position.y, sample.end.y):
+		for x in range(sample.position.x, sample.end.x):
 			var c := img.get_pixel(x,y)
 			if c.r > .72 and c.b > .72 and c.g < .35:
 				count += 1

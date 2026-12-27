@@ -90,7 +90,12 @@ func woodland_pair()->float:
 		if u[i].x!=v[i].x or absf(u[i].y-v[i].y-.5)>.00001:return 0.
 	return .5
 
+const CoverProfile=preload("res://scripts/meadow_cover_profile.gd")
+var cover_profile:CoverProfile
+var shade_receivers:Array[ShaderMaterial]=[]
+
 func link_ground(wash,reach=0):
+	shade_receivers.clear()
 	grass_reach=reach
 	var args=OS.get_cmdline_user_args()
 	twin_v=woodland_pair() if grass_reach and "split_tufts" not in args else 0.
@@ -115,9 +120,18 @@ func link_ground(wash,reach=0):
 			continue
 		if not variants.has(base):
 			var src:String=cover_variant(base.code)
+			if src.contains("#define GAF_REFERENCE_GRASS_LIGHTING"):
+				src=src.replace("shader_type spatial;","shader_type spatial;\n#define GAF_GRASS_SELF_SHADE")
 			var albedo="ALBEDO=color;"
 			if not src.contains("varying vec3 foliage_world;") or not src.contains(albedo):continue
 			var shade=Shader.new()
+			# Alpha is unused by these free standing fans. Scale the bent
+			# silhouette and its shadow around the same stationary pivot.
+			var anchor="foliage_world=(MODEL_MATRIX*vec4(VERTEX,1.0)).xyz;"
+			src=src.replace(anchor,"""if(!cell_limited_motion){
+		VERTEX*=meadow_fan_scale(INSTANCE_CUSTOM.a);
+	}
+	"""+anchor)
 			if drifts:
 				# Ease the fan open at the tip along its own normal. This remains
 				# rigid at ground level and doesn't rotate to chase a moving eye.
@@ -291,6 +305,7 @@ uniform float creek_stems=0.;
 uniform float sole_grade=0.;
 uniform bool creek_upright=false;
 uniform float creek_tuck=0.;
+#include "res://materials/meadow_cover.gdshaderinc"
 uniform vec3 crest_gain=vec3(0.);
 uniform vec3 sole_green;
 uniform vec3 sole_hay;
@@ -350,6 +365,8 @@ varying vec3 foliage_world;""")
 				shade.code=local_sky(shade.code)
 			variants[base]=shade
 		use_variant(mat,variants[base])
+		if mat.shader.code.contains("#define GAF_GRASS_SELF_SHADE"):
+			shade_receivers.append(mat)
 		var upright=carpet_grade>0 and drifts and "straight_fans" not in args
 		mat.set_shader_parameter("creek_upright",upright)
 		mat.set_shader_parameter("creek_tuck",.21 if carpet_grade>1 else 0.)
@@ -797,6 +814,8 @@ func tuft(groups:Dictionary,k:int,p:Vector3,s:float,yaw:float,rim:bool,profile:i
 	var pair:=kind==1 and twin_v>0.
 	if pair:kind=0
 	if not groups.has(kind):groups[kind]=PackedFloat32Array()
+	var meadow:=kept>.63 and (k==4 or k==0 or k==2 or k==14)
+	var wave:=belt.get_noise_2d(p.x,p.z) if meadow else 0.
 	if kind>=3 and kind<=8:
 		# Fan pivots are already at soil height. Upload the rigid transform
 		# directly in MultiMesh row order, without two basis multiplies per tuft.
@@ -825,12 +844,16 @@ func tuft(groups:Dictionary,k:int,p:Vector3,s:float,yaw:float,rim:bool,profile:i
 			if rim:socket=(.45-maxf(absf(root.x-x),absf(root.z-z)))/spread
 		var c:=cos(yaw)*spread
 		var d:=sin(yaw)*spread
-		groups[kind].append_array(PackedFloat32Array([c,0.,d,root.x,0.,leaf_height,0.,root.y,-d,0.,c,root.z,phase,socket,0.,1.]))
+		# Use the flower belt and a second scale of noise. A positive belt
+		# opens space around flowers. Short, already trimmed verges stay put.
+		var cover:=1.
+		if meadow and kept>=.99 and drifts and cover_profile:
+			cover=cover_profile.fan_cover(drift.get_noise_2d(root.x,root.z),wave,bits)
+		groups[kind].append_array(PackedFloat32Array([c,0.,d,root.x,0.,leaf_height,0.,root.y,-d,0.,c,root.z,phase,socket,0.,cover]))
 	else:
 		_layout._add_patch(groups[kind],_bounds[kind],root,yaw,Vector2(width,h),phase,0.)
 		if pair:groups[kind][-2]=twin_v
-	if kept>.63 and (k==4 or k==0 or k==2 or k==14):
-		var wave:=belt.get_noise_2d(p.x,p.z)
+	if meadow:
 		if bloom_style!=Bloom.SPARSE and p.x>501. and p.x<691. and p.z>310. and p.z<546. and kept>=.99:
 			wild_margin(groups,p,yaw,phase,wave,bits,rim,scale)
 			return
@@ -961,7 +984,10 @@ func imprint(key:Vector2i,cards:Dictionary):
 			if x<0 or z<0 or x>=800 or z>=800:continue
 			var at:=((x>>4)+50*(z>>4))*2
 			pixels[at]=(x&15)|((z&15)<<4)
-			pixels[at+1]=label
+			# Low six bits keep the 49 slot owners. The high two describe
+			# the footprint for the matching fan, without another atlas.
+			var opening:=roundi(3.*(1.-buf[i+12])) if kind>=3 and kind<=8 else 0
+			pixels[at+1]=label|(opening<<6)
 	tuft_map.update_layer(Image.create_from_data(50,50,false,Image.FORMAT_RG8,pixels),col+7*row)
 
 func attach_cover(cell,buf,extra=null,cuts=null):

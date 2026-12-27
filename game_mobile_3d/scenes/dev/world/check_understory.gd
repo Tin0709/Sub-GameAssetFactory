@@ -131,6 +131,7 @@ func check_imprints(v)->int:
 	var count=0
 	var hits=0
 	var visited={}
+	var grades={}
 	var worst=0.
 	for point in [Vector3(617,8,422),Vector3(-426,12,-514),Vector3(258,3,-132),Vector3(617,8,422)]:
 		v.refresh(point,true)
@@ -159,7 +160,9 @@ func check_imprints(v)->int:
 					if p.x<0 or p.y<0 or p.x>=50 or p.y>=50:continue
 					var idx=floori(p.x)+50*floori(p.y)
 					if not roots.has(idx):roots[idx]=[]
-					roots[idx].append(p-p.floor())
+					var alpha=mm.get_instance_custom_data(i).a
+					var code=roundi(3.*(1.-alpha)) if species>=3 and species<=8 else 0
+					roots[idx].append([p-p.floor(),code])
 			var data=atlas.get_layer_data(slot).get_data()
 			for j in 2500:
 				if (data[2*j+1]>0)!=roots.has(j):
@@ -167,18 +170,21 @@ func check_imprints(v)->int:
 					continue
 				if not roots.has(j):continue
 				var owner=1+posmod(floori(tile.x/7.),7)+7*posmod(floori(tile.y/7.),7)
-				if data[2*j+1]!=owner:failed+=1
+				if (data[2*j+1]&63)!=owner:failed+=1
+				var code=data[2*j+1]>>6
+				grades[code]=true
 				var r=data[2*j]
 				var pos=Vector2((r&15)+.5,(r>>4)+.5)/16.
 				var distance=INF
-				for p in roots[j]:distance=minf(distance,pos.distance_to(p))
+				for sample in roots[j]:
+					if code==sample[1]:distance=minf(distance,pos.distance_to(sample[0]))
 				worst=maxf(distance,worst)
 				hits+=1
 			count+=1
 		for id in 49:
 			if slots.has(id):continue
 			if atlas.get_layer_data(id).get_data().count(0)!=5000:failed+=1
-	print("IMPRINT ",hits," max offset ",worst," active ",count," unique ",visited.size()," errors ",failed)
+	print("IMPRINT ",hits," grades ",grades.keys()," max offset ",worst," active ",count," unique ",visited.size()," errors ",failed)
 	return failed+int(hits==0 or worst>.045 or visited.size()<=49)
 
 func run():

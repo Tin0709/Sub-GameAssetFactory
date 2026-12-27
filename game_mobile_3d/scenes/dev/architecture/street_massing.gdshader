@@ -7,6 +7,8 @@ uniform float lamp_power=0.;
 #include "res://scenes/dev/architecture/creek/paving_light.gdshaderinc"
 uniform bool following=false;
 uniform bool rural_finish=false;
+uniform sampler2D ground_motifs : filter_nearest_mipmap, repeat_enable;
+uniform float painted_ground=0.;
 // Only the county line builder tags spans. The Lab and countryside retain
 // their own alpha channels and the original sightline.
 uniform float wire_open=-1.;
@@ -69,6 +71,31 @@ void fragment(){
 		visibility*=1.-.21*side*smoothstep(.23,.5,-local.y);
 	}
 	ALBEDO=COLOR.rgb*visibility;
+	if(painted_ground>0. && COLOR.a>.963 && COLOR.a<.991 && n.y>.52){
+		// One continuous print across rotated sections, tracks and footpaths.
+		float footprint=length(fwidth(world.xz));
+		vec4 ink=texture(ground_motifs,world.xz*.125);
+		float strength=painted_ground*(1.-smoothstep(.085,.32,footprint));
+		float rut=step(.982,COLOR.a);
+		float verge=1.-step(.973,COLOR.a);
+		float rim=smoothstep(.35,.5,abs(local.z));
+		// Keep the lane ends clear where several paths overlap. Let small
+		// pixel islands reach a little farther onto broad dirt shoulders.
+		float border=(.5-abs(local.z))*extent.z;
+		float shoulder=(1.-rut)*(1.-verge)*smoothstep(2.,4.,extent.z);
+		shoulder*=1.-smoothstep(.32,.47,abs(local.x));
+		shoulder*=1.-smoothstep(.02,.39,border);
+		vec3 clay=mix(vec3(.351,.223,.132),vec3(.262,.164,.108),rut);
+		clay=mix(clay,vec3(.219,.196,.078),verge);
+		clay*=1.+(ink.r-.502)*.49+(ink.a-.502)*.71+.14*ink.g;
+		clay+=vec3(.049,.034,.018)*step(.64,ink.a);
+		float wear=smoothstep(.37,.64,ink.r+.42*ink.g+.21*rim);
+		clay=mix(clay,vec3(.307,.212,.137),rut*wear);
+		float moss=smoothstep(.41,.72,ink.r+.52*ink.g+.38*(ink.b-.502)+.27*shoulder);
+		vec3 turf=vec3(.221,.277,.068)*(1.+.57*(ink.b-.502)+.47*(ink.r-.502));
+		clay=mix(clay,turf,verge*wear+shoulder*moss);
+		ALBEDO=mix(ALBEDO,clay*visibility,strength);
+	}
 	if(lamp_power>0.){
 		if(world.y<.12){
 			float pool=texture(contacts,world.xz/224.+.5).g;

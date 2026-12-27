@@ -22,6 +22,9 @@ var span:Vector2i
 var land:PackedByteArray
 var top:PackedFloat32Array
 var mode:String
+const CoverProfile=preload("res://scripts/meadow_cover_profile.gd")
+const StepContacts=preload("res://scripts/terrain_step_contacts.gd")
+var cover_profile:CoverProfile
 var flora=preload("grove.gd").new()
 var anchor=Vector2.INF
 var queue:Array=[]
@@ -71,6 +74,9 @@ func paint_surface():
 		mat.set_shader_parameter(slots[i],Vector3(c.r,c.g,c.b))
 	mat.set_shader_parameter("ink_strength",colors[5])
 	mat.set_shader_parameter("plate_scale",.25 if "px32" in args else .125)
+	if mode=="World" and edition=="F" and "old_ground" not in args:
+		mat.set_shader_parameter("ground_motifs",preload("ground_motifs.gd").new().bake())
+		mat.set_shader_parameter("painted_ground",cover_profile.ground_print if cover_profile else 1.)
 	var sprigs=0
 	if edition=="F" and mode=="World" and "plain_sprigs" not in args:
 		sprigs=1 if "sprigs" in args else 2
@@ -447,12 +453,7 @@ func footpath_ink(data:PackedByteArray,steps:=true)->int:
 			data[at+2]=nib
 			if steps:
 				# 20..27 are yard tiles. Reserve 28 on the GPU only.
-				var digits=0
-				var step=1
-				for other in [idx-1 if x>0 else idx,idx+1 if x+1<stride else idx,idx-stride if z>0 else idx,idx+stride if z+1<span.y else idx]:
-					var delta=top[other]-top[idx]
-					if absf(delta)>.31:digits+=step if delta>0. else 2*step
-					step*=3
+				var digits=StepContacts.edge_mask(top,stride,idx)
 				data[at]=28
 				data[at+1]=digits+81*posmod(roundi(top[idx]*2.),3)
 			count+=1
@@ -569,6 +570,11 @@ func upload_survey(plan):
 	if mat.shader.code.contains("#define ROOT_CHANNEL"):
 		var started=Time.get_ticks_usec()
 		raster.convert(Image.FORMAT_RGBA8)
+		if cover_profile and cover_profile.track_relief>0. and mat.get_shader_parameter("ground_motifs") and not mat.shader.code.contains("#define ROOT_RING"):
+			for ground in [mat,park]:ground.set_shader_parameter("track_relief",cover_profile.track_relief)
+			var stamps=StepContacts.stamp_tracks(data,top,raster,PackedByteArray([9,10]))
+			print("Track contacts ",stamps," us ",Time.get_ticks_usec()-started)
+			started=Time.get_ticks_usec()
 		var trunks=place_roots(data,raster)
 		if "clean_grove" not in args:print("Orchard pads ",orchard_pads(raster))
 		print("STAIN ",trunks," exceptions ",flora.underfoot.size()," us ",Time.get_ticks_usec()-started)
@@ -592,6 +598,9 @@ func upload_survey(plan):
 		if mat.shader.code.contains("#define PRINTED_EARTH"):
 			if mat.shader.code.contains("#define BRUSH"):
 				park.set_shader_parameter("wash_plate",mat.get_shader_parameter("wash_plate"))
+			if mat.get_shader_parameter("ground_motifs"):
+				for key in ["ground_motifs","painted_ground"]:
+					park.set_shader_parameter(key,mat.get_shader_parameter(key))
 			for param in ["lawn","shade","seed_head","loam","bedrock","ink_strength","plate_scale","relief"]:
 				park.set_shader_parameter(param,mat.get_shader_parameter(param))
 

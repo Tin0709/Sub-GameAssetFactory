@@ -1,0 +1,150 @@
+extends SceneTree
+## Mobile renderer with The Creek's local vegetation archive. Never write
+## the player's saved preferences. Exercise the real lighting menu.
+var faults:Array[String]=[]
+
+func _initialize():
+	run.call_deferred()
+
+func check(ok:bool, label:String):
+	if not ok:
+		faults.append(label)
+		push_error(label)
+
+func settle():
+	for i in 5:await process_frame
+	await RenderingServer.frame_post_draw
+
+func run():
+	var w=preload("World.tscn").instantiate()
+	root.add_child(w)
+	current_scene=w
+	await settle()
+	var panel=w.grass_panel
+	if not panel or not w.look.active:
+		push_error("Needs Creek lighting and planted grass")
+		quit(1)
+		return
+	w.teleport(217.,-120.)
+	w.set_hour(720)
+	await settle()
+	if "bare" in OS.get_cmdline_user_args():
+		w.air_choice(3)
+		await settle()
+		check(panel.visible and not panel.slider.visible and not panel.gap.visible and not panel.lantern.visible and panel.paint.visible,"Ground without local plants")
+		panel.paint.value=0.
+		check(w.street.plan.clay.get_shader_parameter("painted_ground")==0.,"Path without local plants")
+		print("BARE faults ",faults)
+		quit(0 if faults.is_empty() else 1)
+		return
+	var blades=[]
+	for p in w.valley.flora.viewer._plants:
+		if p.get_shader_parameter("tinted_grass")==true:
+			blades.append(p)
+		else:
+			check(not p.shader.code.contains("#define GAF_GRASS_SELF_SHADE"),"Flower uses grass variant")
+	check(not blades.is_empty(),"No grass receivers")
+	w.air_choice(3)
+	await settle()
+	check(panel.visible and w.air_menu.selected==0,"Opening the panel changed lighting")
+	panel.action("Mặc định")
+	check(w.grass_shade_enabled and w.grass_shade>0.,"Missing daylight default")
+	var page=w.valley.mat.get_shader_parameter("ground_motifs")
+	check(page is Texture2D and page.get_size()==Vector2(128,128) and page.get_image().has_mipmaps(),"Missing print")
+	check(page==w.valley.park.get_shader_parameter("ground_motifs"),"Duplicate print")
+	check(page==w.street.plan.clay.get_shader_parameter("ground_motifs"),"Path print")
+	check(panel.paint.visible and panel.paint.value==1.,"Ground default")
+	check(panel.gap.visible and is_equal_approx(panel.gap.value,w.meadow_profile.opening),"Meadow default")
+	check(panel.lantern.visible and is_equal_approx(panel.lantern.value,w.meadow_profile.lantern_fill),"Lantern default")
+	panel.lantern.value=0.
+	panel.gap.value=0.
+	for m in blades+[w.valley.mat,w.valley.park]:
+		check(m.get_shader_parameter("meadow_opening")==0.,"Fan/footprint off")
+	panel.paint.value=0.
+	check(w.valley.mat.get_shader_parameter("painted_ground")==0. and w.valley.park.get_shader_parameter("painted_ground")==0.,"Ground off")
+	check(w.street.plan.clay.get_shader_parameter("painted_ground")==0.,"Path off")
+	panel.action("Hoàn tác")
+	var restored=panel.snapshot()
+	for key in panel.previous:
+		check(is_equal_approx(float(restored[key]),float(panel.previous[key])),"Ground undo "+key)
+	panel.action("Mặc định")
+	var temp=FileAccess.create_temp(FileAccess.WRITE_READ,"creek_meadow","cfg")
+	if not temp:
+		quit(1)
+		return
+	var file=temp.get_path_absolute()
+	panel.slider.value=.42
+	panel.paint.value=.57
+	panel.gap.value=.33
+	panel.lantern.value=.28
+	check(panel.save_preset(file)==OK,"Preset save")
+	panel.toggle.button_pressed=false
+	check(w.valley.mat.get_shader_parameter("grass_bed_shade")==0.,"Soil switch")
+	panel.slider.value=.83
+	panel.paint.value=.1
+	panel.gap.value=.91
+	panel.lantern.value=.86
+	check(panel.load_preset(file)==OK and panel.toggle.button_pressed and is_equal_approx(w.grass_shade,.42),"Preset load")
+	check(is_equal_approx(w.valley.mat.get_shader_parameter("painted_ground"),.57),"Ground preset")
+	check(is_equal_approx(w.valley.park.get_shader_parameter("painted_ground"),.57),"Park preset")
+	for m in blades+[w.valley.mat,w.valley.park]:
+		check(is_equal_approx(m.get_shader_parameter("meadow_opening"),.33),"Fan/footprint preset")
+	check(is_equal_approx(w.meadow_profile.opening,panel.defaults.opening),"Shared preset mutated")
+	var legacy=ConfigFile.new()
+	legacy.load(file)
+	check(is_equal_approx(w.look.grass_lamp_fill,.28),"Lantern preset")
+	legacy.erase_section_key("grass","lantern_fill")
+	legacy.erase_section_key("grass","opening")
+	legacy.save(file)
+	check(panel.load_preset(file)==OK and is_equal_approx(panel.gap.value,panel.defaults.opening),"Previous preset format")
+	check(is_equal_approx(w.look.grass_lamp_fill,panel.defaults.lantern_fill),"Legacy lamp default")
+	legacy.set_value("grass","opening",1.1)
+	legacy.save(file)
+	var before=panel.snapshot()
+	check(panel.load_preset(file)==ERR_INVALID_DATA and panel.snapshot()==before,"Corrupt preset applied")
+	panel.action("Xong")
+	for mode in [0,1,2,0]:
+		w.air_choice(mode)
+		for minute in [0,360,420,630,720,840,990,1110,1170,1320,1439]:
+			w.set_hour(minute)
+			await settle()
+			var weight:float=w.valley.mat.get_shader_parameter("grass_bed_shade")
+			var on=mode!=2 and minute>360 and minute<1110
+			check(is_equal_approx(w.valley.mat.get_shader_parameter("meadow_opening"),panel.defaults.opening),"Changing time altered coverage")
+			check((weight>0.)==on,"Daylight interval %d %d"%[mode,minute])
+			check(is_equal_approx(weight,w.valley.park.get_shader_parameter("grass_bed_shade")),"Terrain mismatch")
+			for p in blades:
+				var lamp=p.get_shader_parameter("meadow_lamp")
+				var source=w.street.trail_light
+				var lit=mode!=2 and source.visible and source.light_energy>0.
+				check(lamp is Vector4 and is_equal_approx(lamp.w,panel.defaults.lantern_fill if lit else 0.),"Lamp response %d %d"%[mode,minute])
+				if lit:check(Vector3(lamp.x,lamp.y,lamp.z).is_equal_approx(source.global_position),"Wrong light position")
+				var key=p.get_shader_parameter("grass_self_shade")
+				check(key is Vector4 and is_equal_approx(key.w,weight),"Grass/soil mismatch")
+			if minute==720 and on:check(is_equal_approx(weight,.42),"Noon strength")
+	w.set_hour(1320)
+	await settle()
+	var y:=InputEventKey.new()
+	y.keycode=KEY_Y
+	y.pressed=true
+	for on in [false,true]:
+		w._unhandled_input(y)
+		await settle()
+		var state:Vector4=blades[0].get_shader_parameter("meadow_lamp")
+		check(w.street.trail_light.enabled==on and (state.w>0.)==on,"Y did not update blade light")
+	for lens in [1,2,3,4,0]:
+		w.set_camera(lens)
+		await settle()
+		var state:Vector4=blades[0].get_shader_parameter("meadow_lamp")
+		check((state.w>0.)==(lens==0),"Lantern lens handoff %d"%lens)
+	w.set_hour(720)
+	w.sunpath()
+	for lens in [1,2,3,4,0]:
+		w.set_camera(lens)
+		await settle()
+		var key:Vector4=blades[0].get_shader_parameter("grass_self_shade")
+		check((key.w>0.)==(lens<3),"Lens handoff %d"%lens)
+		if key.w>0.:check(Vector3(key.x,key.y,key.z).is_equal_approx(w.lighting.sun.global_basis.z),"Solar axis")
+	check(w.look._exposure_effect.failure()=="","Compositor failure")
+	print("MEADOW receivers ",blades.size()," faults ",faults)
+	quit(0 if faults.is_empty() else 1)

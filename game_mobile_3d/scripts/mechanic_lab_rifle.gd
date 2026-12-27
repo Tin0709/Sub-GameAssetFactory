@@ -441,6 +441,10 @@ func _fire(actor) -> void:
 		spread = stats.spread.aim
 	var count := int(stats.rays)
 	var space := get_world_3d().direct_space_state
+	if actor.combat_requested:
+		var aim_point_3d: Vector3 = _zombies.manual_elevation_point(actor.global_position, start, direction, REACH)
+		if aim_point_3d.is_finite():
+			direction = start.direction_to(aim_point_3d)
 	# The barrel can clip a corner even when the centre ray clears it.
 	# Probe its reach once per trigger, independently of pellet damage.
 	var tip := mount.to_global(profile.tip)

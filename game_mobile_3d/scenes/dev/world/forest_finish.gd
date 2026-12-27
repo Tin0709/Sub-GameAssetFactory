@@ -99,6 +99,39 @@ var cached_shadow=[]
 var original_plants={}
 const BLADE=["grass_blade_gain","study_grass_shadow_height","study_grass_shadow_tip_taper","study_grass_shadow_footprint","study_grass_shadow_wind","study_grass_sunlight_stability","study_grass_direct_light","study_grass_night_albedo"]
 const ROOTS=["rooted_sky","study_ground_sky_scale","study_ground_sky_mix","study_grass_shade_color","turf_ambient_color","study_grass_root_tone","study_grass_ground_tone","study_grass_sky_height","study_grass_root_palette","grass_step_coverage","study_twilight_ground_ambient"]
+# Only the active guide lamp should lift the upper blades near the player.
+var grass_lamp_fill:=0.
+var last_grass_lamp:=Vector4.ZERO
+
+func refresh_grass_lamp():
+	if not level.valley:return
+	var viewer=level.valley.flora.viewer
+	if not viewer or viewer.shade_receivers.is_empty():return
+	var state:=Vector4.ZERO
+	if active and not wide and grass_lamp_fill>0. and _player_light.enabled and _player_light.visible and _player_light.light_energy>0.:
+		var p:Vector3=_player_light.global_position
+		state=Vector4(p.x,p.y,p.z,grass_lamp_fill)
+	if state==last_grass_lamp:return
+	last_grass_lamp=state
+	for blade in viewer.shade_receivers:
+		blade.set_shader_parameter("meadow_lamp",state)
+
+# Geometry-independent daylight response, disabled in legacy lighting.
+func refresh_grass_shade():
+	if not level.valley:return
+	var viewer=level.valley.flora.viewer
+	if not viewer or viewer.shade_receivers.is_empty():return
+	var sun=level.lighting.sun
+	var amount=0.
+	if active and sun.visible and sun.light_energy>0. and level.grass_shade_enabled:
+		amount=level.grass_shade*smoothstep(6.,10.5,hour)*(1.-smoothstep(14.,18.5,hour))
+	var axis=sun.global_basis.z
+	var key=Vector4(axis.x,axis.y,axis.z,amount) if amount>0. else Vector4.ZERO
+	for blade in viewer.shade_receivers:
+		blade.set_shader_parameter("grass_self_shade",key)
+	for mat in [level.valley.mat,level.valley.park]:
+		mat.set_shader_parameter("grass_bed_shade",amount)
+
 func apply_roots(plant):
 	if not row.has("roots") or row.roots.is_empty() or not plant.get_shader_parameter("pasture") or "flat_roots" in level.args:return
 	var r=row.roots
@@ -161,6 +194,7 @@ func setup(w):
 	_exposure_compositor=Compositor.new()
 	_exposure_compositor.compositor_effects=[_exposure_effect]
 	_player_light=w.street.trail_light
+	if w.valley and w.valley.cover_profile:grass_lamp_fill=w.valley.cover_profile.lantern_fill
 	phase=Phase.new()
 	phase.setup(self)
 	if not phase.available():
@@ -364,6 +398,8 @@ func leave():
 	paving(0.)
 	phase.release()
 	active=false
+	refresh_grass_lamp()
+	refresh_grass_shade()
 	mist.suspend()
 	restore_materials()
 	level.camera.compositor=prior_stack
@@ -619,6 +655,7 @@ func sync():
 				for key in BLADE+ROOTS:original_plants[plant][key]=plant.get_shader_parameter(key)
 			for i in BLADE.size():plant.set_shader_parameter(BLADE[i],l[3+i])
 			apply_roots(plant)
+	refresh_grass_shade()
 	var vapor=0.
 	if pockets.stronger and fog_on and row.has("road_air") and not row.road_air.is_empty() and "dry_post" not in level.args:
 		var dusk=preload("blue_hour.gd").phase(hour*60.)
@@ -677,6 +714,7 @@ func update_fog(dt:=0.):
 		if dt>0.:adjust_pool(dt)
 		drift.tick(dt,level.camera.global_position)
 		if not wide:walker.tick(level)
+		refresh_grass_lamp()
 	if not active or wide:return
 	elapsed+=dt
 	mist._clock=elapsed

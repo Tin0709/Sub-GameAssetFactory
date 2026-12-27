@@ -10,9 +10,19 @@ func _cross(heading: Vector2, count: int) -> void:
 	actor.requested_run = true
 	actor.requested_direction = heading
 	var samples := 0
+	var previous_shell: float = lab.map_view.indoor_weight() + lab.map_view.facade.weight
+	var max_step := 0.
 	for i in count:
 		await physics_frame
 		_check(actor.is_on_floor(), "Ground lost in garage")
+		# This entrance has a projecting eave. The street and interior
+		# fades must transfer coverage without a flash of the roof.
+		var indoor: float = lab.map_view.indoor_weight()
+		var shell: float = indoor + lab.map_view.facade.weight
+		max_step = maxf(max_step, absf(shell - previous_shell))
+		previous_shell = shell
+		if indoor > .001 and indoor < .999 and lab.map_view.facade.weight > .001:
+			_check(absf(shell - 1.) < .01, "Garage shell handoff")
 		if view._roof_weight > 0. and view._roof_weight < 1.:
 			samples += 1
 	actor.requested_direction = Vector2.ZERO
@@ -20,6 +30,8 @@ func _cross(heading: Vector2, count: int) -> void:
 	await _ticks(28)
 	print("Crossing ", actor.position, " fade ", samples, " active ", view._roof_weight, " outgoing ", view._outgoing_weight)
 	_check(samples >= 4, "Missing fade")
+	_check(max_step < .18, "Abrupt garage shell change %f" % max_step)
+	_check(lab.map_view.facade.weight < .001, "Exterior mask still active after crossing")
 
 
 func _run() -> void:
@@ -102,6 +114,11 @@ func _run() -> void:
 	actor.requested_direction = Vector2.ZERO
 	actor.scripted_input = false
 	_check(peak < .99 and previous < .001 and actor.is_on_floor(), "Interrupted entry")
+	# The indoor weight can already be zero while the facade still
+	# screens the eaves. Verify the settled exterior after reversing.
+	await _ticks(30)
+	_check(v.facade.weight < .001 and v.indoor_weight() < .001 and v._drawn_caps.is_empty(),
+			"House not restored after reversing")
 	print("Door reversal peak ", peak, " end ", previous)
 	print("EVERGREEN_ROOFS ", "FAIL" if failed else "PASS", " plans ", count)
 	quit(1 if failed else 0)

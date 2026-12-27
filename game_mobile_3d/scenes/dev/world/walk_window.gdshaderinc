@@ -33,5 +33,10 @@ bool behind_crown(vec3 delta,mat3 camera_axes,vec2 pixel){
         float overhead=smoothstep(1.5,6.,gap.z);
         edge=mix(edge,smoothstep(.86,2.08+.39*overhead,r),brush_rim);
     }
-    return front*(1.-edge)>threshold(pixel);
+    // All overlapping layers share one coverage rank. Keep the grid for
+    // LOD swaps, but avoid its 16 visible steps around the player.
+    float coverage=front*(1.-edge);
+    if(coverage<=0.)return false;
+    if(coverage>=1.)return true;
+    return coverage>leaf_screen(pixel);
 }

@@ -109,7 +109,7 @@ const MIN_CAMERA_SIZE := 4.5
 const MAX_CAMERA_SIZE := 30.0
 const ZOOM_STEP := 1.15
 const CLOSE_CAMERA_FRAMING_SIZE := 9.0
-const AERIAL_SPARK_VIEW_PADDING := 0.22
+const CONTACT_SPARK_VIEW_PADDING := 0.22
 const CLOSE_CAMERA_HEADROOM := 1.65
 const CAMERA_VERTICAL_SPEED := 10.0
 const RIBBON_SAMPLE_CAPACITY := 48
@@ -1749,7 +1749,18 @@ func _on_bow_released(serial: int, charged: bool, target: Variant) -> void:
 		if not aim.is_zero_approx():
 			direction = aim.normalized()
 	var clearance := Vector3(player.global_position.x, origin.y, player.global_position.z)
-	_bow.fire_arrow(origin, direction, serial, clearance, charged, player.bow_release_pose_time)
+	var close_point := Vector3.INF
+	if player.combat_requested:
+		var aim_point_3d: Vector3 = $Zombies.manual_elevation_point(player.global_position, origin, direction, Bow.AIM_RANGE)
+		if aim_point_3d.is_finite():
+			# A close target can be underneath the posed arrow. Sweep outwards
+			# from the archer instead of sending a projectile backwards.
+			var along := (aim_point_3d - origin).dot(direction)
+			if along <= 0.0:
+				close_point = aim_point_3d
+			else:
+				direction = (direction * along + Vector3.UP * (aim_point_3d.y - origin.y)).normalized()
+	_bow.fire_arrow(origin, direction, serial, clearance, charged, player.bow_release_pose_time, close_point)
 
 func _on_bow_impact(hit: Dictionary, direction: Vector3, serial: int, strike: Dictionary) -> void:
 	var surface := "target"
@@ -1845,6 +1856,11 @@ func _on_grounded_attack(index: int, clip: String, serial: int, sample_time: flo
 			aim.y = 0.0
 			if not aim.is_zero_approx():
 				direction = aim.normalized()
+		var aim_point_3d: Vector3 = $Zombies.manual_elevation_point(player.global_position, muzzle, direction, CrossPollinator.AIM_RANGE)
+		if aim_point_3d.is_finite():
+			var along := (aim_point_3d - muzzle).dot(direction)
+			if along > 0.0:
+				direction = (direction * along + Vector3.UP * (aim_point_3d.y - muzzle.y)).normalized()
 	else:
 		direction = $Zombies.bolt_direction(muzzle, forward, serial, _crossbow.has_clear_aim_path.bind(muzzle))
 	var clearance_start := Vector3(player.global_position.x, muzzle.y, player.global_position.z)
@@ -2756,10 +2772,10 @@ func _on_melee_contact_visual(zombie: CharacterBody3D, point: Vector3, serial: i
 	else:
 		_combat_audio.zombie_reaction(point, visual.remaining <= 0, zombie.is_baby, zombie.is_mossy)
 
-func _aerial_spark_view_rank(point: Vector3) -> ContactSparks.ContactView:
+func _contact_spark_view_rank(point: Vector3) -> ContactSparks.ContactView:
 	var view := camera.get_viewport().get_visible_rect()
 	var span := view.size.y if camera.keep_aspect == Camera3D.KEEP_HEIGHT else view.size.x
-	var padding := span * AERIAL_SPARK_VIEW_PADDING / camera.size
+	var padding := span * CONTACT_SPARK_VIEW_PADDING / camera.size
 	var screen := camera.unproject_position(point)
 	if camera.is_position_behind(point) or not view.grow(padding).has_point(screen):
 		return ContactSparks.ContactView.OUT_OF_FRAME
@@ -2783,10 +2799,12 @@ func _show_contact_fx(point: Vector3, direction: Vector3, clip: String, serial: 
 	var light_contact := _light_serial != serial and (clip != "AirAttack" or _equipped_weapon != Weapon.SABRE)
 	# Area hits keep their own anchor even when the blade never visits the target.
 	var effect_point := impact_anchor if aerial_splash else point
-	var check_aerial_view := use_contact_sparks and clip == "AirAttack" \
+	var rank_by_view := use_contact_sparks and (clip == "AirAttack" or has_surface) \
 		and camera.size < CLOSE_CAMERA_FRAMING_SIZE and camera.projection == Camera3D.PROJECTION_ORTHOGONAL
-	# Fists and close aerial hits rank by the surface that will receive the effect.
-	if has_surface and (punch or check_aerial_view):
+	# At close zoom, rank melee by the actual emitting surface. A capsule
+	# centre can be outside while the blade or fist hits its visible side.
+	# Keep point-only ground effects and projectile impacts distance-ranked.
+	if has_surface and (punch or rank_by_view):
 		var view_axis := Vector3.ZERO if punch else camera.global_basis.z
 		effect_point = ContactSparks.contact_surface_point(point, capsule, weapon_points, direction, view_axis)
 	var spark_index := -1
@@ -2797,11 +2815,11 @@ func _show_contact_fx(point: Vector3, direction: Vector3, clip: String, serial: 
 		if priority_distance < 0.0:
 			var priority_point := effect_point if punch else point
 			priority_distance = priority_point.distance_squared_to(player.global_position + Vector3.UP)
-		if check_aerial_view:
-			spark_view_rank = _aerial_spark_view_rank(effect_point)
+		if rank_by_view:
+			spark_view_rank = _contact_spark_view_rank(effect_point)
 		spark_index = _contact_sparks.contact_queue_index(priority_distance, splash, spark_view_rank)
 	var accepted := spark_index >= 0
-	if has_surface and not punch and not check_aerial_view and (accepted or light_contact):
+	if has_surface and not punch and not rank_by_view and (accepted or light_contact):
 		effect_point = ContactSparks.contact_surface_point(point, capsule, weapon_points, direction,
 			camera.global_basis.z)
 	if has_contact_sparks and (accepted or light_contact):

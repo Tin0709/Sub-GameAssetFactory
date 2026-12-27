@@ -22,9 +22,28 @@ var presentation
 var grove=null
 var view_mode="gameplay"
 var biome_graphics=preload("res://assets/graphics/biomes/forest_reference.tres")
+@export_range(0.,1.,.01) var grass_shade:=.68
+@export var grass_shade_enabled:=true
+const MeadowProfile=preload("res://scripts/meadow_cover_profile.gd")
+@export var meadow_profile:MeadowProfile=preload("res://assets/graphics/biomes/creek_meadow.tres")
+var meadow_opening:=0.
+var grass_panel
 var air_menu:OptionButton
+func set_meadow_opening(amount:float):
+	meadow_opening=clampf(amount,0.,1.)
+	var viewer=valley.flora.viewer
+	if not viewer or viewer.shade_receivers.is_empty():return
+	for blade in viewer.shade_receivers:
+		blade.set_shader_parameter("meadow_opening",meadow_opening)
+	for surface in [valley.mat,valley.park]:
+		if surface.shader:surface.set_shader_parameter("meadow_opening",meadow_opening)
+
 func air_choice(index:int):
 	if not look or not look.phase:return
+	if index==3 and grass_panel:
+		air_menu.select(2 if not look.enabled else 1 if look.pockets.stronger else 0)
+		grass_panel.open()
+		return
 	look.enabled=index!=2
 	look.pockets.stronger=index==1
 	if air_menu:air_menu.select(index)
@@ -70,9 +89,14 @@ func _ready():
 			panel.text="CP12 · Build cache first. See scenes/dev/world/README.md"
 			push_error(panel.text)
 			return
+	valley.cover_profile=meadow_profile if mode=="World" else null
 	valley.setup(mode)
 	street.prepare(self)
+	if valley.mat.get_shader_parameter("ground_motifs"):
+		for key in ["ground_motifs","painted_ground"]:
+			street.plan.clay.set_shader_parameter(key,valley.mat.get_shader_parameter(key))
 	valley.flora.private_preview(street.player)
+	if valley.cover_profile:set_meadow_opening(valley.cover_profile.opening)
 	camera=street.view
 	if mode=="World":
 		meter.install(camera,args)
@@ -424,6 +448,13 @@ func ui():
 			air_menu.set_item_text(0,"I · WorldMap · cũ")
 			air_menu.tooltip_text+="\nBản lưu chưa đối chiếu với WorldMap hiện tại. Chạy check_worldmap.gd với -- sample để cập nhật."
 		air_menu.select(2 if not look.enabled else 1 if look.pockets.stronger else 0)
+		var blades=valley.flora.viewer and not valley.flora.viewer.shade_receivers.is_empty()
+		if blades or valley.mat.get_shader_parameter("ground_motifs")!=null:
+			grass_panel=preload("meadow_controls.gd").new()
+			$Interface.add_child(grass_panel)
+			grass_panel.setup(self,blades)
+			air_menu.add_item("Mặt đất · F6")
+			air_menu.tooltip_text+="\nF6 · Họa tiết nền, độ thưa, bóng cỏ và ánh đèn."
 		air_menu.item_selected.connect(air_choice)
 	outbreak_button=tool(hud,Button.new())
 	outbreak_button.text="1996"
@@ -478,6 +509,8 @@ func _unhandled_input(e):
 				if lens_id==4:
 					atlas_zoom=1.
 					move_chart(Vector2.ZERO)
+			KEY_F6:
+				if grass_panel and lens_id<3:grass_panel.open()
 			KEY_I:
 				if air_menu and lens_id<3:air_choice((air_menu.selected+1)%3)
 			KEY_Y:
@@ -562,7 +595,7 @@ func track_walk(pos):
 	var show=lens_id==0 and valley.nature_layer!=2
 	meter.track(pos,sight_lead,show)
 	if look and look.active and look.canopy_filter:
-		look.canopy_filter.follow(camera,pos,sight_lead,show and look.pockets.stronger and meter.tracking)
+		look.canopy_filter.follow(camera,pos,sight_lead,show and meter.tracking,look.pockets.stronger)
 
 var sight_lead:=Vector3.ZERO
 func _process(dt):

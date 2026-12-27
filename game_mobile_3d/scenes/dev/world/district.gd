@@ -244,6 +244,7 @@ func build(_index:int)->void:
 			preload("mill_cars.gd").build(self)
 			preload("mill_beds.gd").build(self)
 			preload("alder_exchange.gd").build(self)
+			if "old_east" not in options:preload("east_mill.gd").build(self)
 	if not trial and "open_gardens" not in OS.get_cmdline_user_args():
 		terrain.flora.borders.arrange(self)
 	if not trial:

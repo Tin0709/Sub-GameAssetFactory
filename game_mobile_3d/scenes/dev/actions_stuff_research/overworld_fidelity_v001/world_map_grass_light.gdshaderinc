@@ -16,6 +16,12 @@ uniform float petal_blue_return = 0.0;
 #endif
 varying vec3 study_face;
 varying float study_tip_weight;
+#ifdef GAF_GRASS_SELF_SHADE
+// xyz points toward the daylight key. Keep the sky, lamp and other
+// directional lights independent of the projected blade cover.
+uniform vec4 grass_self_shade = vec4(0.0);
+uniform vec4 meadow_lamp = vec4(0.0);
+#endif
 varying float study_cloud;
 varying vec3 grass_opening_incident;
 // Keep both terrain responses in one interpolator on Mobile.
@@ -122,6 +128,23 @@ void light(){
 			response *= (1.0 + grazing * grass_fresnel(nv)) * (1.0 + grazing * grass_fresnel(front));
 		}
 #endif
+#ifdef GAF_GRASS_SELF_SHADE
+		// At hip height the light hits the upper parts of a fan at grazing
+		// incidence. Borrow a fraction of its footprint's cosine response.
+		// This stays inside the light pass for range, occlusion and dimming.
+		if (!LIGHT_IS_DIRECTIONAL && tinted_grass && meadow_lamp.w > 0.0) {
+			vec3 offset = meadow_lamp.xyz - foliage_world;
+			vec3 axis = offset * inversesqrt(max(dot(offset, offset), .0001));
+			vec3 delta = axis - mat3(INV_VIEW_MATRIX) * LIGHT;
+			// Reject lights on other axes without a hard threshold at the edge.
+			float match_light = 1.0 - smoothstep(.000025, .0004, dot(delta, delta));
+			float rise = max(0.0, meadow_lamp.y - grass_support_cell.z);
+			float bed = rise * inversesqrt(max(.0001, rise * rise + dot(offset.xz, offset.xz)));
+			float missing = max(0.0, bed - front);
+			float tip = .32 * bed * smoothstep(.02, .65, study_tip_weight);
+			response += meadow_lamp.w * match_light * (missing * vec3(1., .95, .83) + tip * vec3(1.12, 1., .76));
+		}
+#endif
 		// Reinforce the existing diffuse response where the Sun reaches the blades.
 		if (tinted_grass && study_grass_direct_light.w > 0.0 && LIGHT_IS_DIRECTIONAL &&
 				dot(normalize(mat3(INV_VIEW_MATRIX) * LIGHT), study_grass_direct_light.xyz) > .9999) {
@@ -148,6 +171,18 @@ void light(){
 #endif
 		float gain = gaf_opening_gain(LIGHT_IS_DIRECTIONAL, shadow_attenuation * cloud);
 		vec3 diffuse_color = LIGHT_COLOR * gain;
+#ifdef GAF_GRASS_SELF_SHADE
+		if (grass_self_shade.w > 0.0 && tinted_grass && LIGHT_IS_DIRECTIONAL &&
+				dot(mat3(INV_VIEW_MATRIX) * LIGHT, grass_self_shade.xyz) > .9999) {
+			float low = 1.0 - study_tip_weight;
+			float shelter = 1.0 - smoothstep(.23, .78, shadow_attenuation * cloud);
+			// Dense blades screen the warm beam most near the soil. The
+			// residual beam in a cast shadow shifts toward diffuse skylight.
+			vec3 absorbed = mix(vec3(.13, .09, .01), vec3(.59, .47, .24), low);
+			absorbed = mix(absorbed, vec3(.76, .48, .04), shelter);
+			diffuse_color *= vec3(1.0) - absorbed * grass_self_shade.w;
+		}
+#endif
 		if (tinted_grass && gaf_turf_shade_key.w > 0.0) {
 			diffuse_color *= gaf_turf_shade_scale(LIGHT_IS_DIRECTIONAL, LIGHT, INV_VIEW_MATRIX,
 				shadow_attenuation, ALBEDO, diffuse_color);

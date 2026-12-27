@@ -841,6 +841,9 @@ func shadow_edge_blur_hour_scale(hour: float, strength: float = 1.) -> float:
 	return 1. + clampf(gain * strength, 0., 1.)
 
 
+static func turf_shade_weight(hour: float, weather: float, strength: float) -> float:
+	return strength * smoothstep(9., 12., hour) * (1. - smoothstep(12., 15., hour)) * lerpf(1., .35, weather)
+
 func has_turf_balance() -> bool:
 	return grass_blade_by_hour != null and turf_sun_lift.is_finite() \
 		and maxf(turf_sun_lift.x, turf_sun_lift.y) > 0.

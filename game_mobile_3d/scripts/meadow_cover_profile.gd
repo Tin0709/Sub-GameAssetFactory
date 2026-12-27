@@ -1,0 +1,19 @@
+extends Resource
+## Local meadow style. The map supplies the noise fields and the plant
+## transforms. No bounds, camera, clock, mutable state or texture assets.
+@export_range(0.,1.,.01) var ground_print:=1.
+## Contrast and turf wrap on stepped wheel tracks when the height mask exists.
+@export_range(0.,1.,.01) var track_relief:=0.
+@export_range(0.,1.,.01) var opening:=0.
+## Share of the grass foot's illumination returned to upper blades.
+@export_range(0.,1.,.01) var lantern_fill:=0.
+@export_range(-1.,1.,.01) var thin_start:=-.21
+@export_range(-1.,1.,.01) var thin_end:=.44
+@export_range(0.,1.,.01) var flower_bias:=.35
+@export_range(0.,1.,.01) var scatter:=.13
+
+## Compute once per planted fan. The other custom channels remain available
+## for the original movement, slope limits and atlas selection.
+func fan_cover(field:float,flowers:float,bits:int)->float:
+	var pocket:=field+flower_bias*flowers+scatter*float(bits&15)/15.
+	return 1.-smoothstep(thin_start,maxf(thin_start+.001,thin_end),pocket)

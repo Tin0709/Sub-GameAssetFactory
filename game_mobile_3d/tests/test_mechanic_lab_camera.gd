@@ -59,6 +59,7 @@ func run() -> void:
 	await check_arena_landing_spark_cover(lab)
 	await check_blade_spark_cover(lab)
 	check_aerial_spark_view_priority(lab)
+	check_ground_spark_view_priority(lab)
 	check_shockwave_render_hitch(lab)
 	check_ground_spark_render_hitch(lab)
 	await check_melee_combo_shakes(lab)
@@ -110,6 +111,43 @@ func check_aerial_spark_view_priority(lab) -> void:
 				"Ground strikes retain their distance and direct-hit priorities")
 		check(contacts.size() == sparks._contact_budget, "The framing check retains the spark budget")
 	sparks.clear()
+	lab.reset_player()
+
+func check_ground_spark_view_priority(lab) -> void:
+	var sparks: ContactSparks = lab._contact_sparks
+	if sparks == null:
+		return
+	var camera: Camera3D = lab.camera
+	var original_size := camera.size
+	var view := camera.get_viewport().get_visible_rect()
+	var axis := camera.global_basis.x
+	for close in [true, false]:
+		camera.size = lab.MIN_CAMERA_SIZE if close else lab.MAX_CAMERA_SIZE
+		var inside := camera.project_position(view.get_center(), 22.0)
+		var outside := camera.project_position(Vector2(view.end.x, view.get_center().y), 22.0) + axis
+		for punch in [false, true]:
+			sparks.clear()
+			for i in sparks._contact_budget + 1:
+				var centre := inside if i == sparks._contact_budget else outside
+				var points := PackedVector3Array([centre + axis * 0.4])
+				if not punch:
+					points.append(centre + axis * 0.5)
+				lab._show_contact_fx(centre, Vector3.FORWARD, "Attack1", 915, 0.5,
+					Vector2(0.2, 0.35), points, axis if punch else Vector3.ZERO, false, float(i))
+			check(sparks._pending.size() == sparks._contact_budget, "Keep ground spark budget")
+			var first: Vector3 = sparks._pending.front().point
+			check((first.distance_to(inside) < 0.3) == close,
+				"Close melee should prioritize visible surfaces, wide view retains distance order (punch=%s, close=%s)" % [punch, close])
+		if close:
+			sparks.clear()
+			var rim := outside - axis * 0.90
+			check(not camera.is_position_in_frustum(rim), "Fixture centre is beyond the right edge")
+			lab._show_contact_fx(rim, Vector3.FORWARD, "Attack1", 916, 0.5,
+				Vector2(0.2, 0.35), PackedVector3Array([rim - axis * 0.4]), -axis)
+			check(sparks._pending.front().view_rank == ContactSparks.ContactView.IN_FRAME,
+				"A visible near-side impact must outrank the offscreen centre of its target")
+	sparks.clear()
+	camera.size = original_size
 	lab.reset_player()
 
 func check_combat_framing_on_raised_floor(lab) -> void:

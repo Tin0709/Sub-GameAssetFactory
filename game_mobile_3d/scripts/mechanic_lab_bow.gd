@@ -200,11 +200,11 @@ func _ammo_recharge_period() -> float:
 	return 1.2
 
 func fire_arrow(origin: Vector3, direction: Vector3, serial: int, clearance_start: Vector3,
-		charged: bool, launch_sample := -1.0) -> bool:
+		charged: bool, launch_sample := -1.0, close_point := Vector3.INF) -> bool:
 	if ammo == 0:
 		return false
 	return _fire_projectile(origin, direction, serial, clearance_start, 90.0 if charged else 45.0,
-		CHARGED_STRIKE if charged else NORMAL_STRIKE, charged, launch_sample)
+		CHARGED_STRIKE if charged else NORMAL_STRIKE, charged, launch_sample, close_point)
 
 func _report_impact(hit: Dictionary, direction: Vector3, serial: int, strike: Dictionary) -> void:
 	super._report_impact(hit, direction, serial, strike)

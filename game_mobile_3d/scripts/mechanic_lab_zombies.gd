@@ -616,6 +616,8 @@ func _next_adult_skin() -> ShaderMaterial:
 	return material
 
 var _lab_sight_percent := 100
+var _manual_lane: PhysicsShapeQueryParameters3D
+var _manual_cover: PhysicsRayQueryParameters3D
 
 func set_lab_sight_percent(percent: int) -> void:
 	if percent == _lab_sight_percent:
@@ -1127,6 +1129,54 @@ func bolt_direction(muzzle: Vector3, forward: Vector3, serial: int, clear_launch
 	if target == null:
 		return forward
 	return (target.combat_center() - muzzle).normalized()
+
+# A thin vertical query follows the manual heading, including targets above
+# and below the shooter. Share it across weapons and pellets in this Lab.
+func manual_elevation_point(feet: Vector3, start: Vector3, forward: Vector3, reach: float) -> Vector3:
+	if get_child_count() == 0 or forward.is_zero_approx():
+		return Vector3.INF
+	if _manual_lane == null:
+		_manual_lane = PhysicsShapeQueryParameters3D.new()
+		_manual_lane.collision_mask = Zombie.LIVING_ZOMBIE_LAYER
+		_manual_lane.shape = BoxShape3D.new()
+		_manual_cover = PhysicsRayQueryParameters3D.new()
+		_manual_cover.collision_mask = Zombie.LEVEL_COLLISION_MASK
+		_manual_cover.hit_from_inside = true
+	var box := _manual_lane.shape as BoxShape3D
+	if box.size.z != reach:
+		box.size = Vector3(0.04, GROUND_HEIGHT_LIMIT * 2.0, reach)
+	var mid := feet + forward * (reach * 0.5) + Vector3.UP * (Zombie.BABY_HEIGHT * 0.5)
+	_manual_lane.transform = Transform3D(Basis.looking_at(forward), mid)
+	var space := get_world_3d().direct_space_state
+	var nearest := INF
+	var target: Zombie
+	for hit in space.intersect_shape(_manual_lane, 64):
+		var candidate := hit.collider as Zombie
+		if candidate == null or candidate.health <= 0 or candidate.is_queued_for_deletion():
+			continue
+		var delta := candidate.global_position - feet
+		if absf(delta.y) > GROUND_HEIGHT_LIMIT:
+			continue
+		var along := delta.dot(forward)
+		if along <= 0.0 or along >= nearest:
+			continue
+		var radius := candidate.contact_capsule_dimensions().x
+		if absf(delta.x * forward.z - delta.z * forward.x) > radius:
+			continue
+		if start.distance_squared_to(candidate.combat_center()) > reach * reach:
+			continue
+		nearest = along
+		target = candidate
+	if target == null:
+		return Vector3.INF
+	var center := target.combat_center()
+	# Keep the original path if the horizontal shot already crosses the torso.
+	if absf(start.y - center.y) <= target.contact_capsule_dimensions().y:
+		return Vector3.INF
+	var point := feet + forward * nearest + Vector3.UP * (center.y - feet.y)
+	_manual_cover.from = start
+	_manual_cover.to = point
+	return point if space.intersect_ray(_manual_cover).is_empty() else Vector3.INF
 
 func begin_bow_aim() -> void:
 	_bow_aim_target = null

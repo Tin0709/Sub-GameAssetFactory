@@ -244,6 +244,17 @@ func check_spark_off_budget() -> void:
 	await process_frame
 
 func run() -> void:
+	# Keep unattended synthetic input separate from the foreground window.
+	# The player must still cancel a held attack on a real focus loss.
+	if "--unfocused-window" in OS.get_cmdline_user_args() and DisplayServer.get_name() != "headless":
+		root.set_flag(Window.FLAG_NO_FOCUS, true)
+		var deadline := Time.get_ticks_msec() + 15000
+		while root.has_focus() and Time.get_ticks_msec() < deadline:
+			await create_timer(0.1).timeout
+		if root.has_focus():
+			printerr("Hit feedback trial could not run in the background")
+			quit(2)
+			return
 	if OS.get_cmdline_user_args().has("--projectile-contact-order"):
 		await check_projectile_contact_order(true)
 		await check_projectile_contact_order(false)
@@ -2388,6 +2399,12 @@ func check_gauntlet_contact_spark_origins(baby := false, lateral := 0.0) -> void
 				check(absf(lab.player.animation_player.current_animation_position - 0.30) < 0.035
 					and fist.y < 2.0, "The uppercut hits as the right glove rises through torso height")
 		lab.player.physics_pose_ready.connect(measure_pose)
+		var births: Array[int] = []
+		var lost_focus: Array[int] = []
+		var start_tick := Engine.get_physics_frames()
+		var on_focus_exit := func():
+			lost_focus.append(Engine.get_physics_frames() - start_tick)
+		root.focus_exited.connect(on_focus_exit)
 		var measure_birth := func():
 			if shown.size() >= expected.size():
 				return
@@ -2419,6 +2436,8 @@ func check_gauntlet_contact_spark_origins(baby := false, lateral := 0.0) -> void
 					axis += direction
 					compact = compact and spark.length < 0.15 and spark.lifetime < 0.165
 					count += 1
+			if count > 0:
+				births.append(count)
 			if count == 9:
 				if DisplayServer.get_name() != "headless":
 					var instances := sparks._streaks
@@ -2438,12 +2457,26 @@ func check_gauntlet_contact_spark_origins(baby := false, lateral := 0.0) -> void
 				close_streak_counts.append(close_streaks)
 		process_frame.connect(measure_birth)
 		attack(true)
+		var released_at := -1
 		for i in 160:
 			await physics_frame
+			if not lab.player._e and released_at < 0:
+				released_at = i + 1
 			if shown.size() == 3:
 				break
 		attack(false)
-		check(expected.size() == 3 and shown.size() == 3, "Three real punches emit three separate bursts")
+		root.focus_exited.disconnect(on_focus_exit)
+		var context := "basic=%s baby=%s" % [basic, baby]
+		print("GAUNTLET_CHAIN ", JSON.stringify({"basic": basic, "baby": baby,
+			"release_tick": released_at, "focus_exit_ticks": lost_focus,
+			"impacts": contact_times.size(), "contacts": centres.size(), "poses": expected.size(),
+			"fresh_streaks": births, "bursts": shown.size()}))
+		check(released_at < 0, "Synthetic E interrupted at tick %d, %s" % [released_at, context])
+		check(contact_times.size() == 3, "Three punch impact events required, " + context)
+		check(centres.size() == 3, "Three target contacts required, " + context)
+		check(expected.size() == centres.size(), "Every contact needs a matching fist pose, " + context)
+		check(shown.size() == centres.size() and births.size() == shown.size(),
+			"Each confirmed punch needs its own nine-streak burst, " + context)
 		for i in mini(expected.size(), shown.size()):
 			var error := shown[i].distance_to(expected[i])
 			check(error < 0.001, "Gauntlets hit %s emits from the capsule surface nearest the punching hand" % (i + 1))
