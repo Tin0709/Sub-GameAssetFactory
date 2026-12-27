@@ -1104,6 +1104,13 @@ func run(w,path):
 			for m in test_hours:
 				w.set_hour(m)
 				await snap(w,path,"%s-%04d"%[spot,m])
+				if "read_lamp" in w.args:
+					var street=w.street
+					var lamp=street.trail_light
+					var actor=street.player.global_position
+					var house=street.actor_house(actor)
+					var ambient=street.plan.market.ambient
+					print("GUIDE ",spot," ",m," at ",actor," lamp ",lamp.light_energy," b ",lamp.bounce," response ",ambient.previous," lit ",ambient.surfaces[0][1].emission_energy_multiplier," lot ",house.name if house else "-"," atr ",ambient.sample_at(house.to_local(actor),house.field) if house else Color.BLACK," mats ",ambient.surfaces.size())
 		return
 	if "glades" in w.args:
 		for mark in [["knob",331,-69],["willow",-465,205],["fern",-211,-420],["prairie",617,422],["hay-edge",106,393],["maple",-143,142],["pines",-426,-514],["scrub",461,261],["ford",257,-132]]:

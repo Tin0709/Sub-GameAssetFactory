@@ -116,7 +116,8 @@ func follow(p:Vector2,volume,row,force:bool):
 		bank.extinction_per_meter=source.extinction_per_meter
 		bank.scatter_multiplier=source.scatter_multiplier
 		if stronger and row.night:
-			bank.scatter_multiplier=Vector3(1.61,1.92,1.72)
+			bank.extinction_per_meter=.043
+			bank.scatter_multiplier=Vector3(1.66,2.26,2.44)
 			bank.radii_m=Vector3(8.8,2.6,9.6)
 		else:bank.radii_m=source.radii_m
 		volume.set_local_region(pool,mix*row.regions.x)

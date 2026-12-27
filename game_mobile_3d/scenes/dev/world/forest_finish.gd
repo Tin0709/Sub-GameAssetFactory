@@ -430,6 +430,11 @@ func update_fog(dt:=0.):
 		if pockets.stronger and settings.has("linear_scatter_rgb"):
 			var n=1.-smoothstep(4.9,6.2,hour)+smoothstep(18.35,19.8,hour)
 			var green=Vector3(.158,.198,.204)
+			if n>0. and settings.has("near_layer") and settings.near_layer.y>0.:
+				var weight=1. if "heavy_fog" in level.args else .58
+				settings.near_layer.x-=5.1*n*weight
+				settings.near_layer.y*=1.+1.65*n*weight
+				settings.scatter_energy*=1.+.36*n*weight
 			settings.linear_scatter_rgb=settings.linear_scatter_rgb.lerp(green,n*.74)
 			if settings.has("depth_scatter_color"):settings.depth_scatter_color*=1.-.48*n
 		mist.publish(settings,foot,row.base+plane-row.spawn_y,elapsed,true,row.radius)
