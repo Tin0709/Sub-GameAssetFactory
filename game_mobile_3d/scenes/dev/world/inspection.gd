@@ -185,6 +185,11 @@ func pose(w,entry):
 	w.street.pitch=-asin(diff.normalized().y)
 	w.valley.refresh(w.fly,true)
 const MILL_BLOCK={
+	"green_bypass":[-129.6,1.65,-5.82,-141,0.64,-5.9],
+	"green_route":[-134.61,0,-5.79],
+	"green_bench":[-112.62,1.37,7.44,-111.8,0.64,5.98],
+	"green_fern":[-143.36,2.7,0.29,-135,0.45,-7.86],
+	"green_along":[-116.4,1.65,15.8,-116,1,-6],
 	"green_transfer":[-114.95,1.55,-7.3,-127,1,-7.3],
 	"green_corner":[-124,6,-0.54,-113,0,-4],
 	"green_wait":[-114.92,1.62,-10.84,-114.88,0.7,7.5],
