@@ -956,6 +956,8 @@ func seed_strip(key:Vector2i,state:Array,rows:int=10):
 			groups[k].append(Transform3D(Basis(Vector3.UP,yaw).scaled(Vector3(1.,s,1.)),p))
 	state[1]=end
 	state[2]=rng.state
+	if blades and map.backdrop and map.backdrop.grasses and map.backdrop.grasses.faces.has(key):
+		map.backdrop.grasses.seed(key,viewer,start,end)
 	if damp_wood and state[1]==50:Deadfall.space(groups,state[3] if state.size()>3 and not fallen.is_empty() else null)
 	if state[1]==50:borders.populate(key,state,viewer)
 

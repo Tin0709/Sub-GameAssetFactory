@@ -16,7 +16,7 @@ func check_backdrop(v):
 	var worst=0.
 	var sections=0
 	for node in v.backdrop.get_children():
-		if node==v.backdrop.border:continue
+		if node==v.backdrop.border or node==v.backdrop.grasses:continue
 		assert(node.cast_shadow==GeometryInstance3D.SHADOW_CASTING_SETTING_OFF)
 		if not node is MeshInstance3D:continue
 		var arrays=node.mesh.surface_get_arrays(0)

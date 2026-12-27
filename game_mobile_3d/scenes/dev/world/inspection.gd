@@ -26,6 +26,16 @@ const WOODLOT=[["drift",-892.,-258.,1.69,-18.,-4.,-15.],
 	["ridge",-49.,-744.,1.61,1.,1.,-29.],["lane",36.,733.,1.62,-.5,.38,19.],
 	["pine",-854.,-585.,11.,-59.,-3.,-12.],["oxbow",809.,743.,5.,5.,-2.,24.],
 	["birch",544.,743.,7.82,-4.,-3.,21.],["fir",1093.,-493.,8.,16.,.74,2.]]
+func capture_surface(w):
+	if "raw" in w.args or "albedo" in w.args:
+		var env=w.camera.environment
+		env.glow_enabled=false
+		env.adjustment_enabled=false
+		env.tonemap_mode=Environment.TONE_MAPPER_LINEAR
+		env.tonemap_exposure=1.
+		env.fog_enabled=false
+		if "albedo" in w.args:w.get_viewport().debug_draw=Viewport.DEBUG_DRAW_UNSHADED
+
 func woodlot_view(w,mark):
 	var u=mark[1]
 	var v=mark[2]
@@ -393,12 +403,14 @@ func run(w,path):
 			w.manual=false
 		return
 	if "woodlot" in w.args:
+		if "bare" in w.args:w.valley.show_nature(2)
 		# The playable side of each county approach, facing the distant tree line.
 		for mark in WOODLOT:
 			if "select" in w.args and mark[0] not in w.args:continue
 			pose(w,woodlot_view(w,mark))
 			for h in ([390,930,1050,1260] if "hours" in w.args else [930]):
 				w.set_hour(h)
+				capture_surface(w)
 				await snap(w,path,mark[0]+"-%04d"%h)
 		return
 	if "beyond" in w.args:
@@ -2592,13 +2604,6 @@ func swatches(w,path):
 		await wait_frames(22)
 		for m in ([390,720,1050,1260] if "hours" in w.args else [720]):
 			w.set_hour(m)
-			if "raw" in w.args or "albedo" in w.args:
-				var env=w.camera.environment
-				env.glow_enabled=false
-				env.adjustment_enabled=false
-				env.tonemap_mode=Environment.TONE_MAPPER_LINEAR
-				env.tonemap_exposure=1.
-				env.fog_enabled=false
-				if "albedo" in w.args:w.get_viewport().debug_draw=Viewport.DEBUG_DRAW_UNSHADED
+			capture_surface(w)
 			await snap(w,path,"%s-%04d"%[key,m])
 			if "turf_proof" in w.args and "albedo" in w.args and "underpine" in w.args:await turf_meter(w,key)

@@ -651,6 +651,7 @@ func show_nature(layer:int):
 	flora.visible=nature_layer!=2
 	if backdrop:
 		backdrop.border.visible=nature_layer!=2
+		if backdrop.grasses:backdrop.grasses.visible=nature_layer==0
 		for node in backdrop.get_children():
 			if node is MultiMeshInstance3D:node.visible=nature_layer!=2
 	for ground in [mat,park]:
@@ -697,6 +698,7 @@ func refresh(pos:Vector3,force=false):
 		for key in near.keys():
 			if here.distance_to(Vector2(key)+Vector2(25,25))>164:
 				if flora.viewer and flora.viewer.tuft_map:flora.viewer.clear_imprint(key)
+				if backdrop and backdrop.grasses:backdrop.grasses.unload(key)
 				near[key].free()
 				near.erase(key)
 				if rim_data.erase(key):rim_dirty=true
@@ -726,7 +728,9 @@ func refresh(pos:Vector3,force=false):
 				flora.seed_strip(key,state,5 if not force and flora.viewer else 10)
 			else:
 				flora.plant(near[key],state[0])
-				if state.size()>3:flora.viewer.attach_cover(near[key],state[3])
+				if backdrop and backdrop.grasses and backdrop.grasses.buffer.has(key):
+					backdrop.grasses.attach(key,flora.viewer,near[key],state[3] if state.size()>3 else {})
+				elif state.size()>3:flora.viewer.attach_cover(near[key],state[3])
 				if flora.viewer and flora.viewer.tuft_map:
 					flora.viewer.imprint(key,state[3] if state.size()>3 else {})
 				if nature_layer!=0:set_floor_layer(near[key])

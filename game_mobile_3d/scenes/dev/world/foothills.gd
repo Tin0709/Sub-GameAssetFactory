@@ -4,6 +4,7 @@ extends Node3D
 const BANDS=[0.,6.,18.,39.,72.,112.,162.,232.,321.,445.,615.,836.,1100.]
 # Same roots as the distant cards, only the near strip gets a volume.
 # Never register these batches with the walkable survey or the atlas.
+var grasses
 var shore={}
 var fringe={}
 var loaded={}
@@ -30,6 +31,10 @@ func build(world):
 		for key in ["plate_scale","relief","wash_plate","lawn","shade","seed_head","loam","ink_strength"]:
 			shader.set_shader_parameter(key,world.mat.get_shader_parameter(key))
 	var level_water=paved and "fold_checker" not in args and "sloped_banks" not in args
+	if level_water and OS.has_feature("editor") and "dry_fringe" not in args and "bare" not in args and "cp12-cover" not in args:
+		grasses=preload("outer_grass.gd").new()
+		grasses.density=.58 if "light_fringe" in args else 1.68 if "lush_fringe" in args else 1.
+		add_child(grasses)
 	var sparse="empty_folds" in args
 	var span_3d=0. if "paper_edge" in args else 81. if "deep_edge" in args else 36. if "thin_edge" in args else 49.
 	var card=QuadMesh.new()
@@ -145,6 +150,7 @@ func build(world):
 			for b in range(1,BANDS.size()):
 				for i in cells:
 					var k=(b-1)*(cells+1)+i
+					var begin=indices.size()
 					var l=k+cells+1
 					var left=absf(secondary[k].x)
 					var right=absf(secondary[k+1].x)
@@ -170,6 +176,10 @@ func build(world):
 								shore[Vector2i(Vector2(base.x,base.z)+along*step)]=ends
 					else:
 						indices.append_array(PackedInt32Array([k,k+1,l+1,k,l+1,l]))
+					if grasses and b<=2:
+						var page=a+along*(5.*(start+i))-away*.5
+						page=Vector2i((Vector2(page)/50.).floor())*50
+						grasses.record(page,side,vertices,secondary,indices,begin)
 			var base=ArrayMesh.new()
 			var trees=rows[start/stride]
 			var arrays=[]

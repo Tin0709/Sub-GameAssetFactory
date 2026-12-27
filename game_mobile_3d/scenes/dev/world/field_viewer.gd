@@ -774,9 +774,20 @@ func imprint(key:Vector2i,cards:Dictionary):
 			pixels[at+1]=label
 	tuft_map.update_layer(Image.create_from_data(50,50,false,Image.FORMAT_RG8,pixels),col+7*row)
 
-func attach_cover(cell,buf):
-	for kind in buf:
-		var node=_batch(_meshes[kind],buf[kind],blade_shadows and kind<FIRST_FLOWER)
+func attach_cover(cell,buf,extra=null,cuts=null):
+	var groups:Dictionary=buf
+	if extra:
+		groups=buf.duplicate()
+		for kind in extra:
+			if not groups.has(kind):groups[kind]=extra[kind]
+			else:
+				var joined:PackedFloat32Array=groups[kind].duplicate()
+				joined.append_array(extra[kind])
+				groups[kind]=joined
+	for kind in groups:
+		var node=_batch(_meshes[kind],groups[kind],blade_shadows and kind<FIRST_FLOWER)
+		if extra and extra.has(kind):
+			cuts.append([node.multimesh,buf[kind].size()/16 if buf.has(kind) else 0])
 		node.visibility_range_end=99. if grass_reach else 95.
 		node.visibility_range_end_margin=1.5 if grass_reach else 10.
 		cell.add_child(node)
