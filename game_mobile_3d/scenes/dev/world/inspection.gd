@@ -80,6 +80,9 @@ func at_lamp(w,key):
 func run(w,path):
 	await wait_frames(14)
 	w.get_node("Interface").hide()
+	if "swatches" in w.args:
+		await swatches(w,path)
+		return
 	if "grain" in w.args and "perf" not in w.args:
 		for key in GRAIN:
 			pose(w,treeline(w,key))
@@ -1337,3 +1340,45 @@ func flyby(w,path):
 			last=tick
 		results[mode]=data
 	FileAccess.open(path+"/flight.json",FileAccess.WRITE).store_string(JSON.stringify(results))
+
+# Matched shots. Keep fly poses independent of Jade's last compass heading.
+func swatches(w,path):
+	var cuts={
+		"blade":[619.26,420.2,618.3,421.94,.85,-.71],
+		"step":[621,420,618,425,1.24,-.11],
+		"field":[617,415,617,427,1.6,.23],
+		"loam":[-211.53,-421.9,-214.28,-426.48,1.384,-.455],
+		"fern":[-211.47,-424.81,-215.37,-427.4,1.421,-.826],
+		"trail":[-544.1,18.94,-536.,19.13,1.54,-.684],
+		"cliff":[322,-87,316,-87,0.,0.],
+		"bank":[250.53,-137.37,250.2,-141.48,1.62,-.962],
+		"hollow":[311,-92,301,-56,4.4,-.21],
+		"slope":[614,405,618,424,9.42,-.32],
+		"mill":[162.,24.,74.,26.,1.49,-.055],
+		"valley":[-187,-373,-388,-518,60.,-.27],
+		"farm":[234,6,233,1,1.8,-.75],
+		"jade":[617,422],"woods":[-211,-420],"ridge":[331,-69]}
+	w.valley.flora.visible="bare" not in w.args
+	for key in cuts:
+		if "short" in w.args and key not in ["blade","step","loam","cliff","jade","hollow"]:continue
+		var a=cuts[key]
+		if a.size()==2:
+			w.teleport(a[0],a[1])
+			w.street.orbit=PI*.5
+			w.street.zoom=.61
+			w.street.pitch=.73
+		else:
+			var eye=w.valley.ground(a[0],a[1])+a[4]
+			pose(w,[a[0],eye,a[1],a[2],eye+a[5]*Vector2(a[0]-a[2],a[1]-a[3]).length(),a[3]] if key!="cliff" else [322,17,-87,316,17,-87])
+		await wait_frames(22)
+		for m in ([390,720,1050,1260] if "hours" in w.args else [720]):
+			w.set_hour(m)
+			if "raw" in w.args or "albedo" in w.args:
+				var env=w.camera.environment
+				env.glow_enabled=false
+				env.adjustment_enabled=false
+				env.tonemap_mode=Environment.TONE_MAPPER_LINEAR
+				env.tonemap_exposure=1.
+				env.fog_enabled=false
+				if "albedo" in w.args:w.get_viewport().debug_draw=Viewport.DEBUG_DRAW_UNSHADED
+			await snap(w,path,"%s-%04d"%[key,m])
