@@ -1714,7 +1714,9 @@ func measure(w,path):
 		if "poolbench" in w.args and "select" in w.args:
 			shots=STILL.keys().filter(func(tag):return tag in w.args)
 		var tuft="leafspeed" in w.args
-		if tuft:shots=["ledge","lip","shelf"] if "cutbank" in w.args else ["grass","step","loam"]
+		var jade_fans=tuft and "jade_delta" in w.args
+		if jade_fans:shots=["bend","wild","tight","pine"]
+		elif tuft:shots=["ledge","lip","shelf"] if "cutbank" in w.args else ["grass","step","loam"]
 		if "wilds" in w.args:shots=["lane","tide","patch","crest"]
 		if "gardenspeed" in w.args:shots=["Laurel-2","Elm-9","Ridge-4","Mill-0"]
 		if "gardenspeed" in w.args and "fabric" in w.args:shots=["Elm-7","Park-3","Ridge-3"]
@@ -1728,7 +1730,10 @@ func measure(w,path):
 		if w.mode!="World":shots=["dairy","forest","farm"]
 		for key in shots:
 			var entry=[] if fit_doors or tuft else MILL_WALK[key] if "row_speed" in w.args else [] if ford or "timberspeed" in w.args else wild_view(w,key) if "wilds" in w.args else garden_view(w,key) if "gardenspeed" in w.args else STILL[key] if "poolbench" in w.args else MERCURY[key] if mercury else [] if "lampspeed" in w.args else SKYLINE[key] if "skyline" in w.args or "pine_ascent" in w.args else treeline(w,key) if crowns else SPOTS["town" if key=="night" else "driver" if key in ["travel","boost"] else key]
-			if tuft and "cutbank" in w.args:
+			if jade_fans:
+				for view in JADE_FANS:
+					if view[0]==key:jade_grass_view(w,view)
+			elif tuft and "cutbank" in w.args:
 				var spot={"ledge":[274.5,12.,-135.,264.5,7.8,-135.],
 					"lip":[261.5,3.72,-136.,251.5,-1.98,-135.],
 					"shelf":[254.4,4.98,-130.88,257.6,-4.82,-140.88]}[key]
@@ -2091,6 +2096,17 @@ func steady_band(w,path):
 
 # Separate spatial alias review from timing. Read back only during this
 # diagnostic. The second difference also includes genuine parallax/edges.
+const JADE_FANS=[["bend",257.,-132.,.61],["spur",240.,-129.,.61],["ford",268.,-133.,.88],
+	["lawn",617.,420.,.61],["wild",617.,420.,.88],["tight",617.,420.,.38],
+	["path",-211.53,-421.9,.72],["pine",-426.,-514.,.88]]
+
+func jade_grass_view(w,view):
+	w.teleport(view[1],view[2])
+	w.street.zoom=view[3]
+	w.street.orbit=PI*.5
+	w.street.pitch=.73
+	w.set_hour(720)
+
 func fan_motion(w,path):
 	var field=w.valley.flora.viewer
 	assert(field and field.blades)
@@ -2106,10 +2122,15 @@ func fan_motion(w,path):
 	if "ledge_delta" in w.args:
 		views.append_array([["ledge",274.5,-135.,12.,.42,-1.,0.],
 			["lip",261.5,-136.,3.72,.57,-1.,.1],["shelf",254.4,-130.88,4.98,.98,.32,-1.]])
+	if "jade_delta" in w.args:
+		views=JADE_FANS
 	for view in views:
-		var fixed=view.size()==7
-		var y=view[3] if fixed else w.valley.ground(view[1],view[2])+view[3]
-		pose(w,[view[1],y,view[2],view[1]+(view[5] if fixed else -.43),y-view[4],view[2]+(view[6] if fixed else -1.)])
+		if view.size()==4:
+			jade_grass_view(w,view)
+		else:
+			var fixed=view.size()==7
+			var y=view[3] if fixed else w.valley.ground(view[1],view[2])+view[3]
+			pose(w,[view[1],y,view[2],view[1]+(view[5] if fixed else -.43),y-view[4],view[2]+(view[6] if fixed else -1.)])
 		w.set_hour(720)
 		await wait_frames(22)
 		w.manual=true

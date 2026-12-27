@@ -159,6 +159,32 @@ func link_ground(wash,reach=0):
 		}
 		ALBEDO*=vec3(1.)+smoothstep(.2,.46,h)*value*vec3(1.21,.91,.52);
 	}"""
+				if "long_boom" not in args and "round_tips" not in args:
+					tips+="""
+	if(!IN_SHADOW_PASS && creek_tips && height_fraction>.16 && (PROJECTION_MATRIX[3][3]>.5 || (-VERTEX.z>3.25 && -VERTEX.z<23.))){
+		// Jade uses a fixed-length orthographic boom. Resolve the outline
+		// from the projected scale and footprint, not camera distance.
+		float pixels=.5*VIEWPORT_SIZE.y*abs(PROJECTION_MATRIX[1][1]);
+		float reach=1.;
+		if(PROJECTION_MATRIX[3][3]<.5){
+			pixels/=max(-VERTEX.z,1.);
+			reach=smoothstep(3.25,6.9,-VERTEX.z)*(1.-smoothstep(17.,23.,-VERTEX.z));
+		}
+		float fade=reach*smoothstep(29.,82.,pixels)*(1.-smoothstep(.51,1.13,creek_width));
+		float lane=UV.x*float(textureSize(atlas,0).x)/4.35;
+		float width=abs(fract(lane)-.5);
+		float pen=fract(floor(lane)*.613+.17);
+		float row=height_fraction*15.;
+		float edge=.076+.19*min(.74,creek_width);
+		float end=9.8+floor(pen*5.7);
+		float split=5.+floor(fract(pen*3.7)*4.);
+		float rim=smoothstep(.315-edge,.315+edge,width);
+		float cut=max(smoothstep(end-1.,end+.33,row),rim*smoothstep(split,split+2.,row));
+		float worn=smoothstep(.05,.95,1.-pen)*smoothstep(end-1.,end+1.,row);
+		ALPHA*=1.-worn*fade*.57;
+		float crease=.198*(pen-.5)-.076+.12*smoothstep(split-1.,split+.5,row)+.084*smoothstep(end-3.,end-2.,row);
+		ALBEDO*=vec3(1.)+fade*smoothstep(.16,.41,height_fraction)*mix(crease+.037,-.158,cut)*vec3(1.17,.94,.56);
+	}"""
 				src=src.replace("if(ground_mask_enabled){","""float creek_width=fwidth(UV.x)*float(textureSize(atlas,0).x);
 	"""+tips+"""
 	if(!IN_SHADOW_PASS && !creek_tips && height_fraction>.19 && -VERTEX.z<(creek_comb.y<.999?7.4:22.)){
