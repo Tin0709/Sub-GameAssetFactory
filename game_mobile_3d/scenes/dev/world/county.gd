@@ -281,6 +281,18 @@ func lot_home(lot,urban:=false):
 		for i in 5:p.box(0.,.023,8.98+i*1.55,1.85,.012,.023,"756e62")
 		p.frame=Transform3D.IDENTITY
 		return
+	var Elm=preload("elm_fronts.gd")
+	if p.mill_block and id in Elm.FAMILIES and "old_elm" not in OS.get_cmdline_user_args():
+		Elm.new().lay(p,source)
+		mailbox(-2.32,dist-2.485,id)
+		for j in 7:
+			p.box(-11,.61,j*2.3-9,.17,1.32,.17,"806345")
+			if j<6:
+				for level in [.45,.99]:p.box(-11,level,j*2.3-7.85,.102,.13,2.3,"b69a70")
+		p.frame=Transform3D.IDENTITY
+		p.tree(x-11,z-11,6+int(lot[4])%7)
+		if int(lot[4])%2:p.tree(x+11,z-9,8.7)
+		return
 	var mid=(dist+11.)/2.
 	p.patch(source.entrance,mid,1.77,dist-11.,"c3b598",.006)
 	if postal:
