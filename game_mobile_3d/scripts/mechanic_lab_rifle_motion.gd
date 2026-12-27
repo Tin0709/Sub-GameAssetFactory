@@ -227,6 +227,8 @@ func _advance_step(actor, action: String, delta: float, period: float) -> void:
 	_stride = fposmod(_stride + advance, 1.0)
 	_leg_phase = fposmod(_leg_phase + (-advance if _reverse else advance), 1.0)
 
+var launcher := false
+
 func apply(actor, delta: float, action: String, frame: float) -> void:
 	_clock += delta
 	var moving: bool = actor._grounded and actor.current_speed > 0.025 and actor._move_requested
@@ -270,6 +272,8 @@ func apply(actor, delta: float, action: String, frame: float) -> void:
 		# Keep stepping during aim, fire and reload. Standing uses the entire take.
 		for i in range(_spine if moving or not actor._grounded else 0, ids.size()):
 			pose[i] = overlay[i]
+	if launcher:
+		_launcher_pose(pose, base, action, frame)
 	var mode := base + "/" + ("inspect" if inspect_time >= 0.0 else action)
 	if mode != _mode:
 		# The MD2 lower body is already playing continuously across both idle takes.
@@ -290,3 +294,42 @@ func apply(actor, delta: float, action: String, frame: float) -> void:
 	for i in ids.size():
 		rig.set_bone_pose(ids[i], pose[i])
 	_last = pose
+
+# Keep the existing stride and landing. Solve both rigid arms from their
+# shoulder pivots to the two grips, then express the tube in hand space.
+func _launcher_pose(pose: Array[Transform3D], base: String, action: String, frame: float) -> void:
+	var aim := sample("aim", fposmod(_clock, duration("aim")) * clips.aim.fps)
+	var run := base == "run"
+	var step := _stride * TAU
+	var travel := (1.0 if run else 0.52) if base in ["run", "walk"] else 0.0
+	var ready := action in ["aim", "fire"]
+	var reload_arc := sin(PI * frame / clips.reload.count) if action == "reload" else 0.0
+	var inspect := sin(PI * inspect_time / duration("inspect")) if inspect_time >= 0.0 else 0.0
+	var kick := sin(PI * clampf(frame / 12.0, 0.0, 1.0)) if action == "fire" else 0.0
+	var drift := travel * sin(step) * (0.35 if ready else 1.0)
+	var pitch := 0.10 * kick + 0.32 * reload_arc + 0.21 * inspect
+	if not ready:
+		pitch += (0.24 if run else 0.12) + 0.035 * travel * cos(2.0 * step) + 0.014 * sin(_clock * 2.4)
+	for i in range(_spine, ids.size()):
+		pose[i] = aim[i]
+	pose[_spine].basis = Basis(Vector3.FORWARD, 0.055 * drift) * pose[_spine].basis
+	var world: Array[Transform3D] = []
+	for i in ids.size():
+		var parent := world[_parents[i]] if _parents[i] >= 0 else Transform3D.IDENTITY
+		world.append(parent * pose[i])
+	var shoulder := world[_arms - 1].origin
+	var tube := Basis(Vector3.UP, 0.065 * drift + 0.36 * inspect) * Basis(Vector3.RIGHT, -pitch)
+	var grip := shoulder + Vector3(-0.395 + 0.018 * drift, -0.025 - 0.13 * reload_arc, 0.36 - 0.065 * kick)
+	var socket := Transform3D(tube * Basis(Vector3.LEFT, Vector3.BACK, Vector3.UP), grip + tube * Vector3(0, 0.21, 0.218))
+	for i in range(_arms, _weapon + 1):
+		var parent := world[_parents[i]]
+		if i == _arms or i == _arms + 2:
+			var target := grip
+			if i == _arms:
+				target = socket * Vector3(-0.09, 0.08 - 0.26 * reload_arc, -0.22)
+			var arm := world[i].basis
+			var swing := Quaternion(arm.z.normalized(), world[i].origin.direction_to(target))
+			pose[i].basis = parent.basis.inverse() * Basis(swing) * arm
+		elif i == _weapon:
+			pose[i] = parent.affine_inverse() * socket
+		world[i] = parent * pose[i]
