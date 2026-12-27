@@ -1,0 +1,77 @@
+extends SceneTree
+## Exercise actual pursuit and the same blast from different directions.
+const Rocket := preload("res://scripts/mechanic_lab_rocket.gd")
+var failures := []
+
+func _initialize():
+	run.call_deferred()
+
+func run():
+	seed(1234)
+	var lab = load("res://scenes/dev/MechanicLab.tscn").instantiate()
+	root.add_child(lab)
+	current_scene = lab
+	lab._set_combat_audio(false)
+	lab.player.set_physics_process(false)
+	var group = lab.get_node("Zombies")
+	group._load_baby_assets()
+	if not group.prepare_mossy_wave():
+		quit(2)
+		return
+	var rocket := Rocket.new()
+	lab.add_child(rocket)
+	rocket.setup(group, lab.get_node("CombatAudio"), lab.camera)
+	var base: Vector3 = lab.player.global_position
+	var actors := []
+	for i in 18:
+		var dir := Vector3.RIGHT.rotated(Vector3.UP, TAU*i/18.0)
+		group._spawn_at(base+dir*10.0, base, lab.player, lab.get_node("CombatEffects"), true, i%3==1, i%3==2)
+		var actor = group.get_child(-1)
+		actor._play_loop(actor.IDLE)
+		actor.investigate_shot(base, Engine.get_physics_frames())
+		if i < 9:
+			actor.max_health = 100
+			actor.health = 100
+		actors.append(actor)
+	for i in 20: await physics_frame
+	var cases := []
+	for i in actors.size():
+		var a = actors[i]
+		var pos: Vector3 = a.global_position
+		var motion: Vector3 = a.get_real_velocity().slide(Vector3.UP)
+		if motion.length() < 0.1:
+			failures.append("no pursuit %d" % i)
+		var along := motion.normalized()
+		var radial := along.rotated(Vector3.UP, float((i / 3) % 3)*PI/2.0)
+		rocket.start = base
+		rocket.serial = 100000000 + i
+		rocket.burst(pos-radial*0.72+Vector3.UP*0.3, [a,a], radial, {a:pos})
+		cases.append([pos, along, radial, motion.length()])
+		if a._hit_index != 1 or (a.health > 0) != (i < 9):
+			failures.append("contact %d" % i)
+	for i in 22: await physics_frame
+	for i in actors.size():
+		var a = actors[i]
+		var row = cases[i]
+		var along: Vector3 = row[1]
+		var radial: Vector3 = row[2]
+		if i < 9:
+			var travel: Vector3 = a.global_position - row[0]
+			var drift: float = travel.dot(along) - radial.dot(along)*1.6*(1.0-smoothstep(0.0, Rocket.R, 0.72))*(a.BABY_DEATH_LAUNCH_SCALE**2 if a.is_baby else 1.0)
+			print("MOM live ", i, " speed ", row[3], " displacement ", travel.dot(radial), " carry ", drift)
+			if drift < 0.01 or drift > 0.33 or not a._knockback.is_zero_approx():
+				failures.append("drift %d" % i)
+		else:
+			var inherited := Vector3.ZERO
+			var mass := 0.0
+			for part in a.ragdoll.inherited:
+				var m: float = a.ragdoll.bodies[part].mass
+				mass += m
+				inherited += a.ragdoll.inherited[part].linear*m
+			var carry := inherited.dot(along)/maxf(mass,0.001)
+			print("MOM lethal ", i, " speed ", row[3], " inherited ", carry)
+			if not a.ragdoll.running or carry < 0.1 or carry > 3.01:
+				failures.append("inherit %d" % i)
+	print("MOM failures ", failures)
+	lab.free()
+	quit(int(not failures.is_empty()))

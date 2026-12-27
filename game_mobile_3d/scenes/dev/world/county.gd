@@ -28,6 +28,8 @@ func build(plan):
 			lamp.distance_fade_enabled=true
 			lamp.distance_fade_begin=33
 			lamp.distance_fade_length=9
+	if p.mill_block and "plain_clinic" not in OS.get_cmdline_user_args():
+		preload("clinic_green.gd").new().build(p)
 	bridge(-46,-189,90,false)
 	bridge(654,24,0,false)
 	bridge(214,-138,90,true)
