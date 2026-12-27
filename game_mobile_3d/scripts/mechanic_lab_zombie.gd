@@ -295,6 +295,9 @@ var _knockback_deceleration := KNOCKBACK_DECELERATION
 var _knockback_control_left := 0.0
 var _death_direction := Vector3.ZERO
 var blast_velocity := Vector2.ZERO
+var _blast_slip_left := 0.0
+var _blast_friction := 0.0
+var _blast_step_supported := false
 var _death_strength := 500.0
 var _death_strike := DeathStrike.GROUND
 var _death_rng := RandomNumberGenerator.new()
@@ -3400,6 +3403,39 @@ func _absorb_late_foot_rebounds(contact: Dictionary) -> void:
 		left.bounce = 0.0
 		right.bounce = 0.0
 
+# A small head can wedge against an angled lip while the feet carry the
+# weight. Ease friction on that contact only, restoring the authored value.
+func _release_blast_head(delta: float, motion: Dictionary) -> void:
+	var head: PhysicalBone3D = ragdoll.bodies.Head
+	if _blast_slip_left <= 0.0 and motion.supports >= 3 and motion.core_supports == 0 \
+			and motion.leg_supported and motion.linear < CORPSE_SETTLE_SPEED:
+		var state := PhysicsServer3D.body_get_direct_state(head.get_rid())
+		if state == null:
+			return
+		for index in state.get_contact_count():
+			if state.get_contact_collider_object(index) is StaticBody3D \
+					and state.get_contact_local_normal(index).y > 0.1:
+				_blast_slip_left = 0.5
+				_blast_friction = head.friction
+				break
+	if _blast_slip_left > 0.0:
+		_blast_slip_left = maxf(0.0, _blast_slip_left - delta)
+		var fade := smoothstep(0.0, 0.15, _blast_slip_left) * smoothstep(0.0, 0.1, 0.5 - _blast_slip_left)
+		head.friction = lerpf(_blast_friction, 0.08, fade)
+
+# On a step, a sloped body can rest across two different floor heights.
+# Resist residual joint motion only if the actual contact hull carries it.
+func _damp_blast_step(delta: float, motion: Dictionary) -> bool:
+	if motion.supports < 2 or motion.core_supports == 0 or not motion.leg_supported \
+			or motion.linear >= 0.55 or absf(_corpse_axis().normalized().y) <= CORPSE_SETTLE_MAX_AXIS_Y:
+		return false
+	if not (ragdoll.terrain_support_margin(false) > CORPSE_TERRAIN_SUPPORT_MARGIN):
+		return false
+	var drag := minf(24.0, 0.8 / delta) * (1.0 - smoothstep(0.20, 0.55, motion.linear))
+	for part: PhysicalBone3D in _corpse_bones:
+		PhysicsServer3D.body_apply_central_force(part.get_rid(), -part.linear_velocity * part.mass * drag)
+	return true
+
 func _update_landing_forces(delta: float, sabre_finisher: bool, supported: bool, motion: Dictionary) -> void:
 	var flat_floor := is_instance_valid(_corpse_floor) and not _corpse_floor.disabled
 	if not supported and flat_floor:
@@ -3439,6 +3475,11 @@ func _update_landing_forces(delta: float, sabre_finisher: bool, supported: bool,
 		# After slipping off a wall, wait for the torso or head to bear weight.
 		# A fast swinging limb alone must not brake the entire body.
 		_resist_grounded_slide(SABRE_WALL_SLIDE_DRAG, SABRE_WALL_SLIDE_MIN_SPEED)
+	if blast_velocity != Vector2.ZERO and flat_floor and _corpse_age > 0.75:
+		if is_baby:
+			_release_blast_head(delta, motion)
+		else:
+			_blast_step_supported = _damp_blast_step(delta, motion)
 	var wall_gravity := _update_wall_brace(delta, motion)
 	# A slow corpse propped on its upper body can take seconds for its
 	# feet to come down. Restore some flight gravity until it rolls off.
@@ -3721,6 +3762,9 @@ func _check_terrain_rest(delta: float, motion: Dictionary, normally_supported: b
 		else:
 			slow_support = motion.core_supports > 0 and (not two_parts or motion.leg_supported) \
 				and ragdoll.terrain_support_margin(two_parts) > CORPSE_TERRAIN_SUPPORT_MARGIN
+	if _blast_step_supported and flat_floor and not _corpse_floor.disabled and _corpse_age > 1.2 and slow_motion:
+		# Still require the full rest window and the existing per-bone drift limits.
+		slow_support = ragdoll.max_anchor_error() <= Ragdoll.SOURCE_ANCHOR_TOLERANCE
 	if not slow_support:
 		_terrain_rest_age = 0.0
 		_terrain_rest_poses.clear()

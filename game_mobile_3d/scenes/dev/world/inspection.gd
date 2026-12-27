@@ -185,6 +185,20 @@ func pose(w,entry):
 	w.street.pitch=-asin(diff.normalized().y)
 	w.valley.refresh(w.fly,true)
 const MILL_BLOCK={
+	"upper_steps":[-551,8,-265,-587,-1,-295],
+	"upper_west":[-599,6,-282,-573,-1,-289],
+	"upper_shingle":[-577.1,0.6,-276.3,-573.1,-1.5,-291.2],
+	"upper_wade":[-564,-0.35,-279,-583,-1.36,-292],
+	"upper_pines":[-557,14,-309,-580,0,-284],
+	"upper_lip":[-588.5,0,-284.5],
+	"lower_steps":[-145,7,-172,-175,-0.9,-187],
+	"lower_west":[-186,6,-178,-161,-1,-184],
+	"lower_shingle":[-173.5,1.43,-174.4,-160,-1.1,-184],
+	"lower_wade":[-151,-0.72,-181,-172,-1.63,-188.4],
+	"lower_hills":[-157,17,-156,-172,-1,-194],
+	"lower_lip":[-163.5,0,-177.5],
+	"high_hollow":[280,5,-144,245,-1.9,-147],
+	"east_hollow":[436,6,-151,401,-1,-167],
 	"pike_counter":[72.,0.,1.7],
 	"under_lift":[78.47,0.,.64],
 	"pike_floor":[84.04,0.,-.67],
