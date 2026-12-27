@@ -111,6 +111,7 @@ func area_name():
 			if absf(location.y-24.)<5.:title="Cầu Mill" if absf(location.x-654.)<14. else "Mill Road"
 			elif absf(location.x+46.)<4. and absf(location.y+189.)<14.:title="Cầu County 6"
 			elif absf(location.y-62.)<3.4 and absf(location.x)<100.:title="Mill Green"
+			elif absf(location.y-143.)<4. and location.x>=-323. and location.x<=119.:title="Elm Street"
 			elif absf(location.y-84.)<4. and absf(location.x)<100.:title="Park Street"
 			elif absf(location.y+49.)<4. and location.x>=-46. and location.x<=86.:title="Oak Lane"
 			elif absf(location.x-14.)<4. and location.y>=-49. and location.y<24.:title="Maple Street"

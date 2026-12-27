@@ -156,7 +156,8 @@ var PLACES={
 	"Rừng thông":[-211,-420],"Bishop Trail":[-176,-314],"Bishop Overlook":[-243,-464],"West Ridge":[-399,-118],"Đường mòn phía tây":[-379,171],
 	"Fork Field":[-159,-77],"Oxbow Lane":[405,283],"West Pond":[-478,305],
 	"Đường ra phía đông":[1023,24],"Đồi phía bắc":[-105,-543],"Đồng cỏ phía nam":[249,576],"Mill Green":[-36,62],"Maple Street":[14,-21],"Oak Lane":[35,-49],"Alder · Giao hàng":[-27,-35],
-	"Miller & Sons Hardware":[-34,30],"Hollow Creek Pharmacy":[-44,30],"Moonlight Video":[-54,30]}
+	"Miller & Sons Hardware":[-34,30],"Hollow Creek Pharmacy":[-44,30],"Moonlight Video":[-54,30],
+	"Alder Run":[-626.5,-217.5]}
 var fronts={}
 var initial="Holloway Farm"
 var lens_id=0
@@ -213,7 +214,14 @@ const VIEWS=[
 	["Dãy nhà ven đồi",1180,[-85.,31.,26.,5.,4.,110.]],
 	["Bến cạn",1210,[682.,390.,1.1]],
 	["Rừng thông",1210,[-426.,-514.,1.44]],
-	["Đêm ở Mill Road",0,[64.,46.,-89.,7.,1.,46.]]
+	["Đêm ở Mill Road",0,[64.,46.,-89.,7.,1.,46.]],
+	["Mạch nước Alder Run",930,[-648.,35.,-184.,-612.,0.,-232.]],
+	["Bờ cạn Alder Run",930,[-626.5,-217.5,2.51]],
+	["Phố chính từ nhà kho",930,[-69.,24.,-14.,-37.,1.,22.]],
+	["Xưởng Pike và Red Finch",930,[98.,27.,37.,61.,.8,3.]],
+	["Sân sau bưu điện",930,[53.,5.1,-18.7,37.,.9,-25.7]],
+	["Sạp rau nhà Webb",930,[-15.8,149.85,2.51]],
+	["Chiều trên phố Elm",1060,[-22.,31.,118.,-17.,1.,168.]]
 ]
 func choose_lens(index:int):
 	if index<5:
