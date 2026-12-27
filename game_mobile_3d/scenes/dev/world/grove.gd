@@ -1,6 +1,7 @@
 extends Node3D
 const Ecology=preload("ecology.gd")
 const OUTCROP=7
+const ReedBank=preload("reed_bank.gd")
 const Glade=preload("deerlick.gd")
 var dress_glade=false
 const HighFork=preload("high_fork.gd")
@@ -621,6 +622,8 @@ func canopy(key):
 	if upper:HighFork.plant(map,key,stand)
 	var glade=dress_glade and key.y in [-550,-500] and key.x>=-450 and key.x<=-300
 	if glade:HighFork.plant(map,key,stand,Glade.RIDGE,Glade.PINES)
+	var landing=map.mode=="World" and key.x in [600,650] and key.y in [0,50] and "bare_landing" not in OS.get_cmdline_user_args()
+	if landing:HighFork.plant(map,key,stand,ReedBank.BEND,ReedBank.PINES)
 	var row=borders.woodlots.get(key,[])
 	if not row.is_empty():stand.append_array(row)
 	if not stand.is_empty():
@@ -643,6 +646,7 @@ func canopy(key):
 	stands[key]=trunks
 	if fork:UpperFork.bloom(map,key,borders.cells,trunks)
 	if upper:HighFork.bloom(map,key,borders.cells,trunks)
+	if landing:HighFork.bloom(map,key,borders.cells,trunks,ReedBank.BEND,ReedBank.FLOWERS)
 	if glade:HighFork.bloom(map,key,borders.cells,trunks,Glade.RIDGE,Glade.GLADE)
 	# Separate RNG stream, sparse ledges on exposed bedrock. Do not seed
 	# cliff props on the farm road, the playable ford, or the survey lookout.
@@ -667,6 +671,9 @@ func canopy(key):
 		# within this footprint. Preserve the seed sequence of other sites.
 		stone_rows=stone_rows.filter(func(t):return not Rect2(-671,-260,106,51).has_point(Vector2(t.origin.x,t.origin.z)))
 		UpperFork.stones(self,key,stone_rows,trunks)
+	if landing and fit_ledge:
+		stone_rows=stone_rows.filter(func(t):return not ReedBank.BEND.has_point(Vector2(t.origin.x,t.origin.z)))
+		UpperFork.stones(self,key,stone_rows,trunks,ReedBank.LEDGES)
 	if glade and fit_ledge:
 		stone_rows=stone_rows.filter(func(t):return not Glade.RIDGE.has_point(Vector2(t.origin.x,t.origin.z)))
 		UpperFork.stones(self,key,stone_rows,trunks,Glade.LEDGES)

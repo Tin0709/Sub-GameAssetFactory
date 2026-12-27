@@ -185,6 +185,26 @@ func pose(w,entry):
 	w.street.pitch=-asin(diff.normalized().y)
 	w.valley.refresh(w.fly,true)
 const MILL_BLOCK={
+	"reed_cut":[640,1.2,42,627,-1,49],
+	"reed_up":[652,-0.15,50,634,-1.4,44],
+	"reed_down":[645,-1.1,59,659,-0.8,65],
+	"reed_stones":[654,-1,50,659,-1.2,57],
+	"reed_angler":[663,1.1,51,651,-1.9,52],
+	"reed_view":[636,12,25,659,-2.3,57],
+	"reed_can":[679,2.5,30.9,680,1,33.6],
+	"derby":[671.45,1.5,34.88,671.1,1.15,37.9],
+	"reed_road":[679,1.86,23,675,1.56,43],
+	"reed_park":[685,6.3,26,674,1,39],
+	"reed_east":[690,14,65,672,0.2,40],
+	"reed_trail":[674,1.64,40,666,0.83,42],
+	"reed_gate":[666,1.69,34,673,1.3,39],
+	"reed_glen":[642,5.1,65,668,0.25,52],
+	"reed_water":[657,0,51,644,-1.2,55],
+	"reed_hill":[666,1.65,52,656,-1.55,66],
+	"reed_hike":[660,0.39,50,667,0.68,46],
+	"reed_bend":[654,18,80,652,-1.7,42],
+	"reed_jade":[674,0,35.9],
+	"reed_ford":[655,-1.2,50],
 	"pine_anglers":[77.4,1.6,-34.8,80.3,1.2,-29.5],
 	"pine_room_walk":[79.3,0,-32.58],
 	"pine_bend":[84,6.8,-58,86,.41,-44],
@@ -2860,6 +2880,7 @@ func measure(w,path):
 			if "wash_cost" in w.args:shots=["branch","basin","fan","feet","swale","brook"]
 			if "elm_cost" in w.args:shots=["elm_strip","mann","mann_jade","webb_foot","webb_yard","boyd_foot"]
 			if "upper_cost" in w.args:shots=["wells_front","sloan_gate","sloan_path","tricycle","laurel_view","steps_tall","upper_wade","upper_shingle","steps_bar"]
+			if "reed_cost" in w.args:shots=["reed_park","derby","reed_jade","reed_glen","reed_water","reed_ford"]
 			if "pine_cost" in w.args:shots=["pine_hollow","pine_guest","pine_room","pine_walk","pine_park","pine_lane"]
 			if "briar_cost" in w.args:shots=["briar_tower","briar_eye","briar_scale","briar_bill","briar_jade","briar_park"]
 			if "glade_cost" in w.args:shots=["knob_gap","knob_mist","knob_brook","knob_spring","knob_sip","knob_east"]

@@ -51,6 +51,11 @@ func build(plan):
 			line.push_front(Vector2(217,29.25))
 			# Set back from the creek cut, span the channel in one pull.
 			line.append_array([Vector2(636,30),Vector2(678,30)])
+		# The same service pole terminates the bridge span and starts
+		# the east run. Keep it in the grass return, outside both stalls.
+		if p.mill_block and "bare_landing" not in OS.get_cmdline_user_args():
+			var tap=line.find(Vector2(678,30))
+			if tap>=0:line[tap]=Vector2(672,30)
 		p.poles(line)
 	var lamps=[[-265,29],[-199,29],[-133,29],[-82,89.7],[42,137],[103,137],
 			[-316,29],[-315,89.7],[-315,148.7],[-228,148.7],[-128,148.7],[-82,148.7],
@@ -234,6 +239,8 @@ func lot_home(lot,urban:=false):
 		for x0 in [-6.04,-3.32]:
 			p.box(x0,.074,9.69,1.67,.158,.24,"968a71")
 			p.wall(x0,.08,9.69,1.67,.16,.24)
+		if p.mill_block and "bare_landing" not in OS.get_cmdline_user_args():
+			preload("east_landing.gd").build(p)
 		p.frame=Transform3D.IDENTITY
 		return
 	if id=="Six-W":

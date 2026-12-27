@@ -4,7 +4,7 @@ extends RefCounted
 const GREY="737e7c"
 const DARK="404b4b"
 const GLASS="a4bfac"
-const TAPS=[-533,-296,-164,-58,31,92,164,275,506,678,909]
+const TAPS=[-533,-296,-164,-58,31,92,164,275,506,672,678,909]
 var spans=[]
 
 func place(p,points:Array):

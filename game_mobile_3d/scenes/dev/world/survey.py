@@ -378,10 +378,20 @@ if not trial:
 # Gravel forecourt and level cabin sill. Keep the river bank to the west.
 if not trial:
     bait=box(674,47,6,5)
-    pullout=np.minimum(box(676,37,7,5),box(681,32,2,4))
+    # Flared gravel throat for both slips. Leave the power tap on turf.
+    turn=np.maximum(abs(x-679.)-4.-np.maximum(31.-z,0.)*.45,abs(z-30.)-2.)
+    pullout=np.minimum(box(676,37,7,5),turn)
     level(np.minimum(bait,pullout),0.,5.)
     mat[bait<=0]=13
     mat[pullout<=0]=11
+    # Sandstone shoulders either side of the fishing reach. Colour the
+    # existing steps only. The surveyed bar and wet margin remain open.
+    ledge=np.s_[32-z0:82-z0,607-x0:672-x0]
+    u,v=x[ledge],z[ledge]
+    for i,j,s,t in [(634,42,4.6,4.3),(628,51,2.7,3.4),(618,69,3.8,2.2),
+                    (662,36,1.9,2.8),(660,58,2.2,3.3),(656,67,3.8,5.8)]:
+        band=((u-i+.46*(v-j))/s)**2+((v-j)/t)**2
+        mat[ledge][(band<.88+.19*cos(u*1.8+v*.77))&(mat[ledge]<=2)]=15
     meta_path=np.vstack((spline(angler)[::3],angler[-1])).round(2)
     # Restore the flat turn after grading the Oxbow through-lane. Its
     # gradual climb starts beyond the last Price Shed parking stall.
