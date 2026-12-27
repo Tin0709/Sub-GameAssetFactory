@@ -330,6 +330,15 @@ func plan(house,land):
 			cells[cell].append(point)
 			row.append(point)
 			count+=1
+	# The path doglegs around the old hydrangeas at the foot of the maple.
+	if house.address=="Elm-3":
+		for sprig in [[-.49,20.21,1.18],[.44,20.36,.94],[.91,21.17,.68]]:
+			var x=sprig[0]
+			var z=sprig[1]
+			seed_stoop(house,land,row,x,z,-2,sprig[2],x)
+			for i in 4:
+				var angle=.57+i*1.71
+				seed_stoop(house,land,row,x+.44*cos(angle),z+.44*sin(angle),1 if i%2 else -1,.57,angle)
 	parcels[house.address]=row
 
 func contact(house,atlas):

@@ -12,8 +12,7 @@ const BRIGHT="b1b9b7"
 static func build(p):
 	var home=p.frame
 	p.wall(0,.196,.016,.451,.392,.856)
-	p.shade(0,-.033,.216,.681,.201,.59)
-	p.shade(0,-.316,.396,.161,.182,.76)
+	p.patch(0,-.153,.29,.411,"a69986",.001)
 	p.box(0,.099,-.316,.384,.037,.037,IRON)
 	for s in [-1.,1.]:
 		wheel(p,s*.182,-.316,.099,.049)
@@ -33,7 +32,9 @@ static func build(p):
 static func wheel(p,x,z,r,w):
 	var home=p.frame
 	var axle=home.translated_local(Vector3(x,r,z))
-	p.shade(x,z,w*1.29,r*.98,.132,1.)
+	# Reeves is outside the 224 m town contact atlas.
+	p.patch(x,z,w*2.17,r*1.29,"918575",.0018)
+	p.patch(x,z,w*1.23,r*1.07,"665c51",.0031)
 	# Octagonal rubber and inset enamel rims, with a flat contact patch.
 	for i in 4:
 		p.frame=axle.rotated_local(Vector3.RIGHT,i*PI*.25)

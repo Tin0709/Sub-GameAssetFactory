@@ -57,6 +57,13 @@ func run():
 			var local=house.to_local(pos)
 			var lane=absf(local.x-center)<2.05+r and local.z>start-r
 			var path=absf(local.x-house.entrance)<1.+r
+			# Test all three legs of the shifted walk, including the actual
+			# curb connection instead of an unused strip of lawn beyond it.
+			if house.address=="Elm-3" and current_scene.street.plan.mill_block and "old_west" not in OS.get_cmdline_user_args():
+				var turn=preload("family_paths.gd").LOTS[house.address][2]
+				var street=house.entrance+2.59
+				var cross=absf(local.z-turn)<1.+r and local.x>house.entrance-1.-r and local.x<street+1.+r
+				path=cross or (path and local.z<turn) or (local.z>turn and absf(local.x-street)<1.+r)
 			var porch=local.z<house.depth+house.spec[6][2]+r and absf(local.x)<house.width+r
 			if land.kind(pos.x,pos.z)!=13 or absf(land.ground(pos.x,pos.z)-pos.y)>.01 or lane or path or porch:
 				failures[house.address]=local

@@ -125,7 +125,7 @@ func picket(left,right,z):
 		p.box(x,1.031,z,.19,.062,.19,"ede1c1")
 		p.box(x,.083,z,.165,.166,.165,"989071")
 		if i==4:continue
-		for y in [.246,.64]:p.box(x+step*.5,y,z-.04,step-.15,.088,.067,"b8ae94")
+		for y in [.246,.64]:p.box(x+step*.5,y,z-.023,step-.15,.088,.067,"b8ae94")
 		for j in 11:
 			var at=(j+1)/12.
 			var high=.77+.143*pow(2.*at-1.,2)
