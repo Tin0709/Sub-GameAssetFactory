@@ -597,7 +597,7 @@ func stand_height(x:float,z:float,bits:int)->float:
 	var toe:=smoothstep(-.36,.24,tuft+.47*(seed-.48))
 	return .61+toe*(.58+.34*seed)
 
-func tuft(groups:Dictionary,k:int,p:Vector3,s:float,yaw:float,rim:bool,profile:int,kept:=1.,grade:=0):
+func tuft(groups:Dictionary,k:int,p:Vector3,s:float,yaw:float,rim:bool,profile:int,kept:=1.,grade:=0,cohort:=0):
 	var bits:=hash(Vector2i(floori(p.x),floori(p.z)))
 	var kind:=3+posmod(bits,6)
 	var scale:=clampf(s,.75,1.14)
@@ -607,6 +607,9 @@ func tuft(groups:Dictionary,k:int,p:Vector3,s:float,yaw:float,rim:bool,profile:i
 		scale*=.81
 	elif k==4:scale*=.81
 	elif k==14:scale*=.97
+	if cohort!=0:
+		# Keep a short and a medium fan with one woodland accent.
+		if kind!=fern_index:kind=3+absi(cohort)%3+3*((bits>>5)&1)
 	var extent:Vector3=_bounds[kind].size
 	var width:=maxf(extent.x,extent.z)*.96
 	var h:float=extent.y*scale
@@ -658,6 +661,7 @@ func tuft(groups:Dictionary,k:int,p:Vector3,s:float,yaw:float,rim:bool,profile:i
 		if wave>.13 and (bits&255)<smoothstep(.13,.38,wave)*189.:
 			var tone:=drift.get_noise_2d(p.x,p.z)+float((bits>>9)&31)*.007-.11
 			var bloom:=FIRST_FLOWER+(1 if tone<-.12 else 2 if tone>.25 else 3 if tone>.08 else 0)
+			if cohort>0:bloom=FIRST_FLOWER+((bloom-FIRST_FLOWER)&1)+2*(cohort&1)
 			var b:AABB=_bounds[bloom]
 			h=(.72 if bloom<FIRST_FLOWER+2 else .59)*scale
 			if not groups.has(bloom):groups[bloom]=PackedFloat32Array()

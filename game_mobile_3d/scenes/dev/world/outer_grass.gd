@@ -6,6 +6,9 @@ var faces={}
 var buffer={}
 var active={}
 var density=1.
+var cohorts="full_fringe" not in OS.get_cmdline_user_args()
+var separate=cohorts and "grove_hybrid" not in OS.get_cmdline_user_args()
+var limited="grove_pairs" in OS.get_cmdline_user_args() or "grove_hybrid" in OS.get_cmdline_user_args()
 
 func record(key:Vector2i,side:int,vertices:PackedVector3Array,secondary:PackedVector2Array,
 		indices:PackedInt32Array,first:int):
@@ -30,6 +33,7 @@ func record(key:Vector2i,side:int,vertices:PackedVector3Array,secondary:PackedVe
 func seed(key:Vector2i,viewer,start:int,end:int):
 	var strip:PackedVector4Array=faces[key]
 	var buf:Dictionary=buffer.get(key,{})
+	var cohort:=(1+(hash(key)&15))*(1 if limited else -1) if cohorts else 0
 	var count:=strip.size()/3
 	for index in range(count*start/50,count*end/50):
 		var a:=strip[3*index]
@@ -54,7 +58,7 @@ func seed(key:Vector2i,viewer,start:int,end:int):
 			var size:=.88+.18*cluster+.07*roll
 			var root:=Vector3(p.x,p.y-.025,p.z)
 			var kind:=0 if cluster>.01 else 1
-			viewer.tuft(buf,kind,root,size,.01227*float(bits&255),false,0,1.-.57*fade)
+			viewer.tuft(buf,kind,root,size,.01227*float(bits&255),false,0,1.-.57*fade,0,cohort)
 	buffer[key]=buf
 
 # Append fringe instances after the normal grass instances. Orthographic
@@ -66,7 +70,10 @@ func attach(key,viewer,cell,base):
 		viewer.attach_cover(cell,base)
 		return
 	var cuts=[]
-	viewer.attach_cover(cell,base,extra,cuts)
+	if separate:
+		viewer.attach_cover(cell,base)
+		viewer.attach_cover(cell,{},extra,cuts)
+	else:viewer.attach_cover(cell,base,extra,cuts)
 	active[key]=cuts
 	apply_range(cuts)
 
