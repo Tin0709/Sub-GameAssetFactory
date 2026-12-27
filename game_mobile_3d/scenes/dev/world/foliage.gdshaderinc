@@ -41,8 +41,11 @@ void vertex(){
  if(blade==-.75 && UV.y>.5){
     vec2 fault=fract(MODEL_MATRIX[3].xz*mat2(vec2(.738,.233),vec2(.314,.677)))-.5;
     float upper=smoothstep(.28,1.22,VERTEX.y);
-    VERTEX.xz=mix(VERTEX.xz*.77+vec2(.13,0.),VERTEX.xz+vec2(.31*fault.x+.15*fault.y,.21*fault.y),upper);
-    VERTEX.y+=upper*(.25*fault.x+VERTEX.x*(.093+.2*fault.y)-.061*VERTEX.z);
+    float cleft=smoothstep(-.14,.12,fault.x-fault.y);
+    vec2 upper_edge=VERTEX.xz+vec2(.34*fault.x+.08*fault.y,.21*fault.y);
+    upper_edge.x+=cleft*(.25-.28*VERTEX.x);
+    VERTEX.xz=mix(VERTEX.xz*vec2(.87,.93)+vec2(.098,0.),upper_edge,upper);
+    VERTEX.y+=upper*(.21*fault.x+VERTEX.x*(.067+.29*fault.y-.215*cleft)+(.25*fault.x-.08)*VERTEX.z-.23*cleft);
     tint*=mix(.69,1.,smoothstep(.63,.98,VERTEX.y));
  }
 #endif
@@ -116,6 +119,7 @@ void fragment(){
 #ifndef TREE_CROWN
     if(cut_stone){
        vec4 chip=texture(slab_ink,face*.125)-.502;
+       if(blade==-.75)chip.b*=mix(.45,1.,smoothstep(-.06,.065,tile));
        float joint=smoothstep(.19,.30,-chip.b);
        float growth=smoothstep(.27,.51,axis.y*.35+chip.r+tile*.39);
        vec3 shard=tint*vec3(.98,1.04,1.31);
