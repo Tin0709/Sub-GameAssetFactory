@@ -121,6 +121,13 @@ func lighting()->void:
 	for receiver in [terrain.mat,terrain.park,terrain.flora.mat,terrain.flora.canopy_mat,terrain.flora.skyline]:
 		receiver.set_shader_parameter("night_return",cast)
 	if terrain.flora.viewer:terrain.flora.viewer.night_at(cast)
+	# Compensate only the vertical cut faces hidden from the noon key.
+	# This is a material response, independent of the gameplay transfer.
+	var soil=0.
+	var forest=lab.look and lab.look.wanted()
+	if forest and "black_bank" not in lab.args:
+		var midday=1.-preload("res://scripts/world_map_phase_finish.gd").phase_weight(mins/60.)
+		soil=(.055+.724*midday)*exposure
 	var grounds=[terrain.mat,terrain.park]
 	if terrain.backdrop:
 		grounds.append(terrain.backdrop.ground_material)
@@ -129,13 +136,14 @@ func lighting()->void:
 		if not ground.shader:continue
 		var sheen=creek_light and lab.lighting.lit and terrain.mode=="World" and not "--flat-water" in OS.get_cmdline_user_args()
 		ground.set_shader_parameter("sky_sheen",sheen)
-		var bank=lab.look and lab.look.wanted() and lab.look.pockets.stronger
+		var bank=forest and lab.look.pockets.stronger
 		var mist=(1.-smoothstep(303.,410.,mins)+smoothstep(1085.,1184.,mins)) if bank and sheen else 0.
 		ground.set_shader_parameter("stream_mist",mist*(.86-evening*.32))
 		var moon=env.sky.sky_material.get_shader_parameter("moon") if bank and sheen and lab.lens_id>0 else 0.
 		ground.set_shader_parameter("moon_return",moon)
 		ground.set_shader_parameter("house_power",inside)
 		ground.set_shader_parameter("day",exposure)
+		if ground==terrain.mat or ground==terrain.park:ground.set_shader_parameter("soil_bounce",soil)
 		if sheen:
 			for key in ["sun_axis","zenith","haze","low_sun"]:
 				ground.set_shader_parameter(key,env.sky.sky_material.get_shader_parameter(key))

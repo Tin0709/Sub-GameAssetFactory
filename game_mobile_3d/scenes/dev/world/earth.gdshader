@@ -13,6 +13,7 @@ uniform bool aggregate=false;
 uniform bool yard_shading=true;
 uniform float house_power=0.;
 uniform bool sky_sheen=false;
+uniform float soil_bounce=0.;
 uniform sampler2D bank_rise : filter_linear, repeat_disable;
 uniform vec3 zenith:source_color;
 uniform vec3 haze:source_color;
@@ -1032,6 +1033,12 @@ void fragment(){
  variation+=lip*(.038+.069*smoothstep(.25,.47,grain+mottled*.38));
  ALBEDO=pow(max(vec3(.02),dye*(1.+variation)),vec3(2.2))*ao;
  if(k!=12 && k!=14)EMISSION+=sky_return(ALBEDO)*(k==4?.45:1.);
+ // Diffuse return from neighboring grass and the bare cut beneath it.
+ // Keep the contact and texture differences in the reflected light.
+ if(soil_bounce>0. && abs(n.y)<.25 && (k<=3 || k==5 || k==9 || k==10 || k==15)){
+    float wrap=(1.-smoothstep(.02,.45,dot(n,sun_axis))*.8)*(1.-woodland*.24);
+    EMISSION+=ALBEDO*vec3(.87,1.02,1.16)*(soil_bounce*wrap*(k==15?.58:1.));
+ }
  if(window_light>0. && !aged)EMISSION+=window_light*vec3(1.,.456,.102)*(.134+.87*ALBEDO);
  if(grid_energy>0. && abs(p.y)<.4)EMISSION+=road_spill(p,CAMERA_POSITION_WORLD,ALBEDO);
 #ifdef TURF_PROOF

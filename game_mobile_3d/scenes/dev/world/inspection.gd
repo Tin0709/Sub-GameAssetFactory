@@ -221,6 +221,16 @@ func sod_read(w,tag,reach):
 func run(w,path):
 	await wait_frames(14)
 	w.get_node("Interface").hide()
+	if "stepscale" in w.args:
+		for view in RIM_VIEWS+[["ridge",617.,420.,.38],["fern",-211.,-420.,.73]]:
+			if view[0] in ["maple","apple"]:continue
+			if "select" in w.args and not view[0] in w.args:continue
+			jade_grass_view(w,view)
+			await wait_frames(18)
+			for h in ([600,719,720,721,733,812,906] if "noon" in w.args else [390,720,930,1050,1260]):
+				w.set_hour(h)
+				await snap(w,path,"%s-%04d"%[view[0],h])
+		return
 	if "sod_rows" in w.args:
 		# Known continuous half-block banks, viewed across the cut.
 		var steps={"stack":[634.5,412.,4.,-1.],"wood":[333.5,-57.,2.,1.],
