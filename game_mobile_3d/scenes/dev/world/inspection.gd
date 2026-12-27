@@ -80,6 +80,21 @@ func at_lamp(w,key):
 func run(w,path):
 	await wait_frames(14)
 	w.get_node("Interface").hide()
+	if "root_study" in w.args:
+		var seen=0
+		for key in [Vector2i(-450,-550),Vector2i(-250,-450),Vector2i(-500,200)]:
+			var roots=w.valley.flora.stands[key]
+			for step in [1,3,5]:
+				var stem=roots[step%roots.size()]
+				var aim=stem.origin+Vector3.UP*.2
+				var at=aim+Vector3(1.9,1.7,1.2)
+				at.y=maxf(at.y,w.valley.ground(at.x,at.z)+.56)
+				pose(w,[at.x,at.y,at.z,aim.x,aim.y,aim.z])
+				w.set_hour(930)
+				await wait_frames(16)
+				await snap(w,path,"foot%d-0930"%seen)
+				seen+=1
+		return
 	if "canopy_seam" in w.args:
 		# Keep the camera stationary. Move the streaming reference across
 		# each radius, isolating the LOD change from parallax.
