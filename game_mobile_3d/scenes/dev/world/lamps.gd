@@ -115,6 +115,7 @@ func build(plan):
 		points.append(Vector3(point.x,5.875,point.y))
 	if plan.clinic_range and plan.clinic_range.court:
 		court=plan.clinic_range.court
+		court.canopy(self)
 		for head in court.HEADS:points.append(Vector3(head[0],4.31,head[1]))
 	halo.shader=preload("halo.gdshader")
 	var mesh=QuadMesh.new()

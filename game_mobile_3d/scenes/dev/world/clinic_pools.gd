@@ -4,6 +4,7 @@ extends RefCounted
 const HEADS=[[-176.,-3.197],[-126.,-3.197],[-176.,9.797],[-124.5,11.797],
 	[-174.5,-10.797],[-126.,-28.047],[-122.,-35.797]]
 var receivers=[]
+var spill=[]
 var last=-1.
 
 static func enabled():
@@ -47,8 +48,32 @@ func build(source):
 		site.set_surface_override_material(i,mat)
 		receivers.append(mat)
 
+# Restrict the local fill to the vehicles and people under the two
+# awnings. The distance fade leaves just the static apron and cores.
+func canopy(parent):
+	if "flat_bays" in OS.get_cmdline_user_args():return
+	for entry in [[-150.,-7.72,5.62,"ffce8a",1.08],[-123.83,-22.85,4.78,"ffe6bc",.94]]:
+		var lamp=SpotLight3D.new()
+		lamp.position=Vector3(entry[0],3.16,entry[1])
+		lamp.rotation.x=-PI*.5
+		lamp.spot_angle=73.
+		lamp.spot_range=entry[2]
+		lamp.spot_attenuation=.71
+		lamp.spot_angle_attenuation=.5
+		lamp.light_color=Color(entry[3])
+		lamp.light_specular=.38
+		lamp.distance_fade_enabled=true
+		lamp.distance_fade_begin=32.
+		lamp.distance_fade_length=14.
+		lamp.visible=false
+		parent.add_child(lamp)
+		spill.append([lamp,entry[4]])
+
 func dim(power,evening):
 	var value=power*(1.+evening*.73)
 	if is_equal_approx(value,last):return
 	last=value
+	for row in spill:
+		row[0].visible=power>.001
+		row[0].light_energy=value*row[1]
 	for mat in receivers:mat.set_shader_parameter("strength",value)

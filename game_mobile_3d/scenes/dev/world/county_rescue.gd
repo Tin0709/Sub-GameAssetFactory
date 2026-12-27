@@ -32,8 +32,8 @@ static func chassis(p):
 	# Outside the town contact atlas. Keep the widest shade between the
 	# wheels, stepping in at each axle and fading short of both bumpers.
 	p.box(0,.003,.1,.758,.004,3.974,"80796e")
-	p.box(0,.004,.1,1.136,.006,3.627,"6e695f")
-	p.box(0,.005,.1,1.416,.008,2.936,"65605a")
+	p.box(0,.0045,.1,1.136,.005,3.627,"6e695f")
+	p.box(0,.006,.1,1.416,.006,2.936,"65605a")
 	p.box(0,.008,.1,1.012,.006,3.174,"494642")
 	p.box(0,.521,0,1.348,.486,5.251,RUBBER)
 	p.box(0,.578,-2.308,2.018,.434,.636,WHITE)
