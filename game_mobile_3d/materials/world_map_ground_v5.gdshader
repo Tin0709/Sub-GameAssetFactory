@@ -17,6 +17,7 @@ render_mode alpha_to_coverage, cull_disabled, diffuse_burley;
 render_mode cull_disabled, diffuse_burley;
 #endif
 #include "res://materials/world_map_surface_v5.gdshaderinc"
+#include "res://materials/world_map_meadow.gdshaderinc"
 #ifndef GAF_LAB_FLAT_TERRAIN_SPECIALIZED
 #include "res://materials/world_map_terrain_outline.gdshaderinc"
 #endif
@@ -142,6 +143,9 @@ void fragment() {
 		if (use_albedo_texture) color *= smooth_sampling ? texture(smooth_atlas, UV) : texture(atlas, UV);
 		if (use_vertex_color) color *= COLOR;
 		ALBEDO = shade_world_surface(color.rgb, surface_world, surface_top);
+#ifdef GAF_WORLD_MEADOW
+		if (!IN_SHADOW_PASS) ALBEDO = turf_surface(ALBEDO, surface_world.xz, surface_top);
+#endif
 		ALBEDO = grade_stone_twilight(grade_night_path(ALBEDO, surface_top));
 	}
 #if defined(GAF_WORLD_SPATIAL_TERRAIN) || defined(GAF_WORLD_FLAT_TURF)

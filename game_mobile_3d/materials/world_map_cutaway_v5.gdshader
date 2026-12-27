@@ -6,6 +6,7 @@ shader_type spatial;
 render_mode diffuse_burley, depth_draw_always, cull_disabled;
 #include "res://materials/gameplay_cliff_cutaway.gdshaderinc"
 #include "res://materials/world_map_surface_v5.gdshaderinc"
+#include "res://materials/world_map_meadow.gdshaderinc"
 #include "res://materials/world_map_terrain_outline.gdshaderinc"
 #include "res://materials/world_map_source_terrain.gdshaderinc"
 #include "res://materials/world_map_clouds.gdshaderinc"
@@ -156,6 +157,9 @@ void fragment() {
 		if (use_albedo_texture) color *= smooth_sampling ? texture(smooth_atlas, UV) : texture(atlas, UV);
 		if (use_vertex_color) color *= COLOR;
 		ALBEDO = shade_world_surface(color.rgb, cutaway_world, surface_top);
+#ifdef GAF_WORLD_MEADOW
+		if (!IN_SHADOW_PASS) ALBEDO = turf_surface(ALBEDO, cutaway_world.xz, surface_top);
+#endif
 		ALBEDO = grade_stone_twilight(grade_night_path(ALBEDO, surface_top));
 	}
 #ifdef GAF_WORLD_SPATIAL_TERRAIN

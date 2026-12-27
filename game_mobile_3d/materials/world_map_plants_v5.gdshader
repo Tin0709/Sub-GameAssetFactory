@@ -9,6 +9,7 @@ render_mode cull_disabled, diffuse_lambert, specular_disabled;
 #include "res://materials/world_map_canopy.gdshaderinc"
 #endif
 #include "res://materials/world_map_surface_v5.gdshaderinc"
+#include "res://materials/world_map_meadow.gdshaderinc"
 #include "res://materials/world_map_local_diffuse.gdshaderinc"
 #include "res://materials/world_map_turf_lamp.gdshaderinc"
 #include "res://materials/world_map_grass_contact.gdshaderinc"
@@ -79,6 +80,9 @@ void fragment() {
 			vec3 ground_source=texture(path_grass_atlas,plant_root.xz).rgb;
 			vec3 meadow=vary_grass_surface(grade_surface_kind(ground_source,1,texture_contrast),plant_root);
 			vec3 bed=shade_world_surface(ground_source,plant_root,1.0);
+#ifdef GAF_WORLD_MEADOW
+			if (meadow_print>0. && !IN_SHADOW_PASS) bed=painted_turf(bed,plant_root.xz,1.5);
+#endif
 			bed*=terrain_contact_shade(plant_root,vec3(0.0,1.0,0.0));
 			vec3 fresh=mix(meadow,source*vec3(0.92,1.0,1.12),0.35)*vec3(0.98,1.10,1.01);
 			ALBEDO=mix(bed,fresh,smoothstep(0.0,0.90,tip));
@@ -95,6 +99,9 @@ void fragment() {
 			vec3 ground_source=texture(path_grass_atlas,plant_root.xz).rgb;
 			vec3 meadow=vary_grass_surface(grade_surface_kind(ground_source,1,texture_contrast),plant_root);
 			vec3 bed=shade_world_surface(ground_source,plant_root,1.0);
+#ifdef GAF_WORLD_MEADOW
+			if (meadow_print>0. && !IN_SHADOW_PASS) bed=painted_turf(bed,plant_root.xz,1.5);
+#endif
 			bed*=terrain_contact_shade(plant_root,vec3(0.0,1.0,0.0));
 			vec3 fresh=mix(meadow,source*vec3(0.92,1.0,1.12),0.35)*vec3(0.98,1.10,1.01);
 			ALBEDO=mix(bed,fresh,smoothstep(0.0,0.90,tip));
