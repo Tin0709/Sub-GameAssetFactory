@@ -55,6 +55,9 @@ func check_plates(v)->bool:
 func test():
 	var world=preload("World.tscn").instantiate()
 	root.add_child(world)
+	# The original valley pass has distinct sky, colour and fog contracts.
+	# check_forest_finish covers the gameplay compositor and lens hand-off.
+	if world.look and world.look.phase:world.air_choice(2)
 	await process_frame
 	var options=OS.get_cmdline_user_args()
 	if world.meter.cutting:

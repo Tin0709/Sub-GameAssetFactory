@@ -1,0 +1,267 @@
+extends Node
+## Bridge for WorldMap's own phase finish. Only scalar samples cross the
+## scene boundary. The lamp, feet, depth texture and mist belong to Jade.
+const LOCAL_EXPOSURE_STRENGTH=preload("res://scripts/world_map_showcase.gd").LOCAL_EXPOSURE_STRENGTH
+const Clock=preload("forest_clock.gd")
+const Track=Clock.Track
+const SkyRecipe=preload("res://scripts/world_map_ambient_recipe.gd")
+const Volume=preload("res://scripts/world_map_atmosphere_volume.gd")
+const Phase=preload("res://scripts/world_map_phase_finish.gd")
+const Bloom=preload("res://scripts/world_map_bloom_source.gd")
+const Palette=preload("res://assets/graphics/meadow_daylight_v5/day_balanced.res")
+var _biome_profile=preload("res://assets/graphics/biomes/forest_reference.tres")
+var _exposure_effect
+var _exposure_compositor:Compositor
+var level
+var _player_light
+var mist
+var phase
+var forest_sky
+var _forest_expected={}
+var unavailable_reason=""
+var atmosphere_review="combined"
+var coupled_bloom=true
+var _balanced_preview=false
+var requested=false
+var active=false
+var grade_review:
+	get:return self
+var rows=[]
+var row={}
+var hour=12.
+var enabled=true
+var original_hdr=false
+var receivers={}
+var compiled={}
+var cached_sun=[]
+var cached_lamp=0.
+var original_plants={}
+const BLADE=["grass_blade_gain","study_grass_shadow_height","study_grass_shadow_tip_taper","study_grass_shadow_footprint","study_grass_shadow_wind","study_grass_sunlight_stability","study_grass_direct_light","study_grass_night_albedo"]
+var elapsed=0.
+var last_y=INF
+var sky_key=Vector3.ZERO
+var fog_on=true
+var pockets=preload("forest_banks.gd").new()
+
+func set_requested(value):requested=value
+func forest_active():return active
+func day_finish_active():return active
+func local_exposure_active():return active
+func player_position():return level.street.player.global_position
+func _lighting_scale(key):return row.signals[key]
+func zoom_exposure_blur_scale(_size):return row.signals.zoom
+func reference_hour():return row.signals.reference_hour
+func local_exposure_mix_scale():return row.signals.local_exposure_mix_scale
+func local_exposure_shadow_lift():return row.signals.local_exposure_shadow_lift
+func green_shadow_exposure_trim():return row.signals.green_shadow_exposure_trim
+func reference_finish_mix_scale():return row.signals.reference_finish_mix_scale
+func daylight_exposure_neighborhood_weight():return row.signals.daylight_exposure_neighborhood_weight
+func lantern_exposure_amount():return row.signals.lantern_exposure_amount
+func shadow_color_detail_weight():return row.signals.shadow_color_detail_weight
+func daylight_shadow_grade_weight():return row.signals.daylight_shadow_grade_weight
+func daylight_green_grade_weight():return row.signals.daylight_green_grade_weight
+func daylight_shadow_luminance():return row.signals.daylight_shadow_luminance
+func daylight_shadow_edge_contrast():return row.signals.daylight_shadow_edge_contrast
+func night_soft_bloom_weight():return row.signals.night_soft_bloom_weight
+func twilight_soft_bloom_weight():return row.signals.twilight_soft_bloom_weight
+func daylight_bloom_diffusion_weight():return row.signals.daylight_bloom_diffusion_weight
+func daylight_air_chroma():return row.signals.daylight_air_chroma
+func daylight_shade_retention():return row.signals.daylight_shade_retention
+
+func setup(w):
+	level=w
+	if not w.meter.effect or not w.meter.halo or not w.lighting.active:return
+	rows=Clock.local()
+	if rows.is_empty():return
+	row=rows[720]
+	_exposure_effect=Bloom.new()
+	_exposure_compositor=Compositor.new()
+	_exposure_compositor.compositor_effects=[_exposure_effect]
+	_player_light=w.street.trail_light
+	phase=Phase.new()
+	phase.setup(self)
+	if not phase.available():
+		phase.free()
+		phase=null
+		return
+	add_child(phase)
+	original_hdr=w.get_viewport().use_hdr_2d
+	forest_sky=SkyRecipe.create_sky()
+	mist=Volume.new()
+	w.camera.add_child(mist)
+	mist.setup()
+	pockets.setup(w.valley,w.args)
+	fog_on="dry_walk" not in w.args
+	mist.compositor_owned=owns
+	mist.medium_state=air_ready
+	cached_sun=Track.read_values(w.lighting.sun,Clock.SHADOW)
+	cached_lamp=_player_light.omni_attenuation
+	enabled="creek_air" not in w.args
+	print("FOREST clock ",rows.size()," original HDR ",original_hdr)
+
+func owns(c):return c==_exposure_compositor
+
+func mist_shader(shader):
+	if compiled.has(shader):return compiled[shader]
+	var code:String=shader.code
+	# Runtime shader variants have no res:// path to resolve relative includes.
+	if not shader.resource_path.is_empty():
+		for line in code.split("\n"):
+			if not line.begins_with('#include "') or line.contains("res://"):continue
+			var rel=line.get_slice('"',1)
+			code=code.replace(line,line.replace(rel,shader.resource_path.get_base_dir().path_join(rel)))
+	if code.contains("GAF_SHARED_MIST"):
+		compiled[shader]=mist.material_variant(shader)
+		return compiled[shader]
+	var at=code.find("void fragment(")
+	if at<0:at=code.find("void fragment (")
+	var brace=code.find("{",at) if at>=0 else -1
+	if brace<0 or not code.contains("shader_type spatial;") or code.contains("fog_disabled"):return null
+	var hook="\nFOG=gaf_surface_mist(SCREEN_UV,-VERTEX.z,INV_VIEW_MATRIX[3].xyz,-INV_VIEW_MATRIX[2].xyz,vec2(PROJECTION_MATRIX[0][0],PROJECTION_MATRIX[1][1]));\n"
+	var wrapped=Shader.new()
+	wrapped.code=code.insert(brace+1,hook).replace("shader_type spatial;","shader_type spatial;\n#include \"res://materials/world_map_mist.gdshaderinc\"")
+	compiled[shader]=wrapped
+	return wrapped
+
+func air_ready(ready,error):
+	if not active:return
+	var env=level.camera.environment
+	env.fog_density=0. if ready else row.mist.fog_opacity
+	if not ready:
+		restore_materials()
+		if error!="":push_warning(error)
+		return
+	if not receivers.is_empty():return
+	var v=level.valley
+	var p=level.street.plan
+	var mats=[v.mat,v.park,v.flora.mat,v.flora.canopy_mat,p.clay]
+	var viewer=v.flora.viewer
+	if viewer:
+		if viewer.pine_ok:mats.append(viewer.forest.canopy)
+		if viewer.oak_ok:mats.append(viewer.oaks.canopy)
+		if viewer.blades:mats.append_array(viewer._plants)
+	for house in [p.market,p.station]+p.homes+p.pool:
+		if house.get("mat"):mats.append(house.mat)
+		if house.get("glass_mat"):mats.append(house.glass_mat)
+		if house.get("upper") is ShaderMaterial:mats.append(house.upper)
+	for mat in mats:
+		if not mat is ShaderMaterial or not mat.shader or receivers.has(mat):continue
+		var variant=mist_shader(mat.shader)
+		if variant:
+			receivers[mat]=mat.shader
+			mat.shader=variant
+	if "air_check" in level.args:print("FOREST mist ",receivers.size()," materials ",compiled.size()," programs")
+
+func restore_materials():
+	for mat in receivers:mat.shader=receivers[mat]
+	receivers.clear()
+
+func leave():
+	if not active:return
+	phase.release()
+	active=false
+	mist.suspend()
+	restore_materials()
+	level.camera.compositor=level.meter.stack
+	level.get_viewport().use_hdr_2d=original_hdr
+	Track.write_values(level.lighting.sun,Clock.SHADOW,cached_sun)
+	_player_light.omni_attenuation=cached_lamp
+	for plant in original_plants:
+		for key in original_plants[plant]:
+			plant.set_shader_parameter(key,original_plants[plant][key])
+	original_plants.clear()
+	level.get_node("WorldEnvironment").environment=level.lighting.env
+
+func close():
+	if active:level.get_viewport().use_hdr_2d=original_hdr
+	if not _exposure_effect:return
+	var effect=_exposure_effect
+	effect.enabled=false
+	RenderingServer.call_on_render_thread(func():effect.release_on_render_thread())
+
+func prepare():
+	if not active:return
+	phase.restore_environment()
+	if not wanted():leave()
+
+func wanted():
+	return phase and enabled and level.lens_id==0 and level.street.creek_light and level.lighting.lit
+
+func sync():
+	if not wanted():return
+	active=true
+	var lamp=level.lighting
+	var sun=lamp.sun
+	var camera=level.camera
+	var env=camera.environment
+	level.get_node("WorldEnvironment").environment=env
+	level.get_viewport().use_hdr_2d=true
+	camera.compositor=_exposure_compositor
+	hour=(lamp.minutes%1440)/60.
+	row=rows[lamp.minutes%1440]
+	var l=row.light
+	var axis=sun.basis
+	Track.write_values(sun,Track.LIGHT,l[0])
+	if lamp.east_west:sun.basis=axis
+	Track.write_values(sun,Clock.SHADOW,row.sun)
+	Track.write_values(env,Track.SKY+Clock.MORE,row.sky)
+	env.adjustment_color_correction=Palette
+	env.sky=forest_sky
+	env.background_mode=Environment.BG_COLOR
+	var center=row.sky_rgb
+	if center!=sky_key:
+		sky_key=center
+		for pair in [["center",center],["vertical",row.poles[0]],["horizontal",row.poles[1]]]:
+			forest_sky.sky_material.set_shader_parameter(pair[0],pair[1])
+	Track.write_values(_player_light,Track.LAMP,l[2])
+	if not _player_light.enabled:_player_light.hide()
+	var fx=row.fx
+	var effect=_exposure_effect
+	effect.set_review_strength(fx[0])
+	effect.set_air_bloom(fx[1])
+	effect.set_air_bloom_response(fx[2])
+	effect.set_air_bloom_spread(fx[3])
+	effect.set_bloom_shadow_support(fx[4])
+	effect.set_bloom_local_response(fx[5])
+	effect.set_bloom_prefilter(fx[6])
+	effect.set_coherent_bloom_source(fx[7])
+	effect.set_scene_edges(fx[8].x,fx[8].y)
+	var viewer=level.valley.flora.viewer
+	if viewer and viewer.blades:
+		for plant in viewer._plants:
+			if not plant.get_shader_parameter("tinted_grass"):continue
+			if not original_plants.has(plant):
+				original_plants[plant]={}
+				for key in BLADE:original_plants[plant][key]=plant.get_shader_parameter(key)
+			for i in BLADE.size():plant.set_shader_parameter(BLADE[i],l[3+i])
+	mist.screen_tile_pixels=row.tile
+	mist.noise_strength=row.noise
+	mist.recovered_point_kernel=row.kernel
+	mist.visible=fog_on
+	last_y=INF
+	update_fog()
+	phase.source_order=row.order
+	phase.refresh()
+
+func update_fog(dt:=0.):
+	if not active:return
+	elapsed+=dt
+	mist._clock=elapsed
+	var foot=player_position()
+	var plane=level.street.cam_y
+	var refresh=absf(last_y-plane)>.002
+	if refresh:
+		last_y=plane
+		var settings=row.mist.duplicate()
+		if settings.has("ground_haze") and settings.ground_haze.size()>=4:
+			var ground=settings.ground_haze.duplicate()
+			if ground[3]>ground[2]:
+				ground[2]+=plane-row.spawn_y
+				ground[3]+=plane-row.spawn_y
+			settings.ground_haze=ground
+		if settings.has("near_layer"):settings.near_layer.z+=plane-row.spawn_y
+		if not _player_light.enabled:settings.player_light_weight=0.
+		mist.publish(settings,foot,row.base+plane-row.spawn_y,elapsed,true,row.radius)
+	pockets.follow(Vector2(foot.x,foot.z),mist,row,refresh)
+	if _player_light.visible:mist.set_warm_emitter(_player_light.global_position)
+	else:mist._actor=foot

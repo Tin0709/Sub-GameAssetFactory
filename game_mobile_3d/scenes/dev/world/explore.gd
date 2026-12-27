@@ -74,6 +74,7 @@ func flight_air(altitude:float)->float:
 	return shift
 
 func lighting()->void:
+	if lab.look:lab.look.prepare()
 	super.lighting()
 	var mins=lab.lighting.minutes
 	var power=0. if plan.market.aged or circuit not in [0,3] else 1.-smoothstep(345.,422.,mins)+smoothstep(1060.,1140.,mins)
@@ -99,8 +100,10 @@ func lighting()->void:
 			if "old_moon" not in args and "--flat-air" not in args:
 				var night=1.-smoothstep(290.,405.,mins)+smoothstep(1100.,1220.,mins)
 				cast=Vector3(.017,.029,.093)*night
+				cast=preload("blue_hour.gd").tint(env,mins,args,cast)
 		if "--flat-air" not in args and "old_ridges" not in args:
 			env.sky.sky_material.set_shader_parameter("hollows",2. if "long_ridges" in args else 1. if "ridge_haze" in args else 3.)
+	if lab.look and lab.look.wanted():cast=Vector3.ZERO
 	for receiver in [terrain.mat,terrain.park,terrain.flora.mat,terrain.flora.canopy_mat,terrain.flora.skyline]:
 		receiver.set_shader_parameter("night_return",cast)
 	if terrain.flora.viewer:terrain.flora.viewer.night_at(cast)
@@ -132,4 +135,5 @@ func lighting()->void:
 	last_shift=-1.
 	last_drop=-1.
 	lab.lighting.sun.directional_shadow_max_distance=132. if lens==2 else 58.
+	if lab.look:lab.look.sync()
 func _process(_dt):pass

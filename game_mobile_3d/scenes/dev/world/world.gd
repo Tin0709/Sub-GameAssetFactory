@@ -15,8 +15,25 @@ var started=Time.get_ticks_msec()
 func on_focus(active:bool):
 	if active or args.is_empty():Engine.max_fps=120 if active else 30
 
+# Share the gameplay phase-finish interface without loading another level.
+var look
+var presentation
+var grove=null
+var view_mode="gameplay"
+var biome_graphics=preload("res://assets/graphics/biomes/forest_reference.tres")
+var air_menu:OptionButton
+func air_choice(index:int):
+	if not look or not look.phase:return
+	look.enabled=index!=2
+	look.pockets.stronger=index==1
+	if air_menu:air_menu.select(index)
+	set_hour(lighting.minutes)
+	tick=1.
+
+var fly_fov=59.
 var meter=preload("valley_meter.gd").new()
 func _exit_tree():
+	if look:look.close()
 	meter.close()
 	if camera:
 		get_viewport().positional_shadow_atlas_size=street.old_atlas
@@ -29,7 +46,7 @@ func _ready():
 	get_window().focus_exited.connect(on_focus.bind(false))
 	RenderingServer.directional_shadow_atlas_set_size(4096,false)
 	RenderingServer.directional_soft_shadow_filter_set_quality(RenderingServer.SHADOW_QUALITY_SOFT_HIGH)
-	lighting.setup($Atmosphere,$Daylight)
+	lighting.setup($WorldEnvironment,$Daylight)
 	lighting.east_west="--east-west" in args
 	$Interface.add_child(panel)
 	add_child(street)
@@ -59,6 +76,11 @@ func _ready():
 	if mode=="World":
 		meter.install(camera,args)
 		meter.index_trees(valley)
+		if meter.halo and not "legacy_meter" in args and not "--flat-air" in args and not "old_moon" in args and not "no_print" in args:
+			look=preload("forest_finish.gd").new()
+			presentation=look
+			add_child(look)
+			look.setup(self)
 		valley.flora.canopy_mat.set_shader_parameter("low_boughs","high_lens" not in args)
 		wash.setup(street.plan.yards,args)
 		wading.setup(valley,street.player,args)
@@ -245,6 +267,7 @@ func set_camera(which):
 		map_pitch=street.pitch
 		map_zoom=street.zoom
 	lens_id=which
+	if air_menu:air_menu.visible=which==0
 	tick=1.
 	if minimap:minimap.visible=which!=4
 	if lens_menu:lens_menu.select(which)
@@ -348,6 +371,12 @@ func ui():
 	lens_menu=tool(hud,OptionButton.new())
 	for n in ["Jade","Tầm mắt","Bay tự do","Từ trên","Bản đồ"]:lens_menu.add_item(n)
 	lens_menu.item_selected.connect(set_camera)
+	if look and look.phase:
+		air_menu=tool(hud,OptionButton.new())
+		for nameplate in ["WorldMap","Sương đêm +","Creek cũ"]:air_menu.add_item(nameplate)
+		air_menu.tooltip_text="I · Ánh sáng góc Jade. WorldMap dùng hệ thống gameplay. Sương đêm + nhấn mạnh sương thấp ở rừng và bờ suối. Creek cũ để đối chiếu."
+		air_menu.select(2 if not look.enabled else 1 if look.pockets.stronger else 0)
+		air_menu.item_selected.connect(air_choice)
 	outbreak_button=tool(hud,Button.new())
 	outbreak_button.text="1996"
 	outbreak_button.pressed.connect(cycle_state)
@@ -401,10 +430,13 @@ func _unhandled_input(e):
 				if lens_id==4:
 					atlas_zoom=1.
 					move_chart(Vector2.ZERO)
+			KEY_I:
+				if air_menu and lens_id==0:air_choice((air_menu.selected+1)%3)
 			KEY_Y:
 				if lens_id<2:
 					street.trail_light.enabled=not street.trail_light.enabled
 					street.trail_light.sync(lighting,street.walk_lighting())
+					if look and look.active:set_hour(lighting.minutes)
 					tick=1.
 			KEY_H:$Interface.visible=not $Interface.visible
 			KEY_TAB:set_camera((lens_id+1)%5)
@@ -503,7 +535,7 @@ func _process(dt):
 		street.target=fly
 		if lens_id==2:
 			var rise=street.flight_air(fly.y)
-			camera.set_perspective(59.,.065+rise*.0013,710.+rise*(1.43 if street.lift_horizon and mode=="World" else .76))
+			camera.set_perspective(fly_fov,.065+rise*.0013,710.+rise*(1.43 if street.lift_horizon and mode=="World" else .76))
 			camera.transform=Transform3D(Basis(Vector3.UP,street.orbit)*Basis(Vector3.RIGHT,-street.pitch),fly)
 		else:
 			var scale=atlas_span() if lens_id==4 else street.zoom*168.
@@ -519,6 +551,9 @@ func _process(dt):
 		motion.y=0.
 		sight_lead=sight_lead.lerp((motion*.29).limit_length(1.06),1.-exp(-dt*10.))
 	else:sight_lead=Vector3.ZERO
+	if look and look.active:
+		camera.far=180.
+		look.update_fog(dt)
 	meter.track(pos,sight_lead,lens_id==0 and valley.nature_layer!=2)
 	if valley.flora.viewer:valley.flora.viewer.sync_camera(pos,lens_id==0,sight_lead)
 	var sight=Vector3.ZERO

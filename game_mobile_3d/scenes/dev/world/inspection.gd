@@ -15,6 +15,24 @@ const MERCURY={"driver":SPOTS.driver,"mill":[-129,1.61,21.,-252.,3.5,25.],"route
 			"walk":[-215.,1.74,29.,-200.,4.72,26.],"high":[-165.,102.,99.,-148.,.22,26.],"station":[-53.,1.598,20.,-11.,3.18,29.],
 			"corner":[20.,2.16,21.6,-9.,2.48,26.],"east":[162.,1.49,24.,74.,2.97,24.],"porch":[-234.,1.62,162.,-227.,3.38,139.],
 			"junction":[4.,2.1,-48.,8.,6.29,-44.],"walkway":[-40.,1.612,-35.14,-39.,3.26,-47.],"ridge":[-235.,58.,-36.,-158.,1.58,23.],"alder":[-38.,2.11,15.,-7.,3.765,2.]}
+const BLUE_HOUR={
+	"lanterns":[-75.,73.,199.,-10.,.1,31.],
+	"terrace":[-127.,54.,156.,-216.,1.,108.],
+	"maple":[-139.,38.,106.,-213.,1.,162.],
+	"willow":[-187.,67.,78.,-28.,1.,32.],
+	"steeple":[64.,46.,-89.,7.,1.,46.],
+	"orchard":[-132.,35.,116.,-228.,1.,161.],
+	"lawns":[-227.,25.,50.,-170.,1.,110.],
+	"valley":[-131.,58.,215.,-45.,1.,38.],
+	"block":[-87.,30.,-96.,-18.,1.,-17.],
+	"bells":[-99.,43.,113.,18.,1.,49.],
+	"green":[22.,22.,105.,-12.,.7,62.],
+	"pasture":[213.,29.,55.,146.,1.,2.],
+	"supper":[-149.,23.,137.,-181.,2.,180.],
+	"sill":[-177.,1.69,167.,-182.,1.45,177.],
+	"stoop":[-194.,1.58,160.,-181.,1.63,176.],
+	"school":[-261.,9.,94.,-222.,2.2,107.],
+	"rill":[-46.,16.,-155.,-51.,2.,-69.]}
 const CURBS={"clip":[-201.2,1.51,147.8,-203.8,0.,150.4],
 	"post":[-259.4,1.55,88.35,-259.6,.1,90.6],
 	"path":[-211.,1.5,100.,-214.,.4,97.2],
@@ -509,6 +527,37 @@ func run(w,path):
 			pose(w,cameras[key])
 			w.set_hour(930)
 			await snap(w,path,key+"-0930")
+		return
+	if "blue_hour" in w.args:
+		if "outbreak" in w.args:w.cycle_state()
+		if w.valley.flora.viewer and w.valley.flora.viewer.blades:still_grass(w.valley.flora.viewer)
+		var hours=[1110,1140,1170,1200,1230,1260] if "hours" in w.args else [1180]
+		if "control" in w.args:hours=[0,390,720,1050,1140,1180,1260]
+		if "onfoot" in w.args:
+			for key in ["mail","cross","walk","turf","post","apron"]:
+				if "select" in w.args and key not in w.args:continue
+				w.set_camera(0)
+				w.teleport(CURBS[key][0],CURBS[key][2])
+				w.street.orbit=.54
+				w.street.pitch=.7
+				w.street.zoom=.48
+				for h in hours:
+					w.set_hour(h)
+					await snap(w,path,"%s-%04d"%[key,h])
+					if w.look and w.look.active:
+						var look=w.look
+						print("PROOF ",h," phase ",look.phase.active," ",look.phase.last_error," mist ",look.mist.effect.snapshot().ready," shader ",look._exposure_effect.failure()," ",look._exposure_effect.snapshot().get("reference_failure","")," Y ",w.street.cam_y)
+			return
+		for key in BLUE_HOUR:
+			if "select" in w.args and key not in w.args:continue
+			pose(w,BLUE_HOUR[key])
+			if "long_lens" in w.args:w.fly_fov=28.
+			for h in hours:
+				w.set_hour(h)
+				if key=="lanterns":
+					var env=w.camera.environment
+					print("BLUE ",h," air ",env.ambient_light_energy,env.ambient_light_color," sun ",w.lighting.sun.light_energy,w.lighting.sun.light_color," fog ",env.fog_light_color,env.fog_light_energy," expo ",env.tonemap_exposure)
+				await snap(w,path,"%s-%04d"%[key,h])
 		return
 	if "curb_walk" in w.args:
 		var views=CURBS
@@ -1023,6 +1072,15 @@ func run(w,path):
 			for m in ([390,720,930,1050] if "hours" in w.args else [930]):
 				w.set_hour(m)
 				await snap(w,path,"%s-%04d"%[key,m])
+		return
+	if "air_check" in w.args:
+		for spot in FOG_WALK:
+			if "select" in w.args and spot not in w.args:continue
+			fog_camera(w,spot)
+			await wait_frames(24)
+			for m in ([390,720,1050,1180,1260,0] if "hours" in w.args else [1260]):
+				w.set_hour(m)
+				await snap(w,path,"%s-%04d"%[spot,m])
 		return
 	if "glades" in w.args:
 		for mark in [["knob",331,-69],["willow",-465,205],["fern",-211,-420],["prairie",617,422],["hay-edge",106,393],["maple",-143,142],["pines",-426,-514],["scrub",461,261],["ford",257,-132]]:
@@ -1987,13 +2045,17 @@ func measure(w,path):
 		if fit_doors:shots=["Mill-1","Elm-2","Six-1"]
 		if ford:shots=["idle","walk","run"]
 		if "timberspeed" in w.args:shots=["ridge_log","axe","foot","reeds"]
+		if "air_speed" in w.args:shots=FOG_WALK.keys()
 		if "curb_speed" in w.args:shots=["post","walk","high","cross","mail"]
 		if "sprint" in w.args:shots=["travel","boost"]
 		if "narrow" in w.args:w.valley.frame_budget_usec=640
 		if w.mode!="World":shots=["dairy","forest","farm"]
 		for key in shots:
-			var entry=CURBS[key] if "curb_speed" in w.args else [] if fit_doors or tuft or county_edge else MILL_WALK[key] if "row_speed" in w.args else [] if ford or "timberspeed" in w.args else wild_view(w,key) if "wilds" in w.args else garden_view(w,key) if "gardenspeed" in w.args else STILL[key] if "poolbench" in w.args else MERCURY[key] if mercury else [] if "lampspeed" in w.args else SKYLINE[key] if "skyline" in w.args or "pine_ascent" in w.args else treeline(w,key) if crowns else SPOTS["town" if key=="night" else "driver" if key in ["travel","boost"] else key]
-			if county_edge:
+			var entry=[] if "air_speed" in w.args else CURBS[key] if "curb_speed" in w.args else [] if fit_doors or tuft or county_edge else MILL_WALK[key] if "row_speed" in w.args else [] if ford or "timberspeed" in w.args else wild_view(w,key) if "wilds" in w.args else garden_view(w,key) if "gardenspeed" in w.args else STILL[key] if "poolbench" in w.args else MERCURY[key] if mercury else [] if "lampspeed" in w.args else SKYLINE[key] if "skyline" in w.args or "pine_ascent" in w.args else treeline(w,key) if crowns else SPOTS["town" if key=="night" else "driver" if key in ["travel","boost"] else key]
+			if "air_speed" in w.args:
+				fog_camera(w,key)
+				w.set_hour(1260)
+			elif county_edge:
 				for mark in WOODLOT:
 					if mark[0]==key:pose(w,woodlot_view(w,mark))
 				w.set_hour(930)
@@ -2648,3 +2710,12 @@ func swatches(w,path):
 			capture_surface(w)
 			await snap(w,path,"%s-%04d"%[key,m])
 			if "turf_proof" in w.args and "albedo" in w.args and "underpine" in w.args:await turf_meter(w,key)
+
+const FOG_WALK={"grove":[331,-69,.64],"water":[682,390,1.1],"fir":[-426,-514,1.44],
+	"street":[-46,24,.64],"lawn":[617,422,.64],"shop":[-52,10,.64],"valley":[-465,205,-.4]}
+func fog_camera(w,key):
+	var mark=FOG_WALK[key]
+	w.teleport(mark[0],mark[1])
+	w.street.zoom=1.
+	w.street.pitch=asin(.6)
+	w.street.orbit=mark[2]
