@@ -1028,7 +1028,9 @@ func _yield_after_repeated_pinch(point: Vector3) -> bool:
 				# A single turn may be intentional. Require a second reversal.
 				var repeated := tick == _pinch_tick + 1
 				_pinch_tick = tick
-				return repeated
+				# A backwards recovery has already yielded space. Let the next
+				# forward step use it instead of holding up the row behind.
+				return repeated and motion.dot(velocity) >= 0.0
 	return false
 
 func _pinched_by_living_peers() -> bool:

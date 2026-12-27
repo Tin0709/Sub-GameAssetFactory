@@ -1,7 +1,8 @@
 extends SceneTree
 ## --headless --audio-driver Dummy --fixed-fps 60 --script res://tests/benchmark_mechanic_lab_rocket_crowd.gd -- 0.98
 ## Compare 0.82, 0.89, 0.98 and 1.07 m in separate runs. Measure every
-## physics tick, including both ticks of a 30 FPS frame. No gameplay hooks.
+## physics tick, including both ticks of a 30 FPS frame. Append --pursuit to
+## compare melee timing through tick 280 with a high-HP target.
 
 const COUNT := 100
 const WINDOW := 75
@@ -68,6 +69,13 @@ func run() -> void:
 		actors.append(actor)
 		actor._play_loop(actor.IDLE)
 		actor.investigate_shot(base, Engine.get_physics_frames())
+	var pursuit := args.has("--pursuit")
+	var attacks: Array[int] = []
+	var epoch := Engine.get_physics_frames()
+	if pursuit:
+		lab.player_health = 10000
+		group.player_hit.connect(func(_amount: float):
+			attacks.append(Engine.get_physics_frames() - epoch))
 	var impact := -1
 	var in_view := 0
 	var peak := 0
@@ -98,6 +106,19 @@ func run() -> void:
 	var passed := impact >= 55 and tick == impact + WINDOW and in_view == COUNT \
 		and hits > dead and dead > 0 and peak == dead and duplicates == 0 \
 		and samples == (COUNT - hits) * WINDOW and advance > 0.0
+	if pursuit:
+		# Freeze the impact metrics above. Keep the very same live actors
+		# moving so the front line's actual hits can be compared separately.
+		while tick < 280:
+			await physics_frame
+			tick += 1
+		var close := 0
+		for actor in actors:
+			if actor.health > 0 and actor.global_position.distance_to(player.global_position) < 3.0:
+				close += 1
+		print("PURSUIT ", JSON.stringify({"attack_ticks": attacks, "within_3m": close,
+			"damage": 10000 - lab.player_health}))
+		passed = passed and not attacks.is_empty() and close > 0 and lab.player_health < 10000
 	print("ROCKET_CROWD ", JSON.stringify({"spacing": spacing, "impact": impact,
 		"in_view": in_view, "hits": hits, "dead": dead, "peak_ragdolls": peak,
 		"duplicates": duplicates, "samples": samples, "slow_steps": pauses,
