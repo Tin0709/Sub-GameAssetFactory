@@ -6,6 +6,8 @@ var forest=Pines.new()
 var batches_by_tree={}
 var last_eye=Vector2.INF
 var pine_ok=false
+var stands_in_flight={}
+var gradual=not "instant_pines" in OS.get_cmdline_user_args()
 var blades=false
 
 func open(body):
@@ -98,18 +100,57 @@ func track(batch,points,key,id):
 	batch.tree_exiting.connect(forget_stand.bind(batch),CONNECT_ONE_SHOT)
 
 func forget_stand(batch):
+	stands_in_flight.erase(batch)
 	batches_by_tree.erase(batch)
+
+func finish_stand(batch):
+	var old=stands_in_flight[batch][0]
+	batch.set_instance_shader_parameter("stand_mix",1.)
+	old.free()
+	stands_in_flight.erase(batch)
+
+func change_stand(batch,mesh,material,force):
+	if stands_in_flight.has(batch):finish_stand(batch)
+	if gradual and not force:
+		var old=MultiMeshInstance3D.new()
+		old.multimesh=batch.multimesh
+		old.material_override=batch.material_override
+		old.extra_cull_margin=batch.extra_cull_margin
+		old.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		batch.add_child(old)
+		old.set_instance_shader_parameter("stand_mix",-1.)
+		batch.set_instance_shader_parameter("stand_mix",0.)
+		stands_in_flight[batch]=[old,0.]
+	batch.multimesh=mesh
+	batch.material_override=material
+
+func advance_stands(dt:float):
+	if stands_in_flight.is_empty():return
+	for batch in stands_in_flight.keys():
+		var change=stands_in_flight[batch]
+		change[1]+=dt
+		var weight=smoothstep(0.,.31,change[1])
+		if weight>=.997:
+			finish_stand(batch)
+		else:
+			batch.set_instance_shader_parameter("stand_mix",weight)
+			change[0].set_instance_shader_parameter("stand_mix",weight-1.)
+
+func _process(dt:float):
+	super._process(dt)
+	advance_stands(dt)
 
 func trees(eye,force):
 	if not pine_ok or (not force and last_eye.distance_squared_to(eye)<36.):return
 	last_eye=eye
+	if force:
+		for batch in stands_in_flight.keys():finish_stand(batch)
 	for batch in batches_by_tree:
 		var entry=batches_by_tree[batch]
 		var distance=eye.distance_squared_to(entry[2])
 		if batch.material_override:
 			if distance>79.*79.:
-				batch.multimesh=entry[0]
-				batch.material_override=null
+				change_stand(batch,entry[0],null,force)
 			continue
 		if distance>67.*67.:continue
 		var idx=entry[3]
@@ -128,8 +169,7 @@ func trees(eye,force):
 			var basis=point.basis.scaled(Vector3.ONE*size)
 			mm.set_instance_transform(i,Transform3D(basis,root)*shift)
 			mm.set_instance_custom_data(i,Color(root.x,root.y,root.z,basis.y.length()*bounds.size.y))
-		batch.multimesh=mm
-		batch.material_override=forest.canopy
+		change_stand(batch,mm,forest.canopy,force)
 
 # Preserve the CP12 root sites and RNG stream. Flowers form colonies across
 # cell edges. Native fans use their asymmetric ground pivots.

@@ -2,6 +2,14 @@
 // branches and trunks. Keep the light view intact, even within the window.
 uniform vec3 sight_lead=vec3(0.);
 uniform bool tight_walk=false;
+// Adjacent levels cover disjoint screen pixels. One shadow caster remains.
+// Positive values reveal the new level, negative values retain the old.
+instance uniform float stand_mix=1.;
+bool skip_stand(vec2 pixel){
+    if(stand_mix>=1.)return false;
+    float gate=threshold(pixel);
+    return stand_mix<0.? gate<1.+stand_mix:gate>=stand_mix;
+}
 bool behind_crown(vec3 delta,mat3 camera_axes,vec2 pixel){
     vec3 gap=camera_axes*delta;
     vec3 spine=camera_axes*vec3(0.,1.72,0.);

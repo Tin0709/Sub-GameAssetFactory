@@ -25,6 +25,7 @@ void fragment(){
  bool leaf=UV.x<.5;
  if(surface.a<.353)discard;
  if(!IN_SHADOW_PASS){
+   if(skip_stand(FRAGCOORD.xy))discard;
    if(!follow && threshold(FRAGCOORD.xy)>smoothstep(.98,leaf?3.15:1.45,-VERTEX.z))discard;
    if(follow && site.y>walker.y+.54){
        if(behind_crown(site-walker,mat3(VIEW_MATRIX),FRAGCOORD.xy))discard;
@@ -35,7 +36,9 @@ void fragment(){
  if(leaf){
    vec3 cast=mix(vec3(.58,1.34,1.63),vec3(1.6,2.36,1.32),rise);
    vec3 sunward=mix(vec3(.82,.98,1.13),vec3(1.19,1.02,.83),family);
-   ALBEDO=(surface.rgb+.007)*cast*sky_gain*sunward*(.88+.28*max(0.,n.y));
+   float distance_mix=smoothstep(23.,76.,length(site.xz-CAMERA_POSITION_WORLD.xz));
+   vec3 distant=mix(vec3(1.),vec3(1.16,1.24,1.19),distance_mix);
+   ALBEDO=(surface.rgb+.007)*cast*sky_gain*sunward*(.88+.28*max(0.,n.y))*distant;
    NORMAL=normalize(mat3(VIEW_MATRIX)*(n+vec3(0.,.32,0.)));
  }else{
    ALBEDO=surface.rgb*vec3(1.23,1.08,.94)*(.65+.72*smoothstep(0.,.22,height));

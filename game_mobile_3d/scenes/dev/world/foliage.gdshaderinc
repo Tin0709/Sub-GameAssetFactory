@@ -65,6 +65,7 @@ void fragment(){
     // Keep the near lens clear when flying through a crown. Correlate
     // coverage across all layers, so nested leaf shells fade together.
 #ifdef TREE_CROWN
+    if(skip_stand(FRAGCOORD.xy))discard;
     // Remove fruit a little ahead of its supporting leaves near the lens.
     if(!follow && blade<-.36 && threshold(FRAGCOORD.xy)>smoothstep(2.52,3.44,-VERTEX.z))discard;
 #endif
