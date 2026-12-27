@@ -1,6 +1,6 @@
 extends RefCounted
-## Room 102. A spruce estate backed into the court with its bow toward
-## the fishing room. Pine Hollow's court surface is 10 mm below datum.
+## Room 102. A spruce estate with the bow pointed toward the room.
+## Pine Hollow's court surface is 10 mm below datum.
 const Cars=preload("mill_cars.gd")
 const STRAP="282d33"
 const ALLOY="b2b6a8"
@@ -17,8 +17,9 @@ static func build(p):
 	# chassis in addition to the district wheel marks from the estate.
 	p.box(0,.0035,0,1.364,.005,3.339,"706051")
 	p.box(0,.0065,0,1.13,.005,2.924,"524b44")
-	for x in [-.775,.775]:
-		for z in [-1.361,1.361]:
+	for z in [-1.361,1.361]:
+		p.box(0,.316,z,1.434,.124,.126,STRAP)
+		for x in [-.775,.775]:
 			p.box(x,.005,z,.277,.006,.346,"493f38")
 	Cars.wagon(p,"39635c",true)
 	for z in [-.924,.317]:lash(p,z)
