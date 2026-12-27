@@ -33,8 +33,8 @@ const BEDS=[
 	[-578,-271,5.,.61,9,2]
 ]
 
-static func supported(map,at,reach):
-	if not REACH.has_point(at) or absf(at.y+277.)<2.4:return false
+static func supported(map,at,reach,bounds=REACH):
+	if not bounds.has_point(at) or (bounds==REACH and absf(at.y+277.)<2.4):return false
 	if map.kind(at.x,at.y) not in [0,1,2]:return false
 	var y=map.ground(at.x,at.y)
 	for side in [Vector2.LEFT,Vector2.RIGHT,Vector2.UP,Vector2.DOWN]:
@@ -42,26 +42,26 @@ static func supported(map,at,reach):
 		if map.kind(q.x,q.y) not in [0,1,2] or absf(map.ground(q.x,q.y)-y)>.51:return false
 	return true
 
-static func plant(map,key,stand):
+static func plant(map,key,stand,bounds=REACH,sites=GROVES):
 	# Grove checks its own natural trunks when it consumes stand. Inset the
 	# candidates by the same clearance at seams with neighbouring cells.
 	var region=Rect2(Vector2(key),Vector2(50,50)).grow(-3.17)
-	if not REACH.intersects(region):return
-	for tree in GROVES:
+	if not bounds.intersects(region):return
+	for tree in sites:
 		var at=Vector2(tree[0]+.5,tree[1]+.5)
-		if not region.has_point(at) or not supported(map,at,1.):continue
+		if not region.has_point(at) or not supported(map,at,1.,bounds):continue
 		if stand.any(func(t):return Vector2(t[0],t[1]).distance_squared_to(at)<10.):continue
 		stand.append([at.x,at.y,tree[2],tree[3]])
 
-static func bloom(map,key,cells,trunks):
+static func bloom(map,key,cells,trunks,bounds=REACH,beds=BEDS):
 	var region=Rect2(Vector2(key),Vector2(50,50)).grow(-1.)
-	if not REACH.intersects(region):return
+	if not bounds.intersects(region):return
 	var occupied={}
 	var sites=cells.get(key,[])
 	for row in sites:
 		occupied[Vector2i(floori(row[0].x),floori(row[0].z))]=true
 	var random=RandomNumberGenerator.new()
-	for bed in BEDS:
+	for bed in beds:
 		var center=Vector2(bed[0],bed[1])
 		if not region.grow(.5*bed[2]+1.).has_point(center):continue
 		random.seed=hash(center)
@@ -73,7 +73,7 @@ static func bloom(map,key,cells,trunks):
 			var size=random.randf_range(.57,.86) if role<0 else random.randf_range(.47,.66)
 			var yaw=random.randf()*TAU
 			var slot=Vector2i(at.floor())
-			if occupied.has(slot) or not region.has_point(at) or not supported(map,at,.42):continue
+			if occupied.has(slot) or not region.has_point(at) or not supported(map,at,.42,bounds):continue
 			if trunks.any(func(t):return Vector2(t.origin.x,t.origin.z).distance_squared_to(at)<1.):continue
 			occupied[slot]=true
 			sites.append([Vector3(at.x,map.ground(at.x,at.y),at.y),role,size,yaw])

@@ -1,6 +1,8 @@
 extends Node3D
 const Ecology=preload("ecology.gd")
 const OUTCROP=7
+const Glade=preload("deerlick.gd")
+var dress_glade=false
 const HighFork=preload("high_fork.gd")
 const UpperFork=preload("creek_bend.gd")
 const Deadfall=preload("deadfall.gd")
@@ -152,6 +154,7 @@ var orchard_flare=3
 var weathered=false
 var forking=false
 func setup(m,t):
+	dress_glade=m.mode=="World" and m.survey.has("glade_trail") and "bare_glade" not in OS.get_cmdline_user_args()
 	map=m
 	add_child(overview)
 	skyline.shader=preload("skyline.gdshader")
@@ -616,6 +619,8 @@ func canopy(key):
 	if fork:UpperFork.plant(map,key,stand)
 	var upper=map.mode=="World" and key.x>=-650 and key.x<=-550 and key.y in [-350,-300] and "bare_ledges" not in OS.get_cmdline_user_args()
 	if upper:HighFork.plant(map,key,stand)
+	var glade=dress_glade and key.y in [-550,-500] and key.x>=-450 and key.x<=-300
+	if glade:HighFork.plant(map,key,stand,Glade.RIDGE,Glade.PINES)
 	var row=borders.woodlots.get(key,[])
 	if not row.is_empty():stand.append_array(row)
 	if not stand.is_empty():
@@ -637,6 +642,7 @@ func canopy(key):
 	stands[key]=trunks
 	if fork:UpperFork.bloom(map,key,borders.cells,trunks)
 	if upper:HighFork.bloom(map,key,borders.cells,trunks)
+	if glade:HighFork.bloom(map,key,borders.cells,trunks,Glade.RIDGE,Glade.GLADE)
 	# Separate RNG stream, sparse ledges on exposed bedrock. Do not seed
 	# cliff props on the farm road, the playable ford, or the survey lookout.
 	rng.seed=hash(key)+4201
@@ -660,6 +666,9 @@ func canopy(key):
 		# within this footprint. Preserve the seed sequence of other sites.
 		stone_rows=stone_rows.filter(func(t):return not Rect2(-671,-260,106,51).has_point(Vector2(t.origin.x,t.origin.z)))
 		UpperFork.stones(self,key,stone_rows,trunks)
+	if glade and fit_ledge:
+		stone_rows=stone_rows.filter(func(t):return not Glade.RIDGE.has_point(Vector2(t.origin.x,t.origin.z)))
+		UpperFork.stones(self,key,stone_rows,trunks,Glade.LEDGES)
 	if not stone_rows.is_empty():
 		groups[OUTCROP]=stone_rows
 		outcrops[key]=stone_rows
@@ -840,6 +849,7 @@ func seed_strip(key:Vector2i,state:Array,rows:int=10):
 					var quiet:=pixels[3*idx+1]==0
 					var pocket:=sin(x*.382-z*.184)+cos(.711*z+x*.179)
 					if quiet and x>=-636 and x<=-603 and z>=-235 and z<=-201 and not UpperFork.reeds(x,z):continue
+					if quiet and dress_glade and x>=-411 and x<=-312 and z>=-524 and z<=-491 and not Glade.reeds(x,z):continue
 					var inlet:=quiet and sedge>=2
 					var shelter:=1.
 					if inlet and sedge==3:

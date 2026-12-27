@@ -33,9 +33,9 @@ const ROCKS=[
 	[-623,-218,.87,3],[-664,-248,1.36,2]
 ]
 
-static func stones(grove,key,rows,trunks):
+static func stones(grove,key,rows,trunks,sites=ROCKS):
 	var cell=Rect2(Vector2(key),Vector2(50,50))
-	for row in ROCKS:
+	for row in sites:
 		var pt=Vector2(row[0]+.5,row[1]+.5)
 		if not cell.has_point(pt) or grove.map.kind(pt.x,pt.y)!=15:continue
 		var good=true
