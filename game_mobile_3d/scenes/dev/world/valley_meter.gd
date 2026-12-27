@@ -9,6 +9,8 @@ var lens:Camera3D
 var halo=false
 var fallback=false
 var normal_glow=false
+const Woods=preload("res://assets/graphics/biomes/forest_reference.tres")
+var edge_weight=0.
 
 func install(camera:Camera3D,args:PackedStringArray):
 	if "stock_meter" in args:return
@@ -24,6 +26,12 @@ func install(camera:Camera3D,args:PackedStringArray):
 	lens=camera
 	halo="halo" in args or soft
 	effect=Meter.new()
+	# Match WorldMap's scene-linear edge search, inside the same
+	# compositor. The 2D HUD and navigation layers stay pixel sharp.
+	if camera.get_viewport().screen_space_aa==Viewport.SCREEN_SPACE_AA_DISABLED:
+		var edge=Woods.display_edge_strength
+		if "forest_edges" in args:edge_weight=edge
+		elif "light_edges" in args or (soft and "crisp_edges" not in args):edge_weight=edge*.57
 	effect.set_review_strength(Profile.LOCAL_EXPOSURE_STRENGTH)
 	if halo:
 		if soft:
@@ -41,6 +49,7 @@ func install(camera:Camera3D,args:PackedStringArray):
 func apply(enabled:bool):
 	if not effect:return
 	effect.enabled=enabled and not fallback
+	if effect.enabled:effect.set_scene_edges(edge_weight,lens.environment.tonemap_exposure)
 	normal_glow=lens.environment.glow_enabled
 	if effect.enabled and halo:lens.environment.glow_enabled=false
 

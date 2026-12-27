@@ -136,7 +136,8 @@ func test():
 	if world.meter.effect:
 		for i in 10:await process_frame
 		var stats=world.meter.effect.snapshot()
-		if stats.frames==0 or not stats.error.is_empty():
+		if (stats.frames==0 or not stats.error.is_empty() or not stats.get("scene_edges_error","").is_empty()
+				or stats.get("scene_edges_active",false)!=(world.meter.edge_weight>0.)):
 			printerr("Meter failed ",stats)
 			quit(1)
 			return

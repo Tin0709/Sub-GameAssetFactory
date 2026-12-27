@@ -628,6 +628,26 @@ func run(w,path):
 			await snap(w,path,"return-%04d"%frame)
 		field.set_process(true)
 		return
+	if "edgechart" in w.args:
+		# Thin rails, signs and telephone wires alongside the foliage test.
+		var locations={"sign":MERCURY.alder,"lamp":MERCURY.station,"west":MILL_WALK.west,
+			"shop":MERCURY.corner,"alt":SKYLINE.ridge,"treetops":treeline(w,"shadows"),
+			"fence":MILL_WALK.fence,"desk":DINER_SHOTS.bar}
+		var viewer=w.valley.flora.viewer
+		if viewer and viewer.blades:still_grass(viewer,true)
+		for tag in locations:
+			if "select" in w.args and tag not in w.args:continue
+			pose(w,locations[tag])
+			await wait_frames(18)
+			for m in [720,1260]:
+				w.set_hour(m)
+				await wait_frames(7)
+				var picture=w.get_viewport().get_texture().get_image()
+				var name=path+"/%s-%04d"%[tag,m]
+				picture.save_jpg(name+".jpg",.954)
+				# Lossless in the centre so faint edges can be measured.
+				picture.get_region(Rect2i(398,192,484,336)).save_png(name+".png")
+		return
 	if "lightchart" in w.args:
 		for mark in [["pine",-426,-514],["ford",257,-132],["green",-36,62],["gas",48,15],["lamp",-20,24],["red",176,-6]]:
 			w.teleport(mark[1],mark[2])
@@ -2252,7 +2272,8 @@ func fan_motion(w,path):
 	if "foot_delta" in w.args:
 		for key in ["rill","straw","bank","pine"]:
 			var pair=preload("turf_contact.gd").FRAMES[key]
-			views.append([key,pair[0],pair[1],w.valley.ground(pair[0],pair[1])+1.44,.78,-.327,-1.])
+			var name="pine_foot" if key=="pine" and "pine_delta" in w.args else key
+			views.append([name,pair[0],pair[1],w.valley.ground(pair[0],pair[1])+1.44,.78,-.327,-1.])
 	if "pine_delta" in w.args:
 		views.append_array([["pine",-426.,-514.,1.57,.37],["hickory",-699.32,-370.05,1.58,1.25],
 			["edge",331.73,-51.74,1.61,.94]])
