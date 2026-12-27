@@ -87,10 +87,12 @@ static func open_walk(land,groups,trunks):
 		var tree=trunks[i]
 		var at=Vector2(tree.origin.x,tree.origin.z)
 		var ledge=at.distance_squared_to(Vector2(-553.,-292.1))<1.
+		var ridge=at.distance_squared_to(Vector2(-584.1,-313.3))<1.69
 		var bar=at.distance_squared_to(Vector2(-577.6,-278.1))<5.3
-		if not ledge and not bar:continue
+		if not ledge and not ridge and not bar:continue
 		var options=[Vector2(-553.5,-296.5),Vector2(-554.5,-297.5),Vector2(-552.5,-295.5)] if ledge else [
 			Vector2(-580.5,-273.5),Vector2(-584.5,-276.5),Vector2(-574.5,-270.5)]
+		if ridge:options=[Vector2(-582.5,-316.5),Vector2(-581.5,-318.5),Vector2(-586.5,-310.5)]
 		for to in options:
 			if land.kind(to.x,to.y) not in [0,1,2]:continue
 			if trunks.any(func(t):return Vector2(t.origin.x,t.origin.z).distance_squared_to(to)<9.):continue

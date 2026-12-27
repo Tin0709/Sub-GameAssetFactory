@@ -627,7 +627,7 @@ func canopy(key):
 			groups[tree[2]].append(tr)
 			trunks.append(tr)
 			if not row.is_empty():borders.stems.append(root)
-	if upper and key==Vector2i(-600,-300):HighFork.open_walk(map,groups,trunks)
+	if upper and key.x==-600:HighFork.open_walk(map,groups,trunks)
 	for t in trunks:
 		var idx=map.index(t.origin.x,t.origin.z)*3
 		if map.land[idx]<=2:
