@@ -7,6 +7,7 @@ uniform sampler2D atlas : source_color,filter_nearest_mipmap,repeat_disable;
 // and fog, without WorldMap's scene-specific projected sun or lamp masks.
 #define GAF_WORLD_FOLIAGE_LOBE_ONLY
 #include "res://materials/world_map_foliage_light.gdshaderinc"
+#include "res://scenes/dev/world/night_return.gdshaderinc"
 uniform float leaf_pass=.2652;
 uniform float crown_depth=0.;
 varying float shell;
@@ -114,6 +115,7 @@ void fragment(){
    if(sunlit_needles)ALBEDO*=mix(vec3(.55,.63,.78),vec3(.84,.84,.87),family);
    ALBEDO*=mix(vec3(1.),vec3(.63,.79,.96),crown_depth);
  }
+ EMISSION=sky_return(ALBEDO);
  ROUGHNESS=1.;
 }
 

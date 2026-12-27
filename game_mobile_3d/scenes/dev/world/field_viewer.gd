@@ -139,9 +139,11 @@ uniform bool creek_tips=false;
 uniform sampler2D pasture : filter_linear,repeat_disable;
 uniform vec4 county;
 uniform float catchment=0.;
+#include "res://scenes/dev/world/night_return.gdshaderinc"
 uniform float sky_block=0.;
 varying vec3 foliage_world;""")
 			# The Mobile lighting variant already uses all 32 varyings.
+			src=src.replace("study_cloud=world_cloud_shade(study_cloud_position);","study_cloud=world_cloud_shade(study_cloud_position);\n\tEMISSION+=sky_return(ALBEDO)*sole;")
 			src=src.replace("AO *= sole * study_twilight_ground_ambient;","""AO *= sole * study_twilight_ground_ambient * open_sky;""")
 			shade.code=src.replace(albedo,"""float open_sky=1.;
 	if(!IN_SHADOW_PASS){
@@ -193,6 +195,12 @@ func sync_camera(pos,follow,lead):
 		source.canopy.set_shader_parameter("sight_lead",lead)
 		source.canopy.set_shader_parameter("walker",pos)
 		source.canopy.set_shader_parameter("follow",follow)
+
+func night_at(energy):
+	for layer in [forest if pine_ok else null,oaks if oak_ok else null]:
+		if layer:layer.canopy.set_shader_parameter("night_return",energy)
+	for plant in _plants:
+		if plant.get_shader_parameter("creek_wash")!=null:plant.set_shader_parameter("night_return",energy)
 
 func light_at(light,sunlight):
 	var hour=light.minutes/60.

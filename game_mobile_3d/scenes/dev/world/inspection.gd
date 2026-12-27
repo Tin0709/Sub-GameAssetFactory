@@ -492,6 +492,32 @@ func run(w,path):
 				w.set_hour(m)
 				await snap(w,path,"%s-%04d"%[key,m])
 		return
+	if "moonwalk" in w.args:
+		var hours=[1170,1210,1260,0,330] if "hours" in w.args else [1260,0]
+		var guides={"hollow":[331,-69],"forest":[-426,-514],"path":[-211,-420],
+			"meadow":[617,422],"stream":[682,390],"green":[-36,62],"lamp":[-20,24],"gas":[48,15]}
+		if "outage" in w.args:w.cycle_state()
+		for key in guides:
+			if "select" in w.args and key not in w.args:continue
+			var at=guides[key]
+			w.teleport(at[0],at[1])
+			w.street.orbit=PI*.5 if key=="hollow" else .54
+			w.street.pitch=.73
+			w.street.zoom=.58
+			await wait_frames(24)
+			for m in hours:
+				w.set_hour(m)
+				await wait_frames(6)
+				var env=w.camera.environment
+				if key=="forest":
+					print("Moon ",m," ambient ",env.ambient_light_energy," ",env.ambient_light_color," e ",env.tonemap_exposure," key ",w.lighting.sun.light_energy," lamp ",w.street.trail_light.light_energy)
+				await snap(w,path,"%s-%04d"%[key,m])
+			if "glance" in w.args:
+				w.set_camera(1)
+				w.set_hour(0)
+				await wait_frames(12)
+				await snap(w,path,key+"-eye")
+		return
 	if "lampstudy" in w.args:
 		for phase in 2:
 			if phase:w.cycle_state()

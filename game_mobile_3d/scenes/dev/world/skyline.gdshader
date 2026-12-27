@@ -1,6 +1,7 @@
 shader_type spatial;
 render_mode cull_disabled,specular_disabled;
 #include "stand_range.gdshaderinc"
+#include "res://scenes/dev/world/night_return.gdshaderinc"
 uniform bool atlas;
 uniform bool scenery=false;
 uniform sampler2D fleck:filter_nearest_mipmap,repeat_enable;
@@ -96,5 +97,6 @@ void fragment(){
         ALBEDO=mix(vec3(.071,.039,.016),tone*.55,shape.y);
     }
     NORMAL=normalize(mat3(VIEW_MATRIX)*vec3(.08,1.,.15));
+    EMISSION=sky_return(ALBEDO);
     ROUGHNESS=1.;
 }

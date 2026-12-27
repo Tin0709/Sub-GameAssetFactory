@@ -36,6 +36,19 @@ func test():
 						sun.shadow_blur,sun.shadow_opacity,env.glow_intensity,env.glow_bloom,env.adjustment_saturation]
 					var valid=env.fog_enabled==(lens<3) and env.fog_depth_end>env.fog_depth_begin and env.tonemap_exposure>0.
 					var ground=world.valley.mat
+					var fill=ground.get_shader_parameter("night_return")
+					var active=enabled and world.lighting.lit and lens!=4 and world.mode=="World"
+					for flag in ["old_moon","raw","albedo","--flat-air"]:
+						if flag in options:active=false
+					valid=valid and fill!=null and (fill!=Vector3.ZERO)==(active and (minutes<405 or minutes>1100))
+					pass_data.append(fill)
+					var flora=world.valley.flora
+					for mat in [world.valley.park,flora.mat,flora.canopy_mat,flora.skyline]:
+						valid=valid and mat.get_shader_parameter("night_return")==fill
+					if flora.viewer:
+						for mat in flora.viewer._plants:
+							if mat.get_shader_parameter("creek_wash")!=null:
+								valid=valid and mat.get_shader_parameter("night_return")==fill
 					if ground.get_shader_parameter("sky_block"):
 						var day=env.sky.sky_material.get_shader_parameter("day") if enabled and world.lighting.lit else 0.
 						for field in [ground,world.valley.park]:

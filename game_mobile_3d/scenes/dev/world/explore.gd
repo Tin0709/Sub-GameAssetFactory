@@ -89,13 +89,21 @@ func lighting()->void:
 	var horizon=Atmosphere.landscape(lab.lighting,env,creek_light,ARM.length() if lens==3 and not eyes else 0.)
 	var exposure=env.sky.sky_material.get_shader_parameter("day") if creek_light and lab.lighting.lit else 0.
 	if terrain.flora.viewer:terrain.flora.viewer.light_at(lab.lighting,exposure)
+	var cast=Vector3.ZERO
 	if terrain.mode=="World" and creek_light and lab.lighting.lit:
 		var args=OS.get_cmdline_user_args()
 		if lab.lens_id!=4 and "raw" not in args and "albedo" not in args:
 			if film==null:film=preload("county_print.gd").new(args)
 			if film.cube:env.adjustment_color_correction=film.cube
+			# Localized sky fill preserves the original lamp, Jade and interior white point.
+			if "old_moon" not in args and "--flat-air" not in args:
+				var night=1.-smoothstep(290.,405.,mins)+smoothstep(1100.,1220.,mins)
+				cast=Vector3(.017,.029,.093)*night
 		if "--flat-air" not in args and "old_ridges" not in args:
 			env.sky.sky_material.set_shader_parameter("hollows",2. if "long_ridges" in args else 1. if "ridge_haze" in args else 3.)
+	for receiver in [terrain.mat,terrain.park,terrain.flora.mat,terrain.flora.canopy_mat,terrain.flora.skyline]:
+		receiver.set_shader_parameter("night_return",cast)
+	if terrain.flora.viewer:terrain.flora.viewer.night_at(cast)
 	for ground in [terrain.mat,terrain.park]:
 		if not ground.shader:continue
 		var sheen=creek_light and lab.lighting.lit and terrain.mode=="World" and not "--flat-water" in OS.get_cmdline_user_args()

@@ -4,6 +4,7 @@ uniform vec3 hero=vec3(0.,-900.,0.);
 #include "res://scenes/dev/architecture/creek/sightline.gdshaderinc"
 #include "walk_window.gdshaderinc"
 uniform bool follow;
+#include "res://scenes/dev/world/night_return.gdshaderinc"
 uniform bool aged;
 uniform vec3 canopy_gain=vec3(1.);
 uniform vec3 tip_gain=vec3(1.);
@@ -138,4 +139,5 @@ void fragment(){
  }else if(tint.r>tint.g*1.42 && abs(axis.y)<.2){
    ALBEDO*=.78+.44*texture(fleck,q*vec2(.125,.016)).r;
  }
+ EMISSION=sky_return(ALBEDO);
 }
