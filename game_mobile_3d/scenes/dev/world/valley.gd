@@ -154,6 +154,27 @@ func place_roots(data:PackedByteArray)->int:
 			count+=1
 	return count
 
+# A 2 m swatch of woodland and dry-grass coverage. Use the CPU survey,
+# never a GPU read-back, so walking through a new page cannot change tint.
+func woodline(margin:bool):
+	var size=span/2
+	var pixels=PackedByteArray()
+	pixels.resize(size.x*size.y*2)
+	var dest=0
+	for z in size.y:
+		var point=6*z*span.x
+		for x in size.x:
+			var k=land[point]
+			# Neutral padding prevents a gravel path from bleaching the
+			# woodland mask as if it were bright meadow grass.
+			pixels[dest]=255 if k==1 else 156 if margin and k>=3 else 0
+			pixels[dest+1]=255 if k==2 else 0
+			dest+=2
+			point+=6
+	var sheet=Image.create_from_data(size.x,size.y,false,Image.FORMAT_RG8,pixels)
+	sheet.generate_mipmaps()
+	return ImageTexture.create_from_image(sheet)
+
 func upload_survey(plan):
 	# Upload once, after both the canopy and building passes.
 	var data:PackedByteArray=land
@@ -162,6 +183,15 @@ func upload_survey(plan):
 	if mat.shader.code.contains("#define HOMESTEAD"):
 		if "--no-plot-shade" in OS.get_cmdline_user_args() or mode!="World":data=land.duplicate()
 		place_roots(data)
+	var args=OS.get_cmdline_user_args()
+	if mode=="World" and mat.shader.code.contains("#define HOMESTEAD") and "square_woods" not in args:
+		var start=Time.get_ticks_usec()
+		var version=1. if "woods_wash" in args else 2. if "woods_patches" in args else 3.
+		var mass=woodline(version==3.)
+		for ground in [mat,park]:
+			ground.set_shader_parameter("thicket",mass)
+			ground.set_shader_parameter("woodline",version)
+		print("Woodline us ",Time.get_ticks_usec()-start)
 	mat.set_shader_parameter("survey",ImageTexture.create_from_image(Image.create_from_data(span.x,span.y,false,Image.FORMAT_RGB8,data)))
 
 	if mode=="World" and "--flat-water" not in OS.get_cmdline_user_args():

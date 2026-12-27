@@ -72,6 +72,8 @@ vec3 paint_shale(vec3 color,float value){
 }
 #endif
 #ifdef HOMESTEAD
+uniform sampler2D thicket : filter_linear_mipmap,repeat_disable;
+uniform float woodline=0.;
 float root_distance(vec2 local,float byte_code){
  float q=byte_code-240.;
  vec2 origin=(vec2(mod(q,4.),floor(q*.25))+.5)*.25;
@@ -104,6 +106,22 @@ void fragment(){
 #ifdef PRINTED_EARTH
  vec4 ink=texture(relief,plane*plate_scale)-vec4(.502);
  if(k<=2)dye=turf_color(k);
+#endif
+ float woodland=k==1?1.:0.;
+#ifdef HOMESTEAD
+ if(woodline>0. && k<=2){
+    // Stagger moss and seed-head islands in world texels across cell edges.
+    vec2 grid=(floor(p.xz*16.)+.5)/16.;
+    vec2 drift=vec2(broad+mottled*.45,grain*.23+ink.a*.44);
+    vec2 chart=(grid+drift*1.42-domain.xy)/domain.zw;
+    if(woodline>2.5)chart=(grid+.5+drift*1.13-domain.xy)/domain.zw;
+    vec2 belt=textureLod(thicket,chart,woodline>2.5?.78:woodline>1.5?1.06:.45).rg;
+    float chatter=woodline>1.5?.34*mottled+.21*ink.g+.19*broad:.08*ink.r;
+    woodland=smoothstep(.085,.91,belt.r+chatter);
+    if(woodline>2.5)woodland=smoothstep(.14,.81,belt.r+chatter*.79);
+    float dry=smoothstep(.08,.95,belt.g+.48*chatter);
+    dye=mix(mix(lawn,seed_head,dry),shade,woodland);
+ }
 #endif
  bool bank=banks && (k<=2 || (k>=6 && k<=8) || (k>=16 && k<=19));
  float ao=bank?1.:1.-loc.g*.23;
@@ -158,9 +176,12 @@ void fragment(){
         vec3 clay=paint_loam(loam,ink.g);
         dye=mix(clay,paint_shale(bedrock,ink.b),stone*.86);
         dye*=.81+.17*smoothstep(.16,.46,down);
-        if(k==1)dye*=vec3(.82,.87,.79);
+        dye*=mix(vec3(1.),vec3(.82,.87,.79),woodland);
         if(drop<drape){
            vec3 top_color=k<3?turf_color(k):pigments[k];
+#ifdef HOMESTEAD
+           if(woodline>0. && k<=2)top_color=mix(k==2?seed_head:lawn,shade,woodland);
+#endif
            dye=paint_turf(top_color,ink.r,0.)*(.78+.25*tilt);
         }else if(drop<drape+.0625)dye*=.7;
 #endif
@@ -180,12 +201,9 @@ void fragment(){
  if(k<=2 && abs(n.y)>.52){
     float damp=clamp(min(loc.b,.73)+(bank?recess*.27:loc.g*.4),0.,1.);
     dye=mix(dye,vec3(.37,.51,.22),damp*.46);
-    if(k==1){
-       float litter=smoothstep(.16,.4,mottled*.64+broad*.42+patchwork*.37);
-       dye=mix(dye,vec3(.49,.347,.201),litter*.78);
-    }else{
-       dye=mix(dye,vec3(.714,.703,.319),smoothstep(.11,.5,broad+patchwork*.53)*.34);
-    }
+    float litter=smoothstep(.16,.4,mottled*.64+broad*.42+patchwork*.37);
+    dye=mix(dye,vec3(.49,.347,.201),litter*.78*woodland);
+    dye=mix(dye,vec3(.714,.703,.319),smoothstep(.11,.5,broad+patchwork*.53)*.34*(1.-woodland));
  }
 #ifdef PRINTED_EARTH
  if(k<=2 && abs(n.y)>.52){
@@ -193,8 +211,8 @@ void fragment(){
 #ifdef BRUSH
     // Favour moss or straw in pockets rather than hard metre-square changes.
     float light_patch=smoothstep(-.29,.41,island+.29*ink.a+.18*ink.r);
-    if(k!=1)dye=mix(dye,mix(lawn,seed_head,light_patch),.45);
-    if(k==1)dye=mix(dye,loam,smoothstep(.08,.49,island+.42*ink.g)*.48);
+    dye=mix(dye,mix(lawn,seed_head,light_patch),.45*(1.-woodland));
+    dye=mix(dye,loam,smoothstep(.08,.49,island+.42*ink.g)*.48*woodland);
     dye=paint_turf(dye,ink.r*(.59+.73*light_patch),island);
 #else
     dye=paint_turf(dye,ink.r,island);
@@ -324,6 +342,20 @@ void fragment(){
     dye=paint_loam(mix(dye,loam,abs(n.y)>.52?.29:.6),ink.g);
     if(abs(n.y)<.42)dye*=.88;
 #ifdef HOMESTEAD
+    if(woodline>2.5 && loc.g<.001 && abs(n.y)>.52 && detail>0.){
+       // Preserve the walked centre. Let leaf litter and moss interrupt
+       // only the dusty outer pixels bordering undisturbed ground.
+       vec2 uv=fract(center)-.5;
+       vec2 dir=abs(uv.x)>abs(uv.y)?vec2(sign(uv.x),0.):vec2(0.,sign(uv.y));
+       float edge=abs(dot(uv,dir))+.38*ink.g+.24*mottled+.17*broad;
+       if(edge>.16){
+          float neighbor=round(textureLod(survey,(center+dir-domain.xy)/domain.zw,0.).r*255.);
+          if(neighbor<3.){
+             vec3 moss=paint_turf(turf_color(int(neighbor)),ink.r,patchwork);
+             dye=mix(dye,moss,smoothstep(.16,.61,edge)*detail*.94);
+          }
+       }
+    }
     if(loc.g>.001 && abs(n.y)>.52){
        float a=(loc.g*255.-1.)*(TAU/254.)-PI;
        vec2 axis=vec2(cos(a),sin(a));
@@ -346,7 +378,7 @@ void fragment(){
 #endif
  }
 #endif
- if(aggregate && (k==1 || k==9 || k==10 || (k<3 && loc.b>.738))){
+ if(aggregate && (woodland>.03 || k==9 || k==10 || (k<3 && loc.b>.738))){
     float trail=k==9 || k==10 ? (loc.g>.001?.25:.78) : 1.;
     if(abs(n.y)<.52){
         // Fine sediment continues through a trail cut. Leaves sit flat.
@@ -355,14 +387,14 @@ void fragment(){
     }
     float melt=smoothstep(-.36,.26,patchwork+broad*.74+.41*mottled);
     float bleached=smoothstep(-.19,.4,patchwork-broad*.63+.21*grain);
-    if(abs(n.y)>.52 && (k==1 || (k==9 && loc.g<.001))){
+    if(abs(n.y)>.52 && (woodland>.03 || (k==9 && loc.g<.001))){
         float leaf=marks16.b;
         vec3 mulch=mix(vec3(.506,.305,.121),vec3(.836,.66,.255),bleached);
-        float weight=detail*trail*(.57+.43*melt);
+        float weight=detail*trail*(.57+.43*melt)*(k<=2?woodland:1.);
         dye=mix(dye,mulch,weight*smoothstep(.04,.318,leaf)*.91);
         dye=mix(dye,vec3(.235,.166,.087),weight*smoothstep(.027,.26,-leaf)*.79);
     }
-    if(k!=1)dye+=detail*marks16.g*(.13+.32*melt)*trail;
+    if(k!=1 && (k>=3 || loc.b>.738))dye+=detail*marks16.g*(.13+.32*melt)*trail;
  }
  if(k==13){
     float verge=stored>=20?float(stored-20)/7.:loc.b;
