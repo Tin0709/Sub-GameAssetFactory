@@ -475,7 +475,29 @@ func wild_margin(groups:Dictionary,p:Vector3,yaw:float,phase:float,wave:float,bi
 		var height=h*(.79 if rim else .886)
 		_layout._add_patch(groups[bloom],b,other,yaw+1.13,Vector2(height*wide,height),phase+.42,0.)
 
-func tuft(groups:Dictionary,k:int,p:Vector3,s:float,yaw:float,rim:bool,profile:int,kept:=1.):
+# Clumps cut across successive banks in world space. Keep flower placement
+# independent of each patch and never consume the cell placement stream.
+var hummocks:=false
+# For each axis the survey encodes 2 balanced step markers in base 3.
+# Collapse each pair into up/down bits, ignoring the height phase.
+const STEP_SIDES=[0,1,2,1,1,3,2,3,2]
+static func on_shelf(code:int)->bool:
+	return code>=243 or (STEP_SIDES[code%9]|STEP_SIDES[code/9%9])==3
+
+func bank_offset(x:float,z:float,seed:int)->Vector2:
+	# Allow a tuft to reach over its lip while the foot still fits
+	# within the original square. Choose the side independently per fan.
+	var u:=float((seed>>11)&255)/255.-.5
+	var v:=float((seed>>20)&255)/255.-.5
+	return Vector2(clampf(u*.45+.61*(x-floorf(x)-.5),-.31,.31),clampf(v*.45+.61*(z-floorf(z)-.5),-.31,.31))
+
+func stand_height(x:float,z:float,bits:int)->float:
+	var tuft:=drift.get_noise_2d(x+.21*z+119.,z-.18*x-30.)
+	var seed:=float((bits>>7)&255)/255.
+	var toe:=smoothstep(-.36,.24,tuft+.47*(seed-.48))
+	return .61+toe*(.58+.34*seed)
+
+func tuft(groups:Dictionary,k:int,p:Vector3,s:float,yaw:float,rim:bool,profile:int,kept:=1.,grade:=0):
 	var bits=hash(Vector2i(floori(p.x),floori(p.z)))
 	var kind=3+posmod(bits,6)
 	var scale=clampf(s,.75,1.14)
@@ -514,9 +536,18 @@ func tuft(groups:Dictionary,k:int,p:Vector3,s:float,yaw:float,rim:bool,profile:i
 			scale=(scale*.74+.303)*strength
 		scale*=kept
 		spread*=.4+.6*kept
+		var leaf_height=scale
+		if hummocks and rim and profile>0 and kept>=.99 and on_shelf(grade):
+			var fullness=stand_height(p.x,p.z,bits)
+			leaf_height*=fullness
+			var move=bank_offset(p.x,p.z,bits)
+			root.x=floorf(p.x)+.5+move.x
+			root.z=floorf(p.z)+.5+move.y
+			spread*=.94+.23*fullness
+			socket=(.45-maxf(absf(move.x),absf(move.y)))/spread
 		var c=cos(yaw)*spread
 		var d=sin(yaw)*spread
-		groups[kind].append_array(PackedFloat32Array([c,0.,d,root.x,0.,scale,0.,root.y,-d,0.,c,root.z,phase,socket,0.,1.]))
+		groups[kind].append_array(PackedFloat32Array([c,0.,d,root.x,0.,leaf_height,0.,root.y,-d,0.,c,root.z,phase,socket,0.,1.]))
 	else:
 		_layout._add_patch(groups[kind],_bounds[kind],root,yaw,Vector2(width,h),phase,0.)
 	if kept>.63 and k in [4,0,2,14]:
@@ -534,7 +565,7 @@ func tuft(groups:Dictionary,k:int,p:Vector3,s:float,yaw:float,rim:bool,profile:i
 
 # Fill sheltered gaps with short fans. Hash only, never consume the shared
 # placement stream that controls other plants, trees and harvested fields.
-func understory(groups:Dictionary,x:int,z:int,y:float,rim:bool):
+func understory(groups:Dictionary,x:int,z:int,y:float,rim:bool,grade:=0):
 	var seed=hash(Vector2i(x,z))&0x7fffffff
 	var kind=3+((seed>>10)%6)
 	var turn=.01227*(seed&255)
@@ -552,6 +583,15 @@ func understory(groups:Dictionary,x:int,z:int,y:float,rim:bool):
 		rx+=dx
 		rz+=dz
 		width=1.09 if fringe==2 else .94
+		if hummocks and on_shelf(grade):
+			var fullness=stand_height(rx,rz,seed)
+			h*=fullness
+			var move=bank_offset(rx,rz,seed)
+			dx=move.x
+			dz=move.y
+			rx=x+.5+dx
+			rz=z+.5+dz
+			width*=.92+.23*fullness
 		c=cos(turn)*width
 		d=sin(turn)*width
 		socket=(.45-maxf(absf(dx),absf(dz)))/width

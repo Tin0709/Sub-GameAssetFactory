@@ -39,6 +39,52 @@ func check_ranges(woods):
 	print("Stand ranges ",batches," roots ",roots," margin ",room," failures ",failures)
 	return failures+int(batches==0)
 
+# Prove bank variation is confined to steep grass. Compare actual uploaded
+# data on both sides of the creek seam and the eastern meadow.
+func check_banks(woods):
+	var layer=woods.viewer
+	if not layer or not layer.blades:return 1
+	var enabled=layer.hummocks
+	var failed=0
+	var tested=0
+	var moved=0
+	var blooms=0
+	for code in 243:
+		var sides=0
+		for step in [1,3,9,27]:sides|=(code/step)%3
+		if layer.on_shelf(code)!=(sides==3):failed+=1
+	for key in [Vector2i(200,-150),Vector2i(250,-150),Vector2i(600,400),Vector2i(550,400),Vector2i(-450,-550)]:
+		var old=[{},0,0]
+		var new_strip=[{},0,0]
+		layer.hummocks=false
+		woods.seed_strip(key,old,50)
+		layer.hummocks=true
+		while new_strip[1]<50:woods.seed_strip(key,new_strip,5)
+		if old[2]!=new_strip[2] or hash(old[0])!=hash(new_strip[0]):failed+=1
+		if old.size()!=4 or new_strip.size()!=4 or old[3].size()!=new_strip[3].size():failed+=1;continue
+		for id in old[3]:
+			var a:PackedFloat32Array=old[3][id]
+			var b:PackedFloat32Array=new_strip[3].get(id,PackedFloat32Array())
+			if id<3 or id>8:
+				if id>=layer.FIRST_FLOWER and id<layer.FIRST_FLOWER+4:blooms+=a.size()/16
+				if a!=b:failed+=1
+				continue
+			if a.size()!=b.size():failed+=1;continue
+			for i in range(0,a.size(),16):
+				tested+=1
+				if b[i+5]==a[i+5]:continue
+				moved+=1
+				var x=b[i+3]
+				var z=b[i+11]
+				var margin=maxf(absf(x-floorf(x)-.5),absf(z-floorf(z)-.5))
+				var r=b[i+13]*Vector2(b[i],b[i+2]).length()
+				if r<=0. or r+margin>.451 or b[i+7]!=a[i+7]:failed+=1
+				if floori(x)!=floori(a[i+3]) or floori(z)!=floori(a[i+11]):failed+=1
+				if not layer.on_shelf(woods.map.land[3*woods.map.index(x,z)+1]):failed+=1
+	layer.hummocks=enabled
+	print("Sloping fans ",moved," of ",tested," blooms ",blooms," failures ",failed)
+	return failed+int(moved==0 or blooms==0)
+
 func run():
 	var w=preload("World.tscn").instantiate()
 	root.add_child(w)
@@ -225,6 +271,7 @@ func run():
 			layer.trees(center,false)
 			layer.trees(center+Vector2(86,0),true)
 			if batch.get_child_count()!=0 or batch.multimesh!=entry[0]:failed+=1
+	if "hills" in OS.get_cmdline_user_args():failed+=check_banks(woods)
 	if "ranges" in OS.get_cmdline_user_args() and DisplayServer.get_name()!="headless":failed+=check_ranges(woods)
 	print("Roots ",count," worst axis ",worst," strips ",n," failures ",failed," terrace fans ",anchored," batches ",placed)
 	w.queue_free()

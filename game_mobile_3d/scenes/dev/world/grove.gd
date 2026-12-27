@@ -44,6 +44,7 @@ func private_preview(body):
 		viewer=layer
 		if layer.blades:
 			if map.mode!="World":layer.bloom_style=layer.Bloom.SPARSE
+			layer.hummocks=map.mode=="World" and "trim_banks" not in args
 			var ground=map.mat
 			var reach=4
 			if map.mode!="World" or "tile_grass" in args:reach=0
@@ -741,7 +742,7 @@ func seed_strip(key:Vector2i,state:Array,rows:int=10):
 					# Open short gaps along the same swaths as the taller fans.
 					if sin(x*.18+cos(z*.243))+cos(z*.133+x*.12)<-.81:continue
 					if state.size()==3:state.append({})
-					if cut<.49:viewer.understory(state[3],x,z,heights[idx],pixels[3*idx+1]%81!=0)
+					if cut<.49:viewer.understory(state[3],x,z,heights[idx],pixels[3*idx+1]%81!=0,pixels[3*idx+1])
 				continue
 			var y=heights[idx]
 			var p=Vector3(x+(.45 if row else .23+rng.randf()*.54),y,z+.24+rng.randf()*.52)
@@ -843,7 +844,7 @@ func seed_strip(key:Vector2i,state:Array,rows:int=10):
 				var on_edge=not sloped and pixels[3*idx]<=2 and pixels[3*idx+1]%81!=0
 				var profile=viewer.bank_profile(pixels,idx,stride,k) if on_edge else 0
 				if cut>.61 and choice<.62*cut:continue
-				viewer.tuft(state[3],k,p,s,yaw,on_edge,profile,1.-(.55 if mowing==3 else .76)*cut)
+				viewer.tuft(state[3],k,p,s,yaw,on_edge,profile,1.-(.55 if mowing==3 else .76)*cut,pixels[3*idx+1])
 				continue
 			if not groups.has(k):groups[k]=[]
 			groups[k].append(Transform3D(Basis(Vector3.UP,yaw).scaled(Vector3(1.,s,1.)),p))

@@ -77,6 +77,7 @@ uniform sampler2D thicket : filter_linear_mipmap,repeat_disable;
 uniform float woodline=0.;
 uniform float shelves=0.;
 uniform float mantle=0.;
+uniform float tuft_edge=0.;
 uniform float footpath=0.;
 uniform float path_face=0.;
 uniform sampler2D depth_wash : filter_linear,repeat_disable;
@@ -233,6 +234,18 @@ void fragment(){
         float drop=floor(down*16.)*.0625;
 #ifdef BRUSH
         float drape=.09375+floor((ink.a+.46)*4.)*.0625+.076*mottled;
+#ifdef HOMESTEAD
+        if(tuft_edge>0. && k<=2 && down<.52){
+            // Sample on the horizontal lip. Every pixel beneath the same
+            // column follows its root instead of painting loose green flecks.
+            vec2 anchor=(floor(p.xz*16.)+.5)/16.;
+            float soil=textureLod(wash_plate,(anchor+vec2(7.1,4.7))*.017,0.).r-.5;
+            float mantle_depth=smoothstep(-.21,.24,soil);
+            float extra=tuft_edge*mantle_depth*(1.-.54*woodland)*detail;
+            drape=min(.5,drape+floor(5.5*extra)*.0625);
+            tilt=max(tilt,.63*extra*(1.-smoothstep(drape-.08,drape,drop)));
+        }
+#endif
 #else
         float drape=.156+floor((ink.a+.46)*4.)*.0625+.066*mottled;
 #endif

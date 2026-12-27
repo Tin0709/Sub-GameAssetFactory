@@ -1658,7 +1658,7 @@ func measure(w,path):
 		if "poolbench" in w.args and "select" in w.args:
 			shots=STILL.keys().filter(func(tag):return tag in w.args)
 		var tuft="leafspeed" in w.args
-		if tuft:shots=["grass","step","loam"]
+		if tuft:shots=["ledge","lip","shelf"] if "cutbank" in w.args else ["grass","step","loam"]
 		if "wilds" in w.args:shots=["lane","tide","patch","crest"]
 		if "gardenspeed" in w.args:shots=["Laurel-2","Elm-9","Ridge-4","Mill-0"]
 		if "gardenspeed" in w.args and "fabric" in w.args:shots=["Elm-7","Park-3","Ridge-3"]
@@ -1672,7 +1672,13 @@ func measure(w,path):
 		if w.mode!="World":shots=["dairy","forest","farm"]
 		for key in shots:
 			var entry=[] if fit_doors or tuft else MILL_WALK[key] if "row_speed" in w.args else [] if ford or "timberspeed" in w.args else wild_view(w,key) if "wilds" in w.args else garden_view(w,key) if "gardenspeed" in w.args else STILL[key] if "poolbench" in w.args else MERCURY[key] if mercury else [] if "lampspeed" in w.args else SKYLINE[key] if "skyline" in w.args or "pine_ascent" in w.args else treeline(w,key) if crowns else SPOTS["town" if key=="night" else "driver" if key in ["travel","boost"] else key]
-			if tuft:
+			if tuft and "cutbank" in w.args:
+				var spot={"ledge":[274.5,12.,-135.,264.5,7.8,-135.],
+					"lip":[261.5,3.72,-136.,251.5,-1.98,-135.],
+					"shelf":[254.4,4.98,-130.88,257.6,-4.82,-140.88]}[key]
+				pose(w,spot)
+				w.set_hour(720)
+			elif tuft:
 				var spot={"grass":[619.26,420.2,618.3,421.94,.85,-.71],"step":[621.,420.,618.,425.,1.24,-.11],"loam":[-211.53,-421.9,-214.28,-426.48,1.384,-.455]}[key]
 				var eye=w.valley.ground(spot[0],spot[1])+spot[4]
 				var length_xz=Vector2(spot[0]-spot[2],spot[1]-spot[3]).length()
@@ -2041,9 +2047,13 @@ func fan_motion(w,path):
 	if "pine_delta" in w.args:
 		views.append_array([["pine",-426.,-514.,1.57,.37],["hickory",-699.32,-370.05,1.58,1.25],
 			["edge",331.73,-51.74,1.61,.94]])
+	if "ledge_delta" in w.args:
+		views.append_array([["ledge",274.5,-135.,12.,.42,-1.,0.],
+			["lip",261.5,-136.,3.72,.57,-1.,.1],["shelf",254.4,-130.88,4.98,.98,.32,-1.]])
 	for view in views:
-		var y=w.valley.ground(view[1],view[2])+view[3]
-		pose(w,[view[1],y,view[2],view[1]-.43,y-view[4],view[2]-1.])
+		var fixed=view.size()==7
+		var y=view[3] if fixed else w.valley.ground(view[1],view[2])+view[3]
+		pose(w,[view[1],y,view[2],view[1]+(view[5] if fixed else -.43),y-view[4],view[2]+(view[6] if fixed else -1.)])
 		w.set_hour(720)
 		await wait_frames(22)
 		w.manual=true
