@@ -98,7 +98,10 @@ static func model() -> Mesh:
     return st.commit()
 
 const Zombie := preload("res://scripts/mechanic_lab_zombie.gd")
-var previous: Dictionary[Zombie, Vector3] = {}
+# Positions stay indexed by the same children until the group changes.
+# On a spawn/removal preserve surviving histories by identity, not by slot.
+var _previous := PackedVector3Array()
+var _children_dirty := true
 var _motion := PackedVector3Array()
 var _live: Array[Zombie] = []
 var _cover_query := PhysicsRayQueryParameters3D.new()
@@ -133,17 +136,20 @@ func cast(space: PhysicsDirectSpaceState3D, p: Vector3, q: Vector3, live: Array[
     var best := INF if result.is_empty() else p.distance_to(result.position) / maxf(p.distance_to(q), 1e-9)
     if not result.is_empty() and result.normal.is_zero_approx():
         result.normal = (p - q).normalized()
-    if _motion.size() < live.size():
-        _motion.resize(live.size())
     for i in live.size():
         var a := live[i]
+        if a.health <= 0 or not (a.collision_layer & Zombie.LIVING_ZOMBIE_LAYER) or a.is_queued_for_deletion():
+            _previous[i] = Vector3.INF
+            continue
         var now := a._live_collision.global_position
-        var prior: Vector3 = previous.get(a, now)
+        var prior := _previous[i]
+        if not prior.is_finite():
+            prior = now
         _motion[i] = prior - now
-        previous[a] = now
+        _previous[i] = now
         var local_from := p - prior
         var end := q - now
-        var radius := a._live_capsule.radius + 0.00001
+        var radius := a._live_collision.original_radius + 0.00001
         if minf(local_from.x, end.x) > radius or maxf(local_from.x, end.x) < -radius \
                 or minf(local_from.z, end.z) > radius or maxf(local_from.z, end.z) < -radius:
             continue
@@ -161,7 +167,8 @@ func cast(space: PhysicsDirectSpaceState3D, p: Vector3, q: Vector3, live: Array[
         var feet := {}
         for i in live.size():
             var a := live[i]
-            feet[a] = a.global_position + _motion[i] * (1.0 - best)
+            if _previous[i].is_finite():
+                feet[a] = a.global_position + _motion[i] * (1.0 - best)
         result["feet"] = feet
         result["fraction"] = best
     return result
@@ -236,6 +243,7 @@ var distance_left:=0.
 
 func setup(group,mixer,view):
     zombies=group
+    zombies.child_order_changed.connect(_invalidate_children)
     audio=mixer
     camera=view
     add_child(fx)
@@ -338,18 +346,30 @@ void fragment(){
 func clear():
     fx.hide()
     stream.visible_instance_count=0
-    previous.clear()
+    _previous.clear()
+    _children_dirty = true
     _live.clear()
     detonated=false
     set_physics_process(false)
 
+func _invalidate_children() -> void:
+    _children_dirty = true
+
 func actors() -> Array[Zombie]:
-    _live.clear()
-    for child in zombies.get_children():
-        var a := child as Zombie
-        if a != null and (a.collision_layer & Zombie.LIVING_ZOMBIE_LAYER) and a.health > 0 \
-                and is_instance_valid(a._live_collision) and not a.is_queued_for_deletion():
-            _live.append(a)
+    if _children_dirty:
+        var history := {}
+        for i in _live.size():
+            if is_instance_valid(_live[i]):
+                history[_live[i]] = _previous[i]
+        _live.clear()
+        _previous.clear()
+        for child in zombies.get_children():
+            var a := child as Zombie
+            if a != null and is_instance_valid(a._live_collision):
+                _live.append(a)
+                _previous.append(history.get(a, Vector3.INF))
+        _motion.resize(_live.size())
+        _children_dirty = false
     return _live
 
 func launch(origin:Vector3,tip:Vector3,direction:Vector3,id:int):
@@ -411,9 +431,11 @@ func explode(hit,live):
     contact_normal=hit.normal
     wall_mode=hit.get("collider") is StaticBody3D and contact_normal.y<0.7
     var feet=hit.get("feet",{})
-    for a in live:
-        if not feet.has(a): feet[a]=a.global_position
-    burst(cursor+contact_normal*0.035,live,heading,feet)
+    if not hit.has("feet"):
+        for i in live.size():
+            if _previous[i].is_finite():
+                feet[live[i]] = live[i].global_position
+    burst(cursor+contact_normal*0.035,feet.keys(),heading,feet)
     if audio.enabled:
         var boom := Field.sound_group(LABEL, "impact")
         if not audio._groups.has(boom):
