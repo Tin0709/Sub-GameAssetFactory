@@ -68,9 +68,33 @@ var carpet_grade:=2
 var drifts=true
 var bushes=false
 var fringe=0
+# Two woodland cards sometimes differ only in their V offset. Verify
+# every channel of the installed bundle before sharing the draw. The
+# spare motion lane is available only for free-standing woodland grass.
+var twin_v:=0.
+func woodland_pair()->float:
+	if _meshes.size()<2:return 0.
+	var m:Mesh=_meshes[0]
+	var n:Mesh=_meshes[1]
+	if m.get_surface_count()!=1 or n.get_surface_count()!=1:return 0.
+	var mat=m.surface_get_material(0)
+	if mat!=n.surface_get_material(0) or mat.get_shader_parameter("cell_limited_motion")==true:return 0.
+	var a=m.surface_get_arrays(0)
+	var b=n.surface_get_arrays(0)
+	for i in a.size():
+		if i!=Mesh.ARRAY_TEX_UV and a[i]!=b[i]:return 0.
+	var u:PackedVector2Array=a[Mesh.ARRAY_TEX_UV]
+	var v:PackedVector2Array=b[Mesh.ARRAY_TEX_UV]
+	if u.is_empty() or u.size()!=v.size():return 0.
+	for i in u.size():
+		if u[i].x!=v[i].x or absf(u[i].y-v[i].y-.5)>.00001:return 0.
+	return .5
+
 func link_ground(wash,reach=0):
 	grass_reach=reach
 	var args=OS.get_cmdline_user_args()
+	twin_v=woodland_pair() if grass_reach and "split_tufts" not in args else 0.
+	if not _meshes[0].surface_get_material(0).shader.code.contains("void vertex(){"):twin_v=0.
 	blade_shadows="blade_shadows" in args
 	carpet_grade=1 if "fans_f5" in args else 0 if "fans_old" in args else 3 if "fans_drift" in args else 2
 	drifts="thin_cover" not in args
@@ -387,6 +411,10 @@ func link_sills(ground):
 		sill_plants.append(mat)
 
 func cover_variant(src:String)->String:
+	if twin_v>0.:
+		# Reuse the compiled cover variant. Other patches have zero in
+		# this lane. A restricted planting uses both lanes for its pivot.
+		src=src.replace("void vertex(){","void vertex(){\n	if(!cell_limited_motion)UV.y-=INSTANCE_CUSTOM.b;")
 	var after="study_cloud=world_cloud_shade(study_cloud_position);"
 	if src.contains(after) and "dry_stalks" not in OS.get_cmdline_user_args():
 		src=src.replace("varying vec3 foliage_world;", """uniform sampler2D sill_page : filter_linear,repeat_disable;
@@ -766,6 +794,8 @@ func tuft(groups:Dictionary,k:int,p:Vector3,s:float,yaw:float,rim:bool,profile:i
 		spread=.73
 		width*=.74
 	var root:=p-Vector3.UP*(.034 if rim else .012)
+	var pair:=kind==1 and twin_v>0.
+	if pair:kind=0
 	if not groups.has(kind):groups[kind]=PackedFloat32Array()
 	if kind>=3 and kind<=8:
 		# Fan pivots are already at soil height. Upload the rigid transform
@@ -798,6 +828,7 @@ func tuft(groups:Dictionary,k:int,p:Vector3,s:float,yaw:float,rim:bool,profile:i
 		groups[kind].append_array(PackedFloat32Array([c,0.,d,root.x,0.,leaf_height,0.,root.y,-d,0.,c,root.z,phase,socket,0.,1.]))
 	else:
 		_layout._add_patch(groups[kind],_bounds[kind],root,yaw,Vector2(width,h),phase,0.)
+		if pair:groups[kind][-2]=twin_v
 	if kept>.63 and (k==4 or k==0 or k==2 or k==14):
 		var wave:=belt.get_noise_2d(p.x,p.z)
 		if bloom_style!=Bloom.SPARSE and p.x>501. and p.x<691. and p.z>310. and p.z<546. and kept>=.99:
