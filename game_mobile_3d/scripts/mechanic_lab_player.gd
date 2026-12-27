@@ -120,6 +120,7 @@ var hitstop_seconds := 0.0:
 			combo.impact_pause_left = 0.0
 var _pending_hitstop_serial := -1
 var _manual_melee_serial := -1
+var _aim_support_y := INF
 var _takeoff_attack_pressed := false
 var _landed_dive_serial := -1
 var _brake_run_motion := Vector2.ZERO
@@ -392,6 +393,8 @@ func _post_landing_step_interval() -> float:
 
 func _physics_process(delta: float) -> void:
 	var was_grounded := _grounded
+	if was_grounded:
+		_aim_support_y = global_position.y
 	# A landing pose can outlive its platform. Leave it before the parent
 	# re-arms double gravity and a second impact for the same attack.
 	if combo.phase == &"air_attack" and combo.serial == _landed_dive_serial and not has_ground_support():
@@ -809,6 +812,7 @@ func reset_actor() -> void:
 	if rifle != null:
 		rifle.release()
 	_manual_melee_serial = -1
+	_aim_support_y = INF
 	_auto_step.reset()
 	_crowd_support = Vector3.ZERO
 	_crowd_wall_contact = false
@@ -817,6 +821,14 @@ func reset_actor() -> void:
 	_crowd_push_off_available = true
 	_clear_crowd_slide()
 	super.reset_actor()
+
+# Keep the takeoff plane in the manual target search at the apex. The
+# actual muzzle position still determines pitch, reach and obstruction.
+func manual_aim_base() -> Vector3:
+	var base := global_position
+	if not _grounded and _jump_stage in ["JumpTakeoff", "JumpAirborne"]:
+		base.y = minf(base.y, _aim_support_y)
+	return base
 
 func keeps_manual_melee_aim(serial: int) -> bool:
 	return serial == _manual_melee_serial and not bow_equipped and not crossbow_equipped

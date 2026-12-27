@@ -1751,7 +1751,7 @@ func _on_bow_released(serial: int, charged: bool, target: Variant) -> void:
 	var clearance := Vector3(player.global_position.x, origin.y, player.global_position.z)
 	var close_point := Vector3.INF
 	if player.combat_requested:
-		var aim_point_3d: Vector3 = $Zombies.manual_elevation_point(player.global_position, origin, direction, Bow.AIM_RANGE)
+		var aim_point_3d: Vector3 = $Zombies.manual_elevation_point(player.manual_aim_base(), origin, direction, Bow.AIM_RANGE)
 		if aim_point_3d.is_finite():
 			# A close target can be underneath the posed arrow. Sweep outwards
 			# from the archer instead of sending a projectile backwards.
@@ -1856,7 +1856,7 @@ func _on_grounded_attack(index: int, clip: String, serial: int, sample_time: flo
 			aim.y = 0.0
 			if not aim.is_zero_approx():
 				direction = aim.normalized()
-		var aim_point_3d: Vector3 = $Zombies.manual_elevation_point(player.global_position, muzzle, direction, CrossPollinator.AIM_RANGE)
+		var aim_point_3d: Vector3 = $Zombies.manual_elevation_point(player.manual_aim_base(), muzzle, direction, CrossPollinator.AIM_RANGE)
 		if aim_point_3d.is_finite():
 			var along := (aim_point_3d - muzzle).dot(direction)
 			if along > 0.0:
