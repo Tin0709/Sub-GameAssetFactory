@@ -143,6 +143,7 @@ func park_lawns(yards):
 var batch=SurfaceTool.new()
 var bark_pass=false
 var orchard_flare=3
+var weathered=false
 func setup(m,t):
 	map=m
 	add_child(overview)
@@ -161,6 +162,7 @@ func setup(m,t):
 	canopy_mat.shader=preload("crown.gdshader")
 	var grain=m.mode=="World" and "plain_bark" not in args
 	var leaf_print=Ecology.canopy_print(grain)
+	weathered=map.mode=="World" and "straight_snag" not in args
 	orchard_flare=0 if not grain or "block_foot" in args else 2 if "split_foot" in args else 1 if "step_foot" in args else 3
 	canopy_mat.set_shader_parameter("root_lip",.495 if orchard_flare==0 else .301)
 	if grain:canopy_mat.set_shader_parameter("woodcut",1. if "dry_bark" in args else 2. if "flush_bark" in args else 3.)

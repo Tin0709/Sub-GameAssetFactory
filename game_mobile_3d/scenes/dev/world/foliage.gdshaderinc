@@ -33,6 +33,9 @@ void vertex(){
  if(stand_range(MODEL_MATRIX[3].xyz,MAIN_CAM_INV_VIEW_MATRIX[3].xyz)>0.)VERTEX=vec3(0.);
  float family=fract(dot(MODEL_MATRIX[3].xz,vec2(.731,.413)));
  float width=fract(dot(MODEL_MATRIX[3].xz,vec2(.175,.727)));
+ // Stunted snags keep only the forks above the walker. All pieces
+ // of a fork have one lower bound, including the broken tips at LOD 0.
+ if(blade==.0625 && UV2.x*MODEL_MATRIX[1].y<2.04)VERTEX=vec3(0.);
  // The near side of this crown may be hidden, leaving the apples on
  // its far side unsupported. UV.y is unused on fruit. Pass the depth of
  // the central leader at the fruit's height without adding an attribute.

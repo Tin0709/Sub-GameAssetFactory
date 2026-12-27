@@ -531,19 +531,21 @@ func run(w,path):
 				w.set_hour(m)
 				await snap(w,path,"%s-%04d"%[tag,m])
 		return
-	if "oak_portraits" in w.args:
+	if "oak_portraits" in w.args or "hardwoods" in w.args:
+		var forest="hardwoods" in w.args
 		var placed={}
 		# Prefer a moderate height on the edge of an open lot. Use the same
 		# stems with the custom and editor-only profiles.
 		for key in w.valley.flora.catalog:
-			var idx=posmod(hash(key),4)
+			var idx=3+posmod(hash(key),4) if forest else posmod(hash(key),4)
+			var species=idx if forest else 2
 			if placed.has(idx):continue
 			var group=w.valley.flora.catalog[key]
-			if not group.has(2):continue
-			for tree in group[2]:
+			if not group.has(species):continue
+			for tree in group[species]:
 				var root=tree.origin
 				var s=tree.basis.y.length()
-				if s<.83 or s>1.15 or root.y>9.:continue
+				if s<(.64 if forest else .83) or s>1.15 or root.y>(24. if forest else 9.):continue
 				var clear=true
 				for d in [3.,6.,9.,12.,15.]:
 					var test=root+Vector3(.6,0.,.8)*d
@@ -552,15 +554,19 @@ func run(w,path):
 						break
 				if not clear:continue
 				placed[idx]=root
-				print("OAK SITE ",idx," ",root)
+				print("TREE SITE ",idx," ",root," scale ",s)
 				for camera in [["face",Vector3(9.,4.97,12.),5.],["foot",Vector3(2.4,1.75,3.2),1.36],["crown",Vector3(4.2,7.,5.6),7.8]]:
+					if "snag" in w.args and idx!=6:continue
+					if "broad" in w.args and idx==6:continue
 					var eye=root+camera[1]*s
+					if "reverse" in w.args:eye=root+camera[1].rotated(Vector3.UP,PI*.5)*s
 					pose(w,[eye.x,eye.y,eye.z,root.x,root.y+s*camera[2],root.z])
 					for hour in ([390,930,1050,1260] if "hours" in w.args else [930]):
 						w.set_hour(hour)
 						await snap(w,path,"%s%d-%04d"%[camera[0],idx,hour])
 				break
 			if placed.size()==4:break
+		if placed.size()<4:push_error("Incomplete portraits "+str(placed.keys()))
 		return
 	if "blue_distance" in w.args:
 		# From a ridge in the playable forest to the lower valley, then back

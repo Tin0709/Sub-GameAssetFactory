@@ -15,6 +15,7 @@ func build(grove,id:int)->ArrayMesh:
 	if id>=8:fruit_tree(id)
 	elif id<2:pine(id)
 	elif id<6:hardwood(id)
+	elif g.weathered:storm()
 	else:
 		g.timber(.04,7.,0,.31,1.85,.38,bark.lightened(.07))
 		for j in 4:
@@ -50,6 +51,50 @@ func build(grove,id:int)->ArrayMesh:
 	if core>0:lods[.18]=full.slice(0,core*36)
 	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,data,[],lods)
 	return mesh
+
+# A broken leader over a living collar. The two primary limbs spring
+# from different heights and planes. End grain only where the bark tore.
+func splinter(start:Vector3,end:Vector3,root:float,tip:float,color:Color,clearance:=0.):
+	# A squared shaft, tapered towards the fracture. The join is
+	# embedded in the previous section, so no exposed axis-aligned cap.
+	var span=end-start
+	var axis=span.abs().max_axis_index()
+	var up=span.normalized()
+	var edge=(Vector3.FORWARD if axis==1 else Vector3.UP).cross(up).normalized()
+	var frame=Basis(edge,up,edge.cross(up))
+	var c=color.srgb_to_linear()
+	var a=g.base.get_mesh_arrays()
+	for index in a[Mesh.ARRAY_INDEX]:
+		var p:Vector3=a[Mesh.ARRAY_VERTEX][index]
+		var t=p.y+.5
+		var w=lerpf(root,tip,t)
+		var normal:Vector3=a[Mesh.ARRAY_NORMAL][index]
+		if normal.y==0.:normal.y=(root-tip)*.5/span.length()
+		g.batch.set_normal((frame*normal).normalized())
+		g.batch.set_uv2(Vector2(clearance,0.))
+		g.batch.set_uv(Vector2(.0625 if clearance>0. else 0.,[-1.,0.,-2.][axis]))
+		g.batch.set_color(c*(.81+.19*t))
+		g.batch.add_vertex(start+span*t+frame*Vector3(p.x*w,0.,p.z*w))
+
+func storm():
+	var pale=Color("89664e")
+	var split=Color("bc965c")
+	var twig=Color("604334")
+	splinter(Vector3(0.,6.31,0.),Vector3(.16,7.83,-.19),.485,.293,pale)
+	splinter(Vector3(0.,4.96,0.),Vector3(-.26,5.48,-1.28),.34,.262,bark,4.76)
+	splinter(Vector3(-.26,5.38,-1.25),Vector3(-.39,6.56,-1.92),.27,.147,twig,4.76)
+	splinter(Vector3(0.,3.58,0.),Vector3(1.31,3.86,.07),.38,.294,bark,3.37)
+	splinter(Vector3(1.23,3.77,.06),Vector3(1.84,4.6,.47),.312,.239,bark,3.37)
+	splinter(Vector3(1.78,4.52,.42),Vector3(2.64,4.87,.53),.241,.164,twig,3.37)
+	splinter(Vector3(-.08,5.78,.045),Vector3(-.9,6.44,.31),.266,.181,twig,5.58)
+	core=8
+	splinter(Vector3(1.8,4.54,.44),Vector3(1.85,5.31,.63),.151,.094,pale,3.37)
+	splinter(Vector3(-.25,5.46,-1.24),Vector3(-.68,5.51,-1.95),.175,.119,pale,4.76)
+	splinter(Vector3(.02,2.58,.04),Vector3(-.23,2.78,.74),.264,.173,twig,2.42)
+	splinter(Vector3(.204,7.63,-.2),Vector3(.231,8.15,-.231),.132,.081,split)
+	splinter(Vector3(-.163,6.36,.092),Vector3(-.216,7.052,.22),.193,.112,split)
+	splinter(Vector3(-.22,2.76,.72),Vector3(-.3,2.809,.834),.134,.091,split,2.42)
+	splinter(Vector3(2.56,4.835,.5),Vector3(2.83,5.02,.49),.108,.052,split,3.37)
 
 func flare(id:int):
 	# Roots are part of the same near mesh. The main post and walkable

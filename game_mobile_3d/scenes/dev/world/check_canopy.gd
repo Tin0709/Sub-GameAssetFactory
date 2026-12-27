@@ -8,6 +8,7 @@ func run():
 	root.add_child(grove)
 	grove.add_child(grove.overview)
 	grove.bark_pass=true
+	grove.weathered="straight_snag" not in OS.get_cmdline_user_args()
 	var faults=0
 	for id in range(7)+[8,9]:
 		var kit=preload("canopy.gd").new()
@@ -15,6 +16,7 @@ func run():
 		var ids=data[Mesh.ARRAY_INDEX]
 		var points=data[Mesh.ARRAY_VERTEX]
 		var uv=data[Mesh.ARRAY_TEX_UV]
+		var low=data[Mesh.ARRAY_TEX_UV2]
 		var boxes=[]
 		var fruit=0
 		var low_leaves=0
@@ -26,6 +28,11 @@ func run():
 				continue
 			var box=AABB(points[ids[n]],Vector3.ZERO)
 			for j in 36:box=box.expand(points[ids[n+j]])
+			if uv[ids[n]].x==.0625:
+				var height=low[ids[n]].x
+				if height<=0. or box.position.y<height:faults+=1
+				for j in 36:
+					if low[ids[n+j]].x!=height:faults+=1
 			if uv[ids[n]].x==.125:
 				if uv[ids[n]].y==-1.:arms.x+=1
 				if uv[ids[n]].y==-2.:arms.y+=1
