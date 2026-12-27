@@ -1412,7 +1412,8 @@ func _apply_contact(zombie: Zombie, point: Vector3, clip: String, index: int, se
 	# the same pulse at their damage fraction so the crowd remains legible.
 	var flash_peak := SPLASH_MULTIPLIER if splash else 1.0
 	var visual := zombie.take_hit(damage, direction, impulse, stagger,
-		float(strike.strength), death_strike, float(strike.get("push_duration", 0.0)), flash_peak, wait_for_pose)
+		float(strike.strength), death_strike, float(strike.get("push_duration", 0.0)), flash_peak, wait_for_pose,
+		strike.has("blast_velocity"))
 	var lethal := zombie.health <= 0
 	sabre_contact.emit(point, direction, clip, index, serial, lethal)
 	if not visual.is_empty():

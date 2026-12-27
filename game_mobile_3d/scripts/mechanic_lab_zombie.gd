@@ -3064,7 +3064,8 @@ func _landing_support_plane() -> Plane:
 
 func take_hit(amount: int, direction: Vector3, launch_impulse: Vector2 = DEFAULT_DEATH_IMPULSE,
 		stagger: float = MAX_POISE, knockback_strength: float = 500.0, death_strike := DeathStrike.GROUND,
-		push_duration := 0.0, flash_peak := 1.0, defer_visuals := false) -> Dictionary:
+		push_duration := 0.0, flash_peak := 1.0, defer_visuals := false,
+		blast_contact := false) -> Dictionary:
 	if health <= 0 or amount <= 0:
 		return {}
 	if _ledge_shift != Vector2.ZERO:
@@ -3128,7 +3129,12 @@ func take_hit(amount: int, direction: Vector3, launch_impulse: Vector2 = DEFAULT
 				var speed := _knockback.length()
 				var scale := speed / (KNOCKBACK_DECELERATION * push_duration)
 				_knockback *= scale
-				_knockback_deceleration = speed * scale / push_duration
+				if blast_contact:
+					# Feet absorb some chase momentum. Cap it relative to the push
+					# so a fast runner at the edge cannot reverse the blast.
+					var carry := get_real_velocity().slide(Vector3.UP) * 0.5
+					_knockback += carry.limit_length(minf(1.5, speed * scale * 0.25))
+				_knockback_deceleration = _knockback.length() / push_duration if blast_contact else speed * scale / push_duration
 			_knockback_control_left = KNOCKBACK_CONTROL_LOCK
 		_poise -= stagger
 		_poise_recovery_wait = POISE_RECOVERY_DELAY
