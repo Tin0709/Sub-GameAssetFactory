@@ -1,0 +1,94 @@
+extends SceneTree
+
+var failures := []
+
+func _initialize():
+	run.call_deferred()
+
+func check(condition: bool, message: String):
+	if not condition:
+		failures.append(message)
+
+func run():
+	var lab = load("res://scenes/dev/MechanicLab.tscn").instantiate()
+	root.add_child(lab)
+	current_scene = lab
+	lab._set_combat_audio(false)
+	var p = lab.player
+	p.scripted_input = true
+	var menu := lab.get_node("HUD/Weapon") as OptionButton
+	var group = lab.get_node("Zombies")
+	group._load_baby_assets()
+	check(group.prepare_mossy_wave(), "mossy assets")
+	for i in 15: await physics_frame
+	var slot = lab.Weapon.ROCKET_JUMPER
+	check(menu.get_item_text(slot) == "Rocket Jumper" and menu.get_item_icon(slot) != null, "selector")
+	menu.select(slot)
+	menu.item_selected.emit(slot)
+	if lab._equipped_weapon != slot:
+		quit(2)
+		return
+	var rifle = lab._rifle
+	for mode in ["idle", "walk", "run", "aim"]:
+		p.requested_run = mode == "run"
+		p.requested_direction = Vector2.DOWN if mode in ["walk", "run"] else Vector2.ZERO
+		p._q = mode == "aim"
+		p._c = p._q
+		var low := INF
+		var high := -INF
+		var worst := 0.0
+		var step := 0.0
+		var last := Vector3.ZERO
+		for i in 55:
+			await physics_frame
+			var pose: Transform3D = p.visual.global_transform.affine_inverse() * rifle.mount.global_transform
+			if i > 0: step = maxf(step, last.distance_to(pose * rifle.profile.tip))
+			last = pose * rifle.profile.tip
+			if i < 20: continue
+			low = minf(low, pose.basis.y.y)
+			high = maxf(high, pose.basis.y.y)
+			for right in [true, false]:
+				var grip := Vector3(0,-0.218,-0.21) if right else Vector3(-0.09,0.08,-0.22)
+				var bone = p.skeleton.find_bone("J_R_Hand" if right else "J_L_Hand")
+				var palm: Vector3 = p.skeleton.get_bone_global_pose(bone).origin
+				worst = maxf(worst, palm.distance_to(pose * grip))
+		print("POSE ", mode, " pitch ", low, " ", high, " grip ", worst, " tip_step ", step)
+		check(rifle.motion._mode.begins_with("idle/aim" if mode == "aim" else mode + "/"),mode)
+		check(worst < 0.19 and step < 0.21, "grip or transition " + mode)
+		if mode in ["walk", "run"]: check(high-low > 0.015, "frozen " + mode)
+		if mode == "aim": check(absf(high) < 0.01, "aim elevation")
+	var actors := []
+	for i in 4:
+		var position: Vector3 = p.global_position + Vector3([0.,1.,-1.,3.5][i],0,5)
+		group._spawn_at(position, p.global_position, p, lab.get_node("CombatEffects"), true, i==1, i==2)
+		var a = group.get_child(-1)
+		a._play_loop(a.IDLE)
+		a.set_physics_process(false)
+		actors.append(a)
+	for i in 4: await physics_frame
+	p.attack(true)
+	for i in 4: await physics_frame
+	check(rifle.shots == 1 and rifle.ammo == 0 and actors[0]._hit_index == 0, "flight time")
+	p.attack(false)
+	for i in 20: await physics_frame
+	check(rifle.rocket.detonated and rifle.rocket.fx.visible, "blast")
+	for i in 4:
+		var a = actors[i]
+		print("CONTACT ",i," ",a.health," ",a._hit_index," ",a.blast_velocity)
+		check(a._hit_index == (0 if i==3 else 1), "hit count " + str(i))
+		if i<3:
+			check(a.blast_velocity.x > 0 and a.blast_velocity.y > 0, "impulse " + str(i))
+			a.set_physics_process(true)
+	for i in 18: await physics_frame
+	for i in 3:
+		check(actors[i].ragdoll.running, "ragdoll " + str(i))
+	for i in 110: await physics_frame
+	check(rifle.ammo == 1 and rifle.reload_time < 0 and not rifle.rocket.fx.visible, "reload and cleanup")
+	for index in [lab.Weapon.COPPER, slot, lab.Weapon.SABRE]:
+		menu.select(index)
+		menu.item_selected.emit(index)
+		check(lab._equipped_weapon == index and rifle.motion.launcher == (index == slot), "switch " + str(index))
+		for i in 10: await physics_frame
+	print("ROCKET ", failures)
+	lab.free()
+	quit(int(not failures.is_empty()))
