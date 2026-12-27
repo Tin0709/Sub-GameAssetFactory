@@ -69,6 +69,9 @@ func run():
 			return
 		if record:frames.append(row)
 		if minute not in checks:continue
+		if "probe" in args:
+			print("PROBE ",minute," on ",sc._player_light.shadow_enabled," opacity ",sc._player_light.shadow_opacity," buffer ",sc.mist._lantern_grid().size()," add ",row.regions," sky ",sc.mist.has_sky_field())
+			if minute==1260:print("PROBE night ",row.mist)
 		var mismatch=[]
 		if not record:
 			var page=Clock.unpack(slabs,minute)

@@ -79,7 +79,7 @@ func lighting()->void:
 	var mins=lab.lighting.minutes
 	var power=0. if plan.market.aged or circuit not in [0,3] else 1.-smoothstep(345.,422.,mins)+smoothstep(1060.,1140.,mins)
 	var evening=0.
-	if lab.look and lab.look.wanted() and lab.look.pockets.stronger and lab.lens_id>0:
+	if lab.look and lab.look.wanted() and lab.look.pockets.stronger:
 		evening=preload("blue_hour.gd").phase(mins)
 	var inside=0. if plan.market.aged or circuit not in [0,1] else float(plan.market.mat.get_shader_parameter("night"))
 	for house in plan.pool:
@@ -115,9 +115,8 @@ func lighting()->void:
 		cast=Vector3.ZERO
 		if lab.look.pockets.stronger:
 			cast=Vector3(.010,.018,.020)*(1.-smoothstep(288.,408.,mins)+smoothstep(1100.,1205.,mins))
-			if lab.lens_id>0:
-				var wet=Vector3(.259,.077,.064)
-				cast=cast.lerp(wet,evening)
+			var wet=Vector3(.259,.077,.064)
+			cast=cast.lerp(wet,evening)
 	for receiver in [terrain.mat,terrain.park,terrain.flora.mat,terrain.flora.canopy_mat,terrain.flora.skyline]:
 		receiver.set_shader_parameter("night_return",cast)
 	if terrain.flora.viewer:terrain.flora.viewer.night_at(cast)

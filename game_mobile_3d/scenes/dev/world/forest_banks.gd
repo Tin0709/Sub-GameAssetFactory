@@ -14,6 +14,28 @@ var current=Vector2.INF
 var mix=0.
 var last_scatter=Vector3.INF
 var valley
+# F5 lantern air uses a 12 m cube of half-height solid voxels. The
+# county height samples are continuous solid columns up to the soil.
+# Rebuild only on a metre crossing. Leave vegetation to the shadow map.
+var header=Vector4.INF
+var occupied=PackedByteArray()
+func blockers(source:Vector3,strength:float)->PackedByteArray:
+	if strength<=0. or not source.is_finite() or not is_finite(strength):return PackedByteArray()
+	var first=Vector3i(source.round())-Vector3i(6,6,6)
+	var stamp=Vector4(first.x,first.y,first.z,minf(1.,strength))
+	if stamp==header:return occupied
+	var next=PackedByteArray()
+	next.resize(16+144*4)
+	for k in 4:next.encode_float(4*k,stamp[k])
+	for z in 12:
+		for x in 12:
+			var top=valley.ground(first.x+x+.5,first.z+z+.5)
+			var halves=clampi(roundi((top-first.y)*2.),0,24)
+			next.encode_u32(16+4*(z*12+x),(1<<halves)-1)
+	header=stamp
+	occupied=next
+	return occupied
+
 var stronger=false
 var regular=true
 
@@ -94,7 +116,7 @@ func follow(p:Vector2,volume,row,force:bool):
 		bank.extinction_per_meter=source.extinction_per_meter
 		bank.scatter_multiplier=source.scatter_multiplier
 		if stronger and row.night:
-			bank.scatter_multiplier=Vector3(1.18,1.62,2.64)
+			bank.scatter_multiplier=Vector3(1.61,1.92,1.72)
 			bank.radii_m=Vector3(8.8,2.6,9.6)
 		else:bank.radii_m=source.radii_m
 		volume.set_local_region(pool,mix*row.regions.x)

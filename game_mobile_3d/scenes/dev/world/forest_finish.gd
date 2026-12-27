@@ -52,6 +52,7 @@ var seen_lots={}
 var compiled={}
 var cached_sun=[]
 var cached_lamp=0.
+var cached_shadow=[]
 var original_plants={}
 const BLADE=["grass_blade_gain","study_grass_shadow_height","study_grass_shadow_tip_taper","study_grass_shadow_footprint","study_grass_shadow_wind","study_grass_sunlight_stability","study_grass_direct_light","study_grass_night_albedo"]
 var elapsed=0.
@@ -111,6 +112,9 @@ func setup(w):
 	w.camera.add_child(mist)
 	mist.setup()
 	pockets.setup(w.valley,w.args)
+	mist.lantern_light=_player_light
+	mist.lantern_blockers=pockets.blockers
+	cached_shadow=Track.read_values(_player_light,Clock.TORCH+["shadow_opacity"])
 	fog_on="dry_walk" not in w.args
 	mist.compositor_owned=owns
 	mist.medium_state=air_ready
@@ -221,6 +225,7 @@ func leave():
 	level.get_viewport().use_hdr_2d=original_hdr
 	Track.write_values(level.lighting.sun,Clock.SHADOW,cached_sun)
 	_player_light.omni_attenuation=cached_lamp
+	Track.write_values(_player_light,Clock.TORCH+["shadow_opacity"],cached_shadow)
 	for plant in original_plants:
 		for key in original_plants[plant]:
 			plant.set_shader_parameter(key,original_plants[plant][key])
@@ -297,6 +302,8 @@ func sky_depth(env,sky):
 func light_guide():
 	var l=row.light
 	Track.write_values(_player_light,Track.LAMP,l[2])
+	var shadow=row.get("torch",cached_shadow)
+	Track.write_values(_player_light,Clock.TORCH+["shadow_opacity"],shadow)
 	_player_light.strength=l[2][0] if l[2][4] else 0.
 	if not _player_light.enabled or level.lens_id==2:
 		_player_light.hide()
@@ -357,9 +364,18 @@ func sync():
 		env.sky=forest_sky
 		env.background_mode=Environment.BG_COLOR
 	var center=row.sky_rgb
+	var vert=row.poles[0]
+	var horiz=row.poles[1]
+	if pockets.stronger and not wide:
+		var t=preload("blue_hour.gd").phase(lamp.minutes)
+		var weight=.44 if "ember" in level.args else .94 if "starlit" in level.args else .71
+		var fill=Vector3(.41,.305,.32)
+		center=center.lerp(fill,t*weight)
+		vert=vert.lerp(fill*SkyRecipe.VERTICAL,t*weight)
+		horiz=horiz.lerp(fill*SkyRecipe.HORIZONTAL,t*weight)
 	if center!=sky_key:
 		sky_key=center
-		for pair in [["center",center],["vertical",row.poles[0]],["horizontal",row.poles[1]]]:
+		for pair in [["center",center],["vertical",vert],["horizontal",horiz]]:
 			forest_sky.sky_material.set_shader_parameter(pair[0],pair[1])
 	light_guide()
 	var fx=row.fx
@@ -411,6 +427,11 @@ func update_fog(dt:=0.):
 		elif pockets.stronger and _player_light.visible:
 			var hue=_player_light.light_color
 			settings.player_light_color=Vector3(hue.r,hue.g,hue.b)
+		if pockets.stronger and settings.has("linear_scatter_rgb"):
+			var n=1.-smoothstep(4.9,6.2,hour)+smoothstep(18.35,19.8,hour)
+			var green=Vector3(.158,.198,.204)
+			settings.linear_scatter_rgb=settings.linear_scatter_rgb.lerp(green,n*.74)
+			if settings.has("depth_scatter_color"):settings.depth_scatter_color*=1.-.48*n
 		mist.publish(settings,foot,row.base+plane-row.spawn_y,elapsed,true,row.radius)
 	pockets.follow(Vector2(foot.x,foot.z),mist,row,refresh)
 	if _player_light.visible:mist.set_warm_emitter(_player_light.global_position)

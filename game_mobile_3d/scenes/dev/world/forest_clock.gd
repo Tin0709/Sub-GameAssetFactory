@@ -4,6 +4,7 @@ const Track=preload("../map_and_gameplay/forest_track.gd")
 const FILE="user://creek_gameplay_03.bin"
 const MORE=["ambient_light_source","ambient_light_sky_contribution","tonemap_mode","tonemap_white","adjustment_enabled","adjustment_brightness","fog_enabled","fog_mode","fog_sky_affect","fog_density","fog_sun_scatter","glow_hdr_scale","glow_hdr_luminance_cap","glow_strength","glow_blend_mode","reflected_light_source"]
 const FX=["_review_strength","_air_bloom","_air_response","_air_spread","_bloom_shadow_support","_bloom_local_response","_bloom_prefilter","_coherent_bloom_source","_scene_edge"]
+const TORCH=["shadow_bias","shadow_normal_bias","shadow_blur","shadow_enabled"]
 const SHADOW=["shadow_bias","shadow_normal_bias","directional_shadow_max_distance","directional_shadow_mode","directional_shadow_blend_splits","directional_shadow_split_1","directional_shadow_split_2","directional_shadow_split_3","directional_shadow_fade_start","light_angular_distance"]
 const SIGNALS=["reference_hour","local_exposure_mix_scale","local_exposure_shadow_lift","green_shadow_exposure_trim","reference_finish_mix_scale","daylight_exposure_neighborhood_weight","lantern_exposure_amount","shadow_color_detail_weight","daylight_shadow_grade_weight","daylight_green_grade_weight","daylight_shadow_luminance","daylight_shadow_edge_contrast","night_soft_bloom_weight","twilight_soft_bloom_weight","daylight_bloom_diffusion_weight","daylight_air_chroma","daylight_shade_retention"]
 const SCALES=["zoom_exposure_guide","bloom_diffusion","display_edge_strength","humid_depth","daylight_haze","humid_light","daylight_haze_spill"]
@@ -24,7 +25,9 @@ static func read(level):
 	for key in SIGNALS:values[key]=sc.call(key)
 	for key in SCALES:values[key]=sc._lighting_scale(key)
 	values["zoom"]=sc.zoom_exposure_blur_scale(14.5)
-	return {"light":light,"sky":before,"fx":Track.read_values(fx,FX),"sun":Track.read_values(level.get_node("Sun"),SHADOW),
+	var point=Track.read_values(sc._player_light,TORCH)
+	point.append(sc._player_light.shadow_opacity if sc._player_light.shadow_enabled else 0.)
+	return {"torch":point,"light":light,"sky":before,"fx":Track.read_values(fx,FX),"sun":Track.read_values(level.get_node("Sun"),SHADOW),
 		"mist":mist,"signals":values,"base":sc.mist._base,"lut":env.adjustment_color_correction.resource_path,
 		"scatter":scatter,"regions":Vector3(sc.mist._local_gain,sc.mist._other_local_gain,sc.mist._additional_gain),
 		"night":sc.mist._additional_region==level.night_mist_region,
@@ -58,7 +61,7 @@ const SOURCES=[
 	"assets/graphics/biomes/forest_reference.tres","assets/graphics/biomes/forest_overcast.tres",
 	"assets/graphics/biomes/grass_blade_daylight.tres"]
 static func signature():
-	var keys=PackedStringArray(["clock4.1",Engine.get_version_info().string])
+	var keys=PackedStringArray(["clock4.2",Engine.get_version_info().string])
 	for path in SOURCES:
 		var digest=FileAccess.get_sha256("res://"+path)
 		if digest.is_empty():return ""

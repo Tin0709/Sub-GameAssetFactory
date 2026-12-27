@@ -1099,7 +1099,9 @@ func run(w,path):
 			if "select" in w.args and spot not in w.args:continue
 			fog_camera(w,spot)
 			await wait_frames(24)
-			for m in ([390,720,1050,1180,1260,0] if "hours" in w.args else [1260]):
+			var test_hours=[390,720,1050,1180,1260,0] if "hours" in w.args else [1260]
+			if "dusk" in w.args:test_hours=[1110,1140,1160,1180,1200,1230,1260]
+			for m in test_hours:
 				w.set_hour(m)
 				await snap(w,path,"%s-%04d"%[spot,m])
 		return

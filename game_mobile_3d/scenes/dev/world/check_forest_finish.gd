@@ -38,6 +38,30 @@ func check_crossing(look):
 	look.last_y=INF
 	look.update_fog()
 
+func check_mask(look):
+	var bank=look.pockets
+	var first=bank.blockers(Vector3(682.,2.,390.),.86)
+	var original=first.duplicate()
+	var samples=0
+	for target in [Vector2(-426.,-514.),Vector2(-465.,205.),Vector2(682.,390.)]:
+		var x=target.x
+		var z=target.y
+		var lamp=Vector3(x,bank.valley.ground(x,z)+1.4,z)
+		var mask=bank.blockers(lamp,.86)
+		check_value("voxel length",mask.size(),592)
+		check_value("shadow",is_equal_approx(mask.decode_float(12),.86),true)
+		var base=lamp.round()-Vector3.ONE*6.
+		for i in 3:check_value("origin",mask.decode_float(i*4),base[i])
+		for k in 144:
+			var bits=mask.decode_u32(16+k*4)
+			var soil=bank.valley.ground(base.x+k%12+.5,base.z+floori(k/12.)+.5)
+			for j in 24:
+				check_value("solid",bool(bits&(1<<j)),base.y+.25+j*.5<soil)
+				samples+=1
+	check_value("mask immutable",first,original)
+	check_value("no shadow",bank.blockers(Vector3.ZERO,0.).size(),0)
+	print("PROOF solid samples ",samples)
+
 func transitions(w):
 	var look=w.look
 	if "maple" in OS.get_cmdline_user_args():w.teleport(-177,167)
@@ -142,6 +166,8 @@ func run():
 			check_keys(w.lighting.sun,Clock.SHADOW,row.sun)
 			check_keys(env,Track.SKY,row.light[1])
 			check_keys(look._player_light,Track.LAMP,row.light[2])
+			check_keys(look._player_light,Clock.TORCH+["shadow_opacity"],row.torch)
+			check_value("mist grid",look.mist._lantern_grid().size(),592 if row.torch[3] and row.light[2][4] and row.mist.player_light_weight>0. else 0)
 			check_value("sky",env.sky.sky_material.get_shader_parameter("center"),row.sky_rgb)
 			check_value("lut",env.adjustment_color_correction.resource_path,row.lut)
 			check_value("mist",look.mist.effect.snapshot().ready,true)
@@ -203,6 +229,17 @@ func run():
 	w.set_hour(1260)
 	await frames(9)
 	check_crossing(look)
+	check_mask(look)
+	w.set_hour(1180)
+	for i in [1,0,1,2,0]:
+		w.air_choice(i)
+		await frames(6)
+		if i==2:continue
+		var c=w.camera.environment.sky.sky_material.get_shader_parameter("center")
+		check_value("blue hour center",c==look.row.sky_rgb,i==0)
+		check_value("blue hour scattering",look.mist._profile.linear_scatter_rgb==look.row.mist.linear_scatter_rgb,i==0)
+	w.set_hour(1260)
+	await frames(6)
 	for on in [false,true]:
 		var key=InputEventKey.new()
 		key.pressed=true
@@ -210,6 +247,7 @@ func run():
 		w._unhandled_input(key)
 		await frames(6)
 		check_value("lamp",look._player_light.visible,on)
+		check_value("lantern grid Y",look.mist._lantern_grid().size(),592 if on else 0)
 		check_value("air",look.mist._profile.player_light_weight>0.,on)
 	if "hud" in OS.get_cmdline_user_args():
 		root.get_texture().get_image().save_jpg(OS.get_cmdline_user_args()[0]+"/hud.jpg",.94)
