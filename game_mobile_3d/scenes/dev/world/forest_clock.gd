@@ -33,14 +33,60 @@ static func read(level):
 		"order":sc.phase_finish.source_order,"radius":sc.mist._radius,"tile":sc.mist.screen_tile_pixels,
 		"noise":sc.mist.noise_strength,"kernel":sc.mist.recovered_point_kernel}
 
+# Keep the whole day addressable without retaining 1,440 deep dictionaries.
+# Slabs are independent so scrubbing the dial does not seek through the day.
+const STEP=15
+const PACKED="user://creek_gameplay_04.bin"
+static func pack_day(frames):
+	var slabs=[]
+	for first in range(0,1440,STEP):
+		var raw=var_to_bytes(frames.slice(first,first+STEP))
+		slabs.append([raw.size(),raw.compress(FileAccess.COMPRESSION_ZSTD)])
+	return slabs
+
+static func store_day(frames):
+	var slabs=pack_day(frames)
+	for first in range(0,1440,STEP):
+		var seen=unpack(slabs,first)
+		if seen.size()!=STEP:return false
+		for j in STEP:
+			if frames[first+j]!=seen[j]:return false
+	var file=FileAccess.open(PACKED+".partial",FileAccess.WRITE)
+	if not file:return false
+	file.store_var(slabs)
+	file.flush()
+	if file.get_error()!=OK:return false
+	file.close()
+	return DirAccess.rename_absolute(ProjectSettings.globalize_path(PACKED+".partial"),ProjectSettings.globalize_path(PACKED))==OK
+
+static func unpack(slabs,minute):
+	var part=slabs[int(minute/STEP)]
+	if not part is Array or part.size()!=2 or not part[0] is int or part[0]<1 or part[0]>1048576 or not part[1] is PackedByteArray:return []
+	var decoded=part[1].decompress(part[0],FileAccess.COMPRESSION_ZSTD)
+	if decoded.size()!=part[0]:return []
+	var block=bytes_to_var(decoded)
+	if not block is Array or block.size()!=STEP:return []
+	return block
+
 static func local():
-	if not OS.has_feature("editor") or not FileAccess.file_exists(FILE):return []
+	if not OS.has_feature("editor"):return []
+	if FileAccess.file_exists(PACKED):
+		var source=FileAccess.open(PACKED,FileAccess.READ)
+		if not source:return []
+		var slabs=source.get_var(false)
+		if slabs is Array and slabs.size()*STEP==1440 and not unpack(slabs,720).is_empty():return slabs
+	if not FileAccess.file_exists(FILE):return []
 	var file=FileAccess.open_compressed(FILE,FileAccess.READ,FileAccess.COMPRESSION_ZSTD)
 	if not file:return []
 	var frames=file.get_var(false)
 	if not frames is Array or frames.size()!=1440:return []
 	for row in frames:
-		if not row is Dictionary or not row.has_all(["scatter","regions","night","poles","mist","light","fx","sky","sun","signals","sky_rgb","lut","tile","order","radius","spawn_y","base","noise","kernel"]):return []
-		if row.lut!="res://assets/graphics/meadow_daylight_v5/day_balanced.res" or row.sky.size()!=Track.SKY.size()+MORE.size():return []
-		if row.light.size()!=12 or row.fx.size()!=FX.size() or row.sun.size()!=SHADOW.size() or row.mist.is_empty():return []
-	return frames
+		if not valid(row):return []
+	if store_day(frames):print("Clock compressed · verified 1440 original samples")
+	return pack_day(frames)
+
+static func valid(row):
+	if not row is Dictionary or not row.has_all(["scatter","regions","night","poles","mist","light","fx","sky","sun","signals","sky_rgb","lut","tile","order","radius","spawn_y","base","noise","kernel"]):return false
+	if row.lut!="res://assets/graphics/meadow_daylight_v5/day_balanced.res" or row.sky.size()!=Track.SKY.size()+MORE.size():return false
+	if row.light.size()!=12 or row.fx.size()!=FX.size() or row.sun.size()!=SHADOW.size() or row.mist.is_empty():return false
+	return true

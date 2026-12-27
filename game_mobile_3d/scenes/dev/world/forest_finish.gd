@@ -27,6 +27,17 @@ var active=false
 var grade_review:
 	get:return self
 var rows=[]
+var slice=[]
+var block=-1
+
+func sample(minute:int):
+	var slot=int(minute/Clock.STEP)
+	if slot!=block:
+		slice=Clock.unpack(rows,minute)
+		block=slot
+	if slice.is_empty():return {}
+	return slice[minute%Clock.STEP]
+
 var row={}
 var hour=12.
 var enabled=true
@@ -73,7 +84,8 @@ func setup(w):
 	if not w.meter.effect or not w.meter.halo or not w.lighting.active:return
 	rows=Clock.local()
 	if rows.is_empty():return
-	row=rows[720]
+	row=sample(720)
+	if not Clock.valid(row):return
 	_exposure_effect=Bloom.new()
 	_exposure_compositor=Compositor.new()
 	_exposure_compositor.compositor_effects=[_exposure_effect]
@@ -97,7 +109,7 @@ func setup(w):
 	cached_sun=Track.read_values(w.lighting.sun,Clock.SHADOW)
 	cached_lamp=_player_light.omni_attenuation
 	enabled="creek_air" not in w.args
-	print("FOREST clock ",rows.size()," original HDR ",original_hdr)
+	print("FOREST clock ",rows.size()*Clock.STEP," original HDR ",original_hdr)
 
 func owns(c):return c==_exposure_compositor
 
@@ -189,6 +201,11 @@ func wanted():
 
 func sync():
 	if not wanted():return
+	if not Clock.valid(sample(level.lighting.minutes%1440)):
+		enabled=false
+		leave()
+		push_warning("Invalid gameplay clock block, keeping valley lighting")
+		return
 	active=true
 	var lamp=level.lighting
 	var sun=lamp.sun
@@ -198,7 +215,7 @@ func sync():
 	level.get_viewport().use_hdr_2d=true
 	camera.compositor=_exposure_compositor
 	hour=(lamp.minutes%1440)/60.
-	row=rows[lamp.minutes%1440]
+	row=sample(lamp.minutes%1440)
 	var l=row.light
 	var axis=sun.basis
 	Track.write_values(sun,Track.LIGHT,l[0])

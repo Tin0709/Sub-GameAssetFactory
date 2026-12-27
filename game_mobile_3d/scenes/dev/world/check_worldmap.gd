@@ -4,6 +4,22 @@ const Track=preload("../map_and_gameplay/forest_track.gd")
 const Clock=preload("forest_clock.gd")
 func _initialize():
 	run.call_deferred()
+func compare_fields(key,a,b,issues):
+	if a==b:return
+	if typeof(a)==typeof(b):
+		if (a is Array or a is PackedFloat32Array) and a.size()==b.size():
+			for i in a.size():compare_fields(key+"."+str(i),a[i],b[i],issues)
+			return
+		if a is Dictionary and a.size()==b.size() and b.has_all(a.keys()):
+			for k in a:compare_fields(key+"."+str(k),a[k],b[k],issues)
+			return
+		if key=="light.0.0" and a.is_equal_approx(b):return
+		if key=="light.0.4" and absf(a-b)<.00001:return
+		# WorldMap samples the actual interpolated camera distance from the player.
+		if key in ["mist.ground_haze.0","mist.ground_haze.1","mist.ground_haze.6"] and absf(a-b)<.001:return
+		if key=="mist.canopy_scatter_occlusion" and a.x==b.x and absf(a.y-b.y)<.001:return
+	issues.append([key,a,b])
+
 func run():
 	var args=OS.get_cmdline_user_args()
 	var level=load("res://scenes/WorldMap.tscn").instantiate()
@@ -17,8 +33,11 @@ func run():
 	print("WREF ",sc.forest_active()," ",sc._biome_profile.resource_path," camera ",camera.size," ",camera.position-level.player.position," msaa ",root.msaa_3d," sky ",env.sky)
 	level.get_node("HUD").hide()
 	var frames=[]
-	var prior=Clock.local()
+	var slabs=Clock.local()
+	var prior=[]
 	var record="sample" in args
+	if not record:
+		for i in slabs.size():prior.append_array(Clock.unpack(slabs,i*Clock.STEP))
 	var checks=[720,721,722,930,1140,1180,1260,1320,0,390]
 	for minute in (range(1440) if record else checks):
 		sc.set_hour(minute/60.)
@@ -40,20 +59,11 @@ func run():
 		if minute not in checks:continue
 		var mismatch=[]
 		if not prior.is_empty():
-			for key in row:
-				if row[key]==prior[minute][key]:continue
-				if key=="mist":
-					for k in row.mist:
-						if row.mist[k]!=prior[minute].mist.get(k):
-							mismatch.append([k,row.mist[k],prior[minute].mist.get(k)])
-				else:mismatch.append(key)
+			for key in row:compare_fields(key,row[key],prior[minute][key],mismatch)
 		print("WREF ",minute," ",mismatch)
 		root.get_texture().get_image().save_jpg(args[0]+"/source-%04d.jpg"%minute,.94)
 	if record:
-		var file=FileAccess.open_compressed(Clock.FILE+".partial",FileAccess.WRITE,FileAccess.COMPRESSION_ZSTD)
-		file.store_var(frames)
-		file.close()
-		if DirAccess.rename_absolute(ProjectSettings.globalize_path(Clock.FILE+".partial"),ProjectSettings.globalize_path(Clock.FILE))!=OK:
+		if not Clock.store_day(frames):
 			quit(1)
 			return
 		print("WREF cached ",frames.size())

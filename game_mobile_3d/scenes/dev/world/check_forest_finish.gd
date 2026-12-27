@@ -29,16 +29,15 @@ func run():
 		quit(1)
 		return
 	var look=w.look
-	var src=look.rows
+	var src=Clock.local()
 	var count=0
 	for loc in [[-426,-514],[682,390],[-52,10]]:
 		w.teleport(loc[0],loc[1])
 		for h in [0,390,720,721,930,1050,1140,1180,1260,1320,1440]:
 			w.set_hour(h)
 			await frames(9)
-			var row=src[h%1440]
+			var row=Clock.unpack(src,h%1440)[h%Clock.STEP]
 			var env=w.camera.environment
-			if h in [720,721]:print("PROOF time ",h)
 			check_value("clock",look.hour,(h%1440)/60.)
 			check_keys(w.lighting.sun,Track.LIGHT,row.light[0])
 			check_keys(w.lighting.sun,Clock.SHADOW,row.sun)
