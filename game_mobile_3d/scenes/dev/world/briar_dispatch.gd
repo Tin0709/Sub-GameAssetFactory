@@ -24,7 +24,8 @@ static func build(p):
 static func lift(p):
 	# Outside town contact coverage. Short bearers lift the bundle above
 	# the gravel and leave daylight under the fork entrances.
-	p.box(0,.0045,0,4.198,.007,1.041,"776049")
+	p.box(0,.003,0,4.128,.006,1.013,"968870")
+	p.box(0,.006,0,3.978,.007,.858,"807057")
 	for x in [-1.54,1.54]:
 		p.box(x,.008,0,.274,.01,1.166,"544533")
 		p.box(x,.082,0,.201,.164,1.192,"835334")

@@ -19,6 +19,9 @@ static func build(county):
 		# both wheel tracks avoids painting through open arches.
 		p.box(0,.003,0,1.679,.006,3.86,"665c50")
 		p.box(0,.009,0,1.495,.007,3.63,"51473e")
+		for s in [-1,1]:
+			for end in [-1.,1.]:
+				p.box(s*.764,.008,end*(1.39 if not west else 1.36),.302,.016,.382,"332e2a")
 		if west:
 			preload("mill_cars.gd").wagon(p,"648084",true)
 		else:
@@ -51,6 +54,19 @@ static func build(county):
 		p.frame=lot
 		bumpers(p,s)
 	p.frame=lot
+	# Two surviving shade trees inside the old pasture fence, clear of
+	# both sight triangles. The sign stands in the wide sunnier gap.
+	for row in [[-680.36,14.71,9.89,3],[-653.51,14.55,7.84,2]]:
+		var pt=Vector3(row[0],-.06,row[1])
+		p.terrain.flora.street_tree(pt,row[2],.95,false,row[3])
+		var local=lot.affine_inverse()*pt
+		p.wall(local.x,1.98,local.z,.48,4.05,.48)
+	# Scale guide on the inbound side. Driver reads it through the gap.
+	p.box(-3.26,.596,10.51,.107,1.26,.137,WOOD)
+	p.box(-3.26,1.229,10.51,1.127,.398,.125,TEAL)
+	p.box(-3.26,1.025,10.51,1.126,.044,.124,GOLD)
+	county.road_label("SCALE",Vector3(-3.26,1.238,10.585),.0067)
+	p.wall(-3.26,.711,10.51,.309,1.46,.214)
 
 static func weigh_walk(p):
 	# Align the 1.56 m slab joints with the existing apron and flare

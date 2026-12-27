@@ -713,6 +713,12 @@ func check_blocked_chase(group: Node) -> void:
 	if zombie.global_position.z <= last_position.z + 0.4:
 		failures.append("A blocked zombie did not resume when the wall was removed")
 	# Keep the packed retry and hidden-target checks in a lane with no side route.
+	# Residual player motion from the melee fixture changes the approach
+	# angle and can wake a retry. Hold a centered target until the hidden walk.
+	var player: CharacterBody3D = lab.player
+	var player_origin := player.global_position
+	player.set_physics_process(false)
+	player.global_position = Vector3(0.0, 0.0, 0.4)
 	var lane := Node3D.new()
 	lab.add_child(lane)
 	var side_shape := BoxShape3D.new()
@@ -762,9 +768,6 @@ func check_blocked_chase(group: Node) -> void:
 	screen.add_child(screen_shape)
 	screen.position = Vector3(0, 1, -1.0)
 	lab.add_child(screen)
-	var player: CharacterBody3D = lab.player
-	var player_origin := player.global_position
-	player.set_physics_process(false)
 	for i in 8:
 		await physics_frame
 	var last_seen: Vector3 = zombie._last_seen_position
