@@ -12,6 +12,20 @@ var loaded={}
 var border=Node3D.new()
 var ground_material=ShaderMaterial.new()
 
+# A single bright five-metre sample at the playable limit must not
+# paint a straight strip hundreds of metres into the background. Keep
+# the contact row exact, then widen the support with distance. Paint
+# only, so the seeded trees, waterline and walking surface never move.
+static func clearing_ink(weights:PackedFloat32Array,i:int,d:float)->float:
+	if d<=0. or d>=160.:return weights[i]
+	var width=minf(12.,1.+d*.31)
+	var r=floori(width)
+	var sum=0.
+	for k in range(-r,r+1):
+		sum+=weights[clampi(i+k,0,weights.size()-1)]*(width-absi(k))
+	var avg=sum/(width*(1.+2.*r)-r*(r+1.))
+	return lerpf(weights[i],avg,smoothstep(0.,17.,d))
+
 func build(world):
 	add_child(border)
 	var shader=ground_material
@@ -62,6 +76,10 @@ func build(world):
 			outflow(world.flora,a+along*(stream-a.dot(along)),along,away,vertical,args)
 		var count=int(span/5.)+1
 		var stride=400 if "wide_folds" in args else 80 if "short_folds" in args else int(span/10.)
+		var openings=PackedFloat32Array()
+		for i in count:
+			var line=a+along*5.*i
+			openings.append(0. if world.kind(line.x,line.y) in [1,15] else 1.)
 		var near_roots={}
 		var rows=[]
 		for start in range(0,count-1,stride):rows.append(PackedFloat32Array())
@@ -85,9 +103,11 @@ func build(world):
 				var across=p.dot(along)
 				var lane=absf(across-road)
 				var brook=absf(bank)
-				var clearing=0. if world.kind(line.x,line.y) in [1,15] else 1.-smoothstep(21.,133.,d)
-				if brook<41.:clearing*=1.-.47*smoothstep(3.,73.,d)
-				if clearing>0.:clearing*=1.-.27*smoothstep(0.,54.,d)*sin(.172*p.x+.087*p.y)
+				var spread=1.-smoothstep(21.,133.,d)
+				if brook<41.:spread*=1.-.47*smoothstep(3.,73.,d)
+				if spread>0.:spread*=1.-.27*smoothstep(0.,54.,d)*sin(.172*p.x+.087*p.y)
+				var clearing=openings[i]*spread
+				var ground_ink=clearing_ink(openings,i,d)*spread if spread>0. and brook>18. and lane>10. else clearing
 				var water=-1.55 if side==0 else -4.05
 				if world.kind(line.x,line.y)==4:edge=maxf(edge,water)
 				var ridge=sin(.014*p.x+.024*p.y)+.69*cos(.022*p.x-.012*p.y)+.45*sin(.041*p.y+.039*p.x)
@@ -101,7 +121,7 @@ func build(world):
 				var j=points.size()
 				points.append(Vector3(p.x,height,p.y))
 				paint.append(Vector2(d,side))
-				surface.append(Vector2(bank,clearing))
+				surface.append(Vector2(bank,ground_ink))
 				if i>0 and band>0:
 					if d<168. and not sparse:
 						for sample in ceili((d-BANDS[band-1])*.102):

@@ -118,15 +118,19 @@ void sky(){
        if(forest_irradiance && dip>.009 && folded<.105){
           float flight=smoothstep(.009,.128,dip);
           float cover=mist(steps*7.83+vec2(-14.,4.));
-          float lip=folded+.003;
+          float valley=smoothstep(.049,.20,dip);
+          float lip=folded+.003+.25*dip*valley;
           float shoulder=.031+.052*cover+.008*canopy+.005*crown;
           float spur=.004+.028*sweep+.013*(1.-saddle)+.008*canopy+.003*crown;
-          float depth=smoothstep(-.003,.056,lip);
+          // At the sides of the frame, terrain reaches higher up the sky.
+          vec2 span=SCREEN_UV-.5;
+          float taper=smoothstep(.043,.26,dot(span,span));
+          float depth=smoothstep(-.03,.065,lip-.32*dip*taper);
           float edge=1.-smoothstep(shoulder-border,shoulder+border,lip);
           float forest=1.-smoothstep(spur-border,spur+border,lip);
           vec3 pine=valley_air*vec3(.22,.47,.46);
           vec3 shade=mix(valley_air,pine,.52+.42*forest);
-          color=mix(color,shade,flight*depth*(.54*edge+.44*forest));
+          color=mix(color,shade,flight*depth*(.59*edge+.4*forest));
        }
        if(basin>0.){
           float spur=.003+.046*mist(steps*6.4+vec2(-5.,6.))+.012*canopy+.004*crown;

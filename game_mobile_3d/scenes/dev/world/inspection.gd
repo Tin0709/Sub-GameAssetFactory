@@ -1243,6 +1243,60 @@ func run(w,path):
 			var data=preload("forest_clock.gd").blade_profile(plant)
 			print("STALK ",i," ",data)
 		return
+	if "flight_sweep" in w.args:
+		pose(w,[-305.,210.,-85.,-249.,26.,-507.])
+		w.set_hour(1180 if "dusk" in w.args else 720)
+		await wait_frames(32)
+		var previous=PackedByteArray()
+		var prev_y=0.
+		var peak=0.
+		var jump=0.
+		var worst=0.
+		var moment=0
+		for i in 181:
+			w.fly.y=59.+520.*sin(PI*i/180.)
+			await RenderingServer.frame_post_draw
+			var viewport=w.get_viewport()
+			var frame=viewport.get_texture().get_image()
+			if i in [0,10,24,48,85,178]:
+				preload("review_color.gd").display(frame,viewport.use_hdr_2d).save_jpg(path+("/air-%03d.jpg"%i),.93)
+			frame.resize(48,27,Image.INTERPOLATE_TRILINEAR)
+			frame.convert(Image.FORMAT_L8)
+			var now=frame.get_data()
+			if i>0 and w.fly.y>=175. and prev_y>=175.:
+				var delta=0.
+				# Exclude the nearest roofs. Look for a simultaneous
+				# luminance change across the whole middle distance.
+				for y in range(7,17):
+					var belt=0.
+					for x in 48:
+						var j=x+y*48
+						var diff=int(now[j])-int(previous[j])
+						belt+=diff
+						delta+=abs(diff)
+					worst=maxf(worst,absf(belt)/48.)
+				if delta/480.>peak:
+					peak=delta/480.
+					moment=i
+				jump=maxf(jump,absf(w.fly.y-prev_y))
+			prev_y=w.fly.y
+			previous=now
+		print("PROOF rise step ",jump," peak ",peak," frame ",moment," row change ",worst)
+		return
+	if "edge_woods" in w.args:
+		var shores={"oak":[-372,123,-639,-354,38,-815],"pine":[-665,106,-660,-632,44,-794],
+			"grove":[-360,248,-720,-360,0,-792],"brush":[-597,160,630,-592,0,834],
+			"northroad":[-90,158,-650,-56,0,-784],"path":[960,161,-570,1120,34,-598],
+			"dry":[1038,114,289,1136,33,325],"mouth":[-810,86,-229,-936,0,-238],
+			"survey":[-305.,560.,-85.,-249.,328.,-507.]}
+		for tag in shores:
+			if "select" in w.args and tag not in w.args:continue
+			pose(w,shores[tag])
+			await wait_frames(22)
+			for minute in ([720,1180] if "hours" in w.args else [720]):
+				w.set_hour(minute)
+				await snap(w,path,"%s-%04d"%[tag,minute])
+		return
 	if "flight_rim" in w.args:
 		# The base of the hill silhouette should blend into the last
 		# visible ground, especially when looking out of the county.

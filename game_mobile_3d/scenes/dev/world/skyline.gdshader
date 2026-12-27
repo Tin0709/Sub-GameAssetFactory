@@ -31,6 +31,13 @@ void vertex(){
     vec2 span=vec2(side,mix(projected+.33*slope*side,side,top));
     // Maintain the same haze margin while a high flight looks down into the valley.
     float lift=.83*max(0.,eye.y-48.)*smoothstep(.13,.86,back.y);
+    // At altitude a shallow pitch still sees an entire foreground of
+    // descending slopes. The close-flight lift alone retires their crowns
+    // long before the far depth ramp. Keep the orthographic map intact.
+    if(printed && PROJECTION_MATRIX[3].w<.5){
+        float drop=max(0.,eye.y-48.);
+        lift=max(lift,drop*.958*smoothstep(0.,112.,drop)*smoothstep(-.52,.15,back.y)*1.76);
+    }
     // Scenery slots 0 and 2 have matching near meshes. Scenery slots
     // 1 and 3 are silhouettes only, including when the viewer is close.
     bool volume=scenery && (species==0. || species==2.);

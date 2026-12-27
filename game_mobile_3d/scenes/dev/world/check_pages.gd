@@ -82,6 +82,20 @@ func check_outflow(strip):
 
 func check_fringe(v):
 	var strip=v.backdrop
+	# Thin clearings diminish away from the plot, wide fields stay open.
+	var stripe=PackedFloat32Array()
+	stripe.resize(27)
+	stripe[13]=1.
+	var prev=1.
+	for d in [0.,6.,18.,39.,72.,112.]:
+		var value=strip.clearing_ink(stripe,13,d)
+		assert(value>0. and value<=prev)
+		if d==0.:assert(value==1.)
+		prev=value
+	assert(prev<.11)
+	stripe.fill(1.)
+	for i in [0,13,26]:
+		assert(is_equal_approx(strip.clearing_ink(stripe,i,23.),1.))
 	if strip.grasses and "plain_banks" not in OS.get_cmdline_user_args():check_outflow(strip)
 	if strip.lip:
 		print("Treads merged ",strip.lip.saved)
