@@ -9,6 +9,10 @@ uniform float moon=0.;
 uniform float low_sun=0.;
 uniform float hollows=0.;
 uniform float horizon_dip=0.;
+uniform bool forest_irradiance=false;
+uniform vec3 center;
+uniform vec3 vertical;
+uniform vec3 horizontal;
 float hash21(vec2 v){return fract(sin(dot(v,vec2(16.42,72.13)))*1478.14);}
 float mist(vec2 uv){
  vec2 cell=floor(uv);
@@ -96,11 +100,18 @@ void sky(){
        // Return to the valley colour below the crest. At low sun the
        // forward-scattering highlight on terrain is broader than the disc.
        vec3 foot_air=valley_air+vec3(1.,.61,.31)*day*low_sun*pow(facing,7.)*.28;
+       if(forest_irradiance)foot_air=valley_air;
        vec3 far_air=mix(foot_air,ridge_air,toe);
        color=mix(color,far_air,back*.95*smoothstep(-.158,-.08,folded));
+       if(forest_irradiance)color=mix(valley_air,color,smoothstep(-.036,.052,folded));
     }else{
        color=mix(color,ridge_air,back*toe*(hollows>1.5?.94:.59));
     }
+ }
+ // Match the original Forest first-order irradiance field. Distant hills
+ // and the moon belong only to the view, not the diffuse environment.
+ if(AT_CUBEMAP_PASS && forest_irradiance){
+    color=center+vertical*v.y+horizontal*dot(v.xz,vec2(.616,-.788));
  }
  COLOR=color;
 }

@@ -15,6 +15,8 @@ func run():
 	w.set_hour(390)
 	await shot("base")
 	var east=Vector3.ZERO
+	var gameplay=w.look and w.look.active
+	var wide_east=Vector3.ZERO
 	var key=InputEventKey.new()
 	key.keycode=KEY_G
 	key.pressed=true
@@ -37,6 +39,16 @@ func run():
 		assert(w.hud.get_parent().get_global_rect().end.x<=root.get_visible_rect().size.x+1.)
 		w.hour_label.pressed.emit()
 		assert(not w.lighting.east_west and w.lighting.sun.global_basis.z.is_equal_approx(old))
+	# F5 has its own captured elevation. Verify the shared heading, and
+	# verify the full legacy axis against the untouched Architecture Lab.
+	wide_east=east
+	if gameplay:
+		w.set_hour(390)
+		assert(is_equal_approx(w.look.row.light[0][0].z.y,east.y))
+		w.air_choice(2)
+		w.sunpath()
+		east=w.lighting.sun.global_basis.z
+		assert(Vector2(east.x,east.z).normalized().is_equal_approx(Vector2(wide_east.x,wide_east.z).normalized()))
 	change_scene_to_file("res://scenes/dev/architecture/ArchitectureLab.tscn")
 	await scene_changed
 	for i in 5:await process_frame
@@ -67,5 +79,7 @@ func run():
 	assert(w.lighting.east_west and w.lighting.minutes==390 and w.street.plan.market.aged)
 	assert(not has_meta("cp12_clock"))
 	await shot("arrive")
+	if gameplay:
+		assert(w.look.active and w.lighting.sun.global_basis.z.is_equal_approx(wide_east))
 	print("SUNPATH 9 energy and elevation pairs, same Lab and World axis, restore OK")
 	quit()

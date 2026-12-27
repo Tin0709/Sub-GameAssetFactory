@@ -267,7 +267,7 @@ func set_camera(which):
 		map_pitch=street.pitch
 		map_zoom=street.zoom
 	lens_id=which
-	if air_menu:air_menu.visible=which==0
+	if air_menu:air_menu.visible=which<3
 	tick=1.
 	if minimap:minimap.visible=which!=4
 	if lens_menu:lens_menu.select(which)
@@ -374,7 +374,7 @@ func ui():
 	if look and look.phase:
 		air_menu=tool(hud,OptionButton.new())
 		for nameplate in ["WorldMap","Sương đêm +","Creek cũ"]:air_menu.add_item(nameplate)
-		air_menu.tooltip_text="I · Ánh sáng góc Jade. WorldMap dùng hệ thống gameplay. Sương đêm + nhấn mạnh sương thấp ở rừng và bờ suối. Creek cũ để đối chiếu."
+		air_menu.tooltip_text="I · Ánh sáng Jade, góc mắt và bay. WorldMap dùng hệ thống gameplay. Sương đêm + nhấn mạnh sương thấp ở rừng và bờ suối. Creek cũ để đối chiếu."
 		air_menu.select(2 if not look.enabled else 1 if look.pockets.stronger else 0)
 		air_menu.item_selected.connect(air_choice)
 	outbreak_button=tool(hud,Button.new())
@@ -431,7 +431,7 @@ func _unhandled_input(e):
 					atlas_zoom=1.
 					move_chart(Vector2.ZERO)
 			KEY_I:
-				if air_menu and lens_id==0:air_choice((air_menu.selected+1)%3)
+				if air_menu and lens_id<3:air_choice((air_menu.selected+1)%3)
 			KEY_Y:
 				if lens_id<2:
 					street.trail_light.enabled=not street.trail_light.enabled
@@ -552,7 +552,7 @@ func _process(dt):
 		sight_lead=sight_lead.lerp((motion*.29).limit_length(1.06),1.-exp(-dt*10.))
 	else:sight_lead=Vector3.ZERO
 	if look and look.active:
-		camera.far=180.
+		if lens_id==0:camera.far=180.
 		look.update_fog(dt)
 	meter.track(pos,sight_lead,lens_id==0 and valley.nature_layer!=2)
 	if valley.flora.viewer:valley.flora.viewer.sync_camera(pos,lens_id==0,sight_lead)

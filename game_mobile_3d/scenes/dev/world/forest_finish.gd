@@ -24,6 +24,7 @@ var coupled_bloom=true
 var _balanced_preview=false
 var requested=false
 var active=false
+var wide=false
 var grade_review:
 	get:return self
 var rows=[]
@@ -67,7 +68,7 @@ func local_exposure_shadow_lift():return row.signals.local_exposure_shadow_lift
 func green_shadow_exposure_trim():return row.signals.green_shadow_exposure_trim
 func reference_finish_mix_scale():return row.signals.reference_finish_mix_scale
 func daylight_exposure_neighborhood_weight():return row.signals.daylight_exposure_neighborhood_weight
-func lantern_exposure_amount():return row.signals.lantern_exposure_amount
+func lantern_exposure_amount():return 0. if wide else row.signals.lantern_exposure_amount
 func shadow_color_detail_weight():return row.signals.shadow_color_detail_weight
 func daylight_shadow_grade_weight():return row.signals.daylight_shadow_grade_weight
 func daylight_green_grade_weight():return row.signals.daylight_green_grade_weight
@@ -194,10 +195,49 @@ func close():
 func prepare():
 	if not active:return
 	phase.restore_environment()
-	if not wanted():leave()
+	if not wanted() or wide!=(level.lens_id!=0):leave()
 
 func wanted():
-	return phase and enabled and level.lens_id==0 and level.street.creek_light and level.lighting.lit
+	return phase and enabled and level.lens_id<3 and level.street.creek_light and level.lighting.lit
+
+# A single depth term replaces the close-range volume on the long lens.
+# Scale the horizon illumination from the sampled in-scatter before display.
+func sky_depth(env,sky):
+	var src=row.mist
+	var rgb:Vector3=src.get("linear_scatter_rgb",src.fog_color)*src.get("scatter_energy",.25)
+	var night=smoothstep(18.45,19.65,hour)+1.-smoothstep(4.8,6.55,hour)
+	var aim=Vector3(1.36,1.07,.68)
+	var veil=rgb*Vector3.ONE.lerp(aim,night)
+	# A stronger dusk transfer keeps warm windows separated from cool hills.
+	var dusk=preload("blue_hour.gd").phase(hour*60.)
+	if pockets.stronger:
+		veil=veil.lerp(Vector3(.086,.096,.084),dusk)
+		env.fog_depth_end*=1.+.25*dusk
+	env.fog_sun_scatter=0.
+	env.fog_density=1.
+	level.street.valley_density=env.fog_density
+	var c=Color(veil.x,veil.y,veil.z).linear_to_srgb()
+	var air=env.fog_light_color.lerp(c,.56+.44*night)
+	var dome=Color("29292a")
+	env.fog_light_color=air
+	env.fog_depth_begin=lerpf(env.fog_depth_begin,9.,night)
+	env.fog_depth_end*=1.-night*.26
+	env.fog_depth_curve=lerpf(env.fog_depth_curve,.92,night)
+	var light=air.srgb_to_linear()
+	sky.set_shader_parameter("valley_air",Vector3(light.r,light.g,light.b)*env.fog_light_energy)
+	sky.set_shader_parameter("haze",Color(sky.get_shader_parameter("haze")).lerp(air,night))
+	if pockets.stronger:
+		var fill=row.sky_rgb.lerp(Vector3(.235,.167,.125),dusk*.93)
+		sky.set_shader_parameter("center",fill)
+		sky.set_shader_parameter("vertical",fill*SkyRecipe.VERTICAL)
+		sky.set_shader_parameter("horizontal",fill*SkyRecipe.HORIZONTAL)
+	sky.set_shader_parameter("zenith",Color(sky.get_shader_parameter("zenith")).lerp(dome,night))
+	level.street.valley_start=env.fog_depth_begin
+	level.street.valley_end=env.fog_depth_end
+	for ground in [level.valley.mat,level.valley.park]:
+		if not ground.shader:continue
+		for key in ["sun_axis","haze","zenith"]:
+			ground.set_shader_parameter(key,sky.get_shader_parameter(key))
 
 func sync():
 	if not wanted():return
@@ -207,6 +247,7 @@ func sync():
 		push_warning("Invalid gameplay clock block, keeping valley lighting")
 		return
 	active=true
+	wide=level.lens_id!=0
 	var lamp=level.lighting
 	var sun=lamp.sun
 	var camera=level.camera
@@ -217,21 +258,40 @@ func sync():
 	hour=(lamp.minutes%1440)/60.
 	row=sample(lamp.minutes%1440)
 	var l=row.light
-	var axis=sun.basis
 	Track.write_values(sun,Track.LIGHT,l[0])
-	if lamp.east_west:sun.basis=axis
+	if lamp.east_west:
+		var azimuth=(12.-hour)*TAU/24.
+		var axis=sun.basis.z
+		var radius=Vector2(axis.x,axis.z).length()
+		sun.basis=Basis.looking_at(-Vector3(sin(azimuth)*radius,axis.y,cos(azimuth)*radius),Vector3.UP)
 	Track.write_values(sun,Clock.SHADOW,row.sun)
-	Track.write_values(env,Track.SKY+Clock.MORE,row.sky)
+	# Preserve the valley depth range and horizon in perspective. Its
+	# vanishing point is hundreds of metres beyond the gameplay orbit.
+	var keys=Track.SKY+Clock.MORE
+	for k in keys.size():
+		if wide and keys[k].begins_with("fog_"):continue
+		env.set(keys[k],row.sky[k])
 	env.adjustment_color_correction=Palette
-	env.sky=forest_sky
-	env.background_mode=Environment.BG_COLOR
+	if wide:
+		sun.directional_shadow_max_distance=132. if level.lens_id==2 else 73.
+		var sky=env.sky.sky_material
+		sky.set_shader_parameter("sun_axis",sun.global_basis.z)
+		sky.set_shader_parameter("forest_irradiance",true)
+		sky.set_shader_parameter("center",row.sky_rgb)
+		sky.set_shader_parameter("vertical",row.poles[0])
+		sky.set_shader_parameter("horizontal",row.poles[1])
+		env.sky.process_mode=SkyRecipe.PROCESS_MODE
+		sky_depth(env,sky)
+	else:
+		env.sky=forest_sky
+		env.background_mode=Environment.BG_COLOR
 	var center=row.sky_rgb
 	if center!=sky_key:
 		sky_key=center
 		for pair in [["center",center],["vertical",row.poles[0]],["horizontal",row.poles[1]]]:
 			forest_sky.sky_material.set_shader_parameter(pair[0],pair[1])
 	Track.write_values(_player_light,Track.LAMP,l[2])
-	if not _player_light.enabled:_player_light.hide()
+	if not _player_light.enabled or level.lens_id==2:_player_light.hide()
 	if pockets.stronger and _player_light.visible:
 		_player_light.omni_attenuation=.13
 		_player_light.light_color=Color("ffad5d")
@@ -258,14 +318,14 @@ func sync():
 	mist.screen_tile_pixels=row.tile
 	mist.noise_strength=row.noise
 	mist.recovered_point_kernel=row.kernel
-	mist.visible=fog_on
+	mist.visible=fog_on and not wide
 	last_y=INF
 	update_fog()
 	phase.source_order=row.order
 	phase.refresh()
 
 func update_fog(dt:=0.):
-	if not active:return
+	if not active or wide:return
 	elapsed+=dt
 	mist._clock=elapsed
 	var foot=player_position()

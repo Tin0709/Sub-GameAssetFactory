@@ -79,10 +79,17 @@ func run():
 	for lens in [2,1,3,4,0,1,0]:
 		w.set_camera(lens)
 		await frames(12)
-		check_value("restore",look.active,lens==0)
-		check_value("restore HDR",root.use_hdr_2d,true if lens==0 else old)
+		check_value("restore",look.active,lens<3)
+		check_value("restore HDR",root.use_hdr_2d,true if lens<3 else old)
 		check_value("restore shader",look.receivers.is_empty(),lens!=0)
-		check_value("restore compositor",w.camera.compositor==look._exposure_compositor,lens==0)
+		check_value("restore compositor",w.camera.compositor==look._exposure_compositor,lens<3)
+		check_value("air menu",w.air_menu.visible,lens<3)
+		check_value("mist volume",look.mist.visible,lens==0)
+		if lens in [1,2]:
+			check_value("wide lamp",look._player_light.visible,lens==1)
+			check_value("wide phase",look.phase.active,true)
+			check_value("far",w.camera.environment.fog_depth_end>200.,true)
+			check_value("wide light",w.camera.environment.sky.sky_material.get_shader_parameter("center"),look.row.sky_rgb)
 		if lens!=0:check_value("perspective sky",w.camera.environment.sky.sky_material.shader,preload("horizon.gdshader"))
 	w.set_hour(1260)
 	for i in [1,2,0]:
