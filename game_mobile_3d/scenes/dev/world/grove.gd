@@ -1,6 +1,7 @@
 extends Node3D
 const Ecology=preload("ecology.gd")
 const OUTCROP=7
+const UpperFork=preload("creek_bend.gd")
 const Deadfall=preload("deadfall.gd")
 var damp_wood=false
 var fallen={}
@@ -57,6 +58,7 @@ func private_preview(body):
 			elif "soft_ground" in args:reach=1
 			elif "long_ground" in args:reach=2
 			elif "ranged" in args:reach=3
+			layer.cover_profile=map.cover_profile
 			layer.link_ground(ground.get_shader_parameter("fleck"),reach)
 			mat.set_shader_parameter("ranged",reach>=3)
 			# The street survey finishes before Jade and the local viewer exist.
@@ -70,7 +72,9 @@ func private_preview(body):
 					for receiver in [ground,map.park]:
 						receiver.set_shader_parameter("roots",layer.tuft_map)
 						receiver.set_shader_parameter("leaf_bed",layer.contact_depth if map.nature_layer==0 else 0.)
-			if mowing>0:prepare_verges()
+			if mowing>0:
+				prepare_verges()
+				if "empty_swale" not in args:UpperFork.scour(self)
 	else:layer.free()
 
 # Small cut maps only in the residential corridors. Taper the unmown
@@ -607,6 +611,8 @@ func canopy(key):
 				[236.5,-124.5,4,.56],[234.5,-133.5,2,.8]]
 		else:
 			stand=[[269.5,-118.5,2,.76],[266.5,-117.5,1,.59],[254.5,-134.5,4,.51]]
+	var fork=map.mode=="World" and key.y>=-300 and key.y<=-200 and key.x>=-700 and key.x<=-550 and "empty_swale" not in OS.get_cmdline_user_args()
+	if fork:UpperFork.plant(map,key,stand)
 	var row=borders.woodlots.get(key,[])
 	if not row.is_empty():stand.append_array(row)
 	if not stand.is_empty():
@@ -625,6 +631,7 @@ func canopy(key):
 				underfoot[idx]=map.land[idx+2]
 			map.land[idx+2]=255
 	stands[key]=trunks
+	if fork:UpperFork.bloom(map,key,borders.cells,trunks)
 	# Separate RNG stream, sparse ledges on exposed bedrock. Do not seed
 	# cliff props on the farm road, the playable ford, or the survey lookout.
 	rng.seed=hash(key)+4201
@@ -643,6 +650,11 @@ func canopy(key):
 			var size=.65+.61*rand()
 			var ledge=Transform3D(Basis(Vector3.UP,rng.randi_range(0,3)*PI*.5).scaled(Vector3.ONE*size),Vector3(x,height_at(x,z)-.15,z))
 			stone_rows.append(ledge_site(ledge,key,stone_rows,trunks) if fit_ledge else ledge)
+	if fork and fit_ledge:
+		# Art-directed pairs on the wash replace only the random stones
+		# within this footprint. Preserve the seed sequence of other sites.
+		stone_rows=stone_rows.filter(func(t):return not Rect2(-671,-260,106,51).has_point(Vector2(t.origin.x,t.origin.z)))
+		UpperFork.stones(self,key,stone_rows,trunks)
 	if not stone_rows.is_empty():
 		groups[OUTCROP]=stone_rows
 		outcrops[key]=stone_rows
@@ -822,6 +834,7 @@ func seed_strip(key:Vector2i,state:Array,rows:int=10):
 					var b:=hash(Vector2i(x,z))
 					var quiet:=pixels[3*idx+1]==0
 					var pocket:=sin(x*.382-z*.184)+cos(.711*z+x*.179)
+					if quiet and x>=-636 and x<=-603 and z>=-235 and z<=-201 and not UpperFork.reeds(x,z):continue
 					var inlet:=quiet and sedge>=2
 					var shelter:=1.
 					if inlet and sedge==3:

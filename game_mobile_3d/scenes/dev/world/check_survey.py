@@ -108,7 +108,21 @@ def audit(stem):
         # high pixel would otherwise be accepted as a tiny waterfall.
         still=(surface==4)&(atlas[:,:,1]==0)
         running=(surface==4)&~still
-        assert label(still)[1]==3 and label(running)[1]==1
+        ponds,n_ponds=label(still)
+        assert n_ponds==4 and label(running)[1]==1
+        wash=ponds[-213-z0,-619-x0]
+        assert wash and np.allclose(water[ponds==wash],-1.5)
+        assert np.count_nonzero(ponds==wash)>200
+        inlet=np.s_[-260-z0:-201-z0,-656-x0:-565-x0]
+        waterline=surface[inlet]
+        assert np.count_nonzero(waterline==5)>100
+        assert label(np.isin(waterline,[4,5]))[1]==1
+        # No hanging ledges on either arm, including diagonal strides.
+        grade=heights[inlet]
+        for direction in (0,1):
+            assert np.max(abs(np.diff(grade,axis=direction)))<=.5
+        for flip in [grade,np.fliplr(grade)]:
+            assert np.max(abs(flip[1:,1:]-flip[:-1,:-1]))<=.5
         levels=np.unique(water[running])
         assert len(levels)==6 and np.allclose(np.diff(levels),.5)
         for level in levels:assert label(running & (water==level))[1]==1

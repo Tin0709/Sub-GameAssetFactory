@@ -483,6 +483,51 @@ def scallop_stream():
 if not trial:
     fold_meadow()
     scallop_stream()
+    from alder_run import shelf, run_samples
+    shelf(x,z,h,mat,x0,z0)
+    # Bare earth left by a shallow seasonal wash, never a cart route.
+    # Surface 9 far from tracks has no wheel coordinate. Maintain a grass
+    # buffer against the living creek, including its shallow banks.
+    patch=np.s_[-283-z0:-191-z0,-672-x0:-556-x0]
+    u,v=x[patch],z[patch]
+    dist,_,breadth=run_samples(u,v)
+    bankline=.31*sin(u*.77+v*.28)+.24*cos(.64*v-.31*u)
+    sod=np.isin(mat[patch],(0,2))
+    # Inside bends keep scalloped fans of silt. Breaks of turf in the
+    # straight reaches keep the wash distinct from a maintained path.
+    def fan(cx,cz,r,d,tilt):
+        return 1.-((u-cx)/r)**2-((v-cz-tilt*(u-cx))/d)**2
+    bars=np.maximum.reduce([fan(-649,-242,7.,3.,.42),fan(-629,-234,5.5,2.7,.54),
+        fan(-613,-224,8.8,3.7,.33),fan(-585,-251,4.1,7.,.64),
+        fan(-592,-236,8.,3.8,-.52),fan(-617,-212,6.2,3.,-.37)])
+    margin=.92*breadth-.86+bankline+.57*sin(.33*u-.36*v)
+    tongue=((dist<margin)&(breadth>.9))|(bars+.27*bankline>.04)
+    dry=nd.distance_transform_edt(sod)>5.
+    mat[patch][tongue & dry]=9
+    # Broken sandstone ribs on the high side of each fan. Surface 15
+    # participates in the same scree, stone-foot and shadow checks as cliffs.
+    ribs=np.maximum.reduce([fan(-643,-231,4.8,2.6,.46),fan(-638,-228,2.6,1.9,.37),
+        fan(-605,-248,3.,4.2,-.44),fan(-599,-250,1.6,1.45,.31),
+        fan(-574,-233,3.7,2.4,-.64),fan(-623,-218,2.,1.65,.14),
+        fan(-664,-248,3.,2.1,.25)])
+    mat[patch][dry & (ribs+.33*bankline>0.)]=15
+    # Spring-fed pool in the closed hollow. Flood only the connected
+    # depression below the -1.5 m contour, using the compiled bed heights.
+    basins,_=nd.label(np.rint(h[patch]*2)<-3)
+    seed=basins[-213+283,-619+672]
+    assert seed
+    pool=basins==seed
+    assert np.all(dry[pool]) and np.all(mat[patch][pool]!=15)
+    flow[patch][pool]=0
+    water[patch][pool]=-1.5
+    mat[patch][pool]=4
+    # A gravel thread on the eastern arm runs into the head of the pool.
+    # The western overflow is completely dry except at the confluence.
+    thread=(dist<.84+.22*bankline)&(u>-612)&(v<-224)&(v> -259)
+    lip=nd.distance_transform_edt(~pool)
+    shingle=(lip<1.78+.64*bankline)&((v<-219)|(u< -623)|(v> -212))
+    gravel=dry & ~pool & ((thread | shingle) & (mat[patch]!=15))
+    mat[patch][gravel]=5
 # A dry voxel next to a pool must reach its surface even after quantisation.
 wet=mat==4
 rim=nd.maximum_filter(np.where(wet,water,-100.),footprint=nd.generate_binary_structure(2,1))

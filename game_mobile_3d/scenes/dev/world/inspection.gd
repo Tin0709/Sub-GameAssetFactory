@@ -185,11 +185,37 @@ func pose(w,entry):
 	w.street.pitch=-asin(diff.normalized().y)
 	w.valley.refresh(w.fly,true)
 const MILL_BLOCK={
+	"pump":[41.69,1.58,13.6,43.,.98,4.],
+	"pike":[92.,2.15,21.6,77.,1.45,4.],
+	"yardrate":[95.,4.4,10.,87.,1.2,4.1],
+	"tight":[73.,7.,25.,70.,1.1,9.],
+	"garage_eye":[72.,1.58,18.6,72.,1.4,4.2],
+	"post_apron":[53.9,8.6,-42.74,40.,.9,-34.],
+	"postal_dispatch":[57.,5.6,-18.6,39.,.9,-25.7],
+	"corner_shop":[58.5,2.45,3.6,44.,1.3,1.8],
+	"east_walk":[65.8,1.7,19.05,48.,1.28,17.7],
+	"awning":[23.4,2.4,-48.3,34.,1.63,-38.3],
+	"link":[12.,24.,-36.,33.,1.,-23.],
+	"street_ref":[112.,36.,49.,65.,.8,5.],
+	"east_high":[102.,48.,42.,58.,0.,-7.],
+	"pump_jade":[46.93,0.,7.5],
+	"post_jade":[48.28,0.,-35.17],
+	"runout":[18.6,2.,20.95,39.,1.21,18.8],
+	"northbank":[-590.,26.,-267.,-610.,0.,-232.],
+	"springside":[-596.,5.2,-248.,-625.,.1,-211.],
+	"slabs":[-632.,3.6,-225.,-643.,1.15,-230.7],
+	"flats":[-648.,35.,-184.,-612.,0.,-232.],
+	"drybank":[-601.,1.16,-218.,-627.,-.62,-214.],
 	"call":[-16.5,1.46,17.81,-13.78,1.14,13.46],
 	"pickup":[-6.26,1.59,22.52,-11.55,1.2,13.22],
 	"exchange":[-12.49,0.,15.32],
 	"shopping":[-31.,1.61,2.,-18.,1.19,8.],
 	"bell":[-71.,1.51,19.44,-55.,.89,15.],
+	"basin":[-647.,23.,-196.,-606.,-.6,-242.],
+	"spring":[-630.5,.66,-209.5,-611.,-1.,-220.],
+	"feet":[-626.5,0.,-217.5],
+	"fan":[-631.,2.1,-226.,-646.,1.6,-230.],
+	"silts":[-597.,11.,-247.,-626.,-.25,-209.],
 	"swale":[-632.,14.,-202.,-615.,-1.,-233.],
 	"tongue":[-651.,10.,-234.,-612.,-1.,-239.],
 	"oxeye":[-584.,9.,-212.,-593.,1.,-243.],
@@ -231,7 +257,7 @@ func mill_camera(w,key):
 		w.street.zoom=.48
 	else:
 		pose(w,view)
-		w.fly_fov=32. if key in ["warehouse","mill_rise"] else 59.
+		w.fly_fov=32. if key in ["warehouse","mill_rise","street_ref"] else 50. if key=="northbank" else 59.
 const STILL={
 	"pier":[-474.,-.04,322.47,-482.,-.92,349.],
 	"millrun":[657.,2.97,24.,651.,-2.55,8.],
@@ -2586,7 +2612,10 @@ func measure(w,path):
 		if roof_run:shots=["lanterns"]
 		if "air_speed" in w.args:shots=COUNTER_WALK if "glass_walk" in w.args else ["fir"] if "fir_hold" in w.args else FOG_WALK.keys()
 		if "curb_speed" in w.args:shots=["post","walk","high","cross","mail"]
-		if "mill_cost" in w.args:shots=["corner","rear","parking","front","walk","bay"]
+		if "mill_cost" in w.args:
+			shots=["corner","rear","parking","front","walk","bay"]
+			if "wash_cost" in w.args:shots=["branch","basin","fan","feet","swale","brook"]
+			if "east_cost" in w.args:shots=["street_ref","pump_jade","garage_eye","post_apron","east_walk","postal_dispatch"]
 		if "sprint" in w.args:shots=["travel","boost"]
 		if "narrow" in w.args:w.valley.frame_budget_usec=640
 		if w.mode!="World":shots=["dairy","forest","farm"]
