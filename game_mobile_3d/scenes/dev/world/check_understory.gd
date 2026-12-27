@@ -128,6 +128,13 @@ func check_imprints(v)->int:
 			if (surface.get_shader_parameter("leaf_bed")>0.)!=(layer==0):failed+=1
 	if DisplayServer.get_name()=="headless":return failed
 	var atlas=viewer.tuft_map
+	var stride:=4 if viewer.print_flowers else 2
+	var bloom_hits:=0
+	if viewer.print_flowers:
+		if atlas.get_layers()!=53:return 1
+		for i in 4:
+			var shape=atlas.get_layer_data(49+i)
+			if shape.get_pixel(0,0).r>0. or not shape.get_data().has(255):failed+=1
 	var count=0
 	var hits=0
 	var visited={}
@@ -143,15 +150,17 @@ func check_imprints(v)->int:
 			slots[slot]=key
 			visited[key]=true
 			var roots={}
+			var flowers={}
 			for node in v.near[key].get_children():
 				if not node is MultiMeshInstance3D:continue
 				var mm=node.multimesh
 				var species=viewer._meshes.find(mm.mesh)
-				if species<0 or (species>=viewer.FIRST_FLOWER and species!=viewer.fern_index):continue
+				var bloom=viewer.print_flowers and species>=viewer.FIRST_FLOWER and species<viewer.FIRST_FLOWER+4
+				if species<0 or (species>=viewer.FIRST_FLOWER and species!=viewer.fern_index and not bloom):continue
 				for i in mm.instance_count:
 					var tr=mm.get_instance_transform(i)
 					var anchor=tr.origin
-					if species<3 or species==viewer.fern_index:
+					if bloom or species<3 or species==viewer.fern_index:
 						var bounds=viewer._bounds[species]
 						var at=bounds.get_center()
 						at.y=bounds.position.y
@@ -159,21 +168,39 @@ func check_imprints(v)->int:
 					var p=Vector2(anchor.x,anchor.z)-Vector2(key)
 					if p.x<0 or p.y<0 or p.x>=50 or p.y>=50:continue
 					var idx=floori(p.x)+50*floori(p.y)
+					if bloom:
+						if not flowers.has(idx):flowers[idx]=[]
+						var yaw=atan2(tr.basis.z.x,tr.basis.x.x)
+						var height=tr.basis.y.length()*viewer._bounds[species].size.y
+						flowers[idx].append([p-p.floor(),yaw,height,species-viewer.FIRST_FLOWER])
+						continue
 					if not roots.has(idx):roots[idx]=[]
 					var alpha=mm.get_instance_custom_data(i).a
 					var code=roundi(3.*(1.-alpha)) if species>=3 and species<=8 else 0
 					roots[idx].append([p-p.floor(),code])
 			var data=atlas.get_layer_data(slot).get_data()
 			for j in 2500:
-				if (data[2*j+1]>0)!=roots.has(j):
+				if stride==4 and data[stride*j+2]!=0:
+					var xy=data[stride*j+2]
+					var flags=data[stride*j+3]
+					var center=Vector2((xy&15)+.5,(xy>>4)+.5)/16.
+					var matched=false
+					for sample in flowers.get(j,[]):
+						if sample[3]!=flags>>6 or center.distance_to(sample[0])>.045:continue
+						if absf(angle_difference(sample[1],TAU*(flags&15)/16.))>PI/16.+.001:continue
+						if absf(clampf(sample[2],.48,.90)-(.48+.14*((flags>>4)&3)))>.071:continue
+						matched=true
+					if not matched or not roots.has(j):failed+=1
+					bloom_hits+=1
+				if (data[stride*j+1]>0)!=roots.has(j):
 					failed+=1
 					continue
 				if not roots.has(j):continue
 				var owner=1+posmod(floori(tile.x/7.),7)+7*posmod(floori(tile.y/7.),7)
-				if (data[2*j+1]&63)!=owner:failed+=1
-				var code=data[2*j+1]>>6
+				if (data[stride*j+1]&63)!=owner:failed+=1
+				var code=data[stride*j+1]>>6
 				grades[code]=true
-				var r=data[2*j]
+				var r=data[stride*j]
 				var pos=Vector2((r&15)+.5,(r>>4)+.5)/16.
 				var distance=INF
 				for sample in roots[j]:
@@ -183,8 +210,9 @@ func check_imprints(v)->int:
 			count+=1
 		for id in 49:
 			if slots.has(id):continue
-			if atlas.get_layer_data(id).get_data().count(0)!=5000:failed+=1
-	print("IMPRINT ",hits," grades ",grades.keys()," max offset ",worst," active ",count," unique ",visited.size()," errors ",failed)
+			if atlas.get_layer_data(id).get_data().count(0)!=2500*stride:failed+=1
+	if viewer.print_flowers and bloom_hits==0:failed+=1
+	print("IMPRINT blooms ",bloom_hits," roots ",hits," grades ",grades.keys()," max offset ",worst," active ",count," unique ",visited.size()," errors ",failed)
 	return failed+int(hits==0 or worst>.045 or visited.size()<=49)
 
 func run():
