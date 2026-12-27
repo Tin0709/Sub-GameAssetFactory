@@ -3,6 +3,7 @@ uniform vec3 zenith:source_color;
 uniform vec3 haze:source_color;
 uniform vec3 sun_axis;
 uniform float day;
+uniform float basin=0.;
 uniform float valley_blend=0.;
 uniform vec3 valley_air=vec3(0.);
 uniform float moon=0.;
@@ -104,6 +105,16 @@ void sky(){
        vec3 far_air=mix(foot_air,ridge_air,toe);
        color=mix(color,far_air,back*.95*smoothstep(-.158,-.08,folded));
        if(forest_irradiance)color=mix(valley_air,color,smoothstep(-.036,.052,folded));
+       // The final, low wooded spurs are partly hidden by the fog line.
+       // Fade back to the very same scatter as distant terrain at the toe.
+       if(basin>0.){
+          float spur=.003+.046*mist(steps*6.4+vec2(-5.,6.))+.012*canopy+.004*crown;
+          float gaps=mist(steps*3.83+vec2(6.,18.));
+          float rise=smoothstep(-.012,.056+.036*gaps,folded);
+          float woods=1.-smoothstep(spur-border-.003,spur+border,folded);
+          vec3 dusk=valley_air*vec3(.49,.68,.58);
+          color=mix(color,dusk,basin*rise*woods*(.9-.52*gaps));
+       }
     }else{
        color=mix(color,ridge_air,back*toe*(hollows>1.5?.94:.59));
     }

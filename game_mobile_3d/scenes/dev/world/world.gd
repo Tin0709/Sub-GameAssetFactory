@@ -375,6 +375,9 @@ func ui():
 		air_menu=tool(hud,OptionButton.new())
 		for nameplate in ["WorldMap","Sương đêm +","Creek cũ"]:air_menu.add_item(nameplate)
 		air_menu.tooltip_text="I · Ánh sáng Jade, góc mắt và bay. WorldMap dùng hệ thống gameplay. Sương đêm + nhấn mạnh sương thấp ở rừng và bờ suối. Creek cũ để đối chiếu."
+		if not look.baseline.get("current",false):
+			air_menu.set_item_text(0,"WorldMap · cũ")
+			air_menu.tooltip_text+="\nBản lưu chưa đối chiếu với WorldMap hiện tại. Chạy check_worldmap.gd với -- sample để cập nhật."
 		air_menu.select(2 if not look.enabled else 1 if look.pockets.stronger else 0)
 		air_menu.item_selected.connect(air_choice)
 	outbreak_button=tool(hud,Button.new())

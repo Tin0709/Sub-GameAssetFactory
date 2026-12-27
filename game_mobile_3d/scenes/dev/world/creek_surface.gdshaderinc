@@ -51,7 +51,9 @@ vec3 river_light(vec3 ray,float sky,float fresnel,float foam,float shallow,inout
          // slope. The surveyed bank above the ray cuts off the glint.
          vec3 delta=(normalize(ray)-sun_axis)*vec3(1.,.49,1.);
          float dist2=dot(delta,delta);
-         float arc=.16*(1.-smoothstep(.0,.048,dist2))+.58*(1.-smoothstep(.0,.003,dist2));
+         float broken=smoothstep(.018,.087,abs(length(ray)-1.));
+         float arc=.073*(1.-smoothstep(.0,.038,dist2))+
+                   (.34+.33*broken)*(1.-smoothstep(.0,.003,dist2));
          result+=moon_return*sky*arc*vec3(.62,.78,1.)*(1.-foam)*(.22+.78*fresnel);
       }
       return result;

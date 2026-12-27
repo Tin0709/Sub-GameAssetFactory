@@ -22,22 +22,34 @@ func compare_fields(key,a,b,issues):
 
 func run():
 	var args=OS.get_cmdline_user_args()
+	var record="sample" in args
+	var images=args[0] if not args.is_empty() and args[0]!="sample" else ""
+	var signature=Clock.signature()
+	if signature.is_empty() or not OS.has_feature("editor") or RenderingServer.get_rendering_device()==null:
+		printerr("WREF needs the source project and a graphics device")
+		quit(1)
+		return
 	var level=load("res://scenes/WorldMap.tscn").instantiate()
 	root.add_child(level)
 	current_scene=level
 	for i in 40:await process_frame
 	var sc=level.showcase
+	if not sc or not sc.forest_active() or not sc.mist or not sc.phase_finish or not sc.phase_finish.available() or not level.look._exposure_effect:
+		printerr("WREF missing Forest lighting or finish, previous cache retained")
+		quit(1)
+		return
 	sc.cycle_enabled=false
 	var camera=level.get_node("Camera3D")
 	var env=level.get_node("WorldEnvironment").environment
 	print("WREF ",sc.forest_active()," ",sc._biome_profile.resource_path," camera ",camera.size," ",camera.position-level.player.position," msaa ",root.msaa_3d," sky ",env.sky)
 	level.get_node("HUD").hide()
 	var frames=[]
-	var slabs=Clock.local()
-	var prior=[]
-	var record="sample" in args
-	if not record:
-		for i in slabs.size():prior.append_array(Clock.unpack(slabs,i*Clock.STEP))
+	var slabs=[] if record else Clock.local()
+	var errors=0
+	if not record and slabs.is_empty():
+		printerr("WREF no local baseline, run with -- sample")
+		quit(1)
+		return
 	var checks=[720,721,722,930,1140,1180,1260,1320,0,390]
 	for minute in (range(1440) if record else checks):
 		sc.set_hour(minute/60.)
@@ -58,13 +70,23 @@ func run():
 		if record:frames.append(row)
 		if minute not in checks:continue
 		var mismatch=[]
-		if not prior.is_empty():
-			for key in row:compare_fields(key,row[key],prior[minute][key],mismatch)
+		if not record:
+			var page=Clock.unpack(slabs,minute)
+			if page.is_empty() or not Clock.valid(page[minute%Clock.STEP]):
+				printerr("WREF damaged sample ",minute)
+				quit(1)
+				return
+			var before=page[minute%Clock.STEP]
+			for key in row:compare_fields(key,row[key],before[key],mismatch)
+			errors+=mismatch.size()
 		print("WREF ",minute," ",mismatch)
-		root.get_texture().get_image().save_jpg(args[0]+"/source-%04d.jpg"%minute,.94)
+		if images!="" and root.get_texture().get_image().save_jpg(images+"/source-%04d.jpg"%minute,.94)!=OK:
+			printerr("WREF image output failed")
+			quit(1)
+			return
 	if record:
-		if not Clock.store_day(frames):
+		if signature!=Clock.signature() or not Clock.store_day(frames,signature):
 			quit(1)
 			return
 		print("WREF cached ",frames.size())
-	quit()
+	quit(1 if errors>0 else 0)

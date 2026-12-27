@@ -49,6 +49,7 @@ func run():
 		quit(1)
 		return
 	var look=w.look
+	check_value("current gameplay inputs",look.baseline.get("current",false),true)
 	var src=Clock.local()
 	var count=0
 	for loc in [[-426,-514],[682,390],[-52,10]]:
@@ -115,6 +116,9 @@ func run():
 				var evening=i==1 and h==1260
 				var low=evening and lens!=0
 				check_value("shallow",w.camera.environment.fog_height_density>0.,low)
+				if lens!=0:
+					var basin=w.camera.environment.sky.sky_material.get_shader_parameter("basin")
+					check_value("distant canopy",basin!=null and basin>0.,low)
 				for mat in [w.valley.mat,w.valley.park,w.valley.backdrop.ground_material]:
 					check_value("tint",mat.get_shader_parameter("stream_mist")>0.,evening)
 					check_value("moon",mat.get_shader_parameter("moon_return")>0.,low)

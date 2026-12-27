@@ -28,6 +28,7 @@ var wide=false
 var grade_review:
 	get:return self
 var rows=[]
+var baseline={}
 var slice=[]
 var block=-1
 
@@ -83,7 +84,9 @@ func daylight_shade_retention():return row.signals.daylight_shade_retention
 func setup(w):
 	level=w
 	if not w.meter.effect or not w.meter.halo or not w.lighting.active:return
-	rows=Clock.local()
+	rows=Clock.local(baseline)
+	if not baseline.get("current",false):
+		push_warning("Creek · Gameplay cache missing or outdated. Refresh from game_mobile_3d with --audio-driver Dummy --rendering-method mobile --script res://scenes/dev/world/check_worldmap.gd -- sample")
 	if rows.is_empty():return
 	row=sample(720)
 	if not Clock.valid(row):return
@@ -217,8 +220,10 @@ func sky_depth(env,sky):
 		# close orthographic volume and the distant ridgeline independent.
 		env.fog_height=1.85
 		env.fog_height_density=(.067+.044*dusk)*night
+		sky.set_shader_parameter("basin",night)
 	env.fog_sun_scatter=0.
 	env.fog_density=1.
+	if pockets.stronger:env.fog_density-=.131*night
 	level.street.valley_density=env.fog_density
 	var c=Color(veil.x,veil.y,veil.z).linear_to_srgb()
 	var air=env.fog_light_color.lerp(c,.56+.44*night)

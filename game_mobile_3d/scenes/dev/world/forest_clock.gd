@@ -44,7 +44,31 @@ static func pack_day(frames):
 		slabs.append([raw.size(),raw.compress(FileAccess.COMPRESSION_ZSTD)])
 	return slabs
 
-static func store_day(frames):
+# Identify the gameplay inputs to the scalar cache independently of art
+# content and world layout. The signature follows the slabs so older
+# readers can still use the same local edition.
+const SOURCES=[
+	"scenes/WorldMap.tscn","scenes/dev/map_and_gameplay/forest_track.gd",
+	"scripts/world_map_showcase.gd","scripts/world_map_showcase_palette.gd",
+	"scripts/world_map_forest_atmosphere.gd","scripts/world_map_ambient_recipe.gd",
+	"scripts/world_map_atmosphere_volume.gd","scripts/world_map_phase_finish.gd",
+	"scripts/world_map_bloom_source.gd","scripts/world_map_player_lantern.gd",
+	"scripts/biome_graphics_profile.gd","scripts/biome_day_night.gd",
+	"scripts/biome_render_settings.gd","scripts/ground_haze_profile.gd",
+	"assets/graphics/biomes/forest_reference.tres","assets/graphics/biomes/forest_overcast.tres",
+	"assets/graphics/biomes/grass_blade_daylight.tres"]
+static func signature():
+	var keys=PackedStringArray(["clock4.1",Engine.get_version_info().string])
+	for path in SOURCES:
+		var digest=FileAccess.get_sha256("res://"+path)
+		if digest.is_empty():return ""
+		keys.append(digest)
+	return "".join(keys).sha256_text()
+
+static func store_day(frames,stamp:=""):
+	if frames.size()!=1440:return false
+	for frame in frames:
+		if not valid(frame):return false
 	var slabs=pack_day(frames)
 	for first in range(0,1440,STEP):
 		var seen=unpack(slabs,first)
@@ -54,6 +78,7 @@ static func store_day(frames):
 	var file=FileAccess.open(PACKED+".partial",FileAccess.WRITE)
 	if not file:return false
 	file.store_var(slabs)
+	file.store_pascal_string(stamp)
 	file.flush()
 	if file.get_error()!=OK:return false
 	file.close()
@@ -68,13 +93,16 @@ static func unpack(slabs,minute):
 	if not block is Array or block.size()!=STEP:return []
 	return block
 
-static func local():
+static func local(status:Dictionary={}):
 	if not OS.has_feature("editor"):return []
 	if FileAccess.file_exists(PACKED):
 		var source=FileAccess.open(PACKED,FileAccess.READ)
 		if not source:return []
 		var slabs=source.get_var(false)
-		if slabs is Array and slabs.size()*STEP==1440 and not unpack(slabs,720).is_empty():return slabs
+		if slabs is Array and slabs.size()*STEP==1440 and not unpack(slabs,720).is_empty():
+			var stamp=source.get_pascal_string() if source.get_position()<source.get_length() else ""
+			status["current"]=not stamp.is_empty() and stamp==signature()
+			return slabs
 	if not FileAccess.file_exists(FILE):return []
 	var file=FileAccess.open_compressed(FILE,FileAccess.READ,FileAccess.COMPRESSION_ZSTD)
 	if not file:return []
