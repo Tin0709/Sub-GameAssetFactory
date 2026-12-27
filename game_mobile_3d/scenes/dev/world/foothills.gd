@@ -1,0 +1,130 @@
+extends Node3D
+## Silent scenery for the perspective camera. Never added to the survey,
+## heightfield, street registry, navigation, shadow atlas or chart.
+const BANDS=[0.,6.,18.,39.,72.,112.,162.,232.,321.,445.,615.,836.,1100.]
+func build(world):
+	var shader=ShaderMaterial.new()
+	shader.shader=preload("foothills.gdshader")
+	shader.set_shader_parameter("ink",world.mat.get_shader_parameter("fleck"))
+	shader.set_shader_parameter("haze_field",world.flora.canopy_mat.get_shader_parameter("fleck"))
+	var firs=ShaderMaterial.new()
+	firs.shader=preload("skyline.gdshader")
+	firs.set_shader_parameter("scenery",true)
+	firs.set_shader_parameter("printed",true)
+	firs.set_shader_parameter("fleck",world.flora.canopy_mat.get_shader_parameter("fleck"))
+	var args=OS.get_cmdline_user_args()
+	var sparse="empty_folds" in args
+	var card=QuadMesh.new()
+	var lo=Vector2(world.offset)
+	var hi=lo+Vector2(world.span)
+	for side in 4:
+		var vertical=side<2
+		var along=Vector2.DOWN if vertical else Vector2.RIGHT
+		var away=[Vector2.LEFT,Vector2.RIGHT,Vector2.UP,Vector2.DOWN][side]
+		var a=lo if side==0 or side==2 else Vector2(hi.x,lo.y) if side==1 else Vector2(lo.x,hi.y)
+		var span=(hi-lo).dot(along)
+		var road=[24.,24.,-46.,37.][side]
+		var stream=[-258.5,9000.,9000.,828.][side]
+		var points=PackedVector3Array()
+		var paint=PackedVector2Array()
+		var surface=PackedVector2Array()
+		var rng=RandomNumberGenerator.new()
+		rng.seed=1471+side
+		var count=int(span/5.)+1
+		var stride=400 if "wide_folds" in args else 80 if "short_folds" in args else int(span/10.)
+		var rows=[]
+		for start in range(0,count-1,stride):rows.append(PackedFloat32Array())
+		for band in BANDS.size():
+			var d=BANDS[band]
+			for i in count:
+				var t=5.*i
+				# Fan the ends, keeping the alignments near each
+				# county road unchanged. Diagonal corners share positions.
+				var delta=smoothstep(.7,1.,absf(2.*t/span-1.))*d*signf(t-span*.5)
+				var line=a+along*t
+				var bank=line.dot(along)-stream
+				# Continue the angle of the stream on the survey. Bend the
+				# bank as well as the water and leave the two roads straight.
+				var bend=-29.*sin(.027*d)-13.*sin(.013*d)
+				var turn=1.-smoothstep(14.,143.,absf(bank))
+				var p=line+away*d+along*(delta+turn*bend)
+				var before=line-along
+				var edge=.5*(world.ground(line.x,line.y)+world.ground(before.x,before.y))
+				if i==count-1:edge=world.ground(line.x,line.y)
+				var across=p.dot(along)
+				var lane=absf(across-road)
+				var brook=absf(bank)
+				var clearing=0. if world.kind(line.x,line.y) in [1,15] else 1.-smoothstep(21.,133.,d)
+				var water=-1.55 if side==0 else -4.05
+				if world.kind(line.x,line.y)==4:edge=maxf(edge,water)
+				var ridge=sin(.014*p.x+.024*p.y)+.69*cos(.022*p.x-.012*p.y)+.45*sin(.041*p.y+.039*p.x)
+				var crest=sin(p.x*.007-p.y*.013)
+				var rise=14.+18.*crest+ridge*7.+d*.033
+				var channel=smoothstep(5.,152.,minf(lane,brook))
+				var lift=smoothstep(0.,223.,d)
+				var height=lerpf(edge,rise,lift*channel)
+				height+=smoothstep(0.,75.,d)*(1.-lift)*ridge*2.5*channel
+				var j=points.size()
+				points.append(Vector3(p.x,height,p.y))
+				paint.append(Vector2(d,side))
+				surface.append(Vector2(bank,clearing))
+				if i>0 and band>0:
+					if d<168. and not sparse:
+						for sample in ceili((d-BANDS[band-1])*.102):
+							var u=rng.randf()
+							var v=rng.randf()
+							var anchor=points[j-count-1]*(1.-maxf(u,v))+points[j]*minf(u,v)
+							anchor+=points[j-count]*maxf(u-v,0.)+points[j-1]*maxf(v-u,0.)
+							var coord=anchor.z if vertical else anchor.x
+							var gap=minf(absf(coord-road),absf(bank-5.+u*5.))
+							if gap<8. or rng.randf()<.21+.71*clearing+.155*sin(.072*anchor.x+.061*anchor.z):continue
+							var s=rng.randf_range(.59,1.24)
+							var xz=rng.randf_range(.77,1.18)
+							var fir=anchor.y>16. or rng.randf()<.37
+							rows[(i-1)/stride].append_array(PackedFloat32Array([xz,0,0,anchor.x,0,s,0,anchor.y-.29,0,0,xz,anchor.z,
+								.039 if fir else .131,.114 if fir else .189,.039,.1 if fir else .3]))
+		# The fan at each end has very different bounds. Split along
+		# the edge for frustum culling without reseeding trees or splitting UVs.
+		for start in range(0,count-1,stride):
+			var cells=mini(stride,count-1-start)
+			var vertices=PackedVector3Array()
+			var primary=PackedVector2Array()
+			var secondary=PackedVector2Array()
+			var indices=PackedInt32Array()
+			for b in BANDS.size():
+				var first=b*count+start
+				var last=first+cells+1
+				vertices.append_array(points.slice(first,last))
+				primary.append_array(paint.slice(first,last))
+				secondary.append_array(surface.slice(first,last))
+				if not b:continue
+				for i in cells:
+					var k=(b-1)*(cells+1)+i
+					indices.append_array(PackedInt32Array([k,k+1,k+cells+2,k,k+cells+2,k+cells+1]))
+			var base=ArrayMesh.new()
+			var trees=rows[start/stride]
+			var arrays=[]
+			arrays.resize(Mesh.ARRAY_MAX)
+			arrays[Mesh.ARRAY_VERTEX]=vertices
+			arrays[Mesh.ARRAY_TEX_UV]=primary
+			arrays[Mesh.ARRAY_TEX_UV2]=secondary
+			arrays[Mesh.ARRAY_INDEX]=indices
+			base.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,arrays)
+			var panel=MeshInstance3D.new()
+			panel.mesh=base
+			panel.material_override=shader
+			panel.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			add_child(panel)
+			if not trees.is_empty():
+				var mm=MultiMesh.new()
+				mm.transform_format=MultiMesh.TRANSFORM_3D
+				mm.use_colors=true
+				mm.mesh=card
+				mm.instance_count=trees.size()/16
+				mm.buffer=trees
+				var row=MultiMeshInstance3D.new()
+				row.multimesh=mm
+				row.material_override=firs
+				row.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+				row.extra_cull_margin=19.
+				add_child(row)

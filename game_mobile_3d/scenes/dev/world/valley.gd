@@ -1,5 +1,6 @@
 extends Node3D
 const DIR="res://scenes/dev/world/"
+var backdrop
 var survey
 var file:FileAccess
 var sizes:Dictionary={}
@@ -113,6 +114,11 @@ func setup(version:String):
 			flora.canopy(key)
 	for group in batches:
 		pages[group]=mesh_for(batches[group],mat)
+	if mode=="World" and "open_sky" not in OS.get_cmdline_user_args():
+		backdrop=preload("foothills.gd").new()
+		add_child(backdrop)
+		backdrop.build(self)
+		backdrop.hide()
 	if flora.resettled:print("Pines resettled ",flora.resettled)
 	print("REGION ",mode," tiles ",sizes.size()," height ",survey.heights)
 
@@ -311,7 +317,7 @@ func refresh_rim():
 	for key in rim_data:
 		for side in ACROSS.size():
 			var other=key+ACROSS[side]
-			if sizes.has(other) and not near.has(other):
+			if not near.has(other) and (sizes.has(other) or (backdrop and backdrop.visible)):
 				strip.append_array(rim_data[key][side])
 	if strip.is_empty():
 		if rim_node:rim_node.hide()
@@ -409,6 +415,9 @@ func show_nature(layer:int):
 	nature_layer=posmod(layer,3)
 	for tile in near.values():set_floor_layer(tile)
 	flora.visible=nature_layer!=2
+	if backdrop:
+		for node in backdrop.get_children():
+			if node is MultiMeshInstance3D:node.visible=nature_layer!=2
 	for ground in [mat,park]:
 		if ground.shader:ground.set_shader_parameter("planted",nature_layer!=2)
 

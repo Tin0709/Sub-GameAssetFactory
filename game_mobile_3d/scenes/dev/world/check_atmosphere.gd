@@ -23,6 +23,7 @@ func test():
 		if aged:world.cycle_state()
 		for lens in [0,1,2,3,4]:
 			world.set_camera(lens)
+			if world.valley.backdrop:assert(world.valley.backdrop.visible==(lens<3))
 			for minutes in [390,420,480,540,720,930,990,1050,1140,1170,1260,0]:
 				for enabled in [false,true,false,true]:
 					world.street.creek_light=enabled

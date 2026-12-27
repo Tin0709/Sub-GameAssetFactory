@@ -2,6 +2,7 @@ shader_type spatial;
 render_mode cull_disabled,specular_disabled;
 #include "stand_range.gdshaderinc"
 uniform bool atlas;
+uniform bool scenery=false;
 uniform sampler2D fleck:filter_nearest_mipmap,repeat_enable;
 uniform bool printed=false;
 varying vec2 seed;
@@ -29,7 +30,7 @@ void vertex(){
     vec2 span=vec2(side,mix(projected+.33*slope*side,side,top));
     // Maintain the same haze margin while a high flight looks down into the valley.
     float lift=.83*max(0.,eye.y-48.)*smoothstep(.13,.86,back.y);
-    if(!atlas && (gate< -3. || gate>395.+.76*lift))span=vec2(0.);
+    if(!atlas && ((!scenery && gate< -3.) || gate>395.+.76*lift))span=vec2(0.);
     seed=fract(root.xz*vec2(.713,.427)+root.zx*vec2(.042,.132));
     cut=(!atlas && !snag && printed)?1.:0.;
     if(cut>.5)span.x*=1.+(seed.y-.38)*.22;

@@ -7,6 +7,9 @@ func _initialize():
 func count_layer(map,layer):
 	if map.nature_layer!=layer or map.flora.visible!=(layer!=2):return -1
 	if (map.mat.get_shader_parameter("planted")==false)!=(layer==2):return -1
+	if map.backdrop:
+		for child in map.backdrop.get_children():
+			if child is MultiMeshInstance3D and child.visible!=(layer!=2):return -1
 	var batches=0
 	for cell in map.near:
 		if not map.hits.has(cell) or not is_instance_valid(map.hits[cell]):return -1

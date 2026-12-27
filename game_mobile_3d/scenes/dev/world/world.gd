@@ -253,6 +253,10 @@ func set_camera(which):
 		fly=Vector3(valley.offset.x+valley.span.x*.5,0,valley.offset.y+valley.span.y*.5)
 	# The gameplay orbit only renders the first 72 m.
 	valley.flora.overview.visible=which!=0
+	if valley.backdrop and valley.backdrop.visible!=(which<3):
+		valley.backdrop.visible=which<3
+		valley.rim_dirty=true
+		valley.refresh_rim()
 	valley.flora.skyline.set_shader_parameter("atlas",which==4)
 	if labels:labels.visible=which==4
 	street.lighting()
