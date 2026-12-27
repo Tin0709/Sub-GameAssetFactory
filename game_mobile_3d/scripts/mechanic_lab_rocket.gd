@@ -512,8 +512,10 @@ func draw_flight():
     if _flashing:
         _draw_muzzle()
     var n=0
-    if age<0.16 and not (detonated and elapsed == 0.0):
-        var travelled=cursor.distance_to(start)
+    # A blocked muzzle can be beyond the contact. Never turn that
+    # backwards distance into a fresh smoke trail on later impact frames.
+    var travelled := (cursor - start).dot(heading)
+    if age<0.16 and travelled >= 0.0:
         var local_tip=to_local(cursor)
         var rotation=Basis.looking_at(heading)
         for k in 18:
