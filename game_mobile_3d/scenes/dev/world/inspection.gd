@@ -1094,7 +1094,17 @@ func run(w,path):
 				w.set_hour(m)
 				await snap(w,path,"%s-%04d"%[key,m])
 		return
+	if "glass_walk" in w.args:
+		if "blackout" in w.args:w.cycle_state()
+		for front in COUNTER_WALK:
+			counter_camera(w,front)
+			await wait_frames(38)
+			for m in ([720,1180,1260] if "hours" in w.args else [1260]):
+				w.set_hour(m)
+				await snap(w,path,"%s-%04d"%[front,m])
+		return
 	if "air_check" in w.args:
+		if "blackout" in w.args:w.cycle_state()
 		for spot in FOG_WALK:
 			if "select" in w.args and spot not in w.args:continue
 			fog_camera(w,spot)
@@ -2076,7 +2086,7 @@ func measure(w,path):
 		if ford:shots=["idle","walk","run"]
 		if "timberspeed" in w.args:shots=["ridge_log","axe","foot","reeds"]
 		if "lane_speed" in w.args:shots=["maple","sill","block","terrace","supper","lanterns"]
-		if "air_speed" in w.args:shots=FOG_WALK.keys()
+		if "air_speed" in w.args:shots=COUNTER_WALK if "glass_walk" in w.args else FOG_WALK.keys()
 		if "curb_speed" in w.args:shots=["post","walk","high","cross","mail"]
 		if "sprint" in w.args:shots=["travel","boost"]
 		if "narrow" in w.args:w.valley.frame_budget_usec=640
@@ -2087,7 +2097,8 @@ func measure(w,path):
 				pose(w,entry)
 				w.set_hour(1180)
 			elif "air_speed" in w.args:
-				fog_camera(w,key)
+				if "glass_walk" in w.args:counter_camera(w,key)
+				else:fog_camera(w,key)
 				w.set_hour(1260)
 			elif county_edge:
 				for mark in WOODLOT:
@@ -2744,6 +2755,17 @@ func swatches(w,path):
 			capture_surface(w)
 			await snap(w,path,"%s-%04d"%[key,m])
 			if "turf_proof" in w.args and "albedo" in w.args and "underpine" in w.args:await turf_meter(w,key)
+
+const COUNTER_WALK=preload("homestead.gd").COUNTERS
+func counter_camera(w,key):
+	for house in w.street.plan.pool:
+		if house.address!=key:continue
+		var point=house.transform*Vector3(house.width*.65,0.,10.95 if key=="Main-W" else house.depth+2.54)
+		w.teleport(point.x,point.z)
+		w.street.zoom=1.26
+		w.street.pitch=.49
+		w.street.orbit=house.rotation.y+.57
+		return
 
 const FOG_WALK={"grove":[331,-69,.64],"water":[682,390,1.1],"fir":[-426,-514,1.44],
 	"street":[-46,24,.64],"lawn":[617,422,.64],"shop":[-52,10,.64],"valley":[-465,205,-.4]}

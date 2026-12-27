@@ -77,7 +77,7 @@ static func on_trim(image:Image,house):
 	var ppm=float(image.get_width())/48.
 	var back=house.transform.affine_inverse()
 	for pane in house.porch_panes:
-		var flux=intensity(Vector2(pane.origin.x,pane.origin.z))
+		var flux=1. if house.counter_front else intensity(Vector2(pane.origin.x,pane.origin.z))
 		if flux==0.:continue
 		var local=back*pane
 		var centre=Vector2(local.origin.x,local.origin.z)
@@ -97,7 +97,7 @@ static func on_trim(image:Image,house):
 				var light=flux*(1.-smoothstep(core*.54,core+1.,side))
 				light*=smoothstep(-.42,.18,d)*(1.-smoothstep(.42,3.2,d))
 				var texel=image.get_pixel(i,j)
-				texel.b=maxf(texel.b,light*.67)
+				texel.b=maxf(texel.b,light*(.97 if house.counter_front else .67))
 				image.set_pixel(i,j,texel)
 
 func pool(pane:Transform3D,home:Vector2,land):

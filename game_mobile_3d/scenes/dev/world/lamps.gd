@@ -3,7 +3,46 @@ extends MultiMeshInstance3D
 var receivers=[]
 var halo=ShaderMaterial.new()
 
+# One R8 sheet on the street material, from the same light fields that
+# reach Jade. World x [-104,104], z [-48,84], two texels per metre.
+static func stores(plan):
+	var street=plan.clay
+	var mat=Shader.new()
+	var marker="ROUGHNESS=1.;"
+	assert(street.shader.code.contains(marker))
+	mat.code=street.shader.code.replace("uniform float lamp_power","uniform float counter_watts=0.;\nuniform float stone_sky=0.;\nuniform sampler2D storefront : filter_linear, repeat_disable;\nuniform float lamp_power").replace(marker,"""
+	if(world.y<.12 && n.y>.5){
+		if(stone_sky>0.){
+			ALBEDO*=mix(vec3(1.),vec3(1.,.95,.72),stone_sky);
+			EMISSION+=vec3(.069,.039,.044)*ALBEDO*stone_sky;
+		}
+		if(counter_watts>0.){
+			float watts=texture(storefront,(world.xz+vec2(104.,48.))/vec2(208.,132.)).r;
+			EMISSION+=counter_watts*watts*vec3(1.,.515,.19)*(.07+.64*ALBEDO);
+		}
+	}
+	ROUGHNESS=1.;""")
+	street.shader=mat
+	var light=Image.create_empty(416,264,false,Image.FORMAT_R8)
+	for b in plan.pool:
+		if not b.counter_front:continue
+		var field:Image=b.field
+		for j in field.get_height():
+			for i in field.get_width():
+				var watts=field.get_pixel(i,j).b
+				if watts<.004:continue
+				var p=Vector3((i+.5)*.5-24.,0.,(j+.5)*.5-20.)
+				if absf(p.x)<b.width and absf(p.z)<b.depth:continue
+				var pos=b.transform*p
+				var x=floori((pos.x+104.)*2.)
+				var y=floori((pos.z+48.)*2.)
+				if x<1 or y<1 or x>=415 or y>=263:continue
+				light.set_pixel(x,y,Color(watts,0.,0.))
+	street.set_shader_parameter("storefront",ImageTexture.create_from_image(light))
+
+
 func build(plan):
+	if "dark_counter" not in OS.get_cmdline_user_args():stores(plan)
 	var grid=Image.create(128,64,false,Image.FORMAT_RG8)
 	grid.fill(Color.BLACK)
 	var points=[]

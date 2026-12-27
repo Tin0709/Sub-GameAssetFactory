@@ -78,6 +78,26 @@ func check_homes(w):
 	for i in range(1,values.size(),2):
 		if values[i]>0:warm+=1
 	assert(warm>1000)
+	var shop=s.plan.clay.get_shader_parameter("storefront").get_image()
+	assert(shop.get_size()==Vector2i(416,264))
+	assert(shop.get_pixel(104,116).r>.35)
+	var fronts=0
+	for b in s.plan.pool:
+		if not b.counter_front:continue
+		var count_warm=0
+		for j in b.field.get_height():
+			for i in b.field.get_width():
+				var p=Vector3((i+.5)*.5-24.,0.,(j+.5)*.5-20.)
+				if absf(p.x)<b.width and absf(p.z)<b.depth:continue
+				var power=b.field.get_pixel(i,j).b
+				if power<.05:continue
+				var at=b.transform*p
+				assert(shop.get_pixel(floori((at.x+104.)*2.),floori((at.z+48.)*2.)).r>=power-.01)
+				count_warm+=1
+		print("FRONT ",b.name," ",count_warm)
+		assert(count_warm>0)
+		fronts+=1
+	assert(fronts==7)
 	for blackout in [true,false,true]:
 		if s.plan.market.aged!=blackout:w.cycle_state()
 		for circuit in [0,1,2,3,4,0]:
@@ -87,6 +107,7 @@ func check_homes(w):
 				for i in 2:await process_frame
 				var shining=not blackout and minute!=720 and circuit in [0,1]
 				assert((w.valley.mat.get_shader_parameter("house_power")>0.)==shining)
+				assert((s.plan.clay.get_shader_parameter("counter_watts")>0.)==shining)
 				var houses=0
 				for house in s.plan.pool:
 					if house.porch_panes.is_empty():continue

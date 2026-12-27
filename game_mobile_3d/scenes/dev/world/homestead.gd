@@ -98,6 +98,8 @@ var silhouette:MultiMeshInstance3D
 const SHELL_GROUPS=["walls","roof","outside"]
 
 
+const COUNTERS=["Mill-D","Main-W","Oak-PO","Mill-G","Park-L","Maple-H","Main-B"]
+var counter_front=false
 var porch_panes:Array[Transform3D]=[]
 static var lane_finish:Shader
 static func outdoor_response(original:Shader)->Shader:
@@ -150,8 +152,11 @@ func build_lot(id:String,defer_fit:=false):
 	if address in LOTS:
 		preload("backyard.gd").dress(self)
 		preload("front_garden.gd").plant(self)
-	if defer_fit and address in LOTS and "quiet_lane" not in OS.get_cmdline_user_args():
+	var porch=defer_fit and address in LOTS and "quiet_lane" not in OS.get_cmdline_user_args()
+	if porch:
 		glass_mat.shader=preload("porch_light.gdshader")
+	counter_front=defer_fit and address in COUNTERS and "dark_counter" not in OS.get_cmdline_user_args()
+	if counter_front or porch:
 		for pane in layers.glass.get_children():
 			porch_panes.append(transform*pane.transform.scaled_local(pane.mesh.size))
 	batch_glass(layers.glass)
@@ -167,7 +172,8 @@ func build_lot(id:String,defer_fit:=false):
 	field=SunMap.bake(illumination.bind(0),SunMap.RECT,2 if defer_fit else SunMap.PPM)
 	if not porch_panes.is_empty():
 		preload("plot_shade.gd").on_trim(field,self)
-		mat.shader=outdoor_response(mat.shader)
+		if counter_front:porch_panes.clear()
+		else:mat.shader=outdoor_response(mat.shader)
 	use_light(mat,field)
 	cover.setup(mat,[layers.roof])
 	var street_kitchen=address in STREET_KITCHENS
