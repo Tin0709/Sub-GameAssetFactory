@@ -720,7 +720,7 @@ func detail(key,groups,scenery:=false):
 		active[key]=cluster
 		harvest.render(key,cluster)
 	if viewer and viewer.pine_ok:groups=viewer.mix_stand(groups)
-	var banks=dress_glade and key.x in [-400,-350] and key.y in [-550,-500] and "cut_glade" in OS.get_cmdline_user_args()
+	var banks=dress_glade and key.x in [-400,-350] and key.y in [-550,-500] and "wide_glade" not in OS.get_cmdline_user_args()
 	for id in groups:
 		var points=groups[id]
 		if banks and id<2 and points.size()>=8:
