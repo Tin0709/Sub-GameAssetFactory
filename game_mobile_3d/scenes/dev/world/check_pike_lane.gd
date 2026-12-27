@@ -36,6 +36,10 @@ func run():
 		if not garage.active or garage.aged!=aged or replacement.visible==aged:
 			print("PIKE ",era," active ",garage.active," shop age ",garage.aged," replacement ",replacement.visible)
 			failed+=1
+		var pocket=plan.get_node_or_null("Pike slips")
+		if not pocket or pocket.visible==aged or not plan.lamps.pike_light:
+			print("PIKE ",era," missing gauge lamp or wrong overnight envelopes")
+			failed+=1
 		parked()
 		access()
 		dispatch()
@@ -46,6 +50,7 @@ func run():
 func parked():
 	# Probe the real street body at different heights. The high cab and
 	# low wheel lift distinguish the two ends even if the hull is split.
+	contact("Key box",Vector3(87.76,1.32,-10.027))
 	contact("Air dial",Vector3(90.,1.41,-1.1875))
 	contact("Air foot",Vector3(90.,.11,-1.1875))
 	contact("Grille",Vector3(96.18,.67,-2.21))

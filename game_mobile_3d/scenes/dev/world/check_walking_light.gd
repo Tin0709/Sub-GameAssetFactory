@@ -46,6 +46,10 @@ func check():
 				await process_frame
 				var live=not aged and m in [0,390,1140,1260,1440]
 				assert(lamps.visible==live)
+				for hood in [lamps.pike_light,lamps.reed_light,lamps.dispatch_light]:
+					if hood:
+						assert(hood.visible==live and (hood.light_energy>0.)==live)
+						assert(hood.distance_fade_enabled and not hood.shadow_enabled)
 				if lamps.court:
 					assert(lamps.court.receivers.size()==5)
 					for receiver in lamps.court.receivers:assert((receiver.get_shader_parameter("strength")>0.)==live)

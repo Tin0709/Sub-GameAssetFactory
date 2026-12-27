@@ -29,6 +29,7 @@ static func build(p):
 	for x in [-.344,.344]:
 		for y in [1.232,1.72]:p.box(x,y,.397,.029,.029,.021,SILVER)
 	header(p)
+	shade_dial(p)
 	gauge(p)
 	hose(p)
 	p.frame=home
@@ -100,3 +101,22 @@ static func segment(p,a,b):
 	p.frame=home*Transform3D(Basis.looking_at(b-a),(a+b)*.5)
 	p.box(0,0,0,.043,.043,a.distance_to(b)+.019,RUBBER)
 	p.frame=home
+
+# A shielded bulb lights the gauge for late fill-ups, without throwing
+# light across the service bay. Supply follows the roadside circuit.
+static func shade_dial(p):
+	p.box(0,2.128,.539,.852,.067,.246,MARINE)
+	p.box(0,2.087,.558,.615,.024,.111,IVORY)
+	p.box(0,2.086,.654,.854,.065,.036,IRON)
+	var beam=SpotLight3D.new()
+	beam.name="Pike gauge hood"
+	beam.visible=false
+	beam.light_color=Color("ffdda2")
+	beam.spot_angle=30.
+	beam.spot_range=1.19
+	beam.spot_angle_attenuation=.92
+	beam.distance_fade_enabled=true
+	beam.distance_fade_begin=12.
+	beam.distance_fade_length=13.
+	beam.transform=p.frame.translated_local(Vector3(0,2.049,.581)).rotated_local(Vector3.RIGHT,-1.256)
+	p.add_child(beam)

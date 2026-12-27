@@ -17,6 +17,7 @@ static func build(p):
 	path.p=p
 	service_lane(p,path)
 	edge(p)
+	preload("pike_keys.gd").build(p)
 	p.place(89.757,-1.1875,90.)
 	p.frame.origin.y=FLOOR
 	preload("pike_air.gd").build(p)

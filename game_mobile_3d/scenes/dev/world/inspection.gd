@@ -185,6 +185,10 @@ func pose(w,entry):
 	w.street.pitch=-asin(diff.normalized().y)
 	w.valley.refresh(w.fly,true)
 const MILL_BLOCK={
+	"pike_keys":[88.52,1.62,-12.34,87.76,1.52,-9.86],
+	"pike_close":[84.1,1.52,-13.7,82.45,1.48,-9.94],
+	"pike_meter":[77.8,1.74,-13.01,75.15,1.54,-9.75],
+	"pike_alley":[92.2,2.45,-15.11,81.55,1.54,-9.89],
 	"pike_hoist":[91.44,3.55,-10.8,96.2,1.09,-5.02],
 	"pike_truck":[93.35,1.69,2.15,96.29,1.38,-4.57],
 	"pike_shop":[92.65,1.57,-1.19,89.9,1.06,-1.19],
@@ -2914,6 +2918,7 @@ func measure(w,path):
 			if "elm_cost" in w.args:shots=["elm_strip","mann","mann_jade","webb_foot","webb_yard","boyd_foot"]
 			if "upper_cost" in w.args:shots=["wells_front","sloan_gate","sloan_path","tricycle","laurel_view","steps_tall","upper_wade","upper_shingle","steps_bar"]
 			if "reed_cost" in w.args:shots=["reed_park","derby","reed_jade","reed_glen","reed_water","reed_ford"]
+			if "pike_cost" in w.args:shots=["street_ref","pike_truck","pike_walk","pike_shop","pike_slide","pike_return"]
 			if "pine_cost" in w.args:shots=["pine_hollow","pine_guest","pine_room","pine_walk","pine_park","pine_lane"]
 			if "briar_cost" in w.args:shots=["briar_tower","briar_eye","briar_scale","briar_bill","briar_jade","briar_park"]
 			if "glade_cost" in w.args:shots=["knob_gap","knob_mist","knob_brook","knob_spring","knob_sip","knob_east"]
