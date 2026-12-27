@@ -389,6 +389,10 @@ func run():
 	for lens in [2,1,3,4,0,1,0]:
 		w.set_camera(lens)
 		await frames(12)
+		if w.street.actor and "plain_jade" not in w.args:
+			check_value("Jade materials",look.walker.surfaces.size(),5)
+			for pair in look.walker.suit._rows:
+				check_value("Jade override",pair[0].get_surface_override_material(pair[1]),pair[3] if lens<3 else pair[2])
 		check_value("restore",look.active,lens<3)
 		check_value("release sky",look.drift.running,lens<3 and "clear_county" not in w.args)
 		check_value("restore HDR",root.use_hdr_2d,true if lens<3 else old)
@@ -464,6 +468,13 @@ func run():
 		w._unhandled_input(key)
 		await frames(6)
 		check_value("lamp",look._player_light.visible,on)
+		if look.walker.enabled:
+			for mat in look.walker.copies:
+				var native_copy=look.walker.copies[mat]
+				check_value("floor",mat.get_shader_parameter("glow_energy"),native_copy.emission_energy_multiplier)
+				check_value("shade",mat.get_shader_parameter("albedo_tint"),native_copy.albedo_color)
+				check_value("wrapped",mat.get_shader_parameter("survivor_lamp_return").x>0.,on)
+				check_value("no duplicate lamp",mat.get_shader_parameter("portable_night_return"),Vector3.ZERO)
 		check_value("lantern grid Y",look.mist._lantern_grid().size(),592 if on else 0)
 		check_value("air",look.mist._profile.player_light_weight>0.,on)
 	if "hud" in OS.get_cmdline_user_args():

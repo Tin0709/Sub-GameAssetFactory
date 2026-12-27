@@ -22,6 +22,7 @@ func setup(w):
 	var valley=w.valley
 	for surface in [valley.mat,valley.park]:
 		if surface.shader:recipients.append(surface)
+	recipients.append_array(w.look.walker.surfaces)
 	var v=valley.flora.viewer
 	if v:
 		if v.pine_ok:recipients.append(v.forest.canopy)

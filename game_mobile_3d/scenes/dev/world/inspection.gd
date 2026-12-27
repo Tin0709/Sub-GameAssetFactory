@@ -1131,6 +1131,34 @@ func run(w,path):
 			var data=preload("forest_clock.gd").blade_profile(plant)
 			print("STALK ",i," ",data)
 		return
+	if "door_shade" in w.args:
+		for slot in [0,8]:
+			var b=w.street.plan.yards[slot][2]
+			for mark in ["outside","sill","hall"]:
+				var p=b.to_global(Vector3(b.entrance,0,b.depth+{"outside":2.4,"sill":.35,"hall":-2.1}[mark]))
+				w.teleport(p.x,p.z)
+				w.street.zoom=.46
+				w.street.orbit=b.rotation.y+.26
+				await wait_frames(29)
+				for m in [720,1260]:
+					w.set_hour(m)
+					await snap(w,path,"%s%d-%04d"%[mark,slot,m])
+					print("SKYLIGHT ",slot," ",mark," ",m," ",w.street.plan.market.ambient.previous," ",b.to_local(w.street.player.position))
+		return
+	if "walk_shade" in w.args:
+		var v=w.valley.flora.viewer
+		if v and v.blades:still_grass(v)
+		for key in ["lawn","fir","grove","street","shop"]:
+			fog_camera(w,key)
+			w.street.zoom=.39
+			await wait_frames(29)
+			var speed=Engine.time_scale
+			Engine.time_scale=0.
+			for m in [390,720,930,1180,1260]:
+				w.set_hour(m)
+				await snap(w,path,"%s-%04d"%[key,m])
+			Engine.time_scale=speed
+		return
 	if "meadow_clock" in w.args:
 		var v=w.valley.flora.viewer
 		if v and v.blades:still_grass(v)

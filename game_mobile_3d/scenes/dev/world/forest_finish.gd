@@ -67,6 +67,7 @@ var last_y=INF
 var sky_key=Vector3.ZERO
 var fog_on=true
 var follow_sky=false
+var walker=preload("walker_sky.gd").new()
 var drift=preload("sky_drift.gd").new()
 var sun_air=preload("sunlit_air.gd").new()
 var pockets=preload("forest_banks.gd").new()
@@ -191,7 +192,7 @@ func air_ready(ready,error):
 		return
 	var v=level.valley
 	var p=level.street.plan
-	var mats=[v.mat,v.park,v.flora.mat,v.flora.canopy_mat,p.clay]
+	var mats=[v.mat,v.park,v.flora.mat,v.flora.canopy_mat,p.clay]+walker.surfaces
 	var viewer=v.flora.viewer
 	if viewer:
 		if viewer.pine_ok:mats.append(viewer.forest.canopy)
@@ -247,6 +248,7 @@ func restore_materials():
 	receivers.clear()
 
 func leave():
+	walker.restore()
 	drift.stop()
 	street_haze(0.)
 	if not active:return
@@ -266,6 +268,7 @@ func leave():
 	level.get_node("WorldEnvironment").environment=level.lighting.env
 
 func close():
+	walker.restore()
 	drift.stop()
 	if active:level.get_viewport().use_hdr_2d=original_hdr
 	if not _exposure_effect:return
@@ -418,6 +421,7 @@ func sync():
 	light_guide()
 	for ground in [level.valley.mat,level.valley.park]:
 		ground.set_shader_parameter("sun_axis",sun.global_basis.z)
+	if "plain_jade" not in level.args:walker.sync(level)
 	drift.apply(level,row)
 	var fx=row.fx
 	var effect=_exposure_effect
@@ -455,7 +459,9 @@ func sync():
 	phase.refresh()
 
 func update_fog(dt:=0.):
-	if active:drift.tick(dt,level.camera.global_position)
+	if active:
+		drift.tick(dt,level.camera.global_position)
+		if not wide:walker.tick(level)
 	if not active or wide:return
 	elapsed+=dt
 	mist._clock=elapsed
