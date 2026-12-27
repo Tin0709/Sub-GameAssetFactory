@@ -29,6 +29,49 @@ const TREES={
 	"Elm-6":[-5.8,10.91,7.48],"Elm-9":[9.47,9.54,6.34],
 	"Ridge-1":[9.13,12.52,7.67],"Ridge-4":[-8.46,10.92,7.23,4],
 	"Ridge-7":[-8.13,12.5,7.91]}
+# Old field boundaries across from Elm and Laurel. These grow on
+# natural soil, so share the woodland root, culling and collision path.
+const HEDGEROW=[
+	[-128,135,2,.84],[-132,130,4,.55],[-143,134,2,.92],
+	[-164,135,2,.76],[-172,132,2,.97],[-177,135,5,.64],
+	[-209,133,2,1.03],[-215,136,2,.71],[-224,131,4,.67],
+	[-265,133,2,.8],[-270,135,2,1.07],[-287,136,2,.63],
+	[-297,74,2,.77],[-288,76,2,.89],[-278,71,4,.55],
+	[-241,75,2,.72],[-234,73,2,1.02],[-227,76,5,.51],
+	[-187,75,2,.97],[-181,72,4,.61],[-127,75,2,.73]]
+const RETAINED=[
+	[-117,135,2,.55],[-152,131,2,.62],[-159,134,4,.63],
+	[-193,135,2,.71],[-200,131,2,.96],[-240,131,2,.94],
+	[-250,134,2,.79],[-295,133,2,.67],[-305,131,4,.51],
+	[-307,73,2,.82],[-269,76,2,.82],[-259,72,2,.7],
+	[-251,75,2,.84],[-208,75,2,.68],[-199,72,2,.94]]
+# Older oak pairs survive at the field gates, single trees stand on
+# the property lines. Keep open views through the meadow on Laurel.
+const SEAMS=[
+	[-132,130,4,.58],[-144,135,2,.97],[-151,132,2,.58],
+	[-172,132,2,.91],[-177,135,5,.56],[-182,130,2,.47],
+	[-208,134,2,1.03],[-215,136,2,.7],
+	[-266,133,2,.81],[-271,135,2,1.07],[-287,130,4,.62],
+	[-236,152,2,.73],[-199,154,4,.69],[-158,151,2,.74],
+	[-122,155,2,.63],[-81,153,2,.95],
+	[-295,74,2,.96],[-288,76,2,.57],
+	[-238,75,2,.72],[-234,71,2,.98],[-227,76,5,.51],
+	[-187,75,2,.76],[-181,72,4,.61],
+	[-275,93,2,.83],[-193,94,2,.67],[-148,93,2,.87]]
+var woodlots={}
+var stems=[]
+func prepare_rows(map,args):
+	if map.mode!="World" or "open_fields" in args or "open_gardens" in args:return
+	var plan=HEDGEROW.duplicate() if "avenue" in args or "elm_row" in args else SEAMS.duplicate()
+	if "avenue" in args:plan.append_array(RETAINED)
+	for row in plan:
+		var x=row[0]+.5
+		var z=row[1]+.5
+		if map.kind(x,z)>2:continue
+		var tile=Vector2i(floori(x/50.),floori(z/50.))*50
+		if not woodlots.has(tile):woodlots[tile]=[]
+		woodlots[tile].append([x,z,row[2],row[3]])
+
 var trees={}
 var cells={}
 var windbreak:Array[Vector3]=[]

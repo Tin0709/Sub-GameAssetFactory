@@ -482,12 +482,14 @@ func upload_survey(plan):
 			print("Footpath edges ",count)
 		flora.park_lawns(plan.yards)
 		var shade=0. if not compact or climate<=0. or "clear_sky" in args else .81 if "deep_sky" in args else .48
+		var cut=0. if not mowing or "plain_lawns" in args else 1. if "clover" in args else 2. if "stripes" in args else 3. if "lively" in args else 5. if "fescue" in args else 4.
 		var mass=woodline(version==3.,compact,mowing,climate>0.,shade>0.)
 		for ground in [mat,park]:
 			ground.set_shader_parameter("catchment",climate)
 			ground.set_shader_parameter("sky_block",shade)
 			ground.set_shader_parameter("thicket",mass)
 			ground.set_shader_parameter("lawn_edge",mowing)
+			ground.set_shader_parameter("cut_print",cut)
 			ground.set_shader_parameter("woodline",version)
 		print("Woodline us ",Time.get_ticks_usec()-start)
 	if mat.shader.code.contains("#define HOMESTEAD") and mat.get_shader_parameter("duff"):

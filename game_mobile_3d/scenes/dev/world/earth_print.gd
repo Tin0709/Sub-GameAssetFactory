@@ -66,7 +66,7 @@ func scatter(c:int,stamps:Array,count:int,span:int,shade:int,glint:int,pack:int,
 			stamp(c,shape,x+rng.randi_range(-span,span),z+rng.randi_range(-span,span),
 				tone+rng.randi_range(-10,10),rng.randi()&1,carved)
 
-func bake(style:int,sprigs:=0)->Texture2DArray:
+func bake(style:int,sprigs:=0,mown:=true)->Texture2DArray:
 	ink.resize(W*W*4)
 	ink.fill(128)
 	var before_sprouts=PackedByteArray()
@@ -112,11 +112,43 @@ func bake(style:int,sprigs:=0)->Texture2DArray:
 		for i in range(0,ink.size(),4):
 			ink[i]=roundi(128.+.84*(before_sprouts[i]-128))
 		meadow_tips(sprigs)
+		if mown:mown_tips()
 		pages.append(sheet())
 	var atlas=Texture2DArray.new()
 	var error=atlas.create_from_images(pages)
 	if error!=OK:push_error("Terrain plates: "+error_string(error))
 	return atlas
+
+# B is shale on the wall sheet and free on the horizontal meadow sheet.
+# Use that channel for split blades, small rosettes and rare seed heads.
+# G (soil), R (meadow) and A (bank) are left byte-identical.
+const CUTS=[
+	[".p.r..","phr.h.","..lrpp","..rhl.","..hr.."],
+	["...p.","h.pl.","lhll.",".rlph","..lr."],
+	[".pp..","..lh.","phrrp",".lhr.","..h.."],
+	["p.h.","hllp",".rl.","..r."],
+	["...h..","phrl.p",".hlrhl","..lrl.","...r.."],
+	["..h...",".pPl..",".hpl.h","..rlph","..lrl.","...r.."]]
+func mown_tips():
+	var random=RandomNumberGenerator.new()
+	random.seed=6141996
+	for slot in range(2,ink.size(),4):ink[slot]=128
+	for clump in 52:
+		var x=random.randi()&127
+		var z=random.randi()&127
+		for sprig in random.randi_range(1,3):
+			var form=CUTS[random.randi()%CUTS.size()]
+			var turn=random.randi()&7
+			var u=x+random.randi_range(-6,6)
+			var v=z+random.randi_range(-6,6)
+			for row in form.size():
+				for col in form[row].length():
+					var code=form[row][col]
+					if code==".":continue
+					var a=col if turn&1 else -col
+					var b=row if turn&2 else -row
+					var at=((u+(b if turn&4 else a))&127)+W*((v+(a if turn&4 else b))&127)
+					ink[4*at+2]=PENS[code]
 
 func sheet()->Image:
 	var tile=Image.create_from_data(W,W,false,Image.FORMAT_RGBA8,ink)

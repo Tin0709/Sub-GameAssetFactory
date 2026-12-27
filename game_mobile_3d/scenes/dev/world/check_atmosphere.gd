@@ -38,12 +38,19 @@ func check_plates(v)->bool:
 	var tips=plates.get_layer_data(1).get_data()
 	if tips.size()!=base.size():return false
 	var differences=0
+	var blades=0
+	var style=1 if "sprigs" in OS.get_cmdline_user_args() else 2
+	var original=preload("earth_print.gd").new().bake(5,style,false).get_layer_data(1).get_data()
 	for i in tips.size():
+		if i%4==2:
+			if i<128*128*4 and tips[i]!=128:blades+=1
+			continue
+		if tips[i]!=original[i]:return false
 		if tips[i]==base[i]:continue
 		if i%4!=0:return false
 		differences+=1
-	print("Plate differences ",differences," in R only, shared with park and stone")
-	return differences>0
+	print("Plate differences ",differences," meadow R, ",blades," lawn B, wall and original RGA intact")
+	return differences>0 and blades>500 and blades<2200
 
 func test():
 	var world=preload("World.tscn").instantiate()

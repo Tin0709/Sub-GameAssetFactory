@@ -37,6 +37,7 @@ float wash_ink(vec2 plane,float scale){
  return texture(wash_plate,plane*scale/128.).r-.5;
 }
 #endif
+uniform float cut_print=0.;
 uniform vec3 lawn;
 uniform vec3 shade;
 uniform vec3 seed_head;
@@ -142,7 +143,7 @@ void fragment(){
  vec3 dye=pigments[k];
 #ifdef PRINTED_EARTH
  // Keep the base face for paths, stairs, moss and all cliff walls.
- float top_sheet=k<=2 && n.y>.52 ? float(textureSize(relief,0).z-1) : 0.;
+ float top_sheet=(k<=2 || (k==13 && cut_print>0.)) && n.y>.52 ? float(textureSize(relief,0).z-1) : 0.;
  vec4 ink=texture(relief,vec3(plane*plate_scale,top_sheet))-vec4(.502);
  if(k<=2)dye=turf_color(k);
 #endif
@@ -662,6 +663,35 @@ void fragment(){
        float wear=smoothstep(.08,.95,verge+ink.a*.61+mottled*.32);
        dye=mix(pigments[13],outdoor,wear);
        variation=mix(variation,grain*.027+mottled*.073+broad*.091+patchwork*.112,wear);
+    }
+    if(cut_print>0. && n.y>.52){
+       // Mown grass. Reuse the meadow print, in shorter strokes.
+       // Retain the survey's yard contact, entrance walk and asphalt.
+       vec2 pixel=bank_texel(p,n);
+       float tuft=ink.r+.29*ink.a;
+       float clover=smoothstep(.026,.189,tuft+mottled*.076);
+       float base=clamp(.49+patchwork+.65*broad,.0,1.);
+       vec3 sod=paint_turf(dye,tuft,base-.5);
+       float dry=smoothstep(.43,.82,base+.047*mottled);
+       sod+=clover*mix(vec3(.012,.019,.009),vec3(.058,.034,-.009),dry);
+       if(cut_print>=2.){
+          // Long, slightly overlapping mower passes with worn edges.
+          float blade=fract(dot(pixel,vec2(.364,.119))+.06*mottled+.024*ink.g);
+          float stripe=smoothstep(.01,.14,blade)*(1.-smoothstep(.4,.56,blade));
+          float old=aged?.19:1.;
+          sod*=1.+(stripe-.48)*.085*old*(1.-verge)*detail;
+       }
+       float strength=cut_print==1.?.63:(cut_print==2.?.93:1.35);
+       if(cut_print>3.5 && textureSize(relief,0).z>1){
+          float leaf=ink.b*detail;
+          float growth=clamp(.76+.32*mottled+.62*patchwork,.29,1.);
+          float cool=clamp(.52+.46*broad-.68*patchwork,.0,1.);
+          sod=mix(sod,paint_turf(mix(dye,lawn,.27+.21*cool),tuft*.72,base*.56-.34),.61);
+          sod+=growth*(max(leaf,0.)*vec3(.51,.41,.136)+min(leaf,0.)*vec3(.349,.342,.118));
+          sod+=smoothstep(.404,.454,leaf)*vec3(.216,.112,.041);
+          strength=cut_print>4.5?1.26:.91;
+       }
+       dye=mix(dye,sod,strength*(1.-.51*verge)*(.35+.65*detail));
     }
 #endif
     if(stored>=20)ao=1.;

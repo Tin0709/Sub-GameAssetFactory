@@ -52,6 +52,26 @@ func run():
 		if borders.trees.size()!=borders.TREES.size() or tested!=borders.count+borders.trees.size():failures["total"]=tested
 		for key in borders.PLANS:
 			if borders.parcels.get(key,[]).size()<6:failures[key]="sparse"
+	for root in borders.stems:
+		var near=INF
+		var found=0
+		for key in land.flora.catalog:
+			if absf(root.x-key.x-25)>60. or absf(root.z-key.y-25)>60.:continue
+			var group=land.flora.catalog[key]
+			for species in group:
+				for tr in group[species]:
+					var p=tr.origin
+					if p==root:
+						found+=1
+						continue
+					near=minf(near,p.distance_to(root))
+		var clearance=INF
+		for dx in range(-7,8):
+			for dz in range(-7,8):
+				if land.kind(root.x+dx,root.z+dz)>2:
+					clearance=minf(clearance,Vector2(dx,dz).length()-.5)
+		if found!=1 or near<3. or clearance<1.5:failures[str(root)]=[found,near,clearance]
+	print("Curb trunks ",borders.stems.size())
 	print("Border points ",tested)
 	print("LAWN ",checked," sites ",total," weighted samples. Conflicts ",failures)
 	quit(int(not failures.is_empty() or total==0))

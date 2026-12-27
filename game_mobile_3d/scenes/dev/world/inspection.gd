@@ -15,6 +15,23 @@ const MERCURY={"driver":SPOTS.driver,"mill":[-129,1.61,21.,-252.,3.5,25.],"route
 			"walk":[-215.,1.74,29.,-200.,4.72,26.],"high":[-165.,102.,99.,-148.,.22,26.],"station":[-53.,1.598,20.,-11.,3.18,29.],
 			"corner":[20.,2.16,21.6,-9.,2.48,26.],"east":[162.,1.49,24.,74.,2.97,24.],"porch":[-234.,1.62,162.,-227.,3.38,139.],
 			"junction":[4.,2.1,-48.,8.,6.29,-44.],"walkway":[-40.,1.612,-35.14,-39.,3.26,-47.],"ridge":[-235.,58.,-36.,-158.,1.58,23.],"alder":[-38.,2.11,15.,-7.,3.765,2.]}
+const CURBS={"clip":[-201.2,1.51,147.8,-203.8,0.,150.4],
+	"post":[-259.4,1.55,88.35,-259.6,.1,90.6],
+	"path":[-211.,1.5,100.,-214.,.4,97.2],
+	"turf":[-177.3,1.55,163.,-178.3,.12,167.],
+	"toe":[-196.42,1.3,154.67,-199.,.45,154.6],
+	"low":[-119.,1.65,140.,-197.,2.2,138.],
+	"west":[-244.,1.65,142.,-137.,2.5,151.],
+	"walk":[-163.,1.69,146.9,-255.,2.,147.],
+	"mail":[-197.,1.63,147.,-164.,2.2,169.],
+	"cross":[-261.,1.66,89.,-241.,1.35,75.],
+	"side":[-306.,1.67,83.,-177.,2.3,86.],
+	"apron":[-178.,1.68,88.,-157.,2.5,71.],
+	"jog":[-179.,1.68,79.,-250.,2.13,85.],
+	"turn":[-128.,2.1,87.,-311.,1.5,90.],
+	"rise":[-295.,27.,116.,-240.,1.,78.],
+	"alley":[-200.,6.,150.,-129.,1.,136.],
+	"high":[-165.,57.,178.,-207.,0.,111.]}
 const WOODLOT=[["drift",-892.,-258.,1.69,-18.,-4.,-15.],
 	["shelf",-896.,-249.,2.45,-8.,-3.,-14.],
 	["channel",829.,743.,1.7,-15.,-3.,17.],
@@ -492,6 +509,24 @@ func run(w,path):
 			pose(w,cameras[key])
 			w.set_hour(930)
 			await snap(w,path,key+"-0930")
+		return
+	if "curb_walk" in w.args:
+		var views=CURBS
+		if "outbreak" in w.args:w.cycle_state()
+		if "bare" in w.args:w.valley.show_nature(2)
+		for key in views:
+			if "select" in w.args and key not in w.args:continue
+			var shot=views[key]
+			if "onfoot" in w.args:
+				w.set_camera(0)
+				w.teleport(shot[0],shot[2])
+				w.street.orbit=.54
+				w.street.pitch=.71
+				w.street.zoom=.48
+			else:pose(w,shot)
+			for h in ([390,720,1050,1260] if "hours" in w.args else [930]):
+				w.set_hour(h)
+				await snap(w,path,"%s-%04d"%[key,h])
 		return
 	if "verge_study" in w.args:
 		if "bare" in w.args:w.valley.show_nature(2)
@@ -1952,11 +1987,12 @@ func measure(w,path):
 		if fit_doors:shots=["Mill-1","Elm-2","Six-1"]
 		if ford:shots=["idle","walk","run"]
 		if "timberspeed" in w.args:shots=["ridge_log","axe","foot","reeds"]
+		if "curb_speed" in w.args:shots=["post","walk","high","cross","mail"]
 		if "sprint" in w.args:shots=["travel","boost"]
 		if "narrow" in w.args:w.valley.frame_budget_usec=640
 		if w.mode!="World":shots=["dairy","forest","farm"]
 		for key in shots:
-			var entry=[] if fit_doors or tuft or county_edge else MILL_WALK[key] if "row_speed" in w.args else [] if ford or "timberspeed" in w.args else wild_view(w,key) if "wilds" in w.args else garden_view(w,key) if "gardenspeed" in w.args else STILL[key] if "poolbench" in w.args else MERCURY[key] if mercury else [] if "lampspeed" in w.args else SKYLINE[key] if "skyline" in w.args or "pine_ascent" in w.args else treeline(w,key) if crowns else SPOTS["town" if key=="night" else "driver" if key in ["travel","boost"] else key]
+			var entry=CURBS[key] if "curb_speed" in w.args else [] if fit_doors or tuft or county_edge else MILL_WALK[key] if "row_speed" in w.args else [] if ford or "timberspeed" in w.args else wild_view(w,key) if "wilds" in w.args else garden_view(w,key) if "gardenspeed" in w.args else STILL[key] if "poolbench" in w.args else MERCURY[key] if mercury else [] if "lampspeed" in w.args else SKYLINE[key] if "skyline" in w.args or "pine_ascent" in w.args else treeline(w,key) if crowns else SPOTS["town" if key=="night" else "driver" if key in ["travel","boost"] else key]
 			if county_edge:
 				for mark in WOODLOT:
 					if mark[0]==key:pose(w,woodlot_view(w,mark))

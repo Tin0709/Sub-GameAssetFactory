@@ -487,6 +487,7 @@ func ledge_site(original:Transform3D,cell:Vector2i,others:Array,trunks:Array)->T
 	return best
 
 func canopy(key):
+	if catalog.is_empty():borders.prepare_rows(map,OS.get_cmdline_user_args())
 	rng.seed=hash(key)+1971
 	var groups={}
 	var trunks=[]
@@ -604,6 +605,8 @@ func canopy(key):
 				[236.5,-124.5,4,.56],[234.5,-133.5,2,.8]]
 		else:
 			stand=[[269.5,-118.5,2,.76],[266.5,-117.5,1,.59],[254.5,-134.5,4,.51]]
+	var row=borders.woodlots.get(key,[])
+	if not row.is_empty():stand.append_array(row)
 	if not stand.is_empty():
 		for tree in stand:
 			var root=Vector3(tree[0],map.ground(tree[0],tree[1])-.08,tree[1])
@@ -612,6 +615,7 @@ func canopy(key):
 			if not groups.has(tree[2]):groups[tree[2]]=[]
 			groups[tree[2]].append(tr)
 			trunks.append(tr)
+			if not row.is_empty():borders.stems.append(root)
 	for t in trunks:
 		var idx=map.index(t.origin.x,t.origin.z)*3
 		if map.land[idx]<=2:
