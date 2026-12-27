@@ -103,7 +103,10 @@ func lighting()->void:
 				cast=preload("blue_hour.gd").tint(env,mins,args,cast)
 		if "--flat-air" not in args and "old_ridges" not in args:
 			env.sky.sky_material.set_shader_parameter("hollows",2. if "long_ridges" in args else 1. if "ridge_haze" in args else 3.)
-	if lab.look and lab.look.wanted():cast=Vector3.ZERO
+	if lab.look and lab.look.wanted():
+		cast=Vector3.ZERO
+		if lab.look.pockets.stronger:
+			cast=Vector3(.010,.018,.020)*(1.-smoothstep(288.,408.,mins)+smoothstep(1100.,1205.,mins))
 	for receiver in [terrain.mat,terrain.park,terrain.flora.mat,terrain.flora.canopy_mat,terrain.flora.skyline]:
 		receiver.set_shader_parameter("night_return",cast)
 	if terrain.flora.viewer:terrain.flora.viewer.night_at(cast)

@@ -12,6 +12,7 @@ var edge=[]
 var last=Vector2.INF
 var current=Vector2.INF
 var mix=0.
+var last_scatter=Vector3.INF
 var valley
 var stronger=false
 var regular=true
@@ -74,13 +75,18 @@ func select(p:Vector2):
 
 func follow(p:Vector2,volume,row,force:bool):
 	if not regular:return
-	if force or last.distance_squared_to(p)>2.25:
+	if force or last.distance_squared_to(p)>.09:
 		select(p)
 		last=p
-		if row.scatter>0.:
-			var at=current if current.is_finite() else Vector2(-9999.,-9999.)
-			volume._profile.near_scatter=Vector3(at.x,at.y,row.scatter*(1.-smoothstep(11.,14.,p.distance_to(at))))
 	var d=p.distance_to(current)
+	if row.scatter>0.:
+		# The bins are sparse, but opacity must change continuously even when
+		# the camera is traversing a level road without a height update.
+		var scatter=Vector3.ZERO
+		if d<13.8:scatter=Vector3(current.x,current.y,row.scatter*(1.-smoothstep(10.8,13.8,d)))
+		if force or scatter!=last_scatter:
+			last_scatter=scatter
+			volume._profile.near_scatter=scatter
 	var strength=1.-smoothstep(9.4,12.9,d)
 	if force or mix!=strength:
 		mix=strength

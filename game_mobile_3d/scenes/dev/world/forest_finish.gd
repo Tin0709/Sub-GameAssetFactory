@@ -232,6 +232,10 @@ func sync():
 			forest_sky.sky_material.set_shader_parameter(pair[0],pair[1])
 	Track.write_values(_player_light,Track.LAMP,l[2])
 	if not _player_light.enabled:_player_light.hide()
+	if pockets.stronger and _player_light.visible:
+		_player_light.omni_attenuation=.13
+		_player_light.light_color=Color("ffad5d")
+		_player_light.bounce=.19*_player_light.light_energy
 	var fx=row.fx
 	var effect=_exposure_effect
 	effect.set_review_strength(fx[0])
@@ -278,6 +282,9 @@ func update_fog(dt:=0.):
 			settings.ground_haze=ground
 		if settings.has("near_layer"):settings.near_layer.z+=plane-row.spawn_y
 		if not _player_light.enabled:settings.player_light_weight=0.
+		elif pockets.stronger and _player_light.visible:
+			var hue=_player_light.light_color
+			settings.player_light_color=Vector3(hue.r,hue.g,hue.b)
 		mist.publish(settings,foot,row.base+plane-row.spawn_y,elapsed,true,row.radius)
 	pockets.follow(Vector2(foot.x,foot.z),mist,row,refresh)
 	if _player_light.visible:mist.set_warm_emitter(_player_light.global_position)

@@ -18,6 +18,26 @@ func check_keys(source,keys,values):
 func frames(n):
 	for i in n:await process_frame
 	await RenderingServer.frame_post_draw
+func check_crossing(look):
+	var bank=look.pockets
+	var before=0.
+	var far=0.
+	var delta=0.
+	var frame=look.row.duplicate()
+	frame.scatter=1.
+	for k in 1201:
+		var point=Vector2(-429.+(k-600)*.05,-517.)
+		bank.follow(point,look.mist,frame,k==0)
+		var now=look.mist._profile.near_scatter.z
+		if k>0:delta=maxf(delta,maxf(absf(now-before),absf(bank.mix-far)))
+		if k==600:check_value("at bank",now,1.)
+		before=now
+		far=bank.mix
+	check_value("50mm bank continuity",delta<.026,true)
+	print("PROOF bank step ",delta)
+	look.last_y=INF
+	look.update_fog()
+
 func run():
 	var old=root.use_hdr_2d
 	var w=preload("World.tscn").instantiate()
@@ -76,6 +96,7 @@ func run():
 		check_value("fog plus",look.pockets.stronger,i==1)
 		check_value("hdr",root.use_hdr_2d,i!=2 or old)
 		if i!=2:check_value("phase ready",look.phase.active,true)
+	check_crossing(look)
 	for on in [false,true]:
 		var key=InputEventKey.new()
 		key.pressed=true
