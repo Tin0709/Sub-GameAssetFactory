@@ -92,6 +92,25 @@ func at_lamp(w,key):
 func run(w,path):
 	await wait_frames(14)
 	w.get_node("Interface").hide()
+	if "shelter" in w.args:
+		var viewer=w.valley.flora.viewer
+		if viewer and viewer.blades:
+			viewer.set_process(false)
+			for material in viewer._plants:
+				material.set_shader_parameter("wind_intensity",0.)
+				material.set_shader_parameter("wind_time",0.)
+		if "floor_only" in w.args:w.valley.show_nature(1)
+		if "terrain_only" in w.args:w.valley.show_nature(2)
+		for spot in [["hollow",331.,-69.,1.63,.49],["pine",-426.,-514.,1.57,.37],
+			["ridge",-210.,-420.,5.93,.82],["gap",617.,422.,3.56,.68],
+			["wood",326.,-71.,5.81,.88],["bank",-465.,205.,1.78,.45]]:
+			var h=w.valley.ground(spot[1],spot[2])+spot[3]
+			pose(w,[spot[1],h,spot[2],spot[1]-.327,h-spot[4],spot[2]-1.])
+			await wait_frames(12)
+			for m in ([390,720,1050,1260] if "hours" in w.args else [720]):
+				w.set_hour(m)
+				await snap(w,path,spot[0]+"-%04d"%m)
+		return
 	if "wilds" in w.args and "perf" not in w.args:
 		var hours=[390,720,930,1050,1260] if "hours" in w.args else [930]
 		for key in WILDS:

@@ -85,9 +85,10 @@ func lighting()->void:
 		l.light_energy=power*2.2
 	for material in [terrain.flora.mat,terrain.flora.canopy_mat]:
 		Atmosphere.foliage(lab.lighting,material,creek_light)
-	if terrain.flora.viewer:terrain.flora.viewer.light_at(lab.lighting)
 	var env=view.environment
 	var horizon=Atmosphere.landscape(lab.lighting,env,creek_light,ARM.length() if lens==3 and not eyes else 0.)
+	var exposure=env.sky.sky_material.get_shader_parameter("day") if creek_light and lab.lighting.lit else 0.
+	if terrain.flora.viewer:terrain.flora.viewer.light_at(lab.lighting,exposure)
 	if terrain.mode=="World" and creek_light and lab.lighting.lit:
 		var args=OS.get_cmdline_user_args()
 		if lab.lens_id!=4 and "raw" not in args and "albedo" not in args:
@@ -99,8 +100,9 @@ func lighting()->void:
 		if not ground.shader:continue
 		var sheen=creek_light and lab.lighting.lit and terrain.mode=="World" and not "--flat-water" in OS.get_cmdline_user_args()
 		ground.set_shader_parameter("sky_sheen",sheen)
+		ground.set_shader_parameter("day",exposure)
 		if sheen:
-			for key in ["sun_axis","zenith","haze","low_sun","day"]:
+			for key in ["sun_axis","zenith","haze","low_sun"]:
 				ground.set_shader_parameter(key,env.sky.sky_material.get_shader_parameter(key))
 	if not creek_light:
 		lab.lighting.sun.shadow_blur=1.45

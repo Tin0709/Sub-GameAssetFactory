@@ -82,6 +82,7 @@ uniform sampler2D needle_map:filter_linear,repeat_disable;
 uniform float duff=0.;
 uniform float brook=0.;
 uniform float breakwater=0.;
+uniform float sky_block=0.;
 uniform float water_clock=-1.;
 uniform vec4 boots=vec4(0.,-990.,0.,0.);
 uniform bool wading=false;
@@ -157,7 +158,11 @@ void fragment(){
     vec2 drift=vec2(broad+mottled*.45,grain*.23+ink.a*.44);
     vec2 chart=(grid+drift*1.42-domain.xy)/domain.zw;
     if(woodline>2.5)chart=(grid+.5+drift*1.13-domain.xy)/domain.zw;
-    vec2 belt=textureLod(thicket,chart,woodline>2.5?.78:woodline>1.5?1.06:.45).rg;
+    vec3 belt=textureLod(thicket,chart,woodline>2.5?.78:woodline>1.5?1.06:.45).rgb;
+    if(planted && sky_block>0.){
+       AO=1.-belt.b*sky_block*day;
+       AO_LIGHT_AFFECT=0.;
+    }
     float chatter=woodline>1.5?.34*mottled+.21*ink.g+.19*broad:.08*ink.r;
     woodland=smoothstep(.085,.91,belt.r+chatter);
     if(woodline>2.5)woodland=smoothstep(.14,.81,belt.r+chatter*.79);

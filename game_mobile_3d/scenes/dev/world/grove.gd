@@ -48,7 +48,7 @@ func private_preview(body):
 			layer.link_ground(ground.get_shader_parameter("fleck"))
 			# The street survey finishes before Jade and the local viewer exist.
 			if ground.get_shader_parameter("catchment"):
-				layer.link_pasture(ground.get_shader_parameter("thicket"),ground.get_shader_parameter("domain"),ground.get_shader_parameter("catchment"))
+				layer.link_pasture(ground.get_shader_parameter("thicket"),ground.get_shader_parameter("domain"),ground.get_shader_parameter("catchment"),ground.get_shader_parameter("sky_block"))
 			if map.mode=="World" and "straight_lawns" not in args:
 				mowing=1 if "mow_lanes" in args else 2 if "mow_pockets" in args else 3
 			if mowing>0:prepare_verges()

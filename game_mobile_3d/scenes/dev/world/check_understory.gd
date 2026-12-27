@@ -95,7 +95,13 @@ func run():
 			if linked==0 and "flat_blades" not in OS.get_cmdline_user_args():failed+=1
 		if DisplayServer.get_name()!="headless":
 			var field=mass.get_image()
-			if field.get_size()!=valley.span/4 or field.get_format()!=Image.FORMAT_RG8:failed+=1
+			var canopy=valley.mat.get_shader_parameter("sky_block")>0.
+			if field.get_size()!=valley.span/4 or field.get_format()!=(Image.FORMAT_RGBA8 if canopy else Image.FORMAT_RG8):failed+=1
+			if canopy:
+				var cover=field.get_pixelv((Vector2i(331,-69)-valley.offset)/4).b
+				var opening=field.get_pixelv((Vector2i(617,422)-valley.offset)/4).b
+				print("Crown field ",cover," opening ",opening)
+				if cover<.15 or opening>.035:failed+=1
 			# All three ponds and the main stream should be greener than the hay meadow.
 			for point in [Vector2i(399,319),Vector2i(285,90),Vector2i(-486,335),Vector2i(214,-136)]:
 				if field.get_pixelv((point-valley.offset)/4).g>.48:failed+=1

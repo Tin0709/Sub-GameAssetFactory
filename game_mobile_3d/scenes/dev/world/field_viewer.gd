@@ -139,14 +139,18 @@ uniform bool creek_tips=false;
 uniform sampler2D pasture : filter_linear,repeat_disable;
 uniform vec4 county;
 uniform float catchment=0.;
+uniform float sky_block=0.;
 varying vec3 foliage_world;""")
 			# The Mobile lighting variant already uses all 32 varyings.
-			shade.code=src.replace(albedo,"""if(!IN_SHADOW_PASS){
+			src=src.replace("AO *= sole * study_twilight_ground_ambient;","""AO *= sole * study_twilight_ground_ambient * open_sky;""")
+			shade.code=src.replace(albedo,"""float open_sky=1.;
+	if(!IN_SHADOW_PASS){
 		float cool=textureLod(creek_wash,foliage_world.xz*(.104/128.),0.).r-.5;
 		float warm=textureLod(creek_wash,foliage_world.xz*(.55/128.),0.).r-.5;
 		float tone=clamp(.92*cool+.64*warm,-.59,.59);
 		if(catchment>0.){
-			vec2 mask=textureLod(pasture,(foliage_world.xz+.5-county.xy)/county.zw,0.).rg;
+			vec3 mask=textureLod(pasture,(foliage_world.xz+.5-county.xy)/county.zw,0.).rgb;
+			open_sky=1.-sky_block*mask.b*(1.-.22*smoothstep(.13,.91,height_fraction));
 			float raw=(mask.g-.502)*2.01;
 			vec2 season=catchment*smoothstep(vec2(.055),vec2(.91),vec2(raw,-raw))*(1.-mask.r);
 			color*=vec3(1.)+season.x*vec3(.69,-.045,-.19)+season.y*vec3(-.44,-.12,.36);
@@ -171,7 +175,9 @@ varying vec3 foliage_world;""")
 		elif "tilt_fans" in args:mat.set_shader_parameter("creek_comb",Vector2(.52,0.))
 		elif "carve_fans" in args:mat.set_shader_parameter("creek_comb",Vector2(.09,1.))
 
-func link_pasture(mass,domain,strength):
+var shade_strength=0.
+func link_pasture(mass,domain,strength,shade):
+	shade_strength=shade
 	var linked=0
 	for mat in _plants:
 		if mat.get_shader_parameter("creek_wash")==null:continue
@@ -188,7 +194,7 @@ func sync_camera(pos,follow,lead):
 		source.canopy.set_shader_parameter("walker",pos)
 		source.canopy.set_shader_parameter("follow",follow)
 
-func light_at(light):
+func light_at(light,sunlight):
 	var hour=light.minutes/60.
 	var day=smoothstep(5.25,7.6,hour)*(1.-smoothstep(16.85,20.4,hour))
 	if pine_ok:
@@ -203,6 +209,7 @@ func light_at(light):
 		for plant in _plants:
 			if plant.get_shader_parameter("tinted_grass")==true:
 				plant.set_shader_parameter("grass_blade_gain",tip*Vector3(1.+.45*day,1.+.48*day,.91+.12*day))
+				plant.set_shader_parameter("sky_block",shade_strength*sunlight)
 				plant.set_shader_parameter("study_grass_root_palette",Vector2(0.,.34*day))
 
 # Keep the survey and collisions untouched. The two canopy shapes formerly

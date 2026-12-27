@@ -170,7 +170,7 @@ func place_roots(data:PackedByteArray)->int:
 
 # A 2 m swatch of woodland and dry-grass coverage. Use the CPU survey,
 # never a GPU read-back, so walking through a new page cannot change tint.
-func woodline(margin:bool,compact:bool,lawns:bool,catchment:=false):
+func woodline(margin:bool,compact:bool,lawns:bool,catchment:=false,skylight:=false):
 	var size=span/2
 	var pixels=PackedByteArray()
 	pixels.resize(size.x*size.y*2)
@@ -202,8 +202,41 @@ func woodline(margin:bool,compact:bool,lawns:bool,catchment:=false):
 		# at full density, without a second bilinear fetch per fragment.
 		sheet.resize(size.x/2,size.y/2,Image.INTERPOLATE_BILINEAR)
 		if catchment:paint_hollows(sheet)
+		if skylight:paint_crowns(sheet)
 	else:sheet.generate_mipmaps()
 	return ImageTexture.create_from_image(sheet)
+
+# Smooth estimate of diffuse sky lost to mature crowns, independent
+# of the sun's moving shadow. Only used by the compact 4 m World map.
+# B holds projected crown coverage, with dead snags excluded. Copy the
+# existing forest and moisture channels verbatim.
+func paint_crowns(sheet:Image):
+	var start=Time.get_ticks_usec()
+	sheet.convert(Image.FORMAT_RGBA8)
+	var pixels:=sheet.get_data()
+	var width:=sheet.get_width()
+	var rows:=sheet.get_height()
+	for stand:Dictionary in flora.catalog.values():
+		for id in 5:
+			if not stand.has(id):continue
+			var gain:float=[82.,72.,125.,104.,68.][id]
+			for tree:Transform3D in stand[id]:
+				var x:float=(tree.origin.x-offset.x)*.25-.5
+				var z:float=(tree.origin.z-offset.y)*.25-.5
+				var col:=roundi(x)
+				var row:=roundi(z)
+				var size:=clampf(tree.basis.y.y,.26,1.36)
+				var energy:=gain*size
+				var reach:=1./(1.48+.77*size)
+				for j in range(maxi(0,row-1),mini(rows,row+2)):
+					var dy:float=(j-z)*(j-z)
+					for i in range(maxi(0,col-1),mini(width,col+2)):
+						var weight:=1.-(dy+(i-x)*(i-x))*reach
+						if weight<=0.:continue
+						var at:=(j*width+i)*4+2
+						pixels[at]=mini(255,pixels[at]+roundi(energy*weight*weight))
+	sheet.set_data(width,rows,false,Image.FORMAT_RGBA8,pixels)
+	print("Diffuse sky us ",Time.get_ticks_usec()-start)
 
 # The same RG sheet now carries a signed field in G. Neutral pasture
 # sits at 128, straw above and cool seepage below. Keep R for forest.
@@ -381,9 +414,11 @@ func upload_survey(plan):
 				ground.set_shader_parameter("path_face",0. if "clay" in args else 2. if "sun_clay" in args else 1.)
 			print("Footpath edges ",count)
 		flora.park_lawns(plan.yards)
-		var mass=woodline(version==3.,compact,mowing,climate>0.)
+		var shade=0. if not compact or climate<=0. or "clear_sky" in args else .81 if "deep_sky" in args else .48
+		var mass=woodline(version==3.,compact,mowing,climate>0.,shade>0.)
 		for ground in [mat,park]:
 			ground.set_shader_parameter("catchment",climate)
+			ground.set_shader_parameter("sky_block",shade)
 			ground.set_shader_parameter("thicket",mass)
 			ground.set_shader_parameter("lawn_edge",mowing)
 			ground.set_shader_parameter("woodline",version)

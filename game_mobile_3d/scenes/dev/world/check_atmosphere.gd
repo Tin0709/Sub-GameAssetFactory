@@ -35,6 +35,17 @@ func test():
 						env.fog_light_color,env.ambient_light_color,env.ambient_light_energy,sun.light_color,
 						sun.shadow_blur,sun.shadow_opacity,env.glow_intensity,env.glow_bloom,env.adjustment_saturation]
 					var valid=env.fog_enabled==(lens<3) and env.fog_depth_end>env.fog_depth_begin and env.tonemap_exposure>0.
+					var ground=world.valley.mat
+					if ground.get_shader_parameter("sky_block"):
+						var day=env.sky.sky_material.get_shader_parameter("day") if enabled and world.lighting.lit else 0.
+						for field in [ground,world.valley.park]:
+							valid=valid and is_equal_approx(field.get_shader_parameter("day"),day)
+						var viewer=world.valley.flora.viewer
+						if viewer and viewer.blades:
+							for mat in viewer._plants:
+								if mat.get_shader_parameter("creek_wash")==null:continue
+								var mix=ground.get_shader_parameter("sky_block")*day
+								valid=valid and is_equal_approx(mat.get_shader_parameter("sky_block"),mix)
 					var meter=world.meter
 					var film=world.street.film
 					var applied=null if film==null or not enabled or lens==4 else film.cube
