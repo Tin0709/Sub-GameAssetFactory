@@ -3,6 +3,7 @@ const Ecology=preload("ecology.gd")
 const OUTCROP=7
 const Deadfall=preload("deadfall.gd")
 var damp_wood=false
+var log_shadows=false
 var map
 var outcrops={}
 const FloorPrint=preload("woodland_floor.gd")
@@ -165,6 +166,7 @@ func setup(m,t):
 		variants.append(tree)
 	bark_pass=false
 	damp_wood=m.mode=="World" and "--plain-logs" not in OS.get_cmdline_user_args()
+	log_shadows=damp_wood and "timber_shadow" in args
 	var wood=Deadfall.new() if damp_wood else null
 	for k in 18:
 		if damp_wood and k in [13,16]:
@@ -831,6 +833,7 @@ func plant(n,groups):
 		var node=MultiMeshInstance3D.new()
 		node.multimesh=mm
 		node.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		if log_shadows and id in [13,16]:node.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 		node.visibility_range_end=95.
 		node.visibility_range_end_margin=10.
 		n.add_child(node)

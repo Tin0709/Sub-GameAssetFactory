@@ -8,6 +8,8 @@ const face=["5a3726","68452c","46301e","87593a"]
 var mat=StandardMaterial3D.new()
 var block=BoxMesh.new().get_mesh_arrays()
 var st=SurfaceTool.new()
+var rooted="bare_bark" not in OS.get_cmdline_user_args()
+var litter=rooted and "clean_bark" not in OS.get_cmdline_user_args()
 
 func _init():
 	var sheet=Image.create(64,64,false,Image.FORMAT_RGB8)
@@ -56,10 +58,36 @@ func piece(x,y,z,w,h,d,kind=BARK,tint="ffffff",upright=false):
 			uv=Vector2(12,44)+q*8.
 		if kind==LICHEN:uv=Vector2(42,44)+longitudinal*16.
 		if kind==WHITE:uv=Vector2(58,48)
-		st.set_color(tone)
+		if rooted:
+			# Damp bark at the foot, pale sun-cured splinters on top.
+			var depth=smoothstep(-.025,.29,center.y+p.y)
+			var foot=Color(.43,.49,.37).lerp(Color.WHITE,depth)
+			if cut and kind==BARK:foot*=Color(.93,.94,.88)
+			st.set_color(tone*foot)
+		else:st.set_color(tone)
 		st.set_uv(uv/64.)
 		st.set_normal(normal)
 		st.add_vertex(center+p)
+
+# Root buttresses slope into the turf. Keep every point inside a .5 m
+# radius so even a diagonal stump cannot hang over a terrace edge.
+func spur(side:int,shift:float,height:float,reach:float,width:float):
+	var basis=Basis(Vector3.UP,side*PI*.5)
+	for i in block[Mesh.ARRAY_INDEX]:
+		var n=block[Mesh.ARRAY_NORMAL][i]
+		if n.y<-.5 or n.x<-.5:continue
+		var q=block[Mesh.ARRAY_VERTEX][i]
+		var end=q.x>0.
+		var h=.048 if end else height
+		var pos=Vector3(reach if end else .189,h if q.y>0. else -.048,shift+q.z*width*(.74 if end else 1.))
+		if n.y>.5:n=Vector3(height-.048,reach-.189,0.).normalized()
+		var uv=Vector2(pos.x,pos.z if n.y>.5 else pos.y)
+		var tint=Color("e4cb92") if end else Color("af987d")
+		if q.y<0.:tint=Color("716448")
+		st.set_color(tint.srgb_to_linear())
+		st.set_normal(basis*n)
+		st.set_uv((Vector2(26.+side*5.,13.)+uv*16.)/64.)
+		st.add_vertex(basis*pos)
 
 func build(id):
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
@@ -86,6 +114,21 @@ func build(id):
 			piece(.229*s,.068,.125*s,.191,.227,.171,BARK,"ccbeb1",true)
 		piece(-.227,.092,-.166,.163,.252,.181,LICHEN)
 		piece(-.214,.244,-.144,.131,.065,.141,LICHEN)
+		if rooted:
+			spur(0,-.091,.181,.362,.164)
+			spur(2,-.115,.265,.438,.159)
+			spur(3,.122,.102,.427,.117)
+	if litter:
+		# Decayed material is a few centimetres thick and enters the
+		# soil. Break up the straight line where the trunk meets turf.
+		if id==16:
+			piece(.048,.017,.241,.214,.081,.172,LICHEN,"bfc284")
+			piece(-.204,.005,-.212,.248,.049,.167,LICHEN,"8e8047")
+			piece(.262,.018,-.165,.132,.073,.239,LICHEN,"d8cc85")
+		else:
+			piece(-.64,.02,.197,.608,.129,.232,LICHEN,"867453")
+			piece(.30,.037,-.203,.707,.167,.185,LICHEN,"adac79")
+			piece(.82,.018,.242,.437,.12,.132,BARK,"b79f83")
 	st.index()
 	var arr=st.commit_to_arrays()
 	var mesh=ArrayMesh.new()

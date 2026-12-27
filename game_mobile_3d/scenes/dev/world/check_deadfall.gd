@@ -15,6 +15,16 @@ func run():
 	var z_runs=0
 	var occupied={}
 	var shared=0
+	var foot_vertices=0
+	var touched=0
+	var soles={}
+	for kind in [13,16]:
+		# These are the actual vertex positions, not the bounding box.
+		var floor_points=PackedVector3Array()
+		for p in flora.herbs[kind].surface_get_arrays(0)[Mesh.ARRAY_VERTEX]:
+			if p.y<=.075:floor_points.append(p)
+		assert(not floor_points.is_empty())
+		soles[kind]=floor_points
 	for cell in flora.stands:
 		if v.mode!="World":continue
 		var seeds=[{},0,0]
@@ -39,7 +49,13 @@ func run():
 						var idx=v.index(pt.x,pt.z)
 						if v.land[3*idx+2]==255 or v.land[3*idx]!=1:clash=true
 						if not is_equal_approx(v.top[idx],p.y):high=true
+				for local in soles[id]:
+					var q=t*local
+					foot_vertices+=1
+					var ix=v.index(q.x,q.z)
+					if v.land[3*ix+2]==255 or v.land[3*ix]!=1 or not is_equal_approx(v.top[ix],p.y):touched+=1
 				if clash:clipped+=1
 				if high:tilted+=1
 	print("DEADFALL logs ",count," north-south ",z_runs," stumps ",stumps," off-shelf ",tilted," occupied ",clipped," shared wood slots ",shared)
-	quit(1 if tilted+clipped+shared or z_runs==0 or stumps==0 else 0)
+	print("Foot geometry ",foot_vertices," off support ",touched)
+	quit(1 if tilted+clipped+shared+touched or z_runs==0 or stumps==0 else 0)

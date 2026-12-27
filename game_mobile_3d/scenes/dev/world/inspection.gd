@@ -561,6 +561,9 @@ func run(w,path):
 				w.set_hour(m)
 				await snap(w,path,"%s-%04d"%[key,m])
 		return
+	if "timber" in w.args:
+		await timber(w,path)
+		return
 	if "deadfall" in w.args:
 		for spot in [["pine",-218.5,40.5,-457.5],["ravine",-220.5,37.5,-446.5],
 				["fir",-201.5,34.,-436.5],["fern",-204.5,28.5,-407.5],["rise",-229.5,26.,-403.5],
@@ -1506,12 +1509,19 @@ func measure(w,path):
 		if "wilds" in w.args:shots=["lane","tide","patch","crest"]
 		if "gardenspeed" in w.args:shots=["Laurel-2","Elm-9","Ridge-4","Mill-0"]
 		if "gardenspeed" in w.args and "fabric" in w.args:shots=["Elm-7","Park-3","Ridge-3"]
+		if "timberspeed" in w.args:shots=["ridge_log","axe","foot","reeds"]
 		if "sprint" in w.args:shots=["travel","boost"]
 		if "narrow" in w.args:w.valley.frame_budget_usec=640
 		if w.mode!="World":shots=["dairy","forest","farm"]
 		for key in shots:
-			var entry=wild_view(w,key) if "wilds" in w.args else garden_view(w,key) if "gardenspeed" in w.args else STILL[key] if "poolbench" in w.args else MERCURY[key] if mercury else [] if "lampspeed" in w.args else SKYLINE[key] if "skyline" in w.args or "pine_ascent" in w.args else treeline(w,key) if crowns else SPOTS["town" if key=="night" else "driver" if key in ["travel","boost"] else key]
-			if "lampspeed" in w.args:
+			var entry=[] if "timberspeed" in w.args else wild_view(w,key) if "wilds" in w.args else garden_view(w,key) if "gardenspeed" in w.args else STILL[key] if "poolbench" in w.args else MERCURY[key] if mercury else [] if "lampspeed" in w.args else SKYLINE[key] if "skyline" in w.args or "pine_ascent" in w.args else treeline(w,key) if crowns else SPOTS["town" if key=="night" else "driver" if key in ["travel","boost"] else key]
+			if "timberspeed" in w.args:
+				var view={"ridge_log":[-220.,-446.,7.25,-.93],"axe":[-211.53,-421.9,1.49,-.52],
+					"foot":[-237.,-475.,4.61,-.69],"reeds":[667.,46.,6.,-.89]}[key]
+				var y=w.valley.ground(view[0],view[1])+view[2]
+				pose(w,[view[0],y,view[1],view[0]-.43,y+view[3],view[1]-1.])
+				w.set_hour(930)
+			elif "lampspeed" in w.args:
 				at_lamp(w,key)
 				w.set_hour(1260)
 			else:
@@ -1701,6 +1711,33 @@ func flyby(w,path):
 	FileAccess.open(path+"/flight.json",FileAccess.WRITE).store_string(JSON.stringify(results))
 
 # Matched shots. Keep fly poses independent of Jade's last compass heading.
+# Pick the closest *rendered* piece rather than relying on CP12 seeds.
+func timber(w,path):
+	var flora=w.valley.flora
+	for mark in [["ravine",-220,-446,13],["broken",-235,-475,13],["bark",-212,-410,13],
+			["bend",-211,-420,16],["top",-244,-508,16],["lower",-175,-353,16]]:
+		var key=Vector2i(floori(mark[1]*.02),floori(mark[2]*.02))*50
+		var group=[{},0,0]
+		for i in 5:flora.seed_strip(key,group)
+		var target=Vector2(mark[1],mark[2])
+		var nearest=INF
+		var tr=Transform3D()
+		for piece in group[0].get(mark[3],[]):
+			var dist=Vector2(piece.origin.x,piece.origin.z).distance_to(target)
+			if dist<nearest:
+				nearest=dist
+				tr=piece
+		if nearest==INF:continue
+		var c=tr.origin+Vector3.UP*.206
+		var eyes=[Vector3(1.96,.99,1.82),Vector3(-.93,2.61,1.324)] if mark[3]==13 else [Vector3(.71,.66,.83),Vector3(-.94,1.52,-.53)]
+		for i in eyes.size():
+			var eye=c+tr.basis.orthonormalized()*eyes[i]
+			pose(w,[eye.x,eye.y,eye.z,c.x,c.y,c.z])
+			await wait_frames(16)
+			for m in ([480,930,1050] if "hours" in w.args else [930]):
+				w.set_hour(m)
+				await snap(w,path,"%s-%d-%04d"%[mark[0],i,m])
+
 # Separate spatial alias review from timing. Read back only during this
 # diagnostic. The second difference also includes genuine parallax/edges.
 func fan_motion(w,path):
