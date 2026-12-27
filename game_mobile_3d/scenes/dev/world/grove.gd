@@ -656,20 +656,36 @@ func stream(here:Vector2,force,altitude:=0.):
 			if active.has(key) or (catalog[key].is_empty() and not harvest.rolls.has(key)):continue
 			var d=here.distance_to(Vector2(key)+Vector2(25,25))
 			if d<386.:waiting.append([d,key])
+		if map.backdrop and not map.backdrop.fringe.is_empty():
+			var strip=map.backdrop
+			for key in strip.loaded.keys():
+				if here.distance_squared_to(Vector2(key)+Vector2(25,25))>380.*380.:
+					strip.loaded[key].free()
+					strip.loaded.erase(key)
+			for key in strip.fringe:
+				if strip.loaded.has(key):continue
+				var d=here.distance_to(Vector2(key)+Vector2(25,25))
+				if d<346.:waiting.append([d,key,true])
 		waiting.sort_custom(func(a,b):return a[0]<b[0])
 	var start=Time.get_ticks_usec()
 	while not waiting.is_empty():
-		var key=waiting.pop_front()[1]
-		detail(key,catalog[key])
+		var item=waiting.pop_front()
+		var key=item[1]
+		if item.size()==3:detail(key,map.backdrop.fringe[key],true)
+		else:detail(key,catalog[key])
 		if not force and Time.get_ticks_usec()-start>300:break
 
 	if viewer:viewer.trees(here,force,altitude)
 
-func detail(key,groups):
+func detail(key,groups,scenery:=false):
 	var cluster=Node3D.new()
-	add_child(cluster)
-	active[key]=cluster
-	harvest.render(key,cluster)
+	if scenery:
+		map.backdrop.border.add_child(cluster)
+		map.backdrop.loaded[key]=cluster
+	else:
+		add_child(cluster)
+		active[key]=cluster
+		harvest.render(key,cluster)
 	if viewer and viewer.pine_ok:groups=viewer.mix_stand(groups)
 	for id in groups:
 		var mm=MultiMesh.new()

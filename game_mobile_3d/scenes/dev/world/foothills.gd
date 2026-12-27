@@ -1,9 +1,17 @@
 extends Node3D
 ## Silent scenery for the perspective camera. Never added to the survey,
-## heightfield, street registry, navigation, shadow atlas or chart.
+## heightfield, street registry, navigation or chart. Only close trees cast.
 const BANDS=[0.,6.,18.,39.,72.,112.,162.,232.,321.,445.,615.,836.,1100.]
+# Same roots as the distant cards, only the near strip gets a volume.
+# Never register these batches with the walkable survey or the atlas.
+var fringe={}
+var loaded={}
+var border=Node3D.new()
+var ground_material=ShaderMaterial.new()
+
 func build(world):
-	var shader=ShaderMaterial.new()
+	add_child(border)
+	var shader=ground_material
 	shader.shader=preload("foothills.gdshader")
 	shader.set_shader_parameter("ink",world.mat.get_shader_parameter("fleck"))
 	shader.set_shader_parameter("haze_field",world.flora.canopy_mat.get_shader_parameter("fleck"))
@@ -13,7 +21,13 @@ func build(world):
 	firs.set_shader_parameter("printed",true)
 	firs.set_shader_parameter("fleck",world.flora.canopy_mat.get_shader_parameter("fleck"))
 	var args=OS.get_cmdline_user_args()
+	var paved=world.mat.shader.code.contains("#define HOMESTEAD") and "paper_ground" not in args
+	shader.set_shader_parameter("paved",paved)
+	if paved:
+		for key in ["plate_scale","relief","wash_plate"]:
+			shader.set_shader_parameter(key,world.mat.get_shader_parameter(key))
 	var sparse="empty_folds" in args
+	var span_3d=0. if "paper_edge" in args else 81. if "deep_edge" in args else 36. if "thin_edge" in args else 49.
 	var card=QuadMesh.new()
 	var lo=Vector2(world.offset)
 	var hi=lo+Vector2(world.span)
@@ -93,8 +107,18 @@ func build(world):
 							var tone=Vector3(.32,.109,.017) if red else Vector3(.02,.071,.026) if fir else Vector3(.133,.186,.034)
 							tone*=shade
 							s*=.74+.38*clearing_age
+							var marker=.1 if fir else .3
+							var depth=(anchor.x-a.x)*away.x+(anchor.z-a.y)*away.y
+							if depth<span_3d:
+								var tile=Vector2i(floori(anchor.x/50.),floori(anchor.z/50.))*50
+								if not fringe.has(tile):fringe[tile]={}
+								var kind=0 if fir else 5 if red else 2
+								marker=0. if fir else .2
+								if not fringe[tile].has(kind):fringe[tile][kind]=[]
+								var basis=Basis(Vector3.UP,(bits%4)*PI*.5).scaled(Vector3(xz,s,xz))
+								fringe[tile][kind].append(Transform3D(basis,anchor-Vector3.UP*.12))
 							rows[(i-1)/stride].append_array(PackedFloat32Array([xz,0,0,anchor.x,0,s,0,anchor.y-.29,0,0,xz,anchor.z,
-								tone.x,tone.y,tone.z,.1 if fir else .3]))
+								tone.x,tone.y,tone.z,marker]))
 		# The fan at each end has very different bounds. Split along
 		# the edge for frustum culling without reseeding trees or splitting UVs.
 		for start in range(0,count-1,stride):

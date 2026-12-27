@@ -31,6 +31,10 @@ void vertex(){
     vec2 span=vec2(side,mix(projected+.33*slope*side,side,top));
     // Maintain the same haze margin while a high flight looks down into the valley.
     float lift=.83*max(0.,eye.y-48.)*smoothstep(.13,.86,back.y);
+    // Scenery slots 0 and 2 have matching near meshes. Scenery slots
+    // 1 and 3 are silhouettes only, including when the viewer is close.
+    bool volume=scenery && (species==0. || species==2.);
+    if(volume && gate<=0.)span=vec2(0.);
     if(!atlas && ((!scenery && gate< -3.) || gate>395.+.76*lift))span=vec2(0.);
     seed=fract(root.xz*vec2(.713,.427)+root.zx*vec2(.042,.132));
     cut=(!atlas && !snag && printed)?1.:0.;

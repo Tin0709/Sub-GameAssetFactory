@@ -298,6 +298,7 @@ func cycle_state():
 	street.plan.outbreak.visible=aged
 	street.plan.clinic_power(not aged)
 	valley.mat.set_shader_parameter("aged",aged)
+	if valley.backdrop:valley.backdrop.ground_material.set_shader_parameter("aged",aged)
 	if valley.park.shader:valley.park.set_shader_parameter("aged",aged)
 	for material in [valley.flora.mat,valley.flora.canopy_mat]:material.set_shader_parameter("aged",aged)
 	outbreak_button.text="Hậu dịch" if aged else "1996"

@@ -11,6 +11,7 @@ func count_layer(map,layer):
 		for material in [map.mat,map.park]:
 			if (material.get_shader_parameter("leaf_bed")>0.)!=(layer==0):return -1
 	if map.backdrop:
+		if map.backdrop.border.visible!=(layer!=2):return -1
 		for child in map.backdrop.get_children():
 			if child is MultiMeshInstance3D and child.visible!=(layer!=2):return -1
 	var batches=0

@@ -15,6 +15,7 @@ func check_backdrop(v):
 	var found={}
 	var worst=0.
 	for node in v.backdrop.get_children():
+		if node==v.backdrop.border:continue
 		assert(node.cast_shadow==GeometryInstance3D.SHADOW_CASTING_SETTING_OFF)
 		if not node is MeshInstance3D:continue
 		for vertex in node.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]:
@@ -27,6 +28,35 @@ func check_backdrop(v):
 	print("Backdrop anchors ",found.size()," gap ",worst)
 	return found.size()==1400 and worst<.002
 
+func check_fringe(v):
+	var strip=v.backdrop
+	var limits=Rect2(Vector2(v.offset),Vector2(v.span))
+	var roots={}
+	for key in strip.fringe:
+		assert(not v.sizes.has(key))
+		for kind in strip.fringe[key]:
+			for transform in strip.fringe[key][kind]:
+				var p=Vector2(transform.origin.x,transform.origin.z)
+				assert(not limits.has_point(p))
+				assert(Vector2i((p/50.).floor())*50==key)
+				assert(not roots.has(p))
+				roots[p]=kind<2
+	print("Border tiles ",strip.fringe.size()," detailed roots ",roots.size())
+	if "paper_edge" in OS.get_cmdline_user_args():assert(roots.is_empty())
+	elif "empty_folds" not in OS.get_cmdline_user_args():assert(roots.size()>1000)
+	if DisplayServer.get_name()=="headless":return
+	for node in strip.get_children():
+		if not node is MultiMeshInstance3D:continue
+		var data=node.multimesh.buffer
+		assert(data.size()==node.multimesh.instance_count*16)
+		for j in range(0,data.size(),16):
+			var marker=roundi(data[j+15]*10.)
+			if marker not in [0,2]:continue
+			var p=Vector2(data[j+3],data[j+11])
+			assert(roots.has(p) and roots[p]==(marker==0))
+			roots.erase(p)
+	assert(roots.is_empty())
+
 func audit():
 	var v=preload("valley.gd").new()
 	root.add_child(v)
@@ -35,6 +65,7 @@ func audit():
 		if not check_backdrop(v):
 			quit(1)
 			return
+		check_fringe(v)
 		v.backdrop.show()
 	var poses=[Vector3(-899,0,-749),Vector3(1099,0,-749),Vector3(1099,0,749),Vector3(-899,0,749),
 		Vector3(-201,0,-97),Vector3(-155,0,-105),Vector3(-105,0,-82),Vector3(-70,0,-122),Vector3(500,0,650),Vector3(614,16,405)]
@@ -42,6 +73,14 @@ func audit():
 	var checks=0
 	for point in poses:
 		v.refresh(point,true)
+		if v.backdrop:
+			var strip=v.backdrop
+			assert(strip.border.get_child_count()==strip.loaded.size())
+			for key in strip.fringe:
+				var d=Vector2(point.x,point.z).distance_to(Vector2(key)+Vector2(25,25))
+				if d<346.:assert(strip.loaded.has(key))
+				if d>380.:assert(not strip.loaded.has(key))
+				assert(not v.hits.has(key))
 		for key in v.sizes:
 			var detailed=v.near.has(key)
 			var small=v.far.has(key) and v.far[key].visible

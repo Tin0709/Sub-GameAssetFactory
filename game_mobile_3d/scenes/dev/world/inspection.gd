@@ -15,6 +15,19 @@ const MERCURY={"driver":SPOTS.driver,"mill":[-129,1.61,21.,-252.,3.5,25.],"route
 			"walk":[-215.,1.74,29.,-200.,4.72,26.],"high":[-165.,102.,99.,-148.,.22,26.],"station":[-53.,1.598,20.,-11.,3.18,29.],
 			"corner":[20.,2.16,21.6,-9.,2.48,26.],"east":[162.,1.49,24.,74.,2.97,24.],"porch":[-234.,1.62,162.,-227.,3.38,139.],
 			"junction":[4.,2.1,-48.,8.,6.29,-44.],"walkway":[-40.,1.612,-35.14,-39.,3.26,-47.],"ridge":[-235.,58.,-36.,-158.,1.58,23.],"alder":[-38.,2.11,15.,-7.,3.765,2.]}
+const WOODLOT=[["ford",-889.,-247.,7.,-25.,-4.,-3.],
+	["brink",-894.,-225.,2.72,-12.,1.,-7.],
+	["bank",-880.,-292.,13.,-41.,-9.,4.],
+	["west",-891.,25.,1.64,-27.,.4,-1.],["east",1081.,21.,3.06,33.,2.,1.],
+	["ridge",-49.,-744.,1.61,1.,1.,-29.],["lane",36.,733.,1.62,-.5,.38,19.],
+	["pine",-854.,-585.,11.,-59.,-3.,-12.],["oxbow",809.,743.,5.,5.,-2.,24.],
+	["birch",544.,743.,7.82,-4.,-3.,21.],["fir",1093.,-493.,8.,16.,.74,2.]]
+func woodlot_view(w,mark):
+	var u=mark[1]
+	var v=mark[2]
+	var y=w.valley.ground(u,v)+mark[3]
+	return [u,y,v,u+mark[4],y+mark[5],v+mark[6]]
+
 const TREELINE={"pasture":[-460,205,-495,185,2.,5.],"pine":[-426,-517,-404,-503,8.,4.],
 	"edge":[-217,-420,-251,-414,1.8,6.],"oak":[-467,205,-494,195,6.,3.],
 	"larch":[-629,-493,-621,-502,1.6,6.],"hardwood":[-742,412,-714,397,10.,3.],
@@ -374,6 +387,15 @@ func run(w,path):
 				w.wash.update(0.,w.camera.position,-w.camera.global_basis.z,false)
 				await snap(w,path,rail.home.address+"-"+str(i))
 			w.manual=false
+		return
+	if "woodlot" in w.args:
+		# The playable side of each county approach, facing the distant tree line.
+		for mark in WOODLOT:
+			if "select" in w.args and mark[0] not in w.args:continue
+			pose(w,woodlot_view(w,mark))
+			for h in ([390,930,1050,1260] if "hours" in w.args else [930]):
+				w.set_hour(h)
+				await snap(w,path,mark[0]+"-%04d"%h)
 		return
 	if "beyond" in w.args:
 		# Compare the visible seam on four sides, along road and creek,
@@ -1880,6 +1902,8 @@ func measure(w,path):
 		var shots=["town","farm","forest","elm","timber","station","dairy","meadow","night","travel"]
 		var crowns="crowns" in w.args
 		if crowns:shots=["pasture","pine","hardwood","birch","fork","rise"]
+		var county_edge="edge_speed" in w.args
+		if county_edge:shots=["brink","west","ridge","bank","oxbow"]
 		if "grain" in w.args:
 			crowns=true
 			shots=["corn","stands","long","wheat","oakes","hyde","willow","rolls"]
@@ -1911,8 +1935,12 @@ func measure(w,path):
 		if "narrow" in w.args:w.valley.frame_budget_usec=640
 		if w.mode!="World":shots=["dairy","forest","farm"]
 		for key in shots:
-			var entry=[] if fit_doors or tuft else MILL_WALK[key] if "row_speed" in w.args else [] if ford or "timberspeed" in w.args else wild_view(w,key) if "wilds" in w.args else garden_view(w,key) if "gardenspeed" in w.args else STILL[key] if "poolbench" in w.args else MERCURY[key] if mercury else [] if "lampspeed" in w.args else SKYLINE[key] if "skyline" in w.args or "pine_ascent" in w.args else treeline(w,key) if crowns else SPOTS["town" if key=="night" else "driver" if key in ["travel","boost"] else key]
-			if jade_fans:
+			var entry=[] if fit_doors or tuft or county_edge else MILL_WALK[key] if "row_speed" in w.args else [] if ford or "timberspeed" in w.args else wild_view(w,key) if "wilds" in w.args else garden_view(w,key) if "gardenspeed" in w.args else STILL[key] if "poolbench" in w.args else MERCURY[key] if mercury else [] if "lampspeed" in w.args else SKYLINE[key] if "skyline" in w.args or "pine_ascent" in w.args else treeline(w,key) if crowns else SPOTS["town" if key=="night" else "driver" if key in ["travel","boost"] else key]
+			if county_edge:
+				for mark in WOODLOT:
+					if mark[0]==key:pose(w,woodlot_view(w,mark))
+				w.set_hour(930)
+			elif jade_fans:
 				for view in JADE_FANS+RIM_VIEWS:
 					if view[0]==key:jade_grass_view(w,view)
 			elif tuft and "cutbank" in w.args:

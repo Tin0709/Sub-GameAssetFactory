@@ -645,6 +645,7 @@ func show_nature(layer:int):
 	for tile in near.values():set_floor_layer(tile)
 	flora.visible=nature_layer!=2
 	if backdrop:
+		backdrop.border.visible=nature_layer!=2
 		for node in backdrop.get_children():
 			if node is MultiMeshInstance3D:node.visible=nature_layer!=2
 	for ground in [mat,park]:
