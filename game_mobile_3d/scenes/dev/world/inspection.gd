@@ -2293,6 +2293,9 @@ func fan_motion(w,path):
 		for mark in [["wood",326.,-71.,5.81,.88],["above",326.,-71.,6.44,.88],
 			["pine",-426.,-514.,5.4,.54],["edge",331.73,-51.74,4.78,.69]]:
 			views.append([mark[0],mark[1],mark[2],w.valley.ground(mark[1],mark[2])+mark[3],mark[4],-.327,-1.])
+	if "orchard_delta" in w.args:
+		views=[["fence",142.,-38.,2.,-1.,-9.,-14.],["pick",145.,-35.,1.6,-.52,4.,-4.],
+			["branch",142.,-38.,2.64,-1.,-9.,-14.],["row",140.2,-39.,2.1,-.31,-.24,-1.]]
 	if "jade_delta" in w.args:
 		views=JADE_FANS
 	for view in views:

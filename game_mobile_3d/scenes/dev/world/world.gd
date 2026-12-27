@@ -249,6 +249,7 @@ func set_camera(which):
 	street.player.set_physics_process(which<2)
 	street.actor.visible=which==0
 	street.eyes=which==1
+	valley.flora.canopy_mat.set_shader_parameter("clear_lens",mode=="World" and which==2 and "fly_grid" not in args)
 	var viewer=valley.flora.viewer
 	if viewer:
 		for source in [viewer.forest if viewer.pine_ok else null,viewer.oaks if viewer.oak_ok else null]:

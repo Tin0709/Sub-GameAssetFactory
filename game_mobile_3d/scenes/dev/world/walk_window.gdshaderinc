@@ -2,6 +2,15 @@
 // branches and trunks. Keep the light view intact, even within the window.
 uniform vec3 sight_lead=vec3(0.);
 uniform bool tight_walk=false;
+uniform bool clear_lens=false;
+float leaf_screen(vec2 pixel){
+    // Static screen coordinates shared by every nested shell. Avoid
+    // temporal jitter or the need for a transparent pass in Mobile.
+    vec2 cell=floor(pixel);
+    cell+=floor(cell/7.)*vec2(19.,43.);
+    return fract(52.9829189*fract(dot(cell,vec2(.06711056,.00583715))));
+}
+
 // Adjacent levels cover disjoint screen pixels. One shadow caster remains.
 // Positive values reveal the new level, negative values retain the old.
 instance uniform float stand_mix=1.;

@@ -28,6 +28,10 @@ void vertex(){
  if(stand_range(MODEL_MATRIX[3].xyz,MAIN_CAM_INV_VIEW_MATRIX[3].xyz)>0.)VERTEX=vec3(0.);
  float family=fract(dot(MODEL_MATRIX[3].xz,vec2(.731,.413)));
  float width=fract(dot(MODEL_MATRIX[3].xz,vec2(.175,.727)));
+ // The near side of this crown may be hidden, leaving the apples on
+ // its far side unsupported. UV.y is unused on fruit. Pass the depth of
+ // the central leader at the fruit's height without adding an attribute.
+ if(clear_lens && blade<-.36)UV.y=-(MODELVIEW_MATRIX*vec4(0.,VERTEX.y,0.,1.)).z;
  float crown=smoothstep(1.5,3.2,VERTEX.y);
  VERTEX.xz*=mix(1.,.78+.22*width,crown);
  VERTEX.xz+=vec2(family-.5,width-.5)*crown*VERTEX.y*.086;
@@ -90,12 +94,27 @@ void fragment(){
     // coverage across all layers, so nested leaf shells fade together.
 #ifdef TREE_CROWN
     if(skip_stand(FRAGCOORD.xy))discard;
-    // Remove fruit a little ahead of its supporting leaves near the lens.
-    if(!follow && blade<-.36 && threshold(FRAGCOORD.xy)>smoothstep(2.52,3.44,-VERTEX.z))discard;
-#endif
+    // Orchard fruit must disappear before its supporting leaves. Keep
+    // lumber intact, even after a warm late-afternoon colour shift.
+    if(!follow && -VERTEX.z<8. && (blade>1.5 || blade<-.1)){
+        float d=-VERTEX.z;
+        float coverage=blade<-.36?smoothstep(2.52,3.44,d):
+                       (clear_lens?smoothstep(2.11,3.15,d):smoothstep(1.48,2.65,d));
+        if(clear_lens && blade<-.36)coverage*=smoothstep(2.28,3.25,UV.y);
+        // A paper-thin spray seen edge on can cross a clear sky as a
+        // straight bright thread. Retire it only at grazing incidence.
+        if(clear_lens && blade>1.5){
+            float rake=abs(dot(normalize(VERTEX),NORMAL));
+            coverage*=mix(smoothstep(.135,.285,rake),1.,smoothstep(5.5,8.,d));
+        }
+        if(coverage<=0.)discard;
+        if(coverage<1. && (clear_lens?leaf_screen(FRAGCOORD.xy):threshold(FRAGCOORD.xy))>coverage)discard;
+    }
+#else
     if(!follow && -VERTEX.z<2.65 && (blade>1.5 || (blade>-.5 && blade<.5 && (blade<-.1 || tint.g>tint.r*1.07)))){
        if(threshold(FRAGCOORD.xy)>smoothstep(1.48,2.65,-VERTEX.z))discard;
     }
+#endif
     if(follow && p.y>hero.y+.58 && length(p-hero)<35.){
        if(behind_crown(p-hero,mat3(VIEW_MATRIX),FRAGCOORD.xy))discard;
     }
