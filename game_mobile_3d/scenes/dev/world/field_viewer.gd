@@ -28,9 +28,11 @@ func open(body):
 # Only the local viewer's tinted fans receive the terrain wash. Preserve
 # the wind field, interaction data, textures and original flower shaders.
 var blade_shadows=false
+var drifts=true
 func link_ground(wash):
 	var args=OS.get_cmdline_user_args()
 	blade_shadows="blade_shadows" in args
+	drifts="thin_cover" not in args
 	if "flat_blades" in args:return
 	var variants={}
 	for mat in _plants:
@@ -41,6 +43,14 @@ func link_ground(wash):
 			var albedo="ALBEDO=color;"
 			if not src.contains("varying vec3 foliage_world;") or not src.contains(albedo):continue
 			var shade=Shader.new()
+			if drifts:
+				# Ease the fan open at the tip along its own normal. This remains
+				# rigid at ground level and doesn't rotate to chase a moving eye.
+				src=src.replace("if(splayed_rest_motion){", """if(!IN_SHADOW_PASS){
+		vec2 slope=NORMAL.xz;
+		VERTEX.xz+=slope*(u*u*h*.28);
+	}
+	if(splayed_rest_motion){""")
 			src=src.replace("varying vec3 foliage_world;", """uniform sampler2D creek_wash : filter_linear_mipmap,repeat_enable;
 varying vec3 foliage_world;""")
 			# The Mobile lighting variant already uses all 32 varyings.
@@ -134,7 +144,7 @@ func tuft(groups:Dictionary,k:int,p:Vector3,s:float,yaw:float,rim:bool):
 	var width:=maxf(extent.x,extent.z)*.96
 	var h:float=extent.y*scale
 	var phase:=float((bits>>12)&255)*.02454
-	var spread=.97
+	var spread=1.07 if drifts else .97
 	if rim:
 		# Only slopes encoded with a neighbouring terrace need a narrower
 		# footprint. Keep the card roots inside this block even at 45 degrees.
@@ -147,6 +157,7 @@ func tuft(groups:Dictionary,k:int,p:Vector3,s:float,yaw:float,rim:bool):
 	if kind>=3 and kind<=8:
 		# Fan pivots are already at soil height. Upload the rigid transform
 		# directly in MultiMesh row order, without two basis multiplies per tuft.
+		if drifts:scale=scale*.64+.41
 		var c=cos(yaw)*spread
 		var d=sin(yaw)*spread
 		groups[kind].append_array(PackedFloat32Array([c,0.,d,root.x,0.,scale,0.,root.y,-d,0.,c,root.z,phase,0.,0.,1.]))
@@ -161,6 +172,21 @@ func tuft(groups:Dictionary,k:int,p:Vector3,s:float,yaw:float,rim:bool):
 			h=(.72 if bloom<FIRST_FLOWER+2 else .59)*scale
 			if not groups.has(bloom):groups[bloom]=PackedFloat32Array()
 			_layout._add_patch(groups[bloom],b,p,yaw,Vector2(h*maxf(b.size.x,b.size.z)/b.size.y,h),phase,0.)
+
+# Fill sheltered gaps with short fans. Hash only, never consume the shared
+# placement stream that controls other plants, trees and harvested fields.
+func understory(groups:Dictionary,x:int,z:int,y:float,rim:bool):
+	var seed=hash(Vector2i(x,z))
+	var kind=3+((seed>>10)%6)
+	var turn=.01227*(seed&255)
+	var width=.75 if rim else 1.09
+	var c=cos(turn)*width
+	var d=sin(turn)*width
+	var h=.66+.24*((seed>>21)&63)/63.
+	var rx=x+.5 if rim else x+.23+.017*((seed>>15)&31)
+	var rz=z+.5 if rim else z+.23+.017*((seed>>23)&31)
+	if not groups.has(kind):groups[kind]=PackedFloat32Array()
+	groups[kind].append_array(PackedFloat32Array([c,0.,d,rx,0.,h,0.,y-.03,-d,0.,c,rz,turn,0.,0.,1.]))
 
 func attach_cover(cell,buf):
 	for kind in buf:
