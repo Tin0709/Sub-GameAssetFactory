@@ -1752,6 +1752,7 @@ func run(w,path):
 					await ledge_meter(w,tag)
 				for h in ([390,720,1050,1260] if "hours" in w.args else [480,930]):
 					w.set_hour(h)
+					capture_surface(w)
 					await snap(w,path,tag+"-%04d"%h)
 			return
 		if "spine" in w.args:

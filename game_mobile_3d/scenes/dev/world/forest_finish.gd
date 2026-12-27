@@ -508,7 +508,7 @@ func sync():
 			forest_sky.sky_material.set_shader_parameter(pair[0],pair[1])
 	light_guide()
 	if level.valley:
-		for ground in [level.valley.mat,level.valley.park]:
+		for ground in [level.valley.mat,level.valley.park,level.valley.flora.mat]:
 			ground.set_shader_parameter("sun_axis",sun.global_basis.z)
 	if "plain_jade" not in level.args:walker.sync(level)
 	drift.apply(level,row)

@@ -255,6 +255,12 @@ void fragment(){
  if(!IN_SHADOW_PASS)FOG=gaf_surface_mist(SCREEN_UV,-VERTEX.z,INV_VIEW_MATRIX[3].xyz,-INV_VIEW_MATRIX[2].xyz,vec2(PROJECTION_MATRIX[0][0],PROJECTION_MATRIX[1][1]));
 #endif
  EMISSION=sky_return(ALBEDO);
+#ifndef TREE_CROWN
+ if(soil_bounce>0. && cut_stone && blade<=-.5 && blade>=-1.){
+    float side=1.-smoothstep(.25,.83,abs(axis.y));
+    EMISSION+=bank_return(ALBEDO,axis,sun_axis,soil_bounce*.58*side);
+ }
+#endif
 #ifdef TREE_CROWN
  if(low_return>0. && blade>=0. && blade<.5 && abs(axis.y)<.75){
     float local=p.y-MODEL_MATRIX[3].y;

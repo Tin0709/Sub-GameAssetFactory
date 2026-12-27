@@ -129,6 +129,9 @@ func lighting()->void:
 	if forest and "black_bank" not in lab.args:
 		var midday=1.-preload("res://scripts/world_map_phase_finish.gd").phase_weight(mins/60.)
 		soil=(.055+.724*midday)*exposure
+	# A freestanding rock sees less returning light than a recessed ledge.
+	var gain=0. if "dark_slabs" in lab.args else 1.36 if "sun_slabs" in lab.args else 1. if "bank_slabs" in lab.args else .72
+	terrain.flora.mat.set_shader_parameter("soil_bounce",soil*gain)
 	var grounds=[terrain.mat,terrain.park]
 	if terrain.backdrop:
 		grounds.append(terrain.backdrop.ground_material)

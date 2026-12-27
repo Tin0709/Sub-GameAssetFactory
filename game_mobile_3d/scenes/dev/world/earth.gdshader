@@ -1038,8 +1038,7 @@ void fragment(){
  // Diffuse return from neighboring grass and the bare cut beneath it.
  // Keep the contact and texture differences in the reflected light.
  if(soil_bounce>0. && abs(n.y)<.25 && (k<=3 || k==5 || k==9 || k==10 || k==15)){
-    float wrap=(1.-smoothstep(.02,.45,dot(n,sun_axis))*.8)*(1.-woodland*.24);
-    EMISSION+=ALBEDO*vec3(.87,1.02,1.16)*(soil_bounce*wrap*(k==15?.58:1.));
+    EMISSION+=bank_return(ALBEDO,n,sun_axis,soil_bounce*(1.-woodland*.24)*(k==15?.58:1.));
  }
  if(window_light>0. && !aged)EMISSION+=window_light*vec3(1.,.456,.102)*(.134+.87*ALBEDO);
  if(grid_energy>0. && abs(p.y)<.4)EMISSION+=road_spill(p,CAMERA_POSITION_WORLD,ALBEDO);
