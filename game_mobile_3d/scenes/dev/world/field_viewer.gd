@@ -725,6 +725,54 @@ func garden(groups,points):
 		if not groups.has(kind):groups[kind]=PackedFloat32Array()
 		_layout._add_patch(groups[kind],box,pos-Vector3.UP*.018,yaw,measure,yaw,0.)
 
+# The active near ring is < 328 m wide. Reuse 7x7 texture slices instead
+# of tracking every blade in the county. Each pixel holds one planted
+# foot in its metre (4 bits per axis) and its survey tile's ownership tag.
+var tuft_map:Texture2DArray
+var contact_depth=0.
+var empty_bed:Image
+func enable_contacts(depth:float):
+	var blank=Image.create_empty(50,50,false,Image.FORMAT_RG8)
+	blank.fill(Color(0,0,0))
+	var pages:Array[Image]=[]
+	pages.resize(49)
+	pages.fill(blank)
+	empty_bed=blank
+	var atlas=Texture2DArray.new()
+	if atlas.create_from_images(pages)!=OK:
+		push_warning("Grass contact array unavailable")
+		return
+	tuft_map=atlas
+	contact_depth=depth
+
+func clear_imprint(key:Vector2i):
+	tuft_map.update_layer(empty_bed,posmod(key.x/50,7)+7*posmod(key.y/50,7))
+
+func imprint(key:Vector2i,cards:Dictionary):
+	var pixels:=PackedByteArray()
+	pixels.resize(5000)
+	var col:=posmod(key.x/50,7)
+	var row:=posmod(key.y/50,7)
+	var label:=1+posmod(floori(key.x/350.),7)+7*posmod(floori(key.y/350.),7)
+	for kind:int in cards:
+		if kind>=FIRST_FLOWER and kind!=fern_index:continue
+		var buf:PackedFloat32Array=cards[kind]
+		var pivot:=Vector3.ZERO
+		if kind<3 or kind==fern_index:pivot=_bounds[kind].get_center()
+		for i in range(3,buf.size(),16):
+			var px:=buf[i]
+			var pz:=buf[i+8]
+			if kind<3 or kind==fern_index:
+				px+=buf[i-3]*pivot.x+buf[i-1]*pivot.z
+				pz+=buf[i+5]*pivot.x+buf[i+7]*pivot.z
+			var x:=floori(16.*(px-key.x))
+			var z:=floori(16.*(pz-key.y))
+			if x<0 or z<0 or x>=800 or z>=800:continue
+			var at:=((x>>4)+50*(z>>4))*2
+			pixels[at]=(x&15)|((z&15)<<4)
+			pixels[at+1]=label
+	tuft_map.update_layer(Image.create_from_data(50,50,false,Image.FORMAT_RG8,pixels),col+7*row)
+
 func attach_cover(cell,buf):
 	for kind in buf:
 		var node=_batch(_meshes[kind],buf[kind],blade_shadows and kind<FIRST_FLOWER)

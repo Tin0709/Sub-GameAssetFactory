@@ -82,6 +82,8 @@ uniform float mantle=0.;
 uniform float tuft_edge=0.;
 uniform sampler2D sod_ink : filter_nearest,repeat_enable;
 uniform bool hanging=false;
+uniform sampler2DArray roots:filter_nearest,repeat_disable;
+uniform float leaf_bed=0.;
 uniform float footpath=0.;
 uniform float path_face=0.;
 uniform sampler2D depth_wash : filter_linear,repeat_disable;
@@ -383,6 +385,25 @@ void fragment(){
     dye=mix(dye,scree,wash*(abs(n.y)>.52?.89:.65));
  }
 #ifdef HOMESTEAD
+ // Anchor the brush at the actual streamed fan centres. Reject a stale
+ // modulo slot on fast travel, including still-unplanted distant pages.
+ if(leaf_bed>0. && k<=2 && n.y>.52 && footprint<.143){
+    vec2 tile=floor(p.xz/50.);
+    vec2 slot=mod(tile,7.);
+    vec2 sub=mod(floor(p.xz),50.);
+    vec2 stamp=round(textureLod(roots,vec3((sub+.5)/50.,dot(slot,vec2(1.,7.))),0.).rg*255.);
+    float label=1.+dot(mod(floor(tile/7.),7.),vec2(1.,7.));
+    if(stamp.y==label){
+        vec2 base=(vec2(mod(stamp.x,16.),floor(stamp.x/16.))+.5)/16.;
+        vec2 pos=fract(center);
+        float d=length(pos-base)+ink.r*.075;
+        vec2 edge=min(pos,1.-pos);
+        float weight=smoothstep(.0,.136,min(edge.x,edge.y))*(1.-smoothstep(.036,.143,footprint));
+        float soft=1.-smoothstep(.075,.493,d);
+        weight*=1.-smoothstep(34.,55.,length(CAMERA_POSITION_WORLD-p));
+        ao*=1.-leaf_bed*weight*soft;
+    }
+ }
  if(planted && k<=2 && n.y>.52 && detail>0.){
     vec2 in_cell=fract(center);
     float code_b=round(loc.b*255.);

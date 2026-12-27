@@ -257,6 +257,10 @@ func run(w,path):
 			w.manual=false
 		return
 	if "shelter" in w.args:
+		if "sky_probe" in w.args:
+			var plate=w.valley.mat.get_shader_parameter("thicket").get_image()
+			print("SHELTER ",plate.get_size()," ",plate.get_format())
+			plate.save_png(path+"/shelter.png")
 		var viewer=w.valley.flora.viewer
 		if viewer and viewer.blades:
 			still_grass(viewer)
@@ -265,10 +269,11 @@ func run(w,path):
 		for spot in [["hollow",331.,-69.,1.63,.49],["pine",-426.,-514.,1.57,.37],
 			["ridge",-210.,-420.,5.93,.82],["gap",617.,422.,3.56,.68],
 			["wood",326.,-71.,5.81,.88],["bank",-465.,205.,1.78,.45]]:
+			if "select" in w.args and spot[0] not in w.args:continue
 			var h=w.valley.ground(spot[1],spot[2])+spot[3]
 			pose(w,[spot[1],h,spot[2],spot[1]-.327,h-spot[4],spot[2]-1.])
 			await wait_frames(12)
-			for m in ([390,720,1050,1260] if "hours" in w.args else [720]):
+			for m in ([420,720,990] if "sky_probe" in w.args else [390,720,1050,1260] if "hours" in w.args else [720]):
 				w.set_hour(m)
 				await snap(w,path,spot[0]+"-%04d"%m)
 		return

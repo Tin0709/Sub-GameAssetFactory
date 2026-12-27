@@ -595,6 +595,8 @@ func show_nature(layer:int):
 			if node is MultiMeshInstance3D:node.visible=nature_layer!=2
 	for ground in [mat,park]:
 		if ground.shader:ground.set_shader_parameter("planted",nature_layer!=2)
+		if flora.viewer and flora.viewer.tuft_map:
+			ground.set_shader_parameter("leaf_bed",flora.viewer.contact_depth if nature_layer==0 else 0.)
 
 func set_floor_layer(tile):
 	for child in tile.get_children():
@@ -634,6 +636,7 @@ func refresh(pos:Vector3,force=false):
 		queue.clear()
 		for key in near.keys():
 			if here.distance_to(Vector2(key)+Vector2(25,25))>164:
+				if flora.viewer and flora.viewer.tuft_map:flora.viewer.clear_imprint(key)
 				near[key].free()
 				near.erase(key)
 				if rim_data.erase(key):rim_dirty=true
@@ -664,6 +667,8 @@ func refresh(pos:Vector3,force=false):
 			else:
 				flora.plant(near[key],state[0])
 				if state.size()>3:flora.viewer.attach_cover(near[key],state[3])
+				if flora.viewer and flora.viewer.tuft_map:
+					flora.viewer.imprint(key,state[3] if state.size()>3 else {})
 				if nature_layer!=0:set_floor_layer(near[key])
 				pending.erase(key)
 		if not force and Time.get_ticks_usec()-start>=allowance:break

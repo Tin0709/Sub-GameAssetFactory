@@ -118,6 +118,69 @@ func cover_timing(woods):
 			" strip ",parts[parts.size()>>1],"/",parts[ceili(parts.size()*.95)-1]," errors ",errors)
 	return errors
 
+func check_imprints(v)->int:
+	var viewer=v.flora.viewer
+	if not viewer or not viewer.tuft_map:return 1
+	var failed=0
+	for layer in [1,2,0]:
+		v.show_nature(layer)
+		for surface in [v.mat,v.park]:
+			if (surface.get_shader_parameter("leaf_bed")>0.)!=(layer==0):failed+=1
+	if DisplayServer.get_name()=="headless":return failed
+	var atlas=viewer.tuft_map
+	var count=0
+	var hits=0
+	var visited={}
+	var worst=0.
+	for point in [Vector3(617,8,422),Vector3(-426,12,-514),Vector3(258,3,-132),Vector3(617,8,422)]:
+		v.refresh(point,true)
+		var slots={}
+		for key in v.near:
+			var tile:Vector2i=key/50
+			var slot=posmod(tile.x,7)+7*posmod(tile.y,7)
+			if slots.has(slot):failed+=1
+			slots[slot]=key
+			visited[key]=true
+			var roots={}
+			for node in v.near[key].get_children():
+				if not node is MultiMeshInstance3D:continue
+				var mm=node.multimesh
+				var species=viewer._meshes.find(mm.mesh)
+				if species<0 or (species>=viewer.FIRST_FLOWER and species!=viewer.fern_index):continue
+				for i in mm.instance_count:
+					var tr=mm.get_instance_transform(i)
+					var anchor=tr.origin
+					if species<3 or species==viewer.fern_index:
+						var bounds=viewer._bounds[species]
+						var at=bounds.get_center()
+						at.y=bounds.position.y
+						anchor=tr*at
+					var p=Vector2(anchor.x,anchor.z)-Vector2(key)
+					if p.x<0 or p.y<0 or p.x>=50 or p.y>=50:continue
+					var idx=floori(p.x)+50*floori(p.y)
+					if not roots.has(idx):roots[idx]=[]
+					roots[idx].append(p-p.floor())
+			var data=atlas.get_layer_data(slot).get_data()
+			for j in 2500:
+				if (data[2*j+1]>0)!=roots.has(j):
+					failed+=1
+					continue
+				if not roots.has(j):continue
+				var owner=1+posmod(floori(tile.x/7.),7)+7*posmod(floori(tile.y/7.),7)
+				if data[2*j+1]!=owner:failed+=1
+				var r=data[2*j]
+				var pos=Vector2((r&15)+.5,(r>>4)+.5)/16.
+				var distance=INF
+				for p in roots[j]:distance=minf(distance,pos.distance_to(p))
+				worst=maxf(distance,worst)
+				hits+=1
+			count+=1
+		for id in 49:
+			if slots.has(id):continue
+			if atlas.get_layer_data(id).get_data().count(0)!=5000:failed+=1
+	print("IMPRINT ",hits," max offset ",worst," active ",count," unique ",visited.size()," errors ",failed)
+	return failed+int(hits==0 or worst>.045 or visited.size()<=49)
+
 func run():
 	var w=preload("World.tscn").instantiate()
 	root.add_child(w)
@@ -125,6 +188,7 @@ func run():
 	var valley=w.valley
 	var woods=valley.flora
 	var failed=0
+	if "imprints" in OS.get_cmdline_user_args():failed+=check_imprints(valley)
 	if "sow" in OS.get_cmdline_user_args():failed+=cover_timing(woods)
 	var data=valley.land.duplicate()
 	var count=valley.place_roots(data)

@@ -60,6 +60,12 @@ func private_preview(body):
 				layer.link_pasture(ground)
 			if map.mode=="World" and "straight_lawns" not in args:
 				mowing=1 if "mow_lanes" in args else 2 if "mow_pockets" in args else 3
+			if ground.shader.code.contains("#define HOMESTEAD") and "flat_bed" not in args and "albedo" not in args:
+				layer.enable_contacts(.47 if "dark_bed" in args else .29 if "light_bed" in args else .395)
+				if layer.tuft_map:
+					for receiver in [ground,map.park]:
+						receiver.set_shader_parameter("roots",layer.tuft_map)
+						receiver.set_shader_parameter("leaf_bed",layer.contact_depth if map.nature_layer==0 else 0.)
 			if mowing>0:prepare_verges()
 	else:layer.free()
 
