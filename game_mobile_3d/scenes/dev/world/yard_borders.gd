@@ -182,6 +182,7 @@ func arrange(district):
 	district.frame=Transform3D.IDENTITY
 	var args=OS.get_cmdline_user_args()
 	if "open_oak" not in args and "deep_oak" not in args:mark_corners(district)
+	if district.mill_block and "old_west" not in args:meadow_edges(land)
 	for row in district.yards:
 		var house=row[2]
 		var address=house.address
@@ -197,6 +198,26 @@ func arrange(district):
 		if not house.tray_planting.is_empty():plant_tray(house)
 	district.frame=previous
 	print("Front lawns ",trees.size()," trees, ",count," plants")
+
+# Along the old lot cut the pasture grows back in lobes, leaving a
+# quiet gap close to Elm and space for a mower on the worked side.
+func meadow_edges(land):
+	for drift in [[-52.,151.8,7,.8],[-52.,157.7,11,1.3],[-52.,163.8,6,-.71],
+			[-152.,154.8,9,-1.06],[-205.,152.3,6,.3],[-205.,159.,10,1.42],
+			[-90.,158.2,9,.39],[79.,155.4,8,.61]]:
+		for j in drift[2]:
+			var x=drift[0]+drift[3]*sin(j*.33)
+			var z=drift[1]+.49*j
+			for i in 3:
+				var u=x+cos(j*5.26+i*.81)*.65
+				var v=z+.33*sin(j*.37+i*2.)
+				if land.kind(u,v) not in [0,1,2,13]:continue
+				var pt=Vector3(u,land.ground(u,v),v)
+				var cell=Vector2i(floori(u/50.),floori(v/50.))*50
+				if not cells.has(cell):cells[cell]=[]
+				var tuft=.38+.27*absf(cos(j*.45+i+drift[3]))
+				var species=-2 if i==0 and j in [2,3,6] else 1 if i==2 and j%4==2 else -1
+				cells[cell].append([pt,species,tuft,j*1.21+i*.4])
 
 # Short frontages. The first column is the flower family (-1 is foliage
 # only). The remaining numbers are successive crown diameters in metres.

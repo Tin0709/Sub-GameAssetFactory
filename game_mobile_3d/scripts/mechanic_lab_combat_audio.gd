@@ -806,8 +806,7 @@ func _play_borrowed_contact(group: StringName, point: Vector3, gain: float) -> b
 	if lab_mix != null:
 		gain += lab_mix.cue_trim_db(group)
 	_start_spatial_voice(voice, stream, point, gain)
-	if voice.playing:
-		weapon_voice_started.emit(group)
+	_finish_weapon_voice(voice, stream, group, point, gain, false)
 	return true
 
 func _idle_contact_slot(pool: int) -> int:
@@ -1808,13 +1807,20 @@ func _play(group: StringName, point: Vector3, gain: float, event_frame := -1,
 		var cents := _zombie_vocal_pitch.randf_range(ZOMBIE_PITCH_MIN_CENTS, ZOMBIE_PITCH_MAX_CENTS)
 		pitch = pow(2.0, cents / 1200.0)
 	_start_spatial_voice(voice, stream, point, gain, pitch, pool == STEP_POOL or pool == REACTION_POOL)
-	if pool == WEAPON_POOL and voice.playing:
-		weapon_voice_started.emit(group)
-	if pool == WEAPON_POOL and stream.has_meta(&"lab_space"):
-		_play_space(stream.get_meta(&"lab_space"), point, gain, voice.bus)
-	if pool == WEAPON_POOL and not preview and stream.has_meta(&"lab_wall_pulse"):
-		reflections.play(self, stream, point, _zombie_listener_position(), gain, voice.bus)
+	if pool == WEAPON_POOL:
+		_finish_weapon_voice(voice, stream, group, point, gain, preview)
 	return voice
+
+# Spatial layers belong to the event even when a contact borrows an idle
+# step or flight channel. The dry onset alone may be only 100 ms long.
+func _finish_weapon_voice(voice: AudioStreamPlayer3D, stream: AudioStream, group: StringName,
+		point: Vector3, gain: float, preview: bool) -> void:
+	if voice.playing:
+		weapon_voice_started.emit(group)
+	if stream.has_meta(&"lab_space"):
+		_play_space(stream.get_meta(&"lab_space"), point, gain, voice.bus)
+	if not preview and stream.has_meta(&"lab_wall_pulse"):
+		reflections.play(self, stream, point, _zombie_listener_position(), gain, voice.bus)
 
 func _play_space(space: AudioStreamWAV, point: Vector3, gain: float, bus: StringName) -> void:
 	# Start both stems on the same physics tick, outside the shared impact budget.

@@ -140,7 +140,9 @@ func lot_home(lot,urban:=false):
 	source.transform=p.frame
 	const Elm=preload("elm_fronts.gd")
 	var front=p.mill_block and id in Elm.FAMILIES and "old_elm" not in OS.get_cmdline_user_args()
-	if urban or front:
+	const Drives=preload("family_paths.gd")
+	var garden=p.mill_block and id in Drives.LOTS and "old_west" not in OS.get_cmdline_user_args()
+	if urban or front or garden:
 		var flags=OS.get_cmdline_user_args()
 		source.leaf_trays=not ("open_gardens" in flags or "box_rows" in flags or "box_tray" in flags)
 	source.build_lot(id,true)
@@ -285,6 +287,8 @@ func lot_home(lot,urban:=false):
 		return
 	if front:
 		Elm.new().lay(p,source)
+	elif garden:
+		Drives.new().build(p,source,dist,lot)
 	else:
 		var mid=(dist+11.)/2.
 		p.patch(source.entrance,mid,1.77,dist-11.,"c3b598",.006)
