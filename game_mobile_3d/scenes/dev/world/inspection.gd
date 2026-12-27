@@ -80,6 +80,37 @@ func at_lamp(w,key):
 func run(w,path):
 	await wait_frames(14)
 	w.get_node("Interface").hide()
+	if "oak_portraits" in w.args:
+		var placed={}
+		# Prefer a moderate height on the edge of an open lot. Use the same
+		# stems with the custom and editor-only profiles.
+		for key in w.valley.flora.catalog:
+			var idx=posmod(hash(key),4)
+			if placed.has(idx):continue
+			var group=w.valley.flora.catalog[key]
+			if not group.has(2):continue
+			for tree in group[2]:
+				var root=tree.origin
+				var s=tree.basis.y.length()
+				if s<.83 or s>1.15 or root.y>9.:continue
+				var clear=true
+				for d in [3.,6.,9.,12.,15.]:
+					var test=root+Vector3(.6,0.,.8)*d
+					if w.valley.kind(test.x,test.z) not in [0,2,3,5] or absf(w.valley.ground(test.x,test.z)-root.y)>1.5:
+						clear=false
+						break
+				if not clear:continue
+				placed[idx]=root
+				print("OAK SITE ",idx," ",root)
+				for camera in [["face",Vector3(9.,4.97,12.),5.],["foot",Vector3(2.4,1.75,3.2),1.36],["crown",Vector3(4.2,7.,5.6),7.8]]:
+					var eye=root+camera[1]*s
+					pose(w,[eye.x,eye.y,eye.z,root.x,root.y+s*camera[2],root.z])
+					for hour in ([390,930,1050,1260] if "hours" in w.args else [930]):
+						w.set_hour(hour)
+						await snap(w,path,"%s%d-%04d"%[camera[0],idx,hour])
+				break
+			if placed.size()==4:break
+		return
 	if "blue_distance" in w.args:
 		# From a ridge in the playable forest to the lower valley, then back
 		# through the canopy and through built landmarks in the town.

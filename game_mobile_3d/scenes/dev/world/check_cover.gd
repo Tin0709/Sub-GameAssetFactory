@@ -51,6 +51,15 @@ func check():
 			if q.y>box.position.y+.065:continue
 			foot=AABB(q,Vector3.ZERO) if empty else foot.expand(q)
 			empty=false
+		var rows=mesh.surface_get_arrays(0)
+		var levels=[{},{}]
+		for j in rows[Mesh.ARRAY_VERTEX].size():
+			var p=oak.offsets[i]*rows[Mesh.ARRAY_VERTEX][j]
+			var leaf=rows[Mesh.ARRAY_TEX_UV][j].x<.5
+			var r=levels[1 if leaf else 0]
+			var y=snappedf(p.y,.5)
+			r[y]=r.get(y,0)+1
+		print("LEVELS ",i," ",levels)
 		print("OAK ",i," ",box," foot ",foot," tris ",mesh.surface_get_array_index_len(0)/3)
 	oak.free()
 	await process_frame

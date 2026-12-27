@@ -29,7 +29,7 @@ func open(body):
 		forest.canopy.shader=preload("field_spruce.gdshader")
 		forest.canopy.set_shader_parameter("atlas",atlas)
 		forest.canopy.set_shader_parameter("sunlit_needles",mixed and "mixed_stand" not in args)
-	if "oak_view" in args or "oak_raw" in args:
+	if "nooak" not in args:
 		oaks=preload("field_oaks.gd").new()
 		add_child(oaks)
 		oak_ok=oaks.open()
@@ -156,7 +156,7 @@ func change_stand(batch,mesh,material,force):
 		old.extra_cull_margin=batch.extra_cull_margin
 		old.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		batch.add_child(old)
-		if (mixed or oak_ok) and old.material_override:
+		if old.material_override:
 			old.set_instance_shader_parameter("core_ratio",batch.get_instance_shader_parameter("core_ratio"))
 		old.set_instance_shader_parameter("stand_mix",-1.)
 		batch.set_instance_shader_parameter("stand_mix",0.)
@@ -179,6 +179,10 @@ func advance_stands(dt:float):
 func _process(dt:float):
 	super._process(dt)
 	advance_stands(dt)
+
+static func tree_pose(point:Transform3D,span:float,size:float,shift:Transform3D)->Transform3D:
+	var basis=point.basis.scaled(Vector3(span,size,span))
+	return Transform3D(basis,point.origin)*shift
 
 func trees(eye,force):
 	if not (pine_ok or oak_ok) or (not force and last_eye.distance_squared_to(eye)<36.):return
@@ -211,13 +215,12 @@ func trees(eye,force):
 		for i in mm.instance_count:
 			var point=entry[1][i]
 			var root=point.origin
-			var basis=point.basis.scaled(Vector3(span,size,span))
-			mm.set_instance_transform(i,Transform3D(basis,root)*shift)
+			mm.set_instance_transform(i,tree_pose(point,span,size,shift))
 			# For broadleaf, store height at the real lot scale. Transform X/Z
 			# only to the existing crown envelope, leaving porch clearance.
-			mm.set_instance_custom_data(i,Color(root.x,root.y,root.z,basis.y.length()*bounds.size.y))
+			mm.set_instance_custom_data(i,Color(root.x,root.y,root.z,point.basis.y.length()*size*bounds.size.y))
 		change_stand(batch,mm,source.canopy,force)
-		var ratio=span/11.11 if oak else forest.widths[idx]/bounds.size.y if mixed else 0.
+		var ratio=span/11.11 if oak else (forest.widths[idx]/bounds.size.y if mixed else 0.)
 		batch.set_instance_shader_parameter("core_ratio",ratio)
 
 # Preserve the CP12 root sites and RNG stream. Flowers form colonies across

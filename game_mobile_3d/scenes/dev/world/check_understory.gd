@@ -61,6 +61,36 @@ func run():
 		if woods.viewer.bushes:required.append_array([woods.viewer.shrub_start,woods.viewer.shrub_start+1])
 		for kind in required:
 			if kind>=0 and not placed.has(kind):failed+=1
+	if "oak" in OS.get_cmdline_user_args() and (not woods.viewer or not woods.viewer.oak_ok):failed+=1
+	if woods.viewer and woods.viewer.oak_ok:
+		var layer=woods.viewer
+		var kinds={}
+		var roots=0
+		for mark in [Vector2(-425,-525),Vector2(153,-283),Vector2(-531,-224),Vector2(-721,-182),Vector2(982,-653),Vector2(-18,12)]:
+			woods.stream(mark,true)
+			for batch in layer.batches_by_tree:
+				var entry=layer.batches_by_tree[batch]
+				if entry[3]<5 or not batch.material_override:continue
+				var idx=entry[3]-5
+				kinds[idx]=true
+				if batch.multimesh.mesh!=layer.oaks.meshes[idx] or batch.material_override!=layer.oaks.canopy:failed+=1
+				if batch.multimesh.instance_count!=entry[1].size():failed+=1
+				var shift=layer.oaks.offsets[idx]
+				var revert=shift.affine_inverse()
+				var size=shift*batch.multimesh.mesh.get_aabb()
+				for i in batch.multimesh.instance_count:
+					var control=entry[1][i]
+					# The dummy renderer returns identity for every instance.
+					# Validate the CPU pose there and the real buffer on Mobile.
+					var pose=batch.multimesh.get_instance_transform(i)
+					if DisplayServer.get_name()=="headless":
+						pose=layer.tree_pose(control,6.84/maxf(size.size.x,size.size.z),11.11/size.size.y,shift)
+					var t=pose*revert
+					if t.origin.distance_to(control.origin)>.001:failed+=1
+					if absf(t.basis.y.length()*size.size.y-11.11*control.basis.y.length())>.002:failed+=1
+					roots+=1
+		print("Oak groups ",kinds.keys()," anchors ",roots," display ",DisplayServer.get_name())
+		if kinds.size()!=4:failed+=1
 	if woods.viewer and woods.viewer.pine_ok:
 		var layer=woods.viewer
 		woods.stream(Vector2(-425,-525),true)

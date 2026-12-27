@@ -12,10 +12,14 @@ func open()->bool:
 	canopy.shader=preload("field_spruce.gdshader")
 	canopy.set_shader_parameter("atlas",_source_atlas)
 	canopy.set_shader_parameter("broadleaf",true)
+	var flags=OS.get_cmdline_user_args()
+	var base=0. if "oak_raw" in flags or "oak_low" in flags else .245 if "oak_mid" in flags else .325
+	canopy.set_shader_parameter("oak_lift",base)
+	canopy.set_shader_parameter("tight_walk","tight_walk" in flags)
 	if _oak_leaf_mips:
 		canopy.set_shader_parameter("oak_tips",_oak_leaf_mips)
 		canopy.set_shader_parameter("has_tips",true)
-	canopy.set_shader_parameter("sunlit_needles","oak_raw" not in OS.get_cmdline_user_args())
+	canopy.set_shader_parameter("sunlit_needles","oak_raw" not in flags)
 	return true
 
 func _place_tree(_level:Node3D, tree:Node3D, _placement:Vector4)->bool:

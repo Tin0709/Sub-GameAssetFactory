@@ -9,6 +9,7 @@ uniform float wind=1.;
 instance uniform float core_ratio=0.;
 uniform bool sunlit_needles=false;
 uniform bool broadleaf=false;
+uniform float oak_lift=0.;
 uniform bool has_tips=false;
 uniform sampler2D oak_tips : source_color,filter_nearest_mipmap,repeat_disable;
 uniform bool follow;
@@ -20,6 +21,12 @@ void vertex(){
  vec3 root=INSTANCE_CUSTOM.xyz;
  height=clamp((VERTEX.y-root.y)/max(1.,INSTANCE_CUSTOM.w),0.,1.);
  family=fract(dot(root.xz,vec2(.1761,.5339)));
+ if(oak_lift>0.){
+     // Stretch the clear bole only. A walker should fit beneath a mature
+     // crown even where the viewer's small trees carried leaves at knee level.
+     float high=height+oak_lift*(1.-height)*smoothstep(.0,.081,height);
+     VERTEX.y+=(high-height)*INSTANCE_CUSTOM.w;
+ }
  if(core_ratio>0.){
      // Keep the central shaft near the 0.5 m collision footprint. Apply the
      // same mapping to every joined branch, tapering the correction to zero
@@ -40,7 +47,13 @@ void fragment(){
  vec4 surface=texture(atlas,UV);
  bool leaf=UV.x<.5;
  if(has_tips && leaf)surface=texture(oak_tips,UV*vec2(2.,1.));
- if(surface.a<.353)discard;
+ float gate=.353;
+ if(oak_lift>0. && leaf){
+    vec2 size=vec2(textureSize(oak_tips,0));
+    float footprint=max(length(dFdx(UV)*vec2(2.,1.)*size),length(dFdy(UV)*vec2(2.,1.)*size));
+    gate+=.182*smoothstep(.84,1.9,footprint);
+ }
+ if(surface.a<gate)discard;
  if(!IN_SHADOW_PASS){
    if(skip_stand(FRAGCOORD.xy))discard;
    if(!follow && threshold(FRAGCOORD.xy)>smoothstep(.98,leaf?3.15:1.45,-VERTEX.z))discard;
@@ -60,11 +73,18 @@ void fragment(){
      vec3 tint=mix(vec3(.77,1.1,.69),vec3(1.65,1.57,.93),rise);
      if(!sunlit_needles)tint=vec3(1.);
      ALBEDO=(surface.rgb+.005)*tint*sky_gain*sunward;
+     if(oak_lift>0.){
+       float sky=smoothstep(.11,.93,height);
+       vec3 green=mix(vec3(.36,.63,.84),vec3(1.55,1.51,.95),sky);
+       float canopy=.93+.17*max(0.,n.y)+.084*abs(n.x);
+       ALBEDO=(surface.rgb+.006)*green*sky_gain*sunward*canopy;
+     }
    }else if(sunlit_needles){
      float sky=smoothstep(.28,1.,height);
      vec3 rim=mix(vec3(.83,1.12,1.28),vec3(1.76,1.41,1.09),sky);
      ALBEDO=ALBEDO*rim+sky_gain*vec3(.005,.014,.009)*(.42+.86*sky);
    }
+   if(sunlit_needles)n=FRONT_FACING?n:-n;
    NORMAL=normalize(mat3(VIEW_MATRIX)*(n+vec3(0.,sunlit_needles?.49:.32,0.)));
  }else{
    ALBEDO=surface.rgb*vec3(1.23,1.08,.94)*(.65+.72*smoothstep(0.,.22,height));
