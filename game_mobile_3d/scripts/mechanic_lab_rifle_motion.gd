@@ -266,15 +266,17 @@ func apply(actor, delta: float, action: String, frame: float) -> void:
 			var hold := sample("hold", fposmod(_clock, duration("hold")) * clips.hold.fps)
 			for i in range(_spine, ids.size()):
 				pose[i] = pose[i].interpolate_with(hold[i], weight)
-	if action != "":
+	if launcher:
+		# The shoulder solver owns the upper body. Keep the live lower pose
+		# across aim, recoil and reload so the rifle takes cannot shift planted feet.
+		_launcher_pose(pose, base, action, frame)
+	elif action != "":
 		if action == "aim":
 			frame = fposmod(_clock, duration("aim")) * clips.aim.fps
 		var overlay := sample(action, frame)
 		# Keep stepping during aim, fire and reload. Standing uses the entire take.
 		for i in range(_spine if moving or not actor._grounded else 0, ids.size()):
 			pose[i] = overlay[i]
-	if launcher:
-		_launcher_pose(pose, base, action, frame)
 	var mode := base + "/" + ("inspect" if inspect_time >= 0.0 else action)
 	if mode != _mode:
 		# The MD2 lower body is already playing continuously across both idle takes.
