@@ -5,6 +5,23 @@ uniform vec3 lab_grass_slam_origin;
 uniform vec2 lab_grass_slam_bounds;
 uniform vec2 lab_grass_slam_rim = vec2(0.0);
 
+// xyz is the impact projected onto the verified open floor. w is time since impact.
+uniform vec4 lab_grass_blast = vec4(0.0);
+
+vec3 lab_grass_blast_bend(vec3 root, float height) {
+	vec2 offset = root.xz - lab_grass_blast.xz;
+	float r2 = dot(offset, offset);
+	if (height <= 0.0 || r2 >= 9.0 || abs(root.y - lab_grass_blast.y) > 0.09) {
+		return vec3(0.0);
+	}
+	float r = sqrt(r2);
+	float front = 0.22 + 2.47 * (1.0 - pow(1.0 - min(lab_grass_blast.w / 0.32, 1.0), 2.0));
+	float wake = smoothstep(-0.35, 0.14, front - r);
+	float recovery = 1.0 - smoothstep(0.65, 1.6, lab_grass_blast.w);
+	vec2 dir = offset / max(r, 0.28);
+	return vec3(dir.x * 0.72, -0.84, dir.y * 0.72) * height * wake * recovery;
+}
+
 vec3 lab_grass_slam_bend(vec3 root, float height) {
 	if (height <= 0.0) {
 		return vec3(0.0);

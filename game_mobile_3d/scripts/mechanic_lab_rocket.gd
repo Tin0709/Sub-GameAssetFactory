@@ -1,5 +1,6 @@
 extends Node3D
 ## Single-round shoulder launcher. One reusable flight and blast per lab.
+signal ground_burst(point: Vector3)
 const LABEL := "Rocket Jumper"
 const TIP := Vector3(0, 0.72, 0)
 const Field := preload("res://scripts/mechanic_lab_field_set.gd")
@@ -301,7 +302,8 @@ void fragment(){
  ALPHA=wave_gain*(1.-smoothstep(0.08,0.32,age))*(1.-smoothstep(0.95,1.5,cover));
 }
 """
-    mat.render_priority=100
+    # Add light before damage glyphs (+1/+2), after the grass stencil (-2).
+    mat.render_priority = -1
     ring.material_override=mat
     fx.add_child(ring)
     halo=MeshInstance3D.new()
@@ -325,7 +327,7 @@ void fragment(){
  ALPHA=clip_wall*(1.-smoothstep(0.,0.27,age))*(1.-smoothstep(0.31,0.49,d));
 }
 """
-    glow.render_priority=101
+    glow.render_priority = 0
     halo.material_override=glow
     fx.add_child(halo)
     var bits=MultiMeshInstance3D.new()
@@ -498,6 +500,8 @@ func explode(hit,live):
     ring.position.y=ground.position.y-cursor.y+0.32 if ground else -10.
     _dust_enabled = not ground.is_empty() and not wall_mode and ground.normal.y > 0.8
     _dust_height = ring.position.y - 0.32
+    if _dust_enabled:
+        ground_burst.emit(ground.position)
     fx.show()
     draw_blast(0.,_active_view().size)
 

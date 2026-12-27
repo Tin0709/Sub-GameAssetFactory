@@ -1075,6 +1075,8 @@ func _select_weapon(index: int) -> void:
 	var switch_point := player.global_position + Vector3.UP
 	if rifle_equipped or _guns.has(previous):
 		_rifle.equip(_guns.get(index, ""), switch_point)
+		if index == Weapon.ROCKET_JUMPER and not _rifle.rocket.ground_burst.is_connected(_on_rocket_ground_burst):
+			_rifle.rocket.ground_burst.connect(_on_rocket_ground_burst)
 		if rifle_equipped:
 			_apply_field_fx_settings()
 		player.rifle = _rifle if rifle_equipped else null
@@ -4799,6 +4801,10 @@ func _apply_field_fx_settings() -> void:
 		rows.get_node("RibbonOpacity/Slider").value * 0.01, rows.get_node("DebrisQuality").get_selected_id())
 	if _equipped_weapon == Weapon.ROCKET_JUMPER:
 		_apply_rocket_fx_settings(rows)
+
+func _on_rocket_ground_burst(point: Vector3) -> void:
+	if _lab_grass != null and _lab_grass.visible and $Zombies.has_only_lab_floor($Ground/Collision):
+		_lab_grass.start_blast(point)
 
 func _apply_rocket_fx_settings(rows: Node) -> void:
 	var budget: int = rows.get_node("ContactSparkQuality").get_selected_id()
