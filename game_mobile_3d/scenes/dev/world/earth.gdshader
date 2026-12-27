@@ -76,6 +76,7 @@ uniform sampler2D thicket : filter_linear_mipmap,repeat_disable;
 uniform float woodline=0.;
 uniform float shelves=0.;
 uniform bool lawn_edge=false;
+uniform float catchment=0.;
 float root_distance(vec2 local,float byte_code){
  float q=byte_code-240.;
  vec2 origin=(vec2(mod(q,4.),floor(q*.25))+.5)*.25;
@@ -111,6 +112,7 @@ void fragment(){
 #endif
  float woodland=k==1?1.:0.;
 #ifdef HOMESTEAD
+ vec2 climate=vec2(0.);
  if(woodline>0. && k<=2){
     // Stagger moss and seed-head islands in world texels across cell edges.
     vec2 grid=(floor(p.xz*16.)+.5)/16.;
@@ -121,6 +123,11 @@ void fragment(){
     float chatter=woodline>1.5?.34*mottled+.21*ink.g+.19*broad:.08*ink.r;
     woodland=smoothstep(.085,.91,belt.r+chatter);
     if(woodline>2.5)woodland=smoothstep(.14,.81,belt.r+chatter*.79);
+    if(catchment>0.){
+        float moisture=clamp((belt.g-.502)*2.01,-1.,1.);
+        climate=catchment*smoothstep(vec2(.035),vec2(.94),vec2(moisture,-moisture));
+        belt.g=max(0.,moisture);
+    }
     float dry=smoothstep(.08,.95,belt.g+.48*chatter);
     dye=mix(mix(lawn,seed_head,dry),shade,woodland);
  }
@@ -190,7 +197,11 @@ void fragment(){
         if(drop<drape){
            vec3 top_color=k<3?turf_color(k):pigments[k];
 #ifdef HOMESTEAD
-           if(woodline>0. && k<=2)top_color=mix(k==2?seed_head:lawn,shade,woodland);
+           if(woodline>0. && k<=2){
+              top_color=mix(k==2?seed_head:lawn,shade,woodland);
+              top_color=mix(top_color,vec3(.78,.636,.248),climate.x*.71*(1.-woodland));
+              top_color=mix(top_color,vec3(.235,.472,.255),climate.y*.78*(1.-woodland));
+           }
 #endif
            dye=paint_turf(top_color,ink.r,0.)*(.78+.25*tilt);
         }else if(drop<drape+.0625)dye*=.7;
@@ -223,6 +234,11 @@ void fragment(){
     float light_patch=smoothstep(-.29,.41,island+.29*ink.a+.18*ink.r);
     dye=mix(dye,mix(lawn,seed_head,light_patch),.45*(1.-woodland));
     dye=mix(dye,loam,smoothstep(.08,.49,island+.42*ink.g)*.48*woodland);
+#ifdef HOMESTEAD
+    vec2 field=climate*(1.-woodland);
+    dye=mix(dye,vec3(.78,.636,.248),field.x*(.49+.32*light_patch));
+    dye=mix(dye,vec3(.235,.472,.255),field.y*(.89-.32*light_patch));
+#endif
     dye=paint_turf(dye,ink.r*(.59+.73*light_patch),island);
 #else
     dye=paint_turf(dye,ink.r,island);
@@ -305,6 +321,10 @@ void fragment(){
         shell+=marks16.g*vec3(.53,.48,.375);
         float rock=detail*smoothstep(.014,.082,abs(marks16.g)+abs(marks16.a)*.58);
         dye=mix(silt,shell,rock*min(1.,.31+.66*bed+.21*pocket));
+        if(k!=11 && catchment>0.){
+            float tide=smoothstep(.145,.465,loc.b+ink.g*.16+.082*mottled);
+            dye=mix(dye,dye*vec3(.71,.79,.95)+vec3(.005,.013,.032),tide*catchment);
+        }
         if(k==11 && abs(n.y)>.52 && detail>.0){
            // Only sample the neighbour towards this pixel's closest verge.
            vec2 shift=center-floor(center)-.5;

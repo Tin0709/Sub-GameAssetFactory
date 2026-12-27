@@ -156,7 +156,7 @@ func place_roots(data:PackedByteArray)->int:
 
 # A 2 m swatch of woodland and dry-grass coverage. Use the CPU survey,
 # never a GPU read-back, so walking through a new page cannot change tint.
-func woodline(margin:bool,compact:bool,lawns:bool):
+func woodline(margin:bool,compact:bool,lawns:bool,catchment:=false):
 	var size=span/2
 	var pixels=PackedByteArray()
 	pixels.resize(size.x*size.y*2)
@@ -176,8 +176,48 @@ func woodline(margin:bool,compact:bool,lawns:bool):
 		# Sample only the 4 m average. The existing fine details remain
 		# at full density, without a second bilinear fetch per fragment.
 		sheet.resize(size.x/2,size.y/2,Image.INTERPOLATE_BILINEAR)
+		if catchment:paint_hollows(sheet)
 	else:sheet.generate_mipmaps()
 	return ImageTexture.create_from_image(sheet)
+
+# The same RG sheet now carries a signed field in G. Neutral pasture
+# sits at 128, straw above and cool seepage below. Keep R for forest.
+func paint_hollows(sheet:Image):
+	var pixels:=sheet.get_data()
+	var width:=sheet.get_width()
+	var rows:=sheet.get_height()
+	var at:=1
+	var sources:=PackedInt32Array()
+	for j in rows:
+		var z:=offset.y+j*4+2
+		var point:=(j*4+2)*span.x+2
+		for i in width:
+			var x:=offset.x+i*4+2
+			var k:=land[point*3]
+			if k>=3 and k<=5:sources.append(j*width+i)
+			var straw:=pixels[at]>>1
+			if x>438 and z>300 and x<951 and z<699:
+				# Windrows in the eastern hay meadow run along the contour.
+				var u:=(x-653.)/254.
+				var v:=(z-492.+.23*(x-653.))/174.
+				var swath:=sin(x*.056+z*.083+sin(x*.043)*1.7)+cos(z*.156-x*.021)
+				var warmth:=(1.-smoothstep(.38,1.,u*u+v*v))*(.19+.81*smoothstep(-1.1,1.46,swath))
+				straw=maxi(straw,roundi(127.*warmth))
+			pixels[at]=128+straw
+			at+=2
+			point+=4
+	# Stamp from water and gravel into pasture without a per-frame
+	# shoreline search or a second sampler on the terrain.
+	for idx in sources:
+		var x:=idx%width
+		var z:=idx/width
+		for j in range(maxi(0,z-3),mini(rows,z+4)):
+			for i in range(maxi(0,x-3),mini(width,x+4)):
+				var d:=(x-i)*(x-i)+(z-j)*(z-j)
+				if d>=13:continue
+				var p:=(j*width+i)*2+1
+				pixels[p]=mini(pixels[p],d*14)
+	sheet.set_data(width,rows,false,Image.FORMAT_RG8,pixels)
 
 # Use only the renderer's rock pixels. The original green channel is
 # quantised lee shelter. Store its three levels above four edge trits.
@@ -225,8 +265,11 @@ func upload_survey(plan):
 		var start=Time.get_ticks_usec()
 		var version=1. if "woods_wash" in args else 2. if "woods_patches" in args else 3.
 		var mowing="straight_lawns" not in args and "mow_lanes" not in args and "mow_pockets" not in args
-		var mass=woodline(version==3.,version==3. and "woods_path" not in args,mowing)
+		var compact=version==3. and "woods_path" not in args
+		var climate=0. if not compact or "uniform_hay" in args else .55 if "pale_hay" in args else 1. if "gold_hay" in args else .84
+		var mass=woodline(version==3.,compact,mowing,climate>0.)
 		for ground in [mat,park]:
+			ground.set_shader_parameter("catchment",climate)
 			ground.set_shader_parameter("thicket",mass)
 			ground.set_shader_parameter("lawn_edge",mowing)
 			ground.set_shader_parameter("woodline",version)

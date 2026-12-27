@@ -80,6 +80,20 @@ func at_lamp(w,key):
 func run(w,path):
 	await wait_frames(14)
 	w.get_node("Interface").hide()
+	if "waterline" in w.args:
+		var cameras={"cut":[617,7.68,422,673,9.,463],"plain":[671,43,489,595,5.,427],
+			"seed":[586,8.45,429,589,7.,430],"loop":[403,11,291,404,-1.,319],
+			"bar":[229,3.4,-129,245,-1.3,-136],"pond":[436,18,337,401,0.,312],
+			"ford":[256,32,-90,210,-2,-138]}
+		for mark in ["pier","lily","oxbow","timbers","cove"]:cameras[mark]=STILL[mark]
+		if "bare" in w.args:w.valley.show_nature(2)
+		for key in cameras:
+			if "select" in w.args and key not in w.args:continue
+			pose(w,cameras[key])
+			for h in ([390,720,1050,1260] if "hours" in w.args else [930]):
+				w.set_hour(h)
+				await snap(w,path,"%s-%04d"%[key,h])
+		return
 	if "pine_rise" in w.args:
 		var cameras={"east":[-451,75,-428,-425,45.,-500],"cross":[-410,75,-511,-476,51.,-440],
 			"notch":[-470,66,-452,-441,48,-503],"green":[-452,84,-484,-373,32,-525],

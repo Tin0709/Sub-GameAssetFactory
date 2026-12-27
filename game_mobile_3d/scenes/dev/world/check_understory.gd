@@ -27,6 +27,24 @@ func run():
 			worst=maxf(maxf(dx,dz),worst)
 			checked+=1
 	if checked!=count or count==0 or worst>.12501:failed+=1
+	if valley.mat.get_shader_parameter("catchment"):
+		var mass=valley.mat.get_shader_parameter("thicket")
+		if mass==null or valley.park.get_shader_parameter("thicket")!=mass:failed+=1
+		if woods.viewer and woods.viewer.blades:
+			var linked=0
+			for material in woods.viewer._plants:
+				if material.get_shader_parameter("creek_wash")==null:continue
+				if material.get_shader_parameter("pasture")!=mass:failed+=1
+				if material.get_shader_parameter("catchment")!=valley.mat.get_shader_parameter("catchment"):failed+=1
+				linked+=1
+			if linked==0 and "flat_blades" not in OS.get_cmdline_user_args():failed+=1
+		if DisplayServer.get_name()!="headless":
+			var field=mass.get_image()
+			if field.get_size()!=valley.span/4 or field.get_format()!=Image.FORMAT_RG8:failed+=1
+			# All three ponds and the main stream should be greener than the hay meadow.
+			for point in [Vector2i(399,319),Vector2i(285,90),Vector2i(-486,335),Vector2i(214,-136)]:
+				if field.get_pixelv((point-valley.offset)/4).g>.48:failed+=1
+			if field.get_pixelv((Vector2i(586,429)-valley.offset)/4).g<.52:failed+=1
 	var n=0
 	var anchored=0
 	var placed={}

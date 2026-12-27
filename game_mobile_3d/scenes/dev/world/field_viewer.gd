@@ -76,12 +76,21 @@ func link_ground(wash):
 	}
 	if(splayed_rest_motion){""")
 			src=src.replace("varying vec3 foliage_world;", """uniform sampler2D creek_wash : filter_linear_mipmap,repeat_enable;
+uniform sampler2D pasture : filter_linear,repeat_disable;
+uniform vec4 county;
+uniform float catchment=0.;
 varying vec3 foliage_world;""")
 			# The Mobile lighting variant already uses all 32 varyings.
 			shade.code=src.replace(albedo,"""if(!IN_SHADOW_PASS){
 		float cool=textureLod(creek_wash,foliage_world.xz*(.104/128.),0.).r-.5;
 		float warm=textureLod(creek_wash,foliage_world.xz*(.55/128.),0.).r-.5;
 		float tone=clamp(.92*cool+.64*warm,-.59,.59);
+		if(catchment>0.){
+			vec2 mask=textureLod(pasture,(foliage_world.xz+.5-county.xy)/county.zw,0.).rg;
+			float raw=(mask.g-.502)*2.01;
+			vec2 season=catchment*smoothstep(vec2(.055),vec2(.91),vec2(raw,-raw))*(1.-mask.r);
+			color*=vec3(1.)+season.x*vec3(.69,-.045,-.19)+season.y*vec3(-.44,-.12,.36);
+		}
 		float tip=floor(clamp(height_fraction,0.,1.)*4.)*.25;
 		color*=vec3(.91,.977,1.02)+tone*vec3(.52,.29,-.27)+(tip-.5)*vec3(.208,.151,.04);
 	}
@@ -94,6 +103,16 @@ varying vec3 foliage_world;""")
 		mat.shader=variants[base]
 		for key in values:mat.set_shader_parameter(key,values[key])
 		mat.set_shader_parameter("creek_wash",wash)
+
+func link_pasture(mass,domain,strength):
+	var linked=0
+	for mat in _plants:
+		if mat.get_shader_parameter("creek_wash")==null:continue
+		mat.set_shader_parameter("pasture",mass)
+		mat.set_shader_parameter("county",domain)
+		mat.set_shader_parameter("catchment",strength)
+		linked+=1
+	print("Pasture linked ",linked," strength ",strength)
 
 func sync_camera(pos,follow,lead):
 	for source in [forest if pine_ok else null,oaks if oak_ok else null]:
