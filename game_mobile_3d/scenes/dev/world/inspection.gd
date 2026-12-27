@@ -629,9 +629,12 @@ func run(w,path):
 		field.set_process(true)
 		return
 	if "pomology" in w.args:
+		if "root_base" in w.args:w.valley.show_nature(2)
 		var views={"lane":[120.,1.55,-36.,127.,2.5,-41.],"ladder":[118.,1.57,-28.,132.,2.,-41.],
 			"apple":[142.76,1.15,-36.48,141.,1.48,-38.],"pear":[139.47,.85,-30.7,141.,1.37,-32.],
 			"hedge":[147.97,1.41,-36.37,147.,2.28,-38.],"fence":MILL_WALK.fence,
+			"earth":[140.05,.77,-36.67,141.,.12,-38.],"collar":[141.02,6.,-37.,141.,.01,-38.],
+			"base":[145.45,.74,-31.2,147.,.27,-32.],
 			"sward":[119.,9.,-26.,134.,1.,-37.],"bower":[144.,1.54,-44.,141.,1.38,-44.]}
 		var viewer=w.valley.flora.viewer
 		if viewer and viewer.blades:still_grass(viewer,true)

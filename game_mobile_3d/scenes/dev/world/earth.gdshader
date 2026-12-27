@@ -739,6 +739,20 @@ void fragment(){
     float scuff=smoothstep(.045,.47,contact*(.76+mottled*.53+broad*.33));
     dye=mix(dye,vec3(.526,.412,.251),scuff*.52);
  }
+#ifdef ROOT_CHANNEL
+ if(k==13 && planted && n.y>.52 && stamped.a<.08 && detail>0.){
+    float corner=round(stamped.a*255.)-16.;
+    vec2 stem=vec2(mod(corner,2.),floor(corner*.5));
+    vec2 gap=abs(fract(center)-stem);
+    float run=mix(length(gap),max(gap.x,gap.y),.34);
+    float scuff=1.-smoothstep(.35,.91,run+clamp(ink.r*.51+.235*mottled+.12*broad,-.131,.186));
+    scuff*=1.-smoothstep(.86,.994,run);
+    float joint=1.-smoothstep(.28,.585,run+ink.g*.112);
+    vec3 mulch=paint_loam(mix(vec3(.42,.315,.173),vec3(.32,.373,.154),smoothstep(.41,.78,run)),ink.g);
+    dye=mix(dye,mulch,scuff*.82*detail);
+    ao*=1.-(.48*joint+.14*scuff)*detail;
+ }
+#endif
  if(k==6 || k==7){
    float row=loc.b>.5?p.z:p.x;
    #ifdef HOMESTEAD

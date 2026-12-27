@@ -22,7 +22,8 @@ func build(grove,id:int)->ArrayMesh:
 			g.timber(.52*s,2.2+j,.08,1.26,.27,.3,bark.darkened(.15))
 			g.timber(.97*s,2.48+j,.08,.21,.53,.23,bark)
 		core=0
-	g.timber(0,.17,0,.77,.65,.74,bark.darkened(.24))
+	if id>=8 and g.orchard_flare:flare(id)
+	else:g.timber(0,.17,0,.77,.65,.74,bark.darkened(.24))
 	if id<8:
 		g.timber(.218,1.62,.21,.215,3.08,.195,bark.darkened(.16))
 		g.timber(-.219,.79,-.219,.222,1.78,.219,bark.darkened(.12))
@@ -49,6 +50,44 @@ func build(grove,id:int)->ArrayMesh:
 	if core>0:lods[.18]=full.slice(0,core*36)
 	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,data,[],lods)
 	return mesh
+
+func flare(id:int):
+	# Roots are part of the same near mesh. The main post and walkable
+	# aisle still use the existing StreetKit collision.
+	g.timber(0,.032,0,.637,.538,.62,bark.darkened(.16))
+	if g.orchard_flare==1:
+		g.timber(.035,-.067,.024,.85,.386,.79,bark.darkened(.21))
+		return
+	var side=1. if id==8 else -1.
+	if g.orchard_flare==3:
+		for i in 4:
+			var out=Vector3.RIGHT.rotated(Vector3.UP,PI*.5*i).snapped(Vector3.ONE)
+			var lateral=out.cross(Vector3.UP)*side
+			var top=out*.22+lateral*[.128,.056,-.105,-.11][i]
+			top.y=[.245,.195,.274,.132][i]
+			var toe=out*[.475,.457,.406,.363][i]+lateral*[.088,.095,-.038,-.167][i]
+			toe.y=-.26
+			spur(toe,top,[.19,.183,.21,.15][i],bark.darkened(.098+i*.03))
+		return
+	g.timber(.346*side,-.044,.107,.336,.410,.291,bark.darkened(.164))
+	g.timber(-.348*side,-.032,-.113,.279,.44,.247,bark.darkened(.245))
+	g.timber(.057,-.075,-.369,.233,.363,.373,bark.darkened(.173))
+	g.timber(-.11,-.057,.326,.296,.298,.314,bark.darkened(.225))
+
+# Short angular buttresses. Shear a square post and apply the inverse
+# transpose to its side normals. Sink the toe through the orchard pad.
+func spur(toe:Vector3,top:Vector3,width:float,paint:Color):
+	var mesh=g.base.get_mesh_arrays()
+	var axis=(top-toe)/(top.y-toe.y)
+	g.batch.set_color(paint.srgb_to_linear())
+	g.batch.set_uv(Vector2.ZERO)
+	for index in mesh[Mesh.ARRAY_INDEX]:
+		var point:Vector3=mesh[Mesh.ARRAY_VERTEX][index]
+		var normal:Vector3=mesh[Mesh.ARRAY_NORMAL][index]
+		if normal.y==0.:normal.y=-normal.dot(axis)
+		g.batch.set_normal(normal.normalized())
+		g.batch.set_uv2(Vector2(point.x,point.y))
+		g.batch.add_vertex(toe.lerp(top,point.y+.5)+Vector3(point.x,0.,point.z)*width)
 
 func fruit_tree(id:int):
 	# Low open centre, with four fruiting limbs and a pruned leader.

@@ -222,6 +222,19 @@ func run():
 						marked[index]=1
 					if base[i+2]>=189:rock+=1
 					elif base[i+2]>0:wet+=1
+			# Each of the 15 centres has four independently addressable
+			# corners. No orchard tag can overlap a forest tree or path.
+			if "clean_grove" not in OS.get_cmdline_user_args():
+				var pads=0
+				for row in 3:
+					for col in 5:
+						for dz in 2:
+							for dx in 2:
+								var slot=valley.index(123+6*col-dx,-44+6*row-dz)
+								if pixels[4*slot+3]!=16+dx+2*dz or data[3*slot]!=13:mismatch+=1
+								if ring:marked[slot]=1
+								pads+=1
+				print("Orchard corners ",pads)
 			if ring:
 				for cell in marked.size():
 					if (marked[cell]!=0)!=(pixels[cell*4+3]!=255):mismatch+=1

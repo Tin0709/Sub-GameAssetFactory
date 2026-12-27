@@ -7,6 +7,7 @@ uniform bool follow;
 #ifdef TREE_CROWN
 uniform bool low_boughs=false;
 uniform float woodcut=0.;
+uniform float root_lip=.495;
 #endif
 #include "res://scenes/dev/world/night_return.gdshaderinc"
 uniform bool aged;
@@ -205,7 +206,7 @@ void fragment(){
       ALBEDO+=tint*vec3(.23,.19,.04)*accents;
    }else ALBEDO*=.93+.19*axis.y+.38*tile;
 #ifdef TREE_CROWN
- }else if(woodcut>0. && blade>=0. && blade<.5 && abs(axis.y)<.35){
+ }else if(woodcut>0. && blade>=0. && blade<.5 && abs(axis.y)<.75){
     vec2 face=vec2(abs(axis.x)>abs(axis.z)?p.z:p.x,p.y);
     vec2 along=UV.x<0.?face.yx:face;
     vec2 print_wood=texture(leaf_print,(along+UV2)*.125).ba;
@@ -216,13 +217,13 @@ void fragment(){
         float patina=print_wood.g*(.11+.66*foot);
         ALBEDO=mix(ALBEDO,vec3(.138,.135,.044)*(.74+print_wood.g*.64),patina);
         if(woodcut>2.5 && blade>.1){
-            // Pruned tree: the collar rises 0.495 m and all four arms
+            // Pruned tree: the collar rises from the turf, and all four arms
             // cross at 1.79 m. Shade only the actual timber contacts.
             float h=UV.x;
-            float seam=h<0.?abs(abs(h+4.)-.246):min(abs(h-.495),max(0.,abs(h-1.79)-.14));
+            float seam=h<0.?abs(abs(h+4.)-.246):min(abs(h-root_lip),max(0.,abs(h-1.79)-.14));
             ALBEDO*=.74+.26*smoothstep(.004,.108,seam);
             // A few flecks of pale exposed bark at the root collar.
-            float lip=1.-smoothstep(.011,.041,abs(h-.494));
+            float lip=1.-smoothstep(.011,.041,abs(h-root_lip));
             ALBEDO*=1.+lip*.25*smoothstep(-.058,.14,ridges);
         }
     }

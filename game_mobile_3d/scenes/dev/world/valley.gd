@@ -172,6 +172,27 @@ func bank_rise()->ImageTexture:
 # Blue 189..231 belongs to scree. Old RGB previews store the trunk in
 # 240..255. World uses alpha 0..15 instead. Both locate it to 12.5 cm
 # along each axis. Keep the original CPU sentinel (255) intact.
+# Orchard stems sit exactly on the intersection of four lawn cells. A
+# quadrant address in the unused range above the surveyed 0..15 keeps
+# plot UVs and moisture intact, even on the edge of a contact tile.
+func orchard_pads(layer:Image)->int:
+	var count=0
+	for group in flora.catalog.values():
+		for id in [8,9]:
+			for t:Transform3D in group.get(id,[]):
+				var pos=Vector2(t.origin.x,t.origin.z)
+				if not pos.is_equal_approx(pos.round()):continue
+				var pivot=Vector2i(pos.round())-offset
+				for corner in [Vector2i.ZERO,Vector2i.RIGHT,Vector2i.DOWN,Vector2i.ONE]:
+					var cell=pivot-corner
+					if cell.x<0 or cell.y<0 or cell.x>=span.x or cell.y>=span.y:continue
+					if land[3*(cell.y*span.x+cell.x)]!=13:continue
+					var texel=layer.get_pixelv(cell)
+					texel.a8=16+corner.x+2*corner.y
+					layer.set_pixelv(cell,texel)
+					count+=1
+	return count
+
 func place_roots(data:PackedByteArray,layer:Image=null)->int:
 	var count=0
 	var ring=layer!=null and mat.shader.code.contains("#define ROOT_RING")
@@ -480,6 +501,7 @@ func upload_survey(plan):
 		var started=Time.get_ticks_usec()
 		raster.convert(Image.FORMAT_RGBA8)
 		var trunks=place_roots(data,raster)
+		if "clean_grove" not in args:print("Orchard pads ",orchard_pads(raster))
 		print("STAIN ",trunks," exceptions ",flora.underfoot.size()," us ",Time.get_ticks_usec()-started)
 	var sheet=ImageTexture.create_from_image(raster)
 	mat.set_shader_parameter("survey",sheet)
