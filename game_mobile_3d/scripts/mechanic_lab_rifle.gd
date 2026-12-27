@@ -357,6 +357,9 @@ func begin_reload() -> void:
 	_pressed = false
 	_shot_age = INF
 	var plan := Field.reload_plan(stats, ammo)
+	if motion.launcher and _cue_group("shoot") == Field.sound_group("Flint", "shoot"):
+		# The legacy bank has two reload events.
+		plan.events = [[0.1 * plan.duration, "reload_empty_0"], [0.72 * plan.duration, "reload_empty_1"]]
 	_reload_duration = plan.duration
 	_events = plan.events
 	_feeds = plan.feeds

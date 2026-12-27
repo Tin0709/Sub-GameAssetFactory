@@ -4,6 +4,7 @@ const Rifle := preload("res://scripts/mechanic_lab_rifle.gd")
 const PREFIX := "rifle_Rocket Jumper_"
 var failures := []
 var cues := []
+var ticks := []
 
 func _initialize():
 	run.call_deferred()
@@ -13,6 +14,7 @@ func check(ok: bool, what: String):
 		failures.append(what)
 
 func _heard(group: StringName):
+	ticks.append(Engine.get_physics_frames())
 	cues.append(String(group).trim_prefix(PREFIX))
 	print(Engine.get_physics_frames(), " ", group)
 
@@ -51,6 +53,7 @@ func run():
 		wall.global_position = p.global_position + Vector3(0,2,distance)
 		for i in 20: await physics_frame
 		cues.clear()
+		ticks.clear()
 		p.attack(true)
 		for i in 150:
 			await physics_frame
@@ -58,6 +61,7 @@ func run():
 			if i==3 and distance>5.:
 				check(cues==["shoot"],"premature impact")
 			if i==24:
+				check(ticks.size()==2 and (ticks[1]-ticks[0])==(15 if distance>5. else 0),"impact tick")
 				check(cues==["shoot","impact"],"flight cues")
 				check(audio._space_current!=null and audio._space_current.stream.get_length()>1.4 and
 					audio._space_current.global_position.distance_to(r.rocket.cursor)<0.001,"spatial decay")
