@@ -1243,6 +1243,21 @@ func run(w,path):
 			var data=preload("forest_clock.gd").blade_profile(plant)
 			print("STALK ",i," ",data)
 		return
+	if "flight_rim" in w.args:
+		# The base of the hill silhouette should blend into the last
+		# visible ground, especially when looking out of the county.
+		for tag in ["north","east","beyond","west","flight","flight2","flight3"]:
+			var eye={"north":SKYLINE.knob,"east":[790.,121.,184.,1050.,43.,179.],
+				"beyond":[-648.,330.,-440.,-800.,252.,-604.],"west":[-214.,102.,-371.,-546.,13.,-582.],
+				"flight":[-305.,306.,-85.,-249.,134.,-507.],
+				"flight2":[-305.,415.,-85.,-249.,208.,-507.],
+				"flight3":[-305.,560.,-85.,-249.,328.,-507.]}[tag]
+			pose(w,eye)
+			await wait_frames(21)
+			for minute in [720,1180,1260]:
+				w.set_hour(minute)
+				await snap(w,path,"%s-%04d"%[tag,minute])
+		return
 	if "ridge_scan" in w.args:
 		await ridge_scan(w,path)
 		return

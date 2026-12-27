@@ -643,6 +643,21 @@ func run():
 					var ratio=look._player_light.omni_range/look.row.light[2][2]
 					check_value("lamp reach",ratio<.9 if evening else is_equal_approx(ratio,1.),true)
 					check_value("scatter reach",is_equal_approx(look.mist._radius,look.row.radius*ratio),true)
+				if lens==2 and i!=2:
+					var env=w.camera.environment
+					var old_pitch=w.street.pitch
+					w.street.pitch=.5
+					var last=-1.
+					for y in range(0,591,10):
+						var shift=w.street.flight_air(y)
+						var dip=env.sky.sky_material.get_shader_parameter("horizon_dip")
+						check_value("rim slope",dip>=last and dip<.25,true)
+						check_value("far line",env.fog_depth_end<710.+shift*1.43,true)
+						last=dip
+					w.street.pitch=old_pitch
+					w.street.flight_air(1.)
+					check_value("eye density",env.fog_density,w.street.valley_density)
+					check_value("eye range",env.fog_depth_end,w.street.valley_end)
 				check_value("shallow",w.camera.environment.fog_height_density>0.,low)
 				if lens!=0:
 					var basin=w.camera.environment.sky.sky_material.get_shader_parameter("basin")

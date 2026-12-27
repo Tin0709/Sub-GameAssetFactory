@@ -64,12 +64,21 @@ func flight_air(altitude:float)->float:
 		reach=1.43
 		if absf(drop-last_drop)>.6 or (drop==0. and last_drop!=0.):
 			var sky=view.environment.sky.sky_material
-			sky.set_shader_parameter("horizon_dip",drop/sqrt(1370.*1370.+drop*drop))
+			# Bound the lowest distant tree line by the high camera's
+			# far plane, including the foreshortening at the sides.
+			var dip=drop/sqrt(1370.*1370.+drop*drop)
+			if lab.look and lab.look.wanted():dip=drop*.66/(710.+1.43*drop)
+			sky.set_shader_parameter("horizon_dip",dip)
 			view.environment.fog_density=lerpf(valley_density,1.,smoothstep(0.,200.,drop))
 			last_drop=drop
 	if absf(shift-last_shift)>.12 or (shift==0. and last_shift!=0.):
 		view.environment.fog_depth_begin=valley_start+shift
-		view.environment.fog_depth_end=valley_end+reach*shift
+		# Let the seen ground approach the rim before reaching full
+		# extinction. Keep the cutoff inside the perspective far plane.
+		var span=valley_end
+		if lift_horizon and terrain.mode=="World" and lab.look and lab.look.wanted():
+			span=lerpf(valley_end,maxf(valley_end,654.),smoothstep(0.,159.,shift))
+		view.environment.fog_depth_end=span+reach*shift
 		last_shift=shift
 	return shift
 
