@@ -48,7 +48,8 @@ func link_ground(wash):
 				# rigid at ground level and doesn't rotate to chase a moving eye.
 				src=src.replace("if(splayed_rest_motion){", """if(!IN_SHADOW_PASS){
 		vec2 slope=NORMAL.xz;
-		VERTEX.xz+=slope*(u*u*h*.28);
+		VERTEX.xz+=slope*(u*u*h*(.23+.16*fract(INSTANCE_CUSTOM.r)));
+		VERTEX.xz=mix(VERTEX.xz,UV2.xy,.118*u*u);
 	}
 	if(splayed_rest_motion){""")
 			src=src.replace("varying vec3 foliage_world;", """uniform sampler2D creek_wash : filter_linear_mipmap,repeat_enable;
@@ -58,7 +59,8 @@ varying vec3 foliage_world;""")
 		float cool=textureLod(creek_wash,foliage_world.xz*(.104/128.),0.).r-.5;
 		float warm=textureLod(creek_wash,foliage_world.xz*(.55/128.),0.).r-.5;
 		float tone=clamp(.92*cool+.64*warm,-.59,.59);
-		color*=vec3(.91,.977,1.02)+tone*vec3(.52,.29,-.27);
+		float tip=floor(clamp(height_fraction,0.,1.)*4.)*.25;
+		color*=vec3(.91,.977,1.02)+tone*vec3(.52,.29,-.27)+(tip-.5)*vec3(.208,.151,.04);
 	}
 	ALBEDO=color;""")
 			variants[base]=shade
@@ -70,8 +72,9 @@ varying vec3 foliage_world;""")
 		for key in values:mat.set_shader_parameter(key,values[key])
 		mat.set_shader_parameter("creek_wash",wash)
 
-func sync_camera(_camera,pos,follow):
+func sync_camera(pos,follow,lead):
 	if pine_ok:
+		forest.canopy.set_shader_parameter("sight_lead",lead)
 		forest.canopy.set_shader_parameter("walker",pos)
 		forest.canopy.set_shader_parameter("follow",follow)
 
@@ -157,7 +160,7 @@ func tuft(groups:Dictionary,k:int,p:Vector3,s:float,yaw:float,rim:bool):
 	if kind>=3 and kind<=8:
 		# Fan pivots are already at soil height. Upload the rigid transform
 		# directly in MultiMesh row order, without two basis multiplies per tuft.
-		if drifts:scale=scale*.74+.303
+		if drifts:scale=(scale*.74+.303)*(.76 if rim else 1.)
 		var c=cos(yaw)*spread
 		var d=sin(yaw)*spread
 		groups[kind].append_array(PackedFloat32Array([c,0.,d,root.x,0.,scale,0.,root.y,-d,0.,c,root.z,phase,0.,0.,1.]))

@@ -52,6 +52,9 @@ func _ready():
 	street.prepare(self)
 	valley.flora.private_preview(street.player)
 	camera=street.view
+	if "tight_walk" in args:
+		for mat in [valley.flora.mat,valley.flora.canopy_mat]:mat.set_shader_parameter("tight_walk",true)
+		if valley.flora.viewer and valley.flora.viewer.pine_ok:valley.flora.viewer.forest.canopy.set_shader_parameter("tight_walk",true)
 	RenderingServer.viewport_set_measure_render_time(get_viewport().get_viewport_rid(),true)
 	DisplayServer.window_set_title("The Creek   ·   Sycamore Fork    /    1996    ·    CP13" if mode=="World" else "The Creek   ·   Terrain "+mode)
 	var requested=get_tree().get_meta("cp12_lot","")
@@ -440,6 +443,7 @@ func _physics_process(_dt):
 		if p.is_on_floor():last_ok=p.position
 	else:p._reset_map_actor_at(last_ok,.19)
 
+var sight_lead:=Vector3.ZERO
 func _process(dt):
 	if manual or not camera:return
 	var pos=street.player.showcase_display_position()
@@ -479,9 +483,16 @@ func _process(dt):
 	if lens_id!=4:
 		valley.refresh(focus)
 		if minimap.is_visible_in_tree():minimap.track(focus,camera.global_basis.z)
-	if valley.flora.viewer:valley.flora.viewer.sync_camera(camera,pos,lens_id==0)
+	if lens_id==0:
+		var motion:Vector3=street.player.velocity
+		motion.y=0.
+		sight_lead=sight_lead.lerp((motion*.29).limit_length(1.06),1.-exp(-dt*10.))
+	else:sight_lead=Vector3.ZERO
+	if valley.flora.viewer:valley.flora.viewer.sync_camera(pos,lens_id==0,sight_lead)
 	street.plan.update_houses(focus,camera.position,lens_id==0,lens_id>=3,true)
-	for material in [valley.flora.mat,valley.flora.canopy_mat]:material.set_shader_parameter("hero",pos)
+	for material in [valley.flora.mat,valley.flora.canopy_mat]:
+		material.set_shader_parameter("hero",pos)
+		material.set_shader_parameter("sight_lead",sight_lead)
 	tick+=dt
 	if tick>.2:
 		tick=0.

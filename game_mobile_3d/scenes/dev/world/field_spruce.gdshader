@@ -1,6 +1,7 @@
 shader_type spatial;
 render_mode world_vertex_coords,cull_disabled,specular_disabled;
 #include "res://scenes/dev/architecture/creek/sightline.gdshaderinc"
+#include "walk_window.gdshaderinc"
 uniform sampler2D atlas : source_color,filter_nearest_mipmap,repeat_disable;
 uniform vec3 walker;
 uniform vec3 sky_gain=vec3(1.);
@@ -26,11 +27,7 @@ void fragment(){
  if(!IN_SHADOW_PASS){
    if(!follow && threshold(FRAGCOORD.xy)>smoothstep(.98,leaf?3.15:1.45,-VERTEX.z))discard;
    if(follow && site.y>walker.y+.54){
-     vec3 gap=mat3(VIEW_MATRIX)*(site-walker);
-     vec3 spine=mat3(VIEW_MATRIX)*vec3(0.,1.72,0.);
-     gap-=spine*clamp(dot(gap.xy,spine.xy)/max(.001,dot(spine.xy,spine.xy)),.06,.97);
-     float fade=smoothstep(-.04,.64,gap.z)*(1.-smoothstep(.68,2.34,length(gap.xy*vec2(.92,1.))));
-     if(fade>threshold(FRAGCOORD.xy))discard;
+       if(behind_crown(site-walker,mat3(VIEW_MATRIX),FRAGCOORD.xy))discard;
    }
  }
  vec3 n=normalize(mat3(INV_VIEW_MATRIX)*NORMAL);
