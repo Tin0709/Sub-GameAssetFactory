@@ -2,7 +2,9 @@ extends RefCounted
 ## A short interval of indirect sky illumination after the direct sun
 ## disappears. Creek art trials, independent of the calibrated PIX data.
 static func phase(minute:float)->float:
-	return smoothstep(1117.,1170.,minute)*(1.-smoothstep(1198.,1260.,minute))
+	# Fill replaces the disappearing key progressively. The peak precedes
+	# the last direct light so the valley never brightens after sunset.
+	return smoothstep(1068.,1143.,minute)*(1.-smoothstep(1158.,1268.,minute))
 
 static func tint(env:Environment,minute:float,args,cast:Vector3)->Vector3:
 	var wet="indigo_air" in args

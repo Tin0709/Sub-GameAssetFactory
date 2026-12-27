@@ -227,7 +227,8 @@ func sky_depth(env,sky):
 	sky.set_shader_parameter("valley_air",Vector3(light.r,light.g,light.b)*env.fog_light_energy)
 	sky.set_shader_parameter("haze",Color(sky.get_shader_parameter("haze")).lerp(air,night))
 	if pockets.stronger:
-		var fill=row.sky_rgb.lerp(Vector3(.205,.160,.151),dusk*.91)
+		var bounce=Vector3(.41,.305,.32)
+		var fill=row.sky_rgb.lerp(bounce,dusk*.94)
 		sky.set_shader_parameter("center",fill)
 		sky.set_shader_parameter("vertical",fill*SkyRecipe.VERTICAL)
 		sky.set_shader_parameter("horizontal",fill*SkyRecipe.HORIZONTAL)

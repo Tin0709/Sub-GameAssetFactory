@@ -528,11 +528,28 @@ func run(w,path):
 			w.set_hour(930)
 			await snap(w,path,key+"-0930")
 		return
+	if "fog_bench" in w.args:
+		if w.valley.flora.viewer and w.valley.flora.viewer.blades:still_grass(w.valley.flora.viewer)
+		for tag in ["pier","lily","reach","cove","timbers","bridge","forest","farm","shops","block","supper","stoop","lanterns"]:
+			if "select" in w.args and tag not in w.args:continue
+			var mark=STILL[tag] if tag in STILL else SPOTS[tag] if tag in SPOTS else BLUE_HOUR[tag]
+			pose(w,mark)
+			for h in ([390,720,1180,1260,0] if "hours" in w.args else [1180,1260]):
+				w.set_hour(h)
+				if "close_fog" in w.args:
+					w.camera.environment.fog_height=2.
+					w.camera.environment.fog_height_density=.024
+				if "cove_fog" in w.args:
+					w.camera.environment.fog_height=1.
+					w.camera.environment.fog_height_density=.078
+				await snap(w,path,"%s-%04d"%[tag,h])
+		return
 	if "blue_hour" in w.args:
 		if "outbreak" in w.args:w.cycle_state()
 		if w.valley.flora.viewer and w.valley.flora.viewer.blades:still_grass(w.valley.flora.viewer)
 		var hours=[1110,1140,1170,1200,1230,1260] if "hours" in w.args else [1180]
 		if "control" in w.args:hours=[0,390,720,1050,1140,1180,1260]
+		if "twilight" in w.args:hours=[1050,1080,1110,1125,1140,1150,1160,1170,1180,1190,1200,1230,1260]
 		if "onfoot" in w.args:
 			for key in ["mail","cross","walk","turf","post","apron"]:
 				if "select" in w.args and key not in w.args:continue

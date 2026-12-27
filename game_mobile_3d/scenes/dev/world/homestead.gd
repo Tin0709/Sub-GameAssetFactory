@@ -112,7 +112,7 @@ static func outdoor_response(original:Shader)->Shader:
 	lane_finish.code=src.replace(door,"if(overhead && use_spill && night>.0 && !loft && !interior)").replace(shade,shade+"""
 	if(!interior && night>0. && p.y>2.96 && normal.y>.45){
 		float skyward=smoothstep(2.96,3.45,p.y)*max(0.,normal.y);
-		EMISSION+=ao*skyward*night*vec3(.061,.075,.091)*min(vec3(.24),sqrt(col));
+		EMISSION+=ao*skyward*night*vec3(.124,.176,.197)*min(vec3(.24),sqrt(max(vec3(0.),col)));
 	}
 	""")
 	return lane_finish

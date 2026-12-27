@@ -39,7 +39,8 @@ func build(plan):
 	extra_cull_margin=3.
 	cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
-func dim(power:float):
+func dim(power:float,evening:=0.):
 	visible=power>.001
 	halo.set_shader_parameter("energy",power)
-	for material in receivers:material.set_shader_parameter("grid_energy",power)
+	halo.set_shader_parameter("evening",evening)
+	for material in receivers:material.set_shader_parameter("grid_energy",power*(1.+evening*2.1))
