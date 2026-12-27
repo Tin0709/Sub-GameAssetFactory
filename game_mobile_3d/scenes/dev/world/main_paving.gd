@@ -7,6 +7,8 @@ const CURB="d7cbb1"
 const PAINT="e5dcbf"
 const GOLD="e4b357"
 var p
+var mortar=-.023
+var wearing=.003
 
 func build(plan):
 	p=plan
@@ -24,7 +26,7 @@ func slab(left,right,near_z,far_z,tint,top):
 
 func walk(left,right,near_z,far_z,along_z:=false):
 	# The dark bedding appears only in the recessed expansion joints.
-	slab(left,right,near_z,far_z,"817a6d",-.023)
+	slab(left,right,near_z,far_z,"817a6d",mortar)
 	var length=far_z-near_z if along_z else right-left
 	var count=ceili(length/2.12)
 	var step=length/count
@@ -32,8 +34,8 @@ func walk(left,right,near_z,far_z,along_z:=false):
 		var a=i*step+.016
 		var b=(i+1)*step-.016
 		var tone=CONCRETE[i%CONCRETE.size()]
-		if along_z:slab(left,right,near_z+a,near_z+b,tone,.003)
-		else:slab(left+a,left+b,near_z,far_z,tone,.003)
+		if along_z:slab(left,right,near_z+a,near_z+b,tone,wearing)
+		else:slab(left+a,left+b,near_z,far_z,tone,wearing)
 
 func channel(left,right,side):
 	# Narrow cast gutter beside the original asphalt, separate pale curb.

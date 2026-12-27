@@ -53,7 +53,7 @@ func check_surface(w):
 				var z=int(a.z)
 				if not bed.area.has_point(Vector2i(x,z)) or valley.kind(x,z)!=13:continue
 				var u=(x+.5-a.x)/(c.x-a.x)
-				var p=a.lerp(c,.5)+(verts[i+1]-a if u>.5 else verts[i+3]-a)*absf(u-.5)
+				var p=a.lerp(c,.5)+(verts[i+1]-a if u>.5 else verts[i+3]-c)*absf(u-.5)
 				var y=valley.visible_ground(x+.5,z+.5)
 				check(absf(p.y-y)<.0001,"Mesh / sole disagreement "+str(p))
 				if y>-.006:seen+=1

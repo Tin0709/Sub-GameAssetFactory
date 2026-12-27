@@ -12,6 +12,7 @@ const PLANS={
 	"Laurel-3":[-2.04,5.,4.,1.57,"ribbon",2],
 	"Elm-0":[-5.,5.,4.5,.14,"island",2],
 	"Elm-2":[-6.76,5.69,5.2,1.03,"bank",3],
+	"Elm-3":[-2.98,15.96,4.67,1.51,"bank",1],
 	"Elm-5":[2.11,6.5,4.3,1.57,"ribbon",0],
 	"Elm-8":[-7.7,3.6,4.8,.82,"bank",2],
 	"Elm-9":[-4.93,4.85,4.8,-.42,"island",1],
@@ -26,6 +27,7 @@ const TREES={
 	"Mill-0":[-7.34,11.86,7.3],"Mill-2":[-4.18,10.69,8.45],
 	"Laurel-2":[-6.3,11.79,6.12,2],"Laurel-4":[11.63,11.97,7.85],
 	"Elm-1":[-5.73,12.26,8.8],"Elm-2":[-7.87,11.27,5.83,2],
+	"Elm-3":[-1.71,21.36,8.45,3],
 	"Elm-6":[-5.8,10.91,7.48],"Elm-9":[9.47,9.54,6.34],
 	"Ridge-1":[9.13,12.52,7.67],"Ridge-4":[-8.46,10.92,7.23,4],
 	"Ridge-7":[-8.13,12.5,7.91]}
@@ -186,7 +188,8 @@ func arrange(district):
 	for row in district.yards:
 		var house=row[2]
 		var address=house.address
-		if address in TREES and "no_lawn_trees" not in OS.get_cmdline_user_args():
+		if address=="Elm-3" and (not district.mill_block or "old_west" in args):continue
+		if address in TREES and "no_lawn_trees" not in args:
 			var spec=TREES[address]
 			var pt:Vector3=house.transform*Vector3(spec[0],0,spec[1])
 			if land.kind(pt.x,pt.z)==13 and absf(land.ground(pt.x,pt.z))<.01:

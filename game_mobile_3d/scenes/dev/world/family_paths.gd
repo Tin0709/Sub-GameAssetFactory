@@ -12,7 +12,7 @@ const LOTS={
 	"Elm-9":["dust","straight",0.,"cast",.37],
 	"Laurel-0":["tar","side",13.75,"brick",.6],
 	"Laurel-1":["cement","straight",0.,"brick",.75],
-	"Laurel-2":["chips","shift",14.37,"cast",.58],
+	"Laurel-2":["chips","straight",0.,"cast",.58],
 	"Laurel-3":["dust","straight",0.,"stone",.41],
 	"Laurel-4":["tar","side",14.28,"cast",.74]}
 var p
@@ -21,6 +21,9 @@ var path=preload("main_paving.gd").new()
 func build(plan,b,dist,lot):
 	p=plan
 	path.p=p
+	# Unlike the recessed commercial sidewalk these lawns are at grade.
+	path.mortar=.002
+	path.wearing=.009
 	var home=p.frame
 	var recipe=LOTS[b.address]
 	var car=b.spec[7]=="car"
@@ -35,6 +38,8 @@ func build(plan,b,dist,lot):
 			p.frame=home.translated_local(Vector3(-3.54,0,9.86)).rotated_local(Vector3.UP,.183)
 			p.shade(0,0,2.91,.53,.35,.73)
 			preload("quilt_rail.gd").build(p)
+		"Elm-3":
+			picket(-8.47,1.59,verge-1.78)
 		"Elm-8":
 			p.frame=home.translated_local(Vector3(2.49,.008,11.93)).rotated_local(Vector3.UP,.79)
 			preload("reeves_trike.gd").build(p)
@@ -109,3 +114,20 @@ func run(x,start,end,kind):
 			var cut=.284*cos(2.17*i+x)
 			path.slab(x-.75,x+cut-.013,z-step*.5+.013,z+step*.5-.013,"aaa18d",.011)
 			path.slab(x+cut+.013,x+.75,z-step*.5+.013,z+step*.5-.013,"9c9a8d",.011)
+
+# The old whitewashed boundary stops just before the garden path. Four
+# scallops between capped posts, one solid collision bar for the lot.
+func picket(left,right,z):
+	var step=(right-left)/4.
+	for i in 5:
+		var x=left+step*i
+		p.box(x,.508,z,.155,1.016,.155,"cec5ac")
+		p.box(x,1.031,z,.19,.062,.19,"ede1c1")
+		p.box(x,.083,z,.165,.166,.165,"989071")
+		if i==4:continue
+		for y in [.246,.64]:p.box(x+step*.5,y,z-.04,step-.15,.088,.067,"b8ae94")
+		for j in 11:
+			var at=(j+1)/12.
+			var high=.77+.143*pow(2.*at-1.,2)
+			p.box(x+step*at,.065+high*.5,z+.039,.129,high,.058,"e0d6bb" if j%3 else "d5cbb2")
+	p.wall((left+right)*.5,.478,z,right-left+.155,.956,.154)
