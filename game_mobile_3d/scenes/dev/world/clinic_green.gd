@@ -57,7 +57,7 @@ func frontage():
 	# the curb ramps and vehicle openings flush at both approaches.
 	path.slab(-187.,-177.5,19.,20.,"706e6b",.007)
 	path.slab(-177.5,-125.,19.,20.,"a69b88",.007)
-	path.slab(-125.,-113.,19.,20.,"706e6b",.007)
+	path.slab(-125.,-116.97,19.,20.,"706e6b",.007)
 	for bay in [[-177.5,-153.14],[-146.86,-125.]]:
 		var l=bay[0]
 		var r=bay[1]
@@ -73,7 +73,7 @@ func neighbour():
 	# Replace the overgrown gap by a shared waiting niche along the
 	# connection from the public desk to the patient pick-up lane.
 	var land=p.terrain
-	for z in range(4,10):
+	for z in range(3,20):
 		for x in range(-114,-108):
 			var idx=land.index(x,z)*3
 			if land.land[idx]<=2:
