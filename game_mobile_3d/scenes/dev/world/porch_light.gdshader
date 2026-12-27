@@ -7,9 +7,8 @@ varying flat vec3 house_lamp;
 void vertex(){
 	// Keep both faces of a pane and their footprint on the lawn in sync.
 	vec3 pane=MODEL_MATRIX[3].xyz;
-	float choice=mod(dot(floor(pane.xz*2.+.5),vec2(7.,13.)),17.);
-	vec3 bulb=choice<8.?vec3(1.,.298,.031):choice<14.?vec3(1.,.421,.046):vec3(1.,.573,.178);
-	float output_w=choice<3.?.055:choice<6.?.51:choice<10.?1.72:choice<14.?1.22:1.99;
+	vec3 bulb=INSTANCE_CUSTOM.rgb;
+	float output_w=.017+1.75*INSTANCE_CUSTOM.a*INSTANCE_CUSTOM.a;
 	float distance_gain=smoothstep(10.,86.,distance(CAMERA_POSITION_WORLD,pane));
 	house_lamp=bulb*output_w*(2.12+9.4*distance_gain);
 }

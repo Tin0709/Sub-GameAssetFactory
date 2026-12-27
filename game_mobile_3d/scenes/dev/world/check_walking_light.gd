@@ -84,6 +84,22 @@ func check_homes(w):
 	var shop=s.plan.clay.get_shader_parameter("storefront").get_image()
 	assert(shop.get_size()==Vector2i(416,264))
 	assert(shop.get_pixel(104,116).r>.35)
+	var panes=0
+	var toward={}
+	for home in s.plan.pool:
+		if home.porch_panes.is_empty():continue
+		var batch=home.layers.glass.get_child(0).multimesh
+		assert(batch.use_custom_data and batch.instance_count==home.porch_panes.size())
+		for i in batch.instance_count:
+			var pane=home.porch_panes[i]
+			var expected=preload("plot_shade.gd").bulb(pane)
+			var actual=batch.get_instance_custom_data(i)
+			assert(absf(actual.a-expected.a)<.005)
+			assert((home.transform*batch.get_instance_transform(i)).origin.distance_to(pane.origin)<.001)
+			toward[roundi(actual.a*100.)]=true
+			panes+=1
+	assert(toward.size()==5)
+	print("WALK bulbs ",panes," settings ",toward.size())
 	var fronts=0
 	for b in s.plan.pool:
 		if not b.counter_front:continue

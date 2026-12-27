@@ -159,7 +159,11 @@ func build_lot(id:String,defer_fit:=false):
 	if counter_front or porch:
 		for pane in layers.glass.get_children():
 			porch_panes.append(transform*pane.transform.scaled_local(pane.mesh.size))
-	batch_glass(layers.glass)
+	var bulbs=PackedColorArray()
+	if porch:
+		for pane in porch_panes:
+			bulbs.append(preload("plot_shade.gd").bulb(pane))
+	batch_glass(layers.glass,bulbs)
 	if not defer_fit:fit()
 	finish()
 	for group in layers.values():

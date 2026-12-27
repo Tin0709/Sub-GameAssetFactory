@@ -67,17 +67,44 @@ func stamp_tile(base:Vector2,tile:int,pixels:PackedByteArray,land):
 
 # Project window light onto the existing lawn chart. One channel for
 # fixed occlusion, one for warm light. No extra lamp nodes or shadow maps.
-static func intensity(at:Vector2):
-	var index=posmod(floori(at.x*2.+.5)*7+floori(at.y*2.+.5)*13,17)
-	return 0. if index<3 else .31 if index<6 else .92 if index<10 else .71 if index<14 else 1.
+# Stable per opening. Keep the colour on the MultiMesh so a distant
+# camera or a rotated house never rounds a pane into a different circuit.
+static func bulb(pane:Transform3D)->Color:
+	var at=pane.origin
+	var key=hash(Vector3i((at*8.).round()))
+	var setting=posmod(key,23)
+	var low=setting<9
+	var watts=.0 if setting<4 else .114 if low else .39 if setting<14 else .715 if setting<19 else 1.
+	var colour=Color(1.,.32,.046) if low else Color(1.,.449,.082) if (key&32)!=0 else Color(1.,.558,.154)
+	colour.a=watts
+	return colour
 
 static func on_trim(image:Image,house):
 	# The same blue channel as the existing doorway. Project only onto
 	# the short return, with a narrow penumbra above the casing.
 	var ppm=float(image.get_width())/48.
+	# Carry the porch return onto the existing brick/flagstone walk.
+	# Its mesh joins the separate street apron at local z=11 m.
+	if not house.counter_front:
+		var door=house.entrance
+		var edge=house.depth+house.spec[6][2]
+		var reach=minf(11.,edge+3.8)
+		var x0=floori((door+21.)*ppm)
+		var x1=ceili((door+27.)*ppm)
+		var gain=.46
+		for j in range(floori((house.depth+20.)*ppm),ceili((reach+20.)*ppm)):
+			var z=(j+.5)/ppm-20.
+			var near=smoothstep(house.depth-.2,edge,z)
+			var fall=1.-smoothstep(edge-.24,reach,z)
+			for i in range(x0,x1):
+				var x=absf((i+.5)/ppm-24.-door)
+				var side=1.-smoothstep(.25,1.51+near*.63,x)
+				var texel=image.get_pixel(i,j)
+				texel.b=maxf(texel.b,gain*side*fall*(.66+.34*near))
+				image.set_pixel(i,j,texel)
 	var back=house.transform.affine_inverse()
 	for pane in house.porch_panes:
-		var flux=1. if house.counter_front else intensity(Vector2(pane.origin.x,pane.origin.z))
+		var flux=1. if house.counter_front else bulb(pane).a
 		if flux==0.:continue
 		var local=back*pane
 		var centre=Vector2(local.origin.x,local.origin.z)
@@ -104,22 +131,26 @@ func pool(pane:Transform3D,home:Vector2,land):
 	var at=Vector2(pane.origin.x,pane.origin.z)
 	var facing=Vector2(pane.basis.z.x,pane.basis.z.z).normalized()
 	if facing.dot(at-home)<0.:facing=-facing
-	var flux=intensity(at)
+	var flux=bulb(pane).a
 	if flux==0.:return
 	var width=pane.basis.x.length()*.47
-	var reach=3.9+1.15*width
+	# A shaded lamp spreads close to the wall. An open sash throws
+	# a longer, softer trapezoid at a slight angle to the sill.
+	var skew=sin(at.x*1.23+at.y*2.54)*.195
+	var reach=2.7+1.7*flux+1.5*width
 	var mid=(at+facing*(reach*.5)-origin)*PITCH
-	var extent=ceili((reach*.5+width+1.)*PITCH)
+	var extent=ceili((reach*.5+width+1.68)*PITCH)
 	for z in range(maxi(0,int(mid.y)-extent),mini(SIZE,int(mid.y)+extent)):
 		for x in range(maxi(0,int(mid.x)-extent),mini(SIZE,int(mid.x)+extent)):
 			var rel=origin+Vector2(x+.5,z+.5)/PITCH-at
 			var d=facing.dot(rel)
 			if d<0. or d>=reach:continue
-			var crossfall=absf(rel.cross(facing))
-			var core=width+.22*d
-			if crossfall>=core+1.:continue
-			var fade=1.-smoothstep(.42*core,core+1.,crossfall)
-			var power=flux*fade*smoothstep(0.,.85,d)*(1.-smoothstep(.9,reach,d))
+			var crossfall=absf(rel.cross(facing)+skew*d)
+			var core=width+.16*d
+			var soft=.64+.52*d
+			if crossfall>=core+soft:continue
+			var fade=1.-smoothstep(.14*core,core+soft,crossfall)
+			var power=flux*fade*smoothstep(0.,.64,d)*(1.-smoothstep(.45,reach,d))/(1.+d*d*.06)
 			# Feather over the last metre of grass. Asphalt, concrete and
 			# other survey classes retain their own road-light treatment.
 			var world=origin+Vector2(x+.5,z+.5)/PITCH

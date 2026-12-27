@@ -87,16 +87,19 @@ func build(index:int)->void:
 	mat.set_shader_parameter("residence",true)
 	print("HOME ",name," parts=",count," batches=",shared_batches.size()-1," hit=",solid.get_child_count())
 
-func batch_glass(parent:Node3D)->void:
+func batch_glass(parent:Node3D,bulbs:=PackedColorArray())->void:
 	var panes:=parent.get_children()
 	if panes.is_empty():return
 	var batch:=MultiMesh.new()
 	batch.mesh=BoxMesh.new()
 	batch.transform_format=MultiMesh.TRANSFORM_3D
+	batch.use_custom_data=not bulbs.is_empty()
+	assert(bulbs.is_empty() or bulbs.size()==panes.size())
 	batch.instance_count=panes.size()
 	for i in panes.size():
 		var pane_node:MeshInstance3D=panes[i]
 		batch.set_instance_transform(i,pane_node.transform.scaled_local(pane_node.mesh.size))
+		if not bulbs.is_empty():batch.set_instance_custom_data(i,bulbs[i])
 		pane_node.free()
 	var node:=MultiMeshInstance3D.new()
 	node.multimesh=batch
