@@ -17,7 +17,7 @@ vec3 meadow_base_color(vec3 blade,vec3 moss,vec2 xz,float cool,float warm,
     tone*=dot(blade,luminance)/max(dot(tone,luminance),.0001);
     // Preserve some cool tint on deep-green stems near sunset.
     // Transfer excess red into green at equal luminance.
-    float spill=max(tone.r-blade.r*1.46,0.);
+    float spill=max(tone.r-blade.r*1.28,0.);
     tone.rg+=vec2(-1.,.29726)*spill;
     return mix(blade,tone,meadow_tint*(1.-smoothstep(.12,.59,height_ratio)));
 }
