@@ -1,5 +1,6 @@
 extends RefCounted
-## A child's pressed-steel wagon. Local +Z is the steering end.
+## Reeves porch. A child's steel tricycle with direct-drive pedals.
+## Local +Z faces the large front wheel.
 const RED="bb352a"
 const LIP="dc5140"
 const SEAM="822d28"
@@ -7,79 +8,88 @@ const CREAM="f1deae"
 const IRON="46494c"
 const RUBBER="29282c"
 const BRIGHT="b1b9b7"
-const BEECH="e6b572"
 
 static func build(p):
 	var home=p.frame
-	p.wall(0,.191,0,.466,.382,.944)
-	p.shade(0,0,.406,.854,.206,.7)
-	for end in [-1.,1.]:
-		var z=end*.314
-		p.box(0,.098,z,.388,.041,.043,IRON)
-		p.box(0,.155,z,.256,.052,.089,IRON)
-		p.box(0,.201,z,.174,.048,.112,SEAM)
-		for side in [-1.,1.]:
-			p.box(side*.119,.124,z,.036,.095,.069,IRON)
-			wheel(p,side,z)
-	tray(p)
-	handle(p)
-	p.frame=home.translated_local(Vector3(-.082,.25,-.192)).rotated_local(Vector3.UP,.24)
-	letter_block(p,true)
-	p.frame=home.translated_local(Vector3(.076,.25,.026)).rotated_local(Vector3.UP,-.39)
-	letter_block(p,false)
-	p.frame=home
-
-static func wheel(p,side,z):
-	var x=side*.182
-	p.shade(x,z,.067,.113,.129,1.)
-	p.box(x,.098,z,.063,.116,.196,RUBBER)
-	for y in [.02,.176]:
-		p.box(x,y,z,.063,.04,.121,RUBBER)
-	p.box(side*.214,.098,z,.017,.106,.106,CREAM)
-	p.box(side*.223,.098,z,.012,.066,.066,RED)
-	p.box(side*.231,.098,z,.012,.034,.034,BRIGHT)
-
-static func tray(p):
-	# Recessed pan and rolled lip. The blocks sit on the rib crests.
-	p.box(0,.232,0,.414,.026,.896,SEAM)
-	for x in [-.154,-.077,0.,.077,.154]:
-		p.box(x,.246,0,.036,.008,.816,RED)
+	p.wall(0,.196,-.012,.451,.392,.829)
+	p.shade(0,-.033,.216,.681,.201,.59)
+	p.shade(0,-.316,.396,.161,.182,.76)
+	p.box(0,.099,-.316,.407,.037,.037,IRON)
 	for s in [-1.,1.]:
-		p.box(s*.207,.311,0,.026,.146,.869,RED)
-		p.box(0,.311,s*.447,.432,.146,.025,RED)
-		p.box(s*.217,.384,0,.033,.029,.948,LIP)
-		p.box(0,.384,s*.456,.401,.029,.036,LIP)
-		p.box(s*.22,.255,0,.011,.018,.838,SEAM)
-		# Cream speed lines and a pair of carriage bolts on each flank.
-		p.box(s*.221,.333,0,.009,.022,.505,CREAM)
-		p.box(s*.221,.301,.068,.009,.013,.369,CREAM)
-		for z in [-.373,.373]:
-			p.box(s*.221,.321,z,.016,.023,.023,BRIGHT)
-
-static func handle(p):
-	# Tongue and pivot below the pan, leaving the front lip clear.
-	p.box(0,.148,.418,.086,.045,.232,IRON)
-	p.box(0,.146,.521,.113,.064,.062,RUBBER)
-	p.box(0,.146,.521,.129,.029,.028,BRIGHT)
-	var home=p.frame
-	p.frame=home.translated_local(Vector3(0,.146,.521)).rotated_local(Vector3.RIGHT,.237)
-	p.box(0,.304,0,.034,.623,.032,IRON)
-	p.box(0,.607,0,.153,.027,.032,RUBBER)
-	for side in [-1.,1.]:
-		p.box(side*.068,.655,0,.025,.094,.03,RUBBER)
-	p.box(0,.707,0,.159,.036,.044,RUBBER)
+		wheel(p,s*.182,-.316,.099,.049)
+		p.box(s*.21,.099,-.316,.019,.069,.069,RED)
+		p.box(s*.223,.099,-.316,.019,.041,.041,BRIGHT)
+		p.box(s*.12,.128,-.316,.036,.098,.062,SEAM)
+	# Pressed running board and pale non-slip ribs between the rear tyres.
+	p.box(0,.181,-.316,.299,.04,.161,RED)
+	for z in [-.369,-.339]:
+		p.box(0,.203,z,.26,.011,.014,CREAM)
+	frame_and_seat(p)
+	wheel(p,0,.306,.161,.061)
+	fork(p)
+	bars(p)
 	p.frame=home
 
-static func letter_block(p,first):
-	p.box(0,.066,0,.132,.132,.132,BEECH)
-	p.box(0,.133,0,.112,.006,.112,"31617a" if first else "69813f")
-	# Stamped capitals on the upper faces, seen from the handle end.
-	p.box(-.029,.137,0,.017,.004,.078,CREAM)
-	p.box(0,.137,0,.041,.004,.014,CREAM)
-	if first:
-		p.box(.029,.137,0,.017,.004,.078,CREAM)
-		p.box(0,.137,-.036,.041,.004,.015,CREAM)
-	else:
-		for s in [-1.,1.]:
-			p.box(0,.137,s*.033,.041,.004,.013,CREAM)
-			p.box(.027,.137,s*.016,.013,.004,.023,CREAM)
+static func wheel(p,x,z,r,w):
+	var home=p.frame
+	var axle=home.translated_local(Vector3(x,r,z))
+	p.shade(x,z,w*1.29,r*.98,.132,1.)
+	# Octagonal rubber and inset enamel rims, with a flat contact patch.
+	for i in 4:
+		p.frame=axle.rotated_local(Vector3.RIGHT,i*PI*.25)
+		p.box(0,0,0,w-i*.002,2.*r,.827*r,RUBBER)
+	for i in 4:
+		p.frame=axle.rotated_local(Vector3.RIGHT,i*PI*.25)
+		p.box(0,0,0,w+.012-i*.002,1.21*r,.5*r,CREAM)
+	p.frame=home
+
+static func frame_and_seat(p):
+	tube(p,Vector3(0,.184,-.319),Vector3(0,.258,-.106),.063,RED)
+	tube(p,Vector3(0,.258,-.106),Vector3(0,.414,.245),.073,RED)
+	tube(p,Vector3(0,.293,-.089),Vector3(0,.433,.224),.015,CREAM)
+	p.box(0,.313,-.12,.049,.14,.055,BRIGHT)
+	p.box(0,.273,-.12,.076,.047,.082,SEAM)
+	# Piped saddle with a narrower nose and a raised heel.
+	p.box(0,.379,-.139,.153,.028,.161,CREAM)
+	p.box(0,.404,-.153,.171,.042,.144,"56342c")
+	p.box(0,.398,-.051,.087,.042,.068,"56342c")
+	p.box(0,.425,-.217,.154,.037,.035,"704333")
+
+static func fork(p):
+	p.box(0,.161,.306,.184,.032,.032,BRIGHT)
+	for s in [-1.,1.]:
+		tube(p,Vector3(s*.053,.16,.306),Vector3(s*.053,.365,.255),.026,RED)
+		p.box(s*.052,.161,.306,.033,.058,.058,SEAM)
+		# Two opposite cranks. Even the lower pedal clears the boards.
+		p.box(s*.086,.161+s*.043,.306,.023,.107,.024,BRIGHT)
+		p.box(s*.121,.161+s*.086,.306,.078,.029,.056,RUBBER)
+		p.box(s*.162,.161+s*.086,.306,.011,.017,.038,"dc9a3b")
+	p.box(0,.366,.254,.132,.033,.049,RED)
+	# Short curved mudguard above the front tyre.
+	for i in range(-2,3):
+		var home=p.frame
+		p.frame=home.translated_local(Vector3(0,.161,.306)).rotated_local(Vector3.RIGHT,i*.379)
+		p.box(0,.184,0,.082,.016,.075,LIP)
+		p.frame=home
+
+static func bars(p):
+	tube(p,Vector3(0,.368,.254),Vector3(0,.5,.221),.066,RED)
+	tube(p,Vector3(0,.496,.222),Vector3(0,.602,.196),.034,BRIGHT)
+	p.box(0,.506,.22,.071,.021,.072,SEAM)
+	p.box(0,.599,.196,.215,.027,.028,BRIGHT)
+	p.box(0,.601,.196,.052,.046,.046,IRON)
+	for s in [-1.,1.]:
+		tube(p,Vector3(s*.096,.598,.196),Vector3(s*.157,.655,.149),.026,BRIGHT)
+		p.box(s*.191,.655,.149,.092,.037,.041,RUBBER)
+		p.box(s*.15,.655,.149,.016,.047,.048,CREAM)
+	# Brass bell and thumb lever.
+	p.box(-.076,.622,.194,.038,.034,.036,IRON)
+	p.box(-.076,.649,.194,.056,.029,.056,"c78b36")
+	p.box(-.076,.666,.194,.036,.01,.036,"edc06a")
+	p.box(-.106,.636,.173,.034,.013,.026,IRON)
+
+static func tube(p,a,b,gauge,color):
+	var home=p.frame
+	p.frame=home*Transform3D(Basis.looking_at(b-a),(a+b)*.5)
+	p.box(0,0,0,gauge,gauge,a.distance_to(b)+.009,color)
+	p.frame=home
