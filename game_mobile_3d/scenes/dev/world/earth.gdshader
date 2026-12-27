@@ -575,7 +575,19 @@ void fragment(){
         turf*=.46+stressed*.52;
         float verge=smoothstep(1.42,2.28,d+broad*.49+mottled*.34);
         vec3 base=mix(vec3(.532,.394,.249),vec3(.723,.546,.355),wear);
-        base=mix(base,vec3(.51,.518,.234),max(turf*.93,verge*.64));
+        float shoots=max(turf*.93,verge*.64);
+#ifdef HOMESTEAD
+        // The gravel circuit around the saw hall carries loaded rigs.
+        // Keep the county wheel coordinate but grow the centre back
+        // only after the mill closes. No second ground layer or sampler.
+        if(k==9 && abs(p.x+666.)<29. && abs(p.z+5.5)<26.){
+            float fines=smoothstep(-.25,.38,broad+.54*patchwork);
+            base=mix(base,vec3(.54,.467,.365),.34+.31*fines);
+            shoots*=aged?.42+.38*fines:.038+.12*fines;
+            marks*=1.-smoothstep(1.29,1.94,d);
+        }
+#endif
+        base=mix(base,vec3(.51,.518,.234),shoots);
         base=mix(base,vec3(.455,.308,.187),marks*(.29+.43*wear));
         float chips=smoothstep(.411,.56,grain+.36*mottled)*(1.-turf);
         base=mix(base,vec3(.79,.721,.54),chips*.31);

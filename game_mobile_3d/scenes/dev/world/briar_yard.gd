@@ -65,7 +65,7 @@ static func build(county):
 	p.box(-3.26,.596,10.51,.107,1.26,.137,WOOD)
 	p.box(-3.26,1.229,10.51,1.127,.398,.125,TEAL)
 	p.box(-3.26,1.025,10.51,1.126,.044,.124,GOLD)
-	county.road_label("SCALE",Vector3(-3.26,1.238,10.585),.0067)
+	notice(county,"SCALE",Vector3(-3.26,1.238,10.585),.0067)
 	p.wall(-3.26,.711,10.51,.309,1.46,.214)
 
 static func weigh_walk(p):
@@ -104,15 +104,23 @@ static func board(county,inbound):
 	p.wall(0,.931,0,1.516,1.865,.243)
 	p.box(0,1.392,.115,1.791,.711,.109,PALE)
 	p.box(0,1.392,.18,1.735,.652,.028,TEAL if inbound else "8d3a30")
-	county.road_label("TRUCKS IN" if inbound else "EXIT ONLY",Vector3(0,1.463,.207),.00668)
+	notice(county,"TRUCKS IN" if inbound else "EXIT ONLY",Vector3(0,1.463,.207),.00668)
 	p.box(0,1.216,.204,1.48,.041,.019,GOLD)
 	if inbound:
 		# Turn toward the office after entering. In the reverse frame
 		# (northbound driver's view) east is to the driver's right.
 		p.box(0,.809,.118,1.601,.355,.104,WOOD)
 		p.box(0,.807,.179,1.546,.309,.032,TEAL)
-		county.road_label("OFFICE  >",Vector3(0,.813,.203),.00567)
+		notice(county,"OFFICE  >",Vector3(0,.813,.203),.00567)
 	else:
 		p.box(0,1.365,-.119,1.789,.632,.1,"8d3a30")
 		p.frame=p.frame.rotated_local(Vector3.UP,PI)
-		county.road_label("STOP",Vector3(0,1.37,.18),.0099)
+		notice(county,"STOP",Vector3(0,1.37,.18),.0099)
+
+# Paint follows ambient and sun. Unlit white glyphs were visible at night
+# even after the office circuit and mill lights had been switched off.
+static func notice(county,caption,position,pitch):
+	var label=county.road_label(caption,position,pitch)
+	label.shaded=true
+	label.modulate=Color("f8ecd3")
+	label.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
