@@ -181,4 +181,13 @@ func lighting()->void:
 	last_drop=-1.
 	lab.lighting.sun.directional_shadow_max_distance=132. if lens==2 else 58.
 	if lab.look:lab.look.sync()
+	# The finish can rotate the key light. Read its final axis only now.
+	var viewer=terrain.flora.viewer
+	if viewer and viewer.blades:
+		var sky_center=Vector3.ZERO
+		if forest and lab.look.active and env.sky==lab.look.forest_sky \
+				and env.ambient_light_source==Environment.AMBIENT_SOURCE_SKY \
+				and is_equal_approx(env.ambient_light_sky_contribution,1.):
+			sky_center=lab.look.sky_key
+		viewer.sync_petals(lab.lighting,exposure,sky_center)
 func _process(_dt):pass

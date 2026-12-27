@@ -15,6 +15,8 @@ extends Resource
 @export_range(0.,1.,.01) var clearing_contrast:=0.
 ## Soft occlusion below meadow flower assemblies. Zero keeps RG8 grass pages.
 @export_range(0.,1.,.01) var flower_contact:=0.
+## Scale the selected biome's petal response under its matching sky.
+@export_range(0.,1.,.01) var flower_sky_return:=0.
 ## Share of the grass foot's illumination returned to upper blades.
 @export_range(0.,1.,.01) var lantern_fill:=0.
 @export_range(-1.,1.,.01) var thin_start:=-.21

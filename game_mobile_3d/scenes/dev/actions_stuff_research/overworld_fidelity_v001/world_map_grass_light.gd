@@ -246,7 +246,7 @@ func _sync_clouds() -> void:
 	_cloud_shape = shape
 	_cloud_time = clock
 
-func sync_flowers(showcase: Node, standalone: Resource = null) -> void:
+func sync_flowers(showcase: Node, standalone: Resource = null, standalone_sky := Vector4.ZERO) -> void:
 	if not _flower_materials.is_empty():
 		var sunlight: Vector4 = showcase.flower_sun_response(standalone)
 		if sunlight != _petal_sun:
@@ -279,7 +279,7 @@ func sync_flowers(showcase: Node, standalone: Resource = null) -> void:
 			_petal_blue_return = blue_return
 			for material: ShaderMaterial in _flower_materials:
 				material.set_shader_parameter("petal_blue_return", blue_return)
-		var sky_tint := _flower_sky_tint(open_return, overcast_weight) if standalone == null else Vector4.ZERO
+		var sky_tint := _flower_sky_tint(open_return, overcast_weight) if standalone == null else (standalone_sky if open_return > 0. else Vector4.ZERO)
 		if sky_tint != _petal_sky_tint:
 			_petal_sky_tint = sky_tint
 			for material: ShaderMaterial in _flower_materials:

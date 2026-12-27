@@ -24,7 +24,7 @@ static func stamp(mesh:Mesh)->Image:
 			var d:=1.
 			for point in seeds:d=minf(d,p.distance_squared_to(point))
 			var r:=sqrt(d)
-			image.set_pixel(x,y,Color(1.-smoothstep(.015,.21,r),1.-smoothstep(.02,.36,r),0.,0.))
+			image.set_pixel(x,y,Color(1.-smoothstep(.029,.21,r),1.-smoothstep(.029,.36,r),0.,0.))
 	return image
 
 ## One plant assembly per square on the regular meadow layout. The first

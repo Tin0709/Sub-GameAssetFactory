@@ -11,6 +11,7 @@ opening = 0.84
 understory_response = 1.0
 clearing_contrast = 1.0
 flower_contact = 0.48
+flower_sky_return = 1.0
 lantern_fill = 0.72
 thin_start = -0.21
 thin_end = 0.44

@@ -531,13 +531,17 @@ var petals=Petals.SOFT
 var petal_phase:=0.
 var petal_axis:=Vector3.ZERO
 
-func sync_petals(light,sunlight):
+func sync_petals(light,sunlight,sky_center:=Vector3.ZERO):
 	var h:float=light.minutes/60.
 	petal_phase=smoothstep(8.,11.,h)*(1.-smoothstep(14.,17.5,h))
 	if petals==Petals.PLAIN or sunlight<=0. or not light.sun.is_visible_in_tree() or light.sun.light_energy<=0.:
 		petal_phase=0.
 	petal_axis=light.sun.global_basis.z.normalized()
-	_lighting.sync_flowers(self,Forest)
+	var tint:=Vector4.ZERO
+	if petal_phase>0. and cover_profile and sky_center!=Vector3.ZERO and sky_center.is_finite():
+		var weight=cover_profile.flower_sky_return*Forest.flower_petal_sky_tint.x
+		if weight>0.:tint=Vector4(sky_center.x,sky_center.y,sky_center.z,weight)
+	_lighting.sync_flowers(self,Forest,tint)
 
 func flower_sun_response(profile):
 	if petal_phase<=0.:return Vector4.ZERO
@@ -553,7 +557,7 @@ func flower_open_return_strength(profile):
 	return profile.flower_open_return
 
 func flower_overcast_weight():
-	# The Creek has no dynamic cloud cover.
+	# Local cloud shadows are already projected separately.
 	return 0.
 
 func light_at(light,sunlight):
@@ -567,7 +571,6 @@ func light_at(light,sunlight):
 		oaks.canopy.set_shader_parameter("crown_depth",hardwood_depth*day)
 		oaks.canopy.set_shader_parameter("sky_gain",Forest.canopy_tint(hour,.32*day))
 	if blades:
-		sync_petals(light,sunlight)
 		var tip=Forest.grass_blade_gain(hour,.46*day)
 		for plant in _plants:
 			if plant.get_shader_parameter("tinted_grass")==true:
