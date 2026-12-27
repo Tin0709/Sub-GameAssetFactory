@@ -81,4 +81,15 @@ def narrow(x, z, heights, kinds, water, x0, z0):
         high = nd.minimum_filter(target, 3)+.96
         low = nd.maximum_filter(target, 3)-.96
         target[dry] = np.minimum(high[dry], np.maximum(target[dry], low[dry]))
+    # Carry the joint to the waterline. These steps retain positive
+    # freeboard at normal flow, with a one-metre maximum diagonal.
+    for zrow, first, steps in [
+        (-292, -573, [-.5, -.5, -.5, 0.]),
+        (-291, -574, [-.5, -1., -1.5, -1., -.5]),
+        (-290, -573, [-1.5, -2., -1.5]),
+    ]:
+        i, j = zrow+336, first+622
+        span = np.s_[i, j:j+len(steps)]
+        assert np.all(dry[span]) and np.all(steps > pool[span])
+        target[span] = steps
     base[swath > 0.] = target[swath > 0.]
