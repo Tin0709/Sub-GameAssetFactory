@@ -88,6 +88,7 @@ uniform float grass_bed_shade=0.;
 #include "res://materials/meadow_cover.gdshaderinc"
 uniform sampler2D ground_motifs : filter_nearest_mipmap,repeat_enable;
 #include "res://materials/meadow_bank.gdshaderinc"
+#include "res://materials/ground_stone.gdshaderinc"
 uniform float painted_ground=0.;
 uniform float track_relief=0.;
 #ifdef PRINTED_LANES
@@ -940,6 +941,7 @@ void fragment(){
     variation-=grain*.056+mottled*.056;
  }
 #endif
+ vec3 strata_mask=vec3(0.);
  if(k==15){
    float ledge=tex(abs(n.y)>.52 ? plane*vec2(2.,.5) : vec2((p.x+p.z)*.5,p.y*6.));
    variation+=ledge*.18;
@@ -997,6 +999,7 @@ void fragment(){
          olive=mix(vec3(.258,.367,.214),vec3(.612,.69,.253),.36+chip.r+ink.a+.24*spill);
       }
       dye=mix(dye,olive,moss*.88);
+      strata_mask=vec3(moss,band*(.45+.61*broad+.31*chip.b),catch_light);
       variation=grain*.026+mottled*.043+broad*.105+patchwork*.118+ledge*.042;
       // Each wall is one quad. tiles.py emits the positive side's two
       // vertices first, then the negative side. Use the surveyed top to
@@ -1055,6 +1058,11 @@ void fragment(){
        vec3 base=stone?vec3(.486,.516,.546):vec3(.617,.501,.406);
        dye=mix(dye,base,amount*(1.-grass)*(stone?.21:.28));
        dye+=amount*(pigment.x*vec3(.16,.147,.128)+pigment.z*chip);
+       if(stone && stone_print>0. && shelves>0.){
+          vec3 print_face=paint_rock_face(dye,pigment,print_ink.g,strata_mask.r,strata_mask.g,
+                    broad,max(lip,strata_mask.b),recess);
+          dye=mix(dye,print_face,stone_print*amount);
+       }
     }
     variation*=1.-.68*amount;
 #ifdef PRINTED_LANES
