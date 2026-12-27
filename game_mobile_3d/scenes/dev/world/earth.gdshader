@@ -38,6 +38,32 @@ const vec3 pigments[20]=vec3[20](
  vec3(.397,.401,.394),vec3(.471,.55,.274),vec3(.553,.535,.502),vec3(.492,.47,.433),
  vec3(.426,.546,.248),vec3(.607,.514,.317),vec3(.52,.555,.271),vec3(.565,.622,.337));
 float tex(vec2 q){return texture(fleck,q/128.).r-.5;}
+#ifdef PRINTED_EARTH
+// A deliberately cooler toe and a warm cut edge. The plate changes hue
+// along with value, unlike the scalar grain used by the earlier material.
+uniform sampler2D relief : filter_nearest_mipmap, repeat_enable;
+uniform float plate_scale=.125;
+uniform vec3 lawn;
+uniform vec3 shade;
+uniform vec3 seed_head;
+uniform vec3 loam;
+uniform vec3 bedrock;
+uniform float ink_strength=1.;
+vec3 turf_color(int k){
+ return k==1?shade:(k==2?seed_head:lawn);
+}
+vec3 paint_turf(vec3 color,float value,float tone){
+ float a=ink_strength*value;
+ return color+max(a,0.)*vec3(.41,.305,.062)+min(a,0.)*vec3(.33,.223,-.057)
+             +tone*vec3(.107,.065,-.046);
+}
+vec3 paint_loam(vec3 color,float value){
+ return color+ink_strength*(max(value,0.)*vec3(.397,.359,.24)+min(value,0.)*vec3(.42,.383,.246));
+}
+vec3 paint_shale(vec3 color,float value){
+ return color+ink_strength*(max(value,0.)*vec3(.414,.372,.307)+min(value,0.)*vec3(.51,.49,.406));
+}
+#endif
 void fragment(){
  vec3 n=normalize(cross(dFdx(p),dFdy(p)));
  vec3 eye=PROJECTION_MATRIX[3].w>.5?INV_VIEW_MATRIX[2].xyz:CAMERA_POSITION_WORLD-p;
@@ -53,6 +79,10 @@ void fragment(){
  float mottled=tex(plane*4.);
  float broad=tex(plane*.5);
  vec3 dye=pigments[k];
+#ifdef PRINTED_EARTH
+ vec4 ink=texture(relief,plane*plate_scale)-vec4(.502);
+ if(k<=2)dye=turf_color(k);
+#endif
  bool bank=banks && (k<=2 || (k>=6 && k<=8) || (k>=16 && k<=19));
  float ao=bank?1.:1.-loc.g*.23;
  float recess=0.;
@@ -95,6 +125,19 @@ void fragment(){
         if(k==1)dye*=vec3(.87,.89,.78);
         if(layer<edge)dye=mix(dye,pigments[k]*(.8+.252*tilt),.93);
         else if(layer<edge+.07)dye*=.76;
+#ifdef PRINTED_EARTH
+        // Keep the sod at the top of the cut, with a ragged shadow beneath.
+        float drop=floor(down*16.)*.0625;
+        float drape=.156+floor((ink.a+.46)*4.)*.0625+.066*mottled;
+        vec3 clay=paint_loam(loam,ink.g);
+        dye=mix(clay,paint_shale(bedrock,ink.b),stone*.86);
+        dye*=.81+.17*smoothstep(.16,.46,down);
+        if(k==1)dye*=vec3(.82,.87,.79);
+        if(drop<drape){
+           vec3 top_color=k<3?turf_color(k):pigments[k];
+           dye=paint_turf(top_color,ink.r,0.)*(.78+.25*tilt);
+        }else if(drop<drape+.0625)dye*=.7;
+#endif
         NORMAL=mat3(VIEW_MATRIX)*normalize(n+vec3(0.,.095+tilt*.59,0.));
     }else if(k<=2 && band>.58+grain*.39)dye=pigments[k]*.9;
     if(k==3 || k==5)dye=pigments[k]*.84;
@@ -114,6 +157,15 @@ void fragment(){
        dye=mix(dye,vec3(.714,.703,.319),smoothstep(.11,.5,broad+patchwork*.53)*.34);
     }
  }
+#ifdef PRINTED_EARTH
+ if(k<=2 && abs(n.y)>.52){
+    float island=clamp(patchwork*.92+broad*.64+.29*mottled,-.59,.59);
+    dye=paint_turf(dye,ink.r,island);
+ }
+ if(k<=2 || k==9 || k==10 || k==15){
+    variation=grain*.027+mottled*.073+broad*.091+patchwork*.112;
+ }
+#endif
  if(k<=2 && loc.b>.738 && loc.b<.92){
     float deposit=(loc.b*255.-189.)/42.;
     float wash=smoothstep(.17,.92,deposit+grain*.28+mottled*.43+broad*.31);
@@ -184,6 +236,12 @@ void fragment(){
     }
  }
 
+#ifdef PRINTED_EARTH
+ if(k==9 || k==10){
+    dye=paint_loam(mix(dye,loam,abs(n.y)>.52?.29:.6),ink.g);
+    if(abs(n.y)<.42)dye*=.88;
+ }
+#endif
  if(aggregate && (k==1 || k==9 || k==10 || (k<3 && loc.b>.738))){
     float trail=k==9 || k==10 ? (loc.g>.001?.25:.78) : 1.;
     if(abs(n.y)<.52){
@@ -268,6 +326,11 @@ void fragment(){
    float ledge=tex(abs(n.y)>.52 ? plane*vec2(2.,.5) : vec2((p.x+p.z)*.5,p.y*6.));
    variation+=ledge*.18;
    dye=mix(dye,vec3(.353,.404,.424),.31+patchwork*.31);
+#ifdef PRINTED_EARTH
+   dye=paint_shale(bedrock,ink.b);
+   dye+=vec3(.085,.058,.025)*broad;
+   variation-=ledge*.083;
+#endif
    float dip=.052*p.x+.034*p.z+.32*sin(p.x*.21+p.z*.13);
    float bed=fract((p.y-dip+mottled*.16)/3.75);
    float chalk=smoothstep(.34,.44,bed)*(1.-smoothstep(.5,.63,bed));
