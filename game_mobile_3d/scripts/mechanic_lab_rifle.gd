@@ -163,8 +163,6 @@ static func prepare_surface(icon_texture: Texture2D) -> StandardMaterial3D:
 
 static func prepare_motion(rig: Skeleton3D, catalog: Dictionary) -> Motion:
 	var bank := Motion.new()
-	if label == Rocket.LABEL:
-		return Rocket.icon()
 	if catalog.is_empty() or not bank.bind_rig(rig, catalog):
 		return null
 	var result := {}
