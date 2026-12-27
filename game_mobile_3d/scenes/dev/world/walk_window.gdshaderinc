@@ -2,6 +2,7 @@
 // branches and trunks. Keep the light view intact, even within the window.
 uniform vec3 sight_lead=vec3(0.);
 uniform bool tight_walk=false;
+uniform float brush_rim=0.;
 uniform bool clear_lens=false;
 float leaf_screen(vec2 pixel){
     // Static screen coordinates shared by every nested shell. Avoid
@@ -28,5 +29,9 @@ bool behind_crown(vec3 delta,mat3 camera_axes,vec2 pixel){
     float front=tight_walk?smoothstep(-.04,.64,gap.z):smoothstep(.012,.46,gap.z);
     float r=length(gap.xy*vec2(.92,1.));
     float edge=tight_walk?smoothstep(.68,2.34,r):smoothstep(1.12,1.88,r);
+    if(brush_rim>0.){
+        float overhead=smoothstep(1.5,6.,gap.z);
+        edge=mix(edge,smoothstep(.86,2.08+.39*overhead,r),brush_rim);
+    }
     return front*(1.-edge)>threshold(pixel);
 }

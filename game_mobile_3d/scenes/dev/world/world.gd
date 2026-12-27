@@ -515,6 +515,12 @@ func _physics_process(_dt):
 		if p.is_on_floor():last_ok=p.position
 	else:p._reset_map_actor_at(last_ok,.19)
 
+func track_walk(pos):
+	var show=lens_id==0 and valley.nature_layer!=2
+	meter.track(pos,sight_lead,show)
+	if look and look.active and look.canopy_filter:
+		look.canopy_filter.follow(camera,pos,sight_lead,show and look.pockets.stronger and meter.tracking)
+
 var sight_lead:=Vector3.ZERO
 func _process(dt):
 	if manual or not camera:return
@@ -569,7 +575,7 @@ func _process(dt):
 	if look and look.active:
 		if lens_id==0:camera.far=180.
 		look.update_fog(dt)
-	meter.track(pos,sight_lead,lens_id==0 and valley.nature_layer!=2)
+	track_walk(pos)
 	if valley.flora.viewer:valley.flora.viewer.sync_camera(pos,lens_id==0,sight_lead)
 	var sight=Vector3.ZERO
 	if lens_id==2:

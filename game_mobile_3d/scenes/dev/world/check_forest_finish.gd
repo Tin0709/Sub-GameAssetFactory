@@ -717,6 +717,10 @@ func visit_banks(w):
 		print("PROOF no swarm")
 		quit(1)
 		return
+	var rim=w.look.canopy_filter
+	if rim:
+		check_value("band program",rim.snapshot().get("forest_rim",false),true)
+		check_value("dusk fade",w.valley.flora.canopy_mat.get_shader_parameter("brush_rim"),1.)
 	var swarm=bugs.group.multimesh
 	var count=swarm.instance_count
 	check_value("resident",count>0 and bugs.group.visible,true)
@@ -745,6 +749,18 @@ func visit_banks(w):
 		w.air_choice(option)
 		await frames(3)
 		check_value("atmosphere",bugs.group.visible,option==1)
+		if rim:check_value("restore canopy",w.valley.flora.canopy_mat.get_shader_parameter("brush_rim"),1. if option==1 else 0.)
+	if rim:
+		w.teleport(-426.,-514.)
+		await frames(8)
+		check_value("trunk mask",rim.window.w<0.,true)
+		w.air_choice(0)
+		await frames(4)
+		check_value("no WorldMap filter",rim.window,Vector4.ZERO)
+		w.air_choice(1)
+		w.set_hour(720)
+		await frames(4)
+		check_value("noon canopy",w.valley.flora.canopy_mat.get_shader_parameter("brush_rim"),0.)
 	var pockets=w.look.pockets
 	var n=0
 	var high=0

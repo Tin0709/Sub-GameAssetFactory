@@ -2864,7 +2864,7 @@ func fan_motion(w,path):
 			var fixed=view.size()==7
 			var y=view[3] if fixed else w.valley.ground(view[1],view[2])+view[3]
 			pose(w,[view[1],y,view[2],view[1]+(view[5] if fixed else -.43),y-view[4],view[2]+(view[6] if fixed else -1.)])
-		w.set_hour(720)
+		w.set_hour(1210 if window and "night_rim" in w.args else 720)
 		await wait_frames(22)
 		w.manual=true
 		var eye=w.camera.position
@@ -2890,15 +2890,16 @@ func fan_motion(w,path):
 				w.camera.transform=Transform3D(turn*basis,pivot+turn*(eye-pivot))
 			else:w.camera.position=eye+step*frame
 			if window:
-				w.meter.track(w.street.player.showcase_display_position(),w.sight_lead,w.lens_id==0 and w.valley.nature_layer!=2)
+				w.track_walk(w.street.player.showcase_display_position())
 			await RenderingServer.frame_post_draw
 			var image=w.get_viewport().get_texture().get_image()
 			if "lens_delta" in w.args and frame in [0,8,24,32]:
-				image.save_jpg(path+"/%s-%02d.jpg"%[view[0],frame],.946)
+				preload("review_color.gd").display(image,w.get_viewport().use_hdr_2d).save_jpg(path+"/%s-%02d.jpg"%[view[0],frame],.946)
 			if frame==16:
-				image.save_jpg(path+"/"+view[0]+"-0720.jpg",.946)
+				var review=preload("review_color.gd").display(image,w.get_viewport().use_hdr_2d)
+				review.save_jpg(path+"/"+view[0]+("-%04d.jpg"%w.lighting.minutes),.946)
 				if window and "square" in w.args:
-					image.get_region(Rect2i(380,100,520,520)).save_png(path+"/"+view[0]+".png")
+					review.get_region(Rect2i(380,100,520,520)).save_png(path+"/"+view[0]+".png")
 			image.convert(Image.FORMAT_L8)
 			var pix=image.get_data()
 			var area=image.get_size()

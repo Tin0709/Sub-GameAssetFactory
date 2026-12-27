@@ -155,7 +155,9 @@ func setup(w):
 	if rows.is_empty():return
 	row=sample(720)
 	if not Clock.valid(row):return
-	_exposure_effect=Bloom.new()
+	if w.valley and w.meter.cutting and "old_window" not in w.args:
+		canopy_filter=preload("forest_edges.gd").new()
+	_exposure_effect=canopy_filter if canopy_filter else Bloom.new()
 	_exposure_compositor=Compositor.new()
 	_exposure_compositor.compositor_effects=[_exposure_effect]
 	_player_light=w.street.trail_light
@@ -341,7 +343,17 @@ func crown_sky(amount:float):
 		stand.canopy.set_shader_parameter("low_return",return_gain)
 		stand.canopy.set_shader_parameter("needles",Vector2(tint,peak)*scale)
 
+var canopy_filter
+func crown_window(weight:float):
+	if not canopy_filter:return
+	var plants=[level.valley.flora.mat,level.valley.flora.canopy_mat]
+	var viewer=level.valley.flora.viewer
+	if viewer and viewer.pine_ok:plants.append(viewer.forest.canopy)
+	if viewer and viewer.oak_ok:plants.append(viewer.oaks.canopy)
+	for plant in plants:plant.set_shader_parameter("brush_rim",weight)
+
 func leave():
+	crown_window(0.)
 	atlas_for_walk(false)
 	if horizon:horizon.hide()
 	crown_sky(0.)
@@ -532,6 +544,7 @@ func sync():
 	level.get_viewport().use_hdr_2d=true
 	camera.compositor=_exposure_compositor
 	hour=(lamp.minutes%1440)/60.
+	crown_window(smoothstep(0.,.75,Phase.phase_weight(hour)) if pockets.stronger and not wide else 0.)
 	row=sample(lamp.minutes%1440)
 	var l=row.light
 	Track.write_values(sun,Track.LIGHT,l[0])
