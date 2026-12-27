@@ -168,6 +168,9 @@ func run():
 		and rocket.mat.get_shader_parameter("wave_gain") == 0.5, "live clocks")
 	for i in 30: await physics_frame
 	check(not rocket.fx.visible and not rocket.is_physics_processing(), "scaled cleanup")
+	# The grass outlives the previous 0.6 s flash. Wait for its natural recovery.
+	for i in 52: await physics_frame
+	check(grass._blast == Vector4.ZERO, "previous blast settled")
 	# A single pooled rocket must replace its wall mask with a cap mask,
 	# then remove both on open ground, even with walls elsewhere in the Lab.
 	var center := Vector3(8,0,8)
