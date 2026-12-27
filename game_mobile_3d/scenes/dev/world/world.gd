@@ -9,6 +9,7 @@ var args=OS.get_cmdline_user_args()
 var mode="World"
 var camera
 var manual=false
+var wading=preload("wading.gd").new()
 var wash=preload("washday.gd").new()
 var started=Time.get_ticks_msec()
 func on_focus(active:bool):
@@ -58,6 +59,7 @@ func _ready():
 	if mode=="World":
 		meter.install(camera,args)
 		wash.setup(street.plan.yards,args)
+		wading.setup(valley,street.player,args)
 	if "tight_walk" in args:
 		for mat in [valley.flora.mat,valley.flora.canopy_mat]:mat.set_shader_parameter("tight_walk",true)
 		if valley.flora.viewer and valley.flora.viewer.pine_ok:valley.flora.viewer.forest.canopy.set_shader_parameter("tight_walk",true)
@@ -210,6 +212,7 @@ func landing(x,z):
 	return last_ok
 
 func teleport(x,z):
+	wading.reset()
 	if dropdown:
 		var loc=Vector2(x,z)
 		var slot=PLACES.values().slice(0,dropdown.item_count).find_custom(func(v):return Vector2(v[0],v[1])==loc)
@@ -409,6 +412,10 @@ func _unhandled_input(e):
 				if mode=="World" and lens_id!=4:
 					valley.show_nature(valley.nature_layer+1)
 					tick=1.
+			KEY_U:
+				if wading.nearby:
+					wading.quality=(wading.quality+1)%3
+					tick=1.
 			KEY_K:
 				if mode=="World":wash.quality=(wash.quality+1)%3
 			KEY_P:stats=not stats
@@ -514,6 +521,7 @@ func _process(dt):
 		var slope_sq=screen.length_squared()*.25*pixel*pixel
 		sight=-camera.global_basis.z*(pixel/sqrt(1.+slope_sq))
 	street.plan.update_houses(focus,camera.position,lens_id==0,lens_id>=3,true,sight)
+	wading.update(pos,lens_id<2,dt)
 	if not wash.lines.is_empty():wash.update(dt,camera.position,-camera.global_basis.z,lens_id>=3)
 	for material in [valley.flora.mat,valley.flora.canopy_mat]:
 		material.set_shader_parameter("hero",pos)
@@ -535,6 +543,7 @@ func _process(dt):
 		if lens_id!=4 and minimap.is_visible_in_tree():minimap.area_name()
 		if mode=="World" and lens_id!=4:
 			hint+="   /   V "+["Thiên nhiên","Ẩn lớp sát đất","Nền trống · vẫn có va chạm"][valley.nature_layer]
+		if wading.nearby:hint+="    U Gợn nước · "+["theo bước","nhẹ","tắt"][wading.quality]
 		if wash.nearby:hint+="    K Vải · "+["gió","nhẹ","tĩnh"][wash.quality]
 		readout.text=hint+suffix
 		if stats:

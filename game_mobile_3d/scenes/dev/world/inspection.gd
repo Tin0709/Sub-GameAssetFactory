@@ -107,6 +107,32 @@ func run(w,path):
 				w.set_hour(m)
 				await snap(w,path,"%s-%04d"%[mark[0],m])
 		return
+	if "wading" in w.args:
+		for run_fast in [false,true]:
+			w.teleport(673.,390.)
+			w.set_hour(720 if not run_fast else 1050)
+			w.street.orbit=.69
+			w.street.zoom=.45
+			await wait_frames(18)
+			var actor=w.street.player
+			actor.scripted_input=true
+			actor.requested_run=run_fast
+			var last=w.wading.events
+			var count=0
+			for frame in 2050:
+				actor.requested_direction=Vector2.RIGHT
+				await RenderingServer.frame_post_draw
+				if w.wading.events>last:
+					last=w.wading.events
+					if count<5:
+						await snap(w,path,("dash" if run_fast else "walk")+"-%02d"%count)
+					count+=1
+				if actor.position.x>692.:break
+			actor.requested_direction=Vector2.ZERO
+			actor.scripted_input=false
+			await wait_frames(100)
+			print("Water replay ",count," stop ",actor.position," left ",w.wading.active)
+		return
 	if "waterline" in w.args:
 		var cameras={"cut":[617,7.68,422,673,9.,463],"plain":[671,43,489,595,5.,427],
 			"seed":[586,8.45,429,589,7.,430],"loop":[403,11,291,404,-1.,319],
@@ -1520,13 +1546,20 @@ func measure(w,path):
 		if "wilds" in w.args:shots=["lane","tide","patch","crest"]
 		if "gardenspeed" in w.args:shots=["Laurel-2","Elm-9","Ridge-4","Mill-0"]
 		if "gardenspeed" in w.args and "fabric" in w.args:shots=["Elm-7","Park-3","Ridge-3"]
+		var ford="shoal_speed" in w.args
+		if ford:shots=["idle","walk","run"]
 		if "timberspeed" in w.args:shots=["ridge_log","axe","foot","reeds"]
 		if "sprint" in w.args:shots=["travel","boost"]
 		if "narrow" in w.args:w.valley.frame_budget_usec=640
 		if w.mode!="World":shots=["dairy","forest","farm"]
 		for key in shots:
-			var entry=[] if "timberspeed" in w.args else wild_view(w,key) if "wilds" in w.args else garden_view(w,key) if "gardenspeed" in w.args else STILL[key] if "poolbench" in w.args else MERCURY[key] if mercury else [] if "lampspeed" in w.args else SKYLINE[key] if "skyline" in w.args or "pine_ascent" in w.args else treeline(w,key) if crowns else SPOTS["town" if key=="night" else "driver" if key in ["travel","boost"] else key]
-			if "timberspeed" in w.args:
+			var entry=[] if ford or "timberspeed" in w.args else wild_view(w,key) if "wilds" in w.args else garden_view(w,key) if "gardenspeed" in w.args else STILL[key] if "poolbench" in w.args else MERCURY[key] if mercury else [] if "lampspeed" in w.args else SKYLINE[key] if "skyline" in w.args or "pine_ascent" in w.args else treeline(w,key) if crowns else SPOTS["town" if key=="night" else "driver" if key in ["travel","boost"] else key]
+			if ford:
+				w.teleport({"idle":682.,"walk":679.,"run":675.}[key],390.)
+				w.street.orbit=.69
+				w.street.zoom=.45
+				w.set_hour(720)
+			elif "timberspeed" in w.args:
 				var view={"ridge_log":[-220.,-446.,7.25,-.93],"axe":[-211.53,-421.9,1.49,-.52],
 					"foot":[-237.,-475.,4.61,-.69],"reeds":[667.,46.,6.,-.89]}[key]
 				var y=w.valley.ground(view[0],view[1])+view[2]
@@ -1539,6 +1572,10 @@ func measure(w,path):
 				pose(w,entry)
 				w.set_hour(1260 if mercury or key=="night" else 720)
 			await wait_frames(60)
+			if ford:
+				w.street.player.scripted_input=true
+				w.street.player.requested_run=key=="run"
+				w.street.player.requested_direction=Vector2.ZERO if key=="idle" else Vector2.RIGHT
 			var times=[]
 			var last=Time.get_ticks_usec()
 			var running=key in ["travel","boost"]
@@ -1567,6 +1604,10 @@ func measure(w,path):
 					row.append(w.valley.queue.size())
 					row.append(w.valley.flora.waiting.size())
 				times.append(row)
+			if ford:
+				w.street.player.requested_direction=Vector2.ZERO
+				w.street.player.scripted_input=false
+				print("Shoal ",key," ",w.street.player.position," ",w.wading.events)
 			r[key]=times
 			print("BENCH ",key," ",times.back())
 		FileAccess.open(path+"/perf"+w.mode+".json",FileAccess.WRITE).store_string(JSON.stringify(r))

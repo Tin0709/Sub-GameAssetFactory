@@ -82,6 +82,19 @@ uniform sampler2D needle_map:filter_linear,repeat_disable;
 uniform float duff=0.;
 uniform float brook=0.;
 uniform float water_clock=-1.;
+uniform vec4 boots=vec4(0.,-990.,0.,0.);
+uniform bool wading=false;
+uniform vec4 footfalls[3];
+float step_ripple(vec4 step_at,vec3 point,vec2 drift,float jitter){
+    if(abs(point.y-step_at.y)>.075 || step_at.w>=1.)return 0.;
+    float t=max(step_at.w,0.);
+    vec2 delta=point.xz-step_at.xz-drift*(.26*t);
+    float d=length(delta)+jitter;
+    float radius=.152+t*(1.35-.46*t);
+    float crest=1.-smoothstep(.018,.063,abs(d-radius));
+    float echo=1.-smoothstep(.021,.055,abs(d-radius+.165));
+    return (crest+.41*echo*smoothstep(.24,.51,t))*(1.-t*t);
+}
 uniform bool lawn_edge=false;
 uniform float catchment=0.;
 float root_distance(vec2 local,float byte_code){
@@ -846,7 +859,23 @@ void fragment(){
 #endif
       foam=clamp(foam+aeration*(.13+.73*froth),0.,.96);
    }
-   dye=mix(dye,vec3(.826,.862,.765),foam);
+#ifdef HOMESTEAD
+   if(wading && n.y>.78){
+      float contact=0.;
+      float broken=smoothstep(-.37,.23,mottled*.42+.74*ripple+.57*grain+.13);
+      if(boots.w>0. && abs(boots.y-p.y)<.075){
+         float d=length(p.xz-boots.xz)+.088*mottled+.041*grain+.048*ripple;
+         contact=boots.w*(1.-smoothstep(.018,.079,abs(d-.321)));
+         dye*=1.-.34*boots.w*(1.-smoothstep(.239,.424,d));
+      }
+      float wave=0.;
+      for(int j=0;j<3;j++){
+         wave=max(wave,step_ripple(footfalls[j],p,drift,.042*grain+.052*mottled));
+      }
+      foam=max(foam,(.63*contact+.73*wave)*broken);
+   }
+#endif
+   dye=mix(dye,vec3(.826,.862,.765),min(1.,foam));
    if(sky_sheen && n.y>.78){
       vec3 ray=normalize(eye)*vec3(-1.,1.,-1.);
       float rake=1.-clamp(ray.y,0.,1.);
