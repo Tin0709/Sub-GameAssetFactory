@@ -69,6 +69,14 @@ def narrow(x, z, heights, kinds, water, x0, z0):
     # Terrace the approach with a maximum stride of one block, while
     # keeping the wet cells and the surrounding meadow entirely fixed.
     target[dry] = np.maximum(target[dry], pool[dry]+.13)
+    # A narrow joint cuts into the bluff. The clay bed steps around
+    # one harder corner block before dropping into the pool.
+    slot = (1.46*np.exp(-((u-4.49+.36*(v+3.1))/1.39)**2-((v+4.1)/2.83)**2)
+            +.61*np.exp(-((u-6.4)/2.11)**2-((v+4.9)/1.51)**2))
+    cut = dry & (slot > .1)
+    target[cut] = np.minimum(target[cut], .76-slot[cut])
+    toe = dry & (u > 1.1) & (u < 3.65) & (v > -3.) & (v < -.8)
+    target[toe] = np.maximum(target[toe], -1.1)
     for _ in range(14):
         high = nd.minimum_filter(target, 3)+.96
         low = nd.maximum_filter(target, 3)-.96
