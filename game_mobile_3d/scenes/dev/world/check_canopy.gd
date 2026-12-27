@@ -3,11 +3,57 @@ extends SceneTree
 func _initialize():
 	run.call_deferred()
 
+# An axis-aligned box alone cannot prove a tapered limb touches its
+# parent. Test the convex corners against both sets of face normals
+# and all cross-edge separating axes, at each retained detail level.
+func hull(data,ids,n):
+	var corners=PackedVector3Array()
+	var axes=PackedVector3Array()
+	var edges=PackedVector3Array()
+	for j in range(n,n+36,3):
+		var first:Vector3=data[ids[j]]
+		var u:Vector3=data[ids[j+1]]-first
+		var v:Vector3=data[ids[j+2]]-first
+		var normal=u.cross(v)
+		assert(normal.length_squared()>0.)
+		axes.append(normal.normalized())
+		for k in 3:
+			var p:Vector3=data[ids[j+k]]
+			if not corners.has(p):corners.append(p)
+			edges.append((p-data[ids[j+(k+1)%3]]).normalized())
+	return [corners,axes,edges]
+
+func separate(a,b,axis:Vector3)->bool:
+	var lo=INF
+	var hi=-INF
+	for p:Vector3 in a:
+		var d=p.dot(axis)
+		lo=minf(lo,d)
+		hi=maxf(hi,d)
+	var above=true
+	var below=true
+	for p:Vector3 in b:
+		var d=p.dot(axis)
+		if d>lo:below=false
+		if d<hi:above=false
+		if not above and not below:return false
+	return above or below
+
+func touches(a,b):
+	for axis in a[1]+b[1]:
+		if separate(a[0],b[0],axis):return false
+	for u:Vector3 in a[2]:
+		for v:Vector3 in b[2]:
+			var axis=u.cross(v)
+			if axis.length_squared()>1e-10 and separate(a[0],b[0],axis.normalized()):return false
+	return true
+
 func run():
 	var grove=preload("grove.gd").new()
 	root.add_child(grove)
 	grove.add_child(grove.overview)
 	grove.bark_pass=true
+	grove.forking="spiral_boughs" not in OS.get_cmdline_user_args()
 	grove.weathered="straight_snag" not in OS.get_cmdline_user_args()
 	var faults=0
 	for id in range(7)+[8,9]:
@@ -18,8 +64,10 @@ func run():
 		var uv=data[Mesh.ARRAY_TEX_UV]
 		var low=data[Mesh.ARRAY_TEX_UV2]
 		var boxes=[]
+		var hulls=[]
 		var fruit=0
 		var low_leaves=0
+		var leaf_boxes=0
 		var arms=Vector2i.ZERO
 		var n=0
 		while n<ids.size():
@@ -28,6 +76,7 @@ func run():
 				continue
 			var box=AABB(points[ids[n]],Vector3.ZERO)
 			for j in 36:box=box.expand(points[ids[n+j]])
+			if uv[ids[n]].x==-.25:leaf_boxes+=1
 			if uv[ids[n]].x==.0625:
 				var height=low[ids[n]].x
 				if height<=0. or box.position.y<height:faults+=1
@@ -45,7 +94,9 @@ func run():
 				for j in 36:
 					if not is_equal_approx(uv[ids[n+j]].x,-.42) or uv[ids[n+j]].y!=0.:faults+=1
 			boxes.append(box)
+			hulls.append(hull(points,ids,n))
 			n+=36
+		if id in [3,4,5] and grove.forking and leaf_boxes!=24:faults+=1
 		if arms!=(Vector2i(2,2) if id>=8 else Vector2i.ZERO):faults+=1
 		if low_leaves!=(14 if id>=8 else 0) or fruit!=(12 if id>=8 else 0):
 			print("Tree ",id," unexpected fruit tags ",fruit," or leaf tags ",low_leaves)
@@ -55,9 +106,9 @@ func run():
 			var loose=range(1,count)
 			var stack=[0]
 			while not stack.is_empty():
-				var current=boxes[stack.pop_back()]
+				var current=stack.pop_back()
 				for k in loose.duplicate():
-					if current.intersects(boxes[k]):
+					if boxes[current].intersects(boxes[k]) and touches(hulls[current],hulls[k]):
 						loose.erase(k)
 						stack.append(k)
 			if loose.size():

@@ -1362,6 +1362,7 @@ func run(w,path):
 			return
 		if "crowns" in w.args:
 			for tag in TREELINE:
+				if "select" in w.args and tag not in w.args:continue
 				if "groves" in w.args and tag not in ["edge","pine","larch","fork","porchpine","shadows","rise"]:continue
 				pose(w,treeline(w,tag))
 				for h in [480,930]:
@@ -2319,6 +2320,14 @@ func fan_motion(w,path):
 		for mark in [["wood",326.,-71.,5.81,.88],["above",326.,-71.,6.44,.88],
 			["pine",-426.,-514.,5.4,.54],["edge",331.73,-51.74,4.78,.69]]:
 			views.append([mark[0],mark[1],mark[2],w.valley.ground(mark[1],mark[2])+mark[3],mark[4],-.327,-1.])
+	if "broad_delta" in w.args:
+		views=[]
+		for item in [["brook",-897.0194,-1.08,-247.5009,.8371665],
+			["bank",603.4451,-.08,-311.6371,.658094],["gold",771.7046,-1.58,216.4991,.726319]]:
+			var t=item[4]
+			views.append([item[0],item[1]+9.*t,item[3]+12.*t,item[2]+4.97*t,-.03*t,-9.*t,-12.*t])
+		var spot=treeline(w,"hardwood")
+		views.append(["copse",spot[0],spot[2],spot[1],spot[1]-spot[4],spot[3]-spot[0],spot[5]-spot[2]])
 	if "orchard_delta" in w.args:
 		views=[["fence",142.,-38.,2.,-1.,-9.,-14.],["pick",145.,-35.,1.6,-.52,4.,-4.],
 			["branch",142.,-38.,2.64,-1.,-9.,-14.],["row",140.2,-39.,2.1,-.31,-.24,-1.]]

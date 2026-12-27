@@ -6,6 +6,7 @@ uniform vec3 hero=vec3(0.,-900.,0.);
 uniform bool follow;
 #ifdef TREE_CROWN
 uniform bool low_boughs=false;
+uniform float skirt_pull=0.;
 uniform float woodcut=0.;
 uniform float root_lip=.495;
 #endif
@@ -36,6 +37,15 @@ void vertex(){
  // Stunted snags keep only the forks above the walker. All pieces
  // of a fork have one lower bound, including the broken tips at LOD 0.
  if(blade==.0625 && UV2.x*MODEL_MATRIX[1].y<2.04)VERTEX=vec3(0.);
+ // Fade overhanging limbs of the tree the camera is actually under,
+ // without punching holes through a tree being inspected from outside.
+ if(clear_lens && skirt_pull>0. && (blade==-.25 || blade>1.5)){
+    float span=length(MODEL_MATRIX[0].xyz);
+    float inside=length(MAIN_CAM_INV_VIEW_MATRIX[3].xz-MODEL_MATRIX[3].xz)/max(.1,span);
+    float shift=skirt_pull*(1.-smoothstep(3.91,6.47,inside));
+    if(blade>1.5)UV2.x=shift;
+    else UV.x=shift;
+ }
  // The near side of this crown may be hidden, leaving the apples on
  // its far side unsupported. UV.y is unused on fruit. Pass the depth of
  // the central leader at the fruit's height without adding an attribute.
@@ -129,6 +139,12 @@ void fragment(){
     // lumber intact, even after a warm late-afternoon colour shift.
     if(!follow && -VERTEX.z<8. && (blade>1.5 || blade<-.1)){
         float pull=clear_lens && blade<-.28?UV.x:0.;
+        // A shallow canopy over the camera projects across a large part
+        // of the sky. Ease the nearest fringe away before it fills the view.
+        if(clear_lens && blade>=-.25 && skirt_pull>0.){
+            float overhang=blade>1.5?UV2.x:UV.x;
+            pull-=overhang*mix(.34,1.,smoothstep(.08,.38,VERTEX.y/max(.1,-VERTEX.z)));
+        }
         float d=-VERTEX.z+pull;
         float coverage=blade<-.36?smoothstep(2.52,3.44,d):
                        (clear_lens?smoothstep(2.11,3.15,d):smoothstep(1.48,2.65,d));

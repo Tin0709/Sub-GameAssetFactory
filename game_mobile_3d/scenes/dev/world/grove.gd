@@ -144,6 +144,7 @@ var batch=SurfaceTool.new()
 var bark_pass=false
 var orchard_flare=3
 var weathered=false
+var forking=false
 func setup(m,t):
 	map=m
 	add_child(overview)
@@ -162,6 +163,8 @@ func setup(m,t):
 	canopy_mat.shader=preload("crown.gdshader")
 	var grain=m.mode=="World" and "plain_bark" not in args
 	var leaf_print=Ecology.canopy_print(grain)
+	forking=map.mode=="World" and "spiral_boughs" not in args
+	if forking and "short_pull" not in args:canopy_mat.set_shader_parameter("skirt_pull",2.35)
 	weathered=map.mode=="World" and "straight_snag" not in args
 	orchard_flare=0 if not grain or "block_foot" in args else 2 if "split_foot" in args else 1 if "step_foot" in args else 3
 	canopy_mat.set_shader_parameter("root_lip",.495 if orchard_flare==0 else .301)

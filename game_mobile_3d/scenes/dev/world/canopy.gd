@@ -14,6 +14,7 @@ func build(grove,id:int)->ArrayMesh:
 	if id<8:g.timber(0,3.,0,.55,7.39,.55,bark)
 	if id>=8:fruit_tree(id)
 	elif id<2:pine(id)
+	elif id>=3 and id<=5 and g.forking:forked(id)
 	elif id<6:hardwood(id)
 	elif g.weathered:storm()
 	else:
@@ -191,6 +192,89 @@ func pine(id:int):
 	for j in 4:
 		var s=1. if j%2==1 else -1.
 		g.timber(.57*s,2.8+j*1.24,0,1.33,.215,.21,bark.darkened(.15))
+
+# Four leaders, each carrying an inner shelf and an upper crown. The
+# distant mesh keeps all forks, including the gaps between their tips.
+# Entries are attachment height, shoot xyz and shelf width/depth/height.
+const LEADERS={
+	3:[[3.93,-2.32,5.27,.23,2.65,3.15,1.85],[4.56,.69,5.73,-2.13,3.37,2.6,1.98],
+		[5.08,1.94,6.32,1.43,3.07,2.93,2.43],[6.12,-.58,8.06,.42,3.44,3.1,2.24]],
+	4:[[3.82,-2.39,5.57,-.77,2.43,2.79,1.68],[4.31,.52,6.31,2.25,2.64,2.51,1.94],
+		[4.98,2.11,7.37,-1.18,2.73,3.05,1.9],[6.07,-.62,9.04,.21,2.8,2.48,2.35]],
+	5:[[4.4,-2.42,5.94,1.1,2.78,2.61,1.69],[4.91,1.51,5.43,1.61,2.59,2.67,1.91],
+		[5.14,-.37,6.69,-2.27,3.74,2.45,2.23],[5.93,.93,8.32,.47,3.33,2.81,2.25]]
+}
+
+func forked(id:int):
+	var hue=Color(["567732","94ad56","bd863b"][id-3])
+	var wood=bark if id!=4 else Color("b4a682")
+	var shelves=[]
+	for j in 4:
+		var spec=LEADERS[id][j]
+		var base=Vector3(0,spec[0],0)
+		var center=Vector3(spec[1],spec[2],spec[3])
+		var size=Vector3(spec[4],spec[6],spec[5])
+		# Broad lower skirts; offset the spreading leaders independently.
+		if id==5:
+			center.x*=.94
+			center.z*=.93
+			center.y+=[-.45,.47,.28,-.04][j]
+		elif id==4:
+			center.z*=.93
+			center.y+=[.06,-.3,-.31,-.19][j]
+		size*=Vector3(1.07,1.04,1.05) if id!=3 else Vector3(1.11,.91,1.12)
+		splinter(base,center,.43 if j<3 else .49,.224,wood.darkened(.12 if j<2 else 0.))
+		var col=hue.darkened(.37-.065*j)
+		var lift=Vector3(-.26*center.x,size.y*.69,-.18*center.z)
+		lift.y*=1.06 if j%2==0 else .94
+		if id==5 and j==0:
+			center+=Vector3(.16,.37,.08)
+			lift.y+=.29
+		if j==3:lift.x-=.43
+		var peak=center+lift
+		g.timber(center.x,center.y,center.z,size.x,size.y,size.z,col,true)
+		g.timber(peak.x,peak.y,peak.z,size.x*.81,size.y*.71,size.z*.88,hue.darkened(.235-.081*j),true)
+		shelves.append([center,size,peak])
+	core=13
+	# Stagger hanging fringes instead of wrapping the whole trunk.
+	for j in 4:
+		var center:Vector3=shelves[j][0]
+		var size:Vector3=shelves[j][1]
+		var heading=atan2(center.z,center.x)
+		var peak:Vector3=shelves[j][2]
+		var offset_dir=Vector3(cos(heading+.74),0.,sin(heading+.74))
+		var shoulder=peak+offset_dir*size*.39
+		shoulder.y+=.27 if j in [1,3] else -.23
+		g.timber(shoulder.x,shoulder.y,shoulder.z,1.44,1.17,1.38,hue.darkened(.19-.056*j),true)
+		for k in 3:
+			var a=heading+[-1.28,.12,1.39][k]
+			var side=Vector3(cos(a),0.,sin(a))
+			var offset=side*size*.446
+			var bud=center+offset
+			bud.y+=size.y*[.23,-.366,.363][(j+k)%3]
+			var w=1.16+float((2*k+j)%4)*.14
+			bud.y+=.28 if k==0 else -.12
+			var color=hue.darkened(.33-.064*j+.084*(center.y-bud.y))
+			if id==5 and k==0:color=color.lerp(Color("d99b38"),.33)
+			if id==4 and k==2:color=color.lerp(Color("c4cc63"),.19)
+			w*=.89
+			if k==1:
+				bud.y=center.y+.095
+				bud+=offset*.14
+			elif k==2:bud.y-=.39
+			else:bud-=offset*.115
+			g.timber(bud.x,bud.y,bud.z,w,1.26 if id!=4 else 1.08,w*.88,color,true)
+			for sign_side in [-1.,1.]:
+				if k==2 and sign_side>0.:continue
+				var direction=a+sign_side*.78-PI*.5
+				var reach=1.32+.14*((j+k)%3)
+				reach*=.76+.12*k
+				Ecology.frond(g.batch,bud+Vector3.UP*.162,direction,1.77,reach,color)
+	# Short limbs fork inside the visible skirt, away from walkways.
+	for j in 3:
+		var center:Vector3=shelves[j][0]
+		var base=center.lerp(Vector3(0,LEADERS[id][j][0],0),.52)
+		splinter(base,center+Vector3(-.42*center.z,-.41,.42*center.x),.228,.16,wood.darkened(.1))
 
 func hardwood(id:int):
 	var col=Color(["739537","55742a","90a952","be893a"][id-2])
