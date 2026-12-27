@@ -1358,7 +1358,12 @@ func swatches(w,path):
 		"valley":[-187,-373,-388,-518,60.,-.27],
 		"farm":[234,6,233,1,1.8,-.75],
 		"jade":[617,422],"woods":[-211,-420],"ridge":[331,-69]}
-	w.valley.flora.visible="bare" not in w.args
+	if "bare" in w.args:
+		w.valley.flora.hide()
+		# The loaded grass and stream rocks live below the collision cells.
+		for cell in w.valley.near.values():
+			for part in cell.get_children():
+				if part is MultiMeshInstance3D:part.hide()
 	for key in cuts:
 		if "short" in w.args and key not in ["blade","step","loam","cliff","jade","hollow"]:continue
 		var a=cuts[key]
