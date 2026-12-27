@@ -2254,6 +2254,13 @@ func fan_motion(w,path):
 			["ford",274.5,-150.,10.,6.75,-3.,18.],
 			["ridge",267.,-174.,19.,14.,5.,42.],
 			["bank",-418.,-555.,63.,18.,6.,55.]]
+	if "lens_delta" in w.args:
+		# Identical passes through the lower crown. Move a fraction of a
+		# metre on each side of the original eye point. No swaying.
+		views=[]
+		for mark in [["wood",326.,-71.,5.81,.88],["above",326.,-71.,6.44,.88],
+			["pine",-426.,-514.,5.4,.54],["edge",331.73,-51.74,4.78,.69]]:
+			views.append([mark[0],mark[1],mark[2],w.valley.ground(mark[1],mark[2])+mark[3],mark[4],-.327,-1.])
 	if "jade_delta" in w.args:
 		views=JADE_FANS
 	for view in views:
@@ -2270,8 +2277,13 @@ func fan_motion(w,path):
 		var step=w.camera.global_basis.x*.009
 		# A fixed backward dolly, from crisp tufts through subpixel drapes.
 		if "sod_delta" in w.args:step=w.camera.global_basis.z*.118
+		if "lens_delta" in w.args:
+			step=w.camera.global_basis.z*(.088 if "lens_run" in w.args else .024)
+			eye-=(6. if "lens_run" in w.args else 16.)*step
 		var prev=PackedByteArray()
 		var old=PackedByteArray()
+		var peak=0.
+		var low=PackedByteArray()
 		var pop=0
 		var changes=0.
 		var samples=0
@@ -2279,19 +2291,40 @@ func fan_motion(w,path):
 			w.camera.position=eye+step*frame
 			await RenderingServer.frame_post_draw
 			var image=w.get_viewport().get_texture().get_image()
+			if "lens_delta" in w.args and frame in [0,8,24,32]:
+				image.save_jpg(path+"/%s-%02d.jpg"%[view[0],frame],.946)
 			if frame==16:image.save_jpg(path+"/"+view[0]+"-0720.jpg",.946)
 			image.convert(Image.FORMAT_L8)
 			var pix=image.get_data()
+			var area=image.get_size()
+			if "lens_run" in w.args:
+				# Large-area flicker. Measure after averaging away the
+				# leaves' texture to discriminate whole-crown fades.
+				image.resize(40,22,Image.INTERPOLATE_TRILINEAR)
+				var mean=image.get_data()
+				if frame:
+					var delta=0.
+					for k in mean.size():delta+=absf(float(mean[k])-low[k])
+					peak=maxf(peak,delta/mean.size())
+				low=mean
 			if frame>=2:
-				for row in range(100,image.get_height()-40,6):
-					var start=row*image.get_width()
-					for j in range(start+30,start+image.get_width()-30,6):
+				for row in range(100,area.y-40,6):
+					# Stride 6 alone only hits four of the sixteen Bayer
+					# phases. Move rows and columns independently for lens QA.
+					var y=row
+					var shift=0
+					if "lens_delta" in w.args:
+						y+=((row-100)/12)&1
+						shift=((row-100)/24)&1
+					var start=y*area.x+shift
+					for j in range(start+30,start+area.x-30,6):
 						var diff=absi(pix[j]-2*prev[j]+old[j])
 						pop+=int(diff>25)
 						changes+=diff
 						samples+=1
 			old=prev
 			prev=pix
+		if "lens_run" in w.args:print("PEAK ",view[0]," ",peak)
 		print("DRIFT ",view[0]," second delta ",changes/samples," over25 per 1000 ",1000.*pop/samples," n ",samples)
 		w.manual=false
 	if field and field.blades:field.set_process(true)

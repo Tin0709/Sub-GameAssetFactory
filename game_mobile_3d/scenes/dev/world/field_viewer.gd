@@ -56,6 +56,7 @@ func open(body):
 		if not stand:continue
 		stand.canopy.set_shader_parameter("leaf_pass",.48 if "warm_leaves" in args else .0 if "closed_leaves" in args else .2652)
 		if "still_leaf" in args:stand.canopy.set_shader_parameter("wind",0.)
+		stand.canopy.set_shader_parameter("clear_lens","fly_grid" not in args)
 	print("Creek local viewer · ground ",blades," · spruce ",pine_ok," · oak ",oak_ok)
 	return blades or pine_ok or oak_ok
 

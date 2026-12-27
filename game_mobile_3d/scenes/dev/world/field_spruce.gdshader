@@ -24,6 +24,14 @@ uniform bool has_tips=false;
 uniform sampler2D oak_tips : source_color,filter_nearest_mipmap,repeat_disable;
 uniform bool follow;
 uniform bool eye_level=false;
+uniform bool clear_lens=false;
+float leaf_screen(vec2 pixel){
+    // Static screen coordinates shared by every nested shell. Avoid
+    // temporal jitter or the need for a transparent pass in Mobile.
+    vec2 cell=floor(pixel);
+    cell+=floor(cell/7.)*vec2(19.,43.);
+    return fract(52.9829189*fract(dot(cell,vec2(.06711056,.00583715))));
+}
 varying float height;
 varying float family;
 varying vec3 site;
@@ -77,9 +85,14 @@ void fragment(){
    if(!follow){
        // A walker can approach the bark but never fly through it. Distance
        // to the eye stays fixed during a pan, unlike camera-space depth.
+       bool flying=clear_lens && leaf && !eye_level;
        float cover=eye_level?(leaf?smoothstep(.84,1.68,length(VERTEX)):smoothstep(.085,.215,length(VERTEX))):
-                             smoothstep(.98,leaf?3.15:1.45,-VERTEX.z);
-       if(threshold(FRAGCOORD.xy)>cover)discard;
+                             smoothstep(flying?2.11:.98,leaf?3.15:1.45,-VERTEX.z);
+       if(cover<=0.)discard;
+       if(cover<1.){
+           float gate_lens=flying?leaf_screen(FRAGCOORD.xy):threshold(FRAGCOORD.xy);
+           if(gate_lens>cover)discard;
+       }
    }
    if(follow && site.y>walker.y+.54){
        if(behind_crown(site-walker,mat3(VIEW_MATRIX),FRAGCOORD.xy))discard;
