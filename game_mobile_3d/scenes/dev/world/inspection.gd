@@ -185,6 +185,16 @@ func pose(w,entry):
 	w.street.pitch=-asin(diff.normalized().y)
 	w.valley.refresh(w.fly,true)
 const MILL_BLOCK={
+	"ambulance_lane":[-119,2,3,-122,1.4,-23],
+	"ambulance_canopy":[-115,2.38,-15,-124,1.6,-23],
+	"ambulance_back":[-128,5.1,-34.8,-122,1,-22],
+	"ambulance_yard":[-105,22,-27,-137,0,-10],
+	"ambulance_jade":[-119.6,0,-14],
+	"arrival":[-153,1.61,-1,-161,1,-7],
+	"dropoff":[-141,1.63,-6,-152,1.65,-9],
+	"clinic_foot":[-151,1.57,16,-150,1.6,-9],
+	"clinic_map":[-148,65,-13,-148,0,-13.5],
+	"forecourt":[-177,8,20,-151,0,6],
 	"clinic_strip":[-187,37,48,-125,0.8,-2],
 	"clinic_flight":[-105,73,5,-125,0,-5],
 	"clinic_axis":[-111,24,45,-135,1,-4],

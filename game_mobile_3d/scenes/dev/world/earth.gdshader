@@ -439,7 +439,7 @@ void fragment(){
         ao*=1.-contact;
         if(flower_contact>0. && stamp.z>0.){
            float bed=flower_bed(stamp.zw,pos,sun_axis,day);
-           ao*=1.-flower_contact*weight*bed*(1.-contact);
+           ao*=1.-min(.76,flower_contact*weight*bed*(1.-contact));
         }
     }
  }
