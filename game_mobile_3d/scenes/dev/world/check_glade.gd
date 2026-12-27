@@ -12,6 +12,14 @@ func run():
 		quit(1)
 		return
 	var args=OS.get_cmdline_user_args()
+	if "stands" in args:
+		for key in world.valley.flora.stands:
+			for t in world.valley.flora.stands[key]+world.valley.flora.outcrops.get(key,[]):
+				var p=t.origin
+				if (absf(p.x+316.)<8. and absf(p.z+504.)<7.) or (absf(p.x+362.)<6. and absf(p.z+503.)<10.):
+					print("Glade root ",p," kind ",world.valley.kind(p.x,p.z)," size ",t.basis.get_scale().y)
+		quit(0)
+		return
 	var failed=false
 	for ford in [false,true]:
 		if "both" not in args and ford!=("ford" in args):continue
