@@ -185,6 +185,14 @@ func pose(w,entry):
 	w.street.pitch=-asin(diff.normalized().y)
 	w.valley.refresh(w.fly,true)
 const MILL_BLOCK={
+	"briar_turn":[-697,10,-13,-682,0.4,-24],
+	"briar_roller":[-663.5,1.86,-12,-663.4,1.4,-23.5],
+	"briar_bay":[-663.35,0,-15.8],
+	"briar_chain":[-661.6,2.2,-22.4,-664,1.94,-14],
+	"briar_in":[-690,2,21.2,-685,1.55,14.4],
+	"briar_wheel":[-651,2.09,11,-657,1,6],
+	"briar_grade":[-649,3.34,4,-653,1,-5],
+	"briar_stop":[-645,1.95,13,-648,1.55,18],
 	"briar_bill":[-662.4,1.53,-20.65,-659.57,0.6,-18.11],
 	"briar_tower":[-629,32,35,-664,2,-7],
 	"briar_rise":[-690,21,-42,-666,0.8,-7],
