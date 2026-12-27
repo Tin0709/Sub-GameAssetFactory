@@ -1243,6 +1243,9 @@ func run(w,path):
 			var data=preload("forest_clock.gd").blade_profile(plant)
 			print("STALK ",i," ",data)
 		return
+	if "ridge_scan" in w.args:
+		await ridge_scan(w,path)
+		return
 	if "hill_air" in w.args:
 		for tag in ["high","rim","slope","ridge","knob","lawn"]:
 			var y=w.valley.ground(-421.,-498.)+23.
@@ -2851,10 +2854,64 @@ func jade_grass_view(w,view):
 	w.street.pitch=.73
 	w.set_hour(720)
 
+func ridge_scan(w,path):
+	# Keep the camera and native sky shader. A second, ungraded pass
+	# measures just the far edge without roofs, trees, fog or star points.
+	pose(w,w.VIEWS[4][2])
+	w.set_hour(1180)
+	await wait_frames(25)
+	await snap(w,path,"houses")
+	w.manual=true
+	var cam=w.camera
+	var material=cam.environment.sky.sky_material
+	var shader=Shader.new()
+	var src=material.shader.code
+	var needle="float back=1.-smoothstep(far_top-border,far_top+border,v.y);"
+	assert(needle in src)
+	shader.code=src.replace("void sky(){","void sky(){float edge=0.;").replace(needle,needle+" edge=back;").replace("COLOR=color;","COLOR=vec3(edge);")
+	var outline=ShaderMaterial.new()
+	outline.shader=shader
+	outline.set_shader_parameter("hollows",3.)
+	var plain=Environment.new()
+	plain.background_mode=Environment.BG_SKY
+	plain.sky=Sky.new()
+	plain.sky.sky_material=outline
+	cam.cull_mask=0
+	cam.compositor=null
+	cam.environment=plain
+	cam.set_perspective(48.,.1,710.)
+	var worst=0
+	var flagged=0
+	var measures=0
+	for i in 6:
+		cam.basis=Basis(Vector3.UP,TAU*i/6.)
+		await wait_frames(5)
+		var pic=w.get_viewport().get_texture().get_image()
+		var last=-1
+		var top=0
+		for x in range(8,pic.get_width()-8):
+			var lo=0
+			var hi=pic.get_height()/2
+			while hi>lo+1:
+				var mid=(hi+lo)/2
+				if pic.get_pixel(x,mid).r>.4:hi=mid
+				else:lo=mid
+			assert(hi>pic.get_height()/6 and hi<pic.get_height()/2-4)
+			if last>=0:
+				var jump=absi(hi-last)
+				top=maxi(top,jump)
+				if jump>=6:flagged+=1
+				measures+=1
+			last=hi
+		print("ARC ",i," jump ",top)
+		worst=maxi(top,worst)
+	print("ARC peak ",worst," flags ",flagged," across ",measures)
+	if flagged>0:push_error("Broken sky ridge at a shared lattice corner")
+
 func fan_motion(w,path):
 	var field=w.valley.flora.viewer
 	if not field or not field.blades:
-		if "sod_delta" not in w.args:
+		if "sod_delta" not in w.args and "water_delta" not in w.args:
 			push_error("fan_motion requires the local blade viewer")
 			return
 	else:still_grass(field)

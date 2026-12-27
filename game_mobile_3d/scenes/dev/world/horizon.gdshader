@@ -14,7 +14,12 @@ uniform bool forest_irradiance=false;
 uniform vec3 center;
 uniform vec3 vertical;
 uniform vec3 horizontal;
-float hash21(vec2 v){return fract(sin(dot(v,vec2(16.42,72.13)))*1478.14);}
+// Two adjacent cells must evaluate their shared corner identically. Keep
+// the integer lattice exact until after the dot, before the sine hash.
+float hash21(vec2 v){
+ int phase=int(v.x)*1642+int(v.y)*7213;
+ return fract(sin(float(phase)*.01)*1478.14);
+}
 float mist(vec2 uv){
  vec2 cell=floor(uv);
  vec2 s=smoothstep(vec2(0.),vec2(1.),fract(uv));
