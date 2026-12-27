@@ -163,11 +163,50 @@ func ground(x,z)->float:
 	return top[index(x,z)]
 func kind(x,z)->int:
 	return land[3*index(x,z)]
-func surface(key):
-	var field=park.shader and FIELD_BOUNDS.intersects(Rect2i(key,Vector2i(50,50)))
-	return mesh_for(read().to_vector3_array(),park if field else mat)
+# tiles.py appends four 50-quad skirts after the actual walkable faces.
+# They span two different approximations of the same height, never two
+# neighbouring detailed tiles. Draw only on the moving near/far boundary.
+const ACROSS=[Vector2i(0,-50),Vector2i(0,50),Vector2i(-50,0),Vector2i(50,0)]
+const SIDE_VERTS=50*4
+var rim_data={}
+var rim_node:MeshInstance3D
+var rim_dirty=false
+var old_rims="--fixed-skirts" in OS.get_cmdline_user_args()
 
-func mesh_for(v:PackedVector3Array,material:Material):
+func refresh_rim():
+	if not rim_dirty:return
+	rim_dirty=false
+	var strip:=PackedVector3Array()
+	for key in rim_data:
+		for side in ACROSS.size():
+			var other=key+ACROSS[side]
+			if sizes.has(other) and not near.has(other):
+				strip.append_array(rim_data[key][side])
+	if strip.is_empty():
+		if rim_node:rim_node.hide()
+		return
+	if not rim_node:
+		rim_node=mesh_for(strip,mat)
+		rim_node.name="MixedDetailBoundary"
+	else:
+		rim_node.mesh=panels(strip)
+		rim_node.show()
+
+func surface(key,detail:=false):
+	var field=park.shader and FIELD_BOUNDS.intersects(Rect2i(key,Vector2i(50,50)))
+	var v=read().to_vector3_array()
+	if detail and not old_rims:
+		var edges=[]
+		var first=v.size()-SIDE_VERTS*4
+		for side in ACROSS.size():
+			var start=first+side*SIDE_VERTS
+			edges.append(v.slice(start,start+SIDE_VERTS))
+		v.resize(first)
+		rim_data[key]=edges
+		rim_dirty=true
+	return mesh_for(v,park if field else mat)
+
+func panels(v:PackedVector3Array):
 	var a=[]
 	a.resize(Mesh.ARRAY_MAX)
 	a[Mesh.ARRAY_VERTEX]=v
@@ -177,8 +216,11 @@ func mesh_for(v:PackedVector3Array,material:Material):
 	a[Mesh.ARRAY_INDEX]=indices.slice(0,v.size()/4*6)
 	var m=ArrayMesh.new()
 	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,a)
+	return m
+
+func mesh_for(v:PackedVector3Array,material:Material):
 	var node=MeshInstance3D.new()
-	node.mesh=m
+	node.mesh=panels(v)
 	node.material_override=material
 	add_child(node)
 	return node
@@ -211,7 +253,7 @@ func contact(key,step:int):
 func populate(key):
 	if grouped:contact(key,1)
 	file.seek(sizes[key])
-	var n=surface(key)
+	var n=surface(key,true)
 	near[key]=n
 	far[key].hide()
 	var body=StaticBody3D.new()
@@ -238,6 +280,7 @@ func refresh(pos:Vector3,force=false):
 			if here.distance_to(Vector2(key)+Vector2(25,25))>164:
 				near[key].free()
 				near.erase(key)
+				if rim_data.erase(key):rim_dirty=true
 				hits.erase(key)
 				pending.erase(key)
 				far[key].show()
@@ -263,4 +306,5 @@ func refresh(pos:Vector3,force=false):
 				flora.plant(near[key],state[0])
 				pending.erase(key)
 		if not force and Time.get_ticks_usec()-start>=frame_budget_usec:break
+	refresh_rim()
 	last_stream=Time.get_ticks_usec()-start

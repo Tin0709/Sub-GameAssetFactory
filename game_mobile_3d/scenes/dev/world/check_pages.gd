@@ -7,7 +7,7 @@ func audit():
 	root.add_child(v)
 	v.setup("World")
 	var poses=[Vector3(-899,0,-749),Vector3(1099,0,-749),Vector3(1099,0,749),Vector3(-899,0,749),
-		Vector3(-201,0,-97),Vector3(-155,0,-105),Vector3(-105,0,-82),Vector3(-70,0,-122),Vector3(500,0,650)]
+		Vector3(-201,0,-97),Vector3(-155,0,-105),Vector3(-105,0,-82),Vector3(-70,0,-122),Vector3(500,0,650),Vector3(614,16,405)]
 	for i in range(-340,372,19):poses.append(Vector3(i,0,sin(i*.023)*96.))
 	var checks=0
 	for point in poses:
@@ -20,6 +20,17 @@ func audit():
 			assert(detailed==v.hits.has(key))
 			if detailed:assert(v.far.has(key) and not v.far[key].visible)
 			checks+=1
+		if not v.old_rims:
+			var joins=0
+			assert(v.near.size()==v.rim_data.size())
+			for key in v.near:
+				for direction in v.ACROSS:
+					if v.sizes.has(key+direction) and not v.near.has(key+direction):joins+=1
+			assert(v.rim_node.mesh.surface_get_array_len(0)==joins*v.SIDE_VERTS)
+			if point.x==614:
+				assert(v.near.has(Vector2i(550,400)) and v.near.has(Vector2i(600,400)))
+				for vertex in v.rim_node.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]:
+					assert(vertex.x!=600. or vertex.z<425. or vertex.z>430.)
 		await process_frame
 	print("PASS ",checks," unique terrain covers including park, partial page, corners and moving origin")
 	quit()
