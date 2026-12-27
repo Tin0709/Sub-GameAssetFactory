@@ -45,6 +45,8 @@ func run():
 	await scene_changed
 	var valley=current_scene.valley
 	var rocks=0
+	var intrusions=0
+	var stones=valley.flora.herbs[18].surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
 	var pools=0
 	var reeds=0
 	var clusters=0
@@ -101,12 +103,27 @@ func run():
 					errors+=1
 				if id==18:
 					var size=t.basis.get_scale()
+					if valley.flora.wet_stones:
+						var mark=valley.flora.stone_contact(p)
+						if absf(p.y+mark.r-face)>.0001 or (mark.g>.5)!=(valley.land[index+1]>=64):errors+=1
 					if p.y-.84*size.y>bed or p.y+.403*size.y<face or still:errors+=1
+					for vertex in stones:
+						var point=t*vertex
+						if point.y<face-.041:continue
+						var adj=valley.index(point.x,point.z)
+						if adj==index/3:continue
+						var is_water=valley.land[adj*3]==4
+						var neighbor=valley.top[adj]+(roundf((valley.land[adj*3+2]-128.)/34.)*.5-.05 if is_water else 0.)
+						if not is_water or absf(face-neighbor)>.1:
+							if intrusions<3:print("LIP ",p," ",face," ",neighbor)
+							intrusions+=1
+							break
 					rocks+=1
 				else:
 					if absf(bed-p.y)>.001 or depth>.51:errors+=1
 					if still:pools+=1
 					else:reeds+=1
 		if errors>previous_errors:print("BANK FAULT ",tile)
-	print("BANKS ",clusters," stone ",rocks," pool ",pools," moving ",reeds," saplings ",saplings," errors ",errors)
+	if valley.flora.wet_stones:errors+=intrusions
+	print("BANKS ",clusters," overlaps ",intrusions," stone ",rocks," pool ",pools," moving ",reeds," saplings ",saplings," errors ",errors)
 	quit(int(errors>0 or rocks<10 or pools<10 or saplings<20 or reeds<10))

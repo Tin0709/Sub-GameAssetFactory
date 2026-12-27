@@ -94,10 +94,10 @@ static func stone(st:SurfaceTool,center:Vector3,extent:Vector3,paint:Color,cap:C
 
 # Small scree stays under one cell across any rotation. Low, truncated
 # faces read differently from the sandstone beds and take no collision.
-static func chip(st:SurfaceTool,origin:Vector3,span:Vector3,rock:Color,top:Color):
+static func chip(st:SurfaceTool,origin:Vector3,span:Vector3,rock:Color,top:Color,wet:=false):
 	var ring=[Vector3(-.51,0.,-.28),Vector3(.15,0.,-.47),Vector3(.55,0.,-.23),
 		Vector3(.45,0.,.38),Vector3(-.13,0.,.51),Vector3(-.48,0.,.22)]
-	st.set_uv(Vector2(-1.,0.))
+	st.set_uv(Vector2(-2. if wet else -1.,0.))
 	for j in 6:
 		var a=ring[j]*span
 		var b=ring[(j+1)%6]*span

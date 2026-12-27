@@ -36,6 +36,9 @@ void vertex(){
 #endif
  p=(MODEL_MATRIX*vec4(VERTEX,1.)).xyz;
  axis=normalize(mat3(MODEL_MATRIX)*NORMAL);
+#ifndef TREE_CROWN
+ if(blade < -1.5)UV=vec2(INSTANCE_CUSTOM.g,p.y-MODEL_MATRIX[3].y-INSTANCE_CUSTOM.r);
+#endif
  if(blade>.5 && blade<1.5){
     tint*=mix(vec3(root_gain),tip_gain,UV.y);
  }else if(blade>1.5 || (blade>-.5 && (blade<-.1 || tint.g>tint.r*1.15))){
@@ -100,6 +103,13 @@ void fragment(){
        vec3 shard=tint*vec3(.98,1.04,1.31);
        vec3 patina=vec3(.122,.189,.037)*(1.+1.16*chip.a);
        ALBEDO=mix(shard,patina,growth*.81)*(.75+.34*bed+.18*stripe+1.19*chip.b-.23*joint+.085*v);
+    }
+    if(blade < -1.5){
+       float above=UV.y+v*.048+tile*.037;
+       float wet=1.-smoothstep(.028,.129,above);
+       float crest=1.-smoothstep(.008,.042,abs(above));
+       ALBEDO*=mix(vec3(1.),vec3(.39,.58,.66),wet);
+       ALBEDO=mix(ALBEDO,vec3(.51,.66,.62),crest*clamp(.25+.48*UV.x+v,0.,.85));
     }
 #endif
  }else if(blade>1.5){

@@ -110,6 +110,7 @@ func run(w,path):
 	if "waterline" in w.args:
 		var cameras={"cut":[617,7.68,422,673,9.,463],"plain":[671,43,489,595,5.,427],
 			"seed":[586,8.45,429,589,7.,430],"loop":[403,11,291,404,-1.,319],
+			"shelf":[-574.1,.35,-289.4,-577.,-2.,-290.],
 			"bar":[229,3.4,-129,245,-1.3,-136],"pond":[436,18,337,401,0.,312],
 			"ford":[256,32,-90,210,-2,-138]}
 		for mark in ["pier","lily","oxbow","timbers","cove","deck","reed","spill","open"]:cameras[mark]=STILL[mark]

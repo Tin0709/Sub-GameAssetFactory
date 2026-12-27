@@ -4,6 +4,7 @@ const OUTCROP=7
 const Deadfall=preload("deadfall.gd")
 var damp_wood=false
 var log_shadows=false
+var wet_stones=false
 var map
 var outcrops={}
 const FloorPrint=preload("woodland_floor.gd")
@@ -22,6 +23,7 @@ var cursor=Vector2.INF
 var overview=Node3D.new()
 var skyline=ShaderMaterial.new()
 var herbs=[]
+var slab_caps:=PackedVector3Array()
 var viewer
 var borders=preload("yard_borders.gd").new()
 var yard_cuts={}
@@ -167,6 +169,7 @@ func setup(m,t):
 	bark_pass=false
 	damp_wood=m.mode=="World" and "--plain-logs" not in OS.get_cmdline_user_args()
 	log_shadows=damp_wood and "timber_shadow" in args
+	wet_stones=printed and m.mode=="World" and "old_stream" not in args and "dry_stones" not in args
 	var wood=Deadfall.new() if damp_wood else null
 	for k in 18:
 		if damp_wood and k in [13,16]:
@@ -252,10 +255,12 @@ func setup(m,t):
 	# through the bed even at the highest accepted water depth.
 	batch=SurfaceTool.new()
 	batch.begin(Mesh.PRIMITIVE_TRIANGLES)
-	Ecology.chip(batch,Vector3(0,-.405,.04),Vector3(.84,1.01,.74),Color("56554b"),Color("94907b"))
-	Ecology.chip(batch,Vector3(.229,-.324,-.32),Vector3(.41,.67,.322),Color("575446"),Color("af9c7c"))
+	Ecology.chip(batch,Vector3(0,-.405,.04),Vector3(.84,1.01,.74),Color("56554b"),Color("94907b"),wet_stones)
+	Ecology.chip(batch,Vector3(.229,-.324,-.32),Vector3(.41,.67,.322),Color("575446"),Color("af9c7c"),wet_stones)
 	var shingle=batch.commit()
 	shingle.surface_set_material(0,mat)
+	for pt in shingle.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]:
+		if pt.y>0. and not slab_caps.has(pt):slab_caps.append(pt)
 	herbs.append(shingle)
 	harvest.survey(self)
 	herbs.append(harvest.windrow(mat))
@@ -674,7 +679,9 @@ func seed_strip(key:Vector2i,state:Array,rows:int=10):
 						pos.z+=float(((slab>>21)&15)-8)*.025
 						var basis:=Basis(Vector3.UP,(slab>>8&7)*PI*.25).scaled(Vector3(wide*(1.07+.052*((slab>>25)&7)),size_y,wide*.84))
 						if not groups.has(18):groups[18]=[]
-						groups[18].append(Transform3D(basis,pos))
+						var slab_transform=Transform3D(basis,pos)
+						if wet_stones:slab_transform=fit_riffle(slab_transform,heights[idx]+bed_depth)
+						groups[18].append(slab_transform)
 						continue
 				if level==158 or level==162 or level==192:
 					var b:=hash(Vector2i(x,z))
@@ -828,8 +835,13 @@ func plant(n,groups):
 		var mm=MultiMesh.new()
 		mm.transform_format=MultiMesh.TRANSFORM_3D
 		mm.mesh=herbs[id]
+		mm.use_custom_data=wet_stones and id==18
 		mm.instance_count=groups[id].size()
-		for i in mm.instance_count:mm.set_instance_transform(i,groups[id][i])
+		for i in mm.instance_count:
+			var transform:Transform3D=groups[id][i]
+			mm.set_instance_transform(i,transform)
+			if mm.use_custom_data:
+				mm.set_instance_custom_data(i,stone_contact(transform.origin))
 		var node=MultiMeshInstance3D.new()
 		node.multimesh=mm
 		node.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -837,3 +849,33 @@ func plant(n,groups):
 		node.visibility_range_end=95.
 		node.visibility_range_end_margin=10.
 		n.add_child(node)
+
+# Relative height for precision. All gravel instances are rooted in running water.
+func stone_contact(p:Vector3)->Color:
+	var i=map.index(p.x,p.z)
+	var depth=roundf((map.land[3*i+2]-128.)/34.)*.5-.05
+	return Color(map.top[i]+depth-p.y,1. if map.land[3*i+1]>=64 else 0.,0.,0.)
+
+# A pair of gravel caps can share a pool but should never project
+# through a falling sheet. Slide into the cell, then trim only if needed.
+func fit_riffle(t:Transform3D,level:float)->Transform3D:
+	var center=t.origin.floor()+Vector3(.5,0.,.5)
+	var crosses_lip:=false
+	var lo:=Vector2.ZERO
+	var hi:=Vector2.ZERO
+	for tip in slab_caps:
+		var v=t.basis*tip
+		var q=Vector2(v.x,v.z)
+		lo=lo.min(q)
+		hi=hi.max(q)
+		var i=map.index(t.origin.x+q.x,t.origin.z+q.y)
+		if map.land[3*i]!=4 or absf(map.top[i]+roundf((map.land[3*i+2]-128.)/34.)*.5-.05-level)>.1:
+			crosses_lip=true
+	if not crosses_lip:return t
+	var span=hi-lo
+	var scale_xz=minf(1.,.924/maxf(span.x,span.y))
+	t.basis=t.basis.scaled(Vector3(scale_xz,1.,scale_xz))
+	var shift=-(hi+lo)*.5*scale_xz
+	t.origin.x=center.x+shift.x
+	t.origin.z=center.z+shift.y
+	return t
