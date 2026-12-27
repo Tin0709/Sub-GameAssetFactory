@@ -92,6 +92,16 @@ void fragment(){
     float bed=texture(fleck,face*vec2(.028,.064)).r;
     float stripe=texture(fleck,face*vec2(.016,.15)).r;
     ALBEDO=tint*(.68+.45*bed+.26*stripe+.17*v);
+#ifndef TREE_CROWN
+    if(cut_stone){
+       vec4 chip=texture(slab_ink,q*.125)-.502;
+       float joint=smoothstep(.19,.30,-chip.b);
+       float growth=smoothstep(.27,.51,axis.y*.35+chip.r+tile*.39);
+       vec3 shard=tint*vec3(.98,1.04,1.31);
+       vec3 patina=vec3(.122,.189,.037)*(1.+1.16*chip.a);
+       ALBEDO=mix(shard,patina,growth*.81)*(.75+.34*bed+.18*stripe+1.19*chip.b-.23*joint+.085*v);
+    }
+#endif
  }else if(blade>1.5){
     float fan=texture(spray,UV-vec2(2.,0.)).r;
     if(fan<.38)discard;

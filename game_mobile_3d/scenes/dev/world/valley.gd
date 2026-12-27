@@ -175,6 +175,29 @@ func woodline(margin:bool):
 	sheet.generate_mipmaps()
 	return ImageTexture.create_from_image(sheet)
 
+# Use only the renderer's rock pixels. The original green channel is
+# quantised lee shelter. Store its three levels above four edge trits.
+# Blue is unused on rock and records the real top, even on a tall drop.
+func paint_shelves(data:PackedByteArray)->int:
+	var count:=0
+	var stride:=span.x
+	var at:=data.find(15)
+	while at>=0:
+		if at%3==0:
+			var idx:=at/3
+			var high:=top[idx]
+			var code:=mini(2,roundi(data[at+1]/107.))*81
+			var bit:=1
+			for other in [idx-1 if idx%stride>0 else idx,idx+1 if idx%stride<stride-1 else idx,idx-stride if idx>=stride else idx,idx+stride if idx+stride<top.size() else idx]:
+				var gap:float=top[other]-high
+				if absf(gap)>.31:code+=bit if gap>0. else bit*2
+				bit*=3
+			data[at+1]=code
+			data[at+2]=clampi(128+roundi(high*2.),0,255)
+			count+=1
+		at=data.find(15,at+1)
+	return count
+
 func upload_survey(plan):
 	# Upload once, after both the canopy and building passes.
 	var data:PackedByteArray=land
@@ -184,6 +207,16 @@ func upload_survey(plan):
 		if "--no-plot-shade" in OS.get_cmdline_user_args() or mode!="World":data=land.duplicate()
 		place_roots(data)
 	var args=OS.get_cmdline_user_args()
+	if mode=="World" and mat.shader.code.contains("#define HOMESTEAD") and "plain_rock" not in args:
+		var start=Time.get_ticks_usec()
+		var total=paint_shelves(data)
+		var style=1. if "honey_rock" in args else 2. if "blue_rock" in args else 3.
+		for ground in [mat,park]:
+			ground.set_shader_parameter("shelves",style)
+		if style==3.:
+			flora.mat.set_shader_parameter("slab_ink",mat.get_shader_parameter("relief"))
+			flora.mat.set_shader_parameter("cut_stone",true)
+		print("Shelves ",total," us ",Time.get_ticks_usec()-start)
 	if mode=="World" and mat.shader.code.contains("#define HOMESTEAD") and "square_woods" not in args:
 		var start=Time.get_ticks_usec()
 		var version=1. if "woods_wash" in args else 2. if "woods_patches" in args else 3.

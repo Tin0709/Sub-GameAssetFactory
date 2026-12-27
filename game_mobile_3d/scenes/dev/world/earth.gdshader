@@ -74,6 +74,7 @@ vec3 paint_shale(vec3 color,float value){
 #ifdef HOMESTEAD
 uniform sampler2D thicket : filter_linear_mipmap,repeat_disable;
 uniform float woodline=0.;
+uniform float shelves=0.;
 float root_distance(vec2 local,float byte_code){
  float q=byte_code-240.;
  vec2 origin=(vec2(mod(q,4.),floor(q*.25))+.5)*.25;
@@ -128,7 +129,15 @@ void fragment(){
  float recess=0.;
  float lip=0.;
  float code=round(loc.g*255.);
- if(bank && code>0. && code<243. && abs(n.y)>.52){
+ bool ledged=bank;
+#ifdef HOMESTEAD
+ if(k==15 && shelves>0.){
+    ledged=true;
+    ao=1.-floor(code/81.)*.1;
+    code=mod(code,81.);
+ }
+#endif
+ if(ledged && code>0. && code<243. && abs(n.y)>.52){
     // Adjacent uphill faces absorb light, only the exposed shoulders catch it.
     // Encoded before cutting into cells, so neither effect sees a chunk edge.
     vec2 at=fract(p.xz);
@@ -534,6 +543,47 @@ void fragment(){
    variation+=.086*smoothstep(.27,.4,ledge)-.19*seam;
    float lichen=mottled*.54+broad*.38+patchwork*.57+.11*max(n.y,0.);
    dye=mix(dye,vec3(.414,.489,.232),smoothstep(.105,.339,lichen)*.79);
+#ifdef HOMESTEAD
+   if(shelves>0.){
+      // Drop from the surveyed surface, never from a repeating band.
+      float drop=max(0.,(.5*(round(loc.b*255.)-128.)-p.y));
+      float catch_light=(1.-smoothstep(.025,.16,drop))*step(abs(n.y),.42);
+      float level=floor((p.y-dip+.12*ink.b+.14*mottled)*16.)/16.;
+      float course=fract(level/3.75);
+      vec2 tablet=shelves>2.5?vec2(.061,.092):vec2(.043,.072);
+      vec4 chip=texture(relief,plane*tablet)-.502;
+      float vein=chip.b*.71+ink.b*.54+ink.a*.18;
+      float band=smoothstep(.24,.33,course)-smoothstep(.48,.57,course);
+      float split=1.-smoothstep(.012,.044,abs(course-.651)+ink.b*.04);
+      float glint=smoothstep(.63,.67,course)-smoothstep(.69,.74,course);
+      float pocket=smoothstep(.02,.28,patchwork*.41+broad*.63+chip.r*.46);
+      vec3 slate=mix(vec3(.362,.391,.478),vec3(.552,.544,.537),.56+chip.b+pocket*.24);
+      if(shelves<1.5)slate=mix(slate,vec3(.704,.542,.389),.32+.21*broad);
+      vec3 sand=mix(vec3(.645,.503,.351),vec3(.674,.588,.482),step(1.5,shelves));
+      if(shelves>2.5){
+         // Iron staining fades away from the farm escarpment into the blue cut.
+         float rust=smoothstep(-530.,-60.,p.z);
+         slate+=vec3(.064,.028,-.016)*(.35+rust*.65+.33*pocket);
+         sand=vec3(.698,.582,.422);
+         vein=chip.b*.48+ink.b*.57+ink.a*.12;
+      }
+      dye=mix(slate,sand,band*(.45+.61*broad+.31*chip.b));
+      dye=paint_shale(dye,vein);
+      float wet=broad*.35+patchwork*.67+ink.r*.36+chip.r*.66+mottled*.18+.13*max(n.y,0.);
+      float moss=smoothstep(.088,.234,wet+.07*split+.08*recess);
+      vec3 olive=mix(vec3(.234,.343,.207),vec3(.589,.647,.249),.45+chip.r+ink.a);
+      if(shelves>2.5){
+         float patch=patchwork*.57+broad*.48+ink.r*.42+chip.r*.55;
+         float spill=1.-smoothstep(.025,.54,drop-patch*.69);
+         moss=smoothstep(.134,.274,patch+.141*spill+.085*recess+.05*split);
+         olive=mix(vec3(.258,.367,.214),vec3(.612,.69,.253),.36+chip.r+ink.a+.24*spill);
+      }
+      dye=mix(dye,olive,moss*.88);
+      variation=grain*.026+mottled*.043+broad*.105+patchwork*.118+ledge*.042;
+      variation+=.078*glint-.215*split+.11*catch_light;
+      NORMAL=mat3(VIEW_MATRIX)*normalize(n+vec3(0.,.38*catch_light,0.));
+   }
+#endif
  }
  if(k==1 && grain>.37 && mottled>.09)dye=mix(dye,vec3(.58,.395,.165),.65);
  if(k==12){

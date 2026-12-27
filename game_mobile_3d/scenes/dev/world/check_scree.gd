@@ -10,6 +10,30 @@ func run():
 	var chips=0
 	var errors=0
 	var fans=0
+	var pixels:PackedByteArray=v.land.duplicate()
+	var count=v.paint_shelves(pixels)
+	var shelves:=0
+	var edges:=0
+	for idx in v.top.size():
+		var at=3*idx
+		if v.land[at]!=15:
+			if v.land[at+1]!=pixels[at+1] or v.land[at+2]!=pixels[at+2]:errors+=1
+			continue
+		var x=idx%v.span.x+v.offset.x
+		var z=idx/v.span.x+v.offset.y
+		var y=v.ground(x,z)
+		if absf(.5*(pixels[at+2]-128)-y)>.001:errors+=1
+		var code=int(pixels[at+1])
+		for dir in [Vector2i.LEFT,Vector2i.RIGHT,Vector2i.UP,Vector2i.DOWN]:
+			var diff=v.ground(x+dir.x,z+dir.y)-y
+			var digit=1 if diff>.31 else 2 if diff<-.31 else 0
+			if digit>0:edges+=1
+			if code%3!=digit:errors+=1
+			code/=3
+		if absf(code*.1-float(v.land[at+1])*.23/255.)>.06:errors+=1
+		shelves+=1
+	if count!=shelves or edges==0:errors+=1
+	print("STONE ",shelves," seams ",edges," errors ",errors)
 	for key in v.flora.outcrops:
 		for ledge in v.flora.outcrops[key]:
 			var p=ledge.origin
