@@ -32,6 +32,19 @@ func run():
 	var placed={}
 	var with_local="study" in OS.get_cmdline_user_args()
 	if with_local and (not woods.viewer or not woods.viewer.blades or not woods.viewer.pine_ok):failed+=1
+	if with_local and woods.viewer and woods.viewer.blades and woods.mowing>0:
+		var trimmed=0
+		for key in woods.yard_cuts:
+			var stamps=woods.yard_cuts[key]
+			for i in stamps.size():
+				if stamps[i]==0:continue
+				var idx=valley.index(key.x+i%50,key.y+i/50)*3
+				var k=valley.land[idx]
+				if k not in [0,2,13] or (k==13 and valley.land[idx+2]==0):failed+=1
+				if k!=13 and valley.land[idx+2]>=189:failed+=1
+				trimmed+=1
+		if trimmed==0:failed+=1
+		print("Yard margins ",trimmed," tiles ",woods.yard_cuts.size())
 	for cell in valley.sizes:
 		if posmod(hash(cell),17)!=0:continue
 		var slices=[{},0,0]

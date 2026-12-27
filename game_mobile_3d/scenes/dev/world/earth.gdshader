@@ -75,6 +75,7 @@ vec3 paint_shale(vec3 color,float value){
 uniform sampler2D thicket : filter_linear_mipmap,repeat_disable;
 uniform float woodline=0.;
 uniform float shelves=0.;
+uniform bool lawn_edge=false;
 float root_distance(vec2 local,float byte_code){
  float q=byte_code-240.;
  vec2 origin=(vec2(mod(q,4.),floor(q*.25))+.5)*.25;
@@ -409,6 +410,19 @@ void fragment(){
     float verge=stored>=20?float(stored-20)/7.:loc.b;
     float warmth=smoothstep(.07,.51,broad+patchwork*.53);
     dye=mix(dye,mix(pigments[0],vec3(.714,.703,.319),warmth*.49),verge*.96);
+#ifdef HOMESTEAD
+    if(lawn_edge && verge>0.){
+       // Let grass paint creep over the last cut swath. The packed
+       // plot address still drives contact, independent of the lawn.
+       float island=clamp(patchwork*.92+broad*.64+.29*mottled,-.59,.59);
+       float sun=smoothstep(-.29,.41,island+.29*ink.a+.18*ink.r);
+       vec3 outdoor=mix(lawn,seed_head,.6*sun);
+       outdoor=paint_turf(outdoor,ink.r*(.59+.73*sun),island);
+       float wear=smoothstep(.08,.95,verge+ink.a*.61+mottled*.32);
+       dye=mix(pigments[13],outdoor,wear);
+       variation=mix(variation,grain*.027+mottled*.073+broad*.091+patchwork*.112,wear);
+    }
+#endif
     if(stored>=20)ao=1.;
 #ifdef FORK_FIELD
     // Fork Field, north-facing. Mark the ground itself so painted lines

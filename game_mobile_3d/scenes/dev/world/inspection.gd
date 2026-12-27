@@ -80,6 +80,19 @@ func at_lamp(w,key):
 func run(w,path):
 	await wait_frames(14)
 	w.get_node("Interface").hide()
+	if "lawns" in w.args:
+		if "bare" in w.args:w.valley.show_nature(2)
+		var stops={"stoop":[-164.7,1.65,173.,-184.,1.89,157.],
+				"left":[-200,1.7,147,-186,2.,172],"turn":[-154,2.12,147,-172,3.,158],
+				"lane":[-173,11,130,-200,1.,176],"elm":[-174,28,109,-191,1.,165],
+				"porch":[-193,4.2,150,-178,1.5,181],"laurel":[-231,2.3,88,-224,.8,112],
+				"lawn":[-274,6.,86,-265,.2,101],"county":[-92,19,133,-68,.5,179]}
+		for key in stops:
+			pose(w,stops[key])
+			for h in ([390,720,1050,1260] if "hours" in w.args else [930]):
+				w.set_hour(h)
+				await snap(w,path,"%s-%04d"%[key,h])
+		return
 	if "air_levels" in w.args:
 		for row in [["shallow",-665,228,544,-69,3.,12],["hill",-243,44.18,-464,-89,3.,36],
 				["rise",-130,89,348,-55,8,22],["straight",-31,575,46,-29,0,42],

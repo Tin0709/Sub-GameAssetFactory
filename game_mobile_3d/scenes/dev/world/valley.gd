@@ -156,7 +156,7 @@ func place_roots(data:PackedByteArray)->int:
 
 # A 2 m swatch of woodland and dry-grass coverage. Use the CPU survey,
 # never a GPU read-back, so walking through a new page cannot change tint.
-func woodline(margin:bool,compact:bool):
+func woodline(margin:bool,compact:bool,lawns:bool):
 	var size=span/2
 	var pixels=PackedByteArray()
 	pixels.resize(size.x*size.y*2)
@@ -167,7 +167,7 @@ func woodline(margin:bool,compact:bool):
 			var k=land[point]
 			# Neutral padding prevents a gravel path from bleaching the
 			# woodland mask as if it were bright meadow grass.
-			pixels[dest]=255 if k==1 else 156 if margin and k>=3 else 0
+			pixels[dest]=255 if k==1 else 156 if margin and k>=3 and not (lawns and k==13) else 0
 			pixels[dest+1]=255 if k==2 else 0
 			dest+=2
 			point+=6
@@ -224,9 +224,11 @@ func upload_survey(plan):
 	if mode=="World" and mat.shader.code.contains("#define HOMESTEAD") and "square_woods" not in args:
 		var start=Time.get_ticks_usec()
 		var version=1. if "woods_wash" in args else 2. if "woods_patches" in args else 3.
-		var mass=woodline(version==3.,version==3. and "woods_path" not in args)
+		var mowing="straight_lawns" not in args and "mow_lanes" not in args and "mow_pockets" not in args
+		var mass=woodline(version==3.,version==3. and "woods_path" not in args,mowing)
 		for ground in [mat,park]:
 			ground.set_shader_parameter("thicket",mass)
+			ground.set_shader_parameter("lawn_edge",mowing)
 			ground.set_shader_parameter("woodline",version)
 		print("Woodline us ",Time.get_ticks_usec()-start)
 	mat.set_shader_parameter("survey",ImageTexture.create_from_image(Image.create_from_data(span.x,span.y,false,Image.FORMAT_RGB8,data)))

@@ -237,7 +237,7 @@ func bank_profile(ground:PackedByteArray,idx:int,stride:int,k:int)->int:
 		if cover>=3 and cover<=5:return 2
 	return 1
 
-func tuft(groups:Dictionary,k:int,p:Vector3,s:float,yaw:float,rim:bool,profile:int):
+func tuft(groups:Dictionary,k:int,p:Vector3,s:float,yaw:float,rim:bool,profile:int,kept:=1.):
 	var bits=hash(Vector2i(floori(p.x),floori(p.z)))
 	var kind=3+posmod(bits,6)
 	var scale=clampf(s,.75,1.14)
@@ -274,12 +274,14 @@ func tuft(groups:Dictionary,k:int,p:Vector3,s:float,yaw:float,rim:bool,profile:i
 		if drifts:
 			var strength=(.915 if profile==2 else .87 if profile==1 else .76) if rim else 1.
 			scale=(scale*.74+.303)*strength
+		scale*=kept
+		spread*=.4+.6*kept
 		var c=cos(yaw)*spread
 		var d=sin(yaw)*spread
 		groups[kind].append_array(PackedFloat32Array([c,0.,d,root.x,0.,scale,0.,root.y,-d,0.,c,root.z,phase,socket,0.,1.]))
 	else:
 		_layout._add_patch(groups[kind],_bounds[kind],root,yaw,Vector2(width,h),phase,0.)
-	if k in [4,0,2,14]:
+	if kept>.63 and k in [4,0,2,14]:
 		var wave=belt.get_noise_2d(p.x,p.z)
 		if wave>.13 and (bits&255)<smoothstep(.13,.38,wave)*189.:
 			var tone=drift.get_noise_2d(p.x,p.z)+float((bits>>9)&31)*.007-.11

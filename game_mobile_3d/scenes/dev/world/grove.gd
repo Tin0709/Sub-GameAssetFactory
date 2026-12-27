@@ -22,6 +22,8 @@ var overview=Node3D.new()
 var skyline=ShaderMaterial.new()
 var herbs=[]
 var viewer
+var yard_cuts={}
+var mowing=0
 func private_preview(body):
 	var args=OS.get_cmdline_user_args()
 	if not OS.has_feature("editor") or "bare" in args or "cp12-cover" in args:return
@@ -30,8 +32,50 @@ func private_preview(body):
 	add_child(layer)
 	if layer.open(body):
 		viewer=layer
-		if layer.blades:layer.link_ground(map.mat.get_shader_parameter("fleck"))
+		if layer.blades:
+			layer.link_ground(map.mat.get_shader_parameter("fleck"))
+			if map.mode=="World" and "straight_lawns" not in args:
+				mowing=1 if "mow_lanes" in args else 2 if "mow_pockets" in args else 3
+			if mowing>0:prepare_verges()
 	else:layer.free()
+
+# Small cut maps only in the residential corridors. Taper the unmown
+# meadow beyond the survey lawn, leaving mailboxes, driveways and paths
+# exactly where they are. Overlapping gardens share the closer cut.
+func prepare_verges():
+	for site in map.survey.lots:
+		var tag:String=site[0]
+		if not (tag.begins_with("Elm-") or tag.begins_with("Laurel-") or tag.begins_with("Mill-")):continue
+		var bx=int(site[1])
+		var bz=int(site[2])
+		var curb=143 if tag.begins_with("Elm-") else 84 if tag.begins_with("Laurel-") else 24
+		var depth=absi(curb-bz)
+		var side=signi(curb-bz)
+		var seed=hash(tag)&255
+		var extent=12.4+float(seed&7)*.51
+		for j in range(-17,depth-3):
+			var z=bz+side*j
+			for i in range(-25,26):
+				var x=bx+i
+				var idx=map.index(x,z)*3
+				var k:int=map.land[idx]
+				if k!=0 and k!=2 and not (k==13 and map.land[idx+2]>0):continue
+				if k!=13 and map.land[idx+2]>=189:continue
+				var drift=sin(float(x)*.21+float(z)*.34)+cos(float(z)*.41+seed)
+				var cut=extent+(2.1 if i<0 else -.7)+drift*1.57+smoothstep(.0,14.,j)*2.2
+				var keep=1.-smoothstep(cut-1.,cut+6.8,absf(i+.5))
+				if mowing>=2:
+					var stand=cos(x*.49+sin(z*.3))+sin(z*.38-x*.21)
+					keep*=.45+.54*smoothstep(-1.32,.41,stand)
+				keep*=smoothstep(-17.,-11.,j)
+				if keep<=.01:continue
+				var key=Vector2i(floori(x*.02),floori(z*.02))*50
+				if not yard_cuts.has(key):
+					var stamps=PackedByteArray()
+					stamps.resize(2500)
+					yard_cuts[key]=stamps
+				var at=(z-key.y)*50+x-key.x
+				yard_cuts[key][at]=maxi(yard_cuts[key][at],roundi(keep*255.))
 
 var batch=SurfaceTool.new()
 var bark_pass=false
@@ -427,6 +471,8 @@ func seed_strip(key:Vector2i,state:Array,rows:int=10):
 	if start==0:rng.seed=hash(key)+710
 	else:rng.state=state[2]
 	var end=mini(50,start+rows)
+	var cuts:PackedByteArray=yard_cuts.get(key,PackedByteArray())
+	var untended:=cuts.is_empty()
 	for j:int in range(start,end):
 		var line:=origin+j*stride
 		for i:int in 50:
@@ -434,6 +480,7 @@ func seed_strip(key:Vector2i,state:Array,rows:int=10):
 			var z=key.y+j
 			var idx:=line+i
 			var k:int=pixels[3*idx]
+			var cut:float=0. if untended else cuts[50*j+i]/255.
 			if k==13:
 				var weight:=pixels[3*idx+2]/255.
 				if weight>0.:
@@ -443,6 +490,11 @@ func seed_strip(key:Vector2i,state:Array,rows:int=10):
 						var angle:=float((bits>>8)&255)*.02454
 						var size:=.41+.42*weight+.001*float((bits>>16)&255)
 						var loc:=Vector3(x+.5,heights[idx],z+.5)
+						if not untended and viewer and viewer.blades:
+							if (bits&255)<weight*(189.-cut*126.):
+								if state.size()==3:state.append({})
+								viewer.tuft(state[3],4,loc,size,angle,false,0,maxf(.47,.54+.41*weight-.37*cut))
+							continue
 						if not groups.has(4):groups[4]=[]
 						groups[4].append(Transform3D(Basis(Vector3.UP,angle).scaled(Vector3(.89,size,.89)),loc))
 				continue
@@ -492,7 +544,7 @@ func seed_strip(key:Vector2i,state:Array,rows:int=10):
 					# Open short gaps along the same swaths as the taller fans.
 					if sin(x*.18+cos(z*.243))+cos(z*.133+x*.12)<-.81:continue
 					if state.size()==3:state.append({})
-					viewer.understory(state[3],x,z,heights[idx],pixels[3*idx+1]%81!=0)
+					if cut<.49:viewer.understory(state[3],x,z,heights[idx],pixels[3*idx+1]%81!=0)
 				continue
 			var y=heights[idx]
 			var p=Vector3(x+(.45 if row else .23+rng.randf()*.54),y,z+.24+rng.randf()*.52)
@@ -588,7 +640,8 @@ func seed_strip(key:Vector2i,state:Array,rows:int=10):
 				if state.size()==3:state.append({})
 				var on_edge=not sloped and pixels[3*idx]<=2 and pixels[3*idx+1]%81!=0
 				var profile=viewer.bank_profile(pixels,idx,stride,k) if on_edge else 0
-				viewer.tuft(state[3],k,p,s,yaw,on_edge,profile)
+				if cut>.61 and choice<.62*cut:continue
+				viewer.tuft(state[3],k,p,s,yaw,on_edge,profile,1.-(.55 if mowing==3 else .76)*cut)
 				continue
 			if not groups.has(k):groups[k]=[]
 			groups[k].append(Transform3D(Basis(Vector3.UP,yaw).scaled(Vector3(1.,s,1.)),p))
