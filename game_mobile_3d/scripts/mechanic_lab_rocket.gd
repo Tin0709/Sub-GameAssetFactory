@@ -1,0 +1,411 @@
+extends Node3D
+## Single-round shoulder launcher. One reusable flight and blast per lab.
+const LABEL := "Rocket Jumper"
+const TIP := Vector3(0, 0.72, 0)
+const STATS := {
+    "modes":["semi"], "capacity":1, "rpm":100.0, "aim":0.20, "rays":1,
+    "spread":{"move":0., "aim":0., "stand":0.},
+    "mag":{"empty":{"feed":1.25,"cooldown":1.65}},
+    "sequences":{"reload_empty":[[0.1,"reload_empty_0"],[0.72,"reload_empty_1"]]}
+}
+const PALETTE := ["281a18","473027","69452c","93613a","bc702d","df963c","ffc565","39343b","61575b","91827b","c7b5a0","fff0cf"]
+static func icon() -> Texture2D:
+    var image:=Image.create(24,24,false,Image.FORMAT_RGBA8)
+    for x in range(2,22):
+        var edge:=x<4 or x>19
+        for y in range(-3 if edge else -2,4 if edge else 2):
+            var k:=5 if edge else (3 if x<10 else (11 if x==17 else 8))
+            image.set_pixel(x,17-x/2+y,Color(PALETTE[k-int(y>0)]))
+        if x in [10,11,15,16]:
+            image.fill_rect(Rect2i(x,19-x/2,1,3),Color(PALETTE[2]))
+    return ImageTexture.create_from_image(image)
+
+static func model() -> Mesh:
+    var atlas:=Image.create(16,1,false,Image.FORMAT_RGBA8)
+    for k in PALETTE.size():
+        atlas.set_pixel(k,0,Color(PALETTE[k]))
+    var material:=StandardMaterial3D.new()
+    material.albedo_texture=ImageTexture.create_from_image(atlas)
+    material.texture_filter=BaseMaterial3D.TEXTURE_FILTER_NEAREST
+    material.roughness=0.69
+    var st:=SurfaceTool.new()
+    st.begin(Mesh.PRIMITIVE_TRIANGLES)
+    st.set_material(material)
+    # x across, y along barrel, z upwards. Stepped bronze rims frame a dark bore.
+    var parts: Array=[
+        [0,-0.85,0,0.37,0.08,0.37,4],[0,-0.896,0,0.27,0.015,0.27,1],
+        [0,-0.754,0,0.305,0.12,0.305,5],[0,-0.64,0,0.287,0.115,0.287,11],
+        [0,-0.533,0,0.27,0.10,0.27,4],[0,-0.45,0,0.236,0.08,0.236,7],
+        [0,-0.228,0,0.29,0.37,0.29,2],[0,-0.23,0.147,0.15,0.24,0.012,3],
+        [0,-0.022,0,0.26,0.05,0.26,7],[0,0.27,0,0.235,0.54,0.235,8],
+        [0,0.31,0.12,0.14,0.32,0.012,9],[0.12,0.22,0,0.014,0.36,0.21,4],
+        [0.13,0.22,0,0.012,0.14,0.09,11],[0.13,0.22,0.07,0.012,0.07,0.05,11],
+        [0,0.557,0,0.26,0.055,0.26,3],[0,0.61,0,0.28,0.07,0.28,5],
+        [0,0.646,0,0.31,0.025,0.31,0],[0,0.27,0.177,0.105,0.03,0.13,5],
+        [0,0.252,0.179,0.068,0.012,0.08,11],
+        [0,-0.218,-0.218,0.105,0.11,0.23,1],[-0.052,0.08,-0.208,0.12,0.105,0.22,2]]
+    for sign_i in [-1,1]:
+        parts.append([sign_i*0.152,0.68,0,0.056,0.08,0.248,4])
+        parts.append([0,0.68,sign_i*0.152,0.36,0.08,0.056,5])
+        parts.append([sign_i*0.147,-0.23,0.045,0.009,0.25,0.045,3])
+    for item in parts:
+        var box:=BoxMesh.new()
+        box.size=Vector3(item[3],item[4],item[5])
+        var origin:=Vector3(item[0],item[1],item[2])
+        var arrays:=box.get_mesh_arrays()
+        for j in arrays[Mesh.ARRAY_INDEX]:
+            var normal: Vector3=arrays[Mesh.ARRAY_NORMAL][j]
+            st.set_normal(normal)
+            st.set_uv(Vector2((item[6]+0.5)/16.,0.5))
+            st.add_vertex(origin+arrays[Mesh.ARRAY_VERTEX][j])
+    st.index()
+    return st.commit()
+
+var previous := {}
+func sample(actors):
+    for a in actors:
+        previous[a]=a._live_collision.global_position
+
+static func entry(p:Vector3,q:Vector3,dims:Vector2)->float:
+    var top=Vector3.UP*dims.y
+    var r2=dims.x*dims.x
+    if p.distance_squared_to(Geometry3D.get_closest_point_to_segment(p,-top,top))<=r2:
+        return 0.
+    if p.is_equal_approx(q): return INF
+    var pair=Geometry3D.get_closest_points_between_segments(p,q,-top,top)
+    if pair[0].distance_squared_to(pair[1])>r2+1e-8: return INF
+    var lo=0.
+    var hi=clampf((pair[0]-p).dot(q-p)/p.distance_squared_to(q),0.,1.)
+    for i in 18:
+        var t=0.5*(hi+lo)
+        var at=p.lerp(q,t)
+        if at.distance_squared_to(Geometry3D.get_closest_point_to_segment(at,-top,top))<=r2:
+            hi=t
+        else:
+            lo=t
+    return hi
+
+func cast(space,p:Vector3,q:Vector3,actors)->Dictionary:
+    var ray=PhysicsRayQueryParameters3D.create(p,q,1)
+    ray.hit_from_inside=true
+    var result=space.intersect_ray(ray)
+    var best=INF if result.is_empty() else p.distance_to(result.position)/p.distance_to(q)
+    if not result.is_empty() and result.normal.is_zero_approx():
+        result.normal=(p-q).normalized()
+    for a in actors:
+        if a.health<=0 or not (a.collision_layer & 4): continue
+        var now=a._live_collision.global_position
+        var start=p-previous.get(a,now)
+        var end=q-now
+        var dims=a.contact_capsule_dimensions()
+        var t=entry(start,end,dims)
+        if t>=best: continue
+        var offset=start.lerp(end,t)
+        offset.y-=clampf(offset.y,-dims.y,dims.y)
+        best=t
+        result={"position":p.lerp(q,t),"normal":offset.normalized() if not offset.is_zero_approx() else (p-q).normalized(),"collider":a}
+    if not result.is_empty():
+        var feet={}
+        for a in actors:
+            var now=a._live_collision.global_position
+            feet[a]=a.global_position+(previous.get(a,now)-now)*(1.-best)
+        result["feet"]=feet
+        result["fraction"]=best
+    sample(actors)
+    return result
+
+
+const R=2.688
+func burst(origin, candidates, fallback, feet):
+    var seen := {}
+    for a in candidates:
+        if seen.has(a) or a.health <= 0:
+            continue
+        seen[a] = 0
+        var at_contact=feet[a]
+        var delta = at_contact - origin
+        delta.y = 0
+        var gap = origin.y-clampf(origin.y,at_contact.y,at_contact.y+a._body_height)
+        var distance = sqrt(delta.length_squared()+gap*gap)
+        if distance >= R:
+            continue
+        for fraction in [0.25,0.55,0.85]:
+            var end = at_contact + Vector3.UP*a._body_height*fraction
+            var ray = PhysicsRayQueryParameters3D.create(origin,end,1)
+            ray.hit_from_inside = true
+            if a.get_world_3d().direct_space_state.intersect_ray(ray).is_empty():
+                seen[a] += 1
+        if seen[a] == 0:
+            continue
+        var w = (1.0-smoothstep(0.0,R,distance))*seen[a]/3.0
+        var radial = fallback if delta.length_squared() < 0.000001 else delta.normalized()
+        var scale=0.85 if a.is_baby else 1.0
+        var lift=clampf(1.-(origin.y-at_contact.y)/0.9,0.,1.)
+        var kick=Vector2(8.,4.5+5.5*lift)*w*scale
+        var strike={"damage":maxi(1,roundi(32*w)),"angle":0.,"strength":kick.x*80./0.43,
+            "blast_velocity":kick,"stagger":8.}
+        zombies.strike_bolt({"position":a.combat_center(),"collider":a,"shot_origin":start},radial,serial,strike,"LabRifleFire")
+
+var zombies
+var audio
+var camera:Camera3D
+var fx:=Node3D.new()
+var ring:MeshInstance3D
+var halo:MeshInstance3D
+var mat:ShaderMaterial
+var glow:ShaderMaterial
+var mm:MultiMesh
+var stream:MultiMesh
+var seeds: Array
+var cursor:Vector3
+var start:Vector3
+var heading:Vector3
+var ahead:Vector3
+var contact_normal:Vector3
+var serial:int
+var age:=0.
+var elapsed:=0.
+var detonated:=false
+var wall_mode:=false
+var distance_left:=0.
+
+func setup(group,mixer,view):
+    zombies=group
+    audio=mixer
+    camera=view
+    add_child(fx)
+    ring=MeshInstance3D.new()
+    ring.mesh=PlaneMesh.new()
+    ring.mesh.size=Vector2(6,6)
+    ring.position.y=0.32
+    mat=ShaderMaterial.new()
+    mat.shader=Shader.new()
+    mat.shader.code="""
+shader_type spatial;
+render_mode unshaded,blend_add,cull_disabled,depth_draw_never,depth_test_disabled;
+uniform sampler2D zbuf : hint_depth_texture,filter_nearest;
+uniform float age;
+void fragment(){
+ float r=length(UV-vec2(0.5))*6.;
+ float p=clamp(age/0.32,0.,1.);
+ float d=r-(0.22+2.47*(1.-pow(1.-p,2.)));
+ float line=1.-smoothstep(0.01,0.044+fwidth(r),abs(d));
+ float glow=exp(-abs(d)*12.);
+ float inner=0.3*exp(-abs(d+0.18)*32.);
+ ALBEDO=vec3(1.,0.74,0.34)*line+vec3(1.,0.32,0.035)*(glow+inner+0.85*exp(-r*r*1.5-age*15.));
+ float z=textureLod(zbuf,SCREEN_UV,0.0).r;
+ vec4 hit=INV_PROJECTION_MATRIX*vec4(SCREEN_UV*2.-1.,z,1.);
+ float cover=hit.z/hit.w-VERTEX.z;
+ ALBEDO *= 3.2;
+ ALPHA=(1.-smoothstep(0.08,0.32,age))*(1.-smoothstep(0.95,1.5,cover));
+}
+"""
+    mat.render_priority=100
+    ring.material_override=mat
+    fx.add_child(ring)
+    halo=MeshInstance3D.new()
+    halo.mesh=QuadMesh.new()
+    halo.mesh.size=Vector2(5.,5.)
+    halo.basis=camera.global_basis
+    halo.position=Vector3.UP*0.78+halo.basis.z*0.85
+    glow=ShaderMaterial.new()
+    glow.shader=Shader.new()
+    glow.shader.code="""
+shader_type spatial;
+render_mode unshaded,blend_add,depth_draw_never,cull_disabled;
+uniform float age;
+uniform vec4 wall_plane = vec4(0.,0.,0.,1.);
+void fragment(){
+ vec3 world=(INV_VIEW_MATRIX*vec4(VERTEX,1.)).xyz;
+ float clip_wall=smoothstep(0.,0.23,dot(world,wall_plane.xyz)+wall_plane.w);
+ float d=length(UV-vec2(0.5));
+ float blink=1.-smoothstep(0.015,0.18,age);
+ ALBEDO=vec3(3.,1.15,0.13)*exp(-24.*d*d)+vec3(5.,4.,2.)*exp(-115.*d*d)*blink;
+ ALPHA=clip_wall*(1.-smoothstep(0.,0.27,age))*(1.-smoothstep(0.31,0.49,d));
+}
+"""
+    glow.render_priority=101
+    halo.material_override=glow
+    fx.add_child(halo)
+    var bits=MultiMeshInstance3D.new()
+    mm=MultiMesh.new()
+    mm.transform_format=MultiMesh.TRANSFORM_3D
+    mm.use_colors=true
+    mm.mesh=BoxMesh.new()
+    mm.instance_count=84
+    bits.multimesh=mm
+    var fire=ShaderMaterial.new()
+    fire.shader=Shader.new()
+    fire.shader.code="""
+shader_type spatial;
+render_mode unshaded;
+void fragment(){
+ float k=0.8+0.4*max(0.,NORMAL.y);
+ ALBEDO=COLOR.rgb*k*vec3(4.,2.5,1.6);
+}
+"""
+
+
+
+    bits.material_override=fire
+    bits.cast_shadow=0
+    fx.add_child(bits)
+    fx.hide()
+    ring.cast_shadow=0
+    halo.cast_shadow=0
+    var rng=RandomNumberGenerator.new()
+    rng.seed=812
+    seeds=[]
+    for i in 84:
+        seeds.append(Vector3(rng.randf(),rng.randf(),rng.randf()))
+    var trail=MultiMeshInstance3D.new()
+    stream=MultiMesh.new()
+    stream.transform_format=MultiMesh.TRANSFORM_3D
+    stream.use_colors=true
+    stream.mesh=BoxMesh.new()
+    stream.instance_count=18
+    stream.visible_instance_count=0
+    trail.multimesh=stream
+    trail.cast_shadow=0
+    trail.material_override=fire
+    add_child(trail)
+
+    clear()
+
+func clear():
+    fx.hide()
+    stream.visible_instance_count=0
+    previous.clear()
+    set_physics_process(false)
+
+func actors():
+    var live=[]
+    for a in zombies.get_children():
+        if a is CharacterBody3D and a.health>0 and is_instance_valid(a._live_collision) and not a.is_queued_for_deletion():
+            live.append(a)
+    return live
+
+func launch(origin:Vector3,tip:Vector3,direction:Vector3,id:int,_cover:Dictionary):
+    clear()
+    serial=id
+    start=tip
+    cursor=tip
+    heading=direction
+    ahead=Vector3.UP.cross(heading).normalized()
+    age=0.
+    elapsed=0.
+    distance_left=24.
+    detonated=false
+    set_physics_process(true)
+    var live=actors()
+    sample(live)
+    var space=get_world_3d().direct_space_state
+    var close=cast(space,origin,tip,live)
+    if not close.is_empty():
+        explode(close,live)
+    else:
+        # Converge to the reticle at the first visible target, then fly freely.
+        var aim=cast(space,origin,origin+direction*24.,live)
+        var dest:Vector3=aim.get("position",origin+direction*24.)
+        if (dest-tip).dot(direction)>0.05:
+            heading=tip.direction_to(dest)
+        elif not aim.is_empty():
+            explode(aim,live)
+    draw_flight()
+
+func _physics_process(delta):
+    elapsed+=delta
+    if detonated:
+        age+=delta
+        if age>=0.60:
+            clear()
+            return
+        draw_blast(age,camera.size)
+    else:
+        var live=actors()
+        var step=minf(distance_left,18.*delta)
+        var dest=cursor+heading*step
+        var impact=cast(get_world_3d().direct_space_state,cursor,dest,live)
+        distance_left-=step
+        if not impact.is_empty():
+            explode(impact,live)
+        elif distance_left<=0.0001:
+            explode({"position":dest,"normal":Vector3.UP},live)
+        else:
+            cursor=dest
+    draw_flight()
+
+func explode(hit,live):
+    detonated=true
+    cursor=hit.position
+    contact_normal=hit.normal
+    wall_mode=hit.get("collider") is StaticBody3D and contact_normal.y<0.7
+    var feet=hit.get("feet",{})
+    for a in live:
+        if not feet.has(a): feet[a]=a.global_position
+    burst(cursor+contact_normal*0.035,live,heading,feet)
+    audio.slam_landed(cursor)
+    fx.global_position=cursor
+    halo.basis=camera.global_basis
+    halo.position=Vector3.UP*0.46+halo.basis.z*0.75
+    glow.set_shader_parameter("wall_plane",Vector4(contact_normal.x,contact_normal.y,contact_normal.z,-cursor.dot(contact_normal)) if wall_mode else Vector4(0,0,0,1))
+    var ground=get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(cursor+Vector3.UP*0.08,cursor-Vector3.UP*1.85,1))
+    ring.position.y=ground.position.y-cursor.y+0.32 if ground else -10.
+    fx.show()
+    draw_blast(0.,camera.size)
+
+func draw_flight():
+    var n=0
+    if age<0.16:
+        for k in 18:
+            var fade=1.0-age/0.16-k*0.035
+            if fade<=0 or (detonated and k<4): continue
+            var pos=to_local(cursor)-heading*minf(k*0.105,cursor.distance_to(start))
+            var width=0.23*fade
+            var color=Color("fffac0") if k==0 else Color("ff7614")
+            if k>=4:
+                var drift=elapsed*60.0-0.35*k
+                pos+=ahead*0.066*sin(drift)+Vector3.UP*(0.07*cos(drift)+age)
+                color=Color("494148").lerp(Color("3a333c"),k/18.0)
+                width*=1.15 if k<8 else (0.8 if k%2 else 0.35)
+            stream.set_instance_transform(n,Transform3D(Basis.looking_at(heading)*Basis.from_scale(Vector3(width,width,width*1.45)),pos))
+            stream.set_instance_color(n,color)
+            n+=1
+    stream.visible_instance_count=n
+
+func draw_blast(t,zoom):
+    halo.visible=t<0.27
+    glow.set_shader_parameter("age",t)
+    ring.visible=ring.position.y>-5. and not wall_mode and t<0.32
+    mat.set_shader_parameter("age",t)
+    var count=0
+    for i in 84:
+        var u=seeds[i]
+        var axis=Vector3(cos(u.x*TAU),0,sin(u.x*TAU))
+        if wall_mode and axis.dot(contact_normal)<0: axis=axis.bounce(contact_normal)
+        var pos=Vector3.ZERO
+        var b=Basis.IDENTITY
+        var c=Color.WHITE
+        if i<20:
+            var life=t/(0.12+u.z*0.15)
+            if life>=1: continue
+            var extent=(0.17+0.43*u.y)*(1.-life*life)
+            pos=axis*(0.1+u.z*minf(t*8.,1.))+Vector3.UP*(0.42+u.y*(0.3+t*5.))
+            b=Basis(Vector3.UP,u.x*4.+t*3.).scaled(Vector3.ONE*extent)
+            c=Color("fff9ca").lerp(Color("ef3908"),clampf(life+u.z*0.55,0,1))
+        else:
+            var life=t/(0.26+u.y*0.32)
+            if life>=1: continue
+            var v=axis*(4.+u.y*5.)+Vector3.UP*(1.5+u.z*7.)
+            pos=Vector3.UP*0.42+v*t-Vector3.UP*15.*t*t
+            if pos.y<0.1: continue
+            var w=(0.039+0.039*u.z)*maxf(1.,zoom/13.)*(1.-life)
+            b=Basis.looking_at(v-Vector3.UP*30.*t)*Basis.from_scale(Vector3(w,w,w*5.2))
+            c=Color("fff7a1").lerp(Color("fc450d"),life)
+        if wall_mode:
+            var support=0.5*(absf(b.x.dot(contact_normal))+absf(b.y.dot(contact_normal))+absf(b.z.dot(contact_normal)))
+            pos+=contact_normal*maxf(0.,support-pos.dot(contact_normal))
+        mm.set_instance_transform(count,Transform3D(b,pos))
+        mm.set_instance_color(count,c)
+        count+=1
+    mm.visible_instance_count=count
