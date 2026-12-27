@@ -7,6 +7,12 @@ func _initialize():
 	run.call_deferred()
 
 func run():
+	for distance in [0.72, 2.35]:
+		await exercise(distance)
+	print("MOM failures ", failures)
+	quit(int(not failures.is_empty()))
+
+func exercise(distance: float):
 	seed(1234)
 	var lab = load("res://scenes/dev/MechanicLab.tscn").instantiate()
 	root.add_child(lab)
@@ -29,7 +35,9 @@ func run():
 		var actor = group.get_child(-1)
 		actor._play_loop(actor.IDLE)
 		actor.investigate_shot(base, Engine.get_physics_frames())
-		if i < 9:
+		if i >= 9:
+			actor.health = 1
+		else:
 			actor.max_health = 100
 			actor.health = 100
 		actors.append(actor)
@@ -45,7 +53,7 @@ func run():
 		var radial := along.rotated(Vector3.UP, float((i / 3) % 3)*PI/2.0)
 		rocket.start = base
 		rocket.serial = 100000000 + i
-		rocket.burst(pos-radial*0.72+Vector3.UP*0.3, [a,a], radial, {a:pos})
+		rocket.burst(pos-radial*distance+Vector3.UP*0.3, [a,a], radial, {a:pos})
 		cases.append([pos, along, radial, motion.length()])
 		if a._hit_index != 1 or (a.health > 0) != (i < 9):
 			failures.append("contact %d" % i)
@@ -57,9 +65,13 @@ func run():
 		var radial: Vector3 = row[2]
 		if i < 9:
 			var travel: Vector3 = a.global_position - row[0]
-			var drift: float = travel.dot(along) - radial.dot(along)*1.6*(1.0-smoothstep(0.0, Rocket.R, 0.72))*(a.BABY_DEATH_LAUNCH_SCALE**2 if a.is_baby else 1.0)
-			print("MOM live ", i, " speed ", row[3], " displacement ", travel.dot(radial), " carry ", drift)
-			if drift < 0.01 or drift > 0.33 or not a._knockback.is_zero_approx():
+			var push := 1.6 * (1.0 - smoothstep(0.0, Rocket.R, distance))
+			if a.is_baby:
+				push *= a.BABY_DEATH_LAUNCH_SCALE ** 2
+			var drift := travel - radial * push
+			print("MOM live ", i, " distance ",distance, " speed ", row[3], " displacement ", travel.dot(radial), " carry ", drift.dot(along))
+			if drift.dot(along) <= 0.005 or drift.length() > minf(push*0.26, 0.33) \
+					or drift.slide(along).length() > 0.002 or not a._knockback.is_zero_approx():
 				failures.append("drift %d" % i)
 		else:
 			var inherited := Vector3.ZERO
@@ -72,6 +84,5 @@ func run():
 			print("MOM lethal ", i, " speed ", row[3], " inherited ", carry)
 			if not a.ragdoll.running or carry < 0.1 or carry > 3.01:
 				failures.append("inherit %d" % i)
-	print("MOM failures ", failures)
 	lab.free()
-	quit(int(not failures.is_empty()))
+	await process_frame
