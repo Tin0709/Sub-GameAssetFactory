@@ -18,6 +18,8 @@ static func build(p):
 	p.frame=Transform3D.IDENTITY
 	preload("east_walk.gd").build(p)
 	postal(p)
+	if "bare_pine" not in OS.get_cmdline_user_args() and p.get_node_or_null("Pine Hollow"):
+		preload("pine_court.gd").build(p)
 	pike(p)
 	p.place(73.,-11.65,180.)
 	p.frame.origin.y=-.065
