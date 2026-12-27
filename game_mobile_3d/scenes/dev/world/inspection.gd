@@ -87,7 +87,7 @@ func run(w,path):
 			for step in [1,3,5]:
 				var stem=roots[step%roots.size()]
 				var aim=stem.origin+Vector3.UP*.2
-				var at=aim+Vector3(1.9,1.7,1.2)
+				var at=aim+(Vector3(-1.9,1.7,-1.2) if seen==7 else Vector3(1.9,1.7,1.2))
 				at.y=maxf(at.y,w.valley.ground(at.x,at.z)+.56)
 				pose(w,[at.x,at.y,at.z,aim.x,aim.y,aim.z])
 				w.set_hour(930)

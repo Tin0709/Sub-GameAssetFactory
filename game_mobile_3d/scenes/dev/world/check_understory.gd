@@ -49,9 +49,27 @@ func run():
 				for j in range(0,buf.size(),16):
 					var pt=Vector3(buf[j+3],buf[j+7],buf[j+11])
 					if not pt.is_finite() or buf[j+5]<=0.:failed+=1
-	if with_local:
-		for kind in [3,4,5,6,7,8,9,10,11,12,woods.viewer.fern_index,woods.viewer.shrub_start]:
+	if with_local and woods.viewer:
+		var required=[3,4,5,6,7,8,9,10,11,12,woods.viewer.fern_index]
+		if woods.viewer.bushes:required.append_array([woods.viewer.shrub_start,woods.viewer.shrub_start+1])
+		for kind in required:
 			if kind>=0 and not placed.has(kind):failed+=1
+	if woods.viewer and woods.viewer.pine_ok:
+		var layer=woods.viewer
+		woods.stream(Vector2(-425,-525),true)
+		if layer.batches_by_tree.is_empty():failed+=1
+		else:
+			var batch=layer.batches_by_tree.keys()[0]
+			var entry=layer.batches_by_tree[batch]
+			var center=entry[2]
+			layer.trees(center,true)
+			layer.trees(center+Vector2(73,0),false)
+			if not batch.material_override:failed+=1
+			layer.trees(center+Vector2(73,0),true)
+			if batch.material_override or batch.multimesh!=entry[0] or not layer.stands_in_flight.is_empty():failed+=1
+			layer.trees(center,false)
+			layer.trees(center+Vector2(86,0),true)
+			if batch.get_child_count()!=0 or batch.multimesh!=entry[0]:failed+=1
 	print("Roots ",count," worst axis ",worst," strips ",n," failures ",failed," batches ",placed)
 	w.queue_free()
 	await process_frame

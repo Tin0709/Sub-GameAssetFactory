@@ -13,9 +13,10 @@ var blades=false
 func open(body):
 	add_child(forest)
 	var source=preload("../wilderness/windmill.gd").private_source().root
-	if not FileAccess.file_exists(source.path_join("godot_lab/overworld_fidelity_v001/bundle.private.json")):return false
+	if source.is_empty():return false
 	var args=OS.get_cmdline_user_args()
-	if "noherb" not in args:blades=grow(body)
+	if "noherb" not in args and FileAccess.file_exists(source.path_join("godot_lab/overworld_fidelity_v001/bundle.private.json")):
+		blades=grow(body)
 	if "nopine" not in args:
 		var loader=Pines.Grove.new()
 		pine_ok=forest._read(source,loader) and forest.meshes.size()==5
@@ -151,7 +152,9 @@ func trees(eye,force):
 		var entry=batches_by_tree[batch]
 		var distance=eye.distance_squared_to(entry[2])
 		if batch.material_override:
-			if distance>79.*79.:
+			# Keep hysteresis while moving. Forced bookmarks and teleports must
+			# reproduce a cold arrival, independent of the previous camera.
+			if distance>(67.*67. if force else 79.*79.):
 				change_stand(batch,entry[0],null,force)
 			continue
 		if distance>67.*67.:continue
