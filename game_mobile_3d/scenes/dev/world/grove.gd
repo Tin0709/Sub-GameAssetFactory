@@ -179,6 +179,9 @@ func setup(m,t):
 	var printed="--old-grass" not in OS.get_cmdline_user_args()
 	if printed:mat.set_shader_parameter("meadow",FloorPrint.new().bake())
 	canopy_mat.shader=preload("crown.gdshader")
+	if map.cover_profile:
+		canopy_mat.set_shader_parameter("crown_wrap",map.cover_profile.crown_wrap)
+		canopy_mat.set_shader_parameter("crown_wind",map.cover_profile.crown_wind)
 	var grain=m.mode=="World" and "plain_bark" not in args
 	var leaf_print=Ecology.canopy_print(grain)
 	forking=map.mode=="World" and "spiral_boughs" not in args

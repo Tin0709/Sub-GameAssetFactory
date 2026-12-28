@@ -78,6 +78,16 @@ void vertex(){
  if(blade>1.5 || blade<-.1){
     tint*=mix(vec3(.84,.93,1.11),vec3(1.19,1.06,.87),family);
  }
+ // Keep top faces distinct. The side of a leaf block also catches
+ // some sky through upward-facing leaves, unlike the timber and fruit.
+ if(crown_wrap>0. && blade<-.1 && blade>-.36){
+    float height=VERTEX.y*(blade<-.28?.215:.095);
+    float rise=smoothstep(.30,1.,height);
+    float side=1.-abs(NORMAL.y);
+    NORMAL=normalize(NORMAL+vec3(0.,side*crown_wrap*mix(.28,.49,rise),0.));
+    vec3 cool=mix(vec3(.68,.82,1.04),vec3(.97,1.,1.),rise);
+    tint*=mix(vec3(1.),cool,crown_wrap);
+ }
 #endif
 #ifndef TREE_CROWN
  // A fractured cap. Preserve the load-bearing base and keep the lower
@@ -95,6 +105,18 @@ void vertex(){
 #endif
  p=(MODEL_MATRIX*vec4(VERTEX,1.)).xyz;
  axis=normalize(mat3(MODEL_MATRIX)*NORMAL);
+#ifdef TREE_CROWN
+ // Keep p at rest for the leaf and bark prints. One bend for the whole
+ // tree in both colour and shadow passes. The root stays fixed.
+ if(crown_wind>0. && VERTEX.y>1.5){
+    float flex=clamp((VERTEX.y-1.5)/9.,0.,1.);
+    float phase=dot(MODEL_MATRIX[3].xz,vec2(.45,.82));
+    float sway=sin(TIME*2.2-phase+flex*.25)*crown_wind*flex;
+    // All stand transforms have equal X/Z scale, including the orchard.
+    vec3 direction=transpose(mat3(MODEL_MATRIX))*vec3(.917,0.,.399);
+    VERTEX.xz+=direction.xz*(sway/max(.001,dot(MODEL_MATRIX[0].xyz,MODEL_MATRIX[0].xyz)));
+ }
+#endif
 #ifndef TREE_CROWN
  if(blade < -1.5)UV=vec2(INSTANCE_CUSTOM.g,p.y-MODEL_MATRIX[3].y-INSTANCE_CUSTOM.r);
 #endif
@@ -281,6 +303,9 @@ void fragment(){
  }
 #endif
 #ifdef TREE_CROWN
+ if(!IN_SHADOW_PASS && clouds_enabled && field_sun.w>0.){
+    ALBEDO*=harvest_light(p,axis);
+ }
  if(low_return>0. && blade>=0. && blade<.5 && abs(axis.y)<.75){
     float local=p.y-MODEL_MATRIX[3].y;
     float foot=smoothstep(.025,.48,local)*(1.-smoothstep(1.4,4.6,local));
