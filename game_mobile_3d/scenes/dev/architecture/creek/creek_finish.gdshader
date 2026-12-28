@@ -94,18 +94,22 @@ void vertex(){
 			}
 			if(route==5)paint=both;
 			if(route==7)paint=top;
+			if(route==9 || route==10){
+				tile+=112;
+				paint=route==9?front:up;
+			}
 			if(route==8){
 				paint=both || up;
 				if(up)tile++;
 				else if(!front)tile+=2;
 			}
 			// Project one label over the oblique side facets of the sack.
-			if((key%112==96 || key%112==77 || key%112==90) && axis.z>.36){
+			if(route<9 && (key%112==96 || key%112==77 || key%112==90) && axis.z>.36){
 				paint=true;
 				coord=vec2(point.x,-point.y)+.5;
 			}
-			if(key%112==80 && both)coord=vec2(.5-(coord.y-.5)*2.8,coord.x);
-			if(key%112==21 && axis.x>.28){
+			if(route<9 && key%112==80 && both)coord=vec2(.5-(coord.y-.5)*2.8,coord.x);
+			if(route<9 && key%112==21 && axis.x>.28){
 				paint=true;
 				tile=268;
 				coord=vec2(point.z,-point.y)+.5;

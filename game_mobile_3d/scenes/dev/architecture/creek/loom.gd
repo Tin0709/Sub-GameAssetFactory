@@ -166,7 +166,7 @@ func art(i):
 
 func bake(glyphs):
 	font=glyphs
-	var sheet=Image.create_empty(512,1520,false,Image.FORMAT_RGBA8)
+	var sheet=Image.create_empty(512,1600,false,Image.FORMAT_RGBA8)
 	for i in SIZES.size():
 		size=SIZES[i]
 		page=Image.create_empty(size.x,size.y,false,Image.FORMAT_RGBA8)
@@ -183,6 +183,8 @@ func bake(glyphs):
 	page=sheet
 	for i in LABELS.size():letters(LABELS[i],4+(i%6)*84,204+(i/6)*20+(320 if i>=142 else 240 if i>=108 else 88 if i>=96 else 0),"ffffff")
 	preload("details.gd").new().paint(self,sheet)
+	preload("../../world/medical_prints.gd").new().paint_extension(self,sheet,112,16)
+	preload("../../world/turbine_prints.gd").new().paint_extension(self,sheet,128,8)
 	sheet.generate_mipmaps()
 	return ImageTexture.create_from_image(sheet)
 

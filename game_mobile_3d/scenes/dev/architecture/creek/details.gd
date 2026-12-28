@@ -14,14 +14,20 @@ const SHADE="90909000"
 const LIGHT="f3f3f300"
 var loom_ref
 func paint(l,dst):
+	paint_extension(l,dst,0,112)
+
+# Slot 112 continues the partial final row. Existing panels and glyph
+# positions remain unchanged, including at the two padded mip levels.
+func paint_extension(l,dst,offset:int,count:int):
 	loom_ref=l
-	for t in 112:
+	for t in count:
 		p=Image.create_empty(32,24,false,Image.FORMAT_RGBA8)
 		l.page=p
 		l.size=Vector2i(32,24)
 		p.fill(Color(DYE))
 		draw_panel(t)
-		var corner=Vector2i(t%12*40,1128+t/12*40)
+		var slot=offset+t
+		var corner=Vector2i(slot%12*40,1128+slot/12*40)
 		for y in 32:
 			for x in 40:
 				dst.set_pixelv(corner+Vector2i(x,y),p.get_pixel(clampi(x-4,0,31),clampi(y-4,0,23)))
