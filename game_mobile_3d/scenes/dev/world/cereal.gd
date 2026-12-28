@@ -25,12 +25,12 @@ static func rushes(spikes:bool)->ArrayMesh:
 		var tip=Color(["b4c75a","819944","d8be54","859d38"][i%4]).srgb_to_linear()
 		var length=[.65,.81,.57,1.13,.85,.6,1.05,.91][i]*(1. if spikes else .79)
 		var radius=.147 if i==3 or i==6 else .24+i*.021
-		var width=side*(.048 if i%2 else .067)
+		var width=side*(.0625 if i%2 else .078125)
 		var joint=foot+Vector3.UP*(length*.7)+dir*radius*.29
 		var end=foot+Vector3.UP*length+dir*radius
 		var mid=tip*.64
 		ribbon(st,foot-Vector3.UP*.045,joint,width*.7,width,Color("344322").srgb_to_linear(),mid,.66)
-		ribbon(st,joint,end,width,width*.26,mid,tip,.66)
+		ribbon(st,joint,end,width,width*.86,mid,tip,.66)
 	if spikes:
 		for i in 2:
 			var root=Vector3(-.15,0,-.13) if i==0 else Vector3(.106,0,.102)
@@ -38,79 +38,60 @@ static func rushes(spikes:bool)->ArrayMesh:
 			var stem=root*1.32+Vector3.UP*(1.04 if i==0 else .82)
 			var end=stem+Vector3.UP*(.246 if i==0 else .185)
 			for side in [Vector3.RIGHT,Vector3.FORWARD]:
-				ribbon(st,foot,stem,side*.024,side*.016,Color("3a431b").srgb_to_linear(),Color("a29b51").srgb_to_linear(),.66)
-				ribbon(st,stem,end,side*.046,side*.038,Color("512c21").srgb_to_linear(),Color("9c5f2f").srgb_to_linear(),.66)
-				ribbon(st,end,end+Vector3.UP*.059,side*.015,side*.009,Color("bc8643").srgb_to_linear(),Color("ecd480").srgb_to_linear(),.66)
+				ribbon(st,foot,stem,side*.025,side*.025,Color("3a431b").srgb_to_linear(),Color("a29b51").srgb_to_linear(),.66)
+				ribbon(st,stem,end,side*.0625,side*.0625,Color("512c21").srgb_to_linear(),Color("9c5f2f").srgb_to_linear(),.66)
+				ribbon(st,end,end+Vector3.UP*.059,side*.024,side*.024,Color("bc8643").srgb_to_linear(),Color("ecd480").srgb_to_linear(),.66)
 	st.index()
 	return st.commit()
 
+# Flat ends and whole colour bands. Keep the same budgets as the old
+# triangular leaves, including on the close gameplay camera.
 static func wheat(st,base,axis,h,c,slot):
-	var lean=axis*(.05+.11*h)
-	var joint=base+Vector3.UP*h+lean
+	var foot=base-Vector3.UP*.04
+	var joint=base+Vector3.UP*snappedf(h,.0625)+axis*.0625
 	if slot<4:
-		ribbon(st,base-Vector3.UP*.04,joint,axis*.042,axis*.019,c*.31,c*.81,1.)
-		var tip=joint+Vector3.UP*.175+lean*.38
 		var side=Vector3(axis.z,0.,-axis.x)
-		var gold=Color("fbc662" if slot%2==0 else "edac44").srgb_to_linear()
-		ribbon(st,joint-Vector3.UP*.018,tip,side*.046,side*.036,gold*.72,Color("ffe69b").srgb_to_linear(),1.)
-		point(st,joint-axis*.044,gold*.91,1.)
-		point(st,joint+axis*.044,gold,1.)
-		point(st,tip+Vector3.UP*.04,Color("ffdd77").srgb_to_linear(),1.)
-	else:
-		# A single triangle for each of the six shorter leaves.
-		point(st,base-Vector3.UP*.037-axis*.081,c*.39,1.)
-		point(st,base-Vector3.UP*.037+axis*.081,c*.51,1.)
-		point(st,joint+lean*.65,c*.94,1.)
+		ribbon(st,foot,joint,side*.035,side*.035,c*.34,c*.81,1.)
+		var gold=Color("f7c35a" if slot%2==0 else "ecaf50").srgb_to_linear()
+		ribbon(st,joint,joint+Vector3.UP*.1875,side*.0625,side*.0625,gold*.84,Color("ffe69b").srgb_to_linear(),1.)
+	elif slot<9:
+		ribbon(st,foot,joint+axis*.125,axis*.072,axis*.0625,c*.39,c*.97,1.)
 
 static func maize(st):
 	var gold=Color("dca357").srgb_to_linear()
 	var green=Color("8a922f").srgb_to_linear()
 	var ridge=Color("ccbe59").srgb_to_linear()
-	for yaw in [0.,PI*.5]:
-		var axis=Vector3.RIGHT.rotated(Vector3.UP,yaw)
-		ribbon(st,Vector3.DOWN*.045,Vector3.UP*1.94,axis*.046,axis*.018,green*.31,green,.5)
-		ribbon(st,Vector3.UP*1.91,Vector3.UP*2.135,axis*.033,axis*.011,gold*.61,gold,.5)
-		for side in [-1,1]:
-			point(st,Vector3.UP*1.91,gold*.72,.5)
-			point(st,Vector3.UP*1.99,gold,.5)
-			point(st,Vector3.UP*2.085+axis*.123*side,ridge,.5)
+	# Crossed stem, then the seven leaf collars and the ear. All
+	# neighbouring bands use one wind weight at their common edge.
+	for axis in [Vector3.RIGHT,Vector3.FORWARD]:
+		ribbon(st,Vector3.DOWN*.045,Vector3.UP*1.9375,axis*.0625,axis*.0625,green*.31,green,.5)
+		ribbon(st,Vector3.UP*1.9375,Vector3.UP*2.125,axis*.0625,axis*.0625,gold*.79,ridge,.5)
 	for j in 7:
-		var root=Vector3.UP*(.27+.193*j)
-		var dir=Vector3.RIGHT.rotated(Vector3.UP,2.79*j)
+		var root=Vector3.UP*(.25+.1875*j)
+		var dir=Vector3.RIGHT.rotated(Vector3.UP,PI*.25*((3*j)%8))
 		var side=dir.cross(Vector3.UP)
 		var color=Color("395024").lerp(Color("91b643"),j*.14).srgb_to_linear()
-		for i in [0,1,2,2,3,0,3,2,4]:
-			var reach=[0.,.31,.59][i/2]
-			var y=[0.,.284,.12][i/2]
-			var width=[.036,.104,0.][i/2]
-			var p=root+Vector3.UP*y+dir*reach+side*width*(1 if i%2 else -1)
-			point(st,p,color*(.61+reach),.5)
-		if j!=4:continue
-		# The ear forks off inside the fourth leaf collar.
-		var high=root+dir*.128+Vector3.UP*.353
-		ribbon(st,root,high,side*.069,side*.042,green*.74,ridge,.5)
-		ribbon(st,root,high,dir*.052,dir*.032,green*.63,ridge,.5)
-		point(st,high-side*.026,gold*.94,.5)
-		point(st,high+side*.026,gold*.86,.5)
-		point(st,high+dir*.066+Vector3.UP*.052,Color("863f1e").srgb_to_linear(),.5)
+		var elbow=root+dir*.3125+Vector3.UP*.25
+		ribbon(st,root,elbow,side*.09375,side*.125,color*.58,color,.5)
+		if j<6:
+			ribbon(st,elbow,elbow+dir*.25-Vector3.UP*.125,side*.125,side*.09375,color,color*1.12,.5)
+		if j==4:
+			var high=root+dir*.125+Vector3.UP*.375
+			ribbon(st,root,high,side*.0625,side*.0625,green*.74,ridge,.5)
+			ribbon(st,root,high,dir*.0625,dir*.0625,green*.63,gold,.5)
 
-# Reuse source vertices, normals, colours and wind weights for the far cut.
-# SurfaceTool.index preserves triangle order. Never thin by deleting plants.
+# Reuse vertices, normals, colours and wind weights for the far cut.
 static func cut(all:PackedInt32Array,crop:int):
 	var far=PackedInt32Array()
 	if crop==7:
 		assert(all.size()==38*3)
-		# Each cross plane contributes stalk + tassel + two sprays.
-		for i in [0,6]:far.append_array(all.slice(3*i,3*(i+4)))
-		for n in 7:
-			var start=12+3*n+(5 if n>4 else 0)
-			if n==0 or n==2:continue
-			far.append_array(all.slice(start*3,(start+3)*3))
+		far.append_array(all.slice(0,8*3))
+		# Keep four intact leaves. The fifth collar precedes the ear.
+		for start in [12,20,24,32]:far.append_array(all.slice(start*3,(start+4)*3))
 	elif crop==6:
 		assert(all.size()==26*3)
-		# Keep 3 seed heads (stem and broad face), then the lower leaves.
-		for i in [0,5,10]:far.append_array(all.slice(3*i,3*(i+4)))
-		far.append_array(all.slice(60))
+		far.append_array(all.slice(0,12*3))
+		far.append_array(all.slice(16*3,22*3))
 	elif crop==8:
 		assert(all.size()==16*3)
 		far=all.slice(0,24)

@@ -34,6 +34,8 @@ func build(grove,id:int)->ArrayMesh:
 	# Keep warm autumn foliage eligible for cutaway regardless of green ratio.
 	var coords=data[Mesh.ARRAY_TEX_UV]
 	var colors=data[Mesh.ARRAY_COLOR]
+	var points=data[Mesh.ARRAY_VERTEX]
+	var stepped=g.map.cover_profile and g.map.cover_profile.block_planting
 	for index in coords.size():
 		if coords[index].x>.5:continue
 		var c=colors[index]
@@ -44,8 +46,13 @@ func build(grove,id:int)->ArrayMesh:
 			# Pruned trees have limbs just above eye level. The free
 			# camera can move beneath them without entering the crown.
 			coords[index]=Vector2(-.3 if id>=8 else -.25,1. if id<2 else 0.)
+			# Work in tree space so near and far share the same steps.
+			# Keep the fruit, bark and breakaway branches untouched.
+			if stepped and coords[index].x<0.:
+				points[index]=points[index].snapped(Vector3.ONE*.125)
 		elif id>=8:coords[index]=Vector2(.125,coords[index].y)
 	data[Mesh.ARRAY_TEX_UV]=coords
+	data[Mesh.ARRAY_VERTEX]=points
 	var full=data[Mesh.ARRAY_INDEX]
 	var mesh=ArrayMesh.new()
 	var lods={}

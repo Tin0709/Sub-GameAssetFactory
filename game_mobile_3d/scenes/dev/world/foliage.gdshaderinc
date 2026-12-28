@@ -44,6 +44,10 @@ void vertex(){
     float span=length(MODEL_MATRIX[0].xyz);
     float inside=length(MAIN_CAM_INV_VIEW_MATRIX[3].xz-MODEL_MATRIX[3].xz)/max(.1,span);
     float shift=skirt_pull*(1.-smoothstep(3.91,6.47,inside));
+    // Retire the far skirt with its leader when flying through a tree.
+    // Using just fragment depth can leave a detached spray in the sky.
+    float leader=-(MODELVIEW_MATRIX*vec4(0.,VERTEX.y,0.,1.)).z;
+    UV2.y=mix(1.,smoothstep(1.44,3.31,leader),smoothstep(.0,1.1,shift));
     if(blade>1.5)UV2.x=shift;
     else UV.x=shift;
  }
@@ -149,6 +153,9 @@ void fragment(){
         float d=-VERTEX.z+pull;
         float coverage=blade<-.36?smoothstep(2.52,3.44,d):
                        (clear_lens?smoothstep(2.11,3.15,d):smoothstep(1.48,2.65,d));
+        if(clear_lens && skirt_pull>0. && (blade==-.25 || blade>1.5)){
+            coverage*=mix(UV2.y,1.,smoothstep(6.65,8.,-VERTEX.z));
+        }
         if(clear_lens && blade<-.36)coverage*=smoothstep(2.28,3.25,UV.y+pull);
         // A paper-thin spray seen edge on can cross a clear sky as a
         // straight bright thread. Retire it only at grazing incidence.

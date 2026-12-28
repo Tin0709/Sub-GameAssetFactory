@@ -29,10 +29,10 @@ func leaves(kind):
 		var shade=rng.randf_range(.82,1.09)
 		for y in high:
 			var t=float(y)/high
-			var hue=root.lerp(tip,sqrt(t)*shade)
-			var u=x+roundi(slant*t*t)
+			var hue=root.lerp(tip,snappedf(sqrt(t)*shade,.2))
+			var u=x+roundi(slant*floorf(y*.5)*2./high*t)
 			paint(u,y,hue)
-			if y<high-2:paint(u+1,y,hue*.94)
+			if y<high-1 or j%3!=0:paint(u+1,y,hue*.94)
 			if y<high/2 and j%2==0:paint(u-1,y,hue*.82)
 			if y==high-1 and (kind in [2,5]) and j%6==0:
 				for v in 3:paint(u,y+v,Color("efcb71"))
