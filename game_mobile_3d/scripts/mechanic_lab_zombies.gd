@@ -1059,6 +1059,8 @@ func present_target_outline(ground_serial: int, bow_aiming: bool, awaiting_groun
 	_target_outline.skin = mesh.skin
 	_target_outline.skeleton = _target_outline.get_path_to(skeleton)
 	_target_outline.mesh = mesh.mesh
+	var offset = mesh.get_instance_shader_parameter(&"ledge_shift")
+	_target_outline.set_instance_shader_parameter(&"ledge_shift", offset if offset is Vector2 else Vector2.ZERO)
 	_target_outline.show()
 
 func _clear_target_outline() -> void:

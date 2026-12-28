@@ -290,6 +290,8 @@ var corpse_lifetime := CORPSE_LIFETIME:
 var _feedback: Feedback
 var _mesh: MeshInstance3D
 var _ledge_shift := Vector2.ZERO
+var _previous_peer_shift := Vector2.ZERO
+var _peer_shift := Vector2.ZERO
 var _walk_clip: StringName
 var _knockback := Vector3.ZERO
 var _knockback_deceleration := KNOCKBACK_DECELERATION
@@ -743,10 +745,14 @@ static func source_ragdoll_layout(skeleton: Skeleton3D, profile: Dictionary) -> 
 	return {"parts": parts, "bones": bones, "offsets": offsets, "joints": joints}
 
 func _process(delta: float) -> void:
+	var smoothing := _previous_peer_shift != Vector2.ZERO or _peer_shift != Vector2.ZERO
+	if smoothing:
+		var weight := Engine.get_physics_interpolation_fraction() if get_tree().physics_interpolation else 1.0
+		_show_shift(_ledge_shift + _previous_peer_shift.lerp(_peer_shift, weight))
 	if _corpse_fade_active:
 		_present_corpse_fade()
 	if _flash_left <= 0.0:
-		set_process(_corpse_fade_active)
+		set_process(_corpse_fade_active or smoothing)
 		return
 	# The first render delta includes time before the hit. Start the fade
 	# after the peak that take_hit has already submitted.
@@ -767,7 +773,7 @@ func _process(delta: float) -> void:
 				_mesh.material_override = _lab_skin
 		else:
 			_mesh.material_overlay = null
-		set_process(_corpse_fade_active)
+		set_process(_corpse_fade_active or smoothing)
 
 func _present_corpse_fade() -> void:
 	# Advance coverage within the current tick so it reaches zero at the
@@ -786,15 +792,46 @@ func _present_corpse_fade() -> void:
 func add_ledge_shift(offset: Vector2) -> void:
 	if health > 0 and _lab_skin != null:
 		_ledge_shift = (_ledge_shift + offset).limit_length(0.045)
-		_mesh.set_instance_shader_parameter(&"ledge_shift", _ledge_shift)
+		_show_shift(_ledge_shift)
 
 func _clear_ledge_shift() -> void:
 	_ledge_shift = Vector2.ZERO
-	_mesh.set_instance_shader_parameter(&"ledge_shift", Vector2.ZERO)
+	_show_shift(Vector2.ZERO)
+
+func _show_shift(offset: Vector2) -> void:
+	_mesh.set_instance_shader_parameter(&"ledge_shift", offset)
+	if _mesh.get_child_count() == 0:
+		return
+	var outline := _mesh.get_node_or_null("AimTargetOutline") as MeshInstance3D
+	if outline != null:
+		outline.set_instance_shader_parameter(&"ledge_shift", offset)
+
+# Filter only the shared length of two opposing steps, up to 12 mm.
+# The collider, AI, animation clock and ragdoll samples stay authoritative.
+# Interpolate the offset on the same render clock as the moving capsule.
+func _smooth_peer_reversal(previous: Vector3) -> void:
+	var step := get_position_delta()
+	var now := Vector2(step.x, step.z)
+	var prior := Vector2(previous.x, previous.z)
+	var dot := now.dot(prior)
+	if dot >= -0.005 * 0.005 or dot * dot <= 0.49 * now.length_squared() * prior.length_squared():
+		return
+	if not get_parent().has_only_lab_floor(_corpse_floor) or get_slide_collision_count() == 0:
+		return
+	var peer := get_slide_collision(0).get_collider() as CharacterBody3D
+	if peer == null or peer.get_parent() != get_parent() or (peer.collision_layer & LIVING_ZOMBIE_LAYER) == 0:
+		return
+	_peer_shift = -now.limit_length(minf(prior.length(), 0.024)) * 0.5
+	set_process(true)
 
 func _physics_process(delta: float) -> void:
 	if _ledge_shift != Vector2.ZERO:
 		_clear_ledge_shift()
+	if _previous_peer_shift != Vector2.ZERO or _peer_shift != Vector2.ZERO:
+		_previous_peer_shift = _peer_shift
+		_peer_shift = Vector2.ZERO
+		if _previous_peer_shift == Vector2.ZERO:
+			_show_shift(_ledge_shift)
 	if health <= 0:
 		_update_death(delta)
 		return
@@ -866,7 +903,12 @@ func _physics_process(delta: float) -> void:
 		and _defer_idle_floor_check(position_now, travel, settled)
 	if not _skipped_blocked_step and not resting:
 		var walking := in_lab and was_grounded and not pushed and controlled_time == delta and _gait_requested
+		var check_reversal := walking and crowd_walking and is_on_wall() and not _blocked_walk \
+			and not _background_outside_view and absf(position_now.y) < 0.005 and not _corpse_floor.disabled and _lab_skin != null
+		var previous := get_position_delta() if check_reversal else Vector3.ZERO
 		_resolve_live_step(position_now, travel, delta, walking, crowd, in_lab, crowd_walking, destination)
+		if check_reversal and not _skipped_blocked_step and is_on_wall() and is_on_floor():
+			_smooth_peer_reversal(previous)
 	_advance_live_pose(delta, travel, in_lab, crowd, was_grounded, pushed)
 
 func _resolve_live_step(position_now: Vector3, travel: Vector3, delta: float, walking: bool,
@@ -3152,7 +3194,9 @@ func take_hit(amount: int, direction: Vector3, launch_impulse: Vector2 = DEFAULT
 		blast_contact := false) -> Dictionary:
 	if health <= 0 or amount <= 0:
 		return {}
-	if _ledge_shift != Vector2.ZERO:
+	if _ledge_shift != Vector2.ZERO or _previous_peer_shift != Vector2.ZERO or _peer_shift != Vector2.ZERO:
+		_previous_peer_shift = Vector2.ZERO
+		_peer_shift = Vector2.ZERO
 		_clear_ledge_shift()
 	flush_lab_background_pose()
 	# The camera can already have presented the pose while its physics sample is still pending.

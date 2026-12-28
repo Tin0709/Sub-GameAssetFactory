@@ -4,7 +4,10 @@ render_mode unshaded, cull_front, shadows_disabled, fog_disabled;
 uniform vec4 outline_colour : source_color = vec4(0.93, 0.24, 0.15, 1.0);
 uniform float stroke_pixels = 1.35;
 
+instance uniform vec2 ledge_shift : instance_index(4) = vec2(0.0);
+
 void vertex() {
+	MODELVIEW_MATRIX[3].xyz += mat3(VIEW_MATRIX) * vec3(ledge_shift.x, 0.0, ledge_shift.y);
 	vec4 view_point = MODELVIEW_MATRIX * vec4(VERTEX, 1.0);
 	vec4 clip_point = PROJECTION_MATRIX * view_point;
 	vec3 normal_view = normalize(MODELVIEW_NORMAL_MATRIX * NORMAL);
