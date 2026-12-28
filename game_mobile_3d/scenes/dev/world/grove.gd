@@ -1,6 +1,7 @@
 extends Node3D
 const Ecology=preload("ecology.gd")
 const OUTCROP=7
+const Hemlock=preload("hemlock_stand.gd")
 const Oxbow=preload("oxbow_reach.gd")
 const ReedBank=preload("reed_bank.gd")
 const Glade=preload("deerlick.gd")
@@ -499,6 +500,7 @@ func ledge_site(original:Transform3D,cell:Vector2i,others:Array,trunks:Array)->T
 	return best
 
 func canopy(key):
+	var hemlock=map.mode=="World" and key.x in [700,750,800] and key.y>=300 and key.y<=450 and "plain_east" not in OS.get_cmdline_user_args()
 	if catalog.is_empty():borders.prepare_rows(map,OS.get_cmdline_user_args())
 	rng.seed=hash(key)+1971
 	var groups={}
@@ -538,6 +540,8 @@ func canopy(key):
 			var id=(0 if pocket<.24 else 1) if rand()<highland else 2 if r<.33 else 3 if r<.73 else 4 if r<.943 else 5
 			if r>.984:id=6
 			if k==3:id=4
+			var east=hemlock and k==1 and x<830. and z<494.
+			if east:id=Hemlock.species(x,z,id)
 			var s=(.34+rand()*.49 if pocket<-.47 else .6+rand()*.83)
 			if k==3:s*=.76
 			if not groups.has(id):groups[id]=[]
@@ -555,6 +559,7 @@ func canopy(key):
 					s=maxf(.34,s*(1.-gap*.53))
 					tr.basis=tr.basis.orthonormalized().scaled(Vector3.ONE*s)
 				tr.basis.y.y=clampf(s*growth,.34,1.56)
+			if east and id<2:tr=Hemlock.shape(tr)
 			groups[id].append(tr)
 			trunks.append(tr)
 	if lean and key.y<=-350 and (groups.has(0) or groups.has(1)):
@@ -619,6 +624,8 @@ func canopy(key):
 		else:
 			stand=[[269.5,-118.5,2,.76],[266.5,-117.5,1,.59],[254.5,-134.5,4,.51]]
 	var fork=map.mode=="World" and key.y>=-300 and key.y<=-200 and key.x>=-700 and key.x<=-550 and "empty_swale" not in OS.get_cmdline_user_args()
+	var edge_stand=hemlock and "high_east" not in OS.get_cmdline_user_args()
+	if edge_stand:HighFork.plant(map,key,stand,Hemlock.EAST,Hemlock.GROVE)
 	if fork:UpperFork.plant(map,key,stand)
 	var upper=map.mode=="World" and key.x>=-650 and key.x<=-550 and key.y in [-350,-300] and "bare_ledges" not in OS.get_cmdline_user_args()
 	if upper:HighFork.plant(map,key,stand)
@@ -649,6 +656,7 @@ func canopy(key):
 				underfoot[idx]=map.land[idx+2]
 			map.land[idx+2]=255
 	stands[key]=trunks
+	if edge_stand:HighFork.bloom(map,key,borders.cells,trunks,Hemlock.EAST,Hemlock.HEM)
 	if fork:UpperFork.bloom(map,key,borders.cells,trunks)
 	if upper:HighFork.bloom(map,key,borders.cells,trunks)
 	if oxbow:HighFork.bloom(map,key,borders.cells,trunks,Oxbow.FIELD,Oxbow.FLOWERS)
@@ -672,6 +680,9 @@ func canopy(key):
 			var size=.65+.61*rand()
 			var ledge=Transform3D(Basis(Vector3.UP,rng.randi_range(0,3)*PI*.5).scaled(Vector3.ONE*size),Vector3(x,height_at(x,z)-.15,z))
 			stone_rows.append(ledge_site(ledge,key,stone_rows,trunks) if fit_ledge else ledge)
+	if edge_stand and fit_ledge:
+		stone_rows=stone_rows.filter(func(t):return not Hemlock.SEAM.has_point(Vector2(t.origin.x,t.origin.z)))
+		UpperFork.stones(self,key,stone_rows,trunks,Hemlock.STONES)
 	if fork and fit_ledge:
 		# Art-directed pairs on the wash replace only the random stones
 		# within this footprint. Preserve the seed sequence of other sites.

@@ -185,6 +185,43 @@ func pose(w,entry):
 	w.street.pitch=-asin(diff.normalized().y)
 	w.valley.refresh(w.fly,true)
 const MILL_BLOCK={
+	"hem_cutbank":[723,5.74,439,772,10,460],
+	"hem_fan":[713,12,397,746,4,343],
+	"hem_far":[744,24,423,735,4,344],
+	"hem_crowns":[711,15,367,756,4,330],
+	"hem_shade":[746,6.14,367,735,10,331],
+	"hem_needle":[741,0,359],
+	"hem_gully":[762,0,375],
+	"hem_saddle":[717,2.64,383,745,7,348],
+	"hem_trail":[741,4.12,404,810,4,425],
+	"hem_fork":[710,25,353,773,6,414],
+	"hem_bluff":[730,5.94,455,766,9,463],
+	"hem_wood":[742,0,410],
+	"hem_ravine":[695,15,451,761,3,412],
+	"hem_round":[799,24,402,746,1,432],
+	"hem_amber":[765,4.11,384,736,4.21,347],
+	"hem_meadow":[607,13,459,741,8,407],
+	"hem_cut":[617,7.68,422,673,9,463],
+	"hem_crest":[595,8.18,426,675,7.84,437],
+	"hem_approach":[653,5.8,420,765,6,402],
+	"hem_turn":[656,1.65,385,742,4,365],
+	"hem_road":[706,1.2,393,785,4.12,420],
+	"hem_ford":[676,-2.56,390,681,-3,185],
+	"hem_cross":[684,-2.12,390,721,1.2,399],
+	"hem_gate":[720,3,400,777,4,420],
+	"hem_north":[669,2.8,340,747,3,365],
+	"hem_south":[722,6.7,439,783,6.4,458],
+	"hem_upstream":[752,51,507,720,0,363],
+	"hem_seam":[765,3.2,384,738,1,347],
+	"hem_hill":[614,46,437,747,0,408],
+	"hem_fly":[708,27,445,769,1.7,347],
+	"hem_wide":[681,94,382,766,0,403],
+	"hem_high":[593,58,441,748,0,406],
+	"hem_pines":[742,0,365],
+	"hem_back":[800,5.1,422,707,1.85,391],
+	"hem_honey":[779,5.14,415,731,1.5,432],
+	"hem_middle":[748,0,410],
+	"hem_glade":[773,0,460],
 	"bow_spur":[375,4,352,372,-1.9,347],
 	"bow_angled":[366,1.65,351,374,-1.6,347],
 	"bow_toe":[374.5,0,347.5],
@@ -1744,6 +1781,7 @@ func run(w,path):
 				await snap(w,path,"%s-%04d"%[tag,minute])
 		return
 	if "mill_block" in w.args:
+		if "bare" in w.args:w.valley.show_nature(2)
 		for aged in ([false,true] if "eras" in w.args else ["outbreak" in w.args]):
 			if w.street.plan.market.aged!=aged:w.cycle_state()
 			for tag in MILL_BLOCK:
@@ -1752,6 +1790,7 @@ func run(w,path):
 				await wait_frames(25)
 				var hours=[930,1260] if "hours" in w.args else [930]
 				if "dusk" in w.args:hours.append(1180)
+				if "sun_arc" in w.args:hours=[390,720,930,1050,1180,1260]
 				for minute in hours:
 					w.set_hour(minute)
 					await wait_frames(10)
@@ -2994,6 +3033,7 @@ func measure(w,path):
 			if "elm_cost" in w.args:shots=["elm_strip","mann","mann_jade","webb_foot","webb_yard","boyd_foot"]
 			if "upper_cost" in w.args:shots=["wells_front","sloan_gate","sloan_path","tricycle","laurel_view","steps_tall","upper_wade","upper_shingle","steps_bar"]
 			if "reed_cost" in w.args:shots=["reed_park","derby","reed_jade","reed_glen","reed_water","reed_ford"]
+			if "hemlock_cost" in w.args:shots=["hem_meadow","hem_cross","hem_hill","hem_fly","hem_wide","hem_honey","hem_fan","hem_needle","hem_cutbank"]
 			if "bow_cost" in w.args:shots=["bow_sky","bow_point","bow_swale","bow_bar","bow_gap","bow_pond","bow_loop","bow_beach"]
 			if "distant_cost" in w.args:shots=["dawn_west","dawn_east","dawn_cattle","dawn_terrace","dawn_flight","dawn_oblique","reed_water","street_ref"]
 			if "link_cost" in w.args:shots=["cove_post","cove_mill","cove_foot","cove_zebra","cove_gate","cove_head"]
