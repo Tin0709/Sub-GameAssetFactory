@@ -747,7 +747,7 @@ static func source_ragdoll_layout(skeleton: Skeleton3D, profile: Dictionary) -> 
 func _process(delta: float) -> void:
 	var smoothing := _previous_peer_shift != Vector2.ZERO or _peer_shift != Vector2.ZERO
 	if smoothing:
-		var weight := Engine.get_physics_interpolation_fraction() if get_tree().physics_interpolation else 1.0
+		var weight := Engine.get_physics_interpolation_fraction() if _mesh.is_physics_interpolated_and_enabled() else 1.0
 		_show_shift(_ledge_shift + _previous_peer_shift.lerp(_peer_shift, weight))
 	if _corpse_fade_active:
 		_present_corpse_fade()
