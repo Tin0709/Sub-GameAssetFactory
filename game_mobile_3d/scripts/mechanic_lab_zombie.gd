@@ -747,8 +747,14 @@ static func source_ragdoll_layout(skeleton: Skeleton3D, profile: Dictionary) -> 
 func _process(delta: float) -> void:
 	var smoothing := _previous_peer_shift != Vector2.ZERO or _peer_shift != Vector2.ZERO
 	if smoothing:
-		var weight := Engine.get_physics_interpolation_fraction() if _mesh.is_physics_interpolated_and_enabled() else 1.0
-		_show_shift(_ledge_shift + _previous_peer_shift.lerp(_peer_shift, weight))
+		# When a draw spans both opposing steps the retrace already cancels.
+		# Use the mesh's interpolation mode, which can differ from the tree.
+		var shift := _peer_shift
+		if get_parent().batched_crowd_step:
+			shift = Vector2.ZERO
+		elif _mesh.is_physics_interpolated_and_enabled():
+			shift = _previous_peer_shift.lerp(shift, Engine.get_physics_interpolation_fraction())
+		_show_shift(_ledge_shift + shift)
 	if _corpse_fade_active:
 		_present_corpse_fade()
 	if _flash_left <= 0.0:

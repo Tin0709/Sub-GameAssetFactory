@@ -234,6 +234,8 @@ var _crowd_gap_until := -1
 var _next_gap_sweep := -1
 var _expired_corpses: Array[Zombie] = []
 var _corpse_release_frame := -1
+var _last_crowd_frame := -1
+var batched_crowd_step := false
 var _corpse_releases := 0
 var _sight_floor: CollisionShape3D
 var _lab_sight_probe: RayCast3D
@@ -1319,6 +1321,9 @@ func _drain_expired_corpses() -> void:
 			_corpse_releases += 1
 
 func _physics_process(_delta: float) -> void:
+	var render_frame := Engine.get_process_frames()
+	batched_crowd_step = render_frame == _last_crowd_frame
+	_last_crowd_frame = render_frame
 	if not _expired_corpses.is_empty():
 		_drain_expired_corpses()
 	var frame := Engine.get_physics_frames()
