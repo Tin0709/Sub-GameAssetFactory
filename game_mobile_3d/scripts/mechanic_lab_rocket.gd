@@ -204,10 +204,44 @@ func blast_feet(origin: Vector3, live: Array[Zombie], fraction: float) -> Dictio
             feet[actor] = at
     return feet
 
+# Project the highest obstructing edge onto the target's vertical line.
+# A blast above the cap grazes the far edge, a lower blast the near one.
+# The original 25/55/85% samples are the centers of three equal bands.
+static func _visible_body(origin: Vector3, feet: Vector3, height: float, boxes: Array[AABB]) -> float:
+    var lower := feet.y + height * 0.1
+    var upper := feet.y + height
+    var delta := feet - origin
+    for box in boxes:
+        var top := box.end.y
+        if top < minf(origin.y, lower):
+            continue
+        var near_t := 0.0
+        var far_t := 1.0
+        for axis in [Vector3.AXIS_X, Vector3.AXIS_Z]:
+            if absf(delta[axis]) < 0.000001:
+                if origin[axis] < box.position[axis] or origin[axis] > box.end[axis]:
+                    far_t = -1.0
+                    break
+                continue
+            var a := (box.position[axis] - origin[axis]) / delta[axis]
+            var b := (box.end[axis] - origin[axis]) / delta[axis]
+            near_t = maxf(near_t, minf(a, b))
+            far_t = minf(far_t, maxf(a, b))
+        if near_t > far_t or far_t <= 0.0:
+            continue
+        var t := far_t if origin.y > top else near_t
+        if t <= 0.0:
+            return 0.0
+        lower = maxf(lower, origin.y + (top - origin.y) / t)
+        if lower >= upper:
+            return 0.0
+    return minf(1.0, (upper - lower) / (height * 0.9))
+
 func burst(origin: Vector3, candidates, fallback: Vector3, feet):
     var seen := {}
     # All cover samples share this blast's origin and terrain mask.
     var floor_top: float = zombies.open_blast_floor_top()
+    var boxes: Array[AABB] = zombies.blast_cover_boxes(origin) if floor_top == INF else []
     var ray: PhysicsRayQueryParameters3D
     for a in candidates:
         if a.health <= 0:
@@ -224,20 +258,23 @@ func burst(origin: Vector3, candidates, fallback: Vector3, feet):
         seen[a] = true
         # On a verified open floor every ray is clear if both the blast
         # and the lowest sample are above its conservative upper bound.
-        var exposed := COVER_HEIGHTS.size()
-        if origin.y <= floor_top or at_contact.y + height * COVER_HEIGHTS[0] <= floor_top:
+        var exposure := 1.0
+        if not boxes.is_empty() and at_contact.y >= -0.001:
+            exposure = _visible_body(origin, at_contact, height, boxes)
+        elif origin.y <= floor_top or at_contact.y + height * COVER_HEIGHTS[0] <= floor_top:
             if ray == null:
                 ray = PhysicsRayQueryParameters3D.create(origin, origin, 1)
                 ray.hit_from_inside = true
             var space: PhysicsDirectSpaceState3D = a.get_world_3d().direct_space_state
-            exposed = 0
+            var exposed := 0
             for fraction in COVER_HEIGHTS:
                 ray.to = at_contact + Vector3.UP * height * fraction
                 if space.intersect_ray(ray).is_empty():
                     exposed += 1
-        if exposed == 0:
+            exposure = exposed / float(COVER_HEIGHTS.size())
+        if exposure <= 0.0:
             continue
-        var w := (1.0 - smoothstep(0.0, R, sqrt(distance_sq))) * exposed / float(COVER_HEIGHTS.size())
+        var w := (1.0 - smoothstep(0.0, R, sqrt(distance_sq))) * exposure
         var radial := fallback.slide(Vector3.UP).normalized() if horizontal_sq < 0.000001 else delta.normalized()
         var scale=a.BABY_DEATH_LAUNCH_SCALE if a.is_baby else 1.0
         var lift=clampf(1.-(origin.y-at_contact.y)/0.9,0.,1.)

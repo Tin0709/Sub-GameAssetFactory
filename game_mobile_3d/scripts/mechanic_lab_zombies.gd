@@ -734,6 +734,25 @@ func _ray_clears_sight_floor(ray_bottom: float) -> bool:
 func open_blast_floor_top() -> float:
 	return _sight_floor_top() if _sight_walls.is_empty() else INF
 
+# Return only grounded axis-aligned solids. A floating obstacle can leave
+# several disjoint openings, so it requires the native ray fallback.
+func blast_cover_boxes(origin: Vector3) -> Array[AABB]:
+	var boxes: Array[AABB] = []
+	if _sight_walls.is_empty() or origin.y <= _sight_floor_top():
+		return boxes
+	for wall in _sight_walls:
+		if not is_instance_valid(wall) or (wall.collision_layer & 1) == 0:
+			return []
+		var bounds := _sight_box(wall as StaticBody3D)
+		if not bounds.has_volume():
+			return []
+		# Remove the sight broad-phase padding for exact edge projection.
+		var box := bounds.grow(-0.01)
+		if box.position.y > 0.0001 or box.has_point(origin):
+			return []
+		boxes.append(box)
+	return boxes
+
 func _sight_floor_top() -> float:
 	if not is_instance_valid(_sight_floor) or not _sight_floor.is_inside_tree() \
 			or _sight_floor.disabled or (_attacker.collision_layer & Zombie.LEVEL_COLLISION_MASK) != 0:
