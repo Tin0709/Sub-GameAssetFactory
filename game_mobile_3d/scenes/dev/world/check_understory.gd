@@ -130,6 +130,7 @@ func check_imprints(v)->int:
 	var atlas=viewer.tuft_map
 	var stride:=4 if viewer.print_flowers else 2
 	var bloom_hits:=0
+	var shrub_hits:=0
 	if viewer.print_flowers:
 		if atlas.get_layers()!=53:return 1
 		for i in 4:
@@ -151,11 +152,30 @@ func check_imprints(v)->int:
 			visited[key]=true
 			var roots={}
 			var flowers={}
+			var shrubs={}
+			var owner=1+posmod(floori(tile.x/7.),7)+7*posmod(floori(tile.y/7.),7)
 			for node in v.near[key].get_children():
 				if not node is MultiMeshInstance3D:continue
 				var mm=node.multimesh
 				var species=viewer._meshes.find(mm.mesh)
 				var bloom=viewer.print_flowers and viewer.flower_stamp(species)>=0
+				if viewer.print_shrubs and species in [viewer.shrub_start,viewer.shrub_start+1]:
+					for i in mm.instance_count:
+						var tr=mm.get_instance_transform(i)
+						var foot=tr*viewer._bounds[species].get_center()
+						var x=floori(foot.x)-key.x
+						var z=floori(foot.z)-key.y
+						if x<1 or x>48 or z<1 or z>48:failed+=1
+						var shape=0
+						if species!=viewer.shrub_start:
+							var step=Vector2i(roundi(tr.basis.x.x),roundi(tr.basis.x.z))
+							shape=1+[Vector2i.RIGHT,Vector2i.UP,Vector2i.LEFT,Vector2i.DOWN].find(step)
+							if shape==0:failed+=1
+						for part in 9:
+							var at=x+part%3-1+50*(z+part/3-1)
+							if shrubs.has(at):failed+=1
+							shrubs[at]=[50+part,owner+50*shape]
+					continue
 				if species<0 or (species>=viewer.FIRST_FLOWER and not viewer.is_fern(species) and not bloom):continue
 				for i in mm.instance_count:
 					var tr=mm.get_instance_transform(i)
@@ -183,6 +203,11 @@ func check_imprints(v)->int:
 					roots[idx].append([p-p.floor(),code])
 			var data=atlas.get_layer_data(slot).get_data()
 			for j in 2500:
+				if shrubs.has(j):
+					if [data[stride*j+1],data[stride*j]]!=shrubs[j] or roots.has(j):failed+=1
+					if stride==4 and data[stride*j+2]!=0:failed+=1
+					shrub_hits+=1
+					continue
 				if stride==4 and data[stride*j+2]!=0:
 					var xy=data[stride*j+2]
 					var flags=data[stride*j+3]
@@ -199,7 +224,6 @@ func check_imprints(v)->int:
 					failed+=1
 					continue
 				if not roots.has(j):continue
-				var owner=1+posmod(floori(tile.x/7.),7)+7*posmod(floori(tile.y/7.),7)
 				if (data[stride*j+1]&63)!=owner:failed+=1
 				var code=data[stride*j+1]>>6
 				grades[code]=true
@@ -215,6 +239,8 @@ func check_imprints(v)->int:
 			if slots.has(id):continue
 			if atlas.get_layer_data(id).get_data().count(0)!=2500*stride:failed+=1
 	if viewer.print_flowers and bloom_hits==0:failed+=1
+	if viewer.print_shrubs and shrub_hits==0:failed+=1
+	print("IMPRINT shrub cells ",shrub_hits)
 	print("IMPRINT blooms ",bloom_hits," roots ",hits," grades ",grades.keys()," max offset ",worst," active ",count," unique ",visited.size()," errors ",failed)
 	return failed+int(hits==0 or worst>.045 or visited.size()<=49)
 
