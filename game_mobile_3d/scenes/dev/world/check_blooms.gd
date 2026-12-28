@@ -4,6 +4,33 @@ extends SceneTree
 func _initialize():
 	run.call_deferred()
 
+# Changing a bloom belt may replace a blade exactly where a flower wins
+# the cell. Everywhere else the non-flower records must remain identical.
+func planting_delta(layer,a,b):
+	var sites={}
+	for groups in [a,b]:
+		for id in groups:
+			if layer.flower_stamp(id)<0:continue
+			var buf=groups[id]
+			var pivot=layer._bounds[id].get_center()
+			for i in range(0,buf.size(),16):
+				var x=buf[i+3]+buf[i]*pivot.x+buf[i+2]*pivot.z
+				var z=buf[i+11]+buf[i+8]*pivot.x+buf[i+10]*pivot.z
+				sites[Vector2i(floori(x),floori(z))]=true
+	var other={}
+	for groups in [a,b]:
+		var seen={}
+		for id in groups:
+			if layer.flower_stamp(id)>=0:continue
+			var buf=groups[id]
+			for i in range(0,buf.size(),16):
+				var tile=Vector2i(floori(buf[i+3]),floori(buf[i+11]))
+				if id>=3 and id<=8 and sites.has(tile):continue
+				seen[Vector3i(tile.x,tile.y,id)]=hash(buf.slice(i,i+16))
+		if not other.is_empty() and seen!=other:return false
+		other=seen
+	return true
+
 func run():
 	var w=preload("World.tscn").instantiate()
 	root.add_child(w)
@@ -36,11 +63,13 @@ func run():
 			if hash(slices)!=hash(whole) or before[2]!=whole[2] or hash(before[0])!=hash(whole[0]):failed+=1
 			cells+=1
 			if whole.size()<4:continue
+			var exclusive=layer.cover_profile and layer.cover_profile.block_planting
+			if exclusive and not planting_delta(layer,before[3],whole[3]):failed+=1
 			for id in whole[3]:
 				var buf=whole[3][id]
-				var idx=id-layer.FIRST_FLOWER
+				var idx=layer.flower_stamp(id)
 				if idx<0 or idx>3:
-					if hash(buf)!=hash(before[3].get(id,[])):failed+=1
+					if not exclusive and hash(buf)!=hash(before[3].get(id,[])):failed+=1
 					continue
 				var b=layer._bounds[id]
 				var anchor=b.get_center()
@@ -59,7 +88,7 @@ func run():
 						failed+=1
 					var meter=Vector2i(floori(pos.x),floori(pos.z))
 					flowers[meter]=flowers.get(meter,0)+1
-					if flowers[meter]>2:failed+=1
+					if flowers[meter]>(1 if exclusive else 2):failed+=1
 					samples+=1
 	for count in counts:
 		if count==0:failed+=1
