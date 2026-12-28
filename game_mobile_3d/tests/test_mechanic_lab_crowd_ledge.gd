@@ -205,7 +205,23 @@ func check_escape(gate: bool, yaw: float) -> void:
 	first.add_ledge_shift(Vector2.RIGHT)
 	if not is_equal_approx(first._ledge_shift.length(), 0.045) or first.global_position != before:
 		failures.append("Keep the capped render correction separate from gameplay")
+	group._bow_aim_target = first
+	group.present_target_outline(-1, true)
+	var outline: MeshInstance3D = group._target_outline
+	if outline.get_instance_shader_parameter(&"ledge_shift") != first._ledge_shift:
+		failures.append("New outline inherits the displayed position")
+	first._clear_ledge_shift()
+	first._peer_shift = Vector2(0.01, 0)
+	first._previous_peer_shift = first._peer_shift
+	first._process(0.0)
+	if outline.get_instance_shader_parameter(&"ledge_shift") != first._peer_shift or first.global_position != before:
+		failures.append("Peer smoothing must move the outline and leave the collider alone")
 	first.take_hit(100, Vector3.RIGHT)
+	if first._peer_shift != Vector2.ZERO or first._previous_peer_shift != Vector2.ZERO \
+			or outline.get_instance_shader_parameter(&"ledge_shift") != Vector2.ZERO:
+		failures.append("A hit clears both interpolated samples and the outline")
+	group._bow_aim_target = null
+	group.present_target_outline(-1, false)
 	if first.health > 0 or first._ledge_shift != Vector2.ZERO:
 		failures.append("Clear the render correction before ragdoll handoff")
 	lab.free()
