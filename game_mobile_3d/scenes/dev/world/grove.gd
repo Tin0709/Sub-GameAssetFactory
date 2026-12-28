@@ -28,6 +28,9 @@ var variants=[]
 var rng:=RandomNumberGenerator.new()
 var base=BoxMesh.new()
 var stands={}
+# StreetKit owns these colliders. Reserve their footprint without
+# moving the hand-placed trunk or adding another collision body.
+var street_feet={}
 # Sparse exceptions where the CPU trunk flag would erase a wet or
 # stony surface from the GPU's colour survey.
 var underfoot:Dictionary[int,int]={}
@@ -353,6 +356,9 @@ func street_tree(point:Vector3,h:float,spread:float,fruit:=false,species:=-1):
 	# Group sparse streets from four neighbouring cells at their centre.
 	# Keep each rural cell separate where natural stands already use the batch.
 	var tile=Vector2i(floori(point.x/50.),floori(point.z/50.))*50
+	if map.cover_profile and map.cover_profile.block_planting:
+		if not street_feet.has(tile):street_feet[tile]=PackedInt32Array()
+		street_feet[tile].append(floori(point.x)-tile.x+50*(floori(point.z)-tile.y))
 	if absf(point.x)<100. and absf(point.z)<125.:
 		tile=Vector2i(floori(point.x/100.),floori(point.z/100.))*100+Vector2i(25,25)
 		if not catalog.has(tile):catalog[tile]={}
@@ -503,6 +509,13 @@ func ledge_site(original:Transform3D,cell:Vector2i,others:Array,trunks:Array)->T
 				if mark<.001:return probe
 	return best
 
+# Test intermediate steps too. An endpoint alone can skip a narrow path.
+func bank_clear(x:float,z:float)->bool:
+	for axis in [Vector2.LEFT,Vector2.RIGHT,Vector2.UP,Vector2.DOWN]:
+		for j in range(1,4):
+			if map.kind(x+axis.x*j,z+axis.y*j) in [9,10,11,12,13,14]:return false
+	return true
+
 func canopy(key):
 	var hemlock=map.mode=="World" and key.x in [700,750,800] and key.y>=300 and key.y<=450 and "plain_east" not in OS.get_cmdline_user_args()
 	if catalog.is_empty():borders.prepare_rows(map,OS.get_cmdline_user_args())
@@ -568,6 +581,7 @@ func canopy(key):
 					tr.basis=tr.basis.orthonormalized().scaled(Vector3.ONE*s)
 				tr.basis.y.y=clampf(s*growth,.34,1.56)
 			if east and id<2:tr=Hemlock.shape(tr)
+			if k==3 and map.cover_profile and map.cover_profile.block_planting and not bank_clear(root.x,root.z):continue
 			groups[id].append(tr)
 			trunks.append(tr)
 	if lean and key.y<=-350 and (groups.has(0) or groups.has(1)):
@@ -609,6 +623,7 @@ func canopy(key):
 		for gap in [Vector2.LEFT,Vector2.RIGHT,Vector2.UP,Vector2.DOWN,Vector2(-.7,.7),Vector2(.7,.7),Vector2(-.7,-.7),Vector2(.7,-.7)]:
 			if map.kind(u+3.*gap.x,v+3.*gap.y) in [9,10,11,12,13,14]:open=false
 		if not open:continue
+		if map.cover_profile and map.cover_profile.block_planting and not bank_clear(u,v):continue
 		var root=Vector3(u,map.ground(u,v)-.08,v)
 		for stem in trunks:
 			if stem.origin.distance_squared_to(root)<11.:open=false
@@ -1069,7 +1084,7 @@ func seed_strip(key:Vector2i,state:Array,rows:int=10):
 			Oxbow.shingle(groups)
 		borders.populate(key,state,viewer)
 		if grid and blades and state.size()>3:
-			preload("block_planting.gd").settle(viewer,state[3],key,stands.get(key,[]),groups,map)
+			preload("block_planting.gd").settle(viewer,state[3],key,stands.get(key,[]),groups,map,street_feet.get(key,[]))
 
 # One shared variant per visible wood batch. Do not split the draw
 # by individual log, or consume RNG from the surrounding forest.

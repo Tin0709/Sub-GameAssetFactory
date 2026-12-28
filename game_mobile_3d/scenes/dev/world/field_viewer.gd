@@ -875,7 +875,10 @@ func tuft(groups:Dictionary,k:int,p:Vector3,s:float,yaw:float,rim:bool,profile:i
 	var phase:=float((bits>>12)&255)*.02454
 	var spread:=1.038 if drifts else .97
 	var socket:=0.
-	if rim and profile>0 and kind>=3 and kind<=8:
+	if aligned and support>=0:
+		p.x=floorf(p.x)+.5
+		p.z=floorf(p.z)+.5
+	elif rim and profile>0 and kind>=3 and kind<=8:
 		var offset:=Vector2(p.x-floorf(p.x)-.5,p.z-floorf(p.z)-.5)*(.69 if profile==2 else .54)
 		p.x=floorf(p.x)+.5+offset.x
 		p.z=floorf(p.z)+.5+offset.y
@@ -897,35 +900,40 @@ func tuft(groups:Dictionary,k:int,p:Vector3,s:float,yaw:float,rim:bool,profile:i
 	if kind>=3 and kind<=8:
 		# Fan pivots are already at soil height. Upload the rigid transform
 		# directly in MultiMesh row order, without two basis multiplies per tuft.
-		if drifts:
-			var strength:=(.915 if profile==2 else .87 if profile==1 else .76) if rim else 1.
-			scale=(scale*.74+.303)*strength
-		scale*=kept
-		spread*=.4+.6*kept
-		var leaf_height:=scale
-		if hummocks and rim and profile>0 and kept>=.99 and on_shelf(grade):
-			var fullness:=stand_height(p.x,p.z,bits)
-			leaf_height*=fullness
-			var move:=bank_offset(p.x,p.z,bits)
-			root.x=floorf(p.x)+.5+move.x
-			root.z=floorf(p.z)+.5+move.y
-			spread*=.94+.23*fullness
-			socket=(.45-maxf(absf(move.x),absf(move.y)))/spread
-		if carpet_grade and kept>=.99:
-			var x=floorf(p.x)+.5
-			var z=floorf(p.z)+.5
-			var anchor=.34 if carpet_grade==1 else .57
-			root.x=x+(p.x-x)*anchor
-			root.z=z+(p.z-z)*anchor
-			spread=1. if carpet_grade==1 else 1.21 if carpet_grade==2 else 1.16
-			leaf_height=1. if carpet_grade==1 else .56+.61*leaf_height if carpet_grade==2 else .37+.79*leaf_height
-			if rim:socket=(.45-maxf(absf(root.x-x),absf(root.z-z)))/spread
+		var leaf_height:=1.
 		if aligned:
-			# WorldMap keeps the survey block and species scale. Do not
-			# multiply trimming, slope, mowing and clearing shrinkage.
+			# A few percent of natural variation per species. Mowing
+			# changes coverage instead of multiplying scale factors.
 			spread=1.
-			leaf_height=clampf(leaf_height,.96,1.04)
-			if rim:socket=.45
+			leaf_height=.98+.04*float((bits>>7)&255)/255.
+			if rim:
+				socket=.45
+				if hummocks and profile>0 and kept>=.99 and on_shelf(grade):
+					leaf_height=clampf(stand_height(p.x,p.z,bits),.96,1.04)
+		else:
+			if drifts:
+				var strength:=(.915 if profile==2 else .87 if profile==1 else .76) if rim else 1.
+				scale=(scale*.74+.303)*strength
+			scale*=kept
+			spread*=.4+.6*kept
+			leaf_height=scale
+			if hummocks and rim and profile>0 and kept>=.99 and on_shelf(grade):
+				var fullness:=stand_height(p.x,p.z,bits)
+				leaf_height*=fullness
+				var move:=bank_offset(p.x,p.z,bits)
+				root.x=floorf(p.x)+.5+move.x
+				root.z=floorf(p.z)+.5+move.y
+				spread*=.94+.23*fullness
+				socket=(.45-maxf(absf(move.x),absf(move.y)))/spread
+			if carpet_grade and kept>=.99:
+				var x=floorf(p.x)+.5
+				var z=floorf(p.z)+.5
+				var anchor=.34 if carpet_grade==1 else .57
+				root.x=x+(p.x-x)*anchor
+				root.z=z+(p.z-z)*anchor
+				spread=1. if carpet_grade==1 else 1.21 if carpet_grade==2 else 1.16
+				leaf_height=1. if carpet_grade==1 else .56+.61*leaf_height if carpet_grade==2 else .37+.79*leaf_height
+				if rim:socket=(.45-maxf(absf(root.x-x),absf(root.z-z)))/spread
 		var c:=cos(yaw)*spread
 		var d:=sin(yaw)*spread
 		# Use the flower belt and a second scale of noise. A positive belt
@@ -973,7 +981,15 @@ func understory(groups:Dictionary,x:int,z:int,y:float,rim:bool,grade:=0):
 	var h:=.66+.24*((seed>>21)&63)/63.
 	var rx:=x+.5 if rim else x+.23+.017*((seed>>15)&31)
 	var rz:=z+.5 if rim else z+.23+.017*((seed>>23)&31)
-	if rim and fringe>0:
+	var aligned:=cover_profile!=null and cover_profile.block_planting
+	if aligned:
+		rx=x+.5
+		rz=z+.5
+		c=cos(turn)
+		d=sin(turn)
+		h=.96
+		if rim:socket=.45
+	elif rim and fringe>0:
 		var fraction:=.015 if fringe==2 else .01
 		var dx:=fraction*float(((seed>>15)&31)-16)
 		var dz:=fraction*float(((seed>>23)&31)-16)
@@ -992,7 +1008,7 @@ func understory(groups:Dictionary,x:int,z:int,y:float,rim:bool,grade:=0):
 		c=cos(turn)*width
 		d=sin(turn)*width
 		socket=(.45-maxf(absf(dx),absf(dz)))/width
-	if carpet_grade:
+	if carpet_grade and not aligned:
 		var amount=.32 if carpet_grade==1 else .60
 		rx=x+.5+amount*(rx-x-.5)
 		rz=z+.5+amount*(rz-z-.5)
@@ -1001,11 +1017,6 @@ func understory(groups:Dictionary,x:int,z:int,y:float,rim:bool,grade:=0):
 		c=cos(turn)*width
 		d=sin(turn)*width
 		if rim:socket=(.45-maxf(absf(rx-x-.5),absf(rz-z-.5)))/width
-	if cover_profile and cover_profile.block_planting:
-		c=cos(turn)
-		d=sin(turn)
-		h=.96
-		if rim:socket=.45
 	if not groups.has(kind):groups[kind]=PackedFloat32Array()
 	# Short infill used to close the same gaps the tall fans opened.
 	# Sample the shared fields at the root, independent of streaming order.

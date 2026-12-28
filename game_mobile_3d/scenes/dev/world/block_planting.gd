@@ -3,9 +3,10 @@ extends RefCounted
 ## and contact page. Never consult a neighbour's streaming or LOD state.
 const SIDE:=50
 
-static func settle(viewer,groups:Dictionary,key:Vector2i,trees:Array,props:Dictionary,terrain):
+static func settle(viewer,groups:Dictionary,key:Vector2i,trees:Array,props:Dictionary,terrain,street):
 	var taken:=PackedByteArray()
 	taken.resize(SIDE*SIDE)
+	for slot in street:taken[slot]=1
 	for tree:Transform3D in trees:
 		var x:=floori(tree.origin.x)-key.x
 		var z:=floori(tree.origin.z)-key.y
@@ -33,6 +34,7 @@ static func settle(viewer,groups:Dictionary,key:Vector2i,trees:Array,props:Dicti
 		if not groups.has(kind):continue
 		var crown:=first>=0 and (kind==first or kind==first+1)
 		var fan:=kind>=3 and kind<=8
+		var wide:bool=crown or kind==viewer.broad_fern
 		# Evergreen's patch builder subtracts the rotated bounding-box
 		# pivot. Native grass uploads its actual root instead.
 		var pivot:Vector3=Vector3.ZERO if fan else viewer._bounds[kind].get_center()
@@ -40,14 +42,17 @@ static func settle(viewer,groups:Dictionary,key:Vector2i,trees:Array,props:Dicti
 		groups.erase(kind)
 		var write:=0
 		for i in range(0,buf.size(),16):
-			var px:=buf[i+3]+buf[i]*pivot.x+buf[i+2]*pivot.z
-			var pz:=buf[i+11]+buf[i+8]*pivot.x+buf[i+10]*pivot.z
+			var px:=buf[i+3]
+			var pz:=buf[i+11]
+			if not fan:
+				px+=buf[i]*pivot.x+buf[i+2]*pivot.z
+				pz+=buf[i+8]*pivot.x+buf[i+10]*pivot.z
 			var x:=floori(px)-key.x
 			var z:=floori(pz)-key.y
 			if x<0 or x>=SIDE or z<0 or z>=SIDE:continue
 			var at:=z*SIDE+x
 			if taken[at]:continue
-			if crown or kind==viewer.broad_fern:
+			if wide:
 				# A full 3x3 crown must fit on this page, even at a seam.
 				if x==0 or z==0 or x==SIDE-1 or z==SIDE-1:continue
 				if not reserve_crown(taken,at):continue
