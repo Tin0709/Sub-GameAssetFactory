@@ -56,6 +56,8 @@ func run() -> void:
 		var pushes := 0
 		var worst_jump := 0
 		var last := -1
+		var previous_speed := INF
+		var peak_speed_step := 0.0
 		for j in 41:
 			var origin := Vector3(-1.8, 1.035, -2.04 - j * 0.01)
 			var rays := 256
@@ -72,11 +74,16 @@ func run() -> void:
 			rocket.burst(origin, [actor], Vector3.BACK, {actor: feet})
 			var damage: int = 100 - actor.health
 			peak_error = maxi(peak_error, absi(expected - damage))
-			pushes += int(actor._knockback.z > 0.0)
+			var speed: float = actor._knockback.z
+			pushes += int(speed > 0.0)
+			if is_finite(previous_speed):
+				peak_speed_step = maxf(peak_speed_step, absf(previous_speed - speed))
+				failed = failed or speed > previous_speed + 0.001
+			previous_speed = speed
 			if last >= 0:
 				worst_jump = maxi(worst_jump, absi(last - damage))
 			last = damage
-		print("LIP ", [kind, peak_error, worst_jump, pushes])
+		print("LIP ", [kind, peak_error, worst_jump, pushes, peak_speed_step])
 		failed = failed or peak_error > 1 or worst_jump > 5 or pushes != 41
 		actor.queue_free()
 		await physics_frame
