@@ -1,5 +1,5 @@
 """Keep the active survey readable during a rebuild in a second lab."""
-from pathlib import Path
+import os
 from tempfile import NamedTemporaryFile
 
 
@@ -17,15 +17,19 @@ def publish(path, data):
     with NamedTemporaryFile(dir=path.parent, suffix=".tmp", delete=False) as f:
         tmp = Path(f.name)
         f.write(data)
+    alternate = path.with_suffix(".live.cells")
     try:
+        # A rapid unlock/rebuild must supersede the alternate even if
+        # both writes fall in one second of the Godot clock.
+        if alternate.exists() and int(tmp.stat().st_mtime) < int(alternate.stat().st_mtime):
+            stamp = int(alternate.stat().st_mtime)
+            os.utime(tmp, (stamp, stamp))
         try:
             tmp.replace(path)
         except PermissionError:
             if not path.exists():
                 raise
-            alternate = path.with_suffix(".live.cells")
             if int(tmp.stat().st_mtime) <= int(path.stat().st_mtime):
-                import os
                 stamp = int(path.stat().st_mtime) + 1
                 os.utime(tmp, (stamp, stamp))
             tmp.replace(alternate)
