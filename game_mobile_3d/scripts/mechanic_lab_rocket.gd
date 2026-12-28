@@ -180,18 +180,29 @@ func cast(space: PhysicsDirectSpaceState3D, p: Vector3, q: Vector3, live: Array[
         best = t
         result = {"position":p.lerp(q,t), "normal":offset.normalized() if not offset.is_zero_approx() else (p-q).normalized(), "collider":a}
     if not result.is_empty():
-        var feet := {}
-        for i in live.size():
-            var a := live[i]
-            if _previous[i].is_finite():
-                feet[a] = a.global_position + _motion[i] * (1.0 - best)
-        result["feet"] = feet
         result["fraction"] = best
     return result
 
 
 const R := 2.688
 const COVER_HEIGHTS := [0.25, 0.55, 0.85]
+
+# Only a detonation needs a snapshot. Take it before damage callbacks
+# can move or remove a neighbour. Use interpolated feet even for the
+# horizontal rejection so a fast crossing at the rim still gets hit.
+func blast_feet(origin: Vector3, live: Array[Zombie], fraction: float) -> Dictionary:
+    var feet := {}
+    var rewind := 1.0 - fraction
+    for i in live.size():
+        if not _previous[i].is_finite():
+            continue
+        var actor := live[i]
+        var at := actor.global_position + _motion[i] * rewind
+        var x := at.x - origin.x
+        var z := at.z - origin.z
+        if x * x + z * z <= R * R + 0.00001:
+            feet[actor] = at
+    return feet
 
 func burst(origin: Vector3, candidates, fallback: Vector3, feet):
     var seen := {}
@@ -578,12 +589,9 @@ func explode(hit,live):
     cursor=hit.position
     contact_normal=hit.normal
     wall_mode=hit.get("collider") is StaticBody3D and contact_normal.y<0.7
-    var feet=hit.get("feet",{})
-    if not hit.has("feet"):
-        for i in live.size():
-            if _previous[i].is_finite():
-                feet[live[i]] = live[i].global_position
-    burst(cursor+contact_normal*0.035,feet.keys(),heading,feet)
+    var origin := cursor + contact_normal * 0.035
+    var feet := blast_feet(origin, live, hit.get("fraction", 1.0)) if not live.is_empty() else {}
+    burst(origin, feet.keys(), heading, feet)
     if audio.enabled:
         var boom := Field.sound_group(LABEL, "impact")
         if not audio._groups.has(boom):

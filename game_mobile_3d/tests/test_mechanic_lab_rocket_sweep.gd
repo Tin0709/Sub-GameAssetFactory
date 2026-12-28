@@ -47,7 +47,9 @@ func run():
 	var hit := sweep(4.85,5.15)
 	check(hit.get("collider")==runner,"crossing during removal and reorder")
 	if not hit.is_empty():
-		var contact: Vector3 = hit.feet[runner]
+		var feet := rocket.blast_feet(hit.position, rocket.actors(), hit.fraction)
+		check(feet.size() == 1 and feet.has(runner), "filter distant actors")
+		var contact: Vector3 = feet[runner]
 		check(absf(contact.x-lerpf(-0.31,0.31,hit.fraction))<0.00001,"feet at substep")
 		# The live shape can lean a few millimetres away from the feet.
 		var center: Vector3 = contact + (runner._live_collision.global_position - runner.global_position)
@@ -55,7 +57,11 @@ func run():
 		var offset: Vector3 = hit.position - center
 		offset.y -= clampf(offset.y, -dims.y, dims.y)
 		check(absf(offset.length()-dims.x)<0.00001,"first contact")
-		check(hit.feet.size()==3 and hit.feet[added].is_equal_approx(added.global_position),"spawn inherits no travel")
+		var added_feet := rocket.blast_feet(added.global_position, rocket.actors(), hit.fraction)
+		check(added_feet[added].is_equal_approx(added.global_position), "spawn inherits no travel")
+		var edge := contact - Vector3.RIGHT * (Rocket.R - 0.001)
+		check(rocket.blast_feet(edge, rocket.actors(), hit.fraction).has(runner), "inside at impact")
+		check(not rocket.blast_feet(edge, rocket.actors(), 1.0).has(runner), "outside at tick end")
 	runner.collision_layer = 0
 	runner.position.x = -1.
 	check(sweep(4.85,5.15).is_empty(),"inactive")
