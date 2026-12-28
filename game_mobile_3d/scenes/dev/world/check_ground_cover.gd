@@ -1,0 +1,79 @@
+extends SceneTree
+## Audit the actual packed buffers for every survey cell, including negative
+## coordinates and seams, without retaining the map's ground meshes in RAM.
+func _initialize():
+	run.call_deferred()
+
+func run():
+	var world=preload("World.tscn").instantiate()
+	root.add_child(world)
+	await process_frame
+	world.process_mode=Node.PROCESS_MODE_DISABLED
+	var valley=world.valley
+	var woods=valley.flora
+	var viewer=woods.viewer
+	if not viewer or not viewer.blades or not viewer.bushes or not world.meadow_profile.block_planting:
+		push_error("This survey needs the local Creek planting bundle")
+		quit(1)
+		return
+	var kinds={}
+	var tags={}
+	var bad:={}
+	var timings=[]
+	var count:=0
+	var occupied:=PackedByteArray()
+	occupied.resize(valley.span.x*valley.span.y)
+	for trees in woods.stands.values():
+		for tree:Transform3D in trees:
+			var p:=tree.origin
+			var index:int=valley.index(p.x,p.z)
+			if absf(p.x-floorf(p.x)-.5)>.001 or absf(p.z-floorf(p.z)-.5)>.001:
+				bad["tree center"]=bad.get("tree center",0)+1
+			if occupied[index]:bad["tree duplicate"]=bad.get("tree duplicate",0)+1
+			occupied[index]=1
+	for key:Vector2i in valley.sizes:
+		var state=[{},0,0]
+		var start=Time.get_ticks_usec()
+		woods.seed_strip(key,state,50)
+		timings.append(Time.get_ticks_usec()-start)
+		count+=1
+		if count%60==0:await process_frame
+		if state.size()<4:continue
+		for kind:int in state[3]:
+			var packed:PackedFloat32Array=state[3][kind]
+			var fan:=kind>=3 and kind<=8
+			var shrub:bool=kind==viewer.shrub_start or kind==viewer.shrub_start+1
+			var pivot:Vector3=Vector3.ZERO if fan else viewer._bounds[kind].get_center()
+			kinds[kind]=kinds.get(kind,0)+packed.size()/16
+			for i in range(0,packed.size(),16):
+				var px:=packed[i+3]+packed[i]*pivot.x+packed[i+2]*pivot.z
+				var pz:=packed[i+11]+packed[i+8]*pivot.x+packed[i+10]*pivot.z
+				var x:=floori(px)
+				var z:=floori(pz)
+				var at:int=valley.index(x,z)
+				if absf(px-x-.5)>.001 or absf(pz-z-.5)>.001:
+					bad["center"]=bad.get("center",0)+1
+				if fan:
+					var tag:=floori(packed[i+14])
+					var surface:int=valley.land[3*at]
+					var expected:=1 if surface<=2 or surface==13 else 2 if surface==16 else 3 if surface==18 else 4 if surface==19 else 0
+					tags[tag]=tags.get(tag,0)+1
+					if tag!=expected:bad[Vector2i(surface,tag)]=bad.get(Vector2i(surface,tag),0)+1
+					if packed[i+5]<.959 or packed[i+5]>1.041:bad["scale"]=bad.get("scale",0)+1
+				if shrub:
+					var unit:float=world.meadow_profile.shrub_block
+					if not viewer.shrub_site(valley,x,z) or absf(packed[i+5]-unit)>.001 or absf(Vector2(packed[i],packed[i+2]).length()-unit)>.001:
+						bad["bush"]=bad.get("bush",0)+1
+					for dz in range(-1,2):
+						for dx in range(-1,2):
+							var index:int=at+dz*valley.span.x+dx
+							if occupied[index]:bad["overlap"]=bad.get("overlap",0)+1
+							occupied[index]=2
+				else:
+					if occupied[at]:bad["overlap"]=bad.get("overlap",0)+1
+					occupied[at]=3
+	for kind in [viewer.shrub_start,viewer.shrub_start+1,viewer.orange_tulip,viewer.short_fern,viewer.broad_fern]:
+		if kind>=0 and not kinds.has(kind):bad["missing "+str(kind)]=1
+	timings.sort()
+	print("SURVEY ",count," tiles ",kinds," grass ",tags," bad ",bad," seed us median ",timings[count/2]," p95 ",timings[int(.95*count)])
+	quit(int(not bad.is_empty() or count==0 or tags.size()<4))
