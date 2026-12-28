@@ -51,8 +51,8 @@ static func shift(path,start,advance,change,n):
 
 static func bend(path,pivot:Vector2,arm:Vector2,n:int):
 	for i in range(1,n+1):
-		var radial=arm.rotated(-i*PI/360.)
-		path.append([pivot+radial,Vector2(radial.y,-radial.x).normalized()])
+		var radial=arm.rotated(i*PI/360.)
+		path.append([pivot+radial,Vector2(-radial.y,radial.x).normalized()])
 
 static func route():
 	# Right turns. Take the centre of empty Park St briefly while entering
@@ -87,6 +87,13 @@ static func sweep(world,school)->Vector2i:
 	query.exclude=[world.street.player.get_rid()]
 	var space=world.get_world_3d().direct_space_state
 	var samples=route()
+	# Verify tangent continuity and maximum step length in metres.
+	for index in range(1,samples.size()):
+		var prev=samples[index-1]
+		var delta=samples[index][0]-prev[0]
+		if delta.length()>.09 or delta.normalized().dot(prev[1])<.998:
+			push_error("Broken bus trajectory at sample "+str(index))
+			return Vector2i(index,1)
 	var missing=0
 	var clipped=0
 	var blocked=0

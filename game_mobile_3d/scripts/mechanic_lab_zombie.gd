@@ -292,6 +292,11 @@ var _mesh: MeshInstance3D
 var _ledge_shift := Vector2.ZERO
 var _previous_peer_shift := Vector2.ZERO
 var _peer_shift := Vector2.ZERO
+var _batch_tick := -10
+var _batch_frame := -10
+var _batch_end := Vector2.ZERO
+var _batch_step := Vector2.ZERO
+var _batch_shift := Vector2.ZERO
 var _walk_clip: StringName
 var _knockback := Vector3.ZERO
 var _knockback_deceleration := KNOCKBACK_DECELERATION
@@ -745,13 +750,13 @@ static func source_ragdoll_layout(skeleton: Skeleton3D, profile: Dictionary) -> 
 	return {"parts": parts, "bones": bones, "offsets": offsets, "joints": joints}
 
 func _process(delta: float) -> void:
-	var smoothing := _previous_peer_shift != Vector2.ZERO or _peer_shift != Vector2.ZERO
+	var smoothing := _batch_shift != Vector2.ZERO or _previous_peer_shift != Vector2.ZERO or _peer_shift != Vector2.ZERO
 	if smoothing:
-		# When a draw spans both opposing steps the retrace already cancels.
+		# Use the net movement between draws when physics ticks are grouped.
 		# Use the mesh's interpolation mode, which can differ from the tree.
 		var shift := _peer_shift
 		if get_parent().batched_crowd_step:
-			shift = Vector2.ZERO
+			shift = _batch_shift
 		elif _mesh.is_physics_interpolated_and_enabled():
 			shift = _previous_peer_shift.lerp(shift, Engine.get_physics_interpolation_fraction())
 		_show_shift(_ledge_shift if _ledge_shift != Vector2.ZERO else shift)
@@ -819,37 +824,62 @@ func _smooth_peer_reversal(previous: Vector3) -> void:
 	var step := get_position_delta()
 	var now := Vector2(step.x, step.z)
 	var prior := Vector2(previous.x, previous.z)
+	_peer_shift = _peer_correction(now, prior, _previous_peer_shift, maxf(absf(step.y), absf(previous.y)))
+	if _peer_shift != Vector2.ZERO:
+		set_process(true)
+
+# Two 60 Hz steps may cancel or reinforce each other at 30 FPS. Compare
+# only consecutive two-tick draws. Discard history across hitches or hits.
+func _sample_batch_motion() -> void:
+	var tick := Engine.get_physics_frames()
+	var frame := Engine.get_process_frames()
+	var point := Vector2(global_position.x, global_position.z)
+	var step := point - _batch_end
+	if tick != _batch_tick + 2 or frame != _batch_frame + 1:
+		step = Vector2.ZERO
+	elif not _skipped_blocked_step and is_on_wall():
+		_batch_shift = _peer_correction(step, _batch_step, Vector2.ZERO, absf(get_position_delta().y))
+		if _batch_shift != Vector2.ZERO:
+			set_process(true)
+	_batch_end = point
+	_batch_step = step
+	_batch_tick = tick
+	_batch_frame = frame
+
+func _peer_correction(now: Vector2, prior: Vector2, carry: Vector2, vertical: float) -> Vector2:
 	var dot := now.dot(prior)
 	if dot >= -0.005 * 0.005 or dot * dot <= 0.49 * now.length_squared() * prior.length_squared():
-		return
+		return Vector2.ZERO
 	if get_slide_collision_count() == 0:
-		return
+		return Vector2.ZERO
 	var peer := get_slide_collision(0).get_collider() as CharacterBody3D
 	if peer == null or peer.get_parent() != get_parent() or (peer.collision_layer & LIVING_ZOMBIE_LAYER) == 0:
-		return
+		return Vector2.ZERO
 	# A fixture elsewhere in the arena need not disable the flat-floor
 	# correction. Keep a full capsule plus the offset clear of every wall.
 	if not get_parent().has_only_lab_floor(_corpse_floor):
-		if absf(step.y) > 0.001 or absf(previous.y) > 0.001 or get_floor_normal().y < 0.999:
-			return
+		if vertical > 0.001 or get_floor_normal().y < 0.999:
+			return Vector2.ZERO
 		var boxes: Array[AABB] = get_parent().lab_ragdoll_terrain_bounds(_corpse_floor)
 		if boxes.is_empty():
-			return
+			return Vector2.ZERO
 		var point := global_position
 		var clearance := ADULT_RADIUS + 0.012
 		for i in range(1, boxes.size()):
 			var box := boxes[i]
 			if point.x >= box.position.x - clearance and point.x <= box.end.x + clearance \
 					and point.z >= box.position.z - clearance and point.z <= box.end.z + clearance:
-				return
+				return Vector2.ZERO
 	# Cancel most of the shared retrace. During repeated pinches the
 	# previous correction already absorbed part of this step, so carry
 	# it forward instead of snapping to the opposite offset each tick.
 	var retrace := now.limit_length(prior.length())
-	_peer_shift = (_previous_peer_shift * 0.65 - retrace * 0.9).limit_length(0.012)
-	set_process(true)
+	return (carry * 0.65 - retrace * 0.9).limit_length(0.012)
 
 func _physics_process(delta: float) -> void:
+	if _batch_shift != Vector2.ZERO:
+		_batch_shift = Vector2.ZERO
+		_show_shift(Vector2.ZERO)
 	if _ledge_shift != Vector2.ZERO:
 		_clear_ledge_shift()
 	if _previous_peer_shift != Vector2.ZERO or _peer_shift != Vector2.ZERO:
@@ -934,6 +964,10 @@ func _physics_process(delta: float) -> void:
 		_resolve_live_step(position_now, travel, delta, walking, crowd, in_lab, crowd_walking, destination)
 		if check_reversal and not _skipped_blocked_step and is_on_wall() and is_on_floor():
 			_smooth_peer_reversal(previous)
+	if crowd_walking and get_parent().batched_crowd_step and was_grounded and is_on_floor() \
+			and not _background_outside_view and absf(global_position.y) < 0.005 and not _corpse_floor.disabled \
+			and _lab_skin != null and not _mesh.is_physics_interpolated_and_enabled():
+		_sample_batch_motion()
 	_advance_live_pose(delta, travel, in_lab, crowd, was_grounded, pushed)
 
 func _resolve_live_step(position_now: Vector3, travel: Vector3, delta: float, walking: bool,
@@ -3219,7 +3253,9 @@ func take_hit(amount: int, direction: Vector3, launch_impulse: Vector2 = DEFAULT
 		blast_contact := false) -> Dictionary:
 	if health <= 0 or amount <= 0:
 		return {}
-	if _ledge_shift != Vector2.ZERO or _previous_peer_shift != Vector2.ZERO or _peer_shift != Vector2.ZERO:
+	_batch_tick = -10
+	if _batch_shift != Vector2.ZERO or _ledge_shift != Vector2.ZERO or _previous_peer_shift != Vector2.ZERO or _peer_shift != Vector2.ZERO:
+		_batch_shift = Vector2.ZERO
 		_previous_peer_shift = Vector2.ZERO
 		_peer_shift = Vector2.ZERO
 		_clear_ledge_shift()

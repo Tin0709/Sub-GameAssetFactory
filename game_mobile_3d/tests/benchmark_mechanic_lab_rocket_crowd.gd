@@ -383,7 +383,7 @@ func check_peer_draw() -> void:
 		var actual: Vector2 = shift if shift is Vector2 else Vector2.ZERO
 		var expected: Vector2 = actor._peer_shift
 		if actor.get_parent().batched_crowd_step:
-			expected = Vector2.ZERO
+			expected = actor._batch_shift
 		elif actor._mesh.is_physics_interpolated_and_enabled():
 			expected = actor._previous_peer_shift.lerp(expected, Engine.get_physics_interpolation_fraction())
 		rendered_offsets += int(not actual.is_zero_approx())
