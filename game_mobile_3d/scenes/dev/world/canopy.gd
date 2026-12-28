@@ -48,7 +48,7 @@ func build(grove,id:int)->ArrayMesh:
 			coords[index]=Vector2(-.3 if id>=8 else -.25,1. if id<2 else 0.)
 			# Work in tree space so near and far share the same steps.
 			# Keep the fruit, bark and breakaway branches untouched.
-			if stepped and coords[index].x<0.:
+			if stepped:
 				points[index]=points[index].snapped(Vector3.ONE*.125)
 		elif id>=8:coords[index]=Vector2(.125,coords[index].y)
 	data[Mesh.ARRAY_TEX_UV]=coords

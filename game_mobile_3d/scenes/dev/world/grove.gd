@@ -840,6 +840,7 @@ func seed_strip(key:Vector2i,state:Array,rows:int=10):
 	var origin:=(key.y-offset.y)*stride+key.x-offset.x
 	var sloped:bool=map.mode=="C"
 	var blades:bool=viewer and viewer.blades
+	var grid:bool=map.cover_profile!=null and map.cover_profile.block_planting
 	var drifts:bool=blades and viewer.drifts and not sloped
 	var bushes:bool=viewer and viewer.bushes
 	var groups:Dictionary=state[0]
@@ -921,6 +922,11 @@ func seed_strip(key:Vector2i,state:Array,rows:int=10):
 						root.x+=float(((b>>18)&15)-8)*(.021 if reed else .008)
 						root.z+=float(((b>>23)&15)-8)*(.021 if reed else .008)
 						var scale:=Vector3(size,size+.38,size) if reed else Vector3(radius,1.08,radius)
+						if grid and reed:
+							root.x=x+.5
+							root.z=z+.5
+							size=clampf(size,.94,1.06)
+							scale=Vector3(size,size+.38,size)
 						if inlet:
 							scale.y+=shelter*(.29+.19*clampf(pocket,0.,1.))
 							scale.x*=1.17
@@ -1040,13 +1046,18 @@ func seed_strip(key:Vector2i,state:Array,rows:int=10):
 				if cut>.61 and choice<.62*cut:continue
 				viewer.tuft(state[3],k,p,s,yaw,on_edge,profile,1.-(.55 if mowing==3 else .76)*cut,pixels[3*idx+1],0,pixels[3*idx])
 				continue
+			if grid and k in [0,1,2,3,4,5,6,7,8,11,14,17]:
+				# Retain the crop row's seed stream and harvest stage.
+				p.x=x+.5
+				p.z=z+.5
+				s=clampf(s,.405,.495) if k==8 else clampf(s,.94,1.06)
+				if k==7:yaw=roundf(yaw*4./PI)*PI*.25
 			if not groups.has(k):groups[k]=[]
 			groups[k].append(Transform3D(Basis(Vector3.UP,yaw).scaled(Vector3(1.,s,1.)),p))
 	state[1]=end
 	state[2]=rng.state
 	if blades and map.backdrop and map.backdrop.grasses and map.backdrop.grasses.faces.has(key):
 		map.backdrop.grasses.seed(key,viewer,start,end)
-	var grid:bool=blades and map.cover_profile!=null and map.cover_profile.block_planting
 	if damp_wood and state[1]==50:
 		Deadfall.space(groups,state[3] if not grid and state.size()>3 and not fallen.is_empty() else null)
 	if state[1]==50:
@@ -1057,7 +1068,7 @@ func seed_strip(key:Vector2i,state:Array,rows:int=10):
 		if key==Vector2i(350,300) and map.mode=="World" and "bare_oxbow" not in OS.get_cmdline_user_args():
 			Oxbow.shingle(groups)
 		borders.populate(key,state,viewer)
-		if grid and state.size()>3:
+		if grid and blades and state.size()>3:
 			preload("block_planting.gd").settle(viewer,state[3],key,stands.get(key,[]),groups,map)
 
 # One shared variant per visible wood batch. Do not split the draw
