@@ -18,6 +18,7 @@ var audit_stride := false
 var phases := {}
 var pinned := 0
 var drifting := 0
+var max_hold := 0
 var deferred := 0
 var free_steps := 0
 var stalled_free := 0
@@ -317,7 +318,11 @@ func run() -> void:
 			"damage": 10000 - lab.player_health}))
 		passed = passed and not attacks.is_empty() and close > 0 and lab.player_health < 10000
 	if audit_stride:
-		print("STRIDE ", [clips, pinned, drifting, deferred, free_steps, stalled_free])
+		print("STRIDE ", JSON.stringify({"clips": clips, "pinned": pinned, "advancing_pinned": drifting,
+			"deferred": deferred, "free": free_steps, "held_free": stalled_free, "max_hold": max_hold}))
+		if args.has("--md2"):
+			passed = passed and pinned > 0 and free_steps > 0 and drifting == 0 and stalled_free == 0 \
+				and max_hold <= ceili(actors[0].STALLED_GAIT_IDLE_DELAY * Engine.physics_ticks_per_second)
 	print("ROCKET_CROWD ", JSON.stringify({"spacing": spacing, "impact": impact,
 		"mossy": mossy_count, "skins": variants.size(), "fragile": fragile,
 		"in_view": in_view, "hits": hits, "dead": dead, "peak_ragdolls": peak,
@@ -341,17 +346,21 @@ func sample_motion(tick: int, base: Vector3) -> int:
 			var phase: float = actor.animation.current_animation_position
 			if actor._gait_requested and clip in actor.WALK_STEP_NOTIFIES and actor.is_on_floor() and not actor._background_outside_view:
 				clips[clip] = clips.get(clip, 0) + 1
+				var hold := 0
 				if phases.has(actor) and phases[actor][0] == clip:
 					var speed: float = point.distance_to(positions[actor]) * Engine.physics_ticks_per_second
 					var changed := not is_equal_approx(phase, phases[actor][1])
 					if speed < 0.01 and actor.is_on_wall():
+						if not changed:
+							hold = phases[actor][2] + 1
+							max_hold = maxi(max_hold, hold)
 						pinned += 1
 						drifting += int(changed)
 						deferred += int(actor._skipped_blocked_step)
 					elif speed > 0.5 and not actor.is_on_wall():
 						free_steps += 1
 						stalled_free += int(not changed)
-				phases[actor] = [clip, phase]
+				phases[actor] = [clip, phase, hold]
 			else:
 				phases.erase(actor)
 		if positions.has(actor):
