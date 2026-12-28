@@ -179,7 +179,7 @@ var PLACES={
 	"Khe Oxbow":[366.5,353.5],"Đồi Hemlock":[741.5,405.5],
 	"Lạch West Pond":[-448.5,316.5],"Đá ven hồ":[-532.5,340.5],
 	"Sân Sheriff":[-99.3,14.8],"June · Giao sữa":[-57.09,-6.7]}
-var fronts={"Lạch West Pond":-.91,"Đá ven hồ":-2.11,"Khe Oxbow":-1.47,"Đồi Hemlock":-1.84,"Sân Sheriff":-1.08,"June · Giao sữa":2.05}
+var fronts={"Lạch West Pond":-.91,"Đá ven hồ":.5072,"Khe Oxbow":-1.47,"Đồi Hemlock":-1.84,"Sân Sheriff":-1.08,"June · Giao sữa":2.05}
 var initial="Holloway Farm"
 var lens_id=0
 var hud
