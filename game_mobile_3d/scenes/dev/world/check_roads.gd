@@ -9,7 +9,7 @@ var failed=0
 func _initialize():
 	run.call_deferred()
 
-func section(label:String,points:Array,width:float,length:float,height:float,datum:=0.):
+func section(label:String,points:Array,width:float,length:float,height:float,datum:=0.,slot:=-1):
 	hull.size=Vector3(width,height,length)
 	var first=null
 	var hits=0
@@ -20,7 +20,14 @@ func section(label:String,points:Array,width:float,length:float,height:float,dat
 		for n in steps+1:
 			var p=a.lerp(b,float(n)/steps)
 			probe.transform=Transform3D(Basis(Vector3.UP,-(b-a).angle()-PI*.5),Vector3(p.x,datum+height*.5+.16,p.y))
-			var collisions=world.get_world_3d().direct_space_state.intersect_shape(probe,1)
+			var collisions=world.get_world_3d().direct_space_state.intersect_shape(probe,1 if slot<0 else 32)
+			# Sweep the vehicle using this bay. Keep neighbouring cars and
+			# all other street shapes enabled, even on the same StaticBody.
+			if slot>=0:
+				for hit in collisions.duplicate():
+					var body=hit.collider
+					var owner=body.shape_owner_get_owner(body.shape_find_owner(hit.shape))
+					if owner.get_meta("school_slot",-2)==slot:collisions.erase(hit)
 			count+=1
 			if collisions.is_empty():continue
 			hits+=1
@@ -127,14 +134,13 @@ func run():
 	section("Price bypass",[Vector2(228.,314.),Vector2(235.,310.7),Vector2(240.,308.)],2.12,4.77,2.3)
 	world.teleport(81.,94.)
 	for frame in 12:await physics_frame
-	var shuttle=[Vector2(59.58,84.),Vector2(59.58,109.)]
-	for i in range(1,31):
-		shuttle.append(Vector2(54.04,109.)+Vector2.from_angle(i*PI/30.)*5.54)
-	shuttle.append(Vector2(48.5,84.))
-	section("School minibus",shuttle,2.43,6.74,3.14)
+	var school=world.street.plan.yards.filter(func(row):return row[0]=="Park-S").front()[2]
+	var shuttle=preload("check_hawks.gd").sweep(world,school)
+	count+=shuttle.x
+	failed+=shuttle.y
 	for j in 5:
 		var x=97.1+2.617*j
-		section("Faculty "+str(j),[Vector2(119.,104.23),Vector2(x,104.23),Vector2(x,110.98)],2.,4.7,1.85)
+		section("Faculty "+str(j),[Vector2(119.,104.23),Vector2(x,104.23),Vector2(x,110.98)],2.,4.7,1.85,0.,j)
 	world.teleport(-673.6,1.5)
 	for frame in 10:await physics_frame
 	var rig=[Vector2(-689.,24.),Vector2(-689.,-19.5)]
