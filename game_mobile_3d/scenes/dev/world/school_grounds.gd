@@ -43,17 +43,35 @@ static func build(county):
 			p.box(-5.575-.716*fold,6.677-.097*j-.097*fold,15.32-.147*(fold%2),.736,.099,.063,"ab4335" if j%2==0 else "e5decb",.204 if fold%2==0 else -.204)
 	p.box(-5.623,6.38,15.321,.856,.732,.122,"334868",.204)
 
+	if "old_hawks" not in OS.get_cmdline_user_args():preload("hawks_stop.gd").build(county)
+
 static func shuttle(p):
 	# Continuous one-way drop-off. Two entries west of the child crossing.
-	for x in [21.42,32.5]:p.patch(x,9.41,5.16,23.18,"73716a",.008)
-	p.patch(26.96,-4.,16.26,9.9,"73716a",.013)
-	p.patch(26.96,.417,5.816,3.801,"748344",.019)
-	for s in [-1,1]:
-		p.box(26.96+2.941*s,.088,10.,.219,.145,16.28,"c7b894")
-	p.box(26.96,.08,1.509,6.021,.152,.236,"c7b894")
-	p.patch(17.922,8.181,1.762,9.91,"cbb99c",.024)
-	p.box(18.801,.064,8.195,.232,.108,9.93,"eab23e")
-	for i in 6:p.box(21.41,.022,3.91+i*1.589,.106,.017,.812,"ddd7bb")
+	if "old_hawks" not in OS.get_cmdline_user_args():
+		# The packed front axle sweeps far outside the rear wheel on the
+		# return. Leave a wider bulb than the parallel loading aisle.
+		p.patch(26.115,-1.70,17.93,15.30,"73716a",.008)
+		p.patch(21.453,12.475,5.244,13.05,"73716a",.008)
+		p.patch(21.048,20.,6.054,2.,"73716a",.008)
+		p.patch(32.029,12.475,6.102,13.05,"73716a",.008)
+		p.patch(32.59,20.,7.224,2.,"73716a",.008)
+		p.patch(26.52,2.878,4.821,6.144,"748344",.019)
+		for x in [24.107,28.95]:
+			p.box(x,.088,9.069,.185,.145,18.152,"c7b894")
+		for z in [-.061,18.231]:
+			p.box(26.526,.086,z,5.01,.146,.192,"c7b894")
+		p.patch(17.922,9.545,1.762,7.19,"cbb99c",.024)
+		p.box(18.801,.064,9.548,.232,.108,7.194,"eab23e")
+	else:
+		for x in [21.42,32.5]:p.patch(x,9.41,5.16,23.18,"73716a",.008)
+		p.patch(26.96,-4.,16.26,9.9,"73716a",.013)
+		p.patch(26.96,.417,5.816,3.801,"748344",.019)
+		for s in [-1,1]:
+			p.box(26.96+2.941*s,.088,10.,.219,.145,16.28,"c7b894")
+		p.box(26.96,.08,1.509,6.021,.152,.236,"c7b894")
+		p.patch(17.922,8.181,1.762,9.91,"cbb99c",.024)
+		p.box(18.801,.064,8.195,.232,.108,9.93,"eab23e")
+		for i in 6:p.box(21.41,.022,3.91+i*1.589,.106,.017,.812,"ddd7bb")
 	# Small covered waiting seat, open to the kerb on the west side.
 	p.patch(15.636,6.534,3.04,6.268,"c5b49b",.029)
 	for i in 4:
@@ -69,9 +87,10 @@ static func shuttle(p):
 		p.box(15.104,.687+.163*j,6.526,.121,.152,3.96,"955432")
 	for s in [-1,1]:p.box(15.345,.274,6.526+s*1.699,.534,.497,.146,"465150")
 	p.wall(15.345,.485,6.526,.546,.97,3.96)
+	var inbound=-1. if "old_hawks" not in OS.get_cmdline_user_args() else 1.
 	for z in [8.,14.]:
 		p.box(32.5,.029,z,.187,.02,1.744,"eae1c8")
-		for s in [-1,1]:p.box(32.5+.273*s,.03,z+.546,.186,.022,.87,"eae1c8",-.749*s)
+		for s in [-1,1]:p.box(32.5+.273*s,.03,z+.546*inbound,.186,.022,.87,"eae1c8",-.749*s*inbound)
 
 static func staff(p):
 	# Access from Farm Lane; no cars cross the school gate.

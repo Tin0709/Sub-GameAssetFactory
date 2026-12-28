@@ -842,7 +842,11 @@ func _smooth_peer_reversal(previous: Vector3) -> void:
 			if point.x >= box.position.x - clearance and point.x <= box.end.x + clearance \
 					and point.z >= box.position.z - clearance and point.z <= box.end.z + clearance:
 				return
-	_peer_shift = -now.limit_length(minf(prior.length(), 0.024)) * 0.5
+	# Cancel most of the shared retrace. During repeated pinches the
+	# previous correction already absorbed part of this step, so carry
+	# it forward instead of snapping to the opposite offset each tick.
+	var retrace := now.limit_length(prior.length())
+	_peer_shift = (_previous_peer_shift * 0.65 - retrace * 0.9).limit_length(0.012)
 	set_process(true)
 
 func _physics_process(delta: float) -> void:
