@@ -128,6 +128,16 @@ func check_imprints(v)->int:
 			if (surface.get_shader_parameter("leaf_bed")>0.)!=(layer==0):failed+=1
 	if DisplayServer.get_name()=="headless":return failed
 	var atlas=viewer.tuft_map
+	if viewer.print_shrubs:
+		var profile=viewer.cover_profile
+		for ground in [v.mat,v.park]:
+			if ground.get_shader_parameter("shrub_bed")!=Vector2(profile.shrub_block,profile.shrub_contact):failed+=1
+	if viewer.bushes and viewer.cover_profile and viewer.cover_profile.shrub_wrap>0.:
+		for mat in viewer._plants:
+			var value=mat.get_shader_parameter("shrub_wrap")
+			if mat.has_meta("plains_shrub"):
+				if value==null or not is_equal_approx(value,viewer.cover_profile.shrub_wrap):failed+=1
+			elif value!=null:failed+=1
 	var stride:=4 if viewer.print_flowers else 2
 	var bloom_hits:=0
 	var shrub_hits:=0
