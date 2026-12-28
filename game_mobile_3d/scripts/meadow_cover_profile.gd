@@ -27,6 +27,8 @@ extends Resource
 @export_range(0.,1.,.01) var shrub_block:=0.
 ## Soft ground contact for the two block-aligned 3x3 shrubs. Requires block planting.
 @export_range(0.,1.,.01) var shrub_contact:=0.
+## Wrap incident light on vertical leaf clusters. Does not tint flowers or turf.
+@export_range(0.,1.,.01) var shrub_wrap:=0.
 ## Enable verified, optional understory plants in the local viewer.
 @export var mixed_understory:=false
 ## Blend the top print over a surveyed grassy riser and shade its foot.

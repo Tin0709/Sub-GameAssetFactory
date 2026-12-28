@@ -6,6 +6,9 @@
 #include "res://materials/world_map_foliage_light.gdshaderinc"
 uniform float study_grass_up_weight=0.0;
 uniform float study_transmission=0.1248;
+#ifdef GAF_SHRUB_DIFFUSE
+uniform float shrub_wrap : hint_range(0.,1.) = 0.;
+#endif
 uniform vec4 study_grass_direct_light = vec4(0.0);
 #ifdef GAF_FLOWER_DAYLIGHT_RESPONSE
 uniform vec4 petal_sun = vec4(0.0);
@@ -161,6 +164,15 @@ void light(){
 			float broad_diffuse = .65 * front + .35 * max(world_light.y, 0.0);
 			response = mix(response, vec3(broad_diffuse), head * petal_sun.w);
 		}
+#endif
+#ifdef GAF_SHRUB_DIFFUSE
+		// A block of leaves exposes upward-facing leaflets even on a side
+		// face. Keep its top, the lower core and the actual light attenuation.
+		vec3 up=vec3(INV_VIEW_MATRIX[0].y,INV_VIEW_MATRIX[1].y,INV_VIEW_MATRIX[2].y);
+		float crown=mix(.39,1.,study_tip_weight);
+		float side=1.-clamp(abs(dot(up,NORMAL)),0.,1.);
+		response=mix(response,vec3(max(0.,dot(up,LIGHT))),
+			shrub_wrap*side*crown*(LIGHT_IS_DIRECTIONAL?.45:.28));
 #endif
 #ifdef GAF_SHRUB_LANTERN_EDGE
 		// Preserve AA coverage and suppress only the carried lamp on partially covered leaf edges.

@@ -138,7 +138,12 @@ func link_ground(wash,reach=0):
 	for mat in _plants:
 		var base=mat.shader
 		if "flat_blades" in args or mat.get_shader_parameter("tinted_grass")!=true:
-			if grass_reach:
+			if cover_profile and cover_profile.shrub_wrap>0. and mat.has_meta("plains_shrub") and base.code.contains("#define GAF_REFERENCE_GRASS_LIGHTING"):
+				var shrub_shader=Shader.new()
+				shrub_shader.code=cover_variant(base.code).replace("shader_type spatial;","shader_type spatial;\n#define GAF_SHRUB_DIFFUSE")
+				use_variant(mat,shrub_shader)
+				mat.set_shader_parameter("shrub_wrap",cover_profile.shrub_wrap)
+			elif grass_reach:
 				if not untinted.has(base):
 					var plain=Shader.new()
 					plain.code=cover_variant(base.code)

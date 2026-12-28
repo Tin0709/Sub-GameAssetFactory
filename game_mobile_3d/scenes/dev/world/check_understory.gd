@@ -168,7 +168,7 @@ func check_imprints(v)->int:
 						if x<1 or x>48 or z<1 or z>48:failed+=1
 						var shape=0
 						if species!=viewer.shrub_start:
-							var step=Vector2i(roundi(tr.basis.x.x),roundi(tr.basis.x.z))
+							var step=Vector2i(Vector2(tr.basis.x.x,tr.basis.x.z).normalized().round())
 							shape=1+[Vector2i.RIGHT,Vector2i.UP,Vector2i.LEFT,Vector2i.DOWN].find(step)
 							if shape==0:failed+=1
 						for part in 9:
