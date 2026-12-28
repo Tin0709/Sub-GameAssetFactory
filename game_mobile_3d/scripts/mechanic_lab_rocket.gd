@@ -241,7 +241,9 @@ func burst(origin: Vector3, candidates, fallback: Vector3, feet):
     var seen := {}
     # All cover samples share this blast's origin and terrain mask.
     var floor_top: float = zombies.open_blast_floor_top()
-    var boxes: Array[AABB] = zombies.blast_cover_boxes(origin) if floor_top == INF else []
+    var boxes: Array[AABB] = []
+    if floor_top == INF and not candidates.is_empty():
+        boxes = zombies.blast_cover_boxes(origin)
     var ray: PhysicsRayQueryParameters3D
     for a in candidates:
         if a.health <= 0:

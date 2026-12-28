@@ -743,6 +743,9 @@ func blast_cover_boxes(origin: Vector3) -> Array[AABB]:
 	for wall in _sight_walls:
 		if not is_instance_valid(wall) or (wall.collision_layer & 1) == 0:
 			return []
+		var shape := wall.get_node_or_null("Collision") as CollisionShape3D
+		if shape == null or shape.disabled:
+			return []
 		var bounds := _sight_box(wall as StaticBody3D)
 		if not bounds.has_volume():
 			return []
