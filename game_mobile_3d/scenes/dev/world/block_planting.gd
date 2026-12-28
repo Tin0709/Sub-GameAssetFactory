@@ -13,7 +13,7 @@ static func settle(viewer,groups:Dictionary,key:Vector2i,trees:Array,props:Dicti
 		if x>=0 and x<SIDE and z>=0 and z<SIDE:taken[z*SIDE+x]=1
 	# Keep the complete fallen trunk clear instead of crushing whatever
 	# grows at its ends. Reserve rocks, stumps and other undergrowth too.
-	for id in [4,12,13,15,16]:
+	for id in [12,13,15,16]:
 		if not props.has(id):continue
 		for tr:Transform3D in props[id]:
 			var reach:=1 if id==13 else 0
@@ -22,6 +22,24 @@ static func settle(viewer,groups:Dictionary,key:Vector2i,trees:Array,props:Dicti
 				var x:=floori(pt.x)-key.x
 				var z:=floori(pt.z)-key.y
 				if x>=0 and x<SIDE and z>=0 and z<SIDE:taken[z*SIDE+x]=1
+	# Shore and yard plants are regular transforms, separate from the
+	# private viewer. Their roots still compete for the same squares.
+	for id in [3,4,5,17]:
+		if not props.has(id):continue
+		var row:Array=props[id]
+		var kept:=0
+		for tr:Transform3D in row:
+			var x:=floori(tr.origin.x)-key.x
+			var z:=floori(tr.origin.z)-key.y
+			if x<0 or x>=SIDE or z<0 or z>=SIDE:continue
+			var at:=z*SIDE+x
+			if taken[at]:continue
+			taken[at]=1
+			row[kept]=tr
+			kept+=1
+		if kept==0:props.erase(id)
+		else:row.resize(kept)
+	if groups.is_empty():return
 	var order:Array[int]=[]
 	var first:int=viewer.shrub_start
 	if first>=0:order.append_array([first,first+1])

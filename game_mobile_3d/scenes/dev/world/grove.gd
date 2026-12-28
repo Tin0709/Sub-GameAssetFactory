@@ -1085,8 +1085,9 @@ func seed_strip(key:Vector2i,state:Array,rows:int=10):
 		if key==Vector2i(350,300) and map.mode=="World" and "bare_oxbow" not in OS.get_cmdline_user_args():
 			Oxbow.shingle(groups)
 		borders.populate(key,state,viewer)
-		if grid and blades and state.size()>3:
-			preload("block_planting.gd").settle(viewer,state[3],key,stands.get(key,[]),groups,map,street_feet.get(key,[]))
+		if grid:
+			var cards=state[3] if blades and state.size()>3 else {}
+			preload("block_planting.gd").settle(viewer,cards,key,stands.get(key,[]),groups,map,street_feet.get(key,[]))
 
 # One shared variant per visible wood batch. Do not split the draw
 # by individual log, or consume RNG from the surrounding forest.
