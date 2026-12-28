@@ -397,8 +397,10 @@ var _corpse_fade_active := false
 var _corpse_landed := false
 var _limb_support_age := 0.0
 var _corpse_parked := false
-var _moss_wall := AABB()
-var _moss_normal := Vector2.ZERO
+const MOSS_CENTERS := [&"moss_center", &"moss_center_b", &"moss_center_c"]
+const MOSS_EXTENTS := [&"moss_half", &"moss_half_b", &"moss_half_c"]
+var _moss_planes: PackedVector4Array
+var _moss_count := 0
 var _moss_rest_head := Vector3.ZERO
 var _moss_floor_active := false
 var _corpse_impact_count := 0
@@ -3274,33 +3276,43 @@ func _unscaled_launch_mass() -> float:
 # after skinning so it follows the interpolated head without adding rigid mass.
 func _update_moss_wall(at: Vector3) -> void:
 	var bounds: Array[AABB] = get_parent().lab_ragdoll_terrain_bounds(_corpse_floor)
-	var nearest := 0.95 * 0.95
-	var wall := AABB()
-	var normal := Vector2.ZERO
+	# Layout 4 has at most three overlapping reaches (two walls + the step).
+	# Preserve fixture order when distances cross, and skip all empty slots.
+	var count := 0
 	for i in range(1, bounds.size()):
 		var box := bounds[i]
 		var separation := at - at.clamp(box.position, box.end)
 		var distance := separation.length_squared()
-		if distance >= nearest or separation.y > maxf(absf(separation.x), absf(separation.z)):
+		if distance >= 0.95 * 0.95 or distance < 0.000001 or separation.y < 0.0:
 			continue
-		if separation.x == 0.0 and separation.z == 0.0:
-			continue
-		nearest = distance
-		wall = box
-		normal = Vector2(signf(separation.x), 0) if absf(separation.x) > absf(separation.z) else Vector2(0, signf(separation.z))
+		# At a lip this rotates continuously between the side and top.
+		# Only upward-facing caps exist, so the shader can reconstruct Y.
+		var normal := separation / sqrt(distance)
+		var c := box.get_center()
+		var h := box.size * 0.5
+		_set_moss_plane(count, Vector4(c.x, c.y, c.z, normal.x), Vector4(h.x, h.y, h.z, normal.z))
+		count += 1
+		if count == MOSS_CENTERS.size():
+			break
+	for i in range(count, _moss_count):
+		_set_moss_plane(i, Vector4.ZERO, Vector4.ZERO)
+	_moss_count = count
 	# The validated base floor includes a 1 cm broad-phase margin.
 	var on_floor := not bounds.is_empty() and absf(bounds[0].end.y - 0.01) < 0.0001 \
 		and bounds[0].has_point(Vector3(at.x, 0, at.z))
-	if wall == _moss_wall and normal == _moss_normal and on_floor == _moss_floor_active:
-		return
-	_moss_floor_active = on_floor
-	_moss_wall = wall
-	_moss_normal = normal
-	var c := wall.get_center()
-	var h := wall.size * 0.5
-	_mesh.set_instance_shader_parameter(&"moss_ground", on_floor)
-	_mesh.set_instance_shader_parameter(&"moss_center", Vector4(c.x, c.y, c.z, normal.x))
-	_mesh.set_instance_shader_parameter(&"moss_half", Vector4(h.x, h.y, h.z, normal.y))
+	if on_floor != _moss_floor_active:
+		_moss_floor_active = on_floor
+		_mesh.set_instance_shader_parameter(&"moss_ground", on_floor)
+
+func _set_moss_plane(slot: int, center: Vector4, extent: Vector4) -> void:
+	if _moss_planes.is_empty():
+		_moss_planes.resize(2 * MOSS_CENTERS.size())
+	if _moss_planes[2 * slot] != center:
+		_moss_planes[2 * slot] = center
+		_mesh.set_instance_shader_parameter(MOSS_CENTERS[slot], center)
+	if _moss_planes[2 * slot + 1] != extent:
+		_moss_planes[2 * slot + 1] = extent
+		_mesh.set_instance_shader_parameter(MOSS_EXTENTS[slot], extent)
 
 func _update_death(delta: float) -> void:
 	_corpse_age += delta

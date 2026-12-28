@@ -9,27 +9,48 @@ instance uniform vec2 ledge_shift : instance_index(4) = vec2(0.0);
 instance uniform bool moss_ground : instance_index(7) = false;
 instance uniform vec4 moss_center : instance_index(5) = vec4(0.0);
 instance uniform vec4 moss_half : instance_index(6) = vec4(0.0);
+instance uniform vec4 moss_center_b : instance_index(8) = vec4(0.0);
+instance uniform vec4 moss_half_b : instance_index(9) = vec4(0.0);
+instance uniform vec4 moss_center_c : instance_index(10) = vec4(0.0);
+instance uniform vec4 moss_half_c : instance_index(11) = vec4(0.0);
+
+float moss_fold(float gap) {
+	float depth = max(0.0, 0.04 - gap);
+	return depth * depth / (depth + 0.034);
+}
+
+vec3 moss_contact(vec3 world, vec4 center, vec4 extent) {
+	vec2 xz = vec2(center.w, extent.w);
+	vec3 n = vec3(xz.x, sqrt(max(0.0, 1.0 - dot(xz, xz))), xz.y);
+	vec3 p = world - center.xyz;
+	vec3 side = abs(p) - extent.xyz;
+	float edge = max(max(side.x, side.y), side.z);
+	float gap = dot(p, n) - dot(extent.xyz, abs(n));
+	return n * (moss_fold(gap) * (1.0 - smoothstep(0.0, 0.07, edge)));
+}
 #endif
 
 void vertex() {
 #ifdef MOSSY_SKIN
-	if (moss_ground && COLOR.r > 0.5) {
-		float height = (MODEL_MATRIX * vec4(VERTEX, 1.0)).y;
-		float fold = max(0.0, 0.04 - height);
-		vec3 up = transpose(mat3(MODEL_MATRIX))[1];
-		VERTEX += up * (fold * fold / ((fold + 0.034) * max(dot(up, up), 0.0001)));
-	}
-	if (moss_half.y > 0.0 && COLOR.r > 0.5) {
-		vec3 n = vec3(moss_center.w, 0.0, moss_half.w);
-		vec3 p = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz - moss_center.xyz;
-		vec3 side = abs(p) - moss_half.xyz;
-		float edge = max(side.y, dot(side.xz, abs(n.zx)));
-		float gap = dot(p, n) - dot(moss_half.xyz, abs(n));
-		// Ease into contact over 4 cm. Keep a small clearance for grazing views.
-		float fold = max(0.0, 0.04 - gap);
-		fold *= fold / (fold + 0.034);
-		vec3 axis = transpose(mat3(MODEL_MATRIX)) * n;
-		VERTEX += axis * (fold * (1.0 - smoothstep(0.0, 0.07, edge)) / max(dot(axis, axis), 0.0001));
+	if (COLOR.r > 0.5 && (moss_ground || moss_half.y > 0.0)) {
+		vec3 world = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+		vec3 shift = vec3(0.0);
+		if (moss_ground) {
+			shift.y = moss_fold(world.y);
+		}
+		if (moss_half.y > 0.0) {
+			shift += moss_contact(world + shift, moss_center, moss_half);
+			if (moss_half_b.y > 0.0) {
+				shift += moss_contact(world + shift, moss_center_b, moss_half_b);
+				if (moss_half_c.y > 0.0) {
+					shift += moss_contact(world + shift, moss_center_c, moss_half_c);
+				}
+			}
+		}
+		// Mossy uses an orthogonal model basis. Undo per-axis scale as well as rotation.
+		mat3 basis = mat3(MODEL_MATRIX);
+		vec3 scale2 = vec3(dot(basis[0], basis[0]), dot(basis[1], basis[1]), dot(basis[2], basis[2]));
+		VERTEX += (transpose(basis) * shift) / max(scale2, vec3(0.0001));
 	}
 #endif
 	// Presentation only. Keep skeleton samples, damage and ragdoll in world space.
