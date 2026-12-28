@@ -49,10 +49,10 @@ static func shift(path,start,advance,change,n):
 		path.append([start+advance*t+change*smoothstep(0.,1.,t),
 			(advance+change*6.*t*(1.-t)).normalized()])
 
-static func bend(path,pivot:Vector2,arm:Vector2,n:int):
+static func bend(path,pivot:Vector2,arm:Vector2,n:int,turn:=1.):
 	for i in range(1,n+1):
-		var radial=arm.rotated(i*PI/360.)
-		path.append([pivot+radial,Vector2(-radial.y,radial.x).normalized()])
+		var radial=arm.rotated(turn*i*PI/360.)
+		path.append([pivot+radial,turn*Vector2(-radial.y,radial.x).normalized()])
 
 static func route():
 	# Right turns. Take the centre of empty Park St briefly while entering
@@ -61,7 +61,7 @@ static func route():
 	shift(path,Vector2(47.,22.5),Vector2(-8.,0.),Vector2(0.,.8),100)
 	bend(path,Vector2(39.,16.8),Vector2(0.,6.5),180)
 	shift(path,Vector2(32.5,16.8),Vector2(0.,-16.25),Vector2.ZERO,204)
-	bend(path,Vector2(26.59,.55),Vector2(5.91,0.),360)
+	bend(path,Vector2(26.59,.55),Vector2(5.91,0.),360,-1.)
 	var stop=BERTH+Vector2(0.,Bus.AXLES[0])
 	shift(path,Vector2(BERTH.x,.55),Vector2(0.,stop.y-.55),Vector2.ZERO,66)
 	shift(path,stop,Vector2(0.,16.8-stop.y),Vector2(21.42-stop.x,0.),138)
