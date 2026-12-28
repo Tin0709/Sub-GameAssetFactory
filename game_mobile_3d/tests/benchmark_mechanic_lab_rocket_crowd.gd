@@ -16,6 +16,8 @@ extends SceneTree
 const COUNT := 100
 ## --fixtures puts the player against the jump wall with all obstacles enabled.
 ## --peer-shift compares physics and displayed endpoints on the same ticks.
+## --batch-audit requires Mobile, fixed 30 FPS, -- 0.98 --fixtures --md2.
+var batch_draws := 0
 var audit_shift := false
 var rendered_offsets := 0
 var draw_history := [{}, {}]
@@ -174,7 +176,7 @@ func run() -> void:
 	if args.has("--md2"):
 		group.set_actions_stuff_animation(false)
 	audit_stride = args.has("--stride")
-	audit_shift = args.has("--peer-shift")
+	audit_shift = args.has("--peer-shift") or args.has("--batch-audit")
 	var all_mossy := args.has("--mossy")
 	var fragile := args.has("--fragile")
 	if not group.prepare_mossy_wave():
@@ -360,6 +362,10 @@ func run() -> void:
 		print("DRAW_MOTION ", JSON.stringify({"reversals": draw_reversals, "pairs": draw_pairs,
 			"retrace_m": draw_retrace, "variation_m": draw_variation}))
 		passed = passed and draw_retrace[1] <= draw_retrace[0] + 0.0001
+	if args.has("--batch-audit"):
+		print("BATCH_AUDIT ", [batch_draws, rendered_offsets])
+		passed = passed and check_draw and batch_draws >= 35 and rendered_offsets > 0 \
+			and draw_reversals[1] < draw_reversals[0] and draw_retrace[1] < draw_retrace[0]
 	if audit_shift:
 		print("PEER_SHIFT ", JSON.stringify({"reversals": displayed_turns, "pairs": displayed_pairs, "max_m": max_shift}))
 		passed = passed and max_shift > 0.0 and max_shift <= 0.012001 \
@@ -376,6 +382,8 @@ func run() -> void:
 
 # Diagnostic readback, excluded from normal render-cost runs.
 func check_peer_draw() -> void:
+	if draw_started and actors[0].get_parent().batched_crowd_step:
+		batch_draws += 1
 	for actor in actors:
 		if actor.health <= 0 or actor._hit_index > 0:
 			continue
@@ -387,7 +395,7 @@ func check_peer_draw() -> void:
 		elif actor._mesh.is_physics_interpolated_and_enabled():
 			expected = actor._previous_peer_shift.lerp(expected, Engine.get_physics_interpolation_fraction())
 		rendered_offsets += int(not actual.is_zero_approx())
-		mistimed_offsets += int(not actual.is_equal_approx(expected))
+		mistimed_offsets += int(not actual.is_equal_approx(expected) or actual.length() > 0.012001)
 		if not draw_started:
 			continue
 		var point: Vector3 = actor.get_global_transform_interpolated().origin
