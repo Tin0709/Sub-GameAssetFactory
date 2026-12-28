@@ -754,7 +754,7 @@ func _process(delta: float) -> void:
 			shift = Vector2.ZERO
 		elif _mesh.is_physics_interpolated_and_enabled():
 			shift = _previous_peer_shift.lerp(shift, Engine.get_physics_interpolation_fraction())
-		_show_shift(_ledge_shift + shift)
+		_show_shift(_ledge_shift if _ledge_shift != Vector2.ZERO else shift)
 	if _corpse_fade_active:
 		_present_corpse_fade()
 	if _flash_left <= 0.0:
@@ -822,11 +822,26 @@ func _smooth_peer_reversal(previous: Vector3) -> void:
 	var dot := now.dot(prior)
 	if dot >= -0.005 * 0.005 or dot * dot <= 0.49 * now.length_squared() * prior.length_squared():
 		return
-	if not get_parent().has_only_lab_floor(_corpse_floor) or get_slide_collision_count() == 0:
+	if get_slide_collision_count() == 0:
 		return
 	var peer := get_slide_collision(0).get_collider() as CharacterBody3D
 	if peer == null or peer.get_parent() != get_parent() or (peer.collision_layer & LIVING_ZOMBIE_LAYER) == 0:
 		return
+	# A fixture elsewhere in the arena need not disable the flat-floor
+	# correction. Keep a full capsule plus the offset clear of every wall.
+	if not get_parent().has_only_lab_floor(_corpse_floor):
+		if absf(step.y) > 0.001 or absf(previous.y) > 0.001 or get_floor_normal().y < 0.999:
+			return
+		var boxes: Array[AABB] = get_parent().lab_ragdoll_terrain_bounds(_corpse_floor)
+		if boxes.is_empty():
+			return
+		var point := global_position
+		var clearance := ADULT_RADIUS + 0.012
+		for i in range(1, boxes.size()):
+			var box := boxes[i]
+			if point.x >= box.position.x - clearance and point.x <= box.end.x + clearance \
+					and point.z >= box.position.z - clearance and point.z <= box.end.z + clearance:
+				return
 	_peer_shift = -now.limit_length(minf(prior.length(), 0.024)) * 0.5
 	set_process(true)
 
