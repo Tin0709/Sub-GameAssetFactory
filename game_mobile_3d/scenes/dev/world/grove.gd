@@ -428,6 +428,9 @@ func natural_site(key:Vector2i,loc:Vector3,occupied:Dictionary)->Vector3:
 		if tile.x<map.offset.x+3 or tile.y<map.offset.y+3 or tile.x>=map.offset.x+map.span.x-3:continue
 		px=tile.x+clampf(px-tile.x,.21,.79)
 		pz=tile.y+clampf(pz-tile.y,.21,.79)
+		if map.cover_profile and map.cover_profile.block_planting:
+			px=tile.x+.5
+			pz=tile.y+.5
 		var idx:int=map.index(px,pz)
 		var ground:PackedByteArray=map.land
 		if ground[3*idx]!=1 or ground[3*idx+2]>0:continue
@@ -524,7 +527,7 @@ func canopy(key):
 				var stand=sin(.091*u+.033*v)+cos(.126*v-.067*u)
 				if stand>-.21 and absi(hash(Vector2i(u,v)))%10<8:shore.append(Vector2(u+.5,v+.5))
 			if k==19 and map.land[map.index(x,z)*3+2]==255:
-				shelter.append(Vector2(x,z))
+				shelter.append(Vector2(floorf(x)+.5,floorf(z)+.5) if map.cover_profile and map.cover_profile.block_planting else Vector2(x,z))
 			if k not in [0,1,2,3]:continue
 			# Coherent groves interleaved with glades and sheltered understory.
 			var pocket=sin(x*.059+sin(z*.049))+cos(z*.091-x*.024)
@@ -545,7 +548,11 @@ func canopy(key):
 			var s=(.34+rand()*.49 if pocket<-.47 else .6+rand()*.83)
 			if k==3:s*=.76
 			if not groups.has(id):groups[id]=[]
-			var tr=Transform3D(Basis(Vector3.UP,round(rand()*4)*PI*.5).scaled(Vector3.ONE*s),Vector3(x,height_at(x,z)-.08,z))
+			var root=Vector3(x,height_at(x,z)-.08,z)
+			if map.cover_profile and map.cover_profile.block_planting:
+				root.x=floorf(x)+.5
+				root.z=floorf(z)+.5
+			var tr=Transform3D(Basis(Vector3.UP,round(rand()*4)*PI*.5).scaled(Vector3.ONE*s),root)
 			# Short wind-scoured cohorts and sporadic leaders break horizontal
 			# rows. Preserve trunk clearances, stand RNG and survey coordinates.
 			if uneven and k==1 and id<2:
@@ -1038,6 +1045,8 @@ func seed_strip(key:Vector2i,state:Array,rows:int=10):
 		if key==Vector2i(350,300) and map.mode=="World" and "bare_oxbow" not in OS.get_cmdline_user_args():
 			Oxbow.shingle(groups)
 		borders.populate(key,state,viewer)
+		if blades and state.size()>3 and map.cover_profile and map.cover_profile.block_planting:
+			preload("block_planting.gd").settle(viewer,state[3],key,stands.get(key,[]))
 
 # One shared variant per visible wood batch. Do not split the draw
 # by individual log, or consume RNG from the surrounding forest.
