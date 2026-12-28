@@ -180,6 +180,7 @@ func setup(m,t):
 	if printed:mat.set_shader_parameter("meadow",FloorPrint.new().bake())
 	canopy_mat.shader=preload("crown.gdshader")
 	if map.cover_profile:
+		canopy_mat.set_shader_parameter("stepped_crowns",map.cover_profile.block_planting)
 		canopy_mat.set_shader_parameter("crown_wrap",map.cover_profile.crown_wrap)
 		canopy_mat.set_shader_parameter("crown_wind",map.cover_profile.crown_wind)
 	var grain=m.mode=="World" and "plain_bark" not in args

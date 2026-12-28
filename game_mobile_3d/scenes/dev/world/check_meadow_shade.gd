@@ -163,6 +163,7 @@ func run():
 	var plain=preload("res://scripts/meadow_cover_profile.gd").new()
 	check(not plain.crown_clouds and plain.crown_wind==0. and plain.crown_wrap==0.,"Tree effects opt in")
 	check(w.meadow_profile.crown_clouds and w.meadow_profile.crown_wrap>0. and w.meadow_profile.crown_wind>0.,"Creek tree defaults")
+	check(canopy.get_shader_parameter("stepped_crowns")==w.meadow_profile.block_planting,"Tree block rest shape")
 	for prop in ["crown_wrap","crown_wind"]:
 		check(canopy.get_shader_parameter(prop)==w.meadow_profile.get(prop),"Tree profile "+prop)
 	var crops=[w.valley.flora.mat,w.valley.flora.harvest.straw,canopy]

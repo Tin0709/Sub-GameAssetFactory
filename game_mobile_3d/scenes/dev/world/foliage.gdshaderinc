@@ -72,9 +72,13 @@ void vertex(){
  }
  // Tie the terminal branches to their leader as the camera crosses it.
  if(clear_lens && low_boughs && blade>=0. && blade<.5)UV.y=-(MODELVIEW_MATRIX*vec4(0.,VERTEX.y,0.,1.)).z;
- float crown=smoothstep(1.5,3.2,VERTEX.y);
- VERTEX.xz*=mix(1.,.78+.22*width,crown);
- VERTEX.xz+=vec2(family-.5,width-.5)*crown*VERTEX.y*.086;
+ // Preserve the snapped rest shape through both LODs. Keep the same
+ // transform for leaders and fruit so nothing floats off its branch.
+ if(!stepped_crowns){
+    float crown=smoothstep(1.5,3.2,VERTEX.y);
+    VERTEX.xz*=mix(1.,.78+.22*width,crown);
+    VERTEX.xz+=vec2(family-.5,width-.5)*crown*VERTEX.y*.086;
+ }
  if(blade>1.5 || blade<-.1){
     tint*=mix(vec3(.84,.93,1.11),vec3(1.19,1.06,.87),family);
  }
