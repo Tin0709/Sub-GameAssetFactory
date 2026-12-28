@@ -24,6 +24,28 @@ func run() -> void:
 	await physics_frame
 	var space = lab.get_world_3d().direct_space_state
 	var failed := false
+	# Rising rays skim the near edge. Falling rays skim the far edge.
+	# Include a fully hidden actor, a clear cap and diagonal corner paths.
+	var max_fraction_error := 0.0
+	var counts := [0, 0, 0]
+	for point in [Vector3(-1.8, 0.002, -1.4), Vector3(-1.8, 1.002, -2.6),
+			Vector3(0.3, 0.002, -2.5), Vector3(-1.8, 0.002, -5.8)]:
+		for origin in [Vector3(-1.8, 0.035, -1.9), Vector3(-1.8, 0.75, -1.5),
+				Vector3(-2, 1.6, -3.9), Vector3(-0.51, 1.035, -2.13),
+				Vector3(-1.2, 0.4, -1.6), Vector3(-1.8, 1.035, -3.8)]:
+			var boxes: Array[AABB] = group.blast_cover_boxes(origin)
+			failed = failed or boxes.size() != 3
+			for height in [1.125, 1.95]:
+				var fraction: float = rocket._visible_body(origin, point, height, boxes)
+				var ray := PhysicsRayQueryParameters3D.create(origin, point, 1)
+				var clear := 0
+				for k in 512:
+					ray.to = point + Vector3.UP * height * (0.1 + 0.9 * (k + 0.5) / 512)
+					clear += int(space.intersect_ray(ray).is_empty())
+				counts[0 if clear == 0 else (2 if clear == 512 else 1)] += 1
+				max_fraction_error = maxf(max_fraction_error, absf(fraction - clear / 512.0))
+	print("COVER ", [counts, max_fraction_error])
+	failed = failed or counts.has(0) or max_fraction_error > 0.003
 	for kind in ["adult", "baby", "mossy"]:
 		var feet := Vector3(-1.8, 0.002, -1.35)
 		group._spawn_at(feet, lab.player.global_position, lab.player, lab.get_node("CombatEffects"),
