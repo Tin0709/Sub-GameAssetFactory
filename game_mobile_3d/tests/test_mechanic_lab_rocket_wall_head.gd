@@ -66,38 +66,7 @@ func run():
 						peak[i] = maxf(peak[i], point.z - 3.0)
 		if not moss_contact or victims[0]._moss_floor_active or victims[1]._moss_floor_active:
 			failures += 1
-		# Probe the actual fixture whitelist and material instance parameters.
-		var moss = victims[2]
-		moss._update_moss_wall(Vector3(-3.48, 1.3, -4.22))
-		var active := 0
-		for key in [&"moss_half", &"moss_half_b", &"moss_half_c"]:
-				var half_size = moss._mesh.get_instance_shader_parameter(key)
-				if half_size is Vector4 and half_size.y > 0.0:
-						active += 1
-		if active != 3:
-				print("corner contacts=", active)
-				failures += 1
-		moss._update_moss_wall(Vector3(-1.8, 1.3, -3))
-		if moss._moss_count != 1 or moss._moss_planes[1].y < 0.5 or moss._moss_planes[1].w != 0.0:
-				print("missing step cap")
-				failures += 1
-		for key in [&"moss_half_b", &"moss_half_c"]:
-				if moss._mesh.get_instance_shader_parameter(key) != Vector4.ZERO:
-						failures += 1
-		moss._update_moss_wall(Vector3(0, 2.3, 3.5))
-		if moss._moss_count != 1 or moss._moss_planes[1].y < 1.0 or moss._moss_planes[1].w != 0.0:
-				print("missing high cap")
-				failures += 1
-		var previous := Vector2.ZERO
-		for i in 21:
-				moss._update_moss_wall(Vector3(0, 2.1 + i * 0.01, 2.7 + i * 0.01))
-				if i > 0 and previous.distance_to(Vector2(moss._moss_planes[0].w, moss._moss_planes[1].w)) > 0.08:
-						print("face jump ", previous, " -> ", Vector2(moss._moss_planes[0].w, moss._moss_planes[1].w))
-						failures += 1
-				previous = Vector2(moss._moss_planes[0].w, moss._moss_planes[1].w)
-		moss._update_moss_wall(Vector3(0, 0.4, 0))
-		if moss._moss_count != 0 or not moss._moss_floor_active:
-				failures += 1
+		failures += check_moss_contacts(victims[2])
 		print("gap=", gap, " peak=", peak, " speed=", speed)
 		for i in 3:
 			if peak[i] > 0.04 or speed[i] < 2.0 or speed[i] > 12.0:
@@ -107,3 +76,39 @@ func run():
 	lab.free()
 	print("Rocket head contact failures=", failures)
 	quit(int(failures > 0))
+
+func check_moss_contacts(moss) -> int:
+	# Probe the actual fixture whitelist and material instance parameters.
+	var failures := 0
+	moss._update_moss_wall(Vector3(-3.48, 1.3, -4.22))
+	var active := 0
+	for key in [&"moss_half", &"moss_half_b", &"moss_half_c"]:
+		var half_size = moss._mesh.get_instance_shader_parameter(key)
+		if half_size is Vector4 and half_size.y > 0.0:
+			active += 1
+	if active != 3:
+		print("corner contacts=", active)
+		failures += 1
+	moss._update_moss_wall(Vector3(-1.8, 1.3, -3))
+	if moss._moss_count != 1 or moss._moss_planes[1].y < 0.5 or moss._moss_planes[1].w != 0.0:
+		print("missing step cap")
+		failures += 1
+	for key in [&"moss_half_b", &"moss_half_c"]:
+		if moss._mesh.get_instance_shader_parameter(key) != Vector4.ZERO:
+			failures += 1
+	moss._update_moss_wall(Vector3(0, 2.3, 3.5))
+	if moss._moss_count != 1 or moss._moss_planes[1].y < 1.0 or moss._moss_planes[1].w != 0.0:
+		print("missing high cap")
+		failures += 1
+	var previous := Vector2.ZERO
+	for i in 21:
+		moss._update_moss_wall(Vector3(0, 2.1 + i * 0.01, 2.7 + i * 0.01))
+		var current := Vector2(moss._moss_planes[0].w, moss._moss_planes[1].w)
+		if i > 0 and previous.distance_to(current) > 0.08:
+			print("face jump ", previous, " -> ", current)
+			failures += 1
+		previous = current
+	moss._update_moss_wall(Vector3(0, 0.4, 0))
+	if moss._moss_count != 0 or not moss._moss_floor_active:
+		failures += 1
+	return failures
