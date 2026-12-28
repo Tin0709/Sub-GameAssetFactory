@@ -1326,17 +1326,28 @@ func _advance_animation(delta: float, travel: Vector3, in_lab := false) -> bool:
 		var source_stride := clip == ActionsStuff.MOVE or clip == ActionsStuff.PURSUIT
 		var play_steps := (not _skipped_blocked_step and clip in WALK_STEP_NOTIFIES and is_on_floor()
 			and step_audio.has_connections())
-		if _skipped_blocked_step and (expressive or source_stride):
+		# A native walk normally runs at its authored rate. In a Lab queue
+		# don't consume the next plant while the capsule is pinned. The
+		# separate stall timer still blends into idle and remembers the foot.
+		var native_queue := in_lab and _gait_requested and clip == _walk_clip \
+			and is_on_floor() and is_on_wall() and _knockback_control_left <= 0.0 and _knockback.is_zero_approx()
+		if _skipped_blocked_step and (expressive or source_stride or native_queue):
 			# A deferred collision retry retains the previous velocity report,
 			# while the gait is held at its current phase.
 			delta = 0.0
-		elif play_steps or expressive or source_stride:
+		elif play_steps or expressive or source_stride or native_queue:
 			var motion := get_real_velocity().slide(Vector3.UP)
 			if play_steps:
 				play_steps = motion.length_squared() >= STEP_MIN_SPEED_SQUARED \
 					and (not is_on_wall() or motion.dot(travel) >= MIN_WALL_PROGRESS_SPEED * travel.length()) \
 					and not travel.is_zero_approx()
-			if source_stride:
+			if native_queue:
+				var planar_sq := motion.length_squared()
+				if planar_sq <= 0.01 * 0.01:
+					delta = 0.0
+				elif planar_sq < STEP_MIN_SPEED_SQUARED:
+					delta *= smoothstep(0.01, sqrt(STEP_MIN_SPEED_SQUARED), sqrt(planar_sq))
+			elif source_stride:
 				var speed := BABY_SPEED if _has_source_baby_stride() else ActionsStuff.SOURCE_STRIDE_SPEED * _body_height / 2.0
 				var stride_speed := motion.dot(global_basis.z)
 				var motion_squared := motion.length_squared()
