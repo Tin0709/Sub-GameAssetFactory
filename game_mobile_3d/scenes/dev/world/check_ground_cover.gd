@@ -17,6 +17,7 @@ func run():
 		quit(1)
 		return
 	var kinds={}
+	var crops={}
 	var tags={}
 	var bad:={}
 	var timings=[]
@@ -38,6 +39,19 @@ func run():
 		timings.append(Time.get_ticks_usec()-start)
 		count+=1
 		if count%60==0:await process_frame
+		for kind in [0,1,2,3,4,5,6,7,8,11,14,17]:
+			if not state[0].has(kind):continue
+			for tr:Transform3D in state[0][kind]:
+				var p:=tr.origin
+				var index:int=valley.index(p.x,p.z)
+				if absf(p.x-floorf(p.x)-.5)>.001 or absf(p.z-floorf(p.z)-.5)>.001:
+					bad["crop center "+str(kind)]=bad.get("crop center "+str(kind),0)+1
+				if occupied[index]:
+					bad["crop overlap "+str(kind)]=bad.get("crop overlap "+str(kind),0)+1
+				occupied[index]=4
+			crops[kind]=crops.get(kind,0)+state[0][kind].size()
+		for slot in woods.street_feet.get(key,[]):
+			occupied[valley.index(key.x+slot%50,key.y+slot/50)]=1
 		if state.size()<4:continue
 		for kind:int in state[3]:
 			var packed:PackedFloat32Array=state[3][kind]
@@ -64,6 +78,8 @@ func run():
 					var unit:float=world.meadow_profile.shrub_block
 					if not viewer.shrub_site(valley,x,z) or absf(packed[i+5]-unit)>.001 or absf(Vector2(packed[i],packed[i+2]).length()-unit)>.001:
 						bad["bush"]=bad.get("bush",0)+1
+					if absf(packed[i+7]+.025-valley.top[at])>.001:bad["height"]=bad.get("height",0)+1
+				if shrub or kind==viewer.broad_fern:
 					for dz in range(-1,2):
 						for dx in range(-1,2):
 							var index:int=at+dz*valley.span.x+dx
@@ -75,5 +91,6 @@ func run():
 	for kind in [viewer.shrub_start,viewer.shrub_start+1,viewer.orange_tulip,viewer.short_fern,viewer.broad_fern]:
 		if kind>=0 and not kinds.has(kind):bad["missing "+str(kind)]=1
 	timings.sort()
+	print("CROPS ",crops)
 	print("SURVEY ",count," tiles ",kinds," grass ",tags," bad ",bad," seed us median ",timings[count/2]," p95 ",timings[int(.95*count)])
 	quit(int(not bad.is_empty() or count==0 or tags.size()<4))
