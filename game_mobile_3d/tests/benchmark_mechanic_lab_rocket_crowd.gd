@@ -14,6 +14,7 @@ extends SceneTree
 ## every target at 1 HP to stress simultaneous kills without altering blast range.
 ## --md2 selects the native gait. --stride checks phase while feet are pinned.
 const COUNT := 100
+## --fixtures puts the player against the jump wall with all obstacles enabled.
 ## --peer-shift compares physics and displayed endpoints on the same ticks.
 var audit_shift := false
 var rendered_offsets := 0
@@ -179,6 +180,14 @@ func run() -> void:
 		group._trial_skin_rng = RandomNumberGenerator.new()
 		group._trial_skin_rng.seed = 1337
 	group.corpse_lifetime = 5.0
+	if args.has("--fixtures"):
+		if not lab._select_arena_layout(4):
+			push_error("Lab fixtures unavailable")
+			lab.free()
+			quit(2)
+			return
+		player.global_position = Vector3(0, 0.002, 4.65)
+		player.reset_physics_interpolation()
 	var base: Vector3 = player.global_position
 	var center := base + Vector3(0, 0.7, 6.3)
 	if labels:
