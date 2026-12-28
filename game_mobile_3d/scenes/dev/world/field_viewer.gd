@@ -16,6 +16,33 @@ enum Bloom { SPARSE, RIBBON, POCKETS, SWATHS }
 var bloom_style=Bloom.SWATHS
 var blades=false
 var mixed="plain_stand" not in OS.get_cmdline_user_args()
+var short_fern:=-1
+var broad_fern:=-1
+var orange_tulip:=-1
+const ORANGE="SM_TulipOrange_A"
+
+func extra_blooms()->PackedStringArray:
+	return PackedStringArray([ORANGE]) if cover_profile and cover_profile.mixed_understory else PackedStringArray()
+
+func extend_planting(bundle,species,flowers):
+	if not cover_profile or not cover_profile.mixed_understory:return
+	if flowers.has(ORANGE):
+		orange_tulip=species.size()
+		species.append(flowers[ORANGE])
+	var ferns=Cover.load_fern_variants(bundle)
+	if ferns.has(0):
+		short_fern=species.size()
+		species.append(ferns[0])
+	if ferns.has(1):
+		broad_fern=species.size()
+		species.append(ferns[1])
+
+func is_fern(kind:int)->bool:
+	return kind>=0 and (kind==fern_index or kind==short_fern or kind==broad_fern)
+
+func flower_stamp(kind:int)->int:
+	if kind>=0 and kind==orange_tulip:return 0
+	return kind-FIRST_FLOWER if kind>=FIRST_FLOWER and kind<FIRST_FLOWER+FlowerPrint.KINDS else -1
 
 var conifer_depth=.78
 var hardwood_depth=.47
@@ -123,7 +150,7 @@ func link_ground(wash,reach=0):
 			if cover_profile and cover_profile.grass_grazing>0. and src.contains("#define GAF_GRASS_COVERAGE_MIPS"):
 				src=src.replace("shader_type spatial;","shader_type spatial;\n#define GAF_GRASS_GRAZING")
 			if src.contains("#define GAF_REFERENCE_GRASS_LIGHTING"):
-				src=src.replace("shader_type spatial;","shader_type spatial;\n#define GAF_GRASS_SELF_SHADE")
+				src=src.replace("shader_type spatial;","shader_type spatial;\n#define GAF_GRASS_SELF_SHADE\n#define GAF_MEADOW_SUPPORT")
 			var albedo="ALBEDO=color;"
 			if not src.contains("varying vec3 foliage_world;") or not src.contains(albedo):continue
 			var shade=Shader.new()
@@ -331,6 +358,10 @@ varying vec3 foliage_world;""")
 		float blend_climate=0.;
 		float stand=0.;
 		bool painted=meadow_tint>0. && height_fraction<.59 && catchment>0.;
+		bool match_ground=false;
+#ifdef GAF_MEADOW_SUPPORT
+		match_ground=grass_support_cell.w>0. && blade_match>0. && catchment>0.;
+#endif
 		if(catchment>0.){
 			vec3 mask=textureLod(pasture,(foliage_world.xz+.5-county.xy)/county.zw,0.).rgb;
 			open_sky=1.-sky_block*mask.b*(1.-.22*smoothstep(.13,.91,height_fraction));
@@ -339,7 +370,7 @@ varying vec3 foliage_world;""")
 			color*=vec3(1.)+season.x*vec3(.69,-.045,-.19)+season.y*vec3(-.44,-.12,.36);
 			// Anchor the foot in the same pigments as earth.gdshader. Preserve
 			// the darkest crease and release the lift below the blade tips.
-			if((sole_grade>0. && height_fraction<.397) || painted){
+			if((sole_grade>0. && height_fraction<.397) || painted || match_ground){
 				stand=smoothstep(.14,.81,mask.r);
 				float light_patch=smoothstep(-.29,.41,tone);
 				float dry=smoothstep(.08,.95,raw);
@@ -369,6 +400,9 @@ varying vec3 foliage_world;""")
 		float tip=floor(clamp(height_fraction,0.,1.)*4.)*.25;
 		color*=vec3(.91,.977,1.02)+tone*vec3(.52,.29,-.27)+(tip-.5)*vec3(.208,.151,.04);
 		if(painted)color=meadow_base_color(color,field_tint,foliage_world.xz,cool,warm,blend_climate,stand,height_fraction);
+#ifdef GAF_MEADOW_SUPPORT
+		if(match_ground)color=meadow_blade(color,field_tint,grass_support_cell.w,tone,height_fraction,sole_grade);
+#endif
 	}
 	ALBEDO=color;""")
 			if "flat_roots" not in args and shade.code.contains("#define GAF_REFERENCE_GRASS_LIGHTING"):
@@ -379,6 +413,7 @@ varying vec3 foliage_world;""")
 			mat.set_shader_parameter("grass_grazing",cover_profile.grass_grazing)
 		if mat.shader.code.contains("#define GAF_GRASS_SELF_SHADE"):
 			shade_receivers.append(mat)
+			mat.set_shader_parameter("blade_match",cover_profile.blade_match if cover_profile else 0.)
 		var upright=carpet_grade>0 and drifts and "straight_fans" not in args
 		mat.set_shader_parameter("creek_upright",upright)
 		mat.set_shader_parameter("creek_tuck",.21 if carpet_grade>1 else 0.)
@@ -443,7 +478,7 @@ func cover_variant(src:String)->String:
 	if twin_v>0.:
 		# Reuse the compiled cover variant. Other patches have zero in
 		# this lane. A restricted planting uses both lanes for its pivot.
-		src=src.replace("void vertex(){","void vertex(){\n	if(!cell_limited_motion)UV.y-=INSTANCE_CUSTOM.b;")
+		src=src.replace("void vertex(){","void vertex(){\n	if(!cell_limited_motion)UV.y-=fract(INSTANCE_CUSTOM.b);")
 	var after="study_cloud=world_cloud_shade(study_cloud_position);"
 	if src.contains(after) and "dry_stalks" not in OS.get_cmdline_user_args():
 		src=src.replace("varying vec3 foliage_world;", """uniform sampler2D sill_page : filter_linear,repeat_disable;
@@ -805,7 +840,7 @@ func stand_height(x:float,z:float,bits:int)->float:
 	var toe:=smoothstep(-.36,.24,tuft+.47*(seed-.48))
 	return .61+toe*(.58+.34*seed)
 
-func tuft(groups:Dictionary,k:int,p:Vector3,s:float,yaw:float,rim:bool,profile:int,kept:=1.,grade:=0,cohort:=0):
+func tuft(groups:Dictionary,k:int,p:Vector3,s:float,yaw:float,rim:bool,profile:int,kept:=1.,grade:=0,cohort:=0,support:=-1):
 	var bits:=hash(Vector2i(floori(p.x),floori(p.z)))
 	var kind:=3+posmod(bits,6)
 	var scale:=clampf(s,.75,1.14)
@@ -876,7 +911,15 @@ func tuft(groups:Dictionary,k:int,p:Vector3,s:float,yaw:float,rim:bool,profile:i
 		var cover:=1.
 		if meadow and kept>=.99 and drifts and cover_profile:
 			cover=cover_profile.fan_cover(drift.get_noise_2d(root.x,root.z),wave,bits)
-		groups[kind].append_array(PackedFloat32Array([c,0.,d,root.x,0.,leaf_height,0.,root.y,-d,0.,c,root.z,phase,socket,0.,cover]))
+		# Blue integer bits are the support family. The fractional half
+		# remains reserved for the second atlas row. Never infer from k,
+		# which is a randomized plant role by this point.
+		var family:=0.
+		if (support>=0 and support<=2) or support==13:family=1.
+		elif support==16:family=2.
+		elif support==18:family=3.
+		elif support==19:family=4.
+		groups[kind].append_array(PackedFloat32Array([c,0.,d,root.x,0.,leaf_height,0.,root.y,-d,0.,c,root.z,phase,socket,family,cover]))
 	else:
 		_layout._add_patch(groups[kind],_bounds[kind],root,yaw,Vector2(width,h),phase,0.)
 		if pair:groups[kind][-2]=twin_v
@@ -888,8 +931,10 @@ func tuft(groups:Dictionary,k:int,p:Vector3,s:float,yaw:float,rim:bool,profile:i
 			var tone:=drift.get_noise_2d(p.x,p.z)+float((bits>>9)&31)*.007-.11
 			var bloom:=FIRST_FLOWER+(1 if tone<-.12 else 2 if tone>.25 else 3 if tone>.08 else 0)
 			if cohort>0:bloom=FIRST_FLOWER+((bloom-FIRST_FLOWER)&1)+2*(cohort&1)
+			if orange_tulip>=0 and bloom==FIRST_FLOWER and support in [0,2,16,18,19] and tone>.025:
+				bloom=orange_tulip
 			var b:AABB=_bounds[bloom]
-			h=(.72 if bloom<FIRST_FLOWER+2 else .59)*scale
+			h=(.72 if bloom<FIRST_FLOWER+2 or bloom==orange_tulip else .59)*scale
 			if not groups.has(bloom):groups[bloom]=PackedFloat32Array()
 			_layout._add_patch(groups[bloom],b,p,yaw,Vector2(h*maxf(b.size.x,b.size.z)/b.size.y,h),phase,0.)
 
@@ -941,7 +986,7 @@ func understory(groups:Dictionary,x:int,z:int,y:float,rim:bool,grade:=0):
 	if drifts and cover_profile and cover_profile.understory_response>0.:
 		var local_cover:=cover_profile.fan_cover(drift.get_noise_2d(rx,rz),belt.get_noise_2d(rx,rz),seed)
 		cover=lerpf(1.,local_cover,cover_profile.understory_response)
-	groups[kind].append_array(PackedFloat32Array([c,0.,d,rx,0.,h,0.,y-.03,-d,0.,c,rz,turn,socket,0.,cover]))
+	groups[kind].append_array(PackedFloat32Array([c,0.,d,rx,0.,h,0.,y-.03,-d,0.,c,rz,turn,socket,1.,cover]))
 
 func shrub(groups:Dictionary,p:Vector3,s:float,yaw:float,rim:bool):
 	var seed=hash(Vector2i(floori(p.x),floori(p.z)))
@@ -1008,17 +1053,17 @@ func imprint(key:Vector2i,cards:Dictionary):
 	var row:=posmod(key.y/50,7)
 	var label:=1+posmod(floori(key.x/350.),7)+7*posmod(floori(key.y/350.),7)
 	for kind:int in cards:
-		if print_flowers and kind>=FIRST_FLOWER and kind<FIRST_FLOWER+FlowerPrint.KINDS:
-			FlowerPrint.write(pixels,key,cards[kind],_bounds[kind],kind-FIRST_FLOWER)
+		if print_flowers and flower_stamp(kind)>=0:
+			FlowerPrint.write(pixels,key,cards[kind],_bounds[kind],flower_stamp(kind))
 			continue
-		if kind>=FIRST_FLOWER and kind!=fern_index:continue
+		if kind>=FIRST_FLOWER and not is_fern(kind):continue
 		var buf:PackedFloat32Array=cards[kind]
 		var pivot:=Vector3.ZERO
-		if kind<3 or kind==fern_index:pivot=_bounds[kind].get_center()
+		if kind<3 or is_fern(kind):pivot=_bounds[kind].get_center()
 		for i in range(3,buf.size(),16):
 			var px:=buf[i]
 			var pz:=buf[i+8]
-			if kind<3 or kind==fern_index:
+			if kind<3 or is_fern(kind):
 				px+=buf[i-3]*pivot.x+buf[i-1]*pivot.z
 				pz+=buf[i+5]*pivot.x+buf[i+7]*pivot.z
 			var x:=floori(16.*(px-key.x))
