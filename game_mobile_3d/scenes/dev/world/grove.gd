@@ -1046,7 +1046,9 @@ func seed_strip(key:Vector2i,state:Array,rows:int=10):
 	state[2]=rng.state
 	if blades and map.backdrop and map.backdrop.grasses and map.backdrop.grasses.faces.has(key):
 		map.backdrop.grasses.seed(key,viewer,start,end)
-	if damp_wood and state[1]==50:Deadfall.space(groups,state[3] if state.size()>3 and not fallen.is_empty() else null)
+	var grid:bool=blades and map.cover_profile!=null and map.cover_profile.block_planting
+	if damp_wood and state[1]==50:
+		Deadfall.space(groups,state[3] if not grid and state.size()>3 and not fallen.is_empty() else null)
 	if state[1]==50:
 		if key==Vector2i(-600,-300) and map.mode=="World" and "bare_rapids" not in OS.get_cmdline_user_args():
 			HighFork.shingle(self,groups)
@@ -1055,8 +1057,8 @@ func seed_strip(key:Vector2i,state:Array,rows:int=10):
 		if key==Vector2i(350,300) and map.mode=="World" and "bare_oxbow" not in OS.get_cmdline_user_args():
 			Oxbow.shingle(groups)
 		borders.populate(key,state,viewer)
-		if blades and state.size()>3 and map.cover_profile and map.cover_profile.block_planting:
-			preload("block_planting.gd").settle(viewer,state[3],key,stands.get(key,[]))
+		if grid and state.size()>3:
+			preload("block_planting.gd").settle(viewer,state[3],key,stands.get(key,[]),groups,map)
 
 # One shared variant per visible wood batch. Do not split the draw
 # by individual log, or consume RNG from the surrounding forest.

@@ -842,6 +842,13 @@ func stand_height(x:float,z:float,bits:int)->float:
 	var toe:=smoothstep(-.36,.24,tuft+.47*(seed-.48))
 	return .61+toe*(.58+.34*seed)
 
+static func grass_family(support:int)->float:
+	if (support>=0 and support<=2) or support==13:return 1.
+	if support==16:return 2.
+	if support==18:return 3.
+	if support==19:return 4.
+	return 0.
+
 func tuft(groups:Dictionary,k:int,p:Vector3,s:float,yaw:float,rim:bool,profile:int,kept:=1.,grade:=0,cohort:=0,support:=-1):
 	var bits:=hash(Vector2i(floori(p.x),floori(p.z)))
 	var kind:=3+posmod(bits,6)
@@ -930,18 +937,14 @@ func tuft(groups:Dictionary,k:int,p:Vector3,s:float,yaw:float,rim:bool,profile:i
 		# Blue integer bits are the support family. The fractional half
 		# remains reserved for the second atlas row. Never infer from k,
 		# which is a randomized plant role by this point.
-		var family:=0.
-		if (support>=0 and support<=2) or support==13:family=1.
-		elif support==16:family=2.
-		elif support==18:family=3.
-		elif support==19:family=4.
+		var family:=grass_family(support)
 		groups[kind].append_array(PackedFloat32Array([c,0.,d,root.x,0.,leaf_height,0.,root.y,-d,0.,c,root.z,phase,socket,family,cover]))
 	else:
 		if aligned:
 			width=maxf(extent.x,extent.z)*.96
 			h=extent.y*.97
 		_layout._add_patch(groups[kind],_bounds[kind],root,yaw,Vector2(width,h),phase,0.)
-		if pair:groups[kind][-2]=twin_v
+		if kind<3:groups[kind][-2]=grass_family(support)+(twin_v if pair else 0.)
 	if meadow:
 		if bloom_style!=Bloom.SPARSE and p.x>501. and p.x<691. and p.z>310. and p.z<546. and kept>=.99:
 			wild_margin(groups,p,yaw,phase,wave,bits,rim,scale)
@@ -1076,6 +1079,14 @@ func garden(groups,points):
 			continue
 		var kind=FIRST_FLOWER+role if role>=0 else shrub_start if role==-2 and bushes else 5
 		var box=_bounds[kind]
+		if kind==5 and cover_profile and cover_profile.block_planting:
+			# Plant a full fan in the same survey square. Its root pivot
+			# is local zero, unlike the centre-pivot flower assemblies.
+			if not groups.has(kind):groups[kind]=PackedFloat32Array()
+			var c:=cos(yaw)
+			var d:=sin(yaw)
+			groups[kind].append_array(PackedFloat32Array([c,0.,d,pos.x,0.,.96,0.,pos.y-.018,-d,0.,c,pos.z,yaw,.45,0.,1.]))
+			continue
 		var measure=Vector2(size,size*box.size.y/maxf(box.size.x,box.size.z))
 		if point.size()>4:measure.y=point[4]
 		if role>=0:measure=Vector2(size*maxf(box.size.x,box.size.z)/box.size.y,size)

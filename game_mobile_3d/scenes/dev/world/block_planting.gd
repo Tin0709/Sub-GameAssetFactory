@@ -3,13 +3,24 @@ extends RefCounted
 ## and contact page. Never consult a neighbour's streaming or LOD state.
 const SIDE:=50
 
-static func settle(viewer,groups:Dictionary,key:Vector2i,trees:Array):
+static func settle(viewer,groups:Dictionary,key:Vector2i,trees:Array,props:Dictionary,terrain):
 	var taken:=PackedByteArray()
 	taken.resize(SIDE*SIDE)
 	for tree:Transform3D in trees:
 		var x:=floori(tree.origin.x)-key.x
 		var z:=floori(tree.origin.z)-key.y
 		if x>=0 and x<SIDE and z>=0 and z<SIDE:taken[z*SIDE+x]=1
+	# Keep the complete fallen trunk clear instead of crushing whatever
+	# grows at its ends. Reserve rocks, stumps and other undergrowth too.
+	for id in [4,12,13,15,16]:
+		if not props.has(id):continue
+		for tr:Transform3D in props[id]:
+			var reach:=1 if id==13 else 0
+			for j in range(-reach,reach+1):
+				var pt:=tr.origin+tr.basis.x*j
+				var x:=floori(pt.x)-key.x
+				var z:=floori(pt.z)-key.y
+				if x>=0 and x<SIDE and z>=0 and z<SIDE:taken[z*SIDE+x]=1
 	var order:Array[int]=[]
 	var first:int=viewer.shrub_start
 	if first>=0:order.append_array([first,first+1])
@@ -36,7 +47,7 @@ static func settle(viewer,groups:Dictionary,key:Vector2i,trees:Array):
 			if x<0 or x>=SIDE or z<0 or z>=SIDE:continue
 			var at:=z*SIDE+x
 			if taken[at]:continue
-			if crown:
+			if crown or kind==viewer.broad_fern:
 				# A full 3x3 crown must fit on this page, even at a seam.
 				if x==0 or z==0 or x==SIDE-1 or z==SIDE-1:continue
 				if not reserve_crown(taken,at):continue
@@ -45,6 +56,10 @@ static func settle(viewer,groups:Dictionary,key:Vector2i,trees:Array):
 				for lane in 16:buf[write+lane]=buf[i+lane]
 			buf[write+3]+=key.x+x+.5-px
 			buf[write+11]+=key.y+z+.5-pz
+			if fan and buf[write+14]==0.:
+				# Hand-planted borders may use the same mesh on bare soil.
+				var surface:int=terrain.kind(key.x+x,key.y+z)
+				buf[write+14]=viewer.grass_family(surface)
 			write+=16
 		if write>0:
 			buf.resize(write)
