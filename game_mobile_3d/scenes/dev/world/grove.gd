@@ -3,6 +3,7 @@ const Ecology=preload("ecology.gd")
 const OUTCROP=7
 const Hemlock=preload("hemlock_stand.gd")
 const Oxbow=preload("oxbow_reach.gd")
+const PondMeadow=preload("pond_meadow.gd")
 const ReedBank=preload("reed_bank.gd")
 const Glade=preload("deerlick.gd")
 var dress_glade=false
@@ -638,6 +639,10 @@ func canopy(key):
 	if upper:HighFork.plant(map,key,stand)
 	var glade=dress_glade and key.y in [-550,-500] and key.x>=-450 and key.x<=-300
 	if glade:HighFork.plant(map,key,stand,Glade.RIDGE,Glade.PINES)
+	var pond=map.mode=="World" and key.y in [300,350] and key.x>=-600 and key.x<=-450 and "bare_pond" not in OS.get_cmdline_user_args()
+	if pond:
+		PondMeadow.open_bars(groups,trunks)
+		HighFork.plant(map,key,stand,PondMeadow.FIELD,PondMeadow.PINES)
 	var landing=map.mode=="World" and key.x in [600,650] and key.y in [0,50] and "bare_landing" not in OS.get_cmdline_user_args()
 	if oxbow:
 		Oxbow.clear_bed(groups,trunks)
@@ -666,6 +671,7 @@ func canopy(key):
 	if edge_stand:HighFork.bloom(map,key,borders.cells,trunks,Hemlock.EAST,Hemlock.HEM)
 	if fork:UpperFork.bloom(map,key,borders.cells,trunks)
 	if upper:HighFork.bloom(map,key,borders.cells,trunks)
+	if pond:HighFork.bloom(map,key,borders.cells,trunks,PondMeadow.FIELD,PondMeadow.FLOWERS)
 	if oxbow:HighFork.bloom(map,key,borders.cells,trunks,Oxbow.FIELD,Oxbow.FLOWERS)
 	if landing:HighFork.bloom(map,key,borders.cells,trunks,ReedBank.BEND,ReedBank.FLOWERS)
 	if glade:HighFork.bloom(map,key,borders.cells,trunks,Glade.RIDGE,Glade.GLADE)
@@ -695,6 +701,9 @@ func canopy(key):
 		# within this footprint. Preserve the seed sequence of other sites.
 		stone_rows=stone_rows.filter(func(t):return not Rect2(-671,-260,106,51).has_point(Vector2(t.origin.x,t.origin.z)))
 		UpperFork.stones(self,key,stone_rows,trunks)
+	if pond and fit_ledge:
+		stone_rows=stone_rows.filter(func(t):return not PondMeadow.FIELD.has_point(Vector2(t.origin.x,t.origin.z)))
+		UpperFork.stones(self,key,stone_rows,trunks,PondMeadow.LEDGES)
 	if oxbow and fit_ledge:
 		stone_rows=stone_rows.filter(func(t):return not Oxbow.FIELD.has_point(Vector2(t.origin.x,t.origin.z)))
 		UpperFork.stones(self,key,stone_rows,trunks,Oxbow.LEDGES)
@@ -894,6 +903,7 @@ func seed_strip(key:Vector2i,state:Array,rows:int=10):
 					var pocket:=sin(x*.382-z*.184)+cos(.711*z+x*.179)
 					if quiet and x>=-636 and x<=-603 and z>=-235 and z<=-201 and not UpperFork.reeds(x,z):continue
 					if quiet and dress_glade and x>=-411 and x<=-312 and z>=-524 and z<=-491 and not Glade.reeds(x,z):continue
+					if quiet and x>=-510 and x<=-417 and z>=302 and z<=360 and not PondMeadow.reeds(x,z) and "bare_pond" not in OS.get_cmdline_user_args():continue
 					var inlet:=quiet and sedge>=2
 					var shelter:=1.
 					if inlet and sedge==3:
