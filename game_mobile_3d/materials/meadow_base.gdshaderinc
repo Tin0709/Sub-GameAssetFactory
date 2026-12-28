@@ -6,7 +6,7 @@ uniform float meadow_tint : hint_range(0.,1.) = 0.;
 // A softened footprint avoids sharp flecks travelling up swaying blades.
 vec3 meadow_base_color(vec3 blade,vec3 moss,vec2 xz,float cool,float warm,
         float climate,float woods,float height_ratio){
-    vec3 stamp=textureLod(meadow_pigment,xz*.125,1.5).rgb;
+    vec3 stamp=turf_ink(meadow_pigment,xz,1.5).rgb;
     float dry=clamp(.5+cool+.38*warm+climate,0.,1.);
     float wear=meadow_wear(stamp,smoothstep(-.27,.37,.13+cool-.39*warm));
     vec3 base=meadow_paint(moss,stamp,dry,woods,wear*.52,.86);

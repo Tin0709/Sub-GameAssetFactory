@@ -77,6 +77,7 @@ func run():
 			a.health = 100
 		actors.append(a)
 	for i in 4: await physics_frame
+	check(group.open_blast_floor_top() < 0.035, "open floor permits clear blast paths")
 	p.attack(true)
 	for i in 4: await physics_frame
 	check(rifle.rocket._flashing and rifle.rocket.fx.visible and not rifle.rocket.ring.visible
@@ -122,6 +123,11 @@ func run():
 	grass.set_grass_visible(false)
 	grass.set_grass_visible(true)
 	check(grass._blast == Vector4.ZERO, "toggle clears grass wake")
+	# A blast originating inside the floor still needs native inside hits.
+	var feet: Vector3 = survivor.global_position
+	var old_hp: int = survivor.health
+	rifle.rocket.burst(Vector3(feet.x, -0.05, feet.z), [survivor], Vector3.RIGHT, {survivor: feet})
+	check(survivor.health == old_hp, "floor blocks buried blast")
 	# A wall closer than the muzzle must intercept the shot and all blast rays.
 	var wall := StaticBody3D.new()
 	var col := CollisionShape3D.new()
@@ -129,6 +135,7 @@ func run():
 	col.shape.size = Vector3(5,4,0.12)
 	wall.add_child(col)
 	lab.add_child(wall)
+	check(group.open_blast_floor_top() == INF, "unregistered wall invalidates blast shortcut")
 	wall.global_position = p.global_position + Vector3(0,2,0.9)
 	survivor.global_position = p.global_position + Vector3(0,0,1.7)
 	var hp_before = survivor.health
@@ -140,6 +147,16 @@ func run():
 	check(not rifle.rocket._flashing and not rifle.rocket._dust_enabled
 		and rifle.rocket.stream.visible_instance_count==0 and not rifle.rocket.ring.visible, "no flash through wall")
 	check(grass._blast == Vector4.ZERO, "no grass wake behind wall")
+	# At the midpoint, block the low sample but leave the other two exposed.
+	feet = survivor.global_position
+	var height: float = survivor._body_height
+	col.shape.size = Vector3(5, height * 0.44, 0.12)
+	wall.global_position = feet + Vector3(0, height * 0.22, -0.5)
+	await physics_frame
+	var blast_point := feet + Vector3(0, height * 0.5, -1.0)
+	rifle.rocket.burst(blast_point, [survivor], Vector3.BACK, {survivor: feet})
+	var partial := roundi(32.0 * (1.0 - smoothstep(0.0, rifle.Rocket.R, 1.0)) * 2.0 / 3.0)
+	check(hp_before - survivor.health == partial, "partial wall shields lower sample")
 	lab.reset_player()
 	check(not rifle.rocket.is_physics_processing() and not rifle.rocket.fx.visible, "reset")
 	for i in 15: await physics_frame

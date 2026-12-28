@@ -107,8 +107,8 @@ void fragment(){
 		if(clouds_enabled && street_day*paving_clouds>0.)
 			street_sun=mix(1.,world_cloud_shade(world),street_day*paving_clouds);
 		if(n.y>.98){
-			if(paving_print*painted_ground>0. && COLOR.a>.904 && COLOR.a<.927)
-				ALBEDO=print_paving(ALBEDO,world.xz,local.xz,extent.xz,COLOR.a>.916);
+			if(painted_ground>0.)
+				ALBEDO=print_paving(ALBEDO,world.xz,local.xz,extent.xz,COLOR.a);
 			ALBEDO*=gaf_player_contact(world,CAMERA_POSITION_WORLD);
 		}
 	}

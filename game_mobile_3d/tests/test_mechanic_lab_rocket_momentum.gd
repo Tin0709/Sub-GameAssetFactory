@@ -7,7 +7,7 @@ func _initialize():
 	run.call_deferred()
 
 func run():
-	for distance in [0.72, 2.35]:
+	for distance in [0.72, 1.95, 2.35]:
 		await exercise(distance)
 	print("MOM failures ", failures)
 	quit(int(not failures.is_empty()))
@@ -54,7 +54,7 @@ func exercise(distance: float):
 		rocket.start = base
 		rocket.serial = 100000000 + i
 		rocket.burst(pos-radial*distance+Vector3.UP*0.3, [a,a], radial, {a:pos})
-		cases.append([pos, along, radial, motion.length()])
+		cases.append([pos, along, radial, motion.length(), a._knockback])
 		if a._hit_index != 1 or (a.health > 0) != (i < 9):
 			failures.append("contact %d" % i)
 	for i in 22: await physics_frame
@@ -68,6 +68,13 @@ func exercise(distance: float):
 			var push := 1.6 * (1.0 - smoothstep(0.0, Rocket.R, distance))
 			if a.is_baby:
 				push *= a.BABY_DEATH_LAUNCH_SCALE ** 2
+			if distance == 2.35:
+				# Pursuit can steer during a graze. Check the radial contribution
+				# before steering, then ensure the stride actually continued.
+				var slip: Vector3 = row[4] * 0.13 * 0.5
+				if slip.distance_to(radial * push) > 0.002 or travel.dot(along) < row[3] * 0.30 or not a._knockback.is_zero_approx():
+					failures.append("graze %d" % i)
+				continue
 			var drift := travel - radial * push
 			print("MOM live ", i, " distance ",distance, " speed ", row[3], " displacement ", travel.dot(radial), " carry ", drift.dot(along))
 			if drift.dot(along) <= 0.005 or drift.length() > minf(push*0.26, 0.33) \

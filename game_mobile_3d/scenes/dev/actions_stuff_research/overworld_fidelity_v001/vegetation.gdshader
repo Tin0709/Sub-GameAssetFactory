@@ -20,6 +20,9 @@ render_mode cull_disabled, diffuse_burley, specular_disabled;
 #endif
 varying vec3 foliage_world;
 uniform bool tinted_grass=false;
+#ifdef GAF_GRASS_GRAZING
+uniform float grass_grazing : hint_range(0.,1.) = 0.;
+#endif
 #ifdef GAF_REFERENCE_GRASS_LIGHTING
 #include "res://materials/world_map_replay_bounce.gdshaderinc"
 #include "res://materials/world_map_local_diffuse.gdshaderinc"
@@ -340,6 +343,16 @@ void fragment(){
 		// Grow the sample footprint only once a texel is smaller than a pixel.
 		float lod = .95 * weight * clamp(log2(max(footprint, 1.0)) - .22, 0.0, 1.65);
 		ALPHA = textureLod(edge_atlas, UV, lod).r;
+#ifdef GAF_GRASS_GRAZING
+		// A tilted card can collapse into a bright thread. The normalized
+		// area drops only for narrow projections, not for ordinary zoom.
+		// Keep resolved blades, the shadow silhouette and perspective intact.
+		if (PROJECTION_MATRIX[3][3] > .5) {
+			float shape = 2.0 * abs(dx.x*dy.y - dx.y*dy.x) / max(.000001, dot(dx,dx) + dot(dy,dy));
+			float thread = (1.0 - smoothstep(.265, .56, shape)) * smoothstep(.33, 1.02, footprint);
+			ALPHA *= 1.0 - grass_grazing * thread;
+		}
+#endif
 #else
 		ALPHA=texture(edge_atlas,UV).a;
 #endif

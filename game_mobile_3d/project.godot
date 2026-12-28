@@ -279,6 +279,10 @@ gaf_portable_tread_contact_transport={
 "type": "float",
 "value": 0.0
 }
+gaf_district_cloud_time={
+"type": "float",
+"value": 0.0
+}
 gaf_projected_sun_strength={
 "type": "float",
 "value": 0.0

@@ -12,7 +12,7 @@ float meadow_bank_finish(inout vec3 color,vec2 rim,vec3 print_color,
     // another copy of the pattern projected through the vertical face.
     float close_up=weight*(1.-smoothstep(.035,.11,footprint));
     if(coverage>0. && close_up>0.){
-        vec3 top=textureLod(ground_motifs,rim*.125,0.).rgb;
+        vec3 top=turf_ink(ground_motifs,rim,0.).rgb;
         vec3 cap=color+(top.r-.502)*vec3(.135,.11,.041)+(top.b-.502)*vec3(.12,.09,.03);
         // The raw G channel includes potential bare patches, many of
         // which the broad horizontal wash suppresses. Factor that field

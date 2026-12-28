@@ -66,6 +66,10 @@ class DamageNumber:
 	var layout_offset := Vector2.ZERO
 	var layout_pending := true
 
+	func update_extent(scale: float) -> void:
+		glyph_size = Vector2(DIGIT_SIZE + DIGIT_ADVANCE * (ascii_digits.size() - 1), DIGIT_SIZE) * scale
+		layout_extent = glyph_size * (0.5 * NUMBER_PIXEL_SIZE * LAYOUT_POP_SCALE) + Vector2(0.035, 0.035)
+
 var health_bars: HealthBars
 var _numbers: Array[DamageNumber] = []
 var _visible_numbers: Array[DamageNumber] = []
@@ -113,9 +117,8 @@ func add_number(amount: int, origin: Vector3, lateral: Vector3, splash := false,
 			_amount_digits[amount] = digits
 	number.ascii_digits = digits
 	# The digit count stays fixed until this number returns to the pool.
-	number.glyph_size = Vector2(DIGIT_SIZE + DIGIT_ADVANCE * (number.ascii_digits.size() - 1), DIGIT_SIZE)
 	number.glyph_scale = 1.0
-	number.layout_extent = number.glyph_size * (0.5 * NUMBER_PIXEL_SIZE * LAYOUT_POP_SCALE) + Vector2(0.035, 0.035)
+	number.update_extent(number.glyph_scale)
 	number.origin = origin + lateral * 0.12
 	number.travel = Vector3.UP * (0.74 if splash else DIRECT_RISE_HEIGHT) + lateral * 0.32
 	_numbers.append(number)
@@ -134,13 +137,6 @@ func present(delta: float, player_popups: Node3D = null) -> void:
 		if number.pending:
 			number.pending = false
 			has_new_numbers = true
-			if not number.splash:
-				if direct_scale == 0.0:
-					direct_scale = direct_glyph_scale(camera)
-				# Keep the chosen size and lane throughout this number's flight.
-				number.glyph_scale = direct_scale
-				number.glyph_size *= direct_scale
-				number.layout_extent = number.glyph_size * (0.5 * NUMBER_PIXEL_SIZE * LAYOUT_POP_SCALE) + Vector2(0.035, 0.035)
 		else:
 			number.age += delta
 		var duration := NUMBER_DURATION if number.splash else DIRECT_DURATION
@@ -153,6 +149,13 @@ func present(delta: float, player_popups: Node3D = null) -> void:
 			glyph_count += count
 			if not number.splash:
 				direct_glyph_count += count
+				if direct_scale == 0.0:
+					direct_scale = direct_glyph_scale(camera)
+				# Only the lane is fixed at birth. Recompute from the camera
+				# so returning to close range removes the distant size boost.
+				if direct_scale != number.glyph_scale:
+					number.glyph_scale = direct_scale
+					number.update_extent(number.glyph_scale)
 	if glyph_count == 0:
 		multimesh.visible_instance_count = 0
 		return
@@ -195,7 +198,22 @@ func present(delta: float, player_popups: Node3D = null) -> void:
 	var player_bounds := _player_popup_bounds(player_popups, camera_side, camera_up)
 	if has_new_numbers:
 		if camera != null and camera.projection == Camera3D.PROJECTION_ORTHOGONAL:
+			# Reserve room for a burst during the next few wheel steps. Keep
+			# the actual footprint for drawing, culling and player protection.
+			var reserve := 1.0
+			if _numbers.size() >= DENSE_LAYOUT_MIN_LABELS and direct_scale == 1.0:
+				var pixels := BillboardSize.orthographic_height(camera, DIGIT_SIZE * NUMBER_PIXEL_SIZE)
+				if pixels > 0.0:
+					reserve = clampf(2.0 * DIRECT_GLYPH_MIN_PIXELS / pixels, 1.0, DIRECT_GLYPH_MAX_SCALE)
+			if reserve > 1.0:
+				for number in _numbers:
+					if number.layout_pending and not number.splash:
+						number.update_extent(reserve)
 			_place_new_numbers(camera, camera_side, camera_up, player_bounds)
+			if reserve > 1.0:
+				for number in _numbers:
+					if not number.splash:
+						number.update_extent(number.glyph_scale)
 		elif _numbers.size() == 1:
 			_numbers[0].layout_pending = false
 	# Keep timing, placement and depth order independent of zoom. Cull only
@@ -341,9 +359,11 @@ func _place_new_numbers(camera: Camera3D, side: Vector3, up: Vector3, player_bou
 	var view_ranges: Dictionary[int, Rect2] = {}
 	var viewport_plane := Rect2()
 	var enlarged_direct := 0
+	var incoming_direct := 0
 	for index in indices:
 		var number := _numbers[index]
 		if not number.splash:
+			incoming_direct += 1
 			enlarged_direct += int(number.glyph_scale > 1.0)
 			view_ranges[index] = _direct_pop_view_range(number, camera, side, number.layout_extent)
 		elif number.splash_anchor.is_finite():
@@ -356,11 +376,31 @@ func _place_new_numbers(camera: Camera3D, side: Vector3, up: Vector3, player_bou
 		_numbers[0].layout_pending = false
 		return
 	var direct_steps := steps
-	if enlarged_direct > 1:
+	if enlarged_direct > 1 or incoming_direct >= DENSE_LAYOUT_MIN_LABELS:
 		# The horizontal reach is capped. When wide hits stack vertically,
 		# leave one full peak height above the 1.15 row for the top label.
 		direct_steps = steps.duplicate()
 		direct_steps[-1] = Vector2(0, 2.15)
+	# A blast can land before zooming out. Its labels keep their birth
+	# lanes, so offer extra room even when they start at regular scale.
+	if incoming_direct >= DENSE_LAYOUT_MIN_LABELS:
+		# Fit multi-digit values first. Single digits can use the gaps.
+		var wide := PackedInt32Array()
+		var narrow := PackedInt32Array()
+		for index in indices:
+			var label := _numbers[index]
+			if not label.splash and label.ascii_digits.size() > 1:
+				wide.append(index)
+			else:
+				narrow.append(index)
+		wide.append_array(narrow)
+		indices = wide
+		direct_steps.append_array([
+			Vector2(-1.4, 2.15), Vector2(1.4, 2.15),
+			Vector2(-2.0, 0.65), Vector2(2.0, 0.65),
+			Vector2(-2.0, 1.65), Vector2(2.0, 1.65),
+			Vector2(0, 3.15), Vector2(-1.25, 3.15), Vector2(1.25, 3.15),
+		])
 	var dense_bounds := _dense_layout_bounds(side, up, direct_steps, indices, view_ranges)
 	var dense_counts := PackedInt32Array()
 	if dense_bounds.has_area():

@@ -120,6 +120,8 @@ func link_ground(wash,reach=0):
 			continue
 		if not variants.has(base):
 			var src:String=cover_variant(base.code)
+			if cover_profile and cover_profile.grass_grazing>0. and src.contains("#define GAF_GRASS_COVERAGE_MIPS"):
+				src=src.replace("shader_type spatial;","shader_type spatial;\n#define GAF_GRASS_GRAZING")
 			if src.contains("#define GAF_REFERENCE_GRASS_LIGHTING"):
 				src=src.replace("shader_type spatial;","shader_type spatial;\n#define GAF_GRASS_SELF_SHADE")
 			var albedo="ALBEDO=color;"
@@ -373,6 +375,8 @@ varying vec3 foliage_world;""")
 				shade.code=local_sky(shade.code)
 			variants[base]=shade
 		use_variant(mat,variants[base])
+		if mat.shader.code.contains("#define GAF_GRASS_GRAZING"):
+			mat.set_shader_parameter("grass_grazing",cover_profile.grass_grazing)
 		if mat.shader.code.contains("#define GAF_GRASS_SELF_SHADE"):
 			shade_receivers.append(mat)
 		var upright=carpet_grade>0 and drifts and "straight_fans" not in args
@@ -521,7 +525,9 @@ func link_pasture(ground):
 		mat.set_shader_parameter("sole_hay",ground.get_shader_parameter("seed_head"))
 		mat.set_shader_parameter("sole_shade",ground.get_shader_parameter("shade"))
 		mat.set_shader_parameter("pasture",mass)
-		if mat in shade_receivers:mat.set_shader_parameter("meadow_pigment",print_page)
+		if mat in shade_receivers:
+			mat.set_shader_parameter("meadow_pigment",print_page)
+			mat.set_shader_parameter("broad_shoots",ground.get_shader_parameter("broad_shoots")==true)
 		mat.set_shader_parameter("county",domain)
 		mat.set_shader_parameter("catchment",strength)
 		linked+=1

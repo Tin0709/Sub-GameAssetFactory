@@ -424,6 +424,10 @@ func _physics_process(delta: float) -> void:
 		# its own legs over that pose. Clear the ground without locking a step.
 		foot_placement.apply(delta, true, false, false, combo.serial)
 		_refresh_markers()
+	if rifle != null and rifle.motion.launcher and foot_placement != null and review_clip.is_empty() and not is_dead:
+		_launcher_step_clearance(delta)
+	else:
+		_boot_turn.fill(Vector3.ZERO)
 	if rifle != null and rifle.shots > shots_before:
 		_align_shot_heading()
 	if _crowd_wall_contact and _crowd_stall_time > 0.0 and _crowd_stall_time + delta >= CROWD_STALL_SECONDS:
@@ -813,7 +817,74 @@ func _pick_crowd_slide() -> void:
 	_crowd_slide = short_path if best.is_zero_approx() else best
 	_crowd_slide_left = short_reach if best.is_zero_approx() else CROWD_SLIDE_REACH
 
+# A long sideways stride can put a boot through a riser before the capsule
+# reaches it. Rotate the rigid leg at the hip, leaving body motion untouched.
+var _boot_turn: Array[Vector3] = [Vector3.ZERO, Vector3.ZERO]
+
+func _launcher_step_clearance(delta: float) -> void:
+	var rig: Skeleton3D = foot_placement.rig
+	var space := get_world_3d().direct_space_state
+	for side in 2:
+		var sample: Dictionary = foot_placement._samples(side)
+		var reach: Vector3 = sample.center - global_position
+		reach.y = 0.0
+		var turn := Vector3.ZERO
+		var bone: int = foot_placement.geometry.legs[side]
+		var hip: Vector3 = rig.to_global(rig.get_bone_global_pose(bone).origin)
+		# At the stride crossover a corner can reach the wall while the
+		# sole centre is still inside the capsule.
+		if reach.length_squared() < 0.09:
+			for pt: Vector3 in sample.points:
+				var corner := Vector3(pt.x - global_position.x, 0.0, pt.z - global_position.z)
+				if corner.length_squared() > reach.length_squared():
+					reach = corner
+		if reach.length_squared() > 0.08:
+			var start := global_position + Vector3.UP * 0.08
+			var ray := PhysicsRayQueryParameters3D.create(start, start + reach.normalized() * 1.15, 1, [get_rid()])
+			var hit := space.intersect_ray(ray)
+			if not hit.is_empty() and absf(hit.normal.y) < 0.01:
+				var normal: Vector3 = hit.normal
+				# Begin retracting slightly ahead of a fast diagonal approach.
+				var approach := clampf(-velocity.dot(normal) * delta, 0.0, 0.10)
+				var room := maxf(0.0, normal.dot(hip - hit.position) - 0.012 - approach * 0.45)
+				var angle := 0.0
+				for pt: Vector3 in sample.points:
+					var forward := normal.dot(hip - pt)
+					var drop := hip.y - pt.y
+					if forward <= room or drop < 0.05:
+						continue
+					var radius := Vector2(forward, drop).length()
+					angle = maxf(angle, atan2(forward, drop) - asin(room / radius))
+				turn = Vector3.DOWN.cross(normal) * minf(angle, 0.95)
+		var previous := _boot_turn[side]
+		turn = previous.move_toward(turn, delta * (12.0 if turn.length_squared() > previous.length_squared() else 7.0))
+		_boot_turn[side] = turn
+		# A descending foot may touch down one tick before the capsule.
+		var lift := 0.0
+		if not _grounded and velocity.y < 0.0:
+			for pt: Vector3 in sample.points:
+				if pt.y >= global_position.y:
+					continue
+				var above := Vector3(pt.x, global_position.y + 0.04, pt.z)
+				var floor_hit := space.intersect_ray(PhysicsRayQueryParameters3D.create(above, pt, 1, [get_rid()]))
+				if not floor_hit.is_empty() and floor_hit.normal.y > 0.7:
+					lift = maxf(lift, floor_hit.position.y - pt.y)
+		if turn.is_zero_approx() and lift <= 0.0:
+			continue
+		var pose := rig.get_bone_pose(bone)
+		if not foot_placement._saved.has(bone):
+			foot_placement._saved[bone] = pose
+		var parent := rig.global_basis * rig.get_bone_global_pose(rig.get_bone_parent(bone)).basis
+		if not turn.is_zero_approx():
+			var rotation := Basis(turn.normalized(), turn.length())
+			pose.basis = parent.inverse() * rotation * parent * pose.basis
+			for pt: Vector3 in sample.points:
+				lift = maxf(lift, global_position.y - (hip + rotation * (pt - hip)).y)
+		pose.origin += parent.inverse() * Vector3.UP * minf(lift, 0.065)
+		rig.set_bone_pose(bone, pose)
+
 func reset_actor() -> void:
+	_boot_turn.fill(Vector3.ZERO)
 	# Defeat and repositioning terminate the action, unlike a focus change.
 	if rifle != null:
 		rifle.release()

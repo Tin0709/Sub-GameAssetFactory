@@ -3093,8 +3093,11 @@ func measure(w,path):
 		if "gardenspeed" in w.args:shots=["Laurel-2","Elm-9","Ridge-4","Mill-0"]
 		if "gardenspeed" in w.args and "fabric" in w.args:shots=["Elm-7","Park-3","Ridge-3"]
 		var ford="shoal_speed" in w.args
-		var fit_doors="basins" in w.args
+		var hall_test="hall_cost" in w.args
+		var crossing=Transform3D.IDENTITY
+		var fit_doors="basins" in w.args or hall_test
 		if fit_doors:shots=["Mill-1","Elm-2","Six-1"]
+		if hall_test:shots=["Mill-1","Ridge-0","Elm-3","Six-1","Laurel-1"]
 		if ford:shots=["idle","walk","run"]
 		if "timberspeed" in w.args:shots=["ridge_log","axe","foot","reeds"]
 		if "park_speed" in w.args:
@@ -3167,8 +3170,14 @@ func measure(w,path):
 					if b.address!=key:continue
 					w.teleport(lot[1].x,lot[1].y)
 					await wait_frames(8)
-					for item in b.furniture_rows:
-						if item.id=="creek.kitchen":basin_pose(w,b,item)
+					if hall_test:
+						crossing=b.global_transform.translated_local(Vector3(-.269,1.58,3.11-b.depth))
+						var origin=crossing*Vector3(0.,0.,3.35)
+						var look=crossing*Vector3(0.,-.25,-1.5)
+						pose(w,[origin.x,origin.y,origin.z,look.x,look.y,look.z])
+					else:
+						for item in b.furniture_rows:
+							if item.id=="creek.kitchen":basin_pose(w,b,item)
 					break
 				w.set_hour(930)
 			elif ford:
@@ -3200,6 +3209,7 @@ func measure(w,path):
 			var last=Time.get_ticks_usec()
 			var running=key in ["travel","boost"]
 			for i in (1200 if roof_run else 1000 if running or "fir_hold" in w.args else 300):
+				if hall_test:w.fly=crossing*Vector3(0.,0.,1.235+2.115*cos(i*TAU/150.))
 				if "pine_ascent" in w.args:w.fly.y=80.+460.*sin(PI*i/299.)
 				if "ascend" in w.args:
 					w.fly.y=34.+545.*sin(PI*i/299.)

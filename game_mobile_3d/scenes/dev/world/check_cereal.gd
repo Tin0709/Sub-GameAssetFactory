@@ -21,6 +21,12 @@ func run():
 				var a=points[tri[i+1]]
 				var b=points[tri[i+2]]
 				if (v-a).cross(v-b).length()<.00002:faults+=1
+				if crop==19:
+					# On a two-sided surface reversed triangles turn black in sunlight.
+					var normals=data[Mesh.ARRAY_NORMAL]
+					var outward=normals[tri[i]]+normals[tri[i+1]]+normals[tri[i+2]]
+					if (a-v).cross(b-v).dot(outward)>=0.:faults+=1
+					if uv[tri[i]].x!=.3125:faults+=1
 				if crop==19 and tri==far and i<24:
 					if maxf(v.x,maxf(a.x,b.x))-minf(v.x,minf(a.x,b.x))<1.:faults+=1
 				if crop<8:

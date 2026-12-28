@@ -49,7 +49,13 @@ func run():
 	lab.add_child(wall)
 	p._q = true
 	p._c = true
-	for distance in [6.0,0.9]:
+	var gains := {}
+	audio.weapon_voice_started.connect(func(key):
+		for voice in audio._voices:
+			if voice.playing and voice.stream == audio._groups[key][0]:
+				gains[String(key).trim_prefix(PREFIX)] = voice.volume_db)
+	for distance in [6.0,18.0,40.0,0.9]:
+		gains.clear()
 		wall.global_position = p.global_position + Vector3(0,2,distance)
 		for i in 20: await physics_frame
 		cues.clear()
@@ -60,12 +66,27 @@ func run():
 			if i==2: p.attack(false)
 			if i==3 and distance>5.:
 				check(cues==["shoot"],"premature impact")
-			if i==24:
+			if i==24 and distance <= 6.0:
 				check(ticks.size()==2 and (ticks[1]-ticks[0])==(15 if distance>5. else 0),"impact tick")
 				check(cues==["shoot","impact"],"flight cues")
 				check(audio._space_current!=null and audio._space_current.stream.get_length()>1.4 and
 					audio._space_current.global_position.distance_to(r.rocket.cursor)<0.001,"spatial decay")
-		check(cues==["shoot","impact","reload_empty_0","reload_empty_1","reload_empty_2","reload_empty_3"],"reload "+str(distance))
+			if i == 24 and distance <= 6.0:
+				check(is_equal_approx(audio._space_current.volume_db, -9.0), "near tail")
+			if i == 85 and distance > 6.0:
+				check(is_equal_approx(audio._space_current.volume_db, gains.get("impact", -99.0)), "far tail")
+		print("ROCKET_MIX ", distance, " ", gains)
+		var order := ["shoot","impact","reload_empty_0","reload_empty_1","reload_empty_2","reload_empty_3"]
+		if distance > 6.0:
+			order[1] = "reload_empty_0"
+			order[2] = "impact"
+			check(gains.get("impact", -99.0) > -2.0 and gains.get("impact", 2.0) <= 1.0, "far impact")
+			check(gains.get("reload_empty_1", 0.0) < -16.0, "overlapping click")
+		else:
+			check(is_equal_approx(gains.get("impact", 0.0), -9.0), "close impact")
+			check(is_equal_approx(gains.get("reload_empty_1", 0.0), -15.0), "clean reload")
+		check(is_equal_approx(gains.get("reload_empty_3", 0.0), -15.0), "recovered click")
+		check(cues == order, "reload " + str(distance))
 	# A borrowed impact channel must also trigger the decay at the new position.
 	audio.reset()
 	var probe := Vector3(2,1,2)

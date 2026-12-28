@@ -24,6 +24,10 @@ float ankle_contact(vec3 point,vec3 sun,vec4 shoe){
 }
 #endif
 uniform bool planted=true;
+#ifdef ROOT_CHANNEL
+uniform float lawn_roots : hint_range(0.,1.) = 1.;
+uniform vec4 lawn_pairs[9];
+#endif
 uniform bool aged=false;
 uniform bool banks=false;
 uniform bool aggregate=false;
@@ -87,11 +91,16 @@ uniform float leaf_bed=0.;
 uniform float grass_bed_shade=0.;
 #include "res://materials/meadow_cover.gdshaderinc"
 uniform sampler2D ground_motifs : filter_nearest_mipmap,repeat_enable;
-#include "res://materials/meadow_bank.gdshaderinc"
 #include "res://materials/meadow_paint.gdshaderinc"
+#include "res://materials/meadow_bank.gdshaderinc"
+#include "res://materials/field_paint.gdshaderinc"
+#include "res://materials/shore_paint.gdshaderinc"
+#define GAF_ROAD_PRINT
+#include "res://materials/asphalt_paint.gdshaderinc"
 #include "res://materials/ground_stone.gdshaderinc"
 uniform float painted_ground=0.;
 uniform float track_relief=0.;
+#include "res://materials/trail_paint.gdshaderinc"
 #ifdef PRINTED_LANES
 #include "res://materials/ground_lane.gdshaderinc"
 #endif
@@ -128,6 +137,13 @@ float root_distance(vec2 local,float byte_code){
 }
 #endif
 #ifdef HOMESTEAD
+// Look across each shared edge independently. A change in flow or foam
+// code inside the stream is never a dry boundary.
+float shore_distance(vec2 cell,vec2 dir,float dist){
+   if(dist>.31)return 1.;
+   float id=round(textureLod(survey,(cell+dir-domain.xy)/domain.zw,0.).r*255.);
+   return id==4. || id>=30. ? 1. : dist;
+}
 // Only called in the pool directly below a fall. Reach 1 is the high
 // lip, reach 2 the plunge pool. check_shore verifies all four sides.
 float lip_distance(vec2 cell,vec2 dir,float dist){
@@ -164,6 +180,9 @@ void fragment(){
  vec4 marks16=texture(fleck,plane*.125)-.5;
  float grain=marks16.r;
  float footprint=length(fwidth(plane));
+#ifdef HOMESTEAD
+ float print_span=max(length(dFdx(plane)),length(dFdy(plane)));
+#endif
  float detail=aggregate?1.-smoothstep(.064,.28,footprint):0.;
  float mottled=tex(plane*4.);
 #ifdef BRUSH
@@ -207,7 +226,10 @@ void fragment(){
     dye=mix(mix(lawn,seed_head,dry),shade,woodland);
  }
 #endif
- bool bank=banks && (k<=2 || (k>=6 && k<=8) || (k>=16 && k<=19));
+ bool row_crop=k==6 || k==7;
+ bool farmland=row_crop || k==8 || k>=16;
+ bool bank=banks && (k<=2 || farmland);
+ float field_return=0.;
  float ao=bank?1.:1.-loc.g*.23;
  float recess=0.;
  float lip=0.;
@@ -352,7 +374,7 @@ void fragment(){
 #endif
 #endif
 #ifdef HOMESTEAD
-        if(k<=2 && code>0. && abs(n.y)<.12){
+        if(code>0. && abs(n.y)<.12){
             bank_cover=coverage;
             bank_depth=down;
         }
@@ -360,16 +382,23 @@ void fragment(){
         float turn=.095+tilt*.59;
 #ifdef HOMESTEAD
         if(mantle>0. && k<=2 && down<.55){
-            // When the half-block risers shrink to a few pixels, include
-            // the sunlit grass that overhangs them, not just the dark cut.
-            float far_cover=smoothstep(19.,91.,length(eye))*(1.-woodland*.73);
+            // The orthographic eye is a unit direction. Project half a
+            // metre of world up instead. Keep the fly camera's distance law.
+            bool ortho=PROJECTION_MATRIX[3].w>.5;
+            float far_cover;
+            if(ortho){
+                float step_height=meadow_step_height(PROJECTION_MATRIX,VIEW_MATRIX[1].xyz);
+                far_cover=meadow_step_wrap(step_height,down)*meadow_bank*painted_ground;
+            }else far_cover=smoothstep(19.,91.,length(eye));
+            far_cover*=1.-woodland*.73;
             float growth=smoothstep(-.31,.46,broad+.29*ink.a+.46*mottled);
             float wrap=clamp(mantle*far_cover*(.72+.49*growth),0.,1.);
             vec3 straw=mix(lawn,seed_head,.58+.4*growth);
             straw=mix(straw,vec3(.78,.636,.248),climate.x*.7);
             straw=mix(straw,vec3(.235,.472,.255),climate.y*.78);
-            dye=mix(dye,mix(straw,shade,woodland),wrap*.861);
-            turn+=wrap*2.1;
+            // Exposed clay stays darker than the overhanging tufts.
+            dye=mix(dye,mix(straw,shade,woodland),wrap*(ortho?.62+.18*coverage:.861));
+            turn+=wrap*(ortho?.64+.48*coverage:2.1);
         }
 #endif
         NORMAL=mat3(VIEW_MATRIX)*normalize(n+vec3(0.,turn,0.));
@@ -552,6 +581,12 @@ void fragment(){
     }
  }
  float lane_growth=1.;
+#ifdef HOMESTEAD
+ vec2 wheel_normal=vec2(0.);
+ float wheel_offset=0.;
+ float wheel_distance=0.;
+ float wheel_wear=0.;
+#endif
  if(k==9 || k==10){
     float wear=clamp(.39+broad*.41+patchwork*.59,0.,1.);
     dye=mix(dye,vec3(.75,.616,.411),wear*.39);
@@ -568,6 +603,18 @@ void fragment(){
         vec2 pix=(floor(fract(p.xz)*16.)+.5)/16.-.5;
         float axis=(loc.b*255.-128.)/32.+dot(pix,lateral);
         float d=abs(axis+patchwork*.16+broad*.073);
+#ifdef HOMESTEAD
+        wheel_normal=lateral;
+        wheel_offset=axis;
+        wheel_distance=abs(axis+.07*ink.g+.05*broad);
+        float join_weight=track_blend*painted_ground*(1.-smoothstep(.09,.32,footprint));
+        if(join_weight>0. && n.y>.52){
+            vec2 distances=track_distances(survey,domain,center,axis,
+                vec2(patchwork*.16+broad*.073,.07*ink.g+.05*broad));
+            d=mix(d,distances.x,join_weight);
+            wheel_distance=mix(wheel_distance,distances.y,join_weight);
+        }
+#endif
         float fade=1.-smoothstep(.05,.62,length(fwidth(p.xz)));
         float rut=abs(d-.845);
         float marks=1.-smoothstep(.14,.29,rut+mottled*.093);
@@ -693,19 +740,17 @@ void fragment(){
        }
     }
     if(loc.g>.001 && abs(n.y)>.52){
-       float a=(loc.g*255.-1.)*(TAU/254.)-PI;
-       vec2 axis=vec2(cos(a),sin(a));
-       float along_rut=(loc.b*255.-128.)/32.+dot(axis,fract(center)-.5);
-       float distance_to_road=abs(along_rut+.07*ink.g+.05*broad);
+       float distance_to_road=wheel_distance;
        float tread=1.-smoothstep(.095,.267,abs(distance_to_road-.845)+.051*mottled);
        float spine=1.-smoothstep(.075,.49,distance_to_road+.36*ink.r+.125*mottled);
        float definition=1.-smoothstep(.071,.48,length(fwidth(p.xz)));
        dye=mix(dye,vec3(.395,.259,.164)+.22*ink.g,tread*definition*.37);
        dye=mix(dye,paint_turf(vec3(.518,.525,.248),ink.r,broad),spine*.76*definition*lane_growth);
+       wheel_wear=tread*definition;
        float margin=distance_to_road+ink.r*.9+ink.g*.52+mottled*.42;
        float border=smoothstep(1.42,2.22,margin)*lane_growth;
        if(border>.0){
-          vec2 outside=center+sign(along_rut)*axis*1.36;
+          vec2 outside=center+sign(wheel_offset)*wheel_normal*1.36;
           float flora=round(textureLod(survey,(outside-domain.xy)/domain.zw,0.).r*255.);
           vec3 verge_tone=flora==1.?shade:(flora==13.||flora>=20.?pigments[13]:mix(lawn,seed_head,.33));
           dye=mix(dye,paint_turf(verge_tone,ink.r,patchwork),border*.93);
@@ -883,17 +928,29 @@ void fragment(){
  }
 #endif
 #ifdef ROOT_CHANNEL
- if(k==13 && planted && n.y>.52 && stamped.a<.08 && detail>0.){
-    float corner=round(stamped.a*255.)-16.;
+ if(k==13 && planted && n.y>.52 && stamped.a<.994 && detail>0.){
+    float tag=round(stamped.a*255.);
+    bool street=tag>=101.;
+    float corner=tag-16.;
     vec2 stem=vec2(mod(corner,2.),floor(corner*.5));
+    // Same snapped pivot on both sides of each lawn cell boundary.
+    if(street)stem=(vec2(mod(tag-101.,12.),floor((tag-101.)/12.))-3.)*.2;
     vec2 gap=abs(fract(center)-stem);
     float run=mix(length(gap),max(gap.x,gap.y),.34);
+    if(tag>=245.){
+       vec4 pair=lawn_pairs[clamp(int(tag)-245,0,8)];
+       vec4 d=abs(fract(center).xyxy-pair);
+       vec2 radii=mix(vec2(length(d.xy),length(d.zw)),max(d.xz,d.yw),.34);
+       run=min(radii.x,radii.y);
+    }
     float scuff=1.-smoothstep(.35,.91,run+clamp(ink.r*.51+.235*mottled+.12*broad,-.131,.186));
     scuff*=1.-smoothstep(.86,.994,run);
     float joint=1.-smoothstep(.28,.585,run+ink.g*.112);
     vec3 mulch=paint_loam(mix(vec3(.42,.315,.173),vec3(.32,.373,.154),smoothstep(.41,.78,run)),ink.g);
-    dye=mix(dye,mulch,scuff*.82*detail);
-    ao*=1.-(.48*joint+.14*scuff)*detail;
+    // Outside .8 m neighbouring cells may be untagged.
+    float weight=street?lawn_roots*(1.-smoothstep(.62,.8,run)):1.;
+    dye=mix(dye,mulch,scuff*.82*detail*weight);
+    ao*=1.-(.48*joint+.14*scuff)*detail*weight;
  }
 #endif
  if(k==6 || k==7){
@@ -1035,16 +1092,52 @@ void fragment(){
  if(k==1 && grain>.37 && mottled>.09)dye=mix(dye,vec3(.58,.395,.165),.65);
 #ifdef HOMESTEAD
 #ifdef PRINTED_LANES
- bool lane_receiver=k==13 && n.y>.52 && lane_uv.z>0.;
+ // A lane chart covers one site. Only its painted pixels need the
+ // original page address for the edge, or every lawn repeats at 8 m.
+ vec2 lane=vec2(0.);
+ if(k==13 && n.y>.52 && lane_uv.z>0.)lane=lane_at(center);
+ bool lane_receiver=lane.r>0.;
 #else
  bool lane_receiver=false;
 #endif
- if((painted_ground>0. || lane_receiver) && (k<=3 || k==5 || (k>=9 && k<=11) || k==13 || k==15)){
-    vec4 print_ink=texture(ground_motifs,plane*.125);
+ bool farm=field_print>0. && farmland;
+ if((painted_ground>0. || lane_receiver) && (farm || k<=3 || k==5 || (k>=9 && k<=11) || k==13 || k==15)){
+    vec4 print_ink;
+    if(n.y>.52 && (k<=2 || k==13 || ((k==9 || k==10) && trail_print>0.))){
+       // Neighbouring pixels can take different branches on a lane shoulder.
+       float lod=log2(max(1.,print_span*16.));
+       if(lane_receiver)print_ink=textureLod(ground_motifs,plane*.125,lod);
+       else print_ink=turf_ink(ground_motifs,plane,lod);
+    }else{
+       print_ink=texture(ground_motifs,plane*.125);
+    }
     vec3 pigment=print_ink.rba-vec3(.502);
     float amount=painted_ground*(1.-smoothstep(.085,.32,footprint));
-    if(k<=2 || k==13){
-       if(n.y>.52){
+    if(farm){
+       amount*=field_print;
+       field_return=amount;
+    }
+    if(farm || k<=2 || k==13){
+       if(farm && n.y>.52){
+          float dry=k==8 || k==6 ? 1. : k==7 ? .28 : clamp(.38+patchwork+.46*broad,0.,1.);
+          float growth=clamp(patchwork+.69*broad+.24*mottled,-.65,.65);
+          float worn=k==17?.84:k==19?.69:row_crop?.53:k==8?.27:.43;
+          vec3 worked=harvest_paint(dye,print_ink,dry,growth,row_crop?1.:0.,worn);
+          // The surveyed headland is unplanted. Borrow short strokes from
+          // the nearest planted strip, without spilling onto roads or water.
+          if(k==19 && footprint<.15){
+             vec2 edge=fract(center)-.5;
+             vec2 probe=center+sign(edge)*(.37+.41*pigment.x+.23*ink.g);
+             int near_kind=int(round(textureLod(survey,(probe-domain.xy)/domain.zw,0.).r*255.));
+             if(near_kind>=6 && near_kind<=8){
+                float edge_wear=smoothstep(.12,.51,max(abs(edge.x),abs(edge.y))+.36*pigment.x+.15*ink.g);
+                worked=mix(worked,pigments[near_kind],edge_wear*.78*(1.-smoothstep(.069,.15,footprint)));
+             }
+          }
+          dye=mix(dye,worked,amount);
+          // Keep the hand-set furrow ridges and nine-metre hay passes.
+          variation*=1.-((k==8 || row_crop)?.17:.46)*amount;
+       }else if(n.y>.52){
           // Warmer hay and cooler undergrowth share the same stepped marks.
           float dry=clamp(.5+patchwork+.38*broad+climate.x-climate.y,0.,1.);
           vec3 grass_stamp=print_ink.rgb;
@@ -1068,15 +1161,24 @@ void fragment(){
        vec3 base=stone?vec3(.486,.516,.546):vec3(.617,.501,.406);
        dye=mix(dye,base,amount*(1.-grass)*(stone?.21:.28));
        dye+=amount*(pigment.x*vec3(.16,.147,.128)+pigment.z*chip);
+       if((k==3 || k==5) && shore_print>0.){
+          float wet=smoothstep(.06,.49,loc.b+.08*broad+.074*ink.g);
+          float sand=smoothstep(-.29,.41,patchwork*.81+broad*.52+pigment.x*.22+(k==5?.08:-.07));
+          dye=mix(dye,paint_shingle(pigment,wet,sand,broad),amount*shore_print*.68);
+       }
+       if((k==9 || k==10) && n.y>.52 && trail_print>0.){
+          vec3 soil=trail_paint(dye,print_ink,broad,patchwork,wheel_wear);
+          dye=mix(dye,soil,amount*trail_print);
+       }
        if(stone && stone_print>0. && shelves>0.){
           vec3 print_face=paint_rock_face(dye,pigment,print_ink.g,strata_mask.r,strata_mask.g,
                     broad,max(lip,strata_mask.b),recess);
           dye=mix(dye,print_face,stone_print*amount);
        }
     }
-    variation*=1.-.68*amount;
+    if(!farm)variation*=1.-.68*amount;
 #ifdef PRINTED_LANES
-    if(lane_receiver)paint_lane(center,print_ink,grain,patchwork,amount,dye,variation);
+    if(lane_receiver)paint_lane(lane,print_ink,grain,patchwork,amount,dye,variation);
 #endif
  }
 #endif
@@ -1114,6 +1216,30 @@ void fragment(){
 #endif
    float grazing=1.-abs(dot(normalize(CAMERA_POSITION_WORLD-p),n));
    dye=bed_color(grazing,ripple,shallow,mottled,grain,detail,marks16);
+#ifdef HOMESTEAD
+   float shore=painted_ground*shore_print;
+   if(shore>0. && n.y>.78){
+      float visible=1.-smoothstep(.085,.32,footprint);
+      vec2 chips=(texture(ground_motifs,plane*.125).ra-.502)*visible;
+      float contact=0.;
+      if(visible>0.){
+         vec2 cell=floor(p.xz)+.5;
+         vec2 delta=p.xz-cell;
+         vec2 edge=.5-abs(delta);
+         float d=min(shore_distance(cell,vec2(sign(delta.x),0.),edge.x),
+                     shore_distance(cell,vec2(0.,sign(delta.y)),edge.y));
+         contact=visible*(1.-smoothstep(.015,.264+.105*chips.x,d));
+      }
+      // The nearest-sampled 2 m foam mask makes visible squares if
+      // magnified into a colour ramp. Filter only the bed pigment.
+      float bar=ink.r;
+#ifdef BRUSH
+      bar=wash_ink(center+.36*vec2(mottled,grain),.71);
+#endif
+      float view=1.-abs(dot(normalize(eye),n));
+      dye=mix(dye,paint_shallows(chips,shallow,bar,ripple,view,contact),shore*.91);
+   }
+#endif
    float foam=smoothstep(.28,.46,ripple)*(.12+.21*shallow)*(still?.16:1.);
    bool frothy=reach!=0;
 #ifdef HOMESTEAD
@@ -1235,6 +1361,17 @@ void fragment(){
    }
    ao=1.;
    variation=grain*.029+ripple*.135+patchwork*.15;
+#ifdef HOMESTEAD
+   if(shore>0.){
+      variation-=shore*(.013*grain+.062*ripple+.132*patchwork);
+      if(abs(n.y)<.42 && frothy){
+         // Wrap skylight onto tumbling water, keeping the physical normal
+         // for the survey, current, foam and boot rings above.
+         n=normalize(n+vec3(0.,shore*(1.29+.71*foam),0.));
+         NORMAL=mat3(VIEW_MATRIX)*n;
+      }
+   }
+#endif
    ROUGHNESS=.51+.08*shallow;
    SPECULAR=(.205-.114*stream_mist)*(1.-(wave_angle>0.?.35:0.)*low_sun);
  }else{ROUGHNESS=.94;SPECULAR=.08;}
@@ -1254,8 +1391,9 @@ void fragment(){
  if(k!=12 && k!=14)EMISSION+=sky_return(ALBEDO)*(k==4?.45:1.);
  // Diffuse return from neighboring grass and the bare cut beneath it.
  // Keep the contact and texture differences in the reflected light.
- if(soil_bounce>0. && abs(n.y)<.25 && (k<=3 || k==5 || k==9 || k==10 || k==15)){
-    EMISSION+=bank_return(ALBEDO,n,sun_axis,soil_bounce*(1.-woodland*.24)*(k==15?.58:1.));
+ if(soil_bounce>0. && abs(n.y)<.25 && (k<=3 || k==5 || k==9 || k==10 || k==15 || field_return>0.)){
+    float bounce=farmland?field_return:(k==15?.58:1.);
+    EMISSION+=bank_return(ALBEDO,n,sun_axis,soil_bounce*(1.-woodland*.24)*bounce);
  }
  if(window_light>0. && !aged)EMISSION+=window_light*vec3(1.,.388,.109)*(.129+.812*ALBEDO);
  if(grid_energy>0. && abs(p.y)<.4)EMISSION+=road_spill(p,CAMERA_POSITION_WORLD,ALBEDO);

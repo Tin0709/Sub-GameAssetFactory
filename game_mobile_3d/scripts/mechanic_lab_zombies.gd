@@ -725,11 +725,19 @@ func clear_sight_above_open_floor(ray_bottom: float) -> bool:
 	return _sight_walls.is_empty() and _ray_clears_sight_floor(ray_bottom)
 
 func _ray_clears_sight_floor(ray_bottom: float) -> bool:
+	return ray_bottom > _sight_floor_top()
+
+# Conservative bound for a batch of simultaneous blast rays. Never retain
+# this across physics steps, as the lab can replace its terrain at runtime.
+func open_blast_floor_top() -> float:
+	return _sight_floor_top() if _sight_walls.is_empty() else INF
+
+func _sight_floor_top() -> float:
 	if not is_instance_valid(_sight_floor) or not _sight_floor.is_inside_tree() \
 			or _sight_floor.disabled or (_attacker.collision_layer & Zombie.LEVEL_COLLISION_MASK) != 0:
-		return false
+		return INF
 	var floor := _sight_box(_sight_floor.get_parent() as StaticBody3D)
-	return floor.has_volume() and ray_bottom > floor.end.y
+	return floor.end.y if floor.has_volume() else INF
 
 func can_skip_lab_sight_ray(origin: Vector3, end: Vector3) -> bool:
 	# With two walls plus the step, reading four live physics boxes per
@@ -1400,6 +1408,8 @@ func _apply_contact(zombie: Zombie, point: Vector3, clip: String, index: int, se
 	if damage >= zombie.health:
 		zombie.blast_velocity = strike.get("blast_velocity", Vector2.ZERO)
 		zombie.death_motion = strike.get("death_motion", Vector2.ONE)
+		if strike.has("blast_spin"):
+			zombie.death_motion.y = strike.blast_spin
 		# Field Set contacts can interrupt pursuit or an attack without a stagger pose.
 		zombie.ragdoll.release_field_wall_brace = strike.has("death_motion") and not zombie.is_baby
 		if zombie.is_baby and strike.has("death_motion"):

@@ -68,6 +68,7 @@ func _build(row: Dictionary, binds: Array[int]) -> bool:
 	var normals := PackedVector3Array()
 	var uv := PackedVector2Array()
 	var weights := PackedFloat32Array()
+	var foliage := PackedColorArray()
 	bones.resize(n * 4)
 	weights.resize(n * 4)
 	for i in n:
@@ -78,9 +79,14 @@ func _build(row: Dictionary, binds: Array[int]) -> bool:
 		normals.append(Vector3(normals_raw[i*3], normals_raw[i*3+1], normals_raw[i*3+2]))
 		uv.append(Vector2(uv_raw[i*2], uv_raw[i*2+1]))
 		weights[i * 4] = 1.0
+		# Only the overhanging vertices can yield. Keep the base head cube rigid.
+		var offset := (vertices[i] - Vector3(0, 1.742, 0)).abs()
+		var flexible := joints[i] == 0 and offset[offset.max_axis_index()] > 0.255
+		foliage.append(Color.WHITE if flexible else Color.BLACK)
 	var arrays := []
 	arrays.resize(Mesh.ARRAY_MAX)
 	arrays[Mesh.ARRAY_VERTEX] = vertices
+	arrays[Mesh.ARRAY_COLOR] = foliage
 	arrays[Mesh.ARRAY_NORMAL] = normals
 	arrays[Mesh.ARRAY_TEX_UV] = uv
 	arrays[Mesh.ARRAY_BONES] = bones

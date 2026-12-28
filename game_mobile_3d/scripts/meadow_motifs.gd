@@ -34,7 +34,7 @@ func mark(x:int,z:int,channel:int,shape:Array,scale:int,value:int)->void:
 					var v=(z+row*scale+dz)&127
 					bytes[(u+v*SIZE)*4+channel]=color
 
-func bake()->Texture2D:
+func bake(broad_shoots:=false)->Texture2D:
 	rng.seed=71803
 	bytes.resize(SIZE*SIZE*4)
 	bytes.fill(128)
@@ -57,7 +57,19 @@ func bake()->Texture2D:
 		var x=rng.randi()&127
 		var y=rng.randi()&127
 		for j in 3:
-			mark(x+rng.randi_range(-9,9),y+rng.randi_range(-8,8),2,SPROUT[rng.randi()%4],1,223 if j==0 else 191)
+			# Keep the draw sequence identical for the stone and road chips.
+			var u:int=x+rng.randi_range(-9,9)
+			var v:int=y+rng.randi_range(-8,8)
+			var form:Array=SPROUT[rng.randi()%4]
+			var lead:=broad_shoots and j==0 and i%4!=0
+			if lead and (i&2)!=0:
+				var turned: Array=[]
+				for col in form[0].length():
+					var line:=""
+					for row in form:line+=row[col]
+					turned.append(line)
+				form=turned
+			mark(u,v,2,form,2 if lead else 1,223 if j==0 else 191)
 	for i in 92:
 		mark(rng.randi()&127,rng.randi()&127,3,STONE[rng.randi()%4],1,rng.randi_range(174,227))
 	var page=Image.create_from_data(SIZE,SIZE,false,Image.FORMAT_RGBA8,bytes)

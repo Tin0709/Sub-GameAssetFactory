@@ -103,6 +103,7 @@ func _read_clips(path: String, entries: Dictionary) -> bool:
 	return true
 
 func reset() -> void:
+	launcher_pitch = 0.0
 	cancel_inspection()
 	_last.clear()
 	_from.clear()
@@ -233,9 +234,10 @@ func _advance_step(actor, action: String, delta: float, period: float) -> void:
 	_leg_phase = fposmod(_leg_phase + (-advance if _reverse else advance), 1.0)
 
 var launcher := false
+var launcher_pitch := 0.0
 var _from_air := false
 
-func apply(actor, delta: float, action: String, frame: float) -> void:
+func apply(actor, delta: float, action: String, frame: float, shot_age: float = 0.0) -> void:
 	_clock += delta
 	var moving: bool = actor._grounded and actor.current_speed > 0.025 and actor._move_requested
 	var gait := "run" if actor._run_requested else "walk"
@@ -274,7 +276,7 @@ func apply(actor, delta: float, action: String, frame: float) -> void:
 	if launcher:
 		# The shoulder solver owns the upper body. Keep the live lower pose
 		# across aim, recoil and reload so the rifle takes cannot shift planted feet.
-		_launcher_pose(pose, base, action, frame)
+		_launcher_pose(pose, base, action, frame, shot_age)
 	elif action != "":
 		if action == "aim":
 			frame = fposmod(_clock, duration("aim")) * clips.aim.fps
@@ -286,7 +288,9 @@ func apply(actor, delta: float, action: String, frame: float) -> void:
 	if mode != _mode:
 		# The MD2 lower body is already playing continuously across both idle takes.
 		_blend_start = _spine if resting and _mode in ["idle/", "idle/inspect"] else 0
-		_from_air = launcher and _mode.begins_with("air/") and moving
+		# Reload may end before the landing has finished blending.
+		_from_air = launcher and moving and (_mode.begins_with("air/") \
+				or (_from_air and _step_weight > 0.0 and _step_weight < 1.0))
 		_from = _last
 		_blend_age = 0.0
 		_mode = mode
@@ -300,7 +304,8 @@ func apply(actor, delta: float, action: String, frame: float) -> void:
 	if _step_weight > 0.0 and _from_air:
 		_master_step(actor, pose)
 	# The 55 ms recoil response is too short for a jumping stride.
-	var lower_mix := smoothstep(0.0, 0.16, _blend_age) if launcher and action == "fire" else mix
+	var jump_blend := launcher and (base == "air" or action == "fire")
+	var lower_mix := smoothstep(0.0, 0.16, _blend_age) if jump_blend else mix
 	if (mix < 1.0 or lower_mix < 1.0) and not _from.is_empty():
 		for i in range(_blend_start, ids.size()):
 			pose[i] = _from[i].interpolate_with(pose[i], lower_mix if i < _spine else mix)
@@ -312,29 +317,51 @@ func apply(actor, delta: float, action: String, frame: float) -> void:
 
 # Keep the existing stride and landing. Solve both rigid arms from their
 # shoulder pivots to the two grips, then express the tube in hand space.
-func _launcher_pose(pose: Array[Transform3D], base: String, action: String, frame: float) -> void:
+func _launcher_pose(pose: Array[Transform3D], base: String, action: String, frame: float, shot_age: float = 0.0) -> void:
 	var aim := sample("aim", fposmod(_clock, duration("aim")) * clips.aim.fps)
 	var run := base == "run"
 	var step := _stride * TAU
 	var travel := (1.0 if run else 0.52) if base in ["run", "walk"] else 0.0
-	var ready := action in ["aim", "fire"]
-	var reload_arc := sin(PI * frame / clips.reload.count) if action == "reload" else 0.0
+	# Seat the tube before the trigger can fire again, even for a late tap.
+	var progress := clampf(frame / float(clips.reload.count), 0.0, 1.0) if action == "reload" else 0.0
+	var brace := 1.0 if action in ["aim", "fire"] else smoothstep(0.76, 1.0, progress)
+	var reload_arc := sin(PI * progress) * (1.0 - smoothstep(0.82, 1.0, progress))
 	var inspect := sin(PI * inspect_time / duration("inspect")) if inspect_time >= 0.0 else 0.0
-	var kick := sin(PI * clampf(frame / 12.0, 0.0, 1.0)) if action == "fire" else 0.0
-	var drift := travel * sin(step) * (0.35 if ready else 1.0)
+	# The rifle clip skips frames between its pulse and tail. Use elapsed
+	# time so recoil returns continuously across that cut.
+	var kick := sin(PI * clampf(shot_age / 0.20, 0.0, 1.0)) if action == "fire" else 0.0
+	var drift := travel * sin(step) * lerpf(1.0, 0.35, brace)
 	var pitch := 0.10 * kick + 0.32 * reload_arc + 0.21 * inspect
-	if not ready:
-		pitch += (0.24 if run else 0.12) + 0.035 * travel * cos(2.0 * step) + 0.014 * sin(_clock * 2.4)
+	var carry_pitch := (0.24 if run else 0.12) + 0.035 * travel * cos(2.0 * step) + 0.014 * sin(_clock * 2.4)
+	# On release or early manual reload let the shoulder unwind into
+	# the carry pose. Both hands follow the intermediate grip positions.
+	if action.is_empty() or (action == "reload" and progress < 0.5):
+		pitch += launcher_pitch + carry_pitch * (1.0 - smoothstep(0.0, 0.80, absf(launcher_pitch)))
+	else:
+		pitch += lerpf(carry_pitch, launcher_pitch, brace)
 	for i in range(_spine, ids.size()):
 		pose[i] = aim[i]
 	pose[_spine].basis = Basis(Vector3.FORWARD, 0.055 * drift) * pose[_spine].basis
 	var world: Array[Transform3D] = []
 	for i in ids.size():
 		var parent := world[_parents[i]] if _parents[i] >= 0 else Transform3D.IDENTITY
+		# Turn the shoulders together while the feet keep their original heading.
+		if i == _spine and pitch < -0.65:
+			var twist := Basis(Vector3.UP, 0.19 * smoothstep(0.65, 1.32, -pitch))
+			pose[i].basis = parent.basis.inverse() * twist * parent.basis * pose[i].basis
 		world.append(parent * pose[i])
 	var shoulder := world[_arms - 1].origin
 	var tube := Basis(Vector3.UP, 0.065 * drift + 0.36 * inspect) * Basis(Vector3.RIGHT, -pitch)
-	var grip := shoulder + Vector3(-0.395 + 0.018 * drift, -0.025 - 0.13 * reload_arc, 0.36 - 0.065 * kick)
+	# Cant toward the sight line to compensate for the offset shoulder.
+	var inward := 0.22 * smoothstep(0.0, 0.45, -pitch)
+	tube = Basis(Vector3.BACK, inward) * tube
+	var grip := shoulder + Vector3(-0.395 + 0.018 * drift, -0.025 - 0.13 * reload_arc, 0.36)
+	# Recoil follows the tilted bore so the support hand stays seated
+	# when the launcher rises from a steep shot.
+	grip -= tube.z * (0.065 * kick)
+	# Slide the stock out along the shoulder on steep declines to keep the
+	# support palm on the foregrip without lengthening either rigid arm.
+	grip.x -= 0.045 * smoothstep(0.55, 1.13, -pitch) + 0.16 * inward
 	var socket := Transform3D(tube * Basis(Vector3.LEFT, Vector3.BACK, Vector3.UP), grip + tube * Vector3(0, 0.21, 0.218))
 	for i in range(_arms, _weapon + 1):
 		var parent := world[_parents[i]]

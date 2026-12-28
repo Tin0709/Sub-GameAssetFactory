@@ -68,26 +68,34 @@ static func windrow(material):
 		rings.append(ring)
 	for i in 3:
 		for j in 4:
-			for k in [0,2,1,2,3,1]:
+			# Clockwise from above. Keep the same corner order in distant_row.
+			for k in [0,1,2,2,1,3]:
 				var side=j+k/2
 				var v=rings[i+k%2][side]
 				st.set_color(Color("e7bc63").srgb_to_linear()*(.64+1.97*maxf(0.,v.y)))
-				st.set_normal(Vector3(0,1,side-2).normalized())
-				st.set_uv(Vector2.ZERO)
+				st.set_normal(Vector3(0,2.45,side-2).normalized())
+				st.set_uv(Vector2(.3125,0.))
 				st.add_vertex(v)
 	# Visible ends at changes in elevation. Avoid open triangles on the terrace.
 	for sign in [-1,1]:
-		for index in [0,1,2,0,2,4,2,3,4]:
+		var cap=[0,1,2,0,2,4,2,3,4]
+		if sign>0:cap.reverse()
+		for index in cap:
 			var v=rings[0 if sign==-1 else 3][index]
 			st.set_color(Color("bf9345").srgb_to_linear())
-			st.set_normal(Vector3(sign,0,0))
-			st.set_uv(Vector2.ZERO)
+			st.set_normal(Vector3(sign,.43,0).normalized())
+			st.set_uv(Vector2(.3125,0.))
 			st.add_vertex(v)
 		for i in 4:
 			var point=Vector3(-.36+i*.24,.126,.23*sign)
 			st.set_color(Color("ecc874" if i%2==0 else "cb9b52").srgb_to_linear())
-			st.set_normal(Vector3.UP)
-			for delta in [Vector3(-.07,0.,0.),Vector3(.09,0.,0.),Vector3(.19,.041*i-.075,sign*.18)]:
+			# A loose wisp rests on the sloped shoulder. Give both the same
+			# light response instead of a bright tooth on every shadowed face.
+			st.set_normal(Vector3(0,2.45,sign*1.37).normalized())
+			var whisker=[Vector3(-.06,0.,0.),Vector3(.067,0.,0.),
+				Vector3(.12-.05*(i%3),-.076+.034*cos(i*2.),sign*(.123+.039*sin(i*4.)))]
+			if sign<0:whisker.reverse()
+			for delta in whisker:
 				st.add_vertex(point+delta)
 	st.index()
 	var data=st.commit_to_arrays()
@@ -101,7 +109,7 @@ static func distant_row(triangles):
 	var far=PackedInt32Array()
 	for i in 4:
 		for k in [0,1,2,3,4,5]:
-			var end_vertex=k in [2,4,5]
+			var end_vertex=k in [1,4,5]
 			far.append(triangles[6*i+k+(48 if end_vertex else 0)])
 	for j in [72,93]:far.append_array(triangles.slice(j,j+9))
 	return far

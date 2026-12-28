@@ -6,6 +6,7 @@ uniform bool cut_stone=false;
 uniform float soil_bounce=0.;
 uniform vec3 sun_axis;
 uniform bool ranged=false;
+#include "res://materials/harvest_light.gdshaderinc"
 #ifdef GAF_SHARED_MIST
 #include "res://materials/world_map_mist.gdshaderinc"
 #endif

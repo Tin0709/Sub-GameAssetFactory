@@ -1,5 +1,11 @@
 shader_type spatial;
 render_mode specular_schlick_ggx;
+#include "res://materials/world_map_clouds.gdshaderinc"
+global uniform float gaf_district_cloud_time;
+uniform vec4 exterior_sun=vec4(0.);
+uniform sampler2D ground_motifs : filter_nearest_mipmap,repeat_enable;
+uniform float painted_ground=0.;
+#include "res://materials/paving_paint.gdshaderinc"
 uniform sampler2D patterns : filter_nearest_mipmap, repeat_enable;
 uniform sampler3D joints : filter_linear, repeat_disable;
 uniform mat4 to_store;
@@ -339,6 +345,15 @@ void fragment(){
 	float ceiling=tenant==5?9.:tenant==4?(p.x< -5.4?3.34:5.32):tenant>0?3.36:station_one && p.x<1.8?5.6:residence?3.01:(fuel_apron?3.29:4.6);
 	bool interior=min(margin.x,margin.y)>0. && h<=ceiling && h>=-.05;
 	if(farmstead && !loft && abs(p.x)<2.27 && p.z< -5.46 && p.z> -9.086 && h<2.92)interior=true;
+	vec3 exterior_pos=(INV_VIEW_MATRIX*vec4(VERTEX,1.)).xyz;
+	// Local height selects the yard, world XZ keeps the print continuous
+	// across rotated lots. Reject paint strips, trim and the shop floor.
+	if(!IN_SHADOW_PASS && !interior && painted_ground>0. && p.y<.12 && p.y>-.18 && normal.y>.94 && (id==7. || id==8.) && print_id==0.){
+		// Trade some of the original fine grain for larger colour groups.
+		float fine=.5+pat;
+		vec3 paving=col*mix(1.,1./fine,.71*painted_ground*paving_print);
+		ALBEDO=ao*paving_pigment(paving,exterior_pos.xz,1.,false);
+	}
 	float inside=(use_zones && interior)?field.a:0.;
 	AO=mix(1.,.13+.69*field.r,inside);
 	AO_LIGHT_AFFECT=0.;
@@ -385,5 +400,12 @@ void fragment(){
 		beam*=smoothstep(.08,.28,abs(sun.x))*(1.-smoothstep(9.8,10.,abs(hole.x)));
 		beam+=smoothstep(.1,.34,abs(sun.z))*(1.-smoothstep(2.16,2.58,abs(door.x)))*(1.-smoothstep(3.7,4.3,door.y));
 		EMISSION+=col*ao*beam*(1.-night)*max(0.,dot(sun,n))*vec3(2.65,1.72,.86)*glass_gain;
+	}
+	// Estimate the sunlit fraction as on the terrain. Preserve GGX, the
+	// indoor light grid, lit fixtures and all additive light returns above.
+	if(!IN_SHADOW_PASS && clouds_enabled && exterior_sun.w>0. && !interior && spec.z<=0.){
+		vec3 axis=mat3(INV_VIEW_MATRIX)*NORMAL;
+		float share=exterior_sun.w*smoothstep(.0,.56,dot(axis,exterior_sun.xyz));
+		ALBEDO*=mix(1.,world_cloud_shade_at(exterior_pos,gaf_district_cloud_time),share);
 	}
 }

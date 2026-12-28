@@ -124,7 +124,10 @@ func bridge(x,z,rot,wood):
 	if wood:
 		for i in 80:p.box(i*.4-15.8,y-.02,0,.389,.082,w,"956949" if i%3 else "a07851")
 	else:
-		p.box(0,y-.04,0,span,.086,w-.29,"626061")
+		# Reserve an opaque deck ID above the dirt lanes, below plain trim.
+		var deck=Color("626061")
+		if p.street_daylight:deck.a=254./255.
+		p.box(0,y-.04,0,span,.086,w-.29,deck)
 	for s in [-1,1]:
 		if not wood:
 			p.box(0,y+.008,s*.134,span,.009,.106,"edba53")

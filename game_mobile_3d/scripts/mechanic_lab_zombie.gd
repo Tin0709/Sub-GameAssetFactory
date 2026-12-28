@@ -82,6 +82,7 @@ const MAX_POISE := 28.0
 const POISE_RECOVERY_DELAY := 2.0
 const POISE_RECOVERY_PER_SECOND := 20.0
 const STAGGER_DURATION := 0.65 # DefaultHostile.GA_BecomeStaggered.
+const LIVING_LOOP_BLEND := 0.13
 const KNOCKBACK_CONTROL_LOCK := 0.4 # DT_MeleePropertyDefinition: Sabre and Sword.
 const KNOCKBACK_DECELERATION := 10.0
 const DEFAULT_DEATH_IMPULSE := Vector2(285.0, 190.0)
@@ -292,6 +293,7 @@ var _ledge_shift := Vector2.ZERO
 var _walk_clip: StringName
 var _knockback := Vector3.ZERO
 var _knockback_deceleration := KNOCKBACK_DECELERATION
+var _blast_push := false
 var _knockback_control_left := 0.0
 var _death_direction := Vector3.ZERO
 var blast_velocity := Vector2.ZERO
@@ -395,6 +397,10 @@ var _corpse_fade_active := false
 var _corpse_landed := false
 var _limb_support_age := 0.0
 var _corpse_parked := false
+var _moss_wall := AABB()
+var _moss_normal := Vector2.ZERO
+var _moss_rest_head := Vector3.ZERO
+var _moss_floor_active := false
 var _corpse_impact_count := 0
 var _last_corpse_impact := RID()
 var _next_corpse_impact_age := 0.10
@@ -888,6 +894,8 @@ func _resolve_live_step(position_now: Vector3, travel: Vector3, delta: float, wa
 	_terrain_slide = false
 	var planted := crowd and velocity.y == 0.0 and (walking or is_on_floor())
 	move_and_slide()
+	if in_lab and _blast_push and _knockback != Vector3.ZERO and is_on_wall():
+		_resolve_blast_wall()
 	if ledge_walk and global_position.distance_squared_to(position_now) > 0.015 * 0.015:
 		get_parent().record_ledge_step(global_position, _live_capsule.radius,
 			self if crowd and not _background_outside_view else null)
@@ -1268,6 +1276,26 @@ static func _walk_contact_position(body: CharacterBody3D) -> Vector3:
 	# The node can move before the physics space sees its new position.
 	var pose: Transform3D = PhysicsServer3D.body_get_state(body.get_rid(), PhysicsServer3D.BODY_STATE_TRANSFORM)
 	return pose.origin
+
+func _resolve_blast_wall() -> void:
+	# move_and_slide resolves this step only. Discard the blocked impulse
+	# for subsequent steps, retaining the slide duration and AI lock.
+	var speed := _knockback.length()
+	for i in get_slide_collision_count():
+		var hit := get_slide_collision(i)
+		for j in hit.get_collision_count():
+			var wall := hit.get_collider(j) as StaticBody3D
+			if wall == null or (wall.collision_layer & LEVEL_COLLISION_MASK) == 0:
+				continue
+			var normal := hit.get_normal(j)
+			if absf(normal.y) > 0.05 or _knockback.dot(normal) >= 0.0:
+				continue
+			_knockback = _knockback.slide(normal.slide(Vector3.UP).normalized())
+	var remaining := _knockback.length()
+	if remaining < 0.001:
+		_knockback = Vector3.ZERO
+	else:
+		_knockback_deceleration *= remaining / speed
 
 func _integrate_knockback(delta: float) -> Vector3:
 	var speed := _knockback.length()
@@ -2890,7 +2918,7 @@ func _play_loop(clip: StringName) -> void:
 			clip = ActionsStuff.ALERT_EXIT
 	if previous != clip:
 		flush_lab_background_pose()
-		_play_transition(clip, 0.13)
+		_play_transition(clip, LIVING_LOOP_BLEND)
 		# Keep the authored gesture and breathing phase across clip boundaries.
 		if ((finished == ActionsStuff.SPAWN and clip == ActionsStuff.ALERT_ENTER)
 				or (finished == ActionsStuff.ALERT_ENTER and clip == ActionsStuff.ALERT)
@@ -3164,21 +3192,30 @@ func take_hit(amount: int, direction: Vector3, launch_impulse: Vector2 = DEFAULT
 			set_deferred("collision_layer", 0)
 			set_deferred("collision_mask", 0)
 	elif stagger > 0.0:
+		_blast_push = blast_contact
 		_knockback = direction * launch_impulse.x / (80.0 * _knockback_resistance)
 		_knockback_deceleration = KNOCKBACK_DECELERATION
 		if not _knockback.is_zero_approx():
+			var lock_weight := 1.0
 			if push_duration > 0.0:
 				# Fit the push time while retaining the strength-derived open-floor travel.
 				var speed := _knockback.length()
+				if blast_contact:
+					# A graze adds a short radial slip to the existing stride.
+					# Normalize baby travel so the same exposure interrupts both gaits equally.
+					var entry_speed := speed / BABY_DEATH_LAUNCH_SCALE if is_baby else speed
+					var reach := entry_speed * entry_speed / (2.0 * KNOCKBACK_DECELERATION)
+					lock_weight = smoothstep(0.075, 0.24, reach)
+					push_duration = lerpf(0.13, push_duration, lock_weight)
 				var scale := speed / (KNOCKBACK_DECELERATION * push_duration)
 				_knockback *= scale
-				if blast_contact:
+				if blast_contact and lock_weight > 0.0:
 					# Feet absorb some chase momentum. Cap it relative to the push
 					# so a fast runner at the edge cannot reverse the blast.
 					var carry := get_real_velocity().slide(Vector3.UP) * 0.5
-					_knockback += carry.limit_length(minf(1.5, speed * scale * 0.25))
+					_knockback += carry.limit_length(minf(1.5, speed * scale * 0.25)) * lock_weight
 				_knockback_deceleration = _knockback.length() / push_duration if blast_contact else speed * scale / push_duration
-			_knockback_control_left = KNOCKBACK_CONTROL_LOCK
+			_knockback_control_left = maxf(_knockback_control_left, KNOCKBACK_CONTROL_LOCK * lock_weight)
 		_poise -= stagger
 		_poise_recovery_wait = POISE_RECOVERY_DELAY
 		if _poise <= 0.0:
@@ -3190,7 +3227,9 @@ func take_hit(amount: int, direction: Vector3, launch_impulse: Vector2 = DEFAULT
 				var clip_duration := animation.get_animation(clip).length
 				_play_transition(clip, 0.0 if clip == STAGGER else 0.12, clip_duration / STAGGER_DURATION)
 		elif _knockback_control_left > 0.0 and animation.current_animation in WALK_STEP_NOTIFIES:
-			_play_loop(IDLE)
+			# Preserve foot phase when pursuit resumes before an idle blend can finish.
+			if not blast_contact or _knockback_control_left >= LIVING_LOOP_BLEND:
+				_play_loop(IDLE)
 	return visual
 
 func show_deferred_hit(visual: Dictionary, number_opacity := 1.0, short_number := false) -> void:
@@ -3231,6 +3270,38 @@ func _unscaled_launch_mass() -> float:
 		total += bone.mass
 	return total
 
+# Supply only nearby verified stone faces. The shader folds soft foliage
+# after skinning so it follows the interpolated head without adding rigid mass.
+func _update_moss_wall(at: Vector3) -> void:
+	var bounds: Array[AABB] = get_parent().lab_ragdoll_terrain_bounds(_corpse_floor)
+	var nearest := 0.95 * 0.95
+	var wall := AABB()
+	var normal := Vector2.ZERO
+	for i in range(1, bounds.size()):
+		var box := bounds[i]
+		var separation := at - at.clamp(box.position, box.end)
+		var distance := separation.length_squared()
+		if distance >= nearest or separation.y > maxf(absf(separation.x), absf(separation.z)):
+			continue
+		if separation.x == 0.0 and separation.z == 0.0:
+			continue
+		nearest = distance
+		wall = box
+		normal = Vector2(signf(separation.x), 0) if absf(separation.x) > absf(separation.z) else Vector2(0, signf(separation.z))
+	# The validated base floor includes a 1 cm broad-phase margin.
+	var on_floor := not bounds.is_empty() and absf(bounds[0].end.y - 0.01) < 0.0001 \
+		and bounds[0].has_point(Vector3(at.x, 0, at.z))
+	if wall == _moss_wall and normal == _moss_normal and on_floor == _moss_floor_active:
+		return
+	_moss_floor_active = on_floor
+	_moss_wall = wall
+	_moss_normal = normal
+	var c := wall.get_center()
+	var h := wall.size * 0.5
+	_mesh.set_instance_shader_parameter(&"moss_ground", on_floor)
+	_mesh.set_instance_shader_parameter(&"moss_center", Vector4(c.x, c.y, c.z, normal.x))
+	_mesh.set_instance_shader_parameter(&"moss_half", Vector4(h.x, h.y, h.z, normal.y))
+
 func _update_death(delta: float) -> void:
 	_corpse_age += delta
 	if _corpse_age >= corpse_lifetime - 0.00001:
@@ -3248,6 +3319,12 @@ func _update_death(delta: float) -> void:
 	if not _corpse_fade_active and _lab_fade_skin != null and remaining < _corpse_fade_duration + delta:
 		_corpse_fade_active = true
 		set_process(true)
+	if is_mossy and blast_velocity != Vector2.ZERO and is_instance_valid(_corpse_floor):
+		if _corpse_parked:
+			_update_moss_wall(_moss_rest_head)
+		elif ragdoll.running:
+			_moss_rest_head = ragdoll.bodies.Head.global_position
+			_update_moss_wall(_moss_rest_head)
 	if _corpse_parked:
 		return
 	var sabre_finisher := _death_strike == DeathStrike.SABRE_FINISHER
@@ -3264,6 +3341,7 @@ func _update_death(delta: float) -> void:
 			and _death_strike == DeathStrike.GROUND and _actions_has_alert \
 			and animation.assigned_animation == ActionsStuff.STAGGER
 		ragdoll.sweep_baby_attack_handoff = lab_floor and is_baby and animation.assigned_animation == ActionsStuff.ATTACK
+		ragdoll.blast_wall_recovery = lab_floor and blast_velocity != Vector2.ZERO
 		ragdoll.use_tuned_floor_support = lab_floor and ragdoll_gravity_multiplier > 1.0
 		ragdoll.use_tuned_wall_sweep = lab_floor and (
 			ragdoll_launch_multiplier > 1.0 or ragdoll_gravity_multiplier > 1.0)
@@ -3329,6 +3407,9 @@ func _update_death(delta: float) -> void:
 			if lab_floor:
 				if ragdoll_launch_multiplier > Ragdoll.TUNED_LAUNCH_MIN_MULTIPLIER:
 					ragdoll.allow_tuned_launch(ragdoll_launch_multiplier, direction, is_baby)
+				if is_mossy and ragdoll.blast_wall_recovery:
+					_moss_rest_head = ragdoll.bodies.Head.global_position
+					_update_moss_wall(_moss_rest_head)
 				ragdoll.start_skin_interpolation()
 		return
 	var lab_floor := is_instance_valid(_corpse_floor)

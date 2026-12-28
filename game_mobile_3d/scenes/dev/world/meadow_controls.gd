@@ -49,10 +49,10 @@ func setup(world,blades:bool):
 	column.custom_minimum_size.x=322
 	column.add_theme_constant_override("separation",8)
 	control_row(column,"Họa tiết nền",paint,paint_value,
-		"Họa tiết cỏ, đất, đá và màu ở gốc cỏ. Kéo về 0% để xem nền cũ.",
+		"Họa tiết cỏ, đất, ruộng, đá và màu ở gốc cỏ. Kéo về 0% để xem nền cũ.",
 		level.valley.mat.get_shader_parameter("ground_motifs")!=null)
-	control_row(column,"Bóng mây trên phố",sky,sky_value,
-		"Cho bóng mây đi từ bãi cỏ qua đường, vỉa hè và cầu. Chỉ tác động lên nắng trực tiếp.",
+	control_row(column,"Bóng mây trên phố và đồng",sky,sky_value,
+		"Bóng mây trên lúa, ngô, rơm, đường, cầu, sân và mái nhà. Giữ ánh đèn và nội thất.",
 		level.street.plan.street_daylight)
 	control_row(column,"Độ thưa của cỏ",gap,gap_value,
 		"Thu nhỏ từng cụm để lộ hoa và nền đất. 0% giữ độ phủ ban đầu.",
@@ -108,8 +108,10 @@ func display(state:Dictionary):
 func apply_controls():
 	if sky.visible:
 		level.street.plan.clay.set_shader_parameter("paving_clouds",sky.value)
+		level.look.drift.exterior_response(level)
 		sky_value.text="%d%%"%roundi(sky.value*100.)
 	if paint.visible:
+		level.lots.paint(paint.value)
 		for mat in [level.valley.mat,level.valley.park,level.street.plan.clay]:
 			if mat.get_shader_parameter("ground_motifs"):
 				mat.set_shader_parameter("painted_ground",paint.value)

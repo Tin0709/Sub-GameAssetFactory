@@ -263,6 +263,11 @@ void fragment(){
 #endif
  EMISSION=sky_return(ALBEDO);
 #ifndef TREE_CROWN
+ // UV.x=.3125 is cut hay and stays still. Upright stalks and shoots
+ // use their existing wind mask and the same up-facing diffuse response.
+ if(!IN_SHADOW_PASS && clouds_enabled && field_sun.w>0. && (blade==.3125 || (blade>.5 && blade<1.5))){
+    ALBEDO*=harvest_light(p,blade==.3125?normalize(axis):vec3(0.,1.,0.));
+ }
  if(soil_bounce>0. && cut_stone && blade<=-.5 && blade>=-1.){
     float side=1.-smoothstep(.25,.83,abs(axis.y));
     EMISSION+=bank_return(ALBEDO,axis,sun_axis,soil_bounce*.58*side);

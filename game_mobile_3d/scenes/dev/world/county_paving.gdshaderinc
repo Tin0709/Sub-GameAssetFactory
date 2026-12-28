@@ -23,6 +23,16 @@ void county_surface(vec3 point,float face_y,float grain,float broad,float mottle
        vec3 pavement=mix(vec3(.357,.368,.385),vec3(.464,.451,.414),age);
        float seal=smoothstep(.24,.355,-plate.b)*smoothstep(-.21,.39,broad+.47*patchwork);
        dye=pavement+plate.g*vec3(.088,.083,.076)+marks16.g*.11;
+#ifdef GAF_ROAD_PRINT
+       // Before the overlay of repairs and lane markings. Perspective
+       // backdrop and legacy materials have no meadow page.
+       float amount=painted_ground*asphalt_print*(1.-smoothstep(.083,.28,length(fwidth(point.xz))));
+       if(amount>0.){
+          vec3 tar_base=mix(vec3(.392,.398,.414),vec3(.438,.425,.402),age);
+          dye=mix(dye,tar_base*asphalt_pigment(point.xz,texture(ground_motifs,point.xz*.125)),amount);
+          variation*=1.-.64*amount;
+       }
+#endif
        variation=variation*.56-.36*seal*detail;
     }
 #endif

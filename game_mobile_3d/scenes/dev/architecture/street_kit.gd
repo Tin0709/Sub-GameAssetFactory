@@ -99,6 +99,7 @@ func batch(t:Transform3D,c:Color)->void:
 
 var street_lights:=false
 var street_daylight:=false
+var paving_contact
 func road_lighting()->void:
 	# Bake the pool once after all contact marks. Anchored to existing utility poles.
 	contacts.convert(Image.FORMAT_RG8)
@@ -165,11 +166,15 @@ func patch(x,z,w,d,color,level:float)->void:
 		soil.a=.986 if color=="937a54" else .968 if color=="998657" else .977
 		color=soil
 	elif street_daylight and color is String and minf(w,d)>.36:
-		# Two opaque surface IDs between the luminaire and wire tags.
+		# Opaque street IDs. Asphalt (231/255) sits just below the
+		# concrete tag (232/255), both above the luminaire range.
 		# Keep line paint, grass, wooden platforms and walls unprinted.
 		var tint:=Color(color)
-		if color=="c6aa79" or tint.s<.27 and tint.v<.87:
-			tint.a=.922 if color=="c6aa79" else .91
+		if color=="c6aa79" or (tint.s<.27 and tint.v<.87):
+			if not paving_contact:paving_contact=preload("res://scripts/paving_contact.gd").new()
+			paving_contact.add(frame,Vector2(x,z),Vector2(w,d),level)
+			tint.a=235./255. if color=="c6aa79" else 232./255.
+			if color in [ROAD,"696867"]:tint.a=231./255.
 			color=tint
 	box(x,level-.10,z,w,.2,d,color)
 

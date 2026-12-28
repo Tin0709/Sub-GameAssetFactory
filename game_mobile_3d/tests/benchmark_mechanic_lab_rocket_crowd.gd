@@ -3,9 +3,60 @@ extends SceneTree
 ## Compare 0.82, 0.89, 0.98 and 1.07 m in separate runs. Measure every
 ## physics tick, including both ticks of a 30 FPS frame. Append --pursuit to
 ## compare melee timing through tick 280 with a high-HP target.
+## --picker opens the real weapon menu for 24 ticks before selecting. Use Mobile, fixed 60 FPS.
+## --render-cost adds viewport measurements. Use Mobile, fixed 60 FPS, vsync off.
+## --timing reports elapsed microseconds. Use fixed 60 FPS to avoid batching.
 
+## --zoom-out starts at 16 and widens during the pop. Implies --labels.
+## --zoom-in starts at maximum distance and closes to minimum at 640x360.
+## --labels uses the gameplay camera. Run at 960x540, fixed 60 FPS, spacing 0.98.
 const COUNT := 100
 const WINDOW := 75
+# Real elapsed time between physics callbacks. Excludes this script's
+# motion audit. Includes any intervening render frames and engine waits.
+var timings := PackedInt64Array()
+
+# Timestamps can arrive several frames late. Summarize a window around
+# detonation rather than attributing a GPU reading to one physics tick.
+var render_rows: Array[Array] = []
+var render_hit := -1
+var last_draw_us := 0
+
+func record_draw(rocket, viewport: RID) -> void:
+	var now := Time.get_ticks_usec()
+	if render_hit < 0 and rocket.detonated:
+		render_hit = render_rows.size()
+	render_rows.append([now - last_draw_us,
+		RenderingServer.viewport_get_measured_render_time_cpu(viewport),
+		RenderingServer.viewport_get_measured_render_time_gpu(viewport),
+		int(Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME)),
+		int(Performance.get_monitor(Performance.PIPELINE_COMPILATIONS_DRAW)),
+		int(Performance.get_monitor(Performance.MEMORY_STATIC)),
+		int(Performance.get_monitor(Performance.RENDER_VIDEO_MEM_USED)),
+		rocket.mm.visible_instance_count, rocket.stream.visible_instance_count])
+	last_draw_us = now
+
+func render_window(first: int, end: int) -> Dictionary:
+	var report := {"frames": end - first}
+	var keys := ["draw_interval_us", "viewport_cpu_ms", "viewport_gpu_ms", "draws",
+		"pipelines", "static_bytes", "video_bytes", "blast_instances", "trail_instances"]
+	for i in keys.size():
+		var values := PackedFloat64Array()
+		for j in range(first, end):
+			values.append(render_rows[j][i])
+		if keys[i] == "pipelines":
+			report["new_draw_pipelines"] = values[-1] - render_rows[first - 1][i]
+			continue
+		values.sort()
+		report[keys[i]] = [values[values.size() / 2], values[ceili(values.size() * 0.95) - 1], values[-1]]
+	return report
+
+func time_window(first: int, end: int) -> Dictionary:
+	var times := timings.slice(first, end)
+	times.sort()
+	return {"ticks": times.size(), "median_us": times[times.size() / 2],
+		"p95_us": times[ceili(times.size() * 0.95) - 1], "max_us": times[-1]}
+
 var actors := []
 var positions := {}
 var steps := {}
@@ -31,6 +82,11 @@ func run() -> void:
 		push_error("Use spacing 0.82, 0.89, 0.98 or 1.07 with 60 Hz physics")
 		quit(2)
 		return
+	var zoom_out := args.has("--zoom-out")
+	var zoom_in := args.has("--zoom-in")
+	var labels := args.has("--labels") or zoom_out or zoom_in
+	if labels and DisplayServer.get_name() == "headless":
+		root.size = Vector2i(640, 360) if zoom_in else Vector2i(960, 540)
 	seed(1234)
 	var lab = load("res://scenes/dev/MechanicLab.tscn").instantiate()
 	root.add_child(lab)
@@ -42,13 +98,43 @@ func run() -> void:
 		await physics_frame
 	var slot = lab.Weapon.ROCKET_JUMPER
 	var menu := lab.get_node("HUD/Weapon") as OptionButton
+	var picker := args.has("--picker")
+	var intervals := PackedInt64Array()
+	if picker:
+		if DisplayServer.get_name() == "headless" or RenderingServer.get_current_rendering_method() != &"mobile":
+			push_error("--picker requires the Mobile renderer")
+			lab.free()
+			quit(2)
+			return
+		var start := Time.get_ticks_usec()
+		menu.show_popup()
+		for i in 24:
+			await physics_frame
+			var now := Time.get_ticks_usec()
+			intervals.append(now - start)
+			start = now
+		var opened := menu.get_popup().visible
+		menu.get_popup().hide()
+		if not opened or lab._rifle != null:
+			push_error("Picker did not remain open or equipped a gun before selection")
+			lab.free()
+			quit(1)
+			return
+		intervals.sort()
+		print("ROCKET_PICKER ", JSON.stringify({"max_us": intervals[-1], "median_us": intervals[12],
+			"pending_shaders": lab._pending_field_shaders.size(), "poses_ready": lab._field_motion != null}))
+	var selection_start := Time.get_ticks_usec()
 	menu.select(slot)
 	menu.item_selected.emit(slot)
-	var view := Camera3D.new()
-	view.projection = Camera3D.PROJECTION_ORTHOGONAL
-	view.size = 16.0
-	lab.add_child(view)
-	view.current = true
+	if picker or args.has("--timing"):
+		print("ROCKET_EQUIP_US ", Time.get_ticks_usec() - selection_start)
+	var view: Camera3D = lab.camera
+	if not labels:
+		view = Camera3D.new()
+		view.projection = Camera3D.PROJECTION_ORTHOGONAL
+		view.size = 16.0
+		lab.add_child(view)
+		view.current = true
 	lab.showcase.set_hour(12.0)
 	player._q = true
 	player._c = true
@@ -60,7 +146,11 @@ func run() -> void:
 	group.corpse_lifetime = 5.0
 	var base: Vector3 = player.global_position
 	var center := base + Vector3(0, 0.7, 6.3)
-	view.look_at_from_position(center + Vector3(-4, 13, -9), center, Vector3.UP)
+	if labels:
+		view.size = 16.0 if zoom_out else lab.MAX_CAMERA_SIZE
+		lab._lab_grass.set_grass_visible(true)
+	else:
+		view.look_at_from_position(center + Vector3(-4, 13, -9), center, Vector3.UP)
 	for i in COUNT:
 		var pos := base + Vector3((i % 11 - 5) * spacing, 0, 8.0 + floori(i / 11.0) * 0.98)
 		group._spawn_at(pos, base, player, lab.get_node("CombatEffects"), true,
@@ -70,6 +160,18 @@ func run() -> void:
 		actor._play_loop(actor.IDLE)
 		actor.investigate_shot(base, Engine.get_physics_frames())
 	var pursuit := args.has("--pursuit")
+	var timed := args.has("--timing")
+	var measure := args.has("--render-cost")
+	var viewport := root.get_viewport_rid()
+	var recorder := record_draw.bind(lab._rifle.rocket, viewport)
+	if measure:
+		if DisplayServer.get_name() == "headless":
+			push_error("--render-cost requires an active renderer")
+			lab.free()
+			quit(2)
+			return
+		RenderingServer.viewport_set_measure_render_time(viewport, true)
+		RenderingServer.frame_post_draw.connect(recorder)
 	var attacks: Array[int] = []
 	var epoch := Engine.get_physics_frames()
 	if pursuit:
@@ -79,23 +181,56 @@ func run() -> void:
 	var impact := -1
 	var in_view := 0
 	var peak := 0
+	var peak_tick := -1
 	var hits := 0
 	var dead := 0
 	var duplicates := 0
+	var worst_overlap := 0.0
+	var label_samples := 0
+	var lanes := {}
+	var shifted := false
+	var min_labels := COUNT
+	var saw_far_boost := false
+	var oversized := false
 	var tick := 0
 	while tick < 180:
 		if tick == 55:
 			player.attack(true)
 		if tick == 58:
 			player.attack(false)
+		if zoom_out and impact >= 0 and tick - impact in [2, 5, 8, 11, 14]:
+			view.size = minf(view.size * lab.ZOOM_STEP, lab.MAX_CAMERA_SIZE)
+		if zoom_in and impact >= 0 and tick - impact >= 2 and tick - impact <= 15:
+			view.size = maxf(view.size / lab.ZOOM_STEP, lab.MIN_CAMERA_SIZE)
+		var before := Time.get_ticks_usec() if timed else 0
 		await physics_frame
+		if timed:
+			timings.append(Time.get_ticks_usec() - before)
 		if impact < 0 and lab._rifle.rocket.detonated:
 			impact = tick
 			for actor in actors:
 				if actor.is_visible_in_tree() and view.is_position_in_frustum(actor.combat_center()):
 					in_view += 1
 		if impact >= 0:
-			peak = maxi(peak, sample_motion(tick, base))
+			if labels and tick > impact and tick <= impact + 25:
+				var numbers = lab._zombie_damage_numbers
+				for number in numbers._numbers:
+					if zoom_in and not number.splash:
+						if tick - impact <= 2:
+							saw_far_boost = saw_far_boost or number.glyph_scale > 1.0
+						if tick - impact >= 18 and number.glyph_scale != 1.0:
+							oversized = true
+					if not lanes.has(number):
+						lanes[number] = number.layout_offset
+					elif lanes[number] != number.layout_offset:
+						shifted = true
+				min_labels = mini(min_labels, numbers._numbers.size())
+				worst_overlap = maxf(worst_overlap, label_overlap(numbers, view))
+				label_samples += 1
+			var active := sample_motion(tick, base)
+			if active > peak:
+				peak = active
+				peak_tick = tick
 			if tick == impact + WINDOW:
 				break
 		tick += 1
@@ -106,6 +241,36 @@ func run() -> void:
 	var passed := impact >= 55 and tick == impact + WINDOW and in_view == COUNT \
 		and hits > dead and dead > 0 and peak == dead and duplicates == 0 \
 		and samples == (COUNT - hits) * WINDOW and advance > 0.0
+	if labels:
+		print("ROCKET_LABELS ", [root.size, label_samples, min_labels, worst_overlap, shifted, view.size])
+		passed = passed and label_samples == 25 and min_labels == hits and hits >= 8 and worst_overlap < 0.08
+		var target_size: float = lab.MIN_CAMERA_SIZE if zoom_in else lab.MAX_CAMERA_SIZE
+		passed = passed and not shifted and lanes.size() == hits and is_equal_approx(view.size, target_size)
+		if zoom_in:
+			print("ROCKET_CLOSE ", [saw_far_boost, oversized])
+			passed = passed and saw_far_boost and not oversized
+	if measure:
+		RenderingServer.frame_post_draw.disconnect(recorder)
+		RenderingServer.viewport_set_measure_render_time(viewport, false)
+		var enough := render_hit >= 32 and render_rows.size() >= render_hit + 56
+		passed = passed and enough
+		if enough:
+			var burst := render_window(render_hit, render_hit + 20)
+			passed = passed and burst.viewport_gpu_ms[0] > 0 and burst.viewport_cpu_ms[0] > 0 and burst.blast_instances[2] > 0
+			print("ROCKET_RENDER ", JSON.stringify({"hit_frame": render_hit,
+				"columns": ["median", "p95", "max"], "approach": render_window(render_hit - 30, render_hit - 12),
+				"flight": render_window(render_hit - 12, render_hit), "burst": burst,
+				"recovery": render_window(render_hit + 20, render_hit + 56)}))
+		else:
+			push_error("Insufficient render samples. Use fixed 60 FPS.")
+	if timed and passed and impact > 55:
+		print("ROCKET_TIMING ", JSON.stringify({
+			"approach": time_window(20, 55),
+			"flight": time_window(55, impact),
+			"impact_us": timings[impact],
+			"peak_ragdoll_tick": peak_tick, "peak_ragdoll_tick_us": timings[peak_tick],
+			"next_five_us": timings.slice(impact + 1, impact + 6),
+			"aftermath": time_window(impact + 6, impact + WINDOW + 1)}))
 	if pursuit:
 		# Freeze the impact metrics above. Keep the very same live actors
 		# moving so the front line's actual hits can be compared separately.
@@ -162,3 +327,19 @@ func sample_motion(tick: int, base: Vector3) -> int:
 			steps[actor] = step
 		positions[actor] = point
 	return active
+
+# Pairwise rectangle intersection divided by total glyph-box area.
+# This is a conservative overlap proxy, not a count of opaque pixels.
+func label_overlap(numbers, view: Camera3D) -> float:
+	var boxes: Array[Rect2] = []
+	var total := 0.0
+	var overlap := 0.0
+	for number in numbers._numbers:
+		var point := Vector2(number.centre.dot(view.global_basis.x), number.centre.dot(view.global_basis.y))
+		var size: Vector2 = number.glyph_size * numbers.NUMBER_PIXEL_SIZE * numbers._number_scale(number.age)
+		var box := Rect2(point + number.layout_offset - size * 0.5, size)
+		for peer in boxes:
+			overlap += box.intersection(peer).get_area()
+		total += box.get_area()
+		boxes.append(box)
+	return overlap / maxf(total, 0.0001)

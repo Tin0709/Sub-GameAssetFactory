@@ -18,7 +18,7 @@ func run() -> void:
 	var r = lab._rifle
 	var failures: Array[String] = []
 	# Jump in the first, middle and last part of reload, or just after firing.
-	var takeoffs := [78, 78, 78, 78, 78, 114, 132, 46]
+	var takeoffs := [78, 78, 78, 78, 78, 114, 132, 46, 74, 140]
 	for j in takeoffs.size():
 		lab.reset_player()
 		p.scripted_input = true
@@ -72,7 +72,7 @@ func run() -> void:
 		print("ROCKET_LAND ", j, " action=", launch_action, " air=", airborne,
 			" span_step=", worst_span, " muzzle_step=", worst_tip, " depth=", depth)
 		if airborne < 20 or not landed_during_reload or r.ammo != 1 or r.shots != 1 \
-				or launch_action != ("fire" if j == 7 else "reload"):
+				or launch_action != ("fire" if jump < 74 else "reload"):
 			failures.append("Incomplete flight and reload %d" % j)
 		if depth > 0.005 or worst_span > 0.5 or worst_tip > 0.10:
 			failures.append("Jump continuity or floor penetration %d" % j)

@@ -51,6 +51,7 @@ func run():
 		for i in 24: await physics_frame
 		var r = lab._rifle
 		var rocket = r.rocket
+		check(r.fx == null, "launcher starts without field batches")
 		p.attack(true)
 		for i in 4: await physics_frame
 		p.attack(false)
@@ -59,6 +60,7 @@ func run():
 		check(r.ammo == 0 and not rocket.detonated, "launch")
 		if switch >= 0:
 			select(menu, switch)
+			check((r.fx != null) == (switch == lab.Weapon.COPPER), "allocate only for Copper")
 		var rows = lab.get_node("HUD/ImpactFxPanel/Rows")
 		rows.get_node("RibbonOpacity/Slider").value = 0
 		for i in 3: await physics_frame
@@ -84,6 +86,22 @@ func run():
 			check(r.ammo == 0, "empty on return")
 			for i in 112: await physics_frame
 			check(r.ammo == 1 and r.reload_time < 0, "reload")
+		if weapon.is_empty():
+			# The arena can change between launcher setup and the first cartridge shot.
+			check(lab._select_arena_layout(1), "add cover before field setup")
+			select(menu, lab.Weapon.COPPER)
+			var pool = r.fx
+			check(pool != null and not pool._arena_bounds.is_empty() and
+				pool._arena_bounds == lab.get_node("ArenaFixtures").active_bounds(), "lazy pool inherits cover")
+			select(menu, lab.Weapon.ROCKET_JUMPER)
+			check(lab._select_arena_layout(0), "clear cover while launcher selected")
+			select(menu, lab.Weapon.FLINT)
+			check(r.fx == pool and pool._arena_bounds.is_empty(), "shared pool follows cover changes")
+			var before: int = r.ammo
+			p.attack(true)
+			for i in 4: await physics_frame
+			p.attack(false)
+			check(r.ammo == before - 1 and pool._pulse.visible, "first cartridge shot after launcher")
 		lab._set_combat_audio(false)
 		lab.free()
 		await process_frame

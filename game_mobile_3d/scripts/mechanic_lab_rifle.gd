@@ -25,6 +25,7 @@ const SHARED := {
 	"pulse_frames": 12, "tail_frame": 84,
 	"strike": {"strength": 240.0, "angle": 20.0, "stagger": 4.0},
 }
+const TRIGGER_BUFFER_SECONDS := 0.12
 const REACH := 24.0
 const CLIP := "LabRifleFire"
 # Art-directed translation and tumble of the defeated character only.
@@ -76,6 +77,11 @@ var _zombies
 var _socket: BoneAttachment3D
 var _target: Variant
 var _target_tick := -1
+var _elevation_sample := 0.0
+var _elevation_goal := 0.0
+var _last_lane_point := Vector3.INF
+var _follow_pitch := INF
+var _lowering_shot := false
 var _status: Label
 
 static func library() -> String:
@@ -112,9 +118,12 @@ func prepare_model(label: String) -> bool:
 
 func _prepare_model_bank(label: String, bank: Dictionary) -> bool:
 	if label == Rocket.LABEL:
-		if not Rocket.prepare_sounds(library().path_join("MechanicLab"), bank):
-			field.prepare_sounds("Flint", bank)
+		var folder := library().path_join("MechanicLab")
+		var decode := WorkerThreadPool.add_task(Rocket.prepare_sounds.bind(folder, bank), true, "Lab rocket sounds")
 		_models[label] = Rocket.model()
+		WorkerThreadPool.wait_for_task_completion(decode)
+		if bank.is_empty():
+			field.prepare_sounds("Flint", bank)
 		return true
 	if not SPAN_RATIOS.has(label) or not profile.models.has(label) or not field.profiles.has(label):
 		return false
@@ -176,7 +185,7 @@ static func _read_motion(bank: Motion, catalog: Dictionary, folder: String, resu
 	if not poses.is_empty() and bank.read_poses(catalog, poses, upper):
 		result.motion = bank
 
-func setup(lab, label: String, prepared: Motion = null, mist: StandardMaterial3D = null) -> bool:
+func setup(lab, label: String, prepared: Motion = null) -> bool:
 	var folder := library().path_join("MechanicLab")
 	profile = manifest()
 	_audio = lab.get_node("CombatAudio")
@@ -209,19 +218,23 @@ func setup(lab, label: String, prepared: Motion = null, mist: StandardMaterial3D
 	actor.skeleton.add_child(_socket)
 	mount = lab._mount_weapon(_models[label], _socket, "LabRifle", _display_offset(label), HAND_PIVOT)
 	mesh_index = actor.render_presenter.meshes.find(mount)
+	reload_visual = ReloadVisual.new()
+	add_child(reload_visual)
+	reload_visual.setup(actor, mount, mesh_index)
+	return true
+
+# A launcher uses its own muzzle, projectile and explosion. Allocate the
+# shared tracer and casing pools only on the first conventional gun.
+func setup_field_fx(lab, mist: StandardMaterial3D) -> void:
 	var max_trails := 1
 	for entry: Dictionary in field.profiles.values():
 		max_trails = maxi(max_trails, int(entry.rays))
 	fx = FieldFX.new()
 	add_child(fx)
-	fx.setup(lab.camera, max_trails, actor, mesh_index, mist)
-	_audio.prepare_casings(folder)
+	fx.setup(lab.camera, max_trails, lab.player, mesh_index, mist)
+	_audio.prepare_casings(library().path_join("MechanicLab"))
 	fx.casing_landed.connect(lab._on_casing_landed)
 	fx.stone_struck.connect(_audio.play_field_stone)
-	reload_visual = ReloadVisual.new()
-	add_child(reload_visual)
-	reload_visual.setup(actor, mount, mesh_index)
-	return true
 
 func _cue_group(key: String) -> StringName:
 	var label := _selected
@@ -238,6 +251,8 @@ func _sound(key: String, point: Vector3, gain := -15.0) -> void:
 			cue = CombatAudio.WeaponCue.LAUNCH
 		elif key == "flesh_hit":
 			cue = CombatAudio.WeaponCue.CONTACT
+		if _selected == Rocket.LABEL and rocket != null and key.begins_with("reload_empty_"):
+			gain += rocket.reload_trim_db()
 		_audio._play_weapon_cue(_cue_group(key), point, gain, cue)
 
 func preview_sound() -> StringName:
@@ -285,7 +300,7 @@ func equip(label: String, point: Vector3) -> void:
 		if rocket == null:
 			rocket = Rocket.new()
 			add_child(rocket)
-			rocket.setup(_zombies, _audio, fx.get_viewport().get_camera_3d())
+			rocket.setup(_zombies, _audio, get_viewport().get_camera_3d())
 	else:
 		stats = field.profiles[label]
 		profile.strike = SHARED.strike.merged({"death_motion": DEATH_MOTION[label]})
@@ -303,6 +318,8 @@ func reset(refill: bool) -> void:
 	face.reset()
 	_cooldown = 0.0
 	motion.reset()
+	_follow_pitch = INF
+	_lowering_shot = false
 	if refill:
 		if rocket != null:
 			rocket.clear()
@@ -320,6 +337,9 @@ func release_inputs() -> void:
 	_burst_left = 0
 	_target = null
 	_target_tick = -1
+	_elevation_goal = 0.0
+	_elevation_sample = 0.0
+	_last_lane_point = Vector3.INF
 	# Stop steering immediately, but finish recoil and the mechanical cycle.
 	_track_shot = false
 	if action == "aim":
@@ -331,7 +351,8 @@ func release() -> void:
 	reload_visual.clear()
 	action = ""
 	reload_time = -1.0
-	fx.clear()
+	if fx != null:
+		fx.clear()
 	if mount.visible:
 		_update_label()
 
@@ -344,7 +365,11 @@ func attack(pressed: bool) -> void:
 		_audio.cancel_rifle_reload(_cue_group("reload_"))
 		reload_time = -1.0
 		_update_label()
-	if pressed and not held and reload_time < 0.0 and _burst_left == 0 and _cooldown <= 0.12:
+	# After the launcher feed, retain one fresh tap through the closing
+	# pose. advance() still completes reload and its cues before firing.
+	var closing := motion.launcher and ammo > 0 and reload_time >= 0.0 \
+		and _reload_duration - reload_time <= TRIGGER_BUFFER_SECONDS
+	if pressed and not held and (reload_time < 0.0 or closing) and _burst_left == 0 and _cooldown <= TRIGGER_BUFFER_SECONDS:
 		_pressed = true
 		_zombies.begin_bow_aim()
 	held = pressed
@@ -447,14 +472,78 @@ func advance(actor, delta: float) -> void:
 				actor.visual.rotation.y = yaw if firing else rotate_toward(actor.visual.rotation.y, yaw, actor.ground_turn_rate * delta)
 				if actor.hybrid_motion != null:
 					actor.hybrid_motion.facing.reset(actor.visual.rotation.y)
+	if motion.launcher:
+		_update_shoulder_aim(actor, delta)
 	face.capture()
-	motion.apply(actor, delta, action, frame)
+	motion.apply(actor, delta, action, frame, _shot_age)
 	face.apply(delta, action != "reload" and (actor.combat_requested or held), _shot_age)
 	sync_mount()
 	if action == "reload":
 		reload_visual.advance(reload_time / _reload_duration if reload_time >= 0.0 else 0.0)
 	if firing:
 		_fire(actor)
+
+func _update_shoulder_aim(actor, delta: float) -> void:
+	# Hold through recoil. Sample the manual lane at 20 Hz for presentation
+	# only. The shot still performs its own current-tick obstruction check.
+	# Start lifting after the recoil crest. Waiting for the full 600 ms
+	# cooldown would force the whole change into the short reload blend.
+	var recovering := action == "fire"
+	var lowering := recovering and _shot_age > 0.0 and _lowering_shot
+	if recovering and _shot_age < (0.23 if lowering else 0.15):
+		_last_lane_point = Vector3.INF
+		# A new target may change the aim height during the swing. Keep
+		# following through recoil without moving the projectile or delaying it.
+		if _shot_age > 0.0 and is_finite(_follow_pitch):
+			# Ease through the 55 ms pose blend before using the full lift rate.
+			var rate := lerpf(2.4, 6.5, smoothstep(0.030, 0.062, _shot_age))
+			if lowering:
+				# Ease out as recoil finishes so a downward swing cannot
+				# reverse into a reload lift in a single physics tick.
+				rate *= 1.0 - smoothstep(0.165, 0.22, _shot_age)
+			motion.launcher_pitch = move_toward(motion.launcher_pitch, _follow_pitch, rate * delta)
+		return
+	_elevation_sample -= delta
+	var loading := action == "reload" and reload_time >= 0.0 and reload_time < 0.6 * _reload_duration
+	if recovering or loading or not actor.combat_requested or _zombies.get_child_count() == 0:
+		_last_lane_point = Vector3.INF
+		_elevation_goal = 0.0
+		_elevation_sample = 0.0
+	elif _elevation_sample <= 0.00001:
+		var elapsed := 0.05 - _elevation_sample
+		_elevation_sample = 0.05
+		_elevation_goal = 0.0
+		var start: Vector3 = actor.global_position + Vector3.UP * 1.25
+		var forward: Vector3 = actor.visual.global_basis.z.normalized()
+		if actor.has_aim_point:
+			var flat: Vector3 = (actor.aim_point - actor.global_position).slide(Vector3.UP)
+			if not flat.is_zero_approx():
+				forward = flat.normalized()
+		var point: Vector3 = _zombies.manual_elevation_point(actor.manual_aim_base(), start, forward, REACH)
+		if point.is_finite():
+			var reach := maxf((point - start).dot(forward) - 0.65, 0.1)
+			var height := point.y - start.y - 0.34
+			# Approximate the same downhill lead without another crowd query.
+			# Discard discontinuities when the aim lane changes targets.
+			if height < 0.0 and _last_lane_point.is_finite():
+				var velocity := (_last_lane_point - point) / elapsed
+				if velocity.length_squared() <= 100.0:
+					var closing := maxf(velocity.dot(forward), 0.0)
+					height *= 1.0 + closing / Rocket.FLIGHT_SPEED
+					# Compensate for the sample interval and shoulder follow-through
+					# only when approaching quickly enough to outrun the pose.
+					reach -= minf(reach * 0.6, closing * 0.065) * smoothstep(0.55, 0.95, -atan2(height, reach))
+			_elevation_goal = clampf(atan2(height, reach), -1.38, 0.45)
+		_last_lane_point = point
+	var response := lerpf(22.0, 36.0, smoothstep(0.62, 1.10, -_elevation_goal))
+	var change := (_elevation_goal - motion.launcher_pitch) * (1.0 - exp(-response * delta))
+	# Returning to carry also adds the raised barrel angle of the gait.
+	var lift_rate := 3.4 if action.is_empty() or loading else 4.5
+	if lowering:
+		lift_rate *= smoothstep(0.22, 0.28, _shot_age)
+	if _last_lane_point.is_finite() and _elevation_goal - motion.launcher_pitch > 0.20:
+		lift_rate = 6.4
+	motion.launcher_pitch += clampf(change, -6.4 * delta, lift_rate * delta)
 
 func sync_mount() -> void:
 	_socket.transform = motion.rig.get_bone_global_pose(_socket.bone_idx)
@@ -481,11 +570,23 @@ func _fire(actor) -> void:
 	# The barrel can clip a corner even when the centre ray clears it.
 	# Probe its reach once per trigger, independently of pellet damage.
 	var tip := mount.to_global(profile.tip)
-	var query := PhysicsRayQueryParameters3D.create(start, tip, 1, [actor.get_rid()])
 	if motion.launcher:
 		_sound("shoot", tip, -12.0)
-		rocket.launch(start, tip, direction, _serial)
+		var bore := mount.global_basis.y.normalized()
+		rocket.launch(start, tip, direction, _serial, bore,
+				actor.combat_requested and motion.launcher_pitch < 0.0)
+		_follow_pitch = INF
+		_lowering_shot = false
+		if actor.combat_requested and not rocket.detonated:
+			var flight_pitch := asin(clampf(rocket.heading.y, -1.0, 1.0))
+			# Compare world angles. The local shoulder pitch includes cant and
+			# can differ considerably from the actual bore on steep shots.
+			var correction := flight_pitch - asin(clampf(bore.y, -1.0, 1.0))
+			if absf(correction) > 0.20:
+				_lowering_shot = correction < 0.0
+				_follow_pitch = clampf(flight_pitch, -1.38, 0.45)
 		return
+	var query := PhysicsRayQueryParameters3D.create(start, tip, 1, [actor.get_rid()])
 	var cover := space.intersect_ray(query)
 	var plane := Plane()
 	if not cover.is_empty():

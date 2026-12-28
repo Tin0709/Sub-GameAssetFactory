@@ -144,7 +144,8 @@ void fragment() {
 		if (use_vertex_color) color *= COLOR;
 		ALBEDO = shade_world_surface(color.rgb, surface_world, surface_top);
 #ifdef GAF_WORLD_MEADOW
-		if (!IN_SHADOW_PASS) ALBEDO = turf_surface(ALBEDO, surface_world.xz, surface_top);
+		if (!IN_SHADOW_PASS) ALBEDO = meadow_surface(ALBEDO, surface_world, surface_normal,
+			meadow_step_height(PROJECTION_MATRIX,VIEW_MATRIX[1].xyz));
 #endif
 		ALBEDO = grade_stone_twilight(grade_night_path(ALBEDO, surface_top));
 	}

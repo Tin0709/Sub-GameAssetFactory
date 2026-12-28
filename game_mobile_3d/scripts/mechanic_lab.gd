@@ -368,6 +368,7 @@ var _grass_slam_needs_cover := false
 var _tool_slam_pending := false
 var _tool_slam_receiver_id := 0
 var _next_tool_slam: Dictionary
+var _pending_rocket_samples: Array[Callable] = []
 var _pending_melee_pipeline_samples: Array[Callable] = []
 var _pending_air_attack_pipeline_samples: Array[Callable] = []
 var _pending_crowd_feedback_samples: Array[Callable] = []
@@ -450,6 +451,7 @@ var _next_projectile_shader := 0
 var _last_combat_preparation_frame_us := 0
 var _slow_renderer_idle_us := 0
 var _pending_crossbow_clips: Array[Dictionary]
+const ROCKET_SHADERS := [Rifle.Rocket.WAVE_SHADER, Rifle.Rocket.DEBRIS_SHADER, Rifle.Rocket.HALO_SHADER]
 var _pending_field_shaders: Array[Shader] = []
 var _field_preparation: Array[Callable] = []
 var _field_surface: StandardMaterial3D
@@ -899,6 +901,7 @@ func _setup_weapon_selector() -> void:
 	var catalog := Rifle.manifest()
 	if not catalog.is_empty() and RenderingServer.get_current_rendering_method() == &"mobile" and DisplayServer.get_name() != "headless":
 		_pending_field_shaders.assign([Rifle.FieldFX.Pulse, Rifle.FieldFX.Brass])
+		_pending_field_shaders.append_array(ROCKET_SHADERS)
 		_field_preparation.assign([_prepare_field_surface, _prepare_field_mist, _prepare_field_motion])
 	for label: String in _guns.values():
 		_add_weapon_option(label, Rifle.icon(catalog, label))
@@ -1077,6 +1080,7 @@ func _select_weapon(index: int) -> void:
 		_rifle.equip(_guns.get(index, ""), switch_point)
 		if index == Weapon.ROCKET_JUMPER and not _rifle.rocket.ground_burst.is_connected(_on_rocket_ground_burst):
 			_rifle.rocket.ground_burst.connect(_on_rocket_ground_burst)
+			_queue_rocket_pipeline_samples()
 		if rifle_equipped:
 			_apply_field_fx_settings()
 		player.rifle = _rifle if rifle_equipped else null
@@ -1252,28 +1256,37 @@ func _weapon_profile(index: int) -> Dictionary:
 
 func _load_weapon(index: int) -> bool:
 	if _guns.has(index):
-		if _rifle != null:
-			return _rifle.prepare_model(_guns[index])
-		var candidate := Rifle.new()
-		if not candidate.setup(self, _guns[index], _field_motion, _field_mist):
-			candidate.free()
+		if _rifle == null:
+			var candidate := Rifle.new()
+			if not candidate.setup(self, _guns[index], _field_motion):
+				candidate.free()
+				return false
+			_rifle = candidate
+			_field_preparation.erase(_prepare_field_motion)
+			_field_motion = null
+			_rifle.name = "FieldSet"
+			$CombatEffects.add_child(_rifle)
+			_rifle.reload_visual.set_arena_bounds($ArenaFixtures.active_bounds())
+		elif not _rifle.prepare_model(_guns[index]):
 			return false
-		_rifle = candidate
+		if index == Weapon.ROCKET_JUMPER:
+			# Keep shared shader and material preparation available for a later rifle.
+			for shader in ROCKET_SHADERS:
+				_pending_field_shaders.erase(shader)
+			return true
+		if _rifle.fx != null:
+			return true
+		_rifle.setup_field_fx(self, _field_mist)
 		_pending_field_shaders.clear()
 		_field_preparation.clear()
-		_field_motion = null
 		_field_mist = null
 		_field_surface = null
-		_rifle.name = "FieldSet"
-		$CombatEffects.add_child(_rifle)
 		if RenderingServer.get_current_rendering_method() == &"mobile" and DisplayServer.get_name() != "headless":
 			# All Field Set models share these four batches. Use idle slots on
 			# the first equip only, even if the player changes rifles later.
 			for batch in [_rifle.fx._pulse, _rifle.fx._debris, _rifle.fx._ribbons, _rifle.fx._smoke]:
 				_pending_crowd_feedback_samples.append(_make_field_pipeline_sample.bind(batch))
-		var bounds: Array[AABB] = $ArenaFixtures.active_bounds()
-		_rifle.fx.set_arena_bounds(bounds)
-		_rifle.reload_visual.set_arena_bounds(bounds)
+		_rifle.fx.set_arena_bounds($ArenaFixtures.active_bounds())
 		return true
 	if index == Weapon.SABRE or (index == Weapon.SWORD and _sword_mesh != null) \
 			or (index == Weapon.CURVED_GREATSWORD and not _curved_profile.is_empty()):
@@ -1996,7 +2009,8 @@ func _select_arena_layout(index: int) -> bool:
 			_combat_audio.mob_sound.set_walls(bounds)
 		$Zombies.set_lab_spawn_obstacles(bounds, fixtures.get_children())
 		if _rifle != null:
-			_rifle.fx.set_arena_bounds(bounds)
+			if _rifle.fx != null:
+				_rifle.fx.set_arena_bounds(bounds)
 			_rifle.reload_visual.set_arena_bounds(bounds)
 		if _lab_grass != null:
 			_lab_grass.refresh_caps(fixtures)
@@ -2259,7 +2273,7 @@ func _process(delta: float) -> void:
 	if _combat_audio != null:
 		_combat_audio.flush_zombie_combat_cues()
 		if _combat_audio.enabled:
-			_combat_audio.mob_sound.update(_combat_audio._zombie_listener_position(), delta)
+			_combat_audio.update_listener(delta)
 	if not _next_tool_slam.is_empty() \
 			and player.render_presenter.display_clock + ContactSparks.CONTACT_TIME_EPSILON >= _next_tool_slam.time:
 		var next := _next_tool_slam
@@ -2327,7 +2341,8 @@ func _prepare_combat_resource(early_crowd := false) -> bool:
 	var has_shader := _next_projectile_shader < PROJECTILE_SHADERS.size()
 	var has_feedback_sample := not _pending_crowd_feedback_samples.is_empty()
 	var has_idle_novelty := not _pending_idle_novelty.is_empty()
-	if not has_shader and not has_feedback_sample and (early_crowd or (_pending_crossbow_clips.is_empty()
+	var preparing_rocket := _equipped_weapon == Weapon.ROCKET_JUMPER and not _pending_rocket_samples.is_empty()
+	if not preparing_rocket and not has_shader and not has_feedback_sample and (early_crowd or (_pending_crossbow_clips.is_empty()
 		and _pending_melee_pipeline_samples.is_empty() and _pending_crossbow_mesh_loads.is_empty()
 		and _pending_crossbow_action.is_empty() and _pending_gauntlet_clips.is_empty()
 		and _pending_field_shaders.is_empty() and _field_preparation.is_empty() and not has_idle_novelty)):
@@ -2344,6 +2359,17 @@ func _prepare_combat_resource(early_crowd := false) -> bool:
 	if not player.has_ground_support():
 		_slow_renderer_idle_us = 0
 		return _prepare_air_attack_pipeline_sample() if not early_crowd and not slow_frame else false
+	# Holding aim keeps combat_requested true. Prepare just the selected
+	# launcher's draws before firing, without opening the asset import queue.
+	if preparing_rocket and not slow_frame and not player.is_dead \
+			and not _rifle.held \
+			and not _rifle._pressed and not _rifle.rocket.is_physics_processing():
+		var draw: Callable = _pending_rocket_samples.pop_front()
+		if draw.get_object() == _rifle.rocket or _pending_melee_pipeline_samples.has(draw):
+			_pending_melee_pipeline_samples.erase(draw)
+			_pending_air_attack_pipeline_samples.erase(draw)
+			_prepare_pipeline_sample(draw)
+			return true
 	if player.combat_requested or player.combo.active() or player.bow_busy():
 		_slow_renderer_idle_us = 0
 		return false
@@ -2369,7 +2395,24 @@ func _prepare_combat_resource(early_crowd := false) -> bool:
 	# The model and clip imports are synchronous. Leave recovery frames to
 	# ragdoll simulation and cleanup. Explicit equips still load on demand.
 	var can_import_crossbow: bool = not early_crowd and not slow_frame and not $Zombies.has_retained_corpses()
-	if has_shader:
+	# Only small launcher shaders may use spare time in a live crowd.
+	# Keep animation imports and larger Field shaders on the empty-arena path.
+	if not early_crowd and not _pending_field_shaders.is_empty() and not player.is_dead \
+			and _pending_field_shaders.back() in ROCKET_SHADERS and $Zombies.get_child_count() > 0 \
+			and elapsed < 600000.0 / maxi(frame_rate, 60) and $HUD/Weapon.get_popup().visible \
+			and not $Zombies.has_retained_corpses() and _player_still_for_preparation():
+		var shader: Shader = _pending_field_shaders.pop_back()
+		shader.get_rid()
+		_last_combat_preparation_frame_us = 0
+		return true
+	var can_prepare_field: bool = not early_crowd and not slow_frame and not player.is_dead \
+		and (not _pending_field_shaders.is_empty() or not _field_preparation.is_empty()) \
+		and $Zombies.get_child_count() == 0 and _player_still_for_preparation()
+	if can_prepare_field and ($HUD/Weapon.get_popup().visible or _equipped_weapon == Weapon.ROCKET_JUMPER):
+		# A cold launcher skipped conventional gun effects. Use quiet slots
+		# after its own draws to prepare the next switch before other imports.
+		_prepare_field_resource()
+	elif has_shader:
 		# The preloaded resources submit their code on first RID access.
 		PROJECTILE_SHADERS[_next_projectile_shader].get_rid()
 		_next_projectile_shader += 1
@@ -2394,20 +2437,22 @@ func _prepare_combat_resource(early_crowd := false) -> bool:
 	elif not _pending_gauntlet_clips.is_empty() and not slow_frame and not player.is_dead \
 			and $Zombies.get_child_count() == 0 and _player_still_for_preparation():
 		player.prepare_gauntlet_clip(_pending_gauntlet_clips.pop_front())
-	elif (not _pending_field_shaders.is_empty() or not _field_preparation.is_empty()) \
-			and not slow_frame and not player.is_dead and $Zombies.get_child_count() == 0 and _player_still_for_preparation():
-		# One shared resource per quiet frame. Models and sounds stay on demand.
-		if not _pending_field_shaders.is_empty():
-			var shader: Shader = _pending_field_shaders.pop_front()
-			shader.get_rid()
-		else:
-			var prepare: Callable = _field_preparation.pop_front()
-			prepare.call()
-		# Leave a normal presentation interval between cold shader builds.
-		_last_combat_preparation_frame_us = 0
+	elif can_prepare_field:
+		_prepare_field_resource()
 	else:
 		return false
 	return true
+
+func _prepare_field_resource() -> void:
+	# One shared resource per quiet frame. Models and sounds stay on demand.
+	if not _pending_field_shaders.is_empty():
+		var shader: Shader = _pending_field_shaders.pop_front()
+		shader.get_rid()
+	else:
+		var prepare: Callable = _field_preparation.pop_front()
+		prepare.call()
+	# Leave a normal presentation interval between cold shader builds.
+	_last_combat_preparation_frame_us = 0
 
 func _prepare_air_attack_pipeline_sample() -> bool:
 	if _pending_air_attack_pipeline_samples.is_empty() or player.velocity.y >= 0.0 \
@@ -3265,6 +3310,13 @@ func _setup_tool_slam_ring() -> void:
 	_tool_slam_footprint.shape = disc
 	_tool_slam_footprint.collision_mask = 1
 
+func _queue_rocket_pipeline_samples() -> void:
+	if RenderingServer.get_current_rendering_method() != &"mobile" or DisplayServer.get_name() == "headless":
+		return
+	_pending_rocket_samples.push_front(_rifle.rocket.make_wave_sample)
+	_pending_rocket_samples.push_front(_rifle.rocket.make_halo_sample)
+	_pending_rocket_samples.push_front(_rifle.rocket.make_trail_sample)
+
 func _queue_melee_pipeline_samples() -> void:
 	if RenderingServer.get_current_rendering_method() != &"mobile" or DisplayServer.get_name() == "headless":
 		return
@@ -3286,11 +3338,13 @@ func _queue_melee_pipeline_samples() -> void:
 			_contact_sparks.get_node("Streaks"), &"ContactSparksPipelineSample")
 		_pending_melee_pipeline_samples.append(sparks)
 		_pending_air_attack_pipeline_samples.append(sparks)
+		_pending_rocket_samples.append(sparks)
 	if _zombie_damage_numbers != null:
 		var numbers := _make_contact_batch_pipeline_sample.bind(
 			_zombie_damage_numbers, &"DamageNumbersPipelineSample")
 		_pending_melee_pipeline_samples.append(numbers)
 		_pending_air_attack_pipeline_samples.append(numbers)
+		_pending_rocket_samples.append(numbers)
 	var ground_sparks := _make_contact_batch_pipeline_sample.bind(player.effects.sparks, &"GroundSparksPipelineSample")
 	_pending_melee_pipeline_samples.append(ground_sparks)
 	_pending_air_attack_pipeline_samples.append(ground_sparks)
@@ -4796,9 +4850,10 @@ func _apply_weapon_vfx_settings() -> void:
 
 func _apply_field_fx_settings() -> void:
 	var rows := $HUD/ImpactFxPanel/Rows
-	_rifle.fx.configure(_neon_combat_fx, FIELD_PALETTES[_equipped_weapon],
-		rows.get_node("Opacity/Slider").value * 0.01, rows.get_node("Duration/Slider").value * 0.01,
-		rows.get_node("RibbonOpacity/Slider").value * 0.01, rows.get_node("DebrisQuality").get_selected_id())
+	if _rifle.fx != null:
+		_rifle.fx.configure(_neon_combat_fx, FIELD_PALETTES[_equipped_weapon],
+			rows.get_node("Opacity/Slider").value * 0.01, rows.get_node("Duration/Slider").value * 0.01,
+			rows.get_node("RibbonOpacity/Slider").value * 0.01, rows.get_node("DebrisQuality").get_selected_id())
 	if _equipped_weapon == Weapon.ROCKET_JUMPER:
 		_apply_rocket_fx_settings(rows)
 

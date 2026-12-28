@@ -77,8 +77,16 @@ func paint_surface():
 	mat.set_shader_parameter("ink_strength",colors[5])
 	mat.set_shader_parameter("plate_scale",.25 if "px32" in args else .125)
 	if mode=="World" and edition=="F" and "old_ground" not in args:
-		mat.set_shader_parameter("ground_motifs",preload("ground_motifs.gd").new().bake())
+		var broad:bool=cover_profile!=null and cover_profile.broad_shoots
+		mat.set_shader_parameter("ground_motifs",preload("ground_motifs.gd").new().bake(broad))
+		mat.set_shader_parameter("broad_shoots",broad)
 		mat.set_shader_parameter("painted_ground",cover_profile.ground_print if cover_profile else 1.)
+		if cover_profile:
+			mat.set_shader_parameter("field_print",cover_profile.field_print)
+			mat.set_shader_parameter("shore_print",cover_profile.shore_print)
+			mat.set_shader_parameter("asphalt_print",cover_profile.asphalt_print)
+			mat.set_shader_parameter("track_blend",cover_profile.track_blend)
+			mat.set_shader_parameter("trail_print",cover_profile.trail_print)
 	var sprigs=0
 	if edition=="F" and mode=="World" and "plain_sprigs" not in args:
 		sprigs=1 if "sprigs" in args else 2
@@ -586,7 +594,19 @@ func upload_survey(plan):
 			print("Track contacts ",stamps," us ",Time.get_ticks_usec()-started)
 			started=Time.get_ticks_usec()
 		var trunks=place_roots(data,raster)
-		if "clean_grove" not in args:print("Orchard pads ",orchard_pads(raster))
+		if "clean_grove" not in args:
+			print("Orchard pads ",orchard_pads(raster))
+			if mode=="World" and not mat.shader.code.contains("#define ROOT_RING"):
+				var pads=preload("res://scripts/lawn_tree_contacts.gd").new()
+				var marked=0
+				for group in flora.catalog.values():
+					for species in [2,3,4,5]:
+						for tree:Transform3D in group.get(species,[]):
+							if kind(tree.origin.x,tree.origin.z)!=13:continue
+							marked+=pads.stamp(raster,offset,top,tree.origin)
+				print("Lawn tree cells ",marked," pair slots ",pads.pairs.size())
+				pads.pairs.resize(pads.LIMIT)
+				for ground in [mat,park]:ground.set_shader_parameter("lawn_pairs",pads.pairs)
 		print("STAIN ",trunks," exceptions ",flora.underfoot.size()," us ",Time.get_ticks_usec()-started)
 	var sheet=ImageTexture.create_from_image(raster)
 	mat.set_shader_parameter("survey",sheet)
@@ -609,7 +629,7 @@ func upload_survey(plan):
 			if mat.shader.code.contains("#define BRUSH"):
 				park.set_shader_parameter("wash_plate",mat.get_shader_parameter("wash_plate"))
 			if mat.get_shader_parameter("ground_motifs"):
-				for key in ["ground_motifs","painted_ground"]:
+				for key in ["ground_motifs","broad_shoots","painted_ground","field_print","shore_print","asphalt_print","track_blend","trail_print"]:
 					park.set_shader_parameter(key,mat.get_shader_parameter(key))
 			for param in ["lawn","shade","seed_head","loam","bedrock","ink_strength","plate_scale","relief"]:
 				park.set_shader_parameter(param,mat.get_shader_parameter(param))

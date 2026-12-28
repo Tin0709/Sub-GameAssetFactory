@@ -2,17 +2,32 @@ extends Resource
 ## Local meadow style. The map supplies the noise fields and the plant
 ## transforms. No bounds, camera, clock, mutable state or texture assets.
 @export_range(0.,1.,.01) var ground_print:=1.
+## Group short grass strokes in pairs on the same 16 px/m ground page.
+@export var broad_shoots:=false
 ## Matte outdoor paths share the terrain's motif page and moving sunlight.
 @export_range(0.,1.,.01) var paving_print:=0.
+## Shared by asphalt on terrain, batched street sections and paved bridge decks.
+@export_range(0.,1.,.01) var asphalt_print:=0.
 @export_range(0.,1.,.01) var paving_clouds:=0.
+@export_range(0.,1.,.01) var exterior_clouds:=0.
+## Pigment on worked and resting land, and shade on the plants above it.
+@export_range(0.,1.,.01) var field_print:=0.
+@export_range(0.,1.,.01) var field_clouds:=0.
+## Blend the same stone clusters across the waterline and soften vertical falls.
+@export_range(0.,1.,.01) var shore_print:=0.
 ## Match the hue of the lower blades to the printed turf, keeping their shade.
 @export_range(0.,1.,.01) var root_pigment:=0.
+## Fade unresolved edge-on grass cards on the orthographic gameplay camera.
+@export_range(0.,1.,.01) var grass_grazing:=0.
 ## Blend the top print over a surveyed grassy riser and shade its foot.
 @export_range(0.,1.,.01) var bank_finish:=0.
 ## Blocky pigment on surveyed rock shelves. Shares the terrain print.
 @export_range(0.,1.,.01) var stone_finish:=0.
 ## Project authored dirt lanes onto the ground of supported sites.
 @export var painted_lanes:=false
+## Sample continuous wheel distances and add patchy clay and gravel on paths.
+@export_range(0.,1.,.01) var track_blend:=0.
+@export_range(0.,1.,.01) var trail_print:=0.
 ## Contrast and turf wrap on stepped wheel tracks when the height mask exists.
 @export_range(0.,1.,.01) var track_relief:=0.
 @export_range(0.,1.,.01) var opening:=0.

@@ -5,9 +5,85 @@
 ## Họa tiết bãi cỏ cho map mới
 
 - Với map Litematica dùng renderer Mobile, chọn preset Rìa rừng ẩm hoặc đặt `meadow_print_strength` trong biome riêng. Mức 0 giữ nền gốc, Rìa rừng ẩm dùng 0,85. Trong gameplay, tìm **Địa hình & cây cỏ → Họa tiết bãi cỏ**. Thanh 100% dùng đúng mức của biome. Thanh 0% tắt họa tiết. Hoàn tác và lưu preset dùng menu hiện có.
+- Nền cỏ và gốc cỏ dùng chung mảng xanh mát xen ngọn vàng. Màu phụ thuộc độ khô và họa tiết theo vị trí, nên hướng bóng vẫn đi theo giờ. Hạ **Họa tiết bãi cỏ** khi nền đã có nhiều chi tiết.
+- Đường đất dùng chung `materials/trail_pigment.gdshaderinc` với The Creek. Khi import, giữ vật liệu `DI_V3_dirt`, `DI_V3_grass_top_0` và thông tin `dirt_*` hoặc `grass_*` trong bảng terrain. Chỉ tô đất lộ trên mặt ngang và phần mép pha đất ở ô cỏ kề cùng cao độ (sai số 2 cm). Không suy ra hướng bánh xe từ ô đất. Map thiếu bảng màu hoặc chỉ có đất bị vùi sẽ bỏ qua bước này. Forest dùng atlas tham chiếu riêng.
 - Map cần vật liệu mặt cỏ thuộc nhóm grass (ground_grade 1). Kiểm tra mặt trên, chân cỏ, hoa, bậc đất và mép đường ở camera gần và xa. Vùng phủ màu bám tọa độ XZ theo mét. Cỏ thấp và thân xanh ở cỏ cao lấy mẫu theo gốc khi có cả bảng màu cỏ và đất. Hoa, đầu hạt và mặt đứng trên map này giữ vật liệu riêng.
 - The Creek có bảng điều khiển riêng trong game ở **F6 → Mặt đất → Họa tiết nền**. The Creek dùng màu theo vùng của bản đồ và còn điều khiển họa tiết trên đường đất, bờ cỏ và đá. Hai hệ thống dùng chung `scripts/meadow_motifs.gd` và `materials/meadow_paint.gdshaderinc`. Mỗi map tạo một tấm 128 × 128 trong bộ nhớ. Không cần xuất texture theo diện tích hay tính lại ánh sáng gián tiếp.
 - Dùng `tests/validate_biome_render_reuse.gd` trên Mobile để kiểm tra đổi giữa Rìa rừng ẩm và Đồng cỏ, thanh chỉnh, hoàn tác, lưu và tải. Dùng `scenes/dev/world/check_meadow_shade.gd` để kiểm tra The Creek.
+
+### Mép bậc cỏ ở góc rộng
+
+Hai shader dùng `meadow_step_height` và `meadow_step_wrap` trong `materials/meadow_paint.gdshaderinc`. Camera trực giao lấy chiều cao chiếu của nửa mét theo tỉ lệ chiều cao khung hình. Hiệu ứng bắt đầu khi bậc nhỏ hơn 3,8% và đạt mức tối đa ở 1,2%. Cận cảnh giữ màu cũ. Ánh sáng, bóng và lớp đất dưới chân bậc tiếp tục hoạt động độc lập.
+
+- The Creek lấy độ phủ từ `bank_finish` và thanh **F6 → Mặt đất → Họa tiết nền**. Cần mặt cỏ có độ sâu tính từ đỉnh bậc. Camera bay phối cảnh vẫn dùng quy luật khoảng cách cũ. Chạy `scenes/dev/world/check_meadow_zoom.gd` với Mobile ở 960 × 540 để kiểm tra cả khi tắt và bật lại.
+- Với Litematica, dùng `meadow_print_strength` và **Họa tiết bãi cỏ**. Cần giữ tên vật liệu cỏ, đất và cao độ của từng ô trong bảng địa hình. Mặt đứng lấy màu cỏ từ ô phía trong mép. Thiếu bảng màu, dùng atlas Forest riêng hoặc đặt mức 0 thì bỏ qua. Không cần bake thêm. Thử ở bậc có cỏ cạnh vách đá, vì map MeadowBiomeReview gốc chỉ có bậc đá.
+
+### Đất nện và đường xe
+
+Trong The Creek, chọn Đường mòn phía tây, Oxbow Lane, Mercer Barn hoặc Rừng thông. Thanh **F6 → Mặt đất → Họa tiết nền** điều chỉnh chung. Để so riêng, dùng hai thông số trong `MeadowCoverProfile` rồi mở lại scene.
+
+- `trail_print` phối đá và đất nện trên mặt ngang đường đất. The Creek dùng 0,82. Hàm `trail_paint` nhận màu nền trước ánh sáng, mẫu từ `turf_ink`, hai giá trị biến thiên theo vùng và độ mòn bánh xe. Lối đi bộ dùng độ mòn bằng 0. Không cần thêm atlas.
+- `track_blend` liên kết các vệt bánh trên mặt đường, The Creek dùng 1. Khi có hai hướng ở một góc cua, tính khoảng cách của cùng một điểm đến từng tim đường rồi mới trộn. Cần survey có ô 1 m, mã 9 hoặc 10 ở R, góc pháp tuyến G từ 1 đến 255 trên khoảng −π đến π, khoảng cách có dấu (B − 128) / 32 m. Đặt G bằng 0 cho đường đi bộ. Tạo lại dữ liệu từ đường của map mới theo `scenes/dev/world/tiles.py`. Không sao chép tọa độ của The Creek.
+
+Cả hai giá trị mặc định bằng 0 khi chưa khai báo. Các map chỉ nhập Litematica chưa có hướng bánh xe. Đừng bật hòa vệt khi chưa có survey tương thích. Chạy `scenes/dev/world/check_track_joins.gd` với Mobile trên GPU, `check_trail.gd -- footprint` và `check_meadow_shade.gd` để kiểm tra. Phép đo tại trung điểm cạnh kiểm tra tính liên tục của khoảng cách ở cự ly gần, không đo màu cuối của mọi texel.
+
+### Vệt đất quanh gốc cây trên bãi cỏ cắt ngắn
+
+Trong The Creek, thử Mill Green ở cự ly gần và toàn cảnh. Chỉ vùng có nét đường trong `lane_chart` dùng cách lấy mẫu của đường. Cỏ ngoài vùng đó dùng cùng họa tiết biến thiên với đồng cỏ. Mặt đường trong sân Holloway vẫn dùng dấu bánh xe riêng.
+
+Với map dùng hệ thống survey của The Creek, gọi `lawn_tree_contacts.gd` sau khi đã ghi địa chỉ sân. Map chọn cây theo danh mục của mình. Chỉ chiếu lên cỏ cùng cao độ, giữ nguyên RGB, vật cản, bóng động và thông tin vật lý. Alpha 101–244 của ô cỏ chứa tâm cách nhau 20 cm. Alpha 245–253 trỏ tới tối đa 9 cặp vị trí tương đối của những ô có hai gốc. Khi đầy bảng, giữ tâm gần giữa ô hơn. Một ô chỉ hiển thị tối đa hai gốc. Đặt cùng `lawn_pairs` trên cả hai vật liệu. Dùng `lawn_roots` từ 0 đến 1 để so riêng hiệu ứng ở gốc cây ven đường. Chế độ thử `root_ring` giữ dữ liệu cũ. Map Litematica chỉ có họa tiết chung sẽ cần dữ liệu vị trí cây để dùng phần tiếp đất này.
+
+Kiểm tra bằng `scenes/dev/world/check_lawn_tree_contacts.gd` ở mặc định và với đối số `clean_grove`. Chạy thêm `check_ground_lanes.gd` và `check_track_contacts.gd` cùng thư mục.
+
+### Cụm lá trên nền và cỏ nhìn nghiêng
+
+The Creek bật `broad_shoots` và `grass_grazing = 1.0` trong `creek_meadow.tres`. Preset mới mặc định tắt cả hai. Đổi preset trước khi dựng bản đồ. Trong game, dùng **F6 → Mặt đất → Họa tiết nền** để so mức in trên đất. Thanh này không điều khiển độ phủ cỏ khi nhìn nghiêng.
+
+- Khi dùng lại họa tiết, tạo một lần bằng `meadow_motifs.gd` với `bake(true)`. Truyền cùng trang và uniform `broad_shoots` cho nền và chân cỏ. Ba trong bốn cụm có nét chính rộng gấp đôi. Chỉ kênh B thay đổi, kể cả nét rơm dùng kênh này trên ruộng. Kiểm tra bãi trống có bóng cây, rìa ruộng và bậc đất khi xoay máy.
+- Với cỏ dùng mipmap độ phủ, thêm `GAF_GRASS_GRAZING` cho biến thể cỏ cần xử lý và truyền `grass_grazing` từ preset. Shader dùng lại đạo hàm UV của atlas để giảm độ phủ khi mặt cỏ vừa bị ép mỏng vừa thiếu pixel. Chỉ tác động camera trực giao trong lượt vẽ màu. Giữ cách xử lý cũ cho camera phối cảnh, bóng đổ và hoa.
+- Chạy `tests/validate_meadow_pattern.gd` và `scenes/dev/world/check_meadow_shade.gd` để kiểm tra các kênh, góc máy, preset và liên kết vật liệu. Map nhập dùng WorldMap vẫn lấy trang nét nhỏ mặc định.
+
+### Giảm lặp trên bãi cỏ rộng
+
+Khi bật họa tiết bãi cỏ, cả hai hệ thống dùng `turf_ink` trong `materials/meadow_paint.gdshaderinc`. Các vùng lấy mẫu lệch nhau theo số nguyên texel và hòa dần ở biên. Dùng XZ của địa hình và gốc cây trước khi tính gió, tính mip theo tọa độ ban đầu. Mặt trên và mép bậc cỏ ở The Creek phải dùng cùng hàm. Phần lối đi và nhựa đường vẫn dùng địa chỉ riêng.
+
+Không cần thêm bản đồ màu hay bake. Mức họa tiết vẫn theo preset biome và thanh điều chỉnh hiện có. Để so riêng cách phân bố trong lúc phát triển, đổi uniform `varied_turf` trên tất cả vật liệu cỏ và nền cùng lúc. Mặc định bật. Chạy `tests/validate_meadow_pattern.gd` với renderer Mobile có thiết bị đồ họa. Bài thử kiểm tra nền mặc định, các hướng lặp cách nhau một hoặc hai lần chiều rộng trang và độ khớp khi dời khung nhìn. Chạy thêm `tests/validate_biome_render_reuse.gd` để kiểm preset và đổi map.
+
+### Mặt đường nhựa và cầu ở The Creek
+
+Đặt `MeadowCoverProfile.asphalt_print` cho từng biome. The Creek dùng 0,90. Mức 0 giữ họa tiết cũ của phố và lớp nhựa gốc ở ngoài thị trấn. Thanh **F6 → Họa tiết nền** điều chỉnh chung với đường đất, bờ suối và bãi cỏ. Khi so riêng mặt nhựa, giữ thanh ở 100% và đổi `asphalt_print` trên preset trước khi mở map.
+
+- Dùng lại `materials/asphalt_paint.gdshaderinc` và trang `ground_motifs` theo trục XZ thế giới. Màu trả về là hệ số tương đối. Terrain áp dụng trước khi đổi sang tuyến tính và trước khi sơn vạch. Street Kit dùng bình phương hệ số trên màu tuyến tính của vật liệu. Giữ riêng vệt lốp, chỗ vá và cốt đường do bản đồ cung cấp.
+- Bộ dựng của The Creek đánh dấu vật liệu đục qua byte alpha của MultiMesh. Giá trị 231 dành cho đường nhựa, 232 cho tấm lát, 235 cho nền cát, 254 cho mặt cầu nhựa. Map khác chỉ cần phân loại vật liệu tương ứng, giữ nguyên tỉ lệ nét vẽ. Không tô vật liệu gỗ, lan can hoặc vạch kẻ đường. Bản dựng nền xa `foothills` vẫn giữ màu cũ, chi tiết giảm theo kích thước pixel khi thu nhỏ.
+- Chạy `check_meadow_shade.gd` để kiểm tra nhãn sau khi ghép lô và mức preset trên terrain, công viên và phố. Xem đường vào cầu Mill, cầu County 6 và Maple Street ở cả trời quang và có mây.
+
+### Bờ đất và lòng suối ở The Creek
+
+Trong World, mở F6 và chỉnh **Họa tiết nền**. Đặt về 0% để so với nền gốc. `MeadowCoverProfile.shore_print` chỉnh riêng phần bờ và nước. Mức mặc định của The Creek là 0,88. Preset chưa khai báo giữ mức 0.
+
+- Dùng lại `materials/shore_paint.gdshaderinc` với hai kênh R và A của cùng trang họa tiết 16 texel/m. Dùng tọa độ thế giới cho mặt bờ và đáy. Đưa độ ướt, lượng cát, độ nông, sóng và khoảng cách tới bờ vào từ bản đồ riêng. Màu nền thay đổi trước khi thêm bọt nước, gợn chân và ánh trời.
+- Bộ đọc của The Creek nhận bờ loại 3 và 5, nước loại 4 hoặc mã ghép bọt từ 30. Kiểm tra hai cạnh gần nhất trong phạm vi 0,31 m. Không vẽ viền giữa các ô nước có hướng chảy khác nhau. Chỉ điều chỉnh pháp tuyến chiếu sáng của mặt nước đổ đứng có bọt. Giữ nguyên mặt dùng cho độ sâu, chuyển động và va chạm.
+- Kiểm tra bằng `check_shore.gd` và `check_meadow_shade.gd` trong `scenes/dev/world`. Xem cả góc ngược nắng tại Twin Ledges và bờ thoải ở Bến Reed. Map Litematica dùng bộ đọc khác cần tự cung cấp dữ liệu bờ và độ sâu.
+
+### Nền và cây trồng ở đồng ruộng
+
+Chọn **Đồng lúa** hoặc đi tới ruộng cỏ khô Price tại X=255, Z=439 để so sánh. **Họa tiết nền** điều chỉnh cả bờ và đất ruộng. **Bóng mây trên phố và đồng** điều chỉnh mức nhận mây của cây, luống rơm và cuộn rơm. Vẫn dùng khóa `ground/paving_clouds` để tương thích với preset F6 cũ. Giá trị 0 trên thanh này không tắt bầu trời hay bóng trên địa hình.
+
+`MeadowCoverProfile.field_print` và `field_clouds` mặc định 0, The Creek dùng 0,93 và 0,84. Shader `field_paint.gdshaderinc` nhận màu, độ khô, độ mọc lại, luống và đất lộ từ map. Nó dùng chung trang họa tiết 128 × 128 của bãi cỏ. Bộ chuyển của The Creek đọc loại ô 6–8 và 16–19 từ survey. Ô bờ 19 chỉ mượn sắc ở ô lúa, ngô hoặc cỏ khô kề bên. Khi dùng ở bản đồ khác, ánh xạ loại đất theo bản đồ đó, giữ công thức vẽ và hệ tọa độ thế giới. Không cần xuất texture mới theo diện tích.
+
+`harvest_light.gdshaderinc` dùng đồng hồ và vùng mây của SkyDrift. Chỉ giảm phần nắng ước lượng trên vật liệu khuếch tán. Màu trời hắt lại và sương vẫn do hệ ánh sáng chung tính. Rơm xếp luống dùng UV.x 0,3125 và không chuyển động theo gió. Phải kiểm tra chiều tam giác ở cả hai mức chi tiết bằng `check_cereal.gd` nếu chỉnh mặt cắt hay thứ tự đỉnh trong `haymaking.gd`.
+
+### Đường phố dùng Street Kit
+
+Trong The Creek, đến Mill Green hoặc Maple Street. Trong lúc chơi, **F6 → Mặt đất → Họa tiết nền** thay đổi độ rõ của hạt đá và các mảng lát. **Bóng mây trên phố và đồng** chỉnh cả đường, sân, mái, mặt tường hướng nắng và cây trồng. Thử Red Finch và Alder Foods để thấy sự chuyển tiếp qua sân và vỉa hè. Hai thanh độc lập. Thử 16:30, sau đó 22:00 để kiểm tra đèn. Preset cũ lấy mức mây từ profile khi thiếu khóa này.
+
+Với map khác dùng cùng bộ dựng đường, bật `street_daylight` trước khi gọi `patch`. Dùng trang `ground_motifs`, cấp `painted_ground` và hai hệ số `paving_print`, `paving_clouds` của MeadowCoverProfile cho vật liệu sau khi tạo. Đăng ký vật liệu với SkyDrift, đồng bộ `street_day` với mặt đất. Street Kit dùng alpha 0,91 cho nền lát trung tính và 0,922 cho đường cát. Kiểm tra phân loại màu nếu đổi bảng màu. Các tấm phẳng được lập chỉ mục lúc dựng. Dùng `paving_contact.height(xz, sole_y, ground)` cho bóng chân trên mặt lát xoay quanh trục Y. Dốc và cầu riêng cần dữ liệu đỡ chân phù hợp hình học. Không cần bake lại ánh sáng. Map Litematica không sử dụng Street Kit vẫn dùng hệ vật liệu WorldMap.
+
+Với công trình dựng bằng Creek Kit, gọi `lots.collect(plan, valley.mat, valley.cover_profile)` sau khi dựng các căn và trước khi bật SkyDrift. Nếu thêm công trình sau lúc này, cần đăng ký lại khi đổi tập công trình. Vật liệu tầng trên và biến thể hiên vẫn có lưới chiếu sáng riêng. Họa tiết sân dùng chung trang và tọa độ thế giới với đường. Chỉ chọn mặt trên ROAD/STONE ở độ cao sân ngoài nhà, loại bề mặt có hình in. Kiểm tra cao độ cục bộ và hộp nội thất nếu dùng loại nền khác.
+
+`exterior_clouds` trong profile là hệ số nắng ngoài nhà, mặc định 0 cho map mới và 0,78 ở The Creek. Bầu trời có một đồng hồ dùng chung cho các lô. Shader ước lượng phần sáng theo hướng pháp tuyến và cường độ ban ngày trên màu khuếch tán. Trong bóng hình học, một phần ánh sáng môi trường cũng có thể dịu đi. Bỏ qua nội thất, đèn phát sáng và giữ phần phản xạ cộng thêm. Dùng `plain_exteriors` để tách riêng bóng mây công trình, `clear_county` để tắt mây toàn cảnh.
+
+Chạy `scenes/dev/world/check_meadow_shade.gd` và `scenes/dev/world/check_walking_light.gd` trên renderer Mobile. Thêm `-- plain_street` khi mở World để xem lại vật liệu phố cũ, hoặc `-- clear_county` để cô lập tác động của trường mây.
 
 ## Duyệt ánh sáng xuyên suốt ngày đêm
 

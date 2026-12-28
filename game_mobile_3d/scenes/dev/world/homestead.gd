@@ -411,7 +411,10 @@ func add_bay_stop():
 	yaw_stops.append(0.)
 	shots.append([title,width+1.24,1.63,depth-2.,width+1.8,1.,depth-6.1])
 
+const Pocket=preload("pocket.gd")
+var wash_leaves
 func under_roof(f:Vector3)->bool:
+	if wash_leaves and fitted:wash_leaves.approach(self,f)
 	var pt=Vector2(f.x,f.z)
 	var margin=.46 if cover.inside else .0
 	var under=Rect2(-width,-depth,2.*width,2.*depth).grow(margin).has_point(pt)
@@ -875,3 +878,6 @@ func fit():
 		preload("parlour.gd").table(self)
 		at(1.69 if wide else width-.718,0,depth*.531,90. if wide else -90.)
 		crt()
+	if address in LOTS and "open_hall" not in OS.get_cmdline_user_args():
+		wash_leaves=Pocket.new()
+		wash_leaves.install(self)

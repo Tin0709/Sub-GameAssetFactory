@@ -1,8 +1,12 @@
 extends Node3D
 ## Single-round shoulder launcher. One reusable flight and blast per lab.
 signal ground_burst(ground: Dictionary)
+const WAVE_SHADER := preload("res://materials/mechanic_lab_rocket_wave.gdshader")
+const HALO_SHADER := preload("res://materials/mechanic_lab_rocket_halo.gdshader")
+const DEBRIS_SHADER := preload("res://materials/mechanic_lab_rocket_debris.gdshader")
 const WAVE_LIFT := 0.32
 const LABEL := "Rocket Jumper"
+const FLIGHT_SPEED := 18.0
 # Mesh and rigid-arm solver share local grip centers (Y along the barrel).
 const REAR_GRIP := Vector3(0, -0.218, -0.218)
 const FORE_GRIP := Vector3(-0.087, 0.039, -0.208)
@@ -35,6 +39,7 @@ static func prepare_sounds(folder: String, bank: Dictionary) -> bool:
             return false
         clips[cue] = stream
     clips.impact.set_meta(&"lab_space", clips.space)
+    clips.impact.set_meta(&"lab_blast_cover", true)
     Field.Reflections.prepare(clips.impact)
     Field.Reflections.prepare(clips.shoot)
     clips.erase("space")
@@ -90,16 +95,19 @@ static func model() -> Mesh:
         parts.append([sign_i*0.152,0.68,0,0.056,0.08,0.248,4])
         parts.append([0,0.68,sign_i*0.152,0.36,0.08,0.056,5])
         parts.append([sign_i*0.147,-0.23,0.045,0.009,0.25,0.045,3])
+    # One unit cube supplies every hard edge and winding. Reading a fresh
+    # PrimitiveMesh per block can synchronize repeatedly with a busy renderer.
+    var cube := BoxMesh.new().get_mesh_arrays()
+    var vertices: PackedVector3Array = cube[Mesh.ARRAY_VERTEX]
+    var normals: PackedVector3Array = cube[Mesh.ARRAY_NORMAL]
+    var indices: PackedInt32Array = cube[Mesh.ARRAY_INDEX]
     for item in parts:
-        var box:=BoxMesh.new()
-        box.size=Vector3(item[3],item[4],item[5])
-        var origin:=Vector3(item[0],item[1],item[2])
-        var arrays:=box.get_mesh_arrays()
-        for j in arrays[Mesh.ARRAY_INDEX]:
-            var normal: Vector3=arrays[Mesh.ARRAY_NORMAL][j]
-            st.set_normal(normal)
-            st.set_uv(Vector2((item[6]+0.5)/16.,0.5))
-            st.add_vertex(origin+arrays[Mesh.ARRAY_VERTEX][j])
+        var size := Vector3(item[3],item[4],item[5])
+        var origin := Vector3(item[0],item[1],item[2])
+        st.set_uv(Vector2((item[6]+0.5)/16.,0.5))
+        for j in indices:
+            st.set_normal(normals[j])
+            st.add_vertex(origin + vertices[j] * size)
     st.index()
     return st.commit()
 
@@ -188,8 +196,8 @@ const COVER_HEIGHTS := [0.25, 0.55, 0.85]
 func burst(origin: Vector3, candidates, fallback: Vector3, feet):
     var seen := {}
     # All cover samples share this blast's origin and terrain mask.
-    var ray := PhysicsRayQueryParameters3D.create(origin, origin, 1)
-    ray.hit_from_inside = true
+    var floor_top: float = zombies.open_blast_floor_top()
+    var ray: PhysicsRayQueryParameters3D
     for a in candidates:
         if a.health <= 0:
             continue
@@ -203,15 +211,22 @@ func burst(origin: Vector3, candidates, fallback: Vector3, feet):
         if distance_sq >= R * R or seen.has(a):
             continue
         seen[a] = true
-        var space: PhysicsDirectSpaceState3D = a.get_world_3d().direct_space_state
-        var exposed := 0
-        for fraction in COVER_HEIGHTS:
-            ray.to = at_contact + Vector3.UP * height * fraction
-            if space.intersect_ray(ray).is_empty():
-                exposed += 1
+        # On a verified open floor every ray is clear if both the blast
+        # and the lowest sample are above its conservative upper bound.
+        var exposed := COVER_HEIGHTS.size()
+        if origin.y <= floor_top or at_contact.y + height * COVER_HEIGHTS[0] <= floor_top:
+            if ray == null:
+                ray = PhysicsRayQueryParameters3D.create(origin, origin, 1)
+                ray.hit_from_inside = true
+            var space: PhysicsDirectSpaceState3D = a.get_world_3d().direct_space_state
+            exposed = 0
+            for fraction in COVER_HEIGHTS:
+                ray.to = at_contact + Vector3.UP * height * fraction
+                if space.intersect_ray(ray).is_empty():
+                    exposed += 1
         if exposed == 0:
             continue
-        var w := (1.0 - smoothstep(0.0, R, sqrt(distance_sq))) * exposed / 3.0
+        var w := (1.0 - smoothstep(0.0, R, sqrt(distance_sq))) * exposed / float(COVER_HEIGHTS.size())
         var radial := fallback.slide(Vector3.UP).normalized() if horizontal_sq < 0.000001 else delta.normalized()
         var scale=a.BABY_DEATH_LAUNCH_SCALE if a.is_baby else 1.0
         var lift=clampf(1.-(origin.y-at_contact.y)/0.9,0.,1.)
@@ -229,8 +244,11 @@ func burst(origin: Vector3, candidates, fallback: Vector3, feet):
             strength=speed*80./zombies.IMPULSE_PER_STRENGTH
             if travel>=0.01:
                 stagger=a._max_poise if w>0.2 else 0.1
+        # Keep the close blast tumble, but let gravity take over a glancing
+        # kill. The exposed fraction is already included in w.
+        var spin := lerpf(0.48, 1.0, smoothstep(0.0, 0.82, w))
         var strike={"damage":damage,"angle":0.,"strength":strength,
-            "blast_velocity":kick,"stagger":stagger,"push_duration":0.35}
+            "blast_velocity":kick,"blast_spin":spin,"stagger":stagger,"push_duration":0.35}
         zombies.strike_bolt({"position":a.combat_center(),"collider":a,"shot_origin":start},radial,serial,strike,"LabRifleFire")
 
 var zombies
@@ -252,6 +270,19 @@ var ahead:Vector3
 var contact_normal:Vector3
 var serial:int
 var age:=0.
+var _blast_mix_generation := -1
+var _reload_trim_db := 0.0
+
+# Ease the inverse-distance loss beyond the close combat zone. The spatial
+# player still supplies its range fade, direction and moving-listener gain.
+static func blast_lift_db(distance: float) -> float:
+    return minf(10.0, 0.8 * linear_to_db(maxf(1.0, distance / 6.0)))
+
+func reload_trim_db() -> float:
+    if not detonated or _blast_mix_generation != audio.playback_generation:
+        return 0.0
+    return _reload_trim_db * (1.0 - smoothstep(0.21, 0.49, age))
+
 var elapsed:=0.
 var detonated:=false
 var wall_mode:=false
@@ -293,40 +324,7 @@ func setup(group,mixer,view):
     ring.mesh.size=Vector2(6,6)
     ring.position.y=WAVE_LIFT
     mat=ShaderMaterial.new()
-    mat.shader=Shader.new()
-    mat.shader.code="""
-shader_type spatial;
-render_mode unshaded,blend_add,cull_disabled,depth_draw_never;
-uniform float age;
-uniform float wave_gain = 1.;
-#include "res://materials/mechanic_lab_ground_slam_cover.gdshaderinc"
-varying vec2 floor_pos;
-void vertex(){
- floor_pos=VERTEX.xz;
- // Test against opaque geometry without forcing a depth copy on Mobile.
- // Bias only depth, preserving the projected footprint at every camera angle.
- vec4 view_pos=MODELVIEW_MATRIX*vec4(VERTEX,1.);
- vec4 clip=PROJECTION_MATRIX*view_pos;
- view_pos.z=min(view_pos.z+1.225,-0.05);
- vec4 biased=PROJECTION_MATRIX*view_pos;
- clip.z=biased.z/biased.w*clip.w;
- POSITION=clip;
-}
-void fragment(){
- float r=length(floor_pos);
- float edge_width=fwidth(r);
-
- float p=clamp(age/0.32,0.,1.);
- float d=r-(0.22+2.47*(1.-pow(1.-p,2.)));
- if(d>0.85+edge_width || !lab_ground_slam_covers(floor_pos)){discard;}
- float line=1.-smoothstep(0.01,0.044+edge_width,abs(d));
- float glow=exp(-abs(d)*12.);
- float inner=0.3*exp(-abs(d+0.18)*32.);
- ALBEDO=vec3(1.,0.74,0.34)*line+vec3(1.,0.32,0.035)*(glow+inner+0.85*exp(-r*r*1.5-age*15.));
- ALBEDO *= 3.2;
- ALPHA=wave_gain*(1.-smoothstep(0.08,0.32,age));
-}
-"""
+    mat.shader = WAVE_SHADER
     # Above foliage and contact sparks, below combat glyphs.
     mat.render_priority = 100
     ring.material_override=mat
@@ -337,21 +335,7 @@ void fragment(){
     halo.basis=camera.global_basis
     halo.position=Vector3.UP*0.78+halo.basis.z*0.85
     glow=ShaderMaterial.new()
-    glow.shader=Shader.new()
-    glow.shader.code="""
-shader_type spatial;
-render_mode unshaded,blend_add,depth_draw_never,cull_disabled;
-uniform float age;
-uniform vec4 wall_plane = vec4(0.,0.,0.,1.);
-void fragment(){
- vec3 world=(INV_VIEW_MATRIX*vec4(VERTEX,1.)).xyz;
- float clip_wall=smoothstep(0.,0.23,dot(world,wall_plane.xyz)+wall_plane.w);
- float d=length(UV-vec2(0.5));
- float blink=1.-smoothstep(0.015,0.18,age);
- ALBEDO=vec3(3.,1.15,0.13)*exp(-24.*d*d)+vec3(5.,4.,2.)*exp(-115.*d*d)*blink;
- ALPHA=clip_wall*(1.-smoothstep(0.,0.27,age))*(1.-smoothstep(0.31,0.49,d));
-}
-"""
+    glow.shader = HALO_SHADER
     glow.render_priority = 101
     halo.material_override=glow
     fx.add_child(halo)
@@ -363,36 +347,7 @@ void fragment(){
     mm.instance_count=84
     bits.multimesh=mm
     var fire=ShaderMaterial.new()
-    fire.shader=Shader.new()
-    fire.shader.code="""
-shader_type spatial;
-render_mode unshaded;
-#include "res://materials/mechanic_lab_ground_slam_cover.gdshaderinc"
-uniform bool clipped = false;
-uniform vec3 wave_origin;
-void vertex(){
- if(clipped){
-  vec3 pos=MODEL_MATRIX[3].xyz-wave_origin;
-  // Ground dust stays on connected surfaces. Airborne sparks can clear an edge.
-  bool hidden=false;
-  if(COLOR.a==0.0){
-   hidden=!lab_ground_slam_covers(pos.xz);
-  }else{
-   for(int i=0;i<blocker_count;i++){
-    if(lab_unit_solid_occludes(vec3(0.),pos,blocker_axes[3*i],blocker_axes[3*i+1],blocker_axes[3*i+2],i<cylinder_count)){
-     hidden=true;
-     break;
-    }
-   }
-  }
-  if(hidden){VERTEX=vec3(0.);}
- }
-}
-void fragment(){
- float k=0.8+0.4*max(0.,NORMAL.y);
- ALBEDO=COLOR.rgb*k*vec3(4.,2.5,1.6);
-}
-"""
+    fire.shader = DEBRIS_SHADER
 
     debris_material=fire.duplicate() as ShaderMaterial
     bits.material_override=debris_material
@@ -420,6 +375,40 @@ void fragment(){
 
     clear()
 
+# Isolated meshes share the live shader variants without touching the
+# projectile buffers. The halo is fully faded and the trail has no area.
+func make_halo_sample() -> MeshInstance3D:
+    var sample := MeshInstance3D.new()
+    sample.name = "RocketHaloPipelineSample"
+    sample.mesh = halo.mesh
+    var material := glow.duplicate() as ShaderMaterial
+    material.set_shader_parameter("age", 1.0)
+    sample.material_override = material
+    return sample
+
+func make_trail_sample() -> MultiMeshInstance3D:
+    var sample := MultiMeshInstance3D.new()
+    sample.name = "RocketTrailPipelineSample"
+    var batch := MultiMesh.new()
+    batch.transform_format = MultiMesh.TRANSFORM_3D
+    batch.use_colors = true
+    batch.mesh = stream.mesh
+    batch.instance_count = 1
+    batch.set_instance_transform(0, Transform3D(Basis.from_scale(Vector3.ZERO), Vector3.ZERO))
+    batch.custom_aabb = AABB(Vector3.ONE * -0.5, Vector3.ONE)
+    sample.multimesh = batch
+    sample.material_override = debris_material
+    return sample
+
+func make_wave_sample() -> MeshInstance3D:
+    var sample := MeshInstance3D.new()
+    sample.name = "RocketWavePipelineSample"
+    sample.mesh = ring.mesh
+    var material := mat.duplicate() as ShaderMaterial
+    material.set_shader_parameter("wave_gain", 0.0)
+    sample.material_override = material
+    return sample
+
 func clear():
     debris_material.set_shader_parameter("clipped", false)
     _flashing = false
@@ -431,6 +420,8 @@ func clear():
     _children_dirty = true
     _live.clear()
     detonated=false
+    _blast_mix_generation = -1
+    _reload_trim_db = 0.0
     set_physics_process(false)
 
 func _invalidate_children() -> void:
@@ -457,13 +448,35 @@ func _active_view() -> Camera3D:
     var view := get_viewport().get_camera_3d()
     return view if view != null else camera
 
-func launch(origin:Vector3,tip:Vector3,direction:Vector3,id:int):
+# For a downhill shot the runner can pass under the original convergence
+# point. Lead only along the selected lane, once, before the rocket leaves.
+func _downhill_contact(target: Zombie, origin: Vector3, tip: Vector3, direction: Vector3, contact: Vector3) -> Vector3:
+    if direction.y >= -0.001 or not target.is_on_floor():
+        return contact
+    var lane := direction.slide(Vector3.UP).normalized()
+    var closing := -target.get_real_velocity().dot(lane)
+    if closing <= 0.0 or closing >= FLIGHT_SPEED:
+        return contact
+    var center := target.combat_center()
+    var depth := (center - origin).dot(lane)
+    var point := origin + lane * depth
+    point.y = center.y
+    var offset := point - tip
+    var along := offset.dot(lane)
+    if along <= 0.0:
+        return contact
+    # Solve |offset - lane * closing * t| = FLIGHT_SPEED * t.
+    var speed_sq := FLIGHT_SPEED * FLIGHT_SPEED - closing * closing
+    var b := along * closing
+    var time := offset.length_squared() / (sqrt(b * b + speed_sq * offset.length_squared()) + b)
+    return point - lane * minf(closing * time, along * 0.8)
+
+func launch(origin:Vector3,tip:Vector3,direction:Vector3,id:int,barrel_axis := Vector3.ZERO, follow_decline := false):
     clear()
     serial=id
     start=tip
     cursor=tip
     heading=direction
-    ahead=Vector3.UP.cross(heading).normalized()
     _spark_age = 0.0
     _wave_age = 0.0
     age=0.
@@ -474,21 +487,58 @@ func launch(origin:Vector3,tip:Vector3,direction:Vector3,id:int):
     var live=actors()
     var space=get_world_3d().direct_space_state
     var close=cast(space,origin,tip,live)
+    # The shoulder tube sits off the centre line. A narrow corner may
+    # cross the bore while both the chest-to-tip and aim rays are clear.
+    # Only test forward of the shooter, never the flared rear of the tube.
+    if close.is_empty() and not barrel_axis.is_zero_approx():
+        var reach := minf((tip-origin).dot(barrel_axis), TIP.y + 0.85)
+        if reach > 0.001:
+            _cover_query.from = tip - barrel_axis * reach
+            _cover_query.to = tip
+            # At launch both endpoints share a physics tick. Include living
+            # bodies in this existing ray without sweeping the crowd again.
+            _cover_query.collision_mask = 1 | Zombie.LIVING_ZOMBIE_LAYER
+            close = space.intersect_ray(_cover_query)
+            var blocker := close.get("collider") as Zombie
+            if blocker != null and (blocker.health <= 0 or blocker.is_queued_for_deletion()):
+                close = cast(space, _cover_query.from, tip, live)
+            if not close.is_empty() and close.normal.is_zero_approx():
+                close.normal = -barrel_axis
     if not close.is_empty():
         explode(close,live)
     else:
         # Converge to the reticle at the first visible target, then fly freely.
         var aim=cast(space,origin,origin+direction*24.,live)
         var dest:Vector3=aim.get("position",origin+direction*24.)
+        var target := aim.get("collider") as Zombie
+        if target != null:
+            dest = _downhill_contact(target, origin, tip, direction, dest)
+            # At a ledge the muzzle can overhang a short target. Converging
+            # back to its near face would fire behind the tube. Keep a
+            # forward component and let the normal sweep find body or floor.
+            if dest.y < tip.y and direction.y < 0.0:
+                var lane := direction.slide(Vector3.UP).normalized()
+                var depth := (dest - tip).dot(lane)
+                var forward := maxf(0.06, barrel_axis.dot(lane) * 0.32)
+                var minimum := (tip.y - dest.y) * forward
+                if depth < minimum:
+                    dest += lane * (minimum - depth)
         # With no crosshair contact, pitch down towards the end of the lane
         # instead of detonating the rocket at chest height in empty air.
         if aim.is_empty() and absf(direction.y)<0.001:
-            dest.y=origin.y-1.4
+            # The Lab floor stays at y=0 even on the step or during a jump.
+            dest.y = -0.15
         if (dest-tip).dot(direction)>0.05:
             heading=tip.direction_to(dest)
+            # A runner may vanish while the shoulder is still rising. Avoid
+            # sending an empty manual shot sideways out of a lowered tube.
+            if follow_decline and aim.is_empty() and barrel_axis.y < heading.y:
+                var weight := smoothstep(0.0, 0.065, heading.y - barrel_axis.y)
+                heading = heading.slerp(barrel_axis, weight).normalized()
         elif not aim.is_empty():
             explode(aim,live)
     if not detonated:
+        ahead = Vector3.UP.cross(heading).normalized()
         _flashing = true
         fx.global_position = start
         ring.hide()
@@ -510,7 +560,7 @@ func _physics_process(delta):
         draw_blast(age,_active_view().size)
     else:
         var live=actors()
-        var step=minf(distance_left,18.*delta)
+        var step=minf(distance_left,FLIGHT_SPEED*delta)
         var dest=cursor+heading*step
         var impact=cast(get_world_3d().direct_space_state,cursor,dest,live)
         distance_left-=step
@@ -539,7 +589,12 @@ func explode(hit,live):
         if not audio._groups.has(boom):
             audio.slam_landed(cursor)
         else:
-            audio._play_weapon_cue(boom, cursor, -9.0, CombatAudio.WeaponCue.CONTACT)
+            var ear: Vector3 = audio._zombie_listener_position()
+            var lift := blast_lift_db(cursor.distance_to(ear)) if ear.is_finite() else 0.0
+            if audio._play_weapon_cue(boom, cursor, -9.0 + lift, CombatAudio.WeaponCue.CONTACT):
+                # Only soften overlapping mechanical clicks of this launcher.
+                _blast_mix_generation = audio.playback_generation
+                _reload_trim_db = -0.55 * lift
     fx.global_position=cursor
     halo.basis=_active_view().global_basis
     halo.position=Vector3.UP*0.46+halo.basis.z*0.75

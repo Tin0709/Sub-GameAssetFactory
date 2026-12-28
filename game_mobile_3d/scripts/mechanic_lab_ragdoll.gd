@@ -235,6 +235,7 @@ var _tuned_wall_poses: Dictionary[String, Vector3]
 var _baby_handoff_wall_entries: Dictionary[String, Dictionary]
 var joint_span_multiplier := 1.0
 var use_tuned_wall_sweep := false
+var blast_wall_recovery := false
 var use_tuned_floor_support := false
 var use_baby_floor_anchors := false
 var only_lab_floor := false
@@ -463,6 +464,8 @@ func _correct_physical_pose() -> void:
 	# finish this fall with terrain handling, even if the wall goes away.
 	if only_lab_floor and _anchor_terrain_bounds.size() != 1:
 		only_lab_floor = false
+	if blast_wall_recovery and not only_lab_floor and frame - _launch_frame <= Engine.physics_ticks_per_second / 2:
+		_recover_blast_head_contact()
 	# Restore the original solver limit before reaching a wall or floor edge.
 	if _tuned_launch_footprint.has_volume():
 		var chest: PHYSICAL_PART = bodies.Chest
@@ -4936,6 +4939,26 @@ func _head_clear_of_terrain(head: PhysicalBone3D, pose: Transform3D) -> bool:
 		if bounds.intersects(obstacle):
 			return false
 	return true
+
+func _recover_blast_head_contact() -> void:
+	var head: PhysicalBone3D = bodies.Head
+	var state := PhysicsServer3D.body_get_direct_state(head.get_rid())
+	if state == null or _head_clear_of_terrain(head, state.transform):
+		return
+	# A blast can drive the rotating head into stone before the first
+	# manifold, even on ascent. Leave shallow contact for the native solver.
+	var points := _terrain_contact_points(head, state, Vector3.ZERO)
+	var deepest := 0.035
+	var correction := Vector3.ZERO
+	for i in range(0, points.size(), 2):
+		var offset := points[i + 1] - points[i]
+		var depth := offset.length()
+		if depth <= deepest or absf(offset.y) >= MAX_WALL_NORMAL_Y * depth:
+			continue
+		deepest = depth
+		correction = offset.normalized() * minf(depth - 0.015, TERRAIN_MAX_RECOVERY_SHIFT)
+	if not correction.is_zero_approx():
+		_try_terrain_translation(correction, head)
 
 func _recover_leading_head_wall_overlap() -> void:
 	var head: PhysicalBone3D = bodies.Head

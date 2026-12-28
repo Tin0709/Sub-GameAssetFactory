@@ -5,12 +5,21 @@
 [resource]
 script = ExtResource("profile")
 ground_print = 1.0
+broad_shoots = true
 paving_print = 0.86
+asphalt_print = 0.9
 paving_clouds = 1.0
+exterior_clouds = 0.78
+field_print = 0.93
+shore_print = 0.88
+field_clouds = 0.84
 root_pigment = 0.57
+grass_grazing = 1.0
 bank_finish = 0.86
 stone_finish = 1.0
 track_relief = 1.0
+track_blend = 1.0
+trail_print = 0.82
 painted_lanes = true
 opening = 0.84
 understory_response = 1.0

@@ -5,7 +5,33 @@ uniform float skin_eye_emission = 0.0;
 instance uniform float desaturation : instance_index(1) = 0.0;
 instance uniform vec2 ledge_shift : instance_index(4) = vec2(0.0);
 
+#ifdef MOSSY_SKIN
+instance uniform bool moss_ground : instance_index(7) = false;
+instance uniform vec4 moss_center : instance_index(5) = vec4(0.0);
+instance uniform vec4 moss_half : instance_index(6) = vec4(0.0);
+#endif
+
 void vertex() {
+#ifdef MOSSY_SKIN
+	if (moss_ground && COLOR.r > 0.5) {
+		float height = (MODEL_MATRIX * vec4(VERTEX, 1.0)).y;
+		float fold = max(0.0, 0.04 - height);
+		vec3 up = transpose(mat3(MODEL_MATRIX))[1];
+		VERTEX += up * (fold * fold / ((fold + 0.034) * max(dot(up, up), 0.0001)));
+	}
+	if (moss_half.y > 0.0 && COLOR.r > 0.5) {
+		vec3 n = vec3(moss_center.w, 0.0, moss_half.w);
+		vec3 p = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz - moss_center.xyz;
+		vec3 side = abs(p) - moss_half.xyz;
+		float edge = max(side.y, dot(side.xz, abs(n.zx)));
+		float gap = dot(p, n) - dot(moss_half.xyz, abs(n));
+		// Ease into contact over 4 cm. Keep a small clearance for grazing views.
+		float fold = max(0.0, 0.04 - gap);
+		fold *= fold / (fold + 0.034);
+		vec3 axis = transpose(mat3(MODEL_MATRIX)) * n;
+		VERTEX += axis * (fold * (1.0 - smoothstep(0.0, 0.07, edge)) / max(dot(axis, axis), 0.0001));
+	}
+#endif
 	// Presentation only. Keep skeleton samples, damage and ragdoll in world space.
 	MODELVIEW_MATRIX[3].xyz += mat3(VIEW_MATRIX) * vec3(ledge_shift.x, 0.0, ledge_shift.y);
 }

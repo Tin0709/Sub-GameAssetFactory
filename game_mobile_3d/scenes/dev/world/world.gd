@@ -2,6 +2,7 @@ extends Node3D
 var lighting=preload("../architecture/study_light.gd").new()
 var street=preload("explore.gd").new()
 var valley=preload("valley.gd").new()
+var lots=preload("lot_finish.gd").new()
 var mill={"paused":false}
 var panel=Label.new()
 var workbench=null
@@ -109,6 +110,7 @@ func _ready():
 	if valley.mat.get_shader_parameter("ground_motifs"):
 		for key in ["ground_motifs","painted_ground"]:
 			street.plan.clay.set_shader_parameter(key,valley.mat.get_shader_parameter(key))
+	if street.plan.street_daylight:lots.collect(street.plan,valley.mat,valley.cover_profile)
 	valley.flora.private_preview(street.player)
 	if valley.cover_profile:set_meadow_opening(valley.cover_profile.opening)
 	camera=street.view

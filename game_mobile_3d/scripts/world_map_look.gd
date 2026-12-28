@@ -58,6 +58,8 @@ var _turf_columns := PackedInt32Array()
 var _turf_header := Vector4.ZERO
 var _turf_direct_lift := 0.
 var _turf_materials: Array[ShaderMaterial] = []
+var _trail_materials: Array[ShaderMaterial] = []
+var _exposed_soil := false
 var travelling_breeze := true
 var oak_crown_wind := true
 var segment_passage_height := true
@@ -325,6 +327,9 @@ func make_material(native: BaseMaterial3D,kind: String) -> ShaderMaterial:
 			_bind_meadow(material)
 			_bind_turf_pool(material)
 			material.set_shader_parameter("portable_turf_direct_lift", _turf_direct_lift)
+		elif _exposed_soil and level._uses_portable_biome() and native.resource_name == "DI_V3_dirt" and material not in _roof_materials:
+			_trail_materials.append(material)
+			_bind_meadow(material)
 		material.set_shader_parameter("texture_contrast",.38 if grade!=3 else .42)
 		material.set_shader_parameter("use_vertex_color",native.vertex_color_use_as_albedo)
 	elif kind.begins_with("leaf"):
@@ -374,6 +379,7 @@ func build_path_map() -> void:
 	var bounds: Dictionary=level.runtime.source_bounds
 	path_map_origin=Vector2(bounds.min[0]+level.runtime.offset[0],bounds.min[2]+level.runtime.offset[2])
 	path_map_size=Vector2(bounds.max[0]-bounds.min[0]+1,bounds.max[2]-bounds.min[2]+1)
+	_exposed_soil = false
 	path_map_image=Image.create(int(path_map_size.x),int(path_map_size.y),false,Image.FORMAT_RGBAF)
 	var tops: Dictionary={}
 	var offset: Array = level.runtime.offset
@@ -398,6 +404,7 @@ func build_path_map() -> void:
 			plant_contacts[key]=2 if entry.kind=="short_grass" else (4 if entry.kind=="tall_grass" else 3)
 	for key: Vector2i in tops:
 		var value: Vector2=tops[key]
+		if value.x == 2.: _exposed_soil = true
 		var mask:=0
 		if value.x>0:
 			for index in directions.size():
@@ -670,6 +677,8 @@ func set_meadow_print(amount: float) -> void:
 		level.geometry.update_terrain_color(&"meadow_page", _meadow_page)
 	for ground in _turf_materials:
 		_bind_meadow(ground)
+	for soil in _trail_materials:
+		_bind_meadow(soil)
 	for grass in _ground_blended_grass:
 		_bind_meadow(grass)
 	level.geometry.update_terrain_color(&"meadow_print", amount)
@@ -963,7 +972,7 @@ func penumbra_receiver_shaders() -> Array[Shader]:
 	return variants
 
 
-func _review_variant(original: Shader, direct: bool, canopy: bool, foliage: bool = false, grove_coverage: bool = false, grove_cue: bool = false, plant_sky: bool = false, portable_irradiance_override: Variant = null, roof_cap: bool = false, roof_leaves: bool = false, turf_receiver: bool = false) -> Shader:
+func _review_variant(original: Shader, direct: bool, canopy: bool, foliage: bool = false, grove_coverage: bool = false, grove_cue: bool = false, plant_sky: bool = false, portable_irradiance_override: Variant = null, roof_cap: bool = false, roof_leaves: bool = false, turf_receiver: bool = false, trail_receiver: bool = false) -> Shader:
 	var terrain_receiver := original in [PRESET.ground_shader, PRESET.cutaway_shader]
 	var portable_irradiance := false
 	if terrain_receiver:
@@ -989,13 +998,15 @@ func _review_variant(original: Shader, direct: bool, canopy: bool, foliage: bool
 	var sole_receiver: bool = terrain_receiver and not spatial and not _flat_lab and stage == 2 \
 		and level._uses_portable_biome() and RenderingServer.get_current_rendering_method() == &"mobile"
 	var turf_shader := _portable_turf_enabled and not direct and not foliage and stage == 2 and (turf_receiver or original == PRESET.cutaway_shader)
-	var meadow: bool = (turf_receiver or original == PRESET.cutaway_shader) and stage == 2 and not _flat_lab \
+	var meadow: bool = (turf_receiver or trail_receiver or original == PRESET.cutaway_shader) and stage == 2 and not _flat_lab \
 		and level._uses_portable_biome() and RenderingServer.get_current_rendering_method() == &"mobile"
 	if not (meadow or turf_shader or sole_receiver or roof_cap or direct or canopy or foliage or filtered_leaves or bounce or terrain_sky or grove_coverage or tree_sky or grove_cue or portable_shelf or portable_irradiance or plant_sky or portable_leaf_lamp): return original
 	var flat_turf := _flat_lab and direct and original == PRESET.ground_shader
 	var key := Vector4i(int(direct), int(canopy), int(foliage), int(filtered_leaves) | (int(bounce) << 1) | (int(terrain_sky) << 2) | (int(spatial)<<3) | (int(grove_coverage) << 4) | (int(tree_sky) << 5) | (int(grove_cue) << 6) | (int(flat_turf) << 7) | (int(portable_shelf) << 8) | (int(portable_irradiance) << 9) | (int(plant_sky) << 10))
 	if meadow:
 		key.w |= 1 << 16
+		if _exposed_soil and terrain_receiver:
+			key.w |= 1 << 17
 	if turf_shader:
 		key.w |= 1 << 15
 	if sole_receiver:
@@ -1013,6 +1024,8 @@ func _review_variant(original: Shader, direct: bool, canopy: bool, foliage: bool
 		var defines := "shader_type spatial;"
 		if meadow:
 			defines += "\n#define GAF_WORLD_MEADOW"
+			if _exposed_soil and terrain_receiver:
+				defines += "\n#define GAF_WORLD_TRAIL"
 		if roof_cap:
 			defines += "\n#define GAF_ROOF_CAP"
 		if canopy:
@@ -1139,7 +1152,8 @@ func _apply_review_shaders() -> void:
 		var tree := leaves and material in _tree_leaves
 		var roof_leaves := leaves and material in _leaf_roofs
 		var target := _review_variant(native, direct, canopy and not leaves, transmit,
-			false, tree, plants.has(material), null, material in _roof_materials, roof_leaves, material in _turf_materials or plant_kind in [0, 2])
+			false, tree, plants.has(material), null, material in _roof_materials, roof_leaves,
+			material in _turf_materials or plant_kind in [0, 2], material in _trail_materials)
 		if target == material.shader: continue
 		var params: Dictionary = {}
 		for row: Dictionary in native.get_shader_uniform_list():
@@ -1147,7 +1161,7 @@ func _apply_review_shaders() -> void:
 		material.shader = target
 		for parameter: String in params:
 			if params[parameter] != null: material.set_shader_parameter(parameter, params[parameter])
-		if material in _turf_materials or material in _ground_blended_grass:
+		if material in _turf_materials or material in _trail_materials or material in _ground_blended_grass:
 			_bind_meadow(material)
 		if leaves:
 			material.set_shader_parameter("leaf_player_lamp", _leaf_player_lamp)

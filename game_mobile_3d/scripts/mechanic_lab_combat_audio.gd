@@ -516,6 +516,9 @@ var _stone_sources: Array[AudioStream] = []
 var _stone_chips: Array[AudioStreamWAV] = []
 var _stone_voices: Array[AudioStreamPlayer3D] = []
 var _stone_next := 0
+const BLAST_COVER_DB := 6.0
+var _blast_tail := false
+var _blast_dry_db := 0.0
 var _space_current: AudioStreamPlayer3D
 var reflections := preload("res://scripts/mechanic_lab_early_reflections.gd").new()
 var _space_previous: AudioStreamPlayer3D
@@ -1818,9 +1821,39 @@ func _finish_weapon_voice(voice: AudioStreamPlayer3D, stream: AudioStream, group
 	if voice.playing:
 		weapon_voice_started.emit(group)
 	if stream.has_meta(&"lab_space"):
-		_play_space(stream.get_meta(&"lab_space"), point, gain, voice.bus)
+		# Match the overlapping dry onset and decay at their splice. Leave
+		# the reflected path independent, as it has its own visibility test.
+		_blast_tail = not preview and stream.has_meta(&"lab_blast_cover")
+		var level := gain
+		if _blast_tail:
+			_blast_dry_db = gain
+			level -= _blast_cover_loss(point, _zombie_listener_position())
+			voice.volume_db = level
+			voice.max_db = level
+		_play_space(stream.get_meta(&"lab_space"), point, level, voice.bus)
 	if not preview and stream.has_meta(&"lab_wall_pulse"):
 		reflections.play(self, stream, point, _zombie_listener_position(), gain, voice.bus)
+
+func _blast_cover_loss(point: Vector3, ear: Vector3) -> float:
+	if mob_sound.walls.is_empty() or not ear.is_finite():
+		return 0.0
+	return BLAST_COVER_DB * mob_sound.cover(point, ear)
+
+func update_listener(delta: float) -> void:
+	var ear := _zombie_listener_position()
+	mob_sound.update(ear, delta)
+	if not _blast_tail:
+		return
+	if not _space_current.playing:
+		_blast_tail = false
+		return
+	# Only follow the current decay. The outgoing voice is owned by its
+	# crossfade tween, even if another shot starts around a corner.
+	var target := _blast_dry_db - _blast_cover_loss(_space_current.global_position, ear)
+	if not is_equal_approx(target, _space_current.volume_db):
+		var level := move_toward(_space_current.volume_db, target, BLAST_COVER_DB * delta / MobSound.FADE_SECONDS)
+		_space_current.volume_db = level
+		_space_current.max_db = level
 
 func _play_space(space: AudioStreamWAV, point: Vector3, gain: float, bus: StringName) -> void:
 	# Start both stems on the same physics tick, outside the shared impact budget.
@@ -1915,6 +1948,7 @@ func _clear_space(keep_late_tail := false) -> void:
 	# the existing pair of voices, while reset and mute still stop both.
 	if keep_late_tail:
 		return
+	_blast_tail = false
 	if _space_fade != null:
 		_space_fade.kill()
 		_space_fade = null

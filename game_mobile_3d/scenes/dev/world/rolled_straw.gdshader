@@ -1,5 +1,6 @@
 shader_type spatial;
 render_mode specular_disabled;
+#include "res://materials/harvest_light.gdshaderinc"
 uniform sampler2D coil:filter_nearest_mipmap,repeat_disable;
 uniform sampler2D fibre:filter_nearest_mipmap,repeat_enable;
 varying vec2 weave;
@@ -21,5 +22,9 @@ void fragment(){
 	vec3 dry=tint*(.72+.32*strand+.29*glint);
 	vec3 core=tint*mix(vec3(.34,.26,.18),vec3(1.42,1.59,1.67),stem);
 	ALBEDO=mix(dry,core,cap)*mix(.58,1.,smoothstep(-.69,-.19,height));
+	if(!IN_SHADOW_PASS && clouds_enabled && field_sun.w>0.){
+		vec3 pos=(INV_VIEW_MATRIX*vec4(VERTEX,1.)).xyz;
+		ALBEDO*=harvest_light(pos,mat3(INV_VIEW_MATRIX)*NORMAL);
+	}
 	ROUGHNESS=.96;
 }

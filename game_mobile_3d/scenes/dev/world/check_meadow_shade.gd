@@ -15,6 +15,54 @@ func settle():
 	for i in 5:await process_frame
 	await RenderingServer.frame_post_draw
 
+func check_paving(w):
+	# Queries may straddle a bucket, rotated junction, or raised walkway.
+	var grid=preload("res://scripts/paving_contact.gd").new()
+	var center=Vector2(-8.,16.)
+	var frame=Transform3D(Basis(Vector3.UP,PI*.25),Vector3(-8.,0.,16.))
+	grid.add(frame,Vector2.ZERO,Vector2(6.,1.),-.03)
+	grid.add(frame,Vector2.ZERO,Vector2(2.,2.),.04)
+	grid.add(frame,Vector2.ZERO,Vector2(2.,2.),1.3)
+	check(is_equal_approx(grid.height(center,0.,-.11),.04),"Top walkable slab")
+	check(is_equal_approx(grid.height(center+Vector2(1.6,-1.6),0.,-.11),-.03),"Rotated street")
+	check(is_equal_approx(grid.height(center+Vector2(1.6,1.6),0.,-.11),-.11),"Outside rotated street")
+	check(is_equal_approx(grid.height(center,0.,.06),.06),"Never lower terrain")
+	var profile=w.meadow_profile
+	var plan=w.street.plan
+	for surface in [w.valley.mat,w.valley.park,plan.clay]:
+		var strength=surface.get_shader_parameter("asphalt_print")
+		check(strength!=null and strength>0. and is_equal_approx(strength,profile.asphalt_print),"Road print profile")
+	# Read the actual opaque batch after packing. Markings and sidewalk
+	# slabs stay out of the asphalt pass, even across a rotated bridge.
+	var roads=0
+	var decks=[]
+	for part in plan.get_children():
+		if not part is MultiMeshInstance3D:continue
+		var mesh=part.multimesh
+		if not mesh or not mesh.mesh or mesh.mesh.material!=plan.clay:continue
+		for i in mesh.instance_count:
+			var tint=mesh.get_instance_color(i)
+			var id=roundi(tint.a*255.)
+			if id==231:
+				roads+=1
+				check(tint.linear_to_srgb().to_html(false) in ["696867",plan.ROAD],"Only asphalt receives road ink")
+			if id==254:
+				var pt=mesh.get_instance_transform(i).origin
+				decks.append(Vector2(pt.x,pt.z))
+	check(roads>0,"Street asphalt batch")
+	for name in ["Cầu Mill","Cầu County 6"]:
+		var site=w.PLACES[name]
+		check(Vector2(site[0],site[1]) in decks,"Road deck "+name)
+	check(Vector2(214,-138) not in decks,"Timber bridge remains unpainted")
+	var street=plan.paving_contact
+	for name in ["Mill Green","Maple Street","Main Street"]:
+		var coords=w.PLACES[name]
+		var pt=Vector2(coords[0],coords[1])
+		var soil=w.valley.visible_ground(pt.x,pt.y)
+		var surface=street.height(pt,0.,soil)
+		check(surface>soil and absf(surface)<.05,"Paving above survey "+name)
+		check(is_equal_approx(w.look.soles._floor_height(pt,0.),surface),"Boot support "+name)
+
 func check_infill(woods):
 	# Compare both layouts in one run. Only the cover weight may change,
 	# even when a tile is streamed five rows at a time.
@@ -56,6 +104,10 @@ func run():
 	current_scene=w
 	await settle()
 	for ground in [w.valley.mat,w.valley.park]:
+		var shore=ground.get_shader_parameter("shore_print")
+		check(shore!=null and shore>0. and is_equal_approx(shore,w.meadow_profile.shore_print),"Shore profile")
+		var field=ground.get_shader_parameter("field_print")
+		check(field!=null and field>0. and is_equal_approx(field,w.meadow_profile.field_print),"Field profile")
 		var rock=ground.get_shader_parameter("stone_print")
 		check(rock!=null and rock>0. and is_equal_approx(rock,w.meadow_profile.stone_finish),"Rock profile")
 		var bank=ground.get_shader_parameter("meadow_bank")
@@ -94,10 +146,36 @@ func run():
 	check(page is Texture2D and page.get_size()==Vector2(128,128) and page.get_image().has_mipmaps(),"Missing print")
 	check(page==w.valley.park.get_shader_parameter("ground_motifs"),"Duplicate print")
 	check(page==w.street.plan.clay.get_shader_parameter("ground_motifs"),"Path print")
+	check_paving(w)
+	var lots=w.lots.surfaces
+	check(lots.has(w.street.plan.market.mat) and lots.has(w.street.plan.station.mat),"Forecourt finishes")
+	for house in w.street.plan.pool:
+		check(lots.has(house.mat),"Missing house finish "+house.name)
+		if house.get("upper"):check(lots.has(house.upper),"Missing loft finish "+house.name)
+	for lot in lots:
+		check(lot.get_shader_parameter("ground_motifs")==page,"Separate lot pattern")
+		check(lot.get_shader_parameter("painted_ground")==panel.paint.value,"Lot paint default")
+	var street=w.street.plan.clay
+	check(panel.sky.visible and street.shader.code.contains("#define GAF_STREET_DAYLIGHT"),"Street daylight")
+	check(is_equal_approx(street.get_shader_parameter("paving_print"),w.meadow_profile.paving_print),"Street pigment")
+	check(panel.sky.value==w.meadow_profile.paving_clouds,"Street shadow default")
+	var crops=[w.valley.flora.mat,w.valley.flora.harvest.straw]
+	panel.sky.value=0.
+	if w.look.drift.running:
+		for crop in crops:check(crop.get_shader_parameter("field_sun").w==0.,"Harvest shade off")
+	for lot in lots:
+		if w.look.drift.running:check(lot.get_shader_parameter("exterior_sun").w==0.,"Lot shade off")
+	check(street.get_shader_parameter("paving_clouds")==0. and panel.paint.value==1.,"Clouds independent of pigment")
 	check(panel.paint.visible and panel.paint.value==1.,"Ground default")
+	for surface in [w.valley.mat,w.valley.park]+blades:
+		check(surface.get_shader_parameter("broad_shoots")==w.meadow_profile.broad_shoots,"Shared meadow strokes")
+	var taper=w.meadow_profile.grass_grazing
+	check(taper>0. and preload("res://scripts/meadow_cover_profile.gd").new().grass_grazing==0.,"Creek opt-in for grazing cards")
 	var pigment=w.meadow_profile.root_pigment
 	check(pigment>0.,"Missing pigment default")
 	for blade in blades:
+		if blade.shader.code.contains("#define GAF_GRASS_COVERAGE_MIPS"):
+			check(is_equal_approx(float(blade.get_shader_parameter("grass_grazing")),taper),"Grass coverage default")
 		check(blade.get_shader_parameter("meadow_pigment")==page,"Blade must share ground texture")
 		check(is_equal_approx(blade.get_shader_parameter("meadow_tint"),pigment),"Root pigment default")
 	check(panel.gap.visible and is_equal_approx(panel.gap.value,w.meadow_profile.opening),"Meadow default")
@@ -110,6 +188,7 @@ func run():
 	panel.paint.value=0.
 	check(w.valley.mat.get_shader_parameter("painted_ground")==0. and w.valley.park.get_shader_parameter("painted_ground")==0.,"Ground off")
 	check(w.street.plan.clay.get_shader_parameter("painted_ground")==0.,"Path off")
+	for lot in lots:check(lot.get_shader_parameter("painted_ground")==0.,"Lot paint off")
 	for blade in blades:check(blade.get_shader_parameter("meadow_tint")==0.,"Root pigment off")
 	panel.action("Hoàn tác")
 	var restored=panel.snapshot()
@@ -125,6 +204,7 @@ func run():
 	panel.paint.value=.57
 	panel.gap.value=.33
 	panel.lantern.value=.28
+	panel.sky.value=.41
 	check(panel.save_preset(file)==OK,"Preset save")
 	panel.toggle.button_pressed=false
 	check(w.valley.mat.get_shader_parameter("grass_bed_shade")==0.,"Soil switch")
@@ -132,6 +212,7 @@ func run():
 	panel.paint.value=.1
 	panel.gap.value=.91
 	panel.lantern.value=.86
+	panel.sky.value=.84
 	check(panel.load_preset(file)==OK and panel.toggle.button_pressed and is_equal_approx(w.grass_shade,.42),"Preset load")
 	check(is_equal_approx(w.valley.mat.get_shader_parameter("painted_ground"),.57),"Ground preset")
 	check(is_equal_approx(w.valley.park.get_shader_parameter("painted_ground"),.57),"Park preset")
@@ -143,11 +224,19 @@ func run():
 	var legacy=ConfigFile.new()
 	legacy.load(file)
 	check(is_equal_approx(w.look.grass_lamp_fill,.28),"Lantern preset")
+	check(is_equal_approx(street.get_shader_parameter("paving_clouds"),.41),"Street cloud preset")
+	for lot in lots:
+		check(is_equal_approx(lot.get_shader_parameter("painted_ground"),.57),"Lot pigment preset")
+		if w.look.drift.running:
+			var expected=street.get_shader_parameter("street_day")*.41*w.meadow_profile.exterior_clouds
+			check(is_equal_approx(lot.get_shader_parameter("exterior_sun").w,expected),"Lot sky preset")
+	legacy.erase_section_key("ground","paving_clouds")
 	legacy.erase_section_key("grass","lantern_fill")
 	legacy.erase_section_key("grass","opening")
 	legacy.save(file)
 	check(panel.load_preset(file)==OK and is_equal_approx(panel.gap.value,panel.defaults.opening),"Previous preset format")
 	check(is_equal_approx(w.look.grass_lamp_fill,panel.defaults.lantern_fill),"Legacy lamp default")
+	check(is_equal_approx(panel.sky.value,panel.defaults.paving_clouds),"Legacy cloud default")
 	legacy.set_value("grass","opening",1.1)
 	legacy.save(file)
 	var before=panel.snapshot()
@@ -158,6 +247,24 @@ func run():
 		for minute in [0,360,420,630,720,840,990,1110,1170,1320,1439]:
 			w.set_hour(minute)
 			await settle()
+			for key in ["clouds_enabled","cloud_field","cloud_shape","cloud_time"]:
+				check(street.get_shader_parameter(key)==w.valley.mat.get_shader_parameter(key),"Sky mismatch "+key)
+			check(street.get_shader_parameter("street_day")==w.valley.mat.get_shader_parameter("day"),"Street day phase")
+			var drift=w.look.drift
+			for crop in crops:
+				check(bool(crop.get_shader_parameter("clouds_enabled"))==drift.running,"Harvest sky enabled")
+				check(crop.get_shader_parameter("cloud_field")==drift.field,"Harvest field")
+				if drift.running:
+					check(crop.get_shader_parameter("cloud_time")==drift.elapsed,"Harvest time")
+					var expected=street.get_shader_parameter("street_day")*panel.sky.value*w.meadow_profile.field_clouds
+					check(is_equal_approx(crop.get_shader_parameter("field_sun").w,expected),"Harvest day phase")
+			for lot in [w.street.plan.market.mat,w.street.plan.station.mat,w.street.plan.pool[0].mat]:
+				check(bool(lot.get_shader_parameter("clouds_enabled"))==drift.running,"Lot sky enabled")
+				check(lot.get_shader_parameter("cloud_field")==drift.field,"Lot field")
+				if drift.running:
+					check(lot.get_shader_parameter("cloud_shape")==street.get_shader_parameter("cloud_shape"),"Lot clouds")
+					var expected=street.get_shader_parameter("street_day")*panel.sky.value*w.meadow_profile.exterior_clouds
+					check(is_equal_approx(lot.get_shader_parameter("exterior_sun").w,expected),"Lot day phase")
 			var weight:float=w.valley.mat.get_shader_parameter("grass_bed_shade")
 			var on=mode!=2 and minute>360 and minute<1110
 			check(is_equal_approx(w.valley.mat.get_shader_parameter("meadow_opening"),panel.defaults.opening),"Changing time altered coverage")

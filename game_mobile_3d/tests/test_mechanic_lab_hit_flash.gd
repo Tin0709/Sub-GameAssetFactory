@@ -1753,13 +1753,24 @@ func check_direct_damage_number_small_view() -> void:
 	check(birth_scale > 1.8 and splash.glyph_scale == 1.0
 		and direct.layout_extent.y > splash.layout_extent.y,
 		"A small zoomed-out viewport grows direct numbers and reserves their larger footprint")
+	var original_lane := direct.layout_offset
 	camera.size = 4.5
 	numbers.add_number(23, Vector3(0.7, 0, -4), Vector3.ZERO)
 	var close_direct: DamageNumbers.DamageNumber = numbers._numbers.back()
 	numbers.present(1.0 / 60.0)
-	check(close_direct.glyph_scale == 1.0 and direct.glyph_scale == birth_scale,
-		"Close hits use the regular size while numbers in flight keep their birth scale")
-	camera.size = 30.0
+	check(close_direct.glyph_scale == 1.0 and direct.glyph_scale == 1.0
+		and direct.glyph_size == close_direct.glyph_size and direct.layout_extent == close_direct.layout_extent,
+		"Returning to close range removes the far boost for old and new hits alike")
+	var lane := close_direct.layout_offset
+	var size := close_direct.glyph_size
+	for zoom in [30.0, 24.0, 16.0, 11.0, 4.5, 30.0, 4.5, 30.0]:
+		camera.size = zoom
+		numbers.present(1.0 / 60.0)
+		var expected := DamageNumbers.direct_glyph_scale(camera)
+		check(close_direct.glyph_size.is_equal_approx(size * expected) and close_direct.layout_offset == lane
+			and splash.glyph_scale == 1.0 and direct.glyph_scale == expected and direct.layout_offset == original_lane
+			and direct.glyph_size == close_direct.glyph_size and direct.layout_extent == close_direct.layout_extent,
+			"Repeated zoom preserves the lane and splash while adapting live direct damage")
 	numbers._numbers.clear()
 	for value in [10, 11, 12]:
 		numbers.add_number(value, Vector3(0, 0, -4), Vector3.ZERO)

@@ -6,10 +6,36 @@ const Look=preload("res://scripts/world_map_look.gd")
 var projector
 var field
 var recipients=[]
+var harvest:Array[ShaderMaterial]=[]
+var exteriors:Array[ShaderMaterial]=[]
+var exterior_key:=Vector4.ZERO
+var exterior_shape:=Vector4.INF
 var running=false
 var frozen=false
 var elapsed=0.
 var eye=Vector3.INF
+
+func bind_exteriors(surfaces):
+	# One clock instead of dirtying every house material on every frame.
+	exteriors.assign(surfaces)
+	for surface in exteriors:
+		surface.set_shader_parameter("cloud_field",field)
+		surface.set_shader_parameter("clouds_enabled",true)
+	if not exteriors.is_empty():
+		RenderingServer.global_shader_parameter_set("gaf_district_cloud_time",elapsed)
+
+func exterior_response(w):
+	if exteriors.is_empty() and harvest.is_empty():return
+	var axis=w.lighting.sun.global_basis.z
+	var day=w.valley.mat.get_shader_parameter("day")
+	var strength=w.street.plan.clay.get_shader_parameter("paving_clouds")
+	var gain=day*strength
+	var sun=Vector4(axis.x,axis.y,axis.z,gain*w.valley.cover_profile.field_clouds)
+	for surface in harvest:surface.set_shader_parameter("field_sun",sun)
+	sun.w=gain*w.valley.cover_profile.exterior_clouds
+	if sun==exterior_key:return
+	exterior_key=sun
+	for surface in exteriors:surface.set_shader_parameter("exterior_sun",sun)
 
 func setup(w):
 	var look=Look.new()
@@ -25,6 +51,13 @@ func setup(w):
 			if surface.shader:recipients.append(surface)
 	if w.street.plan.street_daylight:
 		recipients.append(w.street.plan.clay)
+		if valley and valley.cover_profile and valley.cover_profile.exterior_clouds>0. and "plain_exteriors" not in w.args:
+			bind_exteriors(w.lots.surfaces)
+		if valley and valley.cover_profile and valley.cover_profile.field_clouds>0.:
+			for surface in [valley.flora.mat,valley.flora.harvest.straw]:
+				if surface and surface.shader:
+					harvest.append(surface)
+					recipients.append(surface)
 	recipients.append_array(w.look.walker.surfaces)
 	var v=valley.flora.viewer if valley else null
 	if v:
@@ -52,6 +85,10 @@ func apply(w,record):
 	for mat in recipients:
 		mat.set_shader_parameter("cloud_shape",c[1])
 		if not running:mat.set_shader_parameter("clouds_enabled",true)
+	if not exteriors.is_empty() and exterior_shape!=c[1]:
+		exterior_shape=c[1]
+		for surface in exteriors:surface.set_shader_parameter("cloud_shape",exterior_shape)
+	exterior_response(w)
 	running=true
 
 func tick(dt,position):
@@ -61,6 +98,8 @@ func tick(dt,position):
 		RenderingServer.global_shader_parameter_set("gaf_point_kernel_camera",position)
 	if dt<=0. or frozen:return
 	elapsed+=dt
+	if not exteriors.is_empty():
+		RenderingServer.global_shader_parameter_set("gaf_district_cloud_time",elapsed)
 	for mat in recipients:mat.set_shader_parameter("cloud_time",elapsed)
 
 func stop():
@@ -73,5 +112,16 @@ func stop():
 		mat.set_shader_parameter("clouds_enabled",false)
 		mat.set_shader_parameter("cloud_field",null)
 	recipients.clear()
+	for surface in harvest:surface.set_shader_parameter("field_sun",Vector4.ZERO)
+	harvest.clear()
+	for surface in exteriors:
+		surface.set_shader_parameter("clouds_enabled",false)
+		surface.set_shader_parameter("cloud_field",null)
+		surface.set_shader_parameter("exterior_sun",Vector4.ZERO)
+	if not exteriors.is_empty():
+		RenderingServer.global_shader_parameter_set("gaf_district_cloud_time",0.)
+	exteriors.clear()
+	exterior_key=Vector4.ZERO
+	exterior_shape=Vector4.INF
 	field=null
 	running=false

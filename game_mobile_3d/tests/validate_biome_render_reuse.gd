@@ -707,6 +707,8 @@ func run() -> void:
 	await process_frame
 	if mobile:
 		await check_meadow_irradiance()
+		await process_frame
+		await check_portable_trail()
 	print("BIOME_SHARED_CHECKS ", checks, " failures=", failures)
 	quit(int(not failures.is_empty()))
 
@@ -1199,7 +1201,40 @@ func check_sky_blend(map: Node3D, hour: float) -> void:
 	review.set_hour(saved_hour)
 
 
+func check_portable_trail() -> void:
+	# Same imported geometry as Forest, with a portable palette and no data
+	# from the smaller test layout. Never edit either stored scene.
+	var map = PORTABLE_SCENE.instantiate()
+	map.map_layout_path = "res://assets/maps/world_map/runtime.json"
+	map.terrain_mist_visibility_path = ""
+	map.terrain_irradiance_path = ""
+	map.terrain_penumbra_path = ""
+	root.add_child(map)
+	current_scene = map
+	await process_frame
+	var look = map.look
+	check(map.map_ready and not look._trail_materials.is_empty(), "Exposed path finds soil materials")
+	for item: Array in look.terrain_materials:
+		var mat: ShaderMaterial = item[3]
+		if item[2].resource_name != "DI_V3_dirt":
+			check(mat not in look._trail_materials, "Other materials cannot claim the soil pass")
+		elif mat in look._trail_materials:
+			check(mat.shader.code.contains("#define GAF_WORLD_TRAIL") and mat.get_shader_parameter("meadow_page") == look._meadow_page
+				and mat.get_shader_parameter("path_surface_map") == look.path_map, "Soil shares meadow ink and height survey")
+	if not look._trail_materials.is_empty():
+		var soil: ShaderMaterial = look._trail_materials[0]
+		var cut: ShaderMaterial = map.geometry._make_cutaway_material(soil)
+		check(cut.shader.code.contains("#define GAF_WORLD_TRAIL") and cut.get_shader_parameter("path_surface_map") == look.path_map
+			and cut.get_shader_parameter("meadow_page") == look._meadow_page, "Cutaway preserves soil survey and ink")
+		map.showcase.set_lighting_scale(&"meadow_print", 0.)
+		check(soil.get_shader_parameter("meadow_print") == 0., "Trail slider switches off")
+		map.showcase.set_lighting_scale(&"meadow_print", 1.)
+		check(is_equal_approx(soil.get_shader_parameter("meadow_print"), map.biome_graphics.meadow_print_strength),
+			"Trail slider restores the biome strength")
+	map.free()
+
 func check_meadow_print(map: Node3D) -> void:
+	check(map.look._trail_materials.is_empty(), "Buried dirt does not bind a trail material")
 	var review = map.showcase
 	var slider := review._settings._sliders.get("meadow_print") as HSlider
 	var strength: float = map.biome_controller._profile.meadow_print_strength
