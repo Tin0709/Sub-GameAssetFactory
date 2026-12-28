@@ -35,7 +35,7 @@ func build(grove,id:int)->ArrayMesh:
 	var coords=data[Mesh.ARRAY_TEX_UV]
 	var colors=data[Mesh.ARRAY_COLOR]
 	var points=data[Mesh.ARRAY_VERTEX]
-	var stepped=g.map.cover_profile and g.map.cover_profile.block_planting
+	var stepped=g.map!=null and g.map.cover_profile!=null and g.map.cover_profile.block_planting
 	for index in coords.size():
 		if coords[index].x>.5:continue
 		var c=colors[index]

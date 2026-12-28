@@ -52,6 +52,8 @@ func run():
 	var grove=preload("grove.gd").new()
 	root.add_child(grove)
 	grove.add_child(grove.overview)
+	if "bare_kit" not in OS.get_cmdline_user_args():
+		grove.map={"cover_profile":preload("res://assets/graphics/biomes/creek_meadow.tres")}
 	grove.bark_pass=true
 	grove.forking="spiral_boughs" not in OS.get_cmdline_user_args()
 	grove.weathered="straight_snag" not in OS.get_cmdline_user_args()
