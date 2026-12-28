@@ -279,9 +279,64 @@ func plant_tray(house):
 		var chip=item.duplicate()
 		chip[0]=house.transform*item[0]
 		chip[3]+=house.rotation.y
-		var key=Vector2i(floori(chip[0].x*.02),floori(chip[0].z*.02))*50
-		if not cells.has(key):cells[key]=[]
-		cells[key].append(chip)
+		add_bed(chip)
+
+# The centre of a metre can fall outside a narrow border. Keep the
+# original root on its soil, but allocate a single owner in that metre.
+var bed_sites:Dictionary={}
+var pending_beds:Array=[]
+var resolved:=false
+
+static func slot(p:Vector3,key:Vector2i)->int:
+	return floori(p.x)-key.x+50*(floori(p.z)-key.y)
+
+static func rank(point:Array)->float:
+	var p:Vector3=point[0]
+	var centre=Vector2(floorf(p.x)+.5,floorf(p.z)+.5)
+	var tier=2 if point[1]>=0 else 1 if point[1]==-2 else 0
+	return tier-Vector2(p.x,p.z).distance_squared_to(centre)
+
+func add_bed(point:Array):
+	var p:Vector3=point[0]
+	var key=Vector2i(floori(p.x/50.),floori(p.z/50.))*50
+	if not cells.has(key):cells[key]=[]
+	cells[key].append(point)
+	# Use the centre of the same 1/16 contact texel as the soil print.
+	# Exact integer positions can otherwise change slots after the rotated
+	# pivot is subtracted and added back through a float32 instance buffer.
+	var seed=point.duplicate()
+	seed[0]=Vector3((floorf(p.x*16.)+.5)/16.,p.y,(floorf(p.z*16.)+.5)/16.)
+	pending_beds.append(seed)
+	resolved=false
+
+# A petal group can straddle a page or the corner of two metres. Settle
+# the small authored list once, independently of terrain streaming order.
+func resolve_beds():
+	if resolved:return
+	resolved=true
+	bed_sites.clear()
+	var accepted:Dictionary={}
+	pending_beds.sort_custom(func(a,b):return rank(a)>rank(b))
+	for point in pending_beds:
+		var p:Vector3=point[0]
+		var root:=Vector2i(floori(p.x),floori(p.z))
+		var key:=Vector2i(floori(p.x/50.),floori(p.z/50.))*50
+		if not bed_sites.has(key):bed_sites[key]={}
+		var sites:Dictionary=bed_sites[key]
+		var at=slot(p,key)
+		if accepted.has(root):continue
+		# An unfilled slot still belongs to the bed, not the meadow below.
+		sites[at]=[]
+		var clear=true
+		for dx in range(-1,2):
+			for dz in range(-1,2):
+				var other=accepted.get(root+Vector2i(dx,dz))
+				if not other:continue
+				var gap=.74 if point[1]==-2 and other[1]==-2 else .56
+				if Vector2(p.x,p.z).distance_squared_to(Vector2(other[0].x,other[0].z))<gap*gap:clear=false
+		if clear:
+			accepted[root]=point
+			sites[at]=point
 
 func seed_stoop(house,land,points,x,z,role,size,yaw):
 	# Hold the porch envelope clear even on the narrow turning beds.
@@ -350,14 +405,17 @@ func contact(house,atlas):
 		var radius=point[2]*(.37 if point[1]==-2 else .22)
 		atlas.rect(Vector2(p.x,p.z),Vector2.ONE*radius,0.,radius+.28,.69 if point[1]==-2 else .46)
 
-func populate(key,state,viewer):
+func populate(key,state,viewer,sites:Dictionary={}):
 	if not cells.has(key):return
 	var groups=state[0]
+	var row:Array=cells[key]
+	if not sites.is_empty():
+		row=row.filter(func(point):return not sites.has(slot(point[0],key)))
 	if viewer and viewer.blades:
 		if state.size()==3:state.append({})
-		viewer.garden(state[3],cells[key])
+		viewer.garden(state[3],row)
 		return
-	for point in cells[key]:
+	for point in row:
 		var id=11 if point[1]==-2 else 4 if point[1]==-1 else 2 if point[1]==1 else 0
 		if not groups.has(id):groups[id]=[]
 		var scale=point[2]*(.75 if id==11 else .81)

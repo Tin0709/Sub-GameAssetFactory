@@ -1085,6 +1085,22 @@ func shrub(groups:Dictionary,p:Vector3,s:float,yaw:float,rim:bool,terrain=null):
 	if not groups.has(kind):groups[kind]=PackedFloat32Array()
 	_layout._add_patch(groups[kind],box,p,roundf(yaw*2./PI)*PI*.5,Vector2(width,height),yaw,0.)
 
+# The low fronds fit between raised edges. Full pasture fans would cross
+# a narrow bed and take the lawn pigment from underneath the planter.
+func bed_plant(groups:Dictionary,pos:Vector3,role:int,yaw:float):
+	if role==-1:
+		if short_fern>=0 or fern_index>=0:
+			plant_fern(groups,short_fern if short_fern>=0 else fern_index,pos,yaw,.82 if short_fern>=0 else .43)
+		else:
+			garden(groups,[[pos,role,.82,yaw]])
+		return
+	var kind:=FIRST_FLOWER+role
+	var box:AABB=_bounds[kind]
+	var h:=.72 if role in [0,1] else .59
+	var size:=Vector2(h*maxf(box.size.x,box.size.z)/box.size.y,h)
+	if not groups.has(kind):groups[kind]=PackedFloat32Array()
+	_layout._add_patch(groups[kind],box,pos-Vector3.UP*.018,yaw,size,yaw,0.)
+
 # Single-species borders use the same resident batches as nearby
 # pastures. No bloom lottery in a hand-planted garden.
 func garden(groups,points):

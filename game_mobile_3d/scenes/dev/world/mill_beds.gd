@@ -63,14 +63,11 @@ static func tree(p,x,z,height,spread,species,soil:=SOIL):
 	p.shade(x,z,.39,.39,1.12,.87)
 
 static func plant(p,x,z,role,size,yaw,soil:=SOIL):
-	var cells=p.terrain.flora.borders.cells
-	var key=Vector2i(floori(x/50.),floori(z/50.))*50
-	if not cells.has(key):cells[key]=[]
 	var point=[Vector3(x,soil,z),role,size,yaw]
 	if role==SHRUB:
 		point.append(size*.71)
 		p.shade(x,z,size*.52,size*.52,size*.56,.64)
-	cells[key].append(point)
+	p.terrain.flora.borders.add_bed(point)
 
 static func tuft(p,x,z,turn,flower:=-1,soil:=SOIL):
 	for i in 3:

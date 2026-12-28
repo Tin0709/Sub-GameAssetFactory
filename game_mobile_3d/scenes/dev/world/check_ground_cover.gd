@@ -21,6 +21,8 @@ func run():
 	var tags={}
 	var bad:={}
 	var timings=[]
+	var planted={}
+	var bed_count=0
 	var count:=0
 	var occupied:=PackedByteArray()
 	occupied.resize(valley.span.x*valley.span.y)
@@ -39,19 +41,31 @@ func run():
 		timings.append(Time.get_ticks_usec()-start)
 		count+=1
 		if count%60==0:await process_frame
+		var sites:Dictionary=woods.borders.bed_sites.get(key,{})
+		var seen={}
 		for kind in [0,1,2,3,4,5,6,7,8,11,14,17]:
 			if not state[0].has(kind):continue
 			for tr:Transform3D in state[0][kind]:
 				var p:=tr.origin
 				var index:int=valley.index(p.x,p.z)
-				if absf(p.x-floorf(p.x)-.5)>.001 or absf(p.z-floorf(p.z)-.5)>.001:
+				var slot=woods.borders.slot(p,key)
+				if sites.has(slot):
+					var bed=sites[slot]
+					if bed.is_empty() or kind!=11 or bed[1]!=-2 or not p.is_equal_approx(bed[0]):
+						bad["hedge attachment"]=p
+					if absf(tr.basis.x.length()-.78)>.001 or absf(tr.basis.z.length()-.78)>.001 or absf(tr.basis.y.length()-.83)>.001:
+						bad["hedge size"]=p
+					seen[slot]=true
+				elif absf(p.x-floorf(p.x)-.5)>.001 or absf(p.z-floorf(p.z)-.5)>.001:
 					bad["crop center "+str(kind)]=bad.get("crop center "+str(kind),0)+1
 				if occupied[index]:
 					bad["crop overlap "+str(kind)]=bad.get("crop overlap "+str(kind),0)+1
 				occupied[index]=4
 			crops[kind]=crops.get(kind,0)+state[0][kind].size()
 		for slot in woods.street_feet.get(key,[]):
-			occupied[valley.index(key.x+slot%50,key.y+slot/50)]=1
+			var tree_at=valley.index(key.x+slot%50,key.y+slot/50)
+			if occupied[tree_at]==4:bad["street crop"]=tree_at
+			occupied[tree_at]=1
 		if state.size()<4:continue
 		for kind:int in state[3]:
 			var packed:PackedFloat32Array=state[3][kind]
@@ -65,7 +79,19 @@ func run():
 				var x:=floori(px)
 				var z:=floori(pz)
 				var at:int=valley.index(x,z)
-				if absf(px-x-.5)>.001 or absf(pz-z-.5)>.001:
+				var slot=x-key.x+50*(z-key.y)
+				if sites.has(slot):
+					var bed=sites[slot]
+					var y=packed[i+7]+packed[i+5]*viewer._bounds[kind].position.y+.018
+					var base=Vector3(px,y,pz)
+					if bed.is_empty() or not base.is_equal_approx(bed[0]):
+						bad["bed attachment"]=base
+					elif bed[1]==-1:
+						if not viewer.is_fern(kind):bad["bed frond"]=base
+					elif viewer.flower_stamp(kind)!=bed[1] or absf(packed[i+5]*viewer._bounds[kind].size.y-(.72 if bed[1]<2 else .59))>.001:
+						bad["bed flower"]=base
+					seen[slot]=true
+				elif absf(px-x-.5)>.001 or absf(pz-z-.5)>.001:
 					bad["center"]=bad.get("center",0)+1
 				if fan:
 					var tag:=floori(packed[i+14])
@@ -88,6 +114,21 @@ func run():
 				else:
 					if occupied[at]:bad["overlap"]=bad.get("overlap",0)+1
 					occupied[at]=3
+		for slot in sites:
+			var bed=sites[slot]
+			if bed.is_empty() or slot in woods.street_feet.get(key,[]):continue
+			if not seen.has(slot):bad["missing bed"]=bed
+			var p:Vector3=bed[0]
+			var root=Vector2i(floori(p.x),floori(p.z))
+			for dx in range(-1,2):
+				for dz in range(-1,2):
+					var other=planted.get(root+Vector2i(dx,dz))
+					if other and p.distance_to(other[0])<(.74 if other[1]==-2 and bed[1]==-2 else .56):
+						bad["bed overlap"]=bed
+			planted[root]=bed
+			bed_count+=1
+	if world.meadow_profile.planted_beds and bed_count==0:bad["empty beds"]=1
+	print("BEDS ",bed_count," roots in ",woods.borders.bed_sites.size()," tiles")
 	for kind in [viewer.shrub_start,viewer.shrub_start+1,viewer.orange_tulip,viewer.short_fern,viewer.broad_fern]:
 		if kind>=0 and not kinds.has(kind):bad["missing "+str(kind)]=1
 	timings.sort()

@@ -216,7 +216,4 @@ func verges():
 			self.seed(at.x+d*cos(spin),at.z+d*sin(spin),ASPHALT,-2 if i<8 else -1,.69+.27*cos(.71*i),spin)
 
 func seed(x,z,y,id,size,turn):
-	var cell=Vector2i(floori(x*.02),floori(z*.02))*50
-	var beds=p.terrain.flora.borders.cells
-	if not beds.has(cell):beds[cell]=[]
-	beds[cell].append([Vector3(x,y,z),id,size,turn])
+	p.terrain.flora.borders.add_bed([Vector3(x,y,z),id,size,turn])

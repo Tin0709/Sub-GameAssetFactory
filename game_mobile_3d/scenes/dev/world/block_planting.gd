@@ -3,7 +3,7 @@ extends RefCounted
 ## and contact page. Never consult a neighbour's streaming or LOD state.
 const SIDE:=50
 
-static func settle(viewer,groups:Dictionary,key:Vector2i,trees:Array,props:Dictionary,terrain,street):
+static func settle(viewer,groups:Dictionary,key:Vector2i,trees:Array,props:Dictionary,terrain,street,beds:Dictionary={}):
 	var taken:=PackedByteArray()
 	taken.resize(SIDE*SIDE)
 	for slot in street:taken[slot]=1
@@ -39,7 +39,31 @@ static func settle(viewer,groups:Dictionary,key:Vector2i,trees:Array,props:Dicti
 			kept+=1
 		if kept==0:props.erase(id)
 		else:row.resize(kept)
-	if groups.is_empty():return
+	# Reserve authored plots before the surrounding meadow is compacted.
+	# Occupied roots and street furniture keep priority over the planters.
+	if beds.is_empty():
+		if not groups.is_empty():compact(viewer,groups,key,taken,terrain)
+		return
+	var chosen:Array=[]
+	for at:int in beds:
+		if taken[at]:continue
+		taken[at]=1
+		if not beds[at].is_empty():chosen.append(beds[at])
+	if not groups.is_empty():compact(viewer,groups,key,taken,terrain)
+	for point in chosen:
+		var role:int=point[1]
+		var pos:Vector3=point[0]
+		var yaw:float=point[3]
+		if role==-2 or not viewer or not viewer.blades:
+			var kind:=11 if role==-2 else 4 if role==-1 else 2 if role==1 else 0
+			if not props.has(kind):props[kind]=[]
+			var turn:=roundf(yaw*2./PI)*PI*.5
+			var scale:=Vector3(.78,.83,.78) if role==-2 else Vector3.ONE
+			props[kind].append(Transform3D(Basis(Vector3.UP,turn).scaled(scale),pos))
+		else:
+			viewer.bed_plant(groups,pos,role,yaw)
+
+static func compact(viewer,groups:Dictionary,key:Vector2i,taken:PackedByteArray,terrain):
 	var order:Array[int]=[]
 	var first:int=viewer.shrub_start
 	if first>=0:order.append_array([first,first+1])

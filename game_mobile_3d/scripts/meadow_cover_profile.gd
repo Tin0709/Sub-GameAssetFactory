@@ -23,6 +23,8 @@ extends Resource
 @export_range(0.,1.,.01) var blade_match:=0.
 ## Centre roots in their supporting square, keep species dimensions and thin by occupancy.
 @export var block_planting:=false
+## Reserve one root per metre on a narrow planter's own soil, even across page seams.
+@export var planted_beds:=false
 ## Metres per leaf block. Zero retains the legacy placement on other maps.
 @export_range(0.,1.,.01) var shrub_block:=0.
 ## Soft ground contact for the two block-aligned 3x3 shrubs. Requires block planting.

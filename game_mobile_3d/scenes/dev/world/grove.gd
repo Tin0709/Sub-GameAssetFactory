@@ -265,11 +265,18 @@ func setup(m,t):
 		batch.begin(Mesh.PRIMITIVE_TRIANGLES)
 		var color=Color(["88ad32","608537","b5b648","96a840","6b832f","a79543","e5b957","87a127","d4be6b","ab8e4c","7d9834","718f36","82826b","573923","7b9543","907d68","65783e","7d943e"][k])
 		if k==11:
+			var clipped=printed and map.cover_profile and map.cover_profile.block_planting and map.cover_profile.planted_beds
 			for j in 4:
 				var x=rand()-.5
 				var y=.22+rand()*.18
 				var z=rand()-.5
 				var tint=color.darkened(.27*rand())
+				if clipped:
+					# Two large leaves and two lower shoulders on a common
+					# 1/16 grid. Retain the same random stream for crops.
+					var leaf=[[-1,5,0,12,12,12],[2,10,0,10,6,10],[-5,7,3,6,6,8],[5,4,-4,6,8,6]][j]
+					timber(leaf[0]/16.,leaf[1]/16.,leaf[2]/16.,leaf[3]/16.,leaf[4]/16.,leaf[5]/16.,Color(["415d2d","678d3c","5b8033","537635"][j]),true)
+					continue
 				if not printed:
 					timber(x,y,z,.72,.58,.72,tint)
 					continue
@@ -278,7 +285,8 @@ func setup(m,t):
 			if printed:
 				for j in 4:
 					var a=j*PI*.5+.7
-					Ecology.frond(batch,Vector3(-sin(a)*.16,.61,cos(a)*.16),a,.97,.69,Color("698832"))
+					if clipped:Ecology.frond(batch,Vector3(-sin(a)*.13,.58,cos(a)*.13),a,.47,.31,Color("658536"))
+					else:Ecology.frond(batch,Vector3(-sin(a)*.16,.61,cos(a)*.16),a,.97,.69,Color("698832"))
 		if k==12:
 			Ecology.chip(batch,Vector3.ZERO,Vector3(.66,.37,.49),color,Color("81874f"))
 			Ecology.chip(batch,Vector3(.21,0,.15),Vector3(.31,.154,.245),Color("726e63"),Color("928e79"))
@@ -345,6 +353,8 @@ func timber(x,y,z,w,h,d,col,bush=false):
 	for i in arr[Mesh.ARRAY_INDEX]:
 		var normal=arr[Mesh.ARRAY_NORMAL][i]
 		var point=arr[Mesh.ARRAY_VERTEX][i]
+		if bush and not bark_pass and map and map.cover_profile and map.cover_profile.planted_beds and normal.y==0.:
+			normal=(normal+Vector3.UP*.4*map.cover_profile.shrub_wrap).normalized()
 		batch.set_normal(normal)
 		if bark_pass or bush:batch.set_uv2(Vector2(point.x,point.z) if normal.y else Vector2(point.z if normal.x else point.x,point.y))
 		batch.set_color(c)
@@ -1090,10 +1100,14 @@ func seed_strip(key:Vector2i,state:Array,rows:int=10):
 			ReedBank.landing(self,key,groups)
 		if key==Vector2i(350,300) and map.mode=="World" and "bare_oxbow" not in OS.get_cmdline_user_args():
 			Oxbow.shingle(groups)
-		borders.populate(key,state,viewer)
+		var beds:Dictionary={}
+		if grid and map.cover_profile.planted_beds:
+			borders.resolve_beds()
+			beds=borders.bed_sites.get(key,{})
+		borders.populate(key,state,viewer,beds)
 		if grid:
 			var cards=state[3] if blades and state.size()>3 else {}
-			preload("block_planting.gd").settle(viewer,cards,key,stands.get(key,[]),groups,map,street_feet.get(key,[]))
+			preload("block_planting.gd").settle(viewer,cards,key,stands.get(key,[]),groups,map,street_feet.get(key,[]),beds)
 
 # One shared variant per visible wood batch. Do not split the draw
 # by individual log, or consume RNG from the surrounding forest.

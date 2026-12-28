@@ -52,13 +52,63 @@ func build(grove,id:int)->ArrayMesh:
 				points[index]=points[index].snapped(Vector3.ONE*.125)
 		elif id>=8:coords[index]=Vector2(.125,coords[index].y)
 	data[Mesh.ARRAY_TEX_UV]=coords
-	data[Mesh.ARRAY_VERTEX]=points
 	var full=data[Mesh.ARRAY_INDEX]
+	if stepped:separate_shelves(points,full,coords)
+	data[Mesh.ARRAY_VERTEX]=points
 	var mesh=ArrayMesh.new()
 	var lods={}
 	if core>0:lods[.18]=full.slice(0,core*36)
 	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,data,[],lods)
 	return mesh
+
+# Quantizing two overlapping shelves can leave two different leaf colours
+# competing for the same pixels. Extend only the later shelf at the shared
+# plane, in whole steps. The far mesh is a prefix, so it stays identical.
+func separate_shelves(points:PackedVector3Array,ids:PackedInt32Array,uv:PackedVector2Array):
+	var placed:Array[AABB]=[]
+	var rest=points.duplicate() # Several triangles reuse each corner.
+	var n=0
+	while n<ids.size():
+		var tag=uv[ids[n]].x
+		if tag<-.1 and tag>-.36:
+			var box=AABB(points[ids[n]],Vector3.ZERO)
+			for k in range(n,n+36):box=box.expand(points[ids[k]])
+			var lo=box.position
+			var hi=box.end
+			var changed=true
+			while changed:
+				changed=false
+				for other in placed:
+					if not AABB(lo,hi-lo).intersects(other):continue
+					for axis in 3:
+						if lo[axis]==other.position[axis]:
+							lo[axis]-=.125
+							changed=true
+						if hi[axis]==other.end[axis]:
+							hi[axis]+=.125
+							changed=true
+			placed.append(AABB(lo,hi-lo))
+			for k in range(n,n+36):
+				var i=ids[k]
+				var p=rest[i]
+				for axis in 3:
+					p[axis]=lo[axis] if p[axis]==box.position[axis] else hi[axis]
+				points[i]=p
+		elif tag<-.36:
+			# The centre fruit under a limb hangs from its new bottom
+			# plane. Outer fruit sit on the sides of the limb.
+			var fruit=AABB(points[ids[n]],Vector3.ZERO)
+			for k in range(n,n+36):fruit=fruit.expand(points[ids[k]])
+			var center=fruit.get_center()
+			if maxf(absf(center.x),absf(center.z))<2.:
+				var bottom=INF
+				for leaf in placed:
+					if leaf.intersects(fruit):bottom=minf(bottom,leaf.position.y)
+				if is_finite(bottom):
+					for k in range(n,n+36):
+						var i=ids[k]
+						points[i].y=rest[i].y+(bottom-center.y)-fruit.size.y*.11
+		n+=12 if tag>1.5 else 36
 
 # A broken leader over a living collar. The two primary limbs spring
 # from different heights and planes. End grain only where the bark tore.

@@ -69,6 +69,8 @@ func run():
 			for i in points.size():
 				if uv[i].x<-.1 and uv[i].x>-.36 and not points[i].is_equal_approx(points[i].snapped(Vector3.ONE*.125)):
 					faults+=1
+		var leaves:Array[AABB]=[]
+		var apples:Array[AABB]=[]
 		var boxes=[]
 		var hulls=[]
 		var fruit=0
@@ -97,8 +99,18 @@ func run():
 					if not is_equal_approx(uv[ids[n+j]].x,-.3) or uv[ids[n+j]].y!=0.:faults+=1
 			if uv[ids[n]].x<-.36:
 				fruit+=1
+				apples.append(box)
 				for j in 36:
 					if not is_equal_approx(uv[ids[n+j]].x,-.42) or uv[ids[n+j]].y!=0.:faults+=1
+			if grove.map!=null and uv[ids[n]].x<-.1 and uv[ids[n]].x>-.36:
+				if not box.has_volume():faults+=1
+				for b in leaves:
+					if not box.intersects(b):continue
+					for axis in 3:
+						if box.position[axis]==b.position[axis] or box.end[axis]==b.end[axis]:
+							print("CROWN ",id," coincident shelf ",axis," ",box," ",b)
+							faults+=1
+				leaves.append(box)
 			boxes.append(box)
 			hulls.append(hull(points,ids,n))
 			n+=36
@@ -107,6 +119,17 @@ func run():
 		if low_leaves!=(14 if id>=8 else 0) or fruit!=(12 if id>=8 else 0):
 			print("Tree ",id," unexpected fruit tags ",fruit," or leaf tags ",low_leaves)
 			faults+=1
+		if grove.map!=null:
+			for apple in apples:
+				var visible=0
+				for corner in 8:
+					var covered=false
+					for leaf in leaves:
+						if leaf.has_point(apple.get_endpoint(corner)):covered=true
+					if not covered:visible+=1
+				if visible==0 or visible==8:
+					print("CROWN ",id," buried or detached fruit ",apple)
+					faults+=1
 		for count in [boxes.size(),kit.core]:
 			if not count:continue
 			var loose=range(1,count)
