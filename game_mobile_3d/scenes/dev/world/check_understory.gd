@@ -155,12 +155,12 @@ func check_imprints(v)->int:
 				if not node is MultiMeshInstance3D:continue
 				var mm=node.multimesh
 				var species=viewer._meshes.find(mm.mesh)
-				var bloom=viewer.print_flowers and species>=viewer.FIRST_FLOWER and species<viewer.FIRST_FLOWER+4
-				if species<0 or (species>=viewer.FIRST_FLOWER and species!=viewer.fern_index and not bloom):continue
+				var bloom=viewer.print_flowers and viewer.flower_stamp(species)>=0
+				if species<0 or (species>=viewer.FIRST_FLOWER and not viewer.is_fern(species) and not bloom):continue
 				for i in mm.instance_count:
 					var tr=mm.get_instance_transform(i)
 					var anchor=tr.origin
-					if bloom or species<3 or species==viewer.fern_index:
+					if bloom or species<3 or viewer.is_fern(species):
 						var bounds=viewer._bounds[species]
 						var at=bounds.get_center()
 						at.y=bounds.position.y
@@ -172,7 +172,7 @@ func check_imprints(v)->int:
 						if not flowers.has(idx):flowers[idx]=[]
 						var yaw=atan2(tr.basis.z.x,tr.basis.x.x)
 						var height=tr.basis.y.length()*viewer._bounds[species].size.y
-						flowers[idx].append([p-p.floor(),yaw,height,species-viewer.FIRST_FLOWER])
+						flowers[idx].append([p-p.floor(),yaw,height,viewer.flower_stamp(species)])
 						continue
 					if not roots.has(idx):roots[idx]=[]
 					var alpha=mm.get_instance_custom_data(i).a

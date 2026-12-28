@@ -850,6 +850,11 @@ func tuft(groups:Dictionary,k:int,p:Vector3,s:float,yaw:float,rim:bool,profile:i
 		scale*=.81
 	elif k==4:scale*=.81
 	elif k==14:scale*=.97
+	if support==1 and kind==fern_index and short_fern>=0:
+		var large:=broad_fern>=0 and not rim and (bits&16)!=0 and belt.get_noise_2d(p.x,p.z)>.04
+		var site:=Vector3(floorf(p.x)+.5,p.y,floorf(p.z)+.5)
+		plant_fern(groups,broad_fern if large else short_fern,site,yaw,(2.22 if large else 1.27)*scale)
+		return
 	if cohort!=0:
 		# Keep a short and a medium fan with one woodland accent.
 		if kind!=fern_index:kind=3+absi(cohort)%3+3*((bits>>5)&1)
@@ -988,10 +993,47 @@ func understory(groups:Dictionary,x:int,z:int,y:float,rim:bool,grade:=0):
 		cover=lerpf(1.,local_cover,cover_profile.understory_response)
 	groups[kind].append_array(PackedFloat32Array([c,0.,d,rx,0.,h,0.,y-.03,-d,0.,c,rz,turn,socket,1.,cover]))
 
-func shrub(groups:Dictionary,p:Vector3,s:float,yaw:float,rim:bool):
+# A leaf block is a unit in both verified Plains shrubs. Reserve the
+# entire 3x3 footprint, including across streaming boundaries.
+func shrub_site(terrain,x:int,z:int)->bool:
+	var i:int=terrain.index(x,z)
+	var stride:int=terrain.span.x
+	if i%stride==0 or i%stride==stride-1 or i<stride or i>=terrain.top.size()-stride:return false
+	var bed:float=terrain.top[i]
+	for dz in range(-1,2):
+		var row:int=i+stride*dz
+		for j in range(row-1,row+2):
+			var soil:int=terrain.land[3*j]
+			if (soil>2 and soil!=16 and soil!=18 and soil!=19) or terrain.top[j]!=bed:return false
+			if soil<=2 and terrain.land[3*j+2]>=240:return false
+	return true
+
+func plant_fern(groups:Dictionary,kind:int,p:Vector3,yaw:float,width:float):
+	if kind<0:return
+	var box:AABB=_bounds[kind]
+	var size:=Vector2(width,width*box.size.y/maxf(box.size.x,box.size.z))
+	if not groups.has(kind):groups[kind]=PackedFloat32Array()
+	_layout._add_patch(groups[kind],box,p-Vector3.UP*.018,yaw,size,yaw,0.)
+
+func shrub(groups:Dictionary,p:Vector3,s:float,yaw:float,rim:bool,terrain=null):
 	var seed=hash(Vector2i(floori(p.x),floori(p.z)))
 	var kind=shrub_start+(seed&1)
 	var box: AABB=_bounds[kind]
+	if terrain and cover_profile and cover_profile.shrub_block>0.:
+		var x:=floori(p.x)
+		var z:=floori(p.z)
+		p.x=x+.5
+		p.z=z+.5
+		# Keep breaks in the hedgerows on narrow terraces. Never shrink
+		# an entire three-block crown to fit one square.
+		if not shrub_site(terrain,x,z):
+			var small:=short_fern if short_fern>=0 and (seed&4)!=0 else fern_index
+			plant_fern(groups,small,p,yaw,1.13 if small==short_fern else .61)
+			return
+		var size:=Vector2(maxf(box.size.x,box.size.z),box.size.y)*cover_profile.shrub_block
+		if not groups.has(kind):groups[kind]=PackedFloat32Array()
+		_layout._add_patch(groups[kind],box,p-Vector3.UP*.025,roundf(yaw*2./PI)*PI*.5,size,yaw,0.)
+		return
 	var width=.82 if rim else minf(1.48,.92+s*.44)
 	var height=clampf(width*box.size.y/maxf(box.size.x,box.size.z),.51,.98)
 	if rim:
@@ -1009,6 +1051,10 @@ func garden(groups,points):
 		var role=point[1]
 		var size=point[2]
 		var yaw=point[3]
+		if role==-2 and bushes and cover_profile and cover_profile.shrub_block>0.:
+			# Authored porch beds have less than a block of clearance.
+			plant_fern(groups,short_fern if short_fern>=0 else fern_index,pos,yaw,size)
+			continue
 		var kind=FIRST_FLOWER+role if role>=0 else shrub_start if role==-2 and bushes else 5
 		var box=_bounds[kind]
 		var measure=Vector2(size,size*box.size.y/maxf(box.size.x,box.size.z))
