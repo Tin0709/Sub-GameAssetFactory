@@ -73,17 +73,26 @@ func build(plan):
 			p.box(x,.101,z+s*2.425,1.962,.163,.203,"beb39c")
 			for side in [-1.,1.]:p.box(x+.714*side,.184,z+s*2.425,.092,.009,.118,"655f51")
 		for edge in [-153.22,-123.39]:p.box(edge,.028,z,.109,.014,5.269,PAINT)
-	lay.walk(-151.69,-148.31,8.18,17.94,true)
+	lay.walk(-151.69,-148.31,8.18,19.,true)
 	lay.walk(-151.69,-148.31,-5.,1.91,true)
 	for side in [-1.,1.]:
 		var x=-150.+side*2.286
-		for z in [-.857,11.32]:
+		for z in [11.32]:
 			p.box(x,.049,z,.117,.047,5.961,YELLOW)
 	for i in 9:p.patch(-150.,2.242+i*.69,4.356,.337,PAINT,.028)
 	for z in [1.81,8.191]:
 		p.box(-150.,.045,z,4.64,.046,.142,YELLOW)
 	for x in [-152.41,-147.56]:
-		for z in [-1.11,11.214]:planter(x,z,1.063,5.866)
+		planter(x,11.214,1.063,5.866)
+		for z in [-3.09,.901]:planter(x,z,1.063,1.866)
+		lay.walk(x-.68,x+.68,-2.14,-.06,true)
+	# One-way arrival loop. Paint follows the direction of travel.
+	for row in [[-179.7,-1.],[-121.17,1.]]:
+		var cx=row[0]
+		var sign_z=row[1]
+		p.box(cx,.031,15.47,.224,.018,2.25,PAINT)
+		for side in [-1.,1.]:
+			p.box(cx+.349*side,.033,15.47+.696*sign_z,.212,.021,1.08,PAINT,-.726*side*sign_z)
 	for x in [-166.5,-134.5]:planter(x,-8.09,7.58,2.522)
 	planter(-183.,-13.85,2.11,43.25)
 	planter(-118.62,-39.02,2.673,4.168)

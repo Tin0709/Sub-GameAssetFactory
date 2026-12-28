@@ -2,6 +2,7 @@ extends RefCounted
 ## Interior addresses use one slot per room and fixed centimetre pivots.
 ## Patient flow is separate from the rear linen, lab and staff passage.
 const Med=preload("medical_kit.gd")
+const Kitchen=preload("kitchen_life.gd")
 const SOURCE="../../world/clinic_rooms.gd::"
 const FLOOR=.024
 const PAPER="e4d8b6"
@@ -243,9 +244,13 @@ func observation():
 	Med.poster(k,10.682,10.021,90.,0)
 
 func breakroom():
-	place(-19.997,-11.216,90.)
+	# Anchor the extractor and upper cupboard to the locker partition.
+	# The west windows are full width and the corner table gets both views.
+	place(-12.661,-11.721,-90.)
 	k.furnishing_slot="canteen"
 	k.kitchen(TEAL)
+	k.frame=k.frame.translated_local(Vector3(1.065,.944,-.054))
+	Kitchen.brew(k,RUST)
 	place(-16.371,-12.697)
 	k.table(2.377,1.178,.798)
 	for j in 3:
@@ -255,10 +260,23 @@ func breakroom():
 		k.furnishing_slot="canteen_"+str(j)
 		k.chair(0.,.992)
 		k.mug(-.231,.798,.346,[TEAL,RUST,CREAM][j])
-	Med.water(k,-12.546,-13.432,-90.)
-	Med.clock(k,-12.182,-11.939,-90.)
-	wall_notice(-12.226,-9.376,-90.,"lunch","BREAK",RUST)
-	place(-13.13,-14.242)
+	place(-16.371,-12.697,-8.)
+	k.tag_item("clinic_lunch","Bữa trưa của ca trực","kitchen","canteen","shift",SOURCE+"breakroom")
+	k.box(0.,.809,0.,1.718,.022,.383,"b16d46",k.CLOTH)
+	for side in [-1,1]:k.box(side*.681,.824,0.,.067,.009,.381,PAPER,k.CLOTH)
+	k.box(-.43,.84,0.,.319,.044,.297,PAPER,k.CHINA,.012)
+	for y in [.888,.96]:k.box(-.43,y,0.,.21,.052,.201,"d5a968",k.PACK,.014)
+	k.box(-.43,.924,0.,.223,.022,.213,"81914c",k.PACK)
+	k.box(.369,.972,0.,.233,.304,.18,"d9ab54",k.PACK,.013)
+	k.box(.369,1.163,0.,.235,.079,.115,PAPER,k.PACK)
+	k.box(.369,1.217,0.,.238,.029,.022,RUST,k.PACK)
+	k.box(.369,.988,.097,.163,.127,.02,CREAM,k.PACK)
+	k.box(.369,.988,.111,.078,.071,.011,"b5612e",k.PACK)
+	k.end_item()
+	Med.water(k,-19.558,-7.728,180.)
+	Med.clock(k,-20.606,-8.742,90.)
+	wall_notice(-12.22,-8.523,-90.,"lunch","BREAK",RUST)
+	place(-19.988,-14.603)
 	k.furnishing_slot="day_flowers"
 	k.planter(0.,0.,0.,false)
 

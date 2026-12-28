@@ -60,7 +60,7 @@ func build_lot(id:String,defer_fit:=false):
 		["Điều dưỡng",5.2,1.54,2.98,3.6,1.3,-.72],["Điều trị",14.54,1.61,3.26,17.37,1.12,-1.77],
 		["Theo dõi",15.62,1.55,7.45,16.57,1.22,13.2],["Dãy giường",12.15,1.47,10.37,17.44,1.16,13.5],
 		["Xét nghiệm",5.42,1.55,-9.,6.26,1.21,-14.15],["Kho",12.1,1.5,-7.65,12.6,1.44,-13.82],
-		["Chẩn đoán",17.86,1.53,-8.41,17.75,1.27,-13.4],["Nhà ăn",-16.2,1.52,-8.42,-17.58,1.09,-13.41],
+		["Chẩn đoán",17.86,1.53,-8.41,17.75,1.27,-13.4],["Nhà ăn",-17.31,1.52,-8.42,-15.312,1.111,-12.476],
 		["Tủ đồ",-10.5,1.54,-8.,-11.,1.13,-13.19],["Cửa sau",-.32,1.62,-6.15,.08,1.63,-16.51]]
 
 func stream(nearby:bool):
@@ -209,7 +209,7 @@ func hall_lines():
 			box(1.393*side,.027,pos[0],.112,.006,pos[1],COPPER,TILE)
 		for z in [5.25,-5.925]:
 			box(0,.027,z+side*(1.34 if z>0 else 1.1),41.14,.006,.138,COPPER if z<0 else PORT,TILE)
-			box(14.72*side,.027,z,1.03,.006,.933,"9ebcb3",TILE)
+			if side<0:box(-14.72,.027,z,1.03,.006,.933,"9ebcb3",TILE)
 	# Observation transfer and front reception stay directly accessible.
 	box(8.4,2.73,-.3,.17,.47,2.46,paper,CLOTH)
 	box(8.4,2.42,-.3,.297,.183,2.694,DEEP,METAL,.012)
@@ -513,8 +513,35 @@ func age_lot():
 		for j in 3:box(.611-.051*j,.792+s*(j+1)*.049,.129,.084,.061,.026,PORT,PACK)
 	at(0.,0.,0.)
 
+func wayfinding():
+	# The dogwood from both entry pylons reappears in coloured terrazzo.
+	# Even when a lintel dissolves for Jade the threshold stays readable.
+	at(0.,0.,0.)
+	for p in [[14.6,5.25,PORT],[14.6,-5.925,PORT],[5.1,4.66,DEEP],[15.6,7.49,COPPER],
+			[5.45,-7.96,DEEP],[17.95,-7.96,"455b76"]]:
+		var x=p[0]
+		var z=p[1]
+		box(x,.028,z,1.01,.008,.93,p[2],TILE)
+		box(x,.036,z,.197,.008,.617,CREAM,TILE)
+		for s in [-1,1]:box(x+.215*s,.036,z,.228,.008,.197,CREAM,TILE)
+	# Side markings along the gurney route lead from the ambulance door
+	# to the red treatment bay, leaving the main hall unobstructed.
+	for j in 3:
+		for s in [-1,1]:box(16.13+j*1.638,.029,5.25+.413*s,1.193,.01,.096,PORT,TILE)
+	# A painted exit panel on the inner lintel, with inset corner markers
+	# that still catch skylight after the rest of the clinic loses power.
+	at(0.,0.,-depth)
+	box(0.,2.693,.237,1.532,.428,.096,CREAM,METAL,.012)
+	box(0.,2.693,.296,1.433,.344,.032,"1f4e45",PLASTIC)
+	word("EXIT",0.,2.691,.321,.041,"fffada",.59)
+	for s in [-1,1]:
+		box(1.199*s,.438,.213,.144,.816,.035,DEEP,METAL)
+		for j in 2:box(1.199*s,.226+.193*j,.237,.139,.073,.024,"ffe395",PLASTIC)
+	at(0.,0.,0.)
+
 func fit():
 	fitted=true
 	layer="decor"
+	wayfinding()
 	Rooms.new().furnish(self)
 	at(0.,0.,0.)

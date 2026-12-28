@@ -87,7 +87,9 @@ func round_trip(w,b,player,key,route,index_route):
 		for v in route:
 			var dest=b.to_global(Vector3(v.x,0,v.y))
 			var arrived=false
-			for step in 205:
+			# A 30 m factory aisle exceeds the former 205-frame budget.
+			var distance=Vector2(dest.x-player.position.x,dest.z-player.position.z).length()
+			for step in maxi(205,ceili(distance*19.)+50):
 				var diff=dest-player.position
 				var d=Vector2(diff.x,diff.z)
 				if d.length()<.16:
@@ -112,7 +114,9 @@ func round_trip(w,b,player,key,route,index_route):
 					print(key," BELOW DECK ",phase," ",v," ",player.position)
 					failed=true
 					return
-			if absf(v.y)<4. and (b.cut==false or b.aged!=(phase==1)):
+			# Side exits can be near z=0 yet outside a wide industrial building.
+			var interior=absf(v.x)<b.width-.3 and absf(v.y)<b.depth-.3
+			if (interior and not b.cut) or b.aged!=(phase==1):
 				print(key," visibility mismatch ",phase," at ",v)
 				failed=true
 				return

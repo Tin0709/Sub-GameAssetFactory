@@ -246,6 +246,9 @@ func bake(district,land):
 	var street=[]
 	var pixels:PackedByteArray=land.land.duplicate()
 	for row in district.yards:
+		# These courts have their own paving and spill. A 28 m lawn tile
+		# would be entirely hidden and could evict 12 existing street pages.
+		if row[0]=="Mill-M" or row[0].begins_with("SV-"):continue
 		var b=row[2]
 		var pos:Vector2=row[1]
 		downtown=land.ground(pos.x,pos.y)<-.10 and absf(pos.x)<102. and absf(pos.y)<106.
