@@ -83,12 +83,14 @@ static func promenade(plan):
 var pike_light:SpotLight3D
 var reed_light:SpotLight3D
 var dispatch_light:SpotLight3D
+var waiting_light:SpotLight3D
 var walkway=[]
 var court
 func build(plan):
 	if "dark_counter" not in OS.get_cmdline_user_args():stores(plan)
 	pike_light=plan.get_node_or_null("Pike gauge hood")
 	reed_light=plan.get_node_or_null("Reed lettering")
+	waiting_light=plan.get_node_or_null("Park route 06")
 	dispatch_light=plan.get_node_or_null("Briar dispatch sign")
 	walkway=plan.path_lamps
 	var grid=Image.create(128,64,false,Image.FORMAT_RGBA8 if walkway else Image.FORMAT_RG8)
@@ -169,6 +171,9 @@ func dim(power:float,evening:=0.):
 	if reed_light:
 		reed_light.visible=power>.001
 		reed_light.light_energy=power*.82
+	if waiting_light:
+		waiting_light.visible=power>.001
+		waiting_light.light_energy=power*1.18
 	if dispatch_light:
 		dispatch_light.visible=power>.001
 		dispatch_light.light_energy=power*.57

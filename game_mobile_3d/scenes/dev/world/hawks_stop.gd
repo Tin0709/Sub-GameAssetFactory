@@ -17,6 +17,11 @@ static func build(county):
 	p.sectors={}
 	var start=p.solid.get_child_count()
 	p.frame=home.translated_local(Vector3(20.68,.008,7.72))
+	# Shadow footprint is part of the vehicle batch, including overhang.
+	p.box(0,.004,-.117,1.963,.008,6.948,"51504c")
+	p.box(0,.011,-.12,1.692,.009,6.544,"3a393b")
+	for axle in preload("hawks_bus.gd").AXLES:
+		p.box(0,.009,axle,2.3,.016,.741,"2c2b2b")
 	preload("hawks_bus.gd").build(p)
 	mark(p,start,-1)
 	for s in [-1,1]:
@@ -35,6 +40,34 @@ static func build(county):
 	p.frame=home
 	signage(county)
 	bench(p)
+	# Keep hand-painted shoulders intact. Match the no-growth flag used
+	# along the sheriff's walk only within the driveway and its fringe.
+	var land=p.terrain
+	for z in range(100,108):
+		for x in range(109,117):
+			var idx=land.index(x,z)*3
+			if land.land[idx]<=2:land.land[idx+2]=255
+	p.patch(15.562,10.458,2.957,1.582,"c5b49b",.027)
+	p.patch(15.562,10.628,2.934,.042,"a1937b",.031)
+	if "--old-lamps" not in OS.get_cmdline_user_args():canopy(p)
+
+static func canopy(p):
+	p.box(15.957,2.673,7.727,.419,.162,1.236,"303e40")
+	p.box(15.957,2.579,7.727,.318,.049,1.146,Color(1.,.91,.706,.79))
+	for z in [7.28,8.17]:p.box(15.957,2.554,z,.348,.033,.04,"36464b")
+	var lamp=SpotLight3D.new()
+	lamp.name="Park route 06"
+	lamp.visible=false
+	lamp.light_color=Color("ffd99c")
+	lamp.spot_range=5.29
+	lamp.spot_angle=62.
+	lamp.spot_attenuation=.79
+	lamp.spot_angle_attenuation=.54
+	lamp.distance_fade_enabled=true
+	lamp.distance_fade_begin=22.
+	lamp.distance_fade_length=12.
+	lamp.transform=p.frame.translated_local(Vector3(15.957,2.491,7.727)).rotated_local(Vector3.BACK,.37).rotated_local(Vector3.RIGHT,-PI*.5)
+	p.add_child(lamp)
 
 static func signage(county):
 	var p=county.p
