@@ -3284,7 +3284,10 @@ func take_hit(amount: int, direction: Vector3, launch_impulse: Vector2 = DEFAULT
 					var entry_speed := speed / BABY_DEATH_LAUNCH_SCALE if is_baby else speed
 					var reach := entry_speed * entry_speed / (2.0 * KNOCKBACK_DECELERATION)
 					lock_weight = smoothstep(0.075, 0.24, reach)
-					push_duration = lerpf(0.13, push_duration, lock_weight)
+					# Initial speed is twice travel / duration. Easing duration
+					# with the control lock made weaker grazes launch faster.
+					var duration_weight := clampf(inverse_lerp(0.075, 0.24, reach), 0.0, 1.0)
+					push_duration = lerpf(0.13, push_duration, duration_weight)
 				var scale := speed / (KNOCKBACK_DECELERATION * push_duration)
 				_knockback *= scale
 				if blast_contact and lock_weight > 0.0:
