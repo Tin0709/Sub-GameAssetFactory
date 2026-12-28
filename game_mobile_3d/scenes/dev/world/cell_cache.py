@@ -1,5 +1,6 @@
 """Keep the active survey readable during a rebuild in a second lab."""
 import os
+from pathlib import Path
 from tempfile import NamedTemporaryFile
 
 
