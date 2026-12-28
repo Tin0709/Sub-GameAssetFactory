@@ -353,6 +353,10 @@ func update_houses(point:Vector3,eye:Vector3,follow:bool,overview:=false,warm:=f
 		# Panning the atlas should never furnish houses or enable their bodies.
 		# For flight use height above the local roof, not world elevation.
 		var distance=p.distance_squared_to(row[1])
+		if row[0] in ["SV-T","SV-B"]:
+			# Measure from the nearest aisle rather than the hall centre.
+			var q=(p-row[1]).abs()-Vector2(b.width-10.,b.depth-9.)
+			distance=q.max(Vector2.ZERO).length_squared()
 		if not follow:
 			var above=maxf(0.,point.y-b.position.y-10.)
 			distance+=above*above

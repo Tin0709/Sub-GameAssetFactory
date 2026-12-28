@@ -95,7 +95,7 @@ func _ready():
 	var rebuild=not FileAccess.file_exists(cells)
 	if OS.has_feature("editor") and not rebuild:
 		var stamp=FileAccess.get_modified_time(cells)
-		for script in ["survey.py","tiles.py","parcels.py","alder_run.py","twin_ledges.py","pine_glade.py","oxbow.py","hemlock.py","west_pond.py"]:
+		for script in ["survey.py","tiles.py","parcels.py","alder_run.py","twin_ledges.py","pine_glade.py","oxbow.py","hemlock.py","west_pond.py","station_pad.py"]:
 			if FileAccess.get_modified_time(path+script)>stamp:rebuild=true
 	if rebuild:
 		var builder=ProjectSettings.globalize_path(path+"tiles.py")
@@ -140,7 +140,7 @@ func _ready():
 		if street.plan.community:destinations.append(preload("homestead.gd").MEDICAL_SITE)
 		for lot in destinations:
 			var spec=preload("homestead.gd").recipe(lot[0])
-			var entry=Vector2(spec[13],21.64 if lot[0]=="Mill-M" else 10.5).rotated(-deg_to_rad(lot[3]))+Vector2(lot[1],lot[2])
+			var entry=Vector2(spec[13],21.64 if lot[0]=="Mill-M" else spec[3]+3.5 if lot[0].begins_with("SV-") else 10.5).rotated(-deg_to_rad(lot[3]))+Vector2(lot[1],lot[2])
 			var title=lot[0]+" · "+spec[0]
 			PLACES[title]=[entry.x,entry.y]
 			fronts[title]=deg_to_rad(lot[3])

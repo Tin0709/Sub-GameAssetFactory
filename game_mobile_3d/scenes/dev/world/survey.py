@@ -558,6 +558,8 @@ if not trial:
     east_bank(x,z,h,mat,water,x0,z0,ease)
     from west_pond import shore
     shore(x,z,h,mat,water,flow,x0,z0)
+    from station_pad import terrace
+    terrace(x,z,h,mat,x0,z0,ease)
 # A dry voxel next to a pool must reach its surface even after quantisation.
 wet=mat==4
 rim=nd.maximum_filter(np.where(wet,water,-100.),footprint=nd.generate_binary_structure(2,1))

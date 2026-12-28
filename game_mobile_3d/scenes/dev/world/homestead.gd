@@ -67,6 +67,9 @@ static func rebuilt():
 
 const MEDICAL_SITE=["Mill-M",-150.,-28.,0.,48.]
 const CIVIC={
+	"SV-B":["Valley Boiler House","Nhà lò và đường ống",22.,12.,"stack",2.45,[2.,2.,0.],"none",0,0,"boiler","a4513e","464d50",0.],
+	"SV-W":["Sycamore Valley Machine Shop","Xưởng bảo trì và phụ tùng",14.,9.,"sawtooth",2.35,[2.,2.,1.44],"none",0,0,"repair","a4513e","475458",-9.],
+	"SV-A":["Sycamore Valley • Shift House","Điều hành và nhà ăn ca",16.,10.,"flat",2.8,[3.6,3.6,2.84],"none",0,0,"station_house","a4513e","4a5659",0.],
 	"Mill-M":["Creek Community Clinic","Phòng khám cộng đồng",20.8,15.5,"flat",2.42,[4.23,4.23,4.8],"none",0,0,"clinic","994b39","464f53",0.],
 	"Farm-C":["Holloway Egg House","Nhà gà lấy trứng",4.01,2.59,"lean",1.01,[4.01,4.01,.52],"none",0,0,"layers","a4513e","7e9190",2.5],
 	"Mill-L":["County Sheriff Office","Văn phòng cảnh sát quận",4.08,6.2,"hip",1.44,[4.08,4.08,2.32],"none",0,0,"dispatch","a7644f","3e5058",2.29],
@@ -89,7 +92,7 @@ const CIVIC={
 	"Mill-G":["Pike Tire & Service","Xưởng sửa xe",10.62,6.7,"flat",.6,[10.55,-3.9,2.02],"none",0,0,"garage","ab6454","504f48",-7.],
 	"Mill-D":["June Diner","Quán ăn",7.9,5.,"flat",.62,[1.74,1.74,2.54],"none",0,0,"diner","ab6454","3c4449",0.],
 	"Oak-PO":["Sycamore Fork Post Office","Bưu điện",7.4,5.1,"hip",2.18,[2.63,2.63,2.47],"none",0,0,"postal","a4513e","394450",0.]}
-const CIVIC_SITES=[["Farm-C",151.3,-21.65,0,10.4],["Mill-L",-104.687,.0,0,20.],["Main-B",-84.865,36.636,180,8.636],["Maple-H",26.25,-10.5,-90,8.85],["Park-S",81,108,180,21.],["Farm-G",110,-25,90,10.5],["Six-P",-114,-109,90,9.75],["Farm-S",200,-8.9,-90,11.],["Park-L",-19,70,0,11.],["Mill-B",674,47,180,19.],["Six-W",-64,-108,90,14.5],["Pine-R",-244,-522,0,11.],["Farm-H",-535,65,90,14.],["Farm-F",-432,65,180,14.],["Farm-P",234,297,0,14.],
+const CIVIC_SITES=[["SV-B",-768,-153,0,14.5],["SV-W",-690,-116,0,12.5],["SV-A",-713,-79,0,13.5],["Farm-C",151.3,-21.65,0,10.4],["Mill-L",-104.687,.0,0,20.],["Main-B",-84.865,36.636,180,8.636],["Maple-H",26.25,-10.5,-90,8.85],["Park-S",81,108,180,21.],["Farm-G",110,-25,90,10.5],["Six-P",-114,-109,90,9.75],["Farm-S",200,-8.9,-90,11.],["Park-L",-19,70,0,11.],["Mill-B",674,47,180,19.],["Six-W",-64,-108,90,14.5],["Pine-R",-244,-522,0,11.],["Farm-H",-535,65,90,14.],["Farm-F",-432,65,180,14.],["Farm-P",234,297,0,14.],
 	["Main-W",-18,39,180,11.],["Mill-G",79,-3,0,23.],["Mill-D",-58.5,4,0,16.],["Oak-PO",34,-33,180,12.8],["Pond-F",-474,306,180,10.5],["Mill-Y",-666,-9,0,29.]]
 static func recipe(id):
 	return CIVIC[id] if CIVIC.has(id) else LOTS[id]
