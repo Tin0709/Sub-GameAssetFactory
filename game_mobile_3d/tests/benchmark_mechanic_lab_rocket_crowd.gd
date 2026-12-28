@@ -18,6 +18,12 @@ const COUNT := 100
 ## --peer-shift compares physics and displayed endpoints on the same ticks.
 var audit_shift := false
 var rendered_offsets := 0
+var draw_history := [{}, {}]
+var draw_reversals := [0, 0]
+var draw_pairs := [0, 0]
+var draw_retrace := [0.0, 0.0]
+var draw_variation := [0.0, 0.0]
+var draw_started := false
 var mistimed_offsets := 0
 var displayed_positions := {}
 var displayed_steps := {}
@@ -257,6 +263,7 @@ func run() -> void:
 			timings.append(Time.get_ticks_usec() - before)
 		if impact < 0 and lab._rifle.rocket.detonated:
 			impact = tick
+			draw_started = true
 			for actor in actors:
 				if actor.is_visible_in_tree() and view.is_position_in_frustum(actor.combat_center()):
 					in_view += 1
@@ -350,6 +357,9 @@ func run() -> void:
 		RenderingServer.frame_post_draw.disconnect(check_peer_draw)
 		passed = passed and mistimed_offsets == 0
 		print("PEER_DRAW ", [rendered_offsets, mistimed_offsets])
+		print("DRAW_MOTION ", JSON.stringify({"reversals": draw_reversals, "pairs": draw_pairs,
+			"retrace_m": draw_retrace, "variation_m": draw_variation}))
+		passed = passed and draw_retrace[1] <= draw_retrace[0] + 0.0001
 	if audit_shift:
 		print("PEER_SHIFT ", JSON.stringify({"reversals": displayed_turns, "pairs": displayed_pairs, "max_m": max_shift}))
 		passed = passed and max_shift > 0.0 and max_shift <= 0.012001 \
@@ -378,6 +388,28 @@ func check_peer_draw() -> void:
 			expected = actor._previous_peer_shift.lerp(expected, Engine.get_physics_interpolation_fraction())
 		rendered_offsets += int(not actual.is_zero_approx())
 		mistimed_offsets += int(not actual.is_equal_approx(expected))
+		if not draw_started:
+			continue
+		var point: Vector3 = actor.get_global_transform_interpolated().origin
+		var flat := Vector2(point.x, point.z)
+		# At 120 FPS a non-interpolated mesh can repeat the same physics
+		# sample. Keep genuine stationary ticks, skip only duplicate draws.
+		var tick := Engine.get_physics_frames()
+		if not actor._mesh.is_physics_interpolated_and_enabled() and draw_history[0].has(actor) \
+				and draw_history[0][actor][3] == tick:
+			continue
+		for i in 2:
+			var shown := flat if i == 0 else flat + actual
+			var prev: Array = draw_history[i].get(actor, [shown, Vector2.ZERO, false, -1])
+			var step: Vector2 = shown - prev[0]
+			var prior: Vector2 = prev[1]
+			var reverse := step.dot(prior) < -maxf(0.005 * 0.005, 0.7 * step.length() * prior.length())
+			draw_variation[i] += (step - prior).length()
+			if reverse:
+				draw_reversals[i] += 1
+				draw_pairs[i] += int(prev[2])
+				draw_retrace[i] += minf(step.length(), prior.length())
+			draw_history[i][actor] = [shown, step, reverse, tick]
 
 func sample_display(actor, point: Vector3, tick: int) -> void:
 	var shift: Vector2 = actor._peer_shift
