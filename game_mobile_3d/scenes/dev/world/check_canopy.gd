@@ -65,6 +65,10 @@ func run():
 		var points=data[Mesh.ARRAY_VERTEX]
 		var uv=data[Mesh.ARRAY_TEX_UV]
 		var low=data[Mesh.ARRAY_TEX_UV2]
+		if grove.map!=null:
+			for i in points.size():
+				if uv[i].x<-.1 and uv[i].x>-.36 and not points[i].is_equal_approx(points[i].snapped(Vector3.ONE*.125)):
+					faults+=1
 		var boxes=[]
 		var hulls=[]
 		var fruit=0

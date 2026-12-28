@@ -159,7 +159,13 @@ func run():
 	check(panel.sky.visible and street.shader.code.contains("#define GAF_STREET_DAYLIGHT"),"Street daylight")
 	check(is_equal_approx(street.get_shader_parameter("paving_print"),w.meadow_profile.paving_print),"Street pigment")
 	check(panel.sky.value==w.meadow_profile.paving_clouds,"Street shadow default")
-	var crops=[w.valley.flora.mat,w.valley.flora.harvest.straw]
+	var canopy=w.valley.flora.canopy_mat
+	var plain=preload("res://scripts/meadow_cover_profile.gd").new()
+	check(not plain.crown_clouds and plain.crown_wind==0. and plain.crown_wrap==0.,"Tree effects opt in")
+	check(w.meadow_profile.crown_clouds and w.meadow_profile.crown_wrap>0. and w.meadow_profile.crown_wind>0.,"Creek tree defaults")
+	for prop in ["crown_wrap","crown_wind"]:
+		check(canopy.get_shader_parameter(prop)==w.meadow_profile.get(prop),"Tree profile "+prop)
+	var crops=[w.valley.flora.mat,w.valley.flora.harvest.straw,canopy]
 	panel.sky.value=0.
 	if w.look.drift.running:
 		for crop in crops:check(crop.get_shader_parameter("field_sun").w==0.,"Harvest shade off")
@@ -256,6 +262,7 @@ func run():
 				check(crop.get_shader_parameter("cloud_field")==drift.field,"Harvest field")
 				if drift.running:
 					check(crop.get_shader_parameter("cloud_time")==drift.elapsed,"Harvest time")
+					check(crop.get_shader_parameter("cloud_shape")==street.get_shader_parameter("cloud_shape"),"Plants and street sky")
 					var expected=street.get_shader_parameter("street_day")*panel.sky.value*w.meadow_profile.field_clouds
 					check(is_equal_approx(crop.get_shader_parameter("field_sun").w,expected),"Harvest day phase")
 			for lot in [w.street.plan.market.mat,w.street.plan.station.mat,w.street.plan.pool[0].mat]:
