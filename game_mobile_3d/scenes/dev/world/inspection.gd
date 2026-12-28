@@ -185,6 +185,26 @@ func pose(w,entry):
 	w.street.pitch=-asin(diff.normalized().y)
 	w.valley.refresh(w.fly,true)
 const MILL_BLOCK={
+	"june_portrait":[-54.73,1.39,-2.84,-56.29,0.46,-1.85],
+	"june_fold":[-57.21,1.21,-2.82,-58.18,.28,-1.6],
+	"june_path":[-51.03,1.57,-19.85,-57.5,1.28,-22.75],
+	"june_drop":[-48.62,1.42,-5.01,-52,0.32,-10.2],
+	"june_pour":[-57.09,1.6,-8.5,-57,1.39,1],
+	"june_coop":[-58.65,1.32,-4.54,-57.6,0.45,-1.25],
+	"june_sign":[-64,1.79,-14,-60,1.6,1],
+	"june_van":[-66,1.67,-9,-62,1,-5],
+	"june_food":[-59.73,1.26,-7.38,-58.8,0.88,-5.5],
+	"june_cart":[-57.67,1.42,-6.47,-58.88,0.67,-5.4],
+	"june_tins":[-57.65,1.34,-3.42,-58.18,.48,-1.68],
+	"june_return":[-52.01,1.56,-4.9,-54.51,1.39,-2.73],
+	"june_counter":[-59,1.52,-11,-58,1.44,-18],
+	"june_sky":[-56,37,-6,-56,0,-6.1],
+	"june_stop":[-48.8,1.7,16.62,-55,1.22,7.37],
+	"june_ice":[-58,0,-6.79],
+	"june_shop":[-54,1.62,-5.89,-65,1.07,-3.3],
+	"june_bend":[-66,0,-11.3],
+	"june_ivy":[-64,2,-19.5,-59,1,-11],
+	"june_stalls":[-65.69,1.54,-8,-63,1,-15],
 	"june_link":[-78,21,-21,-62,1.5,-3],
 	"june_drive":[-69.18,1.57,20,-69,1,-14],
 	"june_load":[-59,1.56,-10,-56,1,-1.25],
@@ -3093,6 +3113,7 @@ func measure(w,path):
 			if "upper_cost" in w.args:shots=["wells_front","sloan_gate","sloan_path","tricycle","laurel_view","steps_tall","upper_wade","upper_shingle","steps_bar"]
 			if "reed_cost" in w.args:shots=["reed_park","derby","reed_jade","reed_glen","reed_water","reed_ford"]
 			if "station_cost" in w.args:shots=["sv_aerial","sv_civic","sv_dusk","sv_watch","sv_apron","sv_front","sv_fork","sv_motor","sv_roof","sv_link","sv_staff","sv_wash"]
+			if "june_cost" in w.args:shots=["june_sky","june_counter","june_gate","june_park","june_van","june_link","june_stalls","june_drive","june_stop","june_load","sv_civic","june_bend"]
 			if "hemlock_cost" in w.args:shots=["hem_meadow","hem_cross","hem_hill","hem_fly","hem_wide","hem_honey","hem_fan","hem_needle","hem_cutbank"]
 			if "bow_cost" in w.args:shots=["bow_sky","bow_point","bow_swale","bow_bar","bow_gap","bow_pond","bow_loop","bow_beach"]
 			if "distant_cost" in w.args:shots=["dawn_west","dawn_east","dawn_cattle","dawn_terrace","dawn_flight","dawn_oblique","reed_water","street_ref"]

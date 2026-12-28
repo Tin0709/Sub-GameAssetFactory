@@ -172,8 +172,9 @@ var PLACES={
 	"Đường ra phía đông":[1023,24],"Đồi phía bắc":[-105,-543],"Đồng cỏ phía nam":[249,576],"Mill Green":[-36,62],"Maple Street":[14,-21],"Oak Lane":[35,-49],"Alder · Giao hàng":[-27,-35],
 	"Miller & Sons Hardware":[-34,30],"Hollow Creek Pharmacy":[-44,30],"Moonlight Video":[-54,30],
 	"Alder Run":[-626.5,-217.5],"Twin Ledges":[-578.5,-279.5],"Deerlick Glade":[-374.,-493.],"Bến Reed":[655.43,50.33],
-	"Khe Oxbow":[366.5,353.5],"Đồi Hemlock":[741.5,405.5]}
-var fronts={"Khe Oxbow":-1.47,"Đồi Hemlock":-1.84}
+	"Khe Oxbow":[366.5,353.5],"Đồi Hemlock":[741.5,405.5],
+	"Sân Sheriff":[-99.3,14.8],"June · Giao sữa":[-57.09,-6.7]}
+var fronts={"Khe Oxbow":-1.47,"Đồi Hemlock":-1.84,"Sân Sheriff":-1.08,"June · Giao sữa":2.05}
 var initial="Holloway Farm"
 var lens_id=0
 var hud
@@ -254,7 +255,11 @@ const VIEWS=[
 	["Vịnh Oxbow",930,[354.,12.,369.,370.,0.,343.]],
 	["Doi sỏi Oxbow",930,[374.5,347.5,-.76]],
 	["Bến cạn Hemlock",930,[614.,46.,437.,747.,0.,408.]],
-	["Lối qua đồng Hemlock",930,[779.,5.14,415.,731.,1.5,432.]]
+	["Lối qua đồng Hemlock",930,[779.,5.14,415.,731.,1.5,432.]],
+	["Station 1 · Dọc phố",930,[-109.,20.,36.,-84.,2.,0.]],
+	["Xe tuần tra",930,[-93.86,1.61,16.55,-97.38,.96,11.35]],
+	["June · Lối giao hàng",930,[-47.,1.54,-13.,-64.,1.,-9.]],
+	["June · Xe sữa",480,[-66.,1.67,-9.,-62.,1.,-5.]]
 ]
 func choose_lens(index:int):
 	if index<5:

@@ -42,7 +42,10 @@ func build(owner):
 	# All six north-side homes face T intersections, not crossroads.
 	# Link Oak's uninterrupted north walk to the four County 6 houses.
 	p.place(-50.63,-46.75,90.)
-	walk(-40.25,40.25,0.)
+	if p.station_lane() and "bare_june" not in OS.get_cmdline_user_args():
+		# End the high walk before the kitchen vehicle crossing, z -13.6.
+		walk(-33.15,40.25,0.)
+	else:walk(-40.25,40.25,0.)
 	# The original June sits almost at the curb. Pass its east windows
 	# on a narrower path and connect the entrance along the shop windows.
 	p.place(-49.704,7.775,90.)

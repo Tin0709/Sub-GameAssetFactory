@@ -18,6 +18,7 @@ func build(plan):
 	crew()
 	wash()
 	yard()
+	if "bare_june" not in OS.get_cmdline_user_args():preload("june_yard.gd").new().build(p)
 	p.frame=before
 
 func connect_walk():

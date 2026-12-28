@@ -47,6 +47,7 @@ func run():
 		footways(era)
 		departure(era,station)
 		serve(era)
+		await delivery(plan,era,aged)
 		print("ENGINE ",era," arrival ",jade.position," cumulative failures ",failed)
 	print("ENGINE ",count," swept samples, ",failed," failures")
 	quit(int(failed>0))
@@ -98,3 +99,22 @@ func serve(era):
 		path.append(Vector2(-62.36,-3.02)+Vector2.from_angle(PI+i*PI/60.)*6.9)
 	path.append(Vector2(-46.,-9.92))
 	section(era+" kitchen access",path,2.29,5.49,2.41)
+
+func delivery(plan,era,aged):
+	var trail=plan.get_node_or_null("June last delivery")
+	if not trail or trail.visible!=aged:
+		print("ENGINE ",era," missing or wrongly phased kitchen stock")
+		failed+=1
+	# The final metre follows the kitchen staff passage, beside the door leaf.
+	var passage=[Vector2(-50.64,-15.98),Vector2(-50.64,-9.45),Vector2(-57.09,-9.45),Vector2(-57.09,-4.58),Vector2(-57.09,1.47)]
+	if aged:passage.reverse()
+	await walk(passage)
+	var jade=world.street.player
+	jade.requested_run=false
+	for i in 5:await physics_frame
+	if not jade.is_on_floor() or Vector2(jade.position.x,jade.position.z).distance_to(passage.back())>.44:
+		print("ENGINE ",era," kitchen walk stopped at ",jade.position)
+		failed+=1
+	section(era+" June walk",[Vector2(-57.09,-7.),Vector2(-57.09,-1.4)],1.09,.38,1.88,-.13)
+	section(era+" staff car",[Vector2(-63.91,-13.79),Vector2(-63.91,-9.63)],2.09,4.71,1.81)
+	section(era+" east walk",[Vector2(-50.63,-18.),Vector2(-50.63,-5.38)],1.4,.47,1.9,-.08)
