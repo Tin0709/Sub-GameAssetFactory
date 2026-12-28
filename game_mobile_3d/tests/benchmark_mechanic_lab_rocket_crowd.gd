@@ -10,6 +10,8 @@ extends SceneTree
 ## --zoom-out starts at 16 and widens during the pop. Implies --labels.
 ## --zoom-in starts at maximum distance and closes to minimum at 640x360.
 ## --labels uses the gameplay camera. Run at 960x540, fixed 60 FPS, spacing 0.98.
+## --mossy uses a fixed shuffle of all five Mossy skins. --fragile starts
+## every target at 1 HP to stress simultaneous kills without altering blast range.
 const COUNT := 100
 const WINDOW := 75
 # Real elapsed time between physics callbacks. Excludes this script's
@@ -142,7 +144,16 @@ func run() -> void:
 		await physics_frame
 	var group = lab.get_node("Zombies")
 	group._load_baby_assets()
-	group.prepare_mossy_wave()
+	var all_mossy := args.has("--mossy")
+	var fragile := args.has("--fragile")
+	if not group.prepare_mossy_wave():
+		push_error("Mossy assets unavailable")
+		lab.free()
+		quit(2)
+		return
+	if all_mossy:
+		group._trial_skin_rng = RandomNumberGenerator.new()
+		group._trial_skin_rng.seed = 1337
 	group.corpse_lifetime = 5.0
 	var base: Vector3 = player.global_position
 	var center := base + Vector3(0, 0.7, 6.3)
@@ -154,8 +165,10 @@ func run() -> void:
 	for i in COUNT:
 		var pos := base + Vector3((i % 11 - 5) * spacing, 0, 8.0 + floori(i / 11.0) * 0.98)
 		group._spawn_at(pos, base, player, lab.get_node("CombatEffects"), true,
-			i % 9 == 0, i % 5 == 2 and i % 9 != 0)
+			not all_mossy and i % 9 == 0, all_mossy or (i % 5 == 2 and i % 9 != 0))
 		var actor = group.get_child(-1)
+		if fragile:
+			actor.health = 1
 		actors.append(actor)
 		actor._play_loop(actor.IDLE)
 		actor.investigate_shot(base, Engine.get_physics_frames())
@@ -238,9 +251,16 @@ func run() -> void:
 		hits += int(actor._hit_index > 0)
 		duplicates += int(actor._hit_index > 1)
 		dead += int(actor.health <= 0)
+	var mossy_count := 0
+	var variants := {}
+	for actor in actors:
+		if actor.is_mossy:
+			mossy_count += 1
+			variants[actor._mesh.mesh.get_instance_id()] = true
 	var passed := impact >= 55 and tick == impact + WINDOW and in_view == COUNT \
-		and hits > dead and dead > 0 and peak == dead and duplicates == 0 \
-		and samples == (COUNT - hits) * WINDOW and advance > 0.0
+		and (hits == dead if fragile else hits > dead) and dead > 0 and peak == dead and duplicates == 0 \
+		and samples == (COUNT - hits) * WINDOW and advance > 0.0 \
+		and (not all_mossy or (mossy_count == COUNT and variants.size() == 5))
 	if labels:
 		print("ROCKET_LABELS ", [root.size, label_samples, min_labels, worst_overlap, shifted, view.size])
 		passed = passed and label_samples == 25 and min_labels == hits and hits >= 8 and worst_overlap < 0.08
@@ -285,6 +305,7 @@ func run() -> void:
 			"damage": 10000 - lab.player_health}))
 		passed = passed and not attacks.is_empty() and close > 0 and lab.player_health < 10000
 	print("ROCKET_CROWD ", JSON.stringify({"spacing": spacing, "impact": impact,
+		"mossy": mossy_count, "skins": variants.size(), "fragile": fragile,
 		"in_view": in_view, "hits": hits, "dead": dead, "peak_ragdolls": peak,
 		"duplicates": duplicates, "samples": samples, "slow_steps": pauses,
 		"turns": turns, "reversals": reversals, "consecutive": consecutive,
