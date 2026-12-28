@@ -88,6 +88,12 @@ func run():
 			plan.insert(3,Vector2(3.704,5.528))
 			plan.insert(4,Vector2(3.347,4.146))
 			plan.insert(5,Vector2(.09,4.097))
+		if b.address=="Six-1":
+			# Approach the new rail from the hall and pass the foot of the bed.
+			plan.insert(7,Vector2(-3.37,-1.41))
+			plan.insert(8,Vector2(-2.71,-2.59))
+			plan.insert(9,Vector2(-2.71,-4.55))
+			plan.insert(10,Vector2(-2.71,back))
 		if b.address=="Oak-3":
 			plan.insert(3,Vector2(-3.58,4.57))
 			plan.insert(4,Vector2(-2.88,front))

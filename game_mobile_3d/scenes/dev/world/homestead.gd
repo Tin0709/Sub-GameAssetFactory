@@ -10,7 +10,7 @@ const Summer=preload("summer_rooms.gd")
 const Frontage=preload("frontage.gd")
 const LOTS = {
 	"Mill-0":["Baker","Clerestory ranch",6.65,4.45,"shed",2.42,[1.6,4.8,2.1],"bay",-1,2,"sew","b96850","524944",-.28],
-	"Mill-1":["Pruitt","Bungalow",5.95,5.15,"front",3.26,[5.95,5.95,2.46],"none",1,0,"child","e4c784","3e6157",.24],
+	"Mill-1":["Pruitt","Bungalow",5.95,5.15,"hip",3.26,[5.95,5.95,2.46],"none",1,0,"child","e4c784","3e6157",.24],
 	"Mill-2":["Raines","Cape",6.1,4.95,"cross",3.65,[1.55,1.55,1.9],"car",0,1,"den","b6c4bb","45475a",0.],
 	"Mill-3":["Dalton","Tenant cottage",5.75,5.75,"front",2.55,[4.5,1.45,1.85],"woodshed",-1,2,"child","b58463","5c4336",-.46],
 	"Mill-4":["Wyatt","Ranch",7.45,4.45,"side",1.58,[1.4,1.4,1.48],"bay",0,0,"sew","a8503b","544c47",.21],
@@ -29,7 +29,7 @@ const LOTS = {
 	"Elm-7":["Boyd","Gable ranch",7.31,4.64,"cross",1.84,[5.71,1.65,1.64],"bay",-1,0,"sew","bd6c51","473a36",-.24],
 	"Elm-8":["Reeves","Clipped gable cottage",5.89,4.96,"clip",4.13,[1.74,1.74,1.81],"none",0,1,"child","a9b9a4","624139",0.],
 	"Elm-9":["Kerr","Cape",6.56,5.24,"side",3.43,[1.76,1.76,2.33],"woodshed",1,2,"den","e0c388","304d52",.22],
-	"Ridge-0":["Hyde","Timber cabin",5.94,6.65,"front",2.83,[5.94,5.94,2.58],"none",-1,2,"den","8f613f","3d5343",.12],
+	"Ridge-0":["Hyde","Timber cabin",5.94,6.65,"salt",2.83,[5.94,5.94,2.58],"none",-1,2,"den","8f613f","3d5343",.12],
 	"Ridge-1":["Finley","Tenant cottage with music room",6.28,4.67,"side",2.11,[6.28,1.48,1.86],"woodshed",0,2,"child","ba8b68","854535",-.43],
 	"Ridge-2":["Justice","Orchard ranch",7.36,5.15,"hip",1.96,[1.61,5.8,2.43],"car",-1,0,"child","a7644f","5d5247",.31],
 	"Ridge-3":["Tate","Field cottage",5.86,5.34,"side",2.52,[5.86,5.86,2.93],"woodshed",0,1,"sew","efdbb8","556777",0.],
@@ -569,6 +569,12 @@ func plate(y,h,r,c):
 			box(side*r*(spans[i]+spans[i+1])*.5,y,0,r*(spans[i+1]-spans[i]),h,2*r*spans[2-i],c,METAL)
 
 func build_roofs():
+	if address=="Mill-1":
+		preload("pruitt.gd").roof(self)
+		return
+	if address=="Ridge-0":
+		preload("hyde.gd").roof(self)
+		return
 	if address==Porch.VAUGHN:
 		Porch.gambrel(self)
 		return
@@ -708,6 +714,7 @@ func build_entry():
 	Frontage.porch(self)
 	Frontage.wrap(self)
 	Summer.canopy(self)
+	if address=="Mill-1":preload("pruitt.gd").porch(self)
 
 func approach(face):
 	preload("front_garden.gd").path(self,face)
@@ -807,14 +814,18 @@ func fit():
 	var side=-1. if swap else 1.
 	furnishing_slot="master"
 	var bed_depth=depth+(spec[6][2] if address==Pair.OAK else 0.)
-	at(-width+1.565,0,side*(1.48-bed_depth),face)
+	var cobb=address=="Six-1"
+	if cobb:at(-4.43,0,-4.64,90.)
+	else:at(-width+1.565,0,side*(1.48-bed_depth),face)
 	bed(DENIM if spec[9] else MOSS)
-	at(-width+2.98,0,side*(.73-bed_depth),face)
+	if cobb:at(-5.145,0,-3.212,90.)
+	else:at(-width+2.98,0,side*(.73-bed_depth),face)
 	chest(.812,2)
 	lamp(.691)
 	at(-width+1.14,0,split_z()-.575*side,180.-face)
 	wardrobe()
 	if address==Pair.OAK:Pair.heirloom(self)
+	if cobb:preload("rail_shift.gd").dress(self)
 	furnishing_slot=spec[10]
 	if spec[10]=="child":
 		preload("junior.gd").dress(self,side)

@@ -36,7 +36,7 @@ func check():
 		await frames(2)
 		assert(route.current()==id and street.home().address==key)
 		assert(route.snapshot().destination==id)
-		if tested in [0,5,12,22,28,31,40] or key in Home.CIVIC:await shot(key+"-lab")
+		if key in ["Six-1","Ridge-0","Elm-3","Mill-1"] or tested in [0,5,12,22,28,31,40] or key in Home.CIVIC:await shot(key+"-lab")
 		for item in street.home().furniture_rows:
 			if not preload("../architecture/furniture_catalog.gd").CATEGORIES.has(item.category):
 				printerr("Missing Inspector category ",id," ",item.id," ",item.category)
@@ -48,7 +48,7 @@ func check():
 				quit(1)
 				return
 			instances[uid]=true
-		if key in ["Mill-0","Elm-8","Laurel-1"] or tested in [0,5,28,31,40] or key in Home.CIVIC or street.home() is HallHouse:
+		if key in ["Mill-0","Elm-8","Laurel-1","Six-1","Ridge-0","Elm-3","Mill-1"] or tested in [0,5,28,31,40] or key in Home.CIVIC or street.home() is HallHouse:
 			bench.inspect_furniture()
 			await frames(3)
 			var inspector=bench.inspector

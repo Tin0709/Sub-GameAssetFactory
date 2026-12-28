@@ -13,7 +13,7 @@ const DORMERS={
 	"Oak-5":[[-3.21,1.71,1.26]],
 	"Oak-4":[[-2.75,1.12,.84],[.0,1.13,.91],[2.75,1.12,.84]],
 	"Park-1":[[2.85,1.98,1.08]],"Six-4":[[0.,2.4,1.18]],
-	"Elm-0":[[0.,1.27,.89]],"Elm-3":[[2.83,1.16,1.12]],
+	"Elm-0":[[0.,1.27,.89]],
 	"Oak-6":[[3.46,1.13,1.24]],
 	"Laurel-0":[[2.48,1.82,1.21]],"Ridge-7":[[-2.05,1.91,1.18]]
 }
@@ -76,6 +76,7 @@ static func front(k,holes):
 static func roof_details(k):
 	k.layer="roof"
 	if k.address=="Elm-9":kerr_shed(k)
+	if k.address=="Elm-3":sloan_lights(k)
 	for entry in DORMERS.get(k.address,[]):
 		var x=entry[0]
 		var half=entry[1]
@@ -247,3 +248,28 @@ static func tate_return(k,reach,length):
 	k.box(0,0,.063,1.126,.696,.042,"2b3533",k.METAL)
 	for i in 5:k.box(0,.133*(i-2),.097,1.074,.092,.081,enamel,k.WOOD,.008)
 	k.box(0,-.442,.04,1.423,.089,.227,k.trim,k.WOOD,.012)
+
+# A short pair of sash windows under one shallow standing-seam roof.
+# Sit on the sixth course, with the last pan tucked below the ridge.
+static func sloan_lights(k):
+	var span=k.depth+.49
+	var steps=ceili(span/.47)
+	var face=span*(1.-5.55/steps)
+	var sill=k.floor_y+3.063+6.*k.spec[5]/steps
+	k.at(2.91,sill,face)
+	k.box(0,.497,-1.164,3.67,1.541,2.328,k.paint,k.WOOD)
+	for side in [-1.,1.]:
+		k.box(side*1.766,.609,.049,.144,1.307,.124,k.trim,k.WOOD,.012)
+		var x=side*.773
+		k.box(x,.644,.053,1.32,1.042,.149,k.trim,k.WOOD,.015)
+		k.box(x,.644,.15,1.119,.851,.058,"354c52",k.GLAZE,.005)
+		k.box(x,.627,.202,1.166,.092,.067,k.trim,k.WOOD,.006)
+		k.box(x,.655,.187,.062,.88,.043,k.trim,k.WOOD)
+	k.box(0,.105,.132,3.117,.113,.273,k.trim,k.WOOD,.012)
+	k.box(0,1.21,.175,3.999,.157,.235,k.trim,k.WOOD,.012)
+	var step=(face-.066)/7.
+	for i in 7:
+		var z=.315-(i+.5)*step
+		var y=1.308+i*.077
+		k.box(0,y,z,4.097,.144,step,k.spec[12],k.TAR,.009)
+		if i>0:k.box(0,1.208+i*.0385,z,3.658,.136+i*.077,step,k.paint,k.WOOD)
