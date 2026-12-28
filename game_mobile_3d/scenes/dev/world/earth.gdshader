@@ -482,9 +482,9 @@ void fragment(){
         float cell=stamp.y-50.;
         vec2 at=fract(center)+vec2(mod(cell,3.),floor(cell/3.))-1.5;
         float weight=(1.-smoothstep(.045,.143,footprint))*(1.-smoothstep(34.,50.,length(CAMERA_POSITION_WORLD-p)));
-        float shade=shrub_foot(at,floor(stamp.x/50.),sun_axis,day)*weight*shrub_bed.y;
-        ao*=1.-shade*.86;
-        dye*=1.-shade*vec3(.12,.075,.018);
+        float shrub_ao=shrub_foot(at,floor(stamp.x/50.),sun_axis,day)*weight*shrub_bed.y;
+        ao*=1.-shrub_ao*.86;
+        dye*=1.-shrub_ao*vec3(.12,.075,.018);
     }else if(k<=2 && mod(stamp.y,64.)==label){
         vec2 base=(vec2(mod(stamp.x,16.),floor(stamp.x/16.))+.5)/16.;
         vec2 pos=fract(center);
