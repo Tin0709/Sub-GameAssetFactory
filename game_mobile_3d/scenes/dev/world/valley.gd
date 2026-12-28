@@ -92,10 +92,21 @@ func paint_surface():
 		sprigs=1 if "sprigs" in args else 2
 	mat.set_shader_parameter("relief",preload("earth_print.gd").new().bake(mini(5,1+EDITIONS.keys().find(edition)),sprigs))
 
+# The editor may rebuild the survey while another lab is streaming
+# cells on Windows. Pick the same complete file as cell_cache.latest.
+static func cell_path(version:String)->String:
+	var base=DIR+("forkB" if version=="World" else "trial"+version)
+	var path=base+".cells"
+	var alternate=base+".live.cells"
+	if OS.has_feature("editor") and FileAccess.file_exists(alternate):
+		if not FileAccess.file_exists(path) or FileAccess.get_modified_time(alternate)>FileAccess.get_modified_time(path):
+			return alternate
+	return path
+
 func setup(version:String):
 	mode=version
 	var path=DIR+("fork" if version=="World" else "trial")
-	file=FileAccess.open(path+("B" if version=="World" else version)+".cells",FileAccess.READ)
+	file=FileAccess.open(cell_path(version),FileAccess.READ)
 	survey=JSON.parse_string(FileAccess.get_file_as_string(path+".json"))
 	var b=survey.bounds
 	offset=Vector2i(b[0],b[1])

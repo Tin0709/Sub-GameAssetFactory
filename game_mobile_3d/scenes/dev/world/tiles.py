@@ -215,5 +215,6 @@ def encode(style):
             write(np.concatenate(panels).tobytes())
             write(walk[J:J+51,I:I+51].astype('<f4').tobytes())
     print(style,len(stream))
-    (out/(name+style+'.cells')).write_bytes(stream)
+    from cell_cache import publish
+    publish(out/(name+style+'.cells'),stream)
 for version in ('ABC' if trial else 'B'):encode(version)

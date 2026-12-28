@@ -7,7 +7,8 @@ D=Path(__file__).parent
 def audit(stem):
     info=json.loads((D/(stem[:-1]+'.json')).read_text())
     x0,z0,w,h=info['bounds']
-    f=(D/(stem+'.cells')).open('rb')
+    from cell_cache import latest
+    f=latest(D/(stem+'.cells')).open('rb')
     def read():
         n,c=struct.unpack('<II',f.read(8))
         a=zlib.decompress(f.read(c))
