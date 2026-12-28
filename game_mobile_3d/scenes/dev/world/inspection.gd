@@ -185,6 +185,18 @@ func pose(w,entry):
 	w.street.pitch=-asin(diff.normalized().y)
 	w.valley.refresh(w.fly,true)
 const MILL_BLOCK={
+	"sedge_ref":[-375,30,293,-458,1,331],
+	"sedge_bar":[-426,1.8,311,-463,-1,326],
+	"sedge_turn":[-454,0.7,321,-441,-1,319],
+	"sedge_bed":[-443,0.65,322,-433,-1,318],
+	"sedge_above":[-438,26,318,-438,-1,317],
+	"sedge_ledge":[-419,12,346,-450,1,307],
+	"sedge_hill":[-584,28,367,-527,5,320],
+	"sedge_reeds":[-471,-0.22,327,-447,-0.7,323],
+	"sedge_walk":[-448,0,319],
+	"sedge_pass":[-435,0,324],
+	"sedge_oak":[-546,0,340],
+	"sedge_ridge":[-564,11,337,-488,2,330],
 	"pond_vale":[-392,42,388,-501,2,320],
 	"pond_hill":[-555,37,370,-476,0,318],
 	"pond_glade":[-525,13,290,-454,1,371],
