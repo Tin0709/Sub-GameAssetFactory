@@ -14,6 +14,14 @@ extends SceneTree
 ## every target at 1 HP to stress simultaneous kills without altering blast range.
 ## --md2 selects the native gait. --stride checks phase while feet are pinned.
 const COUNT := 100
+## --peer-shift compares physics and displayed endpoints on the same ticks.
+var audit_shift := false
+var displayed_positions := {}
+var displayed_steps := {}
+var displayed_last := {}
+var displayed_turns := 0
+var displayed_pairs := 0
+var max_shift := 0.0
 var audit_stride := false
 var phases := {}
 var pinned := 0
@@ -157,6 +165,7 @@ func run() -> void:
 	if args.has("--md2"):
 		group.set_actions_stuff_animation(false)
 	audit_stride = args.has("--stride")
+	audit_shift = args.has("--peer-shift")
 	var all_mossy := args.has("--mossy")
 	var fragile := args.has("--fragile")
 	if not group.prepare_mossy_wave():
@@ -323,6 +332,10 @@ func run() -> void:
 		if args.has("--md2"):
 			passed = passed and pinned > 0 and free_steps > 0 and drifting == 0 and stalled_free == 0 \
 				and max_hold <= ceili(actors[0].STALLED_GAIT_IDLE_DELAY * Engine.physics_ticks_per_second)
+	if audit_shift:
+		print("PEER_SHIFT ", JSON.stringify({"reversals": displayed_turns, "pairs": displayed_pairs, "max_m": max_shift}))
+		passed = passed and max_shift > 0.0 and max_shift <= 0.012001 \
+			and displayed_pairs <= consecutive and displayed_turns <= reversals
 	print("ROCKET_CROWD ", JSON.stringify({"spacing": spacing, "impact": impact,
 		"mossy": mossy_count, "skins": variants.size(), "fragile": fragile,
 		"in_view": in_view, "hits": hits, "dead": dead, "peak_ragdolls": peak,
@@ -333,6 +346,22 @@ func run() -> void:
 	lab.free()
 	quit(0 if passed else 1)
 
+func sample_display(actor, point: Vector3, tick: int) -> void:
+	var shift: Vector2 = actor._peer_shift
+	max_shift = maxf(max_shift, shift.length())
+	var shown := point + Vector3(shift.x, 0, shift.y)
+	if displayed_positions.has(actor):
+		var step: Vector3 = shown - displayed_positions[actor]
+		if displayed_steps.has(actor):
+			var prior: Vector3 = displayed_steps[actor]
+			var dot := prior.dot(step)
+			if dot < -0.005 * 0.005 and dot < -0.7 * prior.length() * step.length():
+				displayed_turns += 1
+				displayed_pairs += int(displayed_last.get(actor, -1) == tick - 1)
+				displayed_last[actor] = tick
+		displayed_steps[actor] = step
+	displayed_positions[actor] = shown
+
 func sample_motion(tick: int, base: Vector3) -> int:
 	var active := 0
 	for actor in actors:
@@ -341,6 +370,8 @@ func sample_motion(tick: int, base: Vector3) -> int:
 		if actor._hit_index > 0 or actor.health <= 0:
 			continue
 		var point: Vector3 = (actor.global_position - base).slide(Vector3.UP)
+		if audit_shift:
+			sample_display(actor, point, tick)
 		if audit_stride:
 			var clip: StringName = actor.animation.current_animation
 			var phase: float = actor.animation.current_animation_position
