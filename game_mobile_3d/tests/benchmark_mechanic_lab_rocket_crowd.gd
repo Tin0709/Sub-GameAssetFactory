@@ -12,7 +12,16 @@ extends SceneTree
 ## --labels uses the gameplay camera. Run at 960x540, fixed 60 FPS, spacing 0.98.
 ## --mossy uses a fixed shuffle of all five Mossy skins. --fragile starts
 ## every target at 1 HP to stress simultaneous kills without altering blast range.
+## --md2 selects the native gait. --stride checks phase while feet are pinned.
 const COUNT := 100
+var audit_stride := false
+var phases := {}
+var pinned := 0
+var drifting := 0
+var deferred := 0
+var free_steps := 0
+var stalled_free := 0
+var clips := {}
 const WINDOW := 75
 # Real elapsed time between physics callbacks. Excludes this script's
 # motion audit. Includes any intervening render frames and engine waits.
@@ -144,6 +153,9 @@ func run() -> void:
 		await physics_frame
 	var group = lab.get_node("Zombies")
 	group._load_baby_assets()
+	if args.has("--md2"):
+		group.set_actions_stuff_animation(false)
+	audit_stride = args.has("--stride")
 	var all_mossy := args.has("--mossy")
 	var fragile := args.has("--fragile")
 	if not group.prepare_mossy_wave():
@@ -304,6 +316,8 @@ func run() -> void:
 		print("PURSUIT ", JSON.stringify({"attack_ticks": attacks, "within_3m": close,
 			"damage": 10000 - lab.player_health}))
 		passed = passed and not attacks.is_empty() and close > 0 and lab.player_health < 10000
+	if audit_stride:
+		print("STRIDE ", [clips, pinned, drifting, deferred, free_steps, stalled_free])
 	print("ROCKET_CROWD ", JSON.stringify({"spacing": spacing, "impact": impact,
 		"mossy": mossy_count, "skins": variants.size(), "fragile": fragile,
 		"in_view": in_view, "hits": hits, "dead": dead, "peak_ragdolls": peak,
@@ -322,6 +336,24 @@ func sample_motion(tick: int, base: Vector3) -> int:
 		if actor._hit_index > 0 or actor.health <= 0:
 			continue
 		var point: Vector3 = (actor.global_position - base).slide(Vector3.UP)
+		if audit_stride:
+			var clip: StringName = actor.animation.current_animation
+			var phase: float = actor.animation.current_animation_position
+			if actor._gait_requested and clip in actor.WALK_STEP_NOTIFIES and actor.is_on_floor() and not actor._background_outside_view:
+				clips[clip] = clips.get(clip, 0) + 1
+				if phases.has(actor) and phases[actor][0] == clip:
+					var speed: float = point.distance_to(positions[actor]) * Engine.physics_ticks_per_second
+					var changed := not is_equal_approx(phase, phases[actor][1])
+					if speed < 0.01 and actor.is_on_wall():
+						pinned += 1
+						drifting += int(changed)
+						deferred += int(actor._skipped_blocked_step)
+					elif speed > 0.5 and not actor.is_on_wall():
+						free_steps += 1
+						stalled_free += int(not changed)
+				phases[actor] = [clip, phase]
+			else:
+				phases.erase(actor)
 		if positions.has(actor):
 			var prev: Vector3 = positions[actor]
 			var step := point - prev
