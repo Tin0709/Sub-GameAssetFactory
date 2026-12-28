@@ -29,7 +29,7 @@ static func stamp(mesh:Mesh)->Image:
 
 ## One plant assembly per square on the regular meadow layout. The first
 ## byte is the root (0 reserved for empty), then yaw, height and species.
-static func write(pixels:PackedByteArray,key:Vector2i,buf:PackedFloat32Array,bounds:AABB,kind:int):
+static func write(pixels:PackedByteArray,key:Vector2i,buf:PackedFloat32Array,bounds:AABB,kind:int,owner:=0):
 	var pivot:=bounds.get_center()
 	for i in range(0,buf.size(),16):
 		var x:=buf[i+3]+buf[i]*pivot.x+buf[i+2]*pivot.z-key.x
@@ -41,5 +41,10 @@ static func write(pixels:PackedByteArray,key:Vector2i,buf:PackedFloat32Array,bou
 		var at:=floori((x-u)*16.)+16*floori((z-v)*16.)
 		var turn:=roundi(atan2(buf[i+2],buf[i])*16./TAU)&15
 		var height:=clampi(roundi((buf[i+5]*bounds.size.y-.48)/.14),0,3)
+		# An exclusive flower cell no longer has a second grass fan
+		# underneath it to supply the contact coordinates and page ID.
+		if owner>0:
+			pixels[slot]=at
+			pixels[slot+1]=owner
 		pixels[slot+2]=maxi(1,at)
 		pixels[slot+3]=turn|(height<<4)|(kind<<6)

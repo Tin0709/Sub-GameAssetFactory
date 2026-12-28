@@ -172,6 +172,9 @@ func check_imprints(v)->int:
 						if not flowers.has(idx):flowers[idx]=[]
 						var yaw=atan2(tr.basis.z.x,tr.basis.x.x)
 						var height=tr.basis.y.length()*viewer._bounds[species].size.y
+						if viewer.cover_profile.block_planting:
+							if roots.has(idx):failed+=1
+							roots[idx]=[[p-p.floor(),0]]
 						flowers[idx].append([p-p.floor(),yaw,height,viewer.flower_stamp(species)])
 						continue
 					if not roots.has(idx):roots[idx]=[]

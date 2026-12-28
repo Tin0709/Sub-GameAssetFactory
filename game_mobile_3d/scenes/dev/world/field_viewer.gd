@@ -1119,7 +1119,7 @@ func imprint(key:Vector2i,cards:Dictionary):
 	var label:=1+posmod(floori(key.x/350.),7)+7*posmod(floori(key.y/350.),7)
 	for kind:int in cards:
 		if print_flowers and flower_stamp(kind)>=0:
-			FlowerPrint.write(pixels,key,cards[kind],_bounds[kind],flower_stamp(kind))
+			FlowerPrint.write(pixels,key,cards[kind],_bounds[kind],flower_stamp(kind),label if cover_profile.block_planting else 0)
 			continue
 		if kind>=FIRST_FLOWER and not is_fern(kind):continue
 		var buf:PackedFloat32Array=cards[kind]
