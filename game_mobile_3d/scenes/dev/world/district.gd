@@ -1,6 +1,7 @@
 extends "res://scenes/dev/architecture/street_plans.gd"
 var terrain
 var tractor
+var community
 var clinic
 var clinic_range
 var clinic_lights={}

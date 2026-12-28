@@ -136,9 +136,11 @@ func _ready():
 	var requested=get_tree().get_meta("cp12_lot","")
 	get_tree().remove_meta("cp12_lot")
 	if mode=="World":
-		for lot in valley.survey.lots+preload("homestead.gd").BLOCKS+preload("homestead.gd").CIVIC_SITES:
+		var destinations=valley.survey.lots+preload("homestead.gd").BLOCKS+preload("homestead.gd").CIVIC_SITES
+		if street.plan.community:destinations.append(preload("homestead.gd").MEDICAL_SITE)
+		for lot in destinations:
 			var spec=preload("homestead.gd").recipe(lot[0])
-			var entry=Vector2(spec[13],10.5).rotated(-deg_to_rad(lot[3]))+Vector2(lot[1],lot[2])
+			var entry=Vector2(spec[13],21.64 if lot[0]=="Mill-M" else 10.5).rotated(-deg_to_rad(lot[3]))+Vector2(lot[1],lot[2])
 			var title=lot[0]+" · "+spec[0]
 			PLACES[title]=[entry.x,entry.y]
 			fronts[title]=deg_to_rad(lot[3])

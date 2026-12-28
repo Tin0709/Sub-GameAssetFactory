@@ -56,7 +56,7 @@ func build(plan):
 	path.p=p
 	path.mortar=.018
 	path.wearing=.028
-	if p.clinic:
+	if p.clinic or p.community:
 		preload("clinic_pools.gd").bulbs(plan)
 		arrivals()
 		frontage()

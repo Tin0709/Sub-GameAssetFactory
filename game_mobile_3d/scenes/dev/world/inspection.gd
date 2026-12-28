@@ -185,6 +185,15 @@ func pose(w,entry):
 	w.street.pitch=-asin(diff.normalized().y)
 	w.valley.refresh(w.fly,true)
 const MILL_BLOCK={
+	"sv_arrival":[-768,2,21,-765,12,-121],
+	"sv_briar":[-635,12,13,-781,15,-127],
+	"sv_river":[-722,13,-278,-756,24,-115],
+	"sv_scale":[-848,44,-5,-744,16,-128],
+	"sv_plan":[-752,280,-116,-752,0,-117],
+	"sv_ridge":[-814,73,-396,-758,23,-130],
+	"sv_elm":[-420,8,25,-758,29,-120],
+	"sv_yard":[-659,29,-59,-751,13,-116],
+	"sv_house":[-722,2,16,-769,34,-115],
 	"hawks_seat":[63.67,1.34,98.52,65.58,0.83,100.29],
 	"hawks_number":[62.73,1.42,100.61,64.3,2.05,99.35],
 	"hawks_lunch":[64.25,1.14,100.74,65.53,0.678,100.23],
@@ -1923,6 +1932,40 @@ func run(w,path):
 				w.set_hour(minute)
 				await snap(w,path,"%s-%04d"%[tag,minute])
 		return
+	if "campus" in w.args:
+		# Read the same shots and walk-up stops that Lab exposes.
+		for yard in w.street.plan.yards:
+			var key=yard[0]
+			if key not in w.args:continue
+			var b=yard[2]
+			for aged in ([false,true] if "eras" in w.args else ["outbreak" in w.args]):
+				if aged!=w.street.plan.market.aged:w.cycle_state()
+				for i in b.shots.size()+b.stops.size():
+					var j=i-b.shots.size()
+					var tag=key+("_eye%02d"%i if j<0 else "_jade%02d"%j)
+					if "select" in w.args and tag not in w.args:continue
+					if j<0:
+						var v=b.shots[i]
+						var a=b.to_global(Vector3(v[1],v[2],v[3]))
+						var t=b.to_global(Vector3(v[4],v[5],v[6]))
+						pose(w,[a.x,a.y,a.z,t.x,t.y,t.z])
+						w.fly_fov=63.
+					else:
+						var stop=b.stops[j]
+						var a=b.to_global(Vector3(stop[1],0,stop[2]))
+						w.set_camera(0)
+						w.teleport(a.x,a.z)
+						w.street.orbit=b.rotation.y+deg_to_rad(b.yaw_stops[j])+.42
+						w.street.pitch=.72
+						w.street.zoom=.52
+					await wait_frames(24)
+					var hours=[930,1260] if "hours" in w.args else [930]
+					if "shift_arc" in w.args:hours=[390,480,720,930,1050,1140,1260,0]
+					for minute in hours:
+						w.set_hour(minute)
+						await wait_frames(10)
+						await snap(w,path,"%s%s-%04d"%[tag,"-after" if aged else "",minute])
+		return
 	if "mill_block" in w.args:
 		if "bare" in w.args:w.valley.show_nature(2)
 		for aged in ([false,true] if "eras" in w.args else ["outbreak" in w.args]):
@@ -1934,6 +1977,7 @@ func run(w,path):
 				var hours=[930,1260] if "hours" in w.args else [930]
 				if "dusk" in w.args:hours.append(1180)
 				if "sun_arc" in w.args:hours=[390,720,930,1050,1180,1260]
+				if "shift_arc" in w.args:hours=[390,480,720,930,1050,1140,1260,0]
 				for minute in hours:
 					w.set_hour(minute)
 					await wait_frames(10)

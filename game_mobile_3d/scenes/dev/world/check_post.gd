@@ -7,6 +7,7 @@ func run():
 	await scene_changed
 	var w=current_scene
 	for key in preload("homestead.gd").CIVIC:
+		if key=="Mill-M" and not w.street.plan.community:continue
 		if "--select" in OS.get_cmdline_user_args() and not key in OS.get_cmdline_user_args():continue
 		await tour(w,key)
 		if failed:
@@ -63,8 +64,14 @@ func tour(w,key):
 		route=[Vector2(0,9.7),Vector2(0,3.22),Vector2(-3.43,3.22),Vector2(-3.43,1.97),Vector2(0,1.97),Vector2(0,3.22),Vector2(4.19,3.22),Vector2(6.,3.22),Vector2(6.,-2.37),Vector2(6.,3.22),Vector2(0,3.22),Vector2(0,-2.8),Vector2(-2.76,-2.8),Vector2(0,-2.8),Vector2(0,-6.48)]
 	if key=="Mill-G":
 		route=[Vector2(-7,11.5),Vector2(-7,3.3),Vector2(-5.67,3.3),Vector2(-5.67,-3.2),Vector2(-5.67,3.3),Vector2(-.53,3.3),Vector2(-.53,9.),Vector2(-.53,-3.6),Vector2(6.25,-3.6),Vector2(6.25,9.5),Vector2(6.25,2.7),Vector2(3.,2.7),Vector2(3.,-8.7)]
+	var paths=b.walk_routes() if b.has_method("walk_routes") else [route]
+	for i in paths.size():
+		await round_trip(w,b,player,key,paths[i],i)
+		if failed:return
+
+func round_trip(w,b,player,key,route,index_route):
 	for phase in 2:
-		if phase:w.cycle_state()
+		if w.street.plan.market.aged!=(phase==1):w.cycle_state()
 		var start=b.to_global(Vector3(route[0].x,0.,route[0].y))
 		w.teleport(start.x,start.z)
 		for i in 12:await physics_frame
@@ -76,7 +83,7 @@ func tour(w,key):
 			w.set_hour(1260 if phase else 1050)
 			w.street.zoom=.49
 			w.street.orbit=b.rotation.y+.41+phase*PI
-		var index=0
+		var index=index_route*100
 		for v in route:
 			var dest=b.to_global(Vector3(v.x,0,v.y))
 			var arrived=false

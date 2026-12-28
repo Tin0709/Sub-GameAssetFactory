@@ -62,7 +62,12 @@ const BLOCKS=[
 	["Six-1",-63,-28,90,13.5],["Six-2",-67,-45,90,17.5],
 	["Six-3",-63,-62,90,13.5],["Six-4",-67,-79,90,17.5]
 ]
+static func rebuilt():
+	return "new_clinic" in OS.get_cmdline_user_args()
+
+const MEDICAL_SITE=["Mill-M",-150.,-28.,0.,48.]
 const CIVIC={
+	"Mill-M":["Creek Community Clinic","Phòng khám cộng đồng",20.8,15.5,"flat",2.42,[4.23,4.23,4.8],"none",0,0,"clinic","994b39","464f53",0.],
 	"Farm-C":["Holloway Egg House","Nhà gà lấy trứng",4.01,2.59,"lean",1.01,[4.01,4.01,.52],"none",0,0,"layers","a4513e","7e9190",2.5],
 	"Mill-L":["County Sheriff Office","Văn phòng cảnh sát quận",4.08,6.2,"hip",1.44,[4.08,4.08,2.32],"none",0,0,"dispatch","a7644f","3e5058",2.29],
 	"Main-B":["Bell Barber Shop","Tiệm cắt tóc",3.56,5.,"flat",2.26,[3.56,3.56,1.817],"none",0,0,"barber","a4513e","4a4440",0.],

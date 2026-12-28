@@ -10,28 +10,13 @@ func build(plan):
 	for lot in land.survey.lots:lot_home(lot)
 	for parcel in preload("homestead.gd").BLOCKS:lot_home(parcel,true)
 	for parcel in preload("homestead.gd").CIVIC_SITES:lot_home(parcel,true)
-	p.clinic=preload("../building/building_lab_clinic.gd").new()
-	p.add_child(p.clinic)
-	p.clinic.position=Vector3(-150,.015,-10)
-	var status=p.clinic.load_model()
-	if status!=OK:
-		push_warning("Local Creek Clinic missing, plot reserved")
-		p.clinic.free()
-		p.clinic=null
-	else:
-		print("CLINIC ",p.clinic.geometry_count)
-		if p.mill_block and "plain_clinic" not in OS.get_cmdline_user_args():
-			if not preload("clinic_green.gd").widen(p.clinic):push_warning("Check clinic planter dimensions before routing patients")
-		p.wire_clinic()
-		var exterior=preload("clinic_range.gd").new()
-		if exterior.build(p.clinic):p.clinic_range=exterior
-		else:exterior.free()
-		for lamp in p.clinic.find_children("*","Light3D",true,false):
-			lamp.distance_fade_enabled=true
-			lamp.distance_fade_begin=33
-			lamp.distance_fade_length=9
-	if p.mill_block and "plain_clinic" not in OS.get_cmdline_user_args():
+	if preload("homestead.gd").rebuilt():
+		lot_home(preload("homestead.gd").MEDICAL_SITE,true)
+		p.community=p.yards.back()[2]
+		preload("clinic_court.gd").new().build(p)
 		preload("clinic_green.gd").new().build(p)
+	else:
+		legacy_clinic()
 	bridge(-46,-189,90,false)
 	bridge(654,24,0,false)
 	bridge(214,-138,90,true)
@@ -102,6 +87,30 @@ func build(plan):
 		barrier.build(post)
 	p.outbreak.hide()
 
+func legacy_clinic():
+	p.clinic=preload("../building/building_lab_clinic.gd").new()
+	p.add_child(p.clinic)
+	p.clinic.position=Vector3(-150,.015,-10)
+	var status=p.clinic.load_model()
+	if status!=OK:
+		push_warning("Local Creek Clinic missing, plot reserved")
+		p.clinic.free()
+		p.clinic=null
+	else:
+		print("CLINIC ",p.clinic.geometry_count)
+		if p.mill_block and "plain_clinic" not in OS.get_cmdline_user_args():
+			if not preload("clinic_green.gd").widen(p.clinic):push_warning("Check clinic planter dimensions before routing patients")
+		p.wire_clinic()
+		var exterior=preload("clinic_range.gd").new()
+		if exterior.build(p.clinic):p.clinic_range=exterior
+		else:exterior.free()
+		for lamp in p.clinic.find_children("*","Light3D",true,false):
+			lamp.distance_fade_enabled=true
+			lamp.distance_fade_begin=33
+			lamp.distance_fade_length=9
+	if p.mill_block and "plain_clinic" not in OS.get_cmdline_user_args():
+		preload("clinic_green.gd").new().build(p)
+
 func road_label(words,xyz,sz,parent=null):
 	var l=Label3D.new()
 	var node=parent if parent else p
@@ -169,6 +178,9 @@ func lot_home(lot,urban:=false):
 		p.reserve(0,1.,source.width*2.+1.,source.depth*2.+4.)
 		p.shade(0,0,source.width*2.,source.depth*2.,1.4,.74)
 		p.buildings+=1
+	if id=="Mill-M":
+		p.frame=Transform3D.IDENTITY
+		return
 	if id=="Mill-Y":
 		source.extend_yard(p,11.27 if dispatch else 10.87)
 		if dispatch:preload("briar_yard.gd").build(self)

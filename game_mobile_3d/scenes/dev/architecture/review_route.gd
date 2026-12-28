@@ -21,7 +21,7 @@ static func county_group(lot:String)->String:
 	if CountyHome.LOTS.has(lot):return "Nhà dân"
 	if lot.begins_with("Farm-"):return "Nông nghiệp"
 	if lot=="Six-W":return "Hạ tầng"
-	if lot in ["Oak-PO","Pond-F","Pine-R","Six-P","Park-L","Park-S","Maple-H","Mill-L"]:return "Cộng đồng"
+	if lot in ["Mill-M","Oak-PO","Pond-F","Pine-R","Six-P","Park-L","Park-S","Maple-H","Mill-L"]:return "Cộng đồng"
 	return "Thương mại"
 
 func entries():
@@ -48,6 +48,7 @@ func entries():
 		var grouped={}
 		for section in COUNTY_GROUPS:grouped[section]=[]
 		for lot in CountyHome.CIVIC.keys()+CountyHome.LOTS.keys():
+			if lot=="Mill-M" and not CountyHome.rebuilt():continue
 			grouped[county_group(lot)].append(lot)
 		for section in grouped:
 			for lot in grouped[section]:

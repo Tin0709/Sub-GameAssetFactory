@@ -13,7 +13,7 @@ func run():
 	await scene_changed
 	world=current_scene
 	var plan=world.street.plan
-	if not plan.clinic:
+	if not (plan.clinic or plan.community):
 		print("MILL missing Clinic GLB")
 		quit(1)
 		return

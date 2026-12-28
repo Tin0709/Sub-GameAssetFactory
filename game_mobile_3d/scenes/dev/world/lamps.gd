@@ -124,7 +124,12 @@ func build(plan):
 		var along:=Vector2(0,-1) if pole.y>25. else Vector2(.52,.854)
 		var point=pole+along*2.51
 		points.append(Vector3(point.x,5.875,point.y))
-	if plan.clinic_range and plan.clinic_range.court:
+	if plan.community and preload("clinic_pools.gd").enabled():
+		court=preload("clinic_pools.gd").new()
+		court.street(plan.clay)
+		court.canopy(self)
+		for head in court.COMMUNITY:points.append(Vector3(head[0],4.31,head[1]))
+	elif plan.clinic_range and plan.clinic_range.court:
 		court=plan.clinic_range.court
 		court.canopy(self)
 		for head in court.HEADS:points.append(Vector3(head[0],4.31,head[1]))
