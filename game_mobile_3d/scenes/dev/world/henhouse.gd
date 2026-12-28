@@ -120,7 +120,10 @@ func build_wing():
 	box(0,1.62,.198,.203,.062,.099,IRON,METAL)
 	box(0,.197,0,.733,.386,.261,PINE_STAIN,WOOD,.009)
 	frame=frame.translated_local(Vector3(0,.202,.69)).rotated_local(Vector3.RIGHT,.291)
-	base(0,0,0,.581,.057,1.36,"9f8057",WOOD,.008)
+	# The first 80 mm of the ramp are let into the sill. The wall
+	# already covers the joint. Keep the same toe and visible tread.
+	box(0,0,0,.581,.057,1.36,"9f8057",WOOD,.008)
+	hit(0,0,.04,.581,.057,1.28)
 	for i in 6:box(0,.047,.217*i-.57,.647,.052,.061,"c49a64",WOOD,.007)
 	end_item()
 	for j in [-1,1]:
