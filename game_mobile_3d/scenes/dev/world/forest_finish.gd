@@ -751,12 +751,14 @@ func update_fog(dt:=0.):
 				settings.scatter_energy*=1.+.36*n*weight
 			settings.linear_scatter_rgb=settings.linear_scatter_rgb.lerp(green,n*.74)
 			if settings.has("depth_scatter_color"):settings.depth_scatter_color*=1.-.48*n
-		# Rebuild from the immutable clock sample each time. Fog integrates
-		# from its original start along the view ray, including behind Jade.
+		# Rebuild from the clock sample, never the previous frame. Keep
+		# the main depth start. A small optical floor keeps the weaker
+		# midday layer visible without boosting lamp or sun energy.
 		if level.mode=="World" and level.mist_lift>0.:
 			settings.volume_density*=1.+level.mist_lift
-			if settings.has("near_layer"):
-				settings.near_layer.y*=1.+.76*level.mist_lift
+			if settings.has("near_layer") and settings.near_layer.y>0.:
+				settings.near_layer.x=maxf(1.,settings.near_layer.x-3.3*level.mist_lift)
+				settings.near_layer.y+=level.mist_lift*(.0031+.76*settings.near_layer.y)
 		follow_sky=(sun_air.texture and row.has("sunlight") and row.sunlight[3]>0.) or settings.get("sky_scatter_source",Vector4.ZERO).w>0. or settings.get("canopy_scatter_occlusion",Vector2.ZERO).x>0.
 		mist.publish(settings,foot,row.base+plane-row.spawn_y,elapsed,true,row.radius*lamp_factor)
 	var live=canopy_live() and fog_on

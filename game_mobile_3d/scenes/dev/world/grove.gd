@@ -818,14 +818,16 @@ func draw_stand(cluster,key,id,points):
 		n.visibility_range_end=250.+sqrt(radius_sq)+n.visibility_range_end_margin
 
 func sprig(p,axis,h,c):
-	var top=Vector3.UP*h
+	var square=map.cover_profile and map.cover_profile.block_planting
+	var top=Vector3.UP*(maxf(.0625,snappedf(h,.0625)) if square else h)
+	var tip=.90 if square else .47
 	var shade=c*.4
 	for j in [0,1,2,2,3,0]:
 		var t=j>=2
 		batch.set_color(c if t else shade)
 		batch.set_normal(Vector3.UP)
 		batch.set_uv(Vector2(1.,float(t)))
-		batch.add_vertex(p+axis*(1. if j in [1,2] else -1.)*(.47 if t else 1.)+(top if t else Vector3.DOWN*.053))
+		batch.add_vertex(p+axis*(1. if j in [1,2] else -1.)*(tip if t else 1.)+(top if t else Vector3.DOWN*.053))
 func trunks_for(key):
 	harvest.collision(key,map.hits[key])
 	for ledge in outcrops.get(key,[]):

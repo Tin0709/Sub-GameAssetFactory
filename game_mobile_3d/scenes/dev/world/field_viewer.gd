@@ -521,6 +521,10 @@ varying vec3 foliage_world;""")
 		"47.,73.,reach+fract(INSTANCE_CUSTOM.r)*5.",
 		"51.+lift,76.+lift,reach+fract(INSTANCE_CUSTOM.r)*4."
 	]
+	# Retire whole distant plants in staggered batches. Avoid a long
+	# stretch of miniature shrubs near the end of the stream ring.
+	if cover_profile and cover_profile.block_planting and grass_reach==4:
+		curve[4]="-1.5,1.5,reach-lift-52.-21.*fract(dot(floor(MODEL_MATRIX[3].xz),vec2(.7548777,.5698403)))"
 	var blend="""if(!IN_SHADOW_PASS){
 		float reach=length(MODELVIEW_MATRIX[3].xyz);
 		float lift=14.*smoothstep(32.,81.,abs(MODEL_MATRIX[3].y-INV_VIEW_MATRIX[3].y));
