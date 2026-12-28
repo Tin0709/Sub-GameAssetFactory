@@ -1116,7 +1116,9 @@ var contact_depth=0.
 var empty_bed:Image
 const FlowerPrint=preload("res://scripts/meadow_flower_print.gd")
 var print_flowers:=false
+var print_shrubs:=false
 func enable_contacts(depth:float):
+	print_shrubs=cover_profile!=null and cover_profile.block_planting and cover_profile.shrub_contact>0. and cover_profile.shrub_block>0. and bushes
 	print_flowers=cover_profile!=null and cover_profile.flower_contact>0. and _meshes.size()>=FIRST_FLOWER+FlowerPrint.KINDS
 	var blank=Image.create_empty(50,50,false,Image.FORMAT_RGBA8 if print_flowers else Image.FORMAT_RG8)
 	blank.fill(Color(0,0,0,0))
@@ -1136,6 +1138,25 @@ func enable_contacts(depth:float):
 func clear_imprint(key:Vector2i):
 	tuft_map.update_layer(empty_bed,posmod(key.x/50,7)+7*posmod(key.y/50,7))
 
+# Block planting already reserves nine empty cells on a single page.
+# Their green bytes 50..58 cannot be confused with a normal owner (1..49
+# plus two opening bits). Red carries the page ID and the oriented base.
+func imprint_shrub(pixels:PackedByteArray,stride:int,key:Vector2i,buf:PackedFloat32Array,kind:int,label:int):
+	var pivot:Vector3=_bounds[kind].get_center()
+	for i in range(0,buf.size(),16):
+		var x:=floori(buf[i+3]+buf[i]*pivot.x+buf[i+2]*pivot.z)-key.x
+		var z:=floori(buf[i+11]+buf[i+8]*pivot.x+buf[i+10]*pivot.z)-key.y
+		if x<1 or x>48 or z<1 or z>48:continue
+		var shape:=0
+		if kind!=shrub_start:
+			shape=1+(roundi(atan2(buf[i+2],buf[i])*2./PI)&3)
+		for row in 3:
+			var slot:=stride*(x-1+50*(z-1+row))
+			for col in 3:
+				pixels[slot]=label+50*shape
+				pixels[slot+1]=50+row*3+col
+				slot+=stride
+
 func imprint(key:Vector2i,cards:Dictionary):
 	var pixels:=PackedByteArray()
 	var stride:=4 if print_flowers else 2
@@ -1144,6 +1165,9 @@ func imprint(key:Vector2i,cards:Dictionary):
 	var row:=posmod(key.y/50,7)
 	var label:=1+posmod(floori(key.x/350.),7)+7*posmod(floori(key.y/350.),7)
 	for kind:int in cards:
+		if print_shrubs and (kind==shrub_start or kind==shrub_start+1):
+			imprint_shrub(pixels,stride,key,cards[kind],kind,label)
+			continue
 		if print_flowers and flower_stamp(kind)>=0:
 			FlowerPrint.write(pixels,key,cards[kind],_bounds[kind],flower_stamp(kind),label if cover_profile.block_planting else 0)
 			continue

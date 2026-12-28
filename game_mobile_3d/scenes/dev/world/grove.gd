@@ -81,6 +81,8 @@ func private_preview(body):
 				if layer.tuft_map:
 					for receiver in [ground,map.park]:
 						receiver.set_shader_parameter("roots",layer.tuft_map)
+						if layer.print_shrubs:
+							receiver.set_shader_parameter("shrub_bed",Vector2(layer.cover_profile.shrub_block,layer.cover_profile.shrub_contact))
 						receiver.set_shader_parameter("leaf_bed",layer.contact_depth if map.nature_layer==0 else 0.)
 			if mowing>0:
 				prepare_verges()

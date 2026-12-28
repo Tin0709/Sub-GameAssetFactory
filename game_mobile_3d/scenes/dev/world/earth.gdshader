@@ -88,6 +88,25 @@ uniform bool hanging=false;
 uniform sampler2DArray roots:filter_nearest,repeat_disable;
 #include "res://materials/meadow_flower_print.gdshaderinc"
 uniform float leaf_bed=0.;
+// x = leaf block width in metres, y = contact strength. Both shapes
+// receive soft sky occlusion even at night. Only the sun shifts the skirt.
+uniform vec2 shrub_bed=vec2(0.);
+float shrub_foot(vec2 pos, float shape, vec3 axis, float daylight){
+    vec2 q=pos+axis.xz*(daylight*.29)*shrub_bed.x;
+    // The five bottom blocks form a cross. The smaller assembly has
+    // three solid feet (+X, centre, +Z) and only cards on its back.
+    if(shape<.5)q=abs(q);
+    else{
+        if(shape>2.5)q=-q;
+        if(mod(shape,2.)<.5)q=vec2(-q.y,q.x);
+    }
+    vec2 arm=vec2(max(q.x,q.y),min(q.x,q.y))/max(.001,shrub_bed.x);
+    float d=max(abs(arm.x-.5)-1.,abs(arm.y)-.5);
+    float pad=1.-smoothstep(-.17,.41,d);
+    float skirt=1.-smoothstep(.39,1.74,length(q)/max(.001,shrub_bed.x));
+    vec2 rim=abs(pos);
+    return (.66*pad+.34*skirt)*(1.-smoothstep(1.22,1.5,max(rim.x,rim.y)));
+}
 uniform float grass_bed_shade=0.;
 #include "res://materials/meadow_cover.gdshaderinc"
 uniform sampler2D ground_motifs : filter_nearest_mipmap,repeat_enable;
@@ -452,13 +471,21 @@ void fragment(){
 #ifdef HOMESTEAD
  // Anchor the brush at the actual streamed fan centres. Reject a stale
  // modulo slot on fast travel, including still-unplanted distant pages.
- if(leaf_bed>0. && k<=2 && n.y>.52 && footprint<.143){
+ bool bush_soil=shrub_bed.y>0. && (k==16 || k==18 || k==19);
+ if(leaf_bed>0. && (k<=2 || bush_soil) && n.y>.52 && footprint<.143){
     vec2 tile=floor(p.xz/50.);
     vec2 slot=mod(tile,7.);
     vec2 sub=mod(floor(p.xz),50.);
     vec4 stamp=round(textureLod(roots,vec3((sub+.5)/50.,dot(slot,vec2(1.,7.))),0.)*255.);
     float label=1.+dot(mod(floor(tile/7.),7.),vec2(1.,7.));
-    if(mod(stamp.y,64.)==label){
+    if(shrub_bed.y>0. && stamp.y>=50. && stamp.y<=58. && mod(stamp.x,50.)==label){
+        float cell=stamp.y-50.;
+        vec2 at=fract(center)+vec2(mod(cell,3.),floor(cell/3.))-1.5;
+        float weight=(1.-smoothstep(.045,.143,footprint))*(1.-smoothstep(34.,50.,length(CAMERA_POSITION_WORLD-p)));
+        float shade=shrub_foot(at,floor(stamp.x/50.),sun_axis,day)*weight*shrub_bed.y;
+        ao*=1.-shade*.86;
+        dye*=1.-shade*vec3(.12,.075,.018);
+    }else if(k<=2 && mod(stamp.y,64.)==label){
         vec2 base=(vec2(mod(stamp.x,16.),floor(stamp.x/16.))+.5)/16.;
         vec2 pos=fract(center);
         float opening=meadow_opening*floor(stamp.y/64.)/3.;

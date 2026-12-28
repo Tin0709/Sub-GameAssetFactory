@@ -25,6 +25,8 @@ extends Resource
 @export var block_planting:=false
 ## Metres per leaf block. Zero retains the legacy placement on other maps.
 @export_range(0.,1.,.01) var shrub_block:=0.
+## Soft ground contact for the two block-aligned 3x3 shrubs. Requires block planting.
+@export_range(0.,1.,.01) var shrub_contact:=0.
 ## Enable verified, optional understory plants in the local viewer.
 @export var mixed_understory:=false
 ## Blend the top print over a surveyed grassy riser and shade its foot.

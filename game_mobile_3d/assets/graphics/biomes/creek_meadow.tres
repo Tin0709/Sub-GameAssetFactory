@@ -18,6 +18,7 @@ grass_grazing = 1.0
 blade_match = 0.86
 block_planting = true
 shrub_block = 0.85
+shrub_contact = 0.72
 mixed_understory = true
 bank_finish = 0.86
 stone_finish = 1.0
