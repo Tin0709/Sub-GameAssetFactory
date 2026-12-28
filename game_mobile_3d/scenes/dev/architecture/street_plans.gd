@@ -229,6 +229,9 @@ func row()->void:
 	poles([Vector2(-56,6.1),Vector2(-22,6.1),Vector2(10,6.1),Vector2(37,6.1),Vector2(65,6.1),Vector2(96,-1.5)])
 	poles([Vector2(18,-90),Vector2(18,-58),Vector2(18,-24),Vector2(18,6)])
 
+func create_firehouse():
+	return preload("creek/firehouse.gd").new()
+
 func has_fire_plot(upgrade:bool)->bool:
 	var args:=OS.get_cmdline_user_args()
 	return upgrade and not args.has("--cp05") and not args.has("--cp048b") and not args.has("--cp03") and not args.has("--meter-homes")
@@ -377,7 +380,7 @@ func fork(upgrade:=false)->void:
 			super.tree(t.x,t.z,t.y)
 		rng.state=prior_state
 		if fire_plot:
-			var dept=preload("creek/firehouse.gd").new()
+			var dept=create_firehouse()
 			add_child(dept)
 			dept.position=Vector3(-84.7,0.,-1.5)
 			dept.build(4)

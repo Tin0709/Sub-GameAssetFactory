@@ -208,6 +208,13 @@ func brook_reserve()->void:
 
 var mill_block:=false
 
+func station_lane()->bool:
+	return mill_block and "original_apron" not in OS.get_cmdline_user_args()
+
+func create_firehouse():
+	if station_lane():return preload("engine_house.gd").new()
+	return super.create_firehouse()
+
 func parking(x,z,n:int,angle:=0.)->void:
 	if mill_block and x==-63 and z==42:return
 	super.parking(x,z,n,angle)
@@ -280,6 +287,7 @@ func build(_index:int)->void:
 			preload("mill_cars.gd").build(self)
 			preload("mill_beds.gd").build(self)
 			preload("alder_exchange.gd").build(self)
+			if station_lane():preload("engine_lane.gd").new().build(self)
 			if "old_east" not in options:preload("east_mill.gd").build(self)
 	if not trial and "open_gardens" not in OS.get_cmdline_user_args():
 		terrain.flora.borders.arrange(self)
