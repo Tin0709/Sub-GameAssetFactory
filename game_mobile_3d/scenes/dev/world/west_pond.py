@@ -27,12 +27,13 @@ def shore(x, z, h, mat, water, flow, x0, z0):
     low = trace([(-467,327,3.1),(-460,326,3.45),(-457,324,2.2),
                  (-455,320,1.34),(-450,319,1.12),(-446,321,1.39),
                  (-441,322,1.42),(-438,321,1.0),(-436,316,1.76),
-                 (-430,314,1.1),(-427,310.5,1.12),(-423,309,1.56)])
+                 (-430,314,1.1),(-427,310.7,1.02),(-424,309.5,.91),
+                 (-421.5,307.5,.82),(-422.5,305.5,.73)])
     arm = trace([(-460,327,1.56),(-454,328,1.42),(-451,326,1.28),
                  (-447,325.5,1.21),(-442,322,1.28)])
     bed = np.minimum(low, arm)
     wet = (bed+.3*ripple < 0) & dry
-    basins, count = label(wet | old)
+    _, count = label(wet | old)
     assert count == 1 and np.all(np.isin(kind[wet], [2, 3, 5, 0]))
     water[window][wet] = -2.
     flow[window][wet] = 0
@@ -62,19 +63,24 @@ def shore(x, z, h, mat, water, flow, x0, z0):
     grade[shoulder] += .5*np.rint(2.*height[shoulder])
     seams = np.minimum.reduce([oval(-546,326,5.,2.8,1.),oval(-531,348,4.8,2.3,-1.14),
                                oval(-515,354,3.55,2.57,-.74),oval(-565,354,3.75,3.4,.87),
-                               oval(-437,328,4.7,2.2,.54),oval(-427,317,3.5,2.4,-.9)])
+                               oval(-437,328,4.7,2.2,.54),oval(-427,317,3.5,2.4,-.9),
+                               oval(-425,306,2.7,1.75,.64),oval(-482,360,3.3,2.35,-.69)])
     kind[land & (seams < 1.+.14*ripple)] = 15
-    beach = oval(-498,355.8,8.8,3.8,-1.31) < 1.04+.14*ripple
+    # A low spit opposite the pier, above still water. Leave a dry bench
+    # rather than repeating the regular staircase on the entire east bay.
+    spit = oval(-474,359,8.5,4.9,-.91)
+    beach = np.minimum(oval(-498,355.8,8.8,3.8,-1.31),spit) < 1.04+.14*ripple
     bench = land & beach
     grade[bench] = np.minimum(grade[bench], -2.+np.rint(reach[bench]*.74)*.5)
+    grade[bench & (spit<1.)] = np.minimum(grade[bench & (spit<1.)], -2.+np.rint(reach[bench & (spit<1.)]*.51)*.5)
+    bench &= kind!=15
     kind[bench & (reach<5.+ripple)] = 5
     kind[bench & (reach<2.3+.32*ripple)] = 3
     # Keep masonry, access, cultivated ground and the original dock fixed.
-    work = shoulder | bench | apron
+    work = shoulder | (land & beach) | apron
     for _ in range(5):
         limit = minimum_filter(np.where(land | wet, grade, 100.),3) + np.where(apron,.5,1.)
         lower = land & (grade>limit) & (distance_transform_edt(~work)<=1.5)
         grade[lower] = limit[lower]
         work |= lower
     y[work | wet] = grade[work | wet]
-
