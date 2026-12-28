@@ -53,6 +53,7 @@ func private_preview(body):
 	if "study" not in args and (map.mode!="World" or DisplayServer.get_name()=="headless"):return
 	var layer=load("res://scenes/dev/world/field_viewer.gd").new()
 	add_child(layer)
+	layer.cover_profile=map.cover_profile
 	if layer.open(body):
 		viewer=layer
 		if layer.blades:
@@ -64,7 +65,6 @@ func private_preview(body):
 			elif "soft_ground" in args:reach=1
 			elif "long_ground" in args:reach=2
 			elif "ranged" in args:reach=3
-			layer.cover_profile=map.cover_profile
 			layer.link_ground(ground.get_shader_parameter("fleck"),reach)
 			mat.set_shader_parameter("ranged",reach>=3)
 			# The street survey finishes before Jade and the local viewer exist.
@@ -853,7 +853,7 @@ func seed_strip(key:Vector2i,state:Array,rows:int=10):
 						if not untended and blades:
 							if (bits&255)<weight*(189.-cut*126.):
 								if state.size()==3:state.append({})
-								viewer.tuft(state[3],4,loc,size,angle,false,0,maxf(.47,.54+.41*weight-.37*cut))
+								viewer.tuft(state[3],4,loc,size,angle,false,0,maxf(.47,.54+.41*weight-.37*cut),0,0,13)
 							continue
 						if not groups.has(4):groups[4]=[]
 						groups[4].append(Transform3D(Basis(Vector3.UP,angle).scaled(Vector3(.89,size,.89)),loc))
@@ -1014,14 +1014,14 @@ func seed_strip(key:Vector2i,state:Array,rows:int=10):
 			var yaw:=rng.randf()*PI if k!=13 else 0.
 			if k==11 and bushes:
 				if state.size()==3:state.append({})
-				viewer.shrub(state[3],p,s,yaw,pixels[3*idx+1]%81!=0)
+				viewer.shrub(state[3],p,s,yaw,pixels[3*idx+1]%81!=0,map)
 				continue
 			if blades and (k<=2 or k==4 or k==14):
 				if state.size()==3:state.append({})
 				var on_edge:=not sloped and pixels[3*idx]<=2 and pixels[3*idx+1]%81!=0
 				var profile:int=viewer.bank_profile(pixels,idx,stride,k) if on_edge else 0
 				if cut>.61 and choice<.62*cut:continue
-				viewer.tuft(state[3],k,p,s,yaw,on_edge,profile,1.-(.55 if mowing==3 else .76)*cut,pixels[3*idx+1])
+				viewer.tuft(state[3],k,p,s,yaw,on_edge,profile,1.-(.55 if mowing==3 else .76)*cut,pixels[3*idx+1],0,pixels[3*idx])
 				continue
 			if not groups.has(k):groups[k]=[]
 			groups[k].append(Transform3D(Basis(Vector3.UP,yaw).scaled(Vector3(1.,s,1.)),p))

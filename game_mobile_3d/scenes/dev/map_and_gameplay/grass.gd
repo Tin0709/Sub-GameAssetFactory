@@ -28,6 +28,14 @@ var forest_fern_enabled:=true
 var belt := FastNoiseLite.new()
 var drift := FastNoiseLite.new()
 
+# Optional extensions are appended after the fixed indices. They share
+# the same verified bundle, wind, atlas and material setup as the base list.
+func extra_blooms()->PackedStringArray:
+	return PackedStringArray()
+
+func extend_planting(_bundle, _species, _flowers):
+	pass
+
 func grow(actor:CharacterBody3D)->bool:
 	var bundle:=Bundle.new()
 	var root:=preload("res://scenes/dev/wilderness/windmill.gd").private_source().root
@@ -42,7 +50,7 @@ func grow(actor:CharacterBody3D)->bool:
 	carpet._build_native_patches()
 	for i in FANS:species.append(carpet._patch_name(i))
 	carpet.free()
-	var flowers:=Plains.load_species(bundle,PackedStringArray(BLOOMS))
+	var flowers:=Plains.load_species(bundle,PackedStringArray(BLOOMS)+extra_blooms())
 	for asset in BLOOMS:
 		if not flowers.has(asset):return false
 		species.append(flowers[asset])
@@ -55,6 +63,7 @@ func grow(actor:CharacterBody3D)->bool:
 			shrub_start=species.size()
 			species.append(shrubs["SM_PlainsBush_02"])
 			species.append(shrubs["SM_PlainsBush_03"])
+	extend_planting(bundle,species,flowers)
 	for asset in species:
 		var mesh:Mesh=bundle.meshes[asset]
 		_meshes.append(mesh)

@@ -27,7 +27,11 @@ uniform float grass_grazing : hint_range(0.,1.) = 0.;
 #include "res://materials/world_map_replay_bounce.gdshaderinc"
 #include "res://materials/world_map_local_diffuse.gdshaderinc"
 #include "res://materials/world_map_turf_ambient.gdshaderinc"
+#ifdef GAF_MEADOW_SUPPORT
+varying flat vec4 grass_support_cell;
+#else
 varying flat vec3 grass_support_cell;
+#endif
 varying flat float study_canopy_sky_at_root;
 #include "res://scenes/dev/actions_stuff_research/overworld_fidelity_v001/world_map_grass_light.gdshaderinc"
 #ifdef GAF_FLOWER_DAYLIGHT_RESPONSE
@@ -138,7 +142,11 @@ varying vec3 wrapped_normal_world;
 void vertex(){
 #ifdef GAF_REFERENCE_GRASS_LIGHTING
 	// The patch origin stays in its own cell while the blades bend.
+#ifdef GAF_MEADOW_SUPPORT
+	grass_support_cell = vec4(floor(MODEL_MATRIX[3].xz), MODEL_MATRIX[3].y, floor(INSTANCE_CUSTOM.b));
+#else
 	grass_support_cell = vec3(floor(MODEL_MATRIX[3].xz), MODEL_MATRIX[3].y);
+#endif
 	grass_terrain_responses = vec2(1.0, 0.0);
 	if (!IN_SHADOW_PASS && gaf_grass_terrace_shadow_state.z > 0.0 &&
 			distance(INV_VIEW_MATRIX[3].xyz, gaf_point_kernel_camera) <= .005) {

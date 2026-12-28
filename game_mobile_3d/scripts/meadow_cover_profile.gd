@@ -19,6 +19,12 @@ extends Resource
 @export_range(0.,1.,.01) var root_pigment:=0.
 ## Fade unresolved edge-on grass cards on the orthographic gameplay camera.
 @export_range(0.,1.,.01) var grass_grazing:=0.
+## Match only tagged grass blades to the pigment of their supporting surface.
+@export_range(0.,1.,.01) var blade_match:=0.
+## Metres per leaf block. Zero retains the legacy placement on other maps.
+@export_range(0.,1.,.01) var shrub_block:=0.
+## Enable verified, optional understory plants in the local viewer.
+@export var mixed_understory:=false
 ## Blend the top print over a surveyed grassy riser and shade its foot.
 @export_range(0.,1.,.01) var bank_finish:=0.
 ## Blocky pigment on surveyed rock shelves. Shares the terrain print.
