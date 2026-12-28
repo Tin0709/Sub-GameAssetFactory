@@ -158,7 +158,7 @@ func link_ground(wash,reach=0):
 			# silhouette and its shadow around the same stationary pivot.
 			var anchor="foliage_world=(MODEL_MATRIX*vec4(VERTEX,1.0)).xyz;"
 			src=src.replace(anchor,"""if(!cell_limited_motion){
-		VERTEX*=meadow_fan_scale(INSTANCE_CUSTOM.a);
+		VERTEX*=meadow_fan_scale(INSTANCE_CUSTOM.a,floor(MODEL_MATRIX[3].xz));
 	}
 	"""+anchor)
 			if drifts:
@@ -802,7 +802,9 @@ func wild_margin(groups:Dictionary,p:Vector3,yaw:float,phase:float,wave:float,bi
 	var wide:=maxf(b.size.x,b.size.z)/b.size.y
 	var h:=(.72 if id<2 else .59)*lerpf(scale,1.11+.16*float((bits>>5)&7)/7.,reach)
 	if not groups.has(bloom):groups[bloom]=PackedFloat32Array()
-	if bloom_style==Bloom.SWATHS and reach>0.:
+	if cover_profile and cover_profile.block_planting:
+		h=.72 if id<2 else .59
+	elif bloom_style==Bloom.SWATHS and reach>0.:
 		# Break the grid without shifting a root across a step.
 		var angle:=yaw+phase
 		var p1:=p+Vector3(.22*cos(angle),0.,.22*sin(angle))*minf(1.,4.*reach)
@@ -810,7 +812,7 @@ func wild_margin(groups:Dictionary,p:Vector3,yaw:float,phase:float,wave:float,bi
 		p1.z=clampf(p1.z,floorf(p.z)+.16,floorf(p.z)+.84)
 		p=p1
 	_layout._add_patch(groups[bloom],b,p,yaw,Vector2(h*wide,h),phase,0.)
-	if bloom_style==Bloom.POCKETS and reach>.32 and (bits&4096)==0:
+	if bloom_style==Bloom.POCKETS and reach>.32 and (bits&4096)==0 and not (cover_profile and cover_profile.block_planting):
 		# A smaller companion on the same square, towards the open side.
 		var dx:=.354 if p.x-floorf(p.x)<.5 else -.354
 		var dz:=.276 if p.z-floorf(p.z)<.5 else -.276
@@ -850,7 +852,9 @@ func tuft(groups:Dictionary,k:int,p:Vector3,s:float,yaw:float,rim:bool,profile:i
 		scale*=.81
 	elif k==4:scale*=.81
 	elif k==14:scale*=.97
-	if support==1 and kind==fern_index and short_fern>=0:
+	var aligned:=cover_profile!=null and cover_profile.block_planting
+	if aligned:scale=1.
+	if support==1 and kind==fern_index and short_fern>=0 and (bits&96)!=0:
 		var large:=broad_fern>=0 and not rim and (bits&16)!=0 and belt.get_noise_2d(p.x,p.z)>.04
 		var site:=Vector3(floorf(p.x)+.5,p.y,floorf(p.z)+.5)
 		plant_fern(groups,broad_fern if large else short_fern,site,yaw,(2.22 if large else 1.27)*scale)
@@ -909,6 +913,12 @@ func tuft(groups:Dictionary,k:int,p:Vector3,s:float,yaw:float,rim:bool,profile:i
 			spread=1. if carpet_grade==1 else 1.21 if carpet_grade==2 else 1.16
 			leaf_height=1. if carpet_grade==1 else .56+.61*leaf_height if carpet_grade==2 else .37+.79*leaf_height
 			if rim:socket=(.45-maxf(absf(root.x-x),absf(root.z-z)))/spread
+		if aligned:
+			# WorldMap keeps the survey block and species scale. Do not
+			# multiply trimming, slope, mowing and clearing shrinkage.
+			spread=1.
+			leaf_height=clampf(leaf_height,.96,1.04)
+			if rim:socket=.45
 		var c:=cos(yaw)*spread
 		var d:=sin(yaw)*spread
 		# Use the flower belt and a second scale of noise. A positive belt
@@ -916,6 +926,7 @@ func tuft(groups:Dictionary,k:int,p:Vector3,s:float,yaw:float,rim:bool,profile:i
 		var cover:=1.
 		if meadow and kept>=.99 and drifts and cover_profile:
 			cover=cover_profile.fan_cover(drift.get_noise_2d(root.x,root.z),wave,bits)
+		if aligned:cover=minf(cover,kept)
 		# Blue integer bits are the support family. The fractional half
 		# remains reserved for the second atlas row. Never infer from k,
 		# which is a randomized plant role by this point.
@@ -926,6 +937,9 @@ func tuft(groups:Dictionary,k:int,p:Vector3,s:float,yaw:float,rim:bool,profile:i
 		elif support==19:family=4.
 		groups[kind].append_array(PackedFloat32Array([c,0.,d,root.x,0.,leaf_height,0.,root.y,-d,0.,c,root.z,phase,socket,family,cover]))
 	else:
+		if aligned:
+			width=maxf(extent.x,extent.z)*.96
+			h=extent.y*.97
 		_layout._add_patch(groups[kind],_bounds[kind],root,yaw,Vector2(width,h),phase,0.)
 		if pair:groups[kind][-2]=twin_v
 	if meadow:
@@ -939,7 +953,7 @@ func tuft(groups:Dictionary,k:int,p:Vector3,s:float,yaw:float,rim:bool,profile:i
 			if orange_tulip>=0 and bloom==FIRST_FLOWER and support in [0,2,16,18,19] and tone>.025:
 				bloom=orange_tulip
 			var b:AABB=_bounds[bloom]
-			h=(.72 if bloom<FIRST_FLOWER+2 or bloom==orange_tulip else .59)*scale
+			h=(.72 if bloom<FIRST_FLOWER+2 or bloom==orange_tulip else .59)*(1. if aligned else scale)
 			if not groups.has(bloom):groups[bloom]=PackedFloat32Array()
 			_layout._add_patch(groups[bloom],b,p,yaw,Vector2(h*maxf(b.size.x,b.size.z)/b.size.y,h),phase,0.)
 
@@ -984,6 +998,11 @@ func understory(groups:Dictionary,x:int,z:int,y:float,rim:bool,grade:=0):
 		c=cos(turn)*width
 		d=sin(turn)*width
 		if rim:socket=(.45-maxf(absf(rx-x-.5),absf(rz-z-.5)))/width
+	if cover_profile and cover_profile.block_planting:
+		c=cos(turn)
+		d=sin(turn)
+		h=.96
+		if rim:socket=.45
 	if not groups.has(kind):groups[kind]=PackedFloat32Array()
 	# Short infill used to close the same gaps the tall fans opened.
 	# Sample the shared fields at the root, independent of streaming order.

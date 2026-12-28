@@ -503,6 +503,10 @@ func sky_depth(env,sky):
 	env.fog_depth_end*=1.-night*.26
 	env.fog_depth_curve=lerpf(env.fog_depth_curve,.92,night)
 	env.fog_depth_curve+=tint*.69
+	# Keep the near plane clear. Bring distant layers closer in perspective.
+	if level.mode=="World":
+		env.fog_depth_end=lerpf(env.fog_depth_begin,env.fog_depth_end,1./(1.+.55*level.mist_lift))
+		env.fog_depth_curve*=1.-.19*level.mist_lift
 	var light=air.srgb_to_linear()
 	sky.set_shader_parameter("valley_air",Vector3(light.r,light.g,light.b)*env.fog_light_energy)
 	sky.set_shader_parameter("haze",Color(sky.get_shader_parameter("haze")).lerp(air,night))
@@ -747,6 +751,12 @@ func update_fog(dt:=0.):
 				settings.scatter_energy*=1.+.36*n*weight
 			settings.linear_scatter_rgb=settings.linear_scatter_rgb.lerp(green,n*.74)
 			if settings.has("depth_scatter_color"):settings.depth_scatter_color*=1.-.48*n
+		# Rebuild from the immutable clock sample each time. Fog integrates
+		# from its original start along the view ray, including behind Jade.
+		if level.mode=="World" and level.mist_lift>0.:
+			settings.volume_density*=1.+level.mist_lift
+			if settings.has("near_layer"):
+				settings.near_layer.y*=1.+.76*level.mist_lift
 		follow_sky=(sun_air.texture and row.has("sunlight") and row.sunlight[3]>0.) or settings.get("sky_scatter_source",Vector4.ZERO).w>0. or settings.get("canopy_scatter_occlusion",Vector2.ZERO).x>0.
 		mist.publish(settings,foot,row.base+plane-row.spawn_y,elapsed,true,row.radius*lamp_factor)
 	var live=canopy_live() and fog_on

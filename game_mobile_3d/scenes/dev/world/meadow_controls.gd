@@ -55,7 +55,7 @@ func setup(world,blades:bool):
 		"Bóng mây trên lúa, ngô, rơm, đường, cầu, sân và mái nhà. Giữ ánh đèn và nội thất.",
 		level.street.plan.street_daylight)
 	control_row(column,"Độ thưa của cỏ",gap,gap_value,
-		"Thu nhỏ từng cụm để lộ hoa và nền đất. 0% giữ độ phủ ban đầu.",
+		"Tăng khoảng trống giữa các khóm để lộ hoa và nền đất. 0% giữ độ phủ ban đầu.",
 		blades and level.valley.cover_profile!=null)
 	control_row(column,"Ánh đèn trên ngọn cỏ",lantern,lantern_value,
 		"Làm dịu các mảng tối trên ngọn cỏ dưới đèn của nhân vật. Dùng Y để bật hoặc tắt đèn.",

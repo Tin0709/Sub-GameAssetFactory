@@ -462,9 +462,11 @@ void fragment(){
         vec2 base=(vec2(mod(stamp.x,16.),floor(stamp.x/16.))+.5)/16.;
         vec2 pos=fract(center);
         float opening=meadow_opening*floor(stamp.y/64.)/3.;
-        float d=length(pos-base)/meadow_radius(opening)+ink.r*.075;
+        float radius=block_planting?1.:meadow_radius(opening);
+        float d=length(pos-base)/radius+ink.r*.075;
         vec2 edge=min(pos,1.-pos);
         float weight=smoothstep(.0,.136,min(edge.x,edge.y))*(1.-smoothstep(.036,.143,footprint));
+        if(block_planting)weight*=meadow_keep(opening,floor(p.xz));
         float soft=1.-smoothstep(.075,.493,d);
         weight*=1.-smoothstep(34.,55.,length(CAMERA_POSITION_WORLD-p));
         // At eye height the fan opens, exposing the pixel lawn beneath

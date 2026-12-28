@@ -23,6 +23,8 @@ var presentation
 var grove=null
 var view_mode="gameplay"
 var biome_graphics=preload("res://assets/graphics/biomes/forest_reference.tres")
+## Extra optical depth for the valley, independent of phase, zoom and ground cover.
+@export_range(0.,1.,.01) var mist_lift:=.46
 @export_range(0.,1.,.01) var grass_shade:=.68
 @export var grass_shade_enabled:=true
 const MeadowProfile=preload("res://scripts/meadow_cover_profile.gd")
@@ -46,6 +48,7 @@ func set_meadow_opening(amount:float):
 		if not surface.shader:continue
 		surface.set_shader_parameter("meadow_opening",meadow_opening)
 		surface.set_shader_parameter("meadow_contrast",contrast)
+		surface.set_shader_parameter("block_planting",valley.cover_profile!=null and valley.cover_profile.block_planting)
 	if viewer.print_flowers and viewer.tuft_map:
 		for ground in [valley.mat,valley.park]:
 			if ground.shader:ground.set_shader_parameter("flower_contact",valley.cover_profile.flower_contact)
