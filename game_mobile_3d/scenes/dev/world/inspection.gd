@@ -3150,6 +3150,7 @@ func measure(w,path):
 			if "station_cost" in w.args:shots=["sv_aerial","sv_civic","sv_dusk","sv_watch","sv_apron","sv_front","sv_fork","sv_motor","sv_roof","sv_link","sv_staff","sv_wash"]
 			if "june_cost" in w.args:shots=["june_sky","june_counter","june_gate","june_park","june_van","june_link","june_stalls","june_drive","june_stop","june_load","sv_civic","june_bend"]
 			if "hemlock_cost" in w.args:shots=["hem_meadow","hem_cross","hem_hill","hem_fly","hem_wide","hem_honey","hem_fan","hem_needle","hem_cutbank"]
+			if "pond_cost" in w.args:shots=["pond_vale","pond_glade","pond_jetty","sedge_bar","sedge_walk","sedge_ridge"]
 			if "bow_cost" in w.args:shots=["bow_sky","bow_point","bow_swale","bow_bar","bow_gap","bow_pond","bow_loop","bow_beach"]
 			if "distant_cost" in w.args:shots=["dawn_west","dawn_east","dawn_cattle","dawn_terrace","dawn_flight","dawn_oblique","reed_water","street_ref"]
 			if "link_cost" in w.args:shots=["cove_post","cove_mill","cove_foot","cove_zebra","cove_gate","cove_head"]
