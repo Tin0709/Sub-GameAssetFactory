@@ -214,7 +214,8 @@ func check_escape(gate: bool, yaw: float) -> void:
 	first._peer_shift = Vector2(0.01, 0)
 	first._previous_peer_shift = first._peer_shift
 	first._process(0.0)
-	if outline.get_instance_shader_parameter(&"ledge_shift") != first._peer_shift or first.global_position != before:
+	var expected := Vector2.ZERO if group.batched_crowd_step else first._peer_shift
+	if outline.get_instance_shader_parameter(&"ledge_shift") != expected or first.global_position != before:
 		failures.append("Peer smoothing must move the outline and leave the collider alone")
 	first.take_hit(100, Vector3.RIGHT)
 	if first._peer_shift != Vector2.ZERO or first._previous_peer_shift != Vector2.ZERO \

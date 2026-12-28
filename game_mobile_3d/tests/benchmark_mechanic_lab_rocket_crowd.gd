@@ -16,6 +16,8 @@ extends SceneTree
 const COUNT := 100
 ## --peer-shift compares physics and displayed endpoints on the same ticks.
 var audit_shift := false
+var rendered_offsets := 0
+var mistimed_offsets := 0
 var displayed_positions := {}
 var displayed_steps := {}
 var displayed_last := {}
@@ -227,6 +229,9 @@ func run() -> void:
 	var min_labels := COUNT
 	var saw_far_boost := false
 	var oversized := false
+	var check_draw := audit_shift and DisplayServer.get_name() != "headless"
+	if check_draw:
+		RenderingServer.frame_post_draw.connect(check_peer_draw)
 	var tick := 0
 	while tick < 180:
 		if tick == 55:
@@ -332,6 +337,10 @@ func run() -> void:
 		if args.has("--md2"):
 			passed = passed and pinned > 0 and free_steps > 0 and drifting == 0 and stalled_free == 0 \
 				and max_hold <= ceili(actors[0].STALLED_GAIT_IDLE_DELAY * Engine.physics_ticks_per_second)
+	if check_draw:
+		RenderingServer.frame_post_draw.disconnect(check_peer_draw)
+		passed = passed and mistimed_offsets == 0
+		print("PEER_DRAW ", [rendered_offsets, mistimed_offsets])
 	if audit_shift:
 		print("PEER_SHIFT ", JSON.stringify({"reversals": displayed_turns, "pairs": displayed_pairs, "max_m": max_shift}))
 		passed = passed and max_shift > 0.0 and max_shift <= 0.012001 \
@@ -345,6 +354,21 @@ func run() -> void:
 		"passed": passed}))
 	lab.free()
 	quit(0 if passed else 1)
+
+# Diagnostic readback, excluded from normal render-cost runs.
+func check_peer_draw() -> void:
+	for actor in actors:
+		if actor.health <= 0 or actor._hit_index > 0:
+			continue
+		var shift = actor._mesh.get_instance_shader_parameter(&"ledge_shift")
+		var actual: Vector2 = shift if shift is Vector2 else Vector2.ZERO
+		var expected: Vector2 = actor._peer_shift
+		if actor.get_parent().batched_crowd_step:
+			expected = Vector2.ZERO
+		elif actor._mesh.is_physics_interpolated_and_enabled():
+			expected = actor._previous_peer_shift.lerp(expected, Engine.get_physics_interpolation_fraction())
+		rendered_offsets += int(not actual.is_zero_approx())
+		mistimed_offsets += int(not actual.is_equal_approx(expected))
 
 func sample_display(actor, point: Vector3, tick: int) -> void:
 	var shift: Vector2 = actor._peer_shift
