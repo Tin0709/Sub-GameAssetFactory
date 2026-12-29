@@ -26,6 +26,11 @@ var pitch=0.
 var distance=20.
 var presentation=preload("res://scripts/world_map_presentation.gd").new()
 var manual=false
+var flight=preload("lab_flight.gd").new()
+var flying:=false
+var flight_button:Button
+var return_angles:=Vector2.ZERO
+var help:Label
 var trees=[]
 
 
@@ -125,6 +130,13 @@ func _controls():
 	picker.add_theme_color_override("font_color",Color("9ce6b8"))
 	picker.pressed.connect(pick_building)
 	row.add_child(picker)
+	flight_button=Button.new()
+	flight_button.text="Bay tự do · G"
+	flight_button.focus_mode=Control.FOCUS_NONE
+	flight_button.add_theme_font_size_override("font_size",14)
+	flight_button.tooltip_text=flight.HINT
+	flight_button.pressed.connect(toggle_flight)
+	row.add_child(flight_button)
 	for i in Shots.size()+2:
 		var b=Button.new()
 		b.focus_mode=Control.FOCUS_NONE
@@ -141,6 +153,7 @@ func _controls():
 		row.add_child(b)
 		tabs.append(b)
 	var label=Label.new()
+	help=label
 	label.add_theme_font_size_override("font_size",13)
 	label.modulate=Color("dcdfce")
 	label.text=" BOWEN    /    Kéo để xoay · Chuột phải để dời · Cuộn để zoom · C đi bộ · H ẩn bảng"
@@ -176,6 +189,8 @@ func set_hour(idx):
 	lights.last=Vector3.INF
 
 func shot(i):
+	flying=false
+	flight_button.text="Bay tự do · G"
 	mode=i
 	var config=Shots[i]
 	pivot=config[1]
@@ -185,8 +200,29 @@ func shot(i):
 	camera.projection=Camera3D.PROJECTION_PERSPECTIVE
 	camera.fov=26.231283 if i==5 else 40.
 	for j in Shots.size():tabs[j].disabled=j==i
-	hud.get_child(0).get_child(1).text=" BOWEN    /    WASD di chuyển · Shift chạy · C xem sân · R về cổng · H ẩn bảng" if mode==5 else " BOWEN    /    Kéo để xoay · Chuột phải để dời · Cuộn để zoom · C đi bộ · H ẩn bảng"
+	help.text=" BOWEN    /    WASD di chuyển · Shift chạy · C xem sân · R về cổng · H ẩn bảng" if mode==5 else " BOWEN    /    Kéo để xoay · Chuột phải để dời · Cuộn để zoom · C đi bộ · H ẩn bảng"
 	_update_camera()
+
+func toggle_flight():
+	flying=not flying
+	if flying:
+		return_angles=Vector2(yaw,pitch)
+		for i in Shots.size():tabs[i].disabled=false
+		flight_button.text="Dừng bay · G"
+		flight_hint()
+	else:
+		var center=pivot
+		var radius=distance
+		shot(mode)
+		pivot=center
+		distance=radius
+		yaw=return_angles.x
+		pitch=return_angles.y
+		_update_camera()
+
+func flight_hint():
+	help.text=" %.1f m/s · "%flight.speed+flight.HINT
+	resize.call_deferred()
 
 func _unhandled_input(e):
 	if e is InputEventKey and e.pressed and not e.echo:
@@ -195,11 +231,20 @@ func _unhandled_input(e):
 			return
 		if e.keycode>=KEY_1 and e.keycode<=KEY_6:shot(e.keycode-KEY_1)
 		match e.keycode:
+			KEY_G,KEY_F:toggle_flight()
 			KEY_H:hud.visible=not hud.visible
-			KEY_C:shot(0 if mode==5 else 5)
+			KEY_C:shot(0 if mode==5 and not flying else 5)
 			KEY_R:player._reset_map_actor_at(Vector3(.22,.05,12.4),.1)
 			KEY_T:cycle()
-			KEY_ESCAPE:leave()
+			KEY_ESCAPE:
+				if flying:toggle_flight()
+				else:leave()
+	if flying:
+		if flight.scroll(e):flight_hint()
+		var angles=flight.look(e,yaw,pitch)
+		yaw=angles.x
+		pitch=angles.y
+		return
 	if mode==5:return
 	if e is InputEventMouseButton and e.pressed:
 		if e.button_index in [MOUSE_BUTTON_WHEEL_UP,MOUSE_BUTTON_WHEEL_DOWN]:
@@ -216,12 +261,19 @@ func _unhandled_input(e):
 func _physics_process(_delta):
 	if manual:return
 	var d=Vector2.ZERO
-	if mode==5:
+	if mode==5 and not flying:
 		d=Input.get_vector("move_left","move_right","move_forward","move_backward").rotated(-yaw)
 	player.requested_direction=d
 	player.requested_run=Input.is_key_pressed(KEY_SHIFT)
 
 func _update_camera():
+	if flying:
+		camera.rotation=Vector3(-pitch,yaw,0.)
+		home.observe(camera.position,false,false,false,0.,true,camera.position)
+		lights.focus(camera.position,true,0,1.-smoothstep(330.,460.,HOURS[time_index])*(1.-smoothstep(1000.,1230.,HOURS[time_index])))
+		for tree in trees:
+			tree[2].cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY if camera.position.distance_to(tree[0])<tree[1]*.86 else GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+		return
 	if mode==5:
 		pivot=player.showcase_display_position()+Vector3.UP*.36
 	camera.position=pivot+Vector3(0,sin(pitch),cos(pitch)).rotated(Vector3.UP,yaw)*distance
@@ -235,5 +287,7 @@ func _update_camera():
 		tree[2].cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY if hides else GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 
 func _process(_dt):
-	if mode==5:lab.active_until=Time.get_ticks_msec()+150
+	if flying and lab.foreground:
+		camera.position=(camera.position+flight.step(_dt,yaw)).clamp(Vector3(-72.,.24,-72.),Vector3(72.,70.,72.))
+	if flying or mode==5:lab.active_until=Time.get_ticks_msec()+150
 	_update_camera()
