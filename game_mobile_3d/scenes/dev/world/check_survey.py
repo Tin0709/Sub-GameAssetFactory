@@ -233,6 +233,16 @@ def audit(stem):
         assert ((surface[488-z0:492-z0,829-x0:845-x0]==9).sum(axis=0)>=2).all()
         assert ((surface[493-z0:503-z0,848-x0:852-x0]==9).sum(axis=1)>=2).all()
         assert (heights[-513-z0:-494-z0,-584-x0:-573-x0]==55.5).all()
+        drive=np.array(info["radio_track"])
+        assert (heights[447-z0:473-z0,-832-x0:-800-x0]==47.).all()
+        assert np.linalg.norm(drive-[-616.5,400.5],axis=1).min()>7.
+        tangent=np.gradient(drive,axis=0)
+        tangent/=np.linalg.norm(tangent,axis=1)[:,None]
+        for lateral in [-1.7,-.9,0.,.9,1.7]:
+            px,pz=np.floor(drive+tangent[:,::-1]*[lateral,-lateral]-[x0,z0]).astype(int).T
+            assert abs(np.diff(heights[pz,px])).max()<=.5
+            if abs(lateral)<1.:assert np.isin(surface[pz,px],[9,10]).all()
+        print("Relay wheel tracks and shoulders",len(drive),"stations")
         path=np.array(info["lookout_trail"])
         px,pz=np.floor(path-[x0,z0]).astype(int).T
         assert np.all(surface[pz,px]==9) and np.max(abs(np.diff(heights[pz,px])))<=.5

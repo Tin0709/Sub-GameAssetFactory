@@ -568,6 +568,9 @@ if not trial:
     from slate_run import excavate, HAUL
     quarry=excavate(x,z,h,mat,water,flow,x0,z0,ease,spline)
     routes.append(HAUL)
+    from radio_track import grade as relay_grade
+    radio_track=relay_grade(x,z,h,mat,x0,z0)
+    routes.append(radio_track)
 # A dry voxel next to a pool must reach its surface even after quantisation.
 wet=mat==4
 rim=nd.maximum_filter(np.where(wet,water,-100.),footprint=nd.generate_binary_structure(2,1))
@@ -586,6 +589,7 @@ if not trial:
     meta["camp_trail"]=camp_trail
     meta["canoe_trail"]=canoe_trail
     meta["lookout_trail"]=lookout
+    meta["radio_track"]=radio_track
     meta["lanes"]=[]
     for path in collectors:
         points=np.vstack((spline(path)[::9],path[-1]))

@@ -146,7 +146,7 @@ func _ready():
 		if street.plan.community:destinations.append(preload("homestead.gd").MEDICAL_SITE)
 		for lot in destinations:
 			var spec=preload("homestead.gd").recipe(lot[0])
-			var entry=Vector2(spec[13],12.5 if lot[0]=="Pine-T" else 6.5 if lot[0] in ["Camp-S","Camp-A","Camp-W"] else 9.5 if lot[0]=="Camp-H" else 7.5 if lot[0] in ["Slate-P","Camp-L"] else 6.45 if lot[0]=="Slate-Q" else 21.64 if lot[0]=="Mill-M" else spec[3]+3.5 if lot[0].begins_with("SV-") else 10.5).rotated(-deg_to_rad(lot[3]))+Vector2(lot[1],lot[2])
+			var entry=Vector2(spec[13],12.5 if lot[0]=="Pine-T" else 6.5 if lot[0] in ["Camp-S","Camp-A","Camp-W","Gap-R"] else 9.5 if lot[0]=="Camp-H" else 7.5 if lot[0] in ["Slate-P","Camp-L"] else 6.45 if lot[0]=="Slate-Q" else 21.64 if lot[0]=="Mill-M" else spec[3]+3.5 if lot[0].begins_with("SV-") else 10.5).rotated(-deg_to_rad(lot[3]))+Vector2(lot[1],lot[2])
 			var title=lot[0]+" · "+spec[0]
 			PLACES[title]=[entry.x,entry.y]
 			fronts[title]=deg_to_rad(lot[3])
@@ -275,6 +275,8 @@ const VIEWS=[
 	["Ghềnh Twin Ledges",930,[-554.,19.,-267.,-582.,-1.,-292.]],
 	["Bãi sỏi Twin Ledges",930,[-578.5,-279.5,-.53]],
 	["Trảng Deerlick",930,[-312.,57.,-486.,-379.,43.,-509.]],
+	["Winding Gap · Tháp sóng",1030,[-777.,73.,497.,-822.,64.,456.]],
+	["Winding Gap · Ca đêm",1260,[-798.,50.,471.,-810.,49.,458.]],
 	["Pine Knob · Tháp canh",990,[-565.,65.,-489.,-578.5,64.,-507.5]],
 	["Pine Knob · Ban công",390,[-575.3,67.62,-504.2,-538.,52.,-441.]],
 	["Đường mòn Pine Knob",480,[-253.,50.6,-512.,-289.,47.,-506.]],

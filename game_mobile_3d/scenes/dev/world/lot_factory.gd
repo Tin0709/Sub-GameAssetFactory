@@ -1,6 +1,7 @@
 extends RefCounted
 ## One construction path for Lab previews, streamed plots and collision audits.
 const TYPES={
+	"Gap-R":preload("county_relay.gd"),
 	"Pine-T":preload("pine_lookout.gd"),
 	"Camp-A":preload("hemlock_aid.gd"),
 	"Camp-W":preload("hemlock_wash.gd"),

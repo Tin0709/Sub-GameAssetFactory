@@ -16,7 +16,7 @@ func check():
 	var aid="--aid" in OS.get_cmdline_user_args()
 	var wash="--wash" in OS.get_cmdline_user_args()
 	var tower="--watch" in OS.get_cmdline_user_args()
-	var id="cp12:Pine-T" if tower else "cp12:Camp-A" if aid else "cp12:Camp-W" if wash else "cp12:Camp-S" if craft else "cp12:Camp-H" if supper else "cp12:Camp-L" if lodge else "cp12:Slate-P" if parts else "cp12:Slate-Q"
+	var id="cp12:Gap-R" if "--relay" in OS.get_cmdline_user_args() else "cp12:Pine-T" if tower else "cp12:Camp-A" if aid else "cp12:Camp-W" if wash else "cp12:Camp-S" if craft else "cp12:Camp-H" if supper else "cp12:Camp-L" if lodge else "cp12:Slate-P" if parts else "cp12:Slate-Q"
 	assert(route.entries().has(id))
 	bench.navigate(id)
 	await frames(3)
@@ -38,7 +38,7 @@ func check():
 	inspector.change("browse",2)
 	assert(inspector.choices.size()==unique.size())
 	var studio_item={
-		"cp12:Pine-T":"knob_finder","cp12:Camp-A":"juniper_kit","cp12:Camp-W":"willow_bench","cp12:Camp-S":"camp_scores",
+		"cp12:Gap-R":"relay_base","cp12:Pine-T":"knob_finder","cp12:Camp-A":"juniper_kit","cp12:Camp-W":"willow_bench","cp12:Camp-S":"camp_scores",
 		"cp12:Camp-H":"hickory_bell","cp12:Camp-L":"laurel_trail_board",
 		"cp12:Slate-P":"slate_bench_vise","cp12:Slate-Q":"slate_indicator"}[id]
 	var inspected=false

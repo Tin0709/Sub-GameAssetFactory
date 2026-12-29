@@ -20,6 +20,8 @@ func build(owner):
 	if owner.land.survey.has("glade_trail"):
 		waymark(-248.5,-512.5,27,"DEERLICK")
 		waymark(-289.5,-506.5,90,"")
+	if owner.land.survey.has("radio_track"):
+		waymark(-615.5,394.5,28,"WINDING GAP")
 	if owner.land.survey.has("lookout_trail") and "bare_patrol" not in OS.get_cmdline_user_args():
 		for m in PATROL_MARKS:waymark(m[0],m[1],m[2],m[3])
 		preload("patrol_tools.gd").new().install(p)
