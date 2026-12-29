@@ -22,7 +22,7 @@ bool skip_stand(vec2 pixel){
     return stand_mix<0.? gate<1.+stand_mix:gate>=stand_mix;
 }
 #if defined(WALK_TREE) || defined(TREE_CROWN)
-const float walk_base=.035;
+const float walk_base=-.92;
 #else
 const float walk_base=.58;
 #endif
@@ -52,9 +52,9 @@ bool behind_crown(vec3 delta,mat3 camera_axes,vec2 pixel,vec2 screen_y){
     // LOD swaps, but avoid its 16 visible steps around the player.
     float coverage=front*(1.-edge);
 #if defined(WALK_TREE) || defined(TREE_CROWN)
-    // Keep the root planted and dissolve the lower trunk into the same
+    // Include the step below the walker and fade the trunk into the same
     // coverage mask as the crown. Rocks retain their solid shelf.
-    coverage*=smoothstep(walk_base,.55,delta.y);
+    coverage*=smoothstep(walk_base,.09,delta.y);
 #endif
     if(coverage<=0.)return false;
     if(coverage>=1.)return true;
