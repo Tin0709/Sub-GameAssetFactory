@@ -47,8 +47,8 @@ static func _hale(k):
 
 static func _parrish(k):
 	# Quilt aired on the hall rail. Alternate indigo and rust squares.
-	k.at(-1.879,0.,.614,90.)
-	k.box(0,2.253,.06,1.89,.078,.12,k.HONEY,k.WOOD)
+	k.at(-1.879,0.,(k.bedroom_door()+k.flex_door())*.5,90.)
+	k.box(0,2.253,.06,1.804,.078,.12,k.HONEY,k.WOOD)
 	k.box(0,1.596,.11,1.704,1.304,.056,"894538",k.CLOTH)
 	for i in 4:
 		for j in 3:
@@ -59,7 +59,7 @@ static func _parrish(k):
 	for x in [-.674,0.,.674]:k.box(x,2.24,.139,.102,.129,.05,k.LINEN,k.CLOTH)
 	H.cloth(k,-.31,2.2,1.244,4.15,"91503c","e3bd77")
 	# Preserving jars get the shaded wall rather than a windowsill.
-	k.at(1.341,0.,-3.735,90.)
+	k.at(1.341,0.,-3.552,90.)
 	H.ledge(k,1.65,1.617,.265)
 	for i in 5:
 		var x=(i-2)*.301
@@ -94,21 +94,22 @@ static func _tyler(k):
 static func _avery(k):
 	# Field sketches face the survey desk. Tails, crests and wing patches
 	# read in profile even from the entrance.
-	k.at(-3.7,0.,k.split_z()+.081)
+	# Keep the existing survey map clear. One sketch by the writing
+	# table, its mate on the kitchen side of the wet wall.
 	for i in 2:
-		var x=(i-.5)*1.146
+		if i==0:k.at(-2.759,0.,k.split_z()+.081)
+		else:k.at(1.341,0.,-2.951,90.)
+		var x=0.
 		H.frame(k,x,1.82,.925,1.028,"eddbaa")
 		H.motif(k,x,1.84,.076,["......a.....","......aaa...",".....aaba...",".....aaabbc.","....aaaaa...","...adddaa...","..addddae...","..dddddee...","..addeee....",".ad..b.b....","ad..bbbbbbbb","d..........."],{"a":"b33528" if i==0 else "416a88","b":"523c2e","c":"e19733","d":"6a302a" if i==0 else "2f464f","e":"cf6141" if i==0 else "bc7744"})
-	H.ledge(k,2.228,1.058)
-	H.field_guides(k,-.886,1.058,["9d6036","b58b41","42726b","804635"])
-	for x in [.45,.671]:
-		k.box(x,1.168,.122,.203,.22,.219,k.IRON,k.METAL,.029)
-		k.box(x,1.32,.122,.158,.084,.18,"8c7555",k.METAL)
-	k.box(.56,1.229,.122,.104,.05,.091,k.IRON,k.METAL)
+	k.at(-2.759,0.,k.split_z()+.081)
+	H.ledge(k,1.215,1.23)
+	H.field_guides(k,-.39,1.23,["9d6036","b58b41","42726b","804635","936941"])
+	H.field_guides(k,.163,1.23,["b57348","655d48","3a6b72"])
 	H.cloth(k,3.17,-3.417,2.96,.844,"587667","d2ae73")
 
 static func _monroe(k):
-	# A brass little-league prize and glove cubbies on the kitchen side of
+	# A brass little-league prize and baseballs on the kitchen side of
 	# the TV partition. The bat stays outside, by the practice ground.
 	k.at(4.26,0.,.081)
 	H.ledge(k,1.475,1.488,.31)
