@@ -51,8 +51,9 @@ func setup(world,blades:bool):
 	control_row(column,"Họa tiết nền",paint,paint_value,
 		"Họa tiết cỏ, đất, ruộng, đá và màu ở gốc cỏ. Kéo về 0% để xem nền cũ.",
 		level.valley.mat.get_shader_parameter("ground_motifs")!=null)
-	control_row(column,"Bóng mây trên phố và đồng",sky,sky_value,
-		"Bóng mây trên lúa, ngô, rơm, đường, cầu, sân và mái nhà. Giữ ánh đèn và nội thất.",
+	var fields_only=not preload("sky_drift.gd").shade_surfaces(level)
+	control_row(column,"Bóng mây trên cây trồng" if fields_only else "Bóng mây trên phố và đồng",sky,sky_value,
+		"Bóng mây trên lúa, ngô và rơm." if fields_only else "Bóng mây trên lúa, ngô, rơm, đường, cầu, sân và mái nhà. Giữ ánh đèn và nội thất.",
 		level.street.plan.street_daylight)
 	control_row(column,"Độ thưa của cỏ",gap,gap_value,
 		"Tăng khoảng trống giữa các khóm để lộ hoa và nền đất. 0% giữ độ phủ ban đầu.",
