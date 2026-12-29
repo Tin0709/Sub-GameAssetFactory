@@ -95,7 +95,15 @@ void fragment(){
 				float d=length(vec2(VERTEX.x,VERTEX.y-clamp(VERTEX.y,.12,1.13)));
 				float pixel=2./(VIEWPORT_SIZE.y*abs(PROJECTION_MATRIX[1][1]));
 				float close_view=1.-smoothstep(.009,.019,pixel);
+#ifdef TIGHT_SPAN
+				float up=length(VIEW_MATRIX[1].xy);
+				float dy=VERTEX.y-clamp(VERTEX.y,.08*up,1.54*up);
+				float reach=length(vec2(VERTEX.x,dy));
+				float outside=1.-smoothstep(.29,.89,reach);
+				nearby=mix(outside,nearby,wire_open);
+#else
 				nearby=mix(1.-smoothstep(.54,1.68,d),nearby,max(close_view,wire_open));
+#endif
 				opening=nearby*smoothstep(.16,1.25,VERTEX.z+eye_distance);
 				if(opening>0. && 1.-opening<min(.69,wire_offset.y))discard;
 			}
