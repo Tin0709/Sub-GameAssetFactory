@@ -1,21 +1,25 @@
 extends RefCounted
-## Alternate the loaded terrain material only. No reload of survey,
+## Alternate the loaded terrain or street material only. No reload of survey,
 ## streaming cells, foliage, camera or clock during a paired comparison.
 func run(review,w,path):
 	var viewport=w.get_viewport()
 	var rid=viewport.get_viewport_rid()
 	RenderingServer.viewport_set_measure_render_time(rid,true)
-	var target=w.valley.mat
+	var street="tread_probe" in w.args
+	var target=w.street.plan.clay if street else w.valley.mat
+	var atlas=target.get_shader_parameter("rural_atlas") if street else null
 	var original=target.shader
 	var reference=Shader.new()
 	var switches="#define SOD_TURN\n#define SOD_FIT\n"
-	if not original.code.contains(switches):
-		push_error("rim_probe needs World with the standard soil shader")
+	if street:switches="#define RURAL_CONTACTS\n"
+	if not original.code.contains(switches) or (street and not atlas):
+		push_error("Paired probe needs the standard World shader and resources")
 		return
 	reference.code=original.code.replace(switches,"")
 	var data={}
 	var reverse="reverse_rim" in w.args
-	for key in ["hill","step","timber","rise"]:
+	var cameras=["baker_rim","baker_gate","shift_pad","street_ref"] if street else ["hill","step","timber","rise"]
+	for key in cameras:
 		match key:
 			"hill","timber":
 				var meadow=key=="hill"
@@ -29,15 +33,19 @@ func run(review,w,path):
 			"rise":
 				var y=w.valley.ground(614.,405.)+9.42
 				review.pose(w,[614.,y,405.,618.,y-6.214,424.])
-		w.set_hour(720)
+			_:
+				review.mill_camera(w,key)
+		w.set_hour(930 if street else 720)
 		await review.wait_frames(65)
 		for variant in [reference,original]:
 			target.shader=variant
+			if street and target.shader==original:target.set_shader_parameter("rural_atlas",atlas)
 			await review.wait_frames(25)
 		var samples=[]
 		for side in [0,1,1,0,1,0,0,1]:
 			var pick=1-side if reverse else side
 			target.shader=original if pick else reference
+			if street and target.shader==original:target.set_shader_parameter("rural_atlas",atlas)
 			await review.wait_frames(16)
 			var last=Time.get_ticks_usec()
 			for i in 76:
@@ -51,5 +59,6 @@ func run(review,w,path):
 				last=tick
 		data[key]=samples
 		target.shader=original
+		if street:target.set_shader_parameter("rural_atlas",atlas)
 		print("BENCH ",key," ",samples.size())
 	FileAccess.open(path+"/rim.json",FileAccess.WRITE).store_string(JSON.stringify(data))
