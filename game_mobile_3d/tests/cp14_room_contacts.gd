@@ -80,7 +80,8 @@ func garden(study,id):
 	var parts=[]
 	var h=6.2 if b.upper!=null else 3.
 	parts.append(AABB(Vector3(-b.width,0.,-b.depth),Vector3(2.*b.width,h,2.*b.depth)))
-	for key in ["roof","walls"]:
+	for key in ["roof","walls","up"]:
+		if not b.layers.has(key):continue
 		for piece in b.layers[key].get_children():
 			if not piece is MultiMeshInstance3D:continue
 			var local=b.global_transform.affine_inverse()*piece.global_transform
@@ -102,6 +103,10 @@ func garden(study,id):
 		var sample=AABB()
 		for i in node.mesh.get_surface_count():
 			var points=node.mesh.surface_get_arrays(i)[Mesh.ARRAY_VERTEX]
+			if points.size()%4!=0:
+				warnings+=1
+				print("INCOMPLETE ",id," garden mesh is no longer quad based")
+				continue
 			# Yard leaves and branches are emitted as sets of four corners.
 			for j in range(0,points.size(),4):
 				var bounds=AABB(local*points[j],Vector3.ZERO)
