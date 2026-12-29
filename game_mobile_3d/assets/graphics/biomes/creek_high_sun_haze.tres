@@ -1,0 +1,11 @@
+[gd_resource type="Resource" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/ground_haze_profile.gd" id="haze"]
+
+[resource]
+script = ExtResource("haze")
+depth_behind_subject_m = Vector2(1.5, 6.5)
+height_above_map_base_m = Vector2(0, 5.5)
+max_gain = 2.0
+morning_hours = Vector4(10.5, 11.75, 13, 14.5)
+evening_hours = Vector4(0, 0, 0, 0)

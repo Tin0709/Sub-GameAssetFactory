@@ -771,6 +771,11 @@ func update_fog(dt:=0.):
 				ground[2]+=plane-row.spawn_y
 				ground[3]+=plane-row.spawn_y
 			settings.ground_haze=ground
+		# Fill the gap between the two low-sun envelopes behind the
+		# orthographic focus. Only the ambient source changes, never extinction.
+		if level.mode=="World" and level.mist_lift>0. and settings.get("ground_haze",PackedFloat32Array()).is_empty():
+			var band=preload("res://assets/graphics/biomes/creek_high_sun_haze.tres")
+			settings.ground_haze=band.sample(hour,level.street.ARM.length(),plane,minf(1.,level.mist_lift/.46))
 		if settings.has("near_layer"):settings.near_layer.z+=plane-row.spawn_y
 		if not _player_light.enabled:settings.player_light_weight=0.
 		elif pockets.stronger and _player_light.visible:
