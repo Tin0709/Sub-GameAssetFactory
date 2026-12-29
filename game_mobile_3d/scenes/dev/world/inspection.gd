@@ -4041,6 +4041,7 @@ func measure(w,path):
 			if "ridge_flight" in w.args:shots=["grist_stream","grist_walk"]
 			if "ridge_cost" in w.args:shots=["grist_stream","grist_walk","grist_air","grist_jade","rake_side","swing_creek","pit_face","street_ref","rake_meadow"]
 			if "drill_cost" in w.args:shots=["drill_lane","drill_jade","drill_hill"]
+			if "split_pair" in w.args:shots=["slab_foot","slab_side","slab_turn"]
 			if "slab_cost" in w.args:shots=["slab_vale","slab_turn","slab_north","slab_side","slab_foot"]
 			if "stock_cost" in w.args:shots=["stock_entry","stock_walk","stock_bend"]
 			if "rest_cost" in w.args:shots=["rest_air","rest_eye","rest_jade","bishop_row","drill_jade"]
@@ -4271,9 +4272,18 @@ func measure(w,path):
 			# Isolate this single draw and its shadow. Keep time, wind,
 			# streaming and every other school prop alive in both states.
 			var park_pair="park_pair" in w.args and key.begins_with("hawks_") and w.wash.banner!=null
-			var anchor=Time.get_unix_time_from_system() if park_pair else 0.
-			var start=Time.get_ticks_usec() if park_pair else 0
-			for i in (664 if relay_flight else 1920 if finch_pair else 1200 if roof_run else 1000 if running or "fir_hold" in w.args else 300):
+			# Hold the path, water and camera fixed. Only the crossing and its
+			# waymark change visibility. Compare adjacent windows at like clocks.
+			var split_node=w.find_child("Willow split crossing",true,false) if "split_pair" in w.args else null
+			if "split_pair" in w.args and split_node==null:
+				push_error("split_pair needs the active Willow crossing")
+				return
+			var anchor=Time.get_unix_time_from_system() if park_pair or split_node else 0.
+			var start=Time.get_ticks_usec() if park_pair or split_node else 0
+			for i in (960 if split_node else 664 if relay_flight else 1920 if finch_pair else 1200 if roof_run else 1000 if running or "fir_hold" in w.args else 300):
+				if split_node and i%30==0:
+					enabled=(floori(i/30.)%8 in [1,2,4,7]) != ("split_reverse" in w.args)
+					split_node.visible=enabled
 				if wire_pair and i%30==0:
 					enabled=(floori(i/30.) in [1,2,4,7,9]) != ("wire_reverse" in w.args)
 					w.street.plan.clay.set_shader_parameter("fine_wire",enabled)
@@ -4339,6 +4349,9 @@ func measure(w,path):
 				if pair or lamp_pair or wire_pair or not trunks.is_empty():
 					if i%30<10:continue
 					row.append(int(enabled))
+				if split_node:
+					if i%30<10:continue
+					row.append_array([int(enabled),anchor+(tick-start)*.000001,i])
 				if park_pair:
 					if i%30<10:continue
 					row.append_array([int(enabled),int(w.wash.in_wind),anchor+(tick-start)*.000001,i])
@@ -4346,6 +4359,7 @@ func measure(w,path):
 				times.append(row)
 			if wire_pair:w.street.plan.clay.set_shader_parameter("fine_wire","long_wire" not in w.args)
 			for trunk in trunks:trunk.set_shader_parameter("soft_bole","hard_bole" not in w.args)
+			if split_node:split_node.visible=true
 			if park_pair:w.wash.banner.visible=true
 			if finch_pair:shop_cover.project_roof=true
 			for state in pools:

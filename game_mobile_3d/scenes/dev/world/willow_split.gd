@@ -80,6 +80,9 @@ func install(plan):
 		box(.862,-.16,i,.018,.063,.064,"4c3b31",METAL)
 	box(.78,.808,0,.142,.106,6.46,"ab7e52",WOOD,.012)
 	hit(.79,.43,0,.148,.86,6.45)
+	# Keep both bands in the span batch. Otherwise the sign mesh bounds
+	# reach across the channel and draw even when the sign is behind Jade.
+	for z in [-3.,3.]:box(.791,.658,z,.133,.085,.151,"e5ab54",WOOD)
 	layer="reserve"
 	# Repairs straddle the split. No extra collision for iron dogs.
 	for z in [-3.52,-.64,3.52]:
@@ -105,8 +108,6 @@ func install(plan):
 		box(line[0],line[1],.178,line[2],.048,.012,"efd49c",METAL)
 	box(-.139,.904,.186,.029,.031,.008,"433733",METAL)
 	box(0,.57,0,.171,.085,.156,"e5ab54",WOOD)
-	at(0,0,0)
-	for z in [-3.,3.]:box(.791,.658,z,.133,.085,.151,"e5ab54",WOOD)
 	finish()
 	for group in ["walls","reserve","yard"]:
 		for node in layers[group].get_children():node.visibility_range_end=146. if group=="walls" else 42.
