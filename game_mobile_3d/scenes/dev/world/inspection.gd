@@ -1920,6 +1920,19 @@ func run(w,path):
 						if w.valley.kind(floori(feet.x)+dx,floori(feet.z)+dz)!=7:
 							push_error("Corn interior camera outside planted rows at "+str(feet))
 							return
+				if "corn_stride" in w.args:
+					await corn_stride(w,path)
+					return
+				if "corn_orbit" in w.args:
+					for j in 8:
+						w.street.orbit=.39+j*PI*.25
+						w.street.pitch=[.43,.64,1.0,.64][j%4]
+						w.street.zoom=.48
+						w.set_hour(720 if j<4 else 1180)
+						await snap(w,path,"orbit-"+str(j))
+					w.street.orbit=.39
+					w.street.pitch=asin(.6)
+					w.street.zoom=1.
 			for hour in ([390,720,1180,1260] if "hours" in w.args else [1180]):
 				w.set_hour(hour)
 				await snap(w,path,"%s-%04d"%[mark,hour])
@@ -4622,6 +4635,37 @@ func fog_camera(w,key):
 
 # Track a terrace in Mercer Upland while flying sideways. Keep the lossless
 # centre crop and projected canopy coordinates for motion-compensated QA.
+# Run the existing controller in both directions. Record actual camera
+# frames so the window can be checked in motion and under changing yaw.
+func corn_stride(w,path):
+	var vp=w.camera.get_viewport()
+	var size=Vector2i(384,252)
+	var sheet=Image.create(size.x*4,size.y*3,false,Image.FORMAT_RGB8)
+	w.street.zoom=.48
+	for leg in 2:
+		w.set_hour(720 if leg==0 else 1180)
+		await wait_frames(15)
+		var start=w.street.player.global_position
+		var action="move_backward" if leg==0 else "move_forward"
+		Input.action_press(action)
+		var planted=true
+		for j in 12:
+			for frame in 7:
+				w.street.orbit+=.012 if leg==0 else -.012
+				await wait_frames(1)
+			var feet=w.street.player.global_position
+			planted=planted and w.valley.kind(floori(feet.x),floori(feet.z))==7
+			var im=vp.get_texture().get_image()
+			var shot=im.get_region(Rect2i((im.get_size()-size)/2-Vector2i(0,48),size))
+			shot=preload("review_color.gd").display(shot,vp.use_hdr_2d)
+			shot.convert(Image.FORMAT_RGB8)
+			sheet.blit_rect(shot,Rect2i(Vector2i.ZERO,size),Vector2i(j%4,j/4)*size)
+		Input.action_release(action)
+		var travel=start.distance_to(w.street.player.global_position)
+		if travel<2. or not planted:push_error("Corn traversal missed planted rows or stalled: "+str(travel))
+		sheet.save_jpg(path+"/stride-"+str(leg)+".jpg",.95)
+		print("SHOT stride ",leg," travel ",travel)
+
 func corn_motion(w,path):
 	var center=Vector3(398.,w.valley.ground(398,-281)+1.48,-281.)
 	var vp=w.camera.get_viewport()

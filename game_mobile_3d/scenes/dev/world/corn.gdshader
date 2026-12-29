@@ -112,8 +112,10 @@ void fragment(){
     vec2 tap=(floor(texel)+.5+sub)/64.;
     vec4 ink=textureGrad(corn_sheet,tap,dFdx(UV),dFdy(UV));
     if(ink.a<.5)discard;
-    if(!IN_SHADOW_PASS && follow && corn_world.y>hero.y+.58 && distance(corn_world,hero)<35.){
-        if(behind_crown(corn_world-hero,mat3(VIEW_MATRIX),FRAGCOORD.xy,1.))discard;
+    if(!IN_SHADOW_PASS && follow && corn_world.y>hero.y+(wheat?.58:.04) && distance(corn_world,hero)<35.){
+        // Keep the shared spine and depth test, but leave nearby rows
+        // standing right up to Jade's shoulders instead of opening a tree-sized gap.
+        if(behind_plant(corn_world-hero,mat3(VIEW_MATRIX),FRAGCOORD.xy,1.,wheat?1.:.54))discard;
     }
     NORMAL=normalize(corn_normal);
     ALBEDO=ink.rgb*corn_tint;

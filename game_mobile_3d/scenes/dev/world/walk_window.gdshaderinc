@@ -21,14 +21,14 @@ bool skip_stand(vec2 pixel){
     float gate=threshold(pixel);
     return stand_mix<0.? gate<1.+stand_mix:gate>=stand_mix;
 }
-bool behind_crown(vec3 delta,mat3 camera_axes,vec2 pixel,float reveal_weight){
+bool behind_plant(vec3 delta,mat3 camera_axes,vec2 pixel,float reveal_weight,float radius_scale){
     vec3 gap=camera_axes*delta;
     vec3 spine=camera_axes*vec3(0.,1.72,0.);
     gap-=spine*clamp(dot(gap.xy,spine.xy)/max(.001,dot(spine.xy,spine.xy)),.06,.97);
     vec3 reach=camera_axes*sight_lead;
     if(!tight_walk)gap-=reach*clamp(dot(gap.xy,reach.xy)/max(.001,dot(reach.xy,reach.xy)),0.,1.);
     float front=tight_walk?smoothstep(-.04,.64,gap.z):smoothstep(.012,.46,gap.z);
-    float r=length(gap.xy*vec2(.92,1.));
+    float r=length(gap.xy*vec2(.92,1.))/radius_scale;
     float edge=tight_walk?smoothstep(.68,2.34,r):smoothstep(1.12,1.88,r);
     if(brush_rim>0.){
         float overhead=smoothstep(1.5,6.,gap.z);
@@ -45,4 +45,7 @@ bool behind_crown(vec3 delta,mat3 camera_axes,vec2 pixel,float reveal_weight){
     if(coverage<=0.)return false;
     if(coverage>=1.)return true;
     return coverage>leaf_screen(pixel);
+}
+bool behind_crown(vec3 delta,mat3 camera_axes,vec2 pixel,float reveal_weight){
+    return behind_plant(delta,camera_axes,pixel,reveal_weight,1.);
 }
