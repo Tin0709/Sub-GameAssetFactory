@@ -1,6 +1,7 @@
 extends "../homestead.gd"
 const Outdoor=preload("../backyard.gd")
 # Snap inherited yard placements before generating geometry, shadows and hits.
+const Laurel=preload("laurel_interiors.gd")
 var prior_trim="--prior-trim" in OS.get_cmdline_user_args()
 var original_layout="--prior-aisles" in OS.get_cmdline_user_args()
 
@@ -15,7 +16,13 @@ func dining()->void:
 			"Mill-3":frame.origin.x-=.315
 			"Elm-2":frame.origin.x-=.283
 			"Ridge-0":frame.origin.x-=.375
+	var family_table=address=="Laurel-4" and Laurel.enabled()
+	if family_table:
+		# Pull the setting forward out of the work triangle. Restore the
+		# builder frame afterwards so the galley and its appliances stay put.
+		frame.origin=Vector3(3.327,0.,-.887)
 	super.dining()
+	if family_table:Laurel.add_place(self)
 	frame=old
 
 func wardrobe()->void:
@@ -97,7 +104,7 @@ func fit():
 	elif address.begins_with("Mill-"):
 		preload("mill_keepsakes.gd").fit(self)
 	elif address.begins_with("Laurel-"):
-		preload("laurel_interiors.gd").fit(self)
+		Laurel.fit(self)
 
 func finish()->void:
 	preload("house_floor.gd").attach(self)

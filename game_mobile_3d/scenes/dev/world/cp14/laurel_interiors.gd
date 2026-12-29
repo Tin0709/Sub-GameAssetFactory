@@ -4,8 +4,11 @@ extends RefCounted
 const H=preload("household.gd")
 const SOURCE="../../world/cp14/laurel_interiors.gd::"
 
+static func enabled():
+	return "--prior-laurel-interior" not in OS.get_cmdline_user_args()
+
 static func fit(k):
-	if "--prior-laurel-interior" in OS.get_cmdline_user_args():return
+	if not enabled():return
 	var previous=k.frame
 	var layer=k.layer
 	k.layer="decor"
@@ -99,7 +102,11 @@ static func _norton(k):
 		for s in [-1.,1.]:k.box(x+.166*s,1.641,.143,.064,.193,.183,c,k.CLOTH)
 		k.box(x,1.097,.143,.068,.91,.068,k.HONEY,k.WOOD)
 		k.box(x,.722,.143,.087,.239,.087,c,k.CLOTH)
-	H.cloth(k,-.124,3.62,1.621,1.686,"824535","dda95f")
+	# Braided rush mat in the same warm shades as the brick path.
+	k.at(-.123,0.,4.136)
+	k.box(0,.011,0,1.566,.018,.861,"8d5c36",k.CLOTH)
+	for j in 5:
+		k.box(0,.022,(j-2)*.157,1.43,.006,.117,"c69557" if j%2 else "b58043",k.CLOTH)
 	# Handwritten score, with clips in the two wicket colours.
 	k.at(1.341,0.,-2.662,90.)
 	k.box(0,1.687,.035,1.07,.924,.07,"446657",k.WOOD)
@@ -188,7 +195,25 @@ static func _holt(k):
 			for side in [-1.,1.]:
 				k.box(x+(j-1)*.096,1.392-h*.8+side*.078,.207+.04*(j%2),.112,.103,.064,Color(c).lightened(.09 if side>0. else .015),k.CLOTH)
 		k.box(x,1.476,.158,.158,.057,.127,k.LINEN,k.CLOTH)
-	H.cloth(k,.235,3.681,1.687,1.307,"626f44","efc876")
+	# Striped garden mat. The corner clears the arm of the sofa.
+	k.at(.089,0.,3.971)
+	k.box(0,.011,0,1.652,.018,.94,"44563c",k.CLOTH)
+	for i in 9:
+		k.box((i-4)*.169,.023,0,.103,.006,.804,"708457" if i%3 else "ae9c5b",k.CLOTH)
+
+static func add_place(k):
+	var slot=k.furnishing_slot
+	var table=k.frame
+	k.furnishing_slot="seat-c"
+	k.tag_item("plate","Đĩa nhỏ","kitchen","seat-c","reed",SOURCE+"add_place","Bếp")
+	k.box(.542,.801,-.204,.333,.014,.385,"486076",k.print_face(35,k.CLOTH,k.Faces.TOP))
+	k.sculpt(k.Form.PLATE,.526,.834,-.205,.273,.052,.273,k.MILK,k.print_face(36,k.CHINA,k.Faces.COVER))
+	k.end_item()
+	k.mug(.228,.795,-.27,k.DENIM)
+	k.frame=table.translated_local(Vector3(1.132,0.,-.082)).rotated_local(Vector3.UP,PI*.5)
+	k.chair(0.,0.)
+	k.frame=table
+	k.furnishing_slot=slot
 
 static func _reed(k):
 	# A low shoe bench near the door. Put the muddy cleats below the seat.
@@ -216,7 +241,19 @@ static func _reed(k):
 	for x in [-.501,-.085,.429]:k.box(x,1.901,.13,.076,.079,.116,k.HONEY,k.WOOD)
 	k.box(.429,1.476,.147,.341,.914,.048,"923938",k.CLOTH)
 	for i in 5:k.box(.429,1.074+i*.185,.176,.341,.073,.012,"efc885",k.CLOTH)
-	H.cloth(k,-.21,4.84,1.641,1.775,"344d5b","d3a760")
+	# Ribbed rubber tray by the bench drains muddy boots.
+	k.at(-.177,0.,4.842)
+	k.box(0,.012,0,1.551,.02,1.181,"29393c",k.PLASTIC)
+	for i in 9:k.box((i-4)*.156,.028,0,.068,.012,1.072,"46585e",k.PLASTIC)
+	# Game schedule with the colours of the away and home strips.
+	_pier(k)
+	k.box(0,1.623,.042,1.375,1.031,.084,k.CEDAR,k.WOOD)
+	k.box(0,1.625,.091,1.204,.881,.014,k.LINEN,k.CLOTH)
+	for i in 3:
+		var y=1.871-.247*i
+		k.box(-.387,y,.107,.186,.157,.018,k.WINE if i!=1 else k.DENIM,k.CLOTH)
+		k.box(.088,y,.107,.613-.104*i,.051,.018,k.CORD,k.CLOTH)
+		k.box(.451,y,.107,.117,.123,.018,"dba243",k.CLOTH)
 	# Number 9 sketched over the child's bed, across from the play field.
 	k.at(-2.041,0.,-4.739,-90.)
 	H.frame(k,0,1.634,1.251,1.074,"923938")

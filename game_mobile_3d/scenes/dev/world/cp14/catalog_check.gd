@@ -103,6 +103,9 @@ func trip(id,entries):
 	verify(panel.r.place==key and panel.r.uid.begins_with(key+"/"),"UID "+id)
 	verify(panel.choices.size()>0 and panel.choices.all(func(uid):return uid.begins_with(key+"/")),"Scope "+id)
 	var uid=panel.r.uid
+	if id=="Laurel-4":
+		for part in ["plate","mug","chair"]:
+			verify(key+"/creek."+part+"/seat-c" in panel.catalog.items,"Third place "+part)
 	if LAUREL_ITEMS.has(id):
 		uid=key+"/"+LAUREL_ITEMS[id]
 		if not verify(uid in panel.choices,"Missing "+uid):return false
