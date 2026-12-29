@@ -53,6 +53,16 @@ func run():
 		print("HANDOFF ",start," peak ",peak," at ",when," changed ",changed)
 		# A widespread flash affected over 11 percent of this view before.
 		if peak>.01 or (start==1152 and changed<20):failures+=1
+	# Both canopy families share a daylight-only shadow aperture.
+	for minute in [420,720,990,1170,1320]:
+		w.set_hour(minute)
+		await RenderingServer.frame_post_draw
+		var aperture=viewer.forest.canopy.get_shader_parameter("shadow_gate")
+		if aperture<0. or aperture>w.canopy_sun_gaps+.00001:failures+=1
+		if minute==720 and not is_equal_approx(aperture,w.canopy_sun_gaps):failures+=1
+		if minute>=1170 and aperture!=0.:failures+=1
+		if viewer.oak_ok and not is_equal_approx(aperture,viewer.oaks.canopy.get_shader_parameter("shadow_gate")):failures+=1
+		print("APERTURE ",minute," ",aperture)
 	# Soil faces near the terrace show a smaller but measurable reversal.
 	w.teleport(617,422)
 	Engine.time_scale=1.

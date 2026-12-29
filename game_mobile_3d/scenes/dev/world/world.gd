@@ -32,7 +32,7 @@ var biome_graphics=preload("res://assets/graphics/biomes/forest_reference.tres")
 ## Additional open-sky return on sheltered tips and woodland soil.
 @export_range(0.,1.,.01) var understory_sky:=.65
 ## Project small, tree-relative gaps through overlapping layers of leaves.
-@export_range(0.,.25,.01) var canopy_sun_gaps:=.15
+@export_range(0.,.25,.01) var canopy_sun_gaps:=.11
 ## Flight only. Leave room for the fade before distant tree cards take over.
 @export_range(100.,210.,1.) var flight_shadow_distance:=168.
 ## Compensate for larger shadow texels on low or distant gameplay views.
