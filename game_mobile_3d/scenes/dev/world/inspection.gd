@@ -298,6 +298,12 @@ func pose(w,entry):
 	w.street.pitch=-asin(diff.normalized().y)
 	w.valley.refresh(w.fly,true)
 const MILL_BLOCK={
+	"flint_low":[415.,19.95,-462.,416.5,20.,-468.],
+	"flint_turn":[438.,0.,-500.],
+	"flint_up":[434.5,30.45,-496.5,440.,30.54,-502.],
+	"flint_down":[437.,32.64,-506.5,440.5,30.5,-501.5],
+	"flint_foot":[427.,0.,-518.5],
+	"flint_close":[426.,38.17,-518.2,424.35,37.25,-519.5],
 	"bolt_bend":[409.5,25.1,-480.5,418.,26.8,-491.],
 	"bolt_walk":[428.,0.,-491.5],
 	"bolt_glen":[358.,12.6,-434.5,372.,13.,-439.5],
@@ -4114,6 +4120,7 @@ func measure(w,path):
 			if "drill_cost" in w.args:shots=["drill_lane","drill_jade","drill_hill"]
 			if "split_pair" in w.args:shots=["slab_foot","slab_side","slab_turn"]
 			if "hill_cost" in w.args:shots=["bolt_sky","bolt_shelf","bolt_jade","hill_road","hill_shop","hill_town"]
+			if "flint_cost" in w.args:shots=["flint_low","flint_turn","flint_foot","flint_close"]
 			if "bolt_cost" in w.args:shots=["bolt_peak","bolt_jade","bolt_sky","bolt_front"]
 			if "grain_cost" in w.args:shots=["grain_turn","grain_field","grain_jade","grain_chute"]
 			if "fork_cost" in w.args:shots=["fork_walk","fork_east","fork_map"]
