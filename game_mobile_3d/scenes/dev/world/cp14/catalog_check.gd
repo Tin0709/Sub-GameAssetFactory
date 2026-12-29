@@ -35,7 +35,7 @@ func go():
 		verify(Bridge.nearest(current_scene)==r.id,"Nearest "+r.id)
 	verify(entries.size()==92,"Count")
 	print("CHECK CP14 addresses ",entries.size())
-	for id in ["SF-06","SV-T","SF-15","SF-14","SF-12"]:
+	for id in ["Oak-1","SF-06","SV-T","SF-15","SF-14","SF-12"]:
 		if not await trip(id,entries):break
 	if errors==0 and "--audit-uids" in OS.get_cmdline_user_args():await audit_uids(entries)
 	if errors==0:
@@ -82,6 +82,9 @@ func trip(id,entries):
 	verify(current_scene.lighting.minutes==1173 and current_scene.lighting.east_west==east,"Lab clock "+id)
 	var panel=ui.inspector
 	if id=="SF-12":verify("house11/creek.railrun/mill_east" in panel.catalog.items,"County fence")
+	if id=="Oak-1":
+		for yard_uid in ["picnic_set/yard","potting_bench/nursery","tomato_bed/kitchen"]:
+			verify("cp12:Oak-1/creek."+yard_uid in panel.catalog.items,"Bowen "+yard_uid)
 	var key=Bridge.destination(id)
 	for k in entries:verify(ui.nav.entries().has(k),"Route "+k)
 	verify(panel.catalog.directory==directory.path_join("furniture"),"Isolated history")
@@ -132,6 +135,7 @@ func audit_uids(entries):
 		count+=registry[key].size()
 	var lab=load(Bridge.LAB).instantiate()
 	lab.set_meta("review_dir",directory)
+	lab.set_meta("review_gardens",preload("garden_sites.gd"))
 	change_scene_to_node(lab)
 	await scene_changed
 	await frames(6)

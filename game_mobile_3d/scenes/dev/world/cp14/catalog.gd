@@ -90,6 +90,7 @@ static func _county_gate(s):
 static func _inspect(tree,mark):
 	var lab=tree.current_scene
 	if not lab or lab.scene_file_path!=LAB or not lab.workbench:return
+	lab.set_meta("review_gardens",preload("garden_sites.gd"))
 	var ui=lab.workbench
 	# A temporary detour should not overwrite the user's last Lab view.
 	ui.sticky=false
