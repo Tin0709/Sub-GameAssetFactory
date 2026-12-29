@@ -7,6 +7,10 @@ const GLASS="a4bfac"
 const TAPS=[-533,-296,-164,-58,31,92,164,275,506,672,678,909]
 var spans=[]
 
+# Opaque material ID 235, between paving and wire spans.
+func fixture(p,x,y,z,w,h,d,tint,angle:=0.):
+	p.box(x,y,z,w,h,d,Color(Color(tint),235./255.),angle)
+
 func place(p,points:Array):
 	var restore=p.frame
 	p.frame=Transform3D.IDENTITY
@@ -20,20 +24,20 @@ func place(p,points:Array):
 				p.pole_positions[pos]=true
 				p.wall(pos.x,3,pos.y,.24,6,.24)
 				p.reserve(pos.x,pos.y,1,1)
-				p.box(pos.x,4.14,pos.y,.228,8.76,.228,p.TIMBER)
-				p.box(pos.x,8.53,pos.y,.232,.036,.232,"a37c54")
-				p.box(pos.x,5.72,pos.y,.26,.23,.26,DARK)
+				fixture(p,pos.x,4.14,pos.y,.228,8.76,.228,p.TIMBER)
+				fixture(p,pos.x,8.53,pos.y,.232,.036,.232,"a37c54")
+				fixture(p,pos.x,5.72,pos.y,.26,.23,.26,DARK)
 				if pos.x in TAPS or pos==Vector2(8,-44):transformer(p,pos)
 			var key=Vector3(pos.x,pos.y,across.x)
 			if p.arm_axes.has(key):continue
 			p.arm_axes[key]=true
 			var h=7.98-.36*across.x
-			p.box(pos.x,h,pos.y,2.36,.164,.182,"966c47",-across.angle())
+			fixture(p,pos.x,h,pos.y,2.36,.164,.182,"966c47",-across.angle())
 			for s in [-1,1]:
 				var u=pos+across*s*.98
-				p.box(u.x,h+.144,u.y,.112,.175,.112,DARK)
-				p.box(u.x,h+.225,u.y,.182,.119,.182,GLASS)
-				p.box(u.x,h+.305,u.y,.13,.051,.13,"56817c")
+				fixture(p,u.x,h+.144,u.y,.112,.175,.112,DARK)
+				fixture(p,u.x,h+.225,u.y,.182,.119,.182,GLASS)
+				fixture(p,u.x,h+.305,u.y,.13,.051,.13,"56817c")
 		spans.append([a,b])
 		var sag=minf(.96,a.distance_to(b)*.024)
 		for k in [-1,0,1]:
@@ -57,11 +61,11 @@ func beam(p,a,b,size,color):
 func transformer(p,u):
 	p.place(u.x,u.y,0.)
 	for h in [6.43,6.99]:
-		p.box(.205,h,0,.476,.102,.277,DARK)
-	p.box(.51,6.73,0,.55,.798,.55,GREY)
-	p.box(.51,6.73,0,.429,.789,.429,"939c94",PI/4.)
-	for h in [6.32,7.14]:p.box(.51,h,0,.586,.083,.586,"56615f")
+		fixture(p,.205,h,0,.476,.102,.277,DARK)
+	fixture(p,.51,6.73,0,.55,.798,.55,GREY)
+	fixture(p,.51,6.73,0,.429,.789,.429,"939c94",PI/4.)
+	for h in [6.32,7.14]:fixture(p,.51,h,0,.586,.083,.586,"56615f")
 	for s in [-1,1]:
-		p.box(.51,7.257,.174*s,.115,.18,.115,GLASS)
-	p.box(.51,6.71,-.28,.222,.134,.019,"d3af67")
+		fixture(p,.51,7.257,.174*s,.115,.18,.115,GLASS)
+	fixture(p,.51,6.71,-.28,.222,.134,.019,"d3af67")
 	p.frame=Transform3D.IDENTITY

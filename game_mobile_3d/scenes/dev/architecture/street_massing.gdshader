@@ -64,6 +64,12 @@ void fragment(){
 			// Cap the cutoff so distant spans survive outside the player opening.
 			float end_width=min(.68,.48*length(vec2(dFdx(cluster),dFdy(cluster))));
 			if(1.-opening<=end_width || abs(cluster)>1.-opening)discard;
+		}else if(wire_open>=0. && abs(COLOR.a-235./255.)<.0019){
+			// Clip all hardware against one continuous silhouette. Keep the
+			// midpoint of the original coverage ramp and the entire shadow.
+			float depth=VERTEX.z+eye_distance;
+			vec2 q=VERTEX.xy-vec2(0.,clamp(VERTEX.y,.12,1.13));
+			if(length(q)<.975*smoothstep(.18,.89,depth)-.084)discard;
 		}else if(obstructs(VERTEX,FRAGCOORD.xy))discard;
 	}
 	if(following && !preserve_shadows && VERTEX.z > -23.45 && min(extent.x,min(extent.y,extent.z))>.06 && length((VERTEX.xy-vec2(0.,.68))*vec2(1.,.74)) < 1.2){
