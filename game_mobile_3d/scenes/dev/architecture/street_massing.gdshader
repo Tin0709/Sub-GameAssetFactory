@@ -146,7 +146,7 @@ void fragment(){
 		clay=mix(clay,turf,verge*wear+shoulder*moss);
 		ALBEDO=mix(ALBEDO,clay*visibility,strength);
 	}
-float support=1.;
+	float support=1.;
 #ifdef GAF_STREET_DAYLIGHT
 	street_sun=1.;
 	if(!IN_SHADOW_PASS){
@@ -156,16 +156,19 @@ float support=1.;
 			if(painted_ground>0.)
 				ALBEDO=print_paving(ALBEDO,world.xz,local.xz,extent.xz,COLOR.a);
 			support=gaf_player_contact(world,CAMERA_POSITION_WORLD);
-			ALBEDO*=support;
 		}
 	}
 #endif
 	if(lamp_power>0.){
 		if(world.y<.12){
 			float pool=texture(contacts,world.xz/224.+.5).g;
+			// The baked pool has no animated occluders. Restore boot contact
+			// only under a lit arm, using the same lift fade as daylight.
+			support=max(0.,support-(1.-support)*pool*lamp_power*1.35);
 			EMISSION=COLOR.rgb*vec3(.96,.533,.203)*visibility*pool*lamp_power*support;
 		}else if(COLOR.a>.68 && COLOR.a<.90)EMISSION=vec3(2.7,1.68,.64)*lamp_power;
 	}
+	ALBEDO*=support;
 	if(grid_energy>0. && world.y<.12)EMISSION+=road_spill(world,CAMERA_POSITION_WORLD,ALBEDO);
 	// Return indirect warmth on neutral paving. Preserve green yards,
 	// painted markings and the direct pools from windows and lamp arms.
