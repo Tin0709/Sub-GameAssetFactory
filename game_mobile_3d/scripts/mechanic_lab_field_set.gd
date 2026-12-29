@@ -37,7 +37,9 @@ static func _prepare_burst(head: AudioStreamWAV, space: AudioStreamWAV) -> void:
 		padded.fill(0)
 		padded.append_array(layer.data)
 		layer.data = padded
-	head.set_meta(&"lab_burst_pad", BURST_PAD)
+	# Godot converts the seek to float32, then truncates to a source
+	# frame. Nudge 42 ms just inside frame 2016 at 48 kHz, not frame 2015.
+	head.set_meta(&"lab_burst_pad", BURST_PAD + 1e-8)
 
 var profiles: Dictionary
 var _folder: String
