@@ -7,15 +7,15 @@ func build(p,land,wood,y,width,length):
 	for s in [-1,1]:
 		var z=(half-.29)*s
 		if wood:
-			p.box(0,y+.439,z+s*.167,length,.132,.109,"744224")
-			p.box(0,y+.119,z,length,.155,.186,"ad7143")
+			preload("deck_occluder.gd").rail(p,y+.439,z+s*.167,length,.132,.109,"744224")
+			preload("deck_occluder.gd").rail(p,y+.119,z,length,.155,.186,"ad7143")
 			for i in 16:p.box(-15+i*2,y+.953,z+s*.166,.215,.054,.226,"c58e56")
 		else:
 			# Consistent edge stripe, expansion joints and a raised kerb.
 			var shoulder=3.66 if absf(p.frame.basis.x.x)>.9 else 3.18
 			p.box(0,y+.012,shoulder*s,length,.014,.144,"d8d0b2")
-			p.box(0,y+.063,z,length,.182,.533,"afac9d")
-			p.box(0,y+.57,z+s*.165,length,.14,.112,"757973")
+			preload("deck_occluder.gd").rail(p,y+.063,z,length,.182,.533,"afac9d")
+			preload("deck_occluder.gd").rail(p,y+.57,z+s*.165,length,.14,.112,"757973")
 			for i in 14:p.box(-13+i*2,y+.665,z+s*.063,.163,.07,.042,"8e887c")
 			for j in [-11.67,11.67]:
 				p.box(j,y+.006,s*(shoulder+.16)*.5,.064,.006,shoulder+.16,"555451")

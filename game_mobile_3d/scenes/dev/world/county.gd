@@ -133,7 +133,7 @@ func bridge(x,z,rot,wood):
 		if not wood:
 			p.box(0,y+.008,s*.134,span,.009,.106,"edba53")
 			p.box(0,y+.008,s*(3.66 if rot==0 else 3.18),span,.009,.138,"dfdac1")
-		p.box(0,y+.83,s*(w*.5-.13),span,.21,.17,"84583c" if wood else "b7b6aa")
+		preload("deck_occluder.gd").rail(p,y+.83,s*(w*.5-.13),span,.21,.17,"84583c" if wood else "b7b6aa")
 		p.wall(0,y+.48,s*(w*.5-.13),span,.95,.17)
 		for i in range(0,int(span)+1,2):
 			p.box(i-span*.5,y+.39,s*(w*.5-.13),.17,1.11,.19,"5c4b39" if wood else "8e928d")

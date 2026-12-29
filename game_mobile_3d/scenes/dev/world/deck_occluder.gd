@@ -12,3 +12,10 @@ static func add_to(p:Node3D,frame:Transform3D,length:float,width:float,thickness
 	blocker.transform=frame
 	blocker.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
 	p.add_child(blocker)
+
+# Project rail shadows between posts, not across the entire crossing.
+static func rail(p,level:float,z:float,length:float,height:float,width:float,tint:String):
+	var count:=ceili(length)
+	var step:=length/count
+	for i in count:
+		p.box((i+.5)*step-length*.5,level,z,step,height,width,tint)
