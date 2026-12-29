@@ -77,7 +77,9 @@ class LocalUITests(unittest.TestCase):
         featured, other = panel.split('<details class="other-labs">')
         self.assertIn('data-action="architecture"', featured)
         self.assertIn('data-action="copy-architecture"', featured)
-        self.assertEqual(featured.count('data-action='), 2)
+        self.assertIn('data-action="creek-cp13"', featured)
+        self.assertIn('data-action="copy-creek-cp13"', featured)
+        self.assertEqual(featured.count('data-action='), 4)
         folded = other.split('</details>')[0]
         labs = ('map-and-gameplay', 'evergreen-lab', 'building-lab', 'the-creek', 'art-direction-lab', 'art-direction-v2',
                 'art-direction-v3', 'wilderness', 'eastgate', 'greyford-v2', 'greyford-lab')

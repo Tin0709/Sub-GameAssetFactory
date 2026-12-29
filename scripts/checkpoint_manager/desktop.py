@@ -26,7 +26,9 @@ from .mcp_auto import AutoConnect
 from .blender_views import BlenderViewLauncher, VIEW_LABELS
 
 
-GODOT_SCENE_LABELS = {'godot': 'gameplay chính', 'mechanic-lab': 'MechanicLab', 'the-creek': 'The Creek', 'building-lab': 'Building',
+CP13_ROOT = ROOT.parent / 'GameAssetFactory-CP13'
+CP13_SCENE = 'res://scenes/dev/world/World.tscn'
+GODOT_SCENE_LABELS = {'creek-cp13': 'The Creek CP13+', 'godot': 'gameplay chính', 'mechanic-lab': 'MechanicLab', 'the-creek': 'The Creek', 'building-lab': 'Building',
                       'map-and-gameplay': 'Map and Gameplay',
                       'evergreen-lab': 'Evergreen Lab', 'art-direction-lab': 'Art Direction Lab',
                       'art-direction-v3': 'Art Direction Lab V3', 'art-direction-v2': 'Art Direction Lab V2', 'wilderness': 'Wilderness Lab', 'first-morning': 'First Morning', 'architecture': 'Architecture Lab', 'eastgate': 'Eastgate Mall', 'greyford-v2': 'Greyford V2', 'greyford-lab': 'Greyford Lab'}
@@ -40,6 +42,9 @@ def godot_scene_path(key):
         if main is None:
             raise ValueError('Không tìm thấy scene mặc định trong project.godot.')
         resource = main.group(1)
+    elif key == 'creek-cp13':
+        project = CP13_ROOT / 'game_mobile_3d'
+        resource = CP13_SCENE
     elif key in GODOT_SCENE_LABELS:
         resource = SCENES[key]
     else:
@@ -196,6 +201,7 @@ class CheckpointApp:
         self.wilderness_process = None
         self.first_morning_process = None
         self.architecture_process = None
+        self.creek_cp13_process = None
         self.eastgate_process = None
         self.greyford_v2_process = None
         self.greyford_lab_process = None
@@ -738,6 +744,12 @@ class CheckpointApp:
             'architecture', GODOT_SCENE_LABELS['architecture'], 'godot-architecture.log', self.architecture_process
         )
 
+    def open_creek_cp13(self):
+        self.creek_cp13_process = self._launch_godot(
+            CP13_SCENE, GODOT_SCENE_LABELS['creek-cp13'], 'godot-creek-cp13.log',
+            self.creek_cp13_process, project_root=CP13_ROOT
+        )
+
     def open_eastgate(self):
         self.eastgate_process = self._launch_godot(
             'eastgate', GODOT_SCENE_LABELS['eastgate'], 'godot-eastgate.log', self.eastgate_process
@@ -753,16 +765,17 @@ class CheckpointApp:
             'greyford-lab', GODOT_SCENE_LABELS['greyford-lab'], 'godot-greyford-lab.log', self.greyford_lab_process
         )
 
-    def _launch_godot(self, scene, label, log_file, process):
+    def _launch_godot(self, scene, label, log_file, process, *, project_root=ROOT):
         if self.closed or self.closing or self.dialog.active:
             return process
         if process is not None and process.poll() is None:
             self.notifications.show(f'{label} đang chạy', 'Dùng cửa sổ Godot đã mở.')
             return process
         try:
-            command = godot_command(find_tool('godot'), scene=scene, editor=False, headless=False)
+            command = godot_command(find_tool('godot'), scene=scene, editor=False, headless=False,
+                                    project_root=project_root)
             with (self.state_dir / log_file).open('wb') as output:
-                process = Popen(command, cwd=ROOT, stdin=DEVNULL, stdout=output, stderr=STDOUT)
+                process = Popen(command, cwd=project_root, stdin=DEVNULL, stdout=output, stderr=STDOUT)
         except (OSError, ValueError) as error:
             self.log(f'Không mở được {label}: {error}')
             self.notifications.show(f'Không mở được {label}', redact(str(error)), kind='error')

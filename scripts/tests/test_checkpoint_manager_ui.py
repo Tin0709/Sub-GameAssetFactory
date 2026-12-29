@@ -718,6 +718,33 @@ class DesktopTests(unittest.TestCase):
             self.assertEqual(launch.call_args.args[0][-1], 'res://scenes/dev/architecture/ArchitectureLab.tscn')
             self.assertIs(self.app.architecture_process, lab)
 
+    def test_cp13_uses_its_own_world_and_reuses_the_running_scene(self):
+        root = self.base / 'GameAssetFactory-CP13'
+        project = root / 'game_mobile_3d'
+        scene = project / 'scenes/dev/world/World.tscn'
+        scene.parent.mkdir(parents=True)
+        (project / 'project.godot').touch()
+        scene.touch()
+        lab = Mock(pid=1357)
+        lab.poll.return_value = None
+        with patch('checkpoint_manager.desktop.CP13_ROOT', root), patch(
+            'checkpoint_manager.desktop.find_tool', return_value=self.base / 'Godot.exe'
+        ), patch('checkpoint_manager.desktop.Popen', return_value=lab) as launch:
+            from checkpoint_manager.desktop import godot_scene_path
+            self.assertEqual(godot_scene_path('creek-cp13'), scene.resolve())
+            WebWindow._dispatch(Mock(app=self.app), {'action': 'creek-cp13'})
+            self.app.creek_cp13_button.invoke()
+            launch.assert_called_once()
+            cmd = launch.call_args.args[0]
+            self.assertEqual(cmd[cmd.index('--path') + 1], str(project))
+            self.assertEqual(cmd[-1], 'res://scenes/dev/world/World.tscn')
+            self.assertEqual(launch.call_args.kwargs['cwd'], root)
+            self.assertIsNone(self.app.architecture_process)
+            lab.poll.return_value = 0
+            scene.unlink()
+            self.app.creek_cp13_button.invoke()
+            launch.assert_called_once()
+
     def test_eastgate_shortcut_reuses_the_running_scene(self):
         godot = self.base / 'Godot.exe'
         godot.touch()

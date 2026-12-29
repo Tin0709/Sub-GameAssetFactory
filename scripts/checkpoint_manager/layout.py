@@ -174,6 +174,15 @@ def build_layout(app):
     ttk.Label(art, text='Architecture Lab', style='CardTitle.TLabel').pack(anchor='w')
     ttk.Label(art, text='Cối xay gió · Ánh sáng · Texture và UV', style='Muted.TLabel').pack(anchor='w')
 
+    world = row(architecture)
+    app.creek_cp13_button = Button(world, 'Mở The Creek CP13+', app.open_creek_cp13, kind='primary')
+    path = Button(world, 'Copy path', lambda: app.copy_godot_scene_path('creek-cp13'),
+                  kind='ghost', small=True)
+    app.godot_copy_buttons['creek-cp13'] = path
+    path.pack(side='right')
+    app.creek_cp13_button.pack(side='right', padx=8)
+    ttk.Label(world, text='Sycamore Fork · 3 km²', style='Muted.TLabel').pack(anchor='w')
+
     other_labs = (
         ('map-and-gameplay', 'Map and Gameplay', app.open_map_and_gameplay),
         ('evergreen-lab', 'Evergreen Lab', app.open_evergreen_lab),

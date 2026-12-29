@@ -76,7 +76,8 @@ def find_tool(name: str, explicit: str | None = None) -> Path:
 
 
 def godot_command(tool: Path, scene: str | None, editor: bool, headless: bool,
-                  *, weapon: str | None = None, driver: str | None = None) -> list[str]:
+                  *, weapon: str | None = None, driver: str | None = None,
+                  project_root: Path | None = None) -> list[str]:
     if weapon is not None and weapon not in {'rifle','sword','sabre'}:
         raise ValueError('Weapon must be rifle, sword or sabre.')
     if weapon is not None and editor:
@@ -85,7 +86,7 @@ def godot_command(tool: Path, scene: str | None, editor: bool, headless: bool,
         raise ValueError('Unsupported GPU driver override.')
     if weapon is not None and scene is None:
         scene='combat'
-    project = ROOT / 'game_mobile_3d'
+    project = (project_root or ROOT) / 'game_mobile_3d'
     if not (project / 'project.godot').is_file():
         raise FileNotFoundError(f'Godot project file not found: {project / "project.godot"}. '
                                 'Restore the existing project before launching.')
@@ -102,7 +103,7 @@ def godot_command(tool: Path, scene: str | None, editor: bool, headless: bool,
         if not resource.startswith('res://') or '..' in Path(resource[6:]).parts or '\\' in resource:
             raise ValueError('Scene must be a known alias or repository res:// path. '
                              'Run scripts/dev.py scenes to list available aliases.')
-        if not (ROOT / 'game_mobile_3d' / resource[6:]).is_file():
+        if not (project / resource[6:]).is_file():
             raise FileNotFoundError(resource)
         if weapon is not None and resource != SCENES['combat']:
             raise ValueError('--weapon is only supported by the combat lab.')
