@@ -745,6 +745,39 @@ class DesktopTests(unittest.TestCase):
             self.app.creek_cp13_button.invoke()
             launch.assert_called_once()
 
+    def test_cp14_opens_architecture_in_world_worktree_and_keeps_cp13_separate(self):
+        root = self.base / 'GameAssetFactory-CP13'
+        project = root / 'game_mobile_3d'
+        scene = project / 'scenes/dev/architecture/ArchitectureLab.tscn'
+        scene.parent.mkdir(parents=True)
+        (project / 'project.godot').touch()
+        scene.touch()
+        lab = Mock(pid=1358)
+        lab.poll.return_value = None
+        legacy = self.app.creek_cp13_process = Mock(pid=1357)
+        legacy.poll.return_value = None
+        with patch('checkpoint_manager.desktop.CP13_ROOT', root), patch(
+            'checkpoint_manager.desktop.find_tool', return_value=self.base / 'Godot.exe'
+        ), patch('checkpoint_manager.desktop.Popen', return_value=lab) as launch:
+            from checkpoint_manager.desktop import godot_scene_path
+            self.assertEqual(godot_scene_path('creek-cp14'), scene.resolve())
+            WebWindow._dispatch(Mock(app=self.app), {'action': 'creek-cp14'})
+            self.app.creek_cp14_button.invoke()
+            launch.assert_called_once()
+            cmd = launch.call_args.args[0]
+            self.assertEqual(cmd[cmd.index('--path') + 1], str(project))
+            self.assertEqual(cmd[-4:], [
+                'res://scenes/dev/architecture/ArchitectureLab.tscn', '--', '--creek', '--cp14'
+            ])
+            self.assertEqual(launch.call_args.kwargs['cwd'], root)
+            self.assertIs(self.app.creek_cp14_process, lab)
+            self.assertIs(self.app.creek_cp13_process, legacy)
+            self.assertIsNone(self.app.architecture_process)
+            lab.poll.return_value = 0
+            scene.unlink()
+            self.app.creek_cp14_button.invoke()
+            launch.assert_called_once()
+
     def test_eastgate_shortcut_reuses_the_running_scene(self):
         godot = self.base / 'Godot.exe'
         godot.touch()
