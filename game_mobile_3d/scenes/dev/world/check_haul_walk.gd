@@ -11,10 +11,29 @@ func run():
 	var route:=PackedVector2Array()
 	for pair in w.valley.survey.get("quarry",{}).get("haul",[]):
 		route.append(Vector2(pair[0],pair[1]))
+	var rim="rim_walk" in OS.get_cmdline_user_args()
+	if rim:
+		route.clear()
+		for x in range(897,848,-1):
+			var row:=[]
+			for z in range(-334,-301):
+				if w.valley.kind(x+.5,z+.5)==9:row.append(z+.5)
+			if row.is_empty():
+				print("HAUL missing survey trail at ",x)
+				quit(1)
+				return
+			# Use a common dirt cell at each column boundary. A diagonal
+			# between cell centres can graze adjacent turf on tight bends.
+			if route.is_empty():
+				route.append(Vector2(x+.5,row[0]))
+				continue
+			var join=clampf(route[-1].y,row.front(),row.back())
+			if join!=route[-1].y:route.append(Vector2(x+1.5,join))
+			route.append(Vector2(x+.5,join))
 	var metres:=0.
 	for i in range(1,route.size()):
 		metres+=route[i-1].distance_to(route[i])
-	if metres<412. or route[0].y<15. or route[-1].y> -140.:
+	if (rim and metres<50.) or (not rim and (metres<412. or route[0].y<15. or route[-1].y> -140.)):
 		print("HAUL incomplete survey ",metres," m")
 		quit(1)
 		return
@@ -76,4 +95,9 @@ func follow(w,jade,route:PackedVector2Array,metres:float):
 				return false
 	print("HAUL ",route.size()," points ",metres," m travelled ",travelled," ticks ",ticks,
 		" cells ",visited.size()," max deviation ",worst," max ground gap ",max_gap," longest air ",longest)
-	return travelled>=metres-1.
+	# At right-angle stair turns the controller rounds each waypoint
+	# within its 14 cm capture radius. Count only the turns, never skips.
+	var turns:=0
+	for i in range(1,route.size()-1):
+		if route[i-1].direction_to(route[i]).dot(route[i].direction_to(route[i+1]))<.1:turns+=1
+	return travelled>=metres-1.-turns*.14

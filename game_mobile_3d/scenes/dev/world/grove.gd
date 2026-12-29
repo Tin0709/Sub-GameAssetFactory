@@ -686,7 +686,6 @@ func canopy(key):
 			if east:id=Hemlock.species(x,z,id)
 			var s=(.34+rand()*.49 if pocket<-.47 else .6+rand()*.83)
 			if k==3:s*=.76
-			if not groups.has(id):groups[id]=[]
 			var root=Vector3(x,height_at(x,z)-.08,z)
 			if map.cover_profile and map.cover_profile.block_planting:
 				root.x=floorf(x)+.5
@@ -711,6 +710,7 @@ func canopy(key):
 			if x>828. and x<906. and z< -290. and map.survey.has("quarry"):
 				if absf(z+326.+(x-897.)*.295)<5.+.075*(906.-x):continue
 			if k==3 and map.cover_profile and map.cover_profile.block_planting and not bank_clear(root.x,root.z):continue
+			if not groups.has(id):groups[id]=[]
 			groups[id].append(tr)
 			trunks.append(tr)
 	if lean and key.y<=-350 and (groups.has(0) or groups.has(1)):

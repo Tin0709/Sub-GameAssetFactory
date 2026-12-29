@@ -10,7 +10,7 @@ HAUL=[[741,19],[741,5],[738,-19],[726,-51],[719,-91],[703,-133],
       [661,-284],[670,-312],[683,-329],[698,-340],[712,-338]]
 
 def excavate(x,z,h,mat,water,flow,x0,z0,ease,spline):
-    area=np.s_[-418-z0:20-z0,603-x0:886-x0]
+    area=np.s_[-418-z0:20-z0,603-x0:913-x0]
     X,Z,Y,K=x[area],z[area],h[area],mat[area]
     old=Y.copy()
     prev=K.copy()
@@ -80,6 +80,11 @@ def excavate(x,z,h,mat,water,flow,x0,z0,ease,spline):
     K[(apron<5)&dry&~lane]=11
     K[(slip<3)&dry&~lane]=9
     Y[lake&(slip<4)]=-2.
+    # Walk the old survey line down from the saddle. Follow the existing
+    # half-block contours so the view only opens at the last few metres.
+    path=spline([[849,-309],[858,-310],[866,-315],[876,-322],[883,-321],[891,-323],[898,-327]])
+    trail=cKDTree(path).query(np.column_stack([X.ravel(),Z.ravel()]))[0].reshape(X.shape)
+    K[(trail<.94+.18*np.cos(.54*X))&(K==1)]=9
     # All steep drops must expose rock; sod phase encoding ends at 4 m.
     face=Y-nd.minimum_filter(Y,footprint=nd.generate_binary_structure(2,1),mode="nearest")
     K[(face>1.5)&(r<113)&~lane]=15
