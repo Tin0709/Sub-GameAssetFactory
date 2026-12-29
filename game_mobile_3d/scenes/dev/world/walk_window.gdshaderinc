@@ -25,10 +25,12 @@ bool skip_stand(vec2 pixel){
 // Share the trunk opening across tree representations. Leave the
 // collision-bearing base visible and never trim the light's view.
 uniform float crown_clearance : hint_range(0.,1.)=1.;
+uniform bool test_bypass=false;
 varying flat vec2 stand_opening;
 vec2 crown_window_at(vec3 root,vec3 actor,float reach,mat3 view_axes){
     vec3 base=view_axes*(root-actor);
     vec3 up=view_axes[1];
+    if(test_bypass && abs(base.x)>1.721+abs(up.x)*max(.6,reach))return vec2(0.);
     float h=clamp((.72*up.y-base.y)/max(.1,up.y),.6,max(.6,reach));
     vec3 pass=base+up*h;
     float proximity=length(pass.xy-vec2(0.,.72*up.y));
