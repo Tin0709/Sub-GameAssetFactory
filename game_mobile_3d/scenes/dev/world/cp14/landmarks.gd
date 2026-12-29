@@ -120,6 +120,23 @@ func _landing(p,t,u,v,camp:bool):
 	for side in [-1,1]:
 		for sign_z in [-1,1]:
 			_pier_post(p,t,Vector3(cx+side,low,1.56+sign_z*2.176))
+	# Handrail beside the launch stair. Leave the near side open for paddles.
+	var slope=atan2(low,6*run)
+	for j in [0,6]:
+		var foot=low*j/6.
+		p.box(width*.5+j*run,foot+.391,.772,.107,.875,.107,"77543a")
+		p.box(width*.5+j*run,foot+.262,.772,.121,.053,.121,"a68b58")
+	p.frame=root*Transform3D(Basis(Vector3.BACK,slope),Vector3(width*.5+3*run,.813+low*.5,.772))
+	p.box(0,0,0,Vector2(low,6*run).length()+.233,.117,.13,"a17b51")
+	# Moor the canoe at both ends. The line runs from post to bow thwart.
+	for s in [-1,1]:
+		var a=Vector3(cx+1.,low+.302,1.56+s*2.176)
+		var b=Vector3(cx+2.,surface-origin.y+.375,1.56+s*1.715)
+		var direction=b-a
+		p.frame=root*Transform3D(Basis.looking_at(direction),a.lerp(b,.5))
+		p.box(0,0,0,.033,.033,direction.length(),"c7aa72")
+		p.frame=root
+		for wrap in [-1,1]:p.box(a.x,a.y+.027*wrap,a.z,.253,.04,.253,"c1a66f")
 	p.frame=root*Transform3D(Basis(Vector3.UP,PI*.5),Vector3(cx+2.,surface-origin.y,1.56))
 	Tandem.build(p)
 	p.wall(0.,.129,0.,3.72,.409,.96)
@@ -140,6 +157,11 @@ func _blazes(p,t):
 		p.box(0,1.267,.183,1.202,.284,.022,"39483d")
 		p.box(0,1.096,.188,1.172,.042,.032,color)
 		p.box(0,.855,.082,.111,.118,.022,color)
+		# Small trail blaze, two countersunk heads and a rain cap.
+		p.box(0,1.439,.13,1.294,.051,.177,"9e7652")
+		for side in [-1,1]:
+			p.box(side*.54,1.263,.2,.032,.032,.013,"ada780")
+			p.box(0,.102*side+.708,.088,.106,.041,.029,"d8c38d")
 		p.wall(0,.813,.037,.222,1.629,.247)
 		Gate.letter(p,data[2],Vector3(0,1.263,.201),.00461,"eadcb6")
 

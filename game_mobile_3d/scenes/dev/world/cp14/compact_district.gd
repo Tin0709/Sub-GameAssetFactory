@@ -16,6 +16,7 @@ func build(_index:int)->void:
 	preload("crossings.gd").build(self,terrain)
 	preload("mill_road.gd").build(self,terrain)
 	preload("landmarks.gd").new().build(self,terrain)
+	preload("hedgerows.gd").new().build(self,terrain)
 	crops=preload("crops.gd").new()
 	add_child(crops)
 	crops.build(self,terrain)
