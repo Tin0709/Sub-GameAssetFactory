@@ -107,6 +107,19 @@ func run():
 	Engine.time_scale=0.
 	for k in 6:await RenderingServer.frame_post_draw
 	var chart=Review.capture(root).get_data()
+	# Wait for the overview to stop streaming before changing the test input.
+	# Keep an exact image comparison and fail if the baseline never settles.
+	var settled=false
+	for attempt in 8:
+		for k in 4:await RenderingServer.frame_post_draw
+		var next=Review.capture(root).get_data()
+		if next==chart:
+			settled=true
+			break
+		chart=next
+	if not settled:
+		push_error("Overview baseline did not settle")
+		failures+=1
 	var gain=cards.get_shader_parameter("leaf_gain")
 	cards.set_shader_parameter("leaf_gain",Vector3.ONE)
 	for k in 4:await RenderingServer.frame_post_draw
