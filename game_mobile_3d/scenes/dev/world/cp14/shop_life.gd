@@ -11,7 +11,7 @@ func build(plan,_buildings):
 	p=plan
 	var saved=p.frame
 	# Bell's waiting seat is west of the door, clear of the barber pole.
-	at(435.62,443.69,.034)
+	at(435.12,443.78,.072)
 	Walk.bench(p)
 	at(432.41,444.,.034)
 	flower_box(1.43,"ba613f","f7bf54")
@@ -25,9 +25,9 @@ func build(plan,_buildings):
 	Walk.bench(p)
 	at(476.24,443.83,.034)
 	flower_box(1.49,"507c71","ec978e")
-	at(480.28,443.74,.034)
+	at(480.28,443.74,.068)
 	Walk.bench(p)
-	at(488.13,443.84,.034,-7.)
+	at(488.13,443.84,.068,-7.)
 	laundry()
 	patio()
 	p.frame=saved
@@ -41,7 +41,7 @@ func foot(w,d,h):
 
 func flower_box(width,paint,petal):
 	foot(width,.61,.68)
-	p.box(0,.22,0,width,.4,.57,paint)
+	p.box(0,.21,0,width,.42,.57,paint)
 	p.box(0,.426,0,width+.065,.108,.634,"e0c6a2")
 	p.box(0,.483,0,width-.098,.021,.493,"573c2f")
 	var count=roundi(width/.32)

@@ -28,6 +28,9 @@ func build(plan,layout:Dictionary,sites:Dictionary):
 		if r.num>=22 and r.num<=58:_homes(r,layout.roads.asphalt)
 	_sidewalks(layout.roads.asphalt)
 	_details()
+	if "--original-main-street" not in OS.get_cmdline_user_args():
+		preload("oak_fronts.gd").new().build(p,buildings)
+		preload("shop_life.gd").new().build(p,buildings)
 	p.frame=saved
 
 func _site(id):
