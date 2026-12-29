@@ -49,5 +49,5 @@ func run():
 				var a:float=w.shadow_depth(140.,dip)
 				c.global_position+=step_axis*.02
 				jump=maxf(jump,absf(w.shadow_depth(140.,dip)-a))
-	print("PASS grid samples ",count," fitted ",fitted," unsafe ",errors," worst 2cm delta ",jump)
+	print("PASS grid samples " if errors==0 and fitted>0 and jump<=.5 else "FAIL grid samples ",count," fitted ",fitted," unsafe ",errors," worst 2cm delta ",jump)
 	quit(int(errors>0 or fitted==0 or jump>.5))

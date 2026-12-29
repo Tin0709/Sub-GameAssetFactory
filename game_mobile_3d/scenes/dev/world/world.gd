@@ -699,7 +699,12 @@ func shadow_depth(full:float,dip:float)->float:
 	var first:=Vector2i((lo/8.).floor())
 	var last:=Vector2i((hi/8.).floor())
 	var size:Vector2i=valley.span
-	if first.x<0 or first.y<0 or last.x*8+8>size.x or last.y*8+8>size.y:return full
+	# Treat unknown terrain like a drop. Return to the full projection
+	# before the padded footprint leaves the last complete survey tile.
+	var end:=Vector2(size/8*8)
+	var border:=minf(minf(lo.x,lo.y),minf(end.x-hi.x,end.y-hi.y))
+	if border<=0.:return full
+	weight=minf(weight,smoothstep(0.,8.,border))
 	var top:PackedFloat32Array=valley.top
 	for z in range(first.y,last.y+1):
 		for x in range(first.x,last.x+1):
