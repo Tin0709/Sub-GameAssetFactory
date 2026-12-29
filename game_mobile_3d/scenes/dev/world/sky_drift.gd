@@ -57,7 +57,8 @@ func setup(w):
 			valley.flora.mat.set_shader_parameter("rock_clouds",valley.cover_profile.rock_clouds)
 			var plants=[valley.flora.mat,valley.flora.harvest.straw]
 			if valley.cover_profile.crown_clouds:
-				plants.append_array([valley.flora.canopy_mat,valley.flora.deadwood])
+				plants.append_array([valley.flora.canopy_mat,valley.flora.deadwood,valley.flora.skyline])
+				if valley.backdrop:plants.append(valley.backdrop.firs)
 			for surface in plants:
 				if surface and surface.shader:
 					harvest.append(surface)

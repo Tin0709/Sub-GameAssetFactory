@@ -2,6 +2,8 @@ shader_type spatial;
 render_mode cull_disabled,specular_disabled;
 #include "stand_range.gdshaderinc"
 #include "res://scenes/dev/world/night_return.gdshaderinc"
+#include "res://materials/harvest_light.gdshaderinc"
+varying vec3 crown_site;
 uniform bool atlas;
 uniform vec3 leaf_gain=vec3(1.);
 uniform bool scenery=false;
@@ -20,6 +22,8 @@ void vertex(){
     float h=pine?12.:(snag?8.:(orchard?4.7:(species==3.?10.1:(species==4.?11.9:11.))));
     float w=pine?4.15:(snag?.49:(orchard?4.2:6.45));
     vec3 eye=MAIN_CAM_INV_VIEW_MATRIX[3].xyz;
+    // Anchor the field above the trunk, independent of the card's camera-facing tilt.
+    crown_site=root+vec3(0.,.72*h*length(MODEL_MATRIX[1].xyz),0.);
     float gate=stand_range(root,eye);
     float side=length(MODEL_MATRIX[0].xyz)*w;
     float height=length(MODEL_MATRIX[1].xyz)*h;
@@ -110,5 +114,8 @@ void fragment(){
     }
     NORMAL=normalize(mat3(VIEW_MATRIX)*vec3(.08,1.,.15));
     EMISSION=sky_return(ALBEDO);
+    if(!IN_SHADOW_PASS && cut>.5 && clouds_enabled && field_sun.w>0. && (y>=branch || shape.y>.49)){
+        ALBEDO*=harvest_light(crown_site,vec3(0.,1.,0.));
+    }
     ROUGHNESS=1.;
 }
