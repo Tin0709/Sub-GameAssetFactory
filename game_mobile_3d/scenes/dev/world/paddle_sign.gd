@@ -26,6 +26,12 @@ func install(p):
 	box(0,1.775,.225,1.491,.766,.036,PINE,WOOD,.007)
 	box(0,2.236,.095,1.645,.087,.371,"633e2e",WOOD,.014)
 	hit(0,1.805,.163,1.58,.91,.215)
+	if "old_hemlock_route" not in OS.get_cmdline_user_args():
+		# A shorter hood than the lodge markers, shining back onto the paddle badge.
+		box(0,2.321,.344,.118,.112,.748,IRON,METAL,.011)
+		box(0,2.273,.645,.422,.104,.291,IRON,METAL,.013)
+		box(0,2.197,.645,.337,.074,.222,"ffe3a1",CHINA,.012)
+		preload("hemlock_way.gd").lamp(p,position+Vector3(.72,2.14,0))
 	word("CANOE",0,1.956,.254,.042,CREAM,0.)
 	for side in [-1,1]:
 		box(.681*side,1.958,.253,.048,.048,.029,HONEY,METAL)

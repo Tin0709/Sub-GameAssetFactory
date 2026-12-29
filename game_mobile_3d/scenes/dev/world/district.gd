@@ -37,6 +37,7 @@ var streetlamps=[]
 var porch_strip:Image
 var park_seats=[]
 var path_lamps=[]
+var camp_lamps:Array[OmniLight3D]=[]
 var lamps
 var trial=false
 var field_screen

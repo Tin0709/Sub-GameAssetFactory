@@ -115,6 +115,10 @@ func wild_view(w,key):
 	return [v[0],y+v[4],v[1],v[2],y+v[5],v[3]]
 
 const SCOUT={
+	"fork_wash":[842.5,461.5,841.,469.,20.],
+	"fork_fire":[834.5,501.5,836.,508.,20.],
+	"fork_deck":[824.,505.,822.,498.,22.],
+	"fork_hill":[752.,476.,744.,474.,22.],
 	"boat_line":[705.5,460.5,700.5,457.4,17.],
 	"boat_turn":[738.5,470.5,707.,455.,27.],
 	"aid_gate":[845.5,445.5,857.5,452.5,28.],
@@ -3798,9 +3802,11 @@ func measure(w,path):
 		if "sprint" in w.args:shots=["travel","boost"]
 		if "narrow" in w.args:w.valley.frame_budget_usec=640
 		var crop_test="corn_foot_cost" in w.args and w.mode=="World"
-		var scout_test=("care_cost" in w.args or "craft_cost" in w.args or "boat_cost" in w.args or "supper_cost" in w.args or "lodge_cost" in w.args or "camp_cost" in w.args or "willow_cost" in w.args or "quarry_cost" in w.args or "parts_cost" in w.args or "scale_cost" in w.args) and w.mode=="World"
+		var scout_test=("way_cost" in w.args or "care_cost" in w.args or "craft_cost" in w.args or "boat_cost" in w.args or "supper_cost" in w.args or "lodge_cost" in w.args or "camp_cost" in w.args or "willow_cost" in w.args or "quarry_cost" in w.args or "parts_cost" in w.args or "scale_cost" in w.args) and w.mode=="World"
 		if scout_test:shots=["east_gate","east_cut","east_bluff","pit_air"]
-		if scout_test and "care_cost" in w.args:
+		if scout_test and "way_cost" in w.args:
+			shots=["fork_wash","fork_fire","fork_deck","fork_hill"]
+		elif scout_test and "care_cost" in w.args:
 			shots=["aid_gate","aid_front","wash_front","wash_turn"]
 		elif scout_test and "craft_cost" in w.args:
 			shots=["craft_front","craft_side","craft_rear","craft_turn"]
@@ -3832,7 +3838,7 @@ func measure(w,path):
 					w.street.orbit=atan2(station[0]-station[2],station[1]-station[3])
 					w.street.pitch=asin(.6)
 					w.street.zoom=1.
-				w.set_hour(930)
+				w.set_hour(1260 if "dark" in w.args else 930)
 			elif crop_test:
 				w.teleport(380.5,-13.5)
 				w.street.orbit=.39

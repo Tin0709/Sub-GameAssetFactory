@@ -87,6 +87,7 @@ var waiting_light:SpotLight3D
 var scale_light:SpotLight3D
 var gate_light:SpotLight3D
 var walkway=[]
+var camp_lamps=[]
 var court
 func build(plan):
 	if "dark_counter" not in OS.get_cmdline_user_args():stores(plan)
@@ -96,6 +97,7 @@ func build(plan):
 	scale_light=plan.get_node_or_null("Valley ticket hood")
 	waiting_light=plan.get_node_or_null("Park route 06")
 	dispatch_light=plan.get_node_or_null("Briar dispatch sign")
+	camp_lamps=plan.camp_lamps
 	walkway=plan.path_lamps
 	var grid=Image.create(128,64,false,Image.FORMAT_RGBA8 if walkway else Image.FORMAT_RG8)
 	grid.fill(Color.BLACK)
@@ -180,6 +182,9 @@ func dim(power:float,evening:=0.):
 	if reed_light:
 		reed_light.visible=power>.001
 		reed_light.light_energy=power*.82
+	for lamp in camp_lamps:
+		lamp.visible=power>.001 and not lamp.get_parent().outbreak.visible
+		lamp.light_energy=power*1.19
 	if gate_light:
 		gate_light.visible=power>.001 and not gate_light.get_parent().outbreak.visible
 		gate_light.light_energy=power*2.05

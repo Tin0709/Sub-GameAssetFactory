@@ -15,6 +15,20 @@ func run():
 			quit(1)
 			return
 		trail.append(a)
+	var approach="--gate" in OS.get_cmdline_user_args()
+	var prefix=0
+	if approach:
+		# Start on the level approach, outside the half-step blend at x=841.
+		var from_gate=[Vector2(839.5,430.5)]
+		for pair in v.survey.camp_trail:
+			if pair[1]>505.5:break
+			from_gate.append(Vector2(pair[0],pair[1]))
+		from_gate.append_array([Vector2(838.5,509.5),Vector2(834.5,509.5),Vector2(830.5,511.5),Vector2(826.5,511.5)])
+		prefix=from_gate.size()
+		trail=from_gate+trail
+		var distance=0.
+		for i in range(1,trail.size()):distance+=trail[i-1].distance_to(trail[i])
+		print("CANOE path gate to bank ",distance," m")
 	var destination=trail[0]
 	trail.append_array([Vector2(703.42,455.5),Vector2(701.48,455.5),Vector2(697.,455.5),Vector2(696.,456.57)])
 	w.teleport(destination.x,destination.y)
@@ -26,7 +40,20 @@ func run():
 	if profile:process_frame.connect(sample)
 	for leg in 2:
 		if leg:w.cycle_state()
-		w.set_hour(1120 if leg else 540)
+		w.set_hour(1260 if approach else (1120 if leg else 540))
+		if approach:
+			for j in 4:await process_frame
+			for marker in ["Hemlock lodge fork","Hemlock supper fork"]:
+				var post=w.street.plan.get_node(marker)
+				if post.layers.story.visible!=(leg==1):
+					print("CANOE wrong direction board ",marker)
+					quit(1)
+					return
+			var bulbs=w.street.plan.camp_lamps
+			if bulbs.size()!=3 or bulbs.any(func(l):return l.visible!=(leg==0)):
+				print("CANOE circuit failed ",leg," count ",bulbs.size())
+				quit(1)
+				return
 		w.street.orbit=1.13 if leg==0 else -1.82
 		var worst=0.
 		var frames=0
@@ -54,7 +81,7 @@ func run():
 					quit(1)
 					return
 			var mark=i if leg==0 else trail.size()-1-i
-			if photos and mark in [0,10,27,58,88,112,130,140,145,149]:
+			if photos and (mark-prefix in [0,10,27,58,88,112,130,140,145,149] or (approach and mark in [10,36,40,65,83,87])):
 				jade.requested_direction=Vector2.ZERO
 				for step in 10:await process_frame
 				await RenderingServer.frame_post_draw

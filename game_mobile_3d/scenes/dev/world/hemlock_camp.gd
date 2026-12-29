@@ -17,6 +17,7 @@ static func build(p):
 		p.box(0,-.023,0,.326,.106,.213,"ad976e",.16)
 		p.box(.253,-.016,-.195,.121,.088,.137,"857551",.31)
 		p.box(-.26,-.016,.164,.169,.082,.122,"95805b",-.54)
+	if "old_hemlock_route" not in OS.get_cmdline_user_args():preload("hemlock_way.gd").install(p)
 	preload("camp_portal.gd").new().install(p)
 	p.frame=Transform3D(Basis.IDENTITY,HEARTH)
 	preload("hemlock_circle.gd").build(p)

@@ -70,7 +70,7 @@ func check():
 				for material in lamps.receivers:
 					assert((material.get_shader_parameter("grid_energy")>0.)==live)
 					assert((material.get_shader_parameter("path_energy")>0.)==live)
-				for bulb in s.plan.streetlamps+s.plan.path_lamps:assert(bulb.visible==live)
+				for bulb in s.plan.streetlamps+s.plan.path_lamps+s.plan.camp_lamps:assert(bulb.visible==live)
 				var on=mode<2 and m in [0,390,1140,1260,1440]
 				if w.look and w.look.active:
 					# The captured lamp is already off at 06:30. Street lamps
@@ -194,7 +194,7 @@ func check_homes(w):
 				for receiver in sills:
 					assert(receiver.get_shader_parameter("sill_power")==w.valley.mat.get_shader_parameter("house_power"))
 				var grid_lit=not blackout and minute!=720 and circuit in [0,3]
-				for bulb in s.plan.path_lamps:
+				for bulb in s.plan.path_lamps+s.plan.camp_lamps:
 					assert(bulb.visible==grid_lit)
 				if s.plan.mill_block and "bare_landing" not in w.args:
 					var wash=s.plan.lamps.reed_light
