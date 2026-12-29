@@ -31,6 +31,7 @@ func build(plan,layout:Dictionary,sites:Dictionary):
 	if "--original-main-street" not in OS.get_cmdline_user_args():
 		preload("oak_fronts.gd").new().build(p,buildings)
 		preload("shop_life.gd").new().build(p,buildings)
+		preload("mill_corner.gd").new().build(self)
 	p.frame=saved
 
 func _site(id):

@@ -4,6 +4,7 @@ extends RefCounted
 static func build(p,v):
 	p.frame=Transform3D.IDENTITY
 	var segments=[]
+	var pilot="--original-main-street" not in OS.get_cmdline_user_args()
 	for road in v.layout.roads.asphalt:
 		for j in range(1,road.points.size()):
 			var a=road.points[j-1]
@@ -17,7 +18,8 @@ static func build(p,v):
 		for s in segments:
 			if (s[0].x==s[1].x)!=(i==0):continue
 			if a[1-i]<minf(s[0][1-i],s[1][1-i]) or a[1-i]>maxf(s[0][1-i],s[1][1-i]):continue
-			cuts.append([s[0][i],s[2]*.5+1.35])
+			var full_crossing=pilot and s[0][i]==(-56. if i==0 else 0.)
+			cuts.append([s[0][i],7.65 if full_crossing else s[2]*.5+1.35])
 		var start=int(a[i])
 		var height=-999.
 		for t in range(start,int(b[i])+1):
