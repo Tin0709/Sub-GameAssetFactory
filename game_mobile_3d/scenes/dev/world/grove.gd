@@ -191,12 +191,6 @@ func private_preview(body):
 						receiver.set_shader_parameter("leaf_bed",layer.contact_depth if map.nature_layer==0 else 0.)
 			if mowing>0:
 				prepare_verges()
-				if map.bolt_ridge and "bare_flint" not in args:
-					# Keep the narrow approach to the quartz cap visible under Jade's camera.
-					clip_grass(441,-502,1.)
-					clip_grass(441,-503,.96)
-					clip_grass(440,-503,.88)
-					clip_grass(442,-503,.56)
 				if "empty_swale" not in args:UpperFork.scour(self)
 	else:layer.free()
 
@@ -1074,6 +1068,7 @@ func seed_strip(key:Vector2i,state:Array,rows:int=10):
 	var end:=mini(50,start+rows)
 	var cuts:PackedByteArray=yard_cuts.get(key,PackedByteArray()) if mowing else PackedByteArray()
 	var untended:=cuts.is_empty()
+	var quartz:=key==Vector2i(400,-550) and bool(map.bolt_ridge) and "bare_flint" not in OS.get_cmdline_user_args()
 	for j:int in range(start,end):
 		var line:=origin+j*stride
 		for i:int in 50:
@@ -1288,6 +1283,9 @@ func seed_strip(key:Vector2i,state:Array,rows:int=10):
 				p.z=clampf(p.z,z+.32,z+.68)
 			var yaw:=rng.randf()*PI if k!=13 else 0.
 			if bed or (fence_grass and k==11):continue
+			# The higher lip hides the quartz cap under Jade's camera.
+			# Thin only after sampling yaw so no other tuft changes.
+			if quartz and Vector2(p.x-441.22,p.z+502.29).length_squared()<1.95:continue
 			if willow and Willow.clear_ground(x+.5,z+.5,.35):continue
 			if camp and camp_clear(x+.5,z+.5,.25):continue
 			if k==11 and bushes:
