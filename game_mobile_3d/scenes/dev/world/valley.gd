@@ -62,6 +62,7 @@ func paint_surface():
 		proof+="#define PRINTED_LANES\n"
 	if mode=="World" and edition=="F" and "soil_flags" not in args:
 		proof+="#define ROOT_CHANNEL\n"
+		if "old_stream" not in args and "live_lips" not in args:proof+="#define FOAM_MAP\n"
 		if "root_ring" in args:proof+="#define ROOT_RING\n"
 	script.code=proof+"#define PRINTED_EARTH\n"+("#define BRUSH\n" if edition in ["E","F"] else "")+("#define HOMESTEAD\n" if edition=="F" else "")+mat.shader.code
 	mat.shader=script
@@ -491,7 +492,29 @@ func footpath_ink(data:PackedByteArray,steps:=true)->int:
 
 # Flow and physical depth stay intact. Store four shared foam corners as
 # base-3 digits in the existing material byte, only around real drops.
-func print_rapids(data:PackedByteArray):
+# The falls are static. Reserve alpha only on the small set of water
+# cells that can see a lip. Bits 0..3 are W/E/N/S and 4..7 NW/NE/SW/SE.
+func fall_band(q:Vector2i)->int:
+	if q.x<0 or q.y<0 or q.x>=span.x or q.y>=span.y:return 0
+	var at=3*(q.y*span.x+q.x)
+	return (land[at+1]>>6) if land[at]==4 else 0
+
+func impact_bits(q:Vector2i)->int:
+	var mask=0
+	var pool=0
+	var dirs=[Vector2i.LEFT,Vector2i.RIGHT,Vector2i.UP,Vector2i.DOWN]
+	for j in 4:
+		match fall_band(q+dirs[j]):
+			1:mask|=1<<j
+			2:pool|=1<<j
+	for j in 4:
+		var x=j&1
+		var z=2+(j>>1)
+		if pool&((1<<x)|(1<<z)) and fall_band(q+dirs[x]+dirs[z])==1:
+			mask|=16<<j
+	return mask
+
+func print_rapids(data:PackedByteArray,impacts:Dictionary):
 	var points={}
 	var at=land.find(4)
 	while at>=0:
@@ -511,12 +534,14 @@ func print_rapids(data:PackedByteArray):
 			if q.x<0 or q.y<0 or q.x>=span.x or q.y>=span.y:continue
 			var i=3*(q.y*span.x+q.x)
 			if data[i]!=4:continue
+			if land[i+1]>=128:impacts[q]=true
 			var packed=0
 			for offset in [Vector2i.ONE,Vector2i.DOWN,Vector2i.RIGHT,Vector2i.ZERO]:
 				var strength=points.get(q+offset,0.)
 				packed=3*packed+(2 if strength>=2.21 else 1 if strength>=.69 else 0)
 			if packed>0:
 				data[i]=29+packed
+				if land[i+1]<64:impacts[q]=true
 				total+=1
 	return total
 
@@ -598,7 +623,8 @@ func upload_survey(plan):
 		for ground in [mat,park]:
 			ground.set_shader_parameter("needle_map",cover)
 	var ripples=mode=="World" and mat.shader.code.contains("#define HOMESTEAD") and "old_stream" not in args
-	if ripples:print("Shared whitewater cells ",print_rapids(data))
+	var impacts={}
+	if ripples:print("Shared whitewater cells ",print_rapids(data,impacts))
 	var raster=Image.create_from_data(span.x,span.y,false,Image.FORMAT_RGB8,data)
 	if mat.shader.code.contains("#define ROOT_CHANNEL"):
 		var started=Time.get_ticks_usec()
@@ -623,6 +649,13 @@ func upload_survey(plan):
 				pads.pairs.resize(pads.LIMIT)
 				for ground in [mat,park]:ground.set_shader_parameter("lawn_pairs",pads.pairs)
 		print("STAIN ",trunks," exceptions ",flora.underfoot.size()," us ",Time.get_ticks_usec()-started)
+	if mat.shader.code.contains("#define FOAM_MAP"):
+			var tick=Time.get_ticks_usec()
+			for q in impacts:
+				var pixel=raster.get_pixelv(q)
+				pixel.a8=impact_bits(q)
+				raster.set_pixelv(q,pixel)
+			print("Plunge cells ",impacts.size()," us ",Time.get_ticks_usec()-tick)
 	var sheet=ImageTexture.create_from_image(raster)
 	mat.set_shader_parameter("survey",sheet)
 	if mat.shader.code.contains("#define HOMESTEAD"):

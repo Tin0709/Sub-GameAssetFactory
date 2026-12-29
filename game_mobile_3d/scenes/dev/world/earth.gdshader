@@ -185,6 +185,22 @@ float lip_distance(vec2 cell,vec2 dir,float dist){
 // A lower cell may face one fall and also touch the next at a corner.
 // Reuse the four edge reads. Only probe a diagonal if its quarter-circle
 // can extend the existing foam toward a neighbouring plunge cell.
+#ifdef FOAM_MAP
+float baked_plunge(int mask,vec2 uv){
+   if(mask==0)return 1.;
+   float d=min(min((mask&1)!=0?uv.x:1.,(mask&2)!=0?1.-uv.x:1.),
+               min((mask&4)!=0?uv.y:1.,(mask&8)!=0?1.-uv.y:1.));
+   if(mask>=16){
+      float rr=d*d;
+      for(int j=0;j<4;j++){
+         vec2 delta=uv-vec2(float(j&1),float(j>>1));
+         if((mask&(16<<j))!=0)rr=min(rr,dot(delta,delta));
+      }
+      d=sqrt(rr);
+   }
+   return d;
+}
+#else
 float plunge_distance(vec2 cell,vec2 uv){
    ivec4 band=ivec4(fall_band(cell,vec2(-1.,0.)),fall_band(cell,vec2(1.,0.)),
                     fall_band(cell,vec2(0.,-1.)),fall_band(cell,vec2(0.,1.)));
@@ -198,6 +214,7 @@ float plunge_distance(vec2 cell,vec2 uv){
    }
    return d;
 }
+#endif
 #endif
 
 // Vertical faces can straddle an exact integer by a few ulps. Choose
@@ -1418,7 +1435,13 @@ void fragment(){
             vec2 edge=abs(axis-blend);
             float rim=1.;
             if(cascade)rim=fract((p.y+.05)*2.+.0001)*.5;
-            else if(plunge_water)rim=plunge_distance(floor(p.xz)+.5,blend);
+            else if(plunge_water){
+#ifdef FOAM_MAP
+               rim=baked_plunge(int(round(stamped.a*255.)),blend);
+#else
+               rim=plunge_distance(floor(p.xz)+.5,blend);
+#endif
+            }
             else if(min(edge.x,edge.y)<.43){
                vec2 c=floor(p.xz)+.5;
                rim=min(lip_distance(c,vec2(2.*axis.x-1.,0.),edge.x),

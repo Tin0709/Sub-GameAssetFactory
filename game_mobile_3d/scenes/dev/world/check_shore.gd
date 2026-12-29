@@ -11,7 +11,11 @@ func check_rapids(v)->int:
 	if not v.mat.shader.code.contains("#define HOMESTEAD"):return 0
 	if survey!=v.mat.get_shader_parameter("depth_wash"):return 1
 	var rgb:Image=survey.get_image()
-	# Tree offsets may occupy alpha. The hydrographic codes remain RGB.
+	var baked=v.mat.shader.code.contains("#define FOAM_MAP")
+	var rgba=rgb.get_data() if baked else PackedByteArray()
+	if baked and rgb.get_format()!=Image.FORMAT_RGBA8:return 1
+	var verified=0
+	# Tree offsets on land and plunge masks in rapids share alpha.
 	if rgb.get_format()==Image.FORMAT_RGBA8:rgb.convert(Image.FORMAT_RGB8)
 	var sheet:PackedByteArray=rgb.get_data()
 	var errors=0
@@ -33,6 +37,25 @@ func check_rapids(v)->int:
 				if quiet or code<30 or code>109:errors+=1
 			var value=0 if code==4 else code-29
 			var j=i/3
+			var reach=sheet[i+1]>>6
+			if baked and (reach>=2 or (reach==0 and code!=4)):
+				var mask=rgba[4*j+3]
+				var expected=0
+				var side=[]
+				for step in [-1,1,-v.span.x,v.span.x]:
+					var adj=j+step
+					if adj<0 or adj>=v.top.size() or abs(adj%v.span.x-j%v.span.x)>1:return 1
+					var band=(v.land[3*adj+1]>>6) if v.land[3*adj]==4 else 0
+					if band==1:expected|=1<<side.size()
+					side.append(band)
+				for dz in [-1,1]:
+					for dx in [-1,1]:
+						var adj=j+dx+dz*v.span.x
+						if v.land[adj*3]!=4 or v.land[adj*3+1]>>6!=1:continue
+						if side[0 if dx<0 else 1]==2 or side[2 if dz<0 else 3]==2:
+							expected|=1<<(4+int(dx>0)+2*int(dz>0))
+				if mask!=expected:errors+=1
+				verified+=1
 			if not quiet:
 				var h=v.top[j]+.5*roundf((v.land[i+2]-128.)/34.)
 				for step in [1,-1,v.span.x,-v.span.x]:
@@ -52,7 +75,7 @@ func check_rapids(v)->int:
 				corners[key]=value%3
 				value=value/3
 		i=v.land.find(4,i+1)
-	print("FLOW ",flowing," still ",still," whitewater ",count," lips ",falls," corners ",corners.size()," errors ",errors)
+	print("FLOW ",flowing," still ",still," whitewater ",count," lips ",falls," verified masks ",verified," corners ",corners.size()," errors ",errors)
 	if (count>0)!=(v.mat.get_shader_parameter("brook")>0.):errors+=1
 	return errors
 
