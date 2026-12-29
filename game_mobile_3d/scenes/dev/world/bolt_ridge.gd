@@ -73,6 +73,7 @@ static func open_view(groups,trunks):
 		if groups[id].is_empty():groups.erase(id)
 
 func install(p):
+	if "bare_flint" not in OS.get_cmdline_user_args():waystones(p)
 	name="Lightning Oak"
 	p.add_child(self)
 	p.lightning_oak=self
@@ -111,3 +112,26 @@ func observe(point,eye,follow):
 	if tracking:
 		mat.set_shader_parameter("walk_height",point.y-position.y)
 		mat.set_shader_parameter("eye_distance",point.distance_to(eye))
+
+# Fieldstone trail marks at blind turns. Small enough to step across.
+# Hand-laid shale and a single pale quartz chip, shared with street batches.
+const MARKS=[[416.74,-467.5,.18],[440.73,-501.5,-.58],[424.25,-519.5,.46]]
+static func waystones(p):
+	var prior=p.frame
+	for i in MARKS.size():
+		var q=MARKS[i]
+		p.frame=Transform3D(Basis(Vector3.UP,q[2]),Vector3(q[0],p.terrain.ground(q[0],q[1]),q[1]))
+		p.box(0,.061,0,.58,.15,.421,"56584e")
+		p.box(-.178,.136,.12,.224,.064,.196,"73794e")
+		p.box(.081,.207,-.021,.412,.148,.292,"817665",-.2)
+		p.box(.103,.212,.112,.224,.032,.065,"a49b7a",-.2)
+		p.box(.01,.335,.025,.341,.114,.235,"57595a",.08)
+		var y=.392
+		if i!=0:
+			p.box(-.037,.449,.011,.25,.12,.185,"938f80",.34)
+			y=.509
+		p.box(.014,y+.076,.022,.154,.155,.133,"e7d3a4" if i!=1 else "ecdcb9",-.28)
+		p.box(-.067,y+.039,.016,.078,.083,.11,"bbaa89",-.28)
+		p.box(-.316,.036,-.141,.192,.103,.154,"707059",.34)
+		if i==1:p.box(.29,.045,.18,.157,.105,.177,"888474",-.19)
+	p.frame=prior
