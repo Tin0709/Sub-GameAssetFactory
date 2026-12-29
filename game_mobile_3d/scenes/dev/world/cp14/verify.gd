@@ -1,0 +1,80 @@
+extends SceneTree
+## Muted regression probe, run with --headless --audio-driver Dummy --fixed-fps 30
+## --script res://scenes/dev/world/cp14/verify.gd -- routes
+var w
+var jade
+var failures=0
+var legs=0
+var travel=0.
+func _initialize():check.call_deferred()
+func wait_ticks(n):
+	for i in n:await physics_frame
+
+func check():
+	set_meta("cp14",true)
+	change_scene_to_file("res://scenes/dev/world/World.tscn")
+	await scene_changed
+	w=current_scene
+	await wait_ticks(20)
+	jade=w.street.player
+	jade.scripted_input=true
+	print("AUDIT ",w.valley.span," ",w.street.plan.crops.counts)
+	for b in w.valley.layout.buildings:
+		var label="%02d · %s"%[int(b.num),b.name]
+		var loc=w.PLACES[label]
+		w.teleport(loc[0],loc[1])
+		await wait_ticks(18)
+		var delta=Vector2(jade.position.x-loc[0],jade.position.z-loc[1])
+		if delta.length()>1.5 or not jade.is_on_floor():
+			print("FAIL lot ",b.id," ",delta," ",jade.position," ",jade.is_on_floor())
+			failures+=1
+	print("ARRIVALS ",92-failures,"/92")
+	w.cycle_state()
+	await wait_ticks(10)
+	w.cycle_state()
+	if "routes" in OS.get_cmdline_user_args():
+		for route in w.valley.layout.routes:
+			var path=[]
+			for word in route[2].split(" "):
+				var pair=word.split(",")
+				path.append(Vector2(float(pair[0])-600.,float(pair[1])-450.))
+			await follow(route[0],path)
+	for b in w.valley.survey.bridges:
+		var a=Vector2(b[0],b[1])
+		var end=Vector2(b[2],b[3])
+		await follow("Deck", [a.lerp(end,.015),a.lerp(end,.985)])
+	print("DONE ",legs," legs, ",snappedf(travel,.1)," m, ",failures," exceptions")
+	quit(1 if failures else 0)
+
+func follow(label,path):
+	var start=travel
+	var before=failures
+	w.teleport(path[0].x,path[0].y)
+	await wait_ticks(12)
+	jade.requested_run=true
+	for k in range(1,path.size()):
+		var goal=path[k]
+		var best=INF
+		var stale=0
+		while true:
+			var here=Vector2(jade.position.x,jade.position.z)
+			var left=here.distance_to(goal)
+			if left<.54:break
+			if left<best-.08:
+				best=left
+				stale=0
+			stale+=1
+			if stale>65 or jade.position.y< -11.:
+				failures+=1
+				print("FAIL ",label," ",k," ",jade.position," toward ",goal)
+				jade.requested_direction=Vector2.ZERO
+				w.teleport(goal.x,goal.y)
+				await wait_ticks(10)
+				break
+			jade.requested_direction=here.direction_to(goal)
+			await physics_frame
+			travel+=here.distance_to(Vector2(jade.position.x,jade.position.z))
+		legs+=1
+	jade.requested_direction=Vector2.ZERO
+	print("TRAVEL ",label," ",snappedf(travel-start,.1)," m ",failures-before," stalls")
+
