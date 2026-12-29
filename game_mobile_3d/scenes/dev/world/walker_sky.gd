@@ -53,7 +53,7 @@ func sync(w):
 	# Mirror the high-sun canopy response in the actor's indirect light.
 	# The material already weights this by shadow coverage and skin.
 	var high_sun=smoothstep(.24,.74,axis.y)*smoothstep(.0,.18,w.lighting.sun.light_energy)
-	daylight=Vector3(.18,.20,.23).lerp(Vector3(.22,.30,.40),high_sun)*gain*fill
+	daylight=Vector3(.18,.20,.23).lerp(Vector3(.165,.30,.41),high_sun)*gain*fill
 	last=Color(-1.,0.,0.)
 	tick(w)
 
