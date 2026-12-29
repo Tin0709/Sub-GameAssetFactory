@@ -298,6 +298,10 @@ func pose(w,entry):
 	w.street.pitch=-asin(diff.normalized().y)
 	w.valley.refresh(w.fly,true)
 const MILL_BLOCK={
+	"sump_eye":[702.4,.61,-282.,704.,-.17,-286.5],
+	"sump_pool":[709.,-.75,-284.,704.,-.24,-286.5],
+	"sump_bank":[712.,6.,-294.,703.,-.24,-286.5],
+	"sump_jade":[703.,0.,-283.5],
 	"grist_drive":[552.,.22,-93.95,549.,-.64,-97.],
 	"grist_stone":[550.,.35,-92.88,548.,-.5,-94.82],
 	"grist_air":[534.5,18.,-114.,550.5,-1.,-96.],
@@ -3981,6 +3985,7 @@ func measure(w,path):
 			shots=["corner","rear","parking","front","walk","bay"]
 			if "ridge_flight" in w.args:shots=["grist_stream","grist_walk"]
 			if "ridge_cost" in w.args:shots=["grist_stream","grist_walk","grist_air","grist_jade","rake_side","swing_creek","pit_face","street_ref","rake_meadow"]
+			if "sump_cost" in w.args:shots=["sump_eye","sump_pool","sump_bank","sump_jade"]
 			if "grist_cost" in w.args:shots=["grist_air","grist_stream","grist_walk","grist_jade"]
 			if "rake_cost" in w.args:shots=["rake_road","rake_side","rake_meadow","rake_jade"]
 			if "swing_cost" in w.args:shots=["swing_air","swing_creek","swing_gate","swing_toe","swing_camp"]
