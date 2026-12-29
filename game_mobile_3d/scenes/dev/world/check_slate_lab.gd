@@ -12,7 +12,8 @@ func check():
 	var parts="--parts" in OS.get_cmdline_user_args()
 	var lodge="--lodge" in OS.get_cmdline_user_args()
 	var supper="--supper" in OS.get_cmdline_user_args()
-	var id="cp12:Camp-H" if supper else "cp12:Camp-L" if lodge else "cp12:Slate-P" if parts else "cp12:Slate-Q"
+	var craft="--craft" in OS.get_cmdline_user_args()
+	var id="cp12:Camp-S" if craft else "cp12:Camp-H" if supper else "cp12:Camp-L" if lodge else "cp12:Slate-P" if parts else "cp12:Slate-Q"
 	assert(route.entries().has(id))
 	bench.navigate(id)
 	await frames(3)
@@ -38,7 +39,7 @@ func check():
 		await frames(2)
 		assert(inspector.r.uid==uid and inspector.view.active.uid==uid)
 		assert(inspector.catalog.stats(inspector.r).triangles>0)
-		if uid.contains("hickory_bell/" if supper else "laurel_trail_board/" if lodge else "slate_bench_vise/" if parts else "slate_indicator/"):
+		if uid.contains("camp_scores/" if craft else "hickory_bell/" if supper else "laurel_trail_board/" if lodge else "slate_bench_vise/" if parts else "slate_indicator/"):
 			await shot("inspector")
 			inspector.switch_mode(true)
 			inspector.pose("Góc ¾")

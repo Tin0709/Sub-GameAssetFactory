@@ -98,10 +98,11 @@ const CIVIC={
 	"Oak-PO":["Sycamore Fork Post Office","Bưu điện",7.4,5.1,"hip",2.18,[2.63,2.63,2.47],"none",0,0,"postal","a4513e","394450",0.],
 	"Slate-Q":["Slate Run Scale House","Nhà cân đá",5.9,3.25,"front",2.2,[1.69,1.69,1.75],"none",0,0,"scale","a99c80","3a5d56",0.],
 	"Slate-P":["Slate Run Parts Shed","Kho phụ tùng",6.5,4.,"front",1.8,[2.4,5.86,1.46],"none",0,0,"parts","974938","495550",0.],
+	"Camp-S":["Camp Hemlock · Sycamore","Nhà sinh hoạt",6.,4.,"front",2.55,[6.,6.,.25],"none",0,0,"games","905932","42695e",0.],
 	"Camp-H":["Camp Hemlock · Hickory","Nhà ăn Hickory",7.5,5.2,"front",2.6,[7.5,7.5,2.53],"none",0,0,"mess","a6643d","744233",0.],
 	"Camp-L":["Camp Hemlock · Laurel","Nhà ngủ Laurel",5.4,3.6,"front",2.2,[3.94,3.94,2.47],"none",0,0,"bunk","895435","344c41",0.]}
 const CIVIC_SITES=[["SV-T",-768,-120,0,20.5],["SV-B",-768,-153,0,14.5],["SV-W",-690,-116,0,12.5],["SV-A",-713,-79,0,13.5],["Farm-C",151.3,-21.65,0,10.4],["Mill-L",-104.687,.0,0,20.],["Main-B",-84.865,36.636,180,8.636],["Maple-H",26.25,-10.5,-90,8.85],["Park-S",81,108,180,21.],["Farm-G",110,-25,90,10.5],["Six-P",-114,-109,90,9.75],["Farm-S",200,-8.9,-90,11.],["Park-L",-19,70,0,11.],["Mill-B",674,47,180,19.],["Six-W",-64,-108,90,14.5],["Pine-R",-244,-522,0,11.],["Farm-H",-535,65,90,14.],["Farm-F",-432,65,180,14.],["Farm-P",234,297,0,14.],
-	["Main-W",-18,39,180,11.],["Mill-G",79,-3,0,23.],["Mill-D",-58.5,4,0,16.],["Oak-PO",34,-33,180,12.8],["Pond-F",-474,306,180,10.5],["Mill-Y",-666,-9,0,29.],["Slate-Q",671.5,-184.5,90,6.55],["Slate-P",711.5,-164.5,180,7.5],["Camp-H",812.5,510.5,90,9.5],["Camp-L",857.5,469.5,-90,7.5]]
+	["Main-W",-18,39,180,11.],["Mill-G",79,-3,0,23.],["Mill-D",-58.5,4,0,16.],["Oak-PO",34,-33,180,12.8],["Pond-F",-474,306,180,10.5],["Mill-Y",-666,-9,0,29.],["Slate-Q",671.5,-184.5,90,6.55],["Slate-P",711.5,-164.5,180,7.5],["Camp-S",850.5,489.5,0,6.5],["Camp-H",812.5,510.5,90,9.5],["Camp-L",857.5,469.5,-90,7.5]]
 static func recipe(id):
 	return CIVIC[id] if CIVIC.has(id) else LOTS[id]
 
@@ -207,6 +208,12 @@ func build_lot(id:String,defer_fit:=false):
 	if porch:
 		for pane in porch_panes:
 			bulbs.append(preload("plot_shade.gd").bulb(pane))
+	# Open shelters have no panes. Preserve the shared streaming and
+	# day/night bindings without allocating any invisible window meshes.
+	if not layers.has("glass"):
+		layers.glass=Node3D.new()
+		add_child(layers.glass)
+		glazing()
 	batch_glass(layers.glass,bulbs)
 	if not defer_fit:fit()
 	finish()

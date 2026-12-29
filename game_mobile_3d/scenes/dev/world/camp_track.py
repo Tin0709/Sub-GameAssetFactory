@@ -26,7 +26,8 @@ def grade(x,z,h,mat,x0,z0):
     # and downhill fill by allowing one half-step per two metres of run.
     lodge=np.minimum(apron(857.5,469.5,4.,6.),apron(851.5,469.5,2.,4.))
     dining=apron(814.,510.5,7.5,8.)  # x806..821 includes the east veranda
-    for edge,level in [(lodge,6.),(dining,9.5)]:
+    pavilion=apron(850.5,489.5,6.,4.)
+    for edge,level in [(lodge,6.),(dining,9.5),(pavilion,8.5)]:
         assert turf[edge==0].all()
         bank=turf & (edge<7.)
         rise=.25*edge[bank]
@@ -52,6 +53,13 @@ def grade(x,z,h,mat,x0,z0):
         t=np.clip(((X-a[0])*dx+(Z-a[1])*dz)/(dx*dx+dz*dz),0.,1.)
         gravel |= np.hypot(X-a[0]-t*dx,Z-a[1]-t*dz)<.95
     gravel |= np.hypot((X-851.5)*.81,Z-502.5)<2.05
+    # Cross the lawn between the main walk and the west opening, then
+    # turn south from the centre bay to the serving end of the table.
+    west=489.5+.88*np.sin(np.pi*(X-829.5)/15.)
+    gravel |= (X>=829.5)&(X<=844.5)&(abs(Z-west)<1.13)
+    turn=np.clip((Z-493.5)/9.,0.,1.)
+    south=850.5-1.15*turn*turn*(3.-2.*turn)
+    gravel |= (Z>=493.5)&(Z<=502.5)&(abs(X-south)<1.09)
     # Ease into the porch facing west with two cells of tread per column.
     turn=np.clip((X-841.5)/8.,0.,1.)
     centre=467.5+2.*turn*turn*(3.-2.*turn)
@@ -62,6 +70,7 @@ def grade(x,z,h,mat,x0,z0):
                              [510.5,511.5,511.5,509.5,509.5])
     centre=supper(np.clip(X,820.5,838.5))
     gravel |= (X>=820.5)&(X<=838.5)&(Z>=centre-1.)&(Z<centre+1.)
+    gravel |= (Z>=493.5)&(Z<=495.5)&(abs(X-850.5)<1.1+.46*(495.5-Z))
     K[turf & (tread|worn|gravel)]=9
 
     # Keep the final step close to one metre, including the ring centre.

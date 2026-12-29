@@ -146,7 +146,7 @@ func _ready():
 		if street.plan.community:destinations.append(preload("homestead.gd").MEDICAL_SITE)
 		for lot in destinations:
 			var spec=preload("homestead.gd").recipe(lot[0])
-			var entry=Vector2(spec[13],9.5 if lot[0]=="Camp-H" else 7.5 if lot[0] in ["Slate-P","Camp-L"] else 6.45 if lot[0]=="Slate-Q" else 21.64 if lot[0]=="Mill-M" else spec[3]+3.5 if lot[0].begins_with("SV-") else 10.5).rotated(-deg_to_rad(lot[3]))+Vector2(lot[1],lot[2])
+			var entry=Vector2(spec[13],6.5 if lot[0]=="Camp-S" else 9.5 if lot[0]=="Camp-H" else 7.5 if lot[0] in ["Slate-P","Camp-L"] else 6.45 if lot[0]=="Slate-Q" else 21.64 if lot[0]=="Mill-M" else spec[3]+3.5 if lot[0].begins_with("SV-") else 10.5).rotated(-deg_to_rad(lot[3]))+Vector2(lot[1],lot[2])
 			var title=lot[0]+" · "+spec[0]
 			PLACES[title]=[entry.x,entry.y]
 			fronts[title]=deg_to_rad(lot[3])
@@ -298,6 +298,7 @@ const VIEWS=[
 	["Slate Run · Mỏ đá ngập nước",930,[667.,80.,-206.,752.,0.,-284.]],
 	["Camp Hemlock · Cổng",930,[845.5,5.58,435.5,845.5,5.85,442.5]],
 	["Camp Hemlock · Bến canoe",930,[705.,-.12,462.5,698.,-3.48,455.5]],
+	["Camp Hemlock · Sycamore",970,[842.5,10.38,495.5,850.5,10.,489.5]],
 	["Camp Hemlock · Hickory",960,[824.,11.22,506.2,812.5,11.8,510.5]],
 	["Camp Hemlock · Laurel",750,[845.5,7.64,469.5,857.5,7.8,469.5]],
 	["Camp Hemlock · Vòng ghế",1050,[847.5,11.08,506.5,841.5,10.45,510.5]],

@@ -117,6 +117,10 @@ func wild_view(w,key):
 const SCOUT={
 	"boat_line":[705.5,460.5,700.5,457.4,17.],
 	"boat_turn":[738.5,470.5,707.,455.,27.],
+	"craft_front":[850.5,501.,850.5,489.5,24.],
+	"craft_side":[840.5,496.5,850.5,489.5,26.],
+	"craft_rear":[855.5,479.5,850.5,489.5,23.],
+	"craft_turn":[834.5,490.5,850.5,489.5,26.],
 	"boat_bank":[708.5,457.5,697.,455.5,22.],
 	"boat_down":[699.,448.,697.,455.5,26.],
 	"boat_bluff":[726.,453.,692.,456.,33.],
@@ -3790,8 +3794,10 @@ func measure(w,path):
 		if "sprint" in w.args:shots=["travel","boost"]
 		if "narrow" in w.args:w.valley.frame_budget_usec=640
 		var crop_test="corn_foot_cost" in w.args and w.mode=="World"
-		var scout_test=("boat_cost" in w.args or "supper_cost" in w.args or "lodge_cost" in w.args or "camp_cost" in w.args or "willow_cost" in w.args or "quarry_cost" in w.args or "parts_cost" in w.args or "scale_cost" in w.args) and w.mode=="World"
+		var scout_test=("craft_cost" in w.args or "boat_cost" in w.args or "supper_cost" in w.args or "lodge_cost" in w.args or "camp_cost" in w.args or "willow_cost" in w.args or "quarry_cost" in w.args or "parts_cost" in w.args or "scale_cost" in w.args) and w.mode=="World"
 		if scout_test:shots=["east_gate","east_cut","east_bluff","pit_air"]
+		if scout_test and "craft_cost" in w.args:
+			shots=["craft_front","craft_side","craft_rear","craft_turn"]
 		if scout_test and "boat_cost" in w.args:
 			shots=["boat_bank","boat_down","boat_bluff","boat_gate"]
 		if scout_test and "supper_cost" in w.args:
