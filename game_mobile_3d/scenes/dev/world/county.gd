@@ -113,6 +113,20 @@ func road_label(words,xyz,sz,parent=null):
 	l.visibility_range_end=58.
 	l.transform=(Transform3D.IDENTITY if parent else p.frame).translated_local(xyz)
 	return l
+# Dual-paraboloid lamps project long triangles poorly at close range.
+# Keep the visible boards intact and tessellate only a buried blocker.
+func deck_occluder(length:float,width:float,level:float):
+	var slab:=BoxMesh.new()
+	slab.size=Vector3(length-.04,.24,width-.04)
+	slab.subdivide_width=ceili(length/1.2)-1
+	slab.subdivide_depth=ceili(width/1.2)-1
+	var blocker:=MeshInstance3D.new()
+	blocker.name="DeckOccluder"
+	blocker.mesh=slab
+	blocker.transform=p.frame.translated_local(Vector3(0.,level-.24,0.))
+	blocker.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
+	p.add_child(blocker)
+
 func bridge(x,z,rot,wood):
 	p.place(x,z,rot)
 	var w=3.8 if wood else 8.87
@@ -121,6 +135,7 @@ func bridge(x,z,rot,wood):
 	land.spans.append(p.frame*AABB(Vector3(-span*.5,y-.5,-w*.5),Vector3(span,1.,w)))
 	p.box(0,y-.284,0,span,.535,w,"735336" if wood else "776f63")
 	p.wall(0,y-.257,0,span,.52,w)
+	deck_occluder(span,w,y)
 	if wood:
 		for i in 80:p.box(i*.4-15.8,y-.02,0,.389,.082,w,"956949" if i%3 else "a07851")
 	else:
