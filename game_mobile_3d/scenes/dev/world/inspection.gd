@@ -298,6 +298,23 @@ func pose(w,entry):
 	w.street.pitch=-asin(diff.normalized().y)
 	w.valley.refresh(w.fly,true)
 const MILL_BLOCK={
+	"bolt_bend":[409.5,25.1,-480.5,418.,26.8,-491.],
+	"bolt_walk":[428.,0.,-491.5],
+	"bolt_glen":[358.,12.6,-434.5,372.,13.,-439.5],
+	"bolt_shelf":[443.5,43.6,-536.5,382.,8.,-387.],
+	"bolt_gap":[445.5,0.,-578.5],
+	"bolt_high":[455.,52.,-573.,451.5,51.6,-581.5],
+	"bolt_under":[450.,0.,-579.4],
+	"bolt_reverse":[452.,0.,-584.],
+	"bolt_limb":[455.5,49.24,-577.,452.,49.1,-580.],
+	"bolt_break":[455.3,49.05,-578.4,453.6,48.24,-580.3],
+	"bolt_peak":[475.,71.,-548.,451.,50.,-581.],
+	"bolt_jade":[449.5,0.,-576.5],
+	"bolt_root":[447.1,49.2,-577.5,451.5,49.7,-581.5],
+	"bolt_gate":[331.5,8.1,-406.5,351.,8.,-420.],
+	"bolt_rise":[435.,40.1,-525.,450.,48.,-573.],
+	"bolt_sky":[451.,51.1,-574.,363.,13.,-374.],
+	"bolt_front":[450.,49.6,-568.5,451.5,52.,-581.5],
 	"tow_air":[237.,31.,-295.,237.,0.,-300.],
 	"tow_entry":[229.,1.12,-289.,237.,.67,-302.],
 	"grain_turn":[236.,1.14,-295.,244.5,.8,-305.5],
@@ -4089,6 +4106,7 @@ func measure(w,path):
 			if "ridge_cost" in w.args:shots=["grist_stream","grist_walk","grist_air","grist_jade","rake_side","swing_creek","pit_face","street_ref","rake_meadow"]
 			if "drill_cost" in w.args:shots=["drill_lane","drill_jade","drill_hill"]
 			if "split_pair" in w.args:shots=["slab_foot","slab_side","slab_turn"]
+			if "bolt_cost" in w.args:shots=["bolt_peak","bolt_jade","bolt_sky","bolt_front"]
 			if "grain_cost" in w.args:shots=["grain_turn","grain_field","grain_jade","grain_chute"]
 			if "fork_cost" in w.args:shots=["fork_walk","fork_east","fork_map"]
 			if "fern_cost" in w.args:shots=["fern_hollow","fern_eye","fern_jade"]

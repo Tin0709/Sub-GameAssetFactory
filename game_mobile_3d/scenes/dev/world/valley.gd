@@ -114,6 +114,7 @@ static func cell_path(version:String)->String:
 	return path
 
 var split_walk:=false
+var bolt_ridge:=false
 var mercer_turn:=false
 var fern_stop:=false
 var brow:=false
@@ -165,6 +166,7 @@ func setup(version:String):
 	var tex=Image.create_from_data(128,128,false,Image.FORMAT_R8,noise)
 	tex.generate_mipmaps()
 	mat.set_shader_parameter("fleck",ImageTexture.create_from_image(tex))
+	bolt_ridge=mode=="World" and "bare_bolt" not in OS.get_cmdline_user_args()
 	mercer_turn=mode=="World" and "bare_mercer_turn" not in OS.get_cmdline_user_args()
 	if mercer_turn:preload("mercer_turn.gd").clearance(self)
 	add_child(flora)
@@ -202,6 +204,7 @@ func setup(version:String):
 				file.seek(file.get_position()+length)
 			flora.canopy(key)
 	# Leave the forest random stream intact, then overlay just the new tread.
+	if bolt_ridge:preload("bolt_ridge.gd").tread(self)
 	if brow:preload("bishop_brow.gd").tread(self)
 	if fern_stop:preload("fern_stop.gd").open_ground(self)
 	for group in batches:

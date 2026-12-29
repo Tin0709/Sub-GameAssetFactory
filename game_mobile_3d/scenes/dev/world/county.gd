@@ -27,6 +27,7 @@ func build(plan):
 	if land.mode=="World" and "bare_gauge" not in flags:preload("flood_record.gd").new().install(p)
 	if land.mode=="World" and "bare_hale" not in flags:preload("willow_rest.gd").new().install(p)
 	if land.mode=="World" and "bare_pickup" not in flags:preload("ridge_pickup.gd").new().install(p)
+	if land.bolt_ridge:preload("bolt_ridge.gd").new().install(p)
 	if land.mercer_turn:preload("mercer_turn.gd").new().install(p)
 	if land.fern_stop:preload("fern_stop.gd").new().install(p)
 	bridge(-46,-189,90,false)

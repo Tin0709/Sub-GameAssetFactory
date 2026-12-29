@@ -34,6 +34,7 @@ var yards=[]
 var outbreak=Node3D.new()
 var pool=[]
 var street_pages
+var lightning_oak
 var honor_stand
 var streetlamps=[]
 var porch_strip:Image
@@ -372,6 +373,7 @@ func update_houses(point:Vector3,eye:Vector3,follow:bool,overview:=false,warm:=f
 	clay.set_shader_parameter("walk_height",point.y if follow else 0.)
 	var p=Vector2(point.x,point.z)
 	if street_pages:street_pages.update(p)
+	if lightning_oak:lightning_oak.observe(point,eye,follow)
 	if honor_stand:honor_stand.observe(point if follow else eye)
 	if clinic:
 		var inside=clinic.to_local(point)
