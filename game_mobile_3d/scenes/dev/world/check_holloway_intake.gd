@@ -4,7 +4,11 @@ func run():
 	await scene_changed
 	var w=current_scene
 	var p=w.street.player
-	var site=w.street.plan.get_node("Holloway Intake")
+	var site=w.street.plan.get_node_or_null("Holloway Intake")
+	if not site:
+		print("PUMP missing")
+		quit(1)
+		return
 	var route=[[266.,75.],[270.5,73.5],[272.55,72.55],[273.7,71.74],[275.8,71.65],[276.32,73.48],[276.21,75.81],[274.,75.63],[272.62,75.32],[270.5,73.5],[266.,75.]]
 	for x in [273.56,274.5,275.44]:
 		for z in [73.21,73.95,74.69]:
