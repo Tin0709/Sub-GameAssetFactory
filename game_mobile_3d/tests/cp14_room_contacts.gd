@@ -60,10 +60,19 @@ func audit(b,id):
 # tie into the facade (e.g. a wall bracket or the surround of a fireplace).
 func check_openings(b,id,mesh):
 	var shell=[]
+	# A porch planter can be in the outside batch. Exclude furniture from
+	# the shell so the test never compares a pot against its own bounds.
+	var assigned={}
+	for row in b.furniture_rows:
+		for span in row.bins.values():
+			if not assigned.has(span[4]):assigned[span[4]]={}
+			for i in range(span[0],span[1]):assigned[span[4]][i]=true
 	for key in b.batch_nodes:
 		if key.get_slice("/",0) not in ["walls","up","outside"]:continue
 		var mm=b.batch_nodes[key].multimesh
+		var indices=assigned.get(key,{})
 		for j in mm.instance_count:
+			if indices.has(j):continue
 			var a=mm.get_instance_transform(j)*unit
 			if a.end.y>.15 and a.size[a.size.min_axis_index()]>.011:shell.append(a)
 	shell.sort_custom(func(a,c):return a.position.x<c.position.x)
