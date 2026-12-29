@@ -28,7 +28,7 @@ func run():
 			return
 		var y=w.street.cam_y
 		var c=w.camera
-		var size=root.get_texture().get_size()
+		var size=Vector2(Review.capture(root).get_size())
 		var step=c.size/size.y/c.global_basis.y.y
 		var ref=c.unproject_position(w.street.player.position)
 		var origin=Vector2i(size*.5)-Vector2i(120,160)
