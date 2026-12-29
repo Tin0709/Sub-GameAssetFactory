@@ -47,12 +47,13 @@ func run():
 	if rgba:
 		farms=v.farm_posts(w.street.plan)
 		print("FARM POSTS ",farms.size())
+		if farms.is_empty():errors+=1
 		for pole:Vector2 in w.street.plan.pole_positions.keys()+farms.keys():
 			var key=Vector2i((pole*Vector2(5,4)).round())
 			poles[key]=pole
 			for x in [-.22,.22]:
 				for z in [-.22,.22]:
-					feet[v.index(pole.x+x,pole.y+z)]=key
+					feet[Vector3i(v.index(pole.x+x,pole.y+z),key.x,key.y)]=key
 	if rgba:
 		var marked=0
 		for cell in v.waymark_cells:
@@ -78,7 +79,7 @@ func run():
 					for pivot in [Vector2(pair.x,pair.y),Vector2(pair.z,pair.w)]:
 						var code=pos*Vector2i(5,4)+Vector2i((pivot*Vector2(5,4)).round())
 						if not poles.has(code):errors+=1
-						if feet.get(cell)==code:feet.erase(cell)
+						feet.erase(Vector3i(cell,code.x,code.y))
 					posts+=1
 					continue
 				var key=pos*Vector2i(5,4)+Vector2i(id%10-2,id/10-1)
@@ -86,7 +87,7 @@ func run():
 					errors+=1
 				elif absf(v.ground(poles[key].x,poles[key].y)-height[cell])>(.15 if farms.has(poles[key]) else .02):
 					errors+=1
-				if feet.get(cell)==key:feet.erase(cell)
+				feet.erase(Vector3i(cell,key.x,key.y))
 				posts+=1
 			continue
 		tracks+=1
