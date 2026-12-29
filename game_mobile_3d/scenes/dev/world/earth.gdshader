@@ -1475,7 +1475,7 @@ void fragment(){
    // occluded. Keep warm cut banks and low-sun light in the mix.
    vec3 reflected=ALBEDO*vec3(.83,1.05,1.16);
    float value=dot(ALBEDO,vec3(.24,.61,.15));
-   vec3 skylight=ALBEDO*vec3(.31,.71,.92)+value*vec3(.09,.44,1.44);
+   vec3 skylight=ALBEDO*vec3(.31,.71,.92)+value*vec3(.07,.43,2.24);
    EMISSION+=mix(reflected,skylight,day*day*(.87-.50*flank))*energy;
  }
  // Approximate the direct share on opaque ground. Leave reflected light,
