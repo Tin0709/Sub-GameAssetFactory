@@ -35,7 +35,9 @@ func build(plan):
 		preload("slate_weigh.gd").build(p)
 		preload("slate_wash.gd").new().install(p)
 	bridge(214,-138,90,true)
-	if land.survey.has("radio_track"):preload("radio_yard.gd").build(p)
+	if land.survey.has("radio_track"):
+		preload("radio_yard.gd").build(p)
+		preload("laurel_bend.gd").new().install(p)
 	preload("roadside.gd").new().build(self)
 	preload("fork_field.gd").new().build(self)
 	if land.mode=="World":preload("willow_rise.gd").build(p)

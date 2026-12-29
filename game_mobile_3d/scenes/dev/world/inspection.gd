@@ -115,6 +115,18 @@ func wild_view(w,key):
 	return [v[0],y+v[4],v[1],v[2],y+v[5],v[3]]
 
 const SCOUT={
+	"spur_gaze":[-684.65,329.18,-553.,298.,16.],
+	"spur_stop":[-684.8,335.4,-685.,330.2,19.],
+	"spur_scope":[-685.4,331.5,-683.8,329.,21.],
+	"spur_seat":[-684.3,331.2,-687.,332.1,18.],
+	"spur_valley":[-683.2,329.,-461.,217.,27.],
+	"spur_curve":[-645.3,375.3,-660.,348.,24.],
+	"spur_bend":[-667.6,342.6,-685.,337.,28.],
+	"spur_view":[-686.3,337.3,-631.,310.,28.],
+	"spur_grade":[-707.6,369.2,-713.,392.,22.],
+	"spur_return":[-715.3,408.4,-675.,394.,28.],
+	"spur_upper":[-720.1,427.7,-746.,447.,26.],
+	"spur_high":[-752.2,449.9,-806.,468.,32.],
 	"gap_pump":[-611.5,400.5,-623.,400.,19.],
 	"gap_start":[-611.5,390.5,-623.,390.,19.],
 	"gap_ridge":[-745.,453.,-823.,456.,44.],
@@ -3818,9 +3830,11 @@ func measure(w,path):
 		if "sprint" in w.args:shots=["travel","boost"]
 		if "narrow" in w.args:w.valley.frame_budget_usec=640
 		var crop_test="corn_foot_cost" in w.args and w.mode=="World"
-		var scout_test=("gap_cost" in w.args or "patrol_cost" in w.args or "watch_cost" in w.args or "way_cost" in w.args or "care_cost" in w.args or "craft_cost" in w.args or "boat_cost" in w.args or "supper_cost" in w.args or "lodge_cost" in w.args or "camp_cost" in w.args or "willow_cost" in w.args or "quarry_cost" in w.args or "parts_cost" in w.args or "scale_cost" in w.args) and w.mode=="World"
+		var scout_test=("spur_cost" in w.args or "gap_cost" in w.args or "patrol_cost" in w.args or "watch_cost" in w.args or "way_cost" in w.args or "care_cost" in w.args or "craft_cost" in w.args or "boat_cost" in w.args or "supper_cost" in w.args or "lodge_cost" in w.args or "camp_cost" in w.args or "willow_cost" in w.args or "quarry_cost" in w.args or "parts_cost" in w.args or "scale_cost" in w.args) and w.mode=="World"
 		if scout_test:shots=["east_gate","east_cut","east_bluff","pit_air"]
-		if scout_test and "gap_cost" in w.args:
+		if scout_test and "spur_cost" in w.args:
+			shots=["spur_stop","spur_scope","spur_seat","spur_valley"]
+		elif scout_test and "gap_cost" in w.args:
 			shots=["gap_ridge","gap_entry","gap_house","gap_mast"]
 		elif scout_test and "patrol_cost" in w.args:
 			shots=["patrol_fork","patrol_cache","patrol_tools","patrol_turn"]
@@ -3848,10 +3862,24 @@ func measure(w,path):
 			shots=["scale_mouth","scale_tracks","scale_spoil","scale_relief"]
 			if "outage" in w.args:w.cycle_state()
 		if crop_test:shots=["drill_day","drill_dusk","drill_high","drill_turn"]
+		var relay_flight="relay_flight" in w.args and w.mode=="World"
+		var track=PackedVector3Array()
+		if relay_flight:
+			shots=["relay_up","relay_down"]
+			for pt in w.valley.survey.radio_track:
+				track.append(Vector3(pt[0],w.valley.ground(pt[0],pt[1])+18.,pt[1]))
+			# Low-pass terrain steps, keeping the actual survey XZ.
+			for i in track.size():
+				track[i].y=lerpf(track[maxi(i-1,0)].y,track[i].y,.15)
 		if w.mode!="World":shots=["dairy","forest","farm"]
 		for key in shots:
-			var entry=[] if crop_test or scout_test or "mill_cost" in w.args else GREEN_WALK[key] if "park_speed" in w.args else BLUE_HOUR[key] if "lane_speed" in w.args else [] if "air_speed" in w.args else CURBS[key] if "curb_speed" in w.args else [] if fit_doors or tuft or county_edge else MILL_WALK[key] if "row_speed" in w.args else [] if ford or "timberspeed" in w.args else wild_view(w,key) if "wilds" in w.args else garden_view(w,key) if "gardenspeed" in w.args else DOCK[key] if dock_pair and DOCK.has(key) else STILL[key] if "poolbench" in w.args else MERCURY[key] if mercury else [] if "lampspeed" in w.args else SKYLINE[key] if "skyline" in w.args or "pine_ascent" in w.args else treeline(w,key) if crowns else SPOTS["town" if key=="night" else "driver" if key in ["travel","boost"] else key]
-			if scout_test:
+			var entry=[] if relay_flight or crop_test or scout_test or "mill_cost" in w.args else GREEN_WALK[key] if "park_speed" in w.args else BLUE_HOUR[key] if "lane_speed" in w.args else [] if "air_speed" in w.args else CURBS[key] if "curb_speed" in w.args else [] if fit_doors or tuft or county_edge else MILL_WALK[key] if "row_speed" in w.args else [] if ford or "timberspeed" in w.args else wild_view(w,key) if "wilds" in w.args else garden_view(w,key) if "gardenspeed" in w.args else DOCK[key] if dock_pair and DOCK.has(key) else STILL[key] if "poolbench" in w.args else MERCURY[key] if mercury else [] if "lampspeed" in w.args else SKYLINE[key] if "skyline" in w.args or "pine_ascent" in w.args else treeline(w,key) if crowns else SPOTS["town" if key=="night" else "driver" if key in ["travel","boost"] else key]
+			if relay_flight:
+				if key=="relay_down":track.reverse()
+				var origin=track[0]
+				pose(w,[origin.x,origin.y,origin.z,origin.x-30.,origin.y-18.,origin.z])
+				w.set_hour(950)
+			elif scout_test:
 				if key=="pit_air":pose(w,[633.,144.,-156.,780.,6.,-285.])
 				else:
 					var station=SCOUT[key]
@@ -3949,7 +3977,7 @@ func measure(w,path):
 			var times=[]
 			if key=="hawks_tail_hot":await wait_frames(240)
 			var last=Time.get_ticks_usec()
-			var running=key in ["travel","boost"]
+			var running=relay_flight or key in ["travel","boost"]
 			# pool_pair profiles only the two water uniforms. Keep the pilings,
 			# lights and visibility identical. ABBA then BAAB, 10 x 30 frames
 			# (last two windows AB). Discard the first 10 after each switch.
@@ -3984,7 +4012,7 @@ func measure(w,path):
 			var park_pair="park_pair" in w.args and key.begins_with("hawks_") and w.wash.banner!=null
 			var anchor=Time.get_unix_time_from_system() if park_pair else 0.
 			var start=Time.get_ticks_usec() if park_pair else 0
-			for i in (1920 if finch_pair else 1200 if roof_run else 1000 if running or "fir_hold" in w.args else 300):
+			for i in (664 if relay_flight else 1920 if finch_pair else 1200 if roof_run else 1000 if running or "fir_hold" in w.args else 300):
 				if wire_pair and i%30==0:
 					enabled=(floori(i/30.) in [1,2,4,7,9]) != ("wire_reverse" in w.args)
 					w.street.plan.clay.set_shader_parameter("fine_wire",enabled)
@@ -4012,6 +4040,13 @@ func measure(w,path):
 				if "pine_ascent" in w.args:w.fly.y=80.+460.*sin(PI*i/299.)
 				if "ascend" in w.args:
 					w.fly.y=34.+545.*sin(PI*i/299.)
+				if relay_flight:
+					# Reproducible Ctrl flight at 56 m/s on a nominal 120 Hz timeline.
+					var t=i*(track.size()-1)/663.
+					var a=mini(floori(t),track.size()-2)
+					w.fly=track[a].lerp(track[a+1],t-a)
+					var tangent=track[mini(a+15,track.size()-1)]-track[maxi(0,a-6)]
+					w.street.orbit=atan2(-tangent.x,-tangent.z)
 				if key=="travel":w.fly.x+=.72
 				if key=="maize_flight":w.fly.x=168.+i*.91
 				if key=="drill_turn":w.street.orbit=.39+i*TAU/300.

@@ -731,6 +731,11 @@ func canopy(key):
 				if absf(z+326.+(x-897.)*.295)<5.+.075*(906.-x):continue
 			if willow and Willow.clear_ground(x,z,2.6):continue
 			if camp and camp_clear(root.x,root.z,2.7):continue
+			if key.x in [-700,-650] and key.y==300 and map.survey.has("radio_track"):
+				if absf(root.x+685.)<4.5 and absf(root.z-331.)<5.:continue
+				# Thin only the narrow wedge aligned with the old viewing scope.
+				var reach=root.x+684.
+				if reach>0. and reach<38. and absf(root.z-329.+reach*.5)<2.7+reach*.04:continue
 			if key.x in [-850,-800] and key.y in [400,450] and map.survey.has("radio_track"):
 				if absf(root.x+816.)<18.5 and absf(root.z-460.)<15.:continue
 			if key.x in [-600,-550] and key.y in [-550,-500] and map.survey.has("lookout_trail"):
@@ -1044,6 +1049,8 @@ func seed_strip(key:Vector2i,state:Array,rows:int=10):
 			var idx:=line+i
 			var k:int=pixels[3*idx]
 			var cut:float=0. if untended else cuts[50*j+i]/255.
+			if key.x==-700 and key.y==300 and map.survey.has("radio_track"):
+				if (x>=-687 and x<=-684 and z>=329 and z<=333) or (x in [-683,-682] and z>=328 and z<=333) or (x in [-686,-685] and z==334):continue
 			if key.x==-850 and key.y in [400,450] and x>=-831 and z>=448 and z<472 and map.survey.has("radio_track"):continue
 			if key.x==-500 and key.y==-500 and abs(x+457)<=1 and z in [-481,-480] and map.survey.has("lookout_trail"):continue
 			if key.x==-600 and key.y in [-550,-500] and map.survey.has("lookout_trail"):
