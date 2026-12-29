@@ -14,9 +14,11 @@ from scipy.spatial import cKDTree
 try:
     from shapely.geometry import shape, LineString
 except ModuleNotFoundError:
-    # Optional local planning environment created for Plan 02.
-    import tempfile, sys
-    sys.path.append(str(Path(tempfile.gettempdir())/'creeklayoutgeo'))
+    # Local Plan 02 tools are separate from system packages and the repository.
+    import os, sys
+    if 'LOCALAPPDATA' not in os.environ:
+        raise
+    sys.path.append(str(Path(os.environ['LOCALAPPDATA']) / 'GameAssetFactory' / 'cp14-python'))
     from shapely.geometry import shape, LineString
 from shapely import contains_xy
 
