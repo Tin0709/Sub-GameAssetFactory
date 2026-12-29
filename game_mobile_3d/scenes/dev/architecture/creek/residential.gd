@@ -124,8 +124,11 @@ func illumination(x:float,z:float,level:int)->Color:
 	var spill:=exp(-.44*(z-depth)*(z-depth)-.48*(x-entrance)*(x-entrance))
 	return Color(sky,minf(.89,fill),spill,smoothstep(-.12,.25,edge))
 
+func window_visibility()->float:
+	return float(window_exposed)
+
 func light_windows()->void:
-	glass_mat.set_shader_parameter("room_glow",dusk if window_exposed and not aged and mat.get_shader_parameter("circuit") in [null,0,1] else 0.)
+	glass_mat.set_shader_parameter("room_glow",dusk*window_visibility() if not aged and mat.get_shader_parameter("circuit") in [null,0,1] else 0.)
 
 func param(key:String,value)->void:
 	if key=="night":

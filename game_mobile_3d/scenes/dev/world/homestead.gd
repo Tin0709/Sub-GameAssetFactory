@@ -400,6 +400,21 @@ func stream(nearby:bool):
 		cut=false
 		if transitioning():set_process(true)
 
+# Keep the exterior reflection in step with the reversible roof reveal.
+# A camera already inside the envelope must not relight the panes.
+var entry_glow:=false
+
+func window_visibility()->float:
+	if not active:return float(window_exposed)
+	if not cut:entry_glow=window_exposed
+	if not entry_glow:return 0.
+	return 1.-smoothstep(0.,1.,cover.amount)
+
+func _process(dt:float)->void:
+	var previous=cover.amount
+	super._process(dt)
+	if active and previous!=cover.amount and dusk>0.:light_windows()
+
 func light_windows()->void:
 	super.light_windows()
 	if not active:layers.glass.visible=dusk>.01 and not aged
