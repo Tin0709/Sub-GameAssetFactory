@@ -284,7 +284,7 @@ func burst(origin: Vector3, candidates, fallback: Vector3, feet):
         var lift=clampf(1.-(origin.y-at_contact.y)/0.9,0.,1.)
         # Reinforce centre hits without changing damage, cover or grazing strides.
         var power := smoothstep(0.15, 0.80, w)
-        var kick := Vector2(8.0 * (1.0 + 0.38 * power), (4.5 + 5.5 * lift) * (1.0 + 0.14 * power)) * w * scale
+        var kick: Vector2 = Vector2(8.0 * (1.0 + 0.38 * power), (4.5 + 5.5 * lift) * (1.0 + 0.14 * power)) * w * scale
         # Live targets slide to rest. A lethal contact uses the impulse
         # instead, so it cannot receive both the slide and a second kick.
         var damage=maxi(1,roundi(32*w))
