@@ -115,6 +115,9 @@ func wild_view(w,key):
 	return [v[0],y+v[4],v[1],v[2],y+v[5],v[3]]
 
 const GRAIN={
+	"maize_flight":[168,142,250,142,19.,.9],"maize_rise":[310,62,321,-14,55.,1.],
+	"maize_side":[436.46,-306.5,428.,-303.,1.64,1.2],
+	"maize_top":[410,-303,398,-281,35.,1.],
 	"corn":[383,10,382,-24,1.68,1.28],"tassel":[380,-5,380,-8,1.84,1.5],
 	"end":[317,19,388,-8,5.62,1.9],"long":[346,52,422,-16,25.,1.1],
 	"stands":[202,106,208,178,2.18,1.15],"cobs":[202,151,212,149,1.24,1.43],
@@ -1752,8 +1755,79 @@ func run(w,path):
 	if "swatches" in w.args:
 		await swatches(w,path)
 		return
+	if "corn_compare" in w.args:
+		w.teleport(438.5,-304.5)
+		w.street.orbit=.39
+		w.street.pitch=asin(.6)
+		w.street.zoom=1.
+		await wait_frames(36)
+		for hour in [390,720,1180,1260]:
+			w.set_hour(hour)
+			for n in 4:
+				await snap(w,path,"lane-%04d-%s"%[hour,w.valley.flora.corn_style])
+				w.valley.flora.cycle_corn()
+		w.cycle_state()
+		for hour in [720,1180]:
+			w.set_hour(hour)
+			await snap(w,path,"aged-%04d"%hour)
+		w.cycle_state()
+		for key in ["corn","tassel","long","maize_top","maize_rise"]:
+			pose(w,treeline(w,key))
+			await wait_frames(24)
+			w.set_hour(720)
+			for n in 4:
+				await snap(w,path,key+"-"+w.valley.flora.corn_style)
+				w.valley.flora.cycle_corn()
+		return
+	if "corn_portrait" in w.args:
+		# Photograph the production mesh on a clear patch beside the real field.
+		var grove=w.valley.flora
+		w.teleport(443.5,-304.5)
+		w.street.orbit=.39
+		w.street.pitch=.57
+		w.street.zoom=.65
+		await wait_frames(36)
+		var plot=Node3D.new()
+		w.add_child(plot)
+		for number in [1,7]:
+			var sample=[]
+			for j in number:
+				var x=440.5+(j%3)
+				var z=-304.5-floori(j/3.)
+				var p=Vector3(x,w.valley.ground(x,z),z)
+				sample.append(Transform3D(Basis.IDENTITY,p))
+			grove.plant(plot,{7:sample})
+			w.set_hour(720)
+			await snap(w,path,"scale%d"%number)
+			var p0=sample[0].origin
+			pose(w,[p0.x-1.84,p0.y+1.38,p0.z+1.97,p0.x,p0.y+1.,p0.z])
+			await snap(w,path,"study%d"%number)
+			for child in plot.get_children():child.free()
+			w.set_camera(0)
+		plot.queue_free()
+		return
+	if "corn_walk" in w.args:
+		var spots={"pond_row":[270.5,142.5],"mercer":[443.5,-292.5],"tree_lane":[438.5,-304.5],
+			"west_row":[320.5,-3.5],"crop_edge":[263.5,142.5],"inside":[251.5,142.5]}
+		for mark in spots:
+			if "select" in w.args and mark not in w.args:continue
+			w.teleport(spots[mark][0],spots[mark][1])
+			w.street.orbit=PI+.39 if mark=="west_row" else .39
+			w.street.pitch=asin(.6)
+			w.street.zoom=1.
+			await wait_frames(28)
+			for hour in ([390,720,1180,1260] if "hours" in w.args else [1180]):
+				w.set_hour(hour)
+				await snap(w,path,"%s-%04d"%[mark,hour])
+			if "season_pair" in w.args:
+				w.cycle_state()
+				w.set_hour(720)
+				await snap(w,path,mark+"-aged")
+				w.cycle_state()
+		return
 	if "grain" in w.args and "perf" not in w.args:
 		for key in GRAIN:
+			if "select" in w.args and key not in w.args:continue
 			pose(w,treeline(w,key))
 			await wait_frames(16)
 			for m in ([390,720,930,1050] if "hours" in w.args else [720]):
@@ -3412,6 +3486,7 @@ func measure(w,path):
 		if "grain" in w.args:
 			crowns=true
 			shots=["corn","stands","long","wheat","oakes","hyde","willow","rolls"]
+			if "corn_cost" in w.args:shots=["corn","tassel","maize_side","maize_top","maize_rise","maize_flight"]
 		if "skyline" in w.args:shots=SKYLINE.keys()
 		if "ascend" in w.args:shots=["hill","town"]
 		if "pine_ascent" in w.args:shots=["slope","rim"]
@@ -3630,6 +3705,7 @@ func measure(w,path):
 				if "ascend" in w.args:
 					w.fly.y=34.+545.*sin(PI*i/299.)
 				if key=="travel":w.fly.x+=.72
+				if key=="maize_flight":w.fly.x=168.+i*.91
 				if key=="boost":w.fly.x=-248.+absf(fposmod(i*5.+1200.,2400.)-1200.)
 				await RenderingServer.frame_post_draw
 				var tick=Time.get_ticks_usec()

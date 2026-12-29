@@ -83,6 +83,72 @@ var lean=0
 var resettled=0
 var uneven=false
 var crop_stands=false
+var corn_style="old"
+var corn_mat:ShaderMaterial
+var corn_aged=false
+var distant_corn
+var corn_models={}
+const CORN_STYLES=["old","A","B","C"]
+
+func cycle_corn():
+	if not corn_mat:return
+	corn_style=CORN_STYLES[(CORN_STYLES.find(corn_style)+1)%CORN_STYLES.size()]
+	if not corn_models.has(corn_style):
+		corn_models[corn_style]=preload("corn_kit.gd").new().model(corn_style,corn_mat)
+	herbs[7]=corn_models[corn_style]
+	if distant_corn:distant_corn.visible=corn_style!="old" and map.nature_layer==0
+	season(corn_aged)
+
+const Rows=preload("corn_rows.gd")
+
+func leaf_materials():
+	return [mat,canopy_mat,corn_mat] if corn_mat else [mat,canopy_mat]
+
+func sow(node,rows):
+	var plants=rows if corn_style=="old" else Rows.arrange(rows,corn_aged)
+	var mm=MultiMesh.new()
+	mm.transform_format=MultiMesh.TRANSFORM_3D
+	mm.mesh=herbs[7]
+	mm.use_custom_data=corn_style!="old"
+	mm.instance_count=plants.size()
+	for i in plants.size():
+		mm.set_instance_transform(i,plants[i])
+		if mm.use_custom_data:mm.set_instance_custom_data(i,Rows.pigment(plants[i].origin,corn_aged))
+	node.multimesh=mm
+	# One shared stand per planted tile. Weeds occupy exposed soil
+	# between rows and spread into failed patches after the outbreak.
+	var weeds=node.get_node_or_null("Volunteer")
+	if corn_style=="old":
+		if weeds:weeds.free()
+		return
+	if not weeds:
+		weeds=MultiMeshInstance3D.new()
+		weeds.name="Volunteer"
+		weeds.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		weeds.visibility_range_end=38.
+		node.add_child(weeds)
+	var tufts=MultiMesh.new()
+	tufts.mesh=herbs[0]
+	tufts.transform_format=MultiMesh.TRANSFORM_3D
+	var wild=[]
+	for t in rows:
+		var p=t.origin
+		var bits=hash(Vector2i(floori(p.z),floori(p.x))) & 65535
+		if (bits&255)>=(33 if corn_aged else 4):continue
+		var s=(.75 if corn_aged else .49)+float(bits>>8)*.001
+		var offset=Vector3(.31 if bits&256 else -.31,0.,.29 if bits&512 else -.29)
+		wild.append(Transform3D(Basis(Vector3.UP,float(bits>>10)*.25).scaled(Vector3.ONE*s),p+offset))
+	tufts.instance_count=wild.size()
+	for i in wild.size():tufts.set_instance_transform(i,wild[i])
+	weeds.multimesh=tufts
+
+func season(aged):
+	corn_aged=aged
+	if not corn_mat:return
+	for root in map.near.values():
+		for node in root.get_children():
+			if node.has_meta("corn_rows"):sow(node,node.get_meta("corn_rows"))
+
 var sedge=0
 func private_preview(body):
 	var args=OS.get_cmdline_user_args()
@@ -104,6 +170,7 @@ func private_preview(body):
 			elif "ranged" in args:reach=3
 			layer.link_ground(ground.get_shader_parameter("fleck"),reach)
 			mat.set_shader_parameter("ranged",reach>=3)
+			if corn_mat:corn_mat.set_shader_parameter("ranged",reach>=3)
 			# The street survey finishes before Jade and the local viewer exist.
 			if ground.get_shader_parameter("catchment"):
 				layer.link_pasture(ground)
@@ -351,6 +418,17 @@ func setup(m,t):
 		var mesh=Cereal.ranges(batch.commit(),k)
 		mesh.surface_set_material(0,mat)
 		herbs.append(mesh)
+	if map.mode=="World" and "corn=old" not in args:
+		corn_style="A" if "corn=A" in args else "C" if "corn=C" in args else "B"
+		var kit=preload("corn_kit.gd").new()
+		corn_mat=ShaderMaterial.new()
+		corn_mat.shader=preload("corn.gdshader")
+		corn_mat.set_shader_parameter("corn_sheet",kit.paint())
+		if "still_leaf" in args:corn_mat.set_shader_parameter("corn_wind",0.)
+		corn_models["old"]=herbs[7]
+		herbs[7]=kit.model(corn_style,corn_mat)
+		corn_models[corn_style]=herbs[7]
+		if "short_corn" not in args:distant_corn=kit.skyline(self,map,corn_mat)
 	# Gravel breaks the surface only in shallow clusters. The bottom extends
 	# through the bed even at the highest accepted water depth.
 	batch=SurfaceTool.new()
@@ -1136,6 +1214,15 @@ func fruiting(id,root):
 
 func plant(n,groups,external_pool:float=INF):
 	for id in groups:
+		if id==7 and corn_mat:
+			var patch_node=MultiMeshInstance3D.new()
+			patch_node.set_meta("corn_rows",groups[id])
+			sow(patch_node,groups[id])
+			patch_node.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			patch_node.visibility_range_end=100.
+			patch_node.extra_cull_margin=.25
+			n.add_child(patch_node)
+			continue
 		var mm=MultiMesh.new()
 		mm.transform_format=MultiMesh.TRANSFORM_3D
 		var patch=fruiting(id,groups[id][0].origin) if fallen.has(id) and not groups[id].is_empty() else -1

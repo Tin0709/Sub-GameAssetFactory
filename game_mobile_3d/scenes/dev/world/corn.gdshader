@@ -1,0 +1,87 @@
+shader_type spatial;
+render_mode cull_disabled,specular_disabled;
+
+// One atlas and one opaque cutout pass shared by every corn patch.
+// UV2.x labels woody parts (0), leaf fans (1) and silk/tassels (2).
+uniform sampler2D corn_sheet:source_color,filter_nearest_mipmap,repeat_disable;
+uniform float corn_wind:hint_range(0.,1.)=1.;
+uniform vec3 hero=vec3(0.,-900.,0.);
+uniform bool follow=false;
+uniform bool aged=false;
+uniform bool ranged=false;
+uniform vec3 tip_gain=vec3(1.);
+uniform float root_gain=1.;
+#include "res://materials/harvest_light.gdshaderinc"
+#ifdef GAF_SHARED_MIST
+#include "res://materials/world_map_mist.gdshaderinc"
+#endif
+#include "res://scenes/dev/architecture/creek/sightline.gdshaderinc"
+#include "res://scenes/dev/world/walk_window.gdshaderinc"
+#include "res://scenes/dev/world/night_return.gdshaderinc"
+
+varying vec3 corn_world;
+varying vec3 corn_tint;
+varying vec3 corn_normal;
+void vertex(){
+    vec3 root=MODEL_MATRIX[3].xyz;
+    float h=clamp(VERTEX.y*.47,0.,1.);
+    float seed=INSTANCE_CUSTOM.x;
+    float dry=clamp(INSTANCE_CUSTOM.y,0.,1.);
+    float mature=INSTANCE_CUSTOM.z;
+    // Young plants have a closed whorl. The ear and silk move as one.
+    if(UV2.y>.5){
+        if(mature<.827 || seed<.19)VERTEX=vec3(0.);
+        else VERTEX.y+=(seed-.55)*.255;
+    }else if(UV2.x==2. && VERTEX.y>1.8){
+        VERTEX.y=1.82+(VERTEX.y-1.82)*(.56+.54*seed);
+    }
+    float distance_m=distance(MAIN_CAM_INV_VIEW_MATRIX[3].xyz,root);
+    vec2 offset=root.xz-hero.xz;
+    vec2 sway=offset*.66*(1.-smoothstep(.04,.78,length(offset)));
+    // All organs agree at their collars. Only the outlying leaf vertices
+    // flutter separately. The broad front follows the other field plants.
+    if(corn_wind>0. && distance_m<58. && INSTANCE_CUSTOM.a<.5){
+        float phase=TIME*2.2-dot(root.xz,vec2(.45,.82));
+        float gust=sin(phase+seed*.79);
+        float flap=0.;
+        if(distance_m<28.){
+            float reach=smoothstep(.09,.59,length(VERTEX.xz))*step(.5,UV2.x);
+            flap=reach*sin(phase*1.69+seed*5.+h*4.)*(1.-smoothstep(17.,28.,distance_m));
+        }
+        sway+=corn_wind*(1.-smoothstep(38.,58.,distance_m))*
+              (vec2(.057,.026)*gust+vec2(-.021,.037)*flap);
+    }
+    VERTEX.xz+=h*(transpose(mat3(MODEL_MATRIX))*vec3(sway.x,0.,sway.y)).xz;
+    if(INSTANCE_CUSTOM.a>.5){
+        float lift=smoothstep(49.,74.,distance_m)*(1.-smoothstep(245.,290.,distance_m));
+        VERTEX*=vec3(min(1.,lift*2.),lift,min(1.,lift*2.));
+        if(aged)VERTEX.y*=.64+.33*seed;
+    }else if(ranged)VERTEX*=1.-smoothstep(58.,78.,distance_m);
+    corn_world=(MODEL_MATRIX*vec4(VERTEX,1.)).xyz;
+    corn_tint=COLOR.rgb*mix(vec3(root_gain),tip_gain,h);
+    corn_tint*=mix(vec3(.68,.79,.83),vec3(.92,1.08,.96),1.-smoothstep(1.,1.48,tip_gain.g));
+    corn_tint*=mix(vec3(.90,.97,1.02),vec3(1.09,1.03,.92),seed);
+    corn_tint*=mix(vec3(.91,1.,1.),vec3(1.07,1.,.96),mature);
+    if(aged)dry=max(dry,smoothstep(.36,.96,seed));
+    corn_tint*=mix(vec3(1.),vec3(1.64,.82,.61),dry);
+    // A shared up-biased diffuse normal keeps both sides legible in dusk.
+    vec3 axis=mat3(MODEL_MATRIX)*NORMAL;
+    corn_normal=mat3(VIEW_MATRIX)*(vec3(.07,1.,.14)+axis*(UV2.x<.5?.48:.22));
+}
+
+void fragment(){
+    vec4 ink=texture(corn_sheet,UV);
+    if(ink.a<.5)discard;
+    if(!IN_SHADOW_PASS && follow && corn_world.y>hero.y+.58 && distance(corn_world,hero)<35.){
+        if(behind_crown(corn_world-hero,mat3(VIEW_MATRIX),FRAGCOORD.xy,1.))discard;
+    }
+    NORMAL=normalize(corn_normal);
+    ALBEDO=ink.rgb*corn_tint;
+    EMISSION=sky_return(ALBEDO);
+    if(!IN_SHADOW_PASS && clouds_enabled && field_sun.w>0.){
+        ALBEDO*=harvest_light(corn_world,vec3(0.,1.,0.));
+    }
+#ifdef GAF_SHARED_MIST
+    if(!IN_SHADOW_PASS)FOG=gaf_surface_mist(SCREEN_UV,-VERTEX.z,INV_VIEW_MATRIX[3].xyz,-INV_VIEW_MATRIX[2].xyz,vec2(PROJECTION_MATRIX[0][0],PROJECTION_MATRIX[1][1]));
+#endif
+}

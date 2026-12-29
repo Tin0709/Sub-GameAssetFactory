@@ -293,7 +293,7 @@ func air_ready(ready,error):
 		mats.append_array([v.mat,v.park])
 		for seat in p.park_seats:mats.append(seat.mat)
 		if "clear_branches" not in level.args:
-			mats.append_array([v.flora.mat,v.flora.canopy_mat,v.flora.deadwood])
+			mats.append_array(v.flora.leaf_materials()+[v.flora.deadwood])
 	elif p.country:
 		var land=p.country
 		mats.append_array([land.mat,land.props.clay,land.wear.clay,land.field.material,land.gear.mat])
@@ -383,7 +383,7 @@ var canopy_filter
 func crown_window(weight:float,lantern:=0.):
 	if not canopy_filter:return
 	canopy_filter.lantern=lantern>0.
-	var plants=[level.valley.flora.mat,level.valley.flora.canopy_mat]
+	var plants=level.valley.flora.leaf_materials()
 	var viewer=level.valley.flora.viewer
 	if viewer and viewer.pine_ok:plants.append(viewer.forest.canopy)
 	if viewer and viewer.oak_ok:plants.append(viewer.oaks.canopy)

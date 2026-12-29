@@ -13,7 +13,7 @@ func run():
 		var points=data[Mesh.ARRAY_VERTEX]
 		var uv=data[Mesh.ARRAY_TEX_UV]
 		var full=data[Mesh.ARRAY_INDEX]
-		var far=preload("haymaking.gd").distant_row(full) if crop==19 else preload("cereal.gd").cut(full,crop)
+		var far=plants[crop].get_meta("far_indices") if plants[crop].has_meta("far_indices") else preload("haymaking.gd").distant_row(full) if crop==19 else preload("cereal.gd").cut(full,crop)
 		var before=faults
 		for tri in [full,far]:
 			for i in range(0,tri.size(),3):
@@ -29,9 +29,52 @@ func run():
 					if uv[tri[i]].x!=.3125:faults+=1
 				if crop==19 and tri==far and i<24:
 					if maxf(v.x,maxf(a.x,b.x))-minf(v.x,minf(a.x,b.x))<1.:faults+=1
-				if crop<8:
+				if crop==7 and plants[crop].has_meta("far_indices"):
+					for k in [tri[i],tri[i+1],tri[i+2]]:
+						if not Rect2(0,0,1,1).has_point(uv[k]):faults+=1
+					if far.size()!=12:faults+=1
+				elif crop<8:
 					for k in [tri[i],tri[i+1],tri[i+2]]:
 						var lift=maxf(0.,points[k].y)*(.5 if crop==7 else 1.)
 						if absf(uv[k].y-lift)>.001 or absf(uv[k].x-1.25)>.001:faults+=1
 		print("Cereal ",crop," triangles ",full.size()/3," -> ",far.size()/3," faults ",faults-before)
+	if current_scene.valley.flora.corn_mat:
+		faults+=await check_rows(current_scene)
 	quit(int(faults!=0))
+
+func check_rows(w):
+	var flora=w.valley.flora
+	var initial=flora.corn_style
+	var errors=0
+	w.teleport(438.5,-304.5)
+	await process_frame
+	for variant in 4:
+		var baseline={}
+		for stamp in 3:
+			var count=0
+			for root in w.valley.near.values():
+				for node in root.get_children():
+					if not node.has_meta("corn_rows"):continue
+					var mm=node.multimesh
+					var active=flora.corn_style!="old"
+					if mm.mesh!=flora.herbs[7] or mm.use_custom_data!=active:errors+=1
+					if active!=node.has_node("Volunteer"):errors+=1
+					if stamp==0:baseline[node]=mm.buffer
+					if stamp==2 and baseline[node]!=mm.buffer:errors+=1
+					count+=mm.instance_count
+					for i in mm.instance_count:
+						var p=mm.get_instance_transform(i).origin
+						if w.valley.kind(p.x,p.z)!=7 or absf(p.y-w.valley.ground(p.x,p.z))>.05:errors+=1
+			if not count:errors+=1
+			if stamp<2:w.cycle_state()
+			print("ROWS ",flora.corn_style," ",stamp," ",count," instances, faults ",errors)
+		w._unhandled_input(keypress(KEY_F7))
+		await process_frame
+	if flora.corn_style!=initial:errors+=1
+	return errors
+
+func keypress(code):
+	var event=InputEventKey.new()
+	event.keycode=code
+	event.pressed=true
+	return event

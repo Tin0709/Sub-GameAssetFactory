@@ -105,7 +105,7 @@ func lighting()->void:
 	for l in plan.streetlamps:
 		l.visible=power>.001
 		l.light_energy=power*2.2*(1.+evening*1.55)*street_lumens
-	for material in [terrain.flora.mat,terrain.flora.canopy_mat]:
+	for material in terrain.flora.leaf_materials():
 		Atmosphere.foliage(lab.lighting,material,creek_light)
 	var env=view.environment
 	var horizon=Atmosphere.landscape(lab.lighting,env,creek_light,ARM.length() if lens==3 and not eyes else 0.)
@@ -131,7 +131,7 @@ func lighting()->void:
 			cast=Vector3(.010,.018,.020)*(1.-smoothstep(288.,408.,mins)+smoothstep(1100.,1205.,mins))
 			var wet=Vector3(.022,.009,.003) if lab.lens_id!=0 else Vector3(.041,.016,.006)
 			cast=cast.lerp(wet,evening)
-	for receiver in [terrain.mat,terrain.park,terrain.flora.mat,terrain.flora.canopy_mat,terrain.flora.skyline]:
+	for receiver in [terrain.mat,terrain.park,terrain.flora.skyline]+terrain.flora.leaf_materials():
 		receiver.set_shader_parameter("night_return",cast)
 	if terrain.flora.viewer:terrain.flora.viewer.night_at(cast,inside)
 	# Compensate only the vertical cut faces hidden from the noon key.

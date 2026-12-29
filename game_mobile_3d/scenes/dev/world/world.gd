@@ -131,7 +131,7 @@ func _ready():
 		sparks.quality=2 if "still_air" in args else 1 if "few_flies" in args else 0
 		wading.setup(valley,street.player,args)
 	if "tight_walk" in args:
-		for mat in [valley.flora.mat,valley.flora.canopy_mat]:mat.set_shader_parameter("tight_walk",true)
+		for mat in valley.flora.leaf_materials():mat.set_shader_parameter("tight_walk",true)
 		if valley.flora.viewer and valley.flora.viewer.pine_ok:valley.flora.viewer.forest.canopy.set_shader_parameter("tight_walk",true)
 	RenderingServer.viewport_set_measure_render_time(get_viewport().get_viewport_rid(),true)
 	DisplayServer.window_set_title("The Creek   ·   Sycamore Fork    /    1996    ·    CP13" if mode=="World" else "The Creek   ·   Terrain "+mode)
@@ -151,6 +151,9 @@ func _ready():
 			PLACES[title]=[entry.x,entry.y]
 			fronts[title]=deg_to_rad(lot[3])
 			if lot[0]==requested:initial=title
+	if mode=="World":
+		PLACES["Ngô · Mercer Upland"]=[438.5,-304.5]
+		PLACES["Ngô · Mill Road"]=[383.,10.]
 	ui()
 	var spawn=PLACES[initial]
 	teleport(spawn[0],spawn[1])
@@ -430,7 +433,7 @@ func set_camera(which):
 	if labels:labels.visible=which==4
 	street.lighting()
 	if which==4 or which==3:camera.environment.fog_enabled=false
-	for material in [valley.flora.mat,valley.flora.canopy_mat]:material.set_shader_parameter("follow",which==0)
+	for material in valley.flora.leaf_materials():material.set_shader_parameter("follow",which==0)
 	street.update_cover()
 
 func toggle_map():
@@ -456,7 +459,8 @@ func cycle_state():
 	valley.mat.set_shader_parameter("aged",aged)
 	if valley.backdrop:valley.backdrop.ground_material.set_shader_parameter("aged",aged)
 	if valley.park.shader:valley.park.set_shader_parameter("aged",aged)
-	for material in [valley.flora.mat,valley.flora.canopy_mat]:material.set_shader_parameter("aged",aged)
+	for material in valley.flora.leaf_materials():material.set_shader_parameter("aged",aged)
+	valley.flora.season(aged)
 	outbreak_button.text="Hậu dịch" if aged else "1996"
 	set_hour(lighting.minutes)
 func sunpath():
@@ -584,6 +588,10 @@ func _unhandled_input(e):
 				if lens_id==4:
 					atlas_zoom=1.
 					move_chart(Vector2.ZERO)
+			KEY_F7:
+				if mode=="World" and lens_id<3:
+					valley.flora.cycle_corn()
+					tick=1.
 			KEY_F6:
 				if grass_panel and lens_id<3:grass_panel.open()
 			KEY_I:
@@ -740,7 +748,7 @@ func _process(dt):
 	wading.update(pos,lens_id<2,dt)
 	if look:sparks.update(self,dt)
 	if wash.banner or not wash.lines.is_empty():wash.update(dt,camera.position,-camera.global_basis.z,lens_id>=3)
-	for material in [valley.flora.mat,valley.flora.canopy_mat]:
+	for material in valley.flora.leaf_materials():
 		material.set_shader_parameter("hero",pos)
 		material.set_shader_parameter("sight_lead",sight_lead)
 	tick+=dt
@@ -766,6 +774,8 @@ func _process(dt):
 		if wading.nearby:hint+="    U Gợn nước · "+["theo bước","nhẹ","tắt"][wading.quality]
 		if sparks.nearby:hint+="    O Đom đóm · "+["đầy đủ","ít","tắt"][sparks.quality]
 		if wash.nearby:hint+="    K Vải · "+["gió","nhẹ","tĩnh"][wash.quality]
+		if lens_id<3 and valley.flora.corn_mat and (valley.kind(focus.x,focus.z)==7 or valley.kind(focus.x-7.,focus.z)==7 or valley.kind(focus.x,focus.z-9.)==7):
+			hint+="    F7 Ngô · "+{"old":"Gốc","A":"A Khối","B":"B Kết hợp","C":"C Pixel"}[valley.flora.corn_style]
 		readout.text=hint+suffix
 		if stats:
 			readout.text+="\nX %.1f    Y %.1f    Z %.1f     ·     %d FPS    %d ô gần / %d chờ    %d draws    %d tris"%[focus.x,focus.y,focus.z,Engine.get_frames_per_second(),valley.near.size(),valley.queue.size(),Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME),Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME)]
