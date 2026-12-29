@@ -307,6 +307,10 @@ void fragment(){
     float side=1.-smoothstep(.25,.83,abs(axis.y));
     EMISSION+=bank_return(ALBEDO,axis,sun_axis,soil_bounce*.58*side);
  }
+ // Apply only to the diffuse rock after computing independent bounced light.
+ if(!IN_SHADOW_PASS && blade<-.5 && clouds_enabled && field_sun.w>0. && rock_clouds>0.){
+    ALBEDO*=mix(1.,harvest_light(p,normalize(axis)),rock_clouds);
+ }
 #endif
 #ifdef TREE_CROWN
  if(!IN_SHADOW_PASS && clouds_enabled && field_sun.w>0.){

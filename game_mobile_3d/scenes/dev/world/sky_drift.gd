@@ -54,6 +54,7 @@ func setup(w):
 		if valley and valley.cover_profile and valley.cover_profile.exterior_clouds>0. and "plain_exteriors" not in w.args:
 			bind_exteriors(w.lots.surfaces)
 		if valley and valley.cover_profile and valley.cover_profile.field_clouds>0.:
+			valley.flora.mat.set_shader_parameter("rock_clouds",valley.cover_profile.rock_clouds)
 			var plants=[valley.flora.mat,valley.flora.harvest.straw]
 			if valley.cover_profile.crown_clouds:
 				plants.append_array([valley.flora.canopy_mat,valley.flora.deadwood])

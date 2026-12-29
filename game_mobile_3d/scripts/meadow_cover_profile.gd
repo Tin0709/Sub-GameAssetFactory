@@ -13,6 +13,8 @@ extends Resource
 ## Pigment on worked and resting land, and shade on the plants above it.
 @export_range(0.,1.,.01) var field_print:=0.
 @export_range(0.,1.,.01) var field_clouds:=0.
+## Rock faces share the field cloud clock, leaving sky and soil return intact.
+@export_range(0.,1.,.01) var rock_clouds:=0.
 ## Cattails. Exposed height in metres and outward tilt of the wrapped leaf normals.
 @export_range(.7,2.4,.01) var cattail_height:=1.49
 @export_range(0.,.6,.01) var rush_tilt:=0.

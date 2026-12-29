@@ -18,6 +18,7 @@ rush_tilt = 0.34
 rush_fold = 1.0
 shore_print = 0.88
 field_clouds = 0.84
+rock_clouds = 0.9
 root_pigment = 0.57
 grass_grazing = 1.0
 grass_cast = 0.85
