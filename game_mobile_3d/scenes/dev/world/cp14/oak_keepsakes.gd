@@ -100,12 +100,12 @@ static func _avery(k):
 		if i==0:k.at(-2.759,0.,k.split_z()+.081)
 		else:k.at(1.341,0.,-2.951,90.)
 		var x=0.
-		H.frame(k,x,1.82,.925,1.028,"eddbaa")
-		H.motif(k,x,1.84,.076,["......a.....","......aaa...",".....aaba...",".....aaabbc.","....aaaaa...","...adddaa...","..addddae...","..dddddee...","..addeee....",".ad..b.b....","ad..bbbbbbbb","d..........."],{"a":"b33528" if i==0 else "416a88","b":"523c2e","c":"e19733","d":"6a302a" if i==0 else "2f464f","e":"cf6141" if i==0 else "bc7744"})
+		H.frame(k,x,1.982,.925,1.028,"eddbaa")
+		H.motif(k,x,2.002,.076,["......a.....","......aaa...",".....aaba...",".....aaabbc.","....aaaaa...","...adddaa...","..addddae...","..dddddee...","..addeee....",".ad..b.b....","ad..bbbbbbbb","d..........."],{"a":"b33528" if i==0 else "416a88","b":"523c2e","c":"e19733","d":"6a302a" if i==0 else "2f464f","e":"cf6141" if i==0 else "bc7744"})
 	k.at(-2.759,0.,k.split_z()+.081)
-	H.ledge(k,1.215,1.23)
-	H.field_guides(k,-.39,1.23,["9d6036","b58b41","42726b","804635","936941"])
-	H.field_guides(k,.163,1.23,["b57348","655d48","3a6b72"])
+	H.ledge(k,1.215,1.017)
+	H.field_guides(k,-.39,1.017,["9d6036","b58b41","42726b","804635","936941"])
+	H.field_guides(k,.163,1.017,["b57348","655d48","3a6b72"])
 	H.cloth(k,3.17,-3.417,2.96,.844,"587667","d2ae73")
 
 static func _monroe(k):
