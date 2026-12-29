@@ -694,6 +694,12 @@ func _draw_muzzle() -> void:
         mm.set_instance_color(2*i+1,Color("ffb530").lerp(Color("df3704"),t))
     mm.visible_instance_count = 14
 
+static func nose_pose(rotation: Basis, point: Vector3, length: float) -> Transform3D:
+    # The mesh faces local -Z. Put the vertex at the swept contact, even
+    # while the tail is still emerging from the muzzle.
+    var axes := rotation * Basis.from_scale(Vector3(0.29, 0.29, length))
+    return Transform3D(axes, point + axes.z * 0.5)
+
 func draw_flight():
     if _flashing:
         _draw_muzzle()
@@ -705,18 +711,19 @@ func draw_flight():
         var local_tip=to_local(cursor)
         var rotation=Basis.looking_at(heading)
         var nose := minf(NOSE_LENGTH, travelled + 0.08)
-        for k in (18 if _trail_gain > 0.0 else 1):
-            if k > 0 and NOSE_LENGTH + (k-1)*0.115 > travelled: break
+        if not detonated:
+            stream.set_instance_transform(0, nose_pose(rotation, local_tip, nose))
+            stream.set_instance_color(0, Color(1.0, 0.98, 0.76, 0.5))
+            n=1
+        for k in range(4 if detonated else 1, 18 if _trail_gain > 0.0 else 1):
+            var offset := NOSE_LENGTH + (k-1)*0.115
+            if offset > travelled: break
             var fade=1.0-age/0.16-k*0.035
-            if fade<=0 or (detonated and k<4): continue
-            # Keep the point on the swept hit location, with exhaust behind the base.
-            var pos=local_tip-heading*(nose*0.5 if k==0 else nose+(k-1)*0.115)
+            if fade<=0: break
+            var pos=local_tip-heading*offset
             var width=0.23*fade
             var color := Color("ff7614")
-            if k == 0:
-                width = 0.29
-                color = Color(1.0, 0.98, 0.76, 0.5)
-            elif k < 4:
+            if k < 4:
                 width *= 1.14 - 0.15*k
                 color = Color("ffbd37") if k==1 else Color("ff7614")
             if k>=4:
@@ -724,10 +731,8 @@ func draw_flight():
                 pos+=ahead*0.066*sin(drift)+Vector3.UP*(0.07*cos(drift)+age)
                 color=Color("494148").lerp(Color("3a333c"),k/18.0)
                 width*=1.15 if k<8 else (0.8 if k%2 else 0.35)
-            # The projectile itself stays readable with a disabled trail.
-            if k > 0:
-                width *= sqrt(_trail_gain)
-            stream.set_instance_transform(n,Transform3D(rotation*Basis.from_scale(Vector3(width,width,nose if k==0 else width*1.45)),pos))
+            width *= sqrt(_trail_gain)
+            stream.set_instance_transform(n,Transform3D(rotation*Basis.from_scale(Vector3(width,width,width*1.45)),pos))
             stream.set_instance_color(n,color)
             n+=1
     stream.visible_instance_count=n

@@ -181,7 +181,13 @@ func run():
 	await physics_frame
 	check(is_equal_approx(previous.distance_to(rocket.cursor) * Engine.physics_ticks_per_second, 30.0),
 		"launcher flight speed")
-	var nose: Transform3D = rocket.stream.get_instance_transform(0)
+	# Headless Dummy returns identity for MultiMesh readback. Check the
+	# transform builder there and require actual instance data on Mobile.
+	var nose: Transform3D = rocket.nose_pose(Basis.looking_at(rocket.heading),
+		rocket.to_local(rocket.cursor), rocket.NOSE_LENGTH)
+	if DisplayServer.get_name() != "headless":
+		nose = rocket.stream.get_instance_transform(0)
+		check(absf(rocket.stream.get_instance_color(0).a - 0.5) < 0.01, "pointed nose shader tag")
 	var tip_error: float = rocket.to_global(nose * Vector3(0, 0, -0.5)).distance_to(rocket.cursor)
 	print("NOSE ", nose, " error ", tip_error)
 	check(tip_error < 0.001 and nose.basis.z.length() > 1.7 * nose.basis.x.length(),
