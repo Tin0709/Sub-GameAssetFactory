@@ -1449,13 +1449,15 @@ func _advance_animation(delta: float, travel: Vector3, in_lab := false) -> bool:
 			# A deferred collision retry retains the previous velocity report,
 			# while the gait is held at its current phase.
 			delta = 0.0
-		elif play_steps or expressive or source_stride or native_queue:
+		elif play_steps or expressive or source_stride or native_queue or _blast_restart_left > 0.0:
 			var motion := get_real_velocity().slide(Vector3.UP)
 			if play_steps:
 				play_steps = motion.length_squared() >= STEP_MIN_SPEED_SQUARED \
 					and (not is_on_wall() or motion.dot(travel) >= MIN_WALL_PROGRESS_SPEED * travel.length()) \
 					and not travel.is_zero_approx()
-			if native_queue:
+			if in_lab and _blast_restart_left > 0.0 and _gait_requested and clip == _walk_clip:
+				delta *= clampf(motion.dot(global_basis.z) / _chase_speed, 0.0, 1.0)
+			elif native_queue:
 				var planar_sq := motion.length_squared()
 				if planar_sq <= 0.01 * 0.01:
 					delta = 0.0
