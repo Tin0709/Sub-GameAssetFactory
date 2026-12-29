@@ -176,7 +176,8 @@ func pool(pane:Transform3D,home:Vector2,land):
 # the lawn, so a single dark rectangle across the doorway would read
 # as a false step. Bake before the window pass writes the green channel.
 func porch_feet(home):
-	if home.address not in home.LOTS:return
+	# Civic buildings use the same entry dimensions and local solid frame.
+	if home.address not in home.LOTS and home.address not in home.CIVIC:return
 	var reach:float=home.depth+home.spec[6][2]
 	for part in home.solid.get_children():
 		if not part.shape is BoxShape3D:continue
