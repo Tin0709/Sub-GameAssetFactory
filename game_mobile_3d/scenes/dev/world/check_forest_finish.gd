@@ -496,7 +496,7 @@ func zoom_walk(w):
 			check_value("span",actual,float(span))
 			var nominal:float=look.row.light[0][Track.LIGHT.find("shadow_blur")]
 			var actual_blur:float=w.lighting.sun.shadow_blur
-			nominal*=1.+w.sunset_softness*smoothstep(17.,18.5,look.hour)*(1.-smoothstep(19.,20.5,look.hour))
+			nominal*=w.low_sun_filter(look.hour)
 			var depth:float=w.camera.far-w.camera.near
 			check_value("shadow filter bounded",actual_blur>=nominal*.68-.0001 and actual_blur<=nominal+.0001,true)
 			if depth>90. and w.shadow_span_compensation>0.:
@@ -529,6 +529,10 @@ func run():
 		print("PROOF no gameplay lighting")
 		quit(1)
 		return
+	for h in [0.,4.5,8.5,12.,17.,20.5,23.]:
+		check_value("unchanged shadow filter",w.low_sun_filter(h),1.)
+	check_value("sunrise edge",w.low_sun_filter(6.),1.+w.sunrise_softness)
+	check_value("sunset edge",w.low_sun_filter(19.),1.+w.sunset_softness)
 	if "fireflies" in OS.get_cmdline_user_args():
 		await visit_banks(w)
 		return
@@ -589,7 +593,7 @@ func run():
 				var noon=smoothstep(7.,11.,look.hour)*(1.-smoothstep(14.,17.,look.hour))
 				scale=maxf(.68,scale*(1.-w.high_sun_definition*noon))
 				expected_light[Track.LIGHT.find("shadow_blur")]*=lerpf(1.,scale,w.shadow_span_compensation)
-				expected_light[Track.LIGHT.find("shadow_blur")]*=1.+w.sunset_softness*smoothstep(17.,18.5,look.hour)*(1.-smoothstep(19.,20.5,look.hour))
+				expected_light[Track.LIGHT.find("shadow_blur")]*=w.low_sun_filter(look.hour)
 			check_keys(w.lighting.sun,Track.LIGHT,expected_light)
 			check_keys(w.lighting.sun,Clock.SHADOW,row.sun)
 			check_keys(env,Track.SKY,row.light[1])

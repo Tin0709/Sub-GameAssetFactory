@@ -37,6 +37,8 @@ var biome_graphics=preload("res://assets/graphics/biomes/forest_reference.tres")
 @export_range(0.,.3,.01) var high_sun_definition:=.18
 ## Ease long moving shadows across grass before moonrise.
 @export_range(0.,.5,.01) var sunset_softness:=.4
+## Smooth low morning shadows without widening the noon filter.
+@export_range(0.,.5,.01) var sunrise_softness:=.35
 const MeadowProfile=preload("res://scripts/meadow_cover_profile.gd")
 @export var meadow_profile:MeadowProfile=preload("res://assets/graphics/biomes/creek_meadow.tres")
 ## Metres of render-only adjustment on stepped terrain. Zero opts out.
@@ -678,6 +680,11 @@ func track_walk(pos):
 
 # Keep the shadow projection stable over small changes in walk height.
 # The maximum lag uses 1.25 m of the existing 4 m ground clearance.
+func low_sun_filter(hour:float)->float:
+	var morning:=smoothstep(4.5,5.5,hour)*(1.-smoothstep(7.,8.5,hour))
+	var evening:=smoothstep(17.,18.5,hour)*(1.-smoothstep(19.,20.5,hour))
+	return 1.+sunrise_softness*morning+sunset_softness*evening
+
 var shadow_height_anchor:=INF
 var shadow_floors:Dictionary[Vector2i,float]={}
 @export var local_shadow_floor:=true
@@ -802,7 +809,7 @@ func _process(dt):
 			var scale:=clampf(72./span,.68,1.)
 			var factor:=lerpf(1.,maxf(.68,scale*(1.-high_sun_definition*daylight)),shadow_span_compensation)
 			var blur:float=look.clock_shadow_blur*factor
-			blur*=1.+sunset_softness*smoothstep(17.,18.5,look.hour)*(1.-smoothstep(19.,20.5,look.hour))
+			blur*=low_sun_filter(look.hour)
 			if not is_equal_approx(lighting.sun.shadow_blur,blur):lighting.sun.shadow_blur=blur
 		look.update_fog(dt)
 	track_walk(pos)
