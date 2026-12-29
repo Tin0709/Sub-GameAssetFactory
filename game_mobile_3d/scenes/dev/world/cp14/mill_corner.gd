@@ -122,3 +122,183 @@ func _tree(x,z,height,kind):
 	for side in [-1,1]:
 		Beds.tuft(p,x-600.+.53*side,z-450.+.51,.46,1,.047)
 
+func _diner_lot():
+	_at(0,0)
+	# Original 5.65 m driveway serves the four spaces at the rear. One
+	# extra pair at right angles, a striped access aisle and a sidewalk.
+	a._car(522.74,425.4,.012,0.,"8e4237")
+	a._car(528.29,425.28,.012,178.,"b49c74",2)
+	a._slab(526.72,533.,429.,438.12,"77736e",.032)
+	for z in [430.15,433.02,435.89,437.99]:
+		p.box(529.92,.039,z,5.82,.008,.105,Trim)
+	for i in 7:p.box(527.87+i*.71,.042,436.91,.094,.008,2.14,"e3b44e",-.52)
+	for z in [431.59,434.48]:
+		p.box(532.11,.116,z,.223,.171,1.92,"c0b89e")
+	a._car(529.7,431.55,.033,89.,"815437",2)
+	a._walk(533.,534.81,428.,444.17,true)
+	a._walk(527.,533.,438.16,440.03)
+	_at(530.4,441.9,.026)
+	Walk.bench(p)
+	_at(532.1,441.87,.026)
+	Walk.newsrack(p,true)
+	_planter(530.45,440.65,3.25,.81,1)
+	_planter(535.64,442.47,1.42,1.17,0)
+	_tree(536.35,437.35,7.5,3)
+	# A two-sided sign marks the turn before the corner.
+	_at(535.75,430.77)
+	p.wall(0,1.05,0,.2,2.11,.2)
+	p.box(0,1.11,0,.097,2.22,.097,"747d75")
+	p.box(0,1.89,0,.933,.966,.111,Trim)
+	p.box(0,1.89,0,.826,.879,.127,Green)
+	Letter.letter(p,"P",Vector3(0,1.91,.079),.018,Trim)
+
+func _green():
+	# Former left-over triangle at the southwest of the crossroads.
+	# The pocket garden is visible at shoe height from either approach.
+	_at(0,0)
+	a._walk(520.,536.9,455.83,458.12)
+	a._walk(536.9,538.17,455.83,463.12,true)
+	a._slab(525.2,536.9,458.12,462.86,"a87958",.024)
+	for j in 6:p.box(531.05,.026,458.49+j*.791,11.62,.007,.023,"815c47")
+	_tree(523.5,459.61,8.1,2)
+	_at(526.83,459.13,.024,180.)
+	Walk.bench(p)
+	_at(535.91,460.48,.024,-90.)
+	Walk.bench(p)
+	# Stone plinth and painted town name. Orient the principal face to
+	# the south-east play camera, with a second face towards the road.
+	_at(531.14,460.96,.024)
+	p.wall(0,.987,0,5.06,1.976,.748)
+	p.shade(0,0,5.15,.89,.64,.7)
+	p.box(0,.155,0,5.36,.31,1.024,"766552")
+	p.box(0,.394,0,5.16,.216,.904,"c3aa84")
+	for x in [-2.28,2.28]:
+		for i in 6:
+			p.box(x,.643+.258*i,0,.59,.253,.777,"9f694f" if i%2 else "995b42")
+			p.box(x,.642+.258*i,.393,.017,.234,.019,"c8926b")
+		p.box(x,2.115,0,.747,.14,.873,"d3bc96")
+	p.box(0,1.289,0,4.11,1.493,.338,"214940")
+	for y in [.594,1.989]:p.box(0,y,0,4.12,.091,.392,"c69957")
+	for i in 2:
+		Letter.letter(p,"SYCAMORE",Vector3(0,1.567,.182),.0146,Trim)
+		Letter.letter(p,"F O R K",Vector3(0,.961,.182),.0123,"ebba66")
+		p.frame=p.frame.rotated_local(Vector3.UP,PI)
+	_planter(531.14,460.05,4.88,.793,1)
+	_planter(531.14,461.85,5.05,.855,0)
+	_planter(523.4,457.34,2.71,.93,3)
+	_planter(552.04,457.3,3.12,.94,3)
+	_at(555.9,457.27)
+	a._walk(-2.18,3.52,-1.44,1.42)
+	_at(556.52,457.89,.034,180.)
+	Walk.bench(p)
+	_tree(561.1,458.81,7.4,4)
+	# Low split rail on the motel's west lawn. The hydrant remains clear.
+	for i in 5:
+		var x=564.12+i*2.17
+		_at(x,457.2)
+		p.box(0,.58,0,.158,1.16,.158,"88613d")
+		p.box(0,1.16,0,.171,.044,.171,"b89060")
+		if i<4:
+			for y in [.421,.842]:p.box(1.085,y,0,2.16,.128,.079,"a87948")
+	_at(568.46,457.2)
+	p.wall(0,.48,0,8.8,.96,.163)
+	for i in 9:
+		Beds.tuft(p,-35.66+i*.96,6.61,.64*i,i%3,.012)
+
+func _station():
+	# The through lane to the west of the pumps stays clear. Provide a
+	# staffed service pocket for travellers beyond the existing dispenser.
+	_at(0,0)
+	a._slab(560.82,570.51,422.,439.1,"7a7771",.013)
+	a._walk(559.05,560.82,422.,444.18,true)
+	a._walk(560.82,569.7,439.14,441.)
+	for j in 5:
+		p.box(564.42,.021,423.08+2.84*j,5.45,.01,.095,Trim)
+		if j<4:p.box(562.08,.084,424.5+2.84*j,.196,.14,1.92,"bcae93")
+	a._car(564.47,424.52,.013,-90.,"a8aa8e",1)
+	a._car(564.55,430.24,.013,89.,"764440",2)
+	# Connected apron, concrete joints and slim rubber tyre tracks.
+	for x in [573.,609.86]:
+		a._slab(x-2.82,x+2.82,443.8,446.03,"a59d8c",.029)
+		for dx in [-.89,.89]:
+			p.box(x+dx,.034,444.99,.35,.008,1.85,"988f7d")
+		for dx in [-2.55,2.55]:
+			_at(x+dx,443.3,.023)
+			_bollard()
+		_at(0,0)
+	a._slab(580.4,603.6,445.17,446.03,"a69d8b",.026)
+	for i in 11:p.box(581.55+2.09*i,.032,445.68,.031,.012,.63,"867c6f")
+	# Side stop for motorists, facing Mill Road.
+	a._slab(561.,568.96,441.,444.17,"a9a293",.028)
+	_at(566.1,441.73,.028)
+	_phone()
+	_at(567.41,441.74,.028)
+	Walk.newsrack(p,false)
+	_at(563.71,441.74,.028)
+	Walk.bench(p)
+	_tree(563.34,437.41,6.75,3)
+	_planter(569.15,442.88,1.33,1.76,0)
+	_planter(562.11,442.2,1.13,1.94,1)
+	_planter(578.32,443.17,3.11,1.06,3)
+	_planter(605.24,443.17,2.27,1.12,0)
+	_at(576.85,442.03)
+	_service_sign()
+	_at(0,0)
+	_drain(568.,446.34)
+	_drain(604.93,446.34)
+	# Across from the pumps, the motel's low roadside boundary ends before
+	# the actual driveway, with a small wayfinding sign at the verge.
+	_at(587.4,457.64,0.,-8.)
+	for x in [-1.44,1.44]:
+		p.box(x,.88,0,.19,1.76,.192,"764938")
+		p.box(x,1.83,0,.235,.14,.237,Trim)
+	p.box(0,1.1,0,3.39,1.13,.159,"e3b269")
+	p.box(0,1.1,0,3.265,1.007,.183,Green)
+	p.wall(0,.85,0,3.39,1.7,.188)
+	for i in 2:
+		Letter.letter(p,"PINE HOLLOW",Vector3(0,1.295,.104),.0092,Trim)
+		Letter.letter(p,"MOTEL",Vector3(0,.878,.104),.012,"f4c46c")
+		p.frame=p.frame.rotated_local(Vector3.UP,PI)
+	_planter(587.36,456.79,3.64,.744,2)
+	_tree(581.1,458.85,8.1,3)
+	_tree(596.72,459.28,7.7,2)
+	for x in [583.,591.,594.]:
+		_at(x,458.)
+		p.box(0,.31,0,2.43,.62,.952,"395932")
+		p.box(0,.656,0,2.28,.155,.897,"678137")
+		p.wall(0,.363,0,2.35,.726,.9)
+
+func _bollard():
+	p.box(0,.078,0,.294,.156,.294,"757066")
+	p.box(0,.565,0,.143,.98,.143,"e5a436")
+	p.box(0,.912,0,.155,.121,.155,"fff0c3")
+	p.box(0,1.078,0,.12,.045,.12,"ad722b")
+	p.wall(0,.525,0,.168,1.05,.168)
+
+func _service_sign():
+	p.box(0,.982,0,.115,1.964,.11,Steel)
+	p.box(0,.085,0,.55,.17,.51,"766e63")
+	p.box(0,1.81,0,1.74,1.254,.112,Trim)
+	p.box(0,2.08,0,1.645,.621,.137,Red)
+	p.box(0,1.494,0,1.645,.495,.137,"264865")
+	Letter.letter(p,"BAIT",Vector3(0,2.08,.078),.0127,Trim)
+	Letter.letter(p,"& ICE",Vector3(0,1.494,.078),.0106,Trim)
+	p.wall(0,1.08,0,.22,2.16,.22)
+
+func _phone():
+	p.wall(0,1.09,0,1.,2.18,.67)
+	p.box(0,.089,0,.773,.178,.612,"828476")
+	p.box(0,1.04,-.18,.27,1.96,.238,Steel)
+	p.box(0,1.414,-.108,.843,1.32,.089,"295379")
+	for s in [-1,1]:
+		p.box(s*.421,1.391,.14,.057,1.276,.593,"315a7f")
+		p.box(s*.421,1.391,.445,.067,1.28,.031,"c1bfb3")
+	p.box(0,2.14,.126,.953,.286,.717,"23528a")
+	Letter.letter(p,"Phone",Vector3(0,2.143,.493),.007,Trim)
+	p.box(0,1.389,.036,.537,.946,.228,"a1a39a")
+	p.box(0,1.35,.162,.42,.436,.041,Steel)
+	for i in 3:
+		for j in 4:p.box(.089*i-.037,1.482-.089*j,.192,.06,.059,.024,"c7c6af")
+	p.box(-.233,1.428,.233,.065,.427,.104,"222729")
+	for y in [1.23,1.63]:p.box(-.232,y,.286,.116,.124,.139,"222729")
+
