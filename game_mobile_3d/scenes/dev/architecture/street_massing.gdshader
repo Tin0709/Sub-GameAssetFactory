@@ -46,8 +46,18 @@ void vertex(){
 		if(dx<1.65 && VIEW_MATRIX[1].y>.05){
 			float cut=.12-sqrt(max(0.,.9604-dx*dx));
 			float rise=(cut-centre.y)/VIEW_MATRIX[1].y;
-			if(centre.z+rise*VIEW_MATRIX[1].z+eye_distance>.18)
-				cluster=mix(max(.18,axis.y+rise),8.6,smoothstep(.86,1.65,dx));
+			if(centre.z+rise*VIEW_MATRIX[1].z+eye_distance>.18){
+				// Upright box instances already have a lid. Lower it in the
+				// camera pass only. Collapse fully hidden fittings to a point.
+				float ceiling=mix(max(.18,axis.y+rise),8.6,smoothstep(.86,1.65,dx));
+				if(ceiling<=axis.y-.5*extent.y){
+					VERTEX=vec3(0.);
+				}else if(world.y>ceiling){
+					VERTEX.y=(ceiling-axis.y)/extent.y;
+					world.y=ceiling;
+					local.y=VERTEX.y;
+				}
+			}
 		}
 	}
 	// Share the leaf varying with signed cross-wire coverage. The cable
@@ -85,9 +95,9 @@ void fragment(){
 			// Cap the cutoff so distant spans survive outside the player opening.
 			float end_width=min(.68,.48*length(vec2(dFdx(cluster),dFdy(cluster))));
 			if(1.-opening<=end_width || abs(cluster)>1.-opening)discard;
-		}else if(wire_open>=0. && COLOR.a>.625 && COLOR.a<.665){
-			if(cluster>0. && world.y>cluster)discard;
-		}else if(obstructs(VERTEX,FRAGCOORD.xy))discard;
+		}else if(wire_open<0. || COLOR.a<=.625 || COLOR.a>=.665){
+			if(obstructs(VERTEX,FRAGCOORD.xy))discard;
+		}
 	}
 	if(following && !preserve_shadows && VERTEX.z > -23.45 && min(extent.x,min(extent.y,extent.z))>.06 && length((VERTEX.xy-vec2(0.,.68))*vec2(1.,.74)) < 1.2){
 		discard;
