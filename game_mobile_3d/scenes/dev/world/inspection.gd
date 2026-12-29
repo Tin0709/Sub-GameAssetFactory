@@ -298,6 +298,11 @@ func pose(w,entry):
 	w.street.pitch=-asin(diff.normalized().y)
 	w.valley.refresh(w.fly,true)
 const MILL_BLOCK={
+	"hp_air":[248.,35.,57.,281.,0.,89.],
+	"hp_gate":[266.,0.,75.],
+	"hp_bank":[268.,2.3,74.,280.,-.6,85.],
+	"hp_road":[261.,2.,30.,279.,.8,79.],
+	"hp_sw":[258.,3.,98.,279.,1.,86.],
 	"flint_near":[438.5,0.,-500.5],
 	"flint_west":[440.,0.,-501.],
 	"flint_east":[425.45,0.,-519.5],
