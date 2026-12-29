@@ -117,6 +117,14 @@ func _controls():
 	hud.add_child(col)
 	var row=HBoxContainer.new()
 	col.add_child(row)
+	var picker=Button.new()
+	picker.text="Đổi công trình  ▾"
+	picker.tooltip_text="Mở danh sách công trình trong Lab  ·  Ctrl + F"
+	picker.focus_mode=Control.FOCUS_NONE
+	picker.add_theme_font_size_override("font_size",14)
+	picker.add_theme_color_override("font_color",Color("9ce6b8"))
+	picker.pressed.connect(pick_building)
+	row.add_child(picker)
 	for i in Shots.size()+2:
 		var b=Button.new()
 		b.focus_mode=Control.FOCUS_NONE
@@ -143,6 +151,10 @@ func _controls():
 func resize():
 	if not is_inside_tree():return
 	hud.scale=Vector2.ONE*minf(1.,(get_viewport().get_visible_rect().size.x-28.)/maxf(720.,hud.size.x))
+
+func pick_building():
+	get_tree().set_meta("architecture_pick_lot",true)
+	leave()
 
 func leave():
 	set_process_input(false)
@@ -178,6 +190,9 @@ func shot(i):
 
 func _unhandled_input(e):
 	if e is InputEventKey and e.pressed and not e.echo:
+		if e.ctrl_pressed and e.keycode==KEY_F:
+			pick_building()
+			return
 		if e.keycode>=KEY_1 and e.keycode<=KEY_6:shot(e.keycode-KEY_1)
 		match e.keycode:
 			KEY_H:hud.visible=not hud.visible

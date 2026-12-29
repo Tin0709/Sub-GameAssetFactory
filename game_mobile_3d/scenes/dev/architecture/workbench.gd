@@ -225,9 +225,12 @@ func setup(owner):
 	place()
 
 const CountyHomes=preload("../world/homestead.gd")
-func open_bowen():
+func yard_title(lot):
+	return CountyHomes.recipe(lot)[0]+"   ·   Sân vườn riêng"
+
+func open_yard(lot):
 	remember()
-	get_tree().set_meta("bowen_yard",true)
+	get_tree().set_meta("architecture_yard",lot)
 	get_tree().reload_current_scene()
 
 func open_world(lot_id:="",compact:=false):
@@ -481,7 +484,8 @@ func toggle(key,county:=false):
 	sheet_body.add_child(scroller)
 	rows=stack(scroller,true,4)
 	if key=="stage":
-		button(rows,"Bowen   ·   Sân vườn riêng",open_bowen,false,"dest","Một căn nhà trên nền cỏ trống",true)
+		for lot in lab.YARD_STUDIES:
+			button(rows,yard_title(lot),open_yard.bind(lot),false,"dest","Một căn nhà trên nền cỏ trống",true)
 		if nav.entries().has("cp12:SV-T"):
 			button(rows,"CP13   ·   Sycamore Valley",browse_valley,nav.current().begins_with("cp12:SV-"),"dest","Sycamore Valley Power Station",true)
 		if nav.entries().has("cp12:Mill-M"):
@@ -593,11 +597,21 @@ func filter_list(query:String):
 	var group=""
 	var q=folded(query.strip_edges())
 	var catalog=nav.entries()
+	# These variants share an address with the unmodified Inspector sample.
+	# Only the picker needs them. Keep saved camera and feedback IDs intact.
+	var yards={}
+	for lot in lab.YARD_STUDIES:
+		if catalog.has("cp12:"+lot):
+			yards["yard:"+lot]=["Sân vườn · Xem riêng",yard_title(lot)]
+	yards.merge(catalog)
+	catalog=yards
 	for id in catalog:
 		var row=catalog[id]
-		var lot=id.trim_prefix("cp12:")
+		var is_yard=id.begins_with("yard:")
+		var lot=id.trim_prefix("cp12:").trim_prefix("yard:")
 		var cp12=CountyHomes.LOTS.has(lot) or CountyHomes.CIVIC.has(lot)
 		var style=CountyHomes.recipe(lot)[1] if cp12 else ""
+		if is_yard:style+=" "+lot+" "+Route.county_group(lot)
 		if Route.VALLEY.has(lot):style+=" Nhà máy điện "+CountyHomes.recipe(lot)[0]
 		if county_only and (not cp12 or (county_scope!="" and Route.county_group(lot)!=county_scope)):continue
 		if q!="":
@@ -608,7 +622,9 @@ func filter_list(query:String):
 		if group!=row[0]:
 			group=row[0]
 			label(rows,"  "+group.to_upper(),GOLD,12).custom_minimum_size.y=26
-		if cp12:
+		if is_yard:
+			button(rows,row[1],open_yard.bind(lot),false,"dest",lot+" · Xem nhà và sân vườn trên nền trống",true)
+		elif cp12:
 			var pair=stack(rows)
 			var dest=button(pair,row[1],navigate.bind(id),id==nav.current(),"",row[1]+" · "+style+" · Xem tại Lab",true)
 			dest.clip_text=true
@@ -624,6 +640,9 @@ func fit_results():
 	if menu=="dest":sheet.size.y=minf(478.,rows.get_combined_minimum_size().y+(144. if county_only else 66.))
 
 func open_first(_q):
+	if first_match.begins_with("yard:"):
+		open_yard(first_match.trim_prefix("yard:"))
+		return
 	if first_match!="":navigate(first_match)
 
 func navigate(id):
