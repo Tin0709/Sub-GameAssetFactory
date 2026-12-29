@@ -22,13 +22,18 @@ bool skip_stand(vec2 pixel){
     return stand_mix<0.? gate<1.+stand_mix:gate>=stand_mix;
 }
 #if defined(WALK_TREE) || defined(TREE_CROWN)
-const float walk_base=-.92;
+const float walk_base=-1.8;
 #else
 const float walk_base=.58;
 #endif
 bool behind_crown(vec3 delta,mat3 camera_axes,vec2 pixel,vec2 screen_y){
     vec3 gap=camera_axes*delta;
     float walker_y=gap.y;
+#if defined(WALK_TREE) || defined(TREE_CROWN)
+    // Judge a downhill trunk at boot level so its lower half does not
+    // reappear as an open box when the camera looks through the top.
+    gap+=camera_axes[1]*max(0.,.12-delta.y);
+#endif
     vec3 spine=camera_axes*vec3(0.,1.72,0.);
     gap-=spine*clamp(dot(gap.xy,spine.xy)/max(.001,dot(spine.xy,spine.xy)),.06,.97);
     vec3 reach=camera_axes*sight_lead;
@@ -54,7 +59,7 @@ bool behind_crown(vec3 delta,mat3 camera_axes,vec2 pixel,vec2 screen_y){
 #if defined(WALK_TREE) || defined(TREE_CROWN)
     // Include the step below the walker and fade the trunk into the same
     // coverage mask as the crown. Rocks retain their solid shelf.
-    coverage*=smoothstep(walk_base,.09,delta.y);
+    coverage*=smoothstep(walk_base,-.85,delta.y);
 #endif
     if(coverage<=0.)return false;
     if(coverage>=1.)return true;
