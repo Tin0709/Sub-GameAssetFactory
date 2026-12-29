@@ -48,8 +48,7 @@ func build_plan():
 			face=[[-axis,1.85,1.],[0.,1.24,1.1],[axis,1.85,1.]]
 			if ridge:face=[[-5.,1.33,.94],[-2.91,1.33,.94],[0.,1.52,1.12],[4.09,2.61,1.]]
 			if rowe:face=[[-3.75,2.56,1.02],[3.75,2.56,1.02]]
-		var starts={}
-		for key in batches.get(layer,{}):starts[key]=batches[layer][key].size()
+		var starts=begin_facade(layer)
 		facade(0,depth,0.,width,face)
 		var rear=[-axis,1.53,1.19]
 		if not j and not ridge:
@@ -63,9 +62,7 @@ func build_plan():
 			for k in [-1,1]:box(width*s,1.523,depth*k,.376,3.046,.376,trim,WOOD,.016)
 			box(0,2.921,s*depth,width*2-.376,.21,.419,trim,WOOD,.015)
 		# Stop before the slab, stairwell and internal partitions.
-		for key in batches.get(layer,{}):
-			var parts:Array=batches[layer][key]
-			facade_ranges.append([parts,starts.get(key,0),parts.size()])
+		end_facade(layer,starts)
 		if j==0:
 			box(0,-.177,0,width*2+.42,.29,depth*2+.42,"837769",BLOCK,.017)
 			box(0,-.041,0,width*2-.12,.086,depth*2-.12,"bf8d61",WOOD,.003)

@@ -414,13 +414,21 @@ var shell_amount:=0.
 var facade_ranges:=[]
 
 func envelope(front:Array,rear:Array,left:Array,right:Array)->void:
-	var starts={}
-	for key in batches.get("walls",{}):starts[key]=batches.walls[key].size()
+	var starts=begin_facade("walls")
 	super.envelope(front,rear,left,right)
-	# Record only the exterior assembly, including inset curtains and doors.
-	# Later room partitions can share this batch without sharing its reveal.
-	for key in batches.get("walls",{}):
-		facade_ranges.append([batches.walls[key],starts.get(key,0),batches.walls[key].size()])
+	end_facade("walls",starts)
+
+# Record just the exterior geometry within a shared material batch.
+func begin_facade(group:String)->Dictionary:
+	var starts={}
+	for key in batches.get(group,{}):starts[key]=batches[group][key].size()
+	return starts
+
+func end_facade(group:String,starts:Dictionary):
+	for key in batches.get(group,{}):
+		var parts:Array=batches[group][key]
+		var first:int=starts.get(key,0)
+		if parts.size()>first:facade_ranges.append([parts,first,parts.size()])
 
 func mark_shell():
 	if facade_ranges.is_empty():return
@@ -703,11 +711,13 @@ func build_roofs():
 	if spec[8]!=0:
 		var flue=width*spec[8]
 		var top=floor_y+3.85+rise*(.37 if front else .93)
+		var starts=begin_facade("walls")
 		at(flue,0,0)
 		layer="walls"
 		base(.24*spec[8],top*.5,0,.78,top,1.091,"974d3a",BRICK)
 		box(.24*spec[8],top,0,.904,.182,1.206,"cbbea2",STONE,.015)
 		box(.24*spec[8],top+.18,0,.586,.205,.83,"65382d",BRICK,.008)
+		if not facade_ranges.is_empty():end_facade("walls",starts)
 
 func build_entry():
 	if address==Porch.VAUGHN:
