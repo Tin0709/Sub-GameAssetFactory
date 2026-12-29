@@ -691,6 +691,7 @@ func upload_survey(plan):
 	var impacts={}
 	if ripples:print("Shared whitewater cells ",print_rapids(data,impacts))
 	var raster=Image.create_from_data(span.x,span.y,false,Image.FORMAT_RGB8,data)
+	if mode=="World" and "bare_stand" not in args:preload("oakes_honor.gd").paint(raster,offset)
 	if mode=="World" and "bare_gourd" not in args:preload("oakes_patch.gd").tread(raster,offset)
 	if mat.shader.code.contains("#define ROOT_CHANNEL"):
 		var started=Time.get_ticks_usec()

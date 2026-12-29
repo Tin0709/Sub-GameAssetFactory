@@ -80,12 +80,15 @@ func install(p):
 	refresh(p.outbreak)
 
 func fruit(d:float,tone):
+	draw_fruit(self,d,tone)
+
+static func draw_fruit(k,d:float,tone):
 	var height=d*.79
-	box(0.,height*.5,0.,d*.747,height,d*.746,tone)
-	box(0.,height*.47,0.,d,height*.704,d*.643,tone)
-	box(0.,height*.484,0.,d*.601,height*.744,d,tone)
-	box(0.,height+.046,0.,.076,.102,.079,"617034")
-	box(.021,height+.102,0.,.068,.042,.067,"827638")
+	k.box(0.,height*.5,0.,d*.747,height,d*.746,tone)
+	k.box(0.,height*.47,0.,d,height*.704,d*.643,tone)
+	k.box(0.,height*.484,0.,d*.601,height*.744,d,tone)
+	k.box(0.,height+.046,0.,.076,.102,.079,"617034")
+	k.box(.021,height+.102,0.,.068,.042,.067,"827638")
 
 func cargo():
 	var wagon=frame

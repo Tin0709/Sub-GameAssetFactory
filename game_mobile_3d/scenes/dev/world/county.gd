@@ -41,6 +41,7 @@ func build(plan):
 		preload("laurel_bend.gd").new().install(p)
 	preload("roadside.gd").new().build(self)
 	preload("fork_field.gd").new().build(self)
+	if land.mode=="World" and "bare_stand" not in flags:preload("oakes_honor.gd").new().install(p)
 	if land.mode=="World" and "bare_gourd" not in flags:preload("oakes_patch.gd").new().install(p)
 	if land.mode=="World":preload("willow_rise.gd").build(p)
 	if land.survey.has("canoe_trail"):

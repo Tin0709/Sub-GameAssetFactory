@@ -21,11 +21,26 @@ func run():
 		[-107.86,454.3],[-112.7, 456.7], [-118.7, 456.2],
 		[-124.5, 455.1], [-130.2, 453.4], [-135.7, 451.1], [-141.0, 448.1],
 		[-144.,446.]]
+	var stall=w.street.plan.get_node("Oakes honor stand")
+	# Stop beside the hitch, reach the box, circle the back, then follow the
+	# same track into the family patch. No teleport between destinations.
+	if "direct" not in OS.get_cmdline_user_args():
+		route=[[35.4,374.],[35.4,413.],[30.,427.],[26.,429.],[26.,430.25],
+				[26.14,432.7],[25.4,434.1],[22.87,434.2],[22.76,431.],
+				[22.82,428.1],[24.5,427.4]]+route.slice(2)
 	w.teleport(route[0][0],route[0][1])
 	for j in 14:await physics_frame
 	var p=w.street.player
 	p.scripted_input=true
 	for phase in 2:
+		for dist in [60.,21.,3.,21.,60.]:
+			var eye=stall.global_position+Vector3.UP*35.
+			w.street.plan.update_houses(stall.global_position+Vector3.RIGHT*dist,eye,true)
+			var small=stall.distant
+			if (dist==60. and not small) or (dist==3. and small) or stall.layers.walls.visible==small or stall.layers.silhouette.visible!=small or stall.layers.market.visible!=(not small and phase==0) or stall.layers.load.visible!=(small and phase==0) or stall.layers.story.visible!=(not small and phase==1):
+				push_error("OAKES stall failed to switch cargo")
+				quit(1)
+				return
 		if site.layers.market.visible==(phase==1) or site.layers.story.visible!=(phase==1) or not await traverse(w,p,route,false,"OAKES "+str(phase)):
 			for j in p.get_slide_collision_count():
 				print("OAKES ",p.get_slide_collision(j).get_collider().get_path())
