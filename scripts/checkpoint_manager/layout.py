@@ -308,8 +308,9 @@ def build_layout(app):
         ttk.Frame(details, height=1, style='Line.TFrame').pack(fill='x', pady=7)
         ttk.Label(details, textvariable=app.counts_detail_vars[index], style='Mono.TLabel').pack(anchor='w')
         if config.supports_auto_push:
-            ttk.Checkbutton(details, text='Tự push main mỗi 50 commit khi bật tự commit',
-                            variable=app.push_enabled, command=lambda: app.toggle_push(app.push_enabled.get())).pack(anchor='w')
+            ttk.Checkbutton(details, text=f'Tự push {config.push_branch} mỗi 50 commit khi bật tự commit',
+                            variable=app.push_enabled[index],
+                            command=lambda i=index: app.toggle_push(i, app.push_enabled[i].get())).pack(anchor='w')
         ttk.Label(details, textvariable=app.repo_text[index], style='Muted.TLabel', wraplength=940).pack(anchor='w', pady=(5, 0))
 
     log = card()

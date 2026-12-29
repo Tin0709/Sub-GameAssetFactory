@@ -15,7 +15,7 @@ import weakref
 from unittest.mock import Mock, patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from checkpoint_manager.core import GitRepository, RepoConfig
+from checkpoint_manager.core import GAF_REMOTE, GitRepository, RepoConfig
 from checkpoint_manager.blender_bridge import BlenderBridge, BridgeConfig
 from checkpoint_manager.web_ui import WebWindow
 try:
@@ -82,6 +82,9 @@ class DesktopTests(unittest.TestCase):
         app = self.app
         app.resume_all()
         repo = app.repositories[0]
+        app.configs = [RepoConfig('GameAssetFactory', self.configs[0].path, GAF_REMOTE, skip_lfs_in_auto=True),
+                       RepoConfig('GameAssetFactory-CP13', self.configs[1].path, GAF_REMOTE,
+                                  skip_lfs_in_auto=True, linked=True)]
         ui = WebWindow.__new__(WebWindow)
         ui.app = app
         flags, anchors = [True, False], [s.identity for s in app.snapshots]
@@ -89,15 +92,23 @@ class DesktopTests(unittest.TestCase):
                 repo, 'push', side_effect=RuntimeError('offline')) as send:
             app._cycle([0], flags, anchors, app.auto_permits)
             send.assert_not_called()
-            ui._dispatch({'action': 'push-50', 'enabled': True})
-            self.assertTrue(app.push_permit.is_set())
+            ui._dispatch({'action': 'push-50', 'repo': 'GameAssetFactory', 'enabled': True})
+            self.assertTrue(app.push_permits[0].is_set())
             row = app._cycle([0], flags, anchors, app.auto_permits)[0]
             self.assertFalse(row[3])
             self.assertIn('offline', row[-1])
             app._cycle([0], flags, anchors, app.auto_permits)
             send.assert_called_once()
-            ui._dispatch({'action': 'push-50', 'enabled': False})
-            self.assertFalse(app.push_permit.is_set())
+            self.assertFalse(app.push_permits[1].is_set())
+            ui._dispatch({'action': 'push-50', 'repo': 'GameAssetFactory-CP13', 'enabled': True})
+            self.assertTrue(app.push_permits[1].is_set())
+            self.assertGreater(app.push_retry[0], 0)
+            self.assertEqual(app.push_retry[1], 0)
+            ui._dispatch({'action': 'push-50', 'repo': 'GameAssetFactory', 'enabled': False})
+            self.assertFalse(app.push_permits[0].is_set())
+            self.assertTrue(app.push_permits[1].is_set())
+            self.assertIs(app.settings['cp13_push_50'], True)
+            self.assertIs(app.settings['gaf_push_50'], False)
             self.assertTrue(app.auto_permits[0].is_set())
 
     def test_paused_repository_can_be_refreshed_without_committing(self):

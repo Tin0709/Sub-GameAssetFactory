@@ -66,9 +66,22 @@ class RepoConfig:
     linked: bool = False
 
     @property
+    def push_branch(self):
+        if self.require_private or not self.skip_lfs_in_auto or self.expected_remote != GAF_REMOTE:
+            return None
+        if self.name == 'GameAssetFactory' and not self.linked:
+            return 'main'
+        if self.name == 'GameAssetFactory-CP13' and self.linked:
+            return 'creek/cp13-community'
+        return None
+
+    @property
+    def push_setting(self):
+        return {'main': 'gaf_push_50', 'creek/cp13-community': 'cp13_push_50'}.get(self.push_branch)
+
+    @property
     def supports_auto_push(self):
-        return (not self.linked and self.skip_lfs_in_auto and self.name == 'GameAssetFactory'
-                and self.expected_remote == GAF_REMOTE)
+        return self.push_branch is not None
 
 
 @dataclass(frozen=True)
@@ -371,14 +384,16 @@ class GitRepository:
 
     def due_for_push(self, snapshot):
         counts = snapshot.ahead_behind.split()
-        return (self.config.supports_auto_push and snapshot.branch == 'main'
-                and snapshot.upstream == 'origin/main' and not snapshot.staged
+        branch = self.config.push_branch
+        return (branch is not None and snapshot.branch == branch
+                and snapshot.upstream == f'origin/{branch}' and not snapshot.staged
                 and len(counts) == 2 and counts[0].isdecimal()
                 and int(counts[0]) >= PUSH_EVERY and counts[1] == '0')
 
     def _auto_push_guard(self, snapshot, target):
-        if not self.due_for_push(snapshot) or target != ('origin', 'refs/heads/main', GAF_REMOTE):
-            raise RepoBlocked('Chỉ tự push main của Sub-GameAssetFactory khi đủ 50 commit.')
+        ref = f'refs/heads/{self.config.push_branch}'
+        if not self.due_for_push(snapshot) or target != ('origin', ref, GAF_REMOTE):
+            raise RepoBlocked('Chỉ tự push đúng nhánh của Sub-GameAssetFactory khi đủ 50 commit.')
         if self._text('remote', 'get-url', 'origin') != GAF_REMOTE:
             raise RepoBlocked('Remote đọc và ghi không trùng nhau.')
         hooks = self._text('config', '--path', '--get', 'core.hooksPath', check=False)
@@ -391,7 +406,7 @@ class GitRepository:
                     or self._run('diff', '--quiet', 'HEAD', '--', name, check=False).returncode
                     or not self._text('ls-files', '--', name)):
                 raise RepoBlocked(f'Cần kiểm tra file bảo vệ {name}.')
-        old = self._text('rev-parse', '--verify', 'refs/remotes/origin/main')
+        old = self._text('rev-parse', '--verify', f'refs/remotes/{snapshot.upstream}')
         reply = self._run('ls-remote', '--exit-code', '--', GAF_REMOTE, target[1], timeout=20).stdout.split()
         if not reply or reply[0].decode() != old:
             raise RepoBlocked('GitHub đã thay đổi. Cần đồng bộ trước khi tự push.')
@@ -404,7 +419,7 @@ class GitRepository:
                for value in self._filters(names, cached=cached).values()):
             raise RepoBlocked('Có đường dẫn LFS trong lịch sử chờ push.')
         # Preflight the exact range. Git still runs the installed pre-push hook independently.
-        request = f'refs/heads/main {snapshot.head} refs/heads/main {old}\n'.encode()
+        request = f'{ref} {snapshot.head} {ref} {old}\n'.encode()
         result = subprocess.run([sys.executable, str(self.path / 'scripts/check_source_policy.py'), 'push'],
                                 cwd=self.path, env=git_environment(), input=request, capture_output=True,
                                 creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0), timeout=120)

@@ -144,13 +144,15 @@ class CheckpointApp:
         self.snapshots = [None] * len(configs)
         self.last_checkpoint = ['—'] * len(configs)
         self.auto_vars = [tk.BooleanVar(root, False) for _ in configs]
-        # Machine-local opt-in, never inherited by linked worktrees or private repos.
-        self.push_enabled = tk.BooleanVar(root, settings.get('gaf_push_50') is True)
-        self.push_permit = threading.Event()
-        if self.push_enabled.get():
-            self.push_permit.set()
-        self.push_retry = 0.
-        self.push_note = ''
+        # Independent, machine-local opt-ins. A new worktree never inherits main's permission.
+        self.push_enabled = [tk.BooleanVar(root, bool(c.push_setting and settings.get(c.push_setting) is True))
+                             for c in configs]
+        self.push_permits = [threading.Event() for _ in configs]
+        for enabled, permit in zip(self.push_enabled, self.push_permits):
+            if enabled.get():
+                permit.set()
+        self.push_retry = [0.] * len(configs)
+        self.push_note = [''] * len(configs)
         self.auto_toggles = []
         self.auto_permits = [threading.Event() for _ in configs]
         self.repo_text = [tk.StringVar(root, 'Đang đọc trạng thái…') for _ in configs]
@@ -310,15 +312,15 @@ class CheckpointApp:
                             snap = None
                 push_note = None
                 if (automatic and allowed and not disable and (committed or not retry) and snap and permits
-                        and self.push_permit.is_set() and permits[index].is_set()
-                        and repository.due_for_push(snap) and time.monotonic() >= self.push_retry):
+                        and self.push_permits[index].is_set() and permits[index].is_set()
+                        and repository.due_for_push(snap) and time.monotonic() >= self.push_retry[index]):
                     # A remote failure must never disable local checkpoints or spin each tick.
                     def permitted():
-                        return self.push_permit.is_set() and permits[index].is_set()
+                        return self.push_permits[index].is_set() and permits[index].is_set()
                     try:
                         report = repository.push(expected_identity=snap.identity, automatic_permit=permitted)
                         push_note = 'Đã tự push ' + snap.head[:8]
-                        self.push_retry = 0.
+                        self.push_retry[index] = 0.
                         message = (message + ' · ' if message else '') + push_note + ' · ' + report
                         try:
                             updated = repository.scan(automatic=True)
@@ -330,7 +332,7 @@ class CheckpointApp:
                             message += ' · Chưa đọc lại được trạng thái: ' + redact(str(read_error))
                             snap, disable = None, True
                     except Exception as exc:
-                        self.push_retry = time.monotonic() + 180
+                        self.push_retry[index] = time.monotonic() + 180
                         push_note = 'Tự push tạm dừng · ' + redact(str(exc))[:280]
                         message = (message + ' · ' if message else '') + push_note
                 elapsed = round((read_seconds + time.monotonic() - started) * 1000)
@@ -393,9 +395,9 @@ class CheckpointApp:
     def _record(self, index, snapshot, message, disable, committed, retry=False, elapsed=None, push_note=None, *, kind):
         if self.configs[index].supports_auto_push:
             if push_note is not None:
-                self.push_note = push_note
+                self.push_note[index] = push_note
             elif kind == 'push_result' or (snapshot and not self.repositories[index].due_for_push(snapshot)):
-                self.push_note = ''
+                self.push_note[index] = ''
         enabled = self.auto_vars[index].get()
         previous = self.snapshots[index]
         # A read-only refresh must not silently authorize an external HEAD change.
@@ -485,19 +487,24 @@ class CheckpointApp:
                 return
         self.after_ids['poll'] = self.root.after(100, self._poll)
 
-    def toggle_push(self, enabled):
-        previous = self.push_permit.is_set()
-        self.push_enabled.set(enabled)
+    def toggle_push(self, index, enabled):
+        config = self.configs[index]
+        if not config.supports_auto_push:
+            return
+        permit = self.push_permits[index]
+        previous = permit.is_set()
+        self.push_enabled[index].set(enabled)
         if not self._save_settings():
-            self.push_enabled.set(previous)
+            self.push_enabled[index].set(previous)
             return
         if enabled:
-            self.push_permit.set()
+            permit.set()
         else:
-            self.push_permit.clear()
-        self.push_note = ''
-        self.push_retry = 0.
-        self.log('GameAssetFactory: ' + ('Tự push main mỗi 50 commit khi bật tự commit.' if enabled else 'Chỉ push thủ công.'))
+            permit.clear()
+        self.push_note[index] = ''
+        self.push_retry[index] = 0.
+        self.log(config.name + ': ' + (f'Tự push {config.push_branch} mỗi 50 commit khi bật tự commit.'
+                                       if enabled else 'Chỉ push thủ công.'))
 
     def _reset_retry(self, i):
         self.retry_at[i] = self.attempts[i] = 0
@@ -520,7 +527,10 @@ class CheckpointApp:
                 prefs[key] = dict(enabled=True, branch=snap.branch, head=snap.head)
             else:
                 prefs[key] = dict(enabled=False)
-        values = dict(self.settings, gaf_push_50=self.push_enabled.get(), interval_seconds=seconds or self.schedule.interval, repositories=prefs)
+        values = dict(self.settings, interval_seconds=seconds or self.schedule.interval, repositories=prefs)
+        for config, enabled in zip(self.configs, self.push_enabled):
+            if config.push_setting:
+                values[config.push_setting] = enabled.get()
         try:
             temporary.write_text(json.dumps(values, ensure_ascii=False), encoding='utf-8')
             temporary.replace(path)

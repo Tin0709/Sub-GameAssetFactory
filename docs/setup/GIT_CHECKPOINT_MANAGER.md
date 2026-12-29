@@ -173,15 +173,21 @@ Cờ này bật tự commit cho tất cả thư mục và giữ thiết lập t�
 
 ## Tự push theo số commit
 
-Trong **Sub-GameAssetFactory → Chi tiết repository**, bật hoặc tắt **Tự push main mỗi 50 commit**.
-Thiết lập được lưu trên máy và mặc định tắt nếu chưa cấu hình. Khi DevDock đang mở
-và tự commit đang bật, app kiểm tra số commit của `main` chưa có trên `origin/main`
-ở mỗi lượt tự động. Đủ 50 trở lên, app chỉ gửi tới `Tin0709/Sub-GameAssetFactory`,
-bao gồm các commit đang chờ từ trước. Push thủ công sớm sẽ giảm số đang chờ.
+Trong **Chi tiết repository** của từng thư mục, bật hoặc tắt **Tự push mỗi 50 commit**.
+Hai công tắc được lưu riêng trên máy và mặc định tắt nếu chưa cấu hình.
+
+| Thư mục | Nhánh local | Upstream trong `Tin0709/Sub-GameAssetFactory` |
+| --- | --- | --- |
+| GameAssetFactory | `main` | `origin/main` |
+| GameAssetFactory-CP13 | `creek/cp13-community` | `origin/creek/cp13-community` |
+
+Khi DevDock đang mở và tự commit đang bật, mỗi lượt tự động kiểm tra số commit
+chưa gửi riêng từng nhánh. Đủ 50 trở lên và đúng upstream, app gửi các commit
+đang chờ của nhánh đó. Push thủ công sớm sẽ giảm số đang chờ.
 
 App đối chiếu remote, SHA, hook và lịch sử chờ gửi để chặn file Blender, LFS
 và nội dung ngoài chính sách source. Nếu push lỗi, tự commit vẫn hoạt động và
-app chờ ít nhất 3 phút trước khi thử lại. TaCZ và các worktree như CP13 chỉ push thủ công.
+app chờ ít nhất 3 phút trước khi thử lại. TaCZ và các worktree khác chỉ push thủ công.
 
 ## Push
 

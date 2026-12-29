@@ -105,8 +105,8 @@ function renderRepositories(repos, busy) {
       if (!card.querySelector('[data-push-row]')) {
         const row = card.querySelector('.toggle-row').cloneNode(true);
         row.dataset.pushRow = '';
-        row.querySelector('span').textContent = 'Tự push main mỗi 50 commit';
-        row.querySelector('input').setAttribute('aria-label', 'Tự push main mỗi 50 commit');
+        row.querySelector('span').textContent = 'Tự push mỗi 50 commit';
+        row.querySelector('input').setAttribute('aria-label', 'Tự push ' + info.pushBranch + ' mỗi 50 commit');
         const note = document.createElement('div');
         note.dataset.pushNote = '';
         note.className = 'repo-sync';
@@ -116,7 +116,7 @@ function renderRepositories(repos, busy) {
       pushToggle.checked = info.autoPush;
       pushToggle.disabled = false;
       card.querySelector('[data-push-note]').textContent = info.pushNote ||
-        (info.autoPush ? 'Chỉ chạy khi bật tự commit trên main.' : 'Chỉ push thủ công.');
+        (info.autoPush ? 'Khi bật tự commit · ' + info.pushBranch : 'Chỉ push thủ công.');
     }
     const toggle = card.querySelector('input[type=checkbox]');
     toggle.checked = info.enabled;
@@ -197,8 +197,9 @@ function render(state) {
   $('#stat-ahead + small').textContent = 'trên ' + known.length + '/' + repos.length + ' thư mục';
   $('#stat-files + small').textContent = 'trên ' + repos.length + ' thư mục';
   $('#sidebar-count').textContent = enabled + '/' + repos.length + ' thư mục';
-  $('.sidebar-footnote').lastChild.textContent = state.repos.gaf?.autoPush && state.repos.gaf.enabled ?
-    ' đang bật. Tự push main mỗi 50 commit.' : ' đang bật. Push thủ công.';
+  const autoCount = repos.filter(r => r.autoPush && r.enabled && r.branch === r.pushBranch).length;
+  $('.sidebar-footnote').lastChild.textContent = autoCount ?
+    ' đang bật. ' + autoCount + ' nhánh tự push mỗi 50 commit.' : ' đang bật. Push thủ công.';
   $('#sidebar-progress').style.width = (repos.length ? 100 * enabled / repos.length : 0) + '%';
   $('.sidebar-bottom .status-light').classList.toggle('warn', !enabled);
   const systems = $$('.system-item');
@@ -283,7 +284,7 @@ $('#mcp-auto').addEventListener('change', async event => {
 });
 $('.repo-grid').addEventListener('change', event => {
   const input = event.target.closest('input[type=checkbox]');
-  if (input?.closest('[data-push-row]')) send('push-50', {enabled: input.checked});
+  if (input?.closest('[data-push-row]')) send('push-50', {repo: input.closest('.repo-card').dataset.repoName, enabled: input.checked});
   else if (input) send('toggle', {repo: input.closest('.repo-card').dataset.repoName, enabled: input.checked});
 });
 for (const button of $$('[data-filter]')) {

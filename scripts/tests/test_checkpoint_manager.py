@@ -209,6 +209,55 @@ class CheckpointTests(unittest.TestCase):
         self.assertEqual([c.path for c in after.eligible], ['keep.txt'])
         self.assertTrue(all((self.repo / c.path).exists() for c in after.changes))
 
+    def test_cp13_linked_worktree_pushes_its_own_fifty_only(self):
+        from dataclasses import replace
+        branch = 'creek/cp13-community'
+        self.git('branch', '-m', 'main')
+        for name in ('scripts', '.githooks'):
+            (self.repo / name).mkdir()
+        policy = Path(__file__).resolve().parents[1] / 'check_source_policy.py'
+        (self.repo / 'scripts/check_source_policy.py').write_bytes(policy.read_bytes())
+        for name in ('pre-commit', 'pre-push'):
+            hook = self.repo / '.githooks' / name
+            hook.write_bytes(b'#!/bin/sh\nexit 0\n')
+            hook.chmod(0o755)
+        self.git('add', 'scripts', '.githooks')
+        self.git('commit', '-qm', 'guards')
+        self.git('config', 'core.hooksPath', '.githooks')
+        remote = (self.root / 'cp13.git').as_posix()
+        self.git('init', '--bare', remote)
+        self.git('remote', 'add', 'origin', remote)
+        self.git('push', '-qu', 'origin', 'main')
+        main = self.head()
+        path = self.root / 'GameAssetFactory-CP13'
+        self.git('worktree', 'add', '-b', branch, str(path))
+        def cp(*args):
+            return self.git('-C', str(path), *args)
+        cp('push', '-qu', 'origin', branch)
+        with patch('checkpoint_manager.core.GAF_REMOTE', remote):
+            config = RepoConfig(path.name, path, remote, skip_lfs_in_auto=True, linked=True)
+            repo = GitRepository(config, stability_seconds=0)
+            for _ in range(49):
+                cp('commit', '-qm', 'batch', '--allow-empty')
+            self.assertFalse(repo.due_for_push(repo.scan()))
+            (path / 'keep.txt').write_text('fifty')
+            repo.checkpoint()
+            snap = repo.scan()
+            self.assertTrue(repo.due_for_push(snap))
+            self.assertFalse(repo.due_for_push(replace(snap, branch='main', upstream='origin/main')))
+            self.assertFalse(repo.due_for_push(replace(snap, upstream='origin/main')))
+            self.assertFalse(replace(config, name='Other').supports_auto_push)
+            self.assertFalse(replace(config, linked=False).supports_auto_push)
+            self.assertFalse(replace(config, expected_remote='other').supports_auto_push)
+            cp('branch', '--set-upstream-to=origin/main')
+            with self.assertRaises(RepoBlocked):
+                repo.push(automatic_permit=lambda: True)
+            cp('branch', '--set-upstream-to=origin/' + branch)
+            repo.push(automatic_permit=lambda: True)
+            self.assertEqual(main, self.git('ls-remote', remote, 'refs/heads/main').split()[0])
+            self.assertEqual(snap.head, self.git('ls-remote', remote, 'refs/heads/' + branch).split()[0])
+            self.assertEqual(repo.scan().ahead_behind.split(), ['0', '0'])
+
     def test_auto_push_requires_50_clean_commits_and_current_remote(self):
         self.git('branch', '-m', 'main')
         for name in ('scripts', '.githooks'):

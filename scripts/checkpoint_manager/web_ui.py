@@ -47,14 +47,14 @@ def valid_action(data, names=None):
         return False
     action = data['action']
     fields = set(data) - {'action'}
-    if action in {'mcp-auto', 'push-50'}:
+    if action == 'mcp-auto':
         return fields == {'enabled'} and type(data['enabled']) is bool
     if action in SIMPLE_ACTIONS or action in GODOT_COPY_ACTIONS:
         return not fields
-    if action in REPO_ACTIONS | {'toggle'}:
+    if action in REPO_ACTIONS | {'toggle', 'push-50'}:
         if data.get('repo') not in (REPO_NAMES.values() if names is None else names):
             return False
-        if action == 'toggle':
+        if action in {'toggle', 'push-50'}:
             return fields == {'repo', 'enabled'} and type(data['enabled']) is bool
         return fields == {'repo'}
     if action in {'shortcut', 'copy-shortcut'}:
@@ -310,8 +310,9 @@ class WebWindow:
             if snapshot and len(counts := snapshot.ahead_behind.split()) == 2 and all(n.isdecimal() for n in counts):
                 ahead, behind = map(int, counts)
             remote, outdated = app.remote_probe.label(app.repositories[index], snapshot)
-            repos[key] = dict(autoPush=app.push_enabled.get() if config.supports_auto_push else None,
-                              pushNote=app.push_note if config.supports_auto_push else '',
+            repos[key] = dict(pushBranch=config.push_branch,
+                              autoPush=app.push_enabled[index].get() if config.supports_auto_push else None,
+                              pushNote=app.push_note[index] if config.supports_auto_push else '',
                               name=config.name, path=str(config.path), enabled=app.auto_vars[index].get(),
                               scanned=app.scanned[index], elapsed=app.duration[index],
                               remote=remote, outdated=outdated, retry=app.retry_reason[index],
@@ -356,8 +357,6 @@ class WebWindow:
                   'check-mcp': app.refresh_blender, 'all-on': app.resume_all, 'all-off': app.pause_all}
         if action in simple:
             simple[action]()
-        elif action == 'push-50':
-            app.toggle_push(data['enabled'])
         elif action == 'mcp-auto':
             app.set_mcp_auto(data['enabled'])
         elif action == 'refresh':
@@ -392,6 +391,8 @@ class WebWindow:
         if action == 'toggle':
             app.auto_vars[index].set(data['enabled'])
             app.toggle_auto(index)
+        elif action == 'push-50':
+            app.toggle_push(index, data['enabled'])
         elif action == 'repo-refresh':
             app.refresh_repository(index)
         elif action == 'changes':
