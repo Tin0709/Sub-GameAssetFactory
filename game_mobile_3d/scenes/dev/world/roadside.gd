@@ -11,6 +11,9 @@ const PATROL_MARKS=[
 func build(owner):
 	county=owner
 	p=owner.p
+	if owner.land.brow:
+		preload("bishop_brow.gd").monument(county)
+		for mark in preload("bishop_brow.gd").BLAZES:waymark(mark[0],mark[1],mark[2],mark[3])
 	if owner.land.survey.has("bishop_trail"):
 		waymark(667.5,39.5,170,"BANK ACCESS")
 		waymark(-175.5,-318.5,17,"BISHOP TRAIL")
@@ -136,7 +139,7 @@ func waymark(x,z,yaw,title):
 		p.box(0,1.389,.116,.574,.257,.091,"543925")
 		p.box(.070,1.389,.171,.298,.052,.017,"ffcf6d")
 		for i in 3:p.box(-.203+i*.048,1.389,.171,.048,.048+.064*i,.017,"ffcf6d")
-	if title in ["PINE KNOB","TWIN LEDGES"] or (title=="BANK ACCESS" and p.mill_block):
+	if title in ["PINE KNOB","TWIN LEDGES","BISHOP BROW","COUNTY 6"] or (title=="BANK ACCESS" and p.mill_block):
 		words.shaded=true
 		words.modulate=Color("f4e6c2")
 

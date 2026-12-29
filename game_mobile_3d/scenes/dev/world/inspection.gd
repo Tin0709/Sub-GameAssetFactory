@@ -298,6 +298,18 @@ func pose(w,entry):
 	w.street.pitch=-asin(diff.normalized().y)
 	w.valley.refresh(w.fly,true)
 const MILL_BLOCK={
+	"brow_mark":[39.86,37.37,-552.64,39.5,36.59,-554.5],
+	"brow_view":[37.5,36.62,-553.5,-78.,4.,-571.],
+	"brow_entry":[-46.,1.74,-568.,-39.,1.38,-569.],
+	"brow_bench":[-13.5,13.12,-554.,-11.,12.52,-540.],
+	"brow_gap":[-5.5,20.23,-502.5,3.,23.,-502.5],
+	"brow_edge":[100.5,26.14,-479.5,91.,25.1,-483.],
+	"brow_air":[-82.,91.,-499.,19.,22.,-537.],
+	"brow_home":[-42.,1.62,-565.,-11.,9.,-547.],
+	"brow_peak":[38.5,37.62,-551.5,-46.,6.,-568.],
+	"brow_foot":[-38.,2.38,-548.,-18.,9.,-536.],
+	"brow_east":[98.,25.,-470.,56.,32.,-512.],
+	"brow_jade":[38.5,0.,-551.5],
 	"north_close":[-51.17,1.51,-572.48,-53.75,.92,-573.32],
 	"north_air":[-13.,34.,-550.,-57.,0.,-572.],
 	"north_lane":[-47.6,1.72,-551.,-51.,1.4,-577.],
@@ -4051,6 +4063,7 @@ func measure(w,path):
 			if "ridge_cost" in w.args:shots=["grist_stream","grist_walk","grist_air","grist_jade","rake_side","swing_creek","pit_face","street_ref","rake_meadow"]
 			if "drill_cost" in w.args:shots=["drill_lane","drill_jade","drill_hill"]
 			if "split_pair" in w.args:shots=["slab_foot","slab_side","slab_turn"]
+			if "brow_cost" in w.args:shots=["brow_air","brow_peak","brow_jade","brow_east"]
 			if "north_cost" in w.args:shots=["north_jade","north_lane","north_air"]
 			if "press_cost" in w.args:shots=["parts_press","parts_vise","parts_pickup"]
 			if "slab_cost" in w.args:shots=["slab_vale","slab_turn","slab_north","slab_side","slab_foot"]

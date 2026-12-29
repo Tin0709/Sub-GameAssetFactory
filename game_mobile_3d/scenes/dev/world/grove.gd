@@ -5,6 +5,7 @@ const Hemlock=preload("hemlock_stand.gd")
 const Oxbow=preload("oxbow_reach.gd")
 const PondMeadow=preload("pond_meadow.gd")
 const ReedBank=preload("reed_bank.gd")
+const Brow=preload("bishop_brow.gd")
 const Glade=preload("deerlick.gd")
 var dress_glade=false
 const HighFork=preload("high_fork.gd")
@@ -848,6 +849,9 @@ func canopy(key):
 	if upper and key.x==-600:HighFork.open_walk(map,groups,trunks)
 	if key.x in [-650,-600,-550] and key.y>=-500 and key.y<=-300 and map.survey.has("ledge_trail"):
 		preload("ledge_span.gd").clear_path(map,groups,trunks)
+	var brow=map.brow and key.x in [-50,0,50,100] and key.y in [-600,-550,-500]
+	if brow:
+		Brow.vista(groups,trunks)
 	if glade:Glade.clear_banks(groups,trunks)
 	if key.y==700 and key.x in [-750,-700] and map.mode=="World" and "bare_hale" not in OS.get_cmdline_user_args():
 		for i in range(trunks.size()-1,-1,-1):
@@ -910,6 +914,9 @@ func canopy(key):
 	if glade and fit_ledge:
 		stone_rows=stone_rows.filter(func(t):return not Glade.RIDGE.has_point(Vector2(t.origin.x,t.origin.z)))
 		UpperFork.stones(self,key,stone_rows,trunks,Glade.LEDGES)
+	if brow:
+		stone_rows=stone_rows.filter(func(t):return not Brow.on_path(t.origin,2.25))
+		if fit_ledge:UpperFork.stones(self,key,stone_rows,trunks,Brow.ROCKS)
 	if not stone_rows.is_empty():
 		groups[OUTCROP]=stone_rows
 		outcrops[key]=stone_rows
