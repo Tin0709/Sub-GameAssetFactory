@@ -55,11 +55,11 @@ func _foliage():
 	var mres=Image.create(64,64,false,Image.FORMAT_RGBA8)
 	var r=RandomNumberGenerator.new()
 	r.seed=4917
-	for j in 13:
-		for i in 12:
-			var leaf=LEAVES[r.randi_range(0,3)]
-			var x=roundi(i*64./12.)+r.randi_range(-1,1)+(j%2)*3
-			var y=roundi(j*64./13.)+r.randi_range(-1,1)
+	for j in 11:
+		for i in 10:
+			var leaf=LEAVES[[0,1,2,3,6][r.randi_range(0,4)]]
+			var x=roundi(i*64./10.)+r.randi_range(-1,1)+(j%2)*3
+			var y=roundi(j*64./11.)+r.randi_range(-1,1)
 			var tone=r.randi_range(180,250)
 			for row in leaf.size():
 				for col in leaf[row].length():
@@ -93,17 +93,17 @@ func _bough(a,b,thick):
 	for i in count:
 		var pt=a.lerp(b,float(i+1)/count)
 		var w=thick*(1.-.32*i/count)
-		_mass(pt.x,pt.y-w*.5,pt.z,w,w*1.08,w,"956943","69442e")
+		_mass(pt.x,pt.y-w*.5,pt.z,w,w*1.08,w,"7f5939","62442e")
 
 func _spray(at,span,rise,light):
 	# Each tier is open underneath. Offset the upper shelf so the outline
 	# breaks into blocks, and leave space between neighbouring branches.
 	batch=canopy_batch
 	offset=Vector2(rng.randi()%64,rng.randi()%64)
-	var mid=roundi(rise*.55)
+	var mid=roundi(rise*rng.randf_range(.42,.63))
 	var step=roundi(span*.14)*(-1 if rng.randi()%2 else 1)
 	var top=roundi(span*.71)
-	var depth=roundi(span*.86)
+	var depth=roundi(span*rng.randf_range(.76,.99))
 	var hue=rng.randi()%4
 	_mass(at.x,at.y,at.z,span,mid,depth,MID[hue],"224523")
 	_mass(at.x+step,at.y+mid,at.z,top,rise-mid,top,TIPS[hue] if light else MID[(hue+2)%4],"395e24")
@@ -113,12 +113,12 @@ func _spray(at,span,rise,light):
 			var w=top if layer==2 else span
 			var radius=(w if edge.x!=0 or layer==2 else depth)*.5
 			var level=[1.,mid-.45,rise-.5][layer]
-			var base_pt=at+Y*level+edge*(radius-1.)+(X*step if layer==2 else Vector3.ZERO)
+			var base_pt=at+Y*level+edge*(radius-1.54)+(X*step if layer==2 else Vector3.ZERO)
 			var shades=[DEEP,MID,TIPS if light else MID][layer]
-			for i in range(2,w-1,6):
-				var pt=base_pt+along*(i-w*.5)+Y*rng.randf_range(-.8,.9)
+			for i in range(2,w-1,7):
+				var pt=base_pt+along*(i-w*.5)+Y*rng.randf_range(-1.43,1.67)
 				_card(pt,edge,rng.randf_range(-.82,-.24)+.43*layer,rng.randi_range(0,3),shades[rng.randi()%4],.48)
-	for i in maxi(2,top/4):
+	for i in maxi(2,top/5):
 		var pt=at+Y*(rise-.6)+X*(step+rng.randf_range(-.38,.38)*top)+Z*rng.randf_range(-.38,.38)*top
 		_card(pt,Z.rotated(Y,rng.randf()*TAU),rng.randf_range(.34,.84),2,TIPS[(hue+i)%4])
 
@@ -142,18 +142,18 @@ func tree(p,trees,x,z,h):
 	var turn=rng.randf_range(-.36,.36)
 	for i in 7:
 		var direction=X.rotated(Y,turn+TAU*i/7.)
-		var at=(direction*size*.25+Y*(2.12/PX+size*(.128+.073*cos(i*3.)))).round()
-		var span=roundi(size*(.312+.038*sin(i*8.)))
+		var at=(direction*size*.262+Y*(2.12/PX+size*(.126+.084*cos(i*2.94)))).round()
+		var span=roundi(size*(.268+.041*sin(i*8.)))
 		batch=wood
-		_bough(Y*(35+i*.89),at+Y*4.,7.2)
-		_spray(at,span,roundi(size*.30),false)
+		_bough(Y*(35+i*.89),at+Y*4.,6.5)
+		_spray(at,span,roundi(size*(.24+.033*cos(i*1.7))),false)
 	for i in 5:
 		var direction=X.rotated(Y,turn+TAU*i/5.+.52)
-		var at=(direction*size*.16+Y*size*(.602+.056*sin(i*5.))).round()
+		var at=(direction*size*.172+Y*size*(.61+.062*sin(i*5.))).round()
 		batch=wood
 		_bough(Y*size*.54,at+Y*4.,5.)
-		_spray(at,roundi(size*.292),roundi(size*.254),true)
-	_spray(Vector3(-.043*size,.723*size,.036*size).round(),roundi(size*.29),roundi(size*.245),true)
+		_spray(at,roundi(size*.253),roundi(size*.233),true)
+	_spray(Vector3(-.043*size,.723*size,.036*size).round(),roundi(size*.253),roundi(size*.231),true)
 	var mesh=ArrayMesh.new()
 	_surface(mesh,canopy_batch,canopy,.03)
 	_surface(mesh,cards,fringe,.035)
