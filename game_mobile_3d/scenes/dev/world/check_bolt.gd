@@ -6,6 +6,22 @@ func run():
 	var p=w.street.player
 	var route=preload("bolt_ridge.gd").PATH.duplicate()
 	var oak=w.street.plan.get_node("Lightning Oak")
+	var trail=preload("bolt_ridge.gd")
+	if "bare_flint" not in OS.get_cmdline_user_args():
+		for mark in trail.MARKS:
+			var q=Vector2(mark[0],mark[1])
+			var land=w.valley
+			if trail.path_dist(q)<.93 or land.land[3*land.index(q.x,q.y)]!=9:
+				print("BOLT bad shoulder ",q)
+				quit(1)
+				return
+			for sx in [-.34,.34]:
+				for sz in [-.31,.31]:
+					if land.ground(q.x+sx,q.y+sz)!=land.ground(q.x,q.y):
+						print("BOLT footing over ledge ",q)
+						quit(1)
+						return
+			print("BOLT stone ",q," trail offset ",trail.path_dist(q)," height ",land.ground(q.x,q.y))
 	var metres=0.
 	for j in range(1,route.size()):
 		metres+=Vector2(route[j-1][0],route[j-1][1]).distance_to(Vector2(route[j][0],route[j][1]))
