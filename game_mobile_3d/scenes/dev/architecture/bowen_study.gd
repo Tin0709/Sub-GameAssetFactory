@@ -279,11 +279,7 @@ func _update_camera():
 	camera.look_at(pivot,Vector3.UP)
 	home.observe(pivot if flying else player.position,mode==5,false,false,distance,false,camera.position)
 	lights.focus(pivot,true,0,1.-smoothstep(330.,460.,HOURS[time_index])*(1.-smoothstep(1000.,1230.,HOURS[time_index])))
-	for tree in trees:
-		var delta=tree[0]-pivot
-		var axis=camera.global_basis.z
-		var hides=delta.dot(axis)>0. and delta.dot(axis)<distance and (delta-axis*delta.dot(axis)).length()<tree[1]
-		tree[2].cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY if hides else GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+	if not trees.is_empty():preload("bowen_trees.gd").focus(trees[0][3],player.position,mode==5 and not flying)
 
 func clamp_center():
 	pivot=pivot.clamp(Vector3(-58.,.12-distance*sin(pitch),-58.),Vector3(58.,55.,58.))

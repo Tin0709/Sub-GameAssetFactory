@@ -39,14 +39,17 @@ func _bark():
 				var t=[0,117,239,173][index]
 				im.set_pixel(pos.x+k,pos.y+j,Color8(t,t-12,t-18))
 	im.generate_mipmaps()
-	var mat=StandardMaterial3D.new()
-	mat.albedo_texture=ImageTexture.create_from_image(im)
-	mat.texture_filter=BaseMaterial3D.TEXTURE_FILTER_NEAREST_WITH_MIPMAPS
-	mat.vertex_color_use_as_albedo=true
-	mat.vertex_color_is_srgb=true
-	mat.roughness=.93
-	mat.metallic_specular=.14
+	var mat=ShaderMaterial.new()
+	mat.shader=preload("yard_bark.gdshader")
+	mat.set_shader_parameter("grain",ImageTexture.create_from_image(im))
 	return mat
+
+static func focus(cache,feet,follow):
+	var mask=Vector4(feet.x,feet.y,feet.z,1.) if follow else Vector4.ZERO
+	if cache.get("last_window")==mask:return
+	cache.last_window=mask
+	for key in ["bark","canopy","crown_tips"]:
+		if cache.has(key):cache[key].set_shader_parameter("yard_walker",mask)
 
 func _foliage():
 	# Stamp short overlapping sprays into a seamless four-block sheet.
@@ -136,7 +139,12 @@ func tree(p,trees,x,z,h):
 		if not surfaces.has("canopy"):surfaces.canopy=_foliage()
 		if not surfaces.has("tips"):surfaces.tips=_cutouts()
 		canopy=surfaces.canopy
-		fringe=surfaces.tips
+		if not surfaces.has("crown_tips"):
+			var mat=ShaderMaterial.new()
+			mat.shader=preload("yard_fringe.gdshader")
+			mat.set_shader_parameter("leaves",surfaces.tips.get_shader_parameter("leaves"))
+			surfaces.crown_tips=mat
+		fringe=surfaces.crown_tips
 	base=p.frame.translated_local(Vector3(x,0,z))
 	rng.seed=roundi(x/PX)*9176+roundi(z/PX)*193
 	offset=Vector2(rng.randi()%64,rng.randi()%64)
@@ -168,7 +176,7 @@ func tree(p,trees,x,z,h):
 	var mesh=ArrayMesh.new()
 	_surface(mesh,canopy_batch,canopy,.03)
 	_surface(mesh,cards,fringe,.035)
-	trees.append([Vector3(x,h*.65,z),h*.36,_attach(p,"Bowen_Crown_%d"%trees.size(),mesh)])
+	trees.append([Vector3(x,h*.65,z),h*.36,_attach(p,"Bowen_Crown_%d"%trees.size(),mesh),surfaces])
 
 func finish(plan):
 	var mesh=ArrayMesh.new()
