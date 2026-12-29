@@ -22,13 +22,21 @@ varying vec3 world;
 varying vec3 n;
 varying vec3 local;
 varying vec3 extent;
-varying flat float cluster;
+varying float cluster;
 void vertex(){
 	world=(MODEL_MATRIX*vec4(VERTEX,1.)).xyz;
 	n=normalize(MODEL_NORMAL_MATRIX*NORMAL);
 	local=VERTEX;
 	extent=vec3(length(MODEL_MATRIX[0].xyz),length(MODEL_MATRIX[1].xyz),length(MODEL_MATRIX[2].xyz));
 	cluster=0.;
+	// Share the leaf varying with signed cross-wire coverage. The cable
+	// builder aligns local Z with the span. Both faces taper identically.
+	if(wire_open>=0. && COLOR.a>.928 && COLOR.a<.959 && following && preserve_shadows && !IN_SHADOW_PASS){
+		vec2 axis=MODELVIEW_MATRIX[2].xy;
+		vec2 across=vec2(-axis.y,axis.x);
+		vec2 widths=vec2(dot(across,MODELVIEW_MATRIX[0].xy),dot(across,MODELVIEW_MATRIX[1].xy));
+		cluster=2.*dot(widths,VERTEX.xy)/max(dot(abs(widths),vec2(1.)),.000001);
+	}
 	if(COLOR.a<.62 && following && preserve_shadows && !IN_SHADOW_PASS){
 		vec3 c=MODELVIEW_MATRIX[3].xyz;
 		float r=.48*length(extent);
@@ -51,7 +59,8 @@ void fragment(){
 			// Match both sides of the wire, taper outwards, retain the shadow.
 			vec2 delta=(VERTEX.xy-vec2(0.,.55))*vec2(.82,1.);
 			float nearby=1.-smoothstep(1.06+1.47*wire_open,3.24+2.24*wire_open,length(delta));
-			if(threshold(FRAGCOORD.xy)<nearby*smoothstep(.16,1.25,VERTEX.z+eye_distance))discard;
+			float opening=nearby*smoothstep(.16,1.25,VERTEX.z+eye_distance);
+			if(opening>=1. || abs(cluster)>1.-opening)discard;
 		}else if(obstructs(VERTEX,FRAGCOORD.xy))discard;
 	}
 	if(following && !preserve_shadows && VERTEX.z > -23.45 && min(extent.x,min(extent.y,extent.z))>.06 && length((VERTEX.xy-vec2(0.,.68))*vec2(1.,.74)) < 1.2){
