@@ -53,8 +53,8 @@ func update(eye:Vector3,sight:Vector3):
 	for entry in sites:
 		var projected=(entry[0].position-eye).dot(sight)-entry[1]*scale
 		# sight is zero for Jade, the map and orthographic review.
-		# Keep bevels until a pixel spans at least 32 cm at the near bound.
-		var distant=projected>.32
+		# Keep bevels until a pixel spans at least 44 cm at the near bound.
+		var distant=projected>.44
 		if entry[3]==distant:continue
 		entry[3]=distant
 		for pair in entry[2]:
