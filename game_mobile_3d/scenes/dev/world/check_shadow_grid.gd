@@ -16,11 +16,11 @@ func run():
 	var errors:=0
 	var jump:=0.
 	var bounds:=Rect2i(v.offset,v.span)
-	for angle in [0.,PI*.5,PI,PI*1.5,.63]:
+	for angle:float in [0.,PI*.5,PI,PI*1.5,.63]:
 		var axes:=Basis(Vector3.UP,angle)*Basis(Vector3.RIGHT,-.65)
 		var dip:=axes.z.y
 		c.global_basis=axes
-		for size in [9.,14.5,21.]:
+		for size:float in [9.,14.5,21.]:
 			c.size=size
 			var right:=axes.x*size*.5*root.get_visible_rect().size.aspect()
 			var up:=axes.y*size*.5
