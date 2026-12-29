@@ -673,6 +673,42 @@ func track_walk(pos):
 # Keep the shadow projection stable over small changes in walk height.
 # The maximum lag uses 1.25 m of the existing 4 m ground clearance.
 var shadow_height_anchor:=INF
+var shadow_floors:Dictionary[Vector2i,float]={}
+@export var local_shadow_floor:=true
+
+# In an orthographic view, once the entire slice is below solid ground,
+# nothing behind it is visible. Never shorten a view over an open drop.
+func shadow_depth(full:float,dip:float)->float:
+	if not local_shadow_floor or full<=56. or dip<.48 or camera.size>24.:return full
+	var rect:=camera.get_viewport().get_visible_rect().size
+	if rect.y<=0.:return full
+	var aspect:=rect.x/rect.y
+	if aspect<.5 or aspect>3.:return full
+	var half_y:=.5*camera.size
+	if camera.keep_aspect==Camera3D.KEEP_WIDTH:half_y/=aspect
+	var axes:=camera.global_basis
+	var extent:=axes.x.abs()*half_y*aspect+axes.y.abs()*half_y
+	var mid:=camera.global_position-axes.z*56.
+	var threshold:=mid.y+extent.y+4.
+	var lo:=Vector2(mid.x-extent.x,mid.z-extent.z)-Vector2(valley.offset)-Vector2.ONE*3.
+	var hi:=Vector2(mid.x+extent.x,mid.z+extent.z)-Vector2(valley.offset)+Vector2.ONE*3.
+	var first:=Vector2i((lo/8.).floor())
+	var last:=Vector2i((hi/8.).floor())
+	var size:Vector2i=valley.span
+	if first.x<0 or first.y<0 or last.x*8+8>size.x or last.y*8+8>size.y:return full
+	var top:PackedFloat32Array=valley.top
+	for z in range(first.y,last.y+1):
+		for x in range(first.x,last.x+1):
+			var tile:=Vector2i(x,z)
+			if not shadow_floors.has(tile):
+				var low:=INF
+				for row in range(z*8,z*8+8):
+					var start:=row*size.x+x*8
+					for at in range(start,start+8):low=minf(low,top[at])
+				shadow_floors[tile]=low
+			if shadow_floors[tile]<threshold:return full
+	return 56.
+
 var sight_lead:=Vector3.ZERO
 func _process(dt):
 	if manual or not camera:return
@@ -739,7 +775,7 @@ func _process(dt):
 			var eye_height:float=shadow_height_anchor+snappedf(camera.global_position.y-height_now,.001)
 			var drop:float=eye_height-float(valley.survey.heights[0])+4.
 			var rim:float=.5*camera.size*absf(camera.global_basis.y.y)
-			camera.far=clampf((drop+rim)/dip,56.,180.)
+			camera.far=shadow_depth(clampf((drop+rim)/dip,56.,180.),dip)
 			# Always start from the clock sample, never last frame's filtered value.
 			# Keep the existing wide-view floor to protect fine foliage.
 			var span:float=camera.far-camera.near
