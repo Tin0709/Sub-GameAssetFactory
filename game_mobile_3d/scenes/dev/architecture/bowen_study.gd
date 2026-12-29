@@ -1,0 +1,212 @@
+extends Node3D
+## One isolated parcel inside ArchitectureLab. No district or world streaming.
+const Kit=preload("street_kit.gd")
+const Yards=preload("../world/cp14/yards.gd")
+const Garden=preload("../world/cp14/garden.gd")
+const Player=preload("../greyford_v2/jade_actor.gd")
+const Skin=preload("res://scripts/mechanic_lab_player_skin.gd")
+const Shots=[
+	["Toàn sân",Vector3(0,1.,1.6),-.45,.62,39.],
+	["Mặt tiền",Vector3(0,1.65,5.),.07,.28,24.],
+	["Cổng",Vector3(.1,1.23,7.7),-.47,.32,13.8],
+	["Vườn sau",Vector3(0,1.,-7.9),2.66,.58,29.],
+	["Trên cao",Vector3(0,0,1.3),0.,1.565,43.],
+	["Jade",Vector3.ZERO,PI/4.,.79,36.3]]
+const HOURS=[930,1090,1230,490,720]
+var lab
+var player
+var camera
+var home
+var hud
+var tabs=[]
+var lights=preload("creek/practicals.gd").new()
+var mode=0
+var time_index=0
+var pivot=Vector3.ZERO
+var yaw=0.
+var pitch=0.
+var distance=20.
+var manual=false
+var trees=[]
+var cut=false
+
+class Bowen extends "../world/homestead.gd":
+	const Outdoor=preload("../world/backyard.gd")
+	func build_wing():
+		super.build_wing()
+		if "--bare-bowen" in OS.get_cmdline_user_args():return
+		layer="outside"
+		at(-4.25,0,-9.28,-7.)
+		Outdoor.picnic(self)
+		at(-8.12,0,-8.15,90.)
+		Outdoor.potting(self)
+		at(6.86,0,-10.77,0.)
+		Outdoor.kitchen_garden(self,2)
+		at(0,0,0)
+
+func open(root):
+	lab=root
+	camera=lab.camera
+	get_viewport().msaa_3d=Viewport.MSAA_4X
+	RenderingServer.directional_shadow_atlas_set_size(4096,false)
+	lab.lighting.setup(lab.get_node("Atmosphere"),lab.get_node("Daylight"))
+	lab.lighting.set_display(false,true)
+	lab.lighting.east_west=true
+	DisplayServer.window_set_title("Architecture Lab   /   Bowen   •   Sân vườn riêng")
+	home=Bowen.new()
+	add_child(home)
+	home.build_lot("Oak-1")
+	home.param("finish_mode",2)
+	home.param("reveal_mode",2)
+	add_child(lights)
+	lights.register([home])
+	var p=Kit.new()
+	add_child(p)
+	p.add_child(p.solid)
+	p.street_daylight=true
+	p.wall(0,-.51,0,64.,1.,64.)
+	for s in [-1.,1.]:
+		p.wall(s*30.,1.5,0.,.3,4.,61.)
+		p.wall(0.,1.5,s*30.,61.,4.,.3)
+	preload("../world/plot_shade.gd").new().review_floor(home)
+	var lawn=home.get_node("ReviewLawn")
+	lawn.mesh.size=Vector3(220.,.19,220.)
+	lawn.position.y=-.105
+	if "--bare-bowen" not in OS.get_cmdline_user_args():
+		preload("bowen_grounds.gd").new().plant(p,trees)
+	lawn.material_override.shader=preload("bowen_lawn.gdshader")
+	lawn.material_override.set_shader_parameter("contacts",ImageTexture.create_from_image(p.contacts))
+	p.finish()
+	p.clay.set_shader_parameter("preserve_shadows",true)
+	player=Player.new()
+	add_child(player)
+	player.scripted_input=true
+	player.run_speed=4.35*1.25
+	player.walk_speed=1.55*1.25
+	player.set_process_input(false)
+	player.set_process_unhandled_input(false)
+	for m in player.find_children("*","MeshInstance3D",true,false):m.hide()
+	var skin=Skin.new()
+	if player.primary_ready and skin.setup(player,"Jade"):
+		skin.show_skin(true)
+	else:
+		skin.free()
+		push_error("Jade skin not available in Bowen")
+	player._reset_map_actor_at(Vector3(.22,.05,12.4),.1)
+	_controls()
+	set_hour(0)
+	shot(0)
+
+func _controls():
+	hud=PanelContainer.new()
+	lab.get_node("Interface").add_child(hud)
+	var bg=StyleBoxFlat.new()
+	bg.bg_color=Color("132321e9")
+	bg.set_corner_radius_all(11)
+	bg.set_content_margin_all(9)
+	hud.add_theme_stylebox_override("panel",bg)
+	hud.position=Vector2(14,14)
+	var col=VBoxContainer.new()
+	hud.add_child(col)
+	var row=HBoxContainer.new()
+	col.add_child(row)
+	for i in Shots.size()+2:
+		var b=Button.new()
+		b.focus_mode=Control.FOCUS_NONE
+		if i<Shots.size():
+			b.text=Shots[i][0]
+			b.pressed.connect(shot.bind(i))
+		elif i==Shots.size():
+			b.pressed.connect(cycle)
+		else:
+			b.text="Về Lab"
+			b.pressed.connect(leave)
+		b.add_theme_font_size_override("font_size",14)
+		b.add_theme_color_override("font_disabled_color",Color("9ce6b8"))
+		row.add_child(b)
+		tabs.append(b)
+	var label=Label.new()
+	label.add_theme_font_size_override("font_size",13)
+	label.modulate=Color("dcdfce")
+	label.text=" BOWEN    /    Kéo để xoay · Chuột phải để dời · Cuộn để zoom · C đi bộ · H ẩn bảng"
+	col.add_child(label)
+	get_viewport().size_changed.connect(resize)
+	resize()
+
+func resize():
+	hud.scale=Vector2.ONE*minf(1.,(get_viewport().get_visible_rect().size.x-28.)/maxf(720.,hud.size.x))
+
+func leave():
+	set_process_input(false)
+	get_tree().reload_current_scene()
+
+func cycle():
+	set_hour((time_index+1)%HOURS.size())
+
+func set_hour(idx):
+	time_index=idx
+	var t=HOURS[idx]
+	tabs[Shots.size()].text="%02d:%02d  · T"%[int(t/60.),t%60]
+	lab.lighting.set_minutes(t)
+	home.param("night",1.-smoothstep(330.,460.,t)*(1.-smoothstep(1000.,1230.,t)))
+	lights.last=Vector3.INF
+
+func shot(i):
+	mode=i
+	var config=Shots[i]
+	pivot=config[1]
+	yaw=config[2]
+	pitch=config[3]
+	distance=config[4]
+	camera.projection=Camera3D.PROJECTION_PERSPECTIVE
+	camera.fov=26.231283 if i==5 else 40.
+	for j in Shots.size():tabs[j].disabled=j==i
+	hud.get_child(0).get_child(1).text=" BOWEN    /    WASD di chuyển · Shift chạy · C xem sân · R về cổng · H ẩn bảng" if mode==5 else " BOWEN    /    Kéo để xoay · Chuột phải để dời · Cuộn để zoom · C đi bộ · H ẩn bảng"
+	_update_camera()
+
+func _unhandled_input(e):
+	if e is InputEventKey and e.pressed and not e.echo:
+		if e.keycode>=KEY_1 and e.keycode<=KEY_6:shot(e.keycode-KEY_1)
+		match e.keycode:
+			KEY_H:hud.visible=not hud.visible
+			KEY_C:shot(0 if mode==5 else 5)
+			KEY_R:player._reset_map_actor_at(Vector3(.22,.05,12.4),.1)
+			KEY_T:cycle()
+			KEY_ESCAPE:leave()
+	if mode==5:return
+	if e is InputEventMouseButton and e.pressed:
+		if e.button_index in [MOUSE_BUTTON_WHEEL_UP,MOUSE_BUTTON_WHEEL_DOWN]:
+			distance=clampf(distance*(.88 if e.button_index==MOUSE_BUTTON_WHEEL_UP else 1./.88),2.4,68.)
+	if e is InputEventMouseMotion:
+		if e.button_mask&MOUSE_BUTTON_MASK_LEFT:
+			yaw-=e.relative.x*.006
+			pitch=clampf(pitch+e.relative.y*.006,.085,1.569)
+		elif e.button_mask&(MOUSE_BUTTON_MASK_RIGHT|MOUSE_BUTTON_MASK_MIDDLE):
+			var v=Vector3(-e.relative.x,0,-e.relative.y).rotated(Vector3.UP,yaw)
+			pivot+=v*distance*.0011
+			pivot=pivot.clamp(Vector3(-16.,0.,-17.),Vector3(16.,6.,18.))
+
+func _physics_process(_delta):
+	if manual:return
+	var d=Vector2.ZERO
+	if mode==5:
+		d=Input.get_vector("move_left","move_right","move_forward","move_backward").rotated(-yaw)
+	player.requested_direction=d
+	player.requested_run=Input.is_key_pressed(KEY_SHIFT)
+
+func _update_camera():
+	if mode==5:
+		pivot=player.showcase_display_position()+Vector3.UP*.36
+	camera.position=pivot+Vector3(0,sin(pitch),cos(pitch)).rotated(Vector3.UP,yaw)*distance
+	camera.look_at(pivot,Vector3.UP)
+	home.observe(player.position,mode==5,false,false,distance,false,camera.position)
+	lights.focus(pivot,true,0,1.-smoothstep(330.,460.,HOURS[time_index])*(1.-smoothstep(1000.,1230.,HOURS[time_index])))
+	for tree in trees:
+		var delta=tree[0]-pivot
+		var axis=camera.global_basis.z
+		var hides=delta.dot(axis)>0. and delta.dot(axis)<distance and (delta-axis*delta.dot(axis)).length()<tree[1]
+		tree[2].cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY if hides else GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+
+func _process(_dt):
+	if mode==5:lab.active_until=Time.get_ticks_msec()+150
+	_update_camera()
