@@ -459,16 +459,17 @@ func start_flight():
 	if player:player.set_physics_process(false)
 	review.shot=-1
 
-func stop_flight():
+func stop_flight(keep_view:=false):
 	if flight_return.is_empty():return
 	lab.wake_camera()
 	lens=flight_return.lens
 	eyes=flight_return.eyes
-	target=flight_return.target
-	pitch=flight_return.pitch
-	orbit=flight_return.orbit
-	zoom=flight_return.zoom
-	review.shot=flight_return.shot
+	if not keep_view or lens==3:
+		target=flight_return.target
+		pitch=flight_return.pitch
+		orbit=flight_return.orbit
+		zoom=flight_return.zoom
+		review.shot=flight_return.shot
 	flight_return={}
 	if player:player.set_physics_process(lens==3)
 	if actor:actor.visible=not eyes

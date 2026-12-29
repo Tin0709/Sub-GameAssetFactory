@@ -429,7 +429,7 @@ func route_input(event)->bool:
 		if not typing and lab.street and menu=="" and (event.keycode==KEY_G or (event.keycode==KEY_ESCAPE and not lab.street.flight_return.is_empty())):
 			if lab.street.flight_return.is_empty():viewpoint("fly")
 			else:
-				lab.street.stop_flight()
+				lab.street.stop_flight(event.keycode==KEY_G)
 				sync()
 			return true
 		if not typing and event.keycode==KEY_I and not event.ctrl_pressed:

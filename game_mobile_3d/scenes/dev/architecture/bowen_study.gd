@@ -195,20 +195,28 @@ func set_hour(idx):
 
 func shot(i):
 	flying=false
-	flight_button.text="Bay tự do · G"
 	mode=i
 	var config=Shots[i]
 	pivot=config[1]
 	yaw=config[2]
 	pitch=config[3]
 	distance=config[4]
-	camera.projection=Camera3D.PROJECTION_PERSPECTIVE
-	camera.fov=26.231283 if i==5 else 40.
-	for j in Shots.size():tabs[j].disabled=j==i
-	help.text=" BOWEN    /    WASD di chuyển · Shift chạy · C xem sân · R về cổng · H ẩn bảng" if mode==5 else " BOWEN    /    Kéo để xoay · Chuột phải để dời · Cuộn để zoom · C đi bộ · H ẩn bảng"
+	if i==5:camera.set_perspective(26.231283,.04,320.)
+	else:frame_inspection()
+	show_preset()
 	_update_camera()
 
-func toggle_flight():
+func frame_inspection():
+	# Match the old 40-degree frame at the subject. Only deliberate zoom
+	# changes the visible span. Moving across the lot never changes it.
+	camera.set_orthogonal(2.*distance*tan(deg_to_rad(20.)),-18.,320.)
+
+func show_preset():
+	flight_button.text="Bay tự do · G"
+	for j in Shots.size():tabs[j].disabled=j==mode
+	help.text=" BOWEN    /    WASD di chuyển · Shift chạy · C xem sân · R về cổng · H ẩn bảng" if mode==5 else " BOWEN    /    WASD dời · Kéo xoay · Cuộn zoom · C đi bộ · H ẩn bảng"
+
+func toggle_flight(restore:=false):
 	lab.wake_camera()
 	flying=not flying
 	if flying:
@@ -218,12 +226,12 @@ func toggle_flight():
 		flight_button.text="Dừng bay · G"
 		flight_hint()
 	else:
-		var radius=distance
-		shot(mode)
-		pivot=return_pivot
-		distance=radius
-		yaw=return_angles.x
-		pitch=return_angles.y
+		if restore or mode==5:
+			pivot=return_pivot
+			yaw=return_angles.x
+			pitch=return_angles.y
+		show_preset()
+		if not restore and mode!=5:tabs[mode].disabled=false
 		_update_camera()
 
 func flight_hint():
@@ -243,7 +251,7 @@ func _unhandled_input(e):
 			KEY_R:player._reset_map_actor_at(Vector3(.22,.05,12.4),.1)
 			KEY_T:cycle()
 			KEY_ESCAPE:
-				if flying:toggle_flight()
+				if flying:toggle_flight(true)
 				else:leave()
 	if flying:
 		if flight.scroll(e):flight_hint()
@@ -255,6 +263,7 @@ func _unhandled_input(e):
 	if e is InputEventMouseButton and e.pressed:
 		if e.button_index in [MOUSE_BUTTON_WHEEL_UP,MOUSE_BUTTON_WHEEL_DOWN]:
 			distance=clampf(distance*(.88 if e.button_index==MOUSE_BUTTON_WHEEL_UP else 1./.88),2.4,68.)
+			frame_inspection()
 	if e is InputEventMouseMotion:
 		if e.button_mask&MOUSE_BUTTON_MASK_LEFT:
 			yaw-=e.relative.x*.006
@@ -262,7 +271,7 @@ func _unhandled_input(e):
 		elif e.button_mask&(MOUSE_BUTTON_MASK_RIGHT|MOUSE_BUTTON_MASK_MIDDLE):
 			var v=Vector3(-e.relative.x,0,-e.relative.y).rotated(Vector3.UP,yaw)
 			pivot+=v*distance*.0011
-			pivot=pivot.clamp(Vector3(-16.,0.,-17.),Vector3(16.,6.,18.))
+			clamp_center()
 
 func _physics_process(_delta):
 	if manual:return
@@ -285,10 +294,17 @@ func _update_camera():
 		var hides=delta.dot(axis)>0. and delta.dot(axis)<distance and (delta-axis*delta.dot(axis)).length()<tree[1]
 		tree[2].cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY if hides else GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 
+func clamp_center():
+	pivot=pivot.clamp(Vector3(-58.,.12-distance*sin(pitch),-58.),Vector3(58.,55.,58.))
+
 func _process(_dt):
-	if flying and lab.foreground:
-		# Move the framing point and the camera together, without changing zoom.
-		pivot+=flight.step(_dt,yaw)
-		pivot=pivot.clamp(Vector3(-58.,.12-distance*sin(pitch),-58.),Vector3(58.,55.,58.))
+	if (flying or mode!=5) and lab.foreground:
+		var travel:Vector3=flight.step(_dt,yaw)
+		if not flying:travel.y=0.
+		if not travel.is_zero_approx():
+			pivot+=travel
+			clamp_center()
+			lab.active_until=Time.get_ticks_msec()+600
+			if not flying:tabs[mode].disabled=false
 	if flying or mode==5:lab.active_until=Time.get_ticks_msec()+600
 	_update_camera()
