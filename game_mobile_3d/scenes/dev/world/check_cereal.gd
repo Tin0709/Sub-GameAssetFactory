@@ -45,6 +45,7 @@ func run():
 		print("Cereal ",crop," triangles ",full.size()/3," -> ",far.size()/3," faults ",faults-before)
 	if current_scene.valley.flora.corn_mat:
 		faults+=await check_rows(current_scene)
+		faults+=check_horizon(current_scene.valley)
 	quit(int(faults!=0))
 
 func check_rows(w):
@@ -83,3 +84,35 @@ func keypress(code):
 	event.keycode=code
 	event.pressed=true
 	return event
+
+# Check every square metre under each distant stand, including the four
+# diagonal neighbours on bends in the field and at tractor turnarounds.
+func check_horizon(valley):
+	var root=valley.flora.distant_corn
+	if not root:return 0
+	var count=0
+	var faults=0
+	var stamped={}
+	for cluster in root.get_children():
+		var mm=cluster.multimesh
+		for j in mm.instance_count:
+			var tr=mm.get_instance_transform(j)
+			var extent=(tr.basis.x.abs()+tr.basis.z.abs())*1.5
+			var lo=tr.origin-extent
+			var hi=tr.origin+extent
+			count+=1
+			for z in range(roundi(lo.z),roundi(hi.z)):
+				for x in range(roundi(lo.x),roundi(hi.x)):
+					var cell=Vector2i(x,z)
+					if valley.kind(x,z)!=7 or stamped.has(cell) or absf(valley.ground(x,z)-tr.origin.y)>.01:
+						if faults<4:print("ROWS overhang ",cell," ",valley.kind(x,z)," ",tr.origin)
+						faults+=1
+					var east_west=valley.land[3*valley.index(x,z)+2]>127
+					if east_west!=(absf(tr.basis.x.x)>.1):faults+=1
+					stamped[cell]=true
+	var expected=0
+	for i in range(0,valley.land.size(),3):
+		if valley.land[i]==7:expected+=1
+	faults+=abs(expected-stamped.size())
+	print("ROWS horizon ",count," stands ",stamped.size()," square metres, faults ",faults)
+	return faults+int(count==0)

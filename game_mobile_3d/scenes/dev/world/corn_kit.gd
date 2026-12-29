@@ -70,6 +70,17 @@ func paint():
 		for y in crest:
 			var tint=Color("536d2c") if y<7 else Color("809e3b") if y<14 else Color("ceaf50")
 			ink.set_pixel(1+x,46+y,tint.darkened(.11 if (x/2+y/3)%4==1 else .0))
+	# Nine small whorls share a crown. Richer troughs between rows,
+	# broken ochre tips and no repeating outline around a 3 m tile.
+	for y in 18:
+		for x in 18:
+			var band=y%6
+			var c=Color(["597534","6a8c38","7c9e3e","87a544","78943e","658338"][band])
+			var drift=posmod(x/2+3*(y/6)+x/7,5)
+			if drift==0 and band<3:c=c.lerp(Color("92a84a"),.54)
+			if drift==3 and band>=3:c=c.darkened(.085)
+			if band==3 and x in [2,8,15]:c=Color("b7ae57")
+			ink.set_pixel(34+x,45+y,c)
 	ink.fix_alpha_edges()
 	ink.generate_mipmaps()
 	return ImageTexture.create_from_image(ink)
@@ -181,30 +192,57 @@ func model(style:String,material):
 	mesh.set_meta("far_indices",far)
 	return mesh
 
-# One coarse stand per nine surveyed metres. The two crossed strips and
-# sloped crown share a single mesh. Avoid a full 3 km² survey at startup
-# by stepping between crop samples and skipping non-crop cells.
+# Each stand covers up to nine square metres. The two crossed strips and
+# leaf crown share a single mesh, also used by partial rows at the edges.
 func skyline(grove,world,material):
 	var root=Node3D.new()
 	grove.add_child(root)
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	cross_cards(Vector3.DOWN*.14,3.18,2.29,Rect2(1,46,30,16))
-	face(Vector3(-1.48,1.21,-1.46),Vector3(1.48,1.21,-1.46),
-		Vector3(1.48,1.56,1.46),Vector3(-1.48,1.56,1.46),Rect2(1,52,30,6),1)
+	cross_cards(Vector3.DOWN*.14,3.,2.29,Rect2(1,46,30,16))
+	face(Vector3(-1.5,1.48,-1.5),Vector3(1.5,1.48,-1.5),
+		Vector3(1.5,1.48,1.5),Vector3(-1.5,1.48,1.5),Rect2(34,45,18,18),1)
 	st.index()
 	var cluster=st.commit()
 	cluster.surface_set_material(0,material)
 	var cells={}
 	var stride:int=world.span.x
-	for z in range(1,world.span.y-1,3):
-		var row:int=z*stride
-		for x in range(1,stride-1,3):
-			var i:int=x+row
-			if world.land[3*i]!=7:continue
-			var p=Vector3(world.offset.x+x+.5,world.top[i],world.offset.y+z+.5)
-			var key=Vector2i(floori(p.x/75.),floori(p.z/75.))
-			if not cells.has(key):cells[key]=[]
-			cells[key].append(p)
+	var land:PackedByteArray=world.land
+	var heights:PackedFloat32Array=world.top
+	var used=PackedByteArray()
+	used.resize(heights.size())
+	# Scan only hits in the packed survey. Grow up to three metres along
+	# each axis, splitting on terraces, borders and changes of row direction.
+	var hit=land.find(7)
+	while hit>=0:
+		var i:int=hit/3
+		var crop=hit%3==0
+		hit=land.find(7,hit+1)
+		if not crop or used[i]:continue
+		var x:=i%stride
+		var z:=i/stride
+		var east_west=land[3*i+2]>127
+		var width=1
+		var depth=1
+		for j in range(1,mini(3,stride-x)):
+			var at=i+j
+			if used[at] or land[3*at]!=7 or heights[at]!=heights[i] or (land[3*at+2]>127)!=east_west:break
+			width+=1
+		for row in range(1,mini(3,world.span.y-z)):
+			var clear_row=true
+			for j in width:
+				var at=i+row*stride+j
+				if used[at] or land[3*at]!=7 or heights[at]!=heights[i] or (land[3*at+2]>127)!=east_west:
+					clear_row=false
+					break
+			if not clear_row:break
+			depth+=1
+		for row in depth:
+			for j in width:used[i+row*stride+j]=1
+		var p=Vector3(world.offset.x+x+width*.5,heights[i],world.offset.y+z+depth*.5)
+		var key=Vector2i(floori(p.x/75.),floori(p.z/75.))
+		if not cells.has(key):cells[key]=[]
+		var span=Vector3(width/3.,1.,depth/3.)
+		cells[key].append(Transform3D(Basis(Vector3.UP,0. if east_west else PI*.5).scaled(span),p))
 	for cell in cells:
 		var mm=MultiMesh.new()
 		mm.transform_format=MultiMesh.TRANSFORM_3D
@@ -212,11 +250,12 @@ func skyline(grove,world,material):
 		mm.mesh=cluster
 		mm.instance_count=cells[cell].size()
 		for j in mm.instance_count:
-			var p=cells[cell][j]
-			var pigment=preload("corn_rows.gd").pigment(p,false)
-			pigment.a=1.
-			var rise=.89+.16*pigment.r
-			mm.set_instance_transform(j,Transform3D(Basis(Vector3.UP,pigment.r*.19).scaled(Vector3(1.,rise,1.)),p))
+			var stand:Transform3D=cells[cell][j]
+			var p=stand.origin
+			# Share the same stress field as the close plants on both dates.
+			var pigment=preload("corn_rows.gd").pigment(p,false,true)
+			stand.basis.y*=1.04-.43*pigment.g+.035*pigment.r
+			mm.set_instance_transform(j,stand)
 			mm.set_instance_custom_data(j,pigment)
 		var patch=MultiMeshInstance3D.new()
 		patch.multimesh=mm

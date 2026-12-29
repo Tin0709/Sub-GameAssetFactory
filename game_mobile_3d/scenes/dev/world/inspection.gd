@@ -1810,6 +1810,22 @@ func run(w,path):
 					w._unhandled_input(e)
 			else:await snap(w,path,"plot-"+str(i))
 		return
+	if "corn_horizon" in w.args:
+		for key in ["maize_rise","long","maize_top","maize_flight","maize_side"]:
+			var view=treeline(w,key)
+			for lift in ([0,30,54,96] if key=="maize_top" else [0]):
+				var camera=view.duplicate()
+				camera[1]+=lift
+				pose(w,camera)
+				await wait_frames(30)
+				w.set_hour(720)
+				await snap(w,path,key+"-"+str(lift))
+				if lift==30 or key=="maize_rise":
+					w.cycle_state()
+					await wait_frames(15)
+					await snap(w,path,key+"-aged")
+					w.cycle_state()
+		return
 	if "corn_compare" in w.args:
 		w.teleport(438.5,-304.5)
 		w.street.orbit=.39

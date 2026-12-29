@@ -60,16 +60,28 @@ void vertex(){
     }
     VERTEX.xz+=h*(transpose(mat3(MODEL_MATRIX))*vec3(sway.x,0.,sway.y)).xz;
     if(INSTANCE_CUSTOM.a>.5){
-        float lift=smoothstep(49.,74.,distance_m)*(1.-smoothstep(245.,290.,distance_m));
+        // Mirror only the canopy print. Rows stay aligned across sector edges.
+        if(UV2.x==1.){
+            if(seed>.5)UV.x=86./64.-UV.x;
+            // Preserve the cross-row troughs in neighbouring crowns.
+            if(fract(seed*7.15)>.52)UV.y=108./64.-UV.y;
+            vec2 span=vec2(length(MODEL_MATRIX[0].xz),length(MODEL_MATRIX[2].xz));
+            UV=vec2(34.,45.)/64.+(UV-vec2(34.,45.)/64.)*span;
+        }
+        float lift=smoothstep(46.,68.,distance_m)*(1.-smoothstep(245.,290.,distance_m));
         VERTEX*=vec3(min(1.,lift*2.),lift,min(1.,lift*2.));
-        if(aged)VERTEX.y*=.64+.33*seed;
+        if(aged){
+            VERTEX.y*=.96-.31*mature-.06*seed;
+            dry=clamp(.16+dry*2.3+.41*mature,0.,1.);
+        }
+        mature=.91;
     }else if(ranged)VERTEX*=1.-smoothstep(58.,78.,distance_m);
     corn_world=(MODEL_MATRIX*vec4(VERTEX,1.)).xyz;
     corn_tint=COLOR.rgb*mix(vec3(root_gain),tip_gain,h);
     corn_tint*=mix(vec3(.68,.79,.83),vec3(.92,1.08,.96),1.-smoothstep(1.,1.48,tip_gain.g));
     corn_tint*=mix(vec3(.90,.97,1.02),vec3(1.09,1.03,.92),seed);
     corn_tint*=mix(vec3(.91,1.,1.),vec3(1.07,1.,.96),mature);
-    if(aged)dry=max(dry,smoothstep(.36,.96,seed));
+    if(aged && INSTANCE_CUSTOM.a<.5)dry=max(dry,smoothstep(.36,.96,seed));
     corn_tint*=mix(vec3(1.),vec3(1.64,.82,.61),dry);
     // A shared up-biased diffuse normal keeps both sides legible in dusk.
     vec3 axis=mat3(MODEL_MATRIX)*NORMAL;

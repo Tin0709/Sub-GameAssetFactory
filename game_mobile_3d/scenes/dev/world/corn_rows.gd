@@ -16,12 +16,13 @@ static func _stage(bits:int)->float:
 	var pick:=float((bits>>8)&255)/255.
 	return minf(1.,.30+pick*4.1) if pick<.12 else .76+.24*pick
 
-static func pigment(p:Vector3,abandoned:bool)->Color:
+static func pigment(p:Vector3,abandoned:bool,distant:=false)->Color:
 	var bits:=_seed(p)
 	var local:=float((bits>>16)&255)/255.
-	var dry:=.035+.075*local+.11*_stress(p)
+	var patch:=_stress(p)
+	var dry:=.035+.075*local+.11*patch
 	if abandoned:dry=clampf(dry*3.7+.26*local,.0,1.)
-	return Color(float(bits&255)/255.,dry,_stage(bits),0.)
+	return Color(float(bits&255)/255.,dry,patch if distant else _stage(bits),1. if distant else 0.)
 
 static func arrange(rows:Array,abandoned:bool)->Array:
 	var result:Array=[]
