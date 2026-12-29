@@ -451,22 +451,12 @@ func lighting()->void:
 func start_flight():
 	if not flight_return.is_empty():return
 	flight_return={"lens":lens,"eyes":eyes,"target":target,"pitch":pitch,"orbit":orbit,"zoom":zoom,"shot":review.shot}
-	# The orthographic eye can be hundreds of metres from a small plot.
-	# Match its framing at the subject instead of starting at the far plane.
+	# Fly by translating the active view. Preserve its projection, scale,
+	# camera arm and lighting, even when starting overhead or following Jade.
 	if view.projection==Camera3D.PROJECTION_ORTHOGONAL:
-		target+=view.basis.z*minf(190.,view.size*.92)
-		zoom=1.
-	else:
-		target=view.position
-		zoom=view.fov/57.
-	target.y=maxf(.32,target.y)
+		flight_return.arm=view.position.distance_to(target)
 	if player:player.set_physics_process(false)
-	if actor:actor.show()
-	lens=2
-	eyes=false
 	review.shot=-1
-	lighting()
-	frame_view()
 
 func stop_flight():
 	if flight_return.is_empty():return
@@ -480,7 +470,6 @@ func stop_flight():
 	flight_return={}
 	if player:player.set_physics_process(lens==3)
 	if actor:actor.visible=not eyes
-	lighting()
 	frame_view()
 
 func set_lens(index:int,extra:=false)->void:
@@ -668,7 +657,8 @@ func frame_view()->void:
 	else:
 		var span:float=[212.,Plans.SIZE[layout],0.,14.5][lens]
 		var distance:float=[240.,175.,0.,ARM.length()][lens]
-		if plan.country and lens==1 and zoom>8.:distance=221.
+		if flight_return.has("arm"):distance=flight_return.arm
+		elif plan.country and lens==1 and zoom>8.:distance=221.
 		elif lens==1 and home() is CountyHome and plan.campus_pad:
 			# Include the vertical extent of tall gable ends in oblique
 			# views, and keep the near plane in front of every roof.
@@ -706,13 +696,15 @@ func _process(dt:float)->void:
 		var delta:Vector3=lab_flight.step(dt,orbit)
 		if delta.is_zero_approx():return
 		target+=delta
+		target.x=clampf(target.x,-240.,470.)
+		target.z=clampf(target.z,-220.,220.)
 		var floor_y:=0.
 		if plan.country and target.x>100.:
 			var local=plan.country.to_local(target)
 			floor_y=plan.country.v.elevation(local.x,local.z)
-		target.y=clampf(target.y,floor_y+.32,240.)
-		target.x=clampf(target.x,-240.,470.)
-		target.z=clampf(target.z,-220.,220.)
+		# Clamp the eye, not the point being inspected on the ground.
+		var lift:float=flight_return.get("arm",0.)*sin(pitch) if not eyes else 1.58
+		target.y=clampf(target.y,floor_y+.24-lift,240.)
 		frame_view()
 		return
 	if lens==3:
@@ -851,14 +843,16 @@ func command(action:String)->void:
 
 func handle(event:InputEvent)->void:
 	if not flight_return.is_empty():
+		if event is InputEventKey and event.pressed and event.keycode in [KEY_F,KEY_J]:stop_flight()
 		if lab_flight.scroll(event):
 			lab.workbench.toast("Bay tự do  ·  %.1f m/s"%lab_flight.speed)
 			return
 		if event is InputEventMouseMotion:
+			if not event.button_mask&MOUSE_BUTTON_MASK_RIGHT:return
 			var angles=lab_flight.look(event,orbit,pitch)
 			orbit=angles.x
 			pitch=angles.y
-			if event.button_mask&MOUSE_BUTTON_MASK_RIGHT:frame_view()
+			frame_view()
 			return
 		if event is InputEventKey and event.keycode in [KEY_Q,KEY_E]:return
 	if event is InputEventKey and event.pressed and not event.echo:

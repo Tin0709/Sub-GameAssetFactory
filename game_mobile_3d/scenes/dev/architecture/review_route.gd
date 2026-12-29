@@ -349,8 +349,8 @@ func restore(row)->bool:
 	if s:
 		var pair:bool=s.review.pair
 		if s.plan.country and row.has("land"):s.plan.country.change(row.land)
+		s.set_lens(int(row.lens))
 		if row.camera=="fly":s.start_flight()
-		else:s.set_lens(int(row.lens))
 		s.review.pair=pair
 		s.wide_area=row.destination in ["town","farm"] or row.destination in RURAL.LOOKS
 		if s.covered!=row.roof:s.command("roof")
