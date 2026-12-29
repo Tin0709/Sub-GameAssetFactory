@@ -48,7 +48,7 @@ func test():
 				print("CLIP ",id," ",lens," ",margin)
 				failed+=1
 			if id in ["Pond-F","Mill-Y","Park-S","Mill-G","Six-W","Farm-S","Farm-G","Park-L","Ridge-4","Oak-4"] and (lens=="orbit" or id in ["Park-S","Six-W"]):
-				await RenderingServer.frame_post_draw
+				RenderingServer.force_draw(false)
 				preload("review_color.gd").capture(root).save_jpg(OS.get_cmdline_user_args()[0]+"/"+id+"-"+lens+".jpg",.92)
 			views+=1
 	print("FRAMING ",root.get_visible_rect().size," ",views," worst margins ",worst," failed ",failed)

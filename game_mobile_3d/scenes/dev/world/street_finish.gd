@@ -8,6 +8,7 @@ var look=Finish.new()
 var presentation=look
 var valley=null
 var grove=null
+const mode="Street"
 var view_mode="gameplay"
 var biome_graphics=preload("res://assets/graphics/biomes/forest_reference.tres")
 var street

@@ -54,7 +54,12 @@ func setup(route,s):
 			r.center=r.frame*local_box.get_center()
 			# Floor is presentation metadata. Keep the original feedback key
 			# even when the same furniture appears on two different storeys.
-			r.floor=2 if has_upper(place) and r.center.y>=3.2 else 1
+			if place=="cp12:SV-T":
+				# A tall casing belongs to the machine floor even if its
+				# centre sits several metres above the observation bridge.
+				var above=r.bins.values().any(func(span):return span[3] in ["decor_up","story_shift","up"])
+				r.floor=2 if above else 1
+			else:r.floor=2 if has_upper(place) and r.center.y>=3.2 else 1
 			if r.room=="":r.room=room_at(place,r.center,r.floor)
 			if place=="alder" and r.id=="creek.cooler":r.room="Gian hàng"
 			if place=="house0" and r.slot in ["seat-a","seat-b"]:r.room="Bếp"
@@ -67,7 +72,18 @@ func setup(route,s):
 
 func has_upper(place):
 	var b=buildings[place]
-	return b.get("high_field")!=null
+	return place=="cp12:SV-T" or b.get("high_field")!=null
+
+func level_anchor(place,level):
+	if place=="cp12:SV-T" and level==2:return Vector3(0.,6.,11.6)
+	return Vector3(0.,3.2*(level-1),0.)
+
+func level_extent(place,level):
+	if place=="cp12:SV-T" and level==2:return 13.
+	if place.begins_with("cp12:SV-") or place=="cp12:Mill-M":
+		var b=buildings[place]
+		return maxf(b.width*1.86,b.depth*2.85)
+	return {"alder":26.,"finch":14.}.get(place,15.)
 
 func order(uid):
 	var a=items[uid]

@@ -310,8 +310,8 @@ func build(_index:int)->void:
 		clay.set_shader_parameter("paving_print",terrain.cover_profile.paving_print)
 		clay.set_shader_parameter("asphalt_print",terrain.cover_profile.asphalt_print)
 func patch(x,z,w,d,color,level:float)->void:
-	if color=="869449" and w==118:return
-	if color=="ac9268" and d>=1.5:
+	if color is String and color=="869449" and w==118:return
+	if color is String and color=="ac9268" and d>=1.5:
 		var left=frame*Vector3(x-w*.5,0,z)
 		var right=frame*Vector3(x+w*.5,0,z)
 		map_tracks.append([Vector2(left.x,left.z),Vector2(right.x,right.z),d])
@@ -325,10 +325,10 @@ func patch(x,z,w,d,color,level:float)->void:
 			lane_print.add(Vector2(center.x,center.z),Vector2(axis.x,axis.z),Vector2(w,d),color=="937a54")
 		return
 	# Match survey asphalt at the four boundaries of the authored street kit.
-	if not trial and color==ROAD:color="696867"
+	if not trial and color is String and color==ROAD:color="696867"
 	# The legacy kit drew driveway and collector surfaces on the same
 	# plane. Tuck the apron under asphalt, still above the concrete gutter.
-	if not trial and color==LOT and is_equal_approx(level,-.03):level=-.037
+	if not trial and color is String and color==LOT and is_equal_approx(level,-.03):level=-.037
 	super.patch(x,z,w,d,color,level)
 
 
@@ -337,6 +337,7 @@ var wire_open:=-1.
 var warm_furniture=not "--immediate-homes" in OS.get_cmdline_user_args()
 func update_houses(point:Vector3,eye:Vector3,follow:bool,overview:=false,warm:=false,sight:=Vector3.ZERO):
 	if trial:return
+	clay.set_shader_parameter("walk_height",point.y if follow else 0.)
 	var p=Vector2(point.x,point.z)
 	if clinic:
 		var inside=clinic.to_local(point)

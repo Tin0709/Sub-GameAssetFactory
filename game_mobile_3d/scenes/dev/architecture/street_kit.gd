@@ -41,6 +41,7 @@ func shade(x,z,w,d,fade:float,strength:float)->void:
 var country
 var rural_exit:=false
 var east_exit:=false
+var campus_pad:=false
 func start(seed_id:int,west_exit:=false,wide_review:=false)->void:
 	rng.seed=seed_id
 	add_child(solid)
@@ -403,6 +404,16 @@ func woodland(west_pad:=false)->void:
 			var slope:=.69+.27*sin(ix*.044+iz*.057)+.146*cos(iz*.083-ix*.03)
 			var y:=maxf(0.,roundf((edge-102)*slope+rng.randf_range(-1,2)))
 			if edge<113 and (absi(ix)<95 or absi(iz)<95):y=0
+			if campus_pad and ix<=-114:
+				# Consume the original canopy draws, preserving the entire
+				# eastern forest and the regular CP12 address previews.
+				if iz>=-90 and iz<=186:
+					for j in (5 if edge<151 else 3):
+						for k in 4:rng.randf()
+						rng.randi()
+						for k in 3:rng.randf()
+					continue
+				y*=smoothstep(78.,151.,absf(iz-60.))
 			if east_exit and ix>=102 and (rural_exit or abs(iz)<=150):
 				if rural_exit or abs(iz)<=54:
 					# Consume the original woodland sequence even on cleared lots.

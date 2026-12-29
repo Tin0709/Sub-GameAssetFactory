@@ -22,6 +22,8 @@ uniform vec3 contact_scale=vec3(0.);
 uniform bool flat_lod=false;
 uniform bool loft=false;
 uniform float upper_fade=0.;
+uniform float industrial_height=0.;
+uniform float walk_height=0.;
 uniform bool cutaway;
 // World-only shoulder clearance. Project a standing figure onto the
 // orthographic view instead of moving a fixed circle over every eave.
@@ -181,11 +183,19 @@ void fragment(){
 	// Fabric diffusers transmit the bulb. The stem, body and room still occlude it.
 	if(IN_SHADOW_PASS && mod(spec.y,32.)==11. && spec.z>.5)discard;
 	if(!IN_SHADOW_PASS){
+		// Tall process halls have an entire second facade between the
+		// operator and Jade. Retain distant walls and the real shadow caster.
+		if(industrial_height>0. && (cutaway || reveal>.0) && p.y>walk_height+1.73){
+			float band=smoothstep(1.73,2.39,p.y-walk_height);
+			float near_wall=cutaway?smoothstep(-.58,.55,VERTEX.z+eye_distance):1.;
+			float aisle=cutaway?1.-smoothstep(6.,9.,length(VERTEX.xy)):0.;
+			if(threshold(FRAGCOORD.xy)<band*near_wall*max(aisle,smoothstep(.1,.69,reveal)))discard;
+		}
 		if(loft && upper_fade>0. && (upper_fade>=1. || length(VERTEX.xy)<mix(-.5,27.,upper_fade)+.28*threshold(FRAGCOORD.xy)))discard;
 		if(spec.w>=6. && threshold(FRAGCOORD.xy)<canopy_reveal)discard;
 		if(spec.w>=4. && spec.w<6. && threshold(FRAGCOORD.xy)<smoothstep(.02,.69,reveal))discard;
 		if(spec.w>=2. && spec.w<4. && uncover(VERTEX,FRAGCOORD.xy))discard;
-		if(cutaway && p.y>.14){
+		if(cutaway && p.y>walk_height+.14){
 			if(player_edge<.01){
 				if(obstructs(VERTEX,FRAGCOORD.xy))discard;
 			}else if(VERTEX.z+eye_distance>.18 && abs(VERTEX.x)<2.6 && abs(VERTEX.y-.81)<3.1){
@@ -341,12 +351,12 @@ void fragment(){
 	SPECULAR=id==4.?.34:.11;
 	// Local irradiance on the building only. Exterior sky and exposure stay untouched.
 	vec4 field=vec4(0.);
-	if(use_zones || (use_spill && night>.0))field=texture(irradiance,(p.xz+vec2(24.,20.))/vec2(48.,46.));
+	if(use_zones || (use_spill && night>.0))field=texture(irradiance,industrial_height==24.?(p.xz+vec2(30.,20.))/vec2(60.,46.):(p.xz+vec2(24.,20.))/vec2(48.,46.));
 	// Irradiance is a plan, not an infinite prism. Test physical inner envelope
 	// before the filtered field so a roof or the outside face never inherits it.
 	vec2 margin=envelope-abs(p.xz);
-	float h=p.y-(loft?3.2:0.);
-	float ceiling=tenant==5?9.:tenant==4?(p.x< -5.4?3.34:5.32):tenant>0?3.36:station_one && p.x<1.8?5.6:residence?3.01:(fuel_apron?3.29:4.6);
+	float h=p.y-(industrial_height>0.?0.:(loft?3.2:0.));
+	float ceiling=industrial_height>0.?industrial_height:tenant==5?9.:tenant==4?(p.x< -5.4?3.34:5.32):tenant>0?3.36:station_one && p.x<1.8?5.6:residence?3.01:(fuel_apron?3.29:4.6);
 	bool interior=min(margin.x,margin.y)>0. && h<=ceiling && h>=-.05;
 	if(farmstead && !loft && abs(p.x)<2.27 && p.z< -5.46 && p.z> -9.086 && h<2.92)interior=true;
 	vec3 exterior_pos=(INV_VIEW_MATRIX*vec4(VERTEX,1.)).xyz;

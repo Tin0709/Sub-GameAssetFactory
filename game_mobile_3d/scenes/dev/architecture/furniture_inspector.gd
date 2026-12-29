@@ -102,6 +102,9 @@ func setup(owner_ui):
 	# studio session must not move inspection back to a different building.
 	if place_id.begins_with("cp12:") and not str(state.get("uid","")).begins_with(place_id+"/"):
 		state={}
+	if place_id=="cp12:SV-T" and not state.is_empty():
+		var prior_item=catalog.items.get(state.get("uid",""))
+		if prior_item==null or prior_item.floor!=level:state={}
 	recent=catalog.data.recent.duplicate()
 	var variants={}
 	for item in catalog.items.values():variants[unique_key(item,1)]=true
@@ -115,8 +118,8 @@ func setup(owner_ui):
 	category=state.get("category","")
 	view.select(r)
 	s.lighting()
-	view.point=r.b.to_global(Vector3(0,3.2*(r.floor-1),0))
-	view.extent={"alder":26.,"finch":14.}.get(r.place,15.)
+	view.point=r.b.to_global(catalog.level_anchor(r.place,r.floor))
+	view.extent=catalog.level_extent(r.place,r.floor)
 	if not state.is_empty():
 		view.reset()
 	elif initial.lens in [2,3] and r.place==prior.destination:
@@ -632,8 +635,8 @@ func floor_to(level):
 	for item in catalog.items.values():
 		if item.place==r.place and item.floor==level and item.category!="light":
 			pick(item.uid)
-			view.point=r.b.to_global(Vector3(0,(level-1)*3.2,0))
-			view.extent=15.
+			view.point=r.b.to_global(catalog.level_anchor(r.place,level))
+			view.extent=catalog.level_extent(r.place,level)
 			view.context_camera()
 			align_camera()
 			return

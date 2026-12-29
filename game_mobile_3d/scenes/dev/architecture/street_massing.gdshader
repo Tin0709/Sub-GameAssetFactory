@@ -7,6 +7,7 @@ uniform float lamp_power=0.;
 #include "res://scenes/dev/architecture/creek/paving_light.gdshaderinc"
 uniform bool following=false;
 uniform bool rural_finish=false;
+uniform float walk_height=0.;
 uniform sampler2D ground_motifs : filter_nearest_mipmap, repeat_enable;
 uniform float painted_ground=0.;
 // Only the county line builder tags spans. The Lab and countryside retain
@@ -52,7 +53,7 @@ void fragment(){
 			vec2 delta=(VERTEX.xy-vec2(0.,.55))*vec2(.82,1.);
 			float nearby=1.-smoothstep(1.06+1.47*wire_open,3.24+2.24*wire_open,length(delta));
 			if(threshold(FRAGCOORD.xy)<nearby*smoothstep(.16,1.25,VERTEX.z+eye_distance))discard;
-		}else if(obstructs(VERTEX,FRAGCOORD.xy))discard;
+		}else if(world.y>walk_height+.18 && obstructs(VERTEX,FRAGCOORD.xy))discard;
 	}
 	if(following && !preserve_shadows && VERTEX.z > -23.45 && min(extent.x,min(extent.y,extent.z))>.06 && length((VERTEX.xy-vec2(0.,.68))*vec2(1.,.74)) < 1.2){
 		discard;

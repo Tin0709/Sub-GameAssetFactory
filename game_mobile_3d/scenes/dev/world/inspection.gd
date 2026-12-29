@@ -185,6 +185,25 @@ func pose(w,entry):
 	w.street.pitch=-asin(diff.normalized().y)
 	w.valley.refresh(w.fly,true)
 const MILL_BLOCK={
+	"plant_hauler":[-835.8,3.1,-104.7,-842,3.02,-113.2],
+	"plant_coaldust":[-836.7,4.72,-130.5,-846.8,2.35,-133.3],
+	"plant_direction":[-764.25,4,-54,-759.52,3.8,-68.4],
+	"plant_coal":[-812,21,-82,-845,7,-140],
+	"plant_belt":[-820,13,-134,-821,15,-156],
+	"plant_scalehut":[-830.66,3.08,-110.83,-823.43,3.19,-118.11],
+	"plant_load":[-840.3,3.1,-123,-858,4,-133],
+	"plant_tip":[-851,3.09,-145.6,-859,6.3,-156.5],
+	"plant_timber":[-681,28,-166,-718,6,-198],
+	"plant_cooling":[-725,3.15,-183,-733,9,-205],
+	"plant_pump":[-739,3.1,-186.6,-745,3,-192],
+	"plant_east":[-579,26,-107,-619,6,-148],
+	"plant_grid":[-628,3.162,-134.29,-616.5,5.613,-144.39],
+	"plant_gate":[-751.1,9.37,-24.7,-775,3.37,-43.16],
+	"plant_checkin":[-783.329,3.112,-43.291,-779.497,2.878,-44.879],
+	"plant_chimney":[-834,41,-244,-781,40,-179],
+	"plant_valley":[-670,63,-253,-767,26,-161],
+	"plant_staff":[-680,8,-45,-713,3,-69],
+	"plant_jade":[-768,0,-89],
 	"sv_arrival":[-768,2,21,-765,12,-121],
 	"sv_briar":[-635,12,13,-781,15,-127],
 	"sv_river":[-722,13,-278,-756,24,-115],
@@ -1955,6 +1974,11 @@ func run(w,path):
 						var a=b.to_global(Vector3(stop[1],0,stop[2]))
 						w.set_camera(0)
 						w.teleport(a.x,a.z)
+						if stop.size()>3 and stop[3]>0.:
+							a.y+=stop[3]+.07
+							w.street.player._reset_map_actor_at(a,.19)
+							w.street.target=a
+							w.street.cam_y=a.y
 						w.street.orbit=b.rotation.y+deg_to_rad(b.yaw_stops[j])+.42
 						w.street.pitch=.72
 						w.street.zoom=.52
@@ -3235,6 +3259,7 @@ func measure(w,path):
 			if "pine_cost" in w.args:shots=["pine_hollow","pine_guest","pine_room","pine_walk","pine_park","pine_lane"]
 			if "briar_cost" in w.args:shots=["briar_tower","briar_eye","briar_scale","briar_bill","briar_jade","briar_park"]
 			if "glade_cost" in w.args:shots=["knob_gap","knob_mist","knob_brook","knob_spring","knob_sip","knob_east"]
+			if "valley_cost" in w.args:shots=["plant_valley","plant_gate","plant_scalehut","plant_jade","plant_east","plant_grid","sv_arrival","sv_yard","plant_coal","plant_cooling"]
 			if "clinic_cost" in w.args:shots=["clinic_strip","clinic_entry","clinic_foot","clinic_park","sheriff_row","ambulance_canopy","ambulance_jade","green_front","green_jade","clinic_north"]
 			if "east_cost" in w.args:shots=["street_ref","pump_jade","garage_eye","post_apron","east_walk","postal_dispatch"]
 		if "sprint" in w.args:shots=["travel","boost"]

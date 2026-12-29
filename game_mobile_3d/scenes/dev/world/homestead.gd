@@ -67,6 +67,7 @@ static func rebuilt():
 
 const MEDICAL_SITE=["Mill-M",-150.,-28.,0.,48.]
 const CIVIC={
+	"SV-T":["Sycamore Valley Power Station","Gian máy và điều khiển",28.,16.,"turbine",5.24,[6.6,6.6,4.1],"none",0,0,"valley","a4513e","386062",0.],
 	"SV-B":["Valley Boiler House","Nhà lò và đường ống",22.,12.,"stack",2.45,[2.,2.,0.],"none",0,0,"boiler","a4513e","464d50",0.],
 	"SV-W":["Sycamore Valley Machine Shop","Xưởng bảo trì và phụ tùng",14.,9.,"sawtooth",2.35,[2.,2.,1.44],"none",0,0,"repair","a4513e","475458",-9.],
 	"SV-A":["Sycamore Valley • Shift House","Điều hành và nhà ăn ca",16.,10.,"flat",2.8,[3.6,3.6,2.84],"none",0,0,"station_house","a4513e","4a5659",0.],
@@ -92,7 +93,7 @@ const CIVIC={
 	"Mill-G":["Pike Tire & Service","Xưởng sửa xe",10.62,6.7,"flat",.6,[10.55,-3.9,2.02],"none",0,0,"garage","ab6454","504f48",-7.],
 	"Mill-D":["June Diner","Quán ăn",7.9,5.,"flat",.62,[1.74,1.74,2.54],"none",0,0,"diner","ab6454","3c4449",0.],
 	"Oak-PO":["Sycamore Fork Post Office","Bưu điện",7.4,5.1,"hip",2.18,[2.63,2.63,2.47],"none",0,0,"postal","a4513e","394450",0.]}
-const CIVIC_SITES=[["SV-B",-768,-153,0,14.5],["SV-W",-690,-116,0,12.5],["SV-A",-713,-79,0,13.5],["Farm-C",151.3,-21.65,0,10.4],["Mill-L",-104.687,.0,0,20.],["Main-B",-84.865,36.636,180,8.636],["Maple-H",26.25,-10.5,-90,8.85],["Park-S",81,108,180,21.],["Farm-G",110,-25,90,10.5],["Six-P",-114,-109,90,9.75],["Farm-S",200,-8.9,-90,11.],["Park-L",-19,70,0,11.],["Mill-B",674,47,180,19.],["Six-W",-64,-108,90,14.5],["Pine-R",-244,-522,0,11.],["Farm-H",-535,65,90,14.],["Farm-F",-432,65,180,14.],["Farm-P",234,297,0,14.],
+const CIVIC_SITES=[["SV-T",-768,-120,0,20.5],["SV-B",-768,-153,0,14.5],["SV-W",-690,-116,0,12.5],["SV-A",-713,-79,0,13.5],["Farm-C",151.3,-21.65,0,10.4],["Mill-L",-104.687,.0,0,20.],["Main-B",-84.865,36.636,180,8.636],["Maple-H",26.25,-10.5,-90,8.85],["Park-S",81,108,180,21.],["Farm-G",110,-25,90,10.5],["Six-P",-114,-109,90,9.75],["Farm-S",200,-8.9,-90,11.],["Park-L",-19,70,0,11.],["Mill-B",674,47,180,19.],["Six-W",-64,-108,90,14.5],["Pine-R",-244,-522,0,11.],["Farm-H",-535,65,90,14.],["Farm-F",-432,65,180,14.],["Farm-P",234,297,0,14.],
 	["Main-W",-18,39,180,11.],["Mill-G",79,-3,0,23.],["Mill-D",-58.5,4,0,16.],["Oak-PO",34,-33,180,12.8],["Pond-F",-474,306,180,10.5],["Mill-Y",-666,-9,0,29.]]
 static func recipe(id):
 	return CIVIC[id] if CIVIC.has(id) else LOTS[id]
@@ -209,7 +210,12 @@ func build_lot(id:String,defer_fit:=false):
 	if not storm_shapes.is_empty():
 		layers.story.visibility_changed.connect(sync_story)
 	condition(false)
-	field=SunMap.bake(illumination.bind(0),SunMap.RECT,2 if defer_fit else SunMap.PPM)
+	var zone=SunMap.RECT
+	if address.begins_with("SV-"):
+		var head={"SV-T":24.,"SV-B":33.,"SV-A":4.33,"SV-W":6.6}[address]
+		mat.set_shader_parameter("industrial_height",head)
+		if address=="SV-T":zone=Rect2(-30,-20,60,46)
+	field=SunMap.bake(illumination.bind(0),zone,2 if defer_fit else SunMap.PPM)
 	if not porch_panes.is_empty():
 		preload("plot_shade.gd").on_trim(field,self)
 		if counter_front:porch_panes.clear()
@@ -420,6 +426,13 @@ func add_bay_stop():
 	shots.append([title,width+1.24,1.63,depth-2.,width+1.8,1.,depth-6.1])
 
 const Pocket=preload("pocket.gd")
+func observe(loc:Vector3,follow:bool,force:bool,inspect_lower:bool,dist:float,close:bool,eye:Vector3)->void:
+	super.observe(loc,follow,force,inspect_lower,dist,close,eye)
+	if address.begins_with("SV-"):
+		var rail=clampf(to_local(loc).y,0.,6.) if follow else (6. if upper and not inspect_lower else 0.)
+		param("walk_height",rail)
+		layers.glass.visible=not cut and (active or (dusk>.01 and not aged))
+
 var wash_leaves
 func under_roof(f:Vector3)->bool:
 	if wash_leaves and fitted:wash_leaves.approach(self,f)

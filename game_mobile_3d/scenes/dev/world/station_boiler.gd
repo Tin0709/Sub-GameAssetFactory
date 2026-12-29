@@ -24,7 +24,7 @@ func build_lot(id:String,defer_fit:=false):
 		["Đường ống",-32.,32.,-32.,-8.,18.,-9.],["Giếng sáng",18.72,1.61,5.3,8.7,12.29,-.1],
 		["Gian lò",.29,1.62,9.21,-5.28,4.47,-1.07],["Cửa kiểm tra",-11.83,1.54,5.84,-8.68,1.59,3.99],
 		["Ống góp",-16.05,1.68,-6.932,-19.,3.48,1.22],["Đồng hồ",12.79,1.57,-4.935,15.,1.59,-6.84],
-		["Sàn treo",.464,10.6,-5.991,-2.22,13.,3.76],["Tầng gió",8.8,26.,-4.2,-4.4,20.,3.]]
+		["Sàn treo",20.434,10.78,6.214,10.21,4.823,2.37],["Tầng gió",-20.62,17.43,6.158,-11.81,10.52,3.43]]
 
 static func walk_routes()->Array:
 	return [
@@ -256,15 +256,36 @@ func _furnace_gallery():
 	at(0,0,0)
 	# Two stacked service balconies spanning the pair. Inaccessible apparatus
 	# above the ground route is removed with the cutaway, including the ladder.
-	for y in [7.058,14.126]:
-		box(-1.702,y-.113,5.38,26.63,.226,2.307,SEAM,RIB)
-		box(-1.702,y-.279,6.412,26.787,.288,.249,SHALE,METAL)
-		box(-1.702,y-.279,4.252,26.787,.288,.249,SHALE,METAL)
-		Steel.rail(self,Vector3(-14.977,y,6.451),Vector3(11.563,y,6.451),false)
-		for x in [-14.955,11.54]:Steel.rail(self,Vector3(x,y,4.293),Vector3(x,y,6.393),false)
+	# The short upper span leaves a clear ladder bay under the high west shed.
+	var lower=7.058
+	var high_deck=14.126
+	var landing=-13.457
+	for y in [lower,high_deck]:
+		var west=landing if y==high_deck else -15.017
+		var span=11.613-west
+		var mid=west+span*.5
+		box(mid,y-.113,5.38,span,.226,2.307,SEAM,RIB)
+		for z in [6.412,4.252]:box(mid,y-.279,z,span+.157,.288,.249,SHALE,METAL)
+		Steel.rail(self,Vector3(west+.062,y,6.451),Vector3(11.54,y,6.451),false)
+		Steel.rail(self,Vector3(11.54,y,4.3915),Vector3(11.54,y,6.3655),false)
+		if y==lower:Steel.rail(self,Vector3(west+.062,y,4.3915),Vector3(west+.062,y,6.3655),false)
+		# Return the inner rails into the four projecting furnace posts.
+		var start=west+.062
 		for x in [-11.994,-5.426,3.644,10.212]:
+			Steel.rail(self,Vector3(start,y,4.306),Vector3(x-.207,y,4.306),false)
+			start=x+.207
 			Steel.beam(self,Vector3(x,y-.33,6.333),Vector3(x,y-1.593,4.252),.166,.133)
-	Steel.ladder(self,Vector3(-12.081,7.06,4.207),7.084)
+		Steel.rail(self,Vector3(start,y,4.306),Vector3(11.54,y,4.306),false)
+	# Ladder brackets bolt to two steel channels rather than the furnace.
+	# A short swing gate at the head leaves the landing free of a toe board.
+	for side in [-1.,1.]:
+		box(landing+.069,(high_deck+lower-.226)*.5,5.38+side*.32,.138,high_deck-lower-.226,.119,SHALE,METAL)
+		var corner=4.3915 if side<0. else 6.3655
+		Steel.rail(self,Vector3(landing+.062,high_deck,5.38+side*.463),Vector3(landing+.062,high_deck,corner),false)
+		box(landing+.062,high_deck+.81,5.38+side*.463,.119,.239,.122,SHALE,METAL)
+	Steel.ladder(self,Vector3(landing,lower,5.38),high_deck-lower,-90.)
+	for h in [.545,1.018]:box(landing+.062,high_deck+h,5.38,.069,.062,.867,SIGNAL_YELLOW,METAL)
+	box(landing+.062,high_deck+.78,5.758,.076,.473,.064,SIGNAL_YELLOW,METAL)
 	for x in TOWERS:
 		box(x,14.837,-1.244,6.699,19.286,8.889,"5d7170",RIB)
 		for s in [-1.,1.]:

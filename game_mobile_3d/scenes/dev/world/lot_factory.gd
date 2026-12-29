@@ -4,6 +4,7 @@ const TYPES={
 	"SV-W":preload("station_workshop.gd"),
 	"SV-A":preload("station_house.gd"),
 	"SV-B":preload("station_boiler.gd"),
+	"SV-T":preload("station_hall.gd"),
 	"Mill-M":preload("community_clinic.gd"),
 	"Farm-C":preload("henhouse.gd"),
 	"Mill-L":preload("sheriff.gd"),
