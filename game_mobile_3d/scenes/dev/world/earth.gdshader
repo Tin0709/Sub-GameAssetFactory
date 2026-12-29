@@ -232,7 +232,14 @@ void fragment(){
  vec3 eye=PROJECTION_MATRIX[3].w>.5?INV_VIEW_MATRIX[2].xyz:CAMERA_POSITION_WORLD-p;
  if(dot(n,eye)<0.)n=-n;
  NORMAL=mat3(VIEW_MATRIX)*n;
+#ifdef SOD_FIT
+ // The survey stores one integer mask per metre. Match fract(p.xz)
+ // exactly, even on distant faces at a half-texel rounding boundary.
+ vec2 chart_cell=floor(p.xz-n.xz*.012);
+ vec4 stamped=texture(survey,(chart_cell-domain.xy+.5)/domain.zw);
+#else
  vec4 stamped=texture(survey,(p.xz-domain.xy-n.xz*.012)/domain.zw);
+#endif
 #ifdef SOIL_CARD
  // Gallery only. Top plane at a multiple of 4 m, no survey relief or roots.
  stamped=vec4(0.,243./255.,0.,1.);
@@ -330,6 +337,9 @@ void fragment(){
  float ao=bank?1.:1.-loc.g*.23;
  float recess=0.;
  float lip=0.;
+#ifdef SOD_TURN
+ vec2 sod_normal=vec2(0.);
+#endif
 #ifdef HOMESTEAD
  float bank_cover=0.;
  float bank_depth=-1.;
@@ -371,6 +381,25 @@ void fragment(){
     recess=fade*(1.-smoothstep(.0,.432,occlusion+mottled*.14+grain*.068));
     lip=fade*(1.-smoothstep(.026,.19,outside+.044*grain));
     ao*=1.-.225*recess-.043*fade*(1.-smoothstep(.015,.094,occlusion));
+#ifdef SOD_LIGHT
+    if(bank && n.y>.98){
+       lip*=4.8;
+       ao*=1.-.12*recess;
+    }
+#endif
+#ifdef SOD_TURN
+    // Round only the exposed top two texels toward the lower neighbour.
+    // Use the four survey trits, never a cell edge or a screen derivative.
+    if(bank && n.y>.98){
+       vec4 slope=vec4(1.)-smoothstep(vec4(.02),vec4(.159),rim);
+#ifdef SOD_FIT
+       sod_normal=(slope.yw-slope.xz)*(.34*fade);
+#else
+       sod_normal=(slope.yw-slope.xz)*(.48*fade);
+#endif
+       ao*=1.-.12*recess;
+    }
+#endif
  }
 #ifndef REFINED_SOIL
 
@@ -1725,6 +1754,11 @@ void fragment(){
    if(tile<=2 || tile==4 || tile==12){
       ROUGHNESS=.71;
       SPECULAR=.39;
+   }
+#endif
+#ifdef SOD_TURN
+   if(bank && n.y>.98 && code>0. && code<243.){
+      NORMAL=mat3(VIEW_MATRIX)*normalize(n+vec3(sod_normal.x,0.,sod_normal.y));
    }
 #endif
    if(meadow || farmland || ledged)ALBEDO*=mix(1.,ao,.79)+lip*.039;

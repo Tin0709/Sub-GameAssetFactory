@@ -4015,6 +4015,28 @@ func soil_card(w,path):
 		await snap(w,path,"card-"+str(eye[1]))
 	rack.queue_free()
 
+# Small sideways motion under the bare meadow camera. This crop stays
+# below the riser, so isolated one-pixel dips are not texture silhouettes.
+func rim_motion(w,path):
+	var start=w.fly
+	var dips=[]
+	for i in 24:
+		w.fly=start+Vector3.RIGHT*((i-12)*.005)
+		await wait_frames(3)
+		var frame=preload("review_color.gd").capture(w.camera.get_viewport())
+		if frame.get_size()!=Vector2i(1280,720):
+			push_error("rim_motion expects a 1280x720 viewport")
+			return
+		frame.convert(Image.FORMAT_L8)
+		var bytes=frame.get_data()
+		var count=0
+		for y in range(495,706):
+			for j in range(y*1280+415,y*1280+1200):
+				if int(bytes[j])+9<=mini(bytes[j-1280],bytes[j+1280]):count+=1
+		dips.append(count)
+	w.fly=start
+	FileAccess.open(path+"/rim_motion.json",FileAccess.WRITE).store_string(JSON.stringify(dips))
+
 func swatches(w,path):
 	if "soil_card" in w.args:
 		await soil_card(w,path)
@@ -4131,6 +4153,7 @@ func swatches(w,path):
 			w.set_hour(m)
 			capture_surface(w)
 			await snap(w,path,"%s-%04d"%[key,m])
+			if "rim_motion" in w.args and key=="lip" and m==720:await rim_motion(w,path)
 			if "turf_proof" in w.args and "albedo" in w.args and "underpine" in w.args:await turf_meter(w,key)
 
 const COUNTER_WALK=preload("homestead.gd").COUNTERS
