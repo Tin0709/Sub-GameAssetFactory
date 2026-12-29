@@ -270,6 +270,14 @@ func run():
 			for key in ["clouds_enabled","cloud_field","cloud_shape","cloud_time"]:
 				check(street.get_shader_parameter(key)==w.valley.mat.get_shader_parameter(key),"Sky mismatch "+key)
 			check(street.get_shader_parameter("street_day")==w.valley.mat.get_shader_parameter("day"),"Street day phase")
+			var dry=w.valley.mat.get_shader_parameter("dry_turf")
+			check(dry==w.valley.park.get_shader_parameter("dry_turf"),"Dry grass by lens")
+			for blade in w.valley.flora.viewer.shade_receivers:
+				check(blade.get_shader_parameter("dry_turf")==dry,"Dry grass and bank pigment")
+			if minute<=360 or minute>=1080:
+				check(dry==Vector3(.78,.636,.248),"Preserve dusk and moon pigment")
+			if minute==720 and mode==0:
+				check(dry.x<.78 and dry.z>.248,"Midday pasture balance")
 			var drift=w.look.drift
 			for crop in crops:
 				check(bool(crop.get_shader_parameter("clouds_enabled"))==drift.running,"Harvest sky enabled")
