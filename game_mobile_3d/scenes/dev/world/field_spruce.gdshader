@@ -32,6 +32,7 @@ uniform bool eye_level=false;
 varying float height;
 varying float family;
 varying vec3 site;
+varying vec2 crown_plane;
 
 void vertex(){
  vec3 root=INSTANCE_CUSTOM.xyz;
@@ -63,6 +64,11 @@ void vertex(){
  float sway=sin(2.2*TIME-phase+height*.25);
  VERTEX.xz+=vec2(.092,.04)*wind*sway*height*height;
  site=VERTEX;
+ crown_plane=vec2(0.);
+ if(IN_SHADOW_PASS && shadow_gate>0.){
+    vec3 pivot=root+vec3(0.,.7*INSTANCE_CUSTOM.w,0.);
+    crown_plane=(mat3(VIEW_MATRIX)*(site-pivot)).xy*3.7+family*37.;
+ }
 }
 void fragment(){
  vec4 surface=texture(atlas,UV);
@@ -76,7 +82,11 @@ void fragment(){
     float footprint=max(length(dFdx(UV)*vec2(2.,1.)*size),length(dFdy(UV)*vec2(2.,1.)*size));
     gate+=.182*smoothstep(.84,1.9,footprint);
  }
- if(IN_SHADOW_PASS && leaf)gate+=shadow_gate;
+ if(IN_SHADOW_PASS && leaf && shadow_gate>0.){
+    vec3 h=fract(floor(crown_plane).xyx*vec3(.1031,.1030,.0973));
+    h+=dot(h,h.yzx+33.33);
+    if(fract((h.x+h.y)*h.z)<shadow_gate)discard;
+ }
  if(surface.a<gate)discard;
  if(!IN_SHADOW_PASS){
    if(skip_stand(FRAGCOORD.xy))discard;
