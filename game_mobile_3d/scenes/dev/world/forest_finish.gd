@@ -388,10 +388,14 @@ func crown_sky(amount:float):
 	# renderer can omit the light entirely. Fade only shadow-derived sky
 	# return while that visibility signal is unreliable.
 	var visibility_weight:=direction_weight()
+	# Low sun already gets cool scatter from the air pass. Reserve the
+	# stronger blue sky return for high sun, independent of map or clock.
+	var high_sun:=smoothstep(.24,.74,level.lighting.sun.global_basis.z.y)
+	var sky_tint:=Vector3(.71,.96,1.44).lerp(Vector3(.40,.87,2.54),high_sun)
 	for stand in [v.forest if v.pine_ok else null,v.oaks if v.oak_ok else null]:
 		if not stand:continue
 		var scale=amount*(.48 if stand==v.oaks else 1.)
-		stand.canopy.set_shader_parameter("return_sky",Vector3(.40,.87,2.54)*shade*scale*visibility_weight)
+		stand.canopy.set_shader_parameter("return_sky",sky_tint*shade*scale*visibility_weight)
 		stand.canopy.set_shader_parameter("low_return",return_gain)
 		stand.canopy.set_shader_parameter("needles",Vector2(tint,peak)*scale)
 
