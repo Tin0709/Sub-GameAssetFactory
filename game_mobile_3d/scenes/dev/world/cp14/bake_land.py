@@ -67,10 +67,10 @@ def samples(points):
 # Overlapping ridges shape a large watershed before any local road cuts.
 height=1.03*sin(.020*x+.62*sin(.044*z))*cos(.028*z)+.68*sin(.052*z+.014*x)+.25*cos(.066*x-.075*z)
 for u,v,r,t,y in [
- (85,48,143,116,35),(241,52,142,94,29),(350,100,76,81,13),
- (421,42,87,124,17),(656,22,123,144,22),(785,101,111,108,27),
+ (85,48,143,116,31),(241,52,142,94,21),(350,100,76,81,10),
+ (421,42,87,124,17),(656,22,123,144,22),(785,101,111,108,19),
  (897,13,157,83,25),(1169,54,84,85,27),(11,228,91,167,14),
- (407,222,83,44,11),(574,268,93,48,5),(104,692,100,92,19),
+ (407,222,83,44,11),(574,268,93,48,5),(104,692,100,92,12),
  (53,819,93,123,17),(218,650,78,60,6),(426,857,97,80,15),
  (669,878,103,91,8),(875,890,78,70,9),(1144,639,108,65,10),
  (948,600,47,46,5),(876,277,49,48,9),(1137,349,105,74,4),
@@ -81,7 +81,12 @@ for u,v,r,t,y in [
 # Intermittent hard strata on the brows, clear of roads and inhabited plots.
 fold=.5+.29*cos(x*.19+z*.09)+.21*sin(z*.38-x*.1)
 for u,v,r,t,a in [(223,116,73,30,6),(355,114,42,35,5),(769,207,58,49,5),(69,757,54,21,4),(433,825,48,22,5),(923,641,34,34,3)]:
-    height+=a*clip((1-oval(u,v,r,t)+.4*fold)*7.)
+    # Broken escarpments with asymmetric noses and a soft uphill side.
+    s=np.s_[max(0,v-2*t):v+2*t,max(0,u-2*r):u+2*r]
+    dx=(x[s]-u)/r
+    dz=(z[s]-v)/t
+    crest=1-(dx+.29*dz)**2-(dz+.23*sin(4*dx)+.14*sin(9*dx))**2+.37*(fold[s]-.5)
+    height[s]+=a*clip((crest+.1)*2.1)*clip((.74+dz+.21*dx)*1.4)
 # Slate Run. Concentric benches eroded asymmetrically on the south rim.
 quarry = next(g for g in shape(plan['water']).geoms if g.centroid.x>1000 and g.centroid.y<200)
 quarry_water=np.zeros(size,bool)
@@ -155,7 +160,7 @@ pad(box(705,466,27,25),0.,25)
 pad(box(592,267,39,35),3.,28)
 pad(box(1060,264,62,19),4.,24)
 pad(abs(z-450)-11,0.,39)
-pad(abs(x-544)-7,8.*clip((306-z)/183.)+5.*clip((90-z)/98.)+2.*clip((z-594)/110.),30)
+pad(abs(x-544)-7,8.*clip((306-z)/149.)+5.*clip((90-z)/98.)+2.*clip((z-594)/110.),30)
 pad(box(98,363,6,85),3.*clip((436-z)/99.),23)
 pad(box(1104,356,7,95),4.*clip((427-z)/155.),23)
 lane=np.zeros(size,'u1')
@@ -199,16 +204,33 @@ rut[q]=np.where(signed,np.rint(128+lat*32),0)
 lane[q]=np.where(signed&(np.abs(lat)<.52),10,9)
 track=(lane>0)&(lane<11)
 d_road=distance(lane>0)
-# Nominal mean gradient along the Slate Run haul route; spread the climb
-# between the stock yard, saddle and floor instead of crossing the benches.
-haul=samples(plan['roads']['gravel'][5]['points'])
-sl=np.s_[56:293,875:1125]
-r,point=cKDTree(haul).query(np.stack((x[sl],z[sl]),axis=-1))
-progress=point/len(haul)
-ramp=(4.+7.*clip((progress-.17)/.44)-10.*clip((progress-.62)/.37))
-height[sl]+=(ramp-height[sl])*(1-clip((r-4.4)/10))
-# Relative local relaxation on dirt lines leaves the neighbouring terrain intact.
-height+=(ndi.gaussian_filter(height,5)-height)*(.88*(1.-clip(distance(track)/7)))
+
+# Ordered design profiles at route vertices. Ease in lateral earth cuts and
+# interpolate longitudinally. The shared junctions at Pine Knob, Century
+# Gap and the old railway yard have matching end grades in each direction.
+def grade(category,idx,levels,shoulder=17):
+    road=plan['roads'][category][idx]
+    pp=np.array(road['points'])
+    if len(pp)!=len(levels):
+        raise ValueError('Recheck road design profile after layout edit')
+    path=samples(pp)
+    s=sub(LineString(pp),shoulder+5)
+    r,point=cKDTree(path).query(np.stack((x[s],z[s]),axis=-1))
+    d=np.r_[0,np.cumsum(np.linalg.norm(np.diff(pp,axis=0),axis=1))]
+    ramp=np.interp(point*.24,d,levels)
+    height[s]+=(ramp-height[s])*(1.-clip((r-road['width']/2-1)/shoulder))
+
+grade('trail',0,[24,24,17,3],25)
+grade('trail',1,[13,10,8,4,3])
+grade('trail',2,[7.5,6,4,4,9,17,12,9],25)
+grade('trail',7,[14,10,6,3])
+grade('trail',8,[0,3,10,10,5])
+grade('gravel',3,[.5,7,10,15,19,24],22)
+grade('gravel',4,[7.5,8,10,13,15.5,19],22)
+# Slate Run crosses a high saddle on its way down to the flooded basin.
+grade('gravel',6,[4,4,4,4,4,4,6,9,10,10,9,6,3.5,2,1],11)
+grade('gravel',12,[3,7,12,14,14,12,5,3,0,1,2,2,2,2,2,2])
+height+=(ndi.gaussian_filter(height,4)-height)*(.7*(1.-clip(distance(track)/6)))
 
 # Finished plot heights. 1996 building sources remain at their own pivots.
 levels={20:3,**dict.fromkeys(range(59,64),3),64:24,65:13,66:3,67:3,68:4,69:4,
@@ -228,20 +250,27 @@ for b,path in zip(plan['buildings'],plan['entries'],strict=True):
     local=np.maximum(abs(x[s]-u-nx*shift)-a0,abs(z[s]-v-nz*shift)-a1)
     height[s]+=(level-height[s])*(1.-clip((local-2)/22.))
     plot[s]|=(local<=0.)
-    supports[s][local<=.5]=level
+    base=(local<=.5)
+    if b['num']==20:
+        base&=z[s]<=286.
+    supports[s][base]=level
     if len(path)>1 and path[0]!=path[-1]:
         fill(drive,LineString(path).buffer(1.),True)
 plot|=box(592.5,414,27.5,32)<=0.
 supports[plot&(box(592.5,414,27.5,32)<=0.)]=0.
+pen=box(909,300.5,14,9)<0.
+supports[pen]=0.
+plot|=pen
 pad(box(467,450,241,145),0.,13)
+pad(box(587,294,32,15),3.*np.clip((305-z)/19.,0,1),17)
 pad(abs(z-450)-7.,0.,16)
-pad(abs(x-544)-5.,8.*clip((306-z)/183.)+5.*clip((90-z)/98.)+2.*clip((z-594)/110.),12)
+pad(abs(x-544)-5.,8.*clip((306-z)/149.)+5.*clip((90-z)/98.)+2.*clip((z-594)/110.),12)
 pad(box(98,363,5,85),3.*clip((436-z)/99.),15)
 pad(box(1104,356,5,97),4.*clip((427-z)/155.),13)
 pad(box(732,474,5,28),0.,11)
 height=np.where(np.isfinite(supports),supports,height)
 covered=np.isfinite(deck)
-height=np.where(covered,np.minimum(height,deck-.5),height)
+height=np.where(covered&~np.isfinite(supports),np.minimum(height,deck-.5),height)
 # A half-step lip keeps the bank closed. The submerged bed remains available
 # to water shading. The bridge is rendered and collides separately.
 height=np.maximum(height,surface+.5-0.5*np.maximum(shore-1.,0.))
@@ -263,7 +292,9 @@ for j,(k,geometry) in enumerate(plan['fields'],1):
     material[crop_index==j]=kinds.get(k,6)
 material[plot]=13
 material[drive]=11
-material[distance(lane==12)<=1.4]=11
+curb=distance(lane==12)
+material[curb<=1.4]=11
+material[(curb<=2.6)&(box(486,450,193,147)<=0.)]=13
 material[lane>0]=lane[lane>0]
 material[covered]=5
 material[wet]=4
@@ -403,6 +434,9 @@ if __name__=='__main__':
               'lots':[],'roads':[],'fields':[],'bridges':bridge_records}
     print(manifest)
     print('Bytes',len(data),'wet',wet.sum(),'deck',covered.sum(),'conflicts',np.count_nonzero(np.isfinite(supports)&(y!=supports)))
-    (ROOT/'land.bin').write_bytes(data)
-    (ROOT/'land.json').write_text(json.dumps(manifest,separators=(',',':')),encoding='utf8')
+    from tempfile import NamedTemporaryFile
+    for name,blob in [('land.json',json.dumps(manifest,separators=(',',':')).encode()),('land.bin',data)]:
+        with NamedTemporaryFile(dir=ROOT,prefix='land-',delete=False) as out:
+            out.write(blob)
+        Path(out.name).replace(ROOT/name)
 

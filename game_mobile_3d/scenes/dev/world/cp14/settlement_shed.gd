@@ -16,7 +16,15 @@ func at(x,y,z,angle:=0.)->void:
 			z+=1.75
 		elif z>30.:
 			z-=17.7
+		elif z==15. or layer=="wear":
+			z-=6.2
 	super.at(x,y,z,angle)
+
+func rails(slot,n,gated:=false,stride:=2.55,omit_start:=false,omit_end:=false):
+	if plotting and n==9 and frame.origin.x==12.:
+		stride=13.8/9.
+		omit_start=true
+	super.rails(slot,n,gated,stride,omit_start,omit_end)
 
 func build(index:int):
 	super.build(index)
