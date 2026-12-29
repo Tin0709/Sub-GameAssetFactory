@@ -13,7 +13,21 @@ var targets={}
 var approached=0
 var visited={}
 
+# Mandatory stops keyed by address. A missing streamed item must fail
+# even when the rest of the room is accessible.
+const FITTINGS={
+	"Laurel-0":["hall","lending_case/library"],
+	"Laurel-1":["lounge","console_radio/receiver"],
+	"Laurel-2":["front","dye_horse/swatch"],
+	"Laurel-3":["kitchen","seed_press/packets"],
+	"Laurel-4":["hall","changing_bench/boots"],
+}
+
 func check_coverage(label):
+	var fitting=FITTINGS.get(label.left(-2),[])
+	if not fitting.is_empty() and not visited.has(fitting[1]):
+		print("OMITTED ",label," ",fitting[1])
+		return false
 	var ok=true
 	for key in targets:
 		if key.get_slice("/",0) in ["chair","bed","sofa","wc","vanity","tub","wardrobe","laundry","fridge","tap","stove"] and not visited.has(key):
@@ -89,6 +103,11 @@ func available(keys):
 	return keys.filter(func(k):return targets.has(k))
 
 func stations(id,b,key):
+	var list=base_stations(id,b,key)
+	if FITTINGS.has(id) and FITTINGS[id][0]==key:list.append(FITTINGS[id][1])
+	return list
+
+func base_stations(id,b,key):
 	match key:
 		"front","bed":
 			if (key=="front")==(id in b.FRONT_BEDS):return ["bed/master","wardrobe/master"]
