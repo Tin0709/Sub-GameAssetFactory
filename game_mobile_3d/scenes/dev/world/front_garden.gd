@@ -76,13 +76,11 @@ static func plant(k):
 					for side_shoot in [-1,1]:
 						var tip=foot+Vector3(side_shoot*.044,0,.047)
 						var turn=side_shoot*PI*.5
-						# The white cluster at 59 cm has asymmetric roots. Turn
-						# end groups across the strip and shift their long side
-						# back into the soil. Leave central groups untouched.
-						if kind==3 and absf(tip.x-x)+.390+.045>w*.5-.116:
-							turn=0.
-							tip.z=z-.068
-							tip.x=x+clampf(tip.x-x,-w*.5+.116+.196+.032,w*.5-.116-.269-.032)
+						if kind==3:
+							var centre=Vector3(x,.039,z)
+							var fit=fit_daisy(k.transform.translated_local(centre),tip-centre,turn,w*.5-.116)
+							tip=centre+fit[0]
+							turn=fit[1]
 						k.tray_planting.append([tip,0 if kind==2 else 2,h+.203+side_shoot*.066,turn])
 				continue
 			k.box(u,h*.5,.0,span*.875,h,.602,"3e592e" if kind!=4 else "354e37",0)
@@ -107,6 +105,26 @@ static func plant(k):
 		blooms(k,0,2.147,.158,"dc765a" if side>0 else "ebce71",side)
 		k.end_item()
 	k.at(0,0,0)
+
+# At 59 cm high the white cluster's feet span [-.196,.269] x
+# [-.312,.390] m. Try the original then mirrored orientation before
+# turning across the strip. Evaluate on the actual contact texel.
+static func fit_daisy(frame:Transform3D,tip:Vector3,yaw:float,edge:float)->Array:
+	var inverse:=frame.affine_inverse()
+	for turn in [yaw,-yaw,0.,PI]:
+		var across=turn==0. or turn==PI
+		var offset:=tip
+		if across:offset.z=-.039 if turn==0. else .039
+		var p:=frame*offset
+		var q:=inverse*Vector3((floorf(p.x*16.)+.5)/16.,p.y,(floorf(p.z*16.)+.5)/16.)
+		var lo:=Vector3(-.196,0,-.312).rotated(Vector3.UP,turn)
+		var hi:=Vector3(.269,0,.390).rotated(Vector3.UP,turn)
+		var reach:=(q+lo).abs().max((q+hi).abs())
+		if reach.x<=edge and reach.z<=.3705:return [offset,turn]
+	# No orientation fits at this anchor. Point the short side outwards
+	# and reserve half a texel diagonally for the final snap.
+	var limit:=edge-.312-.045
+	return [Vector3(clampf(tip.x,-limit,limit),0,tip.z),-signf(tip.x)*PI*.5]
 
 static func blooms(k,x,h,z,tone,phase):
 	for i in 4:
