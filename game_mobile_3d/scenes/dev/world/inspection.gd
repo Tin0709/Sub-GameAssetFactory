@@ -930,6 +930,9 @@ const GREEN_WALK={
 func run(w,path):
 	await wait_frames(14)
 	w.get_node("Interface").hide()
+	if "rim_probe" in w.args:
+		await preload("rim_probe.gd").new().run(self,w,path)
+		return
 	if "finch_fade" in w.args:
 		mill_camera(w,"finch_foot")
 		var shop=w.street.plan.station

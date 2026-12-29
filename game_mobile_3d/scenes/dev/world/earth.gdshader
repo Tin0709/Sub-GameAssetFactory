@@ -338,7 +338,7 @@ void fragment(){
  float recess=0.;
  float lip=0.;
 #ifdef SOD_TURN
- vec2 sod_normal=vec2(0.);
+ vec3 sod_normal=n;
 #endif
 #ifdef HOMESTEAD
  float bank_cover=0.;
@@ -388,16 +388,19 @@ void fragment(){
     }
 #endif
 #ifdef SOD_TURN
-    // Round only the exposed top two texels toward the lower neighbour.
-    // Use the four survey trits, never a cell edge or a screen derivative.
     if(bank && n.y>.98){
-       vec4 slope=vec4(1.)-smoothstep(vec4(.02),vec4(.159),rim);
-#ifdef SOD_FIT
-       sod_normal=(slope.yw-slope.xz)*(.34*fade);
-#else
-       sod_normal=(slope.yw-slope.xz)*(.48*fade);
-#endif
        ao*=1.-.12*recess;
+       // Only one edge of each opposing pair can reach a pixel on a
+       // metre tile. Retain both axes at corners and leave flats alone.
+       if(outside<.159 && fade>0.){
+          vec2 slope=vec2(1.)-smoothstep(vec2(.02),vec2(.159),min(rim.xz,rim.yw));
+#ifdef SOD_FIT
+          vec2 turn=sign(at-.5)*slope*(.34*fade);
+#else
+          vec2 turn=sign(at-.5)*slope*(.48*fade);
+#endif
+          sod_normal=normalize(n+vec3(turn.x,0.,turn.y));
+       }
     }
 #endif
  }
@@ -1723,7 +1726,11 @@ void fragment(){
  vec4 sample_soil=vec4(0.);
  if(replace_ground){
    sample_soil=textureGrad(soil_tiles,vec3(local_uv*soil_scale,float(tile)),dx,dy);
+#ifdef SOD_TURN
+   NORMAL=mat3(VIEW_MATRIX)*sod_normal;
+#else
    NORMAL=mat3(VIEW_MATRIX)*n;
+#endif
    ALBEDO=sample_soil.rgb;
 #ifdef ZIP_SOIL
    ROUGHNESS=sample_soil.a;
@@ -1754,11 +1761,6 @@ void fragment(){
    if(tile<=2 || tile==4 || tile==12){
       ROUGHNESS=.71;
       SPECULAR=.39;
-   }
-#endif
-#ifdef SOD_TURN
-   if(bank && n.y>.98 && code>0. && code<243.){
-      NORMAL=mat3(VIEW_MATRIX)*normalize(n+vec3(sod_normal.x,0.,sod_normal.y));
    }
 #endif
    if(meadow || farmland || ledged)ALBEDO*=mix(1.,ao,.79)+lip*.039;
