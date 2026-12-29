@@ -6,6 +6,9 @@ const Mill=preload("mill_gardens.gd")
 const Laurel=preload("laurel_gardens.gd")
 const Elm=preload("elm_gardens.gd")
 const Park=preload("park_gardens.gd")
+const Heritage=preload("heritage_gardens.gd")
+const LegacyHouse=preload("../../architecture/creek/residential.gd")
+const Holloway=preload("../../architecture/creek/farmhouse.gd")
 const SITES={"Oak-1":Bowen,"Oak-2":Oak,"Oak-3":Oak,
 	"Oak-4":Oak,"Oak-5":Oak,"Oak-6":Oak,
 	"Mill-0":Mill,"Mill-1":Mill,"Mill-2":Mill,"Mill-3":Mill,"Mill-4":Mill,
@@ -13,9 +16,22 @@ const SITES={"Oak-1":Bowen,"Oak-2":Oak,"Oak-3":Oak,
 	"Elm-0":Elm,"Elm-1":Elm,"Elm-2":Elm,"Elm-3":Elm,"Elm-4":Elm,
 	"Elm-5":Elm,"Elm-6":Elm,"Elm-7":Elm,"Elm-8":Elm,"Elm-9":Elm,
 	"Park-1":Park,"Park-2":Park,"Park-3":Park,"Park-4":Park,
-	"Six-1":Park,"Six-2":Park,"Six-3":Park,"Six-4":Park}
+	"Six-1":Park,"Six-2":Park,"Six-3":Park,"Six-4":Park,
+	"SF-01":Heritage,"SF-02":Heritage,"SF-03":Heritage,"SF-10":Heritage}
+
+static func family(id):
+	if id=="SF-10":return "Holloway"
+	if id.begins_with("SF-"):return LegacyHouse.NAMES[id.right(2).to_int()-1]
+	return preload("../homestead.gd").recipe(id)[0]
+
+static func build_preview(b,id):
+	if id.begins_with("SF-"):b.build(id.right(2).to_int()-1)
+	else:b.build_lot(id)
 
 static func curb_for(id):
+	if id=="SF-10":return 24.
+	if id=="SF-03":return 17.
+	if id in ["SF-01","SF-02"]:return 18.
 	if id.begins_with("Park-"):return 19.
 	if id.begins_with("Six-"):return 17.
 	if id.begins_with("Elm-"):return [14.,14.,14.,14.,13.,13.,13.,13.,23.,22.][id.get_slice("-",1).to_int()]
@@ -24,14 +40,15 @@ static func curb_for(id):
 	return 24.
 
 static func create_home(id):
+	if id=="SF-10":return Holloway.new()
+	if id.begins_with("SF-"):return LegacyHouse.new()
 	if id in ["Oak-4","Six-4","Ridge-7"]:return preload("yard_hall.gd").new()
 	return preload("yard_home.gd").new()
 
-static func furnish(kit,trees,house,curb,in_world):
-	var id=house.address
+static func furnish(kit,trees,house,curb,in_world,id):
 	var yard=SITES[id].new()
 	if id=="Oak-1":
 		yard.plant(kit,trees,in_world)
 		return Vector2(8.01,3.92)
-	yard.install(kit,trees,house,curb,in_world)
+	yard.install(kit,trees,house,curb,in_world,id)
 	return Vector2(yard.drive_x,yard.drive_w)

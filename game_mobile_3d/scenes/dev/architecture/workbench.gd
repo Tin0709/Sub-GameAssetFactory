@@ -226,7 +226,7 @@ func setup(owner):
 
 const CountyHomes=preload("../world/homestead.gd")
 func yard_title(lot):
-	return CountyHomes.recipe(lot)[0]+"   ·   Sân vườn riêng"
+	return preload("../world/cp14/garden_sites.gd").family(lot)+"   ·   Sân vườn riêng"
 
 func open_yard(lot):
 	remember()
@@ -612,8 +612,7 @@ func filter_list(query:String):
 	# Only the picker needs them. Keep saved camera and feedback IDs intact.
 	var yards={}
 	for lot in lab.YARD_STUDIES:
-		if catalog.has("cp12:"+lot):
-			yards["yard:"+lot]=["Sân vườn · Xem riêng",yard_title(lot)]
+		yards["yard:"+lot]=["Sân vườn · Xem riêng",yard_title(lot)]
 	yards.merge(catalog)
 	catalog=yards
 	for id in catalog:
@@ -622,7 +621,7 @@ func filter_list(query:String):
 		var lot=id.trim_prefix("cp12:").trim_prefix("yard:")
 		var cp12=CountyHomes.LOTS.has(lot) or CountyHomes.CIVIC.has(lot)
 		var style=CountyHomes.recipe(lot)[1] if cp12 else ""
-		if is_yard:style+=" "+lot+" "+Route.county_group(lot)
+		if is_yard:style+=" "+lot+(" Nông nghiệp" if lot=="SF-10" else " Nhà dân")
 		if Route.VALLEY.has(lot):style+=" Nhà máy điện "+CountyHomes.recipe(lot)[0]
 		if county_only and (not cp12 or (county_scope!="" and Route.county_group(lot)!=county_scope)):continue
 		if q!="":

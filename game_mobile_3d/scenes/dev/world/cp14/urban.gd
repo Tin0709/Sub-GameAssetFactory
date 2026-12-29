@@ -240,8 +240,11 @@ func _works():
 	_slab(-6.2,6.3,10.32,18.9,"a08c6a")
 	_slab(-2.6,2.62,18.9,27.92,"ae956e")
 	_site("SF-10")
-	_walk(-.88,.92,8.64,15.05,true)
-	_drive(7.8,3.96,5.5,17.4,"a49a86")
+	if p.settlement.garden_enabled("SF-10"):
+		_plot("SF-10",24.)
+	else:
+		_walk(-.88,.92,8.64,15.05,true)
+		_drive(7.8,3.96,5.5,17.4,"a49a86")
 	_site("Farm-F")
 	_slab(-10.2,8.7,4.627,12.144,"a48e6b",.013)
 	# Two gravel wheel paths on a single loading apron, taper to the farm lane.
@@ -267,6 +270,14 @@ func _works():
 	for j in 6:_slab(7.1,8.21,1.97+j*.92,2.694+j*.92,"aa9472")
 	for j in 6:_slab(1.18+j*.98,1.99+j*.98,6.52,7.39,"aa9472")
 
+func _plot(id,distance):
+	var site=preload("yard_frame.gd").new()
+	site.install(p,id)
+	var trees=[]
+	var drive=preload("garden_sites.gd").furnish(site,trees,buildings[id],distance,true,id)
+	site.close(trees)
+	return drive
+
 func _homes(r,roads):
 	var b=buildings[r.id]
 	_site(r.id)
@@ -287,11 +298,7 @@ func _homes(r,roads):
 			if distance>0.:road_edge=minf(distance,road_edge)
 	if road_edge>r.frontReach+4.:road_edge=r.frontReach
 	if p.settlement.garden_enabled(r.id):
-		var site=preload("yard_frame.gd").new()
-		site.install(p,r.id)
-		var trees=[]
-		var drive=preload("garden_sites.gd").furnish(site,trees,b,road_edge,true)
-		site.close(trees)
+		var drive=_plot(r.id,road_edge)
 		if r.id!="Oak-1":
 			if drive.y>0.:_cut(drive.x,road_edge,drive.y)
 			return

@@ -14,10 +14,10 @@ var sidewalk=true
 var home
 var address:String
 
-func install(kit,tree_list,b,curb,in_world):
+func install(kit,tree_list,b,curb,in_world,id):
 	p=kit
 	home=b
-	address=b.address
+	address=id
 	walk_x=b.entrance
 	picket.p=p
 	g=preload("../../architecture/bowen_privet.gd").new()
@@ -27,17 +27,17 @@ func install(kit,tree_list,b,curb,in_world):
 	grove.surfaces=g.surfaces
 	trees=tree_list
 	edge=curb
-	sidewalk=not address.begins_with("Mill-")
+	sidewalk=not address.begins_with("Mill-") and address!="SF-10"
 	verge=edge-1.83 if sidewalk else edge
 	layout()
-	if in_world and address in ["Mill-3","Laurel-1","Laurel-3","Park-2","Six-2"]:
+	if in_world and address in ["Mill-3","Laurel-1","Laurel-3","Park-2","Six-2","SF-02"]:
 		kit.restore_lawn(11,int(edge)-1)
 	if not in_world and sidewalk:
 		_pavers(0.,edge-.91,23.,1.8,"b9b2a3")
 		if drive_w>0.:p.patch(drive_x,edge+.025,drive_w,.08,"998b7b",.018)
 		# The pavement continues across the driveway, as it does in town.
 	if not in_world and address=="Elm-7":p.patch(0,-16.25,22.,4.5,"686766",.017)
-	if not in_world and not sidewalk:
+	if not in_world and address.begins_with("Mill-"):
 		p.patch(0,edge+.8,22.,1.6,"837b6a",.018)
 		if address in ["Mill-2","Mill-3"]:
 			p.patch(-12. if address=="Mill-2" else 12.,0.,4.,36.,"9d7850",.017)

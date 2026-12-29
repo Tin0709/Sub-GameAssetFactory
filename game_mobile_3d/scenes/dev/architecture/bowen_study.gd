@@ -42,7 +42,7 @@ var spawn:Vector3
 
 func open(root,id):
 	parcel=id
-	family=preload("../world/homestead.gd").recipe(id)[0]
+	family=Gardens.family(id)
 	lab=root
 	camera=lab.camera
 	get_viewport().msaa_3d=Viewport.MSAA_4X
@@ -58,7 +58,7 @@ func open(root,id):
 	presentation.begin(self)
 	home=Gardens.create_home(id)
 	add_child(home)
-	home.build_lot(id)
+	Gardens.build_preview(home,id)
 	spawn=Vector3(home.entrance,.05,minf(12.4,Gardens.curb_for(id)-2.75))
 	home.param("finish_mode",2)
 	home.param("reveal_mode",2)
@@ -77,7 +77,7 @@ func open(root,id):
 	lawn.mesh.size=Vector3(220.,.19,220.)
 	lawn.position.y=-.105
 	if "--bare-bowen" not in OS.get_cmdline_user_args():
-		Gardens.furnish(p,trees,home,Gardens.curb_for(id),false)
+		Gardens.furnish(p,trees,home,Gardens.curb_for(id),false,id)
 	lawn.material_override.shader=preload("bowen_lawn.gdshader")
 	lawn.material_override.set_shader_parameter("contacts",ImageTexture.create_from_image(p.contacts))
 	p.finish()
@@ -133,7 +133,7 @@ func _controls():
 	lots.add_theme_font_size_override("font_size",14)
 	lots.tooltip_text="Đổi sân và giữ góc xem cùng thời điểm trong ngày"
 	for lot in Gardens.SITES:
-		lots.add_item(lot+"  ·  "+preload("../world/homestead.gd").recipe(lot)[0])
+		lots.add_item(lot+"  ·  "+Gardens.family(lot))
 		lots.set_item_metadata(lots.item_count-1,lot)
 		if lot==parcel:lots.select(lots.item_count-1)
 	lots.item_selected.connect(func(index):
@@ -207,9 +207,12 @@ func shot(i):
 	yaw=config[2]
 	pitch=config[3]
 	distance=config[4]
-	if family!="Bowen" and Gardens.curb_for(home.address)>18. and mode in [0,4]:
+	if family!="Bowen" and Gardens.curb_for(parcel)>18. and mode in [0,4]:
 		pivot.z=5.8
 		distance=54.
+	if parcel=="SF-10" and mode in [0,4]:
+		pivot.z=1.1
+		distance=65.
 	if i==5:camera.set_perspective(26.231283,.04,320.)
 	else:frame_inspection()
 	show_preset()
