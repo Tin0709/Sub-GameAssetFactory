@@ -57,6 +57,35 @@ static func open(w,id:String):
 	tree.scene_changed.connect(_inspect.bind(tree,mark),CONNECT_ONE_SHOT)
 	w.back_to_lab()
 
+static func _county_gate(s):
+	# The CP09 lab omits the break in the eastern fence found in CP13/14.
+	# Swap in the county-access kit on this temporary pad only, so the extra
+	# "mill_east" rail is selectable without changing existing Lab reviews.
+	var p=s.plan
+	var old=p.homes[11]
+	if old.county_access:return
+	var placement=old.transform
+	var shadows=s.practicals.shadows
+	var enabled=s.practicals.enabled
+	s.practicals.free()
+	old.free()
+	var shed=preload("../../architecture/creek/tool_shed.gd").new()
+	p.add_child(shed)
+	shed.transform=placement
+	shed.county_access=true
+	shed.build(11)
+	shed.condition(p.market.aged)
+	shed.param("finish_mode",p.market.finish_mode)
+	shed.param("reveal_mode",p.market.cover.mode)
+	p.homes[11]=shed
+	s.practicals=preload("../../architecture/creek/practicals.gd").new()
+	p.add_child(s.practicals)
+	s.practicals.register([p.market,p.station]+p.homes)
+	s.practicals.shadows=shadows
+	s.practicals.enabled=enabled
+	s.select_house(11)
+	s.lighting()
+
 static func _inspect(tree,mark):
 	var lab=tree.current_scene
 	if not lab or lab.scene_file_path!=LAB or not lab.workbench:return
@@ -69,6 +98,7 @@ static func _inspect(tree,mark):
 		ui.toast("Không có công trình "+mark.id+" trong chế độ Lab này.")
 		return
 	ui.nav.go(place)
+	if place=="house11":_county_gate(lab.street)
 	lab.lighting.east_west=mark.east
 	lab.lighting.set_minutes(mark.minutes)
 	if lab.street.plan.market.aged!=mark.aged:lab.street.command("age")

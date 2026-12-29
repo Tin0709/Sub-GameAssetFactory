@@ -34,7 +34,7 @@ func go():
 		verify(Bridge.nearest(current_scene)==r.id,"Nearest "+r.id)
 	verify(entries.size()==92,"Count")
 	print("CHECK CP14 addresses ",entries.size())
-	for id in ["SF-06","SV-T","SF-15"]:
+	for id in ["SF-06","SV-T","SF-15","SF-14","SF-12"]:
 		if not await trip(id,entries):break
 	if errors==0:
 		for file in ["furniture/reviews.json","furniture","last.json"]:
@@ -55,6 +55,17 @@ func trip(id,entries):
 	w.cycle_state()
 	await frames(9)
 	var pos=w.street.player.position
+	if id=="SF-14":
+		w.set_camera(2)
+		w.fly=pos+Vector3(1.2,15.47,1.4)
+		w.street.orbit=.742
+		w.street.pitch=.48
+		w.street.zoom=.869
+		w.sunpath()
+	var lens=w.lens_id
+	var aim=Vector3(w.street.orbit,w.street.pitch,w.street.zoom)
+	var fly=w.fly
+	var east=w.lighting.east_west
 	var aged=w.street.plan.market.aged
 	var b=w.hud.get_node_or_null("CP14Furniture")
 	if not verify(b and w.get_meta("review_dir","")==directory,"Button and sandbox"):return false
@@ -63,7 +74,9 @@ func trip(id,entries):
 	await frames(5)
 	var ui=current_scene.workbench
 	if not verify(ui and ui.inspector and ui.nav.directory==directory,"Lab and sandbox"):return false
+	verify(current_scene.lighting.minutes==1173 and current_scene.lighting.east_west==east,"Lab clock "+id)
 	var panel=ui.inspector
+	if id=="SF-12":verify("house11/creek.railrun/mill_east" in panel.catalog.items,"County fence")
 	var key=Bridge.destination(id)
 	for k in entries:verify(ui.nav.entries().has(k),"Route "+k)
 	verify(panel.catalog.directory==directory.path_join("furniture"),"Isolated history")
@@ -83,5 +96,8 @@ func trip(id,entries):
 	if not verify(w and w.scene_file_path==Bridge.WORLD and w.compact,"Return"):return false
 	verify(w.street.player.position.distance_to(pos)<.12,"Position "+str(pos)+" -> "+str(w.street.player.position))
 	verify(w.lighting.minutes==1173 and w.street.plan.market.aged==aged,"Clock and state "+id)
-	print("CHECK return ",id," ",w.street.player.position," ",w.lighting.minutes," ",aged)
+	verify(w.lighting.east_west==east and w.lens_id==lens,"Sun and lens "+id)
+	verify(Vector3(w.street.orbit,w.street.pitch,w.street.zoom).is_equal_approx(aim),"View "+id)
+	if lens==2:verify(w.fly.is_equal_approx(fly),"Fly "+id)
+	print("CHECK return ",id," lens ",lens," east ",east," ",w.street.player.position," ",w.lighting.minutes," ",aged)
 	return true
