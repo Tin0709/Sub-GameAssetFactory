@@ -29,6 +29,10 @@ func check_clouds(w,row):
 		check_value("moving field",mat.get_shader_parameter("clouds_enabled"),row.clouds[0])
 		check_value("weather",mat.get_shader_parameter("cloud_shape"),row.clouds[1])
 		check_value("synchronized",mat.get_shader_parameter("cloud_time"),drift.elapsed)
+	if w.valley and w.valley.flora.deadwood and drift.harvest.has(w.valley.flora.canopy_mat):
+		var bark=w.valley.flora.deadwood
+		check_value("fallen timber under shared sky",drift.harvest.has(bark),true)
+		check_value("fallen timber daylight",bark.get_shader_parameter("field_sun"),w.valley.flora.canopy_mat.get_shader_parameter("field_sun"))
 	var sun=drift.projector
 	if sun.available() and "moving_only" not in w.args:
 		check_value("sun patch",sun._weight,row.clouds[2])

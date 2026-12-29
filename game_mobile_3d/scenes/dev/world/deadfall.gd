@@ -38,9 +38,14 @@ func _init():
 	# bind this shader to the shared atmospheric volume.
 	mat.shader=Shader.new()
 	mat.shader.code="""shader_type spatial;
+#include "res://materials/harvest_light.gdshaderinc"
 uniform sampler2D bark:source_color,filter_nearest_mipmap,repeat_enable;
 void fragment(){
 	ALBEDO=texture(bark,UV).rgb*COLOR.rgb;
+	if(!IN_SHADOW_PASS && clouds_enabled && field_sun.w>0.){
+		vec3 world_pos=(INV_VIEW_MATRIX*vec4(VERTEX,1.)).xyz;
+		ALBEDO*=harvest_light(world_pos,mat3(INV_VIEW_MATRIX)*NORMAL);
+	}
 	ROUGHNESS=1.;
 }"""
 	mat.set_shader_parameter("bark",ImageTexture.create_from_image(sheet))
