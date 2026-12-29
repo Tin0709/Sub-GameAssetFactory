@@ -198,7 +198,7 @@ func lighting()->void:
 	valley_end=env.fog_depth_end
 	last_shift=-1.
 	last_drop=-1.
-	lab.lighting.sun.directional_shadow_max_distance=132. if lens==2 else 58.
+	lab.lighting.sun.directional_shadow_max_distance=lab.flight_shadow_distance if lens==2 else 58.
 	if lab.look:lab.look.sync()
 	# The finish can rotate the key light. Read its final axis only now.
 	var viewer=terrain.flora.viewer

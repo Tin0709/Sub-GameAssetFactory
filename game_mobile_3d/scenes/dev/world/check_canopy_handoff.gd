@@ -89,6 +89,7 @@ func run():
 		for minute in [420,720,990,1170,1320]:
 			w.set_hour(minute)
 			await process_frame
+			if lens==2 and not is_equal_approx(w.lighting.sun.directional_shadow_max_distance,w.flight_shadow_distance):failures+=1
 			var expected=w.meadow_profile.leaf_gain(minute/60.)
 			var distant=[cards]
 			if w.valley.backdrop:distant.append(w.valley.backdrop.firs)

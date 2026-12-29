@@ -659,7 +659,7 @@ func sync():
 		env.set(keys[k],row.sky[k])
 	env.adjustment_color_correction=Palette
 	if wide:
-		sun.directional_shadow_max_distance=132. if level.lens_id==2 else 73.
+		sun.directional_shadow_max_distance=level.flight_shadow_distance if level.lens_id==2 else 73.
 		var sky=env.sky.sky_material
 		sky.set_shader_parameter("sun_axis",sun.global_basis.z)
 		sky.set_shader_parameter("forest_irradiance",true)

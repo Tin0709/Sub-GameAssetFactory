@@ -31,6 +31,8 @@ var biome_graphics=preload("res://assets/graphics/biomes/forest_reference.tres")
 @export var grass_shade_enabled:=true
 ## Additional open-sky return on sheltered tips and woodland soil.
 @export_range(0.,1.,.01) var understory_sky:=.65
+## Flight only. Leave room for the fade before distant tree cards take over.
+@export_range(100.,210.,1.) var flight_shadow_distance:=168.
 ## Compensate for larger shadow texels on low or distant gameplay views.
 @export_range(0.,1.,.01) var shadow_span_compensation:=1.
 ## Narrow the high-sun filter on compact views, retaining the wide-view floor.
