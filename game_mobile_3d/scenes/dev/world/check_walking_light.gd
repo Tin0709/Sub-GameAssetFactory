@@ -113,6 +113,7 @@ func check_homes(w):
 	# Street ground and lawns read separate atlases. Verify actual lawn
 	# texels around each rotated foundation, across tile joins as well.
 	var survey=w.valley.mat.get_shader_parameter("survey").get_image()
+	var supports=0
 	var contacts=0
 	for row in s.plan.yards:
 		var house=row[2]
@@ -129,6 +130,22 @@ func check_homes(w):
 				var uv=(Vector2(cell.g8,cell.b8)+point-point.floor())*preload("plot_shade.gd").PITCH
 				assert(atlas.get_pixelv(Vector2i(uv)).r>.2,house.address+" missing foundation shade")
 				contacts+=1
+		if house.address not in house.LOTS:continue
+		for part in house.solid.get_children():
+			if not part.shape is BoxShape3D:continue
+			var extent:Vector3=part.shape.size
+			if maxf(extent.x,extent.z)>.64 or extent.y<.5:continue
+			if part.position.y-.5*extent.y>.08 or part.position.y+.5*extent.y<.1:continue
+			if part.position.z<=house.depth+.1 or part.position.z>house.depth+house.spec[6][2]+.1:continue
+			var anchor:Vector3=house.transform*part.position
+			var foot=Vector2(anchor.x,anchor.z)
+			var tile=survey.get_pixelv(Vector2i(foot.floor())-w.valley.offset)
+			if tile.r8<20 or tile.r8>27:continue
+			var texel=(Vector2(tile.g8,tile.b8)+foot-foot.floor())*preload("plot_shade.gd").PITCH
+			assert(atlas.get_pixelv(Vector2i(texel)).r>.48,house.address+" missing post shade")
+			supports+=1
+	print("WALK porch supports ",supports)
+	assert(supports>0)
 	assert(contacts>0)
 	print("WALK foundation contacts ",contacts)
 	var values=atlas.get_data()
