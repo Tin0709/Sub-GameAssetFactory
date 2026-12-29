@@ -134,6 +134,8 @@ func setup(version:String):
 	top=read().to_float32_array()
 	redbud=mode=="World" and survey.has("canoe_trail") and "bare_swing" not in OS.get_cmdline_user_args()
 	if redbud:preload("swing.gd").tread(self)
+	if mode=="World" and "bare_bishop" not in OS.get_cmdline_user_args():
+		seed_bishop()
 	if mode=="World" and "bare_grist" not in OS.get_cmdline_user_args():
 		preload("grist.gd").approach(self)
 	var noise:=PackedByteArray()
@@ -767,6 +769,33 @@ func upload_survey(plan):
 					park.set_shader_parameter(key,mat.get_shader_parameter(key))
 			for param in ["lawn","shade","seed_head","loam","bedrock","ink_strength","plate_scale","relief"]:
 				park.set_shader_parameter(param,mat.get_shader_parameter(param))
+
+# Bishop Hill. Blue is unused on this dry fallow. Share one byte between
+# ground paint and growth without changing the survey, heights or row seeds.
+func seed_bishop():
+	for x in range(-525,-224):
+		var i:=index(x,-384)
+		var wave:=sin(x*.059)*.61+sin(x*.134)*.27
+		var rim:=minf(smoothstep(-510.,-470.,x),1.-smoothstep(-290.,-240.,x))
+		for z in range(-384,-257):
+			var at:=3*i
+			var height:=top[i]
+			i+=span.x
+			if land[at]!=17:continue
+			var tuft:=sin(z*.21+x*.11)*.38+cos(x*.24-z*.13)*.26
+			var h:=height+wave*.55+tuft*.46
+			var shoulder:=smoothstep(14.2,17.6,h)
+			var toe:=1.-smoothstep(2.8,5.6,h)
+			var edge:=minf(absf(h-7.1),absf(h-12.4))
+			var band:=1.-smoothstep(.28,2.13,edge+.46*wave+.73*tuft)
+			# A narrow head widens into a wet toe. Leave an unbroken strip
+			# of loam over the crest and soften the two tapered ends.
+			var drainage:=smoothstep(-344.,-280.,z)
+			var wash:=absf(x+368.+(z+310)*.41+sin(z*.11)*6.)
+			var swale:=(1.-smoothstep(2.,9.+drainage*15.+wave*4.,wash))*smoothstep(-350.,-318.,z)
+			var patch:=smoothstep(.31,.94,tuft+.44*sin(x*.064-z*.09)+.76*(1.-rim))
+			var cover:=maxf(maxf(shoulder,toe),maxf(band,swale))
+			land[at+2]=roundi(255.*maxf(cover,patch))
 
 func index(x,z)->int:
 	return clampi(floori(z)-offset.y,0,span.y-1)*span.x+clampi(floori(x)-offset.x,0,span.x-1)

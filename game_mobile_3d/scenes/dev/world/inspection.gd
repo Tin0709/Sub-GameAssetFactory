@@ -298,6 +298,13 @@ func pose(w,entry):
 	w.street.pitch=-asin(diff.normalized().y)
 	w.valley.refresh(w.fly,true)
 const MILL_BLOCK={
+	"bishop_air":[-401.,158.,-220.,-381.,10.,-319.],
+	"bishop_far":[-521.,34.,-360.,-347.,8.,-305.],
+	"bishop_down":[-452.,20.61,-364.,-418.,8.,-313.],
+	"bishop_eye":[-440.,12.11,-318.,-427.,10.,-317.],
+	"bishop_jade":[-399.,0.,-316.],
+	"bishop_row":[-291.,12.61,-324.,-335.,9.,-316.],
+	"bishop_up":[-390.,4.11,-285.,-402.,10.,-321.],
 	"switch_stop":[-557.,2.85,-290.,-559.,.73,-285.],
 	"switch_under":[-559.,-.32,-280.,-559.4,.05,-284.2],
 	"switch_deck":[-569.,1.77,-270.,-559.,1.21,-285.],
@@ -4010,6 +4017,7 @@ func measure(w,path):
 			shots=["corner","rear","parking","front","walk","bay"]
 			if "ridge_flight" in w.args:shots=["grist_stream","grist_walk"]
 			if "ridge_cost" in w.args:shots=["grist_stream","grist_walk","grist_air","grist_jade","rake_side","swing_creek","pit_face","street_ref","rake_meadow"]
+			if "bishop_cost" in w.args:shots=["bishop_eye","bishop_jade","bishop_air","bishop_far"]
 			if "switch_cost" in w.args:shots=["switch_ford","switch_run","switch_bend","switch_air"]
 			if "den_cost" in w.args:shots=["willow_den","willow_pool","willow_spit","willow_jade"]
 			if "sump_cost" in w.args:shots=["sump_eye","sump_pool","sump_bank","sump_jade"]

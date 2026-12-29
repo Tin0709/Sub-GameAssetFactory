@@ -1902,6 +1902,12 @@ void fragment(){
    }
 #endif
 #ifdef HOMESTEAD
+   // Bishop's grassed waterways and contour strips use the meadow atlas.
+   if(k==17 && p.z<0. && loc.b>0. && n.y>.9){
+      float hay=smoothstep(.02,.94,loc.b+.23*broad+.29*mottled);
+      vec3 sod=textureGrad(soil_tiles,vec3(local_uv*soil_scale,soil_alt?1.:0.),dx,dy).rgb;
+      ALBEDO=mix(ALBEDO,sod*vec3(1.28,1.,.85),hay*.90);
+   }
    // Leave the centre of the farm turning lane straw-coloured. Only
    // level edges adjoining green pasture or standing corn grow inward.
    if(k==19 && n.y>.98 && stamped.a<.7 && !driveway){

@@ -1193,7 +1193,12 @@ func seed_strip(key:Vector2i,state:Array,rows:int=10):
 				if sloped:p.y=height_at(p.x,p.z)-.04
 			elif k==16:k=0 if choice<.2 else 4
 			elif k==17:
-				if choice>.27:continue
+				if choice>.27:
+					# Reuse the location jitter so adjoining cells retain their RNG stream.
+					if blades and z<0 and choice<.27+.47*pixels[3*idx+2]/255. and cut<.35:
+						if state.size()==3:state.append({})
+						viewer.tuft(state[3],14 if choice>.58 else 4,p,.68+choice,p.x*7.+p.z,false,0,1.,0,0,17)
+					continue
 				k=5 if choice<.16 else 4
 			elif k==18:
 				k=11 if choice>.94 else 14 if choice>.22 else 2
