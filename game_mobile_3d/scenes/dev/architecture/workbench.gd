@@ -222,6 +222,14 @@ func setup(owner):
 	place()
 
 const CountyHomes=preload("../world/homestead.gd")
+func open_countryside():
+	var folder=ProjectSettings.globalize_path("res://").path_join("../../GameAssetFactory-CP13/game_mobile_3d").simplify_path()
+	if not FileAccess.file_exists(folder.path_join("scenes/dev/world/cp14/layout.json")):
+		toast("Không tìm thấy The Creek CP14 trong GameAssetFactory-CP13")
+		return
+	var args=["--path",folder,"res://scenes/dev/architecture/ArchitectureLab.tscn","--","--creek","--cp14"]
+	if OS.create_process(OS.get_executable_path(),PackedStringArray(args))<0:toast("Không mở được CP14")
+
 func open_world(lot_id:=""):
 	get_tree().set_meta("cp12_lot",lot_id)
 	if lab.street and lab.street.use_valley_sky():
@@ -474,6 +482,7 @@ func toggle(key,county:=false):
 	if key=="stage":
 		if nav.entries().has("cp12:Mill-0"):
 			button(rows,"CP12   ·   Công trình   /   Chờ duyệt",browse_homes,false,"dest","Chọn công trình để kiểm tra",true)
+		button(rows,"CP14   ·   A Living Countryside   /   1,08 km²",open_countryside,false,"map","Khám phá Sycamore Fork 1996",true)
 		button(rows,"CP11   ·   The Creek   /   3 km²",open_world,false,"map","Mở World Exploration",true)
 		for id in nav.presets():
 			var go_layout=id=="layout"
