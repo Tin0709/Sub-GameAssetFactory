@@ -159,7 +159,14 @@ float root_distance(vec2 local,float byte_code){
  if(q==10.)origin=vec2(.5);
 #endif
  vec2 gap=abs(local-origin);
- return mix(length(gap),max(gap.x,gap.y),.54);
+ float radius=mix(length(gap),max(gap.x,gap.y),.54);
+#ifdef ROOT_CHANNEL
+ // Only one neighbour is sampled. At a tie between two edges the
+ // distance in x + z to either centred neighbour is exactly one.
+ // Taper both sides of that seam without another survey fetch.
+ if(q==10.)radius+=.31*smoothstep(.84,1.,gap.x+gap.y);
+#endif
+ return radius;
 }
 #endif
 #ifdef HOMESTEAD
