@@ -852,6 +852,7 @@ func canopy(key):
 	var brow=map.brow and key.x in [-50,0,50,100] and key.y in [-600,-550,-500]
 	if brow:
 		Brow.vista(groups,trunks)
+	if map.fern_stop and key==Vector2i(100,-400):preload("fern_stop.gd").thin(groups,trunks)
 	if glade:Glade.clear_banks(groups,trunks)
 	if key.y==700 and key.x in [-750,-700] and map.mode=="World" and "bare_hale" not in OS.get_cmdline_user_args():
 		for i in range(trunks.size()-1,-1,-1):

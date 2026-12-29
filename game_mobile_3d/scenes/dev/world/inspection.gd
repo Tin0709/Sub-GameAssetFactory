@@ -298,6 +298,16 @@ func pose(w,entry):
 	w.street.pitch=-asin(diff.normalized().y)
 	w.valley.refresh(w.fly,true)
 const MILL_BLOCK={
+	"fern_inside":[115.98,9.91,-384.83,113.95,9.46,-384.91],
+	"fern_pot":[117.54,9.83,-382.31,116.47,9.32,-383.26],
+	"fern_bag":[116.48,10.08,-384.72,113.74,9.67,-384.92],
+	"fern_entry":[123.5,11.12,-386.5,115.5,10.,-383.5],
+	"fern_hollow":[131.,28.,-375.,115.5,9.,-383.5],
+	"fern_eye":[119.,10.6,-381.,114.5,9.8,-384.],
+	"fern_back":[111.,10.7,-386.,116.,9.6,-382.],
+	"fern_jade":[117.5,0.,-382.5],
+	"fern_fork":[167.,2.62,-287.,173.,2.,-279.],
+	"fern_wood":[206.,2.64,-163.,214.,2.4,-153.],
 	"brow_mark":[39.86,37.37,-552.64,39.5,36.59,-554.5],
 	"brow_view":[37.5,36.62,-553.5,-78.,4.,-571.],
 	"brow_entry":[-46.,1.74,-568.,-39.,1.38,-569.],
@@ -4063,6 +4073,7 @@ func measure(w,path):
 			if "ridge_cost" in w.args:shots=["grist_stream","grist_walk","grist_air","grist_jade","rake_side","swing_creek","pit_face","street_ref","rake_meadow"]
 			if "drill_cost" in w.args:shots=["drill_lane","drill_jade","drill_hill"]
 			if "split_pair" in w.args:shots=["slab_foot","slab_side","slab_turn"]
+			if "fern_cost" in w.args:shots=["fern_hollow","fern_eye","fern_jade"]
 			if "brow_cost" in w.args:shots=["brow_air","brow_peak","brow_jade","brow_east"]
 			if "north_cost" in w.args:shots=["north_jade","north_lane","north_air"]
 			if "press_cost" in w.args:shots=["parts_press","parts_vise","parts_pickup"]

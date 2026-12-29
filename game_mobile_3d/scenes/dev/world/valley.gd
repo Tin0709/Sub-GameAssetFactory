@@ -114,6 +114,7 @@ static func cell_path(version:String)->String:
 	return path
 
 var split_walk:=false
+var fern_stop:=false
 var brow:=false
 var redbud=false
 var rested_pasture:=false
@@ -141,6 +142,7 @@ func setup(version:String):
 		for surface in [mat,park]:surface.set_shader_parameter("rested_pasture",true)
 	redbud=mode=="World" and survey.has("canoe_trail") and "bare_swing" not in OS.get_cmdline_user_args()
 	split_walk=mode=="World" and "bare_split" not in OS.get_cmdline_user_args()
+	fern_stop=mode=="World" and "bare_fern_stop" not in OS.get_cmdline_user_args()
 	brow=mode=="World" and "bare_brow" not in OS.get_cmdline_user_args()
 	if split_walk:preload("willow_split.gd").tread(self)
 	if redbud:preload("swing.gd").tread(self)
@@ -198,6 +200,7 @@ func setup(version:String):
 			flora.canopy(key)
 	# Leave the forest random stream intact, then overlay just the new tread.
 	if brow:preload("bishop_brow.gd").tread(self)
+	if fern_stop:preload("fern_stop.gd").open_ground(self)
 	for group in batches:
 		pages[group]=mesh_for(batches[group],mat)
 	if mode=="World" and "open_sky" not in OS.get_cmdline_user_args():
