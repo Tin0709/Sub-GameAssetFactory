@@ -424,6 +424,7 @@ func setup(group,mixer,view):
     stream.visible_instance_count=0
     trail.multimesh=stream
     trail.cast_shadow=0
+    fire.set_shader_parameter("flight_batch", true)
     trail.material_override=fire
     add_child(trail)
 
@@ -703,12 +704,12 @@ func draw_flight():
     if age<0.16 and travelled >= 0.0:
         var local_tip=to_local(cursor)
         var rotation=Basis.looking_at(heading)
+        var nose := minf(NOSE_LENGTH, travelled + 0.08)
         for k in (18 if _trail_gain > 0.0 else 1):
             if k > 0 and NOSE_LENGTH + (k-1)*0.115 > travelled: break
             var fade=1.0-age/0.16-k*0.035
             if fade<=0 or (detonated and k<4): continue
             # Keep the point on the swept hit location, with exhaust behind the base.
-            var nose := minf(NOSE_LENGTH, travelled + 0.08)
             var pos=local_tip-heading*(nose*0.5 if k==0 else nose+(k-1)*0.115)
             var width=0.23*fade
             var color := Color("ff7614")

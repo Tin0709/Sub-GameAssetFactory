@@ -1,11 +1,12 @@
 shader_type spatial;
 render_mode unshaded;
 #include "res://materials/mechanic_lab_ground_slam_cover.gdshaderinc"
+uniform bool flight_batch = false;
 uniform bool clipped = false;
 uniform vec3 wave_origin;
 void vertex(){
  // The flight batch tags its first instance. Local -Z faces the target.
- if(COLOR.a > 0.49 && COLOR.a < 0.51 && VERTEX.z < 0.0){
+ if(flight_batch && COLOR.a > 0.49 && COLOR.a < 0.51 && VERTEX.z < 0.0){
   VERTEX.xy = vec2(0.0);
  }
  if(clipped){

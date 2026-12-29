@@ -84,10 +84,12 @@ func run():
 		and rifle.rocket.mm.visible_instance_count>0 and rifle.rocket.stream.visible_instance_count>0, "launch flash")
 	check(rifle.shots == 1 and rifle.ammo == 0 and actors[0]._hit_index == 0, "flight time")
 	p.attack(false)
-	for i in 4: await physics_frame
+	# At 30 m/s this close target is hit by tick eight. Observe the
+	# exhaust immediately after the 72 ms muzzle flash instead.
+	for i in 2: await physics_frame
 	check(not rifle.rocket._flashing and not rifle.rocket.fx.visible
 		and rifle.rocket.stream.visible_instance_count>0, "trail after flash")
-	for i in 16: await physics_frame
+	for i in 18: await physics_frame
 	check(rifle.rocket._dust_enabled and rifle.rocket.ring.visible
 		and rifle.rocket.mm.visible_instance_count<=84, "grounded shockwave")
 	check(rifle.rocket.detonated and rifle.rocket.fx.visible, "blast")
@@ -175,6 +177,13 @@ func run():
 	rocket.launch(Vector3(8,1,8), Vector3(8,1,9), Vector3.BACK, 989)
 	for i in 3: await physics_frame
 	check(rocket.stream.visible_instance_count == 1 and not rocket.detonated, "projectile without trail")
+	var previous: Vector3 = rocket.cursor
+	await physics_frame
+	check(is_equal_approx(previous.distance_to(rocket.cursor) * Engine.physics_ticks_per_second, 30.0),
+		"launcher flight speed")
+	var nose: Transform3D = rocket.stream.get_instance_transform(0)
+	check(rocket.to_global(nose * Vector3(0,0,-0.5)).distance_to(rocket.cursor) < 0.001
+		and nose.basis.z.length() > 1.7 * nose.basis.x.length(), "projectile point tracks swept contact")
 	rocket.explode({"position":Vector3(8,0.2,11),"normal":Vector3.UP}, [])
 	for i in 4:
 		picker.select(i)
