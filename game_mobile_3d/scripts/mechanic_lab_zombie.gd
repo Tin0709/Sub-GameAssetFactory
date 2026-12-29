@@ -301,6 +301,7 @@ var _walk_clip: StringName
 var _knockback := Vector3.ZERO
 var _knockback_deceleration := KNOCKBACK_DECELERATION
 var _blast_push := false
+var _blast_restart_left := 0.0
 var _knockback_control_left := 0.0
 var _death_direction := Vector3.ZERO
 var blast_velocity := Vector2.ZERO
@@ -928,7 +929,18 @@ func _physics_process(delta: float) -> void:
 		pushed = not _knockback.is_zero_approx()
 		travel = _integrate_knockback(delta)
 	if controlled_time > 0.000001:
-		travel += _chase_velocity(controlled_time, in_lab, sample_ai, position_now, current_clip) * (controlled_time / delta)
+		var pursuit := _chase_velocity(controlled_time, in_lab, sample_ai, position_now, current_clip)
+		if _blast_restart_left > 0.0 and _living_state(current_clip) != STAGGER:
+			# Integrate the speed ramp over the unlocked part of this tick.
+			# Never scale the impulse or shorten the authored stagger.
+			var ramp := minf(_blast_restart_left, controlled_time)
+			var lost := ramp * (_blast_restart_left - 0.5 * ramp) / LIVING_LOOP_BLEND
+			_blast_restart_left -= ramp
+			if _gait_requested and is_on_floor():
+				pursuit = pursuit.limit_length(_chase_speed * (1.0 - lost / controlled_time))
+			else:
+				_blast_restart_left = 0.0
+		travel += pursuit * (controlled_time / delta)
 	var was_grounded := is_on_floor()
 	# Commit the complete request once before querying crowd contacts.
 	var requested := Vector3(travel.x, 0.0, travel.z)
@@ -3310,6 +3322,7 @@ func take_hit(amount: int, direction: Vector3, launch_impulse: Vector2 = DEFAULT
 			set_deferred("collision_layer", 0)
 			set_deferred("collision_mask", 0)
 	elif stagger > 0.0:
+		_blast_restart_left = 0.0
 		_blast_push = blast_contact
 		_knockback = direction * launch_impulse.x / (80.0 * _knockback_resistance)
 		_knockback_deceleration = KNOCKBACK_DECELERATION
@@ -3337,6 +3350,8 @@ func take_hit(amount: int, direction: Vector3, launch_impulse: Vector2 = DEFAULT
 					_knockback += carry.limit_length(minf(1.5, speed * scale * 0.25)) * lock_weight
 				_knockback_deceleration = _knockback.length() / push_duration if blast_contact else speed * scale / push_duration
 			_knockback_control_left = maxf(_knockback_control_left, KNOCKBACK_CONTROL_LOCK * lock_weight)
+		if blast_contact and is_instance_valid(_corpse_floor) and _knockback_control_left >= LIVING_LOOP_BLEND:
+			_blast_restart_left = LIVING_LOOP_BLEND
 		_poise -= stagger
 		_poise_recovery_wait = POISE_RECOVERY_DELAY
 		if _poise <= 0.0:
