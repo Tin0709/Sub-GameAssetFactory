@@ -31,6 +31,10 @@ func install(p):
 	for i in range(1,route.size()):tube_run(route[i-1],route[i],.149,HOSE)
 	at(.4,0,1.94)
 	box(0,.059,0,.526,.123,.173,"645239",WOOD)
+	# Ribbed hose protector bears on the timber at the first drop.
+	frame=Transform3D(Basis.looking_at(Vector3(-.07,-.43,1.)),Vector3(.386,.177,2.018))
+	box(0,0,0,.18,.171,.194,"40504a",RIB,.009)
+	for t in [-1,1]:box(0,0,t*.074,.187,.18,.029,"8c8a6d",METAL,.006)
 	at(.43,.622,.631)
 	box(0,0,0,.201,.201,.138,FITTING_COLOR,METAL,.018)
 	box(0,0,.118,.171,.171,.046,"979885",METAL)
@@ -68,11 +72,43 @@ func install(p):
 	for part in find_children("*","GeometryInstance3D",true,false):part.visibility_range_end=84.
 	p.outbreak.visibility_changed.connect(refresh.bind(p.outbreak))
 	refresh(p.outbreak)
+	contact_skids()
 
 func tube_run(a:Vector3,b:Vector3,d:float,c):
 	frame=Transform3D(Basis.looking_at(b-a),(a+b)*.5)
-	box(0,0,0,d,d,a.distance_to(b)+.046,c,PLASTIC,.016)
+	box(0,0,0,d,d,a.distance_to(b)+.087,c,PLASTIC,.016)
 
 func refresh(event):
 	layers.packed.visible=not event.visible
 	layers.story.visible=event.visible
+
+# Only the flat shelf receives contact, with 3 cm of spare ground on its east edge.
+# Four feathered strips share one small surface, culled outside inspection range.
+func contact_skids():
+	var st=SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for row in [[-.62,0.,.081,.72,.17],[.62,0.,.081,.72,.17],[.43,-1.37,.11,.11,.12],[0.,0.,.68,.44,.24]]:
+		var p=Vector3(row[0],.009,row[1])
+		var u=Vector3.RIGHT*row[2]
+		var v=Vector3.BACK*row[3]
+		var a=.21 if row[2]>.5 else .47
+		for i in [0,1,2,0,2,3]:
+			st.set_color(Color(.082,.054,.032,a))
+			st.add_vertex(p+[-u-v,u-v,u+v,-u+v][i])
+		for j in 4:
+			var corner=[-u-v,u-v,u+v,-u+v]
+			for i in [0,1,2,0,2,3]:
+				var d:Vector3=corner[(j+int(i in [1,2]))%4]
+				st.set_color(Color(.082,.054,.032,a if i<2 else 0.))
+				st.add_vertex(p+d+(d.sign()*row[4] if i>=2 else Vector3.ZERO))
+	var shade=StandardMaterial3D.new()
+	shade.vertex_color_use_as_albedo=true
+	shade.shading_mode=BaseMaterial3D.SHADING_MODE_UNSHADED
+	shade.transparency=BaseMaterial3D.TRANSPARENCY_ALPHA
+	shade.cull_mode=BaseMaterial3D.CULL_DISABLED
+	var bed=MeshInstance3D.new()
+	bed.mesh=st.commit()
+	bed.material_override=shade
+	bed.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	bed.visibility_range_end=36.
+	add_child(bed)
