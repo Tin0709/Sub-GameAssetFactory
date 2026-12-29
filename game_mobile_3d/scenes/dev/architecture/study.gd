@@ -145,7 +145,7 @@ func _ready()->void:
 		tree.set_meta("bowen_seen",true)
 		tree.remove_meta("bowen_yard")
 		set_process_unhandled_input(false)
-		for unused in [mill,jade,panel,ground]:unused.free()
+		for unused in [mill,jade,panel.clock,panel,ground]:unused.free()
 		var garden=preload("bowen_study.gd").new()
 		garden.name="Bowen"
 		add_child(garden)
