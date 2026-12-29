@@ -138,6 +138,15 @@ func round_trip(w,b,player,key,route,index_route):
 				await RenderingServer.frame_post_draw
 				var img=root.get_texture().get_image()
 				assert(img.save_jpg(view[0].path_join("%s-%d-%02d.jpg"%[key,phase,index]),.92)==OK)
+				if key=="Slate-P" and v==Vector2(2.69,-1.58) and "--press-orbit" in view:
+					var start_angle=w.street.orbit
+					for step in range(1,13):
+						w.street.orbit=start_angle+TAU*step/12.
+						for settle in 12:await process_frame
+						await RenderingServer.frame_post_draw
+						var frame=root.get_texture().get_image()
+						assert(frame.save_jpg(view[0].path_join("bay-%d-%02d.jpg"%[phase,step]),.92)==OK)
+					w.street.orbit=start_angle
 				index+=1
 			if key=="Pine-T" and v.y<3.4 and absf(b.to_local(player.position).y-10.5)>.095:
 				print("BLOCKED missing deck ",phase," ",v," ",player.position)

@@ -29,6 +29,8 @@ uniform bool cutaway;
 // orthographic view instead of moving a fixed circle over every eave.
 uniform float player_edge=0.;
 uniform float low_prop_radius=.822;
+// Optional half-extents inside the workshop cladding, in store space.
+uniform vec2 bay_inner=vec2(0.);
 #include "res://scenes/dev/architecture/creek/sightline.gdshaderinc"
 uniform sampler2D irradiance : filter_linear, repeat_disable;
 uniform bool use_zones=false;
@@ -208,6 +210,13 @@ void fragment(){
 				float gap=length(q);
 				float span=mix(.67,1.,smoothstep(-.83,.0,q.y));
 				float radius=p.y<walk_height+1.55?low_prop_radius:.822;
+				if(bay_inner.x>0. && p.z<0.){
+					// Keep a narrow shoulder cut on tools between Jade and the wall.
+					float back=smoothstep(.0,1.25,-p.z);
+					float wall=any(greaterThan(abs(p.xz),bay_inner))?1.:0.;
+					radius=mix(radius,mix(.36,1.79,wall),back);
+					span*=mix(1.,mix(.47,1.,wall),back);
+				}
 				float fade=1.-smoothstep(radius,radius+player_edge*span,gap/max(.001,depth));
 				float rank=threshold(FRAGCOORD.xy);
 				if(rank<fade)discard;
