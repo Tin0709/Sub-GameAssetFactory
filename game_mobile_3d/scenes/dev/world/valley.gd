@@ -885,6 +885,7 @@ func show_nature(layer:int):
 	nature_layer=posmod(layer,3)
 	for tile in near.values():set_floor_layer(tile)
 	flora.visible=nature_layer!=2
+	if flora.distant_wheat:flora.distant_wheat.visible=nature_layer==0
 	if flora.distant_corn:flora.distant_corn.visible=nature_layer==0 and flora.corn_style!="old"
 	if backdrop:
 		backdrop.border.visible=nature_layer!=2

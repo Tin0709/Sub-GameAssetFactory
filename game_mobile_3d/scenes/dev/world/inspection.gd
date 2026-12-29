@@ -121,6 +121,9 @@ const GRAIN={
 	"corn":[383,10,382,-24,1.68,1.28],"tassel":[380,-5,380,-8,1.84,1.5],
 	"end":[317,19,388,-8,5.62,1.9],"long":[346,52,422,-16,25.,1.1],
 	"stands":[202,106,208,178,2.18,1.15],"cobs":[202,151,212,149,1.24,1.43],
+	"harvest_view":[258,54,266,-16,39.,1.],
+	"grain_lane":[281,5,256,-8,7.,.8],
+	"grain_flight":[254,29,259,-23,69.,1.],
 	"wheat":[266,13,268,-16,1.63,1.16],"head":[260,-5,259,-8,1.01,.65],
 	"oakes":[-157,458,-265,409,7.63,2.8],"hyde":[-516,99,-563,147,3.14,1.9],
 	"willow":[-538,465,-474,448,4.3,1.48],"rolls":[177.84,462.07,180.5,463.5,1.56,.68]}
@@ -1812,6 +1815,26 @@ func run(w,path):
 		return
 	if "corn_motion" in w.args:
 		await corn_motion(w,path)
+		return
+	if "wheat_pass" in w.args:
+		for key in ["head","wheat","long","harvest_view","grain_lane","grain_flight"]:
+			pose(w,treeline(w,key))
+			await wait_frames(25)
+			for h in [720,1050]:
+				w.set_hour(h)
+				await snap(w,path,key+"-"+str(h))
+			if key in ["head","harvest_view","grain_lane"]:
+				w.cycle_state()
+				await wait_frames(15)
+				await snap(w,path,key+"-aged")
+				w.cycle_state()
+		w.teleport(266.,9.)
+		w.street.orbit=.18
+		w.street.zoom=.76
+		await wait_frames(24)
+		for h in [390,720,1180,1260]:
+			w.set_hour(h)
+			await snap(w,path,"walk-"+str(h))
 		return
 	if "corn_horizon" in w.args:
 		for key in ["maize_rise","long","maize_top","maize_flight","maize_side"]:

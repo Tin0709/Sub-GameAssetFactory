@@ -8,6 +8,7 @@ uniform float corn_wind:hint_range(0.,1.)=1.;
 uniform vec3 hero=vec3(0.,-900.,0.);
 uniform bool follow=false;
 uniform bool aged=false;
+uniform bool wheat=false;
 uniform bool ranged=false;
 uniform vec3 tip_gain=vec3(1.);
 uniform float root_gain=1.;
@@ -58,6 +59,15 @@ void vertex(){
         sway+=corn_wind*(1.-smoothstep(38.,58.,distance_m))*
               (vec2(.057,.026)*gust+vec2(-.021,.037)*flap);
     }
+    if(wheat && INSTANCE_CUSTOM.a<.5){
+        // Lodging follows soil patches across chunks. Push the heads
+        // downwind while keeping the entire planted edge anchored.
+        float lodged=aged?smoothstep(.34,.94,mature)*(.51+.49*seed):0.;
+        VERTEX.y*=1.04-.14*mature-.68*lodged;
+        sway+=vec2(.75,.31)*lodged;
+        dry=aged?.19+.7*mature:dry;
+        mature=.94;
+    }
     VERTEX.xz+=h*(transpose(mat3(MODEL_MATRIX))*vec3(sway.x,0.,sway.y)).xz;
     if(INSTANCE_CUSTOM.a>.5){
         // Mirror only the canopy print. Rows stay aligned across sector edges.
@@ -84,8 +94,8 @@ void vertex(){
     // The solid distant print fills gaps between plants. Keep its
     // reflected brightness near the mixed leaf/soil value at handover.
     if(INSTANCE_CUSTOM.a>.5)corn_tint*=vec3(.78,.82,.87);
-    if(aged && INSTANCE_CUSTOM.a<.5)dry=max(dry,smoothstep(.36,.96,seed));
-    corn_tint*=mix(vec3(1.),vec3(1.64,.82,.61),dry);
+    if(!wheat && aged && INSTANCE_CUSTOM.a<.5)dry=max(dry,smoothstep(.36,.96,seed));
+    corn_tint*=mix(vec3(1.),wheat?vec3(.72,.58,.45):vec3(1.64,.82,.61),dry);
     // A shared up-biased diffuse normal keeps both sides legible in dusk.
     vec3 axis=mat3(MODEL_MATRIX)*NORMAL;
     corn_normal=mat3(VIEW_MATRIX)*(vec3(.07,1.,.14)+axis*(UV2.x<.5?.48:.22));

@@ -86,6 +86,8 @@ var crop_stands=false
 var corn_style="old"
 var corn_mat:ShaderMaterial
 var corn_aged=false
+var wheat_mat:ShaderMaterial
+var distant_wheat
 var distant_corn
 var corn_models={}
 const CORN_STYLES=["old","A","B","C"]
@@ -102,6 +104,7 @@ func cycle_corn():
 const Rows=preload("corn_rows.gd")
 
 func leaf_materials():
+	if wheat_mat:return [mat,canopy_mat,corn_mat,wheat_mat]
 	return [mat,canopy_mat,corn_mat] if corn_mat else [mat,canopy_mat]
 
 func sow(node,rows):
@@ -171,6 +174,7 @@ func private_preview(body):
 			layer.link_ground(ground.get_shader_parameter("fleck"),reach)
 			mat.set_shader_parameter("ranged",reach>=3)
 			if corn_mat:corn_mat.set_shader_parameter("ranged",reach>=3)
+			if wheat_mat:wheat_mat.set_shader_parameter("ranged",reach>=3)
 			# The street survey finishes before Jade and the local viewer exist.
 			if ground.get_shader_parameter("catchment"):
 				layer.link_pasture(ground)
@@ -429,6 +433,13 @@ func setup(m,t):
 		herbs[7]=kit.model(corn_style,corn_mat)
 		corn_models[corn_style]=herbs[7]
 		if "short_corn" not in args:distant_corn=kit.skyline(self,map,corn_mat)
+		if "plain_wheat" not in args:
+			var grain_kit=preload("wheat_kit.gd").new()
+			wheat_mat=corn_mat.duplicate()
+			wheat_mat.set_shader_parameter("wheat",true)
+			wheat_mat.set_shader_parameter("corn_sheet",grain_kit.straw())
+			herbs[6]=grain_kit.heads(wheat_mat)
+			distant_wheat=grain_kit.skyline(self,map,wheat_mat,6)
 	# Gravel breaks the surface only in shallow clusters. The bottom extends
 	# through the bed even at the highest accepted water depth.
 	batch=SurfaceTool.new()
@@ -1229,14 +1240,27 @@ func plant(n,groups,external_pool:float=INF):
 		mm.transform_format=MultiMesh.TRANSFORM_3D
 		var patch=fruiting(id,groups[id][0].origin) if fallen.has(id) and not groups[id].is_empty() else -1
 		mm.mesh=herbs[id] if patch<0 else fallen[id][patch]
-		mm.use_custom_data=wet_stones and id==18
+		mm.use_custom_data=(wet_stones and id==18) or (id==6 and wheat_mat!=null)
 		mm.instance_count=groups[id].size()
 		for i in mm.instance_count:
 			var transform:Transform3D=groups[id][i]
-			mm.set_instance_transform(i,transform)
-			if mm.use_custom_data:
+			if mm.use_custom_data and id==6:
+				var stalk=Rows.pigment(transform.origin,false,true)
+				# Near wheat carries the same soil stress as the horizon.
+				stalk.a=0.
+				# The last drill against the turning strip is thinner.
+				var index=map.index(transform.origin.x,transform.origin.z)
+				var stride=map.span.x
+				if (index<stride or index>=map.top.size()-stride or index%stride==0 or index%stride==stride-1
+						or map.land[3*(index-1)]!=6 or map.land[3*(index+1)]!=6
+						or map.land[3*(index-stride)]!=6 or map.land[3*(index+stride)]!=6):
+					var edge=.61+.36*stalk.r
+					transform.basis=transform.basis.scaled_local(Vector3(edge,.62+.38*edge,edge))
+				mm.set_instance_custom_data(i,stalk)
+			elif mm.use_custom_data:
 				var contact=stone_contact(transform.origin) if is_inf(external_pool) else Color(external_pool-transform.origin.y,1.,0.,0.)
 				mm.set_instance_custom_data(i,contact)
+			mm.set_instance_transform(i,transform)
 		var node=MultiMeshInstance3D.new()
 		node.multimesh=mm
 		node.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF

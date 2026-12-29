@@ -194,7 +194,7 @@ func model(style:String,material):
 
 # Each stand covers up to nine square metres. The two crossed strips and
 # leaf crown share a single mesh, also used by partial rows at the edges.
-func skyline(grove,world,material):
+func skyline(grove,world,material,species:=7):
 	var root=Node3D.new()
 	grove.add_child(root)
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
@@ -212,11 +212,11 @@ func skyline(grove,world,material):
 	used.resize(heights.size())
 	# Scan only hits in the packed survey. Grow up to three metres along
 	# each axis, splitting on terraces, borders and changes of row direction.
-	var hit=land.find(7)
+	var hit=land.find(species)
 	while hit>=0:
 		var i:int=hit/3
 		var crop=hit%3==0
-		hit=land.find(7,hit+1)
+		hit=land.find(species,hit+1)
 		if not crop or used[i]:continue
 		var x:=i%stride
 		var z:=i/stride
@@ -225,13 +225,13 @@ func skyline(grove,world,material):
 		var depth=1
 		for j in range(1,mini(3,stride-x)):
 			var at=i+j
-			if used[at] or land[3*at]!=7 or heights[at]!=heights[i] or (land[3*at+2]>127)!=east_west:break
+			if used[at] or land[3*at]!=species or heights[at]!=heights[i] or (land[3*at+2]>127)!=east_west:break
 			width+=1
 		for row in range(1,mini(3,world.span.y-z)):
 			var clear_row=true
 			for j in width:
 				var at=i+row*stride+j
-				if used[at] or land[3*at]!=7 or heights[at]!=heights[i] or (land[3*at+2]>127)!=east_west:
+				if used[at] or land[3*at]!=species or heights[at]!=heights[i] or (land[3*at+2]>127)!=east_west:
 					clear_row=false
 					break
 			if not clear_row:break
@@ -255,6 +255,7 @@ func skyline(grove,world,material):
 			# Share the same stress field as the close plants on both dates.
 			var pigment=preload("corn_rows.gd").pigment(p,false,true)
 			stand.basis.y*=1.04-.43*pigment.g+.035*pigment.r
+			if species==6:stand.basis.y*=.52
 			mm.set_instance_transform(j,stand)
 			mm.set_instance_custom_data(j,pigment)
 		var patch=MultiMeshInstance3D.new()

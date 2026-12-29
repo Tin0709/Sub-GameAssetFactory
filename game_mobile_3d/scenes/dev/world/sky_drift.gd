@@ -54,7 +54,7 @@ func setup(w):
 		if valley and valley.cover_profile and valley.cover_profile.exterior_clouds>0. and "plain_exteriors" not in w.args:
 			bind_exteriors(w.lots.surfaces)
 		if valley and valley.cover_profile and valley.cover_profile.field_clouds>0.:
-			for surface in [valley.flora.mat,valley.flora.harvest.straw,valley.flora.corn_mat]:
+			for surface in [valley.flora.mat,valley.flora.harvest.straw,valley.flora.corn_mat,valley.flora.wheat_mat]:
 				if surface and surface.shader:
 					harvest.append(surface)
 					recipients.append(surface)

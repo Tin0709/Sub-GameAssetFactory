@@ -34,7 +34,7 @@ func run():
 					if uv[tri[i]].x!=.3125:faults+=1
 				if crop==19 and tri==far and i<24:
 					if maxf(v.x,maxf(a.x,b.x))-minf(v.x,minf(a.x,b.x))<1.:faults+=1
-				if crop==7 and plants[crop].has_meta("far_indices"):
+				if crop in [6,7] and plants[crop].has_meta("far_indices"):
 					for k in [tri[i],tri[i+1],tri[i+2]]:
 						if not Rect2(0,0,1,1).has_point(uv[k]):faults+=1
 					if far.size()!=12:faults+=1
@@ -45,7 +45,10 @@ func run():
 		print("Cereal ",crop," triangles ",full.size()/3," -> ",far.size()/3," faults ",faults-before)
 	if current_scene.valley.flora.corn_mat:
 		faults+=await check_rows(current_scene)
-		faults+=check_horizon(current_scene.valley)
+		faults+=check_horizon(current_scene.valley,7)
+		if current_scene.valley.flora.wheat_mat:
+			faults+=check_horizon(current_scene.valley,6)
+			faults+=await check_wheat(current_scene)
 	quit(int(faults!=0))
 
 func check_rows(w):
@@ -87,8 +90,8 @@ func keypress(code):
 
 # Check every square metre under each distant stand, including the four
 # diagonal neighbours on bends in the field and at tractor turnarounds.
-func check_horizon(valley):
-	var root=valley.flora.distant_corn
+func check_horizon(valley,species):
+	var root=valley.flora.distant_corn if species==7 else valley.flora.distant_wheat
 	if not root:return 0
 	var count=0
 	var faults=0
@@ -104,7 +107,7 @@ func check_horizon(valley):
 			for z in range(roundi(lo.z),roundi(hi.z)):
 				for x in range(roundi(lo.x),roundi(hi.x)):
 					var cell=Vector2i(x,z)
-					if valley.kind(x,z)!=7 or stamped.has(cell) or absf(valley.ground(x,z)-tr.origin.y)>.01:
+					if valley.kind(x,z)!=species or stamped.has(cell) or absf(valley.ground(x,z)-tr.origin.y)>.01:
 						if faults<4:print("ROWS overhang ",cell," ",valley.kind(x,z)," ",tr.origin)
 						faults+=1
 					var east_west=valley.land[3*valley.index(x,z)+2]>127
@@ -112,7 +115,41 @@ func check_horizon(valley):
 					stamped[cell]=true
 	var expected=0
 	for i in range(0,valley.land.size(),3):
-		if valley.land[i]==7:expected+=1
+		if valley.land[i]==species:expected+=1
 	faults+=abs(expected-stamped.size())
-	print("ROWS horizon ",count," stands ",stamped.size()," square metres, faults ",faults)
+	print("ROWS horizon ",species," ",count," stands ",stamped.size()," square metres, faults ",faults)
 	return faults+int(count==0)
+
+func check_wheat(world):
+	var valley=world.valley
+	var flora=valley.flora
+	var errors=0
+	var counts=[]
+	for pos in [Vector2(266.,9.),Vector2(412.,89.),Vector2(-211.,425.)]:
+		world.teleport(pos.x,pos.y)
+		for j in 12:await process_frame
+		var patches=[]
+		var count=0
+		for cell in valley.near.values():
+			for node in cell.get_children():
+				if not node is MultiMeshInstance3D or node.multimesh.mesh!=flora.herbs[6]:continue
+				patches.append(node)
+				var mm=node.multimesh
+				count+=mm.instance_count
+				for i in mm.instance_count:
+					var p=mm.get_instance_transform(i).origin
+					if valley.kind(p.x,p.z)!=6 or absf(p.y-valley.ground(p.x,p.z))>.05:errors+=1
+					if not mm.use_custom_data or mm.get_instance_custom_data(i).a!=0.:errors+=1
+		if count==0:errors+=1
+		counts.append(count)
+		for layer in [1,2,0]:
+			valley.show_nature(layer)
+			if flora.distant_wheat.is_visible_in_tree()!=(layer==0):errors+=1
+			for node in patches:
+				if node.visible!=(layer==0):errors+=1
+		world.cycle_state()
+		if not flora.wheat_mat.get_shader_parameter("aged"):errors+=1
+		world.cycle_state()
+		if flora.wheat_mat.get_shader_parameter("aged"):errors+=1
+	print("ROWS wheat nearby ",counts," faults ",errors)
+	return errors
