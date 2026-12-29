@@ -421,6 +421,7 @@ func crown_sky(amount:float):
 	for stand in [v.forest if v.pine_ok else null,v.oaks if v.oak_ok else null]:
 		if not stand:continue
 		var scale=amount*(.48 if stand==v.oaks else 1.)
+		stand.canopy.set_shader_parameter("shadow_gate",level.canopy_sun_gaps*amount*visibility_weight*high_sun)
 		stand.canopy.set_shader_parameter("return_sky",sky_tint*shade*scale*visibility_weight)
 		stand.canopy.set_shader_parameter("low_return",return_gain)
 		stand.canopy.set_shader_parameter("needles",Vector2(tint,peak)*scale)

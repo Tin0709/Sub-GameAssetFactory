@@ -64,6 +64,7 @@ void vertex(){
  float sway=sin(2.2*TIME-phase+height*.25);
  VERTEX.xz+=vec2(.092,.04)*wind*sway*height*height;
  site=VERTEX;
+ // Align overlapping leaf faces along light rays, anchored to this tree.
  crown_plane=vec2(0.);
  if(IN_SHADOW_PASS && shadow_gate>0.){
     vec3 pivot=root+vec3(0.,.7*INSTANCE_CUSTOM.w,0.);
@@ -85,7 +86,10 @@ void fragment(){
  if(IN_SHADOW_PASS && leaf && shadow_gate>0.){
     vec3 h=fract(floor(crown_plane).xyx*vec3(.1031,.1030,.0973));
     h+=dot(h,h.yzx+33.33);
-    if(fract((h.x+h.y)*h.z)<shadow_gate)discard;
+    // Grow openings within each cell so clock changes do not switch whole cells.
+    vec2 q=abs(fract(crown_plane)-.5);
+    float rank=fract((h.x+h.y)*h.z);
+    if(rank+.075*max(q.x,q.y)<shadow_gate)discard;
  }
  if(surface.a<gate)discard;
  if(!IN_SHADOW_PASS){
