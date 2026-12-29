@@ -3,7 +3,6 @@ extends SceneTree
 var failures := 0
 var cues := {}
 var voice_starts := {}
-var seen_starts := {}
 
 func check_gun_voices(label: String, count: int) -> void:
 	var shots: int = voice_starts.get("rifle_" + label + "_shoot", 0)
@@ -36,16 +35,13 @@ func ticks(n: int) -> void:
 			audio_deadline_usec = maxi(now, audio_deadline_usec) + interval
 		else:
 			audio_deadline_usec = 0
-		var audio = lab._combat_audio
-		for slot in audio._voice_groups.size():
-			var key: StringName = audio._voice_groups[slot]
-			if not key.begins_with("rifle_"):
-				continue
-			cues[key] = true
-			var start: int = audio._started_frames[slot]
-			if start >= 0 and seen_starts.get(slot, -1) != start and audio._voices[slot].playing:
-				seen_starts[slot] = start
-				voice_starts[key] = voice_starts.get(key, 0) + 1
+
+# A short onset can start and finish between physics samples. Count it at
+# dispatch. The separate dynamic tail test also checks the actual mixed PCM.
+func on_weapon_voice(key: StringName) -> void:
+	if key.begins_with("rifle_"):
+		cues[key] = true
+		voice_starts[key] = voice_starts.get(key, 0) + 1
 
 func key(code: Key, pressed: bool, shift := false) -> void:
 	var event := InputEventKey.new()
@@ -644,6 +640,7 @@ func run() -> void:
 	menu = lab.get_node("HUD/Weapon")
 	var p = lab.player
 	var audio = lab._combat_audio
+	audio.weapon_voice_started.connect(on_weapon_voice)
 	lab._set_combat_audio(true)
 	equip(lab.Weapon.COPPER)
 	var r = p.rifle

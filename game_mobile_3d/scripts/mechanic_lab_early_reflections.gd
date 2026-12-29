@@ -173,7 +173,7 @@ func play(host: Node3D, onset: AudioStream, source: Vector3, ear: Vector3, gain:
 		_faces[slot] = _selected[i]
 		_recent_slots |= 1 << slot
 		var delay := maxf(0.0, _paths[i] - direct) / SPEED
-		_emit(slot, host, pulse, _points[i], gain - 9.5 + linear_to_db(_mixes[i]) + _trim_db, bus, delay - seek)
+		_emit(slot, host, pulse, _points[i], gain - 9.5 + linear_to_db(_mixes[i]) + _trim_db, bus, PAD + seek - delay)
 
 func _blocked(face: AABB, source: Vector3, ear: Vector3, at: Vector3) -> bool:
 	for other in _walls:
@@ -181,7 +181,7 @@ func _blocked(face: AABB, source: Vector3, ear: Vector3, at: Vector3) -> bool:
 			return true
 	return false
 
-func _emit(slot: int, host: Node3D, pulse: AudioStreamWAV, at: Vector3, gain: float, bus: StringName, delay: float) -> void:
+func _emit(slot: int, host: Node3D, pulse: AudioStreamWAV, at: Vector3, gain: float, bus: StringName, start_seconds: float) -> void:
 	# Stopping and immediately replaying the same spatial player can drop
 	# a return at a mix boundary. Alternate players, keeping one live per face.
 	var first := slot * 2
@@ -203,4 +203,4 @@ func _emit(slot: int, host: Node3D, pulse: AudioStreamWAV, at: Vector3, gain: fl
 	voice.bus = bus
 	voice.volume_db = gain
 	voice.max_db = gain
-	voice.play(PAD - delay)
+	voice.play(start_seconds)
