@@ -691,9 +691,7 @@ var shadow_height_anchor:=INF
 # so a threshold crossing cannot resize the entire directional shadow map.
 func follow_shadow_height(height:float)->float:
 	if is_inf(shadow_height_anchor):return height
-	# Rising consumes at most 1 m of the 4 m survey margin. Descending
-	# only extends the far plane, so keep two full steps stable downhill.
-	return clampf(shadow_height_anchor,height-1.,height+2.)
+	return clampf(shadow_height_anchor,height-.35,height+.35)
 
 var shadow_floors:Dictionary[Vector2i,float]={}
 @export var local_shadow_floor:=true

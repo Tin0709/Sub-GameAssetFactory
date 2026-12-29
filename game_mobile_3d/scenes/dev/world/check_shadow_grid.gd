@@ -22,11 +22,10 @@ func run():
 	for i in range(161):
 		var height:=12.+float(80-absi(i-80))*.05
 		var anchor:float=w.follow_shadow_height(height)
-		if height-anchor>1.0001 or anchor-height>2.0001:errors+=1
+		if absf(anchor-height)>.3501:errors+=1
 		if i==0 and anchor!=height:errors+=1
 		if i>0 and absf(anchor-w.shadow_height_anchor)>.0501:errors+=1
-		if i<=20 and anchor!=12.:errors+=1
-		if i>=80 and i<=140 and not is_equal_approx(anchor,15.):errors+=1
+		if i<=6 and anchor!=12.:errors+=1
 		w.shadow_height_anchor=anchor
 	w.shadow_height_anchor=INF
 	var bounds:=Rect2i(v.offset,v.span)
