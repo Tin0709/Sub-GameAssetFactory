@@ -96,8 +96,15 @@ void vertex(){
             if(wheat)span.x=min(1.,span.x);
             UV=vec2(34.,45.)/64.+(UV-vec2(34.,45.)/64.)*span;
         }
-        float lift=smoothstep(46.+seed*6.,68.,distance_m)*(1.-smoothstep(245.,290.,distance_m));
-        VERTEX*=vec3(min(1.,lift*2.),lift,min(1.,lift*2.));
+        // Let the low canopy close before separate maize leaves swap to cards.
+        float lift=(wheat?smoothstep(46.+seed*6.,68.,distance_m):smoothstep(17.+seed*5.,52.,distance_m))
+                  *(1.-smoothstep(245.,290.,distance_m));
+        // Lift along the planted strip without exposing an expanding
+        // perimeter of soil at each three-metre stand. Keep near stands
+        // fully collapsed and the far retire distance unchanged.
+        if(!wheat && distance_m<68. && lift>0.){
+            VERTEX.y=VERTEX.y*lift-.35*(1.-lift);
+        }else VERTEX*=vec3(min(1.,lift*2.),lift,min(1.,lift*2.));
         if(aged){
             VERTEX.y*=.96-.31*mature-.06*seed;
             dry=clamp(.16+dry*2.3+.41*mature,0.,1.);

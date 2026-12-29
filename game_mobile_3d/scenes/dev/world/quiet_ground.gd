@@ -39,6 +39,7 @@ static func setup(mat:ShaderMaterial,args:PackedStringArray):
 	var flags := "#define QUIET_SOIL\n"
 	if refined:
 		flags+="#define REFINED_SOIL\n"
+		if "sod_corn" not in args:flags+="#define SEED_ROWS\n"
 		if "rim_light" in args: flags+="#define SOD_LIGHT\n"
 		elif "rim_turn" in args: flags+="#define SOD_TURN\n"
 		elif "rim_flat" not in args: flags+="#define SOD_TURN\n#define SOD_FIT\n"

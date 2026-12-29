@@ -1763,6 +1763,23 @@ void fragment(){
  if(k==3)tile=11;
  if(k==7 || k==16 || k==18)tile=0;
  if(k==19 || k==8)tile=12;
+#ifdef SEED_ROWS
+ if(row_crop && n.y>.52){
+    // Keep the crown under each plant even when the survey rotates the drill.
+    if(loc.b>.5)local_uv=local_uv.yx;
+    vec2 cell=floor(local_uv);
+    if(k==7){
+       // Stagger along each drill, never across the roots. A small
+       // integer hash clusters volunteer leaves on two-metre patches.
+       ivec2 patch_id=ivec2(floor(cell*.5));
+       uint patch_key=uint(patch_id.x)*1597334677u ^ uint(patch_id.y)*3812015801u;
+       patch_key=(patch_key^(patch_key>>16u))*2246822519u;
+       tile=(patch_key&7u)<2u?16:15;
+       if((patch_key&8u)!=0u)local_uv.x=-local_uv.x;
+       local_uv.y+=mod(cell.x*7.,16.)/16.;
+    }
+ }
+#endif
  if(k==0 && mod(dot(floor(p.xz),vec2(13.,7.)),37.)<1.)tile=1;
 #ifdef PRINTED_LANES
  // Break up a lane shoulder in groups of 2-4 pixels. Leave the centre clear.
@@ -1888,7 +1905,11 @@ void fragment(){
    if(k==15)ALBEDO*=vec3(.845,.92,1.03);
    if(row_crop && n.y>.52){
       float row=loc.b>.5?p.z:p.x;
-      ALBEDO*=1.-detail*.105*(1.-smoothstep(.08,.21,abs(fract(row)-.5)));
+      float furrow=.105;
+#ifdef SEED_ROWS
+      if(k==7)furrow=.073;
+#endif
+      ALBEDO*=1.-detail*furrow*(1.-smoothstep(.08,.21,abs(fract(row)-.5)));
    }
 #else
    ALBEDO*=1.-recess*.19+lip*.025;

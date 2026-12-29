@@ -24,6 +24,22 @@ func run():
 				if pixels[index*4]==19 and (pos-pos.floor()).distance_to(Vector2(.5,.5))<.0001:
 					stems[index]=true
 	var faults=0
+	if v.mat.shader.code.contains("#define SEED_ROWS"):
+		var soils=v.mat.get_shader_parameter("soil_tiles")
+		for layer in [15,16]:
+			var tile=soils.get_layer_data(layer)
+			if tile.get_size()!=Vector2i(16,16):faults+=1
+			for t in 16:
+				if tile.get_pixel(0,t)!=tile.get_pixel(15,t):faults+=1
+				if tile.get_pixel(t,0)!=tile.get_pixel(t,15):faults+=1
+		var drills=[0,0]
+		for i in height.size():
+			if v.land[3*i]!=7:continue
+			var along_x=v.land[3*i+2]>127
+			drills[int(along_x)]+=1
+			if pixels[i*4]!=7 or (pixels[i*4+2]>127)!=along_x:faults+=1
+		if 0 in drills:faults+=1
+		print("FIELDS maize Z/X ",drills," faults ",faults)
 	var tested=0
 	var edges=0
 	var corners=0

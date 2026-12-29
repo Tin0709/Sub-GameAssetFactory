@@ -1903,6 +1903,27 @@ func run(w,path):
 			w.set_camera(0)
 		plot.queue_free()
 		return
+	if "seedbed" in w.args:
+		for key in ["fork","mercer_drill","home","oakes"]:
+			var v={"fork":[380.5,-13.5],"mercer_drill":[414.5,-295.5],"home":[260.5,-5.5],"oakes":[-211.5,425.5]}[key]
+			w.teleport(v[0],v[1])
+			w.street.orbit=.39
+			w.street.pitch=asin(.6)
+			w.street.zoom=.48
+			w.set_hour(720)
+			await wait_frames(28)
+			var ground=w.valley
+			var id=ground.kind(v[0],v[1])
+			if id!=(7 if key in ["fork","mercer_drill"] else 6):push_error("Off crop "+key+" "+str(id))
+			print("SEEDBED ",key," ",ground.land[3*ground.index(v[0],v[1])+2])
+			await snap(w,path,key)
+			w.cycle_state()
+			await snap(w,path,key+"-aged")
+			w.cycle_state()
+			ground.show_nature(1)
+			await snap(w,path,key+"-bare")
+			ground.show_nature(0)
+		return
 	if "corn_walk" in w.args:
 		var spots={"pond_row":[270.5,142.5],"mercer":[443.5,-292.5],"tree_lane":[438.5,-304.5],
 			"west_row":[320.5,-3.5],"crop_edge":[263.5,142.5],"slope":[251.5,142.5],"inside":[380.5,-13.5]}

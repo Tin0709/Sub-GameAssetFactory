@@ -7,6 +7,31 @@ const TURF := ["4a6f28", "476c27", "4d742a", "497029", "466a26", "4c7229"]
 const SOIL := ["855c3d", "7b5539", "8d6241", "826045", "786859"]
 
 
+# Raised seed row centred at x=8, two half troughs at the borders.
+# Share the first and last lines so both prints can join in either direction.
+static func _drill(leaves: bool) -> Image:
+	var palette := ["7e583a","835d3e","8a6544","8f6946","795436","998052","7f773e","65602f"]
+	var base := Image.create(SIZE, SIZE, false, Image.FORMAT_RGBA8)
+	base.fill(Color(palette[0]))
+	base.fill_rect(Rect2i(2,0,12,SIZE),Color(palette[1]))
+	var soil := _paint(palette, [
+		[5,14,"222222","222222","222222","222222","22222","22222"],
+		[4,4,"2222222","2222222","22222222","22222222",".2222222"],
+		[5,9,"2222222","222222","222222","22222","222222"],
+		[15,3,"44","444","444","44"], [0,10,"000","0000","0000","000"],
+		[8,2,"33","333","3333","333"],[5,9,"333","3333","333"],
+		[13,7,"00","00","000","000"],
+	],base)
+	if leaves:
+		return _paint(palette, [
+			[3,2,"..66",".667","77"], [10,9,"77","676",".66","..6"],
+			[9,5,".55","55"], [4,12,"77",".76"],
+		],soil)
+	return _paint(palette, [
+		[3,5,"00","00"], [10,11,".33","33"], [7,7,".11","111","11"],
+		[11,3,"55",".5"],[5,10,"..5","55"],
+	],soil)
+
 static func _paint(palette: Array, patches: Array, under: Image = null) -> Image:
 	var inks: Array[Color] = []
 	for hex in palette:
@@ -147,4 +172,4 @@ static func tiles() -> Array[Image]:
 		[8, 10, "..444", "44444", "4333", "..33"],
 	])
 	return [grass, worn, side, dirt, woodland, path, stone, gravel, asphalt,
-		concrete, sand, mud, dry, field, cliff]
+		concrete, sand, mud, dry, field, cliff, _drill(false), _drill(true)]
