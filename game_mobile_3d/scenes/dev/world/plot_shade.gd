@@ -263,7 +263,7 @@ func bake(district,land):
 		# would be entirely hidden and could evict 12 existing street pages.
 		# Camp turf and trail have no class-13 lawn addresses. A page
 		# here would evict the residential night lighting for no readers.
-		if row[0] in ["Camp-H","Camp-L","Camp-S"]:continue
+		if row[0] in ["Camp-H","Camp-L","Camp-A","Camp-W","Camp-S"]:continue
 		if row[0]=="Mill-M" or row[0].begins_with("SV-"):continue
 		var b=row[2]
 		var pos:Vector2=row[1]

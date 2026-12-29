@@ -224,6 +224,10 @@ def audit(stem):
         assert (heights[463-z0:476-z0,853-x0:862-x0]==6.).all()
         for col in range(821,837):
             assert (surface[507-z0:514-z0,col-x0]==9).sum()>=2,("Hickory path",col)
+        for cx,cz,y,lo,hi,rows in [(857,452,4.5,843,855,3),(826,469,5.5,829,841,2)]:
+            assert (heights[cz-z0-5:cz-z0+6,cx-x0-4:cx-x0+5]==y).all()
+            lane=np.s_[cz-z0+2-rows:cz-z0+2,lo-x0:hi-x0]
+            assert (surface[lane]==9).all() and (heights[lane]==y).all()
         assert (heights[485-z0:494-z0,844-x0:857-x0]==8.5).all()
         assert 13 not in surface[475-z0:503-z0,836-x0:864-x0]
         assert ((surface[488-z0:492-z0,829-x0:845-x0]==9).sum(axis=0)>=2).all()

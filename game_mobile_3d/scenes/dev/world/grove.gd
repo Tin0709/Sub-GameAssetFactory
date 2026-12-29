@@ -652,6 +652,8 @@ func camp_clear(x:float,z:float,gap:float)->bool:
 	if absf(x-814.)<7.56+gap and absf(z-510.5)<8.1+gap:return true
 	if absf(x-850.5)<2.62+gap and absf(z-494.)<1.49+gap:return true
 	if absf(x-850.5)<6.35+gap and absf(z-489.5)<4.36+gap:return true
+	if absf(x-857.5)<4.15+gap and absf(z-452.5)<5.1+gap:return true
+	if absf(x-826.5)<4.15+gap and absf(z-469.5)<5.1+gap:return true
 	if z>=452. and z<487.:
 		return (absf(x-857.5)<4.15+gap and absf(z-469.5)<5.92+gap) or (absf(x-852.)<2.1+gap and absf(z-469.5)<4.26+gap)
 	if z<490.:return absf(x-845.5)<4.1+gap and absf(z-442.5)<.77+gap
@@ -729,6 +731,12 @@ func canopy(key):
 				if absf(z+326.+(x-897.)*.295)<5.+.075*(906.-x):continue
 			if willow and Willow.clear_ground(x,z,2.6):continue
 			if camp and camp_clear(root.x,root.z,2.7):continue
+			# Regrowth on the uphill side of the infirmary. Keep the older
+			# trees beyond the clearing and the existing ground pattern.
+			if camp and root.x>862. and root.x<881. and absf(root.z-452.5)<17.:
+				var edge=Vector2(root.x-857.5,root.z-452.5).length()
+				var cap=lerpf(.44,1.5,smoothstep(10.,21.,edge))
+				tr.basis=tr.basis.scaled(Vector3.ONE*minf(1.,cap/tr.basis.y.length()))
 			if k==3 and map.cover_profile and map.cover_profile.block_planting and not bank_clear(root.x,root.z):continue
 			if not groups.has(id):groups[id]=[]
 			groups[id].append(tr)

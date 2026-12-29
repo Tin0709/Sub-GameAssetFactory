@@ -27,7 +27,8 @@ def grade(x,z,h,mat,x0,z0):
     lodge=np.minimum(apron(857.5,469.5,4.,6.),apron(851.5,469.5,2.,4.))
     dining=apron(814.,510.5,7.5,8.)  # x806..821 includes the east veranda
     pavilion=apron(850.5,489.5,6.,4.)
-    for edge,level in [(lodge,6.),(dining,9.5),(pavilion,8.5)]:
+    for edge,level in [(lodge,6.),(dining,9.5),(pavilion,8.5),
+                       (apron(857.5,452.5,4.,5.),4.5),(apron(826.5,469.5,4.,5.),5.5)]:
         assert turf[edge==0].all()
         bank=turf & (edge<7.)
         rise=.25*edge[bank]
@@ -47,7 +48,9 @@ def grade(x,z,h,mat,x0,z0):
     # Supper traffic follows the contour to the drinking urn. Leave
     # islands of sod outside the bench ends and in the re-entrant corner.
     spur=np.array([[844.,507.],[845.5,505.],[848.,504.],[850.,503.]])
-    gravel=np.zeros_like(turf)
+    # The aid entrance needs a wider, level stretcher approach from the gate.
+    gravel=(X>=843.5)&(X<=854.5)&(abs(Z-452.5)<=1.)
+    gravel |= (X>=829.5)&(X<=840.5)&(abs(Z-470.)<1.)
     for a,b in zip(spur,spur[1:]):
         dx,dz=b-a
         t=np.clip(((X-a[0])*dx+(Z-a[1])*dz)/(dx*dx+dz*dz),0.,1.)

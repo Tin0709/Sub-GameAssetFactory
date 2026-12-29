@@ -13,7 +13,9 @@ func check():
 	var lodge="--lodge" in OS.get_cmdline_user_args()
 	var supper="--supper" in OS.get_cmdline_user_args()
 	var craft="--craft" in OS.get_cmdline_user_args()
-	var id="cp12:Camp-S" if craft else "cp12:Camp-H" if supper else "cp12:Camp-L" if lodge else "cp12:Slate-P" if parts else "cp12:Slate-Q"
+	var aid="--aid" in OS.get_cmdline_user_args()
+	var wash="--wash" in OS.get_cmdline_user_args()
+	var id="cp12:Camp-A" if aid else "cp12:Camp-W" if wash else "cp12:Camp-S" if craft else "cp12:Camp-H" if supper else "cp12:Camp-L" if lodge else "cp12:Slate-P" if parts else "cp12:Slate-Q"
 	assert(route.entries().has(id))
 	bench.navigate(id)
 	await frames(3)
@@ -34,12 +36,18 @@ func check():
 	inspector.set_scope(1)
 	inspector.change("browse",2)
 	assert(inspector.choices.size()==unique.size())
+	var studio_item={
+		"cp12:Camp-A":"juniper_kit","cp12:Camp-W":"willow_bench","cp12:Camp-S":"camp_scores",
+		"cp12:Camp-H":"hickory_bell","cp12:Camp-L":"laurel_trail_board",
+		"cp12:Slate-P":"slate_bench_vise","cp12:Slate-Q":"slate_indicator"}[id]
+	var inspected=false
 	for uid in unique:
 		inspector.pick(uid)
 		await frames(2)
 		assert(inspector.r.uid==uid and inspector.view.active.uid==uid)
 		assert(inspector.catalog.stats(inspector.r).triangles>0)
-		if uid.contains("camp_scores/" if craft else "hickory_bell/" if supper else "laurel_trail_board/" if lodge else "slate_bench_vise/" if parts else "slate_indicator/"):
+		if uid.contains("/creek."+studio_item+"/"):
+			inspected=true
 			await shot("inspector")
 			inspector.switch_mode(true)
 			inspector.pose("Góc ¾")
@@ -47,6 +55,7 @@ func check():
 			assert(inspector.view.cam.current and inspector.view.solo)
 			await shot("studio")
 			inspector.switch_mode(false)
+	assert(inspected)
 	inspector.leave()
 	await frames(3)
 	for i in house.shots.size():
