@@ -7,12 +7,13 @@ func _initialize():
 	run.call_deferred()
 
 func run():
-	for use_actions in [false, true]:
-		await exercise(use_actions)
+	for variant in 3:
+		await exercise(false, variant)
+	await exercise(true, 0)
 	print("RECOVERY failures ", failures)
 	quit(int(not failures.is_empty()))
 
-func exercise(use_actions: bool):
+func exercise(use_actions: bool, variant: int):
 	seed(1234)
 	var lab = load("res://scenes/dev/MechanicLab.tscn").instantiate()
 	root.add_child(lab)
@@ -34,6 +35,8 @@ func exercise(use_actions: bool):
 		var dir := Vector3.RIGHT.rotated(Vector3.UP, TAU*i/12.0)
 		group._spawn_at(base+dir*11.0, base, lab.player, lab.get_node("CombatEffects"), true, i%3==1, i%3==2)
 		var actor = group.get_child(-1)
+		if not use_actions and not actor.is_baby:
+			actor._walk_clip = actor.WALK_CLIPS[variant]
 		actor._play_loop(actor.IDLE)
 		actor.investigate_shot(base, Engine.get_physics_frames())
 		actor.max_health = 100
@@ -80,11 +83,12 @@ func exercise(use_actions: bool):
 	for i in actors.size():
 		var row = rows[i]
 		var a = actors[i]
-		print("RESUME ", [use_actions, i, row.start, row.full, row.peak, row.first, row.slip, row.phase])
+		print("RESUME ", [use_actions, variant, i, row.start, row.full, row.peak, row.first, row.slip, row.phase])
 		if row.start < 0 or absf(row.start - row.wait * Engine.physics_ticks_per_second) > 1.1 \
 				or row.peak > a._chase_speed * 0.36 or row.full < 2 or row.full > 8 \
-				or row.first > a._chase_speed * 0.024 or row.phase <= 0.0:
-			failures.append(["resume", use_actions, i])
+				or row.first > a._chase_speed * 0.024 or row.phase <= 0.0 \
+				or row.slip > (0.14 if a.is_baby else 0.09):
+			failures.append(["resume", use_actions, variant, i])
 	lab.free()
 	await process_frame
 

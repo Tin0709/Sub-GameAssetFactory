@@ -1445,17 +1445,20 @@ func _advance_animation(delta: float, travel: Vector3, in_lab := false) -> bool:
 		# separate stall timer still blends into idle and remembers the foot.
 		var native_queue := in_lab and _gait_requested and clip == _walk_clip \
 			and is_on_floor() and is_on_wall() and _knockback_control_left <= 0.0 and _knockback.is_zero_approx()
-		if _skipped_blocked_step and (expressive or source_stride or native_queue):
+		# Match native foot plants to the accelerating capsule. The A&S
+		# stride already derives its clock from ground speed below.
+		var restarting := _blast_restart_left > 0.0 and in_lab and _gait_requested and clip == _walk_clip
+		if _skipped_blocked_step and (expressive or source_stride or native_queue or restarting):
 			# A deferred collision retry retains the previous velocity report,
 			# while the gait is held at its current phase.
 			delta = 0.0
-		elif play_steps or expressive or source_stride or native_queue or _blast_restart_left > 0.0:
+		elif play_steps or expressive or source_stride or native_queue or restarting:
 			var motion := get_real_velocity().slide(Vector3.UP)
 			if play_steps:
 				play_steps = motion.length_squared() >= STEP_MIN_SPEED_SQUARED \
 					and (not is_on_wall() or motion.dot(travel) >= MIN_WALL_PROGRESS_SPEED * travel.length()) \
 					and not travel.is_zero_approx()
-			if in_lab and _blast_restart_left > 0.0 and _gait_requested and clip == _walk_clip:
+			if restarting:
 				delta *= clampf(motion.dot(global_basis.z) / _chase_speed, 0.0, 1.0)
 			elif native_queue:
 				var planar_sq := motion.length_squared()
