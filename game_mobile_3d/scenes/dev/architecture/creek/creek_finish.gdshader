@@ -196,8 +196,12 @@ void fragment(){
 				vec2 q=vec2(VERTEX.x,VERTEX.y-clamp(VERTEX.y,.0,top));
 				q.y*=q.y<0.?mix(1.067,1.18,smoothstep(.04,.6,up)):1.14;
 				float gap=length(q);
-				float span=mix(.67,1.,smoothstep(-.83,.0,q.y));
-				float fade=1.-smoothstep(.822,.822+player_edge*span,gap/max(.001,depth));
+				// Taper below the shoes inside an opened shell. Keep the
+				// full shoulder/gear opening and the exterior reveal intact.
+				float under=shell_fade*smoothstep(.08,.57,-q.y);
+				float span=mix(.67,1.,smoothstep(-.83,.0,q.y))*(1.-.48*under);
+				float inner=.822-.32*under;
+				float fade=1.-smoothstep(inner,inner+player_edge*span,gap/max(.001,depth));
 				float rank=threshold(FRAGCOORD.xy);
 				if(rank<fade)discard;
 			}
