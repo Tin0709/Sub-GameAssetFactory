@@ -1,6 +1,7 @@
 extends RefCounted
 ## Garden-facing side is local -Z. Preserve the 1.47 m utility opening
 ## and the line to the lane. Slots stay local to their inspector address.
+const Leaves=preload("garden_foliage.gd")
 const SOURCE="../../world/backyard.gd::"
 # Local x, offset from rear sill, yaw. Kept separate from the generator
 # so placing an object never perturbs a neighbour.
@@ -95,17 +96,8 @@ static func kitchen_garden(k,count):
 			for j in 3:k.box(0,.65+j*.413,z,2.946,.049,.046,k.HONEY,k.WOOD,.007)
 		for j in 5:
 			var x=(j-2)*.585
-			if row==0:
-				k.box(x,.764,z,.082,1.14,.079,"526332",k.WOOD)
-				for n in 4:
-					var s=-1 if n%2 else 1
-					var y=.449+n*.25+.059*sin(j+n)
-					k.box(x+s*.088,y,z,.309,.147,.301,["749248","4d7438","608643"][(j+n)%3],k.CLOTH,.037)
-					if (j+n)%3:
-						k.box(x+s*.097,y-.083,z+s*.143,.143,.144,.141,"b43e25" if j%2 else "ce7436",k.CLOTH,.038)
-			else:
-				k.box(x,.341,z,.381,.29,.44,"59783c",k.CLOTH,.061)
-				k.box(x,.496,z,.293,.114,.311,"84994c",k.CLOTH,.044)
+			if row==0:Leaves.tomato(k,x,z,j)
+			else:Leaves.greens(k,x,z,j)
 	k.end_item()
 
 static func picnic(k):
@@ -203,9 +195,7 @@ static func potting(k):
 			var size=.184+level*.039
 			k.box(x,y+.044+.084*level,z,size,.089,size,"b6613b" if level<2 else "d28a54",k.BRICK,.008)
 		k.box(x,y+.261,z,.194,.017,.194,"483426",k.BLOCK,.003)
-		if j<2:
-			k.box(x,y+.348,z,.054,.175,.063,k.MOSS,k.CLOTH)
-			for s in [-1,1]:k.box(x+s*.073,y+.41+.032*s,z,.119,.093,.142,"7b953a",k.CLOTH,.017)
+		if j<2:Leaves.seedling(k,x,y,z)
 	for j in 3:
 		k.box(.542,.958+j*.072,.07,.616,.066,.366,["62784a","cfad63","795633"][j],k.CLOTH,.023)
 	k.end_item()
