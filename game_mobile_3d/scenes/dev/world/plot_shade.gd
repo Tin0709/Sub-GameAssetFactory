@@ -200,6 +200,9 @@ func street_lawns(rows:Array,tile:int,pixels:PackedByteArray,land)->int:
 		# texture. Stamp all root shade before writing the second channel.
 		for home in rows:
 			if edge.grow(16.).has_point(Vector2(home.position.x,home.position.z)):
+				# Match the street-side footprint in county.lot_home. This
+				# chart owns lawn pixels, including the adjacent tile apron.
+				rect(Vector2(home.position.x,home.position.z),Vector2(home.width,home.depth),home.rotation.y,1.4,.74)
 				land.flora.borders.contact(home,self)
 		for home in rows:
 			var pos=Vector2(home.position.x,home.position.z)
