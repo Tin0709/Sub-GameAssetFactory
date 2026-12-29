@@ -46,10 +46,13 @@ void vertex(){
 		if(dx<1.65 && VIEW_MATRIX[1].y>.05){
 			float cut=.12-sqrt(max(0.,.9604-dx*dx));
 			float rise=(cut-centre.y)/VIEW_MATRIX[1].y;
-			if(centre.z+rise*VIEW_MATRIX[1].z+eye_distance>.18){
+			// Test the shaft at shoe height on screen. The lower edge of
+			// the opening can be underground when the player hugs the pole.
+			float shoe_depth=centre.z+(.12-centre.y)*VIEW_MATRIX[1].z/VIEW_MATRIX[1].y+eye_distance;
+			if(shoe_depth>.035){
 				// Upright box instances already have a lid. Lower it in the
 				// camera pass only. Collapse fully hidden fittings to a point.
-				float ceiling=mix(max(.18,axis.y+rise),8.6,smoothstep(.86,1.65,dx));
+				float ceiling=mix(max(.18,axis.y+rise),8.6,max(smoothstep(.86,1.65,dx),1.-smoothstep(.035,.26,shoe_depth)));
 				if(ceiling<=axis.y-.5*extent.y){
 					VERTEX=vec3(0.);
 				}else if(world.y>ceiling){
