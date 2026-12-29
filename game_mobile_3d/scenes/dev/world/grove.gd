@@ -1068,6 +1068,7 @@ func seed_strip(key:Vector2i,state:Array,rows:int=10):
 	var end:=mini(50,start+rows)
 	var cuts:PackedByteArray=yard_cuts.get(key,PackedByteArray()) if mowing else PackedByteArray()
 	var untended:=cuts.is_empty()
+	var intake:bool=key==Vector2i(250,50) and map.mode=="World" and "bare_intake" not in OS.get_cmdline_user_args()
 	var quartz:=key==Vector2i(400,-550) and bool(map.bolt_ridge) and "bare_flint" not in OS.get_cmdline_user_args()
 	for j:int in range(start,end):
 		var line:=origin+j*stride
@@ -1166,6 +1167,7 @@ func seed_strip(key:Vector2i,state:Array,rows:int=10):
 			if k==9 or (k>=11 and k<=14):continue
 			if k<=2 and pixels[3*idx+2]==255:continue
 			var bed:=oakes and x>=-117 and x<=-106 and ((z>=447 and z<=452) or (x>=-109 and z in [453,454]) or (x<=-108 and z==446))
+			if intake and ((x>=273 and x<=275 and z>=72 and z<=74) or (x==274 and z>=75 and z<=80)):bed=true
 			if stock and x>=-393 and x<=-389 and z in [218,219]:bed=true
 			if drill and x in [-254,-253,-252,-251] and z in [-315,-314]:bed=true
 			if wagon and z>=-101 and z<=-92 and preload("slate_wagon.gd").wheel_bed(x,z):bed=true
@@ -1269,6 +1271,7 @@ func seed_strip(key:Vector2i,state:Array,rows:int=10):
 				# Reuse the same two random draws even on bare shelves.
 				var size_bias:=.57+.63*(.5+.5*cos(x*.51-z*.78+sin(z*.82)))
 				var angle:=rng.randf()*PI
+				if intake and bed:continue
 				if pixels[3*idx]==15 and choice<.37 and size_bias<.94:continue
 				var radius:=minf(size_bias,.905)
 				p.x=clampf(p.x,x+.456*radius,x+1.-.456*radius)
