@@ -1905,7 +1905,7 @@ func run(w,path):
 		return
 	if "corn_walk" in w.args:
 		var spots={"pond_row":[270.5,142.5],"mercer":[443.5,-292.5],"tree_lane":[438.5,-304.5],
-			"west_row":[320.5,-3.5],"crop_edge":[263.5,142.5],"inside":[251.5,142.5]}
+			"west_row":[320.5,-3.5],"crop_edge":[263.5,142.5],"slope":[251.5,142.5],"inside":[380.5,-13.5]}
 		for mark in spots:
 			if "select" in w.args and mark not in w.args:continue
 			w.teleport(spots[mark][0],spots[mark][1])
@@ -1913,6 +1913,13 @@ func run(w,path):
 			w.street.pitch=asin(.6)
 			w.street.zoom=1.
 			await wait_frames(28)
+			if mark=="inside":
+				var feet=w.street.player.global_position
+				for dx in range(-4,5):
+					for dz in range(-4,5):
+						if w.valley.kind(floori(feet.x)+dx,floori(feet.z)+dz)!=7:
+							push_error("Corn interior camera outside planted rows at "+str(feet))
+							return
 			for hour in ([390,720,1180,1260] if "hours" in w.args else [1180]):
 				w.set_hour(hour)
 				await snap(w,path,"%s-%04d"%[mark,hour])
