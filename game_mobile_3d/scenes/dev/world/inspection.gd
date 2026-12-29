@@ -303,6 +303,16 @@ const MILL_BLOCK={
 	"drill_back":[-257.,10.82,-316.5,-253.,10.21,-314.],
 	"drill_jade":[-251.,0.,-316.],
 	"drill_hill":[-265.,25.,-333.,-256.,9.5,-315.],
+	"stock_entry":[-395.,1.08,213.,-391.,.05,219.],
+	"stock_close":[-389.,.97,221.,-391.,-.06,219.],
+	"stock_walk":[-393.,0.,219.],
+	"stock_bend":[-399.,2.4,229.,-391.,.13,219.],
+	"rest_air":[-417.,79.,293.,-400.,0.,232.],
+	"rest_road":[-375.,1.6,194.,-397.,0.,249.],
+	"rest_eye":[-395.,.66,255.,-373.,0.,212.],
+	"rest_jade":[-396.,0.,255.],
+	"rest_bank":[-438.,.1,214.,-410.,-.6,233.],
+	"rest_close":[-383.,7.,237.,-390.,-.5,230.],
 	"bishop_air":[-401.,158.,-220.,-381.,10.,-319.],
 	"bishop_far":[-521.,34.,-360.,-347.,8.,-305.],
 	"bishop_down":[-452.,20.61,-364.,-418.,8.,-313.],
@@ -4023,6 +4033,8 @@ func measure(w,path):
 			if "ridge_flight" in w.args:shots=["grist_stream","grist_walk"]
 			if "ridge_cost" in w.args:shots=["grist_stream","grist_walk","grist_air","grist_jade","rake_side","swing_creek","pit_face","street_ref","rake_meadow"]
 			if "drill_cost" in w.args:shots=["drill_lane","drill_jade","drill_hill"]
+			if "stock_cost" in w.args:shots=["stock_entry","stock_walk","stock_bend"]
+			if "rest_cost" in w.args:shots=["rest_air","rest_eye","rest_jade","bishop_row","drill_jade"]
 			if "bishop_cost" in w.args:shots=["bishop_eye","bishop_jade","bishop_air","bishop_far"]
 			if "switch_cost" in w.args:shots=["switch_ford","switch_run","switch_bend","switch_air"]
 			if "den_cost" in w.args:shots=["willow_den","willow_pool","willow_spit","willow_jade"]

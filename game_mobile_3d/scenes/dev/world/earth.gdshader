@@ -198,6 +198,8 @@ float dock_return(vec2 rel,vec3 ray,float chop){
    }
    return occlusion;
 }
+uniform bool rested_pasture=false;
+uniform vec4 watering=vec4(0.);
 uniform sampler2D depth_wash : filter_linear,repeat_disable;
 uniform sampler2D needle_map:filter_linear,repeat_disable;
 uniform float duff=0.;
@@ -1902,11 +1904,26 @@ void fragment(){
    }
 #endif
 #ifdef HOMESTEAD
-   // Bishop's grassed waterways and contour strips use the meadow atlas.
-   if(k==17 && p.z<0. && loc.b>0. && n.y>.9){
-      float hay=smoothstep(.02,.94,loc.b+.23*broad+.29*mottled);
+   // Filter the cover byte only. The categorical field id stays nearest.
+   if(k==17 && (p.z<0. || rested_pasture) && n.y>.9){
+      vec3 bed=textureLod(depth_wash,(center-domain.xy)/domain.zw,0.).rgb;
+      float cover=abs(bed.r*255.-17.)<.01?bed.b:loc.b;
       vec3 sod=textureGrad(soil_tiles,vec3(local_uv*soil_scale,soil_alt?1.:0.),dx,dy).rgb;
-      ALBEDO=mix(ALBEDO,sod*vec3(1.28,1.,.85),hay*.90);
+      float cluster=dot(sod,vec3(.33,.72,.12))-.29;
+      float hay=smoothstep(.10,.87,cover+.77*cluster*detail);
+      vec3 tint=p.z<0.?vec3(1.28,1.,.85):mix(vec3(.86,.96,1.14),vec3(1.27,1.06,.83),smoothstep(-1.4,.9,p.y));
+      ALBEDO=mix(ALBEDO,sod*tint,hay*.90);
+      // Damp footprints under the plinth and hydrant. Use the same snapped
+      // world pixels as the field so the contact cannot slide with the view.
+      vec2 delta=center-watering.xy;
+      if(rested_pasture && dot(delta,delta)<13.){
+         vec2 q=vec2(dot(delta,watering.zw),dot(delta,vec2(-watering.w,watering.z)));
+         vec2 side=max(abs(q)-vec2(1.27,.52),vec2(0.));
+         float dist=min(length(side),length(q-vec2(1.45,0.))-.14);
+         float damp=1.-smoothstep(.08,1.22,dist+cluster*.7);
+         float joint=1.-smoothstep(.0,.19,dist);
+         ALBEDO*=vec3(1.)-vec3(.38,.31,.22)*damp-.31*joint;
+      }
    }
    // Leave the centre of the farm turning lane straw-coloured. Only
    // level edges adjoining green pasture or standing corn grow inward.

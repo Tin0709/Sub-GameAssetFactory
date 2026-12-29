@@ -1031,6 +1031,7 @@ func trunks_for(key):
 
 func seed_strip(key:Vector2i,state:Array,rows:int=10):
 	var willow:=willow_sector(key)
+	var stock:bool=key==Vector2i(-400,200) and map.rested_pasture
 	var drill:bool=key==Vector2i(-300,-350) and map.mode=="World" and "bare_drill" not in OS.get_cmdline_user_args()
 	var wagon:bool=key.x==700 and key.y in [-150,-100] and map.survey.has("quarry") and "bare_tank" not in OS.get_cmdline_user_args()
 	var hale:bool=key.y==700 and key.x in [-750,-700] and map.mode=="World" and "bare_hale" not in OS.get_cmdline_user_args()
@@ -1152,6 +1153,7 @@ func seed_strip(key:Vector2i,state:Array,rows:int=10):
 			if k==9 or (k>=11 and k<=14):continue
 			if k<=2 and pixels[3*idx+2]==255:continue
 			var bed:=oakes and x>=-117 and x<=-106 and ((z>=447 and z<=452) or (x>=-109 and z in [453,454]) or (x<=-108 and z==446))
+			if stock and x>=-393 and x<=-389 and z in [218,219]:bed=true
 			if drill and x in [-254,-253,-252,-251] and z in [-315,-314]:bed=true
 			if wagon and z>=-101 and z<=-92 and preload("slate_wagon.gd").wheel_bed(x,z):bed=true
 			var fence_grass:=false
@@ -1197,7 +1199,7 @@ func seed_strip(key:Vector2i,state:Array,rows:int=10):
 			elif k==17:
 				if choice>.27:
 					# Reuse the location jitter so adjoining cells retain their RNG stream.
-					if blades and not bed and z<0 and choice<.27+.47*pixels[3*idx+2]/255. and cut<.35:
+					if blades and not bed and (z<0 or map.rested_pasture) and choice<.27+.47*pixels[3*idx+2]/255. and cut<.35:
 						if state.size()==3:state.append({})
 						viewer.tuft(state[3],14 if choice>.58 else 4,p,.68+choice,p.x*7.+p.z,false,0,1.,0,0,17)
 					continue

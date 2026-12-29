@@ -114,6 +114,7 @@ static func cell_path(version:String)->String:
 	return path
 
 var redbud=false
+var rested_pasture:=false
 
 func setup(version:String):
 	mode=version
@@ -132,6 +133,10 @@ func setup(version:String):
 		park.shader.code="#define FORK_FIELD\n"+mat.shader.code
 	land=read()
 	top=read().to_float32_array()
+	rested_pasture=mode=="World" and "bare_paddock" not in OS.get_cmdline_user_args()
+	if rested_pasture:
+		seed_paddock()
+		for surface in [mat,park]:surface.set_shader_parameter("rested_pasture",true)
 	redbud=mode=="World" and survey.has("canoe_trail") and "bare_swing" not in OS.get_cmdline_user_args()
 	if redbud:preload("swing.gd").tread(self)
 	if mode=="World" and "bare_bishop" not in OS.get_cmdline_user_args():
@@ -776,6 +781,28 @@ func upload_survey(plan):
 					park.set_shader_parameter(key,mat.get_shader_parameter(key))
 			for param in ["lawn","shade","seed_head","loam","bedrock","ink_strength","plate_scale","relief"]:
 				park.set_shader_parameter(param,mat.get_shader_parameter(param))
+
+# Willow low ground. Keep the two surveyed wheel tracks and use the old
+# water proximity byte only inside the rested pasture, never on the banks.
+func seed_paddock():
+	for z in range(185,284):
+		var start:=index(-460,z)
+		for x in range(-460,-340):
+			var idx:=start+x+460
+			var at:=3*idx
+			if land[at]!=17:continue
+			var ripple:=sin(.19*x+.12*z)+.64*cos(.25*z-.103*x)+.32*sin(x*.54+z*.25)
+			var pool:=maxf(land[at+2]/94.,smoothstep(.26,1.65,-top[idx]))
+			var hummock:=smoothstep(-.9,1.2,ripple+.49*cos(x*.09-z*.09))
+			var growth:=.26+.46*hummock+.39*pool+.18*smoothstep(.02,1.4,top[idx])
+			# A stock trail forks at the end of the short drive, fades toward
+			# the rise and curves down to the greener southern swale.
+			var east:=absf(z-221.-.47*(x+394.)-sin(.14*(x+394.))*3.)
+			var south:=absf(x+395.-sin((z-222.)*.127)*4.)
+			var fork:=smoothstep(-401.,-393.,x)*(1.-smoothstep(-367.,-351.,x))*(1.-smoothstep(1.,5.,east))
+			var track:=smoothstep(215.,223.,z)*(1.-smoothstep(249.,265.,z))*(1.-smoothstep(.87,4.,south))
+			var worn:=1.-smoothstep(1.3,4.1,Vector2((x+391.)*.81,z-218.5).length())
+			land[at+2]=roundi(255.*clampf(growth-.78*maxf(worn,maxf(fork,track)),0.,1.))
 
 # Bishop Hill. Blue is unused on this dry fallow. Share one byte between
 # ground paint and growth without changing the survey, heights or row seeds.
