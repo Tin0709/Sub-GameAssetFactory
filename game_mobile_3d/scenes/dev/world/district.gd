@@ -330,6 +330,7 @@ func build(_index:int)->void:
 			# Only the per-world daylight shader is mutable. Lab keeps its shared resource.
 			var modes=OS.get_cmdline_user_args()
 			var wire="" if "wire_dots" in modes else "#define TAPER_WIRE\n"
+			if "broad_street_cut" not in modes:wire+="#define CLOSE_STREET_CUT\n"
 			if rural_contacts:wire+="#define RURAL_CONTACTS\n"
 			clay.shader.code=wire+"#define WORLD_TILES\n"+clay.shader.code
 			if "wire_dots" not in modes:clay.set_shader_parameter("fine_wire","long_wire" not in modes)

@@ -818,6 +818,7 @@ func _process(dt):
 		var motion:Vector3=street.player.velocity
 		motion.y=0.
 		sight_lead=sight_lead.lerp((motion*.29).limit_length(1.06),1.-exp(-dt*10.))
+		street.plan.clay.set_shader_parameter("stride_room",smoothstep(.05,1.,sight_lead.length()))
 	else:sight_lead=Vector3.ZERO
 	if look and look.active:
 		if lens_id==0:camera.far=180.

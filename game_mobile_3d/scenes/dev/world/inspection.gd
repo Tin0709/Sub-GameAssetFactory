@@ -301,6 +301,14 @@ const MILL_BLOCK={
 	"price_sew":[16.77,1.51,578.42,13.81,1.22,579.06],
 	"price_inside":[12.24,1.53,581.,13.75,.87,579.05],
 	"price_step":[15.45,0.,580.45],
+	"tank_door":[722.95,1.87,-94.],
+	"tank_low":[722.,1.87,-95.],
+	"tank_back":[727.5,-1.27,-97.5],
+	"tank_far":[719.,1.87,-95.],
+	"tank_end":[723.,.302,-101.6],
+	"tank_top":[722.8,1.87,-96.5],
+	"tank_front":[726.4,3.44,-91.5],
+	"tank_cross":[722.,2.2,-95.],
 	"haul_air":[687.,37.,-51.,719.,1.,-90.],
 	"haul_road":[724.,2.62,-65.,718.,2.4,-96.],
 	"haul_up":[711.,2.62,-112.,719.,2.4,-91.],
@@ -1016,6 +1024,11 @@ func mill_camera(w,key):
 			w.street.orbit={"flood_jade":-1.27,"flood_west":-1.52,"flood_low":-.73,"flood_path":-.92}[key]
 		w.street.pitch=.71
 		w.street.zoom=.48
+		if key.begins_with("tank_"):
+			w.street.orbit=view[1]
+			if key=="tank_low":w.street.pitch=.35
+			if key=="tank_top":w.street.pitch=1.04
+			if key=="tank_far":w.street.zoom=1.
 	else:
 		pose(w,view)
 		w.fly_fov=32. if key in ["warehouse","mill_rise","street_ref"] else 50. if key=="northbank" else 59.
@@ -2536,6 +2549,27 @@ func run(w,path):
 						await wait_frames(10)
 						await snap(w,path,"%s%s-%04d"%[tag,"-after" if aged else "",minute])
 		return
+	if "tank_pass" in w.args:
+		var actor=w.street.player
+		for side in [-1.,1.]:
+			w.set_camera(0)
+			w.teleport(720.8,-101.)
+			w.set_hour(930 if side<0. else 1260)
+			w.street.orbit=1.87
+			w.street.pitch=.39 if side<0. else .79
+			w.street.zoom=.48
+			await wait_frames(24)
+			actor.scripted_input=true
+			actor.requested_run=true
+			actor.requested_direction=Vector2(.3,.954).normalized()
+			for i in 150:
+				await RenderingServer.frame_post_draw
+				if i%10==5:await snap(w,path,"stride%s-%03d"%["day" if side<0. else "night",i])
+			actor.requested_direction=Vector2.ZERO
+			actor.requested_run=false
+			actor.scripted_input=false
+			print("TANK end ",actor.position)
+		return
 	if "mill_block" in w.args:
 		if "bare" in w.args:w.valley.show_nature(2)
 		for aged in ([false,true] if "eras" in w.args else ["outbreak" in w.args]):
@@ -3853,6 +3887,7 @@ func measure(w,path):
 		if "curb_speed" in w.args:shots=["post","walk","high","cross","mail"]
 		if "mill_cost" in w.args:
 			shots=["corner","rear","parking","front","walk","bay"]
+			if "tank_cost" in w.args:shots=["haul_jade","tank_door","tank_low","tank_back","tank_far"]
 			if "haul_cost" in w.args:shots=["haul_air","haul_road","haul_jade","haul_edge"]
 			if "price_cost" in w.args:shots=["price_road","price_step","price_walk","price_sew"]
 			if "stand_cost" in w.args:shots=["stand_view","stand_turn","stand_stop","stand_jade","stand_counter"]

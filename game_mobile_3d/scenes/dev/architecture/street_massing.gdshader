@@ -24,6 +24,9 @@ uniform bool rural_finish=false;
 uniform sampler2DArray soil_tiles : source_color, filter_nearest_mipmap, repeat_enable;
 #endif
 uniform float walk_height=0.;
+#ifdef CLOSE_STREET_CUT
+uniform float stride_room=0.;
+#endif
 uniform sampler2D ground_motifs : filter_nearest_mipmap, repeat_enable;
 uniform float painted_ground=0.;
 // Only the county line builder tags spans. The Lab and countryside retain
@@ -100,7 +103,30 @@ void fragment(){
 #else
 			if(threshold(FRAGCOORD.xy)<nearby*smoothstep(.16,1.25,VERTEX.z+eye_distance))discard;
 #endif
-		}else if(world.y>walk_height+.18 && obstructs(VERTEX,FRAGCOORD.xy))discard;
+		}else if(world.y>walk_height+.18){
+#ifdef CLOSE_STREET_CUT
+			// Orthographic county camera targets the boots. Project the height
+			// into the image plane instead of cutting a fixed hole at all pitches.
+			float ahead=VERTEX.z+eye_distance;
+			if(ahead>.18 && abs(VERTEX.x)<1. && abs(VERTEX.y-.8)<1.65){
+				float up=length(VIEW_MATRIX[1].xy);
+				float mid=.78*up;
+				float off=VERTEX.y-mid;
+				float leg=1.-smoothstep(-.32,.4,off);
+				// Let the lower arc expand with a running stride. Curve the
+				// sides inside the capsule too, so white panels have no long slot.
+				float dy=off-clamp(off,-.81*up,.86*up);
+				float scale=mix(1.14,1.52-.34*stride_room,leg);
+				vec2 q=vec2(VERTEX.x,dy*scale);
+				float rim=.798-.241*threshold(FRAGCOORD.xy);
+				float radius=smoothstep(.18,.89,ahead)*(rim+stride_room*(.06+.122*leg));
+				q.y+=.248*off;
+				if(dot(q,q)<radius*radius)discard;
+			}
+#else
+			if(obstructs(VERTEX,FRAGCOORD.xy))discard;
+#endif
+		}
 	}
 	if(following && !preserve_shadows && VERTEX.z > -23.45 && min(extent.x,min(extent.y,extent.z))>.06 && length((VERTEX.xy-vec2(0.,.68))*vec2(1.,.74)) < 1.2){
 		discard;
