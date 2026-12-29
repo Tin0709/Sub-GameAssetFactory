@@ -13,12 +13,10 @@ var g=preload("bowen_privet.gd").new()
 var b=Beds.new()
 var f=Picket.new()
 var p
-var crowns
 var rng=RandomNumberGenerator.new()
 
 func plant(kit,trees):
 	p=kit
-	crowns=trees
 	rng.seed=1973
 	b.p=p
 	b.g=g
@@ -28,9 +26,11 @@ func plant(kit,trees):
 	_welcome()
 	_porch()
 	_garden()
-	_shade_tree(-8.38,6.2,7.5)
-	_shade_tree(9.,-7.34,5.52)
-	_shade_tree(-6.72,-11.97,5.)
+	var grove=preload("bowen_trees.gd").new()
+	grove.tree(p,trees,-8.38,6.2,7.5)
+	grove.tree(p,trees,9.,-7.34,5.52)
+	grove.tree(p,trees,-6.72,-11.97,5.)
+	grove.finish(p)
 	g.finish(p)
 
 func _flags(a:Vector2,z:Vector2,w:float,n:int,breaks=.034):
@@ -211,30 +211,3 @@ func _garden():
 		p.box(x,.073,-10.05,.368,.146,.364,"829699")
 		p.box(x,.149,-10.05,.278,.019,.274,"415b62")
 		p.box(x,.161,-10.05,.222,.01,.218,"84b8c7" if x<3. else "92623c")
-
-func _shade_tree(x,z,h):
-	# Broad forked deciduous crowns. Only the crown disappears from the
-	# inspection camera. Its shadow and solid trunk stay in place.
-	p.shade(x,z,.83,.83,1.39,.79)
-	p.wall(x,1.71,z,.52,3.42,.52)
-	for i in 3:
-		var w=.77-.14*i
-		p.box(x,[.18,.94,2.17][i],z,w,[.36,1.18,1.29][i],w,"67452f" if i!=1 else "755030")
-	var leaves=Garden.new()
-	for i in 7:
-		var a=TAU*i/7.
-		var dx=cos(a)
-		var dz=sin(a)
-		for j in 4:
-			var f=(j+.35)/4.
-			p.box(x+dx*f*h*.255,2.05+f*h*.222,z+dz*f*h*.255,.33+h*.044,.26+h*.063,.3+h*.049,"755337")
-		var scale=h*(.37+.046*sin(i*8.))
-		leaves.shrub(p,x+dx*h*.236,z+dz*h*.236,scale,h*.32,"",2.12+h*(.128+.082*cos(i*3.)))
-	for i in 5:
-		var a=TAU*i/5.+.5
-		leaves.shrub(p,x+cos(a)*h*.138,z+sin(a)*h*.138,h*.319,h*.264,"",h*(.624+.065*sin(i*5.)))
-	leaves.shrub(p,x-.062*h,z+.046*h,h*.296,h*.249,"",h*.722)
-	var first=p.get_child_count()
-	leaves.finish(p)
-	for idx in range(first,p.get_child_count()):
-		crowns.append([Vector3(x,h*.65,z),h*.36,p.get_child(idx)])
