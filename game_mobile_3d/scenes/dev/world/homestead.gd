@@ -420,12 +420,12 @@ func envelope(front:Array,rear:Array,left:Array,right:Array)->void:
 	# Record only the exterior assembly, including inset curtains and doors.
 	# Later room partitions can share this batch without sharing its reveal.
 	for key in batches.get("walls",{}):
-		facade_ranges.append([key,starts.get(key,0),batches.walls[key].size()])
+		facade_ranges.append([batches.walls[key],starts.get(key,0),batches.walls[key].size()])
 
 func mark_shell():
 	if facade_ranges.is_empty():return
 	for span in facade_ranges:
-		mark_parts(batches.walls[span[0]],span[1],span[2])
+		mark_parts(span[0],span[1],span[2])
 	for parts in batches.get("outside",{}).values():
 		mark_parts(parts,0,parts.size())
 	shell_ready=true
@@ -457,7 +457,7 @@ func _process(dt:float)->void:
 	if shell_amount!=float(shell_open):
 		shell_amount=move_toward(shell_amount,float(shell_open),dt/.36)
 		var fade=smoothstep(0.,1.,shell_amount)
-		mat.set_shader_parameter("shell_fade",fade)
+		param("shell_fade",fade)
 		glass_mat.set_shader_parameter("shell_fade",fade)
 	var previous=cover.amount
 	super._process(dt)
