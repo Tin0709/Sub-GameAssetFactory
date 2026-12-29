@@ -14,6 +14,27 @@ func build(plan,buildings):
 	_parrish(buildings["Oak-3"].position.x)
 	p.frame=saved
 
+# A stepped, overlapping crown with a dark foot and a lighter shoulder.
+# These short shrubs share the opaque street batches and never take a
+# separate collision body or interfere with grass occupancy at tile seams.
+func _bush(x,z,r,h,tone=""):
+	var turn=sin(2.13*x+z)
+	var flip=1. if turn>0. else -1.
+	p.shade(x,z,r*.93,r*.86,r*.6,.82)
+	p.box(x,.23*h,z,r*1.33,h*.46,r*1.07,"32492c")
+	p.box(x,.51*h,z,r*1.63,h*.61,r*1.42,"416132",turn*.25)
+	p.box(x+.07*r,.61*h,z-.035*r,r*1.33,h*.54,r*1.86,"547638",turn*.14)
+	p.box(x-flip*.18*r,.87*h,z+.066*r,r*1.08,h*.32,r*1.12,"698940" if turn>.2 else "73943e")
+	p.box(x+flip*.69*r,.42*h,z-.19*r,r*.64,h*.49,r*1.17,"5e8036")
+	if tone!="":
+		p.box(x+flip*.35*r,h*.913,z-.31*r,.24,.195,.261,tone)
+		p.box(x-flip*.32*r,h*1.076,z+.22*r,.284,.17,.209,tone)
+		p.box(x-flip*.12*r,h*.8,z-.774*r,.2,.212,.201,"fae9b0")
+
+func _border(x,z,n,spacing,r,h,tone):
+	for i in n:
+		_bush(x+.135*sin(2.7*i),z+i*spacing,r*(1.+.12*cos(i*1.63)),h*(1.+.17*sin(i*2.45)),tone if i%3!=1 else "")
+
 # Keep a low leafy crown in the earth strip. CP14's grass pass snaps
 # one flower per square to the grid, so only seed fully supported roots.
 func _bed(left,right,z,flower,phase):
@@ -60,8 +81,17 @@ func _bowen(x):
 	_bed(x+1.2,x+4.67,6.58,0,.4)
 	_bed(x+5.78,x+9.59,6.58,2,1.7)
 	_bed(x+1.23,x+5.78,19.54,1,3.5)
-	for i in 6:
-		Beds.plant(p,x-1.57,9.04+i*1.53,Beds.SHRUB,.85+.16*sin(i),i,.005)
+	Beds.tree(p,x-10.57,12.64,7.66,.81,3,-.07)
+	_border(x-9.64,7.34,9,1.37,.84,1.14,"")
+	_border(x-2.12,8.52,8,1.15,.66,.66,"da6675")
+	_border(x+9.6,10.55,6,1.49,.92,1.24,"")
+	_bush(x-3.5,8.51,.94,.96,"ac88db")
+	_bush(x+2.12,8.52,.91,1.07,"a58ade")
+	_bush(x+3.46,8.82,.73,.73,"")
+	_bush(x+7.86,8.62,.88,.99,"e88f76")
+	_bush(x-3.94,16.43,.72,.83,"e67f86")
+	_bush(x+1.73,16.48,.73,.77,"ae8bcf")
+	_bush(x+1.97,17.51,.77,.88,"b280c2")
 	for i in 5:
 		p.patch(x-4.704+i*.805,18.27,.777,1.11,"bfaf95",.023)
 	p.frame=Transform3D(Basis(Vector3.UP,PI),Vector3(x-6.68,.018,14.88))
@@ -75,8 +105,8 @@ func _bowen(x):
 	p.box(cx,.936,11.63,.795,.128,.795,"ccc2aa")
 	p.box(cx,1.006,11.63,.613,.018,.613,"67999e")
 	p.wall(cx,.5,11.63,.64,1.,.64)
-	for i in 8:
-		Beds.plant(p,cx+.64*cos(i*PI/4),11.63+.64*sin(i*PI/4),Beds.SHRUB,.76,i,.01)
+	for i in 7:
+		_bush(cx+1.02*cos(i*TAU/7.),11.63+.92*sin(i*TAU/7.),.52,.47+.12*sin(i*1.77),"ecaf66" if i%2 else "")
 
 func _hale(x):
 	# Cut privet, pale coping and warm brick to match the Tudor house.
@@ -100,6 +130,19 @@ func _hale(x):
 			p.box(u+.021,h,z,pitch-.019,.175,.672,"709039" if i%2 else "668939")
 			Beds.plant(p,u,z-.434,Beds.SHRUB,.53,i,.01)
 	_bed(x+2.19,x+4.94,6.64,2,1.)
+	Beds.tree(p,x+7.2,14.25,8.35,.88,2,-.07)
+	_border(x-5.97,9.04,7,1.38,.82,.93,"")
+	_border(x+8.34,7.39,8,1.5,.97,1.19,"")
+	_bed(x-5.64,x-1.61,6.63,0,.44)
+	_bush(x+6.2,9.04,.87,1.18,"e19c54")
+	_bush(x+6.64,10.11,.68,.76,"")
+	_bush(x+5.99,14.03,.79,.83,"")
+	_bush(x+6.43,15.05,.66,.91,"e6aa58")
+	_bush(x-1.73,9.12,.72,1.26,"")
+	_bush(x+2.11,9.08,.78,1.31,"")
+	_bush(x-3.47,18.78,.83,.94,"dc7355")
+	_bush(x-2.29,18.71,.68,.65,"")
+	_bush(x+2.3,18.75,.74,.76,"dc7355")
 	# Child's wagon with a raised pull handle and two toy blocks.
 	p.frame=Transform3D(Basis(Vector3.UP,.45),Vector3(x+3.4,0.,12.2))
 	for a in [-.304,.304]:
@@ -119,6 +162,19 @@ func _hale(x):
 func _parrish(x):
 	# Open front garden. Timber boxes frame the path and turn towards a
 	# reading bench. Shallow stepping stones link the drive and porch.
+	Beds.tree(p,x-10.68,12.9,8.14,.74,4,-.065)
+	_border(x-9.93,7.52,9,1.42,.84,1.33,"")
+	_border(x-4.25,8.22,6,1.27,.69,.76,"bd9ae9")
+	_border(x+8.36,10.23,6,1.4,.84,.95,"")
+	_bush(x-2.8,8.62,.84,1.05,"ac8adb")
+	_bush(x-1.68,8.48,.61,.76,"")
+	_bush(x+2.38,8.63,.98,1.21,"9e8cde")
+	_bush(x+3.92,8.85,.84,.98,"")
+	_bush(x+5.51,8.67,.81,.89,"bca7eb")
+	_bush(x+7.21,9.63,.78,.95,"")
+	_bush(x-1.98,14.87,.93,.82,"c795ce")
+	_bush(x+2.06,15.45,.89,.71,"a68dda")
+	_bush(x+3.28,15.62,.78,.96,"")
 	for i in 5:p.patch(x-4.86+i*.78,16.86,.633,.87,"af9e84",.043)
 	for box in [[-3.73,-1.08,7.51],[1.74,5.44,7.43],[6.36,8.82,8.49]]:
 		var a=x+box[0]
