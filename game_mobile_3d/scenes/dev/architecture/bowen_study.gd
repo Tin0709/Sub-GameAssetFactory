@@ -36,10 +36,12 @@ var trees=[]
 
 
 const Gardens=preload("../world/cp14/garden_sites.gd")
+var parcel:String
 var family:String
 var spawn:Vector3
 
 func open(root,id):
+	parcel=id
 	family=preload("../world/homestead.gd").recipe(id)[0]
 	lab=root
 	camera=lab.camera
@@ -99,8 +101,10 @@ func open(root,id):
 		push_error("Jade skin not available in "+family)
 	player._reset_map_actor_at(spawn,.1)
 	_controls()
-	set_hour(0)
-	shot(0)
+	var view=get_tree().get_meta("garden_view",[0,0])
+	get_tree().remove_meta("garden_view")
+	set_hour(view[1])
+	shot(view[0])
 
 func _controls():
 	hud=PanelContainer.new()
@@ -123,6 +127,20 @@ func _controls():
 	picker.add_theme_color_override("font_color",Color("9ce6b8"))
 	picker.pressed.connect(pick_building)
 	row.add_child(picker)
+	var lots=OptionButton.new()
+	lots.name="YardPicker"
+	lots.focus_mode=Control.FOCUS_NONE
+	lots.add_theme_font_size_override("font_size",14)
+	lots.tooltip_text="Đổi sân và giữ góc xem cùng thời điểm trong ngày"
+	for lot in Gardens.SITES:
+		lots.add_item(lot+"  ·  "+preload("../world/homestead.gd").recipe(lot)[0])
+		lots.set_item_metadata(lots.item_count-1,lot)
+		if lot==parcel:lots.select(lots.item_count-1)
+	lots.item_selected.connect(func(index):
+		get_tree().set_meta("architecture_yard",lots.get_item_metadata(index))
+		get_tree().set_meta("garden_view",[mode,time_index])
+		leave())
+	row.add_child(lots)
 	flight_button=Button.new()
 	flight_button.text="Bay tự do · G"
 	flight_button.focus_mode=Control.FOCUS_NONE

@@ -490,8 +490,7 @@ func toggle(key,county:=false):
 	sheet_body.add_child(scroller)
 	rows=stack(scroller,true,4)
 	if key=="stage":
-		for lot in lab.YARD_STUDIES:
-			button(rows,yard_title(lot),open_yard.bind(lot),false,"dest","Một căn nhà trên nền cỏ trống",true)
+		button(rows,"CP14   ·   Sân vườn riêng   /   %d căn"%lab.YARD_STUDIES.size(),browse_yards,false,"dest","Chọn nhà để xem riêng hoặc đến đúng lô trên map",true)
 		if nav.entries().has("cp12:SV-T"):
 			button(rows,"CP13   ·   Sycamore Valley",browse_valley,nav.current().begins_with("cp12:SV-"),"dest","Sycamore Valley Power Station",true)
 		if nav.entries().has("cp12:Mill-M"):
@@ -550,6 +549,12 @@ func visit_station(lot,stop):
 	navigate("cp12:"+lot)
 	lab.street.next_stop(stop)
 	sync()
+
+func browse_yards():
+	toggle("dest")
+	search.text="sân vườn riêng"
+	search.select_all()
+	filter_list(search.text)
 
 func browse_homes():
 	toggle("dest",true)
@@ -629,7 +634,11 @@ func filter_list(query:String):
 			group=row[0]
 			label(rows,"  "+group.to_upper(),GOLD,12).custom_minimum_size.y=26
 		if is_yard:
-			button(rows,row[1],open_yard.bind(lot),false,"dest",lot+" · Xem nhà và sân vườn trên nền trống",true)
+			var pair=stack(rows)
+			var dest=button(pair,row[1],open_yard.bind(lot),false,"dest",lot+" · Xem nhà và sân vườn trên nền trống",true)
+			dest.clip_text=true
+			dest.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
+			button(pair,"CP14",open_world.bind(lot,true),false,"map","Đến "+lot+" cùng Jade trên map 1,08 km²")
 		elif cp12:
 			var pair=stack(rows)
 			var dest=button(pair,row[1],navigate.bind(id),id==nav.current(),"",row[1]+" · "+style+" · Xem tại Lab",true)
