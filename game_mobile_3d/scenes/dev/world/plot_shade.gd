@@ -172,6 +172,22 @@ func pool(pane:Transform3D,home:Vector2,land):
 			p.g=1.-(1.-p.g)*(1.-power)
 			page.set_pixel(corner.x+x,corner.y+z,p)
 
+# Only fixed uprights touching the porch. The approach is flush with
+# the lawn, so a single dark rectangle across the doorway would read
+# as a false step. Bake before the window pass writes the green channel.
+func porch_feet(home):
+	if home.address not in home.LOTS:return
+	var reach:float=home.depth+home.spec[6][2]
+	for part in home.solid.get_children():
+		if not part.shape is BoxShape3D:continue
+		var local:Vector3=part.position
+		if local.z<=home.depth+.1 or local.z>reach+.1:continue
+		var half:Vector3=part.shape.size*.5
+		if local.y-half.y>.08 or local.y+half.y<.1:continue
+		if maxf(half.x,half.z)>.32:continue
+		var tx:Transform3D=home.transform*part.transform
+		rect(Vector2(tx.origin.x,tx.origin.z),Vector2(half.x,half.z),tx.basis.get_euler().y,.53,.73)
+
 # Oak, Sixth and Park have narrower yards than the outlying houses.
 # Page by street, not by owner. The two-metre apron on each tile receives
 # the same windows as its neighbour so interpolation crosses the join.
@@ -203,6 +219,7 @@ func street_lawns(rows:Array,tile:int,pixels:PackedByteArray,land)->int:
 				# Match the street-side footprint in county.lot_home. This
 				# chart owns lawn pixels, including the adjacent tile apron.
 				rect(Vector2(home.position.x,home.position.z),Vector2(home.width,home.depth),home.rotation.y,1.4,.74)
+				porch_feet(home)
 				land.flora.borders.contact(home,self)
 		for home in rows:
 			var pos=Vector2(home.position.x,home.position.z)
@@ -256,6 +273,7 @@ func bake(district,land):
 			stamp_tile(pos.floor()-Vector2(16,16),tile,pixels,land)
 			tile+=1
 			rect(pos,Vector2(b.width,b.depth),b.rotation.y,1.32,.82)
+			porch_feet(b)
 			land.flora.borders.contact(b,self)
 		for item in b.furniture_rows:
 			if item.room!="Sân sau" and item.id!="creek.firewood":continue
