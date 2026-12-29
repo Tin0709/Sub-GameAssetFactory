@@ -330,6 +330,10 @@ material[(material==2)&garden]=0
 material[plot]=13
 material[box(365,344,34,26)<0.]=13
 material[box(475,400,34,16)<0.]=13
+# Continuous hardstand beneath the loading apron and diner parking bays.
+material[box(479,434,55,14)<=0.]=13
+# West Pond: a turn on gravel before approaching the jetty front-on.
+fill(drive,LineString([(319,801),(311,802),(303,802)]).buffer(1.85),True)
 pasture=((material==2)&(distance(plot)<(4.+sin(.36*x)+cos(z*.41)*2.)))
 material[pasture]=0
 for shape_pts in [[(995,404),(994,410),(987,412)],[(394,687),(399,696),(403,697)]]:

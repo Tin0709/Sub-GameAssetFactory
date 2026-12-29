@@ -12,7 +12,7 @@ func build(_index:int)->void:
 	rng.seed=429
 	add_child(solid)
 	settlement.build(self,terrain.layout)
-	if settlement.has_method("paving"):settlement.paving(self,terrain.layout)
+	settlement.paving(self,terrain.layout)
 	preload("crossings.gd").build(self,terrain)
 	preload("mill_road.gd").build(self,terrain)
 	preload("landmarks.gd").new().build(self,terrain)
