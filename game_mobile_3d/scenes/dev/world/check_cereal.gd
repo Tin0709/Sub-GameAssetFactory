@@ -15,7 +15,12 @@ func run():
 		var full=data[Mesh.ARRAY_INDEX]
 		var far=plants[crop].get_meta("far_indices") if plants[crop].has_meta("far_indices") else preload("haymaking.gd").distant_row(full) if crop==19 else preload("cereal.gd").cut(full,crop)
 		var before=faults
-		for tri in [full,far]:
+		var levels=[full,far]
+		if plants[crop].has_meta("mid_indices"):
+			var middle=plants[crop].get_meta("mid_indices")
+			if middle.size()!=62*3 or middle.size()>=full.size(): faults+=1
+			levels.insert(1,middle)
+		for tri in levels:
 			for i in range(0,tri.size(),3):
 				var v=points[tri[i]]
 				var a=points[tri[i+1]]

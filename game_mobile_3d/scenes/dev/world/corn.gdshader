@@ -2,7 +2,7 @@ shader_type spatial;
 render_mode cull_disabled,specular_disabled;
 
 // One atlas and one opaque cutout pass shared by every corn patch.
-// UV2.x labels woody parts (0), leaf fans (1) and silk/tassels (2).
+// UV2.x labels woody parts (0), leaf fans (1) and silk/distant cards (2) and tassels (3).
 uniform sampler2D corn_sheet:source_color,filter_nearest_mipmap,repeat_disable;
 uniform float corn_wind:hint_range(0.,1.)=1.;
 uniform vec3 hero=vec3(0.,-900.,0.);
@@ -24,17 +24,24 @@ varying vec3 corn_tint;
 varying vec3 corn_normal;
 void vertex(){
     vec3 root=MODEL_MATRIX[3].xyz;
-    float h=clamp(VERTEX.y*.47,0.,1.);
     float seed=INSTANCE_CUSTOM.x;
     float dry=clamp(INSTANCE_CUSTOM.y,0.,1.);
     float mature=INSTANCE_CUSTOM.z;
     // Young plants have a closed whorl. The ear and silk move as one.
     if(UV2.y>.5){
         if(mature<.827 || seed<.19)VERTEX=vec3(0.);
-        else VERTEX.y+=(seed-.55)*.255;
-    }else if(UV2.x==2. && VERTEX.y>1.8){
+        else {
+            // Lean about the collar, rotating silk and husk together.
+            float lean=fract(seed*7.13)-.5;
+            VERTEX.xz+=vec2(.29*lean,.21*(seed-.55))*(VERTEX.y-.94);
+            VERTEX.y+=(seed-.55)*.255;
+        }
+    }else if(UV2.x==3.){
         VERTEX.y=1.82+(VERTEX.y-1.82)*(.56+.54*seed);
     }
+    // Use the final height, including zero on suppressed young ears.
+    // Adjacent leaf halves and their spine then share the same wind.
+    float h=clamp(VERTEX.y*.47,0.,1.);
     float distance_m=distance(MAIN_CAM_INV_VIEW_MATRIX[3].xyz,root);
     vec2 offset=root.xz-hero.xz;
     vec2 sway=offset*.66*(1.-smoothstep(.04,.78,length(offset)));
@@ -45,7 +52,7 @@ void vertex(){
         float gust=sin(phase+seed*.79);
         float flap=0.;
         if(distance_m<28.){
-            float reach=smoothstep(.09,.59,length(VERTEX.xz))*step(.5,UV2.x);
+            float reach=smoothstep(.19,.59,length(VERTEX.xz))*step(.5,UV2.x)*(1.-UV2.y);
             flap=reach*sin(phase*1.69+seed*5.+h*4.)*(1.-smoothstep(17.,28.,distance_m));
         }
         sway+=corn_wind*(1.-smoothstep(38.,58.,distance_m))*

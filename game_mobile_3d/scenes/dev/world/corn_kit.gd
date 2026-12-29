@@ -3,13 +3,14 @@ extends RefCounted
 ## UV coordinates in source pixels, with inset to keep nearest sampling inside.
 var ear_band=false
 var count=0
+var folds:Array[int]=[]
 var st=SurfaceTool.new()
 var ink=Image.create(64,64,false,Image.FORMAT_RGBA8)
 const WHITE=Rect2(56,52,6,6)
 const FLAG=Rect2(48,1,13,10)
 const EAR=Rect2(40,2,6,11)
 const STALK=Rect2(33,1,4,30)
-const BLADE=Rect2(33,35,22,8)
+const SILK=Rect2(41,16,6,6)
 
 func paint():
 	ink.fill(Color(0,0,0,0))
@@ -36,11 +37,19 @@ func paint():
 			if not skin:c=Color("e7a138") if (x+2*y)%4==0 else Color("e7b24a")
 			if y==10:c=Color("b7752f")
 			ink.set_pixel(40+x,y+2,c)
-	for y in 10:
+	# Each branch shares a full pixel edge with its parent. The two
+	# strips still read as a single crown when viewed edge-on.
+	var flag=["......#......","....#####....","...##.#.##...","..##..#..##..",
+		"###...#...###","#.#...#...#.#","..#...#...#..","......#......","......#......","......#......"]
+	for y in flag.size():
 		for x in 13:
-			var a=absi(x-6)
-			if a==0 or (y>=2 and y<=7 and a==mini(3,y-1)) or (y>=2 and y<=5 and a==y+1):
-				ink.set_pixel(48+x,1+y,Color("ab8338") if y<4 else Color("d1af61"))
+			if flag[y][x]=="#":
+				var color=Color("a57e36") if y<3 else Color("bc9f54")
+				ink.set_pixel(48+x,1+y,color if x<7 else color.darkened(.095))
+	var silk=[".####.",".####.",".###..","..###.","...#..","...##."]
+	for y in silk.size():
+		for x in 6:
+			if silk[y][x]=="#":ink.set_pixel(41+x,16+y,Color("b97032") if y<3 else Color("d8a650"))
 	# Far silhouette and the lightweight crossed-plane study share a sprite.
 	for y in 34:
 		for x in [15,16]:ink.set_pixel(x,y,ink.get_pixel(34,1+mini(29,y)))
@@ -98,9 +107,17 @@ func cross_cards(base,width,height,rect):
 	for dir in [Vector3.RIGHT,Vector3.BACK]:
 		var arm=dir*width*.5
 		var end=base+Vector3.UP*height
-		face(base-arm,base+arm,end+arm,end-arm,rect,2)
+		face(base-arm,base+arm,end+arm,end-arm,rect,3 if rect==FLAG else 2)
+
+func folded(a,b,span,f0,f1,x,width,tint):
+	# Two slopes joined along the lighter vein. Share both edge positions
+	# across the bend to keep each blade closed under wind deformation.
+	folds.append(count)
+	face(a-span,b-span,b+Vector3.UP*f1,a+Vector3.UP*f0,Rect2(x,35,width,4),1,tint.darkened(.055))
+	face(a+Vector3.UP*f0,b+Vector3.UP*f1,b+span,a+span,Rect2(x,39,width,4),1,tint)
 
 func model(style:String,material):
+	folds.clear()
 	count=0
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	if style!="C":
@@ -117,21 +134,26 @@ func model(style:String,material):
 				box(base,joint,.195,.085,WHITE,Color("548037"))
 				box(joint,end,.178,.08,WHITE,Color("84a946"))
 			else:
-				var span=(side+Vector3.UP*(.39 if j%2 else -.48)).normalized()*(.177 if j<7 else .139)
+				var span=(side+Vector3.UP*(.26 if j%2 else -.33)).normalized()*(.181 if j<7 else .155)
 				var tint=Color("b3c590") if j<3 else Color.WHITE
-				face(base-span, joint-span,joint+span,base+span,Rect2(33,35,12,8),1,tint)
-				face(joint-span,end-span,end+span,joint+span,Rect2(45,35,10,8),1,tint)
+				if j in [0,3,4,6,7,8]:
+					var fold=.068 if j<7 else .056
+					folded(base,joint,span,0.,fold,33,12,tint)
+					folded(joint,end,span,fold,.015,45,10,tint)
+				else:
+					face(base-span,joint-span,joint+span,base+span,Rect2(33,35,12,8),1,tint)
+					face(joint-span,end-span,end+span,joint+span,Rect2(45,35,10,8),1,tint)
 		ear_band=true
 		var ear=Vector3(.055,.94,.025)
 		var head=ear+Vector3(.143,.36,.045)
 		box(ear,head,.163,.152,EAR,Color.WHITE,false)
 
-		cross_cards(head-Vector3.UP*.021,.092,.09,Rect2(50,2,9,6))
+		cross_cards(head-Vector3.UP*.018,.128,.123,SILK)
 		ear_band=false
 		if classic:
 			for j in [-1,0,1]:
 				box(Vector3.UP*1.85,Vector3(.119*j,2.174-.11*abs(j),0.),.057,.05,WHITE,Color("dfb65d"))
-		else:cross_cards(Vector3.UP*1.82,.413,.346,FLAG)
+		else:cross_cards(Vector3.UP*1.82,.364,.346,FLAG)
 	var full=count
 	cross_cards(Vector3.DOWN*.036,1.315,2.201,Rect2(0,0,32,44))
 	st.index()
@@ -140,7 +162,21 @@ func model(style:String,material):
 	var indices=data[Mesh.ARRAY_INDEX]
 	var far=indices.slice(full)
 	if full>0:data[Mesh.ARRAY_INDEX]=indices.slice(0,full)
-	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,data,[],{.052:far} if full>0 else {})
+	var lods={.052:far} if full>0 else {}
+	if not folds.is_empty():
+		# Flatten each pair of half-blades into a single quad at middle distance.
+		# Keep the outside vertices and their original atlas coordinates.
+		var middle=PackedInt32Array()
+		var cursor=0
+		for start in folds:
+			middle.append_array(indices.slice(cursor,start))
+			for corner in [0,1,8,8,10,0]:
+				middle.append(indices[start+corner])
+			cursor=start+12
+		middle.append_array(indices.slice(cursor,full))
+		lods[.027]=middle
+		mesh.set_meta("mid_indices",middle)
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,data,[],lods)
 	mesh.surface_set_material(0,material)
 	mesh.set_meta("far_indices",far)
 	return mesh

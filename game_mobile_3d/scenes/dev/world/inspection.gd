@@ -1755,6 +1755,28 @@ func run(w,path):
 	if "swatches" in w.args:
 		await swatches(w,path)
 		return
+	if "ear_review" in w.args:
+		w.teleport(443.5,-304.5)
+		var mm=w.specimen.multimesh
+		var p=mm.get_instance_transform(0).origin
+		for j in 5:
+			var a=.17+j*1.24
+			mm.set_instance_custom_data(0,Color([.21,.44,.63,.91,.04][j],.12,.95,0.))
+			pose(w,[p.x+sin(a)*1.88,p.y+1.28,p.z+cos(a)*1.88,p.x,p.y+1.19,p.z])
+			w.set_hour(930)
+			await wait_frames(10)
+			await snap(w,path,"ear-"+str(j))
+		w.teleport(438.5,-304.5)
+		for m in [720,1180,1260]:
+			w.set_hour(m)
+			await wait_frames(20)
+			await snap(w,path,"lane-"+str(m))
+		for k in ["corn","tassel"]:
+			pose(w,treeline(w,k))
+			w.set_hour(720)
+			await wait_frames(30)
+			await snap(w,path,k)
+		return
 	if "corn_picker" in w.args:
 		w.manual=false
 		w.set_hour(720)
