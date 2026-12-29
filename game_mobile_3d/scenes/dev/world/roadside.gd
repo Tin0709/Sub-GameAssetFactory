@@ -103,6 +103,9 @@ func zebra(x,z,yaw,width):
 	p.frame=Transform3D.IDENTITY
 
 func waymark(x,z,yaw,title):
+	var centre=Vector2(x,z)
+	if centre==centre.floor()+Vector2(.5,.5):
+		county.land.waymark_cells[Vector2i(centre.floor())]=true
 	p.place(x,z,yaw)
 	p.frame.origin.y=county.land.ground(x,z)
 	p.box(0,.64,0,.146,1.46,.146,"634633")

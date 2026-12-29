@@ -50,6 +50,12 @@ func run():
 			for x in [-.22,.22]:
 				for z in [-.22,.22]:
 					feet[v.index(pole.x+x,pole.y+z)]=key
+	if rgba:
+		var marked=0
+		for cell in v.waymark_cells:
+			if img.get_pixelv(cell-v.offset).a8==20:marked+=1
+		print("WAYMARKS ",marked,"/",v.waymark_cells.size())
+		if marked!=v.waymark_cells.size() or marked==0:errors+=1
 	var posts=0
 	var tracks=0
 	var tagged=0

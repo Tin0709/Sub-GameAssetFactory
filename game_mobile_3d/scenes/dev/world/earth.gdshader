@@ -1427,6 +1427,11 @@ void fragment(){
    SPECULAR=(.205-.114*stream_mist)*(1.-(wave_angle>0.?.35:0.)*low_sun);
  }else{ROUGHNESS=.94;SPECULAR=.08;}
 #ifdef ROOT_CHANNEL
+ if(post_tag==-1. && k<=2 && n.y>.9 && detail>0.){
+    vec2 gap=max(abs(fract(p.xz)-.5)-vec2(.073),vec2(0.));
+    float r=length(gap);
+    ao*=1.-detail*(.39*(1.-smoothstep(.0,.095,r))+.24*(1.-smoothstep(.0,.36,r)));
+ }
  if(post_cell && n.y>.9 && detail>0.){
     vec2 pivot=(vec2(mod(post_tag,10.),floor(post_tag*.1))-vec2(2.,1.))*vec2(.2,.25);
     vec2 gap=max(abs(fract(p.xz)-pivot)-vec2(.114),vec2(0.));

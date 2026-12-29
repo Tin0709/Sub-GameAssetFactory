@@ -103,7 +103,10 @@ static func cell_path(version:String)->String:
 			return alternate
 	return path
 
+var waymark_cells:Dictionary={}
+
 func setup(version:String):
+	waymark_cells.clear()
 	mode=version
 	var path=DIR+("fork" if version=="World" else "trial")
 	file=FileAccess.open(cell_path(version),FileAccess.READ)
@@ -636,7 +639,16 @@ func upload_survey(plan):
 				print("Lawn tree cells ",marked," pair slots ",pads.pairs.size())
 				pads.pairs.resize(pads.LIMIT)
 				for ground in [mat,park]:ground.set_shader_parameter("lawn_pairs",pads.pairs)
-		if mode=="World":stamp_pole_feet(raster,plan.pole_positions)
+		if mode=="World":
+			stamp_pole_feet(raster,plan.pole_positions)
+			# Tag 20 is the centred trail post between lawn pivots and pole codes.
+			for cell:Vector2i in waymark_cells:
+				var pixel=cell-offset
+				if not Rect2i(Vector2i.ZERO,span).has_point(pixel):continue
+				var mark=raster.get_pixelv(pixel)
+				if mark.a8==255 and mark.r8<=2:
+					mark.a8=20
+					raster.set_pixelv(pixel,mark)
 		print("STAIN ",trunks," exceptions ",flora.underfoot.size()," us ",Time.get_ticks_usec()-started)
 	var sheet=ImageTexture.create_from_image(raster)
 	mat.set_shader_parameter("survey",sheet)
