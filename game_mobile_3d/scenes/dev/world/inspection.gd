@@ -311,6 +311,19 @@ const MILL_BLOCK={
 	"pit_face":[730.,3.,-305.,792.,6.,-278.],
 	"pit_shelf":[748.,9.,-295.,768.,0.,-326.],
 	"pit_west":[704.,.61,-282.,703.,0.,-303.],
+	"hale_hill":[-686.,29.,700.,-697.,13.,719.],
+	"hale_gate":[-696.5,14.17,709.,-696.5,14.,715.],
+	"hale_lane":[-686.,13.93,709.,-698.,14.,717.],
+	"hale_stone":[-695.6,14.42,719.,-699.5,13.55,719.],
+	"hale_path":[-696.5,0.,714.],
+	"hale_jade":[-697.,0.,719.],
+	"hale_back":[-700.,14.6,722.,-695.,13.6,716.],
+	"hook_air":[-636.,128.,791.,-651.,9.,686.],
+	"hook_end":[-680.,13.4,711.,-700.,14.,706.],
+	"hook_face":[-698.,0.,706.],
+	"hook_road":[-589.,8.65,655.,-597.,6.,682.],
+	"hook_curve":[-621.,8.,707.,-640.,9.,712.],
+	"hook_rise":[-706.,24.,680.,-680.,11.,715.],
 	"pit_ring":[720.1,.54,-329.4,719.4,.27,-325.5],
 	"pit_turn":[720.,0.,-327.5],
 	"pit_return":[716.,.58,-322.,720.,.06,-326.],
@@ -3904,6 +3917,7 @@ func measure(w,path):
 		if "curb_speed" in w.args:shots=["post","walk","high","cross","mail"]
 		if "mill_cost" in w.args:
 			shots=["corner","rear","parking","front","walk","bay"]
+			if "hale_cost" in w.args:shots=["hale_lane","hale_gate","hale_hill","hale_jade","hook_curve"]
 			if "pit_cost" in w.args:shots=["pit_air","pit_face","pit_launch","pit_lip","pit_jade"]
 			if "tank_cost" in w.args:shots=["haul_jade","tank_door","tank_low","tank_back","tank_far"]
 			if "haul_cost" in w.args:shots=["haul_air","haul_road","haul_jade","haul_edge"]

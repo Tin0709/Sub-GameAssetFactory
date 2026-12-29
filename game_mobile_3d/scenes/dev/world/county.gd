@@ -24,6 +24,7 @@ func build(plan):
 		legacy_clinic()
 	if not vacant:preload("station_yard.gd").new().build(p)
 	if land.mode=="World" and "bare_gauge" not in flags:preload("flood_record.gd").new().install(p)
+	if land.mode=="World" and "bare_hale" not in flags:preload("willow_rest.gd").new().install(p)
 	bridge(-46,-189,90,false)
 	bridge(654,24,0,false)
 	if land.survey.has("quarry"):

@@ -847,6 +847,14 @@ func canopy(key):
 			if not row.is_empty():borders.stems.append(root)
 	if upper and key.x==-600:HighFork.open_walk(map,groups,trunks)
 	if glade:Glade.clear_banks(groups,trunks)
+	if key.y==700 and key.x in [-750,-700] and map.mode=="World" and "bare_hale" not in OS.get_cmdline_user_args():
+		for i in range(trunks.size()-1,-1,-1):
+			var t=trunks[i]
+			if not Rect2(-702.,710.,11.,15.).has_point(Vector2(t.origin.x,t.origin.z)):continue
+			for trees in groups.values():trees.erase(t)
+			trunks.remove_at(i)
+		for id in groups.keys():
+			if groups[id].is_empty():groups.erase(id)
 	for t in trunks:
 		var idx=map.index(t.origin.x,t.origin.z)*3
 		if map.land[idx]<=2:
@@ -1022,6 +1030,7 @@ func trunks_for(key):
 func seed_strip(key:Vector2i,state:Array,rows:int=10):
 	var willow:=willow_sector(key)
 	var wagon:bool=key.x==700 and key.y in [-150,-100] and map.survey.has("quarry") and "bare_tank" not in OS.get_cmdline_user_args()
+	var hale:bool=key.y==700 and key.x in [-750,-700] and map.mode=="World" and "bare_hale" not in OS.get_cmdline_user_args()
 	var honor:bool=key==Vector2i(0,400) and map.mode=="World" and "bare_stand" not in OS.get_cmdline_user_args()
 	var oakes:bool=key.x==-150 and key.y in [400,450] and map.mode=="World" and "bare_gourd" not in OS.get_cmdline_user_args()
 	var camp:=camp_cell(key)
@@ -1141,6 +1150,14 @@ func seed_strip(key:Vector2i,state:Array,rows:int=10):
 			if k<=2 and pixels[3*idx+2]==255:continue
 			var bed:=oakes and x>=-117 and x<=-106 and ((z>=447 and z<=452) or (x>=-109 and z in [453,454]) or (x<=-108 and z==446))
 			if wagon and z>=-101 and z<=-92 and preload("slate_wagon.gd").wheel_bed(x,z):bed=true
+			var fence_grass:=false
+			if hale and x>=-701 and x<=-692 and z>=711 and z<=724:
+				if z>=715 or x in [-697,-696]:
+					bed=true
+					if z in [715,716,722,723] and x in [-701,-699,-698,-694,-693,-692] or x in [-701,-692] and z>=717:
+						fence_grass=true
+						cut=.59
+						bed=false
 			if honor and preload("oakes_honor.gd").pad(x,z):bed=true
 			var row:=k>=6 and k<=8
 			if not row and rng.randf()>.68+.27*sin(x*.24+cos(z*.315)):
@@ -1241,7 +1258,7 @@ func seed_strip(key:Vector2i,state:Array,rows:int=10):
 				p.x=clampf(p.x,x+.32,x+.68)
 				p.z=clampf(p.z,z+.32,z+.68)
 			var yaw:=rng.randf()*PI if k!=13 else 0.
-			if bed:continue
+			if bed or (fence_grass and k==11):continue
 			if willow and Willow.clear_ground(x+.5,z+.5,.35):continue
 			if camp and camp_clear(x+.5,z+.5,.25):continue
 			if k==11 and bushes:
