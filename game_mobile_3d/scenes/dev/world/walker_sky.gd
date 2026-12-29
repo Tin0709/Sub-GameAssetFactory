@@ -48,8 +48,11 @@ func sync(w):
 	if "shade_half" in w.args:gain*=.52
 	if "shade_lift" in w.args:gain*=1.58
 	if "shade_zero" in w.args:gain=0.
-	daylight=Vector3(.18,.20,.23)*gain*fill
 	axis=w.lighting.sun.global_basis.z
+	# Mirror the high-sun canopy response in the actor's indirect light.
+	# The material already weights this by shadow coverage and skin.
+	var high_sun=smoothstep(.24,.74,axis.y)*smoothstep(.0,.18,w.lighting.sun.light_energy)
+	daylight=Vector3(.18,.20,.23).lerp(Vector3(.22,.30,.40),high_sun)*gain*fill
 	last=Color(-1.,0.,0.)
 	tick(w)
 
