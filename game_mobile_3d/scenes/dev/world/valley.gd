@@ -196,7 +196,7 @@ func setup(version:String):
 		for x in range(offset.x,offset.x+span.x,50):
 			var key=Vector2i(x,z)
 			var group=offset+((key-offset)/GROUP)*GROUP
-			if grouped and not FIELD_BOUNDS.intersects(Rect2i(group,Vector2i(GROUP,GROUP))):
+			if grouped and (compact_world or not FIELD_BOUNDS.intersects(Rect2i(group,Vector2i(GROUP,GROUP)))):
 				if not batches.has(group):batches[group]=PackedVector3Array()
 				owners[key]=group
 				offsets[key]=file.get_position()
@@ -898,7 +898,7 @@ func refresh_rim():
 		rim_node.show()
 
 func surface(key,detail:=false):
-	var field=park.shader and FIELD_BOUNDS.intersects(Rect2i(key,Vector2i(50,50)))
+	var field=not compact_world and park.shader and FIELD_BOUNDS.intersects(Rect2i(key,Vector2i(50,50)))
 	var v=read().to_vector3_array()
 	if detail and lane_surface and lane_surface.area.intersects(Rect2i(key,Vector2i(50,50))):
 		v=lane_surface.fit(v,SIDE_VERTS*4)

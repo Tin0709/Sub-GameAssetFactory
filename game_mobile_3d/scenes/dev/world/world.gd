@@ -618,6 +618,9 @@ func ui():
 	back.add_theme_color_override("font_color",Color("a6e4b9"))
 	back.pressed.connect(back_to_lab)
 	dropdown=tool(hud,OptionButton.new())
+	if compact:
+		dropdown.fit_to_longest_item=false
+		dropdown.custom_minimum_size.x=165
 	for k in PLACES.keys().slice(0,PLACES.size() if mode=="World" else 10):
 		# Keep the original pin for comparisons and separate it from the
 		# new accessible entrance in the destination list.
@@ -865,6 +868,9 @@ func _process(dt):
 			camera.transform=Transform3D(Basis(Vector3.RIGHT,-PI/2.),fly+Vector3.UP*(840. if lens_id==4 else 175.))
 			if lens_id==4:labels.sync()
 		street.update_cover()
+	if compact and street.plan.crops:
+		street.plan.crops.visible=valley.nature_layer==0
+		street.plan.crops.refresh(focus,street.plan.market.aged,lens_id>=3)
 	if terrain_sight:terrain_sight.update(camera)
 	if lens_id!=4:
 		valley.refresh(focus,false,lens_id<2)

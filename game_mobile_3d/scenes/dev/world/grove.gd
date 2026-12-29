@@ -433,8 +433,8 @@ func setup(m,t):
 		corn_models["old"]=herbs[7]
 		herbs[7]=kit.model(corn_style,corn_mat)
 		corn_models[corn_style]=herbs[7]
-		if "short_corn" not in args:distant_corn=kit.skyline(self,map,corn_mat)
-		if "plain_wheat" not in args:
+		if not map.compact_world and "short_corn" not in args:distant_corn=kit.skyline(self,map,corn_mat)
+		if not map.compact_world and "plain_wheat" not in args:
 			var grain_kit=preload("wheat_kit.gd").new()
 			wheat_mat=corn_mat.duplicate()
 			wheat_mat.set_shader_parameter("wheat",true)
@@ -453,6 +453,7 @@ func setup(m,t):
 		if not slab_tips.has(pt):slab_tips.append(pt)
 	herbs.append(shingle)
 	harvest.survey(self)
+	if map.compact_world:harvest.rolls.clear()
 	herbs.append(harvest.windrow(mat))
 
 func rand():return rng.randf()
@@ -835,6 +836,7 @@ func canopy(key):
 		Oxbow.clear_bed(groups,trunks)
 		HighFork.plant(map,key,stand,Oxbow.FIELD,Oxbow.PINES)
 	if landing:HighFork.plant(map,key,stand,ReedBank.BEND,ReedBank.PINES)
+	if map.compact_world:stand.clear()
 	var row=borders.woodlots.get(key,[])
 	if not row.is_empty():stand.append_array(row)
 	if not stand.is_empty():
@@ -1077,6 +1079,7 @@ func seed_strip(key:Vector2i,state:Array,rows:int=10):
 			var z:=key.y+j
 			var idx:=line+i
 			var k:int=pixels[3*idx]
+			if map.compact_world and (map.plot_index[idx] or not is_nan(map.deck[idx])):continue
 			var cut:float=0. if untended else cuts[50*j+i]/255.
 			if key.x==-450 and key.y==300 and x in [-435,-434] and z>=310 and z<322 and map.split_walk:continue
 			if key.x==-700 and key.y==300 and map.survey.has("radio_track"):

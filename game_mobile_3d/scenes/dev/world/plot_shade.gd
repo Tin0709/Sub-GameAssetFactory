@@ -267,7 +267,10 @@ func bake(district,land):
 		if row[0]=="Mill-M" or row[0].begins_with("SV-"):continue
 		var b=row[2]
 		var pos:Vector2=row[1]
-		downtown=land.ground(pos.x,pos.y)<-.10 and absf(pos.x)<102. and absf(pos.y)<106.
+		# Keep the shared 8 x 8 contact atlas for lawns, not the paved
+		# lumber yard. CP14's downtown is west of the old ink mask.
+		if land.compact_world and (row[0]=="Mill-Y" or tile>=64):continue
+		downtown=not land.compact_world and land.ground(pos.x,pos.y)<-.10 and absf(pos.x)<102. and absf(pos.y)<106.
 		if not downtown:
 			stamp_tile(pos.floor()-Vector2(16,16),tile,pixels,land)
 			tile+=1
