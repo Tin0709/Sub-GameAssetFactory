@@ -169,7 +169,7 @@ bridge_levels=[4.,8.,0.,0.,-1.,0.,-2.]
 # Water headroom, dock abutments and the two-segment timber crossing.
 for b,y0 in zip(plan['roads']['bridge'],bridge_levels,strict=True):
     route=LineString(b['points'])
-    fill(deck,route.buffer(b['width']/2,cap_style='flat'),y0)
+    fill(deck,route.buffer(b['width']/2+.00001,cap_style='flat'),y0)
     for a0,a1 in zip(b['points'],b['points'][1:]):
         bridge_records.append([a0[0]+X0,a0[1]+Z0,a1[0]+X0,a1[1]+Z0,b['width'],y0])
     for p in [b['points'][0],b['points'][-1]]:
@@ -182,7 +182,14 @@ paths=[]
 for category,code in [('trail',9),('gravel',9),('asphalt',12)]:
     for road in plan['roads'][category]:
         points=road['points']
-        if category=='trail' and points[0]==[544,431]:continue
+        # The relocated Red Finch apron replaces the old service cut.
+        if category=='trail' and points[0]==[544,431]:
+            continue
+        # Approach Eastlake on the actual deck centerline (not a chord
+        # through the south bank), keeping both wheel tracks on timber.
+        if category=='gravel' and [843.,707.] in points:
+            k=points.index([843.,707.])
+            points=points[:k]+plan['roads']['bridge'][4]['points']+points[k+1:]
         width=road['width']
         section=LineString(points).buffer(width/2)
         fill(lane,section,code)
@@ -268,12 +275,22 @@ pad(abs(x-544)-5.,8.*clip((306-z)/149.)+5.*clip((90-z)/98.)+2.*clip((z-594)/110.
 pad(box(98,363,5,85),3.*clip((436-z)/99.),15)
 pad(box(1104,356,5,97),4.*clip((427-z)/155.),13)
 pad(box(732,474,5,28),0.,11)
+# Match timber ends, even on the two north bank trails where their designs
+# approach diagonally. The terminal deck on each of the two piers is over
+# open water and must not raise an island beneath itself.
+for b,y0 in zip(plan['roads']['bridge'],bridge_levels,strict=True):
+    for u,v in [b['points'][0],b['points'][-1]]:
+        if wet[int(v),int(u)]:
+            continue
+        r=b['width']*.5+2
+        pad(box(u,v,r,r),y0,8.)
 height=np.where(np.isfinite(supports),supports,height)
 covered=np.isfinite(deck)
 height=np.where(covered&~np.isfinite(supports),np.minimum(height,deck-.5),height)
 # A half-step lip keeps the bank closed. The submerged bed remains available
 # to water shading. The bridge is rendered and collides separately.
 height=np.maximum(height,surface+.5-0.5*np.maximum(shore-1.,0.))
+height=np.maximum(height,ndi.maximum_filter(np.where(wet,wet_surface+.5,-100.),3))
 y=np.where(wet,bed,np.round(height*2)*.5).astype('f')
 
 woodland=(z<236+30*sin(.018*x))|((x<240)&(z>567))|((x<103+32*cos(z*.034))&(z<472))|(z>816+28*cos(x*.025))|((x>930)&(z>577))
