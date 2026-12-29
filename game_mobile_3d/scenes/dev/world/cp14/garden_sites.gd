@@ -2,9 +2,15 @@ extends RefCounted
 ## Single registry for the ArchitectureLab picker and CP14 lots.
 const Bowen=preload("../../architecture/bowen_grounds.gd")
 const Oak=preload("oak_gardens.gd")
-const SITES={"Oak-1":Bowen,"Oak-2":Oak,"Oak-3":Oak}
+const SITES={"Oak-1":Bowen,"Oak-2":Oak,"Oak-3":Oak,
+	"Oak-4":Oak,"Oak-5":Oak,"Oak-6":Oak}
+
+static func curb_for(id):
+	if id in ["Oak-4","Oak-5","Oak-6"]:return 17.
+	return 24.
 
 static func create_home(id):
+	if id in ["Oak-4","Six-4","Ridge-7"]:return preload("yard_hall.gd").new()
 	return preload("yard_home.gd").new()
 
 static func furnish(kit,trees,house,curb,in_world):

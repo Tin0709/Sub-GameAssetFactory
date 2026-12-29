@@ -4,6 +4,9 @@ func layout():
 	match address:
 		"Oak-2":_hale()
 		"Oak-3":_parrish()
+		"Oak-4":_tyler()
+		"Oak-5":_avery()
+		"Oak-6":_monroe()
 		_:assert(false,"Unknown Oak Street address")
 
 func _hale():
@@ -35,7 +38,7 @@ func _hale():
 	_border(4.91,8.05,3.54,C)
 	# Rust red surface, pale foul line and white enamel backboard.
 	p.patch(4.16,13.93,5.7,7.55,"ac7458",.018)
-	_hoop(4.14,10.01)
+	_hoop(4.14,10.25)
 	for x in [2.93,5.35]:p.patch(x,12.82,.065,5.73,"e6cfa9",.029)
 	p.patch(4.14,15.71,2.48,.074,"e6cfa9",.031)
 	_bush(1.93,18.66,Y,.8)
@@ -136,6 +139,7 @@ func _parrish():
 	_bath(2.59,16.84,R)
 	_drift(3.42,20.52,W)
 	_fence_x(10.53,-11.6,18.71)
+	_fence_x(-10.44,-11.93,-3.92)
 	_screen(9.31,-5.11,10.02,W)
 	_tree(7.31,-8.85,5.76)
 	_bush(6.11,-10.41,R)
@@ -183,3 +187,184 @@ func _clothesline(x,z):
 				for k in 5:
 					var shape=["01010","12221","02320","12221","01010"][i][k].to_int()
 					if shape:p.box(xx+(k-2)*.168,1.352+(i-2)*.168,z+s*.027,.168,.168,.01,["","bd794d","994839","336255"][shape])
+func _tyler():
+	# This corner house hosts cookouts. Leave the back door in line with
+	# the service lane, and a separate path to the firewood by the truck.
+	_front(1.76,"ba7855")
+	_parking(8.08,3.22,3.81,"998775")
+	p.frame=Transform3D(Basis.IDENTITY,Vector3(8.08,.023,9.4))
+	preload("../mill_pickup.gd").pickup(p,"375265")
+	p.frame=Transform3D.IDENTITY
+	_link(13.27,1.03,6.16,1.18,"b49c7f")
+	_post(5.67,14.47,"944535")
+	_tree(-8.59,8.46,7.74)
+	_hedge(-9.77,3.91,16.37,1.31,"",true)
+	_hedge(-5.62,13.77,8.3,.71)
+	_border(-4.32,14.58,5.16,W)
+	_bush(-7.4,13.06,C,1.17)
+	_drift(-8.15,9.89,Y)
+	_link(10.42,-6.93,-.8,.9)
+	_path(-7.19,-8.27,10.88,1.16)
+	_link(-7.69,-6.59,-5.38,1.07)
+	_spire(2.2,7.62,2.07)
+	_box(4.48,6.7,2.36,C)
+	_drift(3.55,10.62,W)
+	_path(.0,-10.84,-5.65,1.48,"af9988")
+	_pavers(-3.34,-8.08,5.13,3.74,"a87c61")
+	_grill(-5.07,-7.81)
+	_string_lights(-5.79,-.92,-9.81)
+	_hedge(-9.61,-7.16,5.69,.82,"",true)
+	_pot(-5.78,-6.47,C)
+	_pot(-1.15,-6.47,W)
+	_rail(1.14,10.29,-10.08)
+	_tree(8.7,-7.83,6.6)
+	_drift(7.16,-8.96,Y)
+	# Two cedar herb boxes, with a dry gap to kneel between them.
+	for x in [2.51,5.17]:_box(x,-8.82,2.16,W if x<4. else Y)
+	_link(-6.69,.79,7.93,1.04)
+	_path(7.97,-6.2,3.19,1.22)
+	_fence_x(10.42,-9.93,2.81)
+	_logs(9.39,-2.72)
+
+func _grill(x,z):
+	p.shade(x,z,.89,1.56,.52,.64)
+	p.wall(x,.56,z,.74,1.12,1.54)
+	for j in [-1,1]:
+		for k in [-1,1]:
+			p.box(x+.25*j,.44,z+.45*k,.077,.88,.084,"364041")
+			p.box(x+.25*j,.099,z+.45*k,.143,.19,.18,"222424")
+		p.box(x,.897,z+.76*j,.62,.066,.33,"be8349")
+	p.box(x,.27,z,.535,.08,.976,"56534b")
+	p.box(x,.804,z,.71,.36,1.13,"323336")
+	p.box(x,1.013,z,.77,.058,1.17,"68675f")
+	for i in 9:p.box(x,1.048,z-.47+i*.115,.64,.025,.055,"2d3030")
+	p.box(x-.36,1.206,z,.081,.46,1.13,"3c4546")
+	p.box(x-.403,1.463,z,.176,.106,1.04,"263337")
+	p.box(x-.51,1.343,z,.064,.071,.429,"ab784a")
+
+func _string_lights(a,b,z):
+	for x in [a,b]:
+		p.wall(x,1.42,z,.15,2.84,.15)
+		p.box(x,1.42,z,.143,2.84,.143,"805239")
+		p.box(x,2.862,z,.188,.055,.188,"b48a57")
+	var step=(b-a)/13.
+	for i in 13:
+		var x=a+(i+.5)*step
+		var y=2.7-.286*sin(PI*(i+.5)/13.)
+		p.box(x,y,z,step,.028,.022,"403b2e")
+		p.box(x-step*.5,y,z,.03,.08,.03,"403b2e")
+		p.box(x,y-.068,z,.064,.133,.062,"474339")
+		p.box(x,y-.186,z,.101,.133,.102,"ffe197")
+
+func _logs(x,z):
+	p.shade(x,z,1.06,2.87,.35,.53)
+	p.wall(x,.59,z,1.02,1.18,2.7)
+	for s in [-1,1]:
+		for k in [-1,1]:p.box(x+.47*s,.618,z+1.3*k,.108,1.24,.107,"745437")
+	for j in 5:
+		for k in 10-j%2:
+			var zz=z+(k-4.5+.5*(j%2))*.243
+			var w=1.03+.051*((k+j)%3)
+			p.box(x,.15+j*.218,zz,w,.213,.219,"765038" if k%2 else "543a2b")
+			for s in [-1,1]:p.box(x+w*.5*s,.15+j*.218,zz,.012,.167,.178,["c18b56","aa814c","966333"][k%3])
+	p.box(x,1.27,z,1.34,.075,2.94,"526455")
+
+func _avery():
+	# A porch birder. The sightline to the feeding station is deliberately
+	# free of tall planting. The denser shelter belt wraps the east lawn.
+	_front(1.68,"a89b84")
+	_parking(8.65,6.02,3.38,"91806d")
+	_link(8.85,.55,6.92,1.17)
+	_post(6.31,14.44,"405a53")
+	_rail(-9.63,-3.89,13.88)
+	_tree(-8.44,9.97,6.98)
+	_rail(-9.71,-7.1,-9.99)
+	_bush(-8.72,13.16,W,1.28)
+	_nest(-4.59,13.04)
+	_drift(-6.26,12.36,W)
+	_bush(-2.34,9.33,Y,.95)
+	_drift(3.06,12.88,Y)
+	_feeder(4.12,11.59)
+	_hedge(5.8,11.2,3.47,.61,"",true)
+	_path(-7.23,-8.41,8.73,.99)
+	_link(8.34,-6.71,-1.18,.84)
+	_screen(-9.68,-4.61,9.19,W)
+	_bush(-9.22,2.48,"",1.31)
+	_box(-5.29,-7.41,3.24,Y)
+	# Short fieldstone terrace under the reading table.
+	_pavers(-1.52,-7.92,3.67,3.3,"b5a584")
+	_link(-9.96,-7.73,2.22,.76)
+	_path(-7.24,-9.57,-8.44,.98)
+	_tree(6.18,-7.83,6.32)
+	_bath(3.09,-7.47,W)
+	_fence_x(10.3,-9.78,4.99,true)
+	_hedge(6.52,-9.76,6.23,.86)
+	_drift(8.66,-7.8,V)
+	_bench(8.67,-3.57,-1)
+	_pavers(8.54,-3.45,1.58,2.69)
+	_path(8.54,-2.07,5.99,1.05)
+	_nest(9.75,-5.23)
+	_border(5.14,-6.16,2.48,W)
+	g.fern(p,4.92,-8.07)
+
+func _feeder(x,z):
+	p.shade(x,z,.41,.49,.61,.76)
+	p.wall(x,.86,z,.216,1.72,.218)
+	p.box(x,.863,z,.122,1.72,.126,"67472c")
+	p.box(x,1.623,z,.93,.092,.67,"9c6e3f")
+	p.box(x,1.682,z,.74,.048,.492,"cfac66")
+	for i in [-1,1]:
+		for j in [-1,1]:p.box(x+i*.343,1.89,z+j*.194,.052,.476,.049,"c29460")
+	for i in 4:p.box(x,2.14+i*.068,z,.996,.078,.82-i*.19,"39544e")
+	p.box(x+.3,1.781,z+.27,.236,.134,.126,"9b3529")
+	p.box(x+.39,1.863,z+.27,.112,.101,.119,"b5402c")
+	p.box(x+.461,1.86,z+.27,.051,.042,.055,"d9852f")
+	p.box(x+.142,1.77,z+.27,.124,.059,.081,"823228")
+
+func _monroe():
+	# A little-league family. The long clear strip behind the house is
+	# kept for catch, with a plank target and a basket of practice balls.
+	_front(1.74,"b5a892")
+	_parking(8.35,11.08,3.64,"a09684")
+	_post(5.88,14.27,"8d3726")
+	_link(11.91,1.13,6.51,1.14,"b8aa93")
+	picket._pickets(-9.89,-1.16,13.49)
+	picket._pickets(1.69,4.95,13.49)
+	_border(-5.32,14.19,8.22,V)
+	_box(3.27,9.42,2.8,R)
+	_hedge(-6.96,8.5,6.37,1.03,"",true)
+	_spire(-6.99,12.52,1.67)
+	_tree(-4.83,10.18,6.42)
+	_drift(-4.27,11.84,W)
+	_fence_x(-10.18,-9.71,13.46)
+	_path(-8.49,-8.98,12.43,1.09)
+	_link(12.46,-8.,-.66,.77)
+	_rail(-10.07,-7.46,-9.95)
+	_rail(-5.3,9.91,-9.95)
+	_hedge(1.2,-9.26,7.11,.58)
+	_tree(8.55,-5.24,6.13)
+	_drift(7.39,-6.54,C)
+	_border(6.82,-9.41,3.63,Y)
+	_bush(-6.42,-6.89,W,1.13)
+	_path(-6.4,-10.65,-7.57,.95)
+	_link(-8.32,-7.91,-6.92,.91)
+	_target(5.29,-7.93)
+	p.patch(-4.36,-7.98,1.42,1.45,"a78458",.014)
+	p.patch(-4.24,-7.98,.177,.612,"ebd8ac",.031)
+	p.patch(4.35,-7.93,1.29,1.35,"ae8b5d",.014)
+	p.patch(4.22,-7.93,.43,.436,"e4d6bc",.031)
+	_bench(-9.41,4.46,1)
+	_nest(-9.61,.41)
+
+func _target(x,z):
+	p.wall(x,1.04,z,.19,2.08,2.13)
+	for j in 11:
+		p.box(x,1.,z+(j-5)*.179,.091,2.,.171,"987048" if j%2 else "a3784c")
+	for s in [-1,1]:
+		p.box(x+.085,1.01,z+s*.88,.141,2.02,.147,"644736")
+		p.box(x-.05,1.,z+s*.405,.022,1.03,.072,"f0e1bb")
+		p.box(x-.052,1.+s*.483,z,.027,.067,.747,"f0e1bb")
+		p.box(x+.068,1.+s*.72,z,.062,.116,1.69,"65412d")
+	p.box(x-.066,.98,z,.043,.218,.211,"aa3d2b")
+	for i in 3:
+		p.box(x-.51+i*.113,.093,z-.86+.053*i,.092,.091,.089,"dfcfaf")

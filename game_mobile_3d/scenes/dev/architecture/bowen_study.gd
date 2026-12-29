@@ -75,7 +75,7 @@ func open(root,id):
 	lawn.mesh.size=Vector3(220.,.19,220.)
 	lawn.position.y=-.105
 	if "--bare-bowen" not in OS.get_cmdline_user_args():
-		Gardens.furnish(p,trees,home,24.,false)
+		Gardens.furnish(p,trees,home,Gardens.curb_for(id),false)
 	lawn.material_override.shader=preload("bowen_lawn.gdshader")
 	lawn.material_override.set_shader_parameter("contacts",ImageTexture.create_from_image(p.contacts))
 	p.finish()
@@ -189,7 +189,7 @@ func shot(i):
 	yaw=config[2]
 	pitch=config[3]
 	distance=config[4]
-	if family!="Bowen" and mode in [0,4]:
+	if family!="Bowen" and Gardens.curb_for(home.address)>18. and mode in [0,4]:
 		pivot.z=5.8
 		distance=54.
 	if i==5:camera.set_perspective(26.231283,.04,320.)

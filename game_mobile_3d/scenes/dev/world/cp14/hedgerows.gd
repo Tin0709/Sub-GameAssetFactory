@@ -18,6 +18,7 @@ func build(plan,terrain):
 	for b in v.layout.buildings:
 		var n=int(b.num)
 		if n<22 or n>58:continue
+		if plan.settlement.garden_enabled(b.id) and b.id!="Oak-1":continue
 		var tr=p.settlement.at[b.id].transform
 		var side=b.lotW*.5-1.4
 		var verge=b.frontReach-4.8
