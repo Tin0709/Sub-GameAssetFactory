@@ -494,7 +494,10 @@ func ui():
 	back.add_theme_color_override("font_color",Color("a6e4b9"))
 	back.pressed.connect(back_to_lab)
 	dropdown=tool(hud,OptionButton.new())
-	for k in PLACES.keys().slice(0,PLACES.size() if mode=="World" else 10):dropdown.add_item(k)
+	for k in PLACES.keys().slice(0,PLACES.size() if mode=="World" else 10):
+		# Keep the original pin for comparisons and separate it from the
+		# new accessible entrance in the destination list.
+		dropdown.add_item("Clinic · Bãi xe" if k=="Creek Clinic" and street.plan.community else k)
 	dropdown.tooltip_text="Đưa Jade tới một địa điểm"
 	dropdown.item_selected.connect(func(i):
 		var loc=PLACES.values()[i]

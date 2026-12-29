@@ -63,7 +63,10 @@ const BLOCKS=[
 	["Six-3",-63,-62,90,13.5],["Six-4",-67,-79,90,17.5]
 ]
 static func rebuilt():
-	return "new_clinic" in OS.get_cmdline_user_args()
+	# The CP13 site is now the default. Retain the GLB and its
+	# original unmodified comparison mode, mutually exclusive in county.
+	var args=OS.get_cmdline_user_args()
+	return "legacy_clinic" not in args and "plain_clinic" not in args
 
 const MEDICAL_SITE=["Mill-M",-150.,-28.,0.,48.]
 const CIVIC={

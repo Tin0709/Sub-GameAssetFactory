@@ -9,7 +9,12 @@ func build(plan):
 	p.frame=Transform3D.IDENTITY
 	for lot in land.survey.lots:lot_home(lot)
 	for parcel in preload("homestead.gd").BLOCKS:lot_home(parcel,true)
-	for parcel in preload("homestead.gd").CIVIC_SITES:lot_home(parcel,true)
+	# A/B keeps the graded terrain and camera coordinates identical.
+	var flags=OS.get_cmdline_user_args()
+	var vacant="perf" in flags and "valley_cost" in flags and "vacant_site" in flags
+	for parcel in preload("homestead.gd").CIVIC_SITES:
+		if vacant and parcel[0].begins_with("SV-"):continue
+		lot_home(parcel,true)
 	if preload("homestead.gd").rebuilt():
 		lot_home(preload("homestead.gd").MEDICAL_SITE,true)
 		p.community=p.yards.back()[2]
@@ -17,7 +22,7 @@ func build(plan):
 		preload("clinic_green.gd").new().build(p)
 	else:
 		legacy_clinic()
-	preload("station_yard.gd").new().build(p)
+	if not vacant:preload("station_yard.gd").new().build(p)
 	bridge(-46,-189,90,false)
 	bridge(654,24,0,false)
 	bridge(214,-138,90,true)
