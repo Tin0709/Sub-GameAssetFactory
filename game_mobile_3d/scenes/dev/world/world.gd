@@ -813,7 +813,8 @@ var bank_tilt:=0.
 func quarry_lens(pos:Vector3,dt:float)->float:
 	var pitch:float=street.pitch
 	var need:=0.
-	if lens_id==0 and mode=="World" and pos.x>608. and pos.x<890. and pos.z< -129. and pos.z> -420.:
+	var in_pit=Rect2(278.,-409.,263.,245.).has_point(Vector2(pos.x,pos.z)) if compact else pos.x>608. and pos.x<890. and pos.z< -129. and pos.z> -420.
+	if lens_id==0 and mode=="World" and in_pit:
 		var axis:=Vector2(sin(street.orbit),cos(street.orbit))
 		for i in range(2,51):
 			var point:=Vector2(pos.x,pos.z)+axis*i

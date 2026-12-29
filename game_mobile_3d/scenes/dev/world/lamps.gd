@@ -126,11 +126,12 @@ func build(plan):
 	for material in receivers:material.set_shader_parameter("fixture_grid",texture)
 	# Downtown arms already bake their pools in street_kit. Add only a mist core.
 	for pole:Vector2 in plan.pole_positions:
+		if plan.terrain.compact_world:break
 		if pole.x< -40. or pole.x>63. or pole.y< -22.:continue
 		var along:=Vector2(0,-1) if pole.y>25. else Vector2(.52,.854)
 		var point=pole+along*2.51
 		points.append(Vector3(point.x,5.875,point.y))
-	if plan.community and preload("clinic_pools.gd").enabled():
+	if not plan.terrain.compact_world and plan.community and preload("clinic_pools.gd").enabled():
 		court=preload("clinic_pools.gd").new()
 		court.street(plan.clay)
 		court.canopy(self)

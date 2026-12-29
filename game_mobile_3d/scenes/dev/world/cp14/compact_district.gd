@@ -1,5 +1,6 @@
 extends "../district.gd"
 
+var crops
 var settlement=preload("settlement.gd").new()
 
 func build(_index:int)->void:
@@ -12,4 +13,9 @@ func build(_index:int)->void:
 	add_child(solid)
 	settlement.build(self,terrain.layout)
 	if settlement.has_method("paving"):settlement.paving(self,terrain.layout)
+	preload("crossings.gd").build(self,terrain)
+	preload("mill_road.gd").build(self,terrain)
 	finish_county(OS.get_cmdline_user_args())
+	lamps=preload("../lamps.gd").new()
+	add_child(lamps)
+	lamps.build(self)
