@@ -7,6 +7,9 @@ uniform float lamp_power=0.;
 #include "res://scenes/dev/architecture/creek/paving_light.gdshaderinc"
 uniform bool following=false;
 uniform bool rural_finish=false;
+#ifdef WORLD_TILES
+uniform sampler2DArray soil_tiles : source_color, filter_nearest_mipmap, repeat_enable;
+#endif
 uniform float walk_height=0.;
 uniform sampler2D ground_motifs : filter_nearest_mipmap, repeat_enable;
 uniform float painted_ground=0.;
@@ -24,12 +27,26 @@ varying vec3 n;
 varying vec3 local;
 varying vec3 extent;
 varying flat float cluster;
+#ifdef TAPER_WIRE
+varying float wire_offset;
+#endif
 void vertex(){
 	world=(MODEL_MATRIX*vec4(VERTEX,1.)).xyz;
 	n=normalize(MODEL_NORMAL_MATRIX*NORMAL);
 	local=VERTEX;
 	extent=vec3(length(MODEL_MATRIX[0].xyz),length(MODEL_MATRIX[1].xyz),length(MODEL_MATRIX[2].xyz));
 	cluster=0.;
+#ifdef TAPER_WIRE
+	wire_offset=0.;
+	if(following && preserve_shadows && !IN_SHADOW_PASS && COLOR.a>.928 && COLOR.a<.959){
+		// PoleLine and the switchyard both use local Z along the span.
+		// Project its square cross-section onto the screen normal of the wire.
+		vec2 axis=MODELVIEW_MATRIX[2].xy;
+		vec2 perp=vec2(-axis.y,axis.x);
+		vec2 radius=vec2(dot(perp,MODELVIEW_MATRIX[0].xy),dot(perp,MODELVIEW_MATRIX[1].xy));
+		wire_offset=2.*dot(radius,VERTEX.xy)/max(.000001,abs(radius.x)+abs(radius.y));
+	}
+#endif
 	if(COLOR.a<.62 && following && preserve_shadows && !IN_SHADOW_PASS){
 		vec3 c=MODELVIEW_MATRIX[3].xyz;
 		float r=.48*length(extent);
@@ -52,7 +69,12 @@ void fragment(){
 			// Match both sides of the wire, taper outwards, retain the shadow.
 			vec2 delta=(VERTEX.xy-vec2(0.,.55))*vec2(.82,1.);
 			float nearby=1.-smoothstep(1.06+1.47*wire_open,3.24+2.24*wire_open,length(delta));
+#ifdef TAPER_WIRE
+			float opening=nearby*smoothstep(.16,1.25,VERTEX.z+eye_distance);
+			if(opening>0. && abs(wire_offset)>=1.-opening)discard;
+#else
 			if(threshold(FRAGCOORD.xy)<nearby*smoothstep(.16,1.25,VERTEX.z+eye_distance))discard;
+#endif
 		}else if(world.y>walk_height+.18 && obstructs(VERTEX,FRAGCOORD.xy))discard;
 	}
 	if(following && !preserve_shadows && VERTEX.z > -23.45 && min(extent.x,min(extent.y,extent.z))>.06 && length((VERTEX.xy-vec2(0.,.68))*vec2(1.,.74)) < 1.2){
@@ -67,7 +89,15 @@ void fragment(){
 	visibility*=1.-side*.33*(1.-smoothstep(0.,1.45,world.y));
 	float edge=extent.y*(.5-local.y);
 	visibility+=side*.105*(1.-smoothstep(.01,.062,edge));
+#ifdef WORLD_TILES
+	int tag=int(round(COLOR.a*255.));
+	bool paving=n.y>.52 && (tag==231 || tag==232 || tag==235 || tag==254 || (tag>=246 && tag<=252));
+	vec2 dx=dFdx(world.xz);
+	vec2 dy=dFdy(world.xz);
+	if(rural_finish && !paving){
+#else
 	if(rural_finish){
+#endif
 		// Match leaf plates and exposed sawn timber to the field's grouped pixel scale.
 		vec3 grain=floor(world*(COLOR.a<.62?vec3(3.5):vec3(8.,4.,8.)));
 		float key=fract(dot(grain,vec3(.31821,.75478,.51947)));
@@ -77,6 +107,26 @@ void fragment(){
 		visibility*=1.-.21*side*smoothstep(.23,.5,-local.y);
 	}
 	ALBEDO=COLOR.rgb*visibility;
+#ifdef WORLD_TILES
+	// Modulate the builder's own pigments. Keep district boundaries, slab
+	// joints, road markings, contact shadows and lit windows independent.
+	if(paving){
+		bool road=tag==231 || tag==254;
+		bool concrete=tag==232;
+		bool lawn=tag==247 || tag==246;
+		float layer=road?8.:(concrete?9.:(lawn?0.:5.));
+		vec3 mean=road?vec3(.0802,.0931,.1095):(concrete?vec3(.4072,.3968,.3467):
+			(lawn?vec3(.0685,.159,.0212):vec3(.3916,.2122,.0823)));
+		vec3 chip=textureGrad(soil_tiles,vec3(world.xz,layer),dx,dy).rgb;
+		ALBEDO*=mix(vec3(1.),chip/mean,.74);
+		if(concrete && max(extent.x,extent.z)>3.6){
+			float along=extent.x>extent.z?local.x*extent.x:local.z*extent.z;
+			float width=max(length(dx),length(dy));
+			float seam=abs(fract(along/2.25+.5)-.5)*2.25;
+			ALBEDO*=1.-.136*(1.-smoothstep(.014,.027+width*.41,seam))*(1.-smoothstep(.045,.13,width));
+		}
+	}
+#else
 	if(painted_ground>0. && COLOR.a>.963 && COLOR.a<.991 && n.y>.52){
 		// One continuous print across rotated sections, tracks and footpaths.
 		float footprint=length(fwidth(world.xz));
@@ -102,14 +152,17 @@ void fragment(){
 		clay=mix(clay,turf,verge*wear+shoulder*moss);
 		ALBEDO=mix(ALBEDO,clay*visibility,strength);
 	}
+#endif
 #ifdef GAF_STREET_DAYLIGHT
 	street_sun=1.;
 	if(!IN_SHADOW_PASS){
 		if(clouds_enabled && street_day*paving_clouds>0.)
 			street_sun=mix(1.,world_cloud_shade(world),street_day*paving_clouds);
 		if(n.y>.98){
+#ifndef WORLD_TILES
 			if(painted_ground>0.)
 				ALBEDO=print_paving(ALBEDO,world.xz,local.xz,extent.xz,COLOR.a);
+#endif
 			ALBEDO*=gaf_player_contact(world,CAMERA_POSITION_WORLD);
 		}
 	}

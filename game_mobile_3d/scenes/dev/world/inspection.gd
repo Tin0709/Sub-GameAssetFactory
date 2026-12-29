@@ -3909,7 +3909,39 @@ func turf_meter(w,tag):
 		print("TURF EV ",tag," ",name," ",n," ",result)
 	for mat in materials:mat.set_shader_parameter("shade",current)
 
+func soil_card(w,path):
+	# Detached calibration samples are never saved to the scene or used in play.
+	var mat:ShaderMaterial=w.valley.mat.duplicate()
+	if not mat.shader.code.contains("#define QUIET_SOIL"):
+		push_error("Choose soil=B, C or D for a calibration card")
+		return
+	var source=mat.shader.code
+	mat.shader=Shader.new()
+	mat.shader.code="#define SOIL_CARD\n"+source
+	for param in ["soil_tiles","soil_alt","soil_scale","survey","domain","banks","relief","fleck"]:
+		mat.set_shader_parameter(param,w.valley.mat.get_shader_parameter(param))
+	var rack=Node3D.new()
+	w.add_child(rack)
+	for i in 2:
+		var block=MeshInstance3D.new()
+		block.mesh=BoxMesh.new()
+		var height=1.-i*.5
+		block.mesh.size=Vector3(1.,height,1.)
+		block.material_override=mat
+		rack.add_child(block)
+		block.position=Vector3(154.5+i,8.-height*.5,16.5)
+	w.set_hour(720)
+	for eye in [[155.,9.47,18.72],[155.,7.58,19.3],[155.,5.76,18.65]]:
+		pose(w,eye+[155.,7.61,16.5])
+		await wait_frames(18)
+		capture_surface(w)
+		await snap(w,path,"card-"+str(eye[1]))
+	rack.queue_free()
+
 func swatches(w,path):
+	if "soil_card" in w.args:
+		await soil_card(w,path)
+		return
 	var cuts={
 		"blade":[619.26,420.2,618.3,421.94,.85,-.71],
 		"step":[621,420,618,425,1.24,-.11],
@@ -3926,7 +3958,10 @@ func swatches(w,path):
 		"farm":[234,6,233,1,1.8,-.75],
 		"jade":[617,422],"woods":[-211,-420],"ridge":[331,-69]}
 	if "quiet_views" in w.args:
-		cuts={"road":[163.,25.4],"drive":[155.,16.7],"timber":[-211.,-420.],"hill":[617.,422.],"lip":cuts.step,"rise":cuts.slope,"loam":cuts.loam}
+		cuts={"road":[163.,25.4],"drive":[155.,16.7],"timber":[-211.,-420.],"hill":[617.,422.],"lip":cuts.step,"rise":cuts.slope,"loam":cuts.loam,
+			"market_walk":[-12.,20.],"crossing":[-46.,24.],"stream":cuts.bank,
+			"cliff":cuts.cliff,"farm":cuts.farm,"hollow":cuts.hollow,
+			"porch":[155.,2.,12.,155.,6.,-.35]}
 		for row in w.street.plan.yards:
 			if row[0].begins_with("Mill-") and row[0].length()==6 and row[0].right(1).is_valid_int():
 				var b=row[2]

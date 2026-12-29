@@ -26,12 +26,20 @@ static func load_reference() -> Array[Image]:
 
 static func setup(mat:ShaderMaterial,args:PackedStringArray):
 	var ref := "soil=B" in args
-	if not ref and "soil=C" not in args and "soil=D" not in args: return
+	if "soil=A" in args: return
+	var refined := not ref and "soil=C" not in args
+	if refined and "soil=D" not in args:
+		# Explicit historical and instrumented passes need the original pigment paths.
+		for key in args:
+			if key in ["old_ground","px32","turf_proof","plain_sprigs","soil_flags","raised_lanes","root_ring"] or key.begins_with("omit_") or key.begins_with("paint="): return
 	var images := load_reference() if ref else preload("quiet_tiles.gd").tiles()
 	if images.is_empty():
 		push_error("Local MD2 Grass Block.zip reference unavailable")
 		return
 	var flags := "#define QUIET_SOIL\n"
+	if refined:
+		flags+="#define REFINED_SOIL\n"
+		if "matte" not in args: flags+="#define LEAF_SHEEN\n"
 	if ref: flags+="#define ZIP_SOIL\n"
 	if "albedo" in args and "gallery" in args: flags+="#define RAW_SOIL\n"
 	if not ref and "soil_point" not in args:

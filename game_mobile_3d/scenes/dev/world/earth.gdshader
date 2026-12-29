@@ -194,6 +194,10 @@ void fragment(){
  if(dot(n,eye)<0.)n=-n;
  NORMAL=mat3(VIEW_MATRIX)*n;
  vec4 stamped=texture(survey,(p.xz-domain.xy-n.xz*.012)/domain.zw);
+#ifdef SOIL_CARD
+ // Gallery only. Top plane at a multiple of 4 m, no survey relief or roots.
+ stamped=vec4(0.,243./255.,0.,1.);
+#endif
  vec3 loc=stamped.rgb;
  int stored=int(round(loc.r*255.));
 #ifdef HOMESTEAD
@@ -205,6 +209,7 @@ void fragment(){
 #endif
  int k=stored>=20 ? 13 : clamp(stored,0,19);
  vec2 plane=abs(n.y)>.52?p.xz:vec2(p.x+p.z,p.y);
+#ifndef REFINED_SOIL
  vec4 marks16=texture(fleck,plane*.125)-.5;
  float grain=marks16.r;
  float footprint=length(fwidth(plane));
@@ -252,6 +257,29 @@ void fragment(){
     }
     float dry=smoothstep(.08,.95,belt.g+.48*chatter);
     dye=mix(mix(lawn,seed_head,dry),shade,woodland);
+ }
+#endif
+#else
+ // The creek still uses its flow maps. Dry tiles skip the old washes.
+ float footprint=length(fwidth(plane));
+ float detail=aggregate?1.-smoothstep(.064,.28,footprint):0.;
+ vec2 center=(floor(plane*16.)+.5)/16.;
+ vec3 dye=pigments[k];
+ vec4 marks16=vec4(0.);
+ vec4 ink=vec4(0.);
+ float grain=0.;
+ float mottled=0.;
+ float broad=0.;
+ float patchwork=0.;
+ float variation=0.;
+ float woodland=k==1?1.:0.;
+ if(k==4){
+    marks16=textureLod(fleck,plane*.125,0.)-.5;
+    ink=textureLod(relief,vec3(plane*plate_scale,0.),0.)-.502;
+    grain=marks16.r;
+    mottled=tex(plane*4.);
+    broad=tex(plane*.5);
+    patchwork=tex(plane*.097);
  }
 #endif
  bool row_crop=k==6 || k==7;
@@ -303,6 +331,7 @@ void fragment(){
     lip=fade*(1.-smoothstep(.026,.19,outside+.044*grain));
     ao*=1.-.225*recess-.043*fade*(1.-smoothstep(.015,.094,occlusion));
  }
+#ifndef REFINED_SOIL
 
  if(abs(n.y)<.42){
 
@@ -477,6 +506,7 @@ void fragment(){
     vec3 scree=mix(vec3(.411,.346,.265),vec3(.537,.505,.429),smoothstep(-.28,.38,grain*.48+mottled*.84));
     dye=mix(dye,scree,wash*(abs(n.y)>.52?.89:.65));
  }
+#endif
 #ifdef HOMESTEAD
  // Anchor the brush at the actual streamed fan centres. Reject a stale
  // modulo slot on fast travel, including still-unplanted distant pages.
@@ -565,6 +595,7 @@ void fragment(){
     ao*=1.-.44*soil;
  }
 #endif
+#ifndef REFINED_SOIL
  if(k==19){
     dye=mix(dye,vec3(.35,.446,.202),loc.b*.74);
     dye=mix(dye,vec3(.681,.595,.388),smoothstep(.07,.42,broad+mottled*.32)*.56);
@@ -899,6 +930,10 @@ void fragment(){
     }
 #endif
     if(stored>=20)ao=1.;
+#else
+ if(k==13){
+    ao=1.;
+#endif
 #ifdef FORK_FIELD
     // Fork Field, north-facing. Mark the ground itself so painted lines
     // never separate from the terrain when the level of detail changes.
@@ -924,6 +959,7 @@ void fragment(){
     }
 #endif
  }
+#ifndef REFINED_SOIL
 #ifdef HOMESTEAD
  // The mowing line softens into the woods. Sample only the adjoining
  // natural ground, keeping the curb, slab and painted edges untouched.
@@ -943,6 +979,7 @@ void fragment(){
        }
     }
  }
+#endif
 #endif
  float window_light=0.;
  if(stored>=20 && yard_shading){
@@ -991,6 +1028,7 @@ void fragment(){
     ao*=1.-(.48*joint+.14*scuff)*detail*weight;
  }
 #endif
+#ifndef REFINED_SOIL
  if(k==6 || k==7){
    float row=loc.b>.5?p.z:p.x;
    #ifdef HOMESTEAD
@@ -1128,6 +1166,7 @@ void fragment(){
 #endif
  }
  if(k==1 && grain>.37 && mottled>.09)dye=mix(dye,vec3(.58,.395,.165),.65);
+#endif
 #ifdef HOMESTEAD
 #ifdef PRINTED_LANES
  // A lane chart covers one site. Only its painted pixels need the
@@ -1138,6 +1177,7 @@ void fragment(){
 #else
  bool lane_receiver=false;
 #endif
+#ifndef REFINED_SOIL
  bool farm=field_print>0. && farmland;
  if((painted_ground>0. || lane_receiver) && (farm || k<=3 || k==5 || (k>=9 && k<=11) || k==13 || k==15)){
     vec4 print_ink;
@@ -1219,6 +1259,7 @@ void fragment(){
     if(lane_receiver)paint_lane(lane,print_ink,grain,patchwork,amount,dye,variation);
 #endif
  }
+#endif
 #endif
 #ifdef QUIET_SOIL
  vec2 quiet_lines=vec2(0.);
@@ -1433,6 +1474,9 @@ void fragment(){
  vec2 local_uv=plane;
 #ifndef ZIP_SOIL
  replace_ground=k!=4 && k!=14;
+#ifdef FORK_FIELD
+ if(k==13 && p.x < -110. && p.x > -209. && p.z < -67. && p.z > -144.)replace_ground=false;
+#endif
  if(k==1)tile=4;
  if(k==2)tile=12;
  if(k==3 || k==5)tile=10;
@@ -1441,6 +1485,37 @@ void fragment(){
  if(k==11)tile=7;
  if(k==12)tile=8;
  if(k==15)tile=6;
+#ifdef REFINED_SOIL
+ // Keep lichen along selected exposed lips only. Stagger the stone
+ // courses without changing the physical size of any texel.
+ if(k==15 && abs(n.y)<.52){
+   float drop=max(0.,.5*(round(loc.b*255.)-128.)-p.y);
+   float course=floor(p.y);
+   local_uv.x+=mod(course*7.,16.)/16.;
+   if(shelves>0.){
+     float pocket=mod(floor(plane.x*.5)*7.+floor(p.y+.5)*3.,13.);
+     if(drop<.3125 && pocket<5.)tile=14;
+     float t=(n.x+n.z)>0.?1.-across_panel:across_panel;
+     float above=drop*(1.-t)/max(.001,t);
+     ao*=1.-foot_tone*(1.-smoothstep(.02,.39,above))*smoothstep(.035,.12,drop);
+     lip=1.-smoothstep(.025,.105,drop);
+   }
+ }
+ if(k==3)tile=11;
+ if(k==7 || k==16 || k==18)tile=0;
+ if(k==19 || k==8)tile=12;
+ if(k==0 && mod(dot(floor(p.xz),vec2(13.,7.)),37.)<1.)tile=1;
+#ifdef PRINTED_LANES
+ // Break up a lane shoulder in groups of 2-4 pixels. Leave the centre clear.
+ if(lane.r>.0){
+   vec2 steps=floor(center*6.);
+   float jog=mod(steps.x+2.*steps.y,5.)*.026;
+   // Carry the apron up to the straight curb where a farm lane meets Mill.
+   float apron=1.-smoothstep(4.95,6.37,abs(center.y-24.));
+   driveway=lane.r>.42+jog-apron*.24;
+ }
+#endif
+#endif
 #endif
  if(abs(n.y)<.52){
     float phase=code>=243.?code-243.:floor(code/81.);
@@ -1449,6 +1524,9 @@ void fragment(){
     if(meadow || farmland)tile=down<1.?2:3;
     else if(k!=15)tile=3;
  }
+#ifdef SOIL_CARD
+ if(p.x>155. && n.y>.52)tile=1;
+#endif
  if(driveway){
 #ifdef ZIP_SOIL
    tile=3;
@@ -1457,18 +1535,64 @@ void fragment(){
 #endif
  }
  if(n.y<-.52)tile=3;
- vec4 sample_soil=textureGrad(soil_tiles,vec3(local_uv*soil_scale,float(tile)),dFdx(plane)*soil_scale,dFdy(plane)*soil_scale);
+ vec2 dx=dFdx(plane)*soil_scale;
+ vec2 dy=dFdy(plane)*soil_scale;
+ vec4 sample_soil=vec4(0.);
  if(replace_ground){
+   sample_soil=textureGrad(soil_tiles,vec3(local_uv*soil_scale,float(tile)),dx,dy);
+   NORMAL=mat3(VIEW_MATRIX)*n;
    ALBEDO=sample_soil.rgb;
 #ifdef ZIP_SOIL
    ROUGHNESS=sample_soil.a;
    SPECULAR=.5;
 #else
+#ifdef REFINED_SOIL
+#ifdef PRINTED_LANES
+   // The recessed lot rises just 109 mm onto a farm drive. Keep the
+   // walkable mesh but suppress the A-C diagonal in this nearly flat pad.
+   if(lane.r>0. && n.y>.98)NORMAL=mat3(VIEW_MATRIX)*vec3(0.,1.,0.);
+#endif
+   if(tile==5){
+      // Warm umber rather than the pale sand used for the first swatch.
+      ALBEDO*=vec3(.765,.659,.727);
+      sample_soil.rgb=ALBEDO;
+      float rut=0.;
+#ifdef PRINTED_LANES
+      if(driveway)rut=smoothstep(.35,.68,lane.g);
+#endif
+      if((k==9 || k==10) && loc.g>.001){
+         float bearing=(loc.g*255.-1.)*(TAU/254.)-PI;
+         float axis=(loc.b*255.-128.)/32.+dot(fract(center)-.5,vec2(cos(bearing),sin(bearing)));
+         rut=1.-smoothstep(.105,.26,abs(abs(axis)-.845));
+      }
+      ALBEDO*=1.-.125*rut*detail;
+   }
+#ifdef LEAF_SHEEN
+   if(tile<=2 || tile==4 || tile==12){
+      ROUGHNESS=.71;
+      SPECULAR=.39;
+   }
+#endif
+   if(meadow || farmland || ledged)ALBEDO*=mix(1.,ao,.79)+lip*.039;
+   if(k==15)ALBEDO*=vec3(.845,.92,1.03);
+   if(row_crop && n.y>.52){
+      float row=loc.b>.5?p.z:p.x;
+      ALBEDO*=1.-detail*.105*(1.-smoothstep(.08,.21,abs(fract(row)-.5)));
+   }
+#else
    ALBEDO*=1.-recess*.19+lip*.025;
+#endif
+
+#ifdef RAW_SOIL
+   ALBEDO=sample_soil.rgb;
+#endif
    if(k==12)ALBEDO=mix(ALBEDO,vec3(.81,.44,.063),quiet_lines.x);
    if(k==12)ALBEDO=mix(ALBEDO,vec3(.735,.7,.54),quiet_lines.y);
 #endif
  }
+#endif
+#ifdef RAW_SOIL
+ vec3 soil_raw=ALBEDO;
 #endif
 #ifdef HOMESTEAD
  if(n.y>.9 && k!=4){
@@ -1504,7 +1628,7 @@ void fragment(){
  }
 #ifdef RAW_SOIL
  if(replace_ground){
-   ALBEDO=sample_soil.rgb;
+   ALBEDO=soil_raw;
    EMISSION=vec3(0.);
    AO=1.;
  }

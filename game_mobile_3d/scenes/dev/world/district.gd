@@ -306,6 +306,11 @@ func build(_index:int)->void:
 		add_child(lamps)
 		lamps.build(self)
 	if street_daylight:
+		if terrain.mat.shader.code.contains("#define REFINED_SOIL"):
+			# Only the per-world daylight shader is mutable. Lab keeps its shared resource.
+			var wire="" if "wire_dots" in OS.get_cmdline_user_args() else "#define TAPER_WIRE\n"
+			clay.shader.code=wire+"#define WORLD_TILES\n"+clay.shader.code
+			clay.set_shader_parameter("soil_tiles",terrain.mat.get_shader_parameter("soil_tiles"))
 		clay.set_shader_parameter("paving_clouds",terrain.cover_profile.paving_clouds)
 		clay.set_shader_parameter("paving_print",terrain.cover_profile.paving_print)
 		clay.set_shader_parameter("asphalt_print",terrain.cover_profile.asphalt_print)
