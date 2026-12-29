@@ -78,3 +78,10 @@ static func build(p,v):
 		p.add_child(l)
 		p.streetlamps.append(l)
 	p.frame=Transform3D.IDENTITY
+	# Keep access from the other lane at the bridge, clinic and dispatch points.
+	const Gate=preload("../road_gate.gd")
+	for post in [[140.,.012,1.95,-90.,"ONE LANE"],[-315.,.012,-1.92,90.,"SLOW"],
+			[-54.2,.012,-112.,0.,"STOP"],[-166.,.012,1.93,-90.,"DETOUR"]]:
+		var gate=Gate.new()
+		p.outbreak.add_child(gate)
+		gate.build(post)

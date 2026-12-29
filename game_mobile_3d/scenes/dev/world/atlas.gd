@@ -154,6 +154,8 @@ func _draw():
 		used.append_array(nav.barriers(self,w,base,scale,usable,1.))
 		if hud:
 			var key_box=Rect2(10,screen.y-78.-2.7*f,165,29)
+			if plan and w.atlas_zoom==1. and screen.x-usable.end.x>181.:
+				key_box.position=Vector2(screen.x-177.,screen.y-43.)
 			used.append(key_box)
 			blocked.append(key_box)
 			draw_rect(key_box,col)

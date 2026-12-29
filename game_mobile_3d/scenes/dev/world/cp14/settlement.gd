@@ -22,6 +22,7 @@ func build(p,layout:Dictionary)->void:
 		assert(not plots.has(r.id),"Duplicate CP14 parcel "+r.id)
 		plots[r.id]=r
 	p.add_child(p.outbreak)
+	p.outbreak.hide()
 	p.market=preload("../../architecture/creek/alder.gd").new()
 	p.station=preload("settlement_finch.gd").new()
 	_place(p,p.market,plots["SF-14"])

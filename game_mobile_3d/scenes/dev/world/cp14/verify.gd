@@ -29,9 +29,18 @@ func check():
 			print("FAIL lot ",b.id," ",delta," ",jade.position," ",jade.is_on_floor())
 			failures+=1
 	print("ARRIVALS ",92-failures,"/92")
-	w.cycle_state()
-	await wait_ticks(10)
-	w.cycle_state()
+	for aged in [false,true,false]:
+		if w.street.plan.market.aged!=aged:w.cycle_state()
+		await wait_ticks(10)
+		var story=w.street.plan.outbreak
+		if story.visible!=aged or story.get_child_count()!=4:
+			print("FAIL phase ",aged)
+			failures+=1
+		for gate in story.get_children():
+			if gate.solid.collision_layer!=int(aged):
+				print("FAIL gate ",gate.position," ",aged)
+				failures+=1
+	print("PHASES ",failures," failures after 1996 / outbreak / 1996")
 	if "routes" in OS.get_cmdline_user_args():
 		for route in w.valley.layout.routes:
 			if "last" in OS.get_cmdline_user_args() and route[0] not in ["West Pond","Slate Run"]:continue
