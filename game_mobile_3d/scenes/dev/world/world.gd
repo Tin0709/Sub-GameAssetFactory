@@ -690,9 +690,12 @@ func shadow_depth(full:float,dip:float)->float:
 	var axes:=cam.global_basis
 	var extent:=axes.x.abs()*half_y*aspect+axes.y.abs()*half_y
 	var mid:=cam.global_position-axes.z*56.
-	var threshold:=mid.y+extent.y+4.
-	var lo:=Vector2(mid.x-extent.x,mid.z-extent.z)-Vector2(valley.offset)-Vector2.ONE*3.
-	var hi:=Vector2(mid.x+extent.x,mid.z+extent.z)-Vector2(valley.offset)+Vector2.ONE*3.
+	var threshold:=mid.y+extent.y+3.
+	var weight:=smoothstep(.48,.57,dip)*(1.-smoothstep(19.,24.,cam.size))
+	# Include a feathered guard band so entering a new tile cannot pop shadows.
+	var pad:=11.
+	var lo:=Vector2(mid.x-extent.x,mid.z-extent.z)-Vector2(valley.offset)-Vector2.ONE*pad
+	var hi:=Vector2(mid.x+extent.x,mid.z+extent.z)-Vector2(valley.offset)+Vector2.ONE*pad
 	var first:=Vector2i((lo/8.).floor())
 	var last:=Vector2i((hi/8.).floor())
 	var size:Vector2i=valley.span
@@ -707,8 +710,12 @@ func shadow_depth(full:float,dip:float)->float:
 					var start:=row*size.x+x*8
 					for at in range(start,start+8):low=minf(low,top[at])
 				shadow_floors[tile]=low
-			if shadow_floors[tile]<threshold:return full
-	return 56.
+			var clearance:=shadow_floors[tile]-threshold
+			if clearance>=5.:continue
+			var margin:=minf(minf(hi.x-x*8.,hi.y-z*8.),minf(x*8.+8.-lo.x,z*8.+8.-lo.y))
+			weight=minf(weight,maxf(smoothstep(0.,5.,clearance),1.-smoothstep(0.,8.,margin)))
+			if weight<=0.:return full
+	return lerpf(full,56.,weight)
 
 var sight_lead:=Vector3.ZERO
 func _process(dt):
