@@ -293,7 +293,7 @@ func _homes(r,roads):
 		var drive=preload("garden_sites.gd").furnish(site,trees,b,road_edge,true)
 		site.close(trees)
 		if r.id!="Oak-1":
-			_cut(drive.x,road_edge,drive.y)
+			if drive.y>0.:_cut(drive.x,road_edge,drive.y)
 			return
 		# Public pavement is further from the door than in the study.
 		_walk(.22-.85,.22+.85,13.72,road_edge-1.82,true,.028)

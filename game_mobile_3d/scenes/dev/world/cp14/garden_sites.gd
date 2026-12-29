@@ -2,10 +2,13 @@ extends RefCounted
 ## Single registry for the ArchitectureLab picker and CP14 lots.
 const Bowen=preload("../../architecture/bowen_grounds.gd")
 const Oak=preload("oak_gardens.gd")
+const Mill=preload("mill_gardens.gd")
 const SITES={"Oak-1":Bowen,"Oak-2":Oak,"Oak-3":Oak,
-	"Oak-4":Oak,"Oak-5":Oak,"Oak-6":Oak}
+	"Oak-4":Oak,"Oak-5":Oak,"Oak-6":Oak,
+	"Mill-0":Mill,"Mill-1":Mill,"Mill-2":Mill,"Mill-3":Mill,"Mill-4":Mill}
 
 static func curb_for(id):
+	if id.begins_with("Mill-"):return 18.
 	if id in ["Oak-4","Oak-5","Oak-6"]:return 17.
 	return 24.
 
