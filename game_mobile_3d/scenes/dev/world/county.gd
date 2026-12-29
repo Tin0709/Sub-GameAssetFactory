@@ -28,6 +28,7 @@ func build(plan):
 	bridge(654,24,0,false)
 	if land.survey.has("quarry"):
 		preload("slate_gate.gd").build(p)
+		if "bare_tank" not in flags:preload("slate_wagon.gd").build(p)
 		preload("slate_belt.gd").build(p)
 		preload("slate_digger.gd").build(p)
 		preload("slate_spoil.gd").build(p)

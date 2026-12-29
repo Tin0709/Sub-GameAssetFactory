@@ -1021,6 +1021,7 @@ func trunks_for(key):
 
 func seed_strip(key:Vector2i,state:Array,rows:int=10):
 	var willow:=willow_sector(key)
+	var wagon:bool=key.x==700 and key.y in [-150,-100] and map.survey.has("quarry") and "bare_tank" not in OS.get_cmdline_user_args()
 	var honor:bool=key==Vector2i(0,400) and map.mode=="World" and "bare_stand" not in OS.get_cmdline_user_args()
 	var oakes:bool=key.x==-150 and key.y in [400,450] and map.mode=="World" and "bare_gourd" not in OS.get_cmdline_user_args()
 	var camp:=camp_cell(key)
@@ -1139,6 +1140,7 @@ func seed_strip(key:Vector2i,state:Array,rows:int=10):
 			if k==9 or (k>=11 and k<=14):continue
 			if k<=2 and pixels[3*idx+2]==255:continue
 			var bed:=oakes and x>=-117 and x<=-106 and ((z>=447 and z<=452) or (x>=-109 and z in [453,454]) or (x<=-108 and z==446))
+			if wagon and z>=-101 and z<=-92 and preload("slate_wagon.gd").wheel_bed(x,z):bed=true
 			if honor and preload("oakes_honor.gd").pad(x,z):bed=true
 			var row:=k>=6 and k<=8
 			if not row and rng.randf()>.68+.27*sin(x*.24+cos(z*.315)):

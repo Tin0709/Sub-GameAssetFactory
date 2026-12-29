@@ -113,6 +113,11 @@ static func hauler(p):
 	# nor hull enters the live outbound lane. Datum is the finished bay.
 	var home=p.frame
 	p.frame=home.translated_local(PARK)
+	tandem(p)
+	p.frame=home
+
+static func tandem(p,tanker:=false):
+	var enamel="943d2b" if tanker else PAINT
 	p.wall(0,1.35,-1.495,2.433,2.7,4.872)
 	p.wall(0,1.475,1.78,2.312,2.95,1.664)
 	p.wall(0,.939,3.22,2.246,1.878,1.216)
@@ -122,6 +127,42 @@ static func hauler(p):
 	for axle in [-2.908,-1.675,2.997]:
 		p.box(0,.016,axle,2.319,.027,.732,"2f2e2d")
 		for s in [-1.,1.]:tire(p,s,axle)
+	if tanker:
+		preload("slate_tank.gd").build(p)
+	else:
+		dump_body(p)
+	for s in [-1.,1.]:
+		p.box(s*.939,.682,-.199,.491,.609,1.578,"777874")
+		for z in [-.739,.361]:p.box(s*.963,.679,z,.492,.634,.108,Shade)
+		p.box(s*1.002,1.068,.688,.31,1.421,.276,Shade)
+		p.box(s*1.003,2.477,.691,.142,1.526,.142,Edge)
+	# Squared bonnet, split windshield and cream roof over a faded cab.
+	p.box(0,1.406,1.773,2.276,1.199,1.527,enamel)
+	p.box(0,2.407,1.761,2.178,.829,1.408,"354d56")
+	p.box(0,2.892,1.787,2.358,.177,1.635,Milk)
+	p.box(0,2.417,2.484,.061,.817,.069,Shade)
+	p.box(0,1.61,3.119,1.425,.986,1.251,enamel)
+	p.box(0,2.107,3.157,1.294,.091,1.188,"af5536" if tanker else "cf823e")
+	p.box(0,1.483,3.761,1.249,1.104,.107,CHROME)
+	p.box(0,1.482,3.822,1.132,.987,.042,RUBBER)
+	for i in 5:p.box(0,1.132+i*.17,3.846,1.12,.053,.038,Edge)
+	p.box(0,.723,3.801,2.439,.375,.237,CHROME)
+	p.box(0,.753,3.927,.385,.167,.022,"4a5557")
+	for i in range(-2,3):p.box(i*.427,2.991,2.501,.109,.083,.149,Ochre)
+	for s in [-1.,1.]:
+		for z in [1.102,2.423]:p.box(s*1.059,2.404,z,.138,.84,.157,enamel)
+		p.box(s*1.138,1.822,1.779,.038,.095,1.491,Milk)
+		p.box(s*1.158,1.649,1.259,.052,.068,.244,Shade)
+		p.box(s*1.255,2.157,2.32,.349,.069,.073,Steel)
+		p.box(s*1.417,2.379,2.319,.148,.539,.203,Shade)
+		p.box(s*.515,2.069,2.475,.837,.046,.046,Shade)
+		p.box(s*1.011,1.241,3.109,.622,.307,1.372,OXIDE)
+		p.box(s*.957,1.42,3.122,.561,.183,1.304,enamel)
+		p.box(s*.966,1.243,3.811,.397,.177,.059,Milk)
+		p.box(s*1.203,1.39,3.79,.119,.137,.06,"eb922f")
+		for i in 2:p.box(s*(1.158-i*.099),.489+i*.244,1.532,.312,.087,.986,Edge)
+
+static func dump_body(p):
 	# Empty high-side steel body. The dark liner is open and the gate
 	# hangs below a pair of trunnions at the back of the two side rails.
 	p.box(0,1.175,-1.49,2.337,.228,4.862,Shade)
@@ -141,36 +182,6 @@ static func hauler(p):
 		p.box(s*1.094,2.715,-3.928,.272,.231,.203,Edge)
 		p.box(s*.998,.656,-3.589,.5,1.039,.083,RUBBER)
 		p.box(s*.948,1.126,-3.903,.424,.186,.111,"aa3524")
-		p.box(s*.939,.682,-.199,.491,.609,1.578,"777874")
-		for z in [-.739,.361]:p.box(s*.963,.679,z,.492,.634,.108,Shade)
-		p.box(s*1.002,1.068,.688,.31,1.421,.276,Shade)
-		p.box(s*1.003,2.477,.691,.142,1.526,.142,Edge)
-	# Squared bonnet, split windshield and cream roof over a faded cab.
-	p.box(0,1.406,1.773,2.276,1.199,1.527,PAINT)
-	p.box(0,2.407,1.761,2.178,.829,1.408,"354d56")
-	p.box(0,2.892,1.787,2.358,.177,1.635,Milk)
-	p.box(0,2.417,2.484,.061,.817,.069,Shade)
-	p.box(0,1.61,3.119,1.425,.986,1.251,PAINT)
-	p.box(0,2.107,3.157,1.294,.091,1.188,"cf823e")
-	p.box(0,1.483,3.761,1.249,1.104,.107,CHROME)
-	p.box(0,1.482,3.822,1.132,.987,.042,RUBBER)
-	for i in 5:p.box(0,1.132+i*.17,3.846,1.12,.053,.038,Edge)
-	p.box(0,.723,3.801,2.439,.375,.237,CHROME)
-	p.box(0,.753,3.927,.385,.167,.022,"4a5557")
-	for i in range(-2,3):p.box(i*.427,2.991,2.501,.109,.083,.149,Ochre)
-	for s in [-1.,1.]:
-		for z in [1.102,2.423]:p.box(s*1.059,2.404,z,.138,.84,.157,PAINT)
-		p.box(s*1.138,1.822,1.779,.038,.095,1.491,Milk)
-		p.box(s*1.158,1.649,1.259,.052,.068,.244,Shade)
-		p.box(s*1.255,2.157,2.32,.349,.069,.073,Steel)
-		p.box(s*1.417,2.379,2.319,.148,.539,.203,Shade)
-		p.box(s*.515,2.069,2.475,.837,.046,.046,Shade)
-		p.box(s*1.011,1.241,3.109,.622,.307,1.372,OXIDE)
-		p.box(s*.957,1.42,3.122,.561,.183,1.304,PAINT)
-		p.box(s*.966,1.243,3.811,.397,.177,.059,Milk)
-		p.box(s*1.203,1.39,3.79,.119,.137,.06,"eb922f")
-		for i in 2:p.box(s*(1.158-i*.099),.489+i*.244,1.532,.312,.087,.986,Edge)
-	p.frame=home
 
 static func tire(p,s,axle):
 	var home=p.frame

@@ -301,6 +301,13 @@ const MILL_BLOCK={
 	"price_sew":[16.77,1.51,578.42,13.81,1.22,579.06],
 	"price_inside":[12.24,1.53,581.,13.75,.87,579.05],
 	"price_step":[15.45,0.,580.45],
+	"haul_air":[687.,37.,-51.,719.,1.,-90.],
+	"haul_road":[724.,2.62,-65.,718.,2.4,-96.],
+	"haul_up":[711.,2.62,-112.,719.,2.4,-91.],
+	"haul_near":[720.45,2.62,-89.,725.,2.56,-96.4],
+	"haul_rear":[720.,2.65,-103.8,724.,2.24,-99.],
+	"haul_edge":[717.,2.62,-94.,725.,2.35,-96.5],
+	"haul_jade":[722.,0.,-95.],
 	"price_air":[76.,65.,627.,7.,0.,574.],
 	"price_road":[35.,2.,554.,8.,1.5,581.],
 	"price_south":[36.,2.,601.,6.,1.5,579.],
@@ -3846,6 +3853,7 @@ func measure(w,path):
 		if "curb_speed" in w.args:shots=["post","walk","high","cross","mail"]
 		if "mill_cost" in w.args:
 			shots=["corner","rear","parking","front","walk","bay"]
+			if "haul_cost" in w.args:shots=["haul_air","haul_road","haul_jade","haul_edge"]
 			if "price_cost" in w.args:shots=["price_road","price_step","price_walk","price_sew"]
 			if "stand_cost" in w.args:shots=["stand_view","stand_turn","stand_stop","stand_jade","stand_counter"]
 			if "squash_cost" in w.args:shots=["squash_leaf","gourd_jade","squash_near","squash_far","squash_long"]
