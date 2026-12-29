@@ -1915,6 +1915,9 @@ func run(w,path):
 			var ground=w.valley
 			var id=ground.kind(v[0],v[1])
 			if id!=(7 if key in ["fork","mercer_drill"] else 6):push_error("Off crop "+key+" "+str(id))
+			if "drill_banks" in w.args:
+				await inspect_drill_bank(w,path,key,Vector2i(floori(v[0]),floori(v[1])),id)
+				continue
 			print("SEEDBED ",key," ",ground.land[3*ground.index(v[0],v[1])+2])
 			await snap(w,path,key)
 			w.cycle_state()
@@ -4695,6 +4698,39 @@ func corn_stride(w,path):
 		if travel<2. or not planted:push_error("Corn traversal missed planted rows or stalled: "+str(travel))
 		sheet.save_jpg(path+"/stride-"+str(leg)+".jpg",.95)
 		print("SHOT stride ",leg," travel ",travel)
+
+# Find the closest exposed face within each field, with both the upper
+# and lower tile planted. Keep the direction independent of the row axis.
+func inspect_drill_bank(w,path,key,cell:Vector2i,id:int):
+	var v=w.valley
+	var best=INF
+	var ridge=Vector2i.ZERO
+	var face=Vector2i.ZERO
+	for z in range(cell.y-42,cell.y+43):
+		for x in range(cell.x-42,cell.x+43):
+			var p=Vector2i(x,z)
+			var d=p.distance_squared_to(cell)
+			if d>=best or v.kind(x,z)!=id:continue
+			for step in [Vector2i.RIGHT,Vector2i.DOWN,Vector2i.LEFT,Vector2i.UP]:
+				var q=p+step
+				if v.kind(q.x,q.y)==id and v.ground(x,z)>v.ground(q.x,q.y):
+					best=d
+					ridge=p
+					face=step
+					break
+	if face==Vector2i.ZERO:
+		print("SEEDBED flat ",key)
+		return
+	print("SEEDBED ",key," ",ridge," ",face)
+	var normal=Vector3(face.x,0,face.y)
+	var target=Vector3(ridge.x+.5,v.ground(ridge.x,ridge.y)-.2,ridge.y+.5)+normal*.5
+	var eye=target+normal*4.7+normal.cross(Vector3.UP)*2.2+Vector3.UP*1.84
+	pose(w,[eye.x,eye.y,eye.z,target.x,target.y,target.z])
+	await wait_frames(25)
+	v.show_nature(1)
+	await snap(w,path,key+"-bank")
+	v.show_nature(0)
+	w.set_camera(0)
 
 func corn_motion(w,path):
 	var center=Vector3(398.,w.valley.ground(398,-281)+1.48,-281.)

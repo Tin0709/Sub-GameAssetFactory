@@ -1799,6 +1799,9 @@ void fragment(){
     local_uv.y=down;
     if(meadow || farmland)tile=down<1.?2:3;
     else if(k!=15)tile=3;
+#ifdef SEED_ROWS
+    if(row_crop && down<1.)tile=17;
+#endif
  }
 #ifdef SOIL_CARD
  if(p.x>155. && n.y>.52)tile=1;

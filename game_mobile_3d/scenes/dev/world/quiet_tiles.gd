@@ -85,6 +85,11 @@ static func tiles() -> Array[Image]:
 		[0, 0, "0000333000000000", "0000333000555000", "1100000000555001",
 			"1100011100000011", ".0000..11..000..", "..11.......11..."],
 	], dirt)
+	# An exposed cultivated step carries a shallow crumb of loam,
+	# then a darker broken seam and the same subsoil as nearby banks.
+	var plough := _paint(["906943","87603e","795336","704c34","a17e50"], [
+		[0,0,"0011111000001111","1111144011111111","1221111112222211","22..222222..3322","....33.22......."],
+	],dirt)
 	var woodland := _paint(["4c602e", "475c2c", "516431", "505f2e"], [
 		[13, 1, ".11111", "1111111", "111111", "..111"],
 		[6, 14, "..2222", "222222", "22222", ".222"],
@@ -172,4 +177,4 @@ static func tiles() -> Array[Image]:
 		[8, 10, "..444", "44444", "4333", "..33"],
 	])
 	return [grass, worn, side, dirt, woodland, path, stone, gravel, asphalt,
-		concrete, sand, mud, dry, field, cliff, _drill(false), _drill(true)]
+		concrete, sand, mud, dry, field, cliff, _drill(false), _drill(true), plough]
