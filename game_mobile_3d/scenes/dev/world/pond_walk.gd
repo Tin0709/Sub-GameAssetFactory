@@ -52,15 +52,15 @@ static func build(p):
 			var y=-.19*(j+1)
 			p.box(s*.89,y-.95,z,.185,1.758,.179,joist)
 	# T-head with a clear standing area and a pair of side seats.
-	const Blocker=preload("deck_occluder.gd")
-	# Match the two runs of 22 and 13 planks, including their half-step ends.
-	for run in [[0,22,2.16],[22,13,5.58]]:
-		var middle:float=-9.9-.216*(run[0]+.5*(run[1]-1))
-		Blocker.add_to(p,origin.translated_local(Vector3(0.,-2.899,middle)),run[2],.216*run[1],.06)
+	# Long single quads bow past the actual deck in dual-paraboloid
+	# shadows. Keep each board in the same batch with shorter faces.
 	for i in 35:
 		var z=-9.9-.216*i
 		var span=5.58 if i>=22 else 2.16
-		p.box(0,-2.899,z,span,.098,.208,wood[(i*5+i/3)%4])
+		var pieces:=5 if i>=22 else 2
+		var pitch:float=span/pieces
+		for part in pieces:
+			p.box((part+.5)*pitch-span*.5,-2.899,z,pitch,.098,.208,wood[(i*5+i/3)%4])
 		for s in [-1,1]:
 			p.box((span*.5-.185)*s,-2.846,z,.037,.009,.037,"524939")
 	p.wall(0,-2.994,-12.168,2.16,.288,4.752)
