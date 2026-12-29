@@ -60,7 +60,7 @@ func _tip(pos):
 	for i in 4:
 		var out=X.rotated(Y,turn+PI*.5*i)
 		var width=Y.cross(out)*2.45
-		var lift=rng.randf_range(1.35,2.88)
+		var lift=rng.randf_range(1.32,3.04)
 		var root=pos-width*.5-Y*.1
 		var stem=out*1.37+Y*lift
 		_tile(root,width,stem,SIDE[i])
@@ -71,10 +71,10 @@ func _tip(pos):
 func _branch(pos,along,out):
 	var bark=Color(_color("432d1a"),0.)
 	var light=Color(_color("654124"),0.)
-	var forks=[Y*3.24-out*.66,along*2.14+Y*3.15-out*.79,-along*1.75+Y*2.72-out*.75]
+	var forks=[Y*2.75-out*.92,along*2.48+Y*3.22-out*.55,-along*1.98+Y*2.83-out*.53]
 	for i in forks.size():
 		var delta=forks[i]
-		var root=pos if i==0 else pos+Y*1.23-out*.2
+		var root=pos if i==0 else pos+Y*1.21-out*.39
 		_face(root-along*.56,along*1.12,delta,bark,light,false)
 		_face(root-along*.56-out*.68,out*.68,delta,bark.darkened(.35),bark,false)
 		_face(root+along*.56,-out*.68,delta,bark,bark.darkened(.3),false)
@@ -95,29 +95,30 @@ func _trim(origin,along,out,length,h):
 		# A short folded bridge grounds every sprig, including the low ones.
 		_tile(mid-along,along*2.,-out*.6+Y*.31,"486224")
 		var shade=rng.randi()%4
-		_tile(mid-along-Y,along*2.,Y*2.,SIDE[shade])
+		var palette=SIDE if y>h*.38 else ["56752e","456223","67832f","668d32"]
+		_tile(mid-along-Y,along*2.,Y*2.,palette[shade])
 		for sign_x in [-1,1]:
-			_tile(mid+along*sign_x-Y,Y*2.,along*sign_x*2.+out*.54-Y*.22,SIDE[(shade+1)%4])
-		_tile(mid-Y-along,along*2.,out*1.17-Y*1.82,SIDE[(shade+2)%4])
+			_tile(mid+along*sign_x-Y,Y*2.,along*sign_x*2.+out*.54-Y*.22,palette[(shade+1)%4])
+		_tile(mid-Y-along,along*2.,out*1.17-Y*1.82,palette[(shade+2)%4])
 		if rng.randf()<.64:
-			_tile(mid+Y-along,along*2.,Y*1.8-out*.78,SIDE[(shade+3)%4])
+			_tile(mid+Y-along,along*2.,Y*1.8-out*.78,palette[(shade+3)%4])
 		if h>=17 and x+7<length:
 			var relief=origin+along*(x+5)+Y*(h-4 if y<h*.5 else 4)
 			_tile(relief-out*.08,along*2.,out*.84-Y*2.13,"53742a")
 			_tile(relief+along*2.-out*.06,along*2.,out*.64-Y*1.94,"405e22")
-		x+=rng.randi_range(10,17)
+		x+=rng.randi_range(11,19)
 	x=rng.randi_range(1,4)
 	while x<length-2:
 		var foot=origin+along*x
 		if (rng.randf()<.17 or x==4) and x>2 and x<length-4:
-			_branch(foot+out*.54,along,out)
+			_branch(foot+out*.85,along,out)
 			x+=5
 		else:
 			_tile(foot+Y*2.36-out*.08,along*2.,out*.67-Y*2.32,"334a20")
 		x+=rng.randi_range(3,6)
 
 func hedge(p,x,z,width,depth,height,across=false,flower="",soil=0.):
-	if "--classic-hedges" in OS.get_cmdline_user_args():
+	if "--classic-hedges" in OS.get_cmdline_user_args() or minf(height,minf(depth,width))<8.*PX:
 		super.hedge(p,x,z,width,depth,height,across,flower,soil)
 		return
 	base=p.frame.translated_local(Vector3(x,soil,z))
@@ -141,5 +142,5 @@ func hedge(p,x,z,width,depth,height,across=false,flower="",soil=0.):
 		_tile(patch,X*2.,Z*2.+Y*rng.randf_range(.28,.55),CROWN[rng.randi()%4],i%2==0)
 	var n=rng.randi_range(5,11)
 	while n<w-3:
-		_tip(start+X*n+Y*h+Z*rng.randi_range(3,d-3))
+		_tip(start+X*n+Y*h+Z*rng.randi_range(2,d-2))
 		n+=rng.randi_range(18,30)
