@@ -23,7 +23,7 @@ static func county_group(lot:String)->String:
 	if VALLEY.has(lot):return "Nhà máy"
 	if lot.begins_with("Farm-"):return "Nông nghiệp"
 	if lot in ["Six-W","Slate-Q","Slate-P"]:return "Hạ tầng"
-	if lot in ["Camp-A","Camp-W","Camp-S","Camp-H","Camp-L","Mill-M","Oak-PO","Pond-F","Pine-R","Six-P","Park-L","Park-S","Maple-H","Mill-L"]:return "Cộng đồng"
+	if lot in ["Camp-A","Camp-W","Camp-S","Camp-H","Camp-L","Mill-M","Oak-PO","Pond-F","Pine-R","Pine-T","Six-P","Park-L","Park-S","Maple-H","Mill-L"]:return "Cộng đồng"
 	return "Thương mại"
 
 func entries():
@@ -108,7 +108,7 @@ func current()->String:
 
 func stage()->String:
 	var id:=current()
-	if id in ["cp12:Camp-A","cp12:Camp-W","cp12:Camp-S","cp12:Camp-H","cp12:Camp-L","cp12:Mill-M","cp12:Slate-Q","cp12:Slate-P"] or id.begins_with("cp12:SV-"):return "CP13"
+	if id in ["cp12:Pine-T","cp12:Camp-A","cp12:Camp-W","cp12:Camp-S","cp12:Camp-H","cp12:Camp-L","cp12:Mill-M","cp12:Slate-Q","cp12:Slate-P"] or id.begins_with("cp12:SV-"):return "CP13"
 	if id.begins_with("cp12:"):return "CP12"
 	if id.begins_with("layout"):return "Bố cục"
 	if id.begins_with("set"):return "Nội thất"

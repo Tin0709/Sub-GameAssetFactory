@@ -28,6 +28,7 @@ uniform bool cutaway;
 // World-only shoulder clearance. Project a standing figure onto the
 // orthographic view instead of moving a fixed circle over every eave.
 uniform float player_edge=0.;
+uniform float low_prop_radius=.822;
 #include "res://scenes/dev/architecture/creek/sightline.gdshaderinc"
 uniform sampler2D irradiance : filter_linear, repeat_disable;
 uniform bool use_zones=false;
@@ -206,7 +207,8 @@ void fragment(){
 				q.y*=q.y<0.?mix(1.067,1.18,smoothstep(.04,.6,up)):1.14;
 				float gap=length(q);
 				float span=mix(.67,1.,smoothstep(-.83,.0,q.y));
-				float fade=1.-smoothstep(.822,.822+player_edge*span,gap/max(.001,depth));
+				float radius=p.y<walk_height+1.55?low_prop_radius:.822;
+				float fade=1.-smoothstep(radius,radius+player_edge*span,gap/max(.001,depth));
 				float rank=threshold(FRAGCOORD.xy);
 				if(rank<fade)discard;
 			}

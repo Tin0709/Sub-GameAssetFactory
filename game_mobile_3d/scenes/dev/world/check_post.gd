@@ -139,6 +139,10 @@ func round_trip(w,b,player,key,route,index_route):
 				var img=root.get_texture().get_image()
 				assert(img.save_jpg(view[0].path_join("%s-%d-%02d.jpg"%[key,phase,index]),.92)==OK)
 				index+=1
+			if key=="Pine-T" and v.y<3.4 and absf(b.to_local(player.position).y-10.5)>.095:
+				print("BLOCKED missing deck ",phase," ",v," ",player.position)
+				failed=true
+				return
 			if key=="SV-T" and index_route==3:
 				var expected=6. if v.y>7.79 else 0.
 				if absf(b.to_local(player.position).y-expected)>.18:

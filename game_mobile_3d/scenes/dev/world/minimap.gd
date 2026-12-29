@@ -143,12 +143,12 @@ func area_name():
 			var large=SHORT_NAMES.has(row[0])
 			if d>=nearest or (d>256. and not large):continue
 			var b=row[2]
-			var y=world.street.player.global_position.y if large and previous<2 else b.global_position.y
+			var y=world.street.player.global_position.y if (large or row[0]=="Pine-T") and previous<2 else b.global_position.y
 			var pt=b.to_local(Vector3(location.x,y,location.y))
 			if large:
 				var emergency=row[0]=="Mill-M" and Rect2(20.76,1.2,5.29,8.1).has_point(Vector2(pt.x,pt.z))
 				if not emergency and (absf(pt.x)>b.width+1. or pt.z< -b.depth-1. or pt.z>b.depth+maxf(1.,b.spec[6][2])):continue
-			elif absf(pt.x)>b.width+3.7 or pt.z< -b.depth-4. or pt.z>11.5:continue
+			elif absf(pt.x)>b.width+3.7 or pt.z< -b.depth-4. or pt.z>(13. if row[0]=="Pine-T" else 11.5):continue
 			var room=b.room(pt) if previous<2 else "Sân"
 			title=row[0]+"  ·  "+(SHORT_NAMES.get(row[0],b.spec[0]) if room=="Sân" else room)
 			nearest=d

@@ -177,7 +177,7 @@ func lot_home(lot,urban:=false):
 	var postal=id=="Oak-PO"
 	var source=preload("lot_factory.gd").create(id)
 	p.add_child(source)
-	if id in ["Pine-R","Pond-F","Slate-Q","Slate-P","Camp-L","Camp-H","Camp-A","Camp-W","Camp-S"] or id.begins_with("SV-"):p.frame.origin.y=land.ground(x,z)
+	if id in ["Pine-R","Pond-F","Slate-Q","Slate-P","Camp-L","Camp-H","Camp-A","Camp-W","Pine-T","Camp-S"] or id.begins_with("SV-"):p.frame.origin.y=land.ground(x,z)
 	source.transform=p.frame
 	const Elm=preload("elm_fronts.gd")
 	var front=p.mill_block and id in Elm.FAMILIES and "old_elm" not in OS.get_cmdline_user_args()
@@ -198,7 +198,7 @@ func lot_home(lot,urban:=false):
 		p.reserve(0,1.,source.width*2.+1.,source.depth*2.+4.)
 		p.shade(0,0,source.width*2.,source.depth*2.,1.4,.74)
 		p.buildings+=1
-	if id in ["Mill-M","Slate-Q","Slate-P","Camp-L","Camp-H","Camp-A","Camp-W","Camp-S"] or id.begins_with("SV-"):
+	if id in ["Mill-M","Slate-Q","Slate-P","Camp-L","Camp-H","Camp-A","Camp-W","Pine-T","Camp-S"] or id.begins_with("SV-"):
 		p.frame=Transform3D.IDENTITY
 		return
 	if id=="Mill-Y":

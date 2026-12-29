@@ -232,6 +232,10 @@ def audit(stem):
         assert 13 not in surface[475-z0:503-z0,836-x0:864-x0]
         assert ((surface[488-z0:492-z0,829-x0:845-x0]==9).sum(axis=0)>=2).all()
         assert ((surface[493-z0:503-z0,848-x0:852-x0]==9).sum(axis=1)>=2).all()
+        assert (heights[-513-z0:-494-z0,-584-x0:-573-x0]==55.5).all()
+        path=np.array(info["lookout_trail"])
+        px,pz=np.floor(path-[x0,z0]).astype(int).T
+        assert np.all(surface[pz,px]==9) and np.max(abs(np.diff(heights[pz,px])))<=.5
         route=np.array(info["canoe_trail"])
         ux,uz=np.floor(route-[x0,z0]).astype(int).T
         assert (surface[uz,ux]==9).all()

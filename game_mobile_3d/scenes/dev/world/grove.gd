@@ -731,6 +731,12 @@ func canopy(key):
 				if absf(z+326.+(x-897.)*.295)<5.+.075*(906.-x):continue
 			if willow and Willow.clear_ground(x,z,2.6):continue
 			if camp and camp_clear(root.x,root.z,2.7):continue
+			if key.x in [-600,-550] and key.y in [-550,-500] and map.survey.has("lookout_trail"):
+				if absf(root.x+578.5)<8.4 and absf(root.z+503.5)<12.4:continue
+				var outlook=Vector2(root.x+578.5,root.z+507.5)
+				if outlook.y>0. and outlook.length()<29.:
+					var age=lerpf(.51,1.4,smoothstep(13.,29.,outlook.length()))
+					tr.basis=tr.basis.scaled(Vector3.ONE*minf(1.,age/tr.basis.y.length()))
 			# Regrowth on the uphill side of the infirmary. Keep the older
 			# trees beyond the clearing and the existing ground pattern.
 			if camp and root.x>862. and root.x<881. and absf(root.z-452.5)<17.:
@@ -1036,6 +1042,8 @@ func seed_strip(key:Vector2i,state:Array,rows:int=10):
 			var idx:=line+i
 			var k:int=pixels[3*idx]
 			var cut:float=0. if untended else cuts[50*j+i]/255.
+			if key.x==-600 and key.y in [-550,-500] and map.survey.has("lookout_trail"):
+				if (abs(x+579)<=4 and abs(z+508)<=4) or (abs(x+579)<=2 and z>=-504 and z<=-495):continue
 			if k==13:
 				if camp and camp_clear(x+.5,z+.5,.25):continue
 				var weight:=pixels[3*idx+2]/255.
