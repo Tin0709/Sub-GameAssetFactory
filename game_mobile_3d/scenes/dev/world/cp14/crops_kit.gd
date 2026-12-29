@@ -145,7 +145,7 @@ func crop(key:String,material:Material,distant:bool)->ArrayMesh:
 		if key in ["veg","clover","violet","red","soy","sun","berry"]:
 			rosette(base,w*.45,h*.43,Color("b4c86c"))
 	if key=="sun":
-		# Upright stalk, paired heads tilted into the isometric sightline.
+		# Upright stalk, disk tilted into the isometric sightline.
 		crown(Vector3.UP*h,Vector3.RIGHT*.31,Vector3(0,.24,-.227),cell("head"))
 		if not distant:
 			crown(Vector3(0,.73,0),Vector3(.37,.13,.03),Vector3(0,0,.245),rect)
@@ -154,8 +154,12 @@ func crop(key:String,material:Material,distant:bool)->ArrayMesh:
 		var height=.42 if key=="pumpkin" else .33
 		if not distant:
 			rosette(base,.49,.22,Color("97be89"))
-			rosette(base+Vector3(.61,0,.21),.34,.23,Color("c0d285"))
-			rosette(base+Vector3(-.35,0,-.49),.36,.18,Color("abd598"))
+			# Two runners connect the outer leaf whorls to the main stem.
+			for tip in [Vector3(.61,.031,.21),Vector3(-.35,.026,-.49)]:
+				var tangent=tip.cross(Vector3.UP).normalized()*.19
+				face(-tangent+Vector3.UP*.024,tangent+Vector3.UP*.024,
+					tip*1.34+tangent,tip*1.34-tangent,cell("vine"),1,Color("bfce94"))
+				rosette(tip,.34,.182,Color("c0d285"))
 			box(center+Vector3.UP*.008,center+Vector3.UP*height,.48,.45,cell(key),Color.WHITE,false)
 			box(center+Vector3.UP*height,center+Vector3.UP*(height+.1),.068,.068,Rect2(39,54,1,1),Color.WHITE,false)
 		crown(center+Vector3.UP*height,Vector3.RIGHT*.24,Vector3.BACK*.225,cell(key))

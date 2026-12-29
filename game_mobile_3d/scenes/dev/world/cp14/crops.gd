@@ -90,6 +90,7 @@ func sow(points:PackedVector2Array,number:int,key:String,id:String,row:int,group
 			for n in lanes:
 				var side=(float(n)-.5)*.87 if paired else 0.
 				if wild:side=(float(n)-.5*(lanes-1))*1.1+rng.randf_range(-.55,.55)
+				if key=="fallow":side*=2.36
 				var q:Vector2=p+normal*(side+rng.randf_range(-.076,.076))+axis*(n*.14+rng.randf_range(-.08,.08))
 				var idx:int=terrain.index(q.x,q.y)
 				if terrain.plot_index[idx]!=number:continue
