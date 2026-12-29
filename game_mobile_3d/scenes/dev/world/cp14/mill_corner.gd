@@ -22,6 +22,19 @@ func build(urban):
 			Rect2i(519,454,19,10),Rect2i(558,420,15,27),Rect2i(570,454,35,5)]:
 		_clear(rect)
 	_intersection()
+	# County fair pennants on the existing Mill Road poles.
+	for x in [456.,480.,506.]:
+		_at(x,454.86)
+		for y in [2.89,4.56]:
+			p.box(.555,y,0,1.28,.064,.103,Steel)
+			p.box(0,y,0,.258,.158,.25,"70685c")
+		var canvas=Green if x==480. else "9e4030"
+		p.box(.632,3.727,0,.897,1.63,.069,canvas)
+		for y in [3.01,4.43]:p.box(.632,y,0,.891,.053,.082,"edbc6e")
+		p.box(.812,4.025,0,.253,.253,.08,"f0b84e")
+		for j in 4:p.box(.49,4.11-j*.16,0,.116+j*.121,.163,.084,Trim)
+		p.box(.49,3.46,0,.095,.175,.084,Trim)
+		p.box(.632,3.325,0,.674,.071,.084,"edbc6e")
 	_diner_lot()
 	_green()
 	_station()
@@ -66,6 +79,12 @@ func _intersection():
 			_drain(s*8.86,t*3.68)
 		for i in 9:p.box((i-4)*.79,.011,s*5.64,.337,.012,2.11,"e8ddbf")
 		p.box(s*1.83,.013,s*7.41,3.25,.012,.246,"e4dcbe")
+	# The narrow lane is a separate tee. Continue the walk past its mouth.
+	for i in 7:p.box(12.+(i-3)*.808,.011,-4.92,.337,.012,1.713,"e8ddbf")
+	p.box(10.62,.011,-6.59,2.59,.012,.241,"e8ddbf")
+	_at(552.34,442.96,0.,180.)
+	_stop(false)
+	_at(544,450)
 	# Manhole with a chipped, octagonal metal ring.
 	for tier in 3:
 		var d=[1.06,.87,.73][tier]

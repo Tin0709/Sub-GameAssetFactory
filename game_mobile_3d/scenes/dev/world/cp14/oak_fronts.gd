@@ -28,7 +28,11 @@ func _bush(x,z,r,h,tone=""):
 	p.box(x+flip*.69*r,.42*h,z-.19*r,r*.64,h*.49,r*1.17,"5e8036")
 	if tone!="":
 		p.box(x+flip*.35*r,h*.913,z-.31*r,.24,.195,.261,tone)
-		p.box(x-flip*.32*r,h*1.076,z+.22*r,.284,.17,.209,tone)
+		var cx=x-flip*.32*r
+		var cz=z+.22*r
+		p.box(cx,h*1.05,cz,.34,.141,.139,tone)
+		p.box(cx,h*1.065,cz,.153,.141,.329,tone)
+		p.box(cx,h*1.065+.085,cz,.115,.079,.109,"f3cd73")
 		p.box(x-flip*.12*r,h*.8,z-.774*r,.2,.212,.201,"fae9b0")
 
 func _border(x,z,n,spacing,r,h,tone):
@@ -162,9 +166,12 @@ func _hale(x):
 func _parrish(x):
 	# Open front garden. Timber boxes frame the path and turn towards a
 	# reading bench. Shallow stepping stones link the drive and porch.
-	Beds.tree(p,x+7.65,12.36,7.73,.93,4,-.065)
+	Beds.tree(p,x-11.56,13.69,7.94,.79,4,-.065)
 	_border(x-9.93,7.52,9,1.42,.84,1.33,"")
-	_border(x-4.25,8.22,6,1.27,.69,.76,"bd9ae9")
+	# A staggered border instead of a second full run of privet.
+	for i in [0,1,4,5]:
+		_bush(x-4.25+.24*sin(i*2.),8.22+1.24*i,.72,.71+.19*cos(i),"bd9ae9")
+	_bed(x-4.82,x-3.39,11.42,1,2.)
 	_border(x+8.36,10.23,6,1.4,.84,.95,"")
 	_bush(x-2.8,8.62,.84,1.05,"ac8adb")
 	_bush(x-1.68,8.48,.61,.76,"")
