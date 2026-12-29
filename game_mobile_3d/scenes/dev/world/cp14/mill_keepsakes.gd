@@ -40,6 +40,9 @@ static func _baker(k):
 	k.box(0,1.461,.18,.74,.067,.013,k.LINEN,k.CLOTH)
 	k.box(0,1.225,.188,.413,.186,.028,"bd6749",k.CLOTH)
 	for y in [.851,.916]:k.box(0,y,.18,.723,.04,.012,k.LINEN,k.CLOTH)
+	k.at(1.179,0.,1.813-k.depth,-90.)
+	_rail(k,.81)
+	_towel(k,0,.55,.671,"527386",k.LINEN)
 	H.cloth(k,2.18,-3.73,1.39,.704,"974032","e8ac6a")
 
 static func _pruitt(k):
@@ -68,6 +71,15 @@ static func _pruitt(k):
 		k.box(-.141,1.595+i*.14,.168,w,.14,.308,["9c4134","df973c","345469"][i],k.CLOTH)
 		k.box(-.19,1.595+i*.14,.327,w*.51,.067,.01,k.LINEN,k.CLOTH)
 		k.box(.431,1.587+i*.124,.145,.194,.124,.194,["b24030","407463","d78536"][i],k.WOOD,.009)
+	# A bath toy drying on the soap shelf, safely above the bath tap.
+	k.at(-1.879,0.,1.88-k.depth,90.)
+	H.ledge(k,1.155,1.326,.207)
+	_bottle(k,.299,1.326,.297,"739990")
+	k.box(-.171,1.368,.109,.345,.084,.15,k.WINE,k.PLASTIC)
+	k.box(-.171,1.518,.109,.028,.253,.031,k.HONEY,k.WOOD)
+	for i in 3:
+		var w=.054*(3-i)
+		k.box(-.161+w*.5,1.456+i*.067,.106,w,.067,.027,"eeb341",k.PLASTIC)
 	H.cloth(k,-.027,3.877,1.62,1.54,"476977","dfa550")
 
 static func _raines(k):
@@ -84,14 +96,22 @@ static func _raines(k):
 			k.box(x+s*.067,1.869,.16,.094,.046,.051,c,k.CLOTH)
 		k.box(x,1.914,.16,.148,.05,.051,c,k.CLOTH)
 		k.box(x,1.823-h,.16,.232,.056,.051,c,k.CLOTH)
-		k.box(x-.094,1.721-h,.16,.066,.15,.06,k.SILVER,k.METAL)
+		k.box(x-.094,1.746-h,.16,.066,.108,.06,k.SILVER,k.METAL)
+		k.box(x-.069,1.689-h,.16,.112,.032,.043,k.SILVER,k.METAL)
+		k.box(x-.027,1.714-h,.16,.028,.055,.046,k.SILVER,k.METAL)
+	k.at(1.179,0.,1.801-k.depth,-90.)
+	H.ledge(k,.963,1.74,.202)
+	_bottle(k,-.24,1.74,.204,k.LINEN)
+	_bottle(k,-.042,1.74,.305,"376460")
+	_rail(k,.925)
+	_towel(k,.196,.324,.504,"985740","ffc99e")
 	H.cloth(k,.005,3.827,1.321,1.503,"805041","b98653")
 	# Agility award beside a portrait on the dining room partition.
-	k.at(5.269,0.,.081)
+	k.at(5.301,0.,.081)
 	H.frame(k,-.146,1.725,.797,.848,"d8bb89")
 	H.motif(k,-.146,1.737,.076,[".aa....aa...",".aaa..aaa...",".aaaaaaaa...",".aaabbaaa...",".acabbaca...",".aaabbbaa...","..abbbbbbb..","..abbbbbba..","..daabbb....","..dddda.....","..aaaab.....",".aaaaabb...."],{"a":"52332b","b":"f7ecd5","c":"efaf5d","d":"9e4434"})
 	for x in [.385,.518]:k.box(x,1.551,.027,.127,.431,.054,"395c97",k.CLOTH)
-	k.box(.451,1.829,.042,.297,.316,.084,"426db6",k.CLOTH,.042)
+	k.box(.451,1.829,.042,.263,.303,.084,"426db6",k.CLOTH,.042)
 	k.box(.451,1.829,.099,.191,.191,.036,"f4bc57",k.METAL,.014)
 
 static func _dalton(k):
@@ -103,6 +123,10 @@ static func _dalton(k):
 		var h=1.723+(i%3)*.13
 		k.box(x,h,.166,.697,.13,.302,["efe2c4","b3b597","6a8c8d","b4684f","ddb470"][i],k.CLOTH,.013)
 		k.box(x+.217,h,.321,.063,.123,.008,"ffeecf",k.CLOTH)
+	k.at(1.179,0.,1.849-k.depth,-90.)
+	_rail(k,1.287)
+	_towel(k,-.279,.498,.722,"648581",k.LINEN)
+	_towel(k,.259,.415,.533,"cb8149","f8d67c")
 	H.cloth(k,2.18,-4.981,1.442,.837,"5e705b","dbae77")
 	# Parent and child oilskins by the woodshed. The low peg is within reach.
 	_pier(k)
@@ -141,4 +165,28 @@ static func _wyatt(k):
 	H.frame(k,0,1.665,1.122,1.309,"ebd9b1")
 	H.motif(k,0,1.765,.076,["...bb.......","..bbbb......",".bbyybb.....","..bbbb..aa..","...bb..aaaa.","...g..aayyaa","...g...aaaa.","gg.gg...aa..",".gg.g...g...","..gggg.g..gg","....gggg.gg.",".....ggggg..","......gg....",".......g...."],{"g":"536942","b":"845070","a":"aa472d","y":"e89d39"})
 	k.box(0,1.161,.08,.494,.11,.016,"b49b74",k.CLOTH)
+	k.at(-1.879,0.,1.583-k.depth,90.)
+	H.ledge(k,1.208,1.413,.221)
+	_bottle(k,-.386,1.413,.342,"426d68")
+	_bottle(k,-.178,1.413,.271,"b78c9a")
+	k.box(.238,1.442,.123,.379,.058,.192,"7c9683",k.CHINA,.014)
+	k.box(.245,1.519,.123,.253,.096,.138,"f6dbb5",k.CHINA,.021)
 	H.cloth(k,-.47,1.952,1.251,2.66,"6c7770","dec095")
+
+# The inner face of the wet wall is 1.179. Fixtures stay off the door leaf,
+# the vanity's 0.42 m worktop overhang and the route to the bath.
+static func _bottle(k,x,y,h,color):
+	k.box(x,y+h*.5,.103,.154,h,.144,color,k.PLASTIC,.012)
+	k.box(x,y+h+.032,.103,.093,.064,.084,k.IRON,k.PLASTIC)
+	k.box(x,y+h*.455,.179,.104,.082,.009,"f1dcab",k.CLOTH)
+
+static func _rail(k,w):
+	for s in [-1.,1.]:
+		k.box(s*(w*.5-.041),1.421,.066,.062,.077,.132,k.HONEY,k.METAL)
+	k.box(0,1.421,.147,w,.049,.044,k.SILVER,k.METAL)
+
+static func _towel(k,x,w,h,color,hem):
+	k.box(x,1.431,.146,w,.074,.107,color,k.CLOTH,.008)
+	k.box(x,1.398-h*.5,.178,w,h,.047,color,k.CLOTH)
+	k.box(x,1.398-h*.24,.113,w,h*.48,.041,color,k.CLOTH)
+	k.box(x,1.478-h,.206,w,.046,.01,hem,k.CLOTH)
