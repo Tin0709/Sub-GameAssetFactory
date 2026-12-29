@@ -16,14 +16,15 @@ static func build(p):
 		p.box(0,.009,side*7.,3.81,.103,.69,"968975")
 		p.box(0,.073,side*6.696,3.46,.012,.126,"cab064")
 		for edge in [-1,1]:
-			p.box(1.864*edge,.139,side*3.49,.227,.198,6.86,"928677")
+			p.box(1.864*edge,.139,side*2.72,.227,.198,5.32,"928677")
 			for i in 3:
-				var z=(.39+2.97*i)*side
+				var z=(.39+2.35*i)*side
 				p.box(1.86*edge,.538,z,.141,.648,.141,"764331")
 				p.box(1.86*edge,.737,z,.151,.139,.151,"d3a456")
 				p.box(1.86*edge,.903,z,.167,.058,.176,"54473b")
-			p.box(1.86*edge,.837,side*3.39,.123,.104,6.33,"9c5333")
-		p.wall(1.851*side,.434,0,.227,.91,13.19)
+			p.box(1.86*edge,.837,side*2.75,.123,.104,5.03,"9c5333")
+		p.wall(1.851*side,.434,0,.227,.91,10.55)
+		wheel_marks(p,side)
 	# Driver-facing mechanical readout and broken ticket box.
 	p.frame=p.frame*Transform3D(Basis(Vector3.UP,-PI*.5),Vector3(2.36,0,1.33))
 	p.box(0,.094,0,.858,.226,.736,"908b7d")
@@ -38,3 +39,18 @@ static func build(p):
 	p.box(.067,1.211,.282,.26,.047,.022,"302e29")
 	p.wall(0,.946,0,.643,1.94,.521)
 	p.frame=original
+
+# Quarter turns on opposite ends. Each wheel follows its own arc.
+# Break up the edges before the central traffic lane swallows the tracks.
+static func wheel_marks(p,side):
+	for wheel in [-1,1]:
+		var radius=5.1-wheel*1.013
+		for i in 12:
+			var t=(i+.5)*PI/24.
+			var cx=5.1-radius*cos(t)
+			var cz=side*(7.34+radius*sin(t))
+			var tint=["766b5e","7f7261","807566","8b806d"][(i+wheel+1)%4]
+			p.box(cx,-.019,cz,.49+.065*cos(i*7.),.061 if i%2 else .071,radius*.124,tint,side*t)
+		for j in (4 if side<0 else 6):
+			if (j+side+wheel)%5==2:continue
+			p.box(5.75+j*1.13,-.017,side*(7.34+radius)+.07*cos(j),1.08,.054,.45,"968872" if j>3 else "857763")

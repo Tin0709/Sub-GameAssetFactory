@@ -26,6 +26,13 @@ func run():
 		section("Bypass",[Vector2(697.,-174.),Vector2(697.,-194.)],2.55,7.6,3.42,2.)
 		section("Scale",[Vector2(681.5,-174.),Vector2(681.5,-194.)],2.55,7.6,3.42,2.)
 		section("Loader",[Vector2(703.,-186.),Vector2(716.,-186.)],2.47,6.2,3.12,2.)
+		for side in [-1,1]:
+			var path=[Vector2(681.5,-184.5+side*6.5)]
+			for j in 17:
+				var t=j*PI/32.
+				path.append(Vector2(686.6-5.1*cos(t),-184.5+side*(7.34+5.1*sin(t))))
+			path.append(Vector2(692.,-184.5+side*12.44))
+			section("Turn "+str(side),path,2.45,6.2,3.12,2.)
 		print("SCALE hull samples ",count)
 		print("SCALE outbreak ",phase," wash ",kit.visible," errors ",failed)
 	quit(int(failed!=0))
