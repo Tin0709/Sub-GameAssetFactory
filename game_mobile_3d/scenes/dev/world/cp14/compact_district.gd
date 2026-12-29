@@ -1,5 +1,6 @@
 extends "../district.gd"
 
+var garden_surfaces={}
 var garden_trees=[]
 var crops
 var settlement=preload("settlement.gd").new()
@@ -26,6 +27,7 @@ func build(_index:int)->void:
 	lamps=preload("../lamps.gd").new()
 	add_child(lamps)
 	lamps.build(self)
+
 func update_houses(point:Vector3,eye:Vector3,follow:bool,overview:=false,warm:=false,sight:=Vector3.ZERO):
 	super.update_houses(point,eye,follow,overview,warm,sight)
 	var ray=eye-point

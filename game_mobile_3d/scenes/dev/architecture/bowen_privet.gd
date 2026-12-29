@@ -38,7 +38,8 @@ func finish(plan):
 	super.finish(plan)
 	if clipped.indices.is_empty():return
 	var mesh=ArrayMesh.new()
-	_surface(mesh,clipped,_privet_material(),.027)
+	if not surfaces.has("privet"):surfaces.privet=_privet_material()
+	_surface(mesh,clipped,surfaces.privet,.027)
 	var node=MeshInstance3D.new()
 	node.name="Bowen_ClippedPrivet"
 	node.mesh=mesh

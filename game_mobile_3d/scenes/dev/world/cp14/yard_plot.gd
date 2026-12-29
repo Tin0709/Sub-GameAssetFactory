@@ -20,6 +20,10 @@ func install(kit,tree_list,b,curb,in_world):
 	walk_x=b.entrance
 	picket.p=p
 	g=preload("../../architecture/bowen_privet.gd").new()
+	if in_world:
+		g.by_parcel=true
+		g.surfaces=kit.plan.garden_surfaces
+	grove.surfaces=g.surfaces
 	trees=tree_list
 	edge=curb
 	verge=edge-1.83

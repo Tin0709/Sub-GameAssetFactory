@@ -133,8 +133,10 @@ func _spray(at,span,rise,light):
 
 func tree(p,trees,x,z,h):
 	if not canopy:
-		canopy=_foliage()
-		fringe=_cutouts()
+		if not surfaces.has("canopy"):surfaces.canopy=_foliage()
+		if not surfaces.has("tips"):surfaces.tips=_cutouts()
+		canopy=surfaces.canopy
+		fringe=surfaces.tips
 	base=p.frame.translated_local(Vector3(x,0,z))
 	rng.seed=roundi(x/PX)*9176+roundi(z/PX)*193
 	offset=Vector2(rng.randi()%64,rng.randi()%64)
@@ -170,5 +172,6 @@ func tree(p,trees,x,z,h):
 
 func finish(plan):
 	var mesh=ArrayMesh.new()
-	_surface(mesh,wood,_bark(),.03)
+	if not surfaces.has("bark"):surfaces.bark=_bark()
+	_surface(mesh,wood,surfaces.bark,.03)
 	_attach(plan,"Bowen_Bark",mesh)

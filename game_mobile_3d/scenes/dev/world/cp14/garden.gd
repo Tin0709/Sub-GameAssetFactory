@@ -22,6 +22,10 @@ class Batch:
 	var distant := PackedInt32Array()
 
 var cells := {}
+# A compact residential plot has front and rear strips. Other gardens use
+# world cells. The district supplies a shared cache for these immutable maps.
+var by_parcel=false
+var surfaces={}
 var cards:Batch
 var ink := {}
 var batch:Batch
@@ -71,8 +75,10 @@ func _surface(mesh,b,mat,threshold):
 	mesh.surface_set_material(mesh.get_surface_count()-1,mat)
 
 func finish(plan):
-	var material=_leaf_print()
-	var foliage=_cutouts()
+	if not surfaces.has("beds"):surfaces.beds=_leaf_print()
+	if not surfaces.has("tips"):surfaces.tips=_cutouts()
+	var material=surfaces.beds
+	var foliage=surfaces.tips
 	for cell in cells:
 		var mesh=ArrayMesh.new()
 		_surface(mesh,cells[cell][0],material,.032)
@@ -88,7 +94,7 @@ func _root(p,x,z,y,across=false):
 	base=p.frame.translated_local(Vector3(x,y,z))
 	if across:base=base.rotated_local(Y,-PI*.5)
 	var pos=base.origin
-	var cell=Vector2i(floori(pos.x/16.),floori(pos.z/16.))
+	var cell=Vector2i(0,int(pos.z>0.)) if by_parcel else Vector2i(floori(pos.x/16.),floori(pos.z/16.))
 	if not cells.has(cell):cells[cell]=[Batch.new(),Batch.new()]
 	batch=cells[cell][0]
 	cards=cells[cell][1]
