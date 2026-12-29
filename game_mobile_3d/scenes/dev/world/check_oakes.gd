@@ -5,6 +5,10 @@ func run():
 	await scene_changed
 	var w=current_scene
 	var site=w.street.plan.get_node("Oakes harvest")
+	if not check_rows(site,w.valley):
+		push_error("OAKES plot lost its mulch, leaf budget or visibility parent")
+		quit(1)
+		return
 	var route=[
 		[37.0, 431.0], [30.1, 427.0], [23.5, 423.9], [17.1, 421.6],
 		[10.9, 420.1], [4.9, 419.3], [-1.0, 419.2], [-6.7, 419.6],
@@ -35,3 +39,30 @@ func run():
 			for j in 12:await physics_frame
 	print("OAKES PASS")
 	quit()
+
+func check_rows(site,v):
+	var far=site.layers.distant.get_child(0)
+	for part in site.layers.walls.get_children():
+		if part.get_node_or_null(part.visibility_parent)!=far:return false
+	var leaves=site.get_node("Pumpkin leaves")
+	var tris=leaves.mesh.surface_get_array_index_len(0)/3
+	if tris<1 or tris>750:return false
+	var mulch=site.get_node("Mulch")
+	var ink=mulch.mesh.material.albedo_texture.get_image()
+	if ink==null or ink.get_size()!=Vector2i(128,96):return false
+	var plants=0
+	for row in 4:
+		for i in 5:
+			var n=5*row+i
+			if n in [9,14,18,19]:continue
+			var x=-3.21+row*1.88
+			var z=-1.76+i*1.03
+			for spot in [Vector2(x,z),Vector2(x+(.23 if n%2 else -.19),z+.081)]:
+				var world=site.global_position+Vector3(spot.x,0.,spot.y)
+				if not is_equal_approx(v.ground(world.x,world.z),world.y):return false
+				var local=mulch.to_local(world)
+				var pixel=Vector2i((Vector2(local.x,local.z)+mulch.mesh.size*.5)*16.)
+				if ink.get_pixelv(pixel).a<.5:return false
+			plants+=1
+	print("OAKES plants ",plants," foliage triangles ",tris)
+	return plants==16

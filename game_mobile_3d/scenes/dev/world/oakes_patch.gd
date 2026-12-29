@@ -1,8 +1,7 @@
 extends "../architecture/creek/kit.gd"
 ## Family plot beside the Oakes wheat entrance. Keep the wagon lane open.
 const RIND=["be541b","dc7226","da882b","deaf53","779046"]
-const LEAF=["618039","759145","446834","809542"]
-const BED=.051
+const BED=.017
 
 func install(p):
 	name="Oakes harvest"
@@ -16,51 +15,67 @@ func install(p):
 	layer="walls"
 	at(-4.45,0.,1.77,22.)
 	preload("oakes_straw.gd").build(self)
+	var vine=preload("oakes_leaf.gd").new()
+	preload("oakes_loam.gd").build(self)
 	for row in 4:
 		var x=-3.21+row*1.88
 		for i in 5:
 			var n=row*5+i
-			var z=-1.76+i*1.03
-			at(x,0.,z)
-			# Stagger bed edges and leave bare mulch at the harvested end.
-			var wide=1.19+((n*7+row*3)%5)*.069
-			box(0.,-.025,0.,wide,.152,1.03,"775437" if n%3 else "815c40",BLOCK)
-			var side=1. if (i+row)%2 else -1.
-			box(side*.38,.056,-.22+.072*(n%3),.212+.044*(n%4),.014,.138,"865b38",BLOCK)
-			if n%3:box(-side*.34,.058,.24,.219,.018,.091,"6b442d",BLOCK)
-			if i==0:
-				var extra=[.31,.71,.18,.45][row]
-				box(-.08,-.018,-.515-extra*.5,wide-.275,.121,extra,"815c40",BLOCK)
 			if n in [9,14,18,19]:continue
-			box(.015,.093,0.,.071,.074,1.03,"54662d")
-			for j in 3:
-				var angle=120.*j+n*113.
-				at(x,0.,z,angle)
-				var green=LEAF[(n+j*3)%4]
-				var y=.137+.038*((j+n)%3)
-				box(.026,(y+.062)*.5,0.,.063,y-.04,.067,"66783a")
-				box(.276,y-.023,0.,.54,.046,.054,"778234")
-				box(.474,y,0.,.348,.071,.355,green)
-				box(.699,y+.024,0.,.129,.052,.219,green)
-				box(.482,y+.04,0.,.35,.022,.044,"97a84f")
+			var z=-1.76+i*1.03
+			vine.add(x,z,n)
 			at(x+(.23 if n%2 else -.19),BED,z+.081,17.*n)
-			fruit(.316+.054*(n*3%5),RIND[[2,1,4,0,1,0,3][n%7]])
-	# Eroded corners, loose earth and seed stakes at the head of each bed.
+			var d=.316+.054*(n*3%5)
+			var tone=RIND[[2,1,4,0,1,0,3][n%7]]
+			fruit(d,tone)
+			layer="distant"
+			box(0.,d*.38,0.,d*.98,d*.76,d*.68,tone)
+			box(0.,d*.37,0.,d*.65,d*.73,d*.98,tone)
+			box(0.,d*.79+.039,0.,.076,.118,.079,"617034")
+			layer="walls"
 		at(x,0.,2.442)
-		box(-.18,.007,.056,.734,.061,.272,"926941",BLOCK)
-		box(.42,.003,.238,.224,.047,.165,"856039",BLOCK)
+		layer="distant"
+		box(-.54,.187,.028,.055,.442,.047,"957142",WOOD)
+		box(-.54,.364,.063,.286,.156,.037,"d1ba84",WOOD)
+		layer="walls"
 		box(-.54,.187,.028,.055,.442,.047,"957142",WOOD)
 		box(-.54,.364,.063,.286,.156,.037,"d1ba84",WOOD)
 		box(-.587,.361,.085,.079,.081,.012,RIND[row])
 		box(-.491,.376,.087,.074,.018,.011,IRON)
 		box(-.51,.341,.087,.041,.018,.011,IRON)
+	vine.finish(self)
+	layer="distant"
+	at(-4.45,0.,1.77,22.)
+	box(0.,.68,0.,.14,1.39,.13,"805838",WOOD)
+	box(0.,1.18,0.,.48,.68,.33,"364e6a",CLOTH)
+	box(0.,1.38,0.,1.86,.21,.2,"425f80",CLOTH)
+	box(0.,1.54,.06,.44,.13,.35,RED,CLOTH)
+	box(0.,1.77,0.,.37,.36,.33,"d3ab70")
+	box(0.,1.93,0.,.71,.08,.56,"e0b558")
+	box(0.,2.06,0.,.39,.2,.37,"d4a552")
 	at(4.86,0.,2.,-19.)
+	box(0.,.494,0.,.84,.092,1.32,"a8754c")
+	for side in [-1.,1.]:
+		box(.4*side,.693,0.,.06,.31,1.32,"b55236",WOOD)
+		box(0.,.693,.631*side,.76,.31,.06,"ad4832",WOOD)
+		box(.51*side,.29,.144,.132,.58,.55,INK)
+		box(.586*side,.29,.144,.03,.32,.32,"c4a679")
+		box(.31*side,.24,-.53,.088,.48,.09,"784434")
+		box(.31*side,.515,-.99,.092,.098,.94,"91623b")
+	layer="walls"
 	preload("oakes_cart.gd").build(self)
 	cargo()
 	at(0,0,0)
 	finish()
 	for piece in find_children("*","GeometryInstance3D",true,false):
 		piece.visibility_range_end=81.
+	# One parent for the near batches keeps the switch independent of each
+	# batch centre. Soil, leaves, and the state-specific load stay in place.
+	var far=layers.distant.get_child(0)
+	far.visibility_range_begin=27.
+	far.visibility_range_begin_margin=2.
+	for part in layers.walls.get_children():
+		part.visibility_parent=part.get_path_to(far)
 	p.outbreak.visibility_changed.connect(refresh.bind(p.outbreak))
 	refresh(p.outbreak)
 

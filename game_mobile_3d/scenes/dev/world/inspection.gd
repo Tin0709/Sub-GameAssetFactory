@@ -298,6 +298,11 @@ func pose(w,entry):
 	w.street.pitch=-asin(diff.normalized().y)
 	w.valley.refresh(w.fly,true)
 const MILL_BLOCK={
+	"squash_leaf":[-112.56,.83,451.94,-112.9,.22,450.38],
+	"squash_top":[-111.5,9.,449.6,-111.5,0.,449.49],
+	"squash_near":[-96.5,11.,462.,-111.5,.5,449.5],
+	"squash_far":[-78.5,14.,473.,-111.5,.5,449.5],
+	"squash_long":[-55.,22.,482.,-111.5,.5,449.5],
 	"gourd_straw":[-114.55,1.52,454.43,-115.95,1.29,451.27],
 	"gourd_cart":[-104.94,1.53,453.37,-106.64,.69,451.5],
 	"gourd_field":[-91.,17.,466.,-113.,0.,449.],
@@ -2028,6 +2033,9 @@ func run(w,path):
 			for child in plot.get_children():child.free()
 			w.set_camera(0)
 		plot.queue_free()
+		return
+	if "squash_sweep" in w.args:
+		await squash_sweep(w,path)
 		return
 	if "ridge_layers" in w.args:
 		await ridge_layers(w,path)
@@ -3821,6 +3829,7 @@ func measure(w,path):
 		if "curb_speed" in w.args:shots=["post","walk","high","cross","mail"]
 		if "mill_cost" in w.args:
 			shots=["corner","rear","parking","front","walk","bay"]
+			if "squash_cost" in w.args:shots=["squash_leaf","gourd_jade","squash_near","squash_far","squash_long"]
 			if "gourd_cost" in w.args:shots=["gourd_field","gourd_gate","gourd_plot","gourd_jade","gourd_road"]
 			if "flood_cost" in w.args:shots=["flood_eye","flood_jade","flood_bar","flood_run"]
 			if "tread_cost" in w.args:shots=["baker_rim","baker_pad","baker_gate","shift_rim","shift_pad","shift_gate","street_ref"]
@@ -5011,3 +5020,26 @@ func ridge_layers(w,path):
 			for n in targets:n.show()
 		results[station]=samples
 	FileAccess.open(path+"/ridge.json",FileAccess.WRITE).store_string(JSON.stringify(results))
+
+# Follow the same ray in both directions to check the two levels of the patch.
+func squash_sweep(w,path):
+	var plot=w.street.plan.get_node("Oakes harvest")
+	var proxy=plot.layers.distant.get_child(0)
+	var pivot=proxy.global_transform*proxy.get_aabb().get_center()
+	var ray=Vector3(.36,.82,.46).normalized()
+	w.set_hour(930)
+	var vp=w.camera.get_viewport()
+	var overview={}
+	for step in [18,24,27,31,35,30,27,24,19]:
+		var eye=pivot+step*ray
+		pose(w,[eye.x,eye.y,eye.z,pivot.x,pivot.y,pivot.z])
+		await wait_frames(40)
+		var key="row%d-%d"%[overview.size(),step]
+		await snap(w,path,key)
+		var sample=[]
+		for display in [true,false,true]:
+			plot.visible=display
+			await wait_frames(5)
+			sample.append([vp.get_render_info(Viewport.RENDER_INFO_TYPE_VISIBLE,Viewport.RENDER_INFO_DRAW_CALLS_IN_FRAME),vp.get_render_info(Viewport.RENDER_INFO_TYPE_VISIBLE,Viewport.RENDER_INFO_PRIMITIVES_IN_FRAME)])
+		overview[key]=sample
+	FileAccess.open(path+"/sweep.json",FileAccess.WRITE).store_string(JSON.stringify(overview))
