@@ -773,9 +773,15 @@ func update_fog(dt:=0.):
 			settings.ground_haze=ground
 		# Fill the gap between the two low-sun envelopes behind the
 		# orthographic focus. Only the ambient source changes, never extinction.
-		if level.mode=="World" and level.mist_lift>0. and settings.get("ground_haze",PackedFloat32Array()).is_empty():
+		if level.mode=="World" and level.mist_lift>0.:
 			var band=preload("res://assets/graphics/biomes/creek_high_sun_haze.tres")
-			settings.ground_haze=band.sample(hour,level.street.ARM.length(),plane,minf(1.,level.mist_lift/.46))
+			var fill=band.sample(hour,level.street.ARM.length(),plane,minf(1.,level.mist_lift/.46))
+			if not fill.is_empty():
+				# Clock samples may carry rear tint alone. Retain it and the entry gain.
+				var prior=settings.get("ground_haze",PackedFloat32Array())
+				if prior.size()==8:
+					for i in range(5,8):fill[i]=prior[i]
+				if prior.is_empty() or (prior.size()==8 and prior[4]<=0.):settings.ground_haze=fill
 		if settings.has("near_layer"):settings.near_layer.z+=plane-row.spawn_y
 		if not _player_light.enabled:settings.player_light_weight=0.
 		elif pockets.stronger and _player_light.visible:
