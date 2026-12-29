@@ -15,6 +15,7 @@ func build(_index:int)->void:
 	if settlement.has_method("paving"):settlement.paving(self,terrain.layout)
 	preload("crossings.gd").build(self,terrain)
 	preload("mill_road.gd").build(self,terrain)
+	preload("landmarks.gd").new().build(self,terrain)
 	crops=preload("crops.gd").new()
 	add_child(crops)
 	crops.build(self,terrain)

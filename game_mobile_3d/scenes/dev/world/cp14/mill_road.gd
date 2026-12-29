@@ -51,7 +51,7 @@ static func build(p,v):
 		for j in 9:p.box(-56+(j-4)*.77,.012,z+4.64,.37,.015,1.83,"d9d8c2")
 	# The short town circuit is within the shared CP13 fixture texture.
 	var line=[]
-	for x in [-344,-317,-288,-264,-239,-213,-192,-165,-140,-115,-94,-70,-43,-20,4,27,53,86,110]:
+	for x in [-344,-317,-288,-264,-239,-213,-192,-171,-144,-120,-94,-70,-43,-20,0,27,53,86,110]:
 		line.append(Vector2(x,4.86))
 	p.poles(line)
 	for x in [-300,-180,-56,72]:
