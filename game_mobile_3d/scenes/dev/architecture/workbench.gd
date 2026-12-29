@@ -225,6 +225,11 @@ func setup(owner):
 	place()
 
 const CountyHomes=preload("../world/homestead.gd")
+func open_bowen():
+	remember()
+	get_tree().set_meta("bowen_yard",true)
+	get_tree().reload_current_scene()
+
 func open_world(lot_id:="",compact:=false):
 	get_tree().set_meta("cp14",compact)
 	get_tree().set_meta("cp12_lot",lot_id)
@@ -476,6 +481,7 @@ func toggle(key,county:=false):
 	sheet_body.add_child(scroller)
 	rows=stack(scroller,true,4)
 	if key=="stage":
+		button(rows,"Bowen   ·   Sân vườn riêng",open_bowen,false,"dest","Một căn nhà trên nền cỏ trống",true)
 		if nav.entries().has("cp12:SV-T"):
 			button(rows,"CP13   ·   Sycamore Valley",browse_valley,nav.current().begins_with("cp12:SV-"),"dest","Sycamore Valley Power Station",true)
 		if nav.entries().has("cp12:Mill-M"):

@@ -140,6 +140,17 @@ func _process(_delta:float)->void:
 	apply_budget()
 
 func _ready()->void:
+	var tree=get_tree()
+	if tree.get_meta("bowen_yard",false) or ("--bowen-yard" in OS.get_cmdline_user_args() and not tree.has_meta("bowen_seen")):
+		tree.set_meta("bowen_seen",true)
+		tree.remove_meta("bowen_yard")
+		set_process_unhandled_input(false)
+		for unused in [mill,jade,panel,ground]:unused.free()
+		var garden=preload("bowen_study.gd").new()
+		garden.name="Bowen"
+		add_child(garden)
+		garden.open(self)
+		return
 	DisplayServer.window_set_title("Architecture Lab   /   01   •   Cối xay gió")
 	jade.name="JadeScale"
 	jade.hide()
