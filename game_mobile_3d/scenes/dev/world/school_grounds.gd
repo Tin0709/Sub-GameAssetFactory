@@ -38,10 +38,11 @@ static func build(county):
 	p.box(-5.2,3.517,15.3,.113,6.72,.113,"aca89b")
 	p.wall(-5.2,3.51,15.3,.146,6.72,.146)
 	p.box(-5.2,6.904,15.3,.196,.191,.194,"dfa843")
-	for j in 13:
-		for fold in 3:
-			p.box(-5.575-.716*fold,6.677-.097*j-.097*fold,15.32-.147*(fold%2),.736,.099,.063,"ab4335" if j%2==0 else "e5decb",.204 if fold%2==0 else -.204)
-	p.box(-5.623,6.38,15.321,.856,.732,.122,"334868",.204)
+	if "old_stripes" in OS.get_cmdline_user_args():
+		for j in 13:
+			for fold in 3:
+				p.box(-5.575-.716*fold,6.677-.097*j-.097*fold,15.32-.147*(fold%2),.736,.099,.063,"ab4335" if j%2==0 else "e5decb",.204 if fold%2==0 else -.204)
+		p.box(-5.623,6.38,15.321,.856,.732,.122,"334868",.204)
 
 	if "old_hawks" not in OS.get_cmdline_user_args():preload("hawks_stop.gd").build(county)
 

@@ -10,6 +10,24 @@ func run():
 	w.manual=true
 	var wash=w.wash
 	assert(wash.lines.size()==6)
+	var flag=wash.banner
+	assert(flag and flag.global_basis.x.dot(wash.BREEZE.normalized())>.84)
+	var pattern=wash.silk.get_shader_parameter("stripes").get_image()
+	var stars=0
+	for y in 35:
+		for x in 48:
+			if pattern.get_pixel(x,y).r>.8:stars+=1
+	assert(stars==250 and pattern.has_mipmaps())
+	for i in 13:assert((pattern.get_pixel(77,5*i+2).g>.6)==(i%2==1))
+	for params in [[5.,0,false,false,1.],[6.,1,false,false,.43],[48.,0,false,false,.5],[50.,2,false,false,0.],[65.,0,false,false,0.],[5.,0,true,false,0.],[6.,0,false,true,0.]]:
+		var pos=flag.global_position+Vector3.RIGHT*params[0]
+		wash.quality=params[1]
+		wash.update(.125,pos,Vector3.RIGHT if params[2] else Vector3.LEFT,params[3])
+		var wind=wash.silk.get_shader_parameter("breeze")
+		assert(is_equal_approx(wind.y,params[4]))
+		if params[4]>0.:assert(is_equal_approx(wind.x,wash.clock))
+		else:assert(wind==Vector2.ZERO)
+	print("WASHDAY Park Street 50 marks, 13 stripes, 7 wind states")
 	var chart=w.valley.mat.get_shader_parameter("plot_contact").get_image()
 	var survey=w.valley.mat.get_shader_parameter("survey").get_image()
 	var checked=0

@@ -739,7 +739,7 @@ func _process(dt):
 	street.plan.update_houses(focus,camera.position,lens_id==0,lens_id>=3,true,sight)
 	wading.update(pos,lens_id<2,dt)
 	if look:sparks.update(self,dt)
-	if not wash.lines.is_empty():wash.update(dt,camera.position,-camera.global_basis.z,lens_id>=3)
+	if wash.banner or not wash.lines.is_empty():wash.update(dt,camera.position,-camera.global_basis.z,lens_id>=3)
 	for material in [valley.flora.mat,valley.flora.canopy_mat]:
 		material.set_shader_parameter("hero",pos)
 		material.set_shader_parameter("sight_lead",sight_lead)

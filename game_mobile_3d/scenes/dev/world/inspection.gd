@@ -1187,6 +1187,27 @@ func run(w,path):
 				w.set_hour(h)
 				await snap(w,path,"%s-%04d"%[key,h])
 		return
+	if "park_flag" in w.args:
+		w.set_hour(930)
+		var school=w.street.plan.yards.filter(func(row):return row[0]=="Park-S").front()[2]
+		var top=school.to_global(Vector3(-5.2,6.73,15.3))
+		var aim=top+Vector3(.62,-.72,.67)
+		for i in 4:
+			var eye=top+[Vector3(4.,-.4,-2.),Vector3(-6.,-5.12,-8.),Vector3(-8.,9.,-12.),Vector3(-3.,-.65,3.)][i]
+			var target=aim if i!=2 else top+Vector3(-3,-4,2)
+			pose(w,[eye.x,eye.y,eye.z,target.x,target.y,target.z])
+			await wait_frames(24)
+			if "flag_film" in w.args:
+				if i<2:await record_view(w,path,"flag",180*i,180)
+				continue
+			w.manual=true
+			for j in 3:
+				w.wash.quality=[0,1,2][j]
+				w.wash.clock=1.72
+				w.wash.update(0.,w.camera.position,-w.camera.global_basis.z,false)
+				await snap(w,path,"park%d-%d"%[i,j])
+			w.manual=false
+		return
 	if "washday" in w.args:
 		w.set_hour(930)
 		for rail in w.wash.lines:
