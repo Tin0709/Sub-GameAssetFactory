@@ -703,7 +703,11 @@ func run():
 		if i==2:continue
 		var c=w.camera.environment.sky.sky_material.get_shader_parameter("center")
 		check_value("blue hour center",c==look.row.sky_rgb,i==0)
-		check_value("blue hour scattering",look.mist._profile.linear_scatter_rgb==look.row.mist.linear_scatter_rgb,i==0)
+		var expected:Vector3=look.row.mist.linear_scatter_rgb
+		if w.mode=="World" and w.mist_lift>0.:
+			var amount:float=(1.-smoothstep(19.5,21.,1180./60.))*w.dusk_sky_balance*minf(w.mist_lift/.46,1.)
+			expected*=Vector3.ONE.lerp(Vector3(.48,1.18,1.10),amount)
+		check_value("blue hour scattering",look.mist._profile.linear_scatter_rgb.is_equal_approx(expected),i==0)
 	w.set_hour(1260)
 	await frames(6)
 	for on in [false,true]:

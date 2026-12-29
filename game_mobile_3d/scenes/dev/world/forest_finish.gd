@@ -832,6 +832,14 @@ func update_fog(dt:=0.):
 		# the main depth start. A small optical floor keeps the weaker
 		# midday layer visible without boosting lamp or sun energy.
 		if level.mode=="World" and level.mist_lift>0.:
+			# The wide valley profile adds more air than the reference map.
+			# Balance only ambient scatter, leaving lamp, optical depth and LUT alone.
+			var dusk:=smoothstep(18.,19.5,hour)*(1.-smoothstep(19.5,21.,hour))
+			if dusk>0. and settings.has("linear_scatter_rgb") and not pockets.stronger:
+				var balance:float=dusk*level.dusk_sky_balance*minf(level.mist_lift/.46,1.)
+				var tint:=Vector3.ONE.lerp(Vector3(.48,1.18,1.10),balance)
+				settings.linear_scatter_rgb*=tint
+				if settings.has("depth_scatter_color"):settings.depth_scatter_color*=tint
 			settings.volume_density*=1.+level.mist_lift
 			if settings.has("near_layer") and settings.near_layer.y>0.:
 				settings.near_layer.x=maxf(1.,settings.near_layer.x-3.3*level.mist_lift)

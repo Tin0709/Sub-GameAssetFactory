@@ -25,6 +25,8 @@ var view_mode="gameplay"
 var biome_graphics=preload("res://assets/graphics/biomes/forest_reference.tres")
 ## Extra optical depth for the valley, independent of phase, zoom and ground cover.
 @export_range(0.,1.,.01) var mist_lift:=.46
+## Cool the added valley haze during the handoff to moonlight.
+@export_range(0.,1.,.01) var dusk_sky_balance:=.72
 @export_range(0.,1.,.01) var grass_shade:=.68
 @export var grass_shade_enabled:=true
 ## Additional open-sky return on sheltered tips and woodland soil.
