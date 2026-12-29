@@ -329,7 +329,7 @@ func finish_county(options):
 		ridge_kit=preload("ridge_kit.gd").new()
 		ridge_kit.build(self)
 	clay.set_shader_parameter("rural_finish",true)
-	if not trial and "--old-lamps" not in OS.get_cmdline_user_args():
+	if not trial and not terrain.compact_world and "--old-lamps" not in OS.get_cmdline_user_args():
 		lamps=preload("lamps.gd").new()
 		add_child(lamps)
 		lamps.build(self)

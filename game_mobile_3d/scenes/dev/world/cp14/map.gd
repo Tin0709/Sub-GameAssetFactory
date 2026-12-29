@@ -55,6 +55,8 @@ func _init(w):
 		var rect=Rect2(origin+Vector2(box[0],box[1]),Vector2(box[2]-box[0],box[3]-box[1]))
 		fields.append([line,dye,rect,plan.regions[plot.zone][0]+" · "+crop[0]])
 	for entry in plan.entries:sections.append([path(entry),2.])
+	for row in plan.marginTracks+plan.fieldPaths:sections.append([path(row.coordinates),1.84])
+	for row in plan.fieldEntrances:sections.append([path(row.coordinates),2.8])
 	for row in plan.roads.gravel:lanes.append([path(row.points),row.width])
 	for row in plan.roads.trail:tracks.append(path(row.points))
 	for row in plan.roads.asphalt:streets.append([path(row.points),row.width])

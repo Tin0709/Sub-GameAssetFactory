@@ -77,7 +77,12 @@ func _exit_tree():
 		get_viewport().positional_shadow_atlas_size=street.old_atlas
 		RenderingServer.viewport_set_measure_render_time(get_viewport().get_viewport_rid(),false)
 
+var compact:=false
+var cameras=VIEWS
+
 func _ready():
+	compact=get_tree().get_meta("cp14",false)
+	valley.compact_world=compact
 	Engine.max_fps=120
 	get_viewport().msaa_3d=Viewport.MSAA_2X
 	get_window().focus_entered.connect(on_focus.bind(true))
@@ -94,26 +99,33 @@ func _ready():
 		if a.begins_with("terrain="):mode=a.split("=")[1]
 	if get_tree().has_meta("survey"):mode=get_tree().get_meta("survey")
 	var path="res://scenes/dev/world/"
-	var cells=valley.cell_path(mode)
-	var rebuild=not FileAccess.file_exists(cells)
-	if OS.has_feature("editor") and not rebuild:
-		var stamp=FileAccess.get_modified_time(cells)
-		for script in ["survey.py","tiles.py","parcels.py","alder_run.py","twin_ledges.py","pine_glade.py","oxbow.py","hemlock.py","west_pond.py","station_pad.py","slate_run.py","camp_track.py","lookout_track.py","ledge_track.py","radio_track.py"]:
-			if FileAccess.get_modified_time(path+script)>stamp:rebuild=true
-	if rebuild:
-		var builder=ProjectSettings.globalize_path(path+"tiles.py")
-		if not OS.has_feature("editor") or OS.execute("py",["-3",builder]+([] if mode=="World" else ["--trial"]))!=0:
-			panel.text="CP12 · Build cache first. See scenes/dev/world/README.md"
+	if compact:
+		mode="World"
+		if not preload("cp14/places.gd").prepare_cache():
+			panel.text="CP14 · Không tạo được địa hình. Kiểm tra Python, numpy, scipy và shapely."
 			push_error(panel.text)
 			return
+	else:
+		var cells=valley.cell_path(mode)
+		var rebuild=not FileAccess.file_exists(cells)
+		if OS.has_feature("editor") and not rebuild:
+			var stamp=FileAccess.get_modified_time(cells)
+			for script in ["survey.py","tiles.py","parcels.py","alder_run.py","twin_ledges.py","pine_glade.py","oxbow.py","hemlock.py","west_pond.py","station_pad.py","slate_run.py","camp_track.py","lookout_track.py","ledge_track.py","radio_track.py"]:
+				if FileAccess.get_modified_time(path+script)>stamp:rebuild=true
+		if rebuild:
+			var builder=ProjectSettings.globalize_path(path+"tiles.py")
+			if not OS.has_feature("editor") or OS.execute("py",["-3",builder]+([] if mode=="World" else ["--trial"]))!=0:
+				panel.text="CP12 · Build cache first. See scenes/dev/world/README.md"
+				push_error(panel.text)
+				return
 	valley.cover_profile=meadow_profile if mode=="World" else null
 	valley.setup(mode)
-	if mode=="World" and "ridge_screen" in args:
+	if not compact and mode=="World" and "ridge_screen" in args:
 		restore_culling=not get_viewport().use_occlusion_culling
 		preload("ridge_screen.gd").install(valley)
 		get_viewport().use_occlusion_culling=true
 	street.prepare(self)
-	if mode=="World" and DisplayServer.get_name()!="headless" and "open_sight" not in args and "ridge_screen" not in args:
+	if not compact and mode=="World" and DisplayServer.get_name()!="headless" and "open_sight" not in args and "ridge_screen" not in args:
 		terrain_sight=preload("valley_sight.gd").new()
 		terrain_sight.build(valley,street.plan)
 		terrain_sight.trace="reach_load" in args
@@ -148,7 +160,7 @@ func _ready():
 	DisplayServer.window_set_title("The Creek   ·   Sycamore Fork    /    1996    ·    CP13+" if mode=="World" else "The Creek   ·   Terrain "+mode)
 	var requested=get_tree().get_meta("cp12_lot","")
 	get_tree().remove_meta("cp12_lot")
-	if mode=="World":
+	if not compact and mode=="World":
 		for key in ["SV-Y","SV-C"]:
 			var title=key+(" · Sân vận hành" if key=="SV-Y" else " · Phòng điều khiển")
 			PLACES[title]=[-768.,-88.] if key=="SV-Y" else [-768.,-108.4]
@@ -162,7 +174,7 @@ func _ready():
 			PLACES[title]=[entry.x,entry.y]
 			fronts[title]=deg_to_rad(lot[3])
 			if lot[0]==requested:initial=title
-	if mode=="World":
+	if not compact and mode=="World":
 		PLACES["Ngô · Mercer Upland"]=[438.5,-304.5]
 		PLACES["Ngô · Mill Road"]=[383.,10.]
 		if valley.flora.corn_mat:PLACES["Ngô · Xem mẫu"]=[443.5,-304.5]
@@ -186,6 +198,9 @@ func _ready():
 			fronts["Slate Run · Sân cân"]=-1.
 			fronts["Slate Run · Dốc xe"]=-3.04
 			fronts["Slate Run · Vành mỏ"]=1.28
+	if compact:
+		DisplayServer.window_set_title("The Creek   ·   A Living Countryside   /   1996   ·   CP14")
+		preload("cp14/places.gd").setup(self,requested)
 	ui()
 	var spawn=PLACES[initial]
 	teleport(spawn[0],spawn[1])
@@ -340,8 +355,8 @@ func choose_lens(index:int):
 	if index<5:
 		set_camera(index)
 		return
-	if index<6 or index>=VIEWS.size()+6:return
-	var target=VIEWS[index-6]
+	if index<6 or index>=cameras.size()+6:return
+	var target=cameras[index-6]
 	var v=target[2]
 	if v.size()==3:
 		teleport(v[0],v[1])
@@ -371,6 +386,9 @@ var last_ok=Vector3.ZERO
 
 func spawn_height(x,z):
 	var y=valley.ground(x,z)
+	if compact:
+		var floor_y=valley.deck[valley.index(x,z)]
+		return y if is_nan(floor_y) else floor_y
 	if mode=="World":
 		if (abs(x-654)<14 and abs(z-24)<4) or (abs(x+46)<4 and abs(z+189)<14):y=0.
 		if abs(x-214)<1.9 and abs(z+138)<16:y=1.55
@@ -384,6 +402,9 @@ func spawn_height(x,z):
 	return y
 
 func submerged(x,z):
+	if compact:
+		var idx=valley.index(x,z)
+		return not is_nan(valley.water_height[idx]) and is_nan(valley.deck[idx])
 	if valley.kind(x,z)!=4:return false
 	if mode=="World":
 		if absf(x-682.)<10. and absf(z-390.)<2.:return false
@@ -543,6 +564,7 @@ func toggle_map():
 func back_to_lab():
 	var tree=get_tree()
 	tree.remove_meta("survey")
+	tree.remove_meta("cp14")
 	if tree.change_scene_to_file("res://scenes/dev/architecture/ArchitectureLab.tscn")!=OK:
 		push_error("Không mở được Architecture Lab")
 
@@ -610,7 +632,7 @@ func ui():
 		lens_menu.fit_to_longest_item=false
 		lens_menu.custom_minimum_size.x=110
 		lens_menu.add_separator("Góc ngắm · giữ chế độ ánh sáng")
-		for spot in VIEWS:
+		for spot in cameras:
 			lens_menu.add_item("%02d:%02d   %s"%[spot[1]/60,spot[1]%60,spot[0]])
 			lens_menu.set_item_tooltip(lens_menu.item_count-1,"Đưa Jade tới đây" if spot[2].size()==3 else "Bay tự do · Esc về Jade")
 		lens_menu.tooltip_text="Máy quay và góc ngắm theo giờ · I đổi ánh sáng"
@@ -643,10 +665,12 @@ func ui():
 	hour_label.tooltip_text="G · Đổi hướng nắng WorldMap / Đông → Tây"
 	hour_label.pressed.connect(sunpath)
 	var terrain_menu=tool(hud,OptionButton.new())
-	for n in ["CP13+ · 3 km²","A · Classic","B · Detailed","C · Hybrid"]:terrain_menu.add_item(n)
-	terrain_menu.select(["World","A","B","C"].find(mode))
+	for n in ["CP13+ · 3 km²","A · Classic","B · Detailed","C · Hybrid","CP14 · 1,08 km²"]:terrain_menu.add_item(n)
+	terrain_menu.select(4 if compact else ["World","A","B","C"].find(mode))
 	terrain_menu.item_selected.connect(func(i):
-		get_tree().set_meta("survey",["World","A","B","C"][i])
+		get_tree().set_meta("survey",["World","A","B","C","World"][i])
+		get_tree().set_meta("cp14",i==4)
+		get_tree().set_meta("cp12_clock",[lighting.minutes,lighting.east_west,street.plan.market.aged])
 		get_tree().call_deferred("reload_current_scene"))
 	readout=Label.new()
 	$Interface.add_child(readout)
@@ -676,6 +700,9 @@ func fit_hud():
 func _unhandled_input(e):
 	if manual:return
 	if e is InputEventKey and e.pressed and not e.echo:
+		if compact and lens_id==4 and e.keycode==KEY_Q:
+			labels.next_route()
+			return
 		if lens_id==4 and e.keycode>=KEY_1 and e.keycode<=KEY_9:
 			labels.chapter(e.keycode-KEY_1)
 			return
@@ -767,7 +794,7 @@ func safe(v):
 func _physics_process(_dt):
 	if not camera or manual:return
 	var p=street.player
-	if safe(p.position) and p.position.y> -9:
+	if safe(p.position) and p.position.y> (-50 if compact else -9):
 		if p.is_on_floor():last_ok=p.position
 	else:p._reset_map_actor_at(last_ok,.19)
 
@@ -885,6 +912,7 @@ func _process(dt):
 		elif lens_id==4:
 			hint="Vàng · Jade   /   Xanh · Camera" if before_map in [2,3] else "Vàng · Jade"
 			hint+="   /   Lăn zoom · Kéo phải · 1–9 khu · Home toàn vùng · L %s · Nhấp đến · Shift + nhấp ghim · X xóa · M về"%["tất cả","địa danh","ẩn nhãn"][labels.layer]
+			if compact:hint+=" · Q tuyến"
 		if lens_id!=4 and minimap.is_visible_in_tree():minimap.area_name()
 		if mode=="World" and lens_id!=4:
 			hint+="   /   V "+["Thiên nhiên","Ẩn lớp sát đất","Nền trống · vẫn có va chạm"][valley.nature_layer]
