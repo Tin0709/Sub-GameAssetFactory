@@ -12,6 +12,7 @@ varying float cloud_visibility;
 uniform float low_return=0.;
 uniform vec3 return_sky=vec3(0.);
 uniform vec2 needles=vec2(0.);
+uniform float shadow_gate=0.;
 uniform float leaf_pass=.2652;
 uniform float crown_depth=0.;
 varying float shell;
@@ -75,6 +76,7 @@ void fragment(){
     float footprint=max(length(dFdx(UV)*vec2(2.,1.)*size),length(dFdy(UV)*vec2(2.,1.)*size));
     gate+=.182*smoothstep(.84,1.9,footprint);
  }
+ if(IN_SHADOW_PASS && leaf)gate+=shadow_gate;
  if(surface.a<gate)discard;
  if(!IN_SHADOW_PASS){
    if(skip_stand(FRAGCOORD.xy))discard;
