@@ -1755,6 +1755,31 @@ func run(w,path):
 	if "swatches" in w.args:
 		await swatches(w,path)
 		return
+	if "corn_picker" in w.args:
+		w.manual=false
+		w.set_hour(720)
+		for place in ["Ngô · Xem mẫu","Ngô · Mercer Upland","Ngô · Mill Road"]:
+			var i=w.PLACES.keys().find(place)
+			w.dropdown.select(i)
+			w.dropdown.item_selected.emit(i)
+			await wait_frames(28)
+			if (w.specimen!=null)!=(place=="Ngô · Xem mẫu"):push_error("Corn picker")
+			if w.specimen:
+				if "turn_ear" in w.args:
+					var mm=w.specimen.multimesh
+					var root=mm.get_instance_transform(0).origin
+					for j in 8:
+						mm.set_instance_transform(0,Transform3D(Basis(Vector3.UP,-.18*j),root))
+						await snap(w,path,"ear-"+str(j))
+					mm.set_instance_transform(0,Transform3D(Basis.IDENTITY,root))
+				for step in 4:
+					await snap(w,path,"plant-"+w.valley.flora.corn_style)
+					var e=InputEventKey.new()
+					e.keycode=KEY_F7
+					e.pressed=true
+					w._unhandled_input(e)
+			else:await snap(w,path,"plot-"+str(i))
+		return
 	if "corn_compare" in w.args:
 		w.teleport(438.5,-304.5)
 		w.street.orbit=.39

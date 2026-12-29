@@ -154,6 +154,7 @@ func _ready():
 	if mode=="World":
 		PLACES["Ngô · Mercer Upland"]=[438.5,-304.5]
 		PLACES["Ngô · Mill Road"]=[383.,10.]
+		if valley.flora.corn_mat:PLACES["Ngô · Xem mẫu"]=[443.5,-304.5]
 	ui()
 	var spawn=PLACES[initial]
 	teleport(spawn[0],spawn[1])
@@ -364,7 +365,32 @@ func landing(x,z):
 		if get_world_3d().direct_space_state.intersect_shape(query,1).is_empty():return pos
 	return last_ok
 
+var specimen
+func clear_specimen():
+	if is_instance_valid(specimen):specimen.free()
+	specimen=null
+
+func show_specimen():
+	clear_specimen()
+	# A temporary specimen in the meadow, never written to the survey.
+	# Match the production plant at this root, angle its ear toward Jade.
+	var grove=valley.flora
+	var at=Vector3(441.5,valley.ground(441.5,-304.5),-304.5)
+	var mm=MultiMesh.new()
+	mm.transform_format=MultiMesh.TRANSFORM_3D
+	mm.mesh=grove.herbs[7]
+	mm.use_custom_data=grove.corn_style!="old"
+	mm.instance_count=1
+	mm.set_instance_transform(0,Transform3D(Basis.IDENTITY,at))
+	if mm.use_custom_data:mm.set_instance_custom_data(0,Color(.63,.72 if grove.corn_aged else .08,1.,0.))
+	specimen=MultiMeshInstance3D.new()
+	specimen.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	specimen.multimesh=mm
+	add_child(specimen)
+	specimen.visible=valley.nature_layer==0
+
 func teleport(x,z):
+	clear_specimen()
 	wading.reset()
 	if dropdown:
 		arrival_point=Vector2(x,z)
@@ -379,9 +405,17 @@ func teleport(x,z):
 	var place=dropdown.get_item_text(arrival_slot) if arrival_slot>=0 else ""
 	street.orbit=fronts.get(place,PI if place in labels.ROW else 0.)+.54
 	street.pitch=.65
-	street.zoom=.88
-	last_ok=pos
 	set_camera(0)
+	if place=="Ngô · Xem mẫu":
+		street.orbit=.2
+		street.pitch=.64
+		street.zoom=.38
+		show_specimen()
+	elif place=="Ngô · Mercer Upland":
+		street.orbit=.39
+		street.pitch=asin(.6)
+		street.zoom=1.
+	last_ok=pos
 	street.plan.update_houses(pos,camera.position,true)
 	street.frame_view()
 	tick=1.
@@ -461,6 +495,7 @@ func cycle_state():
 	if valley.park.shader:valley.park.set_shader_parameter("aged",aged)
 	for material in valley.flora.leaf_materials():material.set_shader_parameter("aged",aged)
 	valley.flora.season(aged)
+	if specimen:show_specimen()
 	outbreak_button.text="Hậu dịch" if aged else "1996"
 	set_hour(lighting.minutes)
 func sunpath():
@@ -591,6 +626,7 @@ func _unhandled_input(e):
 			KEY_F7:
 				if mode=="World" and lens_id<3:
 					valley.flora.cycle_corn()
+					if specimen:show_specimen()
 					tick=1.
 			KEY_F6:
 				if grass_panel and lens_id<3:grass_panel.open()
@@ -774,7 +810,10 @@ func _process(dt):
 		if wading.nearby:hint+="    U Gợn nước · "+["theo bước","nhẹ","tắt"][wading.quality]
 		if sparks.nearby:hint+="    O Đom đóm · "+["đầy đủ","ít","tắt"][sparks.quality]
 		if wash.nearby:hint+="    K Vải · "+["gió","nhẹ","tĩnh"][wash.quality]
-		if lens_id<3 and valley.flora.corn_mat and (valley.kind(focus.x,focus.z)==7 or valley.kind(focus.x-7.,focus.z)==7 or valley.kind(focus.x,focus.z-9.)==7):
+		if specimen:
+			if focus.distance_to(specimen.multimesh.get_instance_transform(0).origin)>18.:clear_specimen()
+			elif specimen:specimen.visible=valley.nature_layer==0
+		if lens_id<3 and valley.flora.corn_mat and (specimen or valley.kind(focus.x,focus.z)==7 or valley.kind(focus.x-7.,focus.z)==7 or valley.kind(focus.x,focus.z-9.)==7):
 			hint+="    F7 Ngô · "+{"old":"Gốc","A":"A Khối","B":"B Kết hợp","C":"C Pixel"}[valley.flora.corn_style]
 		readout.text=hint+suffix
 		if stats:
