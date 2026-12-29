@@ -1445,7 +1445,12 @@ void fragment(){
  if(floor_return>0. && woodland>0. && detail>0.){
    float flank=1.-smoothstep(.12,.8,abs(n.y));
    float energy=mix(.24,.77,flank)*woodland*floor_return*detail;
-   EMISSION+=ALBEDO*vec3(.83,1.05,1.16)*energy;
+   // Cool diffuse skylight is most visible where the direct key is
+   // occluded. Keep warm cut banks and low-sun light in the mix.
+   vec3 reflected=ALBEDO*vec3(.83,1.05,1.16);
+   float value=dot(ALBEDO,vec3(.24,.61,.15));
+   vec3 skylight=ALBEDO*vec3(.31,.71,.92)+value*vec3(.09,.44,1.44);
+   EMISSION+=mix(reflected,skylight,day*day*(.87-.50*flank))*energy;
  }
  // Approximate the direct share on opaque ground. Leave reflected light,
  // window spill, river glints and the unlit night palette independent.
