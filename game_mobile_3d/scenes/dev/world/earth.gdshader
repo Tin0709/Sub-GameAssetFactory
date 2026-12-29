@@ -963,12 +963,15 @@ void fragment(){
 #ifdef HOMESTEAD
  // Keep the actual meadow biome and root data. Only its narrow strip
  // behind the porches receives the border pixels from the lawn chart.
- if(house_power>0. && park_back.z>=0. && p.z>=park_back.w && p.z<park_back.y+28.
+ if(park_back.z>=0. && p.z>=park_back.w && p.z<park_back.y+28.
     && p.x>=park_back.x && p.x<park_back.x+112. && (k==0 || k==2) && yard_shading){
     vec2 pos=p.xz-park_back.xy;
     float slot=park_back.z+floor(pos.x/28.);
     vec2 tile=vec2(mod(slot,8.),floor(slot/8.))*32.+2.+vec2(mod(pos.x,28.),pos.y);
-    window_light=texture(plot_contact,tile/256.).g*house_power*max(n.y,0.);
+    // The meadow shares the lawn contact page even when windows are off.
+    vec2 border_lot=texture(plot_contact,tile/256.).rg;
+    ao=min(ao,1.-border_lot.r*.61*max(n.y,0.));
+    window_light=border_lot.g*house_power*max(n.y,0.);
  }
 #endif
 #ifdef ROOT_CHANNEL

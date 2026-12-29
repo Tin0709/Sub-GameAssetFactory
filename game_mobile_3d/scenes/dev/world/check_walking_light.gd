@@ -140,8 +140,15 @@ func check_homes(w):
 				var base:Vector3=house.transform*post.transform*(Vector3.DOWN*(post.shape.size.y*.5))
 				var ground=Vector2(base.x,base.z)
 				var plot=survey.get_pixelv(Vector2i(ground.floor())-w.valley.offset)
-				if plot.r8<20 or plot.r8>27:continue
-				var sample_uv=(Vector2(plot.g8,plot.b8)+ground-ground.floor())*preload("plot_shade.gd").PITCH
+				var chart=Vector2(plot.g8,plot.b8)+ground-ground.floor()
+				if plot.r8<20 or plot.r8>27:
+					var park:Vector4=w.valley.mat.get_shader_parameter("park_back")
+					var local=ground-Vector2(park.x,park.y)
+					assert(park.z>=0. and ground.y>=park.w and local.y<28. and local.x>=0. and local.x<112.)
+					assert(plot.r8 in [0,2])
+					var slot=int(park.z)+floori(local.x/28.)
+					chart=Vector2(slot%8,floori(slot/8.))*32.+Vector2(2.+fmod(local.x,28.),2.+local.y)
+				var sample_uv=chart*preload("plot_shade.gd").PITCH
 				assert(atlas.get_pixelv(Vector2i(sample_uv)).r>.45,house.address+" missing swing foot shade")
 				swing_feet+=1
 		if house.address not in house.LOTS:continue
@@ -159,7 +166,7 @@ func check_homes(w):
 			assert(atlas.get_pixelv(Vector2i(texel)).r>.48,house.address+" missing post shade")
 			supports+=1
 	print("WALK swing feet ",swing_feet)
-	assert(swing_feet>=4)
+	assert(swing_feet==4*preload("backyard.gd").SWINGS.size())
 	print("WALK porch supports ",supports)
 	assert(supports>0)
 	assert(contacts>0)
