@@ -80,8 +80,11 @@ func check():
 	await process_frame
 	quit(int(failures>0 or approached==0))
 
+var exact_stop=""
 func reset(b,label):
 	parcel=label
+	var fitting=required_fit(label if Sites.SITES.has(label) else label.left(-2))
+	exact_stop="" if fitting.is_empty() else fitting[1]
 	visited.clear()
 	targets.clear()
 	masks.clear()
@@ -206,7 +209,7 @@ func route(b,pt,key):
 		for gap in [.46,.39,.54]:
 			for fraction in [0.,.52,-.52,.85,-.85]:
 				# Walk to the middle of the new fixtures, not just a free edge.
-				if key in required_fit(parcel.left(-2) if parcel.count("-")>1 else parcel) and fraction!=0.:continue
+				if key==exact_stop and fraction!=0.:continue
 				var edge=t[0]+normal*normal.abs().dot(t[1])+along*fraction*span
 				var dest=Vector2i(((edge+normal*gap)/PITCH).round())
 				if not grid.is_in_boundsv(dest) or grid.is_point_solid(dest):continue

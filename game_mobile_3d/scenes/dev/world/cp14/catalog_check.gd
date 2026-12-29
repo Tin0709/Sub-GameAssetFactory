@@ -15,6 +15,16 @@ func verify(ok,label):
 		printerr("FAIL ",label)
 	return ok
 
+# Optional CP14 coverage. Select the actual installed objects through the
+# district picker and check their meshes in Studio, using isolated feedback.
+const LAUREL_ITEMS={
+	"Laurel-0":"creek.lending_case/library",
+	"Laurel-1":"creek.console_radio/receiver",
+	"Laurel-2":"creek.dye_horse/swatch",
+	"Laurel-3":"creek.seed_press/packets",
+	"Laurel-4":"creek.changing_bench/boots",
+}
+
 func go():
 	directory="user://cp14_catalog_%d_%d"%[OS.get_process_id(),Time.get_ticks_usec()]
 	if DirAccess.make_dir_absolute(directory)!=OK:
@@ -35,7 +45,9 @@ func go():
 		verify(Bridge.nearest(current_scene)==r.id,"Nearest "+r.id)
 	verify(entries.size()==92,"Count")
 	print("CHECK CP14 addresses ",entries.size())
-	for id in ["Oak-1","SF-06","SV-T","SF-15","SF-14","SF-12"]:
+	var trips=["Oak-1","SF-06","SV-T","SF-15","SF-14","SF-12"]
+	if "--laurel" in OS.get_cmdline_user_args():trips.append_array(LAUREL_ITEMS.keys())
+	for id in trips:
 		if not await trip(id,entries):break
 	if errors==0 and "--audit-uids" in OS.get_cmdline_user_args():await audit_uids(entries)
 	if errors==0:
@@ -91,6 +103,12 @@ func trip(id,entries):
 	verify(panel.r.place==key and panel.r.uid.begins_with(key+"/"),"UID "+id)
 	verify(panel.choices.size()>0 and panel.choices.all(func(uid):return uid.begins_with(key+"/")),"Scope "+id)
 	var uid=panel.r.uid
+	if LAUREL_ITEMS.has(id):
+		uid=key+"/"+LAUREL_ITEMS[id]
+		if not verify(uid in panel.choices,"Missing "+uid):return false
+		panel.pick(uid)
+		await frames(2)
+		verify(panel.r.uid==uid,"In place "+uid)
 	panel.switch_mode(true)
 	await frames(3)
 	verify(panel.view.cam.current and panel.view.solo and panel.view.active.uid==uid,"Studio "+id)
