@@ -22,6 +22,7 @@ varying float study_tip_weight;
 #ifdef GAF_GRASS_SELF_SHADE
 // xyz points toward the daylight key. Keep the sky, lamp and other
 // directional lights independent of the projected blade cover.
+uniform float blade_sky_gain = 1.;
 uniform vec4 grass_self_shade = vec4(0.0);
 uniform vec4 meadow_lamp = vec4(0.0);
 #endif
@@ -77,6 +78,16 @@ void light(){
 		vec3 bounced_tint = vec3(1.076, .990, .884);
 		DIFFUSE_LIGHT += bounced_tint * (incident * canopy * mix(.48, 1.0, cloud) *
 			shade * head * petal_shadow_return);
+	}
+#endif
+#ifdef GAF_GRASS_SELF_SHADE
+	// Residual beam tint vanishes in full shadow. Return a little open
+	// sky to the tips while preserving the dark contact at the roots.
+	if (tinted_grass && LIGHT_IS_DIRECTIONAL && grass_self_shade.w > 0.0 &&
+			dot(mat3(INV_VIEW_MATRIX) * LIGHT, grass_self_shade.xyz) > .9999) {
+		float cover = 1.0 - smoothstep(.06, .79, shadow_attenuation);
+		float sky = cover * grass_self_shade.w * (.28 + .72 * study_tip_weight) * cloud;
+		DIFFUSE_LIGHT += vec3(.018, .086, .32) * sky * blade_sky_gain;
 	}
 #endif
 	float ground_fill = 1.0;
