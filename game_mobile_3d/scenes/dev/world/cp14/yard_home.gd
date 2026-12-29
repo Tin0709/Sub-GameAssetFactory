@@ -45,7 +45,7 @@ func at(x,y,z,angle:=0.)->void:
 			if is_equal_approx(z,depth-.84) or is_equal_approx(z,depth-.66):z-=.073
 		if address in ["Mill-2","Elm-6","Ridge-0"] and furnishing_slot=="den" and is_equal_approx(z,depth-.637):z-=.094
 		if address in ["Elm-4","Park-3"] and furnishing_slot=="sew" and is_equal_approx(z,depth-.614):z-=.117
-		if address=="Ridge-1" and is_equal_approx(z,depth+.856) and is_equal_approx(x,width-.809):z-=.158
+		if address=="Ridge-1" and is_equal_approx(z,depth+.856) and is_equal_approx(x,width-.809):z-=.288
 		if address=="Ridge-4" and is_equal_approx(y,.009) and z>depth:y=.022
 	if not original_layout and address=="Ridge-4" and layer=="decor":
 		# Leave an approach to the window sofa. The mug follows the table.

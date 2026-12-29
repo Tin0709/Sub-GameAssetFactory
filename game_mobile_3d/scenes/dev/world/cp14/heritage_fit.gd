@@ -14,6 +14,8 @@ class TownHouse extends "res://scenes/dev/architecture/creek/residential.gd":
 	func at(x,y,z,angle:=0.)->void:
 		if style==0 and layer=="outside" and is_equal_approx(x,7.86) and is_equal_approx(z,-.5):
 			layer="roof"
+		if style==1 and layer=="outside" and is_equal_approx(x,-3.369) and is_equal_approx(z,5.355) and "--prior-trim" not in OS.get_cmdline_user_args():
+			y=.007
 		super.at(x,y,z,angle)
 
 	func emitter(x,y,z,r,energy,group:int)->void:
@@ -26,7 +28,7 @@ class TownHouse extends "res://scenes/dev/architecture/creek/residential.gd":
 		if style==1 and layer=="outside" and "--prior-trim" not in OS.get_cmdline_user_args():
 			if furnishing_slot in ["entry-1","entry1"]:
 				x=signf(x)*1.735
-				z=6.235
+				z=6.073
 				y=.007
 			elif furnishing_slot=="porch":y=.007
 		super.planter(x,y,z,floral)
