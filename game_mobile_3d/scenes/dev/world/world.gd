@@ -686,6 +686,13 @@ func low_sun_filter(hour:float)->float:
 	return 1.+sunrise_softness*morning+sunset_softness*evening
 
 var shadow_height_anchor:=INF
+
+# Ignore small gait motion. On slopes slide the anchor by the excess only,
+# so a threshold crossing cannot resize the entire directional shadow map.
+func follow_shadow_height(height:float)->float:
+	if is_inf(shadow_height_anchor):return height
+	return clampf(shadow_height_anchor,height-.35,height+.35)
+
 var shadow_floors:Dictionary[Vector2i,float]={}
 @export var local_shadow_floor:=true
 
@@ -796,8 +803,7 @@ func _process(dt):
 			# keeping the original long view for shallow ridge shots.
 			var dip:=maxf(.01,camera.global_basis.z.y)
 			var height_now:float=street.cam_y
-			if absf(height_now-shadow_height_anchor)>1.25:
-				shadow_height_anchor=height_now
+			shadow_height_anchor=follow_shadow_height(height_now)
 			var eye_height:float=shadow_height_anchor+snappedf(camera.global_position.y-height_now,.001)
 			var drop:float=eye_height-float(valley.survey.heights[0])+4.
 			var rim:float=.5*camera.size*absf(camera.global_basis.y.y)

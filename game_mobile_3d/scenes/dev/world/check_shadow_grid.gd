@@ -15,6 +15,17 @@ func run():
 	var fitted:=0
 	var errors:=0
 	var jump:=0.
+	# Repeat an ascent, reversal and descent at five centimetres per step.
+	w.shadow_height_anchor=INF
+	for i in range(161):
+		var height:=12.+float(80-absi(i-80))*.05
+		var anchor:float=w.follow_shadow_height(height)
+		if absf(anchor-height)>.3501:errors+=1
+		if i==0 and anchor!=height:errors+=1
+		if i>0 and absf(anchor-w.shadow_height_anchor)>.0501:errors+=1
+		if i<=6 and anchor!=12.:errors+=1
+		w.shadow_height_anchor=anchor
+	w.shadow_height_anchor=INF
 	var bounds:=Rect2i(v.offset,v.span)
 	for angle:float in [0.,PI*.5,PI,PI*1.5,.63]:
 		var axes:=Basis(Vector3.UP,angle)*Basis(Vector3.RIGHT,-.65)
