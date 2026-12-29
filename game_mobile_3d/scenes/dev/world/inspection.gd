@@ -298,6 +298,8 @@ func pose(w,entry):
 	w.street.pitch=-asin(diff.normalized().y)
 	w.valley.refresh(w.fly,true)
 const MILL_BLOCK={
+	"tow_air":[237.,31.,-295.,237.,0.,-300.],
+	"tow_entry":[229.,1.12,-289.,237.,.67,-302.],
 	"grain_turn":[236.,1.14,-295.,244.5,.8,-305.5],
 	"grain_field":[225.,18.,-279.,242.,.6,-304.],
 	"grain_jade":[243.5,0.,-304.5],

@@ -1,20 +1,24 @@
 extends "../architecture/creek/kit.gd"
 ## The west entrance ends in a turn pocket beside the field wagon.
 const CENTER=Vector2(238.5,-304.5)
+const HUB=Vector2(237.85,-303.95)
+const RADIUS=4.35
 const BIN_RED="a43f2c"
 const BIN_OXIDE="783129"
 const BIN_BAND="efce8c"
 const BIN_STEEL="4b4641"
 
 static func clearance(v):
-	for z in range(-312,-294):
-		for x in range(231,250):
+	for z in range(-312,-289):
+		for x in range(227,250):
 			var q=Vector2(x+.5,z+.5)
 			var d=q.distance_to(CENTER)
 			var bay=q.distance_to(Geometry2D.get_closest_point_to_segment(q,Vector2(246.,-307.),Vector2(246.,-302.)))
 			var throat=q.distance_to(Geometry2D.get_closest_point_to_segment(q,Vector2(238.,-299.),Vector2(246.,-302.)))
 			var verge=.55*sin(q.x*1.36+q.y*.39)+.27*cos(q.y*1.82)
-			if d>7.22+verge and bay>3.+verge*.45 and throat>2.44:continue
+			# Flare the west shoulder into the turn, where the rear wheels cut in.
+			var apron=q.distance_to(Geometry2D.get_closest_point_to_segment(q,Vector2(230.,-291.),Vector2(233.7,-300.4)))
+			if d>7.22+verge and bay>3.+verge*.45 and throat>2.44 and apron>2.49:continue
 			var i=v.index(x,z)*3
 			if v.land[i] not in [7,9,10]:continue
 			v.land[i]=10 if d>6.31 and x<243 and d<6.85 else 9
@@ -99,8 +103,8 @@ func install(p):
 		for i in 31:
 			if i in [0,1,9,10,11,21,22,23,24,25,30] or (side>0 and i in [5,6,19,28]):continue
 			var t=i*TAU/31.
-			var r=4.25+.866*side
-			frame=root.translated_local(Vector3(-8.+cos(t)*r,.003,1.-sin(t)*r)).rotated_local(Vector3.UP,t)
+			var r=RADIUS+.866*side
+			frame=root.translated_local(Vector3(HUB.x-position.x+cos(t)*r,.003,HUB.y-position.z-sin(t)*r)).rotated_local(Vector3.UP,t)
 			var tone=["704d30","604127","785432","68472a"][posmod(i+int(side),4)]
 			box(.039*cos(i*1.5),-.001,0,.182+.053*cos(i*2.),.009,r*(.142+.049*sin(i*5.+side)),tone,TAR)
 			if i%2:box(.072,-.002,r*.088,.094,.009,.084,"714e2f",TAR)
