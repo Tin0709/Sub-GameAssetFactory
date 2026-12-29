@@ -4,6 +4,39 @@ extends SceneTree
 func _initialize():
 	run.call_deferred()
 
+# A valid centre can still put the outer stems through a planter wall.
+# Check the rendered instance transform, including quantization and burial.
+func tray_cells(world)->Dictionary:
+	var cells:={}
+	for row in world.street.plan.yards:
+		var house=row[2]
+		if house.tray_planting.is_empty():continue
+		for tray in house.furniture_rows:
+			if tray.id!="creek.front_border":continue
+			var inverse:Transform3D=(house.transform*tray.frame).affine_inverse()
+			var half_length=house.width-.51-absf(tray.frame.origin.x)-.116
+			for plant in house.tray_planting:
+				if plant[1]<0:continue
+				var p:Vector3=house.transform*plant[0]
+				cells[Vector2i(floori(p.x),floori(p.z))]=[inverse,half_length,house.address]
+	return cells
+
+func check_stems(tray,viewer,kind,b:PackedFloat32Array,i:int,bad:Dictionary)->int:
+	var local:Transform3D=tray[0]*Transform3D(
+		Vector3(b[i],b[i+4],b[i+8]),Vector3(b[i+1],b[i+5],b[i+9]),
+		Vector3(b[i+2],b[i+6],b[i+10]),Vector3(b[i+3],b[i+7],b[i+11]))
+	var mesh:Mesh=viewer._meshes[kind]
+	var feet:=0
+	for surface in mesh.get_surface_count():
+		for v:Vector3 in mesh.surface_get_arrays(surface)[Mesh.ARRAY_VERTEX]:
+			if v.y>viewer._bounds[kind].position.y+.02:continue
+			var p:=local*v
+			if absf(p.x)>tray[1]+.001 or absf(p.z)>.3715 or absf(p.y-.03)>.012:
+				bad["stem outside "+tray[2]]=p
+			feet+=1
+	if feet==0:bad["missing stem"]=tray[2]
+	return feet
+
 func run():
 	var world=preload("World.tscn").instantiate()
 	root.add_child(world)
@@ -23,6 +56,8 @@ func run():
 	var timings=[]
 	var planted={}
 	var bed_count=0
+	var trays:=tray_cells(world)
+	var feet:=0
 	var count:=0
 	var occupied:=PackedByteArray()
 	occupied.resize(valley.span.x*valley.span.y)
@@ -90,6 +125,8 @@ func run():
 						if not viewer.is_fern(kind):bad["bed frond"]=base
 					elif viewer.flower_stamp(kind)!=bed[1] or absf(packed[i+5]*viewer._bounds[kind].size.y-(.72 if bed[1]<2 else .59))>.001:
 						bad["bed flower"]=base
+					elif trays.has(Vector2i(x,z)):
+						feet+=check_stems(trays[Vector2i(x,z)],viewer,kind,packed,i,bad)
 					seen[slot]=true
 				elif absf(px-x-.5)>.001 or absf(pz-z-.5)>.001:
 					bad["center"]=bad.get("center",0)+1
@@ -128,7 +165,8 @@ func run():
 			planted[root]=bed
 			bed_count+=1
 	if world.meadow_profile.planted_beds and bed_count==0:bad["empty beds"]=1
-	print("BEDS ",bed_count," roots in ",woods.borders.bed_sites.size()," tiles")
+	if not trays.is_empty() and feet==0:bad["no tray flowers"]=1
+	print("BEDS ",bed_count," roots in ",woods.borders.bed_sites.size()," tiles, ",feet," stem vertices")
 	for kind in [viewer.shrub_start,viewer.shrub_start+1,viewer.orange_tulip,viewer.short_fern,viewer.broad_fern]:
 		if kind>=0 and not kinds.has(kind):bad["missing "+str(kind)]=1
 	timings.sort()

@@ -74,9 +74,16 @@ static func plant(k):
 				k.tray_planting.append([foot+Vector3(.129,0,.23),-1,.54,yaw+.42,.39])
 				if kind in [2,3] and (j%3!=1 or count<3):
 					for side_shoot in [-1,1]:
-						# The longer stem spread runs along the 74 cm soil strip.
 						var tip=foot+Vector3(side_shoot*.044,0,.047)
-						k.tray_planting.append([tip,0 if kind==2 else 2,h+.203+side_shoot*.066,side_shoot*PI*.5])
+						var turn=side_shoot*PI*.5
+						# The white cluster at 59 cm has asymmetric roots. Turn
+						# end groups across the strip and shift their long side
+						# back into the soil. Leave central groups untouched.
+						if kind==3 and absf(tip.x-x)+.390+.045>w*.5-.116:
+							turn=0.
+							tip.z=z-.068
+							tip.x=x+clampf(tip.x-x,-w*.5+.116+.196+.032,w*.5-.116-.269-.032)
+						k.tray_planting.append([tip,0 if kind==2 else 2,h+.203+side_shoot*.066,turn])
 				continue
 			k.box(u,h*.5,.0,span*.875,h,.602,"3e592e" if kind!=4 else "354e37",0)
 			k.box(u+.083,h*.74,.057,span*.716,h*.697,.687,"607c3e" if kind!=4 else "426344",0)
