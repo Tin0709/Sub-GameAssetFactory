@@ -5,7 +5,7 @@ const Rows=preload("../corn_rows.gd")
 const Kit=preload("crops_kit.gd")
 const STEP={"corn":.72,"sun":.84,"soy":.72,"berry":.93,"clover":.91,
 	"veg":.84,"violet":.70,"red":.74,"melon":1.63,"pumpkin":1.55,
-	"hay":.85,"straw":.78,"pasture":1.12,"fallow":1.44}
+	"hay":.87,"straw":.71,"pasture":.82,"fallow":1.13}
 const CELL=32.
 var terrain
 var plots=[]
@@ -36,6 +36,7 @@ func build(_plan,land):
 	for key in STEP:
 		meshes[key]=kit.crop(key,g.wheat_mat,false)
 		meshes[key+"_far"]=kit.crop(key,g.wheat_mat,true)
+	meshes.hay=g.harvest.windrow(g.mat)
 	var layout=land.layout
 	for i in layout.fieldsOrder.size():
 		var id=layout.fieldsOrder[i]
@@ -81,15 +82,17 @@ func sow(points:PackedVector2Array,number:int,key:String,id:String,row:int,group
 				bale=rng.randf_range(27.,44.)
 				continue
 			bale-=step_m
-			for n in (2 if paired else 1):
+			var lanes=4 if key=="pasture" else 3 if key=="clover" else 2 if paired else 1
+			for n in lanes:
 				var side=(float(n)-.5)*.87 if paired else 0.
-				if wild:side+=rng.randf_range(-1.25,1.25)
+				if wild:side=(float(n)-.5*(lanes-1))*1.1+rng.randf_range(-.55,.55)
 				var q:Vector2=p+normal*(side+rng.randf_range(-.076,.076))+axis*(n*.14+rng.randf_range(-.08,.08))
 				var idx:int=terrain.index(q.x,q.y)
 				if terrain.plot_index[idx]!=number:continue
 				var cell=Vector2i((q/CELL).floor())
 				if not groups.has(cell):groups[cell]=PackedVector4Array()
 				var yaw:float=rng.randf_range(-.24,.24) if key=="sun" else angle+rng.randf_range(-.12,.12)
+				if wild:yaw=rng.randf_range(-PI,PI)
 				groups[cell].append(Vector4(q.x,terrain.top[idx],q.y,yaw))
 				counts[id]+=1
 		along-=length
@@ -129,6 +132,14 @@ func batch(rows:PackedVector4Array,key:String,far:bool,aged:bool):
 		var dice=hash(Vector2i(roundi(row.x*7),roundi(row.z*7)))&65535
 		var h=.82+.30*float(dice&255)/255.
 		var w=.91+.17*float(dice>>8)/255.
+		if key=="hay" and not far:h=1.16
+		if key in ["pumpkin","melon"]:
+			w*=.86+float((dice>>4)&15)*.023
+			h*=w
+		if key in ["clover","pasture","fallow"]:
+			var patch=sin(p.x*.72+p.z*.29)*.5+.5*cos(p.z*1.21)
+			h*=.95+.59*patch
+			w*=1.09+.24*patch
 		if far:w*=1.55
 		if key=="fallow" and not far and dice%4==0:continue
 		var tr=Transform3D(Basis(Vector3.UP,row.w).scaled_local(Vector3(w,h,w)),p)

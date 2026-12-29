@@ -22,15 +22,15 @@ func blade(x:int,y:int,side:int,length:int,colors):
 
 func grass(k):
 	var base=["926331","b28238","657b35","6e6a39"][k]
-	var mid=["d9994a","ddbc62","92ac53","968c49"][k]
-	var tip=["f4d488","f5df88","c5cf68","c6b060"][k]
-	for i in 12:
+	var mid=["d9994a","ddbc62","638e36","968c49"][k]
+	var tip=["f4d488","f5df88","a6c34f","c6b060"][k]
+	for i in 16:
 		var h=rng.randi_range(5,14)
 		var lean=rng.randi_range(-2,2)
 		for y in h:
-			var x=1+i+roundi(float(y)*lean/h)
+			var x=1+i%12+roundi(float(y)*lean/h)
 			dot(x,y,base if y<h/3 else mid if y<h-2 else tip)
-			if (i%3==1 and y>h-4) or y<h/2:dot(x+1,y,mid)
+			if (i%3==1 and y>h-4) or y<h*5/6:dot(x+1,y,mid)
 	if k==3:
 		for x in [4,10]:
 			dot(x,11,"e6dcba")
@@ -45,7 +45,7 @@ func bush(key):
 		var y=1+j*2
 		var side=1 if j%2 else -1
 		blade(7,y,side,7-j/2,shades)
-		if key=="clover" and j in [2,5]:
+		if key=="clover" and j in [2,4,5]:
 			for x in [3,4]:dot(7+x*side,y+4,"e094a5")
 			dot(7+4*side,y+3,"ae5e84")
 		if key=="berry" and j in [1,2,4]:
@@ -90,6 +90,12 @@ func paint():
 					if key=="corn":dot(8,y,"8c9545")
 				for j in (6 if key!="sun" else 4):
 					blade(7,j*2,1 if j%2 else -1,7 if j<4 else 5,LEAF)
+				if key=="vine":
+					for x in 15:
+						for y in 15:
+							var r=Vector2(x-7,y-7)
+							if r.length_squared()>41.-(6. if (x*y)%5==1 else 0.):continue
+							dot(x,y,"344e29" if y<5 else "719140" if abs(x-7)==abs(y-7) else "527231")
 				if key=="corn":
 					for x in [6,7,8]:dot(x,14,"ebc86c")
 			"head":
@@ -109,20 +115,35 @@ func cell(key)->Rect2:
 func crown(at,dir,other,rect):
 	face(at-dir-other,at+dir-other,at+dir+other,at-dir+other,rect,1)
 
+func rosette(center,radius,height,hue):
+	for i in 4:
+		var u=Vector3.RIGHT.rotated(Vector3.UP,i*PI*.5+.36)
+		var v=u.cross(Vector3.UP)*radius*.68
+		var arm=u*radius*1.62+Vector3.UP*height*(1.+i*.18)
+		face(center-v,center+v,center+arm+v,center+arm-v,cell("vine"),1,hue)
+
 func crop(key:String,material:Material,distant:bool)->ArrayMesh:
 	st=SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var size={
 		"corn":Vector2(1.32,2.15),"sun":Vector2(.93,1.6),
-		"straw":Vector2(.76,.24),"hay":Vector2(.86,.64),"pasture":Vector2(.98,.39),
-		"clover":Vector2(1.1,.44),"soy":Vector2(1.06,.82),"berry":Vector2(1.19,1.14),
+		"straw":Vector2(.76,.31),"hay":Vector2(.86,.48),"pasture":Vector2(1.18,.62),
+		"clover":Vector2(1.13,.58),"soy":Vector2(1.06,.82),"berry":Vector2(1.19,1.14),
 		"melon":Vector2(1.26,.39),"pumpkin":Vector2(1.35,.49),"veg":Vector2(.95,1.02),
 		"violet":Vector2(.87,.65),"red":Vector2(.85,.52),"fallow":Vector2(.68,.49)}[key]
 	var rect=cell("vine" if key in ["pumpkin","melon"] else key)
 	var base=Vector3.DOWN*.042
 	var w=size.x
 	var h=size.y
-	cross_cards(base,w,h+.042,rect)
+	if key not in ["pumpkin","melon"]:cross_cards(base,w,h+.042,rect)
+	if not distant:
+		if key in ["pasture","straw","fallow","clover"]:
+			var arm=Vector3(.28,0.,-.28)*w
+			var tip=Vector3(.24,h,.24)*.81
+			face(base-arm,base+arm,tip+arm,tip-arm,rect,1,Color("dfedce"))
+			face(base-arm,base+arm,tip+arm-Vector3(.52,0,.49),tip-arm-Vector3(.52,0,.49),rect,1)
+		if key in ["veg","clover","violet","red","soy","sun","berry"]:
+			rosette(base,w*.45,h*.43,Color("b4c86c"))
 	if key=="sun":
 		# Upright stalk, paired heads tilted into the isometric sightline.
 		crown(Vector3.UP*h,Vector3.RIGHT*.31,Vector3(0,.24,-.227),cell("head"))
@@ -132,10 +153,13 @@ func crop(key:String,material:Material,distant:bool)->ArrayMesh:
 		var center=Vector3(.06,.0,.05)
 		var height=.42 if key=="pumpkin" else .33
 		if not distant:
+			rosette(base,.49,.22,Color("97be89"))
+			rosette(base+Vector3(.61,0,.21),.34,.23,Color("c0d285"))
+			rosette(base+Vector3(-.35,0,-.49),.36,.18,Color("abd598"))
 			box(center+Vector3.UP*.008,center+Vector3.UP*height,.48,.45,cell(key),Color.WHITE,false)
-			box(center+Vector3.UP*height,center+Vector3.UP*(height+.1),.068,.068,Rect2(39,48,1,1),Color.WHITE,false)
+			box(center+Vector3.UP*height,center+Vector3.UP*(height+.1),.068,.068,Rect2(39,54,1,1),Color.WHITE,false)
 		crown(center+Vector3.UP*height,Vector3.RIGHT*.24,Vector3.BACK*.225,cell(key))
-		crown(Vector3.UP*.145,Vector3.RIGHT*.62,Vector3(0,.096,.29),rect)
+		crown(Vector3.UP*.092,Vector3.RIGHT*.64,Vector3(0,.096,.35),rect)
 	elif key not in ["straw","fallow","pasture"]:
 		crown(Vector3.UP*h*.76,Vector3.RIGHT*w*.484,Vector3(0,h*.112,w*.384),rect)
 	st.index()
