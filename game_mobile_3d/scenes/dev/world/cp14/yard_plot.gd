@@ -30,6 +30,8 @@ func install(kit,tree_list,b,curb,in_world):
 	sidewalk=not address.begins_with("Mill-")
 	verge=edge-1.83 if sidewalk else edge
 	layout()
+	if in_world and address in ["Mill-3","Laurel-1","Laurel-3"]:
+		kit.restore_lawn(11,int(edge)-1)
 	if not in_world and sidewalk:
 		_pavers(0.,edge-.91,23.,1.8,"b9b2a3")
 		p.patch(drive_x,edge+.025,drive_w,.08,"998b7b",.018)

@@ -25,6 +25,16 @@ func shade(x,z,w,d,fade,strength):
 	plan.frame=transform*frame
 	plan.shade(x,z,w,d,fade,strength)
 
+# The plan raster has a two-metre concrete entry down the centre of
+# every lot. Erase only that paint where the garden reroutes the walk.
+func restore_lawn(start,end):
+	var v=plan.terrain
+	for z in range(start,end):
+		for x in [-.5,.5]:
+			var point=transform*Vector3(x,0,z+.5)
+			var i=3*v.index(point.x,point.z)
+			if v.land[i]==11:v.land[i]=13
+
 func close(trees):
 	for tree in trees:
 		tree[0]=transform*tree[0]
