@@ -7,6 +7,14 @@ func run():
 	var p=w.street.player
 	var route=w.valley.survey.glade_trail.duplicate()
 	route.append_array(w.valley.survey.lookout_trail)
+	for m in preload("roadside.gd").PATROL_MARKS:
+		var point=Vector2(m[0],m[1])
+		var gap=INF
+		for t in route:gap=minf(gap,point.distance_to(Vector2(t[0],t[1])))
+		if gap<1.4 or w.valley.kind(m[0],m[1]) in [4,9]:
+			print("WATCH misplaced post ",point," clearance ",gap)
+			quit(1)
+			return
 	var total=0.
 	for j in range(1,route.size()):
 		var d=Vector2(route[j][0]-route[j-1][0],route[j][1]-route[j-1][1]).length()

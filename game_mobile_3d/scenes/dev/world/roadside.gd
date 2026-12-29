@@ -3,6 +3,10 @@ extends RefCounted
 ## Reuse the street kit's 32 m batches, only text is distance limited.
 var p
 var county
+const PATROL_MARKS=[
+	[-380.5,-496.5,72,"FIRE WATCH"],[-394.5,-488.5,140,""],
+	[-420.5,-481.5,90,""],[-499.5,-470.5,90,""],[-535.5,-474.5,90,""]
+]
 
 func build(owner):
 	county=owner
@@ -16,6 +20,9 @@ func build(owner):
 	if owner.land.survey.has("glade_trail"):
 		waymark(-248.5,-512.5,27,"DEERLICK")
 		waymark(-289.5,-506.5,90,"")
+	if owner.land.survey.has("lookout_trail") and "bare_patrol" not in OS.get_cmdline_user_args():
+		for m in PATROL_MARKS:waymark(m[0],m[1],m[2],m[3])
+		preload("patrol_tools.gd").new().install(p)
 	for a in [
 		[-323,24,0,"MILL RD"],[-75,24,0,"MILL RD"],[-46,24,180,"MILL RD"],
 		[14,24,180,"MILL RD"],[37,24,0,"MILL RD"],[60,24,180,"MILL RD"],
@@ -115,6 +122,11 @@ func waymark(x,z,yaw,title):
 	for side in [-.54,.54]:
 		p.box(side,1.105,.173,.031,.031,.013,"aea082")
 	var words=county.road_label(title,Vector3(0,1.105,.18),.00355)
+	if title=="FIRE WATCH":
+		# The path hooks left behind a stone spur when approaching from the spring.
+		p.box(0,1.389,.116,.574,.257,.091,"543925")
+		p.box(.070,1.389,.171,.298,.052,.017,"ffcf6d")
+		for i in 3:p.box(-.203+i*.048,1.389,.171,.048,.048+.064*i,.017,"ffcf6d")
 	if title=="BANK ACCESS" and p.mill_block:
 		words.shaded=true
 		words.modulate=Color("f4e6c2")

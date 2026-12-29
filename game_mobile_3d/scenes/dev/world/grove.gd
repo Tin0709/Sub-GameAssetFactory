@@ -1042,6 +1042,7 @@ func seed_strip(key:Vector2i,state:Array,rows:int=10):
 			var idx:=line+i
 			var k:int=pixels[3*idx]
 			var cut:float=0. if untended else cuts[50*j+i]/255.
+			if key.x==-500 and key.y==-500 and abs(x+457)<=1 and z in [-481,-480] and map.survey.has("lookout_trail"):continue
 			if key.x==-600 and key.y in [-550,-500] and map.survey.has("lookout_trail"):
 				if (abs(x+579)<=4 and abs(z+508)<=4) or (abs(x+579)<=2 and z>=-504 and z<=-495):continue
 			if k==13:

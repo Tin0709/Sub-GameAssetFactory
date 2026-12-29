@@ -115,6 +115,12 @@ func wild_view(w,key):
 	return [v[0],y+v[4],v[1],v[2],y+v[5],v[3]]
 
 const SCOUT={
+	"patrol_tools":[-455.,-477.5,-456.5,-480.5,20.],
+	"patrol_fork":[-374.,-493.,-384.,-494.,24.],
+	"patrol_bank":[-389.,-492.,-395.,-483.,25.],
+	"patrol_cache":[-451.,-479.,-461.,-477.,24.],
+	"patrol_return":[-468.,-477.,-456.,-477.,24.],
+	"patrol_turn":[-494.,-468.5,-508.,-469.,27.],
 	"watch_base":[-579.5,-486.5,-578.5,-505.5,35.],
 	"watch_side":[-564.5,-495.,-578.5,-505.5,34.],
 	"watch_rise":[-551.,-483.,-578.5,-507.5,46.],
@@ -3806,9 +3812,11 @@ func measure(w,path):
 		if "sprint" in w.args:shots=["travel","boost"]
 		if "narrow" in w.args:w.valley.frame_budget_usec=640
 		var crop_test="corn_foot_cost" in w.args and w.mode=="World"
-		var scout_test=("watch_cost" in w.args or "way_cost" in w.args or "care_cost" in w.args or "craft_cost" in w.args or "boat_cost" in w.args or "supper_cost" in w.args or "lodge_cost" in w.args or "camp_cost" in w.args or "willow_cost" in w.args or "quarry_cost" in w.args or "parts_cost" in w.args or "scale_cost" in w.args) and w.mode=="World"
+		var scout_test=("patrol_cost" in w.args or "watch_cost" in w.args or "way_cost" in w.args or "care_cost" in w.args or "craft_cost" in w.args or "boat_cost" in w.args or "supper_cost" in w.args or "lodge_cost" in w.args or "camp_cost" in w.args or "willow_cost" in w.args or "quarry_cost" in w.args or "parts_cost" in w.args or "scale_cost" in w.args) and w.mode=="World"
 		if scout_test:shots=["east_gate","east_cut","east_bluff","pit_air"]
-		if scout_test and "watch_cost" in w.args:
+		if scout_test and "patrol_cost" in w.args:
+			shots=["patrol_fork","patrol_cache","patrol_tools","patrol_turn"]
+		elif scout_test and "watch_cost" in w.args:
 			shots=["watch_base","watch_side","watch_rise","watch_ridge"]
 		elif scout_test and "way_cost" in w.args:
 			shots=["fork_wash","fork_fire","fork_deck","fork_hill"]
