@@ -962,6 +962,18 @@ func run(w,path):
 					print("FINCH_FADE ",hour," ",t," ",skip," shadow ",cover.hidden)
 		shop.set_process(true)
 		return
+	if "fir_layers" in w.args:
+		jade_grass_view(w,RIM_VIEWS[1])
+		w.set_hour(1260)
+		await wait_frames(36)
+		for layer in [0,1,2]:
+			w.valley.show_nature(layer)
+			await wait_frames(10)
+			await snap(w,path,"fir"+str(layer))
+		w.set_hour(720)
+		await wait_frames(12)
+		await snap(w,path,"bare")
+		return
 	if "stepscale" in w.args:
 		for view in RIM_VIEWS+[["ridge",617.,420.,.38],["fern",-211.,-420.,.73]]:
 			if view[0] in ["maple","apple"]:continue
@@ -3518,6 +3530,11 @@ func measure(w,path):
 				for mat in targets:
 					if glaze_pair:pools.append([mat,mat.get_shader_parameter(parameter)])
 					elif mat:pools.append([mat,mat.get_shader_parameter("pool_night"),mat.get_shader_parameter("jetty_width")])
+			var trunks=[]
+			if jade_fans and "bole_pair" in w.args:
+				var viewer=w.valley.flora.viewer
+				if viewer and viewer.pine_ok:trunks.append(viewer.forest.canopy)
+				if viewer and viewer.oak_ok:trunks.append(viewer.oaks.canopy)
 			var enabled=false
 			# Identical gameplay view, ABBA/BAAB. Record actual reveal amounts
 			# so transition and endpoint samples can be evaluated separately.
@@ -3529,6 +3546,9 @@ func measure(w,path):
 			var anchor=Time.get_unix_time_from_system() if park_pair else 0.
 			var start=Time.get_ticks_usec() if park_pair else 0
 			for i in (1920 if finch_pair else 1200 if roof_run else 1000 if running or "fir_hold" in w.args else 300):
+				if not trunks.is_empty() and i%30==0:
+					enabled=(floori(i/30.) in [1,2,4,7,9]) != ("bole_reverse" in w.args)
+					for trunk in trunks:trunk.set_shader_parameter("soft_bole",enabled)
 				if park_pair and i%30==0:
 					enabled=(floori(i/30.) in [1,2,4,7,9]) != ("park_reverse" in w.args)
 					w.wash.banner.visible=enabled
@@ -3569,7 +3589,7 @@ func measure(w,path):
 					row.append(w.valley.flora.waiting.size())
 					row.append_array([w.valley.stand_usec*.001,w.valley.window_usec*.001])
 					if w.valley.trace_tiles:row.append_array(w.valley.phases)
-				if pair:
+				if pair or not trunks.is_empty():
 					if i%30<10:continue
 					row.append(int(enabled))
 				if park_pair:
@@ -3577,6 +3597,7 @@ func measure(w,path):
 					row.append_array([int(enabled),int(w.wash.in_wind),anchor+(tick-start)*.000001,i])
 				if finch_pair:row.append_array([int(enabled),shop_cover.amount])
 				times.append(row)
+			for trunk in trunks:trunk.set_shader_parameter("soft_bole","hard_bole" not in w.args)
 			if park_pair:w.wash.banner.visible=true
 			if finch_pair:shop_cover.project_roof=true
 			for state in pools:

@@ -30,6 +30,8 @@ uniform bool eye_level=false;
 varying float height;
 varying float family;
 varying vec3 site;
+varying flat float root_y;
+uniform bool soft_bole=true;
 
 void vertex(){
  vec3 root=INSTANCE_CUSTOM.xyz;
@@ -61,6 +63,7 @@ void vertex(){
  float sway=sin(2.2*TIME-phase+height*.25);
  VERTEX.xz+=vec2(.092,.04)*wind*sway*height*height;
  site=VERTEX;
+ root_y=root.y;
 }
 void fragment(){
  vec4 surface=texture(atlas,UV);
@@ -89,8 +92,18 @@ void fragment(){
            if(gate_lens>cover)discard;
        }
    }
-   if(follow && site.y>walker.y+.54){
-       if(behind_crown(site-walker,mat3(VIEW_MATRIX),FRAGCOORD.xy))discard;
+   if(follow){
+       // The top of the retained bark must not track each half-block step.
+       // Fade from the tree's own root. Clear the far wall first so it
+       // cannot read as a second stump through the front wall. Use the
+       // same fade on both sides of the leaf/bark atlas seam.
+       float dy=site.y-walker.y;
+       float fade_weight=dy>.54?1.:0.;
+       if(soft_bole){
+           fade_weight=FRONT_FACING?smoothstep(.035,.76,site.y-root_y)*smoothstep(-.45,.05,dy)
+                            :smoothstep(-1.25,-.75,dy);
+       }
+       if(fade_weight>0. && behind_crown(site-walker,mat3(VIEW_MATRIX),FRAGCOORD.xy,fade_weight))discard;
    }
  }
  vec3 n=normalize(mat3(INV_VIEW_MATRIX)*NORMAL);

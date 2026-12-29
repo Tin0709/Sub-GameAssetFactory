@@ -21,7 +21,7 @@ bool skip_stand(vec2 pixel){
     float gate=threshold(pixel);
     return stand_mix<0.? gate<1.+stand_mix:gate>=stand_mix;
 }
-bool behind_crown(vec3 delta,mat3 camera_axes,vec2 pixel){
+bool behind_crown(vec3 delta,mat3 camera_axes,vec2 pixel,float reveal_weight){
     vec3 gap=camera_axes*delta;
     vec3 spine=camera_axes*vec3(0.,1.72,0.);
     gap-=spine*clamp(dot(gap.xy,spine.xy)/max(.001,dot(spine.xy,spine.xy)),.06,.97);
@@ -41,7 +41,7 @@ bool behind_crown(vec3 delta,mat3 camera_axes,vec2 pixel){
     }
     // All overlapping layers share one coverage rank. Keep the grid for
     // LOD swaps, but avoid its 16 visible steps around the player.
-    float coverage=front*(1.-edge);
+    float coverage=front*(1.-edge)*reveal_weight;
     if(coverage<=0.)return false;
     if(coverage>=1.)return true;
     return coverage>leaf_screen(pixel);

@@ -189,7 +189,7 @@ void fragment(){
              if(hide>leaf_screen(FRAGCOORD.xy))discard;
           }else
 #endif
-          if(behind_crown(p-hero,mat3(VIEW_MATRIX),FRAGCOORD.xy))discard;
+          if(behind_crown(p-hero,mat3(VIEW_MATRIX),FRAGCOORD.xy,1.))discard;
        }
     }
  }
