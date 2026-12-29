@@ -21,3 +21,14 @@ func build_wing():
 	at(6.86,0,-10.77,0.)
 	Outdoor.kitchen_garden(self,2)
 	at(0,0,0)
+
+func room(p:Vector3)->String:
+	var title=super.room(p)
+	if title!="Sân":return title
+	# Unzoned space between the bedroom jamb and the bathroom is indoors.
+	if absf(p.x)<width and absf(p.z)<depth:return "Hành lang"
+	if spec[7]=="woodshed" and p.x>width and p.x<width+2.64 and p.z> -depth and p.z<3.84-depth:
+		return "Kho củi"
+	if p.z>=depth and p.z<depth+spec[6][2] and p.x> -spec[6][0] and p.x<spec[6][1]:
+		return "Hiên"
+	return title
