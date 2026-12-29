@@ -14,20 +14,23 @@ func build(plan,buildings):
 	_parrish(buildings["Oak-3"].position.x)
 	p.frame=saved
 
-# Mixed plantings use the same streamed fern and flower meshes as the
-# meadow. Stagger clumps along a dark root strip and leave gaps at the ends.
+# Keep a low leafy crown in the earth strip. CP14's grass pass snaps
+# one flower per square to the grid, so only seed fully supported roots.
 func _bed(left,right,z,flower,phase):
-	var n=ceili((right-left)/.57)
+	var n=ceili((right-left)/.61)
 	var span=(right-left)/n
 	p.patch((left+right)*.5,z,right-left,.69,"735338",.038)
 	for i in n:
 		var x=left+(i+.5)*span
 		var turn=i*2.44+phase
-		var height=.51+.12*sin(turn)
-		Beds.plant(p,x,z+.13,Beds.SHRUB,.68+.15*cos(turn),turn,.038)
-		Beds.plant(p,x+.076,z-.134,flower,height,turn,.038)
-		if i%3!=1:
-			Beds.plant(p,x-.127,z-.192,2 if i%4==0 else flower,height*.76,-turn,.038)
+		var height=.31+.086*sin(turn)
+		p.box(x,.03+height*.5,z,span*.96,height,.52,"46642d")
+		p.box(x-.04,height+.04,z+.054,span*.74,.16,.446,"658436" if i%2 else "7d973c",sin(turn)*.24)
+		if i%2==0:
+			p.box(x+.096,height+.161,z-.116,.165,.139,.147,["da7e6d","a287d7","ebc973"][flower])
+			p.box(x-.08,height+.112,z-.178,.153,.111,.16,"f4dca0")
+	for i in range(ceili(left-.26),floori(right-.74)+1):
+		Beds.plant(p,i+.5,floorf(z)+.5,flower,.61+.081*sin(i*2.25),i*1.82,.038)
 
 func _pickets(a,b,z):
 	var w=b-a
@@ -53,10 +56,10 @@ func _bowen(x):
 	p.frame=Transform3D(Basis(Vector3.UP,-PI*.5),Vector3(x+1.08,0.,7.68))
 	_pickets(0.,1.77,0.)
 	p.frame=Transform3D.IDENTITY
-	_bed(x-3.71,x-1.63,6.81,0,2.)
-	_bed(x+1.2,x+4.67,6.86,0,.4)
-	_bed(x+5.78,x+9.59,6.87,2,1.7)
-	_bed(x+1.23,x+5.78,19.85,1,3.5)
+	_bed(x-3.71,x-1.63,6.58,0,2.)
+	_bed(x+1.2,x+4.67,6.58,0,.4)
+	_bed(x+5.78,x+9.59,6.58,2,1.7)
+	_bed(x+1.23,x+5.78,19.54,1,3.5)
 	for i in 6:
 		Beds.plant(p,x-1.57,9.04+i*1.53,Beds.SHRUB,.85+.16*sin(i),i,.005)
 	for i in 5:
@@ -96,7 +99,7 @@ func _hale(x):
 			p.box(u,h*.5,z,pitch+.012,h,.73,"425e30" if i%3 else "526c34")
 			p.box(u+.021,h,z,pitch-.019,.175,.672,"709039" if i%2 else "668939")
 			Beds.plant(p,u,z-.434,Beds.SHRUB,.53,i,.01)
-	_bed(x+2.19,x+4.94,7.12,2,1.)
+	_bed(x+2.19,x+4.94,6.64,2,1.)
 	# Child's wagon with a raised pull handle and two toy blocks.
 	p.frame=Transform3D(Basis(Vector3.UP,.45),Vector3(x+3.4,0.,12.2))
 	for a in [-.304,.304]:
@@ -117,7 +120,7 @@ func _parrish(x):
 	# Open front garden. Timber boxes frame the path and turn towards a
 	# reading bench. Shallow stepping stones link the drive and porch.
 	for i in 5:p.patch(x-4.86+i*.78,16.86,.633,.87,"af9e84",.043)
-	for box in [[-3.73,-1.08,7.67],[1.74,5.44,7.23],[6.36,8.82,8.28]]:
+	for box in [[-3.73,-1.08,7.51],[1.74,5.44,7.43],[6.36,8.82,8.49]]:
 		var a=x+box[0]
 		var b=x+box[1]
 		var z=box[2]
@@ -127,7 +130,7 @@ func _parrish(x):
 			p.box((a+b)*.5,.296,z+side*.374,b-a,.033,.102,"c9945d")
 			p.box(a if side<0 else b,.154,z,.122,.31,.886,"855339")
 		p.wall((a+b)*.5,.164,z,b-a,.328,.8)
-	_bed(x+3.25,x+7.61,14.2,0,2.)
+	_bed(x+3.25,x+7.61,14.43,0,2.)
 	p.patch(x+4.02,12.58,5.97,1.55,"b1a087",.032)
 	p.frame=Transform3D(Basis(Vector3.UP,PI),Vector3(x+5.41,.032,12.94))
 	preload("../mill_sidewalk.gd").bench(p)
@@ -135,5 +138,8 @@ func _parrish(x):
 	for xx in [x+3.9,x+6.82]:
 		p.box(xx,.218,12.98,.44,.372,.44,"aa5131")
 		p.box(xx,.409,12.98,.528,.089,.528,"d3824e")
-		Beds.plant(p,xx,12.98,Beds.SHRUB,.785,1.2,.445)
-		Beds.plant(p,xx-.07,12.91,1,.756,2.2,.445)
+		p.box(xx,.565,12.98,.581,.262,.51,"44652c")
+		p.box(xx+.035,.724,13.04,.433,.184,.382,"748c36")
+		for side in [-1,1]:
+			p.box(xx+side*.159,.816+side*.044,12.88,.216,.191,.205,"b098e6")
+		p.box(xx,.87,13.09,.188,.172,.176,"e0cced")
