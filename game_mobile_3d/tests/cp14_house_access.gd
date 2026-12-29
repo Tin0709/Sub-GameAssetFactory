@@ -109,7 +109,7 @@ func stations(id,b,key):
 			if id=="Six-4":return ["bed/spare"]
 			return ["telescope/observatory"] if id=="SF-03" else ["sofa/spare"]+available(["chair/spare"])
 		"study":return ["vanity/up-bath","wc/up-bath","tub/up-bath"] if id=="SF-10" else ["chair/study"]+available(["sofa/study"])
-		"child":return ["bed/child"]
+		"child":return ["bed/child"]+available(["chair/child"])
 		"mudroom":return ["bootrack/boots","preserves/pantry"]
 		"laundry":return ["laundry/shed"]
 		"sunroom":return ["sofa/sunroom","sofa/sunroom_armchair"]
