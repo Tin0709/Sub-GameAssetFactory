@@ -19,7 +19,7 @@ func build(urban):
 	# understory is resolved. Do not reseed the rest of the grass tile.
 	for rect in [Rect2i(528,427,12,20),Rect2i(536,454,5,17),
 			Rect2i(547,431,16,16),Rect2i(547,454,23,11),
-			Rect2i(529,454,9,4),Rect2i(560,437,12,9),Rect2i(570,454,35,5)]:
+			Rect2i(519,454,19,10),Rect2i(558,420,15,27),Rect2i(570,454,35,5)]:
 		_clear(rect)
 	_intersection()
 	_diner_lot()
@@ -44,6 +44,18 @@ func _drain(x,z):
 
 func _intersection():
 	_at(544,450)
+	# Six paved tiles between the shoulders. Continue both edges to the
+	# gutter below the paint, including the full landing of every stripe.
+	for side in [-1,1]:
+		for zside in [-1,1]:
+			p.box(side*3.5,.0015,zside*17.,1.,.003,26.,"676a69")
+			p.box(side*3.901,.004,zside*17.,.198,.004,26.,"928779")
+			p.patch(side*4.3,zside*5.68,.57,1.45,"b58c60",.051)
+			for j in 3:p.box(side*(4.132+.17*j),.057,zside*5.68,.041,.011,1.32,"d4a464")
+	# The alley opposite the rest stop doesn't continue onto the south lawn.
+	p.patch(12.,4.914,8.05,1.832,"c1b59e",.044)
+	for j in 4:p.box(9.+2.*j,.046,4.914,.022,.008,1.8,"93836c")
+	for dx in [8.5,15.5]:p.patch(dx,-4.914,1.,1.832,"b8ad9b",.044)
 	for s in [-1,1]:
 		# The side road is 7 m, the main road is 7.6. Landing pads
 		# join the ends of both sidewalks without extending into traffic.
@@ -134,7 +146,11 @@ func _diner_lot():
 	for i in 7:p.box(527.87+i*.71,.042,436.91,.094,.008,2.14,"e3b44e",-.52)
 	for z in [431.59,434.48]:
 		p.box(532.11,.116,z,.223,.171,1.92,"c0b89e")
-	a._car(529.7,431.55,.033,89.,"815437",2)
+	a._car(529.7,434.46,.033,90.,"815437",2)
+	a._slab(526.8,533.,440.03,444.17,"b2a891",.03)
+	a._walk(519.28,520.31,428.,443.,true)
+	# Keep the west bay's entry clear, with a break between the two rows.
+	for i in 4:p.box(523.56,.026,441.14+.59*i,4.06,.01,.178,"cfc6a9")
 	a._walk(533.,534.81,428.,444.17,true)
 	a._walk(527.,533.,438.16,440.03)
 	_at(530.4,441.9,.026)
@@ -210,6 +226,23 @@ func _station():
 	# staffed service pocket for travellers beyond the existing dispenser.
 	_at(0,0)
 	a._slab(560.82,570.51,422.,439.1,"7a7771",.013)
+	a._slab(559.8,570.2,438.98,444.19,"aca289",.021)
+	a._slab(575.82,580.52,442.,444.19,"afa490",.024)
+	# Keep the centre bay open as the shop crossing. Link the walk on the
+	# west side to the storefront across the delivery drive.
+	a._car(597.75,430.29,.042,178.,"964737",1)
+	for i in 7:
+		p.box(592.,.055,427.46+.731*i,2.26,.013,.311,"e8d5a2")
+	for i in 16:
+		p.box(570.09+.796*i,.029,427.32,.348,.012,1.92,"ded0af")
+	a._walk(582.55,583.96,426.89,432.29,true,.077)
+	a._slab(580.4,583.96,425.83,426.87,"b8ab98",.081)
+	for side in [-1,1]:
+		p.box(592.+side*1.09,.084,433.06,.145,.012,1.74,"deae54")
+	for x in [584.18,599.83]:
+		_at(x,426.73,.132)
+		Walk.newsrack(p,x<592.)
+	_at(0,0)
 	a._walk(559.05,560.82,422.,444.18,true)
 	a._walk(560.82,569.7,439.14,441.)
 	for j in 5:
@@ -219,9 +252,10 @@ func _station():
 	a._car(564.55,430.24,.013,89.,"764440",2)
 	# Connected apron, concrete joints and slim rubber tyre tracks.
 	for x in [573.,609.86]:
-		a._slab(x-2.82,x+2.82,443.8,446.03,"a59d8c",.029)
+		a._slab(x-2.82,x+2.82,443.8,446.03,"a59d8c",.046)
+		for i in 4:p.box(x+(i-1.5)*1.23,.049,444.98,.022,.009,1.91,"766f61")
 		for dx in [-.89,.89]:
-			p.box(x+dx,.034,444.99,.35,.008,1.85,"988f7d")
+			p.box(x+dx,.051,444.99,.35,.008,1.85,"988f7d")
 		for dx in [-2.55,2.55]:
 			_at(x+dx,443.3,.023)
 			_bollard()
@@ -262,6 +296,8 @@ func _station():
 	_planter(587.36,456.79,3.64,.744,2)
 	_tree(581.1,458.85,8.1,3)
 	_tree(596.72,459.28,7.7,2)
+	_planter(577.68,457.28,3.69,.883,1)
+	_planter(599.28,457.16,2.74,.901,0)
 	for x in [583.,591.,594.]:
 		_at(x,458.)
 		p.box(0,.31,0,2.43,.62,.952,"395932")
