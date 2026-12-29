@@ -129,11 +129,11 @@ func _hale(x):
 			p.box(u,h*.5,z,pitch+.012,h,.73,"425e30" if i%3 else "526c34")
 			p.box(u+.021,h,z,pitch-.019,.175,.672,"709039" if i%2 else "668939")
 			Beds.plant(p,u,z-.434,Beds.SHRUB,.53,i,.01)
-	_bed(x+2.19,x+4.94,6.64,2,1.)
+	# A short open grass verge here keeps the low brick pillars visible.
 	Beds.tree(p,x+7.2,14.25,8.35,.88,2,-.07)
 	_border(x-5.97,9.04,7,1.38,.82,.93,"")
 	_border(x+8.34,7.39,8,1.5,.97,1.19,"")
-	_bed(x-5.64,x-1.61,6.63,0,.44)
+	_bed(x-5.86,x-3.57,6.63,0,.44)
 	_bush(x+6.2,9.04,.87,1.18,"e19c54")
 	_bush(x+6.64,10.11,.68,.76,"")
 	_bush(x+5.99,14.03,.79,.83,"")
@@ -162,7 +162,7 @@ func _hale(x):
 func _parrish(x):
 	# Open front garden. Timber boxes frame the path and turn towards a
 	# reading bench. Shallow stepping stones link the drive and porch.
-	Beds.tree(p,x-10.68,12.9,8.14,.74,4,-.065)
+	Beds.tree(p,x+7.65,12.36,7.73,.93,4,-.065)
 	_border(x-9.93,7.52,9,1.42,.84,1.33,"")
 	_border(x-4.25,8.22,6,1.27,.69,.76,"bd9ae9")
 	_border(x+8.36,10.23,6,1.4,.84,.95,"")
