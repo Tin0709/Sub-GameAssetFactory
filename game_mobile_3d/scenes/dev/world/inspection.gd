@@ -722,6 +722,10 @@ const MILL_BLOCK={
 	"pike":[92.,2.15,21.6,77.,1.45,4.],
 	"yardrate":[95.,4.4,10.,87.,1.2,4.1],
 	"tight":[73.,7.,25.,70.,1.1,9.],
+	"apron_grade":[82.,.31,7.64,78.47,.04,6.21],
+	"pike_grade":[89.,10.8,30.,83.,.11,13.5],
+	"tow_exit":[100.,1.58,18.7,80.,.44,18.33],
+	"tire_walk":[81.85,0.,18.51],
 	"garage_eye":[72.,1.58,18.6,72.,1.4,4.2],
 	"post_apron":[53.9,8.6,-42.74,40.,.9,-34.],
 	"postal_dispatch":[57.,5.6,-18.6,39.,.9,-25.7],
@@ -3271,6 +3275,7 @@ func measure(w,path):
 			if "bow_cost" in w.args:shots=["bow_sky","bow_point","bow_swale","bow_bar","bow_gap","bow_pond","bow_loop","bow_beach"]
 			if "distant_cost" in w.args:shots=["dawn_west","dawn_east","dawn_cattle","dawn_terrace","dawn_flight","dawn_oblique","reed_water","street_ref"]
 			if "link_cost" in w.args:shots=["cove_post","cove_mill","cove_foot","cove_zebra","cove_gate","cove_head"]
+			if "grade_cost" in w.args:shots=["pike_grade","tow_exit","tire_walk","apron_grade"]
 			if "pike_cost" in w.args:shots=["street_ref","pike_truck","pike_walk","pike_shop","pike_slide","pike_return"]
 			if "pine_cost" in w.args:shots=["pine_hollow","pine_guest","pine_room","pine_walk","pine_park","pine_lane"]
 			if "briar_cost" in w.args:shots=["briar_tower","briar_eye","briar_scale","briar_bill","briar_jade","briar_park"]

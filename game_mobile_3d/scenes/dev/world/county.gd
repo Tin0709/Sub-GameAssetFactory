@@ -312,7 +312,7 @@ func lot_home(lot,urban:=false):
 					continue
 				var wear=.21*s if axle>0 else -.16*s
 				for segment in [[7.43,.98,.246,"706d66"],[9.08,1.87,.183,"827e78"],[10.57,.74,.261,"8c8982"],[12.56+wear,1.61,.211,"898780"],[15.63+wear,1.96,.165,"908d86"]]:
-					p.patch(axle+s*.845,segment[0]+3.,segment[2],segment[1],segment[3],-.043)
+					p.patch(axle+s*.845,segment[0]+3.,segment[2],segment[1],segment[3],-.058)
 		p.frame=Transform3D.IDENTITY
 		return
 	if id=="Mill-D":

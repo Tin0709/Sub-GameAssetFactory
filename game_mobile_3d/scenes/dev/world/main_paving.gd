@@ -115,12 +115,28 @@ func receiving():
 		p.patch(x,47.80925,2.72,.6815,"bdb19a",-.014)
 		for side in [-1,1]:p.box(x+side*1.27,.001,47.81,.12,.017,.53,GOLD)
 
-func june_drive(left,joint,right,x0,x1):
+func drive_ramp(left,right):
 	# The lot is 43 mm below Mill. Rise behind the parked bumpers, before
 	# the old gutter at z=17.8, then stay flush with the road to z=19.75.
 	var axes=Basis(Vector3.RIGHT*(right-left),Vector3.UP*.12,Vector3(0.,.043,.30))
 	var center=Vector3((left+right)*.5,-.1035,17.65)
 	p.batch(Transform3D(axes,center),Color("908778"))
+
+func service_drive(left,joint,right):
+	drive_ramp(left,right)
+	# At Pike the sidewalk itself crosses the apron. A single line
+	# of concrete pours leaves the old gutter free of street paint.
+	for limits in [[left,joint],[joint,right]]:
+		var n=ceili((limits[1]-limits[0])/2.35)
+		var step=(limits[1]-limits[0])/n
+		for i in n:
+			var a=limits[0]+i*step
+			slab(a,a+.032,17.80,19.18,"897f70",-.022)
+			slab(a+.032,a+step,17.80,19.18,CONCRETE[(i+floori(a))%5],-.022)
+	slab(left,right,19.18,19.75,"989184",-.022)
+
+func june_drive(left,joint,right,x0,x1):
+	drive_ramp(left,right)
 	# Two pours, with a tar joint aligned to the original stall divider.
 	# The lighter edges carry the walking route across each driveway.
 	slab(left,right,17.80,17.93,"d2c7ae",-.022)

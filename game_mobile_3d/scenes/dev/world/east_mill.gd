@@ -98,14 +98,33 @@ static func postal(p):
 			Beds.tuft(p,x+1.,-23.59,x,2)
 
 static func pike(p):
+	var path=Paving.new()
+	path.p=p
+	# Continue the customer walk across the bay approaches. The middle
+	# panels line up with the doors. Keep the tow turning fan flush.
+	path.service_drive(72.924,76.03,81.86)
+	path.service_drive(81.86,87.79,90.08)
+	path.walk(90.08,93.86,17.50,19.18)
+	path.channel(90.08,93.86,-1)
+	path.inlet(91.62,-1)
+	# Worn amber bars flank the lifts. No markings over the tyre tracks.
+	for x in [76.82,86.90]:
+		for j in 2:
+			p.box(x-.14+j*.28,-.021,18.49,.117,.008,.78,Paving.GOLD,.21)
 	# Cross-fall joints and a drain pick up the ends of the tyre marks.
 	for x in [76.03,80.98,82.76,87.79]:
-		p.box(x,-.058,11.85,.031,.014,10.99,"837e74")
+		p.box(x,-.065,11.85,.031,.009,10.99,"837e74")
 	for x in [78.47,85.25]:
-		for z in [6.45,11.38,15.12]:
-			p.box(x,-.056,z,4.931,.016,.038,"7b7970")
+		# The drain landing ends at garage local 7.951 + 2.586/2.
+		# Grade down 69 mm to the lot, then start the flat paint.
+		var axes=Basis(Vector3.RIGHT*4.241,Vector3.UP*.12,Vector3(0.,-.069,1.))
+		var tint=Color("b6ad98")
+		tint.a=232./255.
+		p.batch(Transform3D(axes,Vector3(x,-.0905,6.744)),tint)
+		for z in [7.284,11.38,15.12]:
+			p.box(x,-.065,z,4.931,.011,.038,"7b7970")
 		for xoff in [-1.67,1.67]:
-			p.box(x+xoff,-.047,8.02,.107,.017,2.31,"d4ab58")
+			p.box(x+xoff,-.062,8.24,.107,.011,1.87,"d4ab58")
 	# Repaired concrete around the grease trap.
 	p.patch(88.76,11.38,1.84,1.16,"8f8c86",-.053)
 	p.box(88.86,-.039,11.38,.81,.028,.57,"474949")
@@ -127,4 +146,4 @@ static func pike(p):
 		Beds.plant(p,90.98,16.04,Beds.SHRUB,.79,.3)
 		Beds.plant(p,91.3,16.74,Beds.SHRUB,.58,1.2)
 		Beds.tuft(p,92.34,16.88,.02,2)
-		Beds.tuft(p,92.44,16.04,1.36)
+		Beds.tuft(p,92.12,16.21,1.36)
