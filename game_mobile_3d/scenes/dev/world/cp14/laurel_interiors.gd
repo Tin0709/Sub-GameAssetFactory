@@ -42,8 +42,9 @@ static func _lowe(k):
 			var a=(i-4)*.157
 			if (i+j*6)%7==0:continue
 			var h=.239+.029*((i*3+j)%4)
-			k.box(a,y+h*.5,.247,.137,h,.267,["be6240","ddab54","633939","658780","384865","be9269"][(i+j*3)%6],k.print_face(47,k.CLOTH,k.Faces.COVER))
+			k.box(a,y+h*.5,.247,.137,h,.267,["be6240","ddab54","633939","658780","384865","be9269"][(i+j*3)%6],k.CLOTH)
 			k.box(a,y+.075,.385,.095,.055,.01,k.LINEN,k.CLOTH)
+			if i%3:k.box(a,y+h-.056,.385,.129,.024,.01,"dfb075",k.CLOTH)
 	k.box(0,1.205,.25,1.53,.33,.325,k.CEDAR,k.WOOD)
 	k.box(0,1.223,.419,1.127,.154,.024,k.WALNUT,k.WOOD)
 	k.box(0,1.225,.435,.967,.089,.008,"231e23",k.METAL)
@@ -89,7 +90,7 @@ static func _norton(k):
 	k.end_item()
 	# Two spare croquet mallets live by the entrance, not on the lawn.
 	_pier(k)
-	H.hooks(k,1.564,1.498)
+	H.hooks(k,1.391,1.498)
 	for i in 2:
 		var x=(i-.5)*.707
 		var c=["9b3931","306568"][i]
@@ -110,7 +111,7 @@ static func _norton(k):
 static func _spence(k):
 	# Air the dye samples in the sewing room. The rack has broad feet,
 	# not a floating towel bar. Colours follow the three garden beds.
-	k.at(-2.041,0.,1.351,-90.)
+	k.at(-2.041,0.,4.664,-90.)
 	k.tag_item("dye_horse","Giá hong vải nhuộm","decor","swatch","maple",SOURCE+"_spence","Phòng may")
 	k.hit(0,.762,.264,1.284,1.524,.438)
 	for s in [-1.,1.]:
@@ -140,9 +141,9 @@ static func _spence(k):
 	H.cloth(k,-.372,2.745,1.52,4.513,"94463b","d5a249")
 
 static func _holt(k):
-	# Dry seeds stored by the garden ledgers, within reach of the kitchen.
+	# Sprout the seedlings under the east sash. Keep seed envelopes in the drawers.
 	# Leave the end of the fridge and the path to the rear wood store clear.
-	k.at(1.341,0.,-2.599,90.)
+	k.at(k.width-.1655,0.,-2.316,-90.)
 	k.tag_item("seed_press","Tủ ngăn kéo đựng hạt giống","kitchen","packets","sage",SOURCE+"_holt","Bếp")
 	k.hit(0,.485,.264,1.222,.97,.442)
 	k.box(0,.068,.242,1.076,.132,.371,"37433a",k.WOOD)
@@ -157,7 +158,7 @@ static func _holt(k):
 			k.box(x,y+.026,.468,.183,.096,.027,"c09350",k.METAL)
 			k.box(x,y+.035,.487,.131,.05,.011,"fff1cc",k.CLOTH)
 			k.box(x,y-.035,.489,.127,.034,.064,k.WALNUT,k.METAL)
-	k.part_name="Khóm mạ và khay gỗ"
+	k.part_name="Cây giống và khay gỗ"
 	k.box(-.184,1.035,.262,.704,.082,.302,k.CEDAR,k.WOOD)
 	for i in 3:
 		var x=-.184+(i-1)*.213
