@@ -174,14 +174,19 @@ def build_layout(app):
     ttk.Label(art, text='Architecture Lab', style='CardTitle.TLabel').pack(anchor='w')
     ttk.Label(art, text='Cối xay gió · Ánh sáng · Texture và UV', style='Muted.TLabel').pack(anchor='w')
 
-    world = row(architecture)
-    app.creek_cp13_button = Button(world, 'Mở The Creek CP13+', app.open_creek_cp13, kind='primary')
-    path = Button(world, 'Copy path', lambda: app.copy_godot_scene_path('creek-cp13'),
-                  kind='ghost', small=True)
-    app.godot_copy_buttons['creek-cp13'] = path
-    path.pack(side='right')
-    app.creek_cp13_button.pack(side='right', padx=8)
-    ttk.Label(world, text='Sycamore Fork · 3 km²', style='Muted.TLabel').pack(anchor='w')
+    for key, label, area, callback in (
+        ('creek-cp14', 'Mở The Creek CP14', '1,08 km²', app.open_creek_cp14),
+        ('creek-cp13', 'Mở The Creek CP13+', '3 km²', app.open_creek_cp13),
+    ):
+        world = row(architecture)
+        launch = Button(world, label, callback, kind='primary')
+        setattr(app, key.replace('-', '_') + '_button', launch)
+        path = Button(world, 'Copy path', lambda scene=key: app.copy_godot_scene_path(scene),
+                      kind='ghost', small=True)
+        app.godot_copy_buttons[key] = path
+        path.pack(side='right')
+        launch.pack(side='right', padx=8)
+        ttk.Label(world, text='Sycamore Fork · ' + area, style='Muted.TLabel').pack(anchor='w')
 
     other_labs = (
         ('map-and-gameplay', 'Map and Gameplay', app.open_map_and_gameplay),

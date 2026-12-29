@@ -34,10 +34,11 @@ GODOT_COPY_ACTIONS = {'copy-godot': 'godot', 'copy-mechanic-lab': 'mechanic-lab'
                       'copy-map-and-gameplay': 'map-and-gameplay',
                       'copy-architecture': 'architecture',
                       'copy-creek-cp13': 'creek-cp13',
+                      'copy-creek-cp14': 'creek-cp14',
                       'copy-eastgate': 'eastgate',
                       'copy-greyford-v2': 'greyford-v2',
                       'copy-greyford-lab': 'greyford-lab'}
-SIMPLE_ACTIONS = {'godot', 'mechanic-lab', 'map-and-gameplay', 'the-creek', 'building-lab', 'evergreen-lab', 'art-direction-lab', 'art-direction-v3', 'art-direction-v2', 'wilderness', 'first-morning', 'architecture', 'creek-cp13', 'eastgate', 'greyford-v2', 'greyford-lab', 'start-mcp', 'check-mcp', 'refresh', 'all-on', 'all-off'}
+SIMPLE_ACTIONS = {'godot', 'mechanic-lab', 'map-and-gameplay', 'the-creek', 'building-lab', 'evergreen-lab', 'art-direction-lab', 'art-direction-v3', 'art-direction-v2', 'wilderness', 'first-morning', 'architecture', 'creek-cp13', 'creek-cp14', 'eastgate', 'greyford-v2', 'greyford-lab', 'start-mcp', 'check-mcp', 'refresh', 'all-on', 'all-off'}
 REPO_NAMES = {'gaf': 'GameAssetFactory', 'tacz': 'TaCZ Research'}
 
 
@@ -347,6 +348,7 @@ class WebWindow:
                   'map-and-gameplay': app.open_map_and_gameplay,
                   'architecture': app.open_architecture,
                   'creek-cp13': app.open_creek_cp13,
+                  'creek-cp14': app.open_creek_cp14,
                   'eastgate': app.open_eastgate,
                   'greyford-v2': app.open_greyford_v2,
                   'greyford-lab': app.open_greyford_lab,
