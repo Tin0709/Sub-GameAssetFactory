@@ -114,6 +114,7 @@ static func cell_path(version:String)->String:
 	return path
 
 var split_walk:=false
+var mercer_turn:=false
 var fern_stop:=false
 var brow:=false
 var redbud=false
@@ -164,6 +165,8 @@ func setup(version:String):
 	var tex=Image.create_from_data(128,128,false,Image.FORMAT_R8,noise)
 	tex.generate_mipmaps()
 	mat.set_shader_parameter("fleck",ImageTexture.create_from_image(tex))
+	mercer_turn=mode=="World" and "bare_mercer_turn" not in OS.get_cmdline_user_args()
+	if mercer_turn:preload("mercer_turn.gd").clearance(self)
 	add_child(flora)
 	flora.setup(self,mat.get_shader_parameter("fleck"))
 	# Use the original R8 in the heavily sampled canopy shader.
