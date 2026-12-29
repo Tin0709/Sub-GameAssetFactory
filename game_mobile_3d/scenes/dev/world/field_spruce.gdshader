@@ -90,7 +90,7 @@ void fragment(){
        }
    }
    if(follow && site.y>walker.y+.54){
-       if(behind_crown(site-walker,mat3(VIEW_MATRIX),FRAGCOORD.xy))discard;
+       if(behind_crown(site-walker,mat3(VIEW_MATRIX),FRAGCOORD.xy,.5*VIEWPORT_SIZE.y*vec2(1.,abs(PROJECTION_MATRIX[1].y))))discard;
    }
  }
  vec3 n=normalize(mat3(INV_VIEW_MATRIX)*NORMAL);
