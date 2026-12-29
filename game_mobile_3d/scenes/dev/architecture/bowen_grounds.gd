@@ -9,7 +9,7 @@ const P="ed8195"
 const V=Garden.VIOLET
 const Y="ffd561"
 const C=Garden.CORAL
-var g=Garden.new()
+var g=preload("bowen_privet.gd").new()
 var b=Beds.new()
 var f=Picket.new()
 var p
