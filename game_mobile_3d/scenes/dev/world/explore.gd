@@ -159,6 +159,8 @@ func lighting()->void:
 		ground.set_shader_parameter("quiet_water",quiet)
 		ground.set_shader_parameter("plunge_water",plunge)
 		ground.set_shader_parameter("wet_banks",plunge and "dry_banks" not in lab.args)
+		if ground==terrain.mat or ground==terrain.park:
+			ground.set_shader_parameter("ford_glaze",1. if plunge and "dry_ford" not in lab.args else 0.)
 		var bank=forest and lab.look.pockets.stronger
 		var night_water=(1.-smoothstep(303.,410.,mins)+smoothstep(1085.,1184.,mins)) if sheen else 0.
 		var mist=night_water if bank else 0.

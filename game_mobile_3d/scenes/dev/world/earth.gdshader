@@ -144,6 +144,7 @@ uniform float brook=0.;
 uniform float breakwater=0.;
 uniform float sky_block=0.;
 uniform float water_clock=-1.;
+uniform float ford_glaze=0.;
 uniform vec4 boots=vec4(0.,-990.,0.,0.);
 uniform bool wading=false;
 uniform vec4 footfalls[3];
@@ -1416,6 +1417,17 @@ void fragment(){
             float broken=smoothstep(-.24,.18,mottled*.59+grain*.33+ripple*.45);
             edge_light*=.49+.64*broken;
             dye=mix(dye,vec3(.076,.235,.294),.22*contact);
+         }
+         // Keep submerged gravel warmer than the channel, but let broken
+         // sky ribbons cross it. Use existing bed and flow samples only.
+         if(ford_glaze>0. && !still && reach==0){
+            float veil=ford_glaze*shallow*visible*(1.-contact);
+            float glass=smoothstep(-.32,.28,bar+.28*mottled+.29*ripple);
+            dye=mix(dye,vec3(.126,.362,.412),veil*(.098+.154*glass)*(1.-.5*pool_night));
+            // Break repeated paired flecks with the independently scaled bed grain.
+            float streak=smoothstep(.195,.407,ripple+.08*grain);
+            streak*=smoothstep(-.24,.17,mottled+.32*grain);
+            dye+=veil*(.36+.64*glass)*streak*vec3(.068,.09,.095);
          }
          dye=mix(dye,vec3(.53,.654,.687),edge_light*.81);
       }else dye=mix(dye,paint_shallows(chips,shallow,bar,ripple,view,contact),shore*.91);

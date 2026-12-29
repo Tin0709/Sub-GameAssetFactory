@@ -3364,6 +3364,11 @@ func measure(w,path):
 							if item.id=="creek.kitchen":basin_pose(w,b,item)
 					break
 				w.set_hour(930)
+			elif "ford_pair" in w.args and "poolbench" in w.args and key=="ford":
+				w.teleport(682.,390.)
+				w.street.orbit=.66
+				w.street.zoom=.49
+				w.set_hour(1260 if "ford_night" in w.args else 720)
 			elif ford:
 				w.teleport({"idle":682.,"walk":679.,"run":675.}[key],390.)
 				w.street.orbit=.69
@@ -3395,13 +3400,15 @@ func measure(w,path):
 			# pool_pair profiles only the two water uniforms. Keep the pilings,
 			# lights and visibility identical. ABBA then BAAB, 10 x 30 frames
 			# (last two windows AB). Discard the first 10 after each switch.
-			var pair="poolbench" in w.args and "pool_pair" in w.args
+			var glaze_pair="ford_pair" in w.args and "poolbench" in w.args
+			var pair=glaze_pair or ("poolbench" in w.args and "pool_pair" in w.args)
 			var pools=[]
 			if pair:
 				var targets=[w.valley.mat,w.valley.park]
-				if w.valley.backdrop:targets.append(w.valley.backdrop.ground_material)
+				if not glaze_pair and w.valley.backdrop:targets.append(w.valley.backdrop.ground_material)
 				for mat in targets:
-					if mat:pools.append([mat,mat.get_shader_parameter("pool_night"),mat.get_shader_parameter("jetty_width")])
+					if glaze_pair:pools.append([mat,mat.get_shader_parameter("ford_glaze")])
+					elif mat:pools.append([mat,mat.get_shader_parameter("pool_night"),mat.get_shader_parameter("jetty_width")])
 			var enabled=false
 			# Identical gameplay view, ABBA/BAAB. Record actual reveal amounts
 			# so transition and endpoint samples can be evaluated separately.
@@ -3414,6 +3421,9 @@ func measure(w,path):
 				if pair and i%30==0:
 					enabled=(floori(i/30.) in [1,2,4,7,9]) != ("pool_reverse" in w.args)
 					for state in pools:
+						if glaze_pair:
+							state[0].set_shader_parameter("ford_glaze",state[1] if enabled else 0.)
+							continue
 						state[0].set_shader_parameter("pool_night",state[1] if enabled else 0.)
 						state[0].set_shader_parameter("jetty_width",state[2] if enabled else Vector2.ZERO)
 				if hall_test:w.fly=crossing*Vector3(0.,0.,1.235+2.115*cos(i*TAU/150.))
@@ -3447,6 +3457,9 @@ func measure(w,path):
 				times.append(row)
 			if finch_pair:shop_cover.project_roof=true
 			for state in pools:
+				if glaze_pair:
+					state[0].set_shader_parameter("ford_glaze",state[1])
+					continue
 				state[0].set_shader_parameter("pool_night",state[1])
 				state[0].set_shader_parameter("jetty_width",state[2])
 			if ford:
