@@ -372,6 +372,7 @@ func spawn_height(x,z):
 		if x>=695. and x<=704.3 and valley.survey.has("canoe_trail"):
 			y=preload("hemlock_pier.gd").floor_at(x,z,y)
 		if absf(x+564.)<7. and valley.survey.has("ledge_trail"):y=preload("ledge_span.gd").floor_at(x,z,y)
+		if valley.split_walk and absf(x+434.)<1.:y=preload("willow_split.gd").floor_at(x,z,y)
 		if valley.redbud and absf(x-770.)<24.:y=preload("swing.gd").floor_at(x,z,y)
 		if absf(x+474.)<3.:y=preload("pond_walk.gd").deck_height(x,z,y)
 	return y

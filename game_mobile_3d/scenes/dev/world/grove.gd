@@ -970,6 +970,8 @@ func detail(key,groups,scenery:=false):
 			draw_stand(cluster,key,id,points)
 
 func draw_stand(cluster,key,id,points):
+	# A path can remove the last instance in a surveyed stand.
+	if points.is_empty():return
 	var mm=MultiMesh.new()
 	mm.transform_format=MultiMesh.TRANSFORM_3D
 	mm.mesh=variants[id]
@@ -1065,6 +1067,7 @@ func seed_strip(key:Vector2i,state:Array,rows:int=10):
 			var idx:=line+i
 			var k:int=pixels[3*idx]
 			var cut:float=0. if untended else cuts[50*j+i]/255.
+			if key.x==-450 and key.y==300 and x in [-435,-434] and z>=310 and z<322 and map.split_walk:continue
 			if key.x==-700 and key.y==300 and map.survey.has("radio_track"):
 				if (x>=-687 and x<=-684 and z>=329 and z<=333) or (x in [-683,-682] and z>=328 and z<=333) or (x in [-686,-685] and z==334):continue
 			if key.x==-850 and key.y in [400,450] and x>=-831 and z>=448 and z<472 and map.survey.has("radio_track"):continue

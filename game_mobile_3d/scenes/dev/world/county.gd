@@ -30,6 +30,7 @@ func build(plan):
 	bridge(654,24,0,false)
 	if land.mode=="World" and "bare_grist" not in flags:preload("grist.gd").new().install(p)
 	if land.survey.has("ledge_trail"):preload("ledge_span.gd").build(p)
+	if land.split_walk:preload("willow_split.gd").new().install(p)
 	if land.redbud:preload("swing.gd").build(p)
 	if land.rested_pasture:preload("willow_trough.gd").new().install(p)
 	if land.mode=="World" and "bare_drill" not in flags:preload("bishop_drill.gd").new().install(p)

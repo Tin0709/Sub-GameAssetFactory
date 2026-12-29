@@ -113,6 +113,7 @@ static func cell_path(version:String)->String:
 			return alternate
 	return path
 
+var split_walk:=false
 var redbud=false
 var rested_pasture:=false
 
@@ -138,6 +139,8 @@ func setup(version:String):
 		seed_paddock()
 		for surface in [mat,park]:surface.set_shader_parameter("rested_pasture",true)
 	redbud=mode=="World" and survey.has("canoe_trail") and "bare_swing" not in OS.get_cmdline_user_args()
+	split_walk=mode=="World" and "bare_split" not in OS.get_cmdline_user_args()
+	if split_walk:preload("willow_split.gd").tread(self)
 	if redbud:preload("swing.gd").tread(self)
 	if mode=="World" and "bare_bishop" not in OS.get_cmdline_user_args():
 		seed_bishop()

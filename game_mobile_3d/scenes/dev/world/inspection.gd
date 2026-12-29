@@ -303,6 +303,14 @@ const MILL_BLOCK={
 	"drill_back":[-257.,10.82,-316.5,-253.,10.21,-314.],
 	"drill_jade":[-251.,0.,-316.],
 	"drill_hill":[-265.,25.,-333.,-256.,9.5,-315.],
+	"slab_vale":[-404.,51.,345.,-444.,0.,302.],
+	"slab_turn":[-441.,2.18,292.,-433.,0.,311.],
+	"slab_north":[-434.8,1.1,309.,-434.,-1.11,316.],
+	"slab_side":[-429.5,-.38,315.,-434.,-1.18,316.],
+	"slab_south":[-433.5,.62,320.8,-434.,-1.14,314.],
+	"slab_jade":[-434.,0.,316.],
+	"slab_foot":[-434.,0.,311.],
+	"slab_pond":[-441.,3.,333.,-464.,-1.,325.],
 	"stock_entry":[-395.,1.08,213.,-391.,.05,219.],
 	"stock_close":[-389.,.97,221.,-391.,-.06,219.],
 	"stock_walk":[-393.,0.,219.],
@@ -4033,6 +4041,7 @@ func measure(w,path):
 			if "ridge_flight" in w.args:shots=["grist_stream","grist_walk"]
 			if "ridge_cost" in w.args:shots=["grist_stream","grist_walk","grist_air","grist_jade","rake_side","swing_creek","pit_face","street_ref","rake_meadow"]
 			if "drill_cost" in w.args:shots=["drill_lane","drill_jade","drill_hill"]
+			if "slab_cost" in w.args:shots=["slab_vale","slab_turn","slab_north","slab_side","slab_foot"]
 			if "stock_cost" in w.args:shots=["stock_entry","stock_walk","stock_bend"]
 			if "rest_cost" in w.args:shots=["rest_air","rest_eye","rest_jade","bishop_row","drill_jade"]
 			if "bishop_cost" in w.args:shots=["bishop_eye","bishop_jade","bishop_air","bishop_far"]
