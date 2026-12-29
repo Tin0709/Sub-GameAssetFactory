@@ -35,6 +35,8 @@ var biome_graphics=preload("res://assets/graphics/biomes/forest_reference.tres")
 @export_range(0.,1.,.01) var shadow_span_compensation:=1.
 ## Narrow the high-sun filter on compact views, retaining the wide-view floor.
 @export_range(0.,.3,.01) var high_sun_definition:=.18
+## Ease long moving shadows across grass before moonrise.
+@export_range(0.,.5,.01) var sunset_softness:=.4
 const MeadowProfile=preload("res://scripts/meadow_cover_profile.gd")
 @export var meadow_profile:MeadowProfile=preload("res://assets/graphics/biomes/creek_meadow.tres")
 ## Metres of render-only adjustment on stepped terrain. Zero opts out.
@@ -800,6 +802,7 @@ func _process(dt):
 			var scale:=clampf(72./span,.68,1.)
 			var factor:=lerpf(1.,maxf(.68,scale*(1.-high_sun_definition*daylight)),shadow_span_compensation)
 			var blur:float=look.clock_shadow_blur*factor
+			blur*=1.+sunset_softness*smoothstep(17.,18.5,look.hour)*(1.-smoothstep(19.,20.5,look.hour))
 			if not is_equal_approx(lighting.sun.shadow_blur,blur):lighting.sun.shadow_blur=blur
 		look.update_fog(dt)
 	track_walk(pos)
