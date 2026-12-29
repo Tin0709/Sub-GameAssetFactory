@@ -216,6 +216,58 @@ func bank_rise()->ImageTexture:
 # Orchard stems sit exactly on the intersection of four lawn cells. A
 # quadrant address in the unused range above the surveyed 0..15 keeps
 # plot UVs and moisture intact, even on the edge of a contact tile.
+# Field headlands (19) have a spare survey alpha byte. Carry four
+# level edges, exposed corners and a planted centre in one byte.
+# With no green side, bits 0..3 list corners. Otherwise neighbours on
+# opposite corners cannot both be exposed. Share a bit for each diagonal
+# and store the four full sides instead. Bit 4 always marks the trunk.
+func headland_pads(data:PackedByteArray,layer:Image)->int:
+	var width:int=span.x
+	var count:=0
+	var elevations:PackedFloat32Array=top
+	var limit:=elevations.size()
+	var at:=data.find(19)
+	var steps:=PackedInt32Array([-1,1,-width,width])
+	while at>=0:
+		if at%3==0:
+			var i:=at/3
+			var x:=i%width
+			var mask:=0
+			for side:int in 4:
+				var j:=i+steps[side]
+				if j<0 or j>=limit or (side==0 and x==0) or (side==1 and x==width-1):continue
+				var other:=data[j*3]
+				if (other<=1 or other==7) and absf(elevations[i]-elevations[j])<.01:mask|=1<<side
+			var label:=32+mask if mask else 0
+			for corner:int in 4:
+				var u:=corner&1
+				var v:=2+(corner>>1)
+				if mask&((1<<u)|(1<<v)):continue
+				if (u==0 and x==0) or (u==1 and x==width-1):continue
+				var j:=i+steps[u]+steps[v]
+				if j<0 or j>=limit:continue
+				var other:=data[j*3]
+				if (other<=1 or other==7) and absf(elevations[i]-elevations[j])<.01:
+					label+=(32 if corner==0 or corner==3 else 64) if mask else 1<<corner
+			if label:
+				var ink:=layer.get_pixel(x,i/width)
+				ink.a8=label
+				layer.set_pixel(x,i/width,ink)
+				count+=1
+		at=data.find(19,at+1)
+	for group in flora.catalog.values():
+		for id in [2,3]:
+			for tree:Transform3D in group.get(id,[]):
+				var pt=Vector2(tree.origin.x,tree.origin.z)
+				if not pt.is_equal_approx(pt.floor()+Vector2(.5,.5)):continue
+				var pos=Vector2i(pt.floor())-offset
+				if not Rect2i(Vector2i.ZERO,span).has_point(pos):continue
+				var ink=layer.get_pixelv(pos)
+				if ink.r8!=19:continue
+				ink.a8=16 if ink.a8==255 else ink.a8|16
+				layer.set_pixelv(pos,ink)
+	return count
+
 func orchard_pads(layer:Image)->int:
 	var count=0
 	for group in flora.catalog.values():
@@ -645,6 +697,11 @@ func upload_survey(plan):
 			for ground in [mat,park]:ground.set_shader_parameter("track_relief",cover_profile.track_relief)
 			var stamps=StepContacts.stamp_tracks(data,top,raster,PackedByteArray([9,10]))
 			print("Track contacts ",stamps," us ",Time.get_ticks_usec()-started)
+			started=Time.get_ticks_usec()
+		if mode=="World" and mat.shader.code.contains("#define REFINED_SOIL") and "square_fields" not in args and "root_ring" not in args:
+			started=Time.get_ticks_usec()
+			var rims=headland_pads(data,raster)
+			print("HEADLAND ",rims," us ",Time.get_ticks_usec()-started)
 			started=Time.get_ticks_usec()
 		var trunks=place_roots(data,raster)
 		if "clean_grove" not in args:

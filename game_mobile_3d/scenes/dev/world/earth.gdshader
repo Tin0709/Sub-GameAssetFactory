@@ -1802,6 +1802,38 @@ void fragment(){
    }
 #endif
 #ifdef HOMESTEAD
+   // Leave the centre of the farm turning lane straw-coloured. Only
+   // level edges adjoining green pasture or standing corn grow inward.
+   if(k==19 && n.y>.98 && stamped.a<.7 && !driveway){
+      int label=int(round(stamped.a*255.));
+      int pad=label>=32?label&15:0;
+      int diagonals=label>=32?(label>>5)-1:0;
+      int tips=label<32?(label&15):((diagonals&1)*9+(diagonals>>1)*6);
+      vec2 cell=fract(center);
+      vec2 margin=min(vec2((pad&1)!=0?cell.x:2.,(pad&4)!=0?cell.y:2.),
+                      vec2((pad&2)!=0?1.-cell.x:2.,(pad&8)!=0?1.-cell.y:2.));
+      vec2 speck=floor(center*4.);
+      float chip=fract(dot(speck,vec2(.319,.713))+.113*mod(speck.x*speck.y,7.))-.5;
+      float d=min(margin.x,margin.y);
+      if(tips!=0){
+         // A full edge already covers both its corners.
+         if((tips&1)!=0 && (pad&5)==0)d=min(d,length(cell));
+         if((tips&2)!=0 && (pad&6)==0)d=min(d,length(cell-vec2(1.,0.)));
+         if((tips&4)!=0 && (pad&9)==0)d=min(d,length(cell-vec2(0.,1.)));
+         if((tips&8)!=0 && (pad&10)==0)d=min(d,length(cell-1.));
+      }
+      float fringe=1.-smoothstep(.03,.84,d+.23*chip+.022*detail);
+      if(d<1.){
+         vec3 clover=textureGrad(soil_tiles,vec3(local_uv*soil_scale,soil_alt?1.:0.),dx,dy).rgb;
+         ALBEDO=mix(ALBEDO,clover,fringe*.95);
+      }
+      if((label&16)!=0){
+         float radius=length(cell-.5);
+         float litter=1.-smoothstep(.19,.432,radius+chip*.076);
+         ALBEDO=mix(ALBEDO,ALBEDO*vec3(.73,.48,.33),litter*.86);
+         ao*=1.-.72*(1.-smoothstep(.159,.421,radius));
+      }
+   }
    // Continue the mown strip into the first metres of Park's dry meadow.
    // Confirm a lawn behind the current column so the open gaps stay wild.
    if(k==2 && n.y>.98 && park_back.z>=0. && p.z>=park_back.w && p.z<park_back.w+5.

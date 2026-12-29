@@ -2175,6 +2175,31 @@ func run(w,path):
 				await snap(w,path,"%s-%04d"%[key,m])
 			Engine.time_scale=speed
 		return
+	if "field_seam" in w.args:
+		var v=w.valley
+		still_grass(v.flora.viewer,true)
+		fog_camera(w,"valley")
+		w.set_hour(720)
+		await wait_frames(30)
+		var p=w.street.player.global_position
+		var log=FileAccess.open(path+"/soil.txt",FileAccess.WRITE)
+		log.store_line(str(p))
+		for z in range(194,217):
+			var line=str(z)+" "
+			for x in range(-477,-453):
+				line+="0123456789abcdefghijklmnopqrstuv"[v.kind(x,z)]
+			log.store_line(line)
+		for group in v.flora.catalog.values():
+			for id in group:
+				for t in group[id]:
+					if t.origin.distance_to(p)<14.:log.store_line(str(id," ",t.origin," ",v.kind(t.origin.x,t.origin.z)))
+		log.close()
+		await snap(w,path,"walk")
+		for entry in [[-466.,19.,205.,-466.,0.,204.99],[-470.,p.y+1.57,202.,-465.,p.y+.31,205.],[-462.,p.y+2.4,211.,-465.,p.y+.35,205.]]:
+			pose(w,entry)
+			await wait_frames(22)
+			await snap(w,path,"bank"+str(int(entry[0])))
+		return
 	if "meadow_clock" in w.args:
 		var v=w.valley.flora.viewer
 		if v and v.blades:still_grass(v)
