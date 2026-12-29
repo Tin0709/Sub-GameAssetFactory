@@ -1,17 +1,17 @@
 extends RefCounted
-## UV.x=1.25 identifies rooted crops. The wind mask uses height from the
+## UV.x=1.25 identifies rooted crops, 1.3125 the reeds. The wind mask uses height from the
 ## soil for *all* organs, including where the blade and stem meet.
-static func point(st:SurfaceTool,pos:Vector3,col:Color,scale:float):
+static func point(st:SurfaceTool,pos:Vector3,col:Color,scale:float,kind:float):
 	st.set_normal(Vector3.UP)
-	st.set_uv(Vector2(1.25,maxf(0.,pos.y)*scale))
+	st.set_uv(Vector2(kind,maxf(0.,pos.y)*scale))
 	st.set_color(col)
 	st.add_vertex(pos)
 
-static func ribbon(st,p,q,span,tip,a,b,scale):
+static func ribbon(st,p,q,span,tip,a,b,scale,kind:=1.25):
 	for i in [0,1,2,2,3,0]:
 		var width=tip if i>=2 else span
 		var side=1. if i==1 or i==2 else -1.
-		point(st,(p if i<2 else q)+width*side,a if i<2 else b,scale)
+		point(st,(p if i<2 else q)+width*side,a if i<2 else b,scale,kind)
 
 # Sedge and cattail. Twin strips share one wind mask from the lake
 # bed to the starchy heads. Leaves bend out in two distinct planes.
@@ -29,8 +29,8 @@ static func rushes(spikes:bool)->ArrayMesh:
 		var joint=foot+Vector3.UP*(length*.7)+dir*radius*.29
 		var end=foot+Vector3.UP*length+dir*radius
 		var mid=tip*.64
-		ribbon(st,foot-Vector3.UP*.045,joint,width*.7,width,Color("344322").srgb_to_linear(),mid,.66)
-		ribbon(st,joint,end,width,width*.86,mid,tip,.66)
+		ribbon(st,foot-Vector3.UP*.045,joint,width*.7,width,Color("344322").srgb_to_linear(),mid,.66,1.3125)
+		ribbon(st,joint,end,width,width*.86,mid,tip,.66,1.3125)
 	if spikes:
 		for i in 2:
 			var root=Vector3(-.15,0,-.13) if i==0 else Vector3(.106,0,.102)
@@ -38,9 +38,9 @@ static func rushes(spikes:bool)->ArrayMesh:
 			var stem=root*1.32+Vector3.UP*(1.04 if i==0 else .82)
 			var end=stem+Vector3.UP*(.246 if i==0 else .185)
 			for side in [Vector3.RIGHT,Vector3.FORWARD]:
-				ribbon(st,foot,stem,side*.025,side*.025,Color("3a431b").srgb_to_linear(),Color("a29b51").srgb_to_linear(),.66)
-				ribbon(st,stem,end,side*.0625,side*.0625,Color("512c21").srgb_to_linear(),Color("9c5f2f").srgb_to_linear(),.66)
-				ribbon(st,end,end+Vector3.UP*.059,side*.024,side*.024,Color("bc8643").srgb_to_linear(),Color("ecd480").srgb_to_linear(),.66)
+				ribbon(st,foot,stem,side*.025,side*.025,Color("3a431b").srgb_to_linear(),Color("a29b51").srgb_to_linear(),.66,1.3125)
+				ribbon(st,stem,end,side*.0625,side*.0625,Color("512c21").srgb_to_linear(),Color("9c5f2f").srgb_to_linear(),.66,1.3125)
+				ribbon(st,end,end+Vector3.UP*.059,side*.024,side*.024,Color("bc8643").srgb_to_linear(),Color("ecd480").srgb_to_linear(),.66,1.3125)
 	st.index()
 	return st.commit()
 

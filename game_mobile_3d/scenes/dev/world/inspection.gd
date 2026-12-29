@@ -1118,6 +1118,17 @@ func run(w,path):
 			"bar":[229,3.4,-129,245,-1.3,-136],"pond":[436,18,337,401,0.,312],
 			"ford":[256,32,-90,210,-2,-138]}
 		for mark in ["pier","lily","oxbow","timbers","cove","deck","reed","spill","open"]:cameras[mark]=STILL[mark]
+		if "bare_banks" in w.args:w.valley.show_nature(2)
+		if "bank_walk" in w.args:
+			for m in ([390,720,1050,1260] if "hours" in w.args else [930]):
+				w.set_hour(m)
+				for sample in [[674,390,2.3],[688,390,.15],[690,390,3.6],[655,50,1.25],[-374,-493,2.57],[-471,313,.27]]:
+					w.teleport(sample[0],sample[1])
+					w.street.orbit=sample[2]
+					w.street.zoom=.39
+					await wait_frames(25)
+					await snap(w,path,"bank%d-%04d"%[sample[0],m])
+			w.set_camera(2)
 		if "ford_walk" in w.args:
 			for m in ([390,720,1050,1260] if "hours" in w.args else [930]):
 				w.set_hour(m)

@@ -178,6 +178,17 @@ void fragment(){
        if(blade!=-.75 || p.y>hero.y+1.28)
 #endif
        {
+#ifndef TREE_CROWN
+          // Narrow stalks need only clear the projected body, not the
+          // wide opening reserved for solid canopies. Measure after wind.
+          if(blade>1.30 && blade<1.33){
+             vec3 gap=VERTEX-(VIEW_MATRIX*vec4(hero,1.)).xyz;
+             vec3 spine=VIEW_MATRIX[1].xyz*1.72;
+             gap-=spine*clamp(dot(gap.xy,spine.xy)/max(.001,dot(spine.xy,spine.xy)),.04,.97);
+             float hide=smoothstep(.0,.38,gap.z)*(1.-smoothstep(.36,.83,length(gap.xy)));
+             if(hide>leaf_screen(FRAGCOORD.xy))discard;
+          }else
+#endif
           if(behind_crown(p-hero,mat3(VIEW_MATRIX),FRAGCOORD.xy))discard;
        }
     }

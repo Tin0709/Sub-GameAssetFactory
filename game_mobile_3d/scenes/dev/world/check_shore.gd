@@ -85,6 +85,7 @@ func run():
 	var valley=current_scene.valley
 	var rocks=0
 	var intrusions=0
+	var contacts=0
 	var stones=valley.flora.herbs[18].surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
 	var pools=0
 	var reeds=0
@@ -101,6 +102,7 @@ func run():
 				var vertex=data[Mesh.ARRAY_VERTEX][i]
 				var weight=data[Mesh.ARRAY_TEX_UV][i].y
 				if absf(weight-maxf(vertex.y,0.)*.66)>.001:errors+=1
+				if absf(data[Mesh.ARRAY_TEX_UV][i].x-1.3125)>.001:errors+=1
 				if vertex.y<=0. and Vector2(vertex.x,vertex.z).length()>.25:errors+=1
 	for tile in valley.sizes:
 		var wet=false
@@ -127,6 +129,11 @@ func run():
 		var previous_errors=errors
 		var state=[{},0,0]
 		for step in 5:valley.flora.seed_strip(tile,state)
+		var wet_marks=PackedByteArray()
+		var owner=1+posmod(floori(tile.x/350.),7)+7*posmod(floori(tile.y/350.),7)
+		if valley.flora.viewer and valley.flora.viewer.tuft_map:
+			wet_marks.resize(5000)
+			valley.flora.viewer.imprint_shore(wet_marks,2,tile,state[0],owner,valley)
 		for id in [17,18]:
 			for t in state[0].get(id,[]):
 				var p=t.origin
@@ -134,7 +141,16 @@ func run():
 				if id==17 and p.x>=651. and p.x<656. and p.z>=49. and p.z<52. and "bare_landing" not in OS.get_cmdline_user_args():
 					print("REED shoreline ",p)
 					errors+=1
-				if valley.kind(p.x,p.z)!=4:continue
+				var offset=2*(floori(p.x)-tile.x+50*(floori(p.z)-tile.y))
+				if valley.kind(p.x,p.z)!=4:
+					if not wet_marks.is_empty() and wet_marks[offset+1]!=0:errors+=1
+					continue
+				if not wet_marks.is_empty():
+					var packed=wet_marks[offset]
+					var center=Vector2((packed%16+.5)/16.,(floori(packed/16.)+.5)/16.)
+					var delta=(Vector2(p.x,p.z).posmod(1.)-center).abs()
+					if wet_marks[offset+1]!=owner+64*(id-16) or maxf(delta.x,delta.y)>.03126:errors+=1
+					contacts+=1
 				var index=3*valley.index(p.x,p.z)
 				var still=valley.land[index+1]==0
 				var bed=valley.top[index/3]
@@ -167,5 +183,6 @@ func run():
 					else:reeds+=1
 		if errors>previous_errors:print("BANK FAULT ",tile)
 	if valley.flora.wet_stones:errors+=intrusions
-	print("BANKS ",clusters," overlaps ",intrusions," stone ",rocks," pool ",pools," moving ",reeds," saplings ",saplings," errors ",errors)
+	if "study" in OS.get_cmdline_user_args() and contacts!=rocks+pools+reeds:errors+=1
+	print("BANKS ",clusters," contacts ",contacts," overlaps ",intrusions," stone ",rocks," pool ",pools," moving ",reeds," saplings ",saplings," errors ",errors)
 	quit(int(errors>0 or rocks<10 or pools<10 or saplings<20 or reeds<10))

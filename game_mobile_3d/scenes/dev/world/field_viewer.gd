@@ -1157,7 +1157,21 @@ func imprint_shrub(pixels:PackedByteArray,stride:int,key:Vector2i,buf:PackedFloa
 				pixels[slot+1]=50+row*3+col
 				slot+=stride
 
-func imprint(key:Vector2i,cards:Dictionary):
+# Reuse the two contact bytes on water only, after the final landing
+# and density filters. Dry reeds must leave meadow/flower stamps alone.
+func imprint_shore(pixels:PackedByteArray,stride:int,key:Vector2i,props:Dictionary,label:int,terrain):
+	for kind in [17,18]:
+		if not props.has(kind):continue
+		for t:Transform3D in props[kind]:
+			var p=t.origin
+			var x=floori(16.*(p.x-key.x))
+			var z=floori(16.*(p.z-key.y))
+			if x<0 or z<0 or x>=800 or z>=800 or terrain.kind(p.x,p.z)!=4:continue
+			var at=((x>>4)+50*(z>>4))*stride
+			pixels[at]=(x&15)|((z&15)<<4)
+			pixels[at+1]=label|(64 if kind==17 else 128)
+
+func imprint(key:Vector2i,cards:Dictionary,props:Dictionary={},terrain=null):
 	var pixels:=PackedByteArray()
 	var stride:=4 if print_flowers else 2
 	pixels.resize(2500*stride)
@@ -1190,6 +1204,7 @@ func imprint(key:Vector2i,cards:Dictionary):
 			# the footprint for the matching fan, without another atlas.
 			var opening:=roundi(3.*(1.-buf[i+12])) if kind>=3 and kind<=8 else 0
 			pixels[at+1]=label|(opening<<6)
+	if terrain:imprint_shore(pixels,stride,key,props,label,terrain)
 	tuft_map.update_layer(Image.create_from_data(50,50,false,empty_bed.get_format(),pixels),col+7*row)
 
 func attach_cover(cell,buf,extra=null,cuts=null):

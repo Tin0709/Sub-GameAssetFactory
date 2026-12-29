@@ -27,6 +27,7 @@ float moving_water(float clock,vec2 plane,vec2 drift){
 uniform bool clear_reach=false;
 uniform bool quiet_water=false;
 uniform bool plunge_water=false;
+uniform bool wet_banks=false;
 vec3 reach_bed(float grazing,float depth,float ripple,float grain,float detail){
  float path=depth/max(.24,1.-grazing);
  float cover=smoothstep(.38,2.65,path);
@@ -43,6 +44,8 @@ vec3 reach_bed(float grazing,float depth,float ripple,float grain,float detail){
     vec3 mud=vec3(.455,.312,.212)+vec3(.014,.012,.011)*chip*detail;
     vec3 pool=mix(vec3(.161,.354,.37),vec3(.121,.279,.323),column);
     vec3 base=mix(mud,pool,.165+.835*absorption);
+    // Keep the gravel legible at a ford without losing the thin column above it.
+    if(wet_banks)base=mix(base,vec3(.164,.355,.391),.055*(1.-absorption));
     float flecks=smoothstep(.344,.465,ripple+grain*.082);
     return base+flecks*face*detail*vec3(.042,.073,.081);
  }

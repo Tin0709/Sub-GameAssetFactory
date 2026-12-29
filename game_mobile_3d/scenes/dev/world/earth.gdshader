@@ -1359,6 +1359,11 @@ void fragment(){
          vec2 edge=.5-abs(delta);
          float d=min(shore_distance(cell,vec2(sign(delta.x),0.),edge.x),
                      shore_distance(cell,vec2(0.,sign(delta.y)),edge.y));
+         // The closest dry cell can meet the water at just one corner.
+         // Only sample the diagonal where neither shared edge was dry.
+         if(wet_banks && d>.31 && max(edge.x,edge.y)<.31){
+            d=shore_distance(cell,sign(delta),length(edge));
+         }
          contact=visible*(1.-smoothstep(.015,.264+.105*chips.x,d));
          edge_light=visible*(1.-smoothstep(.028,.067+footprint*.22,d));
       }
@@ -1372,6 +1377,11 @@ void fragment(){
       if(clear_reach){
          dye=mix(dye,vec3(.08,.196,.275),contact*(plunge_water?.96:.87));
          if(quiet_water)edge_light*=smoothstep(-.43,-.015,mottled+.5*ripple);
+         if(wet_banks){
+            float broken=smoothstep(-.24,.18,mottled*.59+grain*.33+ripple*.45);
+            edge_light*=.49+.64*broken;
+            dye=mix(dye,vec3(.076,.235,.294),.22*contact);
+         }
          dye=mix(dye,vec3(.53,.654,.687),edge_light*.81);
       }else dye=mix(dye,paint_shallows(chips,shallow,bar,ripple,view,contact),shore*.91);
    }
@@ -1492,6 +1502,27 @@ void fragment(){
       }else foam=clamp(foam+aeration*(.13+.73*froth),0.,.96);
    }
 #ifdef HOMESTEAD
+   // Stamp only the resident 50 m tile under the current camera.
+   // Soft contact under a clump, with a few broken pixels at immersion.
+   if(wet_banks && leaf_bed>0. && n.y>.78 && footprint<.12 && loc.b<.91){
+      vec2 tile=floor(p.xz/50.);
+      vec2 cell=mod(floor(p.xz),50.);
+      float page=dot(mod(tile,7.),vec2(1.,7.));
+      vec2 seed=round(textureLod(roots,vec3((cell+.5)/50.,page),0.).rg*255.);
+      float owner=1.+dot(mod(floor(tile/7.),7.),vec2(1.,7.));
+      if(mod(seed.y,64.)==owner && seed.y>=64. && seed.y<192.){
+         vec2 root=(vec2(mod(seed.x,16.),floor(seed.x/16.))+.5)/16.;
+         vec2 pos=fract(bank_texel(p,n));
+         vec2 delta=pos-root;
+         bool rock=seed.y>=128.;
+         float r=length(delta)+grain*.045;
+         float weight=(1.-smoothstep(.051,.12,footprint))*(1.-smoothstep(42.,65.,length(CAMERA_POSITION_WORLD-p)));
+         weight*=smoothstep(.0,.105,min(min(pos.x,pos.y),min(1.-pos.x,1.-pos.y)));
+         dye*=1.-weight*.42*(1.-smoothstep(.14,rock?.51:.415,r));
+         float crest=1.-smoothstep(.017,.068,abs(r-(rock?.29:.217)-.037*ripple));
+         foam=max(foam,.32*weight*crest*smoothstep(.075,.415,mottled+.49*ripple+.24*grain));
+      }
+   }
    if(wading && n.y>.78){
       float contact=0.;
       float broken=smoothstep(-.37,.23,mottled*.42+.74*ripple+.57*grain+.13);
