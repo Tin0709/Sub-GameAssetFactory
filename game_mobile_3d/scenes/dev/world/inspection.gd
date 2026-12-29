@@ -298,6 +298,12 @@ func pose(w,entry):
 	w.street.pitch=-asin(diff.normalized().y)
 	w.valley.refresh(w.fly,true)
 const MILL_BLOCK={
+	"north_close":[-51.17,1.51,-572.48,-53.75,.92,-573.32],
+	"north_air":[-13.,34.,-550.,-57.,0.,-572.],
+	"north_lane":[-47.6,1.72,-551.,-51.,1.4,-577.],
+	"north_jade":[-52.,0.,-573.],
+	"north_stop":[-47.,1.6,-569.,-53.,1.15,-575.],
+	"north_walk":[-63.,1.6,-580.,-52.,1.18,-574.],
 	"drill_lane":[-245.,11.14,-318.,-253.,10.3,-314.],
 	"drill_front":[-249.5,11.18,-311.,-252.7,10.31,-314.],
 	"drill_back":[-257.,10.82,-316.5,-253.,10.21,-314.],
@@ -4045,6 +4051,7 @@ func measure(w,path):
 			if "ridge_cost" in w.args:shots=["grist_stream","grist_walk","grist_air","grist_jade","rake_side","swing_creek","pit_face","street_ref","rake_meadow"]
 			if "drill_cost" in w.args:shots=["drill_lane","drill_jade","drill_hill"]
 			if "split_pair" in w.args:shots=["slab_foot","slab_side","slab_turn"]
+			if "north_cost" in w.args:shots=["north_jade","north_lane","north_air"]
 			if "press_cost" in w.args:shots=["parts_press","parts_vise","parts_pickup"]
 			if "slab_cost" in w.args:shots=["slab_vale","slab_turn","slab_north","slab_side","slab_foot"]
 			if "stock_cost" in w.args:shots=["stock_entry","stock_walk","stock_bend"]
