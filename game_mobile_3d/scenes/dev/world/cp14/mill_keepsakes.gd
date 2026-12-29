@@ -38,9 +38,9 @@ static func _baker(k):
 	k.box(0,1.639,.158,.446,.351,.034,"396577",k.CLOTH)
 	k.box(0,1.124,.158,.725,.68,.034,"396577",k.CLOTH)
 	k.box(0,1.461,.18,.74,.067,.013,k.LINEN,k.CLOTH)
-	k.box(0,1.225,.189,.413,.186,.028,"bd6749",k.CLOTH)
+	k.box(0,1.225,.188,.413,.186,.028,"bd6749",k.CLOTH)
 	for y in [.851,.916]:k.box(0,y,.18,.723,.04,.012,k.LINEN,k.CLOTH)
-	H.cloth(k,2.28,-3.614,1.51,.77,"974032","e8ac6a")
+	H.cloth(k,2.18,-3.73,1.39,.704,"974032","e8ac6a")
 
 static func _pruitt(k):
 	# Pencil strokes on the jamb get higher over the years.
@@ -87,12 +87,12 @@ static func _raines(k):
 		k.box(x-.094,1.721-h,.16,.066,.15,.06,k.SILVER,k.METAL)
 	H.cloth(k,.005,3.827,1.321,1.503,"805041","b98653")
 	# Agility award beside a portrait on the dining room partition.
-	k.at(5.221,0.,.081)
-	H.frame(k,-.146,1.725,.875,.875,"d8bb89")
+	k.at(5.269,0.,.081)
+	H.frame(k,-.146,1.725,.797,.848,"d8bb89")
 	H.motif(k,-.146,1.737,.076,[".aa....aa...",".aaa..aaa...",".aaaaaaaa...",".aaabbaaa...",".acabbaca...",".aaabbbaa...","..abbbbbbb..","..abbbbbba..","..daabbb....","..dddda.....","..aaaab.....",".aaaaabb...."],{"a":"52332b","b":"f7ecd5","c":"efaf5d","d":"9e4434"})
-	for x in [.417,.568]:k.box(x,1.551,.027,.127,.431,.054,"395c97",k.CLOTH)
-	k.box(.493,1.829,.042,.361,.357,.084,"426db6",k.CLOTH,.042)
-	k.box(.493,1.829,.099,.22,.22,.036,"f4bc57",k.METAL,.014)
+	for x in [.385,.518]:k.box(x,1.551,.027,.127,.431,.054,"395c97",k.CLOTH)
+	k.box(.451,1.829,.042,.297,.316,.084,"426db6",k.CLOTH,.042)
+	k.box(.451,1.829,.099,.191,.191,.036,"f4bc57",k.METAL,.014)
 
 static func _dalton(k):
 	# Fresh washing goes here on the way in from the side yard.
@@ -117,24 +117,25 @@ static func _dalton(k):
 		k.box(x,top-.142-h*.5,.136,w,h,.124,c,k.CLOTH,.016)
 		for s in [-1.,1.]:
 			k.box(x+s*(w*.5+.069),top-.146-h*.308,.135,.138,.614*h,.107,c,k.CLOTH,.013)
+		k.box(x,top-.399-h*.5,.201,w-.139,.046,.009,"ceaa69",k.CLOTH)
 		k.box(x,top-.142-h*.5,.205,.046,h,.014,k.WALNUT,k.CLOTH)
 		for j in 3:k.box(x,top-.254-j*.214,.219,.069,.063,.015,k.HONEY,k.METAL)
 
 static func _wyatt(k):
 	# Three bunches tied upside down out of direct sunlight.
-	k.at(6.143,0.,.081)
-	H.hooks(k,1.823,2.222)
+	k.at(6.276,0.,.081)
+	H.hooks(k,1.662,2.13)
 	for i in 3:
-		var x=(i-1)*.532
+		var x=(i-1)*.544
 		var y=[1.653,1.488,1.586][i]
-		k.box(x,2.218,.125,.065,.068,.128,k.HONEY,k.WOOD)
-		k.box(x,(2.238+y)*.5,.158,.073,2.238-y,.067,"6d7940",k.CLOTH)
-		k.box(x,2.105,.158,.117,.079,.105,k.LINEN,k.CLOTH)
+		k.box(x,2.132,.125,.065,.068,.128,k.HONEY,k.WOOD)
+		k.box(x,(2.138+y)*.5,.158,.073,2.138-y,.067,"6d7940",k.CLOTH)
+		k.box(x,2.009,.158,.117,.079,.105,k.LINEN,k.CLOTH)
 		for j in 3:
-			var dx=(j-1)*.133
+			var dx=(j-1)*.122
 			k.box(x+dx*.5,y+.128,.154,.174,.078,.078,"769246",k.CLOTH)
-			k.box(x+dx,y+.048,.155,.055,.206,.058,"637239",k.CLOTH)
-			k.box(x+dx,y-.093+(j%2)*.073,.16,.141,.17,.132,["c08eaf","e3ad47","c96b46"][i],k.CLOTH,.013)
+			k.box(x+dx,y+.052,.155,.055,.218,.058,"637239",k.CLOTH)
+			k.box(x+dx,y-.077-(j%2)*.052,.164+(j%2)*.055,.141,.162,.147,["c08eaf","e3ad47","c96b46"][i],k.CLOTH,.013)
 	# Pressed asters with sample slips for the cutting beds outside.
 	k.at(1.341,0.,-2.678,90.)
 	H.frame(k,0,1.665,1.122,1.309,"ebd9b1")
