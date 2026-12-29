@@ -27,6 +27,7 @@ func build(plan):
 	if land.mode=="World" and "bare_hale" not in flags:preload("willow_rest.gd").new().install(p)
 	bridge(-46,-189,90,false)
 	bridge(654,24,0,false)
+	if land.redbud:preload("swing.gd").build(p)
 	if land.survey.has("quarry"):
 		preload("slate_gate.gd").build(p)
 		if "bare_tank" not in flags:preload("slate_wagon.gd").build(p)

@@ -155,6 +155,9 @@ func _ready():
 		PLACES["Ngô · Mercer Upland"]=[438.5,-304.5]
 		PLACES["Ngô · Mill Road"]=[383.,10.]
 		if valley.flora.corn_mat:PLACES["Ngô · Xem mẫu"]=[443.5,-304.5]
+		if valley.redbud:
+			PLACES["Camp Hemlock · Cầu Redbud"]=[770.,540.]
+			fronts["Camp Hemlock · Cầu Redbud"]=-1.3254
 		if valley.survey.has("canoe_trail"):
 			PLACES["Camp Hemlock · Bến canoe"]=[696.5,455.5]
 			fronts["Camp Hemlock · Bến canoe"]=1.14
@@ -310,7 +313,9 @@ const VIEWS=[
 	["Camp Hemlock · Laurel",750,[845.5,7.64,469.5,857.5,7.8,469.5]],
 	["Camp Hemlock · Vòng ghế",1050,[847.5,11.08,506.5,841.5,10.45,510.5]],
 	["Willow · Bơm nước",930,[-611.,16.58,393.,-616.5,20.45,400.5]],
-	["Willow · Vườn ong",930,[-595.,9.58,584.,-599.,9.4,581.5]]
+	["Willow · Vườn ong",930,[-595.,9.58,584.,-599.,9.4,581.5]],
+	["Redbud · Qua khe suối",930,[792.,9.,562.,770.,10.,540.]],
+	["Redbud · Đường vào trại",1050,[745.,12.13,565.,760.,12.,550.]]
 ]
 func choose_lens(index:int):
 	if index<5:
@@ -353,6 +358,7 @@ func spawn_height(x,z):
 		if abs(x+150)<36 and abs(z+16)<35:y=.28
 		if x>=695. and x<=704.3 and valley.survey.has("canoe_trail"):
 			y=preload("hemlock_pier.gd").floor_at(x,z,y)
+		if valley.redbud and absf(x-770.)<24.:y=preload("swing.gd").floor_at(x,z,y)
 		if absf(x+474.)<3.:y=preload("pond_walk.gd").deck_height(x,z,y)
 	return y
 

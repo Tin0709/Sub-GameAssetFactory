@@ -113,6 +113,8 @@ static func cell_path(version:String)->String:
 			return alternate
 	return path
 
+var redbud=false
+
 func setup(version:String):
 	mode=version
 	var path=DIR+("fork" if version=="World" else "trial")
@@ -130,6 +132,8 @@ func setup(version:String):
 		park.shader.code="#define FORK_FIELD\n"+mat.shader.code
 	land=read()
 	top=read().to_float32_array()
+	redbud=mode=="World" and survey.has("canoe_trail") and "bare_swing" not in OS.get_cmdline_user_args()
+	if redbud:preload("swing.gd").tread(self)
 	var noise:=PackedByteArray()
 	var rng=RandomNumberGenerator.new()
 	rng.seed=199607

@@ -311,6 +311,17 @@ const MILL_BLOCK={
 	"pit_face":[730.,3.,-305.,792.,6.,-278.],
 	"pit_shelf":[748.,9.,-295.,768.,0.,-326.],
 	"pit_west":[704.,.61,-282.,703.,0.,-303.],
+	"swing_mid":[770.,.78,540.],
+	"swing_walk":[766.,12.28,544.,786.,12.2,524.],
+	"swing_air":[746.,88.,610.,772.,7.,537.],
+	"swing_creek":[792.,9.,562.,770.,10.,540.],
+	"swing_rim":[730.,25.,542.,774.,9.,535.],
+	"swing_gate":[745.,12.13,565.,760.,12.,550.],
+	"swing_toe":[747.,.78,563.],
+	"swing_camp":[798.,12.,513.,780.,10.,530.],
+	"swing_join":[738.,12.1,563.,748.,11.6,561.],
+	"swing_side":[784.,15.,554.,770.,11.,540.],
+	"swing_base":[772.,-1.,543.,774.,10.,535.],
 	"hale_hill":[-686.,29.,700.,-697.,13.,719.],
 	"hale_gate":[-696.5,14.17,709.,-696.5,14.,715.],
 	"hale_lane":[-686.,13.93,709.,-698.,14.,717.],
@@ -3917,6 +3928,7 @@ func measure(w,path):
 		if "curb_speed" in w.args:shots=["post","walk","high","cross","mail"]
 		if "mill_cost" in w.args:
 			shots=["corner","rear","parking","front","walk","bay"]
+			if "swing_cost" in w.args:shots=["swing_air","swing_creek","swing_gate","swing_toe","swing_camp"]
 			if "hale_cost" in w.args:shots=["hale_lane","hale_gate","hale_hill","hale_jade","hook_curve"]
 			if "pit_cost" in w.args:shots=["pit_air","pit_face","pit_launch","pit_lip","pit_jade"]
 			if "tank_cost" in w.args:shots=["haul_jade","tank_door","tank_low","tank_back","tank_far"]
