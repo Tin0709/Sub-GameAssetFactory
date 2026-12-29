@@ -7,6 +7,7 @@ const DEBRIS_SHADER := preload("res://materials/mechanic_lab_rocket_debris.gdsha
 const WAVE_LIFT := 0.32
 const LABEL := "Rocket Jumper"
 const FLIGHT_SPEED := 30.0
+const FLIGHT_RANGE := 24.0
 const WAVE_BOUNDS := 4.2
 const NOSE_LENGTH := 0.52
 # Mesh and rigid-arm solver share local grip centers (Y along the barrel).
@@ -526,7 +527,7 @@ func _downhill_contact(target: Zombie, origin: Vector3, tip: Vector3, direction:
     var time := offset.length_squared() / (sqrt(b * b + speed_sq * offset.length_squared()) + b)
     return point - lane * minf(closing * time, along * 0.8)
 
-# Only automatic fire can lead a crossing runner. Estimate the facing
+# Only auto-aim can lead a crossing runner. Estimate the facing
 # before the pose is applied, then solve from the actual tube at release.
 func crossing_point(target: Zombie, tip: Vector3) -> Vector3:
     if target == null or not target.is_on_floor() or target.is_on_wall():
@@ -544,7 +545,7 @@ func crossing_point(target: Zombie, tip: Vector3) -> Vector3:
     var a := FLIGHT_SPEED * FLIGHT_SPEED - speed_sq
     var b := offset.dot(velocity)
     var time := (b + sqrt(b * b + a * offset.length_squared())) / a
-    if time * FLIGHT_SPEED > 24.0:
+    if time * FLIGHT_SPEED > FLIGHT_RANGE:
         return Vector3.INF
     var predicted := center + velocity * time
     var space := get_world_3d().direct_space_state
@@ -569,7 +570,7 @@ func launch(origin:Vector3,tip:Vector3,direction:Vector3,id:int,barrel_axis := V
     _wave_age = 0.0
     age=0.
     elapsed=0.
-    distance_left=24.
+    distance_left=FLIGHT_RANGE
     detonated=false
     set_physics_process(true)
     var live=actors()
@@ -596,8 +597,8 @@ func launch(origin:Vector3,tip:Vector3,direction:Vector3,id:int,barrel_axis := V
         explode(close,live)
     else:
         # Converge to the reticle at the first visible target, then fly freely.
-        var aim=cast(space,origin,origin+direction*24.,live)
-        var dest:Vector3=aim.get("position",origin+direction*24.)
+        var aim=cast(space,origin,origin+direction*FLIGHT_RANGE,live)
+        var dest:Vector3=aim.get("position",origin+direction*FLIGHT_RANGE)
         var target := aim.get("collider") as Zombie
         if target != null:
             var predicted := crossing_point(target, tip) if target == assisted else Vector3.INF

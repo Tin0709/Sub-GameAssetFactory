@@ -65,6 +65,7 @@ var action := ""
 var held := false
 var _pressed := false
 var _track_shot := false
+var _lead_yaw := INF
 var _cooldown := 0.0
 var _shot_age := INF
 var _pulse_frame := 0
@@ -342,6 +343,7 @@ func release_inputs() -> void:
 	_last_lane_point = Vector3.INF
 	# Stop steering immediately, but finish recoil and the mechanical cycle.
 	_track_shot = false
+	_lead_yaw = INF
 	if action == "aim":
 		action = ""
 
@@ -447,6 +449,7 @@ func advance(actor, delta: float) -> void:
 			_pulse_seconds = minf(interval, float(profile.pulse_frames) / profile.clips.fire.fps)
 			_cycle_cue = 0
 			_track_shot = true
+			_lead_yaw = INF
 			firing = true
 			_pressed = false
 			ammo -= 1
@@ -463,6 +466,8 @@ func advance(actor, delta: float) -> void:
 			frame = profile.tail_frame + (_shot_age - _pulse_seconds) * profile.clips.fire.fps
 		else:
 			action = "aim" if actor.combat_requested else ""
+		if actor.combat_requested:
+			_lead_yaw = INF
 		if action == "fire" and _track_shot and not actor.combat_requested:
 			if _target_tick != Engine.get_physics_frames():
 				_target = _zombies.track_bow_aim(REACH, actor.velocity)
@@ -477,6 +482,12 @@ func advance(actor, delta: float) -> void:
 						diff = predicted - actor.global_position
 						assisted = locked
 				var yaw := atan2(diff.x, diff.z)
+				# Keep the launch pose through the recoil crest. A second animation
+				# sample in this same tick must not undo the lead before drawing.
+				if assisted != null:
+					_lead_yaw = yaw
+				elif is_finite(_lead_yaw) and _shot_age < 0.16:
+					yaw = lerp_angle(_lead_yaw, yaw, smoothstep(0.045, 0.16, _shot_age))
 				actor.visual.rotation.y = yaw if firing else rotate_toward(actor.visual.rotation.y, yaw, actor.ground_turn_rate * delta)
 				if actor.hybrid_motion != null:
 					actor.hybrid_motion.facing.reset(actor.visual.rotation.y)

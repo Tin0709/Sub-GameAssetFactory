@@ -50,15 +50,41 @@ func run():
 			move_actor(actor, stride)
 		if not actor.is_on_floor() or absf(actor.global_position.x - at.x) > 0.001:
 			failed.append([trial, "setup"])
+		if trial == 9:
+			# A low post in the predicted lane, then another across the
+			# runner's path. Neither blocks the original centre line.
+			var source: Vector3 = p.global_position + Vector3.UP * 1.25
+			var lead: Vector3 = r.rocket.crossing_point(actor, source)
+			if not lead.is_finite():
+				failed.append([trial, "clear lane"])
+			else:
+				var wall := StaticBody3D.new()
+				var shape := CollisionShape3D.new()
+				var box := BoxShape3D.new()
+				box.size = Vector3(0.4, 2.0, 0.4)
+				shape.shape = box
+				wall.add_child(shape)
+				lab.add_child(wall)
+				for start in [source, actor.combat_center()]:
+					wall.global_position = start.lerp(lead, 0.5)
+					await physics_frame
+					if r.rocket.crossing_point(actor, source).is_finite():
+						failed.append([trial, "covered lead", start])
+				wall.queue_free()
+				await physics_frame
 		p.attack(true)
 		await physics_frame
 		p.attack(false)
 		var rocket = r.rocket
 		var heading: Vector3 = rocket.heading
-		var yaw_error := rad_to_deg(heading.slide(Vector3.UP).angle_to(p.visual.global_basis.z.slide(Vector3.UP)))
+		var yaw_error := rad_to_deg(heading.slide(Vector3.UP).angle_to(r.mount.global_basis.y.slide(Vector3.UP)))
+		if not manual and yaw_error > (9.0 if distance < 6.0 else 4.0):
+			failed.append([trial, "muzzle yaw", yaw_error])
+		var last_tip: Vector3 = rocket.cursor
 		var ticks := 0
 		var previous: Vector3 = actor._live_collision.global_position
 		while not rocket.detonated and ticks < 54:
+			last_tip = rocket.cursor
 			previous = actor._live_collision.global_position
 			move_actor(actor, stride)
 			await physics_frame
@@ -67,10 +93,11 @@ func run():
 				failed.append([trial, "steering"])
 				break
 		var dims: Vector2 = actor.contact_capsule_dimensions()
-		var offset: Vector3 = rocket.cursor - previous
+		var phase: float = last_tip.distance_to(rocket.cursor) * Engine.physics_ticks_per_second / rocket.FLIGHT_SPEED
+		var offset: Vector3 = rocket.cursor - previous.lerp(actor._live_collision.global_position, phase)
 		offset.y -= clampf(offset.y, -dims.y, dims.y)
 		var error := absf(offset.length() - dims.x)
-		var contact: bool = rocket.detonated and actor._hit_index == 1 and error <= stride.length() / 60.0 + 0.002
+		var contact: bool = rocket.detonated and actor._hit_index == 1 and error <= 0.002
 		print("CROSS ", [trial, distance, stride.x, ticks, heading.x, yaw_error, actor._hit_index, error])
 		if manual:
 			if heading.x * sign_x > 0.1 or contact: failed.append([trial, "manual steering"])
