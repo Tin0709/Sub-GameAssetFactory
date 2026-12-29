@@ -1,6 +1,15 @@
 extends "../hall_house.gd"
 ## Keep the upper storey, independent roof fade and furniture slots.
+var original_layout="--prior-aisles" in OS.get_cmdline_user_args()
+
 func at(x,y,z,angle:=0.)->void:
+	if not original_layout:
+		# The book and mug remain on their own tables. Do not narrow
+		# the hallway or move the sofa under the window.
+		if layer=="decor" and furnishing_slot=="lounge" and is_equal_approx(x,2.47-width) and is_equal_approx(z,2.39):
+			x+=.304
+		if layer=="decor_up" and address=="Ridge-7" and furnishing_slot=="spare" and is_equal_approx(x,width-2.44):
+			x-=.273
 	super.at(x,y,z,snappedf(angle,90.) if layer in ["outside","story"] else angle)
 
 # Rowe has a partition where the other houses have an open kitchen.

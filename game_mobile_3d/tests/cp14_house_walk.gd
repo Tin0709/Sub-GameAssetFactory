@@ -165,9 +165,12 @@ func itinerary(id,b):
 	elif id in b.STREET_KITCHENS:
 		path.append_array([[1.45,2.44,"table"],[1.01,.74],[1.78,-.04],[1.94,-z*.39,"lounge"],[1.78,-.04],[1.01,.74]])
 	else:
-		path.append_array([[1.01,.74],[1.78,-.04],[1.94,-z*.39,"kitchen"]])
+		# Walk down the middle of the service aisle instead of scraping
+		# the chair backs on the two narrow tenant-house plans.
+		var lane=1.773 if id in ["Mill-3","Elm-2"] else 1.94
+		path.append_array([[1.01,.74],[1.78,-.04],[lane,-z*.39,"kitchen"]])
 		if id in b.GALLEYS:
-			path.append_array([[1.91,1.26-z],[2.14,-z],[2.14,-z-2.49,"yard",-1],[2.14,-z],[1.91,1.26-z]])
+			path.append_array([[lane,1.26-z],[2.14,-z],[2.14,-z-2.49,"yard",-1],[2.14,-z],[lane,1.26-z]])
 		path.append_array([[1.78,-.04],[1.01,.74],[.72,2.72,"lounge"]])
 	path.append_array([[-.28,front],[x,z-1.],[x,z+1.]])
 	entrance.reverse()

@@ -1,7 +1,38 @@
 extends "../homestead.gd"
 const Outdoor=preload("../backyard.gd")
 # Snap inherited yard placements before generating geometry, shadows and hits.
+var original_layout="--prior-aisles" in OS.get_cmdline_user_args()
+
+# Move each whole assembly before creating any of its meshes, slots or
+# colliders. Leave the CP11 sources and the approved furniture intact.
+func dining()->void:
+	var old=frame
+	if not original_layout:
+		# Clear the pulls along the east counter. Keep a second lane
+		# on the bathroom side for the rear service door.
+		match address:
+			"Mill-3":frame.origin.x-=.315
+			"Elm-2":frame.origin.x-=.283
+			"Ridge-0":frame.origin.x-=.375
+	super.dining()
+	frame=old
+
+func wardrobe()->void:
+	var old=frame
+	if not original_layout and address in ["Ridge-1","Ridge-4"]:
+		# In these two short front bedrooms the bed foot was opposite
+		# the pulls. Turn the open side of the aisle into dressing space.
+		frame.origin.x=-3.44 if address=="Ridge-1" else -4.512
+	super.wardrobe()
+	frame=old
+
 func at(x,y,z,angle:=0.)->void:
+	if not original_layout and address=="Ridge-4" and layer=="decor":
+		# Leave an approach to the window sofa. The mug follows the table.
+		if furnishing_slot=="sunroom" and is_equal_approx(x,-5.61):x=-5.215
+		if furnishing_slot=="sunroom_armchair":
+			x=-3.894
+			angle=-90.
 	# Keep the Foster aid crate beside the entrance, clear of both
 	# the raised brick planter and the pedestrian path.
 	if address=="Park-4" and layer=="story" and is_equal_approx(x,entrance-2.02):
