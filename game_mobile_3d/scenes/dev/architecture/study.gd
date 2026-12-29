@@ -116,6 +116,10 @@ func toggle_fps()->void:
 	if saved_fps>=0:apply_budget()
 	panel.queue_redraw()
 
+func wake_camera()->void:
+	active_until=Time.get_ticks_msec()+600
+	if saved_fps>=0:apply_budget()
+
 func frame_budget()->int:
 	if not foreground:return BACKGROUND_FPS
 	if workbench and workbench.inspector and workbench.inspector.view.auto:return active_fps

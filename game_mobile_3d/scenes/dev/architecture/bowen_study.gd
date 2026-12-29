@@ -30,6 +30,7 @@ var flight=preload("lab_flight.gd").new()
 var flying:=false
 var flight_button:Button
 var return_angles:=Vector2.ZERO
+var return_pivot:=Vector3.ZERO
 var help:Label
 var trees=[]
 
@@ -208,17 +209,18 @@ func shot(i):
 	_update_camera()
 
 func toggle_flight():
+	lab.wake_camera()
 	flying=not flying
 	if flying:
 		return_angles=Vector2(yaw,pitch)
+		return_pivot=pivot
 		for i in Shots.size():tabs[i].disabled=false
 		flight_button.text="Dừng bay · G"
 		flight_hint()
 	else:
-		var center=pivot
 		var radius=distance
 		shot(mode)
-		pivot=center
+		pivot=return_pivot
 		distance=radius
 		yaw=return_angles.x
 		pitch=return_angles.y
@@ -247,7 +249,7 @@ func _unhandled_input(e):
 		if flight.scroll(e):flight_hint()
 		var angles=flight.look(e,yaw,pitch)
 		yaw=angles.x
-		pitch=angles.y
+		pitch=clampf(angles.y,.015,1.569)
 		return
 	if mode==5:return
 	if e is InputEventMouseButton and e.pressed:
@@ -271,18 +273,11 @@ func _physics_process(_delta):
 	player.requested_run=Input.is_key_pressed(KEY_SHIFT)
 
 func _update_camera():
-	if flying:
-		camera.rotation=Vector3(-pitch,yaw,0.)
-		home.observe(camera.position,false,false,false,0.,true,camera.position)
-		lights.focus(camera.position,true,0,1.-smoothstep(330.,460.,HOURS[time_index])*(1.-smoothstep(1000.,1230.,HOURS[time_index])))
-		for tree in trees:
-			tree[2].cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY if camera.position.distance_to(tree[0])<tree[1]*.86 else GeometryInstance3D.SHADOW_CASTING_SETTING_ON
-		return
-	if mode==5:
+	if mode==5 and not flying:
 		pivot=player.showcase_display_position()+Vector3.UP*.36
 	camera.position=pivot+Vector3(0,sin(pitch),cos(pitch)).rotated(Vector3.UP,yaw)*distance
 	camera.look_at(pivot,Vector3.UP)
-	home.observe(player.position,mode==5,false,false,distance,false,camera.position)
+	home.observe(pivot if flying else player.position,mode==5,false,false,distance,false,camera.position)
 	lights.focus(pivot,true,0,1.-smoothstep(330.,460.,HOURS[time_index])*(1.-smoothstep(1000.,1230.,HOURS[time_index])))
 	for tree in trees:
 		var delta=tree[0]-pivot
@@ -292,6 +287,8 @@ func _update_camera():
 
 func _process(_dt):
 	if flying and lab.foreground:
-		camera.position=(camera.position+flight.step(_dt,yaw)).clamp(Vector3(-72.,.24,-72.),Vector3(72.,70.,72.))
-	if flying or mode==5:lab.active_until=Time.get_ticks_msec()+150
+		# Move the framing point and the camera together, without changing zoom.
+		pivot+=flight.step(_dt,yaw)
+		pivot=pivot.clamp(Vector3(-58.,.12-distance*sin(pitch),-58.),Vector3(58.,55.,58.))
+	if flying or mode==5:lab.active_until=Time.get_ticks_msec()+600
 	_update_camera()

@@ -450,6 +450,7 @@ func lighting()->void:
 
 func start_flight():
 	if not flight_return.is_empty():return
+	lab.wake_camera()
 	flight_return={"lens":lens,"eyes":eyes,"target":target,"pitch":pitch,"orbit":orbit,"zoom":zoom,"shot":review.shot}
 	# Fly by translating the active view. Preserve its projection, scale,
 	# camera arm and lighting, even when starting overhead or following Jade.
@@ -460,6 +461,7 @@ func start_flight():
 
 func stop_flight():
 	if flight_return.is_empty():return
+	lab.wake_camera()
 	lens=flight_return.lens
 	eyes=flight_return.eyes
 	target=flight_return.target
@@ -718,7 +720,9 @@ func _process(dt:float)->void:
 	var input:=Input.get_vector("move_left","move_right","move_forward","move_backward")
 	if input.is_zero_approx():return
 	var move:=Vector3(input.x,0,input.y).rotated(Vector3.UP,orbit)
-	target+=move*dt*(6. if lens==2 else view.size*.49)
+	var speed:=6. if lens==2 else view.size*.49
+	if lab.workbench and home():speed=lab_flight.travel_speed()
+	target+=move*dt*speed
 	target.x=clampf(target.x,-210. if plan.campus_pad else -113. if plan.review_pad else -98.,418. if plan.country else 218. if plan.east_exit else 98.)
 	target.z=clampf(target.z,-138. if plan.country else -98.,127. if plan.country else 98.)
 	if lens==2 and plan.country and target.x>100.:
@@ -851,7 +855,7 @@ func handle(event:InputEvent)->void:
 			if not event.button_mask&MOUSE_BUTTON_MASK_RIGHT:return
 			var angles=lab_flight.look(event,orbit,pitch)
 			orbit=angles.x
-			pitch=angles.y
+			pitch=maxf(.015,angles.y) if flight_return.has("arm") else angles.y
 			frame_view()
 			return
 		if event is InputEventKey and event.keycode in [KEY_Q,KEY_E]:return

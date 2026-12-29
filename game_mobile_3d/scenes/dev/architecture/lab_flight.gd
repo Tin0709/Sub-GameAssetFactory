@@ -8,7 +8,10 @@ func step(dt:float,yaw:float)->Vector3:
 	var up:=Input.is_key_pressed(KEY_SPACE) or Input.is_key_pressed(KEY_E)
 	var down:=Input.is_key_pressed(KEY_SHIFT) or Input.is_key_pressed(KEY_Q)
 	var axis:=Vector3(input.x,float(up)-float(down),input.y).rotated(Vector3.UP,yaw)
-	return axis*minf(dt,.05)*speed*(2. if Input.is_key_pressed(KEY_CTRL) else 1.)
+	return axis*dt*travel_speed()
+
+func travel_speed()->float:
+	return speed*(2. if Input.is_key_pressed(KEY_CTRL) else 1.)
 
 func scroll(event:InputEvent)->bool:
 	if event is InputEventMouseButton and event.pressed and event.button_index in [MOUSE_BUTTON_WHEEL_UP,MOUSE_BUTTON_WHEEL_DOWN]:
