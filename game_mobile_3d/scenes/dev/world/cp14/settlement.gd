@@ -56,7 +56,9 @@ func build(p,layout:Dictionary)->void:
 	p.community=at["Mill-M"]
 	assert(at.size()==92 and at.size()==plots.size(),"Incomplete CP14 building catalogue")
 	var edge=0. if "round_hole" in flags else .724
-	for m in [p.market,p.station]:m.mat.set_shader_parameter("player_edge",edge)
+	for m in [p.market,p.station]:
+		m.mat.set_shader_parameter("player_edge",edge)
+		m.mat.set_shader_parameter("night",0.)
 	for m in p.homes+p.pool:m.param("player_edge",edge)
 	_fieldmaster(p)
 
