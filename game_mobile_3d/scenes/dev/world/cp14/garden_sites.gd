@@ -5,14 +5,19 @@ const Oak=preload("oak_gardens.gd")
 const Mill=preload("mill_gardens.gd")
 const Laurel=preload("laurel_gardens.gd")
 const Elm=preload("elm_gardens.gd")
+const Park=preload("park_gardens.gd")
 const SITES={"Oak-1":Bowen,"Oak-2":Oak,"Oak-3":Oak,
 	"Oak-4":Oak,"Oak-5":Oak,"Oak-6":Oak,
 	"Mill-0":Mill,"Mill-1":Mill,"Mill-2":Mill,"Mill-3":Mill,"Mill-4":Mill,
 	"Laurel-0":Laurel,"Laurel-1":Laurel,"Laurel-2":Laurel,"Laurel-3":Laurel,"Laurel-4":Laurel,
 	"Elm-0":Elm,"Elm-1":Elm,"Elm-2":Elm,"Elm-3":Elm,"Elm-4":Elm,
-	"Elm-5":Elm,"Elm-6":Elm,"Elm-7":Elm,"Elm-8":Elm,"Elm-9":Elm}
+	"Elm-5":Elm,"Elm-6":Elm,"Elm-7":Elm,"Elm-8":Elm,"Elm-9":Elm,
+	"Park-1":Park,"Park-2":Park,"Park-3":Park,"Park-4":Park,
+	"Six-1":Park,"Six-2":Park,"Six-3":Park,"Six-4":Park}
 
 static func curb_for(id):
+	if id.begins_with("Park-"):return 19.
+	if id.begins_with("Six-"):return 17.
 	if id.begins_with("Elm-"):return [14.,14.,14.,14.,13.,13.,13.,13.,23.,22.][id.get_slice("-",1).to_int()]
 	if id.begins_with("Mill-"):return 18.
 	if id in ["Oak-4","Oak-5","Oak-6"]:return 17.
