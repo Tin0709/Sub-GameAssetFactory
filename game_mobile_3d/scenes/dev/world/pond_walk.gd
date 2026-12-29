@@ -91,3 +91,57 @@ static func build(p):
 			p.box(2.493*s,-2.643,-15.92+j*.55,.322,.41,.113,joist)
 			p.box(2.493*s+j*.116,-2.397,-15.92,.222,.087,1.69,"ab7a54")
 		p.wall(2.493*s,-2.623,-15.92,.464,.454,1.69)
+	if "bare_tackle" not in OS.get_cmdline_user_args():
+		tackle(p,origin)
+
+# A cork-handled spinning rod on the outer post. All fittings share
+# the pier batch and remain outside the existing walking lanes.
+static func tackle(p,origin):
+	var steel="475956"
+	var enamel="a53625"
+	var ivory="ebd9ae"
+	p.frame=origin.translated_local(Vector3(2.493,-2.3535,-15.62))
+	p.box(0,.016,0,.303,.032,.546,"55352a")
+	p.box(0,.103,0,.342,.151,.578,enamel)
+	p.box(-.173,.099,0,.009,.057,.176,"91351d")
+	p.box(-.18,.103,0,.008,.036,.151,"dec18a")
+	p.box(0,.182,0,.35,.026,.588,"462f29")
+	p.box(0,.224,0,.36,.063,.601,ivory)
+	p.box(0,.264,0,.308,.024,.551,"d7bd8d")
+	for side in [-1,1]:
+		p.box(-.185,.178,.178*side,.026,.077,.064,steel)
+		p.box(-.2,.195,.178*side,.016,.022,.045,"d8ae63")
+		p.box(0,.306,.119*side,.047,.076,.035,steel)
+	p.box(0,.347,0,.053,.041,.275,"243739")
+	p.frame=origin.translated_local(Vector3(2.478,-2.3535,-16.192))
+	p.box(0,.047,0,.169,.094,.185,"547266")
+	p.box(0,.094,0,.181,.018,.197,"b0b498")
+	p.box(0,.105,0,.148,.007,.164,"352927")
+	p.box(.013,.126,.026,.082,.048,.082,ivory)
+	p.box(.013,.164,.026,.08,.036,.08,enamel)
+	p.box(.013,.192,.026,.022,.024,.022,ivory)
+	p.frame=origin.translated_local(Vector3(2.57,-2.4735,-17.083))
+	# Mount the clamp above the seat so even the butt clears it.
+	p.box(0,.032,0,.16,.064,.172,steel)
+	p.box(0,.189,0,.079,.271,.086,steel)
+	p.box(0,.26,0,.089,.046,.096,"cca458")
+	p.box(0,.353,0,.117,.091,.277,"293735")
+	p.frame=p.frame*Transform3D(Basis(Vector3.RIGHT,.33),Vector3(0,.387,0))
+	p.box(0,0,.187,.073,.073,.581,"bd8445")
+	p.box(0,0,.472,.081,.081,.051,steel)
+	p.box(0,0,-.571,.041,.041,.992,"214741")
+	p.box(0,0,-1.485,.026,.026,.86,"45575a")
+	for offset in [.057,-.116,-.978,-1.884]:
+		p.box(0,0,offset,.05,.05,.045,"daba69")
+	p.box(0,-.057,-.215,.041,.106,.058,steel)
+	p.box(0,-.121,-.211,.132,.117,.11,"a49779")
+	p.box(0,-.121,-.289,.105,.104,.054,"213839")
+	p.box(-.092,-.121,-.206,.064,.037,.037,"cf9b57")
+	var tip=p.frame*Vector3(0,0,-1.91)
+	p.frame=Transform3D(Basis.IDENTITY,Vector3(tip.x,-2.,tip.z))
+	p.box(0,.004,0,.094,.094,.094,ivory)
+	p.box(0,.076,0,.091,.054,.091,"d44320")
+	p.box(0,.126,0,.025,.054,.025,ivory)
+	var line=tip.y+2.-.15
+	p.box(0,.15+line*.5,0,.009,line,.009,"8d967f")
+	p.frame=origin

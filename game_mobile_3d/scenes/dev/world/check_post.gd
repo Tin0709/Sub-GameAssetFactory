@@ -84,6 +84,9 @@ func round_trip(w,b,player,key,route,index_route):
 			w.street.zoom=.49
 			w.street.orbit=b.rotation.y+.41+phase*PI
 		var index=index_route*100
+		var tread_mask=0
+		var wet=0
+		var max_gap=0.
 		for v in route:
 			var dest=b.to_global(Vector3(v.x,0,v.y))
 			var arrived=false
@@ -97,6 +100,16 @@ func round_trip(w,b,player,key,route,index_route):
 					break
 				player.requested_direction=d.normalized()
 				await physics_frame
+				if key=="Pond-F":
+					var dock=preload("pond_walk.gd")
+					var feet=player.position
+					var run=feet.z-dock.CENTER.y
+					if run>=3.904 and run<dock.HEAD:
+						tread_mask|=1<<floori((run-3.904)/dock.RUN)
+					if run>=3.904:
+						var gap=absf(feet.y-w.spawn_height(feet.x,feet.z))
+						max_gap=maxf(max_gap,gap)
+						if w.wading.active or w.submerged(feet.x,feet.z):wet+=1
 			if not arrived:
 				print(key," BLOCKED ",phase," ",v," from ",b.to_local(player.position))
 				failed=true
@@ -127,5 +140,10 @@ func round_trip(w,b,player,key,route,index_route):
 				failed=true
 				return
 		player.scripted_input=false
+		if key=="Pond-F":
+			print("DOCK ",phase," treads ",tread_mask," wet frames ",wet," peak height difference ",max_gap)
+			if wet!=0 or tread_mask!=(1<<preload("pond_walk.gd").LENGTH)-1 or max_gap>.42:
+				failed=true
+				return
 		print(key," WALK ",phase," ",route.size()," points")
 		route.reverse()
