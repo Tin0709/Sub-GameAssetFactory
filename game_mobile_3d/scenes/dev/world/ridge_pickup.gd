@@ -8,8 +8,6 @@ func install(p):
 	joint_span=4
 	joint_origin=Vector3(2.,1.,2.)
 	begin()
-	# Use local contact coordinates instead of the supermarket volume.
-	mat.set_shader_parameter("residence",true)
 	mat.set_shader_parameter("contact_origin",joint_origin)
 	mat.set_shader_parameter("contact_scale",Vector3(.25,1./12.,.25))
 	layer="walls"

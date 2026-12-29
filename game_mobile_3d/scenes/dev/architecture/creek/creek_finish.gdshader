@@ -176,9 +176,11 @@ float occ(vec3 a){
 		uv=(a+vec3(15.,1.,11.))/vec3(24.,12.,24.);
 	}else if(tenant>0){
 		uv=(a+vec3(9.,1.,9.))/vec3(18.,12.,18.);
+	}else if(contact_scale.x>0.){
+		// Standalone outdoor kits also bake a compact local joint volume.
+		uv=(a+contact_origin)*contact_scale;
 	}else if(residence){
-		if(contact_scale.x>0.)uv=(a+contact_origin)*contact_scale;
-		else uv=textureSize(joints,0).x==144 ? (a+vec3(12.,1.,12.))/vec3(24.,12.,24.) : (a+vec3(18.,1.,10.))/vec3(36.,12.,36.);
+		uv=textureSize(joints,0).x==144 ? (a+vec3(12.,1.,12.))/vec3(24.,12.,24.) : (a+vec3(18.,1.,10.))/vec3(36.,12.,36.);
 	}
 	return texture(joints,uv).r;
 }
