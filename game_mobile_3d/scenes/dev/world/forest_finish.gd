@@ -313,9 +313,11 @@ func air_ready(ready,error):
 func nearby_windows():
 	if not level.valley:return
 	var c:Camera3D=level.camera
-	if c.projection!=Camera3D.PROJECTION_ORTHOGONAL:return
+	var fixed=level.lens_id==0 and level.street.fixed_jade
+	if not fixed and c.projection!=Camera3D.PROJECTION_ORTHOGONAL:return
 	var view=c.global_transform
 	var half=c.get_camera_projection().get_viewport_half_extents()
+	if fixed:half*=level.street.FIXED_ARM/c.near
 	if last_window.distance_squared_to(view.origin)<25. and facing.distance_squared_to(view.basis.z)<.0016 and size_seen.is_equal_approx(half):return
 	last_window=view.origin
 	facing=view.basis.z

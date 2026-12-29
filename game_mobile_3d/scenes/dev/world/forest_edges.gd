@@ -33,17 +33,23 @@ const FEATHER="""
  }
 """
 
+# Convert Jade's eye-space depth to the vertical span used by both canopy passes.
+static func walk_span(camera:Camera3D,pos:Vector3)->float:
+	if camera.projection==Camera3D.PROJECTION_ORTHOGONAL:return camera.size
+	var depth:=camera.global_basis.z.dot(camera.global_position-pos)
+	return 2.*depth*tan(deg_to_rad(camera.fov)*.5)
+
 func follow(camera:Camera3D,pos:Vector3,lead:Vector3,enabled_here:bool,stronger:=true):
 	if not enabled_here and window==Vector4.ZERO:return
 	var band=Vector4.ZERO
 	var code=0.
-	if enabled_here and camera.projection==Camera3D.PROJECTION_ORTHOGONAL:
+	if enabled_here:
 		var size=camera.get_viewport().get_visible_rect().size
 		if size.x>0. and size.y>0.:
 			var uv=camera.unproject_position(pos)/size
 			var axes=camera.global_basis.transposed()
 			var spine=axes*Vector3.UP*1.72
-			band=Vector4(uv.x,uv.y,camera.size,-spine.y)
+			band=Vector4(uv.x,uv.y,walk_span(camera,pos),-spine.y)
 			# Two eleven-bit signed offsets share the unused top field.
 			var arm=axes*lead.limit_length(1.06)
 			code=roundf(arm.x*900.)+1024.+2048.*(roundf(-arm.y*900.)+1024.)

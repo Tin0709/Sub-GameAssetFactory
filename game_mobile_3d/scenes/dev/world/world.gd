@@ -558,6 +558,8 @@ func set_camera(which):
 	tick=1.
 	if minimap:minimap.visible=which!=4
 	if speed_panel:speed_panel.visible=which<2
+	if compact and street.plan.station.cover is preload("finch_cover.gd"):
+		street.plan.station.cover.fixed_follow=which==0 and street.fixed_jade
 	if lens_menu:lens_menu.select(5 if which==0 and street.fixed_jade else which)
 	street.player.set_physics_process(which<2)
 	street.actor.visible=which==0

@@ -4,6 +4,7 @@ extends "res://scenes/dev/architecture/creek/cover.gd"
 var eye:Camera3D
 var screened:=false
 var project_roof:=true
+var fixed_follow:=false
 
 func bind(shop,view):
 	eye=view
@@ -22,11 +23,11 @@ func crosses(foot:Vector3)->bool:
 	if super.crosses(foot):
 		screened=false
 		return true
-	if not project_roof or absf(foot.x)>36. or absf(foot.z)>36. or eye.projection!=Camera3D.PROJECTION_ORTHOGONAL:
+	if not project_roof or absf(foot.x)>36. or absf(foot.z)>36. or (not fixed_follow and eye.projection!=Camera3D.PROJECTION_ORTHOGONAL):
 		screened=false
 		return false
 	# Finch faces south (+Z). Project the full silhouette from shoes to
-	# crown along the actual orthographic rays. Separate hysteresis keeps
+	# crown along the central view ray. Separate hysteresis keeps
 	# the physical footprint (used by the atlas) unchanged.
 	var ray=eye.global_basis.z
 	if ray.y<=.01:
