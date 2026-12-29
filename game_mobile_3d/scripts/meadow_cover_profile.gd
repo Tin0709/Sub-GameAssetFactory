@@ -48,6 +48,7 @@ extends Resource
 @export var crown_clouds:=false
 ## Linear leaf reflectance multiplier at high daylight. Neutral for other maps.
 @export var midday_leaf_gain:=Vector3.ONE
+@export_range(0.,1.,.01) var blade_tip_sun:=0.
 
 func leaf_gain(hour:float)->Vector3:
 	var weight:=smoothstep(6.,10.,hour)*(1.-smoothstep(14.,18.,hour))

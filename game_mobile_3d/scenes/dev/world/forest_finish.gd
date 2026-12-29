@@ -151,6 +151,7 @@ func refresh_grass_shade():
 	var key=Vector4(axis.x,axis.y,axis.z,amount) if amount>0. else Vector4.ZERO
 	for blade in viewer.shade_receivers:
 		blade.set_shader_parameter("grass_self_shade",key)
+		blade.set_shader_parameter("blade_tip_sun",level.valley.cover_profile.blade_tip_sun if level.valley.cover_profile else 0.)
 		blade.set_shader_parameter("blade_sky_gain",1.+1.35*level.understory_sky*smoothstep(.24,.74,axis.y) if amount>0. else 1.)
 	# One projected footprint per light update. Fade at grazing incidence
 	# instead of letting the shadow run into a neighbouring step.

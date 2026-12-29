@@ -23,6 +23,7 @@ varying float study_tip_weight;
 // xyz points toward the daylight key. Keep the sky, lamp and other
 // directional lights independent of the projected blade cover.
 uniform float blade_sky_gain : hint_range(0.0, 2.35) = 1.0;
+uniform float blade_tip_sun : hint_range(0.0, 1.0) = 0.0;
 uniform vec4 grass_self_shade = vec4(0.0);
 uniform vec4 meadow_lamp = vec4(0.0);
 #endif
@@ -204,6 +205,9 @@ void light(){
 			vec3 absorbed = mix(vec3(.13, .09, .01), vec3(.59, .47, .24), low);
 			absorbed = mix(absorbed, vec3(.76, .48, .04), shelter);
 			diffuse_color *= vec3(1.0) - absorbed * grass_self_shade.w;
+			// Warm exposed tips only. Reuse cloud and shadow visibility.
+			float tip_sun = blade_tip_sun * grass_self_shade.w * study_tip_weight * (1.0 - shelter);
+			diffuse_color *= vec3(1.0) + vec3(1.0, .53, .14) * tip_sun;
 		}
 #endif
 		if (tinted_grass && gaf_turf_shade_key.w > 0.0) {
