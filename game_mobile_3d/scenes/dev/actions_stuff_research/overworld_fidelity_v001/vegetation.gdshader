@@ -22,6 +22,9 @@ varying vec3 foliage_world;
 uniform bool tinted_grass=false;
 #ifdef GAF_GRASS_GRAZING
 uniform float grass_grazing : hint_range(0.,1.) = 0.;
+#ifdef GAF_GRASS_GRAZING
+uniform float grass_samples = 0.;
+#endif
 #endif
 #ifdef GAF_REFERENCE_GRASS_LIGHTING
 #include "res://materials/world_map_replay_bounce.gdshaderinc"
@@ -387,6 +390,13 @@ void fragment(){
 	}
 
 	ROUGHNESS=1.0;SPECULAR=0.0;
+#ifdef GAF_GRASS_GRAZING
+	// Snap final coverage to whole MSAA samples before hardware dithering.
+	// Preserve the binary shadow silhouette and close perspective view.
+	if (!IN_SHADOW_PASS && PROJECTION_MATRIX[3][3] > .5 && grass_samples > 1.0) {
+		ALPHA = floor(ALPHA * grass_samples + .5) / grass_samples;
+	}
+#endif
 	if(has_mre){vec3 packed=texture(mre_map,UV).rgb;METALLIC=packed.r;ROUGHNESS=packed.g;}
 	// Inferred wrapped backlighting; no claim of matching native two-sided shader.
 	BACKLIGHT=color*0.18;

@@ -416,6 +416,8 @@ varying vec3 foliage_world;""")
 		use_variant(mat,variants[base])
 		if mat.shader.code.contains("#define GAF_GRASS_GRAZING"):
 			mat.set_shader_parameter("grass_grazing",cover_profile.grass_grazing)
+			if is_inside_tree() and "raw_coverage" not in args:
+				mat.set_shader_parameter("grass_samples",float(1<<get_viewport().msaa_3d))
 		if mat.shader.code.contains("#define GAF_GRASS_SELF_SHADE"):
 			shade_receivers.append(mat)
 			mat.set_shader_parameter("blade_match",cover_profile.blade_match if cover_profile else 0.)

@@ -27,6 +27,9 @@ func run():
 		var pixel=c.project_position(Vector2(step_px,0),5.)-c.project_position(Vector2.ZERO,5.)
 		for aa in [Viewport.MSAA_4X,Viewport.MSAA_2X]:
 			root.msaa_3d=aa
+			for mat in w.valley.flora.viewer._plants:
+				if mat.shader.code.contains("#define GAF_GRASS_GRAZING"):
+					mat.set_shader_parameter("grass_samples",0. if "raw_coverage" in OS.get_cmdline_user_args() else float(1<<aa))
 			for j in 6:await RenderingServer.frame_post_draw
 			for stride in [1,2]:
 				var prev=PackedByteArray()
