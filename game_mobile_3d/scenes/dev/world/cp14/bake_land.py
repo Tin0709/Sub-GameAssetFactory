@@ -317,7 +317,10 @@ for j,(k,geometry) in enumerate(plan['fields'],1):
     material[crop_index==j]=kinds.get(k,6)
 material[(quarry_floor<=.2+fold*3.5)|(box(1015,244,5,8)<0.)]=5
 # Keep a clear verge beneath wayfinding boards and the Slate Run gate.
-material[box(1106,297,7.5,4.5)<=0]=5
+# Grove treats gravel (5) as a river bar, including small riparian trees.
+# Aggregate plant footings and the truck scale have different ground use.
+material[(box(1012,227,11.5,4.5)<0.)|(box(1008,240,7.5,3.)<0.)]=14
+material[box(1106,297,7.5,4.5)<=0]=11
 for u,v in [(426,383),(536,175),(827,443),(979,574),(357,770)]:
     material[oval(u,v,2.5,2.2)<1]=13
 material[plot]=13

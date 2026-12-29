@@ -80,7 +80,7 @@ func paint():
 			"violet","red":flower(key)
 			"pumpkin","melon":
 				for x in 15:
-					var palette=["b04a1c","e77929","ffac3a"] if key=="pumpkin" else ["236034","549d43","99c953"]
+					var palette=["bf531b","ea7424","ffa334"] if key=="pumpkin" else ["236034","549d43","99c953"]
 					for y in 15:
 						var stripe=posmod(x+(1 if y in [4,5,6,12] else 0),5)
 						dot(x,y,palette[0 if stripe<2 or y<2 else 2 if stripe==3 or y>12 else 1])
@@ -94,8 +94,8 @@ func paint():
 					for x in 15:
 						for y in 15:
 							var r=Vector2(x-7,y-7)
-							if r.length_squared()>41.-(6. if (x*y)%5==1 else 0.):continue
-							dot(x,y,"344e29" if y<5 else "719140" if abs(x-7)==abs(y-7) else "527231")
+							if r.length_squared()>46.-(12. if (x*y)%5==1 else 0.):continue
+							dot(x,y,"47682f" if y<5 else "9fb24e" if x==7 or abs(x-7)==abs(y-7) else "72993d")
 				if key=="corn":
 					for x in [6,7,8]:dot(x,14,"ebc86c")
 			"head":

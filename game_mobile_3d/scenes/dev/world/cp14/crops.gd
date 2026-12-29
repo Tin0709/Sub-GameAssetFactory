@@ -51,11 +51,15 @@ func build(_plan,land):
 			j+=1
 		for cell in groups:
 			var rows=groups[cell]
-			var far=batch(rows,key,true,false)
+			var far=batch(pack(rows,key,true,false),key,true)
 			far.name=id+"_%d_%d"%[cell.x,cell.y]
 			add_child(far)
+			# The packed CPU records cost 64 B/plant. Upload one buffer
+			# when a stand enters range instead of resowing in the frame.
+			var drill=pack(rows,key,false,false)
+			var lodged=pack(rows,key,false,true) if key=="corn" else drill
 			plots.append({"center":Vector2(cell)*CELL+Vector2.ONE*CELL*.5,
-				"rows":rows,"key":key,"far":far,"near":null})
+				"drill":drill,"lodged":lodged,"key":key,"far":far,"near":null})
 
 func sow(points:PackedVector2Array,number:int,key:String,id:String,row:int,groups:Dictionary):
 	var wood=key=="apple" or key=="pear"
@@ -93,6 +97,7 @@ func sow(points:PackedVector2Array,number:int,key:String,id:String,row:int,group
 				if not groups.has(cell):groups[cell]=PackedVector4Array()
 				var yaw:float=rng.randf_range(-.24,.24) if key=="sun" else angle+rng.randf_range(-.12,.12)
 				if wild:yaw=rng.randf_range(-PI,PI)
+				if key in ["melon","pumpkin"]:yaw+=rng.randf_range(-.48,.48)+PI*(rng.randi()&1)
 				groups[cell].append(Vector4(q.x,terrain.top[idx],q.y,yaw))
 				counts[id]+=1
 		along-=length
@@ -117,13 +122,8 @@ func plant_tree(p:Vector2,number:int,pear:bool,rng)->bool:
 	orchards.append(base)
 	return true
 
-func batch(rows:PackedVector4Array,key:String,far:bool,aged:bool):
+func pack(rows:PackedVector4Array,key:String,far:bool,aged:bool)->PackedFloat32Array:
 	var corn=key=="corn" and not far
-	var group=MultiMeshInstance3D.new()
-	var mm=MultiMesh.new()
-	mm.transform_format=MultiMesh.TRANSFORM_3D
-	mm.use_custom_data=true
-	mm.mesh=terrain.flora.herbs[7] if corn else meshes[key+("_far" if far else "")]
 	var stride=3 if far and rows.size()>5 else 1
 	var transforms=[]
 	for i in range(0,rows.size(),stride):
@@ -144,16 +144,37 @@ func batch(rows:PackedVector4Array,key:String,far:bool,aged:bool):
 		if key=="fallow" and not far and dice%4==0:continue
 		var tr=Transform3D(Basis(Vector3.UP,row.w).scaled_local(Vector3(w,h,w)),p)
 		transforms.append(tr)
-	if corn and terrain.flora.corn_style!="old":transforms=Rows.arrange(transforms,aged)
-	mm.instance_count=transforms.size()
+	if corn:transforms=Rows.arrange(transforms,aged)
+	var data=PackedFloat32Array()
+	data.resize(16*transforms.size())
 	for i in transforms.size():
 		var tr:Transform3D=transforms[i]
-		mm.set_instance_transform(i,tr)
+		var p=16*i
+		var axes=tr.basis.transposed()
+		for j in 3:
+			var r=p+4*j
+			data[r]=axes[j].x
+			data[r+1]=axes[j].y
+			data[r+2]=axes[j].z
+			data[r+3]=tr.origin[j]
 		var dye=Rows.pigment(tr.origin,aged)
 		if not corn:
 			dye.b=clampf(.45*dye.r+.43+.16*sin(tr.origin.x*.27+tr.origin.z*.16),.12,1.)
 			dye.g*=.6
-		mm.set_instance_custom_data(i,dye)
+		data[p+12]=dye.r
+		data[p+13]=dye.g
+		data[p+14]=dye.b
+		data[p+15]=dye.a
+	return data
+
+func batch(data:PackedFloat32Array,key:String,far:bool):
+	var group=MultiMeshInstance3D.new()
+	var mm=MultiMesh.new()
+	mm.transform_format=MultiMesh.TRANSFORM_3D
+	mm.use_custom_data=true
+	mm.mesh=terrain.flora.herbs[7] if key=="corn" and not far else meshes[key+("_far" if far else "")]
+	mm.instance_count=data.size()/16
+	if mm.instance_count>0:mm.buffer=data
 	group.multimesh=mm
 	group.extra_cull_margin=.6
 	if far or key in ["fallow","straw","pasture","clover","hay"]:
@@ -187,7 +208,7 @@ func refresh(at:Vector3,aged:bool,overview:bool):
 	var start=Time.get_ticks_usec()
 	while not waiting.is_empty():
 		var plot=waiting.pop_front()[1]
-		plot.near=batch(plot.rows,plot.key,false,aged)
+		plot.near=batch(plot.lodged if aged else plot.drill,plot.key,false)
 		add_child(plot.near)
 		plot.far.hide()
 		if Time.get_ticks_usec()-start>1150:break
