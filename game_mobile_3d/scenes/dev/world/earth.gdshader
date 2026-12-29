@@ -1,6 +1,15 @@
 shader_type spatial;
 render_mode cull_disabled;
 #include "res://scenes/dev/architecture/creek/lamplight.gdshaderinc"
+#ifdef QUIET_SOIL
+#ifdef SOIL_MIPS
+uniform sampler2DArray soil_tiles : source_color, filter_nearest_mipmap, repeat_enable;
+#else
+uniform sampler2DArray soil_tiles : source_color, filter_nearest, repeat_enable;
+#endif
+uniform float soil_scale=1.;
+uniform bool soil_alt=false;
+#endif
 uniform sampler2D survey : filter_nearest, repeat_disable;
 uniform sampler2D fleck : filter_nearest_mipmap, repeat_enable;
 uniform sampler2D plot_contact : filter_linear, repeat_disable;
@@ -1211,12 +1220,19 @@ void fragment(){
 #endif
  }
 #endif
+#ifdef QUIET_SOIL
+ vec2 quiet_lines=vec2(0.);
+#endif
  if(k==12){
     vec4 chip=vec4(0.);
 #ifdef HOMESTEAD
     chip=ink;
 #endif
-    county_surface(p,n.y,grain,broad,mottled,patchwork,detail,marks16,chip,dye,variation);
+    county_surface(p,n.y,grain,broad,mottled,patchwork,detail,marks16,chip,dye,variation
+#ifdef QUIET_SOIL
+       ,quiet_lines
+#endif
+    );
  }
  if(k==4){
    // Flow follows the spline. Crossfade two short translations so that
@@ -1406,6 +1422,54 @@ void fragment(){
  }else{ROUGHNESS=.94;SPECULAR=.08;}
  variation+=lip*(.038+.069*smoothstep(.25,.47,grain+mottled*.38));
  ALBEDO=pow(max(vec3(.02),dye*(1.+variation)),vec3(2.2))*ao;
+#ifdef QUIET_SOIL
+ bool meadow=k<=2 || k==13;
+ bool driveway=false;
+#ifdef PRINTED_LANES
+ driveway=lane.r>=.5;
+#endif
+ bool replace_ground=meadow || k==9 || k==10;
+ int tile=meadow?(soil_alt?1:0):3;
+ vec2 local_uv=plane;
+#ifndef ZIP_SOIL
+ replace_ground=k!=4 && k!=14;
+ if(k==1)tile=4;
+ if(k==2)tile=12;
+ if(k==3 || k==5)tile=10;
+ if(farmland)tile=13;
+ if(k==9 || k==10)tile=5;
+ if(k==11)tile=7;
+ if(k==12)tile=8;
+ if(k==15)tile=6;
+#endif
+ if(abs(n.y)<.52){
+    float phase=code>=243.?code-243.:floor(code/81.);
+    float down=mod(phase*.5-p.y+.00002,code>=243.?4.:1.5);
+    local_uv.y=down;
+    if(meadow || farmland)tile=down<1.?2:3;
+    else if(k!=15)tile=3;
+ }
+ if(driveway){
+#ifdef ZIP_SOIL
+   tile=3;
+#else
+   tile=5;
+#endif
+ }
+ if(n.y<-.52)tile=3;
+ vec4 sample_soil=textureGrad(soil_tiles,vec3(local_uv*soil_scale,float(tile)),dFdx(plane)*soil_scale,dFdy(plane)*soil_scale);
+ if(replace_ground){
+   ALBEDO=sample_soil.rgb;
+#ifdef ZIP_SOIL
+   ROUGHNESS=sample_soil.a;
+   SPECULAR=.5;
+#else
+   ALBEDO*=1.-recess*.19+lip*.025;
+   if(k==12)ALBEDO=mix(ALBEDO,vec3(.81,.44,.063),quiet_lines.x);
+   if(k==12)ALBEDO=mix(ALBEDO,vec3(.735,.7,.54),quiet_lines.y);
+#endif
+ }
+#endif
 #ifdef HOMESTEAD
  if(n.y>.9 && k!=4){
     float light=gaf_player_contact(p,CAMERA_POSITION_WORLD);
@@ -1438,6 +1502,13 @@ void fragment(){
    float sun_share=.87*day*smoothstep(-.07,.53,dot(n,sun_axis));
    ALBEDO*=mix(1.,world_cloud_shade(p),sun_share);
  }
+#ifdef RAW_SOIL
+ if(replace_ground){
+   ALBEDO=sample_soil.rgb;
+   EMISSION=vec3(0.);
+   AO=1.;
+ }
+#endif
 #ifdef TURF_PROOF
  // Instrument only horizontal woodland turf. Calibration chip is linear
  // reflectance converted from an sRGB swatch, not an atlas or texture.

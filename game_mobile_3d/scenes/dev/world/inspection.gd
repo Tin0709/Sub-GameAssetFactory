@@ -3925,6 +3925,13 @@ func swatches(w,path):
 		"valley":[-187,-373,-388,-518,60.,-.27],
 		"farm":[234,6,233,1,1.8,-.75],
 		"jade":[617,422],"woods":[-211,-420],"ridge":[331,-69]}
+	if "quiet_views" in w.args:
+		cuts={"road":[163.,25.4],"drive":[155.,16.7],"timber":[-211.,-420.],"hill":[617.,422.],"lip":cuts.step,"rise":cuts.slope,"loam":cuts.loam}
+		for row in w.street.plan.yards:
+			if row[0].begins_with("Mill-") and row[0].length()==6 and row[0].right(1).is_valid_int():
+				var b=row[2]
+				var at=b.to_global(Vector3(2.,0.,absf(b.position.z-24.)-11.))
+				cuts[row[0]]=[at.x,at.z]
 	if "cutbank" in w.args:
 		cuts={"wall":[257.,-132.],"ankle":[254.4,-130.88,256.,-137.,1.48,-.98],
 			"run":[261.5,-136.,251.,-135.,3.72,-.57],
@@ -3995,7 +4002,7 @@ func swatches(w,path):
 		var a=cuts[key]
 		if a.size()==2:
 			w.teleport(a[0],a[1])
-			w.street.orbit=PI*.5
+			w.street.orbit=.51 if "quiet_views" in w.args else PI*.5
 			w.street.zoom=.61
 			w.street.pitch=.73
 		else:

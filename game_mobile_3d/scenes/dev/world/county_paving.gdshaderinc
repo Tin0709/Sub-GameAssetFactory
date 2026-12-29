@@ -2,7 +2,11 @@
 // Caller provides the pixel plate and relief so no new samplers are needed.
 void county_surface(vec3 point,float face_y,float grain,float broad,float mottled,
                     float patchwork,float detail,vec4 marks16,vec4 plate,
-                    inout vec3 dye,inout float variation){
+                    inout vec3 dye,inout float variation
+#ifdef QUIET_SOIL
+                    ,inout vec2 quiet_lines
+#endif
+                    ){
     // Mill Road and County 6 have different centre offsets and white lines.
     // Use real road coordinates so an intersection never rotates the paint.
     float mill=abs(point.z-24.);
@@ -67,6 +71,9 @@ void county_surface(vec3 point,float face_y,float grain,float broad,float mottle
        vec2 dist=abs(vec2(t-.134,offset));
        vec2 bands=vec2(.053,.069);
        vec2 coverage=clamp((min(dist+half_pixel,bands)-max(dist-half_pixel,-bands))/footprint,0.,1.);
+#ifdef QUIET_SOIL
+       quiet_lines=visibility*coverage*vec2(1.,mouth>3.27?1.:0.)*(aged?.78:1.);
+#endif
        float scuff=smoothstep(.11,.53,grain+mottled*.34+.22*faded);
        float paint=visibility*(1.-scuff*(aged?.79:.39))*(aged?.78:1.);
        dye=mix(dye,vec3(.915,.691,.278),coverage.x*paint);

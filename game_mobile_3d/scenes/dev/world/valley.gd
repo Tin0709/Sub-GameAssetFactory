@@ -65,6 +65,7 @@ func paint_surface():
 		if "root_ring" in args:proof+="#define ROOT_RING\n"
 	script.code=proof+"#define PRINTED_EARTH\n"+("#define BRUSH\n" if edition in ["E","F"] else "")+("#define HOMESTEAD\n" if edition=="F" else "")+mat.shader.code
 	mat.shader=script
+	if mode=="World" and edition=="F":preload("quiet_ground.gd").setup(mat,args)
 	var colors=EDITIONS[edition]
 	var slots=["lawn","shade","seed_head","loam","bedrock"]
 	for i in slots.size():
@@ -87,6 +88,9 @@ func paint_surface():
 			mat.set_shader_parameter("asphalt_print",cover_profile.asphalt_print)
 			mat.set_shader_parameter("track_blend",cover_profile.track_blend)
 			mat.set_shader_parameter("trail_print",cover_profile.trail_print)
+	if mode=="World" and edition=="F" and "gallery" in args:
+		for layer in ["ink_strength","painted_ground","shore_print","asphalt_print","trail_print","track_blend"]:
+			if ("omit_"+layer) in args:mat.set_shader_parameter(layer,0.)
 	var sprigs=0
 	if edition=="F" and mode=="World" and "plain_sprigs" not in args:
 		sprigs=1 if "sprigs" in args else 2
@@ -634,6 +638,9 @@ func upload_survey(plan):
 		for param in ["bank_rise","depth_wash","domain"]:
 			backdrop.ground_material.set_shader_parameter(param,mat.get_shader_parameter(param))
 	if park.shader:
+		if mat.shader.code.contains("#define QUIET_SOIL"):
+			for param in ["soil_tiles","soil_scale","soil_alt"]:
+				park.set_shader_parameter(param,mat.get_shader_parameter(param))
 		for param in ["bank_rise","survey","domain","fleck","plot_contact","aged","yard_shading","banks","aggregate"]:
 			park.set_shader_parameter(param,mat.get_shader_parameter(param))
 		if mat.shader.code.contains("#define PRINTED_EARTH"):
