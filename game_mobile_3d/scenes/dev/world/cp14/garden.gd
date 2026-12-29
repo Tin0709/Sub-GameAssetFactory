@@ -9,8 +9,8 @@ const Z := Vector3.BACK
 const IVORY := "fff9df"
 const CORAL := "ff9371"
 const VIOLET := "c5a0f8"
-const TIPS := ["accb39","b9d53a","94b62f","9ec62f"]
-const MID := ["618e2a","548127","749a29","668d27"]
+const TIPS := ["a3bf3e","b5cc43","83a539","92b337"]
+const MID := ["5d8929","56832e","779936","668c2c"]
 const DEEP := ["385f26","3e6e28","517928","466c22"]
 
 class Batch:
@@ -67,7 +67,7 @@ func finish(plan):
 		arrays[Mesh.ARRAY_COLOR]=b.colors
 		arrays[Mesh.ARRAY_INDEX]=b.indices
 		var mesh=ArrayMesh.new()
-		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,arrays,[],{.115:b.distant})
+		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,arrays,[],{.032:b.distant})
 		mesh.surface_set_material(0,material)
 		var node=MeshInstance3D.new()
 		node.name="Garden_%d_%d"%[cell.x,cell.y]
@@ -80,7 +80,7 @@ func _root(p,x,z,y,across=false):
 	base=p.frame.translated_local(Vector3(x,y,z))
 	if across:base=base.rotated_local(Y,-PI*.5)
 	var pos=base.origin
-	var cell=Vector2i(floori(pos.x/32.),floori(pos.z/32.))
+	var cell=Vector2i(floori(pos.x/16.),floori(pos.z/16.))
 	if not cells.has(cell):cells[cell]=Batch.new()
 	batch=cells[cell]
 	rng.seed=roundi(pos.x/PX)*9176+roundi(pos.z/PX)*193
@@ -126,7 +126,7 @@ func _leaf(o:Vector3,out:Vector3,w:int,tint,hang:int):
 	var t=Y.cross(out)
 	var left=o-t*floorf(w*.5)
 	var c=_color(tint)
-	var s=c.darkened(.18)
+	var s=c.darkened(.06)
 	var edge=left+out*3.
 	_face(left,t*w,out*3.,c,c,false)
 	_face(edge,t*w,-Y,s,s,false)
@@ -142,10 +142,10 @@ func _fringe(x,y,z,w,d,colors,hang):
 	for dir in [Z,X,-Z,-X]:
 		var length=w if dir.z!=0 else d
 		var depth=d if dir.z!=0 else w
-		var n=maxi(1,roundi(length/5.5))
+		var n=maxi(1,roundi(length/5.7))
 		for i in n:
 			var at=roundf((i+.5)*length/n-length*.5)
-			var pos=Vector3(x,y,z)+Y.cross(dir)*at+dir*(depth*.5-2.)
+			var pos=Vector3(x,y,z)+Y.cross(dir)*at+dir*(depth*.5-rng.randi_range(1,2))
 			_leaf(pos,dir,rng.randi_range(4,5),colors[rng.randi_range(0,3)],rng.randi_range(2,hang))
 
 func _bloom(x,y,z,tone):
@@ -165,50 +165,111 @@ func hedge(p,x,z,width,depth,height,across=false,flower="",soil=0.):
 	var h=roundi(height/PX)
 	var d=roundi(depth/PX)
 	p.shade(x,z,depth if across else width,width if across else depth,.56,.85)
-	_mass(0,0,0,w,h-2,d,"7ca52c","16381e")
-	_mass(0,h-2,0,w,2,d,"a2c430","548121")
+	_mass(0,0,0,w,h-2,d,"517a25","122f1d")
+	_mass(0,h-2,0,w,2,d,"88a937","406721")
 	_fringe(0,h+1,0,w,d,TIPS,4)
 	# Offset the lower layers so rows do not register like brickwork.
 	for s in [-1,1]:
-		for j in range(5,h-2,5):
-			for i in range(3+rng.randi_range(0,4),w-1,6):
+		for j in range(5,h-2,6):
+			var i=rng.randi_range(2,6)
+			while i<w-1:
 				var colors=DEEP if j<h*.49 else MID
-				_leaf(Vector3(i-w*.5,j+rng.randi_range(0,1),s*(d*.5-2.)),Z*s,5,colors[rng.randi_range(0,3)],3)
-	for i in range(3,w-1,5):
+				var y=clampi(j+rng.randi_range(-2,2),4,h-3)
+				var pos=Vector3(i-w*.5,y,s*(d*.5-rng.randi_range(1,2)))
+				_leaf(pos,Z*s,rng.randi_range(4,6),colors[rng.randi_range(0,3)],rng.randi_range(2,4))
+				i+=rng.randi_range(6,11)
+		for k in range(3,w-2,29):
+			var root=Vector3(k-w*.5,0,s*(d*.5+1.))
+			for j in [-1,0,1]:
+				var sz=rng.randi_range(2,4)
+				_mass(root.x+j,0,root.z,1,sz,1,"92b132","435d1c",false)
+	for i in range(3,w-1,6):
 		var u=i-w*.5
 		var v=rng.randi_range(-2,2)
-		_mass(u,h,v,4,1,4,TIPS[rng.randi_range(0,3)],"72902c",false)
-		if flower!="" and i%3==0:
+		_mass(u,h,v,4,1,3,TIPS[rng.randi_range(0,3)],"72902c",false)
+		if flower!="" and rng.randf()<.41:
 			_bloom(u,h+1,v,flower)
-			if i%2==0:_sprig(u+1,h+1,v-2,1)
+			if i%4==1:_sprig(u+1,h+1,v-2,1)
+
+func _blossom(pt:Vector3,dir:Vector3,tone):
+	# Tip the face towards the outside of the shrub. The base of the
+	# bloom remains buried in the leaves on the lower tier.
+	var saved=base
+	base=base.translated_local(pt*PX).rotated_local(Y.cross(dir),.79)
+	_bloom(0,0,0,tone)
+	base=saved
+
+func _shoot(pt:Vector3,side):
+	var saved=base
+	base=base.translated_local(pt*PX).rotated_local(Z,side*.37)
+	_mass(0,0,0,1,6,1,"875839","593f29",false)
+	_sprig(0,4,0,side)
+	_leaf(Vector3(0,3,0),X*side,3,"77a72b",2)
+	base=saved
 
 func shrub(p,x,z,width,height,tone="",soil=0.,cone=false):
 	_root(p,x,z,soil)
 	var w=maxi(6,roundi(width/PX))
 	var h=maxi(5,roundi(height/PX))
 	p.shade(x,z,width*.87,width*.81,.49,.89)
-	var levels=4 if cone else (3 if h>=12 else 2)
-	var bottom=0
-	for i in levels:
-		var t=float(i)/(levels-1)
-		var radius=roundi(w*(1.-(.75 if cone else .48)*t))
-		var top=roundi(float(h)*(i+1)/levels)
-		var u=0 if cone or i==0 else rng.randi_range(-1,1)
-		var depth=maxi(4,radius-1)
-		_mass(u,bottom,0,radius,top-bottom,depth,["547c24","799e29","97b92f"][roundi(t*2.)],"183920" if not i else "355821")
-		_fringe(u,top+1,0,radius,depth,TIPS if i==levels-1 else MID,3)
-		bottom=top
 	if cone:
+		var bottom=0
+		for i in 5:
+			var span=roundi(w*(1.-i*.195))
+			var top=roundi(float(h)*(i+1)/5.)
+			_mass(0,bottom,0,span,top-bottom,span,"547928" if i<3 else "7c9c2d","183920")
+			_fringe(0,top+1,0,span,span,MID if i<2 else TIPS,4)
+			bottom=top
 		_sprig(0,h,0,-1)
-	elif tone!="":
-		_bloom(0,h,0,tone)
-		if h>=10:
-			_sprig(1,h,-2,1)
-			for dir in [Z,-X,-Z,X]:
-				var pt=dir*(roundi(w*.52)*.5+1.)+Y.cross(dir)*rng.randi_range(-2,2)
-				_bloom(pt.x,h+1,pt.z,tone if dir!=X else IVORY)
-	else:
-		_sprig(-1,h,0,-1)
+		return
+	var side=-1 if rng.randi()%2 else 1
+	# Broad, irregular lobes. Leave the corners open and offset the crown.
+	var low=roundi(h*.53)
+	var shoulder=roundi(h*.78)
+	var inner=roundi(w*.69)
+	var crown=roundi(w*.58)
+	_mass(0,0,0,w-2,low,w-2,"537728","183920")
+	_mass(0,low,0,inner,shoulder-low,inner,"688f2d","335e22")
+	for dir in [Z,X,-Z,-X]:
+		var drift=rng.randi_range(-2,2)
+		var pt=dir*floorf(w*.35)+Y.cross(dir)*drift
+		var rise=rng.randi_range(-1,1)
+		var edge=shoulder+rise
+		var span=maxi(4,roundi(w*.48))
+		_mass(pt.x,2,pt.z,span,edge-2,span-1,"688932" if rise>0 else "517829","1b4021")
+		var front=pt+dir*floorf(span*.5)
+		for j in [-1,1]:
+			var leaf=front+dir*(j-1)+Y.cross(dir)*j*2.
+			_leaf(leaf+Y*(edge+1),dir,5,MID[rng.randi()%4],3)
+		if w>10:
+			_leaf(front+Y*low-dir*2.,dir,5,DEEP[rng.randi()%4],3)
+		if tone!="" and h>=10 and not (dir==X*side and rise<1):
+			_blossom(front-dir+Y*(edge+.44),dir,tone if dir!=X else IVORY)
+	var top_x=roundf(.13*w)*side
+	_mass(top_x,shoulder-1,0,crown,h-shoulder+1,crown,"829e31","416329")
+	_fringe(top_x,h+1,0,crown,crown,TIPS,3)
+	if tone!="":_bloom(top_x,h+.26,0,tone)
+	if h>=10:
+		_shoot(Vector3(-side*2,h-4,-2),side)
+		if h>14:_sprig(top_x+side*2,h,2,-side)
+	elif tone=="":_sprig(top_x,h,0,-1)
+
+# Low radiating sprays with a russet fork visible below the leaves.
+func fern(p,x,z,soil=0.):
+	_root(p,x,z,soil)
+	p.shade(x,z,1.31,.91,.44,.81)
+	_mass(0,0,0,8,5,7,"52772d","1d4326")
+	for i in 8:
+		var saved=base
+		base=base.rotated_local(Y,i*PI*.25)
+		var rise=6+i%3
+		base=base.translated_local(Y*(rise-1)*PX).rotated_local(X,.22+.08*(i%3))
+		_mass(0,-1,4,1,2,9,"64892b","564528")
+		for j in 3:
+			for s in [-1,1]:
+				_mass(s*(1.5 if j<2 else 1),0,2+j*3+(1 if s>0 else 0),3 if j<2 else 2,1,2,MID[(i+j)%4] if j<2 else TIPS[i%4],"416627",false)
+		base=saved
+	_shoot(Vector3(1,1,-2),1)
 
 # Ground cover and flower boxes share a much lower, broken canopy.
 func bed(p,x,z,width,depth,soil,tone):
