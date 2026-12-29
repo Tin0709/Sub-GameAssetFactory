@@ -72,3 +72,5 @@ func fit():
 	super.fit()
 	if address=="Oak-1" and "--bare-bowen" not in OS.get_cmdline_user_args() and "--prior-bowen-interior" not in OS.get_cmdline_user_args():
 		preload("bowen_keepsakes.gd").fit(self)
+	elif address.begins_with("Oak-") and address!="Oak-1":
+		preload("oak_keepsakes.gd").fit(self)

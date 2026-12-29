@@ -24,3 +24,7 @@ func room(p:Vector3)->String:
 	if floor_index==1 and p.x>.99 and p.x<2.313 and absf(p.z)<depth-.1655:
 		return "Hành lang"
 	return super.room(p)
+
+func fit():
+	super.fit()
+	if address=="Oak-4":preload("oak_keepsakes.gd").fit(self)
