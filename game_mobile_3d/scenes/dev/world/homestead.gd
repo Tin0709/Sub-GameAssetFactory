@@ -173,6 +173,8 @@ func build_lot(id:String,defer_fit:=false):
 	build_plan()
 	build_roofs()
 	build_entry()
+	if defer_fit and deck_shelter.w>0. and not upper and "local_shell" not in OS.get_cmdline_user_args():
+		mark_shell()
 	build_wing()
 	age_lot()
 	# Workbench can switch each layer independently, even on empty lots.
@@ -397,12 +399,39 @@ func stream(nearby:bool):
 	else:
 		for mesh in bevel_batches:mesh.mesh=chamfer if nearby else cube
 	if not nearby:
+		shell_open=false
 		cut=false
 		if transitioning():set_process(true)
 
 # Keep the exterior reflection in step with the reversible roof reveal.
 # A camera already inside the envelope must not relight the panes.
 var entry_glow:=false
+var shell_ready:=false
+var shell_open:=false
+var shell_amount:=0.
+
+func mark_shell():
+	# Mark complete parts before batching. Keep floors, partitions and later
+	# furniture independent. Bit 16 leaves the kit's print and roof bits intact.
+	for group in ["walls","outside"]:
+		for parts in batches.get(group,{}).values():
+			for i in range(0,parts.size(),3):
+				var at:Vector3=parts[i].origin
+				if at.y<.065:continue
+				if group=="walls" and absf(at.x)<width-.21 and absf(at.z)<depth-.21:continue
+				parts[i+2].a+=16.
+	shell_ready=true
+
+func observe(loc:Vector3,follow:bool,force:bool,inspect_lower:bool,dist:float,close:bool,eye:Vector3)->void:
+	super.observe(loc,follow,force,inspect_lower,dist,close,eye)
+	if not shell_ready:return
+	var f=to_local(loc)
+	var margin=.24 if shell_open else -.04
+	shell_open=follow and cut and absf(f.x)<width+margin and absf(f.z)<depth+margin
+	if shell_amount!=float(shell_open):set_process(true)
+
+func transitioning()->bool:
+	return super.transitioning() or shell_amount!=float(shell_open)
 
 func window_visibility()->float:
 	if not active or not cut:entry_glow=window_exposed
@@ -411,6 +440,11 @@ func window_visibility()->float:
 	return 1.-smoothstep(0.,1.,cover.amount)
 
 func _process(dt:float)->void:
+	if shell_amount!=float(shell_open):
+		shell_amount=move_toward(shell_amount,float(shell_open),dt/.36)
+		var fade=smoothstep(0.,1.,shell_amount)
+		mat.set_shader_parameter("shell_fade",fade)
+		glass_mat.set_shader_parameter("shell_fade",fade)
 	var previous=cover.amount
 	super._process(dt)
 	if active and previous!=cover.amount and dusk>0.:light_windows()

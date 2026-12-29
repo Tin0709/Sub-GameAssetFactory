@@ -1,4 +1,5 @@
 shader_type spatial;
+uniform float shell_fade=0.;
 #include "res://scenes/dev/architecture/creek/sightline.gdshaderinc"
 uniform bool following=false;
 uniform float room_glow=0.;
@@ -22,5 +23,5 @@ void fragment(){
 	SPECULAR=.07;
 	float gap=length(vec2(VERTEX.x,VERTEX.y-clamp(VERTEX.y,.12,1.13)));
 	float fade=following?smoothstep(.05,.32,VERTEX.z+eye_distance)*(1.-smoothstep(.55,1.28,gap)):0.;
-	ALPHA=tint.a*mix(.56,1.,room_glow)*(1.-fade);
+	ALPHA=(1.-shell_fade)*tint.a*mix(.56,1.,room_glow)*(1.-fade);
 }

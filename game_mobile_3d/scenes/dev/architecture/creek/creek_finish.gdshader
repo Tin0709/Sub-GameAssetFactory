@@ -1,4 +1,5 @@
 shader_type spatial;
+uniform float shell_fade=0.;
 render_mode specular_schlick_ggx;
 #include "res://materials/world_map_clouds.gdshaderinc"
 global uniform float gaf_district_cloud_time;
@@ -154,10 +155,11 @@ void vertex(){
 	tangent_v=cross(n,tangent_u);
 	p=(to_store*MODEL_MATRIX*vec4(VERTEX,1.)).xyz;
 	// Shared elevation origin through doors, returns and multi-part headers.
-	if(part.w>=8. && abs(n.y)<.75){
+	if(mod(part.w,16.)>=8. && abs(n.y)<.75){
 		plane=vec2(abs(n.z)>.5?p.x:p.z,p.y);
 		if(mod(spec.w,2.)>.5)plane=plane.yx;
 	}
+	if(part.w>=16.)spec.w+=16.;
 	bevel=float(max(face.x,max(face.y,face.z))<.98);
 }
 float occ(vec3 a){
@@ -179,7 +181,8 @@ void fragment(){
 	if(IN_SHADOW_PASS && mod(spec.y,32.)==11. && spec.z>.5)discard;
 	if(!IN_SHADOW_PASS){
 		if(loft && upper_fade>0. && (upper_fade>=1. || length(VERTEX.xy)<mix(-.5,27.,upper_fade)+.28*threshold(FRAGCOORD.xy)))discard;
-		if(spec.w>=6. && threshold(FRAGCOORD.xy)<canopy_reveal)discard;
+		if(spec.w>=16. && shell_fade>0. && threshold(FRAGCOORD.xy)<shell_fade)discard;
+		if(spec.w>=6. && spec.w<16. && threshold(FRAGCOORD.xy)<canopy_reveal)discard;
 		if(spec.w>=4. && spec.w<6. && threshold(FRAGCOORD.xy)<smoothstep(.02,.69,reveal))discard;
 		if(spec.w>=2. && spec.w<4. && uncover(VERTEX,FRAGCOORD.xy))discard;
 		if(cutaway && p.y>.14){
