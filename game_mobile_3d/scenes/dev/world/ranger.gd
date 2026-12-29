@@ -104,6 +104,7 @@ func fit():
 	end_item()
 	at(.36,0,-depth+.254)
 	tag_item("forest_sector","Bản đồ tuần tra","utility","sector","ridge",SOURCE+"fit")
+	tagged.shell_attachment=shell_ready
 	box(0,1.71,0,2.651,1.702,.096,WALNUT,WOOD,.014)
 	box(0,1.71,.057,2.471,1.554,.035,"dfc995",CLOTH)
 	for i in 15:

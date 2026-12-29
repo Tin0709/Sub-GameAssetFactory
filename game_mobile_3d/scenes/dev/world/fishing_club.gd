@@ -88,6 +88,7 @@ func fit():
 	rack()
 	at(-width+.23,0.,1.13,90.)
 	tag_item("pond_champion","Cá vô địch hội câu năm 1988","utility","bass","local",SOURCE+"fit")
+	tagged.shell_attachment=shell_ready
 	box(0,2.526,0,1.83,.54,.098,WALNUT,WOOD,.023)
 	box(0,2.532,.066,1.741,.465,.068,FIR,WOOD,.012)
 	for j in 9:

@@ -248,6 +248,8 @@ func box(x,y,z,w,h,d,c,kind:=0,edge:=.0,glow:=.0,vertical:=false,profile:=0)->vo
 	parts.append(Color(minf(edge,size[size.min_axis_index()]*.34),WOOD if kind==INFILL else kind,glow,float(vertical)+(8. if layer in ["walls","up"] and kind in [WOOD,BRICK,CLOTH] else 0.)+(6. if layer=="canopy" else 4. if layer=="sign" else 2. if layer in ["roof","crown","ceiling"] else 0.)))
 	count+=1
 	if not tagged.is_empty():
+		# Opt-in wall attachments follow the owner's reveal, not loose furniture.
+		if tagged.get("shell_attachment",false):parts[-1].a+=16.
 		var bucket=str(layer,"/",key)
 		var span=bucket+part_name
 		var idx=parts.size()/3
