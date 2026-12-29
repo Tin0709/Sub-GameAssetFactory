@@ -22,6 +22,8 @@ uniform vec3 zenith:source_color;
 uniform vec3 haze:source_color;
 uniform vec3 sun_axis;
 uniform float day;
+#include "res://materials/world_map_clouds.gdshaderinc"
+uniform vec4 border_sun=vec4(0.);
 uniform float low_sun;
 uniform float water_clock=-1.;
 #include "res://scenes/dev/world/night_return.gdshaderinc"
@@ -185,5 +187,10 @@ void fragment(){
  }
  NORMAL=normalize(mat3(VIEW_MATRIX)*face);
  ALBEDO*=1.-smoothstep(0.,120.,d)*.25;
+ // Continue the survey's diffuse shade across the lip. Keep sky and river emission.
+ if(!IN_SHADOW_PASS && clouds_enabled && border_sun.w>0. && d<185.){
+    float direct=border_sun.w*smoothstep(-.07,.53,dot(face,border_sun.xyz));
+    ALBEDO*=mix(1.,world_cloud_shade(loc),direct*local);
+ }
  ROUGHNESS=1.;
 }
