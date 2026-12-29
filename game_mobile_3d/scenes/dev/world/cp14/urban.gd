@@ -29,9 +29,11 @@ func build(plan,layout:Dictionary,sites:Dictionary):
 	_sidewalks(layout.roads.asphalt)
 	_details()
 	if "--original-main-street" not in OS.get_cmdline_user_args():
-		preload("oak_fronts.gd").new().build(p,buildings)
-		preload("shop_life.gd").new().build(p,buildings)
-		preload("mill_corner.gd").new().build(self)
+		var garden=preload("garden.gd").new()
+		preload("oak_fronts.gd").new().build(p,buildings,garden)
+		preload("shop_life.gd").new().build(p,garden)
+		preload("mill_corner.gd").new().build(self,garden)
+		garden.finish(p)
 	p.frame=saved
 
 func _site(id):

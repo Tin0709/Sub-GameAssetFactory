@@ -6,8 +6,10 @@ const STEEL="3d5251"
 const CREAM="f2e2bd"
 const RED="b83e35"
 var p
+var garden
 
-func build(plan,_buildings):
+func build(plan,plantings):
+	garden=plantings
 	p=plan
 	var saved=p.frame
 	# Bell's waiting seat is west of the door, clear of the barber pole.
@@ -44,15 +46,7 @@ func flower_box(width,paint,petal):
 	p.box(0,.21,0,width,.42,.57,paint)
 	p.box(0,.426,0,width+.065,.108,.634,"e0c6a2")
 	p.box(0,.483,0,width-.098,.021,.493,"573c2f")
-	var count=roundi(width/.32)
-	for j in count:
-		var x=width*((j+.5)/count-.5)
-		var z=.096*cos(2.6*j)
-		var h=.22+.064*sin(j*2.14)
-		p.box(x,.49+h*.5,z,.28,h,.403,["537234","758e39","688445"][j%3],j*.45)
-		p.box(x,.524+h*.22,-z,.316,h*.64,.33,"40643b",j*.86)
-		p.box(x,.506+h,z,.145,.102,.126,petal,.67)
-		p.box(x+.091,.477+h,z-.11,.11,.083,.13,CREAM)
+	garden.bed(p,0,0,width-.1,.46,.49,petal)
 
 func rentals():
 	foot(1.35,.54,1.35)

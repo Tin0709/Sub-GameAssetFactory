@@ -10,8 +10,10 @@ const Green="226054"
 const Red="ac3c30"
 var a
 var p
+var garden
 
-func build(urban):
+func build(urban,plantings):
+	garden=plantings
 	a=urban
 	p=a.p
 	var saved=p.frame
@@ -130,17 +132,7 @@ func _planter(x,z,w,d,seed):
 	p.box(0,.257,0,w-.198,.037,d-.198,"704e35")
 	p.shade(0,0,w,d,.35,.62)
 	p.wall(0,.265,0,w,.53,d)
-	var n=maxi(2,roundi(w/.47))
-	for i in n:
-		var dx=(i+.5)*w/n-w*.5
-		var h=.32+.07*cos(5.*i+seed)
-		p.box(dx,.279+h*.45,0,w/n+.018,h,d*.76,"425832" if i%3 else "536b31")
-		p.box(dx,.283+h,.021,w/n*.91,h*.449,d*.58,"768e38" if i%2 else "637d3b")
-		for j in 2:
-			var u=dx+(j-.5)*.236
-			var v=(.21 if (j+i)%2 else -.22)*d
-			p.box(u,h+.361,v,.153,.102,.155,["e8b640","e5774b","fff0bc","d45035"][(i+seed+j)%4])
-			p.box(u,h+.422,v,.077,.034,.072,"ffce68")
+	garden.bed(p,0,0,w-.14,d-.1,.27,[garden.IVORY,garden.CORAL,"ffc74e",garden.CORAL][seed])
 
 func _tree(x,z,height,kind):
 	_at(x,z)
@@ -317,11 +309,13 @@ func _station():
 	_tree(596.72,459.28,7.7,2)
 	_planter(577.68,457.28,3.69,.883,1)
 	_planter(599.28,457.16,2.74,.901,0)
-	for x in [583.,591.,594.]:
-		_at(x,458.)
-		p.box(0,.31,0,2.43,.62,.952,"395932")
-		p.box(0,.656,0,2.28,.155,.897,"678137")
-		p.wall(0,.363,0,2.35,.726,.9)
+	_at(0,0)
+	garden.hedge(p,583.,458.,2.43,.92,.68)
+	garden.hedge(p,592.5,458.,5.43,.92,.68,false,garden.IVORY)
+	_at(583.,458.)
+	p.wall(0,.363,0,2.35,.726,.9)
+	_at(592.5,458.)
+	p.wall(0,.363,0,5.35,.726,.9)
 
 func _bollard():
 	p.box(0,.078,0,.294,.156,.294,"757066")
