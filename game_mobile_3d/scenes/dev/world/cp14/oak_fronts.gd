@@ -12,8 +12,8 @@ func build(plan,buildings,plantings):
 	var saved=p.frame
 	p.frame=Transform3D.IDENTITY
 	if not plan.settlement.garden_enabled("Oak-1"):_bowen(buildings["Oak-1"].position.x)
-	_hale(buildings["Oak-2"].position.x)
-	_parrish(buildings["Oak-3"].position.x)
+	if not plan.settlement.garden_enabled("Oak-2"):_hale(buildings["Oak-2"].position.x)
+	if not plan.settlement.garden_enabled("Oak-3"):_parrish(buildings["Oak-3"].position.x)
 	p.frame=saved
 
 func _bush(x,z,r,h,tone=""):
@@ -114,6 +114,10 @@ func _hale(x):
 	_bush(x+2.3,18.75,.74,.76,"dc7355")
 	# Child's wagon with a raised pull handle and two toy blocks.
 	p.frame=Transform3D(Basis(Vector3.UP,.45),Vector3(x+3.4,0.,12.2))
+	_toy_wagon()
+	p.frame=Transform3D.IDENTITY
+
+func _toy_wagon():
 	for a in [-.304,.304]:
 		for b in [-.283,.283]:
 			p.box(a,.126,b,.222,.252,.106,"332f30")
@@ -126,7 +130,6 @@ func _hale(x):
 	p.box(.083,.436,-.063,.19,.18,.18,"56859d")
 	p.box(-.47,.559,0,.038,.701,.049,"423f37")
 	p.box(-.47,.916,0,.058,.06,.253,"363435")
-	p.frame=Transform3D.IDENTITY
 
 func _parrish(x):
 	# Open front garden. Timber boxes frame the path and turn towards a

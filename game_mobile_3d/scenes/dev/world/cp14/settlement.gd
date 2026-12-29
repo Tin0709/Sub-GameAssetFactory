@@ -1,6 +1,7 @@
 extends RefCounted
 ## CP14 changes plots only. Original builders and their furniture keys stay
 ## in source order so the Inspector and the District streamer agree on IDs.
+const Gardens=preload("garden_sites.gd")
 const Lots=preload("../homestead.gd")
 const Factory=preload("../lot_factory.gd")
 const Home=preload("../../architecture/creek/residential.gd")
@@ -18,7 +19,7 @@ var at:Dictionary={}
 
 func garden_enabled(id):
 	var args=OS.get_cmdline_user_args()
-	return id=="Oak-1" and "--original-main-street" not in args and "--prior-gardens" not in args
+	return Gardens.SITES.has(id) and "--original-main-street" not in args and "--prior-gardens" not in args
 
 
 func build(p,layout:Dictionary)->void:
@@ -52,7 +53,7 @@ func build(p,layout:Dictionary)->void:
 	var flags=OS.get_cmdline_user_args()
 	var trays=not ("open_gardens" in flags or "box_rows" in flags or "box_tray" in flags)
 	for id in ids:
-		var b=preload("yard_home.gd").new() if garden_enabled(id) else Factory.create(id)
+		var b=Gardens.create_home(id) if garden_enabled(id) else Factory.create(id)
 		_place(p,b,plots[id])
 		b.leaf_trays=trays
 		if id=="Mill-Y":b.shipping="bare_briar" not in flags

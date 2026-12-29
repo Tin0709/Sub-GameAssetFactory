@@ -35,9 +35,12 @@ var help:Label
 var trees=[]
 
 
-const Bowen=preload("../world/cp14/yard_home.gd")
+const Gardens=preload("../world/cp14/garden_sites.gd")
+var family:String
+var spawn:Vector3
 
-func open(root):
+func open(root,id):
+	family=preload("../world/homestead.gd").recipe(id)[0]
 	lab=root
 	camera=lab.camera
 	get_viewport().msaa_3d=Viewport.MSAA_4X
@@ -48,12 +51,13 @@ func open(root):
 	lab.lighting.env.fog_enabled=true
 	lab.lighting.env.fog_depth_begin=57.
 	lab.lighting.env.fog_depth_end=97.
-	DisplayServer.window_set_title("Architecture Lab   /   Bowen   •   Sân vườn riêng")
+	DisplayServer.window_set_title("Architecture Lab   /   "+family+"   •   Sân vườn riêng")
 	add_child(presentation)
 	presentation.begin(self)
-	home=Bowen.new()
+	home=Gardens.create_home(id)
 	add_child(home)
-	home.build_lot("Oak-1")
+	home.build_lot(id)
+	spawn=Vector3(home.entrance,.05,12.4)
 	home.param("finish_mode",2)
 	home.param("reveal_mode",2)
 	add_child(lights)
@@ -71,7 +75,7 @@ func open(root):
 	lawn.mesh.size=Vector3(220.,.19,220.)
 	lawn.position.y=-.105
 	if "--bare-bowen" not in OS.get_cmdline_user_args():
-		preload("bowen_grounds.gd").new().plant(p,trees)
+		Gardens.furnish(p,trees,home,24.,false)
 	lawn.material_override.shader=preload("bowen_lawn.gdshader")
 	lawn.material_override.set_shader_parameter("contacts",ImageTexture.create_from_image(p.contacts))
 	p.finish()
@@ -92,8 +96,8 @@ func open(root):
 		skin.show_skin(true)
 	else:
 		skin.free()
-		push_error("Jade skin not available in Bowen")
-	player._reset_map_actor_at(Vector3(.22,.05,12.4),.1)
+		push_error("Jade skin not available in "+family)
+	player._reset_map_actor_at(spawn,.1)
 	_controls()
 	set_hour(0)
 	shot(0)
@@ -145,7 +149,7 @@ func _controls():
 	help=label
 	label.add_theme_font_size_override("font_size",13)
 	label.modulate=Color("dcdfce")
-	label.text=" BOWEN    /    Kéo để xoay · Chuột phải để dời · Cuộn để zoom · C đi bộ · H ẩn bảng"
+	label.text=" "+family.to_upper()+"    /    Kéo để xoay · Chuột phải để dời · Cuộn để zoom · C đi bộ · H ẩn bảng"
 	col.add_child(label)
 	get_viewport().size_changed.connect(resize)
 	resize()
@@ -185,6 +189,9 @@ func shot(i):
 	yaw=config[2]
 	pitch=config[3]
 	distance=config[4]
+	if family!="Bowen" and mode in [0,4]:
+		pivot.z=5.8
+		distance=54.
 	if i==5:camera.set_perspective(26.231283,.04,320.)
 	else:frame_inspection()
 	show_preset()
@@ -198,7 +205,7 @@ func frame_inspection():
 func show_preset():
 	flight_button.text="Bay tự do · G"
 	for j in Shots.size():tabs[j].disabled=j==mode
-	help.text=" BOWEN    /    WASD di chuyển · Shift chạy · C xem sân · R về cổng · H ẩn bảng" if mode==5 else " BOWEN    /    WASD dời · Kéo xoay · Cuộn zoom · C đi bộ · H ẩn bảng"
+	help.text=" "+family.to_upper()+"    /    WASD di chuyển · Shift chạy · C xem sân · R về cổng · H ẩn bảng" if mode==5 else " "+family.to_upper()+"    /    WASD dời · Kéo xoay · Cuộn zoom · C đi bộ · H ẩn bảng"
 
 func toggle_flight(restore:=false):
 	lab.wake_camera()
@@ -232,7 +239,7 @@ func _unhandled_input(e):
 			KEY_G,KEY_F:toggle_flight()
 			KEY_H:hud.visible=not hud.visible
 			KEY_C:shot(0 if mode==5 and not flying else 5)
-			KEY_R:player._reset_map_actor_at(Vector3(.22,.05,12.4),.1)
+			KEY_R:player._reset_map_actor_at(spawn,.1)
 			KEY_T:cycle()
 			KEY_ESCAPE:
 				if flying:toggle_flight(true)

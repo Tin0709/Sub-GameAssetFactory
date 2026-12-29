@@ -144,7 +144,7 @@ func _process(_delta:float)->void:
 	apply_budget()
 
 # Register each furnished yard once. Both Lab menus use the same lot ID.
-const YARD_STUDIES={"Oak-1":preload("bowen_study.gd")}
+const YARD_STUDIES=preload("../world/cp14/garden_sites.gd").SITES
 
 func _ready()->void:
 	var tree=get_tree()
@@ -156,10 +156,10 @@ func _ready()->void:
 	if YARD_STUDIES.has(yard):
 		set_process_unhandled_input(false)
 		for unused in [mill,jade,panel.clock,panel,ground]:unused.free()
-		var garden=YARD_STUDIES[yard].new()
+		var garden=preload("bowen_study.gd").new()
 		garden.name="Bowen" if yard=="Oak-1" else yard
 		add_child(garden)
-		garden.open(self)
+		garden.open(self,yard)
 		return
 	DisplayServer.window_set_title("Architecture Lab   /   01   •   Cối xay gió")
 	jade.name="JadeScale"

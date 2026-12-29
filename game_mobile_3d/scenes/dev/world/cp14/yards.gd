@@ -20,7 +20,7 @@ func build(street,layout,garden):
 	var saved=p.frame
 	for lot in layout.buildings:
 		if lot.cat!="house" and lot.id!="SF-10":continue
-		if lot.id in ["Oak-1","Oak-2","Oak-3"]:continue
+		if lot.id in ["Oak-1","Oak-2","Oak-3"] or p.settlement.garden_enabled(lot.id):continue
 		street._site(lot.id)
 		walk_x=street.buildings[lot.id].entrance
 		_plant(lot.id)

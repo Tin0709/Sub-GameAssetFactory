@@ -6,7 +6,7 @@ func at(x,y,z,angle:=0.)->void:
 
 func build_wing():
 	super.build_wing()
-	if "--bare-bowen" in OS.get_cmdline_user_args():return
+	if address!="Oak-1" or "--bare-bowen" in OS.get_cmdline_user_args():return
 	layer="outside"
 	at(-4.236,0,-9.3515,0.)
 	Outdoor.picnic(self)
