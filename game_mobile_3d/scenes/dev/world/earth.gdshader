@@ -972,7 +972,11 @@ void fragment(){
  }
 #endif
 #ifdef ROOT_CHANNEL
- if(k==13 && planted && n.y>.52 && stamped.a<.994 && detail>0.){
+ // Tags shared with the separate track receiver. Keep lawn tree pivots
+ // (16..19 and 101..253) independent of the smaller utility posts.
+ float post_tag=round(stamped.a*255.)-21.;
+ bool post_cell=post_tag>=0. && post_tag<80. && (k<=2 || k==11 || k==13);
+ if(!post_cell && k==13 && planted && n.y>.52 && stamped.a<.994 && detail>0.){
     float tag=round(stamped.a*255.);
     bool street=tag>=101.;
     float corner=tag-16.;
@@ -1419,6 +1423,14 @@ void fragment(){
    ROUGHNESS=.51+.08*shallow;
    SPECULAR=(.205-.114*stream_mist)*(1.-(wave_angle>0.?.35:0.)*low_sun);
  }else{ROUGHNESS=.94;SPECULAR=.08;}
+#ifdef ROOT_CHANNEL
+ if(post_cell && n.y>.9 && detail>0.){
+    vec2 pivot=(vec2(mod(post_tag,10.),floor(post_tag*.1))-vec2(2.,1.))*vec2(.2,.25);
+    vec2 gap=max(abs(fract(p.xz)-pivot)-vec2(.114),vec2(0.));
+    float r=length(gap);
+    ao*=1.-detail*(.38*(1.-smoothstep(.0,.115,r))+.23*(1.-smoothstep(.0,.282,r)));
+ }
+#endif
  variation+=lip*(.038+.069*smoothstep(.25,.47,grain+mottled*.38));
  ALBEDO=pow(max(vec3(.02),dye*(1.+variation)),vec3(2.2))*ao;
 #ifdef HOMESTEAD

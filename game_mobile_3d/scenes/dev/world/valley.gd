@@ -532,6 +532,24 @@ func needle_cover():
 				field[i]=mini(255,field[i]+95+roundi(73.*tree.basis.y.y))
 	return ImageTexture.create_from_image(Image.create_from_data(dims.x,dims.y,false,Image.FORMAT_R8,field))
 
+# Share the track range (21..100) only on non-track surfaces. A
+# 10 x 8 lattice spans neighbouring cells at .20 x .25 m precision.
+func stamp_pole_feet(sheet:Image, poles:Dictionary):
+	for pole:Vector2 in poles:
+		var home:=Vector2i(pole.floor())-offset
+		if not Rect2i(Vector2i.ZERO,span).has_point(home):continue
+		var level:=top[home.y*span.x+home.x]
+		var pivot:=(pole*Vector2(5,4)).round()/Vector2(5,4)
+		for z in range(maxi(0,home.y-1),mini(span.y,home.y+2)):
+			for x in range(maxi(0,home.x-1),mini(span.x,home.x+2)):
+				var local:=pivot-Vector2(offset+Vector2i(x,z))
+				if absf(local.x-.5)>.91:continue
+				if absf(local.y-.5)>.9 or absf(top[z*span.x+x]-level)>.02:continue
+				var c:=sheet.get_pixel(x,z)
+				if c.a8!=255 or c.r8 not in [0,1,2,11,13,20,21,22,23,24,25,26,27]:continue
+				c.a8=21+roundi(local.x*5.)+2+10*(roundi(local.y*4.)+1)
+				sheet.set_pixel(x,z,c)
+
 func upload_survey(plan):
 	# Upload once, after both the canopy and building passes.
 	var data:PackedByteArray=land
@@ -618,6 +636,7 @@ func upload_survey(plan):
 				print("Lawn tree cells ",marked," pair slots ",pads.pairs.size())
 				pads.pairs.resize(pads.LIMIT)
 				for ground in [mat,park]:ground.set_shader_parameter("lawn_pairs",pads.pairs)
+		if mode=="World":stamp_pole_feet(raster,plan.pole_positions)
 		print("STAIN ",trunks," exceptions ",flora.underfoot.size()," us ",Time.get_ticks_usec()-started)
 	var sheet=ImageTexture.create_from_image(raster)
 	mat.set_shader_parameter("survey",sheet)
