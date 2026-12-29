@@ -36,10 +36,11 @@ func build(p,layout:Dictionary)->void:
 	_place(p,p.station,plots["SF-15"])
 	p.station.build()
 	for i in ORIGINALS.size():
-		var b=ORIGINALS[i].new()
+		var id="SF-%02d"%(i+1)
+		var b=Gardens.create_home(id) if garden_enabled(id) else ORIGINALS[i].new()
 		if i==3:b.county_walk=true
 		if i==11:b.county_access=true
-		_place(p,b,plots["SF-%02d"%(i+1)])
+		_place(p,b,plots[id])
 		b.build(i)
 		p.homes.append(b)
 

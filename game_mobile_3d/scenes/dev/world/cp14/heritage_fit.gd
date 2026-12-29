@@ -1,0 +1,58 @@
+extends RefCounted
+## CP14 only. Keep the original tagged assets, the source lots in the
+## ArchitectureLab and the Farmhouse's own service ell intact.
+class TownHouse extends "res://scenes/dev/architecture/creek/residential.gd":
+	func _init():
+		television_lift=.0125
+
+	func hearth(art_depth:=.38)->void:
+		# Back of the picture frame touches the face of the chimney.
+		super.hearth(maxf(art_depth,.3565+.0375))
+
+	func mug(x,y,z,c)->void:
+		var saved=frame
+		if furnishing_slot=="seat-b":
+			frame=frame.rotated_local(Vector3.UP,PI)
+			x=-x
+			z=-z
+		super.mug(x,y,z,c)
+		frame=saved
+
+	func quilting()->void:
+		super.quilting()
+		# The sewing machine sole needs to sit on, not pass through,
+		# the .793 m table. Leave the quilt and the needle height alone.
+		for item in furniture_rows:
+			if item.id!="creek.sewing":continue
+			for span in item.bins.values():
+				var key=Vector3i(0,span[2],0)
+				var parts=batches[span[3]][key]
+				for idx in range(span[0],span[1]):
+					var tr:Transform3D=parts[idx*3]
+					if not is_equal_approx(tr.origin.y,.833):continue
+					tr.origin.y=.84125
+					tr.basis.y=Vector3.UP*.0965
+					parts[idx*3]=tr
+
+	func upper_east()->void:
+		super.upper_east()
+		# Bottom of the observatory's interaction hull rests on the slab.
+		for item in furniture_rows:
+			if item.id!="creek.telescope":continue
+			var shape=solid.get_child(item.first)
+			var inset=H-(shape.position.y-shape.shape.size.y*.5)
+			shape.position.y+=inset*.5
+			shape.shape.size.y-=inset
+
+class FarmHouse extends "res://scenes/dev/architecture/creek/farmhouse.gd":
+	func _init():
+		television_lift=.0125
+
+	func mug(x,y,z,c)->void:
+		var saved=frame
+		if furnishing_slot=="seat-b":
+			frame=frame.rotated_local(Vector3.UP,PI)
+			x=-x
+			z=-z
+		super.mug(x,y,z,c)
+		frame=saved

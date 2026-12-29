@@ -8,7 +8,7 @@ const Elm=preload("elm_gardens.gd")
 const Park=preload("park_gardens.gd")
 const Heritage=preload("heritage_gardens.gd")
 const LegacyHouse=preload("../../architecture/creek/residential.gd")
-const Holloway=preload("../../architecture/creek/farmhouse.gd")
+const Fit=preload("heritage_fit.gd")
 const Ridge=preload("ridge_gardens.gd")
 const SITES={"Oak-1":Bowen,"Oak-2":Oak,"Oak-3":Oak,
 	"Oak-4":Oak,"Oak-5":Oak,"Oak-6":Oak,
@@ -44,8 +44,8 @@ static func curb_for(id):
 	return 24.
 
 static func create_home(id):
-	if id=="SF-10":return Holloway.new()
-	if id.begins_with("SF-"):return LegacyHouse.new()
+	if id=="SF-10":return Fit.FarmHouse.new()
+	if id.begins_with("SF-"):return Fit.TownHouse.new()
 	if id in ["Oak-4","Six-4","Ridge-7"]:return preload("yard_hall.gd").new()
 	return preload("yard_home.gd").new()
 

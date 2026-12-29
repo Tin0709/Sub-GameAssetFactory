@@ -2,6 +2,10 @@ extends "../homestead.gd"
 const Outdoor=preload("../backyard.gd")
 # Snap inherited yard placements before generating geometry, shadows and hits.
 func at(x,y,z,angle:=0.)->void:
+	# Keep the Foster aid crate beside the entrance, clear of both
+	# the raised brick planter and the pedestrian path.
+	if address=="Park-4" and layer=="story" and is_equal_approx(x,entrance-2.02):
+		x=entrance-1.38
 	# Park the Monroe wagon beside the porch rather than on the pitch.
 	if address=="Oak-6" and layer=="outside":
 		var wagon=Outdoor.WAGONS[address]
