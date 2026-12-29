@@ -962,6 +962,33 @@ func run(w,path):
 					print("FINCH_FADE ",hour," ",t," ",skip," shadow ",cover.hidden)
 		shop.set_process(true)
 		return
+	if "wire_lens" in w.args:
+		fog_camera(w,"street")
+		w.air_choice(1)
+		await wait_frames(36)
+		if "span_seam" in w.args:
+			w.set_hour(0)
+			w.street.zoom=.51
+			await wait_frames(18)
+			var note=FileAccess.open(path+"/seam.txt",FileAccess.WRITE)
+			for xy in [Vector2(900,505),Vector2(1050,385)]:
+				var p=Plane(Vector3.UP,-.022).intersects_ray(w.camera.project_ray_origin(xy),w.camera.project_ray_normal(xy))
+				note.store_line(str(xy,p))
+			note.close()
+			for tag in ["lit","lamp","sun","dark"]:
+				if tag=="lamp":w.street.trail_light.shadow_enabled=false
+				if tag=="sun":w.lighting.sun.shadow_enabled=false
+				if tag=="dark":w.street.trail_light.hide()
+				await wait_frames(10)
+				await snap(w,path,tag)
+			return
+		for minute in [720,0]:
+			w.set_hour(minute)
+			for zoom in [.51,1.,1.55,2.4]:
+				w.street.zoom=zoom
+				await wait_frames(12)
+				await snap(w,path,"span%d-%d"%[minute,roundi(zoom*100)])
+		return
 	if "lamp_edge" in w.args:
 		var lamp=w.street.trail_light
 		var note=FileAccess.open(path+"/lamp.txt",FileAccess.WRITE)
@@ -3445,6 +3472,8 @@ func measure(w,path):
 			if "valley_cost" in w.args:shots=["plant_valley","plant_gate","plant_scalehut","plant_jade","plant_east","plant_grid","sv_arrival","sv_yard","plant_coal","plant_cooling"]
 			if "clinic_cost" in w.args:shots=["clinic_strip","clinic_entry","clinic_foot","clinic_park","sheriff_row","ambulance_canopy","ambulance_jade","green_front","green_jade","clinic_north"]
 			if "east_cost" in w.args:shots=["street_ref","pump_jade","garage_eye","post_apron","east_walk","postal_dispatch"]
+		var wire_pair="air_speed" in w.args and "wire_pair" in w.args
+		if wire_pair:shots=["street","shop"]
 		if "sprint" in w.args:shots=["travel","boost"]
 		if "narrow" in w.args:w.valley.frame_budget_usec=640
 		if w.mode!="World":shots=["dairy","forest","farm"]
@@ -3568,6 +3597,9 @@ func measure(w,path):
 			var anchor=Time.get_unix_time_from_system() if park_pair else 0.
 			var start=Time.get_ticks_usec() if park_pair else 0
 			for i in (1920 if finch_pair else 1200 if roof_run else 1000 if running or "fir_hold" in w.args else 300):
+				if wire_pair and i%30==0:
+					enabled=(floori(i/30.) in [1,2,4,7,9]) != ("wire_reverse" in w.args)
+					w.street.plan.clay.set_shader_parameter("fine_wire",enabled)
 				if lamp_pair and i%30==0:
 					enabled=(floori(i/30.) in [1,2,4,7,9]) != ("lamp_reverse" in w.args)
 					w.look.pool_shadow(enabled)
@@ -3614,7 +3646,7 @@ func measure(w,path):
 					row.append(w.valley.flora.waiting.size())
 					row.append_array([w.valley.stand_usec*.001,w.valley.window_usec*.001])
 					if w.valley.trace_tiles:row.append_array(w.valley.phases)
-				if pair or lamp_pair or not trunks.is_empty():
+				if pair or lamp_pair or wire_pair or not trunks.is_empty():
 					if i%30<10:continue
 					row.append(int(enabled))
 				if park_pair:
@@ -3622,6 +3654,7 @@ func measure(w,path):
 					row.append_array([int(enabled),int(w.wash.in_wind),anchor+(tick-start)*.000001,i])
 				if finch_pair:row.append_array([int(enabled),shop_cover.amount])
 				times.append(row)
+			if wire_pair:w.street.plan.clay.set_shader_parameter("fine_wire","long_wire" not in w.args)
 			for trunk in trunks:trunk.set_shader_parameter("soft_bole","hard_bole" not in w.args)
 			if park_pair:w.wash.banner.visible=true
 			if finch_pair:shop_cover.project_roof=true
@@ -4070,11 +4103,16 @@ func fan_motion(w,path):
 		# Trunks and crowns in front of Jade. Concentrate the motion probe
 		# around the silhouette, including the outer ring at close zoom.
 		views=RIM_VIEWS
+		if "wire_pan" in w.args:
+			views=[["span",.51],["street",1.],["far",1.55],["block",2.4]]
 	var water="water_delta" in w.args
 	if water:
 		views=[["pier",390],["oxbow",390],["ford",1050],["open",0],["spill",720]]
 	for view in views:
 		if water:pose(w,STILL[view[0]])
+		elif window and "wire_pan" in w.args:
+			fog_camera(w,"street")
+			w.street.zoom=view[1]
 		elif view.size()==4:
 			jade_grass_view(w,view)
 		else:

@@ -132,8 +132,10 @@ func north_streets()->void:
 	road(60,-49,60,24,6.,"side")
 	for x in [-46,14,60]:
 		for z in [-49,24]:
-			# Intersection aprons cover sidewalk ends without erasing Mill markings.
-			patch(x,z,7.2,7.6,ROAD,-.019)
+			# Mill's 8.5 m surface already spans the entire 7.6 m apron.
+			# Its redundant 3 mm lip showed as a broken line under the lamp.
+			# Retain the caps at the equal-height side road joins to the north.
+			if z<0 or trial:patch(x,z,7.2,7.6,ROAD,-.019)
 			var side=1 if z<0 else -1
 			# World stop bars follow posted approaches in roadside.gd.
 			if trial:box(x+side*1.48,-.006,z+side*5.8,2.67,.011,.3,"eee4c8")
@@ -318,9 +320,11 @@ func build(_index:int)->void:
 	if street_daylight:
 		if terrain.mat.shader.code.contains("#define REFINED_SOIL"):
 			# Only the per-world daylight shader is mutable. Lab keeps its shared resource.
-			var wire="" if "wire_dots" in OS.get_cmdline_user_args() else "#define TAPER_WIRE\n"
+			var modes=OS.get_cmdline_user_args()
+			var wire="" if "wire_dots" in modes else "#define TAPER_WIRE\n"
 			if rural_contacts:wire+="#define RURAL_CONTACTS\n"
 			clay.shader.code=wire+"#define WORLD_TILES\n"+clay.shader.code
+			if "wire_dots" not in modes:clay.set_shader_parameter("fine_wire","long_wire" not in modes)
 			if rural_contacts:
 				clay.set_shader_parameter("rural_atlas",ImageTexture.create_from_image(rural_contacts.bake()))
 				rural_contacts=null

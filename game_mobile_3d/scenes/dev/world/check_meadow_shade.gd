@@ -62,6 +62,14 @@ func check_paving(w):
 		check(Vector2(site[0],site[1]) in decks,"Road deck "+name)
 	check(Vector2(214,-138) not in decks,"Timber bridge remains unpainted")
 	var street=plan.paving_contact
+	if not plan.trial:
+		for cross in [-46.,14.,60.]:
+			for side in [-1.,1.]:
+				for dx in [3.57,3.63]:
+					var on_mill=Vector2(cross+dx*side,24.75)
+					var y=street.height(on_mill,0.,-.11)
+					check(is_equal_approx(y,-.022),"Mill asphalt at "+str(on_mill)+" was "+str(y))
+					check(is_equal_approx(w.look.soles._floor_height(on_mill,0.),y),"Mill sole at "+str(on_mill))
 	for name in ["Mill Green","Maple Street","Main Street"]:
 		var coords=w.PLACES[name]
 		var pt=Vector2(coords[0],coords[1])

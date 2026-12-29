@@ -41,7 +41,8 @@ varying vec3 local;
 varying vec3 extent;
 varying flat float cluster;
 #ifdef TAPER_WIRE
-varying float wire_offset;
+varying vec2 wire_offset;
+uniform bool fine_wire=false;
 #endif
 void vertex(){
 	world=(MODEL_MATRIX*vec4(VERTEX,1.)).xyz;
@@ -50,14 +51,16 @@ void vertex(){
 	extent=vec3(length(MODEL_MATRIX[0].xyz),length(MODEL_MATRIX[1].xyz),length(MODEL_MATRIX[2].xyz));
 	cluster=0.;
 #ifdef TAPER_WIRE
-	wire_offset=0.;
+	wire_offset=vec2(0.);
 	if(following && preserve_shadows && !IN_SHADOW_PASS && COLOR.a>.928 && COLOR.a<.959){
 		// PoleLine and the switchyard both use local Z along the span.
 		// Project its square cross-section onto the screen normal of the wire.
 		vec2 axis=MODELVIEW_MATRIX[2].xy;
 		vec2 perp=vec2(-axis.y,axis.x);
 		vec2 radius=vec2(dot(perp,MODELVIEW_MATRIX[0].xy),dot(perp,MODELVIEW_MATRIX[1].xy));
-		wire_offset=2.*dot(radius,VERTEX.xy)/max(.000001,abs(radius.x)+abs(radius.y));
+		// Normalized centre distance and projected one-pixel width.
+		float span=max(.000001,abs(radius.x)+abs(radius.y));
+		wire_offset=2.*vec2(dot(radius,VERTEX.xy),length(axis)/(VIEWPORT_SIZE.y*abs(PROJECTION_MATRIX[1][1])))/span;
 	}
 #endif
 	if(COLOR.a<.62 && following && preserve_shadows && !IN_SHADOW_PASS){
@@ -84,7 +87,16 @@ void fragment(){
 			float nearby=1.-smoothstep(1.06+1.47*wire_open,3.24+2.24*wire_open,length(delta));
 #ifdef TAPER_WIRE
 			float opening=nearby*smoothstep(.16,1.25,VERTEX.z+eye_distance);
-			if(opening>0. && abs(wire_offset)>=1.-opening)discard;
+			if(fine_wire){
+				// Hold the room opening. On the road protect only the walking silhouette.
+				float d=length(vec2(VERTEX.x,VERTEX.y-clamp(VERTEX.y,.12,1.13)));
+				float pixel=2./(VIEWPORT_SIZE.y*abs(PROJECTION_MATRIX[1][1]));
+				float close_view=1.-smoothstep(.009,.019,pixel);
+				nearby=mix(1.-smoothstep(.54,1.68,d),nearby,max(close_view,wire_open));
+				opening=nearby*smoothstep(.16,1.25,VERTEX.z+eye_distance);
+				if(opening>0. && 1.-opening<min(.69,wire_offset.y))discard;
+			}
+			if(opening>0. && abs(wire_offset.x)>=1.-opening)discard;
 #else
 			if(threshold(FRAGCOORD.xy)<nearby*smoothstep(.16,1.25,VERTEX.z+eye_distance))discard;
 #endif
