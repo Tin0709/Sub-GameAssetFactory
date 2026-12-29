@@ -5,6 +5,7 @@ extends SceneTree
 ## that simply touch and keep intentionally shared subparts of one item together.
 const Sites=preload("res://scenes/dev/world/cp14/garden_sites.gd")
 var items=0
+var crowns=0
 var pairs=0
 var warnings=0
 var unit=AABB(-Vector3.ONE*.5,Vector3.ONE)
@@ -22,7 +23,8 @@ func run():
 		var s=current_scene.get_node("Bowen" if id=="Oak-1" else id)
 		await process_frame
 		audit(s.home,id)
-	print("GEOMETRY items ",items," pairs ",pairs," suspects ",warnings)
+		garden(s,id)
+	print("GEOMETRY crowns ",crowns," items ",items," pairs ",pairs," suspects ",warnings)
 	quit(int(not items or warnings>0))
 func audit(b,id):
 	var bodies=[]
@@ -70,3 +72,47 @@ func check(id,boxes,suspects,hulls):
 		var hit=suspects[key]
 		print("HULL " if hulls else "PART ",id," ",key," ",hit.size.snapped(Vector3.ONE*.001))
 		warnings+=1
+
+# Check the actual courtyard trees. The room itinerary cannot catch leaves
+# passing through a window, and many porches extend beyond the house box.
+func garden(study,id):
+	var b=study.home
+	var parts=[]
+	var h=6.2 if b.upper!=null else 3.
+	parts.append(AABB(Vector3(-b.width,0.,-b.depth),Vector3(2.*b.width,h,2.*b.depth)))
+	for key in ["roof","walls"]:
+		for piece in b.layers[key].get_children():
+			if not piece is MultiMeshInstance3D:continue
+			var local=b.global_transform.affine_inverse()*piece.global_transform
+			var mm=piece.multimesh
+			for i in mm.instance_count:
+				var shell=local*mm.get_instance_transform(i)*unit
+				if shell.end.y>1.8:parts.append(shell)
+	var bark=study.find_child("Bowen_Bark",true,false)
+	var nodes=study.trees.map(func(t):return t[2])
+	if bark:nodes.append(bark)
+	if not bark or study.trees.is_empty() or parts.size()==1:
+		warnings+=1
+		print("INCOMPLETE ",id," crown or shell missing")
+	for node in nodes:
+		var local=b.global_transform.affine_inverse()*node.global_transform
+		var region=local*node.mesh.get_aabb()
+		var shell=parts.filter(func(box):return box.intersects(region))
+		var hits=0
+		var sample=AABB()
+		for i in node.mesh.get_surface_count():
+			var points=node.mesh.surface_get_arrays(i)[Mesh.ARRAY_VERTEX]
+			# Yard leaves and branches are emitted as sets of four corners.
+			for j in range(0,points.size(),4):
+				var bounds=AABB(local*points[j],Vector3.ZERO)
+				for k in range(1,4):bounds=bounds.expand(local*points[j+k])
+				if bounds.end.y<1.8:continue
+				for box in shell:
+					if bounds.intersects(box):
+						hits+=1
+						sample=bounds
+						break
+		if hits:
+			warnings+=1
+			print("TREE ",id," ",node.name," ",hits," faces near ",sample.get_center())
+	crowns+=study.trees.size()
