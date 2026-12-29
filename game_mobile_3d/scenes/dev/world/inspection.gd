@@ -115,6 +115,24 @@ func wild_view(w,key):
 	return [v[0],y+v[4],v[1],v[2],y+v[5],v[3]]
 
 const SCOUT={
+	"camp_ford":[704.,424.,677.,409.,52.],
+	"camp_bank":[711.,455.,694.,465.,77.],
+	"camp_glade":[758.,463.,699.,439.,63.],
+	"camp_tail":[738.,559.,803.,581.,52.],
+	"camp_pines":[-383.,-546.,-383.,-510.,52.],
+	"camp_inlet":[-369.,-490.,-383.,-510.,51.],
+	"camp_terrace":[839.,511.,789.,455.,55.],
+	"camp_entry":[840.,431.,845.,500.,56.],
+	"camp_oxbow":[426.,329.,392.,336.,52.],
+	"willow_pump":[-611.,393.,-616.5,400.5,22.],
+	"willow_tank":[-611.,406.,-615.,403.5,18.],
+	"willow_bees":[-590.,579.,-599.,581.5,19.],
+	"willow_honey":[-595.,584.,-599.,581.5,17.],
+	"willow_bend":[-587.,321.,-600.,339.,24.],
+	"willow_crest":[-611.,388.,-618.,400.,29.],
+	"willow_gate":[-610.,419.,-618.,406.,26.],
+	"willow_south":[-589.,577.,-580.,588.,26.],
+	"willow_fork":[-606.,696.,-619.,702.,26.],
 	"parts_front":[717.5,-176.5,711.5,-164.5,19.],
 	"parts_lane":[698.,-174.,711.,-165.,25.],
 	"parts_rear":[707.5,-151.,711.,-164.,22.],
@@ -1953,7 +1971,7 @@ func run(w,path):
 			var wide=mark+Vector3.UP*site[4]+axis*64.
 			for eye in [ground_eye,wide]:
 				var high=eye==wide
-				pose(w,[eye.x,eye.y,eye.z,aim.x,aim.y+1.45,aim.z])
+				pose(w,[eye.x,eye.y,eye.z,aim.x,aim.y+(4.45 if k in ["willow_crest","willow_pump"] and not high else 1.45),aim.z])
 				await wait_frames(28)
 				await snap(w,path,k+("-air" if high else "-eye"))
 		return
@@ -3752,18 +3770,20 @@ func measure(w,path):
 		if "sprint" in w.args:shots=["travel","boost"]
 		if "narrow" in w.args:w.valley.frame_budget_usec=640
 		var crop_test="corn_foot_cost" in w.args and w.mode=="World"
-		var quarry_test=("quarry_cost" in w.args or "parts_cost" in w.args or "scale_cost" in w.args) and w.mode=="World"
-		if quarry_test:shots=["east_gate","east_cut","east_bluff","pit_air"]
-		if quarry_test and "parts_cost" in w.args:
+		var scout_test=("willow_cost" in w.args or "quarry_cost" in w.args or "parts_cost" in w.args or "scale_cost" in w.args) and w.mode=="World"
+		if scout_test:shots=["east_gate","east_cut","east_bluff","pit_air"]
+		if scout_test and "willow_cost" in w.args:
+			shots=["willow_pump","willow_tank","willow_bees","willow_honey"]
+		if scout_test and "parts_cost" in w.args:
 			shots=["parts_front","parts_lane","parts_rear","parts_bay"]
-		if quarry_test and "scale_cost" in w.args:
+		if scout_test and "scale_cost" in w.args:
 			shots=["scale_mouth","scale_tracks","scale_spoil","scale_relief"]
 			if "outage" in w.args:w.cycle_state()
 		if crop_test:shots=["drill_day","drill_dusk","drill_high","drill_turn"]
 		if w.mode!="World":shots=["dairy","forest","farm"]
 		for key in shots:
-			var entry=[] if crop_test or quarry_test or "mill_cost" in w.args else GREEN_WALK[key] if "park_speed" in w.args else BLUE_HOUR[key] if "lane_speed" in w.args else [] if "air_speed" in w.args else CURBS[key] if "curb_speed" in w.args else [] if fit_doors or tuft or county_edge else MILL_WALK[key] if "row_speed" in w.args else [] if ford or "timberspeed" in w.args else wild_view(w,key) if "wilds" in w.args else garden_view(w,key) if "gardenspeed" in w.args else DOCK[key] if dock_pair and DOCK.has(key) else STILL[key] if "poolbench" in w.args else MERCURY[key] if mercury else [] if "lampspeed" in w.args else SKYLINE[key] if "skyline" in w.args or "pine_ascent" in w.args else treeline(w,key) if crowns else SPOTS["town" if key=="night" else "driver" if key in ["travel","boost"] else key]
-			if quarry_test:
+			var entry=[] if crop_test or scout_test or "mill_cost" in w.args else GREEN_WALK[key] if "park_speed" in w.args else BLUE_HOUR[key] if "lane_speed" in w.args else [] if "air_speed" in w.args else CURBS[key] if "curb_speed" in w.args else [] if fit_doors or tuft or county_edge else MILL_WALK[key] if "row_speed" in w.args else [] if ford or "timberspeed" in w.args else wild_view(w,key) if "wilds" in w.args else garden_view(w,key) if "gardenspeed" in w.args else DOCK[key] if dock_pair and DOCK.has(key) else STILL[key] if "poolbench" in w.args else MERCURY[key] if mercury else [] if "lampspeed" in w.args else SKYLINE[key] if "skyline" in w.args or "pine_ascent" in w.args else treeline(w,key) if crowns else SPOTS["town" if key=="night" else "driver" if key in ["travel","boost"] else key]
+			if scout_test:
 				if key=="pit_air":pose(w,[633.,144.,-156.,780.,6.,-285.])
 				else:
 					var station=SCOUT[key]

@@ -641,7 +641,12 @@ func bank_clear(x:float,z:float)->bool:
 			if map.kind(x+axis.x*j,z+axis.y*j) in [9,10,11,12,13,14]:return false
 	return true
 
+const Willow=preload("willow_rise.gd")
+func willow_sector(key:Vector2i)->bool:
+	return map.mode=="World" and ((key.x==-650 and key.y in [350,400]) or (key.y==550 and key.x in [-650,-600]))
+
 func canopy(key):
+	var willow=willow_sector(key)
 	var hemlock=map.mode=="World" and key.x in [700,750,800] and key.y>=300 and key.y<=450 and "plain_east" not in OS.get_cmdline_user_args()
 	if catalog.is_empty():borders.prepare_rows(map,OS.get_cmdline_user_args())
 	rng.seed=hash(key)+1971
@@ -709,6 +714,7 @@ func canopy(key):
 			# after shaping so neighbouring stands keep their original seed.
 			if x>828. and x<906. and z< -290. and map.survey.has("quarry"):
 				if absf(z+326.+(x-897.)*.295)<5.+.075*(906.-x):continue
+			if willow and Willow.clear_ground(x,z,2.6):continue
 			if k==3 and map.cover_profile and map.cover_profile.block_planting and not bank_clear(root.x,root.z):continue
 			if not groups.has(id):groups[id]=[]
 			groups[id].append(tr)
@@ -977,6 +983,7 @@ func trunks_for(key):
 		map.hits[key].add_child(hit)
 
 func seed_strip(key:Vector2i,state:Array,rows:int=10):
+	var willow:=willow_sector(key)
 	# Cells are complete, aligned 50 m squares. Map the first survey pixel
 	# once, then walk contiguous rows without dynamic map calls per plant.
 	var pixels:PackedByteArray=map.land
@@ -1181,6 +1188,7 @@ func seed_strip(key:Vector2i,state:Array,rows:int=10):
 				p.x=clampf(p.x,x+.32,x+.68)
 				p.z=clampf(p.z,z+.32,z+.68)
 			var yaw:=rng.randf()*PI if k!=13 else 0.
+			if willow and Willow.clear_ground(x+.5,z+.5,.35):continue
 			if k==11 and bushes:
 				if state.size()==3:state.append({})
 				viewer.shrub(state[3],p,s,yaw,pixels[3*idx+1]%81!=0,map)
