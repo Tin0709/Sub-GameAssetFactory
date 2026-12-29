@@ -16,6 +16,62 @@ func check(ok: bool, message: String) -> void:
 	if not ok:
 		failures.append(message)
 
+# Exercise a catch-up frame without relying on OS scheduling. A count of
+# three active players alone still passes if the waveform is just 3x louder.
+func capture_launches(audio, meter: AudioEffectCapture, group: StringName, count: int) -> PackedVector2Array:
+	audio.reset()
+	await create_timer(0.25).timeout
+	meter.clear_buffer()
+	for i in count:
+		check(audio._play_weapon_cue(group, POINT, -11, Sound.WeaponCue.LAUNCH), "launch submitted")
+	await create_timer(0.36).timeout
+	return meter.get_buffer(meter.get_frames_available())
+
+func first_sample(pcm: PackedVector2Array) -> int:
+	for i in pcm.size():
+		if absf(pcm[i].x + pcm[i].y) > 0.001:
+			return i
+	return -1
+
+func check_catch_up(audio, meter: AudioEffectCapture, group: StringName) -> void:
+	var single := await capture_launches(audio, meter, group, 1)
+	var triple := await capture_launches(audio, meter, group, 3)
+	var start := first_sample(single)
+	var first := first_sample(triple)
+	var rate := AudioServer.get_mix_rate()
+	var size := roundi(0.017 * rate)
+	var gap := 0.024 * rate
+	if start < 0 or first < 0 or single.size() < start + size or triple.size() < first + ceili(2 * gap) + size + 3:
+		check(false, str(group) + " missing mixer samples")
+		return
+	var energy := 0.0
+	var peak := 0.0
+	var stacked := 0.0
+	for i in size:
+		energy += single[start + i].length_squared()
+	for frame in single:
+		peak = maxf(peak, frame.length())
+	for frame in triple:
+		stacked = maxf(stacked, frame.length())
+	# Match the measured transient at each expected offset. Allow small
+	# fractional-sample differences between the input WAV and mixer clocks.
+	var matches := []
+	for i in 3:
+		var best := 0.0
+		for shift in range(-3, 4):
+			var at := first + roundi(i * gap) + shift
+			if at < 0:
+				continue
+			var dot := 0.0
+			for j in size:
+				dot += single[start + j].dot(triple[at + j])
+			best = maxf(best, dot / maxf(energy, 1e-9))
+		matches.append(best)
+		check(best > 0.65 and best < 1.4, str(group) + " distinct onset " + str(i))
+	print("MIX ", group, " matches=", matches, " peak ratio=", stacked / maxf(peak, 1e-9))
+	check(stacked < peak * 2.25, str(group) + " avoid summed peak")
+	audio.reset()
+
 func run() -> void:
 	if AudioServer.get_driver_name() != "Dummy":
 		printerr("Use the silent Dummy audio driver.")
@@ -86,6 +142,7 @@ func run() -> void:
 			check(not audio._voice_groups.has(group), label + " tail released under pressure")
 			audio.reset()
 			continue
+		await check_catch_up(audio, meter, group)
 		# Moss fires at burst BPM rather than the slower standalone rate.
 		var profile: Dictionary = field.profiles[label]
 		var rate := float(profile.burst.bpm if label == "Moss" else profile.rpm)
