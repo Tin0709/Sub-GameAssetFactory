@@ -332,6 +332,7 @@ uniform float creek_part=0.;
 uniform float creek_hollow=0.;
 uniform float creek_stems=0.;
 uniform float sole_grade=0.;
+uniform float margin_fill=0.;
 uniform bool creek_upright=false;
 uniform float creek_tuck=0.;
 #include "res://materials/meadow_cover.gdshaderinc"
@@ -347,7 +348,14 @@ uniform float catchment=0.;
 uniform float sky_block=0.;
 varying vec3 foliage_world;""")
 			# The Mobile lighting variant already uses all 32 varyings.
-			src=src.replace("study_cloud=world_cloud_shade(study_cloud_position);","study_cloud=world_cloud_shade(study_cloud_position);\n\tEMISSION+=sky_return(ALBEDO)*sole;")
+			src=src.replace("study_cloud=world_cloud_shade(study_cloud_position);","""study_cloud=world_cloud_shade(study_cloud_position);
+	EMISSION+=sky_return(ALBEDO)*sole;
+#ifdef GAF_MEADOW_SUPPORT
+	if(grass_support_cell.w==4. && margin_fill>0.){
+		vec3 sky=study_ground_sky_at_root.rgb*study_ground_sky_scale*study_canopy_sky_at_root;
+		EMISSION+=sky*sole*margin_fill*(.12+.88*study_tip_weight)*vec3(.076,.157,.014);
+	}
+#endif""")
 			src=src.replace("AO *= sole * study_twilight_ground_ambient;","""AO *= sole * study_twilight_ground_ambient * open_sky;""")
 			shade.code=src.replace(albedo,"""float open_sky=1.;
 	if(!IN_SHADOW_PASS){
@@ -402,11 +410,22 @@ varying vec3 foliage_world;""")
 		if(painted)color=meadow_base_color(color,field_tint,foliage_world.xz,cool,warm,blend_climate,stand,height_fraction);
 #ifdef GAF_MEADOW_SUPPORT
 		if(match_ground)color=meadow_blade(color,field_tint,grass_support_cell.w,tone,height_fraction,sole_grade);
+		// Bare straw beneath shelter trees. Retain the crease at the root.
+		if(grass_support_cell.w==4. && margin_fill>0.){
+			float tip=smoothstep(.1,.86,height_fraction);
+			vec3 dry_leaf=vec3(.363,.478,.099)*(.87+.33*tone)+color*.22;
+			color=mix(color,max(color,dry_leaf),margin_fill*(.15+.53*tip));
+		}
 #endif
 	}
 	ALBEDO=color;""")
 			if "flat_roots" not in args and shade.code.contains("#define GAF_REFERENCE_GRASS_LIGHTING"):
 				shade.code=local_sky(shade.code)
+			if "mark_margin" in args:
+				shade.code=shade.code.replace("EMISSION+=sky_return(ALBEDO)*sole;", """EMISSION+=sky_return(ALBEDO)*sole;
+#ifdef GAF_MEADOW_SUPPORT
+	if(grass_support_cell.w==4.)EMISSION=vec3(1.,0.,.25);
+#endif""")
 			variants[base]=shade
 		use_variant(mat,variants[base])
 		if mat.shader.code.contains("#define GAF_GRASS_GRAZING"):
@@ -623,7 +642,9 @@ func flower_overcast_weight():
 	# Local cloud shadows are already projected separately.
 	return 0.
 
-func light_at(light,sunlight):
+var margin_response="dark_margin" not in OS.get_cmdline_user_args()
+
+func light_at(light,sunlight,finished:=false):
 	var hour=light.minutes/60.
 	var day=smoothstep(5.25,7.6,hour)*(1.-smoothstep(16.85,20.4,hour))
 	if pine_ok:
@@ -634,11 +655,13 @@ func light_at(light,sunlight):
 		oaks.canopy.set_shader_parameter("crown_depth",hardwood_depth*day)
 		oaks.canopy.set_shader_parameter("sky_gain",Forest.canopy_tint(hour,.32*day))
 	if blades:
+		var margin=1.-smoothstep(4.9,6.5,hour)+smoothstep(17.5,19.65,hour) if finished and margin_response else 0.
 		var tip=Forest.grass_blade_gain(hour,.46*day)
 		for plant in _plants:
 			if plant.get_shader_parameter("tinted_grass")==true:
 				plant.set_shader_parameter("grass_blade_gain",tip*Vector3(1.+.45*day,1.+.48*day,.91+.12*day))
 				plant.set_shader_parameter("sky_block",shade_strength*sunlight)
+				plant.set_shader_parameter("margin_fill",margin)
 				plant.set_shader_parameter("sole_grade",day if printed_roots else 0.)
 				plant.set_shader_parameter("study_grass_root_palette",Vector2(0.,.34*day))
 

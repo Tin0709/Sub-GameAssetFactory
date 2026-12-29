@@ -2175,6 +2175,20 @@ func run(w,path):
 				await snap(w,path,"%s-%04d"%[key,m])
 			Engine.time_scale=speed
 		return
+	if "field_dusk" in w.args:
+		var viewer=w.valley.flora.viewer
+		still_grass(viewer)
+		fog_camera(w,"valley")
+		await wait_frames(28)
+		var log=FileAccess.open(path+"/light.txt",FileAccess.WRITE)
+		for minute in [390,720,1150,1180,1210,1260,0]:
+			w.set_hour(minute)
+			await wait_frames(12)
+			var mat=viewer._meshes[4].surface_get_material(0)
+			log.store_line(str(minute," ",mat.get_shader_parameter("night_return")," ",mat.get_shader_parameter("meadow_lamp")," ",mat.get_shader_parameter("blade_match")," ",mat.get_shader_parameter("study_ground_sky_scale")," ",mat.shader.code.contains("sky_return(ALBEDO)")))
+			await snap(w,path,"walk"+str(minute))
+		log.close()
+		return
 	if "field_seam" in w.args:
 		var v=w.valley
 		still_grass(v.flora.viewer,true)

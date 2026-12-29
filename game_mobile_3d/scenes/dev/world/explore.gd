@@ -111,7 +111,7 @@ func lighting()->void:
 	var horizon=Atmosphere.landscape(lab.lighting,env,creek_light,ARM.length() if lens==3 and not eyes else 0.)
 	var exposure=env.sky.sky_material.get_shader_parameter("day") if creek_light and lab.lighting.lit else 0.
 	if plan.street_daylight:plan.clay.set_shader_parameter("street_day",exposure)
-	if terrain.flora.viewer:terrain.flora.viewer.light_at(lab.lighting,exposure)
+	if terrain.flora.viewer:terrain.flora.viewer.light_at(lab.lighting,exposure,lab.look and lab.look.wanted())
 	var cast=Vector3.ZERO
 	if terrain.mode=="World" and creek_light and lab.lighting.lit:
 		var args=OS.get_cmdline_user_args()
