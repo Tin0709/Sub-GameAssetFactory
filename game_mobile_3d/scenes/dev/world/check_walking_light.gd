@@ -110,6 +110,27 @@ func check_homes(w):
 	var count=0
 	var atlas=w.valley.mat.get_shader_parameter("plot_contact").get_image()
 	assert(atlas.get_format()==Image.FORMAT_RG8)
+	# Street ground and lawns read separate atlases. Verify actual lawn
+	# texels around each rotated foundation, across tile joins as well.
+	var survey=w.valley.mat.get_shader_parameter("survey").get_image()
+	var contacts=0
+	for row in s.plan.yards:
+		var house=row[2]
+		var half=Vector2(house.width,house.depth)
+		for side in [Vector2.RIGHT,Vector2.DOWN,Vector2.LEFT,Vector2.UP]:
+			var tangent=side.orthogonal()
+			var span=int(absf(tangent.dot(half)))
+			for step in range(-span,span+1):
+				var local=side*(absf(side.dot(half))+.22)+tangent*step
+				var pos=house.transform*Vector3(local.x,0.,local.y)
+				var point=Vector2(pos.x,pos.z)
+				var cell=survey.get_pixelv(Vector2i(point.floor())-w.valley.offset)
+				if cell.r8<20 or cell.r8>27:continue
+				var uv=(Vector2(cell.g8,cell.b8)+point-point.floor())*preload("plot_shade.gd").PITCH
+				assert(atlas.get_pixelv(Vector2i(uv)).r>.2,house.address+" missing foundation shade")
+				contacts+=1
+	assert(contacts>0)
+	print("WALK foundation contacts ",contacts)
 	var values=atlas.get_data()
 	var warm=0
 	for i in range(1,values.size(),2):
