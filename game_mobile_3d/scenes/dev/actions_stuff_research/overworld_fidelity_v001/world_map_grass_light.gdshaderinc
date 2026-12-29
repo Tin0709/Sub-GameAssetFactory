@@ -22,7 +22,7 @@ varying float study_tip_weight;
 #ifdef GAF_GRASS_SELF_SHADE
 // xyz points toward the daylight key. Keep the sky, lamp and other
 // directional lights independent of the projected blade cover.
-uniform float blade_sky_gain : hint_range(0.0, 1.0) = 1.0;
+uniform float blade_sky_gain : hint_range(0.0, 2.35) = 1.0;
 uniform vec4 grass_self_shade = vec4(0.0);
 uniform vec4 meadow_lamp = vec4(0.0);
 #endif

@@ -27,6 +27,8 @@ var biome_graphics=preload("res://assets/graphics/biomes/forest_reference.tres")
 @export_range(0.,1.,.01) var mist_lift:=.46
 @export_range(0.,1.,.01) var grass_shade:=.68
 @export var grass_shade_enabled:=true
+## Additional open-sky return on sheltered tips and woodland soil.
+@export_range(0.,1.,.01) var understory_sky:=.65
 ## Compensate for larger shadow texels on low or distant gameplay views.
 @export_range(0.,1.,.01) var shadow_span_compensation:=1.
 ## Narrow the high-sun filter on compact views, retaining the wide-view floor.

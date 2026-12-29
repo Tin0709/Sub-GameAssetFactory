@@ -132,6 +132,7 @@ func refresh_grass_shade():
 	var key=Vector4(axis.x,axis.y,axis.z,amount) if amount>0. else Vector4.ZERO
 	for blade in viewer.shade_receivers:
 		blade.set_shader_parameter("grass_self_shade",key)
+		blade.set_shader_parameter("blade_sky_gain",1.+1.35*level.understory_sky*smoothstep(.24,.74,axis.y) if amount>0. else 1.)
 	# One projected footprint per light update. Fade at grazing incidence
 	# instead of letting the shadow run into a neighbouring step.
 	var profile=level.valley.get(&"cover_profile")
@@ -369,8 +370,14 @@ func crown_sky(amount:float):
 	var v=level.valley.flora.viewer
 	var a=level.args
 	var return_gain=amount*(.66 if "root_glow" in a else 0. if "old_shade" in a else .29)
+	# Keep the trunk response separate. The ground shader already weights
+	# by woodland density, so no extra canopy lookup is needed.
+	var high_sun:=smoothstep(.24,.74,level.lighting.sun.global_basis.z.y)
+	var ground_gain=return_gain
+	if "root_glow" not in a:
+		ground_gain*=1.+.65*level.understory_sky*high_sun*amount
 	for mat in [level.valley.mat,level.valley.park]:
-		mat.set_shader_parameter("floor_return",return_gain)
+		mat.set_shader_parameter("floor_return",ground_gain)
 	var tint=.47
 	var shade=.243
 	var peak=.1
@@ -390,7 +397,6 @@ func crown_sky(amount:float):
 	var visibility_weight:=direction_weight()
 	# Low sun already gets cool scatter from the air pass. Reserve the
 	# stronger blue sky return for high sun, independent of map or clock.
-	var high_sun:=smoothstep(.24,.74,level.lighting.sun.global_basis.z.y)
 	var sky_tint:=Vector3(.71,.96,1.44).lerp(Vector3(.40,.87,2.54),high_sun)
 	for stand in [v.forest if v.pine_ok else null,v.oaks if v.oak_ok else null]:
 		if not stand:continue
