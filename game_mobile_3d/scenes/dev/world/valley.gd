@@ -535,18 +535,18 @@ func needle_cover():
 				field[i]=mini(255,field[i]+95+roundi(73.*tree.basis.y.y))
 	return ImageTexture.create_from_image(Image.create_from_data(dims.x,dims.y,false,Image.FORMAT_R8,field))
 
-# Share the track range (21..100) only on non-track surfaces. A
-# 10 x 8 lattice spans neighbouring cells at .20 x .25 m precision.
 func farm_posts(plan)->Dictionary:
 	var points={}
 	for building in plan.homes:
-		if building is preload("../architecture/creek/farm_kit.gd"):
+		if "outdoor_posts" in building:
 			for local in building.outdoor_posts:
 				var at:Vector3=building.transform*local
 				if absf(at.y-ground(at.x,at.z))<.24:
 					points[Vector2(at.x,at.z)]=true
 	return points
 
+# Share the track range (21..100) only on non-track surfaces. A
+# 10 x 8 lattice spans neighbouring cells at .20 x .25 m precision.
 func stamp_pole_feet(sheet:Image, poles:Dictionary):
 	for pole:Vector2 in poles:
 		var home:=Vector2i(pole.floor())-offset
