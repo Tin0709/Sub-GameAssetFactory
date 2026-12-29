@@ -155,6 +155,11 @@ func _ready():
 		PLACES["Ngô · Mercer Upland"]=[438.5,-304.5]
 		PLACES["Ngô · Mill Road"]=[383.,10.]
 		if valley.flora.corn_mat:PLACES["Ngô · Xem mẫu"]=[443.5,-304.5]
+		if valley.survey.has("camp_trail"):
+			PLACES["Camp Hemlock · Cổng"]=[845.5,435.5]
+			PLACES["Camp Hemlock · Bếp lửa"]=[840.5,508.5]
+			fronts["Camp Hemlock · Cổng"]=PI-.54
+			fronts["Camp Hemlock · Bếp lửa"]=-3.22
 		if valley.survey.has("quarry"):
 			PLACES["Slate Run · Sân cân"]=[697.5,-188.5]
 			PLACES["Slate Run · Dốc xe"]=[712.5,-338.5]
@@ -287,7 +292,11 @@ const VIEWS=[
 	["West Pond · Sườn thông",1050,[-564.,11.,337.,-488.,2.,330.]],
 	["West Pond · Lạch cạn",480,[-426.,1.8,311.,-463.,-1.,326.]],
 	["West Pond · Nhìn từ đồng",930,[-375.,30.,293.,-458.,1.,331.]],
-	["Slate Run · Mỏ đá ngập nước",930,[667.,80.,-206.,752.,0.,-284.]]
+	["Slate Run · Mỏ đá ngập nước",930,[667.,80.,-206.,752.,0.,-284.]],
+	["Camp Hemlock · Cổng",930,[845.5,5.58,435.5,845.5,5.85,442.5]],
+	["Camp Hemlock · Vòng ghế",1050,[847.5,11.08,506.5,841.5,10.45,510.5]],
+	["Willow · Bơm nước",930,[-611.,16.58,393.,-616.5,20.45,400.5]],
+	["Willow · Vườn ong",930,[-595.,9.58,584.,-599.,9.4,581.5]]
 ]
 func choose_lens(index:int):
 	if index<5:

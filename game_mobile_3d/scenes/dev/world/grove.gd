@@ -645,7 +645,15 @@ const Willow=preload("willow_rise.gd")
 func willow_sector(key:Vector2i)->bool:
 	return map.mode=="World" and ((key.x==-650 and key.y in [350,400]) or (key.y==550 and key.x in [-650,-600]))
 
+func camp_cell(key:Vector2i)->bool:
+	return key.x in [800,850] and key.y in [400,450,500] and map.survey.has("camp_trail")
+
+func camp_clear(x:float,z:float,gap:float)->bool:
+	if z<490.:return absf(x-845.5)<4.1+gap and absf(z-442.5)<.77+gap
+	return (absf(x-851.5)<1.75+gap and absf(z-502.5)<1.48+gap) or Vector2(x-841.5,z-510.5).length_squared()<pow(6.1+gap,2)
+
 func canopy(key):
+	var camp=camp_cell(key)
 	var willow=willow_sector(key)
 	var hemlock=map.mode=="World" and key.x in [700,750,800] and key.y>=300 and key.y<=450 and "plain_east" not in OS.get_cmdline_user_args()
 	if catalog.is_empty():borders.prepare_rows(map,OS.get_cmdline_user_args())
@@ -715,6 +723,7 @@ func canopy(key):
 			if x>828. and x<906. and z< -290. and map.survey.has("quarry"):
 				if absf(z+326.+(x-897.)*.295)<5.+.075*(906.-x):continue
 			if willow and Willow.clear_ground(x,z,2.6):continue
+			if camp and camp_clear(root.x,root.z,2.7):continue
 			if k==3 and map.cover_profile and map.cover_profile.block_planting and not bank_clear(root.x,root.z):continue
 			if not groups.has(id):groups[id]=[]
 			groups[id].append(tr)
@@ -783,6 +792,7 @@ func canopy(key):
 			stand=[[269.5,-118.5,2,.76],[266.5,-117.5,1,.59],[254.5,-134.5,4,.51]]
 	var fork=map.mode=="World" and key.y>=-300 and key.y<=-200 and key.x>=-700 and key.x<=-550 and "empty_swale" not in OS.get_cmdline_user_args()
 	var edge_stand=hemlock and "high_east" not in OS.get_cmdline_user_args()
+	if camp:HighFork.plant(map,key,stand,Hemlock.CAMP,Hemlock.SHADE)
 	if edge_stand:HighFork.plant(map,key,stand,Hemlock.EAST,Hemlock.GROVE)
 	if fork:UpperFork.plant(map,key,stand)
 	var upper=map.mode=="World" and key.x>=-650 and key.x<=-550 and key.y in [-350,-300] and "bare_ledges" not in OS.get_cmdline_user_args()
@@ -818,6 +828,7 @@ func canopy(key):
 				underfoot[idx]=map.land[idx+2]
 			map.land[idx+2]=255
 	stands[key]=trunks
+	if camp:HighFork.bloom(map,key,borders.cells,trunks,Hemlock.CAMP,Hemlock.BANKS)
 	if edge_stand:HighFork.bloom(map,key,borders.cells,trunks,Hemlock.EAST,Hemlock.HEM)
 	if fork:UpperFork.bloom(map,key,borders.cells,trunks)
 	if upper:HighFork.bloom(map,key,borders.cells,trunks)
@@ -984,6 +995,7 @@ func trunks_for(key):
 
 func seed_strip(key:Vector2i,state:Array,rows:int=10):
 	var willow:=willow_sector(key)
+	var camp:=camp_cell(key)
 	# Cells are complete, aligned 50 m squares. Map the first survey pixel
 	# once, then walk contiguous rows without dynamic map calls per plant.
 	var pixels:PackedByteArray=map.land
@@ -1189,6 +1201,7 @@ func seed_strip(key:Vector2i,state:Array,rows:int=10):
 				p.z=clampf(p.z,z+.32,z+.68)
 			var yaw:=rng.randf()*PI if k!=13 else 0.
 			if willow and Willow.clear_ground(x+.5,z+.5,.35):continue
+			if camp and camp_clear(x+.5,z+.5,.25):continue
 			if k==11 and bushes:
 				if state.size()==3:state.append({})
 				viewer.shrub(state[3],p,s,yaw,pixels[3*idx+1]%81!=0,map)

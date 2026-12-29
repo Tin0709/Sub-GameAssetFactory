@@ -556,6 +556,8 @@ if not trial:
     wash(x,z,h,mat,water,flow,x0,z0)
     from hemlock import east_bank
     east_bank(x,z,h,mat,water,x0,z0,ease)
+    from camp_track import grade as camp_grade
+    camp_trail=camp_grade(x,z,h,mat,x0,z0)
     from west_pond import shore
     shore(x,z,h,mat,water,flow,x0,z0)
     from station_pad import terrace
@@ -578,6 +580,7 @@ if not trial:
     # same curves as the ruts. Do not draw a line across a pool by joining
     # the sparse design control points directly.
     meta["quarry"]=quarry
+    meta["camp_trail"]=camp_trail
     meta["lanes"]=[]
     for path in collectors:
         points=np.vstack((spline(path)[::9],path[-1]))
