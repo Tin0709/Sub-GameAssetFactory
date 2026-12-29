@@ -78,7 +78,7 @@ func select(r,close_up=true):
 	active=r
 	eye_view=false
 	component=""
-	s.residential=s.plan.homes.find(r.b)
+	s.residential=-1 if r.place in ["finch","alder"] else s.plan.homes.find(r.b)
 	s.at_finch=r.place=="finch"
 	s.review.pair=false
 	s.review.shot=-1
