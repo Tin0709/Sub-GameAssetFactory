@@ -1625,6 +1625,12 @@ void fragment(){
          fresnel=clamp(fresnel*(1.+crest*2.85),.0,1.);
       }
 #endif
+      // At low sun the forest casts long shadows across the still pools.
+      // Let small moving facets vary the sky return without masking shadows.
+      if(still && travelling_ripples){
+         float facets=smoothstep(.36,.86,rake)*low_sun*detail*(1.-foam);
+         fresnel=clamp(fresnel*(1.+facets*(.19*ripple+.18*mottled)),0.,1.);
+      }
       float sky=open_sky(ray,p);
       #ifdef HOMESTEAD
       sky*=1.-jetty;

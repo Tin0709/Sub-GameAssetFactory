@@ -2565,6 +2565,7 @@ func run(w,path):
 				await snap(w,path,key+"-%04d"%h)
 		return
 	if "still" in w.args:
+		if "bare_banks" in w.args:w.valley.show_nature(2)
 		for key in STILL:
 			if "select" in w.args and key not in w.args:continue
 			pose(w,STILL[key])
