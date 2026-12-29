@@ -2,6 +2,7 @@
 // branches and trunks. Keep the light view intact, even within the window.
 uniform vec3 sight_lead=vec3(0.);
 uniform bool tight_walk=false;
+uniform float lantern_rim=0.;
 uniform float brush_rim=0.;
 uniform bool clear_lens=false;
 float leaf_screen(vec2 pixel){
@@ -32,6 +33,11 @@ bool behind_crown(vec3 delta,mat3 camera_axes,vec2 pixel){
     if(brush_rim>0.){
         float overhead=smoothstep(1.5,6.,gap.z);
         edge=mix(edge,smoothstep(.86,2.08+.39*overhead,r),brush_rim);
+    }else if(lantern_rim>0.){
+        // Protect Jade's shoulders, return leaves sooner over the head.
+        float cap=smoothstep(.0,.76,gap.y);
+        float fade=smoothstep(.73-.26*cap,2.12-.31*cap,r);
+        edge=mix(edge,fade*(1.+(.28+.33*cap)*(1.-fade)),lantern_rim);
     }
     // All overlapping layers share one coverage rank. Keep the grid for
     // LOD swaps, but avoid its 16 visible steps around the player.

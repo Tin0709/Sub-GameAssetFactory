@@ -2185,7 +2185,7 @@ func run(w,path):
 			w.set_hour(minute)
 			await wait_frames(12)
 			var mat=viewer._meshes[4].surface_get_material(0)
-			log.store_line(str(minute," ",mat.get_shader_parameter("night_return")," ",mat.get_shader_parameter("meadow_lamp")," ",mat.get_shader_parameter("blade_match")," ",mat.get_shader_parameter("study_ground_sky_scale")," ",mat.shader.code.contains("sky_return(ALBEDO)")))
+			log.store_line(str(minute," ",viewer.oaks.canopy.get_shader_parameter("lantern_rim")," ",viewer.oaks.canopy.get_shader_parameter("brush_rim")," ",viewer.oaks.canopy.get_shader_parameter("follow")," ",mat.get_shader_parameter("night_return")," ",mat.get_shader_parameter("meadow_lamp")," ",mat.get_shader_parameter("blade_match")," ",mat.get_shader_parameter("study_ground_sky_scale")," ",mat.shader.code.contains("sky_return(ALBEDO)")))
 			await snap(w,path,"walk"+str(minute))
 		log.close()
 		return
@@ -3441,6 +3441,7 @@ func measure(w,path):
 			elif jade_fans:
 				for view in JADE_FANS+RIM_VIEWS:
 					if view[0]==key:jade_grass_view(w,view)
+				if "night_rim" in w.args:w.set_hour(1260)
 			elif tuft and "cutbank" in w.args:
 				var spot={"ledge":[274.5,12.,-135.,264.5,7.8,-135.],
 					"lip":[261.5,3.72,-136.,251.5,-1.98,-135.],

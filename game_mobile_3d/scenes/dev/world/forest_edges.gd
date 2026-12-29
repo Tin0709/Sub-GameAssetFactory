@@ -10,10 +10,12 @@ const FEATHER="""
   q.y -= clamp(q.y,band.w*.97,band.w*.06);
   bool narrow=base[5].w<0.;
   float code=abs(base[5].w);
+  bool dusk=code>=4194304.;
+  if(dusk)code-=4194304.;
   vec2 arm=(vec2(mod(code,2048.),floor(code/2048.))-1024.)/900.;
   q-=arm*clamp(dot(q,arm)/max(.001,dot(arm,arm)),0.,1.);
   float r=length(q*vec2(.92,1.));
-  if(r>(narrow?1.05:.74) && r<(narrow?1.95:2.5)){
+  if(r>(dusk?.54:narrow?1.05:.74) && r<(dusk?2.18:narrow?1.95:2.5)){
    vec2 d=.57*pixel;
    vec2 e=vec2(d.x,-d.y);
    vec3 a=read_scene(uv+d).rgb,b=read_scene(uv-d).rgb;
@@ -22,7 +24,8 @@ const FEATHER="""
    vec3 contrast=abs(original-tent)-.24*(abs(a-b)+abs(c-f));
    float checkered=smoothstep(.004,.042,max(max(contrast.r,contrast.g),contrast.b));
    float amount=smoothstep(1.05,1.22,r)*(1.-smoothstep(1.78,1.95,r));
-   if(!narrow)amount=mix(amount,smoothstep(.74,1.,r)*(1.-smoothstep(2.14,2.5,r)),smoothstep(0.,.75,base[1].z));
+   if(dusk)amount=mix(amount,smoothstep(.54,.78,r)*(1.-smoothstep(1.94,2.18,r)),smoothstep(0.,.75,base[1].z));
+   else if(!narrow)amount=mix(amount,smoothstep(.74,1.,r)*(1.-smoothstep(2.14,2.5,r)),smoothstep(0.,.75,base[1].z));
    vec3 display=mix(original,filtered,base[1].z*base[5].z);
    result=vec4(linear_display(mix(display,tent,.96*amount*checkered)),1.);
    return;
@@ -58,8 +61,11 @@ func follow(camera:Camera3D,pos:Vector3,lead:Vector3,enabled_here:bool,stronger:
 # The county has a moving aperture in place of the lab's single trunk.
 var window=Vector4.ZERO
 var extension=0.
+var lantern=false
 func set_display_edges(value:float,_opening:=Vector4.ZERO,_top:=0.)->void:
-	super.set_display_edges(value,window,extension)
+	# Both arm components occupy 11 bits each. Bit 22 is exact in float32.
+	var tag=4194304. if lantern and extension<0. else 0.
+	super.set_display_edges(value,window,extension-tag)
 
 # At noon there is no final display pass. Resolve the same thin annulus
 # in the existing local exposure fragment before metering the source pixel.

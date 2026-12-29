@@ -380,13 +380,16 @@ func crown_sky(amount:float):
 		stand.canopy.set_shader_parameter("needles",Vector2(tint,peak)*scale)
 
 var canopy_filter
-func crown_window(weight:float):
+func crown_window(weight:float,lantern:=0.):
 	if not canopy_filter:return
+	canopy_filter.lantern=lantern>0.
 	var plants=[level.valley.flora.mat,level.valley.flora.canopy_mat]
 	var viewer=level.valley.flora.viewer
 	if viewer and viewer.pine_ok:plants.append(viewer.forest.canopy)
 	if viewer and viewer.oak_ok:plants.append(viewer.oaks.canopy)
-	for plant in plants:plant.set_shader_parameter("brush_rim",weight)
+	for plant in plants:
+		plant.set_shader_parameter("brush_rim",weight)
+		plant.set_shader_parameter("lantern_rim",lantern)
 
 func leave():
 	crown_window(0.)
@@ -586,7 +589,11 @@ func sync():
 	level.get_viewport().use_hdr_2d=true
 	camera.compositor=_exposure_compositor
 	hour=(lamp.minutes%1440)/60.
-	crown_window(smoothstep(0.,.75,Phase.phase_weight(hour)) if pockets.stronger and not wide else 0.)
+	var rim=smoothstep(0.,.75,Phase.phase_weight(hour)) if not wide else 0.
+	var night_window=0.
+	if not wide and not pockets.stronger and "round_lens" not in level.args:
+		night_window=1.-smoothstep(5.,6.5,hour)+smoothstep(17.5,19.75,hour)
+	crown_window(rim if pockets.stronger else 0.,night_window)
 	row=sample(lamp.minutes%1440)
 	var l=row.light
 	Track.write_values(sun,Track.LIGHT,l[0])
