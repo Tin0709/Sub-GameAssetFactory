@@ -134,6 +134,8 @@ func setup(version:String):
 	top=read().to_float32_array()
 	redbud=mode=="World" and survey.has("canoe_trail") and "bare_swing" not in OS.get_cmdline_user_args()
 	if redbud:preload("swing.gd").tread(self)
+	if mode=="World" and "bare_grist" not in OS.get_cmdline_user_args():
+		preload("grist.gd").approach(self)
 	var noise:=PackedByteArray()
 	var rng=RandomNumberGenerator.new()
 	rng.seed=199607

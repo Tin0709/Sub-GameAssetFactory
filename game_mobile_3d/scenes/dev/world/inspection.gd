@@ -298,6 +298,15 @@ func pose(w,entry):
 	w.street.pitch=-asin(diff.normalized().y)
 	w.valley.refresh(w.fly,true)
 const MILL_BLOCK={
+	"grist_drive":[552.,.22,-93.95,549.,-.64,-97.],
+	"grist_stone":[550.,.35,-92.88,548.,-.5,-94.82],
+	"grist_air":[534.5,18.,-114.,550.5,-1.,-96.],
+	"grist_bank":[551.,.96,-112.,550.5,-.3,-99.],
+	"grist_stream":[558.5,-.65,-106.,550.5,-1.,-99.],
+	"grist_walk":[551.0,1.95,-86.,550.5,.7,-96.],
+	"grist_jade":[552.0,.81,-92.5],
+	"grist_pass":[542.5,1.42,-92.,550.5,.5,-95.],
+	"grist_arch":[551.5,.7,-94.,546.5,.1,-96.],
 	"rake_road":[547.,10.08,442.,550.,9.16,436.],
 	"rake_side":[553.6,9.86,437.8,550.,9.2,436.],
 	"rake_meadow":[532.,32.,451.,555.,8.,436.],
@@ -1064,6 +1073,7 @@ func mill_camera(w,key):
 		w.set_camera(0)
 		w.teleport(view[0],view[2])
 		w.street.orbit=.39 if key=="exchange" else 2.64 if key=="walk" else 2.51
+		if key=="grist_jade":w.street.orbit=.62
 		if key=="stand_jade":w.street.orbit=1.11
 		if key=="gourd_jade":w.street.orbit=.54
 		if key.begins_with("flood_"):
@@ -3958,6 +3968,7 @@ func measure(w,path):
 		if "curb_speed" in w.args:shots=["post","walk","high","cross","mail"]
 		if "mill_cost" in w.args:
 			shots=["corner","rear","parking","front","walk","bay"]
+			if "grist_cost" in w.args:shots=["grist_air","grist_stream","grist_walk","grist_jade"]
 			if "rake_cost" in w.args:shots=["rake_road","rake_side","rake_meadow","rake_jade"]
 			if "swing_cost" in w.args:shots=["swing_air","swing_creek","swing_gate","swing_toe","swing_camp"]
 			if "hale_cost" in w.args:shots=["hale_lane","hale_gate","hale_hill","hale_jade","hook_curve"]
