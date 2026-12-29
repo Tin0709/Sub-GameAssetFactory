@@ -90,6 +90,16 @@ func run():
 			w.set_hour(minute)
 			await process_frame
 			var expected=w.meadow_profile.leaf_gain(minute/60.)
+			var distant=[cards]
+			if w.valley.backdrop:distant.append(w.valley.backdrop.firs)
+			for surface in distant:
+				var active=w.look.drift.running
+				if bool(surface.get_shader_parameter("clouds_enabled"))!=active:failures+=1
+				if active:
+					if surface.get_shader_parameter("field_sun")!=w.valley.flora.canopy_mat.get_shader_parameter("field_sun"):failures+=1
+					if surface.get_shader_parameter("cloud_field")!=w.look.drift.field:failures+=1
+					if surface.get_shader_parameter("cloud_time")!=w.look.drift.elapsed:failures+=1
+				elif surface.get_shader_parameter("cloud_field")!=null:failures+=1
 			if not cards.get_shader_parameter("leaf_gain").is_equal_approx(expected):failures+=1
 			if w.valley.backdrop and not w.valley.backdrop.firs.get_shader_parameter("leaf_gain").is_equal_approx(expected):failures+=1
 	w.set_camera(4)
@@ -105,5 +115,8 @@ func run():
 	print("CHART stable ",stable," noon ",gain)
 	cards.set_shader_parameter("leaf_gain",gain)
 	Engine.time_scale=1.
+	w.set_camera(0)
+	for k in 4:await process_frame
+	if w.look.drift.running and not w.look.drift.harvest.has(cards):failures+=1
 	print("HANDOFF failures ",failures)
 	quit(int(failures>0))

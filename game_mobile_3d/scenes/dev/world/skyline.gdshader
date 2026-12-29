@@ -23,10 +23,10 @@ void vertex(){
     float w=pine?4.15:(snag?.49:(orchard?4.2:6.45));
     vec3 eye=MAIN_CAM_INV_VIEW_MATRIX[3].xyz;
     // Anchor the field above the trunk, independent of the card's camera-facing tilt.
-    crown_site=root+vec3(0.,.72*h*length(MODEL_MATRIX[1].xyz),0.);
     float gate=stand_range(root,eye);
     float side=length(MODEL_MATRIX[0].xyz)*w;
     float height=length(MODEL_MATRIX[1].xyz)*h;
+    crown_site=root+vec3(0.,.72*height,0.);
     // Blend a vertical tree silhouette into a plan view as the eye climbs.
     vec3 back=MAIN_CAM_INV_VIEW_MATRIX[2].xyz;
     float slope=abs(back.y);
