@@ -4,7 +4,7 @@ var film
 var creek_light:=not "--cp11-light" in OS.get_cmdline_user_args()
 const Atmosphere=preload("creek_atmosphere.gd")
 func show_layout(index:int,_review_pad:=false,_campus:=false)->void:
-	plan=preload("district.gd").new()
+	plan=load("res://scenes/dev/world/cp14/compact_district.gd").new() if terrain.compact_world else preload("district.gd").new()
 	trail_light.enabled=not "--no-lamp" in OS.get_cmdline_user_args()
 	plan.terrain=terrain
 	plan.trial=terrain.mode!="World"

@@ -33,9 +33,18 @@ func hover_chapter(mouse):
 	hovered=i
 	queue_redraw()
 
+func next_route():
+	var plan=w.minimap.compact_map
+	if not plan:return
+	plan.selected=(plan.selected+2)%(plan.routes.size()+1)-1
+	w.minimap.streets.queue_redraw()
+	queue_redraw()
+
 func chapter(i:int):
-	if i<0 or i>=Index.CHAPTERS.size() or w.mode!="World":return
-	var r=Index.CHAPTERS[i]
+	var plan=w.minimap.compact_map
+	var chapters=plan.chapters if plan else Index.CHAPTERS
+	if i<0 or i>=chapters.size() or w.mode!="World":return
+	var r=chapters[i]
 	w.atlas_zoom=r[3]
 	w.move_chart(Vector2(r[1],r[2])-Vector2(w.fly.x,w.fly.z))
 	hovered=-1
@@ -55,8 +64,11 @@ func _draw():
 	var col=Color("152f31")
 	var paper=Color("fff2d3")
 	var f=clampi(roundi(screen.y/62.),12,26)
+	var plan=w.minimap.compact_map
 	var pins=[["Holloway Farm",147,6],["Mercer Barn",364,-98],["North Knob",277,-83],["Mill Road",465,24],["Sycamore Creek",372,-177],["Holloway Pond",285,90]]
-	if w.mode=="World":
+	if plan:
+		pins=plan.pins(w,layer)
+	elif w.mode=="World":
 		pins=[["SYCAMORE FORK",-18,9],["Holloway Farm",172,6],["Mercer Barn",364,-98],["North Knob",277,-83],["Mill Road",470,24],["Sycamore Creek",217,-120],["Holloway Pond",266,75],["Clinic",-150,-10],["Elm Street",-153,143],["Laurel",-273,86],["County 6",37,264],["Bishop Overlook",-243,-464],["Bishop Trail",-176,-314],["Ridgeline",-106,-540],["Ford",682,390],["High Meadow",549,488],["Mill Bridge",654,24],["West Ridge",-400,-117],["Pine Wood",-429,-486],["South Pastures",-345,458],["Main St · Church",-24,43],["North Bridge",-46,-189],["Mill Green",-34,62],["County Line",923,24],["East Bluff",947,-313],["West Pond",-478,305],["Oxbow Lane",405,283]]
 		if w.valley.survey.has("quarry"):pins.append(["Slate Run",697,-189])
 	targets.clear()
@@ -67,12 +79,12 @@ func _draw():
 	regions.clear()
 	if w.mode=="World":
 		var border=Rect2(base+Vector2(w.valley.offset)*scale,Vector2(w.valley.span)*scale)
-		if layer!=2 and w.atlas_zoom>=1.8 and Nav.has_station(w.street.plan):
+		if not plan and layer!=2 and w.atlas_zoom>=1.8 and Nav.has_station(w.street.plan):
 			# The orthographic map already shows the yard geometry. Trace
 			# only its through routes, leaving buildings and pads visible.
 			for route in Nav.PLANT_DRIVES:
 				draw_line(base+route[0]*scale,base+route[1]*scale,Color("fff1cf80"),clampf(scale*.7,1.25,2.8),true)
-		Index.paint(self,border,screen,regions)
+		Index.paint(self,border,screen,regions,plan.chapters if plan else Index.CHAPTERS)
 		usable=usable.intersection(border.grow(-4.))
 	var line=200 if w.mode=="World" else 50
 	while line*scale>screen.x*.19:line=int(line/2)
@@ -83,7 +95,7 @@ func _draw():
 	var eye=base+Vector2(w.map_origin.x,w.map_origin.z)*scale
 	if hud:
 		for center in [jade,eye]:used.append(Rect2(center-Vector2.ONE*10.,Vector2.ONE*20.))
-	if w.mode=="World":
+	if w.mode=="World" and not plan:
 		var medical=Nav.has_clinic(w.street.plan)
 		var industrial=Nav.has_station(w.street.plan)
 		if w.atlas_zoom<1.8:
@@ -119,6 +131,18 @@ func _draw():
 	if layer==2:pins=[]
 	elif w.atlas_zoom>=1.8 and w.mode=="World":
 		w.minimap.paint_trail(self,base,scale)
+	if plan and plan.selected>=0 and layer!=2:
+		plan.paint_route(self,base,scale)
+		if hud:
+			var route=plan.routes[plan.selected]
+			var title="%d/%d   ·   %s"%[plan.selected+1,plan.routes.size(),route[2]]
+			var width=font.get_string_size(title,HORIZONTAL_ALIGNMENT_LEFT,-1,f).x+32.
+			var card=Rect2((screen.x-width)*.5,screen.y-42,width,32)
+			used.append(card)
+			blocked.append(card)
+			draw_rect(card,Index.WELL)
+			draw_rect(Rect2(card.position,Vector2(4,32)),route[1])
+			draw_string(font,card.position+Vector2(16,16+f*.35),title,HORIZONTAL_ALIGNMENT_LEFT,-1,f,route[1])
 	if layer!=2 and w.mode=="World" and w.street.plan.outbreak.visible:
 		var nav=preload("minimap.gd")
 		used.append_array(nav.barriers(self,w,base,scale,usable,1.))
@@ -150,7 +174,7 @@ func _draw():
 	var detailed=w.mode=="World" and w.atlas_zoom>=1.8
 	if w.mode=="World" and not detailed:
 		# Keep the main east-west artery legible even among dense town labels.
-		used.append(Rect2(0,base.y+24.*scale-3.,screen.x,6.))
+		used.append(Rect2(0,base.y+(plan.mill_z if plan else 24.)*scale-3.,screen.x,6.))
 	var dots={}
 	for a in pins:
 		var point=base+Vector2(a[1],a[2])*scale
@@ -159,20 +183,21 @@ func _draw():
 		var anchor=Vector2(a[1],a[2])
 		var pt=base+anchor*scale
 		if not usable.has_point(pt) or blocked.any(func(panel):return panel.grow(6.).has_point(pt)):continue
-		var title=a[0]
+		var title=a[3] if plan else a[0]
 		var tone=paper
 		var bg=col
 		if detailed:
-			var kind=priority(a[0])
+			var kind=a[4] if plan else priority(a[0])
 			if kind==2:
-				title=title.get_slice(" · ",1)
+				if not plan:title=title.get_slice(" · ",1)
 				bg=Color("283c3a")
 			elif kind==3:
 				tone=Color("a5dce5")
 			elif a[0] in w.PLACES:
 				tone=Index.GOLD
-				if title.begins_with("Camp-") or Nav.SHORT_NAMES.has(title.get_slice(" · ",0)):title=Nav.destination(title)
-				elif w.fronts.has(title):title=title.get_slice(" · ",1)
+				if not plan:
+					if title.begins_with("Camp-") or Nav.SHORT_NAMES.has(title.get_slice(" · ",0)):title=Nav.destination(title)
+					elif w.fronts.has(title):title=title.get_slice(" · ",1)
 				title=SHORT.get(title,title)
 			if active==a[0]:bg=Index.IVORY;tone=Index.INK
 			dots[Rect2(pt-Vector2(5,5),Vector2(10,10))]=[a,tone]

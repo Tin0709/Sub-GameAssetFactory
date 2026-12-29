@@ -309,6 +309,9 @@ func build(_index:int)->void:
 			if "old_east" not in options:preload("east_mill.gd").build(self)
 	if not trial and "open_gardens" not in OS.get_cmdline_user_args():
 		terrain.flora.borders.arrange(self)
+	finish_county(options)
+
+func finish_county(options):
 	if not trial:
 		var flags=OS.get_cmdline_user_args()
 		var edge=0. if "round_hole" in flags else .724

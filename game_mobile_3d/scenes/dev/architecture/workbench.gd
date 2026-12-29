@@ -206,6 +206,9 @@ func setup(owner):
 	message.hide()
 	get_viewport().size_changed.connect(place)
 	var args=OS.get_cmdline_user_args()
+	if args.has("--cp14") and not get_tree().has_meta("cp14_consumed"):
+		get_tree().set_meta("cp14_consumed",true)
+		open_world.call_deferred("",true)
 	if args.has("--furniture"):inspect_furniture.call_deferred()
 	var explicit=Array(args).filter(func(v):return v.begins_with("--review-state="))
 	if args.has("--rural") and nav.entries().has("rural"):nav.go("rural")
@@ -222,7 +225,8 @@ func setup(owner):
 	place()
 
 const CountyHomes=preload("../world/homestead.gd")
-func open_world(lot_id:=""):
+func open_world(lot_id:="",compact:=false):
+	get_tree().set_meta("cp14",compact)
 	get_tree().set_meta("cp12_lot",lot_id)
 	if lab.street and lab.street.use_valley_sky():
 		get_tree().set_meta("cp12_clock",[lab.lighting.minutes,lab.lighting.east_west,lab.street.plan.market.aged])
@@ -478,6 +482,7 @@ func toggle(key,county:=false):
 			button(rows,"CP13   ·   Creek Clinic",navigate.bind("cp12:Mill-M"),nav.current()=="cp12:Mill-M","dest","Creek Community Clinic",true)
 		if nav.entries().has("cp12:Mill-0"):
 			button(rows,"CP12   ·   Công trình   /   Chờ duyệt",browse_homes,false,"dest","Chọn công trình để kiểm tra",true)
+		button(rows,"CP14   ·   A Living Countryside   /   1,08 km²",open_world.bind("",true),false,"map","Khám phá Sycamore Fork 1996",true)
 		button(rows,"CP13+   ·   The Creek   /   3 km²",open_world,false,"map","Mở World Exploration",true)
 		for id in nav.presets():
 			var go_layout=id=="layout"

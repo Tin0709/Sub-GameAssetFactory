@@ -113,6 +113,11 @@ static func cell_path(version:String)->String:
 			return alternate
 	return path
 
+var compact_world:=false
+var layout:Dictionary
+var water_height:PackedFloat32Array
+var deck:PackedFloat32Array
+var plot_index:PackedByteArray
 var split_walk:=false
 var bolt_ridge:=false
 var mercer_turn:=false
@@ -123,8 +128,9 @@ var rested_pasture:=false
 
 func setup(version:String):
 	mode=version
-	var path=DIR+("fork" if version=="World" else "trial")
-	file=FileAccess.open(cell_path(version),FileAccess.READ)
+	var path=DIR+("cp14/land" if compact_world else ("fork" if version=="World" else "trial"))
+	if compact_world:layout=JSON.parse_string(FileAccess.get_file_as_string(DIR+"cp14/layout.json"))
+	file=FileAccess.open(path+".bin" if compact_world else cell_path(version),FileAccess.READ)
 	survey=JSON.parse_string(FileAccess.get_file_as_string(path+".json"))
 	var b=survey.bounds
 	offset=Vector2i(b[0],b[1])
@@ -138,17 +144,17 @@ func setup(version:String):
 		park.shader.code="#define FORK_FIELD\n"+mat.shader.code
 	land=read()
 	top=read().to_float32_array()
-	rested_pasture=mode=="World" and "bare_paddock" not in OS.get_cmdline_user_args()
+	rested_pasture=not compact_world and mode=="World" and "bare_paddock" not in OS.get_cmdline_user_args()
 	if rested_pasture:
 		seed_paddock()
 		for surface in [mat,park]:surface.set_shader_parameter("rested_pasture",true)
 	redbud=mode=="World" and survey.has("canoe_trail") and "bare_swing" not in OS.get_cmdline_user_args()
-	split_walk=mode=="World" and "bare_split" not in OS.get_cmdline_user_args()
-	fern_stop=mode=="World" and "bare_fern_stop" not in OS.get_cmdline_user_args()
-	brow=mode=="World" and "bare_brow" not in OS.get_cmdline_user_args()
+	split_walk=not compact_world and mode=="World" and "bare_split" not in OS.get_cmdline_user_args()
+	fern_stop=not compact_world and mode=="World" and "bare_fern_stop" not in OS.get_cmdline_user_args()
+	brow=not compact_world and mode=="World" and "bare_brow" not in OS.get_cmdline_user_args()
 	if split_walk:preload("willow_split.gd").tread(self)
 	if redbud:preload("swing.gd").tread(self)
-	if mode=="World" and "bare_bishop" not in OS.get_cmdline_user_args():
+	if not compact_world and mode=="World" and "bare_bishop" not in OS.get_cmdline_user_args():
 		seed_bishop()
 		if "bare_drill" not in OS.get_cmdline_user_args():
 			# Worn earth under the parked drill and hitch.
@@ -157,7 +163,7 @@ func setup(version:String):
 					var at:=3*index(x,z)
 					var d:=Vector2((x+252.1)*.43,(z+313.5)*.64).length()
 					if land[at]==17:land[at+2]=roundi(land[at+2]*smoothstep(.49,1.29,d))
-	if mode=="World" and "bare_grist" not in OS.get_cmdline_user_args():
+	if not compact_world and mode=="World" and "bare_grist" not in OS.get_cmdline_user_args():
 		preload("grist.gd").approach(self)
 	var noise:=PackedByteArray()
 	var rng=RandomNumberGenerator.new()
@@ -166,8 +172,8 @@ func setup(version:String):
 	var tex=Image.create_from_data(128,128,false,Image.FORMAT_R8,noise)
 	tex.generate_mipmaps()
 	mat.set_shader_parameter("fleck",ImageTexture.create_from_image(tex))
-	bolt_ridge=mode=="World" and "bare_bolt" not in OS.get_cmdline_user_args()
-	mercer_turn=mode=="World" and "bare_mercer_turn" not in OS.get_cmdline_user_args()
+	bolt_ridge=not compact_world and mode=="World" and "bare_bolt" not in OS.get_cmdline_user_args()
+	mercer_turn=not compact_world and mode=="World" and "bare_mercer_turn" not in OS.get_cmdline_user_args()
 	if mercer_turn:preload("mercer_turn.gd").clearance(self)
 	add_child(flora)
 	flora.setup(self,mat.get_shader_parameter("fleck"))
@@ -203,6 +209,10 @@ func setup(version:String):
 				var length=file.get_32()
 				file.seek(file.get_position()+length)
 			flora.canopy(key)
+	if compact_world:
+		water_height=read().to_float32_array()
+		deck=read().to_float32_array()
+		plot_index=read()
 	# Leave the forest random stream intact, then overlay just the new tread.
 	if bolt_ridge:preload("bolt_ridge.gd").tread(self)
 	if brow:preload("bishop_brow.gd").tread(self)
@@ -730,8 +740,8 @@ func upload_survey(plan):
 	if ripples:print("Shared whitewater cells ",print_rapids(data,impacts))
 	var raster=Image.create_from_data(span.x,span.y,false,Image.FORMAT_RGB8,data)
 	if survey.has("quarry") and "bare_tank" not in args:preload("slate_wagon.gd").paint(raster,offset)
-	if mode=="World" and "bare_stand" not in args:preload("oakes_honor.gd").paint(raster,offset)
-	if mode=="World" and "bare_gourd" not in args:preload("oakes_patch.gd").tread(raster,offset)
+	if not compact_world and mode=="World" and "bare_stand" not in args:preload("oakes_honor.gd").paint(raster,offset)
+	if not compact_world and mode=="World" and "bare_gourd" not in args:preload("oakes_patch.gd").tread(raster,offset)
 	if mat.shader.code.contains("#define ROOT_CHANNEL"):
 		var started=Time.get_ticks_usec()
 		raster.convert(Image.FORMAT_RGBA8)
@@ -740,7 +750,7 @@ func upload_survey(plan):
 			var stamps=StepContacts.stamp_tracks(data,top,raster,PackedByteArray([9,10]))
 			print("Track contacts ",stamps," us ",Time.get_ticks_usec()-started)
 			started=Time.get_ticks_usec()
-		if mode=="World" and mat.shader.code.contains("#define REFINED_SOIL") and "square_fields" not in args and "root_ring" not in args:
+		if not compact_world and mode=="World" and mat.shader.code.contains("#define REFINED_SOIL") and "square_fields" not in args and "root_ring" not in args:
 			started=Time.get_ticks_usec()
 			var rims=headland_pads(data,raster)
 			print("HEADLAND ",rims," us ",Time.get_ticks_usec()-started)
