@@ -33,6 +33,8 @@ func build(plan,layout:Dictionary,sites:Dictionary):
 		preload("oak_fronts.gd").new().build(p,buildings,garden)
 		preload("shop_life.gd").new().build(p,garden)
 		preload("mill_corner.gd").new().build(self,garden)
+		if "--original-yards" not in OS.get_cmdline_user_args():
+			preload("yards.gd").new().build(self,layout,garden)
 		garden.finish(p)
 	p.frame=saved
 
