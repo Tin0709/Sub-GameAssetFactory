@@ -30,6 +30,8 @@ var anchor=Vector2.INF
 var queue:Array=[]
 var pending={}
 var last_stream=0
+var stand_usec=0
+var window_usec=0
 var frame_budget_usec=1050
 var indices:=PackedInt32Array()
 
@@ -865,7 +867,9 @@ func refresh(pos:Vector3,force=false):
 	var lead:=here+(travel*17.).limit_length(85.)
 	# Leave walking, regular flight and low canopy cost on the normal budget.
 	var allowance:int=frame_budget_usec+(430 if boost and flora.viewer else 0)
+	var before=Time.get_ticks_usec()
 	flora.stream(here,force,pos.y)
+	stand_usec=Time.get_ticks_usec()-before
 	if force or anchor.distance_squared_to(here)>64.:
 		anchor=here
 		queue.clear()
@@ -893,6 +897,7 @@ func refresh(pos:Vector3,force=false):
 				if dist<139:queue.append([dist,key])
 		queue.sort_custom(func(a,b):return a[0]<b[0])
 	var start=Time.get_ticks_usec()
+	window_usec=start-before-stand_usec
 	while not queue.is_empty() or not pending.is_empty():
 		if not queue.is_empty() and (queue.front()[0]<77. or pending.is_empty()):
 			populate(queue.pop_front()[1])

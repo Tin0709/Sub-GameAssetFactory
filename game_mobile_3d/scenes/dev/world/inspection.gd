@@ -843,7 +843,12 @@ const MILL_BLOCK={
 	"walk":[-43.,0.,30.],
 	"bay":[-39.91,0.,50.]}
 func mill_camera(w,key):
-	var view=MILL_BLOCK[key]
+	if key=="hawks_colors":
+		var top=w.wash.banner.global_position
+		pose(w,[top.x+4.,top.y-.4,top.z-2.,top.x+.62,top.y-.72,top.z+.67])
+		w.fly_fov=59.
+		return
+	var view=MILL_BLOCK["hawks_tail" if key=="hawks_tail_hot" else key]
 	if view.size()==3:
 		w.set_camera(0)
 		w.teleport(view[0],view[2])
@@ -3356,6 +3361,7 @@ func measure(w,path):
 			if "station_cost" in w.args:shots=["sv_aerial","sv_civic","sv_dusk","sv_watch","sv_apron","sv_front","sv_fork","sv_motor","sv_roof","sv_link","sv_staff","sv_wash"]
 			if "june_cost" in w.args:shots=["june_sky","june_counter","june_gate","june_park","june_van","june_link","june_stalls","june_drive","june_stop","june_load","sv_civic","june_bend"]
 			if "hemlock_cost" in w.args:shots=["hem_meadow","hem_cross","hem_hill","hem_fly","hem_wide","hem_honey","hem_fan","hem_needle","hem_cutbank"]
+			if "park_pair" in w.args and w.wash.banner:shots=["hawks_tail","hawks_pickup","hawks_aerial","hawks_eyes","hawks_colors","hawks_tail_hot"]
 			if "hawks_cost" in w.args:shots=["hawks_aerial","hawks_game","hawks_pickup","hawks_eyes","hawks_lot","hawks_tail"]
 			if "pond_cost" in w.args:shots=["pond_vale","pond_glade","pond_jetty","sedge_bar","sedge_walk","sedge_ridge"]
 			if "bow_cost" in w.args:shots=["bow_sky","bow_point","bow_swale","bow_bar","bow_gap","bow_pond","bow_loop","bow_beach"]
@@ -3375,7 +3381,7 @@ func measure(w,path):
 		if "narrow" in w.args:w.valley.frame_budget_usec=640
 		if w.mode!="World":shots=["dairy","forest","farm"]
 		for key in shots:
-			var entry=MILL_BLOCK[key] if "mill_cost" in w.args else GREEN_WALK[key] if "park_speed" in w.args else BLUE_HOUR[key] if "lane_speed" in w.args else [] if "air_speed" in w.args else CURBS[key] if "curb_speed" in w.args else [] if fit_doors or tuft or county_edge else MILL_WALK[key] if "row_speed" in w.args else [] if ford or "timberspeed" in w.args else wild_view(w,key) if "wilds" in w.args else garden_view(w,key) if "gardenspeed" in w.args else STILL[key] if "poolbench" in w.args else MERCURY[key] if mercury else [] if "lampspeed" in w.args else SKYLINE[key] if "skyline" in w.args or "pine_ascent" in w.args else treeline(w,key) if crowns else SPOTS["town" if key=="night" else "driver" if key in ["travel","boost"] else key]
+			var entry=[] if "mill_cost" in w.args else GREEN_WALK[key] if "park_speed" in w.args else BLUE_HOUR[key] if "lane_speed" in w.args else [] if "air_speed" in w.args else CURBS[key] if "curb_speed" in w.args else [] if fit_doors or tuft or county_edge else MILL_WALK[key] if "row_speed" in w.args else [] if ford or "timberspeed" in w.args else wild_view(w,key) if "wilds" in w.args else garden_view(w,key) if "gardenspeed" in w.args else STILL[key] if "poolbench" in w.args else MERCURY[key] if mercury else [] if "lampspeed" in w.args else SKYLINE[key] if "skyline" in w.args or "pine_ascent" in w.args else treeline(w,key) if crowns else SPOTS["town" if key=="night" else "driver" if key in ["travel","boost"] else key]
 			if "mill_cost" in w.args:
 				mill_camera(w,key)
 				w.set_hour(1260 if "dark" in w.args else 930)
@@ -3455,6 +3461,7 @@ func measure(w,path):
 				w.street.player.requested_run=key=="run"
 				w.street.player.requested_direction=Vector2.ZERO if key=="idle" else Vector2.RIGHT
 			var times=[]
+			if key=="hawks_tail_hot":await wait_frames(240)
 			var last=Time.get_ticks_usec()
 			var running=key in ["travel","boost"]
 			# pool_pair profiles only the two water uniforms. Keep the pilings,
@@ -3476,7 +3483,15 @@ func measure(w,path):
 			# so transition and endpoint samples can be evaluated separately.
 			var finch_pair=key=="finch_foot" and "finch_pair" in w.args
 			var shop_cover=w.street.plan.station.cover if finch_pair else null
+			# Isolate this single draw and its shadow. Keep time, wind,
+			# streaming and every other school prop alive in both states.
+			var park_pair="park_pair" in w.args and key.begins_with("hawks_") and w.wash.banner!=null
+			var anchor=Time.get_unix_time_from_system() if park_pair else 0.
+			var start=Time.get_ticks_usec() if park_pair else 0
 			for i in (1920 if finch_pair else 1200 if roof_run else 1000 if running or "fir_hold" in w.args else 300):
+				if park_pair and i%30==0:
+					enabled=(floori(i/30.) in [1,2,4,7,9]) != ("park_reverse" in w.args)
+					w.wash.banner.visible=enabled
 				if finch_pair and i%120==0:
 					enabled=(floori(i/120.)%8 in [1,2,4,7]) != ("finch_reverse" in w.args)
 					shop_cover.project_roof=enabled
@@ -3512,11 +3527,16 @@ func measure(w,path):
 					row.append(w.valley.pending.size())
 					row.append(w.valley.queue.size())
 					row.append(w.valley.flora.waiting.size())
+					row.append_array([w.valley.stand_usec*.001,w.valley.window_usec*.001])
 				if pair:
 					if i%30<10:continue
 					row.append(int(enabled))
+				if park_pair:
+					if i%30<10:continue
+					row.append_array([int(enabled),int(w.wash.in_wind),anchor+(tick-start)*.000001,i])
 				if finch_pair:row.append_array([int(enabled),shop_cover.amount])
 				times.append(row)
+			if park_pair:w.wash.banner.visible=true
 			if finch_pair:shop_cover.project_roof=true
 			for state in pools:
 				if glaze_pair:

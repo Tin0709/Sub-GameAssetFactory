@@ -35,6 +35,39 @@ var street_feet={}
 # stony surface from the GPU's colour survey.
 var underfoot:Dictionary[int,int]={}
 var catalog={}
+# The catalog and fringe are append-only during world assembly. Some
+# downtown keys sit midway between regular cells. Index actual centres,
+# retaining insertion order for ties in the streaming queue.
+class StandIndex:
+	const SIDE=150.
+	var keys=[]
+	var bins={}
+
+	func nearby(source:Dictionary,here:Vector2,radius:float)->Array:
+		if keys.size()!=source.size():
+			keys=source.keys()
+			bins.clear()
+			for i in keys.size():
+				var center=Vector2(keys[i])+Vector2(25.,25.)
+				var bin_id=Vector2i((center/SIDE).floor())
+				if not bins.has(bin_id):bins[bin_id]=PackedInt32Array()
+				bins[bin_id].append(i)
+		var lo=Vector2i(((here-Vector2.ONE*radius)/SIDE).floor())
+		var hi=Vector2i(((here+Vector2.ONE*radius)/SIDE).floor())
+		var ids=PackedInt32Array()
+		for y in range(lo.y,hi.y+1):
+			for x in range(lo.x,hi.x+1):
+				var cell=Vector2i(x,y)
+				if bins.has(cell):ids.append_array(bins[cell])
+		ids.sort()
+		var result=[]
+		result.resize(ids.size())
+		for i in ids.size():result[i]=keys[ids[i]]
+		return result
+
+var local_stands=StandIndex.new()
+var border_stands=StandIndex.new()
+var index_stands=false
 var active={}
 var waiting=[]
 var cursor=Vector2.INF
@@ -165,6 +198,7 @@ var forking=false
 func setup(m,t):
 	dress_glade=m.mode=="World" and m.survey.has("glade_trail") and "bare_glade" not in OS.get_cmdline_user_args()
 	map=m
+	index_stands=m.mode=="World" and "scan_stands" not in OS.get_cmdline_user_args()
 	add_child(overview)
 	skyline.shader=preload("skyline.gdshader")
 	var args=OS.get_cmdline_user_args()
@@ -745,7 +779,7 @@ func stream(here:Vector2,force,altitude:=0.):
 			if here.distance_squared_to(Vector2(key)+Vector2(25,25))>422.*422.:
 				active[key].free()
 				active.erase(key)
-		for key in catalog:
+		for key in (local_stands.nearby(catalog,here,386.) if index_stands else catalog):
 			if active.has(key) or (catalog[key].is_empty() and not harvest.rolls.has(key)):continue
 			var d=here.distance_to(Vector2(key)+Vector2(25,25))
 			if d<386.:waiting.append([d,key])
@@ -755,7 +789,7 @@ func stream(here:Vector2,force,altitude:=0.):
 				if here.distance_squared_to(Vector2(key)+Vector2(25,25))>380.*380.:
 					strip.loaded[key].free()
 					strip.loaded.erase(key)
-			for key in strip.fringe:
+			for key in (border_stands.nearby(strip.fringe,here,346.) if index_stands else strip.fringe):
 				if strip.loaded.has(key):continue
 				var d=here.distance_to(Vector2(key)+Vector2(25,25))
 				if d<346.:waiting.append([d,key,true])
