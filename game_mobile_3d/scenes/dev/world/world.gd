@@ -80,7 +80,11 @@ func _exit_tree():
 		get_viewport().positional_shadow_atlas_size=street.old_atlas
 		RenderingServer.viewport_set_measure_render_time(get_viewport().get_viewport_rid(),false)
 
-const CP14_MOVE_SPEED_SCALE := 1.5
+const CP14_DEFAULT_SPEED := 1.5
+var jade_base_speed:Vector2
+var speed_panel:PanelContainer
+var speed_slider:HSlider
+var speed_value:Label
 var compact:=false
 var cameras=VIEWS
 
@@ -130,8 +134,7 @@ func _ready():
 		get_viewport().use_occlusion_culling=true
 	street.prepare(self)
 	if compact and street.player:
-		street.player.walk_speed *= CP14_MOVE_SPEED_SCALE
-		street.player.run_speed *= CP14_MOVE_SPEED_SCALE
+		jade_base_speed=Vector2(street.player.walk_speed,street.player.run_speed)
 	if not compact and mode=="World" and DisplayServer.get_name()!="headless" and "open_sight" not in args and "ridge_screen" not in args:
 		terrain_sight=preload("valley_sight.gd").new()
 		terrain_sight.build(valley,street.plan)
@@ -554,6 +557,7 @@ func set_camera(which):
 	if air_menu:air_menu.visible=which<3
 	tick=1.
 	if minimap:minimap.visible=which!=4
+	if speed_panel:speed_panel.visible=which<2
 	if lens_menu:lens_menu.select(5 if which==0 and street.fixed_jade else which)
 	street.player.set_physics_process(which<2)
 	street.actor.visible=which==0
@@ -639,6 +643,45 @@ func tool(row,control):
 	row.add_child(control)
 	control.focus_mode=Control.FOCUS_NONE
 	return control
+func set_jade_speed(factor:float):
+	# Always scale the original controller values, even after repeated scrubbing.
+	street.player.walk_speed=jade_base_speed.x*factor
+	street.player.run_speed=jade_base_speed.y*factor
+	speed_value.text=("%.2f×"%factor).replace(".",",")
+	speed_slider.tooltip_text=("Đi bộ %.2f m/s   ·   Chạy %.2f m/s"%[street.player.walk_speed,street.player.run_speed]).replace(".",",")
+
+func add_speed_control():
+	speed_panel=PanelContainer.new()
+	$Interface.add_child(speed_panel)
+	speed_panel.name="JadeSpeed"
+	speed_panel.add_theme_stylebox_override("panel",field())
+	speed_panel.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
+	speed_panel.offset_left=14
+	speed_panel.offset_right=356
+	speed_panel.offset_top=-66
+	speed_panel.offset_bottom=-14
+	var row=HBoxContainer.new()
+	speed_panel.add_child(row)
+	row.add_theme_constant_override("separation",12)
+	var title=tool(row,Label.new())
+	title.text="Tốc độ Jade"
+	title.add_theme_font_size_override("font_size",15)
+	speed_slider=tool(row,HSlider.new())
+	speed_slider.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	speed_slider.custom_minimum_size=Vector2(144,32)
+	speed_slider.min_value=1.
+	speed_slider.max_value=1.5
+	speed_slider.step=.05
+	speed_slider.tick_count=11
+	speed_slider.ticks_on_borders=true
+	speed_slider.mouse_force_pass_scroll_events=false
+	speed_value=tool(row,Label.new())
+	speed_value.custom_minimum_size.x=54
+	speed_value.horizontal_alignment=HORIZONTAL_ALIGNMENT_RIGHT
+	speed_value.add_theme_color_override("font_color",Color("a6e4b9"))
+	speed_slider.value_changed.connect(set_jade_speed)
+	speed_slider.value=CP14_DEFAULT_SPEED
+
 func ui():
 	var wrap=PanelContainer.new()
 	$Interface.add_child(wrap)
@@ -672,7 +715,7 @@ func ui():
 		lens_menu.set_item_tooltip(5,"C · Khóa góc nhìn và thu phóng, bám theo Jade")
 	if mode=="World":
 		lens_menu.fit_to_longest_item=false
-		lens_menu.custom_minimum_size.x=110
+		lens_menu.custom_minimum_size.x=142 if compact else 110
 		lens_menu.add_separator("Góc ngắm · giữ chế độ ánh sáng")
 		for spot in cameras:
 			lens_menu.add_item("%02d:%02d   %s"%[spot[1]/60,spot[1]%60,spot[0]])
@@ -730,6 +773,7 @@ func ui():
 	minimap=preload("minimap.gd").new()
 	$Interface.add_child(minimap)
 	minimap.setup(self)
+	if compact:add_speed_control()
 	get_viewport().size_changed.connect(fit_hud)
 	fit_hud()
 
@@ -738,6 +782,9 @@ func fit_hud():
 	var ratio=clampf((get_viewport().get_visible_rect().size.x-28.)/maxf(1.,hud.get_parent().get_combined_minimum_size().x),.5,1.)
 	hud.get_parent().scale=Vector2.ONE*ratio
 	readout.scale=Vector2.ONE*ratio
+	if speed_panel:
+		speed_panel.pivot_offset=Vector2(0,speed_panel.size.y)
+		speed_panel.scale=Vector2.ONE*clampf((get_viewport().get_visible_rect().size.x-284.)/speed_panel.size.x,.5,1.)
 	readout.position.y=12.+61.*ratio
 
 func _unhandled_input(e):
