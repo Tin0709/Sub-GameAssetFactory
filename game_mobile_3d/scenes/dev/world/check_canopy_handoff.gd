@@ -57,6 +57,9 @@ func run():
 	for minute in [420,720,990,1170,1320]:
 		w.set_hour(minute)
 		await RenderingServer.frame_post_draw
+		var daylight=w.valley.mat.get_shader_parameter("day")*w.valley.mat.get_shader_parameter("ground_direction_weight")
+		for stand in [viewer.forest,viewer.oaks if viewer.oak_ok else null]:
+			if stand and not is_equal_approx(stand.canopy.get_shader_parameter("cloud_daylight"),daylight):failures+=1
 		var aperture=viewer.forest.canopy.get_shader_parameter("shadow_gate")
 		if aperture<0. or aperture>w.canopy_sun_gaps+.00001:failures+=1
 		if minute==720 and not is_equal_approx(aperture,w.canopy_sun_gaps):failures+=1
