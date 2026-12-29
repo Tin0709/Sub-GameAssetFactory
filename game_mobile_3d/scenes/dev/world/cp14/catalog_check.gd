@@ -1,6 +1,7 @@
 extends SceneTree
 ## --headless --audio-driver Dummy --fixed-fps 30 --script res://scenes/dev/world/cp14/catalog_check.gd
 ## Never use live reviews. Validate the actual rendered objects in Studio.
+## Add -- --audit-uids to verify each individual slot against its original Lab kit.
 const Bridge=preload("catalog.gd")
 var directory:String
 var errors:=0
@@ -36,6 +37,7 @@ func go():
 	print("CHECK CP14 addresses ",entries.size())
 	for id in ["SF-06","SV-T","SF-15","SF-14","SF-12"]:
 		if not await trip(id,entries):break
+	if errors==0 and "--audit-uids" in OS.get_cmdline_user_args():await audit_uids(entries)
 	if errors==0:
 		for file in ["furniture/reviews.json","furniture","last.json"]:
 			var known=directory.path_join(file)
@@ -101,3 +103,42 @@ func trip(id,entries):
 	if lens==2:verify(w.fly.is_equal_approx(fly),"Fly "+id)
 	print("CHECK return ",id," lens ",lens," east ",east," ",w.street.player.position," ",w.lighting.minutes," ",aged)
 	return true
+
+func keys_for(place,house)->Dictionary:
+	var keys={}
+	for row in house.furniture_rows:
+		var uid=place+"/"+row.id+"/"+row.slot
+		verify(not keys.has(uid),"Duplicate "+uid)
+		keys[uid]=true
+	verify(not keys.is_empty(),"Empty "+place)
+	return keys
+
+func audit_uids(entries):
+	var w=current_scene
+	var registry={}
+	var count=0
+	var town=w.street.plan.settlement
+	for key in entries:
+		var id=entries[key]
+		var pt=town.entry(id)
+		w.street.plan.update_houses(pt,pt+Vector3(4,13,7),true)
+		registry[key]=keys_for(key,town.at[id])
+		count+=registry[key].size()
+	var lab=load(Bridge.LAB).instantiate()
+	lab.set_meta("review_dir",directory)
+	change_scene_to_node(lab)
+	await scene_changed
+	await frames(6)
+	var ui=lab.workbench
+	ui.sticky=false
+	for key in entries:
+		ui.nav.go(key)
+		if key=="house11":Bridge._county_gate(ui.lab.street)
+		await frames(1)
+		if not verify(ui.nav.current()==key,"Route "+key):continue
+		var s=ui.lab.street
+		var b=s.plan.market if key=="alder" else s.plan.station if key=="finch" else s.home()
+		var preview=keys_for(key,b)
+		for uid in registry[key]:verify(preview.has(uid),"Absent from Lab "+uid)
+		for uid in preview:verify(registry[key].has(uid),"Absent from CP14 "+uid)
+	print("CHECK audit ",entries.size()," addresses ",count," furniture UIDs")
