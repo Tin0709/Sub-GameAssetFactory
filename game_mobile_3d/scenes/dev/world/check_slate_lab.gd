@@ -41,6 +41,7 @@ func check():
 		"cp12:Gap-R":"relay_base","cp12:Pine-T":"knob_finder","cp12:Camp-A":"juniper_kit","cp12:Camp-W":"willow_bench","cp12:Camp-S":"camp_scores",
 		"cp12:Camp-H":"hickory_bell","cp12:Camp-L":"laurel_trail_board",
 		"cp12:Slate-P":"slate_bench_vise","cp12:Slate-Q":"slate_indicator"}[id]
+	if parts and "--press" in OS.get_cmdline_user_args():studio_item="slate_column_drill"
 	var inspected=false
 	for uid in unique:
 		inspector.pick(uid)

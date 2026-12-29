@@ -64,7 +64,7 @@ func tour(w,key):
 	if key=="Camp-L":
 		route=[Vector2(-2.,16.),Vector2(-1.,12.),Vector2(0,7.5),Vector2(0,4.79),Vector2(0,1.69),Vector2(-2.68,1.86),Vector2(-2.68,0),Vector2(-2.68,-1.38),Vector2(0,-1.38),Vector2(0,-2.29),Vector2(2.67,-1.41),Vector2(2.67,0),Vector2(2.39,1.74),Vector2(0,1.69),Vector2(0,4.79),Vector2(0,7.5),Vector2(-1.,12.),Vector2(-2.,16.)]
 	if key=="Slate-P":
-		route=[Vector2(0,7.5),Vector2(0,3.),Vector2(0,1.74),Vector2(-1.51,1.06),Vector2(-1.51,-1.39),Vector2(-3.43,-1.39),Vector2(-3.51,-.48),Vector2(-3.43,-1.39),Vector2(3.76,-1.67),Vector2(3.67,.83),Vector2(3.67,2.64),Vector2(4.52,2.64),Vector2(4.52,5.69),Vector2(4.52,7.5)]
+		route=[Vector2(0,7.5),Vector2(0,3.),Vector2(0,1.74),Vector2(-1.51,1.06),Vector2(-1.51,-1.39),Vector2(-3.43,-1.39),Vector2(-3.51,-.48),Vector2(-3.43,-1.39),Vector2(2.69,-1.58),Vector2(3.76,-1.67),Vector2(3.67,.83),Vector2(3.67,2.64),Vector2(4.52,2.64),Vector2(4.52,5.69),Vector2(4.52,7.5)]
 	if key=="Slate-Q":
 		route=[Vector2(0,6.45),Vector2(0,4.91),Vector2(0,2.04),Vector2(0,.04),Vector2(-1.17,.04),Vector2(-1.17,-.85),Vector2(-3.44,-.85),Vector2(0,-.85),Vector2(3.32,-1.287),Vector2(1.42,-.95),Vector2(1.42,.82),Vector2(0,.82),Vector2(0,5.83)]
 	if key=="Pine-R":
@@ -99,7 +99,7 @@ func round_trip(w,b,player,key,route,index_route):
 		if record:
 			w.set_hour(1260 if phase else 1050)
 			w.street.zoom=.49
-			w.street.orbit=b.rotation.y+.41+phase*PI
+			w.street.orbit=b.rotation.y+.41+(0. if "--same-angle" in view else phase*PI)
 		var index=index_route*100
 		var tread_mask=0
 		var wet=0

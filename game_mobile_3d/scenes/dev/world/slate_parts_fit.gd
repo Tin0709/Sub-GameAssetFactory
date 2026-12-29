@@ -32,6 +32,9 @@ static func furnish(b):
 	gauges(b)
 	b.at(4.397,0,-3.041)
 	cart(b)
+	if "bare_press" not in OS.get_cmdline_user_args():
+		b.at(2.816,0,-3.069,-55.)
+		press(b)
 	b.frame=old
 	b.layer=section
 	b.furnishing_slot=previous
@@ -164,4 +167,62 @@ static func cart(b):
 	b.box(0,1.138,0,1.406,.093,.714,INK,b.PLASTIC,.015)
 	for z in [-.235,.235]:b.box(.758,1.021,z,.193,.054,.054,IRON,b.METAL)
 	b.box(.848,1.021,0,.071,.071,.547,IRON,b.METAL,.007)
+	b.end_item()
+
+# Floor drill for the conveyor bearing straps. Front of the machine +Z.
+static func press(b):
+	b.tag_item("slate_column_drill","Máy khoan đứng","utility","column_drill","belt",SOURCE+"press",EAST)
+	var origin=b.frame
+	b.hit(0,.92,.024,.738,1.84,.983)
+	# Foot casting, anchor bolts, column and rack.
+	b.box(0,.029,.052,.652,.036,.889,"313b35",b.METAL)
+	b.box(0,.092,.052,.64,.108,.887,GREEN,b.METAL,.035)
+	b.box(0,.162,-.145,.334,.126,.319,IRON,b.METAL,.022)
+	for side in [-1,1]:
+		for end in [-1,1]:
+			b.box(side*.254,.155,.052+.347*end,.053,.029,.06,ZINC,b.METAL)
+		b.box(.129*side,.149,.254,.043,.009,.387,OIL,b.METAL)
+	b.box(0,.898,-.145,.151,1.364,.15,"808889",b.METAL,.023)
+	b.box(-.077,.815,-.146,.032,1.096,.041,IRON,b.METAL)
+	# Adjustable collar, ribs under the slotted work surface.
+	b.box(0,.756,-.145,.249,.197,.248,GREEN,b.METAL,.02)
+	b.box(0,.769,.065,.153,.127,.361,GREEN,b.METAL,.011)
+	b.box(0,.803,.302,.261,.085,.225,IRON,b.METAL)
+	b.box(0,.879,.302,.603,.093,.485,"666e6a",b.METAL,.016)
+	for x in [-.18,.18]:
+		b.box(x,.927,.302,.032,.006,.441,INK,b.METAL)
+		b.box(x+.02,.928,.427,.011,.007,.157,ZINC,b.METAL)
+		b.box(x-.02,.928,.177,.011,.007,.078,ZINC,b.METAL)
+	# A replacement strap under the spindle with a punched eye at one end.
+	b.surround(0,.9485,.294,.421,.046,.114,OXIDE,b.METAL,-.146,.294,.054,.056)
+	b.box(.102,.984,.294,.047,.025,.17,IRON,b.METAL)
+	b.box(.102,.993,.206,.033,.078,.038,ZINC,b.METAL)
+	b.box(.102,.906,.146,.037,.041,.168,IRON,b.METAL)
+	# Rear motor, spindle head and ochre sheet-metal belt guard.
+	b.box(0,1.51,.068,.352,.319,.679,GREEN,b.METAL,.039)
+	b.box(0,1.49,-.346,.274,.326,.207,IRON,b.METAL,.026)
+	for j in 4:b.box(0,1.393+j*.061,-.35,.301,.029,.23,INK,b.METAL)
+	b.box(0,1.69,.01,.458,.077,.973,INK,b.METAL,.015)
+	b.box(0,1.804,.01,.469,.178,.994,PAINT,b.METAL,.037)
+	b.box(0,1.773,.508,.214,.061,.009,INK,b.METAL)
+	b.box(0,1.773,.516,.134,.018,.011,b.LINEN,b.METAL)
+	b.box(0,1.32,.294,.19,.144,.183,ZINC,b.METAL,.023)
+	b.box(0,1.212,.294,.146,.113,.139,INK,b.METAL,.018)
+	b.box(0,1.151,.294,.096,.047,.095,IRON,b.METAL)
+	b.box(0,1.088,.294,.035,.09,.035,"3d4a51",b.METAL)
+	b.box(0,1.032,.294,.022,.025,.022,"394149",b.METAL)
+	for side in [-1,1]:
+		for i in 3:b.box(.236*side,1.794,-.357+i*.056,.008,.073,.024,"7b522e",b.METAL)
+	# Stop button and three manual feed levers. Preserve their silhouette
+	# from the central lane as well as the service door.
+	b.box(-.079,1.507,.414,.131,.181,.05,INK,b.METAL,.012)
+	b.box(-.079,1.531,.452,.083,.077,.039,"c24c2f",b.METAL)
+	b.box(-.079,1.449,.447,.071,.035,.029,ZINC,b.METAL)
+	b.box(.241,1.493,.185,.174,.135,.139,IRON,b.METAL,.016)
+	var hub=origin.translated_local(Vector3(.308,1.493,.185))
+	for i in 3:
+		b.frame=hub.rotated_local(Vector3.RIGHT,.94+i*TAU/3.)
+		b.box(0,.138,0,.03,.278,.03,ZINC,b.METAL)
+		b.box(0,.298,0,.071,.104,.07,"713b26",b.WOOD,.026)
+	b.frame=origin
 	b.end_item()
