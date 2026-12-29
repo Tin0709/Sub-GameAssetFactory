@@ -34,8 +34,9 @@ func install(kit,tree_list,b,curb,in_world):
 		kit.restore_lawn(11,int(edge)-1)
 	if not in_world and sidewalk:
 		_pavers(0.,edge-.91,23.,1.8,"b9b2a3")
-		p.patch(drive_x,edge+.025,drive_w,.08,"998b7b",.018)
+		if drive_w>0.:p.patch(drive_x,edge+.025,drive_w,.08,"998b7b",.018)
 		# The pavement continues across the driveway, as it does in town.
+	if not in_world and address=="Elm-7":p.patch(0,-16.25,22.,4.5,"686766",.017)
 	if not in_world and not sidewalk:
 		p.patch(0,edge+.8,22.,1.6,"837b6a",.018)
 		if address in ["Mill-2","Mill-3"]:

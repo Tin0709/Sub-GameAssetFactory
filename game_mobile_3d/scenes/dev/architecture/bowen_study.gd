@@ -59,7 +59,7 @@ func open(root,id):
 	home=Gardens.create_home(id)
 	add_child(home)
 	home.build_lot(id)
-	spawn=Vector3(home.entrance,.05,12.4)
+	spawn=Vector3(home.entrance,.05,minf(12.4,Gardens.curb_for(id)-2.75))
 	home.param("finish_mode",2)
 	home.param("reveal_mode",2)
 	add_child(lights)
