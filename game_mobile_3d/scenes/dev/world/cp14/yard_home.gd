@@ -8,7 +8,7 @@ func at(x,y,z,angle:=0.)->void:
 		if Vector2(x,z).is_equal_approx(Vector2(wagon[0],-depth-wagon[1])):
 			x=4.88
 			z=10.88
-	super.at(x,y,z,snappedf(angle,90.) if layer=="outside" else angle)
+	super.at(x,y,z,snappedf(angle,90.) if layer in ["outside","story"] else angle)
 
 func build_wing():
 	super.build_wing()
