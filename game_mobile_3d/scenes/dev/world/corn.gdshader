@@ -76,6 +76,7 @@ void vertex(){
             // Preserve the cross-row troughs in neighbouring crowns.
             if(fract(seed*7.15)>.52)UV.y=108./64.-UV.y;
             vec2 span=vec2(length(MODEL_MATRIX[0].xz),length(MODEL_MATRIX[2].xz));
+            if(wheat)span.x=min(1.,span.x);
             UV=vec2(34.,45.)/64.+(UV-vec2(34.,45.)/64.)*span;
         }
         float lift=smoothstep(46.+seed*6.,68.,distance_m)*(1.-smoothstep(245.,290.,distance_m));

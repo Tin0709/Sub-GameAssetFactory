@@ -1254,8 +1254,11 @@ func plant(n,groups,external_pool:float=INF):
 				if (index<stride or index>=map.top.size()-stride or index%stride==0 or index%stride==stride-1
 						or map.land[3*(index-1)]!=6 or map.land[3*(index+1)]!=6
 						or map.land[3*(index-stride)]!=6 or map.land[3*(index+stride)]!=6):
-					var edge=.61+.36*stalk.r
-					transform.basis=transform.basis.scaled_local(Vector3(edge,.62+.38*edge,edge))
+					# Adjacent stalks share a worn patch along a tractor turn.
+					var p=transform.origin
+					var worn=smoothstep(.18,.78,sin(p.x*.83+p.z*.72)+.4*sin(p.z*1.68-p.x*.57))
+					var edge=(.61+.36*stalk.r)*(1.-.55*worn)
+					transform.basis=transform.basis.scaled_local(Vector3(edge,(.62+.38*edge)*(1.-.26*worn),edge))
 				mm.set_instance_custom_data(i,stalk)
 			elif mm.use_custom_data:
 				var contact=stone_contact(transform.origin) if is_inf(external_pool) else Color(external_pool-transform.origin.y,1.,0.,0.)

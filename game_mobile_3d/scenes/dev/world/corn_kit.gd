@@ -192,7 +192,7 @@ func model(style:String,material):
 	mesh.set_meta("far_indices",far)
 	return mesh
 
-# Each stand covers up to nine square metres. The two crossed strips and
+# Stands cover up to 9 m² of corn or 18 m² of wheat. The two crossed strips and
 # leaf crown share a single mesh, also used by partial rows at the edges.
 func skyline(grove,world,material,species:=7):
 	var root=Node3D.new()
@@ -210,8 +210,8 @@ func skyline(grove,world,material,species:=7):
 	var heights:PackedFloat32Array=world.top
 	var used=PackedByteArray()
 	used.resize(heights.size())
-	# Scan only hits in the packed survey. Grow up to three metres along
-	# each axis, splitting on terraces, borders and changes of row direction.
+	# Scan only hits in the packed survey. Wheat can span six metres along
+	# a drill, keeping the same three-metre cross section and splitting on terraces, borders and changes of row direction.
 	var hit=land.find(species)
 	while hit>=0:
 		var i:int=hit/3
@@ -223,11 +223,11 @@ func skyline(grove,world,material,species:=7):
 		var east_west=land[3*i+2]>127
 		var width=1
 		var depth=1
-		for j in range(1,mini(3,stride-x)):
+		for j in range(1,mini(6 if species==6 and east_west else 3,stride-x)):
 			var at=i+j
 			if used[at] or land[3*at]!=species or heights[at]!=heights[i] or (land[3*at+2]>127)!=east_west:break
 			width+=1
-		for row in range(1,mini(3,world.span.y-z)):
+		for row in range(1,mini(6 if species==6 and not east_west else 3,world.span.y-z)):
 			var clear_row=true
 			for j in width:
 				var at=i+row*stride+j
