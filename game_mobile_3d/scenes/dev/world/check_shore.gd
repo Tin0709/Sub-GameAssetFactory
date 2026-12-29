@@ -15,6 +15,9 @@ func check_rapids(v)->int:
 	var rgba=rgb.get_data() if baked else PackedByteArray()
 	if baked and rgb.get_format()!=Image.FORMAT_RGBA8:return 1
 	var verified=0
+	var false_edges=0
+	var upper_edges=0
+	var lower_edges=0
 	# Tree offsets on land and plunge masks in rapids share alpha.
 	if rgb.get_format()==Image.FORMAT_RGBA8:rgb.convert(Image.FORMAT_RGB8)
 	var sheet:PackedByteArray=rgb.get_data()
@@ -38,7 +41,7 @@ func check_rapids(v)->int:
 			var value=0 if code==4 else code-29
 			var j=i/3
 			var reach=sheet[i+1]>>6
-			if baked and (reach>=2 or (reach==0 and code!=4)):
+			if baked and (reach!=0 or code!=4):
 				var mask=rgba[4*j+3]
 				var expected=0
 				var side=[]
@@ -46,9 +49,17 @@ func check_rapids(v)->int:
 					var adj=j+step
 					if adj<0 or adj>=v.top.size() or abs(adj%v.span.x-j%v.span.x)>1:return 1
 					var band=(v.land[3*adj+1]>>6) if v.land[3*adj]==4 else 0
-					if band==1:expected|=1<<side.size()
+					if v.land[3*adj]==4:
+						# Reconstruct each physical water surface independently of reach labels.
+						var height=v.top[j]+.5*roundf((v.land[i+2]-128.)/34.)
+						var other=v.top[adj]+.5*roundf((v.land[3*adj+2]-128.)/34.)
+						if absf(other-height)>.1:
+							expected|=1<<side.size()
+							if height>other:upper_edges+=1
+							else:lower_edges+=1
+						elif mask&(1<<side.size()):false_edges+=1
 					side.append(band)
-				for dz in [-1,1]:
+				for dz in ([] if reach==1 else [-1,1]):
 					for dx in [-1,1]:
 						var adj=j+dx+dz*v.span.x
 						if v.land[adj*3]!=4 or v.land[adj*3+1]>>6!=1:continue
@@ -75,6 +86,8 @@ func check_rapids(v)->int:
 				corners[key]=value%3
 				value=value/3
 		i=v.land.find(4,i+1)
+	if baked and (false_edges or upper_edges!=falls or lower_edges!=falls):errors+=1
+	print("EDGES false ",false_edges," upper ",upper_edges," lower ",lower_edges)
 	print("FLOW ",flowing," still ",still," whitewater ",count," lips ",falls," verified masks ",verified," corners ",corners.size()," errors ",errors)
 	if (count>0)!=(v.mat.get_shader_parameter("brook")>0.):errors+=1
 	return errors

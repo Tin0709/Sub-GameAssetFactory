@@ -2576,14 +2576,9 @@ func run(w,path):
 		return
 	if "riffles" in w.args:
 		if "bare" in w.args:w.valley.show_nature(2)
-		var drops=[[-578,-289,-1.55,34.],[-164,-184,-2.05,19.],[260,-149,-2.55,-9.],[653,-19,-3.05,81.],[681,397,-3.55,101.]]
-		for i in drops.size():
-			var point=drops[i]
-			var target=Vector3(point[0]+.5,point[2]-.14,point[1]+.5)
-			var ahead=Vector3.RIGHT.rotated(Vector3.UP,-deg_to_rad(point[3]))
+		for i in DROPS.size():
 			for high in [false,true]:
-				var eye=target+ahead*(10. if high else 4.4)+Vector3.UP*(6.7 if high else .98)+ahead.cross(Vector3.UP)*(2.6 if high else -.95)
-				pose(w,[eye.x,eye.y,eye.z,target.x,target.y,target.z])
+				riffle_view(w,i,high)
 				w.set_hour(930)
 				await snap(w,path,str(i)+("-high" if high else "-low"))
 		return
@@ -3854,12 +3849,23 @@ func ridge_scan(w,path):
 	print("ARC peak ",worst," flags ",flagged," across ",measures)
 	if flagged>0:push_error("Broken sky ridge at a shared lattice corner")
 
+const DROPS=[[-578,-289,-1.55,34.],[-164,-184,-2.05,19.],[260,-149,-2.55,-9.],[653,-19,-3.05,81.],[681,397,-3.55,101.]]
+func riffle_view(w,i,high):
+	var point=DROPS[i]
+	var target=Vector3(point[0]+.5,point[2]-.14,point[1]+.5)
+	var ahead=Vector3.RIGHT.rotated(Vector3.UP,-deg_to_rad(point[3]))
+	var eye=target+ahead*(10. if high else 4.4)+Vector3.UP*(6.7 if high else .98)+ahead.cross(Vector3.UP)*(2.6 if high else -.95)
+	pose(w,[eye.x,eye.y,eye.z,target.x,target.y,target.z])
+
 # Native viewport sequence. Run with --fixed-fps 30 and Dummy audio.
 func river_film(w,path):
 	var viewport=w.get_viewport()
 	var frames=0
-	for view in [["ford",1050],["spill",720],["oxbow",390]]:
-		pose(w,STILL[view[0]])
+	var closeup="lip_film" in w.args
+	var shots=[[3,930,false],[2,930,true]] if closeup else [["ford",1050],["spill",720],["oxbow",390]]
+	for view in shots:
+		if closeup:riffle_view(w,view[0],view[2])
+		else:pose(w,STILL[view[0]])
 		w.set_hour(view[1])
 		await wait_frames(45)
 		for i in 180:

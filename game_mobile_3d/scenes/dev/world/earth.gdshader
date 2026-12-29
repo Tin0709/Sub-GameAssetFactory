@@ -176,7 +176,7 @@ float shore_distance(vec2 cell,vec2 dir,float dist){
    float id=round(textureLod(survey,(cell+dir-domain.xy)/domain.zw,0.).r*255.);
    return id==4. || id>=30. ? 1. : dist;
 }
-// Only called in the pool directly below a fall. Reach 1 is the high
+// Sample water on either side of a real drop. Reach 1 is the high
 // lip, reach 2 the plunge pool. check_shore verifies all four sides.
 int fall_band(vec2 cell,vec2 dir){
    vec2 other=round(textureLod(survey,(cell+dir-domain.xy)/domain.zw,0.).rg*255.);
@@ -205,11 +205,13 @@ float baked_plunge(int mask,vec2 uv){
    return d;
 }
 #else
-float plunge_distance(vec2 cell,vec2 uv){
+float plunge_distance(vec2 cell,vec2 uv,int reach){
    ivec4 band=ivec4(fall_band(cell,vec2(-1.,0.)),fall_band(cell,vec2(1.,0.)),
                     fall_band(cell,vec2(0.,-1.)),fall_band(cell,vec2(0.,1.)));
-   float d=min(min(band.x==1?uv.x:1.,band.y==1?1.-uv.x:1.),
-               min(band.z==1?uv.y:1.,band.w==1?1.-uv.y:1.));
+   int opposite=reach==1?2:(reach==2?1:-1);
+   float d=min(min(band.x==opposite?uv.x:1.,band.y==opposite?1.-uv.x:1.),
+               min(band.z==opposite?uv.y:1.,band.w==opposite?1.-uv.y:1.));
+   if(reach==1)return d;
    for(int j=0;j<4;j++){
       vec2 tip=vec2(float(j&1),float(j>>1));
       float r=length(tip-uv);
@@ -1487,7 +1489,7 @@ void fragment(){
             aeration=.91;
             dye=mix(dye,vec3(.235,.505,.539),.48);
          }
-         if(breakwater>0. && (cascade || reach==2 || (plunge_water && (reach==3 || (reach==0 && rapids>0.))))){
+         if(breakwater>0. && (cascade || reach==2 || (plunge_water && (reach==1 || reach==3 || (reach==0 && rapids>0.))))){
             vec2 axis=step(vec2(.5),blend);
             vec2 edge=abs(axis-blend);
             float rim=1.;
@@ -1496,7 +1498,7 @@ void fragment(){
 #ifdef FOAM_MAP
                rim=baked_plunge(int(round(stamped.a*255.)),blend);
 #else
-               rim=plunge_distance(floor(p.xz)+.5,blend);
+               rim=plunge_distance(floor(p.xz)+.5,blend,reach);
 #endif
             }
             else if(min(edge.x,edge.y)<.43){
@@ -1507,16 +1509,31 @@ void fragment(){
             float curl=clamp(.62+.49*turbulence+.37*broken+.35*mottled,.07,1.);
             float distance_px=floor(rim*16.)+.5;
             float granular=clamp(curl+.57*grain+.43*broken,.0,1.);
-            if(plunge_water && !cascade){
+            if(plunge_water && !cascade && reach!=1){
                impact=(1.-smoothstep(1.3,4.6+7.4*granular,distance_px))*breakwater;
             }
-            float size_px=cascade?2.6:6.1;
+            // Keep most aeration below the fall. Only a broken ribbon of
+            // one to three texels turns over the actual upstream edge.
+            bool crest_cell=plunge_water && !cascade && reach==1;
+            if(crest_cell)impact=(1.-smoothstep(.3,1.+2.4*granular,distance_px))*smoothstep(.31,.9,granular)*.57*breakwater;
+            float size_px=crest_cell?2.1:(cascade?2.6:6.1);
             float spray=1.-smoothstep(.42,.9+size_px*granular,distance_px);
             float bubbles=spray*(.43+.7*granular)*breakwater;
             if(cascade){
                // Thin streaks just over the lip, intermittent at eye height.
                float curl_top=smoothstep(.395,.47,rim)*smoothstep(.29,.78,granular);
                bubbles=max(bubbles,.67*curl_top*breakwater);
+               if(plunge_water){
+                  // Flow over the top in short pixel fingers. Face-space
+                  // columns stay distinct even on a step parallel to drift.
+                  float column=floor((p.x+p.z)*16.);
+                  float cluster=fract(floor(column*.31)*.754878);
+                  float thread=fract(column*.56984+.32*cluster);
+                  float pulse=smoothstep(.46,.99,.57*cluster+.43*thread+.47*turbulence+.28*broken);
+                  float length_px=1.2+3.6*pulse;
+                  float finger=smoothstep(7.5-length_px,9.-length_px,distance_px);
+                  bubbles=max(bubbles,.72*pulse*finger*breakwater);
+               }
             }
             foam=max(foam,bubbles);
             dye=mix(dye,vec3(.52,.74,.675),.5*spray);

@@ -500,13 +500,20 @@ func fall_band(q:Vector2i)->int:
 	return (land[at+1]>>6) if land[at]==4 else 0
 
 func impact_bits(q:Vector2i)->int:
+	# A cell upstream can share a flat side with the high lip. Only
+	# reciprocal high/low pairs qualify. Keep splash arcs at lower corners.
+	var reach=fall_band(q)
 	var mask=0
 	var pool=0
 	var dirs=[Vector2i.LEFT,Vector2i.RIGHT,Vector2i.UP,Vector2i.DOWN]
 	for j in 4:
 		match fall_band(q+dirs[j]):
-			1:mask|=1<<j
-			2:pool|=1<<j
+			1:
+				if reach==2:mask|=1<<j
+			2:
+				if reach==1:mask|=1<<j
+				else:pool|=1<<j
+	if reach==1:return mask
 	for j in 4:
 		var x=j&1
 		var z=2+(j>>1)
@@ -534,7 +541,7 @@ func print_rapids(data:PackedByteArray,impacts:Dictionary):
 			if q.x<0 or q.y<0 or q.x>=span.x or q.y>=span.y:continue
 			var i=3*(q.y*span.x+q.x)
 			if data[i]!=4:continue
-			if land[i+1]>=128:impacts[q]=true
+			if land[i+1]>=64:impacts[q]=true
 			var packed=0
 			for offset in [Vector2i.ONE,Vector2i.DOWN,Vector2i.RIGHT,Vector2i.ZERO]:
 				var strength=points.get(q+offset,0.)
