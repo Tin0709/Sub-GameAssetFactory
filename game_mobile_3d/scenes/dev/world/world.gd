@@ -731,7 +731,7 @@ func _process(dt):
 			var height_now:float=street.cam_y
 			if absf(height_now-shadow_height_anchor)>1.25:
 				shadow_height_anchor=height_now
-			var eye_height:float=shadow_height_anchor+(camera.global_position.y-height_now)
+			var eye_height:float=shadow_height_anchor+snappedf(camera.global_position.y-height_now,.001)
 			var drop:float=eye_height-float(valley.survey.heights[0])+4.
 			var rim:float=.5*camera.size*absf(camera.global_basis.y.y)
 			camera.far=clampf((drop+rim)/dip,56.,180.)
