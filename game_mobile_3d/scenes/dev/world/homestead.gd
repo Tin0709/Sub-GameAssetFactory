@@ -405,8 +405,8 @@ func stream(nearby:bool):
 var entry_glow:=false
 
 func window_visibility()->float:
+	if not active or not cut:entry_glow=window_exposed
 	if not active:return float(window_exposed)
-	if not cut:entry_glow=window_exposed
 	if not entry_glow:return 0.
 	return 1.-smoothstep(0.,1.,cover.amount)
 
