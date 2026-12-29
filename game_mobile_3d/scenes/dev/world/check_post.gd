@@ -50,6 +50,8 @@ func tour(w,key):
 		route=[Vector2(-7.6,31.),Vector2(-7.6,22.),Vector2(-7.6,11.),Vector2(-7.6,3.58),Vector2(-5.58,3.58),Vector2(-3.12,3.58),Vector2(4.,3.58),Vector2(8.51,3.47),Vector2(8.51,-4.64),Vector2(-2.8,-4.64),Vector2(-8.52,-4.64),Vector2(-8.52,-2.4),Vector2(-2.81,-2.42),Vector2(8.59,-2.46),Vector2(8.61,4.),Vector2(.3,4.),Vector2(.3,8.5)]
 	if key=="Pond-F":
 		route=[Vector2(0,10.5),Vector2(0,4.32),Vector2(0,1.31),Vector2(-1.68,1.22),Vector2(-1.55,-1.37),Vector2(1.75,-1.43),Vector2(1.18,.28),Vector2(1.62,1.23),Vector2(0,.68),Vector2(0,-1.63),Vector2(0,-4.76),Vector2(0,-9.68),Vector2(0,-15.5),Vector2(-1.62,-15.56),Vector2(0,-15.5)]
+	if key=="Camp-H":
+		route=[Vector2(1,26),Vector2(1,22),Vector2(-1,18),Vector2(-1,14),Vector2(0,9.5),Vector2(0,6.4),Vector2(0,3.13),Vector2(0,-1.45),Vector2(1.88,-1.43),Vector2(1.88,1.25),Vector2(5.98,1.25),Vector2(5.98,-3.54),Vector2(0,-3.54),Vector2(-5.98,-3.54),Vector2(-5.98,1.25),Vector2(0,1.25),Vector2(-1.94,1.25),Vector2(-1.94,-1.23),Vector2(0,-1.23),Vector2(0,6.3),Vector2(0,9.5)]
 	if key=="Camp-L":
 		route=[Vector2(-2.,16.),Vector2(-1.,12.),Vector2(0,7.5),Vector2(0,4.79),Vector2(0,1.69),Vector2(-2.68,1.86),Vector2(-2.68,0),Vector2(-2.68,-1.38),Vector2(0,-1.38),Vector2(0,-2.29),Vector2(2.67,-1.41),Vector2(2.67,0),Vector2(2.39,1.74),Vector2(0,1.69),Vector2(0,4.79),Vector2(0,7.5),Vector2(-1.,12.),Vector2(-2.,16.)]
 	if key=="Slate-P":

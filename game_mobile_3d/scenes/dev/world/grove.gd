@@ -649,6 +649,7 @@ func camp_cell(key:Vector2i)->bool:
 	return key.x in [800,850] and key.y in [400,450,500] and map.survey.has("camp_trail")
 
 func camp_clear(x:float,z:float,gap:float)->bool:
+	if absf(x-814.)<7.56+gap and absf(z-510.5)<8.1+gap:return true
 	if z>=452. and z<487.:
 		return (absf(x-857.5)<4.15+gap and absf(z-469.5)<5.92+gap) or (absf(x-852.)<2.1+gap and absf(z-469.5)<4.26+gap)
 	if z<490.:return absf(x-845.5)<4.1+gap and absf(z-442.5)<.77+gap

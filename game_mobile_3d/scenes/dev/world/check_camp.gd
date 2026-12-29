@@ -22,11 +22,15 @@ func run():
 			quit(1)
 			return
 		trail.append(p)
+		if p.y>=467. and trail[-2].y<467.:
+			visit(trail,[Vector2(845.5,468.5),Vector2(850.,469.5),Vector2(857.5,469.5)])
 	# Avoid walking through the fire pit at the survey centre.
 	while trail.back().distance_to(Vector2(841.5,510.5))<3.:trail.pop_back()
 	for j in 25:
 		var a=-2.17+TAU*j/24.
 		trail.append(Vector2(841.5,510.5)+2.19*Vector2(cos(a),sin(a)))
+		if j==22:
+			visit(trail,[Vector2(838.5,509.5),Vector2(834.5,509.5),Vector2(830.5,511.5),Vector2(826.5,511.5),Vector2(822.,510.5),Vector2(812.5,510.5)])
 	trail.append_array([Vector2(840,506),Vector2(846,504),Vector2(849.35,502.5)])
 	var ford=FORD.duplicate()
 	var metres=0.
@@ -61,7 +65,7 @@ func run():
 		trail.reverse()
 		ford.reverse()
 	jade.scripted_input=false
-	for title in ["Camp Hemlock · Cổng","Camp Hemlock · Bếp lửa"]:
+	for title in ["Camp Hemlock · Cổng","Camp Hemlock · Bếp lửa","Camp-H · Camp Hemlock · Hickory","Camp-L · Camp Hemlock · Laurel"]:
 		var slot=w.PLACES.keys().find(title)
 		if slot<0 or slot>=w.dropdown.item_count:
 			quit(1)
@@ -74,12 +78,19 @@ func run():
 		if err>.2 or not jade.is_on_floor():
 			quit(1)
 			return
-	for i in range(w.VIEWS.size()-4,w.VIEWS.size()):
+	for i in range(w.VIEWS.size()-6,w.VIEWS.size()):
 		w.choose_lens(6+i)
 		var view=w.VIEWS[i][2]
 		if w.lens_id!=2 or w.fly.distance_to(Vector3(view[0],view[1],view[2]))>.01:
 			print("CAMP lens failed ",i)
 			quit(1)
 			return
-	print("CAMP PASS round trip and four lenses")
+	print("CAMP PASS round trip and six lenses")
 	quit()
+
+# Follow the same spur out and back without a teleport at the building.
+func visit(path:Array,spur:Array):
+	var junction=path.back()
+	path.append_array(spur)
+	for i in range(spur.size()-2,-1,-1):path.append(spur[i])
+	path.append(junction)

@@ -216,6 +216,14 @@ def audit(stem):
         for bx,bz in [(-535,65),(-432,65),(234,297)]:
             cut=np.s_[bz-z0-5:bz-z0+5,bx-x0-6:bx-x0+6]
             assert (surface[cut]==13).all() and np.max(abs(heights[cut]))<.01
+        # A JSON-only rebuild can leave a playable but obsolete meadow.
+        for cx,cz in [(812,510),(857,469)]:
+            box=surface[cz-z0-14:cz-z0+14,cx-x0-14:cx-x0+14]
+            assert 13 not in box,"Camp lawns need a plot_contact page"
+        assert (heights[502-z0:519-z0,806-x0:822-x0]==9.5).all()
+        assert (heights[463-z0:476-z0,853-x0:862-x0]==6.).all()
+        for col in range(821,837):
+            assert (surface[507-z0:514-z0,col-x0]==9).sum()>=2,("Hickory path",col)
         # Follow the through lane at Price, including the old shed footprint.
         for ix in range(225,244):
             iz=round(311-.45*(ix-234))

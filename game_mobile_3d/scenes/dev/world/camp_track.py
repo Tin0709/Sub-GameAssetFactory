@@ -6,7 +6,7 @@ from scipy.spatial import cKDTree
 
 def grade(x,z,h,mat,x0,z0):
     # Follow the existing half-step contours outside the gathering areas.
-    sl=np.s_[427-z0:526-z0,821-x0:870-x0]
+    sl=np.s_[427-z0:526-z0,797-x0:870-x0]
     X,Z,Y,K=x[sl],z[sl],h[sl],mat[sl]
     turf=K<=2
     def apron(cx,cz,rx,rz):
@@ -22,13 +22,15 @@ def grade(x,z,h,mat,x0,z0):
         Y[nearby]+=(level-Y[nearby])*w*w*(3.-2.*w)
         Y[edge==0]=level
 
-    # Keep the west porch level with the bunk room. Ease the uphill cut
+    # Keep both porches level with their halls. Ease the uphill cut
     # and downhill fill by allowing one half-step per two metres of run.
     lodge=np.minimum(apron(857.5,469.5,4.,6.),apron(851.5,469.5,2.,4.))
-    assert turf[lodge==0].all()
-    bank=turf & (lodge<7.)
-    rise=.25*lodge[bank]
-    Y[bank]=np.clip(Y[bank],6.-rise,6.+rise)
+    dining=apron(814.,510.5,7.5,8.)  # x806..821 includes the east veranda
+    for edge,level in [(lodge,6.),(dining,9.5)]:
+        assert turf[edge==0].all()
+        bank=turf & (edge<7.)
+        rise=.25*edge[bank]
+        Y[bank]=np.clip(Y[bank],level-rise,level+rise)
 
     # Monotone southward progression. The repeated easting leaves a
     # straight approach between the gate posts, with no spline overshoot.
@@ -54,6 +56,12 @@ def grade(x,z,h,mat,x0,z0):
     turn=np.clip((X-841.5)/8.,0.,1.)
     centre=467.5+2.*turn*turn*(3.-2.*turn)
     gravel |= (X>=841.5)&(X<=852.5)&(Z>=centre-1.)&(Z<centre+1.)
+    # From the dining porch, skirt the southern side of the hemlocks,
+    # then pass north of the pennant into the gap between the benches.
+    supper=PchipInterpolator([820.5,826.5,830.5,834.5,838.5],
+                             [510.5,511.5,511.5,509.5,509.5])
+    centre=supper(np.clip(X,820.5,838.5))
+    gravel |= (X>=820.5)&(X<=838.5)&(Z>=centre-1.)&(Z<centre+1.)
     K[turf & (tread|worn|gravel)]=9
 
     # Keep the final step close to one metre, including the ring centre.
