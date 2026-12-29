@@ -52,6 +52,11 @@ static func build(p):
 			var y=-.19*(j+1)
 			p.box(s*.89,y-.95,z,.185,1.758,.179,joist)
 	# T-head with a clear standing area and a pair of side seats.
+	const Blocker=preload("deck_occluder.gd")
+	# Match the two runs of 22 and 13 planks, including their half-step ends.
+	for run in [[0,22,2.16],[22,13,5.58]]:
+		var middle:float=-9.9-.216*(run[0]+.5*(run[1]-1))
+		Blocker.add_to(p,origin.translated_local(Vector3(0.,-2.899,middle)),run[2],.216*run[1],.06)
 	for i in 35:
 		var z=-9.9-.216*i
 		var span=5.58 if i>=22 else 2.16
