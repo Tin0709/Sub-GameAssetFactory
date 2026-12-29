@@ -473,7 +473,7 @@ func stop_flight(keep_view:=false):
 	flight_return={}
 	if player:player.set_physics_process(lens==3)
 	if actor:actor.visible=not eyes
-	frame_view()
+	if not keep_view or lens==3:frame_view()
 
 func set_lens(index:int,extra:=false)->void:
 	flight_return={}
