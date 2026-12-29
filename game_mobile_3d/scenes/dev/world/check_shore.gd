@@ -71,6 +71,7 @@ func run():
 	var receiver=valley.flora.viewer
 	var sample_pages=0
 	var sample_roots=0
+	var bank_roots=0
 	# Wind weights must start at zero for all the roots. Bound the
 	# number of triangles per clump independent of the density option.
 	if valley.flora.sedge>0:
@@ -120,9 +121,10 @@ func run():
 			var plants=state[0][17]
 			var slot=posmod(tile.x/50,7)+7*posmod(tile.y/50,7)
 			var label=1+posmod(floori(tile.x/350.),7)+7*posmod(floori(tile.y/350.),7)
-			receiver.imprint(tile,{},plants,valley)
+			var fans=state[0].get(3,[])
+			receiver.imprint(tile,{},plants,valley,fans)
 			var page=receiver.tuft_map.get_layer_data(slot)
-			for plant in plants:
+			for plant in plants+fans:
 				var point=Vector2(plant.origin.x,plant.origin.z)
 				var mark=page.get_pixelv(Vector2i(point.floor())-tile)
 				var soil=valley.kind(point.x,point.y)
@@ -131,7 +133,8 @@ func run():
 					continue
 				var base=(Vector2(mark.r8%16,mark.r8>>4)+Vector2(.5,.5))/16.
 				if mark.g8!=(label if soil==4 else 192+label) or (point-point.floor()-base).length()>.045:errors+=1
-				sample_roots+=1
+				if soil==4:sample_roots+=1
+				else:bank_roots+=1
 			receiver.imprint(tile+Vector2i(350,0),{})
 			if not receiver.tuft_map.get_layer_data(slot).get_data()==receiver.empty_bed.get_data():errors+=1
 			sample_pages+=1
@@ -180,7 +183,7 @@ func run():
 					else:reeds+=1
 		if errors>previous_errors:print("BANK FAULT ",tile)
 	if valley.flora.wet_stones:errors+=intrusions
-	print("REED ATLAS ",sample_pages," pages ",sample_roots," wet roots")
+	print("REED ATLAS ",sample_pages," pages ",sample_roots," wet roots ",bank_roots," bank roots")
 	if receiver and receiver.tuft_map and DisplayServer.get_name()!="headless" and sample_roots==0:errors+=1
 	print("BANKS ",clusters," overlaps ",intrusions," stone ",rocks," pool ",pools," moving ",reeds," saplings ",saplings," errors ",errors)
 	quit(int(errors>0 or rocks<10 or pools<10 or saplings<20 or reeds<10))
