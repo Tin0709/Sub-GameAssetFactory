@@ -66,6 +66,7 @@ vec3 bed_color(float grazing,float ripple,float shallow,float mottled,float grai
 // Deeper channels pick up the colour of the valley rather than the
 // high blue moon. Keep wave and foam markings visible on still evenings.
 uniform float stream_mist=0.;
+uniform float pool_night=0.;
 uniform float moon_return=0.;
 uniform float wave_angle=0.;
 vec3 river_light(vec3 ray,float sky,float fresnel,float foam,float shallow,inout vec3 dye){
@@ -91,6 +92,14 @@ vec3 river_light(vec3 ray,float sky,float fresnel,float foam,float shallow,inout
          float scatter=.20*(1.-smoothstep(.0,.019,dist2))+
                        .89*(1.-smoothstep(.0,.0028,dist2));
          result+=low_sun*day*sky*scatter*vec3(1.,.77,.46)*(1.-foam)*fresnel;
+      }
+      // Preserve the directional moon and surface flecks. Neutralise only
+      // the saturated sky wash, using the existing gameplay dusk curve.
+      if(pool_night>0.){
+         float luma=dot(result,vec3(.21,.72,.07));
+         vec3 night_sky=luma*vec3(.48,1.04,1.26);
+         result=mix(result,night_sky,pool_night*.81);
+         dye*=mix(vec3(1.),vec3(1.08,1.14,.81),pool_night*(1.-foam));
       }
       if(moon_return>0.){
          // Reflect the same moon axis as the sky, spread along the wave

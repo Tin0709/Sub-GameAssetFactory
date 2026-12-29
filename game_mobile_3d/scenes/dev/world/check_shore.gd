@@ -79,6 +79,32 @@ func check_rapids(v)->int:
 	if (count>0)!=(v.mat.get_shader_parameter("brook")>0.):errors+=1
 	return errors
 
+# Exercise the live slider path on both camera modes. Stronger fog is
+# optional, so the pool response must not depend on its setting.
+func check_pool_hours(w)->int:
+	var args=OS.get_cmdline_user_args()
+	var enabled=w.mode=="World" and w.street.creek_light and w.lighting.lit
+	for switch in ["water=A","water=B","water=C","cobalt","--flat-water"]:
+		if switch in args:enabled=false
+	var errors=0
+	var mats=[w.valley.mat,w.valley.park]
+	if w.valley.backdrop:mats.append(w.valley.backdrop.ground_material)
+	for camera in [2,0]:
+		w.set_camera(camera)
+		for minute in [0,303,356,410,720,1085,1135,1184,1260,1439]:
+			w.set_hour(minute)
+			for m in mats:
+				var weight=m.get_shader_parameter("pool_night")
+				var night=minute<=303 or minute>=1184
+				if weight==null:errors+=1
+				elif not enabled or (minute>=410 and minute<=1085):
+					if weight!=0.:errors+=1
+				elif night:
+					if weight!=1.:errors+=1
+				elif weight<=0. or weight>=1.:errors+=1
+	print("POOL HOURS ",mats.size()," materials enabled ",enabled," errors ",errors)
+	return errors
+
 func run():
 	change_scene_to_file("res://scenes/dev/world/World.tscn")
 	await scene_changed
@@ -90,7 +116,7 @@ func run():
 	var pools=0
 	var reeds=0
 	var clusters=0
-	var errors=check_rapids(valley)
+	var errors=check_rapids(valley)+check_pool_hours(current_scene)
 	var saplings=0
 	# Wind weights must start at zero for all the roots. Bound the
 	# number of triangles per clump independent of the density option.

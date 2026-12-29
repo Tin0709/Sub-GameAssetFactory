@@ -160,8 +160,10 @@ func lighting()->void:
 		ground.set_shader_parameter("plunge_water",plunge)
 		ground.set_shader_parameter("wet_banks",plunge and "dry_banks" not in lab.args)
 		var bank=forest and lab.look.pockets.stronger
-		var mist=(1.-smoothstep(303.,410.,mins)+smoothstep(1085.,1184.,mins)) if bank and sheen else 0.
+		var night_water=(1.-smoothstep(303.,410.,mins)+smoothstep(1085.,1184.,mins)) if sheen else 0.
+		var mist=night_water if bank else 0.
 		ground.set_shader_parameter("stream_mist",mist*(.86-evening*.32))
+		ground.set_shader_parameter("pool_night",night_water if plunge and "cobalt" not in lab.args else 0.)
 		var moon=env.sky.sky_material.get_shader_parameter("moon") if bank and sheen and lab.lens_id>0 else 0.
 		ground.set_shader_parameter("moon_return",moon)
 		var wind=bank and sheen and lab.lens_id in [1,2] and "smooth_pool" not in lab.args

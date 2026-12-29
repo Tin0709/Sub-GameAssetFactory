@@ -1586,6 +1586,11 @@ void fragment(){
       sky*=1.-jetty;
 #endif
       EMISSION=river_light(ray,sky,fresnel,foam,shallow,dye);
+   }else if(pool_night>0. && frothy){
+      // Vertical sheets see valley fill, not an upward reflection.
+      // Keep the foam separate from the cool, translucent middle.
+      dye*=mix(vec3(1.),vec3(1.06,1.13,.71),pool_night*(1.-foam));
+      EMISSION+=pool_night*vec3(.0009,.0035,.0021)*(.48+.52*foam);
    }
    ao=1.;
    variation=grain*.029+ripple*.135+patchwork*.15;
@@ -1606,7 +1611,7 @@ void fragment(){
    SPECULAR=(.205-.114*stream_mist)*(1.-(wave_angle>0.?.35:0.)*low_sun);
 #ifdef HOMESTEAD
    // Sky tint and the renderer's specular return both see the same roof.
-   SPECULAR*=1.-.92*jetty;
+   SPECULAR*=(1.-.92*jetty)*(1.-.65*pool_night);
    ROUGHNESS+=.14*jetty;
 #endif
  }else{ROUGHNESS=.94;SPECULAR=.08;}
