@@ -191,6 +191,12 @@ func private_preview(body):
 						receiver.set_shader_parameter("leaf_bed",layer.contact_depth if map.nature_layer==0 else 0.)
 			if mowing>0:
 				prepare_verges()
+				if map.bolt_ridge and "bare_flint" not in args:
+					# Keep the narrow approach to the quartz cap visible under Jade's camera.
+					clip_grass(441,-502,1.)
+					clip_grass(441,-503,.96)
+					clip_grass(440,-503,.88)
+					clip_grass(442,-503,.56)
 				if "empty_swale" not in args:UpperFork.scour(self)
 	else:layer.free()
 

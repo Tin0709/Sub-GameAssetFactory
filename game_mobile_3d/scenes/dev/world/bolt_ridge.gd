@@ -30,7 +30,6 @@ static func tread(v):
 				earth(v,x,z)
 	if "bare_flint" not in OS.get_cmdline_user_args():
 		for mark in MARKS:earth(v,floori(mark[0]),floori(mark[1]))
-		earth(v,440,-501) # Worn shoulder at the east switchback.
 	for z in range(-585,-575):
 		for x in range(447,456):
 			var d=Vector2(x+.5,z+.5)-SITE
