@@ -157,6 +157,7 @@ func lighting()->void:
 		var quiet=study and "water=B" not in lab.args
 		var plunge=quiet and "water=C" not in lab.args
 		ground.set_shader_parameter("quiet_water",quiet)
+		ground.set_shader_parameter("travelling_ripples",plunge and "loop_river" not in lab.args)
 		ground.set_shader_parameter("plunge_water",plunge)
 		ground.set_shader_parameter("wet_banks",plunge and "dry_banks" not in lab.args)
 		if ground==terrain.mat or ground==terrain.park:

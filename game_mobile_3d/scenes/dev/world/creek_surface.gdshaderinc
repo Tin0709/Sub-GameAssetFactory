@@ -14,11 +14,17 @@ float open_sky(vec3 ray,vec3 pos){
 }
 // Screen-space water colour and continuous ripples in metres. Incoming
 // rays and visibility come from the actual bank or its distant silhouette.
+uniform bool travelling_ripples=false;
 float moving_water(float clock,vec2 plane,vec2 drift){
    float phase=fract(clock*.295);
    vec2 scale=vec2(1.85,5.5);
-   float ripple=mix(tex((plane-drift*phase)*scale),
-                    tex((plane-drift*fract(phase+.5))*scale),abs(phase*2.-1.));
+   // Scroll the two repeating ink layers at slightly different rates.
+   // Whole 128 m texture periods at the engine's 3600 s clock rollover.
+   // Shared offsets keep adjacent flow cells and distant water in phase.
+   vec2 wind=vec2(0.);
+   if(travelling_ripples)wind=(128./3600.)*clock*vec2(1.,2.);
+   float ripple=mix(tex((plane-drift*phase)*scale-wind),
+                    tex((plane-drift*fract(phase+.5))*scale-wind.yx),abs(phase*2.-1.));
    return ripple;
 }
 // CP13 optical study. PIX Overworld 1859-63 is a candidate scene-depth

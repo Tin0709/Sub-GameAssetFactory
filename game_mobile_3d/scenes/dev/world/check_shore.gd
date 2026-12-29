@@ -89,6 +89,7 @@ func check_pool_hours(w)->int:
 	var errors=0
 	var mats=[w.valley.mat,w.valley.park]
 	if w.valley.backdrop:mats.append(w.valley.backdrop.ground_material)
+	var travel=w.mode=="World" and "loop_river" not in args and "water=A" not in args and "water=B" not in args and "water=C" not in args
 	var glaze=w.mode=="World"
 	for switch in ["water=A","water=B","water=C","dry_ford"]:
 		if switch in args:glaze=false
@@ -99,6 +100,7 @@ func check_pool_hours(w)->int:
 			for m in mats:
 				if m==w.valley.mat or m==w.valley.park:
 					if m.get_shader_parameter("ford_glaze")!=(1. if glaze else 0.):errors+=1
+				if m.get_shader_parameter("travelling_ripples")!=travel:errors+=1
 				var weight=m.get_shader_parameter("pool_night")
 				var night=minute<=303 or minute>=1184
 				if weight==null:errors+=1

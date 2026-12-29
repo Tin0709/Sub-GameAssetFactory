@@ -1570,6 +1570,9 @@ func run(w,path):
 	if "cover_height" in w.args:
 		await cover_height(w,path)
 		return
+	if "river_film" in w.args:
+		await river_film(w,path)
+		return
 	if "fan_motion" in w.args:
 		await fan_motion(w,path)
 		return
@@ -3850,6 +3853,23 @@ func ridge_scan(w,path):
 	print("ARC peak ",worst," flags ",flagged," across ",measures)
 	if flagged>0:push_error("Broken sky ridge at a shared lattice corner")
 
+# Native viewport sequence. Run with --fixed-fps 30 and Dummy audio.
+func river_film(w,path):
+	var viewport=w.get_viewport()
+	var frames=0
+	for view in [["ford",1050],["spill",720],["oxbow",390]]:
+		pose(w,STILL[view[0]])
+		w.set_hour(view[1])
+		await wait_frames(45)
+		for i in 180:
+			await RenderingServer.frame_post_draw
+			var image=preload("review_color.gd").display(viewport.get_texture().get_image(),viewport.use_hdr_2d)
+			if image.save_jpg(path+"/river%04d.jpg"%frames,.947)!=OK:
+				push_error("Could not record river frame %d"%frames)
+				return
+			frames+=1
+		print("RIVER ",view[0]," ",frames)
+
 func fan_motion(w,path):
 	var field=w.valley.flora.viewer
 	if not field or not field.blades:
@@ -3938,7 +3958,10 @@ func fan_motion(w,path):
 		for frame in 35:
 			if water:
 				for mat in [w.valley.mat,w.valley.park,w.valley.backdrop.ground_material]:
-					mat.set_shader_parameter("water_clock",4.17+frame/60.)
+					var stamp=4.17+frame/60.
+					if "river_period" in w.args:stamp=4.17+frame/.295
+					elif "river_wrap" in w.args:stamp=fposmod((frame-16)/60.,3600.)
+					mat.set_shader_parameter("water_clock",stamp)
 				if "water_slide" not in w.args:step=Vector3.ZERO
 			if window and "pan" in w.args:
 				var turn=Basis(Vector3.UP,(frame-16)*.00425)
@@ -3950,6 +3973,8 @@ func fan_motion(w,path):
 			var image=w.get_viewport().get_texture().get_image()
 			if "lens_delta" in w.args and frame in [0,8,24,32]:
 				preload("review_color.gd").display(image,w.get_viewport().use_hdr_2d).save_jpg(path+"/%s-%02d.jpg"%[view[0],frame],.946)
+			if water and "river_period" in w.args and frame in [0,1,2,3]:
+				preload("review_color.gd").display(image,w.get_viewport().use_hdr_2d).save_jpg(path+"/%s-%02d.jpg"%[view[0],frame],.96)
 			if frame==16:
 				var review=preload("review_color.gd").display(image,w.get_viewport().use_hdr_2d)
 				review.save_jpg(path+"/"+view[0]+("-%04d.jpg"%w.lighting.minutes),.946)
