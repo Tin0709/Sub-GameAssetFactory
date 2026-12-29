@@ -67,6 +67,7 @@ float tex(vec2 q){return texture(fleck,q/128.).r-.5;}
 uniform sampler2DArray relief : filter_nearest_mipmap, repeat_enable;
 uniform float plate_scale=.125;
 #ifdef BRUSH
+uniform bool filter_crest=false;
 uniform sampler2D wash_plate : filter_linear_mipmap, repeat_enable;
 float wash_ink(vec2 plane,float scale){
  return texture(wash_plate,plane*scale/128.).r-.5;
@@ -1452,7 +1453,7 @@ void fragment(){
       vec2 stream=cascade?vec2(across*7.,-p.y*2.):vec2(across*6.,along*4.);
       float turbulence,broken;
 #ifdef BRUSH
-      if(wave_angle>0.){
+      if(wave_angle>0. || filter_crest){
          // Freeze spatial coverage on a 16 px/m grid but advance the
          // two foam layers continuously. Derivatives precede snapping.
          vec2 cell=(floor(vec2(across,cascade?-p.y:along)*16.)+.5)/16.;
