@@ -101,6 +101,32 @@ def road(path, kinds, bed, x0, z0):
             raise AssertionError((title, values.max(), pts[station]))
 
 
+def office(kinds, bed, x0, z0):
+    # Test the complete pad and the apron up to the west side of the scale.
+    z, x = np.mgrid[-198:-170, 661:687]
+    k = kinds[z-z0, x-x0]
+    y = bed[z-z0, x-x0]
+    pad = (667 <= x) & (x <= 676) & (-192 <= z) & (z <= -177)
+    apron = (x > 676) & (-192 <= z) & (z <= -177)
+    assert np.all(k[pad | apron] == 11), "Office or yard gravel missing"
+    assert np.all(y[pad | apron] == 2.), "Office-to-yard grade"
+    turf = (x < 676) & ~pad
+    assert (k[turf] <= 2).all(), "Gravel spread onto office shoulders"
+    step = max(np.abs(np.diff(y, axis=i)).max() for i in (0, 1))
+    assert step <= .51, ("Office shoulder drop", step)
+    # Test possible trunk slots, irrespective of the canopy RNG. Match
+    # grove.gd's four axial 3 m probes. Diagonal crowns still need visual QA.
+    free = (k <= 2)
+    for dx, dz in [(3, 0), (-3, 0), (0, 3), (0, -3)]:
+        free &= ~np.isin(kinds[z+dz-z0, x+dx-x0], [9, 10, 11, 12, 13, 14])
+    clearance = np.hypot(np.maximum(abs(x+.5-671.5)-3.25, 0.),
+                         np.maximum(abs(z+.5+184.5)-5.9, 0.))
+    nearest = clearance[free].min()
+    assert nearest >= 2., ("Tree risk at weigh office", nearest)
+    print("OFFICE %d gravel cells at 2 m, shoulder step %.2f m, possible trunk clearance %.2f m" %
+          (pad.sum(), step, nearest))
+
+
 def main():
     info = json.loads((ROOT/"fork.json").read_text(encoding="utf-8"))
     x0, z0, w, h = info["bounds"]
@@ -110,6 +136,7 @@ def main():
         atlas = record(stream, "u1").reshape(h, w, 3)
         bed = record(stream, "<f4").reshape(h, w)
         pool(stream, atlas, bed, x0, z0)
+        office(atlas[:, :, 0], bed, x0, z0)
         road(info["quarry"]["haul"], atlas[:, :, 0], bed, x0, z0)
 
 

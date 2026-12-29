@@ -9,6 +9,18 @@ HAUL=[[741,19],[741,5],[738,-19],[726,-51],[719,-91],[703,-133],
       [697,-166],[697,-193],[682,-209],[660,-228],[655,-251],
       [661,-284],[670,-312],[683,-329],[698,-340],[712,-338]]
 
+def weigh_office(X,Z,Y,K,ease):
+    # Cell centres. The last metre of the pad overlaps the existing
+    # gravel yard. Keep the west, north and south shoulders sodded.
+    distance=np.hypot(np.maximum(abs(X-672.)-5.,0.),np.maximum(abs(Z+184.)-8.,0.))
+    pad=distance==0.
+    assert pad.sum()==160 and np.isin(K[pad],[0,1,2,11]).all()
+    shoulder=(distance<6.)&(K<=2)
+    Y[shoulder]+=(2.-Y[shoulder])*ease(1.-distance[shoulder]/6.)
+    Y[pad]=2.
+    K[pad]=11
+
+
 def excavate(x,z,h,mat,water,flow,x0,z0,ease,spline):
     area=np.s_[-418-z0:20-z0,603-x0:913-x0]
     X,Z,Y,K=x[area],z[area],h[area],mat[area]
@@ -57,6 +69,7 @@ def excavate(x,z,h,mat,water,flow,x0,z0,ease,spline):
     yard=np.maximum(abs(X-699)-23,abs(Z+184)-14)
     Y+=(2.-Y)*ease(1.-yard/10.)
     K[yard<=0]=11
+    weigh_office(X,Z,Y,K,ease)
     line=spline(HAUL)
     metres=np.r_[0.,np.cumsum(np.linalg.norm(np.diff(line,axis=0),axis=1))]
     control=cKDTree(line).query(HAUL)[1]

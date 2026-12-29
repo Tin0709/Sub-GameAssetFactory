@@ -1,6 +1,7 @@
 extends RefCounted
 ## One construction path for Lab previews, streamed plots and collision audits.
 const TYPES={
+	"Slate-Q":preload("slate_office.gd"),
 	"SV-W":preload("station_workshop.gd"),
 	"SV-A":preload("station_house.gd"),
 	"SV-B":preload("station_boiler.gd"),

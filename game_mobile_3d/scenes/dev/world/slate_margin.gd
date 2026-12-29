@@ -2,7 +2,7 @@ extends RefCounted
 ## Unrepaired seams catch soil along the weighbridge, bucket and conveyor.
 ## No scattering across the swept lanes and no changes to the forest RNG.
 const WEST=[
-	[677,-190,4],[678,-188,1],[677,-186,3],[677,-181,2],
+	[677,-190,4],[678,-188,1],[678,-187,1],
 	[684,-190,3],[684,-188,2],[684,-187,2],[688,-184,2],
 	[677,-172,3],[686,-172,3],[689,-196,2]]
 const EAST=[

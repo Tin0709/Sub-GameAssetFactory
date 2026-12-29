@@ -1,0 +1,54 @@
+extends "check_lots.gd"
+## Use the public ArchitectureLab picker, cameras and Inspector.
+func check():
+	change_scene_to_file("res://scenes/dev/architecture/ArchitectureLab.tscn")
+	await scene_changed
+	await frames(4)
+	var bench=current_scene.workbench
+	var route=bench.nav
+	route.directory="user://cp12_isolated_test/lot_inspector"
+	bench.toggle("stage")
+	bench.browse_homes()
+	var id="cp12:Slate-Q"
+	assert(route.entries().has(id))
+	bench.navigate(id)
+	await frames(3)
+	var house=current_scene.street.home()
+	assert(route.current()==id and house.get_meta("review")=="pending")
+	for lens in ["front","back","top","orbit"]:
+		route.orient(lens)
+		await shot(lens)
+	bench.inspect_furniture()
+	await frames(3)
+	var inspector=bench.inspector
+	assert(inspector.catalog.buildings[id]==house)
+	var unique={}
+	for item in house.furniture_rows:
+		var uid=id+"/"+item.id+"/"+item.slot
+		assert(not unique.has(uid) and inspector.catalog.items.has(uid))
+		unique[uid]=true
+	inspector.set_scope(1)
+	inspector.change("browse",2)
+	assert(inspector.choices.size()==unique.size())
+	for uid in unique:
+		inspector.pick(uid)
+		await frames(2)
+		assert(inspector.r.uid==uid and inspector.view.active.uid==uid)
+		assert(inspector.catalog.stats(inspector.r).triangles>0)
+		if uid.contains("slate_indicator/"):
+			await shot("inspector")
+			inspector.switch_mode(true)
+			inspector.pose("Góc ¾")
+			await frames(3)
+			assert(inspector.view.cam.current and inspector.view.solo)
+			await shot("studio")
+			inspector.switch_mode(false)
+	inspector.leave()
+	await frames(3)
+	for i in house.shots.size():
+		bench.action("shot"+str(i))
+		await frames(8)
+		assert(current_scene.street.review.shot==i)
+		await shot("view"+str(i))
+	print("OFFICE ",route.current()," slots ",unique.size()," shots ",house.shots.size())
+	quit()
