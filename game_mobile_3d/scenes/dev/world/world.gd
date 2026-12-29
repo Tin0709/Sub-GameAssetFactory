@@ -29,6 +29,8 @@ var biome_graphics=preload("res://assets/graphics/biomes/forest_reference.tres")
 @export var grass_shade_enabled:=true
 ## Compensate for larger shadow texels on low or distant gameplay views.
 @export_range(0.,1.,.01) var shadow_span_compensation:=1.
+## Narrow the high-sun filter on compact views, retaining the wide-view floor.
+@export_range(0.,.3,.01) var high_sun_definition:=.18
 const MeadowProfile=preload("res://scripts/meadow_cover_profile.gd")
 @export var meadow_profile:MeadowProfile=preload("res://assets/graphics/biomes/creek_meadow.tres")
 ## Metres of render-only adjustment on stepped terrain. Zero opts out.
@@ -739,9 +741,11 @@ func _process(dt):
 			var rim:float=.5*camera.size*absf(camera.global_basis.y.y)
 			camera.far=clampf((drop+rim)/dip,56.,180.)
 			# Always start from the clock sample, never last frame's filtered value.
-			# Keep the normal orbit unchanged and retain soft edges at maximum zoom.
+			# Keep the existing wide-view floor to protect fine foliage.
 			var span:float=camera.far-camera.near
-			var factor:=lerpf(1.,clampf(72./span,.68,1.),shadow_span_compensation)
+			var daylight:=smoothstep(7.,11.,look.hour)*(1.-smoothstep(14.,17.,look.hour))
+			var scale:=clampf(72./span,.68,1.)
+			var factor:=lerpf(1.,maxf(.68,scale*(1.-high_sun_definition*daylight)),shadow_span_compensation)
 			var blur:float=look.clock_shadow_blur*factor
 			if not is_equal_approx(lighting.sun.shadow_blur,blur):lighting.sun.shadow_blur=blur
 		look.update_fog(dt)

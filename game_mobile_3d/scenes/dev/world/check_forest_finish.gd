@@ -585,6 +585,8 @@ func run():
 			var expected_light=row.light[0].duplicate()
 			if w.lens_id==0:
 				var scale=clampf(72./(w.camera.far-w.camera.near),.68,1.)
+				var noon=smoothstep(7.,11.,look.hour)*(1.-smoothstep(14.,17.,look.hour))
+				scale=maxf(.68,scale*(1.-w.high_sun_definition*noon))
 				expected_light[Track.LIGHT.find("shadow_blur")]*=lerpf(1.,scale,w.shadow_span_compensation)
 			check_keys(w.lighting.sun,Track.LIGHT,expected_light)
 			check_keys(w.lighting.sun,Clock.SHADOW,row.sun)
