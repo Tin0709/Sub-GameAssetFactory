@@ -286,6 +286,16 @@ func _homes(r,roads):
 			var distance=direction*(u[normal]-anchor[normal])-roundf(road.width*.5)
 			if distance>0.:road_edge=minf(distance,road_edge)
 	if road_edge>r.frontReach+4.:road_edge=r.frontReach
+	if p.settlement.garden_enabled(r.id):
+		var site=preload("yard_frame.gd").new()
+		site.install(p,r.id)
+		var trees=[]
+		preload("../../architecture/bowen_grounds.gd").new().plant(site,trees,true)
+		site.close(trees)
+		# Public pavement is further from the door than in the study.
+		_walk(.22-.85,.22+.85,13.72,road_edge-1.82,true,.028)
+		_drive(8.01,3.92,13.67,road_edge,"a69a84")
+		return
 	var start=b.depth+.58
 	var entry=b.entrance
 	var verge=road_edge if i<27 else road_edge-1.45

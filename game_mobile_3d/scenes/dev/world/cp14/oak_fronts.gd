@@ -11,7 +11,7 @@ func build(plan,buildings,plantings):
 	p=plan
 	var saved=p.frame
 	p.frame=Transform3D.IDENTITY
-	_bowen(buildings["Oak-1"].position.x)
+	if not plan.settlement.garden_enabled("Oak-1"):_bowen(buildings["Oak-1"].position.x)
 	_hale(buildings["Oak-2"].position.x)
 	_parrish(buildings["Oak-3"].position.x)
 	p.frame=saved

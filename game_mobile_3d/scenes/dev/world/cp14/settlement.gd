@@ -16,6 +16,11 @@ const ORIGINALS=[
 ]
 var at:Dictionary={}
 
+func garden_enabled(id):
+	var args=OS.get_cmdline_user_args()
+	return id=="Oak-1" and "--original-main-street" not in args and "--prior-gardens" not in args
+
+
 func build(p,layout:Dictionary)->void:
 	var plots={}
 	for r in layout.buildings:
@@ -47,7 +52,7 @@ func build(p,layout:Dictionary)->void:
 	var flags=OS.get_cmdline_user_args()
 	var trays=not ("open_gardens" in flags or "box_rows" in flags or "box_tray" in flags)
 	for id in ids:
-		var b=Factory.create(id)
+		var b=preload("yard_home.gd").new() if garden_enabled(id) else Factory.create(id)
 		_place(p,b,plots[id])
 		b.leaf_trays=trays
 		if id=="Mill-Y":b.shipping="bare_briar" not in flags

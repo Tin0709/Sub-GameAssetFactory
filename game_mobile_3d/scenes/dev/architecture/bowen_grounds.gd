@@ -1,5 +1,5 @@
 extends RefCounted
-## Bowen cottage, local south is the gate. All pieces are review-only.
+## Bowen cottage, local south is the gate. Same furnishing for the Lab and CP14.
 const Garden=preload("../world/cp14/garden.gd")
 const Beds=preload("../world/cp14/yards.gd")
 const Picket=preload("../world/cp14/oak_fronts.gd")
@@ -15,7 +15,10 @@ var f=Picket.new()
 var p
 var rng=RandomNumberGenerator.new()
 
-func plant(kit,trees):
+var on_street=false
+
+func plant(kit,trees,in_world=false):
+	on_street=in_world
 	p=kit
 	rng.seed=1973
 	b.p=p
@@ -29,7 +32,7 @@ func plant(kit,trees):
 	var grove=preload("bowen_trees.gd").new()
 	grove.tree(p,trees,-8.38,6.2,7.5)
 	grove.tree(p,trees,9.,-7.34,5.52)
-	grove.tree(p,trees,-6.72,-11.97,5.)
+	grove.tree(p,trees,-6.72,-11.61 if on_street else -11.97,5.)
 	grove.finish(p)
 	g.finish(p)
 
@@ -45,7 +48,7 @@ func _flags(a:Vector2,z:Vector2,w:float,n:int,breaks=.034):
 func _paths():
 	# Gate, footway and the original four flags ending at z=11.
 	_flags(Vector2(.22,11.),Vector2(.22,13.72),1.8,4)
-	_flags(Vector2(-11.95,14.53),Vector2(11.95,14.53),1.62,16,.02)
+	if not on_street:_flags(Vector2(-11.95,14.53),Vector2(11.95,14.53),1.62,16,.02)
 	_flags(Vector2(1.14,9.21),Vector2(6.77,9.21),1.18,6,.065)
 	# Double concrete wheel strips meet a worn gravel forecourt.
 	p.patch(8.01,5.44,4.04,6.75,"99886c",.004)
@@ -77,10 +80,10 @@ func _fence():
 	for x in [-11.36,11.36]:
 		p.frame=Transform3D(Basis(Vector3.UP,-PI*.5),Vector3(x,0,0))
 		f._pickets(5.55,12.89,0.)
-		b._rail(-12.66,5.27,0.)
+		b._rail(-12.06 if on_street else -12.66,5.27,0.)
 	p.frame=Transform3D.IDENTITY
-	b._rail(-11.13,-1.07,-12.97)
-	b._rail(.99,11.13,-12.97)
+	b._rail(-11.13,-1.07,-12.32 if on_street else -12.97)
+	b._rail(.99,11.13,-12.32 if on_street else -12.97)
 	p.frame=Transform3D(Basis(Vector3.UP,-PI*.5),Vector3(-.98,0.,12.92))
 	f._pickets(-1.7,0.,0.)
 	p.frame=Transform3D.IDENTITY
@@ -191,7 +194,7 @@ func _porch():
 func _garden():
 	b._hedge(-10.67,-6.7,10.84,1.36,"",true)
 	b._hedge(10.72,-1.23,11.06,1.06,W,true)
-	b._hedge(-3.4,-12.37,4.17,.75,P)
+	b._hedge(-3.4,-11.83 if on_street else -12.37,4.17,.75,P)
 	b._drift(-9.03,-10.87,W)
 	b._box(-9.03,-3.01,1.58,Y)
 	b._box(-9.03,-4.65,1.58,P)
@@ -200,7 +203,7 @@ func _garden():
 	g.fern(p,-1.6,-8.24)
 	b._drift(8.58,-8.24,W)
 	b._nest(9.83,-11.16)
-	b._border(4.42,-12.46,5.51,Y)
+	b._border(4.42,-11.86 if on_street else -12.46,5.51,Y)
 	b._hedge(9.87,-4.36,4.49,.7,"",true)
 	b._bush(9.12,.13,C,1.16)
 	g.fern(p,8.74,1.25)
