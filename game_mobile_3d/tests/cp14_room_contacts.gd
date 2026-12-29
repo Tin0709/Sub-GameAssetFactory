@@ -6,6 +6,7 @@ extends SceneTree
 const Sites=preload("res://scenes/dev/world/cp14/garden_sites.gd")
 var items=0
 var opening_checks=0
+var decor_checks=0
 var crowns=0
 var pairs=0
 var warnings=0
@@ -25,7 +26,7 @@ func run():
 		await process_frame
 		audit(s.home,id)
 		garden(s,id)
-	print("WALL CONTACTS ",opening_checks)
+	print("WALL CONTACTS ",opening_checks," FREE DECOR ",decor_checks)
 	print("GEOMETRY crowns ",crowns," items ",items," pairs ",pairs," suspects ",warnings)
 	quit(int(not items or warnings>0))
 func audit(b,id):
@@ -67,14 +68,29 @@ func check_openings(b,id,mesh):
 		for span in row.bins.values():
 			if not assigned.has(span[4]):assigned[span[4]]={}
 			for i in range(span[0],span[1]):assigned[span[4]][i]=true
+	# The two sliding bathroom leaves deliberately retract into the wall.
+	# Exclude just their own instances, never the rest of the shared batch.
+	var moving=b.get("wash_leaves")
+	if moving:
+		var bucket=moving.bucket
+		if not assigned.has(bucket):assigned[bucket]={}
+		for i in moving.rest.size():assigned[bucket][moving.index+i]=true
+	var loose=[]
 	for key in b.batch_nodes:
-		if key.get_slice("/",0) not in ["walls","up","outside"]:continue
+		var layer=key.get_slice("/",0)
+		if layer not in ["walls","up","outside","decor","decor_up"]:continue
 		var mm=b.batch_nodes[key].multimesh
 		var indices=assigned.get(key,{})
 		for j in mm.instance_count:
 			if indices.has(j):continue
 			var a=mm.get_instance_transform(j)*unit
-			if a.end.y>.15 and a.size[a.size.min_axis_index()]>.011:shell.append(a)
+			if layer in ["decor","decor_up"]:
+				# The tile finish under the bath fixtures sits 14 mm proud.
+				# Keep actual loose rugs (18 mm) in the chair/door check.
+				if a.size.y<=.021 and (a.end.y<.015 or is_equal_approx(a.end.y,3.214)):continue
+				if a.size[a.size.min_axis_index()]>.006:loose.append(a)
+			elif a.end.y>.15 and a.size[a.size.min_axis_index()]>.011:shell.append(a)
+	check_decor(id,loose,shell,mesh)
 	shell.sort_custom(func(a,c):return a.position.x<c.position.x)
 	var problems={}
 	for row in mesh:
@@ -93,6 +109,29 @@ func check_openings(b,id,mesh):
 	for name in problems:
 		print("REVEAL ",id," ",name," ",problems[name])
 		warnings+=1
+
+# Untagged keepsakes are batched outside the inspector records. Test their
+# fitted boxes against independent furniture and the wall, including trim.
+func check_decor(id,loose,shell,mesh):
+	if loose.is_empty():return
+	decor_checks+=loose.size()
+	var fixed=mesh.duplicate()
+	for box in shell:fixed.append(["shell",box])
+	fixed.sort_custom(func(a,b):return a[1].position.x<b[1].position.x)
+	var problems={}
+	for box in loose:
+		for row in fixed:
+			if row[1].position.x>=box.end.x:break
+			if not row[1].intersects(box):continue
+			var hit=row[1].intersection(box)
+			if hit.size[hit.size.min_axis_index()]<.006:continue
+			var item=row[0]
+			if not problems.has(item) or hit.get_volume()>problems[item].get_volume():
+				problems[item]=hit
+	for item in problems:
+		print("DECOR ",id," ",item," ",problems[item])
+		warnings+=1
+
 func check(id,boxes,suspects,hulls):
 	boxes.sort_custom(func(a,b):return a[1].position.x<b[1].position.x)
 	for j in boxes.size():
