@@ -23,6 +23,7 @@ uniform float root_gain=1.;
 varying vec3 corn_world;
 varying vec3 corn_tint;
 varying vec3 corn_normal;
+varying flat float row_clear;
 void vertex(){
     vec3 root=MODEL_MATRIX[3].xyz;
     float seed=INSTANCE_CUSTOM.x;
@@ -46,6 +47,22 @@ void vertex(){
     float distance_m=distance(MAIN_CAM_INV_VIEW_MATRIX[3].xyz,root);
     vec2 offset=root.xz-hero.xz;
     vec2 sway=offset*.66*(1.-smoothstep(.04,.78,length(offset)));
+    row_clear=0.;
+    if(!wheat && follow && dot(offset,offset)<25. && INSTANCE_CUSTOM.a<.5){
+        // A short physical push at the collar, independent of camera angle.
+        float pressure=1.-smoothstep(.14,1.05,length(offset));
+        sway+=offset*pressure*1.14;
+        VERTEX.y-=h*.13*pressure;
+        if(!IN_SHADOW_PASS){
+            // Treat the entire stalk as one silhouette. If its tip crosses
+            // Jade, fade the base with it instead of chopping the stem.
+            vec3 foot=mat3(VIEW_MATRIX)*(root-hero);
+            vec3 head=foot+mat3(VIEW_MATRIX)*MODEL_MATRIX[1].xyz*2.12;
+            float front=smoothstep(-.27,.42,foot.z);
+            float side=1.-smoothstep(.44,.69,abs(foot.x));
+            row_clear=front*side*smoothstep(-.63,-.24,head.y)*(1.-smoothstep(4.,5.,foot.z));
+        }
+    }
     // All organs agree at their collars. Only the outlying leaf vertices
     // flutter separately. The broad front follows the other field plants.
     if(corn_wind>0. && distance_m<58. && INSTANCE_CUSTOM.a<.5){
@@ -112,10 +129,11 @@ void fragment(){
     vec2 tap=(floor(texel)+.5+sub)/64.;
     vec4 ink=textureGrad(corn_sheet,tap,dFdx(UV),dFdy(UV));
     if(ink.a<.5)discard;
+    if(row_clear>0. && row_clear>leaf_screen(FRAGCOORD.xy))discard;
     if(!IN_SHADOW_PASS && follow && corn_world.y>hero.y+(wheat?.58:.04) && distance(corn_world,hero)<35.){
         // Keep the shared spine and depth test, but leave nearby rows
         // standing right up to Jade's shoulders instead of opening a tree-sized gap.
-        if(behind_plant(corn_world-hero,mat3(VIEW_MATRIX),FRAGCOORD.xy,1.,wheat?1.:.54))discard;
+        if(behind_plant(corn_world-hero,mat3(VIEW_MATRIX),FRAGCOORD.xy,1.,wheat?1.:.39))discard;
     }
     NORMAL=normalize(corn_normal);
     ALBEDO=ink.rgb*corn_tint;

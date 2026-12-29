@@ -28,6 +28,12 @@ bool behind_plant(vec3 delta,mat3 camera_axes,vec2 pixel,float reveal_weight,flo
     vec3 reach=camera_axes*sight_lead;
     if(!tight_walk)gap-=reach*clamp(dot(gap.xy,reach.xy)/max(.001,dot(reach.xy,reach.xy)),0.,1.);
     float front=tight_walk?smoothstep(-.04,.64,gap.z):smoothstep(.012,.46,gap.z);
+    // A blade meeting the player can cross a moving boot or sleeve
+    // before reaching the deeper tree threshold. Protect just that core.
+    if(radius_scale<.5){
+        float core=1.-smoothstep(.31,.45,length(gap.xy));
+        front=mix(front,smoothstep(-.055,.12,gap.z),core);
+    }
     float r=length(gap.xy*vec2(.92,1.))/radius_scale;
     float edge=tight_walk?smoothstep(.68,2.34,r):smoothstep(1.12,1.88,r);
     if(brush_rim>0.){

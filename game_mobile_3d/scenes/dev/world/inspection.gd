@@ -3673,10 +3673,18 @@ func measure(w,path):
 		if wire_pair:shots=["street","shop"]
 		if "sprint" in w.args:shots=["travel","boost"]
 		if "narrow" in w.args:w.valley.frame_budget_usec=640
+		var crop_test="corn_foot_cost" in w.args and w.mode=="World"
+		if crop_test:shots=["drill_day","drill_dusk","drill_high","drill_turn"]
 		if w.mode!="World":shots=["dairy","forest","farm"]
 		for key in shots:
-			var entry=[] if "mill_cost" in w.args else GREEN_WALK[key] if "park_speed" in w.args else BLUE_HOUR[key] if "lane_speed" in w.args else [] if "air_speed" in w.args else CURBS[key] if "curb_speed" in w.args else [] if fit_doors or tuft or county_edge else MILL_WALK[key] if "row_speed" in w.args else [] if ford or "timberspeed" in w.args else wild_view(w,key) if "wilds" in w.args else garden_view(w,key) if "gardenspeed" in w.args else DOCK[key] if dock_pair and DOCK.has(key) else STILL[key] if "poolbench" in w.args else MERCURY[key] if mercury else [] if "lampspeed" in w.args else SKYLINE[key] if "skyline" in w.args or "pine_ascent" in w.args else treeline(w,key) if crowns else SPOTS["town" if key=="night" else "driver" if key in ["travel","boost"] else key]
-			if "mill_cost" in w.args:
+			var entry=[] if crop_test or "mill_cost" in w.args else GREEN_WALK[key] if "park_speed" in w.args else BLUE_HOUR[key] if "lane_speed" in w.args else [] if "air_speed" in w.args else CURBS[key] if "curb_speed" in w.args else [] if fit_doors or tuft or county_edge else MILL_WALK[key] if "row_speed" in w.args else [] if ford or "timberspeed" in w.args else wild_view(w,key) if "wilds" in w.args else garden_view(w,key) if "gardenspeed" in w.args else DOCK[key] if dock_pair and DOCK.has(key) else STILL[key] if "poolbench" in w.args else MERCURY[key] if mercury else [] if "lampspeed" in w.args else SKYLINE[key] if "skyline" in w.args or "pine_ascent" in w.args else treeline(w,key) if crowns else SPOTS["town" if key=="night" else "driver" if key in ["travel","boost"] else key]
+			if crop_test:
+				w.teleport(380.5,-13.5)
+				w.street.orbit=.39
+				w.street.pitch=1. if key=="drill_high" else asin(.6)
+				w.street.zoom=.48 if key in ["drill_day","drill_dusk"] else 1.
+				w.set_hour(1180 if key=="drill_dusk" else 720)
+			elif "mill_cost" in w.args:
 				mill_camera(w,key)
 				w.set_hour(1260 if "dark" in w.args else 930)
 			elif "lane_speed" in w.args or "park_speed" in w.args:
@@ -3823,6 +3831,7 @@ func measure(w,path):
 					w.fly.y=34.+545.*sin(PI*i/299.)
 				if key=="travel":w.fly.x+=.72
 				if key=="maize_flight":w.fly.x=168.+i*.91
+				if key=="drill_turn":w.street.orbit=.39+i*TAU/300.
 				if key=="boost":w.fly.x=-248.+absf(fposmod(i*5.+1200.,2400.)-1200.)
 				await RenderingServer.frame_post_draw
 				var tick=Time.get_ticks_usec()
