@@ -36,11 +36,15 @@ var trees=[]
 
 class Bowen extends "../world/homestead.gd":
 	const Outdoor=preload("../world/backyard.gd")
+	# Snap inherited yard placements before generating geometry, shadows and hits.
+	func at(x,y,z,angle:=0.)->void:
+		super.at(x,y,z,snappedf(angle,90.) if layer=="outside" else angle)
+
 	func build_wing():
 		super.build_wing()
 		if "--bare-bowen" in OS.get_cmdline_user_args():return
 		layer="outside"
-		at(-4.25,0,-9.28,-7.)
+		at(-4.236,0,-9.3515,0.)
 		Outdoor.picnic(self)
 		at(-8.12,0,-8.15,90.)
 		Outdoor.potting(self)

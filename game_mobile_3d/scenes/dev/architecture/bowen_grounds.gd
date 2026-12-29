@@ -54,7 +54,7 @@ func _paths():
 	for x in [7.21,8.81]:
 		_flags(Vector2(x,5.95),Vector2(x,12.38),.96,5)
 	_flags(Vector2(6.05,13.),Vector2(9.97,13.),1.34,3)
-	p.frame=Transform3D(Basis(Vector3.UP,.034),Vector3(8.01,.024,5.36))
+	p.frame=Transform3D(Basis.IDENTITY,Vector3(8.01,.024,5.36))
 	preload("../world/mill_cars.gd").wagon(p,"3c7774",true)
 	p.frame=Transform3D.IDENTITY
 	_flags(Vector2(7.29,2.),Vector2(7.29,-1.25),1.19,5,.084)
@@ -81,7 +81,7 @@ func _fence():
 	p.frame=Transform3D.IDENTITY
 	b._rail(-11.13,-1.07,-12.97)
 	b._rail(.99,11.13,-12.97)
-	p.frame=Transform3D(Basis(Vector3.UP,-PI*.43),Vector3(-1.04,0.,12.98))
+	p.frame=Transform3D(Basis(Vector3.UP,-PI*.5),Vector3(-.98,0.,12.92))
 	f._pickets(-1.7,0.,0.)
 	p.frame=Transform3D.IDENTITY
 	# Small red flag and address plate facing the street.
@@ -112,7 +112,7 @@ func _welcome():
 	b._spire(10.76,12.1,1.66)
 	b._hedge(10.8,8.57,5.1,.77,"",true)
 	b._spire(-5.72,6.33,2.16)
-	b._drift(-3.88,7.46,W,-.18)
+	b._drift(-3.88,7.46,W)
 	b._bush(-2.39,7.73,P,.86)
 	g.fern(p,-1.42,8.09)
 	b._border(3.77,8.24,3.55,P)
@@ -122,7 +122,13 @@ func _welcome():
 	b._bush(-9.85,9.08,V,.98)
 	g.fern(p,-8.89,9.83)
 	b._hedge(-10.7,3.66,8.,1.18,W,true)
-	b._bank(-9.41,5.66,V,-.82)
+	# Keep the stone shelf parallel to the side walk and the bench.
+	p.patch(-9.49,5.65,1.24,2.28,"796049",.015)
+	p.box(-9.46,.19,5.66,.86,.38,1.03,"8a8572")
+	g.fern(p,-9.98,4.93)
+	g.fern(p,-8.98,6.51)
+	b._bush(-9.46,4.8,V,1.08)
+	b._bush(-8.84,5.46,"",.7)
 	b._nest(-9.74,1.49)
 	b._hedge(-6.36,2.8,3.89,.71,"",true)
 	b._border(-3.45,9.62,3.79,Y)
@@ -186,7 +192,7 @@ func _garden():
 	b._hedge(-10.67,-6.7,10.84,1.36,"",true)
 	b._hedge(10.72,-1.23,11.06,1.06,W,true)
 	b._hedge(-3.4,-12.37,4.17,.75,P)
-	b._drift(-9.03,-10.87,W,.39)
+	b._drift(-9.03,-10.87,W)
 	b._box(-9.03,-3.01,1.58,Y)
 	b._box(-9.03,-4.65,1.58,P)
 	b._bush(-1.56,-10.69,V,1.08)
@@ -221,7 +227,7 @@ func _shade_tree(x,z,h):
 		var dz=sin(a)
 		for j in 4:
 			var f=(j+.35)/4.
-			p.box(x+dx*f*h*.255,2.05+f*h*.222,z+dz*f*h*.255,.33+h*.044,.26+h*.063,.3+h*.049,"755337",a)
+			p.box(x+dx*f*h*.255,2.05+f*h*.222,z+dz*f*h*.255,.33+h*.044,.26+h*.063,.3+h*.049,"755337")
 		var scale=h*(.37+.046*sin(i*8.))
 		leaves.shrub(p,x+dx*h*.236,z+dz*h*.236,scale,h*.32,"",2.12+h*(.128+.082*cos(i*3.)))
 	for i in 5:
