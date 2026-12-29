@@ -80,7 +80,10 @@ func _exit_tree():
 
 func _ready():
 	Engine.max_fps=120
-	get_viewport().msaa_3d=Viewport.MSAA_2X
+	# One-pixel canopy pans alternate coverage at 2x on Windows Vulkan.
+	# Keep the phone and D3D12 budgets unchanged. Allow low-power PCs to opt out.
+	var stable_edges:=OS.get_name()=="Windows" and RenderingServer.get_current_rendering_driver_name()=="vulkan" and "--creek-msaa2" not in args
+	get_viewport().msaa_3d=Viewport.MSAA_4X if stable_edges else Viewport.MSAA_2X
 	get_window().focus_entered.connect(on_focus.bind(true))
 	get_window().focus_exited.connect(on_focus.bind(false))
 	RenderingServer.directional_shadow_atlas_set_size(4096,false)
