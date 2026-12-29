@@ -5,6 +5,7 @@ render_mode world_vertex_coords,cull_disabled,specular_disabled;
 #include "walk_window.gdshaderinc"
 uniform sampler2D atlas : source_color,filter_nearest_mipmap,repeat_disable;
 #include "res://materials/world_map_clouds.gdshaderinc"
+uniform float cloud_daylight=1.;
 varying float cloud_visibility;
 #define GAF_WORLD_FOLIAGE_LOBE_ONLY
 #include "res://materials/world_map_foliage_light.gdshaderinc"
@@ -157,7 +158,10 @@ void fragment(){
    if(sunlit_needles)ALBEDO*=mix(vec3(.55,.63,.78),vec3(.84,.84,.87),family);
    ALBEDO*=mix(vec3(1.),vec3(.63,.79,.96),crown_depth);
  }
- cloud_visibility=IN_SHADOW_PASS?1.:world_cloud_shade(site);
+ // Match the daylight fade on the surrounding soil as the key switches to moonlight.
+ cloud_visibility=1.;
+ if(!IN_SHADOW_PASS && clouds_enabled && cloud_daylight>0.)
+    cloud_visibility=mix(1.,world_cloud_shade(site),cloud_daylight);
  EMISSION=sky_return(ALBEDO);
  if(!leaf && low_return>0.){
     // The occluded foot remains seated in the earth. The broad exposed
