@@ -37,13 +37,14 @@ func run():
 		var peak=0
 		var pan_peak=0
 		for offset in [Vector2i.ZERO,Vector2i(0,2),Vector2i(0,4),Vector2i(0,6),Vector2i(0,8),Vector2i(0,10),
-				Vector2i(1,0),Vector2i(-3,0),Vector2i(6,4),Vector2i(-8,-6)]:
-			if offset.x==0:
+				Vector2i.ZERO,Vector2i(1,0),Vector2i(-3,0),Vector2i(6,4),Vector2i(-8,-6)]:
+			if offset.x==0 and (offset.y!=0 or baseline.is_empty()):
 				w.street.cam_y=y+step*offset.y
 			else:
 				# Freeze follow and translate the orthographic eye by whole
 				# pixels. Include odd shifts to catch repeating dither masks.
 				w.process_mode=Node.PROCESS_MODE_DISABLED
+				w.lighting.sun.shadow_enabled=false
 				c.global_position=home+(c.global_basis.y*offset.y-c.global_basis.x*offset.x)*c.size/size.y
 			for i in 4:await RenderingServer.frame_post_draw
 			var diff=(c.unproject_position(w.street.player.position)-ref)*size/root.get_visible_rect().size
@@ -66,6 +67,7 @@ func run():
 						break
 			if offset.x==0:peak=maxi(peak,changed)
 			else:pan_peak=maxi(pan_peak,changed)
+		w.lighting.sun.shadow_enabled=true
 		w.street.cam_y=y
 		c.global_position=home
 		w.process_mode=Node.PROCESS_MODE_INHERIT
