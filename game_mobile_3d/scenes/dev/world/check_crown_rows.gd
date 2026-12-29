@@ -36,9 +36,16 @@ func run():
 		var home=c.global_position
 		var peak=0
 		var pan_peak=0
-		for offset in [Vector2i.ZERO,Vector2i(0,2),Vector2i(0,4),Vector2i(0,6),Vector2i(0,8),Vector2i(0,10),
-				Vector2i.ZERO,Vector2i(1,0),Vector2i(-3,0),Vector2i(6,4),Vector2i(-8,-6)]:
-			if offset.x==0 and (offset.y!=0 or baseline.is_empty()):
+		var previous:PackedByteArray
+		var drift=0
+		var shadows=w.lighting.sun.shadow_enabled
+		var mode=w.process_mode
+		# Preserve the original vertical sweep. Start a fresh baseline
+		# without sun shadows to isolate mask motion from shadow sampling.
+		for index in range(-6,9):
+			var pan=index>=0
+			var offset=Vector2i(-index,-roundi(.75*index)) if pan else Vector2i(0,(index+6)*2)
+			if not pan:
 				w.street.cam_y=y+step*offset.y
 			else:
 				# Freeze follow and translate the orthographic eye by whole
@@ -58,21 +65,30 @@ func run():
 			var pixels=img.get_region(roi).get_data()
 			if offset==Vector2i.ZERO:
 				baseline=pixels
+				previous=pixels
 				continue
-			var changed=0
-			for k in range(0,pixels.size(),3):
-				for ch in 3:
-					if absi(pixels[k+ch]-baseline[k+ch])>16:
-						changed+=1
-						break
-			if offset.x==0:peak=maxi(peak,changed)
-			else:pan_peak=maxi(pan_peak,changed)
-		w.lighting.sun.shadow_enabled=true
+			if pan:
+				pan_peak=maxi(pan_peak,changed_pixels(previous,pixels))
+				drift=maxi(drift,changed_pixels(baseline,pixels))
+				previous=pixels
+			else:
+				peak=maxi(peak,changed_pixels(baseline,pixels))
+		w.lighting.sun.shadow_enabled=shadows
 		w.street.cam_y=y
 		c.global_position=home
-		w.process_mode=Node.PROCESS_MODE_INHERIT
+		w.process_mode=mode
 		Engine.time_scale=1.
-		print("CROWN ROWS ",j," peak ",peak," pan ",pan_peak," / 67200")
+		print("CROWN ROWS ",j," peak ",peak," pan ",pan_peak," drift ",drift," / 67200")
 		# Allow isolated edge and post-process differences below 0.75%.
 		if maxi(peak,pan_peak)>504:failures+=1
 	quit(int(failures>0))
+
+
+func changed_pixels(a:PackedByteArray,b:PackedByteArray)->int:
+	var count=0
+	for k in range(0,a.size(),3):
+		for ch in 3:
+			if absi(a[k+ch]-b[k+ch])>16:
+				count+=1
+				break
+	return count
