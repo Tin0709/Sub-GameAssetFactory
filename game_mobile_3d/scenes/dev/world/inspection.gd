@@ -1199,6 +1199,12 @@ const MILL_BLOCK={
 	"walk":[-43.,0.,30.],
 	"bay":[-39.91,0.,50.]}
 func mill_camera(w,key):
+	if key in ["span_zoom","span_walk","span_night"]:
+		w.teleport(159.,14.)
+		w.street.zoom=.51 if key=="span_zoom" else 1.
+		w.set_hour(1260 if key=="span_night" else 930)
+		w.street.frame_view()
+		return
 	if key=="hawks_colors":
 		var top=w.wash.banner.global_position
 		pose(w,[top.x+4.,top.y-.4,top.z-2.,top.x+.62,top.y-.72,top.z+.67])
@@ -4134,6 +4140,7 @@ func measure(w,path):
 			if "drill_cost" in w.args:shots=["drill_lane","drill_jade","drill_hill"]
 			if "split_pair" in w.args:shots=["slab_foot","slab_side","slab_turn"]
 			if "hill_cost" in w.args:shots=["bolt_sky","bolt_shelf","bolt_jade","hill_road","hill_shop","hill_town"]
+			if "span_cost" in w.args:shots=["span_zoom","span_walk","span_night"]
 			if "flint_cost" in w.args:shots=["flint_low","flint_turn","flint_foot","flint_close"]
 			if "bolt_cost" in w.args:shots=["bolt_peak","bolt_jade","bolt_sky","bolt_front"]
 			if "grain_cost" in w.args:shots=["grain_turn","grain_field","grain_jade","grain_chute"]
