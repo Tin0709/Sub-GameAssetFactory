@@ -33,6 +33,7 @@ func build(plan):
 		preload("slate_digger.gd").build(p)
 		preload("slate_spoil.gd").build(p)
 		preload("slate_slip.gd").build(p)
+		if "bare_ring" not in flags:preload("slate_ring.gd").new().install(p)
 		preload("slate_margin.gd").build(p)
 		preload("slate_weigh.gd").build(p)
 		preload("slate_wash.gd").new().install(p)

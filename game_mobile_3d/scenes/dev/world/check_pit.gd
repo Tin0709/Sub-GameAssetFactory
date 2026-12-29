@@ -49,9 +49,24 @@ func run():
 	for i in 12:await physics_frame
 	var p=w.street.player
 	p.scripted_input=true
-	for item in v.hits[Vector2i(700,-300)].get_children():
-		if item is CollisionShape3D and item.global_position.distance_to(Vector3(702,-1,-275))<6.:print("PIT ",item.global_position," ",item.shape.get_class())
+	var board=w.street.plan.get_node_or_null("Slate Run rescue point")
+	if not board or board.solid.get_child_count()!=1:
+		print("PIT missing rescue point")
+		quit(1)
+		return
+	for side in [-1,1]:
+		for dx in [-.16,.16]:
+			for dz in [-.17,.17]:
+				var foot=board.to_global(Vector3(side*.478+dx,0,dz))
+				if absf(v.ground(foot.x,foot.z)-foot.y)>.01 or v.kind(foot.x,foot.z)==4:
+					print("PIT invalid footing ",foot)
+					quit(1)
+					return
 	for phase in 2:
+		if board.layers.goods.visible!=(phase==0) or not board.layers.reserve.visible or not board.layers.text.visible:
+			print("PIT incorrect rescue point state ",phase)
+			quit(1)
+			return
 		if not await traverse(w,p,route,false,"PIT "+str(phase)):
 			quit(1)
 			return
