@@ -175,7 +175,7 @@ func setup(owner):
 			btn.text="Công cụ"
 			btn.add_theme_color_override("font_color",MINT)
 		tabs[key]=btn
-	var world_button=button(row,"World · 3 km²",open_world,false,"map","Khám phá The Creek  ·  CP11")
+	var world_button=button(row,"World · 3 km²",open_world,false,"map","Khám phá The Creek  ·  CP13+")
 	world_button.add_theme_color_override("font_color",MINT)
 	button(row,"Nội thất",inspect_furniture,false,"","Kiểm tra nội thất  ·  I")
 	tray=panel(shell)
@@ -478,7 +478,7 @@ func toggle(key,county:=false):
 			button(rows,"CP13   ·   Creek Clinic",navigate.bind("cp12:Mill-M"),nav.current()=="cp12:Mill-M","dest","Creek Community Clinic",true)
 		if nav.entries().has("cp12:Mill-0"):
 			button(rows,"CP12   ·   Công trình   /   Chờ duyệt",browse_homes,false,"dest","Chọn công trình để kiểm tra",true)
-		button(rows,"CP11   ·   The Creek   /   3 km²",open_world,false,"map","Mở World Exploration",true)
+		button(rows,"CP13+   ·   The Creek   /   3 km²",open_world,false,"map","Mở World Exploration",true)
 		for id in nav.presets():
 			var go_layout=id=="layout"
 			var selected=nav.stage()=={"layout":"Bố cục","town":"Mới nhất","district":"CP04","house3":"CP05","house4":"CP06","row":"CP07","house8":"CP08","farm":"CP09","rural":"CP10","alder":"CP02","finch":"CP03","item0":"Công trình"}.get(id,"Nội thất")

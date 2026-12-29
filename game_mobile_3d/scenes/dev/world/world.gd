@@ -145,7 +145,7 @@ func _ready():
 		for mat in valley.flora.leaf_materials():mat.set_shader_parameter("tight_walk",true)
 		if valley.flora.viewer and valley.flora.viewer.pine_ok:valley.flora.viewer.forest.canopy.set_shader_parameter("tight_walk",true)
 	RenderingServer.viewport_set_measure_render_time(get_viewport().get_viewport_rid(),true)
-	DisplayServer.window_set_title("The Creek   ·   Sycamore Fork    /    1996    ·    CP13" if mode=="World" else "The Creek   ·   Terrain "+mode)
+	DisplayServer.window_set_title("The Creek   ·   Sycamore Fork    /    1996    ·    CP13+" if mode=="World" else "The Creek   ·   Terrain "+mode)
 	var requested=get_tree().get_meta("cp12_lot","")
 	get_tree().remove_meta("cp12_lot")
 	if mode=="World":
@@ -320,6 +320,9 @@ const VIEWS=[
 	["Bishop Brow · Đầu đường mòn",930,[-48.,-570.,-1.72]],
 	["Bishop Brow · Mốc 1936",930,[38.5,-551.5,-.29]],
 	["Bishop Brow · Nhìn về nhà",930,[38.5,37.62,-551.5,-46.,6.,-568.]],
+	["Mercer · Đầu đường mòn",480,[331.5,-406.5,-.92]],
+	["Mercer · Mốc đá",930,[425.45,-519.5,.46]],
+	["Mercer · Nhìn về thị trấn",1050,[443.5,43.6,-536.5,382.,8.,-387.]],
 	["Camp Hemlock · Cổng",930,[845.5,5.58,435.5,845.5,5.85,442.5]],
 	["Camp Hemlock · Bến canoe",930,[705.,-.12,462.5,698.,-3.48,455.5]],
 	["Camp Hemlock · Juniper",580,[846.,6.17,449.,857.5,6.,452.5]],
@@ -640,7 +643,7 @@ func ui():
 	hour_label.tooltip_text="G · Đổi hướng nắng WorldMap / Đông → Tây"
 	hour_label.pressed.connect(sunpath)
 	var terrain_menu=tool(hud,OptionButton.new())
-	for n in ["World · 3 km²","A · Classic","B · Detailed","C · Hybrid"]:terrain_menu.add_item(n)
+	for n in ["CP13+ · 3 km²","A · Classic","B · Detailed","C · Hybrid"]:terrain_menu.add_item(n)
 	terrain_menu.select(["World","A","B","C"].find(mode))
 	terrain_menu.item_selected.connect(func(i):
 		get_tree().set_meta("survey",["World","A","B","C"][i])
