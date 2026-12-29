@@ -80,6 +80,7 @@ func _exit_tree():
 		get_viewport().positional_shadow_atlas_size=street.old_atlas
 		RenderingServer.viewport_set_measure_render_time(get_viewport().get_viewport_rid(),false)
 
+const FinchCover=preload("finch_cover.gd")
 const CP14_DEFAULT_SPEED := 1.5
 var jade_base_speed:Vector2
 var speed_panel:PanelContainer
@@ -151,7 +152,7 @@ func _ready():
 	camera=street.view
 	if mode=="World":
 		if street.plan.station and "finch_fixed" not in args:
-			preload("finch_cover.gd").new().bind(street.plan.station,camera)
+			FinchCover.new().bind(street.plan.station,camera)
 		meter.install(camera,args)
 		meter.index_trees(valley)
 		if meter.halo and not "legacy_meter" in args and not "--flat-air" in args and not "old_moon" in args and not "no_print" in args:
@@ -558,7 +559,7 @@ func set_camera(which):
 	tick=1.
 	if minimap:minimap.visible=which!=4
 	if speed_panel:speed_panel.visible=which<2
-	if compact and street.plan.station.cover is preload("finch_cover.gd"):
+	if compact and street.plan.station and street.plan.station.cover is FinchCover:
 		street.plan.station.cover.fixed_follow=which==0 and street.fixed_jade
 	if lens_menu:lens_menu.select(5 if which==0 and street.fixed_jade else which)
 	street.player.set_physics_process(which<2)
