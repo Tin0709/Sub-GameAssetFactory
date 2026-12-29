@@ -212,13 +212,24 @@ func _fringe(x,y,z,w,d,colors):
 		var n=maxi(1,roundi(length/4.6))
 		for i in n:
 			var at=(i+.5)*length/n-length*.5
-			var pos=Vector3(x,y,z)+Y.cross(dir)*at+dir*(depth*.5-2.)
+			var pos=Vector3(x,y-.38,z)+Y.cross(dir)*at+dir*(depth*.5-2.)
 			_card(pos,dir,rng.randf_range(-.36,.48),rng.randi_range(0,3),colors[rng.randi()%4])
 			if i%2==0:
 				_card(pos+dir*1.5-Y*2.,dir,rng.randf_range(-.92,-.47),2,MID[rng.randi()%4])
 
+func _skirt(radius,height):
+	# Drooping lower leaves break up the four square corners at soil level.
+	for corner in [X+Z,-X+Z,X-Z,-X-Z]:
+		var dir=corner.normalized()
+		var root=corner*(radius-1.)+Y*height
+		_card(root,dir,-.22,2,DEEP[rng.randi()%4])
+		_card(root,dir.rotated(Y,.83),.59,7,MID[rng.randi()%4])
+		if rng.randf()<.42:
+			_card(corner*(radius+.65),dir,1.3,5,"82a735")
+
 func _bloom(x,y,z,tone):
 	# Four cream or coral petals around a raised ochre centre.
+	_mass(x,y-2.,z,1,2.,1,"68862c","3d6328",false)
 	_mass(x,y,z,4,1,2,tone,"c18c4b")
 	for side in [-1,1]:_mass(x,y,z+side*1.5,2,1,1,tone,"ce9146")
 	_mass(x,y+1,z,1,.55,1,"ffcc39","ed942d")
@@ -279,15 +290,19 @@ func shrub(p,x,z,width,height,tone="",soil=0.,cone=false):
 	var h=maxi(5,roundi(height/PX)-1)
 	p.shade(x,z,width*.87,width*.81,.49,.89)
 	if cone:
+		_skirt(w*.5,2.3)
 		var bottom=0
 		for i in 5:
 			var span=roundi(w*(1.-i*.194))
 			var top=roundi(float(h)*(i+1)/5.)
 			_mass(0,bottom,0,span,top-bottom,span,"507428" if i<3 else "7c9c2d","183920")
-			for j in maxi(4,12-i*2):
-				var dir=Z.rotated(Y,TAU*j/maxi(4,12-i*2)+i*.88)
-				var pos=Y*top+dir*(span*.5-1.)
-				_card(pos,dir,rng.randf_range(-.45,.37)+i*.12,1 if i<3 else 2,(MID if i<2 else TIPS)[rng.randi()%4])
+			var count=maxi(6,16-i*2)
+			for j in count:
+				var dir=Z.rotated(Y,TAU*j/count+i*.88)
+				var pos=Y*(top-.63)+dir*(span*.5-.91)
+				_card(pos,dir,rng.randf_range(-.42,.32)+i*.056,1 if i<3 else 2,(MID if i<2 else TIPS)[rng.randi()%4])
+				if j%2==1:
+					_card(pos-Y*2.1,dir,rng.randf_range(-.56,-.23),2,DEEP[rng.randi()%4] if i<2 else MID[rng.randi()%4])
 			bottom=top
 		_sprig(0,h,0,-1)
 		return
@@ -295,6 +310,7 @@ func shrub(p,x,z,width,height,tone="",soil=0.,cone=false):
 	var low=roundi(h*.61)
 	var crown=roundi(w*.66)
 	_mass(0,0,0,w,low,w-1,"496d26","1b3e25")
+	_skirt(w*.5,minf(3.,low*.6))
 	var top_x=roundf(.11*w)*side
 	_mass(top_x,low,0,crown,h-low,crown,"739132","2c5625")
 	for ring in 3:
@@ -312,7 +328,7 @@ func shrub(p,x,z,width,height,tone="",soil=0.,cone=false):
 		if h>=9:
 			for i in 4:
 				var dir=Z.rotated(Y,i*PI*.5+.46*side)
-				_blossom(dir*(w*.5+1.)+Y*(low+2.),dir,tone if i!=2 else IVORY)
+				_blossom(dir*(w*.47+.94)+Y*(low+2.52),dir,tone if i!=2 else IVORY)
 	if h>=12:_shoot(Vector3(-side,h-3,-1),side)
 	elif tone=="":_sprig(top_x,h,0,-1)
 
@@ -320,10 +336,10 @@ func fern(p,x,z,soil=0.):
 	_root(p,x,z,soil)
 	p.shade(x,z,1.31,.91,.44,.81)
 	_mass(0,0,0,8,5,7,"52772d","1d4326")
-	for i in 12:
-		var dir=Z.rotated(Y,i*PI/6.)
+	for i in 10:
+		var dir=Z.rotated(Y,i*PI/5.)
 		_card(Y*4.+dir*2.,dir,rng.randf_range(-.18,.26),4,MID[i%4])
-		_card(Y*4.,dir,rng.randf_range(.36,.95),4,TIPS[(i+1)%4])
+		_card(Y*4.,dir,rng.randf_range(.26,.78),4,TIPS[(i+1)%4])
 
 # Ground cover and flower boxes share a much lower, broken canopy.
 func bed(p,x,z,width,depth,soil,tone):
@@ -340,6 +356,8 @@ func bed(p,x,z,width,depth,soil,tone):
 		for dir in [Z,X,-Z,-X]:
 			var dist=(d-1 if dir.z!=0 else length-1)*.5
 			_card(Vector3(u,h-.52,v)+dir*(dist-1.5),dir,rng.randf_range(.17,.74),7,TIPS[rng.randi_range(0,3)])
+		for s in [-1,1]:
+			_card(Vector3(u,h*.53,v+s*(d*.5-1.)),s*Z,-.22,7,MID[rng.randi()%4])
 		if i%4==2:
 			_sprig(u,h,v,1)
 		else:
