@@ -233,7 +233,19 @@ func _works():
 	_slab(-2.6,2.62,18.9,27.92,"ae956e")
 	_site("SF-10")
 	_walk(-.88,.92,8.64,15.05,true)
-	_drive(7.8,3.96,5.5,20.1,"a49a86")
+	_drive(7.8,3.96,5.5,17.4,"a49a86")
+	_site("Farm-F")
+	_slab(-10.2,8.7,4.627,12.144,"a48e6b",.013)
+	_slab(-10.2,-3.81,12.144,17.4,"af946b",.012)
+	for spot in [Vector2(5.,6.3),Vector2(6.65,6.25),Vector2(5.2,8.)]:
+		for j in 3:p.box(spot.x+j*.48-.48,.139,spot.y,.096,.223,1.05,"805b39")
+		for j in 5:p.box(spot.x,.276,spot.y-.446+.223*j,1.25,.082,.173,"bd935b")
+		for j in (3 if spot.x>6. else 2):
+			p.box(spot.x,.528+j*.433,spot.y,1.117,.407,.844,"976436")
+			for h in [-1,1]:
+				p.box(spot.x,.576+j*.433,spot.y+h*.424,1.096,.121,.027,"cfaa74")
+				p.box(spot.x+h*.471,.53+j*.433,spot.y,.069,.427,.91,"ca955d")
+		p.wall(spot.x,.617,spot.y,1.18,1.21,.976)
 
 func _homes(r,roads):
 	var b=buildings[r.id]
