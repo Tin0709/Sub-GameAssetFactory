@@ -1831,6 +1831,10 @@ func _burst_seek(stream: AudioStream, preview: bool) -> float:
 			or _space_current.stream != stream.get_meta(&"lab_space"):
 		return pad
 	var previous := maxf(_space_seek, _space_current.get_playback_position())
+	# A low render rate can keep reporting a pending tail over several
+	# consecutive mixes. Never pin successive shots to the end of the pad.
+	if previous < pad * 0.4:
+		return pad
 	return clampf(previous - pad * 0.5, 0.0, pad)
 
 # Spatial layers belong to the event even when a contact borrows an idle
