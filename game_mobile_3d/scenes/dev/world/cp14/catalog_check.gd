@@ -1,0 +1,87 @@
+extends SceneTree
+## --headless --audio-driver Dummy --fixed-fps 30 --script res://scenes/dev/world/cp14/catalog_check.gd
+## Never use live reviews. Validate the actual rendered objects in Studio.
+const Bridge=preload("catalog.gd")
+var directory:String
+var errors:=0
+func _initialize():go.call_deferred()
+func frames(n):
+	for _i in n:await process_frame
+
+func verify(ok,label):
+	if not ok:
+		errors+=1
+		printerr("FAIL ",label)
+	return ok
+
+func go():
+	directory="user://cp14_catalog_%d_%d"%[OS.get_process_id(),Time.get_ticks_usec()]
+	if DirAccess.make_dir_absolute(directory)!=OK:
+		quit(2)
+		return
+	set_meta("cp14",true)
+	change_scene_to_file(Bridge.WORLD)
+	await scene_changed
+	await frames(8)
+	current_scene.set_meta("review_dir",directory)
+	var entries={}
+	for r in current_scene.valley.layout.buildings:
+		var k=Bridge.destination(r.id)
+		verify(not entries.has(k),"Duplicate "+k)
+		entries[k]=r.id
+		var e=current_scene.street.plan.settlement.entry(r.id)
+		current_scene.street.player.position=e
+		verify(Bridge.nearest(current_scene)==r.id,"Nearest "+r.id)
+	verify(entries.size()==92,"Count")
+	print("CHECK CP14 addresses ",entries.size())
+	for id in ["SF-06","SV-T","SF-15"]:
+		if not await trip(id,entries):break
+	if errors==0:
+		for file in ["furniture/reviews.json","furniture","last.json"]:
+			var known=directory.path_join(file)
+			if FileAccess.file_exists(known) or DirAccess.dir_exists_absolute(known):
+				verify(DirAccess.remove_absolute(known)==OK,"Clean "+file)
+		verify(DirAccess.remove_absolute(directory)==OK,"Remove isolated folder")
+	if errors>0:printerr("FAIL TEST folder ",directory)
+	print("CHECK errors ",errors)
+	quit(1 if errors else 0)
+
+func trip(id,entries):
+	var w=current_scene
+	if not verify(w and w.scene_file_path==Bridge.WORLD and w.compact,"World"):return false
+	var e=w.street.plan.settlement.entry(id)
+	w.teleport(e.x,e.z)
+	w.set_hour(1173)
+	w.cycle_state()
+	await frames(9)
+	var pos=w.street.player.position
+	var aged=w.street.plan.market.aged
+	var b=w.hud.get_node_or_null("CP14Furniture")
+	if not verify(b and w.get_meta("review_dir","")==directory,"Button and sandbox"):return false
+	b.pressed.emit()
+	await scene_changed
+	await frames(5)
+	var ui=current_scene.workbench
+	if not verify(ui and ui.inspector and ui.nav.directory==directory,"Lab and sandbox"):return false
+	var panel=ui.inspector
+	var key=Bridge.destination(id)
+	for k in entries:verify(ui.nav.entries().has(k),"Route "+k)
+	verify(panel.catalog.directory==directory.path_join("furniture"),"Isolated history")
+	verify(panel.r.place==key and panel.r.uid.begins_with(key+"/"),"UID "+id)
+	verify(panel.choices.size()>0 and panel.choices.all(func(uid):return uid.begins_with(key+"/")),"Scope "+id)
+	var uid=panel.r.uid
+	panel.switch_mode(true)
+	await frames(3)
+	verify(panel.view.cam.current and panel.view.solo and panel.view.active.uid==uid,"Studio "+id)
+	verify(panel.catalog.stats(panel.r).triangles>0,"Mesh "+id)
+	if not verify(panel.catalog.directory==directory.path_join("furniture"),"Safe exit"):return false
+	print("CHECK ",id," ",uid," ",panel.choices.size()," Studio")
+	panel.leave()
+	await scene_changed
+	await frames(7)
+	w=current_scene
+	if not verify(w and w.scene_file_path==Bridge.WORLD and w.compact,"Return"):return false
+	verify(w.street.player.position.distance_to(pos)<.12,"Position "+str(pos)+" -> "+str(w.street.player.position))
+	verify(w.lighting.minutes==1173 and w.street.plan.market.aged==aged,"Clock and state "+id)
+	print("CHECK return ",id," ",w.street.player.position," ",w.lighting.minutes," ",aged)
+	return true
