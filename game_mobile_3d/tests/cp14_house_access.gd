@@ -23,8 +23,12 @@ const FITTINGS={
 	"Laurel-4":["hall","changing_bench/boots"],
 }
 
+func required_fit(id):
+	if "--prior-laurel-interior" in options and id.begins_with("Laurel-"):return []
+	return FITTINGS.get(id,[])
+
 func check_coverage(label):
-	var fitting=FITTINGS.get(label.left(-2),[])
+	var fitting=required_fit(label.left(-2))
 	if not fitting.is_empty() and not visited.has(fitting[1]):
 		print("OMITTED ",label," ",fitting[1])
 		return false
@@ -104,7 +108,8 @@ func available(keys):
 
 func stations(id,b,key):
 	var list=base_stations(id,b,key)
-	if FITTINGS.has(id) and FITTINGS[id][0]==key:list.append(FITTINGS[id][1])
+	var fitting=required_fit(id)
+	if not fitting.is_empty() and fitting[0]==key:list.append(fitting[1])
 	return list
 
 func base_stations(id,b,key):
@@ -200,6 +205,8 @@ func route(b,pt,key):
 		if key in ["tap","stove"]:span=.3
 		for gap in [.46,.39,.54]:
 			for fraction in [0.,.52,-.52,.85,-.85]:
+				# Walk to the middle of the new fixtures, not just a free edge.
+				if key in required_fit(parcel.left(-2) if parcel.count("-")>1 else parcel) and fraction!=0.:continue
 				var edge=t[0]+normal*normal.abs().dot(t[1])+along*fraction*span
 				var dest=Vector2i(((edge+normal*gap)/PITCH).round())
 				if not grid.is_in_boundsv(dest) or grid.is_point_solid(dest):continue

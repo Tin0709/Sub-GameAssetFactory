@@ -143,7 +143,7 @@ static func _spence(k):
 static func _holt(k):
 	# Sprout the seedlings under the east sash. Keep seed envelopes in the drawers.
 	# Leave the end of the fridge and the path to the rear wood store clear.
-	k.at(k.width-.1655,0.,-2.316,-90.)
+	k.at(k.width-.192,0.,-2.316,-90.)
 	k.tag_item("seed_press","Tủ ngăn kéo đựng hạt giống","kitchen","packets","sage",SOURCE+"_holt","Bếp")
 	k.hit(0,.485,.264,1.222,.97,.442)
 	k.box(0,.068,.242,1.076,.132,.371,"37433a",k.WOOD)
@@ -165,10 +165,12 @@ static func _holt(k):
 		k.box(x,1.17,.255,.182,.189,.183,"a35436",k.CHINA)
 		k.box(x,1.254,.255,.201,.059,.207,"d57a52",k.CHINA)
 		k.box(x,1.284,.255,.161,.016,.163,"503931",k.WOOD)
-		var h=.184+.075*i
+		var h=.124+.071*i
 		k.box(x,1.29+h*.5,.255,.046,h,.051,"49663a",k.CLOTH)
 		for s in [-1.,1.]:
-			k.box(x+.052*s,1.258+h+s*.056,.255,.126,.079,.104,"79954d" if s>0 else "538045",k.CLOTH)
+			var high=s if i%2 else -s
+			k.box(x+.047*s,1.257+h+high*.048,.255,.117,.059,.094,"79954d" if high>0 else "538045",k.CLOTH)
+			k.box(x+.083*s,1.302+h+high*.048,.255,.067,.047,.073,"a6ba56" if high>0 else "73913c",k.CLOTH)
 	for i in 3:k.box(.351+i*.012,1.02+.052*i,.245,.276,.051,.231,["a88156","dfcc8b","e7dca7"][i],k.CLOTH)
 	k.end_item()
 	# Gather the day's herbs next to the typewriter before noting the harvest.
@@ -181,8 +183,11 @@ static func _holt(k):
 		k.box(x,1.427,.158,.135,.166,.115,"597139",k.CLOTH)
 		for j in 3:
 			var h=.302+.072*((i+j*2)%3)
-			k.box(x+(j-1)*.094,1.369-h*.5,.147+.042*(j%2),.099,h,.115,["708450","9a924c","527160"][i],k.CLOTH)
-		k.box(x,1.497,.158,.158,.057,.127,k.LINEN,k.CLOTH)
+			var c=["708450","9a924c","527160"][i]
+			k.box(x+(j-1)*.072,1.379-h*.5,.147+.042*(j%2),.079,h,.101,c,k.CLOTH)
+			for side in [-1.,1.]:
+				k.box(x+(j-1)*.096,1.392-h*.8+side*.078,.207+.04*(j%2),.112,.103,.064,Color(c).lightened(.09 if side>0. else .015),k.CLOTH)
+		k.box(x,1.476,.158,.158,.057,.127,k.LINEN,k.CLOTH)
 	H.cloth(k,.235,3.681,1.687,1.307,"626f44","efc876")
 
 static func _reed(k):
