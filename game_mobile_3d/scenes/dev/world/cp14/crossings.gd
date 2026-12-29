@@ -57,4 +57,3 @@ static func build(p,terrain):
 				var h=maxf(.46,at.y-terrain.ground(at.x,at.z)+.5)
 				p.box(x,-.41-h*.5,z,.65 if paved else .4,h,.83 if paved else .44,"787367" if paved else "504030")
 	p.frame=saved
-

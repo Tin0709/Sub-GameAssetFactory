@@ -79,4 +79,3 @@ func follow(label,path):
 		legs+=1
 	jade.requested_direction=Vector2.ZERO
 	print("TRAVEL ",label," ",snappedf(travel-start,.1)," m ",failures-before," stalls")
-

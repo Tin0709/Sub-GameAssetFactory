@@ -78,4 +78,3 @@ static func build(p,v):
 		p.add_child(l)
 		p.streetlamps.append(l)
 	p.frame=Transform3D.IDENTITY
-
