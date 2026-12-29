@@ -39,7 +39,10 @@ uniform float stream_mist=0.;
 uniform float moon_return=0.;
 uniform float wave_angle=0.;
 vec3 river_light(vec3 ray,float sky,float fresnel,float foam,float shallow,inout vec3 dye){
-      float warmth=smoothstep(.17,1.,dot(ray,sun_axis))*low_sun;
+      // The shared light axis switches to the moon at dusk. Fade only
+      // directional sunlight, keeping the sky tint and water body continuous.
+      float solar=low_sun*smoothstep(.15,.34,day);
+      float warmth=smoothstep(.17,1.,dot(ray,sun_axis))*solar;
       vec3 light=mix(haze,zenith,smoothstep(.0,.63,ray.y));
       light=mix(light,vec3(1.,.66,.37),warmth*.61);
       if(wave_angle>0. && low_sun>0.){
@@ -59,7 +62,7 @@ vec3 river_light(vec3 ray,float sky,float fresnel,float foam,float shallow,inout
          float dist2=dot(delta,delta);
          float scatter=.20*(1.-smoothstep(.0,.019,dist2))+
                        .89*(1.-smoothstep(.0,.0028,dist2));
-         result+=low_sun*day*sky*scatter*vec3(1.,.77,.46)*(1.-foam)*fresnel;
+         result+=solar*day*sky*scatter*vec3(1.,.77,.46)*(1.-foam)*fresnel;
       }
       if(moon_return>0.){
          // Reflect the same moon axis as the sky, spread along the wave

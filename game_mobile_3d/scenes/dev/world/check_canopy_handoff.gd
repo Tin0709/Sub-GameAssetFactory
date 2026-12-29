@@ -1,0 +1,86 @@
+extends SceneTree
+## Isolate clock changes from animation and wind on the Mobile renderer.
+const Review=preload("review_color.gd")
+func _initialize():run.call_deferred()
+
+func run():
+	var w=preload("World.tscn").instantiate()
+	root.add_child(w)
+	current_scene=w
+	for i in 25:await process_frame
+	w.set_camera(0)
+	w.get_node("Interface").hide()
+	w.teleport(-426,-514)
+	w.street.zoom=.82
+	w.street.pitch=.40
+	for i in 42:await process_frame
+	var viewer=w.valley.flora.viewer
+	if not viewer or not viewer.pine_ok or not w.look.active or not RenderingServer.get_rendering_device():
+		push_error("Requires the live Mobile renderer and local Creek trees")
+		quit(1)
+		return
+	Engine.time_scale=0.
+	var failures=0
+	for start in [222,1152,1435]:
+		var previous:PackedByteArray
+		var peak=0.
+		var when=start
+		var changed=0
+		for step in 27:
+			var minute=(start+step)%1440
+			w.set_hour(minute)
+			for k in 4:await RenderingServer.frame_post_draw
+			var key=w.lighting.sun
+			for mat in [w.valley.mat,w.valley.park,w.valley.flora.mat]:
+				var weight=mat.get_shader_parameter("ground_direction_weight")
+				if not is_equal_approx(weight,smoothstep(0.,.18,key.light_energy)):failures+=1
+				if not mat.get_shader_parameter("sun_axis").is_equal_approx(key.global_basis.z):failures+=1
+			var image=Review.capture(root)
+			image.convert(Image.FORMAT_RGB8)
+			var pixels=image.get_data()
+			if step>0:
+				if pixels!=previous:changed+=1
+				var jumps=0
+				var samples=0
+				for i in range(0,pixels.size(),33):
+					if maxi(absi(pixels[i]-previous[i]),maxi(absi(pixels[i+1]-previous[i+1]),absi(pixels[i+2]-previous[i+2])))>20:jumps+=1
+					samples+=1
+				var fraction=float(jumps)/samples
+				if fraction>peak:
+					peak=fraction
+					when=minute
+			previous=pixels
+		print("HANDOFF ",start," peak ",peak," at ",when," changed ",changed)
+		# A widespread flash affected over 11 percent of this view before.
+		if peak>.01 or (start==1152 and changed<20):failures+=1
+	# Soil faces near the terrace show a smaller but measurable reversal.
+	w.teleport(617,422)
+	Engine.time_scale=1.
+	for frame in 42:await process_frame
+	Engine.time_scale=0.
+	var before:PackedByteArray
+	for h in [1164,1165]:
+		w.set_hour(h)
+		for k in 4:await RenderingServer.frame_post_draw
+		var still=Review.capture(root)
+		still.convert(Image.FORMAT_RGB8)
+		var now=still.get_data()
+		if h==1165:
+			var changed=0
+			for i in range(0,now.size(),3):
+				if maxi(absi(now[i]-before[i]),maxi(absi(now[i+1]-before[i+1]),absi(now[i+2]-before[i+2])))>6:changed+=1
+			var share=changed*3./now.size()
+			print("TERRACE changed ",changed," share ",share)
+			if share>.002 or now==before:failures+=1
+		before=now
+	Engine.time_scale=1.
+	w.set_hour(720)
+	await process_frame
+	if viewer.forest.canopy.get_shader_parameter("return_sky").length()<=0.:failures+=1
+	if w.valley.mat.get_shader_parameter("ground_direction_weight")!=1.:failures+=1
+	w.air_choice(2)
+	for k in 3:await process_frame
+	for mat in [w.valley.mat,w.valley.park,w.valley.flora.mat]:
+		if mat.get_shader_parameter("ground_direction_weight")!=1.:failures+=1
+	print("HANDOFF failures ",failures)
+	quit(int(failures>0))

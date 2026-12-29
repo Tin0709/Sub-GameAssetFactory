@@ -86,6 +86,7 @@ func sample(minute:int):
 	return slice[minute%Clock.STEP]
 
 var row={}
+var clock_shadow_blur:=1.
 var hour=12.
 var enabled=true
 var original_hdr=false
@@ -131,8 +132,16 @@ func refresh_grass_shade():
 	var key=Vector4(axis.x,axis.y,axis.z,amount) if amount>0. else Vector4.ZERO
 	for blade in viewer.shade_receivers:
 		blade.set_shader_parameter("grass_self_shade",key)
+	# One projected footprint per light update. Fade at grazing incidence
+	# instead of letting the shadow run into a neighbouring step.
+	var profile=level.valley.get(&"cover_profile")
+	var cast_offset:=Vector3.ZERO
+	if profile and profile.block_planting and amount>0.:
+		var drift:=Vector2(axis.x,axis.z)*(.28/maxf(.65,axis.y))
+		cast_offset=Vector3(drift.x,drift.y,profile.grass_cast*amount)
 	for mat in [level.valley.mat,level.valley.park]:
 		mat.set_shader_parameter("grass_bed_shade",amount)
+		mat.set_shader_parameter("grass_cast_offset",cast_offset)
 
 func apply_roots(plant):
 	if not row.has("roots") or row.roots.is_empty() or not plant.get_shader_parameter("pasture") or "flat_roots" in level.args:return
@@ -352,6 +361,9 @@ func restore_materials():
 	for mat in receivers:mat.shader=receivers[mat]
 	receivers.clear()
 
+func direction_weight()->float:
+	return smoothstep(0.,.18,level.lighting.sun.light_energy)
+
 func crown_sky(amount:float):
 	if not level.valley:return
 	var v=level.valley.flora.viewer
@@ -372,27 +384,36 @@ func crown_sky(amount:float):
 		peak=0.
 	level.valley.flora.canopy_mat.set_shader_parameter("low_return",return_gain)
 	if not v:return
+	# At the sun/moon handoff the shadow direction reverses and the
+	# renderer can omit the light entirely. Fade only shadow-derived sky
+	# return while that visibility signal is unreliable.
+	var visibility_weight:=direction_weight()
 	for stand in [v.forest if v.pine_ok else null,v.oaks if v.oak_ok else null]:
 		if not stand:continue
 		var scale=amount*(.48 if stand==v.oaks else 1.)
-		stand.canopy.set_shader_parameter("return_sky",Vector3(.71,.96,1.44)*shade*scale)
+		stand.canopy.set_shader_parameter("return_sky",Vector3(.71,.96,1.44)*shade*scale*visibility_weight)
 		stand.canopy.set_shader_parameter("low_return",return_gain)
 		stand.canopy.set_shader_parameter("needles",Vector2(tint,peak)*scale)
 
 var canopy_filter
-func crown_window(weight:float):
-	if not canopy_filter:return
+func crown_window(weight:float,feather:=0.):
+	if not level.valley:return
 	var plants=[level.valley.flora.mat,level.valley.flora.canopy_mat]
 	var viewer=level.valley.flora.viewer
 	if viewer and viewer.pine_ok:plants.append(viewer.forest.canopy)
 	if viewer and viewer.oak_ok:plants.append(viewer.oaks.canopy)
-	for plant in plants:plant.set_shader_parameter("brush_rim",weight)
+	for plant in plants:
+		if canopy_filter:plant.set_shader_parameter("brush_rim",weight)
+		plant.set_shader_parameter("dusk_feather",feather)
 
 func leave():
 	crown_window(0.)
 	atlas_for_walk(false)
 	if horizon:horizon.hide()
 	crown_sky(0.)
+	if level.valley:
+		for ground in [level.valley.mat,level.valley.park,level.valley.flora.mat]:
+			ground.set_shader_parameter("ground_direction_weight",1.)
 	walker.restore()
 	drift.stop()
 	street_haze(0.)
@@ -586,10 +607,14 @@ func sync():
 	level.get_viewport().use_hdr_2d=true
 	camera.compositor=_exposure_compositor
 	hour=(lamp.minutes%1440)/60.
-	crown_window(smoothstep(0.,.75,Phase.phase_weight(hour)) if pockets.stronger and not wide else 0.)
+	var feather:=0.
+	if not wide and level.valley and level.valley.get(&"cover_profile") and "old_window" not in level.args:
+		feather=level.valley.cover_profile.dusk_crown_feather*(1.-smoothstep(5.,7.5,hour)+smoothstep(17.,20.,hour))
+	crown_window(smoothstep(0.,.75,Phase.phase_weight(hour)) if pockets.stronger and not wide else 0.,feather)
 	row=sample(lamp.minutes%1440)
 	var l=row.light
 	Track.write_values(sun,Track.LIGHT,l[0])
+	clock_shadow_blur=sun.shadow_blur
 	if lamp.east_west:
 		var azimuth=(12.-hour)*TAU/24.
 		var axis=sun.basis.z
@@ -632,12 +657,16 @@ func sync():
 			forest_sky.sky_material.set_shader_parameter(pair[0],pair[1])
 	light_guide()
 	if level.valley:
-		var enhance=pockets.stronger and "game_boots" not in level.args
+		var cover=level.valley.get(&"cover_profile")
+		var contact:float=cover.daylight_sole_contact if cover else 0.
+		var enhance=(pockets.stronger or contact>0.) and "game_boots" not in level.args
 		var daylight=smoothstep(5.25,7.25,hour)*(1.-smoothstep(17.63,19.15,hour))
-		if soles:soles.fill_gain=lerpf(.16,.37,daylight) if enhance else 0.
+		var gain:float=lerpf(.16,.37,daylight) if pockets.stronger else contact*daylight
+		if soles:soles.fill_gain=gain if enhance else 0.
 		level.valley.mat.set_shader_parameter("casting_boots",daylight if enhance and "round_sole" not in level.args else 0.)
 		for ground in [level.valley.mat,level.valley.park,level.valley.flora.mat]:
 			ground.set_shader_parameter("sun_axis",sun.global_basis.z)
+			ground.set_shader_parameter("ground_direction_weight",direction_weight())
 	if "plain_jade" not in level.args:walker.sync(level)
 	drift.apply(level,row)
 	if level.valley and "pine_old" not in level.args:crown_sky(level.valley.mat.get_shader_parameter("day"))
@@ -689,7 +718,9 @@ func far_bank():
 	var draw_edge=active and not wide and level.valley and fog_on and not receivers.is_empty() and "clear_sky_edge" not in level.args
 	if draw_edge:
 		var dip=cam.global_basis.z.y
-		draw_edge=(cam.far-25.)*dip-.5*cam.size<62.
+		# Only shallow angles need the ridge sheet. A fitted shadow
+		# range can also be short while looking straight down at land.
+		draw_edge=(180.-25.)*dip-.5*cam.size<62.
 	if not draw_edge:
 		if horizon:horizon.hide()
 		return

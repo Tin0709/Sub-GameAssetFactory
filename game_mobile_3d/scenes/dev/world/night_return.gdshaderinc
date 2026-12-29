@@ -8,6 +8,8 @@ vec3 sky_return(vec3 soil){
 
 // Soil faces and loose slabs see the same secondary light on the
 // sheltered side. Keep the texture, fissures and foot shading intact.
+// Shadow-derived shading loses direction as the key light goes dark.
+uniform float ground_direction_weight=1.;
 vec3 bank_return(vec3 pigment,vec3 normal,vec3 sun,float scale){
-    return pigment*vec3(.87,1.02,1.16)*(scale*(1.-smoothstep(.02,.45,dot(normal,sun))*.8));
+    return pigment*vec3(.87,1.02,1.16)*(scale*(1.-smoothstep(.02,.45,dot(normal,sun))*.8*ground_direction_weight));
 }

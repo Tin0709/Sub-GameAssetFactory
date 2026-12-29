@@ -7,6 +7,7 @@ uniform float basin=0.;
 uniform float valley_blend=0.;
 uniform vec3 valley_air=vec3(0.);
 uniform float moon=0.;
+uniform float stars=0.;
 uniform float low_sun=0.;
 uniform float hollows=0.;
 uniform float horizon_dip=0.;
@@ -56,14 +57,15 @@ void sky(){
  vec2 cloud=round((v.xz*1.6/(y+.12))*65.)/65.;
  float a=mist(cloud)*.58+mist(cloud*2.7)*.32+mist(cloud*6.)*.1;
  color=mix(color,haze*1.37,smoothstep(.55,.76,a)*.68*smoothstep(.01,.17,y));
- color+=vec3(1.,.78,.49)*day*(glow*.48+smoothstep(.99978,.99996,dot(sun_axis,v))*2.1);
+ float solar=smoothstep(.15,.34,day);
+ color+=vec3(1.,.78,.49)*solar*day*(glow*.48+smoothstep(.99978,.99996,dot(sun_axis,v))*2.1);
  // A single light supplies the inherited directional key in both phases.
  float facing=clamp(dot(sun_axis,v),0.,1.);
  float halo=pow(facing,64.);
- color+=vec3(1.,.49,.2)*low_sun*(glow*.18+halo*.47);
+ color+=vec3(1.,.49,.2)*solar*low_sun*(glow*.18+halo*.47);
  color+=vec3(.62,.78,1.)*moon*(.082*glow+.12*halo+.93*smoothstep(.99984,.99996,facing));
- if(moon>0. && !AT_CUBEMAP_PASS){
-    color+=moon*starlight(v,a,facing);
+ if(stars>0. && !AT_CUBEMAP_PASS){
+    color+=stars*starlight(v,a,facing*moon);
  }
  // Perspective sky for high flights. The successive valley folds are
  // closer to the camera and sink faster than the most distant silhouette.
@@ -105,7 +107,7 @@ void sky(){
     if(hollows>2.5){
        // Return to the valley colour below the crest. At low sun the
        // forward-scattering highlight on terrain is broader than the disc.
-       vec3 foot_air=valley_air+vec3(1.,.61,.31)*day*low_sun*pow(facing,7.)*.28;
+       vec3 foot_air=valley_air+vec3(1.,.61,.31)*solar*day*low_sun*pow(facing,7.)*.28;
        if(forest_irradiance)foot_air=valley_air;
        vec3 far_air=mix(foot_air,ridge_air,toe);
        color=mix(color,far_air,back*.95*smoothstep(-.158,-.08,folded));

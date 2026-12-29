@@ -8,6 +8,19 @@ func run():
 	await scene_changed
 	var v=current_scene.valley
 	var flora=v.flora
+	if flora.damp_wood and v.cover_profile:
+		var batch=Node3D.new()
+		var expected=v.cover_profile.deadfall_shadows or "timber_shadow" in OS.get_cmdline_user_args()
+		var errors=0
+		for id in [13,16,17]:
+			flora.plant(batch,{id:[Transform3D.IDENTITY]})
+			var casts=batch.get_child(-1).cast_shadow==GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+			if casts!=(expected and id in [13,16]):errors+=1
+		batch.free()
+		if errors:
+			push_error("Deadfall shadow mismatch")
+			quit(1)
+			return
 	var count=0
 	var stumps=0
 	var clipped=0

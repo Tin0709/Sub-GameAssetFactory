@@ -1039,3 +1039,16 @@ Trong `scenes/dev/world/World.tscn`, `creek_meadow.tres` bật `block_planting`,
 - `crown_wrap = 0.74` cho mặt bên của khối lá nhận thêm sáng từ phía trên. `crown_wind = 0.095` là biên độ tối đa theo mét ở ngọn cây cao. Cành, quả và khối lá cùng lay theo gió. Các phiến mỏng vẫn rung riêng. Đặt cả hai về 0 để tắt hiệu ứng tương ứng.
 - `crown_clouds = true` cho tán và thân dùng chung thời gian, vùng mây và hướng nắng với cây trồng khi `field_clouds > 0` và mây đang hoạt động. Ban đêm giữ ánh đèn riêng. Ba thông số này bật theo preset The Creek. Với map mới dùng cùng bộ dựng cây, chọn chúng trong preset thảm thực vật và tải lại scene.
 - Chạy `check_canopy.gd` ở cả chế độ mặc định, `-- spiral_boughs` và `-- bare_kit`. Dùng `check_meadow_shade.gd` cùng `check_orchards.gd` để kiểm tra ánh sáng, lối đi và vị trí thân cây trên renderer Mobile.
+
+### Cây trang trí theo cụm pixel
+
+- Lấy World Map và ảnh MD2 làm mốc cho cả cây ở xa nhân vật. Cỏ, cây ven nước, rau, bụi và cây lớn tự tạo đều cần có dáng vuông, thân và lá phân bậc, mảng màu rõ ở cỡ chơi. Đánh giá gần và xa cùng nhân vật, đủ năm mốc giờ, khi xoay máy và qua ranh giới vùng tải.
+- Với bộ dựng hộp của The Creek, dùng `scenes/dev/world/garden_foliage.gd` cho lá thấp, giỏ treo, cà chua, rau và cây ươm. Chi tiết chính theo bước 1/16 m. Các lớp lá chạm nhau và tránh mặt trùng. Giữ gốc trong đất, giữ màu sáng ở ngọn và tối ở chân. Map sở hữu vị trí, góc, nhóm ẩn hiện và va chạm. Các hàm dựng dùng tọa độ cục bộ, không cần texture mới hay bake riêng.
+- Bồn hẹp có lớp cây theo địa hình cần bật `block_planting` và `planted_beds` trong preset và khai báo vị trí qua `yard_borders.add_bed`. Mỗi ô mét nhận tối đa một gốc. Tâm gốc nằm giữa texel tiếp xúc 1/16 m trên đất bồn. Khoảng cách tối thiểu giữa hai gốc là 0,56 m và giữa hai bụi là 0,74 m. Bộ chọn giải quyết ứng viên trước khi tải từng vùng. Các mảng lá thấp gắn với bồn thuộc hình học trang trí của nhà.
+- Với hoa trắng cao 0,59 m ở bồn cửa sổ, `front_garden.fit_daisy` thử góc theo bội số 90° và tính phần chân xòe sau khi căn lưới. Khi đổi mẫu hoa, tỉ lệ hoặc thành bồn, đo lại giới hạn gốc. Dùng `check_ground_cover.gd` với bộ cây cục bộ trên renderer Mobile để kiểm tra đỉnh chân ở vị trí game thực sự vẽ. Dùng `check_lawns.gd` để kiểm tra sân và đường đi. Chạy `check_garden_foliage.gd` ở chế độ headless để phát hiện chi tiết rời và mặt trùng trong từng mẫu hộp.
+
+### Cỏ nến và cỏ lác ven nước
+
+Trong preset thảm thực vật, dùng `cattail_height` để chọn chiều cao trung bình của bông cỏ nến tính từ mặt nước khi bật `block_planting`. The Creek dùng 1,49 m với biến thiên ±7 cm. `rush_tilt` điều chỉnh hướng nhận sáng theo hướng xòe của lá khi dựng mẫu. The Creek dùng 0,34. Đặt 0 để dùng hướng sáng cũ. Tải lại cảnh sau khi chỉnh. Bông và cuống giữ cách nhận sáng cũ. Kiểm tra bằng `check_shore.gd` và `check_cereal.gd`, rồi so ảnh hai mức zoom khi nắng xiên, trời nhiều mây và lúc đèn bật.
+
+Với nguồn địa hình khác, truyền độ sâu từ đáy đến mặt nước theo mét, chiều cao lộ trên nước và mã ngẫu nhiên ổn định của ô vào `Cereal.cattail_scale`. Đặt gốc ở đáy. Chạy `--headless --script res://scenes/dev/world/check_rush_profile.gd` để kiểm tra vùng 50 × 50 m ở tọa độ âm, nước sâu 0,45 m, 0,5 m và 1 m. Bài thử thay đổi preset và số hàng tải mỗi lượt trên dữ liệu tổng hợp. Map nhập từ Litematica cần được kiểm tra độc lập.

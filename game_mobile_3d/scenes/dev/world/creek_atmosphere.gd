@@ -98,7 +98,10 @@ static func landscape(light,env:Environment,creek_light:=true,subject_depth:=0.)
 			sky.set_shader_parameter("valley_blend",1.)
 		var palette=light.palette.sample(light.minutes/60.,{},true)
 		zenith=zenith.lerp(palette.sky,.37)
-		sky.set_shader_parameter("moon",1.-smoothstep(294.,381.,light.minutes)+smoothstep(1152.,1270.,light.minutes))
+		# The shared key turns toward sunrise from 03:45 to 04:00.
+		# Fade its disk before that turn, while stars follow sky brightness.
+		sky.set_shader_parameter("stars",1.-smoothstep(294.,381.,light.minutes)+smoothstep(1152.,1270.,light.minutes))
+		sky.set_shader_parameter("moon",1.-smoothstep(180.,225.,light.minutes)+smoothstep(1165.,1270.,light.minutes))
 		sky.set_shader_parameter("low_sun",dusk+dawn)
 	sky.set_shader_parameter("zenith",zenith)
 	sky.set_shader_parameter("haze",horizon)

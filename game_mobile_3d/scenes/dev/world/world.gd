@@ -27,6 +27,8 @@ var biome_graphics=preload("res://assets/graphics/biomes/forest_reference.tres")
 @export_range(0.,1.,.01) var mist_lift:=.46
 @export_range(0.,1.,.01) var grass_shade:=.68
 @export var grass_shade_enabled:=true
+## Compensate for larger shadow texels on low or distant gameplay views.
+@export_range(0.,1.,.01) var shadow_span_compensation:=1.
 const MeadowProfile=preload("res://scripts/meadow_cover_profile.gd")
 @export var meadow_profile:MeadowProfile=preload("res://assets/graphics/biomes/creek_meadow.tres")
 ## Metres of render-only adjustment on stepped terrain. Zero opts out.
@@ -51,7 +53,9 @@ func set_meadow_opening(amount:float):
 		surface.set_shader_parameter("block_planting",valley.cover_profile!=null and valley.cover_profile.block_planting)
 	if viewer.print_flowers and viewer.tuft_map:
 		for ground in [valley.mat,valley.park]:
-			if ground.shader:ground.set_shader_parameter("flower_contact",valley.cover_profile.flower_contact)
+			if ground.shader:
+				ground.set_shader_parameter("flower_contact",valley.cover_profile.flower_contact)
+				ground.set_shader_parameter("flower_cast",valley.cover_profile.flower_cast if valley.cover_profile.block_planting else 0.)
 
 func air_choice(index:int):
 	if not look or not look.phase:return
@@ -709,10 +713,26 @@ func _process(dt):
 	if lens_id==0:
 		var motion:Vector3=street.player.velocity
 		motion.y=0.
-		sight_lead=sight_lead.lerp((motion*.29).limit_length(1.06),1.-exp(-dt*10.))
+		# A reversal can move the leading edge by two metres. Bound only
+		# the extension, leaving the spine mask locked to the visible pose.
+		var next_lead:=sight_lead.lerp((motion*.29).limit_length(1.06),1.-exp(-dt*10.))
+		sight_lead=sight_lead.move_toward(next_lead,6.*dt)
 	else:sight_lead=Vector3.ZERO
 	if look and look.active:
-		if lens_id==0:camera.far=180.
+		if lens_id==0:
+			# Orthographic directional shadows cover the camera depth span.
+			# Fit the upper screen edge below the lowest surveyed ground,
+			# keeping the original long view for shallow ridge shots.
+			var dip:=maxf(.01,camera.global_basis.z.y)
+			var drop:float=camera.global_position.y-float(valley.survey.heights[0])+4.
+			var rim:float=.5*camera.size*absf(camera.global_basis.y.y)
+			camera.far=clampf((drop+rim)/dip,56.,180.)
+			# Always start from the clock sample, never last frame's filtered value.
+			# Keep the normal orbit unchanged and retain soft edges at maximum zoom.
+			var span:float=camera.far-camera.near
+			var factor:=lerpf(1.,clampf(72./span,.68,1.),shadow_span_compensation)
+			var blur:float=look.clock_shadow_blur*factor
+			if not is_equal_approx(lighting.sun.shadow_blur,blur):lighting.sun.shadow_blur=blur
 		look.update_fog(dt)
 	track_walk(pos)
 	if valley.flora.viewer:valley.flora.viewer.sync_camera(pos,lens_id==0,sight_lead)

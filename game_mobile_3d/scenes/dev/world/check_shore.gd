@@ -74,11 +74,19 @@ func run():
 		for species in [3,17]:
 			var data=valley.flora.herbs[species].surface_get_arrays(0)
 			if data[Mesh.ARRAY_INDEX].size()>3*(24 if species==3 else 56):errors+=1
+			var tilted=0
 			for i in data[Mesh.ARRAY_VERTEX].size():
 				var vertex=data[Mesh.ARRAY_VERTEX][i]
 				var weight=data[Mesh.ARRAY_TEX_UV][i].y
+				var tag=data[Mesh.ARRAY_TEX_UV][i].x
+				if tag==1.3125:
+					tilted+=1
+					var normal=data[Mesh.ARRAY_NORMAL][i]
+					if absf(Vector2(normal.x,normal.z).length()/normal.y-current_scene.meadow_profile.rush_tilt)>.001:errors+=1
+				elif tag!=1.25:errors+=1
 				if absf(weight-maxf(vertex.y,0.)*.66)>.001:errors+=1
 				if vertex.y<=0. and Vector2(vertex.x,vertex.z).length()>.25:errors+=1
+			if (tilted>0)!=(current_scene.meadow_profile.rush_tilt>0.):errors+=1
 	for tile in valley.sizes:
 		var wet=false
 		for z in range(tile.y,tile.y+50):
@@ -141,6 +149,10 @@ func run():
 					rocks+=1
 				else:
 					if absf(bed-p.y)>.001 or depth>.51:errors+=1
+					if current_scene.meadow_profile.block_planting and valley.flora.sedge>0:
+						var size=t.basis.get_scale()
+						var exposed=valley.flora.herbs[17].get_aabb().end.y*size.y-depth
+						if absf(exposed-current_scene.meadow_profile.cattail_height)>.071 or absf(size.x-1.)>.041:errors+=1
 					if still:pools+=1
 					else:reeds+=1
 		if errors>previous_errors:print("BANK FAULT ",tile)

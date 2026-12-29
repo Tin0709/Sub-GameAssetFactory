@@ -358,6 +358,8 @@ func boot_light(w):
 					print("SOLES shoe ",side," ",box)
 			check_value("sole owner",probes.available(),true)
 			if "level_boots" in w.args:
+				if h==720 and w.valley.cover_profile and w.valley.cover_profile.daylight_sole_contact>0. and "game_boots" not in w.args:
+					check_value("midday sole active",probes._strength()>0.,true)
 				for shoe in probes.feet:check_value("flat support",shoe.w,probes._strength())
 		var file=dir+"/jade-%04d.jpg"%h
 		check_value("save",preload("review_color.gd").capture(root).save_jpg(file,.978),OK)
@@ -492,6 +494,12 @@ func zoom_walk(w):
 			await frames(5)
 			var actual=w.camera.size
 			check_value("span",actual,float(span))
+			var nominal:float=look.row.light[0][Track.LIGHT.find("shadow_blur")]
+			var actual_blur:float=w.lighting.sun.shadow_blur
+			var depth:float=w.camera.far-w.camera.near
+			check_value("shadow filter bounded",actual_blur>=nominal*.68-.0001 and actual_blur<=nominal+.0001,true)
+			if depth>90. and w.shadow_span_compensation>0.:
+				check_value("wide shadow correction",actual_blur<nominal,true)
 			check_value("phase weight",look.phase.active,look.phase.phase_weight(h/60.)>0.)
 			for mat in [w.valley.flora.mat,w.valley.flora.canopy_mat,w.valley.flora.deadwood]:
 				if mat and "clear_branches" not in w.args:check_value("branch air",look.receivers.has(mat),true)
@@ -574,7 +582,11 @@ func run():
 					check_value("twilight",plant.get_shader_parameter("study_twilight_ground_ambient"),row.roots[8])
 					attached+=1
 				check_value("ground coverage",attached>0,true)
-			check_keys(w.lighting.sun,Track.LIGHT,row.light[0])
+			var expected_light=row.light[0].duplicate()
+			if w.lens_id==0:
+				var scale=clampf(72./(w.camera.far-w.camera.near),.68,1.)
+				expected_light[Track.LIGHT.find("shadow_blur")]*=lerpf(1.,scale,w.shadow_span_compensation)
+			check_keys(w.lighting.sun,Track.LIGHT,expected_light)
 			check_keys(w.lighting.sun,Clock.SHADOW,row.sun)
 			check_keys(env,Track.SKY,row.light[1])
 			check_keys(look._player_light,Track.LAMP,row.light[2])

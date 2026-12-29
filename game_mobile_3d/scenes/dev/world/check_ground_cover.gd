@@ -18,8 +18,40 @@ func tray_cells(world)->Dictionary:
 			for plant in house.tray_planting:
 				if plant[1]<0:continue
 				var p:Vector3=house.transform*plant[0]
-				cells[Vector2i(floori(p.x),floori(p.z))]=[inverse,half_length,house.address]
+				cells[Vector2i(floori(p.x),floori(p.z))]=[inverse,half_length,house.address,.3705]
 	return cells
+
+# Read the actual rectangular soil tops after the walkway has been widened.
+func clinic_cells(world,cells,bad):
+	var clinic=world.street.plan.clinic
+	if not clinic or not world.meadow_profile.planted_beds:return
+	var part=clinic.find_child("Planters - growing medium",true,false)
+	if not part:
+		bad["clinic soil"]=1
+		return
+	var arrays=part.mesh.surface_get_arrays(0)
+	var vertices=arrays[Mesh.ARRAY_VERTEX]
+	var indices=arrays[Mesh.ARRAY_INDEX]
+	var tops=[]
+	for i in range(0,indices.size(),3):
+		var a=part.global_transform*vertices[indices[i]]
+		var b=part.global_transform*vertices[indices[i+1]]
+		var c=part.global_transform*vertices[indices[i+2]]
+		if a.y<.20 or absf(a.y-b.y)+absf(a.y-c.y)>.002:continue
+		tops.append(AABB(a,Vector3.ZERO).expand(b).expand(c))
+	var beds=world.valley.flora.borders
+	beds.resolve_beds()
+	for sites in beds.bed_sites.values():
+		for bed in sites.values():
+			if not bed or bed[1]<0 or absf(bed[0].y-.265)>.001:continue
+			var p:Vector3=bed[0]
+			var slot=Vector2i(floori(p.x),floori(p.z))
+			for top in tops:
+				if not top.grow(.001).has_point(p):continue
+				var offset=Vector3.UP*.039-top.get_center()
+				cells[slot]=[Transform3D(Basis.IDENTITY,offset),top.size.x*.5,"Clinic "+str(slot),top.size.z*.5]
+				break
+			if not cells.has(slot):bad["clinic root"]=p
 
 func check_stems(tray,viewer,kind,b:PackedFloat32Array,i:int,bad:Dictionary)->int:
 	var local:Transform3D=tray[0]*Transform3D(
@@ -31,7 +63,7 @@ func check_stems(tray,viewer,kind,b:PackedFloat32Array,i:int,bad:Dictionary)->in
 		for v:Vector3 in mesh.surface_get_arrays(surface)[Mesh.ARRAY_VERTEX]:
 			if v.y>viewer._bounds[kind].position.y+.02:continue
 			var p:=local*v
-			if absf(p.x)>tray[1]+.001 or absf(p.z)>.3715 or absf(p.y-.03)>.012:
+			if absf(p.x)>tray[1]+.001 or absf(p.z)>tray[3]+.001 or absf(p.y-.03)>.012:
 				bad["stem outside "+tray[2]]=p
 			feet+=1
 	if feet==0:bad["missing stem"]=tray[2]
@@ -57,6 +89,7 @@ func run():
 	var planted={}
 	var bed_count=0
 	var trays:=tray_cells(world)
+	clinic_cells(world,trays,bad)
 	var feet:=0
 	var count:=0
 	var occupied:=PackedByteArray()

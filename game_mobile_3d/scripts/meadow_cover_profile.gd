@@ -13,12 +13,17 @@ extends Resource
 ## Pigment on worked and resting land, and shade on the plants above it.
 @export_range(0.,1.,.01) var field_print:=0.
 @export_range(0.,1.,.01) var field_clouds:=0.
+## Cattails. Exposed height in metres and outward tilt of the wrapped leaf normals.
+@export_range(.7,2.4,.01) var cattail_height:=1.49
+@export_range(0.,.6,.01) var rush_tilt:=0.
 ## Blend the same stone clusters across the waterline and soften vertical falls.
 @export_range(0.,1.,.01) var shore_print:=0.
 ## Match the hue of the lower blades to the printed turf, keeping their shade.
 @export_range(0.,1.,.01) var root_pigment:=0.
 ## Fade unresolved edge-on grass cards on the orthographic gameplay camera.
 @export_range(0.,1.,.01) var grass_grazing:=0.
+## Strength of the short sunward gradient across a planted fan.
+@export_range(0.,1.,.01) var grass_cast:=0.
 ## Match only tagged grass blades to the pigment of their supporting surface.
 @export_range(0.,1.,.01) var blade_match:=0.
 ## Centre roots in their supporting square, keep species dimensions and thin by occupancy.
@@ -27,6 +32,10 @@ extends Resource
 @export var planted_beds:=false
 ## Metres per leaf block. Zero retains the legacy placement on other maps.
 @export_range(0.,1.,.01) var shrub_block:=0.
+## Cast from the existing log and stump batches, including their low-detail meshes.
+@export var deadfall_shadows:=false
+## Sunlit sole contact, independent of the mist preset. Fades at twilight.
+@export_range(0.,.5,.01) var daylight_sole_contact:=0.
 ## Soft ground contact for the two block-aligned 3x3 shrubs. Requires block planting.
 @export_range(0.,1.,.01) var shrub_contact:=0.
 ## Wrap incident light on vertical leaf clusters. Does not tint flowers or turf.
@@ -37,6 +46,8 @@ extends Resource
 @export_range(0.,1.,.01) var crown_wrap:=0.
 ## Peak lateral sway in metres for a tall tree, shared by limbs, leaves and fruit.
 @export_range(0.,.15,.005) var crown_wind:=0.
+## Feather foreground vegetation when the lamp is brighter than the canopy.
+@export_range(0.,1.,.01) var dusk_crown_feather:=0.
 ## Enable verified, optional understory plants in the local viewer.
 @export var mixed_understory:=false
 ## Blend the top print over a surveyed grassy riser and shade its foot.
@@ -59,6 +70,8 @@ extends Resource
 @export_range(0.,1.,.01) var clearing_contrast:=0.
 ## Soft occlusion below meadow flower assemblies. Zero keeps RG8 grass pages.
 @export_range(0.,1.,.01) var flower_contact:=0.
+## Short daylight shadow of the flower head in exclusive grass cells.
+@export_range(0.,1.,.01) var flower_cast:=0.
 ## Scale the selected biome's petal response under its matching sky.
 @export_range(0.,1.,.01) var flower_sky_return:=0.
 ## Share of the grass foot's illumination returned to upper blades.

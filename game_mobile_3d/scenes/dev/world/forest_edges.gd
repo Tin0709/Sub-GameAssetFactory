@@ -13,7 +13,10 @@ const FEATHER="""
   vec2 arm=(vec2(mod(code,2048.),floor(code/2048.))-1024.)/900.;
   q-=arm*clamp(dot(q,arm)/max(.001,dot(arm,arm)),0.,1.);
   float r=length(q*vec2(.92,1.));
-  if(r>(narrow?1.05:.74) && r<(narrow?1.95:2.5)){
+  // Keep the face clear. Resolve the extra coverage on the inner
+  // sides of the walking aperture as the dusk display pass fades in.
+  float dusk=smoothstep(0.,.75,base[1].z);
+  if(r>(narrow?1.05-.37*dusk:.74) && r<(narrow?1.95+.45*dusk:2.5)){
    vec2 d=.57*pixel;
    vec2 e=vec2(d.x,-d.y);
    vec3 a=read_scene(uv+d).rgb,b=read_scene(uv-d).rgb;
@@ -22,7 +25,8 @@ const FEATHER="""
    vec3 contrast=abs(original-tent)-.24*(abs(a-b)+abs(c-f));
    float checkered=smoothstep(.004,.042,max(max(contrast.r,contrast.g),contrast.b));
    float amount=smoothstep(1.05,1.22,r)*(1.-smoothstep(1.78,1.95,r));
-   if(!narrow)amount=mix(amount,smoothstep(.74,1.,r)*(1.-smoothstep(2.14,2.5,r)),smoothstep(0.,.75,base[1].z));
+   float band_filter=narrow?smoothstep(.68,.92,r)*(1.-smoothstep(2.04,2.4,r)):smoothstep(.74,1.,r)*(1.-smoothstep(2.14,2.5,r));
+   amount=mix(amount,band_filter,dusk);
    vec3 display=mix(original,filtered,base[1].z*base[5].z);
    result=vec4(linear_display(mix(display,tent,.96*amount*checkered)),1.);
    return;

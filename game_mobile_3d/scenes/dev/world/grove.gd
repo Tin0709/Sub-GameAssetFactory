@@ -233,7 +233,7 @@ func setup(m,t):
 		variants.append(tree)
 	bark_pass=false
 	damp_wood=m.mode=="World" and "--plain-logs" not in OS.get_cmdline_user_args()
-	log_shadows=damp_wood and "timber_shadow" in args
+	log_shadows=damp_wood and ("timber_shadow" in args or (m.cover_profile and m.cover_profile.deadfall_shadows))
 	wet_stones=printed and m.mode=="World" and "old_stream" not in args and "dry_stones" not in args
 	var wood=Deadfall.new() if damp_wood else null
 	deadwood=wood.mat if wood else null
@@ -249,7 +249,7 @@ func setup(m,t):
 			# Keep the previous draw order of the seed generator. No
 			# adjacent cereal, orchard, or herb changes in a reed A/B.
 			for unused in (9 if k==17 else 32):rand()
-			var clump=Cereal.rushes(k==17)
+			var clump=Cereal.rushes(k==17,map.cover_profile.rush_tilt if map.cover_profile else 0.)
 			clump.surface_set_material(0,mat)
 			herbs.append(clump)
 			continue
@@ -942,7 +942,7 @@ func seed_strip(key:Vector2i,state:Array,rows:int=10):
 					var shelter:=1.
 					if inlet and sedge==3:
 						# Leave bays open between colonies. Sheltered pockets
-						# use the taller silhouettes, without filling the whole shore.
+						# carry more groups without filling the whole shore.
 						shelter=smoothstep(-1.31,1.15,sin(x*.24+z*.19)+cos(z*.35-x*.04))
 					var threshold:=(-.79 if inlet else -.34 if quiet else .28 if level==158 else .91)
 					if pocket>threshold+1.79*(1.-shelter) and (b&255)<(238 if inlet else 198 if quiet else 135 if level==158 else 79):
@@ -958,9 +958,15 @@ func seed_strip(key:Vector2i,state:Array,rows:int=10):
 						if grid and reed:
 							root.x=x+.5
 							root.z=z+.5
-							size=clampf(size,.94,1.06)
-							scale=Vector3(size,size+.38,size)
-						if inlet:
+							# Match the exposed head height across shallow pools and
+							# running water. Shelter changes density, not plant size.
+							if sedge>0:
+								var water_depth:=roundf((level-128.)/34.)*.5-(0. if quiet else .05)
+								scale=Cereal.cattail_scale(water_depth,map.cover_profile.cattail_height,b)
+							else:
+								size=clampf(size,.94,1.06)
+								scale=Vector3(size,size+.38,size)
+						elif inlet:
 							scale.y+=shelter*(.29+.19*clampf(pocket,0.,1.))
 							scale.x*=1.17
 							scale.z*=1.17

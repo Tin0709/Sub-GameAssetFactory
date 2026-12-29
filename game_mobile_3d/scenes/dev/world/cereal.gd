@@ -1,21 +1,30 @@
 extends RefCounted
-## UV.x=1.25 identifies rooted crops. The wind mask uses height from the
+## UV.x=1.25 marks crops, 1.3125 tilted rushes. Above 1.33 is cutout grass. The wind mask uses height from the
 ## soil for *all* organs, including where the blade and stem meet.
-static func point(st:SurfaceTool,pos:Vector3,col:Color,scale:float):
-	st.set_normal(Vector3.UP)
-	st.set_uv(Vector2(1.25,maxf(0.,pos.y)*scale))
+static func point(st:SurfaceTool,pos:Vector3,col:Color,scale:float,normal:=Vector3.UP):
+	st.set_normal(normal)
+	st.set_uv(Vector2(1.3125 if normal.y<1. else 1.25,maxf(0.,pos.y)*scale))
 	st.set_color(col)
 	st.add_vertex(pos)
 
-static func ribbon(st,p,q,span,tip,a,b,scale):
+static func ribbon(st,p,q,span,tip,a,b,scale,normal:=Vector3.UP):
 	for i in [0,1,2,2,3,0]:
 		var width=tip if i>=2 else span
 		var side=1. if i==1 or i==2 else -1.
-		point(st,(p if i<2 else q)+width*side,a if i<2 else b,scale)
+		point(st,(p if i<2 else q)+width*side,a if i<2 else b,scale,normal)
 
 # Sedge and cattail. Twin strips share one wind mask from the lake
 # bed to the starchy heads. Leaves bend out in two distinct planes.
-static func rushes(spikes:bool)->ArrayMesh:
+const CATTAIL_TOP:=1.04+.246+.059
+
+# Map-independent. The caller supplies metres from the bed to the actual
+# surface. Keep stem spacing fixed as the submerged section grows.
+static func cattail_scale(depth:float,exposed:float,seed_bits:int)->Vector3:
+	var variation:=.14*(float((seed_bits>>10)&255)/255.-.5)
+	var width:=.96+.08*float((seed_bits>>18)&63)/63.
+	return Vector3(width,(depth+exposed+variation)/CATTAIL_TOP,width)
+
+static func rushes(spikes:bool,tilt:=0.)->ArrayMesh:
 	var st=SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	for i in (8 if spikes else 6):
@@ -29,8 +38,9 @@ static func rushes(spikes:bool)->ArrayMesh:
 		var joint=foot+Vector3.UP*(length*.7)+dir*radius*.29
 		var end=foot+Vector3.UP*length+dir*radius
 		var mid=tip*.64
-		ribbon(st,foot-Vector3.UP*.045,joint,width*.7,width,Color("344322").srgb_to_linear(),mid,.66)
-		ribbon(st,joint,end,width,width*.86,mid,tip,.66)
+		var normal=(Vector3.UP+dir*tilt).normalized()
+		ribbon(st,foot-Vector3.UP*.045,joint,width*.7,width,Color("344322").srgb_to_linear(),mid,.66,normal)
+		ribbon(st,joint,end,width,width,tip*.78,tip,.66,normal)
 	if spikes:
 		for i in 2:
 			var root=Vector3(-.15,0,-.13) if i==0 else Vector3(.106,0,.102)

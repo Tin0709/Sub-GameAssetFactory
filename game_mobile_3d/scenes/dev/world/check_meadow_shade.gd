@@ -277,6 +277,13 @@ func run():
 			var on=mode!=2 and minute>360 and minute<1110
 			check(is_equal_approx(w.valley.mat.get_shader_parameter("meadow_opening"),panel.defaults.opening),"Changing time altered coverage")
 			check((weight>0.)==on,"Daylight interval %d %d"%[mode,minute])
+			var shift:Vector3=w.valley.mat.get_shader_parameter("grass_cast_offset")
+			check(shift.is_equal_approx(w.valley.park.get_shader_parameter("grass_cast_offset")),"Grass projection mismatch")
+			check(is_equal_approx(shift.z,weight*w.meadow_profile.grass_cast),"Grass projection gain")
+			if on:
+				var axis:Vector3=w.lighting.sun.global_basis.z
+				check(Vector2(shift.x,shift.y).dot(Vector2(axis.x,axis.z))>0.,"Grass projection sign")
+			else:check(shift==Vector3.ZERO,"Residual grass projection")
 			check(is_equal_approx(weight,w.valley.park.get_shader_parameter("grass_bed_shade")),"Terrain mismatch")
 			for p in blades:
 				var lamp=p.get_shader_parameter("meadow_lamp")

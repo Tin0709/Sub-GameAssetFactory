@@ -9,14 +9,18 @@ static func stamp(mesh:Mesh)->Image:
 	var center:=bounds.get_center()
 	var radius:=maxf(bounds.size.y,.001)
 	var seeds:=PackedVector2Array()
+	var petals:=PackedVector2Array()
 	for surface in mesh.get_surface_count():
 		var vertices:PackedVector3Array=mesh.surface_get_arrays(surface)[Mesh.ARRAY_VERTEX]
 		for v in vertices:
-			if v.y>bounds.position.y+.07*radius:continue
+			var h:float=(v.y-bounds.position.y)/radius
+			if h>.07 and h<.78:continue
 			var pos:=Vector2(v.x-center.x,v.z-center.z)/radius
 			# Ignore duplicates from seams and the two sides of a leaf.
 			pos=pos.snapped(Vector2(.04,.04))
-			if not seeds.has(pos):seeds.append(pos)
+			if h>=.78:
+				if not petals.has(pos):petals.append(pos)
+			elif not seeds.has(pos):seeds.append(pos)
 	var image:=Image.create_empty(PAGE,PAGE,false,Image.FORMAT_RGBA8)
 	for y in PAGE:
 		for x in PAGE:
@@ -24,7 +28,10 @@ static func stamp(mesh:Mesh)->Image:
 			var d:=1.
 			for point in seeds:d=minf(d,p.distance_squared_to(point))
 			var r:=sqrt(d)
-			image.set_pixel(x,y,Color(1.-smoothstep(.029,.21,r),1.-smoothstep(.029,.36,r),0.,0.))
+			# A soft upper silhouette shares the existing RGBA page.
+			var head:=1.
+			for point in petals:head=minf(head,p.distance_squared_to(point))
+			image.set_pixel(x,y,Color(1.-smoothstep(.029,.21,r),1.-smoothstep(.029,.36,r),1.-smoothstep(.02,.19,sqrt(head)),0.))
 	return image
 
 ## One plant assembly per square on the regular meadow layout. The first

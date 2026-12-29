@@ -108,6 +108,7 @@ float shrub_foot(vec2 pos, float shape, vec3 axis, float daylight){
     return (.66*pad+.34*skirt)*(1.-smoothstep(1.22,1.5,max(rim.x,rim.y)));
 }
 uniform float grass_bed_shade=0.;
+uniform vec3 grass_cast_offset=vec3(0.);
 #include "res://materials/meadow_cover.gdshaderinc"
 uniform sampler2D ground_motifs : filter_nearest_mipmap,repeat_enable;
 #include "res://materials/meadow_paint.gdshaderinc"
@@ -151,6 +152,11 @@ uniform float catchment=0.;
 float root_distance(vec2 local,float byte_code){
  float q=byte_code-240.;
  vec2 origin=(vec2(mod(q,4.),floor(q*.25))+.5)*.25;
+#ifdef ROOT_CHANNEL
+ // place_roots floors each coordinate to quarters. Block-centred
+ // trunks encode as (2,2), exactly on the low edge of that bin.
+ if(q==10.)origin=vec2(.5);
+#endif
  vec2 gap=abs(local-origin);
  return mix(length(gap),max(gap.x,gap.y),.54);
 }
@@ -482,7 +488,7 @@ void fragment(){
         float cell=stamp.y-50.;
         vec2 at=fract(center)+vec2(mod(cell,3.),floor(cell/3.))-1.5;
         float weight=(1.-smoothstep(.045,.143,footprint))*(1.-smoothstep(34.,50.,length(CAMERA_POSITION_WORLD-p)));
-        float shrub_ao=shrub_foot(at,floor(stamp.x/50.),sun_axis,day)*weight*shrub_bed.y;
+        float shrub_ao=shrub_foot(at,floor(stamp.x/50.),sun_axis,day*ground_direction_weight)*weight*shrub_bed.y;
         ao*=1.-shrub_ao*.86;
         dye*=1.-shrub_ao*vec3(.12,.075,.018);
     }else if(k<=2 && mod(stamp.y,64.)==label){
@@ -505,11 +511,20 @@ void fragment(){
         }
         // Reuse the streamed tuft footprint. Keep bare grass tiles, paths
         // and open patches outside the footprint at their original colour.
+        // Keep the root stationary. Only shift the outer skirt, using
+        // the original edge taper and excluding flower assemblies.
+        if(block_planting && stamp.z==0. && grass_cast_offset.z>0.){
+            vec2 shifted=pos-base+grass_cast_offset.xy;
+            float skirt=1.-smoothstep(.008,.205,dot(shifted,shifted));
+            soft=mix(soft,max(soft*.82,skirt),.78*grass_cast_offset.z);
+        }
         float contact=leaf_bed*weight*soft;
+        // An exclusive flower cell has no grass fan below its stems.
+        if(block_planting && stamp.z>0.)contact*=1.-.48*flower_cast*day;
         dye*=vec3(1.)-vec3(.40,.29,.07)*(contact*grass_bed_shade);
         ao*=1.-contact;
         if(flower_contact>0. && stamp.z>0.){
-           float bed=flower_bed(stamp.zw,pos,sun_axis,day);
+           float bed=flower_bed(stamp.zw,pos,sun_axis,day*ground_direction_weight);
            ao*=1.-min(.76,flower_contact*weight*bed*(1.-contact));
         }
     }
@@ -1435,7 +1450,7 @@ void fragment(){
  // Approximate the direct share on opaque ground. Leave reflected light,
  // window spill, river glints and the unlit night palette independent.
  if(!IN_SHADOW_PASS && clouds_enabled && day>0.){
-   float sun_share=.87*day*smoothstep(-.07,.53,dot(n,sun_axis));
+   float sun_share=.87*day*ground_direction_weight*smoothstep(-.07,.53,dot(n,sun_axis));
    ALBEDO*=mix(1.,world_cloud_shade(p),sun_share);
  }
 #ifdef TURF_PROOF

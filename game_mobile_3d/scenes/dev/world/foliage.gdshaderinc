@@ -247,7 +247,8 @@ void fragment(){
     if(fan<.38)discard;
     ALBEDO*=.55+.69*fan;
  }else if(blade>.5){
-   NORMAL=normalize(mat3(VIEW_MATRIX)*vec3(.07,1.,.14));
+   // Both sides of a rush blade face the same soft outdoor hemisphere.
+   NORMAL=normalize(mat3(VIEW_MATRIX)*(blade==1.3125?axis:vec3(.07,1.,.14)));
    if(aged)ALBEDO*=vec3(1.06,.91,.76);
 #ifdef TREE_CROWN
  }else if(blade<-.36){
@@ -297,9 +298,9 @@ void fragment(){
  EMISSION=sky_return(ALBEDO);
 #ifndef TREE_CROWN
  // UV.x=.3125 is cut hay and stays still. Upright stalks and shoots
- // use their existing wind mask and the same up-facing diffuse response.
+ // retain their wind mask. Rush leaves also carry their outward tilt.
  if(!IN_SHADOW_PASS && clouds_enabled && field_sun.w>0. && (blade==.3125 || blade==-.25 || blade>.5)){
-    ALBEDO*=harvest_light(p,blade<.5?normalize(axis):vec3(0.,1.,0.));
+    ALBEDO*=harvest_light(p,(blade<.5 || blade==1.3125)?normalize(axis):vec3(0.,1.,0.));
  }
  if(soil_bounce>0. && cut_stone && blade<=-.5 && blade>=-1.){
     float side=1.-smoothstep(.25,.83,abs(axis.y));

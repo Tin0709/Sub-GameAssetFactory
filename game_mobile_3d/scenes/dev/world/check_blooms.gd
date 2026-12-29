@@ -43,6 +43,20 @@ func run():
 		quit(2)
 		return
 	var failed=0
+	if layer.cover_profile and layer.cover_profile.block_planting and layer.cover_profile.flower_cast>0.:
+		if not layer.print_flowers or not layer.tuft_map:
+			quit(1)
+			return
+		for mat in [valley.mat,valley.park]:
+			if not is_equal_approx(mat.get_shader_parameter("flower_cast"),layer.cover_profile.flower_cast):failed+=1
+		for kind in 4:
+			var stamp=layer.tuft_map.get_layer_data(49+kind)
+			var area=0
+			for y in 50:
+				for x in 50:
+					if stamp.get_pixel(x,y).b>.5:area+=1
+			print("PETAL stamp ",kind," upper silhouette ",area)
+			if area==0 or area==2500:failed+=1
 	var cells=0
 	var counts=[0,0,0,0]
 	var cover={}

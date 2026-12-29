@@ -150,10 +150,14 @@ func gardens():
 			self.seed(x,-8.09+.12*sin(i),.265,-2,.79+.36*cos(i*.61+bed),i*.43)
 			self.seed(x+.13,-7.61,.265,-1,.73+.17*sin(i),i*1.37)
 			if i in [0,1,2,5,6]:
-				for j in 3:self.seed(x+j*.19-.24,-7.12+.13*cos(i+j),.265,0 if bed< -150 else 2,.61+.09*cos(i*1.29+j),i+j)
+				# Turn the first white cluster along the shortened coping.
+				for j in 3:
+					var yaw=PI*.5 if bed> -150 and i==0 and j==0 else i+j
+					self.seed(x+j*.19-.24,-7.12+.13*cos(i+j),.265,0 if bed< -150 else 2,.61+.09*cos(i*1.29+j),yaw)
+	# Keep the long axis of the white clusters along the narrow median.
 	for i in 8:
 		self.seed(-152.41,8.98+.61*i,.265,-1,.57+.1*cos(i),i*.66)
-		if i%3!=1:self.seed(-152.41,9.18+.61*i,.265,2,.48,i*1.55)
+		if i%3!=1:self.seed(-152.41,9.18+.61*i,.265,2,.48,(i%2)*PI)
 	for z in [-3.17,.77,1.39]:self.seed(-147.56,z,.265,-1,.53,z)
 	# Outer shelter belt and a pair of smaller crowns along the east walk.
 	for row in [[-183.,-31.,10.7,2],[-183.,-17.,7.12,4],[-183.,-1.6,9.45,3],

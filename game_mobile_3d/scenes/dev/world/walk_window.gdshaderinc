@@ -3,6 +3,7 @@
 uniform vec3 sight_lead=vec3(0.);
 uniform bool tight_walk=false;
 uniform float brush_rim=0.;
+uniform float dusk_feather=0.;
 uniform bool clear_lens=false;
 float leaf_screen(vec2 pixel){
     // Static screen coordinates shared by every nested shell. Avoid
@@ -32,6 +33,14 @@ bool behind_crown(vec3 delta,mat3 camera_axes,vec2 pixel){
     if(brush_rim>0.){
         float overhead=smoothstep(1.5,6.,gap.z);
         edge=mix(edge,smoothstep(.86,2.08+.39*overhead,r),brush_rim);
+    }
+    // Keep the centre open for the actor. A broader transition on high
+    // branches breaks up the hard lamp silhouette without moving the light.
+    if(dusk_feather>0. && !tight_walk){
+        float high=smoothstep(1.5,6.,gap.z);
+        float shoulder=abs(gap.x)*.12;
+        float soft=smoothstep(.76,2.03+.32*high,r+shoulder);
+        edge=mix(edge,soft,dusk_feather);
     }
     // All overlapping layers share one coverage rank. Keep the grid for
     // LOD swaps, but avoid its 16 visible steps around the player.
