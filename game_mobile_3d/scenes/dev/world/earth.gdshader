@@ -1460,7 +1460,10 @@ void fragment(){
  variation+=lip*(.038+.069*smoothstep(.25,.47,grain+mottled*.38));
  ALBEDO=pow(max(vec3(.02),dye*(1.+variation)),vec3(2.2))*ao;
 #ifdef HOMESTEAD
- if(n.y>.9 && k!=4){
+ // Reject distant receivers before evaluating both sole and ankle kernels.
+ // Conservative for both feet: ankle_contact stops at 1.2 m, sole at .66 m.
+ vec2 closest_boot=min(abs(p.xz-gaf_player_sole_left.xz),abs(p.xz-gaf_player_sole_right.xz));
+ if(n.y>.9 && k!=4 && max(closest_boot.x,closest_boot.y)<1.21){
     float light=gaf_player_contact(p,CAMERA_POSITION_WORLD);
     vec3 view_delta=CAMERA_POSITION_WORLD-gaf_player_sole_camera;
     if(casting_boots>0. && max(gaf_player_sole_left.w,gaf_player_sole_right.w)>0. && dot(view_delta,view_delta)<=.0001){
