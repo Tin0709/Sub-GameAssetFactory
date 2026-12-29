@@ -124,7 +124,9 @@ func run() -> void:
 		var mechanism := Field.sound_group(label, "dry_fire")
 		check(not audio._play_weapon_cue(mechanism, POINT, -15), label + " same-tick click cannot steal a muzzle onset")
 		var deadline := Time.get_ticks_msec() + 500
-		while audio._voices[0].playing and audio._voices[0].get_playback_position() < Sound.WEAPON_ONSET_SECONDS and Time.get_ticks_msec() < deadline:
+		# Playback time includes the source's silent lead-in, even when skipped.
+		var protect := Sound.WEAPON_ONSET_SECONDS + float(audio._voices[0].stream.get_meta(&"lab_burst_pad", 0.0))
+		while audio._voices[0].playing and audio._voices[0].get_playback_position() < protect and Time.get_ticks_msec() < deadline:
 			await process_frame
 		check(audio._play_weapon_cue(mechanism, POINT, -15), label + " click recovers after protected onset")
 		rifle.free()
