@@ -53,6 +53,9 @@ func trip(id,entries):
 	if not verify(w and w.scene_file_path==Bridge.WORLD and w.compact,"World"):return false
 	var e=w.street.plan.settlement.entry(id)
 	w.teleport(e.x,e.z)
+	w.speed_slider.value=1.25
+	w.set_fixed_jade(id in ["SF-06","SF-14"])
+	var fixed=w.street.fixed_jade
 	w.set_hour(1173)
 	w.cycle_state()
 	await frames(9)
@@ -99,6 +102,9 @@ func trip(id,entries):
 	verify(w.street.player.position.distance_to(pos)<.12,"Position "+str(pos)+" -> "+str(w.street.player.position))
 	verify(w.lighting.minutes==1173 and w.street.plan.market.aged==aged,"Clock and state "+id)
 	verify(w.lighting.east_west==east and w.lens_id==lens,"Sun and lens "+id)
+	verify(w.street.fixed_jade==fixed and is_equal_approx(w.speed_slider.value,1.25),"Jade preferences "+id)
+	verify(is_equal_approx(w.street.player.run_speed,w.jade_base_speed.y*1.25),"Run speed "+id)
+	if fixed and lens==0:verify(w.camera.projection==Camera3D.PROJECTION_PERSPECTIVE,"Jade perspective "+id)
 	verify(Vector3(w.street.orbit,w.street.pitch,w.street.zoom).is_equal_approx(aim),"View "+id)
 	if lens==2:verify(w.fly.is_equal_approx(fly),"Fly "+id)
 	print("CHECK return ",id," lens ",lens," east ",east," ",w.street.player.position," ",w.lighting.minutes," ",aged)
