@@ -43,6 +43,7 @@ static func destination(title):
 	if title.begins_with("Camp Hemlock · "):return title.get_slice(" · ",1)
 	if title.begins_with("Camp-"):return title.get_slice(" · ",2)
 	var key=title.get_slice(" · ",0)
+	if key.is_valid_int() and title.contains(" · "):return title.trim_prefix(key+" · ")
 	return SHORT_NAMES.get(key,key)
 
 var world
@@ -56,10 +57,13 @@ var location=Vector2.INF
 var heading=Vector2.UP
 var previous= -1
 var jade=Vector2.INF
+var compact_map
 
 func setup(w):
 	world=w
-	if w.mode=="World":
+	if w.get("compact")==true:
+		compact_map=preload("cp14/map.gd").new(w)
+	elif w.mode=="World":
 		camp_routes=preload("hemlock_path.gd").routes(w.valley)
 		# Keep the switchbacks, but avoid hundreds of metre-long dashes
 		# on every atlas pan. Both maps reuse these county coordinates.
@@ -152,6 +156,8 @@ func area_name():
 		var delta=world.waypoint-location
 		var where=destination(world.waypoint_name)
 		title="%s  ·  %d m   [X]"%[where,roundi(delta.length())]
+	elif title=="" and compact_map:
+		title=compact_map.vicinity(location)
 	elif title=="":
 		# Report local coordinates rather than the dropdown's last destination.
 		var nearest=INF
@@ -254,6 +260,9 @@ func roof(at,extent,angle=0.):
 	streets.draw_rect(Rect2(-extent*.5,extent).grow(-1.),Color("c68558"))
 
 func paint_trail(canvas,offset,scale_m):
+	if compact_map:
+		compact_map.paint_trail(canvas,offset,scale_m)
+		return
 	var survey=world.valley.survey
 	var project=Transform2D(0.,Vector2.ONE*scale_m,0.,offset)
 	for path in camp_routes+ridge_routes.values():
@@ -344,6 +353,9 @@ func paint_clinic(roads):
 		[Vector2(-121,-46.6),Vector2(-121,5),5.5]])
 
 func paint_streets():
+	if compact_map:
+		compact_map.paint_streets(self)
+		return
 	var plan=world.street.plan
 	var roads=plan.map_roads.duplicate()
 	for path in plan.map_tracks:
