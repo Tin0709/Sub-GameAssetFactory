@@ -299,7 +299,7 @@ func _homes(r,roads):
 		if i in [22,25,28,31,33,35,47,50,54] and verge-begin>5.35:
 			_car(dx,begin+2.8,.018,180. if i%2 else 1.2,["536566","b1a580","963e38","41626a"][i%4],i%3)
 	# The three original houses already have a mailbox on the front walk.
-	if verge-start>3.21 and i<56:
+	if verge-start>3.21 and (i<56 or "--original-yards" in OS.get_cmdline_user_args()):
 		var x=dx-width*.5-.72
 		var z=verge-1.01
 		p.box(x,.516,z,.109,1.032,.136,"765332")

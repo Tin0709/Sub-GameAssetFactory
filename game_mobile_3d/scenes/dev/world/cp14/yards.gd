@@ -101,19 +101,17 @@ func _nest(x,z):
 	for i in 3:p.box(x,1.79+i*.07,z,.57-.15*i,.071,.49,"914733")
 	g.fern(p,x+.39,z+.17)
 
-func _bank(x,z,tone,angle=0.):
+func _bank(cx,cz,tone,angle=0.):
 	var saved=p.frame
-	p.frame=saved.translated_local(Vector3(x,0.,z)).rotated_local(Vector3.UP,angle)
-	x=0.
-	z=0.
+	p.frame=saved.translated_local(Vector3(cx,0.,cz)).rotated_local(Vector3.UP,angle)
 	p.patch(-.12,-.22,2.28,1.24,"796049",.015)
 	# Irregular shade garden. Ferns soften the feet of the rock shelf.
-	p.box(x-.12,.19,z-.18,1.03,.38,.86,"8a8572",.14)
-	if angle>=0.:p.box(x+.4,.12,z+.23,.68,.24,.62,"a69a81",-.29)
-	g.fern(p,x-.69,z+.41)
-	g.fern(p,x+.81,z-.45)
-	_bush(x-.75,z-.8,tone,1.08)
-	_bush(x+.18,z-.87,"",.7)
+	p.box(-.12,.19,-.18,1.03,.38,.86,"8a8572",.14)
+	if angle>=0.:p.box(.4,.12,.23,.68,.24,.62,"a69a81",-.29)
+	g.fern(p,-.69,.41)
+	g.fern(p,.81,-.45)
+	_bush(-.75,-.8,tone,1.08)
+	_bush(.18,-.87,"",.7)
 	p.frame=saved
 
 func _plant(id):
@@ -471,7 +469,7 @@ func _side_yard(id):
 			_drift(4.53,-8.14,C,.4)
 			_border(2.93,12.49,2.15,Y)
 		"Oak-5":
-			_box(-4.72,-7.53,3.69,W)
+			_box(-5.26,-7.53,3.25,W)
 			_hedge(-7.64,-4.3,9.13,.88,"",true)
 			_spire(-7.47,6.36)
 		"Oak-6":
@@ -487,7 +485,7 @@ func _side_yard(id):
 			_bush(-2.53,7.61,W)
 		"Elm-2":
 			_screen(7.19,-4.41,8.91,W)
-			_border(-4.3,-8.64,4.29,V)
+			_border(-6.32,-8.64,2.77,V)
 			_spire(-6.91,7.29,1.62)
 		"Elm-3":
 			_nest(-5.9,-7.78)
@@ -500,7 +498,7 @@ func _side_yard(id):
 			_box(3.79,-7.85,3.55,V)
 			_hedge(8.1,-4.74,8.22,.86,V,true)
 		"Elm-6":
-			_rail(1.48,6.98,-10.46)
+			_rail(3.86,7.51,-10.83)
 			_nest(5.83,-9.29)
 			_bush(-6.31,-7.86,R,1.26)
 		"Elm-7":
@@ -540,19 +538,19 @@ func _side_yard(id):
 			_box(3.98,-8.17,3.61,V)
 			_screen(-7.55,-2.11,11.59,V)
 		"Six-4":
-			_tree(-5.65,-8.35,4.17,0)
+			_tree(-7.12,-7.65,4.17,0)
 			_bank(4.27,-8.53,W,.47)
 			_bush(-2.33,12.23,R,1.06)
 		"SF-01":
-			_drift(-6.61,-7.87,W,1.52)
+			_bush(-6.32,-7.12,W,.84)
 			_hedge(-7.44,6.06,7.63,1.12,"",true)
 		"SF-02":
-			_spire(6.09,-6.96,2.02)
-			_bush(5.11,-7.2,V)
+			_spire(-6.52,-6.62,1.76)
+			_bush(-5.63,-7.18,V,.76)
 			_hedge(-5.15,14.02,5.47,.67)
 		"SF-03":
 			_border(-3.73,-7.46,3.21,C)
-			_spire(-7.51,-6.83)
+			_spire(-6.3,-6.83)
 			_drift(-4.7,8.64,W)
 		"Ridge-6":
 			_tree(-10.64,8.09,7.62,2)
@@ -577,13 +575,13 @@ func _side_yard(id):
 			_tree(11.48,8.36,8.85,2)
 			_tree(-10.67,-8.58,7.6,5)
 			_box(-5.35,-11.34,3.67,W)
-			_hedge(7.17,-11.74,7.15,1.13,V)
-			_drift(6.16,-9.76,V)
+			_hedge(8.21,-12.56,6.36,1.13,V)
+			_drift(7.32,-9.37,V)
 		"Ridge-2":
 			_tree(-11.86,12.05,8.59,3)
 			_tree(8.51,-9.66,4.29,0)
 			_screen(-9.93,-6.71,11.62,"")
-			_drift(-5.51,-8.96,R,2.89)
+			_drift(-6.4,-8.96,R,2.89)
 			_box(-4.64,-12.05,3.15,W)
 		"Ridge-3":
 			_tree(-9.27,7.67,5.08,0)
