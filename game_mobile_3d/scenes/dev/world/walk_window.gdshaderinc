@@ -22,6 +22,24 @@ bool skip_stand(vec2 pixel){
     return stand_mix<0.? gate<1.+stand_mix:gate>=stand_mix;
 }
 #if defined(WALK_TREE) || defined(TREE_CROWN)
+// Share the trunk opening across tree representations. Leave the
+// collision-bearing base visible and never trim the light's view.
+uniform float crown_clearance : hint_range(0.,1.)=1.;
+varying flat vec2 stand_opening;
+vec2 crown_window_at(vec3 root,vec3 actor,float reach,mat3 view_axes){
+    vec3 base=view_axes*(root-actor);
+    vec3 up=view_axes[1];
+    float h=clamp((.72*up.y-base.y)/max(.1,up.y),.6,max(.6,reach));
+    vec3 pass=base+up*h;
+    float proximity=length(pass.xy-vec2(0.,.72*up.y));
+    float front=smoothstep(.52,1.7,pass.z-.72*up.z);
+    return vec2(crown_clearance*front*(1.-smoothstep(.56,1.72,proximity)),root.y);
+}
+bool crown_hidden(float y,vec2 pixel){
+    if(stand_opening.x<=0.)return false;
+    float fade=stand_opening.x*smoothstep(.26,.88,y-stand_opening.y);
+    return fade>=.975 || fade>leaf_screen(pixel);
+}
 const float walk_base=-2.6;
 #else
 const float walk_base=.58;

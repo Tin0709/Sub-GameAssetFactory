@@ -37,6 +37,9 @@ varying vec2 crown_plane;
 
 void vertex(){
  vec3 root=INSTANCE_CUSTOM.xyz;
+ stand_opening=vec2(0.);
+ if(follow && !IN_SHADOW_PASS && crown_clearance>0.)
+    stand_opening=crown_window_at(root,walker,.54*INSTANCE_CUSTOM.w,mat3(VIEW_MATRIX));
  height=clamp((VERTEX.y-root.y)/max(1.,INSTANCE_CUSTOM.w),0.,1.);
  family=fract(dot(root.xz,vec2(.1761,.5339)));
  if(oak_lift>0.){
@@ -94,7 +97,7 @@ void fragment(){
  }
  if(surface.a<gate)discard;
  if(!IN_SHADOW_PASS){
-   if(skip_stand(FRAGCOORD.xy))discard;
+   if(skip_stand(FRAGCOORD.xy) || crown_hidden(site.y,FRAGCOORD.xy))discard;
    if(!follow){
        // A walker can approach the bark but never fly through it. Distance
        // to the eye stays fixed during a pan, unlike camera-space depth.
