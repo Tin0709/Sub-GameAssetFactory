@@ -4,10 +4,11 @@ extends RefCounted
 
 # Keep decorations in the existing exterior batch and cutaway group.
 # Short overlapping steps break up the straight edge under the tall stems.
+# Inset hidden backing faces by a few mm to avoid coincident surfaces.
 const PIXEL:=1./16.
 static func ground_leaves(k,x,span,phase):
 	var side=1 if phase%2 else -1
-	var width=clampi(roundi(span*.70/PIXEL),7,10)*PIXEL
+	var width=clampi(roundi(span*.70/PIXEL),7,10)*PIXEL-.006
 	k.box(x,.132,0,width,3*PIXEL,5*PIXEL,"324c2c")
 	k.box(x-side*PIXEL,.255,-PIXEL,width-3*PIXEL,2*PIXEL,4*PIXEL,"4f7137")
 	k.box(x+side*2*PIXEL,.227,2*PIXEL,4*PIXEL,PIXEL,3*PIXEL,"60803c")
@@ -15,7 +16,7 @@ static func ground_leaves(k,x,span,phase):
 	k.box(x+side*PIXEL,.308,-PIXEL,2*PIXEL,PIXEL,2*PIXEL,"749047")
 
 static func hanging_leaves(k,side):
-	k.box(0,2.114,0,8*PIXEL,2*PIXEL,6*PIXEL,"425d31")
+	k.box(0,2.114,0,8*PIXEL-.008,2*PIXEL,6*PIXEL-.008,"425d31")
 	for i in 3:
 		var x=(i-1)*3*PIXEL*side
 		var rise=[0,1,-1][i]*PIXEL
@@ -28,7 +29,7 @@ static func hanging_leaves(k,side):
 		var tone="f5c264" if i==0 else "e87965" if side>0 else "efbfbd"
 		k.box(x,y,z,2.6*PIXEL,PIXEL,PIXEL,tone)
 		k.box(x,y+.012,z,PIXEL,PIXEL,2.6*PIXEL,tone)
-		k.box(x,y+.042,z,PIXEL,.6*PIXEL,PIXEL,"ffdf83")
+		k.box(x,y+.042,z,PIXEL*.81,.6*PIXEL,PIXEL*.81,"ffdf83")
 
 static func tomato(k,x,z,index):
 	k.box(x,.764,z,PIXEL,1.125,PIXEL,"48602e")
@@ -43,11 +44,11 @@ static func tomato(k,x,z,index):
 		if bearing:
 			var fruit=x+side*PIXEL
 			k.box(fruit,y-.08,z+side*2*PIXEL,2*PIXEL,2*PIXEL,2*PIXEL,"c24225" if index%2 else "df8031")
-			k.box(fruit,y,z+side*1.75*PIXEL,PIXEL,PIXEL,PIXEL,"648038")
+			k.box(fruit,y+.009,z+side*1.75*PIXEL,PIXEL,PIXEL,PIXEL,"648038")
 
 static func greens(k,x,z,index):
 	var side=1 if index%2 else -1
-	k.box(x,.29,z,5*PIXEL,3*PIXEL,5*PIXEL,"41682e")
+	k.box(x,.29,z,5*PIXEL-.008,3*PIXEL,5*PIXEL,"41682e")
 	for s in [-1,1]:
 		k.box(x+s*2*PIXEL,.38,z,3*PIXEL,2*PIXEL,4*PIXEL,"59803b")
 		k.box(x+s*side*PIXEL,.408,z+s*2*PIXEL,3*PIXEL,2*PIXEL,2*PIXEL,"779c42")
