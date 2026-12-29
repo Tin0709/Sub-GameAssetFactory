@@ -22,7 +22,7 @@ func run():
 		Engine.time_scale=0.
 		var c:Camera3D=w.camera
 		var origin=c.global_position
-		var size=root.get_texture().get_size()
+		var size=Vector2i(root.get_texture().get_size())
 		var step_px=root.get_visible_rect().size.x/size.x
 		var pixel=c.project_position(Vector2(step_px,0),5.)-c.project_position(Vector2.ZERO,5.)
 		for aa in [Viewport.MSAA_4X,Viewport.MSAA_2X]:
