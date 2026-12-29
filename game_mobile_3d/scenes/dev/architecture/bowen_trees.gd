@@ -53,6 +53,7 @@ func _foliage():
 	# A hole in the sheet reveals the branches, garden or leaves behind it.
 	var im=Image.create(64,64,false,Image.FORMAT_RGBA8)
 	var mres=Image.create(64,64,false,Image.FORMAT_RGBA8)
+	mres.fill(Color8(0,205,0,0))
 	var r=RandomNumberGenerator.new()
 	r.seed=4917
 	for j in 11:
@@ -89,17 +90,21 @@ func _attach(p,label,mesh):
 
 func _bough(a,b,thick):
 	# Stepped forks, with small overlaps so no two exposed end faces coincide.
-	var count=ceili(a.distance_to(b)/thick*1.8)
+	var count=ceili(a.distance_to(b)/thick*1.68)
 	for i in count:
 		var pt=a.lerp(b,float(i+1)/count)
 		var w=thick*(1.-.32*i/count)
 		_mass(pt.x,pt.y-w*.5,pt.z,w,w*1.08,w,"7f5939","62442e")
+		var low=_color("593d29")
+		_face(pt-Vector3.ONE*(w*.5),Z*w,X*w,low,low,true)
 
 func _spray(at,span,rise,light):
 	# Each tier is open underneath. Offset the upper shelf so the outline
 	# breaks into blocks, and leave space between neighbouring branches.
 	batch=canopy_batch
 	offset=Vector2(rng.randi()%64,rng.randi()%64)
+	# Sub-texel separation between aligned sheets at overlapping forks.
+	at+=Vector3(.026,.029,.031)*(batch.points.size()/40.)
 	var mid=roundi(rise*rng.randf_range(.42,.63))
 	var step=roundi(span*.14)*(-1 if rng.randi()%2 else 1)
 	var top=roundi(span*.71)
@@ -115,8 +120,12 @@ func _spray(at,span,rise,light):
 			var level=[1.,mid-.45,rise-.5][layer]
 			var base_pt=at+Y*level+edge*(radius-1.54)+(X*step if layer==2 else Vector3.ZERO)
 			var shades=[DEEP,MID,TIPS if light else MID][layer]
-			for i in range(2,w-1,7):
-				var pt=base_pt+along*(i-w*.5)+Y*rng.randf_range(-1.43,1.67)
+			var run=depth if layer!=2 and edge.x!=0 else w
+			for i in range(2,run-1,7):
+				var lift=rng.randf_range(-1.43,1.67)
+				if layer==0:lift=absf(lift)*2.35
+				if layer==1:lift*=1.84
+				var pt=base_pt+along*(i-run*.5)+Y*lift
 				_card(pt,edge,rng.randf_range(-.82,-.24)+.43*layer,rng.randi_range(0,3),shades[rng.randi()%4],.48)
 	for i in maxi(2,top/5):
 		var pt=at+Y*(rise-.6)+X*(step+rng.randf_range(-.38,.38)*top)+Z*rng.randf_range(-.38,.38)*top

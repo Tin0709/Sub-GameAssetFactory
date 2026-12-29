@@ -12,7 +12,9 @@ void fragment() {
 	vec4 leaf = texture(leaf_print, UV);
 	vec4 surface = texture(mres, UV);
 	ALPHA = leaf.a;
-	ALPHA_SCISSOR_THRESHOLD = .5;
+	// Ease the cutoff only when a screen pixel covers several texels.
+	float footprint = max(length(dFdx(UV)), length(dFdy(UV))) * 64.;
+	ALPHA_SCISSOR_THRESHOLD = mix(.5, .36, smoothstep(1., 5., footprint));
 	vec3 up = VIEW_MATRIX[1].xyz;
 	NORMAL = normalize(mix(FRONT_FACING ? NORMAL : -NORMAL, up, .24));
 	ALBEDO = tint * leaf.rgb;
