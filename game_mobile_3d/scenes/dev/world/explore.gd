@@ -105,6 +105,17 @@ func lighting()->void:
 	for l in plan.streetlamps:
 		l.visible=power>.001
 		l.light_energy=power*2.2*(1.+evening*1.55)*street_lumens
+	var balance:=0.
+	if terrain.cover_profile and creek_light and lab.lighting.lit:
+		balance=terrain.cover_profile.meadow_noon_balance*terrain.cover_profile.midday_weight(mins/60.)
+	var turf:=Vector3(.78,.636,.248).lerp(Vector3(.56,.603,.32),balance)
+	for ground in [terrain.mat,terrain.park]:
+		ground.set_shader_parameter("dry_turf",turf)
+	if terrain.flora.viewer:
+		var shoot:=Vector3(.69,-.045,-.19).lerp(Vector3(.28,-.08,.035),balance)
+		for blade in terrain.flora.viewer.shade_receivers:
+			blade.set_shader_parameter("dry_turf",turf)
+			blade.set_shader_parameter("dry_shoot",shoot)
 	var leaf_gain:=Vector3.ONE
 	if terrain.cover_profile and creek_light and lab.lighting.lit and "neutral_leaves" not in lab.args:
 		leaf_gain=terrain.cover_profile.leaf_gain(mins/60.)

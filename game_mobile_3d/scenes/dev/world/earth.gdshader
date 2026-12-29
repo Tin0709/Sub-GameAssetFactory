@@ -68,6 +68,7 @@ uniform float cut_print=0.;
 uniform vec3 lawn;
 uniform vec3 shade;
 uniform vec3 seed_head;
+uniform vec3 dry_turf=vec3(.78,.636,.248);
 uniform vec3 loam;
 uniform vec3 bedrock;
 uniform float ink_strength=1.;
@@ -381,7 +382,7 @@ void fragment(){
 #ifdef HOMESTEAD
            if(woodline>0. && k<=2){
               top_color=mix(k==2?seed_head:lawn,shade,woodland);
-              top_color=mix(top_color,vec3(.78,.636,.248),climate.x*.71*(1.-woodland));
+              top_color=mix(top_color,dry_turf,climate.x*.71*(1.-woodland));
               top_color=mix(top_color,vec3(.235,.472,.255),climate.y*.78*(1.-woodland));
            }
 #endif
@@ -427,7 +428,7 @@ void fragment(){
             float growth=smoothstep(-.31,.46,broad+.29*ink.a+.46*mottled);
             float wrap=clamp(mantle*far_cover*(.72+.49*growth),0.,1.);
             vec3 straw=mix(lawn,seed_head,.58+.4*growth);
-            straw=mix(straw,vec3(.78,.636,.248),climate.x*.7);
+            straw=mix(straw,dry_turf,climate.x*.7);
             straw=mix(straw,vec3(.235,.472,.255),climate.y*.78);
             // Exposed clay stays darker than the overhanging tufts.
             dye=mix(dye,mix(straw,shade,woodland),wrap*(ortho?.62+.18*coverage:.861));
@@ -464,7 +465,7 @@ void fragment(){
     dye=mix(dye,loam,smoothstep(.08,.49,island+.42*ink.g)*.48*woodland);
 #ifdef HOMESTEAD
     vec2 field=climate*(1.-woodland);
-    dye=mix(dye,vec3(.78,.636,.248),field.x*(.49+.32*light_patch));
+    dye=mix(dye,dry_turf,field.x*(.49+.32*light_patch));
     dye=mix(dye,vec3(.235,.472,.255),field.y*(.89-.32*light_patch));
 #endif
     dye=paint_turf(dye,ink.r*(.59+.73*light_patch),island);

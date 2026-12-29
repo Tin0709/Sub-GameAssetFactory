@@ -31,6 +31,7 @@ shrub_wrap = 0.74
 crown_clouds = true
 midday_leaf_gain = Vector3(0.55, 0.81, 1.12)
 blade_tip_sun = 0.56
+meadow_noon_balance = 0.78
 crown_wrap = 0.74
 crown_wind = 0.095
 dusk_crown_feather = 1.0

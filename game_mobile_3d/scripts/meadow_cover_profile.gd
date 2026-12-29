@@ -50,9 +50,14 @@ extends Resource
 @export var midday_leaf_gain:=Vector3.ONE
 @export_range(0.,1.,.01) var blade_tip_sun:=0.
 
+## Dry grass tint shared by the ground, bank lips and standing grass.
+@export_range(0.,1.,.01) var meadow_noon_balance:=0.
+
+func midday_weight(hour:float)->float:
+	return smoothstep(6.,10.,hour)*(1.-smoothstep(14.,18.,hour))
+
 func leaf_gain(hour:float)->Vector3:
-	var weight:=smoothstep(6.,10.,hour)*(1.-smoothstep(14.,18.,hour))
-	return Vector3.ONE.lerp(midday_leaf_gain,weight)
+	return Vector3.ONE.lerp(midday_leaf_gain,midday_weight(hour))
 ## Diffuse upward response and cool lower foliage on solid leaf blocks.
 @export_range(0.,1.,.01) var crown_wrap:=0.
 ## Peak lateral sway in metres for a tall tree, shared by limbs, leaves and fruit.

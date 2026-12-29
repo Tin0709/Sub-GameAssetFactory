@@ -344,6 +344,8 @@ uniform float creek_tuck=0.;
 uniform vec3 crest_gain=vec3(0.);
 uniform vec3 sole_green;
 uniform vec3 sole_hay;
+uniform vec3 dry_shoot=vec3(.69,-.045,-.19);
+uniform vec3 dry_turf=vec3(.78,.636,.248);
 uniform vec3 sole_shade;
 uniform sampler2D pasture : filter_linear,repeat_disable;
 uniform vec4 county;
@@ -372,7 +374,7 @@ varying vec3 foliage_world;""")
 			open_sky=1.-sky_block*mask.b*(1.-.22*smoothstep(.13,.91,height_fraction));
 			float raw=(mask.g-.502)*2.01;
 			vec2 season=catchment*smoothstep(vec2(.055),vec2(.91),vec2(raw,-raw))*(1.-mask.r);
-			color*=vec3(1.)+season.x*vec3(.69,-.045,-.19)+season.y*vec3(-.44,-.12,.36);
+			color*=vec3(1.)+season.x*dry_shoot+season.y*vec3(-.44,-.12,.36);
 			// Anchor the foot in the same pigments as earth.gdshader. Preserve
 			// the darkest crease and release the lift below the blade tips.
 			if((sole_grade>0. && height_fraction<.397) || painted || match_ground){
@@ -380,7 +382,7 @@ varying vec3 foliage_world;""")
 				float light_patch=smoothstep(-.29,.41,tone);
 				float dry=smoothstep(.08,.95,raw);
 				vec3 moss=mix(sole_green,sole_hay,mix(dry,light_patch,.45));
-				moss=mix(moss,vec3(.78,.636,.248),season.x*(.49+.32*light_patch));
+				moss=mix(moss,dry_turf,season.x*(.49+.32*light_patch));
 				moss=mix(moss,vec3(.235,.472,.255),season.y*(.89-.32*light_patch));
 				moss=mix(moss,sole_shade,stand);
 				moss+=tone*vec3(.107,.065,-.046);
