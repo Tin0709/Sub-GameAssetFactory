@@ -97,7 +97,7 @@ func _fence():
 	p.box(x+.06,1.292,z,.038,.284,.038,"bc4832")
 	p.box(x+.06,1.405,z+.063,.038,.092,.14,"cb5136")
 	p.box(x-.43,.76,z,.825,.306,.11,"594232")
-	preload("../world/slate_gate.gd").letter(p,"124",Vector3(x-.43,.76,z+.059),.0057,"f8ebc8")
+	preload("../world/slate_gate.gd").letter(p,"124",Vector3(x-.507,.76,z+.059),.005,"f8ebc8")
 
 func _welcome():
 	# Layered beds, palest flowers at the gate and a coral pocket by
@@ -157,12 +157,12 @@ func _porch():
 	for i in 2:
 		p.box(.22,.023+i*.011,6.29,1.23-.115*i,.011,.68-.12*i,"7b4630" if i==0 else "ba8547")
 	# Back wall. A hose at the tap, a small tool trellis by the table.
-	for x in [-5.18,-4.41,-3.64]:
+	for x in [-2.99,-2.22,-1.45]:
 		p.box(x,1.04,-5.83,.071,2.08,.072,"885636")
 	for k in 7:
-		p.box(-4.41,.25+k*.267,-5.89,1.85,.067,.064,"a9784a")
+		p.box(-2.22,.25+k*.267,-5.89,1.85,.067,.064,"a9784a")
 	for i in 3:
-		var x=-5.05+i*.62
+		var x=-2.86+i*.62
 		g.shrub(p,x,-6.1,.67,.48,"",.012)
 		for j in (9 if i!=1 else 5):
 			g._root(p,x+sin(j+i)*.11,-5.98,.39+j*.19)
@@ -207,7 +207,7 @@ func _garden():
 		p.box(x,.161,-10.05,.222,.01,.218,"84b8c7" if x<3. else "92623c")
 
 func _shade_tree(x,z,h):
-	# Broad forked deciduous crowns. Only the crown fades from the
+	# Broad forked deciduous crowns. Only the crown disappears from the
 	# inspection camera. Its shadow and solid trunk stay in place.
 	p.shade(x,z,.83,.83,1.39,.79)
 	p.wall(x,1.71,z,.52,3.42,.52)

@@ -4,11 +4,11 @@ const Kit=preload("street_kit.gd")
 const Player=preload("../greyford_v2/jade_actor.gd")
 const JadeSkin=preload("res://scripts/mechanic_lab_player_skin.gd")
 const Shots=[
-	["Toàn sân",Vector3(0,1.,1.6),-.45,.62,39.],
-	["Mặt tiền",Vector3(0,1.65,5.),.07,.435,24.],
+	["Toàn sân",Vector3(0,1.,2.55),-.45,.62,42.5],
+	["Mặt tiền",Vector3(0,1.65,5.4),.055,.402,24.5],
 	["Cổng",Vector3(.1,1.23,7.7),-.47,.46,13.8],
-	["Vườn sau",Vector3(0,1.,-7.9),2.66,.58,29.],
-	["Trên cao",Vector3(0,0,1.3),0.,1.565,43.],
+	["Vườn sau",Vector3(0,1.15,-8.3),2.77,.51,25.7],
+	["Trên cao",Vector3(0,0,1.3),0.,1.565,44.],
 	["Jade",Vector3.ZERO,PI/4.,.79,36.3]]
 const HOURS=[930,1090,1230,490,720]
 var lab
