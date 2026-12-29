@@ -46,11 +46,14 @@ func setup(w):
 	projector.setup()
 	frozen="frozen_clouds" in w.args
 	var valley=w.valley
-	if valley:
+	# CP14 temporarily skips moving shade on terrain, sports ground and paving.
+	# Keep the shared clock and projection for the other receivers.
+	var shade_ground=not w.compact or "--ground-clouds" in w.args
+	if valley and shade_ground:
 		for surface in [valley.mat,valley.park]:
 			if surface.shader:recipients.append(surface)
 	if w.street.plan.street_daylight:
-		recipients.append(w.street.plan.clay)
+		if shade_ground:recipients.append(w.street.plan.clay)
 		if valley and valley.cover_profile and valley.cover_profile.exterior_clouds>0. and "plain_exteriors" not in w.args:
 			bind_exteriors(w.lots.surfaces)
 		if valley and valley.cover_profile and valley.cover_profile.field_clouds>0.:
