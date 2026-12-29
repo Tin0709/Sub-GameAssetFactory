@@ -152,6 +152,10 @@ func lighting()->void:
 		if not ground.shader:continue
 		var sheen=creek_light and lab.lighting.lit and terrain.mode=="World" and not "--flat-water" in OS.get_cmdline_user_args()
 		ground.set_shader_parameter("sky_sheen",sheen)
+		var study=terrain.mode=="World" and not "water=A" in lab.args
+		ground.set_shader_parameter("clear_reach",study)
+		ground.set_shader_parameter("quiet_water",study and not "water=B" in lab.args)
+		ground.set_shader_parameter("plunge_water",study and not "water=B" in lab.args and not "water=C" in lab.args)
 		var bank=forest and lab.look.pockets.stronger
 		var mist=(1.-smoothstep(303.,410.,mins)+smoothstep(1085.,1184.,mins)) if bank and sheen else 0.
 		ground.set_shader_parameter("stream_mist",mist*(.86-evening*.32))

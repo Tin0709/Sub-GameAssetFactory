@@ -129,12 +129,11 @@ func run():
 					if p.y-.84*size.y>bed or p.y+.403*size.y<face or still:errors+=1
 					for vertex in stones:
 						var point=t*vertex
-						if point.y<face-.041:continue
 						var adj=valley.index(point.x,point.z)
 						if adj==index/3:continue
 						var is_water=valley.land[adj*3]==4
 						var neighbor=valley.top[adj]+(roundf((valley.land[adj*3+2]-128.)/34.)*.5-.05 if is_water else 0.)
-						if not is_water or absf(face-neighbor)>.1:
+						if (not is_water and point.y>=face-.041) or (is_water and absf(face-neighbor)>.1 and point.y>=minf(face,neighbor)-.041):
 							if intrusions<3:print("LIP ",p," ",face," ",neighbor)
 							intrusions+=1
 							break

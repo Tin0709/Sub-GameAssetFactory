@@ -21,6 +21,33 @@ float moving_water(float clock,vec2 plane,vec2 drift){
                     tex((plane-drift*fract(phase+.5))*scale),abs(phase*2.-1.));
    return ripple;
 }
+// CP13 optical study. PIX Overworld 1859-63 is a candidate scene-depth
+// pass, not proof of the pond pixel. Approximate a view path in metres
+// from the existing survey, without reading back a colour/depth buffer.
+uniform bool clear_reach=false;
+uniform bool quiet_water=false;
+uniform bool plunge_water=false;
+vec3 reach_bed(float grazing,float depth,float ripple,float grain,float detail){
+ float path=depth/max(.24,1.-grazing);
+ float cover=smoothstep(.38,2.65,path);
+ float column=sqrt(clamp(path/4.5,0.,1.));
+ float face=1.-smoothstep(.7,3.,path);
+ float chip=floor(clamp(grain+.5,0.,.999)*4.)-1.5;
+ vec3 silt=vec3(.432,.327,.228)+vec3(.026,.024,.019)*chip*detail;
+ vec3 blue=mix(vec3(.142,.337,.415),vec3(.085,.217,.282),column);
+ vec3 tint=mix(silt,blue,.18+.82*cover);
+ // Occasional pale glints on the submerged bed, strongest in the shallows.
+ float glint=smoothstep(.295,.465,ripple+grain*.136)*face*detail;
+ if(quiet_water){
+    float absorption=smoothstep(.29,.87,column);
+    vec3 mud=vec3(.455,.312,.212)+vec3(.014,.012,.011)*chip*detail;
+    vec3 pool=mix(vec3(.161,.354,.37),vec3(.121,.279,.323),column);
+    vec3 base=mix(mud,pool,.165+.835*absorption);
+    float flecks=smoothstep(.344,.465,ripple+grain*.082);
+    return base+flecks*face*detail*vec3(.042,.073,.081);
+ }
+ return tint+glint*vec3(.097,.14,.145);
+}
 vec3 bed_color(float grazing,float ripple,float shallow,float mottled,float grain,float detail,vec4 marks16){
    float sheen=smoothstep(.18,.94,grazing+ripple*.24);
    vec3 dye=mix(vec3(.122,.321,.333),vec3(.385,.578,.481),shallow);
@@ -49,6 +76,7 @@ vec3 river_light(vec3 ray,float sky,float fresnel,float foam,float shallow,inout
          light+=raked*vec3(.04,.27,.26);
       }
       float tint=(.062+.523*fresnel)*(1.-foam)*(1.-.39*shallow);
+      if(clear_reach)tint*=mix(.31,.92,smoothstep(.02,.52,fresnel));
       vec3 result=light*tint*sky*(.23+.61*day);
       dye*=1.-tint*(.45-.09*sky);
       dye=mix(dye,dye*vec3(1.12,.96,.45),stream_mist);

@@ -117,8 +117,11 @@ void fragment(){
       float shallow=1.-smoothstep(.558,.935,bed+.033*plate.g+.021*tex(p*.5));
       shallow=mix(shallow,smoothstep(-4.2,.31,bottom-.33*plate.g+.18*grain),smoothstep(1.,14.,d));
       vec3 eye=normalize(CAMERA_POSITION_WORLD-loc);
-      dye=bed_color(1.-abs(eye.y),ripple,shallow,mottled,grain,detail,marks16);
+      float path_depth=mix(max(.35,(bed*255.-128.)/68.-.05),mix(2.25,.45,shallow),smoothstep(1.,14.,d));
+      dye=clear_reach?reach_bed(1.-abs(eye.y),path_depth,ripple,mottled,detail):
+         bed_color(1.-abs(eye.y),ripple,shallow,mottled,grain,detail,marks16);
       float foam=smoothstep(.28,.46,ripple)*(.12+.21*shallow);
+      if(clear_reach)foam*=.19;
       dye=mix(dye,vec3(.826,.862,.765),foam);
       if(sky_sheen){
          vec3 ray=eye*vec3(-1.,1.,-1.);
@@ -129,6 +132,7 @@ void fragment(){
          EMISSION=local*river_light(ray,sky,rake*rake*rake,foam,shallow,dye);
       }
       variation=grain*.029+ripple*.135+tex(p*.097)*.15;
+      if(clear_reach)variation*=.36;
    }else if(lane<4.){
       county_surface(loc,1.,grain,broad,mottled,patchwork,detail,marks16,plate,dye,variation);
    }else{

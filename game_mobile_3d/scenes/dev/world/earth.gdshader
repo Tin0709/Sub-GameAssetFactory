@@ -174,10 +174,29 @@ float shore_distance(vec2 cell,vec2 dir,float dist){
 }
 // Only called in the pool directly below a fall. Reach 1 is the high
 // lip, reach 2 the plunge pool. check_shore verifies all four sides.
-float lip_distance(vec2 cell,vec2 dir,float dist){
+int fall_band(vec2 cell,vec2 dir){
    vec2 other=round(textureLod(survey,(cell+dir-domain.xy)/domain.zw,0.).rg*255.);
    bool channel=other.x==4. || other.x>=30.;
-   return channel && other.y>=64. && other.y<128. ? dist : 1.;
+   return channel ? int(other.y)>>6 : 0;
+}
+float lip_distance(vec2 cell,vec2 dir,float dist){
+   return fall_band(cell,dir)==1 ? dist : 1.;
+}
+// A lower cell may face one fall and also touch the next at a corner.
+// Reuse the four edge reads. Only probe a diagonal if its quarter-circle
+// can extend the existing foam toward a neighbouring plunge cell.
+float plunge_distance(vec2 cell,vec2 uv){
+   ivec4 band=ivec4(fall_band(cell,vec2(-1.,0.)),fall_band(cell,vec2(1.,0.)),
+                    fall_band(cell,vec2(0.,-1.)),fall_band(cell,vec2(0.,1.)));
+   float d=min(min(band.x==1?uv.x:1.,band.y==1?1.-uv.x:1.),
+               min(band.z==1?uv.y:1.,band.w==1?1.-uv.y:1.));
+   for(int j=0;j<4;j++){
+      vec2 tip=vec2(float(j&1),float(j>>1));
+      float r=length(tip-uv);
+      if(r<min(d,.76) && (band[j&1]==2 || band[2+(j>>1)]==2)
+         && fall_band(cell,tip*2.-1.)==1)d=r;
+   }
+   return d;
 }
 #endif
 
@@ -265,6 +284,8 @@ void fragment(){
  float detail=aggregate?1.-smoothstep(.064,.28,footprint):0.;
  vec2 center=(floor(plane*16.)+.5)/16.;
  vec3 dye=pigments[k];
+ vec2 water_dx=dFdx(plane);
+ vec2 water_dy=dFdy(plane);
  vec4 marks16=vec4(0.);
  vec4 ink=vec4(0.);
  float grain=0.;
@@ -274,8 +295,8 @@ void fragment(){
  float variation=0.;
  float woodland=k==1?1.:0.;
  if(k==4){
-    marks16=textureLod(fleck,plane*.125,0.)-.5;
-    ink=textureLod(relief,vec3(plane*plate_scale,0.),0.)-.502;
+    marks16=textureGrad(fleck,plane*.125,water_dx*.125,water_dy*.125)-.5;
+    ink=textureGrad(relief,vec3(plane*plate_scale,0.),water_dx*plate_scale,water_dy*plate_scale)-.502;
     grain=marks16.r;
     mottled=tex(plane*4.);
     broad=tex(plane*.5);
@@ -1289,6 +1310,8 @@ void fragment(){
 #endif
    float ripple=moving_water(clock,plane,drift);
    float shallow=1.-smoothstep(.55,.921,loc.b);
+   float bed_height=loc.b;
+   float edge_light=0.;
 #ifdef HOMESTEAD
    if(brook>0.){
       // Vertical falls use planar UVs for the streaks, xz for the bed.
@@ -1296,12 +1319,17 @@ void fragment(){
       vec2 uv=(bed_cell+vec2(mottled,grain)*.157-domain.xy)/domain.zw;
       float bed=textureLod(depth_wash,uv,0.).b;
       float depth=mix(loc.b,clamp(bed,.56,.917),.954)+.033*ink.g+.021*broad;
+      bed_height=mix(loc.b,clamp(bed,.56,.917),.82);
       shallow=1.-smoothstep(.558,.935,depth);
       if(brook>1.5)ripple*=still?.73:.88;
    }
 #endif
    float grazing=1.-abs(dot(normalize(CAMERA_POSITION_WORLD-p),n));
-   dye=bed_color(grazing,ripple,shallow,mottled,grain,detail,marks16);
+   if(clear_reach){
+      grazing=1.-abs(dot(normalize(eye),n));
+      float metres=max(.35,(bed_height*255.-128.)/68.-(still?0.:.05));
+      dye=reach_bed(grazing,metres,ripple,mottled,detail);
+   }else dye=bed_color(grazing,ripple,shallow,mottled,grain,detail,marks16);
 #ifdef HOMESTEAD
    float shore=painted_ground*shore_print;
    if(shore>0. && n.y>.78){
@@ -1315,6 +1343,7 @@ void fragment(){
          float d=min(shore_distance(cell,vec2(sign(delta.x),0.),edge.x),
                      shore_distance(cell,vec2(0.,sign(delta.y)),edge.y));
          contact=visible*(1.-smoothstep(.015,.264+.105*chips.x,d));
+         edge_light=visible*(1.-smoothstep(.028,.067+footprint*.22,d));
       }
       // The nearest-sampled 2 m foam mask makes visible squares if
       // magnified into a colour ramp. Filter only the bed pigment.
@@ -1323,10 +1352,16 @@ void fragment(){
       bar=wash_ink(center+.36*vec2(mottled,grain),.71);
 #endif
       float view=1.-abs(dot(normalize(eye),n));
-      dye=mix(dye,paint_shallows(chips,shallow,bar,ripple,view,contact),shore*.91);
+      if(clear_reach){
+         dye=mix(dye,vec3(.08,.196,.275),contact*(plunge_water?.96:.87));
+         if(quiet_water)edge_light*=smoothstep(-.43,-.015,mottled+.5*ripple);
+         dye=mix(dye,vec3(.53,.654,.687),edge_light*.81);
+      }else dye=mix(dye,paint_shallows(chips,shallow,bar,ripple,view,contact),shore*.91);
    }
 #endif
    float foam=smoothstep(.28,.46,ripple)*(.12+.21*shallow)*(still?.16:1.);
+   if(clear_reach)foam*=.19;
+   if(plunge_water && !still)foam+=.18*smoothstep(.31,.48,ripple+.28*mottled)*smoothstep(.0,.29,grain);
    bool frothy=reach!=0;
 #ifdef HOMESTEAD
    frothy=frothy || rapids>0.;
@@ -1359,6 +1394,7 @@ void fragment(){
       float run=dot(fract(p.xz)-.5,tangent);
       float aeration=reach==1?smoothstep(-.09,.54,run):reach==2?.96-.5*run:.31-.42*run;
       if(cascade)aeration=.89;
+      float impact=0.;
       float froth=smoothstep(-.24,.39,.58*turbulence+.55*broken+.31*grain+.53*patchwork);
 #ifdef HOMESTEAD
       if(brook>0.){
@@ -1377,11 +1413,12 @@ void fragment(){
             aeration=.91;
             dye=mix(dye,vec3(.235,.505,.539),.48);
          }
-         if(breakwater>0. && (cascade || reach==2)){
+         if(breakwater>0. && (cascade || reach==2 || (plunge_water && (reach==3 || (reach==0 && rapids>0.))))){
             vec2 axis=step(vec2(.5),blend);
             vec2 edge=abs(axis-blend);
             float rim=1.;
             if(cascade)rim=fract((p.y+.05)*2.+.0001)*.5;
+            else if(plunge_water)rim=plunge_distance(floor(p.xz)+.5,blend);
             else if(min(edge.x,edge.y)<.43){
                vec2 c=floor(p.xz)+.5;
                rim=min(lip_distance(c,vec2(2.*axis.x-1.,0.),edge.x),
@@ -1390,6 +1427,9 @@ void fragment(){
             float curl=clamp(.62+.49*turbulence+.37*broken+.35*mottled,.07,1.);
             float distance_px=floor(rim*16.)+.5;
             float granular=clamp(curl+.57*grain+.43*broken,.0,1.);
+            if(plunge_water && !cascade){
+               impact=(1.-smoothstep(1.3,4.6+7.4*granular,distance_px))*breakwater;
+            }
             float size_px=cascade?2.6:6.1;
             float spray=1.-smoothstep(.42,.9+size_px*granular,distance_px);
             float bubbles=spray*(.43+.7*granular)*breakwater;
@@ -1403,7 +1443,30 @@ void fragment(){
          }
       }
 #endif
-      foam=clamp(foam+aeration*(.13+.73*froth),0.,.96);
+      if(clear_reach){
+         // A darker falling sheet and a bright, concentrated plunge pool.
+         if(cascade){
+            dye=mix(vec3(.078,.235,.313),vec3(.175,.411,.51),smoothstep(.13,.65,froth));
+            foam=foam*.66+smoothstep(.59,.89,froth)*.22;
+         }else{
+            float burst=smoothstep(.38,.78,aeration+.27*(froth-.5));
+            foam=foam*.81+burst*(.24+.45*froth);
+         }
+         if(quiet_water){
+           if(cascade){
+             dye=mix(dye,vec3(.146,.308,.353),.49);
+             foam*=.66;
+             if(plunge_water)dye=mix(dye,vec3(.163,.433,.448),.56);
+           }else if(plunge_water){
+             foam=mix(.14*foam,min(.94,.61+.41*froth),impact);
+           }else{
+             // Group the foam at the foot instead of filling the whole riffle.
+             float toe=smoothstep(.58,.85,aeration+.19*turbulence);
+             foam=mix(foam*.23,min(.94,.55+foam*.48),toe);
+           }
+         }
+         foam=min(foam,.96);
+      }else foam=clamp(foam+aeration*(.13+.73*froth),0.,.96);
    }
 #ifdef HOMESTEAD
    if(wading && n.y>.78){
@@ -1421,7 +1484,7 @@ void fragment(){
       foam=max(foam,(.63*contact+.73*wave)*broken);
    }
 #endif
-   dye=mix(dye,vec3(.826,.862,.765),min(1.,foam));
+   dye=mix(dye,clear_reach?vec3(.81,.844,.832):vec3(.826,.862,.765),min(1.,foam));
    if(sky_sheen && n.y>.78){
       vec3 ray=normalize(eye)*vec3(-1.,1.,-1.);
       float rake=1.-clamp(ray.y,0.,1.);
@@ -1458,7 +1521,9 @@ void fragment(){
       }
    }
 #endif
+   if(clear_reach)variation*=.36;
    ROUGHNESS=.51+.08*shallow;
+   if(quiet_water)ROUGHNESS+=.056*shallow;
    SPECULAR=(.205-.114*stream_mist)*(1.-(wave_angle>0.?.35:0.)*low_sun);
  }else{ROUGHNESS=.94;SPECULAR=.08;}
  variation+=lip*(.038+.069*smoothstep(.25,.47,grain+mottled*.38));

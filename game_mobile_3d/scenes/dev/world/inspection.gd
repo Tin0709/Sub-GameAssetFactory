@@ -2520,6 +2520,7 @@ func run(w,path):
 				await snap(w,path,key+"-%04d"%m)
 		return
 	if "riffles" in w.args:
+		if "bare" in w.args:w.valley.show_nature(2)
 		var drops=[[-578,-289,-1.55,34.],[-164,-184,-2.05,19.],[260,-149,-2.55,-9.],[653,-19,-3.05,81.],[681,397,-3.55,101.]]
 		for i in drops.size():
 			var point=drops[i]

@@ -41,7 +41,7 @@ var cursor=Vector2.INF
 var overview=Node3D.new()
 var skyline=ShaderMaterial.new()
 var herbs=[]
-var slab_caps:=PackedVector3Array()
+var slab_tips:=PackedVector3Array()
 var viewer
 var borders=preload("yard_borders.gd").new()
 var yard_cuts={}
@@ -326,7 +326,7 @@ func setup(m,t):
 	var shingle=batch.commit()
 	shingle.surface_set_material(0,mat)
 	for pt in shingle.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]:
-		if pt.y>0. and not slab_caps.has(pt):slab_caps.append(pt)
+		if not slab_tips.has(pt):slab_tips.append(pt)
 	herbs.append(shingle)
 	harvest.survey(self)
 	herbs.append(harvest.windrow(mat))
@@ -1139,7 +1139,7 @@ func fit_riffle(t:Transform3D,level:float)->Transform3D:
 	var crosses_lip:=false
 	var lo:=Vector2.ZERO
 	var hi:=Vector2.ZERO
-	for tip in slab_caps:
+	for tip in slab_tips:
 		var v=t.basis*tip
 		var q=Vector2(v.x,v.z)
 		lo=lo.min(q)
