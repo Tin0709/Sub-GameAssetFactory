@@ -51,9 +51,13 @@ func run():
 	p._c = true
 	var gains := {}
 	audio.weapon_voice_started.connect(func(key):
-		for voice in audio._voices:
-			if voice.playing and voice.stream == audio._groups[key][0]:
-				gains[String(key).trim_prefix(PREFIX)] = voice.volume_db)
+		# With a fixed simulation clock the previous wall impact may still
+		# be playing. Measure only the channel submitted on this tick.
+		for slot in audio._voices.size():
+			if audio._started_frames[slot] == Engine.get_physics_frames() and audio._voice_groups[slot] == key:
+				var voice = audio._voices[slot]
+				if voice.playing and voice.stream == audio._groups[key][0]:
+					gains[String(key).trim_prefix(PREFIX)] = voice.volume_db)
 	for distance in [6.0,18.0,40.0,0.9]:
 		gains.clear()
 		wall.global_position = p.global_position + Vector3(0,2,distance)
@@ -105,4 +109,5 @@ func run():
 	check(cues.is_empty() and r.rocket.detonated,"muted wall")
 	print("ROCKET_AUDIO ", failures)
 	lab.free()
+	await create_timer(0.28).timeout
 	quit(int(not failures.is_empty()))
