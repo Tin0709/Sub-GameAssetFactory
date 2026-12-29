@@ -214,8 +214,9 @@ func _ready()->void:
 		$Interface.add_child(workbench)
 		workbench.setup(self)
 		if tree.has_meta("architecture_pick_lot"):
+			var grouped=tree.get_meta("architecture_pick_lot")
 			tree.remove_meta("architecture_pick_lot")
-			workbench.toggle.call_deferred("dest",true)
+			workbench.toggle.call_deferred("dest",grouped)
 	if "--homes" in OS.get_cmdline_user_args() or "--alder" in OS.get_cmdline_user_args() or "--fuel" in OS.get_cmdline_user_args():
 		get_tree().process_frame.connect(open_alder,CONNECT_ONE_SHOT)
 	print("ARCHITECTURE triangles=",counts," profiles=",lighting.active," grass=",grass_ready)

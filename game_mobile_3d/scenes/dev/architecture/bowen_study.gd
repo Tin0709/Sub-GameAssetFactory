@@ -119,7 +119,7 @@ func _controls():
 	col.add_child(row)
 	var picker=Button.new()
 	picker.text="Đổi công trình  ▾"
-	picker.tooltip_text="Mở danh sách công trình trong Lab  ·  Ctrl + F"
+	picker.tooltip_text="Chọn theo nhóm  ·  Ctrl + F tìm trong toàn bộ Lab"
 	picker.focus_mode=Control.FOCUS_NONE
 	picker.add_theme_font_size_override("font_size",14)
 	picker.add_theme_color_override("font_color",Color("9ce6b8"))
@@ -152,8 +152,8 @@ func resize():
 	if not is_inside_tree():return
 	hud.scale=Vector2.ONE*minf(1.,(get_viewport().get_visible_rect().size.x-28.)/maxf(720.,hud.size.x))
 
-func pick_building():
-	get_tree().set_meta("architecture_pick_lot",true)
+func pick_building(grouped:=true):
+	get_tree().set_meta("architecture_pick_lot",grouped)
 	leave()
 
 func leave():
@@ -191,7 +191,7 @@ func shot(i):
 func _unhandled_input(e):
 	if e is InputEventKey and e.pressed and not e.echo:
 		if e.ctrl_pressed and e.keycode==KEY_F:
-			pick_building()
+			pick_building(false)
 			return
 		if e.keycode>=KEY_1 and e.keycode<=KEY_6:shot(e.keycode-KEY_1)
 		match e.keycode:
