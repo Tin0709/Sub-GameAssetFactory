@@ -1,0 +1,15 @@
+extends "../district.gd"
+
+var settlement=preload("settlement.gd").new()
+
+func build(_index:int)->void:
+	street_daylight=terrain.cover_profile!=null
+	mill_block=true
+	street_canopy=terrain.flora.street_tree
+	east_exit=true
+	rural_exit=true
+	rng.seed=429
+	add_child(solid)
+	settlement.build(self,terrain.layout)
+	if settlement.has_method("paving"):settlement.paving(self,terrain.layout)
+	finish_county(OS.get_cmdline_user_args())
