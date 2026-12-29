@@ -53,8 +53,17 @@ func check():
 						assert(hood.visible==live and (hood.light_energy>0.)==live)
 						assert(hood.distance_fade_enabled and not hood.shadow_enabled)
 				if lamps.court:
-					assert(lamps.court.receivers.size()==5)
-					for receiver in lamps.court.receivers:assert((receiver.get_shader_parameter("strength")>0.)==live)
+					# The rebuilt clinic shares the street shader. The legacy
+					# imported site has five independently shaded surfaces.
+					if s.plan.community:
+						assert(lamps.court.receivers==[s.plan.clay])
+						assert(lamps.court.power_uniform=="care_watts")
+						assert(s.plan.clay.get_shader_parameter("care_pool")!=null)
+					else:
+						assert(lamps.court.receivers.size()==5)
+						assert(lamps.court.power_uniform=="strength")
+					for receiver in lamps.court.receivers:
+						assert((receiver.get_shader_parameter(lamps.court.power_uniform)>0.)==live)
 					for row in lamps.court.spill:
 						assert(row[0].visible==live and (row[0].light_energy>0.)==live)
 						assert(not row[0].shadow_enabled and row[0].distance_fade_enabled)
