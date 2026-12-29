@@ -15,6 +15,7 @@ exterior_clouds = 0.78
 field_print = 0.93
 cattail_height = 1.49
 rush_tilt = 0.34
+rush_fold = 1.0
 shore_print = 0.88
 field_clouds = 0.84
 root_pigment = 0.57

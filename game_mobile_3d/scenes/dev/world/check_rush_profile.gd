@@ -27,7 +27,13 @@ func _initialize():
 		if trial:
 			profile.cattail_height=1.12
 			profile.rush_tilt=0.
-		var mesh=Cereal.rushes(true,profile.rush_tilt)
+		var mesh=Cereal.rushes(true,profile.rush_tilt,profile.rush_fold)
+		var folded=mesh.surface_get_arrays(0)
+		var plain=Cereal.rushes(true,profile.rush_tilt).surface_get_arrays(0)
+		if folded[Mesh.ARRAY_INDEX].size()!=plain[Mesh.ARRAY_INDEX].size():failures+=1
+		if folded[Mesh.ARRAY_VERTEX].size()>=plain[Mesh.ARRAY_VERTEX].size():failures+=1
+		if profile.rush_tilt>0. and folded[Mesh.ARRAY_NORMAL][0].is_equal_approx(folded[Mesh.ARRAY_NORMAL][1]):failures+=1
+		print("RUSH vertices ",plain[Mesh.ARRAY_VERTEX].size()," -> ",folded[Mesh.ARRAY_VERTEX].size())
 		var tallest=mesh.get_aabb().end.y
 		var state=[{},0,0]
 		for part in (5 if trial else 1):

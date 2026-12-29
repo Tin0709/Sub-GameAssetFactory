@@ -16,6 +16,8 @@ extends Resource
 ## Cattails. Exposed height in metres and outward tilt of the wrapped leaf normals.
 @export_range(.7,2.4,.01) var cattail_height:=1.49
 @export_range(0.,.6,.01) var rush_tilt:=0.
+## Roll the leaf margins and soften the colour seam at the bend.
+@export_range(0.,1.,.01) var rush_fold:=0.
 ## Blend the same stone clusters across the waterline and soften vertical falls.
 @export_range(0.,1.,.01) var shore_print:=0.
 ## Match the hue of the lower blades to the printed turf, keeping their shade.

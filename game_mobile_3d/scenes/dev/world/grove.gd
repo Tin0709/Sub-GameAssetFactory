@@ -249,7 +249,7 @@ func setup(m,t):
 			# Keep the previous draw order of the seed generator. No
 			# adjacent cereal, orchard, or herb changes in a reed A/B.
 			for unused in (9 if k==17 else 32):rand()
-			var clump=Cereal.rushes(k==17,map.cover_profile.rush_tilt if map.cover_profile else 0.)
+			var clump=Cereal.rushes(k==17,map.cover_profile.rush_tilt,map.cover_profile.rush_fold) if map.cover_profile else Cereal.rushes(k==17)
 			clump.surface_set_material(0,mat)
 			herbs.append(clump)
 			continue

@@ -7,15 +7,15 @@ static func point(st:SurfaceTool,pos:Vector3,col:Color,scale:float,normal:=Vecto
 	st.set_color(col)
 	st.add_vertex(pos)
 
-static func ribbon(st,p,q,span,tip,a,b,scale,normal:=Vector3.UP):
+static func ribbon(st,p,q,span,tip,a,b,scale,normal:=Vector3.UP,fold:=0.):
 	for i in [0,1,2,2,3,0]:
 		var width=tip if i>=2 else span
 		var side=1. if i==1 or i==2 else -1.
 		# Roll the two margins around the same sky cone. Interpolated normals
 		# round the light across a blade without splitting its silhouette.
 		var edge:Vector3=normal
-		if normal.y<1.:
-			edge=normal.rotated(Vector3.UP,-side*.58)
+		if fold>0. and normal.y<1.:
+			edge=normal.rotated(Vector3.UP,-side*.58*fold)
 		point(st,(p if i<2 else q)+width*side,a if i<2 else b,scale,edge)
 
 # Sedge and cattail. Twin strips share one wind mask from the lake
@@ -29,7 +29,7 @@ static func cattail_scale(depth:float,exposed:float,seed_bits:int)->Vector3:
 	var width:=.96+.08*float((seed_bits>>18)&63)/63.
 	return Vector3(width,(depth+exposed+variation)/CATTAIL_TOP,width)
 
-static func rushes(spikes:bool,tilt:=0.)->ArrayMesh:
+static func rushes(spikes:bool,tilt:=0.,fold:=0.)->ArrayMesh:
 	var st=SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	for i in (8 if spikes else 6):
@@ -42,10 +42,11 @@ static func rushes(spikes:bool,tilt:=0.)->ArrayMesh:
 		var width=side*(.0625 if i%2 else .078125)
 		var joint=foot+Vector3.UP*(length*.7)+dir*radius*.29
 		var end=foot+Vector3.UP*length+dir*radius
-		var mid=tip*Color(.48,.54,.61,1.)
+		var mid=(tip*.64).lerp(tip*Color(.48,.54,.61,1.),fold)
+		var bend=(tip*.78).lerp(mid,fold) if fold<1. else mid
 		var normal=(Vector3.UP+dir*tilt).normalized()
-		ribbon(st,foot-Vector3.UP*.045,joint,width*.7,width,Color("344322").srgb_to_linear(),mid,.66,normal)
-		ribbon(st,joint,end,width,width,mid,tip,.66,normal)
+		ribbon(st,foot-Vector3.UP*.045,joint,width*.7,width,Color("344322").srgb_to_linear(),mid,.66,normal,fold)
+		ribbon(st,joint,end,width,width,bend,tip,.66,normal,fold)
 	if spikes:
 		for i in 2:
 			var root=Vector3(-.15,0,-.13) if i==0 else Vector3(.106,0,.102)
