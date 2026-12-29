@@ -197,6 +197,68 @@ class CheckpointTests(unittest.TestCase):
         self.assertIn('keep.txt', self.git('diff', '--cached', '--name-only'))
         self.assertEqual((self.repo / 'keep.txt').read_text(), 'new')
 
+    def test_auto_commits_stable_subset_and_never_stages_blender(self):
+        for name in ['keep.txt', 'quiet.txt', 'hidden.blend', 'data.blend1', 'scene.blend@']:
+            (self.repo / name).write_text('pending')
+        original = self.manager.scan
+        first = original(automatic=True)
+        (self.repo / 'keep.txt').write_text('actively changing')
+        after = self.manager.checkpoint(first.identity, automatic=True, initial=first)
+        self.assertEqual(after.deferred, 1)
+        self.assertEqual(self.git('diff-tree', '--no-commit-id', '--name-only', '-r', 'HEAD'), 'quiet.txt')
+        self.assertEqual([c.path for c in after.eligible], ['keep.txt'])
+        self.assertTrue(all((self.repo / c.path).exists() for c in after.changes))
+
+    def test_auto_push_requires_50_clean_commits_and_current_remote(self):
+        self.git('branch', '-m', 'main')
+        for name in ('scripts', '.githooks'):
+            (self.repo / name).mkdir()
+        policy = Path(__file__).resolve().parents[1] / 'check_source_policy.py'
+        (self.repo / 'scripts/check_source_policy.py').write_bytes(policy.read_bytes())
+        for name in ('pre-commit', 'pre-push'):
+            hook = self.repo / '.githooks' / name
+            hook.write_bytes(b'#!/bin/sh\nexit 0\n')
+            hook.chmod(0o755)
+        self.git('add', 'scripts', '.githooks')
+        self.git('commit', '-qm', 'guards')
+        self.git('config', 'core.hooksPath', '.githooks')
+        remote = (self.root / 'target.git').as_posix()
+        self.git('init', '--bare', remote)
+        self.git('remote', 'add', 'origin', remote)
+        self.git('push', '-qu', 'origin', 'main')
+        before = self.head()
+        with patch('checkpoint_manager.core.GAF_REMOTE', remote):
+            config = RepoConfig('GameAssetFactory', self.repo, remote, skip_lfs_in_auto=True)
+            repo = GitRepository(config, stability_seconds=0)
+            for _ in range(49):
+                self.git('commit', '-qm', 'batch', '--allow-empty')
+            self.assertFalse(repo.due_for_push(repo.scan()))
+            with self.assertRaises(RepoBlocked):
+                repo.push(automatic_permit=lambda: True)
+            (self.repo / 'keep.txt').write_text('fifty\n')
+            repo.checkpoint()
+            self.assertTrue(repo.due_for_push(repo.scan()))
+            with self.assertRaises(RepoBlocked):
+                repo.push(automatic_permit=lambda: False)
+            self.assertEqual(before, self.git('ls-remote', remote, 'refs/heads/main').split()[0])
+            self.git('push', '-q', remote, 'HEAD~1:refs/heads/main')
+            with self.assertRaisesRegex(RepoBlocked, 'GitHub'):
+                repo.push(automatic_permit=lambda: True)
+            self.git('fetch', '-q', 'origin')
+            self.assertFalse(repo.due_for_push(repo.scan()))
+            for _ in range(49):
+                self.git('commit', '-qm', 'more', '--allow-empty')
+            repo.push(automatic_permit=lambda: True)
+            self.assertEqual(self.head(), self.git('ls-remote', remote, 'refs/heads/main').split()[0])
+            self.assertEqual(repo.scan().ahead_behind.split(), ['0', '0'])
+            (self.repo / 'keep.txt').write_bytes(b'version https://git-lfs.github.com/spec/v1\n')
+            self.git('commit', '-qam', 'unsafe')
+            (self.repo / 'keep.txt').write_text('clean again\n')
+            self.git('commit', '-qam', 'clean')
+            with patch('checkpoint_manager.core.PUSH_EVERY', 2), self.assertRaisesRegex(RepoBlocked, 'LFS'):
+                repo.push(automatic_permit=lambda: True)
+            self.assertEqual(repo.scan().ahead_behind.split(), ['2', '0'])
+
     def test_active_writer_is_skipped(self):
         (self.repo / 'keep.txt').write_text('a')
         original = self.manager.scan

@@ -13,12 +13,20 @@ import urllib.request
 from .commit_message import staged_message
 
 
+GAF_REMOTE = 'https://github.com/Tin0709/Sub-GameAssetFactory.git'
+PUSH_EVERY = 50
+
+
 class RepoError(RuntimeError):
     """An operation failed; work/index are intentionally left intact."""
 
 
 class RepoBlocked(RepoError):
     """The operation needs user attention before trying again."""
+
+
+class GitBusy(RepoBlocked):
+    """Transient lock seen before staging. Never remove lock files."""
 
 
 class FilesChanging(RepoBlocked):
@@ -55,6 +63,12 @@ class RepoConfig:
     expected_remote: str
     require_private: bool = False
     skip_lfs_in_auto: bool = False
+    linked: bool = False
+
+    @property
+    def supports_auto_push(self):
+        return (not self.linked and self.skip_lfs_in_auto and self.name == 'GameAssetFactory'
+                and self.expected_remote == GAF_REMOTE)
 
 
 @dataclass(frozen=True)
@@ -74,6 +88,7 @@ class Snapshot:
     upstream: str = ''
     ahead_behind: str = ''
     index_changes: bool = False
+    deferred: int = 0
 
     @property
     def identity(self):
@@ -103,6 +118,8 @@ class AutoSchedule:
 def exclusion(path, untracked):
     parts = PurePosixPath(path.replace('\\', '/')).parts
     name = parts[-1].lower() if parts else ''
+    if re.search(r'\.blend(?:\d.*|@.*|~|\.(?:bak|backup|old).*)?\Z', name):
+        return 'Blender / bản sao phục hồi chỉ lưu cục bộ'
     if (name.startswith('.env') and name not in {'.env.example', '.env.sample'}) or name in {
         'id_rsa', 'id_ed25519', 'credentials.json', 'secrets.json', 'token.json', '.git-credentials',
     } or name.endswith(('.pem', '.key', '.p12', '.pfx')):
@@ -148,11 +165,12 @@ class GitRepository:
         if root != self.path:
             raise RepoBlocked('Đường dẫn không phải gốc repository đã chọn.')
         git_dir = self._git_dir()
-        markers = ('index.lock', 'HEAD.lock', 'packed-refs.lock', 'config.lock', 'shallow.lock',
-                   'MERGE_HEAD', 'REBASE_HEAD', 'CHERRY_PICK_HEAD', 'REVERT_HEAD',
-                   'rebase-apply', 'rebase-merge', 'sequencer', 'BISECT_LOG')
-        if any((git_dir / marker).exists() for marker in markers) or any((git_dir / 'refs').rglob('*.lock')):
-            raise RepoBlocked('Git đang khóa hoặc đang merge/rebase; hãy hoàn tất thao tác đó trước.')
+        # A merge or staged index always takes precedence over a short-lived lock.
+        operations = ('MERGE_HEAD', 'REBASE_HEAD', 'CHERRY_PICK_HEAD', 'REVERT_HEAD',
+                      'rebase-apply', 'rebase-merge', 'sequencer', 'BISECT_LOG')
+        operation = next((name for name in operations if (git_dir / name).exists()), None)
+        if operation:
+            raise RepoBlocked(f'Git đang xử lý {operation}. Hãy kiểm tra thủ công.')
         if not snap.branch:
             raise RepoBlocked('Detached HEAD — hãy chọn nhánh bằng công cụ Git của bạn trước.')
         if expected_identity is not None and snap.identity != expected_identity:
@@ -160,26 +178,41 @@ class GitRepository:
         if snap.staged:
             raise RepoBlocked('Đã có file staged; app giữ nguyên index và chờ bạn xử lý thủ công.')
 
+        common = git_dir
+        if (git_dir / 'commondir').is_file():
+            common = (git_dir / (git_dir / 'commondir').read_text(encoding='utf-8').strip()).resolve()
+        locks = [git_dir / 'index.lock', git_dir / 'HEAD.lock', common / 'packed-refs.lock',
+                 common / 'config.lock', common / 'shallow.lock',
+                 common / 'refs' / 'heads' / (snap.branch + '.lock')]
+        for path in locks:
+            if path.exists():
+                raise GitBusy(f'Git đang giữ {path.name}.')
+
     def scan(self, *, automatic=False):
-        branch = self._text('symbolic-ref', '--quiet', '--short', 'HEAD', check=False)
-        head = self._text('rev-parse', '--verify', 'HEAD', check=False)
-        if not head:
-            raise RepoBlocked('Repository chưa có commit đầu tiên; hãy khởi tạo thủ công trước.')
-        rows = self._run('status', '--porcelain=v1', '-z', '--untracked-files=all').stdout.split(b'\0')
-        changes, signatures = [], []
-        index = 0
-        while index < len(rows):
-            row = rows[index]
-            index += 1
+        # Headers and paths belong to one status read, including the local upstream counts.
+        rows = iter(self._run('status', '--branch', '--ahead-behind', '--porcelain=v2', '-z',
+                              '--untracked-files=all').stdout.split(b'\0'))
+        headers, changes, signatures = {}, [], []
+        for row in rows:
             if not row:
                 continue
-            code = row[:2].decode('ascii')
-            path = os.fsdecode(row[3:])
+            if row.startswith(b'# '):
+                key, _, value = row[2:].partition(b' ')
+                headers[key] = os.fsdecode(value)
+                continue
             original = ''
-            if 'R' in code or 'C' in code:
-                original = os.fsdecode(rows[index])
-                index += 1
-            reason = exclusion(path, code == '??')
+            if row.startswith(b'? '):
+                code, path = '??', os.fsdecode(row[2:])
+            else:
+                width = {b'1': 8, b'2': 9, b'u': 10}.get(row[:1])
+                if not width:
+                    raise RepoBlocked('Không đọc được trạng thái Git.')
+                fields = row.split(b' ', width)
+                code = fields[1].decode('ascii').replace('.', ' ')
+                path = os.fsdecode(fields[width])
+                if row.startswith(b'2 '):
+                    original = os.fsdecode(next(rows))
+            reason = exclusion(path, code == '??') or (exclusion(original, False) if original else '')
             candidate = self.path / path
             if candidate.is_dir():
                 reason = reason or 'Thư mục Git lồng / submodule — cần xử lý thủ công'
@@ -195,9 +228,17 @@ class GitRepository:
                 signatures.append((name, signature))
         if automatic and self.config.skip_lfs_in_auto:
             changes = self._exclude_lfs_from_auto(changes)
-        upstream = self._text('rev-parse', '--abbrev-ref', '--symbolic-full-name', '@{upstream}', check=False)
-        counts = self._text('rev-list', '--left-right', '--count', 'HEAD...@{upstream}', check=False) if upstream else ''
-        index_changes = bool(self._run('diff', '--cached', '--name-only', '--ita-visible-in-index', '-z').stdout)
+        head = headers.get(b'branch.oid', '')
+        if not head or head == '(initial)':
+            raise RepoBlocked('Repository chưa có commit đầu tiên; hãy khởi tạo thủ công trước.')
+        branch = headers.get(b'branch.head', '')
+        if branch == '(detached)':
+            branch = ''
+        upstream = headers.get(b'branch.upstream', '')
+        ab = re.fullmatch(r'\+(\d+) -(\d+)', headers.get(b'branch.ab', ''))
+        counts = ' '.join(ab.groups()) if ab else ''
+        # Intent-to-add is a worktree A in porcelain v2, but still protects the index.
+        index_changes = any(c.code == ' A' for c in changes)
         return Snapshot(branch, head, tuple(changes), tuple(signatures), upstream, counts, index_changes)
 
     def _filters(self, names, *, cached=False):
@@ -242,20 +283,35 @@ class GitRepository:
         if needs_lfs and self._run('lfs', 'version', check=False).returncode:
             raise RepoBlocked('Cần Git LFS cho các asset đã cấu hình; app không bỏ qua bộ lọc.')
 
-    def checkpoint(self, expected_identity=None, *, automatic=False):
-        before = self.scan(automatic=automatic)
+    def checkpoint(self, expected_identity=None, *, automatic=False, initial=None):
+        before = initial if initial is not None else self.scan(automatic=automatic)
         self._guard(before, expected_identity)
         if not before.eligible:
             return before
-        names = sorted({name for change in before.eligible for name in (change.path, change.original) if name})
-        self._large_file_preflight(names)
         time.sleep(self.stability_seconds)
         current = self.scan(automatic=automatic)
         self._guard(current, before.identity)
+        selected = before.eligible
+        deferred = 0
         if current.changes != before.changes or current.signatures != before.signatures:
-            raise FilesChanging('File đang thay đổi; bỏ qua lượt này và kiểm tra lại ở lượt quét tiếp theo.')
+            # Never split an explicit manual selection. For automatic checkpoints,
+            # a path must qualify at BOTH reads, with the same status and signature.
+            old, new = dict(before.signatures), dict(current.signatures)
+            same = set(before.eligible).intersection(current.eligible)
+            selected = [c for c in current.eligible if c in same and all(
+                old.get(name) == new.get(name) for name in (c.path, c.original) if name)]
+            if not automatic or not selected:
+                raise FilesChanging('File đang thay đổi. Sẽ kiểm tra lại.')
+            deferred = len(current.eligible) - len(selected)
+        names = sorted({name for change in selected for name in (change.path, change.original) if name})
+        self._large_file_preflight(names)
         payload = b'\0'.join(os.fsencode(name) for name in names) + b'\0'
-        self._run('--literal-pathspecs', 'add', '-A', '--pathspec-from-file=-', '--pathspec-file-nul', data=payload, timeout=600)
+        try:
+            self._run('--literal-pathspecs', 'add', '-A', '--pathspec-from-file=-', '--pathspec-file-nul', data=payload, timeout=600)
+        except RepoError as error:
+            if 'index.lock' in str(error) and 'File exists' in str(error):
+                raise GitBusy('Git đang giữ index.lock.') from error
+            raise
         # A failed validation/commit deliberately leaves staged data available for review.
         if (self._text('symbolic-ref', '--quiet', '--short', 'HEAD', check=False), self._text('rev-parse', 'HEAD')) != before.identity:
             raise RepoBlocked('HEAD đổi trong khi stage; giữ nguyên index và dừng để kiểm tra.')
@@ -274,7 +330,7 @@ class GitRepository:
         message = staged_message(self._run, self.config.name, before.branch, stamp)
         self._run('-c', 'i18n.commitEncoding=UTF-8', 'commit', '--file=-',
                   data=message.encode('utf-8', errors='backslashreplace'), timeout=600)
-        return self.scan(automatic=automatic)
+        return replace(self.scan(automatic=automatic), deferred=deferred)
 
     def _push_target(self, snapshot):
         remote = self._text('config', '--get', f'branch.{snapshot.branch}.remote', check=False)
@@ -313,16 +369,62 @@ class GitRepository:
         if metadata.get('private') is not True or metadata.get('full_name', '').casefold() != repository.casefold():
             raise RepoBlocked('Push yêu cầu xác nhận repository ở chế độ PRIVATE.')
 
-    def push(self, expected_identity=None):
+    def due_for_push(self, snapshot):
+        counts = snapshot.ahead_behind.split()
+        return (self.config.supports_auto_push and snapshot.branch == 'main'
+                and snapshot.upstream == 'origin/main' and not snapshot.staged
+                and len(counts) == 2 and counts[0].isdecimal()
+                and int(counts[0]) >= PUSH_EVERY and counts[1] == '0')
+
+    def _auto_push_guard(self, snapshot, target):
+        if not self.due_for_push(snapshot) or target != ('origin', 'refs/heads/main', GAF_REMOTE):
+            raise RepoBlocked('Chỉ tự push main của Sub-GameAssetFactory khi đủ 50 commit.')
+        if self._text('remote', 'get-url', 'origin') != GAF_REMOTE:
+            raise RepoBlocked('Remote đọc và ghi không trùng nhau.')
+        hooks = self._text('config', '--path', '--get', 'core.hooksPath', check=False)
+        if not hooks or (self.path / hooks).resolve() != self.path / '.githooks':
+            raise RepoBlocked('Cần kiểm tra đường dẫn hook bảo vệ trước khi tự push.')
+        for name in ('.githooks/pre-commit', '.githooks/pre-push', 'scripts/check_source_policy.py'):
+            local = self.path / name
+            if (not local.is_file() or local.is_symlink() or not local.stat().st_size
+                    or (name.startswith('.githooks/') and not os.access(local, os.X_OK))
+                    or self._run('diff', '--quiet', 'HEAD', '--', name, check=False).returncode
+                    or not self._text('ls-files', '--', name)):
+                raise RepoBlocked(f'Cần kiểm tra file bảo vệ {name}.')
+        old = self._text('rev-parse', '--verify', 'refs/remotes/origin/main')
+        reply = self._run('ls-remote', '--exit-code', '--', GAF_REMOTE, target[1], timeout=20).stdout.split()
+        if not reply or reply[0].decode() != old:
+            raise RepoBlocked('GitHub đã thay đổi. Cần đồng bộ trước khi tự push.')
+        # Include intermediate commits, even if a later commit removed the file.
+        revision = old + '..' + snapshot.head
+        paths = self._run('log', '--format=', '-m', '--no-renames', '--name-only',
+                          '--diff-filter=AMT', '-z', revision).stdout.split(b'\0')
+        names = {os.fsdecode(p) for p in paths if p}
+        if any(value == b'lfs' for cached in (False, True)
+               for value in self._filters(names, cached=cached).values()):
+            raise RepoBlocked('Có đường dẫn LFS trong lịch sử chờ push.')
+        # Preflight the exact range. Git still runs the installed pre-push hook independently.
+        request = f'refs/heads/main {snapshot.head} refs/heads/main {old}\n'.encode()
+        result = subprocess.run([sys.executable, str(self.path / 'scripts/check_source_policy.py'), 'push'],
+                                cwd=self.path, env=git_environment(), input=request, capture_output=True,
+                                creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0), timeout=120)
+        if result.returncode:
+            raise RepoBlocked(redact(result.stderr.decode(errors='replace'))[:1000] or 'Kiểm tra source thất bại.')
+
+    def push(self, expected_identity=None, *, automatic_permit=None):
         snapshot = self.scan()
         self._guard(snapshot, expected_identity)
         target = self._push_target(snapshot)
+        if automatic_permit is not None:
+            self._auto_push_guard(snapshot, target)
         if self.config.require_private:
             self.verify_private(target[2])
         latest = self.scan()
         self._guard(latest, snapshot.identity)
         if self._push_target(latest) != target:
             raise RepoBlocked('Remote vừa thay đổi; đã dừng Push.')
+        if automatic_permit is not None and (not automatic_permit() or not self.due_for_push(latest)):
+            raise RepoBlocked('Đã hủy tự push trước khi gửi.')
         remote, merge, _ = target
         # A captured object ID avoids pushing a different HEAD if an external UI
         # changes branches after our final check. No force and no wildcard refs.

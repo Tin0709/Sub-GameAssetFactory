@@ -78,6 +78,28 @@ class DesktopTests(unittest.TestCase):
     def count(self, index):
         return int(subprocess.check_output(['git', '-C', str(self.configs[index].path), 'rev-list', '--count', 'HEAD']))
 
+    def test_push_toggle_drives_auto_cycle_and_network_failure_preserves_checkpoint(self):
+        app = self.app
+        app.resume_all()
+        repo = app.repositories[0]
+        ui = WebWindow.__new__(WebWindow)
+        ui.app = app
+        flags, anchors = [True, False], [s.identity for s in app.snapshots]
+        with patch.object(repo, 'due_for_push', return_value=True), patch.object(
+                repo, 'push', side_effect=RuntimeError('offline')) as send:
+            app._cycle([0], flags, anchors, app.auto_permits)
+            send.assert_not_called()
+            ui._dispatch({'action': 'push-50', 'enabled': True})
+            self.assertTrue(app.push_permit.is_set())
+            row = app._cycle([0], flags, anchors, app.auto_permits)[0]
+            self.assertFalse(row[3])
+            self.assertIn('offline', row[-1])
+            app._cycle([0], flags, anchors, app.auto_permits)
+            send.assert_called_once()
+            ui._dispatch({'action': 'push-50', 'enabled': False})
+            self.assertFalse(app.push_permit.is_set())
+            self.assertTrue(app.auto_permits[0].is_set())
+
     def test_paused_repository_can_be_refreshed_without_committing(self):
         (self.configs[0].path / 'work.txt').write_text('pending')
         self.now = 10
@@ -85,23 +107,83 @@ class DesktopTests(unittest.TestCase):
         self.wait_idle()
         self.assertEqual(self.count(0), 1)
         self.assertTrue(all(not var.get() for var in self.app.auto_vars))
-        self.assertEqual(self.app.uncommitted_vars[0].get(), 'Chưa commit: 0 file')
+        self.assertEqual(self.app.uncommitted_vars[0].get(), 'Chưa commit: 1 file')
         self.app.refresh_repository(0)
         self.wait_idle()
         self.assertEqual(self.count(0), 1)
         self.assertEqual(self.app.uncommitted_vars[0].get(), 'Chưa commit: 1 file')
 
-    def test_timer_skips_paused_repository_and_waits_after_scan(self):
+    def test_timer_reads_paused_repository_without_writing_and_uses_start_time(self):
         self.app.resume_repositories(('One',))
-        with patch.object(self.app.repositories[1], 'scan') as paused:
+        paused = self.app.repositories[1]
+        with patch.object(paused, 'scan', wraps=paused.scan) as scan, patch.object(paused, 'checkpoint') as write:
             self.now = 10
             self.app.tick()
             self.assertTrue(self.app.busy)
-            self.now = 40
+            self.now = 12
             self.wait_idle()
+            scan.assert_called_once()
+            write.assert_not_called()
+            self.assertEqual(self.app.remaining(), 8)
+
+    def test_lock_retries_only_affected_repo_and_merge_blocks_it(self):
+        repo = self.configs[0].path
+        self.app.resume_all()
+        lock = repo / '.git/index.lock'
+        lock.touch()
+        (repo / 'work.txt').write_text('waiting')
+        (self.configs[1].path / 'work.txt').write_text('ready')
+        self.now = 10
+        self.app.tick()
+        self.wait_idle()
+        self.assertTrue(self.app.auto_vars[0].get())
+        self.assertTrue(lock.exists())
+        self.assertEqual(self.app.remaining(), 2)
+        self.assertEqual([self.count(0), self.count(1)], [1, 2])
+        lock.unlink()
+        self.now = 12
+        self.app.tick()
+        self.wait_idle()
+        self.assertEqual(self.count(0), 2)
+        (repo / '.git/MERGE_HEAD').write_text(self.app.snapshots[0].head + '\n')
+        self.now = 20
+        self.app.tick()
+        self.wait_idle()
+        self.assertEqual([v.get() for v in self.app.auto_vars], [False, True])
+        self.assertIn('MERGE_HEAD', self.app.blocked[0])
+
+    def test_restart_restores_opt_in_but_external_head_needs_review(self):
+        self.app.resume_repositories(('One',))
+        self.app.interval_var.set('16')
+        self.app.apply_interval()
+        self.app.close()
+        self.cleanup_root()
+        self.open_app()
+        self.wait_idle()
+        self.assertEqual([v.get() for v in self.app.auto_vars], [True, False])
+        self.assertEqual(self.app.schedule.interval, 16)
+        self.app.close()
+        self.cleanup_root()
+        subprocess.run(['git', '-C', str(self.configs[0].path), 'commit', '--allow-empty', '-qm', 'external'], check=True)
+        self.open_app()
+        self.wait_idle()
+        self.assertFalse(self.app.auto_vars[0].get())
+        self.assertIn('HEAD', self.app.blocked[0])
+
+    def test_failure_clears_old_counts_and_never_rearms(self):
+        self.app.resume_all()
+        with patch.object(self.app.repositories[0], 'scan', side_effect=OSError('read failed')):
+            self.now = 10
             self.app.tick()
-            self.assertFalse(self.app.busy)
-            paused.assert_not_called()
+            self.wait_idle()
+        self.assertIsNone(self.app.snapshots[0])
+        self.assertEqual(self.app.uncommitted_vars[0].get(), '—')
+        self.now = 20
+        self.app.tick()
+        self.wait_idle()
+        self.assertIsNotNone(self.app.snapshots[0])
+        self.assertFalse(self.app.auto_vars[0].get())
+        self.assertTrue(self.app.auto_vars[1].get())
 
     def test_timer_leaves_confirmation_open_without_starting_scan(self):
         self.app.resume_all()

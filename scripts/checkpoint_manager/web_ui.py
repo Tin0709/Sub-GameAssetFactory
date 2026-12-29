@@ -40,17 +40,17 @@ SIMPLE_ACTIONS = {'godot', 'mechanic-lab', 'map-and-gameplay', 'the-creek', 'bui
 REPO_NAMES = {'gaf': 'GameAssetFactory', 'tacz': 'TaCZ Research'}
 
 
-def valid_action(data):
+def valid_action(data, names=None):
     if not isinstance(data, dict) or not isinstance(data.get('action'), str):
         return False
     action = data['action']
     fields = set(data) - {'action'}
-    if action == 'mcp-auto':
+    if action in {'mcp-auto', 'push-50'}:
         return fields == {'enabled'} and type(data['enabled']) is bool
     if action in SIMPLE_ACTIONS or action in GODOT_COPY_ACTIONS:
         return not fields
     if action in REPO_ACTIONS | {'toggle'}:
-        if data.get('repo') not in REPO_NAMES.values():
+        if data.get('repo') not in (REPO_NAMES.values() if names is None else names):
             return False
         if action == 'toggle':
             return fields == {'repo', 'enabled'} and type(data['enabled']) is bool
@@ -67,7 +67,7 @@ def valid_action(data):
 
 
 class LocalUI:
-    def __init__(self):
+    def __init__(self, names=None):
         self.token = secrets.token_urlsafe(32)
         self.actions = queue.Queue(maxsize=24)
         self._state = b'{}'
@@ -129,7 +129,7 @@ class LocalUI:
                     if not 0 < size <= 4096:
                         return self._reply(400)
                     data = json.loads(self.rfile.read(size))
-                    if not valid_action(data):
+                    if not valid_action(data, names):
                         return self._reply(400)
                 except (ValueError, OSError, RecursionError):
                     return self._reply(400)
@@ -226,7 +226,7 @@ class WebWindow:
         self.godot_ready = self._godot_available()
         self.profile = tempfile.TemporaryDirectory(dir=app.state_dir, prefix='liquid-glass-', ignore_cleanup_errors=True)
         try:
-            self.ui = LocalUI()
+            self.ui = LocalUI(tuple(config.name for config in app.configs))
         except OSError:
             self.profile.cleanup()
             raise
@@ -303,13 +303,17 @@ class WebWindow:
         repos = {}
         keys = {name: key for key, name in REPO_NAMES.items()}
         for index, config in enumerate(app.configs):
-            if config.name not in keys:
-                continue
-            key, snapshot = keys[config.name], app.snapshots[index]
+            key, snapshot = keys.get(config.name, f'worktree-{index}'), app.snapshots[index]
             ahead, behind = None, None
             if snapshot and len(counts := snapshot.ahead_behind.split()) == 2 and all(n.isdecimal() for n in counts):
                 ahead, behind = map(int, counts)
-            repos[key] = dict(path=str(config.path), enabled=app.auto_vars[index].get(),
+            remote, outdated = app.remote_probe.label(app.repositories[index], snapshot)
+            repos[key] = dict(autoPush=app.push_enabled.get() if config.supports_auto_push else None,
+                              pushNote=app.push_note if config.supports_auto_push else '',
+                              name=config.name, path=str(config.path), enabled=app.auto_vars[index].get(),
+                              scanned=app.scanned[index], elapsed=app.duration[index],
+                              remote=remote, outdated=outdated, retry=app.retry_reason[index],
+                              wait=max(0, int(app.retry_at[index] - app.clock() + .99)),
                               issue=app.repo_issues[index], message=app.repo_text[index].get(),
                               branch=app.branch_vars[index].get(), head=app.head_detail_vars[index].get(),
                               upstream=app.upstream_detail_vars[index].get(), checkpoint=app.last_checkpoint[index],
@@ -321,7 +325,7 @@ class WebWindow:
         gameplay = app.gameplay_process
         godot = dict(available=self.godot_ready, running=gameplay is not None and gameplay.poll() is None)
         return dict(theme=self.theme, interval=app.schedule.interval, busy=app.busy,
-                    remaining=max(0, round(app.schedule.last + app.schedule.interval - app.clock())),
+                    remaining=round(app.remaining()),
                     repos=repos, logs=list(app.recent_log), notice=app.notifications.state, godot=godot,
                     dialog=app.dialog.state, bridge=dict(label=bridge.label, detail=bridge.detail,
                                                         connected=bridge.connected, starting=app.bridge_starting,
@@ -348,6 +352,8 @@ class WebWindow:
                   'check-mcp': app.refresh_blender, 'all-on': app.resume_all, 'all-off': app.pause_all}
         if action in simple:
             simple[action]()
+        elif action == 'push-50':
+            app.toggle_push(data['enabled'])
         elif action == 'mcp-auto':
             app.set_mcp_auto(data['enabled'])
         elif action == 'refresh':

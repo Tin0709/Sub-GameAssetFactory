@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Read staged Git objects; never stage, migrate, or edit repository content."""
 import argparse
+import io
 import os
 from pathlib import Path
 import re
@@ -53,13 +54,29 @@ def inspect_staged(repo):
     filters = {attributes[i]: attributes[i + 2] for i in range(0, len(attributes) - 1, 3)}
     metadata = git(repo, "cat-file", "--batch-check=%(objectname) %(objecttype) %(objectsize)",
                    data=b"\n".join(oid for _, oid in entries) + b"\n").splitlines()
+    if len(metadata) != len(entries):
+        raise RuntimeError("Incomplete Git object metadata")
+    small = list(dict.fromkeys(row.split()[0] for row in metadata
+                               if len(row.split()) == 3 and int(row.split()[2]) <= 1024))
+    contents = {}
+    if small:
+        stream = io.BytesIO(git(repo, "cat-file", "--batch", data=b"\n".join(small) + b"\n"))
+        for oid in small:
+            actual, kind, size = stream.readline().split()
+            if actual != oid or kind != b"blob" or not 0 <= int(size) <= 1024:
+                raise RuntimeError("Unexpected small Git blob")
+            contents[oid] = stream.read(int(size))
+            if len(contents[oid]) != int(size) or stream.read(1) != b"\n":
+                raise RuntimeError("Incomplete Git blob")
     issues = []
     for (path, oid), row in zip(entries, metadata):
-        _, kind, size = row.split()
-        if kind != b"blob":
+        actual, kind, size = row.split()
+        if actual != oid or kind != b"blob":
             raise RuntimeError("Expected a staged blob for " + repr(os.fsdecode(path)))
         size = int(size)
-        content = git(repo, "cat-file", "blob", oid.decode()) if size <= 1024 else b""
+        content = contents.get(oid, b"")
+        if size <= 1024 and (oid not in contents or len(content) != size):
+            raise RuntimeError("Missing Git blob")
         pointer = LFS_POINTER.fullmatch(content) is not None
         lfs = filters.get(path) == b"lfs"
         name = repr(os.fsdecode(path))

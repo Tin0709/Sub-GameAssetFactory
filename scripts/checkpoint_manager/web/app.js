@@ -79,27 +79,67 @@ function showLog(logs) {
 }
 
 function renderRepositories(repos, busy) {
-  for (const card of $$('.repo-card')) {
-    const info = repos[card.dataset.repo];
-    if (!info) continue;
+  for (const [key, info] of Object.entries(repos)) {
+    let card = $$('.repo-card').find(el => el.dataset.repo === key);
+    if (!card) {
+      card = $('.repo-card[data-repo="gaf"]').cloneNode(true);
+      card.dataset.repo = key;
+      card.dataset.repoName = info.name;
+      card.querySelector('.repo-name').textContent = info.name;
+      card.querySelector('details').open = false;
+      card.querySelector('[data-push-row]')?.remove();
+      card.querySelector('[data-push-note]')?.remove();
+      const refresh = card.querySelector('[data-action="repo-refresh"]');
+      refresh.title = 'Làm mới ' + info.name;
+      refresh.setAttribute('aria-label', refresh.title);
+      card.querySelector('input').setAttribute('aria-label', 'Tự động commit ' + info.name);
+      $('.repo-grid').append(card);
+    }
+    if (!card.querySelector('[data-scan]')) {
+      const line = document.createElement('div');
+      line.className = 'detail-line';
+      line.dataset.scan = '';
+      card.querySelector('.repo-details').append(line);
+    }
+    if (info.autoPush !== null) {
+      if (!card.querySelector('[data-push-row]')) {
+        const row = card.querySelector('.toggle-row').cloneNode(true);
+        row.dataset.pushRow = '';
+        row.querySelector('span').textContent = 'Tự push main mỗi 50 commit';
+        row.querySelector('input').setAttribute('aria-label', 'Tự push main mỗi 50 commit');
+        const note = document.createElement('div');
+        note.dataset.pushNote = '';
+        note.className = 'repo-sync';
+        card.querySelector('.repo-details').append(row, note);
+      }
+      const pushToggle = card.querySelector('[data-push-row] input');
+      pushToggle.checked = info.autoPush;
+      pushToggle.disabled = false;
+      card.querySelector('[data-push-note]').textContent = info.pushNote ||
+        (info.autoPush ? 'Chỉ chạy khi bật tự commit trên main.' : 'Chỉ push thủ công.');
+    }
     const toggle = card.querySelector('input[type=checkbox]');
     toggle.checked = info.enabled;
-    toggle.disabled = info.changed === null;
+    toggle.disabled = !info.enabled && (info.changed === null || info.staged || info.branch === 'DETACHED');
     const status = card.querySelector('[data-state]');
     status.className = 'state-label' + (info.issue ? ' alert' : info.enabled ? '' : ' off');
-    status.textContent = info.issue ? 'Cần kiểm tra' : info.enabled ? 'Tự commit đang bật' :
+    status.textContent = info.issue ? 'Cần kiểm tra · ' + info.message.split('   ').pop().slice(0, 95) :
+      info.retry ? info.retry + ' · Thử lại sau ' + info.wait + 's' : info.enabled ? 'Tự commit đang bật' :
       info.changed === null ? 'Chưa quét' : 'Đã tạm dừng';
     status.title = info.message;
     const branch = card.querySelector('.branch');
     branch.textContent = branch.title = info.branch;
     const metrics = card.querySelectorAll('.repo-metric strong');
-    for (const [index, value] of [info.changed, info.ahead].entries()) {
+    for (const [index, value] of [info.changed, info.outdated ? null : info.ahead].entries()) {
       metrics[index].textContent = value ?? '—';
       metrics[index].classList.toggle('warn', value > 0);
     }
     card.querySelector('.repo-sync').textContent =
-      (info.behind === null ? 'GitHub chưa có dữ liệu so sánh' : 'GitHub thêm ' + info.behind + ' commit') +
-      (info.checkpoint === '—' ? ' · Chưa có checkpoint' : ' · Checkpoint ' + info.checkpoint);
+      (info.changed === null ? 'Chưa có số liệu' : info.outdated ? 'GitHub đã đổi · cần đồng bộ' :
+        info.behind === null ? 'Chưa có upstream' : 'Upstream thêm ' + info.behind + ' commit') +
+      (info.checkpoint === '—' ? '' : ' · Checkpoint ' + info.checkpoint);
+    card.querySelector('[data-scan]').textContent = 'Quét ' + info.scanned + ' · ' + info.elapsed + ' ms' +
+      (info.remote ? ' · ' + info.remote : '');
     card.querySelector('.path-block').textContent = info.path;
     const details = [info.branch, info.head, info.upstream,
       info.eligible === null ? '—' : info.eligible + ' / ' + info.ignored,
@@ -107,8 +147,8 @@ function renderRepositories(repos, busy) {
     card.querySelectorAll('.detail-line b').forEach((node, index) => { node.textContent = details[index]; });
     card.querySelector('[data-action="repo-refresh"]').disabled = busy;
     card.querySelector('[data-action="changes"]').disabled = busy;
-    card.querySelector('[data-action="commit"]').disabled = busy || !info.changed;
-    card.querySelector('[data-action="push"]').disabled = busy || info.changed === null || info.ahead === 0;
+    card.querySelector('[data-action="commit"]').disabled = busy || !info.changed || info.staged || info.branch === 'DETACHED';
+    card.querySelector('[data-action="push"]').disabled = busy || !info.ahead || info.outdated || info.staged || info.behind > 0;
   }
 }
 
@@ -145,13 +185,20 @@ function render(state) {
   renderRepositories(state.repos, state.busy);
   const repos = Object.values(state.repos);
   const enabled = repos.filter(repo => repo.enabled).length;
-  $('#next-scan').textContent = state.busy || !enabled ? '—' : state.remaining;
+  $('.nav-count').textContent = repos.length;
+  $('.hero-meta span').lastChild.textContent = repos.length + ' thư mục';
+  $('#next-scan').textContent = state.busy ? '—' : state.remaining;
   const issues = repos.filter(repo => repo.issue).length;
   const total = name => repos.every(repo => repo[name] !== null) ? repos.reduce((sum, repo) => sum + repo[name], 0) : '—';
   $('#stat-enabled').textContent = enabled + '/' + repos.length;
   $('#stat-files').textContent = total('changed');
-  $('#stat-ahead').textContent = total('ahead');
-  $('#sidebar-count').textContent = enabled + '/' + repos.length + ' repos';
+  const known = repos.filter(repo => repo.ahead !== null && !repo.outdated);
+  $('#stat-ahead').textContent = known.length ? known.reduce((n, repo) => n + repo.ahead, 0) : '—';
+  $('#stat-ahead + small').textContent = 'trên ' + known.length + '/' + repos.length + ' thư mục';
+  $('#stat-files + small').textContent = 'trên ' + repos.length + ' thư mục';
+  $('#sidebar-count').textContent = enabled + '/' + repos.length + ' thư mục';
+  $('.sidebar-footnote').lastChild.textContent = state.repos.gaf?.autoPush && state.repos.gaf.enabled ?
+    ' đang bật. Tự push main mỗi 50 commit.' : ' đang bật. Push thủ công.';
   $('#sidebar-progress').style.width = (repos.length ? 100 * enabled / repos.length : 0) + '%';
   $('.sidebar-bottom .status-light').classList.toggle('warn', !enabled);
   const systems = $$('.system-item');
@@ -234,11 +281,11 @@ $('#mcp-auto').addEventListener('change', async event => {
     input.disabled = false;
   }
 });
-for (const input of $$('.repo-card input[type=checkbox]')) {
-  input.addEventListener('change', () => send('toggle', {
-    repo: input.closest('.repo-card').dataset.repoName, enabled: input.checked
-  }));
-}
+$('.repo-grid').addEventListener('change', event => {
+  const input = event.target.closest('input[type=checkbox]');
+  if (input?.closest('[data-push-row]')) send('push-50', {enabled: input.checked});
+  else if (input) send('toggle', {repo: input.closest('.repo-card').dataset.repoName, enabled: input.checked});
+});
 for (const button of $$('[data-filter]')) {
   button.addEventListener('click', () => {
     logFilter = button.dataset.filter;
@@ -249,8 +296,9 @@ for (const button of $$('[data-filter]')) {
 for (const link of $$('[data-nav]')) {
   link.addEventListener('click', () => $$('[data-nav]').forEach(item => item.classList.toggle('active', item === link)));
 }
-for (const button of $$('[data-action]')) {
-  button.addEventListener('click', async () => {
+document.addEventListener('click', async event => {
+    const button = event.target.closest('[data-action]');
+    if (!button || button.disabled) return;
     const action = button.dataset.action;
     if (action === 'settings') {
       $('#scan-seconds').value = current?.interval ?? 10;
@@ -269,6 +317,5 @@ for (const button of $$('[data-action]')) {
       const repo = button.closest('.repo-card')?.dataset.repoName;
       await send(action, repo ? {repo} : {});
     }
-  });
-}
+});
 poll();

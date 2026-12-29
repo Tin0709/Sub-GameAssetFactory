@@ -1,5 +1,7 @@
-"""A visible desktop UI. Opening the app never enables Git writes."""
+"""A visible desktop UI. Only opted-in working copies can create checkpoints."""
 from collections import deque
+from concurrent.futures import ThreadPoolExecutor
+from dataclasses import replace
 from datetime import datetime
 import json
 import logging
@@ -16,8 +18,9 @@ import tkinter as tk
 from dev import ROOT, SCENES, find_tool, godot_command
 from .ui_widgets import InAppDialog, Notifications
 from .layout import build_layout
+from .remote_probe import RemoteProbe
 
-from .core import AutoSchedule, FilesChanging, GitRepository, RepoBlocked, RepoConfig, redact
+from .core import AutoSchedule, FilesChanging, GAF_REMOTE, GitBusy, GitRepository, RepoBlocked, RepoConfig, RepoError, redact
 from .blender_bridge import BlenderBridge, BridgeMonitor, BridgeStatus
 from .mcp_auto import AutoConnect
 from .blender_views import BlenderViewLauncher, VIEW_LABELS
@@ -118,12 +121,30 @@ class CheckpointApp:
             settings = json.loads((self.state_dir / 'settings.json').read_text(encoding='utf-8'))
             interval = min(3600, max(10, int(settings.get('interval_seconds', 10))))
         except (OSError, ValueError, TypeError, AttributeError):
-            interval = 10
+            interval, settings = 10, {}
+        if not isinstance(settings.get('repositories', {}), dict):
+            settings = {}
+        self.settings = settings
+        self.restore_saved = not start_auto and 'repositories' in settings
+        self.remote_probe = RemoteProbe()
+        self.scanned = ['—'] * len(configs)
+        self.duration = [0] * len(configs)
+        self.retry_at = [0.] * len(configs)
+        self.attempts = [0] * len(configs)
+        self.retry_reason = [''] * len(configs)
+        self.blocked = [''] * len(configs)
         self.schedule = AutoSchedule(interval, now=clock())
         self.repositories = [GitRepository(config) for config in self.configs]
         self.snapshots = [None] * len(configs)
         self.last_checkpoint = ['—'] * len(configs)
         self.auto_vars = [tk.BooleanVar(root, False) for _ in configs]
+        # Machine-local opt-in, never inherited by linked worktrees or private repos.
+        self.push_enabled = tk.BooleanVar(root, settings.get('gaf_push_50') is True)
+        self.push_permit = threading.Event()
+        if self.push_enabled.get():
+            self.push_permit.set()
+        self.push_retry = 0.
+        self.push_note = ''
         self.auto_toggles = []
         self.auto_permits = [threading.Event() for _ in configs]
         self.repo_text = [tk.StringVar(root, 'Đang đọc trạng thái…') for _ in configs]
@@ -147,7 +168,7 @@ class CheckpointApp:
         self.mode_var = tk.StringVar(root, 'ĐÃ TẠM DỪNG • Kiểm tra thay đổi trước khi bật tự commit')
         self.countdown_var = tk.StringVar(root, f'Chu kỳ quét: {interval}s • Chỉ commit khi bạn bật Tự commit')
         self.busy, self.closed, self.closing = False, False, False
-        self.auto_start_pending = start_auto
+        self.auto_start_pending = start_auto or (('__restore__',) if self.restore_saved else False)
         self.events = queue.Queue()
         self.after_ids = {}
         self.action_buttons = []
@@ -189,7 +210,7 @@ class CheckpointApp:
                     self.log(f'Blender MCP: {error}')
         self.bridge_monitor = BridgeMonitor(bridge)
         root.protocol('WM_DELETE_WINDOW', self.close)
-        self.log('App đã mở ở trạng thái tạm dừng. Bật tự commit khi bạn đã sẵn sàng; Push luôn thủ công.')
+        self.log('Đang đọc từng thư mục để khôi phục tự commit.')
         self.log('Tạm dừng tất cả trước khi session khác hoặc bạn tự chạy lệnh Git. App không khóa các công cụ Git khác.')
         self.refresh_startup()
         self.after_ids['poll'] = root.after(100, self._poll)
@@ -237,56 +258,195 @@ class CheckpointApp:
         return True
 
     def _cycle(self, indices, auto_flags, anchors, permits=None, *, automatic=True):
-        rows = []
-        for index in indices:
-            repository = self.repositories[index]
+        # Read concurrently, but allow only one writer at a time. No Tk calls on workers.
+        def read(index):
+            started = time.monotonic()
             try:
-                if permits is not None and not permits[index].is_set():
-                    continue
-                before = repository.scan(automatic=automatic)
-                allowed = auto_flags[index] and (permits is None or permits[index].is_set())
-                after = repository.checkpoint(expected_identity=anchors[index], automatic=automatic) if allowed else before
-                changed = after.head != before.head
-                rows.append((index, after, f'Checkpoint {after.head[:8]}' if changed else '', False, changed))
-            except FilesChanging as error:
-                rows.append((index, None, str(error), False, False))
+                snapshot = self.repositories[index].scan(automatic=automatic)
+                return snapshot, None, time.monotonic() - started
             except Exception as error:
-                rows.append((index, None, redact(str(error)), True, False))
+                return None, error, time.monotonic() - started
+
+        rows = []
+        with ThreadPoolExecutor(max_workers=4, thread_name_prefix='devdock-read') as pool:
+            scans = {i: pool.submit(read, i) for i in indices}
+            for index, future in scans.items():
+                repository = self.repositories[index]
+                before, error, read_seconds = future.result()
+                started = time.monotonic()
+                snap, message, disable, committed, retry = before, '', False, False, False
+                allowed = auto_flags[index] and (permits is None or permits[index].is_set())
+                try:
+                    if error:
+                        raise error
+                    if allowed:
+                        snap = repository.checkpoint(expected_identity=anchors[index],
+                                                     automatic=automatic, initial=before)
+                        committed = snap.head != before.head
+                        if committed:
+                            message = f'Checkpoint {snap.head[:8]}'
+                        if snap.deferred:
+                            message += f' · Còn {snap.deferred} file đang ghi.'
+                            retry = True
+                except (GitBusy, FilesChanging) as exc:
+                    message = str(exc)
+                    retry = automatic and allowed
+                    # A manual request is never converted to an automatic retry.
+                except Exception as exc:
+                    message, disable = redact(str(exc)), True
+                    if before is not None:
+                        # A failed hook can leave staged work. Display its real state.
+                        try:
+                            snap = repository.scan(automatic=True)
+                        except Exception:
+                            snap = None
+                push_note = None
+                if (automatic and allowed and not disable and (committed or not retry) and snap and permits
+                        and self.push_permit.is_set() and permits[index].is_set()
+                        and repository.due_for_push(snap) and time.monotonic() >= self.push_retry):
+                    # A remote failure must never disable local checkpoints or spin each tick.
+                    def permitted():
+                        return self.push_permit.is_set() and permits[index].is_set()
+                    try:
+                        report = repository.push(expected_identity=snap.identity, automatic_permit=permitted)
+                        push_note = 'Đã tự push ' + snap.head[:8]
+                        self.push_retry = 0.
+                        message = (message + ' · ' if message else '') + push_note + ' · ' + report
+                        try:
+                            updated = repository.scan(automatic=True)
+                            if updated.identity != snap.identity or updated.staged:
+                                disable = True
+                                message += ' · HEAD hoặc index thay đổi trong lúc push. Kiểm tra trước khi bật lại.'
+                            snap = updated
+                        except Exception as read_error:
+                            message += ' · Chưa đọc lại được trạng thái: ' + redact(str(read_error))
+                            snap, disable = None, True
+                    except Exception as exc:
+                        self.push_retry = time.monotonic() + 180
+                        push_note = 'Tự push tạm dừng · ' + redact(str(exc))[:280]
+                        message = (message + ' · ' if message else '') + push_note
+                elapsed = round((read_seconds + time.monotonic() - started) * 1000)
+                rows.append((index, snap, message, disable, committed, retry, elapsed, push_note))
         return rows
 
     def _anchors(self):
-        return [snapshot.identity if snapshot else None for snapshot in self.snapshots]
+        return [s.identity if s else None for s in self.snapshots]
 
     def refresh(self, indices=None):
         indices = tuple(range(len(self.configs))) if indices is None else tuple(indices)
-        self._submit(lambda: self._cycle(indices, [False] * len(self.configs), self._anchors()), indices=indices)
+        anchors = self._anchors()
+        self._submit(lambda: self._cycle(indices, [False] * len(self.configs), anchors), indices=indices)
 
     def refresh_startup(self):
-        # Populate every configured card before applying the requested auto-commit selection.
         self.refresh()
 
     def refresh_repository(self, index):
         self.refresh([index])
 
+    def remaining(self):
+        now = self.clock()
+        due = [self.schedule.last + self.schedule.interval]
+        due.extend(at for i, at in enumerate(self.retry_at) if at and self.auto_permits[i].is_set())
+        return max(0, min(due) - now)
+
     def tick(self):
         if self.closed or self.closing:
             return
         now = self.clock()
-        flags = [variable.get() for variable in self.auto_vars]
-        indices = [index for index, enabled in enumerate(flags) if enabled]
-        remaining = max(0, self.schedule.last + self.schedule.interval - now)
-        status = ('Đang thực hiện thao tác Git…' if self.busy else
-                  f'Lượt quét tiếp theo: {remaining:.0f}s' if indices else 'Đã tạm dừng quét tự động')
-        self.countdown_var.set(status + ' • Số commit dựa trên lần đồng bộ GitHub gần nhất')
-        if indices and self.schedule.due(now) and not self.busy and not self.dialog.active:
-            anchors = self._anchors()
-            self._submit(lambda: self._cycle(indices, flags, anchors, self.auto_permits),
-                         kind='auto_cycle', indices=indices)
+        for i, deadline in enumerate(self.retry_at):
+            snap = self.snapshots[i]
+            remote, stale = self.remote_probe.label(self.repositories[i], snap)
+            if remote:
+                counts = snap.ahead_behind.split()
+                if stale:
+                    self.pending_push_vars[i].set('Chưa push: —')
+                self.remote_extra_vars[i].set(remote if stale or len(counts) != 2 else f'+{counts[1]} · {remote}')
+            if deadline:
+                self.repo_text[i].set(f'{self.retry_reason[i]} · Thử lại sau {max(0, int(deadline - now + .99))}s')
+        status = 'Đang thực hiện thao tác Git…' if self.busy else f'Lượt quét tiếp theo: {self.remaining():.0f}s'
+        self.countdown_var.set(status)
+        if self.busy or self.dialog.active:
+            return
+        full = self.schedule.due(now)
+        indices = [i for i in range(len(self.configs)) if full or (self.retry_at[i] and now >= self.retry_at[i])]
+        if not indices:
+            return
+        flags = [v.get() and now >= self.retry_at[i] for i, v in enumerate(self.auto_vars)]
+        anchors = self._anchors()
+        if self._submit(lambda: self._cycle(indices, flags, anchors, self.auto_permits),
+                        kind='auto_cycle', indices=indices) and full:
+            self.schedule.consume(now)
 
     def _heartbeat(self):
         if not self.closed:
             self.tick()
-            self.after_ids['heartbeat'] = self.root.after(1000, self._heartbeat)
+            self.after_ids['heartbeat'] = self.root.after(500, self._heartbeat)
+
+    def _record(self, index, snapshot, message, disable, committed, retry=False, elapsed=None, push_note=None, *, kind):
+        if self.configs[index].supports_auto_push:
+            if push_note is not None:
+                self.push_note = push_note
+            elif kind == 'push_result' or (snapshot and not self.repositories[index].due_for_push(snapshot)):
+                self.push_note = ''
+        enabled = self.auto_vars[index].get()
+        previous = self.snapshots[index]
+        # A read-only refresh must not silently authorize an external HEAD change.
+        if enabled and snapshot and previous and not committed and not disable:
+            if snapshot.identity != previous.identity or snapshot.staged:
+                disable, retry = True, False
+                message = ('Đã có file staged. Kiểm tra index trước khi bật lại.' if snapshot.staged else
+                           'Nhánh hoặc HEAD đã đổi ngoài app. Kiểm tra trước khi bật lại.')
+        if disable:
+            self.auto_vars[index].set(False)
+            self.auto_permits[index].clear()
+            self._reset_retry(index)
+            self.blocked[index] = message
+            if enabled or self.closing:
+                self._save_settings(disable=index)
+        elif retry and enabled:
+            self.attempts[index] += 1
+            delay = min(30, 2 ** min(self.attempts[index], 5))
+            self.retry_at[index] = self.clock() + delay
+            self.retry_reason[index] = message
+        elif committed or (kind == 'auto_cycle' and self.clock() >= self.retry_at[index]):
+            self._reset_retry(index)
+        if elapsed is not None:
+            self.duration[index] = elapsed
+        if snapshot is None:
+            self.snapshots[index] = None
+            for var in (self.uncommitted_vars, self.pending_push_vars, self.remote_extra_vars,
+                        self.branch_vars, self.head_detail_vars, self.upstream_detail_vars, self.counts_detail_vars):
+                var[index].set('—')
+        else:
+            self.scanned[index] = datetime.now().strftime('%H:%M:%S')
+            self.snapshots[index] = snapshot
+            self.remote_probe.observe(self.repositories[index], snapshot, refresh=bool(push_note) or kind in {'result', 'push_result'})
+            if committed:
+                self.last_checkpoint[index] = self.scanned[index]
+            excluded = len(snapshot.changes) - len(snapshot.eligible)
+            counts = snapshot.ahead_behind.split()
+            known = len(counts) == 2 and all(value.isdecimal() for value in counts)
+            self.uncommitted_vars[index].set(f'Chưa commit: {len(snapshot.changes)} file')
+            self.pending_push_vars[index].set(f'Chưa push: {counts[0]} commit' if known else 'Chưa push: —')
+            self.remote_extra_vars[index].set(f'Upstream thêm: {counts[1]} commit' if known else 'Chưa có đối chiếu')
+            self.pending_push_labels[index].set_kind('warn' if known and int(counts[0]) else 'success' if known else 'neutral')
+            self.uncommitted_labels[index].set_kind('warn' if snapshot.changes else 'success')
+            self.branch_vars[index].set(snapshot.branch or 'DETACHED')
+            self.head_detail_vars[index].set(snapshot.head[:8])
+            self.upstream_detail_vars[index].set(snapshot.upstream or 'chưa có')
+            self.checkpoint_detail_vars[index].set(self.last_checkpoint[index])
+            self.counts_detail_vars[index].set(f'Hợp lệ: {len(snapshot.eligible)} file   |   Bỏ qua: {excluded}   |   Đã stage: {"có" if snapshot.staged else "không"}')
+        issue = self.blocked[index] or ('Đã có file staged. Kiểm tra index.' if snapshot and snapshot.staged else '')
+        self.repo_issues[index] = bool(issue)
+        detail = issue or self.retry_reason[index]
+        self.repo_text[index].set(f'Quét {self.scanned[index]} · {self.duration[index]} ms   {detail}')
+        if message and (committed or message != self.last_issue_messages[index]):
+            self.log(f'{self.configs[index].name}: {message}')
+            if disable or kind in {'manual_commit', 'push_result'}:
+                self.notifications.show(self.configs[index].name, message, kind='error' if disable else 'info')
+        self.last_issue_messages[index] = detail
+        if committed and snapshot and not disable and (enabled or self.closing):
+            self._save_settings(completed=index)
 
     def _poll(self):
         if self.closed:
@@ -298,63 +458,92 @@ class CheckpointApp:
             pass
         else:
             self.busy = False
-            self.schedule.consume(self.clock())
             if kind == 'error':
                 for index in self.busy_indices:
-                    self.repo_issues[index] = True
-                self.pause_all()
-                self.log('LỖI: ' + value)
-                self.notifications.show('Cần kiểm tra', value, kind='error')
+                    self._record(index, None, value, True, False, kind=kind)
             elif kind == 'details':
                 title, text = value
                 self.dialog.show_details(title, text)
             else:
-                for index, snapshot, message, disable, committed in value:
-                    if disable:
-                        self.repo_issues[index] = True
-                        self.auto_vars[index].set(False)
-                        self.auto_permits[index].clear()
-                        self.repo_text[index].set('Cần kiểm tra: ' + message[:400])
-                        if message != self.last_issue_messages[index]:
-                            self.repo_sections[index].set_expanded(True)
-                            self.notifications.show(self.configs[index].name, message, kind='error')
-                            self.last_issue_messages[index] = message
-                    if snapshot:
-                        self.repo_issues[index] = snapshot.staged
-                        self.snapshots[index] = snapshot
-                        if committed:
-                            self.last_checkpoint[index] = datetime.now().strftime('%H:%M:%S')
-                        excluded = len(snapshot.changes) - len(snapshot.eligible)
-                        counts = snapshot.ahead_behind.split()
-                        known = len(counts) == 2 and all(value.isdecimal() for value in counts)
-                        self.uncommitted_vars[index].set(f'Chưa commit: {len(snapshot.changes)} file')
-                        self.pending_push_vars[index].set(f'Chưa push: {counts[0]} commit' if known else 'Chưa push: chưa xác định')
-                        self.remote_extra_vars[index].set(f'GitHub có thêm: {counts[1]} commit' if known else 'GitHub: chưa có dữ liệu so sánh')
-                        self.pending_push_labels[index].set_kind('warn' if known and int(counts[0]) else 'success' if known else 'neutral')
-                        self.uncommitted_labels[index].set_kind('warn' if snapshot.changes else 'success')
-                        self.branch_vars[index].set(snapshot.branch or 'DETACHED')
-                        self.head_detail_vars[index].set(snapshot.head[:8])
-                        self.upstream_detail_vars[index].set(snapshot.upstream or 'chưa có')
-                        self.checkpoint_detail_vars[index].set(self.last_checkpoint[index])
-                        self.counts_detail_vars[index].set(f'Hợp lệ: {len(snapshot.eligible)} file   |   Bỏ qua: {excluded}   |   Đã stage: {"có" if snapshot.staged else "không"}')
-                        self.repo_text[index].set('File đã stage được giữ nguyên; tạm dừng tự commit để bạn kiểm tra.' if snapshot.staged else '')
-                        self.last_issue_messages[index] = ''
-                    if message:
-                        self.log(f'{self.configs[index].name}: {message}')
-                        if not disable and kind in {'manual_commit', 'push_result'}:
-                            self.notifications.show(self.configs[index].name, message)
+                for row in value:
+                    self._record(*row, kind=kind)
             self._update_mode()
             if kind == 'result' and self.auto_start_pending and not self.closing:
                 requested = self.auto_start_pending
                 self.auto_start_pending = False
-                if requested is True:
-                    self.resume_all()
-                else:
-                    self.resume_repositories(requested)
+                self._restore(requested)
             if self.closing:
                 self._destroy()
                 return
         self.after_ids['poll'] = self.root.after(100, self._poll)
+
+    def toggle_push(self, enabled):
+        previous = self.push_permit.is_set()
+        self.push_enabled.set(enabled)
+        if not self._save_settings():
+            self.push_enabled.set(previous)
+            return
+        if enabled:
+            self.push_permit.set()
+        else:
+            self.push_permit.clear()
+        self.push_note = ''
+        self.push_retry = 0.
+        self.log('GameAssetFactory: ' + ('Tự push main mỗi 50 commit khi bật tự commit.' if enabled else 'Chỉ push thủ công.'))
+
+    def _reset_retry(self, i):
+        self.retry_at[i] = self.attempts[i] = 0
+        self.retry_reason[i] = ''
+
+    def _save_settings(self, seconds=None, disable=None, completed=None):
+        if self.closing and disable is None and completed is None:
+            return False
+        path = self.state_dir / 'settings.json'
+        temporary = path.with_suffix('.tmp')
+        prefs = dict(self.settings.get('repositories', {}))
+        for i, repo in enumerate(self.repositories):
+            key = str(repo.path)
+            if self.closing and i != disable:
+                if i == completed and prefs.get(key, {}).get('enabled'):
+                    prefs[key] = dict(enabled=True, branch=self.snapshots[i].branch, head=self.snapshots[i].head)
+                continue
+            snap = self.snapshots[i]
+            if self.auto_vars[i].get() and snap and i != disable:
+                prefs[key] = dict(enabled=True, branch=snap.branch, head=snap.head)
+            else:
+                prefs[key] = dict(enabled=False)
+        values = dict(self.settings, gaf_push_50=self.push_enabled.get(), interval_seconds=seconds or self.schedule.interval, repositories=prefs)
+        try:
+            temporary.write_text(json.dumps(values, ensure_ascii=False), encoding='utf-8')
+            temporary.replace(path)
+        except OSError as error:
+            self.notifications.show('Không lưu được thiết lập', redact(str(error)), kind='error')
+            return False
+        self.settings = values
+        return True
+
+    def _restore(self, requested):
+        if requested is True:
+            self.resume_all()
+            return
+        names = set(requested)
+        if self.restore_saved:
+            for i, repo in enumerate(self.repositories):
+                saved = self.settings.get('repositories', {}).get(str(repo.path))
+                if not isinstance(saved, dict):
+                    continue
+                names.discard(repo.config.name)
+                if saved.get('enabled') is True:
+                    snap = self.snapshots[i]
+                    if snap and snap.identity == (saved.get('branch'), saved.get('head')) and not snap.staged:
+                        names.add(repo.config.name)
+                    elif snap:
+                        reason = 'HEAD, nhánh hoặc index đã đổi khi đóng app. Kiểm tra rồi bật lại.'
+                        self.blocked[i] = reason
+                        self.repo_issues[i] = True
+                        self.repo_text[i].set(reason)
+                        self.log(f'{repo.config.name}: {reason}')
+        self.resume_repositories(names)
 
     def apply_interval(self):
         try:
@@ -364,13 +553,7 @@ class CheckpointApp:
         except ValueError:
             self.notifications.show('Khoảng quét không hợp lệ', 'Chọn số giây từ 10 đến 3600.', kind='error')
             return
-        path = self.state_dir / 'settings.json'
-        temporary = path.with_suffix('.tmp')
-        try:
-            temporary.write_text(json.dumps({'interval_seconds': seconds}), encoding='utf-8')
-            temporary.replace(path)
-        except OSError as error:
-            self.notifications.show('Không lưu được khoảng quét', redact(str(error)), kind='error')
+        if not self._save_settings(seconds):
             return
         self.schedule.interval = seconds
         self.schedule.consume(self.clock())
@@ -379,7 +562,7 @@ class CheckpointApp:
 
     def _update_mode(self):
         count = sum(variable.get() for variable in self.auto_vars)
-        self.mode_var.set(f'TỰ COMMIT ĐANG BẬT: {count}/{len(self.configs)} REPO • Push vẫn thủ công' if count else 'ĐÃ TẠM DỪNG • Có thể làm mới thủ công')
+        self.mode_var.set(f'TỰ COMMIT ĐANG BẬT: {count}/{len(self.configs)} REPO' if count else 'ĐÃ TẠM DỪNG • Có thể làm mới thủ công')
         self.mode_badge.set_kind('success' if count else 'neutral')
         if not self.busy:
             self.activity_light.set('error' if any(self.repo_issues) else 'ok' if count else 'idle',
@@ -397,14 +580,19 @@ class CheckpointApp:
             self.auto_vars[index].set(False)
             self.auto_permits[index].clear()
             return
-        if self.auto_vars[index].get() and self.snapshots[index] is None:
+        self._reset_retry(index)
+        snapshot = self.snapshots[index]
+        if self.auto_vars[index].get() and (not snapshot or not snapshot.branch or snapshot.staged):
             self.auto_vars[index].set(False)
-            self.log(f'{self.configs[index].name}: đợi đọc trạng thái thành công trước khi bật.')
+            self.log(f'{self.configs[index].name}: cần có nhánh hợp lệ và index trống trước khi bật.')
         if self.auto_vars[index].get():
+            self.blocked[index] = ''
+            self.repo_issues[index] = False
+            self.repo_text[index].set('')
             self.auto_permits[index].set()
         else:
             self.auto_permits[index].clear()
-        self.schedule.consume(self.clock())
+        self._save_settings()
         self._update_mode()
 
     def resume_all(self):
@@ -420,12 +608,18 @@ class CheckpointApp:
             return
         names = set(names)
         for index, variable in enumerate(self.auto_vars):
-            variable.set(self.configs[index].name in names and self.snapshots[index] is not None)
+            snapshot = self.snapshots[index]
+            variable.set(bool(self.configs[index].name in names and snapshot and snapshot.branch and not snapshot.staged))
+            self._reset_retry(index)
             if variable.get():
+                self.blocked[index] = ''
+                self.repo_issues[index] = False
+                self.repo_text[index].set('')
                 self.auto_permits[index].set()
             else:
                 self.auto_permits[index].clear()
         self.schedule.consume(self.clock())
+        self._save_settings()
         self._update_mode()
         enabled = [config.name for config, variable in zip(self.configs, self.auto_vars) if variable.get()]
         self.log(f'Đã bật tự commit cho {len(enabled)}/{len(self.configs)} repo ({", ".join(enabled) or "chưa có"}). Quét mỗi {self.schedule.interval} giây.')
@@ -434,7 +628,9 @@ class CheckpointApp:
         self.auto_start_pending = False
         for index, variable in enumerate(self.auto_vars):
             variable.set(False)
+            self._reset_retry(index)
             self.auto_permits[index].clear()
+        self._save_settings()
         self._update_mode()
         self.log('Đã tạm dừng tự commit. Thao tác đang stage/commit/push sẽ hoàn tất trước khi dừng.')
 
@@ -467,6 +663,10 @@ class CheckpointApp:
             return False
         if not snapshot or self.closed or self.closing or (self.dialog.active and not confirmed):
             return
+        _, stale = self.remote_probe.label(self.repositories[index], snapshot)
+        if not snapshot.upstream or stale:
+            self.notifications.show('Chưa thể Push', 'Hãy kiểm tra upstream và đồng bộ trước.', kind='error')
+            return False
         if expected_identity is not None and snapshot.identity != expected_identity:
             self.notifications.show('Trạng thái Git đã thay đổi', 'Kiểm tra nhánh và HEAD rồi bấm Push lại.', kind='error')
             return
@@ -674,8 +874,8 @@ class CheckpointApp:
     def close(self):
         if self.closed:
             return
-        self.pause_all()
         self.closing = True
+        self.pause_all()
         self.bridge_monitor.close()
         if self.busy:
             self.mode_var.set('ĐANG ĐÓNG • Đợi thao tác Git hiện tại hoàn tất; không chạy lượt mới')
@@ -697,11 +897,25 @@ class CheckpointApp:
 
 
 def default_configs(repository):
-    return [
+    configs = [
         RepoConfig('GameAssetFactory', repository,
-                   'https://github.com/Tin0709/Sub-GameAssetFactory.git', skip_lfs_in_auto=True),
+                   GAF_REMOTE, skip_lfs_in_auto=True),
         RepoConfig('TaCZ Research', repository.parent / 'TaCZ-Research', 'https://github.com/Tin0709/TaCZ-Research.git', require_private=True),
     ]
+    # Discover only siblings actually registered in this GAF repository.
+    if (repository / '.git').exists():
+        try:
+            rows = GitRepository(configs[0])._run('worktree', 'list', '--porcelain', '-z').stdout.split(b'\0')
+        except RepoError:
+            rows = ()
+        for row in rows:
+            if not row.startswith(b'worktree '):
+                continue
+            path = Path(os.fsdecode(row[9:])).resolve()
+            if (path.parent == repository.resolve().parent and path != repository.resolve()
+                    and path != configs[1].path and (path / '.git').is_file()):
+                configs.append(replace(configs[0], name=path.name, path=path, linked=True))
+    return configs
 
 
 def main(auto_commit=False, auto_repos=(), native_ui=False):
@@ -739,6 +953,14 @@ def main(auto_commit=False, auto_repos=(), native_ui=False):
     window = None
     try:
         from .web_ui import WebWindow, find_browser
+        # The original desktop shortcut specifies TaCZ as the first-run default.
+        # Once choices have been saved it must not silently override them.
+        if tuple(auto_repos) == ('TaCZ Research',):
+            try:
+                if 'repositories' in json.loads((state_dir / 'settings.json').read_text(encoding='utf-8')):
+                    auto_repos = ()
+            except (OSError, ValueError, TypeError):
+                pass
         app = CheckpointApp(root, configs, state_dir, start_auto=True if auto_commit else tuple(auto_repos))
         browser = None if native_ui else find_browser()
         if browser is not None:

@@ -34,7 +34,31 @@ def changed_entries(data):
             yield next(fields).decode("utf-8"), mode, oid
 
 
+def read_blob(process, oid):
+    # One request at a time bounds memory to the current file, even on a large push.
+    process.stdin.write(oid + b"\n")
+    process.stdin.flush()
+    actual, kind, size = process.stdout.readline().split()
+    if actual != oid or kind != b"blob" or not size.isdigit():
+        raise ValueError("Unexpected Git object")
+    content = process.stdout.read(int(size))
+    if len(content) != int(size) or process.stdout.read(1) != b"\n":
+        raise ValueError("Incomplete Git object")
+    return content
+
+
 def source_issues(changes):
+    with subprocess.Popen(["git", "cat-file", "--batch"], stdin=subprocess.PIPE,
+                          stdout=subprocess.PIPE) as process:
+        try:
+            yield from inspect_entries(changes, process)
+        finally:
+            process.stdin.close()
+        if process.wait():
+            raise ValueError("Cannot inspect all Git objects")
+
+
+def inspect_entries(changes, process):
     inspected = {}
     for path, mode, oid in dict.fromkeys(changes):
         name = PurePosixPath(path)
@@ -45,7 +69,7 @@ def source_issues(changes):
             yield f"{path}: keep asset files in the local project."
             continue
         if oid not in inspected:
-            content = git("cat-file", "blob", oid.decode("ascii"))
+            content = read_blob(process, oid)
             try:
                 text = content.decode("utf-8-sig")
             except UnicodeDecodeError:

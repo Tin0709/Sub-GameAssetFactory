@@ -115,7 +115,7 @@ def build_layout(app):
     heading = ttk.Frame(brand, style='Card.TFrame')
     heading.pack(side='left')
     ttk.Label(heading, text='DevDock', style='Title.TLabel').pack(anchor='w')
-    ttk.Label(heading, text=f'Checkpoint cục bộ · Push thủ công · {len(app.configs)} repository riêng biệt', style='Muted.TLabel').pack(anchor='w', pady=(3, 0))
+    ttk.Label(heading, text=f'Checkpoint cục bộ · {len(app.configs)} repository riêng biệt', style='Muted.TLabel').pack(anchor='w', pady=(3, 0))
     Button(actions, '✓  Bật tự commit tất cả', app.resume_all, kind='success').pack(side='right')
     Button(actions, '●  Tạm dừng tất cả', app.pause_all).pack(side='right', padx=8)
     responsive_pair(title, brand, actions)
@@ -293,6 +293,9 @@ def build_layout(app):
             ttk.Label(cell, textvariable=variable, style='Mono.TLabel').pack(side='left')
         ttk.Frame(details, height=1, style='Line.TFrame').pack(fill='x', pady=7)
         ttk.Label(details, textvariable=app.counts_detail_vars[index], style='Mono.TLabel').pack(anchor='w')
+        if config.supports_auto_push:
+            ttk.Checkbutton(details, text='Tự push main mỗi 50 commit khi bật tự commit',
+                            variable=app.push_enabled, command=lambda: app.toggle_push(app.push_enabled.get())).pack(anchor='w')
         ttk.Label(details, textvariable=app.repo_text[index], style='Muted.TLabel', wraplength=940).pack(anchor='w', pady=(5, 0))
 
     log = card()

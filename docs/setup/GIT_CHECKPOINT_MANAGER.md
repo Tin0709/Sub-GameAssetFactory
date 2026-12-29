@@ -1,21 +1,16 @@
 # Git Checkpoint Manager
 
-App desktop tiếng Việt quản lý riêng hai repository hiện có:
-
-- `C:\Users\ADMIN\Desktop\Dev\GameAssetFactory`
-- `C:\Users\ADMIN\Desktop\MD2 Research`
+DevDock quản lý GameAssetFactory và TaCZ Research. App nhận diện thêm các worktree cùng cấp đã đăng ký với GameAssetFactory như GameAssetFactory-CP13. Mỗi thư mục có trạng thái và công tắc tự commit riêng.
 
 ## Mở app
 
-Nhấp đúp **Git Checkpoint Manager** trên Desktop. Hoặc chạy từ GameAssetFactory:
+Nhấp đúp **DevDock** trên Desktop. Hoặc chạy từ GameAssetFactory:
 
 ```powershell
 py -3 scripts/git_checkpoint_manager.py
 ```
 
-App dùng Python/Tkinter đã có sẵn. Không tạo web server, repo mới, task đăng nhập
-Windows hoặc dịch vụ tự khởi động. Đóng app sẽ dừng hẹn giờ Git. Mỗi lần mở app, tự commit
-được tắt để bạn có thể kiểm tra trước; chỉ cho phép một cửa sổ app hoạt động.
+App dùng giao diện web cục bộ trên loopback hoặc Tkinter. Đóng app sẽ dừng hẹn giờ Git. Khi mở lại, app khôi phục tự commit nếu nhánh, HEAD và index vẫn phù hợp. Nếu có thay đổi cần xem xét, app tạm dừng thư mục đó.
 
 Logo hiện tại dùng ảnh `Geometric Network Cube Icon.png` do bạn cung cấp.
 Các file `checkpoint-manager-v2*` trong `scripts/checkpoint_manager/assets/`
@@ -27,7 +22,7 @@ Bố cục dùng các thẻ bo góc dựa theo mẫu ZIP bạn gửi, với màu
 chữ trắng dịu và nút chính xanh lam theo ảnh Codex bạn chọn sau đó. Chữ được tăng
 khoảng 44% sau hai lần tăng 20%; hàng nút Git tự xuống dòng khi cửa sổ hẹp. Cuộn trang để xem toàn bộ
 nội dung. Bấm **Chi tiết Git** để mở/thu gọn đường dẫn, nhánh, HEAD và số liệu;
-thẻ MD2 mở phần cảnh báo PRIVATE/Release ngay từ đầu.
+thẻ TaCZ có cảnh báo xác minh PRIVATE trước khi push.
 
 **Xem thay đổi** và xác nhận **Commit ngay** mở thành bảng bên trong cửa sổ app.
 Nền sau bảng được blur từ ảnh riêng của cửa sổ app trên Windows, không phủ đen.
@@ -117,23 +112,24 @@ tiến độ vẫn được hiển thị trong nhật ký của app.
 Các số so sánh commit dựa trên lần đồng bộ GitHub gần nhất, không phải truy vấn
 GitHub trực tiếp sau mỗi 10 giây. Không có upstream hoặc dữ liệu so sánh thì app
 hiển thị chưa xác định, thay vì đoán là 0. Sau Push thành công, app đọc lại trạng
-thái để cập nhật số commit chưa push.
+thái để cập nhật số commit chưa push. DevDock đối chiếu SHA với GitHub bằng
+`ls-remote` theo chu kỳ 3 phút và khi làm mới. Nếu SHA khác, hãy kiểm tra và
+đồng bộ trước khi dựa vào số commit chờ push. App vẫn quét thư mục tạm dừng.
 
 Trên Windows, khóa ứng dụng dùng thêm named mutex để không mở hai manager cùng
 lúc ngay cả khi chúng nhận các đường dẫn LOCALAPPDATA khác nhau từ runtime.
 
 ## Tự commit mỗi 10 giây
 
-1. Đợi app đọc xong trạng thái hai thư mục.
+1. Đợi app đọc xong trạng thái các thư mục.
 2. Bấm **Xem thay đổi** để kiểm tra danh sách file và các file bị bỏ qua.
-3. Bấm **Bật tự commit cả hai**, hoặc bật **Tự commit** riêng từng repo.
+3. Bấm **Bật tất cả**, hoặc bật **Tự commit** riêng từng repo.
 4. Cứ **10 giây**, app quét và tạo commit trên nhánh hiện tại nếu có thay đổi
    hợp lệ. Không có thay đổi thì không tạo commit rỗng. Khoảng quét có thể chỉnh.
 
-Không còn thời gian chờ 60 giây. App so sánh nhanh hai mẫu trạng thái cách nhau
-250 ms trước khi stage; nếu file vẫn thay đổi thì bỏ qua lượt đó và thử lại ở
-lượt quét tiếp theo. File lớn hoặc hook chậm có thể khiến một lượt mất hơn
-10 giây; app không chạy thêm thao tác Git chồng lên lượt đang làm.
+App đọc trạng thái các repo song song và lần lượt ghi từng repo. Khi tự commit,
+chỉ các file ổn định qua hai lần đọc mới được chọn. File đang ghi và khóa Git
+tạm thời được thử lại sau 2, 4, 8, 16 rồi tối đa 30 giây.
 
 **Commit ngay** cũng sử dụng các kiểm tra an toàn, nhưng không cần bật hẹn giờ.
 Commit là checkpoint công việc đang làm, không phải xác nhận hoàn thành hay
@@ -173,8 +169,19 @@ Khi muốn chủ động mở app và bật tự commit sau lượt đọc trạ
 py -3 scripts/git_checkpoint_manager.py --auto-commit
 ```
 
-Flag này không tự Push. Shortcut bình thường vẫn mở tạm dừng. Nút Tạm dừng hủy
-cả yêu cầu bật tự commit đang chờ đọc trạng thái.
+Cờ này bật tự commit cho tất cả thư mục và giữ thiết lập tự push đã lưu.
+
+## Tự push theo số commit
+
+Trong **Sub-GameAssetFactory → Chi tiết repository**, bật hoặc tắt **Tự push main mỗi 50 commit**.
+Thiết lập được lưu trên máy và mặc định tắt nếu chưa cấu hình. Khi DevDock đang mở
+và tự commit đang bật, app kiểm tra số commit của `main` chưa có trên `origin/main`
+ở mỗi lượt tự động. Đủ 50 trở lên, app chỉ gửi tới `Tin0709/Sub-GameAssetFactory`,
+bao gồm các commit đang chờ từ trước. Push thủ công sớm sẽ giảm số đang chờ.
+
+App đối chiếu remote, SHA, hook và lịch sử chờ gửi để chặn file Blender, LFS
+và nội dung ngoài chính sách source. Nếu push lỗi, tự commit vẫn hoạt động và
+app chờ ít nhất 3 phút trước khi thử lại. TaCZ và các worktree như CP13 chỉ push thủ công.
 
 ## Push
 
@@ -182,10 +189,10 @@ cả yêu cầu bật tự commit đang chờ đọc trạng thái.
 có lên đúng upstream hiện tại, dùng đích remote đã cấu hình sẵn. Thay đổi chưa
 commit không được gửi. Không tự pull, merge, đổi nhánh hoặc force-push.
 
-Repo MD2 phải được GitHub xác nhận là **PRIVATE** trước mỗi Push. App dùng
+Repo TaCZ phải được GitHub xác nhận là **PRIVATE** trước mỗi Push. App dùng
 đăng nhập Git Credential Manager hiện có, hoặc token trong môi trường tiến
 trình; không lưu token vào file cấu hình hoặc nhật ký. Nếu chưa đăng nhập hoặc
-không xác minh được quyền riêng tư, Push MD2 sẽ dừng.
+không xác minh được quyền riêng tư, Push TaCZ sẽ dừng.
 
 Git LFS và các hook hiện có vẫn được sử dụng. File Git thông thường vượt 100 MiB
 và LFS pointer sai sẽ bị chặn; app không tự thêm tracking hoặc migrate lịch sử.
@@ -196,7 +203,7 @@ xuống và kiểm chứng độc lập mọi object LFS từ GitHub.
 
 Trước khi bạn, terminal hay session khác chạy lệnh Git ghi vào hai repo, bấm
 **Tạm dừng tất cả** và đợi thao tác hiện tại kết thúc. App không thể khóa các
-công cụ Git bên ngoài. File lock hoặc trạng thái merge/rebase sẽ khiến app dừng.
+công cụ Git bên ngoài. Merge hoặc rebase sẽ tạm dừng tự commit của repo liên quan.
 
 Nếu đã có file staged, app giữ nguyên index và chờ bạn xử lý; không lấy chúng
 vào checkpoint khác. Nếu hook/commit thất bại sau khi stage, app giữ nguyên file
@@ -226,8 +233,7 @@ UI refresh2026-10-26: helper suite131 bài đạt (4 optional skip có sẵn); s
 vòng đời ảnh blur,22 bài UI chạy lại đạt. Đã xem cửa sổ thật ở1400×940 và960×660,
 thẻ mở/thu gọn, bảng thay đổi/xác nhận, thông báo lỗi, công tắc và ô −/+.
 Ảnh blur được kiểm tra chỉ lấy HWND của app và giải phóng khi đóng; commit/push
-kiểm thử chỉ chạy trên repo tạm. Bản review hiện tại giữ nguyên bộ xử lý Git,
-Blender MCP và chức năng mở/copy đường dẫn; không tự Push.
+kiểm thử chỉ chạy trên repo tạm. Phần này ghi lại kết quả kiểm thử giao diện trước khi thêm tính năng tự push.
 
 ```powershell
 py -3 -m unittest discover -s scripts/tests -p "test_checkpoint_manager*.py" -v

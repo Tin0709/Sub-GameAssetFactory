@@ -433,7 +433,7 @@
       <div class="sidebar-bottom">
         <div class="sidebar-bottom-head"><span>Tự động checkpoint</span><span class="status-light"></span></div>
         <div class="mini-track" aria-hidden="true"><span id="sidebar-progress"></span></div>
-        <p class="sidebar-footnote"><strong id="sidebar-count" style="color:var(--text)">— repos</strong> đang bật. Git push luôn thủ công.</p>
+        <p class="sidebar-footnote"><strong id="sidebar-count" style="color:var(--text)">— repos</strong> đang bật. Push theo thiết lập.</p>
       </div>
       <div class="sidebar-tag"><svg class="ico xs"><use href="#i-info"/></svg>Liquid Glass • v2.0</div>
     </aside>
@@ -465,8 +465,8 @@
 
       <div class="overview-strip" aria-label="Tổng quan checkpoint">
         <div class="stat"><div class="stat-icon"><svg class="ico"><use href="#i-git"/></svg></div><div><div class="stat-top">Tự động checkpoint</div><div class="stat-number"><span id="stat-enabled">—</span><small>repo đang bật</small></div></div></div>
-        <div class="stat"><div class="stat-icon warning"><svg class="ico"><use href="#i-file"/></svg></div><div><div class="stat-top">File chưa commit</div><div class="stat-number"><span id="stat-files">—</span><small>trên 3 repo</small></div></div></div>
-        <div class="stat"><div class="stat-icon mint"><svg class="ico"><use href="#i-upload"/></svg></div><div><div class="stat-top">Commit chưa push</div><div class="stat-number"><span id="stat-ahead">—</span><small>trên 3 repo</small></div></div></div>
+        <div class="stat"><div class="stat-icon warning"><svg class="ico"><use href="#i-file"/></svg></div><div><div class="stat-top">File chưa commit</div><div class="stat-number"><span id="stat-files">—</span><small>thư mục</small></div></div></div>
+        <div class="stat"><div class="stat-icon mint"><svg class="ico"><use href="#i-upload"/></svg></div><div><div class="stat-top">Commit chưa push</div><div class="stat-number"><span id="stat-ahead">—</span><small>thư mục</small></div></div></div>
       </div>
 
       <section class="section" id="tools" aria-labelledby="tools-title">
@@ -589,7 +589,7 @@
       </section>
 
       <section class="section" id="repositories" aria-labelledby="repos-title">
-        <div class="section-head"><div><h2 id="repos-title">Git repositories</h2><p>Checkpoint cục bộ tự động. Push luôn do bạn quyết định.</p></div><div class="repo-controls-head"><button class="btn subtle" type="button" data-action="all-off"><svg class="ico"><use href="#i-pause"/></svg>Tạm dừng tất cả</button><button class="btn secondary" type="button" data-action="all-on"><svg class="ico"><use href="#i-check"/></svg>Bật tất cả</button></div></div>
+        <div class="section-head"><div><h2 id="repos-title">Git repositories</h2><p>Checkpoint cục bộ tự động. Thiết lập Push trong chi tiết repository.</p></div><div class="repo-controls-head"><button class="btn subtle" type="button" data-action="all-off"><svg class="ico"><use href="#i-pause"/></svg>Tạm dừng tất cả</button><button class="btn secondary" type="button" data-action="all-on"><svg class="ico"><use href="#i-check"/></svg>Bật tất cả</button></div></div>
         <div class="repo-grid">
           <article class="repo-card" data-repo="gaf" data-repo-name="GameAssetFactory">
             <div class="repo-top"><div class="repo-brand"><div class="repo-avatar"><svg class="ico"><use href="#i-cube"/></svg></div><div style="min-width:0"><div class="repo-name">Sub-GameAssetFactory</div><div class="branch mono" title="">—</div></div></div><button class="icon-btn" type="button" data-action="repo-refresh" title="Làm mới Sub-GameAssetFactory" aria-label="Làm mới Sub-GameAssetFactory"><svg class="ico sm"><use href="#i-refresh"/></svg></button></div>
