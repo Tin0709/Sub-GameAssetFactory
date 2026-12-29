@@ -2,6 +2,8 @@ extends RefCounted
 ## World-only piling lengths follow the West Pond bed. All heights relative
 ## to the cabin sill at 1.5; water at -3.5. Keep the two tackle lanes open.
 const CENTER=Vector2(-474.,306.)
+const PILES=[[.89,10.02],[.89,12.71],[2.57,14.797],[2.57,17.083]]
+const PILE_WIDTH=.191
 const SILL=1.5
 const STEP=.19
 const RUN=.392
@@ -21,6 +23,13 @@ static func build(p):
 	var joist="604935"
 	# Smooth slope under the stair nosings, like the Hawkins stair.
 	var origin=p.frame
+	# Mirror the two rows across the centre line. The physics spans and
+	# the water response share the same dimensions and local pier axes.
+	if "dry_dock" not in OS.get_cmdline_user_args():
+		for ground in [p.terrain.mat,p.terrain.park]:
+			ground.set_shader_parameter("jetty_axis",Vector4(origin.origin.x,origin.origin.z,-origin.basis.z.x,-origin.basis.z.z))
+			ground.set_shader_parameter("jetty_rows",Vector4(PILES[0][1],PILES[1][1],PILES[2][1],PILES[3][1]))
+			ground.set_shader_parameter("jetty_width",Vector2(PILES[0][0],PILES[2][0]))
 	p.terrain.spans.append(origin*AABB(Vector3(-.9,LEVEL-.25,-14.8),Vector3(1.8,.25,14.8-HEAD)))
 	p.terrain.spans.append(origin*AABB(Vector3(-2.24,LEVEL-.25,-17.14),Vector3(4.48,.25,2.34)))
 	var length=RUN*LENGTH
@@ -63,8 +72,17 @@ static func build(p):
 	for s in [-1,1]:
 		p.box(.89*s,-3.041,-12.136,.158,.191,4.823,joist)
 		p.box(0,-3.041,-15.948+1.13*s,5.51,.191,.166,joist)
-		for v in [[.89,10.02],[.89,12.71],[2.57,14.797],[2.57,17.083]]:
-			p.box(v[0]*s,-3.981,-v[1],.191,2.956,.191,joist)
+		for v in PILES:
+			var at=origin*Vector3(v[0]*s,0.,-v[1])
+			var valley=p.terrain
+			var bed=valley.ground(at.x,at.z)-origin.origin.y
+			var bottom=minf(-5.459,bed-.16)
+			p.box(v[0]*s,(bottom-2.503)*.5,-v[1],PILE_WIDTH,-2.503-bottom,PILE_WIDTH,joist)
+			if valley.kind(at.x,at.z)==4 and "dry_dock" not in OS.get_cmdline_user_args():
+				var index=valley.index(at.x,at.z)
+				var line=bed+.5*roundf((valley.land[3*index+2]-128.)/34.)
+				if "dock_survey" in OS.get_cmdline_user_args():print("PILE ",at," bed ",bed," surface ",line)
+				p.box(v[0]*s,line+.026,-v[1],.198,.148,.198,"392f27")
 			p.box(v[0]*s,-2.525,-v[1],.202,.059,.202,"b3926e")
 			p.wall(v[0]*s,-2.699,-v[1],.188,.389,.188)
 		for j in [-1,1]:

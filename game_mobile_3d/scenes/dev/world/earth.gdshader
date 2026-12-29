@@ -134,6 +134,9 @@ uniform float track_relief=0.;
 #endif
 uniform float footpath=0.;
 uniform float path_face=0.;
+uniform vec4 jetty_axis=vec4(0.);
+uniform vec4 jetty_rows=vec4(0.);
+uniform vec2 jetty_width=vec2(0.);
 uniform sampler2D depth_wash : filter_linear,repeat_disable;
 uniform sampler2D needle_map:filter_linear,repeat_disable;
 uniform float duff=0.;
@@ -1502,6 +1505,25 @@ void fragment(){
       }else foam=clamp(foam+aeration*(.13+.73*froth),0.,.96);
    }
 #ifdef HOMESTEAD
+   // The skyline proxy cannot see the deck above this shallow pond.
+   // Keep the still-water sheen outside its footprint and along each post.
+   float jetty=0.;
+   vec2 rel=p.xz-jetty_axis.xy;
+   if(still && wet_banks && jetty_width.x>0. && dot(rel,rel)<361.){
+      vec2 axis=jetty_axis.zw;
+      vec2 q=vec2(abs(dot(rel,vec2(axis.y,-axis.x))),dot(rel,axis));
+      vec4 dz=abs(jetty_rows-q.y);
+      float pile=min(length(vec2(q.x-jetty_width.x,min(dz.x,dz.y))),
+                     length(vec2(q.x-jetty_width.y,min(dz.z,dz.w))));
+      float walkway=max(q.x-1.08,abs(q.y-12.17)-2.38);
+      float head=max(q.x-2.79,abs(q.y-15.95)-1.405);
+      float deck_shadow=1.-smoothstep(-.55,.77,min(walkway,head)+.13*mottled);
+      float foot=1.-smoothstep(.10,.44,pile+.042*grain);
+      jetty=max(.69*deck_shadow,.96*foot);
+      dye*=1.-.21*deck_shadow-.34*foot;
+      float ring=1.-smoothstep(.015,.061,abs(pile-.174+.051*grain+.037*ripple));
+      foam=max(foam,.34*ring*smoothstep(-.065,.31,mottled+grain*.35+.45*ripple));
+   }
    // Stamp only the resident 50 m tile under the current camera.
    // Soft contact under a clump, with a few broken pixels at immersion.
    if(wet_banks && leaf_bed>0. && n.y>.78 && footprint<.12 && loc.b<.91){
@@ -1560,6 +1582,9 @@ void fragment(){
       }
 #endif
       float sky=open_sky(ray,p);
+      #ifdef HOMESTEAD
+      sky*=1.-jetty;
+#endif
       EMISSION=river_light(ray,sky,fresnel,foam,shallow,dye);
    }
    ao=1.;
@@ -1579,6 +1604,11 @@ void fragment(){
    ROUGHNESS=.51+.08*shallow;
    if(quiet_water)ROUGHNESS+=.056*shallow;
    SPECULAR=(.205-.114*stream_mist)*(1.-(wave_angle>0.?.35:0.)*low_sun);
+#ifdef HOMESTEAD
+   // Sky tint and the renderer's specular return both see the same roof.
+   SPECULAR*=1.-.92*jetty;
+   ROUGHNESS+=.14*jetty;
+#endif
  }else{ROUGHNESS=.94;SPECULAR=.08;}
  variation+=lip*(.038+.069*smoothstep(.25,.47,grain+mottled*.38));
  ALBEDO=pow(max(vec3(.02),dye*(1.+variation)),vec3(2.2))*ao;
