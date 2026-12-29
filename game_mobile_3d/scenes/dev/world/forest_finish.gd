@@ -35,6 +35,7 @@ var soles
 # release path. Only the actor, orbit and supporting terrain live elsewhere.
 class ValleySoles extends "res://scripts/world_map_player_contact.gd":
 	var fill_gain=0.
+	var last_support:=Vector3(0.,-INF,0.)
 	func attach(world):
 		var jade=world.street.player
 		if not jade or not jade.primary_ready or not is_instance_valid(jade.render_presenter):return
@@ -57,8 +58,10 @@ class ValleySoles extends "res://scripts/world_map_player_contact.gd":
 		# The terrain atlas cannot represent a second walkable surface.
 		# Use grounded physics support above it, never a jumping actor's Y.
 		var actor=_level.street.player
-		if actor.is_on_floor() and actor.global_position.y>surface+.75:
-			return actor.global_position.y
+		if actor.is_on_floor():last_support=actor.global_position
+		# Keep the takeoff plane briefly so _support can fade each lifted shoe.
+		if last_support.y>surface+.75 and center.distance_squared_to(Vector2(last_support.x,last_support.z))<.81:
+			return last_support.y
 		return surface
 
 	func _strength()->float:
