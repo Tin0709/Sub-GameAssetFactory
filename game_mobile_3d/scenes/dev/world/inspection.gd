@@ -1362,10 +1362,10 @@ func run(w,path):
 	if "gate_wire" in w.args:
 		for minutes in [930,1260]:
 			w.set_hour(minutes)
-			for i in 7:
-				w.teleport(157.,[14.,15.,16.,17.,18.,14.,15.][i])
-				w.street.zoom=.51 if i in [0,1,2] else 1.
-				if i==6:w.street.orbit=-.85
+			for i in 12:
+				w.teleport([157.,158.,159.,160.,161.,162.,163.,164.,159.,161.,163.,164.][i],14.)
+				w.street.zoom=.51 if i<8 else 1.
+				if i==11:w.street.orbit=-.85
 				w.street.frame_view()
 				await wait_frames(22)
 				await snap(w,path,"gate%d-%d"%[minutes,i])
