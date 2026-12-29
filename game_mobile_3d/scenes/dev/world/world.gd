@@ -33,6 +33,9 @@ const MeadowProfile=preload("res://scripts/meadow_cover_profile.gd")
 @export_range(0.,.65,.01) var step_fit:=.60
 var step_support
 func step_surface(x:float,z:float)->float:
+	if compact:
+		var y=valley.deck[valley.index(x,z)]
+		if not is_nan(y):return y+.021
 	var kind=valley.kind(x,z)
 	return valley.visible_ground(x,z) if kind<=2 or kind==15 else NAN
 

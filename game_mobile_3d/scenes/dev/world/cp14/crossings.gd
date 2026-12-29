@@ -15,7 +15,11 @@ static func build(p,terrain):
 		p.frame=Transform3D(Basis(Vector3.UP,-(b-a).angle()),Vector3(mid.x,row[5]+offset,mid.y))
 		var join=.45 if i in [4,5] else .02
 		var half=length*.5
-		p.wall(0,-.21,0,length+join,.42,width)
+		# Overlap the bank by one cell. Terrain collision interpolates
+		# corner heights here and otherwise traps a capsule on the end face.
+		var lead=0. if i==5 else 1.2
+		var tail=1.2 if i in [0,1,2,3,5] else .04
+		p.wall((tail-lead)*.5,-.21,0,length+lead+tail,.42,width)
 		p.box(0,-.295,0,length+join,.32,width,"888575" if paved else "634835")
 		if paved:
 			p.box(0,-.065,0,length+.01,.13,width,"62676b")
