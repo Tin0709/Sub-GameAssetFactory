@@ -17,6 +17,7 @@ uniform vec3 parish_sun=vec3(0.,1.,0.);
 uniform float glass_gain=1.;
 uniform bool mercer=false;
 uniform bool residence=false;
+uniform vec4 deck_shelter=vec4(0.); // centre X, back Z, half width, roof reach
 uniform vec3 contact_origin=vec3(0.);
 uniform vec3 contact_scale=vec3(0.);
 uniform bool flat_lod=false;
@@ -357,6 +358,14 @@ void fragment(){
 	float inside=(use_zones && interior)?field.a:0.;
 	AO=mix(1.,.13+.69*field.r,inside);
 	AO_LIGHT_AFFECT=0.;
+	// Diffuse sky visibility on the flush wooden deck. The two open
+	// sides admit sky too. Leave direct shadows and window spill intact.
+	if(deck_shelter.w>0. && id==3. && normal.y>.94 && abs(p.y-.016)<.009){
+		float along=p.z-deck_shelter.y;
+		float side=deck_shelter.z-abs(p.x-deck_shelter.x);
+		float inset=min(side,deck_shelter.w-along);
+		if(along>=0. && inset>0.)AO*=1.-.48*smoothstep(0.,1.65,inset);
+	}
 	float upward=clamp(normal.y*.45+.85,.45,1.27);
 	vec3 lamp=mix(vec3(1.,.947,.82),vec3(1.,.71,.41),night);
 	if(tenant==2)lamp=mix(vec3(.92,1.,.96),vec3(.71,.97,1.),night);

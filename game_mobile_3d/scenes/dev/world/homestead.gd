@@ -103,6 +103,7 @@ var counter_front=false
 var porch_panes:Array[Transform3D]=[]
 var leaf_trays=false
 var tray_planting=[]
+var deck_shelter:=Vector4.ZERO
 static var lane_finish:Shader
 static func outdoor_response(original:Shader)->Shader:
 	if lane_finish:return lane_finish
@@ -206,6 +207,7 @@ func build_lot(id:String,defer_fit:=false):
 		preload("plot_shade.gd").on_trim(field,self)
 		if counter_front:porch_panes.clear()
 		else:mat.shader=outdoor_response(mat.shader)
+	if deck_shelter.w>0.:mat.set_shader_parameter("deck_shelter",deck_shelter)
 	use_light(mat,field)
 	cover.setup(mat,[layers.roof])
 	var street_kitchen=address in STREET_KITCHENS
@@ -695,6 +697,7 @@ func build_entry():
 		if half<2.:box(post,2.622,-length*.5,.204,.2,length+.175,trim,WOOD,.012)
 	# Both approach and porch are flush to avoid a phantom stair at the sidewalk.
 	at(0,0,0)
+	deck_shelter=Vector4(center,depth,half+.205,length)
 	box(center,-.044,depth+length*.5,2.*half+.41,.12,length,HONEY,WOOD,.012)
 	approach(face)
 	for side in [-1,1]:
