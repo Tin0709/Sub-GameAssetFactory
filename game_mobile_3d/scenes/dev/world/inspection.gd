@@ -3359,7 +3359,23 @@ func measure(w,path):
 			var times=[]
 			var last=Time.get_ticks_usec()
 			var running=key in ["travel","boost"]
+			# pool_pair profiles only the two water uniforms. Keep the pilings,
+			# lights and visibility identical. ABBA then BAAB, 10 x 30 frames
+			# (last two windows AB). Discard the first 10 after each switch.
+			var pair="poolbench" in w.args and "pool_pair" in w.args
+			var pools=[]
+			if pair:
+				var targets=[w.valley.mat,w.valley.park]
+				if w.valley.backdrop:targets.append(w.valley.backdrop.ground_material)
+				for mat in targets:
+					if mat:pools.append([mat,mat.get_shader_parameter("pool_night"),mat.get_shader_parameter("jetty_width")])
+			var enabled=false
 			for i in (1200 if roof_run else 1000 if running or "fir_hold" in w.args else 300):
+				if pair and i%30==0:
+					enabled=(floori(i/30.) in [1,2,4,7,9]) != ("pool_reverse" in w.args)
+					for state in pools:
+						state[0].set_shader_parameter("pool_night",state[1] if enabled else 0.)
+						state[0].set_shader_parameter("jetty_width",state[2] if enabled else Vector2.ZERO)
 				if hall_test:w.fly=crossing*Vector3(0.,0.,1.235+2.115*cos(i*TAU/150.))
 				if "pine_ascent" in w.args:w.fly.y=80.+460.*sin(PI*i/299.)
 				if "ascend" in w.args:
@@ -3384,7 +3400,13 @@ func measure(w,path):
 					row.append(w.valley.pending.size())
 					row.append(w.valley.queue.size())
 					row.append(w.valley.flora.waiting.size())
+				if pair:
+					if i%30<10:continue
+					row.append(int(enabled))
 				times.append(row)
+			for state in pools:
+				state[0].set_shader_parameter("pool_night",state[1])
+				state[0].set_shader_parameter("jetty_width",state[2])
 			if ford:
 				w.street.player.requested_direction=Vector2.ZERO
 				w.street.player.scripted_input=false
