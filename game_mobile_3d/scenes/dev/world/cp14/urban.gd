@@ -25,8 +25,9 @@ func build(plan,layout:Dictionary,sites:Dictionary):
 	_civic()
 	_works()
 	for r in layout.buildings:
-		if r.num>=22 and r.num<=58:_homes(r)
+		if r.num>=22 and r.num<=58:_homes(r,layout.roads.asphalt)
 	_sidewalks(layout.roads.asphalt)
+	_details()
 	p.frame=saved
 
 func _site(id):
@@ -116,8 +117,12 @@ func _main_row():
 	_bays(521.36,425.35,4)
 	_car(530.95,425.43,.012,179.,"315253",1)
 	_walk(430.38,520.,443.,444.58)
+	for x in [453.5,464.5]:
+		# Bridge the one-metre joints between the three 10 m shop walks.
+		_slab(x-.5,x+.5,443.166,446.04,"c9beaa",.056)
+		_slab(x-.5,x+.5,446.04,446.18,"ede0b5",.055)
 	for x in [442.5,453.5,464.5,475.5]:
-		_slab(x-.5,x+.5,428.6,443.01,"817767",.016)
+		_slab(x-.5,x+.5,428.6,443.01,"817767",.015)
 	_slab(491.,502.9,432.9,443.,"938878",.014)
 	for x in [495.,499.]:
 		p.box(x,.085,442.46,1.667,.17,.227,"cbbda4")
@@ -189,7 +194,7 @@ func _civic():
 	_walk(457.7,493.6,364.77,366.73)
 	_walk(472.85,475.15,366.72,373.6,true,.036)
 	_walk(493.6,519.8,362.56,365.17)
-	_walk(509.7,511.83,365.14,373.87,true)
+	_walk(509.7,511.83,365.17,373.87,true)
 	_slab(519.78,534.,355.8,373.4)
 	_bays(520.17,358.87,4)
 	_car(527.12,358.87,.012,0.,"474753")
@@ -230,16 +235,25 @@ func _works():
 	_walk(-.88,.92,8.64,15.05,true)
 	_drive(7.8,3.96,5.5,20.1,"a49a86")
 
-func _homes(r):
+func _homes(r,roads):
 	var b=buildings[r.id]
 	_site(r.id)
 	var i=int(r.num)
-	var road_edge=r.frontReach
-	# The centreline-to-edge distance is four metres on Mill and three
-	# on residential roads. County lots have no poured public sidewalk.
-	if r.id.begins_with("Laurel-") or r.id.begins_with("Oak-4") or r.id.begins_with("Oak-5") or r.id.begins_with("Oak-6"):
-		road_edge+=1.
-	if r.id in ["Elm-8","Elm-9"]:road_edge-=1.
+	var normal=0 if r.front in ["E","W"] else 1
+	var direction=1 if r.front in ["S","E"] else -1
+	var anchor=Vector2(r.x,r.z)
+	var road_edge=INF
+	# Meet the actual raster road even where the marked plot falls short.
+	for road in roads:
+		for j in range(1,road.points.size()):
+			var u=road.points[j-1]
+			var v=road.points[j]
+			if u[normal]!=v[normal]:continue
+			var k=1-normal
+			if anchor[k]<minf(u[k],v[k]) or anchor[k]>maxf(u[k],v[k]):continue
+			var distance=direction*(u[normal]-anchor[normal])-roundf(road.width*.5)
+			if distance>0.:road_edge=minf(distance,road_edge)
+	if road_edge>r.frontReach+4.:road_edge=r.frontReach
 	var start=b.depth+.58
 	var entry=b.entrance
 	var verge=road_edge if i<27 else road_edge-1.45
@@ -279,7 +293,7 @@ func _sidewalks(roads):
 				var b=other.points[j]
 				if a[axis]!=b[axis]:continue
 				if minf(a[normal],b[normal])>centre or maxf(a[normal],b[normal])<centre:continue
-				var half=roundf(other.width*.5)+1.
+				var half=roundf(other.width*.5)+(1.84 if axis else 1.)
 				crossing.append(Vector2(a[axis]-half,a[axis]+half))
 		for side in [-1,1]:
 			if (i==5 and side<0) or (i==9 and side>0):continue
@@ -288,6 +302,7 @@ func _sidewalks(roads):
 			var gaps=crossing.duplicate()
 			# Existing cast island and price sign furnish their own sill.
 			if i==0 and side<0:gaps.append(Vector2(580.4,603.6))
+			if i==0 and side<0:gaps.append(Vector2(442.95,475.05))
 			var cuts=gaps.duplicate()
 			for op in openings:
 				if absf(op[normal]-edge)<1.24:
@@ -296,6 +311,7 @@ func _sidewalks(roads):
 			p.frame=Transform3D(Basis(Vector3.UP,-PI*.5*axis),origin)
 			var sign_z=side if axis==0 else -side
 			for interval in _runs(lo,hi,gaps):
+				_slab(interval.x,interval.y,minf(0.,.19*sign_z),maxf(0.,.19*sign_z),"877d72",.011)
 				_walk(interval.x,interval.y,minf(.18*sign_z,1.83*sign_z),maxf(.18*sign_z,1.83*sign_z),false,.038)
 			for interval in _runs(lo,hi,cuts):
 				p.box((interval.x+interval.y)*.5,.024,sign_z*.083,interval.y-interval.x,.057,.187,"d2c6ae")
@@ -309,3 +325,34 @@ static func _runs(lo,hi,cuts):
 		lo=maxf(lo,span.y)
 	if hi-lo>.09:ranges.append(Vector2(lo,hi))
 	return ranges
+
+func _fixture(x,z,y,heading=0.):
+	p.frame=Transform3D(Basis(Vector3.UP,deg_to_rad(heading)),Vector3(x-600.,y,z-450.))
+
+func _details():
+	const Sidewalk=preload("../mill_sidewalk.gd")
+	const Supply=preload("../main_delivery.gd")
+	# Hardware store unloading on the south side of the service alley.
+	# Retain Miller's post-outbreak broken windshield and scattered freight.
+	_fixture(459.24,424.47,.014,90.)
+	Supply.chassis(p)
+	Supply.cab(p)
+	Supply.freight_box(p)
+	Supply.interruption(p)
+	_fixture(454.11,423.37,.014,-4.)
+	Supply.pallet(p)
+	_fixture(454.63,425.96,.014,118.)
+	Supply.hand_truck(p)
+	_fixture(496.3,424.35,.014,2.)
+	Supply.pallet(p)
+	_fixture(631.54,401.43,.016,29.)
+	preload("../pike_rack.gd").build(p)
+	for item in [[456.91,445.72,.0575,180.],[371.,445.47,.038,180.],[343.,445.58,.038,180.],[390.,454.51,.038,0.],[462.,374.53,.038,180.],[574.58,454.52,.038,0.]]:
+		_fixture(item[0],item[1],item[2],item[3])
+		Sidewalk.hydrant(p)
+	for item in [[442.01,443.64,.034,true],[441.19,443.64,.034,false],[506.28,443.6,.034,true],[362.21,423.38,.035,false]]:
+		_fixture(item[0],item[1],item[2])
+		Sidewalk.newsrack(p,item[3])
+	for item in [[494.81,443.48,.034,0.],[516.17,364.04,.034,0.],[363.11,482.9,.034,180.],[276.18,421.52,.034,0.]]:
+		_fixture(item[0],item[1],item[2],item[3])
+		Sidewalk.bench(p)
