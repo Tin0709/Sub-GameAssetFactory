@@ -136,10 +136,12 @@ func run():
 	# Wait for the overview to stop streaming before changing the test input.
 	# Keep an exact image comparison and fail if the baseline never settles.
 	var settled=false
-	for attempt in 8:
+	var consecutive=0
+	for attempt in 16:
 		for k in 4:await RenderingServer.frame_post_draw
 		var next=Review.capture(root).get_data()
-		if next==chart:
+		consecutive=consecutive+1 if next==chart else 0
+		if consecutive>=3:
 			settled=true
 			break
 		chart=next
@@ -153,6 +155,14 @@ func run():
 	if not stable or not cards.get_shader_parameter("atlas") or gain==Vector3.ONE:failures+=1
 	print("CHART stable ",stable," noon ",gain)
 	cards.set_shader_parameter("leaf_gain",gain)
+	var crowns=w.valley.flora.canopy_mat
+	var clearance=crowns.get_shader_parameter("crown_clearance")
+	crowns.set_shader_parameter("crown_clearance",0.)
+	for k in 4:await RenderingServer.frame_post_draw
+	var unchanged=chart==Review.capture(root).get_data()
+	if not unchanged or clearance<=0.:failures+=1
+	print("CHART clearance unchanged ",unchanged)
+	crowns.set_shader_parameter("crown_clearance",clearance)
 	Engine.time_scale=1.
 	w.set_camera(0)
 	for k in 4:await process_frame
