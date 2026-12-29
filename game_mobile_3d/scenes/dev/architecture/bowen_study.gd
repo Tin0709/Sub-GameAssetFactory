@@ -302,7 +302,9 @@ func _update_camera():
 		pivot=player.showcase_display_position()+Vector3.UP*.36
 	camera.position=pivot+Vector3(0,sin(pitch),cos(pitch)).rotated(Vector3.UP,yaw)*distance
 	camera.look_at(pivot,Vector3.UP)
-	home.observe(pivot if flying else player.position,mode==5,false,false,distance,false,camera.position)
+	# This study only loads one home. Its workbench, laundry and furniture
+	# must stay visible through open sides and windows even with the roof on.
+	home.observe(pivot if flying else player.position,mode==5,false,false,distance,true,camera.position)
 	lights.focus(pivot,true,0,1.-smoothstep(330.,460.,HOURS[time_index])*(1.-smoothstep(1000.,1230.,HOURS[time_index])))
 	if not trees.is_empty():preload("bowen_trees.gd").focus(trees[0][3],player.position,mode==5 and not flying)
 

@@ -5,6 +5,18 @@ class TownHouse extends "res://scenes/dev/architecture/creek/residential.gd":
 	func _init():
 		television_lift=.0125
 
+	# Match the two pieces of Miller's strip light to the carport roof.
+	# Leave its illumination, columns and workshop on their original layers.
+	func at(x,y,z,angle:=0.)->void:
+		if style==0 and layer=="outside" and is_equal_approx(x,7.86) and is_equal_approx(z,-.5):
+			layer="roof"
+		super.at(x,y,z,angle)
+
+	func emitter(x,y,z,r,energy,group:int)->void:
+		super.emitter(x,y,z,r,energy,group)
+		if style==0 and layer=="roof" and is_equal_approx(frame.origin.x,7.86) and is_equal_approx(frame.origin.z,-.5):
+			layer="outside"
+
 	func hearth(art_depth:=.38)->void:
 		# Back of the picture frame touches the face of the chimney.
 		super.hearth(maxf(art_depth,.3565+.0375))
