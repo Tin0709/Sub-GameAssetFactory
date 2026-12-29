@@ -10,6 +10,8 @@ func _init():
 
 func check():
 	var t=Valley.new()
+	t.add_child(t.flora)
+	t.flora.add_child(t.flora.overview)
 	t.compact_world=true
 	t.offset=Vector2i(-600,-450)
 	t.span=Vector2i(1200,900)
