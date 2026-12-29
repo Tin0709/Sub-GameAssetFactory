@@ -9,6 +9,7 @@ var hovered=-1
 var active=""
 const ROW=["Miller & Sons Hardware","Hollow Creek Pharmacy","Moonlight Video"]
 const ROADS=["Oak Lane","Maple Street","Elm Street","Laurel","Main Street"]
+const Nav=preload("minimap.gd")
 const SHORT={"Briar Run Hardwoods":"Briar Run","West Pond Fishing Club":"Fishing Club","Sycamore Fork Town Hall":"Town Hall","Sycamore Fork Post Office":"Post Office",
 	"Sycamore Fork Elementary":"Elementary","Bluebird Coin Laundry":"Bluebird","Mill Green Library":"Library",
 	"Fork Field Clubhouse":"Clubhouse","Holloway Feed Mill":"Feed Mill","Holloway Glasshouse":"Glasshouse",
@@ -17,6 +18,7 @@ const SHORT={"Briar Run Hardwoods":"Briar Run","West Pond Fishing Club":"Fishing
 
 func priority(key):
 	if key in ROADS:return 3
+	if Nav.SHORT_NAMES.has(key.get_slice(" · ",0)):return 0
 	if w.fronts.has(key) and not preload("homestead.gd").CIVIC.has(key.get_slice(" · ",0)):return 2
 	if key in ROW:return 1
 	return 0
@@ -63,6 +65,11 @@ func _draw():
 	regions.clear()
 	if w.mode=="World":
 		var border=Rect2(base+Vector2(w.valley.offset)*scale,Vector2(w.valley.span)*scale)
+		if layer!=2 and w.atlas_zoom>=1.8 and Nav.has_station(w.street.plan):
+			# The orthographic map already shows the yard geometry. Trace
+			# only its through routes, leaving buildings and pads visible.
+			for route in Nav.PLANT_DRIVES:
+				draw_line(base+route[0]*scale,base+route[1]*scale,Color("fff1cf80"),clampf(scale*.7,1.25,2.8),true)
 		Index.paint(self,border,screen,regions)
 		usable=usable.intersection(border.grow(-4.))
 	var line=200 if w.mode=="World" else 50
@@ -75,21 +82,32 @@ func _draw():
 	if hud:
 		for center in [jade,eye]:used.append(Rect2(center-Vector2.ONE*10.,Vector2.ONE*20.))
 	if w.mode=="World":
+		var medical=Nav.has_clinic(w.street.plan)
+		var industrial=Nav.has_station(w.street.plan)
 		if w.atlas_zoom<1.8:
 			pins=pins.filter(func(a):return a[0] not in ["Main St · Church","Mill Green","Clinic","Laurel","Elm Street","Holloway Pond"])
+			if industrial:pins.append(["Sycamore Valley",-768.,-99.5])
+			if medical:pins.append(["Community Clinic",-150.,-6.36])
 		else:
 			pins=pins.filter(func(a):return a[0] not in ["SYCAMORE FORK","Main St · Church","Clinic","Mill Green","Elm Street","Laurel","Holloway Farm","Mercer Barn"])
 			var groups=[[],[],[],[]]
 			for key in w.PLACES:
 				var point=w.PLACES[key]
-				if w.fronts.has(key):
-					var address=key.get_slice(" · ",0)
+				var address=key.get_slice(" · ",0)
+				if medical and key=="Creek Clinic":continue
+				if Nav.SHORT_NAMES.has(address):
+					if address=="Mill-M" and not medical:continue
+					if address.begins_with("SV-") and not industrial:continue
+					if address in ["SV-C","SV-Y"] and w.atlas_zoom<5.:continue
+				elif w.fronts.has(key):
 					if not preload("homestead.gd").CIVIC.has(address) and (layer!=0 or w.atlas_zoom<4.):continue
 				elif key in ROW:
 					if w.atlas_zoom<6.:continue
 				elif key=="Main Street" and w.atlas_zoom>=6.:continue
 				elif key not in ["Alder Foods","Red Finch","Community Church","Holloway Farm","Station 1","Pine Hollow Motel","Main Street","Creek Clinic","Mercer Barn","Mill Green","Fork Field","Oak Lane","Maple Street","Elm Street","Laurel","Red Barn · H-72","Alder Run","Twin Ledges","Deerlick Glade"]:continue
 				groups[priority(key)].append([key,point[0],point[1]])
+			if industrial and w.atlas_zoom>=2.5:
+				for landmark in Nav.LANDMARKS:groups[1].append(landmark)
 			pins=groups[0]+groups[1]+groups[2]+groups[3]+pins
 	if layer==2:pins=[]
 	elif w.atlas_zoom>=1.8 and w.mode=="World":
@@ -113,7 +131,7 @@ func _draw():
 		blocked.append(banner)
 		draw_rect(banner,col)
 		var d=goal.distance_to(Vector2(player.x,player.z))
-		var title="%s   ·   %d m"%[w.waypoint_name.get_slice(" · ",0),roundi(d)]
+		var title="%s   ·   %d m"%[Nav.destination(w.waypoint_name),roundi(d)]
 		draw_string(font,banner.position+Vector2(12,26),title,HORIZONTAL_ALIGNMENT_LEFT,260,clampi(f,13,17),Color("ffb198"))
 	var flying=w.before_map in [2,3]
 	if hud and flying and eye.distance_to(jade)>12.:
@@ -144,7 +162,8 @@ func _draw():
 				tone=Color("a5dce5")
 			elif a[0] in w.PLACES:
 				tone=Index.GOLD
-				if w.fronts.has(title):title=title.get_slice(" · ",1)
+				if Nav.SHORT_NAMES.has(title.get_slice(" · ",0)):title=Nav.destination(title)
+				elif w.fronts.has(title):title=title.get_slice(" · ",1)
 				title=SHORT.get(title,title)
 			if active==a[0]:bg=Index.IVORY;tone=Index.INK
 			dots[Rect2(pt-Vector2(5,5),Vector2(10,10))]=[a,tone]

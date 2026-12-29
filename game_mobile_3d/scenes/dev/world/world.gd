@@ -136,6 +136,10 @@ func _ready():
 	var requested=get_tree().get_meta("cp12_lot","")
 	get_tree().remove_meta("cp12_lot")
 	if mode=="World":
+		for key in ["SV-Y","SV-C"]:
+			var title=key+(" · Sân vận hành" if key=="SV-Y" else " · Phòng điều khiển")
+			PLACES[title]=[-768.,-88.] if key=="SV-Y" else [-768.,-108.4]
+			if key==requested:initial=title
 		var destinations=valley.survey.lots+preload("homestead.gd").BLOCKS+preload("homestead.gd").CIVIC_SITES
 		if street.plan.community:destinations.append(preload("homestead.gd").MEDICAL_SITE)
 		for lot in destinations:
@@ -340,6 +344,7 @@ func landing(x,z):
 			if submerged(step.x-1.,step.y) or submerged(step.x+1.,step.y):continue
 			if submerged(step.x,step.y-1.) or submerged(step.x,step.y+1.):continue
 		var g=spawn_height(step.x,step.y)
+		if mode=="World" and at.distance_squared_to(Vector2(-768.,-108.4))<.01 and i==0:g+=6.
 		var pos=Vector3(step.x,g+.31,step.y)
 		if not safe(pos):continue
 		var key=Vector2i((step/50.).floor())*50
