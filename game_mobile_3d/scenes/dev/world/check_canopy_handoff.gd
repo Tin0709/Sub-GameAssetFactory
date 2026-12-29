@@ -82,5 +82,28 @@ func run():
 	for k in 3:await process_frame
 	for mat in [w.valley.mat,w.valley.park,w.valley.flora.mat]:
 		if mat.get_shader_parameter("ground_direction_weight")!=1.:failures+=1
+	w.air_choice(0)
+	var cards=w.valley.flora.skyline
+	for lens in [2,3]:
+		w.set_camera(lens)
+		for minute in [420,720,990,1170,1320]:
+			w.set_hour(minute)
+			await process_frame
+			var expected=w.meadow_profile.leaf_gain(minute/60.)
+			if not cards.get_shader_parameter("leaf_gain").is_equal_approx(expected):failures+=1
+			if w.valley.backdrop and not w.valley.backdrop.firs.get_shader_parameter("leaf_gain").is_equal_approx(expected):failures+=1
+	w.set_camera(4)
+	w.set_hour(720)
+	Engine.time_scale=0.
+	for k in 6:await RenderingServer.frame_post_draw
+	var chart=Review.capture(root).get_data()
+	var gain=cards.get_shader_parameter("leaf_gain")
+	cards.set_shader_parameter("leaf_gain",Vector3.ONE)
+	for k in 4:await RenderingServer.frame_post_draw
+	var stable=chart==Review.capture(root).get_data()
+	if not stable or not cards.get_shader_parameter("atlas") or gain==Vector3.ONE:failures+=1
+	print("CHART stable ",stable," noon ",gain)
+	cards.set_shader_parameter("leaf_gain",gain)
+	Engine.time_scale=1.
 	print("HANDOFF failures ",failures)
 	quit(int(failures>0))
