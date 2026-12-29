@@ -22,7 +22,7 @@ const SHOT_MIX := {
 }
 # Room for three launches submitted before the next mixer block. The
 # ordinary shot seeks straight to the original sample on all three stems.
-const BURST_PAD := 0.048
+const BURST_PAD := 0.042
 
 static func _prepare_burst(head: AudioStreamWAV, space: AudioStreamWAV) -> void:
 	var layers: Array[AudioStreamWAV] = [head, space]

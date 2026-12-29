@@ -40,7 +40,7 @@ func check_catch_up(audio, meter: AudioEffectCapture, group: StringName) -> void
 	var first := first_sample(triple)
 	var rate := AudioServer.get_mix_rate()
 	var size := roundi(0.017 * rate)
-	var gap := 0.024 * rate
+	var gap := 0.021 * rate
 	if start < 0 or first < 0 or single.size() < start + size or triple.size() < first + ceili(2 * gap) + size + 3:
 		check(false, str(group) + " missing mixer samples")
 		return

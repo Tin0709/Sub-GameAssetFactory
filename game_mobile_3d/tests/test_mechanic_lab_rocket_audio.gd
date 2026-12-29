@@ -60,14 +60,20 @@ func run():
 		for i in 20: await physics_frame
 		cues.clear()
 		ticks.clear()
+		var observed_impact := false
 		p.attack(true)
 		for i in 150:
 			await physics_frame
 			if i==2: p.attack(false)
+			# Compare against the actual contact on every tick of flight.
+			# Shorter flight time can move the blast ahead of the first reload click.
+			if not observed_impact:
+				observed_impact = r.rocket.detonated
+				check(cues.has("impact") == observed_impact, "detonation sync " + str([distance, i]))
 			if i==3 and distance>5.:
 				check(cues==["shoot"],"premature impact")
 			if i==24 and distance <= 6.0:
-				check(ticks.size()==2 and (ticks[1]-ticks[0])==(15 if distance>5. else 0),"impact tick")
+				check(ticks.size()==2 and (ticks[1]-ticks[0])==(9 if distance>5. else 0),"impact tick")
 				check(cues==["shoot","impact"],"flight cues")
 				check(audio._space_current!=null and audio._space_current.stream.get_length()>1.4 and
 					audio._space_current.global_position.distance_to(r.rocket.cursor)<0.001,"spatial decay")
@@ -78,10 +84,9 @@ func run():
 		print("ROCKET_MIX ", distance, " ", gains)
 		var order := ["shoot","impact","reload_empty_0","reload_empty_1","reload_empty_2","reload_empty_3"]
 		if distance > 6.0:
-			order[1] = "reload_empty_0"
-			order[2] = "impact"
 			check(gains.get("impact", -99.0) > -2.0 and gains.get("impact", 2.0) <= 1.0, "far impact")
-			check(gains.get("reload_empty_1", 0.0) < -16.0, "overlapping click")
+			check(gains.get("reload_empty_0", 0.0) < -16.0, "overlapping click")
+			check(is_equal_approx(gains.get("reload_empty_1", 0.0), -15.0), "next click recovered")
 		else:
 			check(is_equal_approx(gains.get("impact", 0.0), -9.0), "close impact")
 			check(is_equal_approx(gains.get("reload_empty_1", 0.0), -15.0), "clean reload")
