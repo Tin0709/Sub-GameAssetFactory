@@ -3,6 +3,7 @@ render_mode cull_disabled,specular_disabled;
 #include "stand_range.gdshaderinc"
 #include "res://scenes/dev/world/night_return.gdshaderinc"
 uniform bool atlas;
+uniform vec3 leaf_gain=vec3(1.);
 uniform bool scenery=false;
 uniform sampler2D fleck:filter_nearest_mipmap,repeat_enable;
 uniform bool printed=false;
@@ -103,7 +104,7 @@ void fragment(){
         float sunlit=smoothstep(.37,.93,row+.13*mass);
         leaf*=.73+.43*sunlit;
         leaf+=shape.x*vec3(.041,.081,.052)*tip*tip*tip;
-        ALBEDO=leaf;
+        ALBEDO=leaf*leaf_gain;
     }else if(cut>.5){
         ALBEDO=mix(vec3(.071,.039,.016),tone*.55,shape.y);
     }

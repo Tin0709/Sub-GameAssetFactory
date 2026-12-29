@@ -11,6 +11,7 @@ var fringe={}
 var loaded={}
 var border=Node3D.new()
 var ground_material=ShaderMaterial.new()
+var firs=ShaderMaterial.new()
 
 # A single bright five-metre sample at the playable limit must not
 # paint a straight strip hundreds of metres into the background. Keep
@@ -32,7 +33,7 @@ func build(world):
 	shader.shader=preload("foothills.gdshader")
 	shader.set_shader_parameter("ink",world.mat.get_shader_parameter("fleck"))
 	shader.set_shader_parameter("haze_field",world.flora.canopy_mat.get_shader_parameter("fleck"))
-	var firs=ShaderMaterial.new()
+
 	firs.shader=preload("skyline.gdshader")
 	firs.set_shader_parameter("scenery",true)
 	firs.set_shader_parameter("printed",true)

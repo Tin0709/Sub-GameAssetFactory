@@ -119,6 +119,10 @@ func lighting()->void:
 	var leaf_gain:=Vector3.ONE
 	if terrain.cover_profile and creek_light and lab.lighting.lit and "neutral_leaves" not in lab.args:
 		leaf_gain=terrain.cover_profile.leaf_gain(mins/60.)
+	# The chart uses flat species colours. Match the living crowns only on
+	# the distant tree cards, including the strip beyond the survey.
+	terrain.flora.skyline.set_shader_parameter("leaf_gain",leaf_gain)
+	if terrain.backdrop:terrain.backdrop.firs.set_shader_parameter("leaf_gain",leaf_gain)
 	for material in [terrain.flora.mat,terrain.flora.canopy_mat]:
 		Atmosphere.foliage(lab.lighting,material,creek_light,leaf_gain)
 	var env=view.environment
