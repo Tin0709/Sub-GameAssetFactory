@@ -28,6 +28,8 @@ static func tread(v):
 				var edge=.82+.19*sin(x*.64+z*.43)
 				if q.distance_to(Geometry2D.get_closest_point_to_segment(q,a,b))>edge:continue
 				earth(v,x,z)
+	if "bare_flint" not in OS.get_cmdline_user_args():
+		for mark in MARKS:earth(v,floori(mark[0]),floori(mark[1]))
 	for z in range(-585,-575):
 		for x in range(447,456):
 			var d=Vector2(x+.5,z+.5)-SITE
@@ -115,7 +117,7 @@ func observe(point,eye,follow):
 
 # Fieldstone trail marks at blind turns. Small enough to step across.
 # Hand-laid shale and a single pale quartz chip, shared with street batches.
-const MARKS=[[416.74,-467.5,.18],[440.73,-501.5,-.58],[424.25,-519.5,.46]]
+const MARKS=[[416.57,-467.5,.18],[440.61,-501.5,-.58],[424.42,-519.5,.46]]
 static func waystones(p):
 	var prior=p.frame
 	for i in MARKS.size():
@@ -125,13 +127,16 @@ static func waystones(p):
 		p.box(-.178,.136,.12,.224,.064,.196,"73794e")
 		p.box(.081,.207,-.021,.412,.148,.292,"817665",-.2)
 		p.box(.103,.212,.112,.224,.032,.065,"a49b7a",-.2)
-		p.box(.01,.335,.025,.341,.114,.235,"57595a",.08)
+		p.box(.01,.335,.025,.341,.114,.235,"777572" if i==1 else "57595a",.08-.18*i)
 		var y=.392
-		if i!=0:
+		if i==2:
+			p.box(-.042,.428,.023,.365,.078,.241,"a48564",-.12)
+			y=.467
+		elif i==1:
 			p.box(-.037,.449,.011,.25,.12,.185,"938f80",.34)
 			y=.509
-		p.box(.014,y+.076,.022,.154,.155,.133,"e7d3a4" if i!=1 else "ecdcb9",-.28)
-		p.box(-.067,y+.039,.016,.078,.083,.11,"bbaa89",-.28)
+		p.box(.014,y+.076,.022,.201,.155,.163,"e7d3a4" if i!=1 else "ecdcb9",-.28)
+		p.box(-.09,y+.039,.016,.078,.083,.11,"bbaa89",-.28)
 		p.box(-.316,.036,-.141,.192,.103,.154,"707059",.34)
 		if i==1:p.box(.29,.045,.18,.157,.105,.177,"888474",-.19)
 	p.frame=prior
