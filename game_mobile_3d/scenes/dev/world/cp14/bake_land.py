@@ -284,6 +284,11 @@ for b,y0 in zip(plan['roads']['bridge'],bridge_levels,strict=True):
             continue
         r=b['width']*.5+2
         pad(box(u,v,r,r),y0,8.)
+# Slate Run aggregate spur. A narrow gravel throat leads between stock bays,
+# leaving a flat seat behind the spoil pile and a weathered pad at the gate.
+quarry_floor=box(1016,233,23,11)
+pad(quarry_floor,4.,9.)
+pad(box(1106,297,7.5,4.5),3.5,9.)
 height=np.where(np.isfinite(supports),supports,height)
 covered=np.isfinite(deck)
 height=np.where(covered&~np.isfinite(supports),np.minimum(height,deck-.5),height)
@@ -293,7 +298,9 @@ height=np.maximum(height,surface+.5-0.5*np.maximum(shore-1.,0.))
 height=np.maximum(height,ndi.maximum_filter(np.where(wet,wet_surface+.5,-100.),3))
 y=np.where(wet,bed,np.round(height*2)*.5).astype('f')
 
-woodland=(z<236+30*sin(.018*x))|((x<240)&(z>567))|((x<103+32*cos(z*.034))&(z<472))|(z>816+28*cos(x*.025))|((x>930)&(z>577))
+edge=14*sin(.071*x+.028*z)+8*cos(.09*z-.021*x)+3*sin(.31*x+.19*z)
+woodland=(z<236+30*sin(.018*x)+edge)|(oval(41,779,209,222)+edge*.009<1)
+woodland|=((x<91+32*cos(z*.034)+edge)&(z<456+edge))|(z>816+28*cos(x*.025)+edge)|(oval(1150,831,234,277)+edge*.007<1)
 woodland|=(oval(748,258,118,113)<1)|(oval(405,191,110,82)<1)|(oval(923,591,93,75)<1)
 material[woodland]=1
 material[(~woodland)&(sin(.04*x)+cos(.048*z)>.85)]=2
@@ -304,9 +311,15 @@ steep=ndi.maximum_filter(y,3)-ndi.minimum_filter(y,3)
 material[(steep>1.15)&(shore>1.6)&(height>3)]=15
 material[(pit_dist<40)&(steep>.95)]=15
 material[(d_field<=2.)&~dirt]=19
-kinds={'corn':7,'straw':8,'hay':8,'apple':16,'pear':16,'berry':16,'fallow':17,'pasture':18,'clover':18}
+kinds={'corn':7,'straw':8,'hay':8,'apple':16,'pear':16,'berry':16,'fallow':17,'pasture':18,'clover':18,
+       'soy':16,'sun':18,'violet':18,'red':18,'melon':17,'pumpkin':17,'veg':17}
 for j,(k,geometry) in enumerate(plan['fields'],1):
     material[crop_index==j]=kinds.get(k,6)
+material[(quarry_floor<=.2+fold*3.5)|(box(1015,244,5,8)<0.)]=5
+# Keep a clear verge beneath wayfinding boards and the Slate Run gate.
+material[box(1106,297,7.5,4.5)<=0]=5
+for u,v in [(426,383),(536,175),(827,443),(979,574),(357,770)]:
+    material[oval(u,v,2.5,2.2)<1]=13
 material[plot]=13
 material[drive]=11
 curb=distance(lane==12)
