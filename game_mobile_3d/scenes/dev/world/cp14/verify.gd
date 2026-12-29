@@ -1,6 +1,6 @@
 extends SceneTree
 ## Muted regression probe, run with --headless --audio-driver Dummy --fixed-fps 30
-## --script res://scenes/dev/world/cp14/verify.gd -- routes
+## --script res://scenes/dev/world/cp14/verify.gd -- routes doors
 var w
 var jade
 var failures=0
@@ -41,6 +41,7 @@ func check():
 				print("FAIL gate ",gate.position," ",aged)
 				failures+=1
 	print("PHASES ",failures," failures after 1996 / outbreak / 1996")
+	if "doors" in OS.get_cmdline_user_args():await doorways()
 	if "routes" in OS.get_cmdline_user_args():
 		for route in w.valley.layout.routes:
 			if "last" in OS.get_cmdline_user_args() and route[0] not in ["West Pond","Slate Run"]:continue
@@ -88,3 +89,36 @@ func follow(label,path):
 		legs+=1
 	jade.requested_direction=Vector2.ZERO
 	print("TRAVEL ",label," ",snappedf(travel-start,.1)," m ",failures-before," stalls")
+
+# Walk across the actual porch/door threshold then back to the arrival point.
+# Target depths are in the original building frame, including reversed plots.
+func doorways():
+	var site=w.street.plan.settlement
+	var depths={"SF-09":4.7,"SF-06":5.3,"SF-07":5.5,"SF-08":5.3,"SF-14":8.2,
+		"SF-15":2.8,"Mill-M":13.4,"SF-11":8.,"SF-04":3.,"Mill-0":3.4,"Elm-1":3.7,"SF-01":3.4}
+	var passed=0
+	for phase in [0,1]:
+		for id in depths:
+			var b=site.at[id]
+			var door=site.entry(id)
+			w.teleport(door.x,door.z)
+			await wait_ticks(14)
+			var pos=b.to_local(door)
+			var start_failures=failures
+			for goal in [depths[id],pos.z]:
+				var dest=b.to_global(Vector3(pos.x,0.,goal))
+				for step in 460:
+					var diff=Vector2(dest.x-jade.position.x,dest.z-jade.position.z)
+					if diff.length()<.22:break
+					jade.requested_direction=diff.normalized()
+					await physics_frame
+				jade.requested_direction=Vector2.ZERO
+				await wait_ticks(4)
+				var stop=b.to_local(jade.position)
+				if Vector2(stop.x-pos.x,stop.z-goal).length()>.5:
+					failures+=1
+					print("FAIL threshold ",phase," ",id," ",stop," expected ",goal)
+			if failures==start_failures:passed+=1
+		w.cycle_state()
+		await wait_ticks(10)
+	print("DOORS ",passed,"/",depths.size()*2)
