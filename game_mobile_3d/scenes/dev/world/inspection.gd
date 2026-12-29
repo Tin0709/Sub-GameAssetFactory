@@ -298,6 +298,11 @@ func pose(w,entry):
 	w.street.pitch=-asin(diff.normalized().y)
 	w.valley.refresh(w.fly,true)
 const MILL_BLOCK={
+	"rake_road":[547.,10.08,442.,550.,9.16,436.],
+	"rake_side":[553.6,9.86,437.8,550.,9.2,436.],
+	"rake_meadow":[532.,32.,451.,555.,8.,436.],
+	"rake_jade":[549.,.62,438.],
+	"rake_tine":[548.,9.32,433.,550.,9.,436.],
 	"price_sew":[16.77,1.51,578.42,13.81,1.22,579.06],
 	"price_inside":[12.24,1.53,581.,13.75,.87,579.05],
 	"price_step":[15.45,0.,580.45],
@@ -3953,6 +3958,7 @@ func measure(w,path):
 		if "curb_speed" in w.args:shots=["post","walk","high","cross","mail"]
 		if "mill_cost" in w.args:
 			shots=["corner","rear","parking","front","walk","bay"]
+			if "rake_cost" in w.args:shots=["rake_road","rake_side","rake_meadow","rake_jade"]
 			if "swing_cost" in w.args:shots=["swing_air","swing_creek","swing_gate","swing_toe","swing_camp"]
 			if "hale_cost" in w.args:shots=["hale_lane","hale_gate","hale_hill","hale_jade","hook_curve"]
 			if "pit_cost" in w.args:shots=["pit_air","pit_face","pit_launch","pit_lip","pit_jade"]
