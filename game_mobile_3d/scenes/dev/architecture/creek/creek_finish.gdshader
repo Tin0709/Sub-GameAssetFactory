@@ -201,7 +201,13 @@ void fragment(){
 				float under=shell_fade*smoothstep(.08,.57,-q.y);
 				float span=mix(.67,1.,smoothstep(-.83,.0,q.y))*(1.-.48*under);
 				float inner=.822-.32*under;
-				float fade=1.-smoothstep(inner,inner+player_edge*span,gap/max(.001,depth));
+				// Bound the dither band in screen pixels on close orthographic
+				// views. Keep the midpoint fixed so zoom does not move the opening.
+				float band=player_edge*span;
+				float pixel_width=2.*abs(INV_PROJECTION_MATRIX[1][1])/VIEWPORT_SIZE.y;
+				float feather=mix(band,min(band,8.*pixel_width),shell_fade*PROJECTION_MATRIX[3][3]);
+				float mid=inner+.5*band;
+				float fade=1.-smoothstep(mid-.5*feather,mid+.5*feather,gap/max(.001,depth));
 				float rank=threshold(FRAGCOORD.xy);
 				if(rank<fade)discard;
 			}
