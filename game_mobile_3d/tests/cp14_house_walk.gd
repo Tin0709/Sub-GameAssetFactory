@@ -129,7 +129,8 @@ func snap(label):
 	await wait_ticks(20)
 	await RenderingServer.frame_post_draw
 	var v=w.get_viewport()
-	var im=preload("res://scenes/dev/world/review_color.gd").display(v.get_texture().get_image(),v.use_hdr_2d)
+	var im=v.get_texture().get_image()
+	if v.use_hdr_2d:im=load("res://scenes/dev/world/review_color.gd").display(im,true)
 	im.save_jpg(output+"/"+label+"-"+stage+".jpg",.9)
 
 func itinerary(id,b):
