@@ -27,6 +27,7 @@ uniform bool planted=true;
 #ifdef ROOT_CHANNEL
 uniform float lawn_roots : hint_range(0.,1.) = 1.;
 uniform vec4 lawn_pairs[9];
+uniform vec4 post_pairs[10];
 #endif
 uniform bool aged=false;
 uniform bool banks=false;
@@ -1436,6 +1437,11 @@ void fragment(){
     vec2 pivot=(vec2(mod(post_tag,10.),floor(post_tag*.1))-vec2(2.,1.))*vec2(.2,.25);
     vec2 gap=max(abs(fract(p.xz)-pivot)-vec2(.114),vec2(0.));
     float r=length(gap);
+    if(post_tag>=70.){
+       vec4 pair=post_pairs[clamp(int(post_tag)-70,0,9)];
+       vec4 gaps=max(abs(fract(p.xz).xyxy-pair)-vec4(.114),vec4(0.));
+       r=min(length(gaps.xy),length(gaps.zw));
+    }
     ao*=1.-detail*(.38*(1.-smoothstep(.0,.115,r))+.23*(1.-smoothstep(.0,.282,r)));
  }
 #endif

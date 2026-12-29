@@ -546,7 +546,9 @@ func farm_posts(plan)->Dictionary:
 	return points
 
 # Share the track range (21..100) only on non-track surfaces. A
-# 10 x 8 lattice spans neighbouring cells at .20 x .25 m precision.
+# The .9 vertical cutoff limits the lattice to seven rows. Row eight
+# (91..100) indexes pairs where two nearby post shadows share a cell.
+var post_pairs:=PackedVector4Array()
 func stamp_pole_feet(sheet:Image, poles:Dictionary):
 	for pole:Vector2 in poles:
 		var home:=Vector2i(pole.floor())-offset
@@ -559,7 +561,15 @@ func stamp_pole_feet(sheet:Image, poles:Dictionary):
 				if absf(local.x-.5)>.91:continue
 				if absf(local.y-.5)>.9 or absf(top[z*span.x+x]-level)>.02:continue
 				var c:=sheet.get_pixel(x,z)
-				if c.a8!=255 or c.r8 not in [0,1,2,11,13,20,21,22,23,24,25,26,27]:continue
+				if c.r8 not in [0,1,2,11,13,20,21,22,23,24,25,26,27]:continue
+				if c.a8>=21 and c.a8<91 and post_pairs.size()<10:
+					var id=c.a8-21
+					var first=Vector2(id%10-2,floori(id/10.)-1)*Vector2(.2,.25)
+					c.a8=91+post_pairs.size()
+					post_pairs.append(Vector4(first.x,first.y,local.x,local.y))
+					sheet.set_pixel(x,z,c)
+					continue
+				if c.a8!=255:continue
 				c.a8=21+roundi(local.x*5.)+2+10*(roundi(local.y*4.)+1)
 				sheet.set_pixel(x,z,c)
 
@@ -650,8 +660,11 @@ func upload_survey(plan):
 				pads.pairs.resize(pads.LIMIT)
 				for ground in [mat,park]:ground.set_shader_parameter("lawn_pairs",pads.pairs)
 		if mode=="World":
+			post_pairs.clear()
 			stamp_pole_feet(raster,plan.pole_positions)
 			stamp_pole_feet(raster,farm_posts(plan))
+			post_pairs.resize(10)
+			for surface in [mat,park]:surface.set_shader_parameter("post_pairs",post_pairs)
 			# Tag 20 is the centred trail post between lawn pivots and pole codes.
 			for cell:Vector2i in waymark_cells:
 				var pixel=cell-offset

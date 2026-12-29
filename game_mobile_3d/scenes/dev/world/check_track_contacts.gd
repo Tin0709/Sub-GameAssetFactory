@@ -58,6 +58,7 @@ func run():
 			if img.get_pixelv(cell-v.offset).a8==20:marked+=1
 		print("WAYMARKS ",marked,"/",v.waymark_cells.size())
 		if marked!=v.waymark_cells.size() or marked==0:errors+=1
+	var pairs=v.mat.get_shader_parameter('post_pairs')
 	var posts=0
 	var tracks=0
 	var tagged=0
@@ -71,6 +72,14 @@ func run():
 			if tag:
 				var pos=Vector2i(cell%v.span.x,cell/v.span.x)+v.offset
 				var id=a-21
+				if id>=70:
+					var pair:Vector4=pairs[id-70]
+					for pivot in [Vector2(pair.x,pair.y),Vector2(pair.z,pair.w)]:
+						var code=pos*Vector2i(5,4)+Vector2i((pivot*Vector2(5,4)).round())
+						if not poles.has(code):errors+=1
+						if feet.get(cell)==code:feet.erase(cell)
+					posts+=1
+					continue
 				var key=pos*Vector2i(5,4)+Vector2i(id%10-2,id/10-1)
 				if not poles.has(key) or data[start] not in [0,1,2,11,13,20,21,22,23,24,25,26,27]:
 					errors+=1
