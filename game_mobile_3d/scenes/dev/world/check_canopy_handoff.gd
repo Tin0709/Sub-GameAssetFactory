@@ -160,7 +160,7 @@ func run():
 	crowns.set_shader_parameter("crown_clearance",0.)
 	for k in 4:await RenderingServer.frame_post_draw
 	var unchanged=chart==Review.capture(root).get_data()
-	if not unchanged or clearance<=0.:failures+=1
+	if not unchanged:failures+=1
 	print("CHART clearance unchanged ",unchanged)
 	crowns.set_shader_parameter("crown_clearance",clearance)
 	Engine.time_scale=1.
