@@ -88,7 +88,13 @@ func _draw():
 		usable=usable.intersection(border.grow(-4.))
 	var line=200 if w.mode=="World" else 50
 	while line*scale>screen.x*.19:line=int(line/2)
-	var used=[Rect2(10,screen.y-44-2.7*f,maxf(250.,line*scale+24),2.7*f+34)]
+	var card_width=maxf(250.,line*scale+24)
+	if plan and w.atlas_zoom==1.:
+		var margin=base.x+w.valley.offset.x*scale
+		while line*scale+42>margin and line>50:line=int(line/2)
+		f=mini(f,maxi(12,int((margin-38.)/9.)))
+		card_width=maxf(font.get_string_size("N ↑   1200 × 900 m",HORIZONTAL_ALIGNMENT_LEFT,-1,f).x+26.,line*scale+24.)
+	var used=[Rect2(10,screen.y-44-2.7*f,card_width,2.7*f+34)]
 	var blocked=used.duplicate()
 	var player=w.street.player.position
 	var jade=base+Vector2(player.x,player.z)*scale
@@ -249,7 +255,7 @@ func _draw():
 			if point.distance_to(jade)>12.:preload("minimap.gd").waypoint_icon(self,point)
 			else:draw_arc(jade,12.,0.,TAU,32,Color("ff9979"),2.,true)
 	var m=Vector2(24,screen.y-36)
-	draw_rect(Rect2(m-Vector2(10,2.7*f),Vector2(maxf(250.,line*scale+24),2.7*f+27)),col)
+	draw_rect(Rect2(m-Vector2(10,2.7*f),Vector2(card_width,2.7*f+27)),col)
 	draw_string(font,m-Vector2(0,1.5*f),"N ↑   %d × %d m"%[w.valley.span.x,w.valley.span.y],HORIZONTAL_ALIGNMENT_LEFT,-1,f,paper)
 	draw_line(m,m+Vector2(line*scale,0),paper,4)
 	draw_string(font,m+Vector2(0,f+5),"%d m"%line,HORIZONTAL_ALIGNMENT_LEFT,-1,f,paper)

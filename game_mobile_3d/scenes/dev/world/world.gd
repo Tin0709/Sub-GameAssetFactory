@@ -255,6 +255,12 @@ var map_zoom=1.
 var atlas_zoom=1.
 func atlas_span()->float:
 	var screen=get_viewport().get_visible_rect().size
+	# Fit the compact county between the real HUD and the route caption.
+	# Keep the chart at its native size for an unobstructed capture.
+	if compact and atlas_zoom==1. and hud and hud.is_visible_in_tree():
+		var inset=readout.position.y+readout.size.y*readout.scale.y+12.
+		var available=maxf(screen.y*.55,screen.y-inset-50.)
+		return maxf(valley.span.y*screen.y/available,valley.span.x/screen.aspect()*1.05)
 	return maxf(valley.span.y,valley.span.x/screen.aspect())*1.05/atlas_zoom
 
 func move_chart(delta:Vector2):
@@ -869,6 +875,9 @@ func _process(dt):
 			camera.transform=Transform3D(Basis(Vector3.UP,street.orbit)*Basis(Vector3.RIGHT,-street.pitch),fly)
 		else:
 			var scale=atlas_span() if lens_id==4 else street.zoom*168.
+			if compact and lens_id==4 and atlas_zoom==1.:
+				var inset=readout.position.y+readout.size.y*readout.scale.y+12.
+				fly.z=(50.-inset)*.5*scale/get_viewport().get_visible_rect().size.y if hud.is_visible_in_tree() else 0.
 			camera.set_orthogonal(scale,.2,1200.)
 			camera.transform=Transform3D(Basis(Vector3.RIGHT,-PI/2.),fly+Vector3.UP*(840. if lens_id==4 else 175.))
 			if lens_id==4:labels.sync()

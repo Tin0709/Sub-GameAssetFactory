@@ -236,7 +236,13 @@ func _works():
 	_drive(7.8,3.96,5.5,17.4,"a49a86")
 	_site("Farm-F")
 	_slab(-10.2,8.7,4.627,12.144,"a48e6b",.013)
-	_slab(-10.2,-3.81,12.144,17.4,"af946b",.012)
+	# Two gravel wheel paths on a single loading apron, taper to the farm lane.
+	_slab(-10.2,2.55,12.144,15.2,"a48e6b",.013)
+	_slab(-7.9,2.55,15.2,17.45,"ab926e",.013)
+	_slab(-3.92,2.55,17.45,19.08,"ad9069",.013)
+	for x in [-2.68,-.84]:
+		_slab(x,x+.36,7.9,18.74,"977d5e",.021)
+	_car(-6.2,9.08,.014,-5.,"526d61",2)
 	for spot in [Vector2(5.,6.3),Vector2(6.65,6.25),Vector2(5.2,8.)]:
 		for j in 3:p.box(spot.x+j*.48-.48,.139,spot.y,.096,.223,1.05,"805b39")
 		for j in 5:p.box(spot.x,.276,spot.y-.446+.223*j,1.25,.082,.173,"bd935b")
@@ -246,6 +252,12 @@ func _works():
 				p.box(spot.x,.576+j*.433,spot.y+h*.424,1.096,.121,.027,"cfaa74")
 				p.box(spot.x+h*.471,.53+j*.433,spot.y,.069,.427,.91,"ca955d")
 		p.wall(spot.x,.617,spot.y,1.18,1.21,.976)
+
+	# Footpath from the Finley woodshed to the cottage stoop.
+	_site("Ridge-1")
+	_slab(6.53,8.56,-.85,1.82,"968263")
+	for j in 6:_slab(7.1,8.21,1.97+j*.92,2.694+j*.92,"aa9472")
+	for j in 6:_slab(1.18+j*.98,1.99+j*.98,6.52,7.39,"aa9472")
 
 func _homes(r,roads):
 	var b=buildings[r.id]
