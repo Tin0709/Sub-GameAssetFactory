@@ -426,6 +426,12 @@ func route_input(event)->bool:
 			record(true)
 			return true
 		var typing=get_viewport().gui_get_focus_owner() is LineEdit
+		if not typing and lab.street and menu=="" and (event.keycode==KEY_G or (event.keycode==KEY_ESCAPE and not lab.street.flight_return.is_empty())):
+			if lab.street.flight_return.is_empty():viewpoint("fly")
+			else:
+				lab.street.stop_flight()
+				sync()
+			return true
 		if not typing and event.keycode==KEY_I and not event.ctrl_pressed:
 			inspect_furniture()
 			return true
@@ -657,6 +663,7 @@ func navigate(id):
 func viewpoint(id):
 	close()
 	nav.orient(id)
+	if id=="fly":toast(lab.street.lab_flight.HINT)
 	sync()
 
 func open_section(key):

@@ -12,6 +12,8 @@ var plan:Plans
 var layout:=-1
 var review:=preload("res://scenes/dev/architecture/creek/review_dock.gd").new()
 var lens:=1
+var lab_flight=preload("lab_flight.gd").new()
+var flight_return:Dictionary={}
 var covered:=true
 var circuit:=0
 const Pool=preload("res://scenes/dev/architecture/creek/practicals.gd")
@@ -446,7 +448,43 @@ func lighting()->void:
 	lab.lighting.sun.directional_shadow_max_distance=[390.,300.,114.,46.][lens]
 	if walk and street_finish:street_finish.apply()
 
+func start_flight():
+	if not flight_return.is_empty():return
+	flight_return={"lens":lens,"eyes":eyes,"target":target,"pitch":pitch,"orbit":orbit,"zoom":zoom,"shot":review.shot}
+	# The orthographic eye can be hundreds of metres from a small plot.
+	# Match its framing at the subject instead of starting at the far plane.
+	if view.projection==Camera3D.PROJECTION_ORTHOGONAL:
+		target+=view.basis.z*minf(190.,view.size*.92)
+		zoom=1.
+	else:
+		target=view.position
+		zoom=view.fov/57.
+	target.y=maxf(.32,target.y)
+	if player:player.set_physics_process(false)
+	if actor:actor.show()
+	lens=2
+	eyes=false
+	review.shot=-1
+	lighting()
+	frame_view()
+
+func stop_flight():
+	if flight_return.is_empty():return
+	lens=flight_return.lens
+	eyes=flight_return.eyes
+	target=flight_return.target
+	pitch=flight_return.pitch
+	orbit=flight_return.orbit
+	zoom=flight_return.zoom
+	review.shot=flight_return.shot
+	flight_return={}
+	if player:player.set_physics_process(lens==3)
+	if actor:actor.visible=not eyes
+	lighting()
+	frame_view()
+
 func set_lens(index:int,extra:=false)->void:
+	flight_return={}
 	wide_area=false
 	review.shot=-1
 	review.pair=false
@@ -657,12 +695,26 @@ func frame_view()->void:
 	update_cover()
 
 func moving()->bool:
-	return (player and player.current_speed>.01) or not Input.get_vector("move_left","move_right","move_forward","move_backward").is_zero_approx()
+	return not flight_return.is_empty() or (player and player.current_speed>.01) or not Input.get_vector("move_left","move_right","move_forward","move_backward").is_zero_approx()
 
 func _process(dt:float)->void:
 	if not plan:return
 	if settling:update_cover()
 	if lab.workbench and lab.workbench.pause_motion:return
+	if not flight_return.is_empty():
+		if not lab.foreground:return
+		var delta:Vector3=lab_flight.step(dt,orbit)
+		if delta.is_zero_approx():return
+		target+=delta
+		var floor_y:=0.
+		if plan.country and target.x>100.:
+			var local=plan.country.to_local(target)
+			floor_y=plan.country.v.elevation(local.x,local.z)
+		target.y=clampf(target.y,floor_y+.32,240.)
+		target.x=clampf(target.x,-240.,470.)
+		target.z=clampf(target.z,-220.,220.)
+		frame_view()
+		return
 	if lens==3:
 		if player:
 			target=player.showcase_display_position()
@@ -798,6 +850,17 @@ func command(action:String)->void:
 			else:review.action(self,action)
 
 func handle(event:InputEvent)->void:
+	if not flight_return.is_empty():
+		if lab_flight.scroll(event):
+			lab.workbench.toast("Bay tự do  ·  %.1f m/s"%lab_flight.speed)
+			return
+		if event is InputEventMouseMotion:
+			var angles=lab_flight.look(event,orbit,pitch)
+			orbit=angles.x
+			pitch=angles.y
+			if event.button_mask&MOUSE_BUTTON_MASK_RIGHT:frame_view()
+			return
+		if event is InputEventKey and event.keycode in [KEY_Q,KEY_E]:return
 	if event is InputEventKey and event.pressed and not event.echo:
 		match event.keycode:
 			KEY_BRACKETLEFT:lab.command("prev")

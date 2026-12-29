@@ -4,7 +4,7 @@ const RURAL=preload("creek/countryside.gd")
 const Plans=preload("res://scenes/dev/architecture/street_plans.gd")
 const Home=preload("res://scenes/dev/architecture/creek/residential.gd")
 const CountyHome=preload("../world/homestead.gd")
-const CAMS:={"top":"Từ trên xuống","orbit":"Góc ¾","front":"Mặt tiền","back":"Mặt sau","side":"Mặt bên","street":"Mặt phố","play":"Đi cùng Jade","eyes":"Góc nhìn thứ nhất"}
+const CAMS:={"fly":"Bay tự do · G","top":"Từ trên xuống","orbit":"Góc ¾","front":"Mặt tiền","back":"Mặt sau","side":"Mặt bên","street":"Mặt phố","play":"Đi cùng Jade","eyes":"Góc nhìn thứ nhất"}
 var lab
 var angle:=""
 var last_pose:=[]
@@ -196,6 +196,7 @@ func pose()->Array:
 	return [current(),lab.yaw,lab.pitch,lab.part]
 
 func lens()->String:
+	if lab.street and not lab.street.flight_return.is_empty():return "fly"
 	if angle!="" and last_pose==pose():return angle
 	var s=lab.street
 	if s:
@@ -212,7 +213,7 @@ func cameras():
 	var ids=["top","orbit"]
 	if lab.street:
 		if lab.street.plan.market and current() not in RURAL.LOOKS and current() not in ["town","pair","district","row"]:ids.append_array(["front","back"])
-		ids.append("street")
+		ids.append_array(["fly","street"])
 		if lab.street.player:
 			ids.append("play")
 			if lab.street.plan.market:ids.append("eyes")
@@ -228,6 +229,10 @@ func orient(id:String):
 	var h=lab.home
 	var key:=current()
 	if s:
+		if id=="fly":
+			s.start_flight()
+			return
+		s.stop_flight()
 		if s.lens==3 and s.player:parked=actor_state(s.player)
 		var hold=parked.duplicate()
 		if id in ["eyes","play"]:
@@ -344,7 +349,8 @@ func restore(row)->bool:
 	if s:
 		var pair:bool=s.review.pair
 		if s.plan.country and row.has("land"):s.plan.country.change(row.land)
-		s.set_lens(int(row.lens))
+		if row.camera=="fly":s.start_flight()
+		else:s.set_lens(int(row.lens))
 		s.review.pair=pair
 		s.wide_area=row.destination in ["town","farm"] or row.destination in RURAL.LOOKS
 		if s.covered!=row.roof:s.command("roof")
@@ -402,7 +408,7 @@ func restore(row)->bool:
 		if lab.jade.visible:lab.jade.beside(lab.furniture_bounds,lab.yaw)
 		if row.pair:lab.furniture.arrange(lab.furniture.solo,lab.mill.global_position,lab.yaw)
 		lab.refresh()
-	angle=row.camera
+	angle="" if row.camera=="fly" else row.camera
 	last_pose=pose()
 	return true
 
