@@ -1178,7 +1178,7 @@ func imprint_shrub(pixels:PackedByteArray,stride:int,key:Vector2i,buf:PackedFloa
 				pixels[slot+1]=50+row*3+col
 				slot+=stride
 
-func imprint(key:Vector2i,cards:Dictionary):
+func imprint(key:Vector2i,cards:Dictionary,rushes:Array=[]):
 	var pixels:=PackedByteArray()
 	var stride:=4 if print_flowers else 2
 	pixels.resize(2500*stride)
@@ -1211,6 +1211,16 @@ func imprint(key:Vector2i,cards:Dictionary):
 			# the footprint for the matching fan, without another atlas.
 			var opening:=roundi(3.*(1.-buf[i+12])) if kind>=3 and kind<=8 else 0
 			pixels[at+1]=label|(opening<<6)
+	# Water owns no grass cards. Keep its 1/16 m reed centres in the same
+	# streamed page, including its owner byte for fast-travel rejection.
+	for rush:Transform3D in rushes:
+		var x:=floori(16.*(rush.origin.x-key.x))
+		var z:=floori(16.*(rush.origin.z-key.y))
+		if x<0 or z<0 or x>=800 or z>=800:continue
+		var at:=((x>>4)+50*(z>>4))*stride
+		if pixels[at+1]!=0:continue
+		pixels[at]=(x&15)|((z&15)<<4)
+		pixels[at+1]=label
 	tuft_map.update_layer(Image.create_from_data(50,50,false,empty_bed.get_format(),pixels),col+7*row)
 
 func attach_cover(cell,buf,extra=null,cuts=null):

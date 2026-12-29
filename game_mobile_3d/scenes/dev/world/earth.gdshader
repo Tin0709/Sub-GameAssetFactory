@@ -1372,6 +1372,18 @@ void fragment(){
       foam=clamp(foam+aeration*(.13+.73*froth),0.,.96);
    }
 #ifdef HOMESTEAD
+   // The root fits inside the source cell even at maximum planting jitter.
+   if(leaf_bed>0. && n.y>.78 && loc.b<.66 && footprint<.10){
+      vec2 tile=floor(p.xz/50.);
+      vec3 uvw=vec3((mod(floor(p.xz),50.)+.5)/50.,dot(mod(tile,7.),vec2(1.,7.)));
+      vec2 rush_root=round(textureLod(roots,uvw,0.).rg*255.);
+      if(rush_root.y==1.+dot(mod(floor(tile/7.),7.),vec2(1.,7.))){
+         vec2 base=(vec2(mod(rush_root.x,16.),floor(rush_root.x/16.))+.5)/16.;
+         float dist=length(fract(p.xz)-base)+.022*ripple;
+         float shade=(1.-smoothstep(.095,.29,dist))*(1.-smoothstep(.045,.10,footprint));
+         dye*=1.-shade*vec3(.42,.37,.29);
+      }
+   }
    if(wading && n.y>.78){
       float contact=0.;
       float broken=smoothstep(-.37,.23,mottled*.42+.74*ripple+.57*grain+.13);
