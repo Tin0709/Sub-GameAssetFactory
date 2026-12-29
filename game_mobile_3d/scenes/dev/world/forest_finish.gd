@@ -36,6 +36,7 @@ var soles
 class ValleySoles extends "res://scripts/world_map_player_contact.gd":
 	var fill_gain=0.
 	var last_support:=Vector3(0.,-INF,0.)
+	var support_normal:=Vector3.UP
 	func attach(world):
 		var jade=world.street.player
 		if not jade or not jade.primary_ready or not is_instance_valid(jade.render_presenter):return
@@ -58,10 +59,19 @@ class ValleySoles extends "res://scripts/world_map_player_contact.gd":
 		# The terrain atlas cannot represent a second walkable surface.
 		# Use grounded physics support above it, never a jumping actor's Y.
 		var actor=_level.street.player
-		if actor.is_on_floor():last_support=actor.global_position
-		# Keep the takeoff plane briefly so _support can fade each lifted shoe.
-		if last_support.y>surface+.75 and center.distance_squared_to(Vector2(last_support.x,last_support.z))<.81:
-			return last_support.y
+		if actor.is_on_floor():
+			last_support=actor.global_position
+			support_normal=actor.get_floor_normal()
+		# The collision ramp spans the entire staircase, including the first
+		# riser. Project each shoe onto its slope while keeping the support
+		# close to the animated sole plane (the rig has no stair IK).
+		var delta:=center-Vector2(last_support.x,last_support.z)
+		if delta.length_squared()<.81:
+			if support_normal.y>.5 and support_normal.y<.995 and last_support.y>surface:
+				var rise:float=-delta.dot(Vector2(support_normal.x,support_normal.z))/support_normal.y
+				return maxf(surface,last_support.y+clampf(rise,-.08,.08))
+			# Keep the takeoff plane briefly so _support can fade each lifted shoe.
+			if last_support.y>surface+.75:return last_support.y
 		return surface
 
 	func _strength()->float:
