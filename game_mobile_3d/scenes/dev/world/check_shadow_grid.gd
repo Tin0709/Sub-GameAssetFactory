@@ -15,6 +15,8 @@ func run():
 	var fitted:=0
 	var errors:=0
 	var jump:=0.
+	if "walk_slope" in OS.get_cmdline_user_args():
+		if not await walk_slope(w):errors+=1
 	# Repeat an ascent, reversal and descent at five centimetres per step.
 	w.shadow_height_anchor=INF
 	for i in range(161):
@@ -62,3 +64,27 @@ func run():
 				jump=maxf(jump,absf(w.shadow_depth(140.,dip)-a))
 	print("PASS grid samples " if errors==0 and fitted>0 and jump<=.5 else "FAIL grid samples ",count," fitted ",fitted," unsafe ",errors," worst 2cm delta ",jump)
 	quit(int(errors>0 or fitted==0 or jump>.5))
+
+# Run with --fixed-fps 60 -- walk_slope frozen_clouds. No frame dumps.
+# This bounds the projection change, not perceived flicker.
+func walk_slope(w)->bool:
+	w.teleport(617,422)
+	w.street.pitch=asin(.6)
+	w.street.zoom=1.8
+	w.set_hour(720)
+	for i in 70:await process_frame
+	var origin:Vector3=w.street.player.position
+	var start:float=w.street.cam_y
+	var last:float=w.camera.far
+	var peak:=0.
+	Input.action_press("move_forward")
+	for i in 150:
+		await process_frame
+		var depth:float=w.camera.far
+		peak=maxf(peak,absf(depth-last))
+		last=depth
+	Input.action_release("move_forward")
+	var travel:float=origin.distance_to(w.street.player.position)
+	var drop:float=start-w.street.cam_y
+	print("SLOPE travel ",travel," drop ",drop," peak far step ",peak)
+	return travel>9. and drop>1.25 and peak<.12
