@@ -630,16 +630,16 @@ func flower_overcast_weight():
 	# Local cloud shadows are already projected separately.
 	return 0.
 
-func light_at(light,sunlight):
+func light_at(light,sunlight,leaf_gain:=Vector3.ONE):
 	var hour=light.minutes/60.
 	var day=smoothstep(5.25,7.6,hour)*(1.-smoothstep(16.85,20.4,hour))
 	if pine_ok:
 		forest.canopy.set_shader_parameter("crown_depth",conifer_depth*day)
 		var tint=Forest.canopy_tint(hour,.32*day)
-		forest.canopy.set_shader_parameter("sky_gain",Vector3.ONE.lerp(tint,.74))
+		forest.canopy.set_shader_parameter("sky_gain",leaf_gain*Vector3.ONE.lerp(tint,.74))
 	if oak_ok:
 		oaks.canopy.set_shader_parameter("crown_depth",hardwood_depth*day)
-		oaks.canopy.set_shader_parameter("sky_gain",Forest.canopy_tint(hour,.32*day))
+		oaks.canopy.set_shader_parameter("sky_gain",leaf_gain*Forest.canopy_tint(hour,.32*day))
 	if blades:
 		var tip=Forest.grass_blade_gain(hour,.46*day)
 		for plant in _plants:

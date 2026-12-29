@@ -105,13 +105,16 @@ func lighting()->void:
 	for l in plan.streetlamps:
 		l.visible=power>.001
 		l.light_energy=power*2.2*(1.+evening*1.55)*street_lumens
+	var leaf_gain:=Vector3.ONE
+	if terrain.cover_profile and creek_light and lab.lighting.lit and "neutral_leaves" not in lab.args:
+		leaf_gain=terrain.cover_profile.leaf_gain(mins/60.)
 	for material in [terrain.flora.mat,terrain.flora.canopy_mat]:
-		Atmosphere.foliage(lab.lighting,material,creek_light)
+		Atmosphere.foliage(lab.lighting,material,creek_light,leaf_gain)
 	var env=view.environment
 	var horizon=Atmosphere.landscape(lab.lighting,env,creek_light,ARM.length() if lens==3 and not eyes else 0.)
 	var exposure=env.sky.sky_material.get_shader_parameter("day") if creek_light and lab.lighting.lit else 0.
 	if plan.street_daylight:plan.clay.set_shader_parameter("street_day",exposure)
-	if terrain.flora.viewer:terrain.flora.viewer.light_at(lab.lighting,exposure)
+	if terrain.flora.viewer:terrain.flora.viewer.light_at(lab.lighting,exposure,leaf_gain)
 	var cast=Vector3.ZERO
 	if terrain.mode=="World" and creek_light and lab.lighting.lit:
 		var args=OS.get_cmdline_user_args()

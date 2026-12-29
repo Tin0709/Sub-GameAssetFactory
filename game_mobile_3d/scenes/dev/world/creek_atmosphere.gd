@@ -6,13 +6,13 @@ const Render=preload("res://scripts/biome_render_settings.gd")
 const LUMA=Vector3(.2126,.7152,.0722)
 
 # The same Forest resources as WorldMap, sampled only on a clock change.
-static func foliage(light, mat:ShaderMaterial, enabled:bool):
+static func foliage(light, mat:ShaderMaterial, enabled:bool, leaf_gain:=Vector3.ONE):
 	var hour:float=light.minutes/60.
 	var day:=smoothstep(5.25,7.6,hour)*(1.-smoothstep(16.85,20.4,hour)) if enabled and light.lit else 0.
 	var cue:=Forest.canopy_response(hour,.25*day)
 	var canopy:=Forest.canopy_tint(hour,.32*day)*Vector3.ONE.lerp(Forest.canopy_day_gain,.45*day)
 	var tip:=Forest.grass_blade_gain(hour,.46*day)*(1.+.53*day)
-	mat.set_shader_parameter("canopy_gain",canopy)
+	mat.set_shader_parameter("canopy_gain",canopy*leaf_gain)
 	mat.set_shader_parameter("tip_gain",tip)
 	mat.set_shader_parameter("shade_lift",clampf(cue.x-1.,0.,.45))
 	mat.set_shader_parameter("root_gain",pow(2.,-Forest.source_grass_root_contact_ev*day))

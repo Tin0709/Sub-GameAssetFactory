@@ -46,6 +46,12 @@ extends Resource
 @export_range(0.,1.,.01) var shrub_wrap:=0.
 ## Use the crop and ground cloud clock for locally built tree crowns and trunks.
 @export var crown_clouds:=false
+## Linear leaf reflectance multiplier at high daylight. Neutral for other maps.
+@export var midday_leaf_gain:=Vector3.ONE
+
+func leaf_gain(hour:float)->Vector3:
+	var weight:=smoothstep(6.,10.,hour)*(1.-smoothstep(14.,18.,hour))
+	return Vector3.ONE.lerp(midday_leaf_gain,weight)
 ## Diffuse upward response and cool lower foliage on solid leaf blocks.
 @export_range(0.,1.,.01) var crown_wrap:=0.
 ## Peak lateral sway in metres for a tall tree, shared by limbs, leaves and fruit.
