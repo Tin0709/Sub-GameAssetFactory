@@ -204,7 +204,8 @@ void fragment(){
        if(blade!=-.75 || p.y>hero.y+1.28)
 #endif
        {
-          if(behind_crown(p-hero,mat3(VIEW_MATRIX),FRAGCOORD.xy,.5*VIEWPORT_SIZE.y*vec2(1.,abs(PROJECTION_MATRIX[1].y))))discard;
+          if(behind_crown(p-hero,mat3(VIEW_MATRIX),FRAGCOORD.xy,
+              .5*VIEWPORT_SIZE.y*vec2(1.,abs(PROJECTION_MATRIX[1].y))))discard;
        }
     }
  }

@@ -23,6 +23,7 @@ bool skip_stand(vec2 pixel){
 }
 bool behind_crown(vec3 delta,mat3 camera_axes,vec2 pixel,vec2 screen_y){
     vec3 gap=camera_axes*delta;
+    float walker_y=gap.y;
     vec3 spine=camera_axes*vec3(0.,1.72,0.);
     gap-=spine*clamp(dot(gap.xy,spine.xy)/max(.001,dot(spine.xy,spine.xy)),.06,.97);
     vec3 reach=camera_axes*sight_lead;
@@ -49,6 +50,6 @@ bool behind_crown(vec3 delta,mat3 camera_axes,vec2 pixel,vec2 screen_y){
     if(coverage>=1.)return true;
     // In the orthographic walk view every shell projects onto the
     // same row relative to the walker, even while the camera eases up.
-    pixel.y=screen_y.x-screen_y.y*(camera_axes*delta).y;
+    pixel.y=screen_y.x-screen_y.y*walker_y;
     return coverage>leaf_screen(pixel);
 }
