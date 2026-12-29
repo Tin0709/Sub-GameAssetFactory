@@ -26,9 +26,9 @@ const float walk_base=-2.6;
 #else
 const float walk_base=.58;
 #endif
-bool behind_crown(vec3 delta,mat3 camera_axes,vec2 pixel,vec2 screen_y){
+bool behind_crown(vec3 delta,mat3 camera_axes,vec2 screen_center,float pixels_per_meter){
     vec3 gap=camera_axes*delta;
-    float walker_y=gap.y;
+    vec2 walker_xy=gap.xy;
 #if defined(WALK_TREE) || defined(TREE_CROWN)
     // Judge a downhill trunk at knee level so its lower half does not
     // reappear as an open box when the camera looks through the top.
@@ -67,8 +67,8 @@ bool behind_crown(vec3 delta,mat3 camera_axes,vec2 pixel,vec2 screen_y){
 #endif
     if(coverage<=0.)return false;
     if(coverage>=1.)return true;
-    // In the orthographic walk view every shell projects onto the
-    // same row relative to the walker, even while the camera eases up.
-    pixel.y=screen_y.x-screen_y.y*walker_y;
+    // Anchor both axes to the walker so a camera pan cannot re-roll
+    // the shared coverage pattern across overlapping crowns.
+    vec2 pixel=screen_center+walker_xy*vec2(1.,-1.)*pixels_per_meter;
     return coverage>leaf_screen(pixel);
 }
