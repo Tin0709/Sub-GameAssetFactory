@@ -6,6 +6,8 @@ uniform vec3 hero=vec3(0.,-900.,0.);
 uniform bool follow;
 #ifdef TREE_CROWN
 uniform bool low_boughs=false;
+uniform float crown_clearance=1.;
+varying flat float stand_opening;
 uniform float skirt_pull=0.;
 uniform float woodcut=0.;
 uniform float root_lip=.495;
@@ -30,6 +32,18 @@ void vertex(){
  blade=UV.x;
  tint=COLOR.rgb;
 #ifdef TREE_CROWN
+ // When the projected trunk crosses the walker, soften the entire
+ // foreground crown together instead of leaving a detached outer arc.
+ stand_opening=0.;
+ if(follow && !IN_SHADOW_PASS && crown_clearance>0.){
+    vec3 root=MODEL_MATRIX[3].xyz-hero;
+    vec3 base=mat3(VIEW_MATRIX)*root;
+    vec3 up=VIEW_MATRIX[1].xyz;
+    float h=clamp((.72*up.y-base.y)/max(.1,up.y),.6,6.*MODEL_MATRIX[1].y);
+    vec3 pass=base+up*h;
+    float proximity=length(pass.xy-vec2(0.,.72*up.y));
+    stand_opening=crown_clearance*smoothstep(.52,1.7,pass.z-.72*up.z)*(1.-smoothstep(.56,1.72,proximity));
+ }
  // Thin the outer branches independently of the height of the stand.
  // The collision-bearing trunk is unchanged below breast height.
  if(stand_range(MODEL_MATRIX[3].xyz,MAIN_CAM_INV_VIEW_MATRIX[3].xyz)>0.)VERTEX=vec3(0.);
@@ -160,6 +174,10 @@ void fragment(){
     // coverage across all layers, so nested leaf shells fade together.
 #ifdef TREE_CROWN
     if(skip_stand(FRAGCOORD.xy))discard;
+    if(stand_opening>0.){
+        float fade=stand_opening*smoothstep(.26,.88,p.y-hero.y);
+        if(fade>leaf_screen(FRAGCOORD.xy))discard;
+    }
     // No actor collision in flight. Clear timber immediately in front
     // of the lens before the near plane slices through a solid stem.
     if(clear_lens && low_boughs && blade>=0. && blade<.5){
