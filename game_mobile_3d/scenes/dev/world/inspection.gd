@@ -301,6 +301,20 @@ const MILL_BLOCK={
 	"price_sew":[16.77,1.51,578.42,13.81,1.22,579.06],
 	"price_inside":[12.24,1.53,581.,13.75,.87,579.05],
 	"price_step":[15.45,0.,580.45],
+	"pit_green":[704.4,.61,-315.9,708.,-.41,-313.6],
+	"pit_growth":[698.,5.,-262.,695.,2.,-281.],
+	"pit_north":[737.,1.,-325.,756.,1.8,-334.],
+	"pit_fault":[791.,5.3,-292.,807.,4.,-280.],
+	"pit_water":[797.,.12,-276.5,804.,-.6,-273.],
+	"pit_vein":[813.,8.64,-300.,825.,11.,-299.],
+	"pit_air":[686.,62.,-353.,755.,0.,-281.],
+	"pit_face":[730.,3.,-305.,792.,6.,-278.],
+	"pit_shelf":[748.,9.,-295.,768.,0.,-326.],
+	"pit_west":[704.,.61,-282.,703.,0.,-303.],
+	"pit_launch":[719.,.61,-334.,745.,1.,-295.],
+	"pit_jade":[721.,0.,-322.],
+	"pit_lip":[704.,0.,-281.],
+	"pit_east":[729.,17.,-278.,800.,4.,-279.],
 	"tank_door":[722.95,1.87,-94.],
 	"tank_low":[722.,1.87,-95.],
 	"tank_back":[727.5,-1.27,-97.5],
@@ -3887,6 +3901,7 @@ func measure(w,path):
 		if "curb_speed" in w.args:shots=["post","walk","high","cross","mail"]
 		if "mill_cost" in w.args:
 			shots=["corner","rear","parking","front","walk","bay"]
+			if "pit_cost" in w.args:shots=["pit_air","pit_face","pit_launch","pit_lip","pit_jade"]
 			if "tank_cost" in w.args:shots=["haul_jade","tank_door","tank_low","tank_back","tank_far"]
 			if "haul_cost" in w.args:shots=["haul_air","haul_road","haul_jade","haul_edge"]
 			if "price_cost" in w.args:shots=["price_road","price_step","price_walk","price_sew"]

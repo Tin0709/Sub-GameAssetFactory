@@ -651,6 +651,8 @@ func upload_survey(plan):
 		var style=1. if "honey_rock" in args else 2. if "blue_rock" in args else 3.
 		for ground in [mat,park]:
 			ground.set_shader_parameter("shelves",style)
+			if survey.has("quarry") and "plain_pit" not in args:
+				ground.set_shader_parameter("slate_run",1.)
 			if cover_profile and mat.get_shader_parameter("ground_motifs"):
 				ground.set_shader_parameter("stone_print",cover_profile.stone_finish)
 			ground.set_shader_parameter("foot_tone",0. if "flat_slate" in args else .32 if "slate_high" in args else .19)
@@ -708,6 +710,8 @@ func upload_survey(plan):
 			print("HEADLAND ",rims," us ",Time.get_ticks_usec()-started)
 			started=Time.get_ticks_usec()
 		var trunks=place_roots(data,raster)
+		if survey.has("quarry") and "bare_slates" not in args:
+			preload("slate_green.gd").soil(self,raster)
 		if "clean_grove" not in args:
 			print("Orchard pads ",orchard_pads(raster))
 			if mode=="World" and not mat.shader.code.contains("#define ROOT_RING"):

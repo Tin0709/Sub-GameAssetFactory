@@ -90,6 +90,39 @@ uniform sampler2D thicket : filter_linear_mipmap,repeat_disable;
 uniform float woodline=0.;
 uniform float shelves=0.;
 uniform float foot_tone=0.;
+uniform float slate_run=0.;
+// The old cut exposes a tilted bed, split by a small fault on the east
+// bank. A continuous world datum carries across vertical and flat blocks.
+vec3 slate_exposure(vec3 base,vec3 pos,float fine,float cap){
+ vec3 q=pos-vec3(749.,0.,-284.);
+ float extent=max(max(abs(q.x)*.96,abs(q.z)*1.06),dot(abs(q.xz),vec2(.69,.72)));
+ float mask=(1.-smoothstep(85.,106.,extent))*slate_run;
+ vec3 face=floor(q*8.)*.125;
+ float shift=smoothstep(2.,5.,face.z-.28*face.x);
+ float fracture=abs(face.z-.28*face.x-3.5);
+ float grain=clamp((base.g-.235)*3.,-.31,.31)*fine;
+ float level=face.y-.091*face.x+.063*face.z+3.35*shift+grain;
+ // Pinch out a pale bed where the two fractures cross. Taller
+ // benches keep the darker seam but lose the small bright one.
+ float fold=abs(face.x*.064+face.z*.128-.8);
+ float lobe=clamp(.37*fold-.24,.0,1.)*smoothstep(.72,4.8,fracture);
+ float slip=clamp(abs(face.x*.042-face.z*.073)-.37,0.,1.);
+ float vein=abs(level+1.45+.23*min(fold,4.));
+ float seam=abs(level-6.5);
+ float coal=1.-smoothstep(.62,1.13,abs(level-2.8));
+ float warm=1.-smoothstep(1.,2.03,abs(level-12.2));
+ vec3 tint=mix(vec3(.78,.91,.98),vec3(1.12,1.,.87),smoothstep(3.,15.,level));
+ tint=mix(tint,vec3(.51,.61,.72),coal);
+ tint=mix(tint,vec3(1.6,1.12,.69),warm*(.27+.46*slip));
+ tint=mix(tint,vec3(1.67,1.32,.91),(.26+.74*lobe)*(1.-smoothstep(.06+.28*lobe,.29+.53*lobe,vein)));
+ tint+=vec3(.32,.29,.21)*slip*(1.-smoothstep(.08,.34,seam));
+ tint*=1.-.26*(1.-smoothstep(.21,.83,fracture));
+ // A wet toe below a pale mark at the spring water level.
+ float toe=face.y+1.5+grain*.72;
+ tint*=mix(vec3(.44,.63,.62),vec3(1.),smoothstep(.39,.91,toe));
+ tint+=vec3(.31,.26,.14)*(1.-smoothstep(.06,.265,abs(toe-.95)));
+ return base*mix(vec3(1.),tint,mask*(1.-.4*cap));
+}
 varying float across_panel;
 uniform float mantle=0.;
 uniform float tuft_edge=0.;
@@ -1917,7 +1950,26 @@ void fragment(){
    }
 #endif
    if(meadow || farmland || ledged)ALBEDO*=mix(1.,ao,.79)+lip*.039;
-   if(k==15)ALBEDO*=vec3(.845,.92,1.03);
+   if(k==15){
+      ALBEDO*=vec3(.845,.92,1.03);
+      if(slate_run>0. && abs(p.x-749.)<112. && abs(p.z+284.)<104.)
+         ALBEDO=slate_exposure(ALBEDO,p,detail,max(n.y,0.));
+   }
+#ifdef ROOT_CHANNEL
+   if((k==5 || k==15) && n.y>.98 && stamped.a<.89){
+      // One packed survey sample. Recover slope across the 1 m cell
+      // before adding smaller clumps in the shared 16 px/m grid.
+      int code_soil=int(round(stamped.a*255.));
+      vec2 slope=vec2(float(code_soil%5),float((code_soil/5)%5))-2.;
+      vec2 chip=floor(p.xz*8.);
+      vec2 shift=(chip+.5)*.125-floor(p.xz)-.5;
+      float radius=.15*float(code_soil/25)+dot(shift,slope)/6.;
+      float clod=fract(dot(chip,vec2(.324,.735))+.17*mod(chip.x*chip.y,9.))-.5;
+      float reach=1.-smoothstep(.24,1.1,radius+.22*detail*clod);
+      vec3 humus=mix(vec3(.24,.165,.081),vec3(.145,.194,.058),smoothstep(.18,.84,reach));
+      ALBEDO=mix(ALBEDO,humus*(.78+.85*ALBEDO.g+.18*clod*detail),.86*reach);
+   }
+#endif
    if(row_crop && n.y>.52){
       float row=loc.b>.5?p.z:p.x;
       float furrow=.105;
