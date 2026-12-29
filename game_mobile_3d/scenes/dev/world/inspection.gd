@@ -1202,7 +1202,6 @@ func mill_camera(w,key):
 	if key in ["span_zoom","span_walk","span_night"]:
 		w.teleport(159.,14.)
 		w.street.zoom=.51 if key=="span_zoom" else 1.
-		w.set_hour(1260 if key=="span_night" else 930)
 		w.street.frame_view()
 		return
 	if key=="hawks_colors":
@@ -1364,6 +1363,29 @@ func run(w,path):
 					await snap(w,path,"fade%d-%d-%d"%[hour,roundi(t*1000.),int(skip)])
 					print("FINCH_FADE ",hour," ",t," ",skip," shadow ",cover.hidden)
 		shop.set_process(true)
+		return
+	if "run_wire" in w.args:
+		var p=w.street.player
+		for lap in 2:
+			w.set_hour(930 if lap==0 else 1260)
+			w.teleport(156. if lap==0 else 164.,14.)
+			w.street.zoom=.51 if lap==0 else 1.
+			w.street.frame_view()
+			await wait_frames(24)
+			p.scripted_input=true
+			p.requested_run=true
+			p.requested_direction=Vector2.RIGHT if lap==0 else Vector2.LEFT
+			var next=0
+			for frame in 200:
+				await w.get_tree().physics_frame
+				var dist=p.position.x-156. if lap==0 else 164.-p.position.x
+				if dist>=next*.5:
+					await snap(w,path,"cross%d-%d"%[lap,next])
+					next+=1
+				if next==17:break
+			p.requested_direction=Vector2.ZERO
+			p.scripted_input=false
+			if next!=17:push_error("Holloway crossing failed")
 		return
 	if "gate_wire" in w.args:
 		for minutes in [930,1260]:
@@ -4266,7 +4288,7 @@ func measure(w,path):
 				w.set_hour(1180 if key=="drill_dusk" else 720)
 			elif "mill_cost" in w.args:
 				mill_camera(w,key)
-				w.set_hour(1260 if "dark" in w.args else 930)
+				w.set_hour(1260 if "dark" in w.args or key=="span_night" else 930)
 			elif "lane_speed" in w.args or "park_speed" in w.args:
 				pose(w,entry)
 				w.set_hour(1180)

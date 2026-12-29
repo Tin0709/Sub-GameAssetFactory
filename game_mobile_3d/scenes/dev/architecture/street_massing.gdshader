@@ -92,9 +92,6 @@ void fragment(){
 			float opening=nearby*smoothstep(.16,1.25,VERTEX.z+eye_distance);
 			if(fine_wire){
 				// Hold the room opening. On the road protect only the walking silhouette.
-				float d=length(vec2(VERTEX.x,VERTEX.y-clamp(VERTEX.y,.12,1.13)));
-				float pixel=2./(VIEWPORT_SIZE.y*abs(PROJECTION_MATRIX[1][1]));
-				float close_view=1.-smoothstep(.009,.019,pixel);
 #ifdef TIGHT_SPAN
 				float up=length(VIEW_MATRIX[1].xy);
 				float dy=VERTEX.y-clamp(VERTEX.y,.08*up,1.54*up);
@@ -106,13 +103,18 @@ void fragment(){
 				float outside=1.-smoothstep(clearance,clearance+.57,reach);
 				nearby=mix(outside,nearby,wire_open);
 #else
+				float d=length(vec2(VERTEX.x,VERTEX.y-clamp(VERTEX.y,.12,1.13)));
+				float pixel=2./(VIEWPORT_SIZE.y*abs(PROJECTION_MATRIX[1][1]));
+				float close_view=1.-smoothstep(.009,.019,pixel);
 				nearby=mix(1.-smoothstep(.54,1.68,d),nearby,max(close_view,wire_open));
 #endif
 				opening=nearby*smoothstep(.16,1.25,VERTEX.z+eye_distance);
 				#ifdef TIGHT_SPAN
-				if(wire_open==0. && opening>0.){
-					if(threshold(FRAGCOORD.xy)<opening)discard;
-					opening*=.43;
+				if(opening>0.){
+					// Dissolve the narrow tip on the road, blend back to the room taper indoors.
+					float tip=1.-smoothstep(.0,.65,wire_open);
+					if(threshold(FRAGCOORD.xy)<tip*smoothstep(.20,.91,opening))discard;
+					opening*=1.-.48*tip;
 				}
 #endif
 				if(opening>0. && 1.-opening<min(.69,wire_offset.y))discard;
