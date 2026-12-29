@@ -65,7 +65,8 @@ func exercise(distance: float):
 		var radial: Vector3 = row[2]
 		if i < 9:
 			var travel: Vector3 = a.global_position - row[0]
-			var push := 1.6 * (1.0 - smoothstep(0.0, Rocket.R, distance))
+			var exposure := 1.0 - smoothstep(0.0, Rocket.R, distance)
+			var push := 1.6 * exposure * (1.0 + 0.38 * smoothstep(0.15, 0.80, exposure))
 			if a.is_baby:
 				push *= a.BABY_DEATH_LAUNCH_SCALE ** 2
 			if distance == 2.35:

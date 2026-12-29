@@ -4864,7 +4864,7 @@ func _on_rocket_ground_burst(ground: Dictionary) -> void:
 	var floor := body.shape_owner_get_owner(owner_id) as CollisionShape3D
 	var wave := Transform3D(Basis.IDENTITY, ground.position + Vector3.UP * Rifle.Rocket.WAVE_LIFT)
 	# Capture the receiver and blockers once. The melee ring has its own material.
-	if floor == null or not _sample_tool_slam_cover(ground.position, wave, floor, rocket.mat, 3.0):
+	if floor == null or not _sample_tool_slam_cover(ground.position, wave, floor, rocket.mat, Rifle.Rocket.WAVE_BOUNDS):
 		rocket.ring.position.y = -10.0
 		rocket._dust_enabled = false
 		return

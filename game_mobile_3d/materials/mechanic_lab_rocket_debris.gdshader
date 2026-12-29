@@ -4,6 +4,10 @@ render_mode unshaded;
 uniform bool clipped = false;
 uniform vec3 wave_origin;
 void vertex(){
+ // The flight batch tags its first instance. Local -Z faces the target.
+ if(COLOR.a > 0.49 && COLOR.a < 0.51 && VERTEX.z < 0.0){
+  VERTEX.xy = vec2(0.0);
+ }
  if(clipped){
   vec3 pos=MODEL_MATRIX[3].xyz-wave_origin;
   // Ground dust stays on connected surfaces. Airborne sparks can clear an edge.

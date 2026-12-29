@@ -6,7 +6,9 @@ const HALO_SHADER := preload("res://materials/mechanic_lab_rocket_halo.gdshader"
 const DEBRIS_SHADER := preload("res://materials/mechanic_lab_rocket_debris.gdshader")
 const WAVE_LIFT := 0.32
 const LABEL := "Rocket Jumper"
-const FLIGHT_SPEED := 18.0
+const FLIGHT_SPEED := 30.0
+const WAVE_BOUNDS := 4.2
+const NOSE_LENGTH := 0.52
 # Mesh and rigid-arm solver share local grip centers (Y along the barrel).
 const REAR_GRIP := Vector3(0, -0.218, -0.218)
 const FORE_GRIP := Vector3(-0.087, 0.039, -0.208)
@@ -280,11 +282,13 @@ func burst(origin: Vector3, candidates, fallback: Vector3, feet):
         var radial := fallback.slide(Vector3.UP).normalized() if horizontal_sq < 0.000001 else delta.normalized()
         var scale=a.BABY_DEATH_LAUNCH_SCALE if a.is_baby else 1.0
         var lift=clampf(1.-(origin.y-at_contact.y)/0.9,0.,1.)
-        var kick=Vector2(8.,4.5+5.5*lift)*w*scale
+        # Reinforce centre hits without changing damage, cover or grazing strides.
+        var power := smoothstep(0.15, 0.80, w)
+        var kick := Vector2(8.0 * (1.0 + 0.38 * power), (4.5 + 5.5 * lift) * (1.0 + 0.14 * power)) * w * scale
         # Live targets slide to rest. A lethal contact uses the impulse
         # instead, so it cannot receive both the slide and a second kick.
         var damage=maxi(1,roundi(32*w))
-        var travel=1.6*w
+        var travel := 1.6 * w * (1.0 + 0.38 * power)
         var strength=500.
         var stagger=0.
         if damage<a.health:
@@ -371,7 +375,7 @@ func setup(group,mixer,view):
     add_child(fx)
     ring=MeshInstance3D.new()
     ring.mesh=PlaneMesh.new()
-    ring.mesh.size=Vector2(6,6)
+    ring.mesh.size=Vector2.ONE * (2.0 * WAVE_BOUNDS)
     ring.position.y=WAVE_LIFT
     mat=ShaderMaterial.new()
     mat.shader = WAVE_SHADER
@@ -643,7 +647,7 @@ func explode(hit,live):
                 _blast_mix_generation = audio.playback_generation
                 _reload_trim_db = -0.55 * lift
     fx.global_position=cursor
-    halo.basis=_active_view().global_basis
+    halo.basis=_active_view().global_basis * Basis.from_scale(Vector3.ONE * 1.48)
     halo.position=Vector3.UP*0.46+halo.basis.z*0.75
     glow.set_shader_parameter("wall_plane",Vector4(contact_normal.x,contact_normal.y,contact_normal.z,-cursor.dot(contact_normal)) if wall_mode else Vector4(0,0,0,1))
     var ground=get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(cursor+Vector3.UP*0.08,cursor-Vector3.UP*1.85,1))
@@ -700,12 +704,20 @@ func draw_flight():
         var local_tip=to_local(cursor)
         var rotation=Basis.looking_at(heading)
         for k in (18 if _trail_gain > 0.0 else 1):
-            if k*0.105>travelled: break
+            if k > 0 and NOSE_LENGTH + (k-1)*0.115 > travelled: break
             var fade=1.0-age/0.16-k*0.035
             if fade<=0 or (detonated and k<4): continue
-            var pos=local_tip-heading*k*0.105
+            # Keep the point on the swept hit location, with exhaust behind the base.
+            var nose := minf(NOSE_LENGTH, travelled + 0.08)
+            var pos=local_tip-heading*(nose*0.5 if k==0 else nose+(k-1)*0.115)
             var width=0.23*fade
-            var color=Color("fffac0") if k==0 else Color("ff7614")
+            var color := Color("ff7614")
+            if k == 0:
+                width = 0.29
+                color = Color(1.0, 0.98, 0.76, 0.5)
+            elif k < 4:
+                width *= 1.14 - 0.15*k
+                color = Color("ffbd37") if k==1 else Color("ff7614")
             if k>=4:
                 var drift=elapsed*60.0-0.35*k
                 pos+=ahead*0.066*sin(drift)+Vector3.UP*(0.07*cos(drift)+age)
@@ -714,7 +726,7 @@ func draw_flight():
             # The projectile itself stays readable with a disabled trail.
             if k > 0:
                 width *= sqrt(_trail_gain)
-            stream.set_instance_transform(n,Transform3D(rotation*Basis.from_scale(Vector3(width,width,width*1.45)),pos))
+            stream.set_instance_transform(n,Transform3D(rotation*Basis.from_scale(Vector3(width,width,nose if k==0 else width*1.45)),pos))
             stream.set_instance_color(n,color)
             n+=1
     stream.visible_instance_count=n
@@ -735,18 +747,18 @@ func draw_blast(t: float, zoom: float) -> void:
         if i<20:
             var life=t/(0.12+u.z*0.15)
             if life>=1: continue
-            var extent=(0.17+0.43*u.y)*(1.-life*life)
-            pos=axis*(0.1+u.z*minf(t*8.,1.))+Vector3.UP*(0.42+u.y*(0.3+t*5.))
+            var extent=(0.28+0.64*u.y)*(1.-life*life)
+            pos=axis*(0.14+1.55*u.z*minf(t*9.,1.))+Vector3.UP*(0.42+u.y*(0.42+t*7.2))
             b=Basis(Vector3.UP,u.x*4.+t*3.).scaled(Vector3.ONE*extent)
             c=Color("fff9ca").lerp(Color("ef3908"),clampf(life+u.z*0.55,0,1))
         else:
             var life=_spark_age/(0.26+u.y*0.32)
             if life>=1: continue
-            var v=axis*(4.+u.y*5.)+Vector3.UP*(1.5+u.z*7.)
+            var v=axis*(5.5+u.y*6.2)+Vector3.UP*(1.9+u.z*8.)
             pos=Vector3.UP*0.42+v*_spark_age-Vector3.UP*15.*_spark_age*_spark_age
             if pos.y<0.1: continue
-            var w=(0.039+0.039*u.z)*maxf(1.,zoom/13.)*(1.-life)
-            b=Basis.looking_at(v-Vector3.UP*30.*_spark_age)*Basis.from_scale(Vector3(w,w,w*5.2))
+            var w=(0.05+0.045*u.z)*maxf(1.,zoom/13.)*(1.-life)
+            b=Basis.looking_at(v-Vector3.UP*30.*_spark_age)*Basis.from_scale(Vector3(w,w,w*6.0))
             c=Color("fff7a1").lerp(Color("fc450d"),life) * _spark_gain
         if wall_mode:
             var support=0.5*(absf(b.x.dot(contact_normal))+absf(b.y.dot(contact_normal))+absf(b.z.dot(contact_normal)))
@@ -766,9 +778,9 @@ func draw_blast(t: float, zoom: float) -> void:
                 continue
             var angle := (floori(i/3.0) + seed_point.z*0.48) * TAU / 6.0 + 0.61*serial
             var axis := Vector3(cos(angle),0,sin(angle))
-            var radius := 0.92 + (0.95 + 0.7*seed_point.x)*life*(2.0-life)
+            var radius := 1.25 + (1.32 + 0.96*seed_point.x)*life*(2.0-life)
             var height := _dust_height + 0.15 + (0.38+0.26*seed_point.z)*life*(2.0-life)
-            var extent := (0.055+0.15*seed_point.y)*sin(PI*life)
+            var extent := (0.085+0.21*seed_point.y)*sin(PI*life)
             var axes := Basis(Vector3.UP,-angle) * Basis.from_scale(Vector3(1.1,0.52,0.78)*extent)
             mm.set_instance_transform(count,Transform3D(axes,axis*radius+Vector3.UP*height))
             # Alpha is a ground-dust tag in this opaque material.

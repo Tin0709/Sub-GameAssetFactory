@@ -22,7 +22,7 @@ uniform vec4 blast_blocker_axes[24];
 vec3 lab_grass_blast_bend(vec3 root, float height) {
 	vec2 offset = root.xz - lab_grass_blast.xz;
 	float r2 = dot(offset, offset);
-	if (height <= 0.0 || r2 >= 9.0 || abs(root.y - lab_grass_blast.y) > 0.09) {
+	if (height <= 0.0 || r2 >= 4.2 * 4.2 || abs(root.y - lab_grass_blast.y) > 0.09) {
 		return vec3(0.0);
 	}
 	if ((blast_clip_count > 0 || blast_blocker_count > 0)
@@ -32,7 +32,7 @@ vec3 lab_grass_blast_bend(vec3 root, float height) {
 		return vec3(0.0);
 	}
 	float r = sqrt(r2);
-	float front = 0.22 + 2.47 * (1.0 - pow(1.0 - min(lab_grass_blast.w / 0.32, 1.0), 2.0));
+	float front = 0.30 + 3.45 * (1.0 - pow(1.0 - min(lab_grass_blast.w / 0.32, 1.0), 2.0));
 	float wake = smoothstep(-0.35, 0.14, front - r);
 	float recovery = 1.0 - smoothstep(0.65, 1.6, lab_grass_blast.w);
 	vec2 dir = offset / max(r, 0.28);

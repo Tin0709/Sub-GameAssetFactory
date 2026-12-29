@@ -20,11 +20,11 @@ void fragment(){
  float edge_width=fwidth(r);
 
  float p=clamp(age/0.32,0.,1.);
- float d=r-(0.22+2.47*(1.-pow(1.-p,2.)));
+ float d=r-(0.30+3.45*(1.-pow(1.-p,2.)));
  if(d>0.85+edge_width || !lab_ground_slam_covers(floor_pos)){discard;}
- float line=1.-smoothstep(0.01,0.044+edge_width,abs(d));
- float glow=exp(-abs(d)*12.);
- float inner=0.3*exp(-abs(d+0.18)*32.);
+ float line=1.-smoothstep(0.018,0.060+edge_width,abs(d));
+ float glow=exp(-abs(d)*9.);
+ float inner=0.3*exp(-abs(d+0.29)*32.);
  ALBEDO=vec3(1.,0.74,0.34)*line+vec3(1.,0.32,0.035)*(glow+inner+0.85*exp(-r*r*1.5-age*15.));
  ALBEDO *= 3.2;
  ALPHA=wave_gain*(1.-smoothstep(0.08,0.32,age));
