@@ -192,8 +192,8 @@ func set_hour(idx):
 	var t=HOURS[idx]
 	tabs[Shots.size()].text="%02d:%02d  · T"%[int(t/60.),t%60]
 	lab.lighting.set_minutes(t)
-	lab.lighting.env.fog_depth_begin=56.
-	lab.lighting.env.fog_depth_end=95.
+	lab.lighting.env.fog_depth_begin=56.+maxf(distance-44.,0.)
+	lab.lighting.env.fog_depth_end=95.+maxf(distance-44.,0.)
 	lab.lighting.env.fog_density=1.
 	lab.lighting.env.background_color=lab.lighting.env.fog_light_color
 	home.param("night",1.-smoothstep(330.,460.,t)*(1.-smoothstep(1000.,1230.,t)))
@@ -212,7 +212,7 @@ func shot(i):
 		distance=54.
 	if (parcel=="SF-10" or parcel.begins_with("Ridge-")) and mode in [0,4]:
 		pivot.z=5.2 if parcel=="Ridge-7" else 1.1
-		distance=73. if mode==0 else 66.
+		distance=62. if mode==0 else 66.
 	if i==5:camera.set_perspective(26.231283,.04,320.)
 	else:frame_inspection()
 	show_preset()
@@ -294,6 +294,10 @@ func _physics_process(_delta):
 	player.requested_run=Input.is_key_pressed(KEY_SHIFT)
 
 func _update_camera():
+	# Keep the inspected parcel in front of the studio fog at wide zoom.
+	var offset=maxf(distance-44.,0.)
+	lab.lighting.env.fog_depth_end=95.+offset
+	lab.lighting.env.fog_depth_begin=56.+offset
 	if mode==5 and not flying:
 		pivot=player.showcase_display_position()+Vector3.UP*.36
 	camera.position=pivot+Vector3(0,sin(pitch),cos(pitch)).rotated(Vector3.UP,yaw)*distance
