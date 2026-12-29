@@ -197,7 +197,7 @@ void fragment(){
        if(threshold(FRAGCOORD.xy)>smoothstep(1.48,2.65,-VERTEX.z))discard;
     }
 #endif
-    if(follow && p.y>hero.y+.58 && length(p-hero)<35.){
+    if(follow && p.y>hero.y+walk_base && length(p-hero)<35.){
        // A solid shelf can mask the boots. Keep its cap intact below
        // chest level instead of cutting a view into the dark stone core.
 #ifndef TREE_CROWN

@@ -1,6 +1,7 @@
 shader_type spatial;
 render_mode world_vertex_coords,cull_disabled,specular_disabled;
 #include "res://scenes/dev/architecture/creek/sightline.gdshaderinc"
+#define WALK_TREE
 #include "walk_window.gdshaderinc"
 uniform sampler2D atlas : source_color,filter_nearest_mipmap,repeat_disable;
 #include "res://materials/world_map_clouds.gdshaderinc"
@@ -89,7 +90,7 @@ void fragment(){
            if(gate_lens>cover)discard;
        }
    }
-   if(follow && site.y>walker.y+.54){
+   if(follow && site.y>walker.y+walk_base){
        if(behind_crown(site-walker,mat3(VIEW_MATRIX),FRAGCOORD.xy,
               .5*VIEWPORT_SIZE.y*vec2(1.,abs(PROJECTION_MATRIX[1].y))))discard;
    }
