@@ -324,6 +324,8 @@ func lot_home(lot,urban:=false):
 		Elm.new().lay(p,source)
 	elif garden:
 		Drives.new().build(p,source,dist,lot)
+	elif p.mill_block and id in Drives.ROAD and "old_mill_lawns" not in OS.get_cmdline_user_args():
+		Drives.new().roadside(p,source,dist)
 	else:
 		var mid=(dist+11.)/2.
 		p.patch(source.entrance,mid,1.77,dist-11.,"c3b598",.006)

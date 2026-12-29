@@ -3141,6 +3141,27 @@ func run(w,path):
 				var b=row[2]
 				if b.address not in b.LOTS or ("all" not in w.args and not b.address.begins_with(w.args[w.args.find("fronts")+1])):continue
 				if "border" in w.args and not (b.address in w.valley.flora.borders.PLANS or b.address in w.valley.flora.borders.TREES):continue
+				if "lot_line" in w.args and b.address in preload("family_paths.gd").ROAD:
+					var distance=absf(b.position.z-24.)
+					if "lane_jade" in w.args:
+						var elbow=preload("family_paths.gd").ROAD[b.address][2]
+						var pos=b.to_global(Vector3(b.width-.58,0,elbow))
+						w.teleport(pos.x,pos.z)
+						w.street.orbit=.51
+						w.street.zoom=.69
+						for minute in [930,1260]:
+							w.set_hour(minute)
+							await wait_frames(23)
+							await snap(w,path,b.address+"-"+str(minute))
+						continue
+					print("LOT ",b.address," ",b.position," ",distance)
+					for view in [[0.,distance*1.17,distance*.5,0.,distance*.5-.1,"plan"],[12.,6.,distance+5.,1.38,distance*.31,"lane"],[b.width,1.58,distance-1.,1.,b.depth+2.,"entry"]]:
+						var eye=b.to_global(Vector3(view[0],view[1],view[2]))
+						var aim=b.to_global(Vector3(0. if view[5]=="plan" else b.entrance,view[3],view[4]))
+						pose(w,[eye.x,eye.y,eye.z,aim.x,aim.y,aim.z])
+						w.set_hour(930)
+						await snap(w,path,b.address+"-"+view[5])
+					continue
 				for view in [[6.,5.,19.],[-6.,1.73,14.]]:
 					var eye=b.to_global(Vector3(view[0],view[1],view[2]))
 					var aim=b.to_global(Vector3(0,2.2,0))
@@ -3190,6 +3211,11 @@ func garden_view(w,key):
 	for row in w.street.plan.yards:
 		var house=row[2]
 		if house.address!=key:continue
+		if "mill_lawns" in w.args:
+			var depth=absf(house.position.z-24.)
+			var lane=house.to_global(Vector3(12.,6.,depth+5.))
+			var target=house.to_global(Vector3(house.entrance,1.38,depth*.31))
+			return [lane.x,lane.y,lane.z,target.x,target.y,target.z]
 		if "fabric" in w.args:
 			var rear=house.to_global(Vector3(-3.,4.8,-15.))
 			var aim=house.to_global(Vector3(.0,.92,-house.depth-1.36))
@@ -3269,6 +3295,7 @@ func measure(w,path):
 		elif tuft:shots=["ledge","lip","shelf"] if "cutbank" in w.args else ["grass","step","loam"]
 		if "wilds" in w.args:shots=["lane","tide","patch","crest"]
 		if "gardenspeed" in w.args:shots=["Laurel-2","Elm-9","Ridge-4","Mill-0"]
+		if "gardenspeed" in w.args and "mill_lawns" in w.args:shots=preload("family_paths.gd").ROAD.keys()
 		if "gardenspeed" in w.args and "fabric" in w.args:shots=["Elm-7","Park-3","Ridge-3"]
 		var ford="shoal_speed" in w.args
 		var hall_test="hall_cost" in w.args
