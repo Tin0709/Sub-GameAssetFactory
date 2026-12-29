@@ -245,7 +245,9 @@ func reach(b,label,pt,seen):
 			if not await step_to(b,label+" "+key,point):return false
 		var loc=b.to_local(jade.global_position)
 		var level=targets[key][3]
-		if absf(loc.y-level*3.2)>.19 or b.floor_index!=level or (pt[2]!="carport" and not b.cut):
+		# The old terrain datum let the boot soles sink by about 6 cm.
+		# Allow raised porch slabs but never an unsupported indoor floor.
+		if absf(loc.y-level*3.2)>.035 or b.floor_index!=level or not b.cut:
 			print("FLOOR ",label," ",key," ",loc," cut ",b.cut)
 			return false
 		visited[key]=true

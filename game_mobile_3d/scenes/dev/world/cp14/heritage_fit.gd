@@ -2,6 +2,10 @@ extends RefCounted
 ## CP14 only. Keep the original tagged assets, the source lots in the
 ## ArchitectureLab and the Farmhouse's own service ell intact.
 class TownHouse extends "res://scenes/dev/architecture/creek/residential.gd":
+	func finish()->void:
+		preload("house_floor.gd").attach(self)
+		super.finish()
+
 	func _init():
 		television_lift=.0125
 
@@ -59,6 +63,10 @@ class TownHouse extends "res://scenes/dev/architecture/creek/residential.gd":
 			preload("hawkins_keepsakes.gd").fit(self)
 
 class FarmHouse extends "res://scenes/dev/architecture/creek/farmhouse.gd":
+	func finish()->void:
+		preload("house_floor.gd").attach(self)
+		super.finish()
+
 	func _init():
 		television_lift=.0125
 

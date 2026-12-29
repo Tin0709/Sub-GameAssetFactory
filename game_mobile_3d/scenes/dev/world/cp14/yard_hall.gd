@@ -28,3 +28,7 @@ func room(p:Vector3)->String:
 func fit():
 	super.fit()
 	if address=="Oak-4":preload("oak_keepsakes.gd").fit(self)
+
+func finish()->void:
+	preload("house_floor.gd").attach(self)
+	super.finish()
