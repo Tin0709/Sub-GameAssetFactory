@@ -84,12 +84,16 @@ var pike_light:SpotLight3D
 var reed_light:SpotLight3D
 var dispatch_light:SpotLight3D
 var waiting_light:SpotLight3D
+var scale_light:SpotLight3D
+var gate_light:SpotLight3D
 var walkway=[]
 var court
 func build(plan):
 	if "dark_counter" not in OS.get_cmdline_user_args():stores(plan)
 	pike_light=plan.get_node_or_null("Pike gauge hood")
 	reed_light=plan.get_node_or_null("Reed lettering")
+	gate_light=plan.get_node_or_null("Valley gate mast")
+	scale_light=plan.get_node_or_null("Valley ticket hood")
 	waiting_light=plan.get_node_or_null("Park route 06")
 	dispatch_light=plan.get_node_or_null("Briar dispatch sign")
 	walkway=plan.path_lamps
@@ -176,6 +180,12 @@ func dim(power:float,evening:=0.):
 	if reed_light:
 		reed_light.visible=power>.001
 		reed_light.light_energy=power*.82
+	if gate_light:
+		gate_light.visible=power>.001 and not gate_light.get_parent().outbreak.visible
+		gate_light.light_energy=power*2.05
+	if scale_light:
+		scale_light.visible=power>.001 and not scale_light.get_parent().outbreak.visible
+		scale_light.light_energy=power*1.3
 	if waiting_light:
 		waiting_light.visible=power>.001
 		waiting_light.light_energy=power*1.18

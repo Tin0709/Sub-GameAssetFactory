@@ -17,6 +17,7 @@ func build(plan):
 		preload("clinic_green.gd").new().build(p)
 	else:
 		legacy_clinic()
+	preload("station_yard.gd").new().build(p)
 	bridge(-46,-189,90,false)
 	bridge(654,24,0,false)
 	bridge(214,-138,90,true)
