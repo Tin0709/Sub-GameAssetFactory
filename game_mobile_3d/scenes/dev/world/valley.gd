@@ -136,6 +136,13 @@ func setup(version:String):
 	if redbud:preload("swing.gd").tread(self)
 	if mode=="World" and "bare_bishop" not in OS.get_cmdline_user_args():
 		seed_bishop()
+		if "bare_drill" not in OS.get_cmdline_user_args():
+			# Worn earth under the parked drill and hitch.
+			for x in range(-255,-249):
+				for z in range(-316,-312):
+					var at:=3*index(x,z)
+					var d:=Vector2((x+252.1)*.43,(z+313.5)*.64).length()
+					if land[at]==17:land[at+2]=roundi(land[at+2]*smoothstep(.49,1.29,d))
 	if mode=="World" and "bare_grist" not in OS.get_cmdline_user_args():
 		preload("grist.gd").approach(self)
 	var noise:=PackedByteArray()

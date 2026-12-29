@@ -17,7 +17,8 @@ func run():
 	if total!=17116 or green<total*.26 or green>total*.74:
 		quit(1)
 		return
-	var route=[[-453.,-364.],[-432.,-332.],[-399.,-316.],[-375.,-282.],[-362.,-318.],[-282.,-305.]]
+	var route=[[-453.,-364.],[-432.,-332.],[-399.,-316.],[-375.,-282.],[-362.,-318.],[-282.,-305.],
+		[-266.,-318.],[-246.,-318.],[-248.,-311.],[-256.,-311.],[-256.,-318.]]
 	var p=w.street.player
 	w.teleport(route[0][0],route[0][1])
 	for j in 15:await physics_frame
@@ -28,6 +29,16 @@ func run():
 			return
 		p.requested_direction=Vector2.ZERO
 		if i==0:
+			var space=p.get_world_3d().direct_space_state
+			for point in [Vector2(-253.,-315.54),Vector2(-253.,-312.46),Vector2(-251.13,-314.)]:
+				var foot=Vector3(point.x,9.5,point.y)
+				var query=PhysicsRayQueryParameters3D.create(foot+Vector3.UP*2.,foot-Vector3.UP*.15,1,[p.get_rid()])
+				var found=space.intersect_ray(query)
+				if found.is_empty() or found.position.y<9.88 or absf(v.ground(point.x,point.y)-9.5)>.001:
+					print("BISHOP machine missing ",point," ",found)
+					quit(1)
+					return
+			print("BISHOP wheel and tongue colliders 3/3")
 			route.reverse()
 			w.cycle_state()
 			w.set_hour(1260)
