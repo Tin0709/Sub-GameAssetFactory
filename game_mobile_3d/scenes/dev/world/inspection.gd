@@ -298,6 +298,14 @@ func pose(w,entry):
 	w.street.pitch=-asin(diff.normalized().y)
 	w.valley.refresh(w.fly,true)
 const MILL_BLOCK={
+	"price_sew":[16.77,1.51,578.42,13.81,1.22,579.06],
+	"price_inside":[12.24,1.53,581.,13.75,.87,579.05],
+	"price_step":[15.45,0.,580.45],
+	"price_air":[76.,65.,627.,7.,0.,574.],
+	"price_road":[35.,2.,554.,8.,1.5,581.],
+	"price_south":[36.,2.,601.,6.,1.5,579.],
+	"price_jade":[25.,0.,580.],
+	"price_walk":[19.,1.63,578.,5.,1.,582.],
 	"stand_bay":[30.,14.,432.,28.,0.,431.5],
 	"stand_view":[52.,23.,448.,23.,.8,426.],
 	"stand_stop":[31.,1.65,434.3,24.5,1.33,431.5],
@@ -3838,6 +3846,7 @@ func measure(w,path):
 		if "curb_speed" in w.args:shots=["post","walk","high","cross","mail"]
 		if "mill_cost" in w.args:
 			shots=["corner","rear","parking","front","walk","bay"]
+			if "price_cost" in w.args:shots=["price_road","price_step","price_walk","price_sew"]
 			if "stand_cost" in w.args:shots=["stand_view","stand_turn","stand_stop","stand_jade","stand_counter"]
 			if "squash_cost" in w.args:shots=["squash_leaf","gourd_jade","squash_near","squash_far","squash_long"]
 			if "gourd_cost" in w.args:shots=["gourd_field","gourd_gate","gourd_plot","gourd_jade","gourd_road"]

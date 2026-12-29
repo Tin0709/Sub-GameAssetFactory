@@ -48,7 +48,10 @@ func check():
 				quit(1)
 				return
 			instances[uid]=true
-		if key in ["Mill-0","Elm-8","Laurel-1","Six-1","Ridge-0","Elm-3","Mill-1"] or tested in [0,5,28,31,40] or key in Home.CIVIC or street.home() is HallHouse:
+		if key=="Ridge-5":
+			for part in ["creek.price_counterquilt/rail","creek.price_hems/trade"]:
+				assert(instances.has(id+"/"+part))
+		if key in ["Ridge-5","Mill-0","Elm-8","Laurel-1","Six-1","Ridge-0","Elm-3","Mill-1"] or tested in [0,5,28,31,40] or key in Home.CIVIC or street.home() is HallHouse:
 			bench.inspect_furniture()
 			await frames(3)
 			var inspector=bench.inspector

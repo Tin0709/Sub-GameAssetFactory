@@ -259,6 +259,10 @@ func build_lot(id:String,defer_fit:=false):
 		stops.append(["Chăn ghép",-3.58,4.57])
 		yaw_stops.append(180.)
 		shots.append(["Chăn ghép",-3.724,1.635,4.387,-4.094,.942,6.331])
+	if address=="Ridge-5":
+		stops.append(["Hiên nhà may",3.58,11.77])
+		yaw_stops.append(180.)
+		shots.append(["Hiên nhà may",3.58,1.51,11.77,2.94,1.22,8.81])
 	if address==Music.FINLEY:
 		stops.append(["Góc đàn",3.704,5.528])
 		yaw_stops.append(-90.)
@@ -752,6 +756,7 @@ func build_entry():
 		var slots=ceili(gap/.265)
 		for j in slots:box((end+post)*.5+((j+.5)/slots-.5)*gap,.55,face-.185,.085,.54,.085,accent,WOOD)
 		hit((end+post)*.5,.48,face-.185,gap,.96,.129)
+		if address=="Ridge-5":preload("price_hems.gd").porch(self,(end+post)*.5,face-.185)
 
 	if address=="Elm-8":Roofs.cottage_frame(self,half,length)
 	Frontage.porch(self)
