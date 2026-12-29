@@ -9,7 +9,18 @@ func run():
 		[118.,-383.5],[117.55,-382.2],[115.63,-382.16],[115.4,-383.78],
 		[115.89,-384.83],[115.69,-386.89],[111.86,-386.94],[111.81,-383.02],
 		[114.72,-383.41],[115.42,-383.64],[115.5,-382.22],[118.,-382.14],
-		[123.5,-385.5],[126.5,-378.5],[133.5,-361.5],[145.5,-334.5],[166.5,-289.5]]
+		[123.5,-385.5],[126.5,-378.5],[133.5,-361.5],[145.5,-334.5],[166.5,-289.5],
+		[168.,-284.5],[177.,-283.],[190.,-280.],[177.,-283.],[169.,-283.],
+		[172.5,-276.5],[178.5,-262.5]]
+	w.teleport(169.,-283.)
+	for j in 18:await physics_frame
+	var post=Vector3(166.5,1.,-282.5)
+	var ray=PhysicsRayQueryParameters3D.create(post+Vector3.UP*3.,post,1)
+	var result=w.get_world_3d().direct_space_state.intersect_ray(ray)
+	if result.is_empty() or absf(result.position.y-post.y-2.385)>.01:
+		print("FERN missing fingerpost ",result)
+		quit(1)
+		return
 	w.teleport(117.5,-382.5)
 	for j in 18:await physics_frame
 	for point in [Vector3(-1.1,1.174,-.92),Vector3(1.47,.52,.74),Vector3(-.73,.452,1.66),Vector3(1.78,.524,-1.38)]:

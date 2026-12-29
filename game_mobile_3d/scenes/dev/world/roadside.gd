@@ -12,6 +12,7 @@ func build(owner):
 	county=owner
 	p=owner.p
 	if owner.land.brow:
+		if "bare_fingerpost" not in OS.get_cmdline_user_args():mercer_fork()
 		preload("bishop_brow.gd").monument(county)
 		for mark in preload("bishop_brow.gd").BLAZES:waymark(mark[0],mark[1],mark[2],mark[3])
 	if owner.land.survey.has("bishop_trail"):
@@ -119,6 +120,64 @@ func zebra(x,z,yaw,width):
 	var step=width/count
 	for j in count:
 		p.box(0,.021,(j-(count-1)*.5)*step,1.81,.016,.352,"e2debf")
+	p.frame=Transform3D.IDENTITY
+
+# On the grass inside the western bend. Arms follow the outgoing paths,
+# with a separate face for hikers arriving from either side.
+func mercer_fork():
+	p.place(166.5,-282.5,0.)
+	p.frame.origin.y=county.land.ground(166.5,-282.5)
+	var foot=p.frame
+	p.box(0,1.18,0,.195,2.45,.195,"745033")
+	p.wall(0,1.18,0,.205,2.41,.205)
+	p.box(0,.148,0,.297,.328,.297,"575246")
+	p.box(0,2.422,0,.23,.06,.23,"b79261")
+	p.box(0,2.474,0,.156,.047,.156,"835635")
+	var boards=[
+		["BISHOP BROW",-4.,-9.,"f7c855",2.19],
+		["TIMBER BRIDGE",7.,9.,"9cd5d0",1.81],
+		["MERCER FIELD",10.,1.5,"d7b487",1.43]]
+	# Use a single cutout draw for all six faces, with the same 5x7 type as the shop kit.
+	var ink=Image.create(96,48,false,Image.FORMAT_RGBA8)
+	ink.fill(Color(1,1,1,0))
+	var type=SurfaceTool.new()
+	type.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for index in boards.size():
+		var row=boards[index]
+		var width=row[0].length()*6-1
+		for i in row[0].length():
+			var glyph=preload("../architecture/creek/kit.gd").TYPE.get(row[0][i])
+			if glyph==null:continue
+			for j in 7:
+				for k in 5:
+					if glyph[j] & (16>>k):ink.set_pixel(4+i*6+k,index*16+4+j,Color.WHITE)
+		var y=row[4]
+		p.frame=foot.rotated_local(Vector3.UP,atan2(-row[2],row[1]))
+		p.box(.796,y,0,1.45,.294,.108,"553929")
+		p.box(.794,y+.156,0,1.448,.018,.111,"aa8050")
+		for i in 3:p.box(1.547+i*.051,y,0,.051,.237-.073*i,.105,row[3])
+		for s in [-1.,1.]:
+			p.box(.167,y,.06*s,.034,.039,.014,"bca382")
+			var side=foot.affine_inverse()*p.frame
+			for uv in [Vector2.ZERO,Vector2.RIGHT,Vector2.ONE,Vector2.ZERO,Vector2.ONE,Vector2.DOWN]:
+				type.set_normal(side.basis*Vector3(0,0,s))
+				type.set_uv(Vector2((4.+uv.x*width)/96.,(index*16.+4.+7.*uv.y)/48.))
+				type.add_vertex(side*Vector3(.85+s*(uv.x-.5)*width*.016,y+(.5-uv.y)*.147,.06*s))
+	var paint=StandardMaterial3D.new()
+	paint.albedo_color=Color("ffedc9")
+	ink.generate_mipmaps()
+	paint.albedo_texture=ImageTexture.create_from_image(ink)
+	paint.texture_filter=BaseMaterial3D.TEXTURE_FILTER_NEAREST_WITH_MIPMAPS
+	paint.transparency=BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
+	paint.alpha_scissor_threshold=.38
+	type.set_material(paint)
+	var lettering=MeshInstance3D.new()
+	lettering.name="Mercer lettering"
+	lettering.mesh=type.commit()
+	lettering.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	lettering.visibility_range_end=48.
+	lettering.transform=foot
+	p.add_child(lettering)
 	p.frame=Transform3D.IDENTITY
 
 func waymark(x,z,yaw,title):

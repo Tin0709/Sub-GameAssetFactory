@@ -298,6 +298,13 @@ func pose(w,entry):
 	w.street.pitch=-asin(diff.normalized().y)
 	w.valley.refresh(w.fly,true)
 const MILL_BLOCK={
+	"fork_east":[173.2,2.59,-283.5,166.5,2.39,-282.5],
+	"fork_left":[164.1,2.6,-289.,166.5,2.22,-282.5],
+	"fork_right":[166.9,2.6,-289.,166.5,2.22,-282.5],
+	"fork_north":[165.,2.6,-290.,166.5,2.22,-282.5],
+	"fork_south":[171.5,2.6,-276.5,166.5,2.1,-282.5],
+	"fork_map":[165.,26.,-278.,168.,1.,-284.],
+	"fork_walk":[169.,0.,-283.],
 	"fern_inside":[115.98,9.91,-384.83,113.95,9.46,-384.91],
 	"fern_pot":[117.54,9.83,-382.31,116.47,9.32,-383.26],
 	"fern_bag":[116.48,10.08,-384.72,113.74,9.67,-384.92],
@@ -4073,6 +4080,7 @@ func measure(w,path):
 			if "ridge_cost" in w.args:shots=["grist_stream","grist_walk","grist_air","grist_jade","rake_side","swing_creek","pit_face","street_ref","rake_meadow"]
 			if "drill_cost" in w.args:shots=["drill_lane","drill_jade","drill_hill"]
 			if "split_pair" in w.args:shots=["slab_foot","slab_side","slab_turn"]
+			if "fork_cost" in w.args:shots=["fork_walk","fork_east","fork_map"]
 			if "fern_cost" in w.args:shots=["fern_hollow","fern_eye","fern_jade"]
 			if "brow_cost" in w.args:shots=["brow_air","brow_peak","brow_jade","brow_east"]
 			if "north_cost" in w.args:shots=["north_jade","north_lane","north_air"]
