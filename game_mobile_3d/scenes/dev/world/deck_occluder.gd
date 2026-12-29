@@ -15,7 +15,7 @@ static func add_to(p:Node3D,frame:Transform3D,length:float,width:float,thickness
 
 # Project rail shadows between posts, not across the entire crossing.
 static func rail(p,level:float,z:float,length:float,height:float,width:float,tint:String):
-	var count:=ceili(length*.5)
+	var count:=ceili(length if height>=.2 else length*.5)
 	var step:=length/count
 	for i in count:
 		p.box((i+.5)*step-length*.5,level,z,step,height,width,tint)
