@@ -479,13 +479,19 @@ void fragment(){
  // Anchor the brush at the actual streamed fan centres. Reject a stale
  // modulo slot on fast travel, including still-unplanted distant pages.
  bool bush_soil=shrub_bed.y>0. && (k==16 || k==18 || k==19);
- if(leaf_bed>0. && (k<=2 || bush_soil) && n.y>.52 && footprint<.143){
+ bool bank_fan=(k==3 || k==5) && footprint<.10;
+ if(leaf_bed>0. && (k<=2 || bush_soil || bank_fan) && n.y>.52 && footprint<.143){
     vec2 tile=floor(p.xz/50.);
     vec2 slot=mod(tile,7.);
     vec2 sub=mod(floor(p.xz),50.);
     vec4 stamp=round(textureLod(roots,vec3((sub+.5)/50.,dot(slot,vec2(1.,7.))),0.)*255.);
     float label=1.+dot(mod(floor(tile/7.),7.),vec2(1.,7.));
-    if(shrub_bed.y>0. && stamp.y>=50. && stamp.y<=58. && mod(stamp.x,50.)==label){
+    if(bank_fan && stamp.y==192.+label){
+        vec2 root=(vec2(mod(stamp.x,16.),floor(stamp.x/16.))+.5)/16.;
+        float d=length(fract(p.xz)-root);
+        float contact=(1.-smoothstep(.065,.30,d))*(1.-smoothstep(.045,.10,footprint));
+        ao*=1.-.46*contact;
+    }else if(shrub_bed.y>0. && stamp.y>=50. && stamp.y<=58. && mod(stamp.x,50.)==label){
         float cell=stamp.y-50.;
         vec2 at=fract(center)+vec2(mod(cell,3.),floor(cell/3.))-1.5;
         float weight=(1.-smoothstep(.045,.143,footprint))*(1.-smoothstep(34.,50.,length(CAMERA_POSITION_WORLD-p)));

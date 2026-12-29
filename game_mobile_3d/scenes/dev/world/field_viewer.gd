@@ -1178,7 +1178,7 @@ func imprint_shrub(pixels:PackedByteArray,stride:int,key:Vector2i,buf:PackedFloa
 				pixels[slot+1]=50+row*3+col
 				slot+=stride
 
-func imprint(key:Vector2i,cards:Dictionary,rushes:Array=[],terrain=null):
+func imprint(key:Vector2i,cards:Dictionary,rushes:Array=[],terrain=null,bank_fans:Array=[]):
 	var pixels:=PackedByteArray()
 	var stride:=4 if print_flowers else 2
 	pixels.resize(2500*stride)
@@ -1211,18 +1211,23 @@ func imprint(key:Vector2i,cards:Dictionary,rushes:Array=[],terrain=null):
 			# the footprint for the matching fan, without another atlas.
 			var opening:=roundi(3.*(1.-buf[i+12])) if kind>=3 and kind<=8 else 0
 			pixels[at+1]=label|(opening<<6)
-	# Water owns no grass cards. Keep its 1/16 m reed centres in the same
+	# Share 1/16 m roots between water and shingle in the same
 	# streamed page, including its owner byte for fast-travel rejection.
-	for rush:Transform3D in rushes:
-		if not terrain or terrain.kind(rush.origin.x,rush.origin.z)!=4:continue
+	for group in [rushes,bank_fans]:
+		if terrain and not group.is_empty():stamp_rushes(group,terrain,key,pixels,stride,label)
+	tuft_map.update_layer(Image.create_from_data(50,50,false,empty_bed.get_format(),pixels),col+7*row)
+
+func stamp_rushes(group:Array,terrain,key:Vector2i,pixels:PackedByteArray,stride:int,label:int):
+	for rush:Transform3D in group:
+		var soil=terrain.kind(rush.origin.x,rush.origin.z)
+		if soil not in [3,4,5]:continue
 		var x:=floori(16.*(rush.origin.x-key.x))
 		var z:=floori(16.*(rush.origin.z-key.y))
 		if x<0 or z<0 or x>=800 or z>=800:continue
 		var at:=((x>>4)+50*(z>>4))*stride
 		if pixels[at+1]!=0:continue
 		pixels[at]=(x&15)|((z&15)<<4)
-		pixels[at+1]=label
-	tuft_map.update_layer(Image.create_from_data(50,50,false,empty_bed.get_format(),pixels),col+7*row)
+		pixels[at+1]=label if soil==4 else 192+label
 
 func attach_cover(cell,buf,extra=null,cuts=null):
 	var groups:Dictionary=buf

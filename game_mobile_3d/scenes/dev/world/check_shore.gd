@@ -125,11 +125,12 @@ func run():
 			for plant in plants:
 				var point=Vector2(plant.origin.x,plant.origin.z)
 				var mark=page.get_pixelv(Vector2i(point.floor())-tile)
-				if valley.kind(point.x,point.y)!=4:
+				var soil=valley.kind(point.x,point.y)
+				if soil not in [3,4,5]:
 					if mark.g8!=0:errors+=1
 					continue
 				var base=(Vector2(mark.r8%16,mark.r8>>4)+Vector2(.5,.5))/16.
-				if mark.g8!=label or (point-point.floor()-base).length()>.045:errors+=1
+				if mark.g8!=(label if soil==4 else 192+label) or (point-point.floor()-base).length()>.045:errors+=1
 				sample_roots+=1
 			receiver.imprint(tile+Vector2i(350,0),{})
 			if not receiver.tuft_map.get_layer_data(slot).get_data()==receiver.empty_bed.get_data():errors+=1
