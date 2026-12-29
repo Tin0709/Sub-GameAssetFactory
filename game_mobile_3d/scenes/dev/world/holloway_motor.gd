@@ -70,7 +70,7 @@ static func build(k)->void:
 	# Concentric stepped ferrules. Last faces mate to both 170 mm hoses.
 	for s in [-1.,1.]:
 		var y=.43 if s>0. else .84
-		k.box(.43,y,s*.267,.19,.19,.347,IRON,k.METAL,.021)
+		k.box(.43,y,s*.241,.19,.19,.399,IRON,k.METAL,.021)
 		k.box(.43,y,s*.351,.279,.28,.054,FRAME,k.METAL,.015)
 		k.box(.43,y,s*.394,.257,.257,.038,STEEL,k.METAL)
 		k.box(.43,y,s*.49,.17,.17,.12,BRASS,k.METAL)
