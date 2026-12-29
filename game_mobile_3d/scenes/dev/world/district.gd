@@ -33,6 +33,7 @@ func clinic_power(on:bool):
 var yards=[]
 var outbreak=Node3D.new()
 var pool=[]
+var street_pages
 var streetlamps=[]
 var porch_strip:Image
 var park_seats=[]
@@ -312,7 +313,12 @@ func build(_index:int)->void:
 		for m in homes+pool:m.param("player_edge",edge)
 	terrain.flora.finish_street_trees()
 	terrain.upload_survey(self)
+	var street_start=get_child_count()
 	finish()
+	# Experimental: fewer distant draws, but no consistent PC frame-time gain.
+	if not trial and "street_pages" in OS.get_cmdline_user_args():
+		street_pages=preload("street_pages.gd").new()
+		street_pages.build(self,street_start)
 	clay.set_shader_parameter("rural_finish",true)
 	if not trial and "--old-lamps" not in OS.get_cmdline_user_args():
 		lamps=preload("lamps.gd").new()
@@ -363,6 +369,7 @@ func update_houses(point:Vector3,eye:Vector3,follow:bool,overview:=false,warm:=f
 	if trial:return
 	clay.set_shader_parameter("walk_height",point.y if follow else 0.)
 	var p=Vector2(point.x,point.z)
+	if street_pages:street_pages.update(p)
 	if clinic:
 		var inside=clinic.to_local(point)
 		var cut=follow and clinic_footprint.grow_individual(2.,4.,2.,3.).has_point(Vector2(inside.x,inside.z))

@@ -2010,6 +2010,9 @@ func run(w,path):
 			w.set_camera(0)
 		plot.queue_free()
 		return
+	if "ridge_layers" in w.args:
+		await ridge_layers(w,path)
+		return
 	if "county_scout" in w.args:
 		if "outage" in w.args:w.cycle_state()
 		for k in SCOUT:
@@ -2212,7 +2215,7 @@ func run(w,path):
 	if "shade_pair" in w.args or "field_pair" in w.args:
 		await compare_contacts(w,path)
 		return
-	if "walk" in w.args or "perf" in w.args:
+	if ("walk" in w.args and "mill_block" not in w.args) or "perf" in w.args:
 		await measure(w,path)
 		return
 	if "postcard" in w.args:
@@ -4955,3 +4958,35 @@ func corn_motion(w,path):
 		if strip.save_png(path+"/pass%d.png"%int(height))!=OK:push_error("corn_motion capture failed")
 		await snap(w,path,"view%d"%int(height))
 	FileAccess.open(path+"/corn_motion.json",FileAccess.WRITE).store_string(JSON.stringify(samples))
+
+# Hold the descending camera still while measuring one visible family at a time.
+func ridge_layers(w,path):
+	var v=w.valley
+	var vp=w.camera.get_viewport()
+	var results={}
+	w.set_hour(950)
+	for station in [290,211,143,56]:
+		var trail=v.survey.radio_track
+		var pt=trail[station]
+		var dx=trail[station-15][0]-trail[station+6][0]
+		var dz=trail[station-15][1]-trail[station+6][1]
+		var h=v.ground(pt[0],pt[1])+18.
+		pose(w,[pt[0],h,pt[1],pt[0]+dx,h-.6*Vector2(dx,dz).length(),pt[1]+dz])
+		await wait_frames(80)
+		await snap(w,path,"ridge"+str(station))
+		var samples={}
+		var cover=[]
+		for tile in v.near.values():
+			for child in tile.get_children():
+				if child is MultiMeshInstance3D:cover.append(child)
+		var lots=[]
+		for row in w.street.plan.yards:lots.append(row[2])
+		var groups={"full":[],"trees":[v.flora],"backdrop":[v.backdrop],"terrain":v.far.values()+v.pages.values(),"grass":cover,"lots":lots,"street":[w.street.plan],"sectors":w.street.plan.get_children().filter(func(n):return n is MultiMeshInstance3D and n.multimesh and n.multimesh.mesh is BoxMesh and n.multimesh.mesh.material==w.street.plan.clay),"repeat":[]}
+		for label in groups:
+			var targets=groups[label].filter(func(n):return is_instance_valid(n) and n.visible)
+			for n in targets:n.hide()
+			await wait_frames(8)
+			samples[label]=[vp.get_render_info(Viewport.RENDER_INFO_TYPE_VISIBLE,Viewport.RENDER_INFO_DRAW_CALLS_IN_FRAME),vp.get_render_info(Viewport.RENDER_INFO_TYPE_VISIBLE,Viewport.RENDER_INFO_PRIMITIVES_IN_FRAME)]
+			for n in targets:n.show()
+		results[station]=samples
+	FileAccess.open(path+"/ridge.json",FileAccess.WRITE).store_string(JSON.stringify(results))
