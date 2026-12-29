@@ -1198,6 +1198,8 @@ func seed_strip(key:Vector2i,state:Array,rows:int=10):
 			ReedBank.landing(self,key,groups)
 		if key==Vector2i(350,300) and map.mode=="World" and "bare_oxbow" not in OS.get_cmdline_user_args():
 			Oxbow.shingle(groups)
+		if key==Vector2i(-500,300) and sedge==3 and "bare_pond" not in OS.get_cmdline_user_args() and "old_shelf" not in OS.get_cmdline_user_args():
+			PondMeadow.fishing_shelf(map,groups)
 		borders.populate(key,state,viewer)
 		if grid:
 			var cards=state[3] if blades and state.size()>3 else {}

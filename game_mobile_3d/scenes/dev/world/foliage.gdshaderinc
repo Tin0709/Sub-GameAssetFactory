@@ -120,6 +120,10 @@ void vertex(){
     // Transform the prevailing wind into the rotated plant's own coordinates.
     vec3 direction=transpose(mat3(MODEL_MATRIX))*vec3(sway.x,0.,sway.y);
     VERTEX.xz+=UV.y*direction.xz;
+#ifndef TREE_CROWN
+    // Local metres above the bed, independent of the height of each fan.
+    if(blade==1.3125)UV.y=VERTEX.y*MODEL_MATRIX[1].y;
+#endif
  }
 #ifndef TREE_CROWN
  if(ranged && blade!=-.75){
@@ -198,6 +202,9 @@ void fragment(){
  float tile=texture(fleck,q/32.).r-.5;
  ALBEDO=tint*(1.+.216*v+.288*tile);
 #ifndef TREE_CROWN
+ if(blade>1.30 && blade<1.33){
+    ALBEDO*=mix(vec3(.30,.46,.52),vec3(1.),smoothstep(.44,1.04,UV.y));
+ }
  if(blade>1.33 && blade<1.5){
     vec4 patch=texture(meadow,UV2);
     if(patch.a<.355)discard;

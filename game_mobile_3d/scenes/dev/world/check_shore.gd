@@ -184,6 +184,22 @@ func run():
 		var previous_errors=errors
 		var state=[{},0,0]
 		for step in 5:valley.flora.seed_strip(tile,state)
+		if tile==Vector2i(-500,300) and valley.flora.sedge==3 and "bare_pond" not in OS.get_cmdline_user_args() and "old_shelf" not in OS.get_cmdline_user_args():
+			var anchored=0
+			for slot in preload("pond_meadow.gd").SHELF:
+				var id=slot[0]
+				for transform in state[0].get(id,[]):
+					var p=transform.origin
+					if absf(p.x-slot[1])>.001 or absf(p.z-slot[2])>.001:continue
+					anchored+=1
+					for point in valley.flora.herbs[id].surface_get_arrays(0)[Mesh.ARRAY_VERTEX]:
+						if point.y>0.:continue
+						var foot=transform*point
+						if absf(valley.ground(foot.x,foot.z)-p.y)>.001 or valley.kind(foot.x,foot.z)==4:
+							print("BANK loose foot ",p," ",foot)
+							errors+=1
+			print("BANK supported shelf ",anchored)
+			if anchored!=preload("pond_meadow.gd").SHELF.size():errors+=1
 		var wet_marks=PackedByteArray()
 		var owner=1+posmod(floori(tile.x/350.),7)+7*posmod(floori(tile.y/350.),7)
 		if valley.flora.viewer and valley.flora.viewer.tuft_map:

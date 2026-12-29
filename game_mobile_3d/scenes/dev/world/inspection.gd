@@ -1224,6 +1224,10 @@ func run(w,path):
 			"bar":[229,3.4,-129,245,-1.3,-136],"pond":[436,18,337,401,0.,312],
 			"ford":[256,32,-90,210,-2,-138]}
 		cameras.merge(DOCK)
+		if "bank_detail" in w.args:
+			cameras["shelf_top"]=[-479.,4.,317.,-479.,-2.,314.75]
+			cameras["shelf_side"]=[-483.,-.83,316.6,-477.,-1.5,314.]
+			cameras["rushes"]=[-480.,-.11,318.8,-478.,-2.6,316.3]
 		for mark in ["pier","lily","oxbow","timbers","cove","deck","reed","spill","open"]:cameras[mark]=STILL[mark]
 		if "bare_banks" in w.args:w.valley.show_nature(2)
 		if "bank_walk" in w.args:

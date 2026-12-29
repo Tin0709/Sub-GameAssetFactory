@@ -1906,6 +1906,15 @@ void fragment(){
  vec3 soil_raw=ALBEDO;
 #endif
 #ifdef HOMESTEAD
+ // Carry the shingle over the top of each exposed step. The two
+ // windings share a falloff, even along vertical cuts higher than 0.5 m.
+ if(wet_banks && (k==3 || k==5) && abs(n.y)<.12){
+    float down=n.x+n.z>0.?1.-across_panel:across_panel;
+    float cap=1.-smoothstep(.08,.18,down+.17*mottled+.09*grain);
+    float root=smoothstep(.56,1.,down+.09*grain);
+    ALBEDO=mix(ALBEDO,vec3(.54,.38,.19)*(.96+.34*grain+.19*mottled),cap*(k==5?.51:.39));
+    ALBEDO*=1.-.35*root;
+ }
  if(n.y>.9 && k!=4){
     float light=gaf_player_contact(p,CAMERA_POSITION_WORLD);
     vec3 view_delta=CAMERA_POSITION_WORLD-gaf_player_sole_camera;
