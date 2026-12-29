@@ -185,6 +185,12 @@ func pose(w,entry):
 	w.street.pitch=-asin(diff.normalized().y)
 	w.valley.refresh(w.fly,true)
 const MILL_BLOCK={
+	"baker_rim":[-289.9,.59,13.4,-285.48,.36,10.55],
+	"baker_pad":[-292.,5.7,15.,-285.48,.25,9.46],
+	"baker_gate":[-289.,0.,12.3],
+	"shift_rim":[-730.82,2.14,-60.36,-734.84,1.82,-63.57],
+	"shift_pad":[-734.56,9.,-54.57,-736.35,1.54,-63.86],
+	"shift_gate":[-737.,0.,-59.2],
 	"plant_hauler":[-835.8,3.1,-104.7,-842,3.02,-113.2],
 	"plant_coaldust":[-836.7,4.72,-130.5,-846.8,2.35,-133.3],
 	"plant_direction":[-764.25,4,-54,-759.52,3.8,-68.4],
@@ -3316,6 +3322,7 @@ func measure(w,path):
 		if "curb_speed" in w.args:shots=["post","walk","high","cross","mail"]
 		if "mill_cost" in w.args:
 			shots=["corner","rear","parking","front","walk","bay"]
+			if "tread_cost" in w.args:shots=["baker_rim","baker_pad","baker_gate","shift_rim","shift_pad","shift_gate","street_ref"]
 			if "wash_cost" in w.args:shots=["branch","basin","fan","feet","swale","brook"]
 			if "elm_cost" in w.args:shots=["elm_strip","mann","mann_jade","webb_foot","webb_yard","boyd_foot"]
 			if "upper_cost" in w.args:shots=["wells_front","sloan_gate","sloan_path","tricycle","laurel_view","steps_tall","upper_wade","upper_shingle","steps_bar"]

@@ -208,6 +208,14 @@ func brook_reserve()->void:
 	reserve(0,62,200,14,0.)
 
 var mill_block:=false
+var rural_contacts
+
+func shade(x,z,w,d,fade:float,strength:float)->void:
+	super.shade(x,z,w,d,fade,strength)
+	# The canopy and larger foundations already have their own light maps.
+	if rural_contacts and fade<=1.1 and maxf(w,d)<=8.:
+		rural_contacts.stamp(frame,x,z,w,d,fade,strength)
+
 
 func station_lane()->bool:
 	return mill_block and "original_apron" not in OS.get_cmdline_user_args()
@@ -224,6 +232,8 @@ func build(_index:int)->void:
 	street_daylight=not trial and terrain.cover_profile!=null and "plain_street" not in OS.get_cmdline_user_args()
 	var options=OS.get_cmdline_user_args()
 	mill_block=not trial and terrain.mode=="World" and not ("old_mill_block" in options or "--cp06" in options or "--cp07" in options)
+	if street_daylight and mill_block and "flat_pads" not in options and terrain.mat.shader.code.contains("#define REFINED_SOIL"):
+		rural_contacts=preload("outlying_contacts.gd").new()
 	if not trial and not "--legacy-trees" in OS.get_cmdline_user_args():
 		street_canopy=terrain.flora.street_tree
 	east_exit=true
@@ -309,7 +319,11 @@ func build(_index:int)->void:
 		if terrain.mat.shader.code.contains("#define REFINED_SOIL"):
 			# Only the per-world daylight shader is mutable. Lab keeps its shared resource.
 			var wire="" if "wire_dots" in OS.get_cmdline_user_args() else "#define TAPER_WIRE\n"
+			if rural_contacts:wire+="#define RURAL_CONTACTS\n"
 			clay.shader.code=wire+"#define WORLD_TILES\n"+clay.shader.code
+			if rural_contacts:
+				clay.set_shader_parameter("rural_atlas",ImageTexture.create_from_image(rural_contacts.bake()))
+				rural_contacts=null
 			clay.set_shader_parameter("soil_tiles",terrain.mat.get_shader_parameter("soil_tiles"))
 		clay.set_shader_parameter("paving_clouds",terrain.cover_profile.paving_clouds)
 		clay.set_shader_parameter("paving_print",terrain.cover_profile.paving_print)

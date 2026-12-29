@@ -94,7 +94,7 @@ func shift_parking():
 	for row in [[-741.16,"355968"],[-734.84,"9f6b43"],[-725.5,"913c2a"],[-705.16,"bfb690"],[-691.5,"4e605c"],[-688.34,"394551"]]:
 		p.place(row[0],-63.64,179. if i%2 else 0.)
 		p.frame.origin.y=HEIGHT+.012
-		p.box(0,.004,0,1.88,.01,4.41,"494441")
+		if not p.get("rural_contacts"):p.box(0,.004,0,1.88,.01,4.41,"494441")
 		if i==1 or i==4:preload("mill_pickup.gd").pickup(p,row[1])
 		else:Cars.wagon(p,row[1],i==0)
 		i+=1

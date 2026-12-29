@@ -3,6 +3,19 @@ render_mode specular_disabled;
 uniform sampler2D contacts : filter_linear, repeat_disable;
 #include "res://scenes/dev/architecture/creek/sightline.gdshaderinc"
 #include "res://scenes/dev/architecture/creek/lamplight.gdshaderinc"
+#ifdef RURAL_CONTACTS
+uniform sampler2D rural_atlas : filter_linear, repeat_disable;
+float rural_contact(vec3 pos){
+	vec2 tile=pos.xz/16.;
+	ivec2 cell=ivec2(floor(tile))+ivec2(64,48);
+	if(any(lessThan(cell,ivec2(0))) || any(greaterThanEqual(cell,ivec2(128,96))))return 0.;
+	int code=int(round(texelFetch(rural_atlas,cell,0).r*255.));
+	if(code==0 || abs(pos.y-(code>127?1.5:0.))>.12)return 0.;
+	int slot=(code&127)-1;
+	vec2 origin=vec2(float(slot%4),floor(float(slot)*.25))*66.+vec2(1.,97.);
+	return textureLod(rural_atlas,(origin+fract(tile)*64.)/vec2(textureSize(rural_atlas,0)),0.).r;
+}
+#endif
 uniform float lamp_power=0.;
 #include "res://scenes/dev/architecture/creek/paving_light.gdshaderinc"
 uniform bool following=false;
@@ -82,6 +95,11 @@ void fragment(){
 	}
 	// Single clay material, no production surface maps. Keep the foot of a mass grounded.
 	float visibility=1.;
+#ifdef RURAL_CONTACTS
+	if(max(abs(world.x),abs(world.z))>=112.){
+		if(n.y>.52 && (abs(world.y)<.12 || abs(world.y-1.5)<.12))visibility-=rural_contact(world);
+	}else
+#endif
 	if(world.y<0.12){
 		visibility-=texture(contacts,world.xz/224.+.5).r*.53;
 	}
