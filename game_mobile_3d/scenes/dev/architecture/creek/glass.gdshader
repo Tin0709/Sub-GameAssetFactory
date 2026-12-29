@@ -4,6 +4,7 @@ uniform bool following=false;
 uniform float room_glow=0.;
 uniform vec4 tint : source_color=vec4(.5451,.7647,.7922,.306);
 uniform bool hall=false;
+uniform vec2 industrial_floor=vec2(0.); // world Y, enabled
 varying flat float shift;
 void vertex(){
 	shift=1.;
@@ -26,5 +27,13 @@ void fragment(){
 	SPECULAR=.07;
 	float gap=length(vec2(VERTEX.x,VERTEX.y-clamp(VERTEX.y,.12,1.13)));
 	float fade=following?smoothstep(.05,.32,VERTEX.z+eye_distance)*(1.-smoothstep(.55,1.28,gap)):0.;
+	// Match the process hall's disappearing steelwork in follow mode.
+	// Keep glass below the sill and the far wall visible behind the player.
+	if(following && industrial_floor.y>.5){
+		float height=(INV_VIEW_MATRIX*vec4(VERTEX,1.)).y-industrial_floor.x;
+		float aisle=1.-smoothstep(6.,9.,length(VERTEX.xy));
+		float front=smoothstep(-.58,.55,VERTEX.z+eye_distance);
+		fade=max(fade,aisle*front*smoothstep(1.73,2.39,height));
+	}
 	ALPHA=tint.a*mix(.56,1.,room_glow)*(1.-fade);
 }

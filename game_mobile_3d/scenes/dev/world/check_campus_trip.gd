@@ -65,6 +65,8 @@ func run():
 				expect(absf(local.y-6.)<.06 and t.cut and not t.low,"SV-C deck "+str(local))
 				expect(w.minimap.vicinity.text.contains("điều khiển"),w.minimap.vicinity.text)
 				expect(t.layers.story_shift.visible==aged,"watch shift")
+				var pane=t.glass_mat.get_shader_parameter("industrial_floor")
+				expect(pane is Vector2 and pane.is_equal_approx(Vector2(t.global_position.y+6.,1.)),"deck glass")
 				for mat in [t.mat,t.upper]:
 					expect(is_equal_approx(float(mat.get_shader_parameter("walk_height")),6.),"deck height")
 					expect(Projection(mat.get_shader_parameter("to_store")).w.y< -1.4,"deck frame")

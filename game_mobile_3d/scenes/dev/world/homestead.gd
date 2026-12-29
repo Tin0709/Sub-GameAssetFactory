@@ -434,6 +434,7 @@ func observe(loc:Vector3,follow:bool,force:bool,inspect_lower:bool,dist:float,cl
 	if address.begins_with("SV-"):
 		var rail=clampf(to_local(loc).y,0.,6.) if follow else (6. if upper and not inspect_lower else 0.)
 		param("walk_height",rail)
+		glass_mat.set_shader_parameter("industrial_floor",Vector2(global_position.y+rail,1.))
 		layers.glass.visible=not cut and (active or (dusk>.01 and not aged))
 
 var wash_leaves
