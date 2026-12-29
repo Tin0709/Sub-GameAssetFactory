@@ -175,7 +175,7 @@ func setup(owner):
 			btn.text="Công cụ"
 			btn.add_theme_color_override("font_color",MINT)
 		tabs[key]=btn
-	var world_button=button(row,"World · 3 km²",open_world,false,"map","Khám phá The Creek  ·  CP13+")
+	var world_button=button(row,"World · 3 km² · CP13+",open_world,false,"map","Khám phá The Creek  ·  CP13+")
 	world_button.add_theme_color_override("font_color",MINT)
 	button(row,"Nội thất",inspect_furniture,false,"","Kiểm tra nội thất  ·  I")
 	tray=panel(shell)

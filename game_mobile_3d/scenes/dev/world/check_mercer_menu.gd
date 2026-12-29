@@ -9,11 +9,12 @@ func run():
 	bench.nav.directory="user://cp13_isolated_test/lot_inspector"
 	var entry:Button
 	for b in bench.find_children("*","Button",true,false):
-		if b.text=="World · 3 km²" and b.is_visible_in_tree():entry=b
+		if b.text=="World · 3 km² · CP13+" and b.is_visible_in_tree():entry=b
 	if not entry or not entry.tooltip_text.contains("CP13+"):
 		print("BLOCKED missing CP13+ button")
 		quit(1)
 		return
+	expect(root.get_visible_rect().encloses(entry.get_global_rect()),"button clipped")
 	capture("lab")
 	entry.pressed.emit()
 	await scene_changed
