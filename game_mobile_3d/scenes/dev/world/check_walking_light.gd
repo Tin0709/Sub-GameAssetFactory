@@ -114,6 +114,7 @@ func check_homes(w):
 	# texels around each rotated foundation, across tile joins as well.
 	var survey=w.valley.mat.get_shader_parameter("survey").get_image()
 	var supports=0
+	var swing_feet=0
 	var contacts=0
 	for row in s.plan.yards:
 		var house=row[2]
@@ -130,6 +131,19 @@ func check_homes(w):
 				var uv=(Vector2(cell.g8,cell.b8)+point-point.floor())*preload("plot_shade.gd").PITCH
 				assert(atlas.get_pixelv(Vector2i(uv)).r>.2,house.address+" missing foundation shade")
 				contacts+=1
+		# Splayed swing posts touch the lawn well outside their midpoints.
+		for item in house.furniture_rows:
+			if item.id!="creek.swing_frame":continue
+			for index in range(item.first,item.last):
+				var post=house.solid.get_child(index)
+				if post.shape.size.y<2.:continue
+				var base:Vector3=house.transform*post.transform*(Vector3.DOWN*(post.shape.size.y*.5))
+				var ground=Vector2(base.x,base.z)
+				var plot=survey.get_pixelv(Vector2i(ground.floor())-w.valley.offset)
+				if plot.r8<20 or plot.r8>27:continue
+				var sample_uv=(Vector2(plot.g8,plot.b8)+ground-ground.floor())*preload("plot_shade.gd").PITCH
+				assert(atlas.get_pixelv(Vector2i(sample_uv)).r>.45,house.address+" missing swing foot shade")
+				swing_feet+=1
 		if house.address not in house.LOTS:continue
 		for part in house.solid.get_children():
 			if not part.shape is BoxShape3D:continue
@@ -144,6 +158,8 @@ func check_homes(w):
 			var texel=(Vector2(tile.g8,tile.b8)+foot-foot.floor())*preload("plot_shade.gd").PITCH
 			assert(atlas.get_pixelv(Vector2i(texel)).r>.48,house.address+" missing post shade")
 			supports+=1
+	print("WALK swing feet ",swing_feet)
+	assert(swing_feet>=4)
 	print("WALK porch supports ",supports)
 	assert(supports>0)
 	assert(contacts>0)
