@@ -386,6 +386,7 @@ func sync_destination():
 	if slot<0:dropdown.text="Đến địa điểm"
 
 func set_camera(which):
+	shadow_height_anchor=INF
 	if which==4 and lens_id!=4:
 		atlas_zoom=1.
 		labels.active=""
@@ -664,6 +665,9 @@ func track_walk(pos):
 	if look and look.active and look.canopy_filter:
 		look.canopy_filter.follow(camera,pos,sight_lead,show and meter.tracking,look.pockets.stronger)
 
+# Keep the shadow projection stable over small changes in walk height.
+# The maximum lag uses 1.25 m of the existing 4 m ground clearance.
+var shadow_height_anchor:=INF
 var sight_lead:=Vector3.ZERO
 func _process(dt):
 	if manual or not camera:return
@@ -724,7 +728,11 @@ func _process(dt):
 			# Fit the upper screen edge below the lowest surveyed ground,
 			# keeping the original long view for shallow ridge shots.
 			var dip:=maxf(.01,camera.global_basis.z.y)
-			var drop:float=camera.global_position.y-float(valley.survey.heights[0])+4.
+			var height_now:float=street.cam_y
+			if absf(height_now-shadow_height_anchor)>1.25:
+				shadow_height_anchor=height_now
+			var eye_height:float=shadow_height_anchor+(camera.global_position.y-height_now)
+			var drop:float=eye_height-float(valley.survey.heights[0])+4.
 			var rim:float=.5*camera.size*absf(camera.global_basis.y.y)
 			camera.far=clampf((drop+rim)/dip,56.,180.)
 			# Always start from the clock sample, never last frame's filtered value.
