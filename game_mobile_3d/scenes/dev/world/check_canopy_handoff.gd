@@ -101,6 +101,15 @@ func run():
 			await process_frame
 			if lens==2 and not is_equal_approx(w.lighting.sun.directional_shadow_max_distance,w.flight_shadow_distance):failures+=1
 			var expected=w.meadow_profile.leaf_gain(minute/60.)
+			if w.valley.backdrop and w.valley.backdrop.ground_material.get_shader_parameter("printed"):
+				var rim=w.valley.backdrop.ground_material
+				var ground=w.valley.mat
+				for key in ["clouds_enabled","cloud_field","cloud_time","cloud_shape"]:
+					if rim.get_shader_parameter(key)!=ground.get_shader_parameter(key):failures+=1
+				if w.look.drift.running:
+					var axis=ground.get_shader_parameter("sun_axis")
+					var gain=.87*ground.get_shader_parameter("day")*ground.get_shader_parameter("ground_direction_weight")
+					if not rim.get_shader_parameter("border_sun").is_equal_approx(Vector4(axis.x,axis.y,axis.z,gain)):failures+=1
 			var distant=[cards]
 			if w.valley.backdrop:distant.append(w.valley.backdrop.firs)
 			for surface in distant:

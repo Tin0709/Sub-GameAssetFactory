@@ -96,9 +96,9 @@ func apply(w,record):
 		exterior_shape=c[1]
 		for surface in exteriors:surface.set_shader_parameter("cloud_shape",exterior_shape)
 	if w.valley and w.valley.backdrop:
-		var key=w.lighting.sun
-		var axis=key.global_basis.z
-		var weight=.87*w.valley.mat.get_shader_parameter("day")*smoothstep(0.,.18,key.light_energy)
+		var ground=w.valley.mat
+		var axis=ground.get_shader_parameter("sun_axis")
+		var weight=.87*ground.get_shader_parameter("day")*ground.get_shader_parameter("ground_direction_weight")
 		w.valley.backdrop.ground_material.set_shader_parameter("border_sun",Vector4(axis.x,axis.y,axis.z,weight))
 	exterior_response(w)
 	running=true
