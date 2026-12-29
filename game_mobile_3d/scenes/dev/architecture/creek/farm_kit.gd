@@ -94,11 +94,16 @@ func pendant(x,y,z,top):
 	emitter(0,y-.27,0,6.4,1.54,1)
 	frame=original
 
+# Local feet follow actual drawn posts, including omitted shared corners.
+var outdoor_posts:=PackedVector3Array()
+
 func rails(slot,n,gated:=false,stride:=2.55,omit_start:=false,omit_end:=false):
 	var old=frame
 	tag_item("railrun","Rào gỗ","utility",slot,str(n,"g" if gated else "s"),FARM+"rails")
 	for j in n+1:
-		if not ((omit_start and j==0) or (omit_end and j==n)):box(j*stride,.633,0,.198,1.494,.196,OAK,WOOD)
+		if not ((omit_start and j==0) or (omit_end and j==n)):
+			outdoor_posts.append(frame*Vector3(j*stride,0,0))
+			box(j*stride,.633,0,.198,1.494,.196,OAK,WOOD)
 		if j==n:continue
 		for y in [.51,1.018]:box((j+.5)*stride,y,.106,stride,.178,.09,HONEY,WOOD)
 		if gated:

@@ -44,7 +44,9 @@ func run():
 	var poles={}
 	var feet={}
 	if rgba:
-		for pole:Vector2 in w.street.plan.pole_positions:
+		var farms=v.farm_posts(w.street.plan)
+		print("FARM POSTS ",farms.size())
+		for pole:Vector2 in w.street.plan.pole_positions.keys()+farms.keys():
 			var key=Vector2i((pole*Vector2(5,4)).round())
 			poles[key]=pole
 			for x in [-.22,.22]:
@@ -92,6 +94,7 @@ func run():
 			if absf(delta)>.31 and (pos-v.offset)/50!=(next-v.offset)/50:seams+=1
 		if a!=(20+expected if expected else 255):errors+=1
 		if tag:tagged+=1
+	if feet.size()>0:print('MISSED ',feet.values().slice(0,10))
 	errors+=feet.size()
 	print("POLES ",poles.size()," tagged cells ",posts," missing ",feet.size())
 	print("TRACKS ",tracks," tagged ",tagged," seams ",seams," errors ",errors)

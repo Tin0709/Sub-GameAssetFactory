@@ -96,6 +96,7 @@ func yard():
 	at(12.994,-.098,49.,90)
 	tag_item("holloway","Biển trang trại","decor","road","1926","tool_shed.gd::yard")
 	for s in [-1.,1.]:
+		outdoor_posts.append(frame*Vector3(1.169*s,0,0))
 		base(1.169*s,1.056,0,.178,2.112,.199,OAK,WOOD)
 		box(s*.729,1.402,.166,1.458,1.092,.053,IVORY,(364+int(s>0))*32+WOOD)
 	box(0,1.401,.098,3.061,1.229,.123,PINE,WOOD)
@@ -103,6 +104,7 @@ func yard():
 	end_item()
 	at(13.783,-.098,40.87,90)
 	tag_item("ruralmail","Hộp thư đường làng","decor","road","blue","tool_shed.gd::yard")
+	outdoor_posts.append(frame.origin)
 	base(0,.57,0,.162,1.14,.15,HONEY,WOOD)
 	box(0,1.262,0,.396,.323,.687,"3d5563",METAL,.058)
 	box(0,1.249,.346,.353,.26,.043,ZINC,print_face(98,METAL))
