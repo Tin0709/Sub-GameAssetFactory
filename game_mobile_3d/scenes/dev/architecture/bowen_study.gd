@@ -55,6 +55,8 @@ func open(root):
 	lab.lighting.env.fog_depth_begin=57.
 	lab.lighting.env.fog_depth_end=97.
 	DisplayServer.window_set_title("Architecture Lab   /   Bowen   •   Sân vườn riêng")
+	add_child(presentation)
+	presentation.begin(self)
 	home=Bowen.new()
 	add_child(home)
 	home.build_lot("Oak-1")
@@ -82,7 +84,6 @@ func open(root):
 	p.clay.set_shader_parameter("preserve_shadows",true)
 	var actors=Node3D.new()
 	add_child(actors)
-	add_child(presentation)
 	player=Player.new()
 	actors.add_child(player)
 	player.scripted_input=true
@@ -93,7 +94,6 @@ func open(root):
 	for m in player.find_children("*","MeshInstance3D",true,false):m.hide()
 	var skin=JadeSkin.new()
 	if player.primary_ready and skin.setup(player,"Jade"):
-		presentation.begin(self)
 		presentation.setup()
 		skin.show_skin(true)
 	else:
