@@ -39,6 +39,18 @@ func run():
 	if enabled:
 		for m in [v.mat,v.park]:
 			if not is_equal_approx(m.get_shader_parameter("track_relief"),w.meadow_profile.track_relief):errors+=1
+	# Off-track tags must resolve to an actual registered post. Require
+	# all four sides at each foot, including cells across an atlas seam.
+	var poles={}
+	var feet={}
+	if rgba:
+		for pole:Vector2 in w.street.plan.pole_positions:
+			var key=Vector2i((pole*Vector2(5,4)).round())
+			poles[key]=pole
+			for x in [-.22,.22]:
+				for z in [-.22,.22]:
+					feet[v.index(pole.x+x,pole.y+z)]=key
+	var posts=0
 	var tracks=0
 	var tagged=0
 	var seams=0
@@ -48,7 +60,16 @@ func run():
 		var a=int(data[start+3]) if rgba else 255
 		var tag=a>20 and a<=100
 		if land[byte] not in [9,10] or land[byte+1]==0:
-			if tag:errors+=1
+			if tag:
+				var pos=Vector2i(cell%v.span.x,cell/v.span.x)+v.offset
+				var id=a-21
+				var key=pos*Vector2i(5,4)+Vector2i(id%10-2,id/10-1)
+				if not poles.has(key) or data[start] not in [0,1,2,11,13,20,21,22,23,24,25,26,27]:
+					errors+=1
+				elif absf(v.ground(poles[key].x,poles[key].y)-height[cell])>.02:
+					errors+=1
+				if feet.get(cell)==key:feet.erase(cell)
+				posts+=1
 			continue
 		tracks+=1
 		for i in 3:
@@ -65,5 +86,7 @@ func run():
 			if absf(delta)>.31 and (pos-v.offset)/50!=(next-v.offset)/50:seams+=1
 		if a!=(20+expected if expected else 255):errors+=1
 		if tag:tagged+=1
+	errors+=feet.size()
+	print("POLES ",poles.size()," tagged cells ",posts," missing ",feet.size())
 	print("TRACKS ",tracks," tagged ",tagged," seams ",seams," errors ",errors)
 	quit(int(errors>0 or tracks==0 or (enabled and (tagged==0 or seams==0))))
