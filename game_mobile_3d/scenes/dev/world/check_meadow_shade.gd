@@ -166,6 +166,10 @@ func run():
 	check(canopy.get_shader_parameter("stepped_crowns")==w.meadow_profile.block_planting,"Tree block rest shape")
 	for prop in ["crown_wrap","crown_wind"]:
 		check(canopy.get_shader_parameter(prop)==w.meadow_profile.get(prop),"Tree profile "+prop)
+	check(plain.rock_clouds==0.,"Rock cloud response opt in")
+	if w.look.drift.running:
+		var rock_gain=w.valley.flora.mat.get_shader_parameter("rock_clouds")
+		check(rock_gain!=null and rock_gain>0. and is_equal_approx(rock_gain,w.meadow_profile.rock_clouds),"Creek outcrop cloud response")
 	var crops=[w.valley.flora.mat,w.valley.flora.harvest.straw,canopy]
 	panel.sky.value=0.
 	if w.look.drift.running:
