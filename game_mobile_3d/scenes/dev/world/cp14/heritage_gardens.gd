@@ -25,7 +25,10 @@ func _miller():
 	_bush(5.98,-7.79,Y)
 	_pot(-5.53,-5.79,C)
 	_drift(3.21,14.94,W)
-	_canoe(7.75,-1.48)
+	# The masonry backstop is at z=-2.4. Store the hull parallel to
+	# the outer posts on the apron, clear of the bench, washer and gate.
+	if "--prior-aisles" in OS.get_cmdline_user_args():_canoe(7.75,-1.48)
+	else:_canoe(8.54,2.91)
 
 func _canoe(x,z):
 	for s in [-1,1]:
