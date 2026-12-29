@@ -296,6 +296,9 @@ static func rank(point:Array)->float:
 	var tier=2 if point[1]>=0 else 1 if point[1]==-2 else 0
 	return tier-Vector2(p.x,p.z).distance_squared_to(centre)
 
+static func soil_texel(p:Vector3)->Vector3:
+	return Vector3((floorf(p.x*16.)+.5)/16.,p.y,(floorf(p.z*16.)+.5)/16.)
+
 func add_bed(point:Array):
 	var p:Vector3=point[0]
 	var key=Vector2i(floori(p.x/50.),floori(p.z/50.))*50
@@ -305,7 +308,7 @@ func add_bed(point:Array):
 	# Exact integer positions can otherwise change slots after the rotated
 	# pivot is subtracted and added back through a float32 instance buffer.
 	var seed=point.duplicate()
-	seed[0]=Vector3((floorf(p.x*16.)+.5)/16.,p.y,(floorf(p.z*16.)+.5)/16.)
+	seed[0]=soil_texel(p)
 	pending_beds.append(seed)
 	resolved=false
 

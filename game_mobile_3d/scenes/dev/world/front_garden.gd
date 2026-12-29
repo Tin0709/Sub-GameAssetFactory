@@ -115,8 +115,8 @@ static func fit_daisy(frame:Transform3D,tip:Vector3,yaw:float,edge:float)->Array
 		var across=turn==0. or turn==PI
 		var offset:=tip
 		if across:offset.z=-.039 if turn==0. else .039
-		var p:=frame*offset
-		var q:=inverse*Vector3((floorf(p.x*16.)+.5)/16.,p.y,(floorf(p.z*16.)+.5)/16.)
+		var q:=inverse*preload("yard_borders.gd").soil_texel(frame*offset)
+		# Opposite corners bound both axes at quarter turns.
 		var lo:=Vector3(-.196,0,-.312).rotated(Vector3.UP,turn)
 		var hi:=Vector3(.269,0,.390).rotated(Vector3.UP,turn)
 		var reach:=(q+lo).abs().max((q+hi).abs())
