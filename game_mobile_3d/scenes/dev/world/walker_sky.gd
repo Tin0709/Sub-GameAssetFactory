@@ -34,6 +34,7 @@ func bind(w):
 	suit._lamp_wrap=Walker.Profiles.LAMP_WRAP.Jade
 	for item in suit._rows:
 		surfaces.append(item[3])
+		item[3].set_shader_parameter("actor_cloud_return",.64)
 		if item[2] is StandardMaterial3D:copies[item[3]]=item[2]
 	print("SKYLIGHT Jade ",surfaces.size()," with local colour ",copies.size())
 
