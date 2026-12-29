@@ -294,7 +294,7 @@ func _homes(r,roads):
 		site.close(trees)
 		# Public pavement is further from the door than in the study.
 		_walk(.22-.85,.22+.85,13.72,road_edge-1.82,true,.028)
-		_drive(8.01,3.92,13.67,road_edge,"a69a84")
+		_drive(8.01,3.92,road_edge-3.,road_edge,"a69a84")
 		return
 	var start=b.depth+.58
 	var entry=b.entrance

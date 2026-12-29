@@ -23,6 +23,8 @@ func build(plan,terrain):
 		var verge=b.frontReach-4.8
 		var point=tr*Vector3(-side,0,verge)
 		plant(point.x,point.z,7.6+(n%6)*.78,3 if n%7 else 5)
+		# The new gardens own the rear trees and side boundary.
+		if plan.settlement.garden_enabled(b.id):continue
 		if n%3!=0:
 			point=tr*Vector3(side,0,-b.back+1.86)
 			plant(point.x,point.z,8.3+(n%7)*.68,2 if n%4 else 4)

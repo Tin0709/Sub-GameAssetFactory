@@ -34,6 +34,7 @@ func plant(kit,trees,in_world=false):
 	grove.tree(p,trees,9.,-7.34,5.52)
 	grove.tree(p,trees,-6.72,-11.61 if on_street else -11.97,5.)
 	grove.finish(p)
+	if on_street:_seed_exchange()
 	g.finish(p)
 
 func _flags(a:Vector2,z:Vector2,w:float,n:int,breaks=.034):
@@ -89,7 +90,7 @@ func _fence():
 	p.frame=Transform3D.IDENTITY
 	# Small red flag and address plate facing the street.
 	var x=5.56
-	var z=13.42
+	var z=21.42 if on_street else 13.42
 	p.wall(x,.66,z,.34,1.31,.38)
 	p.box(x,.51,z,.146,1.02,.146,"866341")
 	p.box(x-.11,.97,z,.51,.089,.52,"ac8052")
@@ -214,3 +215,35 @@ func _garden():
 		p.box(x,.073,-10.05,.368,.146,.364,"829699")
 		p.box(x,.149,-10.05,.278,.019,.274,"415b62")
 		p.box(x,.161,-10.05,.222,.01,.218,"84b8c7" if x<3. else "92623c")
+# The Bowens give away seedlings from the potting shed. A neighbour can
+# collect a start from the sidewalk without opening the white garden gate.
+func _seed_exchange():
+	for x in [7.21,8.81]:
+		_flags(Vector2(x,13.67),Vector2(x,21.),.96,6)
+	_flags(Vector2(-.64,20.74),Vector2(-4.7,20.74),1.1,5)
+	b._border(-6.41,19.5,3.6,V)
+	b._border(-3.32,18.95,2.53,W)
+	b._bush(-7.99,18.67,W,1.23)
+	b._bush(-8.7,19.9,"",.85)
+	b._bush(-7.9,20.74,P,.72)
+	g.fern(p,-6.7,18.64)
+	g.fern(p,-5.05,19.97)
+	b._hedge(4.81,17.15,4.,.48,"",true)
+	b._drift(3.78,19.53,C)
+	p.frame=Transform3D(Basis.IDENTITY,Vector3(-3.33,0,19.93))
+	p.wall(0,.41,0,1.93,.82,.73)
+	p.shade(0,0,1.94,.75,.5,.65)
+	for side in [-1,1]:
+		for z in [-.25,.25]:p.box(.83*side,.37,z,.11,.74,.11,"895943")
+		p.box(0,.25,side*.27,1.74,.1,.062,"98633a")
+	for j in 3:p.box(0,.77,(j-1)*.24,1.98,.097,.224,["c49561","b77b48","ab7244"][j])
+	p.box(0,.621,.368,1.3,.26,.04,"2e5646")
+	preload("../world/slate_gate.gd").letter(p,"FREE PLANTS",Vector3(0,.625,.393),.0036,"fff3ca")
+	for i in 4:
+		var x=-.69+i*.454
+		var tone="ad512d" if i%2 else "b9754a"
+		p.box(x,.939,0,.269,.245,.27,tone)
+		p.box(x,1.037,0,.317,.078,.317,"d18a52")
+		p.box(x,1.08,0,.259,.017,.259,"533521")
+		if i!=2:g.shrub(p,x,0,.41,.316,"",1.087)
+	p.frame=Transform3D.IDENTITY
