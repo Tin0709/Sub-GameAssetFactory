@@ -781,7 +781,13 @@ func update_fog(dt:=0.):
 				var prior=settings.get("ground_haze",PackedFloat32Array())
 				if prior.size()==8:
 					for i in range(5,8):fill[i]=prior[i]
-				if prior.is_empty() or (prior.size()==8 and prior[4]<=0.):settings.ground_haze=fill
+					# Complement the low-sun ramp with one continuous band.
+					# Interpolate its bounds by contribution, never stack volumes.
+					var total:float=prior[4]+fill[4]
+					if prior[4]>0.:
+						for i in 4:fill[i]=lerpf(prior[i],fill[i],fill[4]/total)
+						fill[4]=minf(total,maxf(prior[4],band.max_gain))
+				settings.ground_haze=fill
 		if settings.has("near_layer"):settings.near_layer.z+=plane-row.spawn_y
 		if not _player_light.enabled:settings.player_light_weight=0.
 		elif pockets.stronger and _player_light.visible:

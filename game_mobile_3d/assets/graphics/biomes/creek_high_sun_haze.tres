@@ -7,5 +7,5 @@ script = ExtResource("haze")
 depth_behind_subject_m = Vector2(1.5, 6.5)
 height_above_map_base_m = Vector2(0, 5.5)
 max_gain = 2.0
-morning_hours = Vector4(10.5, 11.75, 13, 14.5)
+morning_hours = Vector4(8.3, 10.5, 14.5, 16.5)
 evening_hours = Vector4(0, 0, 0, 0)
