@@ -109,5 +109,9 @@ func run():
 	check(cues.is_empty() and r.rocket.detonated,"muted wall")
 	print("ROCKET_AUDIO ", failures)
 	lab.free()
-	await create_timer(0.28).timeout
+	# Fixed FPS advances simulated timers faster than the Dummy mixer.
+	var deadline := Time.get_ticks_msec() + 260
+	while Time.get_ticks_msec() < deadline:
+		OS.delay_msec(5)
+		await process_frame
 	quit(int(not failures.is_empty()))
