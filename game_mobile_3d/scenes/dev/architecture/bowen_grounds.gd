@@ -26,6 +26,7 @@ func plant(kit,trees):
 	_paths()
 	_fence()
 	_welcome()
+	_porch()
 	_garden()
 	_shade_tree(-8.38,6.2,7.5)
 	_shade_tree(9.,-7.34,5.52)
@@ -45,7 +46,7 @@ func _paths():
 	# Gate, footway and the original four flags ending at z=11.
 	_flags(Vector2(.22,11.),Vector2(.22,13.72),1.8,4)
 	_flags(Vector2(-11.95,14.53),Vector2(11.95,14.53),1.62,16,.02)
-	_flags(Vector2(1.14,9.21),Vector2(5.98,9.21),1.18,6,.065)
+	_flags(Vector2(1.14,9.21),Vector2(6.77,9.21),1.18,6,.065)
 	# Double concrete wheel strips meet a worn gravel forecourt.
 	p.patch(8.01,5.44,4.04,6.75,"99886c",.004)
 	for i in 64:
@@ -96,7 +97,7 @@ func _fence():
 	p.box(x+.06,1.292,z,.038,.284,.038,"bc4832")
 	p.box(x+.06,1.405,z+.063,.038,.092,.14,"cb5136")
 	p.box(x-.43,.76,z,.825,.306,.11,"594232")
-	preload("../world/slate_gate.gd").letter(p,"124",Vector3(x-.43,.76,z+.059),.025,"f8ebc8")
+	preload("../world/slate_gate.gd").letter(p,"124",Vector3(x-.43,.76,z+.059),.0057,"f8ebc8")
 
 func _welcome():
 	# Layered beds, palest flowers at the gate and a coral pocket by
@@ -130,6 +131,56 @@ func _welcome():
 	p.patch(0,.23,2.35,1.37,"b3a68c",0.)
 	preload("../world/mill_sidewalk.gd").bench(p)
 	p.frame=Transform3D.IDENTITY
+
+func _porch():
+	# A clematis trained along the west pier and a pair of hanging pots
+	# on the occupied end of the porch. Keep the middle bay clear.
+	for k in 19:
+		var i=min(k,12)
+		var x=-1.67+.12*sin(k*.74)+max(0,k-12)*.19
+		var y=.34+i*.178+.06*sin(k*1.91)
+		p.box(x,y,7.79,.096,.27,.083,"567330" if k>4 else "745234")
+		g._root(p,x,7.84,y)
+		for sign_x in [-1.,1.]:
+			g._card(Vector3.ZERO,Vector3(sign_x,0,.4).normalized(),sin(k)*.5,2,"7eab3d" if k%2 else "608834")
+		if k in [3,6,7,10,13,14,17]:
+			g._blossom(Vector3(.97 if k%2 else -1.2,0.,.96),Vector3.BACK,"bd8cea" if k%2 else "8c71cb")
+	for x in [2.03,3.99]:
+		p.box(x,2.31,7.57,.029,.239,.029,"534636")
+		for side in [-1.,1.]:
+			p.frame=Transform3D(Basis(Vector3.BACK,side*.42),Vector3(x+.093*side,2.,7.57))
+			p.box(0,0,0,.024,.465,.025,"604932")
+		p.frame=Transform3D.IDENTITY
+		p.box(x,1.687,7.57,.36,.18,.36,"9f462e")
+		p.box(x,1.77,7.57,.436,.087,.424,"cd7042")
+		g.shrub(p,x,7.57,.61,.31,P if x<3 else W,1.786)
+	for i in 2:
+		p.box(.22,.023+i*.011,6.29,1.23-.115*i,.011,.68-.12*i,"7b4630" if i==0 else "ba8547")
+	# Back wall. A hose at the tap, a small tool trellis by the table.
+	for x in [-5.18,-4.41,-3.64]:
+		p.box(x,1.04,-5.83,.071,2.08,.072,"885636")
+	for k in 7:
+		p.box(-4.41,.25+k*.267,-5.89,1.85,.067,.064,"a9784a")
+	for i in 3:
+		var x=-5.05+i*.62
+		g.shrub(p,x,-6.1,.67,.48,"",.012)
+		for j in (9 if i!=1 else 5):
+			g._root(p,x+sin(j+i)*.11,-5.98,.39+j*.19)
+			g._card(Vector3.ZERO,Vector3(-1. if j%2 else 1.,0,-.49).normalized(),.37,3,"86a639")
+			if (i+j)%3==1:g._blossom(Vector3(0.,0.,-1.),Vector3.FORWARD,C)
+	p.box(2.,.99,-5.83,.42,.089,.42,"51584b")
+	for j in 3:
+		for i in 14:
+			var a=i*TAU/14.
+			p.frame=Transform3D(Basis(Vector3.BACK,a),Vector3(2.+cos(a)*.289,.81+sin(a)*.39,-5.905-.066*j))
+			p.box(0,0,0,.067,.194,.066,"29625a" if j%2 else "40745b")
+	p.frame=Transform3D.IDENTITY
+	p.box(2.58,.83,-5.81,.067,.069,.35,"a68850")
+	p.box(2.58,.93,-5.95,.18,.043,.089,"ad4024")
+	p.box(2.58,.86,-5.95,.039,.148,.039,"98784a")
+	p.box(2.58,.52,-5.95,.072,.598,.072,"29625a")
+	p.box(2.37,.24,-5.95,.49,.071,.071,"29625a")
+	p.box(2.148,.345,-5.95,.074,.274,.07,"29625a")
 
 func _garden():
 	b._hedge(-10.67,-6.7,10.84,1.36,"",true)
@@ -173,7 +224,10 @@ func _shade_tree(x,z,h):
 			p.box(x+dx*f*h*.255,2.05+f*h*.222,z+dz*f*h*.255,.33+h*.044,.26+h*.063,.3+h*.049,"755337",a)
 		var scale=h*(.37+.046*sin(i*8.))
 		leaves.shrub(p,x+dx*h*.236,z+dz*h*.236,scale,h*.32,"",2.12+h*(.128+.082*cos(i*3.)))
-	leaves.shrub(p,x,z,h*.534,h*.398,"",h*.6)
+	for i in 5:
+		var a=TAU*i/5.+.5
+		leaves.shrub(p,x+cos(a)*h*.138,z+sin(a)*h*.138,h*.319,h*.264,"",h*(.624+.065*sin(i*5.)))
+	leaves.shrub(p,x-.062*h,z+.046*h,h*.296,h*.249,"",h*.722)
 	var first=p.get_child_count()
 	leaves.finish(p)
 	for idx in range(first,p.get_child_count()):
