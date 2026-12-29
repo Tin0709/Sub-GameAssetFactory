@@ -7,9 +7,9 @@ const GLASS="a4bfac"
 const TAPS=[-533,-296,-164,-58,31,92,164,275,506,672,678,909]
 var spans=[]
 
-# Opaque material ID 235, between paving and wire spans.
-func fixture(p,x,y,z,w,h,d,tint,angle:=0.):
-	p.box(x,y,z,w,h,d,Color(Color(tint),235./255.),angle)
+# IDs 160..164 encode the shaft and the four insulator offsets.
+func fixture(p,x,y,z,w,h,d,tint,angle:=0.,tag:=160):
+	p.box(x,y,z,w,h,d,Color(Color(tint),tag/255.),angle)
 
 func place(p,points:Array):
 	var restore=p.frame
@@ -35,9 +35,10 @@ func place(p,points:Array):
 			fixture(p,pos.x,h,pos.y,2.36,.164,.182,"966c47",-across.angle())
 			for s in [-1,1]:
 				var u=pos+across*s*.98
-				fixture(p,u.x,h+.144,u.y,.112,.175,.112,DARK)
-				fixture(p,u.x,h+.225,u.y,.182,.119,.182,GLASS)
-				fixture(p,u.x,h+.305,u.y,.13,.051,.13,"56817c")
+				var tag=161+int(across.y)*2+int(s>0)
+				fixture(p,u.x,h+.144,u.y,.112,.175,.112,DARK,0.,tag)
+				fixture(p,u.x,h+.225,u.y,.182,.119,.182,GLASS,0.,tag)
+				fixture(p,u.x,h+.305,u.y,.13,.051,.13,"56817c",0.,tag)
 		spans.append([a,b])
 		var sag=minf(.96,a.distance_to(b)*.024)
 		for k in [-1,0,1]:

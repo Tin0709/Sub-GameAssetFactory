@@ -29,6 +29,24 @@ void vertex(){
 	local=VERTEX;
 	extent=vec3(length(MODEL_MATRIX[0].xyz),length(MODEL_MATRIX[1].xyz),length(MODEL_MATRIX[2].xyz));
 	cluster=0.;
+	// The overhead rig uses the same cut height as its shaft. Project
+	// the axis before trimming so insulators never float above the cut.
+	if(wire_open>=0. && COLOR.a>.625 && COLOR.a<.646 && following && preserve_shadows && !IN_SHADOW_PASS){
+		float tag=round(COLOR.a*255.)-160.;
+		vec3 axis=MODEL_MATRIX[3].xyz;
+		if(tag>0.){
+			float offset=mod(tag,2.)>.5 ? -.98 : .98;
+			axis.xz-=tag<3. ? vec2(offset,0.) : vec2(0.,offset);
+		}
+		vec3 centre=(VIEW_MATRIX*vec4(axis,1.)).xyz;
+		float dx=abs(centre.x);
+		if(dx<.98 && VIEW_MATRIX[1].y>.05){
+			float cut=.12-sqrt(max(0.,.9604-dx*dx));
+			float rise=(cut-centre.y)/VIEW_MATRIX[1].y;
+			if(centre.z+rise*VIEW_MATRIX[1].z+eye_distance>.18)
+				cluster=max(.18,axis.y+rise);
+		}
+	}
 	// Share the leaf varying with signed cross-wire coverage. The cable
 	// builder aligns local Z with the span. Both faces taper identically.
 	if(wire_open>=0. && COLOR.a>.928 && COLOR.a<.959 && following && preserve_shadows && !IN_SHADOW_PASS){
@@ -64,12 +82,8 @@ void fragment(){
 			// Cap the cutoff so distant spans survive outside the player opening.
 			float end_width=min(.68,.48*length(vec2(dFdx(cluster),dFdy(cluster))));
 			if(1.-opening<=end_width || abs(cluster)>1.-opening)discard;
-		}else if(wire_open>=0. && abs(COLOR.a-235./255.)<.0019){
-			// Clip all hardware against one continuous silhouette. Keep the
-			// midpoint of the original coverage ramp and the entire shadow.
-			float depth=VERTEX.z+eye_distance;
-			vec2 q=VERTEX.xy-vec2(0.,clamp(VERTEX.y,.12,1.13));
-			if(length(q)<.975*smoothstep(.18,.89,depth)-.084)discard;
+		}else if(wire_open>=0. && COLOR.a>.625 && COLOR.a<.646){
+			if(cluster>0. && world.y>cluster)discard;
 		}else if(obstructs(VERTEX,FRAGCOORD.xy))discard;
 	}
 	if(following && !preserve_shadows && VERTEX.z > -23.45 && min(extent.x,min(extent.y,extent.z))>.06 && length((VERTEX.xy-vec2(0.,.68))*vec2(1.,.74)) < 1.2){
