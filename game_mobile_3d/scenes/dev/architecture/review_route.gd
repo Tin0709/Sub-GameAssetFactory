@@ -22,7 +22,7 @@ static func county_group(lot:String)->String:
 	if CountyHome.LOTS.has(lot):return "Nhà dân"
 	if VALLEY.has(lot):return "Nhà máy"
 	if lot.begins_with("Farm-"):return "Nông nghiệp"
-	if lot in ["Six-W","Slate-Q"]:return "Hạ tầng"
+	if lot in ["Six-W","Slate-Q","Slate-P"]:return "Hạ tầng"
 	if lot in ["Mill-M","Oak-PO","Pond-F","Pine-R","Six-P","Park-L","Park-S","Maple-H","Mill-L"]:return "Cộng đồng"
 	return "Thương mại"
 
@@ -57,7 +57,7 @@ func entries():
 			if section=="Cộng đồng" and CountyHome.rebuilt():heading="Cộng đồng · Chờ duyệt"
 			if section=="Nhà máy":heading="CP13 · Sycamore Valley · Chờ duyệt"
 			for lot in grouped[section]:
-				list["cp12:"+lot]=["CP13 · Slate Run · Chờ duyệt" if lot=="Slate-Q" else heading,lot+" · "+VALLEY.get(lot,CountyHome.recipe(lot)[0])]
+				list["cp12:"+lot]=["CP13 · Slate Run · Chờ duyệt" if lot in ["Slate-Q","Slate-P"] else heading,lot+" · "+VALLEY.get(lot,CountyHome.recipe(lot)[0])]
 	for i in 3:list["layout"+str(i)]=["Bố cục",Plans.TITLES[i].replace("    "," · ")]
 	if lab.furniture.available[lab.furniture.HEARTH] and lab.furniture.available[lab.furniture.ORIGINAL]:
 		list["cottage"]=["Công trình","Nhà gỗ đồng quê"]
@@ -108,7 +108,7 @@ func current()->String:
 
 func stage()->String:
 	var id:=current()
-	if id in ["cp12:Mill-M","cp12:Slate-Q"] or id.begins_with("cp12:SV-"):return "CP13"
+	if id in ["cp12:Mill-M","cp12:Slate-Q","cp12:Slate-P"] or id.begins_with("cp12:SV-"):return "CP13"
 	if id.begins_with("cp12:"):return "CP12"
 	if id.begins_with("layout"):return "Bố cục"
 	if id.begins_with("set"):return "Nội thất"

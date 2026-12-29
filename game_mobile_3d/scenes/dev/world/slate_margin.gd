@@ -24,6 +24,13 @@ static func build(p):
 		var tilt=sin(x*.7+z)*.24
 		p.box(x,-.022,z,width,.064,1.07 if run[2]>=3 else .64,"7b704f",tilt)
 		p.box(x-.13,-.019,z+.29,width*.61,.078,.53,"7c7549",tilt)
+	# Paired scuffs where the service van turned off the west lane.
+	for side in [-1,1]:
+		var r=5.+side*.82
+		for j in 9:
+			var t=(j+.5)*PI/18.
+			p.box(706.5+r*sin(t),-.022,-169.-r*cos(t),r*.169,.066,.231,"897963", -t)
+		for j in 4:p.box(705.67-j*1.62,-.023,-169.-r,1.56,.066,.234,"8e816f",0.)
 	p.frame=old
 
 static func seed_yard(key,state,viewer,map):

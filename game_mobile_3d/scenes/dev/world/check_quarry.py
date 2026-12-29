@@ -127,6 +127,21 @@ def office(kinds, bed, x0, z0):
           (pad.sum(), step, nearest))
 
 
+def store(kinds, bed, x0, z0):
+    z, x = np.mgrid[-176:-151, 701:728]
+    k = kinds[z-z0, x-x0]
+    y = bed[z-z0, x-x0]
+    pad = (702 <= x) & (x <= 720) & (-170 <= z) & (z <= -159)
+    link = (702 <= x) & (x <= 720) & (z < -170)
+    assert np.all(k[pad | link] == 11), "Parts store or north approach gravel missing"
+    assert np.all(y[pad | link] == 2.), "Uneven parts store or north approach"
+    assert (k[(z >= -170) & (x >= 702) & ~pad] <= 2).all(), "Store gravel outside pad"
+    step = max(np.abs(np.diff(y, axis=i)).max() for i in (0, 1))
+    assert step <= .51, ("Store shoulder drop", step)
+    print("STORE %d gravel cells at 2 m, %d level yard cells, shoulder step %.2f m" %
+          (pad.sum(), link.sum(), step))
+
+
 def main():
     info = json.loads((ROOT/"fork.json").read_text(encoding="utf-8"))
     x0, z0, w, h = info["bounds"]
@@ -137,6 +152,7 @@ def main():
         bed = record(stream, "<f4").reshape(h, w)
         pool(stream, atlas, bed, x0, z0)
         office(atlas[:, :, 0], bed, x0, z0)
+        store(atlas[:, :, 0], bed, x0, z0)
         road(info["quarry"]["haul"], atlas[:, :, 0], bed, x0, z0)
 
 

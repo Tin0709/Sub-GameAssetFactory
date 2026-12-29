@@ -1,23 +1,10 @@
-extends "homestead.gd"
+extends "slate_site.gd"
 ## Slate Run Stone • dispatch window overlooks the old scale.
 func build_lot(id:String,defer_fit:=false):
-	disconnected=defer_fit
 	super.build_lot(id,defer_fit)
-	if disconnected:emitters.clear()
 	stops=[["Hiên",0.,5.45],["Lối giữa",0.,1.65],["Bàn cân",-1.18,.21],["Sổ cân",-3.44,-.849],["Góc nghỉ",1.42,.82],["Tủ ca",3.32,-1.287]]
 	yaw_stops=[0.,0.,105.,180.,-90.,0.]
 	shots=[["Nhà cân",8.,4.2,16.,0.,1.55,.82],["Bàn cân",-2.20,1.61,-.541,-3.4,.97,1.26],["Phiếu cân",-3.14,1.44,.398,-3.33,.92,1.14],["Góc nghỉ",1.04,1.62,2.31,3.217,1.,-.36],["Chậu rửa",1.156,1.572,-.508,3.25,1.,-2.56]]
-
-# The last utility bill dates to 1989. Test the installed lamps in
-# ArchitectureLab, but keep the abandoned world building disconnected.
-var disconnected:=false
-func condition(value:bool)->void:
-	super.condition(value)
-	if disconnected:mat.set_shader_parameter("power",false)
-
-func light_windows()->void:
-	super.light_windows()
-	if disconnected:glass_mat.set_shader_parameter("room_glow",0.)
 
 func build_plan():
 	trim="475e58"

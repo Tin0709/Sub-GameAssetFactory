@@ -115,6 +115,10 @@ func wild_view(w,key):
 	return [v[0],y+v[4],v[1],v[2],y+v[5],v[3]]
 
 const SCOUT={
+	"parts_front":[717.5,-176.5,711.5,-164.5,19.],
+	"parts_lane":[698.,-174.,711.,-165.,25.],
+	"parts_rear":[707.5,-151.,711.,-164.,22.],
+	"parts_bay":[711.5,-171.5,711.5,-164.5,22.],
 	"scale_house":[678.,-184.5,671.5,-184.5,27.],
 	"scale_front":[687.,-174.,672.,-184.5,20.],
 	"scale_back":[661.,-191.,671.,-184.,22.],
@@ -3748,8 +3752,10 @@ func measure(w,path):
 		if "sprint" in w.args:shots=["travel","boost"]
 		if "narrow" in w.args:w.valley.frame_budget_usec=640
 		var crop_test="corn_foot_cost" in w.args and w.mode=="World"
-		var quarry_test=("quarry_cost" in w.args or "scale_cost" in w.args) and w.mode=="World"
+		var quarry_test=("quarry_cost" in w.args or "parts_cost" in w.args or "scale_cost" in w.args) and w.mode=="World"
 		if quarry_test:shots=["east_gate","east_cut","east_bluff","pit_air"]
+		if quarry_test and "parts_cost" in w.args:
+			shots=["parts_front","parts_lane","parts_rear","parts_bay"]
 		if quarry_test and "scale_cost" in w.args:
 			shots=["scale_mouth","scale_tracks","scale_spoil","scale_relief"]
 			if "outage" in w.args:w.cycle_state()

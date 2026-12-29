@@ -21,6 +21,18 @@ def weigh_office(X,Z,Y,K,ease):
     K[pad]=11
 
 
+def parts_store(X,Z,Y,K,ease):
+    # North doors open directly onto the existing scale yard. Cut a longer
+    # return through the 3 m rise behind the store than at the west office.
+    distance=np.hypot(np.maximum(abs(X-711.5)-9.5,0.),np.maximum(abs(Z+164.)-6.,0.))
+    pad=distance==0.
+    assert pad.sum()==228 and np.isin(K[pad],[0,1,2,11]).all()
+    shoulder=(distance<14.)&(K<=2)
+    Y[shoulder]+=(2.-Y[shoulder])*ease(1.-distance[shoulder]/14.)
+    Y[pad]=2.
+    K[pad]=11
+
+
 def excavate(x,z,h,mat,water,flow,x0,z0,ease,spline):
     area=np.s_[-418-z0:20-z0,603-x0:913-x0]
     X,Z,Y,K=x[area],z[area],h[area],mat[area]
@@ -83,6 +95,7 @@ def excavate(x,z,h,mat,water,flow,x0,z0,ease,spline):
     K[(dist<=4.2)&(yard>0)]=11
     K[lane]=9
     K[dist<.66]=10
+    parts_store(X,Z,Y,K,ease)
     # The abandoned ramp cuts through the lip to a shallow landing.
     slip=cKDTree(spline([[712,-338],[719,-334],[726,-325],[733,-314]])).query(
         np.column_stack([X.ravel(),Z.ravel()]))[0].reshape(X.shape)

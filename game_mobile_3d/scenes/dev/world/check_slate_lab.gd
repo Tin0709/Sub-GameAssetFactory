@@ -9,7 +9,8 @@ func check():
 	route.directory="user://cp12_isolated_test/lot_inspector"
 	bench.toggle("stage")
 	bench.browse_homes()
-	var id="cp12:Slate-Q"
+	var parts="--parts" in OS.get_cmdline_user_args()
+	var id="cp12:Slate-P" if parts else "cp12:Slate-Q"
 	assert(route.entries().has(id))
 	bench.navigate(id)
 	await frames(3)
@@ -35,7 +36,7 @@ func check():
 		await frames(2)
 		assert(inspector.r.uid==uid and inspector.view.active.uid==uid)
 		assert(inspector.catalog.stats(inspector.r).triangles>0)
-		if uid.contains("slate_indicator/"):
+		if uid.contains("slate_bench_vise/" if parts else "slate_indicator/"):
 			await shot("inspector")
 			inspector.switch_mode(true)
 			inspector.pose("Góc ¾")

@@ -25,6 +25,12 @@ func run():
 			if not kit.get_world_3d().direct_space_state.intersect_ray(ray).is_empty():failed+=1
 		section("Bypass",[Vector2(697.,-174.),Vector2(697.,-194.)],2.55,7.6,3.42,2.)
 		section("Scale",[Vector2(681.5,-174.),Vector2(681.5,-194.)],2.55,7.6,3.42,2.)
+		var delivery=[Vector2(699.,-174.),Vector2(706.,-174.)]
+		for j in 17:
+			var angle=j*PI/32.
+			delivery.append(Vector2(706.5+5.*sin(angle),-169.-5.*cos(angle)))
+		delivery.append(Vector2(711.5,-164.6))
+		section("Parts",delivery,2.2,5.4,2.95,2.)
 		section("Loader",[Vector2(703.,-186.),Vector2(716.,-186.)],2.47,6.2,3.12,2.)
 		for side in [-1,1]:
 			var path=[Vector2(681.5,-184.5+side*6.5)]
