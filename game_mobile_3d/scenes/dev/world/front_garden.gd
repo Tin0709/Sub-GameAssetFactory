@@ -68,8 +68,7 @@ static func plant(k):
 				var foot=Vector3(x+u,.039,z)
 				var crown=clampf(span*.998,.68,.91)
 				var yaw=((j+kind)%4)*PI*.5
-				k.box(u,.142,0.,span*.73,.226,.459,"38502e",0,.012)
-				k.box(u+.04,.247,-.047,span*.52,.15,.334,"4b662e",0,.015)
+				ground_leaves(k,u,span,j+kind)
 				k.tray_planting.append([foot,-2,crown,yaw,h+.12])
 				k.tray_planting.append([foot+Vector3(.129,0,.23),-1,.54,yaw+.42,.39])
 				if kind in [2,3] and (j%3!=1 or count<3):
@@ -100,11 +99,37 @@ static func plant(k):
 		k.box(0,2.485,0,.251,.041,.039,k.IRON,k.METAL)
 		k.box(0,1.937,0,.363,.245,.339,"a34e34",k.CHINA,.03)
 		k.box(0,2.027,0,.423,.072,.395,"bf6b46",k.CHINA)
-		k.box(0,2.112,0,.547,.153,.416,"566730",0)
-		for i in 3:k.box(-.206+i*.182,2.043,.191,.137,.154+.116*i,.134,"70833c",0)
-		blooms(k,0,2.147,.158,"dc765a" if side>0 else "ebce71",side)
+		hanging_leaves(k,side)
 		k.end_item()
 	k.at(0,0,0)
+
+# Keep decorations in the existing exterior batch and cutaway group.
+# Short overlapping steps break up the straight edge under the tall stems.
+const PIXEL:=1./16.
+static func ground_leaves(k,x,span,phase):
+	var side=1 if phase%2 else -1
+	var width=clampi(roundi(span*.70/PIXEL),7,10)*PIXEL
+	k.box(x,.132,0,width,3*PIXEL,5*PIXEL,"324c2c")
+	k.box(x-side*PIXEL,.255,-PIXEL,width-3*PIXEL,2*PIXEL,4*PIXEL,"4f7137")
+	k.box(x+side*2*PIXEL,.227,2*PIXEL,4*PIXEL,PIXEL,3*PIXEL,"60803c")
+	k.box(x-side*2*PIXEL,.176,3*PIXEL,3*PIXEL,2*PIXEL,2*PIXEL,"425f32")
+	k.box(x+side*PIXEL,.308,-PIXEL,2*PIXEL,PIXEL,2*PIXEL,"749047")
+
+static func hanging_leaves(k,side):
+	k.box(0,2.114,0,8*PIXEL,2*PIXEL,6*PIXEL,"425d31")
+	for i in 3:
+		var x=(i-1)*3*PIXEL*side
+		var rise=[0,1,-1][i]*PIXEL
+		var z=(2 if i==1 else 3)*PIXEL
+		k.box(x,2.092+rise,z,2*PIXEL,4*PIXEL,2*PIXEL,"62853b")
+		k.box(x+side*PIXEL,1.984+rise,z+PIXEL,2*PIXEL,2*PIXEL,PIXEL,"426330")
+		k.box(x-side*PIXEL,2.175+rise*.48,z-PIXEL,2*PIXEL,PIXEL,2*PIXEL,"849c48")
+		# Square petals folded around a raised centre.
+		var y=2.213+rise
+		var tone="f5c264" if i==0 else "e87965" if side>0 else "efbfbd"
+		k.box(x,y,z,2.6*PIXEL,PIXEL,PIXEL,tone)
+		k.box(x,y+.012,z,PIXEL,PIXEL,2.6*PIXEL,tone)
+		k.box(x,y+.042,z,PIXEL,.6*PIXEL,PIXEL,"ffdf83")
 
 # At 59 cm high the white cluster's feet span [-.196,.269] x
 # [-.312,.390] m. Try the original then mirrored orientation before
