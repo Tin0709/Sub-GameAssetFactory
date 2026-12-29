@@ -705,6 +705,11 @@ const MILL_BLOCK={
 	"plenum":[65.,13.,8.,78.,4.,-1.],
 	"picket":[33.92,1.59,-7.05,33.59,1.37,-16.41],
 	"label":[34.88,1.32,-24.77,34.63,.8,-26.95],
+	"finch_entry":[45.,1.56,2.41,45.,.86,-5.],
+	"finch_stop":[41.41,.45,-.57,39.4,.21,-2.],
+	"finch_aisle":[50.82,2.83,2.6,44.6,.38,-1.94],
+	"finch_foot":[45.,0.,-.45],
+	"finch_grade":[43.68,.28,-1.42,45.,.03,-2.9],
 	"finch_lane":[35.7,4.3,19.,44.,1.,6.],
 	"narrow":[49.,1.46,13.8,50.,1.2,7.],
 	"pike_line":[90.,14.,-13.,79.,1.,9.],
@@ -3275,6 +3280,7 @@ func measure(w,path):
 			if "bow_cost" in w.args:shots=["bow_sky","bow_point","bow_swale","bow_bar","bow_gap","bow_pond","bow_loop","bow_beach"]
 			if "distant_cost" in w.args:shots=["dawn_west","dawn_east","dawn_cattle","dawn_terrace","dawn_flight","dawn_oblique","reed_water","street_ref"]
 			if "link_cost" in w.args:shots=["cove_post","cove_mill","cove_foot","cove_zebra","cove_gate","cove_head"]
+			if "finch_cost" in w.args:shots=["finch_entry","finch_foot","pump_jade","finch_aisle"]
 			if "grade_cost" in w.args:shots=["pike_grade","tow_exit","tire_walk","apron_grade"]
 			if "pike_cost" in w.args:shots=["street_ref","pike_truck","pike_walk","pike_shop","pike_slide","pike_return"]
 			if "pine_cost" in w.args:shots=["pine_hollow","pine_guest","pine_room","pine_walk","pine_park","pine_lane"]

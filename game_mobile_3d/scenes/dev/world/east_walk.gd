@@ -54,6 +54,21 @@ static func shop_return(paving):
 	paving.p.batch(Transform3D(axes,Vector3(34.8125,-.02175,-3.99)),Color("c9bda6"))
 
 static func forecourt(paving):
+	# Flush centre cut between the yellow rails and the two parking
+	# stripes. Match the shop walk at +73.5 mm and the tar at -18 mm.
+	var slope=Basis(Vector3.RIGHT*2.34,Vector3.UP*.12,Vector3(0.,-.0915,1.32))
+	var concrete=Color("c8bda8")
+	concrete.a=232./255.
+	paving.p.batch(Transform3D(slope,Vector3(45.,-.03225,-2.27)),concrete)
+	for side in [-1.,1.]:
+		for i in 4:
+			var mark=Basis(Vector3.RIGHT*.096,Vector3.UP*.008,Vector3(0.,-.0915*.185,.2442))
+			var t=(i+.5)*.25
+			paving.p.batch(Transform3D(mark,Vector3(45.+side*1.07,.072-.0915*t,-2.93+t*1.32)),Color("deb14c"))
+		# Flank the pedestrian corridor with paint on the tar only.
+		# Leave the centre and the cross-aisle by the pumps unmarked.
+		for i in 6:
+			paving.p.box(45.+side*.97,-.018,-1.21+i*.605,.11,.008,.688,"d3a345",side*.89)
 	# Finch asphalt is at -.018, above the town's normal joint bedding.
 	# Let that asphalt show between pours. Flare beside the two planters,
 	# south of the STOP footing (z=17.8685) and the fill ports (18.409).

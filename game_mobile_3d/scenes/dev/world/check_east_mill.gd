@@ -1,7 +1,10 @@
 extends "check_mill_block.gd"
 ## Check the short walk through three parcels and the forecourt bypass
 ## against the real player hull and the real static colliders in both eras.
+const WEST_END=Vector2(41.69,.95)
+const WEST_LENGTH=4.73
 const WALKS=[
+	[Vector2(41.69,18.8),Vector2(41.69,3.45),Vector2(45.,3.45),Vector2(45.,-6.),Vector2(45.,3.45)],
 	[Vector2(72.,18.49),Vector2(99.25,18.49),Vector2(96.18,18.49),Vector2(96.18,2.)],
 	[Vector2(-1.,18.49),Vector2(14.,18.69),Vector2(31.,18.49),Vector2(35.,19.08),Vector2(53.,19.08),Vector2(60.,18.85),Vector2(72.,18.49),Vector2(72.,6.)],
 	[Vector2(31.,21.),Vector2(31.,18.49),Vector2(32.85,18.49),Vector2(32.85,-3.99),Vector2(36.45,-3.99)],
@@ -25,6 +28,7 @@ func paving(plan):
 			if box.end.y<-.041 or box.end.y>.034 or box.size.y<.105:continue
 			if box.end.x<17.4 or box.position.x>57. or box.end.z< -40. or box.position.z> -17.37:continue
 			panels.append(box)
+	check_stops(plan)
 	grade_check(apron)
 	var samples=0
 	var gaps=0
@@ -76,6 +80,75 @@ func grade_check(apron):
 	print("Pike grade ",points.size()," samples, ",errors," errors")
 	if errors:failed+=1
 
+# Wheel stops are decorative, so the body sweep alone misses them.
+# Read all four concrete cores out of the rendered yard batches.
+func check_stops(plan):
+	var stops=0
+	var clearance=INF
+	var parking=INF
+	var sedan=preload("east_mill.gd").BAYS[2]
+	for node in plan.station.layers.yard.get_children():
+		if node is not MultiMeshInstance3D:continue
+		var mesh=node.multimesh
+		for idx in mesh.instance_count:
+			var t=node.global_transform*mesh.get_instance_transform(idx)
+			if t.basis.get_scale().distance_to(Vector3(1.715,.21,.254))>.003:continue
+			stops+=1
+			var front=t.origin.z+t.basis.z.length()*.5
+			if absf(t.origin.x-WEST_END.x)<1.075+.858:
+				clearance=minf(clearance,WEST_END.y-WEST_LENGTH*.5-front)
+			if absf(t.origin.x-sedan[0])<.86:
+				# Grille overhangs the curb. Use the actual wagon axle
+				# plus the maximum radius of its four rotated tyre boxes.
+				parking=minf(parking,sedan[1]-1.361-Vector2(.316,.1315).length()-front)
+	print("Finch stops ",stops," western approach ",clearance," tyre ",parking)
+	if stops!=4 or not is_finite(clearance) or not is_finite(parking) or clearance<.25 or parking<.08:failed+=1
+
+func shop_sight(plan):
+	var shop=plan.station
+	var street=world.street
+	world.set_camera(0)
+	world.teleport(45.,-.45)
+	for i in 6:await physics_frame
+	street.pitch=.71
+	# Sweep the full orbit, including positions near the eaves.
+	# The sign over the entrance is a separate layer from the pump canopy.
+	var cuts=0
+	for step in 72:
+		street.orbit=step*TAU/72.
+		street.frame_view()
+		var direction=world.camera.global_basis.z
+		var foot=shop.to_local(street.target)
+		var hit=false
+		for h in [0.,.88,1.72]:
+			var origin=foot+Vector3.UP*h
+			if AABB(Vector3(-4.37,3.32,6.238),Vector3(8.74,1.41,.228)).intersects_segment(origin,origin+direction*25.)!=null:hit=true
+		if hit:
+			cuts+=1
+			if not shop.opened:failed+=1
+		if direction.z>.2 and shop.opened:failed+=1
+	if cuts<8:failed+=1
+	# Turn away half-way through a reveal and verify continuity.
+	for angle in [PI,0.]:
+		street.orbit=angle
+		street.frame_view()
+		var previous=shop.cover.amount
+		for frame in 12:
+			await physics_frame
+			var next=shop.cover.amount
+			if (next-previous)*(1. if angle==PI else -1.)<-.0001 or absf(next-previous)>.10:failed+=1
+			previous=next
+		if angle==PI and (previous<.2 or previous>.8):failed+=1
+	for angle in [PI,0.]:
+		street.orbit=angle
+		for i in 34:await physics_frame
+		var hidden=angle==PI
+		if shop.cover.hidden!=hidden or shop.opened!=hidden:failed+=1
+		var expected=GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY if hidden else GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+		for batch in shop.cover.batches:
+			if batch.cast_shadow!=expected:failed+=1
+	print("MILL East sign rays ",cuts," / 72, cumulative failures ",failed)
+
 func run():
 	change_scene_to_file("res://scenes/dev/world/World.tscn")
 	await scene_changed
@@ -103,7 +176,7 @@ func run():
 		section("Pike waiting",[Vector2(69.46,22.),Vector2(69.46,14.2)],2.15,4.73,1.95)
 		section("Reclaim",[Vector2(91.98,-14.54),Vector2(72.,-14.54)],2.14,4.86,2.45)
 		section("Pike turn",[Vector2(91.98,-10.5),Vector2(91.98,3.69),Vector2(91.7,5.31),Vector2(90.9,7.14),Vector2(89.2,8.65),Vector2(67.,8.65)],2.14,4.86,2.1)
-		section("West pump",[Vector2(41.69,22.),Vector2(41.69,.95)],2.15,4.73,1.95)
+		section("West pump",[Vector2(41.69,22.),WEST_END],2.15,WEST_LENGTH,1.95)
 		section("East pump",[Vector2(48.31,22.),Vector2(48.31,19.),Vector2(47.09,14.5),Vector2(47.09,4.)],2.15,4.73,1.95)
 		world.teleport(34.,-43.5)
 		for i in 6:await physics_frame
@@ -113,6 +186,7 @@ func run():
 		for z in [-30.58,-35.92]:
 			section("Oak "+str(z),[Vector2(51.,z),Vector2(45.28,z)],2.15,4.73,1.95)
 		if phase<2:
+			await shop_sight(plan)
 			for route in WALKS:await walk(route)
 	print("MILL East ",count," sweeps, ",WALKS.size()*2," Jade routes, ",failed," failures")
 	quit(int(failed>0))

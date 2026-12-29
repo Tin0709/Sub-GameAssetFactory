@@ -117,6 +117,8 @@ func _ready():
 	if valley.cover_profile:set_meadow_opening(valley.cover_profile.opening)
 	camera=street.view
 	if mode=="World":
+		if street.plan.station and "finch_fixed" not in args:
+			preload("finch_cover.gd").new().bind(street.plan.station,camera)
 		meter.install(camera,args)
 		meter.index_trees(valley)
 		if meter.halo and not "legacy_meter" in args and not "--flat-air" in args and not "old_moon" in args and not "no_print" in args:
