@@ -196,3 +196,116 @@ func _civic():
 	_drive(530.53,5.45,372.,375.)
 	_drive(433.17,4.34,372.,375.)
 	_drive(455.14,4.36,372.,375.)
+
+func _works():
+	_site("SV-T")
+	_slab(-30.,30.,16.,32.75,"837d70")
+	_slab(-30.,-26.,-23.,16.,"837d70")
+	_slab(-28.,27.,-24.5,-17.2,"867e71",.014)
+	_bays(-24.,20.3,6)
+	_car(-22.61,20.3,.012,.5,"65584d",2)
+	_site("SV-W")
+	_slab(-21.,16.,9.,28.,"888073")
+	_slab(-21.,-14.3,-9.,9.,"888073")
+	_site("SV-A")
+	_slab(-15.,15.,10.,26.6,"7e796d")
+	_walk(-7.,7.,10.,12.)
+	_bays(-13.,14.8,4)
+	_site("Mill-Y")
+	_slab(-22.,20.,6.48,32.88,"908470")
+	_slab(-26.,-11.,-15.,6.48,"938772")
+	_walk(-9.,-6.,6.38,12.22,true)
+	_car(-15.,17.26,.012,74.,"6c8874",2)
+	_site("Six-P")
+	_walk(-.94,.94,3.15,12.08,true)
+	_site("Six-W")
+	_slab(-6.,6.9,3.15,20.96,"8a8070")
+	_site("SF-12")
+	_slab(-8.,8.,4.12,13.18,"ab946f",.016)
+	_slab(-3.8,3.8,13.18,23.9,"ad956e",.013)
+	_site("SF-11")
+	_slab(-6.2,6.3,10.32,18.9,"a08c6a")
+	_slab(-2.6,2.62,18.9,27.92,"ae956e")
+	_site("SF-10")
+	_walk(-.88,.92,8.64,15.05,true)
+	_drive(7.8,3.96,5.5,20.1,"a49a86")
+
+func _homes(r):
+	var b=buildings[r.id]
+	_site(r.id)
+	var i=int(r.num)
+	var road_edge=r.frontReach
+	# The centreline-to-edge distance is four metres on Mill and three
+	# on residential roads. County lots have no poured public sidewalk.
+	if r.id.begins_with("Laurel-") or r.id.begins_with("Oak-4") or r.id.begins_with("Oak-5") or r.id.begins_with("Oak-6"):
+		road_edge+=1.
+	if r.id in ["Elm-8","Elm-9"]:road_edge-=1.
+	var start=b.depth+.58
+	var entry=b.entrance
+	var verge=road_edge if i<27 else road_edge-1.45
+	_walk(entry-.826,entry+.826,start,verge,true,.028)
+	var carport=i==56 or (i<56 and b.spec[7]=="car")
+	var dx=7.86 if i==56 else b.width+1.79 if carport else minf(7.6,b.width+.82)
+	var width=3.78 if carport else (3.11 if i%2 else 3.41)
+	var begin=10.89 if carport else b.depth+2.99
+	if road_edge-begin>2.75 or carport:
+		_drive(dx,width,begin,road_edge,[TAR,"9c9080","b6afa2","a59a84"][i%4])
+		if i in [22,25,28,31,33,35,47,50,54] and verge-begin>5.35:
+			_car(dx,begin+2.8,.018,180. if i%2 else 1.2,["536566","b1a580","963e38","41626a"][i%4],i%3)
+	if verge-start>3.21:
+		var x=dx-width*.5-.72
+		var z=verge-1.01
+		p.box(x,.516,z,.109,1.032,.136,"765332")
+		p.box(x-.12,.948,z,.364,.094,.134,"865d38")
+		p.box(x-.153,1.125,z,.283,.269,.486,["3d5259","414a42","7b3938"][i%3])
+		p.box(x-.153,1.12,z+.251,.237,.22,.026,"89867b")
+		p.box(x-.153,1.14,z+.271,.114,.029,.018,"393b3a")
+		p.box(x+.017,1.23,z,.035,.214,.042,"993929")
+
+func _sidewalks(roads):
+	# Form walks only on the town circuits. Trim at every intersecting
+	# road (including unpainted alleys) and cut the curb at driveways.
+	for i in [0,1,2,3,4,5,6,7,8,9,21]:
+		var line=roads[i].points
+		var axis=0 if line[0][1]==line[1][1] else 1
+		var normal=1-axis
+		var centre=line[0][normal]
+		var lo=maxf(line[0][axis],230. if axis==0 else 310.)
+		var hi=minf(line[1][axis],672. if axis==0 else 590.)
+		var crossing=[]
+		for other in roads:
+			for j in range(1,other.points.size()):
+				var a=other.points[j-1]
+				var b=other.points[j]
+				if a[axis]!=b[axis]:continue
+				if minf(a[normal],b[normal])>centre or maxf(a[normal],b[normal])<centre:continue
+				var half=roundf(other.width*.5)+1.
+				crossing.append(Vector2(a[axis]-half,a[axis]+half))
+		for side in [-1,1]:
+			if (i==5 and side<0) or (i==9 and side>0):continue
+			var offset=roundf(roads[i].width*.5)
+			var edge=centre+side*offset
+			var gaps=crossing.duplicate()
+			# Existing cast island and price sign furnish their own sill.
+			if i==0 and side<0:gaps.append(Vector2(580.4,603.6))
+			var cuts=gaps.duplicate()
+			for op in openings:
+				if absf(op[normal]-edge)<1.24:
+					cuts.append(Vector2(op[axis]-op.z,op[axis]+op.z))
+			var origin=Vector3(-600.,0.,edge-450.) if axis==0 else Vector3(edge-600.,0.,-450.)
+			p.frame=Transform3D(Basis(Vector3.UP,-PI*.5*axis),origin)
+			var sign_z=side if axis==0 else -side
+			for interval in _runs(lo,hi,gaps):
+				_walk(interval.x,interval.y,minf(.18*sign_z,1.83*sign_z),maxf(.18*sign_z,1.83*sign_z),false,.038)
+			for interval in _runs(lo,hi,cuts):
+				p.box((interval.x+interval.y)*.5,.024,sign_z*.083,interval.y-interval.x,.057,.187,"d2c6ae")
+
+static func _runs(lo,hi,cuts):
+	cuts.sort_custom(func(a,b):return a.x<b.x)
+	var ranges=[]
+	for span in cuts:
+		if span.x>=hi:break
+		if span.x-lo>.09:ranges.append(Vector2(lo,span.x))
+		lo=maxf(lo,span.y)
+	if hi-lo>.09:ranges.append(Vector2(lo,hi))
+	return ranges

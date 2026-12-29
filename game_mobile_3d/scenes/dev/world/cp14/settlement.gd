@@ -101,3 +101,6 @@ func _fieldmaster(p)->void:
 	t.finish()
 	t.mat.set_shader_parameter("tenant",6)
 	t.rotation.y=.36
+
+func paving(p,layout:Dictionary)->void:
+	preload("urban.gd").new().build(p,layout,at)
