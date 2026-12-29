@@ -29,9 +29,9 @@ static func _baker(k):
 	H.motif(k,.397,1.701,.076,["###.###.....","..#.#.....#.","..#.###..###","###...#.#.#.","#.....#.#.#.","#.....#..###","###.###...#."],{"#":"ffedb7"})
 	k.box(0,1.062,.103,1.875,.072,.206,k.CEDAR,k.WOOD)
 	k.box(.404,1.122,.137,.237,.048,.05,k.LINEN,k.CLOTH)
-	# A pocket apron between the sewing room and bedroom.
-	_pier(k)
-	H.hooks(k,.932,2.047)
+	# A pocket apron sewn in the workroom, at the end of the counter.
+	k.at(k.width-.1655,0.,.431,-90.)
+	H.hooks(k,.836,2.047)
 	for s in [-1.,1.]:
 		k.box(s*.138,2.045,.109,.068,.062,.087,k.HONEY,k.WOOD)
 		k.box(s*.138,1.93,.156,.063,.244,.032,k.LINEN,k.CLOTH)
@@ -46,8 +46,8 @@ static func _baker(k):
 	H.cloth(k,2.18,-3.73,1.39,.704,"974032","e8ac6a")
 
 static func _pruitt(k):
-	# Pencil strokes on the jamb get higher over the years.
-	_pier(k)
+	# Pencil strokes by the child’s door get higher over the years.
+	k.at(-2.041,0.,-2.985,-90.)
 	k.box(-.53,1.133,.031,.303,1.88,.062,k.HONEY,k.WOOD)
 	for i in 18:
 		var w=.164 if i%5==0 else .069
@@ -107,7 +107,7 @@ static func _raines(k):
 	_towel(k,.196,.324,.504,"985740","ffc99e")
 	H.cloth(k,.005,3.827,1.321,1.503,"805041","b98653")
 	# Agility award beside a portrait on the dining room partition.
-	k.at(5.301,0.,.081)
+	k.at(5.235,0.,-.081,180.)
 	H.frame(k,-.146,1.725,.797,.848,"d8bb89")
 	H.motif(k,-.146,1.737,.076,[".aa....aa...",".aaa..aaa...",".aaaaaaaa...",".aaabbaaa...",".acabbaca...",".aaabbbaa...","..abbbbbbb..","..abbbbbba..","..daabbb....","..dddda.....","..aaaab.....",".aaaaabb...."],{"a":"52332b","b":"f7ecd5","c":"efaf5d","d":"9e4434"})
 	for x in [.385,.518]:k.box(x,1.551,.027,.127,.431,.054,"395c97",k.CLOTH)
@@ -128,8 +128,8 @@ static func _dalton(k):
 	_towel(k,-.279,.498,.722,"648581",k.LINEN)
 	_towel(k,.259,.415,.533,"cb8149","f8d67c")
 	H.cloth(k,2.18,-4.981,1.442,.837,"5e705b","dbae77")
-	# Parent and child oilskins by the woodshed. The low peg is within reach.
-	_pier(k)
+	# Parent and child oilskins by the kitchen on the way to the woodshed.
+	k.at(k.width-.1655,0.,.139,-90.)
 	for i in 2:
 		var c=["395460","e8972f"][i]
 		var top=2.02-.428*i
@@ -147,7 +147,7 @@ static func _dalton(k):
 
 static func _wyatt(k):
 	# Three bunches tied upside down out of direct sunlight.
-	k.at(6.276,0.,.081)
+	k.at(6.276,0.,-.081,180.)
 	H.hooks(k,1.662,2.13)
 	for i in 3:
 		var x=(i-1)*.544
