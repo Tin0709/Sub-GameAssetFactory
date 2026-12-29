@@ -23,7 +23,7 @@ func build(p,layout:Dictionary)->void:
 		plots[r.id]=r
 	p.add_child(p.outbreak)
 	p.market=preload("../../architecture/creek/alder.gd").new()
-	p.station=preload("../../architecture/creek/station.gd").new()
+	p.station=preload("settlement_finch.gd").new()
 	_place(p,p.market,plots["SF-14"])
 	p.market.build()
 	_place(p,p.station,plots["SF-15"])
