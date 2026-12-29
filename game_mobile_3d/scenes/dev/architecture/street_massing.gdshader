@@ -60,7 +60,10 @@ void fragment(){
 			vec2 delta=(VERTEX.xy-vec2(0.,.55))*vec2(.82,1.);
 			float nearby=1.-smoothstep(1.06+1.47*wire_open,3.24+2.24*wire_open,length(delta));
 			float opening=nearby*smoothstep(.16,1.25,VERTEX.z+eye_distance);
-			if(opening>=1. || abs(cluster)>1.-opening)discard;
+			// Stop the taper near one pixel before it breaks into scattered samples.
+			// Cap the cutoff so distant spans survive outside the player opening.
+			float end_width=min(.68,.48*length(vec2(dFdx(cluster),dFdy(cluster))));
+			if(1.-opening<=end_width || abs(cluster)>1.-opening)discard;
 		}else if(obstructs(VERTEX,FRAGCOORD.xy))discard;
 	}
 	if(following && !preserve_shadows && VERTEX.z > -23.45 && min(extent.x,min(extent.y,extent.z))>.06 && length((VERTEX.xy-vec2(0.,.68))*vec2(1.,.74)) < 1.2){
