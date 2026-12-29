@@ -1,5 +1,5 @@
 extends SceneTree
-## Isolate vertical follow lag from wind, animation and player translation.
+## Isolate vertical follow lag and lateral pans from wind, animation and player translation.
 ## Run on Mobile with --resolution 960x540 --fixed-fps 60.
 const Review=preload("review_color.gd")
 func _initialize():run.call_deferred()
@@ -33,20 +33,29 @@ func run():
 		var ref=c.unproject_position(w.street.player.position)
 		var origin=Vector2i(size*.5)-Vector2i(120,160)
 		var baseline:PackedByteArray
+		var home=c.global_position
 		var peak=0
-		for shift in [0,2,4,6,8,10]:
-			w.street.cam_y=y+step*shift
+		var pan_peak=0
+		for offset in [Vector2i.ZERO,Vector2i(0,2),Vector2i(0,4),Vector2i(0,6),Vector2i(0,8),Vector2i(0,10),
+				Vector2i(1,0),Vector2i(-3,0),Vector2i(6,4),Vector2i(-8,-6)]:
+			if offset.x==0:
+				w.street.cam_y=y+step*offset.y
+			else:
+				# Freeze follow and translate the orthographic eye by whole
+				# pixels. Include odd shifts to catch repeating dither masks.
+				w.process_mode=Node.PROCESS_MODE_DISABLED
+				c.global_position=home+(c.global_basis.y*offset.y-c.global_basis.x*offset.x)*c.size/size.y
 			for i in 4:await RenderingServer.frame_post_draw
 			var diff=(c.unproject_position(w.street.player.position)-ref)*size/root.get_visible_rect().size
-			if diff.distance_to(Vector2(0,shift))>.01:failures+=1
+			if diff.distance_to(Vector2(offset))>.01:failures+=1
 			var img=Review.capture(root)
 			img.convert(Image.FORMAT_RGB8)
-			var roi=Rect2i(origin+Vector2i(0,shift),Vector2i(240,280))
+			var roi=Rect2i(origin+offset,Vector2i(240,280))
 			if not Rect2i(Vector2i.ZERO,img.get_size()).encloses(roi):
 				quit(1)
 				return
 			var pixels=img.get_region(roi).get_data()
-			if shift==0:
+			if offset==Vector2i.ZERO:
 				baseline=pixels
 				continue
 			var changed=0
@@ -55,9 +64,13 @@ func run():
 					if absi(pixels[k+ch]-baseline[k+ch])>16:
 						changed+=1
 						break
-			peak=maxi(peak,changed)
+			if offset.x==0:peak=maxi(peak,changed)
+			else:pan_peak=maxi(pan_peak,changed)
+		w.street.cam_y=y
+		c.global_position=home
+		w.process_mode=Node.PROCESS_MODE_INHERIT
 		Engine.time_scale=1.
-		print("CROWN ROWS ",j," peak ",peak," / 67200")
+		print("CROWN ROWS ",j," peak ",peak," pan ",pan_peak," / 67200")
 		# Allow isolated edge and post-process differences below 0.75%.
-		if peak>504:failures+=1
+		if maxi(peak,pan_peak)>504:failures+=1
 	quit(int(failures>0))
