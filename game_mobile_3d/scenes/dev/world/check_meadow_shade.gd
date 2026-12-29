@@ -167,6 +167,9 @@ func run():
 	for prop in ["crown_wrap","crown_wind"]:
 		check(canopy.get_shader_parameter(prop)==w.meadow_profile.get(prop),"Tree profile "+prop)
 	check(plain.rock_clouds==0.,"Rock cloud response opt in")
+	check(plain.blade_tip_sun==0.,"Neutral meadow tips on other maps")
+	for blade in w.valley.flora.viewer.shade_receivers:
+		check(is_equal_approx(blade.get_shader_parameter("blade_tip_sun"),w.meadow_profile.blade_tip_sun),"Creek daylight tip profile")
 	check(plain.leaf_gain(12.)==Vector3.ONE,"Neutral canopy on other maps")
 	check(w.meadow_profile.leaf_gain(12.).x<w.meadow_profile.leaf_gain(12.).y,"Cooler Creek leaf highlights")
 	for h in [0.,6.,18.,19.5,22.]:
