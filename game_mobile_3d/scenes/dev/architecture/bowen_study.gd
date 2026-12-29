@@ -1,14 +1,12 @@
 extends Node3D
 ## One isolated parcel inside ArchitectureLab. No district or world streaming.
 const Kit=preload("street_kit.gd")
-const Yards=preload("../world/cp14/yards.gd")
-const Garden=preload("../world/cp14/garden.gd")
 const Player=preload("../greyford_v2/jade_actor.gd")
 const JadeSkin=preload("res://scripts/mechanic_lab_player_skin.gd")
 const Shots=[
 	["Toàn sân",Vector3(0,1.,1.6),-.45,.62,39.],
-	["Mặt tiền",Vector3(0,1.65,5.),.07,.28,24.],
-	["Cổng",Vector3(.1,1.23,7.7),-.47,.32,13.8],
+	["Mặt tiền",Vector3(0,1.65,5.),.07,.435,24.],
+	["Cổng",Vector3(.1,1.23,7.7),-.47,.46,13.8],
 	["Vườn sau",Vector3(0,1.,-7.9),2.66,.58,29.],
 	["Trên cao",Vector3(0,0,1.3),0.,1.565,43.],
 	["Jade",Vector3.ZERO,PI/4.,.79,36.3]]
@@ -26,9 +24,10 @@ var pivot=Vector3.ZERO
 var yaw=0.
 var pitch=0.
 var distance=20.
+var presentation=preload("res://scripts/world_map_presentation.gd").new()
 var manual=false
 var trees=[]
-var cut=false
+
 
 class Bowen extends "../world/homestead.gd":
 	const Outdoor=preload("../world/backyard.gd")
@@ -52,6 +51,9 @@ func open(root):
 	lab.lighting.setup(lab.get_node("Atmosphere"),lab.get_node("Daylight"))
 	lab.lighting.set_display(false,true)
 	lab.lighting.east_west=true
+	lab.lighting.env.fog_enabled=true
+	lab.lighting.env.fog_depth_begin=57.
+	lab.lighting.env.fog_depth_end=97.
 	DisplayServer.window_set_title("Architecture Lab   /   Bowen   •   Sân vườn riêng")
 	home=Bowen.new()
 	add_child(home)
@@ -78,8 +80,11 @@ func open(root):
 	lawn.material_override.set_shader_parameter("contacts",ImageTexture.create_from_image(p.contacts))
 	p.finish()
 	p.clay.set_shader_parameter("preserve_shadows",true)
+	var actors=Node3D.new()
+	add_child(actors)
+	add_child(presentation)
 	player=Player.new()
-	add_child(player)
+	actors.add_child(player)
 	player.scripted_input=true
 	player.run_speed=4.35*1.25
 	player.walk_speed=1.55*1.25
@@ -88,6 +93,8 @@ func open(root):
 	for m in player.find_children("*","MeshInstance3D",true,false):m.hide()
 	var skin=JadeSkin.new()
 	if player.primary_ready and skin.setup(player,"Jade"):
+		presentation.begin(self)
+		presentation.setup()
 		skin.show_skin(true)
 	else:
 		skin.free()
@@ -134,6 +141,7 @@ func _controls():
 	resize()
 
 func resize():
+	if not is_inside_tree():return
 	hud.scale=Vector2.ONE*minf(1.,(get_viewport().get_visible_rect().size.x-28.)/maxf(720.,hud.size.x))
 
 func leave():
@@ -148,6 +156,10 @@ func set_hour(idx):
 	var t=HOURS[idx]
 	tabs[Shots.size()].text="%02d:%02d  · T"%[int(t/60.),t%60]
 	lab.lighting.set_minutes(t)
+	lab.lighting.env.fog_depth_begin=56.
+	lab.lighting.env.fog_depth_end=95.
+	lab.lighting.env.fog_density=1.
+	lab.lighting.env.background_color=lab.lighting.env.fog_light_color
 	home.param("night",1.-smoothstep(330.,460.,t)*(1.-smoothstep(1000.,1230.,t)))
 	lights.last=Vector3.INF
 
