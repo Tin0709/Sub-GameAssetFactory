@@ -83,6 +83,7 @@ const POISE_RECOVERY_DELAY := 2.0
 const POISE_RECOVERY_PER_SECOND := 20.0
 const STAGGER_DURATION := 0.65 # DefaultHostile.GA_BecomeStaggered.
 const LIVING_LOOP_BLEND := 0.13
+const BLAST_RESTART_TIME := 0.10
 const KNOCKBACK_CONTROL_LOCK := 0.4 # DT_MeleePropertyDefinition: Sabre and Sword.
 const KNOCKBACK_DECELERATION := 10.0
 const DEFAULT_DEATH_IMPULSE := Vector2(285.0, 190.0)
@@ -934,7 +935,7 @@ func _physics_process(delta: float) -> void:
 			# Integrate the speed ramp over the unlocked part of this tick.
 			# Never scale the impulse or shorten the authored stagger.
 			var ramp := minf(_blast_restart_left, controlled_time)
-			var lost := ramp * (_blast_restart_left - 0.5 * ramp) / LIVING_LOOP_BLEND
+			var lost := ramp * (_blast_restart_left - 0.5 * ramp) / BLAST_RESTART_TIME
 			_blast_restart_left -= ramp
 			if _gait_requested and is_on_floor():
 				pursuit = pursuit.limit_length(_chase_speed * (1.0 - lost / controlled_time))
@@ -3351,7 +3352,7 @@ func take_hit(amount: int, direction: Vector3, launch_impulse: Vector2 = DEFAULT
 				_knockback_deceleration = _knockback.length() / push_duration if blast_contact else speed * scale / push_duration
 			_knockback_control_left = maxf(_knockback_control_left, KNOCKBACK_CONTROL_LOCK * lock_weight)
 		if blast_contact and is_instance_valid(_corpse_floor) and _knockback_control_left >= LIVING_LOOP_BLEND:
-			_blast_restart_left = LIVING_LOOP_BLEND
+			_blast_restart_left = BLAST_RESTART_TIME
 		_poise -= stagger
 		_poise_recovery_wait = POISE_RECOVERY_DELAY
 		if _poise <= 0.0:
