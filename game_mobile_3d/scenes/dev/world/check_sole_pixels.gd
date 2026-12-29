@@ -31,10 +31,11 @@ func run():
 	var running=false
 	for frame in 155:
 		p.requested_jump=frame>=40 and frame<45
-		await process_frame
+		await RenderingServer.frame_post_draw
 		if frame not in [18,36,45,56,68,69,70,80,90,105,124,150]:continue
 		w.process_mode=Node.PROCESS_MODE_DISABLED
 		Engine.time_scale=0.
+		for i in 12:await RenderingServer.frame_post_draw
 		var shots=[]
 		for version in [baseline,original,off,original]:
 			old.code=version
@@ -47,7 +48,9 @@ func run():
 		var height=shown.y-w.valley.ground(shown.x,shown.z)
 		var strength=maxf(w.look.soles.feet[0].w,w.look.soles.feet[1].w)
 		var visible=shots[1]!=shots[2]
-		if shots[0]!=shots[1] or shots[1]!=shots[3]:failures+=1
+		if shots[0]!=shots[1] or shots[1]!=shots[3]:
+			print("Mismatch ",frame," repeat ",shots[1]==shots[3])
+			failures+=1
 		if height>.6:
 			airborne=true
 			if visible or strength>0.:failures+=1
