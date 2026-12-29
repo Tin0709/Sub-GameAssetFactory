@@ -34,6 +34,8 @@ func check():
 	w.cycle_state()
 	if "routes" in OS.get_cmdline_user_args():
 		for route in w.valley.layout.routes:
+			if "last" in OS.get_cmdline_user_args() and route[0] not in ["West Pond","Slate Run"]:continue
+			print("BEGIN ",route[0]," ",Engine.get_process_frames())
 			var path=[]
 			for word in route[2].split(" "):
 				var pair=word.split(",")
