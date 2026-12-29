@@ -28,7 +28,12 @@ func build(plan):
 	if land.survey.has("quarry"):
 		preload("slate_gate.gd").build(p)
 		preload("slate_belt.gd").build(p)
+		preload("slate_digger.gd").build(p)
+		preload("slate_spoil.gd").build(p)
 		preload("slate_slip.gd").build(p)
+		preload("slate_margin.gd").build(p)
+		preload("slate_weigh.gd").build(p)
+		preload("slate_wash.gd").new().install(p)
 	bridge(214,-138,90,true)
 	preload("roadside.gd").new().build(self)
 	preload("fork_field.gd").new().build(self)

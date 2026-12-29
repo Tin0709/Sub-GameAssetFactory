@@ -1216,6 +1216,8 @@ func seed_strip(key:Vector2i,state:Array,rows:int=10):
 		if key==Vector2i(-500,300) and sedge==3 and "bare_pond" not in OS.get_cmdline_user_args() and "old_shelf" not in OS.get_cmdline_user_args():
 			PondMeadow.fishing_shelf(map,groups)
 		borders.populate(key,state,viewer)
+		if key.y==-200 and key.x in [650,700] and map.survey.has("quarry"):
+			preload("slate_margin.gd").seed_yard(key,state,viewer if blades else null,map)
 		if grid:
 			var cards=state[3] if blades and state.size()>3 else {}
 			preload("block_planting.gd").settle(viewer,cards,key,stands.get(key,[]),groups,map,street_feet.get(key,[]))

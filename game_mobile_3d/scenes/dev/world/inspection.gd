@@ -115,6 +115,12 @@ func wild_view(w,key):
 	return [v[0],y+v[4],v[1],v[2],y+v[5],v[3]]
 
 const SCOUT={
+	"scale_arm":[705.5,-170.5,709.,-180.,23.],
+	"scale_deck":[682.5,-172.5,681.5,-185.,27.],
+	"scale_mouth":[697.5,-168.5,707.,-189.,25.],
+	"scale_tracks":[707.5,-173.5,710.,-180.,23.],
+	"scale_spoil":[714.5,-186.5,719.,-193.,24.],
+	"scale_relief":[688.5,-176.5,686.,-182.,24.],
 	"slate_slip":[720.5,-331.5,728.,-323.,27.],
 	"slate_belt":[707.5,-184.5,712.,-193.,30.],
 	"slate_look":[849.5,-308.5,750.,-283.,49.],
@@ -3739,8 +3745,11 @@ func measure(w,path):
 		if "sprint" in w.args:shots=["travel","boost"]
 		if "narrow" in w.args:w.valley.frame_budget_usec=640
 		var crop_test="corn_foot_cost" in w.args and w.mode=="World"
-		var quarry_test="quarry_cost" in w.args and w.mode=="World"
+		var quarry_test=("quarry_cost" in w.args or "scale_cost" in w.args) and w.mode=="World"
 		if quarry_test:shots=["east_gate","east_cut","east_bluff","pit_air"]
+		if quarry_test and "scale_cost" in w.args:
+			shots=["scale_mouth","scale_tracks","scale_spoil","scale_relief"]
+			if "outage" in w.args:w.cycle_state()
 		if crop_test:shots=["drill_day","drill_dusk","drill_high","drill_turn"]
 		if w.mode!="World":shots=["dairy","forest","farm"]
 		for key in shots:
