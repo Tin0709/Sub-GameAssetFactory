@@ -111,6 +111,25 @@ func shop_sight(plan):
 	world.teleport(45.,-.45)
 	for i in 6:await physics_frame
 	street.pitch=.71
+	# At the same reveal amount, a wide zoom or a grain dissolve
+	# still needs colour draws. Toggle while partially open.
+	var cover=shop.cover
+	var zoom=street.zoom
+	var mode=cover.mode
+	var amount=cover.amount
+	for row in [[.48,2,true],[2.7,2,false],[.48,0,false],[.48,1,true]]:
+		street.zoom=row[0]
+		street.frame_view()
+		cover.mode=row[1]
+		cover.amount=.68
+		cover.advance(true,0.)
+		if cover.hidden!=(row[2] and cover.early_out):
+			print("MILL East early cut mismatch ",row)
+			failed+=1
+	cover.mode=mode
+	street.zoom=zoom
+	cover.advance(false,.46)
+	cover.advance(true,amount*.46)
 	# Sweep the full orbit, including positions near the eaves.
 	# The sign over the entrance is a separate layer from the pump canopy.
 	var cuts=0

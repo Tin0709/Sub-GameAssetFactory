@@ -930,6 +930,24 @@ const GREEN_WALK={
 func run(w,path):
 	await wait_frames(14)
 	w.get_node("Interface").hide()
+	if "finch_fade" in w.args:
+		mill_camera(w,"finch_foot")
+		var shop=w.street.plan.station
+		var cover=shop.cover
+		await wait_frames(80)
+		shop.set_process(false)
+		for hour in [930,1260]:
+			w.set_hour(hour)
+			await wait_frames(24)
+			for t in [.31,.61,.64,.82,.975]:
+				for skip in [false,true]:
+					cover.early_out=skip
+					cover.amount=t
+					cover.advance(true,0.)
+					await snap(w,path,"fade%d-%d-%d"%[hour,roundi(t*1000.),int(skip)])
+					print("FINCH_FADE ",hour," ",t," ",skip," shadow ",cover.hidden)
+		shop.set_process(true)
+		return
 	if "stepscale" in w.args:
 		for view in RIM_VIEWS+[["ridge",617.,420.,.38],["fern",-211.,-420.,.73]]:
 			if view[0] in ["maple","apple"]:continue
@@ -3280,6 +3298,7 @@ func measure(w,path):
 			if "bow_cost" in w.args:shots=["bow_sky","bow_point","bow_swale","bow_bar","bow_gap","bow_pond","bow_loop","bow_beach"]
 			if "distant_cost" in w.args:shots=["dawn_west","dawn_east","dawn_cattle","dawn_terrace","dawn_flight","dawn_oblique","reed_water","street_ref"]
 			if "link_cost" in w.args:shots=["cove_post","cove_mill","cove_foot","cove_zebra","cove_gate","cove_head"]
+			if "finch_pair" in w.args:shots=["finch_foot"]
 			if "finch_cost" in w.args:shots=["finch_entry","finch_foot","pump_jade","finch_aisle"]
 			if "grade_cost" in w.args:shots=["pike_grade","tow_exit","tire_walk","apron_grade"]
 			if "pike_cost" in w.args:shots=["street_ref","pike_truck","pike_walk","pike_shop","pike_slide","pike_return"]
@@ -3381,7 +3400,14 @@ func measure(w,path):
 				for mat in targets:
 					if mat:pools.append([mat,mat.get_shader_parameter("pool_night"),mat.get_shader_parameter("jetty_width")])
 			var enabled=false
-			for i in (1200 if roof_run else 1000 if running or "fir_hold" in w.args else 300):
+			# Identical gameplay view, ABBA/BAAB. Record actual reveal amounts
+			# so transition and endpoint samples can be evaluated separately.
+			var finch_pair=key=="finch_foot" and "finch_pair" in w.args
+			var shop_cover=w.street.plan.station.cover if finch_pair else null
+			for i in (1920 if finch_pair else 1200 if roof_run else 1000 if running or "fir_hold" in w.args else 300):
+				if finch_pair and i%120==0:
+					enabled=(floori(i/120.)%8 in [1,2,4,7]) != ("finch_reverse" in w.args)
+					shop_cover.project_roof=enabled
 				if pair and i%30==0:
 					enabled=(floori(i/30.) in [1,2,4,7,9]) != ("pool_reverse" in w.args)
 					for state in pools:
@@ -3414,7 +3440,9 @@ func measure(w,path):
 				if pair:
 					if i%30<10:continue
 					row.append(int(enabled))
+				if finch_pair:row.append_array([int(enabled),shop_cover.amount])
 				times.append(row)
+			if finch_pair:shop_cover.project_roof=true
 			for state in pools:
 				state[0].set_shader_parameter("pool_night",state[1])
 				state[0].set_shader_parameter("jetty_width",state[2])
