@@ -3,9 +3,11 @@ extends RefCounted
 const Bowen=preload("../../architecture/bowen_grounds.gd")
 const Oak=preload("oak_gardens.gd")
 const Mill=preload("mill_gardens.gd")
+const Laurel=preload("laurel_gardens.gd")
 const SITES={"Oak-1":Bowen,"Oak-2":Oak,"Oak-3":Oak,
 	"Oak-4":Oak,"Oak-5":Oak,"Oak-6":Oak,
-	"Mill-0":Mill,"Mill-1":Mill,"Mill-2":Mill,"Mill-3":Mill,"Mill-4":Mill}
+	"Mill-0":Mill,"Mill-1":Mill,"Mill-2":Mill,"Mill-3":Mill,"Mill-4":Mill,
+	"Laurel-0":Laurel,"Laurel-1":Laurel,"Laurel-2":Laurel,"Laurel-3":Laurel,"Laurel-4":Laurel}
 
 static func curb_for(id):
 	if id.begins_with("Mill-"):return 18.
