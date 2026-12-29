@@ -142,7 +142,7 @@ func route_changed():
 # the view's name while framed, then resume proximity labels on movement.
 func flight_title():
 	if previous!=2 or world.mode!="World":return ""
-	for view in world.VIEWS:
+	for view in world.cameras if compact_map else world.VIEWS:
 		var v=view[2]
 		if v.size()!=6 or world.fly.distance_squared_to(Vector3(v[0],v[1],v[2]))>2.25:continue
 		var direction=Vector2(v[3]-v[0],v[5]-v[2]).normalized()

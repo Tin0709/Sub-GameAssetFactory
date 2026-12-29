@@ -103,7 +103,14 @@ func pins(w,layer):
 			title=b.name
 			if title.begins_with("Camp Hemlock · "):title=title.get_slice(" · ",1)
 		groups[group].append([key,point[0],point[1],title,group])
-	return groups[0]+groups[1]+groups[2]+groups[3]
+	var buildings=groups[0]+groups[1]+groups[2]
+	# A town bookmark can be a few metres from a shop entrance.
+	# Preserve the actual building target in a shared hit area.
+	for pin in groups[3]:
+		var p=Vector2(pin[1],pin[2])
+		if not buildings.any(func(b):return p.distance_squared_to(Vector2(b[1],b[2]))<36.):
+			buildings.append(pin)
+	return buildings
 
 func paint_trail(canvas,base,scale_m):
 	var projection=Transform2D(0.,Vector2.ONE*scale_m,0.,base)

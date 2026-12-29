@@ -11,7 +11,7 @@ const ORIGINALS=[
 	preload("../../architecture/creek/church.gd"),
 	preload("../../architecture/creek/farmhouse.gd"),
 	preload("../../architecture/creek/red_barn.gd"),
-	preload("../../architecture/creek/tool_shed.gd"),
+	preload("settlement_shed.gd"),
 	preload("../../architecture/creek/mercer.gd")
 ]
 var at:Dictionary={}
@@ -66,9 +66,10 @@ func _place(p,b,row:Dictionary)->void:
 	var x=float(row.x)-600.
 	var z=float(row.z)-450.
 	var yaw=deg_to_rad(float(row.yaw))
+	# The 6 cm plinth clears street paint and keeps authored aprons visible.
 	# Church foundations are 0.5 m below the nave floor and the front
 	# steps descend to -0.5 m, all other builders use the ground datum.
-	var y=p.terrain.ground(x,z)+(.5 if row.id=="SF-09" else 0.)
+	var y=p.terrain.ground(x,z)+.06+(.5 if row.id=="SF-09" else 0.)
 	p.add_child(b)
 	b.transform=Transform3D(Basis(Vector3.UP,yaw),Vector3(x,y,z))
 	b.set_meta("cp14_id",row.id)
