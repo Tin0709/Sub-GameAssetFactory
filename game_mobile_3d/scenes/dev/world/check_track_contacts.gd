@@ -41,10 +41,11 @@ func run():
 			if not is_equal_approx(m.get_shader_parameter("track_relief"),w.meadow_profile.track_relief):errors+=1
 	# Off-track tags must resolve to an actual registered post. Require
 	# all four sides at each foot, including cells across an atlas seam.
+	var farms={}
 	var poles={}
 	var feet={}
 	if rgba:
-		var farms=v.farm_posts(w.street.plan)
+		farms=v.farm_posts(w.street.plan)
 		print("FARM POSTS ",farms.size())
 		for pole:Vector2 in w.street.plan.pole_positions.keys()+farms.keys():
 			var key=Vector2i((pole*Vector2(5,4)).round())
@@ -83,7 +84,7 @@ func run():
 				var key=pos*Vector2i(5,4)+Vector2i(id%10-2,id/10-1)
 				if not poles.has(key) or data[start] not in [0,1,2,11,13,20,21,22,23,24,25,26,27]:
 					errors+=1
-				elif absf(v.ground(poles[key].x,poles[key].y)-height[cell])>.02:
+				elif absf(v.ground(poles[key].x,poles[key].y)-height[cell])>(.15 if farms.has(poles[key]) else .02):
 					errors+=1
 				if feet.get(cell)==key:feet.erase(cell)
 				posts+=1

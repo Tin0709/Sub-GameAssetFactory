@@ -549,7 +549,7 @@ func farm_posts(plan)->Dictionary:
 # The .9 vertical cutoff limits the lattice to seven rows. Row eight
 # (91..100) indexes pairs where two nearby post shadows share a cell.
 var post_pairs:=PackedVector4Array()
-func stamp_pole_feet(sheet:Image, poles:Dictionary):
+func stamp_pole_feet(sheet:Image, poles:Dictionary,level_limit:=.02):
 	for pole:Vector2 in poles:
 		var home:=Vector2i(pole.floor())-offset
 		if not Rect2i(Vector2i.ZERO,span).has_point(home):continue
@@ -559,7 +559,7 @@ func stamp_pole_feet(sheet:Image, poles:Dictionary):
 			for x in range(maxi(0,home.x-1),mini(span.x,home.x+2)):
 				var local:=pivot-Vector2(offset+Vector2i(x,z))
 				if absf(local.x-.5)>.91:continue
-				if absf(local.y-.5)>.9 or absf(top[z*span.x+x]-level)>.02:continue
+				if absf(local.y-.5)>.9 or absf(top[z*span.x+x]-level)>level_limit:continue
 				var c:=sheet.get_pixel(x,z)
 				if c.r8 not in [0,1,2,11,13,20,21,22,23,24,25,26,27]:continue
 				if c.a8>=21 and c.a8<91 and post_pairs.size()<10:
@@ -662,7 +662,8 @@ func upload_survey(plan):
 		if mode=="World":
 			post_pairs.clear()
 			stamp_pole_feet(raster,plan.pole_positions)
-			stamp_pole_feet(raster,farm_posts(plan))
+			# Farm signs straddle the shallow verge, never bridge a half-block step.
+			stamp_pole_feet(raster,farm_posts(plan),.15)
 			post_pairs.resize(10)
 			for surface in [mat,park]:surface.set_shader_parameter("post_pairs",post_pairs)
 			# Tag 20 is the centred trail post between lawn pivots and pole codes.
