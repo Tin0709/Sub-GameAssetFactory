@@ -80,6 +80,7 @@ func _exit_tree():
 		get_viewport().positional_shadow_atlas_size=street.old_atlas
 		RenderingServer.viewport_set_measure_render_time(get_viewport().get_viewport_rid(),false)
 
+const CP14_MOVE_SPEED_SCALE := 1.5
 var compact:=false
 var cameras=VIEWS
 
@@ -128,6 +129,9 @@ func _ready():
 		preload("ridge_screen.gd").install(valley)
 		get_viewport().use_occlusion_culling=true
 	street.prepare(self)
+	if compact and street.player:
+		street.player.walk_speed *= CP14_MOVE_SPEED_SCALE
+		street.player.run_speed *= CP14_MOVE_SPEED_SCALE
 	if not compact and mode=="World" and DisplayServer.get_name()!="headless" and "open_sight" not in args and "ridge_screen" not in args:
 		terrain_sight=preload("valley_sight.gd").new()
 		terrain_sight.build(valley,street.plan)
