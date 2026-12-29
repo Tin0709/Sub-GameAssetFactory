@@ -188,6 +188,41 @@ func porch_feet(home):
 		var tx:Transform3D=home.transform*part.transform
 		rect(Vector2(tx.origin.x,tx.origin.z),Vector2(half.x,half.z),tx.basis.get_euler().y,.53,.73)
 
+# Ground contact follows the rendered supports in backyard.gd. The
+# collision box of a picnic set includes air below the seats.
+const LEG_OFFSETS={
+	"creek.picnic_set":Vector2(.784,.635),
+	"creek.potting_bench":Vector2(.945,.303),
+	"creek.pull_wagon":Vector2(.336,.294),
+}
+func yard_objects(b):
+	for item in b.furniture_rows:
+		if item.room!="Sân sau" and item.id!="creek.firewood":continue
+		for i in range(item.first,item.last):
+			var part=b.solid.get_child(i)
+			var tx:Transform3D=b.transform*part.transform
+			var half:Vector3=part.shape.size*.5
+			if item.id=="creek.swing_frame":
+				# Project each splayed upright down its own local Y axis.
+				if half.y<1.:continue
+				var foot=tx.origin-tx.basis.y*half.y
+				rect(Vector2(foot.x,foot.z),Vector2(.116,.119),tx.basis.get_euler().y,.46,.72)
+				continue
+			if tx.origin.y-half.y-b.position.y>.22:continue
+			var pos=Vector2(tx.origin.x,tx.origin.z)
+			var angle=tx.basis.get_euler().y
+			var size=Vector2(half.x,half.z)
+			if not LEG_OFFSETS.has(item.id):
+				rect(pos,size,angle,.64,.56)
+				continue
+			var wheel=item.id=="creek.pull_wagon"
+			rect(pos,size*.76,angle,.58,.37 if wheel else .25)
+			var offset:Vector2=LEG_OFFSETS[item.id]
+			for x in [-offset.x,offset.x]:
+				for z in [-offset.y,offset.y]:
+					var foot=tx*Vector3(x,0.,z)
+					rect(Vector2(foot.x,foot.z),Vector2(.125,.05) if wheel else Vector2(.065,.075),angle,.42,.75)
+
 # Oak, Sixth and Park have narrower yards than the outlying houses.
 # Page by street, not by owner. The two-metre apron on each tile receives
 # the same windows as its neighbour so interpolation crosses the join.
@@ -220,6 +255,7 @@ func street_lawns(rows:Array,tile:int,pixels:PackedByteArray,land)->int:
 				# chart owns lawn pixels, including the adjacent tile apron.
 				rect(Vector2(home.position.x,home.position.z),Vector2(home.width,home.depth),home.rotation.y,1.4,.74)
 				porch_feet(home)
+				yard_objects(home)
 				land.flora.borders.contact(home,self)
 		for home in rows:
 			var pos=Vector2(home.position.x,home.position.z)
@@ -275,14 +311,7 @@ func bake(district,land):
 			rect(pos,Vector2(b.width,b.depth),b.rotation.y,1.32,.82)
 			porch_feet(b)
 			land.flora.borders.contact(b,self)
-		for item in b.furniture_rows:
-			if item.room!="Sân sau" and item.id!="creek.firewood":continue
-			for i in range(item.first,item.last):
-				var part=b.solid.get_child(i)
-				var tx:Transform3D=b.transform*part.transform
-				var half:Vector3=part.shape.size*.5
-				if tx.origin.y-half.y-b.position.y>.22:continue
-				rect(Vector2(tx.origin.x,tx.origin.z),Vector2(half.x,half.z),tx.basis.get_euler().y,.64,.56)
+		yard_objects(b)
 		if not downtown:
 			for pane in b.porch_panes:pool(pane,pos,land)
 		elif not b.porch_panes.is_empty():street.append(b)
