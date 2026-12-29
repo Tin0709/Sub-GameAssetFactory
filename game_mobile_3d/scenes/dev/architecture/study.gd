@@ -139,15 +139,21 @@ func apply_budget()->void:
 func _process(_delta:float)->void:
 	apply_budget()
 
+# Register each furnished yard once. Both Lab menus use the same lot ID.
+const YARD_STUDIES={"Oak-1":preload("bowen_study.gd")}
+
 func _ready()->void:
 	var tree=get_tree()
-	if tree.get_meta("bowen_yard",false) or ("--bowen-yard" in OS.get_cmdline_user_args() and not tree.has_meta("bowen_seen")):
+	var yard=tree.get_meta("architecture_yard","")
+	tree.remove_meta("architecture_yard")
+	if "--bowen-yard" in OS.get_cmdline_user_args() and not tree.has_meta("bowen_seen"):
 		tree.set_meta("bowen_seen",true)
-		tree.remove_meta("bowen_yard")
+		yard="Oak-1"
+	if YARD_STUDIES.has(yard):
 		set_process_unhandled_input(false)
 		for unused in [mill,jade,panel.clock,panel,ground]:unused.free()
-		var garden=preload("bowen_study.gd").new()
-		garden.name="Bowen"
+		var garden=YARD_STUDIES[yard].new()
+		garden.name="Bowen" if yard=="Oak-1" else yard
 		add_child(garden)
 		garden.open(self)
 		return
@@ -207,6 +213,9 @@ func _ready()->void:
 		panel.clock.hide()
 		$Interface.add_child(workbench)
 		workbench.setup(self)
+		if tree.has_meta("architecture_pick_lot"):
+			tree.remove_meta("architecture_pick_lot")
+			workbench.toggle.call_deferred("dest",true)
 	if "--homes" in OS.get_cmdline_user_args() or "--alder" in OS.get_cmdline_user_args() or "--fuel" in OS.get_cmdline_user_args():
 		get_tree().process_frame.connect(open_alder,CONNECT_ONE_SHOT)
 	print("ARCHITECTURE triangles=",counts," profiles=",lighting.active," grass=",grass_ready)
