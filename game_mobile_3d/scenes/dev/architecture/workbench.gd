@@ -636,8 +636,9 @@ func filter_list(query:String):
 	scroller.scroll_vertical=0
 
 func fit_results():
+	if not is_inside_tree() or menu!="dest":return
 	await get_tree().process_frame
-	if menu=="dest":sheet.size.y=minf(478.,rows.get_combined_minimum_size().y+(144. if county_only else 66.))
+	if is_inside_tree() and menu=="dest":sheet.size.y=minf(478.,rows.get_combined_minimum_size().y+(144. if county_only else 66.))
 
 func open_first(_q):
 	if first_match.begins_with("yard:"):
