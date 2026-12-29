@@ -1380,8 +1380,8 @@ void fragment(){
       if(rush_root.y==1.+dot(mod(floor(tile/7.),7.),vec2(1.,7.))){
          vec2 base=(vec2(mod(rush_root.x,16.),floor(rush_root.x/16.))+.5)/16.;
          float dist=length(fract(p.xz)-base)+.022*ripple;
-         float shade=(1.-smoothstep(.095,.29,dist))*(1.-smoothstep(.045,.10,footprint));
-         dye*=1.-shade*vec3(.42,.37,.29);
+         float reed_ao=(1.-smoothstep(.095,.29,dist))*(1.-smoothstep(.045,.10,footprint));
+         dye*=1.-reed_ao*vec3(.42,.37,.29);
       }
    }
    if(wading && n.y>.78){
