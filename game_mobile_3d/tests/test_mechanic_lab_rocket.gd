@@ -182,8 +182,10 @@ func run():
 	check(is_equal_approx(previous.distance_to(rocket.cursor) * Engine.physics_ticks_per_second, 30.0),
 		"launcher flight speed")
 	var nose: Transform3D = rocket.stream.get_instance_transform(0)
-	check(rocket.to_global(nose * Vector3(0,0,-0.5)).distance_to(rocket.cursor) < 0.001
-		and nose.basis.z.length() > 1.7 * nose.basis.x.length(), "projectile point tracks swept contact")
+	var tip_error: float = rocket.to_global(nose * Vector3(0, 0, -0.5)).distance_to(rocket.cursor)
+	print("NOSE ", nose, " error ", tip_error)
+	check(tip_error < 0.001 and nose.basis.z.length() > 1.7 * nose.basis.x.length(),
+		"projectile point tracks swept contact")
 	rocket.explode({"position":Vector3(8,0.2,11),"normal":Vector3.UP}, [])
 	for i in 4:
 		picker.select(i)
