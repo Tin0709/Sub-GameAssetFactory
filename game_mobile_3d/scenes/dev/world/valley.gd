@@ -646,7 +646,7 @@ func upload_survey(plan):
 				var pixel=cell-offset
 				if not Rect2i(Vector2i.ZERO,span).has_point(pixel):continue
 				var mark=raster.get_pixelv(pixel)
-				if mark.a8==255 and mark.r8<=2:
+				if mark.a8==255 and (mark.r8<=2 or mark.r8==28):
 					mark.a8=20
 					raster.set_pixelv(pixel,mark)
 		print("STAIN ",trunks," exceptions ",flora.underfoot.size()," us ",Time.get_ticks_usec()-started)
