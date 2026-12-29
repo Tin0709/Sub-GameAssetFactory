@@ -108,7 +108,7 @@ func clear() -> void:
 		voice.stop()
 		voice.stream = null
 
-func play(host: Node3D, onset: AudioStream, source: Vector3, ear: Vector3, gain: float, bus: StringName) -> void:
+func play(host: Node3D, onset: AudioStream, source: Vector3, ear: Vector3, gain: float, bus: StringName, seek := 0.0) -> void:
 	if _level == 0.0 or _walls.is_empty() or not ear.is_finite() or not onset.has_meta(&"lab_wall_pulse"):
 		return
 	var pulse: AudioStreamWAV = onset.get_meta(&"lab_wall_pulse")
@@ -173,7 +173,7 @@ func play(host: Node3D, onset: AudioStream, source: Vector3, ear: Vector3, gain:
 		_faces[slot] = _selected[i]
 		_recent_slots |= 1 << slot
 		var delay := maxf(0.0, _paths[i] - direct) / SPEED
-		_emit(slot, host, pulse, _points[i], gain - 9.5 + linear_to_db(_mixes[i]) + _trim_db, bus, delay)
+		_emit(slot, host, pulse, _points[i], gain - 9.5 + linear_to_db(_mixes[i]) + _trim_db, bus, delay - seek)
 
 func _blocked(face: AABB, source: Vector3, ear: Vector3, at: Vector3) -> bool:
 	for other in _walls:

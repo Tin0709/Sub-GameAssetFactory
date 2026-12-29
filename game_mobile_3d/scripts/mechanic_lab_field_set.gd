@@ -20,6 +20,25 @@ const SHOT_MIX := {
 		"trim_db": 3.5,
 	},
 }
+# Room for three launches submitted before the next mixer block. The
+# ordinary shot seeks straight to the original sample on all three stems.
+const BURST_PAD := 0.048
+
+static func _prepare_burst(head: AudioStreamWAV, space: AudioStreamWAV) -> void:
+	var layers: Array[AudioStreamWAV] = [head, space]
+	if head.has_meta(&"lab_wall_pulse"):
+		layers.append(head.get_meta(&"lab_wall_pulse"))
+	for layer in layers:
+		if layer.format != AudioStreamWAV.FORMAT_16_BITS:
+			return
+	for layer in layers:
+		var padded := PackedByteArray()
+		padded.resize(roundi(layer.mix_rate * BURST_PAD) * (4 if layer.stereo else 2))
+		padded.fill(0)
+		padded.append_array(layer.data)
+		layer.data = padded
+	head.set_meta(&"lab_burst_pad", BURST_PAD)
+
 var profiles: Dictionary
 var _folder: String
 var _streams := {}
@@ -57,6 +76,7 @@ func _shot_mix(label: String) -> AudioStreamWAV:
 					space.set_meta(&"lab_release_seconds", minf(0.070, 0.75 * 60.0 / bpm))
 				stream.set_meta(&"lab_space", space)
 				Reflections.prepare(stream)
+				_prepare_burst(stream, space)
 	if stream == null:
 		var file := Source.verified_path(_folder, base + ".wav", mix.sha256)
 		if not file.is_empty():

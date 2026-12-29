@@ -520,6 +520,7 @@ const BLAST_COVER_DB := 6.0
 var _blast_tail := false
 var _blast_dry_db := 0.0
 var _space_current: AudioStreamPlayer3D
+var _space_seek := 0.0
 var reflections := preload("res://scripts/mechanic_lab_early_reflections.gd").new()
 var _space_previous: AudioStreamPlayer3D
 var _space_fade: Tween
@@ -794,7 +795,7 @@ func _play_borrowed_contact(group: StringName, point: Vector3, gain: float) -> b
 			if slot == -1:
 				return false
 	var voice := _voices[slot]
-	if voice.playing and (_started_frames[slot] >= frame or voice.get_playback_position() < WEAPON_ONSET_SECONDS):
+	if voice.playing and (_started_frames[slot] >= frame or _weapon_onset_pending(voice)):
 		return false
 	var stream := _next_stream(group)
 	if stream == null:
@@ -831,7 +832,7 @@ func _rifle_overflow_slot(frame: int) -> int:
 	for index in range(FLIGHT_POOL * VOICES_PER_POOL, _voices.size()):
 		var voice := _voices[index]
 		if _started_frames[index] >= oldest or not _voice_groups[index].begins_with("rifle_") \
-				or _flight_targets.has(voice) or voice.get_playback_position() < WEAPON_ONSET_SECONDS:
+				or _flight_targets.has(voice) or _weapon_onset_pending(voice):
 			continue
 		oldest = _started_frames[index]
 		result = index
@@ -1809,15 +1810,33 @@ func _play(group: StringName, point: Vector3, gain: float, event_frame := -1,
 	if group in PITCHED_ZOMBIE_VOCALS:
 		var cents := _zombie_vocal_pitch.randf_range(ZOMBIE_PITCH_MIN_CENTS, ZOMBIE_PITCH_MAX_CENTS)
 		pitch = pow(2.0, cents / 1200.0)
-	_start_spatial_voice(voice, stream, point, gain, pitch, pool == STEP_POOL or pool == REACTION_POOL)
+	var seek := 0.0
+	if pool == WEAPON_POOL and stream.has_meta(&"lab_burst_pad"):
+		seek = _burst_seek(stream, preview or weapon_cue != WeaponCue.LAUNCH)
+	_start_spatial_voice(voice, stream, point, gain, pitch, pool == STEP_POOL or pool == REACTION_POOL, seek)
 	if pool == WEAPON_POOL:
-		_finish_weapon_voice(voice, stream, group, point, gain, preview)
+		_finish_weapon_voice(voice, stream, group, point, gain, preview, seek)
 	return voice
+
+func _weapon_onset_pending(voice: AudioStreamPlayer3D) -> bool:
+	var pad := float(voice.stream.get_meta(&"lab_burst_pad", 0.0))
+	return voice.get_playback_position() < WEAPON_ONSET_SECONDS + pad
+
+# Repeated identical onsets in one mixer block sum coherently. Read the
+# previous tail's sample clock (the short head may already be gone).
+# Seek less far through the baked silence only for an overlapping attack.
+func _burst_seek(stream: AudioStream, preview: bool) -> float:
+	var pad := float(stream.get_meta(&"lab_burst_pad"))
+	if preview or _space_current == null or not _space_current.playing \
+			or _space_current.stream != stream.get_meta(&"lab_space"):
+		return pad
+	var previous := maxf(_space_seek, _space_current.get_playback_position())
+	return clampf(previous - pad * 0.5, 0.0, pad)
 
 # Spatial layers belong to the event even when a contact borrows an idle
 # step or flight channel. The dry onset alone may be only 100 ms long.
 func _finish_weapon_voice(voice: AudioStreamPlayer3D, stream: AudioStream, group: StringName,
-		point: Vector3, gain: float, preview: bool) -> void:
+		point: Vector3, gain: float, preview: bool, seek := 0.0) -> void:
 	if voice.playing:
 		weapon_voice_started.emit(group)
 	if stream.has_meta(&"lab_space"):
@@ -1830,9 +1849,9 @@ func _finish_weapon_voice(voice: AudioStreamPlayer3D, stream: AudioStream, group
 			level -= _blast_cover_loss(point, _zombie_listener_position())
 			voice.volume_db = level
 			voice.max_db = level
-		_play_space(stream.get_meta(&"lab_space"), point, level, voice.bus)
+		_play_space(stream.get_meta(&"lab_space"), point, level, voice.bus, seek)
 	if not preview and stream.has_meta(&"lab_wall_pulse"):
-		reflections.play(self, stream, point, _zombie_listener_position(), gain, voice.bus)
+		reflections.play(self, stream, point, _zombie_listener_position(), gain, voice.bus, seek)
 
 func _blast_cover_loss(point: Vector3, ear: Vector3) -> float:
 	if mob_sound.walls.is_empty() or not ear.is_finite():
@@ -1855,7 +1874,7 @@ func update_listener(delta: float) -> void:
 		_space_current.volume_db = level
 		_space_current.max_db = level
 
-func _play_space(space: AudioStreamWAV, point: Vector3, gain: float, bus: StringName) -> void:
+func _play_space(space: AudioStreamWAV, point: Vector3, gain: float, bus: StringName, seek := 0.0) -> void:
 	# Start both stems on the same physics tick, outside the shared impact budget.
 	# Never schedule a delayed callback to guess which cue will end a sequence.
 	if _space_fade != null:
@@ -1865,7 +1884,8 @@ func _play_space(space: AudioStreamWAV, point: Vector3, gain: float, bus: String
 	_space_previous = _space_current
 	_space_current = free if free != null else _new_spatial_voice(SPATIAL_VOICE_DISTANCE, LabAudioMix.Layer.WEAPON)
 	_space_current.bus = bus
-	_start_spatial_voice(_space_current, space, point, gain)
+	_space_seek = seek
+	_start_spatial_voice(_space_current, space, point, gain, 1.0, false, seek)
 	if _space_previous != null and _space_previous.playing:
 		_space_fade = create_tween().set_ignore_time_scale(true)
 		var duration := float(_space_previous.stream.get_meta(&"lab_release_seconds", 0.070))
@@ -1958,7 +1978,7 @@ func _clear_space(keep_late_tail := false) -> void:
 			voice.stream = null
 
 func _start_spatial_voice(voice: AudioStreamPlayer3D, stream: AudioStream, point: Vector3,
-		gain: float, pitch := 1.0, ambient_mob := false) -> void:
+		gain: float, pitch := 1.0, ambient_mob := false, seek := 0.0) -> void:
 	voice.stop()
 	mob_sound.release(voice)
 	voice.stream = stream
@@ -1968,7 +1988,7 @@ func _start_spatial_voice(voice: AudioStreamPlayer3D, stream: AudioStream, point
 	voice.pitch_scale = pitch
 	if ambient_mob and lab_mix != null:
 		mob_sound.track(voice, gain, point, _zombie_listener_position())
-	voice.play()
+	voice.play(seek)
 
 func _replace_weapon_slot(start: int, cue: WeaponCue, frame: int, group: StringName = &"") -> int:
 	if _weapon_cues.is_empty():
@@ -1988,7 +2008,7 @@ func _replace_weapon_slot(start: int, cue: WeaponCue, frame: int, group: StringN
 			WeaponCue.SWING:
 				if cue == WeaponCue.TRANSIENT:
 					continue
-				var pending := not older or _voices[slot].get_playback_position() < WEAPON_ONSET_SECONDS
+				var pending := not older or _weapon_onset_pending(_voices[slot])
 				if pending and not priority:
 					continue
 				# A confirmed event can reclaim a pending swing if no tail can yield.
@@ -1999,7 +2019,7 @@ func _replace_weapon_slot(start: int, cue: WeaponCue, frame: int, group: StringN
 				if not priority and not (cue == WeaponCue.TRANSIENT and group.begins_with("rifle_")
 						and _voice_groups[slot].begins_with("rifle_")):
 					continue
-				if not older or _voices[slot].get_playback_position() < WEAPON_ONSET_SECONDS:
+				if not older or _weapon_onset_pending(_voices[slot]):
 					continue
 				rank = 2
 		if rank < best_rank:
