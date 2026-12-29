@@ -2,6 +2,7 @@ shader_type spatial;
 uniform float shell_fade=0.;
 render_mode specular_schlick_ggx;
 #include "res://materials/world_map_clouds.gdshaderinc"
+#include "res://materials/world_map_player_contact.gdshaderinc"
 global uniform float gaf_district_cloud_time;
 uniform vec4 exterior_sun=vec4(0.);
 uniform sampler2D ground_motifs : filter_nearest_mipmap,repeat_enable;
@@ -419,5 +420,12 @@ void fragment(){
 		vec3 axis=mat3(INV_VIEW_MATRIX)*NORMAL;
 		float share=exterior_sun.w*smoothstep(.0,.56,dot(axis,exterior_sun.xyz));
 		ALBEDO*=mix(1.,world_cloud_shade_at(exterior_pos,gaf_district_cloud_time),share);
+	}
+	// Occlude both direct colour and the floor's baked bounce at the shoe.
+	// Lit fixtures and vertical faces retain their own lighting.
+	if(!IN_SHADOW_PASS && normal.y>.94 && spec.z<=0.){
+		float support=gaf_player_contact(exterior_pos,CAMERA_POSITION_WORLD);
+		ALBEDO*=support;
+		EMISSION*=support;
 	}
 }

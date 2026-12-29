@@ -53,7 +53,13 @@ class ValleySoles extends "res://scripts/world_map_player_contact.gd":
 	func _floor_height(center:Vector2,bottom:float)->float:
 		var ground=_level.valley.visible_ground(center.x,center.y)
 		var paving=_level.street.plan.paving_contact
-		return paving.height(center,bottom,ground) if paving else ground
+		var surface:float=paving.height(center,bottom,ground) if paving else ground
+		# The terrain atlas cannot represent a second walkable surface.
+		# Use grounded physics support above it, never a jumping actor's Y.
+		var actor=_level.street.player
+		if actor.is_on_floor() and actor.global_position.y>surface+.75:
+			return actor.global_position.y
+		return surface
 
 	func _strength()->float:
 		if not _level or not _camera.is_current() or _level.lens_id!=0:return 0.
