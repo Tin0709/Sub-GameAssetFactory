@@ -59,6 +59,10 @@ bool behind_crown(vec3 delta,mat3 camera_axes,vec2 pixel,vec2 screen_y){
 #if defined(WALK_TREE) || defined(TREE_CROWN)
     // Include the step below the walker and fade the trunk into the same
     // coverage mask as the crown. Rocks retain their solid shelf.
+    // Resolve nearly open foreground stems below the knee. Keep the
+    // broad, graded transition on foliage above the player's waist.
+    float lower=1.-smoothstep(.55,1.15,delta.y);
+    coverage=mix(coverage,smoothstep(.04,.78,coverage),lower);
     coverage*=smoothstep(walk_base,-1.8,delta.y);
 #endif
     if(coverage<=0.)return false;
