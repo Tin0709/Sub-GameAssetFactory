@@ -322,7 +322,7 @@ func build(_index:int)->void:
 	if not trial and "street_pages" in OS.get_cmdline_user_args():
 		street_pages=preload("street_pages.gd").new()
 		street_pages.build(self,street_start)
-	if not trial and DisplayServer.get_name()!="headless" and "full_kit" not in options:
+	if not trial and DisplayServer.get_name()!="headless" and "ridge_kit" in options:
 		ridge_kit=preload("ridge_kit.gd").new()
 		ridge_kit.build(self)
 	clay.set_shader_parameter("rural_finish",true)
