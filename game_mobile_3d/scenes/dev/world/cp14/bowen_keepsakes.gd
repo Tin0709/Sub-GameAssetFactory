@@ -21,7 +21,7 @@ static func fit(k):
 	k.box(0,1.474,.267,.994,.127,.067,k.CEDAR,k.WOOD,.008)
 	# Pine-green woven mat and the narrow bedside runner.
 	mat(k,.22,4.791,1.514,.87,"3e6657")
-	mat(k,-2.846,-3.36,.972,2.462,"4d7282")
+	mat(k,-2.846,-3.231,.972,2.462,"4d7282")
 	# A propagated cutting by the west end of the living-room window.
 	k.at(1.827,.002,-5.031)
 	k.earthen(0,0,0,.574,.521)
