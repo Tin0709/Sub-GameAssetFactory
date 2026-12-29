@@ -6,6 +6,7 @@ const Look=preload("res://scripts/world_map_look.gd")
 var projector
 var field
 var recipients=[]
+var beam_receivers:Array[ShaderMaterial]=[]
 var harvest:Array[ShaderMaterial]=[]
 var exteriors:Array[ShaderMaterial]=[]
 var exterior_key:=Vector4.ZERO
@@ -65,12 +66,13 @@ func setup(w):
 				if surface and surface.shader:
 					harvest.append(surface)
 					recipients.append(surface)
-	recipients.append_array(w.look.walker.surfaces)
+	beam_receivers.assign(w.look.walker.surfaces)
 	var v=valley.flora.viewer if valley else null
 	if v:
 		if v.pine_ok:recipients.append(v.forest.canopy)
 		if v.oak_ok:recipients.append(v.oaks.canopy)
-		if v.blades:recipients.append_array(v._plants)
+		if v.blades:beam_receivers.append_array(v._plants)
+	recipients.append_array(beam_receivers)
 	for mat in recipients:
 		mat.set_shader_parameter("cloud_field",field)
 		mat.set_shader_parameter("cloud_time",elapsed)
@@ -95,6 +97,11 @@ func apply(w,record):
 	if not exteriors.is_empty() and exterior_shape!=c[1]:
 		exterior_shape=c[1]
 		for surface in exteriors:surface.set_shader_parameter("cloud_shape",exterior_shape)
+	# The character and grass light functions also run for moonlight.
+	if w.valley:
+		var soil=w.valley.mat
+		var beam=soil.get_shader_parameter("day")*soil.get_shader_parameter("ground_direction_weight")
+		for mat in beam_receivers:mat.set_shader_parameter("cloud_beam_share",beam)
 	if w.valley and w.valley.backdrop:
 		var ground=w.valley.mat
 		var axis=ground.get_shader_parameter("sun_axis")
@@ -124,6 +131,8 @@ func stop():
 		mat.set_shader_parameter("clouds_enabled",false)
 		mat.set_shader_parameter("cloud_field",null)
 	recipients.clear()
+	for mat in beam_receivers:mat.set_shader_parameter("cloud_beam_share",1.)
+	beam_receivers.clear()
 	for surface in harvest:surface.set_shader_parameter("field_sun",Vector4.ZERO)
 	harvest.clear()
 	for surface in exteriors:

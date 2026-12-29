@@ -54,6 +54,9 @@ float world_cloud_shade_at(vec3 world, float at_time) {
 	}
 	return transmission;
 }
+// Optional phase for receivers without a separate direct sunlight weight.
+uniform float cloud_beam_share : hint_range(0.,1.) = 1.;
 float world_cloud_shade(vec3 world) {
-	return world_cloud_shade_at(world,cloud_time);
+	if (cloud_beam_share <= 0.) return 1.;
+	return mix(1.,world_cloud_shade_at(world,cloud_time),cloud_beam_share);
 }
