@@ -323,7 +323,18 @@ material[(box(1012,227,11.5,4.5)<0.)|(box(1008,240,7.5,3.)<0.)]=14
 material[box(1106,297,7.5,4.5)<=0]=11
 for u,v in [(426,383),(536,175),(827,443),(979,574),(357,770)]:
     material[oval(u,v,2.5,2.2)<1]=13
+# Trim the common, the diamond and the church lawn. Outside town,
+# soften the mown boundary with small scallops of meadow and clover.
+garden=(box(485,449,196,145)<0.)|(oval(585,264,47,48)<1.)
+material[(material==2)&garden]=0
 material[plot]=13
+material[box(365,344,34,26)<0.]=13
+material[box(475,400,34,16)<0.]=13
+pasture=((material==2)&(distance(plot)<(4.+sin(.36*x)+cos(z*.41)*2.)))
+material[pasture]=0
+for shape_pts in [[(995,404),(994,410),(987,412)],[(394,687),(399,696),(403,697)]]:
+    fill(drive,LineString(shape_pts).buffer(2.1),True)
+
 material[drive]=11
 curb=distance(lane==12)
 material[curb<=1.4]=11

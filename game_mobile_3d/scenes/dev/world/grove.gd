@@ -857,6 +857,22 @@ func canopy(key):
 	if map.bolt_ridge and key.x in [300,350,400,450] and key.y in [-600,-550,-500,-450]:preload("bolt_ridge.gd").open_view(groups,trunks)
 	if map.fern_stop and key==Vector2i(100,-400):preload("fern_stop.gd").thin(groups,trunks)
 	if glade:Glade.clear_banks(groups,trunks)
+	if map.compact_world:
+		# All riparian sources, including the post-pass which treats a
+		# stony bridge bed as a bank, must respect the rail clearance.
+		for b in map.survey.bridges:
+			var a=Vector2(b[0],b[1])
+			var end=Vector2(b[2],b[3])
+			var keep=b[4]*.5+4.35
+			if not Rect2(a,end-a).abs().grow(keep).intersects(Rect2(Vector2(key),Vector2(50.,50.))):continue
+			for i in range(trunks.size()-1,-1,-1):
+				var tx=trunks[i]
+				var at=Vector2(tx.origin.x,tx.origin.z)
+				if at.distance_to(Geometry2D.get_closest_point_to_segment(at,a,end))>keep:continue
+				for group in groups.values():group.erase(tx)
+				trunks.remove_at(i)
+			for id in groups.keys():
+				if groups[id].is_empty():groups.erase(id)
 	if key.y==700 and key.x in [-750,-700] and map.mode=="World" and "bare_hale" not in OS.get_cmdline_user_args():
 		for i in range(trunks.size()-1,-1,-1):
 			var t=trunks[i]

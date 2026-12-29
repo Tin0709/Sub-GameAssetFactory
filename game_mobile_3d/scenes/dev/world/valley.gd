@@ -16,7 +16,7 @@ var near:Dictionary={}
 var hits:Dictionary={}
 var mat:=ShaderMaterial.new()
 var park:=ShaderMaterial.new()
-const FIELD_BOUNDS=Rect2i(-209,-144,99,77)
+var field_bounds=Rect2i(-209,-144,99,77)
 var offset:Vector2i
 var span:Vector2i
 var land:PackedByteArray
@@ -129,7 +129,9 @@ var rested_pasture:=false
 func setup(version:String):
 	mode=version
 	var path=DIR+("cp14/land" if compact_world else ("fork" if version=="World" else "trial"))
-	if compact_world:layout=JSON.parse_string(FileAccess.get_file_as_string(DIR+"cp14/layout.json"))
+	if compact_world:
+		field_bounds=Rect2i(-274,-136,78,60)
+		layout=JSON.parse_string(FileAccess.get_file_as_string(DIR+"cp14/layout.json"))
 	file=FileAccess.open(path+".bin" if compact_world else cell_path(version),FileAccess.READ)
 	survey=JSON.parse_string(FileAccess.get_file_as_string(path+".json"))
 	var b=survey.bounds
@@ -141,7 +143,7 @@ func setup(version:String):
 	mat.set_shader_parameter("domain",Vector4(b[0],b[1],b[2],b[3]))
 	if mode=="World":
 		park.shader=Shader.new()
-		park.shader.code="#define FORK_FIELD\n"+mat.shader.code
+		park.shader.code="#define FORK_FIELD\n"+("#define CREEK_YOUTH_FIELD\n" if compact_world else "")+mat.shader.code
 	land=read()
 	top=read().to_float32_array()
 	rested_pasture=not compact_world and mode=="World" and "bare_paddock" not in OS.get_cmdline_user_args()
@@ -196,7 +198,7 @@ func setup(version:String):
 		for x in range(offset.x,offset.x+span.x,50):
 			var key=Vector2i(x,z)
 			var group=offset+((key-offset)/GROUP)*GROUP
-			if grouped and (compact_world or not FIELD_BOUNDS.intersects(Rect2i(group,Vector2i(GROUP,GROUP)))):
+			if grouped and not field_bounds.intersects(Rect2i(group,Vector2i(GROUP,GROUP))):
 				if not batches.has(group):batches[group]=PackedVector3Array()
 				owners[key]=group
 				offsets[key]=file.get_position()
@@ -898,7 +900,7 @@ func refresh_rim():
 		rim_node.show()
 
 func surface(key,detail:=false):
-	var field=not compact_world and park.shader and FIELD_BOUNDS.intersects(Rect2i(key,Vector2i(50,50)))
+	var field=park.shader and field_bounds.intersects(Rect2i(key,Vector2i(50,50)))
 	var v=read().to_vector3_array()
 	if detail and lane_surface and lane_surface.area.intersects(Rect2i(key,Vector2i(50,50))):
 		v=lane_surface.fit(v,SIDE_VERTS*4)

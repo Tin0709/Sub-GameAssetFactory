@@ -293,6 +293,15 @@ vec2 bank_texel(vec3 pos,vec3 surface_normal){
 }
 #include "res://scenes/dev/world/county_paving.gdshaderinc"
 #include "res://scenes/dev/world/creek_surface.gdshaderinc"
+#ifdef FORK_FIELD
+bool inside_diamond(vec2 position){
+#ifdef CREEK_YOUTH_FIELD
+	return position.x > -273. && position.x < -197. && position.y < -79. && position.y > -135.;
+#else
+	return position.x < -110. && position.x > -209. && position.y < -67. && position.y > -144.;
+#endif
+}
+#endif
 void fragment(){
  vec3 n=normalize(cross(dFdx(p),dFdy(p)));
  vec3 eye=PROJECTION_MATRIX[3].w>.5?INV_VIEW_MATRIX[2].xyz:CAMERA_POSITION_WORLD-p;
@@ -1076,24 +1085,30 @@ void fragment(){
 #ifdef FORK_FIELD
     // Fork Field, north-facing. Mark the ground itself so painted lines
     // never separate from the terrain when the level of detail changes.
-    if(p.x < -110. && p.x > -209. && p.z < -67. && p.z > -144.){
+    if(inside_diamond(p.xz)){
+       #ifdef CREEK_YOUTH_FIELD
+       vec2 field=vec2(abs(p.x+235.),-88.-p.z);
+       float fence=40.;
+#else
        vec2 field=vec2(abs(p.x+159.),-77.-p.z);
+       float fence=60.96;
+#endif
        float radius=length(field);
        float foul=(field.y-field.x)*.707107;
        float mowing=smoothstep(.38,.58,fract((field.y+field.x*.36)*.21));
-       float track=min(60.96-radius,foul);
+       float track=min(fence-radius,foul);
        vec3 sod=mix(vec3(.389,.557,.207),vec3(.469,.606,.257),mowing*.77);
        dye=mix(dye,sod,smoothstep(-4.,-.68,track));
        float dirt=min(length(field)-2.52,length(field-vec2(0.,14.02))-2.);
        vec2 square=abs(vec2((field.x+field.y)*.707107,foul)-9.144);
        float path=max(square.x,square.y);
        dirt=min(dirt,max(path-10.52,8.12-path));
-       dirt=min(dirt,max(radius-60.98,max(58.32-radius,-foul)));
+       dirt=min(dirt,max(radius-(fence+.02),max(fence-2.64-radius,-foul)));
        dirt=min(dirt,max(length(field-vec2(0.,14.02))-15.89,max(8.36-path,7.4-field.y)));
        float wear=1.-smoothstep(-.06,.19,dirt+grain*.23+mottled*.31+broad*.42);
        dye=mix(dye,vec3(.714,.442,.263),wear*(aged?.55:1.));
        float chalk=1.-smoothstep(.037,.096+fwidth(foul)*.33,abs(foul));
-       chalk*=step(1.03,radius)*step(radius,61.)*(1.-smoothstep(.11,.58,fwidth(foul)));
+       chalk*=step(1.03,radius)*step(radius,fence+.04)*(1.-smoothstep(.11,.58,fwidth(foul)));
        dye=mix(dye,vec3(.953,.902,.739),chalk*(aged?.36:.95));
     }
 #endif
@@ -1781,7 +1796,7 @@ void fragment(){
 #ifndef ZIP_SOIL
  replace_ground=k!=4 && k!=14;
 #ifdef FORK_FIELD
- if(k==13 && p.x < -110. && p.x > -209. && p.z < -67. && p.z > -144.)replace_ground=false;
+ if(k==13 && inside_diamond(p.xz))replace_ground=false;
 #endif
  if(k==1)tile=4;
  if(k==2)tile=12;
