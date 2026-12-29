@@ -35,10 +35,14 @@ vec2 crown_window_at(vec3 root,vec3 actor,float reach,mat3 view_axes){
     float front=smoothstep(.52,1.7,pass.z-.72*up.z);
     return vec2(crown_clearance*front*(1.-smoothstep(.56,1.72,proximity)),root.y);
 }
-bool crown_hidden(float y,vec2 pixel){
+bool crown_hidden(float y,vec3 relative,mat3 axes,vec2 center,float scale){
     if(stand_opening.x<=0.)return false;
     float fade=stand_opening.x*smoothstep(.26,.88,y-stand_opening.y);
-    return fade>=.975 || fade>leaf_screen(pixel);
+    if(fade>=.975)return true;
+    if(fade<=0.)return false;
+    // Same walker-relative coverage as behind_crown, including during a pan.
+    vec2 pixel=center+(axes*relative).xy*vec2(1.,-1.)*scale;
+    return fade>leaf_screen(pixel);
 }
 const float walk_base=-2.6;
 #else

@@ -97,7 +97,7 @@ void fragment(){
  }
  if(surface.a<gate)discard;
  if(!IN_SHADOW_PASS){
-   if(skip_stand(FRAGCOORD.xy) || crown_hidden(site.y,FRAGCOORD.xy))discard;
+   if(skip_stand(FRAGCOORD.xy) || crown_hidden(site.y,site-walker,mat3(VIEW_MATRIX),.5*VIEWPORT_SIZE,.5*VIEWPORT_SIZE.y*abs(PROJECTION_MATRIX[1].y)))discard;
    if(!follow){
        // A walker can approach the bark but never fly through it. Distance
        // to the eye stays fixed during a pan, unlike camera-space depth.

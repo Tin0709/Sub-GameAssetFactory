@@ -163,7 +163,7 @@ void fragment(){
     // coverage across all layers, so nested leaf shells fade together.
 #ifdef TREE_CROWN
     if(skip_stand(FRAGCOORD.xy))discard;
-    if(crown_hidden(p.y,FRAGCOORD.xy))discard;
+    if(crown_hidden(p.y,p-hero,mat3(VIEW_MATRIX),.5*VIEWPORT_SIZE,.5*VIEWPORT_SIZE.y*abs(PROJECTION_MATRIX[1].y)))discard;
     // No actor collision in flight. Clear timber immediately in front
     // of the lens before the near plane slices through a solid stem.
     if(clear_lens && low_boughs && blade>=0. && blade<.5){
