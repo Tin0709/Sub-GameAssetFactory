@@ -43,6 +43,8 @@ class TownHouse extends "res://scenes/dev/architecture/creek/residential.gd":
 			var inset=H-(shape.position.y-shape.shape.size.y*.5)
 			shape.position.y+=inset*.5
 			shape.shape.size.y-=inset
+		if "--prior-hawkins-interior" not in OS.get_cmdline_user_args():
+			preload("hawkins_keepsakes.gd").fit(self)
 
 class FarmHouse extends "res://scenes/dev/architecture/creek/farmhouse.gd":
 	func _init():
