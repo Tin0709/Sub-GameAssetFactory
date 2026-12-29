@@ -203,7 +203,7 @@ func _tyler():
 	_border(-4.32,14.58,5.16,W)
 	_bush(-7.4,13.06,C,1.17)
 	_drift(-8.15,9.89,Y)
-	_link(10.42,-6.93,-.8,.9)
+	_link(10.42,-6.58,-.8,.9)
 	_path(-7.19,-8.27,10.88,1.16)
 	_link(-7.69,-6.59,-5.38,1.07)
 	_spire(2.2,7.62,2.07)
@@ -323,7 +323,7 @@ func _feeder(x,z):
 
 func _monroe():
 	# A little-league family. The long clear strip behind the house is
-	# kept for catch, with a plank target and a basket of practice balls.
+	# kept for catch, with a plank target and practice balls.
 	_front(1.74,"b5a892")
 	_parking(8.35,11.08,3.64,"a09684")
 	_post(5.88,14.27,"8d3726")
@@ -332,13 +332,13 @@ func _monroe():
 	picket._pickets(1.69,4.95,13.49)
 	_border(-5.32,14.19,8.22,V)
 	_box(3.27,9.42,2.8,R)
-	_hedge(-6.96,8.5,6.37,1.03,"",true)
-	_spire(-6.99,12.52,1.67)
+	_hedge(-6.96,7.74,4.87,1.03,"",true)
+	_spire(-6.82,11.11,1.67)
 	_tree(-4.83,10.18,6.42)
 	_drift(-4.27,11.84,W)
 	_fence_x(-10.18,-9.71,13.46)
-	_path(-8.49,-8.98,12.43,1.09)
-	_link(12.46,-8.,-.66,.77)
+	_path(-8.49,-8.98,12.86,1.09)
+	_link(12.46,-7.91,-.66,.77)
 	_rail(-10.07,-7.46,-9.95)
 	_rail(-5.3,9.91,-9.95)
 	_hedge(1.2,-9.26,7.11,.58)

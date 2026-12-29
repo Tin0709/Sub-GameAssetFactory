@@ -2,6 +2,10 @@ extends "../homestead.gd"
 const Outdoor=preload("../backyard.gd")
 # Snap inherited yard placements before generating geometry, shadows and hits.
 func at(x,y,z,angle:=0.)->void:
+	# Park the Monroe wagon beside the porch rather than on the pitch.
+	if address=="Oak-6" and layer=="outside" and is_equal_approx(x,-.61) and is_equal_approx(z,-depth-1.59):
+		x=4.88
+		z=11.06
 	super.at(x,y,z,snappedf(angle,90.) if layer=="outside" else angle)
 
 func build_wing():
