@@ -98,7 +98,7 @@ func _ready():
 	var rebuild=not FileAccess.file_exists(cells)
 	if OS.has_feature("editor") and not rebuild:
 		var stamp=FileAccess.get_modified_time(cells)
-		for script in ["survey.py","tiles.py","parcels.py","alder_run.py","twin_ledges.py","pine_glade.py","oxbow.py","hemlock.py","west_pond.py","station_pad.py","slate_run.py"]:
+		for script in ["survey.py","tiles.py","parcels.py","alder_run.py","twin_ledges.py","pine_glade.py","oxbow.py","hemlock.py","west_pond.py","station_pad.py","slate_run.py","camp_track.py","lookout_track.py","ledge_track.py","radio_track.py"]:
 			if FileAccess.get_modified_time(path+script)>stamp:rebuild=true
 	if rebuild:
 		var builder=ProjectSettings.globalize_path(path+"tiles.py")
@@ -166,6 +166,8 @@ func _ready():
 		PLACES["Ngô · Mercer Upland"]=[438.5,-304.5]
 		PLACES["Ngô · Mill Road"]=[383.,10.]
 		if valley.flora.corn_mat:PLACES["Ngô · Xem mẫu"]=[443.5,-304.5]
+		if valley.survey.has("ledge_trail"):
+			PLACES["Twin Ledges · Cầu kiểm lâm"]=[-564.,-277.5]
 		if valley.redbud:
 			PLACES["Camp Hemlock · Cầu Redbud"]=[770.,540.]
 			fronts["Camp Hemlock · Cầu Redbud"]=-1.3254
@@ -369,6 +371,7 @@ func spawn_height(x,z):
 		if abs(x+150)<36 and abs(z+16)<35:y=.28
 		if x>=695. and x<=704.3 and valley.survey.has("canoe_trail"):
 			y=preload("hemlock_pier.gd").floor_at(x,z,y)
+		if absf(x+564.)<7. and valley.survey.has("ledge_trail"):y=preload("ledge_span.gd").floor_at(x,z,y)
 		if valley.redbud and absf(x-770.)<24.:y=preload("swing.gd").floor_at(x,z,y)
 		if absf(x+474.)<3.:y=preload("pond_walk.gd").deck_height(x,z,y)
 	return y

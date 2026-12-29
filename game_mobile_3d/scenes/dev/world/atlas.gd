@@ -118,7 +118,7 @@ func _draw():
 			pins=groups[0]+groups[1]+groups[2]+groups[3]+pins
 	if layer==2:pins=[]
 	elif w.atlas_zoom>=1.8 and w.mode=="World":
-		preload("minimap.gd").paint_trail(self,w.valley.survey,base,scale,w.minimap.camp_routes)
+		w.minimap.paint_trail(self,base,scale)
 	if layer!=2 and w.mode=="World" and w.street.plan.outbreak.visible:
 		var nav=preload("minimap.gd")
 		used.append_array(nav.barriers(self,w,base,scale,usable,1.))

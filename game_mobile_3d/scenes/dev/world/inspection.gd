@@ -298,6 +298,23 @@ func pose(w,entry):
 	w.street.pitch=-asin(diff.normalized().y)
 	w.valley.refresh(w.fly,true)
 const MILL_BLOCK={
+	"switch_stop":[-557.,2.85,-290.,-559.,.73,-285.],
+	"switch_under":[-559.,-.32,-280.,-559.4,.05,-284.2],
+	"switch_deck":[-569.,1.77,-270.,-559.,1.21,-285.],
+	"switch_piers":[-575.,.6,-284.,-564.,.24,-277.5],
+	"switch_jade":[-564.,0.,-277.5],
+	"switch_hairpin":[-605.,29.,-378.,-594.,28.,-390.],
+	"switch_bend":[-555.,14.,-333.,-534.,13.,-341.],
+	"switch_watch":[-578.,58.,-484.,-579.,61.,-506.],
+	"switch_seat":[-606.,27.42,-376.47,-609.25,26.33,-378.45],
+	"switch_post":[-574.,1.96,-268.8,-570.5,1.51,-270.],
+	"switch_step":[-608.,0.,-378.5],
+	"switch_fork":[-578.,56.68,-490.,-573.5,55.1,-485.5],
+	"switch_ford":[-584.,14.,-264.,-563.,-.7,-281.],
+	"switch_run":[-567.5,0.,-274.5],
+	"switch_road":[-565.,3.,-284.,-566.,4.,-301.],
+	"switch_crest":[-569.,78.,-495.,-561.,9.,-301.],
+	"switch_air":[-564.,247.,-278.,-564.,26.,-385.],
 	"willow_chips":[-460.76,-.69,321.52,-462.52,-1.23,321.48],
 	"willow_edge":[-463.5,0.,321.5],
 	"willow_ford":[-461.,0.,331.5],
@@ -3993,6 +4010,7 @@ func measure(w,path):
 			shots=["corner","rear","parking","front","walk","bay"]
 			if "ridge_flight" in w.args:shots=["grist_stream","grist_walk"]
 			if "ridge_cost" in w.args:shots=["grist_stream","grist_walk","grist_air","grist_jade","rake_side","swing_creek","pit_face","street_ref","rake_meadow"]
+			if "switch_cost" in w.args:shots=["switch_ford","switch_run","switch_bend","switch_air"]
 			if "den_cost" in w.args:shots=["willow_den","willow_pool","willow_spit","willow_jade"]
 			if "sump_cost" in w.args:shots=["sump_eye","sump_pool","sump_bank","sump_jade"]
 			if "grist_cost" in w.args:shots=["grist_air","grist_stream","grist_walk","grist_jade"]

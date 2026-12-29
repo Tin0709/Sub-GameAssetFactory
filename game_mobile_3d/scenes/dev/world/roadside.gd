@@ -20,6 +20,13 @@ func build(owner):
 	if owner.land.survey.has("glade_trail"):
 		waymark(-248.5,-512.5,27,"DEERLICK")
 		waymark(-289.5,-506.5,90,"")
+	if owner.land.survey.has("ledge_trail"):
+		waymark(-571.5,-269.5,-56,"PINE KNOB")
+		waymark(-532.5,-338.5,-43,"")
+		waymark(-608.5,-376.5,68,"")
+		waymark(-534.5,-419.5,-55,"")
+		waymark(-595.5,-458.5,43,"")
+		waymark(-573.5,-485.5,150,"TWIN LEDGES")
 	if owner.land.survey.has("radio_track"):
 		waymark(-615.5,394.5,28,"WINDING GAP")
 	if owner.land.survey.has("lookout_trail") and "bare_patrol" not in OS.get_cmdline_user_args():
@@ -129,7 +136,7 @@ func waymark(x,z,yaw,title):
 		p.box(0,1.389,.116,.574,.257,.091,"543925")
 		p.box(.070,1.389,.171,.298,.052,.017,"ffcf6d")
 		for i in 3:p.box(-.203+i*.048,1.389,.171,.048,.048+.064*i,.017,"ffcf6d")
-	if title=="BANK ACCESS" and p.mill_block:
+	if title in ["PINE KNOB","TWIN LEDGES"] or (title=="BANK ACCESS" and p.mill_block):
 		words.shaded=true
 		words.modulate=Color("f4e6c2")
 

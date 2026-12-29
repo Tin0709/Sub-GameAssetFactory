@@ -561,6 +561,8 @@ if not trial:
     canoe_trail=landing(x,z,h,mat,x0,z0)
     from lookout_track import grade as lookout_grade
     lookout=lookout_grade(x,z,h,mat,x0,z0)
+    from ledge_track import grade as ledge_grade
+    ledge=ledge_grade(x,z,h,mat,x0,z0)
     from west_pond import shore
     shore(x,z,h,mat,water,flow,x0,z0)
     from station_pad import terrace
@@ -589,6 +591,7 @@ if not trial:
     meta["camp_trail"]=camp_trail
     meta["canoe_trail"]=canoe_trail
     meta["lookout_trail"]=lookout
+    meta["ledge_trail"]=ledge
     meta["radio_track"]=radio_track
     meta["lanes"]=[]
     for path in collectors:

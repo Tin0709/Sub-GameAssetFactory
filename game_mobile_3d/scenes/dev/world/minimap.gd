@@ -36,6 +36,7 @@ static func has_clinic(plan):
 	return plan.community!=null and Lots.rebuilt()
 
 var camp_routes=[]
+var ridge_routes={}
 const Bridge=preload("swing.gd")
 
 static func destination(title):
@@ -58,7 +59,17 @@ var jade=Vector2.INF
 
 func setup(w):
 	world=w
-	if w.mode=="World":camp_routes=preload("hemlock_path.gd").routes(w.valley)
+	if w.mode=="World":
+		camp_routes=preload("hemlock_path.gd").routes(w.valley)
+		# Keep the switchbacks, but avoid hundreds of metre-long dashes
+		# on every atlas pan. Both maps reuse these county coordinates.
+		for key in ["lookout_trail","ledge_trail"]:
+			var path=PackedVector2Array()
+			for pt in w.valley.survey.get(key,[]):
+				path.append(Vector2(pt[0],pt[1]))
+			if path.size()>1:ridge_routes[key]=NavigationServer2D.simplify_path(path,.12)
+		if ridge_routes.has("ledge_trail"):
+			ridge_routes["footbridge"]=PackedVector2Array([Vector2(-569,-270),Vector2(-559,-285),ridge_routes.ledge_trail[0]])
 	var frame=Panel.new()
 	add_child(frame)
 	var bg=w.field()
@@ -242,20 +253,19 @@ func roof(at,extent,angle=0.):
 	streets.draw_rect(Rect2(-extent*.5,extent),Color("493d32"))
 	streets.draw_rect(Rect2(-extent*.5,extent).grow(-1.),Color("c68558"))
 
-static func paint_trail(canvas,survey,offset,scale_m,camp_routes):
+func paint_trail(canvas,offset,scale_m):
+	var survey=world.valley.survey
 	var project=Transform2D(0.,Vector2.ONE*scale_m,0.,offset)
-	for path in camp_routes:
+	for path in camp_routes+ridge_routes.values():
 		var points=project*path
 		canvas.draw_polyline(points,Color("372c21d0"),3.,true)
 		canvas.draw_polyline(points,GOLD,1.4,true)
 	if camp_routes.size()==3:
 		var approach=camp_routes.back()
-		var a=project*approach[3]
-		var b=project*approach[4]
-		var normal=(b-a).normalized().orthogonal()*3.5
-		canvas.draw_line(a,b,INK,5.,true)
-		canvas.draw_line(a,b,IVORY,2.6,true)
-		for pt in [a,b]:canvas.draw_line(pt-normal,pt+normal,IVORY,2.,true)
+		paint_crossing(canvas,project*approach[3],project*approach[4])
+	if ridge_routes.has("footbridge"):
+		var bridge=ridge_routes.footbridge
+		paint_crossing(canvas,project*bridge[0],project*bridge[1])
 	for packed in survey.get("lanes",[]):
 		var xy=PackedVector2Array()
 		for i in range(0,packed.size(),2):
@@ -263,6 +273,12 @@ static func paint_trail(canvas,survey,offset,scale_m,camp_routes):
 		canvas.draw_polyline(xy,Color("b78c56cd"),maxf(1.5,2.7*scale_m),true)
 	for key in ["bishop_trail","reed_trail","glade_trail"]:
 		paint_route(canvas,survey.get(key,[]),offset,scale_m)
+
+static func paint_crossing(canvas,a,b):
+	var normal=(b-a).normalized().orthogonal()*3.5
+	canvas.draw_line(a,b,INK,5.,true)
+	canvas.draw_line(a,b,IVORY,2.6,true)
+	for pt in [a,b]:canvas.draw_line(pt-normal,pt+normal,IVORY,2.,true)
 
 static func paint_route(canvas,route,offset,scale_m):
 	if route.size()<2:return
@@ -343,7 +359,7 @@ func paint_streets():
 	for pass_id in 2:
 		for r in roads:
 			streets.draw_line(r[0],r[1],INK if pass_id==0 else IVORY,r[2]+(1. if pass_id==0 else 0.))
-	paint_trail(streets,world.valley.survey,Vector2.ZERO,1.,camp_routes)
+	paint_trail(streets,Vector2.ZERO,1.)
 	for r in plan.map_roofs:roof(r[0],r[1],r[2])
 	for yard in plan.yards:
 		var spec=Lots.recipe(yard[0])

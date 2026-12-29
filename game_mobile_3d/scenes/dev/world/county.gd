@@ -29,6 +29,7 @@ func build(plan):
 	bridge(-46,-189,90,false)
 	bridge(654,24,0,false)
 	if land.mode=="World" and "bare_grist" not in flags:preload("grist.gd").new().install(p)
+	if land.survey.has("ledge_trail"):preload("ledge_span.gd").build(p)
 	if land.redbud:preload("swing.gd").build(p)
 	if land.mode=="World" and "bare_rake" not in flags:preload("meadow_rake.gd").new().install(p)
 	if land.survey.has("quarry"):

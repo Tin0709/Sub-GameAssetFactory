@@ -65,11 +65,42 @@ func stream_key(w):
 	print("STREAM_KEY wet ",total," missed ",missed," paths ",trail," wrong ",dry," false water ",false_water)
 	return int(mini.location==Vector2.INF or total==0 or trail==0 or missed+dry+false_water>0)
 
+func route_gap(p,path):
+	var gap=INF
+	for i in range(1,path.size()):
+		gap=minf(gap,p.distance_to(Geometry2D.get_closest_point_to_segment(p,path[i-1],path[i])))
+	return gap
+
+func check_ridge_routes(w):
+	var routes=w.minimap.ridge_routes
+	for key in ["lookout_trail","ledge_trail"]:
+		var path=routes[key]
+		var stations=w.valley.survey[key]
+		assert(path.size()>=2 and path.size()<stations.size())
+		assert(path[0]==Vector2(stations[0][0],stations[0][1]))
+		assert(path[-1]==Vector2(stations[-1][0],stations[-1][1]))
+		for station in stations:
+			assert(route_gap(Vector2(station[0],station[1]),path)<.13)
+	assert(route_gap(routes.ledge_trail[-1],routes.lookout_trail)<.25)
+	assert(routes.footbridge==PackedVector2Array([Vector2(-569,-270),Vector2(-559,-285),routes.ledge_trail[0]]))
+
 func run():
 	var w=preload("World.tscn").instantiate()
 	root.add_child(w)
 	await process_frame
 	w.set_camera(2)
+	if w.valley.survey.has("ledge_trail"):check_ridge_routes(w)
+	if "switch_map" in OS.get_cmdline_user_args():
+		w.teleport(-564.,-277.5)
+		w.fly=Vector3(-564.,6.,-277.5)
+		await wait_view("trail_hud")
+		w.toggle_map()
+		w.zoom_chart(root.get_visible_rect().size*.5,3.)
+		w.move_chart(Vector2(-567,-382)-Vector2(w.fly.x,w.fly.z))
+		await wait_view("trail_map")
+		print("SWITCH MAP ",w.minimap.ridge_routes.ledge_trail.size())
+		quit()
+		return
 	if "creek_key" in OS.get_cmdline_user_args():
 		var status=await stream_key(w)
 		w.queue_free()
@@ -85,7 +116,7 @@ func run():
 	var key=InputEventKey.new()
 	key.pressed=true
 	if not w.labels.regions.is_empty():
-		assert(w.labels.regions.size()==8)
+		assert(w.labels.regions.size()==w.labels.Index.CHAPTERS.size())
 		var click=InputEventMouseButton.new()
 		click.position=w.labels.regions.keys()[3].get_center()
 		click.button_index=MOUSE_BUTTON_LEFT
@@ -94,7 +125,7 @@ func run():
 		await wait_view("chapter")
 		assert("Holloway Farm" in w.labels.names.values())
 		assert(w.fly==Vector3(188,0,-1) and w.atlas_zoom==6.)
-	for i in 8:
+	for i in w.labels.Index.CHAPTERS.size():
 		key.keycode=KEY_1+i
 		w._unhandled_input(key)
 		await process_frame

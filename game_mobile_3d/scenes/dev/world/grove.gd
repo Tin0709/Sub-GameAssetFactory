@@ -846,6 +846,8 @@ func canopy(key):
 			trunks.append(tr)
 			if not row.is_empty():borders.stems.append(root)
 	if upper and key.x==-600:HighFork.open_walk(map,groups,trunks)
+	if key.x in [-650,-600,-550] and key.y>=-500 and key.y<=-300 and map.survey.has("ledge_trail"):
+		preload("ledge_span.gd").clear_path(map,groups,trunks)
 	if glade:Glade.clear_banks(groups,trunks)
 	if key.y==700 and key.x in [-750,-700] and map.mode=="World" and "bare_hale" not in OS.get_cmdline_user_args():
 		for i in range(trunks.size()-1,-1,-1):
