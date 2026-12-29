@@ -962,6 +962,23 @@ func run(w,path):
 					print("FINCH_FADE ",hour," ",t," ",skip," shadow ",cover.hidden)
 		shop.set_process(true)
 		return
+	if "lamp_edge" in w.args:
+		var lamp=w.street.trail_light
+		var note=FileAccess.open(path+"/lamp.txt",FileAccess.WRITE)
+		still_grass(w.valley.flora.viewer)
+		for key in ["valley","fir","street","shop"]:
+			fog_camera(w,key)
+			if "detail_edge" in w.args:w.street.zoom=.51
+			w.air_choice(0 if "base_edge" in w.args else 1)
+			w.set_hour(0)
+			await wait_frames(32)
+			for enabled in [false,true]:
+				w.look.pool_shadow(enabled)
+				await wait_frames(8)
+				note.store_line(str(key," ",lamp.visible," ",lamp.shadow_blur," ",lamp.shadow_opacity," ",lamp.shadow_enabled," ",w.look.soles.feet if w.look.soles else []))
+				await snap(w,path,key+("B" if enabled else "A"))
+		note.close()
+		return
 	if "fir_layers" in w.args:
 		jade_grass_view(w,RIM_VIEWS[1])
 		w.set_hour(1260)
@@ -3530,6 +3547,11 @@ func measure(w,path):
 				for mat in targets:
 					if glaze_pair:pools.append([mat,mat.get_shader_parameter(parameter)])
 					elif mat:pools.append([mat,mat.get_shader_parameter("pool_night"),mat.get_shader_parameter("jetty_width")])
+			var lamp_pair="air_speed" in w.args and "lamp_pair" in w.args
+			if lamp_pair:
+				w.air_choice(1)
+				await wait_frames(32)
+				last=Time.get_ticks_usec()
 			var trunks=[]
 			if jade_fans and "bole_pair" in w.args:
 				var viewer=w.valley.flora.viewer
@@ -3546,6 +3568,9 @@ func measure(w,path):
 			var anchor=Time.get_unix_time_from_system() if park_pair else 0.
 			var start=Time.get_ticks_usec() if park_pair else 0
 			for i in (1920 if finch_pair else 1200 if roof_run else 1000 if running or "fir_hold" in w.args else 300):
+				if lamp_pair and i%30==0:
+					enabled=(floori(i/30.) in [1,2,4,7,9]) != ("lamp_reverse" in w.args)
+					w.look.pool_shadow(enabled)
 				if not trunks.is_empty() and i%30==0:
 					enabled=(floori(i/30.) in [1,2,4,7,9]) != ("bole_reverse" in w.args)
 					for trunk in trunks:trunk.set_shader_parameter("soft_bole",enabled)
@@ -3589,7 +3614,7 @@ func measure(w,path):
 					row.append(w.valley.flora.waiting.size())
 					row.append_array([w.valley.stand_usec*.001,w.valley.window_usec*.001])
 					if w.valley.trace_tiles:row.append_array(w.valley.phases)
-				if pair or not trunks.is_empty():
+				if pair or lamp_pair or not trunks.is_empty():
 					if i%30<10:continue
 					row.append(int(enabled))
 				if park_pair:

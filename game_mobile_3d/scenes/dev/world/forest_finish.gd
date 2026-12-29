@@ -547,6 +547,18 @@ func adjust_pool(dt):
 	_player_light.light_energy=fuel*dim
 	_player_light.bounce=.19*_player_light.light_energy
 
+# Only the enhanced walking profile. Keep the captured WorldMap torch
+# and day transfer intact when switching camera, preset or the Y key.
+func pool_shadow(enabled:bool):
+	var edge=row.get("torch",cached_shadow)[2]
+	var day=smoothstep(5.25,7.25,hour)*(1.-smoothstep(17.63,19.15,hour))
+	var lit=enabled and pockets.stronger and not wide and _player_light.visible and _player_light.shadow_enabled
+	var blend=1.-day if lit else 0.
+	_player_light.shadow_blur=lerpf(edge,2.9,blend)
+	if soles:
+		var study=pockets.stronger and "game_boots" not in level.args
+		soles.fill_gain=lerpf(.16,.37,day)+.36*blend if study else 0.
+
 func light_guide():
 	var l=row.light
 	Track.write_values(_player_light,Track.LAMP,l[2])
@@ -569,6 +581,7 @@ func light_guide():
 		dim=.91-.44*smoothstep(.035,.32,level.street.plan.market.ambient.previous.g)
 		_player_light.light_energy*=dim
 		_player_light.bounce=.19*_player_light.light_energy
+	pool_shadow("hard_pool" not in level.args)
 	last_y=INF
 
 func sync():
@@ -641,7 +654,6 @@ func sync():
 	if level.valley:
 		var enhance=pockets.stronger and "game_boots" not in level.args
 		var daylight=smoothstep(5.25,7.25,hour)*(1.-smoothstep(17.63,19.15,hour))
-		if soles:soles.fill_gain=lerpf(.16,.37,daylight) if enhance else 0.
 		level.valley.mat.set_shader_parameter("casting_boots",daylight if enhance and "round_sole" not in level.args else 0.)
 		for ground in [level.valley.mat,level.valley.park,level.valley.flora.mat]:
 			ground.set_shader_parameter("sun_axis",sun.global_basis.z)
