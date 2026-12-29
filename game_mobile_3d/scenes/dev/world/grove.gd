@@ -1021,6 +1021,7 @@ func trunks_for(key):
 
 func seed_strip(key:Vector2i,state:Array,rows:int=10):
 	var willow:=willow_sector(key)
+	var oakes:bool=key.x==-150 and key.y in [400,450] and map.mode=="World" and "bare_gourd" not in OS.get_cmdline_user_args()
 	var camp:=camp_cell(key)
 	# Cells are complete, aligned 50 m squares. Map the first survey pixel
 	# once, then walk contiguous rows without dynamic map calls per plant.
@@ -1136,9 +1137,10 @@ func seed_strip(key:Vector2i,state:Array,rows:int=10):
 				continue
 			if k==9 or (k>=11 and k<=14):continue
 			if k<=2 and pixels[3*idx+2]==255:continue
+			var bed:=oakes and x>=-117 and x<=-106 and ((z>=447 and z<=452) or (x>=-109 and z in [453,454]) or (x<=-108 and z==446))
 			var row:=k>=6 and k<=8
 			if not row and rng.randf()>.68+.27*sin(x*.24+cos(z*.315)):
-				if (k==0 or k==2) and drifts and pixels[3*idx+2]<188:
+				if not bed and (k==0 or k==2) and drifts and pixels[3*idx+2]<188:
 					# Open short gaps along the same swaths as the taller fans.
 					if viewer.carpet_grade not in [1,2] and sin(x*.18+cos(z*.243))+cos(z*.133+x*.12)<-.81:continue
 					if state.size()==3:state.append({})
@@ -1235,6 +1237,7 @@ func seed_strip(key:Vector2i,state:Array,rows:int=10):
 				p.x=clampf(p.x,x+.32,x+.68)
 				p.z=clampf(p.z,z+.32,z+.68)
 			var yaw:=rng.randf()*PI if k!=13 else 0.
+			if bed:continue
 			if willow and Willow.clear_ground(x+.5,z+.5,.35):continue
 			if camp and camp_clear(x+.5,z+.5,.25):continue
 			if k==11 and bushes:

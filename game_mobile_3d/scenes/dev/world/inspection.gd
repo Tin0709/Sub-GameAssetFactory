@@ -298,6 +298,13 @@ func pose(w,entry):
 	w.street.pitch=-asin(diff.normalized().y)
 	w.valley.refresh(w.fly,true)
 const MILL_BLOCK={
+	"gourd_straw":[-114.55,1.52,454.43,-115.95,1.29,451.27],
+	"gourd_cart":[-104.94,1.53,453.37,-106.64,.69,451.5],
+	"gourd_field":[-91.,17.,466.,-113.,0.,449.],
+	"gourd_gate":[-106.,1.62,456.,-114.,1.,451.],
+	"gourd_plot":[-109.,5.4,454.,-111.,.1,448.],
+	"gourd_jade":[-111.,0.,454.5],
+	"gourd_road":[-97.,1.72,455.,-116.,.67,452.],
 	"flood_log":[-147.,.99,-165.91,-145.35,.77,-167.55],
 	"flood_read":[-144.93,-.37,-172.42,-144.47,-1.85,-173.49],
 	"flood_eye":[-151.,1.22,-164.8,-145.,.14,-168.2],
@@ -975,6 +982,7 @@ func mill_camera(w,key):
 		w.set_camera(0)
 		w.teleport(view[0],view[2])
 		w.street.orbit=.39 if key=="exchange" else 2.64 if key=="walk" else 2.51
+		if key=="gourd_jade":w.street.orbit=.54
 		if key.begins_with("flood_"):
 			w.street.orbit={"flood_jade":-1.27,"flood_west":-1.52,"flood_low":-.73,"flood_path":-.92}[key]
 		w.street.pitch=.71
@@ -3813,6 +3821,7 @@ func measure(w,path):
 		if "curb_speed" in w.args:shots=["post","walk","high","cross","mail"]
 		if "mill_cost" in w.args:
 			shots=["corner","rear","parking","front","walk","bay"]
+			if "gourd_cost" in w.args:shots=["gourd_field","gourd_gate","gourd_plot","gourd_jade","gourd_road"]
 			if "flood_cost" in w.args:shots=["flood_eye","flood_jade","flood_bar","flood_run"]
 			if "tread_cost" in w.args:shots=["baker_rim","baker_pad","baker_gate","shift_rim","shift_pad","shift_gate","street_ref"]
 			if "wash_cost" in w.args:shots=["branch","basin","fan","feet","swale","brook"]
