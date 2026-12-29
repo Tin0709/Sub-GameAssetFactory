@@ -68,6 +68,9 @@ func run():
 	var clusters=0
 	var errors=check_rapids(valley)
 	var saplings=0
+	var receiver=valley.flora.viewer
+	var sample_pages=0
+	var sample_roots=0
 	# Wind weights must start at zero for all the roots. Bound the
 	# number of triangles per clump independent of the density option.
 	if valley.flora.sedge>0:
@@ -112,6 +115,25 @@ func run():
 		var previous_errors=errors
 		var state=[{},0,0]
 		for step in 5:valley.flora.seed_strip(tile,state)
+		# Exercise page replacement, including negative tile indices.
+		if sample_pages<12 and receiver and receiver.tuft_map and state[0].has(17) and DisplayServer.get_name()!="headless":
+			var plants=state[0][17]
+			var slot=posmod(tile.x/50,7)+7*posmod(tile.y/50,7)
+			var label=1+posmod(floori(tile.x/350.),7)+7*posmod(floori(tile.y/350.),7)
+			receiver.imprint(tile,{},plants,valley)
+			var page=receiver.tuft_map.get_layer_data(slot)
+			for plant in plants:
+				var point=Vector2(plant.origin.x,plant.origin.z)
+				var mark=page.get_pixelv(Vector2i(point.floor())-tile)
+				if valley.kind(point.x,point.y)!=4:
+					if mark.g8!=0:errors+=1
+					continue
+				var base=(Vector2(mark.r8%16,mark.r8>>4)+Vector2(.5,.5))/16.
+				if mark.g8!=label or (point-point.floor()-base).length()>.045:errors+=1
+				sample_roots+=1
+			receiver.imprint(tile+Vector2i(350,0),{})
+			if not receiver.tuft_map.get_layer_data(slot).get_data()==receiver.empty_bed.get_data():errors+=1
+			sample_pages+=1
 		for id in [17,18]:
 			for t in state[0].get(id,[]):
 				var p=t.origin
@@ -157,5 +179,7 @@ func run():
 					else:reeds+=1
 		if errors>previous_errors:print("BANK FAULT ",tile)
 	if valley.flora.wet_stones:errors+=intrusions
+	print("REED ATLAS ",sample_pages," pages ",sample_roots," wet roots")
+	if receiver and receiver.tuft_map and DisplayServer.get_name()!="headless" and sample_roots==0:errors+=1
 	print("BANKS ",clusters," overlaps ",intrusions," stone ",rocks," pool ",pools," moving ",reeds," saplings ",saplings," errors ",errors)
 	quit(int(errors>0 or rocks<10 or pools<10 or saplings<20 or reeds<10))

@@ -916,7 +916,7 @@ func refresh(pos:Vector3,force=false):
 					backdrop.grasses.attach(key,flora.viewer,near[key],state[3] if state.size()>3 else {})
 				elif state.size()>3:flora.viewer.attach_cover(near[key],state[3])
 				if flora.viewer and flora.viewer.tuft_map:
-					flora.viewer.imprint(key,state[3] if state.size()>3 else {},state[0].get(17,[]))
+					flora.viewer.imprint(key,state[3] if state.size()>3 else {},state[0].get(17,[]),self)
 				if nature_layer!=0:set_floor_layer(near[key])
 				pending.erase(key)
 		if not force and Time.get_ticks_usec()-start>=allowance:break

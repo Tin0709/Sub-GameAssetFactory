@@ -1178,7 +1178,7 @@ func imprint_shrub(pixels:PackedByteArray,stride:int,key:Vector2i,buf:PackedFloa
 				pixels[slot+1]=50+row*3+col
 				slot+=stride
 
-func imprint(key:Vector2i,cards:Dictionary,rushes:Array=[]):
+func imprint(key:Vector2i,cards:Dictionary,rushes:Array=[],terrain=null):
 	var pixels:=PackedByteArray()
 	var stride:=4 if print_flowers else 2
 	pixels.resize(2500*stride)
@@ -1214,6 +1214,7 @@ func imprint(key:Vector2i,cards:Dictionary,rushes:Array=[]):
 	# Water owns no grass cards. Keep its 1/16 m reed centres in the same
 	# streamed page, including its owner byte for fast-travel rejection.
 	for rush:Transform3D in rushes:
+		if not terrain or terrain.kind(rush.origin.x,rush.origin.z)!=4:continue
 		var x:=floori(16.*(rush.origin.x-key.x))
 		var z:=floori(16.*(rush.origin.z-key.y))
 		if x<0 or z<0 or x>=800 or z>=800:continue
