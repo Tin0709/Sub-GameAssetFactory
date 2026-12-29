@@ -94,6 +94,8 @@ func fit():
 		preload("bowen_keepsakes.gd").fit(self)
 	elif address.begins_with("Oak-") and address!="Oak-1":
 		preload("oak_keepsakes.gd").fit(self)
+	elif address.begins_with("Mill-"):
+		preload("mill_keepsakes.gd").fit(self)
 
 func finish()->void:
 	preload("house_floor.gd").attach(self)
