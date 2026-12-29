@@ -649,6 +649,8 @@ func camp_cell(key:Vector2i)->bool:
 	return key.x in [800,850] and key.y in [400,450,500] and map.survey.has("camp_trail")
 
 func camp_clear(x:float,z:float,gap:float)->bool:
+	if z>=452. and z<487.:
+		return (absf(x-857.5)<4.15+gap and absf(z-469.5)<5.92+gap) or (absf(x-852.)<2.1+gap and absf(z-469.5)<4.26+gap)
 	if z<490.:return absf(x-845.5)<4.1+gap and absf(z-442.5)<.77+gap
 	return (absf(x-851.5)<1.75+gap and absf(z-502.5)<1.48+gap) or Vector2(x-841.5,z-510.5).length_squared()<pow(6.1+gap,2)
 
@@ -1024,6 +1026,7 @@ func seed_strip(key:Vector2i,state:Array,rows:int=10):
 			var k:int=pixels[3*idx]
 			var cut:float=0. if untended else cuts[50*j+i]/255.
 			if k==13:
+				if camp and camp_clear(x+.5,z+.5,.25):continue
 				var weight:=pixels[3*idx+2]/255.
 				if weight>0.:
 					# Separate sequence keeps surrounding foliage stable as yards change.
@@ -1107,7 +1110,7 @@ func seed_strip(key:Vector2i,state:Array,rows:int=10):
 					# Open short gaps along the same swaths as the taller fans.
 					if viewer.carpet_grade not in [1,2] and sin(x*.18+cos(z*.243))+cos(z*.133+x*.12)<-.81:continue
 					if state.size()==3:state.append({})
-					if cut<.49:viewer.understory(state[3],x,z,heights[idx],pixels[3*idx+1]%81!=0,pixels[3*idx+1])
+					if cut<.49 and not (camp and camp_clear(x+.5,z+.5,.25)):viewer.understory(state[3],x,z,heights[idx],pixels[3*idx+1]%81!=0,pixels[3*idx+1])
 				continue
 			var y:=heights[idx]
 			var p:=Vector3(x+(.45 if row else .23+rng.randf()*.54),y,z+.24+rng.randf()*.52)

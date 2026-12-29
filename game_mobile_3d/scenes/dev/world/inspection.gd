@@ -115,6 +115,10 @@ func wild_view(w,key):
 	return [v[0],y+v[4],v[1],v[2],y+v[5],v[3]]
 
 const SCOUT={
+	"lodge_front":[845.5,469.5,857.5,469.5,23.],
+	"lodge_side":[849.5,459.5,857.5,469.5,22.],
+	"lodge_back":[872.5,471.5,857.5,469.5,23.],
+	"lodge_trail":[841.5,467.5,857.5,469.5,21.],
 	"pine_arrival":[836.5,429.5,845.5,442.5,18.],
 	"pine_gate":[845.5,435.5,845.5,442.5,24.],
 	"pine_path":[842.5,458.5,840.5,472.5,22.],
@@ -3776,8 +3780,10 @@ func measure(w,path):
 		if "sprint" in w.args:shots=["travel","boost"]
 		if "narrow" in w.args:w.valley.frame_budget_usec=640
 		var crop_test="corn_foot_cost" in w.args and w.mode=="World"
-		var scout_test=("camp_cost" in w.args or "willow_cost" in w.args or "quarry_cost" in w.args or "parts_cost" in w.args or "scale_cost" in w.args) and w.mode=="World"
+		var scout_test=("lodge_cost" in w.args or "camp_cost" in w.args or "willow_cost" in w.args or "quarry_cost" in w.args or "parts_cost" in w.args or "scale_cost" in w.args) and w.mode=="World"
 		if scout_test:shots=["east_gate","east_cut","east_bluff","pit_air"]
+		if scout_test and "lodge_cost" in w.args:
+			shots=["lodge_front","lodge_side","lodge_back","lodge_trail"]
 		if scout_test and "camp_cost" in w.args:
 			shots=["pine_gate","pine_path","pine_ring","pine_table"]
 		if scout_test and "willow_cost" in w.args:

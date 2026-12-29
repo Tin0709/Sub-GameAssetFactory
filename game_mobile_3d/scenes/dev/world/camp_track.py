@@ -5,9 +5,8 @@ from scipy.spatial import cKDTree
 
 
 def grade(x,z,h,mat,x0,z0):
-    # Follow the existing half-step contours. Only the gate, fire circle
-    # and table need earthwork. The old Hemlock trail remains untouched.
-    sl=np.s_[427-z0:526-z0,821-x0:862-x0]
+    # Follow the existing half-step contours outside the gathering areas.
+    sl=np.s_[427-z0:526-z0,821-x0:870-x0]
     X,Z,Y,K=x[sl],z[sl],h[sl],mat[sl]
     turf=K<=2
     def apron(cx,cz,rx,rz):
@@ -22,6 +21,14 @@ def grade(x,z,h,mat,x0,z0):
         w=1.-edge[nearby]/5.
         Y[nearby]+=(level-Y[nearby])*w*w*(3.-2.*w)
         Y[edge==0]=level
+
+    # Keep the west porch level with the bunk room. Ease the uphill cut
+    # and downhill fill by allowing one half-step per two metres of run.
+    lodge=np.minimum(apron(857.5,469.5,4.,6.),apron(851.5,469.5,2.,4.))
+    assert turf[lodge==0].all()
+    bank=turf & (lodge<7.)
+    rise=.25*lodge[bank]
+    Y[bank]=np.clip(Y[bank],6.-rise,6.+rise)
 
     # Monotone southward progression. The repeated easting leaves a
     # straight approach between the gate posts, with no spline overshoot.
@@ -43,6 +50,10 @@ def grade(x,z,h,mat,x0,z0):
         t=np.clip(((X-a[0])*dx+(Z-a[1])*dz)/(dx*dx+dz*dz),0.,1.)
         gravel |= np.hypot(X-a[0]-t*dx,Z-a[1]-t*dz)<.95
     gravel |= np.hypot((X-851.5)*.81,Z-502.5)<2.05
+    # Ease into the porch facing west with two cells of tread per column.
+    turn=np.clip((X-841.5)/8.,0.,1.)
+    centre=467.5+2.*turn*turn*(3.-2.*turn)
+    gravel |= (X>=841.5)&(X<=852.5)&(Z>=centre-1.)&(Z<centre+1.)
     K[turf & (tread|worn|gravel)]=9
 
     # Keep the final step close to one metre, including the ring centre.
