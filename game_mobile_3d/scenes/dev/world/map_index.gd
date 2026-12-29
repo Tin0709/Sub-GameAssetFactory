@@ -5,7 +5,8 @@ const CHAPTERS=[
 	["Main Street",-21,19,8.],["Church Hill",24,56,10.],
 	["Elm & Laurel",-156,134,5.],["Holloway Farm",188,-1,6.],
 	["Pine Knob",-211,-427,4.],["Mill Bridge",652,39,8.],
-	["West Pond",-483,328,5.],["Oxbow Lane",404,302,6.]]
+	["West Pond",-483,328,5.],["Oxbow Lane",404,302,6.],
+	["Camp Hemlock",760,470,6.]]
 const INK=Color("122a2a")
 const WELL=Color("0d2223")
 const IVORY=Color("f4edd9")
@@ -27,7 +28,7 @@ static func paint(c,rect,screen,regions):
 	if rect.end.y<screen.y:c.draw_rect(Rect2(0,rect.end.y,screen.x,screen.y-rect.end.y),INK)
 	c.draw_rect(rect.grow(1.),Color("566354"),false,2.)
 	if screen.y<560 or c.w.atlas_zoom>1.04:return
-	var height=clampf((screen.y-294.)/8.,33.,49.)
+	var height=clampf((screen.y-294.)/CHAPTERS.size(),29.,49.)
 	var top=maxf(153.,screen.y*.249)
 	if left>148:
 		var x=clampf(left*.09,11.,36.)

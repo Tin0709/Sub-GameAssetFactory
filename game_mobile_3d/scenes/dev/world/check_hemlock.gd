@@ -1,10 +1,9 @@
 extends "check_glade.gd"
 ## High Meadow ford to the east woods. Use -- cells for just the survey
 ## and the generated stands. The default adds a continuous Jade round trip.
-const FORD=[
-	Vector2(665.5,390.5),Vector2(675.5,390.5),Vector2(682.5,390.5),
-	Vector2(688.5,391.5),Vector2(691.5,391.5),Vector2(697.5,391.5)]
-const END_X=826
+const Hemlock=preload("hemlock_path.gd")
+const FORD=Hemlock.FORD
+const END_X=Hemlock.END_X
 
 func run():
 	change_scene_to_file("res://scenes/dev/world/World.tscn")
@@ -77,32 +76,7 @@ func check_ford(v):
 	return ok
 
 func soil_line(v):
-	# The narrow walking path is absent from survey.lanes. Take the last
-	# row above the wide ford apron, then follow the actual raster. Where
-	# the shoulder widens, aim halfway between the two grass edges.
-	var path=[FORD.back(),Vector2(700.5,393.5),Vector2(701.5,393.5)]
-	for x in range(702,END_X+1):
-		var rows=[]
-		for z in range(394,435):
-			if v.kind(x,z)==9:rows.append(z)
-		if rows.is_empty() or rows.size()>3 or rows.back()-rows.front()+1!=rows.size():
-			print("HEMLOCK missing or split dirt at x ",x," rows ",rows)
-			return []
-		# A shoulder can widen on the outside of a turn. Keep walking
-		# on dry soil instead of following the new edge out and back.
-		var mid=(rows.front()+rows.back()+1)*.5
-		var prev=path.back().y
-		var next=Vector2(x+.5,clampf(mid,prev-1.,prev+1.))
-		if next.y<rows.front()+.5 or next.y>rows.back()+.5:
-			print("HEMLOCK lost trail ",path.back()," to ",next)
-			return []
-		path.append(next)
-	for p in path:
-		if v.kind(p.x,p.y)!=9:
-			print("HEMLOCK missing dry approach ",p)
-			return []
-	print("HEMLOCK path ",path.front()," to ",path.back()," stations ",path.size())
-	return path
+	return Hemlock.soil_line(v)
 
 func check_verge(v,path):
 	var nearest=INF

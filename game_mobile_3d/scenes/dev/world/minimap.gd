@@ -35,7 +35,12 @@ static func has_station(plan):
 static func has_clinic(plan):
 	return plan.community!=null and Lots.rebuilt()
 
+var camp_routes=[]
+const Bridge=preload("swing.gd")
+
 static func destination(title):
+	if title.begins_with("Camp Hemlock · "):return title.get_slice(" · ",1)
+	if title.begins_with("Camp-"):return title.get_slice(" · ",2)
 	var key=title.get_slice(" · ",0)
 	return SHORT_NAMES.get(key,key)
 
@@ -53,6 +58,7 @@ var jade=Vector2.INF
 
 func setup(w):
 	world=w
+	if w.mode=="World":camp_routes=preload("hemlock_path.gd").routes(w.valley)
 	var frame=Panel.new()
 	add_child(frame)
 	var bg=w.field()
@@ -153,6 +159,7 @@ func area_name():
 			title=row[0]+"  ·  "+(SHORT_NAMES.get(row[0],b.spec[0]) if room=="Sân" else room)
 			nearest=d
 		if title=="" and world.mode=="World":
+			if world.valley.redbud and Bridge.floor_at(location.x,location.y,-INF)>-INF:title="Cầu Redbud"
 			var district=world.street.plan
 			if district.clinic and not has_clinic(district):
 				var relative=district.clinic.to_local(Vector3(location.x,0.,location.y))
@@ -235,7 +242,20 @@ func roof(at,extent,angle=0.):
 	streets.draw_rect(Rect2(-extent*.5,extent),Color("493d32"))
 	streets.draw_rect(Rect2(-extent*.5,extent).grow(-1.),Color("c68558"))
 
-static func paint_trail(canvas,survey,offset,scale_m):
+static func paint_trail(canvas,survey,offset,scale_m,camp_routes):
+	var project=Transform2D(0.,Vector2.ONE*scale_m,0.,offset)
+	for path in camp_routes:
+		var points=project*path
+		canvas.draw_polyline(points,Color("372c21d0"),3.,true)
+		canvas.draw_polyline(points,GOLD,1.4,true)
+	if camp_routes.size()==3:
+		var approach=camp_routes.back()
+		var a=project*approach[3]
+		var b=project*approach[4]
+		var normal=(b-a).normalized().orthogonal()*3.5
+		canvas.draw_line(a,b,INK,5.,true)
+		canvas.draw_line(a,b,IVORY,2.6,true)
+		for pt in [a,b]:canvas.draw_line(pt-normal,pt+normal,IVORY,2.,true)
 	for packed in survey.get("lanes",[]):
 		var xy=PackedVector2Array()
 		for i in range(0,packed.size(),2):
@@ -323,7 +343,7 @@ func paint_streets():
 	for pass_id in 2:
 		for r in roads:
 			streets.draw_line(r[0],r[1],INK if pass_id==0 else IVORY,r[2]+(1. if pass_id==0 else 0.))
-	paint_trail(streets,world.valley.survey,Vector2.ZERO,1.)
+	paint_trail(streets,world.valley.survey,Vector2.ZERO,1.,camp_routes)
 	for r in plan.map_roofs:roof(r[0],r[1],r[2])
 	for yard in plan.yards:
 		var spec=Lots.recipe(yard[0])

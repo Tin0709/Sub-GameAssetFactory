@@ -10,11 +10,7 @@ func run():
 	if trail.is_empty() or not v.survey.has("camp_trail"):
 		quit(1)
 		return
-	for x in range(827,841):
-		for z in range(426,434):
-			if v.kind(x,z)==9:
-				trail.append(Vector2(x+.5,z+.5))
-				break
+	Hemlock.to_gate(v,trail)
 	for pair in v.survey.camp_trail:
 		var p=Vector2(pair[0],pair[1])
 		if v.kind(p.x,p.y)!=9 or trail.back().distance_to(p)>2.1:

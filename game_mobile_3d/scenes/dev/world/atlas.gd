@@ -17,6 +17,7 @@ const SHORT={"Briar Run Hardwoods":"Briar Run","West Pond Fishing Club":"Fishing
 	"Miller & Sons Hardware":"Miller’s","Hollow Creek Pharmacy":"Pharmacy","Moonlight Video":"Video"}
 
 func priority(key):
+	if key.begins_with("Camp Hemlock · "):return 0
 	if key in ROADS:return 3
 	if Nav.SHORT_NAMES.has(key.get_slice(" · ",0)):return 0
 	if w.fronts.has(key) and not preload("homestead.gd").CIVIC.has(key.get_slice(" · ",0)):return 2
@@ -87,6 +88,7 @@ func _draw():
 		var industrial=Nav.has_station(w.street.plan)
 		if w.atlas_zoom<1.8:
 			pins=pins.filter(func(a):return a[0] not in ["Main St · Church","Mill Green","Clinic","Laurel","Elm Street","Holloway Pond"])
+			if w.valley.survey.has("camp_trail"):pins.append(["Camp Hemlock",841.,470.])
 			if industrial:pins.append(["Sycamore Valley",-768.,-99.5])
 			if medical:pins.append(["Community Clinic",-150.,-6.36])
 		else:
@@ -96,12 +98,16 @@ func _draw():
 				var point=w.PLACES[key]
 				var address=key.get_slice(" · ",0)
 				if medical and key=="Creek Clinic":continue
-				if Nav.SHORT_NAMES.has(address):
+				if address.begins_with("Camp-"):
+					if layer!=0 or w.atlas_zoom<4.:continue
+				elif Nav.SHORT_NAMES.has(address):
 					if address=="Mill-M" and not medical:continue
 					if address.begins_with("SV-") and not industrial:continue
 					if address in ["SV-C","SV-Y"] and w.atlas_zoom<5.:continue
-				elif w.fronts.has(key):
+				elif w.fronts.has(key) and address!="Camp Hemlock":
 					if not preload("homestead.gd").CIVIC.has(address) and (layer!=0 or w.atlas_zoom<4.):continue
+				elif address=="Camp Hemlock":
+					if key.ends_with("Bếp lửa") and w.atlas_zoom<4.:continue
 				elif key in ROW:
 					if w.atlas_zoom<6.:continue
 				elif key=="Main Street" and w.atlas_zoom>=6.:continue
@@ -112,7 +118,7 @@ func _draw():
 			pins=groups[0]+groups[1]+groups[2]+groups[3]+pins
 	if layer==2:pins=[]
 	elif w.atlas_zoom>=1.8 and w.mode=="World":
-		preload("minimap.gd").paint_trail(self,w.valley.survey,base,scale)
+		preload("minimap.gd").paint_trail(self,w.valley.survey,base,scale,w.minimap.camp_routes)
 	if layer!=2 and w.mode=="World" and w.street.plan.outbreak.visible:
 		var nav=preload("minimap.gd")
 		used.append_array(nav.barriers(self,w,base,scale,usable,1.))
@@ -142,11 +148,13 @@ func _draw():
 		if end.distance_to(jade)>1.:draw_dashed_line(jade,end,Color("ff9979"),2.,8.,true,true)
 	var tooltip=""
 	var detailed=w.mode=="World" and w.atlas_zoom>=1.8
+	if w.mode=="World" and not detailed:
+		# Keep the main east-west artery legible even among dense town labels.
+		used.append(Rect2(0,base.y+24.*scale-3.,screen.x,6.))
 	var dots={}
-	if detailed:
-		for a in pins:
-			var point=base+Vector2(a[1],a[2])*scale
-			if usable.has_point(point):used.append(Rect2(point-Vector2(5,5),Vector2(10,10)))
+	for a in pins:
+		var point=base+Vector2(a[1],a[2])*scale
+		if usable.has_point(point):used.append(Rect2(point-Vector2(5,5),Vector2(10,10)))
 	for a in pins:
 		var anchor=Vector2(a[1],a[2])
 		var pt=base+anchor*scale
@@ -163,7 +171,7 @@ func _draw():
 				tone=Color("a5dce5")
 			elif a[0] in w.PLACES:
 				tone=Index.GOLD
-				if Nav.SHORT_NAMES.has(title.get_slice(" · ",0)):title=Nav.destination(title)
+				if title.begins_with("Camp-") or Nav.SHORT_NAMES.has(title.get_slice(" · ",0)):title=Nav.destination(title)
 				elif w.fronts.has(title):title=title.get_slice(" · ",1)
 				title=SHORT.get(title,title)
 			if active==a[0]:bg=Index.IVORY;tone=Index.INK
@@ -171,7 +179,11 @@ func _draw():
 		var extent=font.get_string_size(title,HORIZONTAL_ALIGNMENT_LEFT,-1,f)+Vector2(12,4)
 		var slot=Rect2()
 		var spacing=34. if minf(jade.distance_to(pt),eye.distance_to(pt))<19. else 18.
-		for side in [Vector2(-.5,-1.),Vector2(-.5,0.),Vector2(0.,-.5),Vector2(-1.,-.5),Vector2(-1.,-1.),Vector2(0.,0.)]:
+		var sides=[Vector2(-.5,-1.),Vector2(-.5,0.),Vector2(0.,-.5),Vector2(-1.,-.5),Vector2(-1.,-1.),Vector2(0.,0.)]
+		if not detailed:
+			sides.append(Vector2(-.85,-1.5))
+			sides.append_array([Vector2(0.,-1.),Vector2(-1.,0.),Vector2(-.5,-1.5),Vector2(-.5,.5)])
+		for side in sides:
 			var r=Rect2(pt+side*extent+(side+Vector2.ONE*.5)*spacing,extent)
 			if not usable.encloses(r):continue
 			if used.any(func(prev):return prev.grow(3).intersects(r)):continue

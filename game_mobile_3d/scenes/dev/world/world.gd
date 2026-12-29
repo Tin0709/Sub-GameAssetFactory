@@ -655,7 +655,7 @@ func fit_hud():
 func _unhandled_input(e):
 	if manual:return
 	if e is InputEventKey and e.pressed and not e.echo:
-		if lens_id==4 and e.keycode>=KEY_1 and e.keycode<=KEY_8:
+		if lens_id==4 and e.keycode>=KEY_1 and e.keycode<=KEY_9:
 			labels.chapter(e.keycode-KEY_1)
 			return
 		match e.keycode:
@@ -862,7 +862,7 @@ func _process(dt):
 		elif lens_id==3:hint="WASD   Ctrl tăng tốc   /   J đưa Jade tới đây   M bản đồ   Esc về Jade"
 		elif lens_id==4:
 			hint="Vàng · Jade   /   Xanh · Camera" if before_map in [2,3] else "Vàng · Jade"
-			hint+="   /   Lăn zoom · Kéo phải · 1–8 khu · Home toàn vùng · L %s · Nhấp đến · Shift + nhấp ghim · X xóa · M về"%["tất cả","địa danh","ẩn nhãn"][labels.layer]
+			hint+="   /   Lăn zoom · Kéo phải · 1–9 khu · Home toàn vùng · L %s · Nhấp đến · Shift + nhấp ghim · X xóa · M về"%["tất cả","địa danh","ẩn nhãn"][labels.layer]
 		if lens_id!=4 and minimap.is_visible_in_tree():minimap.area_name()
 		if mode=="World" and lens_id!=4:
 			hint+="   /   V "+["Thiên nhiên","Ẩn lớp sát đất","Nền trống · vẫn có va chạm"][valley.nature_layer]

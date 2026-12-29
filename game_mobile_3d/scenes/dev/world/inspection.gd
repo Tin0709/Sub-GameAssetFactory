@@ -1162,6 +1162,31 @@ const GREEN_WALK={
 func run(w,path):
 	await wait_frames(14)
 	w.get_node("Interface").hide()
+	if "red_chart" in w.args:
+		w.get_node("Interface").show()
+		w.teleport(745.,565.)
+		w.set_camera(4)
+		await snap(w,path,"county")
+		var key=InputEventKey.new()
+		key.keycode=KEY_9
+		key.pressed=true
+		w._unhandled_input(key)
+		await snap(w,path,"camp")
+		w.labels.layer=1
+		await snap(w,path,"landmarks")
+		var bridge="Camp Hemlock · Cầu Redbud"
+		assert(w.labels.names.values().has(bridge)==w.valley.redbud)
+		for title in w.labels.names.values():assert(not title.begins_with("Camp-"))
+		w.labels.layer=2
+		await snap(w,path,"clean")
+		w.teleport(770.,540.)
+		await snap(w,path,"deck")
+		if w.valley.redbud:
+			assert(w.minimap.vicinity.text=="Cầu Redbud")
+			w.mark_route(Vector2(696.5,455.5),"Camp Hemlock · Bến canoe")
+			await snap(w,path,"pinned")
+			assert(w.minimap.vicinity.text.begins_with("Bến canoe"))
+		return
 	if "rim_probe" in w.args or "tread_probe" in w.args:
 		await preload("rim_probe.gd").new().run(self,w,path)
 		return
