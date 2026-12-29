@@ -298,6 +298,14 @@ func pose(w,entry):
 	w.street.pitch=-asin(diff.normalized().y)
 	w.valley.refresh(w.fly,true)
 const MILL_BLOCK={
+	"hp_close":[272.4,1.61,71.6,274.4,.76,73.95],
+	"hp_from":[275.5,2.14,68.5,274.4,.71,73.95],
+	"hp_return":[279.2,1.7,77.3,274.4,.45,73.95],
+	"hp_jade":[273.,0.,72.5],
+	"hp_hose":[277.,.25,79.5,274.8,.45,74.5],
+	"hp_top":[269.,10.,68.,274.5,0.,74.5],
+	"hp_service":[275.8,0.,73.1],
+	"hp_side":[269.,1.81,75.,274.5,.58,74.],
 	"hp_air":[248.,35.,57.,281.,0.,89.],
 	"hp_gate":[266.,0.,75.],
 	"hp_bank":[268.,2.3,74.,280.,-.6,85.],
@@ -4167,6 +4175,7 @@ func measure(w,path):
 			if "drill_cost" in w.args:shots=["drill_lane","drill_jade","drill_hill"]
 			if "split_pair" in w.args:shots=["slab_foot","slab_side","slab_turn"]
 			if "hill_cost" in w.args:shots=["bolt_sky","bolt_shelf","bolt_jade","hill_road","hill_shop","hill_town"]
+			if "hp_cost" in w.args:shots=["hp_jade","hp_air","hp_gate","hp_close"]
 			if "span_cost" in w.args:shots=["span_zoom","span_walk","span_night"]
 			if "flint_cost" in w.args:shots=["flint_low","flint_turn","flint_foot","flint_close"]
 			if "bolt_cost" in w.args:shots=["bolt_peak","bolt_jade","bolt_sky","bolt_front"]
