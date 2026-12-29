@@ -175,6 +175,7 @@ func build_lot(id:String,defer_fit:=false):
 	build_entry()
 	if defer_fit and deck_shelter.w>0. and not upper and "local_shell" not in OS.get_cmdline_user_args():
 		mark_shell()
+	facade_ranges.clear()
 	build_wing()
 	age_lot()
 	# Workbench can switch each layer independently, even on empty lots.
@@ -410,17 +411,30 @@ var shell_ready:=false
 var shell_open:=false
 var shell_amount:=0.
 
+var facade_ranges:=[]
+
+func envelope(front:Array,rear:Array,left:Array,right:Array)->void:
+	var starts={}
+	for key in batches.get("walls",{}):starts[key]=batches.walls[key].size()
+	super.envelope(front,rear,left,right)
+	# Record only the exterior assembly, including inset curtains and doors.
+	# Later room partitions can share this batch without sharing its reveal.
+	for key in batches.get("walls",{}):
+		facade_ranges.append([key,starts.get(key,0),batches.walls[key].size()])
+
 func mark_shell():
-	# Mark complete parts before batching. Keep floors, partitions and later
-	# furniture independent. Bit 16 leaves the kit's print and roof bits intact.
-	for group in ["walls","outside"]:
-		for parts in batches.get(group,{}).values():
-			for i in range(0,parts.size(),3):
-				var at:Vector3=parts[i].origin
-				if at.y<.065:continue
-				if group=="walls" and absf(at.x)<width-.21 and absf(at.z)<depth-.21:continue
-				parts[i+2].a+=16.
+	if facade_ranges.is_empty():return
+	for span in facade_ranges:
+		mark_parts(batches.walls[span[0]],span[1],span[2])
+	for parts in batches.get("outside",{}).values():
+		mark_parts(parts,0,parts.size())
 	shell_ready=true
+
+func mark_parts(parts:Array,start:int,end:int):
+	# Preserve flush boards and floor slabs. Bit 16 leaves the kit's
+	# vertical print and roof flags intact.
+	for i in range(start,end,3):
+		if parts[i].origin.y>.065:parts[i+2].a+=16.
 
 func observe(loc:Vector3,follow:bool,force:bool,inspect_lower:bool,dist:float,close:bool,eye:Vector3)->void:
 	super.observe(loc,follow,force,inspect_lower,dist,close,eye)
