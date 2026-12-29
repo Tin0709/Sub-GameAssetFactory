@@ -298,6 +298,7 @@ func pose(w,entry):
 	w.street.pitch=-asin(diff.normalized().y)
 	w.valley.refresh(w.fly,true)
 const MILL_BLOCK={
+	"flint_near":[438.5,0.,-500.5],
 	"flint_west":[440.,0.,-501.],
 	"flint_east":[425.45,0.,-519.5],
 	"flint_low":[415.,19.95,-462.,416.5,20.,-468.],
