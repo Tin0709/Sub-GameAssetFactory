@@ -65,9 +65,12 @@ func air_choice(index:int):
 	set_hour(lighting.minutes)
 	tick=1.
 
+var terrain_sight
+var restore_culling=false
 var fly_fov=59.
 var meter=preload("valley_meter.gd").new()
 func _exit_tree():
+	if restore_culling:get_viewport().use_occlusion_culling=false
 	if look:look.close()
 	meter.close()
 	if camera:
@@ -105,7 +108,15 @@ func _ready():
 			return
 	valley.cover_profile=meadow_profile if mode=="World" else null
 	valley.setup(mode)
+	if mode=="World" and "ridge_screen" in args:
+		restore_culling=not get_viewport().use_occlusion_culling
+		preload("ridge_screen.gd").install(valley)
+		get_viewport().use_occlusion_culling=true
 	street.prepare(self)
+	if mode=="World" and DisplayServer.get_name()!="headless" and "open_sight" not in args and "ridge_screen" not in args:
+		terrain_sight=preload("valley_sight.gd").new()
+		terrain_sight.build(valley,street.plan)
+		terrain_sight.trace="reach_load" in args
 	if mode=="World" and street.player and step_fit>0. and "smooth_capsule" not in args:
 		step_support=preload("res://scripts/stepped_pose_support.gd").new()
 		step_support.setup(street.player,step_surface,step_fit)
@@ -817,6 +828,7 @@ func _process(dt):
 			camera.transform=Transform3D(Basis(Vector3.RIGHT,-PI/2.),fly+Vector3.UP*(840. if lens_id==4 else 175.))
 			if lens_id==4:labels.sync()
 		street.update_cover()
+	if terrain_sight:terrain_sight.update(camera)
 	if lens_id!=4:
 		valley.refresh(focus,false,lens_id<2)
 		if minimap.is_visible_in_tree():minimap.track(focus,camera.global_basis.z)

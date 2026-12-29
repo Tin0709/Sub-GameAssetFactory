@@ -1600,15 +1600,23 @@ func run(w,path):
 		# disable collision or change the survey to isolate a render layer.
 		var port=w.get_viewport()
 		var flora=w.valley.flora
-		for tag in ["pine","rise","hardwood","pasture"]:
-			pose(w,treeline(w,tag))
-			w.set_hour(720)
+		var study="reach_load" in w.args
+		for tag in (["grist_stream","grist_walk","grist_air","grist_jade"] if study else ["pine","rise","hardwood","pasture"]):
+			if study:mill_camera(w,tag)
+			else:pose(w,treeline(w,tag))
+			w.set_hour(930 if study else 720)
 			await wait_frames(60)
 			var private_stands=[]
 			if flora.viewer:
 				for b in flora.viewer.batches_by_tree:
 					if b.material_override:private_stands.append(b)
-			for level in ["all","grass_out","local_out","stands_out","all_out","terrain_out","lots_out","core_out"]:
+			var phases=["all","grass_out","local_out","stands_out","all_out","terrain_out","lots_out","core_out"]
+			if study:
+				phases.insert(4,"skyline_out")
+				phases.insert(5,"border_out")
+			for level in phases:
+				if level=="skyline_out":flora.overview.hide()
+				if level=="border_out" and w.valley.backdrop:w.valley.backdrop.hide()
 				if level=="grass_out":w.valley.show_nature(1)
 				if level=="local_out":
 					for b in private_stands:b.hide()
@@ -1625,6 +1633,9 @@ func run(w,path):
 					for attr in [Viewport.RENDER_INFO_DRAW_CALLS_IN_FRAME,Viewport.RENDER_INFO_PRIMITIVES_IN_FRAME]:
 						values.append(port.get_render_info(group,attr))
 				print("TREES ",tag," ",level," ",values)
+			if study:
+				flora.overview.visible=w.lens_id!=0
+				if w.valley.backdrop:w.valley.backdrop.visible=w.lens_id<3
 			w.street.plan.show()
 			for row in w.street.plan.yards:row[2].show()
 			w.valley.show()
@@ -3968,6 +3979,8 @@ func measure(w,path):
 		if "curb_speed" in w.args:shots=["post","walk","high","cross","mail"]
 		if "mill_cost" in w.args:
 			shots=["corner","rear","parking","front","walk","bay"]
+			if "ridge_flight" in w.args:shots=["grist_stream","grist_walk"]
+			if "ridge_cost" in w.args:shots=["grist_stream","grist_walk","grist_air","grist_jade","rake_side","swing_creek","pit_face","street_ref","rake_meadow"]
 			if "grist_cost" in w.args:shots=["grist_air","grist_stream","grist_walk","grist_jade"]
 			if "rake_cost" in w.args:shots=["rake_road","rake_side","rake_meadow","rake_jade"]
 			if "swing_cost" in w.args:shots=["swing_air","swing_creek","swing_gate","swing_toe","swing_camp"]
@@ -4228,6 +4241,10 @@ func measure(w,path):
 					w.fly=track[a].lerp(track[a+1],t-a)
 					var tangent=track[mini(a+15,track.size()-1)]-track[maxi(0,a-6)]
 					w.street.orbit=atan2(-tangent.x,-tangent.z)
+				if "ridge_flight" in w.args:
+					# From rest to Ctrl speed, then hold still again.
+					if i>=50 and i<250:
+						w.fly.x+=.467 if key=="grist_stream" else .036
 				if key=="travel":w.fly.x+=.72
 				if key=="maize_flight":w.fly.x=168.+i*.91
 				if key=="drill_turn":w.street.orbit=.39+i*TAU/300.
