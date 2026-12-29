@@ -113,6 +113,14 @@ func check_pool_hours(w)->int:
 			for m in mats:
 				if m==w.valley.mat or m==w.valley.park:
 					if m.get_shader_parameter("filter_crest")!=filtered:errors+=1
+					if m.shader.code.contains("#define HOMESTEAD"):
+						var widths=m.get_shader_parameter("jetty_width")
+						if widths!=null and widths.x>0.:
+							if m.get_shader_parameter("mirror_dock")!=("flat_dock" not in args):errors+=1
+							var rows=m.get_shader_parameter("jetty_rows")
+							var piles=preload("pond_walk.gd").PILES
+							for j in 4:
+								if absf(rows[j]-piles[j][1])>.001 or absf(widths[j>>1]-piles[j][0])>.001:errors+=1
 					if m.get_shader_parameter("ford_glaze")!=(1. if glaze else 0.):errors+=1
 				if m.get_shader_parameter("travelling_ripples")!=travel:errors+=1
 				var weight=m.get_shader_parameter("pool_night")

@@ -858,6 +858,12 @@ func mill_camera(w,key):
 	else:
 		pose(w,view)
 		w.fly_fov=32. if key in ["warehouse","mill_rise","street_ref"] else 50. if key=="northbank" else 59.
+const DOCK={
+	"pilings":[-478.,-1.67,324.8,-475.8,-1.95,322.6],
+	"landing":[-479.,-1.47,319.3,-474.2,-1.85,318.6],
+	"strand":[-481.,-1.65,320.,-478.6,-1.77,315.],
+	"planks":[-477.,4.4,326.,-474.,-1.7,321.],
+}
 const STILL={
 	"pier":[-474.,-.04,322.47,-482.,-.92,349.],
 	"millrun":[657.,2.97,24.,651.,-2.55,8.],
@@ -1207,10 +1213,6 @@ func run(w,path):
 		return
 	if "waterline" in w.args:
 		var cameras={"lip":[653.48,-2.79,-17.,653.06,-3.32,-20.],
-			"pilings":[-478.,-1.67,324.8,-475.8,-1.95,322.6],
-			"landing":[-479.,-1.47,319.3,-474.2,-1.85,318.6],
-			"strand":[-481.,-1.65,320.,-478.6,-1.77,315.],
-			"planks":[-477.,4.4,326.,-474.,-1.7,321.],
 			"sheet":[656.08,-2.32,-15.4,654.8,-3.58,-17.4],
 			"drop":[653.2,.65,-16.,653.3,-3.5,-18.],
 			"cut":[617,7.68,422,673,9.,463],"plain":[671,43,489,595,5.,427],
@@ -1218,6 +1220,7 @@ func run(w,path):
 			"shelf":[-574.1,.35,-289.4,-577.,-2.,-290.],
 			"bar":[229,3.4,-129,245,-1.3,-136],"pond":[436,18,337,401,0.,312],
 			"ford":[256,32,-90,210,-2,-138]}
+		cameras.merge(DOCK)
 		for mark in ["pier","lily","oxbow","timbers","cove","deck","reed","spill","open"]:cameras[mark]=STILL[mark]
 		if "bare_banks" in w.args:w.valley.show_nature(2)
 		if "bank_walk" in w.args:
@@ -3473,12 +3476,14 @@ func measure(w,path):
 			if "clinic_cost" in w.args:shots=["clinic_strip","clinic_entry","clinic_foot","clinic_park","sheriff_row","ambulance_canopy","ambulance_jade","green_front","green_jade","clinic_north"]
 			if "east_cost" in w.args:shots=["street_ref","pump_jade","garage_eye","post_apron","east_walk","postal_dispatch"]
 		var wire_pair="air_speed" in w.args and "wire_pair" in w.args
+		var dock_pair="dock_pair" in w.args and "poolbench" in w.args
+		if dock_pair:shots=["pilings","landing","planks","deck","open"]
 		if wire_pair:shots=["street","shop"]
 		if "sprint" in w.args:shots=["travel","boost"]
 		if "narrow" in w.args:w.valley.frame_budget_usec=640
 		if w.mode!="World":shots=["dairy","forest","farm"]
 		for key in shots:
-			var entry=[] if "mill_cost" in w.args else GREEN_WALK[key] if "park_speed" in w.args else BLUE_HOUR[key] if "lane_speed" in w.args else [] if "air_speed" in w.args else CURBS[key] if "curb_speed" in w.args else [] if fit_doors or tuft or county_edge else MILL_WALK[key] if "row_speed" in w.args else [] if ford or "timberspeed" in w.args else wild_view(w,key) if "wilds" in w.args else garden_view(w,key) if "gardenspeed" in w.args else STILL[key] if "poolbench" in w.args else MERCURY[key] if mercury else [] if "lampspeed" in w.args else SKYLINE[key] if "skyline" in w.args or "pine_ascent" in w.args else treeline(w,key) if crowns else SPOTS["town" if key=="night" else "driver" if key in ["travel","boost"] else key]
+			var entry=[] if "mill_cost" in w.args else GREEN_WALK[key] if "park_speed" in w.args else BLUE_HOUR[key] if "lane_speed" in w.args else [] if "air_speed" in w.args else CURBS[key] if "curb_speed" in w.args else [] if fit_doors or tuft or county_edge else MILL_WALK[key] if "row_speed" in w.args else [] if ford or "timberspeed" in w.args else wild_view(w,key) if "wilds" in w.args else garden_view(w,key) if "gardenspeed" in w.args else DOCK[key] if dock_pair and DOCK.has(key) else STILL[key] if "poolbench" in w.args else MERCURY[key] if mercury else [] if "lampspeed" in w.args else SKYLINE[key] if "skyline" in w.args or "pine_ascent" in w.args else treeline(w,key) if crowns else SPOTS["town" if key=="night" else "driver" if key in ["travel","boost"] else key]
 			if "mill_cost" in w.args:
 				mill_camera(w,key)
 				w.set_hour(1260 if "dark" in w.args else 930)
@@ -3551,7 +3556,7 @@ func measure(w,path):
 				pose(w,entry)
 				if "poolbench" in w.args and "pool_hours" in w.args:
 					w.set_hour({"pier":390,"lily":390,"oxbow":390,"ford":1050,"deck":480,
-						"narrows":1140,"spill":720,"open":0}.get(key,720))
+						"landing":1260,"planks":1050,"narrows":1140,"spill":720,"open":0}.get(key,720))
 				else:w.set_hour(1260 if mercury or key=="night" else 720)
 			await wait_frames(60)
 			if ford:
@@ -3566,8 +3571,8 @@ func measure(w,path):
 			# lights and visibility identical. ABBA then BAAB, 10 x 30 frames
 			# (last two windows AB). Discard the first 10 after each switch.
 			var crest_pair="crest_pair" in w.args and "poolbench" in w.args
-			var glaze_pair=crest_pair or ("ford_pair" in w.args and "poolbench" in w.args)
-			var parameter="filter_crest" if crest_pair else "ford_glaze"
+			var glaze_pair=dock_pair or crest_pair or ("ford_pair" in w.args and "poolbench" in w.args)
+			var parameter="mirror_dock" if dock_pair else "filter_crest" if crest_pair else "ford_glaze"
 			var pair=glaze_pair or ("poolbench" in w.args and "pool_pair" in w.args)
 			var pools=[]
 			if pair:
@@ -3616,7 +3621,7 @@ func measure(w,path):
 					enabled=(floori(i/30.) in [1,2,4,7,9]) != ("pool_reverse" in w.args)
 					for state in pools:
 						if glaze_pair:
-							state[0].set_shader_parameter(parameter,state[1] if enabled else (false if crest_pair else 0.))
+							state[0].set_shader_parameter(parameter,state[1] if enabled else (false if crest_pair or dock_pair else 0.))
 							continue
 						state[0].set_shader_parameter("pool_night",state[1] if enabled else 0.)
 						state[0].set_shader_parameter("jetty_width",state[2] if enabled else Vector2.ZERO)

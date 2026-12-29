@@ -27,6 +27,8 @@ static func build(p):
 	# the water response share the same dimensions and local pier axes.
 	if "dry_dock" not in OS.get_cmdline_user_args():
 		for ground in [p.terrain.mat,p.terrain.park]:
+			if ground.shader.code.contains("#define HOMESTEAD"):
+				ground.set_shader_parameter("mirror_dock","flat_dock" not in OS.get_cmdline_user_args())
 			ground.set_shader_parameter("jetty_axis",Vector4(origin.origin.x,origin.origin.z,-origin.basis.z.x,-origin.basis.z.z))
 			ground.set_shader_parameter("jetty_rows",Vector4(PILES[0][1],PILES[1][1],PILES[2][1],PILES[3][1]))
 			ground.set_shader_parameter("jetty_width",Vector2(PILES[0][0],PILES[2][0]))

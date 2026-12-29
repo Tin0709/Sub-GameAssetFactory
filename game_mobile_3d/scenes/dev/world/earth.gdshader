@@ -138,6 +138,32 @@ uniform float path_face=0.;
 uniform vec4 jetty_axis=vec4(0.);
 uniform vec4 jetty_rows=vec4(0.);
 uniform vec2 jetty_width=vec2(0.);
+uniform bool mirror_dock=false;
+// West Pond. Intersect reflected rays with the underside of the T and
+// eight short uprights in dock space. Only the first few metres resolve.
+float dock_return(vec2 rel,vec3 ray,float chop){
+   vec2 axis=jetty_axis.zw;
+   vec2 side=vec2(axis.y,-axis.x);
+   vec2 at=vec2(dot(rel,side),dot(rel,axis));
+   vec2 step_uv=vec2(dot(ray.xz,side),dot(ray.xz,axis));
+   float rise=max(.105,ray.y);
+   vec2 hit=at+step_uv*(.47/rise);
+   float neck=max(abs(hit.x)-1.08,abs(hit.y-12.168)-2.376);
+   float crossbar=max(abs(hit.x)-2.79,abs(hit.y-15.948)-1.404);
+   float occlusion=.54*(1.-smoothstep(-.09,.11,min(neck,crossbar)+.08*chop));
+   float inv=1./max(.012,dot(step_uv,step_uv));
+   vec4 dz=jetty_rows-at.y;
+   for(int j=0;j<2;j++){
+      vec4 dx=(j==0?jetty_width.xxyy:-jetty_width.xxyy)-at.x;
+      vec4 t=clamp((dx*step_uv.x+dz*step_uv.y)*inv,0.,.98/rise);
+      vec4 gap=max(abs(dx-t*step_uv.x),abs(dz-t*step_uv.y));
+      // Break up and fade the reflected tips before they hit the cap.
+      gap+=.108*smoothstep(vec4(.36),vec4(1.),t*rise)+.032*chop;
+      float near_post=min(min(gap.x,gap.y),min(gap.z,gap.w));
+      occlusion=max(occlusion,1.-smoothstep(.049,.166,near_post));
+   }
+   return occlusion;
+}
 uniform sampler2D depth_wash : filter_linear,repeat_disable;
 uniform sampler2D needle_map:filter_linear,repeat_disable;
 uniform float duff=0.;
@@ -1416,12 +1442,15 @@ void fragment(){
 #endif
       float view=1.-abs(dot(normalize(eye),n));
       if(clear_reach){
-         dye=mix(dye,vec3(.08,.196,.275),contact*(plunge_water?.96:.87));
+         vec3 bank_tint=still && wet_banks ? vec3(.15,.17,.146) : vec3(.08,.196,.275);
+         dye=mix(dye,bank_tint,contact*(plunge_water?.96:.87));
          if(quiet_water)edge_light*=smoothstep(-.43,-.015,mottled+.5*ripple);
          if(wet_banks){
             float broken=smoothstep(-.24,.18,mottled*.59+grain*.33+ripple*.45);
-            edge_light*=.49+.64*broken;
-            dye=mix(dye,vec3(.076,.235,.294),.22*contact);
+            // Sheltered water catches isolated glints, not a continuous
+            // bright contour around every squared-off bank.
+            edge_light*=still ? .04+.39*broken*broken : .49+.64*broken;
+            if(!still)dye=mix(dye,vec3(.076,.235,.294),.22*contact);
          }
          // Keep submerged gravel warmer than the channel, but let broken
          // sky ribbons cross it. Use existing bed and flow samples only.
@@ -1653,6 +1682,12 @@ void fragment(){
       }
       float sky=open_sky(ray,p);
       #ifdef HOMESTEAD
+      if(mirror_dock && still && wet_banks && jetty_width.x>0. && dot(rel,rel)<784.){
+         vec3 reflected=mix(normalize(eye)*vec3(-1.,1.,-1.),ray,.37);
+         float wood=dock_return(rel,reflected,ripple)*(1.-foam)*smoothstep(.012,.58,fresnel);
+         jetty=max(jetty,.91*wood);
+         dye*=1.-vec3(.22,.36,.41)*wood;
+      }
       sky*=1.-jetty;
 #endif
       EMISSION=river_light(ray,sky,fresnel,foam,shallow,dye);
