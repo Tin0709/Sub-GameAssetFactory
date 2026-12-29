@@ -24,8 +24,13 @@ func build(_plan,land):
 	var kit=Kit.new()
 	# Keep the lab wind, canopy occlusion, night fill, mist, cloud receiver
 	# and post-outbreak uniforms in the existing leaf_materials() path.
-	g.wheat_mat=g.corn_mat.duplicate() if g.corn_mat else ShaderMaterial.new()
-	g.wheat_mat.shader=preload("../corn.gdshader")
+	if not g.corn_mat:
+		# Keep the optional 'corn=old' control and F7 comparisons usable.
+		g.corn_models["old"]=g.herbs[7]
+		g.corn_mat=ShaderMaterial.new()
+		g.corn_mat.shader=preload("../corn.gdshader")
+		g.corn_mat.set_shader_parameter("corn_sheet",preload("../corn_kit.gd").new().paint())
+	g.wheat_mat=g.corn_mat.duplicate()
 	g.wheat_mat.set_shader_parameter("wheat",true)
 	g.wheat_mat.set_shader_parameter("corn_sheet",kit.paint())
 	for key in STEP:
