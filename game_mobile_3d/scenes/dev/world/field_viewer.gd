@@ -853,6 +853,11 @@ static func grass_family(support:int)->float:
 	if support==19:return 4.
 	return 0.
 
+# A fixed-size transform row shared by the two serial planting paths.
+# append_array copies its values, so no mutable scratch escapes to a cell.
+var reuse_row="fresh_rows" not in OS.get_cmdline_user_args()
+var fan_row=PackedFloat32Array([0.,0.,0.,0.,0.,0.,0.,0.,0.,0.,0.,0.,0.,0.,0.,0.])
+
 func tuft(groups:Dictionary,k:int,p:Vector3,s:float,yaw:float,rim:bool,profile:int,kept:=1.,grade:=0,cohort:=0,support:=-1):
 	var bits:=hash(Vector2i(floori(p.x),floori(p.z)))
 	var kind:=3+posmod(bits,6)
@@ -950,7 +955,22 @@ func tuft(groups:Dictionary,k:int,p:Vector3,s:float,yaw:float,rim:bool,profile:i
 		# remains reserved for the second atlas row. Never infer from k,
 		# which is a randomized plant role by this point.
 		var family:=grass_family(support)
-		groups[kind].append_array(PackedFloat32Array([c,0.,d,root.x,0.,leaf_height,0.,root.y,-d,0.,c,root.z,phase,socket,family,cover]))
+		if reuse_row:
+			fan_row[0]=c
+			fan_row[2]=d
+			fan_row[3]=root.x
+			fan_row[5]=leaf_height
+			fan_row[7]=root.y
+			fan_row[8]=-d
+			fan_row[10]=c
+			fan_row[11]=root.z
+			fan_row[12]=phase
+			fan_row[13]=socket
+			fan_row[14]=family
+			fan_row[15]=cover
+			groups[kind].append_array(fan_row)
+		else:
+			groups[kind].append_array(PackedFloat32Array([c,0.,d,root.x,0.,leaf_height,0.,root.y,-d,0.,c,root.z,phase,socket,family,cover]))
 	else:
 		if aligned:
 			width=maxf(extent.x,extent.z)*.96
@@ -1028,7 +1048,22 @@ func understory(groups:Dictionary,x:int,z:int,y:float,rim:bool,grade:=0):
 	if drifts and cover_profile and cover_profile.understory_response>0.:
 		var local_cover:=cover_profile.fan_cover(drift.get_noise_2d(rx,rz),belt.get_noise_2d(rx,rz),seed)
 		cover=lerpf(1.,local_cover,cover_profile.understory_response)
-	groups[kind].append_array(PackedFloat32Array([c,0.,d,rx,0.,h,0.,y-.03,-d,0.,c,rz,turn,socket,1.,cover]))
+	if reuse_row:
+		fan_row[0]=c
+		fan_row[2]=d
+		fan_row[3]=rx
+		fan_row[5]=h
+		fan_row[7]=y-.03
+		fan_row[8]=-d
+		fan_row[10]=c
+		fan_row[11]=rz
+		fan_row[12]=turn
+		fan_row[13]=socket
+		fan_row[14]=1.
+		fan_row[15]=cover
+		groups[kind].append_array(fan_row)
+	else:
+		groups[kind].append_array(PackedFloat32Array([c,0.,d,rx,0.,h,0.,y-.03,-d,0.,c,rz,turn,socket,1.,cover]))
 
 # A leaf block is a unit in both verified Plains shrubs. Reserve the
 # entire 3x3 footprint, including across streaming boundaries.

@@ -3528,6 +3528,7 @@ func measure(w,path):
 					row.append(w.valley.queue.size())
 					row.append(w.valley.flora.waiting.size())
 					row.append_array([w.valley.stand_usec*.001,w.valley.window_usec*.001])
+					if w.valley.trace_tiles:row.append_array(w.valley.phases)
 				if pair:
 					if i%30<10:continue
 					row.append(int(enabled))

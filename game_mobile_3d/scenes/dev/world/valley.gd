@@ -29,6 +29,9 @@ var flora=preload("grove.gd").new()
 var anchor=Vector2.INF
 var queue:Array=[]
 var pending={}
+# Optional flight telemetry in microseconds. No per-strip clock reads in play.
+var trace_tiles="trace_tiles" in OS.get_cmdline_user_args()
+var phases=[0,0,0,0,0,0,0]
 var last_stream=0
 var stand_usec=0
 var window_usec=0
@@ -898,24 +901,40 @@ func refresh(pos:Vector3,force=false):
 		queue.sort_custom(func(a,b):return a[0]<b[0])
 	var start=Time.get_ticks_usec()
 	window_usec=start-before-stand_usec
+	# Populate, sow, attach, imprint, join, strip count and attachment count.
+	if trace_tiles:phases.fill(0)
+	var tick=start
 	while not queue.is_empty() or not pending.is_empty():
 		if not queue.is_empty() and (queue.front()[0]<77. or pending.is_empty()):
 			populate(queue.pop_front()[1])
+			if trace_tiles:phases[0]+=Time.get_ticks_usec()-tick
 		else:
 			var key=next_cover(target)
 			var state=pending[key]
 			if state[1]<50:
 				flora.seed_strip(key,state,5 if not force and flora.viewer else 10)
+				if trace_tiles:
+					phases[1]+=Time.get_ticks_usec()-tick
+					phases[5]+=1
 			else:
 				flora.plant(near[key],state[0])
 				if backdrop and backdrop.grasses and backdrop.grasses.buffer.has(key):
 					backdrop.grasses.attach(key,flora.viewer,near[key],state[3] if state.size()>3 else {})
 				elif state.size()>3:flora.viewer.attach_cover(near[key],state[3])
+				if trace_tiles:
+					phases[2]+=Time.get_ticks_usec()-tick
+					tick=Time.get_ticks_usec()
 				if flora.viewer and flora.viewer.tuft_map:
 					flora.viewer.imprint(key,state[3] if state.size()>3 else {},state[0],self)
 				if nature_layer!=0:set_floor_layer(near[key])
 				pending.erase(key)
-		if not force and Time.get_ticks_usec()-start>=allowance:break
+				if trace_tiles:
+					phases[3]+=Time.get_ticks_usec()-tick
+					phases[6]+=1
+		if trace_tiles or not force:
+			tick=Time.get_ticks_usec()
+			if not force and tick-start>=allowance:break
 	refresh_rim()
 	if backdrop and backdrop.lip:backdrop.lip.sync()
 	last_stream=Time.get_ticks_usec()-start
+	if trace_tiles:phases[4]=last_stream-(tick-start)
