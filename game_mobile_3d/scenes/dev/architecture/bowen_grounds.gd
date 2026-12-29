@@ -36,7 +36,10 @@ func plant(kit,trees,in_world=false,house_half=Vector2.ZERO):
 	grove.surfaces=g.surfaces
 	grove.house_half=house_half
 	grove.tree(p,trees,-8.38,6.2,7.5)
+	# On this side the woodshed roof projects past the main wall.
+	grove.house_half.x+=2.64
 	grove.tree(p,trees,9.,-7.34,5.52)
+	grove.house_half=house_half
 	grove.tree(p,trees,-6.72,-11.61 if on_street else -11.97,5.)
 	grove.finish(p)
 	if on_street:_seed_exchange()
