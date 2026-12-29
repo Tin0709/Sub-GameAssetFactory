@@ -4,7 +4,7 @@ const Kit=preload("street_kit.gd")
 const Yards=preload("../world/cp14/yards.gd")
 const Garden=preload("../world/cp14/garden.gd")
 const Player=preload("../greyford_v2/jade_actor.gd")
-const Skin=preload("res://scripts/mechanic_lab_player_skin.gd")
+const JadeSkin=preload("res://scripts/mechanic_lab_player_skin.gd")
 const Shots=[
 	["Toàn sân",Vector3(0,1.,1.6),-.45,.62,39.],
 	["Mặt tiền",Vector3(0,1.65,5.),.07,.28,24.],
@@ -86,7 +86,7 @@ func open(root):
 	player.set_process_input(false)
 	player.set_process_unhandled_input(false)
 	for m in player.find_children("*","MeshInstance3D",true,false):m.hide()
-	var skin=Skin.new()
+	var skin=JadeSkin.new()
 	if player.primary_ready and skin.setup(player,"Jade"):
 		skin.show_skin(true)
 	else:
