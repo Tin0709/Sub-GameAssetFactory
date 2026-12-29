@@ -559,10 +559,11 @@ void fragment(){
     }
     if(root<.89){
        float stain=1.-smoothstep(.23,.76,root+ink.r*.48+mottled*.138);
-       float seam=1.-smoothstep(.17,.47,root+.15*ink.g);
+       // Keep contact under the square trunk corners even on bright soil.
+       float seam=1.-smoothstep(.24,.55,root+.065*ink.g);
        vec3 floor_tone=mix(vec3(.317,.369,.149),vec3(.428,.282,.157),stain);
        dye=mix(dye,paint_loam(floor_tone,ink.g),stain*detail*.87);
-       ao*=1.-detail*(.32*seam+.11*stain);
+       ao*=1.-detail*(.43*seam+.11*stain);
     }
  }
 #else
