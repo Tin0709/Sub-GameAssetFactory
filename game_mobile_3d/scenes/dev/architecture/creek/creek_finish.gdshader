@@ -205,7 +205,7 @@ void fragment(){
 				// views. Keep the midpoint fixed so zoom does not move the opening.
 				float band=player_edge*span;
 				float pixel_width=2.*abs(INV_PROJECTION_MATRIX[1][1])/VIEWPORT_SIZE.y;
-				float feather=mix(band,min(band,8.*pixel_width),shell_fade*PROJECTION_MATRIX[3][3]);
+				float feather=mix(band,min(band,16.*pixel_width),shell_fade*PROJECTION_MATRIX[3][3]);
 				float mid=inner+.5*band;
 				float fade=1.-smoothstep(mid-.5*feather,mid+.5*feather,gap/max(.001,depth));
 				float rank=threshold(FRAGCOORD.xy);
