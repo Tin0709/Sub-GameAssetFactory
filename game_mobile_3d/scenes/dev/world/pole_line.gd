@@ -7,7 +7,7 @@ const GLASS="a4bfac"
 const TAPS=[-533,-296,-164,-58,31,92,164,275,506,672,678,909]
 var spans=[]
 
-# IDs 160..164 encode the shaft and the four insulator offsets.
+# IDs 160..169 encode shaft, insulator and transformer offsets.
 func fixture(p,x,y,z,w,h,d,tint,angle:=0.,tag:=160):
 	p.box(x,y,z,w,h,d,Color(Color(tint),tag/255.),angle)
 
@@ -62,11 +62,11 @@ func beam(p,a,b,size,color):
 func transformer(p,u):
 	p.place(u.x,u.y,0.)
 	for h in [6.43,6.99]:
-		fixture(p,.205,h,0,.476,.102,.277,DARK)
-	fixture(p,.51,6.73,0,.55,.798,.55,GREY)
-	fixture(p,.51,6.73,0,.429,.789,.429,"939c94",PI/4.)
-	for h in [6.32,7.14]:fixture(p,.51,h,0,.586,.083,.586,"56615f")
+		fixture(p,.205,h,0,.476,.102,.277,DARK,0.,165)
+	fixture(p,.51,6.73,0,.55,.798,.55,GREY,0.,166)
+	fixture(p,.51,6.73,0,.429,.789,.429,"939c94",PI/4.,166)
+	for h in [6.32,7.14]:fixture(p,.51,h,0,.586,.083,.586,"56615f",0.,166)
 	for s in [-1,1]:
-		fixture(p,.51,7.257,.174*s,.115,.18,.115,GLASS)
-	fixture(p,.51,6.71,-.28,.222,.134,.019,"d3af67")
+		fixture(p,.51,7.257,.174*s,.115,.18,.115,GLASS,0.,167+int(s>0))
+	fixture(p,.51,6.71,-.28,.222,.134,.019,"d3af67",0.,169)
 	p.frame=Transform3D.IDENTITY

@@ -31,20 +31,23 @@ void vertex(){
 	cluster=0.;
 	// The overhead rig uses the same cut height as its shaft. Project
 	// the axis before trimming so insulators never float above the cut.
-	if(wire_open>=0. && COLOR.a>.625 && COLOR.a<.646 && following && preserve_shadows && !IN_SHADOW_PASS){
+	if(wire_open>=0. && COLOR.a>.625 && COLOR.a<.665 && following && preserve_shadows && !IN_SHADOW_PASS){
 		float tag=round(COLOR.a*255.)-160.;
 		vec3 axis=MODEL_MATRIX[3].xyz;
-		if(tag>0.){
+		if(tag>=5.){
+			axis.x-=tag==5. ? .205 : .51;
+			if(tag>=7.)axis.z-=tag==9. ? -.28 : (tag==7. ? -.174 : .174);
+		}else if(tag>0.){
 			float offset=mod(tag,2.)>.5 ? -.98 : .98;
 			axis.xz-=tag<3. ? vec2(offset,0.) : vec2(0.,offset);
 		}
 		vec3 centre=(VIEW_MATRIX*vec4(axis,1.)).xyz;
 		float dx=abs(centre.x);
-		if(dx<.98 && VIEW_MATRIX[1].y>.05){
+		if(dx<1.65 && VIEW_MATRIX[1].y>.05){
 			float cut=.12-sqrt(max(0.,.9604-dx*dx));
 			float rise=(cut-centre.y)/VIEW_MATRIX[1].y;
 			if(centre.z+rise*VIEW_MATRIX[1].z+eye_distance>.18)
-				cluster=max(.18,axis.y+rise);
+				cluster=mix(max(.18,axis.y+rise),8.6,smoothstep(.86,1.65,dx));
 		}
 	}
 	// Share the leaf varying with signed cross-wire coverage. The cable
@@ -82,7 +85,7 @@ void fragment(){
 			// Cap the cutoff so distant spans survive outside the player opening.
 			float end_width=min(.68,.48*length(vec2(dFdx(cluster),dFdy(cluster))));
 			if(1.-opening<=end_width || abs(cluster)>1.-opening)discard;
-		}else if(wire_open>=0. && COLOR.a>.625 && COLOR.a<.646){
+		}else if(wire_open>=0. && COLOR.a>.625 && COLOR.a<.665){
 			if(cluster>0. && world.y>cluster)discard;
 		}else if(obstructs(VERTEX,FRAGCOORD.xy))discard;
 	}
