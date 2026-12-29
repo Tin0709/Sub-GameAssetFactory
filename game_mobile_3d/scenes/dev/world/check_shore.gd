@@ -184,6 +184,6 @@ func run():
 		if errors>previous_errors:print("BANK FAULT ",tile)
 	if valley.flora.wet_stones:errors+=intrusions
 	print("REED ATLAS ",sample_pages," pages ",sample_roots," wet roots ",bank_roots," bank roots")
-	if receiver and receiver.tuft_map and DisplayServer.get_name()!="headless" and sample_roots==0:errors+=1
+	if receiver and receiver.tuft_map and DisplayServer.get_name()!="headless" and (sample_roots==0 or bank_roots==0):errors+=1
 	print("BANKS ",clusters," overlaps ",intrusions," stone ",rocks," pool ",pools," moving ",reeds," saplings ",saplings," errors ",errors)
 	quit(int(errors>0 or rocks<10 or pools<10 or saplings<20 or reeds<10))
