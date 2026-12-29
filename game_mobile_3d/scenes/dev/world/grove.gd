@@ -706,6 +706,10 @@ func canopy(key):
 					tr.basis=tr.basis.orthonormalized().scaled(Vector3.ONE*s)
 				tr.basis.y.y=clampf(s*growth,.34,1.56)
 			if east and id<2:tr=Hemlock.shape(tr)
+			# A narrow sightline down the old East Bluff cable cut. Filter
+			# after shaping so neighbouring stands keep their original seed.
+			if x>828. and x<906. and z< -290. and map.survey.has("quarry"):
+				if absf(z+326.+(x-897.)*.295)<5.+.075*(906.-x):continue
 			if k==3 and map.cover_profile and map.cover_profile.block_planting and not bank_clear(root.x,root.z):continue
 			groups[id].append(tr)
 			trunks.append(tr)

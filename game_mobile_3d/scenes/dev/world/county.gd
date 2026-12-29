@@ -25,6 +25,7 @@ func build(plan):
 	if not vacant:preload("station_yard.gd").new().build(p)
 	bridge(-46,-189,90,false)
 	bridge(654,24,0,false)
+	if land.survey.has("quarry"):preload("slate_gate.gd").build(p)
 	bridge(214,-138,90,true)
 	preload("roadside.gd").new().build(self)
 	preload("fork_field.gd").new().build(self)

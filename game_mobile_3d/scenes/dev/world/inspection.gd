@@ -114,6 +114,20 @@ func wild_view(w,key):
 	var y=w.valley.ground(v[0],v[1])
 	return [v[0],y+v[4],v[1],v[2],y+v[5],v[3]]
 
+const SCOUT={
+	"slate_look":[849.5,-308.5,750.,-283.,49.],
+	"slate_entry":[743.5,15.5,744.,8.,30.],
+	"slate_rim":[828.5,-308.5,750.,-283.,49.],
+	"slate_dock":[712.5,-338.5,780.,-276.,59.],
+	"slate_yard":[697.5,-188.5,746.,-295.,32.],
+	"slate_shore":[700.5,-286.5,786.,-273.,74.],
+	"east_cut":[681.5,-257.5,801.,-301.,108.],
+	"east_gate":[751.5,19.5,746.,-125.,73.],
+	"east_bluff":[897.5,-326.5,774.,-283.,68.],
+	"north_fold":[223.5,-459.5,360.,-565.,90.],
+	"willow_gap":[-658.5,489.5,-751.,457.,105.],
+	"south_run":[374.5,542.5,512.,551.,78.],
+	"west_run":[-669.5,-369.5,-719.,-488.,99.]}
 const GRAIN={
 	"maize_flight":[168,142,250,142,19.,.9],"maize_rise":[310,62,321,-14,55.,1.],
 	"maize_side":[436.46,-306.5,428.,-303.,1.64,1.2],
@@ -1902,6 +1916,31 @@ func run(w,path):
 			for child in plot.get_children():child.free()
 			w.set_camera(0)
 		plot.queue_free()
+		return
+	if "county_scout" in w.args:
+		if "outage" in w.args:w.cycle_state()
+		for k in SCOUT:
+			if "select" in w.args and k not in w.args:continue
+			var site=SCOUT[k]
+			var y=w.valley.ground(site[0],site[1])
+			var mark=Vector3(site[0],y,site[1])
+			var aim=Vector3(site[2],w.valley.ground(site[2],site[3]),site[3])
+			var axis=(mark-aim).normalized()
+			w.set_hour(1260 if "dark" in w.args else (1180 if "dusk" in w.args else 930))
+			w.set_camera(0)
+			w.teleport(site[0],site[1])
+			w.street.orbit=atan2(axis.x,axis.z)
+			w.street.pitch=asin(.6)
+			w.street.zoom=1.
+			await wait_frames(44)
+			await snap(w,path,k+"-jade")
+			var ground_eye=mark+Vector3.UP*1.58
+			var wide=mark+Vector3.UP*site[4]+axis*64.
+			for eye in [ground_eye,wide]:
+				var high=eye==wide
+				pose(w,[eye.x,eye.y,eye.z,aim.x,aim.y+1.45,aim.z])
+				await wait_frames(28)
+				await snap(w,path,k+("-air" if high else "-eye"))
 		return
 	if "seedbed" in w.args:
 		for key in ["fork","mercer_drill","home","oakes"]:
@@ -3698,11 +3737,23 @@ func measure(w,path):
 		if "sprint" in w.args:shots=["travel","boost"]
 		if "narrow" in w.args:w.valley.frame_budget_usec=640
 		var crop_test="corn_foot_cost" in w.args and w.mode=="World"
+		var quarry_test="quarry_cost" in w.args and w.mode=="World"
+		if quarry_test:shots=["east_gate","east_cut","east_bluff","pit_air"]
 		if crop_test:shots=["drill_day","drill_dusk","drill_high","drill_turn"]
 		if w.mode!="World":shots=["dairy","forest","farm"]
 		for key in shots:
-			var entry=[] if crop_test or "mill_cost" in w.args else GREEN_WALK[key] if "park_speed" in w.args else BLUE_HOUR[key] if "lane_speed" in w.args else [] if "air_speed" in w.args else CURBS[key] if "curb_speed" in w.args else [] if fit_doors or tuft or county_edge else MILL_WALK[key] if "row_speed" in w.args else [] if ford or "timberspeed" in w.args else wild_view(w,key) if "wilds" in w.args else garden_view(w,key) if "gardenspeed" in w.args else DOCK[key] if dock_pair and DOCK.has(key) else STILL[key] if "poolbench" in w.args else MERCURY[key] if mercury else [] if "lampspeed" in w.args else SKYLINE[key] if "skyline" in w.args or "pine_ascent" in w.args else treeline(w,key) if crowns else SPOTS["town" if key=="night" else "driver" if key in ["travel","boost"] else key]
-			if crop_test:
+			var entry=[] if crop_test or quarry_test or "mill_cost" in w.args else GREEN_WALK[key] if "park_speed" in w.args else BLUE_HOUR[key] if "lane_speed" in w.args else [] if "air_speed" in w.args else CURBS[key] if "curb_speed" in w.args else [] if fit_doors or tuft or county_edge else MILL_WALK[key] if "row_speed" in w.args else [] if ford or "timberspeed" in w.args else wild_view(w,key) if "wilds" in w.args else garden_view(w,key) if "gardenspeed" in w.args else DOCK[key] if dock_pair and DOCK.has(key) else STILL[key] if "poolbench" in w.args else MERCURY[key] if mercury else [] if "lampspeed" in w.args else SKYLINE[key] if "skyline" in w.args or "pine_ascent" in w.args else treeline(w,key) if crowns else SPOTS["town" if key=="night" else "driver" if key in ["travel","boost"] else key]
+			if quarry_test:
+				if key=="pit_air":pose(w,[633.,144.,-156.,780.,6.,-285.])
+				else:
+					var station=SCOUT[key]
+					w.set_camera(0)
+					w.teleport(station[0],station[1])
+					w.street.orbit=atan2(station[0]-station[2],station[1]-station[3])
+					w.street.pitch=asin(.6)
+					w.street.zoom=1.
+				w.set_hour(930)
+			elif crop_test:
 				w.teleport(380.5,-13.5)
 				w.street.orbit=.39
 				w.street.pitch=1. if key=="drill_high" else asin(.6)

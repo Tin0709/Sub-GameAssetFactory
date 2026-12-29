@@ -95,7 +95,7 @@ func _ready():
 	var rebuild=not FileAccess.file_exists(cells)
 	if OS.has_feature("editor") and not rebuild:
 		var stamp=FileAccess.get_modified_time(cells)
-		for script in ["survey.py","tiles.py","parcels.py","alder_run.py","twin_ledges.py","pine_glade.py","oxbow.py","hemlock.py","west_pond.py","station_pad.py"]:
+		for script in ["survey.py","tiles.py","parcels.py","alder_run.py","twin_ledges.py","pine_glade.py","oxbow.py","hemlock.py","west_pond.py","station_pad.py","slate_run.py"]:
 			if FileAccess.get_modified_time(path+script)>stamp:rebuild=true
 	if rebuild:
 		var builder=ProjectSettings.globalize_path(path+"tiles.py")
@@ -155,6 +155,13 @@ func _ready():
 		PLACES["Ngô · Mercer Upland"]=[438.5,-304.5]
 		PLACES["Ngô · Mill Road"]=[383.,10.]
 		if valley.flora.corn_mat:PLACES["Ngô · Xem mẫu"]=[443.5,-304.5]
+		if valley.survey.has("quarry"):
+			PLACES["Slate Run · Sân cân"]=[697.5,-188.5]
+			PLACES["Slate Run · Dốc xe"]=[712.5,-338.5]
+			PLACES["Slate Run · Vành mỏ"]=[849.5,-308.5]
+			fronts["Slate Run · Sân cân"]=-1.
+			fronts["Slate Run · Dốc xe"]=-3.04
+			fronts["Slate Run · Vành mỏ"]=1.28
 	ui()
 	var spawn=PLACES[initial]
 	teleport(spawn[0],spawn[1])
@@ -279,7 +286,8 @@ const VIEWS=[
 	["June · Xe sữa",480,[-66.,1.67,-9.,-62.,1.,-5.]],
 	["West Pond · Sườn thông",1050,[-564.,11.,337.,-488.,2.,330.]],
 	["West Pond · Lạch cạn",480,[-426.,1.8,311.,-463.,-1.,326.]],
-	["West Pond · Nhìn từ đồng",930,[-375.,30.,293.,-458.,1.,331.]]
+	["West Pond · Nhìn từ đồng",930,[-375.,30.,293.,-458.,1.,331.]],
+	["Slate Run · Mỏ đá ngập nước",930,[667.,80.,-206.,752.,0.,-284.]]
 ]
 func choose_lens(index:int):
 	if index<5:
@@ -390,6 +398,7 @@ func show_specimen():
 	specimen.visible=valley.nature_layer==0
 
 func teleport(x,z):
+	bank_tilt=0.
 	clear_specimen()
 	wading.reset()
 	if dropdown:
@@ -716,6 +725,21 @@ func track_walk(pos):
 	if look and look.active and look.canopy_filter:
 		look.canopy_filter.follow(camera,pos,sight_lead,show and meter.tracking,look.pockets.stronger)
 
+# Tilt the exploration lens over the highwall, leaving the requested
+# pitch and Jade's controls untouched. Sample only inside the quarry.
+var bank_tilt:=0.
+func quarry_lens(pos:Vector3,dt:float)->float:
+	var pitch:float=street.pitch
+	var need:=0.
+	if lens_id==0 and mode=="World" and pos.x>608. and pos.x<890. and pos.z< -129. and pos.z> -420.:
+		var axis:=Vector2(sin(street.orbit),cos(street.orbit))
+		for i in range(2,51):
+			var point:=Vector2(pos.x,pos.z)+axis*i
+			need=maxf(need,(valley.ground(point.x,point.y)-pos.y+.42)/float(i))
+		need=clampf(atan(need)+.08-pitch,0.,maxf(0.,1.32-pitch))
+	bank_tilt=lerpf(bank_tilt,need,1.-exp(-dt*(18. if need>bank_tilt else 6.)))
+	return minf(1.42,pitch+bank_tilt) if lens_id==0 and bank_tilt>.001 else pitch
+
 var sight_lead:=Vector3.ZERO
 func _process(dt):
 	if manual or not camera:return
@@ -725,7 +749,10 @@ func _process(dt):
 		street.target=pos
 		street.cam_y=lerpf(street.cam_y,pos.y,1.-exp(-dt*17.))
 		if lens_id==0:street.target.y=street.cam_y
+		var requested_pitch=street.pitch
+		street.pitch=quarry_lens(pos,dt)
 		street.frame_view()
+		street.pitch=requested_pitch
 		if lens_id==0 and "short_near" not in args:
 			# Watch the lower edge of the orthographic frame. An elevated
 			# bank can put tree tops behind the eye without occluding Jade.

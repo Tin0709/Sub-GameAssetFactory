@@ -131,7 +131,10 @@ def audit(stem):
         still=(surface==4)&(atlas[:,:,1]==0)
         running=(surface==4)&~still
         ponds,n_ponds=label(still)
-        assert n_ponds==5 and label(running)[1]==1
+        assert n_ponds==6 and label(running)[1]==1
+        pit=ponds[-280-z0,752-x0]
+        assert pit and np.count_nonzero(ponds==pit)==info["quarry"]["pond"]
+        assert np.allclose(water[ponds==pit],-1.5)
         high=ponds[-511-z0,-383-x0]
         assert high and 600<np.count_nonzero(ponds==high)<1100
         assert np.allclose(water[ponds==high],43.5)

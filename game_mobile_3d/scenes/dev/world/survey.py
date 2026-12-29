@@ -560,6 +560,9 @@ if not trial:
     shore(x,z,h,mat,water,flow,x0,z0)
     from station_pad import terrace
     terrace(x,z,h,mat,x0,z0,ease)
+    from slate_run import excavate, HAUL
+    quarry=excavate(x,z,h,mat,water,flow,x0,z0,ease,spline)
+    routes.append(HAUL)
 # A dry voxel next to a pool must reach its surface even after quantisation.
 wet=mat==4
 rim=nd.maximum_filter(np.where(wet,water,-100.),footprint=nd.generate_binary_structure(2,1))
@@ -574,6 +577,7 @@ if not trial:
     # Preserve surveyed stations so the map and the Jade replay trace the
     # same curves as the ruts. Do not draw a line across a pool by joining
     # the sparse design control points directly.
+    meta["quarry"]=quarry
     meta["lanes"]=[]
     for path in collectors:
         points=np.vstack((spline(path)[::9],path[-1]))

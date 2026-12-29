@@ -190,10 +190,11 @@ func bank_rise()->ImageTexture:
 	# the lowlands. The high spring also needs the 58 m reflection ring.
 	var high_pool=survey.has("glade_trail") and "open_pool" not in OS.get_cmdline_user_args()
 	var rim=Rect2(-467,-583,211,149)
+	var pit=Rect2(643,-392,227,223) if survey.has("quarry") else Rect2()
 	for group in flora.stands.values():
 		for t in group:
 			var base:Vector3=t.origin
-			if base.y>8. and not (high_pool and rim.has_point(Vector2(base.x,base.z))):continue
+			if base.y>8. and not (high_pool and rim.has_point(Vector2(base.x,base.z))) and not pit.has_point(Vector2(base.x,base.z)):continue
 			var at:=Vector2i(floori(base.x),floori(base.z))-offset
 			at=at/2
 			var height:float=7.8*t.basis.y.length()
