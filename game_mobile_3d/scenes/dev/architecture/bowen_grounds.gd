@@ -17,7 +17,7 @@ var rng=RandomNumberGenerator.new()
 
 var on_street=false
 
-func plant(kit,trees,in_world=false):
+func plant(kit,trees,in_world=false,house_half=Vector2.ZERO):
 	on_street=in_world
 	if in_world:
 		g.by_parcel=true
@@ -34,6 +34,7 @@ func plant(kit,trees,in_world=false):
 	_garden()
 	var grove=preload("bowen_trees.gd").new()
 	grove.surfaces=g.surfaces
+	grove.house_half=house_half
 	grove.tree(p,trees,-8.38,6.2,7.5)
 	grove.tree(p,trees,9.,-7.34,5.52)
 	grove.tree(p,trees,-6.72,-11.61 if on_street else -11.97,5.)

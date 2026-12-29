@@ -52,7 +52,7 @@ static func create_home(id):
 static func furnish(kit,trees,house,curb,in_world,id):
 	var yard=SITES[id].new()
 	if id=="Oak-1":
-		yard.plant(kit,trees,in_world)
+		yard.plant(kit,trees,in_world,Vector2(house.width,house.depth))
 		return Vector2(8.01,3.92)
 	yard.install(kit,trees,house,curb,in_world,id)
 	return Vector2(yard.drive_x,yard.drive_w)

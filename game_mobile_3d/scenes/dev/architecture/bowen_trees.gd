@@ -134,6 +134,20 @@ func _spray(at,span,rise,light):
 		var pt=at+Y*(rise-.6)+X*(step+rng.randf_range(-.38,.38)*top)+Z*rng.randf_range(-.38,.38)*top
 		_card(pt,Z.rotated(Y,rng.randf()*TAU),rng.randf_range(.34,.84),2,TIPS[(hue+i)%4])
 
+# In lot space. Grow each fork out toward daylight, retaining the trunk,
+# open canopy, leaf texel scale and seed. Only forks facing the house need
+# to turn. Allow for the 49 cm roof projection, trim and loose leaf cards.
+var house_half:=Vector2.ZERO
+func _clear_eaves(at:Vector3,span:int)->Vector3:
+	if house_half==Vector2.ZERO:return at
+	var centre=Vector2(base.origin.x,base.origin.z)/PX+Vector2(at.x,at.z)
+	var margin=house_half/PX+Vector2.ONE*(span*.5+21.)
+	var into=margin-centre.abs()
+	if into.x<=0. or into.y<=0.:return at
+	if into.x<into.y:at.x+=signf(centre.x)*ceilf(into.x)
+	else:at.z+=signf(centre.y)*ceilf(into.y)
+	return at
+
 func tree(p,trees,x,z,h):
 	if not canopy:
 		if not surfaces.has("canopy"):surfaces.canopy=_foliage()
@@ -163,16 +177,19 @@ func tree(p,trees,x,z,h):
 		var direction=X.rotated(Y,turn+TAU*i/7.)
 		var at=(direction*size*.262+Y*(2.12/PX+size*(.126+.084*cos(i*2.94)))).round()
 		var span=roundi(size*(.268+.041*sin(i*8.)))
+		at=_clear_eaves(at,span)
 		batch=wood
 		_bough(Y*(35+i*.89),at+Y*4.,6.5)
 		_spray(at,span,roundi(size*(.24+.033*cos(i*1.7))),false)
 	for i in 5:
 		var direction=X.rotated(Y,turn+TAU*i/5.+.52)
 		var at=(direction*size*.172+Y*size*(.61+.062*sin(i*5.))).round()
+		at=_clear_eaves(at,roundi(size*.253))
 		batch=wood
 		_bough(Y*size*.54,at+Y*4.,5.)
 		_spray(at,roundi(size*.253),roundi(size*.233),true)
-	_spray(Vector3(-.043*size,.723*size,.036*size).round(),roundi(size*.253),roundi(size*.231),true)
+	var tip=_clear_eaves(Vector3(-.043*size,.723*size,.036*size).round(),roundi(size*.253))
+	_spray(tip,roundi(size*.253),roundi(size*.231),true)
 	var mesh=ArrayMesh.new()
 	_surface(mesh,canopy_batch,canopy,.03)
 	_surface(mesh,cards,fringe,.035)

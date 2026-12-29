@@ -25,6 +25,7 @@ func install(kit,tree_list,b,curb,in_world,id):
 		g.by_parcel=true
 		g.surfaces=kit.plan.garden_surfaces
 	grove.surfaces=g.surfaces
+	grove.house_half=Vector2(b.width,b.depth)
 	trees=tree_list
 	edge=curb
 	sidewalk=not address.begins_with("Mill-") and address!="SF-10" and not address.begins_with("Ridge-")
