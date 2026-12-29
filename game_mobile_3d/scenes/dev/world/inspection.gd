@@ -298,6 +298,14 @@ func pose(w,entry):
 	w.street.pitch=-asin(diff.normalized().y)
 	w.valley.refresh(w.fly,true)
 const MILL_BLOCK={
+	"willow_chips":[-460.76,-.69,321.52,-462.52,-1.23,321.48],
+	"willow_edge":[-463.5,0.,321.5],
+	"willow_ford":[-461.,0.,331.5],
+	"willow_tip":[-465.4,.08,320.8,-463.3,-1.53,324.6],
+	"willow_den":[-460.,.06,319.,-463.,-1.5,324.],
+	"willow_pool":[-469.,-1.56,326.,-463.,-1.6,324.],
+	"willow_spit":[-456.,4.,334.,-463.,-1.5,324.],
+	"willow_jade":[-462.,0.,320.],
 	"sump_eye":[702.4,.61,-282.,704.,-.17,-286.5],
 	"sump_pool":[709.,-.75,-284.,704.,-.24,-286.5],
 	"sump_bank":[712.,6.,-294.,703.,-.24,-286.5],
@@ -3985,6 +3993,7 @@ func measure(w,path):
 			shots=["corner","rear","parking","front","walk","bay"]
 			if "ridge_flight" in w.args:shots=["grist_stream","grist_walk"]
 			if "ridge_cost" in w.args:shots=["grist_stream","grist_walk","grist_air","grist_jade","rake_side","swing_creek","pit_face","street_ref","rake_meadow"]
+			if "den_cost" in w.args:shots=["willow_den","willow_pool","willow_spit","willow_jade"]
 			if "sump_cost" in w.args:shots=["sump_eye","sump_pool","sump_bank","sump_jade"]
 			if "grist_cost" in w.args:shots=["grist_air","grist_stream","grist_walk","grist_jade"]
 			if "rake_cost" in w.args:shots=["rake_road","rake_side","rake_meadow","rake_jade"]
