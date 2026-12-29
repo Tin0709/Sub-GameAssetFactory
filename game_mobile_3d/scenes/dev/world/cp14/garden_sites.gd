@@ -9,6 +9,7 @@ const Park=preload("park_gardens.gd")
 const Heritage=preload("heritage_gardens.gd")
 const LegacyHouse=preload("../../architecture/creek/residential.gd")
 const Holloway=preload("../../architecture/creek/farmhouse.gd")
+const Ridge=preload("ridge_gardens.gd")
 const SITES={"Oak-1":Bowen,"Oak-2":Oak,"Oak-3":Oak,
 	"Oak-4":Oak,"Oak-5":Oak,"Oak-6":Oak,
 	"Mill-0":Mill,"Mill-1":Mill,"Mill-2":Mill,"Mill-3":Mill,"Mill-4":Mill,
@@ -17,7 +18,9 @@ const SITES={"Oak-1":Bowen,"Oak-2":Oak,"Oak-3":Oak,
 	"Elm-5":Elm,"Elm-6":Elm,"Elm-7":Elm,"Elm-8":Elm,"Elm-9":Elm,
 	"Park-1":Park,"Park-2":Park,"Park-3":Park,"Park-4":Park,
 	"Six-1":Park,"Six-2":Park,"Six-3":Park,"Six-4":Park,
-	"SF-01":Heritage,"SF-02":Heritage,"SF-03":Heritage,"SF-10":Heritage}
+	"SF-01":Heritage,"SF-02":Heritage,"SF-03":Heritage,"SF-10":Heritage,
+	"Ridge-0":Ridge,"Ridge-1":Ridge,"Ridge-2":Ridge,"Ridge-3":Ridge,
+	"Ridge-4":Ridge,"Ridge-5":Ridge,"Ridge-6":Ridge,"Ridge-7":Ridge}
 
 static func family(id):
 	if id=="SF-10":return "Holloway"
@@ -29,6 +32,7 @@ static func build_preview(b,id):
 	else:b.build_lot(id)
 
 static func curb_for(id):
+	if id.begins_with("Ridge-"):return 28. if id=="Ridge-7" else 18. if id=="Ridge-6" else 22.
 	if id=="SF-10":return 24.
 	if id=="SF-03":return 17.
 	if id in ["SF-01","SF-02"]:return 18.

@@ -26,6 +26,9 @@ func build(plan,layout:Dictionary,sites:Dictionary):
 	_works()
 	for r in layout.buildings:
 		if r.num>=22 and r.num<=58:_homes(r,layout.roads.asphalt)
+		elif r.id.begins_with("Ridge-") and p.settlement.garden_enabled(r.id):
+			_site(r.id)
+			_plot(r.id,r.frontReach)
 	_sidewalks(layout.roads.asphalt)
 	_details()
 	if "--original-main-street" not in OS.get_cmdline_user_args():
@@ -265,6 +268,7 @@ func _works():
 		p.wall(spot.x,.617,spot.y,1.18,1.21,.976)
 
 	# Footpath from the Finley woodshed to the cottage stoop.
+	if p.settlement.garden_enabled("Ridge-1"):return
 	_site("Ridge-1")
 	_slab(6.53,8.56,-.85,1.82,"968263")
 	for j in 6:_slab(7.1,8.21,1.97+j*.92,2.694+j*.92,"aa9472")

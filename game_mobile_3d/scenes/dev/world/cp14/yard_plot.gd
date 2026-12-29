@@ -27,7 +27,7 @@ func install(kit,tree_list,b,curb,in_world,id):
 	grove.surfaces=g.surfaces
 	trees=tree_list
 	edge=curb
-	sidewalk=not address.begins_with("Mill-") and address!="SF-10"
+	sidewalk=not address.begins_with("Mill-") and address!="SF-10" and not address.begins_with("Ridge-")
 	verge=edge-1.83 if sidewalk else edge
 	layout()
 	if in_world and address in ["Mill-3","Laurel-1","Laurel-3","Park-2","Six-2","SF-02"]:

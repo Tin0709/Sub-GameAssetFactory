@@ -210,9 +210,9 @@ func shot(i):
 	if family!="Bowen" and Gardens.curb_for(parcel)>18. and mode in [0,4]:
 		pivot.z=5.8
 		distance=54.
-	if parcel=="SF-10" and mode in [0,4]:
-		pivot.z=1.1
-		distance=65.
+	if (parcel=="SF-10" or parcel.begins_with("Ridge-")) and mode in [0,4]:
+		pivot.z=5.2 if parcel=="Ridge-7" else 1.1
+		distance=73. if mode==0 else 66.
 	if i==5:camera.set_perspective(26.231283,.04,320.)
 	else:frame_inspection()
 	show_preset()
