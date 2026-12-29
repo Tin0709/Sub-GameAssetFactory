@@ -927,7 +927,9 @@ func next_cover(target:Vector2)->Vector2i:
 			best=score
 	return first
 
-func refresh(pos:Vector3,force=false):
+var pace_cover:bool="wide_walk_strips" not in OS.get_cmdline_user_args()
+
+func refresh(pos:Vector3,force=false,on_foot:=false):
 	var here:=Vector2(pos.x,pos.z)
 	var travel:=Vector2.ZERO
 	if anticipate and not force and last_eye.is_finite():travel=here-last_eye
@@ -968,6 +970,10 @@ func refresh(pos:Vector3,force=false):
 		queue.sort_custom(func(a,b):return a[0]<b[0])
 	var start=Time.get_ticks_usec()
 	window_usec=start-before-stand_usec
+	# At walking speed the next ring is several seconds away. Share the
+	# tile allowance with unloads and tree work, retaining at least one job.
+	var paced:bool=on_foot and pace_cover and not force and not boost and flora.viewer!=null and mode=="World"
+	if paced:allowance=maxi(1,allowance-stand_usec-window_usec)
 	# Populate, sow, attach, imprint, join, strip count and attachment count.
 	if trace_tiles:phases.fill(0)
 	var tick=start
@@ -978,8 +984,11 @@ func refresh(pos:Vector3,force=false):
 		else:
 			var key=next_cover(target)
 			var state=pending[key]
+			# The final strip also settles competing foliage across the
+			# whole tile. Don't stack it on top of a nearly full slice.
+			if paced and state[1]>=48 and tick-start>allowance/3:break
 			if state[1]<50:
-				flora.seed_strip(key,state,5 if not force and flora.viewer else 10)
+				flora.seed_strip(key,state,2 if paced else (5 if not force and flora.viewer else 10))
 				if trace_tiles:
 					phases[1]+=Time.get_ticks_usec()-tick
 					phases[5]+=1

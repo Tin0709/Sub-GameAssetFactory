@@ -812,7 +812,7 @@ func _process(dt):
 			if lens_id==4:labels.sync()
 		street.update_cover()
 	if lens_id!=4:
-		valley.refresh(focus)
+		valley.refresh(focus,false,lens_id<2)
 		if minimap.is_visible_in_tree():minimap.track(focus,camera.global_basis.z)
 	if lens_id==0:
 		var motion:Vector3=street.player.velocity
