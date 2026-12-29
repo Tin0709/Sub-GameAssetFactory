@@ -187,6 +187,8 @@ func run():
 	for blade in blades:
 		if blade.shader.code.contains("#define GAF_GRASS_COVERAGE_MIPS"):
 			check(is_equal_approx(float(blade.get_shader_parameter("grass_grazing")),taper),"Grass coverage default")
+			if "raw_coverage" not in w.args:
+				check(blade.get_shader_parameter("grass_samples")==float(1<<root.msaa_3d),"Grass matches viewport coverage")
 		check(blade.get_shader_parameter("meadow_pigment")==page,"Blade must share ground texture")
 		check(is_equal_approx(blade.get_shader_parameter("meadow_tint"),pigment),"Root pigment default")
 	check(panel.gap.visible and is_equal_approx(panel.gap.value,w.meadow_profile.opening),"Meadow default")
