@@ -1071,12 +1071,14 @@ void fragment(){
 #ifdef HOMESTEAD
  // Keep the actual meadow biome and root data. Only its narrow strip
  // behind the porches receives the border pixels from the lawn chart.
- if(house_power>0. && park_back.z>=0. && p.z>=park_back.w && p.z<park_back.y+28.
+ if(park_back.z>=0. && p.z>=park_back.w && p.z<park_back.y+28.
     && p.x>=park_back.x && p.x<park_back.x+112. && (k==0 || k==2) && yard_shading){
     vec2 pos=p.xz-park_back.xy;
     float slot=park_back.z+floor(pos.x/28.);
     vec2 tile=vec2(mod(slot,8.),floor(slot/8.))*32.+2.+vec2(mod(pos.x,28.),pos.y);
-    window_light=texture(plot_contact,tile/256.).g*house_power*max(n.y,0.);
+    vec2 back_lawn=texture(plot_contact,tile/256.).rg;
+    window_light=back_lawn.g*house_power*max(n.y,0.);
+    ao*=1.-back_lawn.r*.61*max(n.y,0.);
  }
 #endif
 #ifdef ROOT_CHANNEL
@@ -1797,6 +1799,22 @@ void fragment(){
    if(tile<=2 || tile==4 || tile==12){
       ROUGHNESS=.71;
       SPECULAR=.39;
+   }
+#endif
+#ifdef HOMESTEAD
+   // Continue the mown strip into the first metres of Park's dry meadow.
+   // Confirm a lawn behind the current column so the open gaps stay wild.
+   if(k==2 && n.y>.98 && park_back.z>=0. && p.z>=park_back.w && p.z<park_back.w+5.
+       && p.x>=park_back.x && p.x<park_back.x+112. && !driveway){
+      vec2 lane_cell=vec2(floor(p.x)+.5,park_back.w-.5);
+      float owner=round(textureLod(survey,(lane_cell-domain.xy)/domain.zw,0.).r*255.);
+      if(owner==13. || (owner>=20. && owner<=27.)){
+         vec3 turf=textureGrad(soil_tiles,vec3(local_uv*soil_scale,soil_alt?1.:0.),dx,dy).rgb;
+         float reach=3.1+.69*sin(floor(p.x*2.)*.39)+.59*cos(floor(p.x*.5)*1.63);
+         float border=local_uv.y-park_back.w;
+         float fade=smoothstep(.4,reach,border+.34*clamp((sample_soil.g-.21)*9.,-.9,.9));
+         ALBEDO=mix(turf,ALBEDO,fade);
+      }
    }
 #endif
    if(meadow || farmland || ledged)ALBEDO*=mix(1.,ao,.79)+lip*.039;

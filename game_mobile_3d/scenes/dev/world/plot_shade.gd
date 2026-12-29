@@ -201,6 +201,7 @@ func street_lawns(rows:Array,tile:int,pixels:PackedByteArray,land)->int:
 		for home in rows:
 			if edge.grow(16.).has_point(Vector2(home.position.x,home.position.z)):
 				land.flora.borders.contact(home,self)
+				yard_contacts(home)
 		for home in rows:
 			var pos=Vector2(home.position.x,home.position.z)
 			if not edge.grow(16.).has_point(pos):continue
@@ -238,6 +239,18 @@ func cross_drive(home,offset:Vector2):
 			changed=true
 	if changed:home.mat.get_shader_parameter("irradiance").update(home.field)
 
+func yard_contacts(b):
+	for item in b.furniture_rows:
+		if item.room!="Sân sau" and item.id!="creek.firewood":continue
+		for i in range(item.first,item.last):
+			var part=b.solid.get_child(i)
+			var tx:Transform3D=b.transform*part.transform
+			var half:Vector3=part.shape.size*.5
+			if tx.origin.y-half.y-b.position.y>.22:continue
+			var post=item.id=="creek.washline"
+			var foot=Vector2(.142,.142) if post else Vector2(half.x,half.z)
+			rect(Vector2(tx.origin.x,tx.origin.z),foot,tx.basis.get_euler().y,.51 if post else .64,.94 if post else .56)
+
 func bake(district,land):
 	page=Image.create_empty(8*SIZE,8*SIZE,false,Image.FORMAT_RG8)
 	plan=district
@@ -257,14 +270,7 @@ func bake(district,land):
 			tile+=1
 			rect(pos,Vector2(b.width,b.depth),b.rotation.y,1.32,.82)
 			land.flora.borders.contact(b,self)
-		for item in b.furniture_rows:
-			if item.room!="Sân sau" and item.id!="creek.firewood":continue
-			for i in range(item.first,item.last):
-				var part=b.solid.get_child(i)
-				var tx:Transform3D=b.transform*part.transform
-				var half:Vector3=part.shape.size*.5
-				if tx.origin.y-half.y-b.position.y>.22:continue
-				rect(Vector2(tx.origin.x,tx.origin.z),Vector2(half.x,half.z),tx.basis.get_euler().y,.64,.56)
+		yard_contacts(b)
 		if not downtown:
 			for pane in b.porch_panes:pool(pane,pos,land)
 		elif not b.porch_panes.is_empty():street.append(b)

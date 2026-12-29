@@ -1190,11 +1190,17 @@ func run(w,path):
 	if "washday" in w.args:
 		w.set_hour(930)
 		for rail in w.wash.lines:
+			var film="linen_film" in w.args
+			if film and rail.home.address not in ["Mill-3","Park-3"]:continue
 			var xform=rail.home.global_transform*rail.frame
-			var eye=xform*Vector3(3.35,1.58,-3.18)
+			var eye=xform*(Vector3(.11,1.78,-3.44) if film else Vector3(3.35,1.58,-3.18))
 			var aim=xform*Vector3(0,1.46,0)
 			pose(w,[eye.x,eye.y,eye.z,aim.x,aim.y,aim.z])
 			await wait_frames(15)
+			if film:
+				var first=0 if rail.home.address=="Mill-3" else 180
+				await record_view(w,path,"linen",first,180)
+				continue
 			w.manual=true
 			for i in 3:
 				w.wash.quality=2 if i==0 else 0
@@ -3861,7 +3867,6 @@ func riffle_view(w,i,high):
 
 # Native viewport sequence. Run with --fixed-fps 30 and Dummy audio.
 func river_film(w,path):
-	var viewport=w.get_viewport()
 	var frames=0
 	var closeup="lip_film" in w.args
 	var shots=[[3,930,false],[2,930,true]] if closeup else [["ford",1050],["spill",720],["oxbow",390]]
@@ -3870,14 +3875,18 @@ func river_film(w,path):
 		else:pose(w,STILL[view[0]])
 		w.set_hour(view[1])
 		await wait_frames(45)
-		for i in 180:
-			await RenderingServer.frame_post_draw
-			var image=preload("review_color.gd").display(viewport.get_texture().get_image(),viewport.use_hdr_2d)
-			if image.save_jpg(path+"/river%04d.jpg"%frames,.947)!=OK:
-				push_error("Could not record river frame %d"%frames)
-				return
-			frames+=1
+		await record_view(w,path,"river",frames,180)
+		frames+=180
 		print("RIVER ",view[0]," ",frames)
+
+func record_view(w,path,prefix,first,count):
+	var viewport=w.get_viewport()
+	for i in range(first,first+count):
+		await RenderingServer.frame_post_draw
+		var image=preload("review_color.gd").capture(viewport)
+		if image.save_jpg(path+"/"+prefix+"%04d.jpg"%i,.947)!=OK:
+			push_error("Could not record %s frame %d"%[prefix,i])
+			return
 
 func fan_motion(w,path):
 	var field=w.valley.flora.viewer
