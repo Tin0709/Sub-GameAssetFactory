@@ -46,7 +46,7 @@ static func _baker(k):
 	H.cloth(k,2.18,-3.73,1.39,.704,"974032","e8ac6a")
 
 static func _pruitt(k):
-	# Pencil strokes by the child’s door get higher over the years.
+	# Pencil strokes by the child's door get higher over the years.
 	k.at(-2.041,0.,-2.985,-90.)
 	k.box(-.53,1.133,.031,.303,1.88,.062,k.HONEY,k.WOOD)
 	for i in 18:
@@ -107,7 +107,7 @@ static func _raines(k):
 	_towel(k,.196,.324,.504,"985740","ffc99e")
 	H.cloth(k,.005,3.827,1.321,1.503,"805041","b98653")
 	# Agility award beside a portrait on the dining room partition.
-	k.at(5.235,0.,-.081,180.)
+	k.at(5.272,0.,-.081,180.)
 	H.frame(k,-.146,1.725,.797,.848,"d8bb89")
 	H.motif(k,-.146,1.737,.076,[".aa....aa...",".aaa..aaa...",".aaaaaaaa...",".aaabbaaa...",".acabbaca...",".aaabbbaa...","..abbbbbbb..","..abbbbbba..","..daabbb....","..dddda.....","..aaaab.....",".aaaaabb...."],{"a":"52332b","b":"f7ecd5","c":"efaf5d","d":"9e4434"})
 	for x in [.385,.518]:k.box(x,1.551,.027,.127,.431,.054,"395c97",k.CLOTH)

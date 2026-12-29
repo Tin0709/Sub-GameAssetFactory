@@ -87,7 +87,7 @@ func check_openings(b,id,mesh):
 			if layer in ["decor","decor_up"]:
 				# The tile finish under the bath fixtures sits 14 mm proud.
 				# Keep actual loose rugs (18 mm) in the chair/door check.
-				if a.size.y<=.021 and (a.end.y<.015 or is_equal_approx(a.end.y,3.214)):continue
+				if a.size.y<=.021 and minf(a.size.x,a.size.z)>2. and fposmod(a.end.y,3.2)<.015:continue
 				if a.size[a.size.min_axis_index()]>.006:loose.append(a)
 			elif a.end.y>.15 and a.size[a.size.min_axis_index()]>.011:shell.append(a)
 	check_decor(id,loose,shell,mesh)
