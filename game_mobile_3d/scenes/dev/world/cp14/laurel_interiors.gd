@@ -46,7 +46,7 @@ static func _lowe(k):
 			k.box(a,y+.075,.385,.095,.055,.01,k.LINEN,k.CLOTH)
 	k.box(0,1.205,.25,1.53,.33,.325,k.CEDAR,k.WOOD)
 	k.box(0,1.223,.419,1.127,.154,.024,k.WALNUT,k.WOOD)
-	k.box(0,1.225,.435,.967,.089,.008,"231e23",k.IRON)
+	k.box(0,1.225,.435,.967,.089,.008,"231e23",k.METAL)
 	k.box(0,1.147,.454,1.109,.044,.084,"d29e56",k.METAL)
 	k.part_name="Dấu ngày và phiếu mượn"
 	k.box(.519,1.481,.227,.318,.065,.221,k.IRON,k.METAL)
