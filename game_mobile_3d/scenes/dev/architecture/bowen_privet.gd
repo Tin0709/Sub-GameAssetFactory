@@ -19,7 +19,7 @@ func _privet_material():
 		while x<end:
 			var span=pattern.randi_range(2,3)
 			var age=pattern.randi_range(0,4)
-			var value=[254,234,217,201,182][age]
+			var value=[254,235,213,191,169][age]
 			for j in 2:
 				for i in mini(span,end-x):
 					var t=value-(5 if j==1 else 0)
@@ -59,20 +59,22 @@ func _tip(pos):
 	var turn=rng.randf_range(-.21,.21)
 	for i in 4:
 		var out=X.rotated(Y,turn+PI*.5*i)
-		var width=Y.cross(out)*2.
-		var lift=rng.randf_range(.48,1.58)
+		var width=Y.cross(out)*2.45
+		var lift=rng.randf_range(1.35,2.88)
 		var root=pos-width*.5-Y*.1
-		var stem=out*1.3+Y*lift
+		var stem=out*1.37+Y*lift
 		_tile(root,width,stem,SIDE[i])
-		_tile(root+stem,width,out*2.+Y*rng.randf_range(-.62,.58),SHOOTS[i],false)
+		_tile(root+stem,width,out*2.35+Y*rng.randf_range(-.83,.66),SHOOTS[i],false)
 	var sprout=X.rotated(Y,turn+.6)
-	_tile(pos-sprout*.84-Y*.15,sprout*1.68,Y*2.45+Z*.36,"c0cf51")
+	_tile(pos-sprout*.84-Y*.15,sprout*1.68,Y*3.44+Z*.56,"b3ca44")
 
 func _branch(pos,along,out):
-	var bark=Color(_color("61422b"),0.)
-	var light=Color(_color("896645"),0.)
-	for delta in [Vector3(0,2.4,0),along*1.86+Y*2.1-out*.72,-along*1.34+Y*1.68-out*.72]:
-		var root=pos if delta.x==0 and delta.z==0 else pos+Y*1.23
+	var bark=Color(_color("432d1a"),0.)
+	var light=Color(_color("654124"),0.)
+	var forks=[Y*3.24-out*.66,along*2.14+Y*3.15-out*.79,-along*1.75+Y*2.72-out*.75]
+	for i in forks.size():
+		var delta=forks[i]
+		var root=pos if i==0 else pos+Y*1.23-out*.2
 		_face(root-along*.56,along*1.12,delta,bark,light,false)
 		_face(root-along*.56-out*.68,out*.68,delta,bark.darkened(.35),bark,false)
 		_face(root+along*.56,-out*.68,delta,bark,bark.darkened(.3),false)
@@ -82,26 +84,32 @@ func _trim(origin,along,out,length,h):
 	# room between the projecting tips, preserving a straight silhouette.
 	var x=rng.randi_range(1,3)
 	while x<length-1:
-		var lip=origin+along*x+Y*(h+.18)+out*.38
-		_tile(lip,along*2.,-out*2.45-Y*.21,CROWN[rng.randi()%4])
-		_tile(lip,along*2.,-Y*rng.randf_range(1.48,2.24)-out*.08,SIDE[rng.randi()%4])
-		x+=rng.randi_range(4,10)
+		var lip=origin+along*x+Y*(h+.26)+out*.38
+		_tile(lip,along*2.,-out*2.45-Y*.31,CROWN[rng.randi()%4])
+		_tile(lip,along*2.,-Y*rng.randf_range(1.48,2.24)-out*.08,CROWN[rng.randi()%4])
+		x+=rng.randi_range(4,9)
 	x=rng.randi_range(3,7)
 	while x<length-3:
 		var y=rng.randi_range(3,h-4)
-		var mid=origin+along*x+Y*y+out*.72
+		var mid=origin+along*x+Y*y+out*.47
+		# A short folded bridge grounds every sprig, including the low ones.
+		_tile(mid-along,along*2.,-out*.6+Y*.31,"486224")
 		var shade=rng.randi()%4
 		_tile(mid-along-Y,along*2.,Y*2.,SIDE[shade])
 		for sign_x in [-1,1]:
 			_tile(mid+along*sign_x-Y,Y*2.,along*sign_x*2.+out*.54-Y*.22,SIDE[(shade+1)%4])
 		_tile(mid-Y-along,along*2.,out*1.17-Y*1.82,SIDE[(shade+2)%4])
-		if rng.randf()<.56:
+		if rng.randf()<.64:
 			_tile(mid+Y-along,along*2.,Y*1.8-out*.78,SIDE[(shade+3)%4])
-		x+=rng.randi_range(11,20)
+		if h>=17 and x+7<length:
+			var relief=origin+along*(x+5)+Y*(h-4 if y<h*.5 else 4)
+			_tile(relief-out*.08,along*2.,out*.84-Y*2.13,"53742a")
+			_tile(relief+along*2.-out*.06,along*2.,out*.64-Y*1.94,"405e22")
+		x+=rng.randi_range(10,17)
 	x=rng.randi_range(1,4)
 	while x<length-2:
 		var foot=origin+along*x
-		if rng.randf()<.2 and x>2 and x<length-4:
+		if (rng.randf()<.17 or x==4) and x>2 and x<length-4:
 			_branch(foot+out*.54,along,out)
 			x+=5
 		else:
@@ -122,15 +130,16 @@ func hedge(p,x,z,width,depth,height,across=false,flower="",soil=0.):
 	var d=roundi(depth/PX)
 	p.shade(x,z,depth if across else width,width if across else depth,.56,.85)
 	_mass(0,0,0,w-1,1.6,d-1,"364b23","1f3218")
-	_mass(0,1.6,0,w,h-1.6,d,"819937","273e1c")
+	_mass(0,1.6,0,w,h-3.6,d,"57732e","253c1a")
+	_mass(0,h-2,0,w,2,d,"97ae39","4a6926")
 	var start=Vector3(-w*.5,0,-d*.5)
 	for side in [-1,1]:
 		_trim(Vector3(-w*.5,0,side*d*.5),X,Z*side,w,h)
 		_trim(Vector3(side*w*.5,0,-d*.5),Z,X*side,d,h)
 	for i in range(1,w-2,3):
-		var patch=start+X*i+Y*(h+.09)+Z*rng.randi_range(3,d-5)
-		_tile(patch,X*2.,Z*2.+Y*rng.randf_range(.05,.31),CROWN[rng.randi()%4],i%2==0)
+		var patch=start+X*i+Y*(h-.04)+Z*rng.randi_range(3,d-5)
+		_tile(patch,X*2.,Z*2.+Y*rng.randf_range(.28,.55),CROWN[rng.randi()%4],i%2==0)
 	var n=rng.randi_range(5,11)
 	while n<w-3:
-		_tip(start+X*n+Y*h+Z*rng.randi_range(4,d-4))
+		_tip(start+X*n+Y*h+Z*rng.randi_range(3,d-3))
 		n+=rng.randi_range(18,30)
