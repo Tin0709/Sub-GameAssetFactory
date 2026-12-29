@@ -36,3 +36,8 @@ func room(p:Vector3)->String:
 	if p.z>=depth and p.z<depth+spec[6][2] and p.x> -spec[6][0] and p.x<spec[6][1]:
 		return "Hiên"
 	return title
+
+func fit():
+	super.fit()
+	if address=="Oak-1" and not "--bare-bowen" in OS.get_cmdline_user_args():
+		preload("bowen_keepsakes.gd").fit(self)
