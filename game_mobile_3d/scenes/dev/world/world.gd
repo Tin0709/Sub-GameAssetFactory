@@ -680,15 +680,16 @@ var shadow_floors:Dictionary[Vector2i,float]={}
 # nothing behind it is visible. Never shorten a view over an open drop.
 func shadow_depth(full:float,dip:float)->float:
 	if not local_shadow_floor or full<=56. or dip<.48 or camera.size>24.:return full
-	var rect:=camera.get_viewport().get_visible_rect().size
+	var cam:Camera3D=camera
+	var rect:=cam.get_viewport().get_visible_rect().size
 	if rect.y<=0.:return full
 	var aspect:=rect.x/rect.y
 	if aspect<.5 or aspect>3.:return full
-	var half_y:=.5*camera.size
-	if camera.keep_aspect==Camera3D.KEEP_WIDTH:half_y/=aspect
-	var axes:=camera.global_basis
+	var half_y:=.5*cam.size
+	if cam.keep_aspect==Camera3D.KEEP_WIDTH:half_y/=aspect
+	var axes:=cam.global_basis
 	var extent:=axes.x.abs()*half_y*aspect+axes.y.abs()*half_y
-	var mid:=camera.global_position-axes.z*56.
+	var mid:=cam.global_position-axes.z*56.
 	var threshold:=mid.y+extent.y+4.
 	var lo:=Vector2(mid.x-extent.x,mid.z-extent.z)-Vector2(valley.offset)-Vector2.ONE*3.
 	var hi:=Vector2(mid.x+extent.x,mid.z+extent.z)-Vector2(valley.offset)+Vector2.ONE*3.
