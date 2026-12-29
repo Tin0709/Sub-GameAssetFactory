@@ -22,10 +22,11 @@ func run():
 	for i in range(161):
 		var height:=12.+float(80-absi(i-80))*.05
 		var anchor:float=w.follow_shadow_height(height)
-		if absf(anchor-height)>.3501:errors+=1
+		if height-anchor>1.0001 or anchor-height>2.0001:errors+=1
 		if i==0 and anchor!=height:errors+=1
 		if i>0 and absf(anchor-w.shadow_height_anchor)>.0501:errors+=1
-		if i<=6 and anchor!=12.:errors+=1
+		if i<=20 and anchor!=12.:errors+=1
+		if i>=80 and i<=140 and not is_equal_approx(anchor,15.):errors+=1
 		w.shadow_height_anchor=anchor
 	w.shadow_height_anchor=INF
 	var bounds:=Rect2i(v.offset,v.span)
@@ -77,14 +78,16 @@ func walk_slope(w)->bool:
 	var start:float=w.street.cam_y
 	var last:float=w.camera.far
 	var peak:=0.
+	var changed:=0
 	Input.action_press("move_forward")
 	for i in 150:
 		await process_frame
 		var depth:float=w.camera.far
+		if absf(depth-last)>.001:changed+=1
 		peak=maxf(peak,absf(depth-last))
 		last=depth
 	Input.action_release("move_forward")
 	var travel:float=origin.distance_to(w.street.player.position)
 	var drop:float=start-w.street.cam_y
-	print("SLOPE travel ",travel," drop ",drop," peak far step ",peak)
+	print("SLOPE travel ",travel," drop ",drop," peak far step ",peak," changed ",changed)
 	return travel>9. and drop>1.25 and peak<.12
