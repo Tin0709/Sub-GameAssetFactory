@@ -402,6 +402,7 @@ func _update_label() -> void:
 	_status.text = "%s  %d/%d" % [title, ammo, capacity]
 
 func advance(actor, delta: float) -> void:
+	var assisted: Rocket.Zombie
 	_shot_age += delta
 	_cooldown -= delta
 	if stats.has("incremental") and _shot_age < INF and ammo > 0:
@@ -468,6 +469,13 @@ func advance(actor, delta: float) -> void:
 				_target_tick = Engine.get_physics_frames()
 			if _target is Vector3:
 				var diff: Vector3 = _target - actor.global_position
+				if firing and motion.launcher:
+					var locked = _zombies.tracked_ranged_target()
+					var origin: Vector3 = actor.global_position + Vector3.UP * 1.25
+					var predicted := rocket.crossing_point(locked, origin + diff.normalized() * 0.65)
+					if predicted.is_finite():
+						diff = predicted - actor.global_position
+						assisted = locked
 				var yaw := atan2(diff.x, diff.z)
 				actor.visual.rotation.y = yaw if firing else rotate_toward(actor.visual.rotation.y, yaw, actor.ground_turn_rate * delta)
 				if actor.hybrid_motion != null:
@@ -481,7 +489,7 @@ func advance(actor, delta: float) -> void:
 	if action == "reload":
 		reload_visual.advance(reload_time / _reload_duration if reload_time >= 0.0 else 0.0)
 	if firing:
-		_fire(actor)
+		_fire(actor, assisted)
 
 func _update_shoulder_aim(actor, delta: float) -> void:
 	# Hold through recoil. Sample the manual lane at 20 Hz for presentation
@@ -548,7 +556,7 @@ func _update_shoulder_aim(actor, delta: float) -> void:
 func sync_mount() -> void:
 	_socket.transform = motion.rig.get_bone_global_pose(_socket.bone_idx)
 
-func _fire(actor) -> void:
+func _fire(actor, assisted: Rocket.Zombie = null) -> void:
 	var start: Vector3 = actor.global_position + Vector3.UP * 1.25
 	var direction: Vector3 = actor.visual.global_basis.z.normalized()
 	if not actor.combat_requested and _target is Vector3:
@@ -574,7 +582,7 @@ func _fire(actor) -> void:
 		_sound("shoot", tip, -12.0)
 		var bore := mount.global_basis.y.normalized()
 		rocket.launch(start, tip, direction, _serial, bore,
-				actor.combat_requested and motion.launcher_pitch < 0.0)
+				actor.combat_requested and motion.launcher_pitch < 0.0, assisted)
 		_follow_pitch = INF
 		_lowering_shot = false
 		if actor.combat_requested and not rocket.detonated:

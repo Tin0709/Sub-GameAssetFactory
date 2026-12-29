@@ -526,7 +526,40 @@ func _downhill_contact(target: Zombie, origin: Vector3, tip: Vector3, direction:
     var time := offset.length_squared() / (sqrt(b * b + speed_sq * offset.length_squared()) + b)
     return point - lane * minf(closing * time, along * 0.8)
 
-func launch(origin:Vector3,tip:Vector3,direction:Vector3,id:int,barrel_axis := Vector3.ZERO, follow_decline := false):
+# Only automatic fire can lead a crossing runner. Estimate the facing
+# before the pose is applied, then solve from the actual tube at release.
+func crossing_point(target: Zombie, tip: Vector3) -> Vector3:
+    if target == null or not target.is_on_floor() or target.is_on_wall():
+        return Vector3.INF
+    var center := target.combat_center()
+    var offset := center - tip
+    var velocity := target.get_real_velocity().slide(Vector3.UP)
+    var speed_sq := velocity.length_squared()
+    if speed_sq < 0.04 or speed_sq > Zombie.BABY_SPEED * Zombie.BABY_SPEED + 0.01:
+        return Vector3.INF
+    # Ignore near-radial motion. The existing downhill solver covers it.
+    var lateral := absf(offset.x * velocity.z - offset.z * velocity.x)
+    if lateral < FLIGHT_SPEED * target._live_capsule.radius * 0.35:
+        return Vector3.INF
+    var a := FLIGHT_SPEED * FLIGHT_SPEED - speed_sq
+    var b := offset.dot(velocity)
+    var time := (b + sqrt(b * b + a * offset.length_squared())) / a
+    if time * FLIGHT_SPEED > 24.0:
+        return Vector3.INF
+    var predicted := center + velocity * time
+    var space := get_world_3d().direct_space_state
+    _cover_query.collision_mask = 1
+    _cover_query.hit_from_inside = true
+    _cover_query.to = predicted
+    _cover_query.from = center
+    if not space.intersect_ray(_cover_query).is_empty():
+        return Vector3.INF
+    _cover_query.from = tip
+    if not space.intersect_ray(_cover_query).is_empty():
+        return Vector3.INF
+    return predicted
+
+func launch(origin:Vector3,tip:Vector3,direction:Vector3,id:int,barrel_axis := Vector3.ZERO, follow_decline := false, assisted: Zombie = null):
     clear()
     serial=id
     start=tip
@@ -567,7 +600,8 @@ func launch(origin:Vector3,tip:Vector3,direction:Vector3,id:int,barrel_axis := V
         var dest:Vector3=aim.get("position",origin+direction*24.)
         var target := aim.get("collider") as Zombie
         if target != null:
-            dest = _downhill_contact(target, origin, tip, direction, dest)
+            var predicted := crossing_point(target, tip) if target == assisted else Vector3.INF
+            dest = predicted if predicted.is_finite() else _downhill_contact(target, origin, tip, direction, dest)
             # At a ledge the muzzle can overhang a short target. Converging
             # back to its near face would fire behind the tube. Keep a
             # forward component and let the normal sweep find body or floor.

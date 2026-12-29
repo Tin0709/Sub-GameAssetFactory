@@ -1215,10 +1215,13 @@ func manual_elevation_point(feet: Vector3, start: Vector3, forward: Vector3, rea
 func begin_bow_aim() -> void:
 	_bow_aim_target = null
 
-func track_bow_aim(reach: float, movement: Vector3) -> Variant:
-	var preferred: Zombie
+func tracked_ranged_target() -> Zombie:
 	if is_instance_valid(_bow_aim_target) and _bow_aim_target.health > 0 and not _bow_aim_target.is_queued_for_deletion():
-		preferred = _bow_aim_target
+		return _bow_aim_target
+	return null
+
+func track_bow_aim(reach: float, movement: Vector3) -> Variant:
+	var preferred := tracked_ranged_target()
 	# Track the live pose through this draw. Prefer a new target when the
 	# current one leaves range or moves behind cover.
 	_bow_aim_target = _find_attack_target(reach, movement, true, preferred)
