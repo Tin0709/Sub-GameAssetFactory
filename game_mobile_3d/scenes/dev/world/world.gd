@@ -620,6 +620,7 @@ func ui():
 	back.tooltip_text="Quay lại góc xem đã lưu"
 	back.add_theme_color_override("font_color",Color("a6e4b9"))
 	back.pressed.connect(back_to_lab)
+	if compact:preload("cp14/catalog.gd").install(self)
 	dropdown=tool(hud,OptionButton.new())
 	if compact:
 		dropdown.fit_to_longest_item=false
