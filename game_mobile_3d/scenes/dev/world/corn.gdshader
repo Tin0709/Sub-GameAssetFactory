@@ -3,7 +3,7 @@ render_mode cull_disabled,specular_disabled;
 
 // One atlas and one opaque cutout pass shared by every corn patch.
 // UV2.x labels woody parts (0), leaf fans (1) and silk/distant cards (2) and tassels (3).
-uniform sampler2D corn_sheet:source_color,filter_nearest_mipmap,repeat_disable;
+uniform sampler2D corn_sheet:source_color,filter_linear_mipmap,repeat_disable;
 uniform float corn_wind:hint_range(0.,1.)=1.;
 uniform vec3 hero=vec3(0.,-900.,0.);
 uniform bool follow=false;
@@ -68,7 +68,7 @@ void vertex(){
             vec2 span=vec2(length(MODEL_MATRIX[0].xz),length(MODEL_MATRIX[2].xz));
             UV=vec2(34.,45.)/64.+(UV-vec2(34.,45.)/64.)*span;
         }
-        float lift=smoothstep(46.,68.,distance_m)*(1.-smoothstep(245.,290.,distance_m));
+        float lift=smoothstep(46.+seed*6.,68.,distance_m)*(1.-smoothstep(245.,290.,distance_m));
         VERTEX*=vec3(min(1.,lift*2.),lift,min(1.,lift*2.));
         if(aged){
             VERTEX.y*=.96-.31*mature-.06*seed;
@@ -81,6 +81,9 @@ void vertex(){
     corn_tint*=mix(vec3(.68,.79,.83),vec3(.92,1.08,.96),1.-smoothstep(1.,1.48,tip_gain.g));
     corn_tint*=mix(vec3(.90,.97,1.02),vec3(1.09,1.03,.92),seed);
     corn_tint*=mix(vec3(.91,1.,1.),vec3(1.07,1.,.96),mature);
+    // The solid distant print fills gaps between plants. Keep its
+    // reflected brightness near the mixed leaf/soil value at handover.
+    if(INSTANCE_CUSTOM.a>.5)corn_tint*=vec3(.78,.82,.87);
     if(aged && INSTANCE_CUSTOM.a<.5)dry=max(dry,smoothstep(.36,.96,seed));
     corn_tint*=mix(vec3(1.),vec3(1.64,.82,.61),dry);
     // A shared up-biased diffuse normal keeps both sides legible in dusk.
@@ -89,7 +92,14 @@ void vertex(){
 }
 
 void fragment(){
-    vec4 ink=texture(corn_sheet,UV);
+    // Preserve nearest colour at Jade's scale. Ease across texel edges
+    // only as the pixel footprint grows, using the original mip derivatives.
+    vec2 texel=UV*64.;
+    vec2 extent=clamp(fwidth(texel),vec2(.012),vec2(1.));
+    vec2 delta=fract(texel)-.5;
+    vec2 sub=(delta-clamp(delta,extent*.5-.5,.5-extent*.5))/extent;
+    vec2 tap=(floor(texel)+.5+sub)/64.;
+    vec4 ink=textureGrad(corn_sheet,tap,dFdx(UV),dFdy(UV));
     if(ink.a<.5)discard;
     if(!IN_SHADOW_PASS && follow && corn_world.y>hero.y+.58 && distance(corn_world,hero)<35.){
         if(behind_crown(corn_world-hero,mat3(VIEW_MATRIX),FRAGCOORD.xy,1.))discard;

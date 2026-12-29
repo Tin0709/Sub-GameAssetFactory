@@ -1810,6 +1810,9 @@ func run(w,path):
 					w._unhandled_input(e)
 			else:await snap(w,path,"plot-"+str(i))
 		return
+	if "corn_motion" in w.args:
+		await corn_motion(w,path)
+		return
 	if "corn_horizon" in w.args:
 		for key in ["maize_rise","long","maize_top","maize_flight","maize_side"]:
 			var view=treeline(w,key)
@@ -4586,3 +4589,35 @@ func fog_camera(w,key):
 	w.street.zoom=1.
 	w.street.pitch=asin(.6)
 	w.street.orbit=mark[2]
+
+# Track a terrace in Mercer Upland while flying sideways. Keep the lossless
+# centre crop and projected canopy coordinates for motion-compensated QA.
+func corn_motion(w,path):
+	var center=Vector3(398.,w.valley.ground(398,-281)+1.48,-281.)
+	var vp=w.camera.get_viewport()
+	w.set_hour(720)
+	var samples=[]
+	for height in [38.,58.,72.,112.,170.]:
+		var start=center+Vector3(-4.,height*.8,height*.6)
+		pose(w,[start.x,start.y,start.z,start.x,center.y,center.z])
+		await wait_frames(26)
+		if vp.get_texture().get_size()!=Vector2(1280,720):
+			push_error("corn_motion expects a 1280x720 viewport")
+			return
+		var rect=Rect2i(512,280,256,160)
+		var strip=Image.create(256,160*32,false,Image.FORMAT_RGB8)
+		for i in 32:
+			w.fly=start+Vector3.RIGHT*i*.25
+			await wait_frames(1)
+			var crop=vp.get_texture().get_image().get_region(rect)
+			crop=preload("review_color.gd").display(crop,vp.use_hdr_2d)
+			crop.convert(Image.FORMAT_RGB8)
+			strip.blit_rect(crop,Rect2i(0,0,256,160),Vector2i(0,160*i))
+			var quad=[]
+			for d in [Vector3(-5,0,-5),Vector3(5,0,-5),Vector3(5,0,5),Vector3(-5,0,5)]:
+				var px=w.camera.unproject_position(center+d)-Vector2(rect.position)
+				quad.append([px.x,px.y])
+			samples.append([height,i,quad])
+		if strip.save_png(path+"/pass%d.png"%int(height))!=OK:push_error("corn_motion capture failed")
+		await snap(w,path,"view%d"%int(height))
+	FileAccess.open(path+"/corn_motion.json",FileAccess.WRITE).store_string(JSON.stringify(samples))
