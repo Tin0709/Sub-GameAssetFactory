@@ -5,6 +5,7 @@ extends SceneTree
 ## that simply touch and keep intentionally shared subparts of one item together.
 const Sites=preload("res://scenes/dev/world/cp14/garden_sites.gd")
 var items=0
+var opening_checks=0
 var crowns=0
 var pairs=0
 var warnings=0
@@ -24,6 +25,7 @@ func run():
 		await process_frame
 		audit(s.home,id)
 		garden(s,id)
+	print("WALL CONTACTS ",opening_checks)
 	print("GEOMETRY crowns ",crowns," items ",items," pairs ",pairs," suspects ",warnings)
 	quit(int(not items or warnings>0))
 func audit(b,id):
@@ -50,6 +52,38 @@ func audit(b,id):
 	print("COUNT ",id," ",mesh.size()," pieces ",bodies.size()," hulls")
 	check(id,bodies,{},true)
 	check(id,mesh,{},false)
+	check_openings(b,id,mesh)
+
+# The interior frame includes the window stool and curtain folds, which
+# correctly have no physics hull. Compare their actual mesh extents to
+# independent furnishings. Skip floor contact and fixtures that deliberately
+# tie into the facade (e.g. a wall bracket or the surround of a fireplace).
+func check_openings(b,id,mesh):
+	var shell=[]
+	for key in b.batch_nodes:
+		if key.get_slice("/",0) not in ["walls","up","outside"]:continue
+		var mm=b.batch_nodes[key].multimesh
+		for j in mm.instance_count:
+			var a=mm.get_instance_transform(j)*unit
+			if a.end.y>.15 and a.size[a.size.min_axis_index()]>.011:shell.append(a)
+	shell.sort_custom(func(a,c):return a.position.x<c.position.x)
+	var problems={}
+	for row in mesh:
+		var name=row[0]
+		if name.get_slice("/",0) not in ["bed","wardrobe","chest","mirror","sofa","table","finley_piano","planter","bolt","fridge","chair","laundry"]:continue
+		var part=row[1]
+		if part.end.y<.15:continue
+		opening_checks+=1
+		for a in shell:
+			if a.position.x>=part.end.x:break
+			if not part.intersects(a):continue
+			var overlap=part.intersection(a)
+			if overlap.size[overlap.size.min_axis_index()]<.009:continue
+			if not problems.has(name) or overlap.get_volume()>problems[name].get_volume():
+				problems[name]=overlap
+	for name in problems:
+		print("REVEAL ",id," ",name," ",problems[name])
+		warnings+=1
 func check(id,boxes,suspects,hulls):
 	boxes.sort_custom(func(a,b):return a[1].position.x<b[1].position.x)
 	for j in boxes.size():
