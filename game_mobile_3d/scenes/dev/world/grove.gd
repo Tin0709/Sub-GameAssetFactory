@@ -1044,7 +1044,9 @@ func seed_strip(key:Vector2i,state:Array,rows:int=10):
 						if not groups.has(4):groups[4]=[]
 						groups[4].append(Transform3D(Basis(Vector3.UP,angle).scaled(Vector3(.89,size,.89)),loc))
 				continue
+			if x==703 and z>=453 and z<=456 and map.survey.has("canoe_trail"):continue
 			if k==4:
+				if x>=694 and x<=703 and z>=453 and z<=458 and map.survey.has("canoe_trail"):continue
 				var level:=pixels[3*idx+2]
 				if abs(z-390)<6 and abs(x-682)<21:continue
 				if absf(x+474.5)<1.92 and z>=314 and z<321:continue

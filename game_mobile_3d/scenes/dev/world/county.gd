@@ -38,6 +38,9 @@ func build(plan):
 	preload("roadside.gd").new().build(self)
 	preload("fork_field.gd").new().build(self)
 	if land.mode=="World":preload("willow_rise.gd").build(p)
+	if land.survey.has("canoe_trail"):
+		preload("hemlock_pier.gd").build(p)
+		preload("paddle_sign.gd").build(p)
 	if land.survey.has("camp_trail"):preload("hemlock_camp.gd").build(p)
 	for pair in [[-890,-115],[242,623],[678,1095]]:
 		var line=[]

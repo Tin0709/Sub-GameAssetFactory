@@ -72,3 +72,42 @@ def grade(x,z,h,mat,x0,z0):
     assert np.all(mat[j,i]==9)
     assert np.max(abs(np.diff(np.rint(h[j,i]*2))))<=1.
     return path.tolist()
+
+
+def landing(x,z,h,mat,x0,z0):
+    """Footpath from Hickory's east veranda to the creek landing."""
+    sl=np.s_[441-z0:516-z0,701-x0:829-x0]
+    X,Z,Y,K=x[sl],z[sl],h[sl],mat[sl]
+    # Wrap the north gable, then follow the wooded shoulder above the stream.
+    knots=np.array([[822.5,510.5],[824.,505.],[823.,499.],[814.,498.],
+                    [805.,499.],[795.,495.],[786.,485.],[776.,483.],
+                    [765.,475.],[750.,476.],[738.,470.],[725.,468.],
+                    [716.,460.],[708.,455.5],[704.5,455.5]])
+    def chain(line):
+        return np.r_[0.,np.cumsum(np.linalg.norm(np.diff(line,axis=0),axis=1))]
+    span=chain(knots)
+    line=PchipInterpolator(span,knots)(np.linspace(0.,span[-1],1601))
+    arc=chain(line)
+    stations=np.linspace(0.,arc[-1],round(arc[-1])+1)
+    route=np.column_stack([np.interp(stations,arc,v) for v in line.T]).round(3)
+    gap=cKDTree(line).query(np.column_stack((X.ravel(),Z.ravel())))[0].reshape(X.shape)
+    dry=(K<=3)|(K==5)
+    # Level the final two columns and bench the steepest reach. A constant
+    # height across each column avoids diagonal double steps near the bank.
+    bench=np.interp(X,[705.5,716.5,725.5,737.5,746.5,751.5],[-3.,.5,3.5,7.5,9.5,9.5])
+    cuts=dry & (X>=704.) & (X<751.) & (gap<11.)
+    blend=np.clip((11.-gap[cuts])/9.3,0.,1.)*np.clip((751.-X[cuts])/5.,0.,1.)
+    # Blend downhill to the wet edge independently. Do not lift the bank
+    # into a retaining wall where the creek hooks east under the pier.
+    blend*=np.clip((X[cuts]-703.5)/1.,0.,1.)
+    Y[cuts]+=(bench[cuts]-Y[cuts])*blend
+    dock=(X>=704.)&(X<706.)&(Z>=454.)&(Z<457.)
+    assert dry[dock].all()
+    Y[dock]=-3.
+    Y[(X==704.5)&(Z==457.5)]=-3.5
+    main=(gap<1.22+.11*np.sin(X*.54+Z*.33))&(X>=704.)
+    # Short kitchen service spur stops outside the rear cylinder cage.
+    service=(Z>=498.5)&(Z<=510.5)&(abs(X-(805.5-.95*np.sin((Z-498.5)*.29)))<1.05)
+    porch=(X>=820.5)&(X<=824.5)&(abs(Z-510.5)<=1.)
+    K[dry & (main|dock|service|porch)]=9
+    return route.tolist()

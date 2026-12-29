@@ -224,6 +224,20 @@ def audit(stem):
         assert (heights[463-z0:476-z0,853-x0:862-x0]==6.).all()
         for col in range(821,837):
             assert (surface[507-z0:514-z0,col-x0]==9).sum()>=2,("Hickory path",col)
+        route=np.array(info["canoe_trail"])
+        ux,uz=np.floor(route-[x0,z0]).astype(int).T
+        assert (surface[uz,ux]==9).all()
+        assert np.max(abs(np.diff(heights[uz,ux])))<=.5
+        assert (heights[454-z0:457-z0,704-x0:706-x0]==-3.).all()
+        assert (surface[456-z0:458-z0,698-x0:703-x0]==4).all()
+        # The mooring follows the surface, not the uneven stream bed.
+        mooring=np.s_[456-z0:458-z0,698-x0:703-x0]
+        level=heights[mooring]+(atlas[mooring][:,:,2].astype(int)-128)/68.
+        assert np.max(abs(level+4.05))<.016,level
+        service=surface[499-z0:511-z0,804-x0:807-x0]
+        assert ((service==9).sum(axis=1)>=2).all()
+        assert (surface[509-z0:512-z0,820-x0:825-x0]==9).all()
+        print("Hickory to creek",round(np.linalg.norm(np.diff(route,axis=0),axis=1).sum(),2),"m")
         # Follow the through lane at Price, including the old shed footprint.
         for ix in range(225,244):
             iz=round(311-.45*(ix-234))

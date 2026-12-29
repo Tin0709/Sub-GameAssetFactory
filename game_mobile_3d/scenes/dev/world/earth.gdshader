@@ -139,6 +139,7 @@ uniform vec4 jetty_axis=vec4(0.);
 uniform vec4 jetty_rows=vec4(0.);
 uniform vec2 jetty_width=vec2(0.);
 uniform bool mirror_dock=false;
+uniform vec3 mooring=vec3(0.);
 // West Pond. Intersect reflected rays with the underside of the T and
 // eight short uprights in dock space. Only the first few metres resolve.
 float dock_return(vec2 rel,vec3 ray,float chop){
@@ -1616,6 +1617,17 @@ void fragment(){
       dye*=1.-.21*deck_shadow-.34*foot;
       float ring=1.-smoothstep(.015,.061,abs(pile-.174+.051*grain+.037*ripple));
       foam=max(foam,.34*ring*smoothstep(-.065,.31,mottled+grain*.35+.45*ripple));
+   }
+   // Broken waterline along the moored tandem, using the existing
+   // river ripple samples. No second water surface or transparent card.
+   vec2 bow=abs(p.xz-mooring.xy);
+   if(mooring.z>0. && wet_banks && n.y>.78 && bow.x<2.7 && bow.y<1.){
+      float hull=max(bow.y-.49+.30*max(0.,bow.x-.79),bow.x-2.15);
+      float touch=1.-smoothstep(.01,.26,hull+.036*grain);
+      dye*=1.-.39*touch;
+      jetty=max(jetty,.78*touch);
+      float rim=1.-smoothstep(.018,.063,abs(hull-.105+.038*ripple+.048*grain));
+      foam=max(foam,.39*rim*smoothstep(-.12,.37,mottled+.45*ripple));
    }
    // Stamp only the resident 50 m tile under the current camera.
    // Soft contact under a clump, with a few broken pixels at immersion.

@@ -155,6 +155,9 @@ func _ready():
 		PLACES["Ngô · Mercer Upland"]=[438.5,-304.5]
 		PLACES["Ngô · Mill Road"]=[383.,10.]
 		if valley.flora.corn_mat:PLACES["Ngô · Xem mẫu"]=[443.5,-304.5]
+		if valley.survey.has("canoe_trail"):
+			PLACES["Camp Hemlock · Bến canoe"]=[696.5,455.5]
+			fronts["Camp Hemlock · Bến canoe"]=1.14
 		if valley.survey.has("camp_trail"):
 			PLACES["Camp Hemlock · Cổng"]=[845.5,435.5]
 			PLACES["Camp Hemlock · Bếp lửa"]=[840.5,508.5]
@@ -294,6 +297,7 @@ const VIEWS=[
 	["West Pond · Nhìn từ đồng",930,[-375.,30.,293.,-458.,1.,331.]],
 	["Slate Run · Mỏ đá ngập nước",930,[667.,80.,-206.,752.,0.,-284.]],
 	["Camp Hemlock · Cổng",930,[845.5,5.58,435.5,845.5,5.85,442.5]],
+	["Camp Hemlock · Bến canoe",930,[705.,-.12,462.5,698.,-3.48,455.5]],
 	["Camp Hemlock · Hickory",960,[824.,11.22,506.2,812.5,11.8,510.5]],
 	["Camp Hemlock · Laurel",750,[845.5,7.64,469.5,857.5,7.8,469.5]],
 	["Camp Hemlock · Vòng ghế",1050,[847.5,11.08,506.5,841.5,10.45,510.5]],
@@ -339,6 +343,8 @@ func spawn_height(x,z):
 		if (abs(x-654)<14 and abs(z-24)<4) or (abs(x+46)<4 and abs(z+189)<14):y=0.
 		if abs(x-214)<1.9 and abs(z+138)<16:y=1.55
 		if abs(x+150)<36 and abs(z+16)<35:y=.28
+		if x>=695. and x<=704.3 and valley.survey.has("canoe_trail"):
+			y=preload("hemlock_pier.gd").floor_at(x,z,y)
 		if absf(x+474.)<3.:y=preload("pond_walk.gd").deck_height(x,z,y)
 	return y
 
