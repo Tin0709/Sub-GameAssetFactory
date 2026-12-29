@@ -42,16 +42,97 @@ func run():
 	print("SWITCH metres ",metres)
 	w.teleport(path.front()[0],path.front()[1])
 	for i in 20:await physics_frame
+	var timing="timing" in OS.get_cmdline_user_args() and DisplayServer.get_name()!="headless"
+	var capture="trail_frames" in OS.get_cmdline_user_args() and DisplayServer.get_name()!="headless"
+	if capture:
+		folder=OS.get_cmdline_user_args()[0]
+		w.get_node("Interface").hide()
+	if timing or capture:
+		w.set_camera(0)
+		w.set_hour(930)
+		RenderingServer.viewport_set_measure_render_time(root.get_viewport_rid(),true)
 	player.scripted_input=true
 	for after in [false,true]:
 		if after:
 			w.cycle_state()
 			w.set_hour(1260)
+		if capture:
+			leg=1 if after else 0
+			frame_index=0
+			RenderingServer.frame_post_draw.connect(on_trail)
+		var sample=collect.bind(w)
+		if timing:
+			for i in 50:await process_frame
+			last=Time.get_ticks_usec()
+			process_frame.connect(sample)
 		if not await traverse(w,player,path,"SWITCH "+str(after)):
 			quit(1)
 			return
+		if capture:
+			RenderingServer.frame_post_draw.disconnect(on_trail)
+			print("SWITCH queue max ",backlog," nearest unfinished centre ",clearance," m")
+			if clearance<70.:
+				quit(1)
+				return
+		if timing:
+			process_frame.disconnect(sample)
+			report(after)
 		player.requested_direction=Vector2.ZERO
 		path.reverse()
 		for i in 12:await physics_frame
 	print("SWITCH PASS")
 	quit()
+
+var last:int
+var rows=[]
+func collect(w):
+	var now=Time.get_ticks_usec()
+	var v=w.valley
+	var point=w.street.player.position
+	var rid=root.get_viewport_rid()
+	var stream=v.last_stream+v.stand_usec+v.window_usec
+	var cell=Vector2i(floori(point.x/50.),floori(point.z/50.))*50
+	rows.append([(now-last)*.001,RenderingServer.viewport_get_measured_render_time_cpu(rid),
+		RenderingServer.viewport_get_measured_render_time_gpu(rid),
+		root.get_render_info(Viewport.RENDER_INFO_TYPE_VISIBLE,Viewport.RENDER_INFO_DRAW_CALLS_IN_FRAME),
+		root.get_render_info(Viewport.RENDER_INFO_TYPE_VISIBLE,Viewport.RENDER_INFO_PRIMITIVES_IN_FRAME),
+		Performance.get_monitor(Performance.MEMORY_STATIC)/1048576.,
+		RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_VIDEO_MEM_USED)/1048576.,
+		stream,v.stand_usec,v.window_usec,v.last_stream,v.pending.size(),int(v.pending.has(cell)),
+		point,v.phases.duplicate() if v.trace_tiles else []])
+	last=now
+
+func report(after):
+	print("SWITCH time ",after," ",rows.size()," frames median/p95/p99/max")
+	var keys=["frame","cpu","gpu","draw","prim","ram","vram","stream_us","stand","window","tiles","waiting","underfoot"]
+	for i in keys.size():
+		var a=PackedFloat64Array()
+		for row in rows:a.append(row[i])
+		a.sort()
+		print("SWITCH ",keys[i]," ",[a[a.size()/2],a[int(a.size()*.95)],a[int(a.size()*.99)],a[-1]])
+	rows.sort_custom(func(a,b):return a[7]>b[7])
+	for row in rows.slice(0,5):print("SWITCH peak ",row[13]," ",row[0]," ms ",row.slice(7,11)," ",row[14])
+	rows.clear()
+
+# Separate from real-time measurements. Match positions using --fixed-fps 30.
+var folder:String
+var frame_index:int
+var leg:int
+var backlog:=0
+var clearance:=INF
+func on_trail():
+	frame_index+=1
+	var w=current_scene
+	var v=w.valley
+	var at=w.street.player.position
+	var here=Vector2(at.x,at.z)
+	backlog=maxi(backlog,v.pending.size()+v.queue.size())
+	for job in v.queue:
+		clearance=minf(clearance,here.distance_to(Vector2(job[1])+Vector2(25,25)))
+	for cell in v.pending:
+		clearance=minf(clearance,here.distance_to(Vector2(cell)+Vector2(25,25)))
+	if frame_index in [180,670,1260,1840,2260,2670]:
+		var photo=preload("review_color.gd").capture(root)
+		if photo.save_jpg(folder.path_join("%d-%04d.jpg"%[leg,frame_index]),.94)!=OK:
+			push_error("SWITCH failed capture")
+			quit(1)

@@ -933,6 +933,10 @@ func next_cover(target:Vector2)->Vector2i:
 			best=score
 	return first
 
+# Walking loads at 139 m. Spread expensive independent work across
+# frames when there is ample lead. Force, flight and urgent collision bypass it.
+var split_walk_jobs:bool="stack_walk_jobs" not in OS.get_cmdline_user_args()
+var yielded_walk_frame:=false
 var pace_cover:bool="wide_walk_strips" not in OS.get_cmdline_user_args()
 
 func refresh(pos:Vector3,force=false,on_foot:=false):
@@ -977,22 +981,37 @@ func refresh(pos:Vector3,force=false,on_foot:=false):
 	var start=Time.get_ticks_usec()
 	window_usec=start-before-stand_usec
 	# At walking speed the next ring is several seconds away. Share the
-	# tile allowance with unloads and tree work, retaining at least one job.
+	# tile allowance with unloads and tree work.
 	var paced:bool=on_foot and pace_cover and not force and not boost and flora.viewer!=null and mode=="World"
+	var split:bool=paced and split_walk_jobs and (queue.is_empty() or queue.front()[0]>=77.)
+	if split:allowance=mini(allowance,680)
 	if paced:allowance=maxi(1,allowance-stand_usec-window_usec)
+	# Avoid a full unload and a mesh upload on the same step. Never defer
+	# two consecutive frames, even when the device runs below budget.
+	var postpone:=split and not yielded_walk_frame and stand_usec+window_usec>210
+	yielded_walk_frame=false
 	# Populate, sow, attach, imprint, join, strip count and attachment count.
 	if trace_tiles:phases.fill(0)
 	var tick=start
 	while not queue.is_empty() or not pending.is_empty():
-		if not queue.is_empty() and (queue.front()[0]<77. or pending.is_empty()):
+		var urgent:bool=not queue.is_empty() and queue.front()[0]<77.
+		if postpone:
+			yielded_walk_frame=true
+			break
+		if urgent or (not queue.is_empty() and pending.is_empty()):
+			if split and tick>start:break
 			populate(queue.pop_front()[1])
 			if trace_tiles:phases[0]+=Time.get_ticks_usec()-tick
+			if split:
+				tick=Time.get_ticks_usec()
+				break
 		else:
 			var key=next_cover(target)
 			var state=pending[key]
 			# The final strip also settles competing foliage across the
 			# whole tile. Don't stack it on top of a nearly full slice.
 			if paced and state[1]>=48 and tick-start>allowance/3:break
+			if split and state[1]>=50 and tick>start:break
 			if state[1]<50:
 				flora.seed_strip(key,state,2 if paced else (5 if not force and flora.viewer else 10))
 				if trace_tiles:
