@@ -79,7 +79,7 @@ static func _tyler(k):
 		k.box(x,1.969,.131,.106,.365,.058,k.IRON,k.METAL)
 		k.box(x,1.801-w*.5,.113,w,w,.13,"3b4649",k.METAL,.053)
 		k.box(x,1.801-w*.5,.187,w-.11,w-.11,.018,"242f36",k.METAL,.007)
-	H.cloth(k,3.61,-4.13,2.87,.883,"465955","d9a457")
+	H.cloth(k,3.61,-4.066,2.87,.883,"465955","d9a457")
 	# An unfinished reading corner upstairs above the dining room.
 	k.layer="decor_up"
 	k.at(3.54,k.H,.081)

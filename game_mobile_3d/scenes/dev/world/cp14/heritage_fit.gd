@@ -21,6 +21,16 @@ class TownHouse extends "res://scenes/dev/architecture/creek/residential.gd":
 		if style==0 and layer=="roof" and is_equal_approx(frame.origin.x,7.86) and is_equal_approx(frame.origin.z,-.5):
 			layer="outside"
 
+	func planter(x,y,z,floral:=true)->void:
+		# Laurel's pots were almost entirely inside the foundation hedge.
+		if style==1 and layer=="outside" and "--prior-trim" not in OS.get_cmdline_user_args():
+			if furnishing_slot in ["entry-1","entry1"]:
+				x=signf(x)*1.735
+				z=6.235
+				y=.007
+			elif furnishing_slot=="porch":y=.007
+		super.planter(x,y,z,floral)
+
 	func hearth(art_depth:=.38)->void:
 		# Back of the picture frame touches the face of the chimney.
 		super.hearth(maxf(art_depth,.3565+.0375))

@@ -1,8 +1,20 @@
 extends "../hall_house.gd"
 ## Keep the upper storey, independent roof fade and furniture slots.
+var prior_trim="--prior-trim" in OS.get_cmdline_user_args()
 var original_layout="--prior-aisles" in OS.get_cmdline_user_args()
 
+# Keep the medicine mirror against plaster. The high privacy sash
+# belongs above the toilet, well clear of the mirror and its lamp.
+func facade(x,z,yaw:float,half:float,holes:Array)->void:
+	if not prior_trim and yaw==180. and floor_y==0. and is_equal_approx(z,-depth):
+		holes=holes.duplicate(true)
+		holes[2]=[4.38,1.08,1.64]
+	super.facade(x,z,yaw,half,holes)
+
 func at(x,y,z,angle:=0.)->void:
+	if not prior_trim and layer=="decor_up":
+		if furnishing_slot=="master" and is_equal_approx(z,depth-.916):z-=.302
+		if address=="Ridge-7" and furnishing_slot=="study" and is_equal_approx(z,.678-depth):z+=.054
 	if not original_layout:
 		# The book and mug remain on their own tables. Do not narrow
 		# the hallway or move the sofa under the window.

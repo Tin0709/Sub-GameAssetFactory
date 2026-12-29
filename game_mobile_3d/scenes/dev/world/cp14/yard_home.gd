@@ -1,6 +1,7 @@
 extends "../homestead.gd"
 const Outdoor=preload("../backyard.gd")
 # Snap inherited yard placements before generating geometry, shadows and hits.
+var prior_trim="--prior-trim" in OS.get_cmdline_user_args()
 var original_layout="--prior-aisles" in OS.get_cmdline_user_args()
 
 # Move each whole assembly before creating any of its meshes, slots or
@@ -23,10 +24,29 @@ func wardrobe()->void:
 		# In these two short front bedrooms the bed foot was opposite
 		# the pulls. Turn the open side of the aisle into dressing space.
 		frame.origin.x=-3.44 if address=="Ridge-1" else -4.512
+	if not prior_trim and address=="Elm-8":frame.origin.x+=.061
 	super.wardrobe()
 	frame=old
 
+# Clear the thick inside pleats of the street-facing curtains. Move the
+# full bed, bedding and hits together, leaving the window unaltered.
+func bed(c,w:=1.89)->void:
+	var old=frame
+	if not prior_trim:
+		if furnishing_slot=="master" and address in FRONT_BEDS:frame.origin.z-=.086
+		if furnishing_slot=="child" and address in ["Mill-3","Elm-8"]:frame.origin.z-=.042
+	super.bed(c,w)
+	frame=old
+
 func at(x,y,z,angle:=0.)->void:
+	if not prior_trim and layer=="decor":
+		# Back off from the reveal before placing books, fabric and records.
+		if address in ["Oak-5","Park-2","Six-1"] and furnishing_slot=="study" and angle==180.:
+			if is_equal_approx(z,depth-.84) or is_equal_approx(z,depth-.66):z-=.073
+		if address in ["Mill-2","Elm-6","Ridge-0"] and furnishing_slot=="den" and is_equal_approx(z,depth-.637):z-=.094
+		if address in ["Elm-4","Park-3"] and furnishing_slot=="sew" and is_equal_approx(z,depth-.614):z-=.117
+		if address=="Ridge-1" and is_equal_approx(z,depth+.856) and is_equal_approx(x,width-.809):z-=.158
+		if address=="Ridge-4" and is_equal_approx(y,.009) and z>depth:y=.022
 	if not original_layout and address=="Ridge-4" and layer=="decor":
 		# Leave an approach to the window sofa. The mug follows the table.
 		if furnishing_slot=="sunroom" and is_equal_approx(x,-5.61):x=-5.215
