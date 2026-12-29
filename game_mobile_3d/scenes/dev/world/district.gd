@@ -33,6 +33,7 @@ func clinic_power(on:bool):
 var yards=[]
 var outbreak=Node3D.new()
 var pool=[]
+var ridge_kit
 var street_pages
 var lightning_oak
 var honor_stand
@@ -321,6 +322,9 @@ func build(_index:int)->void:
 	if not trial and "street_pages" in OS.get_cmdline_user_args():
 		street_pages=preload("street_pages.gd").new()
 		street_pages.build(self,street_start)
+	if not trial and DisplayServer.get_name()!="headless" and "full_kit" not in options:
+		ridge_kit=preload("ridge_kit.gd").new()
+		ridge_kit.build(self)
 	clay.set_shader_parameter("rural_finish",true)
 	if not trial and "--old-lamps" not in OS.get_cmdline_user_args():
 		lamps=preload("lamps.gd").new()
@@ -373,6 +377,7 @@ func update_houses(point:Vector3,eye:Vector3,follow:bool,overview:=false,warm:=f
 	clay.set_shader_parameter("walk_height",point.y if follow else 0.)
 	var p=Vector2(point.x,point.z)
 	if street_pages:street_pages.update(p)
+	if ridge_kit:ridge_kit.update(eye,sight)
 	if lightning_oak:lightning_oak.observe(point,eye,follow)
 	if honor_stand:honor_stand.observe(point if follow else eye)
 	if clinic:

@@ -308,6 +308,10 @@ const MILL_BLOCK={
 	"bolt_reverse":[452.,0.,-584.],
 	"bolt_limb":[455.5,49.24,-577.,452.,49.1,-580.],
 	"bolt_break":[455.3,49.05,-578.4,453.6,48.24,-580.3],
+	"hill_farm":[453.,65.,-289.,349.,1.,-79.],
+	"hill_road":[333.,28.,52.,-41.,4.,23.],
+	"hill_shop":[-17.,92.,272.,-17.,4.,6.],
+	"hill_town":[-275.,161.,-245.,-20.,4.,25.],
 	"bolt_peak":[475.,71.,-548.,451.,50.,-581.],
 	"bolt_jade":[449.5,0.,-576.5],
 	"bolt_root":[447.1,49.2,-577.5,451.5,49.7,-581.5],
@@ -2289,6 +2293,9 @@ func run(w,path):
 	if "squash_sweep" in w.args:
 		await squash_sweep(w,path)
 		return
+	if "ridge_replay" in w.args:
+		await ridge_replay(w,path)
+		return
 	if "ridge_layers" in w.args:
 		await ridge_layers(w,path)
 		return
@@ -4106,6 +4113,7 @@ func measure(w,path):
 			if "ridge_cost" in w.args:shots=["grist_stream","grist_walk","grist_air","grist_jade","rake_side","swing_creek","pit_face","street_ref","rake_meadow"]
 			if "drill_cost" in w.args:shots=["drill_lane","drill_jade","drill_hill"]
 			if "split_pair" in w.args:shots=["slab_foot","slab_side","slab_turn"]
+			if "hill_cost" in w.args:shots=["bolt_sky","bolt_shelf","bolt_jade","hill_road","hill_shop","hill_town"]
 			if "bolt_cost" in w.args:shots=["bolt_peak","bolt_jade","bolt_sky","bolt_front"]
 			if "grain_cost" in w.args:shots=["grain_turn","grain_field","grain_jade","grain_chute"]
 			if "fork_cost" in w.args:shots=["fork_walk","fork_east","fork_map"]
@@ -5306,19 +5314,61 @@ func corn_motion(w,path):
 		await snap(w,path,"view%d"%int(height))
 	FileAccess.open(path+"/corn_motion.json",FileAccess.WRITE).store_string(JSON.stringify(samples))
 
+# Approach the market, retreat, then change lenses with the distant pages live.
+func ridge_replay(w,path):
+	var kit=w.street.plan.ridge_kit
+	if not kit or kit.sites.is_empty():
+		push_error("Ridge kit missing")
+		return
+	var seen=false
+	for phase in 2:
+		if phase==1:w.cycle_state()
+		pose(w,[-17.,92.,600.,-17.,4.,6.])
+		w.fly_fov=59.
+		for i in 181:
+			var t=absf(1.-i/90.)
+			w.fly=Vector3(-17.,12.+80.*t,60.+540.*t)
+			await RenderingServer.frame_post_draw
+			var count=0
+			for site in kit.sites:
+				for pair in site[2]:
+					if pair[0].visible:count+=1
+					for src in pair[1]:
+						if src.layers!=(0 if pair[0].visible else 1):
+							push_error("Double draw or missing kit")
+							return
+			if i==90 and count!=0:
+				push_error("Close lens retained proxy")
+				return
+			if i in [0,45,90,135,180]:
+				await snap(w,path,"pass%d_%d"%[phase,i])
+				if i==180 and count>0:seen=true
+		for lens in [4,0]:
+			if lens==0:w.teleport(-17.,21.)
+			else:w.set_camera(lens)
+			await wait_frames(8)
+			if kit.sites.any(func(item):return item[3]):
+				push_error("Ridge kit leaked into map or gameplay")
+				return
+	if not seen:push_error("No proxy sites tested")
+
 # Hold the descending camera still while measuring one visible family at a time.
 func ridge_layers(w,path):
 	var v=w.valley
 	var vp=w.camera.get_viewport()
 	var results={}
 	w.set_hour(950)
-	for station in [290,211,143,56]:
-		var trail=v.survey.radio_track
-		var pt=trail[station]
-		var dx=trail[station-15][0]-trail[station+6][0]
-		var dz=trail[station-15][1]-trail[station+6][1]
-		var h=v.ground(pt[0],pt[1])+18.
-		pose(w,[pt[0],h,pt[1],pt[0]+dx,h-.6*Vector2(dx,dz).length(),pt[1]+dz])
+	var oak="bolt_layers" in w.args
+	for station in (["bolt_sky","bolt_front","bolt_peak","bolt_shelf"] if oak else [290,211,143,56]):
+		if oak:
+			pose(w,MILL_BLOCK[station])
+		else:
+			var trail=v.survey.radio_track
+			var pt=trail[station]
+			var dx=trail[station-15][0]-trail[station+6][0]
+			var dz=trail[station-15][1]-trail[station+6][1]
+			var h=v.ground(pt[0],pt[1])+18.
+			pose(w,[pt[0],h,pt[1],pt[0]+dx,h-.6*Vector2(dx,dz).length(),pt[1]+dz])
 		await wait_frames(80)
 		await snap(w,path,"ridge"+str(station))
 		var samples={}
@@ -5329,6 +5379,28 @@ func ridge_layers(w,path):
 		var lots=[]
 		for row in w.street.plan.yards:lots.append(row[2])
 		var groups={"full":[],"trees":[v.flora],"backdrop":[v.backdrop],"terrain":v.far.values()+v.pages.values(),"grass":cover,"lots":lots,"street":[w.street.plan],"sectors":w.street.plan.get_children().filter(func(n):return n is MultiMeshInstance3D and n.multimesh and n.multimesh.mesh is BoxMesh and n.multimesh.mesh.material==w.street.plan.clay),"repeat":[]}
+		if oak:
+			groups["crowns"]=v.flora.active.values()
+			groups["near"]=v.near.values()
+			groups["close"]=v.flora.active.values().filter(func(n):return n.get_children().any(func(child):return child is MultiMeshInstance3D and child.material_override!=null))
+			var plan=w.street.plan
+			groups["labels"]=plan.find_children("*","Label3D",true,false)
+			groups["homes"]=plan.homes.duplicate()
+			if station=="bolt_sky":
+				var census={}
+				for site in [plan.station,plan.market]+plan.homes:
+					var counts={}
+					for part in site.find_children("*","MultiMeshInstance3D",true,false):
+						if not part.is_visible_in_tree() or part.visibility_range_end>0.:continue
+						var k=str(part.get_parent().name,"/",part.multimesh.mesh.get_class())
+						if not counts.has(k):counts[k]=[0,0]
+						counts[k][0]+=1
+						counts[k][1]+=part.multimesh.instance_count
+					census[str(site.name)]=counts
+				FileAccess.open(path+"/kit.json",FileAccess.WRITE).store_string(JSON.stringify(census))
+			groups["market"]=[plan.market,plan.station]
+			groups["multi"]=plan.get_children().filter(func(n):return n is MultiMeshInstance3D)
+			groups["repeat_end"]=[]
 		for label in groups:
 			var targets=groups[label].filter(func(n):return is_instance_valid(n) and n.visible)
 			for n in targets:n.hide()
