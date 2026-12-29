@@ -81,7 +81,7 @@ func _exit_tree():
 		RenderingServer.viewport_set_measure_render_time(get_viewport().get_viewport_rid(),false)
 
 const FinchCover=preload("finch_cover.gd")
-const CP14_DEFAULT_SPEED := 1.5
+const CP14_DEFAULT_SPEED := 1.25
 var jade_base_speed:Vector2
 var speed_panel:PanelContainer
 var speed_slider:HSlider
