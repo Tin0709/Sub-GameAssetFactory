@@ -364,7 +364,25 @@ const VIEWS=[
 	["Redbud · Qua khe suối",930,[792.,9.,562.,770.,10.,540.]],
 	["Redbud · Đường vào trại",1050,[745.,12.13,565.,760.,12.,550.]]
 ]
+var free_jade_view:=Vector3(.54,.65,.726)
+
+func set_fixed_jade(enabled:bool):
+	if not compact:return
+	if enabled and not street.fixed_jade and lens_id==0:
+		free_jade_view=Vector3(street.orbit,street.pitch,street.zoom)
+	street.fixed_jade=enabled
+	bank_tilt=0.
+	set_camera(0)
+	if not enabled:
+		street.orbit=free_jade_view.x
+		street.pitch=free_jade_view.y
+		street.zoom=free_jade_view.z
+	street.frame_view()
+
 func choose_lens(index:int):
+	if compact and (index==5 or (index==0 and street.fixed_jade)):
+		set_fixed_jade(index==5)
+		return
 	if index<5:
 		set_camera(index)
 		return
@@ -372,6 +390,7 @@ func choose_lens(index:int):
 	var target=cameras[index-6]
 	var v=target[2]
 	if v.size()==3:
+		street.fixed_jade=false
 		teleport(v[0],v[1])
 		street.zoom=1.
 		street.pitch=asin(.6)
@@ -535,7 +554,7 @@ func set_camera(which):
 	if air_menu:air_menu.visible=which<3
 	tick=1.
 	if minimap:minimap.visible=which!=4
-	if lens_menu:lens_menu.select(which)
+	if lens_menu:lens_menu.select(5 if which==0 and street.fixed_jade else which)
 	street.player.set_physics_process(which<2)
 	street.actor.visible=which==0
 	street.eyes=which==1
@@ -548,6 +567,9 @@ func set_camera(which):
 	street.pitch=[.65,.061,.20,PI*.5,PI*.5][which]
 	street.zoom=.726 if which==0 else 1.
 	street.target=street.player.position
+	if which==0 and street.fixed_jade:
+		street.cam_y=street.target.y
+		street.frame_view()
 	if which==2:fly=street.target+Vector3.UP*5
 	if which==3:fly=street.target
 	if which==4:
@@ -645,6 +667,9 @@ func ui():
 		teleport(loc[0],loc[1]))
 	lens_menu=tool(hud,OptionButton.new())
 	for n in ["Jade","Tầm mắt","Bay tự do","Từ trên","Bản đồ"]:lens_menu.add_item(n)
+	if compact:
+		lens_menu.add_item("MD2 cố định")
+		lens_menu.set_item_tooltip(5,"C · Khóa góc nhìn và thu phóng, bám theo Jade")
 	if mode=="World":
 		lens_menu.fit_to_longest_item=false
 		lens_menu.custom_minimum_size.x=110
@@ -653,7 +678,8 @@ func ui():
 			lens_menu.add_item("%02d:%02d   %s"%[spot[1]/60,spot[1]%60,spot[0]])
 			lens_menu.set_item_tooltip(lens_menu.item_count-1,"Đưa Jade tới đây" if spot[2].size()==3 else "Bay tự do · Esc về Jade")
 		lens_menu.tooltip_text="Máy quay và góc ngắm theo giờ · I đổi ánh sáng"
-	lens_menu.item_selected.connect(choose_lens)
+	# Bookmarks use the same indices as the existing CP13 camera scripts.
+	lens_menu.item_selected.connect(func(i):choose_lens(i-1 if compact and i>5 else i))
 	if look and look.phase:
 		air_menu=tool(hud,OptionButton.new())
 		for nameplate in ["WorldMap","Sương đêm +","Creek cũ"]:air_menu.add_item("I · "+nameplate)
@@ -745,6 +771,8 @@ func _unhandled_input(e):
 					tick=1.
 			KEY_H:$Interface.visible=not $Interface.visible
 			KEY_TAB:set_camera((lens_id+1)%5)
+			KEY_C:
+				if compact:set_fixed_jade(lens_id!=0 or not street.fixed_jade)
 			KEY_F:set_camera(0 if lens_id==2 else 2)
 			KEY_M:toggle_map()
 			KEY_L:
@@ -777,6 +805,7 @@ func _unhandled_input(e):
 				street.covered=not street.covered
 				street.update_cover()
 			KEY_ESCAPE:set_camera(0)
+	if lens_id==0 and street.fixed_jade:return
 	if e is InputEventMouseMotion and lens_id==4:
 		labels.hover_chapter(e.position)
 	if e is InputEventMouseMotion and lens_id==4 and e.button_mask&MOUSE_BUTTON_MASK_RIGHT:
@@ -847,10 +876,10 @@ func _process(dt):
 		street.cam_y=lerpf(street.cam_y,pos.y,1.-exp(-dt*17.))
 		if lens_id==0:street.target.y=street.cam_y
 		var requested_pitch=street.pitch
-		street.pitch=quarry_lens(pos,dt)
+		if not street.fixed_jade:street.pitch=quarry_lens(pos,dt)
 		street.frame_view()
 		street.pitch=requested_pitch
-		if lens_id==0 and "short_near" not in args:
+		if lens_id==0 and not street.fixed_jade and "short_near" not in args:
 			# Watch the lower edge of the orthographic frame. An elevated
 			# bank can put tree tops behind the eye without occluding Jade.
 			var height=15.65+2.6*smoothstep(11.,24.,camera.size)
@@ -928,6 +957,8 @@ func _process(dt):
 		tick=0.
 		var suffix="" if marker==Vector3.INF else "    Δ %.1f m"%focus.distance_to(marker)
 		var hint="WASD · Shift   /   Chuột phải xoay   /   F Bay   M Bản đồ   R Đo   P FPS   H Ẩn"
+		if compact and lens_id==0:
+			hint=hint.replace("Chuột phải xoay","C · Về Jade tự do" if street.fixed_jade else "Chuột phải xoay   C · MD2 cố định")
 		if lens_id<2 and street.trail_light.strength>.001:
 			hint+="   Y Đèn · "+("bật" if street.trail_light.enabled else "tắt")
 		if lens_id==2:

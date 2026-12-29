@@ -1,5 +1,25 @@
 extends "res://scenes/dev/architecture/main_street.gd"
 var terrain
+# CP14 only. PIX ViewCB event 2031 and Forest 35/38/39 agree on the
+# vertical FOV at different aspect ratios. The arm is the Day study's
+# separate-session estimate. The target height is tuned for Jade's soles.
+const FIXED_FOV := 26.231283
+const FIXED_ARM := 36.07
+const FIXED_ANGLE := PI / 4.
+const JADE_ANCHOR := .35
+var fixed_jade := false
+
+func frame_view()->void:
+	if not fixed_jade or lens!=3 or eyes:
+		super.frame_view()
+		return
+	orbit=FIXED_ANGLE
+	pitch=FIXED_ANGLE
+	var axes:=Basis(Vector3.UP,orbit)*Basis(Vector3.RIGHT,-pitch)
+	view.set_perspective(FIXED_FOV,.1,180.)
+	view.transform=Transform3D(axes,target+Vector3.UP*JADE_ANCHOR+axes.z*FIXED_ARM)
+	update_cover()
+
 var film
 var creek_light:=not "--cp11-light" in OS.get_cmdline_user_args()
 const Atmosphere=preload("creek_atmosphere.gd")
@@ -108,7 +128,8 @@ func lighting()->void:
 	for material in terrain.flora.leaf_materials():
 		Atmosphere.foliage(lab.lighting,material,creek_light)
 	var env=view.environment
-	var horizon=Atmosphere.landscape(lab.lighting,env,creek_light,ARM.length() if lens==3 and not eyes else 0.)
+	var arm=FIXED_ARM if fixed_jade else ARM.length()
+	var horizon=Atmosphere.landscape(lab.lighting,env,creek_light,arm if lens==3 and not eyes else 0.)
 	var exposure=env.sky.sky_material.get_shader_parameter("day") if creek_light and lab.lighting.lit else 0.
 	if plan.street_daylight:plan.clay.set_shader_parameter("street_day",exposure)
 	if terrain.flora.viewer:terrain.flora.viewer.light_at(lab.lighting,exposure,lab.look and lab.look.wanted())

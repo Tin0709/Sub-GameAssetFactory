@@ -48,6 +48,7 @@ static func open(w,id:String):
 	var mark={
 		"id":id,"player":s.player.global_position,"fly":w.fly,"lens":w.lens_id,
 		"orbit":s.orbit,"pitch":s.pitch,"zoom":s.zoom,"covered":s.covered,
+		"fixed_jade":s.fixed_jade,"free_jade_view":w.free_jade_view,
 		"minutes":w.lighting.minutes,"east":w.lighting.east_west,"aged":s.plan.market.aged,
 		"marker":w.marker,"map_origin":w.map_origin,"map_pitch":w.map_pitch,
 		"map_zoom":w.map_zoom,"before_map":w.before_map,"atlas_zoom":w.atlas_zoom
@@ -154,6 +155,8 @@ static func _restore(tree,mark):
 	s.player._reset_map_actor_at(mark.player,.19)
 	s.cam_y=mark.player.y
 	w.last_ok=mark.player
+	s.fixed_jade=mark.fixed_jade
+	w.free_jade_view=mark.free_jade_view
 	w.set_camera(mark.lens)
 	w.fly=mark.fly
 	w.marker=mark.marker
