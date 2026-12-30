@@ -237,6 +237,9 @@ var _blast_order: Array[Zombie] = []
 var _blast_order_tick := -1
 var _corpse_release_frame := -1
 var _last_crowd_frame := -1
+var _crowd_frame_steps := 0
+var _double_step_score := 0
+var use_batch_motion := false
 var batched_crowd_step := false
 var _corpse_releases := 0
 var _sight_floor: CollisionShape3D
@@ -1364,10 +1367,26 @@ func _step_blast_pushes(delta: float, frame: int) -> void:
 	if not active:
 		_blast_order.clear()
 
+func _track_crowd_frame(render_frame: int) -> void:
+	# At 40 FPS, one and two physics ticks alternate. Switching filters
+	# each draw would remove and restore the mesh offset every other frame.
+	# Only use net two-tick motion for a sustained cadence (30 FPS at 60 Hz).
+	if render_frame != _last_crowd_frame:
+		if _crowd_frame_steps == 2 and render_frame == _last_crowd_frame + 1:
+			_double_step_score = mini(6, _double_step_score + 1)
+		else:
+			_double_step_score = maxi(0, _double_step_score - 3)
+		if _double_step_score == 6:
+			use_batch_motion = true
+		elif _double_step_score == 0:
+			use_batch_motion = false
+		_crowd_frame_steps = 0
+		_last_crowd_frame = render_frame
+	_crowd_frame_steps += 1
+	batched_crowd_step = use_batch_motion and _crowd_frame_steps == 2
+
 func _physics_process(delta: float) -> void:
-	var render_frame := Engine.get_process_frames()
-	batched_crowd_step = render_frame == _last_crowd_frame
-	_last_crowd_frame = render_frame
+	_track_crowd_frame(Engine.get_process_frames())
 	if not _expired_corpses.is_empty():
 		_drain_expired_corpses()
 	var frame := Engine.get_physics_frames()

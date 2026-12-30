@@ -761,7 +761,7 @@ func _process(delta: float) -> void:
 		# Use the net movement between draws when physics ticks are grouped.
 		# Use the mesh's interpolation mode, which can differ from the tree.
 		var shift := _peer_shift
-		if get_parent().batched_crowd_step:
+		if _batch_shift != Vector2.ZERO:
 			shift = _batch_shift
 		elif _mesh.is_physics_interpolated_and_enabled():
 			shift = _previous_peer_shift.lerp(shift, Engine.get_physics_interpolation_fraction())
@@ -1004,9 +1004,12 @@ func _step_actor(delta: float) -> void:
 	var settled := crowd and travel == Vector3.ZERO and get_real_velocity() == Vector3.ZERO
 	var resting := controlled_time == delta and (_background_outside_view or settled) \
 		and _defer_idle_floor_check(position_now, travel, settled)
+	# A steady two-tick draw consumes only the net displacement. Avoid
+	# resolving and scheduling two independent offsets that won't be drawn.
+	var grouped: bool = crowd_walking and get_parent().use_batch_motion and not _mesh.is_physics_interpolated_and_enabled()
 	if not _skipped_blocked_step and not resting:
 		var walking := in_lab and was_grounded and not pushed and controlled_time == delta and _gait_requested
-		var check_reversal := walking and crowd_walking and (not _blocked_walk or _previous_peer_shift != Vector2.ZERO) \
+		var check_reversal := walking and crowd_walking and not grouped and (not _blocked_walk or _previous_peer_shift != Vector2.ZERO) \
 			and not _background_outside_view and absf(position_now.y) < 0.005 and not _corpse_floor.disabled and _lab_skin != null
 		var previous := Vector3.ZERO
 		if check_reversal:
@@ -1014,9 +1017,9 @@ func _step_actor(delta: float) -> void:
 		_resolve_live_step(position_now, travel, delta, walking, crowd, in_lab, crowd_walking, destination)
 		if check_reversal and not _skipped_blocked_step and is_on_wall() and is_on_floor():
 			_smooth_peer_reversal(previous)
-	if crowd_walking and get_parent().batched_crowd_step and was_grounded and is_on_floor() \
+	if grouped and get_parent().batched_crowd_step and was_grounded and is_on_floor() \
 			and not _background_outside_view and absf(global_position.y) < 0.005 and not _corpse_floor.disabled \
-			and _lab_skin != null and not _mesh.is_physics_interpolated_and_enabled():
+			and _lab_skin != null:
 		_sample_batch_motion()
 	_advance_live_pose(delta, travel, in_lab, crowd, was_grounded, pushed)
 
