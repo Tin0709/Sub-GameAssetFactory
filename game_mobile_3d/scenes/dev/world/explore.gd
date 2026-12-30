@@ -1,5 +1,35 @@
 extends "res://scenes/dev/architecture/main_street.gd"
 var terrain
+
+# Only when the private skin is absent. This is a camera target for measuring
+# light, never a replacement player or a claim that the actor was tested.
+class SurveyPoint extends Hero:
+	func _ready()->void:
+		name="LightingSurvey"
+		set_process(false)
+		set_process_input(false)
+		set_process_unhandled_input(false)
+		run_speed=4.35
+		walk_speed=1.55
+		var body=CollisionShape3D.new()
+		var capsule=CapsuleShape3D.new()
+		capsule.radius=.29
+		capsule.height=1.70
+		body.shape=capsule
+		body.position.y=.85
+		add_child(body)
+	func _reset_map_actor_at(at:Vector3,_yaw:=0.)->void:
+		global_position=at
+		velocity=Vector3.ZERO
+		reset_physics_interpolation()
+	func _physics_process(dt:float)->void:
+		var camera=get_viewport().get_camera_3d()
+		if not camera:return
+		var input=Input.get_vector("move_left","move_right","move_forward","move_backward") if _live_movement_input_enabled() else Vector2.ZERO
+		var move=Vector3(input.x,0,input.y).rotated(Vector3.UP,camera.rotation.y)
+		velocity=move*(run_speed if Input.is_key_pressed(KEY_SHIFT) else walk_speed)+Vector3.UP*(minf(0.,velocity.y)-dt*24.)
+		move_and_slide()
+
 # CP14 only. PIX ViewCB event 2031 and Forest 35/38/39 agree on the
 # vertical FOV at different aspect ratios. The arm is the Day study's
 # separate-session estimate. The target height is tuned for Jade's soles.
@@ -36,6 +66,11 @@ func show_layout(index:int,_review_pad:=false,_campus:=false)->void:
 	practicals.register([plan.market,plan.station]+plan.homes+plan.pool)
 	plan.clay.set_shader_parameter("preserve_shadows",true)
 	if actor:plan.market.ambient.attach(actor)
+	if not player:
+		player=SurveyPoint.new()
+		actors.add_child(player)
+		lab.lighting.active=false
+		push_warning("Thiếu dữ liệu Jade. Chỉ xem ánh sáng bằng camera khảo sát.")
 	player.floor_snap_length=.46
 	player.floor_max_angle=deg_to_rad(48.)
 	lens=3

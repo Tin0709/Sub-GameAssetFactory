@@ -220,6 +220,7 @@ func _ready():
 		daylight.enabled="--cp14-light" not in args
 		if look:look.air_filter=daylight.shape_air
 	ui()
+	if not street.actor:DisplayServer.window_set_title("The Creek   ·   Khảo sát ánh sáng   /   Thiếu dữ liệu Jade")
 	var spawn=PLACES[initial]
 	teleport(spawn[0],spawn[1])
 	var dial=get_tree().get_meta("cp12_clock",[])
@@ -575,7 +576,7 @@ func set_camera(which):
 		street.plan.station.cover.fixed_follow=which==0 and street.fixed_jade
 	if lens_menu:lens_menu.select(5 if which==0 and street.fixed_jade else which)
 	street.player.set_physics_process(which<2)
-	street.actor.visible=which==0
+	if street.actor:street.actor.visible=which==0
 	street.eyes=which==1
 	valley.flora.canopy_mat.set_shader_parameter("clear_lens",mode=="World" and which==2 and "fly_grid" not in args)
 	var viewer=valley.flora.viewer
