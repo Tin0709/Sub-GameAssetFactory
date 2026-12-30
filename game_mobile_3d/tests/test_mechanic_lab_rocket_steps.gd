@@ -19,6 +19,7 @@ func run():
 	for gap in [0.96, 1.23, 1.35]:
 		await check_height(0.896, false, gap)
 	await check_height(0.448, false, 0.93)
+	await check_height(0.896, false, 1.10)
 	print("ROCKET_STEPS ", failures)
 	quit(int(not failures.is_empty()))
 
@@ -84,6 +85,10 @@ func check_height(height: float, landing := false, baby_gap := 0.0):
 		rocket.start = base
 		rocket.serial = 100000000 + i
 		rocket.burst(point, [a,a], row.dir, {a:a.global_position})
+	if is_equal_approx(baby_gap, 1.10):
+		await check_baby_sole(rows[1].actor, rows[1].wall)
+		lab.free()
+		return
 	if baby_wave and height < 0.5:
 		await check_baby_hip(rows[2].actor, rows[2].wall)
 		lab.free()
@@ -128,6 +133,31 @@ func check_height(height: float, landing := false, baby_gap := 0.0):
 		if a._hit_index!=1 or a.health!=0 or not valid_path or row.park<0 or row.penetration>0.01:
 			failures.append([height, a.name, row.gap])
 	lab.free()
+
+func check_baby_sole(a, step: StaticBody3D):
+	# A rotating foot can enter stone while its centre stays above the top.
+	# Measure the lowest corner only while the whole footprint is over it.
+	var half: Vector3 = step.get_child(0).shape.size * 0.5
+	var local := step.global_transform.affine_inverse()
+	var peak_depth := 0.0
+	var peak_gap := 0.0
+	var touched := false
+	for tick in 36:
+		await physics_frame
+		if not a.ragdoll.running or a._corpse_parked:
+			break
+		peak_gap = maxf(peak_gap, a.ragdoll.max_anchor_error())
+		for key in ["Leg.L", "Leg.R"]:
+			var leg: PhysicalBone3D = a.ragdoll.bodies[key]
+			var col: CollisionShape3D = leg.get_child(0)
+			var size: Vector3 = col.shape.size
+			var bounds := (local * col.global_transform) * AABB(-0.5 * size, size)
+			if bounds.position.x < -half.x or bounds.end.x > half.x or bounds.position.z < -half.z or bounds.end.z > half.z:
+				continue
+			touched = touched or bounds.position.y <= half.y + 0.005
+			peak_depth = maxf(peak_depth, half.y - bounds.position.y)
+	if not touched or peak_depth > 0.08 or peak_gap > 0.13 or a.health != 0 or a._hit_index != 1:
+		failures.append(["baby sole", touched, peak_depth, peak_gap])
 
 func check_baby_hip(a, step: StaticBody3D):
 	# The chest strikes a half block before the free leg. Catch a one-tick
