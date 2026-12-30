@@ -15,10 +15,14 @@ func run():
 			# The stronger foot blast clears the near lip on both large
 			# rigs. Move it under the descent to keep testing real impacts.
 			await check_height(height, true)
+	# Same six wall directions, with the short rig at three problem distances.
+	for gap in [0.96, 1.23, 1.35]:
+		await check_height(0.896, false, gap)
 	print("ROCKET_STEPS ", failures)
 	quit(int(not failures.is_empty()))
 
-func check_height(height: float, landing := false):
+func check_height(height: float, landing := false, baby_gap := 0.0):
+	var baby_wave := baby_gap > 0.0
 	seed(1234)
 	var lab = Lab.instantiate()
 	root.add_child(lab)
@@ -49,13 +53,15 @@ func check_height(height: float, landing := false):
 		wall.rotation.y = TAU*i/6.0
 		lab.add_child(wall)
 		obstacles.append(wall)
-		var high_arc := height < 1.0 and i in [0, 2]
+		var high_arc := not baby_wave and height < 1.0 and i in [0, 2]
+		var gap := baby_gap if baby_wave else (2.2 if high_arc and landing else 1.23)
 		rows.append({"wall":wall, "dir":dir, "touch":false, "park":-1, "penetration":0.0,
-			"gap":2.2 if high_arc and landing else 1.23, "flyover":high_arc and not landing,
+			"gap":gap, "flyover":high_arc and not landing,
 			"crossed":false, "clearance":INF})
 	for i in 6:
 		var row = rows[i]
-		group._spawn_at(base+row.dir*9.0, base, lab.player, lab.get_node("CombatEffects"), true, i%3==1, i%3==2)
+		group._spawn_at(base+row.dir*9.0, base, lab.player, lab.get_node("CombatEffects"),
+			true, baby_wave or i%3==1, not baby_wave and i%3==2)
 		var actor = group.get_child(-1)
 		row.actor = actor
 		actor._play_loop(actor.IDLE)
@@ -70,12 +76,17 @@ func check_height(height: float, landing := false):
 	for i in 6:
 		var row = rows[i]
 		var a = row.actor
-		var point = a.global_position - row.dir*0.55 + Vector3.UP*(0.045 if i<3 else 0.78)
+		var y: float = [0.16,0.045,0.28,0.45,0.58,0.78][i] if baby_wave else (0.045 if i<3 else 0.78)
+		var point = a.global_position - row.dir*0.55 + Vector3.UP*y
 		if a.velocity.dot(row.dir) >= -0.1:
 			failures.append("no pursuit " + a.name)
 		rocket.start = base
 		rocket.serial = 100000000 + i
 		rocket.burst(point, [a,a], row.dir, {a:a.global_position})
+	if baby_wave:
+		await check_baby_rest(rows, baby_gap, base.y)
+		lab.free()
+		return
 	for tick in 360:
 		await physics_frame
 		for row in rows:
@@ -112,3 +123,30 @@ func check_height(height: float, landing := false):
 		if a._hit_index!=1 or a.health!=0 or not valid_path or row.park<0 or row.penetration>0.01:
 			failures.append([height, a.name, row.gap])
 	lab.free()
+
+func check_baby_rest(rows: Array, gap: float, floor_y: float):
+	var headstand := is_equal_approx(gap, 0.96)
+	var ledge := is_equal_approx(gap, 1.23)
+	var a = rows[1 if headstand else (3 if ledge else 5)].actor
+	var saw_contact := false
+	var settled_pose := false
+	for tick in 240:
+		await physics_frame
+		if a._corpse_parked:
+			break
+		if not a.ragdoll.running:
+			continue
+		var m: Dictionary = a.ragdoll.contact_motion()
+		var axis: float = a._corpse_axis().normalized().y
+		var chest: float = a.ragdoll.bodies.Chest.global_position.y - floor_y
+		if headstand:
+			saw_contact = saw_contact or (m.supports == 1 and m.core_supports == 1 and axis < -0.7)
+			settled_pose = axis > -0.7 and chest < 0.35
+		elif ledge:
+			settled_pose = chest > 0.896 and m.core_supports == 2 and not m.leg_supported
+			saw_contact = saw_contact or settled_pose
+		else:
+			saw_contact = saw_contact or (m.leg_supported and axis > 0.7 and chest > 0.4)
+			settled_pose = chest < 0.35 and m.core_supports > 0
+	if not saw_contact or not settled_pose or not a._corpse_parked or a._hit_index != 1 or a.health != 0:
+		failures.append(["baby rest", gap, saw_contact, settled_pose, a._corpse_parked])
