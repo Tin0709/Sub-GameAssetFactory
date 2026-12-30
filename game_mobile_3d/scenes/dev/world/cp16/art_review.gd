@@ -35,6 +35,7 @@ var pigment:=4
 var oak_group:=7
 var strand:=9
 var outcrop:=1
+var border:=2
 var sky_return:=1
 var active:=false
 var quality:=2
@@ -43,7 +44,7 @@ var effects:={"ao":true,"contact":true,"ground":true,"water":true}
 var debug:=0
 var _built:=false
 var _quality_request:=2
-var prefer_terraces:=false
+var prefer_terraces:=0
 const TerrainProof=preload("terrain_proof.gd")
 var _hud
 var _survey
@@ -62,7 +63,7 @@ func setup(world):
 	if "cp16-land" in w.args:landscape=true
 	if "cp16-bare" in w.args:landscape=false
 	if quality>=2:_quality_request=quality
-	prefer_terraces=w.valley.terrain_proof
+	prefer_terraces=TerrainProof.selected(w.valley)
 	if w.get_tree().has_meta(TerrainProof.RESTORE):TerrainProof.restore.call_deferred(self)
 func _ensure():
 	if _built:return
@@ -88,10 +89,13 @@ func _ensure():
 	shops.bind(w)
 	entries.bind(w)
 	crown.bind(w)
-	for i in [0,1,8,10,11,12,13,14,15,16,17,18,28]:
+	light.shadow_edge=.65 if "cp16-soft-edge" not in w.args else 1.
+	for i in [0,1,8,10,11,12,13,14,15,16,17,18,28,29,30,31,32,33,34,35,36,37]:
 		if "cp16-window-%d"%i in w.args:crown.variant=i
 	for choice in [3,4,5,6,7,8,9]:
 		if "cp16-sand-%d"%choice in w.args:strand=choice
+	for i in 3:
+		if "cp16-border-%d"%i in w.args:border=i
 	for i in 17:
 		if "cp16-pigment-%d"%i in w.args:pigment=i
 		if "cp16-oaks-%d"%i in w.args:oak_group=i
@@ -105,17 +109,17 @@ func _ensure():
 	_built=true
 
 func pick(slot:int):
-	prefer_terraces=slot>=4
-	var preset:=slot-2 if prefer_terraces else slot
+	prefer_terraces=2 if slot>=6 else int(slot>=4)
+	var preset:=slot-2*prefer_terraces
 	if preset>=2:_quality_request=preset
-	if prefer_terraces!=w.valley.terrain_proof:
+	if prefer_terraces!=TerrainProof.selected(w.valley):
 		TerrainProof.queue_switch(self,prefer_terraces,preset,preset>=2)
 		return
 	choose(preset,preset>=2)
 
 func choose(preset:int,scenery:bool):
 	if w.valley.terrain_proof and not scenery:
-		TerrainProof.queue_switch(self,false,preset,false)
+		TerrainProof.queue_switch(self,0,preset,false)
 		return
 	quality=clampi(preset,0,3)
 	if quality>=2:_quality_request=quality
@@ -145,8 +149,8 @@ func toggle_panel():
 		_hud.move_to_front()
 func matrix(which:int):
 	var wanted:=_quality_request if which%2 else 1
-	var trial:=prefer_terraces and which>=2
-	if trial!=w.valley.terrain_proof:
+	var trial:=prefer_terraces if which>=2 else 0
+	if trial!=TerrainProof.selected(w.valley):
 		TerrainProof.queue_switch(self,trial,wanted,which>=2)
 		return
 	choose(wanted,which>=2)
@@ -190,6 +194,7 @@ func refresh():
 	crown.window(active and light.vegetation)
 	for mat in [w.valley.mat,w.valley.park,w.street.plan.clay]:
 		if mat!=w.street.plan.clay:
+			mat.set_shader_parameter(&"cp16_border",border if active and effects.ground else 0)
 			mat.set_shader_parameter(&"cp16_bank_light",bank_light if active and effects.ground else 0)
 			mat.set_shader_parameter(&"cp16_turf_ink",pigment if active and effects.ground else 0)
 			mat.set_shader_parameter(&"cp16_sward",sward if on else 0)

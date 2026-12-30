@@ -24,8 +24,249 @@ def read(raw, offset):
     return data, offset+8+length
 
 
+def _extrema(surface):
+    """Find all closed shelves, including flat hollows larger than one cell."""
+    # Place an open link between centres only when their elevations match.
+    same = np.zeros((2*surface.shape[0]-1, 2*surface.shape[1]-1), bool)
+    same[::2, ::2] = True
+    same[::2, 1::2] = surface[:, 1:] == surface[:, :-1]
+    same[1::2, ::2] = surface[1:] == surface[:-1]
+    labels, count = ndi.label(same)
+    group = labels[::2, ::2]
+    cross = ndi.generate_binary_structure(2, 1)
+    basin = np.ones(count+1, bool)
+    peak = basin.copy()
+    basin[group[ndi.minimum_filter(surface, footprint=cross) < surface]] = False
+    peak[group[ndi.maximum_filter(surface, footprint=cross) > surface]] = False
+    return basin[group], peak[group]
+
+
+def _unsafe_steps(y, target, wall):
+    """Each new full block has a short, two-way bypass of half steps."""
+    bad = np.zeros_like(wall)
+    for d in (0, 1):
+        a, b = (slice(None, -1), slice(None)), (slice(1, None), slice(None))
+        if d:
+            a, b = a[::-1], b[::-1]
+        first, last = target[a], target[b]
+        rise = abs(first-last)
+        old = abs(y[a]-y[b])
+        # Never increase the height of a preexisting cliff.
+        closed = (rise > .5) & (old <= .5)
+        broken = (rise > np.maximum(old, 1.)) | (closed & ~(wall[a] & wall[b]))
+        # A bypass is at most two metres to the left or right of the
+        # rise. Its approach, crossing and return must all be walkable.
+        # New walls lie at least three cells inside the map (no wrapping).
+        bypass = rise <= .5
+        for side in (-1, 1):
+            open_path = rise <= .5
+            for _ in range(2):
+                walk = np.roll(open_path, side, 1-d)
+                for plane in (first, last):
+                    walk &= abs(np.roll(plane, side, 1-d)-plane) <= .5
+                open_path = walk
+                bypass |= walk
+        broken |= closed & ~bypass
+        # A surviving steep edge cannot be flipped by a cut and fill.
+        flipped = (old > .5) & ((first-last)*(y[a]-y[b]) < 0.)
+        bad[a] |= flipped | (broken & ((first-last)*(first-y[a]) > 0.))
+        bad[b] |= flipped | (broken & ((last-first)*(last-y[b]) > 0.))
+
+    # Conservative bound for both diagonal splits of every physical cell.
+    c = land.corners(target)
+    diff = abs(np.diff(c, axis=1))
+    gx = np.maximum(diff[:-1], diff[1:])
+    diff = abs(np.diff(c, axis=0))
+    gz = np.maximum(diff[:, :-1], diff[:, 1:])
+    rough = gx**2 + gz**2 >= 1.
+    # Avoid a bare tile centre hanging too far above the actor's floor.
+    rough |= abs((c[:-1,:-1]+c[1:,1:])*.5 - target) > .375
+    rough |= abs((c[1:,:-1]+c[:-1,1:])*.5 - target) > .375
+    bad |= ndi.maximum_filter(rough, 3)
+    return bad & (target != y)
+
+
+def _outcrop(y, natural, pit, clear):
+    # Model folded rock with strong, widely spaced joints and lower scree.
+    # Gentle soil can drift over the same bed but keeps its original summit.
+    smooth = ndi.gaussian_filter(y, 1.3)
+    grade = np.hypot(*np.gradient(smooth))
+    mask = land.clip((grade-.091)/.068) * land.clip((.92-grade)/.28)
+    # Dense bands of parallel contours allow the larger shifts. In
+    # rolling clearings keep breathing room around the wider plateaus.
+    d = np.zeros_like(y)
+    for axis in (0, 1):
+        runs = np.sign(np.diff(y, axis=axis, prepend=np.take(y, [0], axis=axis)))
+        horizontal = abs(ndi.uniform_filter1d(runs, 7, axis=1-axis))
+        d = np.maximum(d, horizontal)
+    band = ndi.maximum_filter(d, 9)
+    mask *= .45 + .55*land.clip((band-.40)/.39)
+    face = ndi.maximum_filter(y, 3) - ndi.minimum_filter(y, 3)
+    mask[(face == 0) & pit] = 0.
+    weight = mask * land.clip(clear / np.where(pit, 3., 5.))
+    rng = np.random.default_rng(161108)
+
+    def layer(r):
+        f = ndi.gaussian_filter(rng.standard_normal(y.shape, dtype='f'), r)
+        return f / f.std()
+
+    # Several broad ledges on a single tilted slab, with broken edges.
+    seeds = rng.random(y.shape, dtype='f') < .04
+    index = ndi.distance_transform_edt(~seeds, return_distances=False, return_indices=True)
+    anchor = smooth[tuple(index)]
+    tilt = .35*layer(3.5)
+    joint = ndi.gaussian_filter(anchor-smooth, .65)
+    displacement = np.tanh(.86*joint + tilt)
+    stone = pit | (grade > .29)
+    reach = np.where(stone, 1.5, 1.)
+    base = .32*smooth + .68*land.height + displacement*reach
+    target = y + weight*(base-y)
+    target = .5*np.rint(2*target)
+    target = ndi.median_filter(target, footprint=ndi.generate_binary_structure(2, 1))
+    target = np.clip(target, ndi.minimum_filter(y, 9), ndi.maximum_filter(y, 9))
+    target = np.where(weight > .12, np.clip(target, y-reach, y+reach), y).astype('f')
+
+    # On an otherwise level quarry bench, move only the lip.
+    bench = pit & (land.material == 5) & (face <= .5) & (clear > .5)
+    strike = layer(.98)
+    lip = np.where(strike > .45, ndi.maximum_filter(y, 3),
+                   np.where(strike < -.25, ndi.minimum_filter(y, 3), y))
+    target[bench] = lip[bench]
+
+    low, high = _extrema(y)
+    fringe = ndi.binary_dilation(low | high)
+    target[fringe] = y[fringe]
+    wall = (clear > 1.25) & (land.d_road > 8.) & (land.d_field > 8.) & (grade > .14)
+    # Stagger the remaining straight shoulders in short groups.
+    erodible = (weight > .35) & ~bench & ~fringe
+    for axis in (0, 1):
+        step = np.roll(target, 1, axis) - target
+        aligned = np.abs(ndi.uniform_filter1d(np.sign(step), 5, axis=1-axis)) > .98
+        strike = layer(.90)
+        cut = (strike*step > .19) & aligned & (abs(step) == .5)
+        attack = cut & erodible
+        target[attack] += step[attack]
+        cut = (strike*step < -.19) & aligned & (abs(step) == .5)
+        attack = np.roll(cut, -1, axis) & erodible
+        target[attack] -= np.roll(step, -1, axis)[attack]
+    target = np.clip(target, y-reach, y+reach).astype('f')
+
+    # Relax by half steps first and roll back any persistent conflicts.
+    # Recheck level components after each pair of slope adjustments.
+    for p in range(64):
+        invalid = _unsafe_steps(y, target, wall)
+        if p % 2 == 0 or not invalid.any():
+            basin, peak = _extrema(target)
+            closed = (basin & ~low) | (peak & ~high)
+            if not closed.any() and not invalid.any():
+                break
+            invalid |= ndi.binary_dilation(closed) & (target != y)
+        if p < 6:
+            target[invalid] += .5*np.sign(y[invalid]-target[invalid])
+        else:
+            target[invalid] = y[invalid]
+    else:
+        raise AssertionError("Unresolved outcrop")
+
+    locked = land.corners((~natural).astype('f')) > 0
+    assert np.array_equal(land.corners(target)[locked], land.corners(y)[locked])
+    assert (target[clear <= 0] == y[clear <= 0]).all()
+    assert (abs(target-y) <= reach).all() and (2*target == np.rint(2*target)).all()
+    return target
+
+
+def _natural_shelves(y, trial):
+    """Rework coherent hillside runs. Preserve every path, lot and wet bank."""
+    k = land.material
+    pit = (land.pit_dist < 56) & (land.z < 232) & np.isin(k, [5, 15])
+    natural = np.isin(k, [0, 1, 2, 5, 15]) & ~land.plot & ~land.drive & ~land.garden
+    natural &= np.isnan(land.deck) & np.isnan(land.supports) & (land.crop_index == 0)
+    natural &= (land.lane == 0) & (land.quarry_floor > 4.) & ~land.wet
+    natural[[0, -1], :] = natural[:, [0, -1]] = False
+    # Keep 2 m around protected surfaces, 5 m around lots and 9 m around
+    # water. In Slate Run, the dry cut starts above the 3 m littoral strip.
+    dist = land.distance(~natural)
+    clear = np.minimum(dist-2., land.shore - np.where(pit, 3., 9.))
+    clear = np.minimum(clear, land.distance(land.plot) - 5.)
+    if trial == 'outcrop':
+        return _outcrop(y, natural, pit, clear)
+    # Work out the local fall line from the relief, not the tile axes.
+    smooth = ndi.gaussian_filter(y, 1.5)
+    gz, gx = np.gradient(smooth)
+    grade = np.hypot(gz, gx)
+    band = np.clip((grade-.10)/.060, 0., 1.)
+    band *= np.where(pit, 1., np.clip((.43-grade)/.17, 0., 1.))
+    weight = band * np.clip(clear / np.where(pit, 2.5, 4.), 0., 1.)
+
+    rng = np.random.default_rng(161047)
+    if trial == 'scarp':
+        # Local facets take the height of a nearby mesa centre, with one
+        # half-step of cut or fill at most. Do not repeat the tile grid.
+        seeds = (rng.random(y.shape, dtype='f') < .045) & (clear > 0.)
+        anchors = ndi.distance_transform_edt(~seeds, return_distances=False, return_indices=True)
+        change = np.clip(.73*smooth[tuple(anchors)] + .27*smooth - y, -.55, .55)
+    else:
+        # Sample along the local fall line. Correlate a few metres of soil
+        # downhill, forming blunt noses with short gullies between them.
+        field = ndi.gaussian_filter(rng.standard_normal(y.shape, dtype='f'), 1.19)
+        field /= field.std()
+        dz, dx = gz / (grade+.001), gx / (grade+.001)
+        rib = field.copy()
+        for s in [-3., -1.5, 1.5, 3.]:
+            q = [land.z-.5+s*dz, land.x-.5+s*dx]
+            rib += ndi.map_coordinates(field, q, order=1, mode='nearest')
+        change = np.clip(smooth-y, -.23, .23) + np.where(pit, .54, .36)*np.tanh(.37*rib)
+
+    # Borrow only from existing elevations in the next two cells.
+    target = y + .5*np.sign(change)*(abs(change)*weight > .25)
+    cross = ndi.generate_binary_structure(2, 1)
+    target = ndi.median_filter(target, footprint=cross)
+    target = np.clip(target, ndi.minimum_filter(y, 5), ndi.maximum_filter(y, 5))
+    target = np.where(weight > .35, np.clip(target, y-.5, y+.5), y).astype('f')
+
+    # Never steepen an existing cliff. Only dry pit interiors can acquire
+    # 1 m faces. Keep the old closed summits and basins with their rims.
+    shelf = ndi.binary_erosion(pit & (clear > 0.))
+    step = np.where(shelf, 1., .5)
+    old_low, old_high = _extrema(y)
+    fringe = ndi.binary_dilation(old_low | old_high)
+    target[fringe] = y[fringe]
+    # Reject one- and two-cell scraps left at the edges of the cuts.
+    for change_mask in (target < y, target > y):
+        group, _ = ndi.label(change_mask)
+        small = np.bincount(group.ravel())[group] < 3
+        target[small] = y[small]
+    # Roll back only offending changes. Check complete level components
+    # after enforcing grade, since a new retaining wall can trap a hollow.
+    for _ in range(32):
+        too_high = (target > y) & (target - ndi.minimum_filter(target, footprint=cross) > step)
+        too_low = (target < y) & (ndi.maximum_filter(target, footprint=cross) - target > step)
+        invalid = too_high | too_low
+        if not invalid.any():
+            low, high = _extrema(target)
+            closed = (low & ~old_low) | (high & ~old_high)
+            if not closed.any():
+                break
+            invalid = ndi.binary_dilation(closed)
+        target[invalid] = y[invalid]
+    else:
+        raise AssertionError('Unresolved scarp connection')
+    for axis in (0, 1):
+        a, b = (pit[:-1], pit[1:]) if axis == 0 else (pit[:, :-1], pit[:, 1:])
+        bound = np.maximum(np.where(a & b, 1., .5), np.abs(np.diff(y, axis=axis)))
+        assert (abs(np.diff(target, axis=axis)) <= bound).all()
+    assert (target[clear <= 0] == y[clear <= 0]).all()
+    # Guard every corner used by the CP14 walk surface, including shoulders.
+    locked = land.corners((~natural).astype('f')) > 0
+    assert np.array_equal(land.corners(target)[locked], land.corners(y)[locked])
+    assert np.max(abs(target-y)) <= .5 and (2*target == np.rint(2*target)).all()
+    return target
+
+
 def fracture(y, trial):
     """Turn parallel contours into short, connected benches with eroded notches."""
+    if trial in ('scarp', 'spur', 'outcrop'):
+        return _natural_shelves(y, trial)
     k = land.material
     terrain = np.isin(k, [0, 1, 2, 5, 15])
     terrain &= np.isnan(land.deck) & np.isnan(land.supports) & ~land.plot
@@ -137,12 +378,13 @@ def main(out, trials):
         atlas, offset = read(data,0)
         pixels,_ = read(data,offset)
         assert atlas[::3] == mat[::3] and pixels == candidate.tobytes()
-        if trial=='benches':
+        if trial in ('benches','outcrop'):
             # Keep both immutable captures and Lab repros portable. Each
             # proof identifies the baked source and verifies its own bytes.
             import hashlib
-            assert not np.any((candidate!=original) & (land.shore<=9.))
-            file = out/'bench16.bin'
+            if trial=='benches':
+                assert not np.any((candidate!=original) & (land.shore<=9.))
+            file = out/('bench16.bin' if trial=='benches' else 'outcrop16.bin')
             sig=hashlib.sha256(baseline).digest()+hashlib.sha256(data).digest()
             tmp = file.with_suffix('.tmp')
             tmp.write_bytes(sig+data)
@@ -159,6 +401,6 @@ def main(out, trials):
 if __name__ == '__main__':
     p=argparse.ArgumentParser(description=__doc__)
     p.add_argument('out',type=Path)
-    p.add_argument('--trials',choices=['fold','shelf','seam','ledge','benches'],nargs='+',default=['fold','shelf'])
+    p.add_argument('--trials',choices=['fold','shelf','seam','ledge','benches','scarp','spur','outcrop'],nargs='+',default=['fold','shelf'])
     args=p.parse_args()
     main(args.out.resolve(),args.trials)

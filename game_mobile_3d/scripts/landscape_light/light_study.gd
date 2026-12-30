@@ -14,6 +14,7 @@ var bloom := true
 var grade := true
 var vegetation := true
 var idea := 3
+var shadow_edge := 1.
 var daylight := 0.
 var night := 0.
 var hour := 0.
@@ -58,6 +59,8 @@ func apply(minutes: float, sun: DirectionalLight3D, sky: ShaderMaterial, guide: 
 	if shadows:
 		remember(sun,"shadow_opacity",lerpf(sun.shadow_opacity,(.895 if soft else (.924 if idea==3 else .954)),daylight))
 		remember(sun,"shadow_normal_bias",sun.shadow_normal_bias*.82)
+		if shadow_edge!=1. and daylight>0.:
+			remember(sun,"shadow_blur",sun.shadow_blur*lerpf(1.,shadow_edge,daylight))
 	if night_light and guide and guide.visible:
 		remember(guide,"shadow_opacity",minf(.36,guide.shadow_opacity))
 		remember(guide,"omni_attenuation",maxf(.2,guide.omni_attenuation))

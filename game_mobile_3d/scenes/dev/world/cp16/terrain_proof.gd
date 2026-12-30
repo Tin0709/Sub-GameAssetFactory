@@ -4,11 +4,16 @@ extends RefCounted
 const SOURCE := "res://scenes/dev/world/cp14/land.bin"
 const KEY := &"cp16_benches"
 const RESTORE := &"cp16_reload"
-static func local_path() -> String:
-	return ProjectSettings.globalize_path("res://").path_join("../../bench16.bin").simplify_path()
+static func local_path(id:=1) -> String:
+	var name:="outcrop16.bin" if id==2 else "bench16.bin"
+	return ProjectSettings.globalize_path("res://").path_join("../../"+name).simplify_path()
 
-static func read_local() -> FileAccess:
-	var path := local_path()
+static func selected(valley)->int:
+	if not valley.terrain_proof:return 0
+	return 2 if valley.file.get_path().get_file()=="outcrop16.bin" else 1
+
+static func read_local(id:=1) -> FileAccess:
+	var path := local_path(id)
 	if not FileAccess.file_exists(path):return null
 	var f:=FileAccess.open(path,FileAccess.READ)
 	if not f or f.get_length()<72 or f.get_length()>32*1024*1024:return null
@@ -25,15 +30,16 @@ static func read_local() -> FileAccess:
 	return f
 
 static func load_once(tree:SceneTree) -> FileAccess:
-	var trial:bool=tree.get_meta(KEY,"cp16-benches" in OS.get_cmdline_user_args())
+	var args:=OS.get_cmdline_user_args()
+	var trial:int=tree.get_meta(KEY,2 if "cp16-outcrop" in args else int("cp16-benches" in args))
 	if tree.has_meta(KEY):tree.remove_meta(KEY)
-	if not trial:return null
-	var f:=read_local()
-	if f:print("CP16 benches: using verified local terrain study")
+	if trial not in [1,2]:return null
+	var f:=read_local(trial)
+	if f:print("CP16 terrain study ",trial," (verified)")
 	else:push_warning("CP16 benches: missing or stale study. Keeping the original survey.")
 	return f
 
-static func queue_switch(review,trial:bool,preset:int,scenery:bool) -> void:
+static func queue_switch(review,trial:int,preset:int,scenery:bool) -> void:
 	var world=review.w
 	var tree:SceneTree=world.get_tree()
 	if tree.has_meta(RESTORE):return

@@ -304,6 +304,7 @@ vec2 bank_texel(vec3 pos,vec3 surface_normal){
 #include "res://scenes/dev/world/cp16/verge_study.gdshaderinc"
 #ifdef REFINED_SOIL
 #include "res://scenes/dev/world/cp16/bank_soil.gdshaderinc"
+#include "res://scenes/dev/world/cp16/field_border.gdshaderinc"
 #endif
 #endif
 #ifdef FORK_FIELD
@@ -1093,6 +1094,9 @@ void fragment(){
 #endif
     if(stored>=20)ao=1.;
 #else
+#ifdef FORK_FIELD
+ float cp16_field_rim=0.;
+#endif
  if(k==13){
     ao=1.;
 #endif
@@ -1124,6 +1128,12 @@ void fragment(){
        float chalk=1.-smoothstep(.037,.096+fwidth(foul)*.33,abs(foul));
        chalk*=step(1.03,radius)*step(radius,fence+.04)*(1.-smoothstep(.11,.58,fwidth(foul)));
        dye=mix(dye,vec3(.953,.902,.739),chalk*(aged?.36:.95));
+#ifdef REFINED_SOIL
+       // The pitch bounding rectangle extends into ordinary lawns. Match
+       // their material well outside the foul lines and base paths.
+       if(cp16_border>0 && !IN_SHADOW_PASS)
+          cp16_field_rim=(1.-smoothstep(-5.4,-2.8,track))*(1.-wear)*(1.-chalk);
+#endif
     }
 #endif
  }
@@ -2127,15 +2137,6 @@ void fragment(){
  }
 #ifdef QUIET_SOIL
  if(relief_active && !IN_SHADOW_PASS && k!=4){
-    if(cp16_turf_ink>0 && cp16_turf_ink!=2 && k<=2 && n.y>.9){
-       float blend=cp16_turf_ink==3?.75:.46;
-       if(cp16_turf_ink>=5){
-          float wild=smoothstep(.12,.93,woodland);
-          float strength=mix(cp16_turf_ink==5?.23:.35,.43,wild);
-          vec2 ratio=mix(vec2(.638,.257),vec2(.709,.314),wild);
-          ALBEDO=cp16_leaf_stock(ALBEDO,ratio,strength);
-       }else ALBEDO=cp16_leaf_stock(ALBEDO,vec2(.709,.314),blend);
-    }
     vec2 relief_level=relief_read(p,n,relief_corner);
     if(cp16_paving>0 && relief_gain.z>0. && n.y>.92 && !driveway){
        if(k==12){
@@ -2161,11 +2162,51 @@ void fragment(){
        }
 #endif
     }
+    int print_kind=k;
+    bool print_ground=replace_ground;
+#ifdef REFINED_SOIL
+#ifdef FORK_FIELD
+    vec3 cp16_field_color=ALBEDO;
+#endif
+    if(cp16_border>0 && relief_gain.z>0. && n.y>.98 && !driveway && (k==19 || k==13)){
+       // The compact survey has no headland alpha mask. Share the
+       // meadow print here, without reclassifying crops, AO or banks.
+       if(k==19){
+          vec3 headland_sod=textureGrad(soil_tiles,vec3(plane*soil_scale,soil_alt?1.:0.),dx,dy).rgb;
+          headland_sod*=mix(1.,ao,.79)+lip*.039;
+          ALBEDO=cp16_headland(headland_sod,ALBEDO,center);
+          print_kind=0;
+       }else{
+#ifdef FORK_FIELD
+          if(!replace_ground && cp16_field_rim>0.){
+             ALBEDO=textureGrad(soil_tiles,vec3(plane*soil_scale,soil_alt?1.:0.),dx,dy).rgb;
+             ALBEDO*=mix(1.,ao,.79)+lip*.039;
+             print_ground=true;
+          }
+#endif
+          if(print_ground && cp16_meadow_fringe(center))print_kind=0;
+       }
+    }
+#endif
+    if(cp16_turf_ink>0 && cp16_turf_ink!=2 && print_kind<=2 && n.y>.9){
+       float blend=cp16_turf_ink==3?.75:.46;
+       if(cp16_turf_ink>=5){
+          float wild=smoothstep(.12,.93,woodland);
+          float strength=mix(cp16_turf_ink==5?.23:.35,.43,wild);
+          vec2 ratio=mix(vec2(.638,.257),vec2(.709,.314),wild);
+          ALBEDO=cp16_leaf_stock(ALBEDO,ratio,strength);
+       }else ALBEDO=cp16_leaf_stock(ALBEDO,vec2(.709,.314),blend);
+    }
     float obscured=relief_level.x*relief_gain.x;
     float touching=relief_level.y*relief_gain.y;
     float occlusion=max(obscured,touching);
-    if(relief_gain.z>0. && n.y>.92 && !driveway && replace_ground)
-       ALBEDO=relief_paint(ALBEDO,p.xz,k,domain,footprint,relief_gain.y>0.?relief_level.y:0.);
+    if(relief_gain.z>0. && n.y>.92 && !driveway && print_ground)
+       ALBEDO=relief_paint(ALBEDO,p.xz,print_kind,domain,footprint,relief_gain.y>0.?relief_level.y:0.);
+#ifdef REFINED_SOIL
+#ifdef FORK_FIELD
+    if(print_ground && !replace_ground)ALBEDO=mix(cp16_field_color,ALBEDO,cp16_field_rim);
+#endif
+#endif
     if(cp16_verge>0 && relief_gain.z>0. && n.y>.92 && !driveway && replace_ground)
        ALBEDO=cp16_verge_print(ALBEDO,p.xz,k,footprint);
 #ifdef REFINED_SOIL

@@ -5,9 +5,12 @@ const SIZE := 128
 var _mask: ImageTexture
 var _materials: Array[ShaderMaterial] = []
 var _weight := 0.
+var spray:=5
 
 func bind(w) -> void:
 	clear()
+	for option in [0,1,2,3,4,5]:
+		if "cp16-spray-%d"%option in w.args:spray=option
 	var grove = w.valley.flora
 	_materials.append(grove.canopy_mat)
 	if grove.viewer:
@@ -18,7 +21,7 @@ func set_enabled(enabled: bool, daylight := 1.) -> void:
 	var amount := clampf(daylight, 0., 1.) if enabled else 0.
 	if amount == _weight: return
 	if amount > 0. and not _mask:
-		_mask = _openings()
+		_mask = _sprays(spray) if spray>0 else _openings()
 		for material in _materials:
 			material.set_shader_parameter(&"cp16_openings", _mask)
 	_weight = amount
@@ -26,7 +29,7 @@ func set_enabled(enabled: bool, daylight := 1.) -> void:
 		material.set_shader_parameter(&"cp16_sun", amount)
 
 var _mode:=0
-var variant:=28
+var variant:=37
 func window(on:bool):
 	var mode:=variant if on else 0
 	if _mode==mode:return
@@ -107,4 +110,69 @@ func _openings() -> ImageTexture:
 						image.set_pixel(px,py,Color(value,value,value))
 			x += rng.randi_range(-3, 3)
 			y += rng.randi_range(-2, 2)
+	return ImageTexture.create_from_image(image)
+
+# Distribute openings in uneven sprays on the plane of the directional
+# shadow. Every leaf layer looks up the same aperture. Bark is opaque.
+func _pinholes(style:int)->ImageTexture:
+	# One R8 sample shared with the broad spots. Seed fine sunbeams
+	# around loose sprays and leave the shade between sprays intact.
+	var rng:=RandomNumberGenerator.new()
+	rng.seed=194115
+	var side:=SIZE*2
+	var image:=Image.create(side,side,false,Image.FORMAT_L8)
+	var rings:=114 if style==4 else 138
+	for i in rings:
+		var origin:=Vector2i(rng.randi_range(0,side-1),rng.randi_range(0,side-1))
+		var vector:=Vector2.from_angle(rng.randf()*TAU)
+		var reach:=rng.randf_range(7.,17.)
+		var dense:=rng.randf()>.59
+		for piece in rng.randi_range(8,21):
+			var offset:=vector*rng.randf_range(-reach,reach)+vector.orthogonal()*rng.randf_range(-6.5,6.5)
+			var center:=origin+Vector2i(offset.round())
+			var broad:=dense and piece<4
+			var rx:=rng.randi_range(3,5) if broad else rng.randi_range(1,2)
+			var ry:=rng.randi_range(2,4) if broad else rng.randi_range(1,2)
+			var light:=rng.randf_range(.49,1.)
+			for x in range(-rx,rx+1):
+				for y in range(-ry,ry+1):
+					if absi(x)==rx and absi(y)==ry and rng.randf()>.09:continue
+					var value:=light-.028*(absi(x)+absi(y))
+					var p:=Vector2i(posmod(x+center.x,side),posmod(y+center.y,side))
+					if image.get_pixelv(p).r<value:image.set_pixelv(p,Color(value,value,value))
+	return ImageTexture.create_from_image(image)
+
+func _sprays(style:int)->ImageTexture:
+	if style>3:return _pinholes(style)
+	var rng:=RandomNumberGenerator.new()
+	rng.seed=162914
+	var image:=Image.create(SIZE,SIZE,false,Image.FORMAT_L8)
+	var amount: int = [0,61,72,87][style]
+	for i in amount:
+		var origin:=Vector2i(rng.randi_range(0,SIZE-1),rng.randi_range(0,SIZE-1))
+		var major:=rng.randf()
+		var reach:=rng.randi_range(4,9)
+		var branch:=Vector2.from_angle(rng.randf()*TAU)
+		var count:=rng.randi_range(4,10)
+		for piece in count:
+			var tip:=branch*float(rng.randi_range(-reach,reach))+branch.orthogonal()*float(rng.randi_range(-3,3))
+			var point:=origin+Vector2i(tip.round())
+			var surge:=rng.randf()
+			var width:=1 if surge<.36 else 2
+			var depth:=2 if rng.randf()>.65 else 1
+			if style==1:
+				width+=int(major>.82 and piece<3)
+			if style==2:
+				width+=int(major>.54)
+				depth+=int(major>.54)
+			if style==3:
+				width+=int(major>.74)
+				depth+=int(major>.83)
+			var value:=.5+.27*major+.23*rng.randf()
+			for z in range(-depth,depth+1):
+				for x in range(-width,width+1):
+					if absi(x)==width and absi(z)==depth and rng.randf()>.26:continue
+					var loc:=Vector2i(posmod(point.x+x,SIZE),posmod(point.y+z,SIZE))
+					var level:=value-.06*float(absi(x)+absi(z))
+					if image.get_pixelv(loc).r<level:image.set_pixelv(loc,Color(level,level,level))
 	return ImageTexture.create_from_image(image)

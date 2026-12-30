@@ -106,6 +106,137 @@ bool behind_crown(vec3 site,vec3 hero_at,mat3 camera_axes,vec2 pixel,float stren
     float lateral=dot(foot.xy,tangent);
     float opening=smoothstep(1.1,7.75,foot.z);
     float patch=cp16_cluster(floor(anchor*vec2(2.,2.75)));
+    if(cp16_window>=29 && tree_height>1.5){
+        // Return leaf layers from the tips toward Jade. Measure distance
+        // per fragment, so one motion step cannot restore an entire tree.
+        vec2 q=vec2(dot(before,tangent),dot(before,up));
+        float tall=smoothstep(4.6,9.4,tree_height);
+        float dense=tall*smoothstep(.26,.96,cp16_understory);
+        float above=tree_height*length(spine.xy)/1.72-back;
+        float tips=smoothstep(-.97,.82,above+.47*tall);
+        float side=abs(drift);
+        float central=1.-smoothstep(.08,1.7+.43*tall,side);
+        float deep=smoothstep(.17,2.25,back);
+        float crossing=smoothstep(-.22,.81,back)*tips;
+        float room=mix(.69,1.15,tips)+.39*dense+.41*central*tall;
+        // Capped distance to the sloping lip of the crown. Peel a small
+        // isolated branch, widen up through a dense stand on the trail.
+        float above_ground=site.y-root.y;
+        float whisker=cp16_cluster(floor(anchor*vec2(2.4,3.4)));
+        float blades=(patch-.5)*.32+(whisker-.5)*.20+(glare-.5)*.10;
+        float nose=clamp(drift*.35,-.62,.62);
+        float inner=abs(q.x-nose*.35*crossing);
+        float bottom=max(0.,-q.y);
+        float upper=max(0.,q.y);
+        float dx=inner+.29*upper+.23*bottom;
+        float lip=max(.56,room*mix(.72,1.,deep));
+        float head=.73+tips*(.39+.35*dense+.76*central);
+        float knee=.55+.43*tall+.22*dense;
+        float radial=length(q*vec2(.94,1.))-.03;
+        float seam=max(dx-lip,max(upper-head,bottom-knee));
+        if(cp16_window==30){
+            // At an off-axis trunk let the opening run to the closer
+            // side of the canopy; keep the branch base on the far side.
+            float flank=clamp(q.x*drift,-1.,1.);
+            float cut=abs(q.x)+.48*flank+.15*upper+.28*bottom;
+            float rise=mix(.29,1.28,central)*max(0.,upper);
+            float ramp=max(cut-.85*lip,max(.58*rise-head,bottom-.94*knee));
+            seam=mix(seam,ramp,.84*tips);
+        }
+        if(cp16_window>=31){
+            // A diagonal leaf shelf stays connected to the ground.
+            // Use a projected plane below the walker, then let it
+            // tilt up from the outside branches as the player leaves.
+            float toward=clamp(drift*.61,-1.,1.);
+            float cross_slope=q.x*toward;
+            float retreat=smoothstep(.0,2.7,side);
+            float centre=1.-smoothstep(.42,2.42+.85*tall,side);
+            float notch_start=mix(.44,.83,dense);
+            float spring=abs(q.x)*mix(.16,.51,retreat)+max(0.,cross_slope)*(.87+1.12*retreat);
+            float plane=q.y+notch_start-spring;
+            float reach=2.72+.63*tall+.41*dense;
+            float outer=abs(q.x)+.38*max(0.,q.y)+cross_slope*.26;
+            float arc=max(-plane,outer-reach);
+            arc=max(arc,upper-1.64-1.92*tall-.32*central);
+            float transect=max(-plane,abs(q.x)+.62*upper-(1.57+.69*dense));
+            float engagement=smoothstep(-.65,.89,above+tall*.46);
+            float amount=deep*engagement*(.44+.56*centre);
+            if(cp16_window==32){
+                float slope=(q.x-drift)*toward;
+                float diag=abs(q.x)*.48+.80*cross_slope+.33*max(0.,slope);
+                float pitch=(.55+.69*dense)+q.y-diag;
+                arc=max(-pitch,max(outer-(1.88+1.05*tall),upper-1.26-1.46*tall));
+                amount*=.82;
+            }
+            seam=mix(seam,min(arc,transect),amount);
+        }
+        if(cp16_window>=33){
+            // An exposed trunk under the boots reads as a pedestal.
+            // Stop the bark at a local heel when its stem meets the
+            // player's sightline; return it continuously from the sides.
+            float bark=1.-smoothstep(.19,.92,abs(drift));
+            float covered=smoothstep(.58,1.64,back)*(1.-smoothstep(2.4,4.27,back));
+            float lower=bark*covered*mix(.55,1.37,tall);
+            float through=abs(q.x)+.13*bottom+.19*upper;
+            float trunk=max(through-.89-.25*dense,bottom-.52-lower);
+            float side_pass=smoothstep(.36,1.46,abs(drift));
+            float bending=max(abs(q.x)+.50*clamp(q.x*drift,-1.,1.)+.17*upper+.23*bottom-.89*lip,
+                max(.52*upper-head,bottom-.89*knee));
+            seam=mix(seam,bending,side_pass*.76*(1.-.75*dense)*tips);
+            if(cp16_window==34){
+                // A radial falloff at the upper tip, no disconnected
+                // crumbs when the foremost bough just grazes a boot.
+                float rim=radial-mix(.46,.83,tips);
+                seam=mix(seam,rim,(1.-dense)*(1.-tips));
+                trunk=max(through-.64-.20*dense,bottom-.60-1.26*lower);
+            }
+            seam=min(seam,max(trunk,upper-head));
+        }
+        if(cp16_window>=35){
+            // If the camera is looking straight down the trunk, an
+            // opening can strand a fringe of leaves over the path.
+            // Recede from the crown towards the root on an inclined
+            // plane. The edge travels through branches instead of
+            // restoring the whole tree in a single step.
+            float cross_path=abs(drift-.36*dot(motion,tangent));
+            float extent=clamp(.188*tree_height,.85,2.28);
+            float carry=clamp((cross_path-.21)/(1.37+extent*.82),0.,1.);
+            float lean=clamp(drift,-1.,1.)*q.x;
+            float escape=tree_height*smoothstep(.09,1.,carry);
+            float ledge=back-.62-.36*dense+escape;
+            float range_up=max(.22,length(spine.xy)/1.72);
+            float trim=ledge-range_up*above_ground;
+            float skirt=trim+.31*lean+.13*abs(q.x);
+            float gate=smoothstep(.14,1.12,back)*(1.-smoothstep(.55,1.,carry));
+            float side_rise=abs(q.x)+.39*max(0.,lean)-.36;
+            if(cp16_window==36){
+                // A second solution follows horizontal sprays as they
+                // project toward the screen, independent of root width.
+                skirt=-q.y-.54-.36*dense+.25*lean+.11*side_rise+escape;
+                gate=smoothstep(.20,1.34,back)*(1.-smoothstep(.54,1.,carry));
+            }
+            if(cp16_window==37){
+                // On open lawns a sapling has just one low shelf.
+                // Preserve its outer branches. In a dense stand, keep
+                // the trail open down to the foot of a blocking trunk.
+                float bank=smoothstep(4.72,8.15,tree_height);
+                gate*=mix(.26,1.,bank);
+                skirt+=.16*abs(lean);
+                float sliver=abs(q.x)+.54*clamp(q.x*drift,-1.,1.)+.21*upper+.19*bottom;
+                float shoulder=max(sliver-.8*lip,max(.68*upper-head,bottom-.78*knee));
+                seam=mix(shoulder,seam,.11+.89*bank);
+            }
+            seam=min(seam,mix(max(2.5,skirt),skirt,gate));
+        }
+        float notch=min(radial-.62,seam)+blades;
+        float fade=mix(.14,.29,dense);
+        float margin=1.-smoothstep(-fade,fade+.08,notch);
+        float core=1.-smoothstep(.41,.62,radial);
+        float peel=max(core,margin*mix(.83,1.,max(tips,tall)));
+        float heel=smoothstep(.41,.52,above_ground);
+        float opacity=max(core,heel*peel)*front;
+        return opacity>=1. || (opacity>0. && opacity>mix(cp16_cluster(floor(anchor*16.)),leaf_screen(pixel),.24));
+    }
     if(cp16_window>=28 && tree_height>1.5){
         // A mature tree between the camera and the walker fades as one.
         // Do not drill through isolated crowns just below the boots.

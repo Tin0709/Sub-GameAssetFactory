@@ -58,7 +58,11 @@ func setup(review):
 		option.add_item("CP16   ·   Reference + thềm đá  ↻")
 		option.add_item("CP16   ·   Mobile + thềm đá  ↻")
 		option.tooltip_text="↻  Đổi địa hình sẽ tải lại cảnh tại vị trí Jade."
-	option.item_selected.connect(review.pick)
+	if FileAccess.file_exists(preload("terrain_proof.gd").local_path(2)):
+		option.add_item("CP16   ·   Reference + sườn đồi  ↻",6)
+		option.add_item("CP16   ·   Mobile + sườn đồi  ↻",7)
+		option.tooltip_text="↻  Đổi địa hình sẽ tải lại cảnh tại vị trí Jade."
+	option.item_selected.connect(func(i:int):review.pick(option.get_item_id(i)))
 	var pair=item(v,HBoxContainer.new())
 	for i in 4:
 		var b:Button=item(pair,Button.new())
@@ -106,9 +110,10 @@ func refresh():
 	var review=owner_review
 	var slot:int=(1 if review.quality>=2 else 0)+(2 if review.landscape else 0)
 	status.text="THE CREEK    /    "+(["A","B","C","D"][slot] if review.quality else "14")
-	var trial:bool=review.w.valley.terrain_proof
-	if trial:status.text+=" · Đá"
-	option.select(review.quality+2 if trial and review.quality>=2 and option.item_count>=6 else review.quality)
+	var trial:=preload("terrain_proof.gd").selected(review.w.valley)
+	var target:int=review.quality+2*trial if review.quality>=2 else review.quality
+	option.select(option.get_item_index(target))
+	if trial:status.text+=" · Đồi" if trial==2 else " · Đá"
 	for i in 4:matrix_buttons[i].set_pressed_no_signal(review.quality>0 and i==slot)
 	for b in switches.get_children():b.disabled=review.quality<2
 	debug.disabled=review.quality<2
