@@ -1,9 +1,10 @@
 extends RefCounted
-## Join two trimmed town walks on level ground beside both streets.
+## Join trimmed town walks on level ground beside the surveyed streets.
 ## Keep the street batches untouched. The review owns the small infill mesh
 ## and the corresponding temporary foot-contact entries.
 const Paving=preload("../main_paving.gd")
 const Contact=preload("res://scripts/paving_contact.gd")
+const MillRoad=preload("../cp14/mill_road.gd")
 const WALK:=1.65
 const EDGE:=.18
 const RETURN:=1.
@@ -13,6 +14,7 @@ var _plan
 var _corners:Array[Vector3]=[]
 var _returns:Array[Vector4]=[]
 var _noses:Array[Vector3]=[]
+var _links:Array[Array]=[]
 var _node:MultiMeshInstance3D
 var _saved:={}
 
@@ -23,6 +25,7 @@ func bind(w) -> void:
 	if not p.paving_contact or not p.has_meta("walk_first"):return
 	_plan=p
 	var fill:bool="cp16-no-curb-fill" not in w.args
+	var links:bool=fill and "cp16-no-walk-links" not in w.args
 	# The index repeats a slab across cells. Read the centre cell only.
 	# Both axes use main_paving.walk, with the long axis in local X.
 	var horizontal:Array[Rect2]=[]
@@ -54,7 +57,7 @@ func bind(w) -> void:
 			var center:=Vector2(start+side*RETURN*.5,outer-bank*WALK*.5)
 			if _vacant(p.terrain,cells,center,side,bank):
 				_corners.append(Vector3(center.x,bank,center.y))
-			elif fill and _old_trail(p.terrain,center,side,bank):
+			elif fill and (_old_trail(p.terrain,center,side,bank) or (links and _shoulder_corner(p.terrain,center,side,bank))):
 				# Retain the original corner list and its slab colour order.
 				# A through path can be buried under the two town walks.
 				var box:=Rect2(center-Vector2(RETURN,WALK)*.5,Vector2(RETURN,WALK))
@@ -63,6 +66,112 @@ func bind(w) -> void:
 				if _uncovered(cells,box.grow(-.001)):
 					_returns.append(Vector4(center.x,center.y,side,bank))
 				else:_landing_nose(cells,box,bank)
+	if links:_outer_walks(p.terrain,cells,vertical)
+
+static func _shoulder_corner(v,center:Vector2,side:float,bank:float) -> bool:
+	# Outside the green survey the one-cell road shoulder is also the
+	# material of parking lots. Require asphalt on both inner faces
+	# and a grass cell in the elbow, under the adjoining walk.
+	if v.kind(center.x+side,center.y)!=12 or v.kind(center.x,center.y-bank*1.6)!=12:return false
+	if v.kind(center.x-side,center.y+bank*.6)!=13:return false
+	for z in [center.y-.7,center.y+.7]:
+		var i:int=v.index(center.x,z)
+		if v.land[3*i]!=11 or not is_zero_approx(v.top[i]) or not is_nan(v.deck[i]):return false
+	return true
+
+func _outer_walks(v,cells:Dictionary,vertical:Array[Rect2]) -> void:
+	# CP14 clips both banks at the edge of the town. Match the original
+	# cut to actual mortar ends before interpreting the road topology.
+	var roads:Array=v.layout.roads.asphalt
+	var offset:=Vector2(v.offset)
+	for street in roads:
+		var line:Array=street.points
+		if line.size()!=2 or line[0][0]!=line[1][0]:continue
+		var x:float=line[0][0]+offset.x
+		var lo:float=minf(line[0][1],line[1][1])+offset.y
+		var hi:float=maxf(line[0][1],line[1][1])+offset.y
+		for side:float in [-1.,1.]:
+			var edge:=x+side*roundf(street.width*.5)
+			var mid:=edge+side*(EDGE+WALK*.5)
+			var ends:Array[float]=[]
+			for bed in vertical:
+				if absf(bed.get_center().x-mid)<.002:
+					ends.append(bed.position.y)
+					ends.append(bed.end.y)
+			if ends.is_empty():continue
+			for arm in roads:
+				var points:Array=arm.points
+				if points.size()!=2 or points[0][1]!=points[1][1]:continue
+				var z:float=points[0][1]+offset.y
+				if z<lo or z>hi:continue
+				var a:float=points[0][0]+offset.x
+				var b:float=points[1][0]+offset.x
+				if x<minf(a,b) or x>maxf(a,b):continue
+				var radius:=roundf(arm.width*.5)
+				var trim:=radius+WALK+EDGE+.01
+				var north:=false
+				var south:=false
+				for tip in ends:
+					if absf(tip-(z-trim))<.002:north=true
+					if absf(tip-(z+trim))<.002:south=true
+				if not north and not south:continue
+				if arm==roads[0] and x in MillRoad.MILL_JUNCTIONS:
+					if north:_landing(v,cells,x,edge,side,z-radius,-1.)
+					if south:_landing(v,cells,x,edge,side,z+radius,1.)
+				elif (a-x)*side<=0. and (b-x)*side<=0.:
+					if north and south:
+						_connect(v,cells,edge,side,z-trim,z+trim)
+					elif (z==lo and south) or (z==hi and north):
+						# At a square turn the asphalt loses its last corner
+						# cell. Stop there, leaving the trail entrance open.
+						var bank:=1. if south else -1.
+						var end:=z-bank*(radius-1.)
+						if v.kind(edge-side*.5,end-bank*.5)==11:
+							_connect(v,cells,edge,side,end,z+bank*trim,true)
+
+func _connect(v,cells:Dictionary,edge:float,side:float,a:float,b:float,shoulder:=false) -> void:
+	var area:=Rect2(Vector2(edge,a),Vector2(side*(EDGE+WALK),b-a)).abs()
+	if not _uncovered(cells,area.grow(-.002)):return
+	for z in range(floori(area.position.y),ceili(area.end.y)):
+		if v.kind(edge-side*.5,z+.5)!=12:return
+		for d in [.5,1.5]:
+			var i:int=v.index(edge+side*d,z+.5)
+			if not is_zero_approx(v.top[i]) or not is_nan(v.deck[i]):return
+			if v.land[3*i]!=13 and not (shoulder and d==.5 and v.land[3*i]==11):return
+	var mid:=Vector2(edge+side*(EDGE+WALK*.5),(a+b)*.5)
+	_pave(mid,area.size.y,true)
+	_links.append([Vector2(edge+side*EDGE*.5,mid.y),Vector2(EDGE,area.size.y),.0525,"d2c6ae",false])
+
+func _landing(v,cells:Dictionary,x:float,edge:float,side:float,road:float,bank:float) -> void:
+	# Match the actual Mill Road stripes (centre 5.62, width 2.26).
+	# Allow a small lip beyond the paint and drop the curb at the zebra.
+	var far:=x+side*(5.62+1.13+.15)
+	var area:=Rect2(Vector2(edge,road),Vector2(far-edge,bank*(EDGE+WALK))).abs()
+	if not _uncovered(cells,area.grow(-.002)):return
+	for u in range(floori(area.position.x),ceili(area.end.x)):
+		if v.kind(u+.5,road-bank*.5)!=12:return
+		for d in [.5,1.5]:
+			var i:int=v.index(u+.5,road+bank*d)
+			if v.land[3*i]!=13 or not is_zero_approx(v.top[i]) or not is_nan(v.deck[i]):return
+	var start:=edge+side*EDGE
+	var drop:=x+side*(5.62-1.13)
+	var front:=road+bank*EDGE*.5
+	var mid:=Vector2((start+far)*.5,road+bank*(EDGE+WALK*.5))
+	_pave(mid,absf(far-start),false)
+	_links.append([Vector2(edge+side*EDGE*.5,area.get_center().y),Vector2(EDGE,EDGE+WALK),.0525,"d2c6ae",false])
+	_links.append([Vector2((start+drop)*.5,front),Vector2(absf(start-drop),EDGE),.0525,"d2c6ae",false])
+	_links.append([Vector2((drop+far)*.5,front),Vector2(absf(drop-far),EDGE),.03,"c2b49f",false])
+
+func _pave(mid:Vector2,length:float,vertical:bool) -> void:
+	# Same bed, colour sequence and expansion joints as main_paving.walk.
+	var axis:=Vector2.DOWN if vertical else Vector2.RIGHT
+	var across:=Vector2.RIGHT if vertical else Vector2.DOWN
+	_links.append([mid,axis*length+across*WALK,BED,"817a6d",vertical])
+	var count:=ceili(length/2.12)
+	var step:=length/count
+	for i in count:
+		var tile:=mid+axis*((i+.5)*step-length*.5)
+		_links.append([tile,axis*(step-.032)+across*WALK,TOP,Paving.CONCRETE[i%Paving.CONCRETE.size()],vertical])
 
 static func _vacant(terrain,cells:Dictionary,center:Vector2,side:float,bank:float) -> bool:
 	# The two tiles below the missing return must be grass verge. Leave
@@ -131,7 +240,7 @@ func apply(on:bool) -> void:
 				else:cells[key]=_saved[key]
 		_saved.clear()
 		return
-	var total:=3*_corners.size()+4*_returns.size()+_noses.size()
+	var total:=3*_corners.size()+4*_returns.size()+_noses.size()+_links.size()
 	if _node or total==0 or not is_instance_valid(_plan):return
 	var mesh:=BoxMesh.new()
 	mesh.material=_plan.clay
@@ -176,6 +285,18 @@ func apply(on:bool) -> void:
 		_box(batch,slot,mid,size,.043,.045,"c2b49f",false)
 		contact.add(Transform3D.IDENTITY,mid,size,.043)
 		slot+=1
+	for piece in _links:
+		var mid:Vector2=piece[0]
+		var size:Vector2=piece[1]
+		var top:float=piece[2]
+		var paving:=top==BED or top==TOP
+		_box(batch,slot,mid,size,top,.2 if paving else .057,piece[3],paving)
+		# Verge tracing expects the long axis of a bed in local X.
+		if piece[4]:
+			var frame:=Transform3D(Basis(Vector3.UP,-PI*.5),Vector3(mid.x,0.,mid.y))
+			contact.add(frame,Vector2.ZERO,Vector2(size.y,size.x),top)
+		else:contact.add(Transform3D.IDENTITY,mid,size,top)
+		slot+=1
 	var cells:Dictionary=_plan.paving_contact.cells
 	for key in contact.cells:
 		_saved[key]=cells.get(key)
@@ -198,4 +319,5 @@ func clear() -> void:
 	_corners.clear()
 	_returns.clear()
 	_noses.clear()
+	_links.clear()
 	_plan=null
