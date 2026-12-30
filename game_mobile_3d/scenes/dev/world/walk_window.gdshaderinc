@@ -165,6 +165,35 @@ bool behind_crown(vec3 site,vec3 hero_at,mat3 camera_axes,vec2 pixel,float stren
                 float strength_cut=smoothstep(.15,.87,gate)*root_fade;
                 float avoid=max(smoothstep(.31,.74,weight),strength_cut);
                 weight=mix(local,avoid,clear_trail);
+                if(cp16_window>=8){
+                    // Test the footprint of this crown against the stem of
+                    // the projected path. A tree on an intervening slope
+                    // can hide the entire trail even far below the eye.
+                    float group=smoothstep(.03,.52,cp16_understory);
+                    float tall_scope=smoothstep(7.0,13.0,tree_height);
+                    float behind=1.-smoothstep(-.83,.37,-reach_axis);
+                    float inside=1.-smoothstep(.12,.65,sx);
+                    float buried=inside*behind*smoothstep(.72,1.53,back);
+                    float embrace=max(group,buried);
+                    float extent=mix(.45,.82,tall_scope);
+                    float hid=length(vec2(max(.0,sx-radius*extent),gap_y));
+                    float focus=(1.-smoothstep(.86,1.73,hid))*smoothstep(.23,.97,back);
+                    float ease=smoothstep(.11,.85,focus);
+                    float hill=smoothstep(.27,.76,weight);
+                    float footpath=1.-smoothstep(.68,1.54,shape+.59*break_up);
+                    float branch=max(core,footpath*smoothstep(.38,.82,weight));
+                    if(cp16_window==8){
+                        weight=mix(branch,max(hill,ease*root_fade),embrace);
+                    }else{
+                        // When a sliver of the canopy covers the path, let
+                        // its near side frame the view. Keep the outer side.
+                        float soft=1.-smoothstep(1.,2.47,abs(lateral)+blade*.62);
+                        float along_path=1.-smoothstep(2.14,3.86,abs(along)+blade);
+                        float portal=soft*along_path*smoothstep(.65,2.48,foot.z);
+                        float sweep=max(ease*root_fade,smoothstep(.27,.71,portal));
+                        weight=mix(branch,max(sweep,hill),embrace);
+                    }
+                }
             }else if(cp16_window==4){
                 weight=max(gate*root_fade,smoothstep(.36,.66,weight));
             }else{

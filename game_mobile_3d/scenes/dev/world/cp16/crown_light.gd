@@ -38,6 +38,26 @@ func window(on:bool):
 var _last_point:=Vector2i(1000000,0)
 var _density:=0.
 var _sent:=-1.
+# Nearby trunks are a better measure of canopy closure than the ground
+# category alone. Count standing wood on both sides of page boundaries.
+func _closure(valley,cell:Vector2i) -> float:
+	var total:=0.
+	var center:=Vector2(cell)+Vector2(.5,.5)
+	var extent:=Vector2(11.,11.)
+	var lo:=Vector2i(((center-extent)*.02).floor())
+	var hi:=Vector2i(((center+extent)*.02).floor())
+	for z in range(lo.y,hi.y+1):
+		for x in range(lo.x,hi.x+1):
+			var page:=Vector2i(x,z)*50
+			for tr:Transform3D in valley.flora.stands.get(page,[]):
+				var dx:=tr.origin.x-center.x
+				var dz:=tr.origin.z-center.y
+				var square:=dx*dx+dz*dz
+				if square<121.:
+					total+=1.-smoothstep(49.,121.,square)
+					if total>4.8:return 1.
+	return smoothstep(1.23,4.72,total)
+
 func trail(valley, at: Vector3):
 	if _mode==0 or valley.land.is_empty():return
 	var cell:=Vector2i(floori(at.x),floori(at.z))
@@ -47,6 +67,7 @@ func trail(valley, at: Vector3):
 			for dx in range(-8,9,4):
 				if valley.kind(cell.x+dx,cell.y+dz)==1:woods+=1.
 		_density=smoothstep(6.,22.,woods)
+		if _mode>=8:_density=maxf(_density,_closure(valley,cell))
 		if _sent<0. or cell.distance_squared_to(_last_point)>100:_sent=_density-2.
 		_last_point=cell
 	if _sent==_density:return

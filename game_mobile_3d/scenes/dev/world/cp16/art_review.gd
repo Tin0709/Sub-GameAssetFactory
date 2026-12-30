@@ -75,7 +75,7 @@ func _ensure():
 	shops.bind(w)
 	entries.bind(w)
 	crown.bind(w)
-	for i in 8:
+	for i in 10:
 		if "cp16-window-%d"%i in w.args:crown.variant=i
 	for i in 3:
 		if "cp16-cut-%d"%i in w.args:bank_light=i
