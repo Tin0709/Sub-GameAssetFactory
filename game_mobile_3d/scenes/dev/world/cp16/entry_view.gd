@@ -48,8 +48,8 @@ func bind(w) -> void:
 	clear()
 	if not w.compact or w.mode!="World" or "--cp16-old-entry" in w.args:return
 	_aperture=18
-	_focus=7
-	for mode in [0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15]:
+	_focus=14
+	for mode in [0,7,14]:
 		if "cp16-focus-%d"%mode in w.args:_focus=mode
 	# Bay 21 is the normal SV-T window. Older comparisons keep the
 	# original industrial aisle. Bay 23 also opens the masonry sill.
@@ -242,9 +242,7 @@ func frame(w) -> void:
 				# Wide service aprons can expose both supports as a unit.
 				# Keep the shorter notch for domestic porches and marquees.
 				var broad:=_door_study==5 or (_door_study==7 and (hall or (porch<=.1 and not _bays.has(u))))
-				var edge:=smoothstep(-1.48,.18,lip.z)
-				if _focus==1 or _focus>=3:edge=smoothstep(-.18,.55,lip.z)
-				if _focus==2:edge=smoothstep(-.42,.24,lip.z)
+				var edge:=smoothstep(-.18,.55,lip.z) if _focus else smoothstep(-1.48,.18,lip.z)
 				drip=Vector4(lip.x,lip.y,-1. if broad else 1.,cross*edge)
 			else:
 				out=out.lerp(Vector2(lip.x,lip.y),cross).normalized()
@@ -291,10 +289,9 @@ func _publish(u,a:Vector4,z:Vector4,eave:Vector4,amount:float,hall:bool,old:Dict
 			if _focus:u.param("cp16_focus",_focus)
 			u.param(GLASS,amount)
 			var pane_reach:=eave.z*.54 if u==_turbine and z.z < -a.w else eave.z
-			if _focus>=3 and z.z < -a.w:
-				var rear:=smoothstep(.16,.94,-eave.z)*smoothstep(.02,.91,-a.w-z.z)
-				if _focus>=7:rear=smoothstep(.04,.52,-eave.z)*smoothstep(.0,.19,-a.w-z.z)
-				pane_reach=lerpf(pane_reach,-2. if _focus>=5 else 0.,rear)
+			if _focus and z.z < -a.w:
+				var rear:=smoothstep(.04,.52,-eave.z)*smoothstep(.0,.19,-a.w-z.z)
+				pane_reach=lerpf(pane_reach,-2.,rear)
 			u.glass_mat.set_shader_parameter(GLASS,amount*minf(1.,1.+pane_reach))
 	if eave.w>0. and u.cover.hidden:
 		if not _porch.has(u):
