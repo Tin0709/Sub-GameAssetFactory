@@ -14,10 +14,14 @@ var _pages := {}
 var _job := {}
 var _mesh: Mesh
 var _damp: FastNoiseLite
+var _style:=0
 
 func bind(w) -> void:
 	clear()
-	if "cp16-field-margin" not in w.args or not w.compact or w.mode!="World": return
+	_style=1 if "cp16-field-margin" in w.args else 0
+	for i in 7:
+		if "cp16-husk-%d"%i in w.args:_style=i
+	if not _style or not w.compact or w.mode!="World": return
 	if not w.street.plan or not w.street.plan.crops: return
 	_land = w.valley
 	# Material 17 also includes vegetables. Identify fields by the same
@@ -177,11 +181,28 @@ func _place(cell: Vector2i, y: float, kind: int, wall: int, corner: int) -> void
 	var spread := float((dice>>24)&255)/255.
 	var mass := _damp.get_noise_2d(cell.x,cell.y)+.22*(roll-.5)
 	if corner>=0: mass += .30
-	if mass<(.225 if kind==17 else .15): return
+	if (_style<2 or kind==0) and mass<(.225 if kind==17 else .15): return
 	var lush := smoothstep(.10,.73,mass)
 	var width := .54+.17*lush+.28*spread
 	var height := .35+.30*lush+.29*slump
 	var depth := .54+.30*lush+.34*(1.-slump)
+	if _style>=2 and kind!=0:
+		# Straw collects at the foot of an inside bend. The lower
+		# envelope fits the same empty metre as the stems it replaces.
+		if mass<(-.18 if corner>=0 else .015):return
+		var weight:=smoothstep(-.08,.64,mass)
+		width=.78+.19*spread
+		height=.67+.33*weight+.13*slump
+		depth=.94+.32*weight
+		if _style>=5:
+			if corner<0 and mass<.21:return
+			if _style==6 and kind==17 and mass<.42:return
+			width=.87+.11*spread
+			depth=.84+.42*weight
+			height=1.32+.21*slump if corner>=0 else .94+.39*weight
+		if _style==3:
+			width*=.77+.23*weight
+			height*=.73+.29*roll
 	var side: Vector2 = DIR[wall]
 	var tangent := Vector2(-side.y,side.x)
 	if corner>=0:
@@ -197,6 +218,8 @@ func _place(cell: Vector2i, y: float, kind: int, wall: int, corner: int) -> void
 	var pose := Transform3D(axes,Vector3(p.x,y,p.y))
 	# Linear instance multipliers for fallow, cut hay and wild turf.
 	var dye := Color(.71,.56,.54) if kind==17 else Color(.63,.88,.61) if kind==8 else Color(.16,.40,.29)
+	if _style>=2 and kind==8:dye=Color(1.22,1.34,.81).lerp(Color(.74,1.17,.47),slump)
+	if _style==3 and kind==17 or _style>=5 and kind==17:dye=Color(.91,.80,.76)
 	dye = dye.lerp(dye.darkened(.12),drift)
 	var items: Array = _job.items
 	_job.count += 1
@@ -239,9 +262,11 @@ func _sod() -> Mesh:
 	st.set_uv2(Vector2.ZERO)
 	# Stationary, cloud-lit leaves.gdshader branch. The cap follows the
 	# ground normal, the apron borrows a small amount of the bank normal.
-	st.set_uv(Vector2(.3125,0.))
+	st.set_uv(Vector2(.25 if _style>=4 else .3125,0.))
 	var cuts := [Vector4(-8,-1,1,2),Vector4(-6,4,3,6),Vector4(-2,5,2,8),
 		Vector4(2,3,3,7),Vector4(4,2,1,4),Vector4(8,-1,1,3)]
+	if _style>=5:
+		cuts=[Vector4(-8,-1,1,3),Vector4(-6,4,3,6),Vector4(-3,4,4,8),Vector4(2,5,4,7),Vector4(6,3,2,5),Vector4(8,-1,1,3)]
 	var turf := Color("bc925e").srgb_to_linear()
 	for part in 2:
 		st.set_normal(Vector3.UP if part==0 else Vector3(0.,1.,.16).normalized())
@@ -258,6 +283,7 @@ func _sod() -> Mesh:
 	# down from the high step. Only their tips carry the foliage wind mask.
 	st.set_normal(Vector3.UP)
 	var root := Vector3(-.16,.08,.13)
+	if _style>=5:root.y=.215
 	_shoot(st,root,Vector3(-.31,.355,.18),Vector3(-.39,.32,.33),.113,Color("9c974f"))
 	_shoot(st,root,Vector3(-.03,.39,.21),Vector3(.07,.37,.29),.13,Color("b1ac5c"))
 	_shoot(st,root,Vector3(-.09,.32,.39),Vector3(-.12,.195,.52),.146,Color("939448"))

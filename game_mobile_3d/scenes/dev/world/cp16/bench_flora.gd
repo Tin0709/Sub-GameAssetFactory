@@ -4,6 +4,7 @@ extends RefCounted
 const Ecology = preload("../ecology.gd")
 const Quarry = preload("quarry.gd")
 const Beds = preload("planting.gd")
+const Hillside = preload("hillside_flora.gd")
 const DIR := [Vector2.DOWN,Vector2.RIGHT,Vector2.UP,Vector2.LEFT]
 const SIDE := 50
 const MAX_CLUMPS := 224
@@ -13,6 +14,7 @@ var _terrain
 var _enabled := false
 var _light := false
 var _bed := false
+var _tufts: Hillside
 var _noise := FastNoiseLite.new()
 var _forms: Array[Mesh] = []
 var _pages := {}
@@ -21,6 +23,13 @@ var _job := {}
 func bind(w) -> void:
 	clear()
 	if not w.compact or w.mode!="World" or "cp16-bench-off" in w.args: return
+	var trial:=0
+	for i in [1,2,3,4]:
+		if "cp16-tuft-%d"%i in w.args:trial=i
+	if trial:
+		_terrain = w.valley
+		_tufts = Hillside.new(_terrain,trial)
+		return
 	_bed = "cp16-bench-bed" in w.args
 	_light = not _bed and "cp16-bench-light" in w.args
 	if not (_bed or _light or "cp16-bench-old" in w.args): return
@@ -48,6 +57,7 @@ func clear() -> void:
 	_pages.clear()
 	_forms.clear()
 	_terrain = null
+	_tufts = null
 	_enabled = false
 	_bed = false
 	_light = false
@@ -81,9 +91,10 @@ func frame(w) -> void:
 		_job.clear()
 
 func _start(key: Vector2i) -> void:
-	# Include the neighbouring tree pages. A step at x=49 belongs to
-	# its lower cell even if the supporting upper lip is on another page.
+	# Include the neighbouring tree pages. A crossing owns both treads
+	# up to three cells from its centre, including across page edges.
 	var pad := Rect2i(key-Vector2i.ONE,Vector2i(52,52))
+	if _tufts: pad = pad.grow(Hillside.REACH)
 	var reserve := {}
 	var grove = _terrain.flora
 	for dz in range(-1,2):
@@ -108,6 +119,9 @@ func _start(key: Vector2i) -> void:
 		"row":0,"reserve":reserve,"beds":beds,"count":0,"buf":buf}
 
 func _strip() -> void:
+	if _tufts:
+		_tufts.strip(_job,mini(SIDE,_job.row+ROWS))
+		return
 	var key: Vector2i = _job.key
 	var terrain: PackedByteArray = _terrain.land
 	var level: PackedFloat32Array = _terrain.top
@@ -235,7 +249,9 @@ func _finish() -> void:
 	if _job.count==0: return
 	records.resize(mini(MAX_CLUMPS,_job.count)*16)
 	if _forms.is_empty():
-		for i in 3: _forms.append(_trailing(i) if _bed else _clump(i))
+		if _tufts: _forms.append(_crossing(_tufts.broad))
+		else:
+			for i in 3: _forms.append(_trailing(i) if _bed else _clump(i))
 	var mm := MultiMesh.new()
 	mm.mesh = _forms[posmod(hash(key),_forms.size())]
 	mm.transform_format = MultiMesh.TRANSFORM_3D
@@ -250,6 +266,48 @@ func _finish() -> void:
 	patch.visibility_range_end = 102.
 	tile.add_child(patch)
 	_pages[key][1] = patch
+
+# Root the sprigs just inside the upper face. Blades curl out toward +Z
+# so the grass material's range fade folds them back into their own bank.
+func _crossing(broad: bool) -> Mesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	st.set_uv2(Vector2.ZERO)
+	var root := Vector3(-.058,-.053,-.16)
+	var printed: bool = _terrain.flora.mat.get_shader_parameter(&"meadow")!=null
+	if _tufts.trial==4:
+		# An arched fern with a broken fan of smaller leaves at the foot.
+		_leaf(st,root,Vector3(-.412,-.17,.41),.189,.243,Color("698e48"))
+		_leaf(st,root,Vector3(.29,-.29,.52),.215,.218,Color("739d4e"))
+		_leaf(st,root,Vector3(-.086,-.39,.63),.203,.18,Color("649344"))
+		if printed:
+			_fan(st,root,Vector3(-.155,.739,-.27),.97,0,1)
+			_fan(st,root,Vector3(.132,.26,.42),.91,2,3)
+			_fan(st,root,Vector3(.12,.54,-.48),.82,2,1)
+	elif broad:
+		# A low fan of round leaves, with a longer shaded spill in the
+		# middle. The back fronds break up the outline on the high side.
+		_leaf(st,root,Vector3(-.39,-.21,.31),.25,.132,Color("7c9a46"))
+		_leaf(st,root,Vector3(.385,-.32,.43),.246,.10,Color("60853d"))
+		_leaf(st,root,Vector3(-.145,-.44,.61),.29,.155,Color("628630"))
+		_leaf(st,root,Vector3(.114,-.235,.51),.216,.187,Color("93a94e"))
+		if printed:
+			_fan(st,root,Vector3(.043,.31,-.55),.84,2,1)
+			_fan(st,root,Vector3(-.032,.21,.225),.855,0,1)
+	else:
+		# Slimmer grass with a standing crest, a second fan nodding down
+		# the cut, and exposed gaps between its individual lower blades.
+		_leaf(st,root,Vector3(-.245,-.16,.37),.122,.20,Color("96af54"))
+		_leaf(st,root,Vector3(.068,-.325,.53),.164,.148,Color("779443"))
+		_leaf(st,root,Vector3(.291,-.09,.295),.103,.16,Color("84a44b"))
+		if printed:
+			_fan(st,root,Vector3(-.054,.51,-.325),.808,1,3)
+			_fan(st,root,Vector3(.144,.344,.236),.608,1,1)
+			_fan(st,Vector3(.043,-.062,-.054),Vector3(.04,-.33,.40),.74,0,3)
+	st.index()
+	var mesh := st.commit()
+	mesh.surface_set_material(0,_terrain.flora.mat)
+	return mesh
 
 # All roots and the instance pivot sit on the high tread. Height variation
 # and the foliage shader's distance fade cannot lift a loose lower stone.
