@@ -30,7 +30,8 @@ func _vaughn():
 	_link(9.08,-8.98,-1.08,1.02)
 	_path(-8.62,-9.77,8.56,1.04)
 	_fence_x(-10.27,-11.83,14.67,true)
-	_link(-10.28,-9.13,2.89,1.03)
+	# Meet the turning pad across the full 1.05 m width, not halfway.
+	_link(-10.28,-9.13,2.89 if "--prior-park" in OS.get_cmdline_user_args() else 3.435,1.03)
 	_path(2.91,-11.99,-10.82,1.05)
 	picket._pickets(-10.22,1.92,-11.78)
 	picket._pickets(3.98,9.65,-11.78)
@@ -173,12 +174,28 @@ func _cobb():
 	_box(-4.57,-7.08,3.37,W)
 	_box(4.96,-10.42,3.16,Y)
 	_rail(-9.36,-7.19,-10.64)
+	# The two cut fence posts from the railway keep bird boxes above the bed.
+	# Old cream stripes and red/green ends match Cobb's two signal lamps.
+	if "--prior-park" not in OS.get_cmdline_user_args():
+		_border(-8.275,-9.98,2.54,V)
+		_bush(-9.75,-10.19,W,.76)
+		_spire(-7.344,-11.29,1.26)
+		_birdhouse(-9.36,-10.64,"9f4035")
+		_birdhouse(-7.19,-10.64,"356e5c")
 	for i in 2:
 		var x=-4.93+i*1.22
 		p.box(x,.54,11.1,.318,1.08,.318,"61412c")
 		p.box(x,1.19,11.1,.42,.48,.348,"313f3e")
 		p.box(x,1.19,11.316,.279,.28,.091,"c84629" if i==0 else "539777")
 		p.box(x,1.447,11.21,.47,.082,.621,"364444")
+
+func _birdhouse(x,z,paint):
+	p.box(x,1.122,z,.414,.068,.383,"8f623f")
+	p.box(x,1.327,z,.313,.35,.317,paint)
+	p.box(x,1.483,z,.339,.045,.326,"ffd797")
+	for i in 3:p.box(x,1.527+i*.067,z,.482-.125*i,.072,.457,"4c433b")
+	p.box(x,1.361,z+.165,.093,.102,.022,"251e19")
+	p.box(x,1.244,z+.201,.052,.045,.11,"e3bc79")
 
 func _dunbar():
 	# Chalk hopscotch and the handcart. The low fence protects the
