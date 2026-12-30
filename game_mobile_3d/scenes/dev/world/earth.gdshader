@@ -1757,6 +1757,9 @@ void fragment(){
       sky*=1.-jetty;
 #endif
       EMISSION=river_light(ray,sky,fresnel,foam,shallow,dye);
+#ifdef BRUSH
+      if(cp16_water)cp16_water_light(p,eye,broad,grain,ripple,shallow,foam,footprint,dye,EMISSION);
+#endif
    }else if(pool_night>0. && frothy){
       // Vertical sheets see valley fill, not an upward reflection.
       // Keep the foam separate from the cool, translucent middle.
