@@ -39,9 +39,9 @@ vec2 relief_kind(vec2 center,vec4 bounds){
 // shoulder. Read land use next door. No asphalt invasion or screen noise.
 vec3 relief_paint(vec3 base,vec2 at,int kind,vec4 bounds,float width){
  bool path=kind==9 || kind==10;
- bool lawn=kind<=2 || kind==13;
+ bool is_grass=kind<=2 || kind==13;
  bool shoulder=kind==11 || kind==3 || kind==5;
- if(!path && !lawn && !shoulder)return base;
+ if(!path && !is_grass && !shoulder)return base;
  vec2 cell=floor(at);
  vec2 px=floor(at*16.);
  vec2 center=(px+.5)/16.;
@@ -49,21 +49,21 @@ vec3 relief_paint(vec3 base,vec2 at,int kind,vec4 bounds,float width){
  float grain=creek_chip(px)-.5;
  float sand=creek_chip(floor(px/2.+.36))-.5;
  float flake=creek_chip(floor(px/vec2(4.,3.)+.25*sand))-.5;
- float shade=textureLod(wash_plate,center/64.,0.).r-.5;
+ float chip_tint=textureLod(wash_plate,center/64.,0.).r-.5;
  float bed=textureLod(wash_plate,(center+vec2(8.5,11.75))/213.,0.).r-.5;
- float cut=.21*sand+.28*flake+.095*grain+.73*shade;
+ float cut=.21*sand+.28*flake+.095*grain+.73*chip_tint;
  vec2 side=sign(d);
  vec2 vote=relief_kind(cell+.5+vec2(side.x,0.),bounds)*abs(d.x)*(1.-abs(d.y))+
            relief_kind(cell+.5+vec2(0.,side.y),bounds)*abs(d.y)*(1.-abs(d.x))+
            relief_kind(cell+.5+side,bounds)*abs(d.x*d.y);
- float accent=.20*grain+.44*sand+.58*flake+1.3*shade;
+ float accent=.20*grain+.44*sand+.58*flake+1.3*chip_tint;
  float sunspot=smoothstep(.005,.27,bed+accent*.14);
  vec3 turf=mix(vec3(.069,.165,.036),vec3(.235,.34,.063),sunspot);
  vec3 earth=mix(vec3(.18,.112,.063),vec3(.384,.247,.128),clamp(.52+.46*accent+.53*bed,0.,1.));
  vec3 ore=mix(vec3(.297,.22,.159),vec3(.47,.39,.28),sand+.5);
- float pebble=smoothstep(.21,.33,sand+.36*grain-.17*flake+.37*shade);
+ float pebble=smoothstep(.21,.33,sand+.36*grain-.17*flake+.37*chip_tint);
  vec3 next=base;
- if(lawn){
+ if(is_grass){
    vec3 cool=mix(vec3(.45,.69,.94),vec3(1.06,.97,.85),sunspot);
    next=base*mix(cool,vec3(1.),kind==13?.68:.08)*(1.+.21*accent);
    float tongue=smoothstep(.13,.49,vote.x+cut)*smoothstep(.005,.135,vote.x);
