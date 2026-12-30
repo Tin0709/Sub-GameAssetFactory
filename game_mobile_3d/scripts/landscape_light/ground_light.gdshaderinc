@@ -51,7 +51,7 @@ vec3 relief_paint(vec3 base,vec2 at,int kind,vec4 bounds,float width){
  float flake=creek_chip(floor(px/vec2(4.,3.)+.25*sand))-.5;
  float chip_tint=textureLod(wash_plate,center/64.,0.).r-.5;
  float bed=textureLod(wash_plate,(center+vec2(8.5,11.75))/213.,0.).r-.5;
- float cut=.21*sand+.28*flake+.095*grain+.73*chip_tint;
+ float cut=.15*sand+.25*flake+.056*grain+.77*chip_tint;
  vec2 side=sign(d);
  vec2 vote=relief_kind(cell+.5+vec2(side.x,0.),bounds)*abs(d.x)*(1.-abs(d.y))+
            relief_kind(cell+.5+vec2(0.,side.y),bounds)*abs(d.y)*(1.-abs(d.x))+
@@ -61,20 +61,21 @@ vec3 relief_paint(vec3 base,vec2 at,int kind,vec4 bounds,float width){
  vec3 turf=mix(vec3(.069,.165,.036),vec3(.235,.34,.063),sunspot);
  vec3 earth=mix(vec3(.18,.112,.063),vec3(.384,.247,.128),clamp(.52+.46*accent+.53*bed,0.,1.));
  vec3 ore=mix(vec3(.297,.22,.159),vec3(.47,.39,.28),sand+.5);
- float pebble=smoothstep(.21,.33,sand+.36*grain-.17*flake+.37*chip_tint);
+ float pebble=smoothstep(.255,.44,sand+.14*grain-.28*flake+.48*chip_tint);
  vec3 next=base;
  if(is_grass){
-   vec3 cool=mix(vec3(.45,.69,.94),vec3(1.06,.97,.85),sunspot);
+   vec3 cool=mix(vec3(.43,.65,.91),vec3(1.06,.97,.85),sunspot);
    next=base*mix(cool,vec3(1.),kind==13?.68:.08)*(1.+.21*accent);
    float tongue=smoothstep(.13,.49,vote.x+cut)*smoothstep(.005,.135,vote.x);
    next=mix(next,mix(earth,ore,pebble*.52),tongue);
  }else if(path){
-   next=mix(base,earth,.75);
-   next=mix(next,ore,pebble*(.34+smoothstep(.04,.27,vote.y)*.39));
+   next=mix(base,earth,.63);
+   next=mix(next,ore,pebble*(.21+smoothstep(.04,.27,vote.y)*.50));
    float moss=smoothstep(.13,.53,vote.y-cut)*smoothstep(.006,.135,vote.y);
    next=mix(next,turf*(1.+.33*accent),moss);
  }else{
-   next=mix(base,earth,.74*smoothstep(.015,.45,vote.x+cut)*smoothstep(.005,.15,vote.x));
+   next=kind==11?mix(base,mix(earth,ore,pebble)*vec3(.89,.92,1.08),.78):base;
+   next=mix(next,earth,.74*smoothstep(.015,.45,vote.x+cut)*smoothstep(.005,.15,vote.x));
    next=mix(next,turf,.82*smoothstep(.11,.58,vote.y-cut)*smoothstep(.005,.19,vote.y));
    next*=1.+.19*accent;
  }
@@ -85,7 +86,27 @@ vec2 relief_read(vec3 at,vec3 face,float corner){
  vec2 rel=(at.xz-relief_region.xy)*relief_region.z;
  vec2 f=min(rel,1.-rel);
  float local=textureLod(relief_contact,rel,0.).r*smoothstep(.012,.13,min(f.x,f.y));
- float sky=pow(clamp(corner*1.34,0.,1.),1.85);
+ float sky=0.;
+ if(face.y>.78 && (corner>.0001 || relief_quality>.5)){
+    vec2 cell=floor(at.xz)+.5;
+    vec2 delta=at.xz-cell;
+    vec2 edge=.5-abs(delta);
+    vec2 uv=cell-domain.xy;
+    vec2 side=sign(delta);
+    float hx=textureLod(relief_height,(uv+vec2(side.x,0.))/domain.zw,0.).r;
+    float hz=textureLod(relief_height,(uv+vec2(0.,side.y))/domain.zw,0.).r;
+    vec2 near_step=smoothstep(vec2(.16),vec2(.53),vec2(hx,hz)-at.y);
+    vec2 weight=near_step*pow(1.-smoothstep(vec2(0.),vec2(.455),edge),vec2(2.));
+    sky=clamp(.69*max(weight.x,weight.y)+.31*min(weight.x,weight.y),0.,1.);
+    if(relief_quality>.5){
+      float hdiag=textureLod(relief_height,(uv+side)/domain.zw,0.).r;
+      float diag=smoothstep(.18,.54,hdiag-at.y)*(1.-smoothstep(.0,.395,length(edge)));
+      sky=max(sky,.45*diag);
+    }
+ }else if(abs(face.y)<.35){
+    float base=textureLod(relief_height,(at.xz+face.xz*.09-domain.xy)/domain.zw,0.).r;
+    sky=(1.-smoothstep(.0,.32,max(.0,at.y-base)))*min(1.,corner*2.);
+ }
  // Low bright edges stay bright. No dark rim outside a convex ledge.
  return vec2(sky,local*max(0.,face.y));
 }
