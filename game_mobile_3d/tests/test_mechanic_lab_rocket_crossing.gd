@@ -23,12 +23,24 @@ func run():
 		return
 	var failed := []
 	var direct := 0
-	for trial in 20:
-		var manual := trial >= 18
-		var baby := trial % 3 == 0 or manual
-		var mossy := trial % 3 == 1 and not manual
+	# At the edge of lock range the muzzle can still reach a transverse
+	# runner. Diagonal strides can leave only splash, or outrun it entirely.
+	var edge_cases := [
+		[23.95, 0.0, "direct"], [21.0, 30.0, "direct"],
+		[23.95, 15.0, "splash"], [23.95, 45.0, "outside"],
+		[23.95, 0.0, "manual"], [24.2, 0.0, "unlocked"]]
+	for trial in 20 + 2 * edge_cases.size():
+		var edge := trial >= 20
+		var expected: String = edge_cases[(trial - 20) / 2][2] if edge else ("manual" if trial >= 18 else "direct")
+		var manual := expected == "manual"
+		var baby := trial % 3 == 0 or manual or edge
+		var mossy := trial % 3 == 1 and not manual and not edge
 		var sign_x := -1.0 if trial % 2 == 0 else 1.0
-		var distance: float = 12.0 if manual else [5.0, 12.0, 20.0][trial / 6]
+		var distance: float = 12.0 if trial >= 18 else [5.0, 12.0, 20.0][trial / 6]
+		var angle := 0.0
+		if edge:
+			distance = edge_cases[(trial - 20) / 2][0]
+			angle = deg_to_rad(edge_cases[(trial - 20) / 2][1])
 		lab.reset_player()
 		p.scripted_input = true
 		p.visual.rotation.y = 0.0
@@ -43,14 +55,14 @@ func run():
 		actor.max_health = 100
 		actor.health = 100
 		actor._play_loop(actor.IDLE)
-		var stride: Vector3 = Vector3.RIGHT * sign_x * actor._chase_speed
+		var stride: Vector3 = Vector3(sign_x * cos(angle), 0, sin(angle)) * actor._chase_speed
 		actor.global_position = at - stride * (4.0 / Engine.physics_ticks_per_second)
 		for j in 4:
 			await physics_frame
 			move_actor(actor, stride)
 		if not actor.is_on_floor() or absf(actor.global_position.x - at.x) > 0.001:
 			failed.append([trial, "setup"])
-		if trial == 9:
+		if trial == 9 or (edge and expected == "splash"):
 			# A low post in the predicted lane, then another across the
 			# runner's path. Neither blocks the original centre line.
 			var source: Vector3 = p.global_position + Vector3.UP * 1.25
@@ -99,8 +111,16 @@ func run():
 		var error := absf(offset.length() - dims.x)
 		var contact: bool = rocket.detonated and actor._hit_index == 1 and error <= 0.002
 		print("CROSS ", [trial, distance, stride.x, ticks, heading.x, yaw_error, actor._hit_index, error])
-		if manual:
-			if heading.x * sign_x > 0.1 or contact: failed.append([trial, "manual steering"])
+		var flown: float = rocket.start.distance_to(rocket.cursor)
+		if not rocket.detonated or flown > rocket.FLIGHT_RANGE + 0.001:
+			failed.append([trial, "range", flown])
+		if manual or expected == "unlocked":
+			if absf(heading.x) > 0.1 or actor._hit_index != 0:
+				failed.append([trial, "unexpected assist", heading])
+		elif expected in ["splash", "outside"]:
+			if contact or absf(flown - rocket.FLIGHT_RANGE) > 0.001 or ticks != 48 \
+					or actor._hit_index != int(expected == "splash"):
+				failed.append([trial, expected, ticks, flown, actor._hit_index])
 		elif contact:
 			direct += 1
 		else:
@@ -108,7 +128,7 @@ func run():
 		actor.queue_free()
 		await physics_frame
 	lab.free()
-	print("CROSSING ", direct, " / 18 ", failed)
+	print("CROSSING ", direct, " / 22 ", failed)
 	quit(int(not failed.is_empty()))
 
 func move_actor(actor: CharacterBody3D, stride: Vector3) -> void:
