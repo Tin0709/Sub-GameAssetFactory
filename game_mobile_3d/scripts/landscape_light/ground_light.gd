@@ -17,6 +17,7 @@ var last_key := Vector2i(100000,100000)
 var delay := 0
 var active := false
 var detail := 0.
+var _sample_scale := 1
 var settings := Vector4.ZERO
 var view := 0
 var _query := PhysicsShapeQueryParameters3D.new()
@@ -37,6 +38,12 @@ func bind(materials: Array, dimensions: Vector2i, elevation: PackedFloat32Array)
 
 func configure(gain: Vector4, quality: float, debug: int):
 	settings=gain
+	# Only switch size on an active tier change. The previous map continues
+	# to be sampled until the physics pages for the new one are ready.
+	var divisor:=1 if quality>.5 else 2
+	if gain!=Vector4.ZERO and _sample_scale!=divisor:
+		_sample_scale=divisor
+		invalidate()
 	detail=quality
 	view=debug
 	active=settings!=Vector4.ZERO or view!=0
@@ -91,21 +98,25 @@ func update(space: PhysicsDirectSpaceState3D, foot: Vector3, floor_at: Callable)
 		var half_span:=Vector2(pad.z,pad.w)*.89
 		supports.append(Rect2((mid-half_span)*PPM,half_span*2.*PPM))
 	boxes=supports.size()
-	var sheet:=Image.create_empty(EDGE,EDGE,false,Image.FORMAT_R8)
-	var bounds:=Rect2i(0,0,EDGE,EDGE)
+	var width:=EDGE/_sample_scale
+	var scale:=1./_sample_scale
+	var sheet:=Image.create_empty(width,width,false,Image.FORMAT_R8)
+	var bounds:=Rect2i(0,0,width,width)
 	# Outer to inner guarantees a maximum even where several boxes overlap.
-	# Nine ordered, bilinearly sampled contours. A pole has a shorter reach
+	# Nine reference contours or five on mobile. A pole has a shorter reach
 	# than the footing of a store. Never stamp an airborne floor or a deck.
-	for i in range(9,0,-1):
+	for i in range(9,0,-_sample_scale):
 		var u:=float(i-1)/8.
 		var shade:=Color(pow(1.-u*.89,1.85),0,0)
 		for rect in supports:
 			var radius:=minf(1.,.51+.11*minf(rect.size.x,rect.size.y))
 			var grown:=rect.grow((.5+u*7.5)*radius)
-			var start:=Vector2i(grown.position.round())
-			var cut:=Rect2i(start,Vector2i(grown.end.round())-start).intersection(bounds)
+			var start:=Vector2i((grown.position*scale).round())
+			var cut:=Rect2i(start,Vector2i((grown.end*scale).round())-start).intersection(bounds)
 			if cut.has_area():sheet.fill_rect(cut,shade)
-	field.update(sheet)
+	# Keep the ImageTexture object bound to paving and storefronts.
+	if field.get_width()!=width:field.set_image(sheet)
+	else:field.update(sheet)
 	for mat in receivers:mat.set_shader_parameter("relief_region",Vector3(origin.x,origin.y,1./SIZE))
 	last_us=Time.get_ticks_usec()-t
 
