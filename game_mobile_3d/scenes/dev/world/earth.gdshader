@@ -293,6 +293,7 @@ vec2 bank_texel(vec3 pos,vec3 surface_normal){
 }
 #include "res://scenes/dev/world/county_paving.gdshaderinc"
 #include "res://scenes/dev/world/creek_surface.gdshaderinc"
+#include "res://scenes/dev/world/cp16/water_response.gdshaderinc"
 #ifdef FORK_FIELD
 bool inside_diamond(vec2 position){
 #ifdef CREEK_YOUTH_FIELD
@@ -2072,6 +2073,7 @@ void fragment(){
    float sun_share=.87*day*smoothstep(-.07,.53,dot(n,sun_axis));
    ALBEDO*=mix(1.,world_cloud_shade(p),sun_share);
  }
+ if (cp16_water && k == 4 && n.y > .78) cp16_water_light(p, ALBEDO, EMISSION);
 #ifdef RAW_SOIL
  if(replace_ground){
    ALBEDO=soil_raw;
