@@ -29,6 +29,7 @@ var _maize: ShaderMaterial
 var _maize_sheet: Texture2D
 var _high_sheet: ImageTexture
 var _rosette := 3
+var _maize_view := 3
 var _drills: ImageTexture
 
 func bind(w) -> void:
@@ -36,6 +37,8 @@ func bind(w) -> void:
 	if not w.valley.compact_world or not w.street.plan or not w.street.plan.crops: return
 	_field = w.street.plan.crops
 	_maize = w.valley.flora.corn_mat
+	for style in 5:
+		if "cp16-corn-view-%d"%style in w.args: _maize_view = style
 	for style in 4:
 		if "cp16-rosette-%d"%style in w.args: _rosette = style
 	if _maize and _rosette==3:
@@ -157,6 +160,7 @@ func apply(on: bool) -> void:
 	if _enabled == on or not is_instance_valid(_field): return
 	_enabled = on
 	if _high_sheet: _maize.set_shader_parameter(&"corn_sheet", _high_sheet if on else _maize_sheet)
+	if _maize: _maize.set_shader_parameter(&"cp16_corn_view", _maize_view if on else 0)
 	if _maize: _maize.set_shader_parameter(&"cp16_rosette", _rosette if on else 0)
 	if _petal_sheet:
 		var sun: ShaderMaterial = _field.meshes.sun.surface_get_material(0)
@@ -299,6 +303,39 @@ func _ripening(source: PackedFloat32Array, sunflower: bool, sun_guides := Packed
 				data[p] *= canopy
 				data[p+1] *= tall
 				data[p+2] *= canopy
+			if _maize_view>=3:
+				# Undo just the individual whorl rotation from CornRows.arrange.
+				# The root axis was fitted to the local segment of the drill.
+				# Its projection into XZ is independent of instance scale.
+				var seedling:int=hash(Vector2i(floori(x),floori(z))) & 0xffffffff
+				var phase:=PI*.25*(seedling&7)+.017*float(((seedling>>20)&15)-8)
+				var phi:=atan2(data[i+8],data[i])+phase
+				var across:=Vector2(-sin(phi),cos(phi))
+				if across.y<0.:across=-across
+				# In the near CP16 buffer only, alpha < .5 means stalk.
+				# Store the signed X of the cross-drill axis for the breeze.
+				data[i+15]=.2375+.2375*across.x
+				var rain:=_vigour.get_noise_2d(x*1.37+24.,z*1.37-33.)
+				var late:=1.-smoothstep(-.28,.03,rain+.16*(growth-.5)+.21*(age-.5))
+				var width:=lerpf(.94,.78,late)
+				var depth:=lerpf(.74,.41,late)
+				var rise:=lerpf(.989,.68,late)
+				if _maize_view==4:
+					width=lerpf(.97,.63,late)
+					depth=lerpf(.87,.38,late)
+					rise=lerpf(1.,.56,late)
+				for c in [0,2]:
+					var wing:=Vector2(data[i+c],data[i+8+c])
+					wing=wing*width+across*((depth-width)*wing.dot(across))
+					data[i+c]=wing.x
+					data[i+8+c]=wing.y
+				data[i+1]*=rise
+				data[i+5]*=rise
+				data[i+9]*=rise
+				# Slightly cooler starts distinguish contiguous stands;
+				# a young stalk doesn't carry a fully ripe ear.
+				data[i+14]*=1.-.21*late
+				data[i+13]*=1.-.39*late
 			var stress := .19*(1.-growth)-.073*growth+.068*(age-.5)
 			data[i+13] = clampf(data[i+13]+stress,.015,1.)
 	return data

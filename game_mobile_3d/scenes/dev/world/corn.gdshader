@@ -19,6 +19,7 @@ uniform float root_gain=1.;
 #endif
 #include "res://scenes/dev/architecture/creek/sightline.gdshaderinc"
 #include "res://scenes/dev/world/walk_window.gdshaderinc"
+#include "res://scenes/dev/world/cp16/corn_view.gdshaderinc"
 #include "res://scenes/dev/world/night_return.gdshaderinc"
 
 varying vec3 corn_world;
@@ -88,7 +89,7 @@ void vertex(){
         float pressure=1.-smoothstep(.14,1.05,length(offset));
         sway+=offset*pressure*1.14;
         VERTEX.y-=h*.13*pressure;
-        if(!IN_SHADOW_PASS){
+        if(!IN_SHADOW_PASS && cp16_corn_view==0){
             // Treat the entire stalk as one silhouette. If its tip crosses
             // Jade, fade the base with it instead of chopping the stem.
             vec3 foot=mat3(VIEW_MATRIX)*(root-hero);
@@ -119,6 +120,19 @@ void vertex(){
         sway+=vec2(.75,.31)*lodged;
         dry=aged?.19+.7*mature:dry;
         mature=.94;
+    }
+    if(cp16_corn_view>0 && !wheat && INSTANCE_CUSTOM.a<.5){
+        if(cp16_corn_view<=2){
+            VERTEX=cp16_corn_shoot(VERTEX,mat3(MODEL_MATRIX),root.xz,seed,mature,sway);
+        }else if(follow && dot(offset,offset)<16.){
+            float wind_axis=clamp((INSTANCE_CUSTOM.a-.2375)/.2375,-1.,1.);
+            vec2 across=vec2(wind_axis,sqrt(max(0.,1.-wind_axis*wind_axis)));
+            vec2 delta=root.xz-hero.xz-.25*sight_lead.xz;
+            float side=dot(delta,across);
+            float ahead=dot(delta,vec2(across.y,-across.x));
+            float bend=(1.-smoothstep(.43,2.31,abs(ahead)))*(1.-smoothstep(.38,1.1,abs(side)));
+            sway+=.57*side*bend*across;
+        }
     }
     VERTEX.xz+=h*(transpose(mat3(MODEL_MATRIX))*vec3(sway.x,0.,sway.y)).xz;
     if(INSTANCE_CUSTOM.a>.5){
@@ -187,7 +201,7 @@ void fragment(){
     if(!IN_SHADOW_PASS && follow && corn_world.y>hero.y+(wheat?.58:.04) && distance(corn_world,hero)<35.){
         // Keep the shared spine and depth test, but leave nearby rows
         // standing right up to Jade's shoulders instead of opening a tree-sized gap.
-        if(behind_plant(corn_world-hero,mat3(VIEW_MATRIX),FRAGCOORD.xy,1.,wheat?1.:.39))discard;
+        if(behind_plant(corn_world-hero,mat3(VIEW_MATRIX),FRAGCOORD.xy,1.,wheat?1.:(cp16_corn_view>0?.33:.39)))discard;
     }
     NORMAL=normalize(corn_normal);
     ALBEDO=ink.rgb*corn_tint;
