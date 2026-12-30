@@ -328,7 +328,7 @@ material[(quarry_floor<=.2+fold*3.5)|(box(1015,244,5,8)<0.)]=5
 # Aggregate plant footings and the truck scale have different ground use.
 material[(box(1012,227,11.5,4.5)<0.)|(box(1008,240,7.5,3.)<0.)]=14
 material[box(1106,297,7.5,4.5)<=0]=11
-for u,v in [(426,383),(536,175),(827,443),(979,574),(357,770)]:
+for u,v in [(426,383),(536,175),(827,443),(979,574)]:
     material[oval(u,v,2.5,2.2)<1]=13
 # Trim the common, the diamond and the church lawn. Outside town,
 # soften the mown boundary with small scallops of meadow and clover.
@@ -364,7 +364,7 @@ for l,r,a,b in [(235,292,382,387),(235,243,386,421),(285,292,386,421),
     material[(x>=l)&(x<r)&(z>=a)&(z<b)&~asphalt]=11
 # Public walks are 1.83 m outside the road edge, even west of the
 # residential core. Reserve another half crown at the verge for clearance.
-walk_zone=box(450,450,225,146)<0.
+walk_zone=box(448,450,228,146)<0.
 walk_zone&=~((z<307)|(z>593))
 material[walk_zone&(curb<=3.1)&(material<=2)]=13
 for l,r,a,b in [(518,535,355,374),(322,346,403,438),(430,459,364,374),
@@ -382,6 +382,11 @@ for u,v,rx,rz in [(106,702,7,6),(136,330,11,14),(587,263,18,15)]:
     if u==136:edge0&=(x>149)&(z>305)&(z<353)
     if u==106:edge0&=(z<710)&(x<122)&(x>90)
     material[edge0]=0
+# A grassy bank either side of the church walk and a ragged meadow
+# margin behind the timber shed. Leave both the path and forecourt clear.
+slope=(z>286)&(z<304)&(abs(x-587)>3.+fold*1.8)&(abs(x-587)<32)
+timber=(x>103)&(x<177)&(z<364)&((z>348+fold*5+sin(x*.26)*2)|(x>151+fold*4))
+material[(material==13)&(slope|timber)]=0
 material[covered]=5
 material[wet]=4
 crop_index[~np.isin(material,[6,7,8,16,17,18])]=0
@@ -465,6 +470,9 @@ def encode():
     atlas[:,:,2][dirtroad]=rut[dirtroad]
     atlas[:,:,2][mat<=2]=np.minimum(atlas[:,:,2][mat<=2],188)
     atlas[:,:,2][mat==13]=0
+    # Keep the dry meadow pigment under the orchard sign. Suppress
+    # only tall growth at its feet instead of painting a green square.
+    atlas[:,:,2][(mat<=2)&(oval(357,770,2.5,2.2)<1)]=255
     edge_cells=(mat<=2)|planted|((mat>=16)&(mat<=19))
     flags=np.zeros_like(mat,dtype=np.uint8)
     for dim,bit in [(1,1),(0,9)]:

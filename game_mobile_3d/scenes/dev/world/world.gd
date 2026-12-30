@@ -40,6 +40,10 @@ func step_surface(x:float,z:float)->float:
 		var y=valley.deck[valley.index(x,z)]
 		if not is_nan(y):return y+.021
 	var kind=valley.kind(x,z)
+	# A dry mud or shingle ledge stands above the averaged shore collider.
+	# Keep bridge decks first and leave submerged ground to the water system.
+	if compact and kind in [3,5] and is_nan(valley.water_height[valley.index(x,z)]):
+		return valley.visible_ground(x,z)
 	return valley.visible_ground(x,z) if kind<=2 or kind==15 else NAN
 
 var meadow_opening:=0.
