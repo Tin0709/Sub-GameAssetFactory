@@ -1,0 +1,67 @@
+extends RefCounted
+## The compact world's cart tracks follow the collision surface. Only the
+## near render record changes. Survey, distance mesh and physics stay live.
+const Terrain=preload("terrain_proof.gd")
+var _file:FileAccess
+var _pages:Dictionary={}
+var _valley
+
+func bind(w):
+	if not w.compact or w.mode!="World" or "cp16-stepped-paths" in w.args:return
+	if w.valley.terrain_proof:return
+	var local:=ProjectSettings.globalize_path("res://").path_join("../../treads16.bin").simplify_path()
+	if not FileAccess.file_exists(local):return
+	var f:=FileAccess.open(local,FileAccess.READ)
+	if not f or f.get_length()<68 or f.get_length()>16*1024*1024:return
+	if f.get_buffer(32).hex_encode()!=FileAccess.get_sha256(Terrain.SOURCE):return
+	var expected:=f.get_buffer(32)
+	var check:=HashingContext.new()
+	check.start(HashingContext.HASH_SHA256)
+	while f.get_position()<f.get_length():
+		check.update(f.get_buffer(mini(262144,f.get_length()-f.get_position())))
+	if check.finish()!=expected:return
+	f.seek(64)
+	var count:=f.get_32()
+	if count<1 or count>w.valley.sizes.size():return
+	var pages:Dictionary={}
+	for i in count:
+		if f.get_length()-f.get_position()<16:return
+		var key:=f.get_buffer(8).to_int32_array()
+		var tile:=Vector2i(key[0],key[1])
+		var size:=f.get_32()
+		var compressed:=f.get_32()
+		if not w.valley.sizes.has(tile) or pages.has(tile):return
+		if size%48!=0 or size<=w.valley.SIDE_VERTS*48 or size>4*1024*1024:return
+		if compressed<1 or compressed>f.get_length()-f.get_position():return
+		pages[tile]=f.get_position()-8
+		f.seek(f.get_position()+compressed)
+	if f.get_length()!=f.get_position():return
+	_file=f
+	_pages=pages
+	_valley=w.valley
+
+func record(key:Vector2i):
+	if not _pages.has(key):return null
+	_file.seek(_pages[key])
+	return _file
+
+func set_enabled(on:bool):
+	if not is_instance_valid(_valley) or on==(_valley.trail_finish==self):return
+	_valley.trail_finish=self if on else null
+	# A comparison can be requested with pages already streamed. Re-read
+	# only their drawing data. The collider and all child nodes survive.
+	var pos:int=_valley.file.get_position()
+	for key in _valley.near:
+		if not _pages.has(key):continue
+		_valley.file.seek(_valley.sizes[key])
+		var data:PackedVector3Array=_valley.surface_points(key,true)
+		_valley.near[key].mesh=_valley.panels(data)
+	_valley.file.seek(pos)
+	_valley.refresh_rim()
+
+func clear():
+	if is_instance_valid(_valley) and _valley.trail_finish==self:
+		_valley.trail_finish=null
+	_valley=null
+	_pages.clear()
+	_file=null

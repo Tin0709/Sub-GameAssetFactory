@@ -909,9 +909,20 @@ func refresh_rim():
 		rim_node.mesh=panels(strip)
 		rim_node.show()
 
-func surface(key,detail:=false):
-	var field=park.shader and field_bounds.intersects(Rect2i(key,Vector2i(50,50)))
-	var v=read().to_vector3_array()
+var trail_finish
+func surface_points(key,detail:=false)->PackedVector3Array:
+	var record:FileAccess=trail_finish.record(key) if detail and trail_finish else null
+	var v:PackedVector3Array
+	if record:
+		# Keep the main reader aligned with the collision record following
+		# this page. The overlay owns a separate, read-only mesh buffer.
+		file.get_32()
+		var skip:=file.get_32()
+		file.seek(file.get_position()+skip)
+		var size:=record.get_32()
+		v=record.get_buffer(record.get_32()).decompress(size,FileAccess.COMPRESSION_DEFLATE).to_vector3_array()
+	else:
+		v=read().to_vector3_array()
 	if detail and lane_surface and lane_surface.area.intersects(Rect2i(key,Vector2i(50,50))):
 		v=lane_surface.fit(v,SIDE_VERTS*4)
 	if detail and not old_rims:
@@ -925,7 +936,11 @@ func surface(key,detail:=false):
 		v.resize(first)
 		rim_data[key]=edges
 		rim_dirty=true
-	return mesh_for(v,park if field else mat)
+	return v
+
+func surface(key,detail:=false):
+	var field=park.shader and field_bounds.intersects(Rect2i(key,Vector2i(50,50)))
+	return mesh_for(surface_points(key,detail),park if field else mat)
 
 func panels(v:PackedVector3Array):
 	var a=[]

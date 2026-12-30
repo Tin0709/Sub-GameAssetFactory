@@ -49,7 +49,8 @@ var track:=3
 var blade:=-1
 var slope:=2
 var stone_view:=3
-var tread:=0
+var tread:=1
+var paths=preload("trail_finish.gd").new()
 var veil=preload("tree_veil.gd").new()
 var effects:={"ao":true,"contact":true,"ground":true,"water":true}
 var debug:=0
@@ -103,6 +104,7 @@ func _ensure():
 	bank.bind(w)
 	site_edges.bind(w)
 	orchard.bind(w)
+	paths.bind(w)
 	quarry.bind(w)
 	margin.bind(w)
 	slate.bind(w)
@@ -214,6 +216,7 @@ func refresh():
 	bank.set_enabled(on)
 	site_edges.set_enabled(on)
 	orchard.set_enabled(on)
+	paths.set_enabled(on)
 	quarry.set_enabled(on)
 	margin.set_enabled(on)
 	slate.set_enabled(on)
@@ -237,7 +240,7 @@ func refresh():
 			mat.set_shader_parameter(&"cp16_lawn",lawn if active and on and effects.ground else 0)
 			mat.set_shader_parameter(&"cp16_bank_light",bank_light if active and effects.ground else 0)
 			mat.set_shader_parameter(&"cp16_contours",contours if active and effects.ground else 0)
-			mat.set_shader_parameter(&"cp16_tread",tread if active and on and effects.ground else 0)
+			mat.set_shader_parameter(&"cp16_tread",tread if active and on and effects.ground and (w.valley.trail_finish or "cp16-camber" in w.args) else 0)
 			mat.set_shader_parameter(&"cp16_slope",slope if active and on and quality==2 and effects.ground else 0)
 			mat.set_shader_parameter(&"cp16_turf_ink",pigment if active and effects.ground else 0)
 			mat.set_shader_parameter(&"cp16_sward",sward if on else 0)
@@ -337,6 +340,7 @@ func _exit_tree():
 		bank.clear()
 		site_edges.clear()
 		orchard.clear()
+		paths.clear()
 		quarry.clear()
 		margin.clear()
 		slate.clear()

@@ -47,6 +47,40 @@ def _panels(col, source, trial):
           'shoulders',np.count_nonzero(changed & ~travel))
     return faces
 
+def save_panels(out, name, old, data):
+    """A page overlay replaces only the second (near mesh) record per cell."""
+    import hashlib
+    import struct
+
+    source = target = 0
+    records = []
+    for _ in range(2):
+        a, source = read(old,source)
+        b, target = read(data,target)
+        assert a == b
+    for z in range(land.Z0,land.Z0+land.D,50):
+        for x in range(land.X0,land.X0+land.W,50):
+            for part in range(3):
+                offset = target
+                a, source = read(old,source)
+                b, target = read(data,target)
+                if a == b:
+                    continue
+                # Water, distant mesh and the physics height map must be
+                # identical. Never bundle a changed collision record.
+                assert part == 1 and len(b) % 48 == 0
+                # Adding a zero offset can silently turn -0.0 into +0.0.
+                # A byte difference need not represent a changed mesh.
+                if np.array_equal(np.frombuffer(a, '<f4'), np.frombuffer(b, '<f4')):
+                    continue
+                records.append(struct.pack('<ii',x,z)+data[offset:target])
+    assert old[source:] == data[target:]
+    payload = struct.pack('<I',len(records))+b''.join(records)
+    signatures = hashlib.sha256(old).digest()+hashlib.sha256(payload).digest()
+    with (out/name).open('xb') as f:
+        f.write(signatures+payload)
+    print(name,len(records),'pages',len(payload)+64,'bytes')
+
 def make(out, trials):
     old = (land.ROOT/'land.bin').read_bytes()
     atlas, head = read(old,0)
@@ -61,6 +95,12 @@ def make(out, trials):
             land.carriageway = origin
         paint, first = read(data,0)
         assert paint == atlas and read(data,first)[0] == surface
+        if trial=='camber':
+            save_panels(out,'treads16.bin',old,data)
+            if (out/'strata_camber.zip').exists():
+                with zipfile.ZipFile(out/'strata_camber.zip') as z:
+                    assert z.read('scenes/dev/world/cp14/land.bin') == data
+                continue
         file = out/('strata_'+trial+'.zip')
         with zipfile.ZipFile(file,'x',compression=zipfile.ZIP_STORED) as z:
             z.writestr('scenes/dev/world/cp14/land.bin',data)
