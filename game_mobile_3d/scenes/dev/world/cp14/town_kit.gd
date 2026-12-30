@@ -172,6 +172,7 @@ func flower(x,z,n,seed=0):
 	_planter(x,z,n,.92,seed)
 
 func plot(x,z,n,tone):
+	reserve(x-n*.5-.1,x+n*.5+.1,z-.62,z+.62)
 	_at(x,z)
 	p.patch(0,0,n,1.14,"754f34",.121)
 	for k in [-1,1]:

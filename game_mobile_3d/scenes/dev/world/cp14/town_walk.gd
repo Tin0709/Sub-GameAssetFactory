@@ -213,6 +213,7 @@ func market_square():
 	walk(435,437,382.81,390)
 	for slot in [[432,394,0,Red],[443,394,0,Green],[432,404,180,"ad6836"],[443,404,180,Red]]:
 		stall(slot[0],slot[1],slot[2],slot[3])
+	apple_cart()
 	crates(444,399,2)
 	signpost(440,387.7,"MARKET",Green,180)
 	bin_at(430,398,.018)
@@ -244,9 +245,35 @@ func market_square():
 	a._car(471.12,403.94,.016,180,"525e62")
 	a._car(482.99,403.94,.016,180,"99412f",1)
 
+# Handcart on the growers' side of the aisle. Leave the through route clear.
+func apple_cart():
+	_at(432.75,399.3,.018)
+	p.wall(0,.49,0,2.18,.98,1.36)
+	p.shade(0,0,2.05,1.25,.6,.76)
+	p.box(0,.585,0,2.1,.129,1.06,Timber)
+	for side in [-1,1]:
+		for j in 2:
+			p.box(0,.72+.164*j,side*.512,2.1,.138,.088,Birch)
+			p.box(side,.72+.164*j,0,.09,.138,.956,Timber)
+		p.box(-1.27,.536,side*.32,1.17,.094,.087,Timber)
+		p.box(-.88,.256,side*.35,.08,.512,.084,Steel)
+		p.box(.21,.335,side*.596,.665,.453,.148,"363330")
+		p.box(.21,.335,side*.596,.458,.67,.147,"363330")
+		p.box(.21,.335,side*.681,.261,.261,.062,Red)
+		p.box(.21,.335,side*.731,.11,.11,.05,Steel)
+	for j in 8:
+		for i in 4:
+			var tone=["9f3920","688332","c23c25","eaa84a"][(j*3+i*7)%4]
+			p.box((j-3.5)*.223,.908+(.07 if i in [1,2] else 0.),(i-1.5)*.215,.208,.199,.208,tone)
+	p.box(0,.786,.574,.767,.32,.055,Paint)
+	Letter.letter(p,"APPLES",Vector3(0,.788,.61),.004,Timber)
+
 func stall(x,z,turn,color):
 	_at(x,z,.018,turn)
 	p.wall(0,.46,0,3.44,.92,1.12)
+	p.shade(0,0,3.64,1.36,.51,.81)
+	p.box(0,.497,.51,1.31,.435,.054,Green)
+	Letter.letter(p,["FRESH","LOCAL","FARM"][int(x+z)%3],Vector3(0,.5,.545),.006,Paint)
 	for s in [-1,1]:
 		p.box(s*1.63,1.27,0,.111,2.54,.111,Timber)
 		p.box(0,.416,s*.45,3.2,.716,.09,Timber)
@@ -382,6 +409,14 @@ func school():
 	for j in 9:p.box(-1.6+j*.4,1.953,0,.063,.081,1.21,"d7ae4a")
 	p.wall(0,.982,0,3.36,1.961,1.32)
 	rail(310,497,20,false,true)
+	_at(311.7,491,.018)
+	for j in 7:
+		var pair=j in [2,4]
+		for side in ([-.31,.31] if pair else [0.]):
+			for sign in [-1,1]:
+				p.box(side+sign*.28,.006,j*.624,.034,.008,.59,Paint)
+				p.box(side,.006,j*.624+sign*.28,.541,.008,.037,Paint)
+			p.box(side,.006,j*.624,.118,.008,.11,"df9853" if pair else "b8cdd0")
 	pad(346,361,489,501,"9d8263")
 	walk(345,346,493,495)
 	walk(330,343,493,495)
@@ -419,6 +454,11 @@ func court(x,z,width,depth,hoops):
 			for k in [-1,1]:
 				p.box(k*.27,3.055,s*(v-1.),.066,.069,.55,Red)
 				p.box(0,3.055,s*(v-1.)+k*.25,.514,.069,.072,Red)
+			for k in [-1,1]:
+				for j in [-1,1]:
+					p.box(k*.2,2.879,s*(v-1.)+j*.212,.028,.317,.028,Paint)
+				p.box(k*.2,2.73,s*(v-1.),.026,.029,.445,Paint)
+				p.box(0,2.73,s*(v-1.)+k*.21,.414,.029,.028,Paint)
 			p.wall(0,1.62,s*(v+.67),.21,3.24,.21)
 		else:
 			p.box(s*(u-1.4),.014,0,.082,.01,depth,Paint)
