@@ -740,7 +740,7 @@ func ui():
 			grass_panel=preload("meadow_controls.gd").new()
 			$Interface.add_child(grass_panel)
 			grass_panel.setup(self,blades)
-			air_menu.add_item("Mặt đất · F6")
+			if not compact:air_menu.add_item("Mặt đất · F6")
 			air_menu.tooltip_text+="\nF6 · Họa tiết nền, độ thưa, bóng cỏ và ánh đèn."
 		air_menu.item_selected.connect(air_choice)
 	outbreak_button=tool(hud,Button.new())
@@ -1014,33 +1014,35 @@ func _process(dt):
 			sync_destination()
 		tick=0.
 		var suffix="" if marker==Vector3.INF else "    Δ %.1f m"%focus.distance_to(marker)
-		var hint="WASD · Shift   /   Chuột phải xoay   /   F Bay   M Bản đồ   R Đo   P FPS   H Ẩn"
-		if compact and lens_id==0:
-			hint=hint.replace("Chuột phải xoay","C · Về Jade tự do" if street.fixed_jade else "Chuột phải xoay   C · MD2 cố định")
-		if lens_id<2 and street.trail_light.strength>.001:
-			hint+="   Y Đèn · "+("bật" if street.trail_light.enabled else "tắt")
-		if lens_id==2:
-			hint="WASD   Ctrl tăng tốc   Space lên   Shift xuống   /   J đưa Jade tới đây   F về Jade   M bản đồ   ·   %.0f m/s"%(rate*(4. if Input.is_key_pressed(KEY_CTRL) else 1.))
-		elif lens_id==3:hint="WASD   Ctrl tăng tốc   /   J đưa Jade tới đây   M bản đồ   Esc về Jade"
-		elif lens_id==4:
-			hint="Vàng · Jade   /   Xanh · Camera" if before_map in [2,3] else "Vàng · Jade"
-			hint+="   /   Lăn zoom · Kéo phải · 1–9 khu · Home toàn vùng · L %s · Nhấp đến · Shift + nhấp ghim · X xóa · M về"%["tất cả","địa danh","ẩn nhãn"][labels.layer]
-			if compact:hint+=" · Q tuyến"
 		if lens_id!=4 and minimap.is_visible_in_tree():minimap.area_name()
-		if mode=="World" and lens_id!=4:
-			hint+="   /   V "+["Thiên nhiên","Ẩn lớp sát đất","Nền trống · vẫn có va chạm"][valley.nature_layer]
-		if wading.nearby:hint+="    U Gợn nước · "+["theo bước","nhẹ","tắt"][wading.quality]
-		if sparks.nearby:hint+="    O Đom đóm · "+["đầy đủ","ít","tắt"][sparks.quality]
-		if wash.nearby:hint+="    K Vải · "+["gió","nhẹ","tĩnh"][wash.quality]
 		if specimen:
 			if focus.distance_to(specimen.multimesh.get_instance_transform(0).origin)>18.:clear_specimen()
 			elif specimen:specimen.visible=valley.nature_layer==0
-		if lens_id<3 and valley.flora.corn_mat and (specimen or valley.kind(focus.x,focus.z)==7 or valley.kind(focus.x-7.,focus.z)==7 or valley.kind(focus.x,focus.z-9.)==7):
-			hint+="    F7 Ngô · "+{"old":"Gốc","A":"A Khối","B":"B Kết hợp","C":"C Pixel"}[valley.flora.corn_style]
+		var hint=""
 		if dock:
 			dock.refresh()
 			hint=dock.status()
 			readout.visible=stats or not suffix.is_empty() or not hint.is_empty()
+		else:hint=survey_hint()
 		readout.text=(hint+suffix).strip_edges()
 		if stats:
 			readout.text+=("\n" if readout.text else "")+"X %.1f    Y %.1f    Z %.1f     ·     %d FPS    %d ô gần / %d chờ    %d draws    %d tris"%[focus.x,focus.y,focus.z,Engine.get_frames_per_second(),valley.near.size(),valley.queue.size(),Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME),Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME)]
+
+func survey_hint():
+	var hint="WASD · Shift   /   Chuột phải xoay   /   F Bay   M Bản đồ   R Đo   P FPS   H Ẩn"
+	if lens_id<2 and street.trail_light.strength>.001:
+		hint+="   Y Đèn · "+("bật" if street.trail_light.enabled else "tắt")
+	if lens_id==2:
+		hint="WASD   Ctrl tăng tốc   Space lên   Shift xuống   /   J đưa Jade tới đây   F về Jade   M bản đồ   ·   %.0f m/s"%(rate*(4. if Input.is_key_pressed(KEY_CTRL) else 1.))
+	elif lens_id==3:hint="WASD   Ctrl tăng tốc   /   J đưa Jade tới đây   M bản đồ   Esc về Jade"
+	elif lens_id==4:
+		hint="Vàng · Jade   /   Xanh · Camera" if before_map in [2,3] else "Vàng · Jade"
+		hint+="   /   Lăn zoom · Kéo phải · 1–9 khu · Home toàn vùng · L %s · Nhấp đến · Shift + nhấp ghim · X xóa · M về"%["tất cả","địa danh","ẩn nhãn"][labels.layer]
+	if mode=="World" and lens_id!=4:
+		hint+="   /   V "+["Thiên nhiên","Ẩn lớp sát đất","Nền trống · vẫn có va chạm"][valley.nature_layer]
+	if wading.nearby:hint+="    U Gợn nước · "+["theo bước","nhẹ","tắt"][wading.quality]
+	if sparks.nearby:hint+="    O Đom đóm · "+["đầy đủ","ít","tắt"][sparks.quality]
+	if wash.nearby:hint+="    K Vải · "+["gió","nhẹ","tĩnh"][wash.quality]
+	if lens_id<3 and valley.flora.corn_mat and (specimen or valley.kind(focus.x,focus.z)==7 or valley.kind(focus.x-7.,focus.z)==7 or valley.kind(focus.x,focus.z-9.)==7):
+		hint+="    F7 Ngô · "+{"old":"Gốc","A":"A Khối","B":"B Kết hợp","C":"C Pixel"}[valley.flora.corn_style]
+	return hint

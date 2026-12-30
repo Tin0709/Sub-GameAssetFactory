@@ -201,10 +201,10 @@ func build_places(parent):
 		row.set_meta("search",fold(title+" "+id+(" "+Gardens.family(id) if home else "")))
 		row.set_meta("group",3 if id=="" else 1 if home else 2)
 		if id!="":
-			caption(row,id)
+			caption(row,id).custom_minimum_size.x=66
 			if home:button(row,"Sân riêng",yard.bind(id),"","Xem riêng nhà và sân trong Architecture Lab")
 			button(row,"",inspect.bind(id),"chair","Nội thất và Studio · "+title)
-	caption(parent,"  Chọn tên để đưa Jade tới nơi. Enter chọn kết quả đầu.")
+	caption(parent,"  Chọn tên để đến nơi  ·  Ghế mở nội thất và Studio")
 	select_group(0)
 
 func fold(value:String):
@@ -252,6 +252,12 @@ func action(parent,code,title):
 	options[code]=b
 	return b
 
+func slider_style(slider,tint):
+	slider.add_theme_stylebox_override("slider",skin(Color("425a55"),3,0))
+	for part in ["grabber_area","grabber_area_highlight"]:
+		slider.add_theme_stylebox_override(part,skin(tint,3,0))
+	slider.scrollable=false
+
 func build_tools(parent,terrain):
 	var heading=line(parent)
 	for title in ["Thế giới","Khám phá","Phím tắt"]:
@@ -273,13 +279,13 @@ func build_tools(parent,terrain):
 	w.outbreak_button.tooltip_text="N · Đổi giữa 1996 và hậu dịch"
 	w.clock.reparent(scene,false)
 	w.clock.custom_minimum_size.y=28
+	slider_style(w.clock,Color("f1ca88"))
 	w.clock.tooltip_text="Kéo để đổi giờ trong ngày"
 	if w.air_menu:
 		var air_row=line(scene)
 		w.air_menu.reparent(air_row,false)
 		fill(decorate(w.air_menu))
 		if w.grass_panel:
-			w.air_menu.remove_item(3)
 			action(air_row,KEY_F6,"Mặt đất")
 	var layer=line(scene)
 	action(layer,KEY_V,"Thiên nhiên")
@@ -295,6 +301,7 @@ func build_tools(parent,terrain):
 	fill(decorate(terrain))
 	var explore=pages[1]
 	explore.add_child(w.speed_panel)
+	slider_style(w.speed_slider,MINT)
 	var lens=line(explore)
 	action(lens,KEY_J,"Đưa Jade tới đây")
 	action(lens,KEY_Y,"Đèn Jade")
@@ -377,8 +384,9 @@ func toggle(which,page=-1):
 	refresh()
 	fit()
 	if which==0:
+		find_box.clear()
+		select_group(0)
 		find_box.grab_focus()
-		find_box.select_all()
 
 func _gui_input(event):
 	if event is InputEventMouseButton and event.pressed:
