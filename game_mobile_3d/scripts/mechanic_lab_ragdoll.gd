@@ -101,6 +101,7 @@ const SABRE_RELEASE_GRIP := 0.25
 const BLAST_BRACE_MAX_VERTICAL_SPEED := 1.0
 const BLAST_BRACE_MIN_LEAN := 0.08
 const BLAST_BRACE_INTO_WALL := 0.02
+const BABY_BLAST_MAX_LIMB_TURN := 0.16 # Radians per 60 Hz solver step.
 const STAGGER_SLIP_CONFIRM_SECONDS := 0.05
 const STAGGER_SLIP_SETTLING_DISTANCE := 0.045
 const STAGGER_SLIP_MIN_SUPPORT_OFFSET := 0.43
@@ -504,6 +505,8 @@ func _correct_physical_pose() -> void:
 		# the deepest contact and veto a valid sideways shift at its seam.
 		if blast_contact:
 			_recover_blast_head_contact()
+			if use_baby_floor_anchors:
+				_recover_baby_blast_limbs()
 		# Share the planted-foot and wall friction checks, not the stagger-specific
 		# shoulder fit. Keep the incoming Field Set pose and initial impulse intact.
 		if reconcile_stagger_shoulders or (release_field_wall_brace and use_ground_roll_recovery and not only_lab_floor):
@@ -4959,10 +4962,10 @@ func _swept_arm_hits_box(arm: Transform3D, arm_half: Vector3, motion: Vector3,
 	return true
 
 
-func _head_clear_of_terrain(head: PhysicalBone3D, pose: Transform3D, walls_only := false) -> bool:
-	if _anchor_terrain_bounds.is_empty() or head.collision_mask != HANDOFF_TERRAIN_MASK:
+func _part_clear_of_terrain(body: PhysicalBone3D, pose: Transform3D, walls_only := false) -> bool:
+	if _anchor_terrain_bounds.is_empty() or body.collision_mask != HANDOFF_TERRAIN_MASK:
 		return false
-	var collider := head.get_child(0) as CollisionShape3D
+	var collider := body.get_child(0) as CollisionShape3D
 	var box := collider.shape as BoxShape3D
 	if box == null:
 		return false
@@ -4975,10 +4978,58 @@ func _head_clear_of_terrain(head: PhysicalBone3D, pose: Transform3D, walls_only 
 			return false
 	return true
 
+func _recover_baby_blast_limbs() -> void:
+	# A fast limb can cross a raised edge before the first manifold or
+	# while another corner already touches it. Keep the planted torso still.
+	if not is_instance_valid(_flat_floor) or _flat_floor.disabled:
+		return
+	var box := _flat_floor.shape as BoxShape3D
+	if box == null:
+		return
+	var floor_y := _flat_floor.global_position.y + box.size.y * 0.5
+	for joint in _source_anchor_projections:
+		if joint.name != "Leg.L" and joint.name != "Leg.R" and joint.name != "Arm.L" and joint.name != "Arm.R":
+			continue
+		var state := PhysicsServer3D.body_get_direct_state(joint.rid)
+		if state == null or state.linear_velocity.length_squared() < TERRAIN_MIN_FALL_SPEED ** 2:
+			continue
+		var pose := state.transform
+		if _part_clear_of_terrain(joint.body, pose, true):
+			continue
+		var points := _terrain_contact_points(joint.body, state, Vector3.ZERO)
+		var depth := joint.half_size.x
+		var normal := Vector3.ZERO
+		for i in range(0, points.size(), 2):
+			var surface := points[i + 1]
+			var offset := surface - points[i]
+			if surface.y <= floor_y + PROJECTION_COLLISION_MARGIN or offset.length_squared() <= depth * depth:
+				continue
+			# Require an inward crossing of the contact plane by the center.
+			var n := offset.normalized()
+			if n.dot(state.linear_velocity) >= -TERRAIN_MIN_FALL_SPEED or n.dot(pose.origin - surface) > PROJECTION_COLLISION_MARGIN:
+				continue
+			depth = offset.length()
+			normal = n
+		if normal == Vector3.ZERO:
+			continue
+		# Pivot the rigid block at its original joint. Limit travel at the
+		# tip (twice the lever) and reject turns that worsen the overlap.
+		var pivot := pose * joint.child_frame.origin
+		var lever := pose.origin - pivot
+		var axis := lever.cross(normal)
+		if axis.length_squared() < joint.half_size.x * joint.half_size.x:
+			continue
+		var travel := minf(depth - TERRAIN_RESIDUAL_OVERLAP, -state.linear_velocity.dot(normal) * state.step)
+		var turn := Basis(axis.normalized(), minf(BABY_BLAST_MAX_LIMB_TURN, travel / (2.0 * axis.length())))
+		var attempt := Transform3D(turn * pose.basis, pivot + turn * lever)
+		var residual := _deepest_contact(_terrain_contacts_at(joint.body, state.get_space_state(), attempt))
+		if residual < depth - PROJECTION_COLLISION_MARGIN:
+			state.transform = attempt
+
 func _recover_blast_head_contact() -> void:
 	var head: PhysicalBone3D = bodies.Head
 	var state := PhysicsServer3D.body_get_direct_state(head.get_rid())
-	if state == null or _head_clear_of_terrain(head, state.transform, true):
+	if state == null or _part_clear_of_terrain(head, state.transform, true):
 		return
 	# A blast can drive the rotating head into stone before the first
 	# manifold, even on ascent. Leave shallow contact for the native solver.
@@ -5013,7 +5064,7 @@ func _recover_leading_head_wall_overlap() -> void:
 	var travel := Vector2(velocity.x, velocity.z) * state.step
 	if travel.length_squared() <= TERRAIN_DEEP_OVERLAP ** 2:
 		return
-	if _head_clear_of_terrain(head, state.transform):
+	if _part_clear_of_terrain(head, state.transform):
 		return
 	var chest: PhysicalBone3D = bodies.Chest
 	var core := PhysicsServer3D.body_get_direct_state(chest.get_rid())
