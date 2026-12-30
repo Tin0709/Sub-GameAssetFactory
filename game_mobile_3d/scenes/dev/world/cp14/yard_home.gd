@@ -106,6 +106,10 @@ func fit():
 	elif address.begins_with("Laurel-"):
 		Laurel.fit(self)
 
+func quilt(x,z,w,d,c,trim)->void:
+	if "--prior-rug" in OS.get_cmdline_user_args():super.quilt(x,z,w,d,c,trim)
+	else:preload("house_floor.gd").woven(self,x,z,w,d,c)
+
 func finish()->void:
 	preload("house_floor.gd").attach(self)
 	super.finish()
