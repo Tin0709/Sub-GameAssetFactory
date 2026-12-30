@@ -2096,7 +2096,6 @@ void fragment(){
    float sun_share=.87*day*smoothstep(-.07,.53,dot(n,sun_axis));
    ALBEDO*=mix(1.,world_cloud_shade(p),sun_share);
  }
- if (cp16_water && k == 4 && n.y > .78) cp16_water_light(p, ALBEDO, EMISSION);
 #ifdef QUIET_SOIL
  if(relief_active && relief_show>0 && k!=4){
     vec2 mask=relief_read(p,n,relief_corner);
