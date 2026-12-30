@@ -294,6 +294,9 @@ vec2 bank_texel(vec3 pos,vec3 surface_normal){
 #include "res://scenes/dev/world/county_paving.gdshaderinc"
 #include "res://scenes/dev/world/creek_surface.gdshaderinc"
 #include "res://scenes/dev/world/cp16/water_response.gdshaderinc"
+#ifdef QUIET_SOIL
+#include "res://scripts/landscape_light/ground_light.gdshaderinc"
+#endif
 #ifdef FORK_FIELD
 bool inside_diamond(vec2 position){
 #ifdef CREEK_YOUTH_FIELD
@@ -2042,6 +2045,26 @@ void fragment(){
     ALBEDO=mix(ALBEDO,vec3(.54,.38,.19)*(.96+.34*grain+.19*mottled),cap*(k==5?.51:.39));
     ALBEDO*=1.-.35*root;
  }
+#ifdef QUIET_SOIL
+ if(relief_active && !IN_SHADOW_PASS && k!=4){
+    vec2 relief_level=relief_read(p,n,relief_corner);
+    float obscured=relief_level.x*relief_gain.x;
+    float touching=relief_level.y*relief_gain.y;
+    float occlusion=max(obscured,touching);
+    if(relief_gain.z>0. && n.y>.92 && !driveway && replace_ground)
+       ALBEDO=relief_paint(ALBEDO,p.xz,k,domain,footprint);
+    // The last soil tile replaces the original paint. Some families
+    // already applied their AO after replacement. Increase to a target,
+    // never multiply two contact masks or cast an extra Jade shadow.
+    float paid=(meadow || farmland || ledged)?clamp((1.-ao)*.79,0.,.84):0.;
+    float missing=max(0.,occlusion-paid)/max(.16,1.-paid);
+    ALBEDO*=1.-vec3(1.,.966,.835)*missing;
+    if(relief_gain.w>0. && day>0.){
+       float flank=1.-smoothstep(.08,.82,abs(n.y));
+       EMISSION+=ALBEDO*day*relief_gain.w*flank*vec3(.132,.165,.192)*(1.-occlusion);
+    }
+ }
+#endif
  if(n.y>.9 && k!=4){
     float light=gaf_player_contact(p,CAMERA_POSITION_WORLD);
     vec3 view_delta=CAMERA_POSITION_WORLD-gaf_player_sole_camera;
@@ -2074,6 +2097,18 @@ void fragment(){
    ALBEDO*=mix(1.,world_cloud_shade(p),sun_share);
  }
  if (cp16_water && k == 4 && n.y > .78) cp16_water_light(p, ALBEDO, EMISSION);
+#ifdef QUIET_SOIL
+ if(relief_active && relief_show>0 && k!=4){
+    vec2 mask=relief_read(p,n,relief_corner);
+    vec3 sample_rgb=ALBEDO;
+    if(relief_show==1)sample_rgb=vec3(1.-mask.x);
+    if(relief_show==2)sample_rgb=vec3(1.-mask.y);
+    if(relief_show==4)sample_rgb=vec3(clamp((-VERTEX.z-23.)/26.,0.,1.));
+    ALBEDO=vec3(0.);
+    SPECULAR=0.;
+    EMISSION=sample_rgb;
+ }
+#endif
 #ifdef RAW_SOIL
  if(replace_ground){
    ALBEDO=soil_raw;
@@ -2091,6 +2126,10 @@ void fragment(){
 }
 void vertex(){
  p=(MODEL_MATRIX*vec4(VERTEX,1.)).xyz;
+#ifdef QUIET_SOIL
+ relief_corner=0.;
+ if(relief_active && (relief_gain.x>0. || relief_show==1))relief_corner=relief_vertex(p,domain);
+#endif
 #ifdef HOMESTEAD
  across_panel=float((VERTEX_ID>>1)&1);
 #endif

@@ -1,0 +1,92 @@
+// Local relief lighting for metre-grid maps. A = all switches off.
+// height is in world metres. region.xy is a snapped origin, z inverse span.
+uniform sampler2D relief_height : filter_nearest, repeat_disable;
+uniform sampler2D relief_contact : filter_linear, repeat_disable;
+uniform vec3 relief_region;
+uniform vec4 relief_gain; // voxel sky, contact, material transition, bounce
+uniform bool relief_active=false;
+uniform int relief_show=0;
+uniform float relief_quality=0.;
+varying float relief_corner;
+
+float relief_vertex(vec3 at,vec4 bounds){
+ // Every real terrain corner sees the four adjacent columns. No occlusion
+ // at the upper lip. Single diagonal, step and inside corner are distinct.
+ vec2 q=round(at.xz)-bounds.xy;
+ vec4 h=vec4(textureLod(relief_height,(q+vec2(-.5,-.5))/bounds.zw,0.).r,
+             textureLod(relief_height,(q+vec2(.5,-.5))/bounds.zw,0.).r,
+             textureLod(relief_height,(q+vec2(-.5,.5))/bounds.zw,0.).r,
+             textureLod(relief_height,(q+.5)/bounds.zw,0.).r);
+ vec4 occupied=smoothstep(vec4(.15),vec4(.56),h-at.y);
+ return min(1.,dot(occupied,vec4(.35))+.18*step(.95,max(max(h.x,h.y),max(h.z,h.w))-at.y));
+}
+
+float creek_chip(vec2 v){
+ uvec2 key=uvec2(ivec2(v));
+ uint s=key.x*1597334677u ^ key.y*3812015801u;
+ s=(s^(s>>16u))*2246822519u;
+ return float((s^(s>>13u))&1023u)/1023.;
+}
+
+vec2 relief_kind(vec2 center,vec4 bounds){
+ int id=int(round(textureLod(survey,(center-bounds.xy)/bounds.zw,0.).r*255.));
+ bool trail=id==9 || id==10 || id==28;
+ bool green=id<3 || id==13 || (id>=20 && id<28);
+ return vec2(float(trail),float(green));
+}
+
+// At 16 px per metre, merge 2-5 pixel clods into broken shelves at the
+// shoulder. Read land use next door. No asphalt invasion or screen noise.
+vec3 relief_paint(vec3 base,vec2 at,int kind,vec4 bounds,float width){
+ bool path=kind==9 || kind==10;
+ bool lawn=kind<=2 || kind==13;
+ bool shoulder=kind==11 || kind==3 || kind==5;
+ if(!path && !lawn && !shoulder)return base;
+ vec2 cell=floor(at);
+ vec2 px=floor(at*16.);
+ vec2 center=(px+.5)/16.;
+ vec2 d=center-cell-.5;
+ float grain=creek_chip(px)-.5;
+ float sand=creek_chip(floor(px/2.+.36))-.5;
+ float flake=creek_chip(floor(px/vec2(4.,3.)+.25*sand))-.5;
+ float shade=textureLod(wash_plate,center/64.,0.).r-.5;
+ float bed=textureLod(wash_plate,(center+vec2(8.5,11.75))/213.,0.).r-.5;
+ float cut=.21*sand+.28*flake+.095*grain+.73*shade;
+ vec2 side=sign(d);
+ vec2 vote=relief_kind(cell+.5+vec2(side.x,0.),bounds)*abs(d.x)*(1.-abs(d.y))+
+           relief_kind(cell+.5+vec2(0.,side.y),bounds)*abs(d.y)*(1.-abs(d.x))+
+           relief_kind(cell+.5+side,bounds)*abs(d.x*d.y);
+ float accent=.20*grain+.44*sand+.58*flake+1.3*shade;
+ float sunspot=smoothstep(.005,.27,bed+accent*.14);
+ vec3 turf=mix(vec3(.069,.165,.036),vec3(.235,.34,.063),sunspot);
+ vec3 earth=mix(vec3(.18,.112,.063),vec3(.384,.247,.128),clamp(.52+.46*accent+.53*bed,0.,1.));
+ vec3 ore=mix(vec3(.297,.22,.159),vec3(.47,.39,.28),sand+.5);
+ float pebble=smoothstep(.21,.33,sand+.36*grain-.17*flake+.37*shade);
+ vec3 next=base;
+ if(lawn){
+   vec3 cool=mix(vec3(.45,.69,.94),vec3(1.06,.97,.85),sunspot);
+   next=base*mix(cool,vec3(1.),kind==13?.68:.08)*(1.+.21*accent);
+   float tongue=smoothstep(.13,.49,vote.x+cut)*smoothstep(.005,.135,vote.x);
+   next=mix(next,mix(earth,ore,pebble*.52),tongue);
+ }else if(path){
+   next=mix(base,earth,.75);
+   next=mix(next,ore,pebble*(.34+smoothstep(.04,.27,vote.y)*.39));
+   float moss=smoothstep(.13,.53,vote.y-cut)*smoothstep(.006,.135,vote.y);
+   next=mix(next,turf*(1.+.33*accent),moss);
+ }else{
+   next=mix(base,earth,.74*smoothstep(.015,.45,vote.x+cut)*smoothstep(.005,.15,vote.x));
+   next=mix(next,turf,.82*smoothstep(.11,.58,vote.y-cut)*smoothstep(.005,.19,vote.y));
+   next*=1.+.19*accent;
+ }
+ return mix(base,next,relief_gain.z*(1.-smoothstep(.065,.21,width)));
+}
+
+vec2 relief_read(vec3 at,vec3 face,float corner){
+ vec2 rel=(at.xz-relief_region.xy)*relief_region.z;
+ vec2 f=min(rel,1.-rel);
+ float local=textureLod(relief_contact,rel,0.).r*smoothstep(.012,.13,min(f.x,f.y));
+ float sky=pow(clamp(corner*1.34,0.,1.),1.85);
+ // Low bright edges stay bright. No dark rim outside a convex ledge.
+ return vec2(sky,local*max(0.,face.y));
+}
+
