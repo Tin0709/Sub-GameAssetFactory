@@ -45,11 +45,32 @@ func _bounce(sky:ShaderMaterial, sun:DirectionalLight3D):
 	var center:Vector3=raw
 	var clear:=1.-smoothstep(.045,.156,center.y)
 	var blend:=daylight
-	if balance==2:blend*=.28+.72*clear
+	if balance>=2:blend*=.28+.72*clear
 	var field:=center*Vector3(1.14,1.19,1.16+.54*clear)
 	var up:=center*Vector3(-.085,.03,.39)
 	var vertical:Vector3=sky.get_shader_parameter("vertical")
 	var horizontal:Vector3=sky.get_shader_parameter("horizontal")
+	# Separate the ratio of sun to sky from the contrast within the
+	# sky hemisphere. Both experiments use the clock, never a location.
+	if balance>=3:
+		var steep:=balance in [4,6]
+		var warm:=Color("ffdfb0") if steep else Color("ffe0ba")
+		var ratio:=Vector3(.63,.70,.94) if steep else Vector3(.81,.86,1.04)
+		var key:=daylight*(.78+.22*clear)
+		if balance==6:
+			# Keep directional warmth on the light side. Carry some of
+			# the sky through the deep shade of the tree line.
+			ratio=Vector3(.86,.92,1.06)
+		if balance==5:
+			# Bounce off the meadow warms low surfaces, while sky-facing
+			# slopes and foliage keep a blue fill.
+			ratio=Vector3(.93,.97,.97)
+			up=field*Vector3(-.48,-.24,.46)
+			blend=maxf(blend,.66*key)
+		center*=Vector3.ONE.lerp(ratio,key)
+		field*=Vector3.ONE.lerp(ratio,key)
+		sun.light_color=sun.light_color.lerp(warm,(.54 if steep else .32)*key)
+		sun.light_energy*=1.+(.29 if steep else .17)*key
 	sky.set_shader_parameter("center",center.lerp(field,blend))
 	sky.set_shader_parameter("vertical",vertical.lerp(up,blend))
 	sky.set_shader_parameter("horizontal",horizontal*(1.-.27*blend))
@@ -84,6 +105,7 @@ func apply(minutes: float, sun: DirectionalLight3D, sky: ShaderMaterial, guide: 
 			if center is Vector3:
 				var mix_weight:=daylight*(1. if balance==1 else 1.-.72*smoothstep(.053,.186,center.y))
 				sun.shadow_opacity=lerpf(sun.shadow_opacity,.945,mix_weight)
+				if balance>=3:sun.shadow_opacity=lerpf(sun.shadow_opacity,.978 if balance==4 else .943 if balance==6 else .914,daylight)
 		remember(sun,"shadow_normal_bias",sun.shadow_normal_bias*.82)
 		if shadow_edge!=1. and daylight>0.:
 			remember(sun,"shadow_blur",sun.shadow_blur*lerpf(1.,shadow_edge,daylight))

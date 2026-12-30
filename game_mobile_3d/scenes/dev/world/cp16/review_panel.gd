@@ -3,6 +3,7 @@ extends PanelContainer
 ## experiment running. All comparisons use the live camera and clock.
 var owner_review
 var option: OptionButton
+var sky_choice:OptionButton
 var matrix_buttons: Array[Button]=[]
 var map_button:Button
 var status:Label
@@ -55,12 +56,16 @@ func setup(review):
 	for tag in ["CP14   ·   Gốc","CP15   ·   Đối chiếu","CP16   ·   Reference","CP16   ·   Mobile"]:
 		option.add_item(tag)
 	if FileAccess.file_exists(preload("terrain_proof.gd").local_path()):
-		option.add_item("CP16   ·   Reference + thềm đá  ↻")
-		option.add_item("CP16   ·   Mobile + thềm đá  ↻")
+		option.add_item("CP16   ·   Reference + thềm đá  ↻",4)
+		option.add_item("CP16   ·   Mobile + thềm đá  ↻",5)
 		option.tooltip_text="↻  Đổi địa hình sẽ tải lại cảnh tại vị trí Jade."
 	if FileAccess.file_exists(preload("terrain_proof.gd").local_path(2)):
 		option.add_item("CP16   ·   Reference + sườn đồi  ↻",6)
 		option.add_item("CP16   ·   Mobile + sườn đồi  ↻",7)
+		option.tooltip_text="↻  Đổi địa hình sẽ tải lại cảnh tại vị trí Jade."
+	if FileAccess.file_exists(preload("terrain_proof.gd").local_path(3)):
+		option.add_item("CP16   ·   Reference + nếp dốc  ↻",8)
+		option.add_item("CP16   ·   Mobile + nếp dốc  ↻",9)
 		option.tooltip_text="↻  Đổi địa hình sẽ tải lại cảnh tại vị trí Jade."
 	option.item_selected.connect(func(i:int):review.pick(option.get_item_id(i)))
 	var pair=item(v,HBoxContainer.new())
@@ -81,6 +86,15 @@ func setup(review):
 		w.set_hour(r[3])
 		place.select(0)
 		hide())
+	sky_choice=item(v,OptionButton.new())
+	sky_choice.add_item("Nắng · Cân bằng",6)
+	sky_choice.add_item("Nắng · Bóng sâu",4)
+	sky_choice.add_item("Nắng · Dịu",2)
+	if sky_choice.get_item_index(review.light.balance)<0:
+		sky_choice.add_item("Nắng · Thử nghiệm %d"%review.light.balance,review.light.balance)
+	sky_choice.item_selected.connect(func(i:int):
+		review.light.balance=sky_choice.get_item_id(i)
+		review.choose(review.quality,review.landscape))
 	switches=item(v,GridContainer.new())
 	switches.columns=2
 	switches.add_theme_constant_override("v_separation",0)
@@ -113,7 +127,9 @@ func refresh():
 	var trial:=preload("terrain_proof.gd").selected(review.w.valley)
 	var target:int=review.quality+2*trial if review.quality>=2 else review.quality
 	option.select(option.get_item_index(target))
-	if trial:status.text+=" · Đồi" if trial==2 else " · Đá"
+	if trial:status.text+=[""," · Đá"," · Đồi"," · Dốc"][trial]
+	sky_choice.select(sky_choice.get_item_index(review.light.balance))
+	sky_choice.disabled=review.quality<2 or not review.light.direct
 	for i in 4:matrix_buttons[i].set_pressed_no_signal(review.quality>0 and i==slot)
 	for b in switches.get_children():b.disabled=review.quality<2
 	debug.disabled=review.quality<2

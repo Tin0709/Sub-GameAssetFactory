@@ -1,5 +1,20 @@
 // A patch of short forage has the same radius in the ground contact
 // pass and in the meadow vertex pass. The same integer root drives both.
+uniform sampler2D cp16_shelter_map : filter_linear,repeat_disable;
+uniform vec4 cp16_shelter_bounds;
+uniform vec2 cp16_shelter_gain = vec2(0.);
+vec3 cp16_woodlight(vec2 point) {
+    vec2 uv=(point-cp16_shelter_bounds.xy)*cp16_shelter_bounds.zw;
+    float closure=textureLod(cp16_shelter_map,uv,0.).r;
+    float mass=smoothstep(.03,.88,closure);
+    vec3 floor_light=vec3(.58,.73,1.01);
+    if(cp16_shelter_gain.y>1.5)floor_light=vec3(.39,.54,.81);
+    if(cp16_shelter_gain.y>2.5){
+        floor_light=vec3(.49,.64,.94);
+        mass=.74*mass+.26*closure;
+    }
+    return mix(vec3(1.),floor_light,mass*cp16_shelter_gain.x);
+}
 uniform int cp16_sward=0;
 uniform int cp16_turf_ink=0;
 // Linear RGB. Keep value, seams and dry leaves. In open turf reduce

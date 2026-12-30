@@ -9,6 +9,7 @@ const Crowds=preload("planting.gd")
 const Surface=preload("water_response.gd")
 var w
 var light:=Study.new()
+var shelter=preload("sky_cover.gd").new()
 var soil:=Ground.new()
 var alley=preload("alley.gd").new()
 var verge=preload("verge_study.gd").new()
@@ -36,7 +37,7 @@ var oak_group:=7
 var strand:=9
 var outcrop:=7
 var border:=2
-var sky_return:=1
+var sky_return:=3
 var active:=false
 var quality:=2
 var landscape:=false
@@ -56,8 +57,8 @@ func setup(world):
 	w.add_child(self)
 	if "cp16-ember" in w.args:light.lantern=1
 	if "soft_study" in w.args:light.idea=2
-	light.balance=2
-	for i in 3:
+	light.balance=6
+	for i in 7:
 		if "cp16-sky-%d"%i in w.args:light.balance=i
 	if "--cp16-mobile" in w.args or "--cp16-ref" in w.args:
 		quality=2 if "--cp16-ref" in w.args else 3
@@ -92,8 +93,9 @@ func _ensure():
 	shops.bind(w)
 	entries.bind(w)
 	crown.bind(w)
+	shelter.bind(w,stands.stems)
 	light.shadow_edge=.65 if "cp16-soft-edge" not in w.args else 1.
-	for i in [0,1,8,10,11,12,13,14,15,16,17,18,28,29,30,31,32,33,34,35,36,37,38,39,40,41,42,43,44,45,46,47,48,49]:
+	for i in [0,1,8,10,11,12,13,14,15,16,17,18,28,29,30,31,32,33,34,35,36,37,38,39,40,41,42,43,44,45,46,47,48,49,50,51,52,53,54,55,56,57,58,59,60]:
 		if "cp16-window-%d"%i in w.args:crown.variant=i
 	for choice in [3,4,5,6,7,8,9]:
 		if "cp16-sand-%d"%choice in w.args:strand=choice
@@ -110,10 +112,11 @@ func _ensure():
 		if "cp16-sand-%d"%i in w.args:strand=i
 		if "cp16-return-%d"%i in w.args:sky_return=i
 		if "cp16-pave-%d"%i in w.args:paving_mode=i
+	if "cp16-return-3" in w.args:sky_return=3
 	_built=true
 
 func pick(slot:int):
-	prefer_terraces=2 if slot>=6 else int(slot>=4)
+	prefer_terraces=clampi(slot/2-1,0,3)
 	var preset:=slot-2*prefer_terraces
 	if preset>=2:_quality_request=preset
 	if prefer_terraces!=TerrainProof.selected(w.valley):
@@ -160,6 +163,7 @@ func matrix(which:int):
 	choose(wanted,which>=2)
 
 func reset_light():
+	shelter.light(false)
 	crown.set_enabled(false)
 	crown.window(false)
 	light.release()
@@ -212,6 +216,7 @@ func refresh():
 		for plant in w.valley.flora.viewer.shade_receivers:
 			plant.set_shader_parameter(&"cp16_turf_ink",pigment if active and light.vegetation else 0)
 			plant.set_shader_parameter(&"cp16_sward",sward if on else 0)
+	water.set_landscape(on)
 	water.set_enabled(active and effects.water)
 	stairs.set_enabled(active)
 	doors.set_enabled(active)
@@ -222,6 +227,7 @@ func refresh():
 	stands.small_shadows(hour>=5.8 and hour<19.25)
 	if not active:
 		crown.set_enabled(false)
+		shelter.light(false)
 		soil.configure(Vector4.ZERO,0.,0)
 		return
 	var full:=quality==2
@@ -232,6 +238,7 @@ func refresh():
 	light.apply(w.lighting.minutes,w.lighting.sun,host.forest_sky.sky_material if host else null,w.street.trail_light,host!=null)
 	w.daylight.rig.shadow_edge_scale=lerpf(1.,light.shadow_edge,light.daylight) if light.shadows else 1.
 	crown.set_enabled(active and light.shadows,light.daylight)
+	shelter.light(light.shadows and light.vegetation and full,light.daylight,on)
 	if w.valley.flora.viewer:
 		for mat in w.valley.flora.viewer.shade_receivers:
 			mat.set_shader_parameter("valley_leaf",light.daylight if light.vegetation else 0.)
@@ -240,7 +247,7 @@ func refresh():
 			for mat in host.walker.surfaces:
 				mat.set_shader_parameter("cp16_jade_night",.68*light.night if light.night_light else 0.)
 				var fill:=1.-light.night if light.shadows else 0.
-				mat.set_shader_parameter("cp16_jade_return",-fill if sky_return==2 else fill*sky_return)
+				mat.set_shader_parameter("cp16_jade_return",-fill if sky_return==2 else fill*1.78 if sky_return==3 else fill*sky_return)
 		host.last_y=INF
 		host.study_light=light
 		host._exposure_effect.set_air_bloom(host.row.fx[1] and light.bloom)
@@ -261,8 +268,8 @@ func _process(_dt):
 	quarry.frame(w)
 	bench.frame(w)
 	verge.frame(w)
+	if _built:water.frame(w)
 	if not active:return
-	water.frame(w)
 	stairs.frame(w)
 	doors.frame(w)
 	light.focus_depth=w.camera.global_basis.z.dot(w.camera.global_position-w.street.target)
@@ -275,6 +282,7 @@ func _exit_tree():
 		entries.clear()
 		shops.clear()
 		crown.clear()
+		shelter.clear()
 		soil.release()
 		alley.clear()
 		verge.clear()

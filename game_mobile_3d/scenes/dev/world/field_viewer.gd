@@ -505,6 +505,7 @@ varying vec3 foliage_world;""")
 			}else color=cp16_leaf_stock(color,ratio,cp16_turf_ink==3?.73:.46);
 		}
 	}
+	if(cp16_shelter_gain.x>0. && !IN_SHADOW_PASS)color*=cp16_woodlight(foliage_world.xz);
 	ALBEDO=color;""")
 			if "flat_roots" not in args and shade.code.contains("#define GAF_REFERENCE_GRASS_LIGHTING"):
 				shade.code=local_sky(shade.code)

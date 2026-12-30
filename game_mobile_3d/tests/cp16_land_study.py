@@ -245,6 +245,143 @@ def _crag(y, bed, natural, clear):
     return target
 
 
+def _hay_clearance(y):
+    """Keep every possible windrow root, its supporting neighbours and bale seats."""
+    # CP14 hay is a single lane with up to .076 m cross-row and .08 m
+    # lengthwise jitter. Protect the entire continuous sweep of each guide
+    # against the tile square (hypot(.076,.08) < .111 m), not the RNG draw.
+    import shapely
+    roots = np.zeros(y.shape, bool)
+    hay = np.zeros_like(roots)
+    rolls = np.zeros_like(roots)
+    for number, (kind, _) in enumerate(land.plan['fields'], 1):
+        if kind != 'hay':
+            continue
+        rows = land.plan['rowGuides'][number-1]
+        if not rows:
+            continue
+        cells = np.nonzero(land.crop_index == number)
+        x, z = land.x[cells], land.z[cells]
+        tiles = shapely.box(x-.5, z-.5, x+.5, z+.5)
+        path = shapely.MultiLineString([row['coordinates'] for row in rows])
+        distance = shapely.distance(tiles, path)
+        roots[cells] = distance <= .12
+        # Bale checks use the unjittered guide snapped to tile centres.
+        rolls[cells] = distance <= .01
+        hay[cells] = True
+    free = ndi.minimum_filter(hay, 3) & ~roots
+    # Keep the eight neighbouring ledges that already support a windrow.
+    for dz, dx in ((0, 1), (0, -1), (1, 0), (-1, 0), (1, 1), (-1, -1), (1, -1), (-1, 1)):
+        other = np.roll(roots, (dz, dx), (0, 1))
+        free &= ~(other & (np.roll(y, (dz, dx), (0, 1)) == y))
+    return free, roots, hay, rolls
+
+
+def _runs(h):
+    """Marks on repeated straight or diagonal half-step contours."""
+    repeated = np.zeros_like(h, dtype=bool)
+    for axis in (0, 1):
+        step = np.roll(h, 1, axis) - h
+        middle = np.zeros_like(repeated)
+        for along, across in [(0, 1), (1, 1), (-1, 1), (2, 1), (-2, 1), (1, 2), (-1, 2)]:
+            shift = (along, across) if axis == 0 else (across, along)
+            pair = (np.roll(step, shift, (0, 1)) == step) & (np.roll(h, shift, (0, 1)) == h)
+            middle |= pair & np.roll(pair, tuple(-i for i in shift), (0, 1))
+        rim = middle & (abs(step) == .5)
+        repeated |= rim | np.roll(rim, -1, axis)
+    return repeated
+
+
+def _folds(y, bed, natural, pit, clear):
+    """Interrupt regular successive lips in small groups, preserving benches."""
+    cross = ndi.generate_binary_structure(2, 1)
+    gaps, roots, hay, rolls = _hay_clearance(y)
+    base_low, base_high = _extrema(bed)
+    grade = np.hypot(*np.gradient(ndi.gaussian_filter(y, 1.3)))
+    wall = (clear > 1.25) & (land.d_road > 8.) & (land.d_field > 8.) & (grade > .14)
+    # A protected field has only one exception: empty seams in its hay.
+    # Require the same clearances to roads, buildings and water there.
+    interior = hay & ~land.plot & ~land.drive & ~land.garden & ~land.wet
+    interior &= np.isnan(land.deck) & np.isnan(land.supports) & (land.lane == 0)
+    gaps &= (land.distance(~interior) > 2.) & (land.shore > 9.)
+    gaps &= (land.distance(land.plot) > 5.) & (land.quarry_floor > 4.)
+    repeated = _runs(bed)
+    safe = ((clear > 0.) & repeated) | gaps
+    safe &= ~ndi.binary_dilation(base_low | base_high) & (grade > .080)
+    no_walls = np.zeros_like(safe)
+    reach = np.where(pit | (land.material == 15), 1.5, 1.)
+    rng = np.random.default_rng(162131)
+    target = bed.copy()
+    seats = rolls & (ndi.minimum_filter(y, 3) == ndi.maximum_filter(y, 3))
+    # Borrow from an adjacent landing, alternating the levels so the two
+    # sides of a step do not simply trade places. Change a cell only once.
+    for phase in range(2):
+        f = ndi.gaussian_filter(rng.standard_normal(y.shape, dtype='f'), 1.23)
+        lo = ndi.minimum_filter(target, footprint=cross)
+        hi = ndi.maximum_filter(target, footprint=cross)
+        attack = safe & (target == bed) & ((2*bed + phase) % 2 == 0)
+        delta = np.where((hi > target) & ((lo == target) | (f > 0.)), .5, -.5).astype('f')
+        new = target + delta
+        attack &= (new <= hi) & (new >= lo) & (abs(new-y) <= reach)
+        attack &= (abs(f) > .050) | hay
+        attack &= (hi-lo < 1.5) | (delta*(lo+hi-2*target) > 0.)
+        candidate = np.where(attack, new, target)
+
+        for _ in range(32):
+            changed = target != candidate
+            failed = np.zeros_like(changed)
+            for v in (-.5, .5):
+                group, _ = ndi.label((candidate-target) == v, structure=np.ones((3,3)))
+                failed |= (np.bincount(group.ravel())[group] < 2) & ~hay
+            # Restoring just one support can veto a new 3x3 hay seat.
+            # Keep the rest of the fold in the gap if still admissible.
+            seated = rolls & (ndi.minimum_filter(candidate, 3) == ndi.maximum_filter(candidate, 3))
+            for z, x in zip(*np.nonzero(seats != seated)):
+                zone = np.s_[z-1:z+2, x-1:x+2]
+                if not failed[zone].any():
+                    bad = changed[zone]
+                    if bad.any():
+                        failed[zone].flat[np.argmax(bad)] = True
+
+            # Remove isolated dots that join no neighbouring platform.
+            alone = changed.copy()
+            for axis in (0, 1):
+                edge = candidate != np.roll(candidate, 1, axis)
+                alone &= edge & np.roll(edge, -1, axis)
+            failed |= alone
+            failed |= _unsafe_steps(bed, candidate, no_walls)
+            if not failed.any():
+                failed = _unsafe_steps(y, candidate, wall)
+            if not failed.any():
+                basin, peak = _extrema(candidate)
+                failed = ndi.maximum_filter((basin & ~base_low) | (peak & ~base_high), 3)
+            if not failed.any():
+                target = candidate
+                break
+            # A bypass of an earlier crag edge may cross this new cut.
+            if not (failed & changed).any():
+                failed = ndi.maximum_filter(failed, 7)
+                if not (failed & changed).any():
+                    break
+            candidate[failed] = target[failed]
+
+    changed = target != bed
+    assert not (changed & ~safe).any()
+    assert not ((target != y) & (clear <= 0.) & ~gaps).any()
+    assert np.array_equal(target[roots], y[roots])
+    assert np.array_equal(seats, rolls & (ndi.minimum_filter(target, 3) == ndi.maximum_filter(target, 3)))
+    protected = land.corners((~natural & ~interior).astype('f')) > 0.
+    assert np.array_equal(land.corners(target)[protected], land.corners(y)[protected])
+    assert (abs(target-bed) <= .5).all() and (2*target == np.rint(2*target)).all()
+    assert not _unsafe_steps(y, target, wall).any()
+    assert not _unsafe_steps(bed, target, no_walls).any()
+    runs = _runs(target)
+    assert runs.sum() < repeated.sum()
+    print('vs crag', changed.sum(), 'hay gaps', (changed & hay).sum(),
+          'repeated contour cells', repeated.sum(), '->', runs.sum())
+    return target
+
+
 def _natural_shelves(y, trial):
     """Rework coherent hillside runs. Preserve every path, lot and wet bank."""
     k = land.material
@@ -262,6 +399,9 @@ def _natural_shelves(y, trial):
         return _outcrop(y, natural, pit, clear)
     if trial == 'crag':
         return _crag(y, _outcrop(y, natural, pit, clear), natural, clear)
+    if trial == 'folds':
+        bed = _crag(y, _outcrop(y, natural, pit, clear), natural, clear)
+        return _folds(y, bed, natural, pit, clear)
     # Work out the local fall line from the relief, not the tile axes.
     smooth = ndi.gaussian_filter(y, 1.5)
     gz, gx = np.gradient(smooth)
@@ -337,7 +477,7 @@ def _natural_shelves(y, trial):
 
 def fracture(y, trial):
     """Turn parallel contours into short, connected benches with eroded notches."""
-    if trial in ('scarp', 'spur', 'outcrop', 'crag'):
+    if trial in ('scarp', 'spur', 'outcrop', 'crag', 'folds'):
         return _natural_shelves(y, trial)
     k = land.material
     terrain = np.isin(k, [0, 1, 2, 5, 15])
@@ -450,6 +590,16 @@ def main(out, trials):
         atlas, offset = read(data,0)
         pixels,_ = read(data,offset)
         assert atlas[::3] == mat[::3] and pixels == candidate.tobytes()
+        if trial == 'folds':
+            # Same F8 header as outcrop. Create only this new proof and
+            # never replace a prior capture or open a temporary archive.
+            import hashlib
+            file = out/'folds16.bin'
+            sig = hashlib.sha256(baseline).digest()+hashlib.sha256(data).digest()
+            with file.open('xb') as stream:
+                stream.write(sig+data)
+            print(file.name,len(data),'modified',np.count_nonzero(candidate-original),'peak',float(np.abs(candidate-original).max()))
+            continue
         if trial in ('benches','outcrop'):
             # Keep both immutable captures and Lab repros portable. Each
             # proof identifies the baked source and verifies its own bytes.
@@ -473,6 +623,6 @@ def main(out, trials):
 if __name__ == '__main__':
     p=argparse.ArgumentParser(description=__doc__)
     p.add_argument('out',type=Path)
-    p.add_argument('--trials',choices=['fold','shelf','seam','ledge','benches','scarp','spur','outcrop','crag'],nargs='+',default=['fold','shelf'])
+    p.add_argument('--trials',choices=['fold','shelf','seam','ledge','benches','scarp','spur','outcrop','crag','folds'],nargs='+',default=['fold','shelf'])
     args=p.parse_args()
     main(args.out.resolve(),args.trials)

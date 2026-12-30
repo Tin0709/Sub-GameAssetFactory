@@ -1823,6 +1823,10 @@ void fragment(){
          // Wrap skylight onto tumbling water, keeping the physical normal
          // for the survey, current, foam and boot rings above.
          n=normalize(n+vec3(0.,shore*(1.29+.71*foam),0.));
+#if defined(BRUSH) && defined(FOAM_MAP)
+         if(cp16_water && cp16_falls && (cp16_ripples&64)!=0 && plunge_water && clear_reach && quiet_water)
+            cp16_ledge_normal(p,eye,foam,dye,n,EMISSION);
+#endif
          NORMAL=mat3(VIEW_MATRIX)*n;
       }
    }
@@ -2254,6 +2258,9 @@ void fragment(){
     }
     ALBEDO*=light;
  }
+#endif
+#ifdef HOMESTEAD
+ if(!IN_SHADOW_PASS && k!=4 && cp16_shelter_gain.x>0.)ALBEDO*=cp16_woodlight(p.xz);
 #endif
  if(k!=12 && k!=14)EMISSION+=sky_return(ALBEDO)*(k==4?.45:1.);
  // Diffuse return from neighboring grass and the bare cut beneath it.

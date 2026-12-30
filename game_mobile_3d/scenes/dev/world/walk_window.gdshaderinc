@@ -106,6 +106,47 @@ bool behind_crown(vec3 site,vec3 hero_at,mat3 camera_axes,vec2 pixel,float stren
     float lateral=dot(foot.xy,tangent);
     float opening=smoothstep(1.1,7.75,foot.z);
     float patch=cp16_cluster(floor(anchor*vec2(2.,2.75)));
+    if(cp16_window>=59 && tree_height>1.5){
+        // Keep an isolated trunk if it misses Jade. Roll back the overhang
+        // nearest her first, then the rest of the branch, along the trail.
+        vec2 lead=vec2(dot(motion,tangent),dot(motion,up));
+        float h=tree_height*length(spine.xy)/1.72;
+        float stand=smoothstep(.32,.86,cp16_understory)*smoothstep(3.5,7.5,tree_height);
+        float level=smoothstep(-.32,1.1,h-back)*smoothstep(.14,.94,back);
+        float shoulder=abs(drift-.24*lead.x);
+        float graze=1.-smoothstep(.08,.98+.37*stand,shoulder);
+        float centred=level*graze;
+        vec2 q=vec2(lateral,along);
+        q-=lead*clamp(dot(q,lead)/max(.001,dot(lead,lead)),0.,.84);
+        float side=clamp(drift*1.05,-1.,1.)*q.x;
+        float wide=abs(q.x)+.33*side+.18*max(0.,q.y);
+        float high=q.y+.26*abs(q.x)+.30*side;
+        float low=-q.y+.17*abs(q.x)+.24*side;
+        float extent=.75+.83*centred+stand*1.77;
+        float edge=max(wide-extent,max(high-.68-.59*centred-1.14*stand,low-.57-.81*centred-.99*stand));
+        float stable=(glare-.5)*.11+(patch-.5)*.29;
+        float collar=1.-smoothstep(-.14,.3,edge+stable);
+        float centre=1.-smoothstep(.48,.84,length(before));
+        float stem=smoothstep(.05,.68,abs(drift));
+        float crown=1.-smoothstep(.21,.91,shoulder);
+        float over=smoothstep(.2,1.04,back)*(1.-smoothstep(h-.38,h+1.38,back));
+        float fraction=clamp((site.y-root.y)/tree_height,0.,1.);
+        float fall=smoothstep(.11,.86,crown*over+.39*(fraction-.45)+.14*(patch-.5));
+        float branch_pass=max(centre,max(collar,fall));
+        if(cp16_window==60){
+            // Keep a solid outer rail of bark and leaves along the edge of
+            // the opening. A cut-out in part of the canopy leaves a trunk.
+            float around=length((camera_axes*(site-root)).xy-spine.xy*(site.y-root.y)/1.72);
+            float rim=smoothstep(.07,.45,around);
+            float peeled=1.-smoothstep(.73+1.45*stand,1.39+2.26*stand,length(before));
+            float short_branch=mix(peeled,collar,.42);
+            float keep=stem*(1.-.64*stand)*(1.-rim);
+            branch_pass=max(centre,max(short_branch*(1.-keep),fall));
+        }
+        float gate=smoothstep(.408,.50,site.y-root.y);
+        float opacity=front*max(centre,gate*branch_pass);
+        return opacity>=1. || (opacity>0. && opacity>leaf_screen(pixel));
+    }
     if(cp16_window>=29 && tree_height>1.5){
         // Return leaf layers from the tips toward Jade. Measure distance
         // per fragment, so one motion step cannot restore an entire tree.
@@ -362,13 +403,78 @@ bool behind_crown(vec3 site,vec3 hero_at,mat3 camera_axes,vec2 pixel,float stren
                 if(cp16_window==47)nearby*=1.-smoothstep(5.6,8.7,tree_height);
                 if(cp16_window>=48){
                     float drop=smoothstep(3.36,4.78,back);
-                    if(cp16_window==49)drop=mix(drop,1.,smoothstep(.35,.94,cp16_understory));
+                    if(cp16_window==49 || cp16_window>=57)drop=mix(drop,1.,smoothstep(.35,.94,cp16_understory));
                     nearby=1.-drop;
                     // On the path, finish the trunk at a cap. Retain
                     // distant crowns to frame rather than widen the trail.
                     ankle-=.48*(1.-smoothstep(.64,1.21,s));
                 }
                 seam=min(seam,mix(4.,ankle,root_gate*nearby));
+            }
+        }
+        if(cp16_window>=50){
+            float saved=seam;
+            // Follow the root under the obstruction. A solitary tree
+            // crossing the line of sight can otherwise leave a floating
+            // handful of leaves or a bare pole below the walking window.
+            vec2 drift_lead=axis-.35*motion;
+            float root_side=abs(dot(drift_lead,tangent));
+            float root_back=-dot(drift_lead,up);
+            float height=tree_height*length(spine.xy)/1.72;
+            float radius=clamp(.164*tree_height,.85,2.03);
+            float sight=1.-smoothstep(height+.32*radius,height+1.04*radius,root_back);
+            float centre=1.-smoothstep(.69+.51*radius,1.35+.68*radius,root_side);
+            float advance=smoothstep(-.17,.91,root_back);
+            float target=advance*centre*sight;
+            float drift_out=abs(lateral)+.42*upper+.24*bottom;
+            float grouped=smoothstep(.21,.95,cp16_understory)*smoothstep(3.9,7.,tree_height);
+            float strength2=mix(1.,.61,grouped);
+            float stubble=1.-smoothstep(.42,.72,above_ground);
+            float settle=.31*(patch-.5)+.18*(glare-.5);
+            float crown=smoothstep(.26,.84,target+settle);
+            if(cp16_window==51){
+                // Width and headroom follow stand density. Lay the
+                // boundary along nearby boughs instead of a round iris.
+                float reach=2.25+.64*tall+grouped*.85;
+                float corridor=max(abs(q.x)+.18*upper+.09*bottom-reach,
+                    max(upper-1.55-.71*tall,bottom-1.13-.8*grouped));
+                seam=min(seam,corridor+.45*(patch-.5));
+                strength2=1.;
+            }
+            if(cp16_window>=52){
+                float wing=sign(drift)*q.x;
+                float arc=.36*max(0.,wing)-.13*abs(q.x);
+                float eave=mix(1.47,3.24,grouped)+.28*tall;
+                float through=max(abs(q.x)+arc+.31*upper-eave,
+                    max(upper-1.4-.68*tall,bottom-1.38-.51*grouped));
+                float widen=1.-smoothstep(1.06,2.16,root_side);
+                through-=.64*widen*advance;
+                seam=min(seam,through+.65*(whisker-.5));
+                strength2=1.;
+                if(cp16_window>=53){
+                    // Sweep from branch tip to stem. Avoid dropping the
+                    // complete projected canopy in one dither interval.
+                    float offset=(site.y-root.y)/max(tree_height,1.);
+                    float skew=.45*offset+.08*clamp(-wing,-2.,2.);
+                    crown=smoothstep(.36,.88,target+skew-.13+settle);
+                }
+            }
+            seam=min(seam,mix(6.,-1.,min(1.,crown*strength2)*(1.-stubble)));
+            if(cp16_window>=57){
+                // A tree standing on its own reappears one branch at a time.
+                // The larger cut belongs only to a closed bank of tall trees.
+                float grove=smoothstep(.28,.92,cp16_understory)*smoothstep(3.8,6.9,tree_height);
+                float branch=mix(saved,seam,grove);
+                float feather=smoothstep(.36,1.2,limb);
+                if(cp16_window==58){
+                    // Remove the near side on approach. Leave the outside
+                    // of each branch attached to the stem as Jade passes.
+                    float extra=.55*(1.-smoothstep(.12,2.26,root_side));
+                    branch=mix(saved,seam,.18+.82*grove);
+                    branch-=extra*target;
+                }
+                float retain=(cp16_window==58?.24:.135)*(1.-grove*.66);
+                seam=max(branch,-.52+feather*retain);
             }
         }
         float notch=min(radial-.62,seam)+blades;
@@ -378,6 +484,44 @@ bool behind_crown(vec3 site,vec3 hero_at,mat3 camera_axes,vec2 pixel,float stren
         float peel=max(core,margin*mix(.83,1.,max(tips,tall)));
         float heel=smoothstep(.41,.52,above_ground);
         float opacity=max(core,heel*peel)*front;
+        if(cp16_window>=57){
+            float keep=(cp16_window==58?.24:.135)*(1.-smoothstep(.28,.92,cp16_understory)*.66);
+            opacity=min(opacity,1.-keep*smoothstep(.54,1.40,limb));
+            return opacity>=1. || (opacity>0. && opacity>leaf_screen(pixel));
+        }
+        if(cp16_window>=54){
+            // Keep the central ray clear without losing the shadow's
+            // source in open pasture. A screen-coherent remainder on
+            // the whole tree leaves the same gaps in every leaf shell.
+            float forest=smoothstep(.41,.87,cp16_understory);
+            float edge=smoothstep(.54,1.25,limb);
+            float about=1.-smoothstep(.4,2.1,abs(drift));
+            float standing=smoothstep(.45,1.92,back);
+            float crown_height=tree_height*length(spine.xy)/1.72;
+            float close=standing*(1.-smoothstep(crown_height+.38,crown_height+1.86,back));
+            float pattern136=leaf_screen(pixel);
+            float cap=1.-smoothstep(.9,2.83,along);
+            float small=1.-smoothstep(4.,7.8,tree_height);
+            float ink=clamp(.26+.17*small+.15*cap,.0,.54);
+            float room_edge=mix(1.,.18,forest);
+            if(cp16_window==55){
+                ink=.16+.21*cap+.21*small;
+                room_edge=1.-.62*forest;
+            }
+            if(cp16_window==56){
+                // A pale silhouette is continuous enough to suggest a
+                // branch even when the camera passes through the tree.
+                ink=.27+.19*small;
+                room_edge=1.-.80*forest;
+            }
+            opacity=min(opacity,1.-ink*room_edge*edge);
+            float ribbon=(1.-smoothstep(.54,1.49,limb))*.86;
+            float haze=about*close*(1.-ink*.72)*(.46+.36*small);
+            opacity=max(opacity,front*max(ribbon,haze));
+            if(cp16_window==56)opacity=mix(opacity,max(ribbon,max(haze,about*close*(1.-ink*edge)))*front,
+                (1.-forest)*smoothstep(.22,.78,about*close));
+            return opacity>=1. || (opacity>0. && opacity>pattern136);
+        }
         return opacity>=1. || (opacity>0. && opacity>mix(cp16_cluster(floor(anchor*16.)),leaf_screen(pixel),.24));
     }
     if(cp16_window>=28 && tree_height>1.5){

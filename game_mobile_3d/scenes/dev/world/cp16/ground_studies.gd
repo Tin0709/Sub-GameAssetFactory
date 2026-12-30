@@ -1,5 +1,5 @@
 extends RefCounted
-## CP16 environment control. The three compositions use surveyed CP14 world
+## CP16 environment control. These compositions use surveyed CP14 world
 ## coordinates, in metres. No changes to the survey, Flora RNG or catalog.
 ## UVs reuse the existing 16 px/m stone, broadleaf and fern conventions.
 const Garden = preload("../cp14/garden.gd")
@@ -8,6 +8,7 @@ const ROCK := -.75
 const LEAF := -.25
 const SOLID := 0.
 var footprints := PackedVector4Array() # x,z,half width,half depth; world space
+var stems: Array[Transform3D] = [] # world-space survey for the light pass
 var _layer: Node3D
 var _small: Array[MeshInstance3D] = []
 var _bodies: Array[StaticBody3D] = []
@@ -22,6 +23,7 @@ var _leaves: Material
 func build(w) -> void:
 	if is_instance_valid(_layer) or not w.compact or w.mode != "World":
 		return
+	stems.clear()
 	_valley = w.valley
 	_layer = Node3D.new()
 	_layer.name = "CP16GroundStudies"
@@ -42,6 +44,11 @@ func build(w) -> void:
 	_begin("PriceMeadow", 131, 284)
 	_meadow()
 	_finish()
+	var copse := 0 if "cp16-copse-0" in w.args else 1 if "cp16-copse-1" in w.args else 2
+	if copse and w.street.plan.settlement.at.has("SF-12"):
+		_begin("Holloway",366,-100)
+		_holloway(copse)
+		_finish()
 	_plants = null
 	_leaves = null
 	_box.clear()
@@ -228,8 +235,12 @@ func _deadwood(x: float, z: float, size: float, fallen: bool) -> void:
 
 func _tree(x: float, z: float, species: int, size: float) -> void:
 	var p := _ground(x,z)
+	stems.append(Transform3D(Basis.IDENTITY.scaled(Vector3.ONE*size),p))
 	_place(_valley.flora.variants[species],p-_body.position,size)
 	_small.append(_body.get_child(-1))
+	if species >= 8:
+		# Pruned fruit trees are less than half the height of a shade oak.
+		_small[-1].set_instance_shader_parameter(&"cp16_tip",_small[-1].mesh.get_aabb().end.y)
 	_foot(p,.69*size,.69*size)
 	_solid(p,Vector3(.61,4.,.61)*size)
 
@@ -343,6 +354,79 @@ func _pond() -> void:
 func _scree(x: float, z: float, size: float, direction := 1) -> void:
 	_foot(_ground(x+.18*size*direction,z),.57*size,.45*size)
 	_scatter(x,z,size,direction)
+
+# A few loose fieldstones in the turf. Even the largest sits less than
+# .23 m above the soil. Only tree trunks require a new collision shape.
+func _fieldstone(x: float, z: float, width: float, moss := false) -> void:
+	var p := _ground(x,z)
+	var cap := Color("80814e") if moss else Color("b1a181")
+	_foot(p,.49*width,.34*width)
+	Ecology.stone(_stone,p-_body.position,Vector3(width,.47*width,.68*width),Color("786853"),cap)
+
+# South of the SF-12 fence at z=-113. The machine apron and both bays
+# stay north of it. Leave a continuous walk between the old windbreak at
+# (356.5,-102.5) and the worn path bending SE to the farmhouse.
+func _holloway(copse: int) -> void:
+	# The bramble stops short of the pump handle and the two steps at
+	# the tank. Low pale heads pick up the fence against the shed shadow.
+	_laurel(361.31,-111.99,1.12,1)
+	_fern(360.16,-111.38,1.07,2)
+	_fern(362.58,-111.97,1.34,0,"f6e5ab")
+	_fieldstone(363.61,-111.69,.78,true)
+	_scatter(364.22,-111.86,.56)
+	_fern(372.82,-111.83,1.15,3,"dbac43")
+	_fern(373.56,-112.31,.89,2)
+	# The existing light-barked tree has no understory at its base.
+	_fern(356.76,-101.62,1.16,2)
+	_fern(355.41,-102.21,1.25,0,"e6c977")
+	_fern(357.65,-102.41,.91,3)
+	_litter(356.94,-102.03,0)
+	if copse == 1:
+		# One mature oak anchors the east end. Keep the whole crown
+		# south of the trough and clear of the north-south crop track.
+		_tree(375.03,-100.19,3,1.03)
+		_laurel(375.94,-101.66,1.19,3)
+		_fern(374.24,-101.42,1.33,2)
+		_fern(373.61,-100.33,1.38,0,"f6d976")
+		_fern(373.03,-101.25,.91,3)
+		_fern(375.34,-99.03,1.17,2)
+		_fieldstone(376.36,-100.23,.91,true)
+		_fieldstone(377.14,-100.52,.54)
+		_litter(375.76,-99.54,3)
+		_scree(376.64,-99.45,.62)
+		# Unequal drifts of butter-yellow flowers, one on either side
+		# of the grazed strip. The middle remains open down to the soil.
+		_fern(361.24,-99.69,1.41,1,"ecb731")
+		_fern(362.18,-99.44,1.11,0,"ffd966")
+		_fern(360.59,-100.44,.92,3)
+		_fern(364.27,-92.25,1.29,0,"fff0ba")
+		_fern(363.44,-91.83,.84,1,"e6c351")
+		return
+
+	# A lighter windbreak and a retained cider apple on the western
+	# shoulder, toward the H10 orchard. Keep its low limbs off the trail.
+	_tree(375.91,-101.47,4,.78)
+	_fern(374.82,-101.27,1.27,2)
+	_fern(375.68,-102.45,1.02,3,"e1b45a")
+	_fieldstone(376.98,-101.35,.84)
+	_litter(375.94,-100.58,0)
+	_laurel(373.41,-102.06,1.34,0)
+	_fern(372.15,-101.74,1.12,0,"f9e6b3")
+	_fern(373.28,-100.77,1.23,1,"efb55d")
+	_tree(356.31,-90.44,8,1.17)
+	_fern(355.04,-90.93,1.13,2)
+	_fern(355.49,-91.76,1.18,0,"fff1c9")
+	_fieldstone(357.05,-91.51,.68,true)
+	_scree(357.76,-91.64,.42)
+	_litter(355.84,-89.52,2)
+	for fruit: Vector3 in [Vector3(357.46,.18,-90.11),Vector3(357.99,.15,-90.53),Vector3(355.28,.16,-89.92)]:
+		var at := _ground(fruit.x,fruit.z)
+		var span:float = fruit.y
+		_piece(at+Vector3.UP*span*.36,Vector3.ONE*span,Color("9f3522"),Color("de5c27"))
+		_foot(at,.15,.15)
+	_fern(367.75,-92.89,1.21,0,"f6e5ba")
+	_fern(368.54,-93.37,.91,3,"efd297")
+	_fern(369.33,-93.17,1.1,1)
 
 func _meadow() -> void:
 	_tree(122.54,288.61,3,.92)
