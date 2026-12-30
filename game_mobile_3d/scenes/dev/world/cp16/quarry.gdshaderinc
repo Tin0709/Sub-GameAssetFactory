@@ -118,7 +118,7 @@ vec2 cp16_rock_margin(vec2 chart){
 // The same 16 px/m slab and split ink as the freestanding moss rocks.
 // The underlying survey already includes the shadow at a real joint.
 vec3 cp16_exposed_slate(vec3 base,vec3 point,vec3 face,float detail,float lip,float recess,float site){
-    bool overgrown=cp16_veins==4;
+    bool overgrown=cp16_veins>=4;
     bool wall=abs(face.y)<.52;
     vec3 tile_pos=(floor((point-face*.012)*16.)+.5)/16.;
     vec2 centre=floor(tile_pos.xz)+.5;
@@ -168,6 +168,21 @@ vec3 cp16_exposed_slate(vec3 base,vec3 point,vec3 face,float detail,float lip,fl
     growth+=.054*spill-.21*(1.-spill)-.063*smoothstep(20.,34.,tile_pos.y);
     float moss=smoothstep(.074,.168,growth);
     vec3 olive=mix(vec3(.117,.164,.049),vec3(.282,.298,.091),smoothstep(-.22,.24,fault+chip));
+    // Sand on both sides leaves unsheltered caps dry. Continue the
+    // mineral streak over a lip instead of painting each tread separately.
+    float sandbelt=0.;
+    if(cp16_veins>=5){
+        vec2 s=1./domain.zw;
+        float beds=cp16_rock_margin(addr+vec2(s.x,0.)).y+cp16_rock_margin(addr-vec2(s.x,0.)).y;
+        beds+=cp16_rock_margin(addr+vec2(0.,s.y)).y+cp16_rock_margin(addr-vec2(0.,s.y)).y;
+        sandbelt=smoothstep(.35,2.,beds+.34*scree);
+        if(cp16_veins>=6){
+            float fracture_band=1.-smoothstep(.56,1.71,abs(fract(dot(axis,vec2(.086,.053))+.033*tile_pos.y+.093*mass+.5)-.5)*9.6+.62*chip);
+            float cut=smoothstep(-.13,.28,fault+mass*.48+.24*fracture);
+            body*=1.-fracture_band*(.08+.30*cut);
+            shade_pool-=.25*fracture_band*cut;
+        }
+    }
     if(overgrown){
         // Broad liverwort colonies creeping in from the turf, with
         // exposed shale left between patches rather than a green rim.
@@ -178,6 +193,11 @@ vec3 cp16_exposed_slate(vec3 base,vec3 point,vec3 face,float detail,float lip,fl
         body=mix(body,under,fringe*.75);
         olive=mix(vec3(.091,.149,.035),vec3(.268,.309,.083),smoothstep(-.12,.17,fracture+slabs.a+.086*lip));
         moss=max(core,moss*.73);
+    }
+    if(cp16_veins>=5){
+        moss*=1.-.98*sandbelt;
+        vec3 cap=vec3(.375,.29,.176)*(1.+.31*chip+.20*mass+.13*fault);
+        body=mix(body,cap,sandbelt*(wall?.49:.91));
     }
     body=mix(body,olive*(1.+.54*slabs.a+.24*chip),moss*.91);
     float drift=scree*(wall?.28:.83)*smoothstep(-.33,.097,mass+.27*fault+.14*fracture);
@@ -190,8 +210,12 @@ vec3 quarry_finish(vec3 base,vec3 point,vec3 face,bool rock,float detail,float l
     vec2 pit=abs(point.xz-vec2(451.,-303.));
     float site=1.-smoothstep(0.,1.,max((pit.x-133.)/22.,(pit.y-100.)/24.));
     // Keep the original warm gravel and submerged toe in both rock trials.
-    bool crag=cp16_veins==3 || cp16_veins==4;
+    bool crag=cp16_veins>=3;
     float exposed=crag && rock?1.-site*(1.-smoothstep(-1.4,.7,point.y)):0.;
+    // Keep quarry tailings contiguous. One ledge may contain sand,
+    // rock and grass arranged in a stair. The quarry mask is shared
+    // across those neighbours, while the woodland rind is not.
+    if(cp16_veins==7) exposed*=1.-smoothstep(.01,.48,site);
     if(exposed>=1.)
         return cp16_exposed_slate(base,point,face,detail,lip,recess,site);
     bool soft_slate=cp16_veins==1 || crag;

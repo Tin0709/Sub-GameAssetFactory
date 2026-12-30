@@ -143,7 +143,7 @@ bool behind_crown(vec3 site,vec3 hero_at,mat3 camera_axes,vec2 pixel,float stren
             float ramp=max(cut-.85*lip,max(.58*rise-head,bottom-.94*knee));
             seam=mix(seam,ramp,.84*tips);
         }
-        if(cp16_window>=31 && cp16_window<=38){
+        if(cp16_window>=31 && (cp16_window<=38 || cp16_window>=44)){
             // A diagonal leaf shelf stays connected to the ground.
             // Use a projected plane below the walker, then let it
             // tilt up from the outside branches as the player leaves.
@@ -192,7 +192,7 @@ bool behind_crown(vec3 site,vec3 hero_at,mat3 camera_axes,vec2 pixel,float stren
             }
             seam=min(seam,max(trunk,upper-head));
         }
-        if(cp16_window>=38){
+        if(cp16_window>=38 && cp16_window<44){
             // Measure the cut in projected metres. A small step across a
             // tall tree must not move its edge by a multiple of its height.
             float bank=smoothstep(4.72,8.15,tree_height);
@@ -268,7 +268,7 @@ bool behind_crown(vec3 site,vec3 hero_at,mat3 camera_axes,vec2 pixel,float stren
                 skirt=-q.y-.54-.36*dense+.25*lean+.11*side_rise+escape;
                 gate=smoothstep(.20,1.34,back)*(1.-smoothstep(.54,1.,carry));
             }
-            if(cp16_window==37){
+            if(cp16_window==37 || cp16_window>=44){
                 // On open lawns a sapling has just one low shelf.
                 // Preserve its outer branches. In a dense stand, keep
                 // the trail open down to the foot of a blocking trunk.
@@ -308,7 +308,7 @@ bool behind_crown(vec3 site,vec3 hero_at,mat3 camera_axes,vec2 pixel,float stren
             }
             seam=min(mix(sail,seam,.41+.59*bank),gate);
         }
-        if(cp16_window>=42){
+        if(cp16_window==42 || cp16_window==43){
             // Start from the trunk. As it crosses the line of sight
             // shorten the remaining stem continuously down to its cap.
             float reach=clamp(tree_height*.17,1.,1.93);
@@ -327,6 +327,49 @@ bool behind_crown(vec3 site,vec3 hero_at,mat3 camera_axes,vec2 pixel,float stren
             }
             float let_go=1.-smoothstep(reach+.05,reach+1.18,gap);
             seam=min(seam,mix(4.,shelf+hard,fade*let_go));
+        }
+        if(cp16_window>=44){
+            // At shoulder height a partially opened tree can reveal a
+            // vertical sliver of bark directly behind the walker. Limit
+            // the extra trim to that near stem, not the entire forest.
+            float bank=smoothstep(4.72,8.15,tree_height);
+            float s=abs(drift-.18*dot(motion,tangent));
+            float return_y=.19+1.58*s*s;
+            float gate=smoothstep(.12,.91,back)*(1.-smoothstep(1.48,3.36,back));
+            float peak=max(upper-1.62,above_ground-tree_height-.55);
+            float layer=return_y-above_ground+.22*abs(q.x)+.27*clamp(drift,-1.,1.)*q.x;
+            float collar=abs(q.x)+.22*upper+.13*bottom;
+            float rim=max(layer,max(collar-1.64-.52*bank,peak));
+            if(cp16_window>=45){
+                float lean=clamp(drift,-1.,1.)*q.x;
+                float slope=bottom-.82-.25*bank+.32*lean+.24*abs(q.x);
+                float wing=max(slope,max(abs(q.x)+.38*lean-1.55-.55*bank,upper-1.85));
+                seam=mix(seam,wing,.68*bank*(1.-gate));
+                rim=max(layer+.28*abs(q.x),max(upper-1.64+.26*abs(q.x),collar-1.91));
+            }
+            seam=min(seam,rim+2.83*(1.-gate)+.76*smoothstep(1.17,2.61,s));
+            if(cp16_window>=46){
+                // Over a garden tree, reach the end-grain instead of
+                // leaving a bright stripe of bark across the player's feet.
+                float flank=clamp(drift,-1.,1.);
+                float ankle=clamp(.020+.49*s*s,.0,tree_height)
+                    +.36*abs(q.x)+.26*q.x*flank-above_ground;
+                ankle+=.96*max(0.,upper-1.7);
+                float root_gate=smoothstep(-1.26,.18,above)
+                    *smoothstep(.02,1.12,back)
+                    *(1.-smoothstep(1.02,2.25,s));
+                float nearby=1.-smoothstep(1.86,3.40,back);
+                if(cp16_window==47)nearby*=1.-smoothstep(5.6,8.7,tree_height);
+                if(cp16_window>=48){
+                    float drop=smoothstep(3.36,4.78,back);
+                    if(cp16_window==49)drop=mix(drop,1.,smoothstep(.35,.94,cp16_understory));
+                    nearby=1.-drop;
+                    // On the path, finish the trunk at a cap. Retain
+                    // distant crowns to frame rather than widen the trail.
+                    ankle-=.48*(1.-smoothstep(.64,1.21,s));
+                }
+                seam=min(seam,mix(4.,ankle,root_gate*nearby));
+            }
         }
         float notch=min(radial-.62,seam)+blades;
         float fade=mix(.14,.29,dense);

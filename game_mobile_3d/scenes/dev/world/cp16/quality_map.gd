@@ -280,6 +280,8 @@ func _image_path(early:=false) -> String:
 	return file
 
 func _flight_path() -> String:
+	var current:=_photos.path_join("Flight130/%s.jpg"%_key(_selected))
+	if FileAccess.file_exists(current):return current
 	return _photos.path_join("Flight127/%s.jpg"%_key(_selected))
 
 func _open_photo() -> void:
