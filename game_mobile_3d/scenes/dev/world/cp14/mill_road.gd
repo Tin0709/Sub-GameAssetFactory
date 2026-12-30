@@ -1,6 +1,6 @@
 extends RefCounted
 ## Keep the double centre line and shoulders on the two through roads.
-const MILL_JUNCTIONS=[-300,-180,-56,72]
+const MILL_JUNCTIONS=[-300.,-180.,-56.,72.]
 const COUNTY_CROSSINGS=[-72,74]
 
 # Match the six-sample vertex heights in bake_land.carriageway. Valley.index
@@ -74,8 +74,8 @@ static func build(p,v):
 			if (s[0].x==s[1].x)!=(i==0):continue
 			if a[1-i]<minf(s[0][1-i],s[1][1-i]) or a[1-i]>maxf(s[0][1-i],s[1][1-i]):continue
 			# The outer edge of each stop bar sits 7.675 m from the junction.
-			var full_crossing=s[0].x in MILL_JUNCTIONS if i==0 else pilot and s[0].y==0.
-			cuts.append([s[0][i],7.65 if full_crossing else s[2]*.5+1.35])
+			var full_crossing=(s[0].x in MILL_JUNCTIONS) if i==0 else (pilot and s[0].y==0.)
+			cuts.append([s[0][i],8. if full_crossing else s[2]*.5+1.35])
 		if i==0 and pilot and "--original-town-walk" not in args:
 			# Mid-block pedestrian links in town_walk.gd at the market and motel.
 			for x in [375.,626.]:cuts.append([x-600.,1.6])
@@ -94,7 +94,7 @@ static func build(p,v):
 	for x in [-344,-317,-288,-264,-239,-213,-192,-171,-144,-120,-94,-70,-43,-20,0,27,53,86,110]:
 		line.append(Vector2(x,4.86))
 	p.poles(line)
-	for x in [-300,-180,-56,72]:
+	for x in MILL_JUNCTIONS:
 		p.poles([Vector2(x+4.23,-55),Vector2(x+4.23,-31),Vector2(x+4.23,-10)])
 		p.poles([Vector2(x+4.23,12),Vector2(x+4.23,42),Vector2(x+4.23,66)])
 	for pole in p.pole_positions:
