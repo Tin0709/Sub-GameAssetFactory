@@ -342,6 +342,7 @@ var _chase_detour_time := 0.0
 var _chase_detour_wall_normal := Vector3.ZERO
 var _chase_detour_target := Vector3.ZERO
 var _peer_flank := false
+var _peer_pivot := false
 var _wall_recheck_at_time_left := INF
 var _partial_detour_origin := Vector3.INF
 var _partial_detour_target := Vector3.INF
@@ -1020,12 +1021,14 @@ func _resolve_live_step(position_now: Vector3, travel: Vector3, delta: float, wa
 		if crowd and not _blocked_walk and absf(position_now.y) < 0.005 and not _corpse_floor.disabled \
 				and get_parent().closing_crowd_gap(_corpse_floor, position_now):
 			_follow_moving_peer(position_now, delta)
-	# Only flat, raised Lab surfaces. Keep the base arena (Y=0), slides
-	# off curved supports and combat impulses on the regular solver.
+	# A fast baby can reach the old position of a flanking neighbour
+	# before its new transform reaches the physics space. Reuse the
+	# ledge grid for those crossings, never for combat impulses.
 	var ledge_walk := walking and position_now.y > _live_capsule.radius and get_floor_normal().y > 0.999
+	var ground_crossing := crowd_walking and walking and is_baby and absf(position_now.y) < 0.005
 	# Short strides already get frequent contact updates. Only look up
 	# neighbors when crossing more than a third of a radius in one tick.
-	if ledge_walk and velocity.length_squared() * delta * delta > _live_capsule.radius * _live_capsule.radius / 9.0:
+	if (ledge_walk or ground_crossing) and velocity.length_squared() * delta * delta > _live_capsule.radius * _live_capsule.radius / 9.0:
 		var step := velocity * delta
 		var spaced: Vector3 = get_parent().limit_ledge_step(position_now, step, _live_capsule.radius)
 		if spaced != step:
@@ -1035,7 +1038,9 @@ func _resolve_live_step(position_now: Vector3, travel: Vector3, delta: float, wa
 	move_and_slide()
 	if in_lab and _blast_push_tick >= 0 and _knockback != Vector3.ZERO and is_on_wall():
 		_resolve_blast_contacts()
-	if ledge_walk and global_position.distance_squared_to(position_now) > 0.015 * 0.015:
+	if crowd_walking and walking and (_peer_flank or _peer_pivot) and absf(global_position.y) < 0.005 and is_on_floor():
+		get_parent().record_ledge_step(global_position, _live_capsule.radius)
+	elif ledge_walk and global_position.distance_squared_to(position_now) > 0.015 * 0.015:
 		get_parent().record_ledge_step(global_position, _live_capsule.radius,
 			self if crowd and not _background_outside_view else null)
 	# Horizontal knockback can exhaust all slides against peers too.
@@ -1502,7 +1507,7 @@ func _advance_animation(delta: float, travel: Vector3, in_lab := false) -> bool:
 			and is_on_floor() and is_on_wall() and _knockback_control_left <= 0.0 and _knockback.is_zero_approx()
 		# Match native foot plants to the accelerating capsule. The A&S
 		# stride already derives its clock from ground speed below.
-		var restarting := _blast_restart_left > 0.0 and in_lab and _gait_requested and clip == _walk_clip
+		var restarting := (_blast_restart_left > 0.0 or _peer_pivot) and in_lab and _gait_requested and clip == _walk_clip
 		if _skipped_blocked_step and (expressive or source_stride or native_queue or restarting):
 			# A deferred collision retry retains the previous velocity report,
 			# while the gait is held at its current phase.
@@ -1514,7 +1519,8 @@ func _advance_animation(delta: float, travel: Vector3, in_lab := false) -> bool:
 					and (not is_on_wall() or motion.dot(travel) >= MIN_WALL_PROGRESS_SPEED * travel.length()) \
 					and not travel.is_zero_approx()
 			if restarting:
-				delta *= clampf(motion.dot(global_basis.z) / _chase_speed, 0.0, 1.0)
+				var forward := travel.normalized() if _peer_pivot else global_basis.z
+				delta *= clampf(motion.dot(forward) / _chase_speed, 0.0, 1.0)
 			elif native_queue:
 				var planar_sq := motion.length_squared()
 				if planar_sq <= 0.01 * 0.01:
@@ -1528,7 +1534,7 @@ func _advance_animation(delta: float, travel: Vector3, in_lab := false) -> bool:
 				var meaningful_motion := in_lab and motion_squared >= STALLED_GAIT_CLEAR_SPEED_SQUARED
 				if _gait_requested and is_on_floor() \
 						and (stride_speed <= 0.0 or stride_speed * stride_speed < 0.25 * motion_squared) \
-						and (meaningful_motion or is_on_wall() or _release_stride_left > 0.0):
+						and (_peer_pivot or meaningful_motion or is_on_wall() or _release_stride_left > 0.0):
 					# The capsule can be moving in the new direction before the
 					# body finishes turning. Let that progress drive a lighter stride.
 					var progress := motion.dot(travel.normalized()) - MIN_WALL_PROGRESS_SPEED
@@ -2718,6 +2724,15 @@ func _wall_exit_has_peer(space: PhysicsDirectSpaceState3D, detour: Vector3,
 func _is_in_melee_cone(planar_offset: Vector3) -> bool:
 	return global_basis.z.dot(planar_offset) >= planar_offset.length() * MELEE_HALF_ANGLE_COS
 
+# A flank can end facing away from the target. Shorten the first
+# returning steps until the body catches up with the chosen path.
+func _peer_return_velocity(travel: Vector3, turning: bool) -> Vector3:
+	var alignment := global_basis.z.dot(travel.normalized())
+	if alignment >= 0.70 or (not turning and alignment >= -0.28):
+		return travel
+	_peer_pivot = true
+	return travel * lerpf(0.14, 1.0, smoothstep(-0.55, 0.70, alignment))
+
 func _face_target(offset: Vector3, delta: float) -> void:
 	if Vector2(offset.x, offset.z).length_squared() > 0.0001:
 		var current_rotation := rotation
@@ -2894,6 +2909,8 @@ func _find_step_down(point: Vector3, retry: bool) -> Vector3:
 
 func _chase_velocity(delta: float, in_lab: bool, sample_ai: bool,
 		position_now: Vector3, current_clip: StringName) -> Vector3:
+	var turning := _peer_pivot
+	_peer_pivot = false
 	var clip := _living_state(current_clip)
 	if clip == SPAWN or clip == ATTACK or clip == STAGGER:
 		return Vector3.ZERO
@@ -2967,6 +2984,7 @@ func _chase_velocity(delta: float, in_lab: bool, sample_ai: bool,
 				return Vector3.ZERO
 			_play_gait()
 			return _limit_lab_pursuit_to_floor((search / delta).limit_length(_chase_speed), delta)
+	var returning := _peer_flank or turning
 	var grounded_lab_approach := in_lab and needs_approach and is_on_floor() and not _corpse_floor.disabled
 	if grounded_lab_approach:
 		var detour := _chase_detour_velocity(offset, distance, stop_distance, delta, sample_ai)
@@ -2982,6 +3000,8 @@ func _chase_velocity(delta: float, in_lab: bool, sample_ai: bool,
 		var travel := direction * minf(_chase_speed, (distance - stop_distance) / delta)
 		if grounded_lab_approach:
 			travel = _limit_lab_pursuit_to_floor(travel, delta)
+			if returning and _target_visible:
+				travel = _peer_return_velocity(travel, turning)
 		if travel.is_zero_approx():
 			_play_loop(IDLE)
 		else:
@@ -3386,6 +3406,7 @@ func take_hit(amount: int, direction: Vector3, launch_impulse: Vector2 = DEFAULT
 			set_deferred("collision_layer", 0)
 			set_deferred("collision_mask", 0)
 	elif stagger > 0.0:
+		_peer_pivot = false
 		_blast_restart_left = 0.0
 		_blast_push_tick = Engine.get_physics_frames() if blast_contact else -1
 		_knockback = direction * launch_impulse.x / (80.0 * _knockback_resistance)

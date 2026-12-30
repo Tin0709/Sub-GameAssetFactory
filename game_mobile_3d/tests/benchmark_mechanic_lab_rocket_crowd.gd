@@ -163,7 +163,9 @@ func run() -> void:
 	if not labels:
 		view = Camera3D.new()
 		view.projection = Camera3D.PROJECTION_ORTHOGONAL
-		view.size = 16.0
+		# The tight formation can put a runner just outside the diagnostic
+		# camera at impact. Keep the 100-visible check and gameplay zoom.
+		view.size = 17.0 if spacing == 0.82 and args.has("--fixtures") else 16.0
 		lab.add_child(view)
 		view.current = true
 	lab.showcase.set_hour(12.0)
