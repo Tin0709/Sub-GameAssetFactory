@@ -196,9 +196,12 @@ for category,code in [('trail',9),('gravel',9),('asphalt',12)]:
         section=LineString(points).buffer(width/2)
         fill(lane,section,code)
         if category=='gravel': paths.append(samples(points))
+# Field access may cross the shoulder, never the painted carriageway.
+asphalt=lane==12
 for k in ['marginTracks','fieldEntrances','fieldPaths']:
     for part in plan[k]:
         fill(lane,shape(part).buffer(1.4 if k=='fieldEntrances' else .92),9)
+lane[asphalt]=12
 pts=np.vstack(paths)
 directions=np.vstack([np.gradient(a,axis=0) for a in paths])
 directions/=np.maximum(np.linalg.norm(directions,axis=1,keepdims=True),.0001)
@@ -346,6 +349,17 @@ curb=distance(lane==12)
 material[curb<=1.4]=11
 material[(curb<=2.6)&(box(486,450,193,147)<=0.)]=13
 material[lane>0]=lane[lane>0]
+# Keep the shared turning yards and the measured concrete footprints clear.
+# The industrial back lane becomes hardstanding between the two workshops.
+for l,r,a,b in [(114,176,217,226),(114,121,225,259),(114,176,257,275),
+                (186,225,250,271),(186,195,232,251),(187,205,286,318),
+                (102,131,307,351),(127,152,303,320)]:
+    apron=(x>=l)&(x<r)&(z>=a)&(z<b)&~asphalt
+    material[apron]=11
+# Keep the clinic pedestrian loop, ambulance access and tree sight lines clear.
+for l,r,a,b in [(235,292,382,387),(235,243,386,421),(285,292,386,421),
+                (237,292,418,440),(237,245,439,446),(283,291,439,446)]:
+    material[(x>=l)&(x<r)&(z>=a)&(z<b)&~asphalt]=11
 material[covered]=5
 material[wet]=4
 crop_index[~np.isin(material,[6,7,8,16,17,18])]=0
@@ -354,12 +368,40 @@ def corners(v):
     b=np.pad(v,1,mode='edge')
     return (b[:-1,:-1]+b[1:,:-1]+b[:-1,1:]+b[1:,1:])*.25
 
+def carriageway(col):
+    # Leave stepped land intact. Ease only the sloped N/S asphalt runs
+    # and their one-metre shoulders between half-block surveyed levels.
+    # Use one transverse profile so pavement, paint and physics agree.
+    faces = [y.copy() for _ in range(4)]
+    for u,lo,hi in [(98,278,450),(300,281,310),(544,0,D),(1104,261,450)]:
+        profile=y[lo:hi,u].copy()
+        overpass=deck[lo:hi,u]
+        on_deck=np.isfinite(overpass)
+        profile[on_deck]=overpass[on_deck]
+        t=np.pad(profile,3,mode="edge")
+        level=sum(t[k:k+len(profile)+1] for k in range(6))/6.
+        graded=np.flatnonzero((abs(level[:-1]-profile)+abs(level[1:]-profile)>.0001)&~on_deck)
+        for j in graded:
+            z0=lo+j
+            if material[z0,u]!=12:continue
+            l,r=u,u+1
+            while material[z0,l-1]==12:l-=1
+            while material[z0,r]==12:r+=1
+            if r-l>10:continue
+            l-=1
+            r+=1
+            for side,h in enumerate((level[j],level[j],level[j+1],level[j+1])):
+                faces[side][z0,l:r]=h
+            col[z0:z0+2,l:r+1]=level[j:j+2,None]
+    return faces
+
+
 def encode():
     # Match the CP13 Valley atlas bit layout and 50m terrain records.
     mat,flow,water=material,bearing,wet_surface
     x0,z0,w,d=X0,Z0,W,material.shape[0]
     col=walk=corners(y)
-    A=B=C=D=y
+    A,B,C,D=carriageway(col)
     wet_world=mat==4
     visible=np.maximum(col,np.pad(np.where(wet_world,water,-100.),((0,1),(0,1)),mode='edge'))
     def previous(field,side):
