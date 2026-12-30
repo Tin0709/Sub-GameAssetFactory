@@ -143,6 +143,32 @@ bool behind_crown(vec3 site,vec3 hero_at,mat3 camera_axes,vec2 pixel,float stren
             float keep=stem*(1.-.64*stand)*(1.-rim);
             branch_pass=max(centre,max(short_branch*(1.-keep),fall));
         }
+        if(cp16_window>=61){
+            // Closed woods need a way through to the next landing. Open a
+            // corridor facing the trail, not a halo around the player.
+            float slope=abs(q.x)+.19*side+.23*max(q.y,0.);
+            float bank=max(slope-3.29,max(q.y-2.08,-q.y-1.94));
+            float root_side=abs(drift-.35*lead.x);
+            float reach=clamp(.164*tree_height,.85,2.03);
+            float sight=1.-smoothstep(h+.32*reach,h+1.04*reach,back);
+            float peel=1.-smoothstep(.69+.51*reach,1.35+.68*reach,root_side);
+            float wind=smoothstep(-.17,.91,back);
+            float skew=.45*fraction+.08*clamp(-sign(drift)*q.x,-2.,2.);
+            float amount=sight*peel*wind+skew-.13+stable;
+            float opening2=1.-smoothstep(-.26,.33,bank+stable-.61*peel*wind);
+            float slide=smoothstep(.23,.90,amount);
+            float thick=max(slide,opening2);
+            if(cp16_window==62){
+                // Cut across the near side first. Retain a crown rim
+                // outside the player's silhouette in open country.
+                float wing=max(abs(q.x)+.27*side-1.2,abs(q.y)-1.12);
+                float small=1.-smoothstep(-.3,.21,wing+.55*stable);
+                float near=max(collar,min(fall,small));
+                branch_pass=max(centre,near);
+                thick=max(opening2,smoothstep(.39,1.07,amount));
+            }
+            branch_pass=mix(branch_pass,max(centre,thick),stand);
+        }
         float gate=smoothstep(.408,.50,site.y-root.y);
         float opacity=front*max(centre,gate*branch_pass);
         return opacity>=1. || (opacity>0. && opacity>leaf_screen(pixel));
