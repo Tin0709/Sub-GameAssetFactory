@@ -55,7 +55,7 @@ func bind(w) -> void:
 			_aperture=trial
 			_hall_pane=0
 	if _aperture==18 and _hall_pane==1 and "cp16-early-roof" not in w.args:
-		for trial in [1,2]:
+		for trial in [1,2,3,4,5,6]:
 			if "cp16-door-study-%d"%trial in w.args:_door_study=trial
 		# The existing hall switch belongs only to SV-T. Reuse its normal
 		# on/off and teardown path. Keep the original pane on demand.
@@ -224,6 +224,7 @@ func frame(w) -> void:
 			var walk:=1.-smoothstep(porch+.68,porch+2.85,gap)
 			covered=maxf(covered,.62*far_side*walk)
 			reach=maxf(reach,far_side*walk*2.6)
+		var drip:=Vector4.ZERO
 		var study_lens:=0
 		if _door_study and front and gap>0. and side_gap<0. and projected.z<-.05 and _edges.has(u):
 			# A reverse view can hide the pavement even when the doorway
@@ -232,21 +233,29 @@ func frame(w) -> void:
 			var lip:=_edge_projection(u,foot,gap,axes,start,camera.projection==Camera3D.PROJECTION_PERSPECTIVE)
 			var shade:=smoothstep(-.5,.88,lip.z)
 			var cross:=across*smoothstep(.0,.82,-side_gap)*smoothstep(.0,.52,gap)
-			out=out.lerp(Vector2(lip.x,lip.y),cross).normalized()
-			# The material stretches the opening by 1.48 in this plane.
-			reach=lerpf(reach,clampf((lip.z+.28)/1.48,0.,2.48),cross)
-			covered=lerpf(covered,shade*.92,cross)
-			study_lens=11 if _door_study==1 else 10
+			if _door_study>=5:
+				drip=Vector4(lip.x,lip.y,-1. if _door_study==5 else 1.,cross*smoothstep(-1.48,.18,lip.z))
+			else:
+				out=out.lerp(Vector2(lip.x,lip.y),cross).normalized()
+				# The material stretches the opening by 1.48 in this plane.
+				reach=lerpf(reach,clampf((lip.z+.28)/1.48,0.,2.48),cross)
+				covered=lerpf(covered,shade*.92,cross)
+				study_lens=11 if _door_study==1 else 10
+				if _door_study>=3:
+					study_lens=21+_door_study
+					covered=cross*smoothstep(-1.34,.15,lip.z)
 		var eave:=Vector4(out.x,out.y,reach,hold)
 		var a:=Vector4(start.x,start.y,start.z,depth)
 		var z:=Vector4(foot.x,covered,foot.z,amount*(1.-across) if front else 0.)
-		_publish(u,a,z,eave,amount,hall,old,study_lens)
+		_publish(u,a,z,eave,amount,hall,old,study_lens,drip)
 	for u in old:_restore(u)
 
-func _publish(u,a:Vector4,z:Vector4,eave:Vector4,amount:float,hall:bool,old:Dictionary,study_lens:int) -> void:
+func _publish(u,a:Vector4,z:Vector4,eave:Vector4,amount:float,hall:bool,old:Dictionary,study_lens:int,drip:Vector4) -> void:
 	var state:=[a,z,eave,amount]
 	if _door_study:state.append(study_lens)
+	if _door_study>=5:state.append(drip)
 	if not old.has(u) or old[u]!=state:
+		if _door_study>=5:u.param("cp16_drip",drip)
 		u.param(START,a)
 		u.param(END,z)
 		u.param(EAVE,eave)
@@ -294,6 +303,7 @@ func _restore(u) -> void:
 	u.param(START,null)
 	u.param(END,null)
 	u.param(EAVE,null)
+	if _door_study>=5:u.param("cp16_drip",null)
 	if _aperture:u.param("cp16_bay",null)
 	if _bays.has(u):u.param("cp16_canopy",null)
 	if u.get_meta("cp14_id","").begins_with("SV-"):

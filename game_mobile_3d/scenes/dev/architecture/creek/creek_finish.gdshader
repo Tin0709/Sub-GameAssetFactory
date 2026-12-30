@@ -41,6 +41,7 @@ uniform vec4 cp16_entry_end=vec4(0.);
 // process hall, positive z is the opening length. w retains the porch.
 uniform vec4 cp16_entry_eave=vec4(0.);
 uniform int cp16_bay=0;
+uniform vec4 cp16_drip=vec4(0.);
 uniform vec4 cp16_canopy=vec4(0.);
 uniform float cp16_outer=0.;
 // SV-T rear windows only. Zero keeps the original industrial cutaway.
@@ -324,10 +325,39 @@ void fragment(){
 				}
 				float rise=clamp(dot(delta.xy,up.xy)/max(dot(up.xy,up.xy),.01),.16,1.51);
 				vec3 rel=delta-up*rise;
+				// When the player approaches the far facade, set the
+				// roof back along the fascia, rather than tracing the
+				// shape of the actor into the tiles.
+				if(cp16_drip.w>0. && p.y>2.56 && rel.z>.05){
+					vec2 face=cp16_drip.xy;
+					float width=abs(dot(delta.xy,vec2(face.y,-face.x)));
+					float margin=dot(delta.xy,face);
+					float flap=smoothstep(.05,.61,rel.z);
+					float awning=spec.w>=2. ? 1. : smoothstep(2.54,3.14,p.y);
+					float slope=max(width-2.02,0.);
+					float lip=cp16_drip.z<0. ? .55*slope : 1.62*max(width-1.63,0.);
+					float fade=1.-smoothstep(-.25,.17,lip-margin-1.29);
+					if(threshold(FRAGCOORD.xy)<fade*flap*awning*cp16_drip.w)discard;
+				}
 				if(max(abs(rel.x),abs(rel.y))<3.8 && rel.z>-.14){
 					float rank=threshold(FRAGCOORD.xy);
 					float high=smoothstep(1.1,3.43,rel.z);
 					float covered=cp16_entry_end.y;
+					if(cp16_bay>=24 && p.y>2.54){
+						// Fold the near eave outward along its projected
+						// normal. Keep low rails and jambs under the lip.
+						vec2 face=cp16_entry_eave.xy;
+						vec2 pitch=vec2(face.y,-face.x);
+						float retreat=dot(delta.xy,face);
+						float width=abs(dot(delta.xy,pitch));
+						float fascia=spec.w>=2. ? 1. : smoothstep(2.58,3.17,p.y);
+						float shown=cp16_entry_end.y*smoothstep(.16,.54,rel.z);
+						float span=cp16_bay==24 ? 1.59 : 2.42;
+						float trim=max(width-.18*retreat-span,-retreat-(cp16_bay==24 ? .86 : 1.41));
+						trim=max(trim,width*.64-retreat*.56-span-.14);
+						float pane=1.-smoothstep(-.09,.18,trim);
+						if(rank<fascia*pane*shown)discard;
+					}
 					// Open out to the overhang when it crosses the sightline.
 					// Do not extend down the intact slope under the feet.
 					float opening=0.;
@@ -395,7 +425,7 @@ void fragment(){
 							float edge=abs(dot(rel.xy,vec2(cp16_entry_eave.y,-cp16_entry_eave.x)));
 							d=mix(d,max(edge,abs(dot(rel.xy,cp16_entry_eave.xy))),opening*.82);
 						}
-						if(cp16_bay>=6 && cp16_bay!=18 && cp16_entry_end.y>0. && p.y>1.81){
+						if(cp16_bay>=6 && cp16_bay<18 && cp16_entry_end.y>0. && p.y>1.81){
 							// A view through the street-facing eave should include
 							// a patch of the approach, not just a body outline.
 							float room=high*cp16_entry_end.y*smoothstep(1.81,2.55,p.y);
