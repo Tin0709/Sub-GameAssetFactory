@@ -3,6 +3,7 @@ extends RefCounted
 ## planting sites. Keep water stamps at their exact sixteenth-metre roots.
 const REEDS := 17
 const SEDGE := 3
+const TRACK_GRASS := 10
 const PEBBLES := 15
 const SHINGLE := 12
 const Quarry := preload("quarry.gd")
@@ -16,6 +17,7 @@ var _lush:=false
 var _short_reeds:=false
 var _gravel:=false
 var _pit_reeds:=false
+var _marsh:=0
 var _stride:=PackedInt32Array()
 
 func bind(land,args)->void:
@@ -24,6 +26,11 @@ func bind(land,args)->void:
 	_short_reeds="--cp16-reed44" in args
 	_gravel="cp16-no-gravel" not in args
 	_pit_reeds="--cp16-no-pit-reeds" not in args and "old_reeds" not in args
+	_marsh=0
+	if _gravel and not _short_reeds and "old_reeds" not in args:
+		_marsh=3
+		for trial in [0,1,2,3]:
+			if "cp16-marsh-%d"%trial in args:_marsh=trial
 	_stride=PackedInt32Array([land.span.x,1,-land.span.x,-1])
 	_field.seed=3367
 	_field.frequency=.167
@@ -70,10 +77,13 @@ func _install(tile,props:Dictionary,swaps:Array,shore_only:bool,pit:bool)->void:
 		if not node is MultiMeshInstance3D or not node.multimesh:continue
 		var original:MultiMesh=node.multimesh
 		var kind:int=_land.flora.herbs.find(original.mesh)
+		if _marsh and pit and kind==TRACK_GRASS:
+			if not original.use_custom_data and not original.use_colors:patches[kind]=node
+			continue
 		if pit and (kind!=REEDS or original.use_colors):continue
 		if kind in [REEDS,SEDGE,PEBBLES,SHINGLE] and not original.use_custom_data:
 			patches[kind]=node
-	if not patches.has(SEDGE) and not patches.has(REEDS):return
+	if not patches.has(SEDGE) and not patches.has(REEDS) and not patches.has(TRACK_GRASS):return
 	for kind:int in patches:
 		var node:MultiMeshInstance3D=patches[kind]
 		var original:MultiMesh=node.multimesh
@@ -81,17 +91,27 @@ func _install(tile,props:Dictionary,swaps:Array,shore_only:bool,pit:bool)->void:
 		var retained:=rows.size()==original.instance_count
 		var out:Array[Transform3D]=[]
 		var colors:=PackedColorArray()
+		var fans:Array[Transform3D]=[]
+		var tints:=PackedColorArray()
 		var changed:=false
 		for i in original.instance_count:
 			var tr:Transform3D=rows[i] if retained else original.get_instance_transform(i)
 			var p:=tr.origin
 			var index:int=_land.index(p.x,p.z)
 			var surface:int=_land.land[index*3]
-			if pit:
-				if _pit_rush(out,colors,p,index,surface):
+			if kind==TRACK_GRASS:
+				if _haul_track(out,colors,tr,index,surface):
+					changed=true
+					continue
+			elif pit:
+				if _pit_rush(out,colors,p,index,surface,fans,tints):
 					changed=true
 					continue
 			elif (surface==3 or surface==5 or (surface==4 and kind==REEDS)) and is_nan(_land.deck[index]) and not _land.plot_index[index]:
+				if _marsh in [1,2] and surface!=4 and kind in [SEDGE,REEDS] and _stream_margin(index):
+					_marsh_plant(out,colors,p,kind==SEDGE,0.)
+					changed=true
+					continue
 				var strand:=_shore(index,surface==4) if _gravel else -1
 				if strand>=0 or not shore_only:
 					_bed(out,colors,kind,tr,index,surface==4,strand)
@@ -100,20 +120,36 @@ func _install(tile,props:Dictionary,swaps:Array,shore_only:bool,pit:bool)->void:
 			out.append(tr)
 			colors.append(Color.WHITE)
 		if not changed:continue
-		var mm:=MultiMesh.new()
-		mm.transform_format=MultiMesh.TRANSFORM_3D
-		mm.mesh=original.mesh
-		mm.use_colors=true
-		mm.instance_count=out.size()
-		for i in out.size():
-			mm.set_instance_transform(i,out[i])
-			mm.set_instance_color(i,colors[i])
+		var mm:=_colored_batch(original.mesh,out,colors)
+		if not fans.is_empty():
+			# Move existing roots to the spike-free companion mesh. One
+			# child at most per pit page, inheriting the source visibility.
+			var extra:=MultiMeshInstance3D.new()
+			extra.name="ShallowSedge"
+			extra.layers=node.layers
+			extra.visibility_range_end=node.visibility_range_end
+			extra.visibility_range_end_margin=node.visibility_range_end_margin
+			extra.cast_shadow=node.cast_shadow
+			extra.multimesh=_colored_batch(_land.flora.herbs[SEDGE],fans,tints)
+			node.add_child(extra)
+			swaps.append([extra,null,extra.multimesh,extra.cast_shadow,false])
 		# The new northern banks share their batches with bridge approaches
 		# and high cuts. Keep those pages' original shadow policy intact.
 		var plant:=not shore_only and (kind==REEDS or kind==SEDGE)
 		swaps.append([node,original,mm,node.cast_shadow,plant])
 		node.multimesh=mm
 		if plant:node.cast_shadow=_shadow
+
+func _colored_batch(mesh:Mesh,rows:Array[Transform3D],colors:PackedColorArray)->MultiMesh:
+	var mm:=MultiMesh.new()
+	mm.transform_format=MultiMesh.TRANSFORM_3D
+	mm.mesh=mesh
+	mm.use_colors=true
+	mm.instance_count=rows.size()
+	for i in rows.size():
+		mm.set_instance_transform(i,rows[i])
+		mm.set_instance_color(i,colors[i])
+	return mm
 
 # The flooded pit has a stone rim (15) between still water (4) and
 # damp sand (5). Trace the short shelf from either side, once per
@@ -144,7 +180,8 @@ func _slate_rim(index:int,immersed:bool)->bool:
 			elif kind!=5 or rock or immersed:break
 	return false
 
-func _pit_rush(rows:Array[Transform3D],colors:PackedColorArray,p:Vector3,index:int,surface:int)->bool:
+func _pit_rush(rows:Array[Transform3D],colors:PackedColorArray,p:Vector3,index:int,surface:int,
+		fans:Array[Transform3D],tints:PackedColorArray)->bool:
 	if surface!=4 and surface!=5:return false
 	if not Quarry.PIT.has_point(Vector2(p.x,p.z)) or _land.plot_index[index] or not is_nan(_land.deck[index]):return false
 	if absf(_land.top[index]-p.y)>.01:return false
@@ -158,6 +195,13 @@ func _pit_rush(rows:Array[Transform3D],colors:PackedColorArray,p:Vector3,index:i
 	var offset:=(Vector2(p.x,p.z)-Vector2(cell)-Vector2(.5,.5)).abs()
 	var limit:=(.45-maxf(offset.x,offset.y))/.476
 	if limit<.55:return false
+	if _marsh:
+		var bloom:=_marsh_growth(cell)
+		if _marsh==2 and bloom<.51:
+			_marsh_plant(fans,tints,p,true,depth,bloom)
+		else:
+			_marsh_plant(rows,colors,p,false,depth,bloom)
+		return true
 	var bits:=hash(cell)
 	var age:=float((bits>>10)&255)/255.
 	var size:=float((bits>>19)&255)/255.
@@ -171,6 +215,80 @@ func _pit_rush(rows:Array[Transform3D],colors:PackedColorArray,p:Vector3,index:i
 	var turn:=Basis(Vector3.UP,((bits>>27)&3)*PI*.5)
 	rows.append(Transform3D(turn.scaled_local(Vector3(spread,(depth+head)/1.345,spread)),p))
 	colors.append(Color(.66,.79,.76).lerp(Color(1.,.97,.87),.68*growth+.32*age))
+	return true
+
+# Root-scale variation over colonies that cross page boundaries.
+func _marsh_growth(cell:Vector2i)->float:
+	var point:=Vector2(cell)+Vector2(.5,.5)
+	var wave:=_field.get_noise_2d(point.x*1.36-46.,point.y*.95+112.)
+	var fine:=_field.get_noise_2d(point.x*.75+51.,point.y*1.86-32.)
+	var seed:=float((hash(cell)>>7)&255)/255.-.5
+	return smoothstep(-.20,.27,.72*wave+.35*fine+.27*seed)
+
+func _marsh_plant(rows:Array[Transform3D],colors:PackedColorArray,p:Vector3,fan:bool,depth:float,bloom:=-1.)->void:
+	var cell:=Vector2i(floori(p.x),floori(p.z))
+	if bloom<0.:bloom=_marsh_growth(cell)
+	var bits:=hash(cell)
+	var vigor:=float((bits>>17)&255)/255.
+	var age:=float(bits&255)/255.
+	var turn:=Basis(Vector3.UP,((bits>>27)&3)*PI*.5)
+	if depth==0.:
+		if bloom<(.12 if _marsh!=2 else .28) and age<.64:return
+		p=Vector3(cell.x+.5,p.y,cell.y+.5)+turn.x*((age-.5)*.285)+turn.z*((vigor-.5)*.245)
+	var offset:=(Vector2(p.x,p.z)-Vector2(cell)-Vector2(.5,.5)).abs()
+	var limit:=(.447-maxf(offset.x,offset.y))/.477
+	var spread:=minf(limit,.60+.29*bloom+.081*vigor)
+	var head:=lerpf(.48+.14*vigor,1.15+.29*age,bloom)
+	if fan:head=lerpf(.33+.11*vigor,.66+.16*age,bloom)
+	if depth==0.:head*=.81
+	var height:=(depth+head)/(.8927 if fan else 1.345)
+	rows.append(Transform3D(turn.scaled_local(Vector3(spread,height,spread*(.71+.29*vigor))),p))
+	var tint:=Color(.38,.615,.64).lerp(Color(.85,.89,.71),.77*bloom+.23*age)
+	if depth==0.:tint*=Color(.84,.88,.78)
+	colors.append(tint)
+
+# Follow only uninterrupted sand or mud to flowing water. Leave bridge
+# shoulders and planted ground alone even when the river runs below.
+func _stream_margin(index:int)->bool:
+	var width:=_stride[0]
+	if index<6*width or index>=_land.top.size()-6*width or index%width<6 or index%width>=width-6:return false
+	var land:PackedByteArray=_land.land
+	var deck:PackedFloat32Array=_land.deck
+	var current:=false
+	for dir in 8:
+		var step:=_stride[dir&3]
+		if dir>=4:step+=_stride[(dir+1)&3]
+		if not is_nan(deck[index+step]) or not is_nan(deck[index+step*2]):return false
+		if dir>=4:continue
+		var other:=index
+		for distance in 6:
+			other+=step
+			if not is_nan(deck[other]):return false
+			if _land.plot_index[other]:break
+			var kind:=land[other*3]
+			if kind==4:
+				var rise:float=_land.top[index]-_land.water_height[other]
+				if land[3*other+1]!=0 and rise>=-.05 and rise<=1.53:current=true
+				break
+			if kind!=3 and kind!=5:break
+	return current
+
+# Sparse grass between the ruts on the pit haul roads only.
+func _haul_track(rows:Array[Transform3D],colors:PackedColorArray,tr:Transform3D,index:int,surface:int)->bool:
+	if surface!=10 or _land.land[3*index+1]==0 or _land.plot_index[index] or not is_nan(_land.deck[index]):return false
+	var p:=tr.origin
+	if not Quarry.PIT.has_point(Vector2(p.x,p.z)) or absf(_land.top[index]-p.y)>.01:return false
+	var cell:=Vector2i(floori(p.x),floori(p.z))
+	var growth:=_marsh_growth(cell)
+	if growth<(.16 if _marsh==1 else .48):return true
+	if _marsh==3 and _field.get_noise_2d(p.x*.61,p.z*.61)<-.055:return true
+	var turn:=Basis(Vector3.UP,((hash(cell)>>27)&3)*PI*.5)
+	var delta:=(Vector2(p.x,p.z)-Vector2(cell)-Vector2(.5,.5)).clamp(Vector2(-.186,-.186),Vector2(.186,.186))
+	var width:=minf((.455-maxf(absf(delta.x),absf(delta.y)))/.49,.62+.22*growth)
+	var height:=(.45+.38*growth)*(.8 if _marsh>=2 else 1.)
+	var origin:=Vector3(cell.x+.5+delta.x,p.y,cell.y+.5+delta.y)
+	rows.append(Transform3D(turn.scaled_local(Vector3(width,height,width)),origin))
+	colors.append(Color(.73,.62,.53).lerp(Color(.78,.83,.64),growth))
 	return true
 
 # Find the nearest bank normal, constrained to the same shallow beach.
@@ -310,6 +428,10 @@ func clear()->void:
 	for page in _pages.values():
 		for row in page[2]:
 			if is_instance_valid(row[0]) and row[0].multimesh==row[2]:
+				if row[1]==null:
+					row[0].hide()
+					row[0].queue_free()
+					continue
 				row[0].multimesh=row[1]
 				row[0].cast_shadow=row[3]
 	_pages.clear()
