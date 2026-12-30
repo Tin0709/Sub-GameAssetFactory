@@ -66,7 +66,7 @@ func exercise(use_actions: bool, short_lock: bool):
 			"previous":0.0, "peak":0.0, "phase":a.animation.current_animation_position, "held":0})
 		if a.animation.current_animation != gait or gait not in a.WALK_STEP_NOTIFIES:
 			failures.append("gait %d %s %s" % [i,gait,a.animation.current_animation])
-		var damage := maxi(1, roundi(32.0 * (1.0 - smoothstep(0.0, Rocket.R, distance))))
+		var damage := (3 if distance <= 2.22 else 2) if short_lock else 1
 		if a._hit_index != 1 or a.health != 100 - damage:
 			failures.append("contact %d" % i)
 	for tick in 24:

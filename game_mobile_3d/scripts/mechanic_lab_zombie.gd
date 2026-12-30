@@ -950,16 +950,7 @@ func _step_actor(delta: float) -> void:
 		pushed = not _knockback.is_zero_approx()
 		travel = _integrate_knockback(delta)
 	if _graze_stride != Vector3.ZERO:
-		# Keep the incoming heading while controls are locked. Integrate
-		# just the part of the rising stride inside this physics step.
-		if is_on_floor() and not is_on_wall() and current_clip in WALK_STEP_NOTIFIES:
-			var end := maxf(0.0, BLAST_RESTART_TIME - _blast_restart_left - _knockback_control_left)
-			var span := minf(delta - controlled_time, end)
-			travel += _graze_stride * (span * (end - 0.5 * span) / (BLAST_RESTART_TIME * delta))
-		else:
-			_graze_stride = Vector3.ZERO
-		if _knockback_control_left <= 0.0:
-			_graze_stride = Vector3.ZERO
+		travel += _integrate_graze_stride(delta, controlled_time, current_clip)
 	if controlled_time > 0.000001:
 		# A survivor pushed into the next rank can be released before
 		# that rank moves. Keep breathing until a retry really advances.
@@ -1489,6 +1480,24 @@ func _resolve_blast_contacts() -> void:
 		_knockback = Vector3.ZERO
 	else:
 		_knockback_deceleration *= remaining / speed
+
+func _integrate_graze_stride(delta: float, controlled_time: float, clip: StringName) -> Vector3:
+	if not is_on_floor() or clip not in WALK_STEP_NOTIFIES:
+		_graze_stride = Vector3.ZERO
+		return Vector3.ZERO
+	# Preserve sliding along a peer or a wall without carrying into it.
+	if is_on_wall():
+		var normal := get_wall_normal().slide(Vector3.UP).normalized()
+		if _graze_stride.dot(normal) < 0.0:
+			_graze_stride = _graze_stride.slide(normal)
+	# Integrate only the locked part of this tick using the incoming
+	# heading. The pursuit ramp handles the remainder with live steering.
+	var elapsed := maxf(0.0, BLAST_RESTART_TIME - _blast_restart_left - _knockback_control_left)
+	var span := minf(delta - controlled_time, elapsed)
+	var stride := _graze_stride * (span * (elapsed - 0.5 * span) / (BLAST_RESTART_TIME * delta))
+	if _knockback_control_left <= 0.0:
+		_graze_stride = Vector3.ZERO
+	return stride
 
 func _integrate_knockback(delta: float) -> Vector3:
 	var speed := _knockback.length()
@@ -3474,7 +3483,7 @@ func take_hit(amount: int, direction: Vector3, launch_impulse: Vector2 = DEFAULT
 			# Preserve foot phase when pursuit resumes before an idle blend can finish.
 			if not blast_contact or _knockback_control_left >= LIVING_LOOP_BLEND:
 				_play_loop(IDLE)
-			elif is_instance_valid(_corpse_floor) and _target_aggressive and is_on_floor() and not is_on_wall():
+			elif is_instance_valid(_corpse_floor) and _target_aggressive and is_on_floor():
 				# A graze keeps the stride. Centre a linear speed recovery on
 				# control release, conserving lost travel on a straight chase.
 				# If hit time clips the ramp, its missing area is triangular.
