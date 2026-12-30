@@ -4,7 +4,7 @@ extends RefCounted
 const H=preload("household.gd")
 const Elm=preload("elm_interiors.gd")
 const SOURCE="../../world/cp14/ridge_interiors.gd::"
-const FAMILY={"Ridge-1":Vector3(3.644,0,-.814),"Ridge-2":Vector3(3.801,0,-2.121),"Ridge-4":Vector3(4.399,0,-1.072)}
+const FAMILY={"Ridge-1":Vector3(3.644,0,-.814),"Ridge-2":Vector3(3.801,0,-2.121),"Ridge-4":Vector3(3.865,0,-1.635)}
 
 static func enabled():
 	return "--prior-ridge" not in OS.get_cmdline_user_args()
@@ -210,12 +210,12 @@ static func _bishop(k):
 	# Play fortress on the landing side of the child's room, recognisable
 	# from above by its pennant and crenellations like the one outdoors.
 	k.layer="decor_up"
-	k.at(-1.917,k.H,.251-k.depth)
+	k.at(-2.008,k.H,.251-k.depth)
 	k.tag_item("fort_chest","Pháo đài đồ chơi","living","blocks","bishop",SOURCE+"_bishop","Phòng trẻ")
-	k.hit(0,.337,.298,1.378,.664,.526)
-	k.box(0,.06,.3,1.249,.118,.453,k.WALNUT,k.WOOD)
-	k.box(0,.378,.287,1.346,.53,.478,"496874",k.WOOD,.011)
-	k.box(0,.641,.286,1.382,.079,.526,k.HONEY,k.WOOD,.016)
+	k.hit(0,.337,.298,1.228,.664,.526)
+	k.box(0,.06,.3,1.154,.118,.453,k.WALNUT,k.WOOD)
+	k.box(0,.378,.287,1.198,.53,.478,"496874",k.WOOD,.011)
+	k.box(0,.641,.286,1.231,.079,.526,k.HONEY,k.WOOD,.016)
 	k.box(0,.402,.532,.223,.112,.035,"d4b46c",k.METAL)
 	k.box(0,.802,.322,.813,.249,.211,k.HONEY,k.WOOD)
 	k.box(0,.781,.438,.148,.196,.042,k.WALNUT,k.WOOD)
