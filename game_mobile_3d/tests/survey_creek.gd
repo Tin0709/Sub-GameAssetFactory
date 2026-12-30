@@ -30,6 +30,10 @@ func wait_for(n):
 func fix_frame():
 	if not adjust:return
 	w.camera.global_transform = pose
+	# The world tick computes roof fade for its normal gameplay arm.
+	# Feed the survey eye back after pulling the lens out for a 2x2 shot.
+	if view == "play" and scale > 1.:
+		w.street.plan.update_houses(w.street.player.showcase_display_position(), w.camera.global_position, true)
 	if view == "plan":
 		w.camera.set_orthogonal(23.*scale,.1,200.)
 	elif view == "back":
