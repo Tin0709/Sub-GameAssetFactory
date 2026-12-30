@@ -19,6 +19,7 @@ func on_focus(active:bool):
 
 # Share the gameplay phase-finish interface without loading another level.
 var look
+var daylight
 var presentation
 var grove=null
 var view_mode="gameplay"
@@ -73,6 +74,7 @@ var restore_culling=false
 var fly_fov=59.
 var meter=preload("valley_meter.gd").new()
 func _exit_tree():
+	if daylight:daylight.clear()
 	if restore_culling:get_viewport().use_occlusion_culling=false
 	if look:look.close()
 	meter.close()
@@ -99,6 +101,7 @@ func _ready():
 	RenderingServer.directional_shadow_atlas_set_size(4096,false)
 	RenderingServer.directional_soft_shadow_filter_set_quality(RenderingServer.SHADOW_QUALITY_SOFT_HIGH)
 	lighting.setup($WorldEnvironment,$Daylight)
+	if "--cp15-portable" in args:lighting.active=false
 	lighting.east_west="--east-west" in args
 	$Interface.add_child(panel)
 	add_child(street)
@@ -212,6 +215,10 @@ func _ready():
 	if compact:
 		DisplayServer.window_set_title("The Creek   ·   A Living Countryside   /   1996   ·   CP14")
 		preload("cp14/places.gd").setup(self,requested)
+	if mode=="World" and (compact or "--cp15" in args or "--cp15-portable" in args):
+		daylight=preload("daylight.gd").new()
+		daylight.enabled="--cp14-light" not in args
+		if look:look.air_filter=daylight.shape_air
 	ui()
 	var spawn=PLACES[initial]
 	teleport(spawn[0],spawn[1])
@@ -633,6 +640,7 @@ func sunpath():
 	set_hour(lighting.minutes)
 func set_hour(value):
 	var mins=int(value)
+	if daylight:daylight.clear()
 	lighting.set_minutes(mins)
 	street.lighting()
 	if lens_id>=3:camera.environment.fog_enabled=false
@@ -806,6 +814,11 @@ func command(code):
 			if lens_id==4:
 				atlas_zoom=1.
 				move_chart(Vector2.ZERO)
+		KEY_F9:
+			if daylight and lens_id==0:
+				daylight.enabled=not daylight.enabled
+				set_hour(lighting.minutes)
+				if dock:dock.refresh()
 		KEY_F7:
 			if mode=="World" and lens_id<3:
 				valley.flora.cycle_corn()
@@ -820,6 +833,7 @@ func command(code):
 				street.trail_light.enabled=not street.trail_light.enabled
 				street.trail_light.sync(lighting,street.walk_lighting())
 				if look and look.active:look.light_guide()
+				elif daylight and daylight.bound:set_hour(lighting.minutes)
 				tick=1.
 		KEY_H:$Interface.visible=not $Interface.visible
 		KEY_TAB:set_camera((lens_id+1)%5)
@@ -936,6 +950,7 @@ func _process(dt):
 		var requested_pitch=street.pitch
 		if not street.fixed_jade:street.pitch=quarry_lens(pos,dt)
 		street.frame_view()
+		if daylight:daylight.frame(self,dt)
 		street.pitch=requested_pitch
 		if lens_id==0 and not street.fixed_jade and "short_near" not in args:
 			# Watch the lower edge of the orthographic frame. An elevated

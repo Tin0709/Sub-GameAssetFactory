@@ -103,6 +103,7 @@ func flight_air(altitude:float)->float:
 	return shift
 
 func lighting()->void:
+	if lab.daylight:lab.daylight.clear()
 	if lab.look:lab.look.prepare()
 	super.lighting()
 	var mins=lab.lighting.minutes
@@ -216,6 +217,7 @@ func lighting()->void:
 	last_drop=-1.
 	lab.lighting.sun.directional_shadow_max_distance=132. if lens==2 else 58.
 	if lab.look:lab.look.sync()
+	if lab.daylight:lab.daylight.apply(lab)
 	# The finish can rotate the key light. Read its final axis only now.
 	var viewer=terrain.flora.viewer
 	if viewer and viewer.blades:

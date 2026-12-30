@@ -15,6 +15,7 @@ var _exposure_compositor:Compositor
 var level
 var _player_light
 var mist
+var air_filter:Callable
 var phase
 var forest_sky
 var horizon:MeshInstance3D
@@ -780,6 +781,7 @@ func update_fog(dt:=0.):
 			if settings.has("near_layer") and settings.near_layer.y>0.:
 				settings.near_layer.x=maxf(1.,settings.near_layer.x-3.3*level.mist_lift)
 				settings.near_layer.y+=level.mist_lift*(.0031+.76*settings.near_layer.y)
+		if air_filter.is_valid():air_filter.call(settings)
 		follow_sky=(sun_air.texture and row.has("sunlight") and row.sunlight[3]>0.) or settings.get("sky_scatter_source",Vector4.ZERO).w>0. or settings.get("canopy_scatter_occlusion",Vector2.ZERO).x>0.
 		mist.publish(settings,foot,row.base+plane-row.spawn_y,elapsed,true,row.radius*lamp_factor)
 	var live=canopy_live() and fog_on

@@ -287,6 +287,7 @@ func build_tools(parent,terrain):
 		fill(decorate(w.air_menu))
 		if w.grass_panel:
 			action(air_row,KEY_F6,"Mặt đất")
+	if w.daylight:action(line(scene),KEY_F9,"Ánh sáng · CP15")
 	var layer=line(scene)
 	action(layer,KEY_V,"Thiên nhiên")
 	action(layer,KEY_F7,"Mẫu ngô")
@@ -427,6 +428,9 @@ func refresh():
 	options[KEY_F].set_pressed_no_signal(w.lens_id==2)
 	options[KEY_M].set_pressed_no_signal(w.lens_id==4)
 	if not panels[1].visible:return
+	if options.has(KEY_F9):
+		options[KEY_F9].disabled=w.lens_id!=0 or (w.look and w.look.phase and not w.look.enabled)
+		options[KEY_F9].text="F9    ·    Ánh sáng    /    "+("B   CP15" if w.daylight.enabled else "A   Gốc")
 	if w.air_menu:w.air_menu.disabled=w.lens_id>=3
 	if options.has(KEY_F6):options[KEY_F6].disabled=w.lens_id>=3
 	options[KEY_F7].disabled=w.lens_id>=3 or not w.valley.flora.corn_mat
