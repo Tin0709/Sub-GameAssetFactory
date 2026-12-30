@@ -37,6 +37,8 @@ var _photo: Button
 var _preview: Panel
 var _picture: TextureRect
 var _caption: Label
+var _switch: Button
+var _early:=false
 var _cells: Array[Dictionary] = []
 var _selected := -1
 var _jade := -1
@@ -45,7 +47,7 @@ var _photos := ""
 
 func setup(review) -> void:
 	_world=review.w
-	_photos=ProjectSettings.globalize_path("res://").path_join("../../Survey20").simplify_path()
+	_photos=ProjectSettings.globalize_path("res://").path_join("../..").simplify_path()
 	name="VisualQualityMap"
 	mouse_force_pass_scroll_events=false
 	hide()
@@ -103,7 +105,8 @@ func setup(review) -> void:
 	_preview.add_theme_stylebox_override("panel",_skin(INK,13))
 	_sheet.add_child(_preview)
 	_preview.size=SHEET
-	_caption=_label(_preview,Rect2(22,8,680,40),"",17,MINT)
+	_caption=_label(_preview,Rect2(22,8,570,40),"",17,MINT)
+	_switch=_button(_preview,Rect2(610,11,146,34),"Ảnh trước",_swap_photo)
 	_button(_preview,Rect2(766,11,146,34),"Về bản đồ",_close_photo)
 	_picture=TextureRect.new()
 	_picture.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
@@ -195,7 +198,7 @@ func _index(coords: Vector2) -> int:
 func _load_cells(doc) -> void:
 	_cells.clear()
 	for i in TOTAL:
-		_cells.append({"at":_center(i),"status":"gray","note":"","surveyed":false})
+		_cells.append({"at":_center(i),"status":"gray","note":"","surveyed":false,"revision":20})
 	if doc is Dictionary and doc.get("cells") is Array:
 		for entry in doc.cells:
 			if not entry is Dictionary:continue
@@ -211,6 +214,9 @@ func _load_cells(doc) -> void:
 			cell.status=status
 			cell.note=note.strip_edges() if note is String else ""
 			cell.surveyed=shot is bool and shot
+			var rev=entry.get("pass",20)
+			if rev is float or rev is int:
+				if rev==int(rev) and rev>=20 and rev<=999:cell.revision=int(rev)
 			# A surveyed viewpoint may be offset to avoid a wall or water.
 			var x=entry.get("x")
 			var z=entry.get("z")
@@ -222,11 +228,13 @@ func _load_cells(doc) -> void:
 	var numbers:={}
 	for key in PALETTE:numbers[key]=0
 	var photos:=0
+	var revisited:=0
 	for cell in _cells:
 		numbers[cell.status]+=1
 		if cell.surveyed:photos+=1
+		if cell.revision>20:revisited+=1
 	for key in numbers:_counts[key].text=str(numbers[key])
-	_progress.text="Đã chụp   %d / %d        ·        Xem lượt đầu   %d / %d"%[photos,TOTAL,TOTAL-numbers.gray,TOTAL]
+	_progress.text="Đã chụp   %d / %d      ·      Đã xem   %d      ·      Chụp lại   %d"%[photos,TOTAL,TOTAL-numbers.gray,revisited]
 	_grid.queue_redraw()
 
 func _process(_dt) -> void:
@@ -262,18 +270,32 @@ func _travel() -> void:
 	_world.set_fixed_jade(true)
 	_world.teleport(at.x,at.y)
 
-func _image_path() -> String:
-	# Only open a local image with the selected cell's exact name.
-	return _photos.path_join(_key(_selected)+".jpg")
+func _image_path(early:=false) -> String:
+	var revision:=20 if early else int(_cells[_selected].revision)
+	var file:=_photos.path_join("Survey%d/%s.jpg"%[revision,_key(_selected)])
+	if revision!=20 and not FileAccess.file_exists(file):return _image_path(true)
+	return file
 
 func _open_photo() -> void:
+	_early=false
+	_switch.visible=_image_path()!=_image_path(true) and FileAccess.file_exists(_image_path(true))
+	_show_photo()
+
+func _swap_photo() -> void:
+	_early=not _early
+	_show_photo()
+
+func _show_photo() -> void:
 	var image:=Image.new()
-	if image.load(_image_path())!=OK:
+	var path:=_image_path(_early)
+	if image.load(path)!=OK:
 		_photo.disabled=true
 		_photo.tooltip_text="Không đọc được ảnh"
 		return
 	_picture.texture=ImageTexture.create_from_image(image)
-	_caption.text="Ảnh khảo sát    ·    "+_key(_selected)
+	_switch.text="Ảnh mới" if _early else "Ảnh trước"
+	var label:="Lượt đầu" if path==_image_path(true) else "Lượt chụp lại"
+	_caption.text="%s    ·    %s    ·    %s"%[_key(_selected),label,_cells[_selected].note.left(5)]
 	_preview.show()
 
 func _close_photo() -> void:
