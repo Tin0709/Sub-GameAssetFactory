@@ -556,9 +556,10 @@ func crossing_point(target: Zombie, tip: Vector3) -> Vector3:
     var a := FLIGHT_SPEED * FLIGHT_SPEED - speed_sq
     var b := offset.dot(velocity)
     var time := (b + sqrt(b * b + a * offset.length_squared())) / a
-    if time * FLIGHT_SPEED > FLIGHT_RANGE:
-        return Vector3.INF
-    var predicted := center + velocity * time
+    # The shoulder estimate can put the centre just beyond range even
+    # though the actual muzzle can reach the near face. Lead up to the
+    # fuse time and let the normal sweep and blast decide contact.
+    var predicted := center + velocity * minf(time, FLIGHT_RANGE / FLIGHT_SPEED)
     var space := get_world_3d().direct_space_state
     _cover_query.collision_mask = 1
     _cover_query.hit_from_inside = true
