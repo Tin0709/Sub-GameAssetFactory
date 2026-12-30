@@ -53,6 +53,9 @@ func exercise(order: Array) -> void:
 	var end := Vector3.ZERO
 	var deviation := 0.0
 	var clock_error := 0.0
+	var planted_ticks := 0
+	var false_starts := 0
+	var resumed := false
 	for f in 115:
 		if f == 10 or f == 13:
 			p.attack(f == 10)
@@ -77,12 +80,25 @@ func exercise(order: Array) -> void:
 				if i > 0:
 					var prev = actors[i-1]
 					gap = minf(gap, a.global_position.distance_to(prev.global_position) - a._live_capsule.radius - prev._live_capsule.radius)
+		var rear = actors[2]
+		if not resumed and rear._gait_requested and rear._knockback_control_left <= 0.0 and rear._knockback == Vector3.ZERO:
+			if rear.is_on_wall() and rear.get_real_velocity().length_squared() < 0.0001:
+				planted_ticks += 1
+				if rear.animation.current_animation in rear.WALK_STEP_NOTIFIES:
+					false_starts += 1
+			elif rear.get_real_velocity().length_squared() > 0.25:
+				resumed = true
+				if rear.animation.current_animation not in rear.WALK_STEP_NOTIFIES:
+					failures.append(["late gait", order])
 		if f - hit < 24:
 			if reference.size() == f - hit:
 				reference.append(end)
 			else:
 				deviation = maxf(deviation, end.distance_to(reference[f - hit]))
 	print("COLUMN ", [order, hit, peak, gap, budget, end, deviation, clock_error])
+	print("REAR ", [order, planted_ticks, false_starts, resumed])
+	if planted_ticks < 1 or false_starts > 0 or not resumed:
+		failures.append(["rear gait", order, planted_ticks, false_starts, resumed])
 	if hit < 0 or gap < -0.002 or peak.x + peak.y + peak.z > budget + 0.03:
 		failures.append(["impact or excess travel", order])
 	if deviation > 0.002 or clock_error > 0.0001 or not group._blast_order.is_empty():
