@@ -24,11 +24,15 @@ var _terrain
 var _pages := {}
 var _rushes: MultiMeshInstance3D
 var _enabled := false
+var _banks
 
 func bind(w):
 	if not w.compact or w.mode!="World" or is_instance_valid(_rushes):return
 	if w.valley.flora.herbs.size()<=GRIT or not w.valley.flora.herbs[RUSH]:return
 	_terrain=w.valley
+	if "--cp16-old-bank" not in w.args:
+		_banks=preload("riparian.gd").new()
+		_banks.bind(_terrain,w.args)
 	# Separate only this band of sedge so that it can cast directional
 	# shadows without enabling them on two full 50 m tiles of ground cover.
 	_rushes=MultiMeshInstance3D.new()
@@ -45,6 +49,7 @@ func set_enabled(on:bool):
 	if on:
 		_refresh()
 		return
+	if _banks:_banks.clear()
 	for page in _pages.values():
 		for row in page:
 			if is_instance_valid(row[0]) and row[0].multimesh==row[2]:
@@ -60,9 +65,11 @@ func frame(w):
 	var shade:=clock>=5.8 and clock<19.25
 	var mode:=GeometryInstance3D.SHADOW_CASTING_SETTING_ON if shade else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	if _rushes.cast_shadow!=mode:_rushes.cast_shadow=mode
+	if _banks:_banks.frame(mode,PAGES)
 
 func clear():
 	set_enabled(false)
+	_banks=null
 	if is_instance_valid(_rushes):_rushes.queue_free()
 	_rushes=null
 	_terrain=null

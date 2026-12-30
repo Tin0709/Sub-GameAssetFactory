@@ -1,7 +1,8 @@
 extends RefCounted
 ## Optional CP16 water response on the existing terrain materials.
 ## No replacement shader, reflection viewport or changes to light ownership.
-const PARAMETERS = [&"cp16_water", &"cp16_falls", &"cp16_span", &"cp16_axis", &"cp16_head", &"cp16_guide"]
+const PARAMETERS = [&"cp16_water", &"cp16_falls", &"cp16_current", &"cp16_stream_shade",
+		&"cp16_span", &"cp16_axis", &"cp16_head", &"cp16_guide"]
 # Endpoints and half extents of the two landings in cp14/landmarks.gd.
 const LANDINGS = {Vector2(-289., 393.): Vector2(3.4, 1.305),
 		Vector2(425., 282.): Vector2(2.8, 1.56)}
@@ -45,6 +46,8 @@ func set_enabled(on: bool) -> void:
 				_original[mat][key] = mat.get_shader_parameter(key)
 			mat.set_shader_parameter(&"cp16_water",true)
 			mat.set_shader_parameter(&"cp16_falls",_world.compact and "--cp16-dryfall" not in _world.args)
+			mat.set_shader_parameter(&"cp16_current",_world.compact and "--cp16-old-current" not in _world.args)
+			mat.set_shader_parameter(&"cp16_stream_shade",_world.compact and "--cp16-reed44" not in _world.args)
 		frame(_world)
 	else:
 		for mat in _original:

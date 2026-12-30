@@ -3,6 +3,8 @@
 #ifdef BRUSH
 uniform bool cp16_water = false;
 uniform bool cp16_falls = false;
+uniform bool cp16_current = false;
+uniform bool cp16_stream_shade = false;
 uniform vec4 cp16_span = vec4(0.); // center xz, half width and length
 uniform vec4 cp16_axis = vec4(0.); // unit direction xz, deck level, post spacing
 uniform vec2 cp16_head = vec2(0.); // landing half extents
@@ -27,6 +29,9 @@ void cp16_cataract(vec3 point, vec3 face, bool cascade, int reach, float clock,
         float plume = .12+.55*rush+.25*lace+.16*froth;
         float cover = smoothstep(.08,.86,impact+.23*(rush-.5)+.15*(lace-.5));
         float gain = reach==1 ? .08+.67*rush : mix(.14,plume,cover);
+        // Pool foam gathers at a few intersecting streams. Keep the
+        // crest discontinuous along equal-height stair-step runs.
+        if (cp16_current) gain *= .35+.65*smoothstep(.17,.77,rush+.17*air);
         foam *= mix(1.,gain,smoothstep(0.,.17,impact));
         foam = min(foam,.93);
         return;
@@ -53,6 +58,13 @@ void cp16_cataract(vec3 point, vec3 face, bool cascade, int reach, float clock,
     dye = mix(vec3(.106,.201,.262),vec3(.238,.387,.425),.58*veil+.42*rush);
     foam *= 1.-ledge*(1.-toe)*(.78-.42*rush);
     dye = mix(dye,vec3(.207,.38,.431)+.04*veil,ledge*.78);
+    if (cp16_current) {
+        // Low riffles are only half a metre tall. Avoid a continuous
+        // bright cyan step at the top, especially under cool skylight.
+        vec3 wisp = mix(vec3(.172,.254,.281),vec3(.243,.365,.378),veil);
+        dye = mix(dye,wisp,ledge*(.92-.31*rush));
+        foam *= 1.-ledge*(.65-.45*rush);
+    }
 #endif
 }
 
@@ -128,6 +140,48 @@ void cp16_water_light(vec3 point, vec3 eye, float broad, float grain, float ripp
     float ring;
     vec3 view = normalize(eye);
     float roof = cp16_shelter(point,view,vec2(mark.y,ripple),grain,ring);
+#ifdef HOMESTEAD
+    if (cp16_current && day>.02 && night<.95) {
+        // A moving reach has a nonzero flow byte. Keep lake, pier,
+        // boot rings and existing whitewater in their original range.
+        vec2 center = floor(point.xz)+.5;
+        float flow = textureLod(survey,(center-domain.xy)/domain.zw,0.).g;
+        if (flow>.002) {
+            float live = (1.-night)*fine*(1.-smoothstep(.11,.38,foam));
+            float bank = 0.;
+            if (shallow>.14) {
+                vec2 delta = point.xz-center;
+                vec2 edge = .5-abs(delta);
+                float d = min(shore_distance(center,vec2(sign(delta.x),0.),edge.x),
+                              shore_distance(center,vec2(0.,sign(delta.y)),edge.y));
+                bank = (1.-smoothstep(.03,.18,d))*smoothstep(.14,.51,shallow);
+            }
+            // Use the same moving ripple that lights the coarse bed.
+            // Keep occasional glints but break up the regular white tiles.
+            float spray_mark = smoothstep(.245,.43,ripple+.056*grain);
+            float pace = smoothstep(-.12,.26,mark.x+.36*wave.x+.12*grain);
+            float silt = spray_mark*shallow*live*(1.-.78*pace);
+            dye = max(vec3(.018),dye-silt*vec3(.089,.132,.137));
+            vec3 mud = mix(vec3(.296,.278,.229),vec3(.221,.304,.313),cloud);
+            dye = mix(dye,mud,bank*live*(.91-.22*pace));
+            dye *= mix(vec3(1.),vec3(1.14,1.,.913),live*column);
+            light *= 1.-live*(.43*bank+.19*low_sun*column);
+            if (cp16_stream_shade && sky_block>0. && sun_axis.y<.62) {
+                // Low sun strikes the river through holes in the canopy.
+                // Sample the existing 4 m crown map up-sun at two heights.
+                // Trade some direct bed colour for diffuse fill, without
+                // cutting into reflected sky, foam, or the deck shadow.
+                vec2 stream_cast = sun_axis.xz/max(.28,sun_axis.y);
+                float stream_near = textureLod(thicket,(point.xz+stream_cast*3.9-domain.xy)/domain.zw,0.).b;
+                float stream_far = textureLod(thicket,(point.xz+stream_cast*7.5-domain.xy)/domain.zw,0.).b;
+                float stream_dapple = smoothstep(.035,.31,max(stream_near,stream_far));
+                stream_dapple *= live*day*(1.-roof)*(1.-smoothstep(.36,.62,sun_axis.y));
+                light += stream_dapple*dye*dye*vec3(.042,.056,.067);
+                dye *= 1.-.29*stream_dapple;
+            }
+        }
+    }
+#endif
     float reflectance = clamp(dot(dye,vec3(.23,.63,.14))/.274,.3,1.25);
     // Reduce the green diffuse return under the amber guide with depth,
     // leaving foam and shallow silt more responsive than deep water.
