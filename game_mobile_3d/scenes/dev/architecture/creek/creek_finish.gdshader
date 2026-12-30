@@ -343,21 +343,6 @@ void fragment(){
 					float rank=threshold(FRAGCOORD.xy);
 					float high=smoothstep(1.1,3.43,rel.z);
 					float covered=cp16_entry_end.y;
-					if(cp16_bay>=24 && p.y>2.54){
-						// Fold the near eave outward along its projected
-						// normal. Keep low rails and jambs under the lip.
-						vec2 face=cp16_entry_eave.xy;
-						vec2 pitch=vec2(face.y,-face.x);
-						float retreat=dot(delta.xy,face);
-						float width=abs(dot(delta.xy,pitch));
-						float fascia=spec.w>=2. ? 1. : smoothstep(2.58,3.17,p.y);
-						float shown=cp16_entry_end.y*smoothstep(.16,.54,rel.z);
-						float span=cp16_bay==24 ? 1.59 : 2.42;
-						float trim=max(width-.18*retreat-span,-retreat-(cp16_bay==24 ? .86 : 1.41));
-						trim=max(trim,width*.64-retreat*.56-span-.14);
-						float pane=1.-smoothstep(-.09,.18,trim);
-						if(rank<fascia*pane*shown)discard;
-					}
 					// Open out to the overhang when it crosses the sightline.
 					// Do not extend down the intact slope under the feet.
 					float opening=0.;
@@ -425,7 +410,7 @@ void fragment(){
 							float edge=abs(dot(rel.xy,vec2(cp16_entry_eave.y,-cp16_entry_eave.x)));
 							d=mix(d,max(edge,abs(dot(rel.xy,cp16_entry_eave.xy))),opening*.82);
 						}
-						if(cp16_bay>=6 && cp16_bay<18 && cp16_entry_end.y>0. && p.y>1.81){
+						if(cp16_bay>=6 && cp16_bay!=18 && cp16_entry_end.y>0. && p.y>1.81){
 							// A view through the street-facing eave should include
 							// a patch of the approach, not just a body outline.
 							float room=high*cp16_entry_end.y*smoothstep(1.81,2.55,p.y);

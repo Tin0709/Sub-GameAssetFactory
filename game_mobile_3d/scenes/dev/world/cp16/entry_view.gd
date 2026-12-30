@@ -55,7 +55,8 @@ func bind(w) -> void:
 			_aperture=trial
 			_hall_pane=0
 	if _aperture==18 and _hall_pane==1 and "cp16-early-roof" not in w.args:
-		for trial in [1,2,3,4,5,6]:
+		_door_study=7
+		for trial in [0,1,2,5,6]:
 			if "cp16-door-study-%d"%trial in w.args:_door_study=trial
 		# The existing hall switch belongs only to SV-T. Reuse its normal
 		# on/off and teardown path. Keep the original pane on demand.
@@ -234,16 +235,16 @@ func frame(w) -> void:
 			var shade:=smoothstep(-.5,.88,lip.z)
 			var cross:=across*smoothstep(.0,.82,-side_gap)*smoothstep(.0,.52,gap)
 			if _door_study>=5:
-				drip=Vector4(lip.x,lip.y,-1. if _door_study==5 else 1.,cross*smoothstep(-1.48,.18,lip.z))
+				# Wide service aprons can expose both supports as a unit.
+				# Keep the shorter notch for domestic porches and marquees.
+				var broad:=_door_study==5 or (_door_study==7 and (hall or (porch<=.1 and not _bays.has(u))))
+				drip=Vector4(lip.x,lip.y,-1. if broad else 1.,cross*smoothstep(-1.48,.18,lip.z))
 			else:
 				out=out.lerp(Vector2(lip.x,lip.y),cross).normalized()
 				# The material stretches the opening by 1.48 in this plane.
 				reach=lerpf(reach,clampf((lip.z+.28)/1.48,0.,2.48),cross)
 				covered=lerpf(covered,shade*.92,cross)
 				study_lens=11 if _door_study==1 else 10
-				if _door_study>=3:
-					study_lens=21+_door_study
-					covered=cross*smoothstep(-1.34,.15,lip.z)
 		var eave:=Vector4(out.x,out.y,reach,hold)
 		var a:=Vector4(start.x,start.y,start.z,depth)
 		var z:=Vector4(foot.x,covered,foot.z,amount*(1.-across) if front else 0.)
