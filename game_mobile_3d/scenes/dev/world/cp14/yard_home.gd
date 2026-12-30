@@ -1,6 +1,7 @@
 extends "../homestead.gd"
 const Outdoor=preload("../backyard.gd")
 # Snap inherited yard placements before generating geometry, shadows and hits.
+const Park=preload("park_interiors.gd")
 const Elm=preload("elm_interiors.gd")
 const Laurel=preload("laurel_interiors.gd")
 var prior_trim="--prior-trim" in OS.get_cmdline_user_args()
@@ -24,8 +25,10 @@ func dining()->void:
 		frame.origin=Vector3(3.327,0.,-.887)
 	var extra=address in Elm.FAMILY and Elm.enabled()
 	if extra:Elm.set_table(self)
+	var with_kids=address in Park.CHILDREN and Park.enabled()
+	if with_kids:frame.origin=Vector3(3.87,0.,-1.704) if address=="Park-1" else Vector3(3.381,0.,-2.591)
 	super.dining()
-	if extra:Laurel.add_place(self,address,spec[11],spec[12])
+	if extra or with_kids:Laurel.add_place(self,address,spec[11],spec[12])
 	if family_table:Laurel.add_place(self)
 	frame=old
 
@@ -121,6 +124,8 @@ func fit():
 		Laurel.fit(self)
 	elif address.begins_with("Elm-"):
 		Elm.fit(self)
+	elif address.begins_with("Park-") or address.begins_with("Six-"):
+		Park.fit(self)
 
 func quilt(x,z,w,d,c,trim)->void:
 	if "--prior-rug" in OS.get_cmdline_user_args():super.quilt(x,z,w,d,c,trim)
