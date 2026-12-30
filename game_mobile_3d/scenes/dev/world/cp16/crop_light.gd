@@ -221,54 +221,53 @@ func _stubble(mat: Material) -> ArrayMesh:
 	mesh.surface_set_material(0,mat)
 	return mesh
 
-# A loose fan with a folded crown. Both ends run into the ground, so
-# overlapping fans can part at a terrace without showing a cut cylinder.
+# A broad raked fold with a shallow spread of straw on the soil. Both
+# shoulders are part of the same surface as the crest. The long, low
+# tails overlap on level ground and disappear into the bed at a step.
 # UV.x = 5/16 selects CP14's still, cloud-lit straw on the leaf material.
 func _raked_hay(mat: Material) -> ArrayMesh:
 	var points := PackedVector3Array([
-		Vector3(-.44,-.018,-.17), Vector3(-.63,-.01,-.12), Vector3(-.49,-.01,.08), Vector3(-.51,-.018,.23),
-		Vector3(-.31,-.02,-.42), Vector3(-.23,.146,-.11), Vector3(-.27,.09,.13), Vector3(-.19,-.02,.31),
-		Vector3(.06,-.02,-.36), Vector3(.02,.23,-.16), Vector3(-.04,.273,.058), Vector3(-.03,-.02,.47),
-		Vector3(.23,-.02,-.29), Vector3(.27,.104,.01), Vector3(.33,.161,.15), Vector3(.29,-.02,.39),
-		Vector3(.41,-.02,-.19), Vector3(.55,-.01,-.07), Vector3(.63,-.01,.19), Vector3(.46,-.02,.31),
-		# Loose handfuls caught in the skirt, attached at one end.
-		Vector3(-.30,.068,-.23), Vector3(-.17,.114,-.24), Vector3(-.10,-.008,-.59),
-		Vector3(.10,.122,-.12), Vector3(.24,.09,-.09), Vector3(.41,-.006,-.39),
-		Vector3(.04,.142,.19), Vector3(.19,.112,.20), Vector3(.24,-.008,.57),
-		Vector3(-.14,.166,.14), Vector3(.03,.19,.21), Vector3(-.25,-.009,.46)
+		Vector3(-.50,-.012,-.34), Vector3(-.54,-.008,-.25), Vector3(-.67,-.006,-.13),
+		Vector3(-.59,-.006,.105), Vector3(-.55,-.008,.17), Vector3(-.48,-.012,.28),
+		Vector3(-.36,-.012,-.42), Vector3(-.41,.035,-.32), Vector3(-.37,.136,-.095),
+		Vector3(-.42,.151,.095), Vector3(-.41,.043,.233), Vector3(-.31,-.012,.388),
+		Vector3(.10,-.012,-.48), Vector3(-.04,.024,-.276), Vector3(.01,.23,-.147),
+		Vector3(-.07,.202,.034), Vector3(.062,.049,.307), Vector3(.00,-.012,.431),
+		Vector3(.36,-.012,-.381), Vector3(.34,.022,-.319), Vector3(.42,.139,-.064),
+		Vector3(.375,.181,.137), Vector3(.43,.052,.32), Vector3(.34,-.012,.42),
+		Vector3(.49,-.012,-.22), Vector3(.54,-.008,-.171), Vector3(.61,-.006,-.02),
+		Vector3(.65,-.006,.164), Vector3(.56,-.008,.273), Vector3(.52,-.012,.32)
 	])
 	var mesh := ArrayMesh.new()
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var base := Color("a48240").srgb_to_linear()
-	var crest := Color("f1cd78").srgb_to_linear()
+	var base := Color("ab8847").srgb_to_linear()
+	var crest := Color("edc875").srgb_to_linear()
+	var slope := PackedFloat32Array([-.16,-.48,-.21,.14,.47,.19])
 	for i in points.size():
 		var p := points[i]
-		var steep := -.51 if p.z<0. else .51
-		if i<20: steep = [-.72,-.19,.14,.64][i%4]
-		var grade := smoothstep(-.035,.265,p.y)
-		if i>=20: grade = .24 if p.y<0. else (.81 if i<26 else .67)
-		st.set_color(base.lerp(crest,grade))
-		st.set_normal(Vector3(.38*p.x,1.,steep).normalized())
+		st.set_color(base.lerp(crest,smoothstep(-.066,.218,p.y)))
+		st.set_normal(Vector3(.26*p.x,1.,slope[i%6]).normalized())
 		st.set_uv(Vector2(.3125,0.))
 		st.add_vertex(p)
 	var lod := PackedInt32Array()
 	for step: int in [1,2]:
+		var ribs := [0,1,2,3,4,5] if step==1 else [0,2,3,5]
 		for ring in range(0,4,step):
-			for j in 3:
-				var a := ring*4+j
-				var b := a+step*4
-				for index in [a,b,a+1,a+1,b,b+1]:
+			for j in ribs.size()-1:
+				var a: int = ring*6+ribs[j]
+				var b: int = ring*6+ribs[j+1]
+				var stride := step*6
+				for index in [a,a+stride,b,b,a+stride,b+stride]:
 					if step==1: st.add_index(index)
 					else: lod.append(index)
-	for i in range(20,points.size()): st.add_index(i)
 	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,st.commit_to_arrays(),[],{.059:lod})
 	mesh.surface_set_material(0,mat)
 	return mesh
 
-# Every tip lies within |x| <= .63, |z| <= .59 and |x|+|z| <= .82.
-# Project that clipped rectangle. Pull toward the level side before
-# shortening a fan, so a single loose tip cannot pinch the whole row.
+# All shoulders lie within |x| <= .67, |z| <= .48 and |x|+|z| <= .84.
+# Project that clipped rectangle and pull toward the level side before
+# shortening a fold at the field edge.
 func _rake(source: PackedFloat32Array, feet: Dictionary) -> PackedFloat32Array:
 	var data := source.duplicate()
 	var land = _field.terrain
@@ -287,10 +286,10 @@ func _rake(source: PackedFloat32Array, feet: Dictionary) -> PackedFloat32Array:
 		var foot := 0.
 		if feet.has(tile): foot = 1.-smoothstep(.64,1.91,root.distance_to(feet[tile]))
 		var amount := gather*(1.-.86*foot)
-		var move := cross_row*(.48*sweep+.24*(tuft-.5))+along*(seed-.5)*.24
-		along *= .56+.54*amount+.19*tuft
-		cross_row *= .61+.44*gather+.32*seed+.16*foot
-		var radius := (along.abs()*.63+cross_row.abs()*.19).max(along.abs()*.23+cross_row.abs()*.59)
+		var move := cross_row*(.41*sweep+.126*(tuft-.5))+along*(seed-.5)*.118
+		along *= 1.09+.135*amount+.156*tuft
+		cross_row *= .58+.41*gather+.21*seed+.17*foot
+		var radius := (along.abs()*.67+cross_row.abs()*.17).max(along.abs()*.36+cross_row.abs()*.48)
 		var center := Vector2(tile)+Vector2(.5,.5)
 		var local := (root+move-center).clampf(-.485,.485)
 		var lo := Vector2(-1.49,-1.49)
@@ -319,7 +318,7 @@ func _rake(source: PackedFloat32Array, feet: Dictionary) -> PackedFloat32Array:
 		data[i+10] = cross_row.y*scale
 		data[i+3] = center.x+local.x
 		data[i+11] = center.y+local.y
-		data[i+5] *= (.12+.102*tuft+amount*(.61+.34*seed))*fit
+		data[i+5] *= (.21+.11*tuft+amount*(.58+.27*seed))*fit
 	return data
 
 # The raked swath is 1.068 x .795 m in local space. Project that footprint

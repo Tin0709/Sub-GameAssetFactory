@@ -68,13 +68,13 @@ bool behind_crown(vec3 site,vec3 hero_at,mat3 camera_axes,vec2 pixel,float stren
     vec3 delta=site-hero_at;
     if(cp16_window==0)return behind_plant(delta,camera_axes,pixel,strength,1.);
     vec3 foot=camera_axes*delta;
-    if(foot.z<=-.018 || abs(foot.x)>6.)return false;
+    if(foot.z<=-.018 || abs(foot.x)>(cp16_window>=10?8.75:6.))return false;
     vec3 spine=camera_axes*vec3(0.,1.72,0.);
     vec2 up=normalize(spine.xy+vec2(.00001));
     float torso=clamp(dot(foot.xy,spine.xy)/max(.001,dot(spine.xy,spine.xy)),.07,.94);
     foot-=spine*torso;
     float limb=length(foot.xy*vec2(.95,1.));
-    if(limb>5.75 || foot.z<=-.018)return false;
+    if(limb>(cp16_window>=10?11.:5.75) || foot.z<=-.018)return false;
     float front=smoothstep(-.018,.34,foot.z)*strength;
     if(limb<.39 && front>=1.)return true;
     vec2 anchor=(camera_axes*site).xy;
@@ -123,103 +123,52 @@ bool behind_crown(vec3 site,vec3 hero_at,mat3 camera_axes,vec2 pixel,float stren
     // A canopy over the path can enclose the entire visible silhouette.
     // Clear the occluding tree by its projected stem instead of drilling
     // concentric holes through independent leaves. Keep the foot of the stem.
-    if(cp16_window>=2 && tree_height>1.5){
+    if(cp16_window>=8 && tree_height>1.5){
         vec3 base=camera_axes*(root-hero_at);
-        float half_h=tree_height/1.72;
-        vec3 peak=base+spine*half_h;
         float sx=abs(dot(base.xy-motion*.43,tangent));
-        float reach_axis=dot(peak.xy,up);
+        float top=dot(base.xy+spine.xy*(tree_height/1.72),up);
         float radius=clamp(.23*tree_height,.57,2.6);
-        float left=smoothstep(.08,1.18,back+.27*radius);
-        float high=smoothstep(-1.2,.62,reach_axis+.42*radius);
-        float clear=left*high*(1.-smoothstep(.57+.45*radius,1.55+.62*radius,sx));
-        float trunk=site.y-root.y;
-        float retain=smoothstep(.72,1.7,trunk);
-        if(cp16_window>=4){
-            // Keep foreground trees which only brush the edges of the view.
-            // Resolve the higher crowns as a unit. Lower trunks stay in the
-            // world and continue to indicate the physical obstruction.
-            float overlap=min(reach_axis+.44*radius,back+.31*radius);
-            float gap_y=max(.0,.35-overlap);
-            float gap_x=max(.0,sx-.52*radius);
-            float margin=length(vec2(gap_x,gap_y));
-            float overlap_factor=(1.-smoothstep(.76,1.55,margin))*smoothstep(.08,.72,back);
-            float root_bias=smoothstep(.10,.89,trunk);
-            float aligned=(1.-smoothstep(.14,.83,margin))*smoothstep(.14,.58,back);
-            float near_stem=smoothstep(.52,.94,aligned);
-            float root_fade=mix(smoothstep(.50,1.19,trunk),root_bias,near_stem);
-            float gate=smoothstep(.18,.88,overlap_factor);
-            if(cp16_window>=6){
-                float grove=smoothstep(.04,.68,cp16_understory);
-                float crown_cross=1.-smoothstep(.03,.83,margin);
-                float standalone=1.-smoothstep(.97,2.18,shape+.72*break_up);
-                float core=max(1.-smoothstep(.4,.62,limb),near_path*.92);
-                float local=max(core,standalone*smoothstep(.3,.89,weight));
-                float pole=(1.-smoothstep(.24,.65,sx))*smoothstep(.72,2.30,back);
-                float bias=smoothstep(3.24,6.68,tree_height);
-                float clear_trail=grove;
-                if(cp16_window==7){
-                    clear_trail=max(grove,bias*max(pole,crown_cross*.65));
-                    local=max(core,smoothstep(.3,.84,weight)*standalone);
-                }
-                float strength_cut=smoothstep(.15,.87,gate)*root_fade;
-                float avoid=max(smoothstep(.31,.74,weight),strength_cut);
-                weight=mix(local,avoid,clear_trail);
-                if(cp16_window>=8){
-                    // Test the footprint of this crown against the stem of
-                    // the projected path. A tree on an intervening slope
-                    // can hide the entire trail even far below the eye.
-                    float group=smoothstep(.03,.52,cp16_understory);
-                    float tall_scope=smoothstep(7.0,13.0,tree_height);
-                    float behind=1.-smoothstep(-.83,.37,-reach_axis);
-                    float inside=1.-smoothstep(.12,.65,sx);
-                    float buried=inside*behind*smoothstep(.72,1.53,back);
-                    float embrace=max(group,buried);
-                    float extent=mix(.45,.82,tall_scope);
-                    float hid=length(vec2(max(.0,sx-radius*extent),gap_y));
-                    float focus=(1.-smoothstep(.86,1.73,hid))*smoothstep(.23,.97,back);
-                    float ease=smoothstep(.11,.85,focus);
-                    float hill=smoothstep(.27,.76,weight);
-                    float footpath=1.-smoothstep(.68,1.54,shape+.59*break_up);
-                    float branch=max(core,footpath*smoothstep(.38,.82,weight));
-                    if(cp16_window==8){
-                        weight=mix(branch,max(hill,ease*root_fade),embrace);
-                    }else{
-                        // When a sliver of the canopy covers the path, let
-                        // its near side frame the view. Keep the outer side.
-                        float soft=1.-smoothstep(1.,2.47,abs(lateral)+blade*.62);
-                        float along_path=1.-smoothstep(2.14,3.86,abs(along)+blade);
-                        float portal=soft*along_path*smoothstep(.65,2.48,foot.z);
-                        float sweep=max(ease*root_fade,smoothstep(.27,.71,portal));
-                        weight=mix(branch,max(sweep,hill),embrace);
-                    }
-                }
-            }else if(cp16_window==4){
-                weight=max(gate*root_fade,smoothstep(.36,.66,weight));
-            }else{
-                // Screen-space grain stays in narrow bands along the natural
-                // silhouette of each leaf group rather than filling its centre.
-                float card=cp16_cluster(floor(site.xz*1.52)+floor(site.y*1.6));
-                float roll=(card-.5)*.37+(patch-.5)*.23;
-                float rise=smoothstep(.05,1.,trunk+.6*roll);
-                float amount=(.97-.27*margin+roll*.43)*gate;
-                float w=smoothstep(.57,.82,weight+.32*roll);
-                weight=max(w,smoothstep(.26,.68,amount)*rise);
+        float group=smoothstep(.03,.52,cp16_understory);
+        float isolated=(1.-smoothstep(.12,.65,sx))*smoothstep(.72,1.53,back)*smoothstep(-.37,.83,top);
+        float mask=max(group,isolated);
+        float extent=mix(.45,.82,smoothstep(7.,13.,tree_height));
+        float vertical=max(.0,.35-min(top+.44*radius,back+.31*radius));
+        float margin=length(vec2(max(.0,sx-radius*extent),vertical));
+        float focus=(1.-smoothstep(.86,1.73,margin))*smoothstep(.23,.97,back);
+        float body=smoothstep(.11,.85,focus);
+        float root_height=site.y-root.y;
+        float root_fade=smoothstep(.17,.92,root_height);
+        float hill=smoothstep(.27,.76,weight);
+        float footpath=1.-smoothstep(.68,1.54,shape+.59*break_up);
+        float core=max(1.-smoothstep(.4,.62,limb),near_path*.92);
+        float branch=max(core,footpath*smoothstep(.38,.82,weight));
+        if(cp16_window>=10){
+            // Preserve the outside half of a tree which borders a narrow
+            // path, and retire the entire tip when the stem itself overlaps.
+            float border=smoothstep(1.26,2.28,sx);
+            float by=abs(lateral+.13*motion.x);
+            float archway=by+.13*abs(along)+blade*.72;
+            float edge_span=1.-smoothstep(1.61,2.48,archway);
+            float sweeping=smoothstep(.55,2.37,foot.z);
+            float lower=1.-smoothstep(1.84,3.53,-along+.34*blade);
+            float near_gate=edge_span*lower*sweeping;
+            float trim=mix(1.,edge_span,border);
+            float exposed=max(min(body,trim),near_gate);
+            float toes=mix(.42,1.31,smoothstep(1.9,4.,back));
+            root_fade=smoothstep(.13,toes,root_height);
+            if(cp16_window==11){
+                float taper=smoothstep(.96,2.6,abs(drift));
+                float keep_side=smoothstep(.5,1.27,by+.25*blade);
+                float cut=mix(.61,1.94,taper);
+                float soften=1.-smoothstep(cut-.44,cut+.47,by+.33*blade);
+                branch=max(core,branch*mix(.54,1.,soften));
+                mask=max(group,max(isolated,1.-smoothstep(.14,.68,sx))*smoothstep(.92,2.06,back));
+                exposed=max(near_gate,mix(body,min(body,trim),keep_side));
+                root_fade=smoothstep(.17,toes+.32,root_height);
             }
-        }else if(cp16_window==2){
-            weight=max(smoothstep(.18,.80,weight),clear*retain);
-        }else{
-            // A foreground branch is attached to its tree. Open
-            // vertically into the trail, keeping a solid outer edge.
-            float fall=1.-smoothstep(.42,1.6,along-reach_axis);
-            float drift_side=abs(lateral-.23*drift);
-            float gap=1.-smoothstep(.96+.41*radius,1.94+.58*radius,drift_side+blade);
-            float below=1.-smoothstep(2.18,3.8,-along);
-            float let_through=smoothstep(.31,.94,clear)*fall*gap*below;
-            weight=max(weight,let_through);
-            weight=max(weight,.86*near_path);
-            weight=smoothstep(.25,.73,weight+.19*(rank-.5));
+            body=smoothstep(.16,.85,exposed);
         }
+        weight=mix(branch,max(hill,body*root_fade),mask);
     }
     weight*=front;
     return weight>=1. || (weight>0. && weight>mix(rank,leaf_screen(pixel),.85));

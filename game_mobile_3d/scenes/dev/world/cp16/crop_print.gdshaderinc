@@ -28,8 +28,9 @@ vec3 cp16_crop_print(vec3 base, vec2 at, int kind, float footprint) {
 		vec3 cut=mix(vec3(.122,.148,.042),vec3(.316,.263,.091),dry);
 		out_ink=mix(base,cut,.65);
 		out_ink=mix(out_ink,vec3(.163,.112,.042),.53*contact);
-		float litter=smoothstep(.265,.442,grain+.19*bed+.12*clay);
-		out_ink=mix(out_ink,vec3(.465,.344,.122),litter*(.26+.38*drill));
+		float skirt=smoothstep(.035,.20,drill)*(1.-smoothstep(.34,.69,drill));
+		float litter=smoothstep(.265-.14*skirt,.442-.13*skirt,grain+.19*bed+.12*clay);
+		out_ink=mix(out_ink,vec3(.465,.344,.122),litter*(.26+.38*drill+.29*skirt));
 	} else if (kind==17) {
 		// A turned field still has clods and broken old leaves between
 		// the volunteers. Keep its lighter exposed top distinct from turf.
