@@ -51,7 +51,7 @@ func chapter(i:int):
 
 const Index=preload("map_index.gd")
 func sync():
-	var state=[w.fly,w.camera.size,w.map_origin,w.street.player.position,w.hud.is_visible_in_tree(),layer,get_viewport_rect().size,w.street.plan.outbreak.visible,w.readout.size]
+	var state=[w.fly,w.camera.size,w.map_origin,w.street.player.position,w.hud.is_visible_in_tree(),layer,get_viewport_rect().size,w.street.plan.outbreak.visible,w.header_bottom()]
 	if previous!=state:
 		previous=state
 		queue_redraw()
@@ -74,7 +74,7 @@ func _draw():
 	targets.clear()
 	names.clear()
 	var hud=w.hud.is_visible_in_tree()
-	var header=w.readout.position.y+w.readout.size.y*w.readout.scale.y+6 if hud else 6.
+	var header=w.header_bottom()+6 if hud else 6.
 	var usable=Rect2(6,header,screen.x-12,maxf(0.,screen.y-header-6.))
 	regions.clear()
 	if w.mode=="World":

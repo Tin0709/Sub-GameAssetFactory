@@ -252,6 +252,7 @@ var fronts={"Lạch West Pond":-.91,"Đá ven hồ":.5072,"Khe Oxbow":-1.47,"Đ�
 var initial="Holloway Farm"
 var lens_id=0
 var hud
+var dock
 var readout
 var fly=Vector3.ZERO
 var rate=14.
@@ -261,12 +262,16 @@ var map_origin=Vector3.ZERO
 var map_pitch=0.
 var map_zoom=1.
 var atlas_zoom=1.
+func header_bottom():
+	if dock and not readout.visible:return hud.get_parent().get_global_rect().end.y
+	return readout.position.y+readout.size.y*readout.scale.y
+
 func atlas_span()->float:
 	var screen=get_viewport().get_visible_rect().size
 	# Fit the compact county between the real HUD and the route caption.
 	# Keep the chart at its native size for an unobstructed capture.
 	if compact and atlas_zoom==1. and hud and hud.is_visible_in_tree():
-		var inset=readout.position.y+readout.size.y*readout.scale.y+12.
+		var inset=header_bottom()+12.
 		var available=maxf(screen.y*.55,screen.y-inset-50.)
 		return maxf(valley.span.y*screen.y/available,valley.span.x/screen.aspect()*1.05)
 	return maxf(valley.span.y,valley.span.x/screen.aspect())*1.05/atlas_zoom
@@ -555,10 +560,10 @@ func set_camera(which):
 		map_zoom=street.zoom
 	lens_id=which
 	sync_destination()
-	if air_menu:air_menu.visible=which<3
+	if air_menu and not dock:air_menu.visible=which<3
 	tick=1.
 	if minimap:minimap.visible=which!=4
-	if speed_panel:speed_panel.visible=which<2
+	if dock:dock.refresh()
 	if compact and street.plan.station and street.plan.station.cover is FinchCover:
 		street.plan.station.cover.fixed_follow=which==0 and street.fixed_jade
 	if lens_menu:lens_menu.select(5 if which==0 and street.fixed_jade else which)
@@ -633,6 +638,7 @@ func set_hour(value):
 	if lens_id>=3:camera.environment.fog_enabled=false
 	hour_label.text="%02d:%02d  ·  %s"%[mins/60,mins%60,"Đông–Tây" if lighting.east_west else "Trục F5"]
 	clock.set_value_no_signal(value)
+	if dock:dock.time_button.text=hour_label.text.left(5)
 func field():
 	var f=StyleBoxFlat.new()
 	f.bg_color=Color("102729ed")
@@ -655,14 +661,8 @@ func set_jade_speed(factor:float):
 
 func add_speed_control():
 	speed_panel=PanelContainer.new()
-	$Interface.add_child(speed_panel)
 	speed_panel.name="JadeSpeed"
-	speed_panel.add_theme_stylebox_override("panel",field())
-	speed_panel.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
-	speed_panel.offset_left=14
-	speed_panel.offset_right=356
-	speed_panel.offset_top=-66
-	speed_panel.offset_bottom=-14
+	speed_panel.add_theme_stylebox_override("panel",StyleBoxEmpty.new())
 	var row=HBoxContainer.new()
 	speed_panel.add_child(row)
 	row.add_theme_constant_override("separation",12)
@@ -776,85 +776,92 @@ func ui():
 	minimap=preload("minimap.gd").new()
 	$Interface.add_child(minimap)
 	minimap.setup(self)
-	if compact:add_speed_control()
+	if compact:
+		add_speed_control()
+		dock=preload("cp14/world_menu.gd").new()
+		$Interface.add_child(dock)
+		dock.setup(self,terrain_menu)
 	get_viewport().size_changed.connect(fit_hud)
 	fit_hud()
 
 func fit_hud():
+	if dock:dock.fit()
 	if lens_id==4:move_chart(Vector2.ZERO)
+	if dock:return
 	var ratio=clampf((get_viewport().get_visible_rect().size.x-28.)/maxf(1.,hud.get_parent().get_combined_minimum_size().x),.5,1.)
 	hud.get_parent().scale=Vector2.ONE*ratio
 	readout.scale=Vector2.ONE*ratio
-	if speed_panel:
-		speed_panel.pivot_offset=Vector2(0,speed_panel.size.y)
-		speed_panel.scale=Vector2.ONE*clampf((get_viewport().get_visible_rect().size.x-284.)/speed_panel.size.x,.5,1.)
 	readout.position.y=12.+61.*ratio
 
+func command(code):
+	if compact and lens_id==4 and code==KEY_Q:
+		labels.next_route()
+		return
+	if lens_id==4 and code>=KEY_1 and code<=KEY_9:
+		labels.chapter(code-KEY_1)
+		return
+	match code:
+		KEY_HOME:
+			if lens_id==4:
+				atlas_zoom=1.
+				move_chart(Vector2.ZERO)
+		KEY_F7:
+			if mode=="World" and lens_id<3:
+				valley.flora.cycle_corn()
+				if specimen:show_specimen()
+				tick=1.
+		KEY_F6:
+			if grass_panel and lens_id<3:grass_panel.open()
+		KEY_I:
+			if air_menu and lens_id<3:air_choice((air_menu.selected+1)%3)
+		KEY_Y:
+			if lens_id<2:
+				street.trail_light.enabled=not street.trail_light.enabled
+				street.trail_light.sync(lighting,street.walk_lighting())
+				if look and look.active:look.light_guide()
+				tick=1.
+		KEY_H:$Interface.visible=not $Interface.visible
+		KEY_TAB:set_camera((lens_id+1)%5)
+		KEY_C:
+			if compact:set_fixed_jade(lens_id!=0 or not street.fixed_jade)
+		KEY_F:set_camera(0 if lens_id==2 else 2)
+		KEY_M:toggle_map()
+		KEY_L:
+			if lens_id==4:
+				labels.layer=(labels.layer+1)%3
+				labels.queue_redraw()
+		KEY_N:cycle_state()
+		KEY_G:sunpath()
+		KEY_V:
+			if mode=="World" and lens_id!=4:
+				valley.show_nature(valley.nature_layer+1)
+				tick=1.
+		KEY_U:
+			if wading.nearby:
+				wading.quality=(wading.quality+1)%3
+				tick=1.
+		KEY_O:
+			if sparks.nearby:
+				sparks.quality=(sparks.quality+1)%3
+				tick=1.
+		KEY_K:
+			if mode=="World":wash.quality=(wash.quality+1)%3
+		KEY_P:stats=not stats
+		KEY_T:set_hour((lighting.minutes+90)%1440)
+		KEY_X:mark_route(Vector2.INF)
+		KEY_R:marker=focus if marker==Vector3.INF else Vector3.INF
+		KEY_J:
+			if lens_id in [2,3]:teleport(fly.x,fly.z)
+		KEY_B:
+			street.covered=not street.covered
+			street.update_cover()
+		KEY_ESCAPE:set_camera(0)
+
 func _unhandled_input(e):
-	if manual:return
+	if manual or (dock and dock.typing()):return
+	if dock and dock.consume(e):return
 	if e is InputEventKey and e.pressed and not e.echo:
-		if compact and lens_id==4 and e.keycode==KEY_Q:
-			labels.next_route()
-			return
-		if lens_id==4 and e.keycode>=KEY_1 and e.keycode<=KEY_9:
-			labels.chapter(e.keycode-KEY_1)
-			return
-		match e.keycode:
-			KEY_HOME:
-				if lens_id==4:
-					atlas_zoom=1.
-					move_chart(Vector2.ZERO)
-			KEY_F7:
-				if mode=="World" and lens_id<3:
-					valley.flora.cycle_corn()
-					if specimen:show_specimen()
-					tick=1.
-			KEY_F6:
-				if grass_panel and lens_id<3:grass_panel.open()
-			KEY_I:
-				if air_menu and lens_id<3:air_choice((air_menu.selected+1)%3)
-			KEY_Y:
-				if lens_id<2:
-					street.trail_light.enabled=not street.trail_light.enabled
-					street.trail_light.sync(lighting,street.walk_lighting())
-					if look and look.active:look.light_guide()
-					tick=1.
-			KEY_H:$Interface.visible=not $Interface.visible
-			KEY_TAB:set_camera((lens_id+1)%5)
-			KEY_C:
-				if compact:set_fixed_jade(lens_id!=0 or not street.fixed_jade)
-			KEY_F:set_camera(0 if lens_id==2 else 2)
-			KEY_M:toggle_map()
-			KEY_L:
-				if lens_id==4:
-					labels.layer=(labels.layer+1)%3
-					labels.queue_redraw()
-			KEY_N:cycle_state()
-			KEY_G:sunpath()
-			KEY_V:
-				if mode=="World" and lens_id!=4:
-					valley.show_nature(valley.nature_layer+1)
-					tick=1.
-			KEY_U:
-				if wading.nearby:
-					wading.quality=(wading.quality+1)%3
-					tick=1.
-			KEY_O:
-				if sparks.nearby:
-					sparks.quality=(sparks.quality+1)%3
-					tick=1.
-			KEY_K:
-				if mode=="World":wash.quality=(wash.quality+1)%3
-			KEY_P:stats=not stats
-			KEY_T:set_hour((lighting.minutes+90)%1440)
-			KEY_X:mark_route(Vector2.INF)
-			KEY_R:marker=focus if marker==Vector3.INF else Vector3.INF
-			KEY_J:
-				if lens_id in [2,3]:teleport(fly.x,fly.z)
-			KEY_B:
-				street.covered=not street.covered
-				street.update_cover()
-			KEY_ESCAPE:set_camera(0)
+		command(e.keycode)
 	if lens_id==0 and street.fixed_jade:return
 	if e is InputEventMouseMotion and lens_id==4:
 		labels.hover_chapter(e.position)
@@ -936,7 +943,7 @@ func _process(dt):
 			var run=height+.5*camera.size*cos(street.pitch)
 			camera.near=clampf(25.-run/maxf(.21,sin(street.pitch)),-132.,-8.)
 	else:
-		if lens_id!=4:
+		if lens_id!=4 and not (dock and dock.typing()):
 			var v=Input.get_vector("move_left","move_right","move_forward","move_backward")
 			var up=Input.is_key_pressed(KEY_SPACE) or Input.is_key_pressed(KEY_E)
 			var down=Input.is_key_pressed(KEY_SHIFT) or Input.is_key_pressed(KEY_Q)
@@ -959,7 +966,7 @@ func _process(dt):
 		else:
 			var scale=atlas_span() if lens_id==4 else street.zoom*168.
 			if compact and lens_id==4 and atlas_zoom==1.:
-				var inset=readout.position.y+readout.size.y*readout.scale.y+12.
+				var inset=header_bottom()+12.
 				fly.z=(50.-inset)*.5*scale/get_viewport().get_visible_rect().size.y if hud.is_visible_in_tree() else 0.
 			camera.set_orthogonal(scale,.2,1200.)
 			camera.transform=Transform3D(Basis(Vector3.RIGHT,-PI/2.),fly+Vector3.UP*(840. if lens_id==4 else 175.))
@@ -1029,6 +1036,10 @@ func _process(dt):
 			elif specimen:specimen.visible=valley.nature_layer==0
 		if lens_id<3 and valley.flora.corn_mat and (specimen or valley.kind(focus.x,focus.z)==7 or valley.kind(focus.x-7.,focus.z)==7 or valley.kind(focus.x,focus.z-9.)==7):
 			hint+="    F7 Ngô · "+{"old":"Gốc","A":"A Khối","B":"B Kết hợp","C":"C Pixel"}[valley.flora.corn_style]
-		readout.text=hint+suffix
+		if dock:
+			dock.refresh()
+			hint=dock.status()
+			readout.visible=stats or not suffix.is_empty() or not hint.is_empty()
+		readout.text=(hint+suffix).strip_edges()
 		if stats:
-			readout.text+="\nX %.1f    Y %.1f    Z %.1f     ·     %d FPS    %d ô gần / %d chờ    %d draws    %d tris"%[focus.x,focus.y,focus.z,Engine.get_frames_per_second(),valley.near.size(),valley.queue.size(),Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME),Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME)]
+			readout.text+=("\n" if readout.text else "")+"X %.1f    Y %.1f    Z %.1f     ·     %d FPS    %d ô gần / %d chờ    %d draws    %d tris"%[focus.x,focus.y,focus.z,Engine.get_frames_per_second(),valley.near.size(),valley.queue.size(),Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME),Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME)]
