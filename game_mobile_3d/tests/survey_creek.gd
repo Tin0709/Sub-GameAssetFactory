@@ -16,6 +16,11 @@ var folder: String
 var view := "play"
 var records: FileAccess
 
+class SurveyLens extends Node:
+	var compose:Callable
+	func _process(_dt):
+		compose.call()
+
 func _initialize():
 	run.call_deferred()
 
@@ -130,8 +135,11 @@ func run():
 	w.street.player.scripted_input=true
 	if args.size()>3 and int(args[3]):w.cycle_state()
 	w.set_hour(int(args[2]) if args.size()>2 else 930)
-	if view=="plan":w.command(KEY_V)
-	RenderingServer.frame_pre_draw.connect(fix_frame)
+	if view=="plan":w.valley.show_nature(2)
+	var lens=SurveyLens.new()
+	lens.compose=fix_frame
+	lens.process_priority=10000
+	w.add_child(lens)
 	var count=0
 	var start=Time.get_ticks_msec()
 	for item in list:
@@ -140,10 +148,9 @@ func run():
 			quit(4)
 			return
 		count+=1
-		if count==1:footprint()
+		if count==1 or list.size()<10:footprint()
 		if count%20==0:print("SCAN ",count," ",item[0]," ",Time.get_ticks_msec()-start)
 	adjust=false
-	RenderingServer.frame_pre_draw.disconnect(fix_frame)
 	records.close()
 	print("COMPLETE ",count," ",Time.get_ticks_msec()-start)
 	unload_current_scene()
