@@ -224,6 +224,13 @@ func _works():
 	_slab(-28.,27.,-24.5,-17.2,"867e71",.014)
 	_bays(-24.,20.3,6)
 	_car(-22.61,20.3,.012,.5,"65584d",2)
+	# The boiler-house side door (Bay B) has a pair of yellow bollards.
+	# Link it to the gravel freight loop and the turbine hall yard.
+	_site("SV-B")
+	_slab(24.,28.,-17.5,19.5,"867e71",.014)
+	_slab(22.,24.,-2.84,2.84,"9f9482",.016)
+	_slab(23.,24.,-16.,-2.84,"867e71",.014)
+	_slab(23.,24.,2.84,19.5,"867e71",.014)
 	_site("SV-W")
 	_slab(-25.,16.,9.,28.,"888073")
 	_slab(-21.,-14.3,-9.,9.,"888073")
