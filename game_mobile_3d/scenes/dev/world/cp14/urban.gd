@@ -225,7 +225,7 @@ func _works():
 	_bays(-24.,20.3,6)
 	_car(-22.61,20.3,.012,.5,"65584d",2)
 	_site("SV-W")
-	_slab(-21.,16.,9.,28.,"888073")
+	_slab(-25.,16.,9.,28.,"888073")
 	_slab(-21.,-14.3,-9.,9.,"888073")
 	_site("SV-A")
 	_slab(-15.,15.,10.,26.6,"7e796d")
@@ -235,7 +235,24 @@ func _works():
 	_slab(-22.,20.,6.48,32.88,"908470")
 	_slab(-26.,-11.,-15.,6.48,"938772")
 	_walk(-9.,-6.,6.38,12.22,true)
-	_car(-15.,17.26,.012,74.,"6c8874",2)
+	_car(-15.,17.26,.012,90.,"6c8874",2)
+	# Banded hardwood packs near the south edge leave the west loading
+	# aisle, the office walk and both truck entrances unobstructed.
+	for pack in [[10.,12.,3],[14.,12.,4],[14.,19.,2]]:
+		var u=pack[0]
+		var v=pack[1]
+		var h=.12+.28*pack[2]
+		p.shade(u,v,2.,5.36,.65,.64)
+		for d in [-1.75,0.,1.75]:
+			p.box(u,.072,v+d,1.78,.12,.18,"684633")
+		for row in pack[2]:
+			var y=.262+row*.28
+			p.box(u,y,v,1.62,.264,5.08,"bc8551" if row%2 else "a57142")
+			for end in [-1.,1.]:
+				p.box(u,y,v+end*2.55,1.62,.259,.024,"dfb875")
+		for band in [-1.75,1.75]:
+			p.box(u,.012+h*.5,v+band,1.656,h,.068,"3c443e")
+		p.wall(u,.012+h*.5,v,1.65,h,5.12)
 	_site("Six-P")
 	_walk(-.94,.94,3.15,12.08,true)
 	_site("Six-W")
@@ -358,6 +375,8 @@ func _sidewalks(roads):
 				var half=roundf(other.width*.5)+(1.84 if axis else 1.)
 				var span=Vector2(a[axis]-half,a[axis]+half)
 				for bank in [-1,1]:
+					# At the farm edge of Laurel there is no west leg.
+					if town_walk and i==2 and bank<0 and minf(a[normal],b[normal])>=centre:continue
 					if town_walk and span.x>=(310 if axis else 300) and span.y<=(590 if axis else 672):
 						var outer=centre+bank*(roundf(roads[i].width*.5)+1.83)
 						if outer>=(300 if axis else 310) and outer<=(672 if axis else 590):

@@ -7,6 +7,13 @@ func dress(urban,plantings):
 	garden=plantings
 	var saved=p.frame
 	p.set_meta("walk_first",p.solid.get_child_count())
+	# The hospital green remains open for the fair. A stand of shade
+	# trees follows the bank and frames a rest off the public walk.
+	grove([[244,342,9,4],[248,349,7,3],[252,346,6,2],[261,364,8,4],
+		[270,368,9,3],[277,366,7,4],[287,347,8,2]])
+	seat(269,371.6,0,0.)
+	seat(273,371.6,0,0.)
+	shrubs(271,369.8,4,false,"f0d794")
 	begin_groves()
 	ballpark()
 	town_green()

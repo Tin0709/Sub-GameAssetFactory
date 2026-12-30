@@ -54,11 +54,13 @@ func check():
 	if "survey" in OS.get_cmdline_user_args():
 		# CP16 corrections. Start in the street and walk around the
 		# fenced stock yard, into the mill and up each asphalt grade.
-		for route in [["Stock",8],["Freight",0]]:
+		for route in [["Stock",8],["Freight",0],["Repair",1],["Hill",5]]:
 			var path=[]
 			for point in w.valley.layout.roads.gravel[route[1]].points:
 				path.append(Vector2(point[0]-600.,point[1]-450.))
 			await follow(route[0],path)
+		await follow("Turn", [Vector2(-416,-172),Vector2(-416,-120),Vector2(-408,-120)])
+		await follow("Green", [Vector2(-412,-126),Vector2(-369,-125),Vector2(-372,-72)])
 		await follow("Briar", [Vector2(-502,0),Vector2(-502,-171)])
 		await follow("North", [Vector2(-56,-140),Vector2(-56,-442)])
 		await follow("Slate", [Vector2(504,0),Vector2(504,-186)])
