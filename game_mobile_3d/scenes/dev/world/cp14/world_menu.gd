@@ -204,7 +204,7 @@ func build_places(parent):
 			caption(row,id).custom_minimum_size.x=66
 			if home:button(row,"Sân riêng",yard.bind(id),"","Xem riêng nhà và sân trong Architecture Lab")
 			button(row,"",inspect.bind(id),"chair","Nội thất và Studio · "+title)
-	caption(parent,"  Chọn tên để đến nơi  ·  Ghế mở nội thất và Studio")
+	caption(parent,"  Chọn tên để đến nơi  ·  Biểu tượng ghế mở Studio")
 	select_group(0)
 
 func fold(value:String):
