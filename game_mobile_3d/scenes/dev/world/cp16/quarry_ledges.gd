@@ -12,6 +12,7 @@ var _field:=FastNoiseLite.new()
 var _light:=false
 var _mineral:=false
 var _contact:=true
+var _chips:=false
 var _pages:={}
 var _center:=UNSET
 var _layer:=-1
@@ -24,6 +25,7 @@ func setup(terrain,args)->void:
 	_light="--cp16-light-ledges" in args
 	_mineral="--cp16-moss-ledges" not in args
 	_contact="--cp16-no-ledge-contact" not in args
+	_chips="cp16-chips" in args
 	_field.frequency=.158
 	_field.seed=493
 	_field.noise_type=FastNoiseLite.TYPE_SIMPLEX_SMOOTH
@@ -82,6 +84,49 @@ func _make_mesh()->Mesh:
 	result.surface_set_material(0,_terrain.flora.mat)
 	return result
 
+# Trace the dry sand on both sides of a half-block riser. A ledge can
+# continue across a page border, so derive the seed from its true first
+# cell. Cache only the runs visited while assembling this page.
+func _sand_band(marks:Dictionary,i:int,wall:int,cell:Vector2i,across:int)->int:
+	var address:=4*i+wall
+	if marks.has(address):return marks[address]
+	var land:PackedByteArray=_terrain.land
+	var top:PackedFloat32Array=_terrain.top
+	var water:PackedFloat32Array=_terrain.water_height
+	var deck:PackedFloat32Array=_terrain.deck
+	var plots:PackedByteArray=_terrain.plot_index
+	var axis:=wall&1
+	var stride:int=1 if axis==0 else _terrain.span.x
+	var first:=i
+	var count:=0
+	for direction:int in [-1,1]:
+		var steps:int=cell[axis]-PIT.position[axis]+1 if direction<0 else PIT.end[axis]-cell[axis]-1
+		var a:=i if direction<0 else i+stride
+		for j in steps:
+			var b:=a+across
+			if top[a]!=top[i] or top[b]!=top[i]+.5 or land[3*a]!=5 or land[3*b]!=5:break
+			if plots[a] or plots[b] or not is_nan(deck[a]) or not is_nan(deck[b]):break
+			if not is_nan(water[a]) or not is_nan(water[b]):break
+			if direction<0:first=a
+			count+=1
+			a+=direction*stride
+		if count==0:return 0
+	# Short shelves retain the existing noise-driven distribution. Leave
+	# clear sand on either end of each pocket to avoid a line of stones.
+	for j in count:marks[4*(first+j*stride)+wall]=-1 if count>=6 else 0
+	if count>=6:
+		var groups:=maxi(1,roundi(count/(7.5 if _light else 5.25)))
+		for group in groups:
+			var left:=floori(float(group*count)/groups)
+			var right:=floori(float((group+1)*count)/groups)
+			var seed_bits:=hash(Vector2i(first+group*stride,wall))
+			var pick:=left+1+posmod(seed_bits,right-left-2)
+			marks[4*(first+pick*stride)+wall]=1
+			if not _light and ((seed_bits>>12)&7)<3:
+				var step_to:=1 if 2*pick<left+right-1 else -1
+				marks[4*(first+(pick+step_to)*stride)+wall]=2 if step_to>0 else 3
+	return marks[address]
+
 func _assemble(key:Vector2i,cut:Rect2i)->Array:
 	var owner:Node3D=_terrain.near[key]
 	var rows:Array[Transform3D]=[]
@@ -95,6 +140,8 @@ func _assemble(key:Vector2i,cut:Rect2i)->Array:
 	var width:int=_terrain.span.x
 	var step:=[width,1,-width,-1]
 	var start:int=_terrain.index(cut.position.x,cut.position.y)
+	var marks:={}
+	var chipped:=_chips and key.x>0
 	for z in range(cut.position.y,cut.end.y):
 		var row:=start+(z-cut.position.y)*width
 		for x in range(cut.position.x,cut.end.x):
@@ -104,7 +151,8 @@ func _assemble(key:Vector2i,cut:Rect2i)->Array:
 			if plots[i] or not is_nan(deck[i]):continue
 			var y:=elevation[i]
 			var bits:=hash(Vector2i(x,z))
-			if (bits&255)>168:continue
+			var sand:=chipped and kind==5 and y>=0.
+			if not sand and (bits&255)>168:continue
 			var wall:=-1
 			var rise:=.37
 			for j in 4:
@@ -115,25 +163,57 @@ func _assemble(key:Vector2i,cut:Rect2i)->Array:
 					wall=dir
 					rise=h
 			if wall<0:continue
+			var chip:=0
+			if sand and rise==.5:
+				chip=_sand_band(marks,i,wall,Vector2i(x,z),step[wall])
+			if chip<0 or (chip==0 and (bits&255)>168):continue
+			if chip>0:
+				# Keep narrow treads and the approaches to paths clear.
+				var free_cell:int=i-step[wall]
+				if elevation[free_cell]!=y or land[3*free_cell]!=5 or plots[free_cell]:continue
+				if not is_nan(deck[free_cell]) or not is_nan(_terrain.water_height[free_cell]):continue
+				var trunk:=false
+				for tree:Transform3D in _terrain.flora.stands.get(key,[]):
+					if floori(tree.origin.x)==x and floori(tree.origin.z)==z:
+						trunk=true
+						break
+				if trunk:continue
 			var pocket:=_field.get_noise_2d(x+.29*z,z-.27*y)
 			var force:=pocket+.17*minf(1.,rise-.5)+.16*(float(bits&255)/168.-.5)
 			var threshold:=(.47 if _light else .34) if _mineral else (.237 if _light else .125)
-			if force<threshold:continue
+			if chip==0 and force<threshold:continue
 			var edge:=Vector2(x+.5,z+.5)
 			var side:Vector2=DIRECTIONS[wall]
 			var along:=Vector2(side.y,-side.x)
-			var length:=.64+.36*float((bits>>10)&31)/31.
-			var span:=.55+.42*float((bits>>15)&31)/31.
-			var height:=.66+.50*float((bits>>20)&31)/31.
-			if _mineral:
-				span=clampf(span+.15,.62,1.08)
-				if force<.50:
-					length*=.72
-					height*=.6
-			if kind==5 and y<-.8:
-				height*=.69
-				span*=.79
-			var offset:=(.5-.464*length)*(.96 if bits&0x20 else -.96)
+			var length:float
+			var span:float
+			var height:float
+			var offset:float
+			if chip>0:
+				# The dark toe meets the lower tread. The largest chip rises
+				# at most 22 cm, close to the walk surface against the wall.
+				length=.78+.22*float((bits>>10)&31)/31.
+				span=.71+.31*float((bits>>15)&31)/31.
+				height=.76+.28*float((bits>>20)&31)/31.
+				offset=(.5-.464*length)*(.84 if bits&32 else -.84)
+				if chip>1:
+					length*=.54
+					height*=.51
+					span*=.68
+					offset=(.5-.464*length)*signf(along.x+along.y)*(-.95 if chip==2 else .95)
+			else:
+				length=.64+.36*float((bits>>10)&31)/31.
+				span=.55+.42*float((bits>>15)&31)/31.
+				height=.66+.50*float((bits>>20)&31)/31.
+				if _mineral:
+					span=clampf(span+.15,.62,1.08)
+					if force<.50:
+						length*=.72
+						height*=.6
+				if kind==5 and y<-.8:
+					height*=.69
+					span*=.79
+				offset=(.5-.464*length)*(.96 if bits&0x20 else -.96)
 			var p:=edge+side*(.5-.307*span)+along*offset
 			var basis:=Basis(Vector3.UP,(wall+2)*PI*.5).scaled_local(Vector3(length,height,span))
 			var tr:=Transform3D(basis,Vector3(p.x,y,p.y))
