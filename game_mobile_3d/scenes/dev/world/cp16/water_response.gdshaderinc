@@ -57,37 +57,51 @@ void cp16_water_light(vec3 point, vec3 eye, float broad, float grain, float ripp
     float night = pool_night;
     float column = (1.-foam)*(1.-shallow);
     float fine = 1.-smoothstep(.08,.25,footprint);
-    // Two scales from the same filtered wash as the banks. Strokes are
-    // fixed in world texels while the existing current lights their tips.
+    // Bend the short strokes with a lower-frequency sheet. The existing
+    // moving ripple lights small groups of world texels along each crest.
     vec2 pix = (floor(point.xz*12.)+.5)/12.;
-    vec2 wave = textureLod(wash_plate,pix*vec2(.32,.57)/128.,0.).rg-.5;
-    vec2 mark = textureLod(wash_plate,pix*vec2(1.05,4.3)/128.,0.).rg-.5;
-    float cloud = smoothstep(-.26,.26,wave.x+.17*mark.x+.045*grain);
-    float tile = smoothstep(.07,.42,mark.x+.22*ripple+.12*grain)*fine;
-    float glint = smoothstep(.19,.41,ripple+.26*mark.y+.08*grain)*fine;
-    float tip = glint*smoothstep(.10,.42,mark.x+wave.y*.38+.20*broad);
-    float ink = .81+.28*cloud+.11*tile+.031*grain+.12*tip;
+    vec2 wave = textureLod(wash_plate,pix*.33/128.,0.).rg-.5;
+    vec2 bend = vec2(pix.x-pix.y,pix.x+pix.y);
+    // Drift by whole texture periods at the water clock rollover. The
+    // fixed review clock freezes both the underlying ripple and this layer.
+    float wave_time = TIME;
+#ifdef HOMESTEAD
+    if (water_clock >= 0.) wave_time = water_clock;
+#endif
+    vec2 uv = (bend*vec2(1.15,3.38)+wave*4.)/128.;
+    if (travelling_ripples) uv += wave_time*vec2(-4.,5.)/3600.;
+    vec2 mark = textureLod(wash_plate,uv,0.).rg-.5;
+    float cloud = smoothstep(-.26,.26,wave.x+.11*mark.x+.035*grain);
+    float tile = smoothstep(.09,.33,mark.x+wave.y*.28+.09*grain)*fine;
+    float glint = smoothstep(.10,.21,.27*ripple+.71*mark.y+.05*grain)*fine;
+    float tip = glint*smoothstep(.13,.27,mark.x+.33*wave.y+.12*broad);
+    float ink = .82+.30*cloud+.10*tile+.018*grain+.12*tip;
     float ring;
-    float roof = cp16_shelter(point,normalize(eye),vec2(mark.y,ripple),grain,ring);
+    vec3 view = normalize(eye);
+    float roof = cp16_shelter(point,view,vec2(mark.y,ripple),grain,ring);
     float reflectance = clamp(dot(dye,vec3(.23,.63,.14))/.274,.3,1.25);
     // Reduce the green diffuse return under the amber guide with depth,
     // leaving foam and shallow silt more responsive than deep water.
-    dye *= mix(vec3(1.),vec3(.45,.326,.45),night*(.34+.66*column));
+    dye *= mix(vec3(1.),vec3(.41,.29,.44),night*(.34+.66*column));
     dye *= mix(vec3(1.),vec3(.86,.90,1.045),column*(1.-night));
-    dye *= (1.-.38*roof)*(1.+.54*(ink-1.)*column);
-    // Flecks in the guide's footprint still receive real light and shadow.
-    float sparkle = tip+.10*glint;
+    dye *= (1.-.38*roof)*(1.+.51*(ink-1.)*column);
+    // Warm flecks are pigment lit by the guide, including real shadows.
+    float sparkle = tip+.08*glint;
     if (cp16_guide.w>0.) {
-        vec3 beam = (point-cp16_guide.xyz)/cp16_guide.w;
-        float pool = 1.-smoothstep(.08,.95,dot(beam,beam));
-        dye += pool*night*sparkle*column*vec3(.29,.16,.035)*(1.-roof);
+        vec3 beam = point-cp16_guide.xyz;
+        float pool = 1.-smoothstep(.08,.85,dot(beam,beam)/(cp16_guide.w*cp16_guide.w));
+        vec2 reflected = beam.xz+view.xz*beam.y/max(.28,view.y);
+        float angle = 1.-smoothstep(.25,11.,dot(reflected,reflected));
+        dye += pool*night*column*vec3(.48,.32,.117)*(1.-roof)*
+               (sparkle*.41+angle*(.10+tile*.39+glint*.50));
     }
-    // Keep the sky share in the surface reflection, independent of the
-    // guide, and retain the deck and post silhouettes at shallow angles.
-    vec3 midnight = vec3(.0019,.00325,.0031)*ink+vec3(.0017,.003,.004)*sparkle;
-    vec3 daylight = vec3(.008,.035,.055)*(.12*tile+.15*cloud+.58*sparkle);
-    light += column*reflectance*mix(daylight,midnight,night);
+    // The valley's day curve drops before the lantern reaches full night
+    // strength. Subdue the sky term during this interval.
+    float sunlit = .08+.92*day*day;
+    vec3 midnight = vec3(.0018,.003,.0031)*ink+vec3(.00135,.0028,.0037)*sparkle;
+    vec3 daylight = vec3(.012,.034,.049)*(.10*tile+.11*cloud+.38*sparkle);
+    light += column*reflectance*mix(daylight*sunlit,midnight,night);
     light *= 1.-.68*roof;
-    light += ring*fine*mix(vec3(.045,.10,.105),vec3(.004,.008,.01),night);
+    light += ring*fine*mix(vec3(.036,.084,.091)*sunlit,vec3(.003,.005,.006),night);
 }
 #endif

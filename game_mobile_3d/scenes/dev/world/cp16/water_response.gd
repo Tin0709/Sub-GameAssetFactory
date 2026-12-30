@@ -59,9 +59,12 @@ func frame(w) -> void:
 		return
 	var lamp: OmniLight3D = w.street.trail_light
 	var next := Vector4.ZERO
-	if lamp.visible and lamp.light_energy>.001:
+	if lamp.is_visible_in_tree() and lamp.light_energy>.001:
 		var at := lamp.global_position
-		next = Vector4(at.x,at.y,at.z,lamp.omni_range)
+		# Let the reflected patch recede as the lamp fades, without
+		# changing its real radius or its illumination on the deck.
+		var radius := lamp.omni_range * smoothstep(0.,.21,lamp.light_energy)
+		next = Vector4(at.x,at.y,at.z,radius)
 	if next != _guide:
 		_guide = next
 		for mat in _materials:
