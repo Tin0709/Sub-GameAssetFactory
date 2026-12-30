@@ -161,6 +161,7 @@ func private_preview(body):
 	var layer=load("res://scenes/dev/world/field_viewer.gd").new()
 	add_child(layer)
 	layer.cover_profile=map.cover_profile
+	layer.can_grow_laurel=map.compact_world and map.mode=="World" and "cp16-old-shrubs" not in args
 	if layer.open(body):
 		viewer=layer
 		if layer.blades:

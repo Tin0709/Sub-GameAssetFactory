@@ -36,6 +36,10 @@ func extend_planting(bundle,species,flowers):
 	if ferns.has(1):
 		broad_fern=species.size()
 		species.append(ferns[1])
+	var args:=OS.get_cmdline_user_args()
+	if shrub_start>=0 and "old_bush" not in args and (can_grow_laurel or ("cp16-underleaf" in args and "cp16-leaf-shape" in args)):
+		_underleaf=preload("cp16/underleaf.gd").new()
+		_underleaf.shapes=preload("cp16/leaf_shape.gd").grow(bundle,species,shrub_start)
 
 func is_fern(kind:int)->bool:
 	return kind>=0 and (kind==fern_index or kind==short_fern or kind==broad_fern)
@@ -135,6 +139,8 @@ func link_ground(wash,reach=0):
 	if drifts and "flat_blades" not in args:
 		fringe=2 if "bank_tall" in args else 1 if "bank_loose" in args else 0 if "bank_grid" in args else 3
 	bushes=shrub_start>=0 and "old_bush" not in args
+	if bushes and "cp16-underleaf" in args and not _underleaf:
+		_underleaf=preload("cp16/underleaf.gd").new()
 	var variants={}
 	var untinted={}
 	for mat in _plants:
@@ -574,7 +580,14 @@ func link_sills(ground):
 		mat.set_shader_parameter("sill_edge",strip)
 		sill_plants.append(mat)
 
-var shrub_review:=false
+var _underleaf
+var can_grow_laurel:=false
+var shrub_review:=false:
+	set(value):
+		shrub_review=value
+		# The panel refreshes this after setting both switches. Understory
+		# layout follows the landscape switch, independently of lighting.
+		if _underleaf:_underleaf.set_enabled(self,print_shrubs and planting_review!=null and planting_review.enabled)
 var full_silhouette:=0
 func keep_oak_profile(group:int):
 	if group==full_silhouette:return
@@ -647,6 +660,7 @@ varying vec3 foliage_world;""")
 # material, while the smaller forest fern and the shrubs have their own.
 # Resolve these once at setup, leaving grass and flowers on the base shader.
 func _walker_cover(mat: Material) -> bool:
+	if _underleaf and mat.has_meta("plains_shrub"):return true
 	for kind in _meshes.size():
 		var shrub := shrub_start >= 0 and (kind == shrub_start or kind == shrub_start + 1)
 		if (shrub or is_fern(kind)) and _meshes[kind].surface_get_material(0) == mat:
@@ -1324,6 +1338,7 @@ func enable_contacts(depth:float):
 var planting_review
 func clear_imprint(key:Vector2i):
 	if planting_review:planting_review.pages.erase(key)
+	if _underleaf:_underleaf.pages.erase(key)
 	tuft_map.update_layer(empty_bed,posmod(key.x/50,7)+7*posmod(key.y/50,7))
 
 # Block planting already reserves nine empty cells on a single page.
@@ -1394,6 +1409,8 @@ func imprint(key:Vector2i,cards:Dictionary,props:Dictionary={},terrain=null):
 			var opening:=roundi(3.*(1.-buf[i+12])) if kind>=3 and kind<=8 else 0
 			pixels[at+1]=label|(opening<<6)
 	if terrain:imprint_shore(pixels,stride,key,props,label,terrain)
+	if _underleaf and print_shrubs:
+		pixels=_underleaf.register(self,key,cards,terrain,pixels,stride,label)
 	tuft_map.update_layer(Image.create_from_data(50,50,false,empty_bed.get_format(),pixels),col+7*row)
 
 func attach_cover(cell,buf,extra=null,cuts=null):
