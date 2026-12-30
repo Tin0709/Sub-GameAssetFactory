@@ -58,6 +58,8 @@ func _begin(label: String, x: float, z: float) -> void:
 	_bodies.append(_body)
 	_surface = SurfaceTool.new()
 	_surface.begin(Mesh.PRIMITIVE_TRIANGLES)
+	# Reserve the broadleaf seam channel even if a chip or tuft is first.
+	_surface.set_uv2(Vector2.ZERO)
 	_surface.set_material(_valley.flora.mat)
 	_stone = SurfaceTool.new()
 	_stone.begin(Mesh.PRIMITIVE_TRIANGLES)
