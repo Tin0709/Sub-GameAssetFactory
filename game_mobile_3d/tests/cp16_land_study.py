@@ -175,6 +175,76 @@ def _outcrop(y, natural, pit, clear):
     return target
 
 
+def _crag(y, bed, natural, clear):
+    """Short ledges on exposed stone, one half step either side of outcrop."""
+    stone = land.material == 15
+    # Require a coherent band of rock. Stay off the isolated boulders,
+    # the grassy approach, the gravel seats and the wet quarry rim.
+    strip = ndi.uniform_filter(stone.astype('f'), 5) > .44
+    grade = np.hypot(*np.gradient(ndi.gaussian_filter(y, 1.3)))
+    wall = (clear > 1.25) & (land.d_road > 8.) & (land.d_field > 8.) & (grade > .14)
+    low, high = _extrema(bed)
+    rock = stone & strip & wall & (land.shore > 9.) & (grade > .27)
+    rock &= ~ndi.binary_dilation(low | high)
+    rng = np.random.default_rng(161225)
+    cross = ndi.generate_binary_structure(2, 1)
+
+    def isolated(h):
+        alone = np.ones_like(stone)
+        for axis in (0, 1):
+            edge = h != np.roll(h, 1, axis)
+            alone &= edge & np.roll(edge, -1, axis)
+        return alone
+
+    target = bed.copy()
+    for phase in range(5):
+        lo = ndi.minimum_filter(target, footprint=cross)
+        hi = ndi.maximum_filter(target, footprint=cross)
+        # Cut/fill several metres of a contour together. Alternate the
+        # level so each ledge can pick up an existing landing above/below.
+        field = ndi.gaussian_filter(rng.standard_normal(y.shape, dtype='f'), 1.65)
+        shift = .5*np.sign(field)
+        take = rock & (target == bed) & (abs(target+shift-y) <= 1.)
+        take &= (target+shift <= hi) & (target+shift >= lo)
+        take &= ((target-lo <= .5) | (shift < 0.)) & ((hi-target <= .5) | (shift > 0.))
+        if phase < 4:
+            take &= ((target*2+phase) % 2 == 0) & (abs(field) > .045)
+            if phase >= 2:
+                take &= rng.random(y.shape, dtype='f') > .12
+        else:
+            # Join the odd corner at a diagonal joint to its nearest slab.
+            take &= isolated(target)
+        candidate = np.where(take, target+shift, target)
+        # A new cut may remove the bypass of an *older* ledge up to
+        # two cells away. In that case undo just the nearby new cuts.
+        for _ in range(24):
+            changed = candidate != target
+            failed = _unsafe_steps(bed, candidate, wall)
+            if not failed.any():
+                failed = _unsafe_steps(y, candidate, wall)
+            if not failed.any():
+                failed |= isolated(candidate) & changed
+            if not failed.any():
+                basin, peak = _extrema(candidate)
+                failed |= ndi.binary_dilation((basin & ~low) | (peak & ~high))
+            if not failed.any():
+                target = candidate
+                break
+            if not np.any(failed & changed):
+                failed = ndi.maximum_filter(failed, 7)
+                if not (failed & changed).any():
+                    break
+            candidate[failed] = target[failed]
+    assert not np.any((target != bed) & ~rock)
+    assert (target[clear <= 0] == y[clear <= 0]).all()
+    protected = land.corners((~natural).astype('f')) > 0.
+    assert np.array_equal(land.corners(target)[protected], land.corners(y)[protected])
+    assert (abs(target-bed) <= .5).all() and (2*target == np.rint(2*target)).all()
+    assert not _unsafe_steps(y, target, wall).any()
+    assert not _unsafe_steps(bed, target, wall).any()
+    return target
+
+
 def _natural_shelves(y, trial):
     """Rework coherent hillside runs. Preserve every path, lot and wet bank."""
     k = land.material
@@ -190,6 +260,8 @@ def _natural_shelves(y, trial):
     clear = np.minimum(clear, land.distance(land.plot) - 5.)
     if trial == 'outcrop':
         return _outcrop(y, natural, pit, clear)
+    if trial == 'crag':
+        return _crag(y, _outcrop(y, natural, pit, clear), natural, clear)
     # Work out the local fall line from the relief, not the tile axes.
     smooth = ndi.gaussian_filter(y, 1.5)
     gz, gx = np.gradient(smooth)
@@ -265,7 +337,7 @@ def _natural_shelves(y, trial):
 
 def fracture(y, trial):
     """Turn parallel contours into short, connected benches with eroded notches."""
-    if trial in ('scarp', 'spur', 'outcrop'):
+    if trial in ('scarp', 'spur', 'outcrop', 'crag'):
         return _natural_shelves(y, trial)
     k = land.material
     terrain = np.isin(k, [0, 1, 2, 5, 15])
@@ -392,7 +464,7 @@ def main(out, trials):
             print(file.name,len(data),'modified',np.count_nonzero(candidate-original),'peak',float(np.abs(candidate-original).max()))
             continue
         file = out/('strata_'+trial+'.zip')
-        with zipfile.ZipFile(file,'w',compression=zipfile.ZIP_STORED) as z:
+        with zipfile.ZipFile(file,'x' if trial=='crag' else 'w',compression=zipfile.ZIP_STORED) as z:
             z.writestr('scenes/dev/world/cp14/land.bin',data)
         print(file.name,len(data),'modified',np.count_nonzero(candidate-original),'peak',float(np.abs(candidate-original).max()))
     land.y=original
@@ -401,6 +473,6 @@ def main(out, trials):
 if __name__ == '__main__':
     p=argparse.ArgumentParser(description=__doc__)
     p.add_argument('out',type=Path)
-    p.add_argument('--trials',choices=['fold','shelf','seam','ledge','benches','scarp','spur','outcrop'],nargs='+',default=['fold','shelf'])
+    p.add_argument('--trials',choices=['fold','shelf','seam','ledge','benches','scarp','spur','outcrop','crag'],nargs='+',default=['fold','shelf'])
     args=p.parse_args()
     main(args.out.resolve(),args.trials)

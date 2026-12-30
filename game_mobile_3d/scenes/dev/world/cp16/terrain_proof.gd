@@ -9,7 +9,8 @@ static func local_path(id:=1) -> String:
 	return ProjectSettings.globalize_path("res://").path_join("../../"+name).simplify_path()
 
 static func selected(valley)->int:
-	if not valley.terrain_proof:return 0
+	# Historical CP15 surveys predate mounted terrain variants.
+	if not valley.get("terrain_proof"):return 0
 	return 2 if valley.file.get_path().get_file()=="outcrop16.bin" else 1
 
 static func read_local(id:=1) -> FileAccess:
