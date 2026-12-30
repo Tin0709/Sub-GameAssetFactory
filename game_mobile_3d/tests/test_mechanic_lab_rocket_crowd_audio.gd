@@ -64,7 +64,10 @@ func run() -> void:
 	var bus := AudioServer.get_bus_index(mix.bus_name(Mix.Layer.WEAPON))
 	meter.buffer_length = 2.0
 	AudioServer.add_bus_effect(bus, meter)
+	# The first two shots lazily populate the alternating decay players.
+	audio._play_weapon_cue(IMPACT, POINT, -9.0, audio.WeaponCue.CONTACT)
 	var solo := await measure(1)
+	check(audio._space_current != null and audio._space_previous != null, "tail pair ready")
 	var voices: int = audio.get_child_count()
 	var crowd := await measure(9)
 	var diff := crowd - solo
@@ -88,7 +91,32 @@ func run() -> void:
 	audio.flush_zombie_combat_cues()
 	check(audio._blast_crowd_db == 0.0, "earlier voices do not carry over")
 	audio.reset()
-	hit(3)
+	# Confirm that real pulse damage, queued reactions and the next mix
+	# flush agree even with two physics ticks per rendered frame.
+	lab.reset_player()
+	var p = lab.player
+	p.scripted_input = true
+	p._q = true
+	p._c = true
+	p.visual.rotation.y = 0.0
+	p.hybrid_motion.facing.reset(0.0)
+	for i in 15: await physics_frame
+	var zombies = lab.get_node("Zombies")
+	for x in [-0.97, 0.0, 0.97]:
+		var pos: Vector3 = p.global_position + Vector3(x, 0, 5.0)
+		zombies._spawn_at(pos, p.global_position, p, lab.get_node("CombatEffects"), true, false, false)
+		var actor = zombies.get_child(-1)
+		actor.health = 1
+		actor._play_loop(actor.IDLE)
+		actor.investigate_shot(p.global_position, Engine.get_physics_frames())
+	p.attack(true)
+	var body := 0.0
+	for tick in 30:
+		await physics_frame
+		if tick == 2:
+			p.attack(false)
+		body = maxf(body, audio._blast_crowd_db)
+	check(lab._rifle.rocket.detonated and body > 0.0, "live crowd blast")
 	lab._select_weapon(lab.Weapon.COPPER)
 	audio._play_weapon_cue(&"rifle_Copper_shoot", POINT, -11.0, audio.WeaponCue.LAUNCH)
 	check(not audio._blast_tail and audio._blast_crowd_db == 0.0, "gun tail independent")
