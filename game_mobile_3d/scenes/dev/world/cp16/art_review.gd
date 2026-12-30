@@ -25,6 +25,7 @@ var margin=preload("field_margin.gd").new()
 var slate=preload("slate_rocks.gd").new()
 var bench=preload("bench_flora.gd").new()
 var orchard=preload("orchard.gd").new()
+var campground=preload("camp_edges.gd").new()
 var glasshouse=preload("greenhouse_yard.gd").new()
 var apron=preload("bank_apron.gd").new()
 var site_edges=preload("site_edges.gd").new()
@@ -111,6 +112,10 @@ func _ensure():
 	for i in [0,1,2,3]:
 		if "cp16-glass-%d"%i in w.args:glasshouse.variant=i
 	glasshouse.bind(w)
+	campground.variant=3
+	for i in [0,1,2,3]:
+		if "cp16-camp-%d"%i in w.args:campground.variant=i
+	campground.bind(w)
 	orchard.bind(w)
 	paths.bind(w)
 	quarry.bind(w)
@@ -228,6 +233,7 @@ func refresh():
 	apron.set_enabled(on)
 	site_edges.set_enabled(on)
 	glasshouse.set_enabled(on)
+	campground.set_enabled(on)
 	orchard.set_enabled(on)
 	paths.set_enabled(on)
 	quarry.set_enabled(on)
@@ -325,6 +331,7 @@ func _process(_dt):
 	apron.frame(w)
 	site_edges.frame(w)
 	glasshouse.frame(w)
+	campground.frame(w)
 	orchard.frame(w)
 	quarry.frame(w)
 	margin.frame(w)
@@ -357,6 +364,7 @@ func _exit_tree():
 		apron.clear()
 		site_edges.clear()
 		glasshouse.clear()
+		campground.clear()
 		orchard.clear()
 		paths.clear()
 		quarry.clear()
