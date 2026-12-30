@@ -166,10 +166,67 @@ bool behind_crown(vec3 site,vec3 hero_at,mat3 camera_axes,vec2 pixel,float stren
                 exposed=max(near_gate,mix(body,min(body,trim),keep_side));
                 root_fade=smoothstep(.17,toes+.32,root_height);
             }
+            if(cp16_window>=12){
+                // A tree that rises behind a bend must keep its crown even
+                // when the crown is closer to the camera than Jade's feet.
+                float crossing=smoothstep(.18,1.24,back);
+                float axis_gate=smoothstep(.64,2.28,back)*smoothstep(-.57,.67,top);
+                float flanks=smoothstep(.82,2.06,sx);
+                float taper=max(0.,along-.27)*.58+max(0.,-along-1.2)*.22;
+                float over=by+.22*abs(along)+taper+break_up*.82;
+                float gate=1.-smoothstep(1.36,2.06,over);
+                // Distinguish a central trunk from a branch reaching in
+                // from the side. Keep peripheral trees anchored.
+                float depth=axis_gate*(1.-smoothstep(.67,1.9,sx));
+                float core_wood=min(body,depth);
+                float screen=mix(gate,max(gate,edge_span),.39*axis_gate);
+                float wings=screen*lower*crossing*sweeping;
+                float lip=mix(.28,.49,smoothstep(2.,4.,back));
+                root_fade=smoothstep(lip,lip+.43,root_height);
+                hill=max(core, hill*mix(.17,1.,crossing));
+                mask=max(group,depth);
+                exposed=max(core_wood,wings);
+                if(cp16_window>=14){
+                    // At a solitary tree, show the trunk instead of opening
+                    // the entire crown together with its top and branches.
+                    float path=clamp(length(motion),.0,1.);
+                    float banks=smoothstep(.36,.91,cp16_understory);
+                    float grove=banks*smoothstep(3.4,6.,tree_height);
+                    float clear=1.-smoothstep(1.34,2.92,by+max(0.,along)*.61+.29*blade);
+                    float lead_out=path*grove*clear*lower*crossing;
+                    float limit=mix(.93,1.86,grove)+.42*path*grove;
+                    float spell=max(0.,-along-1.45)+max(0.,along-1.52)*.46;
+                    float bough=cp16_cluster(floor(site.xz*1.85)+floor(site.y*1.41));
+                    float branch_edge=by+spell+blade*.63+(bough-.5)*.51;
+                    float slot=1.-smoothstep(limit-.39,limit+.43,branch_edge);
+                    exposed=max(lead_out,max(.92*depth*grove,slot*crossing*sweeping));
+                    float lip_reach=1.-smoothstep(.59,1.46,shape+blade*.32);
+                    float shrunk=max(core,min(lip_reach,weight*.91));
+                    hill=mix(shrunk,hill,grove);
+                    mask=mix(.48,1.,grove);
+                    branch=shrunk;
+                    if(cp16_window==15){
+                        // Smaller lower screen limit for trees off the trail.
+                        float bottom=1.-smoothstep(.97,2.18,-along+.15*blade);
+                        float edge=smoothstep(1.18,2.9,back);
+                        exposed=max(lead_out,mix(wings*bottom,exposed,grove));
+                        mask=mix(.22+.28*edge,1.,grove);
+                        branch=max(core,lip_reach*.63);
+                    }
+                }
+                if(cp16_window==13){
+                    float cleft=mix(1.28,2.12,opening);
+                    float leaf=cp16_cluster(floor(site.xz*1.85)+floor(site.y*1.41));
+                    float overhang=abs(lateral)+.28*abs(along)+max(0.,along-.7)*.36;
+                    float arc=1.-smoothstep(cleft-.28,cleft+.26,overhang+(leaf-.5)*.85+blade*.34);
+                    exposed=max(depth*body,arc*lower*crossing*sweeping);
+                    hill=max(core,hill*mix(.25,1.,crossing)*(1.-.24*flanks));
+                }
+            }
             body=smoothstep(.16,.85,exposed);
         }
         weight=mix(branch,max(hill,body*root_fade),mask);
     }
     weight*=front;
-    return weight>=1. || (weight>0. && weight>mix(rank,leaf_screen(pixel),.85));
+    return weight>=1. || (weight>0. && weight>mix(rank,leaf_screen(pixel),cp16_window==13?.38:.85));
 }
