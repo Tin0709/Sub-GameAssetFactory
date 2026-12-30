@@ -1,0 +1,105 @@
+extends Node
+## Architecture Lab's optional comparison layer. Settings are per World.
+## Source preset, weather samples, Jade controller and clock remain owned by
+## the host. A/B/C/D compare the same survey across a graphics and art switch.
+const Study=preload("res://scripts/landscape_light/light_study.gd")
+const Ground=preload("res://scripts/landscape_light/ground_light.gd")
+const Stands=preload("ground_studies.gd")
+const Crowds=preload("planting.gd")
+const Surface=preload("water_response.gd")
+var w
+var light:=Study.new()
+var soil:=Ground.new()
+var stands:=Stands.new()
+var cover:=Crowds.new()
+var water:=Surface.new()
+var active:=false
+var quality:=2
+var landscape:=false
+var effects:={"ao":true,"contact":true,"ground":true,"water":true}
+var debug:=0
+var _built:=false
+var _quality_request:=2
+var _visuals
+var _hud
+func setup(world):
+	w=world
+	name="GraphicsReview"
+	process_priority=106
+	w.add_child(self)
+	if "soft_study" in w.args:light.idea=2
+	if "--cp16-mobile" in w.args or "--cp16-ref" in w.args:
+		quality=2 if "--cp16-ref" in w.args else 3
+		landscape=true
+	else:quality=1 if w.daylight.enabled else 0
+	if "cp16-land" in w.args:landscape=true
+	if "cp16-bare" in w.args:landscape=false
+	if quality>=2:_quality_request=quality
+func _ensure():
+	if _built:return
+	soil.bind([w.valley.mat,w.valley.park],w.valley.span,w.valley.top)
+	stands.build(w)
+	cover.footprints=stands.footprints
+	var visitor=w.valley.flora.viewer
+	if visitor:visitor.planting_review=cover
+	water.bind(w)
+	_built=true
+
+func choose(preset:int,scenery:bool):
+	quality=clampi(preset,0,3)
+	if quality>=2:_quality_request=quality
+	landscape=scenery
+	w.daylight.enabled=quality>0
+	w.set_hour(w.lighting.minutes)
+	if w.dock:w.dock.refresh()
+	if _hud:_hud.refresh()
+
+func matrix(which:int):
+	choose(_quality_request if which%2 else 1,which>=2)
+
+func reset_light():
+	light.release()
+	if active and w.valley.flora.viewer:
+		for mat in w.valley.flora.viewer.shade_receivers:
+			mat.set_shader_parameter("valley_leaf",0.)
+	active=false
+
+func refresh():
+	if not _built and quality<2 and not landscape:return
+	_ensure()
+	var on:=landscape and quality>0
+	if cover.enabled!=on:
+		stands.set_enabled(on)
+		cover.set_enabled(on,w.valley)
+		soil.pads=stands.footprints if on else PackedVector4Array()
+		soil.invalidate()
+	active=quality>=2 and w.daylight.bound
+	water.set_enabled(active and effects.water)
+	if not active:
+		soil.configure(Vector4.ZERO,0.,0)
+		return
+	var full:=quality==2
+	var gain:=Vector4(.53 if effects.ao else 0.,.56 if effects.contact else 0.,1. if effects.ground else 0.,.82 if light.direct else 0.)
+	soil.configure(gain,1. if full else 0.,debug)
+	var host=w.look if w.look and w.look.active else null
+	light.focus_depth=w.camera.global_basis.z.dot(w.camera.global_position-w.street.target)
+	light.apply(w.lighting.minutes,w.lighting.sun,host.forest_sky.sky_material if host else null,w.street.trail_light,host!=null)
+	if w.valley.flora.viewer:
+		for mat in w.valley.flora.viewer.shade_receivers:
+			mat.set_shader_parameter("valley_leaf",light.daylight if light.vegetation else 0.)
+	if host:host.last_y=INF
+
+func _physics_process(_dt):
+	if active and w.lens_id==0:
+		soil.update(w.get_world_3d().direct_space_state,w.street.player.global_position,w.valley.visible_ground)
+func _process(_dt):
+	if not active:return
+	water.frame(w)
+	light.focus_depth=w.camera.global_basis.z.dot(w.camera.global_position-w.street.target)
+func _exit_tree():
+	reset_light()
+	if _built:
+		water.clear()
+		soil.release()
+		cover.pages.clear()
+

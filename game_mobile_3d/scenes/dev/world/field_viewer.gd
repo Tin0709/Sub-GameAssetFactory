@@ -331,6 +331,7 @@ uniform bool creek_tips=false;
 uniform float creek_plane=0.;
 uniform float creek_part=0.;
 uniform float creek_hollow=0.;
+uniform float valley_leaf=0.;
 uniform float creek_stems=0.;
 uniform float sole_grade=0.;
 uniform float margin_fill=0.;
@@ -418,6 +419,13 @@ varying vec3 foliage_world;""")
 			color=mix(color,max(color,dry_leaf),margin_fill*(.15+.53*tip));
 		}
 #endif
+		if(valley_leaf>0.){
+			float fan=smoothstep(.065,.88,height_fraction);
+			float spot=smoothstep(-.17,.27,warm+.55*cool);
+			vec3 tint=mix(vec3(.47,.63,.92),vec3(.88,.94,.94),fan);
+			tint*=mix(vec3(.72,.91,1.13),vec3(1.13,1.01,.895),spot);
+			color*=mix(vec3(1.),tint,valley_leaf);
+		}
 	}
 	ALBEDO=color;""")
 			if "flat_roots" not in args and shade.code.contains("#define GAF_REFERENCE_GRASS_LIGHTING"):

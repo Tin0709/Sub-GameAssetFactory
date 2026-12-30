@@ -1,0 +1,87 @@
+extends RefCounted
+## Photo-independent sky and sunlight controls. All clock samples are read
+## fresh from the parent rig; the pack never mutates the clock or a LUT.
+## The optional host supplies linear sky lobes and the fog publisher.
+var direct := true
+var shadows := true
+var atmosphere := true
+var fog := true
+var night_light := true
+var exposure := true
+var bloom := true
+var grade := true
+var vegetation := true
+var idea := 1
+var daylight := 0.
+var night := 0.
+var hour := 0.
+var focus_depth := 36.
+var _restore := []
+var _sky: ShaderMaterial
+var _sky_base := {}
+
+func remember(obj,field,value):
+	_restore.append([obj,field,obj.get(field)])
+	obj.set(field,value)
+
+func release():
+	for row in _restore:
+		if is_instance_valid(row[0]):row[0].set(row[1],row[2])
+	_restore.clear()
+	if _sky:
+		for key in _sky_base:_sky.set_shader_parameter(key,_sky_base[key])
+	_sky=null
+	_sky_base.clear()
+
+func apply(minutes: float, sun: DirectionalLight3D, sky: ShaderMaterial, guide: OmniLight3D, volume: bool):
+	release()
+	hour=fposmod(minutes/60.,24.)
+	daylight=smoothstep(5.9,8.,hour)*(1.-smoothstep(16.2,19.25,hour))
+	night=1.-smoothstep(4.7,6.3,hour)+smoothstep(18.65,20.,hour)
+	var evening:=smoothstep(15.,17.5,hour)*(1.-smoothstep(17.5,19.5,hour))
+	var soft:=idea==2
+	if direct:
+		var warmth:=Color(1.,.966,.886) if soft else Color(1.,.984,.945)
+		remember(sun,"light_color",sun.light_color.lerp(warmth,daylight*.83))
+		remember(sun,"light_energy",sun.light_energy*(1.+(.025 if soft else .135)*daylight+.09*evening))
+		if sky and volume:
+			_sky=sky
+			var cooler:=Vector3(.81,.92,1.16) if soft else Vector3(.67,.80,1.16)
+			var multiplier:=Vector3.ONE.lerp(cooler,daylight).lerp(Vector3(.86,.97,1.28),night)
+			for key in ["center","horizontal","vertical"]:
+				var raw=sky.get_shader_parameter(key)
+				if raw is Vector3:
+					_sky_base[key]=raw
+					sky.set_shader_parameter(key,raw*multiplier)
+	if shadows:
+		remember(sun,"shadow_opacity",lerpf(sun.shadow_opacity,.895 if soft else .954,daylight))
+		remember(sun,"shadow_normal_bias",sun.shadow_normal_bias*.82)
+	if night_light and guide and guide.visible:
+		remember(guide,"shadow_opacity",minf(.36,guide.shadow_opacity))
+		remember(guide,"omni_attenuation",maxf(.2,guide.omni_attenuation))
+		remember(guide,"light_color",guide.light_color.lerp(Color("ffc887"),.32*night))
+		remember(guide,"light_energy",guide.light_energy*.85)
+
+func air(settings:Dictionary, inside:float):
+	if not fog:
+		for key in ["volume_density","fog_opacity","depth_optical","scatter_energy","morning_optical"]:
+			if settings.has(key):settings[key]=0.
+		if settings.has("near_layer"):settings.near_layer.y=0.
+		return
+	if not atmosphere or not settings.has("volume_density"):return
+	var weight:=1.-smoothstep(.04,.97,inside)
+	var low_sun:=smoothstep(14.,17.4,hour)*(1.-smoothstep(17.4,19.1,hour))
+	var soft:=idea==2
+	var distance_gain:=clampf(focus_depth/36.,.65,1.4)
+	if settings.has("near_layer"):
+		settings.near_layer.x=lerpf(settings.near_layer.x,maxf(2.,focus_depth-9.3),.62*weight)
+		settings.near_layer.y*=lerpf(1.,1.+.34*night-.39*low_sun,weight)
+	# Concentrate scattering beyond the player, not at the camera.
+	settings.volume_density*=lerpf(1.,(1.+(.50 if soft else .21)*daylight-.40*low_sun+.14*night)/distance_gain,weight)
+	if settings.has("linear_scatter_rgb"):
+		var hue:=Vector3(.28,.486,.846) if soft else Vector3(.24,.384,.68)
+		hue=hue.lerp(Vector3(.56,.426,.654),low_sun)
+		settings.linear_scatter_rgb=settings.linear_scatter_rgb.lerp(hue,daylight*.56*weight)
+	if settings.has("scatter_energy"):
+		settings.scatter_energy*=1.-.27*low_sun*weight
+

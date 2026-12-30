@@ -3,6 +3,7 @@ extends RefCounted
 ## WorldMap transfer. Only the transfer owns its volumetric compositor.
 const Rig = preload("res://scripts/landscape_light/light_rig.gd")
 var rig: Rig
+var review
 var enabled := true
 var bound := false
 var _room := 0.
@@ -16,11 +17,19 @@ func _init(preset: Rig.Profile):
 	rig = Rig.new(preset)
 
 func clear():
+	if is_instance_valid(review):review.reset_light()
 	if bound:rig.release()
 	bound = false
 	_last_frame = Vector4.ZERO
 
 func apply(world):
+	if world.compact and not review and DisplayServer.get_name()!="headless":
+		review=preload("cp16/art_review.gd").new()
+		review.setup(world)
+	_bind(world)
+	if review:review.refresh()
+
+func _bind(world):
 	if not enabled or world.lens_id != 0 or not world.lighting.lit:return
 	var host = world.look
 	_volume = host and host.active
@@ -75,3 +84,4 @@ func frame(world, dt):
 
 func shape_air(settings):
 	if bound and _volume:rig.shape_air(settings,_room)
+	if review and review.active:review.light.air(settings,_room)
