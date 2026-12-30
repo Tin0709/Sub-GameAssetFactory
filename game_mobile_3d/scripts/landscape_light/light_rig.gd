@@ -6,7 +6,7 @@ const SkyField = preload("res://scripts/world_map_ambient_recipe.gd")
 const SUN_FIELDS := [&"basis", &"light_energy", &"light_color", &"shadow_enabled", &"shadow_opacity",
 	&"shadow_blur", &"shadow_bias", &"shadow_normal_bias", &"directional_shadow_max_distance",
 	&"directional_shadow_fade_start", &"directional_shadow_mode"]
-const GUIDE_FIELDS := [&"light_energy", &"light_color", &"omni_range", &"visible"]
+const GUIDE_FIELDS := [&"light_energy", &"light_color", &"omni_range", &"omni_attenuation", &"visible"]
 var profile: Profile
 var _camera: Camera3D
 var _sun: DirectionalLight3D
@@ -140,15 +140,16 @@ func light(minutes: float, focus: Vector3, indoors := 0.) -> void:
 			_sun.shadow_normal_bias = .62
 		SkyField.update_sky(_sky.sky_material,p.ambient,p.ambient_energy)
 		_env.background_color = p.sky
-		_env.tonemap_exposure = p.exposure
+		_env.tonemap_exposure = p.exposure * (1. + .52*p.night)
 		_env.adjustment_saturation = p.saturation
 		_env.fog_light_color = p.fog
-		_env.fog_light_energy = lerpf(.40,.19,p.night)
-		_env.fog_density = p.fog_amount * _air_scale
+		_env.fog_light_energy = lerpf(.40,.49,p.night)
+		_env.fog_density = p.fog_amount * _air_scale * (1. + .55*p.night)
 		_env.fog_height_density = .075
 		if is_instance_valid(_guide):
 			_guide.light_color = profile.lantern
 			_guide.omni_range = profile.lantern_range
+			_guide.omni_attenuation = .055
 			_guide.light_energy = p.lamp * profile.lantern_energy
 			_guide.visible = p.lamp > .001
 	for receiver in _bindings:

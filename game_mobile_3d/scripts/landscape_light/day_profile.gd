@@ -9,7 +9,7 @@ extends Resource
 @export_range(0.,1.,.01) var room_skylight := .52
 @export_range(0.,2.,.01) var exposure := 1.
 @export var moon := Color("b9d6ff")
-@export var night_fill := Color("7296ff")
+@export var night_fill := Color("638eff")
 @export var lantern := Color("ffc183")
 @export_range(1.,15.) var lantern_range := 7.5
 @export_range(0.,2.,.01) var lantern_energy := .69
@@ -46,7 +46,7 @@ func sample(minutes: float, indoors := 0.) -> Dictionary:
 	p.key = Color(p.key).lerp(Color("fffce0"), noon * .72).lerp(moon, night)
 	p.energy = lerpf(.05, 2.02, sun) * key_gain
 	p.ambient = Color(p.ambient).lerp(Color("75acff"), noon).lerp(night_fill, night)
-	p.ambient_energy = lerpf(.046, .234, 1. - night) * skylight_gain * lerpf(1.,room_skylight,room)
+	p.ambient_energy = lerpf(.095, .234, 1. - night) * skylight_gain * lerpf(1.,room_skylight,room)
 	p.fog = Color(p.fog).lerp(night_air,night)
 	p.air = haze * lerpf(1.,interior_haze,room)
 	p.night = night
