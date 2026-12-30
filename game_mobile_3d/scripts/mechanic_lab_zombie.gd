@@ -293,6 +293,7 @@ var _mesh: MeshInstance3D
 var _ledge_shift := Vector2.ZERO
 var _previous_peer_shift := Vector2.ZERO
 var _peer_shift := Vector2.ZERO
+var _shown_shift := Vector2.ZERO
 var _batch_tick := -10
 var _batch_frame := -10
 var _batch_end := Vector2.ZERO
@@ -815,6 +816,9 @@ func _clear_ledge_shift() -> void:
 	_show_shift(Vector2.ZERO)
 
 func _show_shift(offset: Vector2) -> void:
+	if offset == _shown_shift:
+		return
+	_shown_shift = offset
 	_mesh.set_instance_shader_parameter(&"ledge_shift", offset)
 	if _mesh.get_child_count() == 0:
 		return
@@ -822,7 +826,7 @@ func _show_shift(offset: Vector2) -> void:
 	if outline != null:
 		outline.set_instance_shader_parameter(&"ledge_shift", offset)
 
-# Filter only the shared length of two opposing steps, up to 12 mm.
+# Absorb contact jitter on the mesh only, up to 12 mm.
 # The collider, AI, animation clock and ragdoll samples stay authoritative.
 # Interpolate the offset on the same render clock as the moving capsule.
 func _smooth_peer_reversal(previous: Vector3) -> void:
@@ -830,7 +834,7 @@ func _smooth_peer_reversal(previous: Vector3) -> void:
 	var now := Vector2(step.x, step.z)
 	var prior := Vector2(previous.x, previous.z)
 	_peer_shift = _peer_correction(now, prior, _previous_peer_shift, maxf(absf(step.y), absf(previous.y)))
-	if _peer_shift != Vector2.ZERO:
+	if _peer_shift != Vector2.ZERO and not is_processing():
 		set_process(true)
 
 # Two 60 Hz steps may cancel or reinforce each other at 30 FPS. Compare
@@ -843,7 +847,7 @@ func _sample_batch_motion() -> void:
 	if tick != _batch_tick + 2 or frame != _batch_frame + 1:
 		step = Vector2.ZERO
 	elif not _skipped_blocked_step and is_on_wall():
-		_batch_shift = _peer_correction(step, _batch_step, Vector2.ZERO, absf(get_position_delta().y))
+		_batch_shift = _peer_correction(step, _batch_step, Vector2.ZERO, absf(get_position_delta().y), true)
 		if _batch_shift != Vector2.ZERO:
 			set_process(true)
 	_batch_end = point
@@ -851,9 +855,13 @@ func _sample_batch_motion() -> void:
 	_batch_tick = tick
 	_batch_frame = frame
 
-func _peer_correction(now: Vector2, prior: Vector2, carry: Vector2, vertical: float) -> Vector2:
-	var dot := now.dot(prior)
-	if dot >= -0.005 * 0.005 or dot * dot <= 0.49 * now.length_squared() * prior.length_squared():
+func _peer_correction(now: Vector2, prior: Vector2, carry: Vector2, vertical: float, batched := false) -> Vector2:
+	# Measure from the last displayed position. Releasing a previous offset
+	# in one tick can otherwise cause a second reversal on the way out.
+	var step := now - carry
+	var dot := step.dot(prior)
+	var reverse := dot < -0.005 * 0.005 and dot * dot > 0.49 * step.length_squared() * prior.length_squared()
+	if not reverse and (batched or step.length_squared() < 0.006 * 0.006 or (prior == Vector2.ZERO and carry == Vector2.ZERO)):
 		return Vector2.ZERO
 	if get_slide_collision_count() == 0:
 		return Vector2.ZERO
@@ -875,11 +883,11 @@ func _peer_correction(now: Vector2, prior: Vector2, carry: Vector2, vertical: fl
 			if point.x >= box.position.x - clearance and point.x <= box.end.x + clearance \
 					and point.z >= box.position.z - clearance and point.z <= box.end.z + clearance:
 				return Vector2.ZERO
-	# Cancel most of the shared retrace. During repeated pinches the
-	# previous correction already absorbed part of this step, so carry
-	# it forward instead of snapping to the opposite offset each tick.
-	var retrace := now.limit_length(prior.length())
-	return (carry * 0.65 - retrace * 0.9).limit_length(0.012)
+	if batched:
+		# Grouped ticks already cancel small corrections inside the frame.
+		return (-now.limit_length(prior.length()) * 0.9).limit_length(0.012)
+	# Leave a little room for separation on the next tick while sliding.
+	return (-step * (0.94 if reverse else 0.275)).limit_length(0.012)
 
 func step_blast_push(delta: float, frame: int, blast_tick: int) -> bool:
 	if health <= 0 or _blast_push_tick != blast_tick or _knockback == Vector3.ZERO:
@@ -998,9 +1006,11 @@ func _step_actor(delta: float) -> void:
 		and _defer_idle_floor_check(position_now, travel, settled)
 	if not _skipped_blocked_step and not resting:
 		var walking := in_lab and was_grounded and not pushed and controlled_time == delta and _gait_requested
-		var check_reversal := walking and crowd_walking and is_on_wall() and not _blocked_walk \
+		var check_reversal := walking and crowd_walking and (not _blocked_walk or _previous_peer_shift != Vector2.ZERO) \
 			and not _background_outside_view and absf(position_now.y) < 0.005 and not _corpse_floor.disabled and _lab_skin != null
-		var previous := get_position_delta() if check_reversal else Vector3.ZERO
+		var previous := Vector3.ZERO
+		if check_reversal:
+			previous = get_position_delta() if is_on_wall() else travel * delta
 		_resolve_live_step(position_now, travel, delta, walking, crowd, in_lab, crowd_walking, destination)
 		if check_reversal and not _skipped_blocked_step and is_on_wall() and is_on_floor():
 			_smooth_peer_reversal(previous)
