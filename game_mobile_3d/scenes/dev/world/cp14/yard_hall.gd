@@ -52,7 +52,7 @@ func dining()->void:
 		super.dining()
 		return
 	var old=frame
-	frame.origin=Vector3(4.093,0.,2.681)
+	frame.origin=Vector3(3.953,0.,2.408)
 	super.dining()
 	var seats=preload("laurel_interiors.gd")
 	seats.add_place(self,"rowe",spec[11],spec[12],"seat-c","Phòng ăn")

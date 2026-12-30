@@ -63,6 +63,10 @@ func at(x,y,z,angle:=0.)->void:
 		# station along its partition until it clears the chest.
 		elif address=="Mill-1":
 			if is_equal_approx(z,split_z()-.661) or is_equal_approx(z,split_z()-.086):x+=.241
+	# The station cabinet and its route board use the right-hand end of
+	# Cobb's study wall. Centre the original landscape above his typewriter.
+	if address=="Six-1" and layer=="decor" and furnishing_slot=="study" and Park.enabled():
+		if is_equal_approx(y,1.932) and is_equal_approx(z,split_z()+.119):x=-4.828
 	if not prior_trim and layer=="decor":
 		# Back off from the reveal before placing books, fabric and records.
 		if address in ["Oak-5","Park-2","Six-1"] and furnishing_slot=="study" and angle==180.:
