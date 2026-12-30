@@ -4,7 +4,7 @@ extends RefCounted
 const H=preload("household.gd")
 const Elm=preload("elm_interiors.gd")
 const SOURCE="../../world/cp14/ridge_interiors.gd::"
-const FAMILY={"Ridge-1":Vector3(3.644,0,-.814),"Ridge-2":Vector3(3.801,0,-2.121),"Ridge-4":Vector3(4.499,0,-1.793)}
+const FAMILY={"Ridge-1":Vector3(3.644,0,-.814),"Ridge-2":Vector3(3.801,0,-2.121),"Ridge-4":Vector3(4.399,0,-1.072)}
 
 static func enabled():
 	return "--prior-ridge" not in OS.get_cmdline_user_args()
@@ -210,7 +210,7 @@ static func _bishop(k):
 	# Play fortress on the landing side of the child's room, recognisable
 	# from above by its pennant and crenellations like the one outdoors.
 	k.layer="decor_up"
-	k.at(-2.417,k.H,.251-k.depth)
+	k.at(-1.917,k.H,.251-k.depth)
 	k.tag_item("fort_chest","Pháo đài đồ chơi","living","blocks","bishop",SOURCE+"_bishop","Phòng trẻ")
 	k.hit(0,.337,.298,1.378,.664,.526)
 	k.box(0,.06,.3,1.249,.118,.453,k.WALNUT,k.WOOD)
@@ -231,6 +231,6 @@ static func _bishop(k):
 	H.frame(k,0,1.906,1.273,.864,"6092a4")
 	H.motif(k,0,1.906,.076,[".......r......","......rry.....",".....rrryy....","....rrrryyy...",".....yyyrr....","......yrr.....",".......r......","......w.......",".....w........","......w.......",".......w......"],{"y":"edd387","r":"c04632","w":"f5edd4"})
 	k.layer="decor"
-	k.at(2.558,0.,.1655-k.depth)
+	k.at(2.312,0.,.1655-k.depth)
 	H.frame(k,0,1.456,1.161,.713,"5d4837")
 	H.motif(k,0,1.456,.076,["....yyyy....","...yyyyyy...","..y......y..","..wwwwwwww..","..w..ww..w..","..wwwwwwww.."],{"w":"f1dfb4","y":"cb8737"})
