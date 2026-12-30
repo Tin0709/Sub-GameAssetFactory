@@ -517,6 +517,9 @@ var _stone_chips: Array[AudioStreamWAV] = []
 var _stone_voices: Array[AudioStreamPlayer3D] = []
 var _stone_next := 0
 const BLAST_COVER_DB := 6.0
+const BLAST_CROWD_MAX_DB := 7.5
+# Maximum offset from the blast to a vocal point, including body height.
+const BLAST_REACTION_RANGE := 3.5
 var _blast_tail := false
 var _blast_dry_db := 0.0
 var _blast_pending := false
@@ -1876,14 +1879,15 @@ func _blast_reaction_gain() -> float:
 	for slot in range(first, first + VOICES_PER_POOL):
 		var voice := _voices[slot]
 		if _started_frames[slot] == frame and voice.playing \
-				and voice.global_position.distance_squared_to(_space_current.global_position) <= 3.5 * 3.5:
+				and voice.global_position.distance_squared_to(_space_current.global_position) <= BLAST_REACTION_RANGE * BLAST_REACTION_RANGE:
 			weight += 1.0 if _voice_groups[slot].ends_with("death") else 0.5
 	if weight <= 1.0:
 		return 0.0
 	var bus := AudioServer.get_bus_index(lab_mix.bus_name(LabAudioMix.Layer.ZOMBIE))
 	if bus < 0 or AudioServer.is_bus_mute(bus):
 		return 0.0
-	return 3.75 * (weight - 1.0) * minf(1.0, db_to_linear(AudioServer.get_bus_volume_db(bus)))
+	var blend := clampf((weight - 1.0) / 2.0, 0.0, 1.0)
+	return BLAST_CROWD_MAX_DB * blend * minf(1.0, db_to_linear(AudioServer.get_bus_volume_db(bus)))
 
 func _blast_cover_loss(point: Vector3, ear: Vector3) -> float:
 	if mob_sound.walls.is_empty() or not ear.is_finite():
@@ -1902,8 +1906,12 @@ func update_listener(delta: float) -> void:
 	# crossfade tween, even if another shot starts around a corner.
 	var target := _blast_dry_db - _blast_cover_loss(_space_current.global_position, ear)
 	if _blast_crowd_db > 0.0:
+		# Preserve the 100 ms transient and its splice. Ride the first
+		# roll under the grunts, returning to the original late decay.
 		var t := _space_current.get_playback_position()
-		target += _blast_crowd_db * smoothstep(0.10, 0.27, t) * (1.0 - smoothstep(0.38, 0.61, t))
+		target += _blast_crowd_db * smoothstep(0.10, 0.21, t) * (1.0 - smoothstep(0.35, 0.55, t))
+		if t >= 0.55:
+			_blast_crowd_db = 0.0
 	if not is_equal_approx(target, _space_current.volume_db):
 		var level := move_toward(_space_current.volume_db, target, BLAST_COVER_DB * delta / MobSound.FADE_SECONDS)
 		_space_current.volume_db = level
