@@ -12,6 +12,25 @@ var loaded={}
 var border=Node3D.new()
 var ground_material=ShaderMaterial.new()
 
+# CP14 has a single through road on each edge. Read its actual raster span,
+# not the plan's fractional width. The two ends of the creek have independent
+# widths, levels and flow bearings. Missing channels stay outside the mesh.
+static func edge_profile(world,a:Vector2,along:Vector2,span:int)->Vector4:
+	var road=Vector2(9000.,-9000.)
+	var water=road
+	for i in span:
+		var p=a+along*i
+		var t=p.dot(along)
+		match world.kind(p.x,p.y):
+			12:
+				road.x=minf(road.x,t)
+				road.y=t+1.
+			4:
+				water.x=minf(water.x,t)
+				water.y=t+1.
+	return Vector4((road.x+road.y)*.5,(road.y-road.x)*.5,
+		(water.x+water.y)*.5 if water.x<water.y else 9000.,maxf(0.,(water.y-water.x)*.5))
+
 # A single bright five-metre sample at the playable limit must not
 # paint a straight strip hundreds of metres into the background. Keep
 # the contact row exact, then widen the support with distance. Paint
@@ -30,6 +49,19 @@ func build(world):
 	add_child(border)
 	var shader=ground_material
 	shader.shader=preload("foothills.gdshader")
+	var compact:bool=world.compact_world
+	var profiles=PackedVector4Array()
+	var codes=Vector4.ZERO
+	if compact:
+		var flags="#define CP14_EDGE\n"
+		var tiles=world.mat.get_shader_parameter("soil_tiles")
+		if tiles and tiles.get_layers()>8:flags+="#define CP14_SOIL\n"
+		var variant=Shader.new()
+		variant.code=flags+shader.shader.code
+		shader.shader=variant
+		if tiles and tiles.get_layers()>8:
+			shader.set_shader_parameter("soil_tiles",tiles)
+			shader.set_shader_parameter("soil_scale",world.mat.get_shader_parameter("soil_scale"))
 	shader.set_shader_parameter("ink",world.mat.get_shader_parameter("fleck"))
 	shader.set_shader_parameter("haze_field",world.flora.canopy_mat.get_shader_parameter("fleck"))
 	var firs=ShaderMaterial.new()
@@ -59,6 +91,7 @@ func build(world):
 	var card=QuadMesh.new()
 	var lo=Vector2(world.offset)
 	var hi=lo+Vector2(world.span)
+	if compact and grasses:grasses.bounds=Vector4(lo.x,lo.y,hi.x,hi.y)
 	for side in 4:
 		var vertical=side<2
 		var along=Vector2.DOWN if vertical else Vector2.RIGHT
@@ -67,13 +100,36 @@ func build(world):
 		var span=(hi-lo).dot(along)
 		var road=[24.,24.,-46.,37.][side]
 		var stream=[-258.5,9000.,9000.,828.][side]
+		var margin=6.5 if vertical else 6.
+		var pool=-1.55 if vertical else -4.05
+		var bend_scale=1.
+		var fan_span=span*.15
+		var turn_limit=143.
+		if compact:
+			var profile=edge_profile(world,a,along,int(span))
+			profiles.append(profile)
+			road=profile.x
+			stream=profile.z
+			margin=profile.w
+			if margin>0.:
+				var mouth=a+along*(stream-a.dot(along))
+				var id=world.index(mouth.x,mouth.y)
+				pool=world.water_height[id]
+				codes[side]=world.land[3*id+1]&63
+				var flow=Vector2.from_angle((codes[side]-1.)*TAU/62.-PI)
+				# brook_turn'(0) = -.897. Match the incoming tangent even
+				# where the southern channel runs near the corner fan.
+				bend_scale=clampf(flow.dot(along)/flow.dot(away)/-.897,-.5,.5)
+				var to_corner=minf(stream-a.dot(along),hi.dot(along)-stream)
+				fan_span=minf(fan_span,to_corner-margin-8.)
+				turn_limit=minf(turn_limit,to_corner)
 		var points=PackedVector3Array()
 		var paint=PackedVector2Array()
 		var surface=PackedVector2Array()
 		var rng=RandomNumberGenerator.new()
 		rng.seed=1471+side
 		if grasses and stream<9000. and "plain_banks" not in args:
-			outflow(world.flora,a+along*(stream-a.dot(along)),along,away,vertical,args)
+			outflow(world.flora,a+along*(stream-a.dot(along)),along,away,vertical,args,pool,margin,bend_scale)
 		var count=int(span/5.)+1
 		var stride=400 if "wide_folds" in args else 80 if "short_folds" in args else int(span/10.)
 		var openings=PackedFloat32Array()
@@ -90,12 +146,14 @@ func build(world):
 				# Fan the ends, keeping the alignments near each
 				# county road unchanged. Diagonal corners share positions.
 				var delta=smoothstep(.7,1.,absf(2.*t/span-1.))*d*signf(t-span*.5)
+				if compact:
+					delta=(1.-smoothstep(0.,fan_span,minf(t,span-t)))*d*signf(t-span*.5)
 				var line=a+along*t
 				var bank=line.dot(along)-stream
 				# Continue the angle of the stream on the survey. Bend the
 				# bank as well as the water and leave the two roads straight.
-				var bend=brook_turn(d)
-				var turn=1.-smoothstep(14.,143.,absf(bank))
+				var bend=brook_turn(d)*bend_scale
+				var turn=1.-smoothstep(14.,turn_limit,absf(bank))
 				var p=line+away*d+along*(delta+turn*bend)
 				var before=line-along
 				var edge=.5*(world.ground(line.x,line.y)+world.ground(before.x,before.y))
@@ -108,7 +166,7 @@ func build(world):
 				if spread>0.:spread*=1.-.27*smoothstep(0.,54.,d)*sin(.172*p.x+.087*p.y)
 				var clearing=openings[i]*spread
 				var ground_ink=clearing_ink(openings,i,d)*spread if spread>0. and brook>18. and lane>10. else clearing
-				var water=-1.55 if side==0 else -4.05
+				var water=pool if compact else -1.55 if side==0 else -4.05
 				if world.kind(line.x,line.y)==4:edge=maxf(edge,water)
 				var ridge=sin(.014*p.x+.024*p.y)+.69*cos(.022*p.x-.012*p.y)+.45*sin(.041*p.y+.039*p.x)
 				var crest=sin(p.x*.007-p.y*.013)
@@ -117,7 +175,7 @@ func build(world):
 				var lift=smoothstep(0.,223.,d)
 				var height=lerpf(edge,rise,lift*channel)
 				height+=smoothstep(0.,75.,d)*(1.-lift)*ridge*2.5*channel
-				if level_water and d>0. and brook<=(6.5 if vertical else 6.):height=water
+				if level_water and (d>0. or compact) and brook<=margin:height=water
 				var j=points.size()
 				points.append(Vector3(p.x,height,p.y))
 				paint.append(Vector2(d,side))
@@ -131,6 +189,7 @@ func build(world):
 							anchor+=points[j-count]*maxf(u-v,0.)+points[j-1]*maxf(v-u,0.)
 							var coord=anchor.z if vertical else anchor.x
 							var gap=minf(absf(coord-road),absf(bank-5.+u*5.))
+							if compact and absf(bank-5.+u*5.)<margin+1.5:continue
 							if gap<8. or rng.randf()<.21+.71*clearing+.155*sin(.072*anchor.x+.061*anchor.z):continue
 							var s=rng.randf_range(.59,1.24)
 							var xz=rng.randf_range(.77,1.18)
@@ -177,8 +236,6 @@ func build(world):
 				secondary.append_array(surface.slice(first,last))
 			# Insert the waterline only where the creek cuts one coarse quad.
 			# Keep both the far mesh and the tree seeding lattice unchanged.
-			var margin=6.5 if vertical else 6.
-			var pool=-1.55 if vertical else -4.05
 			for b in range(1,BANDS.size()):
 				for i in cells:
 					var k=(b-1)*(cells+1)+i
@@ -214,7 +271,9 @@ func build(world):
 						if lip and b==1:
 							lip.fill(world,page,side,vertices,primary,secondary,indices,heights,begin)
 							if near_roots.has(start+i):lip.seat(near_roots[start+i],vertices,indices,heights,begin)
-						if grasses:grasses.record(page,side,vertices,secondary,indices,begin)
+						if grasses:
+							if compact:grasses.record(page,side,vertices,secondary,indices,begin,profiles[side])
+							else:grasses.record(page,side,vertices,secondary,indices,begin)
 			var base=ArrayMesh.new()
 			var trees=rows[start/stride]
 			var arrays=[]
@@ -246,15 +305,16 @@ func build(world):
 				row.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 				row.extra_cull_margin=19.
 				add_child(row)
+	if compact:
+		shader.set_shader_parameter("edge_profiles",profiles)
+		shader.set_shader_parameter("flow_codes",codes)
 
 func brook_turn(d):
 	return -43.*sin(.015*d)-36.*sin(.007*d)
 
 # The two openings of the channel use the exact piecewise-linear
 # water edge of the mesh. No lookups past the end of the heightfield.
-func outflow(flora,origin,along,away,west,args):
-	var pool=-1.55 if west else -4.05
-	var half=6.5 if west else 6.
+func outflow(flora,origin,along,away,west,args,pool,half,bend_scale):
 	var groups={17:[],18:[]}
 	var rng=RandomNumberGenerator.new()
 	rng.seed=945 if west else 573
@@ -267,7 +327,7 @@ func outflow(flora,origin,along,away,west,args):
 			var reeds=shelter>.44
 			var b=0 if d<6. else 1 if d<18. else 2
 			var u=inverse_lerp(BANDS[b],BANDS[b+1],d)
-			var bend=lerpf(brook_turn(BANDS[b]),brook_turn(BANDS[b+1]),u)
+			var bend=lerpf(brook_turn(BANDS[b]),brook_turn(BANDS[b+1]),u)*bend_scale
 			var reach=rng.randf_range(.13,.71 if reeds else 1.34)
 			var p=origin+away*d+along*(bend+bank*(half-reach))
 			var s=rng.randf_range(.66,1.15)

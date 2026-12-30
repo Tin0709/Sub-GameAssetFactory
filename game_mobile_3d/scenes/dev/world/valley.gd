@@ -60,9 +60,15 @@ func paint_surface():
 	var edition="F" if mode=="World" else "old"
 	for arg in args:
 		if arg.begins_with("paint="):edition=arg.substr(6)
-	if not EDITIONS.has(edition) or "--plain-ground" in args:return
+	var plain=not EDITIONS.has(edition) or "--plain-ground" in args
+	if plain and not compact_world:return
 	var script=Shader.new()
-	var proof="#define TURF_PROOF\n" if "turf_proof" in args and "gallery" in args and "albedo" in args else ""
+	var proof="#define CREEK_ROAD_MESH\n" if compact_world else ""
+	if plain:
+		script.code=proof+mat.shader.code
+		mat.shader=script
+		return
+	if "turf_proof" in args and "gallery" in args and "albedo" in args:proof+="#define TURF_PROOF\n"
 	if mode=="World" and edition=="F" and cover_profile and cover_profile.painted_lanes and "old_ground" not in args and "raised_lanes" not in args:
 		proof+="#define PRINTED_LANES\n"
 	if mode=="World" and edition=="F" and "soil_flags" not in args:

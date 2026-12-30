@@ -7,6 +7,9 @@ void county_surface(vec3 point,float face_y,float grain,float broad,float mottle
                     ,inout vec2 quiet_lines
 #endif
                     ){
+    // CP14 uses its own surveyed stripe meshes. Keep the shared asphalt
+    // treatment without stamping the old routes onto unrelated side streets.
+#ifndef CREEK_ROAD_MESH
     // Mill Road and County 6 have different centre offsets and white lines.
     // Use real road coordinates so an intersection never rotates the paint.
     float mill=abs(point.z-24.);
@@ -18,6 +21,7 @@ void county_surface(vec3 point,float face_y,float grain,float broad,float mottle
     float t=abs(across);
     float footprint=max(fwidth(across),.0001);
     float visibility=1.-smoothstep(.13,.67,footprint);
+#endif
 #ifndef REFINED_SOIL
     variation*=.55;
 #ifdef HOMESTEAD
@@ -42,6 +46,7 @@ void county_surface(vec3 point,float face_y,float grain,float broad,float mottle
     }
 #endif
 #endif
+#ifndef CREEK_ROAD_MESH
     if(trunk){
        float edge=ew?3.66:3.18;
        float offset=t-edge;
@@ -85,4 +90,5 @@ void county_surface(vec3 point,float face_y,float grain,float broad,float mottle
        if(mouth>3.27)dye=mix(dye,vec3(.874,.855,.755),coverage.y*paint);
 #endif
     }
+#endif
 }
