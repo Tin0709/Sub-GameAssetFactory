@@ -219,7 +219,26 @@ func run() -> void:
 		else:
 			check(not audio._voices[i].playing and audio._voices[i].stream == null, "launch slot returned on switch")
 	check(audio._voice_groups.count(impact) == 3, "switch keeps all confirmed impacts")
+	# After the flight bank has warmed up, six fresh cues may still be
+	# pending when the next close-range impact arrives on a slow mixer.
 	audio.reset()
+	var steps := Sound.STEP_POOL * Sound.VOICES_PER_POOL
+	var first_flight := Sound.FLIGHT_POOL * Sound.VOICES_PER_POOL
+	var step_bus: StringName = audio._voices[steps].bus
+	for i in 3:
+		audio._play_weapon_cue(launch, POINT, -11, Sound.WeaponCue.LAUNCH)
+		audio._play_weapon_cue(impact, POINT, -15, Sound.WeaponCue.CONTACT)
+	var held := audio._borrowed_contact_slot
+	check(held >= first_flight, "repeated hit in warm flight bank")
+	check(audio._play_weapon_cue(impact, POINT, -15, Sound.WeaponCue.CONTACT), "one idle step can carry a hit")
+	var reserve := audio._borrowed_contact_slot
+	check(reserve >= steps and reserve < first_flight and audio._voices[reserve].bus == mix.bus_name(Mix.Layer.WEAPON),
+		"one temporary weapon route")
+	check(audio._voice_groups.count(launch) == 3 and audio._voice_groups.count(impact) == 4,
+		"existing attacks and hits preserved")
+	check(not audio._play_weapon_cue(impact, POINT, -15, Sound.WeaponCue.CONTACT), "only one step can be borrowed")
+	audio.reset()
+	check(reserve >= steps and audio._voices[reserve].bus == step_bus, "step routing restored")
 	audio.queue_crossbow_samples(Sound._research_root())
 	var bolts: Array[Node3D] = []
 	for i in Sound.VOICES_PER_POOL:

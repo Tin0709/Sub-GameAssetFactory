@@ -788,10 +788,10 @@ func _play_weapon_cue(group: StringName, point: Vector3, gain: float, cue: Weapo
 				break
 	if _play(group, point, gain, -1, false, false, cue) != null:
 		return true
-	return cue == WeaponCue.CONTACT and _play_borrowed_contact(group, point, gain)
+	return cue == WeaponCue.CONTACT and _play_borrowed_contact(group, point, gain, true)
 
-func _play_borrowed_contact(group: StringName, point: Vector3, gain: float) -> bool:
-	# Borrow at most one voice. Active flights, footsteps and fresh onsets keep their channels.
+func _play_borrowed_contact(group: StringName, point: Vector3, gain: float, exhausted := false) -> bool:
+	# Borrow at most one step. Active flights, footsteps and fresh onsets keep their channels.
 	var slot := _borrowed_contact_slot
 	var frame := Engine.get_physics_frames()
 	if slot == -1:
@@ -802,7 +802,17 @@ func _play_borrowed_contact(group: StringName, point: Vector3, gain: float) -> b
 				return false
 	var voice := _voices[slot]
 	if voice.playing and (_started_frames[slot] >= frame or _weapon_onset_pending(voice)):
-		return false
+		# Rifle hits in the flight bank already use the weapon bus. Leave
+		# that onset there and move the temporary route to an idle step
+		# only after normal weapon and flight allocation have both failed.
+		if not exhausted or slot < FLIGHT_POOL * VOICES_PER_POOL \
+				or not group.begins_with("rifle_") or _voice_groups[slot] != group:
+			return false
+		slot = _idle_contact_slot(STEP_POOL)
+		if slot == -1:
+			return false
+		_restore_contact_bus()
+		voice = _voices[slot]
 	var stream := _next_stream(group)
 	if stream == null:
 		return false
