@@ -102,6 +102,7 @@ const BLAST_BRACE_MAX_VERTICAL_SPEED := 1.0
 const BLAST_BRACE_MIN_LEAN := 0.08
 const BLAST_BRACE_INTO_WALL := 0.02
 const BABY_BLAST_MAX_LIMB_TURN := 0.16 # Radians per 60 Hz solver step.
+const BABY_BLAST_MAX_FOOT_TURN := 0.29 # Only when the hip clears a raised edge.
 const STAGGER_SLIP_CONFIRM_SECONDS := 0.05
 const STAGGER_SLIP_SETTLING_DISTANCE := 0.045
 const STAGGER_SLIP_MIN_SUPPORT_OFFSET := 0.43
@@ -5007,30 +5008,45 @@ func _recover_baby_blast_limbs() -> void:
 		if _part_clear_of_terrain(joint.body, pose, true):
 			continue
 		var points := _terrain_contact_points(joint.body, state, Vector3.ZERO)
+		if points.is_empty():
+			continue
+		var pivot := pose * joint.child_frame.origin
+		var leg := joint.name == "Leg.L" or joint.name == "Leg.R"
 		var depth := joint.half_size.x
+		var closing_speed := 0.0
+		var turn_limit := BABY_BLAST_MAX_LIMB_TURN
 		var normal := Vector3.ZERO
 		for i in range(0, points.size(), 2):
 			var surface := points[i + 1]
 			var offset := surface - points[i]
 			if surface.y <= floor_y + PROJECTION_COLLISION_MARGIN or offset.length_squared() <= depth * depth:
 				continue
-			# Require an inward crossing of the contact plane by the center.
 			var n := offset.normalized()
-			if n.dot(state.linear_velocity) >= -TERRAIN_MIN_FALL_SPEED or n.dot(pose.origin - surface) > PROJECTION_COLLISION_MARGIN:
+			# A swinging foot can cross the top while its centre is clear.
+			# Only pivot from a free hip. Keep the centre test for a pinned
+			# joint, vertical faces and arms so the torso cannot lever up.
+			var free_foot := leg and n.y > MAX_WALL_NORMAL_Y and n.dot(pivot - surface) > joint.half_size.x
+			var speed := -n.dot(state.linear_velocity)
+			if free_foot:
+				speed -= n.dot(state.angular_velocity.cross(points[i] - pose.origin))
+			elif n.dot(pose.origin - surface) > PROJECTION_COLLISION_MARGIN:
+				continue
+			if speed <= TERRAIN_MIN_FALL_SPEED:
 				continue
 			depth = offset.length()
 			normal = n
+			closing_speed = speed
+			turn_limit = BABY_BLAST_MAX_FOOT_TURN if free_foot else BABY_BLAST_MAX_LIMB_TURN
 		if normal == Vector3.ZERO:
 			continue
 		# Pivot the rigid block at its original joint. Limit travel at the
 		# tip (twice the lever) and reject turns that worsen the overlap.
-		var pivot := pose * joint.child_frame.origin
 		var lever := pose.origin - pivot
 		var axis := lever.cross(normal)
 		if axis.length_squared() < joint.half_size.x * joint.half_size.x:
 			continue
-		var travel := minf(depth - TERRAIN_RESIDUAL_OVERLAP, -state.linear_velocity.dot(normal) * state.step)
-		var turn := Basis(axis.normalized(), minf(BABY_BLAST_MAX_LIMB_TURN, travel / (2.0 * axis.length())))
+		var travel := minf(depth - TERRAIN_RESIDUAL_OVERLAP, closing_speed * state.step)
+		var turn := Basis(axis.normalized(), minf(turn_limit, travel / (2.0 * axis.length())))
 		var attempt := Transform3D(turn * pose.basis, pivot + turn * lever)
 		var residual := _deepest_contact(_terrain_contacts_at(joint.body, state.get_space_state(), attempt))
 		if residual < depth - PROJECTION_COLLISION_MARGIN:
