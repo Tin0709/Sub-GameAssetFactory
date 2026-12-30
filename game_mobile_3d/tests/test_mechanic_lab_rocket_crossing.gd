@@ -29,18 +29,24 @@ func run():
 		[23.95, 0.0, "direct"], [21.0, 30.0, "direct"],
 		[23.95, 15.0, "splash"], [23.95, 45.0, "outside"],
 		[23.95, 0.0, "manual"], [24.2, 0.0, "unlocked"]]
-	for trial in 20 + 2 * edge_cases.size():
-		var edge := trial >= 20
-		var expected: String = edge_cases[(trial - 20) / 2][2] if edge else ("manual" if trial >= 18 else "direct")
+	var cases := []
+	for distance in [5.0, 12.0, 20.0]:
+		for kind in ["baby", "mossy", "adult"]:
+			cases.append([distance, 0.0, "direct", kind])
+	cases.append([12.0, 0.0, "manual", "baby"])
+	for edge in edge_cases:
+		cases.append(edge + ["baby"])
+	var direct_cases := 0
+	for trial in 2 * cases.size():
+		var scenario: Array = cases[trial / 2]
+		var distance: float = scenario[0]
+		var angle := deg_to_rad(scenario[1])
+		var expected: String = scenario[2]
 		var manual := expected == "manual"
-		var baby := trial % 3 == 0 or manual or edge
-		var mossy := trial % 3 == 1 and not manual and not edge
+		var baby: bool = scenario[3] == "baby"
+		var mossy: bool = scenario[3] == "mossy"
 		var sign_x := -1.0 if trial % 2 == 0 else 1.0
-		var distance: float = 12.0 if trial >= 18 else [5.0, 12.0, 20.0][trial / 6]
-		var angle := 0.0
-		if edge:
-			distance = edge_cases[(trial - 20) / 2][0]
-			angle = deg_to_rad(edge_cases[(trial - 20) / 2][1])
+		direct_cases += int(expected == "direct")
 		lab.reset_player()
 		p.scripted_input = true
 		p.visual.rotation.y = 0.0
@@ -62,7 +68,7 @@ func run():
 			move_actor(actor, stride)
 		if not actor.is_on_floor() or absf(actor.global_position.x - at.x) > 0.001:
 			failed.append([trial, "setup"])
-		if trial == 9 or (edge and expected == "splash"):
+		if baby and distance == 12.0 and not manual or expected == "splash":
 			# A low post in the predicted lane, then another across the
 			# runner's path. Neither blocks the original centre line.
 			var source: Vector3 = p.global_position + Vector3.UP * 1.25
@@ -118,7 +124,8 @@ func run():
 			if absf(heading.x) > 0.1 or actor._hit_index != 0:
 				failed.append([trial, "unexpected assist", heading])
 		elif expected in ["splash", "outside"]:
-			if contact or absf(flown - rocket.FLIGHT_RANGE) > 0.001 or ticks != 48 \
+			var lifetime := ceili(rocket.FLIGHT_RANGE * Engine.physics_ticks_per_second / rocket.FLIGHT_SPEED)
+			if contact or absf(flown - rocket.FLIGHT_RANGE) > 0.001 or ticks != lifetime \
 					or actor._hit_index != int(expected == "splash"):
 				failed.append([trial, expected, ticks, flown, actor._hit_index])
 		elif contact:
@@ -128,7 +135,7 @@ func run():
 		actor.queue_free()
 		await physics_frame
 	lab.free()
-	print("CROSSING ", direct, " / 22 ", failed)
+	print("CROSSING ", direct, " / ", direct_cases, " ", failed)
 	quit(int(not failed.is_empty()))
 
 func move_actor(actor: CharacterBody3D, stride: Vector3) -> void:
