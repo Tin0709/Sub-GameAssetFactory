@@ -6,7 +6,7 @@ const SkyField = preload("res://scripts/world_map_ambient_recipe.gd")
 const SUN_FIELDS := [&"basis", &"light_energy", &"light_color", &"shadow_enabled", &"shadow_opacity",
 	&"shadow_blur", &"shadow_bias", &"shadow_normal_bias", &"directional_shadow_max_distance",
 	&"directional_shadow_fade_start", &"directional_shadow_mode"]
-const GUIDE_FIELDS := [&"light_energy", &"light_color", &"omni_range", &"omni_attenuation", &"visible"]
+const GUIDE_FIELDS := [&"light_energy", &"light_color", &"omni_range", &"omni_attenuation", &"visible", &"shadow_blur", &"shadow_opacity"]
 var profile: Profile
 var _camera: Camera3D
 var _sun: DirectionalLight3D
@@ -17,6 +17,7 @@ var _previous: Environment
 var _env: Environment
 var _sky: Sky
 var _depth := 0.
+var contact := 0.
 var _sample := {}
 var _air_scale := 1.
 var _shadow_floor := 0.
@@ -128,6 +129,11 @@ func light(minutes: float, focus: Vector3, indoors := 0.) -> void:
 	var p := _sample
 	_air_scale = p.air
 	frame(focus)
+	contact = profile.contact_floor * (1. + .22*p.night)
+	if is_instance_valid(_guide):
+		_guide.shadow_blur = lerpf(_guide_state.shadow_blur, 2.75, p.lamp)
+		_guide.shadow_opacity = minf(_guide_state.shadow_opacity,profile.lamp_shadow_strength)
+		_guide.light_color = Color(_guide_state.light_color).lerp(profile.lantern,clampf(p.lamp*profile.lamp_warmth,0.,1.))
 	if _env:
 		if is_instance_valid(_sun):
 			_sun.basis = Basis.from_euler(Vector3(p.pitch,p.yaw,0.) * PI / 180.)
@@ -158,7 +164,7 @@ func light(minutes: float, focus: Vector3, indoors := 0.) -> void:
 ## Adjust the host's fresh volumetric sample, never an accumulated value.
 func shape_air(settings: Dictionary, indoors := 0.) -> void:
 	if _sample.is_empty():return
-	var strength := _air_scale * lerpf(1.,profile.interior_haze,clampf(indoors,0.,1.))
+	var strength := _air_scale * (1. + .25*_sample.night) * lerpf(1.,profile.interior_haze,clampf(indoors,0.,1.))
 	if settings.has("volume_density"):settings.volume_density *= strength
 	if settings.has("near_layer"):
 		var near: Vector3 = settings.near_layer

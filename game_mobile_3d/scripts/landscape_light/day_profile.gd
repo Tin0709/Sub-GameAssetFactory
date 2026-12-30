@@ -13,6 +13,9 @@ extends Resource
 @export var lantern := Color("ffc183")
 @export_range(1.,15.) var lantern_range := 7.5
 @export_range(0.,2.,.01) var lantern_energy := .69
+@export_range(0.,1.,.01) var contact_floor := .31
+@export_range(0.,1.,.01) var lamp_shadow_strength := .65
+@export_range(0.,2.,.01) var lamp_warmth := .65
 @export_group("Air")
 @export var night_air := Color("476797")
 @export_range(0.,2.,.01) var haze := 1.

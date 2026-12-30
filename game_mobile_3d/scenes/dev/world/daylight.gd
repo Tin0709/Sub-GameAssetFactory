@@ -9,6 +9,8 @@ var bound := false
 var _room := 0.
 var _volume := false
 var _last_frame := Vector4.ZERO
+var _last_position := Vector3.INF
+var _inside := 0.
 
 func clear():
 	if bound:rig.release()
@@ -24,11 +26,12 @@ func apply(world):
 	var street = world.street
 	var cam: Camera3D = world.camera
 	var sun: DirectionalLight3D = world.lighting.sun
-	var guide = street.trail_light if street.trail_light.enabled and not _volume else null
+	var guide = street.trail_light if street.trail_light.enabled else null
 	rig.bind(cam, sun, guide, _volume)
 	bound = true
-	rig.light(world.lighting.minutes, street.target)
+	rig.light(world.lighting.minutes, street.target, 0. if _volume else _room)
 	if _volume:
+		if host.soles:host.soles.fill_gain=maxf(host.soles.fill_gain,rig.contact)
 		host.last_y = INF
 	else:
 		for mat in [world.valley.mat,world.valley.park,world.valley.flora.mat]:
@@ -43,11 +46,16 @@ func frame(world, dt):
 	if _last_frame != signature:
 		_last_frame = signature
 		rig.frame(target)
-	var indoor := 0.
-	var home = world.street.actor_house(target)
-	if home:
-		var local: Vector3 = home.to_local(target)
-		indoor = smoothstep(-.3,1.1,minf(home.width-absf(local.x),home.depth-absf(local.z)))
+	if not _last_position.is_finite() or target.distance_squared_to(_last_position) > .01:
+		var jumped := target.distance_squared_to(_last_position) > 36.
+		_last_position = target
+		_inside = 0.
+		var home = world.street.actor_house(target)
+		if home:
+			var local: Vector3 = home.to_local(target)
+			_inside = smoothstep(-.3,1.1,minf(home.width-absf(local.x),home.depth-absf(local.z)))
+		if jumped:_room = _inside
+	var indoor := _inside
 	var blend := lerpf(_room,indoor,1.-exp(-dt*9.))
 	if absf(blend-_room) > .005 or (blend != _room and absf(indoor-_room)<.04):
 		_room = indoor if absf(indoor-_room)<.04 else blend
