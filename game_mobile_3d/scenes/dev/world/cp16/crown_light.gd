@@ -29,7 +29,7 @@ func set_enabled(enabled: bool, daylight := 1.) -> void:
 		material.set_shader_parameter(&"cp16_sun", amount)
 
 var _mode:=0
-var variant:=62
+var variant:=74
 func window(on:bool):
 	var mode:=variant if on else 0
 	if _mode==mode:return
