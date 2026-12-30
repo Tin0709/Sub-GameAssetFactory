@@ -2,6 +2,7 @@ extends RefCounted
 ## Art switch for cultivated ground. Keep CP14's surveyed roots, wind,
 ## seasonal response, bale collisions and near / overview handoff intact.
 const Kit = preload("../cp14/crops_kit.gd")
+const Soy = preload("soy_rows.gd")
 const FLOWERS = {"berry":Vector2(1.10,1.14), "red":Vector2(.81,.55), "violet":Vector2(.83,.69)}
 var _field
 var _soil: Array[ShaderMaterial] = []
@@ -14,6 +15,7 @@ var _old_heads := false
 var _old_hay := false
 var _crop_feet := false
 var _clover_version := 0
+var _soy_version := 0
 var _windrow_version := 2 if OS.get_cmdline_user_args().has("cp16-windrow2") else 3
 var _enabled := false
 var _drills: ImageTexture
@@ -29,6 +31,7 @@ func bind(w) -> void:
 	_clover_version = 3
 	for version in [0,1,2,3]:
 		if "cp16-violet-%d"%version in w.args: _clover_version = version
+	_soy_version = 0 if "cp16-soy-0" in w.args else 1 if "cp16-soy-1" in w.args else 2
 	_vigour.seed = 8729
 	_vigour.frequency = .113
 	_vigour.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
@@ -91,6 +94,9 @@ func _prepare() -> void:
 			_plants.clover = _clover_fan(leaf)
 		else:
 			_plants.clover = _clover_blossoms(leaf)
+	if _soy_version:
+		_original.soy = _field.meshes.soy
+		_plants.soy = Soy.mesh(_original.soy.surface_get_material(0),_soy_version)
 	_original.straw = _field.meshes.straw
 	_plants.straw = _stubble(_original.straw.surface_get_material(0))
 	var feet := {}
@@ -109,6 +115,8 @@ func _prepare() -> void:
 	for plot in _field.plots:
 		if _clover_version and plot.key=="clover":
 			_patches.append([plot,plot.drill,_clover_growth(plot.drill,guides)])
+		elif _soy_version and plot.key=="soy":
+			_patches.append([plot,plot.drill,Soy.grow(plot.drill,_field.terrain,_vigour,_soy_version)])
 		elif not _old_hay and plot.key=="hay":
 			_patches.append([plot,plot.drill,_rake(plot.drill,feet)])
 		elif plot.key in FLOWERS or plot.key in ["hay", "straw", "fallow"]:
