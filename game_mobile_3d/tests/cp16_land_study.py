@@ -63,19 +63,44 @@ def fracture(y, trial):
         crest = ndi.maximum_filter(h, 3)
         notch = ndi.minimum_filter(h, 3)
         h += .22*influence*np.where(joint>.49, crest-h, np.where(joint<-.56, notch-h, 0.))
+    rock_cut = trial in ('seam', 'ledge')
+    if rock_cut:
+        # Stay near natural rock, far from the flood line, sills and paths.
+        # A tight seam follows bedding; a ledge has wider shelves interrupted
+        # by occasional 1 m faces. Neither changes a material identifier.
+        domain = ndi.maximum_filter((k == 15) | ((k == 5) & (land.pit_dist < 53)), 13)
+        weight = influence*domain
+        polarity = np.tanh(1.34*layer(4.9,1.9) + .8*layer(1.64,3.2))
+        axis = .11*land.x-.063*land.z+stripe*.59
+        if trial == 'ledge':
+            stone = .43*polarity + .78*stripe + .28*rib
+            cut = smooth + weight*stone
+            # Group semiblocks into intermittent broad, stepped platforms.
+            bench = np.rint(cut - axis*.12)+axis*.12
+            h = y + weight*(.73*(bench-smooth) + .33*stone + smooth-y)
+        else:
+            faults = np.tanh(2.45*np.sin(2.1*axis + .36*joint))
+            h = y + weight*(smooth-y+.37*polarity+.63*faults+.17*joint)
+        influence = weight
     reach = .5 if trial == 'fold' else 1.
     target = np.clip(np.rint(h*2)*.5, y-reach, y+reach)
     target[influence == 0] = y[influence == 0]
     cross = ndi.generate_binary_structure(2,1)
     # Preserve all original cardinal crossings. Never add a >1 m step or
     # steepen an existing cliff. Avoid introducing new one-pixel pits.
+    step = 1. if rock_cut else .5
+    if rock_cut:
+        # The small cross removes isolated spurs in both signs. Protect
+        # every unchanged grid point when relaxing the surrounding heights.
+        target = np.where(influence > 0, ndi.median_filter(target,footprint=cross), y)
+        target = np.clip(target,y-reach,y+reach)
     for _ in range(64):
         before = target.copy()
-        target = np.where((target>y) & (ndi.minimum_filter(target, footprint=cross)<target-.5),target-.5,target)
-        target = np.where((target<y) & (ndi.maximum_filter(target, footprint=cross)>target+.5),target+.5,target)
+        target = np.where((target>y) & (ndi.minimum_filter(target, footprint=cross)<target-step),target-.5,target)
+        target = np.where((target<y) & (ndi.maximum_filter(target, footprint=cross)>target+step),target+.5,target)
         if np.array_equal(before,target): break
     for axis in [0,1]:
-        assert (np.abs(np.diff(target, axis=axis))<=np.maximum(.5,np.abs(np.diff(y, axis=axis)))).all()
+        assert (np.abs(np.diff(target, axis=axis))<=np.maximum(step,np.abs(np.diff(y, axis=axis)))).all()
     assert (target[dist<=2.]==y[dist<=2.]).all()
     assert (target*2==np.rint(target*2)).all()
     return target.astype('f')
@@ -105,6 +130,6 @@ def main(out, trials):
 if __name__ == '__main__':
     p=argparse.ArgumentParser(description=__doc__)
     p.add_argument('out',type=Path)
-    p.add_argument('--trials',choices=['fold','shelf'],nargs='+',default=['fold','shelf'])
+    p.add_argument('--trials',choices=['fold','shelf','seam','ledge'],nargs='+',default=['fold','shelf'])
     args=p.parse_args()
     main(args.out.resolve(),args.trials)
