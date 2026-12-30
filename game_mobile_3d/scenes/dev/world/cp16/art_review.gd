@@ -10,6 +10,7 @@ const Surface=preload("water_response.gd")
 var w
 var light:=Study.new()
 var soil:=Ground.new()
+var alley=preload("alley.gd").new()
 var crops=preload("crop_light.gd").new()
 var farm=preload("farm_edge.gd").new()
 var oak=preload("oak_beds.gd").new()
@@ -17,6 +18,7 @@ var stands:=Stands.new()
 var cover:=Crowds.new()
 var water:=Surface.new()
 var quarry=preload("quarry.gd").new()
+var orchard=preload("orchard.gd").new()
 var bank=preload("pond_bank.gd").new()
 var crown=preload("crown_light.gd").new()
 var shops=preload("shop_light.gd").new()
@@ -52,11 +54,13 @@ func _ensure():
 	stands.build(w)
 	oak.build(w)
 	farm.build(w)
+	alley.bind(w)
 	crops.bind(w)
 	cover.footprints=stands.footprints+farm.footprints
 	var visitor=w.valley.flora.viewer
 	if visitor:visitor.planting_review=cover
 	bank.bind(w)
+	orchard.bind(w)
 	quarry.bind(w)
 	water.bind(w)
 	stairs.bind(w)
@@ -116,7 +120,9 @@ func refresh():
 	var on:=landscape and quality>0
 	crops.apply(on)
 	bank.set_enabled(on)
+	orchard.set_enabled(on)
 	quarry.set_enabled(on)
+	alley.set_enabled(on)
 	if cover.enabled!=on:
 		stands.set_enabled(on)
 		oak.set_enabled(on)
@@ -167,6 +173,7 @@ func _physics_process(_dt):
 		shops.update(soil)
 func _process(_dt):
 	bank.frame(w)
+	orchard.frame(w)
 	quarry.frame(w)
 	if not active:return
 	water.frame(w)
@@ -183,8 +190,10 @@ func _exit_tree():
 		shops.clear()
 		crown.clear()
 		soil.release()
+		alley.clear()
 		crops.clear()
 		bank.clear()
+		orchard.clear()
 		quarry.clear()
 		cover.pages.clear()
 

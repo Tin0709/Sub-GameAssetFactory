@@ -33,6 +33,8 @@ void vertex(){
  blade=UV.x;
  tint=COLOR.rgb;
 #ifdef TREE_CROWN
+ // Cultivated stands provide a measured crown height per tree.
+ if(cp16_window>0 && INSTANCE_CUSTOM.w>2.)cp16_origin.w=INSTANCE_CUSTOM.w;
  // Thin the outer branches independently of the height of the stand.
  // The collision-bearing trunk is unchanged below breast height.
  if(stand_range(MODEL_MATRIX[3].xyz,MAIN_CAM_INV_VIEW_MATRIX[3].xyz)>0.)VERTEX=vec3(0.);

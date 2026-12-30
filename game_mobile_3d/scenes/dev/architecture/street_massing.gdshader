@@ -33,6 +33,7 @@ uniform float painted_ground=0.;
 // their own alpha channels and the original sightline.
 uniform float wire_open=-1.;
 uniform bool cp16_anchor=false;
+uniform int cp16_span_view=0;
 uniform bool preserve_shadows=false;
 #ifdef GAF_STREET_DAYLIGHT
 #include "res://materials/world_map_clouds.gdshaderinc"
@@ -92,7 +93,11 @@ void fragment(){
 			float nearby=1.-smoothstep(1.06+1.47*wire_open,3.24+2.24*wire_open,length(delta));
 #ifdef TAPER_WIRE
 			float opening=nearby*smoothstep(.16,1.25,VERTEX.z+eye_distance);
-			if(fine_wire){
+			if(cp16_span_view>0 && wire_open<=0.){
+				// Outside, keep a continuous thin span. Soften its ink instead
+				// of punching a hole in it when passing over a dark road.
+				opening=0.;
+			}else if(fine_wire){
 				// Hold the room opening. On the road protect only the walking silhouette.
 #ifdef TIGHT_SPAN
 				float up=length(VIEW_MATRIX[1].xy);
@@ -274,5 +279,12 @@ void fragment(){
 		EMISSION*=1.-shade*.38;
 	}
 #endif
+	if(cp16_span_view>0 && following && wire_open==0. && !IN_SHADOW_PASS &&
+		COLOR.a>.928 && COLOR.a<.959 && VERTEX.z+eye_distance>.08){
+		vec2 line=vec2(VERTEX.x,VERTEX.y-clamp(VERTEX.y,.04,1.67*length(VIEW_MATRIX[1].xy)));
+		float stroke=1.-smoothstep(.09,1.59,length(line));
+		ALBEDO=mix(ALBEDO,vec3(.106,.099,.093),stroke);
+		if(cp16_span_view==2 && stroke>.94 && length(line)<.34)discard;
+	}
 	ROUGHNESS=1.;
 }

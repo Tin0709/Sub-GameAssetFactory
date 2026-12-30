@@ -6,9 +6,11 @@ var paving:ShaderMaterial
 var area:=Vector3.ZERO
 var use_contacts:=false
 var option:=2
+var span_mode:=1
 
 func bind(world):
 	paving=world.street.plan.clay
+	if "cp16-gap" in world.args:span_mode=2
 	for b in world.street.plan.homes:
 		if b.has_meta("retail_bulb"):shop_mats.append(b.mat)
 	if "cp16-soft-shop" in world.args:option=1
@@ -21,6 +23,7 @@ func configure(active:bool,contact:bool,soil):
 		mat.set_shader_parameter("cp16_contact_map",soil.field if contact else null)
 		mat.set_shader_parameter("cp16_contact_area",area)
 	if paving:
+		paving.set_shader_parameter("cp16_span_view",span_mode if active else 0)
 		paving.set_shader_parameter("cp16_contact_map",soil.field if contact else null)
 		paving.set_shader_parameter("cp16_contact_area",area)
 	if contact:update(soil)
