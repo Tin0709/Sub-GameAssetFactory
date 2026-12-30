@@ -101,6 +101,13 @@ func run():
 		if i<3:
 			check(a.blast_velocity.x > 0 and a.blast_velocity.y > 0, "impulse " + str(i))
 			a.set_physics_process(true)
+	# A direct torso hit should outrun the old 8 m/s kick without the
+	# upward launch of a ground hit. A peripheral hit stays weaker.
+	var direct: Vector2 = actors[0].blast_velocity
+	check(direct.x > 9.5 and direct.x <= 11.05 and direct.y > 4.3 and direct.y <= 5.14,
+		"direct rocket knockback and lift")
+	check(actors[2].blast_velocity.x < direct.x and actors[3].blast_velocity == Vector2.ZERO,
+		"rocket falloff and outside target")
 	var survivor = actors[4]
 	check(survivor._knockback.x > 0.0 and survivor.health > 0 and survivor.health < 100, "live push")
 	for i in 18: await physics_frame
