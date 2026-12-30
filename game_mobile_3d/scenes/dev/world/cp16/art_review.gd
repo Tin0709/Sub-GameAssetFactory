@@ -78,7 +78,10 @@ func matrix(which:int):
 func reset_light():
 	crown.set_enabled(false)
 	light.release()
-	if active and w.look:w.look.study_light=null
+	if active and w.look:
+		w.look.study_light=null
+		if w.look.walker:
+			for mat in w.look.walker.surfaces:mat.set_shader_parameter("cp16_jade_night",0.)
 	if active and w.valley.flora.viewer:
 		for mat in w.valley.flora.viewer.shade_receivers:
 			mat.set_shader_parameter("valley_leaf",0.)
@@ -118,6 +121,9 @@ func refresh():
 		for mat in w.valley.flora.viewer.shade_receivers:
 			mat.set_shader_parameter("valley_leaf",light.daylight if light.vegetation else 0.)
 	if host:
+		if host.walker:
+			for mat in host.walker.surfaces:
+				mat.set_shader_parameter("cp16_jade_night",.68*light.night if light.night_light else 0.)
 		host.last_y=INF
 		host.study_light=light
 		host._exposure_effect.set_air_bloom(host.row.fx[1] and light.bloom)
