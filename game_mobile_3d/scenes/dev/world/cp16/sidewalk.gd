@@ -22,7 +22,7 @@ func bind(w) -> void:
 	clear()
 	if not w.compact or w.mode!="World" or "--cp16-open-corners" in w.args:return
 	var p=w.street.plan
-	if not p.paving_contact or not p.has_meta("walk_first"):return
+	if not p.has_meta("walk_first") or not p.get("paving_contact"):return
 	_plan=p
 	var fill:bool="cp16-no-curb-fill" not in w.args
 	var links:bool=fill and "cp16-no-walk-links" not in w.args
@@ -80,6 +80,10 @@ static func _shoulder_corner(v,center:Vector2,side:float,bank:float) -> bool:
 	return true
 
 func _outer_walks(v,cells:Dictionary,vertical:Array[Rect2]) -> void:
+	# The original CP15 plan has no audited landing list. Never graft
+	# present-day crossings onto historical street geometry.
+	var road_source:Script=MillRoad
+	var junctions:Array=road_source.get_script_constant_map().get("MILL_JUNCTIONS",[])
 	# CP14 clips both banks at the edge of the town. Match the original
 	# cut to actual mortar ends before interpreting the road topology.
 	var roads:Array=v.layout.roads.asphalt
@@ -115,7 +119,7 @@ func _outer_walks(v,cells:Dictionary,vertical:Array[Rect2]) -> void:
 					if absf(tip-(z-trim))<.002:north=true
 					if absf(tip-(z+trim))<.002:south=true
 				if not north and not south:continue
-				if arm==roads[0] and x in MillRoad.MILL_JUNCTIONS:
+				if arm==roads[0] and x in junctions:
 					if north:_landing(v,cells,x,edge,side,z-radius,-1.)
 					if south:_landing(v,cells,x,edge,side,z+radius,1.)
 				elif (a-x)*side<=0. and (b-x)*side<=0.:
