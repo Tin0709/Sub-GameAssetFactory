@@ -18,6 +18,7 @@ func run():
 	# Same six wall directions, with the short rig at three problem distances.
 	for gap in [0.96, 1.23, 1.35]:
 		await check_height(0.896, false, gap)
+	await check_height(0.448, false, 0.93)
 	print("ROCKET_STEPS ", failures)
 	quit(int(not failures.is_empty()))
 
@@ -83,6 +84,10 @@ func check_height(height: float, landing := false, baby_gap := 0.0):
 		rocket.start = base
 		rocket.serial = 100000000 + i
 		rocket.burst(point, [a,a], row.dir, {a:a.global_position})
+	if baby_wave and height < 0.5:
+		await check_baby_hip(rows[2].actor, rows[2].wall)
+		lab.free()
+		return
 	if baby_wave:
 		await check_baby_rest(rows, baby_gap, base.y)
 		lab.free()
@@ -123,6 +128,29 @@ func check_height(height: float, landing := false, baby_gap := 0.0):
 		if a._hit_index!=1 or a.health!=0 or not valid_path or row.park<0 or row.penetration>0.01:
 			failures.append([height, a.name, row.gap])
 	lab.free()
+
+func check_baby_hip(a, step: StaticBody3D):
+	# The chest strikes a half block before the free leg. Catch a one-tick
+	# hip snap even when the next physics step closes the gap again.
+	var touch := false
+	var peak_gap := 0.0
+	var peak_step := 0.0
+	var prior := Vector3.INF
+	for tick in 36:
+		await physics_frame
+		if not a.ragdoll.running or a._corpse_parked:
+			break
+		var leg: PhysicalBone3D = a.ragdoll.bodies["Leg.R"]
+		var chest: PhysicalBone3D = a.ragdoll.bodies.Chest
+		var state := PhysicsServer3D.body_get_direct_state(chest.get_rid())
+		for i in state.get_contact_count():
+			touch = touch or state.get_contact_collider(i) == step.get_rid()
+		peak_gap = maxf(peak_gap, a.ragdoll.max_anchor_error())
+		if prior.is_finite():
+			peak_step = maxf(peak_step, prior.distance_to(leg.global_position))
+		prior = leg.global_position
+	if not touch or peak_gap > 0.13 or peak_step > 0.22 or a._hit_index != 1 or a.health != 0:
+		failures.append(["baby hip", touch, peak_gap, peak_step])
 
 func check_baby_rest(rows: Array, gap: float, floor_y: float):
 	var headstand := is_equal_approx(gap, 0.96)
