@@ -2,6 +2,7 @@ extends RefCounted
 ## Market Square • retain the authored 32 m batches, shapes and light circuit.
 ## The service lane runs between the two shop entrances and the public green.
 const SLOT := &"_cp16_alley"
+const Gates = preload("walk_gates.gd")
 const POST := Vector2(-175.77,-31.)
 const VERGE := Vector2(-174.62,-34.52)
 const FREIGHT := -2.34
@@ -10,6 +11,7 @@ var _plan
 var _on := false
 var _items := []
 var _nodes := []
+var _gates := []
 var _registry := []
 var _lamp_index := -1
 var _sheets := []
@@ -82,7 +84,6 @@ static func capture(plan, first: int) -> void:
 		var dst:Transform3D=after.solid.get_child(i).transform
 		if src!=dst:solids[src]=dst
 	var shade:Image=after.contacts if bins else null
-	before.free()
 	after.free()
 	# finish() adds exactly one MultiMesh per sector in insertion order,
 	# then releases all CPU arrays. Save only the changed indices.
@@ -99,9 +100,12 @@ static func capture(plan, first: int) -> void:
 	for body in plan.solid.get_children():
 		if solids.has(body.transform):walls.append([body,body.transform,solids[body.transform]])
 	if boxes.size()!=edits.size() or walls.size()!=solids.size():
+		before.free()
 		push_warning("Street layout changed. Retaining its original fixtures (%d/%d boxes, %d/%d walls)."%[boxes.size(),edits.size(),walls.size(),solids.size()])
 		return
-	plan.set_meta(SLOT,{"boxes":boxes,"walls":walls,"shade":shade})
+	var gates:=Gates.capture(plan,first,before,boxes) if bins and plan.has_meta("walk_last") else []
+	before.free()
+	plan.set_meta(SLOT,{"boxes":boxes,"walls":walls,"shade":shade,"gates":gates})
 
 func bind(w) -> void:
 	clear()
@@ -114,15 +118,16 @@ func bind(w) -> void:
 			_lamp_index=i
 	if _lamp_index<0:return
 	_plan=p
+	_gates=source.gates.duplicate()
 	for edit in source.boxes:
 		var node=p.get_child(edit[0])
-		_items.append([node.multimesh,edit[1],edit[2],edit[3]])
+		_bind_box(node.multimesh,edit,0)
 		# Optional distant page copies retain the same child order.
 		if p.street_pages:
 			for group in p.street_pages.groups:
 				var offset:=0
 				for member in group[3]:
-					if member==node:_items.append([group[2].multimesh,offset+edit[1],edit[2],edit[3]])
+					if member==node:_bind_box(group[2].multimesh,edit,offset)
 					offset+=member.multimesh.instance_count
 	_nodes=source.walls.duplicate()
 	var spill=p.get_node_or_null("Miller interrupted delivery")
@@ -150,6 +155,11 @@ func bind(w) -> void:
 	if source.shade is Image:source.shade=ImageTexture.create_from_image(source.shade)
 	_sheets=[[contact,p.clay.get_shader_parameter("fixture_grid")],[source.shade if source.shade else contact,_fixtures(p,shift)]]
 
+func _bind_box(mesh:MultiMesh,edit:Array,offset:int) -> void:
+	var item:=[mesh,offset+edit[1],edit[2],edit[3]]
+	if edit.size()==6:item.append_array([edit[4],edit[5]])
+	_items.append(item)
+
 # Compact World owns just the 38 street fixtures. As in lamps.gd, encode
 # displacement to the light, including the last writer at overlapping cells.
 func _fixtures(p,shift:Vector3) -> ImageTexture:
@@ -169,7 +179,10 @@ func set_enabled(on:bool) -> void:
 	if on==_on or not is_instance_valid(_plan):return
 	_on=on
 	var index:=int(on)
-	for item in _items:item[0].set_instance_transform(item[1],item[2+index])
+	for item in _items:
+		item[0].set_instance_transform(item[1],item[2+index])
+		if item.size()==6:item[0].set_instance_color(item[1],item[4+index])
+	for gate in _gates:gate.set_enabled(on)
 	for node in _nodes:
 		if is_instance_valid(node[0]):node[0].transform=node[1+index]
 	var records:Array=_registry[index]
@@ -190,6 +203,7 @@ func clear() -> void:
 	_plan=null
 	_items.clear()
 	_nodes.clear()
+	_gates.clear()
 	_registry.clear()
 	_sheets.clear()
 	_lamp_index=-1
