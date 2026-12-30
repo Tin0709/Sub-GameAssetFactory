@@ -2,6 +2,7 @@ shader_type spatial;
 render_mode world_vertex_coords,cull_disabled,specular_disabled;
 #include "res://scenes/dev/architecture/creek/sightline.gdshaderinc"
 #include "walk_window.gdshaderinc"
+#include "res://scenes/dev/world/cp16/crown_light.gdshaderinc"
 uniform sampler2D atlas : source_color,filter_nearest_mipmap,repeat_disable;
 #include "res://materials/world_map_clouds.gdshaderinc"
 varying float cloud_visibility;
@@ -78,6 +79,9 @@ void fragment(){
     gate+=.182*smoothstep(.84,1.9,footprint);
  }
  if(surface.a<gate)discard;
+ if(IN_SHADOW_PASS && cp16_sun>0. && leaf && PROJECTION_MATRIX[3][3]>.5){
+    if(cp16_light_gap(site,MODEL_MATRIX[3].xyz,mat3(VIEW_MATRIX)))discard;
+ }
  if(!IN_SHADOW_PASS){
    if(skip_stand(FRAGCOORD.xy))discard;
    if(!follow){

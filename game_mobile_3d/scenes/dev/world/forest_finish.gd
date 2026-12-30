@@ -53,6 +53,12 @@ class ValleySoles extends "res://scripts/world_map_player_contact.gd":
 
 	func _floor_height(center:Vector2,bottom:float)->float:
 		var ground=_level.valley.visible_ground(center.x,center.y)
+		var study=_level.look.study_light
+		if study and study.contact and _level.compact:
+			# Height of the rendered boards, not the creek bed underneath.
+			var t=_level.valley
+			if not is_nan(t.deck[t.index(center.x,center.y)]):
+				ground=_level.step_surface(center.x,center.y)
 		var paving=_level.street.plan.paving_contact
 		return paving.height(center,bottom,ground) if paving else ground
 

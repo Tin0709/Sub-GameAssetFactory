@@ -32,6 +32,7 @@ uniform float painted_ground=0.;
 // Only the county line builder tags spans. The Lab and countryside retain
 // their own alpha channels and the original sightline.
 uniform float wire_open=-1.;
+uniform bool cp16_anchor=false;
 uniform bool preserve_shadows=false;
 #ifdef GAF_STREET_DAYLIGHT
 #include "res://materials/world_map_clouds.gdshaderinc"
@@ -239,7 +240,15 @@ void fragment(){
 			if(painted_ground>0.)
 				ALBEDO=print_paving(ALBEDO,world.xz,local.xz,extent.xz,COLOR.a);
 #endif
-			ALBEDO*=gaf_player_contact(world,CAMERA_POSITION_WORLD);
+			float heel=gaf_player_contact(world,CAMERA_POSITION_WORLD);
+			if(cp16_anchor && heel<1.){
+				// Compress only the inner penumbra of each posed sole.
+				vec2 a=world.xz-gaf_player_sole_left.xz;
+				vec2 b=world.xz-gaf_player_sole_right.xz;
+				float r=min(gaf_player_sole_left.w>0.?dot(a,a):1.,gaf_player_sole_right.w>0.?dot(b,b):1.);
+				heel=1.-min(.77,(1.-heel)*(.83+1.25*(1.-smoothstep(.006,.119,r))));
+			}
+			ALBEDO*=heel;
 		}
 	}
 #endif

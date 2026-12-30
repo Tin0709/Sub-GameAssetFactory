@@ -43,6 +43,7 @@ uniform float edge_gain[9];
 #include "res://scenes/dev/architecture/creek/paving_light.gdshaderinc"
 uniform bool fuel_apron=false;
 uniform float spill_start=9.7;
+#include "res://scripts/landscape_light/porch.gdshaderinc"
 uniform float canopy_reveal=0.;
 uniform bool power = true;
 uniform sampler2D plates : source_color, filter_nearest, repeat_disable;
@@ -414,6 +415,7 @@ void fragment(){
 		if(overhead)bounce+=lamp*inside*field.g*upward*(residence?.118+.076*night:.208+night*.177);
 		if(yard && use_spill && night>.0 && p.z>spill_start){
 			float projection=field.b*night*(1.-smoothstep(1.1,3.8,p.y));
+			if(cp16_fascia>0)projection=creek_fascia(p,normal,projection/night)*night;
 			bounce+=(tenant==3?vec3(.68,.31,1.):tenant==2?vec3(.56,.89,.87):vec3(1.,.58,.24))*projection*(1.24+.65*max(0.,-normal.z));
 		}
 	}
@@ -444,6 +446,13 @@ void fragment(){
 		beam*=smoothstep(.08,.28,abs(sun.x))*(1.-smoothstep(9.8,10.,abs(hole.x)));
 		beam+=smoothstep(.1,.34,abs(sun.z))*(1.-smoothstep(2.16,2.58,abs(door.x)))*(1.-smoothstep(3.7,4.3,door.y));
 		EMISSION+=col*ao*beam*(1.-night)*max(0.,dot(sun,n))*vec3(2.65,1.72,.86)*glass_gain;
+	}
+	if(cp16_contact_area.z>0. && !IN_SHADOW_PASS && !interior && p.y<.079 && p.y>-.18 && normal.y>.94){
+		// Extend the same contact field across flat shop walks and driveways.
+		// Preserve baked joints where they are darker than the field.
+		float ratio=min(1.,(1.-.50*creek_porch_contact(exterior_pos))/max(.42,ao));
+		ALBEDO*=ratio;
+		EMISSION*=ratio;
 	}
 	// Estimate the sunlit fraction as on the terrain. Preserve GGX, the
 	// indoor light grid, lit fixtures and all additive light returns above.

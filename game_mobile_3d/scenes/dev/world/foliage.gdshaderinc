@@ -24,6 +24,7 @@ varying vec3 axis;
 
 #ifdef TREE_CROWN
 #include "stand_range.gdshaderinc"
+#include "res://scenes/dev/world/cp16/crown_light.gdshaderinc"
 #endif
 uniform sampler2D leaf_print:filter_nearest_mipmap,repeat_enable;
 void vertex(){
@@ -133,6 +134,12 @@ void vertex(){
 #endif
 }
 void fragment(){
+#ifdef TREE_CROWN
+ if(IN_SHADOW_PASS && cp16_sun>0. && PROJECTION_MATRIX[3][3]>.5 &&
+    (blade>1.5 || (blade<-.1 && blade>-.36))){
+    if(cp16_light_gap(p,MODEL_MATRIX[3].xyz,mat3(VIEW_MATRIX)))discard;
+ }
+#endif
  if(!IN_SHADOW_PASS){
     // Keep the near lens clear when flying through a crown. Correlate
     // coverage across all layers, so nested leaf shells fade together.

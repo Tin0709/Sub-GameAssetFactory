@@ -13,6 +13,8 @@ var soil:=Ground.new()
 var stands:=Stands.new()
 var cover:=Crowds.new()
 var water:=Surface.new()
+var crown=preload("crown_light.gd").new()
+var shops=preload("shop_light.gd").new()
 var stairs=preload("occlusion.gd").new()
 var active:=false
 var quality:=2
@@ -27,6 +29,7 @@ func setup(world):
 	name="GraphicsReview"
 	process_priority=106
 	w.add_child(self)
+	if "cp16-ember" in w.args:light.lantern=1
 	if "soft_study" in w.args:light.idea=2
 	if "--cp16-mobile" in w.args or "--cp16-ref" in w.args:
 		quality=2 if "--cp16-ref" in w.args else 3
@@ -44,6 +47,8 @@ func _ensure():
 	if visitor:visitor.planting_review=cover
 	water.bind(w)
 	stairs.bind(w)
+	shops.bind(w)
+	crown.bind(w)
 	_built=true
 
 func choose(preset:int,scenery:bool):
@@ -67,6 +72,7 @@ func matrix(which:int):
 	choose(_quality_request if which%2 else 1,which>=2)
 
 func reset_light():
+	crown.set_enabled(false)
 	light.release()
 	if active and w.look:w.look.study_light=null
 	if active and w.valley.flora.viewer:
@@ -86,9 +92,13 @@ func refresh():
 	active=quality>=2 and w.daylight.bound
 	water.set_enabled(active and effects.water)
 	stairs.set_enabled(active)
+	light.contact=effects.contact
+	w.street.plan.clay.set_shader_parameter("cp16_anchor",active and effects.contact)
+	shops.configure(active and light.night_light,active and effects.contact,soil)
 	var hour:float=w.lighting.minutes/60.
 	stands.small_shadows(hour>=5.8 and hour<19.25)
 	if not active:
+		crown.set_enabled(false)
 		soil.configure(Vector4.ZERO,0.,0)
 		return
 	var full:=quality==2
@@ -97,6 +107,7 @@ func refresh():
 	var host=w.look if w.look and w.look.active else null
 	light.focus_depth=w.camera.global_basis.z.dot(w.camera.global_position-w.street.target)
 	light.apply(w.lighting.minutes,w.lighting.sun,host.forest_sky.sky_material if host else null,w.street.trail_light,host!=null)
+	crown.set_enabled(active and light.shadows,light.daylight)
 	if w.valley.flora.viewer:
 		for mat in w.valley.flora.viewer.shade_receivers:
 			mat.set_shader_parameter("valley_leaf",light.daylight if light.vegetation else 0.)
@@ -111,6 +122,7 @@ func refresh():
 func _physics_process(_dt):
 	if active and w.lens_id==0:
 		soil.update(w.get_world_3d().direct_space_state,w.street.player.global_position,w.valley.visible_ground)
+		shops.update(soil)
 func _process(_dt):
 	if not active:return
 	water.frame(w)
@@ -121,6 +133,8 @@ func _exit_tree():
 	if _built:
 		water.clear()
 		stairs.clear()
+		shops.clear()
+		crown.clear()
 		soil.release()
 		cover.pages.clear()
 

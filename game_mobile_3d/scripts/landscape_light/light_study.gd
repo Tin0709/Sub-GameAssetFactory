@@ -7,6 +7,8 @@ var shadows := true
 var atmosphere := true
 var fog := true
 var night_light := true
+var contact := true
+var lantern := 2
 var exposure := true
 var bloom := true
 var grade := true
@@ -70,6 +72,10 @@ func air(settings:Dictionary, inside:float):
 		return
 	if not atmosphere or not settings.has("volume_density"):return
 	var weight:=1.-smoothstep(.04,.97,inside)
+	# Keep the mist around the path while letting hair and arms break the halo.
+	if night_light and settings.has("player_light_weight"):
+		var gain:=.25 if lantern==1 else .48
+		settings.player_light_weight*=lerpf(1.,gain,night*weight)
 	var low_sun:=smoothstep(14.,17.4,hour)*(1.-smoothstep(17.4,19.1,hour))
 	var soft:=idea==2
 	var distance_gain:=clampf(focus_depth/36.,.65,1.4)
