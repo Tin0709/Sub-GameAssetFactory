@@ -241,7 +241,7 @@ static func _visible_body(origin: Vector3, feet: Vector3, height: float, boxes: 
     return minf(1.0, (upper - lower) / (height * 0.9))
 
 func burst(origin: Vector3, candidates, fallback: Vector3, feet):
-    var seen := {}
+    var radial_distance_sq := {}
     var survivors: Array[Zombie] = []
     # All cover samples share this blast's origin and terrain mask.
     var floor_top: float = zombies.open_blast_floor_top()
@@ -259,9 +259,9 @@ func burst(origin: Vector3, candidates, fallback: Vector3, feet):
         var gap := origin.y - clampf(origin.y, at_contact.y, at_contact.y + height)
         var horizontal_sq := delta.length_squared()
         var distance_sq := horizontal_sq + gap * gap
-        if distance_sq >= R * R or seen.has(a):
+        if distance_sq >= R * R or radial_distance_sq.has(a):
             continue
-        seen[a] = true
+        radial_distance_sq[a] = horizontal_sq
         # On a verified open floor every ray is clear if both the blast
         # and the lowest sample are above its conservative upper bound.
         var exposure := 1.0
@@ -312,8 +312,8 @@ func burst(origin: Vector3, candidates, fallback: Vector3, feet):
         # Freeze the radial order at contact. A moving target can be in a
         # different place by the time the next physics step begins.
         survivors.sort_custom(func(a: Zombie, b: Zombie) -> bool:
-            var da := (feet[a] as Vector3).slide(Vector3.UP).distance_squared_to(origin)
-            var db := (feet[b] as Vector3).slide(Vector3.UP).distance_squared_to(origin)
+            var da: float = radial_distance_sq[a]
+            var db: float = radial_distance_sq[b]
             return feet[a] < feet[b] if da == db else da < db)
         zombies.order_blast_pushes(survivors)
 

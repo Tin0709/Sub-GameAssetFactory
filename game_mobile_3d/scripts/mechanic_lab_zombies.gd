@@ -234,6 +234,7 @@ var _crowd_gap_until := -1
 var _next_gap_sweep := -1
 var _expired_corpses: Array[Zombie] = []
 var _blast_order: Array[Zombie] = []
+var _blast_order_tick := -1
 var _corpse_release_frame := -1
 var _last_crowd_frame := -1
 var batched_crowd_step := false
@@ -1348,6 +1349,7 @@ func _drain_expired_corpses() -> void:
 
 func order_blast_pushes(survivors: Array[Zombie]) -> void:
 	_blast_order = survivors
+	_blast_order_tick = Engine.get_physics_frames()
 
 func _step_blast_pushes(delta: float, frame: int) -> void:
 	# The group runs before its children. Resolve the inner body first
@@ -1357,7 +1359,7 @@ func _step_blast_pushes(delta: float, frame: int) -> void:
 		if not is_instance_valid(actor) or actor.is_queued_for_deletion() or actor.get_parent() != self \
 				or not actor.is_physics_processing() or not actor.can_process():
 			continue
-		if actor.step_blast_push(delta, frame):
+		if actor.step_blast_push(delta, frame, _blast_order_tick):
 			active = true
 	if not active:
 		_blast_order.clear()

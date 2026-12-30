@@ -879,14 +879,16 @@ func _peer_correction(now: Vector2, prior: Vector2, carry: Vector2, vertical: fl
 	var retrace := now.limit_length(prior.length())
 	return (carry * 0.65 - retrace * 0.9).limit_length(0.012)
 
-func step_blast_push(delta: float, frame: int) -> bool:
-	if health <= 0 or _blast_push_tick < 0 or _knockback == Vector3.ZERO:
+func step_blast_push(delta: float, frame: int, blast_tick: int) -> bool:
+	if health <= 0 or _blast_push_tick != blast_tick or _knockback == Vector3.ZERO:
 		return false
 	_ordered_push_frame = frame
 	_step_actor(delta)
 	return _knockback != Vector3.ZERO
 
 func _physics_process(delta: float) -> void:
+	# After a group step the ordinary child callback still runs. Never
+	# double-tick AI, animations or impulses, or skip a later frame.
 	if _ordered_push_frame >= 0:
 		var stepped := _ordered_push_frame == Engine.get_physics_frames()
 		_ordered_push_frame = -1
