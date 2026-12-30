@@ -127,10 +127,10 @@ func town_green():
 # A3. Keep the diagonal woodland trail. Gates lead into an orchard strip
 # behind the fences, never through a private yard.
 func laurel():
-	walk(594.9,596.7,314.83,327.7)
-	pad(566.7,621.2,327.7,329.42)
-	pad(621.2,650.4,327.7,329.42)
-	pad(637.6,650.4,329.42,333.2)
+	walk(594.9,596.7,314.83,328.42)
+	pad(572,621.2,328.42,330.14)
+	pad(621.2,650.4,328.42,330.14)
+	pad(638.5,650.4,330.14,333.2)
 	picnic(645,331.6)
 	seat(601.5,327.1,0,0.)
 	board(593.8,326.5)
@@ -138,7 +138,7 @@ func laurel():
 	for x in [605,611,617,625]:
 		plot(x,326.15,4.,["fab682","efcc62","ebe8cd"][int(x)%3])
 	grove([[607,320,6,3],[616,323,5,4],[627,319,7,4],[647,322,6,2],[555,352,9,2],[555,365,7,3]])
-	shrubs(622,330.5,5,false,"ffb794")
+	shrubs(622,331.4,5,false,"ffb794")
 	signpost(560,342,"LAUREL",Green,90)
 	rail(552,348,18,true)
 	bin_at(558.5,341.7)
@@ -167,7 +167,7 @@ func dispatch():
 	a._car(355.5,389.35,.021,0,"3f786d",2)
 	crates(357.9,395.8,1,0,.021)
 	shrubs(344,390,5,true)
-	pad(344,350,400.3,402.1,"b4a28a")
+	pad(344,348.6,400.3,402.1,"b4a28a")
 	bin_at(346,401,.018)
 	_walk_marks(355.5,393,4,0)
 	dumpster(366,386.4,0,.012)
@@ -274,7 +274,7 @@ func motor_row():
 	rail(597,388,9,true)
 	gravel(598,605,382.8,388)
 	a._cut(601.5,381,7.)
-	_at(602,391,.016)
+	_at(593.45,395,.018)
 	Reclaim.build(p)
 	_at(585.1,401,.018,90)
 	for i in 3:Reclaim.flat_tire(p,0,0,i,0.)
@@ -396,7 +396,6 @@ func school():
 	bin_at(400,489,.018)
 	signpost(364,458,"ELEMENTARY",Green,180)
 	flower(386,458,7,1)
-	crossing(375,450,8,true)
 	plot(395,511,8,garden.IVORY)
 	plot(395,514,8,garden.CORAL)
 	walk(376,396,506.5,508.5)
@@ -445,14 +444,15 @@ func oak():
 	seat(518,474.5,90,.018)
 	board(521.6,471.8)
 	flower(520,477,4,1)
-	pad(524,531.2,484,488.1)
+	pad(526,531.2,484,488.1)
 	seat(528.65,485.1,0,.018)
 	bin_at(530.45,485,.018)
 	rail(532.7,471,15,true)
 	shrubs(534,477,6,true,"ffb785")
 	# The block beyond the path has a shared garden with a south entrance.
 	walk(522,524,493,519.17)
-	pad(518,528,493,496.5)
+	pad(518,522,493,496.5)
+	pad(524,528,493,496.5)
 	for z in [499.,502.5,506.,509.5]:
 		plot(519,z,4,"ffc471" if z==499. else garden.IVORY)
 		if z!=499.:plot(529,z,6,garden.CORAL)
@@ -462,7 +462,7 @@ func oak():
 	grove([[534,515,7,4],[535,466,7,3],[481,467,6,4],[454,474,6,3],[456,509,7,2],[507,511,7,4]])
 	crossing(523,524,6,true)
 
-# C3. Pine Hollow roadside court, outdoor grills and guest laundry line.
+# C3. Pine Hollow roadside court, guest barbecue and overflow parking.
 func motel():
 	pad(555,575,465,495,"977a62")
 	court(565,480,11,23.8,false)
