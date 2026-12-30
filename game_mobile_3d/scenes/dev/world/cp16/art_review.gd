@@ -10,6 +10,7 @@ const Surface=preload("water_response.gd")
 var w
 var light:=Study.new()
 var soil:=Ground.new()
+var farm=preload("farm_edge.gd").new()
 var oak=preload("oak_beds.gd").new()
 var stands:=Stands.new()
 var cover:=Crowds.new()
@@ -44,7 +45,8 @@ func _ensure():
 	soil.bind([w.valley.mat,w.valley.park],w.valley.span,w.valley.top)
 	stands.build(w)
 	oak.build(w)
-	cover.footprints=stands.footprints
+	farm.build(w)
+	cover.footprints=stands.footprints+farm.footprints
 	var visitor=w.valley.flora.viewer
 	if visitor:visitor.planting_review=cover
 	water.bind(w)
@@ -89,8 +91,9 @@ func refresh():
 	if cover.enabled!=on:
 		stands.set_enabled(on)
 		oak.set_enabled(on)
+		farm.set_enabled(on)
 		cover.set_enabled(on,w.valley)
-		soil.pads=(stands.footprints+oak.footprints) if on else PackedVector4Array()
+		soil.pads=(stands.footprints+oak.footprints+farm.footprints) if on else PackedVector4Array()
 		soil.invalidate()
 	active=quality>=2 and w.daylight.bound
 	water.set_enabled(active and effects.water)

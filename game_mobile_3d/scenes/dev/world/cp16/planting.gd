@@ -2,7 +2,7 @@ extends RefCounted
 ## Per-page planting treatment. Only review parcels retain a copy-on-write
 ## reference to their original CPU records. Rebuild the same root channel
 ## as the display, including flowers and shoreline, on every A/B switch.
-const SPOTS := [Vector2(-309,-346),Vector2(-289,355),Vector2(131,284)]
+const SPOTS := [Vector2(-309,-346),Vector2(-289,355),Vector2(131,284),Vector2(366,-96)]
 var enabled := false
 var pages := {}
 var footprints := PackedVector4Array()
@@ -28,7 +28,8 @@ func register(viewer, key: Vector2i, cards: Dictionary, props: Dictionary, terra
 	for child in terrain.near[key].get_children():
 		if not child is MultiMeshInstance3D or not child.multimesh:continue
 		var kind:int=viewer._meshes.find(child.multimesh.mesh)
-		if kind>=0 and kind<viewer.FIRST_FLOWER and cards.has(kind) and child.multimesh.instance_count*16==cards[kind].size():
+		var bloom:bool=center==SPOTS[3] and viewer.flower_stamp(kind)>=0
+		if kind>=0 and (kind<viewer.FIRST_FLOWER or bloom) and cards.has(kind) and child.multimesh.instance_count*16==cards[kind].size():
 			batches[kind]=child.multimesh
 	if batches.is_empty():return cards
 	var page:Dictionary={"origin":center,"base":cards,"props":props,"batches":batches,"filtered":{},"total":0,"removed":0}
@@ -58,7 +59,8 @@ func _trim(page: Dictionary,viewer):
 	for kind:int in page.batches:
 		var buf:PackedFloat32Array=page.base[kind]
 		var arr:=PackedFloat32Array()
-		var pivot:Vector3=viewer._bounds[kind].get_center() if kind<3 else Vector3.ZERO
+		var bloom:bool=viewer.flower_stamp(kind)>=0
+		var pivot:Vector3=viewer._bounds[kind].get_center() if kind<3 or bloom else Vector3.ZERO
 		for i in range(0,buf.size(),16):
 			var x:=buf[i+3]+buf[i]*pivot.x+buf[i+2]*pivot.z
 			var z:=buf[i+11]+buf[i+8]*pivot.x+buf[i+10]*pivot.z
@@ -76,6 +78,16 @@ func _trim(page: Dictionary,viewer):
 				if center==SPOTS[2]:
 					# The lightest stripe is a winding desire line, not a road.
 					band-=.28*(1.-smoothstep(.22,1.46,absf(z-284.+sin(x*.57)*1.52)))
+				if thin and center==SPOTS[3]:
+					# An uneven break in the field. Leave flower swathes on both sides.
+					var lane:=absf(z+96.-.87*sin((x-366.)*.56))
+					var wear:=1.-smoothstep(.43,1.65,lane)
+					if bloom:
+						clear=clear or d<2.15 or lane<(.78+.37*band)*(1.-edge)
+						band+=.48
+					else:
+						band+=.075-.34*wear
+						clear=clear or d<.92
 				if clear or (thin and band<-.162-edge*.8):
 					if inside:page.removed+=1
 					continue

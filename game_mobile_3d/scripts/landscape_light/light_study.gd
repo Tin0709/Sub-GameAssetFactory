@@ -83,7 +83,7 @@ func air(settings:Dictionary, inside:float):
 		settings.near_layer.x=lerpf(settings.near_layer.x,maxf(2.,focus_depth-9.3),.62*weight)
 		settings.near_layer.y*=lerpf(1.,1.+.34*night-.56*low_sun,weight)
 	# Concentrate scattering beyond the player, not at the camera.
-	settings.volume_density*=lerpf(1.,(1.+(.50 if soft else .21)*daylight-.40*low_sun+.14*night)/distance_gain,weight)
+	settings.volume_density*=lerpf(1.,(1.+(.50 if soft else .21)*daylight-.40*low_sun+.14*night)*(1.-.65*low_sun)/distance_gain,weight)
 	if settings.has("linear_scatter_rgb"):
 		var hue:=Vector3(.28,.486,.846) if soft else Vector3(.24,.384,.68)
 		hue=hue.lerp(Vector3(.56,.426,.654),low_sun)

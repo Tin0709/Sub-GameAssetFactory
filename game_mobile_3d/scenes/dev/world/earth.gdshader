@@ -1923,6 +1923,15 @@ void fragment(){
    if(tile<=2 || tile==4 || tile==12){
       ROUGHNESS=.71;
       SPECULAR=.39;
+#ifdef QUIET_SOIL
+      // A horizontal bed of leaves has a broad response. At grazing
+      // incidence the old smooth lobe turned the entire field white.
+      if(relief_active && relief_gain.z>0.){
+         float grass_glint=1.-smoothstep(.38,.69,abs(dot(normalize(eye),n)));
+         ROUGHNESS+=.11*grass_glint;
+         SPECULAR=mix(.39,.075,grass_glint);
+      }
+#endif
    }
 #endif
 #ifdef HOMESTEAD
