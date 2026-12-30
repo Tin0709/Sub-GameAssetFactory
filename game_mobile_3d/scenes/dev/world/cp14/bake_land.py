@@ -185,7 +185,7 @@ for category,code in [('trail',9),('gravel',9),('asphalt',12)]:
     for road in plan['roads'][category]:
         points=road['points']
         # The relocated Red Finch apron replaces the old service cut.
-        if category=='trail' and points[0]==[544,431]:
+        if category=='trail' and points[0] in ([544,431],[300,378],[474,373]):
             continue
         # Approach Eastlake on the actual deck centerline (not a chord
         # through the south bank), keeping both wheel tracks on timber.
@@ -294,6 +294,8 @@ for b,y0 in zip(plan['roads']['bridge'],bridge_levels,strict=True):
 quarry_floor=box(1016,233,23,11)
 pad(quarry_floor,4.,9.)
 pad(box(1106,297,7.5,4.5),3.5,9.)
+# Grade the outside approach to the stock pen, not the paddock itself.
+pad(box(910,287,23,5),0.,9.)
 height=np.where(np.isfinite(supports),supports,height)
 covered=np.isfinite(deck)
 height=np.where(covered&~np.isfinite(supports),np.minimum(height,deck-.5),height)
@@ -351,7 +353,7 @@ material[(curb<=2.6)&(box(486,450,193,147)<=0.)]=13
 material[lane>0]=lane[lane>0]
 # Keep the shared turning yards and the measured concrete footprints clear.
 # The industrial back lane becomes hardstanding between the two workshops.
-for l,r,a,b in [(114,176,217,226),(114,121,225,259),(114,176,257,275),
+for l,r,a,b in [(114,176,215,226),(114,121,225,259),(114,176,257,275),(143,147,210,218),
                 (186,225,250,271),(186,195,232,251),(187,205,286,318),
                 (102,131,307,351),(127,152,303,320)]:
     apron=(x>=l)&(x<r)&(z>=a)&(z<b)&~asphalt
@@ -360,6 +362,26 @@ for l,r,a,b in [(114,176,217,226),(114,121,225,259),(114,176,257,275),
 for l,r,a,b in [(235,292,382,387),(235,243,386,421),(285,292,386,421),
                 (237,292,418,440),(237,245,439,446),(283,291,439,446)]:
     material[(x>=l)&(x<r)&(z>=a)&(z<b)&~asphalt]=11
+# Public walks are 1.83 m outside the road edge, even west of the
+# residential core. Reserve another half crown at the verge for clearance.
+walk_zone=box(450,450,225,146)<0.
+walk_zone&=~((z<307)|(z>593))
+material[walk_zone&(curb<=3.1)&(material<=2)]=13
+for l,r,a,b in [(518,535,355,374),(322,346,403,438),(430,459,364,374),
+                (453,494,357,367),(492,520,361,366),(508,513,365,374),
+                (235,294,381,385),(234,237,384,443),(290,294,384,443)]:
+    reserve=(x>=l)&(x<r)&(z>=a)&(z<b)&~asphalt
+    material[reserve&np.isin(material,[0,1,2,9,10])]=13
+# Preserve walking room at the church steps, ranger station and lumber
+# store. Soften the sterile rectangular edge with a scalloped meadow.
+for u,v,rx,rz in [(106,702,7,6),(136,330,11,14),(587,263,18,15)]:
+    rim=box(u,v,rx,rz)
+    edge0=(material==13)&(rim>2.5+fold*1.6)&(rim<14.)
+    if u==587:
+        edge0 &= ((z<247)|(x<567)|(x>606)|((z>285)&(abs(x-587)>4.)))&(z<304)
+    if u==136:edge0&=(x>149)&(z>305)&(z<353)
+    if u==106:edge0&=(z<710)&(x<122)&(x>90)
+    material[edge0]=0
 material[covered]=5
 material[wet]=4
 crop_index[~np.isin(material,[6,7,8,16,17,18])]=0
