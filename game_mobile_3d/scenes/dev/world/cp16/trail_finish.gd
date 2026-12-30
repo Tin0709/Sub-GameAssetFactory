@@ -9,15 +9,24 @@ var _valley
 func bind(w):
 	if not w.compact or w.mode!="World" or "cp16-stepped-paths" in w.args:return
 	# The authentic CP15 capture mounts its own older terrain reader.
-	if not w.valley.has_method("surface_points") or w.valley.get("terrain_proof"):return
+	if not w.valley.has_method("surface_points"):return
 	var folder:=ProjectSettings.globalize_path("res://").path_join("../..").simplify_path()
 	var local:=folder.path_join("shoulder16.bin")
-	if "cp16-narrow" in w.args or not FileAccess.file_exists(local):
+	var signature:String
+	if w.valley.get("terrain_proof"):
+		if Terrain.selected(w.valley)!=5 or "cp16-stepped-pit" in w.args:return
+		local=folder.path_join("quarryLane16.bin")
+		var check_source:=FileAccess.open(Terrain.local_path(5),FileAccess.READ)
+		if not check_source:return
+		check_source.seek(32)
+		signature=check_source.get_buffer(32).hex_encode()
+	elif "cp16-narrow" in w.args or not FileAccess.file_exists(local):
 		local=folder.path_join("treads16.bin")
 	if not FileAccess.file_exists(local):return
 	var f:=FileAccess.open(local,FileAccess.READ)
 	if not f or f.get_length()<68 or f.get_length()>16*1024*1024:return
-	if f.get_buffer(32).hex_encode()!=FileAccess.get_sha256(Terrain.SOURCE):return
+	if signature.is_empty():signature=FileAccess.get_sha256(Terrain.SOURCE)
+	if f.get_buffer(32).hex_encode()!=signature:return
 	var expected:=f.get_buffer(32)
 	var check:=HashingContext.new()
 	check.start(HashingContext.HASH_SHA256)

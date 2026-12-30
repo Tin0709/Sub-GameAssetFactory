@@ -83,6 +83,25 @@ def save_panels(out, name, old, data):
         f.write(signatures+payload)
     print(name,len(records),'pages',len(payload)+64,'bytes')
 
+def with_benches(out):
+    """Match the route mesh to the selected half-step terrain, using
+    the verified terrain payload as the parent, not the CP14 drawing.
+    """
+    import hashlib
+    raw = (out/'cutbank16.bin').read_bytes()
+    assert raw[:32] == hashlib.sha256((land.ROOT/'land.bin').read_bytes()).digest()
+    assert raw[32:64] == hashlib.sha256(raw[64:]).digest()
+    _, start = read(raw, 64)
+    levels, _ = read(raw, start)
+    original, origin = land.y, land.carriageway
+    try:
+        land.y = np.frombuffer(levels, '<f4').reshape(original.shape)
+        land.carriageway = lambda col:_panels(col,origin,'bank')
+        result = land.encode()
+    finally:
+        land.y, land.carriageway = original, origin
+    save_panels(out,'quarryLane16.bin',raw[64:],result)
+
 def make(out, trials):
     old = (land.ROOT/'land.bin').read_bytes()
     atlas, head = read(old,0)
@@ -90,6 +109,9 @@ def make(out, trials):
     assert land.y.tobytes() == surface
     origin = land.carriageway
     for trial in trials:
+        if trial == 'continuous':
+            with_benches(out)
+            continue
         try:
             land.carriageway = lambda col:_panels(col,origin,trial)
             data = land.encode()
@@ -114,6 +136,6 @@ def make(out, trials):
 if __name__=='__main__':
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument('out',type=Path)
-    p.add_argument('--trials',choices=['track','camber','wash','bank','ledgeway'],nargs='+',default=['bank'])
+    p.add_argument('--trials',choices=['track','camber','wash','bank','ledgeway','continuous'],nargs='+',default=['bank'])
     args = p.parse_args()
     make(args.out.resolve(),args.trials)

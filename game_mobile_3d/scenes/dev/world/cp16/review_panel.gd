@@ -72,8 +72,8 @@ func setup(review):
 		option.add_item("CP16   ·   Mobile + đồi và ruộng  ↻",11)
 		option.tooltip_text="↻  Đổi địa hình sẽ tải lại cảnh tại vị trí Jade."
 	if FileAccess.file_exists(preload("terrain_proof.gd").local_path(5)):
-		option.add_item("CP16   ·   Reference + thềm mỏ  ↻",12)
-		option.add_item("CP16   ·   Mobile + thềm mỏ  ↻",13)
+		option.add_item("CP16   ·   Reference + đồi, mỏ, đường  ↻",12)
+		option.add_item("CP16   ·   Mobile + đồi, mỏ, đường  ↻",13)
 		option.tooltip_text="↻  Đổi địa hình sẽ tải lại cảnh tại vị trí Jade."
 	option.item_selected.connect(func(i:int):review.pick(option.get_item_id(i)))
 	var pair=item(v,HBoxContainer.new())
