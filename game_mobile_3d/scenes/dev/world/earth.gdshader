@@ -9,6 +9,7 @@ uniform sampler2DArray soil_tiles : source_color, filter_nearest, repeat_enable;
 #endif
 uniform float soil_scale=1.;
 uniform bool soil_alt=false;
+uniform bool cp16_cropland=false;
 #endif
 uniform sampler2D survey : filter_nearest, repeat_disable;
 uniform sampler2D fleck : filter_nearest_mipmap, repeat_enable;
@@ -1875,6 +1876,23 @@ void fragment(){
     if(row_crop && down<1.)tile=17;
 #endif
  }
+#ifdef REFINED_SOIL
+ // Cut hay (8) and worked soil (17) share the existing plough face.
+ // A broken row of dry straw rolls over just the first 0-2 texels.
+ if(cp16_cropland && (k==8 || k==17)){
+    if(abs(n.y)<.52 && local_uv.y<1.){
+       float straw=creek_chip(vec2(floor(plane.x*4.),floor(p.y+local_uv.y)));
+       tile=(k==8 && local_uv.y<floor(straw*3.)*.0625)?12:17;
+    }else if(n.y>.52){
+       // Offset the print along each drill. Keep the texel size and
+       // derivatives intact even at the start of the next metre.
+       local_uv.y+=mod(floor(plane.x)*7.,16.)*.0625;
+       float clod=creek_chip(floor(center*vec2(4.,6.)));
+       float patch=creek_chip(floor(center*vec2(.51,.37)+.18*clod));
+       ao*=1.+(.13*(patch-.5)+.105*(clod-.5))*(1.-smoothstep(.065,.27,footprint));
+    }
+ }
+#endif
 #ifdef SOIL_CARD
  if(p.x>155. && n.y>.52)tile=1;
 #endif

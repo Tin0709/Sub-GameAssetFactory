@@ -26,7 +26,7 @@ void cp16_cataract(vec3 point, vec3 face, bool cascade, int reach, float clock,
         float lace = mix(.48,air,fine);
         float plume = .12+.55*rush+.25*lace+.16*froth;
         float cover = smoothstep(.08,.86,impact+.23*(rush-.5)+.15*(lace-.5));
-        float gain = reach==1 ? .25+.68*rush : mix(.18,plume,cover);
+        float gain = reach==1 ? .08+.67*rush : mix(.14,plume,cover);
         foam *= mix(1.,gain,smoothstep(0.,.17,impact));
         foam = min(foam,.93);
         return;
@@ -35,6 +35,9 @@ void cp16_cataract(vec3 point, vec3 face, bool cascade, int reach, float clock,
     // winding when the camera sees the low cell through the sheet.
     bool forward = (face.x+face.z>0.) != (reach==2);
     float down = forward ? 1.-across_panel : across_panel;
+    // For short drops the same white edges used to swallow both banks.
+    float height_m = fwidth(point.y)/max(.0001,fwidth(across_panel));
+    float ledge = 1.-smoothstep(.56,1.31,height_m);
     // Elongated moving threads cross the current even where a face is
     // parallel to it. The clock advances by whole repeats in 3600 s.
     float fall = (floor(-point.y*16.)+.5)/16.;
@@ -48,6 +51,8 @@ void cp16_cataract(vec3 point, vec3 face, bool cascade, int reach, float clock,
     float bubbles = max(fringe*(.09+.43*veil+.16*rush),toe*(.20+.43*rush+.18*veil));
     foam = min(.89,.046*froth+bead*(.075+.25*rush)+breakwater*bubbles);
     dye = mix(vec3(.106,.201,.262),vec3(.238,.387,.425),.58*veil+.42*rush);
+    foam *= 1.-ledge*(1.-toe)*(.78-.42*rush);
+    dye = mix(dye,vec3(.207,.38,.431)+.04*veil,ledge*.78);
 #endif
 }
 
