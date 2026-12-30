@@ -20,6 +20,10 @@ static func fit(k):
 		"Park-2":_mays(k)
 		"Park-3":_ellison(k)
 		"Park-4":_foster(k)
+		"Six-1":_cobb(k)
+		"Six-2":_dunbar(k)
+		"Six-3":_barton(k)
+		"Six-4":_rowe(k)
 	k.frame=old
 	k.layer=layer
 
@@ -140,3 +144,79 @@ static func _foster(k):
 	k.box(0,.857,.199,.644,.037,.024,"d0b47b",k.CLOTH)
 	Elm._ledge(k,"467274","ad8359")
 	Elm._bath(k,"405465","e5d7b5")
+
+static func _cobb(k):
+	# Dividers for the old conductor's date stamp, route cards and ticket stock.
+	k.at(-2.976,0.,k.split_z()+.081)
+	k.tag_item("ticket_case","Tủ vé tàu cũ","office","station","cobb",SOURCE+"_cobb","Thư phòng")
+	k.hit(0,.785,.225,1.243,1.571,.443)
+	k.box(0,.081,.211,1.132,.159,.376,k.WALNUT,k.WOOD)
+	k.box(0,.837,.082,1.152,1.442,.138,"523528",k.WOOD)
+	for s in [-1.,1.]:k.box(.568*s,.824,.216,.081,1.376,.408,k.CEDAR,k.WOOD)
+	k.box(0,1.546,.229,1.26,.081,.458,k.HONEY,k.WOOD,.012)
+	for j in 2:
+		k.box(0,.318+j*.334,.298,1.028,.317,.268,"4c6869",k.WOOD)
+		k.box(0,.318+j*.334,.445,.229,.069,.035,"dba35c",k.METAL)
+	for i in 3:
+		k.box(0,.842+.218*i,.248,1.072,.044,.334,k.HONEY,k.WOOD)
+		for j in 4:
+			var x=(j-1.5)*.262
+			if j<3:k.box(x+.131,.956+i*.218,.249,.035,.184,.305,k.CEDAR,k.WOOD)
+			if (i+2*j)%5==1:continue
+			var h=.037+.032*((i*3+j)%4)
+			k.box(x,.865+i*.218+h*.5,.278,.201,h,.239,[k.LINEN,"b69d7b","73907e"][i],k.CLOTH)
+	k.box(-.293,1.618,.216,.246,.064,.161,k.IRON,k.METAL)
+	k.box(-.293,1.715,.216,.091,.141,.08,k.WALNUT,k.WOOD)
+	k.box(-.293,1.799,.216,.148,.058,.143,k.WINE,k.WOOD,.013)
+	k.end_item()
+	k.at(1.179,0.,-3.46,-90.)
+	H.frame(k,0,1.641,1.257,.734,"334853")
+	H.motif(k,0,1.641,.076,["............ww...","..........yyww...","........yy.......",".wwyyyywwyyyyyww.",".ww....ww.....ww.",".......y.........",".......rr........",".......rr........"],{"w":"eddbad","r":"cf6b47","y":"c5964c"})
+	Elm._bath(k,"557187","f0c371")
+
+static func _dunbar(k):
+	Elm._pier(k)
+	k.tag_item("chalk_desk","Bảng phấn và hộc đồ chơi","living","scores","dunbar",SOURCE+"_dunbar","Hành lang")
+	k.hit(0,.281,.276,1.282,.555,.549)
+	k.box(0,.071,.271,1.144,.14,.414,"764230",k.WOOD)
+	k.box(0,.311,.242,1.21,.403,.452,"586b72",k.WOOD)
+	for s in [-1.,1.]:
+		k.box(s*.297,.306,.478,.566,.31,.058,"c36c40" if s<0 else "a9984d",k.WOOD)
+		k.box(s*.297,.333,.517,.158,.072,.032,k.IRON,k.METAL)
+	k.box(0,.537,.276,1.287,.079,.544,k.HONEY,k.WOOD,.012)
+	k.part_name="Trò ô nhảy"
+	k.box(0,1.367,.053,1.214,1.329,.109,k.CEDAR,k.WOOD)
+	k.box(0,1.367,.114,1.104,1.221,.024,"2e4742",k.CLOTH)
+	H.motif(k,0,1.371,.13,[".....wwww....",".....w..w....",".....w..w....","...wwwwwwww..","...w..wy..w..","...w..w...w..","...wwwwwwww..",".....w..w....",".....w..w....","...wwwwwwww..","...w..w...w..","...w..w...w..","...wwwwwwww..",".....w..w....",".....w..w....",".....wwww...."],{"w":"d5d6bd","y":"e6af60"})
+	k.box(.321,.624,.294,.357,.101,.231,k.WINE,k.WOOD)
+	for i in 3:k.box(.321,.701,.226+i*.067,.293-i*.023,.055,.051,[k.LINEN,"98b9c7","f2c963"][i],k.CLOTH)
+	k.box(-.302,.63,.264,.28,.111,.149,k.WALNUT,k.WOOD)
+	k.box(-.302,.7,.264,.285,.037,.158,k.INK,k.CLOTH)
+	k.end_item()
+	H.cloth(k,.016,3.808,1.418,1.058,"ab5a3d","e4ad64")
+	Elm._ledge(k,"61767d","d37b53")
+	Elm._bath(k,"bf644d","6e9698",true)
+
+static func _barton(k):
+	# Removable boards and brass corner screws on a pressed leaf specimen.
+	k.at(-3.479,0.,k.depth-.274,180.)
+	k.tag_item("plant_press","Bàn ép tiêu bản","living","herbarium","barton",SOURCE+"_barton","Phòng may")
+	k.hit(0,.402,.321,1.612,.803,.618)
+	Elm._trestle(k,1.606,.608,.717,"50685a")
+	k.box(0,.264,.318,1.518,.093,.441,k.CEDAR,k.WOOD)
+	for i in 3:k.box(.116,.356+.089*i,.318,1.119,.089,.373,[k.WINE,k.MOSS,k.DENIM][i],k.CLOTH)
+	for j in 2:k.box(.269,.843+.206*j,.319,.911,.079,.541,k.WALNUT,k.WOOD,.008)
+	for j in 3:k.box(.271,.904+.043*j,.315,.766,.043,.415,[k.LINEN,k.HONEY,k.LINEN][j],k.CLOTH)
+	for s in [-1.,1.]:
+		for t in [-1.,1.]:
+			k.box(.269+.395*s,1.015,.319+t*.208,.041,.393,.041,k.IRON,k.METAL)
+			k.box(.269+.395*s,1.112,.319+t*.208,.095,.053,.081,"d39b56",k.METAL)
+	k.box(-.494,.948,.304,.293,.294,.262,"b96646",k.CHINA,.018)
+	for i in 3:_daisy(k,-.493+(i-1)*.091,1.09,.26+.083*(i%2),.291+.139*(i%2),"b487bb")
+	k.end_item()
+	Elm._pier(k)
+	for i in 2:
+		var x=(i-.5)*.589
+		H.frame(k,x,1.62,.461,.805,"e3cc9d")
+		H.motif(k,x,1.62,.076,["...g...","..ggg..","...g...","gg.g...","gagg.gg",".ggggaa","...ggg.",".ggg...",".gag...","...g..."],{"g":"54774c" if i else "83603f","a":"be873a"})
+	Elm._bath(k,"74628d","ddbf8e")
