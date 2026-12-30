@@ -147,7 +147,7 @@ static func _foster(k):
 
 static func _cobb(k):
 	# Dividers for the old conductor's date stamp, route cards and ticket stock.
-	k.at(-2.976,0.,k.split_z()+.081)
+	k.at(-2.976,0.,k.split_z()+.105)
 	k.tag_item("ticket_case","Tủ vé tàu cũ","office","station","cobb",SOURCE+"_cobb","Thư phòng")
 	k.hit(0,.785,.225,1.243,1.571,.443)
 	k.box(0,.081,.211,1.132,.159,.376,k.WALNUT,k.WOOD)
@@ -155,7 +155,7 @@ static func _cobb(k):
 	for s in [-1.,1.]:k.box(.568*s,.824,.216,.081,1.376,.408,k.CEDAR,k.WOOD)
 	k.box(0,1.546,.229,1.26,.081,.458,k.HONEY,k.WOOD,.012)
 	for j in 2:
-		k.box(0,.318+j*.334,.298,1.028,.317,.268,"4c6869",k.WOOD)
+		k.box(0,.318+j*.334,.298,1.05,.317,.268,"4c6869",k.WOOD)
 		k.box(0,.318+j*.334,.445,.229,.069,.035,"dba35c",k.METAL)
 	for i in 3:
 		k.box(0,.842+.218*i,.248,1.072,.044,.334,k.HONEY,k.WOOD)
@@ -179,7 +179,7 @@ static func _dunbar(k):
 	k.tag_item("chalk_desk","Bảng phấn và hộc đồ chơi","living","scores","dunbar",SOURCE+"_dunbar","Hành lang")
 	k.hit(0,.281,.276,1.282,.555,.549)
 	k.box(0,.071,.271,1.144,.14,.414,"764230",k.WOOD)
-	k.box(0,.311,.242,1.21,.403,.452,"586b72",k.WOOD)
+	k.box(0,.311,.254,1.21,.403,.429,"586b72",k.WOOD)
 	for s in [-1.,1.]:
 		k.box(s*.297,.306,.478,.566,.31,.058,"c36c40" if s<0 else "a9984d",k.WOOD)
 		k.box(s*.297,.333,.517,.158,.072,.032,k.IRON,k.METAL)
