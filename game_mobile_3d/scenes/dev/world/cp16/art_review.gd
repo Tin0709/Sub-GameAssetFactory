@@ -43,6 +43,7 @@ var sky_return:=3
 var active:=false
 var quality:=2
 var landscape:=false
+var track:=0
 var effects:={"ao":true,"contact":true,"ground":true,"water":true}
 var debug:=0
 var _built:=false
@@ -94,10 +95,12 @@ func _ensure():
 	doors.bind(w)
 	shops.bind(w)
 	entries.bind(w)
+	for i in 4:
+		if "cp16-track-%d"%i in w.args:track=i
 	crown.bind(w)
 	shelter.bind(w,stands.stems)
 	light.shadow_edge=.65 if "cp16-soft-edge" not in w.args else 1.
-	for i in [0,1,8,10,11,12,13,14,15,16,17,18,28,29,30,31,32,33,34,35,36,37,38,39,40,41,42,43,44,45,46,47,48,49,50,51,52,53,54,55,56,57,58,59,60,61,62]:
+	for i in [0,1,8,10,11,12,13,14,15,16,17,18,28,29,30,31,32,33,34,35,36,37,38,39,40,41,42,43,44,45,46,47,48,49,50,51,52,53,54,55,56,57,58,59,60,61,62,63,64,65,66,67,68,69,70,71,72,73,74,75]:
 		if "cp16-window-%d"%i in w.args:crown.variant=i
 	for choice in [3,4,5,6,7,8,9]:
 		if "cp16-sand-%d"%choice in w.args:strand=choice
@@ -205,6 +208,7 @@ func refresh():
 	active=quality>=2 and w.daylight.bound
 	verge.set_enabled(active and effects.ground and on)
 	crown.window(active and light.vegetation)
+	w.street.plan.clay.set_shader_parameter(&"cp16_track",track if active and on and effects.ground else 0)
 	for mat in [w.valley.mat,w.valley.park,w.street.plan.clay]:
 		if mat!=w.street.plan.clay:
 			mat.set_shader_parameter(&"cp16_border",border if active and effects.ground else 0)

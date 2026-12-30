@@ -167,7 +167,187 @@ bool behind_crown(vec3 site,vec3 hero_at,mat3 camera_axes,vec2 pixel,float stren
                 branch_pass=max(centre,near);
                 thick=max(opening2,smoothstep(.39,1.07,amount));
             }
+            if(cp16_window>=63 && cp16_window<=65){
+                // An isolated maple is narrower than the relief window.
+                // Its leaves must retract to their own stem, or the last
+                // spray hangs in a ring in front of the footpath.
+                float near_stem=abs(drift-.18*lead.x);
+                float narrow=1.-smoothstep(.83,2.1,near_stem);
+                float cross_root=smoothstep(.06,.97,back)*sight*peel;
+                float cap=smoothstep(.405,.444,site.y-root.y);
+                float arc=max(abs(q.x)+.27*side-1.24,abs(q.y)-1.18);
+                float brush=1.-smoothstep(-.32,.18,arc+.52*stable);
+                float keep=max(centre,max(collar,min(fall,brush)));
+                float grove=max(opening2,smoothstep(.39,1.07,amount));
+                float crown_clear=0.;
+                if(cp16_window==63){
+                    // Cut outward from the near boughs with an irregular
+                    // margin anchored to the branch in projection.
+                    crown_clear=smoothstep(.36,.87,cross_root+stable+.22*(fraction-.5));
+                }else{
+                    // Draw down a contiguous slice from the top. The wave
+                    // meets the end grain rather than stopping at head height.
+                    float roll=clamp(fraction-.09*side+stable*.68,0.,1.);
+                    float weight=cross_root*(.67+.33*narrow);
+                    float edge2=roll+1.56*weight;
+                    crown_clear=smoothstep(1.01,1.46,edge2);
+                    if(cp16_window>=65){
+                        // Part the nearer side of larger crowns instead of
+                        // retaining detached strips of leaves above the gap.
+                        float bank2=abs(q.x)+.31*side-.43*max(q.y,.0);
+                        float lane=max(bank2-1.51-.61*centred,-q.y-1.48-.46*centred);
+                        float release=smoothstep(.1,.78,back)*sight;
+                        float near_side=1.-smoothstep(-.23,.29,lane+stable);
+                        keep=max(keep,near_side*release);
+                        grove=max(grove,near_side*release);
+                    }
+                }
+                branch_pass=max(keep,cap*crown_clear);
+                thick=max(grove,crown_clear*(1.-smoothstep(.69,1.11,stand)));
+            }
             branch_pass=mix(branch_pass,max(centre,thick),stand);
+            if(cp16_window>=66 && cp16_window<=69){
+                // Fade a narrow sequence of branches. The two curtains
+                // can overlap, but a half-dense wood should not dissolve
+                // the entire tangent tree into a screen of dots.
+                float footgate=smoothstep(.34,.74,stand);
+                float shift=clamp(-.22*side+.46*fraction,-.32,.68);
+                float lip=stable*.83+shift-.18;
+                float cut=mix(.55,.31,footgate);
+                float lip_weight=peel*sight*wind;
+                float corridor=max(slope-1.64-1.73*stand,max(q.y-1.27-.71*stand,-q.y-.94-.95*stand));
+                float window=1.-smoothstep(-.19,.14,corridor+stable-.40*lip_weight);
+                float bough=smoothstep(cut-.17,cut+.14,lip_weight+lip);
+                if(cp16_window>=67){
+                    float offset=clamp(.9*fraction-.125*side,0.,1.);
+                    float retreat=lip_weight*(1.55-.34*stand);
+                    float level2=offset+retreat+stable*.41;
+                    bough=smoothstep(1.005,1.26,level2);
+                    float peel_edge=abs(q.x)+.21*side-.33*max(q.y,0.);
+                    float trench=max(peel_edge-1.26-1.68*stand,-q.y-1.02-.52*stand);
+                    window=max(window,(1.-smoothstep(-.14,.23,trench+stable))*sight*wind);
+                }
+                float trail=max(centre,window);
+                branch_pass=max(trail,bough);
+                if(cp16_window>=68){
+                    // A high tree beyond the walker can pierce the plane
+                    // through her feet. Test its horizontal bearing before
+                    // taking out any of the stem or overstory above her.
+                    vec2 eye_xz=normalize(vec2(camera_axes[0].z,camera_axes[2].z)+vec2(.00001));
+                    float ahead=dot(root.xz-hero_at.xz,eye_xz);
+                    float toward=smoothstep(-.34,1.06,ahead);
+                    float faces=smoothstep(-.11,.89,back);
+                    float core=1.-smoothstep(.46,.86,length(before));
+                    float protected_area=max(core,1.-smoothstep(.56,1.16,limb));
+                    float cp16_forward_mask=smoothstep(.24,1.21,ahead)*sight;
+                    float cull=clamp(faces*toward,0.,1.);
+                    if(cp16_window==68){
+                        branch_pass=max(protected_area,branch_pass*cull);
+                    }else{
+                        // Trim into branches from the player's side, with
+                        // only a narrow stippled band. A branch off-axis
+                        // still needs its own trunk.
+                        float fend=abs(q.x)+.39*side;
+                        float high_edge=max(fend-.16*max(q.y,0.)-1.16-1.56*stand,
+                                            -q.y-.89-.68*stand);
+                        float tunnel=1.-smoothstep(-.16,.21,high_edge+stable+.17*side);
+                        float ear=clamp(fraction-.14*side+.82*stable,0.,1.);
+                        float offset=cp16_forward_mask*peel*1.51+ear;
+                        float draw=smoothstep(1.04,1.28,offset);
+                        float low=max(tunnel*cp16_forward_mask,draw);
+                        branch_pass=max(protected_area,low);
+                    }
+                }
+            }
+            if(cp16_window>=70 && cp16_window<=73){
+                // A tree that merely grazes the view must retain a solid
+                // stem. Trim its inward sprays, keeping bark connected to
+                // the top. Only retract a whole tree if its stem crosses
+                // the walker or the next step.
+                vec2 eye_xz=normalize(vec2(camera_axes[0].z,camera_axes[2].z)+vec2(.00001));
+                float ahead=dot(root.xz-hero_at.xz,eye_xz);
+                float facing=smoothstep(.05,.96,ahead)*smoothstep(-.11,.69,back);
+                float depth=smoothstep(-.33,.39,h-back+.63)*sight;
+                float line=abs(drift-lead.x*clamp(drift*lead.x/max(.01,lead.x*lead.x),.0,.61));
+                float brush=1.-smoothstep(.68+.28*stand,1.10+.37*stand,line);
+                float occlude=facing*depth*brush;
+                float grain=.61*stable;
+                float wave=clamp(fraction-.16*side+grain,.0,1.);
+                float roll=smoothstep(1.,1.29,occlude*1.49+wave);
+                float xx=abs(q.x)+.17*side-.18*max(0.,q.y);
+                float corridor=max(xx-1.20-1.71*stand,-q.y-.74-.80*stand);
+                float portal=1.-smoothstep(-.16,.21,corridor+stable);
+                float buffer=length((camera_axes*(site-root)).xy-spine.xy*(site.y-root.y)/1.72);
+                float sweep=smoothstep(.14,.62,buffer);
+                float branch=smoothstep(.32,1.04,sign(drift)*(drift-lateral)+grain);
+                float clip=cp16_window==70?sweep:branch;
+                float feather=portal*clip*max(facing*sight,smoothstep(.8,1.55,foot.z));
+                branch_pass=max(centre,max(roll,feather));
+                if(cp16_window>=72){
+                    // Preserve delicate twig_tips above the clearing and the body
+                    // of any tree turned away from us. A tapered gap leaves
+                    // the nearest branch on either side with its own edge.
+                    float twig_bias=cp16_window==72?.28:.67;
+                    float twig_neck=clamp(1.-.39*abs(q.y-.17),0.,1.);
+                    float overhang=1.-smoothstep(1.28+stand,2.2+stand,q.y);
+                    float twig_sector=abs(q.x)+.20*side-.09*max(0.,q.y);
+                    float twig_rim=max(twig_sector-(.82+twig_neck*.53+stand*1.18),-q.y-.89-.56*stand);
+                    float twig_spray=sign(drift)*(drift-lateral);
+                    float twig_grazing=max(0.,twig_spray-twig_bias+.09*stand);
+                    float twig_slice=max(twig_rim,.14-twig_grazing);
+                    float twig_reveal=1.-smoothstep(-.08,.13,twig_slice+grain*.87);
+                    float base_gate=smoothstep(.04,.83,ahead);
+                    float distance_gate=smoothstep(-.13,.67,h-back+1.09);
+                    float edge_mask=base_gate*distance_gate;
+                    float twig_lower=1.-smoothstep(1.14,2.22,q.y);
+                    float twig_tips=mix(overhang,twig_lower,twig_bias);
+                    float branch_open=smoothstep(.15,.86,twig_reveal*twig_tips*edge_mask);
+                    float root_shield=1.-smoothstep(.48,.88,line-.18*stand);
+                    float front_sweep=facing*depth*root_shield;
+                    float peel_level=smoothstep(1.015,1.22,front_sweep*1.36+wave);
+                    branch_pass=max(centre,max(peel_level,branch_open));
+                }
+            }
+            if(cp16_window>=74){
+                // Keep the leading shoulder clear. A neighbouring tree can
+                // lose its inward branches without losing the outside stem.
+                vec2 eye_xz=normalize(vec2(camera_axes[0].z,camera_axes[2].z)+vec2(.00001));
+                float ahead=dot(root.xz-hero_at.xz,eye_xz);
+                float facing=smoothstep(-.03,.86,ahead)*smoothstep(-.14,.76,back);
+                float depth=smoothstep(-.36,.3,h-back+.82)*sight;
+                float line=abs(drift-lead.x*clamp(drift*lead.x/max(.01,lead.x*lead.x),.0,.72));
+                float grain=.83*stable;
+                float wave=clamp(fraction-.10*side+grain,.0,1.);
+                float twig_bias=mix(.53,.24,stand);
+                // Irregular facets at a leaf-cluster scale. A second,
+                // outward ledge on the open side follows the player's gaze.
+                float skew2=.18*drift+.088*clamp(back,0.,3.)-.27;
+                float qa=abs(q.x+clamp(skew2,-.54,.48))+.124*side;
+                float forward=dot(normalize(lead+vec2(.0001)),q)*smoothstep(.06,.95,length(lead));
+                float cut_y=q.y-.46-.26*stand;
+                float span=1.26+1.38*stand+.19*forward;
+                float depth2=1.58+1.11*stand+.20*forward;
+                float shape=max(max(qa-.20*cut_y-span,abs(cut_y)-depth2),
+                                 .69*qa+.74*abs(cut_y)-.549*(span+depth2));
+                float twig_spray=sign(drift)*(drift-lateral);
+                float twig_slice=max(shape,twig_bias-twig_spray);
+                float twig_reveal=1.-smoothstep(-.10,.119,twig_slice+grain);
+                float edge_mask=smoothstep(.04,.83,ahead)*smoothstep(-.13,.67,h-back+1.09);
+                float branch_open=smoothstep(.14,.89,twig_reveal*edge_mask);
+                float centrality=1.-smoothstep(.71,1.1,line-.30*stand);
+                float front_sweep=facing*depth*centrality;
+                float peel_level=smoothstep(1.01,1.205,front_sweep*1.5+wave);
+                if(cp16_window==75){
+                    // Preserve low bark where the top of a cut would
+                    // sit well below the boots. Let the upper spray
+                    // taper into the opening over a small band of leaves.
+                    float foot_dist=clamp(back-.84,0.,2.64);
+                    float limit=foot_dist*clamp(1.72/length(spine.xy),.8,1.64);
+                    float touch=smoothstep(-.38,.15,site.y-root.y-limit+grain);
+                    peel_level*=touch;
+                }
+                branch_pass=max(centre,max(peel_level,branch_open));
+            }
         }
         float gate=smoothstep(.408,.50,site.y-root.y);
         float opacity=front*max(centre,gate*branch_pass);

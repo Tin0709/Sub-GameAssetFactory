@@ -42,6 +42,7 @@ uniform bool preserve_shadows=false;
 #include "res://scripts/landscape_light/porch.gdshaderinc"
 #include "res://scripts/landscape_light/street_wear.gdshaderinc"
 #endif
+#include "res://scenes/dev/world/cp16/farm_track.gdshaderinc"
 varying vec3 world;
 varying vec3 n;
 varying vec3 local;
@@ -57,6 +58,15 @@ void vertex(){
 	local=VERTEX;
 	extent=vec3(length(MODEL_MATRIX[0].xyz),length(MODEL_MATRIX[1].xyz),length(MODEL_MATRIX[2].xyz));
 	cluster=0.;
+#ifdef WORLD_TILES
+	// Foliage (alpha < .62) uses nonnegative coverage. Opaque farm
+	// slabs alone reuse the spare negative range of this flat channel.
+	if(cp16_track>0 && COLOR.a>.999){
+		vec3 yard=cp16_track_vertex(COLOR.rgb,VERTEX,extent);
+		local.xz=yard.xy;
+		cluster=-yard.z;
+	}
+#endif
 #ifdef TAPER_WIRE
 	wire_offset=vec2(0.);
 	if(following && preserve_shadows && !IN_SHADOW_PASS && COLOR.a>.928 && COLOR.a<.959){
@@ -192,6 +202,9 @@ void fragment(){
 	}
 	ALBEDO=COLOR.rgb*visibility;
 #ifdef WORLD_TILES
+	if(cluster<0. && n.y>-.5){
+		if(cp16_farm_track(int(-cluster),local.xz,extent.xz,world.xz,dx,dy,visibility,IN_SHADOW_PASS,ALBEDO))discard;
+	}
 	// Modulate the builder's own pigments. Keep district boundaries, slab
 	// joints, road markings, contact shadows and lit windows independent.
 	if(paving){
