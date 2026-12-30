@@ -12,6 +12,9 @@ var _patches := []
 var _tall_rows := []
 var _vigour := FastNoiseLite.new()
 var _old_heads := false
+var _blooms := 0
+var _sun_sheet: Texture2D
+var _petal_sheet: ImageTexture
 var _old_hay := false
 var _crop_feet := false
 var _clover_version := 0
@@ -36,6 +39,12 @@ func bind(w) -> void:
 		if _maize_sheet: _high_sheet = _print_spray(_maize_sheet)
 		else: _rosette=1
 	_old_heads = "--cp16-crop50" in w.args
+	_blooms = 0 if "cp16-blooms-0" in w.args else 1 if "cp16-blooms-1" in w.args else 2
+	if _old_heads: _blooms = 0
+	if _blooms == 2:
+		var sun: ShaderMaterial = _field.meshes.sun.surface_get_material(0)
+		_sun_sheet = sun.get_shader_parameter(&"corn_sheet")
+		if _sun_sheet: _petal_sheet = _print_petals(_sun_sheet)
 	_old_hay = "--cp16-hay51" in w.args
 	_crop_feet = "--cp16-old-berry" not in w.args
 	# The pink field on the road is clover (P02), distinct from the dye flowers.
@@ -82,12 +91,46 @@ func _print_spray(sheet: Texture2D) -> ImageTexture:
 	atlas.generate_mipmaps()
 	return ImageTexture.create_from_image(atlas)
 
+# Only the CP14 head tile changes. Keep its centre opaque over the stalk.
+# A few split rays and a smaller, flecked seed centre replace the round ring.
+func _print_petals(sheet: Texture2D) -> ImageTexture:
+	var ink := sheet.get_image()
+	ink.clear_mipmaps()
+	var cell := Kit.new().cell("head")
+	var origin := Vector2i(cell.position)
+	var rays := [
+		"......a.aa.....",
+		"...aa.aaag..a..",
+		"..aggaaggaaga..",
+		"...gggoooggg.ga",
+		".aaggocccoggga.",
+		"..agocdddcogga.",
+		"aggocddcdccogg.",
+		".ggocdcdddcoagh",
+		".agoccdddccogh.",
+		"hgghoccdccoggh.",
+		".hgggooooogghh.",
+		"...hgggggggh.h.",
+		"..hghgghggggh..",
+		"....hgh.hg.hh..",
+		".....h..h......"]
+	var pigment := {".":Color.TRANSPARENT,"d":Color("57341b"),"c":Color("925523"),
+		"o":Color("d9821f"),"a":Color("e9a02e"),"g":Color("ffcd40"),"h":Color("ffe87a")}
+	for y in rays.size():
+		for x in rays[y].length():
+			ink.set_pixel(origin.x+x,origin.y+y,pigment[rays[y][x]])
+	ink.fix_alpha_edges()
+	ink.generate_mipmaps()
+	return ImageTexture.create_from_image(ink)
+
 func clear() -> void:
 	apply(false)
 	_enabled = false
 	_maize_sheet=null
 	_high_sheet=null
 	_maize = null
+	_sun_sheet = null
+	_petal_sheet = null
 	_field = null
 	_drills = null
 	_soil.clear()
@@ -101,6 +144,9 @@ func apply(on: bool) -> void:
 	_enabled = on
 	if _high_sheet: _maize.set_shader_parameter(&"corn_sheet", _high_sheet if on else _maize_sheet)
 	if _maize: _maize.set_shader_parameter(&"cp16_rosette", _rosette if on else 0)
+	if _petal_sheet:
+		var sun: ShaderMaterial = _field.meshes.sun.surface_get_material(0)
+		sun.set_shader_parameter(&"corn_sheet", _petal_sheet if on else _sun_sheet)
 	if on and _patches.is_empty(): _prepare()
 	for mat in _soil:
 		mat.set_shader_parameter(&"cp16_drills", _drills if on else null)
@@ -132,11 +178,12 @@ func _prepare() -> void:
 		_original[key] = _field.meshes[key]
 		_plants[key] = _cane(key, _original[key].surface_get_material(0), FLOWERS[key])
 	var guides := PackedVector4Array()
+	var sun_guides := _row_guides("sun") if _blooms == 2 else PackedVector4Array()
 	if _clover_version:
 		_original.clover = _field.meshes.clover
 		var leaf: Material = _original.clover.surface_get_material(0)
 		if _clover_version == 1:
-			guides = _clover_guides()
+			guides = _row_guides("clover")
 			_plants.clover = _cane("clover", leaf, Vector2(1.15,.57))
 		elif _clover_version == 2:
 			_plants.clover = _clover_fan(leaf)
@@ -170,14 +217,14 @@ func _prepare() -> void:
 		elif plot.key in FLOWERS or plot.key in ["hay", "straw", "fallow"]:
 			_patches.append([plot, plot.drill, _growth(plot.drill,plot.key)])
 		elif not _old_heads and plot.key in ["sun","corn"]:
-			var drill := _ripening(plot.drill,plot.key=="sun")
+			var drill := _ripening(plot.drill,plot.key=="sun",sun_guides)
 			var lodged := _ripening(plot.lodged,false) if plot.key=="corn" else drill
 			_tall_rows.append([plot,plot.drill,plot.lodged,drill,lodged])
 	_drills = ImageTexture.create_from_image(_drill_ink())
 
 # Keep the original maize ears and missing stalks. A low-frequency field
 # is shared across pages. Individual variation follows each planted root.
-func _ripening(source: PackedFloat32Array, sunflower: bool) -> PackedFloat32Array:
+func _ripening(source: PackedFloat32Array, sunflower: bool, sun_guides := PackedVector4Array()) -> PackedFloat32Array:
 	var data := source.duplicate()
 	for i in range(0,data.size(),16):
 		var x := data[i+3]
@@ -192,6 +239,14 @@ func _ripening(source: PackedFloat32Array, sunflower: bool) -> PackedFloat32Arra
 			# Rotate about the planted axis. The top of the stalk and
 			# the centre of the bloom remain a single shared point.
 			var bud := age < .036+.19*(1.-growth)*(1.-growth)
+			if _blooms:
+				# .3125 .. .4375 is local to these near sunflower buffers.
+				# CP14 uses 0 / 1 and the berry/soy boot window uses .25.
+				var opened := .30+.41*age+.18*tip+.11*growth
+				if _blooms == 2:
+					opened = _flower_flush(Vector2(x,z),sun_guides,growth,tip)
+				if bud: opened *= .28
+				data[i+15] = .3125+.125*opened
 			var wide := .57+.15*tip if bud else .75+.13*growth+.095*tip
 			var deep := .66+.13*lean if bud else .76+.18*lean
 			var turn := .38*(growth-.5)+.26*(lean-.5)
@@ -225,6 +280,21 @@ func _ripening(source: PackedFloat32Array, sunflower: bool) -> PackedFloat32Arra
 			var stress := .19*(1.-growth)-.073*growth+.068*(age-.5)
 			data[i+13] = clampf(data[i+13]+stress,.015,1.)
 	return data
+
+# Both lanes of the drill share a flowering wave, even across 32 m pages.
+# CP14 sows the pair at +/-.435 m plus jitter, well within the same guide.
+func _flower_flush(root: Vector2, guides: PackedVector4Array, growth: float, tip: float) -> float:
+	var center := root
+	var best := .75*.75
+	for line in guides:
+		if root.x<minf(line.x,line.z)-.75 or root.x>maxf(line.x,line.z)+.75: continue
+		var foot := Geometry2D.get_closest_point_to_segment(root,Vector2(line.x,line.y),Vector2(line.z,line.w))
+		var d := root.distance_squared_to(foot)
+		if d < best:
+			center = foot
+			best = d
+	var wave := _vigour.get_noise_2dv(center*1.28+Vector2(37.,-14.))
+	return smoothstep(-.29,.33,wave+.29*(growth-.45)+.56*(tip-.36))
 
 func _beside_rise(x: float, y: float, z: float) -> bool:
 	for dz in range(-1,2):
@@ -285,14 +355,13 @@ func _cane(key: String, mat: Material, size: Vector2) -> ArrayMesh:
 	mesh.surface_set_material(0,mat)
 	return mesh
 
-# The three clover lanes in each drill have random headings. Use the
-# surveyed lines rather than the local plant axes to find the middle lane.
-func _clover_guides() -> PackedVector4Array:
+# Clover and sunflower yaw are independent of the surveyed row direction.
+func _row_guides(crop: String) -> PackedVector4Array:
 	var land = _field.terrain
 	var lines := PackedVector4Array()
 	for i in land.layout.fieldsOrder.size():
 		var id: String = land.layout.fieldsOrder[i]
-		if land.layout.plots[id].crop!="clover": continue
+		if land.layout.plots[id].crop!=crop: continue
 		for row in land.layout.rowGuides[i]:
 			var pts: Array = row.coordinates
 			for j in range(1,pts.size()):

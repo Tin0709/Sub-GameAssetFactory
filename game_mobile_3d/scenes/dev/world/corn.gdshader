@@ -43,9 +43,26 @@ void vertex(){
     }else if(UV2.x==3.){
         VERTEX.y=1.82+(VERTEX.y-1.82)*(.56+.54*seed);
     }
-    // Use the final height, including zero on suppressed young ears.
-    // Adjacent leaf halves and their spine then share the same wind.
-    float h=clamp(VERTEX.y*.47,0.,1.);
+    // Only the CP16 near sunflower buffer carries this opening fraction.
+    // The head is the (1,3) tile of CP14's 4x4 sheet, on a single card.
+    bool sun_disc=wheat && INSTANCE_CUSTOM.a>=.3125 && INSTANCE_CUSTOM.a<=.4375 &&
+                  UV2.x==1. && UV.y>.75 && UV.x>.25 && UV.x<.5;
+    if(sun_disc){
+        float opened=(INSTANCE_CUSTOM.a-.3125)*8.;
+        float span=.31+.56*opened;
+        float nod=.69*fract(seed*11.31)+.31*opened;
+        vec2 pitch=normalize(vec2(.53+.52*nod,-1.22+1.13*nod))*(.33*span);
+        // Never lower a petal beyond the 1.36 m slope check on the CPU.
+        pitch*=sign(VERTEX.y-1.6);
+        vec2 right=normalize(vec2(1.,(seed-.5)*.94));
+        VERTEX.xz=right*(VERTEX.x*span)+vec2(-right.y,right.x)*pitch.y;
+        VERTEX.y=1.6+clamp(pitch.x,-.24,.24);
+        vec3 rays=mix(vec3(.26,.62,.40),vec3(1.05,.76,.73),smoothstep(.06,.43,opened));
+        COLOR.rgb*=mix(rays,vec3(1.,1.03,1.06),smoothstep(.47,.95,opened));
+    }
+    // The whole bloom uses the height and wind of the top of both .93 m
+    // stalk cards. Seasonal lodging then leaves their shared centre intact.
+    float h=clamp((sun_disc?1.6:VERTEX.y)*.47,0.,1.);
     // At steep camera angles two vertical maize cards are seen edge-on.
     // Fold them across one another at mid-height, keeping the same atlas,
     // draw and triangle count. Silk, ears, full leaves and wheat are distinct.
@@ -88,7 +105,7 @@ void vertex(){
         float gust=sin(phase+seed*.79);
         float flap=0.;
         if(distance_m<28.){
-            float reach=smoothstep(.19,.59,length(VERTEX.xz))*step(.5,UV2.x)*(1.-UV2.y);
+            float reach=smoothstep(.19,.59,sun_disc?.465:length(VERTEX.xz))*step(.5,UV2.x)*(1.-UV2.y);
             flap=reach*sin(phase*1.69+seed*5.+h*4.)*(1.-smoothstep(17.,28.,distance_m));
         }
         sway+=corn_wind*(1.-smoothstep(38.,58.,distance_m))*
