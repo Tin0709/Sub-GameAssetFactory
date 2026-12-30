@@ -1,5 +1,7 @@
 extends "../hall_house.gd"
 ## Keep the upper storey, independent roof fade and furniture slots.
+const Mounts=preload("fixture_mounts.gd")
+var mounts="--prior-fittings" not in OS.get_cmdline_user_args()
 var prior_trim="--prior-trim" in OS.get_cmdline_user_args()
 var original_layout="--prior-aisles" in OS.get_cmdline_user_args()
 
@@ -72,3 +74,10 @@ func quilt(x,z,w,d,c,trim)->void:
 func finish()->void:
 	preload("house_floor.gd").attach(self)
 	super.finish()
+
+func kitchen(c,fit_x:=1.,back_depth:=.48)->void:
+	super.kitchen(c,fit_x,Mounts.kitchen_back(self,back_depth) if mounts else back_depth)
+
+func end_item():
+	if mounts:Mounts.fix(self)
+	super.end_item()

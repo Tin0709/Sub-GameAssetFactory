@@ -20,6 +20,8 @@ class TownHouse extends "res://scenes/dev/architecture/creek/residential.gd":
 			layer="roof"
 		if style==1 and layer=="outside" and is_equal_approx(x,-3.369) and is_equal_approx(z,5.355) and "--prior-trim" not in OS.get_cmdline_user_args():
 			y=.007
+		if style==1 and furnishing_slot=="shed" and is_equal_approx(x,-3.879) and is_equal_approx(z,-7.628) and "--prior-fittings" not in OS.get_cmdline_user_args():
+			y=-.005
 		super.at(x,y,z,angle)
 
 	func emitter(x,y,z,r,energy,group:int)->void:

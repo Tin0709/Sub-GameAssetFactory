@@ -111,9 +111,9 @@ static func _wells(k):
 		k.box(0,row[0],0,row[2],row[1],row[3],"357472",k.CLOTH,.016)
 	k.box(0,.613,0,.701,.044,.421,k.LINEN,k.CLOTH)
 	k.box(0,1.118,0,.496,.064,.335,"dca254",k.CLOTH)
-	for i in 4:k.box(0,1.237+.08*i,.174,.036,.039,.019,k.LINEN,k.PLASTIC)
+	for i in 4:k.box(0,1.237+.08*i,.171,.036,.039,.049,k.LINEN,k.PLASTIC)
 	for x in [-.171,.171]:
-		k.box(x,1.633,.015,.077,.038,.312,"f3cc68",k.CLOTH)
+		k.box(x,1.633,.027,.077,.038,.344,"f3cc68",k.CLOTH)
 		k.box(x,1.302,.196,.074,.681,.032,"f3cc68",k.CLOTH)
 		for j in 6:k.box(x,1.053+.097*j,.215,.041,.016,.009,k.CORD,k.CLOTH)
 	k.end_item()
