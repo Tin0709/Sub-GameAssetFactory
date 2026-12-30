@@ -464,7 +464,9 @@ func _correct_physical_pose() -> void:
 	# finish this fall with terrain handling, even if the wall goes away.
 	if only_lab_floor and _anchor_terrain_bounds.size() != 1:
 		only_lab_floor = false
-	if blast_wall_recovery and not only_lab_floor and frame - _launch_frame <= Engine.physics_ticks_per_second / 2:
+	var blast_contact := blast_wall_recovery and not only_lab_floor \
+		and frame - _launch_frame <= Engine.physics_ticks_per_second
+	if blast_contact and not _tuned_wall_poses.is_empty():
 		_recover_blast_head_contact()
 	# Restore the original solver limit before reaching a wall or floor edge.
 	if _tuned_launch_footprint.has_volume():
@@ -495,6 +497,10 @@ func _correct_physical_pose() -> void:
 			_stagger_wall_arm_poses.clear()
 		var soften_shoulders := _should_soften_corner_shoulders(frame)
 		super._correct_physical_pose()
+		# Clear floor penetration first. Otherwise the floor can remain
+		# the deepest contact and veto a valid sideways shift at its seam.
+		if blast_contact:
+			_recover_blast_head_contact()
 		# Share the planted-foot and wall friction checks, not the stagger-specific
 		# shoulder fit. Keep the incoming Field Set pose and initial impulse intact.
 		if reconcile_stagger_shoulders or (release_field_wall_brace and use_ground_roll_recovery and not only_lab_floor):
@@ -4926,7 +4932,7 @@ func _swept_arm_hits_box(arm: Transform3D, arm_half: Vector3, motion: Vector3,
 	return true
 
 
-func _head_clear_of_terrain(head: PhysicalBone3D, pose: Transform3D) -> bool:
+func _head_clear_of_terrain(head: PhysicalBone3D, pose: Transform3D, walls_only := false) -> bool:
 	if _anchor_terrain_bounds.is_empty() or head.collision_mask != HANDOFF_TERRAIN_MASK:
 		return false
 	var collider := head.get_child(0) as CollisionShape3D
@@ -4935,15 +4941,17 @@ func _head_clear_of_terrain(head: PhysicalBone3D, pose: Transform3D) -> bool:
 		return false
 	var size := box.size
 	var bounds := ((pose * collider.transform) * AABB(-0.5 * size, size)).grow(PROJECTION_COLLISION_MARGIN)
-	for obstacle in _anchor_terrain_bounds:
-		if bounds.intersects(obstacle):
+	# The verified Lab list starts with the floor. Unknown layouts
+	# already fell back to native collision queries above.
+	for i in range(int(walls_only), _anchor_terrain_bounds.size()):
+		if bounds.intersects(_anchor_terrain_bounds[i]):
 			return false
 	return true
 
 func _recover_blast_head_contact() -> void:
 	var head: PhysicalBone3D = bodies.Head
 	var state := PhysicsServer3D.body_get_direct_state(head.get_rid())
-	if state == null or _head_clear_of_terrain(head, state.transform):
+	if state == null or _head_clear_of_terrain(head, state.transform, true):
 		return
 	# A blast can drive the rotating head into stone before the first
 	# manifold, even on ascent. Leave shallow contact for the native solver.
@@ -4953,10 +4961,19 @@ func _recover_blast_head_contact() -> void:
 	for i in range(0, points.size(), 2):
 		var offset := points[i + 1] - points[i]
 		var depth := offset.length()
-		if depth <= deepest or absf(offset.y) >= MAX_WALL_NORMAL_Y * depth:
+		# A rotating box hitting a top edge reports an oblique normal.
+		# Accept predominantly lateral contacts, but cap upward correction
+		# so the edge cannot launch the body a second time.
+		if depth <= deepest or offset.y * offset.y >= 0.5 * offset.length_squared():
 			continue
 		deepest = depth
-		correction = offset.normalized() * minf(depth - 0.015, TERRAIN_MAX_RECOVERY_SHIFT)
+		var normal := offset / depth
+		var direction := Vector3(normal.x, clampf(normal.y, -MAX_WALL_NORMAL_Y, MAX_WALL_NORMAL_Y), normal.z).normalized()
+		# A fast rocket impact can cross more than the ordinary recovery
+		# limit. Only borrow the travel into the wall from this tick.
+		var approach := -state.linear_velocity.dot(direction) * state.step
+		var separation := (depth - 0.015) / normal.dot(direction)
+		correction = direction * minf(separation, maxf(TERRAIN_MAX_RECOVERY_SHIFT, approach))
 	if not correction.is_zero_approx():
 		_try_terrain_translation(correction, head)
 
