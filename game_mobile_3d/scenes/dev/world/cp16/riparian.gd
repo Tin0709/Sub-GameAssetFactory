@@ -5,6 +5,7 @@ const REEDS := 17
 const SEDGE := 3
 const PEBBLES := 15
 const SHINGLE := 12
+const Quarry := preload("quarry.gd")
 const CAST := GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 const NO_CAST := GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 var _land
@@ -13,11 +14,15 @@ var _pages:={}
 var _shadow:=-1
 var _lush:=false
 var _short_reeds:=false
+var _gravel:=false
+var _stride:=PackedInt32Array()
 
 func bind(land,args)->void:
 	_land=land
 	_lush="--cp16-lush-bank" in args
 	_short_reeds="--cp16-reed44" in args
+	_gravel="cp16-no-gravel" not in args
+	_stride=PackedInt32Array([land.span.x,1,-land.span.x,-1])
 	_field.seed=3367
 	_field.frequency=.167
 	_field.noise_type=FastNoiseLite.TYPE_SIMPLEX_SMOOTH
@@ -35,18 +40,25 @@ func frame(shadow:int,protected:Array)->void:
 			for row in page[2]:
 				if row[4] and is_instance_valid(row[0]):row[0].cast_shadow=shadow
 	for key:Vector2i in _land.near:
-		if key.y< -150 or (key.x<0 and key.y<250) or key in protected:continue
+		if key in protected:continue
 		if _pages.has(key) and _pages[key][1]==null:continue
+		var north:=key.y< -150
+		if north:
+			if not _gravel:continue
+			# Never write into a loose-rock batch owned by the quarry.
+			var page_rect:=Rect2(Vector2(key),Vector2(50.,50.))
+			if page_rect.intersects(Quarry.PIT) or page_rect.intersects(Quarry.FORK):continue
+		elif key.x<0 and key.y<250:continue
 		var tile=_land.near[key]
 		if _land.pending.has(key):
 			if not _pages.has(key):_pages[key]=[tile,_land.pending[key][0],[]]
 			continue
 		var page:Array=_pages.get(key,[tile,{},[]])
-		_install(tile,page[1],page[2])
+		_install(tile,page[1],page[2],north)
 		page[1]=null
 		_pages[key]=page
 
-func _install(tile,props:Dictionary,swaps:Array)->void:
+func _install(tile,props:Dictionary,swaps:Array,shore_only:bool)->void:
 	# First identify riparian pages without reading any transforms back
 	# from a graphics buffer. The viewer may already own the initial tile.
 	var patches:={}
@@ -71,11 +83,13 @@ func _install(tile,props:Dictionary,swaps:Array)->void:
 			var index:int=_land.index(p.x,p.z)
 			var surface:int=_land.land[index*3]
 			if (surface==3 or surface==5 or (surface==4 and kind==REEDS)) and is_nan(_land.deck[index]) and not _land.plot_index[index]:
-				_bed(out,colors,kind,tr,index,surface==4)
-				changed=true
-			else:
-				out.append(tr)
-				colors.append(Color.WHITE)
+				var strand:=_shore(index,surface==4) if _gravel else -1
+				if strand>=0 or not shore_only:
+					_bed(out,colors,kind,tr,index,surface==4,strand)
+					changed=true
+					continue
+			out.append(tr)
+			colors.append(Color.WHITE)
 		if not changed:continue
 		var mm:=MultiMesh.new()
 		mm.transform_format=MultiMesh.TRANSFORM_3D
@@ -85,12 +99,40 @@ func _install(tile,props:Dictionary,swaps:Array)->void:
 		for i in out.size():
 			mm.set_instance_transform(i,out[i])
 			mm.set_instance_color(i,colors[i])
-		var plant:=kind==REEDS or kind==SEDGE
+		# The new northern banks share their batches with bridge approaches
+		# and high cuts. Keep those pages' original shadow policy intact.
+		var plant:=not shore_only and (kind==REEDS or kind==SEDGE)
 		swaps.append([node,original,mm,node.cast_shadow,plant])
 		node.multimesh=mm
 		if plant:node.cast_shadow=_shadow
 
-func _bed(rows:Array[Transform3D],colors:PackedColorArray,kind:int,tr:Transform3D,index:int,immersed:bool)->void:
+# Find the nearest bank normal, constrained to the same shallow beach.
+# No page rescan or new sites. Check only resident shoreline roots once.
+func _shore(index:int,immersed:bool)->int:
+	var width:=_stride[0]
+	if index<3*width or index>=_land.top.size()-3*width or index%width<3 or index%width>=width-3:return -1
+	var land:PackedByteArray=_land.land
+	var deck:PackedFloat32Array=_land.deck
+	var shore:=-1
+	var nearest:=4
+	for dir in 4:
+		var step:=_stride[dir]
+		if not is_nan(deck[index+step+_stride[(dir+1)&3]]):return -1
+		for distance in range(1,4):
+			var other:=index+step*distance
+			if not is_nan(deck[other]):return -1
+			if distance>=nearest or _land.plot_index[other]:break
+			var kind:=land[other*3]
+			if kind!=3 and kind!=5 and kind!=4:break
+			if immersed==(kind==4):continue
+			var rise:float=_land.top[other if immersed else index]-_land.water_height[index if immersed else other]
+			if rise>=-.05 and rise<1.05:
+				nearest=distance
+				shore=dir
+			break
+	return shore
+
+func _bed(rows:Array[Transform3D],colors:PackedColorArray,kind:int,tr:Transform3D,index:int,immersed:bool,strand:=-1)->void:
 	var p:=tr.origin
 	var cell:=Vector2(floorf(p.x)+.5,floorf(p.z)+.5)
 	var bits:=hash(Vector2i(cell.floor()))
@@ -113,6 +155,12 @@ func _bed(rows:Array[Transform3D],colors:PackedColorArray,kind:int,tr:Transform3
 		# surface even for the smaller plants rooted a metre down.
 		var head:=lerpf(.54+.09*tilt,.92+.49*tilt,crown)
 		var spread:=.69+.55*crown+.15*vigor
+		if strand>=0:
+			# A few upright spikes break the contour of lower, spreading
+			# leaves. Keep every stamped water contact precisely in place.
+			crown=smoothstep(.19,.87,rain+.32*(tilt-.5))
+			head=lerpf(.49+.19*vigor,.89+.53*tilt,crown)
+			spread=.65+.58*crown+.23*tilt
 		if _short_reeds:
 			head=.19+crown*(.73+.49*tilt)
 			spread=.51+.73*crown+.15*vigor
@@ -121,6 +169,11 @@ func _bed(rows:Array[Transform3D],colors:PackedColorArray,kind:int,tr:Transform3
 		return
 	if kind==PEBBLES or kind==SHINGLE:
 		# Fragments gather in the gaps between the larger patches.
+		if strand>=0:
+			var sand:bool=_land.land[3*index]==5
+			var strength:=smoothstep(-.13,.31,-mass+(.14 if sand else -.055))
+			if strength>.10 and (strength>.68 or vigor<.71):_flakes(rows,colors,kind,Vector3(cell.x,p.y,cell.y),strand,strength,tilt,vigor)
+			return
 		if mass>-.065+.11*tilt:return
 		var coarse:=kind==SHINGLE
 		var size:=(.68+.33*tilt) if coarse else (.52+.38*tilt)
@@ -133,6 +186,22 @@ func _bed(rows:Array[Transform3D],colors:PackedColorArray,kind:int,tr:Transform3
 			colors.append(Color(.48,.49,.51))
 		return
 	var moisture:=clampf((float(_land.land[3*index+2])-23.)/71.,0.,1.)
+	if strand>=0:
+		# Sparse runners and tightly paired fans alternate along wet mud.
+		if mass<.14-.10*moisture:return
+		var growth:=smoothstep(.05,.41,mass)
+		var size:=(.84+.46*growth+.12*tilt)
+		var lift:=(.36+.46*growth+.34*vigor)*(.73+.27*moisture)
+		if kind==REEDS:lift*=.84
+		var color:=Color(.56,.60,.44).lerp(Color(.32,.71,.84),moisture*growth)
+		var root_a:=Vector3(cell.x,p.y,cell.y)+turn.x*.155+turn.z*((vigor-.5)*.26)
+		rows.append(Transform3D(turn.scaled_local(Vector3(size,lift,size)),root_a))
+		colors.append(color)
+		if growth>.31:
+			var root_b:=root_a-turn.x*.35-turn.z*((vigor-.5)*.48)
+			rows.append(Transform3D(turn.rotated(Vector3.UP,PI*.5).scaled_local(Vector3(.87,lift*.62,.81)),root_b))
+			colors.append(color*Color(.75,.89,.72))
+		return
 	if mass<.066-.12*moisture:return
 	var width:=.88+.5*rain+.1*tilt
 	var height:=(.45+.49*rain+.25*tilt)*(.73+.27*moisture)
@@ -147,6 +216,28 @@ func _bed(rows:Array[Transform3D],colors:PackedColorArray,kind:int,tr:Transform3
 		var shift:=-turn.x*.201+turn.z*(.16 if tilt<.5 else -.16)
 		rows.append(Transform3D(turn.rotated(Vector3.UP,PI*.5).scaled_local(Vector3(.84,height*.58,.85)),center+shift))
 		colors.append(tint*Color(.80,.87,.66))
+
+# Flatten the two existing chipped profiles. Their long axis follows the
+# bank. Offsets account for the small attached flake on the +X, +Z corner
+# of each mesh, keeping both feet inside the original one-metre support.
+func _flakes(rows:Array[Transform3D],colors:PackedColorArray,kind:int,mid:Vector3,strand:int,strength:float,tilt:float,vigor:float)->void:
+	var large:=kind==SHINGLE
+	var pose:=Basis(Vector3.UP,(strand+int(vigor>.62)-int(tilt<.24))*PI*.5)
+	var length:=.63+.33*strength+.12*(tilt-.5)
+	var depth:=.53+.37*vigor
+	var rise:=.48+.39*strength+.20*tilt
+	var size:=Vector3(length*1.17,rise*.49,depth*.82) if large else Vector3(length*2.14,rise*1.07,depth*1.39)
+	var offset:=-.025 if large else -.10
+	var ledge:=mid+pose.x*(offset+.04*(vigor-.5))+pose.z*(.025+.083*tilt)
+	var hue:=Color(.68,.67,.60).lerp(Color(1.13,1.04,1.08),tilt)
+	if large:hue*=Color(1.08,.91,1.24)
+	rows.append(Transform3D(pose.scaled_local(size),ledge))
+	colors.append(hue)
+	if strength<.41:return
+	var flake:=Vector3(.44,.22,.36) if large else Vector3(.96,.49,.61)
+	var tail:=mid+pose.x*(.17 if tilt>.49 else -.17)-pose.z*(.254+.088*vigor)
+	rows.append(Transform3D(pose.rotated(Vector3.UP,PI).scaled_local(flake),tail))
+	colors.append(hue*Color(.69,.73,.78))
 
 func clear()->void:
 	for page in _pages.values():

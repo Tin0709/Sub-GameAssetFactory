@@ -2,6 +2,64 @@
 // The compact map has a different water level and origin to the older pit.
 #ifdef REFINED_SOIL
 uniform float cp16_quarry=0.;
+uniform int cp16_veins=0;
+// A continuous wet apron shared by silt and sand. Pigment follows the
+// neighbouring survey cells, with 16 px/m shell chips only in the light.
+// Alpha and the geometry of the actual shoreline remain untouched.
+uniform int cp16_shingle=0;
+vec3 cp16_strand(vec3 under,vec3 point,vec3 face,int kind,float detail) {
+    vec3 q=(floor((point-face*.018)*16.)+.5)/16.;
+    vec2 rel=q.xz-domain.xy;
+    vec2 uv=rel/domain.zw;
+    vec3 plate=textureLod(depth_wash,uv,0.).rgb;
+    float damp=plate.b;
+    // Keep the light quarry benches as their own formation.
+    float bank=1.-smoothstep(.7,1.,max(abs(q.x-451.)/153.,abs(q.z+303.)/122.));
+    if(bank>=1.)return under;
+    float field=textureLod(wash_plate,(q.xz*.27+vec2(9.,31.))/128.,0.).r-.5;
+    float grains=textureLod(wash_plate,q.xz*1.57/128.,0.).r-.5;
+    float flake_luma=textureLod(wash_plate,(q.xz+q.y)*5.12/128.,0.).r-.5;
+    // k=3 alluvial soil, k=4 water, k=5 dry sand. The linear map
+    // distinguishes a band of dry sand from a bank in grass.
+    vec2 tap=vec2(.88,.38)/domain.zw;
+    vec3 own=textureLod(depth_wash,uv+tap,0.).rgb+textureLod(depth_wash,uv-tap,0.).rgb;
+    tap=vec2(-.38,.88)/domain.zw;
+    own+=textureLod(depth_wash,uv+tap,0.).rgb+textureLod(depth_wash,uv-tap,0.).rgb;
+    float sand=smoothstep(3.27,4.89,own.r*63.75);
+    float earth=smoothstep(.18,.53,damp*.53+own.b*.117+field*.29+.088*grains);
+    float light=field*.55+grains*.31+detail*flake_luma*.14;
+    float bars=smoothstep(-.23,.17,light+.29*sand-.29*earth-.025);
+    vec3 silt=mix(vec3(.23,.132,.074),vec3(.101,.069,.046),earth);
+    vec3 chalk=mix(vec3(.419,.293,.164),vec3(.351,.278,.169),sand);
+    float pebble=smoothstep(.16,.34,grains*.5+flake_luma*.59+field*.19)*detail;
+    vec3 weather=mix(silt, chalk,bars);
+    weather=mix(weather,vec3(.321,.278,.221),pebble*.8);
+    weather*=1.+.31*field+(.19*grains+.11*flake_luma)*detail;
+    float original=kind==5?.29:.36;
+    if(cp16_shingle==2){
+        float green=1.-smoothstep(.03,.24,light+(sand-.47)*.28+earth*.12);
+        weather=mix(weather,vec3(.131,.142,.045)*(1.+.34*grains),green*.55);
+        original=.13;
+    }
+    if(cp16_shingle>=3){
+        // The blue channel stores 128 + 68 * (water surface - terrain)
+        // in the bank. Follow it to carry the wet line through the bars.
+        float low=smoothstep(.14,.36,plate.b+.079*field+.042*grains);
+        float flat_sand=smoothstep(3.52,4.82,own.r*63.75);
+        float soft=smoothstep(-.19,.21,field+.28*grains+.22*flake_luma*detail);
+        float fringe=smoothstep(.02,.61,.43*flat_sand+.42*low-.47*soft);
+        vec3 diffuse=mix(vec3(.198,.116,.060),vec3(.327,.224,.13),soft);
+        vec3 umber=mix(vec3(.134,.09,.053),vec3(.228,.166,.10),soft);
+        vec3 coat=mix(diffuse,umber,.68*low);
+        weather=mix(coat,weather,.21+flat_sand*.67);
+        weather=mix(weather,vec3(.113,.121,.046)*(1.+.36*grains),.41*fringe);
+        weather*=1.+detail*(.14*grains+.08*flake_luma);
+        original=.27-.13*flat_sand;
+    }
+    if(abs(face.y)<.45)weather*=.80;
+    return mix(under,weather,(1.-original)*(1.-bank));
+}
+
 
 // Sand is 5 and stone 15. The filtered copy softens only their pigment.
 // Four short offsets retain the haul bench but suppress one-cell islands.
@@ -62,6 +120,33 @@ vec3 quarry_finish(vec3 base,vec3 point,vec3 face,bool rock,float detail,float l
     stone*=mix(vec3(1.),vec3(.59,.69,.74),wet*(.79-.26*drift));
     stone*=1.+.14*breaks+.075*lip-.21*recess;
     if(wall)stone*=.87-.18*smoothstep(.65,1.,drop);
+    if(cp16_veins>0){
+        // A flake bed crosses the man-made steps. Rippled sand only
+        // stays on sheltered terraces. The seams turn down the face.
+        float fault=textureLod(wash_plate,(floor(plane*2.)*.5+31.)*vec2(.101,.29)/128.,0.).r-.5;
+        float rind=textureLod(wash_plate,(floor(plane*4.)*.25-9.)*vec2(.49,.81)/128.,0.).r-.5;
+        float ph=.84*bed+.61*facet+.41*fault+.23*rind+.09*flake*detail;
+        float beach=smoothstep(.04,.57,drift-.47+ph*.61+.16*(1.-wet));
+        float rack=smoothstep(-.12,.32,fault+bed*.72+.21*rind+.14*flake);
+        float vein=abs(fract(.066*q.x+.127*q.y+.17*cell.y+.29*fault+.08*rind+.024*flake)-.5);
+        float lode=(1.-smoothstep(.02,.075,vein))*(.15+.85*rack);
+        float seam=1.-smoothstep(.018,.093,abs(vein-.10));
+        vec3 smoke=mix(vec3(.093,.110,.157),vec3(.22,.206,.215),rack);
+        smoke=mix(smoke,vec3(.27,.157,.091),smoothstep(.14,.42,ph+stain*.13)*.74);
+        smoke*=1.+.31*breaks+.46*lode*detail-.19*seam;
+        vec3 fines=mix(vec3(.19,.126,.089),vec3(.415,.322,.195),smoothstep(-.29,.32,ph));
+        fines*=1.+.29*breaks+.14*rind;
+        float seam_dark=(1.-smoothstep(-.27,.11,fault+.4*rind+.24*bed));
+        float bank_mix=beach*(1.-.7*seam_dark);
+        vec3 shale=mix(smoke,fines,bank_mix);
+        float colonize=smoothstep(.07,.29,.55*bed-.47*facet-.45*rind+.12*lip+.06*recess);
+        float survival=wall?.37:1.;
+        float hair=cp16_veins==1?.58:.88;
+        shale=mix(shale,olive*(1.+.40*ph),survival*hair*colonize);
+        shale*=1.+.07*lip-.21*recess-.19*wet;
+        if(wall)shale*=.88-.16*smoothstep(.65,1.,drop);
+        stone=mix(stone,shale,cp16_veins==1?.61:.89);
+    }
     return mix(base,stone,weight*.91);
 }
 #endif

@@ -2062,6 +2062,8 @@ void fragment(){
       if(slate_run>0. && abs(p.x-749.)<112. && abs(p.z+284.)<104.)
          ALBEDO=slate_exposure(ALBEDO,p,detail,max(n.y,0.));
    }
+   if(cp16_shingle>0 && (k==3 || k==5) && !driveway)
+      ALBEDO=cp16_strand(ALBEDO,p,n,k,detail);
    if(cp16_quarry>0. && (k==15 || k==5))
       ALBEDO=quarry_finish(ALBEDO,p,n,k==15,detail,lip,recess);
 #ifdef ROOT_CHANNEL

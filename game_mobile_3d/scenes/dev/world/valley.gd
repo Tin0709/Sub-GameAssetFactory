@@ -120,6 +120,7 @@ static func cell_path(version:String)->String:
 	return path
 
 var compact_world:=false
+var terrain_proof:=false
 var layout:Dictionary
 var water_height:PackedFloat32Array
 var deck:PackedFloat32Array
@@ -138,7 +139,10 @@ func setup(version:String):
 	if compact_world:
 		field_bounds=Rect2i(-274,-136,78,60)
 		layout=JSON.parse_string(FileAccess.get_file_as_string(DIR+"cp14/layout.json"))
-	file=FileAccess.open(path+".bin" if compact_world else cell_path(version),FileAccess.READ)
+	if compact_world:
+		file=preload("cp16/terrain_proof.gd").load_once(get_tree())
+		terrain_proof=file!=null
+	if not terrain_proof:file=FileAccess.open(path+".bin" if compact_world else cell_path(version),FileAccess.READ)
 	survey=JSON.parse_string(FileAccess.get_file_as_string(path+".json"))
 	var b=survey.bounds
 	offset=Vector2i(b[0],b[1])

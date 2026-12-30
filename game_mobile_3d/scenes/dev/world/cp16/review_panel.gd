@@ -12,7 +12,8 @@ const VIEWS=[
 	["Pine Knob",-309,-346,720],["West Pond",-289,355,720],
 	["West Pond · Đêm",-289,355,1260],["Price Meadow",131,284,720],
 	["Holloway",366,-96,1050],["Oak",-144,21,480],["Main Street",-142,-1,930],
-	["Main Street · Đêm",-142,-1,1260],["Hemlock",428,283,1260]]
+	["Main Street · Đêm",-142,-1,1260],["Hemlock",428,283,1260],
+	["Slate Run · Thềm đá",579.5,-268.5,720],["Eastlake · Cầu",243.,257.,930]]
 const FLAGS={
 	"ao":"AO địa hình","contact":"Tiếp xúc","ground":"Vật liệu nền","vegetation":"Thực vật",
 	"direct":"Nắng và trời","shadows":"Bóng nắng","atmosphere":"Khí quyển","fog":"Sương",
@@ -53,7 +54,11 @@ func setup(review):
 	option=item(v,OptionButton.new())
 	for tag in ["CP14   ·   Gốc","CP15   ·   Đối chiếu","CP16   ·   Reference","CP16   ·   Mobile"]:
 		option.add_item(tag)
-	option.item_selected.connect(func(i):review.choose(i,i>=2))
+	if FileAccess.file_exists(preload("terrain_proof.gd").local_path()):
+		option.add_item("CP16   ·   Reference + thềm đá  ↻")
+		option.add_item("CP16   ·   Mobile + thềm đá  ↻")
+		option.tooltip_text="↻  Đổi địa hình sẽ tải lại cảnh tại vị trí Jade."
+	option.item_selected.connect(review.pick)
 	var pair=item(v,HBoxContainer.new())
 	for i in 4:
 		var b:Button=item(pair,Button.new())
@@ -101,7 +106,9 @@ func refresh():
 	var review=owner_review
 	var slot:int=(1 if review.quality>=2 else 0)+(2 if review.landscape else 0)
 	status.text="THE CREEK    /    "+(["A","B","C","D"][slot] if review.quality else "14")
-	option.select(review.quality)
+	var trial:bool=review.w.valley.terrain_proof
+	if trial:status.text+=" · Đá"
+	option.select(review.quality+2 if trial and review.quality>=2 and option.item_count>=6 else review.quality)
 	for i in 4:matrix_buttons[i].set_pressed_no_signal(review.quality>0 and i==slot)
 	for b in switches.get_children():b.disabled=review.quality<2
 	debug.disabled=review.quality<2

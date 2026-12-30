@@ -19,6 +19,7 @@ var stands:=Stands.new()
 var cover:=Crowds.new()
 var water:=Surface.new()
 var quarry=preload("quarry.gd").new()
+var bench=preload("bench_flora.gd").new()
 var orchard=preload("orchard.gd").new()
 var site_edges=preload("site_edges.gd").new()
 var bank=preload("pond_bank.gd").new()
@@ -28,6 +29,8 @@ var doors=preload("entry_view.gd").new()
 var stairs=preload("occlusion.gd").new()
 var paving_mode:=3
 var bank_light:=2
+var strand:=3
+var outcrop:=1
 var sky_return:=1
 var active:=false
 var quality:=2
@@ -36,6 +39,8 @@ var effects:={"ao":true,"contact":true,"ground":true,"water":true}
 var debug:=0
 var _built:=false
 var _quality_request:=2
+var prefer_terraces:=false
+const TerrainProof=preload("terrain_proof.gd")
 var _hud
 var _survey
 var entries=preload("entry_light.gd").new()
@@ -53,6 +58,8 @@ func setup(world):
 	if "cp16-land" in w.args:landscape=true
 	if "cp16-bare" in w.args:landscape=false
 	if quality>=2:_quality_request=quality
+	prefer_terraces=w.valley.terrain_proof
+	if w.get_tree().has_meta(TerrainProof.RESTORE):TerrainProof.restore.call_deferred(self)
 func _ensure():
 	if _built:return
 	soil.bind([w.valley.mat,w.valley.park],w.valley.span,w.valley.top)
@@ -69,6 +76,7 @@ func _ensure():
 	site_edges.bind(w)
 	orchard.bind(w)
 	quarry.bind(w)
+	bench.bind(w)
 	water.bind(w)
 	stairs.bind(w)
 	doors.bind(w)
@@ -77,13 +85,28 @@ func _ensure():
 	crown.bind(w)
 	for i in [0,1,8,10,11,12,13,14,15]:
 		if "cp16-window-%d"%i in w.args:crown.variant=i
+	if "cp16-sand-3" in w.args:strand=3
 	for i in 3:
+		if "cp16-slate-%d"%i in w.args:outcrop=i
 		if "cp16-cut-%d"%i in w.args:bank_light=i
+		if "cp16-sand-%d"%i in w.args:strand=i
 		if "cp16-return-%d"%i in w.args:sky_return=i
 		if "cp16-pave-%d"%i in w.args:paving_mode=i
 	_built=true
 
+func pick(slot:int):
+	prefer_terraces=slot>=4
+	var preset:=slot-2 if prefer_terraces else slot
+	if preset>=2:_quality_request=preset
+	if prefer_terraces!=w.valley.terrain_proof:
+		TerrainProof.queue_switch(self,prefer_terraces,preset,preset>=2)
+		return
+	choose(preset,preset>=2)
+
 func choose(preset:int,scenery:bool):
+	if w.valley.terrain_proof and not scenery:
+		TerrainProof.queue_switch(self,false,preset,false)
+		return
 	quality=clampi(preset,0,3)
 	if quality>=2:_quality_request=quality
 	landscape=scenery
@@ -111,7 +134,12 @@ func toggle_panel():
 		_hud.refresh()
 		_hud.move_to_front()
 func matrix(which:int):
-	choose(_quality_request if which%2 else 1,which>=2)
+	var wanted:=_quality_request if which%2 else 1
+	var trial:=prefer_terraces and which>=2
+	if trial!=w.valley.terrain_proof:
+		TerrainProof.queue_switch(self,trial,wanted,which>=2)
+		return
+	choose(wanted,which>=2)
 
 func reset_light():
 	crown.set_enabled(false)
@@ -138,6 +166,7 @@ func refresh():
 	site_edges.set_enabled(on)
 	orchard.set_enabled(on)
 	quarry.set_enabled(on)
+	bench.set_enabled(on)
 	alley.set_enabled(on)
 	if cover.enabled!=on:
 		stands.set_enabled(on)
@@ -149,7 +178,10 @@ func refresh():
 	active=quality>=2 and w.daylight.bound
 	crown.window(active and light.vegetation)
 	for mat in [w.valley.mat,w.valley.park,w.street.plan.clay]:
-		if mat!=w.street.plan.clay:mat.set_shader_parameter(&"cp16_bank_light",bank_light if active and effects.ground else 0)
+		if mat!=w.street.plan.clay:
+			mat.set_shader_parameter(&"cp16_bank_light",bank_light if active and effects.ground else 0)
+			mat.set_shader_parameter(&"cp16_veins",outcrop if on else 0)
+			mat.set_shader_parameter(&"cp16_shingle",strand if active and effects.ground else 0)
 		mat.set_shader_parameter(&"cp16_paving",paving_mode if active and effects.ground else 0)
 	if w.valley.flora.viewer:w.valley.flora.viewer.shrub_review=active and light.vegetation
 	water.set_enabled(active and effects.water)
@@ -198,6 +230,7 @@ func _process(_dt):
 	site_edges.frame(w)
 	orchard.frame(w)
 	quarry.frame(w)
+	bench.frame(w)
 	if not active:return
 	water.frame(w)
 	stairs.frame(w)
@@ -220,5 +253,6 @@ func _exit_tree():
 		site_edges.clear()
 		orchard.clear()
 		quarry.clear()
+		bench.clear()
 		cover.pages.clear()
 
