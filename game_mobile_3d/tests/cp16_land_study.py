@@ -1,0 +1,110 @@
+"""Build local CP16 terrain proofs with CP14's own mesh and physics encoder.
+
+Run with python -B tests/cp16_land_study.py DEST. No project files are replaced.
+The proof archives only overlay heights for one test process at startup.
+"""
+from pathlib import Path
+import argparse
+import sys
+import struct
+import zipfile
+import zlib
+
+import numpy as np
+from scipy import ndimage as ndi
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]/'scenes/dev/world/cp14'))
+import bake_land as land
+
+
+def read(raw, offset):
+    size, length = struct.unpack_from('<II', raw, offset)
+    data = zlib.decompress(raw[offset+8:offset+8+length])
+    assert size == len(data)
+    return data, offset+8+length
+
+
+def fracture(y, trial):
+    """Turn parallel contours into short, connected benches with eroded notches."""
+    k = land.material
+    terrain = np.isin(k, [0, 1, 2, 5, 15])
+    terrain &= np.isnan(land.deck) & np.isnan(land.supports) & ~land.plot
+    terrain &= land.shore > 3.6
+    terrain[:2, :] = terrain[-2:, :] = False
+    terrain[:, :2] = terrain[:, -2:] = False
+    dist = ndi.distance_transform_edt(terrain)
+    # No changes to playable foundations, paths, fields, ford or berm.
+    edge = np.clip((dist-2.)/5., 0., 1.)
+    smooth = ndi.gaussian_filter(y, 1.32)
+    gradient = np.hypot(*np.gradient(smooth))
+    influence = edge * np.clip((gradient-.055)/.15, 0., 1.)
+    rng = np.random.default_rng(161023)
+    def layer(z, x):
+        f = rng.normal(0., 1., y.shape).astype('f')
+        f = ndi.gaussian_filter(f, [z, x])
+        return f/f.std()
+
+    # A sedimentary formation has broad ribs, close joints within a rib
+    # and a steeper face on one side. The features cross tile boundaries.
+    broad, joint = layer(4.3, 6.7), layer(1.54, 2.31)
+    stripe = np.tanh(.65*broad+.45*joint)
+    rib = np.tanh(.78*layer(2.56, 1.22) + .38*joint)
+    grade = np.clip(gradient, .0, .5)
+    if trial == 'fold':
+        h = land.height + influence * (.93*stripe + .22*rib)
+    else:
+        # Offset the contour laterally instead of raising it everywhere.
+        # Leave a few ledges intact to carry a long silhouette.
+        stone = np.isin(k,[5,15])
+        strength = np.where(stone, 1.26, 1.)
+        tooth = np.minimum(0., layer(1.95, 3.25)+.27)
+        shift = (.78+grade)*stripe + .72*grade*rib + tooth*.24
+        h = land.height + influence*strength*shift
+        crest = ndi.maximum_filter(h, 3)
+        notch = ndi.minimum_filter(h, 3)
+        h += .22*influence*np.where(joint>.49, crest-h, np.where(joint<-.56, notch-h, 0.))
+    reach = .5 if trial == 'fold' else 1.
+    target = np.clip(np.rint(h*2)*.5, y-reach, y+reach)
+    target[influence == 0] = y[influence == 0]
+    cross = ndi.generate_binary_structure(2,1)
+    # Preserve all original cardinal crossings. Never add a >1 m step or
+    # steepen an existing cliff. Avoid introducing new one-pixel pits.
+    for _ in range(64):
+        before = target.copy()
+        target = np.where((target>y) & (ndi.minimum_filter(target, footprint=cross)<target-.5),target-.5,target)
+        target = np.where((target<y) & (ndi.maximum_filter(target, footprint=cross)>target+.5),target+.5,target)
+        if np.array_equal(before,target): break
+    for axis in [0,1]:
+        assert (np.abs(np.diff(target, axis=axis))<=np.maximum(.5,np.abs(np.diff(y, axis=axis)))).all()
+    assert (target[dist<=2.]==y[dist<=2.]).all()
+    assert (target*2==np.rint(target*2)).all()
+    return target.astype('f')
+
+
+def main(out, trials):
+    original = land.y
+    baseline = (land.ROOT/'land.bin').read_bytes()
+    mat, offset = read(baseline,0)
+    levels,_ = read(baseline,offset)
+    assert original.tobytes() == levels and mat[::3] == land.material.tobytes()
+    assert land.ROOT.parents[3] not in [out,*out.parents]
+    out.mkdir(parents=True,exist_ok=True)
+    for trial in trials:
+        land.y = candidate = fracture(original,trial)
+        data = land.encode()
+        atlas, offset = read(data,0)
+        pixels,_ = read(data,offset)
+        assert atlas[::3] == mat[::3] and pixels == candidate.tobytes()
+        file = out/('strata_'+trial+'.zip')
+        with zipfile.ZipFile(file,'w',compression=zipfile.ZIP_STORED) as z:
+            z.writestr('scenes/dev/world/cp14/land.bin',data)
+        print(file.name,len(data),'modified',np.count_nonzero(candidate-original),'peak',float(np.abs(candidate-original).max()))
+    land.y=original
+
+
+if __name__ == '__main__':
+    p=argparse.ArgumentParser(description=__doc__)
+    p.add_argument('out',type=Path)
+    p.add_argument('--trials',choices=['fold','shelf'],nargs='+',default=['fold','shelf'])
+    args=p.parse_args()
+    main(args.out.resolve(),args.trials)

@@ -15,6 +15,13 @@ func run():
 	var data=JSON.parse_string(FileAccess.get_file_as_string(base.path_join("vantage20.json")))
 	var folder=base.path_join(a[0])
 	DirAccess.make_dir_recursive_absolute(folder)
+	# Isolated offline proof. Only this survey process mounts the new
+	# set of terrain pages. The game and its source files stay intact.
+	for trial in ["fold","shelf"]:
+		if ("cp16-"+trial) in a:
+			if not ProjectSettings.load_resource_pack(base.path_join("strata_"+trial+".zip")):
+				quit(4)
+				return
 	set_meta("cp14",true)
 	change_scene_to_file("res://scenes/dev/world/World.tscn")
 	await scene_changed
