@@ -72,6 +72,9 @@ func run():
 		var a = group.get_child(-1)
 		a._play_loop(a.IDLE)
 		a.set_physics_process(false)
+		if i == 0:
+			a.max_health = 105
+			a.health = 105
 		if i == 4:
 			a.max_health = 100
 			a.health = 100
@@ -93,6 +96,11 @@ func run():
 	check(rifle.rocket._dust_enabled and rifle.rocket.ring.visible
 		and rifle.rocket.mm.visible_instance_count<=84, "grounded shockwave")
 	check(rifle.rocket.detonated and rifle.rocket.fx.visible, "blast")
+	check(actors[0].health == 0, "direct hit kills a 105 HP target")
+	var core_labels := 0
+	for number in lab._zombie_damage_numbers._numbers:
+		core_labels += int(number.ascii_digits.get_string_from_ascii() == "105")
+	check(core_labels == 1, "one 105 popup at the centre")
 	check(grass._blast.w > 0.0, "ground blast bends grass")
 	for i in 4:
 		var a = actors[i]

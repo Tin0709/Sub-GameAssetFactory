@@ -38,9 +38,10 @@ func run():
 		var a = group.get_child(-1)
 		a.set_physics_process(false)
 		a.global_position = pos
-		a.max_health = 100
+		# Check both sides of the one-shot boundary on all three rigs.
+		a.max_health = 106
 		var lethal: bool = kind.ends_with("_kill")
-		a.health = 1 if lethal else 100
+		a.health = 105 if lethal else 106
 		for i in 3: await physics_frame
 		var tip: Vector3 = r.mount.to_global(r.profile.tip)
 		var base: Vector3 = p.global_position + Vector3.UP * 1.25
@@ -59,7 +60,8 @@ func run():
 		if blocked and not bore.is_empty() and (rocket.cursor.distance_to(bore.position)>0.015 or rocket._flashing or rocket.wall_mode):
 			failed.append([kind,"impact"])
 		for i in 5: await physics_frame
-		if a._hit_index != int(blocked) or (a.health < 100) != blocked:
+		var expected_hp := (0 if lethal else 1) if blocked else 106
+		if a._hit_index != int(blocked) or a.health != expected_hp:
 			failed.append([kind,"damage"])
 		if (a.health <= 0) != lethal: failed.append([kind,"survival"])
 		if blocked and rocket.stream.visible_instance_count != 0: failed.append("trail")

@@ -129,6 +129,8 @@ func run():
 					or actor._hit_index != int(expected == "splash"):
 				failed.append([trial, expected, ticks, flown, actor._hit_index])
 		elif contact:
+			if actor.health != 0:
+				failed.append([trial, "direct hit on moving 100 HP target", actor.health])
 			direct += 1
 		else:
 			failed.append([trial, "miss"])
