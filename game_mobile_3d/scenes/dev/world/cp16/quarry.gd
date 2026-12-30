@@ -13,6 +13,7 @@ var _scree := true
 var _strength := 1.
 var _field := FastNoiseLite.new()
 var _pages := {}
+var _ledges
 
 func bind(w) -> void:
 	clear()
@@ -27,6 +28,9 @@ func bind(w) -> void:
 	_field.noise_type=FastNoiseLite.TYPE_SIMPLEX_SMOOTH
 	_field.frequency=.234
 	_field.fractal_type=FastNoiseLite.FRACTAL_NONE
+	if _scree and "--cp16-no-ledges" not in w.args:
+		_ledges=preload("quarry_ledges.gd").new()
+		_ledges.setup(_terrain,w.args)
 
 func set_enabled(on:bool) -> void:
 	if not _terrain or on==(not _original.is_empty()):return
@@ -38,17 +42,19 @@ func set_enabled(on:bool) -> void:
 	for mat in _original:
 		mat.set_shader_parameter(PAINT,_original[mat])
 	_original.clear()
+	if _ledges:_ledges.clear()
 	for page in _pages.values():
 		for pair in page[2]:
 			if is_instance_valid(pair[0]) and pair[0].multimesh==pair[2]:
 				pair[0].multimesh=pair[1]
 	_pages.clear()
 
-func frame(_w) -> void:
+func frame(w) -> void:
 	if _original.is_empty() or not _scree:return
 	for key in _pages.keys():
 		if not is_instance_valid(_pages[key][0]):_pages.erase(key)
 	for key in _terrain.near:
+		if _pages.has(key) and _pages[key][1]==null:continue
 		var area:=Rect2(Vector2(key),Vector2(50.,50.))
 		if not PIT.intersects(area) and not FORK.intersects(area):continue
 		var node=_terrain.near[key]
@@ -62,6 +68,7 @@ func frame(_w) -> void:
 		_install(node,page[1],page[2])
 		page[1]=null
 		_pages[key]=page
+	if _ledges:_ledges.frame(w)
 
 func _install(tile,props:Dictionary,out:Array) -> void:
 	for node in tile.get_children():
@@ -122,5 +129,6 @@ func _settle(rows:Array[Transform3D],kind:int,pos:Vector2,index:int) -> void:
 
 func clear() -> void:
 	set_enabled(false)
+	_ledges=null
 	_materials.clear()
 	_terrain=null
