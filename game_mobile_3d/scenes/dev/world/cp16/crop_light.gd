@@ -12,6 +12,7 @@ var _tall_rows := []
 var _vigour := FastNoiseLite.new()
 var _old_heads := false
 var _old_hay := false
+var _windrow_version := 2 if OS.get_cmdline_user_args().has("cp16-windrow2") else 3
 var _enabled := false
 var _drills: ImageTexture
 
@@ -77,7 +78,8 @@ func _prepare() -> void:
 	var feet := {}
 	if not _old_hay:
 		_original.hay = _field.meshes.hay
-		_plants.hay = _raked_hay(_original.hay.surface_get_material(0))
+		var mat: ShaderMaterial = _original.hay.surface_get_material(0)
+		_plants.hay = _windrow_mesh(mat) if _windrow_version==3 else _raked_hay(mat)
 		# Only accepted CP14 bales get a flattened skirt. A failed bale
 		# placement on a slope is just a break in the row.
 		for rolls in _field.terrain.flora.harvest.rolls.values():
@@ -221,6 +223,85 @@ func _stubble(mat: Material) -> ArrayMesh:
 	mesh.surface_set_material(0,mat)
 	return mesh
 
+# The third study keeps a narrow ribbon of compressed hay underneath
+# dry, splayed stems. The four printed fans read existing, bloom-free
+# patches of woodland_floor.gd. UV.y=0 keeps their cut ends out of the wind.
+func _windrow_mesh(mat: ShaderMaterial) -> ArrayMesh:
+	var bed := PackedVector3Array([
+		Vector3(-.475,-.008,-.175),Vector3(-.611,-.005,-.105),Vector3(-.57,-.006,.035),Vector3(-.47,-.01,.15),
+		Vector3(-.27,-.01,-.266),Vector3(-.36,.128,-.103),Vector3(-.32,.094,.035),Vector3(-.37,-.009,.167),
+		Vector3(.29,-.009,-.205),Vector3(.335,.097,-.058),Vector3(.233,.157,.133),Vector3(.31,-.01,.274),
+		Vector3(.49,-.009,-.10),Vector3(.63,-.005,-.031),Vector3(.577,-.007,.156),Vector3(.475,-.012,.25)
+	])
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var indices := PackedInt32Array()
+	var ochre := Color("b58d48").srgb_to_linear()
+	var sun := Color("edc46c").srgb_to_linear()
+	for i in bed.size():
+		var p := bed[i]
+		st.set_normal(Vector3(.075*p.x,1.,.69*p.z).normalized())
+		st.set_uv2(Vector2.ZERO)
+		st.set_uv(Vector2(.3125,0.))
+		st.set_color(ochre.lerp(sun,smoothstep(-.065,.165,p.y)))
+		st.add_vertex(p)
+	for row in 3:
+		for rib in 3:
+			var a := row*4+rib
+			indices.append_array(PackedInt32Array([a,a+4,a+1,a+1,a+4,a+5]))
+	# Base corners first, tips second. The deep cutouts at the skirt
+	# also leave crumbs of straw where a terrace stops the central fold.
+	if mat.get_shader_parameter(&"meadow") != null:
+		_straw_print(st,indices,Vector3(.30,.053,-.05),Vector3(-.40,.072,-.07),
+			Vector3(.412,.009,-.481),Vector3(-.53,.006,-.515),Vector2(36,72))
+		_straw_print(st,indices,Vector3(-.28,.048,.015),Vector3(.345,.083,.092),
+			Vector3(-.44,.004,.502),Vector3(.57,.008,.417),Vector2(68,136))
+		_straw_print(st,indices,Vector3(-.26,.062,-.185),Vector3(-.225,.087,.114),
+			Vector3(-.742,.009,-.187),Vector3(-.69,.005,.314),Vector2(4,136))
+		_straw_print(st,indices,Vector3(.18,.078,.205),Vector3(.24,.045,-.164),
+			Vector3(.735,.007,.228),Vector3(.686,.011,-.295),Vector2(36,136))
+	var lod := indices.slice(0,mini(66,indices.size()))
+	# Short rectangular cut ends catch the sky between and beyond
+	# the folds. Each strip is embedded in the bed at its thicker end.
+	var pale := Color("f7d889").srgb_to_linear()
+	var ripe := Color("e6b354").srgb_to_linear()
+	_straw_slip(st,indices,Vector3(-.304,.102,-.089),Vector3(-.66,.002,-.274),.069,ripe)
+	_straw_slip(st,indices,Vector3(.04,.113,-.032),Vector3(.41,.006,-.359),.053,pale)
+	_straw_slip(st,indices,Vector3(-.26,.077,.038),Vector3(-.54,.003,.33),.061,pale)
+	_straw_slip(st,indices,Vector3(.147,.121,.089),Vector3(.59,.012,.363),.083,ripe)
+	_straw_slip(st,indices,Vector3(.293,.093,.058),Vector3(.712,.005,.032),.063,pale)
+	_straw_slip(st,indices,Vector3(-.14,.115,.022),Vector3(.214,.011,.398),.052,ripe)
+	for index in indices: st.add_index(index)
+	var mesh := ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,st.commit_to_arrays(),[],{.09:lod})
+	mesh.surface_set_material(0,mat)
+	return mesh
+
+func _straw_print(st: SurfaceTool, indices: PackedInt32Array, a: Vector3, b: Vector3,
+		c: Vector3, d: Vector3, origin: Vector2) -> void:
+	var start := indices[-1]+1
+	for i in 4:
+		var sample := Vector2(1.+22.*(i%2),2.+14.*(i>>1))
+		st.set_normal(Vector3.UP)
+		st.set_uv(Vector2(1.375,0.))
+		st.set_uv2((origin+sample)/Vector2(128.,192.))
+		st.set_color(Color(1.,.893,1.))
+		st.add_vertex([a,b,c,d][i])
+	for j in [0,1,2,2,1,3]: indices.append(start+j)
+
+func _straw_slip(st: SurfaceTool, indices: PackedInt32Array, from: Vector3, to: Vector3,
+		width: float, tint: Color) -> void:
+	var start := indices[-1]+1
+	var across := Vector3.UP.cross(to-from).normalized()*(.5*width)
+	for i in 4:
+		var at := from if i<2 else to
+		st.set_normal(Vector3.UP)
+		st.set_uv(Vector2(.3125,0.))
+		st.set_uv2(Vector2.ZERO)
+		st.set_color(tint if i<2 else tint.darkened(.135))
+		st.add_vertex(at+across*(1. if i%2 else -1.)*(1. if i<2 else .76))
+	for j in [0,1,2,2,1,3]: indices.append(start+j)
+
 # A broad raked fold with a shallow spread of straw on the soil. Both
 # shoulders are part of the same surface as the crest. The long, low
 # tails overlap on level ground and disappear into the bed at a step.
@@ -287,9 +368,24 @@ func _rake(source: PackedFloat32Array, feet: Dictionary) -> PackedFloat32Array:
 		if feet.has(tile): foot = 1.-smoothstep(.64,1.91,root.distance_to(feet[tile]))
 		var amount := gather*(1.-.86*foot)
 		var move := cross_row*(.41*sweep+.126*(tuft-.5))+along*(seed-.5)*.118
-		along *= 1.09+.135*amount+.156*tuft
-		cross_row *= .58+.41*gather+.21*seed+.17*foot
-		var radius := (along.abs()*.67+cross_row.abs()*.17).max(along.abs()*.36+cross_row.abs()*.48)
+		var lift := .21+.11*tuft+amount*(.58+.27*seed)
+		var radius: Vector2
+		if _windrow_version==3:
+			# A fork leaves a broad, low stroke. Let thinner passages
+			# split into scraps just before the next full handful.
+			var patch := smoothstep(-.35,.34,_vigour.get_noise_2dv(root*.94+Vector2(-4.,31.)))
+			var load := (.65*patch+.35*gather)*(1.-.82*foot)
+			var loose := smoothstep(.45,.88,1.-load+.31*(seed-.5))
+			move += cross_row*(.32*loose*(seed-.5)+.18*sweep)
+			along *= (.99+.13*tuft+.135*patch)*(1.-.33*loose*tuft)
+			cross_row *= .86+.41*load+.22*seed+.15*foot
+			lift = .21+.91*load+.165*tuft
+			# Bound the entire print, including its transparent corners.
+			radius = (along.abs()*.75+cross_row.abs()*.30).max(along.abs()*.53+cross_row.abs()*.52)
+		else:
+			along *= 1.09+.135*amount+.156*tuft
+			cross_row *= .58+.41*gather+.21*seed+.17*foot
+			radius = (along.abs()*.67+cross_row.abs()*.17).max(along.abs()*.36+cross_row.abs()*.48)
 		var center := Vector2(tile)+Vector2(.5,.5)
 		var local := (root+move-center).clampf(-.485,.485)
 		var lo := Vector2(-1.49,-1.49)
@@ -311,6 +407,10 @@ func _rake(source: PackedFloat32Array, feet: Dictionary) -> PackedFloat32Array:
 		local = local.clamp((lo+.83*radius).min(Vector2.ZERO),(hi-.83*radius).max(Vector2.ZERO))
 		var room := (local-lo).min(hi-local)/radius
 		var fit := minf(1.,minf(room.x,room.y))
+		if _windrow_version==3:
+			# The rake releases before an exposed step. Carry the thinnest
+			# straw almost up to the edge but keep its ridge low.
+			lift *= .49+.51*smoothstep(.79,1.28,minf(room.x,room.y))
 		var scale := fit if bits&65536 else -fit
 		data[i] = along.x*scale
 		data[i+8] = along.y*scale
@@ -318,7 +418,7 @@ func _rake(source: PackedFloat32Array, feet: Dictionary) -> PackedFloat32Array:
 		data[i+10] = cross_row.y*scale
 		data[i+3] = center.x+local.x
 		data[i+11] = center.y+local.y
-		data[i+5] *= (.21+.11*tuft+amount*(.58+.27*seed))*fit
+		data[i+5] *= lift*fit
 	return data
 
 # The raked swath is 1.068 x .795 m in local space. Project that footprint
