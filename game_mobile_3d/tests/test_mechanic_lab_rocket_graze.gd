@@ -57,7 +57,11 @@ func exercise(use_actions: bool, short_lock: bool):
 		rocket.start = base
 		rocket.serial = 100000000 + i
 		rocket.burst(pos-radial*distance+Vector3.UP*0.3, [a,a], radial, {a:pos})
-		cases.append({"pos":pos, "along":along, "dist":distance, "speed":motion.length(), "slow":0, "idle":0, "lock":a._knockback_control_left})
+		var push: Vector3 = a._knockback
+		var slip: float = push.dot(along) * push.length() / (2.0 * a._knockback_deceleration)
+		cases.append({"pos":pos, "along":along, "dist":distance, "speed":motion.length(),
+			"slow":0, "idle":0, "lock":a._knockback_control_left, "slip":slip,
+			"previous":0.0, "peak":0.0, "phase":a.animation.current_animation_position, "held":0})
 		if a.animation.current_animation != gait or gait not in a.WALK_STEP_NOTIFIES:
 			failures.append("gait %d %s %s" % [i,gait,a.animation.current_animation])
 		if a._hit_index != 1 or a.health != (98 if short_lock else 99):
@@ -67,6 +71,15 @@ func exercise(use_actions: bool, short_lock: bool):
 		for i in actors.size():
 			var a = actors[i]
 			var row = cases[i]
+			# Exclude the sudden impact itself. A graze must not snap back
+			# to a full sprint or hold a running pose through the recovery.
+			var speed: float = a.get_real_velocity().dot(row.along)
+			if tick > 0:
+				row.peak = maxf(row.peak, absf(speed - row.previous))
+			row.previous = speed
+			var phase: float = a.animation.current_animation_position
+			row.held += int(phase == row.phase and absf(speed) > 0.2)
+			row.phase = phase
 			row.slow += int(a.get_real_velocity().length() < 0.2)
 			row.idle += int(a._living_state(a.animation.current_animation) == a.IDLE)
 	for i in actors.size():
@@ -74,6 +87,9 @@ func exercise(use_actions: bool, short_lock: bool):
 		var row = cases[i]
 		var travel: float = (a.global_position - row.pos).dot(row.along)
 		var interrupted: bool = row.slow > 1 or row.lock >= 0.13 if short_lock else row.slow > 0 or row.lock > 0.0
+		var expected: float = row.speed * (24.0 / Engine.physics_ticks_per_second - row.lock) + row.slip
+		if row.peak > 0.25 * row.speed or row.held > 0 or absf(travel - expected) > 0.001:
+			failures.append(["recovery", use_actions, i, row.peak, row.held, travel - expected])
 		if row.idle or interrupted or travel < row.speed * (0.34 - row.lock) or not a._knockback.is_zero_approx():
 			failures.append("stride %d" % i)
 		print("GRAZE %d %.2f hp%d v%.2f slow%d idle%d lock%.3f moved%.3f" % [i,row.dist,100-a.health,row.speed,row.slow,row.idle,row.lock,travel])
