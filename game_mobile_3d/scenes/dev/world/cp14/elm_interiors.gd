@@ -241,12 +241,12 @@ static func _gibson(k):
 
 static func _mann(k):
 	# The flower train in the front yard has a small wooden twin indoors.
-	# Keep the low table on the solid wall between the bed and doorway.
-	k.at(-3.061,0.,k.split_z()-.089,180.)
+	# Put it beside the writing table, well away from the landing beside the bed.
+	k.at(-3.262,0.,.274-k.depth)
 	k.tag_item("rail_table","Bàn tàu gỗ","living","branch","mann",SOURCE+"_mann","Phòng trẻ")
 	k.hit(0,.303,.491,1.677,.602,.855)
 	_trestle(k,1.66,.879,.516,"805130")
-	k.box(0,.608,.466,1.535,.016,.754,"71864e",k.CLOTH)
+	k.box(0,.61,.466,1.535,.016,.754,"71864e",k.CLOTH)
 	for z in [.277,.636]:
 		for s in [-1.,1.]:k.box(0,.627,z+s*.062,1.206,.023,.035,k.WALNUT,k.WOOD)
 	for side in [-1.,1.]:
@@ -292,8 +292,8 @@ static func _webb(k):
 		var x=(j-1.5)*.251
 		var y=1.266+(j%3)*.059
 		k.box(x,1.041,.377,.181,.162,.224,"a35739",k.CHINA,.011)
-		k.box(x,1.131,.377,.212,.038,.254,"c77349",k.CHINA)
-		k.box(x,1.153,.377,.172,.01,.208,k.CORD,k.CLOTH)
+		k.box(x,1.133,.377,.212,.038,.254,"c77349",k.CHINA)
+		k.box(x,1.155,.377,.172,.01,.208,k.CORD,k.CLOTH)
 		k.box(x,(y+1.158)*.5,.377,.039,y-1.158,.042,"507138",k.CLOTH)
 		for s in [-1.,1.]:
 			k.box(x+s*.046,y+s*.015,.377,.09,.043,.107,"789343" if s<0. else "598046",k.CLOTH)
@@ -335,7 +335,7 @@ static func _boyd(k):
 	k.end_item()
 	# Work tickets and thread swatches beside the front door.
 	_pier(k)
-	k.box(0,1.793,.045,1.394,.944,.087,k.WALNUT,k.WOOD)
+	k.box(0,1.793,.045,1.284,.944,.09,k.WALNUT,k.WOOD)
 	k.box(0,1.798,.093,1.248,.809,.014,"ac7553",k.CLOTH)
 	for j in 3:
 		var x=(j-1)*.381
@@ -408,8 +408,8 @@ static func _kerr(k):
 	k.end_item()
 	H.frame(k,0,1.646,1.315,1.06,"326067")
 	H.motif(k,0,1.627,.076,["..bbb......bbb..",".bbbbbbbbbbbbbb.","bbbaaaaaaaaaabbb","bbbabbaaaabbabbb","bbbaaaaaaaaaabbb",".bbaawwwwwwaabb.","...awwddddwwa...","....wwddddww....","....wwwwwwww....",".....arrrra.....","....rrrrrrrr....","...aaaaYYaaaa...","..aaaaaYYaaaaa.."],{"a":"d59b62","b":"65413a","w":"ffe5bf","d":"2b2521","r":"a33530","Y":"ffda61"})
-	k.at(-1.879,0.,4.191,90.)
-	H.hooks(k,1.03,1.842)
+	k.at(-1.879,0.,4.274,90.)
+	H.hooks(k,.89,1.842)
 	for s in [-1.,1.]:
 		var h=.638 if s<0 else .914
 		var x=.237*s

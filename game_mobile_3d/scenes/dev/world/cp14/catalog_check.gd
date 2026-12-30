@@ -25,6 +25,19 @@ const LAUREL_ITEMS={
 	"Laurel-4":"creek.changing_bench/boots",
 }
 
+const ELM_ITEMS={
+	"Elm-0":"creek.art_bins/picnic",
+	"Elm-1":"creek.dress_form/linen",
+	"Elm-2":"creek.toolbox/saws",
+	"Elm-3":"creek.pool_basket/swim",
+	"Elm-4":"creek.canning/preserves",
+	"Elm-5":"creek.rail_table/branch",
+	"Elm-6":"creek.seed_frame/cuttings",
+	"Elm-7":"creek.fabric_shop/cutting",
+	"Elm-8":"creek.fair_chest/parade",
+	"Elm-9":"creek.dog_cot/sleep",
+}
+
 func go():
 	directory="user://cp14_catalog_%d_%d"%[OS.get_process_id(),Time.get_ticks_usec()]
 	if DirAccess.make_dir_absolute(directory)!=OK:
@@ -47,6 +60,7 @@ func go():
 	print("CHECK CP14 addresses ",entries.size())
 	var trips=["Oak-1","SF-06","SV-T","SF-15","SF-14","SF-12"]
 	if "--laurel" in OS.get_cmdline_user_args():trips.append_array(LAUREL_ITEMS.keys())
+	if "--elm" in OS.get_cmdline_user_args():trips.append_array(ELM_ITEMS.keys())
 	for id in trips:
 		if not await trip(id,entries):break
 	if errors==0 and "--audit-uids" in OS.get_cmdline_user_args():await audit_uids(entries)
@@ -103,11 +117,12 @@ func trip(id,entries):
 	verify(panel.r.place==key and panel.r.uid.begins_with(key+"/"),"UID "+id)
 	verify(panel.choices.size()>0 and panel.choices.all(func(uid):return uid.begins_with(key+"/")),"Scope "+id)
 	var uid=panel.r.uid
-	if id=="Laurel-4":
+	if id in ["Laurel-4","Elm-0","Elm-3","Elm-5","Elm-8"]:
 		for part in ["plate","mug","chair"]:
 			verify(key+"/creek."+part+"/seat-c" in panel.catalog.items,"Third place "+part)
-	if LAUREL_ITEMS.has(id):
-		uid=key+"/"+LAUREL_ITEMS[id]
+	var fit=LAUREL_ITEMS.get(id,ELM_ITEMS.get(id,""))
+	if not fit.is_empty():
+		uid=key+"/"+fit
 		if not verify(uid in panel.choices,"Missing "+uid):return false
 		panel.pick(uid)
 		await frames(2)
