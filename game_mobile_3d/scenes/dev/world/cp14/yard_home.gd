@@ -52,8 +52,10 @@ func at(x,y,z,angle:=0.)->void:
 		if address=="Elm-8":
 			if is_equal_approx(z,split_z()+.661):x+=.976
 			elif is_equal_approx(z,split_z()+.086):x+=.574
-		# Pruitt: keep the rocket on its chest, now beyond the chair's path.
-		elif address=="Mill-1" and is_equal_approx(x,2.497-width):x+=.218
+		# Pruitt: keep the rocket under the window. Slide the writing
+		# station along its partition until it clears the chest.
+		elif address=="Mill-1":
+			if is_equal_approx(z,split_z()-.661) or is_equal_approx(z,split_z()-.086):x+=.241
 	if not prior_trim and layer=="decor":
 		# Back off from the reveal before placing books, fabric and records.
 		if address in ["Oak-5","Park-2","Six-1"] and furnishing_slot=="study" and angle==180.:

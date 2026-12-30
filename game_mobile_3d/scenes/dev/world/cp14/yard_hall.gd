@@ -40,6 +40,12 @@ func room(p:Vector3)->String:
 		return "Hành lang"
 	return super.room(p)
 
+func upper_east()->void:
+	super.upper_east()
+	if address=="Oak-4" and "--prior-pullout" not in OS.get_cmdline_user_args() and "--prior-oak-interior" not in OS.get_cmdline_user_args():
+		# HallHouse finishes in the window desk's own frame.
+		preload("oak_keepsakes.gd").field_notes(self)
+
 func fit():
 	super.fit()
 	if address=="Oak-4":preload("oak_keepsakes.gd").fit(self)

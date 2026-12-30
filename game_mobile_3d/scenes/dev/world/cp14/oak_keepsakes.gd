@@ -91,6 +91,25 @@ static func _tyler(k):
 	H.motif(k,0,1.77,.076,["..............ss....",".............ssss...","....g........ssss...","...ggg..g.....ss....","..gggggggg.....b....",".gggggggggg...bbb...","gggggggggggg.bbbbb..","ggggbbbgggggbbbbbbb.","gggbbbbbggbbbbbbbbbb","bbbbbbbbbbbbbbbbbbbb"],{"s":"ffd191","g":"799889","b":"304558"})
 	H.cloth(k,3.427,2.372,1.48,1.812,"b38154","744032",k.H)
 
+# Tyler keeps a sighting log beside the field guides. Anchor the props
+# to the actual 750 mm table top. Only the spare room has this setting.
+static func field_notes(k):
+	k.box(-.041,.763,.05,.543,.026,.357,"386462",k.CLOTH)
+	for side in [-1,1]:
+		var x=-.041+side*.126
+		k.box(x,.786,.05,.246,.02,.33,"f3e1bc",k.CLOTH)
+		for i in (4 if side<0 else 2):
+			k.box(x,.798,-.046+i*.052,.148+.027*(i%2),.004,.011,"977555",k.CLOTH)
+	k.box(.31,.763,.083,.026,.026,.262,"e0a342",k.WOOD)
+	k.box(.31,.763,.225,.026,.026,.022,"ac5344",k.WOOD)
+	# Compact binoculars on the window side of the ledger.
+	for side in [-1,1]:
+		var x=-.623+side*.079
+		k.box(x,.817,-.089,.129,.134,.227,"364238",k.METAL,.015)
+		k.box(x,.817,-.211,.114,.114,.017,"4c7074",k.GLAZE)
+		k.box(x,.817,.059,.091,.091,.069,k.IRON,k.METAL,.01)
+	k.box(-.623,.821,-.053,.04,.043,.091,k.IRON,k.METAL)
+
 static func _avery(k):
 	# Field sketches face the survey desk. Tails, crests and wing patches
 	# read in profile even from the entrance.
