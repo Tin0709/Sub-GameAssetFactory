@@ -15,6 +15,7 @@ var oak=preload("oak_beds.gd").new()
 var stands:=Stands.new()
 var cover:=Crowds.new()
 var water:=Surface.new()
+var bank=preload("pond_bank.gd").new()
 var crown=preload("crown_light.gd").new()
 var shops=preload("shop_light.gd").new()
 var stairs=preload("occlusion.gd").new()
@@ -49,6 +50,7 @@ func _ensure():
 	cover.footprints=stands.footprints+farm.footprints
 	var visitor=w.valley.flora.viewer
 	if visitor:visitor.planting_review=cover
+	bank.bind(w)
 	water.bind(w)
 	stairs.bind(w)
 	shops.bind(w)
@@ -91,6 +93,7 @@ func refresh():
 	if not _built and quality<2 and not landscape:return
 	_ensure()
 	var on:=landscape and quality>0
+	bank.set_enabled(on)
 	if cover.enabled!=on:
 		stands.set_enabled(on)
 		oak.set_enabled(on)
@@ -136,6 +139,7 @@ func _physics_process(_dt):
 		soil.update(w.get_world_3d().direct_space_state,w.street.player.global_position,w.valley.visible_ground)
 		shops.update(soil)
 func _process(_dt):
+	bank.frame(w)
 	if not active:return
 	water.frame(w)
 	stairs.frame(w)
@@ -148,5 +152,6 @@ func _exit_tree():
 		shops.clear()
 		crown.clear()
 		soil.release()
+		bank.clear()
 		cover.pages.clear()
 

@@ -2064,7 +2064,7 @@ void fragment(){
     float touching=relief_level.y*relief_gain.y;
     float occlusion=max(obscured,touching);
     if(relief_gain.z>0. && n.y>.92 && !driveway && replace_ground)
-       ALBEDO=relief_paint(ALBEDO,p.xz,k,domain,footprint);
+       ALBEDO=relief_paint(ALBEDO,p.xz,k,domain,footprint,relief_gain.y>0.?relief_level.y:0.);
     // The last soil tile replaces the original paint. Some families
     // already applied their AO after replacement. Increase to a target,
     // never multiply two contact masks or cast an extra Jade shadow.

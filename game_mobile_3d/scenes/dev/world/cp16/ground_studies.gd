@@ -2,6 +2,7 @@ extends RefCounted
 ## CP16 environment control. The three compositions use surveyed CP14 world
 ## coordinates, in metres. No changes to the survey, Flora RNG or catalog.
 ## UVs reuse the existing 16 px/m stone, broadleaf and fern conventions.
+const Garden = preload("../cp14/garden.gd")
 const Ecology = preload("../ecology.gd")
 const ROCK := -.75
 const LEAF := -.25
@@ -15,6 +16,8 @@ var _body: StaticBody3D
 var _surface: SurfaceTool
 var _stone: SurfaceTool
 var _box: Array
+var _plants: Garden
+var _leaves: Material
 
 func build(w) -> void:
 	if is_instance_valid(_layer) or not w.compact or w.mode != "World":
@@ -26,6 +29,9 @@ func build(w) -> void:
 	# Inherit V / bare ground and the lifetime of the world, but keep
 	# the geometry out of the procedural stand / streaming registries.
 	_valley.flora.add_child(_layer)
+	_plants = Garden.new()
+	_leaves = w.street.plan.garden_surfaces.get("tips")
+	if not _leaves: _leaves = _plants._cutouts()
 	_box = BoxMesh.new().get_mesh_arrays()
 	_begin("PineKnob", -310, -345)
 	_pine()
@@ -36,6 +42,8 @@ func build(w) -> void:
 	_begin("PriceMeadow", 131, 284)
 	_meadow()
 	_finish()
+	_plants = null
+	_leaves = null
 	_box.clear()
 	_valley = null
 	_stone = null
@@ -57,6 +65,7 @@ func _begin(label: String, x: float, z: float) -> void:
 	_body.collision_mask = 0
 	_layer.add_child(_body)
 	_bodies.append(_body)
+	_plants.cards = Garden.Batch.new()
 	_surface = SurfaceTool.new()
 	_surface.begin(Mesh.PRIMITIVE_TRIANGLES)
 	# Reserve the broadleaf seam channel even if a chip or tuft is first.
@@ -74,6 +83,13 @@ func _finish() -> void:
 	# multiple roots, so retire only the understory before that range.
 	_place(_surface.commit(), Vector3.ZERO, 1., 54.)
 	_small.append(_body.get_child(-1))
+
+	if not _plants.cards.indices.is_empty():
+		var mesh := ArrayMesh.new()
+		_plants.cards.distant.clear() # Keep every flower head attached to its stem.
+		_plants._surface(mesh,_plants.cards,_leaves,.038)
+		_place(mesh,Vector3.ZERO,1.,54.)
+		_small.append(_body.get_child(-1))
 
 func small_shadows(value: bool) -> void:
 	# Small shrubs span both hemispheres of nearby lamps. Keep the
@@ -123,7 +139,7 @@ func _piece(p: Vector3, size: Vector3, side: Color, top: Color, ink := SOLID) ->
 # Eroded beds have a darker foot, a narrow broken rim and an off-centre
 # high point. The 0.5 m tread remains level under the crown. Keep every
 # profile axis-aligned and choose which end of the bed fractured.
-func _ledge(x: float, z: float, width: float, depth: float, height: float, pattern: int) -> void:
+func _ledge(x: float, z: float, width: float, depth: float, height: float, pattern: int, trailing := false) -> void:
 	var p := _ground(x,z)
 	var stone := Color(["6b655c","796856","5d625b","746551"][pattern%4])
 	var upper := Color(["878271","8f7b60","717864","887552"][pattern%4])
@@ -168,11 +184,12 @@ func _ledge(x: float, z: float, width: float, depth: float, height: float, patte
 		var side := (cut * Vector3(.39,0.,.4))*span
 		# The lower piece fills only the broken corner, so its top can
 		# catch a patch of moss without repeating the outline of the bed.
-		var tip := center+side+Vector3.UP*(height*.29)
-		Ecology.stone(_stone,tip,Vector3(width*.36,height*.5,depth*.47),stone.darkened(.12),Color("617042"),-.12)
-		for i in 3:
-			var root := tip + Vector3.UP*(height*.26)
-			Ecology.frond(_surface,root,(.5*i+pattern)*PI*.5,.45,.42,Color("516531"))
+		var tip := center+side+Vector3.UP*.29
+		Ecology.stone(_stone,tip,Vector3(width*.36,.5,depth*.47),stone.darkened(.12),Color("617042"),-.12)
+		if trailing:
+			for i in 3:
+				var root := tip + Vector3.UP*.26
+				Ecology.frond(_surface,root,(.5*i+pattern)*PI*.5,.45,.42,Color("516531"))
 
 # Loose talus clusters, seated individually even along a half-block edge.
 # No obstacles for the small stones, only for the load-bearing shelf.
@@ -216,35 +233,87 @@ func _tree(x: float, z: float, species: int, size: float) -> void:
 	_foot(p,.69*size,.69*size)
 	_solid(p,Vector3(.61,4.,.61)*size)
 
+# Eight cutouts share the CP14 leaf sheet. Grow upwards from a common
+# crown at soil level. Only shoots at the outside of a clump bear flowers.
+func _fern(x: float, z: float, size: float, tone: int, bloom := "", bed := 0.) -> void:
+	var p := _ground(x,z)+Vector3.UP*bed
+	var shade: String = ["517629","698632","437945","537c35"][tone]
+	var sun: String = ["88a836","a8b346","78a34a","95ae46"][tone]
+	_plants.base = Transform3D(Basis.IDENTITY.scaled(Vector3.ONE*size),p-_body.position)
+	_plants.rng.seed = roundi(x*103.)*9176+roundi(z*103.)*193
+	if bed==0. and size>=1.2: _foot(p,.32*size,.33*size)
+	for j in 12:
+		var ray := Vector3.BACK.rotated(Vector3.UP,j*2.4+tone)
+		var low := j<6
+		var tilt := _plants.rng.randf_range(.32,.73) if low else _plants.rng.randf_range(.78,1.4)
+		var leaf := 4 if (low and j%2==0) or tone==2 else (0 if j%2 else 5)
+		_plants._card(ray*(1.8 if low else .41),ray,tilt,leaf,shade if low else sun)
+	if not bloom.is_empty():
+		for i in 3:
+			var dir := Vector3.RIGHT.rotated(Vector3.UP,2.1*i+tone)
+			var foot := dir*4.
+			var height := 6.+i*1.7
+			_piece(p+(foot+Vector3.UP*height*.46)*Garden.PX*size,Vector3(.7,height*1.06,.7)*Garden.PX*size,Color("60752d"),Color("a1b248"))
+			_plants._card(foot+Vector3.UP*(height-1.),dir,.56,6,bloom)
+
+# Broken end grain and curled bark fragments against the roots. Each
+# sliver sits just inside its own ground sample, even near a trail edge.
+func _litter(x: float, z: float, axis: int) -> void:
+	var cut := Basis(Vector3.UP,axis*PI*.5)
+	for chip in [Vector3(0,.26,0),Vector3(.24,.12,-.17),Vector3(.48,.19,-.22),Vector3(.88,.08,.08)]:
+		var at := cut*Vector3(chip.x,0.,chip.z)
+		var p := _ground(x+at.x,z+at.z)
+		var span := (cut*Vector3(chip.y,.046,chip.y*.49)).abs()
+		var top := Color("b17c43") if chip.y>.2 else Color("966635")
+		_piece(p+Vector3.UP*.008,span,Color("573b28"),top)
+
 func _pine() -> void:
 	# A short broken ridge under the pines, with a cleft toward Jade.
 	_ledge(-315.75,-342.75,2.,1.5,1.,0)
-	_ledge(-314.,-342.75,1.5,1.,.5,1)
-	_ledge(-315.5,-341.5,1.5,1.,.5,2)
-	_ledge(-313.5,-341.25,1.,1.,.5,0)
-	_scatter(-312.68,-342.42,.85)
-	_laurel(-316.93,-342.5,1.47,2)
-	_laurel(-316.76,-341.25,1.21,1)
+	_ledge(-314.25,-342.25,1.,1.5,.5,2)
+	_scatter(-313.26,-341.82,.86)
+	_fern(-316.93,-342.5,1.54,2)
+	_fern(-316.76,-341.25,1.4,0)
+	_fern(-315.75,-341.63,1.3,2)
+	_fern(-314.97,-342.15,.66,1,"",.54)
+	_fern(-313.92,-341.31,1.01,3,"d9bc54")
+	# Three surveyed pines, between the trail and the ridge.
+	_fern(-317.11,-340.32,1.18,1)
+	_fern(-318.28,-337.99,1.43,2)
+	_fern(-317.97,-338.7,.84,0)
+	_fern(-315.8,-335.26,1.31,2)
+	_fern(-315.,-335.64,1.32,0)
+	_scatter(-315.28,-335.,.45)
+	_litter(-315.26,-335.,0)
+	_litter(-318.18,-337.69,3)
 	# A cut on the uphill side, away from the stairs and their footings.
 	_ledge(-314.75,-350.,1.5,1.,.5,2)
-	_laurel(-315.96,-350.39,1.22,0)
-	_laurel(-315.41,-351.38,1.58,2)
-	_laurel(-314.23,-350.94,.95,1)
+	_fern(-315.96,-350.39,1.22,0)
+	_fern(-315.41,-351.38,1.58,2)
+	_fern(-314.23,-350.94,.95,1)
 	_scatter(-313.61,-349.63,.92)
 	_deadwood(-302.77,-350.78,1.32,true)
-	_laurel(-301.17,-351.74,1.51,0)
-	_laurel(-302.39,-351.55,.93,2)
-	_ledge(-301.75,-349.5,1.5,1.,.5,3)
-	_scatter(-303.22,-349.35,.87,-1)
+	_fern(-301.17,-351.38,1.58,2)
+	_fern(-302.39,-351.55,1.36,1)
+	_fern(-302.31,-350.32,.87,2)
+	_fern(-303.93,-350.16,1.17,0)
+	_fern(-301.27,-350.21,.89,3,"e7bd53")
+	_litter(-302.77,-350.25,0)
+	_litter(-301.05,-350.75,3)
+	_scatter(-301.93,-349.92,.61)
+	_scatter(-303.22,-349.35,.49,-1)
 	_deadwood(-308.31,-339.35,1.45,false)
-	_laurel(-309.3,-339.32,.94,1)
-	_laurel(-309.81,-338.44,1.24,0)
-	_scatter(-307.39,-338.96,.68)
+	_fern(-308.97,-339.14,1.37,2)
+	_fern(-309.81,-338.44,1.04,0)
+	_fern(-308.15,-338.75,.98,1)
+	_litter(-308.02,-338.75,0)
+	_litter(-308.81,-339.62,1)
+	_scatter(-307.53,-339.09,.51)
 
 func _pond() -> void:
 	# Broken shale at the waterline. Don't touch the bridge or the dry
 	# gravel handoff to the club. Sedge sits slightly above the mud.
-	_ledge(-297.,361.25,2.,1.5,1.,2)
+	_ledge(-297.,361.25,2.,1.5,1.,2,true)
 	_ledge(-298.75,361.75,1.5,1.5,.5,0)
 	_ledge(-296.25,362.5,1.5,1.,.5,1)
 	_ledge(-295.25,361.5,1.5,1.,.5,2)
@@ -269,40 +338,56 @@ func _pond() -> void:
 	_scatter(-281.18,357.73,.75)
 	_laurel(-280.75,357.13,.75,1)
 
+# Retain a small clearing at the head of each tumble of stones. Leave
+# the scattered tail among the grass blades.
+func _scree(x: float, z: float, size: float, direction := 1) -> void:
+	_foot(_ground(x+.18*size*direction,z),.57*size,.45*size)
+	_scatter(x,z,size,direction)
+
 func _meadow() -> void:
-	# A lone hardwood where the contour bends. Two detached fragments
-	# align with the natural half-step rather than filling the meadow.
 	_tree(122.54,288.61,3,.92)
 	_tree(118.12,288.94,2,.66)
-	_laurel(120.26,288.13,1.42,0)
-	_laurel(122.86,287.44,1.01,1)
-	_laurel(119.24,286.95,1.13,3)
-	_laurel(121.66,288.39,1.52,2)
-	_laurel(121.48,289.55,1.04,0)
-	_scatter(123.05,289.42,.92)
-	_ledge(122.,282.,2.,2.,1.,3)
-	_ledge(120.,281.,2.,2.,.5,1)
-	_ledge(122.25,280.,2.5,2.,.5,2)
-	_laurel(121.83,278.51,1.55,0)
-	_ledge(123.75,282.25,1.5,1.5,.5,0)
-	_ledge(123.,283.5,2.,1.,.5,1)
-	_laurel(120.45,282.48,1.08,3)
-	_scatter(125.11,281.52,.89)
-	_ledge(132.,277.5,2.,1.,1.,0)
-	_ledge(130.25,277.,1.5,2.,.5,2)
-	_laurel(128.99,277.57,1.47,2)
-	_laurel(130.47,278.79,.89,3)
-	_ledge(132.5,278.5,1.,1.,.5,1)
-	_ledge(133.75,278.75,1.5,1.5,.5,2)
-	_laurel(132.82,276.53,1.75,0)
-	_laurel(134.43,276.37,1.03,1)
-	_laurel(135.18,277.82,.86,3)
-	_scatter(134.5,279.92,1.1)
-	_scatter(132.38,280.26,.67,-1)
-	# A smaller outlier in the foreground gives the gap between banks
-	# a direction, without a second tree or a wall of brush.
-	_ledge(137.5,286.75,1.,1.5,.5,3)
-	_laurel(138.59,286.36,1.25,1)
-	_laurel(138.49,285.25,.98,0)
-	_deadwood(139.49,286.82,1.22,false)
-	_scatter(136.65,287.11,.86,-1)
+	_fern(120.26,288.13,1.42,0)
+	_fern(122.86,287.44,1.16,1)
+	_fern(119.24,286.95,1.13,3)
+	_fern(121.66,288.39,1.52,2)
+	_fern(122.94,288.98,1.32,2)
+	_scree(123.05,289.42,.73)
+	# West of the hollow the shelf runs low, beneath the shade line.
+	_ledge(121.5,282.,3.,1.5,.5,0)
+	_ledge(122.25,280.75,1.5,1.,1.,2)
+	_fern(121.83,279.61,1.35,0)
+	_fern(123.56,282.18,1.42,2)
+	_fern(124.44,282.43,1.14,1)
+	_fern(122.31,282.17,.8,2,"",.5)
+	_fern(123.4,283.49,1.2,1)
+	_fern(120.45,282.48,1.08,3,"",.5)
+	_scree(124.71,281.52,.89)
+	_scree(122.52,283.38,.91,-1)
+	_scree(124.74,283.16,.6)
+	# A narrow, fractured summit flanked by successively lower treads.
+	# The soil itself drops half a block just east of the final ledge.
+	_ledge(131.25,277.25,1.5,1.5,1.5,2)
+	_ledge(132.75,277.5,1.5,1.,1.,0)
+	_ledge(132.,278.5,2.,1.,.5,2)
+	_fern(130.04,277.57,1.61,2)
+	_fern(130.41,278.54,1.13,3,"f4e7a4")
+	_fern(132.62,278.52,.76,0,"",.5)
+	_fern(133.34,277.9,.58,1,"",.54)
+	_fern(132.45,276.46,1.54,0)
+	_fern(134.11,277.55,1.34,1)
+	_fern(133.59,278.45,1.5,2)
+	_scree(133.74,279.8,1.07)
+	_scree(132.37,279.45,.87,-1)
+	_scree(131.18,280.33,.57,-1)
+	_scree(130.01,278.82,.71,-1)
+	# A near bank of wildflowers at the eastern end of the hollow.
+	_fern(137.68,286.75,1.58,2)
+	_fern(138.59,286.36,1.22,1,"f0c447")
+	_fern(138.29,287.77,1.32,3,"ffebbd")
+	_fern(137.35,287.75,.86,0)
+	_fern(139.48,286.17,1.08,3)
+	_fern(139.18,285.36,.94,1,"ebc743")
+	_scree(137.44,285.75,.83,-1)
+	_scree(139.14,287.13,.57)
+	_scree(138.1,285.27,.45,-1)

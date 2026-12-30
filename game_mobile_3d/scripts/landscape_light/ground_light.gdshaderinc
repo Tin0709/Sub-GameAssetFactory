@@ -37,7 +37,7 @@ vec4 relief_kind(vec2 center,vec4 bounds){
 
 // At 16 px per metre, merge 2-5 pixel clods into broken shelves at the
 // shoulder. Read land use next door. No asphalt invasion or screen noise.
-vec3 relief_paint(vec3 base,vec2 at,int kind,vec4 bounds,float width){
+vec3 relief_paint(vec3 base,vec2 at,int kind,vec4 bounds,float width,float root_occlusion){
  bool path=kind==9 || kind==10;
  bool is_grass=kind<=2 || kind==13;
  bool shoulder=kind==11 || kind==3 || kind==5;
@@ -93,6 +93,25 @@ vec3 relief_paint(vec3 base,vec2 at,int kind,vec4 bounds,float width){
    next=mix(next,earth,.74*smoothstep(.015,.45,vote.x+cut)*smoothstep(.005,.15,vote.x));
    next=mix(next,turf,.82*smoothstep(.11,.58,vote.y-cut)*smoothstep(.005,.19,vote.y));
    next*=1.+.19*accent;
+ }
+ // Group a little straw around rocks and on dry turf. The deep
+ // greens of cultivated lawns stay quiet. Reuse the existing contact
+ // lookup for material wear, with no second shadow.
+ if((is_grass || path) && width<.21){
+   float wear=smoothstep(.064,.46,root_occlusion);
+   float dry=smoothstep(.35,.66,base.r/max(.001,base.g));
+   float mass=creek_chip(floor(px/vec2(6.,5.)));
+   float bare=creek_chip(floor((px+3.*mass)/vec2(31.,23.)));
+   float depth=.58*mass+.42*bare+.72*chip_tint+.32*sand-.19*bed;
+   float litter=smoothstep(.67,.88,depth+wear*.17);
+   if(is_grass){
+     vec3 straw=mix(vec3(.21,.147,.064),vec3(.353,.325,.105),mass);
+     next=mix(next,next*vec3(.67,.53,.46),wear*.63);
+     next=mix(next,straw,litter*(.25*dry+.28*wear));
+   }else{
+     vec3 shale=mix(vec3(.172,.135,.088),vec3(.345,.291,.173),bare);
+     next=mix(next,shale,litter*.59);
+   }
  }
  return mix(base,next,relief_gain.z*(1.-smoothstep(.065,.21,width)));
 }
