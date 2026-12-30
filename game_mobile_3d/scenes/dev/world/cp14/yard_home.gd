@@ -31,7 +31,9 @@ func dining()->void:
 	var with_kids=address in Park.CHILDREN and Park.enabled()
 	if with_kids:frame.origin=Vector3(3.87,0.,-1.704) if address=="Park-1" else Vector3(3.381,0.,-2.591)
 	var ridge_table=address in Ridge.FAMILY and Ridge.enabled()
-	if ridge_table:frame.origin=Ridge.FAMILY[address]
+	if ridge_table:
+		frame.origin=Ridge.FAMILY[address]
+		if address=="Ridge-4":frame.basis=Basis.IDENTITY
 	super.dining()
 	if extra or with_kids or ridge_table:Laurel.add_place(self,address,spec[11],spec[12])
 	if family_table:Laurel.add_place(self)
