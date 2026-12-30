@@ -1,6 +1,22 @@
 extends RefCounted
 ## One instance per view. All distances are metres along the camera axis.
 ## No scene search, global shader state, generated textures or file IO.
+##
+## Minimal map adapter (keep rig as a member of the owning scene)
+##   const Rig = preload("res://scripts/landscape_light/light_rig.gd")
+##   var rig = Rig.new(preload("res://assets/graphics/biomes/sycamore_day.tres"))
+##   # Bind once when the view is ready. Only a camera is mandatory.
+##   rig.bind(camera, sun, lantern)
+##   rig.light(minutes, focus_world_position, room_weight)
+##   # Update framing after camera changes, light after clock or room changes.
+##   rig.frame(focus_world_position)
+##   # Before changing cameras or leaving this map
+##   rig.release()
+##
+## Duplicate the preset before changing it. Use overlay=true only after a
+## host map has applied its own light, sky and post stack. Release before
+## that host rebuilds its lighting. For a standalone map the focus height
+## defines the fog plane. No lookup data from a previous map is required.
 const Profile = preload("day_profile.gd")
 const SkyField = preload("res://scripts/world_map_ambient_recipe.gd")
 const SUN_FIELDS := [&"basis", &"light_energy", &"light_color", &"shadow_enabled", &"shadow_opacity",

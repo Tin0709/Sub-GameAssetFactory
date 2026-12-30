@@ -230,6 +230,7 @@ func _ready():
 	if dial.size()==3:
 		lighting.east_west=dial[1]
 		if street.plan.market.aged!=dial[2]:cycle_state()
+	if compact and "--cp15-fixed" in args:set_fixed_jade(true)
 	set_hour(dial[0] if dial.size()==3 else 930)
 	print("READY ",Time.get_ticks_msec()-started)
 	for a in args:
