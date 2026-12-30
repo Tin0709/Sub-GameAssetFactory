@@ -299,6 +299,9 @@ vec2 bank_texel(vec3 pos,vec3 surface_normal){
 #ifdef QUIET_SOIL
 #include "res://scripts/landscape_light/ground_light.gdshaderinc"
 #include "res://scenes/dev/world/cp16/crop_print.gdshaderinc"
+#ifdef REFINED_SOIL
+#include "res://scenes/dev/world/cp16/bank_soil.gdshaderinc"
+#endif
 #endif
 #ifdef FORK_FIELD
 bool inside_diamond(vec2 position){
@@ -2091,6 +2094,14 @@ void fragment(){
     float occlusion=max(obscured,touching);
     if(relief_gain.z>0. && n.y>.92 && !driveway && replace_ground)
        ALBEDO=relief_paint(ALBEDO,p.xz,k,domain,footprint,relief_gain.y>0.?relief_level.y:0.);
+#ifdef REFINED_SOIL
+    if(cp16_bank_soil>0 && relief_gain.z>0. && ledged && k!=15 && !driveway && replace_ground){
+       float bank_softness=cp16_earthen_edge(ALBEDO,p,n,k,recess,lip,footprint);
+#ifdef SOD_TURN
+       if(bank_softness>0.)NORMAL=normalize(mix(NORMAL,mat3(VIEW_MATRIX)*n,bank_softness));
+#endif
+    }
+#endif
     // The last soil tile replaces the original paint. Some families
     // already applied their AO after replacement. Increase to a target,
     // never multiply two contact masks or cast an extra Jade shadow.

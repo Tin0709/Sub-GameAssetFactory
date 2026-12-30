@@ -28,10 +28,11 @@ float creek_chip(vec2 v){
  return float((s^(s>>13u))&1023u)/1023.;
 }
 
+uniform int cp16_folds=2;
 vec4 relief_kind(vec2 center,vec4 bounds){
  int id=int(round(textureLod(survey,(center-bounds.xy)/bounds.zw,0.).r*255.));
  bool trail=id==9 || id==10 || id==28;
- bool green=id<3 || id==13 || (id>=20 && id<28);
+ bool green=id<3 || id==13 || (id>=20 && id<28) || (cp16_folds>0 && (id==16 || id==18 || id==19));
  return vec4(float(trail),float(green),float(id==2),float(id==1));
 }
 
@@ -39,7 +40,9 @@ vec4 relief_kind(vec2 center,vec4 bounds){
 // shoulder. Read land use next door. No asphalt invasion or screen noise.
 vec3 relief_paint(vec3 base,vec2 at,int kind,vec4 bounds,float width,float root_occlusion){
  bool path=kind==9 || kind==10;
- bool is_grass=kind<=2 || kind==13;
+ bool crop=cp16_folds>0 && (kind==16 || kind==18);
+ bool apron=cp16_folds>0 && kind==19;
+ bool is_grass=kind<=2 || kind==13 || crop || apron;
  bool shoulder=kind==11 || kind==3 || kind==5;
  if(!path && !is_grass && !shoulder)return base;
  vec2 cell=floor(at);
@@ -83,6 +86,36 @@ vec3 relief_paint(vec3 base,vec2 at,int kind,vec4 bounds,float width,float root_
    next=base*mix(cool,vec3(1.),kind==13?.68:.08)*(1.+.21*accent);
    float tongue=smoothstep(.13,.49,vote.x+cut)*smoothstep(.005,.135,vote.x);
    next=mix(next,mix(earth,ore,pebble*.52),tongue);
+   // Treat field margins and trimmed grass as permeable borders. Keep the
+   // centre of each cultivated field distinct from the wild verge.
+   if(cp16_folds>0 && (kind==13 || crop || apron)){
+      float shelter=smoothstep(.06,.36,other+.5*vote.x);
+      float wave=textureLod(wash_plate,(center+vec2(42.,7.))/365.,0.).r-.5;
+      float mixed=smoothstep(-.15,.22,bed+.7*wave+accent*.10);
+      vec3 cool_sod=vec3(.65,.91,.99);
+      vec3 ripe_sod=vec3(1.22,1.04,.90);
+      vec3 ground=mix(cool_sod,ripe_sod,mixed);
+      if(apron){
+         float gap=smoothstep(.095,.52,vote.x+cut*.8);
+         next=mix(base*ground,mix(turf,earth,gap),.63+.14*accent);
+         next=mix(next,earth,.75*gap);
+      }else{
+         float share=kind==13?.56+.34*shelter:.79;
+         if(cp16_folds>=2){
+            // A second scale follows the meadow. Repeated irregular shade
+            // is broken by shelves, roots and warm straw on open ground.
+            float tuft=creek_chip(floor(px/vec2(8.,6.)+.65*flake));
+            float spread=smoothstep(-.12,.22,bed+.58*wave+.19*flake+.32*chip_tint+.19*(tuft-.5));
+            ground=mix(vec3(.52,.86,.98),vec3(1.26,1.03,.81),spread);
+            if(kind==18)ground=mix(vec3(.45,.75,1.13),vec3(1.18,1.06,.88),spread);
+            if(kind==16)ground*=mix(vec3(.98,.82,.8),vec3(1.),spread);
+            float moss=smoothstep(.08,.56,vote.x+cut*.81+.14*(tuft-.5));
+            moss*=max(smoothstep(.001,.12,vote.x),.31*smoothstep(.02,.23,root_occlusion));
+            next=mix(next,mix(earth,ore,pebble*.4),moss);
+         }
+         next*=mix(vec3(1.),ground,share);
+      }
+   }
  }else if(path){
    next=mix(base,earth,.63);
    next=mix(next,ore,pebble*(.21+smoothstep(.04,.27,vote.y)*.50));
