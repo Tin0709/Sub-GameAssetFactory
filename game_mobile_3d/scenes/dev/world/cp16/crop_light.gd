@@ -12,6 +12,7 @@ var _tall_rows := []
 var _vigour := FastNoiseLite.new()
 var _old_heads := false
 var _old_hay := false
+var _clover_version := 0
 var _windrow_version := 2 if OS.get_cmdline_user_args().has("cp16-windrow2") else 3
 var _enabled := false
 var _drills: ImageTexture
@@ -22,6 +23,10 @@ func bind(w) -> void:
 	_field = w.street.plan.crops
 	_old_heads = "--cp16-crop50" in w.args
 	_old_hay = "--cp16-hay51" in w.args
+	# The pink field on the road is clover (P02), distinct from the dye flowers.
+	_clover_version = 3
+	for version in [0,1,2,3]:
+		if "cp16-violet-%d"%version in w.args: _clover_version = version
 	_vigour.seed = 8729
 	_vigour.frequency = .113
 	_vigour.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
@@ -72,7 +77,18 @@ func apply(on: bool) -> void:
 func _prepare() -> void:
 	for key in FLOWERS:
 		_original[key] = _field.meshes[key]
-		_plants[key] = _cane(key, _original[key].surface_get_material(0))
+		_plants[key] = _cane(key, _original[key].surface_get_material(0), FLOWERS[key])
+	var guides := PackedVector4Array()
+	if _clover_version:
+		_original.clover = _field.meshes.clover
+		var leaf: Material = _original.clover.surface_get_material(0)
+		if _clover_version == 1:
+			guides = _clover_guides()
+			_plants.clover = _cane("clover", leaf, Vector2(1.15,.57))
+		elif _clover_version == 2:
+			_plants.clover = _clover_fan(leaf)
+		else:
+			_plants.clover = _clover_blossoms(leaf)
 	_original.straw = _field.meshes.straw
 	_plants.straw = _stubble(_original.straw.surface_get_material(0))
 	var feet := {}
@@ -89,7 +105,9 @@ func _prepare() -> void:
 					for dx in range(-2,3):
 						feet[Vector2i(at.floor())+Vector2i(dx,dz)] = at
 	for plot in _field.plots:
-		if not _old_hay and plot.key=="hay":
+		if _clover_version and plot.key=="clover":
+			_patches.append([plot,plot.drill,_clover_growth(plot.drill,guides)])
+		elif not _old_hay and plot.key=="hay":
 			_patches.append([plot,plot.drill,_rake(plot.drill,feet)])
 		elif plot.key in FLOWERS or plot.key in ["hay", "straw", "fallow"]:
 			_patches.append([plot, plot.drill, _growth(plot.drill,plot.key)])
@@ -164,6 +182,8 @@ func _drill_ink() -> Image:
 	var ink := PackedByteArray()
 	ink.resize(size.x*size.y)
 	for patch in _patches:
+		var clover: bool = patch[0].key=="clover"
+		if clover and _clover_version!=3: continue
 		var rows: PackedFloat32Array = patch[2]
 		for i in range(0,rows.size(),16):
 			var x := rows[i+3]-start.x-.5
@@ -174,6 +194,9 @@ func _drill_ink() -> Image:
 			x -= col
 			z -= row
 			var strength := minf(255.,95.+154.*rows[i+5])
+			# A light soil contact under full clumps. Keep the open turf
+			# between starts clear of the heavier cane and berry mulch.
+			if clover: strength = 28.+127.*rows[i+5]
 			var a := 1.-x*x
 			var b := 1.-(1.-x)*(1.-x)
 			var at := row*size.x+col
@@ -187,10 +210,9 @@ func _drill_ink() -> Image:
 
 # Keep the berry clusters / flower heads on stems. The old third horizontal
 # stamp repeated across every pair of rows, obscuring both stalk and soil.
-func _cane(key: String, mat: Material) -> ArrayMesh:
+func _cane(key: String, mat: Material, size: Vector2) -> ArrayMesh:
 	var kit := Kit.new()
 	kit.st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var size: Vector2 = FLOWERS[key]
 	var rect := kit.cell(key)
 	var base := Vector3.DOWN*.042
 	var along := Vector3.RIGHT*size.x*.51
@@ -204,6 +226,129 @@ func _cane(key: String, mat: Material) -> ArrayMesh:
 	var mesh: ArrayMesh = kit.st.commit()
 	mesh.surface_set_material(0,mat)
 	return mesh
+
+# The three clover lanes in each drill have random headings. Use the
+# surveyed lines rather than the local plant axes to find the middle lane.
+func _clover_guides() -> PackedVector4Array:
+	var land = _field.terrain
+	var lines := PackedVector4Array()
+	for i in land.layout.fieldsOrder.size():
+		var id: String = land.layout.fieldsOrder[i]
+		if land.layout.plots[id].crop!="clover": continue
+		for row in land.layout.rowGuides[i]:
+			var pts: Array = row.coordinates
+			for j in range(1,pts.size()):
+				var a := Vector2(pts[j-1][0],pts[j-1][1])+Vector2(land.offset)
+				var b := Vector2(pts[j][0],pts[j][1])+Vector2(land.offset)
+				lines.append(Vector4(a.x,a.y,b.x,b.y))
+	return lines
+
+func _clover_growth(source: PackedFloat32Array, guides: PackedVector4Array) -> PackedFloat32Array:
+	var data := source.duplicate()
+	for i in range(0,data.size(),16):
+		var root := Vector2(data[i+3],data[i+11])
+		var seed := data[i+12]
+		var growth := smoothstep(-.34,.35,_vigour.get_noise_2dv(root))
+		var spread: float
+		var height: float
+		if _clover_version == 1:
+			# A full middle lane with short, fine growth in the wheelways.
+			var dist := 1.48
+			for line in guides:
+				if root.x<minf(line.x,line.z)-dist or root.x>maxf(line.x,line.z)+dist: continue
+				var foot := Geometry2D.get_closest_point_to_segment(root,Vector2(line.x,line.y),Vector2(line.z,line.w))
+				dist = minf(dist,root.distance_to(foot))
+			var ridge := 1.-smoothstep(.26,1.48,dist)
+			spread = .48+.43*ridge+.13*growth+.065*seed
+			height = .31+.44*ridge+.20*growth+.10*seed
+		else:
+			# The same roots carry broad drifts of open flowers interspersed
+			# with low starts. The noise remains continuous across stream cells.
+			var patch := _vigour.get_noise_2dv(root*2.43+Vector2(19.,-31.))
+			var bloom := smoothstep(.17,.84,growth+.42*patch+.28*(seed-.5))
+			spread = .54+.53*bloom+.09*seed
+			height = .27+.64*bloom+.14*seed
+			if _clover_version == 3:
+				# The crop shader opens the whole flower stalk at .827.
+				# Follow the same drifts as the leaves, leaving short starts
+				# green. Retain the seasonal bend on both sides of the cut.
+				var stage := data[i+14]
+				data[i+14] = maxf(stage,.835) if bloom>.44 else minf(stage,.815)
+		# Preserve the surveyed heading, root and dye.
+		# Replace the old sinusoidal spread rather than multiplying its peaks.
+		var scale := spread/Vector2(data[i],data[i+8]).length()
+		data[i] *= scale
+		data[i+8] *= scale
+		data[i+2] *= scale
+		data[i+10] *= scale
+		data[i+5] = height
+	return data
+
+# A single taller flowering stem and a shorter side shoot share the same
+# collar as three unequal leaflets. All UVs stay on the CP14 field sheet.
+func _clover_fan(mat: Material) -> ArrayMesh:
+	var kit := Kit.new()
+	kit.st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var base := Vector3.DOWN*.032
+	var rect := kit.cell("clover")
+	var arm := Vector3(.45,0.,.10)
+	var tip := Vector3(.075,.56,-.07)
+	kit.face(base-arm,base+arm,tip+arm,tip-arm,rect,2)
+	rect.size.y = 10.
+	arm = Vector3(-.09,0.,.38)
+	tip = Vector3(-.14,.32,.055)
+	kit.face(base-arm,base+arm,tip+arm,tip-arm,rect,2,Color("e9f0d1"))
+	for end: Vector3 in [Vector3(.57,.14,.18),Vector3(-.47,.205,.41),Vector3(-.06,.17,-.68)]:
+		var side := end.cross(Vector3.UP)*.39
+		kit.face(base-side,base+side,end+side,end-side,kit.cell("vine"),1,Color("c9dba3"))
+	kit.st.index()
+	var mesh: ArrayMesh = kit.st.commit()
+	mesh.surface_set_material(0,mat)
+	return mesh
+
+# Fold three broad leaves up from a shaded collar. Each ridge shares
+# its positions and atlas seam with both slopes of the same leaflet.
+func _clover_blossoms(mat: Material) -> ArrayMesh:
+	var kit := Kit.new()
+	kit.st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var base := Vector3.DOWN*.058
+	var leaf := kit.cell("vine")
+	for tip: Vector3 in [Vector3(.58,.32,.19),Vector3(-.44,.46,.38),Vector3(-.1,.37,-.63)]:
+		var wing := tip.cross(Vector3.UP)*.45
+		for side: float in [-1.,1.]:
+			var outer := wing*side
+			var tint := Color("b9cf92") if side<0. else Color("e3efba")
+			var corners := [base,base+outer*.61,tip+outer-Vector3.UP*.145,tip]
+			for j in [0,1,2,2,3,0]:
+				var u := 7.5 if j==0 or j==3 else 7.5+7.38*side
+				var v := .12 if j<2 else 14.88
+				kit.st.set_uv((leaf.position+Vector2(u,v))/64.)
+				kit.st.set_uv2(Vector2(1.,0.))
+				kit.st.set_color((Color("6a834d") if j<2 else tint).srgb_to_linear())
+				kit.st.set_normal(Vector3.UP)
+				kit.st.add_vertex(corners[j])
+	# Only mature clumps carry the two flowering stems. The shared crop
+	# shader bends their stems and heads together in wind and in year two.
+	kit.ear_band = true
+	_clover_stalk(kit,Vector3(.13,.79,-.088),.122,Color("ffb69f"))
+	_clover_stalk(kit,Vector3(-.19,.60,.12),.097,Color("f6eeff"))
+	kit.st.index()
+	var mesh: ArrayMesh = kit.st.commit()
+	mesh.surface_set_material(0,mat)
+	return mesh
+
+func _clover_stalk(kit: Kit, tip: Vector3, radius: float, tint: Color) -> void:
+	# The middle three columns of the field flower carry a continuous
+	# stem and one 3x4 bloom. Its top face meets the two sides at row 13.
+	var base := Vector3.DOWN*.13
+	var cell := kit.cell("violet").position+Vector2(6.,0.)
+	var rect := Rect2(cell,Vector2(3.,15.))
+	for arm in [Vector3.RIGHT*radius,Vector3.BACK*radius]:
+		kit.face(base-arm,base+arm,tip+arm,tip-arm,rect,2,tint)
+	var cap := base.lerp(tip,13./15.)
+	var a := Vector3.RIGHT*radius
+	var b := Vector3.BACK*radius
+	kit.face(cap-a-b,cap+a-b,cap+a+b,cap-a+b,Rect2(cell+Vector2(1.,12.),Vector2(2.,2.)),2,tint)
 
 # Leaning sheaves radiate from a single collar. The two half-cells show
 # individual broken tips, never two parallel rows of rectangular cut ends.
