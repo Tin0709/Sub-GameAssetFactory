@@ -25,6 +25,8 @@ const EDDY := 256
 const EDDY_SLATE := 512
 const EDDY_SELECT := 1024
 const EDDY_SPUR := 2048
+const EDDY_TRANSMISSION := 4096
+const EDDY_GAPS := 8192
 # Same half-span as cp16_ed_apply. Ordinary sills measure about 8 m
 # from the centre to a bank. The broad reaches exceed 16 m per side.
 const EDDY_HALF_SPAN := 12.
@@ -465,7 +467,11 @@ func _ripple_mode(args:PackedStringArray) -> int:
 		if "cp16-rapids-normal" in args:return 126
 		if "cp16-rapids-foam" in args:return 62
 		if "cp16-rapids" in args or "cp16-rapids-water" in args:return 30
-		if "cp16-classic-falls" not in args:return 254 | EDDY | EDDY_SLATE | EDDY_SELECT | EDDY_SPUR
+		if "cp16-classic-falls" not in args:
+			var mode := 254 | EDDY | EDDY_SLATE | EDDY_SELECT | EDDY_SPUR
+			if "cp16-eddy-5" in args or "cp16-eddy-4" in args:return mode
+			if "cp16-eddy-6" in args:return mode | EDDY_TRANSMISSION
+			return mode | EDDY_TRANSMISSION | EDDY_GAPS
 	return 14
 
 # The bank is environmental art. Keep its props in C and D even when

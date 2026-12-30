@@ -9,6 +9,7 @@ uniform int cp16_ripples = 0; // 1: early trial, 2: canopy, 4: rolling foam, 8: 
 // 16: rock chutes, 32: foam columns, 64: upward normal, 128: shared flow normal
 // 256: low sill jets, 512: rock wakes, 1024: distinguish broad and narrow sills
 // 2048: split at the stepped outcrops that cover two adjoining panels
+// 4096: daylight transmitted through the low sheet and into its own shadow
 uniform ivec2 cp16_stream_count = ivec2(0);
 uniform vec4 cp16_mouth_bounds = vec4(0.);
 uniform vec4 cp16_mouths[8]; // xz centre and half extents of a shared edge
@@ -149,11 +150,31 @@ bool cp16_ed_apply(vec4 cp16_ed_source) {
     return (cp16_ripples & 1024)==0 || cp16_ed_source.z<.75 || cp16_ed_source.w>=12.;
 }
 
+// Trace toward the sun across the existing one-cell lip mask. Cardinal
+// bits describe the first face crossed. At an outside corner a diagonal
+// bit only counts when the ray crosses both edges before crest height.
+float cp16_ed_shadow(int edges, vec2 cell_uv, float fall_height) {
+    vec2 cp16_ed_ray = sun_axis.xz*(fall_height/max(.23,sun_axis.y));
+    vec2 cp16_ed_span = abs(cp16_ed_ray);
+    vec2 cp16_ed_dist = mix(cell_uv,1.-cell_uv,step(vec2(0.),cp16_ed_ray));
+    vec2 cp16_ed_hit = smoothstep(vec2(-.063),vec2(.12),cp16_ed_span-cp16_ed_dist)
+                     * smoothstep(vec2(.01),vec2(.14),cp16_ed_span);
+    int cp16_ed_xbit = cp16_ed_ray.x<0.?1:2;
+    int cp16_ed_zbit = cp16_ed_ray.y<0.?4:8;
+    int cp16_ed_diag = 16 << ((cp16_ed_ray.x<0.?0:1)+(cp16_ed_ray.y<0.?0:2));
+    float cp16_ed_order = smoothstep(-.042,.042,
+        cp16_ed_span.x*cp16_ed_dist.y-cp16_ed_span.y*cp16_ed_dist.x);
+    float cp16_ed_seen = mix((edges & cp16_ed_zbit)!=0?cp16_ed_hit.y:0.,
+                             (edges & cp16_ed_xbit)!=0?cp16_ed_hit.x:0.,cp16_ed_order);
+    if ((edges & cp16_ed_diag)!=0) cp16_ed_seen = max(cp16_ed_seen,min(cp16_ed_hit.x,cp16_ed_hit.y));
+    return cp16_ed_seen*smoothstep(.17,.44,sun_axis.y);
+}
+
 // At the low steps, the long-lived jets belong to the channel, not to
 // individual square panels. Connect irregularly spaced pockets of air on
 // the lip, then fan the same jets out over the shadow in the lower pool.
 void cp16_eddy(int index, vec2 strip, vec4 course, bool wall, bool upper,
-               float deep, float lane, float lace, float fibre, float froth,
+               float lee, float deep, float lane, float lace, float fibre, float froth,
                inout float foam, inout vec3 dye) {
     float cp16_ed_mix = smoothstep(.03,.81,day)*(1.-pool_night)*breakwater;
     float cp16_ed_head = course.z*2.-1.; // half and full steps
@@ -205,13 +226,32 @@ void cp16_eddy(int index, vec2 strip, vec4 course, bool wall, bool upper,
         vec3 cp16_ed_sheet = mix(vec3(.316,.321,.286),vec3(.177,.299,.336),deep);
         cp16_ed_sheet += vec3(.043,.052,.049)*(.44*lane+.56*cp16_ed_fast);
         cp16_ed_sheet *= 1.-.24*cp16_ed_shelter;
+        if ((cp16_ripples & 8192)!=0) {
+            // The falling water opens in tongues. A thin contact remains
+            // at the bottom where the jet curls into the darker pool.
+            float cp16_chute = smoothstep(.18,.77,cp16_ed_jet+.26*fibre);
+            float cp16_fan = smoothstep(.16,.81,cp16_ed_air)*cp16_chute;
+            cp16_ed_sheet *= (.84+.26*cp16_chute)*(.87+.13*smoothstep(.02,.27,cp16_ed_fall));
+            cp16_ed_lines += .37*cp16_fan*(.61+.39*cp16_ed_fall);
+            cp16_ed_white *= .29+.71*cp16_chute;
+        }
         dye = mix(dye,cp16_ed_sheet,cp16_ed_mix);
         foam = mix(foam,min(.89,max(cp16_ed_white,cp16_ed_splash)+cp16_ed_lines),cp16_ed_mix);
     } else {
         float cp16_ed_zone = 1.-smoothstep(.47,1.,upper?cp16_ed_crest/.24:cp16_ed_foot/.84);
         float cp16_ed_strand = upper?.81*cp16_ed_white:cp16_ed_splash+.074*cp16_ed_air*cp16_ed_fast;
         float cp16_ed_cover = cp16_ed_mix*cp16_ed_zone;
-        if (cp16_ed_broad && !upper) {
+        if ((cp16_ripples & 4096)!=0 && !upper) {
+            // Carry pale silt and aerated jets across the blue bed shadow.
+            // Stop at the foot of the actual stones and inside this cell.
+            cp16_ed_cover = mix(cp16_ed_cover,cp16_ed_mix*(1.-smoothstep(.55,1.,cp16_ed_foot)),lee);
+            float cp16_ed_through = lee*(1.-cp16_ed_shelter);
+            if ((cp16_ripples & 8192)!=0)
+                cp16_ed_through *= (.73+.27*cp16_ed_jet)*smoothstep(.0,.20,cp16_ed_foot);
+            float cp16_ed_burst = (.16+.29*cp16_ed_air)*(.44+.56*cp16_ed_fast);
+            cp16_ed_strand = max(cp16_ed_strand,cp16_ed_through*cp16_ed_burst);
+            dye += vec3(.10,.092,-.018)*cp16_ed_through*cp16_ed_cover*(.74+.26*cp16_ed_fast);
+        } else if (cp16_ed_broad && !upper) {
             // The crest shadows the lower bed when the sun is upstream.
             // Carry air across the actual shadow length without lighting
             // the rest of the reach, or painting over the stone contacts.
@@ -246,10 +286,16 @@ void cp16_cataract(vec3 point, vec3 face, bool cascade, int reach, float clock,
         float cp16_wet = day*(1.-pool_night)*breakwater;
         float cp16_step = cp16_drop_y-cp16_course.z;
         bool cp16_upper = !cascade && reach==1;
+        bool cp16_ed_low = cp16_ed_apply(cp16_course);
+        float cp16_ed_pool_lee = 0.;
         if (!cascade) {
             int cp16_mask = int(round(textureLod(survey,(floor(point.xz)+.5-domain.xy)/domain.zw,0.).a*255.));
             float cp16_gap = baked_plunge(cp16_mask,fract(point.xz));
-            if (cp16_gap>=(cp16_upper?.24:.84)) return;
+            if (!cp16_upper && cp16_ed_low && (cp16_ripples & 4096)!=0) {
+                if (cp16_gap>=1.) return;
+                cp16_ed_pool_lee = cp16_ed_shadow(cp16_mask,fract(point.xz),cp16_course.z);
+                if (cp16_gap>=.84 && cp16_ed_pool_lee<=0.) return;
+            } else if (cp16_gap>=(cp16_upper?.24:.84)) return;
             cp16_step = cp16_upper ? -cp16_course.z-cp16_gap : cp16_gap;
         }
         // One fixed lateral coordinate across every turn avoids restarting
@@ -259,7 +305,6 @@ void cp16_cataract(vec3 point, vec3 face, bool cascade, int reach, float clock,
         vec2 cp16_lip_uv = cp16_lip.xy/128.;
         float cp16_flow = textureLod(wash_plate,cp16_lip_uv+cp16_st*vec2(1.16,.34)/128.,0.).r-.5;
         vec2 cp16_travel = cp16_lip_uv+cp16_st*vec2(5.2,2.12)/128.;
-        bool cp16_ed_low = cp16_ed_apply(cp16_course);
         // Whole periods preserve the loop. Speed scales as sqrt(drop)
         // because the survey stores direction, not a velocity magnitude.
         float cp16_ed_rate = cp16_ed_low ? (cp16_course.z<.75?48.:68.) : 61.;
@@ -270,7 +315,7 @@ void cp16_cataract(vec3 point, vec3 face, bool cascade, int reach, float clock,
         float cp16_bed = textureLod(depth_wash,(point.xz-domain.xy)/domain.zw,0.).b;
         float cp16_deep = smoothstep(.637,.865,cp16_bed);
         if (cp16_ed_low) {
-            cp16_eddy(i,cp16_st,cp16_course,cascade,cp16_upper,cp16_deep,cp16_lane,
+            cp16_eddy(i,cp16_st,cp16_course,cascade,cp16_upper,cp16_ed_pool_lee,cp16_deep,cp16_lane,
                       cp16_lace,cp16_fibre,froth,foam,dye);
             return;
         }
@@ -439,6 +484,18 @@ void cp16_ledge_normal(vec3 point, vec3 eye, float foam, vec3 dye,
         float cp16_sheet_lift = 1.97+1.58*cp16_sheet_roll+.84*foam;
         vec3 cp16_sheet_axis = normalize(vec3(cp16_sheet_flow.x,cp16_sheet_lift,cp16_sheet_flow.y));
         float cp16_sheet_lee = 1.-smoothstep(.04,.61,dot(wrapped,sun_axis));
+        // Preserve the physical face direction before the common rolling
+        // normal replaces it. Only the return facing away from the sun
+        // receives this fraction of light transmitted by the upper water.
+        if (cp16_ed_panel && sky_sheen && (cp16_ripples & 4096)!=0) {
+            float cp16_ed_incident = -dot(wrapped.xz/max(.001,length(wrapped.xz)),sun_axis.xz);
+            float cp16_ed_veil = smoothstep(.012,.285,cp16_ed_incident)*smoothstep(.17,.44,sun_axis.y);
+            vec3 cp16_ed_tint = vec3(.022,.033,.017)+min(dye*dye,vec3(.23))*vec3(.18,.20,.12);
+            if ((cp16_ripples & 8192)!=0){
+                cp16_ed_veil *= (.71+.29*smoothstep(.04,.36,foam))*(1.-smoothstep(.79,1.,cp16_sheet_t));
+            }
+            bounce += cp16_ed_tint*cp16_ed_veil*cp16_sheet_mix*(1.-.69*foam);
+        }
         wrapped = normalize(mix(wrapped,cp16_sheet_axis,cp16_sheet_mix));
         if (sky_sheen) {
             if (cp16_ed_panel) {
