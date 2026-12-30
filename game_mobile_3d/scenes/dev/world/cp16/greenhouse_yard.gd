@@ -5,7 +5,7 @@ var variant:=1
 
 func bind(w) -> void:
 	clear()
-	if variant not in [1,2,3] or not w.compact or w.mode!="World":return
+	if variant not in [1,2,3,4] or not w.compact or w.mode!="World":return
 	var plan=w.street.plan
 	var home=plan.settlement.at.get("Farm-G")
 	if not home:return
@@ -26,17 +26,17 @@ func bind(w) -> void:
 	batch=Batch.new()
 	cards=Batch.new()
 	var full:=variant>=2
-	var k:=_new_stock(-61.*PX,116.*PX) if full else _new_stock(-68.*PX,106.*PX)
-	if variant==3:
-		# Fit all three pieces inside the existing 5 m contact volume.
+	var k:=_new_stock(-61.*PX,116.*PX,0.,6 if variant==4 else 5) if full else _new_stock(-68.*PX,106.*PX)
+	if variant>=3:
+		# Keep all three pieces in one joint field.
 		# Shift the sampling origin before the first joint is stamped.
-		k.joint_origin=Vector3(4.49,1.,1.5)
+		k.joint_origin=Vector3(5.14 if variant==4 else 4.49,1.,1.5)
 		k.mat.set_shader_parameter("contact_origin",k.joint_origin)
 	if full:k.at(0,0,0,90.)
 	_soil(k,full)
 	_bench(k)
 	if full:_compost(k)
-	if variant==3:_cold_frame(k)
+	if variant>=3:_cold_frame(k)
 	_bake(plan)
 	_site=null
 	batch=null
@@ -91,11 +91,11 @@ func _bench(k:Kit) -> void:
 	_sprout(_yard_point(k,12.,22.6,-1.),true)
 	_sprout(_yard_point(k,12.,25.6,-1.),false)
 
-func _sprout(root:Vector3,mature:bool) -> void:
+func _sprout(root:Vector3,mature:bool,scale:=1.) -> void:
 	base=Transform3D(Basis.IDENTITY,root)
 	for dir:Vector3 in [X,-Z,-X,Z]:
 		var tone:String=["6fa344","8eaf39","4f853e","a5c44f"][rng.randi_range(0,3)]
-		_card(Vector3.ZERO,dir,rng.randf_range(.55,1.19),4 if mature else 7,tone,.18)
+		_card(Vector3.ZERO,dir,rng.randf_range(.55,1.19)*scale,4 if mature else 7,tone,.18)
 	base=Transform3D.IDENTITY
 
 func _compost(k:Kit) -> void:
@@ -121,7 +121,7 @@ func _compost(k:Kit) -> void:
 # Field side, leaving a 31-texel working aisle beside the compost box.
 # The shaded end is low; older starts are uncovered at the sunny end.
 func _cold_frame(k:Kit) -> void:
-	k.at(-68.*PX,0,24.*PX)
+	k.at((-76. if variant==4 else -68.)*PX,0,24.*PX)
 	k.hit(0,3.*PX,0,20.*PX,6.*PX,60.*PX)
 	k.box(0,2.*PX,0,18.*PX,4.*PX,58.*PX,"624636",Kit.TAR)
 	for s:float in [-1.,1.]:
@@ -151,7 +151,7 @@ func _flat(k:Kit,z:float,grown:bool) -> void:
 			var u:=z+(row-.5)*9. if grown else z+(row-1.)*5.
 			var h:=rng.randf_range(1.5,2.6) if grown else 1.
 			k.box(x*PX,(6.2+h*.5)*PX,u*PX,PX,h*PX,PX,"6d923b",Kit.CLOTH)
-			_sprout(_yard_point(k,x,6.1+h,u),grown)
+			_sprout(_yard_point(k,x,6.1+h,u),grown,.72 if variant==4 else 1.)
 	if not grown:
 		k.box(4.*PX,8.5*PX,(z-5.)*PX,2.*PX,5.*PX,.5*PX,"ecdba7",Kit.PLASTIC,.005)
 

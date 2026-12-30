@@ -103,18 +103,18 @@ func clear() -> void:
 	_sun=Vector4.ZERO
 	_pixels.clear()
 
-func _new_stock(x:float,z:float,y:=0.) -> Kit:
+func _new_stock(x:float,z:float,y:=0.,span:=5) -> Kit:
 	var k:=Kit.new()
 	k.name="Stock"
 	k.position=Vector3(x,y,z)
-	k.joint_span=5
+	k.joint_span=span
 	k.joint_origin=Vector3(2.5,1.,2.5)
 	k.solid.collision_layer=0
 	k.solid.collision_mask=0
 	_site.add_child(k)
 	k.begin()
 	k.mat.set_shader_parameter("contact_origin",k.joint_origin)
-	k.mat.set_shader_parameter("contact_scale",Vector3(.2,1./12.,.2))
+	k.mat.set_shader_parameter("contact_scale",Vector3(1./span,1./12.,1./span))
 	k.mat.set_shader_parameter("envelope",Vector2(-1.,-1.))
 	k.layer="stock"
 	_objects.append(k)

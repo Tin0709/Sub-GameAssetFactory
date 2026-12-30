@@ -26,6 +26,7 @@ var slate=preload("slate_rocks.gd").new()
 var bench=preload("bench_flora.gd").new()
 var orchard=preload("orchard.gd").new()
 var glasshouse=preload("greenhouse_yard.gd").new()
+var apron=preload("bank_apron.gd").new()
 var site_edges=preload("site_edges.gd").new()
 var bank=preload("pond_bank.gd").new()
 var crown=preload("crown_light.gd").new()
@@ -104,9 +105,10 @@ func _ensure():
 	var visitor=w.valley.flora.viewer
 	if visitor:visitor.planting_review=cover
 	bank.bind(w)
+	apron.bind(w)
 	site_edges.bind(w)
-	glasshouse.variant=0
-	for i in [1,2,3]:
+	glasshouse.variant=4
+	for i in [0,1,2,3]:
 		if "cp16-glass-%d"%i in w.args:glasshouse.variant=i
 	glasshouse.bind(w)
 	orchard.bind(w)
@@ -126,7 +128,7 @@ func _ensure():
 	veil.bind(w,crown._materials)
 	shelter.bind(w,stands.stems)
 	light.shadow_edge=.65 if "cp16-soft-edge" not in w.args else 1.
-	for i in [0,74,85,92]:
+	for i in [0,74,85,92,94,95,96,97,98,99,100,101,102,103,104,105,106,107]:
 		if "cp16-window-%d"%i in w.args:crown.variant=i
 	for choice in [3,4,5,6,7,8,9]:
 		if "cp16-sand-%d"%choice in w.args:strand=choice
@@ -147,6 +149,8 @@ func _ensure():
 		if "cp16-sand-%d"%i in w.args:strand=i
 		if "cp16-return-%d"%i in w.args:sky_return=i
 		if "cp16-pave-%d"%i in w.args:paving_mode=i
+	for i in [3,4,5,6,7]:
+		if "cp16-cut-%d"%i in w.args:bank_light=i
 	if "cp16-return-3" in w.args:sky_return=3
 	_built=true
 
@@ -221,6 +225,7 @@ func refresh():
 	sidewalk.apply(on)
 	crops.apply(on)
 	bank.set_enabled(on)
+	apron.set_enabled(on)
 	site_edges.set_enabled(on)
 	glasshouse.set_enabled(on)
 	orchard.set_enabled(on)
@@ -317,6 +322,7 @@ func _physics_process(_dt):
 		shops.update(soil)
 func _process(_dt):
 	bank.frame(w)
+	apron.frame(w)
 	site_edges.frame(w)
 	glasshouse.frame(w)
 	orchard.frame(w)
@@ -348,6 +354,7 @@ func _exit_tree():
 		sidewalk.clear()
 		crops.clear()
 		bank.clear()
+		apron.clear()
 		site_edges.clear()
 		glasshouse.clear()
 		orchard.clear()

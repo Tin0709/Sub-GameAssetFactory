@@ -194,6 +194,167 @@ bool behind_crown(vec3 site,vec3 hero_at,mat3 camera_axes,vec2 pixel,float stren
                 band=max(band,outer);
                 float core=central*smoothstep(.65,1.43,back)*spread;
                 band=min(band,base_cut+(1.-core)*2.51-.15);
+                if(cp16_window>=94){
+                    // Trim the crown as a single unit when it would otherwise
+                    // leave disjoint leaf planes in the air. The swept line
+                    // follows the centre of the trunk, not a hole in screen UV.
+                    float stem_margin=abs(drift-.14*lead.x);
+                    float behind=smoothstep(.19,1.45,back);
+                    float intersects=behind*(1.-smoothstep(h-.37,h+1.17,back));
+                    float near_line=1.-smoothstep(.13,.99,stem_margin);
+                    float section=intersects*near_line;
+                    float foot_cut=ankle-.43;
+                    float outside=abs(site.x-root.x)+abs(site.z-root.z);
+                    float sweep=max(.0,foot_cut*.32)+min(1.7,outside*.42);
+                    float trim_height=min(5.6,sweep)-6.3*(1.-section);
+                    if(cp16_window>=97){
+                        // The whole branch follows its root. At a crossing
+                        // remove sprays from the tips inwards, then the trunk.
+                        float depth_limit=smoothstep(.15,1.5,back)*(1.-smoothstep(h-.40,h+1.,back));
+                        float height_range=clamp(foot_cut/tree_height,0.,1.);
+                        float spread_x=clamp(outside/tree_height,0.,.5);
+                        float radius=.14+smoothstep(2.,6.,back)*.39;
+                        float fold_line=1.-smoothstep(.43+radius,1.34+radius,stem_margin);
+                        float center_clear=depth_limit*fold_line;
+                        float layer_cut=.88-.25*height_range-.24*spread_x;
+                        float strip=6.*(layer_cut-center_clear);
+                        band=min(band,strip);
+                        if(cp16_window>=98 && cp16_window<104){
+                            // Keep a short diagonal veil on both edges of a
+                            // dense trail without carving a continuous loop.
+                            float pinch=1.-smoothstep(.38,1.25,back);
+                            float guard=smoothstep(.16,.99,abs(drift));
+                            float lateral_keep=guard*pinch;
+                            float arch=1.-smoothstep(.37,1.57,back-h);
+                            float side_limit=flank-1.17-.52*shade;
+                            float cover=max(side_limit, -q.y-1.73-.52*shade);
+                            float shiftback=(1.-arch)*4.1+(1.-smoothstep(.68,2.16,back))*2.3;
+                            float part=cover+.34*sign(drift)*q.x+shiftback+.65*serration;
+                            band=min(band,part);
+                            float corner=max(abs(q.x)-.75,q.y-.62);
+                            band=max(band,corner-5.22*(1.-lateral_keep));
+                        }
+                    }else if(cp16_window==94){
+                        band=min(band,-trim_height);
+                    }else{
+                        // Where the trunk crosses Jade's spine, hide shoots by
+                        // branch height even if the crown is high on screen.
+                        float verge=1.-smoothstep(.28,1.32,stem_margin);
+                        float clear_top=intersects*verge;
+                        float branch_height=clamp(ankle/tree_height,0.,1.);
+                        float angle=clamp(outside/tree_height,.0,.32);
+                        float slice=1.03-.53*branch_height-.37*angle;
+                        float peel=4.1*(slice-clear_top-.085);
+                        band=min(band,peel);
+                        if(cp16_window==96){
+                            // Give a deep forest two routes around a diagonal
+                            // aperture. One side may keep leaves below Jade.
+                            float layer=smoothstep(.64,1.,cp16_understory);
+                            float off_centre=(1.-smoothstep(1.37,2.87,stem_margin))*layer;
+                            float raise=intersects*off_centre;
+                            float accent=.49-.33*raise+.27*side;
+                            float cap=smoothstep(.11,.91,raise);
+                            float serrate=serration*.55;
+                            band=min(band,max(-q.y+accent,2.9-cap*4.2+flank*.27+serrate));
+                        }
+                    }
+                }
+            }
+            if(cp16_window>=99){
+                // A single tree on a lawn has daylight around it. Preserve the
+                // stem up to the lowest visible foliage and peel the apex
+                // towards one shoulder. Camera clearance still wins at Jade.
+                float light_stand=1.-smoothstep(.27,.77,cp16_understory);
+                float reach=smoothstep(.61,1.74,back)*(1.-smoothstep(h+.11,h+1.69,back));
+                float width_slope=abs(drift-.13*lead.x);
+                float swept=1.-smoothstep(.48,2.18,width_slope);
+                float near_root=reach*swept;
+                float slant=clamp(drift*.34,-.68,.68);
+                float base_line=-q.y-.84+.26*serration;
+                float shoulder_line=base_line+slant*q.x-.12*abs(q.x);
+                float crown_fall=clamp((site.y-root.y)/tree_height,0.,1.);
+                float feather=smoothstep(.2,.89,crown_fall);
+                float open_lane=max(0.,width_slope-.62);
+                float opening_limit=shoulder_line+open_lane*(1.26+2.*feather);
+                float banked=1.-smoothstep(.10,1.12,abs(drift));
+                if(cp16_window>=104){
+                    // A near stem directly on the line of sight cannot
+                    // hold its bottom sprays. Roll it back like dense wood.
+                    float left_below=smoothstep(.57,.87,back/max(h,.1));
+                    if(cp16_window>=106)left_below=smoothstep(.39,.51,back/max(h,.1));
+                    float retain=left_below*light_stand;
+                    float outside_tip=abs(q.x-drift)/max(1.12,.16*tree_height);
+                    float tipped=smoothstep(.53,1.14,outside_tip);
+                    float apron=opening_limit+(1.-near_root)*1.99;
+                    float slim=max(.0,1.-1.09*width_slope)*near_root;
+                    float veil=apron-.55*tipped*slim;
+                    if(cp16_window==107){
+                        float neck=abs(q.x-drift)/max(.73,.149*tree_height);
+                        float sweep_tip=smoothstep(.41,.79,neck);
+                        veil=apron+(.16-.97*sweep_tip)*slim;
+                    }
+                    if(cp16_window==105){
+                        float fringe=1.-smoothstep(.44,.84,cp16_understory);
+                        float side_shoot=smoothstep(.62,.98,abs(drift));
+                        float swale=1.-smoothstep(.22,1.,near_root);
+                        retain=max(retain,fringe*side_shoot*swale);
+                        veil=apron-.29*tipped*slim;
+                    }
+                    band=mix(band,veil,retain);
+                }else if(cp16_window==99){
+                    band=mix(band,opening_limit+(1.-near_root)*1.99,light_stand);
+                }else if(cp16_window==100){
+                    // Keep a broken, honeycomb edge through isolated foliage.
+                    // Avoid revealing a dark mass at the height of the head.
+                    float far_branch=1.-smoothstep(.33,1.,crown_fall);
+                    float density=mix(.20,.48,far_branch);
+                    float thin=1.-smoothstep(.72,1.55,length(before));
+                    float window_alpha=1.-density*smoothstep(.09,.95,limb);
+                    float cone=1.-smoothstep(-.47,1.42,opening_limit);
+                    float ghost=max(thin,window_alpha*near_root*cone);
+                    float safety=1.-smoothstep(.68,1.19,length(q));
+                    float defuse=1.-smoothstep(-.26,.32,band);
+                    float fade=mix(defuse,max(ghost,safety),light_stand);
+                    return front*fade>leaf_screen(pixel);
+                }else if(cp16_window>=102){
+                    // Roll a V-shaped opening down to the shoulder on an
+                    // isolated tree. Keep the bark up to its actual section
+                    // and return the shoots on the outside of the bend first.
+                    float crown_span=max(.69,.165*tree_height);
+                    float tip_distance=abs(lateral-drift)/crown_span;
+                    float wide=smoothstep(.12,.71,tip_distance);
+                    float lip=.54+.14*wide;
+                    float eye_line=-q.y-lip+serration*.41;
+                    float cheek=abs(q.x)-.98+.24*clamp(drift*q.x,-1.,1.);
+                    float daylight=1.82*smoothstep(.13,1.94,open_lane);
+                    float veil=eye_line+.45*cheek+1.14*daylight;
+                    if(cp16_window==103){
+                        float shell_width=max(.04,.14*tree_height);
+                        float reach_x=abs(q.x)-.94-.06*feather;
+                        float fringe=smoothstep(.36,.92,tip_distance);
+                        float backing=1.-smoothstep(.61,1.24,abs(q.x-drift)/shell_width);
+                        float top_line=-along-.76-.37*fringe+.28*serration;
+                        float crownwall=reach_x-.11*q.y+.38*daylight;
+                        float lower=top_line+daylight+.11*backing;
+                        veil=max(lower,min(crownwall,lower+.85));
+                    }
+                    float gate_keep=.73*smoothstep(0.,.6,back)*smoothstep(0.,1.16,h+1.12-back);
+                    float sloped=veil+3.8*max(0.,.72-gate_keep)+.63*(1.-near_root);
+                    float which=smoothstep(.07,.89,light_stand);
+                    float grain_mix=mix(band,sloped,which);
+                    float wipe=1.-smoothstep(-.155,.23,grain_mix);
+                    float safety=1.-smoothstep(.53,.81,length(q));
+                    return front*max(wipe,safety)>leaf_screen(pixel);
+                }else{
+                    // Uncover the tips from bottom to top as the player exits.
+                    float limiter=.67*feather+.27*min(abs(q.x-drift),1.);
+                    float growth=2.78*open_lane+.8*(1.-near_root);
+                    float loose=base_line+growth-limiter+.12*(1.-banked);
+                    float spill=loose+.23*clamp(drift*q.x,-1.,1.);
+                    float screen_blend=1.-smoothstep(-.29,.41,mix(band,spill,light_stand));
+                    float buffer=1.-smoothstep(.61,.99,length(q));
+                    return front*max(buffer,screen_blend)>leaf_screen(pixel);
+                }
             }
             float ribbon=1.-smoothstep(-.12,.14,band);
             float close=1.-smoothstep(.47,.83,length(before));
