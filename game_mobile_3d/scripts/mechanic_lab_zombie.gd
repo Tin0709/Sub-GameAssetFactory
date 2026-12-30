@@ -948,6 +948,11 @@ func _step_actor(delta: float) -> void:
 		pushed = not _knockback.is_zero_approx()
 		travel = _integrate_knockback(delta)
 	if controlled_time > 0.000001:
+		# A survivor pushed into the next rank can be released before
+		# that rank moves. Keep breathing until a retry really advances.
+		if _blast_restart_left == BLAST_RESTART_TIME and not pushed and is_on_floor() \
+				and _target_aggressive and _living_state(current_clip) == IDLE:
+			_standing_while_blocked = true
 		var pursuit := _chase_velocity(controlled_time, in_lab, sample_ai, position_now, current_clip)
 		if _blast_restart_left > 0.0 and _living_state(current_clip) != STAGGER:
 			# Integrate the speed ramp over the unlocked part of this tick.
@@ -3194,6 +3199,9 @@ func _update_stalled_gait(delta: float, was_grounded: bool, travel := Vector3.ZE
 	var on_wall := is_on_wall()
 	var planar_speed_squared := Vector2(motion.x, motion.z).length_squared()
 	var clear_stride := not on_wall and planar_speed_squared >= STALLED_GAIT_CLEAR_SPEED_SQUARED
+	if _blast_restart_left > 0.0 and not on_wall and motion.dot(travel) > 0.0:
+		# The first free step of the acceleration ramp can be below 0.5 m/s.
+		clear_stride = true
 	var moving := not _skipped_blocked_step and (clear_stride
 		or point.distance_squared_to(_stalled_gait_anchor) >= STALLED_GAIT_TRAVEL_SQUARED)
 	if moving and on_wall:
