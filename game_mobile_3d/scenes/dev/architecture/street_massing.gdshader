@@ -38,6 +38,7 @@ uniform bool preserve_shadows=false;
 #include "res://materials/world_map_clouds.gdshaderinc"
 #include "res://materials/world_map_player_contact.gdshaderinc"
 #include "res://materials/street_paving.gdshaderinc"
+#include "res://scripts/landscape_light/porch.gdshaderinc"
 #endif
 varying vec3 world;
 varying vec3 n;
@@ -264,5 +265,14 @@ void fragment(){
 	if(stone_sky>0. && world.y<.12 && n.y>.5){
 		EMISSION+=reflected_paving(ALBEDO);
 	}
+#ifdef GAF_STREET_DAYLIGHT
+	// Recess pavement at posts, sign feet and hydrants. Sample after the
+	// spill so the diffuse night contribution also respects the footing.
+	if(cp16_anchor && cp16_contact_area.z>0. && !IN_SHADOW_PASS && n.y>.98 && abs(world.y)<.18){
+		float shade=creek_porch_contact(world);
+		ALBEDO*=1.-shade*.53;
+		EMISSION*=1.-shade*.38;
+	}
+#endif
 	ROUGHNESS=1.;
 }
