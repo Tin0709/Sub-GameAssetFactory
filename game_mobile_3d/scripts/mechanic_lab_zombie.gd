@@ -3044,7 +3044,9 @@ func _chase_velocity(delta: float, in_lab: bool, sample_ai: bool,
 		var travel := direction * minf(_chase_speed, (distance - stop_distance) / delta)
 		if grounded_lab_approach:
 			travel = _limit_lab_pursuit_to_floor(travel, delta)
-			if returning and _target_visible:
+			# Ending a flank beyond sight still requires a turn toward the
+			# last sighting. Keep the short pivot stride until facing catches up.
+			if returning:
 				travel = _peer_return_velocity(travel, turning)
 		if travel.is_zero_approx():
 			_play_loop(IDLE)

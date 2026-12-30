@@ -34,7 +34,12 @@ func exercise(actions: bool) -> void:
 		actor._play_loop(actor.IDLE)
 		actor.investigate_shot(base, Engine.get_physics_frames())
 		for i in 8: await physics_frame
-		for angle in [180.0, -140.0, 50.0, 0.0]:
+		for angle in [180.0, -140.0, 50.0, 0.0, -180.0]:
+			# Leave sight on the final flank step. The last known position
+			# stays straight ahead even as the player moves to the side.
+			var lost: bool = angle == -180.0
+			if lost:
+				lab.player.global_position = base + Vector3.RIGHT * 32.0
 			actor.rotation.y = PI + deg_to_rad(angle)
 			actor._peer_flank = angle != 0.0
 			actor._chase_detour = actor.global_position if actor._peer_flank else Vector3.INF
@@ -45,6 +50,8 @@ func exercise(actions: bool) -> void:
 			var abrupt := 0.0
 			for tick in 9:
 				await physics_frame
+				if lost and (actor._target_visible or not actor._target_aggressive or absf(actor.get_real_velocity().x) > 0.005):
+					failures.append(["last sighting", actions, kind, tick])
 				var speed: float = -actor.get_real_velocity().z / actor._chase_speed
 				if tick > 0:
 					abrupt = maxf(abrupt, absf(speed - speeds[-1]))
@@ -58,6 +65,7 @@ func exercise(actions: bool) -> void:
 				failures.append(["stride", actions, kind, angle])
 			if (absf(angle) > 120 and speeds[0] > 0.24) or (absf(angle) < 60 and speeds[0] < 0.99):
 				failures.append(["turn", actions, kind, angle])
+		lab.player.global_position = base
 		actor.queue_free()
 		await physics_frame
 	lab.free()
