@@ -57,11 +57,14 @@ func run():
 		var moss_contact := false
 		var peak := [0.0, 0.0, 0.0]
 		var speed := [0.0, 0.0, 0.0]
+		var last_height := [0.0, 0.0, 0.0]
 		for tick in (60 if sweep else 30):
 			await physics_frame
 			for i in 3:
 				var bodies: Dictionary = victims[i].ragdoll.bodies
 				if not bodies.has("Head"): continue
+				# Resting corpses release their physics bodies before one second.
+				last_height[i] = bodies.Chest.global_position.y
 				if i == 2 and victims[i]._moss_count == 1 and victims[i]._moss_planes[1].w == -1.0 and victims[i]._moss_floor_active:
 					moss_contact = true
 				speed[i] = maxf(speed[i], bodies.Chest.linear_velocity.length())
@@ -79,7 +82,7 @@ func run():
 		for i in 3:
 			if peak[i] > 0.04 or speed[i] < 2.0 or speed[i] > 12.0:
 				failures += 1
-			if sweep and victims[i].ragdoll.bodies.Chest.global_position.y > 0.8:
+			if sweep and last_height[i] > 0.8:
 				high_chests += 1
 			victims[i].queue_free()
 		await physics_frame
