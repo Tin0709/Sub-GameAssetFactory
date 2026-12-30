@@ -55,13 +55,15 @@ func build(world):
 	if compact:
 		var flags="#define CP14_EDGE\n"
 		var tiles=world.mat.get_shader_parameter("soil_tiles")
-		if tiles and tiles.get_layers()>8:flags+="#define CP14_SOIL\n"
+		var shared_soil=tiles and tiles.get_layers()>12
+		if shared_soil:flags+="#define CP14_SOIL\n"
 		var variant=Shader.new()
 		variant.code=flags+shader.shader.code
 		shader.shader=variant
-		if tiles and tiles.get_layers()>8:
+		if shared_soil:
 			shader.set_shader_parameter("soil_tiles",tiles)
 			shader.set_shader_parameter("soil_scale",world.mat.get_shader_parameter("soil_scale"))
+			shader.set_shader_parameter("soil_alt",world.mat.get_shader_parameter("soil_alt"))
 	shader.set_shader_parameter("ink",world.mat.get_shader_parameter("fleck"))
 	shader.set_shader_parameter("haze_field",world.flora.canopy_mat.get_shader_parameter("fleck"))
 	var firs=ShaderMaterial.new()
