@@ -60,6 +60,13 @@ const RIDGE_ITEMS={
 	"Ridge-7":"creek.fort_chest/blocks",
 }
 
+const HEIR_ITEMS={
+	"SF-01":"creek.model_sloop/pond",
+	"SF-02":"creek.linen_bin/fold",
+	"SF-03":"creek.cine_reels/cine",
+	"SF-10":"creek.pie_board/bake",
+}
+
 func go():
 	directory="user://cp14_catalog_%d_%d"%[OS.get_process_id(),Time.get_ticks_usec()]
 	if DirAccess.make_dir_absolute(directory)!=OK:
@@ -85,6 +92,7 @@ func go():
 	if "--elm" in OS.get_cmdline_user_args():trips.append_array(ELM_ITEMS.keys())
 	if "--park" in OS.get_cmdline_user_args():trips.append_array(PARK_ITEMS.keys())
 	if "--ridge" in OS.get_cmdline_user_args():trips.append_array(RIDGE_ITEMS.keys())
+	if "--heritage" in OS.get_cmdline_user_args():trips.append_array(HEIR_ITEMS.keys())
 	for id in trips:
 		if not await trip(id,entries):break
 	if errors==0 and "--audit-uids" in OS.get_cmdline_user_args():await audit_uids(entries)
@@ -141,13 +149,13 @@ func trip(id,entries):
 	verify(panel.r.place==key and panel.r.uid.begins_with(key+"/"),"UID "+id)
 	verify(panel.choices.size()>0 and panel.choices.all(func(uid):return uid.begins_with(key+"/")),"Scope "+id)
 	var uid=panel.r.uid
-	if id in ["Ridge-1","Ridge-2","Ridge-4","Ridge-7","Park-1","Six-2","Six-4","Laurel-4","Elm-0","Elm-3","Elm-5","Elm-8"]:
+	if id in ["SF-01","SF-03","SF-10","Ridge-1","Ridge-2","Ridge-4","Ridge-7","Park-1","Six-2","Six-4","Laurel-4","Elm-0","Elm-3","Elm-5","Elm-8"]:
 		for part in ["plate","mug","chair"]:
 			verify(key+"/creek."+part+"/seat-c" in panel.catalog.items,"Third place "+part)
-	if id=="Six-4":
+	if id in ["Six-4","SF-10"]:
 		for part in ["plate","mug","chair"]:
 			verify(key+"/creek."+part+"/seat-d" in panel.catalog.items,"Fourth place "+part)
-	var fit=LAUREL_ITEMS.get(id,ELM_ITEMS.get(id,PARK_ITEMS.get(id,RIDGE_ITEMS.get(id,""))))
+	var fit=LAUREL_ITEMS.get(id,ELM_ITEMS.get(id,PARK_ITEMS.get(id,RIDGE_ITEMS.get(id,HEIR_ITEMS.get(id,"")))))
 	if not fit.is_empty():
 		uid=key+"/"+fit
 		if not verify(uid in panel.choices,"Missing "+uid):return false
