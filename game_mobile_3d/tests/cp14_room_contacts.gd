@@ -105,7 +105,7 @@ func check_openings(b,id,mesh):
 	var problems={}
 	for row in mesh:
 		var name=row[0]
-		if name.get_slice("/",0) not in ["bed","wardrobe","chest","mirror","sofa","table","finley_piano","planter","bolt","fridge","chair","laundry","lending_case","console_radio","dye_horse","seed_press","changing_bench","art_bins","dress_form","toolbox","pool_basket","canning","rail_table","seed_frame","fabric_shop","fair_chest","dog_cot","sand_bench","flower_wrap","quilt_ladder","grill_cart","ticket_case","chalk_desk","plant_press","weather_desk"]:continue
+		if name.get_slice("/",0) not in ["bed","wardrobe","chest","mirror","sofa","table","finley_piano","planter","bolt","fridge","chair","laundry","lending_case","console_radio","dye_horse","seed_press","changing_bench","art_bins","dress_form","toolbox","pool_basket","canning","rail_table","seed_frame","fabric_shop","fair_chest","dog_cot","sand_bench","flower_wrap","quilt_ladder","grill_cart","ticket_case","chalk_desk","plant_press","weather_desk","sample_rack","music_case","fruit_scale","yarn_reel","honey_counter","glass_case","field_pack","fort_chest"]:continue
 		var part=row[1]
 		if part.end.y<.15:continue
 		opening_checks+=1
