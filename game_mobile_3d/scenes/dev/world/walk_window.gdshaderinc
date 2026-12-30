@@ -168,6 +168,101 @@ bool behind_crown(vec3 site,vec3 hero_at,mat3 camera_axes,vec2 pixel,float stren
                 thick=max(opening2,smoothstep(.39,1.07,amount));
             }
             branch_pass=mix(branch_pass,max(centre,thick),stand);
+        }else if(cp16_window>=79){
+            // Protect a continuous strip to the next step. Open only
+            // intersecting branches, not the whole tree as its trunk
+            // passes through the eye line. The intact crown still casts.
+            float crosswise=abs(q.x);
+            float crown_depth=smoothstep(1.8,8.,foot.z);
+            float shade=stand*crown_depth;
+            float lobe=cp16_cluster(floor(anchor*vec2(1.85,2.6)));
+            float frond=cp16_cluster(floor(anchor*vec2(5.6,6.7)));
+            float serration=(lobe-.5)*.39+(frond-.5)*.14;
+            float branch=clamp(sign(drift)*q.x*.095,-.16,.16);
+            float upper=smoothstep(.06,1.72,q.y);
+            float width=.99+.58*shade-.25*upper;
+            float rear=.88+.54*shade;
+            float tip=.81+.26*shade;
+            float wall=max(crosswise+branch-width,max(q.y-tip,-q.y-rear));
+            float diagonal=.76*crosswise+.57*abs(q.y)-(.865+.37*shade);
+            float band=max(wall,diagonal)+serration;
+            if(cp16_window==80){
+                // Where the trunk crosses the walker let the aperture
+                // move up the crown gradually. Keep the flanks to the
+                // sides and bottom of frame as depth cues.
+                float overlap_x=1.-smoothstep(.0,1.54,abs(drift-.2*lead.x));
+                float presence=smoothstep(.0,1.69,back)*smoothstep(-.43,1.52,h-back);
+                float lift=presence*overlap_x*smoothstep(-1.8,1.5,q.y);
+                float expose=lift*(.57+.69*shade);
+                band=max(wall,diagonal)-expose+serration;
+            }
+            if(cp16_window==81 || cp16_window==82){
+                // Sweep *up* through an intervening crown, from the
+                // walker's silhouette. A keyhole with its lid removed
+                // admits a view of the path beyond the walker.
+                float root_z=dot(root.xz-hero_at.xz,normalize(vec2(camera_axes[0].z,camera_axes[2].z)+vec2(.0001)));
+                float saw=.4*(lobe-.5)+.058*(rank-.5);
+                float low_edge=.90+.35*shade;
+                float growth=clamp((q.y+.66)*.29,0.,1.);
+                float flank=abs(q.x+.19*clamp(drift,-1.,1.))+.13*side;
+                float cone=flank-(.97+.66*shade+growth*(1.06+.34*shade));
+                float remove=max(cone,-q.y-low_edge+.07*side);
+                float dismiss=smoothstep(-.11,1.24,root_z)*smoothstep(-.35,.6,back);
+                if(cp16_window==82){
+                    // Keep light entering from above even within a dense
+                    // stand. A few clumps reach up from the near edge.
+                    float bleed=smoothstep(1.,4.,q.y);
+                    remove=max(cone-.34*growth,-q.y-.76-.51*shade+.123*side);
+                    remove+=.49*bleed*smoothstep(1.4,3.,abs(drift));
+                }
+                band=mix(band,min(band,remove+saw),dismiss);
+            }
+            if(cp16_window>=83){
+                // Open a hillside towards the trail. Once a stem lines up
+                // with the walker, trim its tallest sprays first. Avoid a
+                // ring or two horns in the silhouette of an isolated tree.
+                float xgap=abs(drift-.19*lead.x);
+                float sun_gap=smoothstep(-.03,.83,back)*smoothstep(-1.44,1.51,h-back);
+                float align=sun_gap*(1.-smoothstep(.0,2.47+.36*shade,xgap));
+                float away=clamp(-q.x*sign(drift),-.82,.82);
+                float height_mask= q.y+.90+.31*shade+.08*away;
+                float flank=abs(q.x)+.17*side;
+                float reach_up=clamp((q.y+.83)*.52,.0,1.8);
+                float shoulder=1.21+.76*shade+reach_up*(.77+.4*shade);
+                float gate_side=flank-shoulder;
+                // Feather as the standing trunk shifts relative to the
+                // path. The last two rows protect the shape underfoot.
+                float trim=max(gate_side,-height_mask);
+                float slant=.28*flank-.12+.105*side;
+                float crown_base=-height_mask+slant;
+                float tipping=1.-align;
+                float retreat=mix(0.,6.6,tipping*tipping);
+                float crown_face=crown_base+retreat;
+                if(cp16_window==84){
+                    // Reveal an oblique cut following the shoulder on the
+                    // side nearer the trail, including the far tips.
+                    float lean=clamp(drift*.45,-.83,.83)*q.x;
+                    crown_face=-height_mask+.12*flank+.33*lean+.24+retreat;
+                    trim=max(gate_side-.19,-height_mask+.085*side);
+                }
+                if(cp16_window==85){
+                    float tilt=clamp(drift*.47,-.65,.65);
+                    float climb=.36*flank+.11*abs(q.x)+tilt*q.x;
+                    float taper=clamp(.28*abs(q.x)+.28*shade,.11,.8);
+                    // Spare the low row of leaf clumps. Eliminate the
+                    // thin freestanding spars at the sides of a crown.
+                    float base_y=.65+.37*shade;
+                    float shear=clamp(climb,-.32,.53)-taper*max(0.,abs(q.x)-1.41);
+                    trim=max(gate_side-.1,-q.y-base_y+.25*shear);
+                    crown_face=-q.y-base_y+shear+retreat;
+                    band+=.16*max(0.,-q.y);
+                }
+                float opened=min(trim,crown_face);
+                band=min(band,mix(5.,opened,smoothstep(-.65,.56,back))+serration);
+            }
+            float ribbon=1.-smoothstep(-.12,.14,band);
+            float close=1.-smoothstep(.47,.83,length(before));
+            branch_pass=max(close,ribbon);
         }else if(cp16_window==74){
             float reach=clamp(.164*tree_height,.85,2.03);
             float sight=1.-smoothstep(h+.32*reach,h+1.04*reach,back);

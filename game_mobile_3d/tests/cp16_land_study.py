@@ -665,6 +665,181 @@ def fracture(y, trial):
     return target.astype('f')
 
 
+def _pit_study(y, trial, out, baseline):
+    """Re-cut only the dry pit on a verified Ridge proof. An export of
+    Grove.outcrops and the active survey supply world-space keepouts.
+    """
+    import hashlib
+    import json
+
+    raw = (out/'ridge16.bin').read_bytes()
+    assert raw[:32] == hashlib.sha256(baseline).digest()
+    assert raw[32:64] == hashlib.sha256(raw[64:]).digest()
+    _, offset = read(raw, 64)
+    levels, _ = read(raw, offset)
+    bed = np.frombuffer(levels, '<f4').reshape(y.shape)
+    stone = np.isin(land.material, [5, 15])
+    pit = stone & (land.pit_dist < 56.) & (land.z < 232.)
+    dry = stone & ~land.plot & ~land.drive & ~land.garden & ~land.wet
+    dry &= np.isnan(land.deck) & np.isnan(land.supports) & (land.crop_index == 0)
+    dry &= (land.lane == 0) & (land.quarry_floor > 4.)
+    dry[[0, -1], :] = dry[:, [0, -1]] = False
+    free = pit & ndi.minimum_filter(dry, 5) & (land.shore > 3.)
+    free &= land.distance(land.plot) > 5.
+    if trial == 'cutbank':
+        # The north and west quarry faces were blasted. The southern
+        # apron and the partially wooded east rim weathered in place.
+        # Keep the original broken shelves outside this worked seam.
+        margin = 41. + 5.*np.sin(.069*land.x + .052*land.z)
+        southern = 191. + 6.*np.cos(.113*land.x) + 4.*np.sin(.19*land.x)
+        free &= (land.z < southern) & ((land.pit_dist < margin) | (land.x < 1096.))
+        trial = 'landing'
+
+    # Allow for the offset second stone foot and all four rotations.
+    # Protect the walk mesh corners as well as the original planting level.
+    locked = ~dry | (land.shore <= 2.)
+    rocks = json.loads((out/'ridge_rocks.json').read_text(encoding='utf-8-sig'))
+    assert rocks
+    for x, z in rocks:
+        j, i = int(z-land.Z0), int(x-land.X0)
+        locked[max(0, j-1):j+2, max(0, i-1):i+2] = True
+    for p in json.loads((out/'vantage20.json').read_text(encoding='utf-8-sig'))['cells']:
+        locked[int(p['z']-land.Z0), int(p['x']-land.X0)] = True
+    free &= ~ndi.maximum_filter(locked, 3)
+    low, high = _extrema(bed)
+    free &= ~ndi.binary_dilation(low | high)
+    # One-block risers need dry rock on both sides and room for a bypass.
+    wall = free & (land.shore > 4.) & (land.distance(land.lane != 0) > 3.5)
+    rows, cols = np.where(free)
+    roi = np.s_[rows.min()-5:rows.max()+6, cols.min()-5:cols.max()+6]
+    result = bed.copy()
+    result[roi] = _pit_benches(y[roi], bed[roi], free[roi], wall[roi], trial)
+
+    assert not np.any((result != bed) & ~free)
+    protected = land.corners(locked.astype('f')) > 0
+    assert np.array_equal(land.corners(result)[protected], land.corners(bed)[protected])
+    assert np.max(abs(result-bed)) <= .5 and np.max(abs(result-y)[pit]) <= 1.5
+    assert (2*result == np.rint(2*result)).all()
+    # Every new one-block edge must preserve a bypass. Check again against
+    # CP14 in case a change removed the bypass of an earlier Ridge step.
+    assert not _unsafe_steps(bed, result, wall).any()
+    assert not _unsafe_steps(y, result, np.ones_like(wall)).any()
+    basin, peak = _extrema(result)
+    assert not np.any((basin & ~low) | (peak & ~high))
+    assert not np.any(_lone_cells(result) & ~_lone_cells(bed))
+    hits = [np.count_nonzero(_runs(h) & pit) for h in (bed, result)]
+    assert hits[1] < hits[0]
+    print(trial, 'vs ridge', np.count_nonzero(result != bed), 'repeat cells', *hits)
+    return result
+
+
+def _lone_cells(h):
+    return np.logical_and.reduce([h != np.roll(h, d, axis) for axis in (0, 1) for d in (-1, 1)])
+
+
+def _pit_benches(source, bed, free, wall, trial):
+    """Join narrow treads into staggered slabs, then settle the perimeter."""
+    target = bed.copy()
+    low, high = _extrema(bed)
+    isolated = _lone_cells(bed)
+    cross = ndi.generate_binary_structure(2, 1)
+    vicinity = ndi.maximum_filter(free, 7)
+    rng = np.random.default_rng(161701)
+    z, x = np.indices(bed.shape)
+
+    def field(size):
+        g = ndi.gaussian_filter(rng.standard_normal(bed.shape, dtype='f'), size)
+        return g/g.std()
+
+    # The broad trial favours shared levels on the high and low sides of a
+    # fault. The fitted trial takes the height of each short bench instead.
+    slab = np.tanh(.95*field((2.2, 4.8))+.80*field((4.4, 2.3)))
+    goal = bed+.4*slab
+    if trial == 'landing':
+        goal = np.rint(.5*bed+.5*ndi.gaussian_filter(bed, 1.5)+.58*slab)
+
+    def score(v, neighbours, corners):
+        n, s, w, e = [v == h for h in neighbours]
+        joined = n.astype('f')+s+w+e
+        straight = (n & s).astype('f')+(w & e)
+        blocks = sum((a & b & (v == c)).astype('f')
+                     for a, b, c in zip((n, n, s, s), (w, e, w, e), corners))
+        return .60*joined+.44*blocks+.36*straight-.72*(v-goal)**2
+
+    # Start the broader trial by pairing the teeth of diagonal runs.
+    # A one-cell tip can move only if two neighbours pick it up.
+    serrated = _runs(bed) if trial == 'landing' else None
+    for phase in range(-9 if trial == 'landing' else 0, 21):
+        p = target.copy()
+        if phase < 6 and trial == 'facing':
+            # Choose disjoint two- and three-metre sections of a bench.
+            # Change the grid origin and span on each pass.
+            depth, width = [(3, 2), (2, 3), (2, 2)][phase % 3]
+            starts = (z % (depth+1) == rng.integers(depth+1)) & (x % (width+1) == rng.integers(width+1))
+            offsets = [(a, b) for a in range(depth) for b in range(width)]
+
+            def patch(v):
+                return np.stack([np.roll(v, (-a, -b), (0, 1)) for a, b in offsets])
+
+            h = patch(target)
+            level = .5*np.rint(h.mean(axis=0)*2+.27*slab)
+            spread = np.ptp(h, axis=0)
+            valid = patch(free) & (abs(patch(bed)-level) <= .5) & (abs(patch(source)-level) <= 1.5)
+            cells = np.where(starts & (spread > 0.) & (spread <= 1.) & (valid | (h == level)).all(axis=0))
+            for a, b in offsets:
+                p[cells[0]+a, cells[1]+b] = level[cells]
+        else:
+            # Sparse proposals leave room at the ends of a new one-metre
+            # face. Alternate the four tile parities to avoid a quilt.
+            batch = rng.random(bed.shape) < (.29 if phase < 0 else .21 if phase < 12 else .40 if phase < 17 else .78)
+            if phase < 0:
+                batch &= serrated
+            for parity in rng.permutation(4):
+                sides = [np.roll(p, d, axis) for axis in (0, 1) for d in (1, -1)]
+                corners = [np.roll(a, d, axis=1) for a in sides[:2] for d in (1, -1)]
+                v = p.copy()
+                current = score(v, sides, corners)
+                active = batch & free & ((x % 2+2*(z % 2)) == parity)
+                for shift in [.5, -.5]:
+                    nxt = v+shift
+                    gain = score(nxt, sides, corners)
+                    if phase < 0:
+                        take = active & (np.sum([v == a for a in sides], axis=0) == 1)
+                        take &= np.sum([nxt == a for a in sides], axis=0) >= 2
+                    elif phase < 6:
+                        take = active & (abs(nxt-goal) < abs(v-goal))
+                    else:
+                        take = active & (gain > current+.02)
+                    take &= (abs(nxt-bed) <= .5) & (abs(nxt-source) <= 1.5)
+                    take &= np.logical_or.reduce([nxt == a for a in sides])
+                    for a in sides:
+                        take &= abs(nxt-a) <= np.maximum(abs(v-a), 1.)
+                    p[take] = nxt[take]
+                    current[take] = gain[take]
+
+        for _ in range(28):
+            changed = p != target
+            fail = _unsafe_steps(bed, p, wall)
+            if not fail.any():
+                fail = _unsafe_steps(source, p, np.ones_like(wall)) & vicinity
+            if not fail.any():
+                fail = ndi.maximum_filter(_lone_cells(p) & ~isolated, footprint=cross)
+            if not fail.any():
+                basin, peak = _extrema(p)
+                fail = ndi.maximum_filter((basin & ~low) | (peak & ~high), 3)
+            if not fail.any():
+                target = p
+                break
+            if not (fail & changed).any():
+                # A previously valid seat lost its route. Undo just this
+                # pass in the neighbourhood, or skip the pass entirely.
+                fail = ndi.maximum_filter(fail, 7)
+                if not (fail & changed).any():
+                    break
+            p[fail] = target[fail]
+    return target
+
+
 def main(out, trials):
     original = land.y
     baseline = (land.ROOT/'land.bin').read_bytes()
@@ -674,12 +849,15 @@ def main(out, trials):
     assert land.ROOT.parents[3] not in [out,*out.parents]
     out.mkdir(parents=True,exist_ok=True)
     for trial in trials:
-        land.y = candidate = fracture(original,trial)
+        if trial in ('facing', 'landing', 'cutbank'):
+            land.y = candidate = _pit_study(original, trial, out, baseline)
+        else:
+            land.y = candidate = fracture(original,trial)
         data = land.encode()
         atlas, offset = read(data,0)
         pixels,_ = read(data,offset)
         assert atlas[::3] == mat[::3] and pixels == candidate.tobytes()
-        if trial in ('folds', 'ridge'):
+        if trial in ('folds', 'ridge', 'cutbank'):
             # Same F8 header as outcrop. Create only this new proof and
             # never replace a prior capture or open a temporary archive.
             import hashlib
@@ -703,7 +881,7 @@ def main(out, trials):
             print(file.name,len(data),'modified',np.count_nonzero(candidate-original),'peak',float(np.abs(candidate-original).max()))
             continue
         file = out/('strata_'+trial+'.zip')
-        with zipfile.ZipFile(file,'x' if trial in ('crag','arable','swale','chalk','vale','till','crofts') else 'w',compression=zipfile.ZIP_STORED) as z:
+        with zipfile.ZipFile(file,'x' if trial in ('crag','arable','swale','chalk','vale','till','crofts','facing','landing') else 'w',compression=zipfile.ZIP_STORED) as z:
             z.writestr('scenes/dev/world/cp14/land.bin',data)
         print(file.name,len(data),'modified',np.count_nonzero(candidate-original),'peak',float(np.abs(candidate-original).max()))
     land.y=original
@@ -712,6 +890,6 @@ def main(out, trials):
 if __name__ == '__main__':
     p=argparse.ArgumentParser(description=__doc__)
     p.add_argument('out',type=Path)
-    p.add_argument('--trials',choices=['fold','shelf','seam','ledge','benches','scarp','spur','outcrop','crag','folds','arable','swale','chalk','vale','till','crofts','ridge'],nargs='+',default=['fold','shelf'])
+    p.add_argument('--trials',choices=['fold','shelf','seam','ledge','benches','scarp','spur','outcrop','crag','folds','arable','swale','chalk','vale','till','crofts','ridge','facing','landing','cutbank'],nargs='+',default=['fold','shelf'])
     args=p.parse_args()
     main(args.out.resolve(),args.trials)

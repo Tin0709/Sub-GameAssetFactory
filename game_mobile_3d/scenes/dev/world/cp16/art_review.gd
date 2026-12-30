@@ -37,7 +37,7 @@ var sward:=11
 var pigment:=4
 var oak_group:=7
 var strand:=9
-var outcrop:=7
+var outcrop:=9
 var border:=2
 var sky_return:=3
 var active:=false
@@ -45,6 +45,8 @@ var quality:=2
 var landscape:=false
 var track:=3
 var blade:=-1
+var slope:=2
+var veil=preload("tree_veil.gd").new()
 var effects:={"ao":true,"contact":true,"ground":true,"water":true}
 var debug:=0
 var _built:=false
@@ -66,6 +68,7 @@ func setup(world):
 	for i in 5:
 		if "cp16-blade-%d"%i in w.args:blade=i
 	for i in 3:
+		if "cp16-slope-%d"%i in w.args:slope=i
 		if "cp16-depth-%d"%i in w.args:light.plane=i
 	for i in 10:
 		if "cp16-sky-%d"%i in w.args:light.balance=i
@@ -104,9 +107,10 @@ func _ensure():
 	for i in 4:
 		if "cp16-track-%d"%i in w.args:track=i
 	crown.bind(w)
+	veil.bind(w,crown._materials)
 	shelter.bind(w,stands.stems)
 	light.shadow_edge=.65 if "cp16-soft-edge" not in w.args else 1.
-	for i in [0,1,8,10,11,12,13,14,15,16,17,18,28,29,30,31,32,33,34,35,36,37,38,39,40,41,42,43,44,45,46,47,48,49,50,51,52,53,54,55,56,57,58,59,60,61,62,74]:
+	for i in [0,1,8,10,11,12,13,14,15,16,17,18,28,29,30,31,32,33,34,35,36,37,38,39,40,41,42,43,44,45,46,47,48,49,50,51,52,53,54,55,56,57,58,59,60,61,62,74,79,80,81,82,83,84,85]:
 		if "cp16-window-%d"%i in w.args:crown.variant=i
 	for choice in [3,4,5,6,7,8,9]:
 		if "cp16-sand-%d"%choice in w.args:strand=choice
@@ -118,7 +122,7 @@ func _ensure():
 		if "cp16-pigment-%d"%i in w.args:pigment=i
 		if "cp16-oaks-%d"%i in w.args:oak_group=i
 		if "cp16-sward-%d"%i in w.args:sward=i
-	for i in 8:
+	for i in 10:
 		if "cp16-slate-%d"%i in w.args:outcrop=i
 	for i in 3:
 		if "cp16-contours-%d"%i in w.args:contours=i
@@ -130,7 +134,7 @@ func _ensure():
 	_built=true
 
 func pick(slot:int):
-	prefer_terraces=clampi(slot/2-1,0,4)
+	prefer_terraces=clampi(slot/2-1,0,5)
 	var preset:=slot-2*prefer_terraces
 	if preset>=2:_quality_request=preset
 	if prefer_terraces!=TerrainProof.selected(w.valley):
@@ -177,6 +181,7 @@ func matrix(which:int):
 	choose(wanted,which>=2)
 
 func reset_light():
+	veil.clear()
 	shelter.light(false)
 	crown.set_enabled(false)
 	crown.window(false)
@@ -214,6 +219,7 @@ func refresh():
 	active=quality>=2 and w.daylight.bound
 	verge.set_enabled(active and effects.ground and on)
 	crown.window(active and light.vegetation)
+	if not active or quality!=2 or not light.vegetation:veil.clear()
 	w.street.plan.clay.set_shader_parameter(&"cp16_track",track if active and on and effects.ground else 0)
 	for mat in [w.valley.mat,w.valley.park,w.street.plan.clay]:
 		if mat!=w.street.plan.clay:
@@ -221,6 +227,7 @@ func refresh():
 			mat.set_shader_parameter(&"cp16_lawn",lawn if active and on and effects.ground else 0)
 			mat.set_shader_parameter(&"cp16_bank_light",bank_light if active and effects.ground else 0)
 			mat.set_shader_parameter(&"cp16_contours",contours if active and effects.ground else 0)
+			mat.set_shader_parameter(&"cp16_slope",slope if active and on and quality==2 and effects.ground else 0)
 			mat.set_shader_parameter(&"cp16_turf_ink",pigment if active and effects.ground else 0)
 			mat.set_shader_parameter(&"cp16_sward",sward if on else 0)
 			mat.set_shader_parameter(&"cp16_veins",outcrop if on else 0)
@@ -291,7 +298,9 @@ func _process(_dt):
 	quarry.frame(w)
 	bench.frame(w)
 	verge.frame(w)
-	if _built:water.frame(w)
+	if _built:
+		water.frame(w)
+		veil.frame(w,active and light.vegetation and quality==2,light.daylight,crown._sent)
 	if not active:return
 	stairs.frame(w)
 	doors.frame(w)

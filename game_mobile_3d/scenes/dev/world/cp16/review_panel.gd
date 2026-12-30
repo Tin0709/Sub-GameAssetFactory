@@ -71,6 +71,10 @@ func setup(review):
 		option.add_item("CP16   ·   Reference + đồi và ruộng  ↻",10)
 		option.add_item("CP16   ·   Mobile + đồi và ruộng  ↻",11)
 		option.tooltip_text="↻  Đổi địa hình sẽ tải lại cảnh tại vị trí Jade."
+	if FileAccess.file_exists(preload("terrain_proof.gd").local_path(5)):
+		option.add_item("CP16   ·   Reference + thềm mỏ  ↻",12)
+		option.add_item("CP16   ·   Mobile + thềm mỏ  ↻",13)
+		option.tooltip_text="↻  Đổi địa hình sẽ tải lại cảnh tại vị trí Jade."
 	option.item_selected.connect(func(i:int):review.pick(option.get_item_id(i)))
 	var pair=item(v,HBoxContainer.new())
 	for i in 4:
@@ -134,7 +138,7 @@ func refresh():
 	var trial:=preload("terrain_proof.gd").selected(review.w.valley)
 	var target:int=review.quality+2*trial if review.quality>=2 else review.quality
 	option.select(option.get_item_index(target))
-	if trial:status.text+=[""," · Đá"," · Đồi"," · Dốc"," · Ruộng"][trial]
+	if trial:status.text+=[""," · Đá"," · Đồi"," · Dốc"," · Ruộng"," · Mỏ"][trial]
 	sky_choice.select(sky_choice.get_item_index(review.light.balance))
 	sky_choice.disabled=review.quality<2 or not review.light.direct
 	for i in 4:matrix_buttons[i].set_pressed_no_signal(review.quality>0 and i==slot)

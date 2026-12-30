@@ -21,7 +21,7 @@ func run():
 	DirAccess.make_dir_recursive_absolute(folder)
 	# Isolated offline proof. Only this survey process mounts the new
 	# set of terrain pages. The game and its source files stay intact.
-	for trial in ["fold","shelf","seam","ledge","scarp","spur","crag","arable","swale","chalk","vale","till","crofts"]:
+	for trial in ["fold","shelf","seam","ledge","scarp","spur","crag","arable","swale","chalk","vale","till","crofts","facing","landing"]:
 		if ("cp16-"+trial) in a:
 			if not ProjectSettings.load_resource_pack(base.path_join("strata_"+trial+".zip")):
 				quit(4)

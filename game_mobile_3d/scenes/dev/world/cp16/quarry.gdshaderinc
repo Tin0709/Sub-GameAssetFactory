@@ -98,12 +98,13 @@ vec3 cp16_strand(vec3 under,vec3 point,vec3 face,int kind,float detail) {
 
 
 // Sand is 5 and stone 15. The filtered copy softens only their pigment.
-// Four short offsets retain the haul bench but suppress one-cell islands.
-float quarry_sand(vec2 cell){
+// Two opposing pairs in metres. The second axis is rotated before
+// conversion to UV so the rectangular survey keeps a circular footprint.
+float quarry_sand(vec2 cell,vec2 cp16_cut_radius){
     vec2 uv=(cell-domain.xy)/domain.zw;
-    vec2 q=vec2(.457)/domain.zw;
+    vec2 q=cp16_cut_radius/domain.zw;
     float plate=textureLod(depth_wash,uv+q,0.).r+textureLod(depth_wash,uv-q,0.).r;
-    q.y=-q.y;
+    q=vec2(cp16_cut_radius.y,-cp16_cut_radius.x)/domain.zw;
     plate+=textureLod(depth_wash,uv+q,0.).r+textureLod(depth_wash,uv-q,0.).r;
     return clamp(1.5-plate*6.375,0.,1.);
 }
@@ -215,7 +216,7 @@ vec3 quarry_finish(vec3 base,vec3 point,vec3 face,bool rock,float detail,float l
     // Keep quarry tailings contiguous. One ledge may contain sand,
     // rock and grass arranged in a stair. The quarry mask is shared
     // across those neighbours, while the woodland rind is not.
-    if(cp16_veins==7) exposed*=1.-smoothstep(.01,.48,site);
+    if(cp16_veins>=7) exposed*=1.-smoothstep(.01,.48,site);
     if(exposed>=1.)
         return cp16_exposed_slate(base,point,face,detail,lip,recess,site);
     bool soft_slate=cp16_veins==1 || crag;
@@ -233,8 +234,34 @@ vec3 quarry_finish(vec3 base,vec3 point,vec3 face,bool rock,float detail,float l
     float breaks=facet+.41*bed+detail*(.37*flake+.29*grain);
     float drift=0.;
     if(site>0.){
-        float bar=quarry_sand(q+vec2(.15*facet,.17*bed));
+        // The baked 3x3 slope test marks a strip of stone on BOTH
+        // sides of a cut, even where the top is a level sand terrace.
+        // On dry benches let loose fines spill over that strip. Keep
+        // the four original reads and the close spacing at wet toes.
+        float cp16_cut_dry=0.;
+        vec2 cp16_cut_taps=vec2(.457);
+        if(cp16_veins>=8 && face.y>.96){
+            cp16_cut_dry=smoothstep(.48,.86,site)*smoothstep(-1.38,.42,cell.y);
+            vec2 cp16_cut_spread=vec2(1.93+.67*bed,.76+.32*facet);
+            if(cp16_veins==9){
+                // Retain the cool foot at the base of a wall or a boulder.
+                // Dust collects on high exposed shelves, less in damp hollows.
+                float dry_shelf=smoothstep(3.5,10.,cell.y-.32*bed);
+                cp16_cut_dry*=mix(.29,.93,dry_shelf)*(1.-smoothstep(.02,.52,recess));
+                cp16_cut_spread=mix(vec2(1.24,.42),cp16_cut_spread,.34+.66*dry_shelf);
+            }
+            cp16_cut_taps=mix(cp16_cut_taps,cp16_cut_spread,cp16_cut_dry);
+        }
+        float bar=quarry_sand(q+vec2(.15*facet,.17*bed),cp16_cut_taps);
         drift=smoothstep(.18,.91,bar+.30*bed+.23*breaks);
+        if(cp16_cut_dry>0.){
+            // Large patches share a world-space bed across successive
+            // treads. An isolated outcrop still shows its blue core.
+            float cp16_cut_fines=1.31*bar+.20+.81*bed+.26*facet+.052*grain*detail;
+            float cp16_cut_settle=smoothstep(.025,.78,cp16_cut_fines);
+            if(cp16_veins==9)cp16_cut_settle=mix(drift,cp16_cut_settle,.59);
+            drift=mix(drift,cp16_cut_settle,cp16_cut_dry);
+        }
         if(wall)drift*=.46;
     }
 

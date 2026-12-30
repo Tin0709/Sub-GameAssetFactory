@@ -307,6 +307,7 @@ vec2 bank_texel(vec3 pos,vec3 surface_normal){
 #include "res://scenes/dev/world/cp16/field_border.gdshaderinc"
 #include "res://scenes/dev/world/cp16/lawn.gdshaderinc"
 #include "res://scenes/dev/world/cp16/contours.gdshaderinc"
+#include "res://scenes/dev/world/cp16/slope.gdshaderinc"
 #endif
 #endif
 #ifdef FORK_FIELD
@@ -2241,7 +2242,15 @@ void fragment(){
        if(bank_softness>0.)NORMAL=normalize(mix(NORMAL,mat3(VIEW_MATRIX)*n,bank_softness));
 #endif
     }
-    if(cp16_contours>0 && relief_gain.z>0. && ledged && !driveway && replace_ground)
+    float slope_light=1.;
+    // The broad bounce is useful on sunlit cuts under a low sun.
+    // Do not silhouette every step on a shaded hillside or a service track.
+    bool grade_face=cp16_slope==1 && (ledged || k==5 || k==9 || k==10);
+    if(cp16_slope==2 && ledged && (k==0 || k==1 || k==2 || k==8))
+        grade_face=abs(n.y)<.12 && dot(n,sun_axis)>.19;
+    if(grade_face && relief_gain.z>0. && !driveway && replace_ground)
+       slope_light=cp16_slope_paint(ALBEDO,NORMAL,mat3(VIEW_MATRIX),p,n,k,recess,lip,relief_level.x,touching,footprint);
+    else if(cp16_contours>0 && relief_gain.z>0. && ledged && !driveway && replace_ground)
        cp16_contour(ALBEDO,NORMAL,mat3(VIEW_MATRIX),p,n,k,code,recess,lip,footprint);
 #endif
     // The last soil tile replaces the original paint. Some families
@@ -2252,6 +2261,9 @@ void fragment(){
     ALBEDO*=1.-vec3(1.,.966,.835)*missing;
     if(relief_gain.w>0. && day>0.){
        float flank=1.-smoothstep(.08,.82,abs(n.y));
+#ifdef REFINED_SOIL
+       flank*=slope_light;
+#endif
        EMISSION+=ALBEDO*day*relief_gain.w*flank*vec3(.132,.165,.192)*(1.-occlusion);
     }
  }
