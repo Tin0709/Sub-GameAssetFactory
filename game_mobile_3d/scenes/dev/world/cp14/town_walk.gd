@@ -579,7 +579,7 @@ func six():
 	pad(628,633,570,580)
 	stall(630.4,576,0,Green)
 	crates(629,572,2)
-	rail(627,573,7,true)
+	rail(627,573,3.6,true)
 	board(629.4,580.86)
 	shrubs(623,581,5,false,"fff1d7")
 	pad(614,622,574.5,580)
