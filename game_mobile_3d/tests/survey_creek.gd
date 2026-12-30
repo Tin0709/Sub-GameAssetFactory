@@ -56,6 +56,8 @@ func footprint():
 	var vertices=[]
 	for uv in [Vector2.ZERO,Vector2.RIGHT,Vector2.ONE,Vector2.DOWN]:
 		var wp=ground.intersects_ray(cam.project_ray_origin(uv*size),cam.project_ray_normal(uv*size))
+		# At deck height some corner rays point up into the sky.
+		if wp==null:return
 		var v:Vector3=wp-origin
 		vertices.append([snappedf(v.dot(pose.basis.x),.01),snappedf(v.dot(pose.basis.x.cross(Vector3.UP)),.01)])
 	print("FRAME ",size," ",vertices," camera ",pose.origin," fov ",cam.fov," height ",origin.y)
