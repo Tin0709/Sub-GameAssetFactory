@@ -1011,7 +1011,7 @@ func draw_stand(cluster,key,id,points):
 	# southeast fringe. Here the close variant's crossed leaf cards are
 	# seen end-on above Jade. Retain the same roots, shadows and colliders.
 	var keep_crown=id==2 and map.compact_world and key in [
-		Vector2i(150,300),Vector2i(350,150),Vector2i(600,450)]
+		Vector2i(150,300),Vector2i(350,150),Vector2i(600,400),Vector2i(600,450)]
 	if viewer and not keep_crown and ((viewer.pine_ok and id<2) or (viewer.oak_ok and id==2)):
 		viewer.track(n,points,key,id)
 	n.extra_cull_margin=.65
