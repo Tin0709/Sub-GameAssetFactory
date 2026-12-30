@@ -1025,16 +1025,18 @@ func _resolve_live_step(position_now: Vector3, travel: Vector3, delta: float, wa
 	# before its new transform reaches the physics space. Reuse the
 	# ledge grid for those crossings, never for combat impulses.
 	var ledge_walk := walking and position_now.y > _live_capsule.radius and get_floor_normal().y > 0.999
-	# Once a contact exists, let the wall/peer solver above slide the
-	# lower row clear. Trimming it again can trap a walker on top.
-	var ground_crossing := crowd_walking and walking and is_baby and not is_on_wall() and absf(position_now.y) < 0.005
+	var ground_crossing := crowd_walking and walking and is_baby and absf(position_now.y) < 0.005
 	# Short strides already get frequent contact updates. Only look up
 	# neighbors when crossing more than a third of a radius in one tick.
 	if (ledge_walk or ground_crossing) and velocity.length_squared() * delta * delta > _live_capsule.radius * _live_capsule.radius / 9.0:
 		var step := velocity * delta
 		var spaced: Vector3 = get_parent().limit_ledge_step(position_now, step, _live_capsule.radius)
 		if spaced != step:
-			velocity = spaced / delta
+			# Leave mixed terrain contacts to the slide solver. Trimming
+			# the bottom row again can strand another walker on top.
+			if ledge_walk or not is_on_wall() or (get_slide_collision_count() > 0 \
+					and get_last_slide_collision().get_collider() is CharacterBody3D):
+				velocity = spaced / delta
 	_terrain_slide = false
 	var planted := crowd and velocity.y == 0.0 and (walking or is_on_floor())
 	move_and_slide()
