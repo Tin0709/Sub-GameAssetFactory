@@ -32,9 +32,14 @@ uniform float low_prop_radius=.822;
 // Optional open trestle sightline. xyz is the displayed foot in world space,
 // w the clearance radius in metres. Zero preserves the normal building cut.
 uniform vec4 cp16_stair_sight=vec4(0.);
-// Projected approach in view space. A zero depth keeps normal cutaway.
+// Start.xyz is the foot in view space, w the front wall depth (zero
+// keeps normal cutaway). End.xz is the foot on the floor plan, y the
+// overhead coverage and w the front approach weight.
 uniform vec4 cp16_entry_start=vec4(0.);
 uniform vec4 cp16_entry_end=vec4(0.);
+// xy points out of the eave. Negative z marks the far side of a
+// process hall, positive z is the opening length. w retains the porch.
+uniform vec4 cp16_entry_eave=vec4(0.);
 uniform float cp16_outer=0.;
 // Optional half-extents inside the workshop cladding, in store space.
 uniform vec2 bay_inner=vec2(0.);
@@ -205,13 +210,23 @@ void fragment(){
 			float band=smoothstep(1.73,2.39,p.y-walk_height);
 			float near_wall=cutaway?smoothstep(-.58,.55,VERTEX.z+eye_distance):1.;
 			float aisle=cutaway?1.-smoothstep(6.,9.,length(VERTEX.xy)):0.;
-			near_wall*=1.-cp16_outer;
+			// Above a rear yard the eye can be inside a 24 m hall.
+			// Leave the masonry sill in place but clear the high cranes,
+			// opaque sheeting and roof that would fill the whole screen.
+			float overhead=max(0.,-cp16_entry_eave.z)*smoothstep(2.72,3.12,p.y-walk_height);
+			near_wall*=1.-cp16_outer*(1.-overhead);
+			if(cp16_entry_eave.z<0. && p.y<12.){
+				float pane=1.-smoothstep(3.56,5.22,length(VERTEX.xy));
+				aisle=mix(pane,aisle,smoothstep(7.,12.,p.y));
+			}
 			if(threshold(FRAGCOORD.xy)<band*near_wall*max(aisle,smoothstep(.1,.69,reveal)))discard;
 		}
 		if(loft && upper_fade>0. && (upper_fade>=1. || length(VERTEX.xy)<mix(-.5,27.,upper_fade)+.28*threshold(FRAGCOORD.xy)))discard;
 		if(spec.w>=6. && threshold(FRAGCOORD.xy)<canopy_reveal)discard;
-		if(spec.w>=4. && spec.w<6. && threshold(FRAGCOORD.xy)<smoothstep(.02,.69,reveal))discard;
-		if(!trestle && spec.w>=2. && spec.w<4. && uncover(VERTEX,FRAGCOORD.xy))discard;
+		if(spec.w>=4. && spec.w<6. && threshold(FRAGCOORD.xy)<smoothstep(.02,.69,min(reveal,1.-cp16_entry_eave.w)))discard;
+		if(!trestle && spec.w>=2. && spec.w<4. && uncover(VERTEX,FRAGCOORD.xy)){
+			if(cp16_entry_eave.w<=0. || length(VERTEX.xy*vec2(.76,1.))<mix(26.,-.4,cp16_entry_eave.w))discard;
+		}
 		if(cutaway && p.y>walk_height+.14){
 			if(trestle){
 				vec3 feet=(VIEW_MATRIX*vec4(cp16_stair_sight.xyz,1.)).xyz;
@@ -225,29 +240,41 @@ void fragment(){
 				float fringe=.114*threshold(FRAGCOORD.xy);
 				if(length(rel.xy)<(width-fringe)*smoothstep(.07,.43,rel.z))discard;
 			}else if(cp16_entry_start.w>0.){
-				// Tight silhouette for the near side of a sign or gate.
+				// Intersect the sightline with Jade's standing axis. In
+				// perspective both the point and the vertical need the
+				// same correction before testing the nearest body depth.
 				vec3 feet=cp16_entry_start.xyz;
 				vec3 delta=VERTEX-feet;
-				if(PROJECTION_MATRIX[3][3]==0.)delta.xy=VERTEX.xy*feet.z/min(VERTEX.z,-.01)-feet.xy;
-				float rise=clamp(delta.y/max(VIEW_MATRIX[1].y,.08),.17,1.48);
-				vec3 above=delta-VIEW_MATRIX[1].xyz*rise;
-				float rank=threshold(FRAGCOORD.xy);
-				float mask=(.59-.12*rank)*smoothstep(.052,.41,above.z);
-				if(length(above.xy)<mask)discard;
-				// Open to the street along the projected approach. Keep
-				// porch props below the header unless they touch Jade.
-				if(cp16_entry_end.w>0. && (p.y>2.30 || p.z<cp16_entry_start.w-.06)){
-					vec3 span=cp16_entry_end.xyz-feet;
-					float extent=length(span.xy);
-					vec2 axis=span.xy/max(.05,extent);
-					float run=dot(delta.xy,axis);
-					float side=abs(dot(delta.xy,vec2(-axis.y,axis.x)));
-					float depth=delta.z-clamp(run/max(.05,extent),0.,1.)*span.z;
-					float eave=smoothstep(.38,2.49,p.y-walk_height);
-					float width=mix(.83,2.18,eave)*cp16_entry_end.w;
-					float stop=max(run-extent-.22,-run-3.55);
-					float edge=max(side-width*.86,stop);
-					if(edge<width*(.29-.105*rank) && depth>.22)discard;
+				vec3 up=VIEW_MATRIX[1].xyz;
+				if(PROJECTION_MATRIX[3][3]==0.){
+					vec2 ray=VERTEX.xy/min(VERTEX.z,-.01);
+					delta.xy=ray*feet.z-feet.xy;
+					up.xy-=ray*up.z;
+				}
+				float rise=clamp(dot(delta.xy,up.xy)/max(dot(up.xy,up.xy),.01),.16,1.51);
+				vec3 rel=delta-up*rise;
+				if(max(abs(rel.x),abs(rel.y))<3.8 && rel.z>-.14){
+					float rank=threshold(FRAGCOORD.xy);
+					float high=smoothstep(1.1,3.43,rel.z);
+					float covered=cp16_entry_end.y;
+					// Open out to the overhang when it crosses the sightline.
+					// Do not extend down the intact slope under the feet.
+					if(cp16_entry_eave.z>0. && p.y>2.18){
+						float run=clamp(dot(rel.xy,cp16_entry_eave.xy),0.,cp16_entry_eave.z);
+						rel.xy-=cp16_entry_eave.xy*run*high;
+					}
+					// At a masonry sill continue up to the open sightline.
+					if(cp16_entry_eave.z<0. && rel.y>0.)rel.y=max(0.,rel.y-1.4*covered);
+					float width=mix(.58,1.03,high)+.17*covered-mix(.12,.19,high)*rank;
+					width*=mix(.50+.35*covered,1.,smoothstep(.14,1.16,rise));
+					if(rel.y<0.)rel.y*=mix(1.48,1.1,covered);
+					float mask=width*smoothstep(.035,.39,rel.z);
+					// Sliding door planks stand proud of the collision wall.
+					// At contact the nearest plank can intersect the torso.
+					if(cp16_entry_end.w>0. && abs(p.z-cp16_entry_end.z)<.16 && abs(p.x-cp16_entry_end.x)<.51){
+						mask=max(mask,(.40-.10*rank)*smoothstep(-.13,.015,rel.z));
+					}
+					if(dot(rel.xy,rel.xy)<mask*mask)discard;
 				}
 			}else if(player_edge<.01){
 				if(obstructs(VERTEX,FRAGCOORD.xy))discard;
@@ -450,6 +477,16 @@ void fragment(){
 		}
 	}
 	EMISSION=col*ao*bounce;
+	// Daylight reflected from the apron onto dark wooden entrance panels.
+	// Keep the gradient on the boards, clear of signs and white crossbars.
+	if(cp16_entry_end.w>0. && !IN_SHADOW_PASS && id==3. && print_id==0. && n.z>.8 && spec.w<2.){
+		float lip=p.z-cp16_entry_start.w;
+		if(lip>.17 && lip<.7){
+			float dark=1.-smoothstep(.07,.26,dot(col,vec3(.21,.72,.07)));
+			float apron=smoothstep(.0,.37,p.y)*(1.-smoothstep(1.25,3.68,p.y));
+			EMISSION+=vec3(.043,.037,.031)*dark*apron*ao*(1.-night)*cp16_entry_end.w;
+		}
+	}
 	if(stone_sky>0. && !interior && p.y<.12 && normal.y>.5 && (id==7. || id==8.)){
 		EMISSION+=reflected_paving(ALBEDO);
 	}

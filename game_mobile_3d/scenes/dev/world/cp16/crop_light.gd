@@ -8,6 +8,9 @@ var _soil: Array[ShaderMaterial] = []
 var _original := {}
 var _plants := {}
 var _patches := []
+var _tall_rows := []
+var _vigour := FastNoiseLite.new()
+var _old_heads := false
 var _enabled := false
 var _drills: ImageTexture
 
@@ -15,6 +18,11 @@ func bind(w) -> void:
 	clear()
 	if not w.valley.compact_world or not w.street.plan or not w.street.plan.crops: return
 	_field = w.street.plan.crops
+	_old_heads = "--cp16-crop50" in w.args
+	_vigour.seed = 8729
+	_vigour.frequency = .113
+	_vigour.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
+	_vigour.fractal_octaves = 2
 	_soil.append(w.valley.mat)
 	if w.valley.park: _soil.append(w.valley.park)
 
@@ -27,6 +35,7 @@ func clear() -> void:
 	_original.clear()
 	_plants.clear()
 	_patches.clear()
+	_tall_rows.clear()
 
 func apply(on: bool) -> void:
 	if _enabled == on or not is_instance_valid(_field): return
@@ -48,6 +57,14 @@ func apply(on: bool) -> void:
 			var mm: MultiMesh = plot.near.multimesh
 			mm.mesh = _field.meshes[plot.key]
 			if not data.is_empty(): mm.buffer = data
+	for row in _tall_rows:
+		var plot: Dictionary = row[0]
+		plot.drill = row[3] if on else row[1]
+		plot.lodged = row[4] if on else row[2]
+		if plot.near:
+			var data: PackedFloat32Array = plot.lodged if _field.active_date else plot.drill
+			var mm: MultiMesh = plot.near.multimesh
+			if not data.is_empty() and mm.instance_count*16 == data.size(): mm.buffer = data
 
 func _prepare() -> void:
 	for key in FLOWERS:
@@ -58,7 +75,68 @@ func _prepare() -> void:
 	for plot in _field.plots:
 		if plot.key in FLOWERS or plot.key in ["hay", "straw", "fallow"]:
 			_patches.append([plot, plot.drill, _growth(plot.drill,plot.key)])
+		elif not _old_heads and plot.key in ["sun","corn"]:
+			var drill := _ripening(plot.drill,plot.key=="sun")
+			var lodged := _ripening(plot.lodged,false) if plot.key=="corn" else drill
+			_tall_rows.append([plot,plot.drill,plot.lodged,drill,lodged])
 	_drills = ImageTexture.create_from_image(_drill_ink())
+
+# Keep the original maize ears and missing stalks. A low-frequency field
+# is shared across pages. Individual variation follows each planted root.
+func _ripening(source: PackedFloat32Array, sunflower: bool) -> PackedFloat32Array:
+	var data := source.duplicate()
+	for i in range(0,data.size(),16):
+		var x := data[i+3]
+		var z := data[i+11]
+		var bits := hash(Vector2i(roundi(x*8.),roundi(z*8.)))
+		var age := float(bits&255)/255.
+		var tip := float((bits>>8)&255)/255.
+		var lean := float((bits>>16)&255)/255.
+		var growth := smoothstep(-.34,.35,_vigour.get_noise_2d(x,z))
+		if sunflower:
+			# Smaller, later heads interrupt long runs of open discs.
+			# Rotate about the planted axis. The top of the stalk and
+			# the centre of the bloom remain a single shared point.
+			var bud := age < .036+.19*(1.-growth)*(1.-growth)
+			var wide := .57+.15*tip if bud else .75+.13*growth+.095*tip
+			var deep := .66+.13*lean if bud else .76+.18*lean
+			var turn := .38*(growth-.5)+.26*(lean-.5)
+			var side := Vector2(data[i],data[i+8]).rotated(turn)*wide
+			var front := Vector2(data[i+2],data[i+10]).rotated(turn)*deep
+			data[i] = side.x
+			data[i+8] = side.y
+			data[i+2] = front.x
+			data[i+10] = front.y
+			data[i+5] *= .65+.13*lean if bud else .80+.18*growth+.039*age
+			data[i+13] = minf(.51,data[i+13]+.24*(1.-growth)+.097*tip)
+			# The flower sits at 1.60 m with its lowest petal at 1.36 m.
+			# Let it lodge fully unless that petal can strike a raised
+			# survey cell. The existing seasonal shader controls the bend.
+			var stage := data[i+14]
+			var lodged := smoothstep(.34,.94,stage)*(.51+.49*data[i+12])
+			var bottom := 1.36*data[i+5]*(1.04-.14*stage-.68*lodged)
+			if bottom < .54 and _beside_rise(x,data[i+7],z):
+				data[i+14] = minf(stage,.52)
+		else:
+			# The abandoned maize has a different root count and leans
+			# in patches. Scale all three components of each local axis
+			# so that changing seasons retains each plant's original tilt.
+			var tall := .82+.17*growth+.025*(age-.5)
+			var canopy := .84+.12*growth+.04*tip
+			for row in 3:
+				var p := i+4*row
+				data[p] *= canopy
+				data[p+1] *= tall
+				data[p+2] *= canopy
+			var stress := .19*(1.-growth)-.073*growth+.068*(age-.5)
+			data[i+13] = clampf(data[i+13]+stress,.015,1.)
+	return data
+
+func _beside_rise(x: float, y: float, z: float) -> bool:
+	for dz in range(-1,2):
+		for dx in range(-1,2):
+			if _field.terrain.ground(x+dx,z+dz)>y+.25:return true
+	return false
 
 # A single byte per surveyed metre, filtered across the four nearest
 # soil samples. The mask follows real plant roots even across stream cells.

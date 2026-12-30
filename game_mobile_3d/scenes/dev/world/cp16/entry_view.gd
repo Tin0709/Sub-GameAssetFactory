@@ -1,12 +1,17 @@
 extends RefCounted
-## Preserve signs facing the camera. On the reverse approach cut a shallow
-## section along the walk, leaving the authored room reveal in charge inside.
+## Clear only scenery crossing Jade in the follow camera. Inside the
+## building the authored room and storey reveals retain control.
 const START := &"cp16_entry_start"
 const END := &"cp16_entry_end"
+const EAVE := &"cp16_entry_eave"
 const GLASS := &"cp16_outer"
+const House := preload("res://scenes/dev/world/homestead.gd")
 const PAGE := 24.
+const HALL_REACH := 26.
+const REACH := 7.5
 var _pages := {}
 var _last := {}
+var _porch := {}
 var _enabled := false
 
 func bind(w) -> void:
@@ -19,14 +24,12 @@ func bind(w) -> void:
 		var u=houses[b.id]
 		var depth:float=b.d*.5
 		var hall:bool=b.id.begins_with("SV-")
-		var half_span:float=b.w*.5 if hall or b.id=="Mill-Y" else 5.
-		var center:float=0. if hall or b.id=="Mill-Y" else u.entrance
-		var site:=[u,depth,half_span,center,hall,b.id=="Mill-Y"]
-		var a:Vector3=u.to_global(Vector3(center-half_span-1.,0.,depth))
-		var z:Vector3=u.to_global(Vector3(center+half_span+1.,0.,depth+(14. if hall else 6.5)))
-		if hall:
-			a=u.to_global(Vector3(-half_span-10.,0.,-depth-10.))
-			z=u.to_global(Vector3(half_span+10.,0.,depth+14.))
+		var half_span:float=b.w*.5
+		var porch:float=u.spec[6][2] if not hall and u is House and u.upper==null else 0.
+		var site:=[u,depth,half_span,hall,porch]
+		var margin:=HALL_REACH if hall else REACH
+		var a:Vector3=u.to_global(Vector3(-half_span-margin,0.,-depth-margin))
+		var z:Vector3=u.to_global(Vector3(half_span+margin,0.,depth+margin))
 		var lo:=_page(a.min(z))
 		var hi:=_page(a.max(z))
 		for x in range(lo.x,hi.x+1):
@@ -37,6 +40,20 @@ func bind(w) -> void:
 
 func _page(at:Vector3) -> Vector2i:
 	return Vector2i(floori(at.x/PAGE),floori(at.z/PAGE))
+
+func _hall_crossing(foot:Vector3,eye:Vector3,width:float,depth:float) -> float:
+	# Clip the sightline to the four walls. A rear approach can still
+	# miss the entire building when looking past its nearest corner.
+	var ray:=Vector2(eye.x-foot.x,eye.z-foot.z)
+	var distance:=ray.length()
+	ray=ray.normalized()
+	if absf(ray.x)<.0001:ray.x=.0001
+	if absf(ray.y)<.0001:ray.y=.0001
+	var center:=-Vector2(foot.x,foot.z)/ray
+	var span:=Vector2(width,depth)/ray.abs()
+	var enter:=maxf(0.,maxf(center.x-span.x,center.y-span.y))
+	var leave:=minf(distance,minf(center.x+span.x,center.y+span.y))
+	return smoothstep(-4.8,.8,leave-enter)
 
 func set_enabled(on:bool) -> void:
 	_enabled=on
@@ -62,62 +79,79 @@ func frame(w) -> void:
 		var foot:Vector3=u.to_local(feet)
 		var depth:float=site[1]
 		var gap:=foot.z-depth
-		var hall:bool=site[4]
+		var hall:bool=site[3]
 		if absf(foot.y)>1.1:continue
-		# Retain the side elevation only if Jade and the eye are both
-		# outside that plane. The opposite wall may still hide the whole view.
+		var side_gap:float=absf(foot.x)-site[2]
+		var end_gap:=absf(foot.z)-depth
+		var outside:=maxf(side_gap,end_gap)
+		var front:=gap>=side_gap and foot.z>0.
+		var porch:float=site[4]
+		var hold:=0.
+		var amount:=0.
 		if hall:
-			var side_gap:float=absf(foot.x)-site[2]
-			var side_dot:float=u.global_basis.x.dot(camera.global_basis.z)*signf(foot.x)
-			var weight:=smoothstep(.01,.44,side_gap)*(1.-smoothstep(6.,10.,side_gap))
-			weight*=smoothstep(.06,.35,side_dot)*(1.-smoothstep(depth+6.,depth+10.,absf(foot.z)))
-			if weight>0.:
-				_publish(u,Vector4(start.x,start.y,start.z,depth),Vector4.ZERO,weight,true,old)
-				continue
-		if gap<=0. or gap>=(14. if hall else 6.5):continue
-		var center:float=site[3]
-		var side:=absf(foot.x-center)
-		if side>=site[2]+1.:continue
-		# The mill has a ticket office and two open loading bays.
-		if site[5]:center=u.entrance if foot.x< -4.6 else -.75 if foot.x<3.1 else 6.85
-		var facing:float=u.global_basis.z.dot(camera.global_basis.z)
-		# A tall hall between Jade and the camera must still clear the full
-		# view. Keep the wide legacy cut for side and rear approaches.
-		if hall and facing<.08 and u.mat.get_shader_parameter("industrial_height")>6.:continue
-		var amount:=smoothstep(.01,.73,gap)*(1.-smoothstep(11. if hall else 3.6,14. if hall else 6.5,gap))
-		amount*=1.-smoothstep(maxf(1.,site[2]-2.5),site[2]+1.,side)
-		# Once the porch starts the ordinary house reveal, hand it the
-		# header and beams. Industrial awnings open before the hall does.
-		if not hall:amount*=1.-smoothstep(.02,.25,u.cover.amount)
+			amount=smoothstep(.01,.57,outside)*(1.-smoothstep(21.,HALL_REACH,outside))
+		else:
+			if outside>=REACH:continue
+			if porch>.1 and gap>-.91 and side_gap<.0:
+				hold=smoothstep(-.91,.05,gap)*smoothstep(0.,.5,-side_gap)
+			amount=maxf(hold,smoothstep(.01,.41,outside))*(1.-smoothstep(5.,REACH,outside))
 		if amount<=0.:continue
-		# Hold the opening close to the actual direction of travel even
-		# beside an offset doorway. Do not pivot across a distant jamb.
-		var x:=move_toward(foot.x,center,minf(.45,.22*gap))
-		var gate:Vector3=view*u.to_global(Vector3(x,0.,depth-.36))
-		if camera.projection==Camera3D.PROJECTION_PERSPECTIVE:
-			gate.x*=start.z/minf(-.01,gate.z)
-			gate.y*=start.z/minf(-.01,gate.z)
-		var back:=1.-smoothstep(-.47,.01,facing)
+		# Open toward the nearest edge on reverse approaches, or when
+		# standing under a projecting porch on the camera side.
+		var side:=side_gap>end_gap
+		var axis:Vector3=u.global_basis.x*signf(foot.x) if side else u.global_basis.z*signf(foot.z)
+		var projected:Vector3=view.basis*axis
+		var across:=1.-smoothstep(-.45,.01,projected.z)
+		var out:=Vector2(projected.x*.78,projected.y).normalized()
+		var reach:=across*(1.-smoothstep(2.5,4.8,outside))*2.5
+		var covered:=0.
+		if hall:
+			reach=-across*_hall_crossing(foot,u.to_local(camera.global_position),site[2],depth)
+			covered=-reach*(1.-smoothstep(.74,2.7,outside))
+		else:
+			# Leave room to read the ground when under a deep overhang.
+			# Taper back to the silhouette where only a toe crosses the edge.
+			var lip:=maxf(.55,porch) if front else .55
+			covered=across*(1.-smoothstep(2.+lip,2.6+lip,outside))
+			if front and hold>0.:
+				var under:=smoothstep(.18,1.21,porch-gap)*hold
+				reach=maxf(reach,2.24*under)
+				covered=maxf(covered,under)
+		var eave:=Vector4(out.x,out.y,reach,hold)
 		var a:=Vector4(start.x,start.y,start.z,depth)
-		var z:=Vector4(gate.x,gate.y,gate.z,amount*back)
-		_publish(u,a,z,amount,hall,old)
+		var z:=Vector4(foot.x,covered,foot.z,amount*(1.-across) if front else 0.)
+		_publish(u,a,z,eave,amount,hall,old)
 	for u in old:_restore(u)
 
-func _publish(u,a:Vector4,z:Vector4,amount:float,hall:bool,old:Dictionary) -> void:
-	var state:=[a,z,amount]
+func _publish(u,a:Vector4,z:Vector4,eave:Vector4,amount:float,hall:bool,old:Dictionary) -> void:
+	var state:=[a,z,eave,amount]
 	if not old.has(u) or old[u]!=state:
 		u.param(START,a)
 		u.param(END,z)
+		u.param(EAVE,eave)
 		if hall:
 			u.param(GLASS,amount)
-			u.glass_mat.set_shader_parameter(GLASS,amount)
+			u.glass_mat.set_shader_parameter(GLASS,amount*(1.+eave.z))
+	if eave.w>0. and u.cover.hidden:
+		if not _porch.has(u):
+			# The porch activates the room controller before Jade passes
+			# through the door. Draw its existing casters until that point.
+			for batch in u.cover.batches:batch.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+			_porch[u]=true
+	else:_release_roof(u)
 	_last[u]=state
 	old.erase(u)
 
+func _release_roof(u) -> void:
+	if not _porch.erase(u) or not is_instance_valid(u) or not u.cover.hidden:return
+	for batch in u.cover.batches:batch.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
+
 func _restore(u) -> void:
+	_release_roof(u)
 	if not is_instance_valid(u):return
 	u.param(START,null)
 	u.param(END,null)
+	u.param(EAVE,null)
 	if u.get_meta("cp14_id","").begins_with("SV-"):
 		u.param(GLASS,null)
 		u.glass_mat.set_shader_parameter(GLASS,null)
