@@ -11,6 +11,7 @@ var _patches := []
 var _tall_rows := []
 var _vigour := FastNoiseLite.new()
 var _old_heads := false
+var _old_hay := false
 var _enabled := false
 var _drills: ImageTexture
 
@@ -19,6 +20,7 @@ func bind(w) -> void:
 	if not w.valley.compact_world or not w.street.plan or not w.street.plan.crops: return
 	_field = w.street.plan.crops
 	_old_heads = "--cp16-crop50" in w.args
+	_old_hay = "--cp16-hay51" in w.args
 	_vigour.seed = 8729
 	_vigour.frequency = .113
 	_vigour.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
@@ -72,8 +74,22 @@ func _prepare() -> void:
 		_plants[key] = _cane(key, _original[key].surface_get_material(0))
 	_original.straw = _field.meshes.straw
 	_plants.straw = _stubble(_original.straw.surface_get_material(0))
+	var feet := {}
+	if not _old_hay:
+		_original.hay = _field.meshes.hay
+		_plants.hay = _raked_hay(_original.hay.surface_get_material(0))
+		# Only accepted CP14 bales get a flattened skirt. A failed bale
+		# placement on a slope is just a break in the row.
+		for rolls in _field.terrain.flora.harvest.rolls.values():
+			for roll: Transform3D in rolls:
+				var at := Vector2(roll.origin.x,roll.origin.z)
+				for dz in range(-2,3):
+					for dx in range(-2,3):
+						feet[Vector2i(at.floor())+Vector2i(dx,dz)] = at
 	for plot in _field.plots:
-		if plot.key in FLOWERS or plot.key in ["hay", "straw", "fallow"]:
+		if not _old_hay and plot.key=="hay":
+			_patches.append([plot,plot.drill,_rake(plot.drill,feet)])
+		elif plot.key in FLOWERS or plot.key in ["hay", "straw", "fallow"]:
 			_patches.append([plot, plot.drill, _growth(plot.drill,plot.key)])
 		elif not _old_heads and plot.key in ["sun","corn"]:
 			var drill := _ripening(plot.drill,plot.key=="sun")
@@ -204,6 +220,107 @@ func _stubble(mat: Material) -> ArrayMesh:
 	var mesh: ArrayMesh = kit.st.commit()
 	mesh.surface_set_material(0,mat)
 	return mesh
+
+# A loose fan with a folded crown. Both ends run into the ground, so
+# overlapping fans can part at a terrace without showing a cut cylinder.
+# UV.x = 5/16 selects CP14's still, cloud-lit straw on the leaf material.
+func _raked_hay(mat: Material) -> ArrayMesh:
+	var points := PackedVector3Array([
+		Vector3(-.44,-.018,-.17), Vector3(-.63,-.01,-.12), Vector3(-.49,-.01,.08), Vector3(-.51,-.018,.23),
+		Vector3(-.31,-.02,-.42), Vector3(-.23,.146,-.11), Vector3(-.27,.09,.13), Vector3(-.19,-.02,.31),
+		Vector3(.06,-.02,-.36), Vector3(.02,.23,-.16), Vector3(-.04,.273,.058), Vector3(-.03,-.02,.47),
+		Vector3(.23,-.02,-.29), Vector3(.27,.104,.01), Vector3(.33,.161,.15), Vector3(.29,-.02,.39),
+		Vector3(.41,-.02,-.19), Vector3(.55,-.01,-.07), Vector3(.63,-.01,.19), Vector3(.46,-.02,.31),
+		# Loose handfuls caught in the skirt, attached at one end.
+		Vector3(-.30,.068,-.23), Vector3(-.17,.114,-.24), Vector3(-.10,-.008,-.59),
+		Vector3(.10,.122,-.12), Vector3(.24,.09,-.09), Vector3(.41,-.006,-.39),
+		Vector3(.04,.142,.19), Vector3(.19,.112,.20), Vector3(.24,-.008,.57),
+		Vector3(-.14,.166,.14), Vector3(.03,.19,.21), Vector3(-.25,-.009,.46)
+	])
+	var mesh := ArrayMesh.new()
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var base := Color("a48240").srgb_to_linear()
+	var crest := Color("f1cd78").srgb_to_linear()
+	for i in points.size():
+		var p := points[i]
+		var steep := -.51 if p.z<0. else .51
+		if i<20: steep = [-.72,-.19,.14,.64][i%4]
+		var grade := smoothstep(-.035,.265,p.y)
+		if i>=20: grade = .24 if p.y<0. else (.81 if i<26 else .67)
+		st.set_color(base.lerp(crest,grade))
+		st.set_normal(Vector3(.38*p.x,1.,steep).normalized())
+		st.set_uv(Vector2(.3125,0.))
+		st.add_vertex(p)
+	var lod := PackedInt32Array()
+	for step: int in [1,2]:
+		for ring in range(0,4,step):
+			for j in 3:
+				var a := ring*4+j
+				var b := a+step*4
+				for index in [a,b,a+1,a+1,b,b+1]:
+					if step==1: st.add_index(index)
+					else: lod.append(index)
+	for i in range(20,points.size()): st.add_index(i)
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,st.commit_to_arrays(),[],{.059:lod})
+	mesh.surface_set_material(0,mat)
+	return mesh
+
+# Every tip lies within |x| <= .63, |z| <= .59 and |x|+|z| <= .82.
+# Project that clipped rectangle. Pull toward the level side before
+# shortening a fan, so a single loose tip cannot pinch the whole row.
+func _rake(source: PackedFloat32Array, feet: Dictionary) -> PackedFloat32Array:
+	var data := source.duplicate()
+	var land = _field.terrain
+	for i in range(0,data.size(),16):
+		var root := Vector2(data[i+3],data[i+11])
+		var tile := Vector2i(root.floor())
+		var along := Vector2(data[i],data[i+8])
+		var cross_row := Vector2(data[i+2],data[i+10])
+		var bits := hash(Vector2i((root*13.).round()))
+		var seed := float(bits&255)/255.
+		var tuft := float((bits>>8)&255)/255.
+		# Alternate full forks with thin, partly collected runs. Offset
+		# the cut across several consecutive roots, even across pages.
+		var gather := smoothstep(-.39,.31,_vigour.get_noise_2dv(root*1.43)+.26*(seed-.5))
+		var sweep := _vigour.get_noise_2dv(root*1.81+Vector2(53.,-19.))
+		var foot := 0.
+		if feet.has(tile): foot = 1.-smoothstep(.64,1.91,root.distance_to(feet[tile]))
+		var amount := gather*(1.-.86*foot)
+		var move := cross_row*(.48*sweep+.24*(tuft-.5))+along*(seed-.5)*.24
+		along *= .56+.54*amount+.19*tuft
+		cross_row *= .61+.44*gather+.32*seed+.16*foot
+		var radius := (along.abs()*.63+cross_row.abs()*.19).max(along.abs()*.23+cross_row.abs()*.59)
+		var center := Vector2(tile)+Vector2(.5,.5)
+		var local := (root+move-center).clampf(-.485,.485)
+		var lo := Vector2(-1.49,-1.49)
+		var hi := -lo
+		var idx: int = land.index(root.x,root.y)
+		for dir in [Vector2i.LEFT,Vector2i.RIGHT,Vector2i.UP,Vector2i.DOWN,
+				Vector2i(-1,-1),Vector2i(1,-1),Vector2i(-1,1),Vector2i(1,1)]:
+			var near_idx: int = land.index(tile.x+dir.x,tile.y+dir.y)
+			if land.top[near_idx]==data[i+7] and land.plot_index[near_idx]==land.plot_index[idx]: continue
+			# At a diagonal corner one supported axis is sufficient.
+			if dir.x and dir.y:
+				if (hi.x if dir.x>0 else -lo.x)<.5 or (hi.y if dir.y>0 else -lo.y)<.5: continue
+				if (.5-local.x*dir.x)*radius.y>(.5-local.y*dir.y)*radius.x: dir.y = 0
+				else: dir.x = 0
+			if dir.x<0: lo.x = -.493
+			if dir.x>0: hi.x = .493
+			if dir.y<0: lo.y = -.493
+			if dir.y>0: hi.y = .493
+		local = local.clamp((lo+.83*radius).min(Vector2.ZERO),(hi-.83*radius).max(Vector2.ZERO))
+		var room := (local-lo).min(hi-local)/radius
+		var fit := minf(1.,minf(room.x,room.y))
+		var scale := fit if bits&65536 else -fit
+		data[i] = along.x*scale
+		data[i+8] = along.y*scale
+		data[i+2] = cross_row.x*scale
+		data[i+10] = cross_row.y*scale
+		data[i+3] = center.x+local.x
+		data[i+11] = center.y+local.y
+		data[i+5] *= (.12+.102*tuft+amount*(.61+.34*seed))*fit
+	return data
 
 # The raked swath is 1.068 x .795 m in local space. Project that footprint
 # onto the grid and taper the end against exposed lower neighbours only.
