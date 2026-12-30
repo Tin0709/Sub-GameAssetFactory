@@ -233,6 +233,7 @@ var _gap_cells: Dictionary[Vector2i, int] = {}
 var _crowd_gap_until := -1
 var _next_gap_sweep := -1
 var _expired_corpses: Array[Zombie] = []
+var _blast_order: Array[Zombie] = []
 var _corpse_release_frame := -1
 var _last_crowd_frame := -1
 var batched_crowd_step := false
@@ -1345,7 +1346,23 @@ func _drain_expired_corpses() -> void:
 			zombie.queue_free()
 			_corpse_releases += 1
 
-func _physics_process(_delta: float) -> void:
+func order_blast_pushes(survivors: Array[Zombie]) -> void:
+	_blast_order = survivors
+
+func _step_blast_pushes(delta: float, frame: int) -> void:
+	# The group runs before its children. Resolve the inner body first
+	# so a graze can't chase into a neighbour just about to push it.
+	var active := false
+	for actor in _blast_order:
+		if not is_instance_valid(actor) or actor.is_queued_for_deletion() or actor.get_parent() != self \
+				or not actor.is_physics_processing() or not actor.can_process():
+			continue
+		if actor.step_blast_push(delta, frame):
+			active = true
+	if not active:
+		_blast_order.clear()
+
+func _physics_process(delta: float) -> void:
 	var render_frame := Engine.get_process_frames()
 	batched_crowd_step = render_frame == _last_crowd_frame
 	_last_crowd_frame = render_frame
@@ -1357,6 +1374,8 @@ func _physics_process(_delta: float) -> void:
 		if landing.get("emit_contact", false):
 			sabre_landing.emit(landing.origin + landing.forward * landing.offset, landing.serial)
 		_resolve_landing(landing.origin, landing.forward, landing.serial, landing.strike, landing.offset)
+	if not _blast_order.is_empty():
+		_step_blast_pushes(delta, frame)
 
 func land_sabre(position: Vector3, facing: Vector3, serial: int, fall_height: float) -> void:
 	if serial == _landing_serial:

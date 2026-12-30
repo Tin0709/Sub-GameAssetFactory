@@ -242,6 +242,7 @@ static func _visible_body(origin: Vector3, feet: Vector3, height: float, boxes: 
 
 func burst(origin: Vector3, candidates, fallback: Vector3, feet):
     var seen := {}
+    var survivors: Array[Zombie] = []
     # All cover samples share this blast's origin and terrain mask.
     var floor_top: float = zombies.open_blast_floor_top()
     var boxes: Array[AABB] = []
@@ -304,7 +305,17 @@ func burst(origin: Vector3, candidates, fallback: Vector3, feet):
         var spin := lerpf(0.48, 1.0, smoothstep(0.0, 0.82, w))
         var strike={"damage":damage,"angle":0.,"strength":strength,
             "blast_velocity":kick,"blast_spin":spin,"stagger":stagger,"push_duration":0.35}
-        zombies.strike_bolt({"position":a.combat_center(),"collider":a,"shot_origin":start},radial,serial,strike,"LabRifleFire")
+        var hit: bool = zombies.strike_bolt({"position":a.combat_center(),"collider":a,"shot_origin":start},radial,serial,strike,"LabRifleFire")
+        if hit and stagger > 0.0 and a.health > 0:
+            survivors.append(a)
+    if survivors.size() > 1:
+        # Freeze the radial order at contact. A moving target can be in a
+        # different place by the time the next physics step begins.
+        survivors.sort_custom(func(a: Zombie, b: Zombie) -> bool:
+            var da := (feet[a] as Vector3).slide(Vector3.UP).distance_squared_to(origin)
+            var db := (feet[b] as Vector3).slide(Vector3.UP).distance_squared_to(origin)
+            return feet[a] < feet[b] if da == db else da < db)
+        zombies.order_blast_pushes(survivors)
 
 var zombies
 var audio

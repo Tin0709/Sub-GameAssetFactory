@@ -302,6 +302,7 @@ var _walk_clip: StringName
 var _knockback := Vector3.ZERO
 var _knockback_deceleration := KNOCKBACK_DECELERATION
 var _blast_push_tick := -1
+var _ordered_push_frame := -1
 var _blast_restart_left := 0.0
 var _knockback_control_left := 0.0
 var _death_direction := Vector3.ZERO
@@ -878,7 +879,22 @@ func _peer_correction(now: Vector2, prior: Vector2, carry: Vector2, vertical: fl
 	var retrace := now.limit_length(prior.length())
 	return (carry * 0.65 - retrace * 0.9).limit_length(0.012)
 
+func step_blast_push(delta: float, frame: int) -> bool:
+	if health <= 0 or _blast_push_tick < 0 or _knockback == Vector3.ZERO:
+		return false
+	_ordered_push_frame = frame
+	_step_actor(delta)
+	return _knockback != Vector3.ZERO
+
 func _physics_process(delta: float) -> void:
+	if _ordered_push_frame >= 0:
+		var stepped := _ordered_push_frame == Engine.get_physics_frames()
+		_ordered_push_frame = -1
+		if stepped:
+			return
+	_step_actor(delta)
+
+func _step_actor(delta: float) -> void:
 	if _batch_shift != Vector2.ZERO:
 		_batch_shift = Vector2.ZERO
 		_show_shift(Vector2.ZERO)
