@@ -46,9 +46,24 @@ func upper_east()->void:
 		# HallHouse finishes in the window desk's own frame.
 		preload("oak_keepsakes.gd").field_notes(self)
 
+# Rowe's two upstairs beds and guest room have four dining places.
+func dining()->void:
+	if address!="Six-4" or not preload("park_interiors.gd").enabled():
+		super.dining()
+		return
+	var old=frame
+	frame.origin=Vector3(4.093,0.,2.681)
+	super.dining()
+	var seats=preload("laurel_interiors.gd")
+	seats.add_place(self,"rowe",spec[11],spec[12],"seat-c","Phòng ăn")
+	frame=frame.rotated_local(Vector3.UP,PI)
+	seats.add_place(self,"rowe",spec[11],spec[12],"seat-d","Phòng ăn")
+	frame=old
+
 func fit():
 	super.fit()
 	if address=="Oak-4":preload("oak_keepsakes.gd").fit(self)
+	elif address=="Six-4":preload("park_interiors.gd").fit(self)
 
 func quilt(x,z,w,d,c,trim)->void:
 	if "--prior-rug" in OS.get_cmdline_user_args():super.quilt(x,z,w,d,c,trim)

@@ -205,11 +205,11 @@ static func _holt(k):
 	for i in 9:
 		k.box((i-4)*.169,.023,0,.103,.006,.804,"708457" if i%3 else "ae9c5b",k.CLOTH)
 
-static func add_place(k,family:="reed",cloth:="486076",cup_color:="52779a"):
+static func add_place(k,family:="reed",cloth:="486076",cup_color:="52779a",seat_id:="seat-c",room:="Bếp"):
 	var slot=k.furnishing_slot
 	var table=k.frame
-	k.furnishing_slot="seat-c"
-	k.tag_item("plate","Đĩa nhỏ","kitchen","seat-c",family,SOURCE+"add_place","Bếp")
+	k.furnishing_slot=seat_id
+	k.tag_item("plate","Đĩa nhỏ","kitchen",seat_id,family,SOURCE+"add_place",room)
 	k.box(.542,.801,-.204,.333,.014,.385,cloth,k.print_face(35,k.CLOTH,k.Faces.TOP))
 	k.sculpt(k.Form.PLATE,.526,.834,-.205,.273,.052,.273,k.MILK,k.print_face(36,k.CHINA,k.Faces.COVER))
 	k.end_item()

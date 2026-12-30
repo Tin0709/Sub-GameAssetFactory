@@ -134,6 +134,7 @@ func stations(id,b,key):
 	var fitting=required_fit(id)
 	if not fitting.is_empty() and fitting[0]==key:list.append(fitting[1])
 	if "chair/seat-a" in list and (id=="Laurel-4" or id in ["Park-1","Six-2","Six-4","Elm-0","Elm-3","Elm-5","Elm-8"]) and not fitting.is_empty():list.append("chair/seat-c")
+	if id=="Six-4" and "chair/seat-c" in list:list.append("chair/seat-d")
 	return list
 
 func base_stations(id,b,key):

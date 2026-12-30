@@ -169,9 +169,9 @@ static func _cobb(k):
 	k.box(-.293,1.715,.216,.091,.141,.08,k.WALNUT,k.WOOD)
 	k.box(-.293,1.799,.216,.148,.058,.143,k.WINE,k.WOOD,.013)
 	k.end_item()
-	k.at(1.179,0.,-3.46,-90.)
-	H.frame(k,0,1.641,1.257,.734,"334853")
-	H.motif(k,0,1.641,.076,["............ww...","..........yyww...","........yy.......",".wwyyyywwyyyyyww.",".ww....ww.....ww.",".......y.........",".......rr........",".......rr........"],{"w":"eddbad","r":"cf6b47","y":"c5964c"})
+	k.at(-2.976,0.,k.split_z()+.081)
+	H.frame(k,0,2.264,1.257,.653,"334853")
+	H.motif(k,0,2.264,.076,["............ww...","..........yyww...","........yy.......",".wwyyyywwyyyyyww.",".ww....ww.....ww.",".......y.........",".......rr........",".......rr........"],{"w":"eddbad","r":"cf6b47","y":"c5964c"})
 	Elm._bath(k,"557187","f0c371")
 
 static func _dunbar(k):
@@ -220,3 +220,33 @@ static func _barton(k):
 		H.frame(k,x,1.62,.461,.805,"e3cc9d")
 		H.motif(k,x,1.62,.076,["...g...","..ggg..","...g...","gg.g...","gagg.gg",".ggggaa","...ggg.",".ggg...",".gag...","...g..."],{"g":"54774c" if i else "83603f","a":"be873a"})
 	Elm._bath(k,"74628d","ddbf8e")
+
+static func _rowe(k):
+	# Analog recorder and paper logbook near the back door. No wires
+	# crossing the stairs. The wind rose upstairs faces the writing table.
+	k.at(4.628,0.,-.081,180.)
+	k.tag_item("weather_desk","Máy ghi khí áp","office","records","rowe",SOURCE+"_rowe","Bếp")
+	k.hit(0,.462,.307,1.878,.924,.592)
+	Elm._trestle(k,1.866,.576,.841,"485a56")
+	k.box(-.353,.97,.304,.961,.095,.514,k.WALNUT,k.WOOD,.012)
+	k.box(-.353,1.482,.304,.953,.071,.518,k.WALNUT,k.WOOD,.012)
+	for i in [-1,1]:
+		for j in [-1,1]:k.box(-.353+.421*i,1.234,.304+.204*j,.057,.451,.052,k.HONEY,k.WOOD)
+	k.box(-.355,1.232,.132,.828,.439,.061,"3c4b4a",k.METAL)
+	k.box(-.461,1.238,.309,.431,.441,.352,k.LINEN,k.CLOTH,.026)
+	for i in 7:k.box(-.631+.056*i,1.284-.046*[1,0,1,1,2,3,2][i],.491,.057,.066,.017,"a34533",k.CLOTH)
+	k.box(-.126,1.195,.317,.056,.366,.073,k.IRON,k.METAL)
+	k.box(-.229,1.19,.509,.262,.024,.036,k.IRON,k.METAL)
+	k.box(-.121,1.19,.416,.04,.023,.201,k.IRON,k.METAL)
+	k.box(.526,.956,.338,.627,.064,.369,"4b756b",k.CLOTH)
+	for s in [-1.,1.]:
+		k.box(.529+s*.147,.999,.338,.281,.026,.334,k.LINEN,k.CLOTH)
+		for i in 3:k.box(.526+s*.147,1.016,.251+i*.073,.18,.009,.019,"796853",k.CLOTH)
+	k.end_item()
+	k.layer="decor_up"
+	k.at(4.257,k.H,-.081,180.)
+	H.frame(k,0,1.907,1.287,1.086,"375262")
+	H.motif(k,0,1.907,.076,["........r........","........r........",".......rrr.......",".......rrr.......","......rrrrr......",".....wrrrrrw.....","....wwwrrrwww....",".wwwwwwwywwwwwww.","....wwwwwwwww....",".....wwwwwww.....","......wwwww......",".......www.......",".......www.......","........w........","........w........"],{"r":"d07143","y":"e7b358","w":"ede3c2"})
+	k.at(-3.889,k.H,-.081,180.)
+	H.frame(k,0,1.798,1.486,.752,"6991a0")
+	H.motif(k,0,1.798,.076,["....yyy..............","...yyyyy....wwww.....","....yyy....wwwwww....",".........wwwwwwwwww..","......wwwwwwwwwwwwww.","..wwwwwwwwwwwwwwwwww.","..........b..b..b....",".........b..b..b....."],{"y":"f3c568","w":"e0e1ce","b":"365766"})
