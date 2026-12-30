@@ -304,6 +304,7 @@ var _knockback_deceleration := KNOCKBACK_DECELERATION
 var _blast_push_tick := -1
 var _ordered_push_frame := -1
 var _blast_restart_left := 0.0
+var _graze_stride := Vector3.ZERO
 var _knockback_control_left := 0.0
 var _death_direction := Vector3.ZERO
 var blast_velocity := Vector2.ZERO
@@ -948,6 +949,17 @@ func _step_actor(delta: float) -> void:
 	if _knockback != Vector3.ZERO:
 		pushed = not _knockback.is_zero_approx()
 		travel = _integrate_knockback(delta)
+	if _graze_stride != Vector3.ZERO:
+		# Keep the incoming heading while controls are locked. Integrate
+		# just the part of the rising stride inside this physics step.
+		if is_on_floor() and not is_on_wall() and current_clip in WALK_STEP_NOTIFIES:
+			var end := maxf(0.0, BLAST_RESTART_TIME - _blast_restart_left - _knockback_control_left)
+			var span := minf(delta - controlled_time, end)
+			travel += _graze_stride * (span * (end - 0.5 * span) / (BLAST_RESTART_TIME * delta))
+		else:
+			_graze_stride = Vector3.ZERO
+		if _knockback_control_left <= 0.0:
+			_graze_stride = Vector3.ZERO
 	if controlled_time > 0.000001:
 		# A survivor pushed into the next rank can be released before
 		# that rank moves. Keep breathing until a retry really advances.
@@ -1449,6 +1461,7 @@ func _share_blast_push(peer: CharacterBody3D, normal: Vector3) -> void:
 	# Don't let an actively chasing graze run back through a shove over 5 cm.
 	if transfer * time > 0.10 and peer._knockback_control_left < time:
 		peer._knockback_control_left = time
+		peer._graze_stride = Vector3.ZERO
 		peer._blast_restart_left = BLAST_RESTART_TIME
 		if peer.animation.current_animation in WALK_STEP_NOTIFIES:
 			peer._play_loop(IDLE)
@@ -1511,7 +1524,8 @@ func _advance_animation(delta: float, travel: Vector3, in_lab := false) -> bool:
 			and is_on_floor() and is_on_wall() and _knockback_control_left <= 0.0 and _knockback.is_zero_approx()
 		# Match native foot plants to the accelerating capsule. The A&S
 		# stride already derives its clock from ground speed below.
-		var restarting := (_blast_restart_left > 0.0 or _peer_pivot) and in_lab and _gait_requested and clip == _walk_clip
+		var grazing := _graze_stride != Vector3.ZERO
+		var restarting := (_blast_restart_left > 0.0 or _peer_pivot) and in_lab and (_gait_requested or grazing) and clip == _walk_clip
 		if _skipped_blocked_step and (expressive or source_stride or native_queue or restarting):
 			# A deferred collision retry retains the previous velocity report,
 			# while the gait is held at its current phase.
@@ -1520,11 +1534,13 @@ func _advance_animation(delta: float, travel: Vector3, in_lab := false) -> bool:
 			var motion := get_real_velocity().slide(Vector3.UP)
 			if play_steps:
 				play_steps = motion.length_squared() >= STEP_MIN_SPEED_SQUARED \
+					and (not grazing or motion.dot(global_basis.z) > 0.0) \
 					and (not is_on_wall() or motion.dot(travel) >= MIN_WALL_PROGRESS_SPEED * travel.length()) \
 					and not travel.is_zero_approx()
 			if restarting:
 				var forward := travel.normalized() if _peer_pivot else global_basis.z
-				delta *= clampf(motion.dot(forward) / _chase_speed, 0.0, 1.0)
+				var speed := absf(motion.dot(forward)) if grazing else motion.dot(forward)
+				delta *= clampf(speed / _chase_speed, 0.0, 1.0)
 			elif native_queue:
 				var planar_sq := motion.length_squared()
 				if planar_sq <= 0.01 * 0.01:
@@ -1534,6 +1550,8 @@ func _advance_animation(delta: float, travel: Vector3, in_lab := false) -> bool:
 			elif source_stride:
 				var speed := BABY_SPEED if _has_source_baby_stride() else ActionsStuff.SOURCE_STRIDE_SPEED * _body_height / 2.0
 				var stride_speed := motion.dot(global_basis.z)
+				if grazing:
+					stride_speed = absf(stride_speed)
 				var motion_squared := motion.length_squared()
 				var meaningful_motion := in_lab and motion_squared >= STALLED_GAIT_CLEAR_SPEED_SQUARED
 				if _gait_requested and is_on_floor() \
@@ -3412,6 +3430,7 @@ func take_hit(amount: int, direction: Vector3, launch_impulse: Vector2 = DEFAULT
 	elif stagger > 0.0:
 		_peer_pivot = false
 		_blast_restart_left = 0.0
+		_graze_stride = Vector3.ZERO
 		_blast_push_tick = Engine.get_physics_frames() if blast_contact else -1
 		_knockback = direction * launch_impulse.x / (80.0 * _knockback_resistance)
 		_knockback_deceleration = KNOCKBACK_DECELERATION
@@ -3455,6 +3474,13 @@ func take_hit(amount: int, direction: Vector3, launch_impulse: Vector2 = DEFAULT
 			# Preserve foot phase when pursuit resumes before an idle blend can finish.
 			if not blast_contact or _knockback_control_left >= LIVING_LOOP_BLEND:
 				_play_loop(IDLE)
+			elif is_instance_valid(_corpse_floor) and _target_aggressive and is_on_floor() and not is_on_wall():
+				# A graze keeps the stride. Centre a linear speed recovery on
+				# control release, conserving lost travel on a straight chase.
+				# If hit time clips the ramp, its missing area is triangular.
+				_graze_stride = get_real_velocity().slide(Vector3.UP).limit_length(_chase_speed)
+				var half := minf(_knockback_control_left, 0.5 * BLAST_RESTART_TIME)
+				_blast_restart_left = sqrt(2.0 * BLAST_RESTART_TIME * half) - half
 	return visual
 
 func show_deferred_hit(visual: Dictionary, number_opacity := 1.0, short_number := false) -> void:
