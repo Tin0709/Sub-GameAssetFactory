@@ -52,6 +52,7 @@ func check():
 				path.append(Vector2(float(pair[0])-600.,float(pair[1])-450.))
 			await follow(route[0],path)
 	if "survey" in OS.get_cmdline_user_args() or "boiler" in OS.get_cmdline_user_args():
+		await follow("Stores", [Vector2(-419,-184),Vector2(-392,-184),Vector2(-392,-196)])
 		await follow("Bay B", [Vector2(-429,-271),Vector2(-429,-252),Vector2(-431.7,-252),Vector2(-429,-252),Vector2(-429,-229),Vector2(-418,-227)])
 	if "survey" in OS.get_cmdline_user_args():
 		# CP16 corrections. Start in the street and walk around the
