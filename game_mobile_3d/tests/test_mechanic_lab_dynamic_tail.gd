@@ -45,7 +45,11 @@ func check_catch_up(audio, meter: AudioEffectCapture, group: StringName) -> void
 	var first := first_sample(triple)
 	var rate := AudioServer.get_mix_rate()
 	var size := roundi(0.017 * rate)
-	var gap := (0.030 if group == Field.sound_group("Slate", "shoot") else 0.021) * rate
+	var gap := 0.021 * rate
+	if group == Field.sound_group("Slate", "shoot"):
+		gap = 0.030 * rate
+	elif group in [Field.sound_group("Flint", "shoot"), Field.sound_group("Birch", "shoot")]:
+		gap = 0.033 * rate
 	if start < 0 or first < 0 or single.size() < start + size or triple.size() < first + ceili(2 * gap) + size + 3:
 		check(false, str(group) + " missing mixer samples")
 		return
