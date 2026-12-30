@@ -7,11 +7,14 @@ uniform bool cp16_current = false;
 uniform bool cp16_stream_shade = false;
 uniform int cp16_ripples = 0; // 1: early trial, 2: canopy, 4: rolling foam, 8: low ledge finish
 // 16: rock chutes, 32: foam columns, 64: upward normal, 128: shared flow normal
+// 256: low sill jets, 512: rock wakes, 1024: distinguish broad and narrow sills
+// 2048: split at the stepped outcrops that cover two adjoining panels
 uniform ivec2 cp16_stream_count = ivec2(0);
 uniform vec4 cp16_mouth_bounds = vec4(0.);
 uniform vec4 cp16_mouths[8]; // xz centre and half extents of a shared edge
 uniform vec4 cp16_riffles[12]; // xz centre, radius squared and upper level
 uniform vec4 cp16_sluices[12]; // xz mean flow, height, half width for rock chutes only
+uniform vec4 cp16_ed_rests[12]; // signed distances across the current at the wet stones
 uniform vec4 cp16_span = vec4(0.); // center xz, half width and length
 uniform vec4 cp16_axis = vec4(0.); // unit direction xz, deck level, post spacing
 uniform vec2 cp16_head = vec2(0.); // landing half extents
@@ -138,6 +141,92 @@ void cp16_strands(vec3 point, vec3 face, bool cascade, int reach, float clock,
 #endif
 }
 
+#if defined(HOMESTEAD) && defined(FOAM_MAP)
+// Match EDDY_HALF_SPAN in water_response.gd. Preserve the original
+// strands and stone placement at narrow metre-high drops.
+bool cp16_ed_apply(vec4 cp16_ed_source) {
+    if ((cp16_ripples & 256)==0 || cp16_ed_source.z>1.) return false;
+    return (cp16_ripples & 1024)==0 || cp16_ed_source.z<.75 || cp16_ed_source.w>=12.;
+}
+
+// At the low steps, the long-lived jets belong to the channel, not to
+// individual square panels. Connect irregularly spaced pockets of air on
+// the lip, then fan the same jets out over the shadow in the lower pool.
+void cp16_eddy(int index, vec2 strip, vec4 course, bool wall, bool upper,
+               float deep, float lane, float lace, float fibre, float froth,
+               inout float foam, inout vec3 dye) {
+    float cp16_ed_mix = smoothstep(.03,.81,day)*(1.-pool_night)*breakwater;
+    float cp16_ed_head = course.z*2.-1.; // half and full steps
+    float cp16_ed_crest = abs(strip.y+course.z);
+    float cp16_ed_foot = abs(strip.y);
+    float cp16_ed_fall = clamp(1.+strip.y/course.z,0.,1.);
+    bool cp16_ed_select = (cp16_ripples & 1024)!=0;
+    bool cp16_ed_broad = cp16_ed_select && course.z>.75;
+    // Unequal broad openings, independent of the one-metre terrain grid.
+    float cp16_ed_u = strip.x*(.82-.19*cp16_ed_head)+cp16_riffles[index].w*.47;
+    vec2 cp16_ed_knots = fract((floor(cp16_ed_u)+vec2(0.,1.))*.618034+.28);
+    float cp16_ed_feed = mix(cp16_ed_knots.x,cp16_ed_knots.y,smoothstep(.09,.91,fract(cp16_ed_u)));
+    float cp16_ed_jet = smoothstep(.26,.72,.71*cp16_ed_feed+.24*lane+.09*deep);
+    float cp16_ed_shelter = 0.;
+    bool cp16_ed_spur = (cp16_ripples & 2048)!=0;
+    if ((cp16_ripples & 512)!=0 && (!cp16_ed_select || cp16_ed_broad || cp16_ed_spur)) {
+        // The grounded caps interrupt the sheet. Route aeration around
+        // their flanks, keeping a dark, widening lee behind each toe.
+        vec4 cp16_ed_gaps = abs(vec4(strip.x)-cp16_ed_rests[index]);
+        float cp16_ed_gap = min(min(cp16_ed_gaps.x,cp16_ed_gaps.y),min(cp16_ed_gaps.z,cp16_ed_gaps.w));
+        cp16_ed_gap += .10*fibre;
+        // The group spans both faces and has a shallower, wider toe.
+        // Split the jet outside that toe and leave a quiet strip behind.
+        if (cp16_ed_spur) cp16_ed_gap *= .61-.064*cp16_ed_fall;
+        cp16_ed_shelter = 1.-smoothstep(.17,.62+.20*cp16_ed_fall,cp16_ed_gap);
+        float cp16_ed_side = 1.-smoothstep(.07,.39,abs(cp16_ed_gap-.69));
+        cp16_ed_jet = max(cp16_ed_jet,.88*cp16_ed_side)*(1.-.92*cp16_ed_shelter);
+    }
+    float cp16_ed_fast = (.71+.19*cp16_ed_head+.10*deep)*cp16_ed_jet;
+    float cp16_ed_air = smoothstep(.17,.87,.53*lace+.28*froth+.19*lane+.21*fibre);
+    float cp16_ed_curl = 1.-smoothstep(.009,.063+.14*cp16_ed_fast+.058*cp16_ed_air,cp16_ed_crest);
+    float cp16_ed_white = cp16_ed_curl*cp16_ed_fast*(.18+.49*cp16_ed_air);
+    float cp16_ed_width = (wall?.066:.14)+(wall?.26:.59)*cp16_ed_fast*(.77+.23*cp16_ed_air);
+    float cp16_ed_toe = 1.-smoothstep(.06,1.,cp16_ed_foot/cp16_ed_width);
+    float cp16_ed_splash = cp16_ed_toe*(.075+.77*cp16_ed_fast)*(.52+.48*cp16_ed_air);
+    if (cp16_ed_select && !cp16_ed_broad) {
+        // A half step only has eight vertical pixels. Let fine flecks
+        // cross its lip between the brighter bursts in the plunge pool.
+        cp16_ed_white = cp16_ed_curl*(.023+.21*cp16_ed_air)*(.94-.69*cp16_ed_jet);
+        cp16_ed_splash *= .64+.24*lane;
+    }
+    if (wall) {
+        float cp16_ed_lines = (.04+.29*cp16_ed_air)*(.12+.88*cp16_ed_fast)*(.57+.43*cp16_ed_fall);
+        if (cp16_ed_broad) {
+            // Keep the original moving vertical filaments inside each
+            // wide opening. The taller sheet has room for both layers.
+            cp16_ed_lines = max(cp16_ed_lines,(.76*foam+.083*lace)*(1.-.81*cp16_ed_shelter));
+        }
+        vec3 cp16_ed_sheet = mix(vec3(.316,.321,.286),vec3(.177,.299,.336),deep);
+        cp16_ed_sheet += vec3(.043,.052,.049)*(.44*lane+.56*cp16_ed_fast);
+        cp16_ed_sheet *= 1.-.24*cp16_ed_shelter;
+        dye = mix(dye,cp16_ed_sheet,cp16_ed_mix);
+        foam = mix(foam,min(.89,max(cp16_ed_white,cp16_ed_splash)+cp16_ed_lines),cp16_ed_mix);
+    } else {
+        float cp16_ed_zone = 1.-smoothstep(.47,1.,upper?cp16_ed_crest/.24:cp16_ed_foot/.84);
+        float cp16_ed_strand = upper?.81*cp16_ed_white:cp16_ed_splash+.074*cp16_ed_air*cp16_ed_fast;
+        float cp16_ed_cover = cp16_ed_mix*cp16_ed_zone;
+        if (cp16_ed_broad && !upper) {
+            // The crest shadows the lower bed when the sun is upstream.
+            // Carry air across the actual shadow length without lighting
+            // the rest of the reach, or painting over the stone contacts.
+            float cp16_ed_length = max(0.,-dot(course.xy,sun_axis.xz))*course.z/max(.21,sun_axis.y);
+            float cp16_ed_cast = smoothstep(.0,.29,cp16_ed_length-cp16_ed_foot)*(1.-cp16_ed_shelter);
+            float cp16_ed_spray = (.11+.28*cp16_ed_air)*(.40+.60*cp16_ed_jet);
+            cp16_ed_strand = max(cp16_ed_strand,cp16_ed_cast*cp16_ed_spray);
+            dye *= 1.+vec3(.27,.11,.016)*cp16_ed_cast*cp16_ed_cover;
+        }
+        foam = mix(foam,max(.07*foam,cp16_ed_strand),cp16_ed_cover);
+        dye *= 1.-.32*cp16_ed_shelter*cp16_ed_cover;
+    }
+}
+#endif
+
 void cp16_cataract(vec3 point, vec3 face, bool cascade, int reach, float clock,
                    float footprint, float grain, float turbulence, float broken,
                    float froth, float impact, inout float foam, inout vec3 dye) {
@@ -170,12 +259,21 @@ void cp16_cataract(vec3 point, vec3 face, bool cascade, int reach, float clock,
         vec2 cp16_lip_uv = cp16_lip.xy/128.;
         float cp16_flow = textureLod(wash_plate,cp16_lip_uv+cp16_st*vec2(1.16,.34)/128.,0.).r-.5;
         vec2 cp16_travel = cp16_lip_uv+cp16_st*vec2(5.2,2.12)/128.;
-        cp16_travel.y -= clock*(61./3600.);
+        bool cp16_ed_low = cp16_ed_apply(cp16_course);
+        // Whole periods preserve the loop. Speed scales as sqrt(drop)
+        // because the survey stores direction, not a velocity magnitude.
+        float cp16_ed_rate = cp16_ed_low ? (cp16_course.z<.75?48.:68.) : 61.;
+        cp16_travel.y -= clock*(cp16_ed_rate/3600.);
         float cp16_fibre = (textureLod(wash_plate,cp16_travel,0.).r-.5)*(1.-smoothstep(.08,.22,footprint));
         float cp16_lane = smoothstep(-.135,.18,cp16_flow+.25*cp16_fibre);
         float cp16_lace = smoothstep(.012,.29,cp16_fibre+.23*cp16_flow+.09*turbulence);
         float cp16_bed = textureLod(depth_wash,(point.xz-domain.xy)/domain.zw,0.).b;
         float cp16_deep = smoothstep(.637,.865,cp16_bed);
+        if (cp16_ed_low) {
+            cp16_eddy(i,cp16_st,cp16_course,cascade,cp16_upper,cp16_deep,cp16_lane,
+                      cp16_lace,cp16_fibre,froth,foam,dye);
+            return;
+        }
         float cp16_push = (.65+.35*cp16_deep)*(.19+.81*cp16_lane);
         if (cp16_course.w>0.) {
             // Two irregular channels on each side of the river. Stone
@@ -325,7 +423,8 @@ void cp16_ledge_normal(vec3 point, vec3 eye, float foam, vec3 dye,
         vec4 cp16_sheet_flow = cp16_sluices[i];
         float cp16_sheet_y = cp16_sheet_lip.w-point.y;
         vec2 cp16_sheet_delta = point.xz-cp16_sheet_lip.xy;
-        if (cp16_sheet_flow.w<=0. || cp16_sheet_y<-.02 || cp16_sheet_y>cp16_sheet_flow.z+.02 ||
+        bool cp16_ed_panel = cp16_ed_apply(cp16_sheet_flow);
+        if ((!cp16_ed_panel && cp16_sheet_flow.w<=0.) || cp16_sheet_y<-.02 || cp16_sheet_y>cp16_sheet_flow.z+.02 ||
             dot(cp16_sheet_delta,cp16_sheet_delta)>cp16_sheet_lip.z) continue;
         float cp16_sheet_mix = smoothstep(.03,.81,day)*(1.-pool_night)*breakwater;
         if ((cp16_ripples & 128)==0) {
@@ -342,6 +441,16 @@ void cp16_ledge_normal(vec3 point, vec3 eye, float foam, vec3 dye,
         float cp16_sheet_lee = 1.-smoothstep(.04,.61,dot(wrapped,sun_axis));
         wrapped = normalize(mix(wrapped,cp16_sheet_axis,cp16_sheet_mix));
         if (sky_sheen) {
+            if (cp16_ed_panel) {
+                // The upper terrace still casts a real shadow onto the
+                // outward return. Scatter local water colour through it
+                // instead of reflecting a second band of blue sky there.
+                float cp16_ed_back = 1.-smoothstep(-.21,.36,dot(cp16_sheet_flow.xy,sun_axis.xz));
+                float cp16_ed_scatter = .34+.51*cp16_ed_back+.15*cp16_sheet_lee;
+                bounce += cp16_sheet_mix*cp16_ed_scatter*(1.-.65*foam)*
+                          (dye*dye*vec3(.48,.36,.19)+vec3(.008,.011,.009));
+                return;
+            }
             // The step still casts a real shadow. Scatter a little local
             // colour under it and let clear strands catch grazing sky.
             float cp16_sheet_rim = 1.-clamp(dot(wrapped,normalize(eye)),0.,1.);
