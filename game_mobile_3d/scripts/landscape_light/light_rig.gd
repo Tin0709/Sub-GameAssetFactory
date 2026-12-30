@@ -164,7 +164,7 @@ func light(minutes: float, focus: Vector3, indoors := 0.) -> void:
 ## Adjust the host's fresh volumetric sample, never an accumulated value.
 func shape_air(settings: Dictionary, indoors := 0.) -> void:
 	if _sample.is_empty():return
-	var strength := _air_scale * (1. + .25*_sample.night) * lerpf(1.,profile.interior_haze,clampf(indoors,0.,1.))
+	var strength: float = _air_scale * (1. + .25*_sample.night) * lerpf(1.,profile.interior_haze,clampf(indoors,0.,1.))
 	if settings.has("volume_density"):settings.volume_density *= strength
 	if settings.has("near_layer"):
 		var near: Vector3 = settings.near_layer
