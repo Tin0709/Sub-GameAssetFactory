@@ -23,6 +23,7 @@ var batch_draws := 0
 var last_draw_tick := -1
 var single_draws := 0
 var double_draws := 0
+var redundant_offsets := 0
 var audit_shift := false
 var rendered_offsets := 0
 var draw_history := [{}, {}]
@@ -372,8 +373,9 @@ func run() -> void:
 			"retrace_m": draw_retrace, "variation_m": draw_variation}))
 		passed = passed and draw_retrace[1] <= draw_retrace[0] + 0.0001
 	if args.has("--batch-audit"):
-		print("BATCH_AUDIT ", [batch_draws, rendered_offsets])
-		passed = passed and check_draw and batch_draws >= 35 and rendered_offsets > 0 \
+		print("BATCH_AUDIT ", [batch_draws, rendered_offsets, redundant_offsets])
+		passed = passed and check_draw and batch_draws >= 35 and double_draws >= 34 \
+			and rendered_offsets > 0 and redundant_offsets == 0 \
 			and draw_reversals[1] < draw_reversals[0] and draw_retrace[1] < draw_retrace[0]
 	if mixed_audit:
 		print("MIXED_AUDIT ", [single_draws, double_draws, batch_draws])
@@ -384,7 +386,7 @@ func run() -> void:
 	if contact_audit:
 		# Compare with the very same capsule paths. Fewer reversals should
 		# also mean less backtracking and less abrupt changes of direction.
-		passed = passed and check_draw and zoom_out and batch_draws == 0 and draw_reversals[0] >= 20 \
+		passed = passed and check_draw and zoom_out and double_draws == 0 and draw_reversals[0] >= 20 \
 			and draw_reversals[1] * 3 <= draw_reversals[0] and draw_retrace[1] <= 0.2 * draw_retrace[0] \
 			and draw_variation[1] < draw_variation[0] and draw_pairs[1] < draw_pairs[0]
 	if audit_shift:
@@ -447,6 +449,8 @@ func check_peer_draw() -> void:
 
 func sample_display(actor, point: Vector3, tick: int) -> void:
 	var shift: Vector2 = actor._peer_shift
+	if shift != Vector2.ZERO and actor.get_parent().use_batch_motion and not actor._mesh.is_physics_interpolated_and_enabled():
+		redundant_offsets += 1
 	# Net offsets are applied only on draws and checked in check_peer_draw.
 	max_shift = maxf(max_shift, maxf(shift.length(), actor._batch_shift.length()))
 	var shown := point + Vector3(shift.x, 0, shift.y)
