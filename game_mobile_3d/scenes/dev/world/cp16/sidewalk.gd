@@ -10,6 +10,8 @@ const EDGE:=.18
 const RETURN:=1.
 const BED:=.026
 const TOP:=.038
+const PATH_BED:=.022
+const PATH_TOP:=.034
 var _plan
 var _corners:Array[Vector3]=[]
 var _returns:Array[Vector4]=[]
@@ -26,20 +28,30 @@ func bind(w) -> void:
 	_plan=p
 	var fill:bool="cp16-no-curb-fill" not in w.args
 	var links:bool=fill and "cp16-no-walk-links" not in w.args
+	var route_ends:bool=links and "cp16-no-path-return" not in w.args
 	# The index repeats a slab across cells. Read the centre cell only.
 	# Both axes use main_paving.walk, with the long axis in local X.
 	var horizontal:Array[Rect2]=[]
 	var vertical:Array[Rect2]=[]
+	var approaches:Array[Rect2]=[]
 	var cells:Dictionary=p.paving_contact.cells
 	for key in cells:
 		for slab:Array in cells[key]:
-			if absf(slab[4]-BED)>.0001:continue
+			var path:bool=route_ends and absf(slab[4]-PATH_BED)<.0001
+			if not path and absf(slab[4]-BED)>.0001:continue
 			var half_size:Vector2=slab[3]
-			if absf(half_size.y-WALK*.5)>.001 or half_size.x<1.:continue
+			if not path and (absf(half_size.y-WALK*.5)>.001 or half_size.x<1.):continue
 			var mid:Vector2=slab[0]
 			if key!=Vector2i((mid/Contact.CELL).floor()):continue
 			var span:Vector2=slab[1].abs()*half_size.x+slab[2].abs()*half_size.y
 			var rect:=Rect2(mid-span,span*2.)
+			if path:
+				# Public walks have a 34 mm surface and a continuous 22 mm
+				# bed. Garden paths, private drives and raised pads differ.
+				var width:=minf(rect.size.x,rect.size.y)
+				if width>=1.5 and width<=2.4 and maxf(rect.size.x,rect.size.y)>=4.:
+					if maxf(absf(slab[1].x),absf(slab[1].y))>.99999:approaches.append(rect)
+				continue
 			if absf(slab[1].x)>.99999:horizontal.append(rect)
 			elif absf(slab[1].y)>.99999:vertical.append(rect)
 	for h in horizontal:
@@ -71,6 +83,64 @@ func bind(w) -> void:
 		if "cp16-no-alley-ends" not in w.args:
 			_alley_ends(p.terrain,cells,horizontal,false)
 			_alley_ends(p.terrain,cells,vertical,true)
+		for approach in approaches:
+			_path_returns(cells,approach,horizontal,vertical)
+
+# A public path can stop short of a transverse walk, or run parallel
+# to it along a parking bay. Prefer a straight extension. For a turn,
+# start at the side of the final square, leaving the original bed intact.
+func _path_returns(cells:Dictionary,path:Rect2,horizontal:Array[Rect2],vertical:Array[Rect2]) -> void:
+	var axis:=Vector2.DOWN if path.size.y>path.size.x else Vector2.RIGHT
+	var across:=axis.orthogonal().abs()
+	var width:=across.dot(path.size)
+	for side:float in [-1.,1.]:
+		var run:=axis*side
+		var tip:=path.get_center()+run*(axis.dot(path.size)*.5)
+		var probe:=Rect2(tip-across*(width*.5),across*width+run*.18).abs()
+		if not _uncovered(cells,probe.grow(-.002)):continue
+		for direction:Vector2 in [run,across,-across]:
+			var start:=tip+(direction-run)*(width*.5)
+			var beds:Array[Rect2]=vertical if direction.x!=0. else horizontal
+			if _path_extension(cells,start,direction,width,beds):break
+
+func _path_extension(cells:Dictionary,start:Vector2,dir:Vector2,width:float,beds:Array[Rect2]) -> bool:
+	var cross_axis:=dir.orthogonal().abs()
+	for bed in beds:
+		var delta:=bed.get_center()-start
+		var gap:=dir.dot(delta)-WALK*.5
+		if gap<.4 or gap>4.:continue
+		if absf(cross_axis.dot(delta))+width*.5>cross_axis.dot(bed.size)*.5-.03:continue
+		var area:=Rect2(start-cross_axis*(width*.5),dir*gap+cross_axis*width).abs()
+		if not _path_clear(cells,area.grow(-.002)):continue
+		_pave(area.get_center(),gap,dir.y!=0.,width,PATH_BED,PATH_TOP)
+		return true
+	return false
+
+func _path_clear(cells:Dictionary,area:Rect2) -> bool:
+	if not _uncovered(cells,area):return false
+	for piece in _links:
+		var size:Vector2=piece[1]
+		if area.intersects(Rect2(piece[0]-size*.5,size)):return false
+	var v=_plan.terrain
+	for z in range(floori(area.position.y),ceili(area.end.y)):
+		for x in range(floori(area.position.x),ceili(area.end.x)):
+			var i:int=v.index(x,z)
+			if not is_zero_approx(v.top[i]) or not is_nan(v.deck[i]):return false
+			if v.land[3*i]==13:continue
+			# Only cross meadow cells reserved by the original builder.
+			# block_planting keeps these free of grass and flower cards.
+			if v.land[3*i]!=0:return false
+			var key:=Vector2i(floori(x*.02),floori(z*.02))*50
+			var slot:int=x-key.x+50*(z-key.y)
+			if slot not in v.flora.street_feet.get(key,[]):return false
+	# Keep a shoulder either side of the crossing at signposts and planters.
+	var margin:=area.grow(.3)
+	var clear_box:=AABB(Vector3(margin.position.x,-.02,margin.position.y),Vector3(margin.size.x,2.22,margin.size.y))
+	for body in _plan.solid.get_children():
+		if not body is CollisionShape3D or not body.shape is BoxShape3D:continue
+		var dims:Vector3=body.shape.size
+		if clear_box.intersects(body.transform*AABB(-dims*.5,dims)):return false
+	return true
 
 # The street builder reserves room for a perpendicular walk at each
 # crossing. A four-metre service lane has no such walk. Require a pair
@@ -218,16 +288,16 @@ func _landing(v,cells:Dictionary,x:float,edge:float,side:float,road:float,bank:f
 	_links.append([Vector2((start+drop)*.5,front),Vector2(absf(start-drop),EDGE),.0525,"d2c6ae",false])
 	_links.append([Vector2((drop+far)*.5,front),Vector2(absf(drop-far),EDGE),.03,"c2b49f",false])
 
-func _pave(mid:Vector2,length:float,vertical:bool) -> void:
+func _pave(mid:Vector2,length:float,vertical:bool,width:=WALK,bed:=BED,top:=TOP) -> void:
 	# Same bed, colour sequence and expansion joints as main_paving.walk.
 	var axis:=Vector2.DOWN if vertical else Vector2.RIGHT
 	var across:=Vector2.RIGHT if vertical else Vector2.DOWN
-	_links.append([mid,axis*length+across*WALK,BED,"817a6d",vertical])
+	_links.append([mid,axis*length+across*width,bed,"817a6d",vertical])
 	var count:=ceili(length/2.12)
 	var step:=length/count
 	for i in count:
 		var tile:=mid+axis*((i+.5)*step-length*.5)
-		_links.append([tile,axis*(step-.032)+across*WALK,TOP,Paving.CONCRETE[i%Paving.CONCRETE.size()],vertical])
+		_links.append([tile,axis*(step-.032)+across*width,top,Paving.CONCRETE[i%Paving.CONCRETE.size()],vertical])
 
 static func _vacant(terrain,cells:Dictionary,center:Vector2,side:float,bank:float) -> bool:
 	# The two tiles below the missing return must be grass verge. Leave
@@ -345,7 +415,7 @@ func apply(on:bool) -> void:
 		var mid:Vector2=piece[0]
 		var size:Vector2=piece[1]
 		var top:float=piece[2]
-		var paving:=top==BED or top==TOP
+		var paving:=top==BED or top==TOP or top==PATH_BED or top==PATH_TOP
 		_box(batch,slot,mid,size,top,.2 if paving else .057,piece[3],paving)
 		# Verge tracing expects the long axis of a bed in local X.
 		if piece[4]:
