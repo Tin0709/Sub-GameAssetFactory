@@ -41,6 +41,37 @@ func rail(x,z,length,vertical=false,white=false):
 	for y in [.38,.77]:p.box(length*.5,y,.081,length,.124,.071,Paint if white else Timber)
 	p.wall(length*.5,.478,.035,length,.956,.17)
 
+# Keep the new street trees out of existing 50/100 m stands. Only regroup
+# the transforms appended by this survey. Grove uses key + (25,25) as
+# its streaming centre. Offset keys avoid both the terrain and city grids.
+var start_counts={}
+func begin_groves():
+	var catalog=p.terrain.flora.catalog
+	for tile in catalog:
+		if not Rect2i(-325,-175,426,326).has_point(tile):continue
+		start_counts[tile]={}
+		for kind in catalog[tile]:
+			start_counts[tile][kind]=catalog[tile][kind].size()
+
+func finish_groves():
+	var catalog=p.terrain.flora.catalog
+	for tile in catalog.keys():
+		if not Rect2i(-325,-175,426,326).has_point(tile):continue
+		var group=catalog[tile]
+		for kind in group.keys():
+			var head=start_counts.get(tile,{}).get(kind,0)
+			var points=group[kind]
+			if head==points.size():continue
+			for i in range(head,points.size()):
+				var point=points[i].origin
+				var key=Vector2i(floori(point.x/20.),floori(point.z/20.))*20-Vector2i(14,14)
+				if not catalog.has(key):catalog[key]={}
+				if not catalog[key].has(kind):catalog[key][kind]=[]
+				catalog[key][kind].append(points[i])
+			points.resize(head)
+			if not head:group.erase(kind)
+	start_counts.clear()
+
 func grove(points):
 	p.frame=Transform3D.IDENTITY
 	for row in points:
