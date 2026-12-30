@@ -321,6 +321,7 @@ func finish_county(options):
 	terrain.upload_survey(self)
 	var street_start=get_child_count()
 	if not trial and terrain.compact_world and terrain.mode=="World":preload("cp16/alley.gd").capture(self,street_start)
+	if not trial and terrain.compact_world and terrain.mode=="World":preload("cp16/walkway_study.gd").capture(self,street_start)
 	finish()
 	# Experimental: fewer distant draws, but no consistent PC frame-time gain.
 	if not trial and "street_pages" in OS.get_cmdline_user_args():

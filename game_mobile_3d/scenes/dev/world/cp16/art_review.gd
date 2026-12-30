@@ -14,6 +14,7 @@ var soil:=Ground.new()
 var alley=preload("alley.gd").new()
 var verge=preload("verge_study.gd").new()
 var sidewalk=preload("sidewalk.gd").new()
+var walkway=preload("walkway_study.gd").new()
 var crops=preload("crop_light.gd").new()
 var farm=preload("farm_edge.gd").new()
 var oak=preload("oak_beds.gd").new()
@@ -101,6 +102,7 @@ func _ensure():
 	farm.build(w)
 	alley.bind(w)
 	sidewalk.bind(w)
+	walkway.bind(w)
 	verge.bind(w)
 	crops.bind(w)
 	cover.footprints=stands.footprints+farm.footprints
@@ -229,7 +231,9 @@ func refresh():
 	if not _built and quality<2 and not landscape:return
 	_ensure()
 	var on:=landscape and quality>0
+	if not on:walkway.set_enabled(false)
 	sidewalk.apply(on)
+	if on:walkway.set_enabled(true)
 	crops.apply(on)
 	bank.set_enabled(on)
 	apron.set_enabled(on)
@@ -284,7 +288,7 @@ func refresh():
 			plant.set_shader_parameter(&"cp16_blade_tiles",w.valley.mat.get_shader_parameter(&"soil_tiles") if response in [2,3] else null)
 	w.valley.flora.mat.set_shader_parameter(&"cp16_stone_view",stone_view if active else 0)
 	water.set_landscape(on)
-	water.set_enabled(active and effects.water)
+	water.set_enabled(active and effects.water,quality==2)
 	stairs.set_enabled(active)
 	doors.set_enabled(active)
 	light.contact=effects.contact
@@ -361,6 +365,7 @@ func _exit_tree():
 		soil.release()
 		alley.clear()
 		verge.clear()
+		walkway.clear()
 		sidewalk.clear()
 		crops.clear()
 		bank.clear()

@@ -2102,6 +2102,44 @@ void fragment(){
       ALBEDO=cp16_strand(ALBEDO,p,n,k,detail);
    if(cp16_quarry>0. && (k==15 || k==5))
       ALBEDO=quarry_finish(ALBEDO,p,n,k==15,detail,lip,recess);
+#ifdef BRUSH
+#ifdef HOMESTEAD
+#ifdef QUIET_SOIL
+   if(cp16_water && cp16_tide>0 && cp16_tide!=2 && relief_active && k==15 && footprint<.26){
+      // Limit the stain to ledges adjoining actual water, including a
+      // thin wet lip on the bank. No terrain, collision or depth edits.
+      vec2 rock_p=bank_texel(p,n);
+      vec2 rock_center=floor(rock_p)+.5;
+      vec2 offset_px=rock_p-rock_center;
+      vec2 radius=.5-abs(offset_px);
+      vec2 side_x=vec2(sign(offset_px.x),0.);
+      vec2 side_z=vec2(0.,sign(offset_px.y));
+      float edge=1.;
+      vec2 uv=(rock_center-domain.xy)/domain.zw;
+      vec2 axis=radius.x<radius.y?side_x:side_z;
+      vec2 other=radius.x<radius.y?side_z:side_x;
+      float rise=0.;
+      if(min(radius.x,radius.y)<.405){
+         vec2 sample_uv=uv+axis/domain.zw;
+         vec3 toe=round(textureLod(survey,sample_uv,0.).rgb*255.);
+         edge=min(radius.x,radius.y);
+         if(toe.r!=4. && max(radius.x,radius.y)<.405){
+            sample_uv=uv+other/domain.zw;
+            toe=round(textureLod(survey,sample_uv,0.).rgb*255.);
+            edge=max(radius.x,radius.y);
+         }
+         if(toe.r!=4.)edge=1.;
+         else {
+            float surface=textureLod(relief_height,sample_uv,0.).r+max(.0,(toe.b-128.)/68.);
+            rise=smoothstep(.46,.81,p.y-surface);
+         }
+      }
+      float mark=(1.-smoothstep(.016,.30+.16*grain+.17*mottled,edge))*(1.-rise);
+      ALBEDO*=mix(vec3(1.),vec3(.71,.793,.844),mark*(1.-smoothstep(.08,.26,footprint)));
+   }
+#endif
+#endif
+#endif
 #ifdef ROOT_CHANNEL
    if((k==5 || k==15) && n.y>.98 && stamped.a<.89){
       // One packed survey sample. Recover slope across the 1 m cell

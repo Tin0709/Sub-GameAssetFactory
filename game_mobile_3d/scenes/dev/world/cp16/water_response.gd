@@ -1,7 +1,7 @@
 extends RefCounted
 ## Optional CP16 water response on the existing terrain materials.
 ## No replacement shader, reflection viewport or changes to light ownership.
-const PARAMETERS = [&"cp16_water", &"cp16_falls", &"cp16_current", &"cp16_stream_shade", &"cp16_ripples",
+const PARAMETERS = [&"cp16_tide", &"cp16_water", &"cp16_falls", &"cp16_current", &"cp16_stream_shade", &"cp16_ripples",
 		&"cp16_stream_count", &"cp16_mouth_bounds", &"cp16_mouths", &"cp16_riffles", &"cp16_sluices",
 		&"cp16_span", &"cp16_axis", &"cp16_head", &"cp16_guide", &"cp16_ed_rests"]
 # Endpoints and half extents of the two landings in cp14/landmarks.gd.
@@ -494,8 +494,17 @@ func set_landscape(on:bool):
 		if (bits & 16)!=0:_trace(_world.valley,(bits & 4)!=0,true)
 	frame(_world)
 
-func set_enabled(on: bool) -> void:
+func set_enabled(on: bool, reference:=true) -> void:
+	# A tier switch can keep the water group live. Update the edge
+	# treatment without disturbing the original uniforms or the clock.
+	var tide:=3 if reference else 2
+	if on:
+		for i in range(5):
+			if "cp16-tide-%d"%i in _world.args:tide=i
 	if on == (not _original.is_empty()):
+		if on:
+			for mat in _materials:
+				mat.set_shader_parameter(&"cp16_tide",tide)
 		return
 	if on:
 		var stream:bool = _world.compact and "--cp16-stream46" not in _world.args and "--cp16-old-current" not in _world.args
@@ -507,6 +516,7 @@ func set_enabled(on: bool) -> void:
 			for key in PARAMETERS:
 				_original[mat][key] = mat.get_shader_parameter(key)
 			mat.set_shader_parameter(&"cp16_water",true)
+			mat.set_shader_parameter(&"cp16_tide",tide)
 			mat.set_shader_parameter(&"cp16_falls",_world.compact and "--cp16-dryfall" not in _world.args)
 			mat.set_shader_parameter(&"cp16_current",_world.compact and "--cp16-old-current" not in _world.args)
 			mat.set_shader_parameter(&"cp16_stream_shade",_world.compact and "--cp16-reed44" not in _world.args)

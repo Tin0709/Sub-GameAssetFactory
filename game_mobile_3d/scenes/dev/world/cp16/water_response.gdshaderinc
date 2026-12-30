@@ -2,6 +2,7 @@
 // Use the existing geometry, water clock, surveyed depth and reflections.
 #ifdef BRUSH
 uniform bool cp16_water = false;
+uniform int cp16_tide=0;
 uniform bool cp16_falls = false;
 uniform bool cp16_current = false;
 uniform bool cp16_stream_shade = false;
@@ -669,6 +670,30 @@ void cp16_water_light(vec3 point, vec3 eye, float broad, float grain, float ripp
     vec3 midnight = vec3(.0018,.003,.0031)*ink+vec3(.00135,.0028,.0037)*sparkle;
     vec3 daylight = vec3(.012,.034,.049)*(.10*tile+.11*cloud+.38*sparkle);
     light += column*reflectance*mix(daylight*sunlit,midnight,night);
+#ifdef HOMESTEAD
+    // Sheltered water. Work in the same world pixels as the rock at its
+    // edge. The darkest strokes belong to wet silt, not a rim of foam.
+    if(cp16_tide>0 && flow_weight<.01 && fine>.02 && shallow>.12) {
+        vec2 cell = floor(point.xz)+.5;
+        vec2 local = (floor(point.xz*16.)+.5)/16.-cell;
+        vec2 gap = .5-abs(local);
+        float near_bank = min(shore_distance(cell,vec2(sign(local.x),0.),gap.x),
+                         shore_distance(cell,vec2(0.,sign(local.y)),gap.y));
+        float slip = (.5+mark.x)*.46+.34*tile+.2*cloud;
+        float margin = (1.-smoothstep(.02,.125+.18*slip,near_bank))*fine;
+        float bed_mix = smoothstep(.30,.80,shallow)*fine*(1.-foam);
+        if(cp16_tide!=2) {
+            dye *= mix(vec3(1.),vec3(.56,.71,.73),margin*bed_mix);
+            light *= 1.-.37*margin*bed_mix;
+        }
+        if(cp16_tide>=2) {
+            float wet = smoothstep(.23,.85,slip+grain*.29);
+            float strikes = smoothstep(.11,.24,mark.y+.22*ripple+.08*grain);
+            dye = mix(dye,vec3(.13,.28,.28),bed_mix*(cp16_tide==4?.09+.14*wet:.20+.23*wet));
+            light += (1.-night)*day*bed_mix*strikes*(cp16_tide==4?wet*.31+.41*margin:wet*.51+.70*margin)*vec3(.092,.149,.15);
+        }
+    }
+#endif
     light *= 1.-.68*roof;
     light += ring*fine*mix(vec3(.036,.084,.091)*sunlit,vec3(.003,.005,.006),night);
 }

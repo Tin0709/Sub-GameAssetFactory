@@ -202,6 +202,9 @@ void fragment(){
 	}
 	ALBEDO=COLOR.rgb*visibility;
 #ifdef WORLD_TILES
+	if(cp16_drive>0 && (tag==230 || tag==233 || tag==234) && n.y>-.5){
+		if(cp16_house_drive(tag,COLOR.rg,local.xz,extent.xz,world.xz,dx,dy,visibility,IN_SHADOW_PASS,ALBEDO))discard;
+	}
 	if(cluster<0. && n.y>-.5){
 		if(cp16_farm_track(int(-cluster),local.xz,extent.xz,world.xz,dx,dy,visibility,IN_SHADOW_PASS,ALBEDO))discard;
 	}

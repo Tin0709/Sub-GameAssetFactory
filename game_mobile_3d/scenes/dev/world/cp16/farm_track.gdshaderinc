@@ -3,6 +3,60 @@
 // dimensions. Local +Z points away from the door, including rotated lots.
 #ifdef WORLD_TILES
 uniform int cp16_track=0;
+// Brush the lip of the small household drives into the existing ground.
+// StreetKit tags apply only to known slabs with a matching section.
+// Step in world texels to keep the footprint stable under a moving eye.
+uniform int cp16_drive=0;
+bool cp16_house_drive(int tag,vec2 witness,vec2 unit,vec2 dims,vec2 xz,vec2 dx,vec2 dy,
+                      float exposure,bool shadow_pass,inout vec3 base){
+    vec2 p=(floor(xz*16.)+.5)/16.;
+    vec2 rim=(.5-abs(unit))*dims;
+    if(cp16_drive>=4 && tag!=233){
+        ivec2 keys=ivec2(round(witness*255.));
+        if((keys.x & (unit.x<0.?1:2))!=0)rim.x+=1.;
+        if((keys.y & (unit.y<0.?1:2))!=0)rim.y+=1.;
+    }
+    float across=dims.x<dims.y?rim.x:rim.y;
+    float stop=dims.x<dims.y?rim.y:rim.x;
+    vec4 grain=textureLod(ground_motifs,p*.125,0.)-.502;
+    vec4 root=textureLod(ground_motifs,vec2(-p.y,p.x)/21.,0.)-.502;
+    float dust=clamp(root.r*1.9+grain.a*.76+grain.r*1.13,-.78,.88);
+    float spill=clamp(.44+dust+.24*root.g,0.,1.);
+    float stray=.5+.5*clamp(grain.r*1.8+root.a*1.3,-1.,1.);
+    bool wheel=tag==233;
+    bool walk=tag==234;
+    bool shoulder=cp16_drive!=1;
+    float bite=walk?.11:(wheel?.07:.28);
+    float lip=bite*(.27+1.51*spill)*(shoulder?1.:.55);
+    float end=(wheel?.62:(walk?.03:.32))*(.54+.92*stray+.63*dust);
+    float edge=min(across-lip,stop-end);
+    if(edge<0.)return true;
+    if(shadow_pass)return false;
+    float soft=1.-smoothstep(.011,.221,max(length(dx),length(dy)));
+    vec3 track=textureGrad(soil_tiles,vec3(xz,5.),dx,dy).rgb*vec3(.928,.892,.881);
+    vec3 chips=textureGrad(soil_tiles,vec3(xz,7.),dx,dy).rgb*vec3(1.21,1.,.87);
+    float gravel=clamp(.21+.34*dust+.14*grain.a+.12*stray,.04,.83);
+    vec3 pigment=mix(track,chips,gravel);
+    float pressure=1.-smoothstep(.02,.155,edge);
+    if(wheel){
+        // Intermittent, darker ruts. The space between tyres stays light.
+        if((cp16_drive==3 || cp16_drive==5) && (dust<-.43 || stop<.74))return true;
+        pigment*=mix(vec3(.66,.61,.52),vec3(.94,.97,.96),.62*spill+.38*pressure);
+    }else{
+        float fall=1.-smoothstep(.015,walk?.16:.43,across-lip);
+        float tuft=clamp(.29+.82*stray+.47*root.g,.13,.89);
+        vec3 edge_color=mix(vec3(.17,.11,.062),vec3(.117,.18,.042),tuft);
+        pigment=mix(pigment,edge_color,tuft*fall*soft*(shoulder?.86:.44));
+        if((cp16_drive==3 || cp16_drive==5) && !walk){
+            float crown=abs((dims.x<dims.y?unit.x:unit.y)*min(dims.x,dims.y));
+            float grass=(1.-smoothstep(.06,.36,crown+.18*dust))*smoothstep(.43,.79,spill);
+            pigment=mix(pigment,edge_color,grass*soft*.82);
+        }
+    }
+    base=mix(base,pigment*exposure,.56+.44*soft);
+    return false;
+}
+
 
 bool cp16_track_slab(vec3 tint,vec2 size_m,vec3 swatch,vec2 span_m){
     return all(lessThan(abs(size_m-span_m),vec2(.008))) &&
