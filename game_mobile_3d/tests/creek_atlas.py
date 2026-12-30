@@ -2,20 +2,25 @@
 from pathlib import Path
 import json
 import sys
-from creek_grid import polygon
+from creek_grid import polygon, terrain_id
 from creek_review import batch, notes
 
 
 def render(root):
     marks=notes(root)
     entries=[]
+    terrain={k: ('after' if (root/'after'/f'{k}.jpg').is_file() else 'T')
+             for k in batch(root,'T') if (root/'T'/f'{k}.jpg').is_file()} if (root/'T.json').is_file() else {}
     for group in ['A','B']:
         for key,x,z,s in batch(root,group).values():
             tile=polygon(int(key[4:])-32//s, int(key[1:3])-40//s,s)
             poly=[[round(p+600,3),round(q+450,3)] for p,q in tile]
             state,comment,_=marks.get(key,('shot' if (root/group/f'{key}.jpg').exists() else 'todo','',''))
             angles=[view for view in ('back','night','outbreak','dawn','span') if (root/view/f'{key}.jpg').exists()]
-            entries.append([key,round(x,1),round(z,1),poly,state,comment,(root/'after'/f'{key}.jpg').exists(),angles])
+            surface=terrain_id(key) if group=='A' else None
+            terrain_photo=terrain[surface]+'/'+surface if surface in terrain else None
+            entries.append([key,round(x,1),round(z,1),poly,state,comment,
+                            (root/'after'/f'{key}.jpg').exists(),angles,terrain_photo])
     js=json.dumps(entries,ensure_ascii=False,separators=(',',':')).replace('<','\\u003c')
     (root/'Creek.html').write_text(PAGE.replace('/* DATA */',js),encoding='utf8')
 
@@ -61,7 +66,7 @@ function build(g){
 }
 function show(n){
  current=(n+data.length)%data.length;
- const [key,x,z,poly,s,note,after,angles]=data[current];
+ const [key,x,z,poly,s,note,after,angles,surface]=data[current];
  const row=+key.slice(1,3),col=+key.slice(4), related=$("nearby");
  related.replaceChildren(key[0]=="A"?"Xem ô lớn ":"Xem ô nhỏ ");
  function linkCell(g,r,c){
@@ -74,15 +79,16 @@ function show(n){
  document.querySelectorAll("polygon.active").forEach(p=>p.classList.remove("active"));
  let node=$(key);node.classList.add("active");$("layer").append(node);
  $("code").textContent=key;$("where").textContent="X "+x+" m　 Z "+z+" m　·　"+labels[s];
- $("estimate").textContent="Camera MD2　/　15:30　/　1996　·　Bấm ảnh để mở kích thước gốc";
+ $("estimate").textContent=(key[0]=="A"?"Góc chơi MD2":"Góc rộng sau lượt A")+"　/　15:30　/　1996　·　Bấm ảnh để xem bản gốc";
  $("reason").textContent=note;$("photos").replaceChildren();
- function photo(folder,label){let link=document.createElement("a");link.target="_blank";link.href=folder+"/"+key+".jpg";
+ function photo(folder,label,id=key){let link=document.createElement("a");link.target="_blank";link.href=folder+"/"+id+".jpg";
  let im=new Image();im.alt=label;im.src=link.href;
  $("photos").append(label,link);link.append(im)}
- if(after)photo("after","Sau chỉnh sửa");
- if(s!="todo")photo(key[0],after?"Trước chỉnh sửa":"");
+ if(after)photo("after",s==="verified"?"Sau chỉnh sửa":"Kiểm tra vùng lân cận");
+ if(s!="todo")photo(key[0],after?(key[0]==="A"?"Trước lượt A":"Trước lượt B"):"Ảnh khảo sát");
  const variants={span:"Nhìn ngang dưới thành cầu",back:"Góc đối diện",night:"21:00 · 1996",dawn:"06:30 · 1996",outbreak:"15:30 · Sau dịch"};
  for(const angle of angles)photo(angle,variants[angle]);
+ if(surface){const [folder,id]=surface.split("/");photo(folder,"Địa hình 12:00 · "+id+" · nhóm 4 × 3 ô",id)}
  history.replaceState(null,"","#"+key);
 }
 function go(key){let id=all.find(e=>e[0]==key);if(!id)return;$("find").value="";
