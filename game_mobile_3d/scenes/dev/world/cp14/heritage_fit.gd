@@ -2,6 +2,14 @@ extends RefCounted
 ## CP14 only. Keep the original tagged assets, the source lots in the
 ## ArchitectureLab and the Farmhouse's own service ell intact.
 class TownHouse extends "res://scenes/dev/architecture/creek/residential.gd":
+	func furnish()->void:
+		super.furnish()
+		preload("heritage_interiors.gd").fit(self,NAMES[style])
+
+	func dining()->void:
+		super.dining()
+		preload("heritage_interiors.gd").places(self,NAMES[style])
+
 	func quilt(x,z,w,d,c,trim)->void:
 		if "--prior-rug" in OS.get_cmdline_user_args():super.quilt(x,z,w,d,c,trim)
 		else:preload("house_floor.gd").woven(self,x,z,w,d,c)
@@ -81,6 +89,14 @@ class TownHouse extends "res://scenes/dev/architecture/creek/residential.gd":
 			preload("hawkins_keepsakes.gd").fit(self)
 
 class FarmHouse extends "res://scenes/dev/architecture/creek/farmhouse.gd":
+	func furnish()->void:
+		super.furnish()
+		preload("heritage_interiors.gd").fit(self,"Holloway")
+
+	func dining()->void:
+		super.dining()
+		preload("heritage_interiors.gd").places(self,"Holloway")
+
 	func quilt(x,z,w,d,c,trim)->void:
 		if "--prior-rug" in OS.get_cmdline_user_args():super.quilt(x,z,w,d,c,trim)
 		else:preload("house_floor.gd").woven(self,x,z,w,d,c)
