@@ -240,7 +240,7 @@ func refresh():
 			mat.set_shader_parameter(&"cp16_lawn",lawn if active and on and effects.ground else 0)
 			mat.set_shader_parameter(&"cp16_bank_light",bank_light if active and effects.ground else 0)
 			mat.set_shader_parameter(&"cp16_contours",contours if active and effects.ground else 0)
-			mat.set_shader_parameter(&"cp16_tread",tread if active and on and effects.ground and (w.valley.trail_finish or "cp16-camber" in w.args) else 0)
+			mat.set_shader_parameter(&"cp16_tread",tread if active and on and effects.ground and (w.valley.get("trail_finish") or "cp16-camber" in w.args) else 0)
 			mat.set_shader_parameter(&"cp16_slope",slope if active and on and quality==2 and effects.ground else 0)
 			mat.set_shader_parameter(&"cp16_turf_ink",pigment if active and effects.ground else 0)
 			mat.set_shader_parameter(&"cp16_sward",sward if on else 0)

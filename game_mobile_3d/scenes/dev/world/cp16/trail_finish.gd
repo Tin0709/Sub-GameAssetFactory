@@ -8,7 +8,8 @@ var _valley
 
 func bind(w):
 	if not w.compact or w.mode!="World" or "cp16-stepped-paths" in w.args:return
-	if w.valley.terrain_proof:return
+	# The authentic CP15 capture mounts its own older terrain reader.
+	if not w.valley.has_method("surface_points") or w.valley.get("terrain_proof"):return
 	var local:=ProjectSettings.globalize_path("res://").path_join("../../treads16.bin").simplify_path()
 	if not FileAccess.file_exists(local):return
 	var f:=FileAccess.open(local,FileAccess.READ)
