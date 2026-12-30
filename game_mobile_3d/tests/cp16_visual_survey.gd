@@ -12,6 +12,10 @@ func run():
 	if base.is_empty() or a.size()<2:
 		quit(1)
 		return
+	if "undefined" in a or "null" in a:
+		push_error("Missing camera list")
+		quit(5)
+		return
 	var data=JSON.parse_string(FileAccess.get_file_as_string(base.path_join("vantage20.json")))
 	var folder=base.path_join(a[0])
 	DirAccess.make_dir_recursive_absolute(folder)
@@ -72,4 +76,8 @@ func run():
 	print("DONE ",count)
 	unload_current_scene()
 	await wait(7)
+	if count==0 and not "resume" in a:
+		push_error("No requested cells were captured")
+		quit(5)
+		return
 	quit()
