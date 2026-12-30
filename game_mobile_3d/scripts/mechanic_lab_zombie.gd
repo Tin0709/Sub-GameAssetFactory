@@ -115,6 +115,9 @@ const DEATH_AIR_LINEAR_DAMP := 0.01 # SK_Zombie_PhysicsAsset body defaults.
 const DEATH_FLOOR_CONTACT_MARGIN := 0.02
 const DEATH_LIMB_SUPPORT_DURATION := 0.10
 const DEATH_LIMB_SUPPORT_MAX_SPEED := 2.0
+const BABY_BLAST_ROLL_MAX_SPEED := 4.0
+const BABY_BLAST_ROLL_LEVER := 0.165 # Effective lever in metres at the edge of the head.
+const BABY_BLAST_ROLL_END_Y := 0.30
 const DEATH_LANDING_LINEAR_DAMP := 3.0
 const DEATH_LANDING_ANGULAR_DAMP := 4.0
 const DEATH_SUPPORTED_ANGULAR_DAMP := 12.0
@@ -3821,20 +3824,28 @@ func _absorb_late_foot_rebounds(contact: Dictionary) -> void:
 		left.bounce = 0.0
 		right.bounce = 0.0
 
-# Landing softens gravity. If the head alone takes the load, gradually
-# restore the missing weight of the legs so the body can tip on its own.
+# A flat crown can balance the short rig until it fades. Only follow the
+# existing lean while that single contact carries the whole body.
 func _lower_inverted_blast_feet(delta: float, motion: Dictionary) -> void:
-	if motion.supports != 1 or motion.core_supports != 1 or motion.leg_supported or motion.linear > DEATH_LIMB_SUPPORT_MAX_SPEED \
-			or _corpse_age > 2.0 or ragdoll.use_tuned_wall_sweep or not is_equal_approx(ragdoll_gravity_multiplier, 1.0) \
-			or _corpse_axis().normalized().y > -CORPSE_UPRIGHT_AXIS_Y \
-			or not Ragdoll._body_supported_by(ragdoll.bodies.Head, _corpse_floor.get_parent()):
+	if motion.supports != 1 or motion.core_supports != 1 or motion.leg_supported or motion.linear > BABY_BLAST_ROLL_MAX_SPEED \
+			or _corpse_age > 2.0 or ragdoll.use_tuned_wall_sweep or not is_equal_approx(ragdoll_gravity_multiplier, 1.0):
+		_blast_inverted_age = 0.0
+		return
+	var head: PhysicalBone3D = ragdoll.bodies.Head
+	var tilt := _corpse_axis().normalized()
+	var threshold := BABY_BLAST_ROLL_END_Y if _blast_inverted_age > 0.0 else CORPSE_UPRIGHT_AXIS_Y
+	if -tilt.y < threshold or not Ragdoll._body_supported_by(head, _corpse_floor.get_parent()):
 		_blast_inverted_age = 0.0
 		return
 	_blast_inverted_age += delta
-	if _blast_inverted_age <= 0.05:
-		return
-	var blend := smoothstep(0.05, 0.15, _blast_inverted_age)
+	var blend := smoothstep(0.0, 0.10, _blast_inverted_age) * smoothstep(BABY_BLAST_ROLL_END_Y, CORPSE_UPRIGHT_AXIS_Y, -tilt.y)
 	var down := get_gravity().length()
+	# Ease off as the crown rolls over its edge. No kick along the ground
+	# and no prescribed direction for a perfectly vertical landing.
+	var roll := tilt.cross(Vector3.UP)
+	var speed := head.angular_velocity.dot(roll.normalized())
+	var torque := roll * (1.0 - smoothstep(3.0, 6.0, speed)) * (head.mass * (ZOMBIE_GRAVITY - down) * BABY_BLAST_ROLL_LEVER * blend)
+	PhysicsServer3D.body_apply_torque(head.get_rid(), torque)
 	for limb in ["Leg.L", "Leg.R"]:
 		var leg: PhysicalBone3D = ragdoll.bodies[limb]
 		var extra := maxf(0.0, ZOMBIE_GRAVITY - down * leg.gravity_scale)
