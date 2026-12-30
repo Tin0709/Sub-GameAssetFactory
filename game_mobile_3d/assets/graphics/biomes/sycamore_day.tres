@@ -1,0 +1,11 @@
+[gd_resource type="Resource" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://scripts/landscape_light/day_profile.gd" id="1_profile"]
+[ext_resource type="Resource" path="res://assets/graphics/biomes/forest_reference.tres" id="2_climate"]
+
+[resource]
+script = ExtResource("1_profile")
+schema_version = 1
+climate = ExtResource("2_climate")
+shadow_softness = 0.88
+haze = 0.88
