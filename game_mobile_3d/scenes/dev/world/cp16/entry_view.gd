@@ -6,6 +6,8 @@ const END := &"cp16_entry_end"
 const EAVE := &"cp16_entry_eave"
 const GLASS := &"cp16_outer"
 const House := preload("res://scenes/dev/world/homestead.gd")
+# An unfitted hall can have a null upper material until streaming.
+const TwoFloors := preload("res://scenes/dev/world/hall_house.gd")
 const PAGE := 24.
 const HALL_REACH := 26.
 const REACH := 7.5
@@ -28,8 +30,8 @@ var _enabled := false
 func bind(w) -> void:
 	clear()
 	if not w.compact or w.mode!="World" or "--cp16-old-entry" in w.args:return
-	_aperture=5
-	for trial in range(6):
+	_aperture=18
+	for trial in range(19):
 		if "cp16-bay%d"%trial in w.args:_aperture=trial
 	var houses=w.street.plan.settlement.at
 	for b in w.valley.layout.buildings:
@@ -44,6 +46,9 @@ func bind(w) -> void:
 			porch=VERANDAS[b.id]
 			_fronts[u]=depth
 		if b.id in CANOPIES:_bays[u]=CANOPIES[b.id]
+		if _aperture>=14 and (u is TwoFloors or _bays.has(u)):
+			_fronts[u]=depth
+			if u is TwoFloors:porch=0.
 		var site:=[u,depth,half_span,hall,porch]
 		var margin:=HALL_REACH if hall else REACH
 		var a:Vector3=u.to_global(Vector3(-half_span-margin,0.,-depth-margin))
@@ -116,6 +121,13 @@ func frame(w) -> void:
 			if outside>=REACH:continue
 			if porch>.1 and gap>-.91 and side_gap<.0:
 				hold=smoothstep(-.91,.05,gap)*smoothstep(0.,.5,-side_gap)
+				if _aperture>=6 and u is House and u.upper==null and (_aperture<14 or not _bays.has(u)):
+					# Restore the roof from the rear of the home towards its
+					# drip line while someone crosses the open porch.
+					hold*=smoothstep(-.35,porch+.39,gap) if _aperture<8 else smoothstep(-.15,porch+.17,gap)
+				elif _aperture>=16 and _bays.has(u):
+					hold=smoothstep(-.73,1.02,gap) if _aperture==16 else smoothstep(-.37,1.83,gap)
+					if _aperture==18:hold=smoothstep(-.67,1.82,gap)*smoothstep(.0,.53,-side_gap)
 			amount=maxf(hold,smoothstep(.01,.41,outside))*(1.-smoothstep(5.,REACH,outside))
 		if amount<=0.:continue
 		# Open toward the nearest edge on reverse approaches, or when
@@ -140,6 +152,18 @@ func frame(w) -> void:
 				reach=maxf(reach,2.24*under)
 				covered=maxf(covered,under)
 		if _aperture>0 and not hall and projected.z>0. and (porch<.1 or gap>porch-.41):reach=0.
+		if _aperture>=12 and front and porch>.1 and u is House and u.upper==null:
+			# The roof needs an escape route, but the planting behind
+			# the last post belongs below it once Jade reaches the path.
+			var clear:=smoothstep(porch-.06,porch+1.63,gap)
+			covered*=1.-clear*(.69 if _aperture==12 else .94)
+		if _aperture==15 and front and porch>.1 and u is House and not _bays.has(u):
+			# A tall porch viewed from behind can hide the step even
+			# as the actor walks beyond it. Keep a longer open throat.
+			var far_side:=smoothstep(.28,.73,across)
+			var walk:=1.-smoothstep(porch+.68,porch+2.85,gap)
+			covered=maxf(covered,.62*far_side*walk)
+			reach=maxf(reach,far_side*walk*2.6)
 		var eave:=Vector4(out.x,out.y,reach,hold)
 		var a:=Vector4(start.x,start.y,start.z,depth)
 		var z:=Vector4(foot.x,covered,foot.z,amount*(1.-across) if front else 0.)
@@ -153,7 +177,9 @@ func _publish(u,a:Vector4,z:Vector4,eave:Vector4,amount:float,hall:bool,old:Dict
 		u.param(END,z)
 		u.param(EAVE,eave)
 		var lens:=_aperture
-		if lens==5 and not _bays.has(u):lens=2
+		if lens>=5:
+			if _bays.has(u):lens=18 if _aperture==18 else 5
+			elif not u is House or lens==5 or u.upper!=null:lens=2
 		if _aperture:u.param("cp16_bay",lens)
 		if _aperture>=3 and _bays.has(u):
 			var span:Vector3=_bays[u]
@@ -164,6 +190,11 @@ func _publish(u,a:Vector4,z:Vector4,eave:Vector4,amount:float,hall:bool,old:Dict
 				# A west-facing portico can obscure an actor just beyond
 				# the fascia. Carry the reveal a little past the threshold.
 				apron=smoothstep(-.57,.46,gap)*(1.-smoothstep(span.y+1.2,span.y+2.4,gap))
+			if _aperture==18:
+				var offset:=.49 if z.w>.1 else -.54
+				apron*=1.-smoothstep(span.y-offset-.39,span.y-offset+.34,gap)
+			elif _aperture>=16 and eave.z<.01:
+				apron*=1.-smoothstep(span.y-.73,span.y+.12,gap)
 			u.param("cp16_canopy",Vector4(span.x,span.y,span.z,apron*crossing))
 		if hall:
 			u.param(GLASS,amount)

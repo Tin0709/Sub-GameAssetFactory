@@ -226,8 +226,21 @@ void fragment(){
 		if(loft && upper_fade>0. && (upper_fade>=1. || length(VERTEX.xy)<mix(-.5,27.,upper_fade)+.28*threshold(FRAGCOORD.xy)))discard;
 		if(spec.w>=6. && threshold(FRAGCOORD.xy)<canopy_reveal)discard;
 		if(spec.w>=4. && spec.w<6. && threshold(FRAGCOORD.xy)<smoothstep(.02,.69,min(reveal,1.-cp16_entry_eave.w)))discard;
-		if(!trestle && spec.w>=2. && spec.w<4. && uncover(VERTEX,FRAGCOORD.xy)){
-			if(cp16_entry_eave.w<=0. || length(VERTEX.xy*vec2(.76,1.))<mix(26.,-.4,cp16_entry_eave.w))discard;
+		bool marquee=cp16_bay==18 && cp16_entry_eave.w>0.;
+		if(!trestle && spec.w>=2. && spec.w<4. && (marquee || uncover(VERTEX,FRAGCOORD.xy))){
+			if((cp16_bay>=8 || (cp16_bay==5 && cp16_canopy.x>0.)) && cp16_entry_eave.w>0.){
+				// Sweep the return from back to porch in local coordinates.
+				// The whole projection keeps casting throughout the reveal.
+				float tail=cp16_entry_start.w;
+				float axis=p.z-.24*abs(p.x-cp16_entry_end.x);
+				float fraction=smoothstep(-tail-4.1,tail+3.4,axis);
+				if(marquee)fraction=clamp((axis+tail+.55)/(2.*tail+cp16_canopy.y+.81),.012,.988);
+				float hold=cp16_entry_eave.w;
+				float rank=threshold(FRAGCOORD.xy);
+				if(cp16_bay!=9){
+					if(hold<fraction+.025*(rank-.5))discard;
+				}else if(rank>smoothstep(fraction*.32,fraction*.32+.68,hold))discard;
+			}else if(cp16_entry_eave.w<=0. || length(VERTEX.xy*vec2(.76,1.))<mix(26.,-.4,cp16_entry_eave.w))discard;
 		}
 		if(cutaway && p.y>walk_height+.14){
 			if(cp16_canopy.w>0. && abs(p.x)<cp16_canopy.x && p.y>cp16_canopy.z && p.y<4.02){
@@ -235,7 +248,7 @@ void fragment(){
 				// Lift the entire front plaque and its lettering as one.
 				// Leave the soffit, posts and edge trim away from Jade.
 				float apron=cp16_bay==4?.095:cp16_canopy.y-.42;
-				if(cp16_bay==5 && cp16_canopy.x<3.5)apron=cp16_canopy.y-.287;
+				if((cp16_bay==5 || cp16_bay==18) && cp16_canopy.x<3.5)apron=cp16_canopy.y-.287;
 				if(offset>apron && offset<cp16_canopy.y+.35 && threshold(FRAGCOORD.xy)<cp16_canopy.w)discard;
 			}
 			if(trestle){
@@ -298,11 +311,24 @@ void fragment(){
 						// Feather a clean view of the actor into an opaque roof.
 						float clearance=smoothstep(.035,.41,rel.z);
 						float halo=mix(.48,.80,high)*clearance;
-						float fade=mix(.39,cp16_bay==5?.68:1.12,high);
+						float fade=mix(.39,(cp16_bay==5 || cp16_bay==18)?.68:1.12,high);
 						float d=length(rel.xy);
 						if(opening>0.){
 							float edge=abs(dot(rel.xy,vec2(cp16_entry_eave.y,-cp16_entry_eave.x)));
 							d=mix(d,max(edge,abs(dot(rel.xy,cp16_entry_eave.xy))),opening*.82);
+						}
+						if(cp16_bay>=6 && cp16_bay!=18 && cp16_entry_end.y>0. && p.y>1.81){
+							// A view through the street-facing eave should include
+							// a patch of the approach, not just a body outline.
+							float room=high*cp16_entry_end.y*smoothstep(1.81,2.55,p.y);
+							if(cp16_bay>=10){
+								// Keep the wall below a roof cut whenever it does
+								// not stand directly between the eye and the actor.
+								room*=spec.w>=2.?1.:smoothstep(2.66,3.37,p.y);
+								if(cp16_bay==11)room*=.645;
+							}
+							halo+=room*(cp16_bay==6?.83:cp16_bay>=8?1.20:1.34);
+							fade=mix(fade,.60,room);
 						}
 						float cut=1.-smoothstep(halo,halo+fade,d);
 						if(rank<cut*clearance || length(rel.xy)<min(mask,.48))discard;
