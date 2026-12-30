@@ -63,10 +63,6 @@ void vertex(){
  float phase=root.x*.45+root.z*.82;
  float sway=sin(2.2*TIME-phase+height*.25);
  VERTEX.xz+=vec2(.092,.04)*wind*sway*height*height;
- if(follow && cp16_window>=115 && cp16_window<=116 && !IN_SHADOW_PASS){
-    vec2 reduction=cp16_sprout(INSTANCE_CUSTOM,walker,mat3(VIEW_MATRIX));
-    VERTEX=root+(VERTEX-root)*reduction.xyx;
- }
  site=VERTEX;
  cp16_origin=INSTANCE_CUSTOM;
 }
