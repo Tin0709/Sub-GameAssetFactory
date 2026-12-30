@@ -1021,7 +1021,7 @@ func _resolve_live_step(position_now: Vector3, travel: Vector3, delta: float, wa
 		if crowd and not _blocked_walk and absf(position_now.y) < 0.005 and not _corpse_floor.disabled \
 				and get_parent().closing_crowd_gap(_corpse_floor, position_now):
 			_follow_moving_peer(position_now, delta)
-	# A fast baby can reach the old position of a flanking neighbour
+	# A fast baby can reach the old position of a flanking peer or baby
 	# before its new transform reaches the physics space. Reuse the
 	# ledge grid for those crossings, never for combat impulses.
 	var ledge_walk := walking and position_now.y > _live_capsule.radius and get_floor_normal().y > 0.999
@@ -1038,7 +1038,7 @@ func _resolve_live_step(position_now: Vector3, travel: Vector3, delta: float, wa
 	move_and_slide()
 	if in_lab and _blast_push_tick >= 0 and _knockback != Vector3.ZERO and is_on_wall():
 		_resolve_blast_contacts()
-	if crowd_walking and walking and (_peer_flank or _peer_pivot) and absf(global_position.y) < 0.005 and is_on_floor():
+	if crowd_walking and walking and (is_baby or _peer_flank or _peer_pivot) and absf(global_position.y) < 0.005 and is_on_floor():
 		get_parent().record_ledge_step(global_position, _live_capsule.radius)
 	elif ledge_walk and global_position.distance_squared_to(position_now) > 0.015 * 0.015:
 		get_parent().record_ledge_step(global_position, _live_capsule.radius,
