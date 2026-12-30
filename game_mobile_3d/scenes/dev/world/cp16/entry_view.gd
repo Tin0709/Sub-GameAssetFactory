@@ -12,11 +12,25 @@ const REACH := 7.5
 var _pages := {}
 var _last := {}
 var _porch := {}
+var _fronts:Dictionary={}
+var _aperture:=0
+const CANOPIES:={
+	# Half span, extent of the letter board, lowest trim.
+	"Mill-M":Vector3(4.83,4.80,2.59),
+	"Mill-L":Vector3(4.51,2.41,2.58),
+	"Mill-B":Vector3(3.41,2.27,2.39)
+}
+var _bays:Dictionary={}
+# Measured projecting galleries whose authored cover includes the apron.
+const VERANDAS:={"SF-04":2.97,"SF-02":2.71,"SF-10":2.74,"SV-A":2.84}
 var _enabled := false
 
 func bind(w) -> void:
 	clear()
 	if not w.compact or w.mode!="World" or "--cp16-old-entry" in w.args:return
+	_aperture=5
+	for trial in range(6):
+		if "cp16-bay%d"%trial in w.args:_aperture=trial
 	var houses=w.street.plan.settlement.at
 	for b in w.valley.layout.buildings:
 		# Custom tower and the two original stores own their view transitions.
@@ -26,6 +40,10 @@ func bind(w) -> void:
 		var hall:bool=b.id.begins_with("SV-")
 		var half_span:float=b.w*.5
 		var porch:float=u.spec[6][2] if not hall and u is House and u.upper==null else 0.
+		if b.id in VERANDAS and not "cp16-early-roof" in w.args:
+			porch=VERANDAS[b.id]
+			_fronts[u]=depth
+		if b.id in CANOPIES:_bays[u]=CANOPIES[b.id]
 		var site:=[u,depth,half_span,hall,porch]
 		var margin:=HALL_REACH if hall else REACH
 		var a:Vector3=u.to_global(Vector3(-half_span-margin,0.,-depth-margin))
@@ -56,6 +74,9 @@ func _hall_crossing(foot:Vector3,eye:Vector3,width:float,depth:float) -> float:
 	return smoothstep(-4.8,.8,leave-enter)
 
 func set_enabled(on:bool) -> void:
+	if on!=_enabled:
+		for u in _fronts:
+			if is_instance_valid(u):u.porch_sill=_fronts[u]+.09 if on else INF
 	_enabled=on
 	if not on:_release()
 
@@ -86,9 +107,10 @@ func frame(w) -> void:
 		var outside:=maxf(side_gap,end_gap)
 		var front:=gap>=side_gap and foot.z>0.
 		var porch:float=site[4]
+		var gallery:bool=hall and porch>0. and front
 		var hold:=0.
 		var amount:=0.
-		if hall:
+		if hall and not gallery:
 			amount=smoothstep(.01,.57,outside)*(1.-smoothstep(21.,HALL_REACH,outside))
 		else:
 			if outside>=REACH:continue
@@ -105,7 +127,7 @@ func frame(w) -> void:
 		var out:=Vector2(projected.x*.78,projected.y).normalized()
 		var reach:=across*(1.-smoothstep(2.5,4.8,outside))*2.5
 		var covered:=0.
-		if hall:
+		if hall and not gallery:
 			reach=-across*_hall_crossing(foot,u.to_local(camera.global_position),site[2],depth)
 			covered=-reach*(1.-smoothstep(.74,2.7,outside))
 		else:
@@ -117,6 +139,7 @@ func frame(w) -> void:
 				var under:=smoothstep(.18,1.21,porch-gap)*hold
 				reach=maxf(reach,2.24*under)
 				covered=maxf(covered,under)
+		if _aperture>0 and not hall and projected.z>0. and (porch<.1 or gap>porch-.41):reach=0.
 		var eave:=Vector4(out.x,out.y,reach,hold)
 		var a:=Vector4(start.x,start.y,start.z,depth)
 		var z:=Vector4(foot.x,covered,foot.z,amount*(1.-across) if front else 0.)
@@ -129,9 +152,22 @@ func _publish(u,a:Vector4,z:Vector4,eave:Vector4,amount:float,hall:bool,old:Dict
 		u.param(START,a)
 		u.param(END,z)
 		u.param(EAVE,eave)
+		var lens:=_aperture
+		if lens==5 and not _bays.has(u):lens=2
+		if _aperture:u.param("cp16_bay",lens)
+		if _aperture>=3 and _bays.has(u):
+			var span:Vector3=_bays[u]
+			var gap:=z.z-a.w
+			var crossing:=1.-smoothstep(span.x-.42,span.x+1.51,absf(z.x))
+			var apron:=smoothstep(-.6,.18,gap)*(1.-smoothstep(span.y+.48,span.y+2.16,gap))
+			if _aperture>=4:
+				# A west-facing portico can obscure an actor just beyond
+				# the fascia. Carry the reveal a little past the threshold.
+				apron=smoothstep(-.57,.46,gap)*(1.-smoothstep(span.y+1.2,span.y+2.4,gap))
+			u.param("cp16_canopy",Vector4(span.x,span.y,span.z,apron*crossing))
 		if hall:
 			u.param(GLASS,amount)
-			u.glass_mat.set_shader_parameter(GLASS,amount*(1.+eave.z))
+			u.glass_mat.set_shader_parameter(GLASS,amount*minf(1.,1.+eave.z))
 	if eave.w>0. and u.cover.hidden:
 		if not _porch.has(u):
 			# The porch activates the room controller before Jade passes
@@ -152,6 +188,8 @@ func _restore(u) -> void:
 	u.param(START,null)
 	u.param(END,null)
 	u.param(EAVE,null)
+	if _aperture:u.param("cp16_bay",null)
+	if _bays.has(u):u.param("cp16_canopy",null)
 	if u.get_meta("cp14_id","").begins_with("SV-"):
 		u.param(GLASS,null)
 		u.glass_mat.set_shader_parameter(GLASS,null)
@@ -162,4 +200,6 @@ func _release() -> void:
 
 func clear() -> void:
 	set_enabled(false)
+	_fronts.clear()
+	_bays.clear()
 	_pages.clear()

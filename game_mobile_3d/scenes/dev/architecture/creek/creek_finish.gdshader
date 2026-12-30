@@ -40,6 +40,8 @@ uniform vec4 cp16_entry_end=vec4(0.);
 // xy points out of the eave. Negative z marks the far side of a
 // process hall, positive z is the opening length. w retains the porch.
 uniform vec4 cp16_entry_eave=vec4(0.);
+uniform int cp16_bay=0;
+uniform vec4 cp16_canopy=vec4(0.);
 uniform float cp16_outer=0.;
 // Optional half-extents inside the workshop cladding, in store space.
 uniform vec2 bay_inner=vec2(0.);
@@ -228,6 +230,14 @@ void fragment(){
 			if(cp16_entry_eave.w<=0. || length(VERTEX.xy*vec2(.76,1.))<mix(26.,-.4,cp16_entry_eave.w))discard;
 		}
 		if(cutaway && p.y>walk_height+.14){
+			if(cp16_canopy.w>0. && abs(p.x)<cp16_canopy.x && p.y>cp16_canopy.z && p.y<4.02){
+				float offset=p.z-cp16_entry_start.w;
+				// Lift the entire front plaque and its lettering as one.
+				// Leave the soffit, posts and edge trim away from Jade.
+				float apron=cp16_bay==4?.095:cp16_canopy.y-.42;
+				if(cp16_bay==5 && cp16_canopy.x<3.5)apron=cp16_canopy.y-.287;
+				if(offset>apron && offset<cp16_canopy.y+.35 && threshold(FRAGCOORD.xy)<cp16_canopy.w)discard;
+			}
 			if(trestle){
 				vec3 feet=(VIEW_MATRIX*vec4(cp16_stair_sight.xyz,1.)).xyz;
 				vec3 rel=VERTEX-feet;
@@ -259,9 +269,19 @@ void fragment(){
 					float covered=cp16_entry_end.y;
 					// Open out to the overhang when it crosses the sightline.
 					// Do not extend down the intact slope under the feet.
+					float opening=0.;
 					if(cp16_entry_eave.z>0. && p.y>2.18){
-						float run=clamp(dot(rel.xy,cp16_entry_eave.xy),0.,cp16_entry_eave.z);
-						rel.xy-=cp16_entry_eave.xy*run*high;
+						vec2 outward=cp16_entry_eave.xy;
+						float run=clamp(dot(rel.xy,outward),0.,cp16_entry_eave.z);
+						if(cp16_bay>0){
+							// Keep the notch continuous from the nearest projection
+							// of the torso to the fascia. Depth decreases along this
+							// ray, so a second depth ramp would pinch the opening.
+							opening=smoothstep(2.18,2.52,p.y);
+							run=clamp(dot(rel.xy,outward),0.,cp16_entry_eave.z*1.48);
+							rel.xy-=outward*run*max(opening,high);
+							high=max(high,opening*.92);
+						}else rel.xy-=outward*run*high;
 					}
 					// At a masonry sill continue up to the open sightline.
 					if(cp16_entry_eave.z<0. && rel.y>0.)rel.y=max(0.,rel.y-1.4*covered);
@@ -274,7 +294,23 @@ void fragment(){
 					if(cp16_entry_end.w>0. && abs(p.z-cp16_entry_end.z)<.16 && abs(p.x-cp16_entry_end.x)<.51){
 						mask=max(mask,(.40-.10*rank)*smoothstep(-.13,.015,rel.z));
 					}
-					if(dot(rel.xy,rel.xy)<mask*mask)discard;
+					if(cp16_bay>=3){
+						// Feather a clean view of the actor into an opaque roof.
+						float clearance=smoothstep(.035,.41,rel.z);
+						float halo=mix(.48,.80,high)*clearance;
+						float fade=mix(.39,cp16_bay==5?.68:1.12,high);
+						float d=length(rel.xy);
+						if(opening>0.){
+							float edge=abs(dot(rel.xy,vec2(cp16_entry_eave.y,-cp16_entry_eave.x)));
+							d=mix(d,max(edge,abs(dot(rel.xy,cp16_entry_eave.xy))),opening*.82);
+						}
+						float cut=1.-smoothstep(halo,halo+fade,d);
+						if(rank<cut*clearance || length(rel.xy)<min(mask,.48))discard;
+					}else if(cp16_bay==2 && opening>0.){
+						vec2 across=vec2(cp16_entry_eave.y,-cp16_entry_eave.x);
+						float border=max(abs(dot(rel.xy,across)),abs(dot(rel.xy,cp16_entry_eave.xy)));
+						if(mix(length(rel.xy),border,opening)<mask*1.03)discard;
+					}else if(dot(rel.xy,rel.xy)<mask*mask)discard;
 				}
 			}else if(player_edge<.01){
 				if(obstructs(VERTEX,FRAGCOORD.xy))discard;

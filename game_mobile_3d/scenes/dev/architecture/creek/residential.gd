@@ -23,6 +23,9 @@ var glazed_return:=Rect2()
 var street_hinge_right:=false
 var dusk:=0.
 var cut:=false
+# Optional street-side threshold. The original footprint controls all
+# other approaches, including the porch in standalone building reviews.
+var porch_sill:=INF
 var low:=false
 var floor_index:=0
 var lamps_at:=[[],[]]
@@ -163,6 +166,7 @@ func observe(loc:Vector3,follow:bool,force:bool,inspect_lower:bool,dist:float,cl
 	if f.y>2.35:floor_index=1
 	if f.y<1.95:floor_index=0
 	var inside:=under_roof(f)
+	if follow and inside and f.z>porch_sill and f.y<1.1:inside=false
 	cut=force or (follow and inside)
 	low=upper!=null and ((follow and inside and floor_index==0) or (force and inspect_lower and not follow))
 	if transitioning():set_process(true)
