@@ -6,15 +6,21 @@ var faces={}
 var buffer={}
 var active={}
 var density=1.
+var bounds:=Vector4(-900.,-750.,1100.,750.)
 var cohorts="full_fringe" not in OS.get_cmdline_user_args()
 var separate=cohorts and "grove_hybrid" not in OS.get_cmdline_user_args()
 var limited="grove_pairs" in OS.get_cmdline_user_args() or "grove_hybrid" in OS.get_cmdline_user_args()
 
 func record(key:Vector2i,side:int,vertices:PackedVector3Array,secondary:PackedVector2Array,
-		indices:PackedInt32Array,first:int):
+		indices:PackedInt32Array,first:int,profile:=Vector4.ZERO):
 	var strip:PackedVector4Array=faces.get(key,PackedVector4Array())
 	var shoulder:=6.58 if side<2 else 5.58
 	var stream:=6.5 if side==0 else 6.
+	var center:=24. if side<2 else -46. if side==2 else 37.
+	if profile.y>0.:
+		center=profile.x
+		shoulder=profile.y+1.58
+		stream=profile.w
 	for j in range(first,indices.size(),3):
 		var i:=indices[j]
 		var a:=vertices[i]
@@ -25,7 +31,7 @@ func record(key:Vector2i,side:int,vertices:PackedVector3Array,secondary:PackedVe
 		for k in 3:
 			var id:=indices[j+k]
 			var p:=vertices[id]
-			var u:=p.z-24. if side<2 else p.x-(-46. if side==2 else 37.)
+			var u:=(p.z if side<2 else p.x)-center
 			var margin:=minf(absf(u)-shoulder,absf(secondary[id].x)-stream-.71)
 			strip.append(Vector4(p.x,p.y,p.z,margin))
 	faces[key]=strip
@@ -55,7 +61,7 @@ func seed(key:Vector2i,viewer,start:int,end:int):
 				v=1.-v
 			var p:=a+b*u+c*v
 			if p.w<0.:continue
-			var depth:=maxf(maxf(-900.-p.x,p.x-1100.),maxf(-750.-p.z,p.z-750.))
+			var depth:=maxf(maxf(bounds.x-p.x,p.x-bounds.z),maxf(bounds.y-p.z,p.z-bounds.w))
 			var roll:=float((bits>>20)&255)/255.
 			var cluster:float=viewer.belt.get_noise_2d(p.x,p.z)
 			var fade:=smoothstep(2.,17.,depth-cluster*8.)
