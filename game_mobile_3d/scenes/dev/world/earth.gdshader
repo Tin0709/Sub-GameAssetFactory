@@ -10,6 +10,7 @@ uniform sampler2DArray soil_tiles : source_color, filter_nearest, repeat_enable;
 uniform float soil_scale=1.;
 uniform bool soil_alt=false;
 uniform bool cp16_cropland=false;
+uniform int cp16_bank_cast=0;
 #endif
 uniform sampler2D survey : filter_nearest, repeat_disable;
 uniform sampler2D fleck : filter_nearest_mipmap, repeat_enable;
@@ -2352,6 +2353,21 @@ void fragment(){
 void vertex(){
  p=(MODEL_MATRIX*vec4(VERTEX,1.)).xyz;
 #ifdef QUIET_SOIL
+ // Reduce only the casting band's reach at a half-block riser. The
+ // receiving surface, contact term and unrelated casters stay in place.
+ if(IN_SHADOW_PASS && cp16_bank_cast>0 && sun_axis.y>.04){
+    float retreat=.08;
+    if(cp16_bank_cast>=2){
+       // Sample in world units. A vertex shared by two cells must have
+       // the same height on both sides of the seam, including the skirts.
+       vec4 bed=textureLod(survey,(floor(p.xz+.001)+.5-domain.xy)/domain.zw,0.);
+       int soil=int(round(255.*bed.r));
+       bool field=(soil>=6 && soil<=8) || (soil>=16 && soil<=19);
+       if(field || soil==15)retreat=.165;
+       if(soil==4 || soil>29 || soil==3 || soil==5)retreat=.04;
+    }
+    VERTEX.y-=retreat*smoothstep(.04,.38,sun_axis.y);
+ }
  relief_corner=0.;
  if(relief_active && (relief_gain.x>0. || relief_show==1))relief_corner=relief_vertex(p,domain);
 #endif

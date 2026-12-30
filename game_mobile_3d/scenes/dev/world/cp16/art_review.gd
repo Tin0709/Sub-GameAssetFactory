@@ -38,6 +38,7 @@ var paving_mode:=3
 var lawn:=3
 var contours:=2
 var bank_light:=8
+var bed:=2
 var silt:=0
 var sward:=11
 var pigment:=4
@@ -133,7 +134,7 @@ func _ensure():
 	veil.bind(w,crown._materials)
 	shelter.bind(w,stands.stems)
 	light.shadow_edge=.65 if "cp16-soft-edge" not in w.args else 1.
-	for i in [0,74,85,92,97,98,99,106,107,111,112,113,114,115,116,117,118,119,120,121,122,123,124,125,126,127,128]:
+	for i in [0,74,85,92,97,98,99,106,107,111,112,113,114,115,116,117,118,119,120,121,122,123,124,125,126,127,128,129,130]:
 		if "cp16-window-%d"%i in w.args:crown.variant=i
 	for choice in [3,4,5,6,7,8,9]:
 		if "cp16-sand-%d"%choice in w.args:strand=choice
@@ -149,6 +150,7 @@ func _ensure():
 		if "cp16-slate-%d"%i in w.args:outcrop=i
 	for i in 3:
 		if "cp16-contours-%d"%i in w.args:contours=i
+		if "cp16-bed-%d"%i in w.args:bed=i
 		if "cp16-cut-%d"%i in w.args:bank_light=i
 		if "cp16-silt-%d"%i in w.args:silt=i
 		if "cp16-sand-%d"%i in w.args:strand=i
@@ -257,6 +259,7 @@ func refresh():
 		if mat!=w.street.plan.clay:
 			mat.set_shader_parameter(&"cp16_border",border if active and effects.ground else 0)
 			mat.set_shader_parameter(&"cp16_lawn",lawn if active and on and effects.ground else 0)
+			mat.set_shader_parameter(&"cp16_bank_cast",bed if active and effects.ground else 0)
 			mat.set_shader_parameter(&"cp16_bank_light",bank_light if active and effects.ground else 0)
 			mat.set_shader_parameter(&"cp16_silt_edge",silt if active and effects.ground and effects.water else 0)
 			mat.set_shader_parameter(&"cp16_contours",contours if active and effects.ground else 0)

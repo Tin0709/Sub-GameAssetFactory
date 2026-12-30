@@ -136,7 +136,9 @@ bool behind_crown(vec3 site,vec3 hero_at,mat3 camera_axes,vec2 pixel,float stren
         float centre=1.-smoothstep(.48,.84,length(before));
         // Open from Jade outward, keeping the tree in a fixed world position.
         // Old trunks and twigs at the edge of a crown need different widths.
-        if(cp16_window>=117 && (cp16_window<120 || stand<.57 || cp16_window==122)){
+        float meadow_pass=0.;
+        bool in_stand=stand>.36;
+        if(cp16_window>=117 && (cp16_window<120 || stand<.57 || cp16_window==122 || (cp16_window>=129 && stand<.87))){
             vec2 footpath=vec2(lateral,along);
             vec2 travel=lead*clamp(dot(footpath,lead)/max(.001,dot(lead,lead)),0.,.66);
             vec2 lane=footpath-travel;
@@ -157,6 +159,16 @@ bool behind_crown(vec3 site,vec3 hero_at,mat3 camera_axes,vec2 pixel,float stren
                 if(cp16_window>=126){
                     float low=1.-smoothstep(.06,.62,-along);
                     outer=max(1.-smoothstep(.41,.66,length(lane)),open_wood*low);
+                }
+                if(cp16_window>=129){
+                    // Hide the grain of a trunk only below the projected
+                    // boot, feather it into a solid base farther down.
+                    float weight=1.-smoothstep(.24,.82,abs(drift));
+                    float heel=-along+.26*abs(lateral);
+                    float shoe=cp16_window==129?.61:1.05;
+                    float cover=1.-smoothstep(shoe,shoe+.63,heel);
+                    float foot_zone=(1.-smoothstep(.25,.68,abs(lateral)))*weight*cover;
+                    outer=max(outer,foot_zone);
                 }
                 if(cp16_window==119)outer=max(open_wood,stem*(1.-smoothstep(.32,2.7,worn))*.63);
             }else{
@@ -186,7 +198,7 @@ bool behind_crown(vec3 site,vec3 hero_at,mat3 camera_axes,vec2 pixel,float stren
                     float sleeve=1.-smoothstep(-.26,.37,gallery+grain);
                     float fill=1.-smoothstep(.37,1.04,worn);
                     float shoulder=1.-smoothstep(.27,.66,-along);
-                    if(cp16_window==126)outer=max(fill,.88*sleeve*shoulder);
+                    if(cp16_window==126 || cp16_window>=129)outer=max(fill,.88*sleeve*shoulder);
                     if(cp16_window==127)outer=max(silhouette,.64*(1.-smoothstep(.19,1.78,gallery))*centered);
                     if(cp16_window==128){
                         float arch=max(.69*abs(lane.x)+.53*lane.y-1.03,-lane.y-.72);
@@ -251,7 +263,11 @@ bool behind_crown(vec3 site,vec3 hero_at,mat3 camera_axes,vec2 pixel,float stren
                 }
             }
             float alpha=front*max(max(gap,ladder),outer*smoothstep(.405,.50,site.y-root.y));
-            return alpha>=1. || (alpha>0. && alpha>leaf_screen(pixel));
+            // Blend the lower trail into the broad woodland corridor.
+            // Camera movement changes density continuously at tree lines.
+            if(cp16_window<129)return alpha>=1. || (alpha>0. && alpha>leaf_screen(pixel));
+            meadow_pass=alpha;
+            if(!in_stand)return alpha>=1. || (alpha>0. && alpha>leaf_screen(pixel));
         }
         float branch_pass;
         if(cp16_window>=85){
@@ -509,6 +525,7 @@ bool behind_crown(vec3 site,vec3 hero_at,mat3 camera_axes,vec2 pixel,float stren
         }
         float gate=smoothstep(.408,.50,site.y-root.y);
         float opacity=front*max(centre,gate*branch_pass);
+        if(cp16_window>=129)opacity=mix(meadow_pass,opacity,smoothstep(.36,.87,stand));
         return opacity>=1. || (opacity>0. && opacity>leaf_screen(pixel));
     }
     // Low plants only. Taller trees have already returned above.
