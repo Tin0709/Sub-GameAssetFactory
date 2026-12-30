@@ -1,5 +1,9 @@
 shader_type spatial;
+#ifdef CP14_EDGE
+render_mode cull_disabled,world_vertex_coords;
+#else
 render_mode cull_disabled,world_vertex_coords,specular_disabled;
+#endif
 uniform sampler2D ink:filter_nearest_mipmap,repeat_enable;
 uniform sampler2D haze_field:filter_linear_mipmap,repeat_enable;
 uniform sampler2DArray relief:filter_nearest_mipmap,repeat_enable;
@@ -30,6 +34,7 @@ uniform vec4 flow_codes;
 #ifdef CP14_SOIL
 uniform sampler2DArray soil_tiles:source_color,filter_nearest_mipmap,repeat_enable;
 uniform float soil_scale=1.;
+uniform bool soil_alt=false;
 #endif
 #endif
 #include "res://scenes/dev/world/night_return.gdshaderinc"
@@ -58,6 +63,9 @@ void fragment(){
  vec4 route=edge_profiles[int(side)];
  float lane=abs(t-route.x);
  float margin=route.w;
+ vec3 wave_face=vec3(0.,1.,0.);
+ ROUGHNESS=1.;
+ SPECULAR=0.;
 #else
  float lane=abs(t-(side<1.5?24.:(side<2.5?-46.:37.)));
  float margin=side<1.5?6.5:6.;
@@ -145,20 +153,43 @@ void fragment(){
       float bed=clamp(textureLod(depth_wash,uv,0.).b,.56,.917);
       float shallow=1.-smoothstep(.558,.935,bed+.033*plate.g+.021*tex(p*.5));
       shallow=mix(shallow,smoothstep(-4.2,.31,bottom-.33*plate.g+.18*grain),smoothstep(1.,14.,d));
+#ifdef CP14_EDGE
+      vec3 eye=normalize(PROJECTION_MATRIX[3].w>.5?INV_VIEW_MATRIX[2].xyz:CAMERA_POSITION_WORLD-loc);
+#else
       vec3 eye=normalize(CAMERA_POSITION_WORLD-loc);
+#endif
       float path_depth=mix(max(.35,(bed*255.-128.)/68.-.05),mix(2.25,.45,shallow),smoothstep(1.,14.,d));
       dye=clear_reach?reach_bed(1.-abs(eye.y),path_depth,ripple,mottled,detail):
          bed_color(1.-abs(eye.y),ripple,shallow,mottled,grain,detail,marks16);
       float foam=smoothstep(.28,.46,ripple)*(.12+.21*shallow);
       if(clear_reach)foam*=.19;
+#ifdef CP14_EDGE
+      // Keep the broken glints, not just the ripple phase, across the seam.
+      if(plunge_water)foam+=.18*smoothstep(.31,.48,ripple+.28*mottled)*smoothstep(.0,.29,grain);
+      ROUGHNESS=.51+.08*shallow+(quiet_water?.056*shallow:0.);
+      SPECULAR=(.205-.114*stream_mist)*(1.-(wave_angle>0.?.35:0.)*low_sun)*(1.-.65*pool_night);
+#endif
       dye=mix(dye,vec3(.826,.862,.765),foam);
       if(sky_sheen){
          vec3 ray=eye*vec3(-1.,1.,-1.);
          float rake=1.-clamp(ray.y,0.,1.);
          ray.xz+=vec2(ripple,tex(p*.5))*.082;
          ray.y+=.129*ripple+.04*grain;
+         float fresnel=rake*rake*rake;
+#ifdef CP14_EDGE
+         if(wave_angle>0.){
+            vec2 sweep=center*vec2(1.8,6.7)+(water_clock>=0.?water_clock:TIME)*(128./3600.)*vec2(5.,-29.);
+            vec2 wave=textureLod(wash_plate,sweep/128.,0.).rg-.5;
+            float visibility=1.-smoothstep(.10,.54,length(fwidth(p)));
+            vec2 slope=wave_angle*visibility*(1.-foam)*(vec2(.41,1.)*wave.gr+.29*vec2(mottled,ripple));
+            wave_face=normalize(vec3(slope.x,1.,slope.y));
+            float crest=dot(ray.xz,slope);
+            ray.y+=crest*.5-low_sun*(.068*ripple+.029*grain);
+            fresnel=clamp(fresnel*(1.+crest*2.85),.0,1.);
+         }
+#endif
          float sky=mix(open_sky(ray,loc),smoothstep(-.085,.09,ray.y-.09),smoothstep(2.,26.,d));
-         EMISSION=local*river_light(ray,sky,rake*rake*rake,foam,shallow,dye);
+         EMISSION=local*river_light(ray,sky,fresnel,foam,shallow,dye);
       }
       variation=grain*.029+ripple*.135+tex(p*.097)*.15;
       if(clear_reach)variation*=.36;
@@ -194,6 +225,25 @@ void fragment(){
       surface=mix(surface,vec3(.73,.434,.063),lines.x);
       surface=mix(surface,vec3(.768,.73,.63),lines.y);
    }
+#ifdef CP14_SOIL
+   // Read only the categorical last cell. Keep world-space pixels and fade
+   // into the broad background palette before narrow clearings become stripes.
+   if(turf && d<14.){
+      vec2 sample_at=p;
+      if(margin>0.)sample_at.x=route.z+UV2.x;
+      vec2 cell=clamp(floor(sample_at-domain.xy),vec2(0.),domain.zw-1.);
+      int k=int(round(texelFetch(depth_wash,ivec2(cell),0).r*255.));
+      float tile=soil_alt?1.:0.;
+      if(k==1)tile=4.;
+      if(k==2)tile=12.;
+      if(k==3)tile=11.;
+      if(k==5)tile=10.;
+      if(k==15)tile=6.;
+      vec3 rim=texture(soil_tiles,vec3(p*soil_scale,tile)).rgb;
+      if(k==15)rim*=vec3(.845,.92,1.03);
+      surface=mix(rim,surface,smoothstep(.7,14.,d*(1.+.45*patchwork+.24*mottled)));
+   }
+#endif
 #endif
    ALBEDO=mix(ALBEDO,surface,road?1.:local);
    if(!road)EMISSION+=sky_return(surface)*local*(turf?1.:.45);
@@ -218,7 +268,11 @@ void fragment(){
    dye=mix(dye,vec3(.48,.42,.293)+gravel*.35,shallow*(.55-.36*sheen));
    ALBEDO=mix(ALBEDO,pow(dye*(1.+moss*.17+fold.r*.16),vec3(2.2)),1.-local);
  }
+#ifdef CP14_EDGE
+ vec3 face=(road || printed)?wave_face:vec3(.03,1.,.05);
+#else
  vec3 face=(road || printed)?vec3(0.,1.,0.):vec3(.03,1.,.05);
+#endif
  vec3 grad=cross(dFdx(loc),dFdy(loc));
  if(printed && d<6. && abs(grad.y)<.51*length(grad)){
     // Project upright cuts into the same 16 px/m earth and shale print.
@@ -242,5 +296,7 @@ void fragment(){
  }
  NORMAL=normalize(mat3(VIEW_MATRIX)*face);
  ALBEDO*=1.-smoothstep(0.,120.,d)*.25;
+#ifndef CP14_EDGE
  ROUGHNESS=1.;
+#endif
 }
