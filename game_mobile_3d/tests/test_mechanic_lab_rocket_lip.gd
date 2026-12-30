@@ -66,8 +66,10 @@ func run() -> void:
 			for k in rays:
 				ray.to = feet + Vector3.UP * actor._body_height * (0.1 + 0.9 * (k + 0.5) / rays)
 				clear += int(space.intersect_ray(ray).is_empty())
-			var weight := (1.0 - smoothstep(0.0, rocket.R, feet.z - origin.z)) * clear / rays
-			var expected := maxi(1, roundi(32 * weight)) if clear > 0 else 0
+			var distance := feet.z - origin.z
+			var splash := 32.0 * (1.0 - smoothstep(0.0, rocket.R, distance))
+			var open_damage := lerpf(105.0, splash, smoothstep(0.466, 0.896, distance))
+			var expected := maxi(1, roundi(open_damage * clear / rays)) if clear > 0 else 0
 			actor.health = 100
 			actor._knockback = Vector3.ZERO
 			rocket.serial += 1

@@ -188,6 +188,13 @@ func cast(space: PhysicsDirectSpaceState3D, p: Vector3, q: Vector3, live: Array[
 
 
 const R := 2.688
+const CORE_DAMAGE := 105
+const SPLASH_DAMAGE := 32
+const IMPACT_OFFSET := 0.035
+# The swept tip hits the capsule surface. Include the cover-ray offset
+# and a millimetre of tolerance so a direct torso hit gets the full 105.
+const CORE_RADIUS := Zombie.ADULT_RADIUS + IMPACT_OFFSET + 0.001
+const CORE_FADE_END := R / 3.0 # One block, then the original splash curve.
 const COVER_HEIGHTS := [0.25, 0.55, 0.85]
 
 # Only a detonation needs a snapshot. Take it before damage callbacks
@@ -280,16 +287,23 @@ func burst(origin: Vector3, candidates, fallback: Vector3, feet):
             exposure = exposed / float(COVER_HEIGHTS.size())
         if exposure <= 0.0:
             continue
-        var w := (1.0 - smoothstep(0.0, R, sqrt(distance_sq))) * exposure
+        var distance := sqrt(distance_sq)
+        var falloff := 1.0 - smoothstep(0.0, R, distance)
+        var w := falloff * exposure
+        # Blend only damage. Cover attenuates the whole hit once, and
+        # the original radial weight still drives knockback and spin.
+        var amount := SPLASH_DAMAGE * falloff
+        if distance < CORE_FADE_END:
+            amount = lerpf(CORE_DAMAGE, amount, smoothstep(CORE_RADIUS, CORE_FADE_END, distance))
+        var damage := maxi(1, roundi(amount * exposure))
         var radial := fallback.slide(Vector3.UP).normalized() if horizontal_sq < 0.000001 else delta.normalized()
         var scale=a.BABY_DEATH_LAUNCH_SCALE if a.is_baby else 1.0
         var lift=clampf(1.-(origin.y-at_contact.y)/0.9,0.,1.)
-        # Reinforce centre hits without changing damage, cover or grazing strides.
+        # Reinforce centre impulses without changing grazing strides.
         var power := smoothstep(0.15, 0.80, w)
         var kick: Vector2 = Vector2(8.0 * (1.0 + 0.38 * power), (4.5 + 5.5 * lift) * (1.0 + 0.14 * power)) * w * scale
         # Live targets slide to rest. A lethal contact uses the impulse
         # instead, so it cannot receive both the slide and a second kick.
-        var damage=maxi(1,roundi(32*w))
         var travel := 1.6 * w * (1.0 + 0.38 * power)
         var strength=500.
         var stagger=0.
@@ -680,7 +694,7 @@ func explode(hit,live):
     cursor=hit.position
     contact_normal=hit.normal
     wall_mode=hit.get("collider") is StaticBody3D and contact_normal.y<0.7
-    var origin := cursor + contact_normal * 0.035
+    var origin := cursor + contact_normal * IMPACT_OFFSET
     var feet := blast_feet(origin, live, hit.get("fraction", 1.0)) if not live.is_empty() else {}
     burst(origin, feet.keys(), heading, feet)
     if audio.enabled:
