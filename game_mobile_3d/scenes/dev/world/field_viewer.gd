@@ -1194,7 +1194,9 @@ func enable_contacts(depth:float):
 	tuft_map=atlas
 	contact_depth=depth
 
+var planting_review
 func clear_imprint(key:Vector2i):
+	if planting_review:planting_review.pages.erase(key)
 	tuft_map.update_layer(empty_bed,posmod(key.x/50,7)+7*posmod(key.y/50,7))
 
 # Block planting already reserves nine empty cells on a single page.
@@ -1231,6 +1233,7 @@ func imprint_shore(pixels:PackedByteArray,stride:int,key:Vector2i,props:Dictiona
 			pixels[at+1]=label|(64 if kind==17 else 128)
 
 func imprint(key:Vector2i,cards:Dictionary,props:Dictionary={},terrain=null):
+	if planting_review:cards=planting_review.register(self,key,cards,props,terrain)
 	var pixels:=PackedByteArray()
 	var stride:=4 if print_flowers else 2
 	pixels.resize(2500*stride)
