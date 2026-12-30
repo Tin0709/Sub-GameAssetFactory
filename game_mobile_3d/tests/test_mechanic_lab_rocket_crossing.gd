@@ -68,7 +68,7 @@ func run():
 			move_actor(actor, stride)
 		if not actor.is_on_floor() or absf(actor.global_position.x - at.x) > 0.001:
 			failed.append([trial, "setup"])
-		if baby and distance == 12.0 and not manual or expected == "splash":
+		if (baby and distance == 12.0 and not manual) or expected == "splash":
 			# A low post in the predicted lane, then another across the
 			# runner's path. Neither blocks the original centre line.
 			var source: Vector3 = p.global_position + Vector3.UP * 1.25
@@ -100,8 +100,9 @@ func run():
 			failed.append([trial, "muzzle yaw", yaw_error])
 		var last_tip: Vector3 = rocket.cursor
 		var ticks := 0
+		var lifetime := ceili(rocket.FLIGHT_RANGE * Engine.physics_ticks_per_second / rocket.FLIGHT_SPEED)
 		var previous: Vector3 = actor._live_collision.global_position
-		while not rocket.detonated and ticks < 54:
+		while not rocket.detonated and ticks < lifetime + 2:
 			last_tip = rocket.cursor
 			previous = actor._live_collision.global_position
 			move_actor(actor, stride)
@@ -124,7 +125,6 @@ func run():
 			if absf(heading.x) > 0.1 or actor._hit_index != 0:
 				failed.append([trial, "unexpected assist", heading])
 		elif expected in ["splash", "outside"]:
-			var lifetime := ceili(rocket.FLIGHT_RANGE * Engine.physics_ticks_per_second / rocket.FLIGHT_SPEED)
 			if contact or absf(flown - rocket.FLIGHT_RANGE) > 0.001 or ticks != lifetime \
 					or actor._hit_index != int(expected == "splash"):
 				failed.append([trial, expected, ticks, flown, actor._hit_index])
