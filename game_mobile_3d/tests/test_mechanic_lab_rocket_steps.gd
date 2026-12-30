@@ -130,8 +130,17 @@ func check_baby_rest(rows: Array, gap: float, floor_y: float):
 	var a = rows[1 if headstand else (3 if ledge else 5)].actor
 	var saw_contact := false
 	var settled_pose := false
+	var inverted_ticks := 0
 	for tick in 240:
 		await physics_frame
+		# The higher shot rolls onto the crown. Check the visible interval
+		# separately from the extended lifetime used to verify final rest.
+		if headstand and tick < 72:
+			var higher = rows[0].actor
+			if higher.ragdoll.running and not higher._corpse_parked:
+				var support: Dictionary = higher.ragdoll.contact_motion()
+				if support.supports == 1 and support.core_supports == 1 and higher._corpse_axis().normalized().y < -0.7:
+					inverted_ticks += 1
 		if a._corpse_parked:
 			break
 		if not a.ragdoll.running:
@@ -148,5 +157,7 @@ func check_baby_rest(rows: Array, gap: float, floor_y: float):
 		else:
 			saw_contact = saw_contact or (m.leg_supported and axis > 0.7 and chest > 0.4)
 			settled_pose = chest < 0.35 and m.core_supports > 0
+	if headstand and (inverted_ticks == 0 or inverted_ticks > 33):
+		failures.append(["baby head support exceeds 0.55 s or missing", inverted_ticks])
 	if not saw_contact or not settled_pose or not a._corpse_parked or a._hit_index != 1 or a.health != 0:
 		failures.append(["baby rest", gap, saw_contact, settled_pose, a._corpse_parked])
