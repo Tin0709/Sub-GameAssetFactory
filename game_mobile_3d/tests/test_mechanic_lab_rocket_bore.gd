@@ -68,6 +68,33 @@ func run():
 		if not blocked and (rocket.detonated or rocket.cursor.distance_to(tip)<0.9): failed.append("flight")
 		a.queue_free()
 		await physics_frame
+	check_shared_core(lab, failed)
 	lab.free()
 	print("ROCKET_BORE ",failed)
 	quit(int(not failed.is_empty()))
+
+func check_shared_core(lab, failed: Array) -> void:
+	# Two non-overlapping bodies share one core. A third is on the
+	# original splash curve and should only receive one hit.
+	var p = lab.player
+	var group = lab.get_node("Zombies")
+	var center: Vector3 = p.global_position + Vector3(4, 0, 4)
+	var offsets := [Vector3.LEFT * 0.44, Vector3.RIGHT * 0.30, Vector3.BACK]
+	var actors := []
+	var feet := {}
+	for i in offsets.size():
+		var pos: Vector3 = center + offsets[i]
+		group._spawn_at(pos, p.global_position, p, lab.get_node("CombatEffects"), true, i == 1, i == 2)
+		var actor = group.get_child(-1)
+		actor.set_physics_process(false)
+		actor.global_position = pos
+		actor.max_health = 105
+		actor.health = 105
+		actors.append(actor)
+		feet[actor] = pos
+	var rocket = lab._rifle.rocket
+	rocket.serial += 1
+	rocket.burst(center + Vector3.UP * 0.5, actors + [actors[2]], Vector3.BACK, feet)
+	for i in actors.size():
+		if actors[i].health != [0, 0, 83][i] or actors[i]._hit_index != 1:
+			failed.append(["shared core", i, actors[i].health, actors[i]._hit_index])
