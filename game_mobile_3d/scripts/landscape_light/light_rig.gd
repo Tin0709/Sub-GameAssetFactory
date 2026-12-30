@@ -38,6 +38,8 @@ var _sample := {}
 var _air_scale := 1.
 var _shadow_floor := 0.
 var _blur := 1.
+# Per binding. Camera framing refreshes must not discard a lighting study's edge width.
+var shadow_edge_scale := 1.
 var _bindings: Array[Callable] = []
 
 func _init(preset: Profile = null) -> void:
@@ -87,6 +89,7 @@ func listen(receiver: Callable) -> void:
 	if receiver.is_valid() and not _bindings.has(receiver):_bindings.append(receiver)
 
 func release() -> void:
+	shadow_edge_scale = 1.
 	if is_instance_valid(_camera):
 		if _camera.tree_exiting.is_connected(release):_camera.tree_exiting.disconnect(release)
 		if _env and _camera.environment == _env:_camera.environment = _previous
@@ -137,7 +140,7 @@ func frame(focus: Vector3) -> void:
 	_sun.directional_shadow_fade_start = start
 	if not is_equal_approx(_sun.directional_shadow_max_distance,distance):
 		_sun.directional_shadow_max_distance = distance
-	_sun.shadow_blur = _blur * profile.shadow_softness
+	_sun.shadow_blur = _blur * profile.shadow_softness * shadow_edge_scale
 
 func light(minutes: float, focus: Vector3, indoors := 0., key_axis := Vector3.ZERO) -> void:
 	if not is_instance_valid(_camera):return

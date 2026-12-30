@@ -108,9 +108,93 @@ float quarry_sand(vec2 cell){
     return clamp(1.5-plate*6.375,0.,1.);
 }
 
+// Sample category before blending. Filtered material numbers would turn
+// forest beside stone into a gravel or a trail that does not exist.
+vec2 cp16_rock_margin(vec2 chart){
+    float owner=round(textureLod(survey,chart,0.).r*255.);
+    return vec2(float(owner<=2.),float(owner==5.));
+}
+
+// The same 16 px/m slab and split ink as the freestanding moss rocks.
+// The underlying survey already includes the shadow at a real joint.
+vec3 cp16_exposed_slate(vec3 base,vec3 point,vec3 face,float detail,float lip,float recess,float site){
+    bool overgrown=cp16_veins==4;
+    bool wall=abs(face.y)<.52;
+    vec3 tile_pos=(floor((point-face*.012)*16.)+.5)/16.;
+    vec2 centre=floor(tile_pos.xz)+.5;
+    vec2 shift=tile_pos.xz-centre;
+    vec2 addr=(centre-domain.xy)/domain.zw;
+    vec2 delta=sign(shift)/domain.zw;
+    vec2 edge=abs(shift);
+    vec2 soil=cp16_rock_margin(addr+vec2(delta.x,0.))*edge.x*(1.-edge.y)
+             +cp16_rock_margin(addr+vec2(0.,delta.y))*edge.y*(1.-edge.x)
+             +cp16_rock_margin(addr+delta)*edge.x*edge.y;
+    float down=0.;
+    if(wall){
+        // paint_shelves stores the unbroken summit in half blocks.
+        float summit=.5*(round(textureLod(survey,addr,0.).b*255.)-128.);
+        down=max(0.,summit-tile_pos.y);
+    }
+    vec2 sheet=wall?vec2(abs(face.x)>.5?tile_pos.z:tile_pos.x,tile_pos.y):tile_pos.xz;
+    vec4 slabs=textureLod(relief,vec3(sheet*.125,0.),1.8*(1.-detail))-.502;
+    slabs*=detail;
+
+    // A shallow dip through several risers and a cross joint shared by
+    // the upper surfaces and the vertical cuts. No repeated height bands.
+    vec2 axis=vec2(tile_pos.x-.47*tile_pos.z,tile_pos.z+.47*tile_pos.x);
+    float mass=textureLod(wash_plate,(axis*vec2(.18,.25)+tile_pos.y*.026)/128.,0.).r-.5;
+    float dip=tile_pos.y+dot(axis,vec2(.123,-.085))+mass*1.42;
+    float fault=textureLod(wash_plate,(vec2(axis.x*.17,dip*.76)+vec2(41.,9.))/128.,0.).r-.5;
+    float fracture=textureLod(wash_plate,(axis*vec2(.82,.59)+tile_pos.y*vec2(.085,-.12))/128.,0.).r-.5;
+    float peel=textureLod(wash_plate,(axis*vec2(1.89,2.63)+tile_pos.y*.57)/128.,0.).r-.5;
+    float chip=fracture*.28+detail*(peel*.12+slabs.b*.18);
+    float lode=fault+.39*mass+chip;
+    float pale=smoothstep(.063,.155,lode);
+    float cold=1.-smoothstep(-.21,-.106,lode);
+    float cleft=smoothstep(.10,.32,fracture+.41*mass)*(1.-smoothstep(.012,.047,abs(lode+.03)));
+    vec3 body=mix(vec3(.143,.151,.188),vec3(.226,.194,.170),smoothstep(-.24,.23,mass+chip));
+    body=mix(body,vec3(.095,.106,.136),cold*.77);
+    body=mix(body,vec3(.32,.282,.242),pale*.76);
+    float split=smoothstep(.18,.3,-slabs.b);
+    body*=1.+.68*slabs.b-.16*split+.26*chip-.22*cleft;
+
+    // A broken moss mat can turn over an exposed upper lip. Its
+    // denser heart stops sooner down the wall than the olive fringe.
+    float rooted=smoothstep(.045,.46,soil.x);
+    float scree=smoothstep(.045,.45,soil.y);
+    float spill=1.-smoothstep(.06,.63,down-.29*fracture);
+    float shade_pool=.79*mass-.48*fracture+.29*fault+slabs.r*.47+.083*peel*detail;
+    float growth=shade_pool+.32*rooted+.061*recess-.12*site-.35*scree;
+    growth+=.054*spill-.21*(1.-spill)-.063*smoothstep(20.,34.,tile_pos.y);
+    float moss=smoothstep(.074,.168,growth);
+    vec3 olive=mix(vec3(.117,.164,.049),vec3(.282,.298,.091),smoothstep(-.22,.24,fault+chip));
+    if(overgrown){
+        // Broad liverwort colonies creeping in from the turf, with
+        // exposed shale left between patches rather than a green rim.
+        float mat=shade_pool-.26*fault+.29*rooted-.164*site-.38*scree;
+        float core=smoothstep(.084,.189,mat+.12*spill-.29*down+.17*slabs.a);
+        float fringe=smoothstep(-.098,.021,mat+.047*spill-.18*down);
+        vec3 under=mix(vec3(.111,.113,.079),vec3(.214,.204,.111),pale);
+        body=mix(body,under,fringe*.75);
+        olive=mix(vec3(.091,.149,.035),vec3(.268,.309,.083),smoothstep(-.12,.17,fracture+slabs.a+.086*lip));
+        moss=max(core,moss*.73);
+    }
+    body=mix(body,olive*(1.+.54*slabs.a+.24*chip),moss*.91);
+    float drift=scree*(wall?.28:.83)*smoothstep(-.33,.097,mass+.27*fault+.14*fracture);
+    body=mix(body,vec3(.362,.278,.164)*(1.+.45*chip),drift);
+    body*=clamp(4.92*base.g,.54,1.15);
+    return mix(base,body,cp16_quarry*(overgrown?.90:.79));
+}
+
 vec3 quarry_finish(vec3 base,vec3 point,vec3 face,bool rock,float detail,float lip,float recess){
     vec2 pit=abs(point.xz-vec2(451.,-303.));
     float site=1.-smoothstep(0.,1.,max((pit.x-133.)/22.,(pit.y-100.)/24.));
+    // Keep the original warm gravel and submerged toe in both rock trials.
+    bool crag=cp16_veins==3 || cp16_veins==4;
+    float exposed=crag && rock?1.-site*(1.-smoothstep(-1.4,.7,point.y)):0.;
+    if(exposed>=1.)
+        return cp16_exposed_slate(base,point,face,detail,lip,recess,site);
+    bool soft_slate=cp16_veins==1 || crag;
     float fork=rock?1.-smoothstep(28.,55.,length(point.xz-vec2(-169.,-402.))):0.;
     float weight=max(site,fork)*cp16_quarry;
     if(weight<=0.)return base;
@@ -177,12 +261,15 @@ vec3 quarry_finish(vec3 base,vec3 point,vec3 face,bool rock,float detail,float l
         vec3 shale=mix(smoke,fines,bank_mix);
         float colonize=smoothstep(.07,.29,.55*bed-.47*facet-.45*rind+.12*lip+.06*recess);
         float survival=wall?.37:1.;
-        float hair=cp16_veins==1?.58:.88;
+        float hair=soft_slate?.58:.88;
         shale=mix(shale,olive*(1.+.40*ph),survival*hair*colonize);
         shale*=1.+.07*lip-.21*recess-.19*wet;
         if(wall)shale*=.88-.16*smoothstep(.65,1.,drop);
-        stone=mix(stone,shale,cp16_veins==1?.61:.89);
+        stone=mix(stone,shale,soft_slate?.61:.89);
     }
-    return mix(base,stone,weight*.91);
+    vec3 finish=mix(base,stone,weight*.91);
+    if(exposed>0.)
+        finish=mix(finish,cp16_exposed_slate(base,point,face,detail,lip,recess,site),exposed);
+    return finish;
 }
 #endif

@@ -56,6 +56,9 @@ func setup(world):
 	w.add_child(self)
 	if "cp16-ember" in w.args:light.lantern=1
 	if "soft_study" in w.args:light.idea=2
+	light.balance=2
+	for i in 3:
+		if "cp16-sky-%d"%i in w.args:light.balance=i
 	if "--cp16-mobile" in w.args or "--cp16-ref" in w.args:
 		quality=2 if "--cp16-ref" in w.args else 3
 		landscape=true
@@ -90,7 +93,7 @@ func _ensure():
 	entries.bind(w)
 	crown.bind(w)
 	light.shadow_edge=.65 if "cp16-soft-edge" not in w.args else 1.
-	for i in [0,1,8,10,11,12,13,14,15,16,17,18,28,29,30,31,32,33,34,35,36,37]:
+	for i in [0,1,8,10,11,12,13,14,15,16,17,18,28,29,30,31,32,33,34,35,36,37,38,39,40,41,42,43]:
 		if "cp16-window-%d"%i in w.args:crown.variant=i
 	for choice in [3,4,5,6,7,8,9]:
 		if "cp16-sand-%d"%choice in w.args:strand=choice
@@ -100,8 +103,9 @@ func _ensure():
 		if "cp16-pigment-%d"%i in w.args:pigment=i
 		if "cp16-oaks-%d"%i in w.args:oak_group=i
 		if "cp16-sward-%d"%i in w.args:sward=i
-	for i in 3:
+	for i in 5:
 		if "cp16-slate-%d"%i in w.args:outcrop=i
+	for i in 3:
 		if "cp16-cut-%d"%i in w.args:bank_light=i
 		if "cp16-sand-%d"%i in w.args:strand=i
 		if "cp16-return-%d"%i in w.args:sky_return=i
@@ -118,7 +122,7 @@ func pick(slot:int):
 	choose(preset,preset>=2)
 
 func choose(preset:int,scenery:bool):
-	if w.valley.terrain_proof and not scenery:
+	if not scenery and TerrainProof.selected(w.valley)!=0:
 		TerrainProof.queue_switch(self,0,preset,false)
 		return
 	quality=clampi(preset,0,3)
@@ -226,6 +230,7 @@ func refresh():
 	var host=w.look if w.look and w.look.active else null
 	light.focus_depth=w.camera.global_basis.z.dot(w.camera.global_position-w.street.target)
 	light.apply(w.lighting.minutes,w.lighting.sun,host.forest_sky.sky_material if host else null,w.street.trail_light,host!=null)
+	w.daylight.rig.shadow_edge_scale=lerpf(1.,light.shadow_edge,light.daylight) if light.shadows else 1.
 	crown.set_enabled(active and light.shadows,light.daylight)
 	if w.valley.flora.viewer:
 		for mat in w.valley.flora.viewer.shade_receivers:
