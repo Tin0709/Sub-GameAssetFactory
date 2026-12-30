@@ -47,6 +47,7 @@ uniform float cp16_outer=0.;
 // SV-T rear windows only. Zero keeps the original industrial cutaway.
 // 3 and 4 retain the steel outside the figure or open by panes.
 uniform int cp16_hall_pane=0;
+uniform int cp16_focus=0;
 // Optional half-extents inside the workshop cladding, in store space.
 uniform vec2 bay_inner=vec2(0.);
 #include "res://scenes/dev/architecture/creek/sightline.gdshaderinc"
@@ -201,7 +202,10 @@ float cp16_open_panes(vec2 point,vec2 aim){
 	vec2 beyond=point+sign(point-aim)*.101;
 	vec2 centre=corner+(floor((beyond-corner)/spacing)+.5)*spacing;
 	vec2 pane_margin=abs(centre-aim)-vec2(1.50,2.04);
-	return 1.-smoothstep(-.15,.25,max(pane_margin.x,pane_margin.y));
+	float gap=max(pane_margin.x,pane_margin.y);
+	if(cp16_focus==1)return 1.-smoothstep(-.04,.08,gap);
+	if(cp16_focus==2)return 1.-smoothstep(.51,.69,gap);
+	return 1.-smoothstep(-.15,.25,gap);
 }
 float occ(vec3 a){
 	vec3 uv=(a+vec3(24.,1.,20.))/vec3(48.,12.,48.);
@@ -231,6 +235,33 @@ void fragment(){
 		float rail_clearance=0.;
 		// Tall process halls have an entire second facade between the
 		// operator and Jade. Retain distant walls and the real shadow caster.
+		if(cp16_focus>=9 && turbine_wall && cutaway && p.y>walk_height+.41 && p.y<walk_height+2.74){
+			float gap=-cp16_entry_end.z-cp16_entry_start.w;
+			float gate=(1.-smoothstep(.67,2.86,gap))*smoothstep(.04,.52,-cp16_entry_eave.z);
+			if(cp16_focus==9){
+				float span=56./9.;
+				float bay=floor((cp16_entry_end.x+28.)/span)*span-28.;
+				float off=abs(p.x-bay-.5*span);
+				gate*=1.-smoothstep(.48*span,.504*span,off);
+			}
+			if(cp16_focus>=11){
+				// Let the rear wall fall to the top of its cast base. Keep
+				// the frame of each bay, including its steel stanchions.
+				float pitch=56./9.;
+				float axis=floor(p.x/pitch+.5)*pitch;
+				float bay=abs(p.x-axis);
+				if(cp16_focus!=13){
+					float dist=abs(cp16_entry_end.x-axis);
+					if(bay<.5*pitch-(cp16_focus>=14?.388:.416) && abs(axis)<26.){
+						if(cp16_focus>=14){
+							gate=(1.-smoothstep(1.49,3.11,gap))*smoothstep(.04,.52,-cp16_entry_eave.z);
+							gate*=1.-smoothstep(3.09,3.82,dist);
+						}else gate*=1.-smoothstep(cp16_focus==11?3.06:3.48,cp16_focus==11?3.53:7.97,dist);
+					}else gate=0.;
+				}else gate*=1.-smoothstep(2.,9.,abs(p.x-cp16_entry_end.x));
+				if(p.y-walk_height>mix(2.74,cp16_focus==15?.66:.952,gate))discard;
+			}else if(p.y-walk_height>mix(2.74,.55,gate))discard;
+		}
 		if(!trestle && industrial_height>0. && (cutaway || reveal>.0) && p.y>walk_height+1.73){
 			float band=smoothstep(1.73,2.39,p.y-walk_height);
 			float near_wall=cutaway?smoothstep(-.58,.55,VERTEX.z+eye_distance):1.;
@@ -269,6 +300,38 @@ void fragment(){
 			}else if(cp16_entry_eave.z<0. && p.y<12.){
 				float pane=1.-smoothstep(3.56,5.22,length(VERTEX.xy));
 				aisle=mix(pane,aisle,smoothstep(7.,12.,p.y));
+			}
+			if(cp16_focus>0 && cp16_entry_eave.z<0. && cp16_entry_end.z < -cp16_entry_start.w){
+				if(cp16_focus==1)aisle=smoothstep(.32,.68,aisle);
+				else if(cp16_focus==2)aisle=smoothstep(.06,.29,aisle);
+				else{
+					// Rear walk. For a camera inside a full-height turbine hall
+					// clear the high girders and the complete run of steel lights.
+					float outside=-cp16_entry_end.z-cp16_entry_start.w;
+					float gate=smoothstep(.16,.94,-cp16_entry_eave.z)*smoothstep(.02,.91,outside);
+					float visible=1.-smoothstep(7.9,9.3,abs(VERTEX.x));
+					if(cp16_focus>=4)visible=1.;
+					float sill=smoothstep(2.37,2.52,p.y-walk_height);
+					if(cp16_focus==4)sill=smoothstep(1.26,1.45,p.y-walk_height);
+					if(cp16_focus>=5){
+						float level=cp16_focus==5?2.41:1.85;
+						if(cp16_focus>=7){
+							// Finish at a real masonry course. Preserve the light
+							// stone coping at 2.55 m and the concrete column bases.
+							gate=smoothstep(.04,.52,-cp16_entry_eave.z)*smoothstep(.0,.19,outside);
+							level=cp16_hall_pane>0?2.71:1.73;
+							if(cp16_focus==8 && cp16_hall_pane>0){
+								float course=mod(spec.y,32.);
+								if(course==4. || course==2.)level=2.38;
+							}
+						}
+						sill=step(level,p.y-walk_height);
+						band=mix(band,sill,gate);
+						near_wall=mix(near_wall,smoothstep(-.61,.18,VERTEX.z+eye_distance),gate);
+					}
+					aisle=max(smoothstep(.06,.31,aisle),visible*gate*sill);
+					near_wall=max(near_wall,visible*gate*sill*smoothstep(-.61,.18,VERTEX.z+eye_distance));
+				}
 			}
 			if(threshold(FRAGCOORD.xy)<band*near_wall*max(aisle,smoothstep(.1,.69,reveal)))discard;
 		}
@@ -361,7 +424,7 @@ void fragment(){
 					}
 					// At a masonry sill continue up to the open sightline.
 					if(cp16_entry_eave.z<0. && rel.y>0.)rel.y=max(0.,rel.y-1.4*covered);
-					if(cp16_hall_pane>=5 && turbine_wall && rise<.42 && rel.z>.02){
+					if(cp16_focus<14 && cp16_hall_pane>=5 && turbine_wall && rise<.42 && rel.z>.02){
 						// Reveal the walking surface below the boot. Work in
 						// screen axes so that the sill never hugs a single foot.
 						vec2 vertical=normalize(up.xy+vec2(0.,.00001));
@@ -385,7 +448,7 @@ void fragment(){
 					width*=mix(.50+.35*covered,1.,smoothstep(.14,1.16,rise));
 					if(rel.y<0.)rel.y*=mix(1.48,1.1,covered);
 					float mask=width*smoothstep(.035,.39,rel.z);
-					if(cp16_hall_pane>=2 && turbine_wall && p.y<3.12){
+					if(cp16_focus<14 && cp16_hall_pane>=2 && turbine_wall && p.y<3.12){
 						// Widen the notch as the sill moves over the feet.
 						// Keep the masonry below the projected step intact.
 						float gap=-cp16_entry_end.z-cp16_entry_start.w;

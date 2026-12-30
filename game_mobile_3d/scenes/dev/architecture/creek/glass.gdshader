@@ -34,7 +34,14 @@ void fragment(){
 		float height=(INV_VIEW_MATRIX*vec4(VERTEX,1.)).y-industrial_floor.x;
 		float aisle=1.-smoothstep(6.,9.,length(VERTEX.xy));
 		float front=smoothstep(-.58,.55,VERTEX.z+eye_distance);
-		fade=max(fade,aisle*front*smoothstep(1.73,2.39,height)*(1.-cp16_outer));
+		if(cp16_outer<0.){
+			// A rear camera can sit inside the hall. Release just this
+			// foreground elevation, using the same sill as the steelwork.
+			float outside=clamp(-cp16_outer,0.,1.);
+			aisle=mix(aisle,1.,outside);
+			front=mix(front,smoothstep(-.61,.18,VERTEX.z+eye_distance),outside);
+		}
+		fade=max(fade,aisle*front*smoothstep(1.73,2.39,height)*(1.-max(0.,cp16_outer)));
 	}
 	ALPHA=tint.a*mix(.56,1.,room_glow)*(1.-fade);
 }
