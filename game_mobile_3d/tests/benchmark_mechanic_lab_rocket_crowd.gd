@@ -17,6 +17,7 @@ const COUNT := 100
 ## --fixtures puts the player against the jump wall with all obstacles enabled.
 ## --peer-shift compares physics and displayed endpoints on the same ticks.
 ## --batch-audit requires Mobile, fixed 30 FPS, -- 0.98 --fixtures --md2.
+## --contact-audit checks the whole pursuit at 960x540 Mobile, fixed 60 FPS, -- 0.98 --zoom-out.
 var batch_draws := 0
 var audit_shift := false
 var rendered_offsets := 0
@@ -178,7 +179,8 @@ func run() -> void:
 	if args.has("--md2"):
 		group.set_actions_stuff_animation(false)
 	audit_stride = args.has("--stride")
-	audit_shift = args.has("--peer-shift") or args.has("--batch-audit")
+	var contact_audit := args.has("--contact-audit")
+	audit_shift = contact_audit or args.has("--peer-shift") or args.has("--batch-audit")
 	var all_mossy := args.has("--mossy")
 	var fragile := args.has("--fragile")
 	if not group.prepare_mossy_wave():
@@ -215,7 +217,7 @@ func run() -> void:
 		actors.append(actor)
 		actor._play_loop(actor.IDLE)
 		actor.investigate_shot(base, Engine.get_physics_frames())
-	var pursuit := args.has("--pursuit")
+	var pursuit := contact_audit or args.has("--pursuit")
 	var timed := args.has("--timing")
 	var measure := args.has("--render-cost")
 	var viewport := root.get_viewport_rid()
@@ -368,6 +370,12 @@ func run() -> void:
 		print("BATCH_AUDIT ", [batch_draws, rendered_offsets])
 		passed = passed and check_draw and batch_draws >= 35 and rendered_offsets > 0 \
 			and draw_reversals[1] < draw_reversals[0] and draw_retrace[1] < draw_retrace[0]
+	if contact_audit:
+		# Compare with the very same capsule paths. Fewer reversals should
+		# also mean less backtracking and less abrupt changes of direction.
+		passed = passed and check_draw and zoom_out and batch_draws == 0 and draw_reversals[0] >= 20 \
+			and draw_reversals[1] * 3 <= draw_reversals[0] and draw_retrace[1] <= 0.2 * draw_retrace[0] \
+			and draw_variation[1] < draw_variation[0] and draw_pairs[1] < draw_pairs[0]
 	if audit_shift:
 		print("PEER_SHIFT ", JSON.stringify({"reversals": displayed_turns, "pairs": displayed_pairs, "max_m": max_shift}))
 		passed = passed and max_shift > 0.0 and max_shift <= 0.012001 \
