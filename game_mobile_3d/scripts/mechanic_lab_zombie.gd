@@ -301,7 +301,7 @@ var _batch_shift := Vector2.ZERO
 var _walk_clip: StringName
 var _knockback := Vector3.ZERO
 var _knockback_deceleration := KNOCKBACK_DECELERATION
-var _blast_push := false
+var _blast_push_tick := -1
 var _blast_restart_left := 0.0
 var _knockback_control_left := 0.0
 var _death_direction := Vector3.ZERO
@@ -1010,8 +1010,8 @@ func _resolve_live_step(position_now: Vector3, travel: Vector3, delta: float, wa
 	_terrain_slide = false
 	var planted := crowd and velocity.y == 0.0 and (walking or is_on_floor())
 	move_and_slide()
-	if in_lab and _blast_push and _knockback != Vector3.ZERO and is_on_wall():
-		_resolve_blast_wall()
+	if in_lab and _blast_push_tick >= 0 and _knockback != Vector3.ZERO and is_on_wall():
+		_resolve_blast_contacts()
 	if ledge_walk and global_position.distance_squared_to(position_now) > 0.015 * 0.015:
 		get_parent().record_ledge_step(global_position, _live_capsule.radius,
 			self if crowd and not _background_outside_view else null)
@@ -1393,14 +1393,46 @@ static func _walk_contact_position(body: CharacterBody3D) -> Vector3:
 	var pose: Transform3D = PhysicsServer3D.body_get_state(body.get_rid(), PhysicsServer3D.BODY_STATE_TRANSFORM)
 	return pose.origin
 
-func _resolve_blast_wall() -> void:
-	# move_and_slide resolves this step only. Discard the blocked impulse
-	# for subsequent steps, retaining the slide duration and AI lock.
+func _share_blast_push(peer: CharacterBody3D, normal: Vector3) -> void:
+	# One launcher can detonate once per tick in the Lab. Only exchange
+	# residual travel between living recipients of that same detonation.
+	if peer.get_script() != get_script() or peer.get_parent() != get_parent() or peer.health <= 0 \
+			or peer._blast_push_tick != _blast_push_tick or absf(normal.y) > 0.05:
+		return
+	var axis := -normal.slide(Vector3.UP).normalized()
+	var incoming := _knockback.dot(axis)
+	var ahead: float = peer._knockback.dot(axis)
+	if incoming < 0.5 or ahead < 0.0 or incoming - ahead < 0.25:
+		return
+	# Match only closing normal speeds. Each linear brake has remaining
+	# travel v*t/2. Subtract exactly what the neighbour receives, even
+	# when a graze has a much shorter braking window than a direct hit.
+	var time := _knockback.length() / _knockback_deceleration
+	var other_time: float = peer._knockback.length() / peer._knockback_deceleration
+	var duration := maxf(other_time, time)
+	var transfer := 0.5 * (incoming - ahead)
+	_knockback -= axis * transfer
+	peer._knockback = (peer._knockback * other_time + axis * transfer * time) / duration
+	peer._knockback_deceleration = peer._knockback.length() / duration
+	# Don't let an actively chasing graze run back through a shove over 5 cm.
+	if transfer * time > 0.10 and peer._knockback_control_left < time:
+		peer._knockback_control_left = time
+		peer._blast_restart_left = BLAST_RESTART_TIME
+		if peer.animation.current_animation in WALK_STEP_NOTIFIES:
+			peer._play_loop(IDLE)
+
+func _resolve_blast_contacts() -> void:
+	# move_and_slide handles this step. Keep the original braking time
+	# after passing a push to a neighbour or losing it against stone.
 	var speed := _knockback.length()
 	for i in get_slide_collision_count():
 		var hit := get_slide_collision(i)
 		for j in hit.get_collision_count():
-			var wall := hit.get_collider(j) as StaticBody3D
+			var collider := hit.get_collider(j)
+			if collider is CharacterBody3D:
+				_share_blast_push(collider, hit.get_normal(j))
+				continue
+			var wall := collider as StaticBody3D
 			if wall == null or (wall.collision_layer & LEVEL_COLLISION_MASK) == 0:
 				continue
 			var normal := hit.get_normal(j)
@@ -3329,7 +3361,7 @@ func take_hit(amount: int, direction: Vector3, launch_impulse: Vector2 = DEFAULT
 			set_deferred("collision_mask", 0)
 	elif stagger > 0.0:
 		_blast_restart_left = 0.0
-		_blast_push = blast_contact
+		_blast_push_tick = Engine.get_physics_frames() if blast_contact else -1
 		_knockback = direction * launch_impulse.x / (80.0 * _knockback_resistance)
 		_knockback_deceleration = KNOCKBACK_DECELERATION
 		if not _knockback.is_zero_approx():
