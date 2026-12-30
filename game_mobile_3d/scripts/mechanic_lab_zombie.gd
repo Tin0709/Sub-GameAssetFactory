@@ -1025,7 +1025,9 @@ func _resolve_live_step(position_now: Vector3, travel: Vector3, delta: float, wa
 	# before its new transform reaches the physics space. Reuse the
 	# ledge grid for those crossings, never for combat impulses.
 	var ledge_walk := walking and position_now.y > _live_capsule.radius and get_floor_normal().y > 0.999
-	var ground_crossing := crowd_walking and walking and is_baby and absf(position_now.y) < 0.005
+	# Once a contact exists, let the wall/peer solver above slide the
+	# lower row clear. Trimming it again can trap a walker on top.
+	var ground_crossing := crowd_walking and walking and is_baby and not is_on_wall() and absf(position_now.y) < 0.005
 	# Short strides already get frequent contact updates. Only look up
 	# neighbors when crossing more than a third of a radius in one tick.
 	if (ledge_walk or ground_crossing) and velocity.length_squared() * delta * delta > _live_capsule.radius * _live_capsule.radius / 9.0:
