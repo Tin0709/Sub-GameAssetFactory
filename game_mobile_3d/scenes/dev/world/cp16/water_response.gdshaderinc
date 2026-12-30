@@ -34,9 +34,9 @@ float cp16_shelter(vec3 point, vec3 eye, vec2 chop, float grain, out float ring)
     if (cp16_head.x>0.) {
         vec2 center = vec2(0.,cp16_span.w+cp16_head.y);
         vec2 edge = abs(at-center)-cp16_head;
-        vec2 shade = abs(hit-center)-cp16_head;
+        vec2 head_hit = abs(hit-center)-cp16_head;
         deck = min(deck,max(edge.x,edge.y));
-        reflected = min(reflected,max(shade.x,shade.y));
+        reflected = min(reflected,max(head_hit.x,head_hit.y));
         float corner = length(edge+vec2(.186,.203));
         if (corner<post) {
             post = corner;
@@ -70,8 +70,7 @@ void cp16_water_light(vec3 point, vec3 eye, float broad, float grain, float ripp
     float ring;
     float roof = cp16_shelter(point,normalize(eye),vec2(mark.y,ripple),grain,ring);
     float reflectance = clamp(dot(dye,vec3(.23,.63,.14))/.274,.3,1.25);
-    // The night pool's green diffuse pigment catches the amber guide
-    // twice as strongly as open sky. Attenuate that return with depth,
+    // Reduce the green diffuse return under the amber guide with depth,
     // leaving foam and shallow silt more responsive than deep water.
     dye *= mix(vec3(1.),vec3(.45,.326,.45),night*(.34+.66*column));
     dye *= mix(vec3(1.),vec3(.86,.90,1.045),column*(1.-night));
