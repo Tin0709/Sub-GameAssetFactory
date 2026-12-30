@@ -339,10 +339,10 @@ static func _boyd(k):
 	k.box(0,1.798,.093,1.248,.809,.014,"ac7553",k.CLOTH)
 	for j in 3:
 		var x=(j-1)*.381
-		k.box(x,1.841,.117,.31,.509,.021,k.LINEN,k.CLOTH)
-		k.box(x,2.062,.144,.062,.064,.05,"a4402b",k.METAL)
-		k.box(x,1.727,.131,.228,.177,.01,[k.DENIM,k.WINE,k.MOSS][j],k.CLOTH)
-		for i in 2:k.box(x,1.967-i*.083,.134,.19-i*.052,.031,.016,k.WALNUT,k.CLOTH)
+		k.box(x,1.841,.11,.31,.509,.021,k.LINEN,k.CLOTH)
+		k.box(x,2.062,.128,.062,.064,.072,"a4402b",k.METAL)
+		k.box(x,1.727,.125,.228,.177,.01,[k.DENIM,k.WINE,k.MOSS][j],k.CLOTH)
+		for i in 2:k.box(x,1.967-i*.083,.128,.19-i*.052,.031,.016,k.WALNUT,k.CLOTH)
 	k.at(-3.656,0.,k.split_z()-.081,180.)
 	H.frame(k,0,1.682,1.477,.933,"455963")
 	for s in [-1.,0.,1.]:
