@@ -525,6 +525,7 @@ var _blast_dry_db := 0.0
 var _blast_pending := false
 var _blast_crowd_db := 0.0
 var _space_current: AudioStreamPlayer3D
+var _burst_head: AudioStreamPlayer3D
 var _space_seek := 0.0
 var reflections := preload("res://scripts/mechanic_lab_early_reflections.gd").new()
 var _space_previous: AudioStreamPlayer3D
@@ -1830,16 +1831,18 @@ func _weapon_onset_pending(voice: AudioStreamPlayer3D) -> bool:
 	var pad := float(voice.stream.get_meta(&"lab_burst_pad", 0.0))
 	return voice.get_playback_position() < WEAPON_ONSET_SECONDS + pad
 
-# Repeated identical onsets in one mixer block sum coherently. Read the
-# previous tail's sample clock (the short head may already be gone).
-# Seek less far through the baked silence only for an overlapping attack.
+# Identical onsets in one mixer block sum coherently. The tail can enter
+# the mixer a block before the dry voice. Only the latter knows whether
+# the previous attack still needs space. An expired head needs no delay.
 func _burst_seek(stream: AudioStream, preview: bool) -> float:
 	var pad := float(stream.get_meta(&"lab_burst_pad"))
 	if preview or _space_current == null or not _space_current.playing \
 			or _space_current.stream != stream.get_meta(&"lab_space"):
 		return pad
-	var previous := maxf(_space_seek, _space_current.get_playback_position())
-	# A low render rate can keep reporting a pending tail over several
+	if _burst_head == null or _burst_head.stream != stream or not _burst_head.playing:
+		return pad
+	var previous := maxf(_space_seek, _burst_head.get_playback_position())
+	# A low render rate can keep reporting a pending voice over several
 	# consecutive mixes. Never pin successive shots to the end of the pad.
 	var gap := pad * 0.5
 	if previous < gap:
@@ -1864,6 +1867,7 @@ func _finish_weapon_voice(voice: AudioStreamPlayer3D, stream: AudioStream, group
 			level -= _blast_cover_loss(point, _zombie_listener_position())
 			voice.volume_db = level
 			voice.max_db = level
+		_burst_head = voice
 		_play_space(stream.get_meta(&"lab_space"), point, level, voice.bus, seek)
 	if not preview and stream.has_meta(&"lab_wall_pulse"):
 		reflections.play(self, stream, point, _zombie_listener_position(), gain, voice.bus, seek)
@@ -1999,6 +2003,7 @@ func play_field_stone(point: Vector3, generation: int) -> void:
 	_start_spatial_voice(_stone_voices[slot], stream, point, -16.0, pitch)
 
 func _clear_space(keep_late_tail := false) -> void:
+	_burst_head = null
 	for voice in _stone_voices:
 		voice.stop()
 		voice.stream = null

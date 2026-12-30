@@ -23,8 +23,8 @@ const SHOT_MIX := {
 		"onset": "5c7a1c43324f8a15a2e78ec3fad231cf764a19497f4c3cb15531753a4f53105d",
 		"space": "36f125ee6475698b7e3980e2c12805ec1a68db0005d603761abc95bc992b1ebd",
 		"trim_db": 5.5,
-		# Two 45 ms gaps for catch-up. The 48 ms attack fades from 33 ms.
-		"burst_pad": 0.090,
+		# Two 30 ms gaps leave room for the next auto shot after a hitch.
+		"burst_pad": 0.060,
 	},
 }
 # Room for three launches submitted before the next mixer block. The

@@ -228,7 +228,7 @@ func run() -> void:
 		lab._select_weapon(lab.Weapon.SABRE)
 		check(outgoing_tail.playing, "Late gun tail survives equipment change")
 		check(active() == 0 and lab._equipped_weapon == lab.Weapon.SABRE, "switch")
-	# For combined recordings, isolate the wall voices from the original gun.
+	# Isolate the wall voices from the dry shot and any late field.
 	AudioServer.add_bus()
 	var probe := AudioServer.bus_count - 1
 	AudioServer.set_bus_name(probe, "WallProbe")
@@ -265,7 +265,7 @@ func run() -> void:
 		var shots_before: int = lab._rifle.shots
 		var returns := {}
 		key(true)
-		for tick in 42:
+		for tick in (60 if label == "Slate" else 42):
 			await physics_frame
 			for voice in audio.reflections._voices:
 				if voice.playing and voice.has_stream_playback():
@@ -273,6 +273,8 @@ func run() -> void:
 		key(false)
 		var count: int = lab._rifle.shots - shots_before
 		print(label, " live events=", count, " returns=", returns.size())
+		if label == "Slate":
+			check(count == 20 and audio._space_current.playing, "Slate full magazine and final tail")
 		check(count > 0 and returns.size() == 2 * count, label + " two faces per live shot")
 		check(audio.reflections._voices.size() == 4, label + " bounded pool")
 	AudioServer.remove_bus(probe)
