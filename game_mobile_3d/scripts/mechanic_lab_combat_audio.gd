@@ -519,6 +519,8 @@ var _stone_next := 0
 const BLAST_COVER_DB := 6.0
 var _blast_tail := false
 var _blast_dry_db := 0.0
+var _blast_pending := false
+var _blast_crowd_db := 0.0
 var _space_current: AudioStreamPlayer3D
 var _space_seek := 0.0
 var reflections := preload("res://scripts/mechanic_lab_early_reflections.gd").new()
@@ -1107,6 +1109,9 @@ func flush_zombie_combat_cues() -> void:
 	_play_zombie_cues(_mossy_alerts, ear, ZOMBIE_WINDUP_GAIN_DB)
 	_play_zombie_cues(_reaction_deaths, ear, DEATH_GAIN_DB)
 	_play_zombie_cues(_reaction_hurts, ear, HURT_GAIN_DB)
+	if _blast_pending:
+		_blast_pending = false
+		_blast_crowd_db = _blast_reaction_gain()
 	_flush_corpse_impacts(ear)
 
 func _flush_corpse_impacts(ear: Vector3) -> void:
@@ -1848,6 +1853,8 @@ func _finish_weapon_voice(voice: AudioStreamPlayer3D, stream: AudioStream, group
 		# Match the overlapping dry onset and decay at their splice. Leave
 		# the reflected path independent, as it has its own visibility test.
 		_blast_tail = not preview and stream.has_meta(&"lab_blast_cover")
+		_blast_pending = _blast_tail
+		_blast_crowd_db = 0.0
 		var level := gain
 		if _blast_tail:
 			_blast_dry_db = gain
@@ -1857,6 +1864,26 @@ func _finish_weapon_voice(voice: AudioStreamPlayer3D, stream: AudioStream, group
 		_play_space(stream.get_meta(&"lab_space"), point, level, voice.bus, seek)
 	if not preview and stream.has_meta(&"lab_wall_pulse"):
 		reflections.play(self, stream, point, _zombie_listener_position(), gain, voice.bus, seek)
+
+# Match the decay to reactions that actually won a channel in this
+# batch. Ignore attack warnings, older voices and incidental deaths.
+func _blast_reaction_gain() -> float:
+	if lab_mix == null or _space_current == null or not _space_current.playing:
+		return 0.0
+	var frame := Engine.get_physics_frames()
+	var weight := 0.0
+	var first := REACTION_POOL * VOICES_PER_POOL
+	for slot in range(first, first + VOICES_PER_POOL):
+		var voice := _voices[slot]
+		if _started_frames[slot] == frame and voice.playing \
+				and voice.global_position.distance_squared_to(_space_current.global_position) <= 3.5 * 3.5:
+			weight += 1.0 if _voice_groups[slot].ends_with("death") else 0.5
+	if weight <= 1.0:
+		return 0.0
+	var bus := AudioServer.get_bus_index(lab_mix.bus_name(LabAudioMix.Layer.ZOMBIE))
+	if bus < 0 or AudioServer.is_bus_mute(bus):
+		return 0.0
+	return 3.75 * (weight - 1.0) * minf(1.0, db_to_linear(AudioServer.get_bus_volume_db(bus)))
 
 func _blast_cover_loss(point: Vector3, ear: Vector3) -> float:
 	if mob_sound.walls.is_empty() or not ear.is_finite():
@@ -1874,6 +1901,9 @@ func update_listener(delta: float) -> void:
 	# Only follow the current decay. The outgoing voice is owned by its
 	# crossfade tween, even if another shot starts around a corner.
 	var target := _blast_dry_db - _blast_cover_loss(_space_current.global_position, ear)
+	if _blast_crowd_db > 0.0:
+		var t := _space_current.get_playback_position()
+		target += _blast_crowd_db * smoothstep(0.10, 0.27, t) * (1.0 - smoothstep(0.38, 0.61, t))
 	if not is_equal_approx(target, _space_current.volume_db):
 		var level := move_toward(_space_current.volume_db, target, BLAST_COVER_DB * delta / MobSound.FADE_SECONDS)
 		_space_current.volume_db = level
@@ -1974,6 +2004,8 @@ func _clear_space(keep_late_tail := false) -> void:
 	if keep_late_tail:
 		return
 	_blast_tail = false
+	_blast_pending = false
+	_blast_crowd_db = 0.0
 	if _space_fade != null:
 		_space_fade.kill()
 		_space_fade = null
