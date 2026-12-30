@@ -1,5 +1,6 @@
 extends SceneTree
 ## Measure actual rotated collider corners during the first half-second of a rocket kill.
+## -- --sweep covers 26 starting gaps and the first full second, including the floor seam.
 
 func _initialize():
 	run.call_deferred()
@@ -30,7 +31,14 @@ func run():
 	group._trial_skin_rng=RandomNumberGenerator.new()
 	group._trial_skin_rng.seed=1337
 	var failures := 0
-	for gap in [0.05, 0.55, 1.2]:
+	var sweep := OS.get_cmdline_user_args().has("--sweep")
+	var gaps: Array[float] = [0.05, 0.55, 1.2]
+	if sweep:
+		gaps.clear()
+		for idx in 26:
+			gaps.append(idx * 0.05)
+	var high_chests := 0
+	for gap in gaps:
 		var victims := []
 		for i in 3:
 			var at := Vector3((i - 1) * 1.85, 0.002, 3.0 - gap - (0.24 if i == 1 else 0.43))
@@ -49,7 +57,7 @@ func run():
 		var moss_contact := false
 		var peak := [0.0, 0.0, 0.0]
 		var speed := [0.0, 0.0, 0.0]
-		for tick in 30:
+		for tick in (60 if sweep else 30):
 			await physics_frame
 			for i in 3:
 				var bodies: Dictionary = victims[i].ragdoll.bodies
@@ -71,8 +79,12 @@ func run():
 		for i in 3:
 			if peak[i] > 0.04 or speed[i] < 2.0 or speed[i] > 12.0:
 				failures += 1
+			if sweep and victims[i].ragdoll.bodies.Chest.global_position.y > 0.8:
+				high_chests += 1
 			victims[i].queue_free()
 		await physics_frame
+	if sweep:
+		print("Chests above 0.8 m after one second: ", high_chests, " / ", gaps.size() * 3)
 	lab.free()
 	print("Rocket head contact failures=", failures)
 	quit(int(failures > 0))
