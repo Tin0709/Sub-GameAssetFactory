@@ -31,8 +31,6 @@ var category=0
 var matches=[]
 var options={}
 var label_count
-var air_row
-var map_regions
 var icons={}
 
 func skin(fill:Color,radius=7,pad=10):
@@ -46,7 +44,7 @@ func skin(fill:Color,radius=7,pad=10):
 	return box
 
 func frame(node):
-	var box=skin(Color("112323f8"),13,6)
+	var box=skin(Color("112323fc"),13,6)
 	box.content_margin_top=6
 	box.content_margin_bottom=6
 	box.set_border_width_all(1)
@@ -58,14 +56,14 @@ func frame(node):
 
 func decorate(b,icon=""):
 	b.add_theme_font_size_override("font_size",15)
-	b.add_theme_stylebox_override("normal",skin(Color("ffffff0c")))
+	b.add_theme_stylebox_override("normal",skin(Color("243938")))
 	b.add_theme_stylebox_override("hover",skin(Color("35514c")))
 	b.add_theme_stylebox_override("pressed",skin(MINT))
 	b.add_theme_stylebox_override("hover_pressed",skin(MINT))
-	b.add_theme_stylebox_override("disabled",skin(Color("ffffff05")))
+	b.add_theme_stylebox_override("disabled",skin(Color("1d302f")))
 	for prefix in ["font","icon"]:
 		for suffix in ["","_hover","_pressed","_hover_pressed","_disabled"]:
-			b.add_theme_color_override(prefix+suffix+"_color",INK if "pressed" in suffix else Color("88a29b") if suffix=="_disabled" else PALE)
+			b.add_theme_color_override("icon_normal_color" if prefix=="icon" and suffix.is_empty() else prefix+suffix+"_color",INK if "pressed" in suffix else Color("88a29b") if suffix=="_disabled" else PALE)
 	b.custom_minimum_size.y=35
 	b.add_theme_constant_override("h_separation",7)
 	if icon!="":
@@ -142,7 +140,7 @@ func setup(world,terrain):
 	time_button.add_theme_color_override("font_color",Color("ffe2ac"))
 	tools_button=button(hud,"Công cụ",toggle.bind(1),"tools","Cài đặt, di chuyển và phím tắt")
 	tools_button.add_theme_stylebox_override("normal",skin(MINT))
-	for key in ["font_color","icon_color"]:tools_button.add_theme_color_override(key,INK)
+	for key in ["font_color","icon_normal_color"]:tools_button.add_theme_color_override(key,INK)
 	build_places(drawer("Đến địa điểm"))
 	build_tools(drawer("Công cụ"),terrain)
 	for b in [places_button,tools_button]:b.toggle_mode=true
@@ -224,7 +222,7 @@ func filter_places(query):
 	var needle=fold(query)
 	matches.clear()
 	for row in results.get_children():
-		row.visible=(category==0 or row.get_meta("group")==category) and needle in row.get_meta("search")
+		row.visible=(category==0 or row.get_meta("group")==category) and (needle.is_empty() or needle in row.get_meta("search"))
 		if row.visible:matches.append(row.get_index())
 	label_count.text=("%d kết quả  "%matches.size()) if matches.size() else "Không tìm thấy  "
 	results_scroll.scroll_vertical=0
@@ -277,7 +275,7 @@ func build_tools(parent,terrain):
 	w.clock.custom_minimum_size.y=28
 	w.clock.tooltip_text="Kéo để đổi giờ trong ngày"
 	if w.air_menu:
-		air_row=line(scene)
+		var air_row=line(scene)
 		w.air_menu.reparent(air_row,false)
 		fill(decorate(w.air_menu))
 		if w.grass_panel:
@@ -306,7 +304,7 @@ func build_tools(parent,terrain):
 	var tools=line(explore)
 	action(tools,KEY_R,"Đo khoảng cách")
 	action(tools,KEY_X,"Xóa ghim")
-	map_regions=line(explore)
+	var map_regions=line(explore)
 	var zones=fill(w.tool(map_regions,OptionButton.new()))
 	decorate(zones)
 	zones.add_item("Bản đồ · Chọn khu vực")
@@ -323,6 +321,7 @@ func build_tools(parent,terrain):
 	action(atlas,KEY_Q,"Đổi tuyến")
 	caption(explore,"  Chọn khu, nhãn hoặc tuyến để mở bản đồ.")
 	var help=pages[2]
+	help.add_theme_constant_override("separation",2)
 	for pair in [
 		["WASD  /  Shift","Di chuyển  /  chạy"],
 		["Chuột phải  /  lăn","Xoay  /  zoom hoặc tốc độ bay"],
@@ -332,7 +331,7 @@ func build_tools(parent,terrain):
 		["M  /  1–9  /  Home","Bản đồ  /  khu  /  toàn vùng"],
 		["Nhấp  /  Shift + nhấp","Tới điểm  /  ghim trên bản đồ"],
 		["Q  /  L  /  X  /  R","Tuyến  /  nhãn  /  xóa ghim  /  đo"],
-		["T  /  G  /  N  /  I","+90 phút  /  trục nắng  /  thời kỳ  /  sáng"],
+		["T  /  G  /  N  /  I","+90 phút  /  trục  /  thời kỳ  /  sáng"],
 		["B  /  Y  /  P  /  H","Mái  /  đèn  /  FPS  /  ẩn, hiện UI"],
 		["V  /  F6  /  F7","Cây cỏ  /  mặt đất  /  ngô"],
 		["U  /  O  /  K","Nước  /  đom đóm  /  vải"]]:
@@ -422,7 +421,8 @@ func refresh():
 	if not panels[1].visible:return
 	if w.air_menu:w.air_menu.disabled=w.lens_id>=3
 	if options.has(KEY_F6):options[KEY_F6].disabled=w.lens_id>=3
-	options[KEY_F7].disabled=w.lens_id>=3
+	options[KEY_F7].disabled=w.lens_id>=3 or not w.valley.flora.corn_mat
+	options[KEY_F7].text="Ngô · "+{"old":"Gốc","A":"A Khối","B":"B Kết hợp","C":"C Pixel"}[w.valley.flora.corn_style]
 	options[KEY_V].disabled=w.lens_id==4
 	options[KEY_V].text="Cây cỏ · "+["Đầy đủ","Chỉ cây","Ẩn"][w.valley.nature_layer]
 	options[KEY_U].disabled=not w.wading.nearby

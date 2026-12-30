@@ -683,7 +683,8 @@ func add_speed_control():
 	speed_value.horizontal_alignment=HORIZONTAL_ALIGNMENT_RIGHT
 	speed_value.add_theme_color_override("font_color",Color("a6e4b9"))
 	speed_slider.value_changed.connect(set_jade_speed)
-	speed_slider.value=CP14_DEFAULT_SPEED
+	speed_slider.set_value_no_signal(CP14_DEFAULT_SPEED)
+	set_jade_speed(speed_slider.value)
 
 func ui():
 	var wrap=PanelContainer.new()
