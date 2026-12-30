@@ -202,6 +202,7 @@ float dock_return(vec2 rel,vec3 ray,float chop){
 uniform bool rested_pasture=false;
 uniform vec4 watering=vec4(0.);
 uniform sampler2D depth_wash : filter_linear,repeat_disable;
+#include "res://scenes/dev/world/cp16/quarry.gdshaderinc"
 uniform sampler2D needle_map:filter_linear,repeat_disable;
 uniform float duff=0.;
 uniform float brook=0.;
@@ -297,6 +298,7 @@ vec2 bank_texel(vec3 pos,vec3 surface_normal){
 #include "res://scenes/dev/world/cp16/water_response.gdshaderinc"
 #ifdef QUIET_SOIL
 #include "res://scripts/landscape_light/ground_light.gdshaderinc"
+#include "res://scenes/dev/world/cp16/crop_print.gdshaderinc"
 #endif
 #ifdef FORK_FIELD
 bool inside_diamond(vec2 position){
@@ -2024,12 +2026,15 @@ void fragment(){
       }
    }
 #endif
+   if(cp16_cropland && farmland && n.y>.92 && !driveway && !IN_SHADOW_PASS) ALBEDO=cp16_crop_print(ALBEDO,p.xz,k,footprint);
    if(meadow || farmland || ledged)ALBEDO*=mix(1.,ao,.79)+lip*.039;
    if(k==15){
       ALBEDO*=vec3(.845,.92,1.03);
       if(slate_run>0. && abs(p.x-749.)<112. && abs(p.z+284.)<104.)
          ALBEDO=slate_exposure(ALBEDO,p,detail,max(n.y,0.));
    }
+   if(cp16_quarry>0. && (k==15 || k==5))
+      ALBEDO=quarry_finish(ALBEDO,p,n,k==15,detail,lip,recess);
 #ifdef ROOT_CHANNEL
    if((k==5 || k==15) && n.y>.98 && stamped.a<.89){
       // One packed survey sample. Recover slope across the 1 m cell

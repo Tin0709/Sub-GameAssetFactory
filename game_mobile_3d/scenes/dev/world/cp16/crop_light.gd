@@ -9,6 +9,7 @@ var _original := {}
 var _plants := {}
 var _patches := []
 var _enabled := false
+var _drills: ImageTexture
 
 func bind(w) -> void:
 	clear()
@@ -21,6 +22,7 @@ func clear() -> void:
 	apply(false)
 	_enabled = false
 	_field = null
+	_drills = null
 	_soil.clear()
 	_original.clear()
 	_plants.clear()
@@ -30,7 +32,9 @@ func apply(on: bool) -> void:
 	if _enabled == on or not is_instance_valid(_field): return
 	_enabled = on
 	if on and _patches.is_empty(): _prepare()
-	for mat in _soil: mat.set_shader_parameter(&"cp16_cropland", on)
+	for mat in _soil:
+		mat.set_shader_parameter(&"cp16_drills", _drills if on else null)
+		mat.set_shader_parameter(&"cp16_cropland", on)
 	for key in _plants:
 		_field.meshes[key] = _plants[key] if on else _original[key]
 	for patch in _patches:
@@ -54,6 +58,36 @@ func _prepare() -> void:
 	for plot in _field.plots:
 		if plot.key in FLOWERS or plot.key in ["hay", "straw", "fallow"]:
 			_patches.append([plot, plot.drill, _growth(plot.drill,plot.key)])
+	_drills = ImageTexture.create_from_image(_drill_ink())
+
+# A single byte per surveyed metre, filtered across the four nearest
+# soil samples. The mask follows real plant roots even across stream cells.
+func _drill_ink() -> Image:
+	var size: Vector2i = _field.terrain.span
+	var start: Vector2i = _field.terrain.offset
+	var ink := PackedByteArray()
+	ink.resize(size.x*size.y)
+	for patch in _patches:
+		var rows: PackedFloat32Array = patch[2]
+		for i in range(0,rows.size(),16):
+			var x := rows[i+3]-start.x-.5
+			var z := rows[i+11]-start.y-.5
+			var col := floori(x)
+			var row := floori(z)
+			if col<0 or row<0 or col+1>=size.x or row+1>=size.y: continue
+			x -= col
+			z -= row
+			var strength := minf(255.,95.+154.*rows[i+5])
+			var a := 1.-x*x
+			var b := 1.-(1.-x)*(1.-x)
+			var at := row*size.x+col
+			ink[at] = maxi(ink[at],roundi(strength*(a-z*z)))
+			ink[at+1] = maxi(ink[at+1],roundi(strength*(b-z*z)))
+			at += size.x
+			z = 1.-z
+			ink[at] = maxi(ink[at],roundi(strength*(a-z*z)))
+			ink[at+1] = maxi(ink[at+1],roundi(strength*(b-z*z)))
+	return Image.create_from_data(size.x,size.y,false,Image.FORMAT_R8,ink)
 
 # Keep the berry clusters / flower heads on stems. The old third horizontal
 # stamp repeated across every pair of rows, obscuring both stalk and soil.
@@ -75,19 +109,19 @@ func _cane(key: String, mat: Material) -> ArrayMesh:
 	mesh.surface_set_material(0,mat)
 	return mesh
 
-# A narrow standing tuft, a shorter broken fan and a small hank pressed
-# against the soil. Different cuts of the same 16px cell keep their roots.
+# Leaning sheaves radiate from a single collar. The two half-cells show
+# individual broken tips, never two parallel rows of rectangular cut ends.
 func _stubble(mat: Material) -> ArrayMesh:
 	var kit := Kit.new()
 	kit.st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	kit.face(Vector3(-.32,-.026,-.066),Vector3(.33,-.026,-.066),
-		Vector3(.39,.31,-.13),Vector3(-.26,.31,-.13),kit.cell("straw"),2)
-	kit.face(Vector3(.024,-.023,-.22),Vector3(.14,-.023,.18),
-		Vector3(.09,.235,.25),Vector3(-.026,.235,-.15),Rect2(6,0,8,15),2,Color("f4e8cc"))
-	kit.face(Vector3(-.24,-.022,-.12),Vector3(-.12,-.022,.24),
-		Vector3(-.26,.15,.25),Vector3(-.38,.15,-.11),Rect2(0,0,8,13),2)
-	kit.face(Vector3(-.18,-.009,.045),Vector3(.23,-.009,.018),
-		Vector3(.39,.053,.34),Vector3(-.02,.053,.367),Rect2(1,0,10,12),1,Color("e1d1b4"))
+	kit.face(Vector3(-.18,-.034,.14),Vector3(.18,-.034,-.14),
+		Vector3(.34,.30,.02),Vector3(-.12,.31,.26),kit.cell("straw"),2)
+	kit.face(Vector3(.22,-.036,.15),Vector3(-.10,-.036,-.16),
+		Vector3(-.26,.23,-.22),Vector3(.03,.23,.13),Rect2(6,0,8,15),2,Color("ead7ad"))
+	kit.face(Vector3(-.20,-.029,-.08),Vector3(.01,-.029,.13),
+		Vector3(-.18,.19,.24),Vector3(-.39,.135,.04),Rect2(0,0,8,13),1)
+	kit.face(Vector3(-.04,-.024,-.10),Vector3(.23,-.024,-.02),
+		Vector3(.11,.12,-.35),Vector3(-.20,.105,-.41),Rect2(1,0,10,12),1,Color("dabe92"))
 	kit.st.index()
 	var mesh: ArrayMesh = kit.st.commit()
 	mesh.surface_set_material(0,mat)
@@ -133,18 +167,36 @@ func _growth(source: PackedFloat32Array, key: String) -> PackedFloat32Array:
 		var length := 1.
 		match key:
 			"hay":
-				# Keep the drawn swath connected along the drill, but
-				# taper its shoulders and leave the separate rolls alone.
-				width = .64 + .43*patch + .12*seed
-				height = .54 + .58*patch + .15*seed
-				length = _support(data,i,width)
-				width *= length
-				height *= sqrt(length)
+				# Gather the hay in uneven runs with low, partly collected
+				# tails. A slumped ridge stays inside its supported width.
+				var gathered := smoothstep(.015,.75,patch+.105*(seed-.5))
+				var lean := .35*sin(x*.88-z*.67)+.15*(seed-.5)
+				width = .56 + .44*gathered + .11*seed
+				height = .39 + .56*gathered + .16*seed
+				var fit := _support(data,i,width)
+				length = fit
+				width *= fit
+				height *= sqrt(fit)
+				data[i+1] = data[i+2]*width*lean
+				data[i+9] = data[i+10]*width*lean
 			"straw":
-				var cut := seed < .06+.24*(1.-patch)
-				height = .36 if cut else .62+.51*patch+.27*seed
-				width = .55 if cut else .76+.44*patch
-				length = .72 if cut else .83+.29*seed
+				# Turn the little fan in quarter steps around each fixed
+				# collar. Row direction and the nominal spacing stay intact.
+				var turns := floori(fposmod(seed*13.27,1.)*4.)
+				if turns & 1:
+					var xx := data[i]
+					var zx := data[i+8]
+					data[i] = data[i+2]
+					data[i+8] = data[i+10]
+					data[i+2] = -xx
+					data[i+10] = -zx
+				var cut := seed < .055+.20*(1.-patch)
+				height = .40 if cut else .69+.42*patch+.22*seed
+				width = .72 if cut else .85+.35*patch
+				length = .72 if cut else .87+.28*seed
+				if turns & 2:
+					width = -width
+					length = -length
 			"fallow":
 				height = .49+.65*patch+.28*seed
 				width = .66+.56*patch
@@ -155,7 +207,7 @@ func _growth(source: PackedFloat32Array, key: String) -> PackedFloat32Array:
 				height = .48 if late else .74+.28*patch+.16*seed
 				length = .64 if late else .89+.23*seed
 		# Multimesh rows store the transposed basis. Scale local X/Z
-		# independently without changing the measured yaw or the root.
+		# independently and leave the root on the surveyed plane.
 		data[i] *= length
 		data[i+8] *= length
 		data[i+2] *= width

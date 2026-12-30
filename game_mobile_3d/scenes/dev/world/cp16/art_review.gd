@@ -16,6 +16,7 @@ var oak=preload("oak_beds.gd").new()
 var stands:=Stands.new()
 var cover:=Crowds.new()
 var water:=Surface.new()
+var quarry=preload("quarry.gd").new()
 var bank=preload("pond_bank.gd").new()
 var crown=preload("crown_light.gd").new()
 var shops=preload("shop_light.gd").new()
@@ -56,6 +57,7 @@ func _ensure():
 	var visitor=w.valley.flora.viewer
 	if visitor:visitor.planting_review=cover
 	bank.bind(w)
+	quarry.bind(w)
 	water.bind(w)
 	stairs.bind(w)
 	doors.bind(w)
@@ -114,6 +116,7 @@ func refresh():
 	var on:=landscape and quality>0
 	crops.apply(on)
 	bank.set_enabled(on)
+	quarry.set_enabled(on)
 	if cover.enabled!=on:
 		stands.set_enabled(on)
 		oak.set_enabled(on)
@@ -164,6 +167,7 @@ func _physics_process(_dt):
 		shops.update(soil)
 func _process(_dt):
 	bank.frame(w)
+	quarry.frame(w)
 	if not active:return
 	water.frame(w)
 	stairs.frame(w)
@@ -181,5 +185,6 @@ func _exit_tree():
 		soil.release()
 		crops.clear()
 		bank.clear()
+		quarry.clear()
 		cover.pages.clear()
 
