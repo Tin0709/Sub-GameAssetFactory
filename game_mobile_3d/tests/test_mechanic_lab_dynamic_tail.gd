@@ -40,7 +40,7 @@ func check_catch_up(audio, meter: AudioEffectCapture, group: StringName) -> void
 	var first := first_sample(triple)
 	var rate := AudioServer.get_mix_rate()
 	var size := roundi(0.017 * rate)
-	var gap := 0.021 * rate
+	var gap := (0.045 if group == Field.sound_group("Slate", "shoot") else 0.021) * rate
 	if start < 0 or first < 0 or single.size() < start + size or triple.size() < first + ceili(2 * gap) + size + 3:
 		check(false, str(group) + " missing mixer samples")
 		return
@@ -133,7 +133,7 @@ func run() -> void:
 		audio.reset()
 		var source: AudioStream = audio._groups[group][0]
 		var has_tail := source.has_meta(&"lab_space")
-		check(has_tail == (label in ["Copper", "Moss"]), label + " tail selection")
+		check(has_tail == (label in ["Copper", "Moss", "Slate"]), label + " tail selection")
 		if not has_tail:
 			for i in Sound.VOICES_PER_POOL:
 				check(audio._play_weapon_cue(group, POINT, -11, Sound.WeaponCue.LAUNCH), label + " stacked shot")
@@ -145,7 +145,7 @@ func run() -> void:
 			audio.reset()
 			continue
 		await check_catch_up(audio, meter, group)
-		# Moss fires at burst BPM rather than the slower standalone rate.
+		# Exercise the fastest supported cadence, including Slate auto.
 		var profile: Dictionary = field.profiles[label]
 		var rate := float(profile.burst.bpm if label == "Moss" else profile.rpm)
 		var gap := roundi(3600.0 / rate)
@@ -158,14 +158,14 @@ func run() -> void:
 		for i in 8:
 			last_shot_usec = Time.get_ticks_usec()
 			var old := audio._space_current
-			check(audio._play_weapon_cue(group, POINT, -11), label + " onset")
+			check(audio._play_weapon_cue(group, POINT, -11, Sound.WeaponCue.LAUNCH), label + " onset")
 			var current := audio._space_current
 			check(current != old and current.playing, label + " independent voice")
 			check(current.bus == mix.bus_name(Mix.Layer.WEAPON), label + " volume routing")
 			check(current.global_position.is_equal_approx(POINT), label + " spatial origin")
 			if i > 0:
 				check(old.playing, label + " previous tail starts fading")
-			check(audio._play_weapon_cue(hit, POINT, -15), label + " concurrent contact")
+			check(audio._play_weapon_cue(hit, POINT, -15, Sound.WeaponCue.CONTACT), label + " concurrent contact")
 			for frame in gap:
 				await physics_frame
 				check(current.playing, label + " contact must not steal current tail")

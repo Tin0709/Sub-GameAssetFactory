@@ -19,12 +19,19 @@ const SHOT_MIX := {
 		"space": "6c289cdbb361cdd19676e2f875bf94eee10efa0671f0cc7d236ed281eacf12bc",
 		"trim_db": 3.5,
 	},
+	"Slate": {
+		"onset": "5c7a1c43324f8a15a2e78ec3fad231cf764a19497f4c3cb15531753a4f53105d",
+		"space": "36f125ee6475698b7e3980e2c12805ec1a68db0005d603761abc95bc992b1ebd",
+		"trim_db": 5.5,
+		# Two 45 ms gaps for catch-up. The 48 ms attack fades from 33 ms.
+		"burst_pad": 0.090,
+	},
 }
 # Room for three launches submitted before the next mixer block. The
 # ordinary shot seeks straight to the original sample on all three stems.
 const BURST_PAD := 0.042
 
-static func _prepare_burst(head: AudioStreamWAV, space: AudioStreamWAV) -> void:
+static func _prepare_burst(head: AudioStreamWAV, space: AudioStreamWAV, pad := BURST_PAD) -> void:
 	var layers: Array[AudioStreamWAV] = [head, space]
 	if head.has_meta(&"lab_wall_pulse"):
 		layers.append(head.get_meta(&"lab_wall_pulse"))
@@ -33,13 +40,13 @@ static func _prepare_burst(head: AudioStreamWAV, space: AudioStreamWAV) -> void:
 			return
 	for layer in layers:
 		var padded := PackedByteArray()
-		padded.resize(roundi(layer.mix_rate * BURST_PAD) * (4 if layer.stereo else 2))
+		padded.resize(roundi(layer.mix_rate * pad) * (4 if layer.stereo else 2))
 		padded.fill(0)
 		padded.append_array(layer.data)
 		layer.data = padded
 	# Godot converts the seek to float32, then truncates to a source
-	# frame. Nudge 42 ms just inside frame 2016 at 48 kHz, not frame 2015.
-	head.set_meta(&"lab_burst_pad", BURST_PAD + 1e-8)
+	# frame. Nudge just inside the first frame after the silent prefix.
+	head.set_meta(&"lab_burst_pad", pad + 1e-8)
 
 var profiles: Dictionary
 var _folder: String
@@ -61,7 +68,7 @@ func _shot_mix(label: String) -> AudioStreamWAV:
 		return null
 	var mix: Dictionary = SHOT_MIX[label]
 	var base := "PESTBOUND B/" + label
-	# Complementary stems share sample zero and crossfade over 60–88 ms.
+	# Complementary stems share sample zero and have a baked crossfade.
 	# A partial installation must never play the short onset by itself.
 	var head := Source.verified_path(_folder, base + " Onset.wav", mix.onset)
 	var tail := Source.verified_path(_folder, base + " Space.wav", mix.space)
@@ -71,15 +78,16 @@ func _shot_mix(label: String) -> AudioStreamWAV:
 		if space != null:
 			stream = AudioStreamWAV.load_from_file(head)
 			if stream != null:
-				# Leave a quarter of the burst interval before the third shot
-				# reuses the first tail voice. The last shot still rings out.
-				var bpm := float(profiles[label].get("burst", {}).get("bpm", 0.0))
+				# Slate fires faster in auto, Moss in burst. Release the old
+				# reflection before a third shot reuses its voice in either mode.
+				var bpm := maxf(profiles[label].rpm, profiles[label].get("burst", {}).get("bpm", 0.0))
 				if bpm > 0.0:
 					space.set_meta(&"lab_release_seconds", minf(0.070, 0.75 * 60.0 / bpm))
 				stream.set_meta(&"lab_space", space)
 				Reflections.prepare(stream)
-				_prepare_burst(stream, space)
-	if stream == null:
+				_prepare_burst(stream, space, mix.get("burst_pad", BURST_PAD))
+	# Slate falls back directly to its verified Ogg if either stem is absent.
+	if stream == null and mix.has("sha256"):
 		var file := Source.verified_path(_folder, base + ".wav", mix.sha256)
 		if not file.is_empty():
 			stream = AudioStreamWAV.load_from_file(file)
