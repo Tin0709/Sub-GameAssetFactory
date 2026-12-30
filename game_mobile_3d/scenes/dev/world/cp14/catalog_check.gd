@@ -214,7 +214,7 @@ func audit_uids(entries):
 	ui.sticky=false
 	for key in entries:
 		ui.nav.go(key)
-		if key=="house11":Bridge._county_gate(ui.lab.street)
+		Bridge._match_source(ui.lab.street,entries[key])
 		await frames(1)
 		if not verify(ui.nav.current()==key,"Route "+key):continue
 		var s=ui.lab.street

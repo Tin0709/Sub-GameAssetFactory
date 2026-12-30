@@ -58,33 +58,42 @@ static func open(w,id:String):
 	tree.scene_changed.connect(_inspect.bind(tree,mark),CONNECT_ONE_SHOT)
 	w.back_to_lab()
 
-static func _county_gate(s):
-	# The CP09 lab omits the break in the eastern fence found in CP13/14.
-	# Swap in the county-access kit on this temporary pad only, so the extra
-	# "mill_east" rail is selectable without changing existing Lab reviews.
+static func _match_source(s,id:String):
+	# The four historic houses keep their original house0/1/2/9 keys.
+	# Only the temporary CP14 Inspector uses these furnished versions.
+	# CP09 also lacks the mill_east rail on the county tool shed.
+	var garden=preload("garden_sites.gd")
+	var shed=id=="SF-12"
+	if not shed and (not id.begins_with("SF-") or not garden.SITES.has(id)):return
+	var index=id.trim_prefix("SF-").to_int()-1
 	var p=s.plan
-	var old=p.homes[11]
-	if old.county_access:return
+	var old=p.homes[index]
+	if old.get_meta("cp14_preview","")==id or (shed and old.county_access):return
 	var placement=old.transform
 	var shadows=s.practicals.shadows
 	var enabled=s.practicals.enabled
 	s.practicals.free()
 	old.free()
-	var shed=preload("../../architecture/creek/tool_shed.gd").new()
-	p.add_child(shed)
-	shed.transform=placement
-	shed.county_access=true
-	shed.build(11)
-	shed.condition(p.market.aged)
-	shed.param("finish_mode",p.market.finish_mode)
-	shed.param("reveal_mode",p.market.cover.mode)
-	p.homes[11]=shed
+	var sample
+	if shed:
+		sample=preload("../../architecture/creek/tool_shed.gd").new()
+		sample.county_access=true
+	else:
+		sample=garden.create_home(id)
+	p.add_child(sample)
+	sample.set_meta("cp14_preview",id)
+	sample.transform=placement
+	sample.build(index)
+	sample.condition(p.market.aged)
+	sample.param("finish_mode",p.market.finish_mode)
+	sample.param("reveal_mode",p.market.cover.mode)
+	p.homes[index]=sample
 	s.practicals=preload("../../architecture/creek/practicals.gd").new()
 	p.add_child(s.practicals)
 	s.practicals.register([p.market,p.station]+p.homes)
 	s.practicals.shadows=shadows
 	s.practicals.enabled=enabled
-	s.select_house(11)
+	s.select_house(index)
 	s.lighting()
 
 static func _inspect(tree,mark):
@@ -100,7 +109,7 @@ static func _inspect(tree,mark):
 		ui.toast("Không có công trình "+mark.id+" trong chế độ Lab này.")
 		return
 	ui.nav.go(place)
-	if place=="house11":_county_gate(lab.street)
+	_match_source(lab.street,mark.id)
 	lab.lighting.east_west=mark.east
 	lab.lighting.set_minutes(mark.minutes)
 	if lab.street.plan.market.aged!=mark.aged:lab.street.command("age")
