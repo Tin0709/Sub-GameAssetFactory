@@ -298,6 +298,7 @@ vec2 bank_texel(vec3 pos,vec3 surface_normal){
 #include "res://scenes/dev/world/cp16/water_response.gdshaderinc"
 #ifdef QUIET_SOIL
 #include "res://scripts/landscape_light/ground_light.gdshaderinc"
+#include "res://scripts/landscape_light/street_wear.gdshaderinc"
 #include "res://scenes/dev/world/cp16/crop_print.gdshaderinc"
 #ifdef REFINED_SOIL
 #include "res://scenes/dev/world/cp16/bank_soil.gdshaderinc"
@@ -2114,6 +2115,30 @@ void fragment(){
 #ifdef QUIET_SOIL
  if(relief_active && !IN_SHADOW_PASS && k!=4){
     vec2 relief_level=relief_read(p,n,relief_corner);
+    if(cp16_paving>0 && relief_gain.z>0. && n.y>.92 && !driveway){
+       if(k==12){
+          vec2 d=fract(p.xz)-.5;
+          vec2 uv=floor(p.xz)+.5-domain.xy;
+          float a=round(textureLod(survey,(uv+vec2(sign(d.x),0.))/domain.zw,0.).r*255.);
+          float b=round(textureLod(survey,(uv+vec2(0.,sign(d.y)))/domain.zw,0.).r*255.);
+          float curb=min(a==12.?1.:.5-abs(d.x),b==12.?1.:.5-abs(d.y));
+          ALBEDO=cp16_road(ALBEDO,p.xz,footprint,max(quiet_lines.x,quiet_lines.y),false,curb);
+       }
+#ifdef FORK_FIELD
+       if(k==13 && !replace_ground){
+          vec2 px=(floor(p.xz*16.)+.5)/16.;
+          vec4 wear=textureLod(ground_motifs,px*.125,0.)-.5;
+          vec3 sod=textureLod(soil_tiles,vec3(px*soil_scale,0.),0.).rgb;
+          float green=smoothstep(.01,.084,ALBEDO.g-ALBEDO.r);
+          float mask=1.-smoothstep(.41,.62,min(ALBEDO.g,ALBEDO.r));
+          float coat=textureLod(wash_plate,px/174.,0.).r-.5;
+          vec3 clay=ALBEDO*(1.+wear.r*.49+wear.a*.47+.31*coat);
+          vec3 pitch=mix(ALBEDO*vec3(.70,.93,.92),sod*vec3(1.35,1.07,1.11),.59);
+          pitch*=1.+.35*wear.r+.27*wear.a+.58*coat;
+          ALBEDO=mix(ALBEDO,mix(clay,pitch,green),mask*(cp16_paving==1?.57:1.));
+       }
+#endif
+    }
     float obscured=relief_level.x*relief_gain.x;
     float touching=relief_level.y*relief_gain.y;
     float occlusion=max(obscured,touching);
@@ -2121,7 +2146,17 @@ void fragment(){
        ALBEDO=relief_paint(ALBEDO,p.xz,k,domain,footprint,relief_gain.y>0.?relief_level.y:0.);
 #ifdef REFINED_SOIL
     if(cp16_bank_soil>0 && relief_gain.z>0. && ledged && k!=15 && !driveway && replace_ground){
-       float bank_softness=cp16_earthen_edge(ALBEDO,p,n,k,recess,lip,footprint);
+       vec2 low_bank=vec2(0.);
+       float bank_softness=cp16_earthen_edge(ALBEDO,p,n,k,recess,lip,footprint,low_bank);
+       if(low_bank.x>0.){
+          // On the refined terrain path the old farm bounce amount is zero.
+          // Use the existing sun-facing response on short field risers only.
+          if(farmland)field_return=max(field_return,low_bank.x*relief_gain.w*(cp16_bank_light==1?.77:1.15));
+          if(cp16_bank_light>1){
+             occlusion*=1.-.82*low_bank.y;
+             if(k==9 || k==10 || farmland)ALBEDO*=1.+vec3(.18,.168,.142)*low_bank.x;
+          }
+       }
 #ifdef SOD_TURN
        if(bank_softness>0.)NORMAL=normalize(mix(NORMAL,mat3(VIEW_MATRIX)*n,bank_softness));
 #endif

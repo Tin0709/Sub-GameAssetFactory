@@ -120,6 +120,78 @@ bool behind_crown(vec3 site,vec3 hero_at,mat3 camera_axes,vec2 pixel,float stren
         float edge=mix(.67,reach,forest);
         weight=max(weight,1.-smoothstep(edge-.42,edge+.41,r));
     }
+    // A canopy over the path can enclose the entire visible silhouette.
+    // Clear the occluding tree by its projected stem instead of drilling
+    // concentric holes through independent leaves. Keep the foot of the stem.
+    if(cp16_window>=2 && tree_height>1.5){
+        vec3 base=camera_axes*(root-hero_at);
+        float half_h=tree_height/1.72;
+        vec3 peak=base+spine*half_h;
+        float sx=abs(dot(base.xy-motion*.43,tangent));
+        float reach_axis=dot(peak.xy,up);
+        float radius=clamp(.23*tree_height,.57,2.6);
+        float left=smoothstep(.08,1.18,back+.27*radius);
+        float high=smoothstep(-1.2,.62,reach_axis+.42*radius);
+        float clear=left*high*(1.-smoothstep(.57+.45*radius,1.55+.62*radius,sx));
+        float trunk=site.y-root.y;
+        float retain=smoothstep(.72,1.7,trunk);
+        if(cp16_window>=4){
+            // Keep foreground trees which only brush the edges of the view.
+            // Resolve the higher crowns as a unit. Lower trunks stay in the
+            // world and continue to indicate the physical obstruction.
+            float overlap=min(reach_axis+.44*radius,back+.31*radius);
+            float gap_y=max(.0,.35-overlap);
+            float gap_x=max(.0,sx-.52*radius);
+            float margin=length(vec2(gap_x,gap_y));
+            float overlap_factor=(1.-smoothstep(.76,1.55,margin))*smoothstep(.08,.72,back);
+            float root_bias=smoothstep(.10,.89,trunk);
+            float aligned=(1.-smoothstep(.14,.83,margin))*smoothstep(.14,.58,back);
+            float near_stem=smoothstep(.52,.94,aligned);
+            float root_fade=mix(smoothstep(.50,1.19,trunk),root_bias,near_stem);
+            float gate=smoothstep(.18,.88,overlap_factor);
+            if(cp16_window>=6){
+                float grove=smoothstep(.04,.68,cp16_understory);
+                float crown_cross=1.-smoothstep(.03,.83,margin);
+                float standalone=1.-smoothstep(.97,2.18,shape+.72*break_up);
+                float core=max(1.-smoothstep(.4,.62,limb),near_path*.92);
+                float local=max(core,standalone*smoothstep(.3,.89,weight));
+                float pole=(1.-smoothstep(.24,.65,sx))*smoothstep(.72,2.30,back);
+                float bias=smoothstep(3.24,6.68,tree_height);
+                float clear_trail=grove;
+                if(cp16_window==7){
+                    clear_trail=max(grove,bias*max(pole,crown_cross*.65));
+                    local=max(core,smoothstep(.3,.84,weight)*standalone);
+                }
+                float strength_cut=smoothstep(.15,.87,gate)*root_fade;
+                float avoid=max(smoothstep(.31,.74,weight),strength_cut);
+                weight=mix(local,avoid,clear_trail);
+            }else if(cp16_window==4){
+                weight=max(gate*root_fade,smoothstep(.36,.66,weight));
+            }else{
+                // Screen-space grain stays in narrow bands along the natural
+                // silhouette of each leaf group rather than filling its centre.
+                float card=cp16_cluster(floor(site.xz*1.52)+floor(site.y*1.6));
+                float roll=(card-.5)*.37+(patch-.5)*.23;
+                float rise=smoothstep(.05,1.,trunk+.6*roll);
+                float amount=(.97-.27*margin+roll*.43)*gate;
+                float w=smoothstep(.57,.82,weight+.32*roll);
+                weight=max(w,smoothstep(.26,.68,amount)*rise);
+            }
+        }else if(cp16_window==2){
+            weight=max(smoothstep(.18,.80,weight),clear*retain);
+        }else{
+            // A foreground branch is attached to its tree. Open
+            // vertically into the trail, keeping a solid outer edge.
+            float fall=1.-smoothstep(.42,1.6,along-reach_axis);
+            float drift_side=abs(lateral-.23*drift);
+            float gap=1.-smoothstep(.96+.41*radius,1.94+.58*radius,drift_side+blade);
+            float below=1.-smoothstep(2.18,3.8,-along);
+            float let_through=smoothstep(.31,.94,clear)*fall*gap*below;
+            weight=max(weight,let_through);
+            weight=max(weight,.86*near_path);
+            weight=smoothstep(.25,.73,weight+.19*(rank-.5));
+        }
+    }
     weight*=front;
     return weight>=1. || (weight>0. && weight>mix(rank,leaf_screen(pixel),.85));
 }

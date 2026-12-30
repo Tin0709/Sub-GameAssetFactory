@@ -40,6 +40,7 @@ uniform bool preserve_shadows=false;
 #include "res://materials/world_map_player_contact.gdshaderinc"
 #include "res://materials/street_paving.gdshaderinc"
 #include "res://scripts/landscape_light/porch.gdshaderinc"
+#include "res://scripts/landscape_light/street_wear.gdshaderinc"
 #endif
 varying vec3 world;
 varying vec3 n;
@@ -202,6 +203,12 @@ void fragment(){
 			(lawn?vec3(.0685,.159,.0212):vec3(.3916,.2122,.0823)));
 		vec3 chip=textureGrad(soil_tiles,vec3(world.xz,layer),dx,dy).rgb;
 		ALBEDO*=mix(vec3(1.),chip/mean,.74);
+#ifdef GAF_STREET_DAYLIGHT
+		if(cp16_paving>0 && (road || concrete) && !IN_SHADOW_PASS){
+			vec2 edge_m=(.5-abs(local.xz))*extent.xz;
+			ALBEDO=cp16_road(ALBEDO,world.xz,max(length(dx),length(dy)),0.,concrete,min(edge_m.x,edge_m.y));
+		}
+#endif
 		if(concrete && max(extent.x,extent.z)>3.6){
 			float along=extent.x>extent.z?local.x*extent.x:local.z*extent.z;
 			float width=max(length(dx),length(dy));

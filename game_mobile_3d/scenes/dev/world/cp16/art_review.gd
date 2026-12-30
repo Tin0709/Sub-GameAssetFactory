@@ -11,6 +11,7 @@ var w
 var light:=Study.new()
 var soil:=Ground.new()
 var alley=preload("alley.gd").new()
+var sidewalk=preload("sidewalk.gd").new()
 var crops=preload("crop_light.gd").new()
 var farm=preload("farm_edge.gd").new()
 var oak=preload("oak_beds.gd").new()
@@ -25,6 +26,9 @@ var crown=preload("crown_light.gd").new()
 var shops=preload("shop_light.gd").new()
 var doors=preload("entry_view.gd").new()
 var stairs=preload("occlusion.gd").new()
+var paving_mode:=3
+var bank_light:=2
+var sky_return:=1
 var active:=false
 var quality:=2
 var landscape:=false
@@ -56,6 +60,7 @@ func _ensure():
 	oak.build(w)
 	farm.build(w)
 	alley.bind(w)
+	sidewalk.bind(w)
 	crops.bind(w)
 	cover.footprints=stands.footprints+farm.footprints
 	var visitor=w.valley.flora.viewer
@@ -70,7 +75,12 @@ func _ensure():
 	shops.bind(w)
 	entries.bind(w)
 	crown.bind(w)
-	if "cp16-window-0" in w.args:crown.variant=0
+	for i in 8:
+		if "cp16-window-%d"%i in w.args:crown.variant=i
+	for i in 3:
+		if "cp16-cut-%d"%i in w.args:bank_light=i
+		if "cp16-return-%d"%i in w.args:sky_return=i
+		if "cp16-pave-%d"%i in w.args:paving_mode=i
 	_built=true
 
 func choose(preset:int,scenery:bool):
@@ -110,7 +120,9 @@ func reset_light():
 	if active and w.look:
 		w.look.study_light=null
 		if w.look.walker:
-			for mat in w.look.walker.surfaces:mat.set_shader_parameter("cp16_jade_night",0.)
+			for mat in w.look.walker.surfaces:
+				mat.set_shader_parameter("cp16_jade_night",0.)
+				mat.set_shader_parameter("cp16_jade_return",0.)
 	if active and w.valley.flora.viewer:
 		for mat in w.valley.flora.viewer.shade_receivers:
 			mat.set_shader_parameter("valley_leaf",0.)
@@ -120,6 +132,7 @@ func refresh():
 	if not _built and quality<2 and not landscape:return
 	_ensure()
 	var on:=landscape and quality>0
+	sidewalk.apply(on)
 	crops.apply(on)
 	bank.set_enabled(on)
 	site_edges.set_enabled(on)
@@ -135,6 +148,9 @@ func refresh():
 		soil.invalidate()
 	active=quality>=2 and w.daylight.bound
 	crown.window(active and light.vegetation)
+	for mat in [w.valley.mat,w.valley.park,w.street.plan.clay]:
+		if mat!=w.street.plan.clay:mat.set_shader_parameter(&"cp16_bank_light",bank_light if active and effects.ground else 0)
+		mat.set_shader_parameter(&"cp16_paving",paving_mode if active and effects.ground else 0)
 	if w.valley.flora.viewer:w.valley.flora.viewer.shrub_review=active and light.vegetation
 	water.set_enabled(active and effects.water)
 	stairs.set_enabled(active)
@@ -162,6 +178,8 @@ func refresh():
 		if host.walker:
 			for mat in host.walker.surfaces:
 				mat.set_shader_parameter("cp16_jade_night",.68*light.night if light.night_light else 0.)
+				var fill:=1.-light.night if light.shadows else 0.
+				mat.set_shader_parameter("cp16_jade_return",-fill if sky_return==2 else fill*sky_return)
 		host.last_y=INF
 		host.study_light=light
 		host._exposure_effect.set_air_bloom(host.row.fx[1] and light.bloom)
@@ -196,6 +214,7 @@ func _exit_tree():
 		crown.clear()
 		soil.release()
 		alley.clear()
+		sidewalk.clear()
 		crops.clear()
 		bank.clear()
 		site_edges.clear()

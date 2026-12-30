@@ -3,9 +3,10 @@
 // The caller requires CP16 ground paint and the resident height survey.
 // 3 preserves the broad vertical cap with a narrow, neutral crest.
 uniform int cp16_bank_soil = 3;
+uniform int cp16_bank_light = 0;
 
 float cp16_earthen_edge(inout vec3 base, vec3 at, vec3 face, int kind,
-                        float foot, float rim, float footprint) {
+                        float foot, float rim, float footprint, inout vec2 ledge_light) {
     bool wall = abs(face.y)<.12;
     if (footprint>=.245 || (!wall && (face.y<.98 || max(foot,rim)<=.001))) return 0.;
     float above = 0.;
@@ -20,6 +21,13 @@ float cp16_earthen_edge(inout vec3 base, vec3 at, vec3 face, int kind,
         above = (floor((at.y-lower)*16.)+.5)/16.;
         below = (floor((upper-at.y)*16.)+.5)/16.;
         if (min(above,below)>.58) return 0.;
+        if (cp16_bank_light>0 && upper-lower<.61) {
+            float gap=clamp(above/.5,0.,1.);
+            float light=smoothstep(.02,.55,gap);
+            float fade=1.-smoothstep(.087,.22,footprint);
+            ledge_light.x=(.30+.70*light)*fade;
+            ledge_light.y=smoothstep(.07,.21,above)*fade;
+        }
     }
 
     // One broken contour in plan across the shoulder, vertical face and

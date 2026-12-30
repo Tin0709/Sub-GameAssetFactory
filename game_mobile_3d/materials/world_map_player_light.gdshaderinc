@@ -9,6 +9,7 @@ uniform float player_sun_shoulder = 0.0;
 uniform float player_sun_specular_normalization = 0.0;
 #ifdef GAF_ACTOR_SHADE_RETURN
 uniform vec3 actor_shade_return = vec3(0.);
+uniform float cp16_jade_return = 0.0;
 #endif
 float player_fresnel(float c){float x=1.0-c;float s=x*x;return s*s*x;}
 void light(){
@@ -25,6 +26,23 @@ void light(){
 		float wrap = 1.0 - smoothstep(.0, .42, nl);
 		float reach = mix(.24 * wrap, .92 + .18 * player_skin_weight, cover);
 		DIFFUSE_LIGHT += actor_shade_return * (reach * (1.0 - METALLIC));
+		// Borrow an upward lobe only on shadowed planes. The key still owns
+		// sunlit surfaces, and the ordinary lamp controls the night response.
+		if (cp16_jade_return != 0.0 && cover > .05) {
+			float edge = 1.0-clamp(dot(NORMAL,VIEW),0.0,1.0);
+			float sky = smoothstep(-.54,.82,dot(NORMAL,transpose(mat3(INV_VIEW_MATRIX))[1]));
+			float return_light = smoothstep(.10,.88,cover)*(1.0-METALLIC);
+			float above = mix(.49,1.0,sky);
+			vec3 source = mix(vec3(.82,.98,1.23),vec3(1.09,1.02,.87),sky);
+			if (cp16_jade_return > 0.) {
+				DIFFUSE_LIGHT += source*(.275*above*cp16_jade_return*return_light);
+			} else {
+				return_light *= -cp16_jade_return;
+				float fill = .15*above+.36*edge*edge;
+				DIFFUSE_LIGHT += source*(fill*return_light);
+				SPECULAR_LIGHT += source*((.004+.031*edge*edge)*above*return_light);
+			}
+		}
 	}
 #endif
 	if (LIGHT_IS_DIRECTIONAL && player_sun_shoulder > 0.0) {

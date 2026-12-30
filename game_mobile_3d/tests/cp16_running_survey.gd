@@ -22,6 +22,7 @@ func run():
 	w.get_node("Interface").hide()
 	await wait(35)
 	w.set_fixed_jade(true)
+	if "aged" in a and not w.street.plan.market.aged:w.cycle_state()
 	var player=w.street.player
 	player.scripted_input=true
 	var vp=w.get_viewport()
