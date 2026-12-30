@@ -7,7 +7,7 @@ const WALKS={
 "A1 service":[[400,340],[416,340]],
 "A2":[[424,335],[459,335],[482,335],[494,335],[538,335]],
 "A2 civic":[[494,335],[494,365.7],[462,365.7],[460,365.7],[460,335]],
-"A3":[[596,314],[596,329.3],[572,329.3],[596,329.3],[649,329.3]],
+"A3":[[596,314],[596,329.3],[570.5,329.3],[596,329.3],[649,329.3]],
 "B1":[[328,382],[328,399],[355,399],[355,395]],
 "B2":[[424,408],[455,408],[462,408],[462,383],[460,383],[460,373],[460,383],[462,383],[462,420],[462,422],[488,422],[488,402.5],[514,402.5],[514,383]],
 "B2 stalls":[[436,382],[436,398],[438,398],[438,408],[462,408]],
@@ -34,6 +34,14 @@ func check():
 	if "aged" in args:
 		w.cycle_state()
 		await wait_ticks(10)
+	var spills=w.street.plan.find_children("WalkSpill_*","MultiMeshInstance3D",false,false)
+	if spills.size()!=3 or w.street.plan.outbreak.visible!=("aged" in args):
+		print("FAIL phase or spill count")
+		failures+=1
+	for spill in spills:
+		if spill.visible!=("aged" in args):
+			print("FAIL visibility ",spill.name)
+			failures+=1
 	if not "only" in args:
 		collisions()
 		await arrivals()

@@ -128,7 +128,7 @@ func town_green():
 # behind the fences, never through a private yard.
 func laurel():
 	walk(594.9,596.7,314.83,328.42)
-	pad(572,621.2,328.42,330.14)
+	pad(570.2,621.2,328.42,330.14)
 	pad(621.2,650.4,328.42,330.14)
 	pad(638.5,650.4,330.14,333.2)
 	picnic(645,331.6)
@@ -477,8 +477,8 @@ func court(x,z,width,depth,hoops):
 # C2. Oak's east entrance is a meeting point on the existing dirt shortcut.
 func oak():
 	walk(524,526,462.86,488.1)
-	pad(524,526,488.1,490.)
-	pad(522,524,492,493)
+	pad(524,526,488.1,491.)
+	pad(522,524,491.94,493)
 	walk(526,538.18,473.2,475.2)
 	pad(517,524,471,478,Brick)
 	seat(518,474.5,90,.018)
@@ -643,6 +643,7 @@ func _walk_marks(x,z,n,turn):
 # so the alley across town doesn't remain visible. The gate list is unchanged.
 func interrupted(x,z,heading):
 	var prop=MultiMeshInstance3D.new()
+	prop.name="WalkSpill_%d_%d"%[x,z]
 	var batch=MultiMesh.new()
 	batch.transform_format=MultiMesh.TRANSFORM_3D
 	batch.use_colors=true
