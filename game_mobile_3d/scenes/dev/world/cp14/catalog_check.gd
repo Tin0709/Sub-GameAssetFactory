@@ -38,6 +38,17 @@ const ELM_ITEMS={
 	"Elm-9":"creek.dog_cot/sleep",
 }
 
+const PARK_ITEMS={
+	"Park-1":"creek.sand_bench/shore",
+	"Park-2":"creek.flower_wrap/stall",
+	"Park-3":"creek.quilt_ladder/patterns",
+	"Park-4":"creek.grill_cart/smoker",
+	"Six-1":"creek.ticket_case/station",
+	"Six-2":"creek.chalk_desk/scores",
+	"Six-3":"creek.plant_press/herbarium",
+	"Six-4":"creek.weather_desk/records",
+}
+
 func go():
 	directory="user://cp14_catalog_%d_%d"%[OS.get_process_id(),Time.get_ticks_usec()]
 	if DirAccess.make_dir_absolute(directory)!=OK:
@@ -61,6 +72,7 @@ func go():
 	var trips=["Oak-1","SF-06","SV-T","SF-15","SF-14","SF-12"]
 	if "--laurel" in OS.get_cmdline_user_args():trips.append_array(LAUREL_ITEMS.keys())
 	if "--elm" in OS.get_cmdline_user_args():trips.append_array(ELM_ITEMS.keys())
+	if "--park" in OS.get_cmdline_user_args():trips.append_array(PARK_ITEMS.keys())
 	for id in trips:
 		if not await trip(id,entries):break
 	if errors==0 and "--audit-uids" in OS.get_cmdline_user_args():await audit_uids(entries)
@@ -117,10 +129,13 @@ func trip(id,entries):
 	verify(panel.r.place==key and panel.r.uid.begins_with(key+"/"),"UID "+id)
 	verify(panel.choices.size()>0 and panel.choices.all(func(uid):return uid.begins_with(key+"/")),"Scope "+id)
 	var uid=panel.r.uid
-	if id in ["Laurel-4","Elm-0","Elm-3","Elm-5","Elm-8"]:
+	if id in ["Park-1","Six-2","Six-4","Laurel-4","Elm-0","Elm-3","Elm-5","Elm-8"]:
 		for part in ["plate","mug","chair"]:
 			verify(key+"/creek."+part+"/seat-c" in panel.catalog.items,"Third place "+part)
-	var fit=LAUREL_ITEMS.get(id,ELM_ITEMS.get(id,""))
+	if id=="Six-4":
+		for part in ["plate","mug","chair"]:
+			verify(key+"/creek."+part+"/seat-d" in panel.catalog.items,"Fourth place "+part)
+	var fit=LAUREL_ITEMS.get(id,ELM_ITEMS.get(id,PARK_ITEMS.get(id,"")))
 	if not fit.is_empty():
 		uid=key+"/"+fit
 		if not verify(uid in panel.choices,"Missing "+uid):return false
