@@ -182,14 +182,13 @@ void fragment(){
    vec3 surface=pow(max(vec3(.02),dye*(1.+variation)),vec3(2.2));
 #ifdef CP14_EDGE
    if(road){
-      // Continue the measured paint on cp14/mill_road.gd, including the
-      // white lines on the narrow artery's one-metre shoulders.
+      // Match the two striping profiles in cp14/mill_road.gd.
 #ifdef CP14_SOIL
       surface=texture(soil_tiles,vec3(p*soil_scale,lane<route.y?8.:7.)).rgb;
 #endif
       float footprint=max(.0001,fwidth(t));
       float edge=footprint*.5;
-      vec2 offset=abs(vec2(lane-.147,lane-3.206));
+      vec2 offset=abs(vec2(lane-.147,lane-(side<1.5?3.206:2.79)));
       vec2 width=vec2(.0555,.0545);
       vec2 lines=clamp((min(offset+edge,width)-max(offset-edge,-width))/footprint,0.,1.);
       surface=mix(surface,vec3(.73,.434,.063),lines.x);
