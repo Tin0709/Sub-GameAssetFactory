@@ -4027,6 +4027,14 @@ func _stabilize_baby_contact_leg_cones() -> void:
 		var parent_frame := core.transform * joint.parent_frame
 		var child_frame := state.transform * joint.child_frame
 		var alignment := parent_frame.basis.x.dot(child_frame.basis.x)
+		# A blast can drive the chest into a step one tick ahead of the
+		# trailing leg. Soften the cone while the unsupported hip is open,
+		# before the solver snaps it across the edge on the next contact.
+		if blast_wall_recovery and not only_lab_floor and alignment < BABY_PINNED_HIP_APPROACH_COS \
+				and core.get_contact_count() > 0 and state.get_contact_count() == 0 \
+				and parent_frame.origin.distance_squared_to(child_frame.origin) > SOURCE_ANCHOR_TOLERANCE ** 2:
+			_set_source_joint_bias(joint.joint, INVERTED_CONE_BIAS)
+			continue
 		if ordinary_landing and alignment <= BABY_WALL_HIP_NEAR_PERP_COS:
 			# Anticipate the snap as a rapidly turning hip crosses perpendicular.
 			# Before crossing, only intervene if the wall already braces the rig.
