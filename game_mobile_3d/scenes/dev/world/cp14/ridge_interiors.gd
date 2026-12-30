@@ -4,7 +4,7 @@ extends RefCounted
 const H=preload("household.gd")
 const Elm=preload("elm_interiors.gd")
 const SOURCE="../../world/cp14/ridge_interiors.gd::"
-const FAMILY={"Ridge-1":Vector3(3.644,0,-.814),"Ridge-2":Vector3(3.801,0,-2.121),"Ridge-4":Vector3(3.865,0,-1.635)}
+const FAMILY={"Ridge-1":Vector3(3.644,0,-.814),"Ridge-2":Vector3(3.801,0,-2.121),"Ridge-4":Vector3(3.213,0,-1.553)}
 
 static func enabled():
 	return "--prior-ridge" not in OS.get_cmdline_user_args()
