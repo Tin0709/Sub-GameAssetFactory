@@ -27,7 +27,9 @@ def _panels(col, source, trial):
     # tread into the lower shoulder only where the two lanes meet.
     levels = {'track': [0.,0.,0.,0.,1.],
               'camber': [0.,.18,.66,.88,1.],
-              'wash': [0.,0.,1.,1.,1.]}
+              'wash': [0.,0.,1.,1.,1.],
+              'bank': [0.,.68,1.,1.,1.],
+              'ledgeway': [0.,1.,1.,1.,1.]}
     weight = np.take(np.array(levels[trial], dtype='f'), np.rint(cross*4).astype(int))
     weight[off] = 0.
     # At every vertex use the same positive interpolation coefficient
@@ -95,6 +97,9 @@ def make(out, trials):
             land.carriageway = origin
         paint, first = read(data,0)
         assert paint == atlas and read(data,first)[0] == surface
+        if trial=='bank':
+            save_panels(out,'shoulder16.bin',old,data)
+            continue
         if trial=='camber':
             save_panels(out,'treads16.bin',old,data)
             if (out/'strata_camber.zip').exists():
@@ -109,6 +114,6 @@ def make(out, trials):
 if __name__=='__main__':
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument('out',type=Path)
-    p.add_argument('--trials',choices=['track','camber','wash'],nargs='+',default=['track','camber'])
+    p.add_argument('--trials',choices=['track','camber','wash','bank','ledgeway'],nargs='+',default=['bank'])
     args = p.parse_args()
     make(args.out.resolve(),args.trials)
