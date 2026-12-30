@@ -12,6 +12,9 @@ func facade(x,z,yaw:float,half:float,holes:Array)->void:
 	super.facade(x,z,yaw,half,holes)
 
 func at(x,y,z,angle:=0.)->void:
+	# The Tyler writing chair must pull back clear of the window armchair.
+	if address=="Oak-4" and layer=="decor_up" and furnishing_slot=="spare" and is_equal_approx(z,4.83) and "--prior-pullout" not in OS.get_cmdline_user_args():
+		x-=.362
 	if not prior_trim and layer=="decor_up":
 		if furnishing_slot=="master" and is_equal_approx(z,depth-.916):z-=.302
 		if address=="Ridge-7" and furnishing_slot=="study" and is_equal_approx(z,.678-depth):z+=.054

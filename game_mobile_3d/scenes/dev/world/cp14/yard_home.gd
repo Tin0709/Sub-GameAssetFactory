@@ -46,6 +46,14 @@ func bed(c,w:=1.89)->void:
 	frame=old
 
 func at(x,y,z,angle:=0.)->void:
+	if layer=="decor" and furnishing_slot=="child" and "--prior-pullout" not in OS.get_cmdline_user_args():
+		# Reeves: offset the entire homework setting from the footboard.
+		# Carry the school picture along the same wall, clear of the jamb.
+		if address=="Elm-8":
+			if is_equal_approx(z,split_z()+.661):x+=.976
+			elif is_equal_approx(z,split_z()+.086):x+=.574
+		# Pruitt: keep the rocket on its chest, now beyond the chair's path.
+		elif address=="Mill-1" and is_equal_approx(x,2.497-width):x+=.218
 	if not prior_trim and layer=="decor":
 		# Back off from the reveal before placing books, fabric and records.
 		if address in ["Oak-5","Park-2","Six-1"] and furnishing_slot=="study" and angle==180.:
