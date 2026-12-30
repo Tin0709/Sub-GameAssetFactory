@@ -11,6 +11,8 @@ var weave_checks=0
 var pull_checks=0
 var crowns=0
 var pairs=0
+var support_checks=0
+var support_groups=0
 var warnings=0
 var unit=AABB(-Vector3.ONE*.5,Vector3.ONE)
 func _initialize():run.call_deferred()
@@ -28,8 +30,10 @@ func run():
 		await process_frame
 		audit(s.home,id)
 		check_weaves(s.home,id)
+		check_supports(s.home,id)
 		check_pullout(s.home,id)
 		garden(s,id)
+	print("MOUNT CHECKS ",support_checks," in ",support_groups," groups")
 	print("PULLOUT CHECKS ",pull_checks)
 	print("WEAVE CHECKS ",weave_checks)
 	print("WALL CONTACTS ",opening_checks," FREE DECOR ",decor_checks)
@@ -267,3 +271,49 @@ func check_pullout(b,id):
 			if not sweep.intersects(a):continue
 			print("PULLOUT ",id," ",row.slot," gap ",snappedf(a.position.z-half.z,.001)," ",a)
 			warnings+=1
+
+# Flood-fill untagged decor against its own level and the building. A bracket
+# or pin may be the group's only support. This is a contact test on mesh AABBs,
+# not a claim that the anchor is strong enough or free of overlap.
+func check_supports(b,id):
+	var assigned={}
+	for row in b.furniture_rows:
+		for span in row.bins.values():
+			for i in range(span[0],span[1]):assigned[[span[4],i]]=row.id
+	var root=[]
+	var loose=[]
+	for key in b.batch_nodes:
+		var layer=key.get_slice("/",0)
+		if layer not in ["walls","up","outside","decor","decor_up","ceiling","shell"]:continue
+		var mm=b.batch_nodes[key].multimesh
+		var aabb=mm.mesh.get_aabb()
+		for i in mm.instance_count:
+			var a=mm.get_instance_transform(i)*aabb
+			if layer in ["decor","decor_up"] and not assigned.has([key,i]):
+				loose.append(a)
+				support_checks+=1
+			else:root.append(a)
+	while not loose.is_empty():
+		var q=[loose.pop_back()]
+		var bounds=q[0]
+		var fastened=false
+		var n=0
+		while n<q.size():
+			var reach=q[n].grow(.004)
+			n+=1
+			if not fastened:
+				for a in root:
+					if reach.intersects(a):
+						fastened=true
+						break
+			var i=loose.size()-1
+			while i>=0:
+				if reach.intersects(loose[i]):
+					var a=loose.pop_at(i)
+					bounds=bounds.merge(a)
+					q.append(a)
+				i-=1
+		support_groups+=1
+		if not fastened:
+			warnings+=1
+			print("FREE ",id," ",q.size()," ",bounds)
