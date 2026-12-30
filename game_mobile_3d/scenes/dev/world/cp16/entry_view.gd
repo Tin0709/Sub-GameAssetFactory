@@ -5,6 +5,7 @@ const START := &"cp16_entry_start"
 const END := &"cp16_entry_end"
 const EAVE := &"cp16_entry_eave"
 const GLASS := &"cp16_outer"
+const PANE := &"cp16_hall_pane"
 const House := preload("res://scenes/dev/world/homestead.gd")
 # An unfitted hall can have a null upper material until streaming.
 const TwoFloors := preload("res://scenes/dev/world/hall_house.gd")
@@ -16,6 +17,8 @@ var _last := {}
 var _porch := {}
 var _fronts:Dictionary={}
 var _aperture:=0
+var _turbine
+var _hall_pane:=0
 const CANOPIES:={
 	# Half span, extent of the letter board, lowest trim.
 	"Mill-M":Vector3(4.83,4.80,2.59),
@@ -31,8 +34,13 @@ func bind(w) -> void:
 	clear()
 	if not w.compact or w.mode!="World" or "--cp16-old-entry" in w.args:return
 	_aperture=18
+	# Bay 21 is the normal SV-T window. Older comparisons keep the
+	# original industrial aisle. Bay 23 also opens the masonry sill.
+	_hall_pane=2 if "cp16-bay23" in w.args else 1
 	for trial in range(19):
-		if "cp16-bay%d"%trial in w.args:_aperture=trial
+		if "cp16-bay%d"%trial in w.args:
+			_aperture=trial
+			_hall_pane=0
 	var houses=w.street.plan.settlement.at
 	for b in w.valley.layout.buildings:
 		# Custom tower and the two original stores own their view transitions.
@@ -49,6 +57,7 @@ func bind(w) -> void:
 		if _aperture>=14 and (u is TwoFloors or _bays.has(u)):
 			_fronts[u]=depth
 			if u is TwoFloors:porch=0.
+		if _hall_pane and b.id=="SV-T":_turbine=u
 		var site:=[u,depth,half_span,hall,porch]
 		var margin:=HALL_REACH if hall else REACH
 		var a:Vector3=u.to_global(Vector3(-half_span-margin,0.,-depth-margin))
@@ -80,6 +89,8 @@ func _hall_crossing(foot:Vector3,eye:Vector3,width:float,depth:float) -> float:
 
 func set_enabled(on:bool) -> void:
 	if on!=_enabled:
+		if is_instance_valid(_turbine):
+			_turbine.mat.set_shader_parameter(PANE,_hall_pane if on else null)
 		for u in _fronts:
 			if is_instance_valid(u):u.porch_sill=_fronts[u]+.09 if on else INF
 	_enabled=on
@@ -198,7 +209,8 @@ func _publish(u,a:Vector4,z:Vector4,eave:Vector4,amount:float,hall:bool,old:Dict
 			u.param("cp16_canopy",Vector4(span.x,span.y,span.z,apron*crossing))
 		if hall:
 			u.param(GLASS,amount)
-			u.glass_mat.set_shader_parameter(GLASS,amount*minf(1.,1.+eave.z))
+			var pane_reach:=eave.z*.54 if u==_turbine and z.z < -a.w else eave.z
+			u.glass_mat.set_shader_parameter(GLASS,amount*minf(1.,1.+pane_reach))
 	if eave.w>0. and u.cover.hidden:
 		if not _porch.has(u):
 			# The porch activates the room controller before Jade passes
@@ -231,6 +243,7 @@ func _release() -> void:
 
 func clear() -> void:
 	set_enabled(false)
+	_turbine=null
 	_fronts.clear()
 	_bays.clear()
 	_pages.clear()

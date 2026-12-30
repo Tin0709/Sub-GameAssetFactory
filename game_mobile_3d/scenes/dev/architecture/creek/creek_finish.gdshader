@@ -43,6 +43,8 @@ uniform vec4 cp16_entry_eave=vec4(0.);
 uniform int cp16_bay=0;
 uniform vec4 cp16_canopy=vec4(0.);
 uniform float cp16_outer=0.;
+// SV-T rear windows only. Zero keeps the original industrial cutaway.
+uniform int cp16_hall_pane=0;
 // Optional half-extents inside the workshop cladding, in store space.
 uniform vec2 bay_inner=vec2(0.);
 #include "res://scenes/dev/architecture/creek/sightline.gdshaderinc"
@@ -206,6 +208,8 @@ void fragment(){
 		// Open flights have no facade to lift. Only clear timber that actually
 		// crosses the actor in projection. Preserve the enclosed cabin reveal.
 		bool trestle=cp16_stair_sight.w>0. && cutaway;
+		bool turbine_wall=cp16_hall_pane>0 && cp16_entry_eave.z<0. &&
+			cp16_entry_end.z < -cp16_entry_start.w && spec.w<2. && abs(p.z+cp16_entry_start.w)<1.17;
 		// Tall process halls have an entire second facade between the
 		// operator and Jade. Retain distant walls and the real shadow caster.
 		if(!trestle && industrial_height>0. && (cutaway || reveal>.0) && p.y>walk_height+1.73){
@@ -217,7 +221,12 @@ void fragment(){
 			// opaque sheeting and roof that would fill the whole screen.
 			float overhead=max(0.,-cp16_entry_eave.z)*smoothstep(2.72,3.12,p.y-walk_height);
 			near_wall*=1.-cp16_outer*(1.-overhead);
-			if(cp16_entry_eave.z<0. && p.y<12.){
+			if(turbine_wall && p.y<17.27){
+				// Keep the jambs on the rear elevation. The roof, cranes
+				// and beamwork above the glazing retain their full aisle.
+				float panel=1.-smoothstep(2.86,3.99,length(VERTEX.xy*vec2(.94,1.11)));
+				aisle=mix(panel,aisle,smoothstep(11.64,17.27,p.y));
+			}else if(cp16_entry_eave.z<0. && p.y<12.){
 				float pane=1.-smoothstep(3.56,5.22,length(VERTEX.xy));
 				aisle=mix(pane,aisle,smoothstep(7.,12.,p.y));
 			}
@@ -302,6 +311,15 @@ void fragment(){
 					width*=mix(.50+.35*covered,1.,smoothstep(.14,1.16,rise));
 					if(rel.y<0.)rel.y*=mix(1.48,1.1,covered);
 					float mask=width*smoothstep(.035,.39,rel.z);
+					if(cp16_hall_pane==2 && turbine_wall && p.y<3.12){
+						// Widen the notch as the sill moves over the feet.
+						// Keep the masonry below the projected step intact.
+						float gap=-cp16_entry_end.z-cp16_entry_start.w;
+						float close=(1.-smoothstep(1.34,3.28,gap))*(-cp16_entry_eave.z);
+						float rim=mix(1.49,2.02,smoothstep(.14,1.51,rise))-.22*rank;
+						float span=close*rim*smoothstep(.035,.39,rel.z);
+						if(length(rel.xy*vec2(1.,1.74))<span)discard;
+					}
 					// Sliding door planks stand proud of the collision wall.
 					// At contact the nearest plank can intersect the torso.
 					if(cp16_entry_end.w>0. && abs(p.z-cp16_entry_end.z)<.16 && abs(p.x-cp16_entry_end.x)<.51){
