@@ -3,8 +3,9 @@ extends RefCounted
 ## actual floors, porch boards and aprons once, before Kit.finish() consumes
 ## their transforms. No GPU readback, per-plank bodies or changes to Jade.
 static func attach(k):
-	if not k.has_meta("cp14_id") or not k.batches.has("walls"):return
+	# Isolated previews also furnish rooms, but have no map metadata.
 	if "--prior-rug" not in OS.get_cmdline_user_args():seat_blocks(k)
+	if not k.has_meta("cp14_id") or not k.batches.has("walls"):return
 	if "--prior-house-base" in OS.get_cmdline_user_args():return
 	var pads=[]
 	for layer in ["walls","outside"]:
