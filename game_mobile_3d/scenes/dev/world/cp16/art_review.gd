@@ -27,6 +27,8 @@ var debug:=0
 var _built:=false
 var _quality_request:=2
 var _hud
+var _survey
+var entries=preload("entry_light.gd").new()
 func setup(world):
 	w=world
 	name="GraphicsReview"
@@ -54,6 +56,7 @@ func _ensure():
 	water.bind(w)
 	stairs.bind(w)
 	shops.bind(w)
+	entries.bind(w)
 	crown.bind(w)
 	_built=true
 
@@ -66,7 +69,17 @@ func choose(preset:int,scenery:bool):
 	if w.dock:w.dock.refresh()
 	if _hud:_hud.refresh()
 
+func open_survey():
+	if not _survey:
+		_survey=preload("quality_map.gd").new()
+		_survey.setup(self)
+	_hud.hide()
+	_survey.toggle()
+
 func toggle_panel():
+	if _survey and _survey.visible:
+		_survey.hide()
+		return
 	if not _hud:
 		_hud=preload("review_panel.gd").new()
 		_hud.setup(self)
@@ -135,6 +148,7 @@ func refresh():
 		host.phase.refresh()
 
 func _physics_process(_dt):
+	if _built:entries.frame(w)
 	if active and w.lens_id==0:
 		soil.update(w.get_world_3d().direct_space_state,w.street.player.global_position,w.valley.visible_ground)
 		shops.update(soil)
@@ -149,6 +163,7 @@ func _exit_tree():
 	if _built:
 		water.clear()
 		stairs.clear()
+		entries.clear()
 		shops.clear()
 		crown.clear()
 		soil.release()

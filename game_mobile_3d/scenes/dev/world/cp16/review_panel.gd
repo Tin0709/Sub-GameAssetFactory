@@ -4,6 +4,7 @@ extends PanelContainer
 var owner_review
 var option: OptionButton
 var matrix_buttons: Array[Button]=[]
+var map_button:Button
 var status:Label
 var switches:GridContainer
 var debug:OptionButton
@@ -13,9 +14,9 @@ const VIEWS=[
 	["Holloway",366,-96,1050],["Oak",-144,21,480],["Main Street",-142,-1,930],
 	["Main Street · Đêm",-142,-1,1260],["Hemlock",428,283,1260]]
 const FLAGS={
-	"ao":"AO địa hình","contact":"Tiếp xúc","ground":"Vật liệu nền","vegetation":"Cỏ",
+	"ao":"AO địa hình","contact":"Tiếp xúc","ground":"Vật liệu nền","vegetation":"Thực vật",
 	"direct":"Nắng và trời","shadows":"Bóng nắng","atmosphere":"Khí quyển","fog":"Sương",
-	"night_light":"Đèn Jade","water":"Mặt nước","bloom":"Bloom","exposure":"Phơi sáng","grade":"Chỉnh màu"}
+	"night_light":"Đèn đêm","water":"Mặt nước","bloom":"Bloom","exposure":"Phơi sáng","grade":"Chỉnh màu"}
 func item(parent,child):
 	parent.add_child(child)
 	child.size_flags_horizontal=Control.SIZE_EXPAND_FILL
@@ -39,6 +40,11 @@ func setup(review):
 	var top=item(v,HBoxContainer.new())
 	status=item(top,Label.new())
 	status.add_theme_color_override("font_color",Color("a6ebc7"))
+	map_button=item(top,Button.new())
+	map_button.size_flags_horizontal=0
+	map_button.text="432 ô"
+	map_button.tooltip_text="Bản đồ chất lượng và ảnh khảo sát"
+	map_button.pressed.connect(review.open_survey)
 	var close=item(top,Button.new())
 	close.size_flags_horizontal=0
 	close.text="Đóng   F8"
