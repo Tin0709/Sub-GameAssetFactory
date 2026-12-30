@@ -4,6 +4,7 @@ uniform vec3 hero=vec3(0.,-900.,0.);
 #include "res://scenes/dev/architecture/creek/sightline.gdshaderinc"
 #include "walk_window.gdshaderinc"
 uniform bool follow;
+uniform int cp16_stone_view=0;
 #ifdef TREE_CROWN
 instance uniform float cp16_tip=0.;
 uniform bool low_boughs=false;
@@ -197,13 +198,21 @@ void fragment(){
        // A solid shelf can mask the boots. Keep its cap intact below
        // chest level instead of cutting a view into the dark stone core.
 #ifndef TREE_CROWN
-       if(blade!=-.75 || p.y>hero.y+1.28)
+       // A packed UV tag varies by a few ulps across a rasterised face.
+       // Use a band narrower than the spacing to the next tag.
+       bool ledge=cp16_stone_view>=3?abs(blade+.75)<.006:blade==-.75;
+       if(!ledge || p.y>hero.y+1.28)
 #endif
        {
 #ifndef TREE_CROWN
           // Narrow stalks need only clear the projected body, not the
           // wide opening reserved for solid canopies. Measure after wind.
-          if(blade>1.30 && blade<1.33){
+          if(ledge && cp16_stone_view>0){
+             // Only clear surfaces projected over the player. A broad
+             // walk opening in a solid ledge exposes its back face.
+             float radius=cp16_stone_view==2?.47:.31;
+             if(behind_plant(p-hero,mat3(VIEW_MATRIX),FRAGCOORD.xy,1.,radius))discard;
+          }else if(blade>1.30 && blade<1.33){
              vec3 gap=VERTEX-(VIEW_MATRIX*vec4(hero,1.)).xyz;
              vec3 spine=VIEW_MATRIX[1].xyz*1.72;
              gap-=spine*clamp(dot(gap.xy,spine.xy)/max(.001,dot(spine.xy,spine.xy)),.04,.97);

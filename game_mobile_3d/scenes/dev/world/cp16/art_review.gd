@@ -21,6 +21,8 @@ var stands:=Stands.new()
 var cover:=Crowds.new()
 var water:=Surface.new()
 var quarry=preload("quarry.gd").new()
+var margin=preload("field_margin.gd").new()
+var slate=preload("slate_rocks.gd").new()
 var bench=preload("bench_flora.gd").new()
 var orchard=preload("orchard.gd").new()
 var site_edges=preload("site_edges.gd").new()
@@ -46,6 +48,8 @@ var landscape:=false
 var track:=3
 var blade:=-1
 var slope:=2
+var stone_view:=3
+var tread:=0
 var veil=preload("tree_veil.gd").new()
 var effects:={"ao":true,"contact":true,"ground":true,"water":true}
 var debug:=0
@@ -66,9 +70,11 @@ func setup(world):
 	light.balance=9
 	light.plane=2
 	for i in 5:
+		if "cp16-stone-%d"%i in w.args:stone_view=i
 		if "cp16-blade-%d"%i in w.args:blade=i
 	for i in 3:
 		if "cp16-slope-%d"%i in w.args:slope=i
+		if "cp16-tread-%d"%i in w.args:tread=i
 		if "cp16-depth-%d"%i in w.args:light.plane=i
 	for i in 10:
 		if "cp16-sky-%d"%i in w.args:light.balance=i
@@ -98,6 +104,8 @@ func _ensure():
 	site_edges.bind(w)
 	orchard.bind(w)
 	quarry.bind(w)
+	margin.bind(w)
+	slate.bind(w)
 	bench.bind(w)
 	water.bind(w)
 	stairs.bind(w)
@@ -110,7 +118,7 @@ func _ensure():
 	veil.bind(w,crown._materials)
 	shelter.bind(w,stands.stems)
 	light.shadow_edge=.65 if "cp16-soft-edge" not in w.args else 1.
-	for i in [0,1,8,10,11,12,13,14,15,16,17,18,28,29,30,31,32,33,34,35,36,37,38,39,40,41,42,43,44,45,46,47,48,49,50,51,52,53,54,55,56,57,58,59,60,61,62,74,79,80,81,82,83,84,85]:
+	for i in [0,1,8,10,11,12,13,14,15,16,17,18,28,29,30,31,32,33,34,35,36,37,38,39,40,41,42,43,44,45,46,47,48,49,50,51,52,53,54,55,56,57,58,59,60,61,62,74,79,80,81,82,83,84,85,86,87,88,89,90,91,92,93]:
 		if "cp16-window-%d"%i in w.args:crown.variant=i
 	for choice in [3,4,5,6,7,8,9]:
 		if "cp16-sand-%d"%choice in w.args:strand=choice
@@ -207,6 +215,8 @@ func refresh():
 	site_edges.set_enabled(on)
 	orchard.set_enabled(on)
 	quarry.set_enabled(on)
+	margin.set_enabled(on)
+	slate.set_enabled(on)
 	bench.set_enabled(on)
 	alley.set_enabled(on)
 	if cover.enabled!=on:
@@ -227,6 +237,7 @@ func refresh():
 			mat.set_shader_parameter(&"cp16_lawn",lawn if active and on and effects.ground else 0)
 			mat.set_shader_parameter(&"cp16_bank_light",bank_light if active and effects.ground else 0)
 			mat.set_shader_parameter(&"cp16_contours",contours if active and effects.ground else 0)
+			mat.set_shader_parameter(&"cp16_tread",tread if active and on and effects.ground else 0)
 			mat.set_shader_parameter(&"cp16_slope",slope if active and on and quality==2 and effects.ground else 0)
 			mat.set_shader_parameter(&"cp16_turf_ink",pigment if active and effects.ground else 0)
 			mat.set_shader_parameter(&"cp16_sward",sward if on else 0)
@@ -245,6 +256,7 @@ func refresh():
 			plant.set_shader_parameter(&"cp16_blade",response)
 			plant.set_shader_parameter(&"cp16_blade_survey",w.valley.mat.get_shader_parameter(&"survey") if response in [2,3] else null)
 			plant.set_shader_parameter(&"cp16_blade_tiles",w.valley.mat.get_shader_parameter(&"soil_tiles") if response in [2,3] else null)
+	w.valley.flora.mat.set_shader_parameter(&"cp16_stone_view",stone_view if active else 0)
 	water.set_landscape(on)
 	water.set_enabled(active and effects.water)
 	stairs.set_enabled(active)
@@ -296,6 +308,8 @@ func _process(_dt):
 	site_edges.frame(w)
 	orchard.frame(w)
 	quarry.frame(w)
+	margin.frame(w)
+	slate.frame(w)
 	bench.frame(w)
 	verge.frame(w)
 	if _built:
@@ -324,6 +338,8 @@ func _exit_tree():
 		site_edges.clear()
 		orchard.clear()
 		quarry.clear()
+		margin.clear()
+		slate.clear()
 		bench.clear()
 		cover.pages.clear()
 

@@ -83,8 +83,12 @@ func frame(w,enabled:bool,sun:float,crowding:float):
 						near=true
 						break
 			else:
-				for j in n.multimesh.instance_count:
-					if visit(n.multimesh.get_instance_transform(j).origin,axes):
+				# The untracked street and orchard batches are still indexed
+				# by source mesh. Do not pull an instance buffer off the GPU.
+				var model:int=flora.variants.find(n.multimesh.mesh)
+				if model<0:continue
+				for t:Transform3D in flora.catalog.get(key,{}).get(model,[]):
+					if visit(t.origin,axes):
 						near=true
 						break
 			if near:next[n]=layers[mat]

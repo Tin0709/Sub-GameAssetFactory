@@ -1,6 +1,28 @@
 // One exposure across several steps. All addresses refer to the terrain
 // survey or the existing soil print, never the camera or a trial location.
 uniform int cp16_slope=0;
+uniform int cp16_tread=0;
+
+// A cart track crossfalls over the shoulder of a half-block tread.
+// Derivatives of two triangles can disagree on that diagonal. Borrow
+// the grade over a few metres, using the same height source as the AO.
+vec3 cp16_track_normal(vec3 at,vec3 face,int kind){
+    if(cp16_tread==0 || face.y<.64 || face.y>.99998)return face;
+    bool lane_tile=kind==9 || kind==10;
+    bool margin=kind<=2 || kind==5 || kind==19;
+    if(!lane_tile && !margin)return face;
+    vec3 grade=vec3(0.,1.,0.);
+    if(cp16_tread>=2){
+        vec2 center=floor(at.xz-domain.xy)+.5;
+        vec2 span=vec2(2.,0.);
+        float dx=textureLod(relief_height,(center-span.xy)/domain.zw,0.).r
+                -textureLod(relief_height,(center+span.xy)/domain.zw,0.).r;
+        float dz=textureLod(relief_height,(center-span.yx)/domain.zw,0.).r
+                -textureLod(relief_height,(center+span.yx)/domain.zw,0.).r;
+        grade.xz=clamp(vec2(dx,dz)*.17,vec2(-.19),vec2(.19));
+    }
+    return normalize(mix(face,grade,(lane_tile?.92:.84)*smoothstep(.62,.83,face.y)));
+}
 
 // Return a multiplier for the existing daytime light on vertical faces.
 float cp16_slope_paint(inout vec3 base,inout vec3 view_normal,mat3 to_eye,

@@ -245,7 +245,7 @@ bool behind_crown(vec3 site,vec3 hero_at,mat3 camera_axes,vec2 pixel,float stren
                     crown_face=-height_mask+.12*flank+.33*lean+.24+retreat;
                     trim=max(gate_side-.19,-height_mask+.085*side);
                 }
-                if(cp16_window==85){
+                if(cp16_window>=85){
                     float tilt=clamp(drift*.47,-.65,.65);
                     float climb=.36*flank+.11*abs(q.x)+tilt*q.x;
                     float taper=clamp(.28*abs(q.x)+.28*shade,.11,.8);
@@ -259,6 +259,111 @@ bool behind_crown(vec3 site,vec3 hero_at,mat3 camera_axes,vec2 pixel,float stren
                 }
                 float opened=min(trim,crown_face);
                 band=min(band,mix(5.,opened,smoothstep(-.65,.56,back))+serration);
+                if(cp16_window>=86){
+                    // Off-axis shoots should keep their outer leaves, even
+                    // in deep forest. Narrow the clearance from the tips
+                    // towards the stem, leaving the walking core intact.
+                    float near_stem=1.-smoothstep(.23,1.34+.23*shade,xgap);
+                    float central=1.-smoothstep(.05,.89,abs(drift));
+                    float trunk=central*smoothstep(.58,1.68,back)*smoothstep(-1.36,.35,h-back);
+                    float lateral_cap=max(.61*crosswise+.41*abs(q.y),crosswise+.22*side);
+                    float safe=lateral_cap-.63-.27*shade+.51*serration;
+                    float spare=smoothstep(.43,1.37+.15*shade,xgap);
+                    float visor=1.2*max(0.,q.y-.29)-.26*shade;
+                    float spare_shape=max(safe,visor-.35);
+                    if(cp16_window<88)band=max(band,spare_shape-(1.-spare)*3.5);
+                    float ankle=site.y-root.y;
+                    float stump= .85-ankle;
+                    if(cp16_window>=90){
+                        // A flank tree whose foot sits beside the walker
+                        // is already clear of the view over the trail.
+                        // Give it a shoulder-width clearance. A distant
+                        // canopy still needs an opening up to the path.
+                        float beside=1.-smoothstep(1.1,3.38,back);
+                        float shift=clamp((xgap-.26)*1.18,0.,1.);
+                        float spare_side=beside*shift;
+                        float safe_edge=max(safe,visor-.33);
+                        float offset=(1.-spare_side)*(2.94+.21*shade);
+                        float surface=safe_edge-offset;
+                        float height_above=min(.0,q.y+.18);
+                        float previous=band;
+                        band=max(band,surface);
+                        float mounted=trunk*(1.-smoothstep(2.82,4.11,back));
+                        float base_cut=max(crosswise-.76, .446-ankle);
+                        band=min(band,base_cut+(1.-mounted)*2.61-.15);
+                        if(cp16_window>=92){
+                            // The deeper side of a cut sapling should
+                            // keep a crown above its stem. The tallest
+                            // trees can expose bark down to the first fork.
+                            float extension=smoothstep(8.65,13.4,tree_height);
+                            float fork=2.20+1.25*extension;
+                            float spread=1.-smoothstep(fork-.04,fork+.69,back);
+                            // A limit on off-centre growth must never
+                            // restore a sliver high up in a cleared top.
+                            float tall_mask=clamp(.82-xgap,.0,1.);
+                            float unmask=tall_mask*(.41*abs(q.x)+.74*max(.0,q.y));
+                            float outer=surface-unmask;
+                            band=max(previous,outer);
+                            float core=central*smoothstep(.65,1.43,back)*spread;
+                            band=min(band,base_cut+(1.-core)*2.51-.15);
+                            if(cp16_window==93){
+                                // Reduce the standing cone at a long
+                                // distance while still showing a stump.
+                                float post=max(crosswise-.47,.76-ankle);
+                                float overreach=trunk*smoothstep(8.,12.4,tree_height);
+                                band=min(band,post+(1.-overreach)*3.85-.39);
+                                band*=1.33;
+                            }
+                        }
+                        if(cp16_window==91){
+                            // Keep the fringe moving in little clumps and
+                            // shorten the region with partial coverage.
+                            band+=(frond-.5)*(.14+.09*shade);
+                            band-=.22*min(1.,abs(height_above))*shade;
+                            band*=1.88;
+                        }
+                    }else if(cp16_window>=88){
+                        // Give a side tree a much longer staggered release.
+                        // For tall trees let the path fan out again well
+                        // above eye level. Do not clip a whole crown at
+                        // once just because its trunk passes the edge.
+                        float tall=smoothstep(3.4,7.2,tree_height);
+                        float veil=mix(.32,1.,tall);
+                        float transfer=clamp((xgap-.12)/2.5,.0,1.);
+                        float upper_edge=.54*max(0.,q.y-.83);
+                        float rim=abs(q.x)+.16*side+.11*abs(q.y);
+                        float breadth=.68+.23*shade+(1.-transfer)*(.67+1.24*veil);
+                        float spared=rim-breadth+.64*serration;
+                        float higher=upper_edge-.26-(1.-transfer)*(1.25+.79*veil);
+                        float far_tip=max(spared,higher);
+                        if(cp16_window==89){
+                            float shift=clamp(drift*.58,-1.,1.)*q.x;
+                            float bias=.5+.5*clamp(.9*shift,-1.,1.);
+                            float lift_above=clamp((q.y+.55)*.2,0.,.9);
+                            float inside=1.-smoothstep(1.33,3.5,abs(q.x));
+                            float tier=veil*(.56+lift_above*.51);
+                            far_tip=max(spared+.26*shift,higher)+bias*(.61-.33*tall)-tier*inside;
+                        }
+                        band=max(band,far_tip);
+                        // Keep the projected wood short while its axis
+                        // crosses the feet. Do not expose a new rim all
+                        // the way across the leaves below.
+                        float intercept=max(crosswise-.64, .45-ankle);
+                        band=min(band,intercept+(1.-trunk)*2.14-.14);
+                    }else if(cp16_window==86){
+                        // Reveal the base down to the end grain if it
+                        // appears to support the player's feet.
+                        float front_cut=max(crosswise-.97-.42*shade,stump);
+                        band=min(band,front_cut+(1.-trunk)*4.-.35);
+                    }else{
+                        // Raise the outside of the fringe more slowly on
+                        // densely planted trails. Keep central wood short.
+                        float screen=max(crosswise-.69-.35*near_stem, .45-ankle);
+                        float skirt=max(safe,visor-.43);
+                        band=max(band,skirt-near_stem*2.9);
+                        band=min(band,screen+(1.-trunk)*3.8-.10);
+                    }
+                }
             }
             float ribbon=1.-smoothstep(-.12,.14,band);
             float close=1.-smoothstep(.47,.83,length(before));

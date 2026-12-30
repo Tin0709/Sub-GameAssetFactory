@@ -346,6 +346,14 @@ void fragment(){
  if(footstep){stored=9;loc.g=0.;}
 #endif
  int k=stored>=20 ? 13 : clamp(stored,0,19);
+#ifdef QUIET_SOIL
+#ifdef REFINED_SOIL
+ if(relief_active && relief_gain.z>0. && cp16_tread>0){
+    n=cp16_track_normal(p,n,k);
+    NORMAL=mat3(VIEW_MATRIX)*n;
+ }
+#endif
+#endif
  vec2 plane=abs(n.y)>.52?p.xz:vec2(p.x+p.z,p.y);
 #ifndef REFINED_SOIL
  vec4 marks16=texture(fleck,plane*.125)-.5;
