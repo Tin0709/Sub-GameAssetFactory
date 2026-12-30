@@ -12,6 +12,7 @@ var _bodies: Array[StaticBody3D] = []
 var _valley
 var _body: StaticBody3D
 var _surface: SurfaceTool
+var _stone: SurfaceTool
 var _box: Array
 
 func build(w) -> void:
@@ -36,6 +37,7 @@ func build(w) -> void:
 	_finish()
 	_box.clear()
 	_valley = null
+	_stone = null
 	_surface = null
 	_body = null
 
@@ -57,17 +59,24 @@ func _begin(label: String, x: float, z: float) -> void:
 	_surface = SurfaceTool.new()
 	_surface.begin(Mesh.PRIMITIVE_TRIANGLES)
 	_surface.set_material(_valley.flora.mat)
+	_stone = SurfaceTool.new()
+	_stone.begin(Mesh.PRIMITIVE_TRIANGLES)
+	_stone.set_material(_valley.flora.mat)
 
 func _finish() -> void:
 	_surface.index()
-	_place(_surface.commit(), Vector3.ZERO, 1.)
+	_stone.index()
+	_place(_stone.commit(), Vector3.ZERO, 1.)
+	# Grove shrinks a herb at 58 m about its single stem. A batch has
+	# multiple roots, so retire only the understory before that range.
+	_place(_surface.commit(), Vector3.ZERO, 1., 54.)
 
-func _place(mesh: Mesh, offset: Vector3, size: float, turn := 0) -> void:
+func _place(mesh: Mesh, offset: Vector3, size: float, distance := 125.) -> void:
 	var instance := MeshInstance3D.new()
 	instance.mesh = mesh
-	instance.transform = Transform3D(Basis(Vector3.UP, turn*PI*.5).scaled(Vector3.ONE*size), offset)
-	instance.visibility_range_end = 125.
-	instance.visibility_range_end_margin = 6.
+	instance.transform = Transform3D(Basis.IDENTITY.scaled(Vector3.ONE*size), offset)
+	instance.visibility_range_end = distance
+	instance.visibility_range_end_margin = 1.5
 	_body.add_child(instance)
 
 func _ground(x: float, z: float) -> Vector3:
@@ -100,25 +109,59 @@ func _piece(p: Vector3, size: Vector3, side: Color, top: Color, ink := SOLID) ->
 		_surface.set_color(high if n.y > .5 else (low * foot if q.y < 0. else low))
 		_surface.add_vertex(center + size * q)
 
-# Split sandstone. Ground steps stay at half or whole metres. A thinner
-# overhanging cap, darker bed and tufts of lichen break up straight seams.
+# Eroded beds have a darker foot, a narrow broken rim and an off-centre
+# high point. The 0.5 m tread remains level under the crown. Keep every
+# profile axis-aligned and choose which end of the bed fractured.
 func _ledge(x: float, z: float, width: float, depth: float, height: float, pattern: int) -> void:
 	var p := _ground(x,z)
-	var upper := Color(["a6a79a","a29e8e","949e94","b3b19a"][pattern%4])
-	var side := Color(["777874","817970","707975","878273"][pattern%4])
-	var lip := .1875 if height <= .5 else .3125
-	var shift := .0625 if pattern%2 else -.0625
-	var y := p.y+height
+	var stone := Color(["6b655c","796856","5d625b","746551"][pattern%4])
+	var upper := Color(["878271","8f7b60","717864","887552"][pattern%4])
 	_foot(p, width*.5+.12, depth*.5+.12)
-	_solid(p,Vector3(width-.09,height,depth-.09))
-	_piece(p+Vector3(0,(height-lip-.125)*.5,0),Vector3(width-.075,height-lip+.125,depth-.075),side,side,ROCK)
-	_piece(Vector3(x+shift,y-.5*lip,z),Vector3(width,lip,depth),side.lightened(.09),upper,ROCK)
-	var tip := Vector3(x+width*.26,y,z+depth*.25)
-	if pattern%3 != 1:
-		_piece(tip+Vector3(0,.027,0),Vector3(width*.39,.056,depth*.47),Color("68743d"),Color("84944d"))
-		_piece(tip+Vector3(-width*.19,.02,-depth*.1),Vector3(.25,.043,.25),Color("798444"),Color("93a952"))
-	if pattern%2 == 0 and height >= 1.:
-		_piece(Vector3(x-width*.28,y-lip-.08,z+depth*.5),Vector3(.375,.13,.106),side,upper,ROCK)
+	_solid(p,Vector3(width*.9,height-.025,depth*.89))
+	var center := p - _body.position
+	var rim := PackedVector2Array([
+		Vector2(-.5,-.42),Vector2(-.32,-.5),Vector2(.46,-.5),Vector2(.5,-.43),
+		Vector2(.5,.24),Vector2(.31,.24),Vector2(.31,.5),Vector2(-.41,.5),Vector2(-.5,.39)])
+	if pattern%2:
+		rim[4]=Vector2(.5,.38)
+		rim[5]=Vector2(.44,.46)
+		rim[6]=Vector2(.24,.5)
+	var cut := Basis(Vector3.UP,PI*.5*pattern)
+	var span := Vector3(width,1.,depth)
+	var cap := Vector3.UP*height
+	var low := stone.srgb_to_linear()
+	var high := upper.srgb_to_linear()
+	_stone.set_uv(Vector2(ROCK,0.))
+	for j in rim.size():
+		var a := (cut * Vector3(rim[j].x,0.,rim[j].y)) * span
+		var q := rim[(j+1)%rim.size()]
+		var b := (cut * Vector3(q.x,0.,q.y)) * span
+		var n := Vector3.UP.cross(b-a).normalized()
+		var roll := .92 if pattern%2 else .86
+		for band in 2:
+			_stone.set_normal(n if band==0 else (n+Vector3.UP*.76).normalized())
+			for k in [0,1,2,2,3,0]:
+				var row := band + int(k>=2)
+				var v := a if k in [0,3] else b
+				var point: Vector3 = v * [1.,.96,roll][row] + Vector3.UP * [-.125,height-.105,height][row]
+				_stone.set_color([low*.48,low,high*1.03][row])
+				_stone.add_vertex(center + point)
+		_stone.set_normal(Vector3.UP)
+		# Fan centre inside the star-shaped profile. Lichen clings to the
+		# recessed corner rather than sitting like a decal on every cap.
+		for v in [a,b,Vector3.ZERO]:
+			var moss: bool = pattern%3==0 and v.dot(cut*Vector3(1,0,1))>.19
+			_stone.set_color(high.lerp(Color("637039").srgb_to_linear(),.69) if moss else high)
+			_stone.add_vertex(center+v*roll+cap)
+	if height>=1.:
+		var side := (cut * Vector3(.39,0.,.4))*span
+		# The lower piece fills only the broken corner, so its top can
+		# catch a patch of moss without repeating the outline of the bed.
+		var tip := center+side+Vector3.UP*(height*.29)
+		Ecology.stone(_stone,tip,Vector3(width*.36,height*.5,depth*.47),stone.darkened(.12),Color("617042"),-.12)
+		for i in 3:
+			var root := tip + Vector3.UP*(height*.26)
+			Ecology.frond(_surface,root,(.5*i+pattern)*PI*.5,.45,.42,Color("516531"))
 
 # Loose talus clusters, seated individually even along a half-block edge.
 # No obstacles for the small stones, only for the load-bearing shelf.
@@ -132,19 +175,19 @@ func _scatter(x: float, z: float, size: float, direction := 1) -> void:
 # the square, world-aligned bulk. Side light still reaches the woody core.
 func _laurel(x: float, z: float, size: float, variant: int) -> void:
 	var p := _ground(x,z)
-	var green := Color(["587633","66823a","496e3d","778c3b"][variant%4])
-	var rise := size * [1.,.77,1.28,.67][variant%4] as float
+	var green := Color(["465f29","53682d","365d39","586e35"][variant%4])
+	var rise: float = size * [1.,.82,1.23,.71][variant%4]
 	var shift := .19 if variant%2 else -.19
 	_foot(p,.6*size,.49*size)
 	_piece(p+Vector3.UP*.22*rise,Vector3(.18*size,.5*rise,.16*size),Color("59432a"),Color("725432"))
 	for tier in [Vector4(.02,.32,0,.85),Vector4(shift,.61,-.08,.68),Vector4(-shift*1.8,.42,.18,.53),Vector4(shift*.82,.79,.05,.42)]:
 		var crown := p+Vector3(tier.x*size,tier.y*rise,tier.z*size)
-		var tint := green.lightened((tier.y-.32)*.24)
-		_piece(crown,Vector3(tier.w*size,.45*rise,tier.w*.88*size),tint.darkened(.1),tint,LEAF)
+		var tint := green.lightened((tier.y-.32)*.13)
+		_piece(crown,Vector3(tier.w*size,.45*rise,tier.w*.88*size),tint.darkened(.04),tint,LEAF)
 	for i in 4:
 		var angle := i*PI*.5 + variant*.3
 		var tip := p + Vector3(-sin(angle)*.15*size,(.72+.10*(i%2))*rise,cos(angle)*.15*size)
-		Ecology.frond(_surface,tip-_body.position,angle,size*.71,size*.49,green.lightened(.16))
+		Ecology.frond(_surface,tip-_body.position,angle,size*.78,size*.55,green.lightened(.07))
 
 func _deadwood(x: float, z: float, size: float, fallen: bool) -> void:
 	var p := _ground(x,z)
@@ -173,6 +216,8 @@ func _pine() -> void:
 	# A cut on the uphill side, away from the stairs and their footings.
 	_ledge(-314.75,-350.,1.5,1.,.5,2)
 	_laurel(-315.96,-350.39,1.22,0)
+	_laurel(-315.41,-351.38,1.58,2)
+	_laurel(-314.23,-350.94,.95,1)
 	_scatter(-313.61,-349.63,.92)
 	_deadwood(-302.77,-350.78,1.32,true)
 	_laurel(-301.17,-351.74,1.51,0)
@@ -181,6 +226,7 @@ func _pine() -> void:
 	_scatter(-303.22,-349.35,.87,-1)
 	_deadwood(-308.31,-339.35,1.45,false)
 	_laurel(-309.3,-339.32,.94,1)
+	_laurel(-309.81,-338.44,1.24,0)
 	_scatter(-307.39,-338.96,.68)
 
 func _pond() -> void:
@@ -195,10 +241,14 @@ func _pond() -> void:
 	_laurel(-296.74,359.9,1.15,2)
 	_laurel(-297.79,359.38,1.59,0)
 	_laurel(-296.32,357.14,1.13,3)
+	_laurel(-298.22,357.83,1.52,2)
+	_laurel(-299.34,358.55,.97,0)
 	_scatter(-295.44,355.96,1.)
 	# Club-side thicket frames the window. Leave the stair and fishing
 	# approach open, and preserve the wildflowers by the near fork.
 	_tree(-281.74,343.62,3,.72)
+	_laurel(-281.19,344.16,1.12,0)
+	_laurel(-282.73,344.55,1.53,2)
 	_laurel(-284.61,347.12,1.13,2)
 	_laurel(-283.59,347.62,1.37,0)
 	_laurel(-282.44,347.3,.82,1)
@@ -210,25 +260,37 @@ func _pond() -> void:
 func _meadow() -> void:
 	# A lone hardwood where the contour bends. Two detached fragments
 	# align with the natural half-step rather than filling the meadow.
-	_tree(122.54,288.61,4,.81)
+	_tree(122.54,288.61,3,.92)
+	_tree(118.12,288.94,2,.66)
+	_laurel(120.26,288.13,1.42,0)
+	_laurel(122.86,287.44,1.01,1)
+	_laurel(119.24,286.95,1.13,3)
 	_laurel(121.66,288.39,1.52,2)
 	_laurel(121.48,289.55,1.04,0)
 	_scatter(123.05,289.42,.92)
 	_ledge(122.,282.,2.,2.,1.,3)
+	_ledge(120.,281.,2.,2.,.5,1)
+	_ledge(122.25,280.,2.5,2.,.5,2)
+	_laurel(121.83,278.51,1.55,0)
 	_ledge(123.75,282.25,1.5,1.5,.5,0)
 	_ledge(123.,283.5,2.,1.,.5,1)
-	_laurel(120.74,281.82,1.08,3)
-	_scatter(124.93,282.41,1.05)
+	_laurel(120.45,282.48,1.08,3)
+	_scatter(124.96,282.07,.89)
 	_ledge(132.,277.5,2.,1.,1.,0)
+	_ledge(130.25,277.,1.5,2.,.5,2)
+	_laurel(128.99,277.57,1.47,2)
+	_laurel(130.47,278.79,.89,3)
 	_ledge(132.5,278.5,1.,1.,.5,1)
 	_ledge(133.75,278.75,1.5,1.5,.5,2)
 	_laurel(132.82,276.53,1.75,0)
-	_laurel(134.36,277.51,1.03,1)
+	_laurel(134.43,276.37,1.03,1)
 	_laurel(135.18,277.82,.86,3)
 	_scatter(134.5,279.92,1.1)
 	_scatter(132.38,280.26,.67,-1)
 	# A smaller outlier in the foreground gives the gap between banks
 	# a direction, without a second tree or a wall of brush.
 	_ledge(137.5,286.75,1.,1.5,.5,3)
-	_laurel(138.34,286.36,1.25,1)
+	_laurel(138.59,286.36,1.25,1)
+	_laurel(138.49,285.25,.98,0)
+	_deadwood(139.49,286.82,1.22,false)
 	_scatter(136.65,287.11,.86,-1)
