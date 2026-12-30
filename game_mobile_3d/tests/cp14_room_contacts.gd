@@ -7,6 +7,7 @@ const Sites=preload("res://scenes/dev/world/cp14/garden_sites.gd")
 var items=0
 var opening_checks=0
 var decor_checks=0
+var weave_checks=0
 var crowns=0
 var pairs=0
 var warnings=0
@@ -25,7 +26,9 @@ func run():
 		var s=current_scene.get_node("Bowen" if id=="Oak-1" else id)
 		await process_frame
 		audit(s.home,id)
+		check_weaves(s.home,id)
 		garden(s,id)
+	print("WEAVE CHECKS ",weave_checks)
 	print("WALL CONTACTS ",opening_checks," FREE DECOR ",decor_checks)
 	print("GEOMETRY crowns ",crowns," items ",items," pairs ",pairs," suspects ",warnings)
 	quit(int(not items or warnings>0))
@@ -203,3 +206,41 @@ func garden(study,id):
 			warnings+=1
 			print("TREE ",id," ",node.name," ",hits," faces near ",sample.get_center())
 	crowns+=study.trees.size()
+
+# A print-only quad has no depth, so probe the real mesh. Require a
+# supported centre and four edges, including the raised screened porch.
+func check_weaves(b,id):
+	var floor_boxes=[]
+	for key in b.batch_nodes:
+		if key.get_slice("/",0) not in ["walls","up","outside","decor","decor_up"]:continue
+		var mm=b.batch_nodes[key].multimesh
+		var aabb=mm.mesh.get_aabb()
+		for i in mm.instance_count:
+			var a=mm.get_instance_transform(i)*aabb
+			if a.size.y<.004 or maxf(a.size.x,a.size.z)<.7:continue
+			if a.end.y<-.01 or a.end.y>3.24:continue
+			floor_boxes.append(a)
+	for row in b.furniture_rows:
+		if row.id not in ["creek.rug","creek.toys"]:continue
+		for span in row.bins.values():
+			var mm=b.batch_nodes[span[4]].multimesh
+			for i in range(span[0],span[1]):
+				var a=mm.get_instance_transform(i)*mm.mesh.get_aabb()
+				var p=a.get_center()
+				var ok=a.size.y>.003
+				for delta in [Vector2.ZERO,Vector2(-.48,-.48),Vector2(.48,-.48),Vector2(.48,.48),Vector2(-.48,.48)]:
+					var x=p.x+delta.x*a.size.x
+					var z=p.z+delta.y*a.size.z
+					var found=false
+					for f in floor_boxes:
+						if absf(f.end.y-a.position.y)>.001:continue
+						if x<f.position.x-.016 or x>f.end.x+.016 or z<f.position.z-.016 or z>f.end.z+.016:continue
+						found=true
+						break
+					if not found:
+						ok=false
+						break
+				if not ok:
+					print("WEAVE ",id," ",row.id," ",row.slot," ",a)
+					warnings+=1
+				weave_checks+=1
