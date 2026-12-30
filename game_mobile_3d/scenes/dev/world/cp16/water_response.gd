@@ -1,8 +1,8 @@
 extends RefCounted
 ## Optional CP16 water response on the existing terrain materials.
 ## No replacement shader, reflection viewport or changes to light ownership.
-const PARAMETERS = [&"cp16_water", &"cp16_falls", &"cp16_current", &"cp16_stream_shade",
-		&"cp16_stream_count", &"cp16_mouth_bounds", &"cp16_mouths", &"cp16_riffles",
+const PARAMETERS = [&"cp16_water", &"cp16_falls", &"cp16_current", &"cp16_stream_shade", &"cp16_ripples",
+		&"cp16_stream_count", &"cp16_mouth_bounds", &"cp16_mouths", &"cp16_riffles", &"cp16_sluices",
 		&"cp16_span", &"cp16_axis", &"cp16_head", &"cp16_guide"]
 # Endpoints and half extents of the two landings in cp14/landmarks.gd.
 const LANDINGS = {Vector2(-289., 393.): Vector2(3.4, 1.305),
@@ -21,10 +21,11 @@ const DIRECTIONS := [Vector2i.LEFT,Vector2i.RIGHT,Vector2i.UP,Vector2i.DOWN]
 const RUN_LIMIT := 8
 var _mouths := PackedVector4Array()
 var _riffles := PackedVector4Array()
+var _sluices := PackedVector4Array()
 var _stream_count := Vector2i.ZERO
 var _mouth_bounds := Vector4.ZERO
 
-func _trace(v) -> void:
+func _trace(v, rollers:bool) -> void:
 	var cells:PackedByteArray = v.land
 	var water:PackedFloat32Array = v.water_height
 	var size:Vector2i = v.span
@@ -33,6 +34,7 @@ func _trace(v) -> void:
 	var offsets := [-3,3,-3*size.x,3*size.x]
 	var runs := [{},{}]
 	var falls := {}
+	var headings := {}
 	var at := cells.find(4)
 	while at>=0:
 		if at%3==0 and cells[at+1]>0 and cells[at+1]<128:
@@ -51,9 +53,15 @@ func _trace(v) -> void:
 					var end := Vector2i(x,z)+origin+side.max(Vector2i.ZERO)+axis
 					edges[end]=edges.get(end-axis,end-axis)
 					edges.erase(end-axis)
-				elif crest and cells[next+1]>>6==2 and is_equal_approx(water[id]-water[next/3],.5):
+				elif crest and cells[next+1]>>6==2:
+					var drop := water[id]-water[next/3]
+					if not is_equal_approx(drop,.5) and not (rollers and is_equal_approx(drop,1.)):continue
 					# Doubled coordinates identify edge midpoints exactly.
-					falls[2*(Vector2i(x,z)+origin)+Vector2i.ONE+side]=water[id]
+					var mid_edge := 2*(Vector2i(x,z)+origin)+Vector2i.ONE+side
+					falls[mid_edge]=Vector2(water[id],drop)
+					if rollers:
+						var angle := (float(cells[at+1]&63)-1.)*(TAU/62.)-PI
+						headings[mid_edge]=Vector2.from_angle(angle)
 		at=cells.find(4,at+1)
 	var lo := Vector2.INF
 	var hi := -Vector2.INF
@@ -66,18 +74,20 @@ func _trace(v) -> void:
 			lo=lo.min(Vector2(start))
 			hi=hi.max(Vector2(end))
 	if not _mouths.is_empty():_mouth_bounds=Vector4(lo.x,lo.y,hi.x,hi.y)
-	# Link short falls through shared corners. Only the lower half-block
-	# shelves receive the softer broken crest, even inside a tall cascade.
+	# Link only edges that share both levels. Average their flow vectors
+	# to keep foam aligned with the stream around each corner.
 	for seed:Vector2i in falls.keys():
 		if not falls.has(seed):continue
-		var level:float=falls[seed]
+		var level:Vector2=falls[seed]
 		falls.erase(seed)
 		var chain:Array[Vector2i]=[seed]
 		var total:=Vector2.ZERO
+		var heading:=Vector2.ZERO
 		var i:=0
 		while i<chain.size():
 			var here:=chain[i]
 			total+=Vector2(here)*.5
+			if rollers:heading+=headings[here]
 			i+=1
 			for d:Vector2i in DIRECTIONS:
 				for adj:Vector2i in [here+2*d,here+d+Vector2i(d.y,-d.x)]:
@@ -87,12 +97,16 @@ func _trace(v) -> void:
 		var middle:=total/float(chain.size())
 		var radius:=0.
 		for q in chain:radius=maxf(radius,middle.distance_to(Vector2(q)*.5))
-		_riffles.append(Vector4(middle.x,middle.y,(radius+2.)*(radius+2.),level))
+		_riffles.append(Vector4(middle.x,middle.y,(radius+2.)*(radius+2.),level.x))
+		if rollers:
+			heading=heading.normalized()
+			_sluices.append(Vector4(heading.x,heading.y,level.y,0.))
 	# Leave a different survey on its original treatment if it cannot fit.
 	_stream_count=Vector2i(_mouths.size() if _mouths.size()<=RUN_LIMIT else 0,
 			_riffles.size() if _riffles.size()<=RUN_LIMIT else 0)
 	_mouths.resize(RUN_LIMIT)
 	_riffles.resize(RUN_LIMIT)
+	if rollers:_sluices.resize(RUN_LIMIT)
 
 func bind(w) -> void:
 	clear()
@@ -116,12 +130,27 @@ func bind(w) -> void:
 		_crossings.append([Vector4(center.x,center.y,row[4]*.5,run*.5),
 			Vector4(axis.x,axis.y,row[5]+.021,pitch),LANDINGS.get(end,Vector2.ZERO)])
 
+# set_enabled is scoped to the CP16 water group in Ref and Mobile.
+# Preserve the two previous visual trials and an explicit pre-trial control.
+func _ripple_mode(args:PackedStringArray) -> int:
+	if "cp16-rollers-off" in args:return 0
+	var trial := 0
+	if "cp16-ripples" in args or "cp16-ripples-falls" in args:trial |= 1
+	if "cp16-ripples" in args or "cp16-ripples-shade" in args:trial |= 2
+	if "cp16-rollers" in args:return 6
+	if "cp16-rollers-falls" in args:return 4 | (trial & 2)
+	if trial!=0:return trial
+	# The earlier live bank probe does not supply baked edge distances.
+	if "live_lips" in args or "old_stream" in args or "soil_flags" in args:return 2
+	return 14
+
 func set_enabled(on: bool) -> void:
 	if on == (not _original.is_empty()):
 		return
 	if on:
 		var stream:bool = _world.compact and "--cp16-stream46" not in _world.args and "--cp16-old-current" not in _world.args
-		if stream and _mouths.is_empty():_trace(_world.valley)
+		var ripples := _ripple_mode(_world.args) if stream else 0
+		if stream and _mouths.is_empty():_trace(_world.valley,(ripples&4)!=0)
 		for mat in _materials:
 			_original[mat] = {}
 			for key in PARAMETERS:
@@ -130,10 +159,12 @@ func set_enabled(on: bool) -> void:
 			mat.set_shader_parameter(&"cp16_falls",_world.compact and "--cp16-dryfall" not in _world.args)
 			mat.set_shader_parameter(&"cp16_current",_world.compact and "--cp16-old-current" not in _world.args)
 			mat.set_shader_parameter(&"cp16_stream_shade",_world.compact and "--cp16-reed44" not in _world.args)
+			mat.set_shader_parameter(&"cp16_ripples",ripples)
 			if stream:
 				mat.set_shader_parameter(&"cp16_mouth_bounds",_mouth_bounds)
 				mat.set_shader_parameter(&"cp16_mouths",_mouths)
 				mat.set_shader_parameter(&"cp16_riffles",_riffles)
+				if (ripples&4)!=0:mat.set_shader_parameter(&"cp16_sluices",_sluices)
 			mat.set_shader_parameter(&"cp16_stream_count",_stream_count if stream else Vector2i.ZERO)
 		frame(_world)
 	else:
@@ -185,6 +216,7 @@ func clear() -> void:
 	set_enabled(false)
 	_mouths.clear()
 	_riffles.clear()
+	_sluices.clear()
 	_stream_count=Vector2i.ZERO
 	_mouth_bounds=Vector4.ZERO
 	_materials.clear()
