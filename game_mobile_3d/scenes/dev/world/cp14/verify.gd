@@ -51,6 +51,19 @@ func check():
 				var pair=word.split(",")
 				path.append(Vector2(float(pair[0])-600.,float(pair[1])-450.))
 			await follow(route[0],path)
+	if "survey" in OS.get_cmdline_user_args():
+		# CP16 corrections. Start in the street and walk around the
+		# fenced stock yard, into the mill and up each asphalt grade.
+		for route in [["Stock",8],["Freight",0]]:
+			var path=[]
+			for point in w.valley.layout.roads.gravel[route[1]].points:
+				path.append(Vector2(point[0]-600.,point[1]-450.))
+			await follow(route[0],path)
+		await follow("Briar", [Vector2(-502,0),Vector2(-502,-171)])
+		await follow("North", [Vector2(-56,-140),Vector2(-56,-442)])
+		await follow("Slate", [Vector2(504,0),Vector2(504,-186)])
+		await follow("Branch", [Vector2(-300,-139),Vector2(-300,-165)])
+		await follow("South", [Vector2(-56,142),Vector2(-56,440)])
 	for b in w.valley.survey.bridges:
 		var a=Vector2(b[0],b[1])
 		var end=Vector2(b[2],b[3])
