@@ -9,3 +9,4 @@ schema_version = 1
 climate = ExtResource("2_climate")
 shadow_softness = 0.88
 haze = 0.88
+fade_start = 0.93
