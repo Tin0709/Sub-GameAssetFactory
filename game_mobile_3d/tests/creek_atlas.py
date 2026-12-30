@@ -14,7 +14,7 @@ def render(root):
             tile=polygon(int(key[4:])-32//s, int(key[1:3])-40//s,s)
             poly=[[round(p+600,3),round(q+450,3)] for p,q in tile]
             state,comment,_=marks.get(key,('shot' if (root/group/f'{key}.jpg').exists() else 'todo','',''))
-            angles=[view for view in ('back','night','outbreak','dawn') if (root/view/f'{key}.jpg').exists()]
+            angles=[view for view in ('back','night','outbreak','dawn','span') if (root/view/f'{key}.jpg').exists()]
             entries.append([key,round(x,1),round(z,1),poly,state,comment,(root/'after'/f'{key}.jpg').exists(),angles])
     js=json.dumps(entries,ensure_ascii=False,separators=(',',':')).replace('<','\\u003c')
     (root/'Creek.html').write_text(PAGE.replace('/* DATA */',js),encoding='utf8')
@@ -81,7 +81,7 @@ function show(n){
  $("photos").append(label,link);link.append(im)}
  if(after)photo("after","Sau chỉnh sửa");
  if(s!="todo")photo(key[0],after?"Trước chỉnh sửa":"");
- const variants={back:"Góc đối diện",night:"21:00 · 1996",dawn:"06:30 · 1996",outbreak:"15:30 · Sau dịch"};
+ const variants={span:"Nhìn ngang dưới thành cầu",back:"Góc đối diện",night:"21:00 · 1996",dawn:"06:30 · 1996",outbreak:"15:30 · Sau dịch"};
  for(const angle of angles)photo(angle,variants[angle]);
  history.replaceState(null,"","#"+key);
 }

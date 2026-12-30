@@ -86,6 +86,15 @@ func capture(item):
 	elif view == "back":
 		var reverse=Basis(Vector3.UP,w.street.FIXED_ANGLE+PI)*Basis(Vector3.RIGHT,-1.06)
 		pose=Transform3D(reverse,origin+reverse.z*45.*scale)
+	elif view == "span":
+		# Side view below the railing. Slot 4 selects the surveyed span.
+		var b=v.survey.bridges[int(item[4])]
+		var along=Vector3(b[2]-b[0],0,b[3]-b[1]).normalized()
+		var under=Vector3(center.x,b[5]-.65,center.y)
+		var eye=under+along.cross(Vector3.UP)*(b[4]*.5+10.)+along*4.
+		var level=v.water_height[v.index(eye.x,eye.z)]
+		eye.y=maxf(b[5]-.94,(v.ground(eye.x,eye.z) if is_nan(level) else level)+.36)
+		pose=Transform3D(Basis.IDENTITY,eye).looking_at(under,Vector3.UP)
 	adjust=true
 	await wait_for(7)
 	await RenderingServer.frame_post_draw
