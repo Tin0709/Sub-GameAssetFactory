@@ -300,7 +300,9 @@ pad(box(910,287,23,5),0.,9.)
 # bank into Clinic Green. Previously a 3 m sheer cut bounded the lot.
 pad(box(219,308,17,19),3.,19.)
 # Keep the two wheels at equal height on the Church Hill return.
-grade('gravel',5,[0.,0.,1.5,3.,0.],6)
+grade('gravel',5,[0.,0.,0.,1.5,3.,0.,0.],6)
+# Ease back to the level datum before meeting the main road shoulder.
+pad(box(617,311,68,6),0.,4.)
 height=np.where(np.isfinite(supports),supports,height)
 covered=np.isfinite(deck)
 height=np.where(covered&~np.isfinite(supports),np.minimum(height,deck-.5),height)
