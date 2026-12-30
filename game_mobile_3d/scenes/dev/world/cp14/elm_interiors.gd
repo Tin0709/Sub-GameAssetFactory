@@ -16,6 +16,20 @@ static func set_table(k):
 	match k.address:
 		"Elm-0":k.frame.origin=Vector3(3.344,0,2.998)
 		"Elm-3":k.frame.origin=Vector3(4.253,0,-1.713)
+		"Elm-5":k.frame.origin=Vector3(3.559,0,-1.721)
+		"Elm-8":k.frame.origin=Vector3(3.36,0,-1.486)
+
+static func fit(k):
+	if not enabled():return
+	var prev=k.frame
+	var layer=k.layer
+	k.layer="decor"
+	match k.address:
+		"Elm-0":_ellis(k)
+		"Elm-1":_wells(k)
+		"Elm-2":_pearce(k)
+		"Elm-3":_sloan(k)
+		"Elm-4":_gibson(k)
 	k.frame=prev
 	k.layer=layer
 
