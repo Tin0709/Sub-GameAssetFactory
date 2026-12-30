@@ -31,8 +31,12 @@ func exercise(use_actions: bool, short_lock: bool):
 	rocket.setup(group, lab.get_node("CombatAudio"), lab.camera)
 	var base: Vector3 = lab.player.global_position
 	var actors := []
-	for i in 18:
-		var dir := Vector3.RIGHT.rotated(Vector3.UP, TAU*i/18.0)
+	var distances := [2.35,2.40,2.45,2.50,2.55,2.59]
+	if short_lock:
+		distances = [2.21,2.22,2.23,2.24,2.25,2.27,2.29,2.30,2.33]
+	var count := distances.size() * 3
+	for i in count:
+		var dir := Vector3.RIGHT.rotated(Vector3.UP, TAU*i/count)
 		group._spawn_at(base+dir*10.0, base, lab.player, lab.get_node("CombatEffects"), true, i%3==1, i%3==2)
 		var actor = group.get_child(-1)
 		actor._play_loop(actor.IDLE)
@@ -50,9 +54,7 @@ func exercise(use_actions: bool, short_lock: bool):
 			failures.append("no pursuit %d" % i)
 		var along := motion.normalized()
 		var radial := -along
-		var distance: float = [2.35,2.40,2.45,2.50,2.55,2.59][i / 3]
-		if short_lock:
-			distance = [2.23,2.25,2.27,2.29,2.30,2.33][i / 3]
+		var distance: float = distances[i / 3]
 		var gait: StringName = a.animation.current_animation
 		rocket.start = base
 		rocket.serial = 100000000 + i
@@ -64,7 +66,8 @@ func exercise(use_actions: bool, short_lock: bool):
 			"previous":0.0, "peak":0.0, "phase":a.animation.current_animation_position, "held":0})
 		if a.animation.current_animation != gait or gait not in a.WALK_STEP_NOTIFIES:
 			failures.append("gait %d %s %s" % [i,gait,a.animation.current_animation])
-		if a._hit_index != 1 or a.health != (98 if short_lock else 99):
+		var damage := maxi(1, roundi(32.0 * (1.0 - smoothstep(0.0, Rocket.R, distance))))
+		if a._hit_index != 1 or a.health != 100 - damage:
 			failures.append("contact %d" % i)
 	for tick in 24:
 		await physics_frame
