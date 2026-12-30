@@ -302,7 +302,7 @@ pad(box(219,308,17,19),3.,19.)
 # Keep the two wheels at equal height on the Church Hill return.
 grade('gravel',5,[0.,0.,0.,1.5,3.,0.,0.],6)
 # Ease back to the level datum before meeting the main road shoulder.
-pad(box(617,311,68,6),0.,4.)
+pad(box(617,313,68,6),0.,2.)
 height=np.where(np.isfinite(supports),supports,height)
 covered=np.isfinite(deck)
 height=np.where(covered&~np.isfinite(supports),np.minimum(height,deck-.5),height)
@@ -365,8 +365,12 @@ for l,r,a,b in [(114,176,215,226),(114,121,225,259),(114,176,257,275),(143,147,2
                 (102,131,307,351),(127,152,303,320)]:
     apron=(x>=l)&(x<r)&(z>=a)&(z<b)&~asphalt
     material[apron]=11
+# Shift change: the north canopy faces the repair shop. The east
+# exit leads down to the clinic footpath behind the canteen.
+for line in [[(214,269),(214,286)],[(224,302),(228,302),(228,325)]]:
+    fill(material,LineString(line).buffer(1.02,join_style=2),11)
 # The service road ends at the shift-house path in a truck turnaround.
-material[box(184,330,12,5)<=0.]=11
+material[(box(184,330,12,5)<=0.)&~asphalt]=11
 material[box(184,330,10,4)<=0.]=12
 # Keep the clinic pedestrian loop, ambulance access and tree sight lines clear.
 for l,r,a,b in [(235,292,382,387),(235,243,386,421),(285,292,386,421),
