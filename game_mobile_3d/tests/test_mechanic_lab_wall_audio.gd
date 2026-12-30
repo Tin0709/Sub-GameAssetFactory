@@ -277,6 +277,10 @@ func run() -> void:
 			check(count == 20 and audio._space_current.playing, "Slate full magazine and final tail")
 		check(count > 0 and returns.size() == 2 * count, label + " two faces per live shot")
 		check(audio.reflections._voices.size() == 4, label + " bounded pool")
+		var last_tail = audio._space_current
+		check(last_tail.playing, label + " final tail in corner")
+		lab._select_weapon(lab.Weapon.SABRE)
+		check(last_tail.playing, label + " final tail survives equipment change")
 	AudioServer.remove_bus(probe)
 	# A low obstacle blocks the near side of the ray, but has no face at ear height.
 	var walls: Array[AABB] = [AABB(Vector3(-3,0,-4), Vector3(6,3,1)),

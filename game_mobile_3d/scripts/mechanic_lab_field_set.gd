@@ -7,6 +7,16 @@ const SOUND_PREFIX := "rifle_"
 # Local, level-matched renders of the existing cues. Trim splits the difference
 # between single and repeated playback in the PESTBOUND B listening test.
 const SHOT_MIX := {
+	"Flint": {
+		"onset": "570dd9d849c542251c2bb39276c0624b5ef0d3738de2edb2d8a266430cd9be0c",
+		"space": "379f11a14c34b2dd9347efe8eaf44575d1ad1d71708a86ea33cae00f442f3a89",
+		"trim_db": 4.0,
+	},
+	"Birch": {
+		"onset": "fb9532b4490c35bb75a4473aa755dbf91e87c1fc96d089f09322ea50da4d5736",
+		"space": "590d4a406aa62c7633471bc454334a327523bd46a9361475ae5828c65229fb7d",
+		"trim_db": 4.0,
+	},
 	"Copper": {
 		"sha256": "ebbf7808795c0e022565716c94a061dde31daa6776abaad4dc16c5302e2985ba",
 		"onset": "51a27a1031de14fb21b9d2f529a19d55bd48831eb5244f405fce1298612243d5",
@@ -86,7 +96,7 @@ func _shot_mix(label: String) -> AudioStreamWAV:
 				stream.set_meta(&"lab_space", space)
 				Reflections.prepare(stream)
 				_prepare_burst(stream, space, mix.get("burst_pad", BURST_PAD))
-	# Slate falls back directly to its verified Ogg if either stem is absent.
+	# Only older mixes have a combined WAV. Others fall back to the verified Ogg.
 	if stream == null and mix.has("sha256"):
 		var file := Source.verified_path(_folder, base + ".wav", mix.sha256)
 		if not file.is_empty():

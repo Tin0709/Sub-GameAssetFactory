@@ -9,6 +9,11 @@ const POINT := Vector3.FORWARD * 2.0
 
 var failures: Array[String] = []
 
+# Exercise the original Ogg path without moving any local media.
+class StockField extends Field:
+	func _shot_mix(_label: String) -> AudioStreamWAV:
+		return null
+
 func _initialize() -> void:
 	run.call_deferred()
 
@@ -133,8 +138,12 @@ func run() -> void:
 		audio.reset()
 		var source: AudioStream = audio._groups[group][0]
 		var has_tail := source.has_meta(&"lab_space")
-		check(has_tail == (label in ["Copper", "Moss", "Slate"]), label + " tail selection")
-		if not has_tail:
+		check(has_tail, label + " tail selection")
+		if label in ["Flint", "Birch"]:
+			var stock := StockField.new()
+			var mixed: Array = audio._groups[group]
+			check(stock.load_catalog(field._folder) and stock.load_sounds(label, audio)
+				and audio._groups[group][0] is AudioStreamOggVorbis, label + " combined fallback")
 			for i in Sound.VOICES_PER_POOL:
 				check(audio._play_weapon_cue(group, POINT, -11, Sound.WeaponCue.LAUNCH), label + " stacked shot")
 			audio.clear_weapon_cues(true)
@@ -143,19 +152,22 @@ func run() -> void:
 				check(audio._play_weapon_cue(Field.sound_group("Copper", "shoot"), POINT, -11, Sound.WeaponCue.LAUNCH), label + " new launch takes priority")
 			check(not audio._voice_groups.has(group), label + " tail released under pressure")
 			audio.reset()
+			audio._groups[group] = mixed
+		if not has_tail:
 			continue
 		await check_catch_up(audio, meter, group)
 		# Exercise the fastest supported cadence, including Slate auto.
 		var profile: Dictionary = field.profiles[label]
 		var rate := float(profile.burst.bpm if label == "Moss" else profile.rpm)
-		var gap := roundi(3600.0 / rate)
+		var interval := maxf(60.0 / rate, profile.get("incremental", {}).get("bolt_time", 0.0))
+		var gap := roundi(Engine.physics_ticks_per_second * interval)
 		var tail: AudioStreamWAV = source.get_meta(&"lab_space")
-		check(float(tail.get_meta(&"lab_release_seconds", 0.070)) < 60.0 / rate,
+		check(float(tail.get_meta(&"lab_release_seconds", 0.070)) < interval,
 			label + " release fits before voice reuse")
 		var hit := Field.sound_group(label, "flesh_hit")
 		audio.reset()
 		var last_shot_usec := 0
-		for i in (20 if label == "Slate" else 8):
+		for i in int({"Slate": 20, "Flint": 5, "Birch": 10}.get(label, 8)):
 			last_shot_usec = Time.get_ticks_usec()
 			var old := audio._space_current
 			check(audio._play_weapon_cue(group, POINT, -11, Sound.WeaponCue.LAUNCH), label + " onset")
