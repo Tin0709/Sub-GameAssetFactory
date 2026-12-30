@@ -14,7 +14,8 @@ def render(root):
             tile=polygon(int(key[4:])-32//s, int(key[1:3])-40//s,s)
             poly=[[round(p+600,3),round(q+450,3)] for p,q in tile]
             state,comment,_=marks.get(key,('shot' if (root/group/f'{key}.jpg').exists() else 'todo','',''))
-            entries.append([key,round(x,1),round(z,1),poly,state,comment,(root/'after'/f'{key}.jpg').exists()])
+            angles=[view for view in ('back','night','outbreak','dawn') if (root/view/f'{key}.jpg').exists()]
+            entries.append([key,round(x,1),round(z,1),poly,state,comment,(root/'after'/f'{key}.jpg').exists(),angles])
     js=json.dumps(entries,ensure_ascii=False,separators=(',',':')).replace('<','\\u003c')
     (root/'Creek.html').write_text(PAGE.replace('/* DATA */',js),encoding='utf8')
 
@@ -44,7 +45,7 @@ aside{min-width:0}aside a{display:block;background:none;padding:0;margin-top:10p
 <input id="find" aria-label="Tìm mã ô" placeholder="A35_27"><button id="locate">Tìm</button>
 <button id="open">Cần xem lại</button><button id="edits">Đã sửa</button></nav>
 <div class="info"><h2 id="code"></h2><span id="where"></span></div>
-<p id="estimate"></p><p id="reason"></p><div id="photos"></div></aside></section></main>
+<p id="estimate"></p><p id="reason"></p><nav id="nearby"></nav><div id="photos"></div></aside></section></main>
 <script>
 const all=/* DATA */, $=s=>document.getElementById(s);
 const labels={todo:"Chưa chụp",shot:"Đã chụp",seen:"Đã xem",check:"Kiểm tra thêm",fix:"Cần sửa",verified:"Xác minh sau sửa",cleared:"Đã đối chiếu"};
@@ -60,7 +61,16 @@ function build(g){
 }
 function show(n){
  current=(n+data.length)%data.length;
- const [key,x,z,poly,s,note,after]=data[current];
+ const [key,x,z,poly,s,note,after,angles]=data[current];
+ const row=+key.slice(1,3),col=+key.slice(4), related=$("nearby");
+ related.replaceChildren(key[0]=="A"?"Xem ô lớn ":"Xem ô nhỏ ");
+ function linkCell(g,r,c){
+   const id=g+String(r).padStart(2,"0")+"_"+String(c).padStart(2,"0");
+   if(!all.some(e=>e[0]===id))return;
+   const b=document.createElement("button");b.textContent=id;b.onclick=()=>go(id);related.append(b);
+ }
+ if(key[0]==="A")linkCell("B",row>>1,col>>1);
+ else for(let i=0;i<4;i++)linkCell("A",row*2+(i>>1),col*2+(i%2));
  document.querySelectorAll("polygon.active").forEach(p=>p.classList.remove("active"));
  let node=$(key);node.classList.add("active");$("layer").append(node);
  $("code").textContent=key;$("where").textContent="X "+x+" m　 Z "+z+" m　·　"+labels[s];
@@ -71,6 +81,8 @@ function show(n){
  $("photos").append(label,link);link.append(im)}
  if(after)photo("after","Sau chỉnh sửa");
  if(s!="todo")photo(key[0],after?"Trước chỉnh sửa":"");
+ const variants={back:"Góc đối diện",night:"21:00 · 1996",dawn:"06:30 · 1996",outbreak:"15:30 · Sau dịch"};
+ for(const angle of angles)photo(angle,variants[angle]);
  history.replaceState(null,"","#"+key);
 }
 function go(key){let id=all.find(e=>e[0]==key);if(!id)return;$("find").value="";
@@ -83,7 +95,7 @@ $("locate").onclick=()=>go($("find").value.trim().toUpperCase());$("find").oncha
 $("open").onclick=()=>skip(["check","fix"]);$("edits").onclick=()=>skip(["verified"]);
 $("opacity").onclick=()=>{let hide=$("layer").style.display!="none";$("layer").style.display=hide?"none":"";$("opacity").textContent=hide?"Hiện lưới":"Ẩn lưới"};
 document.onkeydown=e=>{if(e.target.tagName=="INPUT")return;if(e.key=="ArrowRight")show(current+1);if(e.key=="ArrowLeft")show(current-1)};
-go(location.hash.slice(1));if(!data.length)go("A35_27")
+go(location.hash.slice(1));if(!data.length)go("A31_35")
 </script></html>"""
 
 
