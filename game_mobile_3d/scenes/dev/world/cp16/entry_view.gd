@@ -19,6 +19,19 @@ var _fronts:Dictionary={}
 var _aperture:=0
 var _turbine
 var _hall_pane:=0
+var _door_study:=0
+var _edges:Dictionary={}
+# Left/right ends, overhang and trim height in the builder's local frame.
+# The loading shed has no door leaf. Its standing seam roof spans three bays.
+const FRONT_EDGES:={
+	"SF-12":Vector4(-7.67,7.67,.56,4.27),
+	"Mill-Y":Vector4(-10.96,-4.24,2.24,2.97),
+	"Mill-L":Vector4(-4.46,4.46,2.44,3.54),
+	"SV-A":Vector4(-3.6,3.6,2.84,3.49),
+	"Farm-S":Vector4(-3.92,3.92,1.47,3.29),
+	"SF-04":Vector4(-16.02,7.5,2.91,3.39),
+	"SF-02":Vector4(-5.68,5.68,2.58,2.80)
+}
 const CANOPIES:={
 	# Half span, extent of the letter board, lowest trim.
 	"Mill-M":Vector3(4.83,4.80,2.59),
@@ -41,6 +54,14 @@ func bind(w) -> void:
 		if "cp16-bay%d"%trial in w.args:
 			_aperture=trial
 			_hall_pane=0
+	if _aperture==18 and _hall_pane==1 and "cp16-early-roof" not in w.args:
+		for trial in [1,2]:
+			if "cp16-door-study-%d"%trial in w.args:_door_study=trial
+		# The existing hall switch belongs only to SV-T. Reuse its normal
+		# on/off and teardown path. Keep the original pane on demand.
+		if "cp16-glass-0" not in w.args and "cp16-bay21" not in w.args:_hall_pane=5
+		for trial in [1,2,3,4]:
+			if "cp16-glass-%d"%trial in w.args:_hall_pane=2+trial
 	var houses=w.street.plan.settlement.at
 	for b in w.valley.layout.buildings:
 		# Custom tower and the two original stores own their view transitions.
@@ -58,6 +79,11 @@ func bind(w) -> void:
 			_fronts[u]=depth
 			if u is TwoFloors:porch=0.
 		if _hall_pane and b.id=="SV-T":_turbine=u
+		if _door_study:
+			if FRONT_EDGES.has(b.id):_edges[u]=FRONT_EDGES[b.id]
+			elif u is House and not u is TwoFloors and b.id in House.LOTS:
+				var deck:Array=u.spec[6]
+				_edges[u]=Vector4(-deck[0]-.28,deck[1]+.28,deck[2]+.25,2.81)
 		var site:=[u,depth,half_span,hall,porch]
 		var margin:=HALL_REACH if hall else REACH
 		var a:Vector3=u.to_global(Vector3(-half_span-margin,0.,-depth-margin))
@@ -72,6 +98,29 @@ func bind(w) -> void:
 
 func _page(at:Vector3) -> Vector2i:
 	return Vector2i(floori(at.x/PAGE),floori(at.z/PAGE))
+
+static func _on_plane(point:Vector3,feet:Vector3,perspective:bool) -> Vector2:
+	var scale:=feet.z/minf(-.01,point.z) if perspective else 1.
+	return Vector2(point.x*scale-feet.x,point.y*scale-feet.y)
+
+func _edge_projection(u,foot:Vector3,gap:float,axes:Basis,start:Vector3,perspective:bool) -> Vector3:
+	# Project the *line* along the lip onto the plane through the feet.
+	# The shortest exit is perpendicular to that line in the image.
+	var lip:Vector4=_edges[u]
+	var id:String=u.get_meta("cp14_id","")
+	var main:=Vector2(.51,3.16)
+	if id=="Mill-Y":main=Vector2(.65,4.48)
+	elif id=="SV-A":main=Vector2(.22,4.39)
+	elif id=="SF-04":main=Vector2(3.43,4.82)
+	var ray_x:=foot.x+axes.x.z*(lip.w-foot.y)/maxf(.2,axes.y.z)
+	var margin:=minf(ray_x-lip.x,lip.y-ray_x)
+	var trim:=main.lerp(Vector2(lip.z,lip.w),smoothstep(-.84,.44,margin))
+	var point:=start+axes.z*(trim.x-gap)+axes.y*(trim.y-foot.y)
+	var edge:=_on_plane(point,start,perspective)
+	var tangent:=_on_plane(point+axes.x,start,perspective)-edge
+	var normal:=tangent.orthogonal().normalized()
+	if normal.dot(Vector2(axes.z.x,axes.z.y))<0.:normal=-normal
+	return Vector3(normal.x,normal.y,edge.dot(normal))
 
 func _hall_crossing(foot:Vector3,eye:Vector3,width:float,depth:float) -> float:
 	# Clip the sightline to the four walls. A rear approach can still
@@ -175,14 +224,28 @@ func frame(w) -> void:
 			var walk:=1.-smoothstep(porch+.68,porch+2.85,gap)
 			covered=maxf(covered,.62*far_side*walk)
 			reach=maxf(reach,far_side*walk*2.6)
+		var study_lens:=0
+		if _door_study and front and gap>0. and side_gap<0. and projected.z<-.05 and _edges.has(u):
+			# A reverse view can hide the pavement even when the doorway
+			# is off to one side. Keep the ground-level posts and vehicles.
+			var axes:Basis=view.basis*u.global_basis
+			var lip:=_edge_projection(u,foot,gap,axes,start,camera.projection==Camera3D.PROJECTION_PERSPECTIVE)
+			var shade:=smoothstep(-.5,.88,lip.z)
+			var cross:=across*smoothstep(.0,.82,-side_gap)*smoothstep(.0,.52,gap)
+			out=out.lerp(Vector2(lip.x,lip.y),cross).normalized()
+			# The material stretches the opening by 1.48 in this plane.
+			reach=lerpf(reach,clampf((lip.z+.28)/1.48,0.,2.48),cross)
+			covered=lerpf(covered,shade*.92,cross)
+			study_lens=11 if _door_study==1 else 10
 		var eave:=Vector4(out.x,out.y,reach,hold)
 		var a:=Vector4(start.x,start.y,start.z,depth)
 		var z:=Vector4(foot.x,covered,foot.z,amount*(1.-across) if front else 0.)
-		_publish(u,a,z,eave,amount,hall,old)
+		_publish(u,a,z,eave,amount,hall,old,study_lens)
 	for u in old:_restore(u)
 
-func _publish(u,a:Vector4,z:Vector4,eave:Vector4,amount:float,hall:bool,old:Dictionary) -> void:
+func _publish(u,a:Vector4,z:Vector4,eave:Vector4,amount:float,hall:bool,old:Dictionary,study_lens:int) -> void:
 	var state:=[a,z,eave,amount]
+	if _door_study:state.append(study_lens)
 	if not old.has(u) or old[u]!=state:
 		u.param(START,a)
 		u.param(END,z)
@@ -191,7 +254,7 @@ func _publish(u,a:Vector4,z:Vector4,eave:Vector4,amount:float,hall:bool,old:Dict
 		if lens>=5:
 			if _bays.has(u):lens=18 if _aperture==18 else 5
 			elif not u is House or lens==5 or u.upper!=null:lens=2
-		if _aperture:u.param("cp16_bay",lens)
+		if _aperture:u.param("cp16_bay",study_lens if study_lens else lens)
 		if _aperture>=3 and _bays.has(u):
 			var span:Vector3=_bays[u]
 			var gap:=z.z-a.w
@@ -243,6 +306,8 @@ func _release() -> void:
 
 func clear() -> void:
 	set_enabled(false)
+	_door_study=0
+	_edges.clear()
 	_turbine=null
 	_fronts.clear()
 	_bays.clear()

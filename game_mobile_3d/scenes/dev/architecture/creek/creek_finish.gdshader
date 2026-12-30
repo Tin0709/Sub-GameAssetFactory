@@ -44,6 +44,7 @@ uniform int cp16_bay=0;
 uniform vec4 cp16_canopy=vec4(0.);
 uniform float cp16_outer=0.;
 // SV-T rear windows only. Zero keeps the original industrial cutaway.
+// 3 and 4 retain the steel outside the figure or open by panes.
 uniform int cp16_hall_pane=0;
 // Optional half-extents inside the workshop cladding, in store space.
 uniform vec2 bay_inner=vec2(0.);
@@ -185,6 +186,22 @@ void vertex(){
 	}
 	bevel=float(max(face.x,max(face.y,face.z))<.98);
 }
+// Match station_hall._elevation and _grid. Test the farther adjacent
+// pane at a shared rail, so the perimeter survives and the opening ends
+// at the next real crossbar. Only the internal steel spans are removed.
+float cp16_open_panes(vec2 point,vec2 aim){
+	float module_width=56./9.;
+	float clear_span=module_width-.83;
+	float middle=round(point.x/module_width)*module_width;
+	bool doorway=abs(middle)<.01;
+	float bottom=doorway?6.68:2.69;
+	vec2 corner=vec2(middle-.5*clear_span,bottom);
+	vec2 spacing=vec2(clear_span/5.,(17.276-bottom)/(doorway?6.:8.));
+	vec2 beyond=point+sign(point-aim)*.101;
+	vec2 centre=corner+(floor((beyond-corner)/spacing)+.5)*spacing;
+	vec2 pane_margin=abs(centre-aim)-vec2(1.50,2.04);
+	return 1.-smoothstep(-.15,.25,max(pane_margin.x,pane_margin.y));
+}
 float occ(vec3 a){
 	vec3 uv=(a+vec3(24.,1.,20.))/vec3(48.,12.,48.);
 	if(tenant>=5){
@@ -210,6 +227,7 @@ void fragment(){
 		bool trestle=cp16_stair_sight.w>0. && cutaway;
 		bool turbine_wall=cp16_hall_pane>0 && cp16_entry_eave.z<0. &&
 			cp16_entry_end.z < -cp16_entry_start.w && spec.w<2. && abs(p.z+cp16_entry_start.w)<1.17;
+		float rail_clearance=0.;
 		// Tall process halls have an entire second facade between the
 		// operator and Jade. Retain distant walls and the real shadow caster.
 		if(!trestle && industrial_height>0. && (cutaway || reveal>.0) && p.y>walk_height+1.73){
@@ -226,6 +244,27 @@ void fragment(){
 				// and beamwork above the glazing retain their full aisle.
 				float panel=1.-smoothstep(2.86,3.99,length(VERTEX.xy*vec2(.94,1.11)));
 				aisle=mix(panel,aisle,smoothstep(11.64,17.27,p.y));
+				if(cp16_hall_pane>=3 && cutaway){
+					// From the yard, reserve the industrial aisle for cranes
+					// and the roof. The ordinary body clearance below still
+					// applies to every jamb, brick pier and passing shoulder.
+					float yard_gap=-cp16_entry_end.z-cp16_entry_start.w;
+					float close_view=smoothstep(.19,.91,-cp16_entry_eave.z)*
+						(1.-smoothstep(8.,12.,yard_gap))*(1.-smoothstep(15.66,17.27,p.y));
+					float clear_rails=0.;
+					if(cp16_hall_pane>=4 && close_view>0. && mod(spec.y,32.)==4. &&
+							p.y>2.59 && abs(p.z+cp16_entry_start.w)<.15){
+						// Intersect the actual chest-to-eye ray with the plane
+						// of the steel grid, independent of thickness and yaw.
+						vec3 eye_ray=PROJECTION_MATRIX[3][3]==0.?
+							-cp16_entry_start.xyz-.84*VIEW_MATRIX[1].xyz:vec3(0.,0.,1.);
+						vec3 local_ray=mat3(to_store)*(mat3(INV_VIEW_MATRIX)*eye_ray);
+						vec2 aim=vec2(cp16_entry_end.x,walk_height+.84)+local_ray.xy*yard_gap/max(.01,local_ray.z);
+						rail_clearance=close_view*smoothstep(.15,.41,normalize(local_ray).z);
+						clear_rails=cp16_open_panes(p.xy,aim)*rail_clearance;
+					}
+					aisle=aisle*(1.-close_view)+clear_rails;
+				}
 			}else if(cp16_entry_eave.z<0. && p.y<12.){
 				float pane=1.-smoothstep(3.56,5.22,length(VERTEX.xy));
 				aisle=mix(pane,aisle,smoothstep(7.,12.,p.y));
@@ -307,16 +346,37 @@ void fragment(){
 					}
 					// At a masonry sill continue up to the open sightline.
 					if(cp16_entry_eave.z<0. && rel.y>0.)rel.y=max(0.,rel.y-1.4*covered);
+					if(cp16_hall_pane>=5 && turbine_wall && rise<.42 && rel.z>.02){
+						// Reveal the walking surface below the boot. Work in
+						// screen axes so that the sill never hugs a single foot.
+						vec2 vertical=normalize(up.xy+vec2(0.,.00001));
+						float down=-dot(delta.xy,vertical);
+						float span=abs(dot(delta.xy,vec2(vertical.y,-vertical.x)));
+						float drop=smoothstep(.06,1.38,rel.z);
+						float verge=max(span-1.09,down-.66);
+						if(cp16_hall_pane==6){
+							// Continue the narrow strip along the projected street edge.
+							vec3 line=mat3(VIEW_MATRIX)*transpose(mat3(to_store))*vec3(1.,0.,0.);
+							float ramp=line.y*delta.x*sign(line.x)/max(.65,abs(line.x));
+							verge=max(span-1.43,down+.48*clamp(ramp,-1.,1.)-.84);
+						}
+						float open_sill=1.-smoothstep(-.13,.42,verge);
+						if(rank<drop*open_sill*smoothstep(-.64,-.08,down))discard;
+					}
+					// Keep a narrow safety cut across the figure even when a
+					// surviving rail grazes a swinging arm or a running foot.
+					rel.xy*=1.+.53*rail_clearance;
 					float width=mix(.58,1.03,high)+.17*covered-mix(.12,.19,high)*rank;
 					width*=mix(.50+.35*covered,1.,smoothstep(.14,1.16,rise));
 					if(rel.y<0.)rel.y*=mix(1.48,1.1,covered);
 					float mask=width*smoothstep(.035,.39,rel.z);
-					if(cp16_hall_pane==2 && turbine_wall && p.y<3.12){
+					if(cp16_hall_pane>=2 && turbine_wall && p.y<3.12){
 						// Widen the notch as the sill moves over the feet.
 						// Keep the masonry below the projected step intact.
 						float gap=-cp16_entry_end.z-cp16_entry_start.w;
 						float close=(1.-smoothstep(1.34,3.28,gap))*(-cp16_entry_eave.z);
 						float rim=mix(1.49,2.02,smoothstep(.14,1.51,rise))-.22*rank;
+						if(cp16_hall_pane>=3)rim=mix(.97,1.29,smoothstep(.14,1.51,rise))-.16*rank;
 						float span=close*rim*smoothstep(.035,.39,rel.z);
 						if(length(rel.xy*vec2(1.,1.74))<span)discard;
 					}
