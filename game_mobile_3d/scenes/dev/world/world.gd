@@ -822,10 +822,16 @@ func command(code):
 			if lens_id==4:
 				atlas_zoom=1.
 				move_chart(Vector2.ZERO)
+		KEY_F8:
+			if daylight and daylight.review and lens_id==0:daylight.review.toggle_panel()
+		KEY_F10:
+			if daylight and daylight.review and lens_id==0:daylight.review.matrix(0 if daylight.review.quality>=2 else 3)
 		KEY_F9:
 			if daylight and lens_id==0 and not (look and look.phase and not look.enabled):
-				daylight.enabled=not daylight.enabled
-				set_hour(lighting.minutes)
+				if daylight.review:daylight.review.choose(0 if daylight.enabled else 1,false)
+				else:
+					daylight.enabled=not daylight.enabled
+					set_hour(lighting.minutes)
 				if dock:dock.refresh()
 		KEY_F7:
 			if mode=="World" and lens_id<3:

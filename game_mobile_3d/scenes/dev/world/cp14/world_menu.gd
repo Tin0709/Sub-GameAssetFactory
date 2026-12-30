@@ -287,7 +287,10 @@ func build_tools(parent,terrain):
 		fill(decorate(w.air_menu))
 		if w.grass_panel:
 			action(air_row,KEY_F6,"Mặt đất")
-	if w.daylight:action(line(scene),KEY_F9,"Ánh sáng · CP15")
+	if w.daylight:
+		var graphics=line(scene)
+		action(graphics,KEY_F9,"Ánh sáng · CP15")
+		action(graphics,KEY_F8,"F8    So CP16")
 	var layer=line(scene)
 	action(layer,KEY_V,"Thiên nhiên")
 	action(layer,KEY_F7,"Mẫu ngô")
@@ -354,7 +357,7 @@ func ensure_map():
 
 func run(code):
 	if code in [KEY_Q,KEY_L,KEY_HOME]:ensure_map()
-	if code in [KEY_Q,KEY_L,KEY_HOME,KEY_F,KEY_C,KEY_M,KEY_J,KEY_F6,KEY_H,KEY_F7,KEY_P,KEY_R]:close()
+	if code in [KEY_Q,KEY_L,KEY_HOME,KEY_F,KEY_C,KEY_M,KEY_J,KEY_F6,KEY_H,KEY_F7,KEY_P,KEY_R,KEY_F8]:close()
 	w.command(code)
 	refresh()
 
@@ -428,9 +431,10 @@ func refresh():
 	options[KEY_F].set_pressed_no_signal(w.lens_id==2)
 	options[KEY_M].set_pressed_no_signal(w.lens_id==4)
 	if not panels[1].visible:return
+	if options.has(KEY_F8):options[KEY_F8].disabled=w.lens_id!=0
 	if options.has(KEY_F9):
 		options[KEY_F9].disabled=w.lens_id!=0 or (w.look and w.look.phase and not w.look.enabled)
-		options[KEY_F9].text="F9    ·    Ánh sáng    /    "+("B   CP15" if w.daylight.enabled else "A   Gốc")
+		options[KEY_F9].text="F9   ·   "+("CP16" if w.daylight.review and w.daylight.review.quality>=2 else ("CP15" if w.daylight.enabled else "CP14"))
 	if w.air_menu:w.air_menu.disabled=w.lens_id>=3
 	if options.has(KEY_F6):options[KEY_F6].disabled=w.lens_id>=3
 	options[KEY_F7].disabled=w.lens_id>=3 or not w.valley.flora.corn_mat

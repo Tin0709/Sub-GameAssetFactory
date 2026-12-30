@@ -156,15 +156,18 @@ func forest_active():return active
 func day_finish_active():return active
 func local_exposure_active():return active
 func player_position():return level.street.player.global_position
-func _lighting_scale(key):return row.signals[key]
+var study_light
+func _lighting_scale(key):
+	if study_light and not study_light.bloom and key==&"bloom_diffusion":return 0.
+	return row.signals[key]
 func zoom_exposure_blur_scale(size):
 	if not row.signals.has("zoom_kernel") or "fixed_kernel" in level.args:return row.signals.zoom
 	return Clock.zoom_response(row.signals.zoom_kernel,size)
 func reference_hour():return row.signals.reference_hour
-func local_exposure_mix_scale():return row.signals.local_exposure_mix_scale
+func local_exposure_mix_scale():return 0. if study_light and not study_light.exposure else row.signals.local_exposure_mix_scale
 func local_exposure_shadow_lift():return row.signals.local_exposure_shadow_lift
 func green_shadow_exposure_trim():return row.signals.green_shadow_exposure_trim
-func reference_finish_mix_scale():return row.signals.reference_finish_mix_scale
+func reference_finish_mix_scale():return 0. if study_light and not study_light.grade else row.signals.reference_finish_mix_scale
 func daylight_exposure_neighborhood_weight():return row.signals.daylight_exposure_neighborhood_weight
 func lantern_exposure_amount():return 0. if wide else row.signals.lantern_exposure_amount
 func shadow_color_detail_weight():return row.signals.shadow_color_detail_weight
@@ -172,9 +175,9 @@ func daylight_shadow_grade_weight():return row.signals.daylight_shadow_grade_wei
 func daylight_green_grade_weight():return row.signals.daylight_green_grade_weight
 func daylight_shadow_luminance():return row.signals.daylight_shadow_luminance
 func daylight_shadow_edge_contrast():return row.signals.daylight_shadow_edge_contrast
-func night_soft_bloom_weight():return row.signals.night_soft_bloom_weight
-func twilight_soft_bloom_weight():return row.signals.twilight_soft_bloom_weight
-func daylight_bloom_diffusion_weight():return row.signals.daylight_bloom_diffusion_weight
+func night_soft_bloom_weight():return 0. if study_light and not study_light.bloom else row.signals.night_soft_bloom_weight
+func twilight_soft_bloom_weight():return 0. if study_light and not study_light.bloom else row.signals.twilight_soft_bloom_weight
+func daylight_bloom_diffusion_weight():return 0. if study_light and not study_light.bloom else row.signals.daylight_bloom_diffusion_weight
 func daylight_air_chroma():return row.signals.daylight_air_chroma
 func daylight_shade_retention():return row.signals.daylight_shade_retention
 

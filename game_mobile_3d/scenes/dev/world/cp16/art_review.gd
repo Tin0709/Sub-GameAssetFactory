@@ -13,6 +13,7 @@ var soil:=Ground.new()
 var stands:=Stands.new()
 var cover:=Crowds.new()
 var water:=Surface.new()
+var stairs=preload("occlusion.gd").new()
 var active:=false
 var quality:=2
 var landscape:=false
@@ -20,7 +21,6 @@ var effects:={"ao":true,"contact":true,"ground":true,"water":true}
 var debug:=0
 var _built:=false
 var _quality_request:=2
-var _visuals
 var _hud
 func setup(world):
 	w=world
@@ -43,6 +43,7 @@ func _ensure():
 	var visitor=w.valley.flora.viewer
 	if visitor:visitor.planting_review=cover
 	water.bind(w)
+	stairs.bind(w)
 	_built=true
 
 func choose(preset:int,scenery:bool):
@@ -54,11 +55,20 @@ func choose(preset:int,scenery:bool):
 	if w.dock:w.dock.refresh()
 	if _hud:_hud.refresh()
 
+func toggle_panel():
+	if not _hud:
+		_hud=preload("review_panel.gd").new()
+		_hud.setup(self)
+	else:_hud.visible=not _hud.visible
+	if _hud.visible:
+		_hud.refresh()
+		_hud.move_to_front()
 func matrix(which:int):
 	choose(_quality_request if which%2 else 1,which>=2)
 
 func reset_light():
 	light.release()
+	if active and w.look:w.look.study_light=null
 	if active and w.valley.flora.viewer:
 		for mat in w.valley.flora.viewer.shade_receivers:
 			mat.set_shader_parameter("valley_leaf",0.)
@@ -75,6 +85,7 @@ func refresh():
 		soil.invalidate()
 	active=quality>=2 and w.daylight.bound
 	water.set_enabled(active and effects.water)
+	stairs.set_enabled(active)
 	if not active:
 		soil.configure(Vector4.ZERO,0.,0)
 		return
@@ -87,7 +98,13 @@ func refresh():
 	if w.valley.flora.viewer:
 		for mat in w.valley.flora.viewer.shade_receivers:
 			mat.set_shader_parameter("valley_leaf",light.daylight if light.vegetation else 0.)
-	if host:host.last_y=INF
+	if host:
+		host.last_y=INF
+		host.study_light=light
+		host._exposure_effect.set_air_bloom(host.row.fx[1] and light.bloom)
+		if not light.exposure:host._exposure_effect.set_review_strength(0.)
+		if not light.grade:light.remember(w.camera.environment,"adjustment_color_correction",null)
+		host.phase.refresh()
 
 func _physics_process(_dt):
 	if active and w.lens_id==0:
@@ -95,11 +112,13 @@ func _physics_process(_dt):
 func _process(_dt):
 	if not active:return
 	water.frame(w)
+	stairs.frame(w)
 	light.focus_depth=w.camera.global_basis.z.dot(w.camera.global_position-w.street.target)
 func _exit_tree():
 	reset_light()
 	if _built:
 		water.clear()
+		stairs.clear()
 		soil.release()
 		cover.pages.clear()
 

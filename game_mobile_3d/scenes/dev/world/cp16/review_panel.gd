@@ -1,0 +1,102 @@
+extends PanelContainer
+## A compact review sheet in the existing World HUD. Closing keeps the
+## experiment running. All comparisons use the live camera and clock.
+var owner_review
+var option: OptionButton
+var matrix_buttons: Array[Button]=[]
+var status:Label
+var switches:GridContainer
+var debug:OptionButton
+const VIEWS=[
+	["Pine Knob",-309,-346,720],["West Pond",-289,355,720],
+	["West Pond · Đêm",-289,355,1260],["Price Meadow",131,284,720],
+	["Holloway",366,-96,1050],["Oak",-144,21,480],["Main Street",-142,-1,930],
+	["Main Street · Đêm",-142,-1,1260],["Hemlock",428,283,1260]]
+const FLAGS={
+	"ao":"AO địa hình","contact":"Tiếp xúc","ground":"Vật liệu nền","vegetation":"Cỏ",
+	"direct":"Nắng và trời","shadows":"Bóng nắng","atmosphere":"Khí quyển","fog":"Sương",
+	"night_light":"Đèn Jade","water":"Mặt nước","bloom":"Bloom","exposure":"Phơi sáng","grade":"Chỉnh màu"}
+func item(parent,child):
+	parent.add_child(child)
+	child.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	child.focus_mode=Control.FOCUS_NONE
+	child.add_theme_font_size_override("font_size",14)
+	return child
+func setup(review):
+	owner_review=review
+	var w=review.w
+	name="VisualReview"
+	w.get_node("Interface").add_child(self)
+	position=Vector2(14,67)
+	custom_minimum_size=Vector2(334,0)
+	var skin=w.field()
+	skin.bg_color=Color("10211ff7")
+	skin.set_border_width_all(1)
+	skin.border_color=Color("526e60")
+	add_theme_stylebox_override("panel",skin)
+	var v=item(self,VBoxContainer.new())
+	v.add_theme_constant_override("separation",5)
+	var top=item(v,HBoxContainer.new())
+	status=item(top,Label.new())
+	status.add_theme_color_override("font_color",Color("a6ebc7"))
+	var close=item(top,Button.new())
+	close.size_flags_horizontal=0
+	close.text="Đóng   F8"
+	close.flat=true
+	close.pressed.connect(hide)
+	option=item(v,OptionButton.new())
+	for tag in ["CP14   ·   Gốc","CP15   ·   Đối chiếu","CP16   ·   Reference","CP16   ·   Mobile"]:
+		option.add_item(tag)
+	option.item_selected.connect(func(i):review.choose(i,i>=2))
+	var pair=item(v,HBoxContainer.new())
+	for i in 4:
+		var b:Button=item(pair,Button.new())
+		b.toggle_mode=true
+		b.text=["A   Gốc","B   Sáng","C   Cảnh","D   Cả hai"][i]
+		b.pressed.connect(review.matrix.bind(i))
+		matrix_buttons.append(b)
+	var place:OptionButton=item(v,OptionButton.new())
+	place.add_item("Đến góc chụp…")
+	for r in VIEWS:place.add_item("%s    %02d:%02d"%[r[0],r[3]/60,r[3]%60])
+	place.item_selected.connect(func(i):
+		if i==0:return
+		var r=VIEWS[i-1]
+		w.set_fixed_jade(true)
+		w.teleport(r[1],r[2])
+		w.set_hour(r[3])
+		place.select(0)
+		hide())
+	switches=item(v,GridContainer.new())
+	switches.columns=2
+	switches.add_theme_constant_override("v_separation",0)
+	for id in FLAGS:
+		var b:CheckBox=item(switches,CheckBox.new())
+		b.text=FLAGS[id]
+		b.button_pressed=review.effects[id] if id in review.effects else review.light.get(id)
+		b.toggled.connect(_flag.bind(id))
+	debug=item(v,OptionButton.new())
+	for label in ["Gameplay","AO trên địa hình","Tiếp xúc vật thể","Màu nền trước ánh sáng","Độ sâu camera · 23–49 m"]:
+		debug.add_item(label)
+	debug.item_selected.connect(func(i):
+		review.debug=i
+		review.choose(review.quality,review.landscape))
+	var note=item(v,Label.new())
+	note.add_theme_color_override("font_color",Color("b8c9bb"))
+	note.text="F10    CP15  ↔  CP16      ·      H    Ẩn HUD"
+	refresh()
+
+func _flag(value:bool,id:String):
+	var review=owner_review
+	if id in review.effects:review.effects[id]=value
+	else:review.light.set(id,value)
+	review.choose(review.quality,review.landscape)
+
+func refresh():
+	var review=owner_review
+	var slot:int=(1 if review.quality>=2 else 0)+(2 if review.landscape else 0)
+	status.text="THE CREEK    /    "+(["A","B","C","D"][slot] if review.quality else "14")
+	option.select(review.quality)
+	for i in 4:matrix_buttons[i].set_pressed_no_signal(review.quality>0 and i==slot)
+	for b in switches.get_children():b.disabled=review.quality<2
+	debug.disabled=review.quality<2
+	debug.select(review.debug)

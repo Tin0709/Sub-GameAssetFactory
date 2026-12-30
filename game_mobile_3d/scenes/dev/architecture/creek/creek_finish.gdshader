@@ -29,6 +29,9 @@ uniform bool cutaway;
 // orthographic view instead of moving a fixed circle over every eave.
 uniform float player_edge=0.;
 uniform float low_prop_radius=.822;
+// Optional open trestle sightline. xyz is the displayed foot in world space,
+// w the clearance radius in metres. Zero preserves the normal building cut.
+uniform vec4 cp16_stair_sight=vec4(0.);
 // Optional half-extents inside the workshop cladding, in store space.
 uniform vec2 bay_inner=vec2(0.);
 #include "res://scenes/dev/architecture/creek/sightline.gdshaderinc"
@@ -188,9 +191,12 @@ void fragment(){
 	// Fabric diffusers transmit the bulb. The stem, body and room still occlude it.
 	if(IN_SHADOW_PASS && mod(spec.y,32.)==11. && spec.z>.5)discard;
 	if(!IN_SHADOW_PASS){
+		// Open flights have no facade to lift. Only clear timber that actually
+		// crosses the actor in projection. Preserve the enclosed cabin reveal.
+		bool trestle=cp16_stair_sight.w>0. && cutaway;
 		// Tall process halls have an entire second facade between the
 		// operator and Jade. Retain distant walls and the real shadow caster.
-		if(industrial_height>0. && (cutaway || reveal>.0) && p.y>walk_height+1.73){
+		if(!trestle && industrial_height>0. && (cutaway || reveal>.0) && p.y>walk_height+1.73){
 			float band=smoothstep(1.73,2.39,p.y-walk_height);
 			float near_wall=cutaway?smoothstep(-.58,.55,VERTEX.z+eye_distance):1.;
 			float aisle=cutaway?1.-smoothstep(6.,9.,length(VERTEX.xy)):0.;
@@ -199,9 +205,20 @@ void fragment(){
 		if(loft && upper_fade>0. && (upper_fade>=1. || length(VERTEX.xy)<mix(-.5,27.,upper_fade)+.28*threshold(FRAGCOORD.xy)))discard;
 		if(spec.w>=6. && threshold(FRAGCOORD.xy)<canopy_reveal)discard;
 		if(spec.w>=4. && spec.w<6. && threshold(FRAGCOORD.xy)<smoothstep(.02,.69,reveal))discard;
-		if(spec.w>=2. && spec.w<4. && uncover(VERTEX,FRAGCOORD.xy))discard;
+		if(!trestle && spec.w>=2. && spec.w<4. && uncover(VERTEX,FRAGCOORD.xy))discard;
 		if(cutaway && p.y>walk_height+.14){
-			if(player_edge<.01){
+			if(trestle){
+				vec3 feet=(VIEW_MATRIX*vec4(cp16_stair_sight.xyz,1.)).xyz;
+				vec3 rel=VERTEX-feet;
+				if(PROJECTION_MATRIX[3][3]==0.)rel.xy=VERTEX.xy*feet.z/min(VERTEX.z,-.01)-feet.xy;
+				float rise=clamp(rel.y/max(VIEW_MATRIX[1].y,.08),.0,1.68);
+				rel-=VIEW_MATRIX[1].xyz*rise;
+				// Leave clearance to read the next step behind a high landing.
+				// A nearby guardrail needs only a small notch at shoulder height.
+				float width=cp16_stair_sight.w+.39*smoothstep(1.25,4.,rel.z);
+				float fringe=.114*threshold(FRAGCOORD.xy);
+				if(length(rel.xy)<(width-fringe)*smoothstep(.07,.43,rel.z))discard;
+			}else if(player_edge<.01){
 				if(obstructs(VERTEX,FRAGCOORD.xy))discard;
 			}else if(VERTEX.z+eye_distance>.18 && abs(VERTEX.x)<2.6 && abs(VERTEX.y-.81)<3.1){
 				float depth=smoothstep(.18,.89,VERTEX.z+eye_distance);
