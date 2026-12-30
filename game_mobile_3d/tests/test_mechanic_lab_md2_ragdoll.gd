@@ -83,19 +83,19 @@ func check_head_clearance(size: Vector3) -> void:
 	head.add_child(collider)
 	head.collision_mask = ZOMBIE.LEVEL_COLLISION_MASK
 	var pose := Transform3D.IDENTITY
-	check(not rig._head_clear_of_terrain(head, pose), "Unknown terrain keeps the native head query")
+	check(not rig._part_clear_of_terrain(head, pose), "Unknown terrain keeps the native head query")
 	rig._anchor_terrain_bounds.append(AABB(Vector3(-5, -2, -5), Vector3(10, 1, 10)))
 	rig._anchor_terrain_bounds.append(AABB(Vector3(0.3, -1, -1), Vector3(0.1, 2, 2)))
-	check(rig._head_clear_of_terrain(head, pose), "An airborne head clears both floor and wall")
-	check(not rig._head_clear_of_terrain(head, pose.rotated(Vector3.UP, PI / 4.0)),
+	check(rig._part_clear_of_terrain(head, pose), "An airborne head clears both floor and wall")
+	check(not rig._part_clear_of_terrain(head, pose.rotated(Vector3.UP, PI / 4.0)),
 		"A rotating head corner can overlap the wall before the center reaches it")
 	collider.position.x = 0.06
-	check(not rig._head_clear_of_terrain(head, pose), "The clearance check includes the collider offset")
+	check(not rig._part_clear_of_terrain(head, pose), "The clearance check includes the collider offset")
 	collider.position = Vector3.ZERO
-	check(not rig._head_clear_of_terrain(head, pose.translated(Vector3.DOWN * 0.8)),
+	check(not rig._part_clear_of_terrain(head, pose.translated(Vector3.DOWN * 0.8)),
 		"Proximity to the floor preserves the native overlap query")
 	head.collision_mask |= 2
-	check(not rig._head_clear_of_terrain(head, pose), "Unlisted collision layers require a native query")
+	check(not rig._part_clear_of_terrain(head, pose), "Unlisted collision layers require a native query")
 	head.free()
 	rig.free()
 
