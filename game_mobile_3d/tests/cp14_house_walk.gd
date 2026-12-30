@@ -205,6 +205,7 @@ func floors(id,b):
 	if id=="SF-03":path.remove_at(11) # Hawkins has a rear window, not a door.
 	if id=="SF-10":
 		path[11]=[0.,-7.12,"mudroom"]
+		path.insert(12,[0.,-10.16,"back",-1])
 	return path
 
 # A second excursion on foot from the same curb, without reloading the lot.
