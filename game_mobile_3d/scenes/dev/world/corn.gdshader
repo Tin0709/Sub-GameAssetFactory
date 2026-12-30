@@ -9,6 +9,7 @@ uniform vec3 hero=vec3(0.,-900.,0.);
 uniform bool follow=false;
 uniform bool aged=false;
 uniform bool wheat=false;
+uniform int cp16_rosette=0;
 uniform bool ranged=false;
 uniform vec3 tip_gain=vec3(1.);
 uniform float root_gain=1.;
@@ -24,6 +25,7 @@ varying vec3 corn_world;
 varying vec3 corn_tint;
 varying vec3 corn_normal;
 varying flat float row_clear;
+varying flat float overhead;
 void vertex(){
     vec3 root=MODEL_MATRIX[3].xyz;
     float seed=INSTANCE_CUSTOM.x;
@@ -44,6 +46,17 @@ void vertex(){
     // Use the final height, including zero on suppressed young ears.
     // Adjacent leaf halves and their spine then share the same wind.
     float h=clamp(VERTEX.y*.47,0.,1.);
+    // At steep camera angles two vertical maize cards are seen edge-on.
+    // Fold them across one another at mid-height, keeping the same atlas,
+    // draw and triangle count. Silk, ears, full leaves and wheat are distinct.
+    overhead=0.;
+    if(cp16_rosette>0 && !wheat && INSTANCE_CUSTOM.a<.5 && UV2.x==2. && UV2.y<.5 && UV.x<.5){
+        float high=smoothstep(.788,.982,abs(MAIN_CAM_INV_VIEW_MATRIX[2].y));
+        vec2 perpendicular=vec2(abs(VERTEX.z),-abs(VERTEX.x))*(1./.6575);
+        if(cp16_rosette==3)overhead=high;
+        float opening=(cp16_rosette==2?.74:.55)*high;
+        VERTEX.xz+=perpendicular*(VERTEX.y-1.02)*opening;
+    }
     float distance_m=distance(MAIN_CAM_INV_VIEW_MATRIX[3].xyz,root);
     vec2 offset=root.xz-hero.xz;
     vec2 sway=offset*.66*(1.-smoothstep(.04,.78,length(offset)));
@@ -140,6 +153,10 @@ void fragment(){
     vec2 sub=(delta-clamp(delta,extent*.5-.5,.5-extent*.5))/extent;
     vec2 tap=(floor(texel)+.5+sub)/64.;
     vec4 ink=textureGrad(corn_sheet,tap,dFdx(UV),dFdy(UV));
+    if(overhead>0.){
+        vec2 spray=(vec2(49.,14.)+UV*64.*vec2(13./32.,17./44.))/64.;
+        ink=mix(ink,texture(corn_sheet,spray),overhead);
+    }
     if(ink.a<.5)discard;
     if(row_clear>0. && row_clear>leaf_screen(FRAGCOORD.xy))discard;
     if(row_clear<0. && corn_world.y>hero.y+.045 && corn_world.y<=hero.y+.58){

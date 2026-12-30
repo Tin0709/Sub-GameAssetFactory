@@ -18,12 +18,23 @@ var _clover_version := 0
 var _soy_version := 0
 var _windrow_version := 2 if OS.get_cmdline_user_args().has("cp16-windrow2") else 3
 var _enabled := false
+var _maize: ShaderMaterial
+var _maize_sheet: Texture2D
+var _high_sheet: ImageTexture
+var _rosette := 3
 var _drills: ImageTexture
 
 func bind(w) -> void:
 	clear()
 	if not w.valley.compact_world or not w.street.plan or not w.street.plan.crops: return
 	_field = w.street.plan.crops
+	_maize = w.valley.flora.corn_mat
+	for style in 4:
+		if "cp16-rosette-%d"%style in w.args: _rosette = style
+	if _maize and _rosette==3:
+		_maize_sheet = _maize.get_shader_parameter(&"corn_sheet")
+		if _maize_sheet: _high_sheet = _print_spray(_maize_sheet)
+		else: _rosette=1
 	_old_heads = "--cp16-crop50" in w.args
 	_old_hay = "--cp16-hay51" in w.args
 	_crop_feet = "--cp16-old-berry" not in w.args
@@ -39,9 +50,44 @@ func bind(w) -> void:
 	_soil.append(w.valley.mat)
 	if w.valley.park: _soil.append(w.valley.park)
 
+# The study owns a copy of the 64px crop sheet. The empty patch between
+# the tassel and leaf strips holds a top view of two maize leaf fans.
+func _print_spray(sheet: Texture2D) -> ImageTexture:
+	var atlas:=sheet.get_image()
+	atlas.clear_mipmaps()
+	var print_rows:=[
+		"....dh.......",
+		"....dmh......",
+		"....dmh...mh.",
+		".dd..mmh.mhh.",
+		".dmm.dmhmhh..",
+		"..dmhhmmh....",
+		"..ddmhmm...dh",
+		"....hmhddmmhh",
+		"dmhhhhyhmhhd.",
+		"dhmmhhhdm....",
+		"...dmmmhmmh..",
+		"..dmmhdh.mhh.",
+		".mmhh.dmh..mh",
+		".mh...dmhh...",
+		"......ddmh...",
+		".......dmh...",
+		"........dh..."]
+	var palette:={"d":Color("4c6a32"),"m":Color("79963c"),"h":Color("96b458"),"y":Color("cab55f")}
+	for y in print_rows.size():
+		for x in 13:
+			var code:String=print_rows[y][x]
+			if palette.has(code):atlas.set_pixel(49+x,14+y,palette[code])
+	atlas.fix_alpha_edges()
+	atlas.generate_mipmaps()
+	return ImageTexture.create_from_image(atlas)
+
 func clear() -> void:
 	apply(false)
 	_enabled = false
+	_maize_sheet=null
+	_high_sheet=null
+	_maize = null
 	_field = null
 	_drills = null
 	_soil.clear()
@@ -53,6 +99,8 @@ func clear() -> void:
 func apply(on: bool) -> void:
 	if _enabled == on or not is_instance_valid(_field): return
 	_enabled = on
+	if _high_sheet: _maize.set_shader_parameter(&"corn_sheet", _high_sheet if on else _maize_sheet)
+	if _maize: _maize.set_shader_parameter(&"cp16_rosette", _rosette if on else 0)
 	if on and _patches.is_empty(): _prepare()
 	for mat in _soil:
 		mat.set_shader_parameter(&"cp16_drills", _drills if on else null)
