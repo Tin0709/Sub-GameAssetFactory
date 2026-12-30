@@ -1,0 +1,32 @@
+// A patch of short forage has the same radius in the ground contact
+// pass and in the meadow vertex pass. The same integer root drives both.
+uniform int cp16_sward=0;
+vec2 cp16_grass_shape(sampler2D field,vec2 cell) {
+    vec2 c=cell+vec2(.5);
+    float drift=textureLod(field,(c+vec2(-27.,13.))*.136/128.,0.).r;
+    float tussock=textureLod(field,(c+vec2(12.,51.))*.347/128.,0.).r;
+    float variation=fract(dot(mod(c,61.),vec2(.731,.31)));
+    float stand=.63*drift+.37*tussock+.083*(variation-.5);
+    float tall=smoothstep(.31,.72,stand);
+    float opening=1.-smoothstep(.264,.48,stand+.16*(variation-.5));
+    if(cp16_sward>=5){
+        float tuft=.67+.27*tall-.10*opening;
+        float shelter=1.-smoothstep(.52,.89,tuft);
+        return vec2(tuft*(1.-.115*shelter),tuft+.125-.03*opening);
+    }
+    if(cp16_sward==3){
+        float thick=.67+.27*tall-.10*opening;
+        return vec2(thick,thick+.12-.056*opening);
+    }
+    if(cp16_sward==4){
+        float lane=1.-smoothstep(.325,.58,stand);
+        float graze=smoothstep(.08,.36,variation-.48*lane);
+        float bush=.83+.17*tall;
+        return vec2(bush,bush+.095)*(.14+.86*graze);
+    }
+    if(cp16_sward==1)return vec2(.89+.116*tall-.32*opening,.58+.49*tall-.27*opening);
+    // Paths made by grazing animals leave a finer underlayer under
+    // intact seed heads. Only shorten low tufts; leave flowers alone.
+    float gap=smoothstep(.30,.51,stand+.064*(variation-.5));
+    return vec2(.42+.58*gap,.19+.63*gap+.24*tall);
+}

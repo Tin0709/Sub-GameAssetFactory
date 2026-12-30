@@ -11,6 +11,7 @@ var w
 var light:=Study.new()
 var soil:=Ground.new()
 var alley=preload("alley.gd").new()
+var verge=preload("verge_study.gd").new()
 var sidewalk=preload("sidewalk.gd").new()
 var crops=preload("crop_light.gd").new()
 var farm=preload("farm_edge.gd").new()
@@ -29,6 +30,7 @@ var doors=preload("entry_view.gd").new()
 var stairs=preload("occlusion.gd").new()
 var paving_mode:=3
 var bank_light:=2
+var sward:=11
 var strand:=3
 var outcrop:=1
 var sky_return:=1
@@ -68,6 +70,7 @@ func _ensure():
 	farm.build(w)
 	alley.bind(w)
 	sidewalk.bind(w)
+	verge.bind(w)
 	crops.bind(w)
 	cover.footprints=stands.footprints+farm.footprints
 	var visitor=w.valley.flora.viewer
@@ -86,6 +89,8 @@ func _ensure():
 	for i in [0,1,8,10,11,12,13,14,15]:
 		if "cp16-window-%d"%i in w.args:crown.variant=i
 	if "cp16-sand-3" in w.args:strand=3
+	for i in 13:
+		if "cp16-sward-%d"%i in w.args:sward=i
 	for i in 3:
 		if "cp16-slate-%d"%i in w.args:outcrop=i
 		if "cp16-cut-%d"%i in w.args:bank_light=i
@@ -176,14 +181,20 @@ func refresh():
 		soil.pads=(stands.footprints+oak.footprints+farm.footprints) if on else PackedVector4Array()
 		soil.invalidate()
 	active=quality>=2 and w.daylight.bound
+	verge.set_enabled(active and effects.ground and on)
 	crown.window(active and light.vegetation)
 	for mat in [w.valley.mat,w.valley.park,w.street.plan.clay]:
 		if mat!=w.street.plan.clay:
 			mat.set_shader_parameter(&"cp16_bank_light",bank_light if active and effects.ground else 0)
+			mat.set_shader_parameter(&"cp16_sward",sward if on else 0)
 			mat.set_shader_parameter(&"cp16_veins",outcrop if on else 0)
 			mat.set_shader_parameter(&"cp16_shingle",strand if active and effects.ground else 0)
 		mat.set_shader_parameter(&"cp16_paving",paving_mode if active and effects.ground else 0)
-	if w.valley.flora.viewer:w.valley.flora.viewer.shrub_review=active and light.vegetation
+	if w.valley.flora.viewer:
+		w.valley.flora.viewer.shrub_review=active and light.vegetation
+		w.valley.flora.viewer.boots_review=on and sward>=3
+		for plant in w.valley.flora.viewer.shade_receivers:
+			plant.set_shader_parameter(&"cp16_sward",sward if on else 0)
 	water.set_enabled(active and effects.water)
 	stairs.set_enabled(active)
 	doors.set_enabled(active)
@@ -231,6 +242,7 @@ func _process(_dt):
 	orchard.frame(w)
 	quarry.frame(w)
 	bench.frame(w)
+	verge.frame(w)
 	if not active:return
 	water.frame(w)
 	stairs.frame(w)
@@ -247,6 +259,7 @@ func _exit_tree():
 		crown.clear()
 		soil.release()
 		alley.clear()
+		verge.clear()
 		sidewalk.clear()
 		crops.clear()
 		bank.clear()

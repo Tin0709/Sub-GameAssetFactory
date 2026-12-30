@@ -1,5 +1,5 @@
 extends RefCounted
-## Join two trimmed town walks only on empty, level grass beside both streets.
+## Join two trimmed town walks on level ground beside both streets.
 ## Keep the street batches untouched. The review owns the small infill mesh
 ## and the corresponding temporary foot-contact entries.
 const Paving=preload("../main_paving.gd")
@@ -11,6 +11,8 @@ const BED:=.026
 const TOP:=.038
 var _plan
 var _corners:Array[Vector3]=[]
+var _returns:Array[Vector4]=[]
+var _noses:Array[Vector3]=[]
 var _node:MultiMeshInstance3D
 var _saved:={}
 
@@ -20,6 +22,7 @@ func bind(w) -> void:
 	var p=w.street.plan
 	if not p.paving_contact or not p.has_meta("walk_first"):return
 	_plan=p
+	var fill:bool="cp16-no-curb-fill" not in w.args
 	# The index repeats a slab across cells. Read the centre cell only.
 	# Both axes use main_paving.walk, with the long axis in local X.
 	var horizontal:Array[Rect2]=[]
@@ -51,6 +54,15 @@ func bind(w) -> void:
 			var center:=Vector2(start+side*RETURN*.5,outer-bank*WALK*.5)
 			if _vacant(p.terrain,cells,center,side,bank):
 				_corners.append(Vector3(center.x,bank,center.y))
+			elif fill and _old_trail(p.terrain,center,side,bank):
+				# Retain the original corner list and its slab colour order.
+				# A through path can be buried under the two town walks.
+				var box:=Rect2(center-Vector2(RETURN,WALK)*.5,Vector2(RETURN,WALK))
+				if bank>0.:box.position.y-=EDGE
+				box.size.y+=EDGE
+				if _uncovered(cells,box.grow(-.001)):
+					_returns.append(Vector4(center.x,center.y,side,bank))
+				else:_landing_nose(cells,box,bank)
 
 static func _vacant(terrain,cells:Dictionary,center:Vector2,side:float,bank:float) -> bool:
 	# The two tiles below the missing return must be grass verge. Leave
@@ -64,6 +76,39 @@ static func _vacant(terrain,cells:Dictionary,center:Vector2,side:float,bank:floa
 	var area:=Rect2(center-Vector2(RETURN,WALK)*.5,Vector2(RETURN,WALK)).grow(-.005)
 	if bank>0.:area.position.y-=EDGE
 	area.size.y+=EDGE
+	return _uncovered(cells,area)
+
+static func _old_trail(terrain,center:Vector2,side:float,bank:float) -> bool:
+	# Both metres of the return and its continuation under the long
+	# walk must be untracked footpath. Exclude gravel wheel lanes,
+	# concrete driveways, graded shoulders and the asphalt itself.
+	for z in [center.y-.7,center.y+.7]:
+		for x in [center.x,center.x-side*RETURN]:
+			var i:int=terrain.index(x,z)
+			if terrain.land[3*i]!=9 or terrain.land[3*i+1]!=0:return false
+			if not is_zero_approx(terrain.top[i]) or not is_nan(terrain.deck[i]):return false
+	return terrain.kind(center.x+side*2.,center.y)==12 and terrain.kind(center.x,center.y-bank*1.6)==12
+
+func _landing_nose(cells:Dictionary,area:Rect2,bank:float) -> void:
+	# Mill Corner owns the tactile landing. Close only a measured slit
+	# between its front face and the road, never tile over the pad.
+	var key:=Vector2i((area.get_center()/Contact.CELL).floor())
+	for slab:Array in cells.get(key,[]):
+		if absf(slab[4]-.045)>.0001:continue
+		var ext:Vector2=slab[3]
+		if absf(ext.x-.85)>.001 or absf(ext.y-.915)>.001:continue
+		var mid:Vector2=slab[0]
+		if absf(mid.x-area.get_center().x)+RETURN*.5>ext.x:continue
+		var edge:=area.position.y if bank>0. else area.end.y
+		var gap:=(mid.y-bank*ext.y-edge)*bank
+		if gap<.01 or gap>.03:continue
+		var size:=Vector2(RETURN,gap)
+		var at:=Vector2(area.get_center().x,edge+bank*gap*.5)
+		if _uncovered(cells,Rect2(at-size*.5,size).grow(-.001)):
+			_noses.append(Vector3(at.x,gap,at.y))
+		return
+
+static func _uncovered(cells:Dictionary,area:Rect2) -> bool:
 	var lo:=Vector2i((area.position/Contact.CELL).floor())
 	var hi:=Vector2i((area.end/Contact.CELL).floor())
 	for z in range(lo.y,hi.y+1):
@@ -86,14 +131,15 @@ func apply(on:bool) -> void:
 				else:cells[key]=_saved[key]
 		_saved.clear()
 		return
-	if _node or _corners.is_empty() or not is_instance_valid(_plan):return
+	var total:=3*_corners.size()+4*_returns.size()+_noses.size()
+	if _node or total==0 or not is_instance_valid(_plan):return
 	var mesh:=BoxMesh.new()
 	mesh.material=_plan.clay
 	var batch:=MultiMesh.new()
 	batch.mesh=mesh
 	batch.transform_format=MultiMesh.TRANSFORM_3D
 	batch.use_colors=true
-	batch.instance_count=3*_corners.size()
+	batch.instance_count=total
 	var contact:=Contact.new()
 	for i in _corners.size():
 		var corner:=_corners[i]
@@ -105,6 +151,31 @@ func apply(on:bool) -> void:
 		_box(batch,3*i+2,edge,Vector2(RETURN,EDGE),.0525,.057,"d2c6ae",false)
 		contact.add(Transform3D.IDENTITY,mid,Vector2(RETURN,WALK),BED)
 		contact.add(Transform3D.IDENTITY,mid,Vector2(RETURN-.032,WALK),TOP)
+	var slot:=3*_corners.size()
+	for corner in _returns:
+		# Stop the slab short of the perpendicular road. Two separate
+		# cast edges meet at the turn without overlapping one another.
+		var center:=Vector2(corner.x,corner.y)
+		var tile:=center-Vector2(corner.z*EDGE*.5,0.)
+		var side:=center+Vector2(corner.z*(RETURN-EDGE)*.5,0.)
+		var front:=center-Vector2(0.,corner.w*(WALK+EDGE)*.5)
+		var bed:=Vector2(RETURN-EDGE,WALK)
+		var top:=bed-Vector2(.032,0.)
+		_box(batch,slot,tile,bed,BED,.2,"817a6d")
+		_box(batch,slot+1,tile,top,TOP,.2,Paving.CONCRETE[1])
+		_box(batch,slot+2,side,Vector2(EDGE,WALK),.0525,.057,"d2c6ae",false)
+		_box(batch,slot+3,front,Vector2(RETURN,EDGE),.0525,.057,"d2c6ae",false)
+		contact.add(Transform3D.IDENTITY,tile,bed,BED)
+		contact.add(Transform3D.IDENTITY,tile,top,TOP)
+		contact.add(Transform3D.IDENTITY,side,Vector2(EDGE,WALK),.0525)
+		contact.add(Transform3D.IDENTITY,front,Vector2(RETURN,EDGE),.0525)
+		slot+=4
+	for nose in _noses:
+		var mid:=Vector2(nose.x,nose.z)
+		var size:=Vector2(RETURN,nose.y)
+		_box(batch,slot,mid,size,.043,.045,"c2b49f",false)
+		contact.add(Transform3D.IDENTITY,mid,size,.043)
+		slot+=1
 	var cells:Dictionary=_plan.paving_contact.cells
 	for key in contact.cells:
 		_saved[key]=cells.get(key)
@@ -125,4 +196,6 @@ static func _box(batch:MultiMesh,i:int,mid:Vector2,size:Vector2,top:float,height
 func clear() -> void:
 	apply(false)
 	_corners.clear()
+	_returns.clear()
+	_noses.clear()
 	_plan=null

@@ -124,6 +124,7 @@ var shade_receivers:Array[ShaderMaterial]=[]
 
 func link_ground(wash,reach=0):
 	shade_receivers.clear()
+	_last_step=Vector4.INF
 	grass_reach=reach
 	var args=OS.get_cmdline_user_args()
 	twin_v=woodland_pair() if grass_reach and "split_tufts" not in args else 0.
@@ -160,6 +161,26 @@ func link_ground(wash,reach=0):
 			var anchor="foliage_world=(MODEL_MATRIX*vec4(VERTEX,1.0)).xyz;"
 			src=src.replace(anchor,"""if(!cell_limited_motion){
 		VERTEX*=meadow_fan_scale(INSTANCE_CUSTOM.a,floor(MODEL_MATRIX[3].xz));
+#ifdef GAF_MEADOW_SUPPORT
+		if(cp16_sward>0 && (grass_support_cell.w==1. || grass_support_cell.w==3.)){
+			vec2 tuft=cp16_grass_shape(creek_wash,grass_support_cell.xy);
+			VERTEX*=tuft.xyx;
+			if(cp16_sward>=3 && creek_stride.w>.5){
+				vec3 offset=MODEL_MATRIX[3].xyz-creek_stride.xyz;
+				float brush=1.-smoothstep(.16,.87,length(offset.xz));
+				if(cp16_sward>=5){
+					// Forecast the tips that would hide the boots. Deform
+					// above the root, using the same eye even on the light pass.
+					vec2 sight=MAIN_CAM_INV_VIEW_MATRIX[2].xz;
+					vec2 foot=offset.xz-sight*.42;
+					brush=1.-smoothstep(.27,1.09,length(foot));
+				}
+				brush*=1.-smoothstep(.23,.78,abs(offset.y));
+				VERTEX.y*=1.-(cp16_sward>=5?.88:.77)*brush;
+				VERTEX.xz*=1.-.43*brush*u;
+			}
+		}
+#endif
 	}
 	"""+anchor)
 			if drifts:
@@ -167,6 +188,22 @@ func link_ground(wash,reach=0):
 				# rigid at ground level and doesn't rotate to chase a moving eye.
 				src=src.replace("if(splayed_rest_motion){", """// Creek fan contact. The otherwise unused green channel stores a safe
 	// local radius on steep tiers. Only the foot must fit on the block.
+	#ifdef GAF_MEADOW_SUPPORT
+	if(cp16_sward>=7 && splayed_rest_motion && !native_grass_albedo &&
+			(grass_support_cell.w==1. || grass_support_cell.w==3.)){
+		// Grass cards intersect along a wide strip at y=0. Let their
+		// roots converge below the leafy crown, before the socket clamp.
+		if(cp16_sward<10){
+			float stem=cp16_sward==7?.46:cp16_sward==8?.18:.61;
+			VERTEX.xz*=mix(stem,1.,u);
+		}else{
+			vec2 n=NORMAL.xz;
+			vec2 flare=n*(dot(VERTEX.xz-UV2.xy,n)/max(dot(n,n),.0001));
+			float root_span=cp16_sward==12?.62:.44;
+			VERTEX.xz=(VERTEX.xz-flare)*mix(root_span,.952,u)+flare*(1.-.21*u);
+		}
+	}
+#endif
 	if(INSTANCE_CUSTOM.g>0. && u<.5){
 		VERTEX.xz*=min(1.,INSTANCE_CUSTOM.g/max(.001,length(VERTEX.xz)));
 	}
@@ -174,7 +211,15 @@ func link_ground(wash,reach=0):
 		// At gameplay elevation a broad fan exposes a dark central socket.
 		// Match the upright field while keeping the comb on the close lens.
 		if(creek_upright && PROJECTION_MATRIX[3][3]>.5){
-			VERTEX.xz=mix(VERTEX.xz,UV2.xy,creek_tuck*u);
+			float fold=creek_tuck;
+#ifdef GAF_MEADOW_SUPPORT
+			if(cp16_sward>=5 && (grass_support_cell.w==1. || grass_support_cell.w==3.)){
+				float short_blade=1.-smoothstep(.35,.8,h*MODEL_MATRIX[1].y);
+				if(cp16_sward>=10)fold=0.;
+				else fold+=(cp16_sward>=7?.09:cp16_sward==5?.23:.45)*short_blade;
+			}
+#endif
+			VERTEX.xz=mix(VERTEX.xz,UV2.xy,fold*u);
 		}else{
 		vec2 slope=NORMAL.xz;
 		VERTEX.xz+=slope*(u*u*h*(.23+.16*fract(INSTANCE_CUSTOM.r)));
@@ -338,7 +383,9 @@ uniform float margin_fill=0.;
 uniform bool creek_upright=false;
 uniform float creek_tuck=0.;
 #include "res://materials/meadow_cover.gdshaderinc"
+#include "res://scenes/dev/world/cp16/sward.gdshaderinc"
 #include "res://materials/meadow_base.gdshaderinc"
+uniform vec4 creek_stride;
 uniform vec3 crest_gain=vec3(0.);
 uniform vec3 sole_green;
 uniform vec3 sole_hay;
@@ -412,6 +459,20 @@ varying vec3 foliage_world;""")
 		if(painted)color=meadow_base_color(color,field_tint,foliage_world.xz,cool,warm,blend_climate,stand,height_fraction);
 #ifdef GAF_MEADOW_SUPPORT
 		if(match_ground)color=meadow_blade(color,field_tint,grass_support_cell.w,tone,height_fraction,sole_grade);
+		if(cp16_sward>=3 && match_ground && (grass_support_cell.w==1. || grass_support_cell.w==3.)){
+			float teal=smoothstep(.02,.12,color.b-color.r);
+			if(cp16_sward>=5){
+				teal=smoothstep(.06,.33,(color.b-.38*color.r)/max(.035,color.g));
+				float lift=(cp16_sward==5 || cp16_sward>=7)?.38:.69;
+				color=mix(color,vec3(.59*color.g,color.g,.31*color.g),lift*teal);
+				if(cp16_sward>=11){
+					vec3 turf=field_tint*field_tint;
+					float up=smoothstep(.04,.198,foliage_world.y-grass_support_cell.z);
+					float amount=(cp16_sward==11?.32:.51)*(1.-up)*sole_grade;
+					color=mix(color,min(turf*.88,color*1.84+.022),amount);
+				}
+			}else color=mix(color,vec3(.69*color.g,color.g,.34*color.g),.54*teal);
+		}
 		// Bare straw beneath shelter trees. Retain the crease at the root.
 		if(grass_support_cell.w==4. && margin_fill>0.){
 			float tip=smoothstep(.1,.86,height_fraction);
@@ -626,7 +687,15 @@ func link_pasture(ground):
 	set_root_pigment(float(ground.get_shader_parameter("painted_ground")) if print_page else 0.)
 	print("Pasture linked ",linked," strength ",strength)
 
+var boots_review:=false
+var _last_step:=Vector4.INF
+
 func sync_camera(pos,follow,lead):
+	if boots_review:
+		var motion:=Vector4(pos.x,pos.y,pos.z,1.) if follow else Vector4.ZERO
+		if not motion.is_equal_approx(_last_step):
+			for blade in shade_receivers:blade.set_shader_parameter("creek_stride",motion)
+			_last_step=motion
 	for shrub in _shrubs:
 		shrub.set_shader_parameter("cp16_near",Vector4(pos.x,pos.y,pos.z,1. if follow and shrub_review else 0.))
 	for source in [forest if pine_ok else null,oaks if oak_ok else null]:

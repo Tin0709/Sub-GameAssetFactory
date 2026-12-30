@@ -153,6 +153,7 @@ float shrub_foot(vec2 pos, float shape, vec3 axis, float daylight){
 }
 uniform float grass_bed_shade=0.;
 #include "res://materials/meadow_cover.gdshaderinc"
+#include "res://scenes/dev/world/cp16/sward.gdshaderinc"
 uniform sampler2D ground_motifs : filter_nearest_mipmap,repeat_enable;
 #include "res://materials/meadow_paint.gdshaderinc"
 #include "res://materials/meadow_bank.gdshaderinc"
@@ -300,6 +301,7 @@ vec2 bank_texel(vec3 pos,vec3 surface_normal){
 #include "res://scripts/landscape_light/ground_light.gdshaderinc"
 #include "res://scripts/landscape_light/street_wear.gdshaderinc"
 #include "res://scenes/dev/world/cp16/crop_print.gdshaderinc"
+#include "res://scenes/dev/world/cp16/verge_study.gdshaderinc"
 #ifdef REFINED_SOIL
 #include "res://scenes/dev/world/cp16/bank_soil.gdshaderinc"
 #endif
@@ -688,6 +690,7 @@ void fragment(){
         vec2 pos=fract(center);
         float opening=meadow_opening*floor(stamp.y/64.)/3.;
         float radius=block_planting?1.:meadow_radius(opening);
+        if(cp16_sward>0)radius*=cp16_grass_shape(wash_plate,floor(p.xz)).x;
         float d=length(pos-base)/radius+ink.r*.075;
         vec2 edge=min(pos,1.-pos);
         float weight=smoothstep(.0,.136,min(edge.x,edge.y))*(1.-smoothstep(.036,.143,footprint));
@@ -2146,6 +2149,8 @@ void fragment(){
     float occlusion=max(obscured,touching);
     if(relief_gain.z>0. && n.y>.92 && !driveway && replace_ground)
        ALBEDO=relief_paint(ALBEDO,p.xz,k,domain,footprint,relief_gain.y>0.?relief_level.y:0.);
+    if(cp16_verge>0 && relief_gain.z>0. && n.y>.92 && !driveway && replace_ground)
+       ALBEDO=cp16_verge_print(ALBEDO,p.xz,k,footprint);
 #ifdef REFINED_SOIL
     if(cp16_bank_soil>0 && relief_gain.z>0. && ledged && k!=15 && !driveway && replace_ground){
        vec2 low_bank=vec2(0.);
