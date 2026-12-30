@@ -19,37 +19,42 @@ func dress(urban,plantings):
 	elm()
 	park_lane()
 	six()
+	interrupted(446,398,90)
+	interrupted(584.8,494,180)
+	interrupted(330.23,554.96,0)
 	p.set_meta("walk_last",p.solid.get_child_count())
 	p.frame=saved
 
 # A1. From the ball club counter to the picnic ground and the bleachers.
 func ballpark():
-	walk(304.83,323.8,334.75,336.5)
-	walk(323.8,325.6,314.83,344.)
-	pad(309,323.8,326,334.75)
-	pad(322.6,329.7,340.6,343.15,"b79771")
+	walk(304.83,323.8,332.55,334.3)
+	walk(323.8,325.6,314.83,343.15)
+	pad(309,323.8,326,332.55)
+	pad(325.6,329.7,340.6,343.15,"b79771")
 	pad(322.6,329.7,345.15,348.3,"b79771")
 	picnic(312,328)
 	picnic(318,331)
-	picnic(326,341.8)
+	picnic(327.13,341.8)
 	picnic(326,346.8)
-	bin_at(328.86,341.1,.018)
-	racks(312,333.9)
-	board(321.6,334.1)
+	bin_at(329.08,341.1,.018)
+	racks(312,331.7)
+	board(321.6,331.8)
 	rail(309,326,12)
 	rail(308.7,342,10,true)
 	rail(309,352,9)
 	shrubs(311,353,5,false,"f6dd99")
-	grove([[310,339,9,3],[316,355,7,4],[327,354,8,2],[344,369,6,3],[385,371,6,4],[402,361,9,3],[410,369,7,4],[409,318,6,2]])
-	signpost(340,371.4,"FORK FIELD")
+	grove([[311,340,9,3],[316,355,7,4],[325,356,8,2],[344,369,6,3],[385,371,6,4],[402,361,9,3],[410,369,7,4],[409,318,6,2]])
+	signpost(337.8,369.4,"FORK FIELD")
+	shrubs(309,354,4,true)
+	flower(318,353.2,3.4)
 	bin_at(349.8,370.2)
 	bin_at(380.2,369.9)
 	# The water works apron originally had only a foot trail.
 	gravel(403.9,415.2,337.6,342.6)
 	a._cut(417,340,5.)
-	rail(406.3,322,13,true)
+	rail(411,322,13,true)
 	rail(406.4,345,7)
-	pad(405,410,328,334,"928976")
+	pad(403,410,328,334,"928976")
 	_at(407.5,330.6,.018)
 	for i in 3:
 		for s in [-1,1]:p.box(s*1.24,.42,i*.55,.13,.85,.15,Steel)
@@ -60,7 +65,7 @@ func ballpark():
 
 # A2. Post office sorting bays, public green and library reading terrace.
 func town_green():
-	walk(425,477,333.9,336.1)
+	walk(424.82,477,333.9,336.1)
 	walk(477,538.21,333.9,336.1)
 	walk(481,483,314.83,333.9)
 	walk(457.93,460.07,336.1,358.31)
@@ -83,6 +88,11 @@ func town_green():
 	Letter.letter(p,"1891",Vector3(0,1.05,.736),.009,Paint)
 	p.wall(0,.9,0,2.1,1.8,2.1)
 	board(476,333.2)
+	_tree(478.6,329.1,7.3,3)
+	_tree(485.4,329.1,6.9,4)
+	_tree(478.6,340.2,6.2,2)
+	_tree(485.4,340.2,7.,3)
+	shrubs(471.5,344.1,5,false,"e6cc8b")
 	bin_at(489,336.9,.018)
 	rail(475,324.3,14,false,true)
 	pad(502,521,336.1,345.6,"b99470")
@@ -93,7 +103,7 @@ func town_green():
 	board(502.5,337,180)
 	# Van route opens to the west, separate from post-office customers.
 	pad(424.82,448.8,339,350,"847f74")
-	a._cut(423,344,5.4)
+	a._cut(423,344,6.4)
 	a._car(437,341,.018,90,"dad6bd",1)
 	crates(442,348.61,2)
 	dumpster(447.4,340,0)
@@ -103,20 +113,22 @@ func town_green():
 	grove([[439,328,7,2],[454,327,10,4],[467,328,7,3],[498,327,9,2],[514,329,6,4],[531,343,10,2],[525,349,6,4],[463,343,8,3],[487,345,6,3]])
 	# Short missing links between the two civic walks.
 	walk(452.5,457.7,365.2,366.73,.039)
+	walk(458.9,460.9,366.73,373.18)
+	walk(487,489,366.73,373.18)
 	walk(493.6,495,365.17,366.73)
 	walk(472.85,475.15,373.6,375,.044)
 	walk(509.7,511.83,373.86,375,.044)
 	flower(482,368,5,1)
 	flower(466,368,4,2)
 	racks(487,362.8,.018)
-	crossing(462,378,6,true)
+	crossing(460,378,6,true)
 	crossing(488,378,6,true)
 
 # A3. Keep the diagonal woodland trail. Gates lead into an orchard strip
 # behind the fences, never through a private yard.
 func laurel():
 	walk(594.9,596.7,314.83,327.7)
-	pad(584.1,621.2,327.7,329.42)
+	pad(566.7,621.2,327.7,329.42)
 	pad(621.2,650.4,327.7,329.42)
 	pad(637.6,650.4,329.42,333.2)
 	picnic(645,331.6)
@@ -127,7 +139,7 @@ func laurel():
 		plot(x,326.15,4.,["fab682","efcc62","ebe8cd"][int(x)%3])
 	grove([[607,320,6,3],[616,323,5,4],[627,319,7,4],[647,322,6,2],[555,352,9,2],[555,365,7,3]])
 	shrubs(622,330.5,5,false,"ffb794")
-	signpost(556,343,"LAUREL",Green,90)
+	signpost(560,342,"LAUREL",Green,90)
 	rail(552,348,18,true)
 	bin_at(558.5,341.7)
 	shrubs(553,355,5,true)
@@ -140,19 +152,24 @@ func dispatch():
 	gravel(326,331,382.79,400.)
 	a._cut(328.5,381,5.)
 	pad(322,341,395.7,400.3,Asphalt,.022)
-	pad(331,341,388,395.7,"888379")
-	a._bays(331.7,391.5,3)
-	a._car(333.09,391.47,.018,0,"424d59")
+	pad(331,341,388,395.7,"888379",.012)
+	a._bays(331.7,391.5,1)
+	pad(335,338,388.1,390.9,Dust,.016)
+	a._car(333.09,391.47,.012,0,"424d59")
 	walk(314,322,396,397.81)
 	walk(314,315.8,394.8,396)
-	rail(341.8,390,12,true)
-	dumpster(338,398,180,.022)
+	rail(341.8,390,6.45,true)
+	dumpster(339.8,394.9,0,.012)
 	# Receiving entrance from the east of the tree line.
 	pad(341,353.5,397.,400.3,"928677",.016)
 	pad(353.2,359,385.24,397,"858075",.021)
 	_at(0,0)
-	a._car(355.5,390.9,.021,0,"3f786d",2)
+	a._car(355.5,389.35,.021,0,"3f786d",2)
 	crates(357.9,395.8,1,0,.021)
+	shrubs(344,390,5,true)
+	pad(344,350,400.3,402.1,"b4a28a")
+	bin_at(346,401,.018)
+	_walk_marks(353.66,393,4,0)
 	dumpster(366,386.4,0,.012)
 	dumpster(369,386.4,0,.012,"704b36")
 	rail(363.8,385,7)
@@ -168,6 +185,7 @@ func dispatch():
 		p.box(0,.048,0,.415,.096,.415,"454443")
 		for j in 4:p.box(0,.159+.125*j,0,.32-.062*j,.126,.32-.062*j,"e5712e" if j!=2 else Paint)
 	signpost(311,440.5,"STATION 1",Red)
+	walk(304.82,307,434,435.88)
 	pad(307,315,433,438,Brick)
 	seat(308,435,90,.018)
 	flower(311.5,437.48,4,1)
@@ -177,13 +195,14 @@ func dispatch():
 	shrubs(407,428,7,true,"fff3db")
 	# Bring the market's central walk all the way to Mill Road.
 	walk(378.24,381.76,444.49,445,.044)
+	walk(374,378.24,442.12,444.18,.036)
 	flower(371,442.75,7,2)
 	flower(389,442.75,7,1)
-	crossing(380,450,8,true)
+	crossing(375,450,8,true)
 
 # B2. Saturday stalls on the western green and a quiet eastern grove.
 func market_square():
-	walk(461.3,463,382.78,384.16)
+	walk(459,463,382.8,384.16)
 	walk(461.3,463,417.16,418.05)
 	walk(487,488.7,417.16,418.05)
 	crossing(462,420,4,true)
@@ -203,6 +222,10 @@ func market_square():
 	flower(458,402.7,3.8)
 	pad(451,459.6,408.74,412.1,"b0926e")
 	seat(455,411.4,180,.018)
+	bin_at(458.62,411.3,.018)
+	flower(455,412.85,6,1)
+	shrubs(445,412.4,4)
+	shrubs(453.9,399.8,6,false,"e8c870")
 	grove([[429,386,7,3],[440,414,8,4],[449,390,8,2],[459,396,6,4],[535,388,8,3],[522,414,8,2],[530,408,6,3]])
 	walk(513,515,382.8,401.6)
 	walk(513,515,403.45,418.)
@@ -244,16 +267,18 @@ func motor_row():
 	var Reclaim=preload("../pike_reclaim.gd")
 	pad(597,627,388,408,"827d75",.016)
 	pad(580,597,394,408,"a38458")
-	rail(580,387,44)
+	rail(580,387,16.8)
+	rail(607,387,17)
 	rail(579.7,387,20,true)
-	rail(581,407.6,13)
+	rail(581,407.6,9)
 	rail(597,388,9,true)
 	gravel(598,605,382.8,388)
 	a._cut(601.5,381,7.)
 	_at(602,391,.016)
 	Reclaim.build(p)
 	_at(585.1,401,.018,90)
-	Reclaim.build(p)
+	for i in 3:Reclaim.flat_tire(p,0,0,i,0.)
+	p.wall(0,.34,0,.65,.68,.65)
 	dumpster(582.3,396,90,.018,"973f32")
 	crates(589,395,3)
 	_at(0,0)
@@ -281,6 +306,12 @@ func motor_row():
 	pad(614,621,431,440,"948c7c")
 	walk(625,627,412,421)
 	walk(625,627,431,444.21)
+	_at(0,0)
+	for j in 12:p.box(626,.024,421.5+.82*j,1.94,.009,.325,Paint)
+	for x in [617.,621.]:p.box(x,.026,434.4,.099,.012,5.57,"e2b462")
+	_walk_marks(622,424,5,90)
+	shrubs(619,419,5)
+	shrubs(629,433,4,false,"ffbb91")
 	crossing(626,410,4,true)
 	walk(621,625,436,437.65)
 	_at(618,438,.018,180)
@@ -310,11 +341,16 @@ func motor_row():
 	bin_at(651.5,414.7,.018)
 	grove([[646,415,8,4],[663,426,7,3],[665,436,9,2],[641,440,6,4]])
 	shrubs(651,439,6,false,"fadcc8")
-	crossing(637,450,8,true)
+	crossing(626,450,8,true)
 
 # C1. Schoolyard, painted games and chalk grids. Two independent exits.
 func school():
-	walk(304.82,348,480.35,482.65)
+	walk(304.82,349.1,480.35,482.65)
+	pad(338,348,474,480.35,"a98664")
+	seat(339,477,90,.018)
+	board(345.5,474.6)
+	bin_at(347.3,474.75,.018)
+	flower(342,473.47,7,1)
 	walk(343,345,482.65,511)
 	walk(345,374,509,511)
 	walk(374,376,502.9,519.17)
@@ -348,6 +384,7 @@ func school():
 	rail(310,497,20,false,true)
 	pad(346,361,489,501,"9d8263")
 	walk(345,346,493,495)
+	walk(330,343,493,495)
 	for x in [349,354,359]:
 		picnic(x,492,90)
 		picnic(x,498,90)
@@ -401,6 +438,9 @@ func court(x,z,width,depth,hoops):
 # C2. Oak's east entrance is a meeting point on the existing dirt shortcut.
 func oak():
 	walk(524,526,462.86,488.1)
+	pad(524,526,488.1,490.)
+	pad(522,524,492,493)
+	walk(526,538.18,473.2,475.2)
 	pad(517,524,471,478,Brick)
 	seat(518,474.5,90,.018)
 	board(521.6,471.8)
@@ -415,7 +455,7 @@ func oak():
 	pad(518,528,493,496.5)
 	for z in [499.,502.5,506.,509.5]:
 		plot(519,z,4,"ffc471" if z==499. else garden.IVORY)
-		plot(529,z,6,garden.CORAL)
+		if z!=499.:plot(529,z,6,garden.CORAL)
 	bin_at(526.8,495,.018)
 	rail(533.4,496,17,true,true)
 	rail(525.2,513,8,false,true)
@@ -429,11 +469,11 @@ func motel():
 	rail(555.4,465,30,true)
 	rail(575,465,13,true)
 	rail(575,482,13,true)
-	rail(556,495,19)
-	rail(556,465,19)
-	walk(575,593.36,479,481)
+	rail(556,495,18.8)
+	rail(556,465,18.8)
+	walk(575,595.37,479,481)
 	walk(581,583,461.6,479)
-	walk(583,596.24,461.6,463.6)
+	walk(583,595.37,461.6,463.6)
 	pad(583,589,473,479,Brick)
 	seat(586,478,180,.018)
 	bin_at(584,478,.018)
@@ -443,6 +483,11 @@ func motel():
 	walk(585,587,481,487)
 	picnic(583,490)
 	picnic(590,492,90)
+	shrubs(592.6,490,6,true)
+	flower(586,495.4,5.6,3)
+	shrubs(577.3,484,5,true)
+	flower(588.38,475.52,.95)
+	grove([[590,485,6,4],[584,468,7,2]])
 	_at(592,488,.018)
 	for s in [-1,1]:
 		p.box(.52*s,.42,0,.105,.84,.109,Steel)
@@ -464,9 +509,12 @@ func motel():
 	a._car(641.09,480.6,.012,0,"635843")
 	a._car(649.43,480.6,.012,0,"406064",1)
 	walk(629,638,482,483.68)
+	walk(625,627,455.8,474)
+	flower(629,466.46,3.1)
+	shrubs(622.5,460,6,true,"ffc7a8")
 	rail(638,499.4,14)
 	signpost(654,483,"GUESTS",Green,90)
-	grove([[552,461,8,4],[576,468,7,3],[578,493,9,4],[589,472,6,3],[563,505,10,3],[585,507,9,2],[597,511,7,3],[613,511,9,4],[620,507,8,3],[643,467,9,4],[650,460,7,3],[649,507,8,3],[657,512,7,4]])
+	grove([[552,461,8,4],[576,468,7,3],[578,493,9,4],[589,472,6,3],[563,505,10,3],[585,507,9,2],[596,511,7,3],[613,511,9,4],[620,507,8,3],[643,467,9,4],[650,460,7,3],[649,507,8,3],[657,512,7,4]])
 	shrubs(580,498,6)
 	rail(558,502,16)
 	rail(642,470,11,false,true)
@@ -488,32 +536,34 @@ func elm():
 	rail(326,554.1,7)
 	shrubs(310,554,3)
 	# Recessed verge details at rear gates between Elm homes.
-	rail(338,561.14,8,false,true)
+	shrubs(339,560.96,5,false,"edf3cc")
 	pad(361,367,560,562.7)
 	crates(362.4,561.8,1)
 	rail(365,554.4,7)
-	grove([[309,540,7,3],[310,563,7,2],[333,550,7,4],[356,545,7,3],[361,566,6,3],[381,551,7,4],[384,571,7,3],[409,549,7,2],[408,568,6,4]])
+	grove([[309,540,7,3],[310,563,7,2],[333,550,7,4],[356,545,7,3],[359.1,566,6,3],[381,551,7,4],[384,571,7,3],[409,549,7,2],[408,568,6,4]])
 	shrubs(412,532,6,true)
 	shrubs(309,569,5,true,"ffc698")
-	rail(410,559.8,6)
+	rail(408,560.8,6)
+	_walk_marks(320.5,556.76,5,90)
+	flower(311,560.6,3.1,1)
 
 # D2. The short public walk reaches the opposite neighbourhood from Elm.
 func park_lane():
 	crossing(420,558,6)
-	walk(424.82,465.18,557.1,558.9)
+	walk(423.,465.18,557.1,558.9)
 	walk(474.82,481.5,557.1,558.9)
 	crossing(470,558,6)
-	pad(427,435,551.9,557.1,Brick)
-	board(432.8,553.1)
+	pad(427,432,551.9,557.1,Brick)
+	board(430,552.6)
 	seat(428,554.8,90,.018)
-	bin_at(434,556,.018)
+	bin_at(431.55,556,.018)
 	flower(447,555.5,6)
 	grove([[429,539,6,2],[440,554,7,4],[458,563,7,3],[478,543,7,4],[480,565,8,2],[506,549,7,3],[509,566,6,4]])
 	rail(437,561,14,false,true)
 	rail(476,562,12,true)
 	pad(476.2,483,553,557.1)
 	racks(479.5,554.4)
-	seat(481.1,558.3,-90,.018)
+	seat(481.1,558.3,-90,.034)
 	shrubs(507,539,7,true,"f9edcc")
 	rail(506,561,12,true,true)
 
@@ -521,7 +571,11 @@ func park_lane():
 func six():
 	walk(633,635,559,585.16)
 	walk(635,667.17,557,559)
-	walk(630,635,557,559)
+	walk(608.85,635,557,559)
+	walk(608.85,610,555.72,557)
+	pad(603.2,604.42,555.74,558.66,Dust)
+
+	shrubs(614,554.92,5,false,"e8af92")
 	pad(628,633,570,580)
 	stall(630.4,576,0,Green)
 	crates(629,572,2)
@@ -537,3 +591,40 @@ func six():
 	rail(662,535,12,true)
 	shrubs(662,573,6,true,"ffd397")
 	flower(655,560.3,4.6)
+
+# A short worn oil trail in a bay rather than a second road surface.
+func _walk_marks(x,z,n,turn):
+	_at(x,z,.029,turn)
+	for i in n:
+		for side in [-1,1]:
+			p.box(side*.757,.0,i*.56,.17,.006,.38,"776e5f" if i%2 else "7f7667")
+
+# Local, non-blocking spill after evacuation. Batch each stop independently
+# so the alley across town doesn't remain visible. The gate list is unchanged.
+func interrupted(x,z,heading):
+	var prop=MultiMeshInstance3D.new()
+	var batch=MultiMesh.new()
+	batch.transform_format=MultiMesh.TRANSFORM_3D
+	batch.use_colors=true
+	batch.mesh=BoxMesh.new()
+	batch.mesh.material=p.clay
+	var bits=[
+		[0,.092,0,.728,.184,.49,"ae7546"],[0,.187,0,.677,.024,.439,"5d4532"],
+		[.41,.172,0,.124,.051,.481,Birch],[-.41,.172,0,.124,.051,.481,Birch],
+		[-.16,.214,.02,.141,.088,.171,Red],[.204,.231,0,.126,.118,.21,Green],
+		[.36,.053,.664,.152,.106,.117,Green],[.54,.051,.77,.118,.102,.131,Red],
+		[-.41,.006,.526,.188,.009,.241,Paint],[-.43,.014,.488,.114,.01,.04,Steel],
+		[-.68,.007,.9,.248,.011,.14,"bba883"]]
+	batch.instance_count=bits.size()
+	for i in bits.size():
+		var part=bits[i]
+		batch.set_instance_transform(i,Transform3D(Basis().scaled(Vector3(part[3],part[4],part[5])),Vector3(part[0],part[1],part[2])))
+		batch.set_instance_color(i,Color(part[6]).srgb_to_linear())
+	prop.multimesh=batch
+	_at(x,z,.018,heading)
+	prop.transform=p.frame
+	prop.visibility_range_end=52.
+	p.add_child(prop)
+	prop.visible=p.outbreak.visible
+	var phase=p.outbreak
+	phase.visibility_changed.connect(func():prop.visible=phase.visible)
