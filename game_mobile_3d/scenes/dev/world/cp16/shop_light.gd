@@ -6,11 +6,13 @@ var paving:ShaderMaterial
 var area:=Vector3.ZERO
 var use_contacts:=false
 var option:=2
-var span_mode:=1
+var span_mode:=0
 
 func bind(world):
 	paving=world.street.plan.clay
-	if "cp16-gap" in world.args:span_mode=2
+	# Use the original depth/stride taper for tagged overhead spans.
+	if "cp16-wire-ink" in world.args:span_mode=1
+	elif "cp16-gap" in world.args:span_mode=2
 	for b in world.street.plan.homes:
 		if b.has_meta("retail_bulb"):shop_mats.append(b.mat)
 	if "cp16-soft-shop" in world.args:option=1
