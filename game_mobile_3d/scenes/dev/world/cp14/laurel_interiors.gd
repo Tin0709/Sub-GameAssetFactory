@@ -139,6 +139,10 @@ static func _spence(k):
 	k.end_item()
 	# Cross-stitched star and narrow runner connect the porch to the studio.
 	_pier(k)
+	if "--prior-rod" not in OS.get_cmdline_user_args():
+		for s in [-1.,1.]:
+			k.box(s*.688,2.238,.018,.088,.146,.036,k.IRON,k.METAL)
+			k.box(s*.688,2.208,.086,.069,.036,.107,k.IRON,k.METAL)
 	k.box(0,2.262,.074,1.561,.073,.089,k.WALNUT,k.WOOD)
 	k.box(0,1.573,.098,1.264,1.242,.036,"386065",k.CLOTH)
 	for x in [-.519,0.,.519]:k.box(x,2.199,.102,.114,.194,.065,k.HONEY,k.CLOTH)
