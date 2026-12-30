@@ -1449,6 +1449,14 @@ void fragment(){
    float bearing=(float(flow_code&63)-1.)*(6.2831853/62.)-3.141593;
    bool still=loc.g<.002;
    vec2 drift=still?vec2(.11,.05):vec2(cos(bearing),sin(bearing))*.89;
+   float rest_mix=0.;
+#ifdef BRUSH
+   if(cp16_water && cp16_current && cp16_stream_count.x>0 && !still && reach==0 && n.y>.78){
+      rest_mix=cp16_estuary(p.xz,broad);
+      if(rest_mix>0.)drift=mix(drift,vec2(.11,.05),rest_mix);
+   }
+#endif
+   float flow_weight=still?0.:1.-rest_mix;
    float clock=TIME;
 #ifdef HOMESTEAD
    if(water_clock>=0.)clock=water_clock;
@@ -1466,13 +1474,13 @@ void fragment(){
       float depth=mix(loc.b,clamp(bed,.56,.917),.954)+.033*ink.g+.021*broad;
       bed_height=mix(loc.b,clamp(bed,.56,.917),.82);
       shallow=1.-smoothstep(.558,.935,depth);
-      if(brook>1.5)ripple*=still?.73:.88;
+      if(brook>1.5)ripple*=still?.73:.88-.15*rest_mix;
    }
 #endif
    float grazing=1.-abs(dot(normalize(CAMERA_POSITION_WORLD-p),n));
    if(clear_reach){
       grazing=1.-abs(dot(normalize(eye),n));
-      float metres=max(.35,(bed_height*255.-128.)/68.-(still?0.:.05));
+      float metres=max(.35,(bed_height*255.-128.)/68.-.05*flow_weight);
       dye=reach_bed(grazing,metres,ripple,mottled,detail);
    }else dye=bed_color(grazing,ripple,shallow,mottled,grain,detail,marks16);
 #ifdef HOMESTEAD
@@ -1504,19 +1512,20 @@ void fragment(){
       float view=1.-abs(dot(normalize(eye),n));
       if(clear_reach){
          vec3 bank_tint=still && wet_banks ? vec3(.15,.17,.146) : vec3(.08,.196,.275);
+         if(wet_banks && rest_mix>0.)bank_tint=mix(bank_tint,vec3(.15,.17,.146),rest_mix);
          dye=mix(dye,bank_tint,contact*(plunge_water?.96:.87));
          if(quiet_water)edge_light*=smoothstep(-.43,-.015,mottled+.5*ripple);
          if(wet_banks){
             float broken=smoothstep(-.24,.18,mottled*.59+grain*.33+ripple*.45);
             // Sheltered water catches isolated glints, not a continuous
             // bright contour around every squared-off bank.
-            edge_light*=still ? .04+.39*broken*broken : .49+.64*broken;
-            if(!still)dye=mix(dye,vec3(.076,.235,.294),.22*contact);
+            edge_light*=still ? .04+.39*broken*broken : mix(.49+.64*broken,.04+.39*broken*broken,rest_mix);
+            if(!still)dye=mix(dye,vec3(.076,.235,.294),.22*contact*flow_weight);
          }
          // Keep submerged gravel warmer than the channel, but let broken
          // sky ribbons cross it. Use existing bed and flow samples only.
          if(ford_glaze>0. && !still && reach==0){
-            float veil=ford_glaze*shallow*visible*(1.-contact);
+            float veil=ford_glaze*shallow*visible*(1.-contact)*flow_weight;
             float glass=smoothstep(-.32,.28,bar+.28*mottled+.29*ripple);
             dye=mix(dye,vec3(.126,.362,.412),veil*(.098+.154*glass)*(1.-.5*pool_night));
             // Break repeated paired flecks with the independently scaled bed grain.
@@ -1528,9 +1537,9 @@ void fragment(){
       }else dye=mix(dye,paint_shallows(chips,shallow,bar,ripple,view,contact),shore*.91);
    }
 #endif
-   float foam=smoothstep(.28,.46,ripple)*(.12+.21*shallow)*(still?.16:1.);
+   float foam=smoothstep(.28,.46,ripple)*(.12+.21*shallow)*(still?.16:1.-.84*rest_mix);
    if(clear_reach)foam*=.19;
-   if(plunge_water && !still)foam+=.18*smoothstep(.31,.48,ripple+.28*mottled)*smoothstep(.0,.29,grain);
+   if(plunge_water && !still)foam+=.18*smoothstep(.31,.48,ripple+.28*mottled)*smoothstep(.0,.29,grain)*flow_weight;
    bool frothy=reach!=0;
 #ifdef HOMESTEAD
    frothy=frothy || rapids>0.;
@@ -1540,6 +1549,12 @@ void fragment(){
       // Falling sheets move vertically, regardless of compass direction.
       bool cascade=abs(n.y)<.42;
       vec2 tangent=normalize(drift);
+      float cp16_surge=-1.;
+#ifdef BRUSH
+      if(cp16_water && cp16_falls && cp16_current && cp16_stream_count.y>0 &&
+         plunge_water && clear_reach && quiet_water)
+         cp16_surge=cp16_runoff(p,tangent);
+#endif
       float across=dot(p.xz,vec2(-tangent.y,tangent.x));
       float along=dot(p.xz,tangent);
       vec2 stream=cascade?vec2(across*7.,-p.y*2.):vec2(across*6.,along*4.);
@@ -1611,6 +1626,12 @@ void fragment(){
             if(crest_cell)impact=(1.-smoothstep(.3,1.+2.4*granular,distance_px))*smoothstep(.31,.9,granular)*.57*breakwater;
             float size_px=crest_cell?2.1:(cascade?2.6:6.1);
             float spray=1.-smoothstep(.42,.9+size_px*granular,distance_px);
+            // Both the coloured spray and the white impact layer used
+            // to outline every metre of a short diagonal drop.
+            if(cp16_surge>=0. && !cascade){
+               spray*=.055+.71*cp16_surge;
+               impact*=.13+.87*cp16_surge;
+            }
             float bubbles=spray*(.43+.7*granular)*breakwater;
             if(cascade){
                // Thin streaks just over the lip, intermittent at eye height.
@@ -1659,6 +1680,10 @@ void fragment(){
       }else foam=clamp(foam+aeration*(.13+.73*froth),0.,.96);
 #ifdef BRUSH
       if(cp16_water && cp16_falls && plunge_water && clear_reach && quiet_water)cp16_cataract(p,n,cascade,reach,clock,footprint,grain,turbulence,broken,froth,impact,foam,dye);
+      if(cp16_surge>=0. && cascade){
+         foam*=.16+.84*cp16_surge;
+         dye=mix(dye,mix(vec3(.263,.346,.339),vec3(.165,.243,.28),smoothstep(.025,.34,dot(sun_axis,normalize(n+vec3(0.,1.29,0.))))),.68*(1.-cp16_surge));
+      }
 #endif
    }
 #ifdef HOMESTEAD
@@ -1767,7 +1792,7 @@ void fragment(){
 #endif
       EMISSION=river_light(ray,sky,fresnel,foam,shallow,dye);
 #ifdef BRUSH
-      if(cp16_water)cp16_water_light(p,eye,broad,grain,ripple,shallow,foam,footprint,dye,EMISSION);
+      if(cp16_water)cp16_water_light(p,eye,broad,grain,ripple,shallow,foam,footprint,flow_weight,dye,EMISSION);
 #endif
    }else if(pool_night>0. && frothy){
       // Vertical sheets see valley fill, not an upward reflection.

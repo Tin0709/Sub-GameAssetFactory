@@ -2,6 +2,7 @@ extends RefCounted
 ## Optional CP16 water response on the existing terrain materials.
 ## No replacement shader, reflection viewport or changes to light ownership.
 const PARAMETERS = [&"cp16_water", &"cp16_falls", &"cp16_current", &"cp16_stream_shade",
+		&"cp16_stream_count", &"cp16_mouth_bounds", &"cp16_mouths", &"cp16_riffles",
 		&"cp16_span", &"cp16_axis", &"cp16_head", &"cp16_guide"]
 # Endpoints and half extents of the two landings in cp14/landmarks.gd.
 const LANDINGS = {Vector2(-289., 393.): Vector2(3.4, 1.305),
@@ -13,6 +14,85 @@ var _crossings := []
 var _last := Vector2.INF
 var _nearest := -2
 var _guide := Vector4.INF
+
+# Compile equal-level joins once, independent of the camera and the
+# active terrain pages. Raster order lets adjacent edges share one run.
+const DIRECTIONS := [Vector2i.LEFT,Vector2i.RIGHT,Vector2i.UP,Vector2i.DOWN]
+const RUN_LIMIT := 8
+var _mouths := PackedVector4Array()
+var _riffles := PackedVector4Array()
+var _stream_count := Vector2i.ZERO
+var _mouth_bounds := Vector4.ZERO
+
+func _trace(v) -> void:
+	var cells:PackedByteArray = v.land
+	var water:PackedFloat32Array = v.water_height
+	var size:Vector2i = v.span
+	var origin:Vector2i = v.offset
+	if water.size()!=size.x*size.y:return
+	var offsets := [-3,3,-3*size.x,3*size.x]
+	var runs := [{},{}]
+	var falls := {}
+	var at := cells.find(4)
+	while at>=0:
+		if at%3==0 and cells[at+1]>0 and cells[at+1]<128:
+			var id := at/3
+			var x := id%size.x
+			var z := id/size.x
+			var crest := cells[at+1]>=64
+			for j in 4:
+				var next:int = at+offsets[j]
+				if next<0 or next>=cells.size() or (j==0 and x==0) or (j==1 and x==size.x-1):continue
+				if cells[next]!=4:continue
+				var side:Vector2i = DIRECTIONS[j]
+				if not crest and cells[next+1]==0 and water[id]==water[next/3]:
+					var edges:Dictionary = runs[j>>1]
+					var axis := Vector2i(absi(side.y),absi(side.x))
+					var end := Vector2i(x,z)+origin+side.max(Vector2i.ZERO)+axis
+					edges[end]=edges.get(end-axis,end-axis)
+					edges.erase(end-axis)
+				elif crest and cells[next+1]>>6==2 and is_equal_approx(water[id]-water[next/3],.5):
+					# Doubled coordinates identify edge midpoints exactly.
+					falls[2*(Vector2i(x,z)+origin)+Vector2i.ONE+side]=water[id]
+		at=cells.find(4,at+1)
+	var lo := Vector2.INF
+	var hi := -Vector2.INF
+	for edges:Dictionary in runs:
+		for end:Vector2i in edges:
+			var start:Vector2i=edges[end]
+			var mid:=Vector2(start+end)*.5
+			var half_span:=Vector2(end-start)*.5
+			_mouths.append(Vector4(mid.x,mid.y,half_span.x,half_span.y))
+			lo=lo.min(Vector2(start))
+			hi=hi.max(Vector2(end))
+	if not _mouths.is_empty():_mouth_bounds=Vector4(lo.x,lo.y,hi.x,hi.y)
+	# Link short falls through shared corners. Only the lower half-block
+	# shelves receive the softer broken crest, even inside a tall cascade.
+	for seed:Vector2i in falls.keys():
+		if not falls.has(seed):continue
+		var level:float=falls[seed]
+		falls.erase(seed)
+		var chain:Array[Vector2i]=[seed]
+		var total:=Vector2.ZERO
+		var i:=0
+		while i<chain.size():
+			var here:=chain[i]
+			total+=Vector2(here)*.5
+			i+=1
+			for d:Vector2i in DIRECTIONS:
+				for adj:Vector2i in [here+2*d,here+d+Vector2i(d.y,-d.x)]:
+					if falls.get(adj)!=level:continue
+					falls.erase(adj)
+					chain.append(adj)
+		var middle:=total/float(chain.size())
+		var radius:=0.
+		for q in chain:radius=maxf(radius,middle.distance_to(Vector2(q)*.5))
+		_riffles.append(Vector4(middle.x,middle.y,(radius+2.)*(radius+2.),level))
+	# Leave a different survey on its original treatment if it cannot fit.
+	_stream_count=Vector2i(_mouths.size() if _mouths.size()<=RUN_LIMIT else 0,
+			_riffles.size() if _riffles.size()<=RUN_LIMIT else 0)
+	_mouths.resize(RUN_LIMIT)
+	_riffles.resize(RUN_LIMIT)
 
 func bind(w) -> void:
 	clear()
@@ -40,6 +120,8 @@ func set_enabled(on: bool) -> void:
 	if on == (not _original.is_empty()):
 		return
 	if on:
+		var stream:bool = _world.compact and "--cp16-stream46" not in _world.args and "--cp16-old-current" not in _world.args
+		if stream and _mouths.is_empty():_trace(_world.valley)
 		for mat in _materials:
 			_original[mat] = {}
 			for key in PARAMETERS:
@@ -48,6 +130,11 @@ func set_enabled(on: bool) -> void:
 			mat.set_shader_parameter(&"cp16_falls",_world.compact and "--cp16-dryfall" not in _world.args)
 			mat.set_shader_parameter(&"cp16_current",_world.compact and "--cp16-old-current" not in _world.args)
 			mat.set_shader_parameter(&"cp16_stream_shade",_world.compact and "--cp16-reed44" not in _world.args)
+			if stream:
+				mat.set_shader_parameter(&"cp16_mouth_bounds",_mouth_bounds)
+				mat.set_shader_parameter(&"cp16_mouths",_mouths)
+				mat.set_shader_parameter(&"cp16_riffles",_riffles)
+			mat.set_shader_parameter(&"cp16_stream_count",_stream_count if stream else Vector2i.ZERO)
 		frame(_world)
 	else:
 		for mat in _original:
@@ -96,6 +183,10 @@ func frame(w) -> void:
 
 func clear() -> void:
 	set_enabled(false)
+	_mouths.clear()
+	_riffles.clear()
+	_stream_count=Vector2i.ZERO
+	_mouth_bounds=Vector4.ZERO
 	_materials.clear()
 	_crossings.clear()
 	_world = null

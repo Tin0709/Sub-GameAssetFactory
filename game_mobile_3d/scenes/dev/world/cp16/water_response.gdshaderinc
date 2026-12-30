@@ -5,10 +5,47 @@ uniform bool cp16_water = false;
 uniform bool cp16_falls = false;
 uniform bool cp16_current = false;
 uniform bool cp16_stream_shade = false;
+uniform ivec2 cp16_stream_count = ivec2(0);
+uniform vec4 cp16_mouth_bounds = vec4(0.);
+uniform vec4 cp16_mouths[8]; // xz centre and half extents of a shared edge
+uniform vec4 cp16_riffles[8]; // xz centre, radius squared and upper level
 uniform vec4 cp16_span = vec4(0.); // center xz, half width and length
 uniform vec4 cp16_axis = vec4(0.); // unit direction xz, deck level, post spacing
 uniform vec2 cp16_head = vec2(0.); // landing half extents
 uniform vec4 cp16_guide = vec4(0.); // guide position and radius
+
+// Distance is evaluated on flowing, horizontal, non-rapid cells only.
+// A dry gap between two segments keeps its own rounded end on either side.
+float cp16_estuary(vec2 at, float broad) {
+    if (any(lessThan(at,cp16_mouth_bounds.xy-4.)) ||
+        any(greaterThan(at,cp16_mouth_bounds.zw+4.))) return 0.;
+    float cp16_gap2 = 16.;
+    for (int i=0;i<cp16_stream_count.x;i++) {
+        vec4 cp16_edge = cp16_mouths[i];
+        vec2 cp16_sep = max(abs(at-cp16_edge.xy)-cp16_edge.zw,vec2(0.));
+        cp16_gap2 = min(cp16_gap2,dot(cp16_sep,cp16_sep));
+    }
+    return 1.-smoothstep(.04,3.23+1.35*broad,sqrt(cp16_gap2));
+}
+
+// One world-aligned veil across both faces of a corner. Longitudinal
+// streaks are anchored at the surveyed fall, with animation left to the
+// existing bubble layers. A negative result selects the original cascade.
+float cp16_runoff(vec3 point,vec2 tangent) {
+    for (int i=0;i<cp16_stream_count.y;i++) {
+        vec4 cp16_drop = cp16_riffles[i];
+        vec2 cp16_xy = (floor(point.xz*16.)+.5)/16.-cp16_drop.xy;
+        if (point.y>cp16_drop.w+.02 || point.y<cp16_drop.w-.52 ||
+            dot(cp16_xy,cp16_xy)>cp16_drop.z) continue;
+        vec2 cp16_axis_uv = vec2(dot(cp16_xy,vec2(-tangent.y,tangent.x)),
+                                 dot(cp16_xy,tangent));
+        vec2 cp16_strand = cp16_drop.xy+cp16_axis_uv*vec2(1.42,.26);
+        float cp16_swell = textureLod(wash_plate,cp16_strand/128.,0.).r-.5;
+        float cp16_thread = textureLod(wash_plate,(cp16_strand*2.21+cp16_axis_uv*.43)/128.,0.).r-.5;
+        return smoothstep(-.092,.187,cp16_swell+.42*cp16_thread);
+    }
+    return -1.;
+}
 
 void cp16_cataract(vec3 point, vec3 face, bool cascade, int reach, float clock,
                    float footprint, float grain, float turbulence, float broken,
@@ -114,7 +151,8 @@ float cp16_shelter(vec3 point, vec3 eye, vec2 chop, float grain, out float ring)
 }
 
 void cp16_water_light(vec3 point, vec3 eye, float broad, float grain, float ripple,
-                      float shallow, float foam, float footprint, inout vec3 dye, inout vec3 light) {
+                      float shallow, float foam, float footprint, float flow_weight,
+                      inout vec3 dye, inout vec3 light) {
     float night = pool_night;
     float column = (1.-foam)*(1.-shallow);
     float fine = 1.-smoothstep(.08,.25,footprint);
@@ -145,9 +183,8 @@ void cp16_water_light(vec3 point, vec3 eye, float broad, float grain, float ripp
         // A moving reach has a nonzero flow byte. Keep lake, pier,
         // boot rings and existing whitewater in their original range.
         vec2 center = floor(point.xz)+.5;
-        float flow = textureLod(survey,(center-domain.xy)/domain.zw,0.).g;
-        if (flow>.002) {
-            float live = (1.-night)*fine*(1.-smoothstep(.11,.38,foam));
+        if (flow_weight>0.) {
+            float live = flow_weight*(1.-night)*fine*(1.-smoothstep(.11,.38,foam));
             float bank = 0.;
             if (shallow>.14) {
                 vec2 delta = point.xz-center;
