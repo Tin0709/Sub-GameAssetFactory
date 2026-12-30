@@ -1,5 +1,5 @@
 extends "../cp14/garden.gd"
-## Four small, independent yards, measured in the existing lot frames.
+## Independent yards and the school flagpole, measured in existing lot frames.
 ## All top faces are merged into one indexed surface per site. Nothing
 ## changes the resident survey, doorways or the farm vehicle's transforms.
 const Kit=preload("../../architecture/creek/kit.gd")
@@ -50,9 +50,38 @@ func bind(w) -> void:
 			"Camp-H":_hickory()
 			"SF-12":_holloway()
 		_bake(p)
+	_school_mast(w,p)
 	_site=null
 	batch=null
 	cards=null
+
+# The compact district builds its own school parking lot, bypassing the
+# mast in school_grounds.gd. Washday places the hoist 60 mm off its axis.
+func _school_mast(w,plan) -> void:
+	var banner:MeshInstance3D=w.wash.banner
+	var school:Node3D=plan.settlement.at.get("Park-S")
+	if not is_instance_valid(banner) or not school:return
+	var axis:=banner.global_position-banner.global_basis.x*.060
+	var grade:float=w.valley.ground(axis.x,axis.z)
+	var level:=grade+.012 # cp14/urban.gd school asphalt
+	if plan.paving_contact:
+		level=plan.paving_contact.height(Vector2(axis.x,axis.z),grade,level)
+	_site=Node3D.new()
+	_site.name="Park-S"
+	_yards.add_child(_site)
+	_site.global_transform=Transform3D(school.global_basis,Vector3(axis.x,level,axis.z))
+	var k:=_new_stock(0.,0.)
+	var hoist:=axis.y-level
+	var top:=hoist+.108
+	# One shared bevel batch, with the foot and shaft on the yard switch.
+	# Keep the mast at the same viewing range as the fabric.
+	k.base(0,.132,0,.704,.264,.704,"a59479",Kit.STONE,.018)
+	k.box(0,.315,0,.261,.102,.261,"706e65",Kit.METAL,.008)
+	k.base(0,(top+.264)*.5,0,.120,top-.264,.120,"aca89b",Kit.METAL,.006)
+	for h in [hoist,hoist-1.22]:
+		k.box(0,h,0,.153,.048,.153,"d2c9af",Kit.METAL,.005)
+	k.box(0,top+.089,0,.196,.178,.196,"dfa843",Kit.METAL,.012)
+	k.finish()
 
 func set_enabled(on:bool) -> void:
 	if not is_instance_valid(_yards) or _yards.visible==on:return
