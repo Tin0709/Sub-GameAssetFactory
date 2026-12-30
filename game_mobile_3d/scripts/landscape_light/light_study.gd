@@ -11,7 +11,7 @@ var exposure := true
 var bloom := true
 var grade := true
 var vegetation := true
-var idea := 1
+var idea := 3
 var daylight := 0.
 var night := 0.
 var hour := 0.
@@ -46,7 +46,7 @@ func apply(minutes: float, sun: DirectionalLight3D, sky: ShaderMaterial, guide: 
 		remember(sun,"light_energy",sun.light_energy*(1.+(.025 if soft else .135)*daylight+.09*evening))
 		if sky and volume:
 			_sky=sky
-			var cooler:=Vector3(.81,.92,1.16) if soft else Vector3(.67,.80,1.16)
+			var cooler:=Vector3(.81,.92,1.16) if soft else Vector3(.692,.824,1.16)
 			var multiplier:=Vector3.ONE.lerp(cooler,daylight).lerp(Vector3(.86,.97,1.28),night)
 			for key in ["center","horizontal","vertical"]:
 				var raw=sky.get_shader_parameter(key)
@@ -54,7 +54,7 @@ func apply(minutes: float, sun: DirectionalLight3D, sky: ShaderMaterial, guide: 
 					_sky_base[key]=raw
 					sky.set_shader_parameter(key,raw*multiplier)
 	if shadows:
-		remember(sun,"shadow_opacity",lerpf(sun.shadow_opacity,.895 if soft else .954,daylight))
+		remember(sun,"shadow_opacity",lerpf(sun.shadow_opacity,(.895 if soft else (.924 if idea==3 else .954)),daylight))
 		remember(sun,"shadow_normal_bias",sun.shadow_normal_bias*.82)
 	if night_light and guide and guide.visible:
 		remember(guide,"shadow_opacity",minf(.36,guide.shadow_opacity))
@@ -75,7 +75,7 @@ func air(settings:Dictionary, inside:float):
 	var distance_gain:=clampf(focus_depth/36.,.65,1.4)
 	if settings.has("near_layer"):
 		settings.near_layer.x=lerpf(settings.near_layer.x,maxf(2.,focus_depth-9.3),.62*weight)
-		settings.near_layer.y*=lerpf(1.,1.+.34*night-.39*low_sun,weight)
+		settings.near_layer.y*=lerpf(1.,1.+.34*night-.56*low_sun,weight)
 	# Concentrate scattering beyond the player, not at the camera.
 	settings.volume_density*=lerpf(1.,(1.+(.50 if soft else .21)*daylight-.40*low_sun+.14*night)/distance_gain,weight)
 	if settings.has("linear_scatter_rgb"):
@@ -83,5 +83,5 @@ func air(settings:Dictionary, inside:float):
 		hue=hue.lerp(Vector3(.56,.426,.654),low_sun)
 		settings.linear_scatter_rgb=settings.linear_scatter_rgb.lerp(hue,daylight*.56*weight)
 	if settings.has("scatter_energy"):
-		settings.scatter_energy*=1.-.27*low_sun*weight
+		settings.scatter_energy*=1.-.44*low_sun*weight
 

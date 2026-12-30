@@ -8,6 +8,7 @@ const LEAF := -.25
 const SOLID := 0.
 var footprints := PackedVector4Array() # x,z,half width,half depth; world space
 var _layer: Node3D
+var _small: Array[MeshInstance3D] = []
 var _bodies: Array[StaticBody3D] = []
 var _valley
 var _body: StaticBody3D
@@ -72,6 +73,14 @@ func _finish() -> void:
 	# Grove shrinks a herb at 58 m about its single stem. A batch has
 	# multiple roots, so retire only the understory before that range.
 	_place(_surface.commit(), Vector3.ZERO, 1., 54.)
+	_small.append(_body.get_child(-1))
+
+func small_shadows(value: bool) -> void:
+	# Small shrubs span both hemispheres of nearby lamps. Keep the
+	# directional silhouettes in daylight, use the root map after dark.
+	# Rock and trunk bases retain their solid relief and contact.
+	for mesh in _small:
+		mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if value else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 func _place(mesh: Mesh, offset: Vector3, size: float, distance := 125.) -> void:
 	var instance := MeshInstance3D.new()
@@ -203,6 +212,7 @@ func _deadwood(x: float, z: float, size: float, fallen: bool) -> void:
 func _tree(x: float, z: float, species: int, size: float) -> void:
 	var p := _ground(x,z)
 	_place(_valley.flora.variants[species],p-_body.position,size)
+	_small.append(_body.get_child(-1))
 	_foot(p,.69*size,.69*size)
 	_solid(p,Vector3(.61,4.,.61)*size)
 

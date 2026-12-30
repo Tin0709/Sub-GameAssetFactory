@@ -86,6 +86,8 @@ func refresh():
 	active=quality>=2 and w.daylight.bound
 	water.set_enabled(active and effects.water)
 	stairs.set_enabled(active)
+	var hour:float=w.lighting.minutes/60.
+	stands.small_shadows(hour>=5.8 and hour<19.25)
 	if not active:
 		soil.configure(Vector4.ZERO,0.,0)
 		return

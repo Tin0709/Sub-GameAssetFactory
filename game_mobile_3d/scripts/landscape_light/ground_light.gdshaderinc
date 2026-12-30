@@ -28,11 +28,11 @@ float creek_chip(vec2 v){
  return float((s^(s>>13u))&1023u)/1023.;
 }
 
-vec2 relief_kind(vec2 center,vec4 bounds){
+vec4 relief_kind(vec2 center,vec4 bounds){
  int id=int(round(textureLod(survey,(center-bounds.xy)/bounds.zw,0.).r*255.));
  bool trail=id==9 || id==10 || id==28;
  bool green=id<3 || id==13 || (id>=20 && id<28);
- return vec2(float(trail),float(green));
+ return vec4(float(trail),float(green),float(id==2),float(id==1));
 }
 
 // At 16 px per metre, merge 2-5 pixel clods into broken shelves at the
@@ -53,7 +53,7 @@ vec3 relief_paint(vec3 base,vec2 at,int kind,vec4 bounds,float width){
  float bed=textureLod(wash_plate,(center+vec2(8.5,11.75))/213.,0.).r-.5;
  float cut=.15*sand+.25*flake+.056*grain+.77*chip_tint;
  vec2 side=sign(d);
- vec2 vote=relief_kind(cell+.5+vec2(side.x,0.),bounds)*abs(d.x)*(1.-abs(d.y))+
+ vec4 vote=relief_kind(cell+.5+vec2(side.x,0.),bounds)*abs(d.x)*(1.-abs(d.y))+
            relief_kind(cell+.5+vec2(0.,side.y),bounds)*abs(d.y)*(1.-abs(d.x))+
            relief_kind(cell+.5+side,bounds)*abs(d.x*d.y);
  float accent=.20*grain+.44*sand+.58*flake+1.3*chip_tint;
@@ -64,6 +64,21 @@ vec3 relief_paint(vec3 base,vec2 at,int kind,vec4 bounds,float width){
  float pebble=smoothstep(.255,.44,sand+.14*grain-.28*flake+.48*chip_tint);
  vec3 next=base;
  if(is_grass){
+   // Feather adjoining forest, pasture and hay using the actual tile
+   // from the other side. Perturb one shared boundary on a 16 px/m grid.
+   float self_weight=(1.-abs(d.x))*(1.-abs(d.y));
+   vec2 soil=vote.zw+self_weight*vec2(float(kind==2),float(kind==1));
+   float wild=clamp(soil.x+soil.y,.0,1.);
+   bool own_wild=kind==1 || kind==2;
+   float field=vote.y+self_weight;
+   float other=own_wild?max(.0,field-wild):wild;
+   if(other>.004){
+     float swing=clamp(cut,-.26,.26)*smoothstep(.0,.23,other);
+     float blend=smoothstep(.015,.985,wild/field+swing);
+     float tile=own_wild?0.:(soil.x>soil.y?12.:4.);
+     vec3 neighbor=textureLod(soil_tiles,vec3(center*soil_scale,tile),0.).rgb;
+     base=mix(base,neighbor,own_wild?1.-blend:blend);
+   }
    vec3 cool=mix(vec3(.43,.65,.91),vec3(1.06,.97,.85),sunspot);
    next=base*mix(cool,vec3(1.),kind==13?.68:.08)*(1.+.21*accent);
    float tongue=smoothstep(.13,.49,vote.x+cut)*smoothstep(.005,.135,vote.x);
