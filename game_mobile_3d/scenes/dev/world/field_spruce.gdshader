@@ -67,6 +67,7 @@ void vertex(){
  cp16_origin=INSTANCE_CUSTOM;
 }
 void fragment(){
+ float cut_grain=-1.;
  vec4 surface=texture(atlas,UV);
  bool leaf=UV.x<.5;
  raw_facing=NORMAL;
@@ -107,7 +108,14 @@ void fragment(){
            fade_weight=FRONT_FACING?smoothstep(.035,.76,site.y-cp16_origin.y)*smoothstep(-.45,.05,dy)
                             :smoothstep(-1.25,-.75,dy);
        }
-       if(fade_weight>0. && behind_crown(site,walker,mat3(VIEW_MATRIX),FRAGCOORD.xy,fade_weight,cp16_origin.xyz,cp16_origin.w))discard;
+       if(cp16_window>=28)fade_weight=site.y>cp16_origin.y+.43?1.:0.;
+       if(fade_weight>0. && behind_crown(site,walker,mat3(VIEW_MATRIX),FRAGCOORD.xy,fade_weight,cp16_origin.xyz,cp16_origin.w)){
+           if(cp16_window>=28 && !leaf && FRONT_FACING){
+               vec2 arm=abs(site.xz-cp16_origin.xz);
+               cut_grain=cp16_end_grain(site,cp16_origin.xyz,INV_VIEW_MATRIX[2].xyz,.43,max(arm.x,arm.y));
+           }
+           if(cut_grain<0.)discard;
+       }
    }
  }
  vec3 n=normalize(mat3(INV_VIEW_MATRIX)*NORMAL);
@@ -155,6 +163,10 @@ void fragment(){
    ALBEDO=surface.rgb*vec3(1.23,1.08,.94)*(.65+.72*smoothstep(0.,.22,height));
    if(sunlit_needles)ALBEDO*=mix(vec3(.55,.63,.78),vec3(.84,.84,.87),family);
    ALBEDO*=mix(vec3(1.),vec3(.63,.79,.96),crown_depth);
+ }
+ if(cut_grain>=0.){
+    NORMAL=VIEW_MATRIX[1].xyz;
+    ALBEDO=vec3(.36,.168,.065)*cut_grain;
  }
  cloud_visibility=IN_SHADOW_PASS?1.:world_cloud_shade(site);
  EMISSION=sky_return(ALBEDO);

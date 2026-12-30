@@ -1007,6 +1007,8 @@ func draw_stand(cluster,key,id,points):
 	var n=MultiMeshInstance3D.new()
 	n.multimesh=mm
 	cluster.add_child(n)
+	if id!=OUTCROP and map.compact_world:
+		n.set_instance_shader_parameter("cp16_tip",mm.mesh.get_aabb().end.y)
 	# Keep the full, closed oak crowns at the orchard, creek bend and
 	# southeast fringe. Here the close variant's crossed leaf cards are
 	# seen end-on above Jade. Retain the same roots, shadows and colliders.

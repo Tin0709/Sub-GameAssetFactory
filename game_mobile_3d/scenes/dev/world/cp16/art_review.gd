@@ -88,7 +88,7 @@ func _ensure():
 	shops.bind(w)
 	entries.bind(w)
 	crown.bind(w)
-	for i in [0,1,8,10,11,12,13,14,15,16,17,18]:
+	for i in [0,1,8,10,11,12,13,14,15,16,17,18,28]:
 		if "cp16-window-%d"%i in w.args:crown.variant=i
 	for choice in [3,4,5,6,7,8,9]:
 		if "cp16-sand-%d"%choice in w.args:strand=choice

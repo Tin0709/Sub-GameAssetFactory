@@ -5,6 +5,7 @@ uniform vec3 hero=vec3(0.,-900.,0.);
 #include "walk_window.gdshaderinc"
 uniform bool follow;
 #ifdef TREE_CROWN
+instance uniform float cp16_tip=0.;
 uniform bool low_boughs=false;
 uniform float skirt_pull=0.;
 uniform float woodcut=0.;
@@ -35,6 +36,7 @@ void vertex(){
 #ifdef TREE_CROWN
  // Cultivated stands provide a measured crown height per tree.
  if(cp16_window>0 && INSTANCE_CUSTOM.w>2.)cp16_origin.w=INSTANCE_CUSTOM.w;
+ if(cp16_window>=28 && cp16_tip>0.)cp16_origin.w=cp16_tip*length(MODEL_MATRIX[1].xyz);
  // Thin the outer branches independently of the height of the stand.
  // The collision-bearing trunk is unchanged below breast height.
  if(stand_range(MODEL_MATRIX[3].xyz,MAIN_CAM_INV_VIEW_MATRIX[3].xyz)>0.)VERTEX=vec3(0.);
@@ -138,6 +140,7 @@ void vertex(){
 #endif
 }
 void fragment(){
+ float cut_grain=-1.;
 #ifdef TREE_CROWN
  if(IN_SHADOW_PASS && cp16_sun>0. && PROJECTION_MATRIX[3][3]>.5 &&
     (blade>1.5 || (blade<-.1 && blade>-.36))){
@@ -186,7 +189,11 @@ void fragment(){
        if(threshold(FRAGCOORD.xy)>smoothstep(1.48,2.65,-VERTEX.z))discard;
     }
 #endif
-    if(follow && p.y>hero.y+.58 && length(p-hero)<35.){
+    if(follow && (p.y>hero.y+.58
+#ifdef TREE_CROWN
+       || (cp16_window>=28 && p.y>cp16_origin.y+.43)
+#endif
+       ) && length(p-hero)<35.){
        // A solid shelf can mask the boots. Keep its cap intact below
        // chest level instead of cutting a view into the dark stone core.
 #ifndef TREE_CROWN
@@ -204,7 +211,15 @@ void fragment(){
              if(hide>leaf_screen(FRAGCOORD.xy))discard;
           }else
 #endif
-          if(behind_crown(p,hero,mat3(VIEW_MATRIX),FRAGCOORD.xy,1.,cp16_origin.xyz,cp16_origin.w))discard;
+          if(behind_crown(p,hero,mat3(VIEW_MATRIX),FRAGCOORD.xy,1.,cp16_origin.xyz,cp16_origin.w)){
+#ifdef TREE_CROWN
+              if(cp16_window>=28 && blade>=0. && blade<.5){
+                  float half_width=length(MODEL_MATRIX[0].xyz)*(blade>.1?.246:.275);
+                  cut_grain=cp16_end_grain(p,cp16_origin.xyz,INV_VIEW_MATRIX[2].xyz,.43,half_width);
+              }
+#endif
+              if(cut_grain<0.)discard;
+          }
        }
     }
  }
@@ -310,6 +325,11 @@ void fragment(){
  }
 #endif
 #ifdef TREE_CROWN
+ if(cut_grain>=0.){
+    NORMAL=VIEW_MATRIX[1].xyz;
+    ALBEDO=vec3(.36,.168,.065)*cut_grain;
+    EMISSION=sky_return(ALBEDO);
+ }
  if(low_return>0. && blade>=0. && blade<.5 && abs(axis.y)<.75){
     float local=p.y-MODEL_MATRIX[3].y;
     float foot=smoothstep(.025,.48,local)*(1.-smoothstep(1.4,4.6,local));

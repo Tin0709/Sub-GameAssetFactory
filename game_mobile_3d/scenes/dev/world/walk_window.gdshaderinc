@@ -64,6 +64,20 @@ float cp16_cluster(vec2 cell){
 // The player silhouette is the only fully transparent core. Tree crowns
 // closer to the screen get an opening towards the ground. Keep the
 // shadow caster and the outer side of each crown intact.
+
+// Recover the end grain of the exposed trunk from its *front* wall.
+// The view ray crosses that wall above the trimmed top, then the top,
+// then the ground. Keep only rays inside the trunk at the cut height.
+// Shadows retain the geometry of the intact tree.
+float cp16_end_grain(vec3 point,vec3 root,vec3 to_camera,float cut,float width){
+    float above=point.y-root.y-cut;
+    if(above<-.015 || above>1.48 || to_camera.y<.32 || width<.04)return -1.;
+    vec2 q=point.xz-root.xz-to_camera.xz*(above/to_camera.y);
+    float r=max(abs(q.x),abs(q.y))/width;
+    if(r>1.01)return -1.;
+    float band=.08*floor(11.*fract(r*2.1));
+    return r>.81?.41:1.-.28*band;
+}
 bool behind_crown(vec3 site,vec3 hero_at,mat3 camera_axes,vec2 pixel,float strength,vec3 root,float tree_height){
     vec3 delta=site-hero_at;
     if(cp16_window==0)return behind_plant(delta,camera_axes,pixel,strength,1.);
@@ -92,6 +106,48 @@ bool behind_crown(vec3 site,vec3 hero_at,mat3 camera_axes,vec2 pixel,float stren
     float lateral=dot(foot.xy,tangent);
     float opening=smoothstep(1.1,7.75,foot.z);
     float patch=cp16_cluster(floor(anchor*vec2(2.,2.75)));
+    if(cp16_window>=28 && tree_height>1.5){
+        // A mature tree between the camera and the walker fades as one.
+        // Do not drill through isolated crowns just below the boots.
+        vec2 line=axis-motion*.36;
+        float side=abs(dot(line,tangent));
+        float drop=-dot(line,up);
+        // For a deep crown the near lip sits above its centre in
+        // projection. A small fruit tree only grazes the ankles.
+        float lip=smoothstep(5.6,8.6,tree_height);
+        float end=drop-tree_height*length(spine.xy)/1.72-.65*lip;
+        float width=clamp(.197*tree_height,.68,2.58);
+        float forest=smoothstep(.36,.92,cp16_understory)*smoothstep(3.7,7.95,tree_height);
+        float near_tree=smoothstep(.11,.83,drop);
+        float overlap=1.-smoothstep(-.81,.02,end);
+        float radius=.22+width*mix(.58,.84,forest);
+        float centre=near_tree*(1.-smoothstep(radius-.22,radius+.29,side));
+        float edge=side+.29*max(0.,end);
+        float adjacent=near_tree*(1.-smoothstep(.33,.68+width*.22,end))
+            *(1.-smoothstep(.54+.46*width,.91+.70*width,edge));
+        centre=max(centre,.89*forest*adjacent)*mix(overlap,1.,forest*.35);
+
+        // A single edge shared by a group of sprigs. Ease the lower
+        // boundary towards a narrow, stepped leaf margin at an orchard.
+        float bough=cp16_cluster(floor(site.xz*2.)+floor(site.y*1.41));
+        float r=length(before)+.17*(patch-.5);
+        float gap=mix(.86,1.57,forest);
+        float rim=1.-smoothstep(gap-.16,gap+.28,r);
+        float inset=length(before*vec2(.76,.86))+.46*(bough-.5);
+        float reach=forest*(1.-smoothstep(1.07,1.86,inset))*near_tree;
+        float open=max(rim*near_tree*(.37+.63*forest),reach)*mix(.14,1.,forest);
+        float height=site.y-root.y;
+        float rank_limb=clamp(.44+.21*(bough-.5)+.15*(glare-.5)-.21*height/tree_height,.08,.76);
+        float part=smoothstep(rank_limb-.17,rank_limb+.23,max(centre,open));
+        float heel=smoothstep(.39,.44,height);
+        float core=1.-smoothstep(.41,.56,r);
+        float cap=1.-smoothstep(.46,.70,length(before)+.09*(patch-.5));
+        if(end>-.81 && lip<1.)core=max(core,cap*smoothstep(-.81,-.35,end));
+        float halo=rim*smoothstep(.04,.65,foot.z)*mix(.18,.76,forest);
+        float alpha=max(core,max(part*heel,halo));
+        float threshold=mix(cp16_cluster(floor(anchor*16.)),leaf_screen(pixel),.34);
+        return smoothstep(.08,.91,alpha)*front>threshold;
+    }
     float blade=(glare-.5)*.23+(patch-.5)*.49;
     float near_path=1.-smoothstep(.39,1.23,length(before)+blade*.49);
     float shape=max(abs(before.x),abs(before.y))+.24*min(abs(before.x),abs(before.y));
