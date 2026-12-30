@@ -296,6 +296,11 @@ pad(quarry_floor,4.,9.)
 pad(box(1106,297,7.5,4.5),3.5,9.)
 # Grade the outside approach to the stock pen, not the paddock itself.
 pad(box(910,287,23,5),0.,9.)
+# Carry the shift-house terrace to the path, then terrace down the
+# bank into Clinic Green. Previously a 3 m sheer cut bounded the lot.
+pad(box(219,308,17,19),3.,19.)
+# Keep the two wheels at equal height on the Church Hill return.
+grade('gravel',5,[0.,0.,1.5,3.,0.],6)
 height=np.where(np.isfinite(supports),supports,height)
 covered=np.isfinite(deck)
 height=np.where(covered&~np.isfinite(supports),np.minimum(height,deck-.5),height)
@@ -354,10 +359,13 @@ material[lane>0]=lane[lane>0]
 # Keep the shared turning yards and the measured concrete footprints clear.
 # The industrial back lane becomes hardstanding between the two workshops.
 for l,r,a,b in [(114,176,215,226),(114,121,225,259),(114,176,257,275),(143,147,210,218),
-                (186,225,250,271),(186,195,232,251),(187,205,286,318),
+                (183,225,250,271),(186,195,232,251),(187,205,286,318),
                 (102,131,307,351),(127,152,303,320)]:
     apron=(x>=l)&(x<r)&(z>=a)&(z<b)&~asphalt
     material[apron]=11
+# The service road ends at the shift-house path in a truck turnaround.
+material[box(184,330,12,5)<=0.]=11
+material[box(184,330,10,4)<=0.]=12
 # Keep the clinic pedestrian loop, ambulance access and tree sight lines clear.
 for l,r,a,b in [(235,292,382,387),(235,243,386,421),(285,292,386,421),
                 (237,292,418,440),(237,245,439,446),(283,291,439,446)]:
@@ -385,7 +393,7 @@ for u,v,rx,rz in [(106,702,7,6),(136,330,11,14),(587,263,18,15)]:
 # A grassy bank either side of the church walk and a ragged meadow
 # margin behind the timber shed. Leave both the path and forecourt clear.
 slope=(z>286)&(z<304)&(abs(x-587)>3.+fold*1.8)&(abs(x-587)<32)
-timber=(x>103)&(x<177)&(z<364)&((z>348+fold*5+sin(x*.26)*2)|(x>151+fold*4))
+timber=(x>103)&(x<177)&(z>305)&(z<364)&((z>348+fold*5+sin(x*.26)*2)|(x>151+fold*4))
 material[(material==13)&(slope|timber)]=0
 material[covered]=5
 material[wet]=4
