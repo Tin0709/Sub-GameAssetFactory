@@ -3,6 +3,7 @@ extends RefCounted
 ## seasonal response, bale collisions and near / overview handoff intact.
 const Kit = preload("../cp14/crops_kit.gd")
 const Soy = preload("soy_rows.gd")
+const Berry = preload("berry_rows.gd")
 const FLOWERS = {"berry":Vector2(1.10,1.14), "red":Vector2(.81,.55), "violet":Vector2(.83,.69)}
 var _field
 var _soil: Array[ShaderMaterial] = []
@@ -17,6 +18,7 @@ var _sun_sheet: Texture2D
 var _petal_sheet: ImageTexture
 var _old_hay := false
 var _crop_feet := false
+var _berry_version := 0
 var _clover_version := 0
 var _soy_version := 0
 var _windrow_version := 2 if OS.get_cmdline_user_args().has("cp16-windrow2") else 3
@@ -41,10 +43,12 @@ func bind(w) -> void:
 	_old_heads = "--cp16-crop50" in w.args
 	_blooms = 0 if "cp16-blooms-0" in w.args else 1 if "cp16-blooms-1" in w.args else 2
 	if _old_heads: _blooms = 0
-	if _blooms == 2:
+	_berry_version = 2 if "cp16-berry-2" in w.args else 1 if "cp16-berry-1" in w.args else 0 if "cp16-berry-0" in w.args else 3
+	if _blooms == 2 or _berry_version:
 		var sun: ShaderMaterial = _field.meshes.sun.surface_get_material(0)
 		_sun_sheet = sun.get_shader_parameter(&"corn_sheet")
-		if _sun_sheet: _petal_sheet = _print_petals(_sun_sheet)
+		if _sun_sheet: _petal_sheet = _field_print(_sun_sheet)
+		else: _berry_version = 0
 	_old_hay = "--cp16-hay51" in w.args
 	_crop_feet = "--cp16-old-berry" not in w.args
 	# The pink field on the road is clover (P02), distinct from the dye flowers.
@@ -91,11 +95,18 @@ func _print_spray(sheet: Texture2D) -> ImageTexture:
 	atlas.generate_mipmaps()
 	return ImageTexture.create_from_image(atlas)
 
-# Only the CP14 head tile changes. Keep its centre opaque over the stalk.
-# A few split rays and a smaller, flecked seed centre replace the round ring.
-func _print_petals(sheet: Texture2D) -> ImageTexture:
+# Both crops share the same CP14 field material. Upload just one copy.
+func _field_print(sheet: Texture2D) -> ImageTexture:
 	var ink := sheet.get_image()
 	ink.clear_mipmaps()
+	if _blooms == 2: _print_petals(ink)
+	if _berry_version: Berry.print_cane(ink,_berry_version)
+	ink.fix_alpha_edges()
+	ink.generate_mipmaps()
+	return ImageTexture.create_from_image(ink)
+
+# A few split rays and a smaller, flecked seed centre replace the round ring.
+func _print_petals(ink: Image) -> void:
 	var cell := Kit.new().cell("head")
 	var origin := Vector2i(cell.position)
 	var rays := [
@@ -119,9 +130,6 @@ func _print_petals(sheet: Texture2D) -> ImageTexture:
 	for y in rays.size():
 		for x in rays[y].length():
 			ink.set_pixel(origin.x+x,origin.y+y,pigment[rays[y][x]])
-	ink.fix_alpha_edges()
-	ink.generate_mipmaps()
-	return ImageTexture.create_from_image(ink)
 
 func clear() -> void:
 	apply(false)
@@ -176,7 +184,11 @@ func apply(on: bool) -> void:
 func _prepare() -> void:
 	for key in FLOWERS:
 		_original[key] = _field.meshes[key]
-		_plants[key] = _cane(key, _original[key].surface_get_material(0), FLOWERS[key])
+		var mat: Material = _original[key].surface_get_material(0)
+		if key=="berry" and _berry_version:
+			_plants[key] = Berry.mesh(mat,_berry_version)
+		else:
+			_plants[key] = _cane(key,mat,FLOWERS[key])
 	var guides := PackedVector4Array()
 	var sun_guides := _row_guides("sun") if _blooms == 2 else PackedVector4Array()
 	if _clover_version:
@@ -212,6 +224,8 @@ func _prepare() -> void:
 			_patches.append([plot,plot.drill,_clover_growth(plot.drill,guides)])
 		elif _soy_version and plot.key=="soy":
 			_patches.append([plot,plot.drill,Soy.grow(plot.drill,_field.terrain,_vigour,_soy_version)])
+		elif _berry_version and plot.key=="berry":
+			_patches.append([plot,plot.drill,Berry.grow(plot.drill,_field.terrain,_vigour,_berry_version,_crop_feet)])
 		elif not _old_hay and plot.key=="hay":
 			_patches.append([plot,plot.drill,_rake(plot.drill,feet)])
 		elif plot.key in FLOWERS or plot.key in ["hay", "straw", "fallow"]:
