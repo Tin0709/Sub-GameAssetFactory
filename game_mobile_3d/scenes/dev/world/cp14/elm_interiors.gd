@@ -121,7 +121,7 @@ static func _wells(k):
 			H.motif(k,(i-1)*.444,1.919-j*.499,.15,[".o..o.","oooooo",".oooo.",".oooo.","oooooo",".o..o."],{"o":color})
 	_ledge(k,"758899","dbad88")
 	_pier(k)
-	H.hooks(k,1.423,1.946)
+	H.hooks(k,1.243,1.946)
 	for i in 3:
 		var x=(i-1)*.458
 		k.box(x,1.947,.119,.076,.089,.216,k.HONEY,k.WOOD)
@@ -161,6 +161,10 @@ static func _pearce(k):
 		k.box(x,1.511,.138,.071,.474,.076,k.HONEY,k.WOOD)
 		k.box(x,1.713,.161,.284-.047*i,.089,.127,k.IRON,k.METAL)
 		k.box(x,1.626,.141,.159,.033,.102,k.WALNUT,k.WOOD)
+	# A relief of the blue ridge, using strips of offcuts by the bedside.
+	k.at(-2.041,0.,-4.186,-90.)
+	H.frame(k,0,1.794,1.21,.873,"e4b871")
+	H.motif(k,0,1.794,.076,["............oo....","....g......oooo...","...ggg......oo....","..ggggg..a........",".gggggggaaa...a...","gggggggaaaaa.aaa..","ggggggaaaaaaaaaaa.","aaabbbbbaaaaaaaabb","abbbbbbbbbbaabbbbb","bbbbbbbbbbbbbbbbbb"],{"o":"ffdea6","g":"769083","a":"446259","b":"364654"})
 	_bath(k,"a75c42","eccf85")
 	H.cloth(k,.126,1.133,1.428,2.642,"66544e","cc915e")
 
@@ -183,7 +187,7 @@ static func _sloan(k):
 	k.box(-.073,1.832,.126,.068,.151,.209,k.WALNUT,k.WOOD)
 	k.box(-.073,1.489,.179,.46,.806,.077,"426b87",k.CLOTH)
 	for j in 3:k.box(-.073,1.203+j*.251,.225,.46,.063,.015,k.MILK,k.CLOTH)
-	k.at(-2.041,0.,-.601,-90.)
+	k.at(-3.344,0.,k.split_z()-.081,180.)
 	H.frame(k,0,1.657,.968,.781,"88becb")
 	H.motif(k,0,1.648,.076,["......d......",".....wd......","....wwdr.....","...wwwdrr....","..wwwwdrrr...","......d......","rrrrrrrrrrrrr",".ddddddddddd.","...bbbbbbb...","bbbbbbbbbbbbb"],{"d":"503832","r":"b84f39","w":"fff3cf","b":"326888"})
 	_bath(k,"e4a148","3e8096",true)
@@ -191,7 +195,7 @@ static func _sloan(k):
 
 static func _gibson(k):
 	# Shallow canning cupboard. The top stays below the east sash.
-	k.at(5.839,0.,-2.341,-90.)
+	k.at(5.738,0.,-2.341,-90.)
 	k.tag_item("canning","Chạn ớt ngâm","kitchen","preserves","gibson",SOURCE+"_gibson","Bếp")
 	k.hit(0,.644,.276,1.59,1.285,.489)
 	k.box(0,.056,.28,1.396,.108,.396,k.WALNUT,k.WOOD)
