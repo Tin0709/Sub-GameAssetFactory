@@ -329,7 +329,7 @@ func preview_lot(lot:String)->void:
 	var source=preload("../world/lot_factory.gd")
 	# Only the temporary Inspector opened from CP14 supplies the associated
 	# garden. Standalone county previews keep the original source.
-	var gardens=lab.get_meta("review_gardens",null)
+	var gardens=lab.get_meta("review_gardens") if lab.has_meta("review_gardens") else null
 	var sample=gardens.create_home(lot) if gardens and lot in gardens.SITES else source.create(lot)
 	plan.add_child(sample)
 	sample.position=Campus.CENTER if large else plan.REVIEW_CENTER
