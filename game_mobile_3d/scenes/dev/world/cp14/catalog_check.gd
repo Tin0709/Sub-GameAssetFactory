@@ -49,6 +49,17 @@ const PARK_ITEMS={
 	"Six-4":"creek.weather_desk/records",
 }
 
+const RIDGE_ITEMS={
+	"Ridge-0":"creek.sample_rack/grain",
+	"Ridge-1":"creek.music_case/strings",
+	"Ridge-2":"creek.fruit_scale/orchard",
+	"Ridge-3":"creek.yarn_reel/warp",
+	"Ridge-4":"creek.honey_counter/comb",
+	"Ridge-5":"creek.glass_case/coldframe",
+	"Ridge-6":"creek.field_pack/trail",
+	"Ridge-7":"creek.fort_chest/blocks",
+}
+
 func go():
 	directory="user://cp14_catalog_%d_%d"%[OS.get_process_id(),Time.get_ticks_usec()]
 	if DirAccess.make_dir_absolute(directory)!=OK:
@@ -73,6 +84,7 @@ func go():
 	if "--laurel" in OS.get_cmdline_user_args():trips.append_array(LAUREL_ITEMS.keys())
 	if "--elm" in OS.get_cmdline_user_args():trips.append_array(ELM_ITEMS.keys())
 	if "--park" in OS.get_cmdline_user_args():trips.append_array(PARK_ITEMS.keys())
+	if "--ridge" in OS.get_cmdline_user_args():trips.append_array(RIDGE_ITEMS.keys())
 	for id in trips:
 		if not await trip(id,entries):break
 	if errors==0 and "--audit-uids" in OS.get_cmdline_user_args():await audit_uids(entries)
@@ -129,13 +141,13 @@ func trip(id,entries):
 	verify(panel.r.place==key and panel.r.uid.begins_with(key+"/"),"UID "+id)
 	verify(panel.choices.size()>0 and panel.choices.all(func(uid):return uid.begins_with(key+"/")),"Scope "+id)
 	var uid=panel.r.uid
-	if id in ["Park-1","Six-2","Six-4","Laurel-4","Elm-0","Elm-3","Elm-5","Elm-8"]:
+	if id in ["Ridge-1","Ridge-2","Ridge-4","Ridge-7","Park-1","Six-2","Six-4","Laurel-4","Elm-0","Elm-3","Elm-5","Elm-8"]:
 		for part in ["plate","mug","chair"]:
 			verify(key+"/creek."+part+"/seat-c" in panel.catalog.items,"Third place "+part)
 	if id=="Six-4":
 		for part in ["plate","mug","chair"]:
 			verify(key+"/creek."+part+"/seat-d" in panel.catalog.items,"Fourth place "+part)
-	var fit=LAUREL_ITEMS.get(id,ELM_ITEMS.get(id,PARK_ITEMS.get(id,"")))
+	var fit=LAUREL_ITEMS.get(id,ELM_ITEMS.get(id,PARK_ITEMS.get(id,RIDGE_ITEMS.get(id,""))))
 	if not fit.is_empty():
 		uid=key+"/"+fit
 		if not verify(uid in panel.choices,"Missing "+uid):return false

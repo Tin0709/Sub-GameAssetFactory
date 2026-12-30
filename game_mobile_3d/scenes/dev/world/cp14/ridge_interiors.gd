@@ -19,6 +19,10 @@ static func fit(k):
 		"Ridge-1":_finley(k)
 		"Ridge-2":_justice(k)
 		"Ridge-3":_tate(k)
+		"Ridge-4":_oakes(k)
+		"Ridge-5":_price(k)
+		"Ridge-6":_trent(k)
+		"Ridge-7":_bishop(k)
 	k.frame=old
 	k.layer=layer
 
@@ -125,3 +129,108 @@ static func _tate(k):
 		k.box(x,1.836,.239,.192,.071,.024,k.LINEN,k.CLOTH)
 	Elm._ledge(k,"a47a5c","f7efe0")
 	Elm._bath(k,"89547a","e3b04d")
+
+static func _oakes(k):
+	k.at(2.379,0.,.257-k.depth)
+	k.tag_item("honey_counter","Bàn đóng mật ong","kitchen","comb","oakes",SOURCE+"_oakes","Bếp")
+	k.hit(0,.477,.323,1.606,.953,.572)
+	Elm._trestle(k,1.603,.561,.863,k.CEDAR)
+	k.box(0,.267,.301,1.45,.066,.445,k.HONEY,k.WOOD)
+	k.box(0,.453,.302,1.06,.306,.392,"997452",k.WOOD)
+	for j in 2:
+		for i in 3:
+			var x=.078+.246*i
+			var z=.177+j*.262
+			k.box(x,1.109,z,.218,.318,.218,"bf7523" if (i+j)%2 else "da9426",k.GLAZE,.028)
+			k.box(x,1.286,z,.201,.044,.201,k.WALNUT,k.WOOD)
+			k.box(x,1.113,z+.113,.178,.128,.017,"ffedbb",k.CLOTH)
+			k.box(x,1.127,z+.124,.066,.049,.012,"433125",k.CLOTH)
+	k.box(-.447,1.218,.322,.469,.537,.358,"637870",k.METAL,.027)
+	k.box(-.447,1.51,.322,.512,.068,.395,k.SILVER,k.METAL)
+	k.box(-.447,1.566,.322,.157,.058,.142,k.IRON,k.METAL)
+	k.box(-.447,1.201,.509,.324,.139,.033,k.LINEN,k.CLOTH)
+	k.end_item()
+	Elm._pier(k)
+	H.frame(k,0,1.69,1.191,.798,"31504a")
+	H.motif(k,0,1.69,.076,[".....ww..ww.....","....wwwwwwww....",".....ww..ww..y..","...yybbbyybbby..",".byyybbbyybbb...","...yybbbyybbby..","....bbbbbb...y..","....b..b.b......"],{"y":"e4ad41","w":"f8ecc4","b":"32271f"})
+	Elm._bath(k,"b37638","f7de83",true)
+
+static func _price(k):
+	# Open slats rather than a second layer of transparent glass.
+	k.at(-2.947,0.,k.split_z()+.146)
+	k.tag_item("glass_case","Tủ ươm cây","living","coldframe","price",SOURCE+"_price","Phòng may")
+	k.hit(0,.605,.38,1.382,1.207,.698)
+	Elm._trestle(k,1.378,.668,.433,"5d725f")
+	for x in [-.617,0.,.617]:
+		for z in [.059,.643]:k.box(x,.91,z,.046,.781,.053,"62685a",k.METAL)
+		k.box(x,1.306,.346,.062,.057,.668,k.IRON,k.METAL)
+	for i in 4:k.box(0,1.348,.058+.193*i,1.304,.049,.089,"bec2a2",k.METAL)
+	for j in 2:
+		k.box(0,.595,.196+.311*j,1.11,.149,.253,"a15e38",k.CHINA)
+		k.box(0,.671,.196+.311*j,1.064,.04,.207,"48301f",k.WOOD)
+		for i in 4:
+			var x=(i-1.5)*.257
+			var z=.191+.311*j
+			var h=.286- .059*j+.039*((j+i)%3)
+			k.box(x,.689+h*.5,z,.047,h,.045,"456033",k.CLOTH)
+			for s in [-1.,1.]:k.box(x+s*.061,.651+h+s*.029,z,.108,.063,.095,"82a33e" if s<0 else "658649",k.CLOTH)
+	k.end_item()
+	Elm._pier(k)
+	H.ledge(k,1.115,1.571,.204)
+	for i in 3:
+		var x=(i-1)*.293
+		k.box(x,1.737,.117,.236,.337,.128,["daaa48","8a4d37","456a4c"][i],k.CLOTH)
+		k.box(x,1.797,.185,.195,.106,.016,k.LINEN,k.CLOTH)
+	Elm._bath(k,"518175","e1ca89")
+	Elm._ledge(k,"b59f64","98b0ac")
+
+static func _trent(k):
+	# A canvas pack with an army blanket. Keep the pack and canteen
+	# out of the bathroom sliding leaf.
+	Elm._pier(k)
+	k.tag_item("field_pack","Ba lô đi rừng","living","trail","trent",SOURCE+"_trent","Hành lang")
+	k.hit(0,.571,.361,1.202,1.134,.633)
+	Elm._trestle(k,1.201,.598,.283,k.WALNUT)
+	k.box(-.117,.747,.292,.726,.76,.371,"666743",k.CLOTH,.047)
+	k.box(-.117,1.011,.477,.711,.216,.12,"8d8c5e",k.CLOTH,.028)
+	for s in [-1.,1.]:
+		k.box(-.117+.184*s,.612,.522,.312,.357,.155,"717344",k.CLOTH,.021)
+		k.box(-.117+.234*s,.923,.581,.076,.494,.116,k.CEDAR,k.WOOD)
+		k.box(-.117+.234*s,.904,.642,.091,.078,.032,"daa65f",k.METAL)
+	k.box(-.117,1.216,.296,.921,.235,.268,"8a4535",k.CLOTH,.043)
+	for s in [-1.,1.]:k.box(-.117+.293*s,1.216,.297,.083,.258,.283,k.WALNUT,k.WOOD,.024)
+	k.box(.43,.553,.372,.202,.369,.24,"657e79",k.METAL,.029)
+	k.box(.43,.767,.372,.144,.073,.168,k.IRON,k.METAL)
+	k.end_item()
+	H.cloth(k,.173,4.32,1.433,.899,"665245","afa16f")
+	Elm._ledge(k,"708056","c4925d")
+	Elm._bath(k,"45566a","b59763")
+
+static func _bishop(k):
+	# Play fortress on the landing side of the child's room, recognisable
+	# from above by its pennant and crenellations like the one outdoors.
+	k.layer="decor_up"
+	k.at(-2.417,k.H,.251-k.depth)
+	k.tag_item("fort_chest","Pháo đài đồ chơi","living","blocks","bishop",SOURCE+"_bishop","Phòng trẻ")
+	k.hit(0,.337,.298,1.378,.664,.526)
+	k.box(0,.06,.3,1.249,.118,.453,k.WALNUT,k.WOOD)
+	k.box(0,.378,.287,1.346,.53,.478,"496874",k.WOOD,.011)
+	k.box(0,.641,.286,1.382,.079,.526,k.HONEY,k.WOOD,.016)
+	k.box(0,.402,.532,.223,.112,.035,"d4b46c",k.METAL)
+	k.box(0,.802,.322,.813,.249,.211,k.HONEY,k.WOOD)
+	k.box(0,.781,.438,.148,.196,.042,k.WALNUT,k.WOOD)
+	for s in [-1.,1.]:
+		var x=.423*s
+		k.box(x,.897,.286,.239,.444,.314,k.CEDAR,k.WOOD)
+		k.box(x,1.016,.447,.064,.091,.018,"422618",k.WOOD)
+		for u in [-1.,1.]:k.box(x+u*.083,1.152,.286,.063,.08,.294,k.CEDAR,k.WOOD)
+	k.box(.423,1.233,.297,.035,.347,.043,k.HONEY,k.WOOD)
+	k.box(.533,1.352,.294,.221,.121,.048,k.WINE,k.CLOTH)
+	k.end_item()
+	k.at(-4.376,k.H,-.081,180.)
+	H.frame(k,0,1.906,1.273,.864,"6092a4")
+	H.motif(k,0,1.906,.076,[".......r......","......rry.....",".....rrryy....","....rrrryyy...",".....yyyrr....","......yrr.....",".......r......","......w.......",".....w........","......w.......",".......w......"],{"y":"edd387","r":"c04632","w":"f5edd4"})
+	k.layer="decor"
+	k.at(2.558,0.,.1655-k.depth)
+	H.frame(k,0,1.456,1.161,.713,"5d4837")
+	H.motif(k,0,1.456,.076,["....yyyy....","...yyyyyy...","..y......y..","..wwwwwwww..","..w..ww..w..","..wwwwwwww.."],{"w":"f1dfb4","y":"cb8737"})

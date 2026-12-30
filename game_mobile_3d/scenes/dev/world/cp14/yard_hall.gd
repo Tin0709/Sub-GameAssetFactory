@@ -50,6 +50,10 @@ func upper_east()->void:
 
 # Rowe's two upstairs beds and guest room have four dining places.
 func dining()->void:
+	if address=="Ridge-7" and preload("ridge_interiors.gd").enabled():
+		super.dining()
+		preload("laurel_interiors.gd").add_place(self,"bishop",spec[11],spec[12],"seat-c","Phòng ăn")
+		return
 	if address!="Six-4" or not preload("park_interiors.gd").enabled():
 		super.dining()
 		return
@@ -66,6 +70,7 @@ func fit():
 	super.fit()
 	if address=="Oak-4":preload("oak_keepsakes.gd").fit(self)
 	elif address=="Six-4":preload("park_interiors.gd").fit(self)
+	elif address=="Ridge-7":preload("ridge_interiors.gd").fit(self)
 
 func quilt(x,z,w,d,c,trim)->void:
 	if "--prior-rug" in OS.get_cmdline_user_args():super.quilt(x,z,w,d,c,trim)
