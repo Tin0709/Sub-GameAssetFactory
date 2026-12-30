@@ -23,8 +23,8 @@ var _job := {}
 func bind(w) -> void:
 	clear()
 	if not w.compact or w.mode!="World" or "cp16-bench-off" in w.args: return
-	var trial:=0
-	for i in [1,2,3,4]:
+	var trial:=0 if "cp16-bench-bed" in w.args or "cp16-bench-light" in w.args or "cp16-bench-old" in w.args else 5
+	for i in range(6):
 		if "cp16-tuft-%d"%i in w.args:trial=i
 	if trial:
 		_terrain = w.valley
@@ -275,7 +275,7 @@ func _crossing(broad: bool) -> Mesh:
 	st.set_uv2(Vector2.ZERO)
 	var root := Vector3(-.058,-.053,-.16)
 	var printed: bool = _terrain.flora.mat.get_shader_parameter(&"meadow")!=null
-	if _tufts.trial==4:
+	if _tufts.trial>=4:
 		# An arched fern with a broken fan of smaller leaves at the foot.
 		_leaf(st,root,Vector3(-.412,-.17,.41),.189,.243,Color("698e48"))
 		_leaf(st,root,Vector3(.29,-.29,.52),.215,.218,Color("739d4e"))

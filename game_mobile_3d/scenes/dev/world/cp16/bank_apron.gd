@@ -37,6 +37,7 @@ func bind(w) -> void:
 	variant = 7
 	for i in range(8):
 		if "cp16-apron-%d"%i in w.args: variant = i
+	_shoal = 3
 	for i in [0,1,2,3,4,5,6]:
 		if "cp16-shoal-%d"%i in w.args: _shoal = i
 

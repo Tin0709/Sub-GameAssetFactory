@@ -268,9 +268,27 @@ var bark_pass=false
 var orchard_flare=3
 var weathered=false
 var forking=false
+# Filled quarry notches used to be shallow water. The regional rock
+# generator has an ordered stream. Preserve all its old accept/reject
+# decisions, including the four defensive samples around each stone.
+var _filled_shore:Dictionary={}
+func _survey_rock(x,z)->int:
+	if not _filled_shore.is_empty() and _filled_shore.has(map.index(x,z)):return 4
+	return map.kind(x,z)
 func setup(m,t):
 	dress_glade=m.mode=="World" and m.survey.has("glade_trail") and "bare_glade" not in OS.get_cmdline_user_args()
 	map=m
+	_filled_shore.clear()
+	if m.get("terrain_proof") and preload("cp16/terrain_proof.gd").selected(m)==8:
+		var land_source=FileAccess.open(preload("cp16/terrain_proof.gd").SOURCE,FileAccess.READ)
+		var raw_length:=land_source.get_32()
+		var raw:=land_source.get_buffer(land_source.get_32()).decompress(raw_length,FileAccess.COMPRESSION_DEFLATE)
+		var pit:=Rect2i(preload("cp16/quarry.gd").PIT)
+		for z in range(pit.position.y,pit.end.y):
+			var i:int=m.index(pit.position.x,z)
+			for idx in range(i,i+pit.size.x):
+				if raw[3*idx]==4 and m.land[3*idx]==15:_filled_shore[idx]=true
+		print("Shore seed guard ",_filled_shore.size())
 	index_stands=m.mode=="World" and "scan_stands" not in OS.get_cmdline_user_args()
 	add_child(overview)
 	skyline.shader=preload("skyline.gdshader")
@@ -615,12 +633,12 @@ func ledge_site(original:Transform3D,cell:Vector2i,others:Array,trunks:Array)->T
 		if distance*.047>mark:break
 		var x=original.origin.x+step.x
 		var z=original.origin.z+step.y
-		if x<cell.x or z<cell.y or x>=cell.x+50 or z>=cell.y+50 or map.kind(x,z)!=15:continue
+		if x<cell.x or z<cell.y or x>=cell.x+50 or z>=cell.y+50 or _survey_rock(x,z)!=15:continue
 		if Vector2(x,z).distance_squared_to(Vector2(276.5,-80.5))<64.:continue
 		var root=Vector3(x,map.ground(x,z)-.15,z)
 		var safe=true
 		for d in [Vector2.LEFT,Vector2.RIGHT,Vector2.UP,Vector2.DOWN]:
-			if map.kind(x+d.x*2.,z+d.y*2.) not in [0,1,2,15]:safe=false
+			if _survey_rock(x+d.x*2.,z+d.y*2.) not in [0,1,2,15]:safe=false
 		if not safe:continue
 		if distance>0.:
 			for placed in [others,trunks]:
@@ -905,12 +923,12 @@ func canopy(key):
 		for i in 10:
 			var x=key.x+i*5+rng.randi_range(0,4)+.5
 			var z=key.y+j*5+rng.randi_range(0,4)+.5
-			if map.kind(x,z)!=15 or rand()>.53:continue
+			if _survey_rock(x,z)!=15 or rand()>.53:continue
 			var at=Vector2(x,z)
 			if at.distance_squared_to(Vector2(276.5,-80.5))<64.:continue
 			var safe=true
 			for direction in [Vector2(2,0),Vector2(-2,0),Vector2(0,2),Vector2(0,-2)]:
-				if map.kind(x+direction.x,z+direction.y) not in [0,1,2,15]:safe=false
+				if _survey_rock(x+direction.x,z+direction.y) not in [0,1,2,15]:safe=false
 			if not safe:continue
 			var size=.65+.61*rand()
 			var ledge=Transform3D(Basis(Vector3.UP,rng.randi_range(0,3)*PI*.5).scaled(Vector3.ONE*size),Vector3(x,height_at(x,z)-.15,z))
@@ -1103,6 +1121,7 @@ func seed_strip(key:Vector2i,state:Array,rows:int=10):
 			var z:=key.y+j
 			var idx:=line+i
 			var k:int=pixels[3*idx]
+			if k==15 and _filled_shore.has(idx):continue
 			if map.compact_world and (map.plot_index[idx] or not is_nan(map.deck[idx])):continue
 			var cut:float=0. if untended else cuts[50*j+i]/255.
 			if key.x==-450 and key.y==300 and x in [-435,-434] and z>=310 and z<322 and map.split_walk:continue

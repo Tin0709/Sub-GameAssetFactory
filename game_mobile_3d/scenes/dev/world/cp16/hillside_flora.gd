@@ -48,6 +48,7 @@ func strip(job: Dictionary, stop: int) -> void:
 			var across := Vector2i(-uphill.y,uphill.x)
 			var center := Vector2i(x,z)
 			var bits := hash(center)&0x7fffffff
+			if trial==5 and ((bits>>12)&3)==0: continue
 			var drift := (bits%5)-2
 			var line := center+across*drift
 			var along := uphill.y*span.x+uphill.x
@@ -132,6 +133,10 @@ func _root(records: PackedFloat32Array, slot: int, low: Vector2i, up: Vector2i, 
 		height*=1.+.27*size
 		depth*=1.16
 		dye=dye.lerp(Color(.54,.76,.55),.37)
+		if trial==5:
+			width *= .76 + .24 * tint
+			height *= .83 + .17 * tint
+			dye *= .82 if kind==1 else .94
 	# Local +Z runs down the bank. The root sits just behind the rim;
 	# all foliage is inside +/- .47 m before the shader's small sway.
 	var side := Vector2(up)

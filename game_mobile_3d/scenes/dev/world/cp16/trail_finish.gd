@@ -15,8 +15,8 @@ func bind(w):
 	var signature:String
 	if w.valley.get("terrain_proof"):
 		var trial:=Terrain.selected(w.valley)
-		if trial not in [5,6,7] or "cp16-stepped-pit" in w.args:return
-		local=folder.path_join(["quarryLane16.bin","saddleLane16.bin","copseLane16.bin"][trial-5])
+		if trial not in [5,6,7,8] or "cp16-stepped-pit" in w.args:return
+		local=folder.path_join(["quarryLane16.bin","saddleLane16.bin","copseLane16.bin","coveLane16.bin"][trial-5])
 		var check_source:=FileAccess.open(Terrain.local_path(trial),FileAccess.READ)
 		if not check_source:return
 		check_source.seek(32)
