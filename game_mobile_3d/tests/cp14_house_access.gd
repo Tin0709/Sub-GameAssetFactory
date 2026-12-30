@@ -16,6 +16,11 @@ var visited={}
 # Mandatory stops keyed by address. A missing streamed item must fail
 # even when the rest of the room is accessible.
 const FITTINGS={
+	"Elm-0":["hall","art_bins/picnic"],
+	"Elm-1":["front","dress_form/linen"],
+	"Elm-2":["front","toolbox/saws"],
+	"Elm-3":["hall","pool_basket/swim"],
+	"Elm-4":["kitchen","canning/preserves"],
 	"Laurel-0":["hall","lending_case/library"],
 	"Laurel-1":["lounge","console_radio/receiver"],
 	"Laurel-2":["front","dye_horse/swatch"],
@@ -24,6 +29,7 @@ const FITTINGS={
 }
 
 func required_fit(id):
+	if "--prior-elm-interior" in options and id.begins_with("Elm-"):return []
 	if "--prior-laurel-interior" in options and id.begins_with("Laurel-"):return []
 	return FITTINGS.get(id,[])
 
@@ -113,7 +119,7 @@ func stations(id,b,key):
 	var list=base_stations(id,b,key)
 	var fitting=required_fit(id)
 	if not fitting.is_empty() and fitting[0]==key:list.append(fitting[1])
-	if id=="Laurel-4" and key=="kitchen" and not fitting.is_empty():list.append("chair/seat-c")
+	if "chair/seat-a" in list and (id=="Laurel-4" or id in ["Elm-0","Elm-3","Elm-5","Elm-8"]) and not fitting.is_empty():list.append("chair/seat-c")
 	return list
 
 func base_stations(id,b,key):
