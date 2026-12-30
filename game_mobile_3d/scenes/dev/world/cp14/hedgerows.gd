@@ -5,6 +5,7 @@ var v
 var p
 var clearances=[]
 var wood_count=0
+var town_walk="--original-town-walk" not in OS.get_cmdline_user_args() and "--original-main-street" not in OS.get_cmdline_user_args()
 
 func build(plan,terrain):
 	p=plan
@@ -88,7 +89,7 @@ func plant(x,z,h,species):
 	for axis in [Vector2.RIGHT,Vector2.LEFT,Vector2.UP,Vector2.DOWN]:
 		if v.kind(x+axis.x*2,z+axis.y*2) in [9,10,11,12,14]:return
 	# Library parking spaces and the approach to the town hall.
-	if "--original-town-walk" not in OS.get_cmdline_user_args() and "--original-main-street" not in OS.get_cmdline_user_args():
+	if town_walk:
 		if Rect2(-81.,-95.,16.,19.).has_point(xy) or Rect2(-136.,-88.,26.,6.).has_point(xy):return
 	if Rect2(-266.,-131.,62.,48.).has_point(xy):return
 	if Rect2(-141.,-52.,32.,16.).has_point(xy):return

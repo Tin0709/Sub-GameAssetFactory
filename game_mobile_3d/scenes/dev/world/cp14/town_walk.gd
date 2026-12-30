@@ -116,8 +116,6 @@ func town_green():
 	walk(458.9,460.9,366.73,373.18)
 	walk(487,489,366.73,373.18)
 	walk(493.6,495,365.17,366.73)
-	walk(472.85,475.15,373.6,375,.044)
-	walk(509.7,511.83,373.86,375,.044)
 	flower(482,368,5,1)
 	flower(466,368,4,2)
 	racks(487,362.8,.018)
@@ -550,7 +548,7 @@ func elm():
 # D2. The short public walk reaches the opposite neighbourhood from Elm.
 func park_lane():
 	crossing(420,558,6)
-	walk(423.,465.18,557.1,558.9)
+	walk(424.83,465.18,557.1,558.9)
 	walk(474.82,481.5,557.1,558.9)
 	crossing(470,558,6)
 	pad(427,432,551.9,557.1,Brick)

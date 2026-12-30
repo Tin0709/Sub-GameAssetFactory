@@ -13,12 +13,16 @@ var p
 var buildings
 var lay=Paving.new()
 var openings=[]
+var town_walk=false
 
 func build(plan,layout:Dictionary,sites:Dictionary):
 	p=plan
 	buildings=sites
 	lay.p=p
 	var saved=p.frame
+	var args=OS.get_cmdline_user_args()
+	town_walk="--original-town-walk" not in args and "--original-main-street" not in args
+	var garden=preload("garden.gd").new()
 	_market()
 	_finch()
 	_main_row()
@@ -29,14 +33,10 @@ func build(plan,layout:Dictionary,sites:Dictionary):
 		elif r.id.begins_with("Ridge-") and p.settlement.garden_enabled(r.id):
 			_site(r.id)
 			_plot(r.id,r.frontReach)
-	if "--original-town-walk" not in OS.get_cmdline_user_args() and "--original-main-street" not in OS.get_cmdline_user_args():
-		var commons=preload("garden.gd").new()
-		preload("town_walk.gd").new().dress(self,commons)
-		commons.finish(p)
+	if town_walk:preload("town_walk.gd").new().dress(self,garden)
 	_sidewalks(layout.roads.asphalt)
 	_details()
 	if "--original-main-street" not in OS.get_cmdline_user_args():
-		var garden=preload("garden.gd").new()
 		preload("oak_fronts.gd").new().build(p,buildings,garden)
 		preload("shop_life.gd").new().build(p,garden)
 		preload("mill_corner.gd").new().build(self,garden)
@@ -207,9 +207,9 @@ func _civic():
 	_walk(435.27,452.5,365.,367.4)
 	_walk(466.52,481.45,358.36,361.65)
 	_walk(457.7,493.6,364.77,366.73)
-	_walk(472.85,475.15,366.72,373.6,true,.036)
+	_walk(472.85,475.15,366.72,373.17 if town_walk else 373.6,true,.036)
 	_walk(493.6,519.8,362.56,365.17)
-	_walk(509.7,511.83,365.17,373.87,true)
+	_walk(509.7,511.83,365.17,373.17 if town_walk else 373.87,true)
 	_slab(519.78,534.,355.8,373.4)
 	_bays(520.17,358.87,4)
 	_car(527.12,358.87,.012,0.,"474753")
@@ -347,7 +347,8 @@ func _sidewalks(roads):
 		var centre=line[0][normal]
 		var lo=maxf(line[0][axis],230. if axis==0 else 310.)
 		var hi=minf(line[1][axis],672. if axis==0 else 590.)
-		var crossing=[]
+		# At a T junction only cut the bank the side road enters from.
+		var crossing={-1:[],1:[]}
 		for other in roads:
 			for j in range(1,other.points.size()):
 				var a=other.points[j-1]
@@ -355,12 +356,18 @@ func _sidewalks(roads):
 				if a[axis]!=b[axis]:continue
 				if minf(a[normal],b[normal])>centre or maxf(a[normal],b[normal])<centre:continue
 				var half=roundf(other.width*.5)+(1.84 if axis else 1.)
-				crossing.append(Vector2(a[axis]-half,a[axis]+half))
+				var span=Vector2(a[axis]-half,a[axis]+half)
+				for bank in [-1,1]:
+					if town_walk and span.x>=(310 if axis else 300) and span.y<=(590 if axis else 672):
+						var outer=centre+bank*(roundf(roads[i].width*.5)+1.83)
+						if outer>=(300 if axis else 310) and outer<=(672 if axis else 590):
+							if (a[normal]-centre)*bank<=0 and (b[normal]-centre)*bank<=0:continue
+					crossing[bank].append(span)
 		for side in [-1,1]:
 			if (i==5 and side<0) or (i==9 and side>0):continue
 			var offset=roundf(roads[i].width*.5)
 			var edge=centre+side*offset
-			var gaps=crossing.duplicate()
+			var gaps=crossing[side].duplicate()
 			# Existing cast island and price sign furnish their own sill.
 			if i==0 and side<0:gaps.append(Vector2(580.4,603.6))
 			if i==0 and side<0:gaps.append(Vector2(442.95,475.05))
