@@ -55,6 +55,7 @@ bool behind_plant(vec3 delta,mat3 camera_axes,vec2 pixel,float reveal_weight,flo
 // Resolve a whole cluster in the same frame of reference as the tree.
 // Never called in a shadow pass. Tree sizes and view depth are metres.
 uniform int cp16_window=0;
+uniform float cp16_understory=0.;
 float cp16_cluster(vec2 cell){
     vec3 t=fract(cell.xyx*vec3(.1031,.1030,.0973));
     t+=dot(t,t.yzx+33.33);
@@ -79,18 +80,33 @@ bool behind_crown(vec3 site,vec3 hero_at,mat3 camera_axes,vec2 pixel,float stren
     vec2 anchor=(camera_axes*site).xy;
     float rank=cp16_cluster(floor(anchor*8.));
     float glare=cp16_cluster(floor(anchor*3.));
-    float leaf=length(foot.xy*vec2(.94,.91))+.29*(glare-.5);
-    float weight=max(1.-smoothstep(.39,.56,limb),1.-smoothstep(.48,1.51,leaf));
-
+    // On a trail we need to see the next step. Use the same smoothed lead as
+    // the walking camera. Aperture changes through a stand, never per frame.
+    vec2 motion=(camera_axes*sight_lead).xy;
+    vec2 before=foot.xy-motion*clamp(dot(foot.xy,motion)/max(.01,dot(motion,motion)),0.,1.26);
+    vec2 tangent=vec2(up.y,-up.x);
     vec2 axis=(camera_axes*(root-hero_at)).xy;
     float back=-dot(axis,up);
-    float forest=smoothstep(2.96,5.71,back)*smoothstep(6.,9.8,tree_height);
+    float drift=dot(axis,tangent);
+    float along=dot(foot.xy,up);
+    float lateral=dot(foot.xy,tangent);
+    float opening=smoothstep(1.1,7.75,foot.z);
+    float patch=cp16_cluster(floor(anchor*vec2(2.,2.75)));
+    float blade=(glare-.5)*.23+(patch-.5)*.49;
+    float near_path=1.-smoothstep(.39,1.23,length(before)+blade*.49);
+    float shape=max(abs(before.x),abs(before.y))+.24*min(abs(before.x),abs(before.y));
+    float h=clamp(.39+.25*along,.0,1.);
+    float break_up=.55*blade+.53*(cp16_cluster(floor(site.xz*.97))-.5);
+    float centre=smoothstep(1.5,4.,back)*(1.-smoothstep(.88,2.9,abs(drift)));
+    float wash=centre*(1.-smoothstep(.4,4.45+opening,shape+break_up));
+    float arch=1.-smoothstep(.42+.26*h,1.35+opening*(.58+.73*h),shape+break_up);
+    float keep=1.-smoothstep(.16,.81,abs(lateral-drift));
+    float join=keep*(1.-smoothstep(-1.75,-.61,along));
+    float weight=max(.97*near_path,arch*(1.-.70*join)+wash*.32*(1.-arch));
+    weight=max(weight,1.-smoothstep(.39,.62,limb));
+    float forest=smoothstep(2.96,5.71,back)*smoothstep(6.,9.8,tree_height)*cp16_understory;
     if(forest>0.){
-        vec2 tangent=vec2(up.y,-up.x);
-        float bottom=-dot(foot.xy,up);
-        float lateral=dot(foot.xy,tangent);
-        float drift=dot(axis,tangent);
-        float opening=smoothstep(1.1,7.75,foot.z);
+        float bottom=-along;
         float side=abs(lateral);
         float pitch=clamp(.15+bottom*.58,.0,1.);
         float tall=smoothstep(3.4,7.5,back);
@@ -102,8 +118,8 @@ bool behind_crown(vec3 site,vec3 hero_at,mat3 camera_axes,vec2 pixel,float stren
         float tuft=cp16_cluster(floor(site.xz*2.1)+floor(site.y*1.7));
         r+=(tuft-.5)*.53+(glare-.5)*.28;
         float edge=mix(.67,reach,forest);
-        weight=max(weight,1.-smoothstep(edge-.26,edge+.33,r));
+        weight=max(weight,1.-smoothstep(edge-.42,edge+.41,r));
     }
     weight*=front;
-    return weight>=1. || (weight>0. && weight>mix(rank,leaf_screen(pixel),.64));
+    return weight>=1. || (weight>0. && weight>mix(rank,leaf_screen(pixel),.85));
 }

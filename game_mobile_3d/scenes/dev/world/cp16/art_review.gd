@@ -19,6 +19,7 @@ var cover:=Crowds.new()
 var water:=Surface.new()
 var quarry=preload("quarry.gd").new()
 var orchard=preload("orchard.gd").new()
+var site_edges=preload("site_edges.gd").new()
 var bank=preload("pond_bank.gd").new()
 var crown=preload("crown_light.gd").new()
 var shops=preload("shop_light.gd").new()
@@ -60,6 +61,7 @@ func _ensure():
 	var visitor=w.valley.flora.viewer
 	if visitor:visitor.planting_review=cover
 	bank.bind(w)
+	site_edges.bind(w)
 	orchard.bind(w)
 	quarry.bind(w)
 	water.bind(w)
@@ -120,6 +122,7 @@ func refresh():
 	var on:=landscape and quality>0
 	crops.apply(on)
 	bank.set_enabled(on)
+	site_edges.set_enabled(on)
 	orchard.set_enabled(on)
 	quarry.set_enabled(on)
 	alley.set_enabled(on)
@@ -169,10 +172,12 @@ func refresh():
 func _physics_process(_dt):
 	if _built:entries.frame(w)
 	if active and w.lens_id==0:
+		crown.trail(w.valley,w.street.player.global_position)
 		soil.update(w.get_world_3d().direct_space_state,w.street.player.global_position,w.valley.visible_ground)
 		shops.update(soil)
 func _process(_dt):
 	bank.frame(w)
+	site_edges.frame(w)
 	orchard.frame(w)
 	quarry.frame(w)
 	if not active:return
@@ -193,6 +198,7 @@ func _exit_tree():
 		alley.clear()
 		crops.clear()
 		bank.clear()
+		site_edges.clear()
 		orchard.clear()
 		quarry.clear()
 		cover.pages.clear()

@@ -33,7 +33,29 @@ func window(on:bool):
 	_mode=mode
 	for mat in _materials:mat.set_shader_parameter("cp16_window",mode)
 
+# Estimate forest depth using the local terrain survey, not the capture
+# location. Smooth at the boundary to prevent a pop when crossing a tile.
+var _last_point:=Vector2i(1000000,0)
+var _density:=0.
+var _sent:=-1.
+func trail(valley, at: Vector3):
+	if _mode==0 or valley.land.is_empty():return
+	var cell:=Vector2i(floori(at.x),floori(at.z))
+	if cell!=_last_point:
+		var woods:=0.
+		for dz in range(-8,9,4):
+			for dx in range(-8,9,4):
+				if valley.kind(cell.x+dx,cell.y+dz)==1:woods+=1.
+		_density=smoothstep(6.,22.,woods)
+		if _sent<0. or cell.distance_squared_to(_last_point)>100:_sent=_density-2.
+		_last_point=cell
+	if _sent==_density:return
+	_sent=_density if _sent<0. else move_toward(_sent,_density,.043)
+	for mat in _materials:mat.set_shader_parameter(&"cp16_understory",_sent)
+
 func clear() -> void:
+	_last_point=Vector2i(1000000,0)
+	_sent=-1.
 	window(false)
 	set_enabled(false)
 	if _mask:
