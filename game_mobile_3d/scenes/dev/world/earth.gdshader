@@ -1651,6 +1651,9 @@ void fragment(){
          }
          foam=min(foam,.96);
       }else foam=clamp(foam+aeration*(.13+.73*froth),0.,.96);
+#ifdef BRUSH
+      if(cp16_water && cp16_falls && plunge_water && clear_reach && quiet_water)cp16_cataract(p,n,cascade,reach,clock,footprint,grain,turbulence,broken,froth,impact,foam,dye);
+#endif
    }
 #ifdef HOMESTEAD
    // The skyline proxy cannot see the deck above this shallow pond.

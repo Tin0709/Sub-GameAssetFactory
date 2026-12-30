@@ -1,11 +1,55 @@
-// Optional CP16 response for the horizontal surface in earth.gdshader.
-// Existing geometry, water clock, surveyed depth, foam and reflections remain authoritative.
+// Optional CP16 response for the river and falls in earth.gdshader.
+// Use the existing geometry, water clock, surveyed depth and reflections.
 #ifdef BRUSH
 uniform bool cp16_water = false;
+uniform bool cp16_falls = false;
 uniform vec4 cp16_span = vec4(0.); // center xz, half width and length
 uniform vec4 cp16_axis = vec4(0.); // unit direction xz, deck level, post spacing
 uniform vec2 cp16_head = vec2(0.); // landing half extents
 uniform vec4 cp16_guide = vec4(0.); // guide position and radius
+
+void cp16_cataract(vec3 point, vec3 face, bool cascade, int reach, float clock,
+                   float footprint, float grain, float turbulence, float broken,
+                   float froth, float impact, inout float foam, inout vec3 dye) {
+#ifdef HOMESTEAD
+    if (breakwater <= 0. || (!cascade && impact <= 0.)) return;
+    // A single pattern follows the lip around the corners and breaks up
+    // its footprint below. Use the same world pixels as the moving foam.
+    vec2 cell = (floor(point.xz*16.)+.5)/16.;
+    float feed = textureLod(wash_plate,cell*(.94/128.),0.).r-.5;
+    float rush = smoothstep(-.23,.24,feed+.24*turbulence+.10*broken);
+    float fine = 1.-smoothstep(.08,.26,footprint);
+    if (!cascade) {
+        // The existing impact mask bounds the spray at the surveyed
+        // lip and plunge. Leave quieter parts of the pool untouched.
+        float air = smoothstep(-.23,.27,.46*turbulence+.48*broken+.23*grain);
+        float lace = mix(.48,air,fine);
+        float plume = .12+.55*rush+.25*lace+.16*froth;
+        float cover = smoothstep(.08,.86,impact+.23*(rush-.5)+.15*(lace-.5));
+        float gain = reach==1 ? .25+.68*rush : mix(.18,plume,cover);
+        foam *= mix(1.,gain,smoothstep(0.,.17,impact));
+        foam = min(foam,.93);
+        return;
+    }
+    // Each panel spans the whole drop (0.5–3 m here). Reverse the
+    // winding when the camera sees the low cell through the sheet.
+    bool forward = (face.x+face.z>0.) != (reach==2);
+    float down = forward ? 1.-across_panel : across_panel;
+    // Elongated moving threads cross the current even where a face is
+    // parallel to it. The clock advances by whole repeats in 3600 s.
+    float fall = (floor(-point.y*16.)+.5)/16.;
+    vec2 uv = vec2(dot(cell,vec2(8.3,-6.7)),dot(cell,vec2(1.7,2.6))+fall*1.13)/128.;
+    uv.y -= clock*(93./3600.);
+    float thread = (textureLod(wash_plate,uv,0.).r-.5)*fine;
+    float veil = smoothstep(-.24,.31,thread+.56*turbulence+.26*broken+.21*feed);
+    float bead = smoothstep(.11,.39,thread+.33*turbulence+.12*grain);
+    float fringe = 1.-smoothstep(.008,.036+.11*veil+.068*rush,down);
+    float toe = smoothstep(.91-.20*veil-.13*rush,1.,down);
+    float bubbles = max(fringe*(.09+.43*veil+.16*rush),toe*(.20+.43*rush+.18*veil));
+    foam = min(.89,.046*froth+bead*(.075+.25*rush)+breakwater*bubbles);
+    dye = mix(vec3(.106,.201,.262),vec3(.238,.387,.425),.58*veil+.42*rush);
+#endif
+}
 
 // Compare the water point and its reflected ray with the underside of
 // the closest timber crossing. Break the reflection at moving crests.
