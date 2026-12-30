@@ -1,10 +1,65 @@
 extends RefCounted
-## Carry a single centre stripe through each terrace. Break across intersecting
-## lanes and leave the secondary residential lanes unpainted.
+## Keep the double centre line and shoulders on the two through roads.
+const MILL_JUNCTIONS=[-300,-180,-56,72]
+const COUNTY_CROSSINGS=[-72,74]
+
+# Match the six-sample vertex heights in bake_land.carriageway. Valley.index
+# clamps at the map ends, and the submerged bed must not tilt an approach.
+static func _level(v,x,z)->float:
+	var y:=0.
+	for dz in range(-3,3):
+		var k=v.index(x,z+dz)
+		y+=v.top[k] if is_nan(v.deck[k]) else v.deck[k]
+	return y/6.
+
+static func _stripes(p,v,i,a,b,cuts):
+	var start=int(a[i])
+	var stop=int(b[i])
+	var side_line=3.206 if i==0 else 2.79 # Eight and six asphalt tiles respectively.
+	var height=-999.
+	var slope=0.
+	var level=_level(v,a.x,start) if i==1 else 0.
+	for t in range(start,stop+1):
+		var at=a
+		at[i]=t+.5
+		var y=-999.
+		var rise=0.
+		if t<stop:
+			if i==1:
+				y=level
+				level=_level(v,a.x,t+1)
+				rise=level-y
+			else:
+				y=v.ground(at.x,at.y)
+			var deck=v.deck[v.index(at.x,at.y)]
+			if not is_nan(deck):
+				y=deck+.021
+				rise=0.
+			for cut in cuts:
+				if absf(t+.5-cut[0])<cut[1]:
+					y=-999.
+					break
+		# Batch adjacent metres of equal grade, splitting at crests and decks.
+		var run=t-start
+		if height> -999.:
+			if t%16!=0 and absf(y-height-slope*run)<.0001 and absf(rise-slope)<.0001:
+				continue
+			at[i]=(start+t)*.5
+			var basis=Basis(Vector3.UP,-i*PI*.5)*Basis(Vector3.BACK,atan(slope))
+			p.frame=Transform3D(basis,Vector3(at.x,height+slope*run*.5,at.y))
+			var length=run*sqrt(1.+slope*slope)
+			for side in [-1,1]:
+				p.box(0,.009,side*.147,length,.014,.111,"deb047")
+				p.box(0,.007,side*side_line,length,.012,.109,"e3ded0")
+		start=t
+		height=y
+		slope=rise
+
 static func build(p,v):
 	p.frame=Transform3D.IDENTITY
 	var segments=[]
-	var pilot="--original-main-street" not in OS.get_cmdline_user_args()
+	var args=OS.get_cmdline_user_args()
+	var pilot="--original-main-street" not in args
 	for road in v.layout.roads.asphalt:
 		for j in range(1,road.points.size()):
 			var a=road.points[j-1]
@@ -18,38 +73,21 @@ static func build(p,v):
 		for s in segments:
 			if (s[0].x==s[1].x)!=(i==0):continue
 			if a[1-i]<minf(s[0][1-i],s[1][1-i]) or a[1-i]>maxf(s[0][1-i],s[1][1-i]):continue
-			var full_crossing=pilot and s[0][i]==(-56. if i==0 else 0.)
+			# The outer edge of each stop bar sits 7.675 m from the junction.
+			var full_crossing=s[0].x in MILL_JUNCTIONS if i==0 else pilot and s[0].y==0.
 			cuts.append([s[0][i],7.65 if full_crossing else s[2]*.5+1.35])
-		var start=int(a[i])
-		var height=-999.
-		for t in range(start,int(b[i])+1):
-			var at=a
-			at[i]=t+.5
-			var y=v.ground(at.x,at.y)
-			var deck=v.deck[v.index(at.x,at.y)]
-			if not is_nan(deck):y=deck+.021
-			for cut in cuts:
-				if absf(t+.5-cut[0])<cut[1]:
-					y=-999.
-					break
-			if t==start:
-				height=y
-				continue
-			if y!=height or (t%16)==0 or t==int(b[i]):
-				if height> -999.:
-					at[i]=(start+t)*.5
-					p.frame=Transform3D(Basis(Vector3.UP,-i*PI*.5),Vector3(at.x,height,at.y))
-					for side in [-1,1]:
-						p.box(0,.009,side*.147,t-start,.014,.111,"deb047")
-						p.box(0,.007,side*3.206,t-start,.012,.109,"e3ded0")
-				start=t
-				height=y
+		if i==0 and pilot and "--original-town-walk" not in args:
+			# Mid-block pedestrian links in town_walk.gd at the market and motel.
+			for x in [375.,626.]:cuts.append([x-600.,1.6])
+		if i==1:
+			for z in COUNTY_CROSSINGS:cuts.append([z+4.64,1.2])
+		_stripes(p,v,i,a,b,cuts)
 	p.frame=Transform3D.IDENTITY
-	for x in [-300,-180,-56,72]:
+	for x in MILL_JUNCTIONS:
 		for side in [-1,1]:
 			for j in 9:p.box(x+side*5.62,.011,(j-4)*.82,2.26,.015,.355,"dcd6b9")
 			p.box(x+side*7.54,.012,side*1.87,.27,.014,3.26,"e4e0cd")
-	for z in [-72,74]:
+	for z in COUNTY_CROSSINGS:
 		for j in 9:p.box(-56+(j-4)*.77,.012,z+4.64,.37,.015,1.83,"d9d8c2")
 	# The short town circuit is within the shared CP13 fixture texture.
 	var line=[]

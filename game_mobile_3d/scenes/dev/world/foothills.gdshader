@@ -24,6 +24,14 @@ uniform vec3 sun_axis;
 uniform float day;
 uniform float low_sun;
 uniform float water_clock=-1.;
+#ifdef CP14_EDGE
+uniform vec4 edge_profiles[4];
+uniform vec4 flow_codes;
+#ifdef CP14_SOIL
+uniform sampler2DArray soil_tiles:source_color,filter_nearest_mipmap,repeat_enable;
+uniform float soil_scale=1.;
+#endif
+#endif
 #include "res://scenes/dev/world/night_return.gdshaderinc"
 float tex(vec2 q){return texture(ink,q/128.).r-.5;}
 #define HOMESTEAD
@@ -46,7 +54,14 @@ void fragment(){
  float side=round(UV.y);
  vec2 p=loc.xz;
  float t=side<1.5?p.y:p.x;
+#ifdef CP14_EDGE
+ vec4 route=edge_profiles[int(side)];
+ float lane=abs(t-route.x);
+ float margin=route.w;
+#else
  float lane=abs(t-(side<1.5?24.:(side<2.5?-46.:37.)));
+ float margin=side<1.5?6.5:6.;
+#endif
  float brook=abs(UV2.x);
  vec3 fold=texture(ink,p/716.).rgb-.5;
  float moss=texture(ink,p/64.).r-.5;
@@ -63,6 +78,9 @@ void fragment(){
  float gravel=texture(ink,pixel/81.).r-.5;
  float bankline=1.-smoothstep(8.2,9.7,brook+.87*moss+.7*fold.r);
  float shallows=brook+.64*gravel+.66*fold.r;
+#ifdef CP14_EDGE
+ bankline=1.-smoothstep(margin+1.7,margin+3.2,brook+.87*moss+.7*fold.r);
+#endif
  vec3 close_leaf=vec3(.032,.181,.035)*(1.+moss*.67+patch*.5+trees*.44);
  vec3 rust=vec3(.308,.116,.045)*(1.+gravel*.41);
  float fern=smoothstep(.23,.52,brush*.84+patch*.59+.41*fold.r);
@@ -73,7 +91,11 @@ void fragment(){
  ALBEDO*=1.+.21*smoothstep(0.,1.,UV2.y)*(1.-distance_fade);
  vec3 gravel_tone=mix(vec3(.137,.058,.032),vec3(.262,.187,.11),smoothstep(-.18,.43,gravel+.44*moss));
  ALBEDO=mix(ALBEDO,gravel_tone,bankline);
+#ifdef CP14_EDGE
+ bool road=lane<route.y+1.;
+#else
  bool road=paved && lane<(side<1.5?6.:5.);
+#endif
  float local=printed ? 1.-smoothstep(48.,185.,d) : 0.;
  if(road || local>0.){
 
@@ -85,7 +107,6 @@ void fragment(){
    float broad=texture(wash_plate,(center+vec2(.42*mottled,.35*grain))*(.55/128.)).r-.5;
    float patchwork=texture(wash_plate,(center+vec2(broad,mottled)*.71)*(.104/128.)).r-.5;
    float variation=grain*.112+mottled*.132+broad*.115+patchwork*.135;
-   float margin=side<1.5?6.5:6.;
    float bottom=brook-margin+(shallows-brook)*smoothstep(52.,155.,d);
    bool turf=!road && bottom>0.;
    float sheet=turf?float(textureSize(relief,0).z-1):0.;
@@ -105,13 +126,21 @@ void fragment(){
       variation=grain*.027+mottled*.073+broad*.091+patchwork*.112;
    }else if(!road){
       // Match the bearing and depth shelves of the two surveyed mouths.
+#ifdef CP14_EDGE
+      float code=flow_codes[int(side)];
+#else
       float code=side<1.5?(UV2.x<3.5?41.:40.):(UV2.x<3.?54.:53.);
+#endif
       float bearing=(code-1.)*(6.2831853/62.)-3.141593;
       vec2 drift=vec2(cos(bearing),sin(bearing))*.89;
       float ripple=.88*moving_water(water_clock>=0.?water_clock:TIME,p,drift);
       // Read the last depth profile at the matching cross-stream location.
       // Remap in the direction of the bend instead of stretching the survey.
+#ifdef CP14_EDGE
+      vec2 tail=vec2(route.z+UV2.x,domain.y+(side<2.5?.5:domain.w-.5));
+#else
       vec2 tail=side<1.5?vec2(domain.x,UV2.x-258.5):vec2(UV2.x+828.,domain.y+domain.w);
+#endif
       vec2 uv=((floor(tail*16.)+.5)/16.+vec2(mottled,grain)*.157-domain.xy)/domain.zw;
       float bed=clamp(textureLod(depth_wash,uv,0.).b,.56,.917);
       float shallow=1.-smoothstep(.558,.935,bed+.033*plate.g+.021*tex(p*.5));
@@ -133,6 +162,11 @@ void fragment(){
       }
       variation=grain*.029+ripple*.135+tex(p*.097)*.15;
       if(clear_reach)variation*=.36;
+#ifdef CP14_EDGE
+   }else{
+      dye=lane<route.y?vec3(.384,.415,.454):vec3(.63,.60,.54);
+      variation*=.38;
+#else
    }else if(lane<4.){
       county_surface(loc,1.,grain,broad,mottled,patchwork,detail,marks16,plate,dye,variation);
    }else{
@@ -143,8 +177,25 @@ void fragment(){
       float rock=detail*smoothstep(.014,.082,abs(marks16.g)+abs(marks16.a)*.58);
       dye=mix(vec3(.543,.485,.403)+plate.g*.2,shell,rock*min(1.,.31+.66*bed+.21*pocket));
       variation*=1.-.51*detail;
+#endif
    }
    vec3 surface=pow(max(vec3(.02),dye*(1.+variation)),vec3(2.2));
+#ifdef CP14_EDGE
+   if(road){
+      // Continue the measured paint on cp14/mill_road.gd, including the
+      // white lines on the narrow artery's one-metre shoulders.
+#ifdef CP14_SOIL
+      surface=texture(soil_tiles,vec3(p*soil_scale,lane<route.y?8.:7.)).rgb;
+#endif
+      float footprint=max(.0001,fwidth(t));
+      float edge=footprint*.5;
+      vec2 offset=abs(vec2(lane-.147,lane-3.206));
+      vec2 width=vec2(.0555,.0545);
+      vec2 lines=clamp((min(offset+edge,width)-max(offset-edge,-width))/footprint,0.,1.);
+      surface=mix(surface,vec3(.73,.434,.063),lines.x);
+      surface=mix(surface,vec3(.768,.73,.63),lines.y);
+   }
+#endif
    ALBEDO=mix(ALBEDO,surface,road?1.:local);
    if(!road)EMISSION+=sky_return(surface)*local*(turf?1.:.45);
  }else if(!paved && lane<5.7){
@@ -156,6 +207,9 @@ void fragment(){
    }
    ALBEDO*=1.+moss*.56;
  }
+#ifdef CP14_EDGE
+ shallows+=6.3-margin;
+#endif
  if(shallows<6.3 && local<1.){
    float shallow=smoothstep(3.71,6.11,shallows);
    float rake=1.-abs(normalize(CAMERA_POSITION_WORLD-loc).y);
