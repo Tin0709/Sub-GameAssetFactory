@@ -73,7 +73,7 @@ static func _finley(k):
 
 static func _justice(k):
 	# The grading scale is on the orchard side of the kitchen.
-	k.at(4.542,0.,.264-k.depth)
+	k.at(4.324,0.,.264-k.depth)
 	k.tag_item("fruit_scale","Cân táo","kitchen","orchard","justice",SOURCE+"_justice","Bếp")
 	k.hit(0,.471,.307,1.728,.941,.572)
 	Elm._trestle(k,1.728,.55,.846,k.HONEY)
@@ -101,7 +101,9 @@ static func _tate(k):
 	k.tag_item("yarn_reel","Guồng cuốn len","living","warp","tate",SOURCE+"_tate","Phòng may")
 	k.hit(0,.509,.428,1.022,1.018,.818)
 	k.box(0,.073,.43,.765,.145,.511,k.CEDAR,k.WOOD,.018)
-	k.box(0,.701,.428,.092,1.136,.098,k.HONEY,k.WOOD)
+	k.box(0,.733,.428,.092,1.236,.098,k.HONEY,k.WOOD)
+	k.box(-.128,1.347,.428,.347,.076,.096,k.WALNUT,k.WOOD)
+	k.box(-.249,1.448,.428,.091,.186,.096,k.CEDAR,k.WOOD,.011)
 	for y in [.636,1.142]:
 		k.box(0,y,.428,.954,.082,.094,k.CEDAR,k.WOOD)
 		k.box(0,y,.428,.09,.082,.794,k.CEDAR,k.WOOD)
@@ -110,7 +112,7 @@ static func _tate(k):
 		k.box(0,.886,.428+s*.35,.074,.657,.078,k.HONEY,k.WOOD)
 	for j in 4:
 		var y=.783+.077*j
-		var c="dd9a3e" if j!=1 else "ce773e"
+		var c=["97454b","bc634c","dd9a3e","efbb65"][j]
 		for s in [-1.,1.]:
 			k.box(0,y,.428+s*.396,.977,.068,.052,c,k.CLOTH)
 			k.box(s*.474,y,.428,.058,.068,.766,c,k.CLOTH)
