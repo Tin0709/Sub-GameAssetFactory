@@ -94,10 +94,13 @@ const STAGGER_FLOOR_ANCHOR_MAX_TURN := 0.18
 const STAGGER_BRACED_FOOT_OVERLAP := 0.026
 const STAGGER_BRACED_HIP_MIN_FALL_SPEED := 0.60
 const STAGGER_SLIP_DELAY := 22.0 / 60.0
-const SABRE_RELEASE_END := 0.70
-const SABRE_RELEASE_MAX_SPEED := 1.5
-const SABRE_RELEASE_RAMP := 0.05
+const WALL_RELEASE_END := 0.70
+const WALL_RELEASE_MAX_SPEED := 1.5
+const WALL_RELEASE_RAMP := 0.05
 const SABRE_RELEASE_GRIP := 0.25
+const BLAST_BRACE_MAX_VERTICAL_SPEED := 1.0
+const BLAST_BRACE_MIN_LEAN := 0.08
+const BLAST_BRACE_INTO_WALL := 0.02
 const STAGGER_SLIP_CONFIRM_SECONDS := 0.05
 const STAGGER_SLIP_SETTLING_DISTANCE := 0.045
 const STAGGER_SLIP_MIN_SUPPORT_OFFSET := 0.43
@@ -258,7 +261,7 @@ var _stagger_support_frame := -2
 var _stagger_support_lean := Vector2.ZERO
 var _stagger_slip_start_chest_height := 0.0
 var _stagger_slip_original_friction: Dictionary[String, float]
-var _sabre_release_age := 0.0
+var _wall_release_age := 0.0
 var _stagger_wall_brace_head_friction := -1.0
 var _localize_stagger_floor_lift := false
 var _stagger_roll_contact_frame := -2
@@ -506,7 +509,7 @@ func _correct_physical_pose() -> void:
 		if reconcile_stagger_shoulders or (release_field_wall_brace and use_ground_roll_recovery and not only_lab_floor):
 			_ease_stagger_wall_brace()
 			_ease_unbalanced_stagger_support(frame)
-		elif release_sabre_wall_brace and not only_lab_floor:
+		elif not only_lab_floor and (release_sabre_wall_brace or (blast_wall_recovery and not use_baby_floor_anchors)):
 			_ease_unbalanced_stagger_support(frame, true)
 		if soften_shoulders:
 			for name: String in ["Arm.L", "Arm.R"]:
@@ -585,7 +588,7 @@ func _ease_stagger_wall_brace() -> void:
 		_stagger_wall_brace_head_friction = -1.0
 
 
-func _ease_unbalanced_stagger_support(frame: int, sabre_finisher := false) -> void:
+func _ease_unbalanced_stagger_support(frame: int, ramped_release := false) -> void:
 	if only_lab_floor or use_tuned_wall_sweep \
 			or not is_instance_valid(_flat_floor) or _flat_floor.disabled:
 		return
@@ -595,8 +598,8 @@ func _ease_unbalanced_stagger_support(frame: int, sabre_finisher := false) -> vo
 		return
 	# Allow enough time to fall before the short Lab fade. The grip ramp
 	# needs at least three physics samples, independent of display FPS.
-	if sabre_finisher and _stagger_slip_original_friction.is_empty() \
-			and (age > SABRE_RELEASE_END or 3.0 * step > SABRE_RELEASE_RAMP + 0.00001):
+	if ramped_release and _stagger_slip_original_friction.is_empty() \
+			and (age > WALL_RELEASE_END or 3.0 * step > WALL_RELEASE_RAMP + 0.00001):
 		return
 	var floor_box := _flat_floor.shape as BoxShape3D
 	if floor_box == null or not _flat_floor.global_basis.y.is_equal_approx(Vector3.UP):
@@ -609,13 +612,13 @@ func _ease_unbalanced_stagger_support(frame: int, sabre_finisher := false) -> vo
 		if chest_height < STAGGER_SLIP_RESTORE_CHEST_HEIGHT or _body_supported_by(chest, floor) \
 				or (head.global_position.y < chest.global_position.y and _body_supported_by(head, floor)):
 			_restore_stagger_slip_friction()
-		elif sabre_finisher:
-			_advance_sabre_release(step)
+		elif ramped_release:
+			_advance_wall_release(step)
 		elif not floor_landing_confirmed and _stagger_sliding_arm != null:
 			_recover_skidding_feet(floor, step, age >= STAGGER_LATE_SKID_SECONDS)
 		return
-	if sabre_finisher:
-		_check_sabre_wall_support(floor, chest_height, step)
+	if ramped_release:
+		_check_wall_release(floor, chest_height, step)
 		return
 	if chest_height < STAGGER_SLIP_MIN_CHEST_HEIGHT \
 			or head.global_position.y - chest.global_position.y < STAGGER_SLIP_MIN_HEAD_RISE \
@@ -725,40 +728,64 @@ func _ease_unbalanced_stagger_support(frame: int, sabre_finisher := false) -> vo
 		part.friction *= STAGGER_SLIP_FOOT_FRICTION_SCALE if name.begins_with("Leg.") else STAGGER_SLIP_ARM_FRICTION_SCALE
 
 
-# A high finisher can pin the upper body against stone while the feet
+# A high finisher or blast can pin the upper body against stone while the feet
 # still grip the floor far beyond the centre of mass. Leave normal rolls,
 # glancing hits and bodies already descending under gravity alone.
-func _check_sabre_wall_support(floor: Node, height: float, step: float) -> void:
+func _check_wall_release(floor: Node, height: float, step: float) -> void:
 	var chest: PhysicalBone3D = bodies.Chest
 	var head: PhysicalBone3D = bodies.Head
 	var velocity := chest.linear_velocity
+	var vertical_limit := BLAST_BRACE_MAX_VERTICAL_SPEED if blast_wall_recovery else STAGGER_WALL_BRACE_MAX_VERTICAL_SPEED
 	if height < STAGGER_SINGLE_SLIP_CHEST_HEIGHT \
 			or head.global_position.y - chest.global_position.y < STAGGER_SLIP_MIN_HEAD_RISE \
-			or absf(velocity.y) > STAGGER_WALL_BRACE_MAX_VERTICAL_SPEED \
-			or velocity.length_squared() > SABRE_RELEASE_MAX_SPEED ** 2:
+			or absf(velocity.y) > vertical_limit \
+			or velocity.length_squared() > WALL_RELEASE_MAX_SPEED ** 2:
 		_stagger_slip_support_age = 0.0
 		return
-	var offset_squared := 0.0
-	for name in ["Head", "Chest", "Arm.L", "Arm.R"]:
-		var state := PhysicsServer3D.body_get_direct_state(bodies[name].get_rid())
-		if state != null and _has_fixed_wall_contact(state):
-			offset_squared = _stagger_support_offset(floor).length_squared()
-			break
-	if not _confirm_stagger_slip(offset_squared, height, velocity.y, step, false):
-		return
+	if blast_wall_recovery:
+		if not _blast_leans_into_wall(floor):
+			return
+	else:
+		var offset_squared := 0.0
+		for name in ["Head", "Chest", "Arm.L", "Arm.R"]:
+			var state := PhysicsServer3D.body_get_direct_state(bodies[name].get_rid())
+			if state != null and _has_fixed_wall_contact(state):
+				offset_squared = _stagger_support_offset(floor).length_squared()
+				break
+		if not _confirm_stagger_slip(offset_squared, height, velocity.y, step, false):
+			return
 	for name: String in ["Arm.L", "Arm.R", "Leg.L", "Leg.R"]:
 		_stagger_slip_original_friction[name] = bodies[name].friction
-	sabre_wall_slipped = true
-	_advance_sabre_release(step)
+	sabre_wall_slipped = not blast_wall_recovery
+	_advance_wall_release(step)
 
 
-func _advance_sabre_release(step: float) -> void:
-	if _sabre_release_age >= SABRE_RELEASE_RAMP:
+# The first foot can skid before both feet confirm a landing. Require
+# a real wall contact and the centre of mass leaning into that face.
+func _blast_leans_into_wall(floor: Node) -> bool:
+	var lean := _stagger_support_offset(floor)
+	if lean.length_squared() <= BLAST_BRACE_MIN_LEAN ** 2:
+		return false
+	for name in ["Head", "Chest", "Arm.L", "Arm.R"]:
+		var state := PhysicsServer3D.body_get_direct_state(bodies[name].get_rid())
+		if state == null:
+			continue
+		for i in state.get_contact_count():
+			var normal := state.get_contact_local_normal(i)
+			if absf(normal.y) < MAX_WALL_NORMAL_Y and -lean.dot(Vector2(normal.x, normal.z)) > BLAST_BRACE_INTO_WALL \
+					and _is_fixed_wall(state.get_contact_collider_object(i)):
+				return true
+	return false
+
+
+func _advance_wall_release(step: float) -> void:
+	if _wall_release_age >= WALL_RELEASE_RAMP:
 		return
-	_sabre_release_age += step
-	var weight := smoothstep(0.0, SABRE_RELEASE_RAMP, _sabre_release_age)
+	_wall_release_age += step
+	var weight := smoothstep(0.0, WALL_RELEASE_RAMP, _wall_release_age)
+	var grip := STAGGER_SLIP_FOOT_FRICTION_SCALE if blast_wall_recovery else SABRE_RELEASE_GRIP
 	for name: String in _stagger_slip_original_friction:
-		bodies[name].friction = _stagger_slip_original_friction[name] * lerpf(1.0, SABRE_RELEASE_GRIP, weight)
+		bodies[name].friction = _stagger_slip_original_friction[name] * lerpf(1.0, grip, weight)
 
 
 # Reject opposing feet during a pivot. A shared skid needs both speed
@@ -902,7 +929,7 @@ func _stagger_support_offset(floor: Node, measure_footprint := false) -> Vector2
 
 
 func _restore_stagger_slip_friction() -> void:
-	_sabre_release_age = 0.0
+	_wall_release_age = 0.0
 	_stagger_sliding_arm = null
 	if not _stagger_slip_original_friction.is_empty():
 		var chest: PhysicalBone3D = bodies.Chest
@@ -3304,7 +3331,7 @@ func _project_floor_contact(_share_verified_overlap := false) -> void:
 			deep_foot = true
 			_floor_impact_limb_share = maxf(_floor_impact_limb_share, BABY_CORNER_LOCAL_LIMB_SHARE)
 	var stagger_wall_roll := _stagger_roll_braced_at_wall()
-	if not floor_landing_confirmed and not _stagger_slip_original_friction.is_empty():
+	if not blast_wall_recovery and not floor_landing_confirmed and not _stagger_slip_original_friction.is_empty():
 		var recent_brace := _stagger_roll_brace_frame >= Engine.get_physics_frames() - 1
 		if recent_brace and not stagger_wall_roll:
 			stagger_wall_roll = _continue_slipping_foot_projection()

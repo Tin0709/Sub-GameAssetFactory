@@ -1,6 +1,7 @@
 extends SceneTree
 ## Measure actual rotated collider corners during the first half-second of a rocket kill.
 ## -- --sweep covers 26 starting gaps and the first full second, including the floor seam.
+## -- --angled covers four oblique directions, allowing 1.2 s for lateral rolls.
 
 func _initialize():
 	run.call_deferred()
@@ -31,14 +32,23 @@ func run():
 	group._trial_skin_rng=RandomNumberGenerator.new()
 	group._trial_skin_rng.seed=1337
 	var failures := 0
-	var sweep := OS.get_cmdline_user_args().has("--sweep")
+	var angled := OS.get_cmdline_user_args().has("--angled")
+	var sweep := angled or OS.get_cmdline_user_args().has("--sweep")
 	var gaps: Array[float] = [0.05, 0.55, 1.2]
-	if sweep:
+	if angled:
+		gaps.clear()
+		for idx in 48:
+			gaps.append(0.20 + (idx % 12) * 0.10)
+	elif sweep:
 		gaps.clear()
 		for idx in 26:
 			gaps.append(idx * 0.05)
 	var high_chests := 0
-	for gap in gaps:
+	var ticks := 72 if angled else (60 if sweep else 30)
+	for index in gaps.size():
+		var gap := gaps[index]
+		var angle := deg_to_rad(float([-30, -15, 15, 30][floori(index / 12.0)])) if angled else 0.0
+		var origin_offset := Vector3(0.72 * sin(angle), 0.78, -0.72 * cos(angle))
 		var victims := []
 		for i in 3:
 			var at := Vector3((i - 1) * 1.85, 0.002, 3.0 - gap - (0.24 if i == 1 else 0.43))
@@ -53,12 +63,12 @@ func run():
 			var pos: Vector3 = actor.global_position
 			rocket.start = p.global_position
 			rocket.serial += 1
-			rocket.burst(pos + Vector3(0, 0.78, -0.72), [actor], Vector3.BACK, {actor: pos})
+			rocket.burst(pos + origin_offset, [actor], Vector3.BACK, {actor: pos})
 		var moss_contact := false
 		var peak := [0.0, 0.0, 0.0]
 		var speed := [0.0, 0.0, 0.0]
 		var last_height := [0.0, 0.0, 0.0]
-		for tick in (60 if sweep else 30):
+		for tick in ticks:
 			await physics_frame
 			for i in 3:
 				var bodies: Dictionary = victims[i].ragdoll.bodies
@@ -84,10 +94,12 @@ func run():
 				failures += 1
 			if sweep and last_height[i] > 0.8:
 				high_chests += 1
+				print("High brace at gap ", gap, " angle ", rad_to_deg(angle), " type ", i, " y ", last_height[i])
 			victims[i].queue_free()
 		await physics_frame
 	if sweep:
-		print("Chests above 0.8 m after one second: ", high_chests, " / ", gaps.size() * 3)
+		failures += high_chests
+		print("Chests above 0.8 m after ", ticks, " ticks: ", high_chests, " / ", gaps.size() * 3)
 	lab.free()
 	print("Rocket head contact failures=", failures)
 	quit(int(failures > 0))
