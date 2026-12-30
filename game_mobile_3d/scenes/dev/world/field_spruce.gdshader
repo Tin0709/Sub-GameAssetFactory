@@ -63,6 +63,10 @@ void vertex(){
  float phase=root.x*.45+root.z*.82;
  float sway=sin(2.2*TIME-phase+height*.25);
  VERTEX.xz+=vec2(.092,.04)*wind*sway*height*height;
+ if(follow && cp16_window>=115 && cp16_window<=116 && !IN_SHADOW_PASS){
+    vec2 reduction=cp16_sprout(INSTANCE_CUSTOM,walker,mat3(VIEW_MATRIX));
+    VERTEX=root+(VERTEX-root)*reduction.xyx;
+ }
  site=VERTEX;
  cp16_origin=INSTANCE_CUSTOM;
 }
@@ -109,7 +113,7 @@ void fragment(){
                             :smoothstep(-1.25,-.75,dy);
        }
        if(cp16_window>=28)fade_weight=site.y>cp16_origin.y+.43?1.:0.;
-       if(fade_weight>0. && behind_crown(site,walker,mat3(VIEW_MATRIX),FRAGCOORD.xy,fade_weight,cp16_origin.xyz,cp16_origin.w)){
+       if(fade_weight>0. && behind_crown(site,walker,mat3(VIEW_MATRIX),FRAGCOORD.xy,fade_weight,cp16_origin.xyz,cp16_origin.w,!leaf)){
            if(cp16_window>=28 && !leaf && FRONT_FACING){
                vec2 arm=abs(site.xz-cp16_origin.xz);
                cut_grain=cp16_end_grain(site,cp16_origin.xyz,INV_VIEW_MATRIX[2].xyz,.43,max(arm.x,arm.y));

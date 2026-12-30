@@ -78,7 +78,24 @@ float cp16_end_grain(vec3 point,vec3 root,vec3 to_camera,float cut,float width){
     float band=.08*floor(11.*fract(r*2.1));
     return r>.81?.41:1.-.28*band;
 }
-bool behind_crown(vec3 site,vec3 hero_at,mat3 camera_axes,vec2 pixel,float strength,vec3 root,float tree_height){
+// A cutaway proxy for a lone sapling. The full crown continues to
+// cast, keeping a stable light field as the walking camera crosses it.
+vec2 cp16_sprout(vec4 root,vec3 actor,mat3 axes){
+    vec3 shift=axes*(root.xyz-actor);
+    if(shift.z<-.4 || abs(shift.x)>3.62 || shift.y>-.34 || root.w<1.)return vec2(1.);
+    float back=-shift.y;
+    float h=root.w*length(axes[1].xy);
+    float radius=clamp(.24*root.w,1.24,2.65);
+    float edge=abs(shift.x-.18*(axes*sight_lead).x);
+    float weight=1.-smoothstep(radius*.23,radius*1.26+.41,edge);
+    float branch=1.-smoothstep(6.92,10.8,root.w);
+    float lawn=1.-smoothstep(.34,.77,cp16_understory);
+    weight*=mix(lawn,1.,branch)*smoothstep(.34,1.19,back);
+    float above=clamp((back-.49+.19*edge)/(h+.44*radius),.18,1.);
+    float compression=(1.-above)*weight;
+    return vec2(1.-compression*(cp16_window==115?.74:.32),1.-compression);
+}
+bool behind_crown(vec3 site,vec3 hero_at,mat3 camera_axes,vec2 pixel,float strength,vec3 root,float tree_height,bool bark){
     vec3 delta=site-hero_at;
     if(cp16_window==0)return behind_plant(delta,camera_axes,pixel,strength,1.);
     vec3 foot=camera_axes*delta;
@@ -117,6 +134,125 @@ bool behind_crown(vec3 site,vec3 hero_at,mat3 camera_axes,vec2 pixel,float stren
         q-=lead*clamp(dot(q,lead)/max(.001,dot(lead,lead)),0.,.84);
         float side=clamp(drift*1.05,-1.,1.)*q.x;
         float centre=1.-smoothstep(.48,.84,length(before));
+        // Open from Jade outward, keeping the tree in a fixed world position.
+        // Old trunks and twigs at the edge of a crown need different widths.
+        if(cp16_window>=117 && (cp16_window<120 || stand<.57 || cp16_window==122)){
+            vec2 footpath=vec2(lateral,along);
+            vec2 travel=lead*clamp(dot(footpath,lead)/max(.001,dot(lead,lead)),0.,.66);
+            vec2 lane=footpath-travel;
+            float behind=smoothstep(.51,4.9,foot.z);
+            float closure=smoothstep(.3,.78,cp16_understory);
+            float margin=abs(lane.x)+.16*abs(lane.y);
+            float worn=max(margin,.34*abs(lane.x)+.77*abs(lane.y));
+            float gap=1.-smoothstep(.39,.69,length(footpath));
+            float ladder=1.-smoothstep(.29,.62,length(lane));
+            float outer;
+            if(bark){
+                // One gate for both walls of a trunk. No retaining slivers.
+                float root_line=abs(drift-.11*lead.x);
+                float aligned=1.-smoothstep(.29,.85,root_line);
+                float stem=smoothstep(.04,.62,back)*(1.-smoothstep(h-.1,h+.91,back))*aligned;
+                float open_wood=1.-smoothstep(.55,1.19,worn);
+                outer=cp16_window==117?open_wood:min(1.,open_wood*.87+stem*.62);
+                if(cp16_window>=126){
+                    float low=1.-smoothstep(.06,.62,-along);
+                    outer=max(1.-smoothstep(.41,.66,length(lane)),open_wood*low);
+                }
+                if(cp16_window==119)outer=max(open_wood,stem*(1.-smoothstep(.32,2.7,worn))*.63);
+            }else{
+                // Group the feather into immobile sprigs. Layered foliage
+                // uses one coverage rank, regardless of its shell count.
+                float leaf=cp16_cluster(floor(anchor*vec2(3.67,4.19)));
+                float clump=cp16_cluster(floor(anchor*vec2(1.52,2.1)));
+                float rim=worn+(clump-.5)*.39+(leaf-.5)*.28;
+                float deep=closure*behind;
+                float strip=1.-smoothstep(.43+.21*deep,1.13+.51*deep,rim);
+                float paw=1.-smoothstep(.63,1.79+.58*deep,rim);
+                if(cp16_window==117){
+                    outer=strip;
+                }else if(cp16_window==118){
+                    float centreline=1.-smoothstep(.39,clamp(tree_height*.34,1.52,3.2),abs(drift));
+                    float aligned=smoothstep(.27,1.3,back)*(1.-smoothstep(h-.28,h+1.,back))*centreline;
+                    outer=max(strip,.72*aligned*(1.-smoothstep(1.13,3.62,rim)));
+                    outer=max(outer,paw*.79);
+                }else if(cp16_window>=126){
+                    float aperture=length(lane*vec2(1.,.91));
+                    float grain=rim-worn;
+                    float breadth=.96+.43*deep;
+                    float loft=mix(1.26,.92,smoothstep(.32,1.1,-along));
+                    float gallery=max(abs(lane.x)-breadth,abs(lane.y)-loft);
+                    float centered=1.-smoothstep(.37,1.65,abs(drift));
+                    float silhouette=1.-smoothstep(.54,1.39+deep*.38,aperture);
+                    float sleeve=1.-smoothstep(-.26,.37,gallery+grain);
+                    float fill=1.-smoothstep(.37,1.04,worn);
+                    float shoulder=1.-smoothstep(.27,.66,-along);
+                    if(cp16_window==126)outer=max(fill,.88*sleeve*shoulder);
+                    if(cp16_window==127)outer=max(silhouette,.64*(1.-smoothstep(.19,1.78,gallery))*centered);
+                    if(cp16_window==128){
+                        float arch=max(.69*abs(lane.x)+.53*lane.y-1.03,-lane.y-.72);
+                        outer=max(fill,1.-smoothstep(-.19,.46,arch+.7*grain));
+                    }
+                }else if(cp16_window>=120){
+                    // Brush back towards the nearest outside edge. If the
+                    // walker lines up exactly with the trunk, open over
+                    // the apex instead of swapping sides in a single frame.
+                    float turn=clamp((drift-.14*lead.x)*1.19,-1.,1.);
+                    vec2 slide=normalize(vec2(-turn,1.-.94*abs(turn)));
+                    float drive=max(dot(lane,slide),0.);
+                    vec2 stripe=lane-slide*drive;
+                    float group=rim-worn;
+                    float trail=length(stripe)+group-.21*min(1.1,drive);
+                    float canopy_span=clamp(.62*tree_height,2.6,6.9);
+                    float fade_end=1.-smoothstep(canopy_span-1.38,canopy_span,drive);
+                    float vent=fade_end*(1.-smoothstep(.53,1.08+.21*deep,trail));
+                    outer=max(vent,strip);
+                    if(cp16_window>=123){
+                        // Move the seam diagonally through one edge of the canopy.
+                        // A tree keeps its choice when the viewer changes sides.
+                        float hand=cp16_cluster(floor(root.xz*3.))>.5?1.:-1.;
+                        float nearby=1.-smoothstep(.14,1.47,abs(drift));
+                        float lean=mix(-turn,hand,nearby);
+                        vec2 shoot=normalize(vec2(lean,.51+.47*(1.-abs(lean))));
+                        float inset=max(dot(lane,shoot),0.);
+                        float boundary=length(lane-shoot*inset)+group;
+                        float rate=cp16_window==123?.19:.33;
+                        float taper=1.-smoothstep(.64,1.12+rate*inset,boundary);
+                        float end=1.-smoothstep(canopy_span-1.36,canopy_span,inset);
+                        outer=max(strip,taper*end);
+                        if(cp16_window==125){
+                            // Lift out the whole lobe facing the viewer, feather
+                            // the far edge and keep the taller crown intact.
+                            float cap=clamp(.14*tree_height,.7,1.8);
+                            float outboard=max(-lean*lane.x-.49,lane.y-cap-.19*inset);
+                            float opening=max(outboard,-lane.y-.99+.22*inset);
+                            outer=max(outer,end*(1.-smoothstep(.09,.63,opening+group)));
+                        }
+                    }
+                    if(cp16_window==121){
+                        float toss=length(vec2(abs(lane.x)-.26,lane.y-.34));
+                        float splay=clamp(.52*(1.-abs(turn)),.11,.46);
+                        outer=max(outer,1.-smoothstep(.64,1.22,toss+group-splay));
+                    }
+                    if(cp16_window==122){
+                        // Asymmetry from world-space clumps, with the
+                        // narrowest opening pointing away from the trunk.
+                        float trim_spray=1.-smoothstep(.45,1.37+.15*deep,rim-.22*drive);
+                        float awning=1.-smoothstep(.06,.76,trail-.18*drive);
+                        outer=max(strip,max(trim_spray,awning*fade_end));
+                    }
+                }else{
+                    float tilt=clamp(.29*drift,-.53,.53);
+                    float easing=clamp(-.45*lane.y,-.35,.56);
+                    float under=-lane.y-1.17-.43*deep+tilt*lane.x;
+                    float border=abs(lane.x)-1.05-.49*deep+easing;
+                    float opening=max(max(border,under),lane.y-1.37-deep);
+                    float live=1.-smoothstep(-.08,.45,opening+rim-worn);
+                    outer=max(strip,max(paw*.78,live));
+                }
+            }
+            float alpha=front*max(max(gap,ladder),outer*smoothstep(.405,.50,site.y-root.y));
+            return alpha>=1. || (alpha>0. && alpha>leaf_screen(pixel));
+        }
         float branch_pass;
         if(cp16_window>=85){
             // Protect a continuous strip to the next step. Open only
@@ -261,6 +397,77 @@ bool behind_crown(vec3 site,vec3 hero_at,mat3 camera_axes,vec2 pixel,float stren
                 }else if(cp16_window==99){
                     band=mix(band,opening_limit+(1.-near_root)*1.99,light_stand);
                 }
+            }
+            if(cp16_window>=111){
+                // Reserve a corridor on the foreground bank of the canopy.
+                // Where a stem lines up with the walker, let a whole low
+                // tier go instead of leaving a window cut out of the leaves.
+                float near_x=abs(drift-.24*lead.x);
+                float height_screen=length(spine.xy)/1.72;
+                float reach=clamp(.225*tree_height,1.46,3.7);
+                float total=smoothstep(.07,.86,back)*(1.-smoothstep(h+.05*reach,h+1.13*reach,back));
+                float crown=1.-smoothstep(.54*reach,reach+1.16,near_x);
+                float align_x=1.-smoothstep(.14*reach,.82*reach,near_x);
+                float wood=clamp((tree_height-3.1)*.24,0.,1.);
+                float corridor=.93+.42*wood+.42*shade;
+                float above=max(0.,q.y);
+                float broad=clamp(.52*above-.24,-.12,1.63);
+                float bank=abs(q.x+.22*drift)-corridor-.57*broad;
+                float angle=clamp(sign(drift)*lateral*.19,-.36,.43);
+                float under=-q.y-1.11-.41*wood-.55*shade+angle;
+                float gap=max(bank,under);
+                float stretch=clamp(back-.73,0.,3.62)*.79;
+                float art=gap+.32*(lobe-.5)+.13*(frond-.5);
+                float facing=1.-smoothstep(1.,3.16,abs(drift));
+                float to_sky=1.-smoothstep(1.9,3.3,foot.z);
+                art=max(art,q.y-1.47-stretch-1.02*shade-1.3*facing+1.1*to_sky);
+                float trunk=(.43+max(0.,back-.73)/max(.24,height_screen))-(site.y-root.y);
+                float twig=length(site.xz-root.xz)/reach;
+                float lower_limit=back/max(h,.1);
+                float high_stem=1.-smoothstep(.36,.68,lower_limit);
+                float clip_top=trunk-.61*twig-5.8*high_stem;
+                float cutoff=max(-back-.1,clip_top);
+                float rooted=cutoff+(1.-total*align_x)*(h+4.7);
+                band=min(art,rooted);
+                if(cp16_window>=112){
+                    float mass=(1.-smoothstep(.2,reach*.83,near_x))*total;
+                    float top=-q.y-.43-.23*shade-.25*abs(q.x-drift);
+                    float slash=.35*sign(drift)*q.x;
+                    float sole=max(abs(q.x)-.49,-q.y-.57);
+                    float skirt=max(sole,top+slash);
+                    float sheltered=max(art,skirt);
+                    float live_cut=min(sheltered,top+slash+(1.-mass)*6.8);
+                    float lateral=max(art,abs(q.x)-.92+.21*angle);
+                    float shed=mix(live_cut,lateral,.12*(1.-crown));
+                    float pass_band=mix(band,shed,1.-smoothstep(.29,.85,cp16_understory));
+                    band=pass_band;
+                }
+                if(cp16_window==114){
+                    float near_stem=1.-smoothstep(.72,1.61,near_x);
+                    float tuck=near_stem*(1.-smoothstep(.34,.69,back/max(.1,h)));
+                    float canopy=1.-smoothstep(.36,.77,cp16_understory);
+                    band=mix(band,rooted,canopy*tuck);
+                    band=min(band,art+2.04*(1.-tuck));
+                }
+                if(cp16_window>=115 && cp16_window<=116){
+                    vec2 reduction=cp16_sprout(vec4(root,tree_height),hero_at,camera_axes);
+                    float keep=1.-smoothstep(.86,1.,reduction.y);
+                    band=mix(band,max(abs(q.x)-.51,abs(q.y)-.46),keep);
+                }
+                if(cp16_window==113){
+                    // Dense stands can open farther from the shoe, but
+                    // the cut should follow a broad tier rather than a lens.
+                    float bank_height=-q.y-1.51-.79*shade-.39*wood;
+                    float wing=abs(q.x)+.14*side-.33*clamp(q.y+.9,-1.,2.)-1.67-.5*shade;
+                    float front_cut=max(wing,bank_height);
+                    float rung=clamp(floor((site.y-root.y)*2.)*.5,0.,20.);
+                    float tier_side=abs(drift)*.36+abs(lateral)*.54;
+                    float plane=back-rung*height_screen-2.35+.59*tier_side;
+                    float trim_fan=min(plane+(1.-total*crown)*8.9,front_cut);
+                    float contour=max(trim_fan,q.y-2.74-1.38*shade-stretch);
+                    band=min(band,contour+.29*(patch-.5)+.08*(frond-.5));
+                }
+                band*=1.88;
             }
             float ribbon=1.-smoothstep(-.12,.14,band);
             float close=1.-smoothstep(.47,.83,length(before));

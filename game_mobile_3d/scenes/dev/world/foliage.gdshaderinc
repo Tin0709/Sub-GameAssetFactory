@@ -83,6 +83,10 @@ void vertex(){
  float crown=smoothstep(1.5,3.2,VERTEX.y);
  VERTEX.xz*=mix(1.,.78+.22*width,crown);
  VERTEX.xz+=vec2(family-.5,width-.5)*crown*VERTEX.y*.086;
+ if(follow && cp16_window>=115 && cp16_window<=116 && !IN_SHADOW_PASS){
+    vec2 reduction=cp16_sprout(cp16_origin,hero,mat3(VIEW_MATRIX));
+    VERTEX*=reduction.xyx;
+ }
  if(blade>1.5 || blade<-.1){
     tint*=mix(vec3(.84,.93,1.11),vec3(1.19,1.06,.87),family);
  }
@@ -220,7 +224,7 @@ void fragment(){
              if(hide>leaf_screen(FRAGCOORD.xy))discard;
           }else
 #endif
-          if(behind_crown(p,hero,mat3(VIEW_MATRIX),FRAGCOORD.xy,1.,cp16_origin.xyz,cp16_origin.w)){
+          if(behind_crown(p,hero,mat3(VIEW_MATRIX),FRAGCOORD.xy,1.,cp16_origin.xyz,cp16_origin.w,blade>=0. && blade<.5)){
 #ifdef TREE_CROWN
               if(cp16_window>=28 && blade>=0. && blade<.5){
                   float half_width=length(MODEL_MATRIX[0].xyz)*(blade>.1?.246:.275);
