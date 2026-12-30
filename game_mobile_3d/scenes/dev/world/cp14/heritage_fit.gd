@@ -7,8 +7,12 @@ class TownHouse extends "res://scenes/dev/architecture/creek/residential.gd":
 		preload("heritage_interiors.gd").fit(self,NAMES[style])
 
 	func dining()->void:
+		var old=frame
+		if style==2 and preload("heritage_interiors.gd").enabled():
+			frame=frame.rotated_local(Vector3.UP,PI)
 		super.dining()
 		preload("heritage_interiors.gd").places(self,NAMES[style])
+		frame=old
 
 	func quilt(x,z,w,d,c,trim)->void:
 		if "--prior-rug" in OS.get_cmdline_user_args():super.quilt(x,z,w,d,c,trim)
@@ -94,8 +98,11 @@ class FarmHouse extends "res://scenes/dev/architecture/creek/farmhouse.gd":
 		preload("heritage_interiors.gd").fit(self,"Holloway")
 
 	func dining()->void:
+		var old=frame
+		if preload("heritage_interiors.gd").enabled():at(3.711,0.,2.654,90.)
 		super.dining()
 		preload("heritage_interiors.gd").places(self,"Holloway")
+		frame=old
 
 	func quilt(x,z,w,d,c,trim)->void:
 		if "--prior-rug" in OS.get_cmdline_user_args():super.quilt(x,z,w,d,c,trim)

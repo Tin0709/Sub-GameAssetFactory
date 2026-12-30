@@ -35,7 +35,7 @@ static func fit(k,family):
 static func _miller(k):
 	# The model in the child's room is built from the same red and
 	# cream timber as the family's boat in the carport.
-	k.at(-3.113,0.,.166)
+	k.at(-2.876,0.,.166)
 	k.tag_item("model_sloop","Thuyền buồm mô hình","living","pond","miller",SOURCE+"_miller","Phòng trẻ")
 	k.hit(0,.356,.23,1.359,.708,.437)
 	Elm._trestle(k,1.367,.435,.616,k.CEDAR)
@@ -72,8 +72,8 @@ static func _laurel(k):
 		k.box(.211+.021*i,y,.559,.063,.114,.012,"af633f",k.CLOTH)
 	k.end_item()
 	# A fan of thread spools hangs beside the workroom window.
-	k.at(3.063,0.,.439)
-	H.ledge(k,1.014,1.471,.179)
+	k.at(4.9845,0.,1.122,-90.)
+	H.ledge(k,0.876,1.471,.179)
 	for i in 6:
 		var x=(i-2.5)*.15
 		k.box(x,1.58,.095,.102,.222,.106,[k.WINE,k.BIRCH,k.MOSS,k.LINEN,k.DENIM,k.HONEY][i],k.CLOTH)
