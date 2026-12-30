@@ -25,7 +25,16 @@ func set_enabled(enabled: bool, daylight := 1.) -> void:
 	for material in _materials:
 		material.set_shader_parameter(&"cp16_sun", amount)
 
+var _mode:=0
+var variant:=1
+func window(on:bool):
+	var mode:=variant if on else 0
+	if _mode==mode:return
+	_mode=mode
+	for mat in _materials:mat.set_shader_parameter("cp16_window",mode)
+
 func clear() -> void:
+	window(false)
 	set_enabled(false)
 	if _mask:
 		for material in _materials:

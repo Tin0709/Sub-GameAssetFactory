@@ -10,6 +10,7 @@ const Surface=preload("water_response.gd")
 var w
 var light:=Study.new()
 var soil:=Ground.new()
+var crops=preload("crop_light.gd").new()
 var farm=preload("farm_edge.gd").new()
 var oak=preload("oak_beds.gd").new()
 var stands:=Stands.new()
@@ -18,6 +19,7 @@ var water:=Surface.new()
 var bank=preload("pond_bank.gd").new()
 var crown=preload("crown_light.gd").new()
 var shops=preload("shop_light.gd").new()
+var doors=preload("entry_view.gd").new()
 var stairs=preload("occlusion.gd").new()
 var active:=false
 var quality:=2
@@ -49,15 +51,18 @@ func _ensure():
 	stands.build(w)
 	oak.build(w)
 	farm.build(w)
+	crops.bind(w)
 	cover.footprints=stands.footprints+farm.footprints
 	var visitor=w.valley.flora.viewer
 	if visitor:visitor.planting_review=cover
 	bank.bind(w)
 	water.bind(w)
 	stairs.bind(w)
+	doors.bind(w)
 	shops.bind(w)
 	entries.bind(w)
 	crown.bind(w)
+	if "cp16-window-0" in w.args:crown.variant=0
 	_built=true
 
 func choose(preset:int,scenery:bool):
@@ -92,6 +97,7 @@ func matrix(which:int):
 
 func reset_light():
 	crown.set_enabled(false)
+	crown.window(false)
 	light.release()
 	if active and w.look:
 		w.look.study_light=null
@@ -106,6 +112,7 @@ func refresh():
 	if not _built and quality<2 and not landscape:return
 	_ensure()
 	var on:=landscape and quality>0
+	crops.apply(on)
 	bank.set_enabled(on)
 	if cover.enabled!=on:
 		stands.set_enabled(on)
@@ -115,8 +122,11 @@ func refresh():
 		soil.pads=(stands.footprints+oak.footprints+farm.footprints) if on else PackedVector4Array()
 		soil.invalidate()
 	active=quality>=2 and w.daylight.bound
+	crown.window(active and light.vegetation)
+	if w.valley.flora.viewer:w.valley.flora.viewer.shrub_review=active and light.vegetation
 	water.set_enabled(active and effects.water)
 	stairs.set_enabled(active)
+	doors.set_enabled(active)
 	light.contact=effects.contact
 	w.street.plan.clay.set_shader_parameter("cp16_anchor",active and effects.contact)
 	shops.configure(active and light.night_light,active and effects.contact,soil)
@@ -157,16 +167,19 @@ func _process(_dt):
 	if not active:return
 	water.frame(w)
 	stairs.frame(w)
+	doors.frame(w)
 	light.focus_depth=w.camera.global_basis.z.dot(w.camera.global_position-w.street.target)
 func _exit_tree():
 	reset_light()
 	if _built:
 		water.clear()
+		doors.clear()
 		stairs.clear()
 		entries.clear()
 		shops.clear()
 		crown.clear()
 		soil.release()
+		crops.clear()
 		bank.clear()
 		cover.pages.clear()
 

@@ -502,6 +502,9 @@ func link_sills(ground):
 		mat.set_shader_parameter("sill_edge",strip)
 		sill_plants.append(mat)
 
+var shrub_review:=false
+var _shrubs:Array[ShaderMaterial]=[]
+
 func cover_variant(src:String)->String:
 	if twin_v>0.:
 		# Reuse the compiled cover variant. Other patches have zero in
@@ -563,6 +566,18 @@ varying vec3 foliage_world;""")
 	return src.replace(anchor,blend+anchor)
 
 func use_variant(mat,shader):
+	if shrub_start>=0 and mat in [_meshes[shrub_start].surface_get_material(0),_meshes[shrub_start+1].surface_get_material(0)] and shader.code.contains("varying vec3 foliage_world;"):
+		var separate:=Shader.new()
+		separate.code=shader.code.replace("void fragment(){","""uniform vec4 cp16_near=vec4(0.);
+void fragment(){
+	if(!IN_SHADOW_PASS && cp16_near.w>0.){
+		vec3 gap=mat3(VIEW_MATRIX)*(foliage_world-cp16_near.xyz);
+		vec3 spine=VIEW_MATRIX[1].xyz*1.6;
+		gap-=spine*clamp(dot(gap.xy,spine.xy)/max(.01,dot(spine.xy,spine.xy)),.06,.94);
+		if(gap.z>.04 && length(gap.xy)<.44 && foliage_world.y>cp16_near.y+.16)discard;
+	}""")
+		shader=separate
+		if mat not in _shrubs:_shrubs.append(mat)
 	var kept={}
 	for u in mat.shader.get_shader_uniform_list():
 		var value=mat.get_shader_parameter(u.name)
@@ -602,6 +617,8 @@ func link_pasture(ground):
 	print("Pasture linked ",linked," strength ",strength)
 
 func sync_camera(pos,follow,lead):
+	for shrub in _shrubs:
+		shrub.set_shader_parameter("cp16_near",Vector4(pos.x,pos.y,pos.z,1. if follow and shrub_review else 0.))
 	for source in [forest if pine_ok else null,oaks if oak_ok else null]:
 		if not source:continue
 		source.canopy.set_shader_parameter("sight_lead",lead)

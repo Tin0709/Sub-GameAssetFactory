@@ -31,7 +31,7 @@ uniform bool eye_level=false;
 varying float height;
 varying float family;
 varying vec3 site;
-varying flat float root_y;
+varying flat vec4 cp16_origin;
 uniform bool soft_bole=true;
 
 void vertex(){
@@ -64,7 +64,7 @@ void vertex(){
  float sway=sin(2.2*TIME-phase+height*.25);
  VERTEX.xz+=vec2(.092,.04)*wind*sway*height*height;
  site=VERTEX;
- root_y=root.y;
+ cp16_origin=INSTANCE_CUSTOM;
 }
 void fragment(){
  vec4 surface=texture(atlas,UV);
@@ -104,10 +104,10 @@ void fragment(){
        float dy=site.y-walker.y;
        float fade_weight=dy>.54?1.:0.;
        if(soft_bole){
-           fade_weight=FRONT_FACING?smoothstep(.035,.76,site.y-root_y)*smoothstep(-.45,.05,dy)
+           fade_weight=FRONT_FACING?smoothstep(.035,.76,site.y-cp16_origin.y)*smoothstep(-.45,.05,dy)
                             :smoothstep(-1.25,-.75,dy);
        }
-       if(fade_weight>0. && behind_crown(site-walker,mat3(VIEW_MATRIX),FRAGCOORD.xy,fade_weight))discard;
+       if(fade_weight>0. && behind_crown(site,walker,mat3(VIEW_MATRIX),FRAGCOORD.xy,fade_weight,cp16_origin.xyz,cp16_origin.w))discard;
    }
  }
  vec3 n=normalize(mat3(INV_VIEW_MATRIX)*NORMAL);

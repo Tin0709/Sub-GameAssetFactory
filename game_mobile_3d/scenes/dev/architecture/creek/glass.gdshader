@@ -5,6 +5,7 @@ uniform float room_glow=0.;
 uniform vec4 tint : source_color=vec4(.5451,.7647,.7922,.306);
 uniform bool hall=false;
 uniform vec2 industrial_floor=vec2(0.); // world Y, enabled
+uniform float cp16_outer=0.;
 varying flat float shift;
 void vertex(){
 	shift=1.;
@@ -33,7 +34,7 @@ void fragment(){
 		float height=(INV_VIEW_MATRIX*vec4(VERTEX,1.)).y-industrial_floor.x;
 		float aisle=1.-smoothstep(6.,9.,length(VERTEX.xy));
 		float front=smoothstep(-.58,.55,VERTEX.z+eye_distance);
-		fade=max(fade,aisle*front*smoothstep(1.73,2.39,height));
+		fade=max(fade,aisle*front*smoothstep(1.73,2.39,height)*(1.-cp16_outer));
 	}
 	ALPHA=tint.a*mix(.56,1.,room_glow)*(1.-fade);
 }

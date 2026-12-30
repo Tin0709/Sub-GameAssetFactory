@@ -21,6 +21,7 @@ varying vec3 p;
 varying vec3 tint;
 varying float blade;
 varying vec3 axis;
+varying flat vec4 cp16_origin;
 
 #ifdef TREE_CROWN
 #include "stand_range.gdshaderinc"
@@ -28,6 +29,7 @@ varying vec3 axis;
 #endif
 uniform sampler2D leaf_print:filter_nearest_mipmap,repeat_enable;
 void vertex(){
+ cp16_origin=vec4(MODEL_MATRIX[3].xyz,max(2.4,10.65*length(MODEL_MATRIX[1].xyz)));
  blade=UV.x;
  tint=COLOR.rgb;
 #ifdef TREE_CROWN
@@ -200,7 +202,7 @@ void fragment(){
              if(hide>leaf_screen(FRAGCOORD.xy))discard;
           }else
 #endif
-          if(behind_crown(p-hero,mat3(VIEW_MATRIX),FRAGCOORD.xy,1.))discard;
+          if(behind_crown(p,hero,mat3(VIEW_MATRIX),FRAGCOORD.xy,1.,cp16_origin.xyz,cp16_origin.w))discard;
        }
     }
  }

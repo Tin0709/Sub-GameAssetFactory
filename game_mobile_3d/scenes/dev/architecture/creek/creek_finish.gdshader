@@ -32,6 +32,10 @@ uniform float low_prop_radius=.822;
 // Optional open trestle sightline. xyz is the displayed foot in world space,
 // w the clearance radius in metres. Zero preserves the normal building cut.
 uniform vec4 cp16_stair_sight=vec4(0.);
+// Projected approach in view space. A zero depth keeps normal cutaway.
+uniform vec4 cp16_entry_start=vec4(0.);
+uniform vec4 cp16_entry_end=vec4(0.);
+uniform float cp16_outer=0.;
 // Optional half-extents inside the workshop cladding, in store space.
 uniform vec2 bay_inner=vec2(0.);
 #include "res://scenes/dev/architecture/creek/sightline.gdshaderinc"
@@ -201,6 +205,7 @@ void fragment(){
 			float band=smoothstep(1.73,2.39,p.y-walk_height);
 			float near_wall=cutaway?smoothstep(-.58,.55,VERTEX.z+eye_distance):1.;
 			float aisle=cutaway?1.-smoothstep(6.,9.,length(VERTEX.xy)):0.;
+			near_wall*=1.-cp16_outer;
 			if(threshold(FRAGCOORD.xy)<band*near_wall*max(aisle,smoothstep(.1,.69,reveal)))discard;
 		}
 		if(loft && upper_fade>0. && (upper_fade>=1. || length(VERTEX.xy)<mix(-.5,27.,upper_fade)+.28*threshold(FRAGCOORD.xy)))discard;
@@ -219,6 +224,31 @@ void fragment(){
 				float width=cp16_stair_sight.w+.39*smoothstep(1.25,4.,rel.z);
 				float fringe=.114*threshold(FRAGCOORD.xy);
 				if(length(rel.xy)<(width-fringe)*smoothstep(.07,.43,rel.z))discard;
+			}else if(cp16_entry_start.w>0.){
+				// Tight silhouette for the near side of a sign or gate.
+				vec3 feet=cp16_entry_start.xyz;
+				vec3 delta=VERTEX-feet;
+				if(PROJECTION_MATRIX[3][3]==0.)delta.xy=VERTEX.xy*feet.z/min(VERTEX.z,-.01)-feet.xy;
+				float rise=clamp(delta.y/max(VIEW_MATRIX[1].y,.08),.17,1.48);
+				vec3 above=delta-VIEW_MATRIX[1].xyz*rise;
+				float rank=threshold(FRAGCOORD.xy);
+				float mask=(.59-.12*rank)*smoothstep(.052,.41,above.z);
+				if(length(above.xy)<mask)discard;
+				// Open to the street along the projected approach. Keep
+				// porch props below the header unless they touch Jade.
+				if(cp16_entry_end.w>0. && (p.y>2.30 || p.z<cp16_entry_start.w-.06)){
+					vec3 span=cp16_entry_end.xyz-feet;
+					float extent=length(span.xy);
+					vec2 axis=span.xy/max(.05,extent);
+					float run=dot(delta.xy,axis);
+					float side=abs(dot(delta.xy,vec2(-axis.y,axis.x)));
+					float depth=delta.z-clamp(run/max(.05,extent),0.,1.)*span.z;
+					float eave=smoothstep(.38,2.49,p.y-walk_height);
+					float width=mix(.83,2.18,eave)*cp16_entry_end.w;
+					float stop=max(run-extent-.22,-run-3.55);
+					float edge=max(side-width*.86,stop);
+					if(edge<width*(.29-.105*rank) && depth>.22)discard;
+				}
 			}else if(player_edge<.01){
 				if(obstructs(VERTEX,FRAGCOORD.xy))discard;
 			}else if(VERTEX.z+eye_distance>.18 && abs(VERTEX.x)<2.6 && abs(VERTEX.y-.81)<3.1){
