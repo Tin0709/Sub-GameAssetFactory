@@ -96,9 +96,9 @@ func check_height(height: float, landing := false):
 						row.crossed = true
 					var size: Vector3 = col.shape.size
 					var local: Transform3D = row.wall.global_transform.affine_inverse() * col.global_transform
-					var bounds := local * AABB(-size * 0.5, size)
-					if bounds.position.x <= 0.448 and bounds.end.x >= -0.448:
-						row.clearance = minf(row.clearance, bounds.position.y - height * 0.5)
+					var part_bounds := local * AABB(-size * 0.5, size)
+					if part_bounds.position.x <= 0.448 and part_bounds.end.x >= -0.448:
+						row.clearance = minf(row.clearance, part_bounds.position.y - height * 0.5)
 				if absf(pos.z)<2.5:
 					var depth := minf(0.448-absf(pos.x), height*0.5-absf(pos.y))
 					row.penetration = maxf(row.penetration, depth)
