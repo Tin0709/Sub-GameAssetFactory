@@ -565,8 +565,18 @@ varying vec3 foliage_world;""")
 	"""%curve[grass_reach]
 	return src.replace(anchor,blend+anchor)
 
+# The broad fern can reach a walker's chest. Its two variants share a
+# material, while the smaller forest fern and the shrubs have their own.
+# Resolve these once at setup, leaving grass and flowers on the base shader.
+func _walker_cover(mat: Material) -> bool:
+	for kind in _meshes.size():
+		var shrub := shrub_start >= 0 and (kind == shrub_start or kind == shrub_start + 1)
+		if (shrub or is_fern(kind)) and _meshes[kind].surface_get_material(0) == mat:
+			return true
+	return false
+
 func use_variant(mat,shader):
-	if shrub_start>=0 and mat in [_meshes[shrub_start].surface_get_material(0),_meshes[shrub_start+1].surface_get_material(0)] and shader.code.contains("varying vec3 foliage_world;"):
+	if _walker_cover(mat) and shader.code.contains("varying vec3 foliage_world;"):
 		var separate:=Shader.new()
 		separate.code=shader.code.replace("void fragment(){","""uniform vec4 cp16_near=vec4(0.);
 void fragment(){
