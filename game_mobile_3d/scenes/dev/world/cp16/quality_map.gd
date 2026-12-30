@@ -38,6 +38,8 @@ var _preview: Panel
 var _picture: TextureRect
 var _caption: Label
 var _switch: Button
+var _flight: Button
+var _above:=false
 var _early:=false
 var _cells: Array[Dictionary] = []
 var _selected := -1
@@ -105,7 +107,8 @@ func setup(review) -> void:
 	_preview.add_theme_stylebox_override("panel",_skin(INK,13))
 	_sheet.add_child(_preview)
 	_preview.size=SHEET
-	_caption=_label(_preview,Rect2(22,8,570,40),"",17,MINT)
+	_caption=_label(_preview,Rect2(22,8,422,40),"",17,MINT)
+	_flight=_button(_preview,Rect2(454,11,146,34),"Trên cao",_swap_flight)
 	_switch=_button(_preview,Rect2(610,11,146,34),"Ảnh trước",_swap_photo)
 	_button(_preview,Rect2(766,11,146,34),"Về bản đồ",_close_photo)
 	_picture=TextureRect.new()
@@ -276,26 +279,47 @@ func _image_path(early:=false) -> String:
 	if revision!=20 and not FileAccess.file_exists(file):return _image_path(true)
 	return file
 
+func _flight_path() -> String:
+	return _photos.path_join("Flight127/%s.jpg"%_key(_selected))
+
 func _open_photo() -> void:
 	_early=false
 	_switch.visible=_image_path()!=_image_path(true) and FileAccess.file_exists(_image_path(true))
+	_flight.position.x=454 if _switch.visible else 610
+	_flight.visible=FileAccess.file_exists(_flight_path())
 	_show_photo()
+
+func _swap_flight() -> void:
+	_show_photo(not _above)
 
 func _swap_photo() -> void:
 	_early=not _early
 	_show_photo()
 
-func _show_photo() -> void:
+func _show_photo(above:=false) -> void:
 	var image:=Image.new()
-	var path:=_image_path(_early)
+	var path:=_flight_path() if above else _image_path(_early)
 	if image.load(path)!=OK:
+		if above:
+			_flight.hide()
+			return
 		_photo.disabled=true
 		_photo.tooltip_text="Không đọc được ảnh"
 		return
+	_above=above
 	_picture.texture=ImageTexture.create_from_image(image)
 	_switch.text="Ảnh mới" if _early else "Ảnh trước"
-	var label:="Lượt đầu" if path==_image_path(true) else "Lượt chụp lại"
-	_caption.text="%s    ·    %s    ·    %s"%[_key(_selected),label,_cells[_selected].note.left(5)]
+	if above:
+		# Keep the previous ground view on this button. The adjacent
+		# switch still goes directly to the other pass when available.
+		_flight.text=("Ảnh trước" if _early else "Ảnh mới") if _switch.visible else "Ảnh mặt đất"
+		_flight.tooltip_text="Trở lại ảnh vừa xem"
+		_caption.text="%s  ·  Trên cao  ·  12:00  ·  Bắc ở trên  ·  51 × 51 m"%_key(_selected)
+	else:
+		_flight.text="Trên cao"
+		_flight.tooltip_text="Ảnh không sương, hai ô liền kề chồng 1 m"
+		var label:="Lượt đầu" if path==_image_path(true) else "Lượt chụp lại"
+		_caption.text="%s    ·    %s    ·    %s"%[_key(_selected),label,_cells[_selected].note.left(5)]
 	_preview.show()
 
 func _close_photo() -> void:
