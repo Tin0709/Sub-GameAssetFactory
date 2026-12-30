@@ -115,7 +115,7 @@ func frame(focus: Vector3) -> void:
 		far_ground /= maxf(.04,1. - rise * tilt)
 	var limit: float = profile.maximum_shadow_distance * [.78,1.,1.35][clampi(profile.quality,0,2)]
 	var start := profile.fade_start
-	var reach := (far_ground + profile.receiver_margin) / start
+	var reach := (far_ground + profile.receiver_margin) / maxf(.01,start)
 	var cap := minf(_camera.far,maxf(limit,_shadow_floor))
 	var distance := minf(cap,maxf(_shadow_floor,ceilf(reach)))
 	_sun.directional_shadow_fade_start = start
@@ -123,7 +123,7 @@ func frame(focus: Vector3) -> void:
 		_sun.directional_shadow_max_distance = distance
 	_sun.shadow_blur = _blur * profile.shadow_softness
 
-func light(minutes: float, focus: Vector3, indoors := 0.) -> void:
+func light(minutes: float, focus: Vector3, indoors := 0., key_axis := Vector3.ZERO) -> void:
 	if not is_instance_valid(_camera):return
 	_sample = profile.sample(minutes,indoors)
 	var p := _sample
@@ -136,7 +136,10 @@ func light(minutes: float, focus: Vector3, indoors := 0.) -> void:
 		_guide.light_color = Color(_guide_state.light_color).lerp(profile.lantern,clampf(p.lamp*profile.lamp_warmth,0.,1.))
 	if _env:
 		if is_instance_valid(_sun):
-			_sun.basis = Basis.from_euler(Vector3(p.pitch,p.yaw,0.) * PI / 180.)
+			if key_axis.is_finite() and not Vector2(key_axis.x,key_axis.z).is_zero_approx():
+				_sun.basis = Basis.looking_at(-key_axis,Vector3.UP)
+			else:
+				_sun.basis = Basis.from_euler(Vector3(p.pitch,p.yaw,0.) * PI / 180.)
 			_sun.light_color = p.key
 			_sun.light_energy = p.energy
 			_sun.shadow_enabled = true

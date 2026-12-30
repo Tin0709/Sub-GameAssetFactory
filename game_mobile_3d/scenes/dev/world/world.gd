@@ -20,6 +20,8 @@ func on_focus(active:bool):
 # Share the gameplay phase-finish interface without loading another level.
 var look
 var daylight
+const LightProfile=preload("res://scripts/landscape_light/day_profile.gd")
+@export var daylight_profile:LightProfile=preload("res://assets/graphics/biomes/sycamore_day.tres")
 var presentation
 var grove=null
 var view_mode="gameplay"
@@ -216,7 +218,7 @@ func _ready():
 		DisplayServer.window_set_title("The Creek   ·   A Living Countryside   /   1996   ·   CP14")
 		preload("cp14/places.gd").setup(self,requested)
 	if mode=="World" and (compact or "--cp15" in args or "--cp15-portable" in args):
-		daylight=preload("daylight.gd").new()
+		daylight=preload("daylight.gd").new(daylight_profile)
 		daylight.enabled="--cp14-light" not in args
 		if look:look.air_filter=daylight.shape_air
 	ui()
@@ -816,7 +818,7 @@ func command(code):
 				atlas_zoom=1.
 				move_chart(Vector2.ZERO)
 		KEY_F9:
-			if daylight and lens_id==0:
+			if daylight and lens_id==0 and not (look and look.phase and not look.enabled):
 				daylight.enabled=not daylight.enabled
 				set_hour(lighting.minutes)
 				if dock:dock.refresh()
