@@ -38,6 +38,15 @@ func run():
 	var vp=w.get_viewport()
 	var cam=w.camera
 	print("MODEL ",w.valley.layout.buildings.size()," ",w.daylight.review.quality," ",vp.size)
+	for trial in ["saddle","copse"]:
+		if "cp16-"+trial in a:
+			var track=w.valley.get("trail_finish")
+			var normal=w.valley.mat.get_shader_parameter("cp16_tread")
+			print("SURFACE ",w.valley.file.get_path()," ",track._pages.size() if track else 0," ",normal)
+			if not track or not normal or w.valley.file.get_path().get_file()!=trial+"16.bin":
+				push_error("Survey requires the matched terrain and lane surfaces")
+				quit(6)
+				return
 	var list=data[a[1]]
 	var count=0
 	var original_size=cam.size

@@ -75,6 +75,12 @@ func setup(review):
 		option.add_item("CP16   ·   Reference + đồi, mỏ, đường  ↻",12)
 		option.add_item("CP16   ·   Mobile + đồi, mỏ, đường  ↻",13)
 		option.tooltip_text="↻  Đổi địa hình sẽ tải lại cảnh tại vị trí Jade."
+	for study in [6,7]:
+		if FileAccess.file_exists(preload("terrain_proof.gd").local_path(study)):
+			var terrain:String="yên đồi" if study==6 else "gò rộng"
+			option.add_item("CP16   ·   Reference + "+terrain+"  ↻",2*study+2)
+			option.add_item("CP16   ·   Mobile + "+terrain+"  ↻",2*study+3)
+			option.tooltip_text="↻  Đổi địa hình sẽ tải lại cảnh tại vị trí Jade."
 	option.item_selected.connect(func(i:int):review.pick(option.get_item_id(i)))
 	var pair=item(v,HBoxContainer.new())
 	for i in 4:
@@ -138,7 +144,7 @@ func refresh():
 	var trial:=preload("terrain_proof.gd").selected(review.w.valley)
 	var target:int=review.quality+2*trial if review.quality>=2 else review.quality
 	option.select(option.get_item_index(target))
-	if trial:status.text+=[""," · Đá"," · Đồi"," · Dốc"," · Ruộng"," · Mỏ"][trial]
+	if trial:status.text+=[""," · Đá"," · Đồi"," · Dốc"," · Ruộng"," · Mỏ"," · Yên đồi"," · Gò rộng"][trial]
 	sky_choice.select(sky_choice.get_item_index(review.light.balance))
 	sky_choice.disabled=review.quality<2 or not review.light.direct
 	for i in 4:matrix_buttons[i].set_pressed_no_signal(review.quality>0 and i==slot)

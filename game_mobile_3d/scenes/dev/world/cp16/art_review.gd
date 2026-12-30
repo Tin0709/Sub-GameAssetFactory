@@ -160,7 +160,7 @@ func _ensure():
 	_built=true
 
 func pick(slot:int):
-	prefer_terraces=clampi(slot/2-1,0,5)
+	prefer_terraces=clampi(slot/2-1,0,7)
 	var preset:=slot-2*prefer_terraces
 	if preset>=2:_quality_request=preset
 	if prefer_terraces!=TerrainProof.selected(w.valley):
