@@ -304,6 +304,7 @@ vec2 bank_texel(vec3 pos,vec3 surface_normal){
 #include "res://scenes/dev/world/cp16/verge_study.gdshaderinc"
 #ifdef REFINED_SOIL
 #include "res://scenes/dev/world/cp16/bank_soil.gdshaderinc"
+#include "res://scenes/dev/world/cp16/silt_bank.gdshaderinc"
 #include "res://scenes/dev/world/cp16/field_border.gdshaderinc"
 #include "res://scenes/dev/world/cp16/lawn.gdshaderinc"
 #include "res://scenes/dev/world/cp16/contours.gdshaderinc"
@@ -2260,6 +2261,8 @@ void fragment(){
        slope_light=cp16_slope_paint(ALBEDO,NORMAL,mat3(VIEW_MATRIX),p,n,k,recess,lip,relief_level.x,touching,footprint);
     else if(cp16_contours>0 && relief_gain.z>0. && ledged && !driveway && replace_ground)
        cp16_contour(ALBEDO,NORMAL,mat3(VIEW_MATRIX),p,n,k,code,recess,lip,footprint);
+    if(cp16_silt_edge>0 && relief_gain.z>0. && (k==3 || k==5) && !driveway && replace_ground)
+       cp16_silt_bank(ALBEDO,NORMAL,mat3(VIEW_MATRIX),p,n,k,loc.b,loc.g,stamped.a,footprint,occlusion);
 #endif
     // The last soil tile replaces the original paint. Some families
     // already applied their AO after replacement. Increase to a target,

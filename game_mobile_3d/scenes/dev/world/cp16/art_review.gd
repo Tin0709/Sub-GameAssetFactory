@@ -25,6 +25,7 @@ var margin=preload("field_margin.gd").new()
 var slate=preload("slate_rocks.gd").new()
 var bench=preload("bench_flora.gd").new()
 var orchard=preload("orchard.gd").new()
+var glasshouse=preload("greenhouse_yard.gd").new()
 var site_edges=preload("site_edges.gd").new()
 var bank=preload("pond_bank.gd").new()
 var crown=preload("crown_light.gd").new()
@@ -35,6 +36,7 @@ var paving_mode:=3
 var lawn:=3
 var contours:=2
 var bank_light:=2
+var silt:=0
 var sward:=11
 var pigment:=4
 var oak_group:=7
@@ -103,6 +105,10 @@ func _ensure():
 	if visitor:visitor.planting_review=cover
 	bank.bind(w)
 	site_edges.bind(w)
+	glasshouse.variant=0
+	for i in [1,2,3]:
+		if "cp16-glass-%d"%i in w.args:glasshouse.variant=i
+	glasshouse.bind(w)
 	orchard.bind(w)
 	paths.bind(w)
 	quarry.bind(w)
@@ -120,7 +126,7 @@ func _ensure():
 	veil.bind(w,crown._materials)
 	shelter.bind(w,stands.stems)
 	light.shadow_edge=.65 if "cp16-soft-edge" not in w.args else 1.
-	for i in [0,1,8,10,11,12,13,14,15,16,17,18,28,29,30,31,32,33,34,35,36,37,38,39,40,41,42,43,44,45,46,47,48,49,50,51,52,53,54,55,56,57,58,59,60,61,62,74,79,80,81,82,83,84,85,86,87,88,89,90,91,92,93]:
+	for i in [0,74,85,92]:
 		if "cp16-window-%d"%i in w.args:crown.variant=i
 	for choice in [3,4,5,6,7,8,9]:
 		if "cp16-sand-%d"%choice in w.args:strand=choice
@@ -137,6 +143,7 @@ func _ensure():
 	for i in 3:
 		if "cp16-contours-%d"%i in w.args:contours=i
 		if "cp16-cut-%d"%i in w.args:bank_light=i
+		if "cp16-silt-%d"%i in w.args:silt=i
 		if "cp16-sand-%d"%i in w.args:strand=i
 		if "cp16-return-%d"%i in w.args:sky_return=i
 		if "cp16-pave-%d"%i in w.args:paving_mode=i
@@ -215,6 +222,7 @@ func refresh():
 	crops.apply(on)
 	bank.set_enabled(on)
 	site_edges.set_enabled(on)
+	glasshouse.set_enabled(on)
 	orchard.set_enabled(on)
 	paths.set_enabled(on)
 	quarry.set_enabled(on)
@@ -239,6 +247,7 @@ func refresh():
 			mat.set_shader_parameter(&"cp16_border",border if active and effects.ground else 0)
 			mat.set_shader_parameter(&"cp16_lawn",lawn if active and on and effects.ground else 0)
 			mat.set_shader_parameter(&"cp16_bank_light",bank_light if active and effects.ground else 0)
+			mat.set_shader_parameter(&"cp16_silt_edge",silt if active and effects.ground and effects.water else 0)
 			mat.set_shader_parameter(&"cp16_contours",contours if active and effects.ground else 0)
 			mat.set_shader_parameter(&"cp16_tread",tread if active and on and effects.ground and (w.valley.get("trail_finish") or "cp16-camber" in w.args) else 0)
 			mat.set_shader_parameter(&"cp16_slope",slope if active and on and quality==2 and effects.ground else 0)
@@ -309,6 +318,7 @@ func _physics_process(_dt):
 func _process(_dt):
 	bank.frame(w)
 	site_edges.frame(w)
+	glasshouse.frame(w)
 	orchard.frame(w)
 	quarry.frame(w)
 	margin.frame(w)
@@ -339,6 +349,7 @@ func _exit_tree():
 		crops.clear()
 		bank.clear()
 		site_edges.clear()
+		glasshouse.clear()
 		orchard.clear()
 		paths.clear()
 		quarry.clear()
