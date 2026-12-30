@@ -8,6 +8,7 @@ var items=0
 var opening_checks=0
 var decor_checks=0
 var weave_checks=0
+var pull_checks=0
 var crowns=0
 var pairs=0
 var warnings=0
@@ -27,7 +28,9 @@ func run():
 		await process_frame
 		audit(s.home,id)
 		check_weaves(s.home,id)
+		check_pullout(s.home,id)
 		garden(s,id)
+	print("PULLOUT CHECKS ",pull_checks)
 	print("WEAVE CHECKS ",weave_checks)
 	print("WALL CONTACTS ",opening_checks," FREE DECOR ",decor_checks)
 	print("GEOMETRY crowns ",crowns," items ",items," pairs ",pairs," suspects ",warnings)
@@ -244,3 +247,23 @@ func check_weaves(b,id):
 					print("WEAVE ",id," ",row.id," ",row.slot," ",a)
 					warnings+=1
 				weave_checks+=1
+
+# A path to the side of a chair doesn't guarantee it can be pulled
+# out. Sweep 45 cm behind the backrest in the chair's own axes using
+# the actual furniture and partition hulls. No moving furniture in play.
+func check_pullout(b,id):
+	for row in b.furniture_rows:
+		if row.id!="creek.chair":continue
+		var seat=b.solid.get_child(row.first)
+		var tr=Transform3D(row.frame.basis,seat.position).affine_inverse()
+		var half=seat.shape.size*.5
+		var sweep=AABB(Vector3(-half.x,-half.y+.03,half.z),Vector3(half.x*2.,1.,.45))
+		pull_checks+=1
+		for i in b.solid.get_child_count():
+			if i>=row.first and i<row.last:continue
+			var obstacle=b.solid.get_child(i)
+			if not obstacle.shape is BoxShape3D:continue
+			var a=(tr*obstacle.transform)*AABB(-.5*obstacle.shape.size,obstacle.shape.size)
+			if not sweep.intersects(a):continue
+			print("PULLOUT ",id," ",row.slot," gap ",snappedf(a.position.z-half.z,.001)," ",a)
+			warnings+=1
