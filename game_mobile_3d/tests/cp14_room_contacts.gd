@@ -272,7 +272,8 @@ func check_pullout(b,id):
 			print("PULLOUT ",id," ",row.slot," gap ",snappedf(a.position.z-half.z,.001)," ",a)
 			warnings+=1
 
-# Flood-fill untagged decor against its own level and the building. A bracket
+# Flood-fill all interior mesh parts. A tagged item can itself be floating
+# and must never be treated as a structural anchor for other decor. A bracket
 # or pin may be the group's only support. This is a contact test on mesh AABBs,
 # not a claim that the anchor is strong enough or free of overlap.
 func check_supports(b,id):
@@ -281,6 +282,7 @@ func check_supports(b,id):
 		for span in row.bins.values():
 			for i in range(span[0],span[1]):assigned[[span[4],i]]=row.id
 	var root=[]
+	var names={}
 	var loose=[]
 	for key in b.batch_nodes:
 		var layer=key.get_slice("/",0)
@@ -289,8 +291,9 @@ func check_supports(b,id):
 		var aabb=mm.mesh.get_aabb()
 		for i in mm.instance_count:
 			var a=mm.get_instance_transform(i)*aabb
-			if layer in ["decor","decor_up"] and not assigned.has([key,i]):
+			if layer in ["decor","decor_up"]:
 				loose.append(a)
+				names[a]=assigned.get([key,i],"trim")
 				support_checks+=1
 			else:root.append(a)
 	while not loose.is_empty():
@@ -316,4 +319,4 @@ func check_supports(b,id):
 		support_groups+=1
 		if not fastened:
 			warnings+=1
-			print("FREE ",id," ",q.size()," ",bounds)
+			print("FREE ",id," ",names[q[0]]," ",q.size()," ",bounds)
