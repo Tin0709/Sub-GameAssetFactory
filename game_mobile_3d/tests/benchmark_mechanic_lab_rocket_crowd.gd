@@ -18,7 +18,11 @@ const COUNT := 100
 ## --peer-shift compares physics and displayed endpoints on the same ticks.
 ## --batch-audit requires Mobile, fixed 30 FPS, -- 0.98 --fixtures --md2.
 ## --contact-audit checks the whole pursuit at 960x540 Mobile, fixed 60 FPS, -- 0.98 --zoom-out.
+## --mixed-audit checks alternating one/two-tick draws with the same setup at fixed 40 FPS.
 var batch_draws := 0
+var last_draw_tick := -1
+var single_draws := 0
+var double_draws := 0
 var audit_shift := false
 var rendered_offsets := 0
 var draw_history := [{}, {}]
@@ -180,7 +184,8 @@ func run() -> void:
 		group.set_actions_stuff_animation(false)
 	audit_stride = args.has("--stride")
 	var contact_audit := args.has("--contact-audit")
-	audit_shift = contact_audit or args.has("--peer-shift") or args.has("--batch-audit")
+	var mixed_audit := args.has("--mixed-audit")
+	audit_shift = contact_audit or mixed_audit or args.has("--peer-shift") or args.has("--batch-audit")
 	var all_mossy := args.has("--mossy")
 	var fragile := args.has("--fragile")
 	if not group.prepare_mossy_wave():
@@ -217,7 +222,7 @@ func run() -> void:
 		actors.append(actor)
 		actor._play_loop(actor.IDLE)
 		actor.investigate_shot(base, Engine.get_physics_frames())
-	var pursuit := contact_audit or args.has("--pursuit")
+	var pursuit := contact_audit or mixed_audit or args.has("--pursuit")
 	var timed := args.has("--timing")
 	var measure := args.has("--render-cost")
 	var viewport := root.get_viewport_rid()
@@ -370,6 +375,12 @@ func run() -> void:
 		print("BATCH_AUDIT ", [batch_draws, rendered_offsets])
 		passed = passed and check_draw and batch_draws >= 35 and rendered_offsets > 0 \
 			and draw_reversals[1] < draw_reversals[0] and draw_retrace[1] < draw_retrace[0]
+	if mixed_audit:
+		print("MIXED_AUDIT ", [single_draws, double_draws, batch_draws])
+		passed = passed and check_draw and zoom_out and mini(single_draws, double_draws) >= 50 \
+			and batch_draws == 0 and draw_reversals[0] >= 20 and draw_reversals[1] < draw_reversals[0] \
+			and draw_retrace[1] < 0.5 * draw_retrace[0] and draw_pairs[1] < draw_pairs[0] \
+			and draw_variation[1] < draw_variation[0]
 	if contact_audit:
 		# Compare with the very same capsule paths. Fewer reversals should
 		# also mean less backtracking and less abrupt changes of direction.
@@ -392,15 +403,20 @@ func run() -> void:
 
 # Diagnostic readback, excluded from normal render-cost runs.
 func check_peer_draw() -> void:
-	if draw_started and actors[0].get_parent().batched_crowd_step:
-		batch_draws += 1
+	if draw_started:
+		# Count real draw intervals independently of the chosen filter.
+		var draw_tick := Engine.get_physics_frames()
+		single_draws += int(draw_tick - last_draw_tick == 1)
+		double_draws += int(draw_tick - last_draw_tick == 2)
+		last_draw_tick = draw_tick
+		batch_draws += int(actors[0].get_parent().batched_crowd_step)
 	for actor in actors:
 		if actor.health <= 0 or actor._hit_index > 0:
 			continue
 		var shift = actor._mesh.get_instance_shader_parameter(&"ledge_shift")
 		var actual: Vector2 = shift if shift is Vector2 else Vector2.ZERO
 		var expected: Vector2 = actor._peer_shift
-		if actor.get_parent().batched_crowd_step:
+		if actor.get_parent().batched_crowd_step and not actor._mesh.is_physics_interpolated_and_enabled():
 			expected = actor._batch_shift
 		elif actor._mesh.is_physics_interpolated_and_enabled():
 			expected = actor._previous_peer_shift.lerp(expected, Engine.get_physics_interpolation_fraction())
@@ -431,7 +447,8 @@ func check_peer_draw() -> void:
 
 func sample_display(actor, point: Vector3, tick: int) -> void:
 	var shift: Vector2 = actor._peer_shift
-	max_shift = maxf(max_shift, shift.length())
+	# Net offsets are applied only on draws and checked in check_peer_draw.
+	max_shift = maxf(max_shift, maxf(shift.length(), actor._batch_shift.length()))
 	var shown := point + Vector3(shift.x, 0, shift.y)
 	if displayed_positions.has(actor):
 		var step: Vector3 = shown - displayed_positions[actor]

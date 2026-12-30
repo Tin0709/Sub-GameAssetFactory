@@ -761,7 +761,7 @@ func _process(delta: float) -> void:
 		# Use the net movement between draws when physics ticks are grouped.
 		# Use the mesh's interpolation mode, which can differ from the tree.
 		var shift := _peer_shift
-		if _batch_shift != Vector2.ZERO:
+		if _batch_shift != Vector2.ZERO and get_parent().batched_crowd_step:
 			shift = _batch_shift
 		elif _mesh.is_physics_interpolated_and_enabled():
 			shift = _previous_peer_shift.lerp(shift, Engine.get_physics_interpolation_fraction())
