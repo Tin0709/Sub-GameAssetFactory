@@ -12,6 +12,7 @@ var receivers: Array
 var origin := Vector2i(100000,100000)
 var last_us := 0
 var boxes := 0
+var pads := PackedVector4Array()
 var last_key := Vector2i(100000,100000)
 var delay := 0
 var active := false
@@ -84,6 +85,11 @@ func update(space: PhysicsDirectSpaceState3D, foot: Vector3, floor_at: Callable)
 		var base:float=floor_at.call(c.x,c.z)
 		if box.position.y>base+.16 or box.end.y<base+.13:continue
 		supports.append(Rect2((Vector2(box.position.x,box.position.z)-Vector2(origin))*PPM,Vector2(box.size.x,box.size.z)*PPM))
+	for pad in pads:
+		var mid:=Vector2(pad.x,pad.y)-Vector2(origin)
+		if minf(mid.x,mid.y)<-2. or maxf(mid.x,mid.y)>SIZE+2.:continue
+		var half_span:=Vector2(pad.z,pad.w)*.89
+		supports.append(Rect2((mid-half_span)*PPM,half_span*2.*PPM))
 	boxes=supports.size()
 	var sheet:=Image.create_empty(EDGE,EDGE,false,Image.FORMAT_R8)
 	var bounds:=Rect2i(0,0,EDGE,EDGE)

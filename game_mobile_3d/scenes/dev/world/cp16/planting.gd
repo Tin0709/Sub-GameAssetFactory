@@ -76,7 +76,7 @@ func _trim(page: Dictionary,viewer):
 				if center==SPOTS[2]:
 					# The lightest stripe is a winding desire line, not a road.
 					band-=.28*(1.-smoothstep(.22,1.46,absf(z-284.+sin(x*.57)*1.52)))
-				if clear or (thin and band<-.116-edge*.8):
+				if clear or (thin and band<-.162-edge*.8):
 					if inside:page.removed+=1
 					continue
 			arr.append_array(buf.slice(i,i+16))
