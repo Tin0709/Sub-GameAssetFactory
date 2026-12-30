@@ -372,7 +372,10 @@ func _sidewalks(roads):
 				var b=other.points[j]
 				if a[axis]!=b[axis]:continue
 				if minf(a[normal],b[normal])>centre or maxf(a[normal],b[normal])<centre:continue
-				var half=roundf(other.width*.5)+(1.84 if axis else 1.)
+				# On the six-metre streets the transverse walk owns the
+				# corner. The longitudinal run is already cut back 1.84 m.
+				var returns=town_walk and axis==0 and roads[i].width==6. and other.width==6.
+				var half=roundf(other.width*.5)+(1.84 if axis else (0. if returns else 1.))
 				var span=Vector2(a[axis]-half,a[axis]+half)
 				for bank in [-1,1]:
 					# At the farm edge of Laurel there is no west leg.

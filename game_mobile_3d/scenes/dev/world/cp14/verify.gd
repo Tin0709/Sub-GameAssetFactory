@@ -60,6 +60,8 @@ func check():
 				path.append(Vector2(point[0]-600.,point[1]-450.))
 			await follow(route[0],path)
 		await follow("Turn", [Vector2(-416,-172),Vector2(-416,-120),Vector2(-408,-120)])
+		await follow("Staff", [Vector2(-375,-148),Vector2(-372,-148),Vector2(-372,-125)])
+		await follow("Shift", [Vector2(-386,-166),Vector2(-386,-183)])
 		await follow("Green", [Vector2(-412,-126),Vector2(-369,-125),Vector2(-372,-72)])
 		await follow("Briar", [Vector2(-502,0),Vector2(-502,-171)])
 		await follow("North", [Vector2(-56,-140),Vector2(-56,-442)])
