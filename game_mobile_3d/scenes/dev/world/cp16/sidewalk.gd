@@ -66,7 +66,59 @@ func bind(w) -> void:
 				if _uncovered(cells,box.grow(-.001)):
 					_returns.append(Vector4(center.x,center.y,side,bank))
 				else:_landing_nose(cells,box,bank)
-	if links:_outer_walks(p.terrain,cells,vertical)
+	if links:
+		_outer_walks(p.terrain,cells,vertical)
+		if "cp16-no-alley-ends" not in w.args:
+			_alley_ends(p.terrain,cells,horizontal,false)
+			_alley_ends(p.terrain,cells,vertical,true)
+
+# The street builder reserves room for a perpendicular walk at each
+# crossing. A four-metre service lane has no such walk. Require a pair
+# of cut ends on the same bed line and verify the mouth on the land grid.
+func _alley_ends(v,cells:Dictionary,beds:Array[Rect2],along_z:bool) -> void:
+	var run:=Vector2.DOWN if along_z else Vector2.RIGHT
+	var normal:=Vector2.RIGHT if along_z else Vector2.DOWN
+	for first in beds:
+		for last in beds:
+			if absf(normal.dot(first.position-last.position))>.002:continue
+			var cut:=run.dot(last.position-first.end)*.5
+			# Allow one full paving unit or less on each bank.
+			if cut<3.01 or cut>4.002:continue
+			var mid:=run*(run.dot(first.end)+cut)+normal*normal.dot(first.get_center())
+			for side:float in [-1.,1.]:
+				var outward:=normal*side
+				var edge:=mid-outward*(EDGE+WALK*.5)
+				if edge.distance_squared_to(edge.round())>.000004:continue
+				edge=edge.round()
+				if not _level_alley(v,edge,run,outward):continue
+				var area:=Rect2(edge-run*cut,run*(cut*2.)+outward*(WALK+EDGE)).abs()
+				if not _uncovered(cells,area.grow(-.002)):continue
+				# Continue the existing mortar and curb, then set a lower
+				# header on the last 18 cm. Nothing projects over asphalt.
+				var length:=cut-2.-EDGE
+				for end:float in [-1.,1.]:
+					var tile:=mid+run*end*(cut-length*.5)
+					_pave(tile,length,along_z)
+					var curb:=tile-outward*((EDGE+WALK)*.5)
+					_links.append([curb,run*length+normal*EDGE,.0525,"d2c6ae",false])
+					var header:=edge+run*end*(2.+EDGE*.5)+outward*((EDGE+WALK)*.5)
+					_links.append([header,run*EDGE+normal*(WALK+EDGE),.03,"c2b49f",false])
+
+static func _level_alley(v,edge:Vector2,run:Vector2,outward:Vector2) -> bool:
+	# The through street can have a metre-wide shoulder before the curb.
+	# Check both rows below the new slabs, excluding drives and decks.
+	for side:float in [-1.,1.]:
+		var corner:=edge+run*(2.5*side)
+		var near:=corner-outward*.5
+		var far:=corner-outward*1.5
+		if v.kind(near.x,near.y)!=12 and v.kind(far.x,far.y)!=12:return false
+		for j in 4:
+			var expected:=12 if j<2 else 13
+			for depth:float in [.5,1.5]:
+				var at:=edge+run*((j+.5)*side)+outward*depth
+				var i:int=v.index(at.x,at.y)
+				if v.land[3*i]!=expected or not is_zero_approx(v.top[i]) or not is_nan(v.deck[i]):return false
+	return true
 
 static func _shoulder_corner(v,center:Vector2,side:float,bank:float) -> bool:
 	# Outside the green survey the one-cell road shoulder is also the
