@@ -240,6 +240,7 @@ var _baby_handoff_wall_entries: Dictionary[String, Dictionary]
 var joint_span_multiplier := 1.0
 var use_tuned_wall_sweep := false
 var blast_wall_recovery := false
+var blast_brace_scale := 1.0
 var use_tuned_floor_support := false
 var use_baby_floor_anchors := false
 var only_lab_floor := false
@@ -512,7 +513,7 @@ func _correct_physical_pose() -> void:
 		if reconcile_stagger_shoulders or (release_field_wall_brace and use_ground_roll_recovery and not only_lab_floor):
 			_ease_stagger_wall_brace()
 			_ease_unbalanced_stagger_support(frame)
-		elif not only_lab_floor and (release_sabre_wall_brace or (blast_wall_recovery and not use_baby_floor_anchors)):
+		elif not only_lab_floor and (release_sabre_wall_brace or blast_wall_recovery):
 			_ease_unbalanced_stagger_support(frame, true)
 		if soften_shoulders:
 			for name: String in ["Arm.L", "Arm.R"]:
@@ -612,7 +613,7 @@ func _ease_unbalanced_stagger_support(frame: int, ramped_release := false) -> vo
 	var head: PhysicalBone3D = bodies.Head
 	var chest_height := chest.global_position.y - _flat_floor.global_position.y - floor_box.size.y * 0.5
 	if not _stagger_slip_original_friction.is_empty():
-		if chest_height < STAGGER_SLIP_RESTORE_CHEST_HEIGHT or _body_supported_by(chest, floor) \
+		if chest_height < STAGGER_SLIP_RESTORE_CHEST_HEIGHT * blast_brace_scale or _body_supported_by(chest, floor) \
 				or (head.global_position.y < chest.global_position.y and _body_supported_by(head, floor)):
 			_restore_stagger_slip_friction()
 		elif ramped_release:
@@ -739,7 +740,7 @@ func _check_wall_release(floor: Node, height: float, step: float) -> void:
 	var head: PhysicalBone3D = bodies.Head
 	var velocity := chest.linear_velocity
 	var vertical_limit := BLAST_BRACE_MAX_VERTICAL_SPEED if blast_wall_recovery else STAGGER_WALL_BRACE_MAX_VERTICAL_SPEED
-	if height < STAGGER_SINGLE_SLIP_CHEST_HEIGHT \
+	if height < STAGGER_SINGLE_SLIP_CHEST_HEIGHT * blast_brace_scale \
 			or head.global_position.y - chest.global_position.y < STAGGER_SLIP_MIN_HEAD_RISE \
 			or absf(velocity.y) > vertical_limit \
 			or velocity.length_squared() > WALL_RELEASE_MAX_SPEED ** 2:

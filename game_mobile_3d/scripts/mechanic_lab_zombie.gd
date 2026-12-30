@@ -310,6 +310,7 @@ var _knockback_control_left := 0.0
 var _death_direction := Vector3.ZERO
 var blast_velocity := Vector2.ZERO
 var _blast_slip_left := 0.0
+var _blast_inverted_age := 0.0
 var _blast_friction := 0.0
 var _blast_step_supported := false
 var _death_strength := 500.0
@@ -3627,6 +3628,8 @@ func _update_death(delta: float) -> void:
 			and animation.assigned_animation == ActionsStuff.STAGGER
 		ragdoll.sweep_baby_attack_handoff = lab_floor and is_baby and animation.assigned_animation == ActionsStuff.ATTACK
 		ragdoll.blast_wall_recovery = lab_floor and blast_velocity != Vector2.ZERO
+		# The baby's legs are half length, even after switching the contact anchors.
+		ragdoll.blast_brace_scale = 0.5 if is_baby and ragdoll.blast_wall_recovery else 1.0
 		ragdoll.use_tuned_floor_support = lab_floor and ragdoll_gravity_multiplier > 1.0
 		ragdoll.use_tuned_wall_sweep = lab_floor and (
 			ragdoll_launch_multiplier > 1.0 or ragdoll_gravity_multiplier > 1.0)
@@ -3818,6 +3821,26 @@ func _absorb_late_foot_rebounds(contact: Dictionary) -> void:
 		left.bounce = 0.0
 		right.bounce = 0.0
 
+# Landing softens gravity. If the head alone takes the load, gradually
+# restore the missing weight of the legs so the body can tip on its own.
+func _lower_inverted_blast_feet(delta: float, motion: Dictionary) -> void:
+	if motion.supports != 1 or motion.core_supports != 1 or motion.leg_supported or motion.linear > DEATH_LIMB_SUPPORT_MAX_SPEED \
+			or _corpse_age > 2.0 or ragdoll.use_tuned_wall_sweep or not is_equal_approx(ragdoll_gravity_multiplier, 1.0) \
+			or _corpse_axis().normalized().y > -CORPSE_UPRIGHT_AXIS_Y \
+			or not Ragdoll._body_supported_by(ragdoll.bodies.Head, _corpse_floor.get_parent()):
+		_blast_inverted_age = 0.0
+		return
+	_blast_inverted_age += delta
+	if _blast_inverted_age <= 0.05:
+		return
+	var blend := smoothstep(0.05, 0.15, _blast_inverted_age)
+	var down := get_gravity().length()
+	for limb in ["Leg.L", "Leg.R"]:
+		var leg: PhysicalBone3D = ragdoll.bodies[limb]
+		var extra := maxf(0.0, ZOMBIE_GRAVITY - down * leg.gravity_scale)
+		PhysicsServer3D.body_apply_central_force(leg.get_rid(), Vector3.DOWN * (extra * blend * leg.mass))
+
+
 # A small head can wedge against an angled lip while the feet carry the
 # weight. Ease friction on that contact only, restoring the authored value.
 func _release_blast_head(delta: float, motion: Dictionary) -> void:
@@ -3890,6 +3913,8 @@ func _update_landing_forces(delta: float, sabre_finisher: bool, supported: bool,
 		# After slipping off a wall, wait for the torso or head to bear weight.
 		# A fast swinging limb alone must not brake the entire body.
 		_resist_grounded_slide(SABRE_WALL_SLIDE_DRAG, SABRE_WALL_SLIDE_MIN_SPEED)
+	if flat_floor and is_baby and blast_velocity != Vector2.ZERO:
+		_lower_inverted_blast_feet(delta, motion)
 	if blast_velocity != Vector2.ZERO and flat_floor and _corpse_age > 0.75:
 		if is_baby:
 			_release_blast_head(delta, motion)
@@ -4179,6 +4204,15 @@ func _check_terrain_rest(delta: float, motion: Dictionary, normally_supported: b
 		else:
 			slow_support = motion.core_supports > 0 and (not two_parts or motion.leg_supported) \
 				and ragdoll.terrain_support_margin(two_parts) > CORPSE_TERRAIN_SUPPORT_MARGIN
+	# A short torso can rest across the lip with both legs hanging free.
+	# Require stable upward support under the mass and strict per-bone drift.
+	if not slow_support and is_baby and blast_velocity != Vector2.ZERO and flat_floor and slow_motion and _corpse_age >= 0.75 \
+			and not motion.leg_supported and motion.core_supports == 2 and motion.supports >= 3 \
+			and not ragdoll.use_tuned_wall_sweep and not _corpse_floor.disabled and not ragdoll.only_lab_floor and ragdoll.floor_landing_blended \
+			and absf(_corpse_axis().normalized().y) <= CORPSE_UPRIGHT_AXIS_Y \
+			and ragdoll.terrain_support_margin(false) > CORPSE_TERRAIN_SUPPORT_MARGIN:
+		strict_wall_rest = ragdoll.max_anchor_error() <= Ragdoll.SOURCE_ANCHOR_TOLERANCE
+		slow_support = strict_wall_rest
 	if _blast_step_supported and flat_floor and not _corpse_floor.disabled and _corpse_age > 1.2 and slow_motion:
 		# Still require the full rest window and the existing per-bone drift limits.
 		slow_support = ragdoll.max_anchor_error() <= Ragdoll.SOURCE_ANCHOR_TOLERANCE
