@@ -2114,11 +2114,28 @@ void fragment(){
     float down=n.x+n.z>0.?1.-across_panel:across_panel;
     float cap=1.-smoothstep(.08,.18,down+.17*mottled+.09*grain);
     float root=smoothstep(.56,1.,down+.09*grain);
-    ALBEDO=mix(ALBEDO,vec3(.54,.38,.19)*(.96+.34*grain+.19*mottled),cap*(k==5?.51:.39));
+    float lip_gain=k==5?.51:.39;
+#ifdef REFINED_SOIL
+    if(cp16_shingle>=4){
+       float wet=smoothstep(-.15,.21,broad+.33*mottled);
+       lip_gain*=mix(.045,.46,wet);
+       if(cp16_shingle==5)lip_gain*=.49;
+    }
+#endif
+    ALBEDO=mix(ALBEDO,vec3(.54,.38,.19)*(.96+.34*grain+.19*mottled),cap*lip_gain);
     ALBEDO*=1.-.35*root;
  }
 #ifdef QUIET_SOIL
  if(relief_active && !IN_SHADOW_PASS && k!=4){
+    if(cp16_turf_ink>0 && cp16_turf_ink!=2 && k<=2 && n.y>.9){
+       float blend=cp16_turf_ink==3?.75:.46;
+       if(cp16_turf_ink>=5){
+          float wild=smoothstep(.12,.93,woodland);
+          float strength=mix(cp16_turf_ink==5?.23:.35,.43,wild);
+          vec2 ratio=mix(vec2(.638,.257),vec2(.709,.314),wild);
+          ALBEDO=cp16_leaf_stock(ALBEDO,ratio,strength);
+       }else ALBEDO=cp16_leaf_stock(ALBEDO,vec2(.709,.314),blend);
+    }
     vec2 relief_level=relief_read(p,n,relief_corner);
     if(cp16_paving>0 && relief_gain.z>0. && n.y>.92 && !driveway){
        if(k==12){

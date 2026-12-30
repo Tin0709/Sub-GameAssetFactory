@@ -468,7 +468,7 @@ varying vec3 foliage_world;""")
 				if(cp16_sward>=11){
 					vec3 turf=field_tint*field_tint;
 					float up=smoothstep(.04,.198,foliage_world.y-grass_support_cell.z);
-					float amount=(cp16_sward==11?.32:.51)*(1.-up)*sole_grade;
+					float amount=(cp16_sward!=12?.32:.51)*(1.-up)*sole_grade;
 					color=mix(color,min(turf*.88,color*1.84+.022),amount);
 				}
 			}else color=mix(color,vec3(.69*color.g,color.g,.34*color.g),.54*teal);
@@ -486,6 +486,17 @@ varying vec3 foliage_world;""")
 			vec3 tint=mix(vec3(.47,.63,.92),vec3(.88,.94,.94),fan);
 			tint*=mix(vec3(.72,.91,1.13),vec3(1.13,1.01,.895),spot);
 			color*=mix(vec3(1.),tint,valley_leaf);
+		}
+		if(cp16_turf_ink>=2){
+			float lift=smoothstep(.11,.83,height_fraction);
+			vec2 ratio=mix(vec2(.55,.355),vec2(.705,.266),lift);
+			if(cp16_turf_ink>=5){
+				// Root and tip share the same hue family. Suppress only
+				// the extra blue in the underside socket, not deep shadow.
+				float cold=smoothstep(.04,.26,(color.b-.39*color.r)/max(color.g,.01));
+				float weight=cp16_turf_ink==5?.36:.58;
+				color=cp16_leaf_stock(color,ratio,weight*mix(.43,1.,cold));
+			}else color=cp16_leaf_stock(color,ratio,cp16_turf_ink==3?.73:.46);
 		}
 	}
 	ALBEDO=color;""")
@@ -564,6 +575,12 @@ func link_sills(ground):
 		sill_plants.append(mat)
 
 var shrub_review:=false
+var full_silhouette:=0
+func keep_oak_profile(group:int):
+	if group==full_silhouette:return
+	full_silhouette=group
+	if last_eye.is_finite():trees(last_eye,true,last_height+48.)
+
 var _shrubs:Array[ShaderMaterial]=[]
 
 func cover_variant(src:String)->String:
@@ -852,6 +869,11 @@ func trees(eye,force,altitude:=0.):
 		# The private crowns are local detail, not a second tree layer.
 		# Retire before the 213 m distant silhouette can replace the mesh.
 		var distance=eye.distance_squared_to(entry[2])+height*height*.36
+		# On high-angle cameras a pair of broad flat fans shows a
+		# cross. Keep the authored closed crown for those varieties.
+		if full_silhouette>0 and entry[3]>=full_silhouette:
+			if batch.material_override:change_stand(batch,entry[0],null,force)
+			continue
 		if batch.material_override:
 			# Keep hysteresis while moving. Forced bookmarks and teleports must
 			# reproduce a cold arrival, independent of the previous camera.
@@ -862,6 +884,7 @@ func trees(eye,force,altitude:=0.):
 		var oak=entry[3]>=5
 		var source=oaks if oak else forest
 		var idx=entry[3]-5 if oak else entry[3]
+		if full_silhouette==9 and entry[3]>=7:idx-=2
 		var mesh=source.meshes[idx]
 		var shift=source.offsets[idx]
 		var bounds=shift*mesh.get_aabb()

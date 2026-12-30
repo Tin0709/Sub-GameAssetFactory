@@ -15,6 +15,7 @@ var _shadow:=-1
 var _lush:=false
 var _short_reeds:=false
 var _gravel:=false
+var _pit_reeds:=false
 var _stride:=PackedInt32Array()
 
 func bind(land,args)->void:
@@ -22,6 +23,7 @@ func bind(land,args)->void:
 	_lush="--cp16-lush-bank" in args
 	_short_reeds="--cp16-reed44" in args
 	_gravel="cp16-no-gravel" not in args
+	_pit_reeds="--cp16-no-pit-reeds" not in args and "old_reeds" not in args
 	_stride=PackedInt32Array([land.span.x,1,-land.span.x,-1])
 	_field.seed=3367
 	_field.frequency=.167
@@ -30,8 +32,8 @@ func bind(land,args)->void:
 	_field.fractal_octaves=2
 
 func frame(shadow:int,protected:Array)->void:
-	# The pit, the northern falls and the hand-placed bed at West Pond
-	# have their own comparisons and must never share a replacement.
+	# The northern falls and the hand-placed bed at West Pond have
+	# their own comparisons. The pit shares only the cattail mesh.
 	for key:Vector2i in _pages.keys():
 		if not is_instance_valid(_pages[key][0]):_pages.erase(key)
 	if shadow!=_shadow:
@@ -43,22 +45,24 @@ func frame(shadow:int,protected:Array)->void:
 		if key in protected:continue
 		if _pages.has(key) and _pages[key][1]==null:continue
 		var north:=key.y< -150
+		var pit:=false
 		if north:
 			if not _gravel:continue
 			# Never write into a loose-rock batch owned by the quarry.
 			var page_rect:=Rect2(Vector2(key),Vector2(50.,50.))
-			if page_rect.intersects(Quarry.PIT) or page_rect.intersects(Quarry.FORK):continue
+			pit=page_rect.intersects(Quarry.PIT)
+			if (pit and not _pit_reeds) or page_rect.intersects(Quarry.FORK):continue
 		elif key.x<0 and key.y<250:continue
 		var tile=_land.near[key]
 		if _land.pending.has(key):
 			if not _pages.has(key):_pages[key]=[tile,_land.pending[key][0],[]]
 			continue
 		var page:Array=_pages.get(key,[tile,{},[]])
-		_install(tile,page[1],page[2],north)
+		_install(tile,page[1],page[2],north,pit)
 		page[1]=null
 		_pages[key]=page
 
-func _install(tile,props:Dictionary,swaps:Array,shore_only:bool)->void:
+func _install(tile,props:Dictionary,swaps:Array,shore_only:bool,pit:bool)->void:
 	# First identify riparian pages without reading any transforms back
 	# from a graphics buffer. The viewer may already own the initial tile.
 	var patches:={}
@@ -66,6 +70,7 @@ func _install(tile,props:Dictionary,swaps:Array,shore_only:bool)->void:
 		if not node is MultiMeshInstance3D or not node.multimesh:continue
 		var original:MultiMesh=node.multimesh
 		var kind:int=_land.flora.herbs.find(original.mesh)
+		if pit and (kind!=REEDS or original.use_colors):continue
 		if kind in [REEDS,SEDGE,PEBBLES,SHINGLE] and not original.use_custom_data:
 			patches[kind]=node
 	if not patches.has(SEDGE) and not patches.has(REEDS):return
@@ -82,7 +87,11 @@ func _install(tile,props:Dictionary,swaps:Array,shore_only:bool)->void:
 			var p:=tr.origin
 			var index:int=_land.index(p.x,p.z)
 			var surface:int=_land.land[index*3]
-			if (surface==3 or surface==5 or (surface==4 and kind==REEDS)) and is_nan(_land.deck[index]) and not _land.plot_index[index]:
+			if pit:
+				if _pit_rush(out,colors,p,index,surface):
+					changed=true
+					continue
+			elif (surface==3 or surface==5 or (surface==4 and kind==REEDS)) and is_nan(_land.deck[index]) and not _land.plot_index[index]:
 				var strand:=_shore(index,surface==4) if _gravel else -1
 				if strand>=0 or not shore_only:
 					_bed(out,colors,kind,tr,index,surface==4,strand)
@@ -105,6 +114,64 @@ func _install(tile,props:Dictionary,swaps:Array,shore_only:bool)->void:
 		swaps.append([node,original,mm,node.cast_shadow,plant])
 		node.multimesh=mm
 		if plant:node.cast_shadow=_shadow
+
+# The flooded pit has a stone rim (15) between still water (4) and
+# damp sand (5). Trace the short shelf from either side, once per
+# existing root. A page boundary has no effect on the test.
+func _slate_rim(index:int,immersed:bool)->bool:
+	var width:=_stride[0]
+	if index<4*width or index>=_land.top.size()-4*width or index%width<4 or index%width>=width-4:return false
+	var land:PackedByteArray=_land.land
+	var edge:float=_land.water_height[index]+.5 if immersed else _land.top[index]
+	for dir in 8:
+		var step:=_stride[dir&3]
+		if dir>=4:step+=_stride[(dir+1)&3]
+		var other:=index
+		var rock:=false
+		for distance in 4:
+			other+=step
+			if _land.plot_index[other] or not is_nan(_land.deck[other]):break
+			var kind:=land[other*3]
+			if kind==4:
+				if land[other*3+1]!=0 or absf(_land.water_height[other]+.5-edge)>.01:break
+				if immersed:continue
+				if rock:return true
+				break
+			if absf(_land.top[other]-edge)>.01:break
+			if kind==15:
+				if immersed:return true
+				rock=true
+			elif kind!=5 or rock or immersed:break
+	return false
+
+func _pit_rush(rows:Array[Transform3D],colors:PackedColorArray,p:Vector3,index:int,surface:int)->bool:
+	if surface!=4 and surface!=5:return false
+	if not Quarry.PIT.has_point(Vector2(p.x,p.z)) or _land.plot_index[index] or not is_nan(_land.deck[index]):return false
+	if absf(_land.top[index]-p.y)>.01:return false
+	var immersed:=surface==4
+	var depth:float=_land.water_height[index]-p.y if immersed else 0.
+	if immersed and (_land.land[3*index+1]!=0 or not is_finite(depth) or depth<.3 or depth>1.):return false
+	if not _slate_rim(index,immersed):return false
+	# Keep the stamped foot, including the slight offsets of older sites.
+	# Limit the widest leaf (.476 m) to its support, with room for wind.
+	var cell:=Vector2i(floori(p.x),floori(p.z))
+	var offset:=(Vector2(p.x,p.z)-Vector2(cell)-Vector2(.5,.5)).abs()
+	var limit:=(.45-maxf(offset.x,offset.y))/.476
+	if limit<.55:return false
+	var bits:=hash(cell)
+	var age:=float((bits>>10)&255)/255.
+	var size:=float((bits>>19)&255)/255.
+	var patch:=_field.get_noise_2d(cell.x+.5,cell.y+.5)
+	var growth:=smoothstep(-.14,.36,patch+.25*(age-.5))
+	# Measure the visible head from water level, not from the lake bed.
+	# Lower, cooler fans separate the taller flowering colonies.
+	var head:=lerpf(.75+.18*size,1.32+.26*age,growth)
+	if not immersed:head*=.77
+	var spread:=minf(limit,.85+.14*growth+.09*size)
+	var turn:=Basis(Vector3.UP,((bits>>27)&3)*PI*.5)
+	rows.append(Transform3D(turn.scaled_local(Vector3(spread,(depth+head)/1.345,spread)),p))
+	colors.append(Color(.66,.79,.76).lerp(Color(1.,.97,.87),.68*growth+.32*age))
+	return true
 
 # Find the nearest bank normal, constrained to the same shallow beach.
 # No page rescan or new sites. Check only resident shoreline roots once.

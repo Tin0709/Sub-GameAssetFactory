@@ -227,6 +227,32 @@ bool behind_crown(vec3 site,vec3 hero_at,mat3 camera_axes,vec2 pixel,float stren
         }
         weight=mix(branch,max(hill,body*root_fade),mask);
     }
+    if(cp16_window>=16){
+        // Slide a notch towards the nearer side of an isolated crown.
+        // Keep the shape projected in world space, so the gaps travel
+        // with foliage and are shared by all its layers.
+        float stand=smoothstep(.36,.91,cp16_understory);
+        if(cp16_window>=17 && tree_height>1.5 && stand<1. && back>.1){
+            vec2 outward=normalize(vec2(-drift,.77));
+            vec2 here=vec2(lateral,along);
+            float away=dot(here,outward);
+            float crosswise=abs(dot(here,outward.yx*vec2(1.,-1.)));
+            float rim=clamp(tree_height*.32,1.18,3.47);
+            float lip=max(-away,away-rim);
+            float r=max(crosswise,lip)+.24*max(lip,0.);
+            float noise=(patch-.5)*.39+.35*blade;
+            float span=cp16_window==17?.86:.69;
+            span+=.12*max(0.,away);
+            float open=1.-smoothstep(span-.21,span+.32,r+noise);
+            float light=max(near_path*.94,1.-smoothstep(.44,.66,limb));
+            float shoulder=smoothstep(.24,.98,foot.z)*smoothstep(.33,1.,back);
+            float corridor=max(light,open*shoulder);
+            weight=mix(corridor,weight,stand);
+        }
+        weight=smoothstep(.21,.77,weight)*front;
+        float rank_world=cp16_cluster(floor(anchor*(cp16_window==18?14.:9.)));
+        return weight>=1. || (weight>0. && weight>mix(rank_world,leaf_screen(pixel),.17));
+    }
     weight*=front;
     return weight>=1. || (weight>0. && weight>mix(rank,leaf_screen(pixel),cp16_window==13?.38:.85));
 }

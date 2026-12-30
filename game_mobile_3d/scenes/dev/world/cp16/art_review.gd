@@ -31,7 +31,9 @@ var stairs=preload("occlusion.gd").new()
 var paving_mode:=3
 var bank_light:=2
 var sward:=11
-var strand:=3
+var pigment:=4
+var oak_group:=7
+var strand:=9
 var outcrop:=1
 var sky_return:=1
 var active:=false
@@ -86,10 +88,13 @@ func _ensure():
 	shops.bind(w)
 	entries.bind(w)
 	crown.bind(w)
-	for i in [0,1,8,10,11,12,13,14,15]:
+	for i in [0,1,8,10,11,12,13,14,15,16,17,18]:
 		if "cp16-window-%d"%i in w.args:crown.variant=i
-	if "cp16-sand-3" in w.args:strand=3
-	for i in 13:
+	for choice in [3,4,5,6,7,8,9]:
+		if "cp16-sand-%d"%choice in w.args:strand=choice
+	for i in 17:
+		if "cp16-pigment-%d"%i in w.args:pigment=i
+		if "cp16-oaks-%d"%i in w.args:oak_group=i
 		if "cp16-sward-%d"%i in w.args:sward=i
 	for i in 3:
 		if "cp16-slate-%d"%i in w.args:outcrop=i
@@ -186,14 +191,17 @@ func refresh():
 	for mat in [w.valley.mat,w.valley.park,w.street.plan.clay]:
 		if mat!=w.street.plan.clay:
 			mat.set_shader_parameter(&"cp16_bank_light",bank_light if active and effects.ground else 0)
+			mat.set_shader_parameter(&"cp16_turf_ink",pigment if active and effects.ground else 0)
 			mat.set_shader_parameter(&"cp16_sward",sward if on else 0)
 			mat.set_shader_parameter(&"cp16_veins",outcrop if on else 0)
 			mat.set_shader_parameter(&"cp16_shingle",strand if active and effects.ground else 0)
 		mat.set_shader_parameter(&"cp16_paving",paving_mode if active and effects.ground else 0)
 	if w.valley.flora.viewer:
+		w.valley.flora.viewer.keep_oak_profile(oak_group if on else 0)
 		w.valley.flora.viewer.shrub_review=active and light.vegetation
 		w.valley.flora.viewer.boots_review=on and sward>=3
 		for plant in w.valley.flora.viewer.shade_receivers:
+			plant.set_shader_parameter(&"cp16_turf_ink",pigment if active and light.vegetation else 0)
 			plant.set_shader_parameter(&"cp16_sward",sward if on else 0)
 	water.set_enabled(active and effects.water)
 	stairs.set_enabled(active)

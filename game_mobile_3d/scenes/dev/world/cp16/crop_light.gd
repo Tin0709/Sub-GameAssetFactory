@@ -12,6 +12,7 @@ var _tall_rows := []
 var _vigour := FastNoiseLite.new()
 var _old_heads := false
 var _old_hay := false
+var _crop_feet := false
 var _clover_version := 0
 var _windrow_version := 2 if OS.get_cmdline_user_args().has("cp16-windrow2") else 3
 var _enabled := false
@@ -23,6 +24,7 @@ func bind(w) -> void:
 	_field = w.street.plan.crops
 	_old_heads = "--cp16-crop50" in w.args
 	_old_hay = "--cp16-hay51" in w.args
+	_crop_feet = "--cp16-old-berry" not in w.args
 	# The pink field on the road is clover (P02), distinct from the dye flowers.
 	_clover_version = 3
 	for version in [0,1,2,3]:
@@ -596,7 +598,11 @@ func _support(data: PackedFloat32Array, i: int, width: float) -> float:
 # short stubble. Use the seeded survey pigment so seasons and reloads agree.
 func _growth(source: PackedFloat32Array, key: String) -> PackedFloat32Array:
 	var data := source.duplicate()
+	var clear_boots := _crop_feet and key == "berry"
 	for i in range(0,data.size(),16):
+		# The shared crop material treats alpha < .5 as near growth. Only the
+		# trial buffer marks berry canes, so apply(false) restores the old rows.
+		if clear_boots: data[i+15] = .25
 		var x := data[i+3]
 		var z := data[i+11]
 		var seed := data[i+12]

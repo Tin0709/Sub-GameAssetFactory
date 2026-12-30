@@ -55,6 +55,42 @@ vec3 cp16_strand(vec3 under,vec3 point,vec3 face,int kind,float detail) {
         weather=mix(weather,vec3(.113,.121,.046)*(1.+.36*grains),.41*fringe);
         weather*=1.+detail*(.14*grains+.08*flake_luma);
         original=.27-.13*flat_sand;
+        if(cp16_shingle>=4){
+            // A shallow strand is an apron of silt with a few dry bars.
+            // Do not trace the whole waterway with a uniform rim.
+            float beach=smoothstep(-.14,.21,field+.29*grains+.09*flake_luma);
+            float trough=1.-smoothstep(.025,.23,light+.13*flat_sand);
+            vec3 alluvial=mix(vec3(.177,.104,.056),vec3(.353,.241,.145),beach);
+            vec3 shingle=mix(alluvial,vec3(.207,.181,.115),.42*trough);
+            shingle*=1.+.37*grains+.21*flake_luma*detail;
+            float coat_amount=kind==5?.79:.39;
+            if(cp16_shingle==5)coat_amount*=.22+.72*trough;
+            weather=mix(weather,shingle,coat_amount);
+            original*=.62;
+            if(cp16_shingle>=6) {
+                // Along a single shelf gravel comes and goes in broad
+                // shoals. Leave quiet areas of fine sand between them.
+                bool wall=cp16_shingle>=8 && abs(face.y)<.45;
+                // Carry the broad band around the bend. Break the smaller
+                // pigment on vertical faces in wall coordinates.
+                vec2 stamp=wall?vec2(q.x+q.z,q.y):q.xz;
+                float layer=textureLod(wash_plate,(floor(stamp*2.)+.5)/128.,0.).r-.5;
+                float crumb=textureLod(wash_plate,(floor(stamp*8.)+.5)/128.,0.).r-.5;
+                if(wall)grains=mix(grains,flake_luma,.83);
+                float wetbar=1.-smoothstep(-.11,.105,field+.31*grains+.126*layer+.069*crumb);
+                float shallows=smoothstep(.05,.45,damp+.1*grains);
+                float soaked=.29+.55*shallows;
+                vec3 peat=mix(vec3(.178,.104,.051),vec3(.103,.076,.057),soaked);
+                vec3 cream=mix(vec3(.375,.256,.158),vec3(.227,.139,.069),.63*shallows);
+                vec3 bed=mix(cream,peat,wetbar);
+                float specks=smoothstep(.16,.32,.52*crumb+.43*layer+.28*flake_luma)*detail;
+                bed=mix(bed,vec3(.305,.255,.173),.63*specks);
+                bed*=1.+.23*grains+.148*layer+.09*crumb;
+                if(wall)bed=mix(bed,peat,.28-.23*layer);
+                float amount=cp16_shingle==6 || cp16_shingle==8?.9:.55;
+                weather=mix(weather,bed,amount);
+            }
+        }
     }
     if(abs(face.y)<.45)weather*=.80;
     return mix(under,weather,(1.-original)*(1.-bank));

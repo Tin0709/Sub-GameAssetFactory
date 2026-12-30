@@ -48,6 +48,11 @@ void vertex(){
     vec2 offset=root.xz-hero.xz;
     vec2 sway=offset*.66*(1.-smoothstep(.04,.78,length(offset)));
     row_clear=0.;
+    // A negative radius selects a short boot clearance on CP16 berry canes.
+    // Positive values remain the existing whole-stalk maize mask.
+    if(wheat && INSTANCE_CUSTOM.a==.25 && follow && !IN_SHADOW_PASS && dot(offset,offset)<9.){
+        row_clear=-.31-.06*min(1.,dot(sight_lead,sight_lead));
+    }
     if(!wheat && follow && dot(offset,offset)<25. && INSTANCE_CUSTOM.a<.5){
         // A short physical push at the collar, independent of camera angle.
         float pressure=1.-smoothstep(.14,1.05,length(offset));
@@ -137,6 +142,14 @@ void fragment(){
     vec4 ink=textureGrad(corn_sheet,tap,dFdx(UV),dFdy(UV));
     if(ink.a<.5)discard;
     if(row_clear>0. && row_clear>leaf_screen(FRAGCOORD.xy))discard;
+    if(row_clear<0. && corn_world.y>hero.y+.045 && corn_world.y<=hero.y+.58){
+        // Test the actual leaf after wind and seasonal bending. The small
+        // capsule stops at the shins and keeps the rear row and roots intact.
+        vec3 gap=mat3(VIEW_MATRIX)*(corn_world-hero);
+        vec3 shin=VIEW_MATRIX[1].xyz*.46;
+        gap-=shin*clamp(dot(gap.xy,shin.xy)/max(.001,dot(shin.xy,shin.xy)),0.,1.);
+        if(gap.z>.025 && dot(gap.xy,gap.xy)<row_clear*row_clear)discard;
+    }
     if(!IN_SHADOW_PASS && follow && corn_world.y>hero.y+(wheat?.58:.04) && distance(corn_world,hero)<35.){
         // Keep the shared spine and depth test, but leave nearby rows
         // standing right up to Jade's shoulders instead of opening a tree-sized gap.

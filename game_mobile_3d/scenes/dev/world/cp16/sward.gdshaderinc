@@ -1,6 +1,16 @@
 // A patch of short forage has the same radius in the ground contact
 // pass and in the meadow vertex pass. The same integer root drives both.
 uniform int cp16_sward=0;
+uniform int cp16_turf_ink=0;
+// Linear RGB. Keep value, seams and dry leaves. In open turf reduce
+// the cobalt cast in blades separately from chartreuse in the grass top.
+vec3 cp16_leaf_stock(vec3 dye, vec2 ratios, float amount) {
+    const vec3 lum=vec3(.2126,.7152,.0722);
+    float fresh=smoothstep(.06,.48,1.-dye.r/max(dye.g,.006));
+    vec3 stock=vec3(ratios.x,1.,ratios.y);
+    stock*=dot(dye,lum)/dot(stock,lum);
+    return mix(dye,stock,fresh*amount);
+}
 vec2 cp16_grass_shape(sampler2D field,vec2 cell) {
     vec2 c=cell+vec2(.5);
     float drift=textureLod(field,(c+vec2(-27.,13.))*.136/128.,0.).r;
@@ -9,6 +19,10 @@ vec2 cp16_grass_shape(sampler2D field,vec2 cell) {
     float stand=.63*drift+.37*tussock+.083*(variation-.5);
     float tall=smoothstep(.31,.72,stand);
     float opening=1.-smoothstep(.264,.48,stand+.16*(variation-.5));
+    if(cp16_sward>=13){
+        float tuft=.79+.21*tall-.09*opening;
+        return vec2(tuft,tuft+.13-.03*opening);
+    }
     if(cp16_sward>=5){
         float tuft=.67+.27*tall-.10*opening;
         float shelter=1.-smoothstep(.52,.89,tuft);
