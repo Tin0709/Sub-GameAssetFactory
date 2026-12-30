@@ -2238,41 +2238,18 @@ void fragment(){
     if(cp16_bank_soil>0 && relief_gain.z>0. && ledged && k!=15 && !driveway && replace_ground){
        vec2 low_bank=vec2(0.);
        float bank_softness=cp16_earthen_edge(ALBEDO,p,n,k,recess,lip,footprint,low_bank);
-       if(cp16_bank_light>=6 && (k<=2 || k==8 || k==19) && n.y>.98 && recess>.0){
-           // Let the raised grassy edge contribute diffuse return down to
-           // the seam. Keep the darkest joint with the ground intact.
-           float falloff=cp16_bank_light==6?.17:.29;
-           float wedge=4.*recess*(1.-recess);
-           float reentry=day*relief_gain.w*falloff*wedge*(1.-.7*obscured);
-           EMISSION+=reentry*ALBEDO*vec3(.81,1.01,.68);
-       }
        if(low_bank.x>0.){
           // On the refined terrain path the old farm bounce amount is zero.
           // Use the existing sun-facing response on short field risers only.
           if(farmland)field_return=max(field_return,low_bank.x*relief_gain.w*(cp16_bank_light==1?.77:1.15));
-          if(cp16_bank_light>=3 && (k<=2 || k==8 || k==19)){
-             // Keep the foot in contact. Roll the sky-facing half of a sod
-             // clod towards the grass only on the first exposed half block.
-             float reverse=1.-smoothstep(-.14,.27,dot(n,sun_axis));
-             float top_mix=low_bank.x*reverse;
-             float sky_room=clamp(1.-.78*obscured,.15,1.);
-             float light_wrap=top_mix*sky_room;
-             if(cp16_bank_light!=4){
-                float roll=cp16_bank_light==3?.43:.33;
-                NORMAL=normalize(mix(NORMAL,VIEW_MATRIX[1].xyz,light_wrap*roll));
-             }
-             if(cp16_bank_light>=4){
-                float light_gain=cp16_bank_light==4?.39:.22;
-                vec3 bounced=vec3(1.04,1.01,.71)*max(ALBEDO,vec3(.092,.114,.039));
-                EMISSION+=bounced*light_gain*day*relief_gain.w*light_wrap;
-             }
-             if(cp16_bank_light==6 || cp16_bank_light==7){
-                // The uphill wall covers a warm sunlit shoulder. Tint the
-                // broad middle strip with the light of grass beside the cut.
-                float wrap_amount=cp16_bank_light==6?.44:.77;
-                float garden=wrap_amount*day*relief_gain.w*low_bank.x*sky_room;
-                EMISSION+=vec3(.114,.152,.041)*garden*reverse;
-             }
+          if(cp16_bank_light>=8 && (k==0 || k==2 || k==8 || k==19)){
+             // Reflect a narrow patch of the grass top into an exposed
+             // riser. Direct sky light still follows the tree shadows.
+             float room=(1.-smoothstep(.04,.54,woodland))*low_bank.x;
+             float lift=room*(1.-smoothstep(-.18,.23,dot(n,sun_axis)));
+             float broad=cp16_bank_light==8?.56:.78;
+             NORMAL=normalize(mix(NORMAL,VIEW_MATRIX[1].xyz,broad*lift));
+             if(cp16_bank_light==9)ALBEDO*=1.+vec3(.21,.24,.16)*lift;
           }
           if(cp16_bank_light>1){
              occlusion*=1.-.82*low_bank.y;

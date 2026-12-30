@@ -36,7 +36,7 @@ var stairs=preload("occlusion.gd").new()
 var paving_mode:=3
 var lawn:=3
 var contours:=2
-var bank_light:=2
+var bank_light:=8
 var silt:=0
 var sward:=11
 var pigment:=4
@@ -128,7 +128,7 @@ func _ensure():
 	veil.bind(w,crown._materials)
 	shelter.bind(w,stands.stems)
 	light.shadow_edge=.65 if "cp16-soft-edge" not in w.args else 1.
-	for i in [0,74,85,92,94,95,96,97,98,99,100,101,102,103,104,105,106,107]:
+	for i in [0,74,85,92,97,98,99,106,107]:
 		if "cp16-window-%d"%i in w.args:crown.variant=i
 	for choice in [3,4,5,6,7,8,9]:
 		if "cp16-sand-%d"%choice in w.args:strand=choice
@@ -149,7 +149,7 @@ func _ensure():
 		if "cp16-sand-%d"%i in w.args:strand=i
 		if "cp16-return-%d"%i in w.args:sky_return=i
 		if "cp16-pave-%d"%i in w.args:paving_mode=i
-	for i in [3,4,5,6,7]:
+	for i in [8,9]:
 		if "cp16-cut-%d"%i in w.args:bank_light=i
 	if "cp16-return-3" in w.args:sky_return=3
 	_built=true

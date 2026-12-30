@@ -20,6 +20,9 @@ var _active := 0
 var _mesh: Mesh
 var _pages := {}
 var _job := {}
+# CPU placements belong to this valley only. Avoid keeping inactive meshes.
+var _cache := {}
+var _profile := 0
 var _step := PackedInt32Array()
 
 func bind(w) -> void:
@@ -27,9 +30,8 @@ func bind(w) -> void:
 	if not w.compact or w.mode!="World": return
 	_land = w.valley
 	_step = PackedInt32Array([_land.span.x,1,-_land.span.x,-1])
-	variant = 1 if "cp16-apron-1" in w.args else 2 if "cp16-apron-2" in w.args else 0
-	if "cp16-apron-3" in w.args: variant = 3
-	for i in [4,5,6,7]:
+	variant = 7
+	for i in range(8):
 		if "cp16-apron-%d"%i in w.args: variant = i
 
 func set_enabled(on: bool) -> void:
@@ -49,6 +51,7 @@ func _reset() -> void:
 func clear() -> void:
 	set_enabled(false)
 	variant = 0
+	_cache.clear()
 	_land = null
 
 func frame(w) -> void:
@@ -56,6 +59,9 @@ func frame(w) -> void:
 	if variant!=_active:
 		_reset()
 		_active = variant
+		if _profile!=_active:
+			_profile = _active
+			_cache.clear()
 	if _active<1 or _active>7 or _land.nature_layer!=0: return
 	var eye: Vector3 = w.street.player.global_position if w.lens_id<2 else w.focus
 	var here := Vector2(eye.x,eye.z)
@@ -74,6 +80,11 @@ func frame(w) -> void:
 				best = d
 				next = key
 		if best>=REACH*REACH: return
+		if not _cache.has(next) and not _may_have_shelf(next):
+			_cache[next] = []
+		if _cache.has(next):
+			_mount(next,_land.near[next],_cache[next])
+			return
 		var pad := 9 if _active>=3 else 2
 		_job = {"owner":_land.near[next],"key":next,"center":Vector2(next)+Vector2(25.,25.),
 			"pad":pad,"row":-pad,"sites":{}}
@@ -81,6 +92,20 @@ func frame(w) -> void:
 	if _job.row>=SIDE+_job.pad:
 		_finish()
 		_job.clear()
+
+# A group must have its head in the owner tile. Use the native byte
+# scan on dry pages instead of testing 68 x 68 samples in GDScript.
+# The 0.5 m depth tag can appear in other channels: false positives
+# simply fall through to the exact test in _scan().
+func _may_have_shelf(key: Vector2i) -> bool:
+	var start: Vector2i = key-_land.offset
+	var stride: int = _land.span.x*3
+	var pos := start.y*stride+start.x*3
+	var bytes: PackedByteArray = _land.land
+	for row in SIDE:
+		if bytes.slice(pos,pos+SIDE*3).has(162): return true
+		pos += stride
+	return false
 
 # Read across every seam, even when the next tile is unloaded. For a
 # shoal, two heads can claim the same tip up to three cells from either
@@ -298,7 +323,11 @@ func _finish() -> void:
 			if not bounds.has_point(cell) or not _wins(cell,sites[cell][0],sites): continue
 			_group(items,cell,sites[cell])
 			if items.size()>=LIMIT-2: break
-	_pages[_job.key] = [owner,null]
+	_cache[_job.key] = items
+	_mount(_job.key,owner,items)
+
+func _mount(key: Vector2i, owner: Node3D, items: Array) -> void:
+	_pages[key] = [owner,null]
 	if items.is_empty(): return
 	if not _mesh: _mesh = _plate()
 	var mm := MultiMesh.new()
@@ -315,7 +344,7 @@ func _finish() -> void:
 	patch.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	patch.visibility_range_end = 86.
 	owner.add_child(patch)
-	_pages[_job.key][1] = patch
+	_pages[key][1] = patch
 
 func _group(items: Array, cell: Vector2i, site: Array) -> void:
 	var bits: int = site[1]
