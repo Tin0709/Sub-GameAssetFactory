@@ -156,4 +156,3 @@ func run():
 	unload_current_scene()
 	await wait_for(6)
 	quit()
-

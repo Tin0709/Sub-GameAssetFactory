@@ -89,4 +89,3 @@ go(location.hash.slice(1));if(!data.length)go("A35_27")
 
 if __name__=='__main__':
     render(Path(sys.argv[1]))
-
