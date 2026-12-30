@@ -42,6 +42,11 @@ func exercise(order: Array) -> void:
 		var at := base + Vector3.BACK * (8.0 + index * 0.93)
 		group._spawn_at(at, base, p, lab.get_node("CombatEffects"), false, false, index == 1)
 		var a = group.get_child(-1)
+		# The front actor must survive the 105-point direct hit for the
+		# solver to transfer momentum down the column.
+		if index == 0:
+			a.max_health = 106
+			a.health = 106
 		a._play_loop(a.IDLE)
 		a.investigate_shot(base, Engine.get_physics_frames())
 		actors[index] = a
@@ -105,7 +110,7 @@ func exercise(order: Array) -> void:
 		failures.append(["order or actor clock", order, deviation, clock_error])
 	for i in 3:
 		var a = actors[i]
-		if a.health != [19, 57, 46][i] or a._hit_index != 1:
+		if a.health != [1, 57, 46][i] or a._hit_index != 1:
 			failures.append(["damage", order, i, a.health, a._hit_index])
 		if peak[i] < 0.42 or end[i] > peak[i] - 0.40 or not a._knockback.is_zero_approx() or a._knockback_control_left > 0.0:
 			failures.append(["shove or pursuit", order, i])

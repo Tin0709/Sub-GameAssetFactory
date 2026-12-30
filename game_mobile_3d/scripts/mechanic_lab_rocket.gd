@@ -194,7 +194,7 @@ const IMPACT_OFFSET := 0.035
 # The swept tip hits the capsule surface. Include the cover-ray offset
 # and a millimetre of tolerance so a direct torso hit gets the full 105.
 const CORE_RADIUS := Zombie.ADULT_RADIUS + IMPACT_OFFSET + 0.001
-const CORE_FADE_END := R / 3.0 # One block, then the original splash curve.
+const CORE_FADE_END := R * 0.25 # Keep the outer three quarters on the original splash curve.
 const COVER_HEIGHTS := [0.25, 0.55, 0.85]
 
 # Only a detonation needs a snapshot. Take it before damage callbacks
