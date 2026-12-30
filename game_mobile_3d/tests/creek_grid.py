@@ -3,6 +3,7 @@
 python tests/creek_grid.py <directory>
 Godot --audio-driver Dummy --rendering-method mobile --fixed-fps 60 --resolution 960x540 \
     --script res://tests/survey_creek.gd -- <directory>/A <directory>/A.json
+T is the terrain-only cross-check (append 720 0 plan after T.json).
 Repeat for B after reviewing A. Rows follow camera down, columns camera right.
 """
 import json
@@ -59,6 +60,19 @@ def grid(scale):
     return result, areas
 
 
+def terrain_id(key):
+    """One orthographic image spans four columns by three rows, plus margins."""
+    row = (int(key[1:3]) - 40) // 3
+    col = (int(key[4:]) - 32) // 4
+    return f'T{row+14:02d}_{col+8:02d}'
+
+
+def terrain(small):
+    tags = dict.fromkeys(terrain_id(row[0]) for row in small)
+    return [[key, *world((int(key[4:])-7.5)*96, (int(key[1:3])-13.5)*60), 2.85]
+            for key in tags]
+
+
 def main(folder):
     folder.mkdir(parents=True, exist_ok=True)
     small, a = grid(1)
@@ -66,7 +80,7 @@ def main(folder):
     for (col, row), m in b.items():
         assert math.isclose(m, sum(a.get((2*col+i, 2*row+j), 0) for i in (0, 1)
                                    for j in (0, 1)), abs_tol=.00001)
-    for name, data in [('A', small), ('B', wide)]:
+    for name, data in [('A', small), ('B', wide), ('T', terrain(small))]:
         (folder / (name+'.json')).write_text(json.dumps(data), encoding='utf8')
         print(name, len(data), 'views covering', math.prod(SIZE), 'square metres')
 
