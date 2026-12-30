@@ -30,6 +30,7 @@ var shops=preload("shop_light.gd").new()
 var doors=preload("entry_view.gd").new()
 var stairs=preload("occlusion.gd").new()
 var paving_mode:=3
+var lawn:=3
 var contours:=2
 var bank_light:=2
 var sward:=11
@@ -102,6 +103,8 @@ func _ensure():
 		if "cp16-sand-%d"%choice in w.args:strand=choice
 	for i in 3:
 		if "cp16-border-%d"%i in w.args:border=i
+		if "cp16-lawn-%d"%i in w.args:lawn=i
+	if "cp16-lawn-3" in w.args:lawn=3
 	for i in 17:
 		if "cp16-pigment-%d"%i in w.args:pigment=i
 		if "cp16-oaks-%d"%i in w.args:oak_group=i
@@ -118,7 +121,7 @@ func _ensure():
 	_built=true
 
 func pick(slot:int):
-	prefer_terraces=clampi(slot/2-1,0,3)
+	prefer_terraces=clampi(slot/2-1,0,4)
 	var preset:=slot-2*prefer_terraces
 	if preset>=2:_quality_request=preset
 	if prefer_terraces!=TerrainProof.selected(w.valley):
@@ -205,6 +208,7 @@ func refresh():
 	for mat in [w.valley.mat,w.valley.park,w.street.plan.clay]:
 		if mat!=w.street.plan.clay:
 			mat.set_shader_parameter(&"cp16_border",border if active and effects.ground else 0)
+			mat.set_shader_parameter(&"cp16_lawn",lawn if active and on and effects.ground else 0)
 			mat.set_shader_parameter(&"cp16_bank_light",bank_light if active and effects.ground else 0)
 			mat.set_shader_parameter(&"cp16_contours",contours if active and effects.ground else 0)
 			mat.set_shader_parameter(&"cp16_turf_ink",pigment if active and effects.ground else 0)

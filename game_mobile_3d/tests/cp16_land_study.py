@@ -395,6 +395,17 @@ def _natural_shelves(y, trial):
     dist = land.distance(~natural)
     clear = np.minimum(dist-2., land.shore - np.where(pit, 3., 9.))
     clear = np.minimum(clear, land.distance(land.plot) - 5.)
+    if trial == 'ridge':
+        # Compose two disjoint operations. The farm has its own validated
+        # shoulder, so fade the rock pass out before reaching it.
+        fields = _arable(y, 'till')
+        affected = (fields != y)
+        fade = np.minimum(clear, land.distance(affected)-4.)
+        combined = _outcrop(fields, natural, pit, fade)
+        assert np.array_equal(land.corners(fields)[land.corners(affected.astype('f'))>0],
+                              land.corners(combined)[land.corners(affected.astype('f'))>0])
+        assert np.array_equal(combined[affected], fields[affected])
+        return combined
     if trial == 'outcrop':
         return _outcrop(y, natural, pit, clear)
     if trial == 'crag':
@@ -475,9 +486,87 @@ def _natural_shelves(y, trial):
     return target
 
 
+def _arable(y, style):
+    """Field-level cut and fill. Regrade the shoulder too, not just the crop.
+    Roots are anchored to top[] on load. Exclude all occupied footprints,
+    wet margins and hard infrastructure, including their corner samples.
+    """
+    grain = np.isin(land.crop_index, [i for i, (crop, _) in enumerate(land.plan['fields'], 1)
+                                   if crop in ('straw', 'hay')])
+    early = style in ('swale','arable')
+    focus = style in ('till','crofts')
+    if focus:
+        # Skip shallow lots and harvest strips that already have adequate
+        # headland. Their existing dressing is part of the composition.
+        for j in np.unique(land.crop_index[grain]):
+            bed = land.crop_index == j
+            if land.plan['fields'][j-1][0] != 'hay' or np.ptp(y[bed]) < 3.5:
+                grain[bed] = False
+    road = land.d_road if early else land.distance(land.lane > 10)
+    keep = (land.shore < 7.) | (road < 7.) | land.drive | land.plot | land.garden
+    keep |= ~np.isin(land.material, [0, 1, 2, 8, 9, 10, 19])
+    keep |= (land.crop_index != 0) & ~grain
+    keep |= np.isfinite(land.deck) | np.isfinite(land.supports)
+    d = land.distance(grain)
+    pad = land.clip((land.distance(keep)-1.75)/(9. if early else 7.)) * land.clip(1.-d/(21. if focus else 14.))
+    raw = np.zeros_like(y)
+    weight = np.zeros_like(y)
+    for j in np.unique(land.crop_index[grain]):
+        strip = land.crop_index==j
+        gap = land.distance(strip)
+        avg = np.median(land.height[strip])
+        if style in ('swale','chalk','till','crofts'):
+            # Cut terraces back into the shoulder. Leave a shallow fall
+            # for drainage where the strip reaches a stream.
+            gz, gx = np.gradient(ndi.gaussian_filter(land.height, 5.))
+            taper = .75*land.clip((np.hypot(gx,gz)-.025)/.06)+.19
+            if focus:
+                # Set the long shoulder down gradually into the orchard.
+                # Lift the outer basin toward the median break in the slope.
+                taper = land.clip((np.hypot(gx,gz)-.025)/.094)*.90
+                if style == 'crofts':
+                    taper = ndi.gaussian_filter(taper, 3.25)
+                    avg = avg*.6 + .4*ndi.gaussian_filter(land.height, 15.)
+                    taper = np.minimum(.96,taper*1.33)
+            delta = (avg-land.height) * taper
+        else:
+            # Keep the downhill drainage direction on a longer farm.
+            # One slowly turning crown in each field instead of a table.
+            contour = ndi.gaussian_filter(land.height, 19.)
+            lift = .20*np.sin(.098*land.x+.036*land.z+j)+.13*np.cos(.127*land.z-.042*land.x)
+            delta = .48*(avg-land.height)+.23*(contour-land.height)+lift
+        w = land.clip(1.-gap/(23. if focus else 16.))
+        raw += delta*w
+        weight += w
+    offset = pad * np.clip(raw/np.maximum(weight,.001), -2.25, 2.25)
+    # Taper into the apron without generating new steep edges.
+    for _ in range(4):
+        offset = np.where(pad>0.,ndi.gaussian_filter(offset,1.45),0.)
+    goal = np.where(pad>0.,np.round((land.height+offset)*2)*.5,y).astype('f')
+    wall = np.zeros_like(grain)
+    low,high = _extrema(y)
+    for _ in range(40):
+        # Move a half step at a time when restoring a changed edge.
+        bad = _unsafe_steps(y,goal,wall)
+        if not bad.any():
+            l,h = _extrema(goal)
+            bad = (goal!=y) & ndi.maximum_filter((l & ~low) | (h & ~high), 3)
+            if not bad.any(): break
+        goal[bad] += np.sign(y[bad]-goal[bad])*.5
+    assert not _unsafe_steps(y,goal,wall).any()
+    l,h = _extrema(goal)
+    assert not np.any((l & ~low) | (h & ~high))
+    assert not np.any((goal != y) & keep)
+    assert not np.any((land.corners(goal) != land.corners(y)) & (land.corners(keep.astype('f'))>0))
+    print('field steps before/after', *[np.sum(_runs(h) & grain) for h in (y,goal)])
+    return goal
+
+
 def fracture(y, trial):
+    if trial in ('arable','swale','chalk','vale','till','crofts'):
+        return _arable(y,trial)
     """Turn parallel contours into short, connected benches with eroded notches."""
-    if trial in ('scarp', 'spur', 'outcrop', 'crag', 'folds'):
+    if trial in ('scarp', 'spur', 'outcrop', 'crag', 'folds', 'ridge'):
         return _natural_shelves(y, trial)
     k = land.material
     terrain = np.isin(k, [0, 1, 2, 5, 15])
@@ -590,11 +679,11 @@ def main(out, trials):
         atlas, offset = read(data,0)
         pixels,_ = read(data,offset)
         assert atlas[::3] == mat[::3] and pixels == candidate.tobytes()
-        if trial == 'folds':
+        if trial in ('folds', 'ridge'):
             # Same F8 header as outcrop. Create only this new proof and
             # never replace a prior capture or open a temporary archive.
             import hashlib
-            file = out/'folds16.bin'
+            file = out/(trial+'16.bin')
             sig = hashlib.sha256(baseline).digest()+hashlib.sha256(data).digest()
             with file.open('xb') as stream:
                 stream.write(sig+data)
@@ -614,7 +703,7 @@ def main(out, trials):
             print(file.name,len(data),'modified',np.count_nonzero(candidate-original),'peak',float(np.abs(candidate-original).max()))
             continue
         file = out/('strata_'+trial+'.zip')
-        with zipfile.ZipFile(file,'x' if trial=='crag' else 'w',compression=zipfile.ZIP_STORED) as z:
+        with zipfile.ZipFile(file,'x' if trial in ('crag','arable','swale','chalk','vale','till','crofts') else 'w',compression=zipfile.ZIP_STORED) as z:
             z.writestr('scenes/dev/world/cp14/land.bin',data)
         print(file.name,len(data),'modified',np.count_nonzero(candidate-original),'peak',float(np.abs(candidate-original).max()))
     land.y=original
@@ -623,6 +712,6 @@ def main(out, trials):
 if __name__ == '__main__':
     p=argparse.ArgumentParser(description=__doc__)
     p.add_argument('out',type=Path)
-    p.add_argument('--trials',choices=['fold','shelf','seam','ledge','benches','scarp','spur','outcrop','crag','folds'],nargs='+',default=['fold','shelf'])
+    p.add_argument('--trials',choices=['fold','shelf','seam','ledge','benches','scarp','spur','outcrop','crag','folds','arable','swale','chalk','vale','till','crofts','ridge'],nargs='+',default=['fold','shelf'])
     args=p.parse_args()
     main(args.out.resolve(),args.trials)

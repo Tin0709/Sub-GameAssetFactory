@@ -305,6 +305,7 @@ vec2 bank_texel(vec3 pos,vec3 surface_normal){
 #ifdef REFINED_SOIL
 #include "res://scenes/dev/world/cp16/bank_soil.gdshaderinc"
 #include "res://scenes/dev/world/cp16/field_border.gdshaderinc"
+#include "res://scenes/dev/world/cp16/lawn.gdshaderinc"
 #include "res://scenes/dev/world/cp16/contours.gdshaderinc"
 #endif
 #endif
@@ -2195,7 +2196,7 @@ void fragment(){
              print_ground=true;
           }
 #endif
-          if(print_ground && cp16_meadow_fringe(center))print_kind=0;
+          if(print_ground && (cp16_lawn==0 || !replace_ground || (stored!=13 && cp16_lawn!=3)) && cp16_meadow_fringe(center))print_kind=0;
        }
     }
 #endif
@@ -2217,6 +2218,9 @@ void fragment(){
 #ifdef FORK_FIELD
     if(print_ground && !replace_ground)ALBEDO=mix(cp16_field_color,ALBEDO,cp16_field_rim);
 #endif
+    // Inside lot lighting pages, turf uses the receiver IDs 20..27.
+    if(cp16_lawn>0 && (stored==13 || (cp16_lawn==3 && stored>=20 && stored<=27)) && relief_gain.z>0. && n.y>.98 && !driveway && replace_ground)
+       ALBEDO=cp16_lawn_print(ALBEDO,center,footprint,touching);
 #endif
     if(cp16_verge>0 && relief_gain.z>0. && n.y>.92 && !driveway && replace_ground)
        ALBEDO=cp16_verge_print(ALBEDO,p.xz,k,footprint);

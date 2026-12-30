@@ -5,14 +5,14 @@ const SOURCE := "res://scenes/dev/world/cp14/land.bin"
 const KEY := &"cp16_benches"
 const RESTORE := &"cp16_reload"
 static func local_path(id:=1) -> String:
-	var name:="folds16.bin" if id==3 else "outcrop16.bin" if id==2 else "bench16.bin"
+	var name:="ridge16.bin" if id==4 else "folds16.bin" if id==3 else "outcrop16.bin" if id==2 else "bench16.bin"
 	return ProjectSettings.globalize_path("res://").path_join("../../"+name).simplify_path()
 
 static func selected(valley)->int:
 	# Historical CP15 surveys predate mounted terrain variants.
 	if not valley.get("terrain_proof"):return 0
 	var name:String=valley.file.get_path().get_file()
-	return 3 if name=="folds16.bin" else 2 if name=="outcrop16.bin" else 1
+	return 4 if name=="ridge16.bin" else 3 if name=="folds16.bin" else 2 if name=="outcrop16.bin" else 1
 
 static func read_local(id:=1) -> FileAccess:
 	var path := local_path(id)
@@ -33,9 +33,9 @@ static func read_local(id:=1) -> FileAccess:
 
 static func load_once(tree:SceneTree) -> FileAccess:
 	var args:=OS.get_cmdline_user_args()
-	var trial:int=tree.get_meta(KEY,3 if "cp16-folds" in args else 2 if "cp16-outcrop" in args else int("cp16-benches" in args))
+	var trial:int=tree.get_meta(KEY,4 if "cp16-ridge" in args else 3 if "cp16-folds" in args else 2 if "cp16-outcrop" in args else int("cp16-benches" in args))
 	if tree.has_meta(KEY):tree.remove_meta(KEY)
-	if trial not in [1,2,3]:return null
+	if trial not in [1,2,3,4]:return null
 	var f:=read_local(trial)
 	if f:print("CP16 terrain study ",trial," (verified)")
 	else:push_warning("CP16 benches: missing or stale study. Keeping the original survey.")
