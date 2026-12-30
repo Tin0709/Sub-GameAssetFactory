@@ -494,6 +494,14 @@ def encode():
         stream.extend(c)
     write(atlas.tobytes())
     write(y.astype('<f4').tobytes())
+    # A different length run across the next row used to leave a T-junction.
+    # Share the split positions on each long edge, including across tiles.
+    # At exposed risers the cliff panels have a vertex at every metre.
+    tilted=(A!=B)|(B!=C)|(C!=D)
+    starts=tilted|np.roll(tilted,1,1)|(A!=np.roll(A,1,1))|(np.arange(w)%TILE==0)
+    knots=np.ones((d+1,w),bool)
+    wall=(A[1:]!=D[:-1])|(B[1:]!=C[:-1])
+    knots[1:-1]=starts[1:]|starts[:-1]|wall|np.roll(wall,1,1)
     def panel(u,v,r,t,a,b,c,e,side=0):
         # u,v and r,t are opposite corners on the map. side 1 faces along z, side 2 faces along x.
         if side==1:verts=[u,a,v,r,b,v,r,c,v,u,e,v]
@@ -505,12 +513,30 @@ def encode():
             X,Z=I+x0,J+z0
             sl=np.s_[J:J+50,I:I+50]
             a,b,c,e=A[sl],B[sl],C[sl],D[sl]
-            # merge maximal planar row runs, material sampling stays world anchored
-            cut=(a!=b)|(b!=c)|(c!=e)
-            j,i=np.where(cut|np.roll(cut,1,1)|(a!=np.roll(a,1,1))|(np.arange(50)==0))
-            n=np.r_[i[1:],0]
-            n[n==0]=50
-            panels=[panel(X+i,Z+j,X+n,Z+j+1,a[j,i],b[j,i],c[j,i],e[j,i])]
+            # Zip north and south spans into indexed quads. If just one
+            # side needs a split, the last quad becomes a triangle.
+            runs=starts[sl].ravel()
+            j,i=np.where(starts[sl])
+            pairs=[]
+            for dz in [0,1]:
+                ids=np.flatnonzero(knots[J+dz:J+dz+50,I:I+50])
+                off=np.flatnonzero(runs[ids])
+                lengths=np.diff(np.r_[off,len(ids)])
+                pairs.append((ids,off,lengths))
+            counts=np.maximum(pairs[0][2],pairs[1][2])
+            row=np.repeat(np.arange(len(counts)),counts)
+            rank=np.arange(len(row))-(np.cumsum(counts)-counts)[row]
+            ends=[]
+            for ids,off,lengths in pairs:
+                k=off[row]+np.minimum(rank,lengths[row])
+                line=np.r_[ids,2500]
+                base=X-50*j[row]
+                ends.extend((base+line[k],base+line[np.minimum(k+1,off[row]+lengths[row])]))
+            left0,right0,left1,right1=ends
+            jj,ii=j[row],i[row]
+            v=Z+jj
+            panels=[np.asarray([left0,a[jj,ii],v,right0,b[jj,ii],v,
+                                right1,c[jj,ii],v+1,left1,e[jj,ii],v+1],dtype='<f4').T]
             for side,left,right,other,opposite in [(1,a,b,D,C),(2,a,e,B,C)]:
                 m,o=previous(other,side),previous(opposite,side)
                 j,i=np.where((abs(left-m)>.0001)|(abs(right-o)>.0001))
