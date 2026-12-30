@@ -29,6 +29,10 @@ func build(plan,layout:Dictionary,sites:Dictionary):
 		elif r.id.begins_with("Ridge-") and p.settlement.garden_enabled(r.id):
 			_site(r.id)
 			_plot(r.id,r.frontReach)
+	if "--original-town-walk" not in OS.get_cmdline_user_args() and "--original-main-street" not in OS.get_cmdline_user_args():
+		var commons=preload("garden.gd").new()
+		preload("town_walk.gd").new().dress(self,commons)
+		commons.finish(p)
 	_sidewalks(layout.roads.asphalt)
 	_details()
 	if "--original-main-street" not in OS.get_cmdline_user_args():
