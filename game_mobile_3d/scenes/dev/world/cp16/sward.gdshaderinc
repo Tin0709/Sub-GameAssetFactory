@@ -1,6 +1,7 @@
 // A patch of short forage has the same radius in the ground contact
 // pass and in the meadow vertex pass. The same integer root drives both.
-uniform sampler2D cp16_shelter_map : filter_linear,repeat_disable;
+uniform vec2 cp16_bough_dir=vec2(0.);
+uniform sampler2D cp16_shelter_map : filter_linear_mipmap,repeat_disable;
 uniform vec4 cp16_shelter_bounds;
 uniform vec2 cp16_shelter_gain = vec2(0.);
 vec3 cp16_woodlight(vec2 point) {
@@ -12,6 +13,30 @@ vec3 cp16_woodlight(vec2 point) {
     if(cp16_shelter_gain.y>2.5){
         floor_light=vec3(.49,.64,.94);
         mass=.74*mass+.26*closure;
+    }
+    if(cp16_shelter_gain.y>=3.5){
+        // LOD 2 covers an eight-metre patch of actual crowns. The
+        // adjacent stand occupies part of the sky even outside its
+        // projected shadow, with more influence on the shady flank.
+        vec2 drift=cp16_bough_dir*cp16_shelter_bounds.zw;
+        float region=textureLod(cp16_shelter_map,uv+drift,2.).r;
+        float side=textureLod(cp16_shelter_map,uv+.38*drift,1.).r;
+        float veil=smoothstep(.017,.385,.36*closure+.31*side+.33*region);
+        float dapple=clamp(1.8*closure-.73*side,.0,1.);
+        float outer=1.-smoothstep(.17,.68,region);
+        float grove_wrap=veil*(1.-.53*mass);
+        vec3 sky=vec3(.91,.975,1.018);
+        vec3 moss=vec3(.47,.67,.927);
+        float step_in=.40*mass+.49*grove_wrap+.18*dapple;
+        if(cp16_shelter_gain.y>4.5){
+            // Try a more pronounced seam between a cool forest margin
+            // and grass in the open. Preserve sun flecks in deep stands.
+            sky=vec3(1.035,1.024,.98);
+            moss=vec3(.31,.47,.77);
+            step_in=.72*grove_wrap+.37*mass+.10*dapple*outer;
+        }
+        vec3 radiance=mix(sky,moss,clamp(step_in,0.,1.));
+        return mix(vec3(1.),radiance,cp16_shelter_gain.x);
     }
     return mix(vec3(1.),floor_light,mass*cp16_shelter_gain.x);
 }

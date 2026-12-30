@@ -91,7 +91,10 @@ func setup(review):
 		place.select(0)
 		hide())
 	sky_choice=item(v,OptionButton.new())
+	sky_choice.add_item("Nắng · Theo giờ",9)
 	sky_choice.add_item("Nắng · Cân bằng",6)
+	sky_choice.add_item("Nắng · Trời mát",7)
+	sky_choice.add_item("Nắng · Phản xạ ấm",8)
 	sky_choice.add_item("Nắng · Bóng sâu",4)
 	sky_choice.add_item("Nắng · Dịu",2)
 	if sky_choice.get_item_index(review.light.balance)<0:

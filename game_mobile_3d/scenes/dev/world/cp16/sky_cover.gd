@@ -3,6 +3,7 @@ extends RefCounted
 ## survey. The coverage field is immutable across camera and cell changes.
 ## Coordinates are world metres. A single R8 supports grass and hard ground.
 var pixels:ImageTexture
+var _bytes:=0
 var rect:=Vector4.ZERO
 var trial:=1
 var _receivers:Array=[]
@@ -11,7 +12,7 @@ const STRIDE:=2
 var _sites:ImageTexture
 var _source:ImageTexture
 func bind(w,stems:Array):
-	for i in [0,1,2,3]:
+	for i in [0,1,2,3,4,5]:
 		if "cp16-grove-%d"%i in w.args:trial=i
 	if not trial:return
 	var v=w.valley
@@ -25,7 +26,13 @@ func bind(w,stems:Array):
 	for mat in _receivers:
 		mat.set_shader_parameter("cp16_shelter_map",pixels)
 		mat.set_shader_parameter("cp16_shelter_bounds",rect)
-	print("GROVE ",trial," us ",Time.get_ticks_usec()-t0," bytes ",2*pixels.get_width()*pixels.get_height()," ",rect," receivers ",_receivers.size())
+	print("GROVE ",trial," us ",Time.get_ticks_usec()-t0," bytes ",2*_bytes," ",rect," receivers ",_receivers.size())
+
+func _build(size:Vector2i,cells:PackedByteArray)->ImageTexture:
+	var mask:=Image.create_from_data(size.x,size.y,false,Image.FORMAT_R8,cells)
+	if trial>=4:mask.generate_mipmaps()
+	_bytes=mask.get_data_size()
+	return ImageTexture.create_from_image(mask)
 
 func bake(bins:Dictionary,origin:Vector2i,span:Vector2i,stems:Array):
 	var size:Vector2i=(span+Vector2i.ONE*(STRIDE-1))/STRIDE
@@ -37,7 +44,7 @@ func bake(bins:Dictionary,origin:Vector2i,span:Vector2i,stems:Array):
 	groves.append(stems)
 	for stand in groves:
 		if is_same(stand,stems):
-			_source=ImageTexture.create_from_image(Image.create_from_data(size.x,size.y,false,Image.FORMAT_R8,cells))
+			_source=_build(size,cells)
 		for tr:Transform3D in stand:
 			var c:=(Vector2(tr.origin.x,tr.origin.z)-start)/STRIDE
 			var width:=clampf(tr.basis.y.length(),.67,1.48)
@@ -52,9 +59,9 @@ func bake(bins:Dictionary,origin:Vector2i,span:Vector2i,stems:Array):
 					# remaining sky rather than summing black discs.
 					var i:=z*size.x+x
 					cells[i]+=roundi((255-cells[i])*.58*f*f)
-	pixels=ImageTexture.create_from_image(Image.create_from_data(size.x,size.y,false,Image.FORMAT_R8,cells))
+	pixels=_build(size,cells)
 
-func light(on:bool,day:float=0.,sites:=false):
+func light(on:bool,day:float=0.,sites:=false,sun:=Vector3.UP):
 	if not pixels:return
 	if not _sites:_sites=pixels
 	var next:=_sites if sites else _source
@@ -62,7 +69,10 @@ func light(on:bool,day:float=0.,sites:=false):
 		pixels=next
 		for mat in _receivers:mat.set_shader_parameter("cp16_shelter_map",pixels)
 	var weight:=Vector2(day if on else 0.,float(trial))
-	for mat in _receivers:mat.set_shader_parameter("cp16_shelter_gain",weight)
+	var canopy:=Vector2(sun.x,sun.z)*(4.6+3.2*(1.-maxf(0.,sun.y)))
+	for mat in _receivers:
+		mat.set_shader_parameter("cp16_shelter_gain",weight)
+		if trial>=4:mat.set_shader_parameter("cp16_bough_dir",canopy)
 
 func clear():
 	light(false)

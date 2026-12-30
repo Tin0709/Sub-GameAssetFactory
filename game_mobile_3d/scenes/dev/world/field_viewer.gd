@@ -401,9 +401,23 @@ uniform vec4 county;
 uniform float catchment=0.;
 #include "res://scenes/dev/world/night_return.gdshaderinc"
 uniform float sky_block=0.;
+#ifdef GAF_MEADOW_SUPPORT
+#include "res://scenes/dev/world/cp16/blade_light.gdshaderinc"
+#endif
 varying vec3 foliage_world;""")
 			# The Mobile lighting variant already uses all 32 varyings.
 			src=src.replace("study_cloud=world_cloud_shade(study_cloud_position);","""study_cloud=world_cloud_shade(study_cloud_position);
+#ifdef GAF_MEADOW_SUPPORT
+	if(cp16_crest>=0.){
+		// Keep the sky return shared by earth and grass below this
+		// correction. Only the grass-specific ambient fill recedes.
+		float dusk=4.*sole_grade*(1.-sole_grade);
+		float cover=cp16_blade==2?1.:(cp16_blade==1?0.:1.-smoothstep(.57,.95,sole_grade));
+		float shelter=mix(.22,.39,cover)*dusk+.13*(1.-sole_grade);
+		EMISSION*=1.-shelter*(1.-cp16_crest);
+		study_tip_weight=cp16_crest;
+	}
+#endif
 	EMISSION+=sky_return(ALBEDO)*sole;
 #ifdef GAF_MEADOW_SUPPORT
 	if(grass_support_cell.w==4. && margin_fill>0.){
@@ -413,6 +427,9 @@ varying vec3 foliage_world;""")
 #endif""")
 			src=src.replace("AO *= sole * study_twilight_ground_ambient;","""AO *= sole * study_twilight_ground_ambient * open_sky;""")
 			shade.code=src.replace(albedo,"""float open_sky=1.;
+#ifdef GAF_MEADOW_SUPPORT
+	float cp16_crest=-1.;
+#endif
 	if(!IN_SHADOW_PASS){
 		float cool=textureLod(creek_wash,foliage_world.xz*(.104/128.),0.).r-.5;
 		float warm=textureLod(creek_wash,foliage_world.xz*(.55/128.),0.).r-.5;
@@ -504,6 +521,15 @@ varying vec3 foliage_world;""")
 				color=cp16_leaf_stock(color,ratio,weight*mix(.43,1.,cold));
 			}else color=cp16_leaf_stock(color,ratio,cp16_turf_ink==3?.73:.46);
 		}
+#ifdef GAF_MEADOW_SUPPORT
+		if(cp16_blade>0 && match_ground && (grass_support_cell.w==1. || grass_support_cell.w==3.)){
+			float flatten=0.;
+			float column=UV.x*float(textureSize(atlas,0).x);
+			color=cp16_blade_paint(color,field_tint,grass_support_cell,
+					foliage_world.y-grass_support_cell.z,height_fraction,column,cp16_crest,flatten);
+			if(flatten>0.)NORMAL=normalize(mix(NORMAL,VIEW_MATRIX[1].xyz,flatten));
+		}
+#endif
 	}
 	if(cp16_shelter_gain.x>0. && !IN_SHADOW_PASS)color*=cp16_woodlight(foliage_world.xz);
 	ALBEDO=color;""")

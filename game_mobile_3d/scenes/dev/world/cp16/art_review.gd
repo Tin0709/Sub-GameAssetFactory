@@ -44,6 +44,7 @@ var active:=false
 var quality:=2
 var landscape:=false
 var track:=3
+var blade:=-1
 var effects:={"ao":true,"contact":true,"ground":true,"water":true}
 var debug:=0
 var _built:=false
@@ -60,8 +61,13 @@ func setup(world):
 	w.add_child(self)
 	if "cp16-ember" in w.args:light.lantern=1
 	if "soft_study" in w.args:light.idea=2
-	light.balance=6
-	for i in 7:
+	light.balance=9
+	light.plane=2
+	for i in 5:
+		if "cp16-blade-%d"%i in w.args:blade=i
+	for i in 3:
+		if "cp16-depth-%d"%i in w.args:light.plane=i
+	for i in 10:
 		if "cp16-sky-%d"%i in w.args:light.balance=i
 	if "--cp16-mobile" in w.args or "--cp16-ref" in w.args:
 		quality=2 if "--cp16-ref" in w.args else 3
@@ -227,6 +233,11 @@ func refresh():
 		for plant in w.valley.flora.viewer.shade_receivers:
 			plant.set_shader_parameter(&"cp16_turf_ink",pigment if active and light.vegetation else 0)
 			plant.set_shader_parameter(&"cp16_sward",sward if on else 0)
+			var profile:=blade if blade>=0 else (3 if quality==2 else 4)
+			var response:=profile if active and on and light.vegetation else 0
+			plant.set_shader_parameter(&"cp16_blade",response)
+			plant.set_shader_parameter(&"cp16_blade_survey",w.valley.mat.get_shader_parameter(&"survey") if response in [2,3] else null)
+			plant.set_shader_parameter(&"cp16_blade_tiles",w.valley.mat.get_shader_parameter(&"soil_tiles") if response in [2,3] else null)
 	water.set_landscape(on)
 	water.set_enabled(active and effects.water)
 	stairs.set_enabled(active)
@@ -246,10 +257,11 @@ func refresh():
 	soil.configure(gain,1. if full else 0.,debug)
 	var host=w.look if w.look and w.look.active else null
 	light.focus_depth=w.camera.global_basis.z.dot(w.camera.global_position-w.street.target)
+	light.perspective=w.camera.projection==Camera3D.PROJECTION_PERSPECTIVE
 	light.apply(w.lighting.minutes,w.lighting.sun,host.forest_sky.sky_material if host else null,w.street.trail_light,host!=null)
 	w.daylight.rig.shadow_edge_scale=lerpf(1.,light.shadow_edge,light.daylight) if light.shadows else 1.
 	crown.set_enabled(active and light.shadows,light.daylight)
-	shelter.light(light.shadows and light.vegetation and full,light.daylight,on)
+	shelter.light(light.shadows and light.vegetation and full,light.daylight,on,w.lighting.sun.global_basis.z)
 	if w.valley.flora.viewer:
 		for mat in w.valley.flora.viewer.shade_receivers:
 			mat.set_shader_parameter("valley_leaf",light.daylight if light.vegetation else 0.)

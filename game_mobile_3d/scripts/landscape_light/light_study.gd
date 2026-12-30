@@ -16,6 +16,8 @@ var vegetation := true
 var idea := 3
 var shadow_edge := 1.
 var balance:=0
+var plane:=0
+var perspective:=false
 var daylight := 0.
 var night := 0.
 var hour := 0.
@@ -67,10 +69,36 @@ func _bounce(sky:ShaderMaterial, sun:DirectionalLight3D):
 			ratio=Vector3(.93,.97,.97)
 			up=field*Vector3(-.48,-.24,.46)
 			blend=maxf(blend,.66*key)
+		if balance>=7:
+			# Open ground gets light from the whole sky. Compare a
+			# cooler reduced key with a darker angular sky lobe.
+			if balance==9:
+				# Keep the warmth on roofs and timbers. Open the
+				# green-blue flank of the sky most at solar noon.
+				ratio=Vector3(.74,.88,1.015)
+				warm=Color("ffedcd")
+				up=up.lerp(field*Vector3(-.39,-.31,-.14),.53)
+				blend=maxf(blend,.65*key)
+			elif balance==7:
+				ratio=Vector3(.67,.86,1.01)
+				warm=Color("fff4dc")
+				up*=Vector3(.72,.80,.85)
+			else:
+				ratio=Vector3(.78,.89,1.02)
+				warm=Color("ffedcd")
+				up=field*Vector3(-.39,-.31,-.14)
+				blend=maxf(blend,.80*key)
 		center*=Vector3.ONE.lerp(ratio,key)
 		field*=Vector3.ONE.lerp(ratio,key)
 		sun.light_color=sun.light_color.lerp(warm,(.54 if steep else .32)*key)
-		sun.light_energy*=1.+(.29 if steep else .17)*key
+		if balance==9:
+			# The strongest change belongs under a high sun. Do not
+			# sap all the warmth from the longer late-day shadows.
+			var noon:=smoothstep(7.6,11.7,hour)*(1.-smoothstep(12.5,15.66,hour))
+			sun.light_energy*=1.+lerpf(.20,-.051,noon)*key
+		elif balance>=7:
+			sun.light_energy*=1.+(-.12 if balance==7 else .035)*key
+		else:sun.light_energy*=1.+(.29 if steep else .17)*key
 	sky.set_shader_parameter("center",center.lerp(field,blend))
 	sky.set_shader_parameter("vertical",vertical.lerp(up,blend))
 	sky.set_shader_parameter("horizontal",horizontal*(1.-.27*blend))
@@ -105,7 +133,7 @@ func apply(minutes: float, sun: DirectionalLight3D, sky: ShaderMaterial, guide: 
 			if center is Vector3:
 				var mix_weight:=daylight*(1. if balance==1 else 1.-.72*smoothstep(.053,.186,center.y))
 				sun.shadow_opacity=lerpf(sun.shadow_opacity,.945,mix_weight)
-				if balance>=3:sun.shadow_opacity=lerpf(sun.shadow_opacity,.978 if balance==4 else .943 if balance==6 else .914,daylight)
+				if balance>=3:sun.shadow_opacity=lerpf(sun.shadow_opacity,.978 if balance==4 else .943 if balance>=6 else .914,daylight)
 		remember(sun,"shadow_normal_bias",sun.shadow_normal_bias*.82)
 		if shadow_edge!=1. and daylight>0.:
 			remember(sun,"shadow_blur",sun.shadow_blur*lerpf(1.,shadow_edge,daylight))
@@ -141,4 +169,17 @@ func air(settings:Dictionary, inside:float):
 		settings.linear_scatter_rgb=settings.linear_scatter_rgb.lerp(hue,daylight*.56*weight)
 	if settings.has("scatter_energy"):
 		settings.scatter_energy*=1.-.44*low_sun*weight
+	# The CP14 follow lens is perspective. The near ortho volume is
+	# intentionally inactive there. Move the main depth onset behind
+	# the walker's sight line and concentrate scatter in the distance.
+	if plane>0 and perspective and settings.has("fog_begin") and settings.has("fog_end"):
+		var cursor:=clampf(focus_depth,2.,float(settings.fog_end)-4.)
+		var onset:=cursor+(2.15 if plane==1 else .32)
+		var gain2:=weight*(.75+.25*daylight)
+		settings.fog_begin=lerpf(settings.fog_begin,maxf(settings.fog_begin,onset),gain2)
+		settings.volume_density*=1.+(.19 if plane==1 else -.39)*daylight*weight
+		if settings.has("scatter_energy"):
+			settings.scatter_energy*=1.-(.16 if plane==1 else .40)*daylight*weight
+		if settings.has("player_light_weight") and night_light:
+			settings.player_light_weight*=1.-(.60 if plane==1 else .29)*night*weight
 
