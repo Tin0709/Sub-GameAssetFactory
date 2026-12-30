@@ -30,6 +30,7 @@ var shops=preload("shop_light.gd").new()
 var doors=preload("entry_view.gd").new()
 var stairs=preload("occlusion.gd").new()
 var paving_mode:=3
+var contours:=2
 var bank_light:=2
 var sward:=11
 var pigment:=4
@@ -108,6 +109,7 @@ func _ensure():
 	for i in 8:
 		if "cp16-slate-%d"%i in w.args:outcrop=i
 	for i in 3:
+		if "cp16-contours-%d"%i in w.args:contours=i
 		if "cp16-cut-%d"%i in w.args:bank_light=i
 		if "cp16-sand-%d"%i in w.args:strand=i
 		if "cp16-return-%d"%i in w.args:sky_return=i
@@ -204,6 +206,7 @@ func refresh():
 		if mat!=w.street.plan.clay:
 			mat.set_shader_parameter(&"cp16_border",border if active and effects.ground else 0)
 			mat.set_shader_parameter(&"cp16_bank_light",bank_light if active and effects.ground else 0)
+			mat.set_shader_parameter(&"cp16_contours",contours if active and effects.ground else 0)
 			mat.set_shader_parameter(&"cp16_turf_ink",pigment if active and effects.ground else 0)
 			mat.set_shader_parameter(&"cp16_sward",sward if on else 0)
 			mat.set_shader_parameter(&"cp16_veins",outcrop if on else 0)

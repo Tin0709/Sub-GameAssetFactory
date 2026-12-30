@@ -3,6 +3,7 @@ extends RefCounted
 ## seasonal response, bale collisions and near / overview handoff intact.
 const Kit = preload("../cp14/crops_kit.gd")
 const Soy = preload("soy_rows.gd")
+const Stubble = preload("stubble.gd")
 const Berry = preload("berry_rows.gd")
 const FLOWERS = {"berry":Vector2(1.10,1.14), "red":Vector2(.81,.55), "violet":Vector2(.83,.69)}
 var _field
@@ -18,6 +19,7 @@ var _sun_sheet: Texture2D
 var _petal_sheet: ImageTexture
 var _old_hay := false
 var _crop_feet := false
+var _stubble_version := 0
 var _berry_version := 0
 var _clover_version := 0
 var _soy_version := 0
@@ -44,11 +46,14 @@ func bind(w) -> void:
 	_blooms = 0 if "cp16-blooms-0" in w.args else 1 if "cp16-blooms-1" in w.args else 2
 	if _old_heads: _blooms = 0
 	_berry_version = 2 if "cp16-berry-2" in w.args else 1 if "cp16-berry-1" in w.args else 0 if "cp16-berry-0" in w.args else 3
-	if _blooms == 2 or _berry_version:
+	_stubble_version = Stubble.version(w.args)
+	if _blooms == 2 or _berry_version or _stubble_version:
 		var sun: ShaderMaterial = _field.meshes.sun.surface_get_material(0)
 		_sun_sheet = sun.get_shader_parameter(&"corn_sheet")
 		if _sun_sheet: _petal_sheet = _field_print(_sun_sheet)
-		else: _berry_version = 0
+		else:
+			_berry_version = 0
+			_stubble_version = 0
 	_old_hay = "--cp16-hay51" in w.args
 	_crop_feet = "--cp16-old-berry" not in w.args
 	# The pink field on the road is clover (P02), distinct from the dye flowers.
@@ -101,6 +106,7 @@ func _field_print(sheet: Texture2D) -> ImageTexture:
 	ink.clear_mipmaps()
 	if _blooms == 2: _print_petals(ink)
 	if _berry_version: Berry.print_cane(ink,_berry_version)
+	if _stubble_version: Stubble.print_straw(ink,_stubble_version)
 	ink.fix_alpha_edges()
 	ink.generate_mipmaps()
 	return ImageTexture.create_from_image(ink)
@@ -205,7 +211,7 @@ func _prepare() -> void:
 		_original.soy = _field.meshes.soy
 		_plants.soy = Soy.mesh(_original.soy.surface_get_material(0),_soy_version)
 	_original.straw = _field.meshes.straw
-	_plants.straw = _stubble(_original.straw.surface_get_material(0))
+	_plants.straw = Stubble.mesh(_original.straw.surface_get_material(0),_stubble_version) if _stubble_version else _stubble(_original.straw.surface_get_material(0))
 	var feet := {}
 	if not _old_hay:
 		_original.hay = _field.meshes.hay
@@ -228,6 +234,8 @@ func _prepare() -> void:
 			_patches.append([plot,plot.drill,Berry.grow(plot.drill,_field.terrain,_vigour,_berry_version,_crop_feet)])
 		elif not _old_hay and plot.key=="hay":
 			_patches.append([plot,plot.drill,_rake(plot.drill,feet)])
+		elif _stubble_version and plot.key=="straw":
+			_patches.append([plot,plot.drill,Stubble.grow(plot.drill,_field.terrain,_vigour,_stubble_version)])
 		elif plot.key in FLOWERS or plot.key in ["hay", "straw", "fallow"]:
 			_patches.append([plot, plot.drill, _growth(plot.drill,plot.key)])
 		elif not _old_heads and plot.key in ["sun","corn"]:

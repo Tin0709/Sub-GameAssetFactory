@@ -305,6 +305,7 @@ vec2 bank_texel(vec3 pos,vec3 surface_normal){
 #ifdef REFINED_SOIL
 #include "res://scenes/dev/world/cp16/bank_soil.gdshaderinc"
 #include "res://scenes/dev/world/cp16/field_border.gdshaderinc"
+#include "res://scenes/dev/world/cp16/contours.gdshaderinc"
 #endif
 #endif
 #ifdef FORK_FIELD
@@ -2236,6 +2237,8 @@ void fragment(){
        if(bank_softness>0.)NORMAL=normalize(mix(NORMAL,mat3(VIEW_MATRIX)*n,bank_softness));
 #endif
     }
+    if(cp16_contours>0 && relief_gain.z>0. && ledged && !driveway && replace_ground)
+       cp16_contour(ALBEDO,NORMAL,mat3(VIEW_MATRIX),p,n,k,code,recess,lip,footprint);
 #endif
     // The last soil tile replaces the original paint. Some families
     // already applied their AO after replacement. Increase to a target,
