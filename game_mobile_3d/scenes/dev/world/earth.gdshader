@@ -1836,6 +1836,12 @@ void fragment(){
    SPECULAR*=(1.-.92*jetty)*(1.-.65*pool_night);
    ROUGHNESS+=.14*jetty;
 #endif
+#ifdef BRUSH
+   // In a vertical orthographic view all water pixels have parallel rays.
+   // The local specular lobe otherwise follows the camera across still water,
+   // leaving a bright corner per tile. Retain sky return and wave shading.
+   if(cp16_water && PROJECTION_MATRIX[3].w>.5)SPECULAR*=1.-smoothstep(.959,.999,eye.y);
+#endif
  }else{ROUGHNESS=.94;SPECULAR=.08;}
  variation+=lip*(.038+.069*smoothstep(.25,.47,grain+mottled*.38));
  ALBEDO=pow(max(vec3(.02),dye*(1.+variation)),vec3(2.2))*ao;
