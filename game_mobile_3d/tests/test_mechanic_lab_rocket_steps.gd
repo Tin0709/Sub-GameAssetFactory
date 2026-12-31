@@ -20,6 +20,7 @@ func run():
 		await check_height(0.896, false, gap)
 	await check_height(0.448, false, 0.93)
 	await check_height(0.896, false, 1.10)
+	await check_height(0.896, false, 1.26)
 	print("ROCKET_STEPS ", failures)
 	quit(int(not failures.is_empty()))
 
@@ -85,6 +86,10 @@ func check_height(height: float, landing := false, baby_gap := 0.0):
 		rocket.start = base
 		rocket.serial = 100000000 + i
 		rocket.burst(point, [a,a], row.dir, {a:a.global_position})
+	if is_equal_approx(baby_gap, 1.26):
+		await check_baby_turn(rows[4].actor)
+		lab.free()
+		return
 	if is_equal_approx(baby_gap, 1.10):
 		await check_baby_sole(rows[1].actor, rows[1].wall)
 		lab.free()
@@ -133,6 +138,26 @@ func check_height(height: float, landing := false, baby_gap := 0.0):
 		if a._hit_index!=1 or a.health!=0 or not valid_path or row.park<0 or row.penetration>0.01:
 			failures.append([height, a.name, row.gap])
 	lab.free()
+
+func check_baby_turn(a):
+	# Check the actual rotations. A cone correction can rotate the leg
+	# before the solver applies the angular velocity cap.
+	var previous := Quaternion.IDENTITY
+	var peak := 0.0
+	var samples := 0
+	for tick in 44:
+		await physics_frame
+		if not a.ragdoll.running or a._corpse_parked:
+			break
+		var leg: PhysicalBone3D = a.ragdoll.bodies["Leg.R"]
+		var pose := leg.global_basis.get_rotation_quaternion()
+		if samples > 0:
+			peak = maxf(peak, rad_to_deg(previous.angle_to(pose)))
+		previous = pose
+		samples += 1
+	print("BABY_TURN ", samples, " peak_deg=", peak)
+	if samples < 36 or peak >= 90.0 or a.health != 0 or a._hit_index != 1:
+		failures.append(["baby hip rotation", samples, peak])
 
 func check_baby_sole(a, step: StaticBody3D):
 	# A rotating foot can enter stone while its centre stays above the top.
