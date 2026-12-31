@@ -4028,6 +4028,15 @@ func _stabilize_baby_contact_leg_cones() -> void:
 		var parent_frame := core.transform * joint.parent_frame
 		var child_frame := state.transform * joint.child_frame
 		var alignment := parent_frame.basis.x.dot(child_frame.basis.x)
+		# The foot can leave the step while the hip is still opening.
+		# Predict the next swing from the relative angular velocity and
+		# ease the cone only near the anchor tolerance, before it snaps.
+		if blast_wall_recovery and not only_lab_floor and state.get_contact_count() == 0 \
+				and alignment > 0.0 and parent_frame.origin.distance_squared_to(child_frame.origin) > (0.8 * SOURCE_ANCHOR_TOLERANCE) ** 2:
+			var sweep := (core.angular_velocity - state.angular_velocity).dot(parent_frame.basis.x.cross(child_frame.basis.x)) * state.step
+			if sweep < 0.0 and alignment + sweep < BABY_WALL_HIP_APPROACH_COS:
+				_set_source_joint_bias(joint.joint, CONE_OVERSHOOT_BIAS)
+				continue
 		# A blast can drive the chest into a step one tick ahead of the
 		# trailing leg. Soften the open hip only when one more step of
 		# chest travel could exceed the joint tolerance on its own.
