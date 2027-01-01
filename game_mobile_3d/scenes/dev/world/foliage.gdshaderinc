@@ -135,7 +135,7 @@ void vertex(){
  }
 #ifdef TREE_CROWN
  // Retreat around the individual stem in the player view only.
- if(cp16_window>=136 && follow && !IN_SHADOW_PASS && distance(cp16_origin.xyz,hero)<28.){
+ if(cp16_window>=137 && follow && !IN_SHADOW_PASS && distance(cp16_origin.xyz,hero)<28.){
     vec3 root_view=mat3(VIEW_MATRIX)*(cp16_origin.xyz-hero);
     float back=-root_view.y;
     float span=cp16_origin.w;
@@ -156,31 +156,6 @@ void vertex(){
         VERTEX.xz*=1.-.36*leader*ease;
         VERTEX.xz+=heading*VERTEX.y*MODEL_MATRIX[1].y*leader*ease*.59;
         VERTEX.y*=1.-.56*ease;
-    }else if(cp16_window==139){
-        // Keep the silhouette broad in the open; make more room for
-        // neighbouring branches where several crowns overlap.
-        float density=smoothstep(.43,.88,cp16_understory);
-        float leader=smoothstep(.12,1.35,VERTEX.y*MODEL_MATRIX[1].y);
-        float pull=amount*(1.-ratio);
-        float ease=pull*leader;
-        vec3 slide=vec3(INV_VIEW_MATRIX[2].x,0.,INV_VIEW_MATRIX[2].z);
-        vec2 heading=(transpose(mat3(MODEL_MATRIX))*slide).xz/max(.01,dot(MODEL_MATRIX[0].xyz,MODEL_MATRIX[0].xyz));
-        VERTEX.xz*=1.-mix(.31,.56,density)*ease;
-        VERTEX.xz+=heading*VERTEX.y*MODEL_MATRIX[1].y*ease*mix(.74,.54,density);
-        VERTEX.y*=1.-pull*.68;
-    }else if(cp16_window==138){
-        // Anchor the full trunk diameter below the first fork.
-        float height=VERTEX.y*MODEL_MATRIX[1].y;
-        float leader=smoothstep(.15,1.6,height);
-        float reduction=amount*min(.48,1.-ratio);
-        float scale=1.-reduction;
-        VERTEX.y*=scale;
-        VERTEX.xz*=mix(1.,scale,leader);
-        float offset=amount*max(0.,.52-ratio)*height;
-        vec3 slide=vec3(INV_VIEW_MATRIX[2].x,0.,INV_VIEW_MATRIX[2].z);
-        VERTEX.xz+=(transpose(mat3(MODEL_MATRIX))*slide).xz*offset/max(.01,dot(MODEL_MATRIX[0].xyz,MODEL_MATRIX[0].xyz));
-    }else if(cp16_window==136){
-        VERTEX*=mix(1.,ratio,amount);
     }else{
         float shift=VERTEX.y*MODEL_MATRIX[1].y*(1.-ratio)*amount;
         vec3 bend=INV_VIEW_MATRIX[2].xyz;
