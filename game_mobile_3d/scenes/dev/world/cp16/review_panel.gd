@@ -177,7 +177,7 @@ func setup(review):
 	debug.item_selected.connect(func(i):
 		review.debug=i
 		review.choose(review.quality,review.landscape))
-	moss=item(bottom,Button.new())
+	moss=item(bottom,CheckBox.new())
 	moss.text="Rêu bậc"
 	moss.tooltip_text="So sánh màu cỏ, rêu và đất ở bậc nửa mét và một mét. Thử tại C03, F19 và P03."
 	moss.toggle_mode=true
