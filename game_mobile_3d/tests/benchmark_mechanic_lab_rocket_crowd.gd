@@ -19,6 +19,15 @@ const COUNT := 100
 ## --batch-audit requires Mobile, fixed 30 FPS, -- 0.98 --fixtures --md2.
 ## --contact-audit checks the whole pursuit at 960x540 Mobile, fixed 60 FPS, -- 0.98 --zoom-out.
 ## --mixed-audit checks alternating one/two-tick draws with the same setup at fixed 40 FPS.
+## --screen-motion tracks visible roots, including survivors, through pursuit.
+## Mobile, spacing 0.98, --zoom-in or --zoom-out, fixed 30/40/60 FPS.
+var screen_motion := false
+var screen_history := {}
+var screen_samples := [0, 0]
+var screen_peak := [0.0, 0.0]
+var screen_pairs := [0, 0]
+var screen_reversals := [0, 0]
+var screen_actors := [{}, {}]
 var batch_draws := 0
 var last_draw_tick := -1
 var single_draws := 0
@@ -223,7 +232,8 @@ func run() -> void:
 		actors.append(actor)
 		actor._play_loop(actor.IDLE)
 		actor.investigate_shot(base, Engine.get_physics_frames())
-	var pursuit := contact_audit or mixed_audit or args.has("--pursuit")
+	screen_motion = args.has("--screen-motion")
+	var pursuit := screen_motion or contact_audit or mixed_audit or args.has("--pursuit")
 	var timed := args.has("--timing")
 	var measure := args.has("--render-cost")
 	var viewport := root.get_viewport_rid()
@@ -256,7 +266,7 @@ func run() -> void:
 	var min_labels := COUNT
 	var saw_far_boost := false
 	var oversized := false
-	var check_draw := audit_shift and DisplayServer.get_name() != "headless"
+	var check_draw := (screen_motion or audit_shift) and DisplayServer.get_name() != "headless"
 	if check_draw:
 		RenderingServer.frame_post_draw.connect(check_peer_draw)
 	var tick := 0
@@ -372,6 +382,16 @@ func run() -> void:
 		print("DRAW_MOTION ", JSON.stringify({"reversals": draw_reversals, "pairs": draw_pairs,
 			"retrace_m": draw_retrace, "variation_m": draw_variation}))
 		passed = passed and draw_retrace[1] <= draw_retrace[0] + 0.0001
+	if screen_motion:
+		# Single turns include legitimate detours. Repeated, pixel-sized
+		# reversals on consecutive draws are the jitter regression signal.
+		print("SCREEN_MOTION ", JSON.stringify({"viewport": [root.size.x, root.size.y],
+			"groups": ["unhit", "survivors"], "actors": [screen_actors[0].size(), screen_actors[1].size()],
+			"samples": screen_samples, "peak_px": screen_peak, "reversals_px1": screen_reversals,
+			"pairs_px1": screen_pairs}))
+		passed = passed and check_draw and (zoom_in or zoom_out) and not fragile and hits > dead \
+			and screen_actors[1].size() == hits - dead and screen_samples.min() > 0 \
+			and screen_pairs.max() == 0 and screen_peak[1] < 1.0
 	if args.has("--batch-audit"):
 		print("BATCH_AUDIT ", [batch_draws, rendered_offsets, redundant_offsets])
 		passed = passed and check_draw and batch_draws >= 35 and double_draws >= 34 \
@@ -404,6 +424,36 @@ func run() -> void:
 	quit(0 if passed else 1)
 
 # Diagnostic readback, excluded from normal render-cost runs.
+# Use the current camera for all three points so zoom and camera shake
+# do not count as crowd motion. Measure the root, not skeletal animation.
+func sample_screen_motion(actor, view: Camera3D) -> void:
+	if not actor._mesh.is_visible_in_tree() or not view.is_position_in_frustum(actor.combat_center()):
+		screen_history.erase(actor)
+		return
+	var point: Vector3 = actor.get_global_transform_interpolated().origin if actor._mesh.is_physics_interpolated_and_enabled() else actor.global_position
+	var shift = actor._mesh.get_instance_shader_parameter(&"ledge_shift")
+	if shift is Vector2:
+		point += Vector3(shift.x, 0.0, shift.y)
+	var group := int(actor._hit_index > 0)
+	var history: Array = screen_history.get(actor, [])
+	if history.is_empty() or history[0] != group:
+		screen_history[actor] = [group, point, point, false, false]
+		return
+	var large := false
+	if history[4]:
+		var middle := view.unproject_position(history[1])
+		var prior := middle - view.unproject_position(history[2])
+		var step := view.unproject_position(point) - middle
+		screen_samples[group] += 1
+		screen_actors[group][actor] = true
+		if step.dot(prior) < -0.7 * step.length() * prior.length():
+			var retrace := minf(step.length(), prior.length())
+			screen_peak[group] = maxf(screen_peak[group], retrace)
+			large = retrace >= 1.0
+			screen_reversals[group] += int(large)
+			screen_pairs[group] += int(large and history[3])
+	screen_history[actor] = [group, point, history[1], large, true]
+
 func check_peer_draw() -> void:
 	if draw_started:
 		# Count real draw intervals independently of the chosen filter.
@@ -412,7 +462,10 @@ func check_peer_draw() -> void:
 		double_draws += int(draw_tick - last_draw_tick == 2)
 		last_draw_tick = draw_tick
 		batch_draws += int(actors[0].get_parent().batched_crowd_step)
+	var view := root.get_camera_3d() if screen_motion and draw_started else null
 	for actor in actors:
+		if view != null and actor.health > 0:
+			sample_screen_motion(actor, view)
 		if actor.health <= 0 or actor._hit_index > 0:
 			continue
 		var shift = actor._mesh.get_instance_shader_parameter(&"ledge_shift")
