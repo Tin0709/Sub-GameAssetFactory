@@ -118,7 +118,7 @@ bool behind_plant(vec3 delta,mat3 camera_axes,vec2 pixel,float reveal_weight,flo
     // Anchor both axes to the walker so a camera pan cannot re-roll
     // the shared coverage pattern across overlapping crowns.
 #ifdef YARD_CROWN
-    if(cp16_window==149)return coverage>cp16_leaf_rank((camera_axes*(yard_walker.xyz+delta)).xy);
+    if(cp16_window==149 || cp16_window==168)return coverage>cp16_leaf_rank((camera_axes*(yard_walker.xyz+delta)).xy);
 #endif
     return coverage>leaf_screen(pixel);
 }
@@ -261,8 +261,28 @@ bool behind_crown(vec3 site,vec3 hero_at,mat3 camera_axes,vec2 pixel,float stren
                 float ribbon=1.-smoothstep(-.12,.14,band*1.88);
                 coverage=mix(coverage,max(opening,ribbon*smoothstep(.408,.50,site.y-root.y)),canopy);
             }
+            // In a closed stand widen the projected path, keeping the root
+            // and the shadow caster. Use the same edge on bark and leaves;
+            // isolated trees keep the original cluster opening.
+            if(cp16_window==168 && cp16_understory>.24 && coverage<1.){
+                float scale_m=smoothstep(2.8,7.4,tree_height);
+                float width_m=1.06+.53*scale_m+.97*canopy;
+                float below_m=.87+scale_m*.52+.70*canopy;
+                float rise_m=1.44+.57*scale_m+1.42*canopy;
+                float near_front=clamp(-q.y,0.,4.);
+                float fray=.28*(cp16_cluster(floor(anchor*vec2(1.62,1.94)))-.5)+.13*(glare-.5);
+                float aperture=length(vec2(q.x/(width_m+.21*near_front),q.y/(q.y>0.?rise_m:below_m)));
+                float horiz=abs(q.x)/(width_m+.25*near_front);
+                float apron=max(horiz+.17*max(0.,-q.y-1.),max(q.y/rise_m,-q.y/(below_m+1.14)));
+                float contact=site.y-root.y;
+                float branch=bark?smoothstep(.85,2.14,contact):0.;
+                float cut=1.-smoothstep(.75,1.03,min(aperture,apron)+fray-.13*branch);
+                float woods=smoothstep(.24,.76,cp16_understory);
+                float above_root=smoothstep(.43,.61,contact);
+                coverage=max(coverage,woods*cut*above_root*smoothstep(.08,.35,foot.z));
+            }
             float roll=coverage*front;
-            if(cp16_window==149 && roll>0. && roll<1.)return roll>cp16_leaf_rank(anchor);
+            if((cp16_window==149 || cp16_window==168) && roll>0. && roll<1.)return roll>cp16_leaf_rank(anchor);
             return roll>=1. || (roll>0. && roll>leaf_screen(pixel));
         }
         float branch_pass;
