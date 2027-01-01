@@ -3,6 +3,7 @@ extends PanelContainer
 ## experiment running. All comparisons use the live camera and clock.
 var owner_review
 var option: OptionButton
+var lamp_choice:OptionButton
 var moon_choice:OptionButton
 var sky_choice:OptionButton
 var tree_choice:OptionButton
@@ -149,6 +150,13 @@ func setup(review):
 		b.text=FLAGS[id]
 		b.button_pressed=review.effects[id] if id in review.effects else review.light.get(id)
 		b.toggled.connect(_flag.bind(id))
+	lamp_choice=item(switches,OptionButton.new())
+	for label in ["Đèn Jade · Gốc","Đèn Jade · Dịu","Đèn Jade · Gọn"]:
+		lamp_choice.add_item(label)
+	lamp_choice.tooltip_text="Độ lan và màu đèn khi trời tối. Giữ bán kính của bản đồ."
+	lamp_choice.item_selected.connect(func(i:int):
+		review.light.lamp_profile=i
+		review.choose(review.quality,review.landscape))
 	var bottom=item(v,HBoxContainer.new())
 	debug=item(bottom,OptionButton.new())
 	debug.fit_to_longest_item=false
@@ -194,5 +202,7 @@ func refresh():
 	sky_choice.disabled=review.quality<2 or not review.light.direct
 	for i in 4:matrix_buttons[i].set_pressed_no_signal(review.quality>0 and i==slot)
 	for b in switches.get_children():b.disabled=review.quality<2
+	lamp_choice.select(review.light.lamp_profile)
+	lamp_choice.disabled=review.quality<2 or not review.light.night_light
 	debug.disabled=review.quality<2
 	debug.select(review.debug)

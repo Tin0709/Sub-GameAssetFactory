@@ -20,6 +20,10 @@ var balance:=0
 # Keep the clock's daylight curve identical across all night choices.
 const NIGHT_FILL := [Vector3(.86,.97,1.28),Vector3(1.47,1.08,.83),Vector3(1.18,.99,.69)]
 var night_fill:=0
+# Attenuation, relative energy, amber mix, shadow opacity. Leave range
+# to the host, which also derives water reflection extent from it.
+const LAMP_PROFILES := [Vector4(.2,1.,0.,.36),Vector4(.88,1.22,.33,.56),Vector4(1.46,1.74,.21,.54)]
+var lamp_profile:=0
 var plane:=0
 var perspective:=false
 var daylight := 0.
@@ -142,10 +146,15 @@ func apply(minutes: float, sun: DirectionalLight3D, sky: ShaderMaterial, guide: 
 		if shadow_edge!=1. and daylight>0.:
 			remember(sun,"shadow_blur",sun.shadow_blur*lerpf(1.,shadow_edge,daylight))
 	if night_light and guide and guide.visible:
-		remember(guide,"shadow_opacity",minf(.36,guide.shadow_opacity))
-		remember(guide,"omni_attenuation",maxf(.2,guide.omni_attenuation))
-		remember(guide,"light_color",guide.light_color.lerp(Color("ffc887"),.32*night))
-		remember(guide,"light_energy",guide.light_energy*.85)
+		var profile:Vector4=LAMP_PROFILES[lamp_profile]
+		var opacity:=minf(.36,guide.shadow_opacity)
+		var falloff:=maxf(.2,guide.omni_attenuation)
+		var tint:=guide.light_color.lerp(Color("ffc887"),.32*night)
+		var blend:=night if lamp_profile>0 else 0.
+		remember(guide,"shadow_opacity",lerpf(opacity,profile.w,blend))
+		remember(guide,"omni_attenuation",lerpf(falloff,profile.x,blend))
+		remember(guide,"light_color",tint.lerp(Color("ffa985"),profile.z*blend))
+		remember(guide,"light_energy",guide.light_energy*.85*lerpf(1.,profile.y,blend))
 
 func air(settings:Dictionary, inside:float):
 	if not fog:

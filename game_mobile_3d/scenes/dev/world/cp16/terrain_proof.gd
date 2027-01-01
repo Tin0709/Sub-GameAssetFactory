@@ -51,7 +51,7 @@ static func queue_switch(review,trial:int,preset:int,scenery:bool) -> void:
 	var loc=Vector2(actor.position.x,actor.position.z)
 	var view=Vector3(world.street.orbit,world.street.pitch,world.street.zoom)
 	var toggles={}
-	for id in ["vegetation","direct","shadows","atmosphere","fog","night_light","bloom","exposure","grade","balance","night_fill"]:
+	for id in ["vegetation","direct","shadows","atmosphere","fog","night_light","bloom","exposure","grade","balance","night_fill","lamp_profile"]:
 		toggles[id]=review.light.get(id)
 	tree.set_meta(RESTORE,{"loc":loc,"view":view,"fixed":world.street.fixed_jade,
 		"speed":world.speed_slider.value,"ui":world.get_node("Interface").visible,
