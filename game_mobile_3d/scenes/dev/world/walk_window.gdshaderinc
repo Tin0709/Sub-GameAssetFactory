@@ -281,6 +281,16 @@ bool behind_crown(vec3 site,vec3 hero_at,mat3 camera_axes,vec2 pixel,float stren
                 float above_root=smoothstep(.43,.61,contact);
                 coverage=max(coverage,woods*cut*above_root*smoothstep(.08,.35,foot.z));
             }
+            // Preserve the standing trunk beyond the walker. As its root
+            // enters the foreground, clear the tip before the lower stem.
+            // Never restore wood over the player's projected silhouette.
+            if(cp16_window==168 && bark && cp16_understory>.24){
+                float core_keep=1.-smoothstep(.39,.75,limb);
+                float tip=clamp((site.y-root.y-.43)/max(1.,tree_height-.43),0.,1.);
+                float retreat=back-.16*min(abs(drift),2.);
+                float reveal=smoothstep(-.27,.34,retreat-.62+1.15*tip);
+                coverage*=mix(1.,mix(core_keep,1.,reveal),smoothstep(.24,.76,cp16_understory));
+            }
             float roll=coverage*front;
             if((cp16_window==149 || cp16_window==168) && roll>0. && roll<1.)return roll>cp16_leaf_rank(anchor);
             return roll>=1. || (roll>0. && roll>leaf_screen(pixel));
