@@ -235,11 +235,23 @@ func check_baby_rest(rows: Array, gap: float, floor_y: float):
 	var saw_contact := false
 	var settled_pose := false
 	var inverted_ticks := 0
+	var pinned_turn := 0.0
+	var previous := Quaternion.IDENTITY
+	var samples := 0
 	for tick in 240:
 		await physics_frame
 		# The higher shot rolls onto the crown. Check the visible interval
 		# separately from the extended lifetime used to verify final rest.
 		if headstand and tick < 72:
+			# Another blast pins the left foot against the riser while the torso rolls away.
+			var pinned = rows[5].actor
+			if pinned.ragdoll.running and not pinned._corpse_parked:
+				var leg: PhysicalBone3D = pinned.ragdoll.bodies["Leg.L"]
+				var current := leg.global_basis.get_rotation_quaternion()
+				if samples > 0:
+					pinned_turn = maxf(pinned_turn, rad_to_deg(previous.angle_to(current)))
+				previous = current
+				samples += 1
 			var higher = rows[0].actor
 			if higher.ragdoll.running and not higher._corpse_parked:
 				var support: Dictionary = higher.ragdoll.contact_motion()
@@ -261,6 +273,10 @@ func check_baby_rest(rows: Array, gap: float, floor_y: float):
 		else:
 			saw_contact = saw_contact or (m.leg_supported and axis > 0.7 and chest > 0.4)
 			settled_pose = chest < 0.35 and m.core_supports > 0
+	if headstand:
+		print("BABY_PINNED samples=", samples, " turn_deg=", pinned_turn)
+		if samples < 30 or pinned_turn > 35.0:
+			failures.append(["baby pinned leg snap", samples, pinned_turn])
 	if headstand and (inverted_ticks == 0 or inverted_ticks > 33):
 		failures.append(["baby head support exceeds 0.55 s or missing", inverted_ticks])
 	if not saw_contact or not settled_pose or not a._corpse_parked or a._hit_index != 1 or a.health != 0:
