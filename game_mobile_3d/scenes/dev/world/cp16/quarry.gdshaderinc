@@ -243,7 +243,7 @@ vec3 quarry_finish(vec3 base,vec3 point,vec3 face,bool rock,float detail,float l
         if(cp16_veins>=8 && face.y>.96){
             cp16_cut_dry=smoothstep(.48,.86,site)*smoothstep(-1.38,.42,cell.y);
             vec2 cp16_cut_spread=vec2(1.93+.67*bed,.76+.32*facet);
-            if(cp16_veins==9){
+            if(cp16_veins>=9){
                 // Retain the cool foot at the base of a wall or a boulder.
                 // Dust collects on high exposed shelves, less in damp hollows.
                 float dry_shelf=smoothstep(3.5,10.,cell.y-.32*bed);
@@ -259,7 +259,7 @@ vec3 quarry_finish(vec3 base,vec3 point,vec3 face,bool rock,float detail,float l
             // treads. An isolated outcrop still shows its blue core.
             float cp16_cut_fines=1.31*bar+.20+.81*bed+.26*facet+.052*grain*detail;
             float cp16_cut_settle=smoothstep(.025,.78,cp16_cut_fines);
-            if(cp16_veins==9)cp16_cut_settle=mix(drift,cp16_cut_settle,.59);
+            if(cp16_veins>=9)cp16_cut_settle=mix(drift,cp16_cut_settle,.59);
             drift=mix(drift,cp16_cut_settle,cp16_cut_dry);
         }
         if(wall)drift*=.46;
@@ -317,6 +317,29 @@ vec3 quarry_finish(vec3 base,vec3 point,vec3 face,bool rock,float detail,float l
         shale*=1.+.07*lip-.21*recess-.19*wet;
         if(wall)shale*=.88-.16*smoothstep(.65,1.,drop);
         stone=mix(stone,shale,soft_slate?.61:.89);
+    }
+    if(cp16_veins>=10 && site>0. && cell.y>-.7){
+        // Iron-rich beds run through both the face and the apron.
+        // The same broken stratum crosses material and tile boundaries.
+        float spine=.087*q.x+.14*q.y-.37*cell.y+.78*bed+.14*facet;
+        float bedding=abs(fract(spine)-.5);
+        float group=smoothstep(-.25,.08,bed+.47*facet+.08*flake);
+        float ash=1.-smoothstep(.095,.31,bedding+.11*facet);
+        float seam_mask=smoothstep(-.35,.14,facet+.56*bed)*ash;
+        float grade=smoothstep(-.13,.26,bed-.54*facet+.1*flake);
+        vec3 dark=vec3(.087,.093,.11);
+        vec3 ochre=vec3(.34,.181,.096);
+        vec3 shale_mass=mix(dark,vec3(.246,.232,.217),group);
+        shale_mass=mix(shale_mass,ochre,grade*.70);
+        shale_mass*=1.+.36*breaks-.23*seam_mask+.21*quartz;
+        float wall_mix=wall?.69:.29;
+        float pigment=(wall_mix+.28*seam_mask+.21*grade)*(1.-.34*drift);
+        if(cp16_veins>=11){
+            float moss_bed=smoothstep(.10,.31,.61*bed+.52*facet+.13*flake+.09*recess);
+            shale_mass=mix(shale_mass,vec3(.118,.137,.047)*(1.+.43*breaks),.89*moss_bed);
+            pigment+=.31*moss_bed+.16;
+        }
+        stone=mix(stone,shale_mass*(1.-.16*recess+.055*lip),clamp(pigment,0.,.95)*site*smoothstep(-.7,.4,cell.y));
     }
     vec3 finish=mix(base,stone,weight*.91);
     if(exposed>0.)

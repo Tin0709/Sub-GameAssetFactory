@@ -13,6 +13,8 @@ var _light:=false
 var _mineral:=false
 var _contact:=true
 var _chips:=false
+var _shelves:=false
+var _regrowth:=0
 var _pages:={}
 var _center:=UNSET
 var _layer:=-1
@@ -26,6 +28,9 @@ func setup(terrain,args)->void:
 	_mineral="--cp16-moss-ledges" not in args
 	_contact="--cp16-no-ledge-contact" not in args
 	_chips="cp16-chips" in args
+	for i in range(12,16):
+		if "cp16-slate-%d"%i in args:_regrowth=i-11
+	_shelves="cp16-slate-11" in args or _regrowth>0
 	_field.frequency=.158
 	_field.seed=493
 	_field.noise_type=FastNoiseLite.TYPE_SIMPLEX_SMOOTH
@@ -130,6 +135,7 @@ func _sand_band(marks:Dictionary,i:int,wall:int,cell:Vector2i,across:int)->int:
 func _assemble(key:Vector2i,cut:Rect2i)->Array:
 	var owner:Node3D=_terrain.near[key]
 	var rows:Array[Transform3D]=[]
+	var shrubs:Array[Transform3D]=[]
 	var colors:=PackedColorArray()
 	var pads:=PackedVector4Array()
 	if not cut.has_area():return [owner,null,pads]
@@ -181,6 +187,10 @@ func _assemble(key:Vector2i,cut:Rect2i)->Array:
 			var pocket:=_field.get_noise_2d(x+.29*z,z-.27*y)
 			var force:=pocket+.17*minf(1.,rise-.5)+.16*(float(bits&255)/168.-.5)
 			var threshold:=(.47 if _light else .34) if _mineral else (.237 if _light else .125)
+			var shelf:=_shelves and key.x>0 and y>=0. and rise>=.5 and is_nan(_terrain.water_height[i])
+			if shelf:
+				# Eroding shelves collect rubble in pockets along the scarp.
+				threshold=.09 if rise>.5 else .19
 			if chip==0 and force<threshold:continue
 			var edge:=Vector2(x+.5,z+.5)
 			var side:Vector2=DIRECTIONS[wall]
@@ -214,7 +224,28 @@ func _assemble(key:Vector2i,cut:Rect2i)->Array:
 					height*=.69
 					span*=.79
 				offset=(.5-.464*length)*(.96 if bits&0x20 else -.96)
+			if shelf and chip==0:
+				length=maxf(length,.84)
+				span=1.16+.23*float((bits>>13)&15)/15.
+				height=minf(1.44,1.+.58*force)
+				offset=clampf(offset,-.5+.46*length,.5-.46*length)
 			var p:=edge+side*(.5-.307*span)+along*offset
+			if shelf and _regrowth and force>.21:
+				# Fracture pockets retain moisture on the high side of a tread.
+				# Restrict growth to the host tile, off the road and wet line.
+				var patch:=_field.get_noise_2d(.33*x+12.,.5*z-9.)
+				var limit:=.15 if _regrowth==1 else -.08
+				if _regrowth>=3:limit=.035
+				if patch+.28*force>limit and elevation[i-step[wall]]<=y and (bits&31)<23:
+					var scale:=clampf(.49+.71*patch+.34*force,.38,.95)
+					var point:=edge+side*.075+along*clampf(offset,-.1,.1)
+					var turn:=Basis(Vector3.UP,(bits&3)*PI*.5)
+					if _regrowth>=3:
+						scale=clampf(.66+.7*patch+.35*force,.58,1.08)
+						point=edge-side*.19+along*.13
+						if _regrowth==4:scale*=1.18
+						pads.append(Vector4(point.x,point.y,.26*scale,.24*scale))
+					shrubs.append(Transform3D(turn.scaled(Vector3.ONE*scale),Vector3(point.x,y-.025,point.y)))
 			var basis:=Basis(Vector3.UP,(wall+2)*PI*.5).scaled_local(Vector3(length,height,span))
 			var tr:=Transform3D(basis,Vector3(p.x,y,p.y))
 			rows.append(tr)
@@ -241,6 +272,9 @@ func _assemble(key:Vector2i,cut:Rect2i)->Array:
 	node.multimesh=mm
 	node.visible=_terrain.nature_layer==0
 	owner.add_child(node)
+	if not shrubs.is_empty():
+		var kind:=5 if _regrowth==4 else 1 if _regrowth==3 else 11
+		_terrain.flora.plant(node,{kind:shrubs})
 	return [owner,node,pads]
 
 func _update_feet(soil,near:Rect2i)->void:
