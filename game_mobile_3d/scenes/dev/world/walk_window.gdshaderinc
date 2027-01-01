@@ -49,6 +49,20 @@ const float walk_base=-2.6;
 #else
 const float walk_base=.58;
 #endif
+// Resolve a whole cluster in the same frame of reference as the tree.
+// Never called in a shadow pass. Tree sizes and view depth are metres.
+uniform int cp16_window=0;
+uniform float cp16_understory=0.;
+float cp16_cluster(vec2 cell){
+    vec3 t=fract(cell.xyx*vec3(.1031,.1030,.0973));
+    t+=dot(t,t.yzx+33.33);
+    return fract((t.x+t.y)*t.z);
+}
+float cp16_leaf_rank(vec2 projected){
+    float block=cp16_cluster(floor(projected*16.));
+    float tuft=cp16_cluster(floor(projected*5.));
+    return .25+.23*block+.27*tuft;
+}
 bool behind_plant(vec3 delta,mat3 camera_axes,vec2 pixel,float reveal_weight,float radius_scale){
     vec3 gap=camera_axes*delta;
 #if defined(WALK_TREE) || defined(TREE_CROWN)
@@ -103,16 +117,10 @@ bool behind_plant(vec3 delta,mat3 camera_axes,vec2 pixel,float reveal_weight,flo
     if(coverage>=1.)return true;
     // Anchor both axes to the walker so a camera pan cannot re-roll
     // the shared coverage pattern across overlapping crowns.
+#ifdef YARD_CROWN
+    if(cp16_window==149)return coverage>cp16_leaf_rank((camera_axes*(yard_walker.xyz+delta)).xy);
+#endif
     return coverage>leaf_screen(pixel);
-}
-// Resolve a whole cluster in the same frame of reference as the tree.
-// Never called in a shadow pass. Tree sizes and view depth are metres.
-uniform int cp16_window=0;
-uniform float cp16_understory=0.;
-float cp16_cluster(vec2 cell){
-    vec3 t=fract(cell.xyx*vec3(.1031,.1030,.0973));
-    t+=dot(t,t.yzx+33.33);
-    return fract((t.x+t.y)*t.z);
 }
 // The player silhouette is the only fully transparent core. Tree crowns
 // closer to the screen get an opening towards the ground. Keep the
@@ -254,15 +262,7 @@ bool behind_crown(vec3 site,vec3 hero_at,mat3 camera_axes,vec2 pixel,float stren
                 coverage=mix(coverage,max(opening,ribbon*smoothstep(.408,.50,site.y-root.y)),canopy);
             }
             float roll=coverage*front;
-            if(cp16_window>=147 && roll>0. && roll<1.){
-                // Anchor foliage cutouts to the same projected world texels
-                // across overlapping shells. The shadow pass is unchanged.
-                float block=cp16_cluster(floor(anchor*16.));
-                if(cp16_window==147)return roll>.24+.52*block;
-                if(cp16_window==148)return roll>.51;
-                float tuft=cp16_cluster(floor(anchor*5.));
-                return roll>.25+.23*block+.27*tuft;
-            }
+            if(cp16_window==149 && roll>0. && roll<1.)return roll>cp16_leaf_rank(anchor);
             return roll>=1. || (roll>0. && roll>leaf_screen(pixel));
         }
         float branch_pass;

@@ -136,7 +136,7 @@ func _ensure():
 	veil.bind(w,crown._materials)
 	shelter.bind(w,stands.stems)
 	light.shadow_edge=.65 if "cp16-soft-edge" not in w.args else 1.
-	for i in [0,74,85,92,97,98,99,106,107,129,130,137,140]:
+	for i in [0,74,85,92,97,98,99,106,107,129,130,137,140,149]:
 		if "cp16-window-%d"%i in w.args:crown.variant=i
 	for choice in [3,4,5,6,7,8,9]:
 		if "cp16-sand-%d"%choice in w.args:strand=choice

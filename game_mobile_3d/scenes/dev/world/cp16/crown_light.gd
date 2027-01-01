@@ -11,6 +11,8 @@ func bind(w) -> void:
 	clear()
 	for option in [0,1,2,3,4,5]:
 		if "cp16-spray-%d"%option in w.args:spray=option
+	if w.compact and w.street.plan.get("garden_surfaces") is Dictionary:
+		_garden=w.street.plan.garden_surfaces
 	var grove = w.valley.flora
 	_materials.append(grove.canopy_mat)
 	if grove.viewer:
@@ -28,12 +30,15 @@ func set_enabled(enabled: bool, daylight := 1.) -> void:
 	for material in _materials:
 		material.set_shader_parameter(&"cp16_sun", amount)
 
+var _garden:Dictionary={}
 var _mode:=0
 var variant:=130
 func window(on:bool):
 	var mode:=variant if on else 0
 	if _mode==mode:return
 	_mode=mode
+	for key in ["bark","canopy","crown_tips"]:
+		if _garden.has(key):_garden[key].set_shader_parameter(&"cp16_window",mode)
 	for mat in _materials:mat.set_shader_parameter("cp16_window",mode)
 
 # Estimate forest depth using the local terrain survey, not the capture
@@ -81,6 +86,7 @@ func clear() -> void:
 	_last_point=Vector2i(1000000,0)
 	_sent=-1.
 	window(false)
+	_garden={}
 	set_enabled(false)
 	if _mask:
 		for material in _materials:
