@@ -254,6 +254,15 @@ bool behind_crown(vec3 site,vec3 hero_at,mat3 camera_axes,vec2 pixel,float stren
                 coverage=mix(coverage,max(opening,ribbon*smoothstep(.408,.50,site.y-root.y)),canopy);
             }
             float roll=coverage*front;
+            if(cp16_window>=147 && roll>0. && roll<1.){
+                // Anchor foliage cutouts to the same projected world texels
+                // across overlapping shells. The shadow pass is unchanged.
+                float block=cp16_cluster(floor(anchor*16.));
+                if(cp16_window==147)return roll>.24+.52*block;
+                if(cp16_window==148)return roll>.51;
+                float tuft=cp16_cluster(floor(anchor*5.));
+                return roll>.25+.23*block+.27*tuft;
+            }
             return roll>=1. || (roll>0. && roll>leaf_screen(pixel));
         }
         float branch_pass;

@@ -164,7 +164,7 @@ void vertex(){
  }
 #ifdef TREE_CROWN
  // Retreat around the individual stem in the player view only.
- if(cp16_window>=137 && follow && !IN_SHADOW_PASS && distance(cp16_origin.xyz,hero)<28.){
+ if(cp16_window>=137 && cp16_window<=140 && follow && !IN_SHADOW_PASS && distance(cp16_origin.xyz,hero)<28.){
     vec3 root_view=mat3(VIEW_MATRIX)*(cp16_origin.xyz-hero);
     float back=-root_view.y;
     float span=cp16_origin.w;
