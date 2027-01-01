@@ -58,8 +58,34 @@ static func capture(plan, first: int) -> void:
 				tone.a = float(role if study else 235)/255.
 				edits.append([slot,i/2,ink,tone,t])
 		slot += 1
-	if study>=4:_seal(edits,yards)
+	if study>=4:
+		_seal(edits,yards)
+		if plan.settlement: _seal_carports(edits,plan.settlement.at)
 	plan.set_meta(SLOT,edits)
+
+# The Homestead carport is building geometry, absent from StreetKit.
+# Its 3.58 m apron ends at local z=11.08 on the 6 cm house plinth.
+# Suppress the gravel shader's worn end only where the whole driveway
+# mouth meets this apron. Keep both shoulders and the street end intact.
+static func _seal_carports(edits: Array, lots: Dictionary) -> void:
+	const WIDTH := 3.58
+	const SILL := 11.08
+	for house in lots.values():
+		if not ("spec" in house and "width" in house): continue
+		if not house.spec is Array or house.spec.size()<8 or house.spec[7]!="car": continue
+		var frame: Transform3D = house.transform
+		var center := Vector3(house.width+WIDTH*.5,.005,SILL)
+		for edit: Array in edits:
+			var ink: Color = edit[3]
+			if ink.a8!=230: continue
+			var drive: Transform3D = edit[4]
+			if frame.basis.z.dot(drive.basis.z.normalized())<.99999: continue
+			var mouth := drive*Vector3(0.,.5,-.5)
+			var delta := frame.inverse()*mouth-center
+			if absf(delta.y)>.06 or delta.z<-.1 or delta.z>.001: continue
+			if absf(delta.x)+absf(drive.basis.x.length()-WIDTH)*.5>.05: continue
+			ink.g8 |= 1 # local -Z, same encoding as _seal
+			edit[3]=ink
 
 # Four local edge flags survive batching in the two low bits of r and g.
 # Ignore paint strips and shadows. Only a paved neighbour on the same
