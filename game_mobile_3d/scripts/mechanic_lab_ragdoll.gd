@@ -5046,20 +5046,63 @@ func _recover_baby_blast_limbs() -> void:
 			normal = n
 			closing_speed = speed
 			turn_limit = BABY_BLAST_MAX_FOOT_TURN if free_foot else BABY_BLAST_MAX_LIMB_TURN
-		if normal == Vector3.ZERO:
-			continue
-		# Pivot the rigid block at its original joint. Limit travel at the
-		# tip (twice the lever) and reject turns that worsen the overlap.
-		var lever := pose.origin - pivot
-		var axis := lever.cross(normal)
-		if axis.length_squared() < joint.half_size.x * joint.half_size.x:
-			continue
-		var travel := minf(depth - TERRAIN_RESIDUAL_OVERLAP, closing_speed * state.step)
-		var turn := Basis(axis.normalized(), minf(turn_limit, travel / (2.0 * axis.length())))
-		var attempt := Transform3D(turn * pose.basis, pivot + turn * lever)
-		var residual := _deepest_contact(_terrain_contacts_at(joint.body, state.get_space_state(), attempt))
+		if normal != Vector3.ZERO:
+			points = _try_baby_limb_turn(joint, state, pivot, normal, depth, closing_speed, turn_limit, points)
+		if leg:
+			_recover_deep_leg(joint, state, pivot, points, floor_y)
+
+func _try_baby_limb_turn(joint: PhysicalPart, state: PhysicsDirectBodyState3D,
+		pivot: Vector3, normal: Vector3, depth: float, closing_speed: float,
+		turn_limit: float, points: Array[Vector3]) -> Array[Vector3]:
+	var pose := state.transform
+	# Pivot the rigid block at its original joint. Limit travel at the
+	# tip (twice the lever) and reject turns that worsen the overlap.
+	var lever := pose.origin - pivot
+	var axis := lever.cross(normal)
+	if axis.length_squared() < joint.half_size.x * joint.half_size.x:
+		return points
+	var travel := minf(depth - TERRAIN_RESIDUAL_OVERLAP, closing_speed * state.step)
+	var turn := Basis(axis.normalized(), minf(turn_limit, travel / (2.0 * axis.length())))
+	var attempt := Transform3D(turn * pose.basis, pivot + turn * lever)
+	var candidate := _terrain_contacts_at(joint.body, state.get_space_state(), attempt)
+	if _deepest_contact(candidate) < depth - PROJECTION_COLLISION_MARGIN:
+		state.transform = attempt
+		return candidate
+	return points
+
+func _recover_deep_leg(joint: PhysicalPart, state: PhysicsDirectBodyState3D, pivot: Vector3, points: Array[Vector3], floor_y: float) -> void:
+	# Resolve only the deep overlap left by the regular pivot. Close existing
+	# hip separation along the contact normal without pushing the chest.
+	var depth := TERRAIN_DEEP_RESIDUAL
+	var normal := Vector3.ZERO
+	var point := Vector3.ZERO
+	for i in range(0, points.size(), 2):
+		var offset := points[i + 1] - points[i]
+		if points[i + 1].y > floor_y + PROJECTION_COLLISION_MARGIN and offset.length_squared() > depth * depth:
+			normal = offset.normalized()
+			depth = offset.length()
+			point = points[i]
+	if normal == Vector3.ZERO:
+		return
+	var chest := PhysicsServer3D.body_get_direct_state(bodies.Chest.get_rid())
+	if chest == null:
+		return
+	var gap := (chest.transform * joint.parent_frame).origin - pivot
+	var distance := minf(gap.dot(normal), TERRAIN_RESIDUAL_OVERLAP)
+	if distance > PROJECTION_COLLISION_MARGIN:
+		var pose := state.transform.translated(normal * distance)
+		var residual := _deepest_contact(_terrain_contacts_at(joint.body, state.get_space_state(), pose))
 		if residual < depth - PROJECTION_COLLISION_MARGIN:
-			state.transform = attempt
+			state.transform = pose
+			if residual <= TERRAIN_DEEP_RESIDUAL:
+				return
+			depth = residual
+			pivot += normal * distance
+			point += normal * distance
+	# The toe can still be moving into stone while the centre moves away.
+	var speed := -normal.dot(state.linear_velocity + state.angular_velocity.cross(point - state.transform.origin))
+	if speed > TERRAIN_MIN_FALL_SPEED:
+		_try_baby_limb_turn(joint, state, pivot, normal, depth, speed, BABY_BLAST_MAX_LIMB_TURN * 0.5, points)
 
 func _recover_blast_head_contact() -> void:
 	var head: PhysicalBone3D = bodies.Head
