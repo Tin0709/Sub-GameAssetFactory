@@ -3,6 +3,7 @@ extends PanelContainer
 ## experiment running. All comparisons use the live camera and clock.
 var owner_review
 var option: OptionButton
+var moon_choice:OptionButton
 var sky_choice:OptionButton
 var tree_choice:OptionButton
 var slate_choice:OptionButton
@@ -148,7 +149,17 @@ func setup(review):
 		b.text=FLAGS[id]
 		b.button_pressed=review.effects[id] if id in review.effects else review.light.get(id)
 		b.toggled.connect(_flag.bind(id))
-	debug=item(v,OptionButton.new())
+	var bottom=item(v,HBoxContainer.new())
+	debug=item(bottom,OptionButton.new())
+	debug.fit_to_longest_item=false
+	debug.clip_text=true
+	moon_choice=item(bottom,OptionButton.new())
+	for label in ["Đêm · Gốc","Đêm · Dịu","Đêm · Đá xám"]:
+		moon_choice.add_item(label)
+	moon_choice.tooltip_text="Đổi ánh sáng nền về đêm. So sánh lúc 22 giờ, giữ nguyên đèn Jade."
+	moon_choice.item_selected.connect(func(i:int):
+		review.light.night_fill=i
+		review.choose(review.quality,review.landscape))
 	for label in ["Gameplay","AO trên địa hình","Tiếp xúc vật thể","Màu nền trước ánh sáng","Độ sâu camera · 23–49 m"]:
 		debug.add_item(label)
 	debug.item_selected.connect(func(i):
@@ -174,6 +185,8 @@ func refresh():
 	option.select(option.get_item_index(target))
 	if trial:status.text+=[""," · Đá"," · Đồi"," · Dốc"," · Ruộng"," · Mỏ"," · Yên đồi"," · Gò rộng"," · Bờ mỏ"][trial]
 	sky_choice.select(sky_choice.get_item_index(review.light.balance))
+	moon_choice.select(review.light.night_fill)
+	moon_choice.disabled=review.quality<2 or not review.light.direct
 	slate_choice.select(slate_choice.get_item_index(review.outcrop))
 	slate_choice.disabled=not review.landscape
 	tree_choice.select(tree_choice.get_item_index(review.crown.variant))

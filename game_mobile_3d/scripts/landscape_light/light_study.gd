@@ -16,6 +16,10 @@ var vegetation := true
 var idea := 3
 var shadow_edge := 1.
 var balance:=0
+# Linear multipliers on the host sky lobes, before fog and grading.
+# Keep the clock's daylight curve identical across all night choices.
+const NIGHT_FILL := [Vector3(.86,.97,1.28),Vector3(1.47,1.08,.83),Vector3(1.18,.99,.69)]
+var night_fill:=0
 var plane:=0
 var perspective:=false
 var daylight := 0.
@@ -119,7 +123,7 @@ func apply(minutes: float, sun: DirectionalLight3D, sky: ShaderMaterial, guide: 
 		if sky and volume:
 			_sky=sky
 			var cooler:=Vector3(.81,.92,1.16) if soft else Vector3(.692,.824,1.16)
-			var multiplier:=Vector3.ONE.lerp(cooler,daylight).lerp(Vector3(.86,.97,1.28),night)
+			var multiplier:=Vector3.ONE.lerp(cooler,daylight).lerp(NIGHT_FILL[night_fill],night)
 			for key in ["center","horizontal","vertical"]:
 				var raw=sky.get_shader_parameter(key)
 				if raw is Vector3:
