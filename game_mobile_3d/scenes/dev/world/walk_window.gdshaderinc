@@ -200,69 +200,6 @@ bool behind_crown(vec3 site,vec3 hero_at,mat3 camera_axes,vec2 pixel,float stren
                 float ribbon=1.-smoothstep(-.12,.14,band*1.88);
                 coverage=mix(coverage,max(opening,ribbon*smoothstep(.408,.50,site.y-root.y)),canopy);
             }
-            if(cp16_window>=131){
-                // A foreground crown whose axis crosses the walking lane
-                // retracts as one tree, leaving the existing end-grain cap.
-                float radius=clamp(.21*tree_height,.85,3.2);
-                float offset=abs(drift-.22*lead.x);
-                float near_side=1.-smoothstep(.58*radius+.31,radius+.74,offset);
-                float bank=smoothstep(-.34,.48,back)*(1.-smoothstep(h+.05,h+.74*radius+.6,back));
-                float level=site.y-root.y;
-                float amount=near_side*bank;
-                if(cp16_window==135){
-                    // Flare the window toward the sky. Allow a sliver of
-                    // lower branches instead of masking the entire tree.
-                    float outer=abs(q.x-.16*drift);
-                    float lip=-.61+.19*outer+.23*(patch-.5);
-                    float slice=q.y-lip;
-                    float fan=smoothstep(-.20,.20,slice);
-                    float root_front=smoothstep(-.42,.72,back);
-                    float slack=1.-smoothstep(h+.28,h+.88+radius,back);
-                    float push=max(offset-.23*radius,0.);
-                    float opening=1.-smoothstep(.28*radius,1.35*radius+.47,push);
-                    float shore=smoothstep(-.20,.23,slice-2.3*push*push/max(radius,.8));
-                    float outward=1.-smoothstep(radius+.8,radius+1.47,outer);
-                    float height_fade=1.-smoothstep(1.45+radius,2.17+radius,q.y);
-                    float release=max(shore*opening,fan*(1.-smoothstep(.31,.87,push)));
-                    coverage=max(coverage,release*root_front*slack*outward*height_fade*smoothstep(.42,.50,level));
-                }else if(cp16_window==134){
-                    // Continue the step ahead to the edge of the foliage,
-                    // keeping both the lower crown and the visible bole.
-                    float turn=clamp(drift*.8-lead.x*.6,-1.,1.);
-                    float lift=smoothstep(-.21,.82,q.y);
-                    float inner=abs(q.x+.54*turn*lift);
-                    float channel=.61+.18*stand+.17*lift+.19*(patch-.5);
-                    float fall=1.-smoothstep(channel-.13,channel+.24,inner);
-                    float forward=smoothstep(-.21,.34,q.y)*(1.-smoothstep(2.3,4.7,q.y));
-                    float wide=1.-smoothstep(.83,1.54,abs(drift)/radius);
-                    float region=smoothstep(-.55,.46,back)*(1.-smoothstep(h,h+radius,back));
-                    if(!bark)coverage=max(coverage,forward*fall*wide*region);
-                }else if(cp16_window==133){
-                    // Keep a foreground skirt under the feet as the player
-                    // passes. Let it return from the sides over several steps.
-                    float z=length(spine.xy)/1.72;
-                    float reach=radius+.76;
-                    float side_gap=max(offset-.42*radius-.21,0.);
-                    float tilt=.29*abs(lateral)+.12*abs(drift);
-                    float softness=bark?0.:.22*(patch-.5);
-                    float top=back-.78-tilt+softness;
-                    float screen=level*z;
-                    float horiz=smoothstep(.0,reach,side_gap);
-                    float edge=top+(.42+h)*horiz;
-                    float cover=smoothstep(edge-.38,edge+.21,screen);
-                    float near_root=smoothstep(-.7,.71,back);
-                    float tail=1.-smoothstep(h+.06,h+radius+.86,back);
-                    coverage=max(coverage,cover*near_root*tail*smoothstep(.415,.49,level));
-                }else if(cp16_window==131){
-                    coverage=max(coverage,smoothstep(.23,.79,amount)*smoothstep(.42,.5,level));
-                }else{
-                    // Peel from the top, with an irregular edge in leaf space.
-                    float loose=bark?0.:.33*(patch-.5);
-                    float cut=mix(tree_height+1.,.42,smoothstep(.08,.82,amount));
-                    float peel=smoothstep(cut-.08,cut+.15,level+loose);
-                    coverage=max(coverage,peel*smoothstep(.41,.47,level));
-                }
-            }
             float roll=coverage*front;
             return roll>=1. || (roll>0. && roll>leaf_screen(pixel));
         }
