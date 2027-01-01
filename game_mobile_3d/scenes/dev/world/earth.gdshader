@@ -2395,7 +2395,7 @@ void fragment(){
  }
 #endif
 #ifdef HOMESTEAD
- if(cp16_moss_lamp.w>0. && !IN_SHADOW_PASS && k<=2 && n.y>.90)ALBEDO=cp16_lit_grass(ALBEDO,p);
+ if(cp16_moss_lamp.w>0. && !IN_SHADOW_PASS && (k<=2 || k==13) && n.y>.90)ALBEDO=cp16_lit_grass(ALBEDO,p);
  if(!IN_SHADOW_PASS && k!=4 && cp16_shelter_gain.x>0.)ALBEDO*=cp16_woodlight(p.xz);
 #endif
  if(k!=12 && k!=14)EMISSION+=sky_return(ALBEDO)*(k==4?.45:1.);
