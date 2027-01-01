@@ -5,6 +5,7 @@ var owner_review
 var option: OptionButton
 var sky_choice:OptionButton
 var tree_choice:OptionButton
+var slate_choice:OptionButton
 var matrix_buttons: Array[Button]=[]
 var map_button:Button
 var status:Label
@@ -15,7 +16,7 @@ const VIEWS=[
 	["West Pond · Đêm",-289,355,1260],["Price Meadow",131,284,720],
 	["Holloway",366,-96,1050],["Oak",-144,21,480],["Main Street",-142,-1,930],
 	["Main Street · Đêm",-142,-1,1260],["Hemlock",428,283,1260],
-	["Slate Run · Thềm đá",579.5,-268.5,720],["Eastlake · Cầu",243.,257.,930],
+	["Slate Run · D24",579.5,-268.5,720],["Slate Run · B20",365.5,-369.5,1050],["Eastlake · Cầu",243.,257.,930],
 	["J11 · Công viên",-73.5,29.5,480],["O02 · Rừng dốc",-523.5,274.5,480],
 	["Q15 · Rìa rừng",120.5,375.5,930],["N15 · Cây lá vàng",129.5,227.5,480]]
 const FLAGS={
@@ -92,7 +93,20 @@ func setup(review):
 		b.text=["A   Gốc","B   Sáng","C   Cảnh","D   Cả hai"][i]
 		b.pressed.connect(review.matrix.bind(i))
 		matrix_buttons.append(b)
-	var place:OptionButton=item(v,OptionButton.new())
+	var sites=item(v,HBoxContainer.new())
+	var place:OptionButton=item(sites,OptionButton.new())
+	place.fit_to_longest_item=false
+	place.clip_text=true
+	place.size_flags_stretch_ratio=1.28
+	slate_choice=item(sites,OptionButton.new())
+	slate_choice.add_item("Mỏ · Gốc",9)
+	slate_choice.add_item("Mỏ · Tái xanh",16)
+	if slate_choice.get_item_index(review.outcrop)<0:
+		slate_choice.add_item("Mỏ · %d"%review.outcrop,review.outcrop)
+	slate_choice.tooltip_text="Đá phân lớp, đá vụn và cây mọc lại ở Slate Run. Giữ nguyên đường và bờ nước."
+	slate_choice.item_selected.connect(func(i:int):
+		review.outcrop=slate_choice.get_item_id(i)
+		review.choose(review.quality,review.landscape))
 	place.add_item("Đến góc chụp…")
 	for r in VIEWS:place.add_item("%s    %02d:%02d"%[r[0],r[3]/60,r[3]%60])
 	place.item_selected.connect(func(i):
@@ -160,6 +174,8 @@ func refresh():
 	option.select(option.get_item_index(target))
 	if trial:status.text+=[""," · Đá"," · Đồi"," · Dốc"," · Ruộng"," · Mỏ"," · Yên đồi"," · Gò rộng"," · Bờ mỏ"][trial]
 	sky_choice.select(sky_choice.get_item_index(review.light.balance))
+	slate_choice.select(slate_choice.get_item_index(review.outcrop))
+	slate_choice.disabled=not review.landscape
 	tree_choice.select(tree_choice.get_item_index(review.crown.variant))
 	tree_choice.disabled=not review.active or not review.light.vegetation
 	sky_choice.disabled=review.quality<2 or not review.light.direct

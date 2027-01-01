@@ -32,6 +32,9 @@ func bind(w) -> void:
 		_ledges=preload("quarry_ledges.gd").new()
 		_ledges.setup(_terrain,w.args)
 
+func set_bedding(enabled:bool) -> void:
+	if _ledges:_ledges.set_bedding(enabled)
+
 func set_enabled(on:bool) -> void:
 	if not _terrain or on==(not _original.is_empty()):return
 	if on:

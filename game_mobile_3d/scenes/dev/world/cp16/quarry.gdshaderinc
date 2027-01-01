@@ -318,7 +318,7 @@ vec3 quarry_finish(vec3 base,vec3 point,vec3 face,bool rock,float detail,float l
         if(wall)shale*=.88-.16*smoothstep(.65,1.,drop);
         stone=mix(stone,shale,soft_slate?.61:.89);
     }
-    if(cp16_veins>=10 && site>0. && cell.y>-.7){
+    if(cp16_veins==16 && site>0. && cell.y>-.7){
         // Iron-rich beds run through both the face and the apron.
         // The same broken stratum crosses material and tile boundaries.
         float spine=.087*q.x+.14*q.y-.37*cell.y+.78*bed+.14*facet;
@@ -334,11 +334,9 @@ vec3 quarry_finish(vec3 base,vec3 point,vec3 face,bool rock,float detail,float l
         shale_mass*=1.+.36*breaks-.23*seam_mask+.21*quartz;
         float wall_mix=wall?.69:.29;
         float pigment=(wall_mix+.28*seam_mask+.21*grade)*(1.-.34*drift);
-        if(cp16_veins>=11){
-            float moss_bed=smoothstep(.10,.31,.61*bed+.52*facet+.13*flake+.09*recess);
-            shale_mass=mix(shale_mass,vec3(.118,.137,.047)*(1.+.43*breaks),.89*moss_bed);
-            pigment+=.31*moss_bed+.16;
-        }
+        float moss_bed=smoothstep(.10,.31,.61*bed+.52*facet+.13*flake+.09*recess);
+        shale_mass=mix(shale_mass,vec3(.118,.137,.047)*(1.+.43*breaks),.89*moss_bed);
+        pigment+=.31*moss_bed+.16;
         stone=mix(stone,shale_mass*(1.-.16*recess+.055*lip),clamp(pigment,0.,.95)*site*smoothstep(-.7,.4,cell.y));
     }
     vec3 finish=mix(base,stone,weight*.91);

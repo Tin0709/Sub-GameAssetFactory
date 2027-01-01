@@ -14,7 +14,6 @@ var _mineral:=false
 var _contact:=true
 var _chips:=false
 var _shelves:=false
-var _regrowth:=0
 var _pages:={}
 var _center:=UNSET
 var _layer:=-1
@@ -28,13 +27,15 @@ func setup(terrain,args)->void:
 	_mineral="--cp16-moss-ledges" not in args
 	_contact="--cp16-no-ledge-contact" not in args
 	_chips="cp16-chips" in args
-	for i in range(12,16):
-		if "cp16-slate-%d"%i in args:_regrowth=i-11
-	_shelves="cp16-slate-11" in args or _regrowth>0
 	_field.frequency=.158
 	_field.seed=493
 	_field.noise_type=FastNoiseLite.TYPE_SIMPLEX_SMOOTH
 	_field.fractal_type=FastNoiseLite.FRACTAL_NONE
+
+func set_bedding(enabled:bool)->void:
+	if enabled==_shelves:return
+	clear()
+	_shelves=enabled
 
 func frame(w)->void:
 	var pos:Vector3=w.street.player.global_position
@@ -135,7 +136,7 @@ func _sand_band(marks:Dictionary,i:int,wall:int,cell:Vector2i,across:int)->int:
 func _assemble(key:Vector2i,cut:Rect2i)->Array:
 	var owner:Node3D=_terrain.near[key]
 	var rows:Array[Transform3D]=[]
-	var shrubs:Array[Transform3D]=[]
+	var herbs:Dictionary={}
 	var colors:=PackedColorArray()
 	var pads:=PackedVector4Array()
 	if not cut.has_area():return [owner,null,pads]
@@ -230,22 +231,27 @@ func _assemble(key:Vector2i,cut:Rect2i)->Array:
 				height=minf(1.44,1.+.58*force)
 				offset=clampf(offset,-.5+.46*length,.5-.46*length)
 			var p:=edge+side*(.5-.307*span)+along*offset
-			if shelf and _regrowth and force>.21:
-				# Fracture pockets retain moisture on the high side of a tread.
-				# Restrict growth to the host tile, off the road and wet line.
-				var patch:=_field.get_noise_2d(.33*x+12.,.5*z-9.)
-				var limit:=.15 if _regrowth==1 else -.08
-				if _regrowth>=3:limit=.035
-				if patch+.28*force>limit and elevation[i-step[wall]]<=y and (bits&31)<23:
-					var scale:=clampf(.49+.71*patch+.34*force,.38,.95)
-					var point:=edge+side*.075+along*clampf(offset,-.1,.1)
-					var turn:=Basis(Vector3.UP,(bits&3)*PI*.5)
-					if _regrowth>=3:
-						scale=clampf(.66+.7*patch+.35*force,.58,1.08)
-						point=edge-side*.19+along*.13
-						if _regrowth==4:scale*=1.18
+			if shelf and force>.21 and elevation[i-step[wall]]<=y:
+				# Avoid the traffic edge and any wet neighbour. Instead of
+				# outlining every step, let one pocket span nearby ledges.
+				var soil:=_field.get_noise_2d(.47*x+12.,.55*z-9.)
+				var pocket_edge:=soil+.21*force
+				if pocket_edge>.19 and (bits&31)<26:
+					var open:=true
+					for dz in [-width,0,width]:
+						for dx in [-1,0,1]:
+							var k:int=i+dz+dx
+							if land[3*k] not in [5,15] or plots[k] or not is_nan(deck[k]) or not is_nan(_terrain.water_height[k]):
+								open=false
+					if open:
+						var dry:=rise<=.5 and kind==5 and _field.get_noise_2d(x*.26,z*.25)>-.14
+						var id:=5 if dry else 1
+						var scale:=clampf(.57+.78*pocket_edge,.62,1.08)
+						var point:=edge-side*.13+along*(.16 if bits&64 else -.16)
+						var turn:=Basis(Vector3.UP,(bits&3)*PI*.5)
+						if not herbs.has(id):herbs[id]=[]
+						herbs[id].append(Transform3D(turn.scaled(Vector3.ONE*scale),Vector3(point.x,y-.025,point.y)))
 						pads.append(Vector4(point.x,point.y,.26*scale,.24*scale))
-					shrubs.append(Transform3D(turn.scaled(Vector3.ONE*scale),Vector3(point.x,y-.025,point.y)))
 			var basis:=Basis(Vector3.UP,(wall+2)*PI*.5).scaled_local(Vector3(length,height,span))
 			var tr:=Transform3D(basis,Vector3(p.x,y,p.y))
 			rows.append(tr)
@@ -272,9 +278,7 @@ func _assemble(key:Vector2i,cut:Rect2i)->Array:
 	node.multimesh=mm
 	node.visible=_terrain.nature_layer==0
 	owner.add_child(node)
-	if not shrubs.is_empty():
-		var kind:=5 if _regrowth==4 else 1 if _regrowth==3 else 11
-		_terrain.flora.plant(node,{kind:shrubs})
+	if not herbs.is_empty():_terrain.flora.plant(node,herbs)
 	return [owner,node,pads]
 
 func _update_feet(soil,near:Rect2i)->void:
