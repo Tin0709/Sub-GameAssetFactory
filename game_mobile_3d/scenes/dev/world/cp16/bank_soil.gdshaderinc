@@ -4,11 +4,13 @@
 // 3 preserves the broad vertical cap with a narrow, neutral crest.
 uniform int cp16_bank_soil = 3;
 uniform int cp16_bank_light = 0;
+uniform bool cp16_bank_moss = false;
 
 float cp16_earthen_edge(inout vec3 base, vec3 at, vec3 face, int kind,
                         float foot, float rim, float footprint, inout vec2 ledge_light) {
     bool wall = abs(face.y)<.12;
     if (footprint>=.245 || (!wall && (face.y<.98 || max(foot,rim)<=.001))) return 0.;
+    bool full_step = false;
     float above = 0.;
     float below = 0.;
     if (wall) {
@@ -18,6 +20,7 @@ float cp16_earthen_edge(inout vec3 base, vec3 at, vec3 face, int kind,
         float upper = textureLod(relief_height,(uv-face.xz*.23)/domain.zw,0.).r;
         float lower = textureLod(relief_height,(uv+face.xz*.23)/domain.zw,0.).r;
         if (upper-lower<.36 || at.y>upper+.01 || at.y<lower-.01) return 0.;
+        full_step = abs(upper-lower-1.)<.03;
         above = (floor((at.y-lower)*16.)+.5)/16.;
         below = (floor((upper-at.y)*16.)+.5)/16.;
         if (min(above,below)>.58) return 0.;
@@ -58,6 +61,30 @@ float cp16_earthen_edge(inout vec3 base, vec3 at, vec3 face, int kind,
         cut = mix(cut,humus,.71*toe);
         cut *= 1.+.092*clod+.055*chip;
         base = mix(base,cut,fade*(.69+.22*broad_cut));
+        // Only natural grass and forest cuts.
+        if (cp16_bank_moss && (kind==0 || kind==1)) {
+            bool forest = kind==1;
+            if (ledge_light.x>0.) {
+                float depth = smoothstep(.02,.42,above);
+                vec3 moss = forest ? vec3(.044,.079,.029) : vec3(.079,.138,.034);
+                float value = forest ? mix(.62,.85,depth) : mix(.81,1.,depth);
+                float weight = forest ? .87+.12*cap : .82+.14*cap;
+                moss *= (.70+.39*sod+.16*chip)*value;
+                base = mix(base,moss,fade*weight*(.76+.24*depth));
+            } else if (full_step) {
+                // Vary the turf overhang around corners. Leave the foot
+                // exposed so the full step still reads as a taller cut.
+                float patch_size = smoothstep(.1,.84,sod+.28*chip);
+                float hang = 1.-smoothstep(.18,.32,below-.49*patch_size);
+                float low = 1.-smoothstep(.02,.25,above);
+                vec3 fern = forest ? vec3(.041,.074,.024) : vec3(.084,.140,.029);
+                vec3 shale = mix(vec3(.084,.067,.039),vec3(.156,.110,.063),.49+.57*clod+.28*chip);
+                vec2 strata = vec2(px.x+px.y+chip*3.,below*16.);
+                shale *= .81+.32*creek_chip(floor(strata/vec2(5.,3.)));
+                vec3 layer = mix(shale,fern*(.79+.25*patch_size),hang);
+                base = mix(base,layer*(1.-.34*low),.91*fade);
+            }
+        }
         return 0.;
     }
 

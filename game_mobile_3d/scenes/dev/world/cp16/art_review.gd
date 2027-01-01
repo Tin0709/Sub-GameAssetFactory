@@ -58,7 +58,7 @@ var stone_view:=3
 var tread:=1
 var paths=preload("trail_finish.gd").new()
 var veil=preload("tree_veil.gd").new()
-var effects:={"ao":true,"contact":true,"ground":true,"water":true}
+var effects:={"ao":true,"contact":true,"ground":true,"water":true,"bank_moss":false}
 var debug:=0
 var _built:=false
 var _quality_request:=2
@@ -275,6 +275,7 @@ func refresh():
 			mat.set_shader_parameter(&"cp16_border",border if active and effects.ground else 0)
 			mat.set_shader_parameter(&"cp16_lawn",lawn if active and on and effects.ground else 0)
 			mat.set_shader_parameter(&"cp16_bank_cast",bed if active and effects.ground else 0)
+			mat.set_shader_parameter(&"cp16_bank_moss",active and effects.ground and effects.bank_moss)
 			mat.set_shader_parameter(&"cp16_bank_light",bank_light if active and effects.ground else 0)
 			mat.set_shader_parameter(&"cp16_silt_edge",silt if active and effects.ground and effects.water else 0)
 			mat.set_shader_parameter(&"cp16_contours",contours if active and effects.ground else 0)

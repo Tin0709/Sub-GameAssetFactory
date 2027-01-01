@@ -4,6 +4,7 @@ extends PanelContainer
 var owner_review
 var option: OptionButton
 var lamp_choice:OptionButton
+var moss:Button
 var moon_choice:OptionButton
 var sky_choice:OptionButton
 var tree_choice:OptionButton
@@ -20,7 +21,9 @@ const VIEWS=[
 	["Main Street · Đêm",-142,-1,1260],["Hemlock",428,283,1260],
 	["Slate Run · D24",579.5,-268.5,720],["Slate Run · B20",365.5,-369.5,1050],["Eastlake · Cầu",243.,257.,930],
 	["J11 · Công viên",-73.5,29.5,480],["O02 · Rừng dốc",-523.5,274.5,480],
-	["Q15 · Rìa rừng",120.5,375.5,930],["N15 · Cây lá vàng",129.5,227.5,480]]
+	["Q15 · Rìa rừng",120.5,375.5,930],["N15 · Cây lá vàng",129.5,227.5,480],
+	["C03 · Sườn đồi",-465.5,-331.5,720],["F19 · Bậc cỏ",322.5,-180.5,720],
+	["P03 · Rêu rừng",-482.5,331.5,480]]
 const FLAGS={
 	"ao":"AO địa hình","contact":"Tiếp xúc","ground":"Vật liệu nền","vegetation":"Thực vật",
 	"direct":"Nắng và trời","shadows":"Bóng nắng","atmosphere":"Khí quyển","fog":"Sương",
@@ -174,6 +177,11 @@ func setup(review):
 	debug.item_selected.connect(func(i):
 		review.debug=i
 		review.choose(review.quality,review.landscape))
+	moss=item(bottom,Button.new())
+	moss.text="Rêu bậc"
+	moss.tooltip_text="So sánh màu cỏ, rêu và đất ở bậc nửa mét và một mét. Thử tại C03, F19 và P03."
+	moss.toggle_mode=true
+	moss.toggled.connect(_flag.bind("bank_moss"))
 	var note=item(v,Label.new())
 	note.add_theme_color_override("font_color",Color("b8c9bb"))
 	note.text="F10    CP15  ↔  CP16      ·      H    Ẩn HUD"
@@ -205,5 +213,7 @@ func refresh():
 	for b in switches.get_children():b.disabled=review.quality<2
 	lamp_choice.select(review.light.lamp_profile)
 	lamp_choice.disabled=review.quality<2 or not review.light.night_light
+	moss.set_pressed_no_signal(review.effects.bank_moss)
+	moss.disabled=not review.active or not review.effects.ground
 	debug.disabled=review.quality<2
 	debug.select(review.debug)
