@@ -210,7 +210,17 @@ func matrix(which:int):
 		return
 	choose(wanted,which>=2)
 
+var _grass_source:=Vector4.ZERO
+func _grass_light(value:Vector4):
+	if value==_grass_source:return
+	_grass_source=value
+	w.valley.mat.set_shader_parameter(&"cp16_moss_lamp",value)
+	if w.valley.flora.viewer:
+		for mat in w.valley.flora.viewer.shade_receivers:
+			mat.set_shader_parameter(&"cp16_moss_lamp",value)
+
 func reset_light():
+	_grass_light(Vector4.ZERO)
 	veil.clear()
 	shelter.light(false)
 	crown.set_enabled(false)
@@ -335,6 +345,13 @@ func _physics_process(_dt):
 		soil.update(w.get_world_3d().direct_space_state,w.street.player.global_position,w.valley.visible_ground)
 		shops.update(soil)
 func _process(_dt):
+	var source:=Vector4.ZERO
+	if active and light.night_light and light.lamp_profile==Study.MEADOW_LAMP and light.night>0. and debug==0:
+		var lamp:OmniLight3D=w.street.trail_light
+		if lamp.is_visible_in_tree() and lamp.light_energy>0.:
+			var pos:=lamp.global_position
+			source=Vector4(pos.x,pos.y,pos.z,.83*light.night*smoothstep(0.,.62,lamp.light_energy))
+	_grass_light(source)
 	bank.frame(w)
 	apron.frame(w)
 	site_edges.frame(w)

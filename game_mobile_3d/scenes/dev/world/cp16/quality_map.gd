@@ -49,7 +49,7 @@ var _photos := ""
 
 func setup(review) -> void:
 	_world=review.w
-	_photos=ProjectSettings.globalize_path("res://").path_join("../..").simplify_path()
+	_photos=preload("terrain_proof.gd").archive_dir()
 	name="VisualQualityMap"
 	mouse_force_pass_scroll_events=false
 	hide()

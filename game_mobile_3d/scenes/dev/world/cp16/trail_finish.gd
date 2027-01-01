@@ -10,7 +10,7 @@ func bind(w):
 	if not w.compact or w.mode!="World" or "cp16-stepped-paths" in w.args:return
 	# The authentic CP15 capture mounts its own older terrain reader.
 	if not w.valley.has_method("surface_points"):return
-	var folder:=ProjectSettings.globalize_path("res://").path_join("../..").simplify_path()
+	var folder:=Terrain.archive_dir()
 	var local:=folder.path_join("shoulder16.bin")
 	var signature:String
 	if w.valley.get("terrain_proof"):

@@ -84,3 +84,15 @@ vec2 cp16_grass_shape(sampler2D field,vec2 cell) {
     float gap=smoothstep(.30,.51,stand+.064*(variation-.5));
     return vec2(.42+.58*gap,.19+.63*gap+.24*tall);
 }
+
+// A bounded pigment approximation for green turf under the carry light.
+// Distance is measured from the same source for blade and ground receivers.
+uniform vec4 cp16_moss_lamp=vec4(0.);
+vec3 cp16_lit_grass(vec3 paint, vec3 point){
+    vec3 d=point-cp16_moss_lamp.xyz;
+    float r2=dot(d,d);
+    if(r2>=24.)return paint;
+    float leaf=smoothstep(.025,.23,(paint.g-max(paint.r,paint.b))/max(.04,paint.g));
+    float edge=(1.-smoothstep(1.,24.,r2))*leaf*cp16_moss_lamp.w;
+    return paint*mix(vec3(1.),vec3(1.04,.62,1.),edge);
+}

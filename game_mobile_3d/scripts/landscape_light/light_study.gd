@@ -23,6 +23,8 @@ var night_fill:=0
 # Attenuation, relative energy, amber mix, shadow opacity. Leave range
 # to the host, which also derives water reflection extent from it.
 const LAMP_PROFILES := [Vector4(.2,1.,0.,.36),Vector4(.88,1.22,.33,.56),Vector4(1.46,1.74,.21,.54)]
+# Meadow shares the focused source, changing only the green receivers.
+const MEADOW_LAMP:=3
 var lamp_profile:=0
 var plane:=0
 var perspective:=false
@@ -146,7 +148,7 @@ func apply(minutes: float, sun: DirectionalLight3D, sky: ShaderMaterial, guide: 
 		if shadow_edge!=1. and daylight>0.:
 			remember(sun,"shadow_blur",sun.shadow_blur*lerpf(1.,shadow_edge,daylight))
 	if night_light and guide and guide.visible:
-		var profile:Vector4=LAMP_PROFILES[lamp_profile]
+		var profile:Vector4=LAMP_PROFILES[2 if lamp_profile==MEADOW_LAMP else lamp_profile]
 		var opacity:=minf(.36,guide.shadow_opacity)
 		var falloff:=maxf(.2,guide.omni_attenuation)
 		var tint:=guide.light_color.lerp(Color("ffc887"),.32*night)

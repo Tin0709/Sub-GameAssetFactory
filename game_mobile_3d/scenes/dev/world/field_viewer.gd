@@ -538,6 +538,7 @@ varying vec3 foliage_world;""")
 		}
 #endif
 	}
+	if(cp16_moss_lamp.w>0. && !IN_SHADOW_PASS)color=cp16_lit_grass(color,foliage_world);
 	if(cp16_shelter_gain.x>0. && !IN_SHADOW_PASS)color*=cp16_woodlight(foliage_world.xz);
 	ALBEDO=color;""")
 			if "flat_roots" not in args and shade.code.contains("#define GAF_REFERENCE_GRASS_LIGHTING"):

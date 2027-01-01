@@ -4,9 +4,20 @@ extends RefCounted
 const SOURCE := "res://scenes/dev/world/cp14/land.bin"
 const KEY := &"cp16_benches"
 const RESTORE := &"cp16_reload"
+# The Studio worktree was nested inside the archive. Main lives beside it.
+# Keep local captures and binary studies outside the project and exports.
+static func archive_dir() -> String:
+	if not OS.has_feature("editor"):return "user://cp16"
+	var override:=OS.get_environment("CREEK_CP16_ARCHIVE").strip_edges()
+	if override.is_absolute_path() and DirAccess.dir_exists_absolute(override):return override
+	var legacy:=ProjectSettings.globalize_path("res://").path_join("../..").simplify_path()
+	if FileAccess.file_exists(legacy.path_join("cove16.bin")):return legacy
+	var folder:=OS.get_system_dir(OS.SYSTEM_DIR_DESKTOP).path_join("Dev/Blender BackUp/The Creek/CP16 Graphics")
+	return folder if DirAccess.dir_exists_absolute(folder) else legacy
+
 static func local_path(id:=1) -> String:
 	var name:String=["","bench16.bin","outcrop16.bin","folds16.bin","ridge16.bin","cutbank16.bin","saddle16.bin","copse16.bin","cove16.bin"][id]
-	return ProjectSettings.globalize_path("res://").path_join("../../"+name).simplify_path()
+	return archive_dir().path_join(name)
 
 static func selected(valley)->int:
 	# Historical CP15 surveys predate mounted terrain variants.
