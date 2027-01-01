@@ -57,7 +57,7 @@ static func queue_switch(review,trial:int,preset:int,scenery:bool) -> void:
 		"speed":world.speed_slider.value,"ui":world.get_node("Interface").visible,
 		"quality":preset,"scenery":scenery,"preferred":review._quality_request,
 		"effects":review.effects.duplicate(),"light":toggles,"debug":review.debug,
-		"choice":review.prefer_terraces,"free":world.free_jade_view})
+		"tree_choice":review.crown.variant,"choice":review.prefer_terraces,"free":world.free_jade_view})
 	tree.set_meta(KEY,trial)
 	tree.set_meta("cp14",true)
 	tree.set_meta("cp12_clock",[world.lighting.minutes,world.lighting.east_west,world.street.plan.market.aged])
@@ -77,6 +77,7 @@ static func restore(review) -> void:
 	world.street.zoom=state.view.z
 	world.speed_slider.value=state.speed
 	world.get_node("Interface").visible=state.ui
+	review.crown.variant=state.get("tree_choice",review.crown.variant)
 	review.prefer_terraces=state.choice
 	review._quality_request=state.preferred
 	review.effects=state.effects

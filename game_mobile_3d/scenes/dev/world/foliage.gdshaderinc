@@ -133,6 +133,65 @@ void vertex(){
     if(blade==1.3125)UV.y=VERTEX.y*MODEL_MATRIX[1].y;
 #endif
  }
+#ifdef TREE_CROWN
+ // Retreat around the individual stem in the player view only.
+ if(cp16_window>=136 && follow && !IN_SHADOW_PASS && distance(cp16_origin.xyz,hero)<28.){
+    vec3 root_view=mat3(VIEW_MATRIX)*(cp16_origin.xyz-hero);
+    float back=-root_view.y;
+    float span=cp16_origin.w;
+    float rise=span*VIEW_MATRIX[1].y;
+    float width_m=clamp(span*.23,1.05,3.8);
+    float ahead=smoothstep(-.37,.83,back)*(1.-smoothstep(rise+.32,rise+width_m,back));
+    float crossing=1.-smoothstep(.26*width_m,width_m+1.45,abs(root_view.x));
+    float amount=ahead*crossing;
+    float ratio=clamp((back-.64)/max(rise+.32*width_m,1.),.27,1.);
+    if(cp16_window==140){
+        // Let neighbouring crowns mask the retreat. Around an isolated
+        // tree keep the silhouette attached to its full-size shadow.
+        float shelter=smoothstep(.31,.89,cp16_understory);
+        float ease=shelter*amount*(1.-ratio);
+        float leader=smoothstep(.14,1.68,VERTEX.y*MODEL_MATRIX[1].y);
+        vec3 slide=vec3(INV_VIEW_MATRIX[2].x,0.,INV_VIEW_MATRIX[2].z);
+        vec2 heading=(transpose(mat3(MODEL_MATRIX))*slide).xz/max(.01,dot(MODEL_MATRIX[0].xyz,MODEL_MATRIX[0].xyz));
+        VERTEX.xz*=1.-.36*leader*ease;
+        VERTEX.xz+=heading*VERTEX.y*MODEL_MATRIX[1].y*leader*ease*.59;
+        VERTEX.y*=1.-.56*ease;
+    }else if(cp16_window==139){
+        // Keep the silhouette broad in the open; make more room for
+        // neighbouring branches where several crowns overlap.
+        float density=smoothstep(.43,.88,cp16_understory);
+        float leader=smoothstep(.12,1.35,VERTEX.y*MODEL_MATRIX[1].y);
+        float pull=amount*(1.-ratio);
+        float ease=pull*leader;
+        vec3 slide=vec3(INV_VIEW_MATRIX[2].x,0.,INV_VIEW_MATRIX[2].z);
+        vec2 heading=(transpose(mat3(MODEL_MATRIX))*slide).xz/max(.01,dot(MODEL_MATRIX[0].xyz,MODEL_MATRIX[0].xyz));
+        VERTEX.xz*=1.-mix(.31,.56,density)*ease;
+        VERTEX.xz+=heading*VERTEX.y*MODEL_MATRIX[1].y*ease*mix(.74,.54,density);
+        VERTEX.y*=1.-pull*.68;
+    }else if(cp16_window==138){
+        // Anchor the full trunk diameter below the first fork.
+        float height=VERTEX.y*MODEL_MATRIX[1].y;
+        float leader=smoothstep(.15,1.6,height);
+        float reduction=amount*min(.48,1.-ratio);
+        float scale=1.-reduction;
+        VERTEX.y*=scale;
+        VERTEX.xz*=mix(1.,scale,leader);
+        float offset=amount*max(0.,.52-ratio)*height;
+        vec3 slide=vec3(INV_VIEW_MATRIX[2].x,0.,INV_VIEW_MATRIX[2].z);
+        VERTEX.xz+=(transpose(mat3(MODEL_MATRIX))*slide).xz*offset/max(.01,dot(MODEL_MATRIX[0].xyz,MODEL_MATRIX[0].xyz));
+    }else if(cp16_window==136){
+        VERTEX*=mix(1.,ratio,amount);
+    }else{
+        float shift=VERTEX.y*MODEL_MATRIX[1].y*(1.-ratio)*amount;
+        vec3 bend=INV_VIEW_MATRIX[2].xyz;
+        bend.y=0.;
+        VERTEX.xz+=(transpose(mat3(MODEL_MATRIX))*bend).xz*shift*.85/max(dot(MODEL_MATRIX[0].xyz,MODEL_MATRIX[0].xyz),.01);
+        VERTEX.y*=mix(1.,ratio,.67*amount);
+        VERTEX.xz*=1.-.19*amount;
+    }
+    p=(MODEL_MATRIX*vec4(VERTEX,1.)).xyz;
+ }
+#endif
 #ifndef TREE_CROWN
  if(ranged && blade!=-.75){
     float reach=distance(MAIN_CAM_INV_VIEW_MATRIX[3].xyz,MODEL_MATRIX[3].xyz);

@@ -4,6 +4,7 @@ extends PanelContainer
 var owner_review
 var option: OptionButton
 var sky_choice:OptionButton
+var tree_choice:OptionButton
 var matrix_buttons: Array[Button]=[]
 var map_button:Button
 var status:Label
@@ -14,7 +15,9 @@ const VIEWS=[
 	["West Pond · Đêm",-289,355,1260],["Price Meadow",131,284,720],
 	["Holloway",366,-96,1050],["Oak",-144,21,480],["Main Street",-142,-1,930],
 	["Main Street · Đêm",-142,-1,1260],["Hemlock",428,283,1260],
-	["Slate Run · Thềm đá",579.5,-268.5,720],["Eastlake · Cầu",243.,257.,930]]
+	["Slate Run · Thềm đá",579.5,-268.5,720],["Eastlake · Cầu",243.,257.,930],
+	["J11 · Công viên",-73.5,29.5,480],["O02 · Rừng dốc",-523.5,274.5,480],
+	["Q15 · Rìa rừng",120.5,375.5,930],["N15 · Cây lá vàng",129.5,227.5,480]]
 const FLAGS={
 	"ao":"AO địa hình","contact":"Tiếp xúc","ground":"Vật liệu nền","vegetation":"Thực vật",
 	"direct":"Nắng và trời","shadows":"Bóng nắng","atmosphere":"Khí quyển","fog":"Sương",
@@ -100,7 +103,18 @@ func setup(review):
 		w.set_hour(r[3])
 		place.select(0)
 		hide())
-	sky_choice=item(v,OptionButton.new())
+	var light_row=item(v,HBoxContainer.new())
+	sky_choice=item(light_row,OptionButton.new())
+	tree_choice=item(light_row,OptionButton.new())
+	tree_choice.add_item("Tán · Gốc",130)
+	tree_choice.add_item("Tán · Mở rộng",137)
+	tree_choice.add_item("Tán · Theo rừng",140)
+	tree_choice.tooltip_text="Đổi cách mở tầm nhìn quanh Jade. Giữ nguyên bóng cây và va chạm."
+	if tree_choice.get_item_index(review.crown.variant)<0:
+		tree_choice.add_item("Tán · %d"%review.crown.variant,review.crown.variant)
+	tree_choice.item_selected.connect(func(i:int):
+		review.crown.variant=tree_choice.get_item_id(i)
+		review.crown.window(review.active and review.light.vegetation))
 	sky_choice.add_item("Nắng · Theo giờ",9)
 	sky_choice.add_item("Nắng · Cân bằng",6)
 	sky_choice.add_item("Nắng · Trời mát",7)
@@ -146,6 +160,8 @@ func refresh():
 	option.select(option.get_item_index(target))
 	if trial:status.text+=[""," · Đá"," · Đồi"," · Dốc"," · Ruộng"," · Mỏ"," · Yên đồi"," · Gò rộng"," · Bờ mỏ"][trial]
 	sky_choice.select(sky_choice.get_item_index(review.light.balance))
+	tree_choice.select(tree_choice.get_item_index(review.crown.variant))
+	tree_choice.disabled=not review.active or not review.light.vegetation
 	sky_choice.disabled=review.quality<2 or not review.light.direct
 	for i in 4:matrix_buttons[i].set_pressed_no_signal(review.quality>0 and i==slot)
 	for b in switches.get_children():b.disabled=review.quality<2
