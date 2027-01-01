@@ -288,8 +288,8 @@ bool behind_crown(vec3 site,vec3 hero_at,mat3 camera_axes,vec2 pixel,float stren
                 float core_keep=1.-smoothstep(.39,.75,limb);
                 float tip=clamp((site.y-root.y-.43)/max(1.,tree_height-.43),0.,1.);
                 float retreat=back-.16*min(abs(drift),2.);
-                float reveal=smoothstep(-.27,.34,retreat-.62+1.15*tip);
-                coverage*=mix(1.,mix(core_keep,1.,reveal),smoothstep(.24,.76,cp16_understory));
+                float stem_reveal=smoothstep(-.27,.34,retreat-.62+1.15*tip);
+                coverage*=mix(1.,mix(core_keep,1.,stem_reveal),smoothstep(.24,.76,cp16_understory));
             }
             float roll=coverage*front;
             if((cp16_window==149 || cp16_window==168) && roll>0. && roll<1.)return roll>cp16_leaf_rank(anchor);
