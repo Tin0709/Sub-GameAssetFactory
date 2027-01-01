@@ -56,7 +56,7 @@ func build(plan):
 	path.p=p
 	path.mortar=.018
 	path.wearing=.028
-	if p.clinic:
+	if p.clinic or p.community:
 		preload("clinic_pools.gd").bulbs(plan)
 		arrivals()
 		frontage()
@@ -158,7 +158,16 @@ func gardens():
 	for i in 8:
 		self.seed(-152.41,8.98+.61*i,.265,-1,.57+.1*cos(i),i*.66)
 		if i%3!=1:self.seed(-152.41,9.18+.61*i,.265,2,.48,(i%2)*PI)
-	for z in [-3.17,.77,1.39]:self.seed(-147.56,z,.265,-1,.53,z)
+	if p.community:
+		for i in 8:
+			self.seed(-147.56,9.03+.613*i,.265,-2,.57+.09*cos(i),i*.89)
+			if i%2:self.seed(-147.61,9.19+.613*i,.265,0,.53,i)
+		for x in [-152.41,-147.56]:
+			for center in [-3.09,.901]:
+				for dz in [-.53,0.,.53]:
+					self.seed(x,center+dz,.265,2 if dz==0 else -1,.58,center*dz)
+	else:
+		for z in [-3.17,.77,1.39]:self.seed(-147.56,z,.265,-1,.53,z)
 	# Outer shelter belt and a pair of smaller crowns along the east walk.
 	for row in [[-183.,-31.,10.7,2],[-183.,-17.,7.12,4],[-183.,-1.6,9.45,3],
 			[-118.62,-39.02,8.46,2]]:
@@ -212,12 +221,17 @@ func verges():
 		Beds.tuft(p,x,z,i,1 if i%3==0 else -1)
 	for band in [[-177.56,-14.22,4],[-179.12,-33.41,5]]:
 		var at=Vector3(band[0],ASPHALT,band[1])
+		if p.community:
+			at.x=-185.53
+			at.y=.025
+			Beds.mulch(p,at.x,at.z,2.61,3.42)
 		p.terrain.flora.street_tree(at,10.2,.99,false,band[2])
 		p.wall(at.x,2.,at.z,.54,4.,.54)
 		for i in 39:
 			var spin=i*2.39996
 			var d=.39+sqrt(i)*.33
-			self.seed(at.x+d*cos(spin),at.z+d*sin(spin),ASPHALT,-2 if i<8 else -1,.69+.27*cos(.71*i),spin)
+			if p.community:d*=.48
+			self.seed(at.x+d*cos(spin),at.z+d*sin(spin),at.y,-2 if i<8 else -1,.69+.27*cos(.71*i),spin)
 
 func seed(x,z,y,id,size,turn):
 	p.terrain.flora.borders.add_bed([Vector3(x,y,z),id,size,turn])

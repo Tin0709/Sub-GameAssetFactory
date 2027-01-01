@@ -26,6 +26,7 @@ func setup(v,actor,args):
 func level(p:Vector3)->float:
 	var i=valley.index(p.x,p.z)
 	if valley.land[3*i]!=4:return -990.
+	if valley.compact_world:return valley.water_height[i] if is_nan(valley.deck[i]) else -990.
 	var offset=0. if valley.land[3*i+1]==0 else .05
 	return valley.top[i]+roundf((valley.land[3*i+2]-128.)/34.)*.5-offset
 

@@ -12,6 +12,8 @@ var plan:Plans
 var layout:=-1
 var review:=preload("res://scenes/dev/architecture/creek/review_dock.gd").new()
 var lens:=1
+var lab_flight=preload("lab_flight.gd").new()
+var flight_return:Dictionary={}
 var covered:=true
 var circuit:=0
 const Pool=preload("res://scenes/dev/architecture/creek/practicals.gd")
@@ -110,6 +112,10 @@ func focus_level(level:int)->void:
 	target=home().position+Vector3.UP*level*3.2
 	pitch=1.363
 	orbit=home().rotation.y if residential>=9 else 0. if residential==4 else PI
+	if plan.campus_pad:
+		fit_county_lot()
+		frame_view()
+		return
 	zoom=1.036 if residential==10 else .864 if residential==9 else .959 if residential==8 else .734 if residential==4 else .803 if residential==3 else .572
 	frame_view()
 
@@ -121,7 +127,7 @@ func actor_house(loc:Vector3):
 	for house in plan.homes:
 		var fpos:Vector3=house.to_local(loc)
 		if house.style>=5 and house.style<8 and absf(fpos.x)>5.:continue
-		if absf(fpos.x)>maxf(10.4,house.width+1.) or absf(fpos.z)>11.2:continue
+		if absf(fpos.x)>maxf(10.4,house.width+1.) or absf(fpos.z)>maxf(11.2,house.depth+1. if house is CountyHome and plan.campus_pad else 0.):continue
 		return house
 	return null
 
@@ -310,18 +316,27 @@ func restore()->void:
 	DisplayServer.window_set_title("Architecture Lab   /   "+lab.title())
 
 const CountyHome=preload("../world/homestead.gd")
+const Campus=preload("campus_pad.gd")
 func preview_lot(lot:String)->void:
-	if not plan.review_pad:show_layout(3,true)
+	var large=Campus.applies(lot)
 	var aged=plan.market.aged
+	if not plan.review_pad or plan.campus_pad!=large:
+		show_layout(3,true,large)
+		if plan.market.aged!=aged:command("aged" if aged else "fresh")
 	if plan.homes.back() is CountyHome:
 		var previous=plan.homes.pop_back()
 		previous.free()
-	var sample=preload("../world/lot_factory.gd").create(lot)
+	var source=preload("../world/lot_factory.gd")
+	# Only the temporary Inspector opened from CP14 supplies the associated
+	# garden. Standalone county previews keep the original source.
+	var gardens=lab.get_meta("review_gardens") if lab.has_meta("review_gardens") else null
+	var sample=gardens.create_home(lot) if gardens and lot in gardens.SITES else source.create(lot)
 	plan.add_child(sample)
-	sample.position=plan.REVIEW_CENTER
+	sample.position=Campus.CENTER if large else plan.REVIEW_CENTER
 	sample.rotation.y=PI
 	sample.build_lot(lot)
-	preload("../world/plot_shade.gd").new().review_floor(sample)
+	if large:Campus.landscape(plan,sample)
+	else:preload("../world/plot_shade.gd").new().review_floor(sample)
 	sample.condition(aged)
 	sample.param("finish_mode",plan.market.finish_mode)
 	sample.param("reveal_mode",plan.market.cover.mode)
@@ -337,7 +352,7 @@ func preview_lot(lot:String)->void:
 	select_house(plan.homes.size()-1)
 	lighting()
 
-func show_layout(index:int,review_pad:=false)->void:
+func show_layout(index:int,review_pad:=false,campus:=false)->void:
 	if street_finish:
 		street_finish.reset()
 		street_finish.look.reset_plot()
@@ -350,6 +365,7 @@ func show_layout(index:int,review_pad:=false)->void:
 		plan.free()
 	plan=Plans.new()
 	plan.review_pad=review_pad
+	plan.campus_pad=campus
 	residential=-1
 	inspect_lower=false
 	layout=index
@@ -357,6 +373,7 @@ func show_layout(index:int,review_pad:=false)->void:
 	at_finch=false
 	point=-1
 	add_child(plan)
+	if campus:Campus.deck(plan)
 	plan.build(index)
 	if plan.market:
 		practicals=Pool.new()
@@ -435,7 +452,35 @@ func lighting()->void:
 	lab.lighting.sun.directional_shadow_max_distance=[390.,300.,114.,46.][lens]
 	if walk and street_finish:street_finish.apply()
 
+func start_flight():
+	if not flight_return.is_empty():return
+	lab.wake_camera()
+	flight_return={"lens":lens,"eyes":eyes,"target":target,"pitch":pitch,"orbit":orbit,"zoom":zoom,"shot":review.shot}
+	# Fly by translating the active view. Preserve its projection, scale,
+	# camera arm and lighting, even when starting overhead or following Jade.
+	if view.projection==Camera3D.PROJECTION_ORTHOGONAL:
+		flight_return.arm=view.position.distance_to(target)
+	if player:player.set_physics_process(false)
+	review.shot=-1
+
+func stop_flight(keep_view:=false):
+	if flight_return.is_empty():return
+	lab.wake_camera()
+	lens=flight_return.lens
+	eyes=flight_return.eyes
+	if not keep_view or lens==3:
+		target=flight_return.target
+		pitch=flight_return.pitch
+		orbit=flight_return.orbit
+		zoom=flight_return.zoom
+		review.shot=flight_return.shot
+	flight_return={}
+	if player:player.set_physics_process(lens==3)
+	if actor:actor.visible=not eyes
+	if not keep_view or lens==3:frame_view()
+
 func set_lens(index:int,extra:=false)->void:
+	flight_return={}
 	wide_area=false
 	review.shot=-1
 	review.pair=false
@@ -539,6 +584,10 @@ func set_lens(index:int,extra:=false)->void:
 				target=home().to_global(Vector3(3.,1.59,home().depth+16.))
 				orbit+=.167
 				pitch=-.18
+				if plan.campus_pad and home() is CountyHome and home().address in ["SV-T","SV-B"]:
+					target=home().to_global(Vector3(3.5,1.59,home().depth+29.))
+					pitch=-.369
+					orbit=home().rotation.y+.094
 			if lens==3:target=Vector3(pos.x,cam_y,pos.y)
 		if residential==8:
 			target=home().to_global(Vector3(.3,4.71,1.92))
@@ -615,7 +664,15 @@ func frame_view()->void:
 	else:
 		var span:float=[212.,Plans.SIZE[layout],0.,14.5][lens]
 		var distance:float=[240.,175.,0.,ARM.length()][lens]
-		if plan.country and lens==1 and zoom>8.:distance=221.
+		if flight_return.has("arm"):distance=flight_return.arm
+		elif plan.country and lens==1 and zoom>8.:distance=221.
+		elif lens==1 and home() is CountyHome and plan.campus_pad:
+			# Include the vertical extent of tall gable ends in oblique
+			# views, and keep the near plane in front of every roof.
+			var half_y=19. if home().address=="SV-B" else 14. if home().address=="SV-T" else 6.
+			var axis:Vector3=home().basis.inverse()*basis_view.z
+			distance=axis.dot(home().basis.inverse()*(home().position-target))
+			distance+=axis.abs().dot(Vector3(home().width+1.1,half_y,home().depth+1.1))+axis.y*half_y+4.
 		elif lens==1 and home() is CountyHome and target.distance_to(home().position)<21.:
 			# Keep terrain and tree crowns behind the orthographic eye on
 			# low elevations. The scale stays unchanged as the eye moves.
@@ -624,17 +681,39 @@ func frame_view()->void:
 			distance=clampf(reach+4.,16.,21.)
 			if home().address=="Six-W":distance=22.
 		var aspect:=get_viewport().get_visible_rect().size.aspect()
-		view.set_orthogonal(span*zoom*maxf(1.,1./aspect),-8. if lens==3 else .08,72. if lens==3 else 600.)
+		# At low pitch an orthographic eye just outside the facade
+		# clips the ground in the lower third. Keep the existing eye
+		# and lighting but include the apron in the visible interval.
+		var near_clip=-8. if lens==3 else .08
+		if lens==1 and plan.campus_pad and pitch<.44:
+			near_clip=-minf(78.,span*zoom*maxf(1.,1./aspect)*1.72)
+		view.set_orthogonal(span*zoom*maxf(1.,1./aspect),near_clip,72. if lens==3 else 600.)
 		view.transform=Transform3D(basis_view,target+basis_view.z*distance)
 	update_cover()
 
 func moving()->bool:
-	return (player and player.current_speed>.01) or not Input.get_vector("move_left","move_right","move_forward","move_backward").is_zero_approx()
+	return not flight_return.is_empty() or (player and player.current_speed>.01) or not Input.get_vector("move_left","move_right","move_forward","move_backward").is_zero_approx()
 
 func _process(dt:float)->void:
 	if not plan:return
 	if settling:update_cover()
 	if lab.workbench and lab.workbench.pause_motion:return
+	if not flight_return.is_empty():
+		if not lab.foreground:return
+		var delta:Vector3=lab_flight.step(dt,orbit)
+		if delta.is_zero_approx():return
+		target+=delta
+		target.x=clampf(target.x,-240.,470.)
+		target.z=clampf(target.z,-220.,220.)
+		var floor_y:=0.
+		if plan.country and target.x>100.:
+			var local=plan.country.to_local(target)
+			floor_y=plan.country.v.elevation(local.x,local.z)
+		# Clamp the eye, not the point being inspected on the ground.
+		var lift:float=flight_return.get("arm",0.)*sin(pitch) if not eyes else 1.58
+		target.y=clampf(target.y,floor_y+.24-lift,240.)
+		frame_view()
+		return
 	if lens==3:
 		if player:
 			target=player.showcase_display_position()
@@ -646,8 +725,10 @@ func _process(dt:float)->void:
 	var input:=Input.get_vector("move_left","move_right","move_forward","move_backward")
 	if input.is_zero_approx():return
 	var move:=Vector3(input.x,0,input.y).rotated(Vector3.UP,orbit)
-	target+=move*dt*(6. if lens==2 else view.size*.49)
-	target.x=clampf(target.x,-113. if plan.review_pad else -98.,418. if plan.country else 218. if plan.east_exit else 98.)
+	var speed:=6. if lens==2 else view.size*.49
+	if lab.workbench and home():speed=lab_flight.travel_speed()
+	target+=move*dt*speed
+	target.x=clampf(target.x,-210. if plan.campus_pad else -113. if plan.review_pad else -98.,418. if plan.country else 218. if plan.east_exit else 98.)
 	target.z=clampf(target.z,-138. if plan.country else -98.,127. if plan.country else 98.)
 	if lens==2 and plan.country and target.x>100.:
 		var a=plan.country.to_local(target)
@@ -770,6 +851,19 @@ func command(action:String)->void:
 			else:review.action(self,action)
 
 func handle(event:InputEvent)->void:
+	if not flight_return.is_empty():
+		if event is InputEventKey and event.pressed and event.keycode in [KEY_F,KEY_J]:stop_flight()
+		if lab_flight.scroll(event):
+			lab.workbench.toast("Bay tự do  ·  %.1f m/s"%lab_flight.speed)
+			return
+		if event is InputEventMouseMotion:
+			if not event.button_mask&MOUSE_BUTTON_MASK_RIGHT:return
+			var angles=lab_flight.look(event,orbit,pitch)
+			orbit=angles.x
+			pitch=maxf(.015,angles.y) if flight_return.has("arm") else angles.y
+			frame_view()
+			return
+		if event is InputEventKey and event.keycode in [KEY_Q,KEY_E]:return
 	if event is InputEventKey and event.pressed and not event.echo:
 		match event.keycode:
 			KEY_BRACKETLEFT:lab.command("prev")
@@ -802,7 +896,7 @@ func handle(event:InputEvent)->void:
 		elif lab.get_node("Interface").visible:lab.panel.hover(event.position)
 	elif event is InputEventMouseButton and event.pressed:
 		if event.button_index in [MOUSE_BUTTON_WHEEL_UP,MOUSE_BUTTON_WHEEL_DOWN]:
-			zoom=clampf(zoom*(.88 if event.button_index==MOUSE_BUTTON_WHEEL_UP else 1./.88),.5 if lens>=2 else .09,1.55 if lens>=2 else (8. if wide_area else 2.))
+			zoom=clampf(zoom*(.88 if event.button_index==MOUSE_BUTTON_WHEEL_UP else 1./.88),.5 if lens>=2 else .09,1.55 if lens>=2 else (8. if wide_area else 4. if plan.campus_pad else 2.))
 			frame_view()
 		elif event.button_index==MOUSE_BUTTON_LEFT and lab.get_node("Interface").visible:
 			lab.panel.press(event.position)

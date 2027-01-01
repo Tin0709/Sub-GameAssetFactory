@@ -38,10 +38,11 @@ static func build(county):
 	p.box(-5.2,3.517,15.3,.113,6.72,.113,"aca89b")
 	p.wall(-5.2,3.51,15.3,.146,6.72,.146)
 	p.box(-5.2,6.904,15.3,.196,.191,.194,"dfa843")
-	for j in 13:
-		for fold in 3:
-			p.box(-5.575-.716*fold,6.677-.097*j-.097*fold,15.32-.147*(fold%2),.736,.099,.063,"ab4335" if j%2==0 else "e5decb",.204 if fold%2==0 else -.204)
-	p.box(-5.623,6.38,15.321,.856,.732,.122,"334868",.204)
+	if "old_stripes" in OS.get_cmdline_user_args():
+		for j in 13:
+			for fold in 3:
+				p.box(-5.575-.716*fold,6.677-.097*j-.097*fold,15.32-.147*(fold%2),.736,.099,.063,"ab4335" if j%2==0 else "e5decb",.204 if fold%2==0 else -.204)
+		p.box(-5.623,6.38,15.321,.856,.732,.122,"334868",.204)
 
 	if "old_hawks" not in OS.get_cmdline_user_args():preload("hawks_stop.gd").build(county)
 
@@ -98,7 +99,11 @@ static func staff(p):
 		var t=j*.736
 		p.box(-14.117,.264,-1.58+t,.626,.546,.713,"526731" if j%2 else "6b7b37")
 	p.patch(-21.34,1.036,13.71,14.86,"85817a",.011)
-	p.patch(-32.152,3.769,8.02,5.487,"88837c",.013)
+	if "old_hawks" in OS.get_cmdline_user_args():
+		p.patch(-32.152,3.769,8.02,5.487,"88837c",.013)
+	else:
+		p.patch(-31.598,3.769,6.806,5.487,"72716c",.013)
+		p.patch(-34.356,3.769,1.288,6.401,"aaa08b",.017)
 	p.patch(-13.36,12.243,3.261,1.956,"cbb99c",.018)
 	p.patch(-15.132,10.096,1.884,5.862,"cbb99c",.023)
 	for j in 6:

@@ -8,6 +8,9 @@ var look=Finish.new()
 var presentation=look
 var valley=null
 var grove=null
+const mode="Street"
+# Match the CP14 surface shadow switch when returning to Jade in the Lab.
+const compact=true
 var view_mode="gameplay"
 var biome_graphics=preload("res://assets/graphics/biomes/forest_reference.tres")
 var street

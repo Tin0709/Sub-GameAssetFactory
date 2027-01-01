@@ -19,6 +19,9 @@ func on_focus(active:bool):
 
 # Share the gameplay phase-finish interface without loading another level.
 var look
+var daylight
+const LightProfile=preload("res://scripts/landscape_light/day_profile.gd")
+@export var daylight_profile:LightProfile=preload("res://assets/graphics/biomes/sycamore_day.tres")
 var presentation
 var grove=null
 var view_mode="gameplay"
@@ -49,7 +52,14 @@ const MeadowProfile=preload("res://scripts/meadow_cover_profile.gd")
 @export_range(0.,.65,.01) var step_fit:=.60
 var step_support
 func step_surface(x:float,z:float)->float:
+	if compact:
+		var y=valley.deck[valley.index(x,z)]
+		if not is_nan(y):return y+.021
 	var kind=valley.kind(x,z)
+	# A dry mud or shingle ledge stands above the averaged shore collider.
+	# Keep bridge decks first and leave submerged ground to the water system.
+	if compact and kind in [3,5] and is_nan(valley.water_height[valley.index(x,z)]):
+		return valley.visible_ground(x,z)
 	return valley.visible_ground(x,z) if kind<=2 or kind==15 else NAN
 
 var meadow_opening:=0.
@@ -83,16 +93,31 @@ func air_choice(index:int):
 	set_hour(lighting.minutes)
 	tick=1.
 
+var terrain_sight
+var restore_culling=false
 var fly_fov=59.
 var meter=preload("valley_meter.gd").new()
 func _exit_tree():
+	if daylight:daylight.clear()
+	if restore_culling:get_viewport().use_occlusion_culling=false
 	if look:look.close()
 	meter.close()
 	if camera:
 		get_viewport().positional_shadow_atlas_size=street.old_atlas
 		RenderingServer.viewport_set_measure_render_time(get_viewport().get_viewport_rid(),false)
 
+const FinchCover=preload("finch_cover.gd")
+const CP14_DEFAULT_SPEED := 1.25
+var jade_base_speed:Vector2
+var speed_panel:PanelContainer
+var speed_slider:HSlider
+var speed_value:Label
+var compact:=false
+var cameras=VIEWS
+
 func _ready():
+	compact=get_tree().get_meta("cp14",false)
+	valley.compact_world=compact
 	Engine.max_fps=120
 	# One-pixel canopy pans alternate coverage at 2x on Windows Vulkan.
 	# Keep the phone and D3D12 budgets unchanged. Allow low-power PCs to opt out.
@@ -103,6 +128,7 @@ func _ready():
 	RenderingServer.directional_shadow_atlas_set_size(4096,false)
 	RenderingServer.directional_soft_shadow_filter_set_quality(RenderingServer.SHADOW_QUALITY_SOFT_HIGH)
 	lighting.setup($WorldEnvironment,$Daylight)
+	if "--cp15-portable" in args:lighting.active=false
 	lighting.east_west="--east-west" in args
 	$Interface.add_child(panel)
 	add_child(street)
@@ -112,21 +138,38 @@ func _ready():
 		if a.begins_with("terrain="):mode=a.split("=")[1]
 	if get_tree().has_meta("survey"):mode=get_tree().get_meta("survey")
 	var path="res://scenes/dev/world/"
-	var cells=valley.cell_path(mode)
-	var rebuild=not FileAccess.file_exists(cells)
-	if OS.has_feature("editor") and not rebuild:
-		var stamp=FileAccess.get_modified_time(cells)
-		for script in ["survey.py","tiles.py","parcels.py","alder_run.py","twin_ledges.py","pine_glade.py","oxbow.py","hemlock.py","west_pond.py"]:
-			if FileAccess.get_modified_time(path+script)>stamp:rebuild=true
-	if rebuild:
-		var builder=ProjectSettings.globalize_path(path+"tiles.py")
-		if not OS.has_feature("editor") or OS.execute("py",["-3",builder]+([] if mode=="World" else ["--trial"]))!=0:
-			panel.text="CP12 · Build cache first. See scenes/dev/world/README.md"
+	if compact:
+		mode="World"
+		if not preload("cp14/places.gd").prepare_cache():
+			panel.text="CP14 · Không tạo được địa hình. Kiểm tra Python, numpy, scipy và shapely."
 			push_error(panel.text)
 			return
+	else:
+		var cells=valley.cell_path(mode)
+		var rebuild=not FileAccess.file_exists(cells)
+		if OS.has_feature("editor") and not rebuild:
+			var stamp=FileAccess.get_modified_time(cells)
+			for script in ["survey.py","tiles.py","parcels.py","alder_run.py","twin_ledges.py","pine_glade.py","oxbow.py","hemlock.py","west_pond.py","station_pad.py","slate_run.py","camp_track.py","lookout_track.py","ledge_track.py","radio_track.py"]:
+				if FileAccess.get_modified_time(path+script)>stamp:rebuild=true
+		if rebuild:
+			var builder=ProjectSettings.globalize_path(path+"tiles.py")
+			if not OS.has_feature("editor") or OS.execute("py",["-3",builder]+([] if mode=="World" else ["--trial"]))!=0:
+				panel.text="CP12 · Build cache first. See scenes/dev/world/README.md"
+				push_error(panel.text)
+				return
 	valley.cover_profile=meadow_profile if mode=="World" else null
 	valley.setup(mode)
+	if not compact and mode=="World" and "ridge_screen" in args:
+		restore_culling=not get_viewport().use_occlusion_culling
+		preload("ridge_screen.gd").install(valley)
+		get_viewport().use_occlusion_culling=true
 	street.prepare(self)
+	if compact and street.player:
+		jade_base_speed=Vector2(street.player.walk_speed,street.player.run_speed)
+	if not compact and mode=="World" and DisplayServer.get_name()!="headless" and "open_sight" not in args and "ridge_screen" not in args:
+		terrain_sight=preload("valley_sight.gd").new()
+		terrain_sight.build(valley,street.plan)
+		terrain_sight.trace="reach_load" in args
 	if mode=="World" and street.player and step_fit>0. and "smooth_capsule" not in args:
 		step_support=preload("res://scripts/stepped_pose_support.gd").new()
 		step_support.setup(street.player,step_surface,step_fit)
@@ -138,6 +181,8 @@ func _ready():
 	if valley.cover_profile:set_meadow_opening(valley.cover_profile.opening)
 	camera=street.view
 	if mode=="World":
+		if street.plan.station and "finch_fixed" not in args:
+			FinchCover.new().bind(street.plan.station,camera)
 		meter.install(camera,args)
 		meter.index_trees(valley)
 		if meter.halo and not "legacy_meter" in args and not "--flat-air" in args and not "old_moon" in args and not "no_print" in args:
@@ -150,21 +195,59 @@ func _ready():
 		sparks.quality=2 if "still_air" in args else 1 if "few_flies" in args else 0
 		wading.setup(valley,street.player,args)
 	if "tight_walk" in args:
-		for mat in [valley.flora.mat,valley.flora.canopy_mat]:mat.set_shader_parameter("tight_walk",true)
+		for mat in valley.flora.leaf_materials():mat.set_shader_parameter("tight_walk",true)
 		if valley.flora.viewer and valley.flora.viewer.pine_ok:valley.flora.viewer.forest.canopy.set_shader_parameter("tight_walk",true)
 	RenderingServer.viewport_set_measure_render_time(get_viewport().get_viewport_rid(),true)
-	DisplayServer.window_set_title("The Creek   ·   Sycamore Fork    /    1996    ·    CP13" if mode=="World" else "The Creek   ·   Terrain "+mode)
+	DisplayServer.window_set_title("The Creek   ·   Sycamore Fork    /    1996    ·    CP13+" if mode=="World" else "The Creek   ·   Terrain "+mode)
 	var requested=get_tree().get_meta("cp12_lot","")
 	get_tree().remove_meta("cp12_lot")
-	if mode=="World":
-		for lot in valley.survey.lots+preload("homestead.gd").BLOCKS+preload("homestead.gd").CIVIC_SITES:
+	if not compact and mode=="World":
+		for key in ["SV-Y","SV-C"]:
+			var title=key+(" · Sân vận hành" if key=="SV-Y" else " · Phòng điều khiển")
+			PLACES[title]=[-768.,-88.] if key=="SV-Y" else [-768.,-108.4]
+			if key==requested:initial=title
+		var destinations=valley.survey.lots+preload("homestead.gd").BLOCKS+preload("homestead.gd").CIVIC_SITES
+		if street.plan.community:destinations.append(preload("homestead.gd").MEDICAL_SITE)
+		for lot in destinations:
 			var spec=preload("homestead.gd").recipe(lot[0])
-			var entry=Vector2(spec[13],10.5).rotated(-deg_to_rad(lot[3]))+Vector2(lot[1],lot[2])
+			var entry=Vector2(spec[13],12.5 if lot[0]=="Pine-T" else 6.5 if lot[0] in ["Camp-S","Camp-A","Camp-W","Gap-R"] else 9.5 if lot[0]=="Camp-H" else 7.5 if lot[0] in ["Slate-P","Camp-L"] else 6.45 if lot[0]=="Slate-Q" else 21.64 if lot[0]=="Mill-M" else spec[3]+3.5 if lot[0].begins_with("SV-") else 10.5).rotated(-deg_to_rad(lot[3]))+Vector2(lot[1],lot[2])
 			var title=lot[0]+" · "+spec[0]
 			PLACES[title]=[entry.x,entry.y]
 			fronts[title]=deg_to_rad(lot[3])
 			if lot[0]==requested:initial=title
+	if not compact and mode=="World":
+		PLACES["Ngô · Mercer Upland"]=[438.5,-304.5]
+		PLACES["Ngô · Mill Road"]=[383.,10.]
+		if valley.flora.corn_mat:PLACES["Ngô · Xem mẫu"]=[443.5,-304.5]
+		if valley.survey.has("ledge_trail"):
+			PLACES["Twin Ledges · Cầu kiểm lâm"]=[-564.,-277.5]
+		if valley.redbud:
+			PLACES["Camp Hemlock · Cầu Redbud"]=[770.,540.]
+			fronts["Camp Hemlock · Cầu Redbud"]=-1.3254
+		if valley.survey.has("canoe_trail"):
+			PLACES["Camp Hemlock · Bến canoe"]=[696.5,455.5]
+			fronts["Camp Hemlock · Bến canoe"]=1.14
+		if valley.survey.has("camp_trail"):
+			PLACES["Camp Hemlock · Cổng"]=[845.5,435.5]
+			PLACES["Camp Hemlock · Bếp lửa"]=[840.5,508.5]
+			fronts["Camp Hemlock · Cổng"]=PI-.54
+			fronts["Camp Hemlock · Bếp lửa"]=-3.22
+		if valley.survey.has("quarry"):
+			PLACES["Slate Run · Sân cân"]=[697.5,-188.5]
+			PLACES["Slate Run · Dốc xe"]=[712.5,-338.5]
+			PLACES["Slate Run · Vành mỏ"]=[849.5,-308.5]
+			fronts["Slate Run · Sân cân"]=-1.
+			fronts["Slate Run · Dốc xe"]=-3.04
+			fronts["Slate Run · Vành mỏ"]=1.28
+	if compact:
+		DisplayServer.window_set_title("The Creek   ·   A Living Countryside   /   1996   ·   CP14")
+		preload("cp14/places.gd").setup(self,requested)
+	if mode=="World" and (compact or "--cp15" in args or "--cp15-portable" in args):
+		daylight=preload("daylight.gd").new(daylight_profile)
+		daylight.enabled="--cp14-light" not in args
+		if look:look.air_filter=daylight.shape_air
 	ui()
+	if not street.actor:DisplayServer.window_set_title("The Creek   ·   Khảo sát ánh sáng   /   Thiếu dữ liệu Jade")
 	var spawn=PLACES[initial]
 	teleport(spawn[0],spawn[1])
 	var dial=get_tree().get_meta("cp12_clock",[])
@@ -172,6 +255,7 @@ func _ready():
 	if dial.size()==3:
 		lighting.east_west=dial[1]
 		if street.plan.market.aged!=dial[2]:cycle_state()
+	if compact and "--cp15-fixed" in args:set_fixed_jade(true)
 	set_hour(dial[0] if dial.size()==3 else 930)
 	print("READY ",Time.get_ticks_msec()-started)
 	for a in args:
@@ -204,6 +288,7 @@ var fronts={"Lạch West Pond":-.91,"Đá ven hồ":.5072,"Khe Oxbow":-1.47,"Đ�
 var initial="Holloway Farm"
 var lens_id=0
 var hud
+var dock
 var readout
 var fly=Vector3.ZERO
 var rate=14.
@@ -213,8 +298,18 @@ var map_origin=Vector3.ZERO
 var map_pitch=0.
 var map_zoom=1.
 var atlas_zoom=1.
+func header_bottom():
+	if dock and not readout.visible:return hud.get_parent().get_global_rect().end.y
+	return readout.position.y+readout.size.y*readout.scale.y
+
 func atlas_span()->float:
 	var screen=get_viewport().get_visible_rect().size
+	# Fit the compact county between the real HUD and the route caption.
+	# Keep the chart at its native size for an unobstructed capture.
+	if compact and atlas_zoom==1. and hud and hud.is_visible_in_tree():
+		var inset=header_bottom()+12.
+		var available=maxf(screen.y*.55,screen.y-inset-50.)
+		return maxf(valley.span.y*screen.y/available,valley.span.x/screen.aspect()*1.05)
 	return maxf(valley.span.y,valley.span.x/screen.aspect())*1.05/atlas_zoom
 
 func move_chart(delta:Vector2):
@@ -269,6 +364,11 @@ const VIEWS=[
 	["Ghềnh Twin Ledges",930,[-554.,19.,-267.,-582.,-1.,-292.]],
 	["Bãi sỏi Twin Ledges",930,[-578.5,-279.5,-.53]],
 	["Trảng Deerlick",930,[-312.,57.,-486.,-379.,43.,-509.]],
+	["Laurel Bend · Thung lũng",480,[-684.21,27.64,328.48,-553.,11.,289.]],
+	["Winding Gap · Tháp sóng",1030,[-777.,73.,497.,-822.,64.,456.]],
+	["Winding Gap · Ca đêm",1260,[-798.,50.,471.,-810.,49.,458.]],
+	["Pine Knob · Tháp canh",990,[-565.,65.,-489.,-578.5,64.,-507.5]],
+	["Pine Knob · Ban công",390,[-575.3,67.62,-504.2,-538.,52.,-441.]],
 	["Đường mòn Pine Knob",480,[-253.,50.6,-512.,-289.,47.,-506.]],
 	["Hồ trên đèo",1050,[-373.,45.62,-493.,-388.,43.,-511.]],
 	["Bãi lội Deerlick",930,[-362.5,-497.,2.51]],
@@ -288,16 +388,54 @@ const VIEWS=[
 	["June · Xe sữa",480,[-66.,1.67,-9.,-62.,1.,-5.]],
 	["West Pond · Sườn thông",1050,[-564.,11.,337.,-488.,2.,330.]],
 	["West Pond · Lạch cạn",480,[-426.,1.8,311.,-463.,-1.,326.]],
-	["West Pond · Nhìn từ đồng",930,[-375.,30.,293.,-458.,1.,331.]]
+	["West Pond · Nhìn từ đồng",930,[-375.,30.,293.,-458.,1.,331.]],
+	["Slate Run · Mỏ đá ngập nước",930,[667.,80.,-206.,752.,0.,-284.]],
+	["Bishop Brow · Đầu đường mòn",930,[-48.,-570.,-1.72]],
+	["Bishop Brow · Mốc 1936",930,[38.5,-551.5,-.29]],
+	["Bishop Brow · Nhìn về nhà",930,[38.5,37.62,-551.5,-46.,6.,-568.]],
+	["Mercer · Đầu đường mòn",480,[331.5,-406.5,-.92]],
+	["Mercer · Mốc đá",930,[425.45,-519.5,.46]],
+	["Mercer · Nhìn về thị trấn",990,[187.,104.,-196.,-14.,1.,-5.]],
+	["Camp Hemlock · Cổng",930,[845.5,5.58,435.5,845.5,5.85,442.5]],
+	["Camp Hemlock · Bến canoe",930,[705.,-.12,462.5,698.,-3.48,455.5]],
+	["Camp Hemlock · Juniper",580,[846.,6.17,449.,857.5,6.,452.5]],
+	["Camp Hemlock · Willow",930,[838.,7.15,473.,826.5,7.,469.5]],
+	["Camp Hemlock · Sycamore",970,[842.5,10.38,495.5,850.5,10.,489.5]],
+	["Camp Hemlock · Hickory",960,[824.,11.22,506.2,812.5,11.8,510.5]],
+	["Camp Hemlock · Laurel",750,[845.5,7.64,469.5,857.5,7.8,469.5]],
+	["Camp Hemlock · Vòng ghế",1050,[847.5,11.08,506.5,841.5,10.45,510.5]],
+	["Willow · Bơm nước",930,[-611.,16.58,393.,-616.5,20.45,400.5]],
+	["Willow · Vườn ong",930,[-595.,9.58,584.,-599.,9.4,581.5]],
+	["Redbud · Qua khe suối",930,[792.,9.,562.,770.,10.,540.]],
+	["Redbud · Đường vào trại",1050,[745.,12.13,565.,760.,12.,550.]]
 ]
+var free_jade_view:=Vector3(.54,.65,.726)
+
+func set_fixed_jade(enabled:bool):
+	if not compact:return
+	if enabled and not street.fixed_jade and lens_id==0:
+		free_jade_view=Vector3(street.orbit,street.pitch,street.zoom)
+	street.fixed_jade=enabled
+	bank_tilt=0.
+	set_camera(0)
+	if not enabled:
+		street.orbit=free_jade_view.x
+		street.pitch=free_jade_view.y
+		street.zoom=free_jade_view.z
+	street.frame_view()
+
 func choose_lens(index:int):
+	if compact and (index==5 or (index==0 and street.fixed_jade)):
+		set_fixed_jade(index==5)
+		return
 	if index<5:
 		set_camera(index)
 		return
-	if index<6 or index>=VIEWS.size()+6:return
-	var target=VIEWS[index-6]
+	if index<6 or index>=cameras.size()+6:return
+	var target=cameras[index-6]
 	var v=target[2]
 	if v.size()==3:
+		street.fixed_jade=false
 		teleport(v[0],v[1])
 		street.zoom=1.
 		street.pitch=asin(.6)
@@ -325,14 +463,25 @@ var last_ok=Vector3.ZERO
 
 func spawn_height(x,z):
 	var y=valley.ground(x,z)
+	if compact:
+		var floor_y=valley.deck[valley.index(x,z)]
+		return y if is_nan(floor_y) else floor_y
 	if mode=="World":
 		if (abs(x-654)<14 and abs(z-24)<4) or (abs(x+46)<4 and abs(z+189)<14):y=0.
 		if abs(x-214)<1.9 and abs(z+138)<16:y=1.55
 		if abs(x+150)<36 and abs(z+16)<35:y=.28
+		if x>=695. and x<=704.3 and valley.survey.has("canoe_trail"):
+			y=preload("hemlock_pier.gd").floor_at(x,z,y)
+		if absf(x+564.)<7. and valley.survey.has("ledge_trail"):y=preload("ledge_span.gd").floor_at(x,z,y)
+		if valley.split_walk and absf(x+434.)<1.:y=preload("willow_split.gd").floor_at(x,z,y)
+		if valley.redbud and absf(x-770.)<24.:y=preload("swing.gd").floor_at(x,z,y)
 		if absf(x+474.)<3.:y=preload("pond_walk.gd").deck_height(x,z,y)
 	return y
 
 func submerged(x,z):
+	if compact:
+		var idx=valley.index(x,z)
+		return not is_nan(valley.water_height[idx]) and is_nan(valley.deck[idx])
 	if valley.kind(x,z)!=4:return false
 	if mode=="World":
 		if absf(x-682.)<10. and absf(z-390.)<2.:return false
@@ -359,6 +508,7 @@ func landing(x,z):
 			if submerged(step.x-1.,step.y) or submerged(step.x+1.,step.y):continue
 			if submerged(step.x,step.y-1.) or submerged(step.x,step.y+1.):continue
 		var g=spawn_height(step.x,step.y)
+		if mode=="World" and at.distance_squared_to(Vector2(-768.,-108.4))<.01 and i==0:g+=6.
 		var pos=Vector3(step.x,g+.31,step.y)
 		if not safe(pos):continue
 		var key=Vector2i((step/50.).floor())*50
@@ -373,7 +523,33 @@ func landing(x,z):
 		if get_world_3d().direct_space_state.intersect_shape(query,1).is_empty():return pos
 	return last_ok
 
+var specimen
+func clear_specimen():
+	if is_instance_valid(specimen):specimen.free()
+	specimen=null
+
+func show_specimen():
+	clear_specimen()
+	# A temporary specimen in the meadow, never written to the survey.
+	# Match the production plant at this root, angle its ear toward Jade.
+	var grove=valley.flora
+	var at=Vector3(441.5,valley.ground(441.5,-304.5),-304.5)
+	var mm=MultiMesh.new()
+	mm.transform_format=MultiMesh.TRANSFORM_3D
+	mm.mesh=grove.herbs[7]
+	mm.use_custom_data=grove.corn_style!="old"
+	mm.instance_count=1
+	mm.set_instance_transform(0,Transform3D(Basis.IDENTITY,at))
+	if mm.use_custom_data:mm.set_instance_custom_data(0,Color(.63,.72 if grove.corn_aged else .08,1.,0.))
+	specimen=MultiMeshInstance3D.new()
+	specimen.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	specimen.multimesh=mm
+	add_child(specimen)
+	specimen.visible=valley.nature_layer==0
+
 func teleport(x,z):
+	bank_tilt=0.
+	clear_specimen()
 	wading.reset()
 	if dropdown:
 		arrival_point=Vector2(x,z)
@@ -388,9 +564,17 @@ func teleport(x,z):
 	var place=dropdown.get_item_text(arrival_slot) if arrival_slot>=0 else ""
 	street.orbit=fronts.get(place,PI if place in labels.ROW else 0.)+.54
 	street.pitch=.65
-	street.zoom=.88
-	last_ok=pos
 	set_camera(0)
+	if place=="Ngô · Xem mẫu":
+		street.orbit=.2
+		street.pitch=.64
+		street.zoom=.38
+		show_specimen()
+	elif place=="Ngô · Mercer Upland":
+		street.orbit=.39
+		street.pitch=asin(.6)
+		street.zoom=1.
+	last_ok=pos
 	street.plan.update_houses(pos,camera.position,true)
 	street.frame_view()
 	tick=1.
@@ -413,12 +597,15 @@ func set_camera(which):
 		map_zoom=street.zoom
 	lens_id=which
 	sync_destination()
-	if air_menu:air_menu.visible=which<3
+	if air_menu and not dock:air_menu.visible=which<3
 	tick=1.
 	if minimap:minimap.visible=which!=4
-	if lens_menu:lens_menu.select(which)
+	if dock:dock.refresh()
+	if compact and street.plan.station and street.plan.station.cover is FinchCover:
+		street.plan.station.cover.fixed_follow=which==0 and street.fixed_jade
+	if lens_menu:lens_menu.select(5 if which==0 and street.fixed_jade else which)
 	street.player.set_physics_process(which<2)
-	street.actor.visible=which==0
+	if street.actor:street.actor.visible=which==0
 	street.eyes=which==1
 	valley.flora.canopy_mat.set_shader_parameter("clear_lens",mode=="World" and which==2 and "fly_grid" not in args)
 	var viewer=valley.flora.viewer
@@ -429,6 +616,9 @@ func set_camera(which):
 	street.pitch=[.65,.061,.20,PI*.5,PI*.5][which]
 	street.zoom=.726 if which==0 else 1.
 	street.target=street.player.position
+	if which==0 and street.fixed_jade:
+		street.cam_y=street.target.y
+		street.frame_view()
 	if which==2:fly=street.target+Vector3.UP*5
 	if which==3:fly=street.target
 	if which==4:
@@ -443,7 +633,7 @@ func set_camera(which):
 	if labels:labels.visible=which==4
 	street.lighting()
 	if which==4 or which==3:camera.environment.fog_enabled=false
-	for material in [valley.flora.mat,valley.flora.canopy_mat]:material.set_shader_parameter("follow",which==0)
+	for material in valley.flora.leaf_materials():material.set_shader_parameter("follow",which==0)
 	street.update_cover()
 
 func toggle_map():
@@ -458,6 +648,7 @@ func toggle_map():
 func back_to_lab():
 	var tree=get_tree()
 	tree.remove_meta("survey")
+	tree.remove_meta("cp14")
 	if tree.change_scene_to_file("res://scenes/dev/architecture/ArchitectureLab.tscn")!=OK:
 		push_error("Không mở được Architecture Lab")
 
@@ -469,7 +660,9 @@ func cycle_state():
 	valley.mat.set_shader_parameter("aged",aged)
 	if valley.backdrop:valley.backdrop.ground_material.set_shader_parameter("aged",aged)
 	if valley.park.shader:valley.park.set_shader_parameter("aged",aged)
-	for material in [valley.flora.mat,valley.flora.canopy_mat]:material.set_shader_parameter("aged",aged)
+	for material in valley.flora.leaf_materials():material.set_shader_parameter("aged",aged)
+	valley.flora.season(aged)
+	if specimen:show_specimen()
 	outbreak_button.text="Hậu dịch" if aged else "1996"
 	set_hour(lighting.minutes)
 func sunpath():
@@ -477,11 +670,13 @@ func sunpath():
 	set_hour(lighting.minutes)
 func set_hour(value):
 	var mins=int(value)
+	if daylight:daylight.clear()
 	lighting.set_minutes(mins)
 	street.lighting()
 	if lens_id>=3:camera.environment.fog_enabled=false
 	hour_label.text="%02d:%02d  ·  %s"%[mins/60,mins%60,"Đông–Tây" if lighting.east_west else "Trục F5"]
 	clock.set_value_no_signal(value)
+	if dock:dock.time_button.text=hour_label.text.left(5)
 func field():
 	var f=StyleBoxFlat.new()
 	f.bg_color=Color("102729ed")
@@ -495,6 +690,40 @@ func tool(row,control):
 	row.add_child(control)
 	control.focus_mode=Control.FOCUS_NONE
 	return control
+func set_jade_speed(factor:float):
+	# Always scale the original controller values, even after repeated scrubbing.
+	street.player.walk_speed=jade_base_speed.x*factor
+	street.player.run_speed=jade_base_speed.y*factor
+	speed_value.text=("%.2f×"%factor).replace(".",",")
+	speed_slider.tooltip_text=("Đi bộ %.2f m/s   ·   Chạy %.2f m/s"%[street.player.walk_speed,street.player.run_speed]).replace(".",",")
+
+func add_speed_control():
+	speed_panel=PanelContainer.new()
+	speed_panel.name="JadeSpeed"
+	speed_panel.add_theme_stylebox_override("panel",StyleBoxEmpty.new())
+	var row=HBoxContainer.new()
+	speed_panel.add_child(row)
+	row.add_theme_constant_override("separation",12)
+	var title=tool(row,Label.new())
+	title.text="Tốc độ Jade"
+	title.add_theme_font_size_override("font_size",15)
+	speed_slider=tool(row,HSlider.new())
+	speed_slider.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	speed_slider.custom_minimum_size=Vector2(144,32)
+	speed_slider.min_value=1.
+	speed_slider.max_value=1.5
+	speed_slider.step=.05
+	speed_slider.tick_count=11
+	speed_slider.ticks_on_borders=true
+	speed_slider.mouse_force_pass_scroll_events=false
+	speed_value=tool(row,Label.new())
+	speed_value.custom_minimum_size.x=54
+	speed_value.horizontal_alignment=HORIZONTAL_ALIGNMENT_RIGHT
+	speed_value.add_theme_color_override("font_color",Color("a6e4b9"))
+	speed_slider.value_changed.connect(set_jade_speed)
+	speed_slider.set_value_no_signal(CP14_DEFAULT_SPEED)
+	set_jade_speed(speed_slider.value)
+
 func ui():
 	var wrap=PanelContainer.new()
 	$Interface.add_child(wrap)
@@ -508,23 +737,34 @@ func ui():
 	back.tooltip_text="Quay lại góc xem đã lưu"
 	back.add_theme_color_override("font_color",Color("a6e4b9"))
 	back.pressed.connect(back_to_lab)
+	if compact:preload("cp14/catalog.gd").install(self)
 	dropdown=tool(hud,OptionButton.new())
-	for k in PLACES.keys().slice(0,PLACES.size() if mode=="World" else 10):dropdown.add_item(k)
+	if compact:
+		dropdown.fit_to_longest_item=false
+		dropdown.custom_minimum_size.x=165
+	for k in PLACES.keys().slice(0,PLACES.size() if mode=="World" else 10):
+		# Keep the original pin for comparisons and separate it from the
+		# new accessible entrance in the destination list.
+		dropdown.add_item("Clinic · Bãi xe" if k=="Creek Clinic" and street.plan.community else k)
 	dropdown.tooltip_text="Đưa Jade tới một địa điểm"
 	dropdown.item_selected.connect(func(i):
 		var loc=PLACES.values()[i]
 		teleport(loc[0],loc[1]))
 	lens_menu=tool(hud,OptionButton.new())
 	for n in ["Jade","Tầm mắt","Bay tự do","Từ trên","Bản đồ"]:lens_menu.add_item(n)
+	if compact:
+		lens_menu.add_item("MD2 cố định")
+		lens_menu.set_item_tooltip(5,"C · Khóa góc nhìn và thu phóng, bám theo Jade")
 	if mode=="World":
 		lens_menu.fit_to_longest_item=false
-		lens_menu.custom_minimum_size.x=110
+		lens_menu.custom_minimum_size.x=142 if compact else 110
 		lens_menu.add_separator("Góc ngắm · giữ chế độ ánh sáng")
-		for spot in VIEWS:
+		for spot in cameras:
 			lens_menu.add_item("%02d:%02d   %s"%[spot[1]/60,spot[1]%60,spot[0]])
 			lens_menu.set_item_tooltip(lens_menu.item_count-1,"Đưa Jade tới đây" if spot[2].size()==3 else "Bay tự do · Esc về Jade")
 		lens_menu.tooltip_text="Máy quay và góc ngắm theo giờ · I đổi ánh sáng"
-	lens_menu.item_selected.connect(choose_lens)
+	# Bookmarks use the same indices as the existing CP13 camera scripts.
+	lens_menu.item_selected.connect(func(i):choose_lens(i-1 if compact and i>5 else i))
 	if look and look.phase:
 		air_menu=tool(hud,OptionButton.new())
 		for nameplate in ["WorldMap","Sương đêm +","Creek cũ"]:air_menu.add_item("I · "+nameplate)
@@ -538,7 +778,7 @@ func ui():
 			grass_panel=preload("meadow_controls.gd").new()
 			$Interface.add_child(grass_panel)
 			grass_panel.setup(self,blades)
-			air_menu.add_item("Mặt đất · F6")
+			if not compact:air_menu.add_item("Mặt đất · F6")
 			air_menu.tooltip_text+="\nF6 · Họa tiết nền, độ thưa, bóng cỏ và ánh đèn."
 		air_menu.item_selected.connect(air_choice)
 	outbreak_button=tool(hud,Button.new())
@@ -553,10 +793,12 @@ func ui():
 	hour_label.tooltip_text="G · Đổi hướng nắng WorldMap / Đông → Tây"
 	hour_label.pressed.connect(sunpath)
 	var terrain_menu=tool(hud,OptionButton.new())
-	for n in ["World · 3 km²","A · Classic","B · Detailed","C · Hybrid"]:terrain_menu.add_item(n)
-	terrain_menu.select(["World","A","B","C"].find(mode))
+	for n in ["CP13+ · 3 km²","A · Classic","B · Detailed","C · Hybrid","CP14 · 1,08 km²"]:terrain_menu.add_item(n)
+	terrain_menu.select(4 if compact else ["World","A","B","C"].find(mode))
 	terrain_menu.item_selected.connect(func(i):
-		get_tree().set_meta("survey",["World","A","B","C"][i])
+		get_tree().set_meta("survey",["World","A","B","C","World"][i])
+		get_tree().set_meta("cp14",i==4)
+		get_tree().set_meta("cp12_clock",[lighting.minutes,lighting.east_west,street.plan.market.aged])
 		get_tree().call_deferred("reload_current_scene"))
 	readout=Label.new()
 	$Interface.add_child(readout)
@@ -573,71 +815,105 @@ func ui():
 	minimap=preload("minimap.gd").new()
 	$Interface.add_child(minimap)
 	minimap.setup(self)
+	if compact:
+		add_speed_control()
+		dock=preload("cp14/world_menu.gd").new()
+		$Interface.add_child(dock)
+		dock.setup(self,terrain_menu)
 	get_viewport().size_changed.connect(fit_hud)
 	fit_hud()
 
 func fit_hud():
+	if dock:dock.fit()
 	if lens_id==4:move_chart(Vector2.ZERO)
+	if dock:return
 	var ratio=clampf((get_viewport().get_visible_rect().size.x-28.)/maxf(1.,hud.get_parent().get_combined_minimum_size().x),.5,1.)
 	hud.get_parent().scale=Vector2.ONE*ratio
 	readout.scale=Vector2.ONE*ratio
 	readout.position.y=12.+61.*ratio
 
+func command(code):
+	if compact and lens_id==4 and code==KEY_Q:
+		labels.next_route()
+		return
+	if lens_id==4 and code>=KEY_1 and code<=KEY_9:
+		labels.chapter(code-KEY_1)
+		return
+	match code:
+		KEY_HOME:
+			if lens_id==4:
+				atlas_zoom=1.
+				move_chart(Vector2.ZERO)
+		KEY_F8:
+			if daylight and daylight.review and lens_id==0:daylight.review.toggle_panel()
+		KEY_F10:
+			if daylight and daylight.review and lens_id==0:daylight.review.matrix(0 if daylight.review.quality>=2 else 3)
+		KEY_F9:
+			if daylight and lens_id==0 and not (look and look.phase and not look.enabled):
+				if daylight.review:daylight.review.choose(0 if daylight.enabled else 1,false)
+				else:
+					daylight.enabled=not daylight.enabled
+					set_hour(lighting.minutes)
+				if dock:dock.refresh()
+		KEY_F7:
+			if mode=="World" and lens_id<3:
+				valley.flora.cycle_corn()
+				if specimen:show_specimen()
+				tick=1.
+		KEY_F6:
+			if grass_panel and lens_id<3:grass_panel.open()
+		KEY_I:
+			if air_menu and lens_id<3:air_choice((air_menu.selected+1)%3)
+		KEY_Y:
+			if lens_id<2:
+				street.trail_light.enabled=not street.trail_light.enabled
+				street.trail_light.sync(lighting,street.walk_lighting())
+				if daylight and daylight.bound:set_hour(lighting.minutes)
+				elif look and look.active:look.light_guide()
+				tick=1.
+		KEY_H:$Interface.visible=not $Interface.visible
+		KEY_TAB:set_camera((lens_id+1)%5)
+		KEY_C:
+			if compact:set_fixed_jade(lens_id!=0 or not street.fixed_jade)
+		KEY_F:set_camera(0 if lens_id==2 else 2)
+		KEY_M:toggle_map()
+		KEY_L:
+			if lens_id==4:
+				labels.layer=(labels.layer+1)%3
+				labels.queue_redraw()
+		KEY_N:cycle_state()
+		KEY_G:sunpath()
+		KEY_V:
+			if mode=="World" and lens_id!=4:
+				valley.show_nature(valley.nature_layer+1)
+				tick=1.
+		KEY_U:
+			if wading.nearby:
+				wading.quality=(wading.quality+1)%3
+				tick=1.
+		KEY_O:
+			if sparks.nearby:
+				sparks.quality=(sparks.quality+1)%3
+				tick=1.
+		KEY_K:
+			if mode=="World":wash.quality=(wash.quality+1)%3
+		KEY_P:stats=not stats
+		KEY_T:set_hour((lighting.minutes+90)%1440)
+		KEY_X:mark_route(Vector2.INF)
+		KEY_R:marker=focus if marker==Vector3.INF else Vector3.INF
+		KEY_J:
+			if lens_id in [2,3]:teleport(fly.x,fly.z)
+		KEY_B:
+			street.covered=not street.covered
+			street.update_cover()
+		KEY_ESCAPE:set_camera(0)
+
 func _unhandled_input(e):
-	if manual:return
+	if manual or (dock and dock.typing()):return
+	if dock and dock.consume(e):return
 	if e is InputEventKey and e.pressed and not e.echo:
-		if lens_id==4 and e.keycode>=KEY_1 and e.keycode<=KEY_8:
-			labels.chapter(e.keycode-KEY_1)
-			return
-		match e.keycode:
-			KEY_HOME:
-				if lens_id==4:
-					atlas_zoom=1.
-					move_chart(Vector2.ZERO)
-			KEY_F6:
-				if grass_panel and lens_id<3:grass_panel.open()
-			KEY_I:
-				if air_menu and lens_id<3:air_choice((air_menu.selected+1)%3)
-			KEY_Y:
-				if lens_id<2:
-					street.trail_light.enabled=not street.trail_light.enabled
-					street.trail_light.sync(lighting,street.walk_lighting())
-					if look and look.active:look.light_guide()
-					tick=1.
-			KEY_H:$Interface.visible=not $Interface.visible
-			KEY_TAB:set_camera((lens_id+1)%5)
-			KEY_F:set_camera(0 if lens_id==2 else 2)
-			KEY_M:toggle_map()
-			KEY_L:
-				if lens_id==4:
-					labels.layer=(labels.layer+1)%3
-					labels.queue_redraw()
-			KEY_N:cycle_state()
-			KEY_G:sunpath()
-			KEY_V:
-				if mode=="World" and lens_id!=4:
-					valley.show_nature(valley.nature_layer+1)
-					tick=1.
-			KEY_U:
-				if wading.nearby:
-					wading.quality=(wading.quality+1)%3
-					tick=1.
-			KEY_O:
-				if sparks.nearby:
-					sparks.quality=(sparks.quality+1)%3
-					tick=1.
-			KEY_K:
-				if mode=="World":wash.quality=(wash.quality+1)%3
-			KEY_P:stats=not stats
-			KEY_T:set_hour((lighting.minutes+90)%1440)
-			KEY_X:mark_route(Vector2.INF)
-			KEY_R:marker=focus if marker==Vector3.INF else Vector3.INF
-			KEY_J:
-				if lens_id in [2,3]:teleport(fly.x,fly.z)
-			KEY_B:
-				street.covered=not street.covered
-				street.update_cover()
-			KEY_ESCAPE:set_camera(0)
+		command(e.keycode)
+	if lens_id==0 and street.fixed_jade:return
 	if e is InputEventMouseMotion and lens_id==4:
 		labels.hover_chapter(e.position)
 	if e is InputEventMouseMotion and lens_id==4 and e.button_mask&MOUSE_BUTTON_MASK_RIGHT:
@@ -672,7 +948,7 @@ func safe(v):
 func _physics_process(_dt):
 	if not camera or manual:return
 	var p=street.player
-	if safe(p.position) and p.position.y> -9:
+	if safe(p.position) and p.position.y> (-50 if compact else -9):
 		if p.is_on_floor():last_ok=p.position
 	else:p._reset_map_actor_at(last_ok,.19)
 
@@ -745,6 +1021,21 @@ func shadow_depth(full:float,dip:float)->float:
 			weight=minf(weight,maxf(smoothstep(0.,5.,clearance),1.-smoothstep(0.,8.,margin)))
 			if weight<=0.:return full
 	return lerpf(full,56.,weight)
+# Tilt the exploration lens over the highwall, leaving the requested
+# pitch and Jade's controls untouched. Sample only inside the quarry.
+var bank_tilt:=0.
+func quarry_lens(pos:Vector3,dt:float)->float:
+	var pitch:float=street.pitch
+	var need:=0.
+	var in_pit=Rect2(278.,-409.,263.,245.).has_point(Vector2(pos.x,pos.z)) if compact else pos.x>608. and pos.x<890. and pos.z< -129. and pos.z> -420.
+	if lens_id==0 and mode=="World" and in_pit:
+		var axis:=Vector2(sin(street.orbit),cos(street.orbit))
+		for i in range(2,51):
+			var point:=Vector2(pos.x,pos.z)+axis*i
+			need=maxf(need,(valley.ground(point.x,point.y)-pos.y+.42)/float(i))
+		need=clampf(atan(need)+.08-pitch,0.,maxf(0.,1.32-pitch))
+	bank_tilt=lerpf(bank_tilt,need,1.-exp(-dt*(18. if need>bank_tilt else 6.)))
+	return minf(1.42,pitch+bank_tilt) if lens_id==0 and bank_tilt>.001 else pitch
 
 var sight_lead:=Vector3.ZERO
 func _process(dt):
@@ -755,15 +1046,19 @@ func _process(dt):
 		street.target=pos
 		street.cam_y=lerpf(street.cam_y,pos.y,1.-exp(-dt*17.))
 		if lens_id==0:street.target.y=street.cam_y
+		var requested_pitch=street.pitch
+		if not street.fixed_jade:street.pitch=quarry_lens(pos,dt)
 		street.frame_view()
-		if lens_id==0 and "short_near" not in args:
+		if daylight:daylight.frame(self,dt)
+		street.pitch=requested_pitch
+		if lens_id==0 and not street.fixed_jade and "short_near" not in args:
 			# Watch the lower edge of the orthographic frame. An elevated
 			# bank can put tree tops behind the eye without occluding Jade.
 			var height=15.65+2.6*smoothstep(11.,24.,camera.size)
 			var run=height+.5*camera.size*cos(street.pitch)
 			camera.near=clampf(25.-run/maxf(.21,sin(street.pitch)),-132.,-8.)
 	else:
-		if lens_id!=4:
+		if lens_id!=4 and not (dock and dock.typing()):
 			var v=Input.get_vector("move_left","move_right","move_forward","move_backward")
 			var up=Input.is_key_pressed(KEY_SPACE) or Input.is_key_pressed(KEY_E)
 			var down=Input.is_key_pressed(KEY_SHIFT) or Input.is_key_pressed(KEY_Q)
@@ -785,12 +1080,19 @@ func _process(dt):
 			camera.transform=Transform3D(Basis(Vector3.UP,street.orbit)*Basis(Vector3.RIGHT,-street.pitch),fly)
 		else:
 			var scale=atlas_span() if lens_id==4 else street.zoom*168.
+			if compact and lens_id==4 and atlas_zoom==1.:
+				var inset=header_bottom()+12.
+				fly.z=(50.-inset)*.5*scale/get_viewport().get_visible_rect().size.y if hud.is_visible_in_tree() else 0.
 			camera.set_orthogonal(scale,.2,1200.)
 			camera.transform=Transform3D(Basis(Vector3.RIGHT,-PI/2.),fly+Vector3.UP*(840. if lens_id==4 else 175.))
 			if lens_id==4:labels.sync()
 		street.update_cover()
+	if compact and street.plan.crops:
+		street.plan.crops.visible=valley.nature_layer==0
+		street.plan.crops.refresh(focus,street.plan.market.aged,lens_id>=3)
+	if terrain_sight:terrain_sight.update(camera)
 	if lens_id!=4:
-		valley.refresh(focus)
+		valley.refresh(focus,false,lens_id<2)
 		if minimap.is_visible_in_tree():minimap.track(focus,camera.global_basis.z)
 	if lens_id==0:
 		var motion:Vector3=street.player.velocity
@@ -799,6 +1101,7 @@ func _process(dt):
 		# the extension, leaving the spine mask locked to the visible pose.
 		var next_lead:=sight_lead.lerp((motion*.29).limit_length(1.06),1.-exp(-dt*10.))
 		sight_lead=sight_lead.move_toward(next_lead,6.*dt)
+		street.plan.clay.set_shader_parameter("stride_room",smoothstep(.05,1.,sight_lead.length()))
 	else:sight_lead=Vector3.ZERO
 	if look and look.active:
 		if lens_id==0:
@@ -835,8 +1138,8 @@ func _process(dt):
 	street.plan.update_houses(focus,camera.position,lens_id==0,lens_id>=3,true,sight)
 	wading.update(pos,lens_id<2,dt)
 	if look:sparks.update(self,dt)
-	if not wash.lines.is_empty():wash.update(dt,camera.position,-camera.global_basis.z,lens_id>=3)
-	for material in [valley.flora.mat,valley.flora.canopy_mat]:
+	if wash.banner or not wash.lines.is_empty():wash.update(dt,camera.position,-camera.global_basis.z,lens_id>=3)
+	for material in valley.flora.leaf_materials():
 		material.set_shader_parameter("hero",pos)
 		material.set_shader_parameter("sight_lead",sight_lead)
 	tick+=dt
@@ -847,21 +1150,35 @@ func _process(dt):
 			sync_destination()
 		tick=0.
 		var suffix="" if marker==Vector3.INF else "    Δ %.1f m"%focus.distance_to(marker)
-		var hint="WASD · Shift   /   Chuột phải xoay   /   F Bay   M Bản đồ   R Đo   P FPS   H Ẩn"
-		if lens_id<2 and street.trail_light.strength>.001:
-			hint+="   Y Đèn · "+("bật" if street.trail_light.enabled else "tắt")
-		if lens_id==2:
-			hint="WASD   Ctrl tăng tốc   Space lên   Shift xuống   /   J đưa Jade tới đây   F về Jade   M bản đồ   ·   %.0f m/s"%(rate*(4. if Input.is_key_pressed(KEY_CTRL) else 1.))
-		elif lens_id==3:hint="WASD   Ctrl tăng tốc   /   J đưa Jade tới đây   M bản đồ   Esc về Jade"
-		elif lens_id==4:
-			hint="Vàng · Jade   /   Xanh · Camera" if before_map in [2,3] else "Vàng · Jade"
-			hint+="   /   Lăn zoom · Kéo phải · 1–8 khu · Home toàn vùng · L %s · Nhấp đến · Shift + nhấp ghim · X xóa · M về"%["tất cả","địa danh","ẩn nhãn"][labels.layer]
 		if lens_id!=4 and minimap.is_visible_in_tree():minimap.area_name()
-		if mode=="World" and lens_id!=4:
-			hint+="   /   V "+["Thiên nhiên","Ẩn lớp sát đất","Nền trống · vẫn có va chạm"][valley.nature_layer]
-		if wading.nearby:hint+="    U Gợn nước · "+["theo bước","nhẹ","tắt"][wading.quality]
-		if sparks.nearby:hint+="    O Đom đóm · "+["đầy đủ","ít","tắt"][sparks.quality]
-		if wash.nearby:hint+="    K Vải · "+["gió","nhẹ","tĩnh"][wash.quality]
-		readout.text=hint+suffix
+		if specimen:
+			if focus.distance_to(specimen.multimesh.get_instance_transform(0).origin)>18.:clear_specimen()
+			elif specimen:specimen.visible=valley.nature_layer==0
+		var hint=""
+		if dock:
+			dock.refresh()
+			hint=dock.status()
+			readout.visible=stats or not suffix.is_empty() or not hint.is_empty()
+		else:hint=survey_hint()
+		readout.text=(hint+suffix).strip_edges()
 		if stats:
-			readout.text+="\nX %.1f    Y %.1f    Z %.1f     ·     %d FPS    %d ô gần / %d chờ    %d draws    %d tris"%[focus.x,focus.y,focus.z,Engine.get_frames_per_second(),valley.near.size(),valley.queue.size(),Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME),Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME)]
+			readout.text+=("\n" if readout.text else "")+"X %.1f    Y %.1f    Z %.1f     ·     %d FPS    %d ô gần / %d chờ    %d draws    %d tris"%[focus.x,focus.y,focus.z,Engine.get_frames_per_second(),valley.near.size(),valley.queue.size(),Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME),Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME)]
+
+func survey_hint():
+	var hint="WASD · Shift   /   Chuột phải xoay   /   F Bay   M Bản đồ   R Đo   P FPS   H Ẩn"
+	if lens_id<2 and street.trail_light.strength>.001:
+		hint+="   Y Đèn · "+("bật" if street.trail_light.enabled else "tắt")
+	if lens_id==2:
+		hint="WASD   Ctrl tăng tốc   Space lên   Shift xuống   /   J đưa Jade tới đây   F về Jade   M bản đồ   ·   %.0f m/s"%(rate*(4. if Input.is_key_pressed(KEY_CTRL) else 1.))
+	elif lens_id==3:hint="WASD   Ctrl tăng tốc   /   J đưa Jade tới đây   M bản đồ   Esc về Jade"
+	elif lens_id==4:
+		hint="Vàng · Jade   /   Xanh · Camera" if before_map in [2,3] else "Vàng · Jade"
+		hint+="   /   Lăn zoom · Kéo phải · 1–9 khu · Home toàn vùng · L %s · Nhấp đến · Shift + nhấp ghim · X xóa · M về"%["tất cả","địa danh","ẩn nhãn"][labels.layer]
+	if mode=="World" and lens_id!=4:
+		hint+="   /   V "+["Thiên nhiên","Ẩn lớp sát đất","Nền trống · vẫn có va chạm"][valley.nature_layer]
+	if wading.nearby:hint+="    U Gợn nước · "+["theo bước","nhẹ","tắt"][wading.quality]
+	if sparks.nearby:hint+="    O Đom đóm · "+["đầy đủ","ít","tắt"][sparks.quality]
+	if wash.nearby:hint+="    K Vải · "+["gió","nhẹ","tĩnh"][wash.quality]
+	if lens_id<3 and valley.flora.corn_mat and (specimen or valley.kind(focus.x,focus.z)==7 or valley.kind(focus.x-7.,focus.z)==7 or valley.kind(focus.x,focus.z-9.)==7):
+		hint+="    F7 Ngô · "+{"old":"Gốc","A":"A Khối","B":"B Kết hợp","C":"C Pixel"}[valley.flora.corn_style]
+	return hint

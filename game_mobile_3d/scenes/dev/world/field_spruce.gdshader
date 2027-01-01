@@ -3,6 +3,7 @@ render_mode world_vertex_coords,cull_disabled,specular_disabled;
 #include "res://scenes/dev/architecture/creek/sightline.gdshaderinc"
 #define WALK_TREE
 #include "walk_window.gdshaderinc"
+#include "res://scenes/dev/world/cp16/crown_light.gdshaderinc"
 uniform sampler2D atlas : source_color,filter_nearest_mipmap,repeat_disable;
 #include "res://materials/world_map_clouds.gdshaderinc"
 uniform float cloud_daylight=1.;
@@ -34,11 +35,13 @@ varying float height;
 varying float family;
 varying vec3 site;
 varying vec2 crown_plane;
+varying flat vec4 cp16_origin;
+uniform bool soft_bole=true;
 
 void vertex(){
  vec3 root=INSTANCE_CUSTOM.xyz;
  stand_opening=vec2(0.);
- if(follow && !IN_SHADOW_PASS && crown_clearance>0.)
+ if(follow && cp16_window==0 && !IN_SHADOW_PASS && crown_clearance>0.)
     stand_opening=crown_window_at(root,walker,.54*INSTANCE_CUSTOM.w,mat3(VIEW_MATRIX));
  height=clamp((VERTEX.y-root.y)/max(1.,INSTANCE_CUSTOM.w),0.,1.);
  family=fract(dot(root.xz,vec2(.1761,.5339)));
@@ -74,8 +77,10 @@ void vertex(){
     vec3 pivot=root+vec3(0.,.7*INSTANCE_CUSTOM.w,0.);
     crown_plane=(mat3(VIEW_MATRIX)*(site-pivot)).xy*3.7+family*37.;
  }
+ cp16_origin=INSTANCE_CUSTOM;
 }
 void fragment(){
+ float cut_grain=-1.;
  vec4 surface=texture(atlas,UV);
  bool leaf=UV.x<.5;
  raw_facing=NORMAL;
@@ -96,6 +101,9 @@ void fragment(){
     if(rank+.075*max(q.x,q.y)<shadow_gate)discard;
  }
  if(surface.a<gate)discard;
+ if(IN_SHADOW_PASS && cp16_sun>0. && leaf && PROJECTION_MATRIX[3][3]>.5){
+    if(cp16_light_gap(site,MODEL_MATRIX[3].xyz,mat3(VIEW_MATRIX)))discard;
+ }
  if(!IN_SHADOW_PASS){
    if(skip_stand(FRAGCOORD.xy) || crown_hidden(site.y,site-walker,mat3(VIEW_MATRIX),.5*VIEWPORT_SIZE,.5*VIEWPORT_SIZE.y*abs(PROJECTION_MATRIX[1].y)))discard;
    if(!follow){
@@ -110,9 +118,25 @@ void fragment(){
            if(gate_lens>cover)discard;
        }
    }
-   if(follow && site.y>walker.y+walk_base){
-       if(behind_crown(site-walker,mat3(VIEW_MATRIX),.5*VIEWPORT_SIZE,
-              .5*VIEWPORT_SIZE.y*abs(PROJECTION_MATRIX[1].y)))discard;
+   if(follow){
+       // The top of the retained bark must not track each half-block step.
+       // Fade from the tree's own root. Clear the far wall first so it
+       // cannot read as a second stump through the front wall. Use the
+       // same fade on both sides of the leaf/bark atlas seam.
+       float dy=site.y-walker.y;
+       float fade_weight=dy>.54?1.:0.;
+       if(soft_bole){
+           fade_weight=FRONT_FACING?smoothstep(.035,.76,site.y-cp16_origin.y)*smoothstep(-.45,.05,dy)
+                            :smoothstep(-1.25,-.75,dy);
+       }
+       if(cp16_window>=28)fade_weight=site.y>cp16_origin.y+.43?1.:0.;
+       if(fade_weight>0. && behind_crown(site,walker,mat3(VIEW_MATRIX),FRAGCOORD.xy,fade_weight,cp16_origin.xyz,cp16_origin.w,!leaf)){
+           if(cp16_window>=28 && !leaf && FRONT_FACING){
+               vec2 arm=abs(site.xz-cp16_origin.xz);
+               cut_grain=cp16_end_grain(site,cp16_origin.xyz,INV_VIEW_MATRIX[2].xyz,.43,max(arm.x,arm.y));
+           }
+           if(cut_grain<0.)discard;
+       }
    }
  }
  vec3 n=normalize(mat3(INV_VIEW_MATRIX)*NORMAL);
@@ -160,6 +184,10 @@ void fragment(){
    ALBEDO=surface.rgb*vec3(1.23,1.08,.94)*(.65+.72*smoothstep(0.,.22,height));
    if(sunlit_needles)ALBEDO*=mix(vec3(.55,.63,.78),vec3(.84,.84,.87),family);
    ALBEDO*=mix(vec3(1.),vec3(.63,.79,.96),crown_depth);
+ }
+ if(cut_grain>=0.){
+    NORMAL=VIEW_MATRIX[1].xyz;
+    ALBEDO=vec3(.36,.168,.065)*cut_grain;
  }
  // Match the daylight fade on the surrounding soil as the key switches to moonlight.
  cloud_visibility=1.;

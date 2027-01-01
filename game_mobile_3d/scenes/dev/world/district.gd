@@ -1,6 +1,7 @@
 extends "res://scenes/dev/architecture/street_plans.gd"
 var terrain
 var tractor
+var community
 var clinic
 var clinic_range
 var clinic_lights={}
@@ -32,10 +33,15 @@ func clinic_power(on:bool):
 var yards=[]
 var outbreak=Node3D.new()
 var pool=[]
+var ridge_kit
+var street_pages
+var lightning_oak
+var honor_stand
 var streetlamps=[]
 var porch_strip:Image
 var park_seats=[]
 var path_lamps=[]
+var camp_lamps:Array[OmniLight3D]=[]
 var lamps
 var trial=false
 var field_screen
@@ -131,8 +137,10 @@ func north_streets()->void:
 	road(60,-49,60,24,6.,"side")
 	for x in [-46,14,60]:
 		for z in [-49,24]:
-			# Intersection aprons cover sidewalk ends without erasing Mill markings.
-			patch(x,z,7.2,7.6,ROAD,-.019)
+			# Mill's 8.5 m surface already spans the entire 7.6 m apron.
+			# Its redundant 3 mm lip showed as a broken line under the lamp.
+			# Retain the caps at the equal-height side road joins to the north.
+			if z<0 or trial:patch(x,z,7.2,7.6,ROAD,-.019)
 			var side=1 if z<0 else -1
 			# World stop bars follow posted approaches in roadside.gd.
 			if trial:box(x+side*1.48,-.006,z+side*5.8,2.67,.011,.3,"eee4c8")
@@ -207,6 +215,14 @@ func brook_reserve()->void:
 	reserve(0,62,200,14,0.)
 
 var mill_block:=false
+var rural_contacts
+
+func shade(x,z,w,d,fade:float,strength:float)->void:
+	super.shade(x,z,w,d,fade,strength)
+	# The canopy and larger foundations already have their own light maps.
+	if rural_contacts and fade<=1.1 and maxf(w,d)<=8.:
+		rural_contacts.stamp(frame,x,z,w,d,fade,strength)
+
 
 func station_lane()->bool:
 	return mill_block and "original_apron" not in OS.get_cmdline_user_args()
@@ -223,6 +239,8 @@ func build(_index:int)->void:
 	street_daylight=not trial and terrain.cover_profile!=null and "plain_street" not in OS.get_cmdline_user_args()
 	var options=OS.get_cmdline_user_args()
 	mill_block=not trial and terrain.mode=="World" and not ("old_mill_block" in options or "--cp06" in options or "--cp07" in options)
+	if street_daylight and mill_block and "flat_pads" not in options and terrain.mat.shader.code.contains("#define REFINED_SOIL"):
+		rural_contacts=preload("outlying_contacts.gd").new()
 	if not trial and not "--legacy-trees" in OS.get_cmdline_user_args():
 		street_canopy=terrain.flora.street_tree
 	east_exit=true
@@ -291,6 +309,9 @@ func build(_index:int)->void:
 			if "old_east" not in options:preload("east_mill.gd").build(self)
 	if not trial and "open_gardens" not in OS.get_cmdline_user_args():
 		terrain.flora.borders.arrange(self)
+	finish_county(options)
+
+func finish_county(options):
 	if not trial:
 		var flags=OS.get_cmdline_user_args()
 		var edge=0. if "round_hole" in flags else .724
@@ -298,19 +319,42 @@ func build(_index:int)->void:
 		for m in homes+pool:m.param("player_edge",edge)
 	terrain.flora.finish_street_trees()
 	terrain.upload_survey(self)
+	var street_start=get_child_count()
+	if not trial and terrain.compact_world and terrain.mode=="World":preload("cp16/alley.gd").capture(self,street_start)
+	if not trial and terrain.compact_world and terrain.mode=="World":preload("cp16/walkway_study.gd").capture(self,street_start)
 	finish()
+	# Experimental: fewer distant draws, but no consistent PC frame-time gain.
+	if not trial and "street_pages" in OS.get_cmdline_user_args():
+		street_pages=preload("street_pages.gd").new()
+		street_pages.build(self,street_start)
+	if not trial and DisplayServer.get_name()!="headless" and "ridge_kit" in options:
+		ridge_kit=preload("ridge_kit.gd").new()
+		ridge_kit.build(self)
 	clay.set_shader_parameter("rural_finish",true)
-	if not trial and "--old-lamps" not in OS.get_cmdline_user_args():
+	if not trial and not terrain.compact_world and "--old-lamps" not in OS.get_cmdline_user_args():
 		lamps=preload("lamps.gd").new()
 		add_child(lamps)
 		lamps.build(self)
 	if street_daylight:
+		if terrain.mat.shader.code.contains("#define REFINED_SOIL"):
+			# Only the per-world daylight shader is mutable. Lab keeps its shared resource.
+			var modes=OS.get_cmdline_user_args()
+			var wire="" if "wire_dots" in modes else "#define TAPER_WIRE\n"
+			if "wide_span" not in modes:wire+="#define TIGHT_SPAN\n"
+			if "broad_street_cut" not in modes:wire+="#define CLOSE_STREET_CUT\n"
+			if rural_contacts:wire+="#define RURAL_CONTACTS\n"
+			clay.shader.code=wire+"#define WORLD_TILES\n"+clay.shader.code
+			if "wire_dots" not in modes:clay.set_shader_parameter("fine_wire","long_wire" not in modes)
+			if rural_contacts:
+				clay.set_shader_parameter("rural_atlas",ImageTexture.create_from_image(rural_contacts.bake()))
+				rural_contacts=null
+			clay.set_shader_parameter("soil_tiles",terrain.mat.get_shader_parameter("soil_tiles"))
 		clay.set_shader_parameter("paving_clouds",terrain.cover_profile.paving_clouds)
 		clay.set_shader_parameter("paving_print",terrain.cover_profile.paving_print)
 		clay.set_shader_parameter("asphalt_print",terrain.cover_profile.asphalt_print)
 func patch(x,z,w,d,color,level:float)->void:
-	if color=="869449" and w==118:return
-	if color=="ac9268" and d>=1.5:
+	if color is String and color=="869449" and w==118:return
+	if color is String and color=="ac9268" and d>=1.5:
 		var left=frame*Vector3(x-w*.5,0,z)
 		var right=frame*Vector3(x+w*.5,0,z)
 		map_tracks.append([Vector2(left.x,left.z),Vector2(right.x,right.z),d])
@@ -324,10 +368,10 @@ func patch(x,z,w,d,color,level:float)->void:
 			lane_print.add(Vector2(center.x,center.z),Vector2(axis.x,axis.z),Vector2(w,d),color=="937a54")
 		return
 	# Match survey asphalt at the four boundaries of the authored street kit.
-	if not trial and color==ROAD:color="696867"
+	if not trial and color is String and color==ROAD:color="696867"
 	# The legacy kit drew driveway and collector surfaces on the same
 	# plane. Tuck the apron under asphalt, still above the concrete gutter.
-	if not trial and color==LOT and is_equal_approx(level,-.03):level=-.037
+	if not trial and color is String and color==LOT and is_equal_approx(level,-.03):level=-.037
 	super.patch(x,z,w,d,color,level)
 
 
@@ -336,7 +380,12 @@ var wire_open:=-1.
 var warm_furniture=not "--immediate-homes" in OS.get_cmdline_user_args()
 func update_houses(point:Vector3,eye:Vector3,follow:bool,overview:=false,warm:=false,sight:=Vector3.ZERO):
 	if trial:return
+	clay.set_shader_parameter("walk_height",point.y if follow else 0.)
 	var p=Vector2(point.x,point.z)
+	if street_pages:street_pages.update(p)
+	if ridge_kit:ridge_kit.update(eye,sight)
+	if lightning_oak:lightning_oak.observe(point,eye,follow)
+	if honor_stand:honor_stand.observe(point if follow else eye)
 	if clinic:
 		var inside=clinic.to_local(point)
 		var cut=follow and clinic_footprint.grow_individual(2.,4.,2.,3.).has_point(Vector2(inside.x,inside.z))
@@ -352,6 +401,10 @@ func update_houses(point:Vector3,eye:Vector3,follow:bool,overview:=false,warm:=f
 		# Panning the atlas should never furnish houses or enable their bodies.
 		# For flight use height above the local roof, not world elevation.
 		var distance=p.distance_squared_to(row[1])
+		if row[0] in ["SV-T","SV-B"]:
+			# Measure from the nearest aisle rather than the hall centre.
+			var q=(p-row[1]).abs()-Vector2(b.width-10.,b.depth-9.)
+			distance=q.max(Vector2.ZERO).length_squared()
 		if not follow:
 			var above=maxf(0.,point.y-b.position.y-10.)
 			distance+=above*above

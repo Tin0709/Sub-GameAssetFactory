@@ -258,6 +258,7 @@ func street_lawns(rows:Array,tile:int,pixels:PackedByteArray,land)->int:
 				porch_feet(home)
 				yard_objects(home)
 				land.flora.borders.contact(home,self)
+				yard_contacts(home)
 		for home in rows:
 			var pos=Vector2(home.position.x,home.position.z)
 			if not edge.grow(16.).has_point(pos):continue
@@ -295,6 +296,18 @@ func cross_drive(home,offset:Vector2):
 			changed=true
 	if changed:home.mat.get_shader_parameter("irradiance").update(home.field)
 
+func yard_contacts(b):
+	for item in b.furniture_rows:
+		if item.room!="Sân sau" and item.id!="creek.firewood":continue
+		for i in range(item.first,item.last):
+			var part=b.solid.get_child(i)
+			var tx:Transform3D=b.transform*part.transform
+			var half:Vector3=part.shape.size*.5
+			if tx.origin.y-half.y-b.position.y>.22:continue
+			var post=item.id=="creek.washline"
+			var foot=Vector2(.142,.142) if post else Vector2(half.x,half.z)
+			rect(Vector2(tx.origin.x,tx.origin.z),foot,tx.basis.get_euler().y,.51 if post else .64,.94 if post else .56)
+
 func bake(district,land):
 	page=Image.create_empty(8*SIZE,8*SIZE,false,Image.FORMAT_RG8)
 	plan=district
@@ -303,9 +316,18 @@ func bake(district,land):
 	var street=[]
 	var pixels:PackedByteArray=land.land.duplicate()
 	for row in district.yards:
+		# These courts have their own paving and spill. A 28 m lawn tile
+		# would be entirely hidden and could evict 12 existing street pages.
+		# Camp turf and trail have no class-13 lawn addresses. A page
+		# here would evict the residential night lighting for no readers.
+		if row[0] in ["Camp-H","Camp-L","Camp-A","Camp-W","Pine-T","Gap-R","Camp-S"]:continue
+		if row[0]=="Mill-M" or row[0].begins_with("SV-"):continue
 		var b=row[2]
 		var pos:Vector2=row[1]
-		downtown=land.ground(pos.x,pos.y)<-.10 and absf(pos.x)<102. and absf(pos.y)<106.
+		# Keep the shared 8 x 8 contact atlas for lawns, not the paved
+		# lumber yard. CP14's downtown is west of the old ink mask.
+		if land.compact_world and (row[0]=="Mill-Y" or tile>=64):continue
+		downtown=not land.compact_world and land.ground(pos.x,pos.y)<-.10 and absf(pos.x)<102. and absf(pos.y)<106.
 		if not downtown:
 			stamp_tile(pos.floor()-Vector2(16,16),tile,pixels,land)
 			tile+=1

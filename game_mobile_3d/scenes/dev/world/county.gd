@@ -9,34 +9,62 @@ func build(plan):
 	p.frame=Transform3D.IDENTITY
 	for lot in land.survey.lots:lot_home(lot)
 	for parcel in preload("homestead.gd").BLOCKS:lot_home(parcel,true)
-	for parcel in preload("homestead.gd").CIVIC_SITES:lot_home(parcel,true)
-	p.clinic=preload("../building/building_lab_clinic.gd").new()
-	p.add_child(p.clinic)
-	p.clinic.position=Vector3(-150,.015,-10)
-	var status=p.clinic.load_model()
-	if status!=OK:
-		push_warning("Local Creek Clinic missing, plot reserved")
-		p.clinic.free()
-		p.clinic=null
-	else:
-		print("CLINIC ",p.clinic.geometry_count)
-		if p.mill_block and "plain_clinic" not in OS.get_cmdline_user_args():
-			if not preload("clinic_green.gd").widen(p.clinic):push_warning("Check clinic planter dimensions before routing patients")
-		p.wire_clinic()
-		var exterior=preload("clinic_range.gd").new()
-		if exterior.build(p.clinic):p.clinic_range=exterior
-		else:exterior.free()
-		for lamp in p.clinic.find_children("*","Light3D",true,false):
-			lamp.distance_fade_enabled=true
-			lamp.distance_fade_begin=33
-			lamp.distance_fade_length=9
-	if p.mill_block and "plain_clinic" not in OS.get_cmdline_user_args():
+	# A/B keeps the graded terrain and camera coordinates identical.
+	var flags=OS.get_cmdline_user_args()
+	var vacant="perf" in flags and "valley_cost" in flags and "vacant_site" in flags
+	for parcel in preload("homestead.gd").CIVIC_SITES:
+		if vacant and parcel[0].begins_with("SV-"):continue
+		lot_home(parcel,true)
+	if preload("homestead.gd").rebuilt():
+		lot_home(preload("homestead.gd").MEDICAL_SITE,true)
+		p.community=p.yards.back()[2]
+		preload("clinic_court.gd").new().build(p)
 		preload("clinic_green.gd").new().build(p)
+	else:
+		legacy_clinic()
+	if not vacant:preload("station_yard.gd").new().build(p)
+	if land.mode=="World" and "bare_den" not in flags:preload("pond_den.gd").new().install(p)
+	if land.mode=="World" and "bare_gauge" not in flags:preload("flood_record.gd").new().install(p)
+	if land.mode=="World" and "bare_hale" not in flags:preload("willow_rest.gd").new().install(p)
+	if land.mode=="World" and "bare_pickup" not in flags:preload("ridge_pickup.gd").new().install(p)
+	if land.mode=="World" and "bare_intake" not in flags:preload("holloway_intake.gd").new().install(p)
+	if land.bolt_ridge:preload("bolt_ridge.gd").new().install(p)
+	if land.mercer_turn:preload("mercer_turn.gd").new().install(p)
+	if land.fern_stop:preload("fern_stop.gd").new().install(p)
 	bridge(-46,-189,90,false)
 	bridge(654,24,0,false)
+	if land.mode=="World" and "bare_grist" not in flags:preload("grist.gd").new().install(p)
+	if land.survey.has("ledge_trail"):preload("ledge_span.gd").build(p)
+	if land.split_walk:preload("willow_split.gd").new().install(p)
+	if land.redbud:preload("swing.gd").build(p)
+	if land.rested_pasture:preload("willow_trough.gd").new().install(p)
+	if land.mode=="World" and "bare_drill" not in flags:preload("bishop_drill.gd").new().install(p)
+	if land.mode=="World" and "bare_rake" not in flags:preload("meadow_rake.gd").new().install(p)
+	if land.survey.has("quarry"):
+		preload("slate_gate.gd").build(p)
+		if "bare_tank" not in flags:preload("slate_wagon.gd").build(p)
+		preload("slate_belt.gd").build(p)
+		preload("slate_digger.gd").build(p)
+		preload("slate_spoil.gd").build(p)
+		preload("slate_slip.gd").build(p)
+		if "bare_sump" not in flags:preload("slate_sump.gd").new().install(p)
+		if "bare_ring" not in flags:preload("slate_ring.gd").new().install(p)
+		preload("slate_margin.gd").build(p)
+		preload("slate_weigh.gd").build(p)
+		preload("slate_wash.gd").new().install(p)
 	bridge(214,-138,90,true)
+	if land.survey.has("radio_track"):
+		preload("radio_yard.gd").build(p)
+		preload("laurel_bend.gd").new().install(p)
 	preload("roadside.gd").new().build(self)
 	preload("fork_field.gd").new().build(self)
+	if land.mode=="World" and "bare_stand" not in flags:preload("oakes_honor.gd").new().install(p)
+	if land.mode=="World" and "bare_gourd" not in flags:preload("oakes_patch.gd").new().install(p)
+	if land.mode=="World":preload("willow_rise.gd").build(p)
+	if land.survey.has("canoe_trail"):
+		preload("hemlock_pier.gd").build(p)
+		preload("paddle_sign.gd").build(p)
+	if land.survey.has("camp_trail"):preload("hemlock_camp.gd").build(p)
 	for pair in [[-890,-115],[242,623],[678,1095]]:
 		var line=[]
 		for i in range(pair[0],pair[1],33):
@@ -102,6 +130,30 @@ func build(plan):
 		barrier.build(post)
 	p.outbreak.hide()
 
+func legacy_clinic():
+	p.clinic=preload("../building/building_lab_clinic.gd").new()
+	p.add_child(p.clinic)
+	p.clinic.position=Vector3(-150,.015,-10)
+	var status=p.clinic.load_model()
+	if status!=OK:
+		push_warning("Local Creek Clinic missing, plot reserved")
+		p.clinic.free()
+		p.clinic=null
+	else:
+		print("CLINIC ",p.clinic.geometry_count)
+		if p.mill_block and "plain_clinic" not in OS.get_cmdline_user_args():
+			if not preload("clinic_green.gd").widen(p.clinic):push_warning("Check clinic planter dimensions before routing patients")
+		p.wire_clinic()
+		var exterior=preload("clinic_range.gd").new()
+		if exterior.build(p.clinic):p.clinic_range=exterior
+		else:exterior.free()
+		for lamp in p.clinic.find_children("*","Light3D",true,false):
+			lamp.distance_fade_enabled=true
+			lamp.distance_fade_begin=33
+			lamp.distance_fade_length=9
+	if p.mill_block and "plain_clinic" not in OS.get_cmdline_user_args():
+		preload("clinic_green.gd").new().build(p)
+
 func road_label(words,xyz,sz,parent=null):
 	var l=Label3D.new()
 	var node=parent if parent else p
@@ -149,7 +201,7 @@ func lot_home(lot,urban:=false):
 	var postal=id=="Oak-PO"
 	var source=preload("lot_factory.gd").create(id)
 	p.add_child(source)
-	if id in ["Pine-R","Pond-F"]:p.frame.origin.y=land.ground(x,z)
+	if id in ["Pine-R","Pond-F","Slate-Q","Slate-P","Camp-L","Camp-H","Camp-A","Camp-W","Pine-T","Gap-R","Camp-S"] or id.begins_with("SV-"):p.frame.origin.y=land.ground(x,z)
 	source.transform=p.frame
 	const Elm=preload("elm_fronts.gd")
 	var front=p.mill_block and id in Elm.FAMILIES and "old_elm" not in OS.get_cmdline_user_args()
@@ -170,6 +222,9 @@ func lot_home(lot,urban:=false):
 		p.reserve(0,1.,source.width*2.+1.,source.depth*2.+4.)
 		p.shade(0,0,source.width*2.,source.depth*2.,1.4,.74)
 		p.buildings+=1
+	if id in ["Mill-M","Slate-Q","Slate-P","Camp-L","Camp-H","Camp-A","Camp-W","Pine-T","Gap-R","Camp-S"] or id.begins_with("SV-"):
+		p.frame=Transform3D.IDENTITY
+		return
 	if id=="Mill-Y":
 		source.extend_yard(p,11.27 if dispatch else 10.87)
 		if dispatch:preload("briar_yard.gd").build(self)
@@ -295,7 +350,7 @@ func lot_home(lot,urban:=false):
 					continue
 				var wear=.21*s if axle>0 else -.16*s
 				for segment in [[7.43,.98,.246,"706d66"],[9.08,1.87,.183,"827e78"],[10.57,.74,.261,"8c8982"],[12.56+wear,1.61,.211,"898780"],[15.63+wear,1.96,.165,"908d86"]]:
-					p.patch(axle+s*.845,segment[0]+3.,segment[2],segment[1],segment[3],-.043)
+					p.patch(axle+s*.845,segment[0]+3.,segment[2],segment[1],segment[3],-.058)
 		p.frame=Transform3D.IDENTITY
 		return
 	if id=="Mill-D":
@@ -307,6 +362,8 @@ func lot_home(lot,urban:=false):
 		Elm.new().lay(p,source)
 	elif garden:
 		Drives.new().build(p,source,dist,lot)
+	elif p.mill_block and id in Drives.ROAD and "old_mill_lawns" not in OS.get_cmdline_user_args():
+		Drives.new().roadside(p,source,dist)
 	else:
 		var mid=(dist+11.)/2.
 		p.patch(source.entrance,mid,1.77,dist-11.,"c3b598",.006)

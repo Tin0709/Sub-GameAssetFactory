@@ -6,6 +6,46 @@ const IVORY=Color("fff1cf")
 const GOLD=Color("ffd07b")
 const LAKE=Color("3997af")
 const ZOOMS=[.5,1.,2.]
+const Lots=preload("homestead.gd")
+const STACK=preload("station_stack.gd").HEARTH
+const YARD=preload("station_switch.gd").CENTER
+# Anchor each landmark on its approach, never on top of machinery. Atlas
+# labels and vicinity readouts use the same destinations in county metres.
+const LANDMARKS=[
+	["Main Gate",-777.2,-43.,Rect2(-787,-51,27,14)],
+	["Switch Yard",YARD.x-22.,-132.,Rect2(YARD.x-28.5,YARD.z-29.5,57,59)],
+	["Brick Stack",STACK.x,STACK.z-10.,Rect2(STACK.x-10.,STACK.z-13.,20,20)],
+	["Cooling Banks",-725.,-188.72,Rect2(-762,-215,86,32)],
+	["Coal Yard",-835.,-126.,Rect2(-872,-178,55,88)]]
+const PLANT_DRIVES=[
+	[Vector2(-768,20),Vector2(-768,-75),12.],
+	[Vector2(-768,-75),Vector2(-768,-98),8.],
+	[Vector2(-847,-98),Vector2(-653,-98),8.],
+	[Vector2(-729,-183),Vector2(-729,-98),8.],
+	[Vector2(-729,-132),Vector2(-645,-132),8.],
+	[Vector2(-809.5,-171),Vector2(-809.5,-98),8.],
+	[Vector2(-809.5,-171),Vector2(-729,-171),7.],
+	[Vector2(-768,-56),Vector2(-680,-56),7.]]
+const SHORT_NAMES={"SV-T":"Turbine Hall","SV-B":"Boiler House","SV-W":"Machine Shop",
+	"SV-A":"Shift House","SV-Y":"Station Yard","SV-C":"Control Room","Mill-M":"Community Clinic"}
+
+static func has_station(plan):
+	return not plan.trial and plan.yards.any(func(row):return row[0]=="SV-T")
+
+static func has_clinic(plan):
+	return plan.community!=null and Lots.rebuilt()
+
+var camp_routes=[]
+var ridge_routes={}
+const Bridge=preload("swing.gd")
+
+static func destination(title):
+	if title.begins_with("Camp Hemlock · "):return title.get_slice(" · ",1)
+	if title.begins_with("Camp-"):return title.get_slice(" · ",2)
+	var key=title.get_slice(" · ",0)
+	if key.is_valid_int() and title.contains(" · "):return title.trim_prefix(key+" · ")
+	return SHORT_NAMES.get(key,key)
+
 var world
 var chart=ColorRect.new()
 var streets=Node2D.new()
@@ -17,9 +57,23 @@ var location=Vector2.INF
 var heading=Vector2.UP
 var previous= -1
 var jade=Vector2.INF
+var compact_map
 
 func setup(w):
 	world=w
+	if w.get("compact")==true:
+		compact_map=preload("cp14/map.gd").new(w)
+	elif w.mode=="World":
+		camp_routes=preload("hemlock_path.gd").routes(w.valley)
+		# Keep the switchbacks, but avoid hundreds of metre-long dashes
+		# on every atlas pan. Both maps reuse these county coordinates.
+		for key in ["lookout_trail","ledge_trail"]:
+			var path=PackedVector2Array()
+			for pt in w.valley.survey.get(key,[]):
+				path.append(Vector2(pt[0],pt[1]))
+			if path.size()>1:ridge_routes[key]=NavigationServer2D.simplify_path(path,.12)
+		if ridge_routes.has("ledge_trail"):
+			ridge_routes["footbridge"]=PackedVector2Array([Vector2(-569,-270),Vector2(-559,-285),ridge_routes.ledge_trail[0]])
 	var frame=Panel.new()
 	add_child(frame)
 	var bg=w.field()
@@ -88,7 +142,7 @@ func route_changed():
 # the view's name while framed, then resume proximity labels on movement.
 func flight_title():
 	if previous!=2 or world.mode!="World":return ""
-	for view in world.VIEWS:
+	for view in world.cameras if compact_map else world.VIEWS:
 		var v=view[2]
 		if v.size()!=6 or world.fly.distance_squared_to(Vector3(v[0],v[1],v[2]))>2.25:continue
 		var direction=Vector2(v[3]-v[0],v[5]-v[2]).normalized()
@@ -100,25 +154,39 @@ func area_name():
 	var title=flight_title() if world.waypoint==Vector2.INF else ""
 	if world.waypoint!=Vector2.INF:
 		var delta=world.waypoint-location
-		var where=world.waypoint_name.get_slice(" · ",0)
+		var where=destination(world.waypoint_name)
 		title="%s  ·  %d m   [X]"%[where,roundi(delta.length())]
+	elif title=="" and compact_map:
+		title=compact_map.vicinity(location)
 	elif title=="":
 		# Report local coordinates rather than the dropdown's last destination.
 		var nearest=INF
 		for row in world.street.plan.yards:
 			var d=location.distance_squared_to(row[1])
-			if d>256. or d>=nearest:continue
+			var large=SHORT_NAMES.has(row[0])
+			if d>=nearest or (d>256. and not large):continue
 			var b=row[2]
-			var pt=b.to_local(Vector3(location.x,b.global_position.y,location.y))
-			if absf(pt.x)>b.width+3.7 or pt.z< -b.depth-4. or pt.z>11.5:continue
+			var y=world.street.player.global_position.y if (large or row[0]=="Pine-T") and previous<2 else b.global_position.y
+			var pt=b.to_local(Vector3(location.x,y,location.y))
+			if large:
+				var emergency=row[0]=="Mill-M" and Rect2(20.76,1.2,5.29,8.1).has_point(Vector2(pt.x,pt.z))
+				if not emergency and (absf(pt.x)>b.width+1. or pt.z< -b.depth-1. or pt.z>b.depth+maxf(1.,b.spec[6][2])):continue
+			elif absf(pt.x)>b.width+3.7 or pt.z< -b.depth-4. or pt.z>(13. if row[0]=="Pine-T" else 11.5):continue
 			var room=b.room(pt) if previous<2 else "Sân"
-			title=row[0]+"  ·  "+(b.spec[0] if room=="Sân" else room)
+			title=row[0]+"  ·  "+(SHORT_NAMES.get(row[0],b.spec[0]) if room=="Sân" else room)
 			nearest=d
 		if title=="" and world.mode=="World":
+			if world.valley.redbud and Bridge.floor_at(location.x,location.y,-INF)>-INF:title="Cầu Redbud"
 			var district=world.street.plan
-			if district.clinic:
+			if district.clinic and not has_clinic(district):
 				var relative=district.clinic.to_local(Vector3(location.x,0.,location.y))
 				if district.clinic_footprint.has_point(Vector2(relative.x,relative.z)):title="Creek Clinic"
+			if Rect2(-882,-223,310,243).has_point(location) and has_station(district):
+				for landmark in LANDMARKS:
+					if landmark[3].has_point(location):
+						title="SV  ·  "+landmark[0]
+						break
+				if title=="" and (Rect2(-882,-199,237,146).has_point(location) or absf(location.x+768.)<6.):title="Sycamore Valley"
 			if absf(location.y-24.)<5.:title="Cầu Mill" if absf(location.x-654.)<14. else "Mill Road"
 			elif absf(location.x+46.)<4. and absf(location.y+189.)<14.:title="Cầu County 6"
 			elif absf(location.y-62.)<3.4 and absf(location.x)<100.:title="Mill Green"
@@ -129,6 +197,7 @@ func area_name():
 		if title=="":
 			for key in world.PLACES:
 				if world.fronts.has(key):continue
+				if key=="Creek Clinic" and has_clinic(world.street.plan):continue
 				var v=world.PLACES[key]
 				var d=location.distance_squared_to(Vector2(v[0],v[1]))
 				if d<nearest and d<32.*32.:
@@ -190,7 +259,22 @@ func roof(at,extent,angle=0.):
 	streets.draw_rect(Rect2(-extent*.5,extent),Color("493d32"))
 	streets.draw_rect(Rect2(-extent*.5,extent).grow(-1.),Color("c68558"))
 
-static func paint_trail(canvas,survey,offset,scale_m):
+func paint_trail(canvas,offset,scale_m):
+	if compact_map:
+		compact_map.paint_trail(canvas,offset,scale_m)
+		return
+	var survey=world.valley.survey
+	var project=Transform2D(0.,Vector2.ONE*scale_m,0.,offset)
+	for path in camp_routes+ridge_routes.values():
+		var points=project*path
+		canvas.draw_polyline(points,Color("372c21d0"),3.,true)
+		canvas.draw_polyline(points,GOLD,1.4,true)
+	if camp_routes.size()==3:
+		var approach=camp_routes.back()
+		paint_crossing(canvas,project*approach[3],project*approach[4])
+	if ridge_routes.has("footbridge"):
+		var bridge=ridge_routes.footbridge
+		paint_crossing(canvas,project*bridge[0],project*bridge[1])
 	for packed in survey.get("lanes",[]):
 		var xy=PackedVector2Array()
 		for i in range(0,packed.size(),2):
@@ -198,6 +282,12 @@ static func paint_trail(canvas,survey,offset,scale_m):
 		canvas.draw_polyline(xy,Color("b78c56cd"),maxf(1.5,2.7*scale_m),true)
 	for key in ["bishop_trail","reed_trail","glade_trail"]:
 		paint_route(canvas,survey.get(key,[]),offset,scale_m)
+
+static func paint_crossing(canvas,a,b):
+	var normal=(b-a).normalized().orthogonal()*3.5
+	canvas.draw_line(a,b,INK,5.,true)
+	canvas.draw_line(a,b,IVORY,2.6,true)
+	for pt in [a,b]:canvas.draw_line(pt-normal,pt+normal,IVORY,2.,true)
 
 static func paint_route(canvas,route,offset,scale_m):
 	if route.size()<2:return
@@ -224,13 +314,56 @@ func paint_park():
 	for base in diamond:streets.draw_circle(base,1.65,IVORY)
 	streets.draw_rect(Rect2(-104,-121,18,24),Color("827967"))
 
+func paint_plant(roads):
+	# Fan crowns and the transformer rows read at the middle zoom.
+	# Retain the actual spaces between survey pads, roads and roofs.
+	roads.append_array(PLANT_DRIVES)
+	streets.draw_rect(Rect2(-778,-61,20,32),Color("827967"))
+	streets.draw_rect(Rect2(-645,-173,57,59),Color("867f6e"))
+	streets.draw_rect(Rect2(-645,-173,57,59),INK,false,1.2)
+	streets.draw_line(Vector2(-645,-132),Vector2(-594,-132),Color("d1b991"),7.6)
+	for x in [-18,0,18]:
+		var center=Vector2(YARD.x+x,YARD.z)
+		streets.draw_rect(Rect2(center-Vector2(5,4),Vector2(10,8)),INK)
+		streets.draw_rect(Rect2(center-Vector2(4,3),Vector2(8,6)),Color("83a79a"))
+		streets.draw_line(center+Vector2(-4,-15.61),center+Vector2(4,-15.61),INK,2.3)
+	for row in [[-744.5,2],[-700.,3]]:
+		streets.draw_rect(Rect2(row[0]-6.29*row[1],-209.91,12.58*row[1],14.42),Color("534638"))
+		for j in row[1]:
+			var cap=Vector2(row[0]+(j-(row[1]-1)*.5)*12.58,-202.7)
+			streets.draw_circle(cap,5.,Color("cd9762"))
+			streets.draw_circle(cap,3.7,INK)
+	streets.draw_rect(Rect2(-872,-178,52,88),Color("877761"))
+	for z in [-134.2,-108.]:
+		streets.draw_rect(Rect2(-868,z-10.,21,20.),Color("423e3a"))
+		streets.draw_rect(Rect2(-866,z-8.,15,13.),Color("59534d"))
+	streets.draw_circle(Vector2(STACK.x,STACK.z),6.87,INK)
+	streets.draw_circle(Vector2(STACK.x,STACK.z),5.2,Color("c68558"))
+	streets.draw_circle(Vector2(STACK.x,STACK.z),2.6,INK)
+
+func paint_clinic(roads):
+	# Two entries from Mill Road and the rear delivery loop.
+	streets.draw_rect(Rect2(-181.9,-49,64.9,63.57),Color("827967"))
+	roads.append_array([
+		[Vector2(-179.7,20),Vector2(-179.7,5),4.4],
+		[Vector2(-121,20),Vector2(-121,5),8.],
+		[Vector2(-179.7,5),Vector2(-121,5),6.1],
+		[Vector2(-177,5),Vector2(-177,-46.6),5.5],
+		[Vector2(-177,-46.6),Vector2(-121,-46.6),4.],
+		[Vector2(-121,-46.6),Vector2(-121,5),5.5]])
+
 func paint_streets():
+	if compact_map:
+		compact_map.paint_streets(self)
+		return
 	var plan=world.street.plan
 	var roads=plan.map_roads.duplicate()
 	for path in plan.map_tracks:
 		streets.draw_line(path[0],path[1],Color("dfc38b"),path[2])
 	if not plan.trial:
 		paint_park()
+		if has_station(plan):paint_plant(roads)
+		if has_clinic(plan):paint_clinic(roads)
 		streets.draw_rect(Rect2(-100,55,200,14),Color("719559"))
 		streets.draw_line(Vector2(-100,62),Vector2(100,62),Color("edd19a"),2.4)
 		roads.append_array([[Vector2(-46,-203),Vector2(-46,-175),8],[Vector2(640,24),Vector2(668,24),8],[Vector2(214,-154),Vector2(214,-122),4]])
@@ -238,12 +371,19 @@ func paint_streets():
 	for pass_id in 2:
 		for r in roads:
 			streets.draw_line(r[0],r[1],INK if pass_id==0 else IVORY,r[2]+(1. if pass_id==0 else 0.))
-	paint_trail(streets,world.valley.survey,Vector2.ZERO,1.)
+	paint_trail(streets,Vector2.ZERO,1.)
 	for r in plan.map_roofs:roof(r[0],r[1],r[2])
 	for yard in plan.yards:
-		var spec=preload("homestead.gd").recipe(yard[0])
+		var spec=Lots.recipe(yard[0])
 		var angle=-yard[2].rotation.y
 		roof(yard[1],Vector2(spec[2],spec[3])*2.,angle)
+		if yard[0]=="Mill-M":
+			roof(yard[1]+Vector2(0,17.9).rotated(angle),Vector2(9.4,4.8),angle)
+			roof(yard[1]+Vector2(23.425,5.25).rotated(angle),Vector2(5.25,8.1),angle)
+			streets.draw_set_transform(yard[1],angle)
+			streets.draw_circle(Vector2.ZERO,6.45,INK)
+			streets.draw_rect(Rect2(-4.5,-1.5,9,3),IVORY)
+			streets.draw_rect(Rect2(-1.5,-4.5,3,9),IVORY)
 		if spec[7]=="car":
 			var bay=Vector2(spec[2]+1.79,spec[3]-3.255)
 			roof(yard[1]+bay.rotated(angle),Vector2(3.58,6.51),angle)
@@ -258,7 +398,7 @@ func paint_streets():
 	for item in plan.homes+[plan.market,plan.station]:
 		project_roof(item,item.cover.footprint)
 	project_roof(plan.station,plan.station.canopy.footprint)
-	if plan.clinic:project_roof(plan.clinic,plan.clinic_footprint)
+	if plan.clinic and not has_clinic(plan):project_roof(plan.clinic,plan.clinic_footprint)
 
 func project_roof(item,footprint:Rect2):
 	var center=footprint.get_center()

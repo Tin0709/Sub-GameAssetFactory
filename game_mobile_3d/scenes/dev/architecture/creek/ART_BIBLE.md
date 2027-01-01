@@ -8,6 +8,8 @@ ArchitectureLab → M → D · Sycamore Fork · bối cảnh Appalachia khoảng
 
 ## Trật tự thiết kế
 
+**Sân vườn.** Mọi vật đặt ngoài sân phải song song hoặc vuông góc với trục X/Z của thế giới. Chỉ dùng góc xoay quanh Y là 0°, 90°, 180° hoặc 270° sau khi tính cả hướng của lô. Áp dụng cho xe, cổng mở, bàn ghế, nhà chó, hàng rào, bồn cây, đá trang trí và lối lát. Căn cả cụm trước khi tạo hình, bóng tiếp xúc và va chạm. Thay đổi vị trí, khoảng cách và kích thước để tạo sự đa dạng. Giữ dáng lá 2D và độ nghiêng kết cấu bên trong từng mẫu. Kiểm tra từ trên cao và đi thử bằng Jade.
+
 1. Đọc [tỷ lệ và bố cục CP02](README.md) và [thử nghiệm CP02.5](CP025.md). Đối chiếu trực tiếp nhà [Orchard](../orchard_house.gd), [nội thất](../furniture.gd), [Alder Foods](alder.gd). Một block phố bằng 1 m. Không nhân thêm tỷ lệ 0,896 của bộ cũ. Cao độ terrain theo nửa hoặc nguyên block. Đo ở mắt Jade và góc gameplay trước khi trang trí.
 2. Xác định mặt tiền +Z, đường nhập hàng, cửa công cộng, lối cho nhân viên, khoảng xe xoay và nơi đặt máy móc. Dựng cửa hàng đang hoạt động trước. Tách hao mòn, cây xâm lấn và câu chuyện sau dịch. Tập trung vào vài dấu vết có nguyên nhân. Giữ mặt đứng đọc được trong bóng râm và nhìn được điểm đến từ phố.
 3. **Khung C — Chunky Plus**. Mốc cột 310 mm, đố cửa 265 mm, dầm 305 mm. Tăng bề dày khung về phía tường, giữ lọt lòng. **Nội thất B — Chunky**. Mặt bàn dày 104 mm, chân 139 mm. Nắm kéo, viền và gối đủ lớn để đọc từ trên cao. Kiểm chiều cao sử dụng với Jade. Không phóng đồng loạt hay co nhân vật.

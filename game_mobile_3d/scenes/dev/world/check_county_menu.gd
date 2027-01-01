@@ -22,7 +22,9 @@ func run():
 	for i in range(1,b.county_tabs.get_child_count()):
 		b.county_tabs.get_child(i).pressed.emit()
 		await snap(b,"group"+str(i))
-		var n=b.rows.get_child_count()-1
+		# Infrastructure now has two chapter headers. Count destination
+		# rows independently of the heading layout.
+		var n=b.rows.get_children().filter(func(row):return not row is Label).size()
 		assert(n>0 and b.first_match.begins_with("cp12:"))
 		for row in b.rows.get_children():
 			if row is Label:continue

@@ -1,6 +1,17 @@
 shader_type spatial;
 render_mode cull_disabled;
 #include "res://scenes/dev/architecture/creek/lamplight.gdshaderinc"
+#ifdef QUIET_SOIL
+#ifdef SOIL_MIPS
+uniform sampler2DArray soil_tiles : source_color, filter_nearest_mipmap, repeat_enable;
+#else
+uniform sampler2DArray soil_tiles : source_color, filter_nearest, repeat_enable;
+#endif
+uniform float soil_scale=1.;
+uniform bool soil_alt=false;
+uniform bool cp16_cropland=false;
+uniform int cp16_bank_cast=0;
+#endif
 uniform sampler2D survey : filter_nearest, repeat_disable;
 uniform sampler2D fleck : filter_nearest_mipmap, repeat_enable;
 uniform sampler2D plot_contact : filter_linear, repeat_disable;
@@ -59,6 +70,7 @@ float tex(vec2 q){return texture(fleck,q/128.).r-.5;}
 uniform sampler2DArray relief : filter_nearest_mipmap, repeat_enable;
 uniform float plate_scale=.125;
 #ifdef BRUSH
+uniform bool filter_crest=false;
 uniform sampler2D wash_plate : filter_linear_mipmap, repeat_enable;
 float wash_ink(vec2 plane,float scale){
  return texture(wash_plate,plane*scale/128.).r-.5;
@@ -82,6 +94,39 @@ uniform sampler2D thicket : filter_linear_mipmap,repeat_disable;
 uniform float woodline=0.;
 uniform float shelves=0.;
 uniform float foot_tone=0.;
+uniform float slate_run=0.;
+// The old cut exposes a tilted bed, split by a small fault on the east
+// bank. A continuous world datum carries across vertical and flat blocks.
+vec3 slate_exposure(vec3 base,vec3 pos,float fine,float cap){
+ vec3 q=pos-vec3(749.,0.,-284.);
+ float extent=max(max(abs(q.x)*.96,abs(q.z)*1.06),dot(abs(q.xz),vec2(.69,.72)));
+ float mask=(1.-smoothstep(85.,106.,extent))*slate_run;
+ vec3 face=floor(q*8.)*.125;
+ float shift=smoothstep(2.,5.,face.z-.28*face.x);
+ float fracture=abs(face.z-.28*face.x-3.5);
+ float grain=clamp((base.g-.235)*3.,-.31,.31)*fine;
+ float level=face.y-.091*face.x+.063*face.z+3.35*shift+grain;
+ // Pinch out a pale bed where the two fractures cross. Taller
+ // benches keep the darker seam but lose the small bright one.
+ float fold=abs(face.x*.064+face.z*.128-.8);
+ float lobe=clamp(.37*fold-.24,.0,1.)*smoothstep(.72,4.8,fracture);
+ float slip=clamp(abs(face.x*.042-face.z*.073)-.37,0.,1.);
+ float vein=abs(level+1.45+.23*min(fold,4.));
+ float seam=abs(level-6.5);
+ float coal=1.-smoothstep(.62,1.13,abs(level-2.8));
+ float warm=1.-smoothstep(1.,2.03,abs(level-12.2));
+ vec3 tint=mix(vec3(.78,.91,.98),vec3(1.12,1.,.87),smoothstep(3.,15.,level));
+ tint=mix(tint,vec3(.51,.61,.72),coal);
+ tint=mix(tint,vec3(1.6,1.12,.69),warm*(.27+.46*slip));
+ tint=mix(tint,vec3(1.67,1.32,.91),(.26+.74*lobe)*(1.-smoothstep(.06+.28*lobe,.29+.53*lobe,vein)));
+ tint+=vec3(.32,.29,.21)*slip*(1.-smoothstep(.08,.34,seam));
+ tint*=1.-.26*(1.-smoothstep(.21,.83,fracture));
+ // A wet toe below a pale mark at the spring water level.
+ float toe=face.y+1.5+grain*.72;
+ tint*=mix(vec3(.44,.63,.62),vec3(1.),smoothstep(.39,.91,toe));
+ tint+=vec3(.31,.26,.14)*(1.-smoothstep(.06,.265,abs(toe-.95)));
+ return base*mix(vec3(1.),tint,mask*(1.-.4*cap));
+}
 varying float across_panel;
 uniform float mantle=0.;
 uniform float tuft_edge=0.;
@@ -112,6 +157,7 @@ float shrub_foot(vec2 pos, float shape, vec3 axis, float daylight){
 uniform float grass_bed_shade=0.;
 uniform vec3 grass_cast_offset=vec3(0.);
 #include "res://materials/meadow_cover.gdshaderinc"
+#include "res://scenes/dev/world/cp16/sward.gdshaderinc"
 uniform sampler2D ground_motifs : filter_nearest_mipmap,repeat_enable;
 #include "res://materials/meadow_paint.gdshaderinc"
 #include "res://materials/meadow_bank.gdshaderinc"
@@ -128,13 +174,47 @@ uniform float track_relief=0.;
 #endif
 uniform float footpath=0.;
 uniform float path_face=0.;
+uniform vec4 jetty_axis=vec4(0.);
+uniform vec4 jetty_rows=vec4(0.);
+uniform vec2 jetty_width=vec2(0.);
+uniform bool mirror_dock=false;
+uniform vec3 mooring=vec3(0.);
+// West Pond. Intersect reflected rays with the underside of the T and
+// eight short uprights in dock space. Only the first few metres resolve.
+float dock_return(vec2 rel,vec3 ray,float chop){
+   vec2 axis=jetty_axis.zw;
+   vec2 side=vec2(axis.y,-axis.x);
+   vec2 at=vec2(dot(rel,side),dot(rel,axis));
+   vec2 step_uv=vec2(dot(ray.xz,side),dot(ray.xz,axis));
+   float rise=max(.105,ray.y);
+   vec2 hit=at+step_uv*(.47/rise);
+   float neck=max(abs(hit.x)-1.08,abs(hit.y-12.168)-2.376);
+   float crossbar=max(abs(hit.x)-2.79,abs(hit.y-15.948)-1.404);
+   float occlusion=.54*(1.-smoothstep(-.09,.11,min(neck,crossbar)+.08*chop));
+   float inv=1./max(.012,dot(step_uv,step_uv));
+   vec4 dz=jetty_rows-at.y;
+   for(int j=0;j<2;j++){
+      vec4 dx=(j==0?jetty_width.xxyy:-jetty_width.xxyy)-at.x;
+      vec4 t=clamp((dx*step_uv.x+dz*step_uv.y)*inv,0.,.98/rise);
+      vec4 gap=max(abs(dx-t*step_uv.x),abs(dz-t*step_uv.y));
+      // Break up and fade the reflected tips before they hit the cap.
+      gap+=.108*smoothstep(vec4(.36),vec4(1.),t*rise)+.032*chop;
+      float near_post=min(min(gap.x,gap.y),min(gap.z,gap.w));
+      occlusion=max(occlusion,1.-smoothstep(.049,.166,near_post));
+   }
+   return occlusion;
+}
+uniform bool rested_pasture=false;
+uniform vec4 watering=vec4(0.);
 uniform sampler2D depth_wash : filter_linear,repeat_disable;
+#include "res://scenes/dev/world/cp16/quarry.gdshaderinc"
 uniform sampler2D needle_map:filter_linear,repeat_disable;
 uniform float duff=0.;
 uniform float brook=0.;
 uniform float breakwater=0.;
 uniform float sky_block=0.;
 uniform float water_clock=-1.;
+uniform float ford_glaze=0.;
 uniform vec4 boots=vec4(0.,-990.,0.,0.);
 uniform bool wading=false;
 uniform vec4 footfalls[3];
@@ -178,13 +258,51 @@ float shore_distance(vec2 cell,vec2 dir,float dist){
    float id=round(textureLod(survey,(cell+dir-domain.xy)/domain.zw,0.).r*255.);
    return id==4. || id>=30. ? 1. : dist;
 }
-// Only called in the pool directly below a fall. Reach 1 is the high
+// Sample water on either side of a real drop. Reach 1 is the high
 // lip, reach 2 the plunge pool. check_shore verifies all four sides.
-float lip_distance(vec2 cell,vec2 dir,float dist){
+int fall_band(vec2 cell,vec2 dir){
    vec2 other=round(textureLod(survey,(cell+dir-domain.xy)/domain.zw,0.).rg*255.);
    bool channel=other.x==4. || other.x>=30.;
-   return channel && other.y>=64. && other.y<128. ? dist : 1.;
+   return channel ? int(other.y)>>6 : 0;
 }
+float lip_distance(vec2 cell,vec2 dir,float dist){
+   return fall_band(cell,dir)==1 ? dist : 1.;
+}
+// A lower cell may face one fall and also touch the next at a corner.
+// Reuse the four edge reads. Only probe a diagonal if its quarter-circle
+// can extend the existing foam toward a neighbouring plunge cell.
+#ifdef FOAM_MAP
+float baked_plunge(int mask,vec2 uv){
+   if(mask==0)return 1.;
+   float d=min(min((mask&1)!=0?uv.x:1.,(mask&2)!=0?1.-uv.x:1.),
+               min((mask&4)!=0?uv.y:1.,(mask&8)!=0?1.-uv.y:1.));
+   if(mask>=16){
+      float rr=d*d;
+      for(int j=0;j<4;j++){
+         vec2 delta=uv-vec2(float(j&1),float(j>>1));
+         if((mask&(16<<j))!=0)rr=min(rr,dot(delta,delta));
+      }
+      d=sqrt(rr);
+   }
+   return d;
+}
+#else
+float plunge_distance(vec2 cell,vec2 uv,int reach){
+   ivec4 band=ivec4(fall_band(cell,vec2(-1.,0.)),fall_band(cell,vec2(1.,0.)),
+                    fall_band(cell,vec2(0.,-1.)),fall_band(cell,vec2(0.,1.)));
+   int opposite=reach==1?2:(reach==2?1:-1);
+   float d=min(min(band.x==opposite?uv.x:1.,band.y==opposite?1.-uv.x:1.),
+               min(band.z==opposite?uv.y:1.,band.w==opposite?1.-uv.y:1.));
+   if(reach==1)return d;
+   for(int j=0;j<4;j++){
+      vec2 tip=vec2(float(j&1),float(j>>1));
+      float r=length(tip-uv);
+      if(r<min(d,.76) && (band[j&1]==2 || band[2+(j>>1)]==2)
+         && fall_band(cell,tip*2.-1.)==1)d=r;
+   }
+   return d;
+}
+#endif
 #endif
 
 // Vertical faces can straddle an exact integer by a few ulps. Choose
@@ -194,12 +312,47 @@ vec2 bank_texel(vec3 pos,vec3 surface_normal){
 }
 #include "res://scenes/dev/world/county_paving.gdshaderinc"
 #include "res://scenes/dev/world/creek_surface.gdshaderinc"
+#include "res://scenes/dev/world/cp16/water_response.gdshaderinc"
+#ifdef QUIET_SOIL
+#include "res://scripts/landscape_light/ground_light.gdshaderinc"
+#include "res://scripts/landscape_light/street_wear.gdshaderinc"
+#include "res://scenes/dev/world/cp16/crop_print.gdshaderinc"
+#include "res://scenes/dev/world/cp16/verge_study.gdshaderinc"
+#ifdef REFINED_SOIL
+#include "res://scenes/dev/world/cp16/bank_soil.gdshaderinc"
+#include "res://scenes/dev/world/cp16/silt_bank.gdshaderinc"
+#include "res://scenes/dev/world/cp16/field_border.gdshaderinc"
+#include "res://scenes/dev/world/cp16/lawn.gdshaderinc"
+#include "res://scenes/dev/world/cp16/contours.gdshaderinc"
+#include "res://scenes/dev/world/cp16/slope.gdshaderinc"
+#endif
+#endif
+#ifdef FORK_FIELD
+bool inside_diamond(vec2 position){
+#ifdef CREEK_YOUTH_FIELD
+	return position.x > -273. && position.x < -197. && position.y < -79. && position.y > -135.;
+#else
+	return position.x < -110. && position.x > -209. && position.y < -67. && position.y > -144.;
+#endif
+}
+#endif
 void fragment(){
  vec3 n=normalize(cross(dFdx(p),dFdy(p)));
  vec3 eye=PROJECTION_MATRIX[3].w>.5?INV_VIEW_MATRIX[2].xyz:CAMERA_POSITION_WORLD-p;
  if(dot(n,eye)<0.)n=-n;
  NORMAL=mat3(VIEW_MATRIX)*n;
+#ifdef SOD_FIT
+ // The survey stores one integer mask per metre. Match fract(p.xz)
+ // exactly, even on distant faces at a half-texel rounding boundary.
+ vec2 chart_cell=floor(p.xz-n.xz*.012);
+ vec4 stamped=texture(survey,(chart_cell-domain.xy+.5)/domain.zw);
+#else
  vec4 stamped=texture(survey,(p.xz-domain.xy-n.xz*.012)/domain.zw);
+#endif
+#ifdef SOIL_CARD
+ // Gallery only. Top plane at a multiple of 4 m, no survey relief or roots.
+ stamped=vec4(0.,243./255.,0.,1.);
+#endif
  vec3 loc=stamped.rgb;
  int stored=int(round(loc.r*255.));
 #ifdef HOMESTEAD
@@ -210,7 +363,16 @@ void fragment(){
  if(footstep){stored=9;loc.g=0.;}
 #endif
  int k=stored>=20 ? 13 : clamp(stored,0,19);
+#ifdef QUIET_SOIL
+#ifdef REFINED_SOIL
+ if(relief_active && relief_gain.z>0. && cp16_tread>0){
+    n=cp16_track_normal(p,n,k);
+    NORMAL=mat3(VIEW_MATRIX)*n;
+ }
+#endif
+#endif
  vec2 plane=abs(n.y)>.52?p.xz:vec2(p.x+p.z,p.y);
+#ifndef REFINED_SOIL
  vec4 marks16=texture(fleck,plane*.125)-.5;
  float grain=marks16.r;
  float footprint=length(fwidth(plane));
@@ -260,6 +422,31 @@ void fragment(){
     dye=mix(mix(lawn,seed_head,dry),shade,woodland);
  }
 #endif
+#else
+ // The creek still uses its flow maps. Dry tiles skip the old washes.
+ float footprint=length(fwidth(plane));
+ float detail=aggregate?1.-smoothstep(.064,.28,footprint):0.;
+ vec2 center=(floor(plane*16.)+.5)/16.;
+ vec3 dye=pigments[k];
+ vec2 water_dx=dFdx(plane);
+ vec2 water_dy=dFdy(plane);
+ vec4 marks16=vec4(0.);
+ vec4 ink=vec4(0.);
+ float grain=0.;
+ float mottled=0.;
+ float broad=0.;
+ float patchwork=0.;
+ float variation=0.;
+ float woodland=k==1?1.:0.;
+ if(k==4){
+    marks16=textureGrad(fleck,plane*.125,water_dx*.125,water_dy*.125)-.5;
+    ink=textureGrad(relief,vec3(plane*plate_scale,0.),water_dx*plate_scale,water_dy*plate_scale)-.502;
+    grain=marks16.r;
+    mottled=tex(plane*4.);
+    broad=tex(plane*.5);
+    patchwork=tex(plane*.097);
+ }
+#endif
  bool row_crop=k==6 || k==7;
  bool farmland=row_crop || k==8 || k>=16;
  bool bank=banks && (k<=2 || farmland);
@@ -267,6 +454,9 @@ void fragment(){
  float ao=bank?1.:1.-loc.g*.23;
  float recess=0.;
  float lip=0.;
+#ifdef SOD_TURN
+ vec3 sod_normal=n;
+#endif
 #ifdef HOMESTEAD
  float bank_cover=0.;
  float bank_depth=-1.;
@@ -308,7 +498,30 @@ void fragment(){
     recess=fade*(1.-smoothstep(.0,.432,occlusion+mottled*.14+grain*.068));
     lip=fade*(1.-smoothstep(.026,.19,outside+.044*grain));
     ao*=1.-.225*recess-.043*fade*(1.-smoothstep(.015,.094,occlusion));
+#ifdef SOD_LIGHT
+    if(bank && n.y>.98){
+       lip*=4.8;
+       ao*=1.-.12*recess;
+    }
+#endif
+#ifdef SOD_TURN
+    if(bank && n.y>.98){
+       ao*=1.-.12*recess;
+       // Only one edge of each opposing pair can reach a pixel on a
+       // metre tile. Retain both axes at corners and leave flats alone.
+       if(outside<.159 && fade>0.){
+          vec2 slope=vec2(1.)-smoothstep(vec2(.02),vec2(.159),min(rim.xz,rim.yw));
+#ifdef SOD_FIT
+          vec2 turn=sign(at-.5)*slope*(.34*fade);
+#else
+          vec2 turn=sign(at-.5)*slope*(.48*fade);
+#endif
+          sod_normal=normalize(n+vec3(turn.x,0.,turn.y));
+       }
+    }
+#endif
  }
+#ifndef REFINED_SOIL
 
  if(abs(n.y)<.42){
 
@@ -483,6 +696,7 @@ void fragment(){
     vec3 scree=mix(vec3(.411,.346,.265),vec3(.537,.505,.429),smoothstep(-.28,.38,grain*.48+mottled*.84));
     dye=mix(dye,scree,wash*(abs(n.y)>.52?.89:.65));
  }
+#endif
 #ifdef HOMESTEAD
  // Anchor the brush at the actual streamed fan centres. Reject a stale
  // modulo slot on fast travel, including still-unplanted distant pages.
@@ -511,6 +725,7 @@ void fragment(){
         vec2 pos=fract(center);
         float opening=meadow_opening*floor(stamp.y/64.)/3.;
         float radius=block_planting?1.:meadow_radius(opening);
+        if(cp16_sward>0)radius*=cp16_grass_shape(wash_plate,floor(p.xz)).x;
         float d=length(pos-base)/radius+ink.r*.075;
         vec2 edge=min(pos,1.-pos);
         float weight=smoothstep(.0,.136,min(edge.x,edge.y))*(1.-smoothstep(.036,.143,footprint));
@@ -587,6 +802,7 @@ void fragment(){
     ao*=1.-.44*soil;
  }
 #endif
+#ifndef REFINED_SOIL
  if(k==19){
     dye=mix(dye,vec3(.35,.446,.202),loc.b*.74);
     dye=mix(dye,vec3(.681,.595,.388),smoothstep(.07,.42,broad+mottled*.32)*.56);
@@ -921,31 +1137,51 @@ void fragment(){
     }
 #endif
     if(stored>=20)ao=1.;
+#else
+#ifdef FORK_FIELD
+ float cp16_field_rim=0.;
+#endif
+ if(k==13){
+    ao=1.;
+#endif
 #ifdef FORK_FIELD
     // Fork Field, north-facing. Mark the ground itself so painted lines
     // never separate from the terrain when the level of detail changes.
-    if(p.x < -110. && p.x > -209. && p.z < -67. && p.z > -144.){
+    if(inside_diamond(p.xz)){
+       #ifdef CREEK_YOUTH_FIELD
+       vec2 field=vec2(abs(p.x+235.),-88.-p.z);
+       float fence=40.;
+#else
        vec2 field=vec2(abs(p.x+159.),-77.-p.z);
+       float fence=60.96;
+#endif
        float radius=length(field);
        float foul=(field.y-field.x)*.707107;
        float mowing=smoothstep(.38,.58,fract((field.y+field.x*.36)*.21));
-       float track=min(60.96-radius,foul);
+       float track=min(fence-radius,foul);
        vec3 sod=mix(vec3(.389,.557,.207),vec3(.469,.606,.257),mowing*.77);
        dye=mix(dye,sod,smoothstep(-4.,-.68,track));
        float dirt=min(length(field)-2.52,length(field-vec2(0.,14.02))-2.);
        vec2 square=abs(vec2((field.x+field.y)*.707107,foul)-9.144);
        float path=max(square.x,square.y);
        dirt=min(dirt,max(path-10.52,8.12-path));
-       dirt=min(dirt,max(radius-60.98,max(58.32-radius,-foul)));
+       dirt=min(dirt,max(radius-(fence+.02),max(fence-2.64-radius,-foul)));
        dirt=min(dirt,max(length(field-vec2(0.,14.02))-15.89,max(8.36-path,7.4-field.y)));
        float wear=1.-smoothstep(-.06,.19,dirt+grain*.23+mottled*.31+broad*.42);
        dye=mix(dye,vec3(.714,.442,.263),wear*(aged?.55:1.));
        float chalk=1.-smoothstep(.037,.096+fwidth(foul)*.33,abs(foul));
-       chalk*=step(1.03,radius)*step(radius,61.)*(1.-smoothstep(.11,.58,fwidth(foul)));
+       chalk*=step(1.03,radius)*step(radius,fence+.04)*(1.-smoothstep(.11,.58,fwidth(foul)));
        dye=mix(dye,vec3(.953,.902,.739),chalk*(aged?.36:.95));
+#ifdef REFINED_SOIL
+       // The pitch bounding rectangle extends into ordinary lawns. Match
+       // their material well outside the foul lines and base paths.
+       if(cp16_border>0 && !IN_SHADOW_PASS)
+          cp16_field_rim=(1.-smoothstep(-5.4,-2.8,track))*(1.-wear)*(1.-chalk);
+#endif
     }
 #endif
  }
+#ifndef REFINED_SOIL
 #ifdef HOMESTEAD
  // The mowing line softens into the woods. Sample only the adjoining
  // natural ground, keeping the curb, slab and painted edges untouched.
@@ -965,6 +1201,7 @@ void fragment(){
        }
     }
  }
+#endif
 #endif
  float window_light=0.;
  if(stored>=20 && yard_shading){
@@ -1020,6 +1257,7 @@ void fragment(){
     ao*=1.-(.48*joint+.14*scuff)*detail*weight;
  }
 #endif
+#ifndef REFINED_SOIL
  if(k==6 || k==7){
    float row=loc.b>.5?p.z:p.x;
    #ifdef HOMESTEAD
@@ -1157,6 +1395,7 @@ void fragment(){
 #endif
  }
  if(k==1 && grain>.37 && mottled>.09)dye=mix(dye,vec3(.58,.395,.165),.65);
+#endif
 #ifdef HOMESTEAD
 #ifdef PRINTED_LANES
  // A lane chart covers one site. Only its painted pixels need the
@@ -1167,6 +1406,7 @@ void fragment(){
 #else
  bool lane_receiver=false;
 #endif
+#ifndef REFINED_SOIL
  bool farm=field_print>0. && farmland;
  if((painted_ground>0. || lane_receiver) && (farm || k<=3 || k==5 || (k>=9 && k<=11) || k==13 || k==15)){
     vec4 print_ink;
@@ -1249,12 +1489,20 @@ void fragment(){
 #endif
  }
 #endif
+#endif
+#ifdef QUIET_SOIL
+ vec2 quiet_lines=vec2(0.);
+#endif
  if(k==12){
     vec4 chip=vec4(0.);
 #ifdef HOMESTEAD
     chip=ink;
 #endif
-    county_surface(p,n.y,grain,broad,mottled,patchwork,detail,marks16,chip,dye,variation);
+    county_surface(p,n.y,grain,broad,mottled,patchwork,detail,marks16,chip,dye,variation
+#ifdef QUIET_SOIL
+       ,quiet_lines
+#endif
+    );
  }
  if(k==4){
    // Flow follows the spline. Crossfade two short translations so that
@@ -1264,12 +1512,22 @@ void fragment(){
    float bearing=(float(flow_code&63)-1.)*(6.2831853/62.)-3.141593;
    bool still=loc.g<.002;
    vec2 drift=still?vec2(.11,.05):vec2(cos(bearing),sin(bearing))*.89;
+   float rest_mix=0.;
+#ifdef BRUSH
+   if(cp16_water && cp16_current && cp16_stream_count.x>0 && !still && reach==0 && n.y>.78){
+      rest_mix=cp16_estuary(p.xz,broad);
+      if(rest_mix>0.)drift=mix(drift,vec2(.11,.05),rest_mix);
+   }
+#endif
+   float flow_weight=still?0.:1.-rest_mix;
    float clock=TIME;
 #ifdef HOMESTEAD
    if(water_clock>=0.)clock=water_clock;
 #endif
    float ripple=moving_water(clock,plane,drift);
    float shallow=1.-smoothstep(.55,.921,loc.b);
+   float bed_height=loc.b;
+   float edge_light=0.;
 #ifdef HOMESTEAD
    if(brook>0.){
       // Vertical falls use planar UVs for the streaks, xz for the bed.
@@ -1277,12 +1535,17 @@ void fragment(){
       vec2 uv=(bed_cell+vec2(mottled,grain)*.157-domain.xy)/domain.zw;
       float bed=textureLod(depth_wash,uv,0.).b;
       float depth=mix(loc.b,clamp(bed,.56,.917),.954)+.033*ink.g+.021*broad;
+      bed_height=mix(loc.b,clamp(bed,.56,.917),.82);
       shallow=1.-smoothstep(.558,.935,depth);
-      if(brook>1.5)ripple*=still?.73:.88;
+      if(brook>1.5)ripple*=still?.73:.88-.15*rest_mix;
    }
 #endif
    float grazing=1.-abs(dot(normalize(CAMERA_POSITION_WORLD-p),n));
-   dye=bed_color(grazing,ripple,shallow,mottled,grain,detail,marks16);
+   if(clear_reach){
+      grazing=1.-abs(dot(normalize(eye),n));
+      float metres=max(.35,(bed_height*255.-128.)/68.-.05*flow_weight);
+      dye=reach_bed(grazing,metres,ripple,mottled,detail);
+   }else dye=bed_color(grazing,ripple,shallow,mottled,grain,detail,marks16);
 #ifdef HOMESTEAD
    float shore=painted_ground*shore_print;
    if(shore>0. && n.y>.78){
@@ -1295,7 +1558,13 @@ void fragment(){
          vec2 edge=.5-abs(delta);
          float d=min(shore_distance(cell,vec2(sign(delta.x),0.),edge.x),
                      shore_distance(cell,vec2(0.,sign(delta.y)),edge.y));
+         // The closest dry cell can meet the water at just one corner.
+         // Only sample the diagonal where neither shared edge was dry.
+         if(wet_banks && d>.31 && max(edge.x,edge.y)<.31){
+            d=shore_distance(cell,sign(delta),length(edge));
+         }
          contact=visible*(1.-smoothstep(.015,.264+.105*chips.x,d));
+         edge_light=visible*(1.-smoothstep(.028,.067+footprint*.22,d));
       }
       // The nearest-sampled 2 m foam mask makes visible squares if
       // magnified into a colour ramp. Filter only the bed pigment.
@@ -1304,10 +1573,36 @@ void fragment(){
       bar=wash_ink(center+.36*vec2(mottled,grain),.71);
 #endif
       float view=1.-abs(dot(normalize(eye),n));
-      dye=mix(dye,paint_shallows(chips,shallow,bar,ripple,view,contact),shore*.91);
+      if(clear_reach){
+         vec3 bank_tint=still && wet_banks ? vec3(.15,.17,.146) : vec3(.08,.196,.275);
+         if(wet_banks && rest_mix>0.)bank_tint=mix(bank_tint,vec3(.15,.17,.146),rest_mix);
+         dye=mix(dye,bank_tint,contact*(plunge_water?.96:.87));
+         if(quiet_water)edge_light*=smoothstep(-.43,-.015,mottled+.5*ripple);
+         if(wet_banks){
+            float broken=smoothstep(-.24,.18,mottled*.59+grain*.33+ripple*.45);
+            // Sheltered water catches isolated glints, not a continuous
+            // bright contour around every squared-off bank.
+            edge_light*=still ? .04+.39*broken*broken : mix(.49+.64*broken,.04+.39*broken*broken,rest_mix);
+            if(!still)dye=mix(dye,vec3(.076,.235,.294),.22*contact*flow_weight);
+         }
+         // Keep submerged gravel warmer than the channel, but let broken
+         // sky ribbons cross it. Use existing bed and flow samples only.
+         if(ford_glaze>0. && !still && reach==0){
+            float veil=ford_glaze*shallow*visible*(1.-contact)*flow_weight;
+            float glass=smoothstep(-.32,.28,bar+.28*mottled+.29*ripple);
+            dye=mix(dye,vec3(.126,.362,.412),veil*(.098+.154*glass)*(1.-.5*pool_night));
+            // Break repeated paired flecks with the independently scaled bed grain.
+            float streak=smoothstep(.195,.407,ripple+.08*grain);
+            streak*=smoothstep(-.24,.17,mottled+.32*grain);
+            dye+=veil*(.36+.64*glass)*streak*vec3(.068,.09,.095);
+         }
+         dye=mix(dye,vec3(.53,.654,.687),edge_light*.81);
+      }else dye=mix(dye,paint_shallows(chips,shallow,bar,ripple,view,contact),shore*.91);
    }
 #endif
-   float foam=smoothstep(.28,.46,ripple)*(.12+.21*shallow)*(still?.16:1.);
+   float foam=smoothstep(.28,.46,ripple)*(.12+.21*shallow)*(still?.16:1.-.84*rest_mix);
+   if(clear_reach)foam*=.19;
+   if(plunge_water && !still)foam+=.18*smoothstep(.31,.48,ripple+.28*mottled)*smoothstep(.0,.29,grain)*flow_weight;
    bool frothy=reach!=0;
 #ifdef HOMESTEAD
    frothy=frothy || rapids>0.;
@@ -1317,12 +1612,18 @@ void fragment(){
       // Falling sheets move vertically, regardless of compass direction.
       bool cascade=abs(n.y)<.42;
       vec2 tangent=normalize(drift);
+      float cp16_surge=-1.;
+#ifdef BRUSH
+      if(cp16_water && cp16_falls && cp16_current && cp16_stream_count.y>0 &&
+         plunge_water && clear_reach && quiet_water)
+         cp16_surge=cp16_runoff(p,tangent);
+#endif
       float across=dot(p.xz,vec2(-tangent.y,tangent.x));
       float along=dot(p.xz,tangent);
       vec2 stream=cascade?vec2(across*7.,-p.y*2.):vec2(across*6.,along*4.);
       float turbulence,broken;
 #ifdef BRUSH
-      if(wave_angle>0.){
+      if(wave_angle>0. || filter_crest){
          // Freeze spatial coverage on a 16 px/m grid but advance the
          // two foam layers continuously. Derivatives precede snapping.
          vec2 cell=(floor(vec2(across,cascade?-p.y:along)*16.)+.5)/16.;
@@ -1340,6 +1641,7 @@ void fragment(){
       float run=dot(fract(p.xz)-.5,tangent);
       float aeration=reach==1?smoothstep(-.09,.54,run):reach==2?.96-.5*run:.31-.42*run;
       if(cascade)aeration=.89;
+      float impact=0.;
       float froth=smoothstep(-.24,.39,.58*turbulence+.55*broken+.31*grain+.53*patchwork);
 #ifdef HOMESTEAD
       if(brook>0.){
@@ -1358,11 +1660,18 @@ void fragment(){
             aeration=.91;
             dye=mix(dye,vec3(.235,.505,.539),.48);
          }
-         if(breakwater>0. && (cascade || reach==2)){
+         if(breakwater>0. && (cascade || reach==2 || (plunge_water && (reach==1 || reach==3 || (reach==0 && rapids>0.))))){
             vec2 axis=step(vec2(.5),blend);
             vec2 edge=abs(axis-blend);
             float rim=1.;
             if(cascade)rim=fract((p.y+.05)*2.+.0001)*.5;
+            else if(plunge_water){
+#ifdef FOAM_MAP
+               rim=baked_plunge(int(round(stamped.a*255.)),blend);
+#else
+               rim=plunge_distance(floor(p.xz)+.5,blend,reach);
+#endif
+            }
             else if(min(edge.x,edge.y)<.43){
                vec2 c=floor(p.xz)+.5;
                rim=min(lip_distance(c,vec2(2.*axis.x-1.,0.),edge.x),
@@ -1371,32 +1680,125 @@ void fragment(){
             float curl=clamp(.62+.49*turbulence+.37*broken+.35*mottled,.07,1.);
             float distance_px=floor(rim*16.)+.5;
             float granular=clamp(curl+.57*grain+.43*broken,.0,1.);
-            float size_px=cascade?2.6:6.1;
+            if(plunge_water && !cascade && reach!=1){
+               impact=(1.-smoothstep(1.3,4.6+7.4*granular,distance_px))*breakwater;
+            }
+            // Keep most aeration below the fall. Only a broken ribbon of
+            // one to three texels turns over the actual upstream edge.
+            bool crest_cell=plunge_water && !cascade && reach==1;
+            if(crest_cell)impact=(1.-smoothstep(.3,1.+2.4*granular,distance_px))*smoothstep(.31,.9,granular)*.57*breakwater;
+            float size_px=crest_cell?2.1:(cascade?2.6:6.1);
             float spray=1.-smoothstep(.42,.9+size_px*granular,distance_px);
+            // Both the coloured spray and the white impact layer used
+            // to outline every metre of a short diagonal drop.
+            if(cp16_surge>=0. && !cascade){
+               spray*=.055+.71*cp16_surge;
+               impact*=.13+.87*cp16_surge;
+            }
             float bubbles=spray*(.43+.7*granular)*breakwater;
             if(cascade){
                // Thin streaks just over the lip, intermittent at eye height.
                float curl_top=smoothstep(.395,.47,rim)*smoothstep(.29,.78,granular);
                bubbles=max(bubbles,.67*curl_top*breakwater);
+               if(plunge_water){
+                  // Flow over the top in short pixel fingers. Face-space
+                  // columns stay distinct even on a step parallel to drift.
+                  float column=floor((p.x+p.z)*16.);
+                  float cluster=fract(floor(column*.31)*.754878);
+                  float thread=fract(column*.56984+.32*cluster);
+                  float pulse=smoothstep(.46,.99,.57*cluster+.43*thread+.47*turbulence+.28*broken);
+                  float length_px=1.2+3.6*pulse;
+                  float finger=smoothstep(7.5-length_px,9.-length_px,distance_px);
+                  bubbles=max(bubbles,.72*pulse*finger*breakwater);
+               }
             }
             foam=max(foam,bubbles);
             dye=mix(dye,vec3(.52,.74,.675),.5*spray);
          }
       }
 #endif
-      foam=clamp(foam+aeration*(.13+.73*froth),0.,.96);
+      if(clear_reach){
+         // A darker falling sheet and a bright, concentrated plunge pool.
+         if(cascade){
+            dye=mix(vec3(.078,.235,.313),vec3(.175,.411,.51),smoothstep(.13,.65,froth));
+            foam=foam*.66+smoothstep(.59,.89,froth)*.22;
+         }else{
+            float burst=smoothstep(.38,.78,aeration+.27*(froth-.5));
+            foam=foam*.81+burst*(.24+.45*froth);
+         }
+         if(quiet_water){
+           if(cascade){
+             dye=mix(dye,vec3(.146,.308,.353),.49);
+             foam*=.66;
+             if(plunge_water)dye=mix(dye,vec3(.163,.433,.448),.56);
+           }else if(plunge_water){
+             foam=mix(.14*foam,min(.94,.61+.41*froth),impact);
+           }else{
+             // Group the foam at the foot instead of filling the whole riffle.
+             float toe=smoothstep(.58,.85,aeration+.19*turbulence);
+             foam=mix(foam*.23,min(.94,.55+foam*.48),toe);
+           }
+         }
+         foam=min(foam,.96);
+      }else foam=clamp(foam+aeration*(.13+.73*froth),0.,.96);
+#ifdef BRUSH
+      if(cp16_water && cp16_falls && plunge_water && clear_reach && quiet_water)cp16_cataract(p,n,cascade,reach,clock,footprint,grain,turbulence,broken,froth,impact,foam,dye);
+      if(cp16_surge>=0. && cascade){
+         foam*=.16+.84*cp16_surge;
+         dye=mix(dye,mix(vec3(.263,.346,.339),vec3(.165,.243,.28),smoothstep(.025,.34,dot(sun_axis,normalize(n+vec3(0.,1.29,0.))))),.68*(1.-cp16_surge));
+      }
+#endif
    }
 #ifdef HOMESTEAD
-   // The root fits inside the source cell even at maximum planting jitter.
-   if(leaf_bed>0. && n.y>.78 && loc.b<.66 && footprint<.10){
+   // The skyline proxy cannot see the deck above this shallow pond.
+   // Keep the still-water sheen outside its footprint and along each post.
+   float jetty=0.;
+   vec2 rel=p.xz-jetty_axis.xy;
+   if(still && wet_banks && jetty_width.x>0. && dot(rel,rel)<361.){
+      vec2 axis=jetty_axis.zw;
+      vec2 q=vec2(abs(dot(rel,vec2(axis.y,-axis.x))),dot(rel,axis));
+      vec4 dz=abs(jetty_rows-q.y);
+      float pile=min(length(vec2(q.x-jetty_width.x,min(dz.x,dz.y))),
+                     length(vec2(q.x-jetty_width.y,min(dz.z,dz.w))));
+      float walkway=max(q.x-1.08,abs(q.y-12.17)-2.38);
+      float head=max(q.x-2.79,abs(q.y-15.95)-1.405);
+      float deck_shadow=1.-smoothstep(-.55,.77,min(walkway,head)+.13*mottled);
+      float foot=1.-smoothstep(.10,.44,pile+.042*grain);
+      jetty=max(.69*deck_shadow,.96*foot);
+      dye*=1.-.21*deck_shadow-.34*foot;
+      float ring=1.-smoothstep(.015,.061,abs(pile-.174+.051*grain+.037*ripple));
+      foam=max(foam,.34*ring*smoothstep(-.065,.31,mottled+grain*.35+.45*ripple));
+   }
+   // Broken waterline along the moored tandem, using the existing
+   // river ripple samples. No second water surface or transparent card.
+   vec2 bow=abs(p.xz-mooring.xy);
+   if(mooring.z>0. && wet_banks && n.y>.78 && bow.x<2.7 && bow.y<1.){
+      float hull=max(bow.y-.49+.30*max(0.,bow.x-.79),bow.x-2.15);
+      float touch=1.-smoothstep(.01,.26,hull+.036*grain);
+      dye*=1.-.39*touch;
+      jetty=max(jetty,.78*touch);
+      float rim=1.-smoothstep(.018,.063,abs(hull-.105+.038*ripple+.048*grain));
+      foam=max(foam,.39*rim*smoothstep(-.12,.37,mottled+.45*ripple));
+   }
+   // Stamp only the resident 50 m tile under the current camera.
+   // Soft contact under a clump, with a few broken pixels at immersion.
+   if(wet_banks && leaf_bed>0. && n.y>.78 && footprint<.12 && loc.b<.91){
       vec2 tile=floor(p.xz/50.);
-      vec3 uvw=vec3((mod(floor(p.xz),50.)+.5)/50.,dot(mod(tile,7.),vec2(1.,7.)));
-      vec2 rush_root=round(textureLod(roots,uvw,0.).rg*255.);
-      if(rush_root.y==1.+dot(mod(floor(tile/7.),7.),vec2(1.,7.))){
-         vec2 base=(vec2(mod(rush_root.x,16.),floor(rush_root.x/16.))+.5)/16.;
-         float dist=length(fract(p.xz)-base)+.022*ripple;
-         float reed_ao=(1.-smoothstep(.095,.29,dist))*(1.-smoothstep(.045,.10,footprint));
-         dye*=1.-reed_ao*vec3(.42,.37,.29);
+      vec2 cell=mod(floor(p.xz),50.);
+      float page=dot(mod(tile,7.),vec2(1.,7.));
+      vec2 seed=round(textureLod(roots,vec3((cell+.5)/50.,page),0.).rg*255.);
+      float owner=1.+dot(mod(floor(tile/7.),7.),vec2(1.,7.));
+      if(mod(seed.y,64.)==owner && seed.y>=64. && seed.y<192.){
+         vec2 root=(vec2(mod(seed.x,16.),floor(seed.x/16.))+.5)/16.;
+         vec2 pos=fract(bank_texel(p,n));
+         vec2 delta=pos-root;
+         bool rock=seed.y>=128.;
+         float r=length(delta)+grain*.045;
+         float weight=(1.-smoothstep(.051,.12,footprint))*(1.-smoothstep(42.,65.,length(CAMERA_POSITION_WORLD-p)));
+         weight*=smoothstep(.0,.105,min(min(pos.x,pos.y),min(1.-pos.x,1.-pos.y)));
+         dye*=1.-weight*.42*(1.-smoothstep(.14,rock?.51:.415,r));
+         float crest=1.-smoothstep(.017,.068,abs(r-(rock?.29:.217)-.037*ripple));
+         foam=max(foam,.32*weight*crest*smoothstep(.075,.415,mottled+.49*ripple+.24*grain));
       }
    }
    if(wading && n.y>.78){
@@ -1414,7 +1816,7 @@ void fragment(){
       foam=max(foam,(.63*contact+.73*wave)*broken);
    }
 #endif
-   dye=mix(dye,vec3(.826,.862,.765),min(1.,foam));
+   dye=mix(dye,clear_reach?vec3(.81,.844,.832):vec3(.826,.862,.765),min(1.,foam));
    if(sky_sheen && n.y>.78){
       vec3 ray=normalize(eye)*vec3(-1.,1.,-1.);
       float rake=1.-clamp(ray.y,0.,1.);
@@ -1435,8 +1837,31 @@ void fragment(){
          fresnel=clamp(fresnel*(1.+crest*2.85),.0,1.);
       }
 #endif
+      // At low sun the forest casts long shadows across the still pools.
+      // Let small moving facets vary the sky return without masking shadows.
+      if(still && travelling_ripples){
+         float facets=smoothstep(.36,.86,rake)*low_sun*detail*(1.-foam);
+         fresnel=clamp(fresnel*(1.+facets*(.19*ripple+.18*mottled)),0.,1.);
+      }
       float sky=open_sky(ray,p);
+      #ifdef HOMESTEAD
+      if(mirror_dock && still && wet_banks && jetty_width.x>0. && dot(rel,rel)<784.){
+         vec3 reflected=mix(normalize(eye)*vec3(-1.,1.,-1.),ray,.37);
+         float wood=dock_return(rel,reflected,ripple)*(1.-foam)*smoothstep(.012,.58,fresnel);
+         jetty=max(jetty,.91*wood);
+         dye*=1.-vec3(.22,.36,.41)*wood;
+      }
+      sky*=1.-jetty;
+#endif
       EMISSION=river_light(ray,sky,fresnel,foam,shallow,dye);
+#ifdef BRUSH
+      if(cp16_water)cp16_water_light(p,eye,broad,grain,ripple,shallow,foam,footprint,flow_weight,dye,EMISSION);
+#endif
+   }else if(pool_night>0. && frothy){
+      // Vertical sheets see valley fill, not an upward reflection.
+      // Keep the foam separate from the cool, translucent middle.
+      dye*=mix(vec3(1.),vec3(1.06,1.13,.71),pool_night*(1.-foam));
+      EMISSION+=pool_night*vec3(.0009,.0035,.0021)*(.48+.52*foam);
    }
    ao=1.;
    variation=grain*.029+ripple*.135+patchwork*.15;
@@ -1447,12 +1872,29 @@ void fragment(){
          // Wrap skylight onto tumbling water, keeping the physical normal
          // for the survey, current, foam and boot rings above.
          n=normalize(n+vec3(0.,shore*(1.29+.71*foam),0.));
+#if defined(BRUSH) && defined(FOAM_MAP)
+         if(cp16_water && cp16_falls && (cp16_ripples&64)!=0 && plunge_water && clear_reach && quiet_water)
+            cp16_ledge_normal(p,eye,foam,dye,n,EMISSION);
+#endif
          NORMAL=mat3(VIEW_MATRIX)*n;
       }
    }
 #endif
+   if(clear_reach)variation*=.36;
    ROUGHNESS=.51+.08*shallow;
+   if(quiet_water)ROUGHNESS+=.056*shallow;
    SPECULAR=(.205-.114*stream_mist)*(1.-(wave_angle>0.?.35:0.)*low_sun);
+#ifdef HOMESTEAD
+   // Sky tint and the renderer's specular return both see the same roof.
+   SPECULAR*=(1.-.92*jetty)*(1.-.65*pool_night);
+   ROUGHNESS+=.14*jetty;
+#endif
+#ifdef BRUSH
+   // In a vertical orthographic view all water pixels have parallel rays.
+   // The local specular lobe otherwise follows the camera across still water,
+   // leaving a bright corner per tile. Retain sky return and wave shading.
+   if(cp16_water && PROJECTION_MATRIX[3].w>.5)SPECULAR*=1.-smoothstep(.959,.999,eye.y);
+#endif
  }else{ROUGHNESS=.94;SPECULAR=.08;}
 #ifdef ROOT_CHANNEL
  if(post_tag==-1. && (k<=2 || k==9) && n.y>.9 && detail>0.){
@@ -1474,7 +1916,471 @@ void fragment(){
 #endif
  variation+=lip*(.038+.069*smoothstep(.25,.47,grain+mottled*.38));
  ALBEDO=pow(max(vec3(.02),dye*(1.+variation)),vec3(2.2))*ao;
+#ifdef QUIET_SOIL
+ bool meadow=k<=2 || k==13;
+ bool driveway=false;
+#ifdef PRINTED_LANES
+ driveway=lane.r>=.5;
+#endif
+ bool replace_ground=meadow || k==9 || k==10;
+ int tile=meadow?(soil_alt?1:0):3;
+ vec2 local_uv=plane;
+#ifndef ZIP_SOIL
+ replace_ground=k!=4 && k!=14;
+#ifdef FORK_FIELD
+ if(k==13 && inside_diamond(p.xz))replace_ground=false;
+#endif
+ if(k==1)tile=4;
+ if(k==2)tile=12;
+ if(k==3 || k==5)tile=10;
+ if(farmland)tile=13;
+ if(k==9 || k==10)tile=5;
+ if(k==11)tile=7;
+ if(k==12)tile=8;
+ if(k==15)tile=6;
+#ifdef REFINED_SOIL
+ // Keep lichen along selected exposed lips only. Stagger the stone
+ // courses without changing the physical size of any texel.
+ if(k==15 && abs(n.y)<.52){
+   float drop=max(0.,.5*(round(loc.b*255.)-128.)-p.y);
+   float course=floor(p.y);
+   local_uv.x+=mod(course*7.,16.)/16.;
+   if(shelves>0.){
+     float pocket=mod(floor(plane.x*.5)*7.+floor(p.y+.5)*3.,13.);
+     if(drop<.3125 && pocket<5.)tile=14;
+     float t=(n.x+n.z)>0.?1.-across_panel:across_panel;
+     float above=drop*(1.-t)/max(.001,t);
+     ao*=1.-foot_tone*(1.-smoothstep(.02,.39,above))*smoothstep(.035,.12,drop);
+     lip=1.-smoothstep(.025,.105,drop);
+   }
+ }
+ if(k==3)tile=11;
+ if(k==7 || k==16 || k==18)tile=0;
+ if(k==19 || k==8)tile=12;
+#ifdef SEED_ROWS
+ if(row_crop && n.y>.52){
+    // Keep the crown under each plant even when the survey rotates the drill.
+    if(loc.b>.5)local_uv=local_uv.yx;
+    vec2 cell=floor(local_uv);
+    if(k==7){
+       // Stagger along each drill, never across the roots. A small
+       // integer hash clusters volunteer leaves on two-metre patches.
+       ivec2 patch_id=ivec2(floor(cell*.5));
+       uint patch_key=uint(patch_id.x)*1597334677u ^ uint(patch_id.y)*3812015801u;
+       patch_key=(patch_key^(patch_key>>16u))*2246822519u;
+       tile=(patch_key&7u)<2u?16:15;
+       if((patch_key&8u)!=0u)local_uv.x=-local_uv.x;
+       local_uv.y+=mod(cell.x*7.,16.)/16.;
+    }
+ }
+#endif
+ if(k==0 && mod(dot(floor(p.xz),vec2(13.,7.)),37.)<1.)tile=1;
+#ifdef PRINTED_LANES
+ // Break up a lane shoulder in groups of 2-4 pixels. Leave the centre clear.
+ if(lane.r>.0){
+   vec2 steps=floor(center*6.);
+   float jog=mod(steps.x+2.*steps.y,5.)*.026;
+   // Carry the apron up to the straight curb where a farm lane meets Mill.
+   float apron=1.-smoothstep(4.95,6.37,abs(center.y-24.));
+   driveway=lane.r>.42+jog-apron*.24;
+ }
+#endif
+#endif
+#endif
+ if(abs(n.y)<.52){
+    float phase=code>=243.?code-243.:floor(code/81.);
+    float down=mod(phase*.5-p.y+.00002,code>=243.?4.:1.5);
+    local_uv.y=down;
+    if(meadow || farmland)tile=down<1.?2:3;
+    else if(k!=15)tile=3;
+#ifdef SEED_ROWS
+    if(row_crop && down<1.)tile=17;
+#endif
+ }
+#ifdef REFINED_SOIL
+ // Cut hay (8) and worked soil (17) share the existing plough face.
+ // A broken row of dry straw rolls over just the first 0-2 texels.
+ if(cp16_cropland && (k==8 || k==17)){
+    if(abs(n.y)<.52 && local_uv.y<1.){
+       float straw=creek_chip(vec2(floor(plane.x*4.),floor(p.y+local_uv.y)));
+       tile=(k==8 && local_uv.y<floor(straw*3.)*.0625)?12:17;
+    }else if(n.y>.52){
+       // Offset the print along each drill. Keep the texel size and
+       // derivatives intact even at the start of the next metre.
+       local_uv.y+=mod(floor(plane.x)*7.,16.)*.0625;
+       float clod=creek_chip(floor(center*vec2(4.,6.)));
+       float patch=creek_chip(floor(center*vec2(.51,.37)+.18*clod));
+       ao*=1.+(.13*(patch-.5)+.105*(clod-.5))*(1.-smoothstep(.065,.27,footprint));
+    }
+ }
+#endif
+#ifdef SOIL_CARD
+ if(p.x>155. && n.y>.52)tile=1;
+#endif
+ if(driveway){
+#ifdef ZIP_SOIL
+   tile=3;
+#else
+   tile=5;
+#endif
+ }
+ if(n.y<-.52)tile=3;
+ vec2 dx=dFdx(plane)*soil_scale;
+ vec2 dy=dFdy(plane)*soil_scale;
+ vec4 sample_soil=vec4(0.);
+ if(replace_ground){
+   sample_soil=textureGrad(soil_tiles,vec3(local_uv*soil_scale,float(tile)),dx,dy);
+#ifdef SOD_TURN
+   NORMAL=mat3(VIEW_MATRIX)*sod_normal;
+#else
+   NORMAL=mat3(VIEW_MATRIX)*n;
+#endif
+   ALBEDO=sample_soil.rgb;
+#ifdef ZIP_SOIL
+   ROUGHNESS=sample_soil.a;
+   SPECULAR=.5;
+#else
+#ifdef REFINED_SOIL
+#ifdef PRINTED_LANES
+   // The recessed lot rises just 109 mm onto a farm drive. Keep the
+   // walkable mesh but suppress the A-C diagonal in this nearly flat pad.
+   if(lane.r>0. && n.y>.98)NORMAL=mat3(VIEW_MATRIX)*vec3(0.,1.,0.);
+#endif
+   if(tile==5){
+      // Warm umber rather than the pale sand used for the first swatch.
+      ALBEDO*=vec3(.765,.659,.727);
+      sample_soil.rgb=ALBEDO;
+      float rut=0.;
+#ifdef PRINTED_LANES
+      if(driveway)rut=smoothstep(.35,.68,lane.g);
+#endif
+      if((k==9 || k==10) && loc.g>.001){
+         float bearing=(loc.g*255.-1.)*(TAU/254.)-PI;
+         float axis=(loc.b*255.-128.)/32.+dot(fract(center)-.5,vec2(cos(bearing),sin(bearing)));
+         rut=1.-smoothstep(.105,.26,abs(abs(axis)-.845));
+      }
+      ALBEDO*=1.-.125*rut*detail;
+   }
+#ifdef LEAF_SHEEN
+   if(tile<=2 || tile==4 || tile==12){
+      ROUGHNESS=.71;
+      SPECULAR=.39;
+#ifdef QUIET_SOIL
+      // A horizontal bed of leaves has a broad response. At grazing
+      // incidence the old smooth lobe turned the entire field white.
+      if(relief_active && relief_gain.z>0.){
+         float grass_glint=1.-smoothstep(.38,.69,abs(dot(normalize(eye),n)));
+         ROUGHNESS+=.11*grass_glint;
+         SPECULAR=mix(.39,.075,grass_glint);
+      }
+#endif
+   }
+#endif
 #ifdef HOMESTEAD
+   // Filter the cover byte only. The categorical field id stays nearest.
+   if(k==17 && (p.z<0. || rested_pasture) && n.y>.9){
+      vec3 bed=textureLod(depth_wash,(center-domain.xy)/domain.zw,0.).rgb;
+      float cover=abs(bed.r*255.-17.)<.01?bed.b:loc.b;
+      vec3 sod=textureGrad(soil_tiles,vec3(local_uv*soil_scale,soil_alt?1.:0.),dx,dy).rgb;
+      float cluster=dot(sod,vec3(.33,.72,.12))-.29;
+      float hay=smoothstep(.10,.87,cover+.77*cluster*detail);
+      vec3 tint=p.z<0.?vec3(1.28,1.,.85):mix(vec3(.86,.96,1.14),vec3(1.27,1.06,.83),smoothstep(-1.4,.9,p.y));
+      ALBEDO=mix(ALBEDO,sod*tint,hay*.90);
+      // Damp footprints under the plinth and hydrant. Use the same snapped
+      // world pixels as the field so the contact cannot slide with the view.
+      vec2 delta=center-watering.xy;
+      if(rested_pasture && dot(delta,delta)<13.){
+         vec2 q=vec2(dot(delta,watering.zw),dot(delta,vec2(-watering.w,watering.z)));
+         vec2 side=max(abs(q)-vec2(1.27,.52),vec2(0.));
+         float dist=min(length(side),length(q-vec2(1.45,0.))-.14);
+         float damp=1.-smoothstep(.08,1.22,dist+cluster*.7);
+         float joint=1.-smoothstep(.0,.19,dist);
+         ALBEDO*=vec3(1.)-vec3(.38,.31,.22)*damp-.31*joint;
+      }
+   }
+   // Leave the centre of the farm turning lane straw-coloured. Only
+   // level edges adjoining green pasture or standing corn grow inward.
+   if(k==19 && n.y>.98 && stamped.a<.7 && !driveway){
+      int label=int(round(stamped.a*255.));
+      int pad=label>=32?label&15:0;
+      int diagonals=label>=32?(label>>5)-1:0;
+      int tips=label<32?(label&15):((diagonals&1)*9+(diagonals>>1)*6);
+      vec2 cell=fract(center);
+      vec2 margin=min(vec2((pad&1)!=0?cell.x:2.,(pad&4)!=0?cell.y:2.),
+                      vec2((pad&2)!=0?1.-cell.x:2.,(pad&8)!=0?1.-cell.y:2.));
+      vec2 speck=floor(center*4.);
+      float chip=fract(dot(speck,vec2(.319,.713))+.113*mod(speck.x*speck.y,7.))-.5;
+      float d=min(margin.x,margin.y);
+      if(tips!=0){
+         // A full edge already covers both its corners.
+         if((tips&1)!=0 && (pad&5)==0)d=min(d,length(cell));
+         if((tips&2)!=0 && (pad&6)==0)d=min(d,length(cell-vec2(1.,0.)));
+         if((tips&4)!=0 && (pad&9)==0)d=min(d,length(cell-vec2(0.,1.)));
+         if((tips&8)!=0 && (pad&10)==0)d=min(d,length(cell-1.));
+      }
+      float fringe=1.-smoothstep(.03,.84,d+.23*chip+.022*detail);
+      if(d<1.){
+         vec3 clover=textureGrad(soil_tiles,vec3(local_uv*soil_scale,soil_alt?1.:0.),dx,dy).rgb;
+         ALBEDO=mix(ALBEDO,clover,fringe*.95);
+      }
+      if((label&16)!=0){
+         float radius=length(cell-.5);
+         float litter=1.-smoothstep(.19,.432,radius+chip*.076);
+         ALBEDO=mix(ALBEDO,ALBEDO*vec3(.73,.48,.33),litter*.86);
+         ao*=1.-.72*(1.-smoothstep(.159,.421,radius));
+      }
+   }
+   // Continue the mown strip into the first metres of Park's dry meadow.
+   // Confirm a lawn behind the current column so the open gaps stay wild.
+   if(k==2 && n.y>.98 && park_back.z>=0. && p.z>=park_back.w && p.z<park_back.w+5.
+       && p.x>=park_back.x && p.x<park_back.x+112. && !driveway){
+      vec2 lane_cell=vec2(floor(p.x)+.5,park_back.w-.5);
+      float owner=round(textureLod(survey,(lane_cell-domain.xy)/domain.zw,0.).r*255.);
+      if(owner==13. || (owner>=20. && owner<=27.)){
+         vec3 turf=textureGrad(soil_tiles,vec3(local_uv*soil_scale,soil_alt?1.:0.),dx,dy).rgb;
+         float reach=3.1+.69*sin(floor(p.x*2.)*.39)+.59*cos(floor(p.x*.5)*1.63);
+         float border=local_uv.y-park_back.w;
+         float fade=smoothstep(.4,reach,border+.34*clamp((sample_soil.g-.21)*9.,-.9,.9));
+         ALBEDO=mix(turf,ALBEDO,fade);
+      }
+   }
+#endif
+   if(cp16_cropland && farmland && n.y>.92 && !driveway && !IN_SHADOW_PASS) ALBEDO=cp16_crop_print(ALBEDO,p.xz,k,footprint);
+   if(meadow || farmland || ledged)ALBEDO*=mix(1.,ao,.79)+lip*.039;
+   if(k==15){
+      ALBEDO*=vec3(.845,.92,1.03);
+      if(slate_run>0. && abs(p.x-749.)<112. && abs(p.z+284.)<104.)
+         ALBEDO=slate_exposure(ALBEDO,p,detail,max(n.y,0.));
+   }
+   if(cp16_shingle>0 && (k==3 || k==5) && !driveway)
+      ALBEDO=cp16_strand(ALBEDO,p,n,k,detail);
+   if(cp16_quarry>0. && (k==15 || k==5))
+      ALBEDO=quarry_finish(ALBEDO,p,n,k==15,detail,lip,recess);
+#ifdef BRUSH
+#ifdef HOMESTEAD
+#ifdef QUIET_SOIL
+   if(cp16_water && cp16_tide>0 && cp16_tide!=2 && relief_active && k==15 && footprint<.26){
+      // Limit the stain to ledges adjoining actual water, including a
+      // thin wet lip on the bank. No terrain, collision or depth edits.
+      vec2 rock_p=bank_texel(p,n);
+      vec2 rock_center=floor(rock_p)+.5;
+      vec2 offset_px=rock_p-rock_center;
+      vec2 radius=.5-abs(offset_px);
+      vec2 side_x=vec2(sign(offset_px.x),0.);
+      vec2 side_z=vec2(0.,sign(offset_px.y));
+      float edge=1.;
+      vec2 uv=(rock_center-domain.xy)/domain.zw;
+      vec2 axis=radius.x<radius.y?side_x:side_z;
+      vec2 other=radius.x<radius.y?side_z:side_x;
+      float rise=0.;
+      if(min(radius.x,radius.y)<.405){
+         vec2 sample_uv=uv+axis/domain.zw;
+         vec3 toe=round(textureLod(survey,sample_uv,0.).rgb*255.);
+         edge=min(radius.x,radius.y);
+         if(toe.r!=4. && max(radius.x,radius.y)<.405){
+            sample_uv=uv+other/domain.zw;
+            toe=round(textureLod(survey,sample_uv,0.).rgb*255.);
+            edge=max(radius.x,radius.y);
+         }
+         if(toe.r!=4.)edge=1.;
+         else {
+            float surface=textureLod(relief_height,sample_uv,0.).r+max(.0,(toe.b-128.)/68.);
+            rise=smoothstep(.46,.81,p.y-surface);
+         }
+      }
+      float mark=(1.-smoothstep(.016,.30+.16*grain+.17*mottled,edge))*(1.-rise);
+      ALBEDO*=mix(vec3(1.),vec3(.71,.793,.844),mark*(1.-smoothstep(.08,.26,footprint)));
+   }
+#endif
+#endif
+#endif
+#ifdef ROOT_CHANNEL
+   if((k==5 || k==15) && n.y>.98 && stamped.a<.89){
+      // One packed survey sample. Recover slope across the 1 m cell
+      // before adding smaller clumps in the shared 16 px/m grid.
+      int code_soil=int(round(stamped.a*255.));
+      vec2 slope=vec2(float(code_soil%5),float((code_soil/5)%5))-2.;
+      vec2 chip=floor(p.xz*8.);
+      vec2 shift=(chip+.5)*.125-floor(p.xz)-.5;
+      float radius=.15*float(code_soil/25)+dot(shift,slope)/6.;
+      float clod=fract(dot(chip,vec2(.324,.735))+.17*mod(chip.x*chip.y,9.))-.5;
+      float reach=1.-smoothstep(.24,1.1,radius+.22*detail*clod);
+      vec3 humus=mix(vec3(.24,.165,.081),vec3(.145,.194,.058),smoothstep(.18,.84,reach));
+      ALBEDO=mix(ALBEDO,humus*(.78+.85*ALBEDO.g+.18*clod*detail),.86*reach);
+   }
+#endif
+   if(row_crop && n.y>.52){
+      float row=loc.b>.5?p.z:p.x;
+      float furrow=.105;
+#ifdef SEED_ROWS
+      if(k==7)furrow=.073;
+#endif
+      ALBEDO*=1.-detail*furrow*(1.-smoothstep(.08,.21,abs(fract(row)-.5)));
+   }
+#else
+   ALBEDO*=1.-recess*.19+lip*.025;
+#endif
+
+#ifdef RAW_SOIL
+   ALBEDO=sample_soil.rgb;
+#endif
+   if(k==12)ALBEDO=mix(ALBEDO,vec3(.81,.44,.063),quiet_lines.x);
+   if(k==12)ALBEDO=mix(ALBEDO,vec3(.735,.7,.54),quiet_lines.y);
+#endif
+ }
+#endif
+#ifdef RAW_SOIL
+ vec3 soil_raw=ALBEDO;
+#endif
+#ifdef HOMESTEAD
+ // Carry the shingle over the top of each exposed step. The two
+ // windings share a falloff, even along vertical cuts higher than 0.5 m.
+ if(wet_banks && (k==3 || k==5) && abs(n.y)<.12){
+    float down=n.x+n.z>0.?1.-across_panel:across_panel;
+    float cap=1.-smoothstep(.08,.18,down+.17*mottled+.09*grain);
+    float root=smoothstep(.56,1.,down+.09*grain);
+    float lip_gain=k==5?.51:.39;
+#ifdef REFINED_SOIL
+    if(cp16_shingle>=4){
+       float wet=smoothstep(-.15,.21,broad+.33*mottled);
+       lip_gain*=mix(.045,.46,wet);
+       if(cp16_shingle==5)lip_gain*=.49;
+    }
+#endif
+    ALBEDO=mix(ALBEDO,vec3(.54,.38,.19)*(.96+.34*grain+.19*mottled),cap*lip_gain);
+    ALBEDO*=1.-.35*root;
+ }
+#ifdef QUIET_SOIL
+ if(relief_active && !IN_SHADOW_PASS && k!=4){
+    vec2 relief_level=relief_read(p,n,relief_corner);
+    if(cp16_paving>0 && relief_gain.z>0. && n.y>.92 && !driveway){
+       if(k==12){
+          vec2 d=fract(p.xz)-.5;
+          vec2 uv=floor(p.xz)+.5-domain.xy;
+          float a=round(textureLod(survey,(uv+vec2(sign(d.x),0.))/domain.zw,0.).r*255.);
+          float b=round(textureLod(survey,(uv+vec2(0.,sign(d.y)))/domain.zw,0.).r*255.);
+          float curb=min(a==12.?1.:.5-abs(d.x),b==12.?1.:.5-abs(d.y));
+          ALBEDO=cp16_road(ALBEDO,p.xz,footprint,max(quiet_lines.x,quiet_lines.y),false,curb);
+       }
+#ifdef FORK_FIELD
+       if(k==13 && !replace_ground){
+          vec2 px=(floor(p.xz*16.)+.5)/16.;
+          vec4 wear=textureLod(ground_motifs,px*.125,0.)-.5;
+          vec3 sod=textureLod(soil_tiles,vec3(px*soil_scale,0.),0.).rgb;
+          float green=smoothstep(.01,.084,ALBEDO.g-ALBEDO.r);
+          float mask=1.-smoothstep(.41,.62,min(ALBEDO.g,ALBEDO.r));
+          float coat=textureLod(wash_plate,px/174.,0.).r-.5;
+          vec3 clay=ALBEDO*(1.+wear.r*.49+wear.a*.47+.31*coat);
+          vec3 pitch=mix(ALBEDO*vec3(.70,.93,.92),sod*vec3(1.35,1.07,1.11),.59);
+          pitch*=1.+.35*wear.r+.27*wear.a+.58*coat;
+          ALBEDO=mix(ALBEDO,mix(clay,pitch,green),mask*(cp16_paving==1?.57:1.));
+       }
+#endif
+    }
+    int print_kind=k;
+    bool print_ground=replace_ground;
+#ifdef REFINED_SOIL
+#ifdef FORK_FIELD
+    vec3 cp16_field_color=ALBEDO;
+#endif
+    if(cp16_border>0 && relief_gain.z>0. && n.y>.98 && !driveway && (k==19 || k==13)){
+       // The compact survey has no headland alpha mask. Share the
+       // meadow print here, without reclassifying crops, AO or banks.
+       if(k==19){
+          vec3 headland_sod=textureGrad(soil_tiles,vec3(plane*soil_scale,soil_alt?1.:0.),dx,dy).rgb;
+          headland_sod*=mix(1.,ao,.79)+lip*.039;
+          ALBEDO=cp16_headland(headland_sod,ALBEDO,center);
+          print_kind=0;
+       }else{
+#ifdef FORK_FIELD
+          if(!replace_ground && cp16_field_rim>0.){
+             ALBEDO=textureGrad(soil_tiles,vec3(plane*soil_scale,soil_alt?1.:0.),dx,dy).rgb;
+             ALBEDO*=mix(1.,ao,.79)+lip*.039;
+             print_ground=true;
+          }
+#endif
+          if(print_ground && (cp16_lawn==0 || !replace_ground || (stored!=13 && cp16_lawn!=3)) && cp16_meadow_fringe(center))print_kind=0;
+       }
+    }
+#endif
+    if(cp16_turf_ink>0 && cp16_turf_ink!=2 && print_kind<=2 && n.y>.9){
+       float blend=cp16_turf_ink==3?.75:.46;
+       if(cp16_turf_ink>=5){
+          float wild=smoothstep(.12,.93,woodland);
+          float strength=mix(cp16_turf_ink==5?.23:.35,.43,wild);
+          vec2 ratio=mix(vec2(.638,.257),vec2(.709,.314),wild);
+          ALBEDO=cp16_leaf_stock(ALBEDO,ratio,strength);
+       }else ALBEDO=cp16_leaf_stock(ALBEDO,vec2(.709,.314),blend);
+    }
+    float obscured=relief_level.x*relief_gain.x;
+    float touching=relief_level.y*relief_gain.y;
+    float occlusion=max(obscured,touching);
+    if(relief_gain.z>0. && n.y>.92 && !driveway && print_ground)
+       ALBEDO=relief_paint(ALBEDO,p.xz,print_kind,domain,footprint,relief_gain.y>0.?relief_level.y:0.);
+#ifdef REFINED_SOIL
+#ifdef FORK_FIELD
+    if(print_ground && !replace_ground)ALBEDO=mix(cp16_field_color,ALBEDO,cp16_field_rim);
+#endif
+    // Inside lot lighting pages, turf uses the receiver IDs 20..27.
+    if(cp16_lawn>0 && (stored==13 || (cp16_lawn==3 && stored>=20 && stored<=27)) && relief_gain.z>0. && n.y>.98 && !driveway && replace_ground)
+       ALBEDO=cp16_lawn_print(ALBEDO,center,footprint,touching);
+#endif
+    if(cp16_verge>0 && relief_gain.z>0. && n.y>.92 && !driveway && replace_ground)
+       ALBEDO=cp16_verge_print(ALBEDO,p.xz,k,footprint);
+#ifdef REFINED_SOIL
+    if(cp16_bank_soil>0 && relief_gain.z>0. && ledged && k!=15 && !driveway && replace_ground){
+       vec2 low_bank=vec2(0.);
+       float bank_softness=cp16_earthen_edge(ALBEDO,p,n,k,recess,lip,footprint,low_bank);
+       if(low_bank.x>0.){
+          // On the refined terrain path the old farm bounce amount is zero.
+          // Use the existing sun-facing response on short field risers only.
+          if(farmland)field_return=max(field_return,low_bank.x*relief_gain.w*(cp16_bank_light==1?.77:1.15));
+          if(cp16_bank_light>=8 && (k==0 || k==2 || k==8 || k==19)){
+             // Reflect a narrow patch of the grass top into an exposed
+             // riser. Direct sky light still follows the tree shadows.
+             float room=(1.-smoothstep(.04,.54,woodland))*low_bank.x;
+             float lift=room*(1.-smoothstep(-.18,.23,dot(n,sun_axis)));
+             float broad=cp16_bank_light==8?.56:.78;
+             NORMAL=normalize(mix(NORMAL,VIEW_MATRIX[1].xyz,broad*lift));
+             if(cp16_bank_light==9)ALBEDO*=1.+vec3(.21,.24,.16)*lift;
+          }
+          if(cp16_bank_light>1){
+             occlusion*=1.-.82*low_bank.y;
+             if(k==9 || k==10 || farmland)ALBEDO*=1.+vec3(.18,.168,.142)*low_bank.x;
+          }
+       }
+#ifdef SOD_TURN
+       if(bank_softness>0.)NORMAL=normalize(mix(NORMAL,mat3(VIEW_MATRIX)*n,bank_softness));
+#endif
+    }
+    float slope_light=1.;
+    // The broad bounce is useful on sunlit cuts under a low sun.
+    // Do not silhouette every step on a shaded hillside or a service track.
+    bool grade_face=cp16_slope==1 && (ledged || k==5 || k==9 || k==10);
+    if(cp16_slope==2 && ledged && (k==0 || k==1 || k==2 || k==8))
+        grade_face=abs(n.y)<.12 && dot(n,sun_axis)>.19;
+    if(grade_face && relief_gain.z>0. && !driveway && replace_ground)
+       slope_light=cp16_slope_paint(ALBEDO,NORMAL,mat3(VIEW_MATRIX),p,n,k,recess,lip,relief_level.x,touching,footprint);
+    else if(cp16_contours>0 && relief_gain.z>0. && ledged && !driveway && replace_ground)
+       cp16_contour(ALBEDO,NORMAL,mat3(VIEW_MATRIX),p,n,k,code,recess,lip,footprint);
+    if(cp16_silt_edge>0 && relief_gain.z>0. && (k==3 || k==5) && !driveway && replace_ground)
+       cp16_silt_bank(ALBEDO,NORMAL,mat3(VIEW_MATRIX),p,n,k,loc.b,loc.g,stamped.a,footprint,occlusion);
+#endif
+    // The last soil tile replaces the original paint. Some families
+    // already applied their AO after replacement. Increase to a target,
+    // never multiply two contact masks or cast an extra Jade shadow.
+    float paid=(meadow || farmland || ledged)?clamp((1.-ao)*.79,0.,.84):0.;
+    float missing=max(0.,occlusion-paid)/max(.16,1.-paid);
+    ALBEDO*=1.-vec3(1.,.966,.835)*missing;
+    if(relief_gain.w>0. && day>0.){
+       float flank=1.-smoothstep(.08,.82,abs(n.y));
+#ifdef REFINED_SOIL
+       flank*=slope_light;
+#endif
+       EMISSION+=ALBEDO*day*relief_gain.w*flank*vec3(.132,.165,.192)*(1.-occlusion);
+    }
+ }
+#endif
  // Reject distant receivers before evaluating both sole and ankle kernels.
  // Conservative for both feet: ankle_contact stops at 1.2 m, sole at .66 m.
  vec2 closest_boot=min(abs(p.xz-gaf_player_sole_left.xz),abs(p.xz-gaf_player_sole_right.xz));
@@ -1487,6 +2393,9 @@ void fragment(){
     }
     ALBEDO*=light;
  }
+#endif
+#ifdef HOMESTEAD
+ if(!IN_SHADOW_PASS && k!=4 && cp16_shelter_gain.x>0.)ALBEDO*=cp16_woodlight(p.xz);
 #endif
  if(k!=12 && k!=14)EMISSION+=sky_return(ALBEDO)*(k==4?.45:1.);
  // Diffuse return from neighboring grass and the bare cut beneath it.
@@ -1514,6 +2423,25 @@ void fragment(){
    float sun_share=.87*day*ground_direction_weight*smoothstep(-.07,.53,dot(n,sun_axis));
    ALBEDO*=mix(1.,world_cloud_shade(p),sun_share);
  }
+#ifdef QUIET_SOIL
+ if(relief_active && relief_show>0 && k!=4){
+    vec2 mask=relief_read(p,n,relief_corner);
+    vec3 sample_rgb=ALBEDO;
+    if(relief_show==1)sample_rgb=vec3(1.-mask.x);
+    if(relief_show==2)sample_rgb=vec3(1.-mask.y);
+    if(relief_show==4)sample_rgb=vec3(clamp((-VERTEX.z-23.)/26.,0.,1.));
+    ALBEDO=vec3(0.);
+    SPECULAR=0.;
+    EMISSION=sample_rgb;
+ }
+#endif
+#ifdef RAW_SOIL
+ if(replace_ground){
+   ALBEDO=soil_raw;
+   EMISSION=vec3(0.);
+   AO=1.;
+ }
+#endif
 #ifdef TURF_PROOF
  // Instrument only horizontal woodland turf. Calibration chip is linear
  // reflectance converted from an sRGB swatch, not an atlas or texture.
@@ -1524,6 +2452,25 @@ void fragment(){
 }
 void vertex(){
  p=(MODEL_MATRIX*vec4(VERTEX,1.)).xyz;
+#ifdef QUIET_SOIL
+ // Reduce only the casting band's reach at a half-block riser. The
+ // receiving surface, contact term and unrelated casters stay in place.
+ if(IN_SHADOW_PASS && cp16_bank_cast>0 && sun_axis.y>.04){
+    float retreat=.08;
+    if(cp16_bank_cast>=2){
+       // Sample in world units. A vertex shared by two cells must have
+       // the same height on both sides of the seam, including the skirts.
+       vec4 bed=textureLod(survey,(floor(p.xz+.001)+.5-domain.xy)/domain.zw,0.);
+       int soil=int(round(255.*bed.r));
+       bool field=(soil>=6 && soil<=8) || (soil>=16 && soil<=19);
+       if(field || soil==15)retreat=.165;
+       if(soil==4 || soil>29 || soil==3 || soil==5)retreat=.04;
+    }
+    VERTEX.y-=retreat*smoothstep(.04,.38,sun_axis.y);
+ }
+ relief_corner=0.;
+ if(relief_active && (relief_gain.x>0. || relief_show==1))relief_corner=relief_vertex(p,domain);
+#endif
 #ifdef HOMESTEAD
  across_panel=float((VERTEX_ID>>1)&1);
 #endif

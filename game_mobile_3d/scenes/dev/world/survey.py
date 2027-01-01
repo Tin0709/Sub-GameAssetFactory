@@ -556,8 +556,23 @@ if not trial:
     wash(x,z,h,mat,water,flow,x0,z0)
     from hemlock import east_bank
     east_bank(x,z,h,mat,water,x0,z0,ease)
+    from camp_track import grade as camp_grade, landing
+    camp_trail=camp_grade(x,z,h,mat,x0,z0)
+    canoe_trail=landing(x,z,h,mat,x0,z0)
+    from lookout_track import grade as lookout_grade
+    lookout=lookout_grade(x,z,h,mat,x0,z0)
+    from ledge_track import grade as ledge_grade
+    ledge=ledge_grade(x,z,h,mat,x0,z0)
     from west_pond import shore
     shore(x,z,h,mat,water,flow,x0,z0)
+    from station_pad import terrace
+    terrace(x,z,h,mat,x0,z0,ease)
+    from slate_run import excavate, HAUL
+    quarry=excavate(x,z,h,mat,water,flow,x0,z0,ease,spline)
+    routes.append(HAUL)
+    from radio_track import grade as relay_grade
+    radio_track=relay_grade(x,z,h,mat,x0,z0)
+    routes.append(radio_track)
 # A dry voxel next to a pool must reach its surface even after quantisation.
 wet=mat==4
 rim=nd.maximum_filter(np.where(wet,water,-100.),footprint=nd.generate_binary_structure(2,1))
@@ -572,6 +587,12 @@ if not trial:
     # Preserve surveyed stations so the map and the Jade replay trace the
     # same curves as the ruts. Do not draw a line across a pool by joining
     # the sparse design control points directly.
+    meta["quarry"]=quarry
+    meta["camp_trail"]=camp_trail
+    meta["canoe_trail"]=canoe_trail
+    meta["lookout_trail"]=lookout
+    meta["ledge_trail"]=ledge
+    meta["radio_track"]=radio_track
     meta["lanes"]=[]
     for path in collectors:
         points=np.vstack((spline(path)[::9],path[-1]))

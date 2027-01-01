@@ -4,7 +4,9 @@ uniform vec3 hero=vec3(0.,-900.,0.);
 #include "res://scenes/dev/architecture/creek/sightline.gdshaderinc"
 #include "walk_window.gdshaderinc"
 uniform bool follow;
+uniform int cp16_stone_view=0;
 #ifdef TREE_CROWN
+instance uniform float cp16_tip=0.;
 uniform bool low_boughs=false;
 uniform float skirt_pull=0.;
 uniform float woodcut=0.;
@@ -21,18 +23,24 @@ varying vec3 p;
 varying vec3 tint;
 varying float blade;
 varying vec3 axis;
+varying flat vec4 cp16_origin;
 
 #ifdef TREE_CROWN
 #include "stand_range.gdshaderinc"
+#include "res://scenes/dev/world/cp16/crown_light.gdshaderinc"
 #endif
 uniform sampler2D leaf_print:filter_nearest_mipmap,repeat_enable;
 void vertex(){
+ cp16_origin=vec4(MODEL_MATRIX[3].xyz,max(2.4,10.65*length(MODEL_MATRIX[1].xyz)));
  blade=UV.x;
  tint=COLOR.rgb;
 #ifdef TREE_CROWN
  stand_opening=vec2(0.);
- if(follow && !IN_SHADOW_PASS && crown_clearance>0.)
+ if(follow && cp16_window==0 && !IN_SHADOW_PASS && crown_clearance>0.)
     stand_opening=crown_window_at(MODEL_MATRIX[3].xyz,hero,6.*MODEL_MATRIX[1].y,mat3(VIEW_MATRIX));
+ // Cultivated stands provide a measured crown height per tree.
+ if(cp16_window>0 && INSTANCE_CUSTOM.w>2.)cp16_origin.w=INSTANCE_CUSTOM.w;
+ if(cp16_window>=28 && cp16_tip>0.)cp16_origin.w=cp16_tip*length(MODEL_MATRIX[1].xyz);
  // Thin the outer branches independently of the height of the stand.
  // The collision-bearing trunk is unchanged below breast height.
  if(stand_range(MODEL_MATRIX[3].xyz,MAIN_CAM_INV_VIEW_MATRIX[3].xyz)>0.)VERTEX=vec3(0.);
@@ -149,7 +157,45 @@ void vertex(){
     // Transform the prevailing wind into the rotated plant's own coordinates.
     vec3 direction=transpose(mat3(MODEL_MATRIX))*vec3(sway.x,0.,sway.y);
     VERTEX.xz+=UV.y*direction.xz;
+#ifndef TREE_CROWN
+    // Local metres above the bed, independent of the height of each fan.
+    if(blade==1.3125)UV.y=VERTEX.y*MODEL_MATRIX[1].y;
+#endif
  }
+#ifdef TREE_CROWN
+ // Retreat around the individual stem in the player view only.
+ if(cp16_window>=137 && follow && !IN_SHADOW_PASS && distance(cp16_origin.xyz,hero)<28.){
+    vec3 root_view=mat3(VIEW_MATRIX)*(cp16_origin.xyz-hero);
+    float back=-root_view.y;
+    float span=cp16_origin.w;
+    float rise=span*VIEW_MATRIX[1].y;
+    float width_m=clamp(span*.23,1.05,3.8);
+    float ahead=smoothstep(-.37,.83,back)*(1.-smoothstep(rise+.32,rise+width_m,back));
+    float crossing=1.-smoothstep(.26*width_m,width_m+1.45,abs(root_view.x));
+    float amount=ahead*crossing;
+    float ratio=clamp((back-.64)/max(rise+.32*width_m,1.),.27,1.);
+    if(cp16_window==140){
+        // Let neighbouring crowns mask the retreat. Around an isolated
+        // tree keep the silhouette attached to its full-size shadow.
+        float shelter=smoothstep(.31,.89,cp16_understory);
+        float ease=shelter*amount*(1.-ratio);
+        float leader=smoothstep(.14,1.68,VERTEX.y*MODEL_MATRIX[1].y);
+        vec3 slide=vec3(INV_VIEW_MATRIX[2].x,0.,INV_VIEW_MATRIX[2].z);
+        vec2 heading=(transpose(mat3(MODEL_MATRIX))*slide).xz/max(.01,dot(MODEL_MATRIX[0].xyz,MODEL_MATRIX[0].xyz));
+        VERTEX.xz*=1.-.36*leader*ease;
+        VERTEX.xz+=heading*VERTEX.y*MODEL_MATRIX[1].y*leader*ease*.59;
+        VERTEX.y*=1.-.56*ease;
+    }else{
+        float shift=VERTEX.y*MODEL_MATRIX[1].y*(1.-ratio)*amount;
+        vec3 bend=INV_VIEW_MATRIX[2].xyz;
+        bend.y=0.;
+        VERTEX.xz+=(transpose(mat3(MODEL_MATRIX))*bend).xz*shift*.85/max(dot(MODEL_MATRIX[0].xyz,MODEL_MATRIX[0].xyz),.01);
+        VERTEX.y*=mix(1.,ratio,.67*amount);
+        VERTEX.xz*=1.-.19*amount;
+    }
+    p=(MODEL_MATRIX*vec4(VERTEX,1.)).xyz;
+ }
+#endif
 #ifndef TREE_CROWN
  if(ranged && blade!=-.75){
     float reach=distance(MAIN_CAM_INV_VIEW_MATRIX[3].xyz,MODEL_MATRIX[3].xyz);
@@ -158,6 +204,13 @@ void vertex(){
 #endif
 }
 void fragment(){
+ float cut_grain=-1.;
+#ifdef TREE_CROWN
+ if(IN_SHADOW_PASS && cp16_sun>0. && PROJECTION_MATRIX[3][3]>.5 &&
+    (blade>1.5 || (blade<-.1 && blade>-.36))){
+    if(cp16_light_gap(p,MODEL_MATRIX[3].xyz,mat3(VIEW_MATRIX)))discard;
+ }
+#endif
  if(!IN_SHADOW_PASS){
     // Keep the near lens clear when flying through a crown. Correlate
     // coverage across all layers, so nested leaf shells fade together.
@@ -201,15 +254,45 @@ void fragment(){
        if(threshold(FRAGCOORD.xy)>smoothstep(1.48,2.65,-VERTEX.z))discard;
     }
 #endif
-    if(follow && p.y>hero.y+walk_base && length(p-hero)<35.){
+    if(follow && (p.y>hero.y+walk_base
+#ifdef TREE_CROWN
+       || (cp16_window>=28 && p.y>cp16_origin.y+.43)
+#endif
+       ) && length(p-hero)<35.){
        // A solid shelf can mask the boots. Keep its cap intact below
        // chest level instead of cutting a view into the dark stone core.
 #ifndef TREE_CROWN
-       if(blade!=-.75 || p.y>hero.y+1.28)
+       // A packed UV tag varies by a few ulps across a rasterised face.
+       // Use a band narrower than the spacing to the next tag.
+       bool ledge=cp16_stone_view>=3?abs(blade+.75)<.006:blade==-.75;
+       if(!ledge || p.y>hero.y+1.28)
 #endif
        {
-          if(behind_crown(p-hero,mat3(VIEW_MATRIX),.5*VIEWPORT_SIZE,
-              .5*VIEWPORT_SIZE.y*abs(PROJECTION_MATRIX[1].y)))discard;
+#ifndef TREE_CROWN
+          // Narrow stalks need only clear the projected body, not the
+          // wide opening reserved for solid canopies. Measure after wind.
+          if(ledge && cp16_stone_view>0){
+             // Only clear surfaces projected over the player. A broad
+             // walk opening in a solid ledge exposes its back face.
+             float radius=cp16_stone_view==2?.47:.31;
+             if(behind_plant(p-hero,mat3(VIEW_MATRIX),FRAGCOORD.xy,1.,radius))discard;
+          }else if(blade>1.30 && blade<1.33){
+             vec3 gap=VERTEX-(VIEW_MATRIX*vec4(hero,1.)).xyz;
+             vec3 spine=VIEW_MATRIX[1].xyz*1.72;
+             gap-=spine*clamp(dot(gap.xy,spine.xy)/max(.001,dot(spine.xy,spine.xy)),.04,.97);
+             float hide=smoothstep(.0,.38,gap.z)*(1.-smoothstep(.36,.83,length(gap.xy)));
+             if(hide>leaf_screen(FRAGCOORD.xy))discard;
+          }else
+#endif
+          if(behind_crown(p,hero,mat3(VIEW_MATRIX),FRAGCOORD.xy,1.,cp16_origin.xyz,cp16_origin.w,blade>=0. && blade<.5)){
+#ifdef TREE_CROWN
+              if(cp16_window>=28 && blade>=0. && blade<.5){
+                  float half_width=length(MODEL_MATRIX[0].xyz)*(blade>.1?.246:.275);
+                  cut_grain=cp16_end_grain(p,cp16_origin.xyz,INV_VIEW_MATRIX[2].xyz,.43,half_width);
+              }
+#endif
+              if(cut_grain<0.)discard;
+          }
        }
     }
  }
@@ -218,6 +301,9 @@ void fragment(){
  float tile=texture(fleck,q/32.).r-.5;
  ALBEDO=tint*(1.+.216*v+.288*tile);
 #ifndef TREE_CROWN
+ if(blade>1.30 && blade<1.33){
+    ALBEDO*=mix(vec3(.30,.46,.52),vec3(1.),smoothstep(.44,1.04,UV.y));
+ }
  if(blade>1.33 && blade<1.5){
     vec4 patch=texture(meadow,UV2);
     if(patch.a<.355)discard;
@@ -317,7 +403,11 @@ void fragment(){
  }
 #endif
 #ifdef TREE_CROWN
- if(!IN_SHADOW_PASS && clouds_enabled && field_sun.w>0.){
+ if(cut_grain>=0.){
+    NORMAL=VIEW_MATRIX[1].xyz;
+    ALBEDO=vec3(.36,.168,.065)*cut_grain;
+    EMISSION=sky_return(ALBEDO);
+ }else if(!IN_SHADOW_PASS && clouds_enabled && field_sun.w>0.){
     ALBEDO*=harvest_light(p,axis);
  }
  if(low_return>0. && blade>=0. && blade<.5 && abs(axis.y)<.75){

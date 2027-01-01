@@ -175,7 +175,7 @@ func setup(owner):
 			btn.text="Công cụ"
 			btn.add_theme_color_override("font_color",MINT)
 		tabs[key]=btn
-	var world_button=button(row,"World · 3 km²",open_world,false,"map","Khám phá The Creek  ·  CP11")
+	var world_button=button(row,"World · 3 km² · CP13+",open_world,false,"map","Khám phá The Creek  ·  CP13+")
 	world_button.add_theme_color_override("font_color",MINT)
 	button(row,"Nội thất",inspect_furniture,false,"","Kiểm tra nội thất  ·  I")
 	tray=panel(shell)
@@ -206,6 +206,9 @@ func setup(owner):
 	message.hide()
 	get_viewport().size_changed.connect(place)
 	var args=OS.get_cmdline_user_args()
+	if args.has("--cp14") and not get_tree().has_meta("cp14_consumed"):
+		get_tree().set_meta("cp14_consumed",true)
+		open_world.call_deferred("",true)
 	if args.has("--furniture"):inspect_furniture.call_deferred()
 	var explicit=Array(args).filter(func(v):return v.begins_with("--review-state="))
 	if args.has("--rural") and nav.entries().has("rural"):nav.go("rural")
@@ -222,15 +225,16 @@ func setup(owner):
 	place()
 
 const CountyHomes=preload("../world/homestead.gd")
-func open_countryside():
-	var folder=ProjectSettings.globalize_path("res://").path_join("../../GameAssetFactory-CP13/game_mobile_3d").simplify_path()
-	if not FileAccess.file_exists(folder.path_join("scenes/dev/world/cp14/layout.json")):
-		toast("Không tìm thấy The Creek CP14 trong GameAssetFactory-CP13")
-		return
-	var args=["--path",folder,"res://scenes/dev/architecture/ArchitectureLab.tscn","--","--creek","--cp14"]
-	if OS.create_process(OS.get_executable_path(),PackedStringArray(args))<0:toast("Không mở được CP14")
+func yard_title(lot):
+	return preload("../world/cp14/garden_sites.gd").family(lot)+"   ·   Sân vườn riêng"
 
-func open_world(lot_id:=""):
+func open_yard(lot):
+	remember()
+	get_tree().set_meta("architecture_yard",lot)
+	get_tree().reload_current_scene()
+
+func open_world(lot_id:="",compact:=false):
+	get_tree().set_meta("cp14",compact)
 	get_tree().set_meta("cp12_lot",lot_id)
 	if lab.street and lab.street.use_valley_sky():
 		get_tree().set_meta("cp12_clock",[lab.lighting.minutes,lab.lighting.east_west,lab.street.plan.market.aged])
@@ -312,7 +316,7 @@ func sync():
 	roof.visible=s!=null or (h!=null and not h.walking)
 	if roof.visible:
 		roof.text=("Mái tự mở" if s.covered and s.lens==3 else "Mái hiện" if s.covered else "Mái ẩn") if s else ("Mái ẩn" if h.plan else "Mái hiện")
-	level.visible=s!=null and s.home()!=null and s.home().high_field!=null and not s.review.pair
+	level.visible=nav.has_upper()
 	level.text="Tầng "+str(floor_id) if floor_id else "Chọn tầng"
 	tabs.stage.text=nav.stage()
 	tabs.dest.text=nav.entries()[id][1]
@@ -422,6 +426,12 @@ func route_input(event)->bool:
 			record(true)
 			return true
 		var typing=get_viewport().gui_get_focus_owner() is LineEdit
+		if not typing and lab.street and menu=="" and (event.keycode==KEY_G or (event.keycode==KEY_ESCAPE and not lab.street.flight_return.is_empty())):
+			if lab.street.flight_return.is_empty():viewpoint("fly")
+			else:
+				lab.street.stop_flight(event.keycode==KEY_G)
+				sync()
+			return true
 		if not typing and event.keycode==KEY_I and not event.ctrl_pressed:
 			inspect_furniture()
 			return true
@@ -480,10 +490,15 @@ func toggle(key,county:=false):
 	sheet_body.add_child(scroller)
 	rows=stack(scroller,true,4)
 	if key=="stage":
+		button(rows,"CP14   ·   Sân vườn riêng   /   %d căn"%lab.YARD_STUDIES.size(),browse_yards,false,"dest","Chọn nhà để xem riêng hoặc đến đúng lô trên map",true)
+		if nav.entries().has("cp12:SV-T"):
+			button(rows,"CP13   ·   Sycamore Valley",browse_valley,nav.current().begins_with("cp12:SV-"),"dest","Sycamore Valley Power Station",true)
+		if nav.entries().has("cp12:Mill-M"):
+			button(rows,"CP13   ·   Creek Clinic",navigate.bind("cp12:Mill-M"),nav.current()=="cp12:Mill-M","dest","Creek Community Clinic",true)
 		if nav.entries().has("cp12:Mill-0"):
 			button(rows,"CP12   ·   Công trình   /   Chờ duyệt",browse_homes,false,"dest","Chọn công trình để kiểm tra",true)
-		button(rows,"CP14   ·   A Living Countryside   /   1,08 km²",open_countryside,false,"map","Khám phá Sycamore Fork 1996",true)
-		button(rows,"CP11   ·   The Creek   /   3 km²",open_world,false,"map","Mở World Exploration",true)
+		button(rows,"CP14   ·   A Living Countryside   /   1,08 km²",open_world.bind("",true),false,"map","Khám phá Sycamore Fork 1996",true)
+		button(rows,"CP13+   ·   The Creek   /   3 km²",open_world,false,"map","Mở World Exploration",true)
 		for id in nav.presets():
 			var go_layout=id=="layout"
 			var selected=nav.stage()=={"layout":"Bố cục","town":"Mới nhất","district":"CP04","house3":"CP05","house4":"CP06","row":"CP07","house8":"CP08","farm":"CP09","rural":"CP10","alder":"CP02","finch":"CP03","item0":"Công trình"}.get(id,"Nội thất")
@@ -512,6 +527,35 @@ func editor(parent,placeholder:String,value:String):
 	parent.add_child(edit)
 	return edit
 
+func browse_valley():
+	# Keep one registered address per building. The two extra stops use
+	# the same inspector source and feedback IDs as their parent lot.
+	clear_rows()
+	label(rows,"  SYCAMORE VALLEY POWER STATION",GOLD,13)
+	for lot in Route.VALLEY:
+		var pair=stack(rows)
+		var title="Điều hành" if lot=="SV-A" else Route.VALLEY[lot]
+		button(pair,title,navigate.bind("cp12:"+lot),nav.current()=="cp12:"+lot,"",CountyHomes.recipe(lot)[0],true)
+		button(pair,"World",open_world.bind(lot),false,"map","Đến công trình cùng Jade")
+		if lot=="SV-T":
+			pair=stack(rows)
+			button(pair,"Phòng điều khiển",visit_station.bind(lot,6),false,"","Đưa Jade lên sàn 6 m",true)
+			button(pair,"World",open_world.bind("SV-C"),false,"map","Đến phòng điều khiển")
+		if lot=="SV-A":button(rows,"Nhà ăn ca",visit_station.bind(lot,4),false,"","Đến nhà ăn cùng Jade",true)
+	button(rows,"Sân công nghiệp   ·   World",open_world.bind("SV-Y"),false,"map","Khám phá toàn khu",true)
+	scroller.scroll_vertical=0
+
+func visit_station(lot,stop):
+	navigate("cp12:"+lot)
+	lab.street.next_stop(stop)
+	sync()
+
+func browse_yards():
+	toggle("dest")
+	search.text="sân vườn riêng"
+	search.select_all()
+	filter_list(search.text)
+
 func browse_homes():
 	toggle("dest",true)
 
@@ -526,9 +570,11 @@ func choose_county(scope):
 	search.caret_column=search.text.length()
 
 func fill_county_tabs():
-	var sizes={"":CountyHomes.CIVIC.size()+CountyHomes.LOTS.size()}
+	var sizes={"":0}
 	for key in Route.COUNTY_GROUPS:sizes[key]=0
 	for lot in CountyHomes.CIVIC.keys()+CountyHomes.LOTS.keys():
+		if lot=="Mill-M" and not CountyHomes.rebuilt():continue
+		sizes[""]+=1
 		sizes[Route.county_group(lot)]+=1
 	for key in sizes:
 		var title="Tất cả" if key=="" else key
@@ -562,11 +608,21 @@ func filter_list(query:String):
 	var group=""
 	var q=folded(query.strip_edges())
 	var catalog=nav.entries()
+	# These variants share an address with the unmodified Inspector sample.
+	# Only the picker needs them. Keep saved camera and feedback IDs intact.
+	var yards={}
+	for lot in lab.YARD_STUDIES:
+		yards["yard:"+lot]=["Sân vườn · Xem riêng",yard_title(lot)]
+	yards.merge(catalog)
+	catalog=yards
 	for id in catalog:
 		var row=catalog[id]
-		var lot=id.trim_prefix("cp12:")
+		var is_yard=id.begins_with("yard:")
+		var lot=id.trim_prefix("cp12:").trim_prefix("yard:")
 		var cp12=CountyHomes.LOTS.has(lot) or CountyHomes.CIVIC.has(lot)
 		var style=CountyHomes.recipe(lot)[1] if cp12 else ""
+		if is_yard:style+=" "+lot+(" Nông nghiệp" if lot=="SF-10" else " Nhà dân")
+		if Route.VALLEY.has(lot):style+=" Nhà máy điện "+CountyHomes.recipe(lot)[0]
 		if county_only and (not cp12 or (county_scope!="" and Route.county_group(lot)!=county_scope)):continue
 		if q!="":
 			var haystack=folded(row[1]+" "+row[0]+" "+style).replace("-"," ")
@@ -576,7 +632,13 @@ func filter_list(query:String):
 		if group!=row[0]:
 			group=row[0]
 			label(rows,"  "+group.to_upper(),GOLD,12).custom_minimum_size.y=26
-		if cp12:
+		if is_yard:
+			var pair=stack(rows)
+			var dest=button(pair,row[1],open_yard.bind(lot),false,"dest",lot+" · Xem nhà và sân vườn trên nền trống",true)
+			dest.clip_text=true
+			dest.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
+			button(pair,"CP14",open_world.bind(lot,true),false,"map","Đến "+lot+" cùng Jade trên map 1,08 km²")
+		elif cp12:
 			var pair=stack(rows)
 			var dest=button(pair,row[1],navigate.bind(id),id==nav.current(),"",row[1]+" · "+style+" · Xem tại Lab",true)
 			dest.clip_text=true
@@ -588,10 +650,14 @@ func filter_list(query:String):
 	scroller.scroll_vertical=0
 
 func fit_results():
+	if not is_inside_tree() or menu!="dest":return
 	await get_tree().process_frame
-	if menu=="dest":sheet.size.y=minf(478.,rows.get_combined_minimum_size().y+(144. if county_only else 66.))
+	if is_inside_tree() and menu=="dest":sheet.size.y=minf(478.,rows.get_combined_minimum_size().y+(144. if county_only else 66.))
 
 func open_first(_q):
+	if first_match.begins_with("yard:"):
+		open_yard(first_match.trim_prefix("yard:"))
+		return
 	if first_match!="":navigate(first_match)
 
 func navigate(id):
@@ -605,6 +671,7 @@ func navigate(id):
 func viewpoint(id):
 	close()
 	nav.orient(id)
+	if id=="fly":toast(lab.street.lab_flight.HINT)
 	sync()
 
 func open_section(key):
@@ -753,7 +820,8 @@ func contents(box):
 				choice(box,"Ẩn mái" if s.covered else "Hiện lại mái","roof")
 				if s.home() and not s.review.pair:
 					choice(box,"Mặt bằng tầng 1","level0",nav.floor_number()==1)
-					if s.home().high_field:choice(box,"Mặt bằng tầng 2","level1",nav.floor_number()==2)
+					if nav.has_upper():
+						choice(box,"Sàn điều khiển  ·  6 m" if nav.current()=="cp12:SV-T" else "Mặt bằng tầng 2","level1",nav.floor_number()==2)
 				if m:
 					label(box,"Chuyển tiếp khi đi cùng Jade",GOLD)
 					options(box,["A   Tan theo hạt","B   Mở theo vùng","C   Viền mềm"],"reveal",m.cover.mode)
@@ -786,6 +854,9 @@ func contents(box):
 		"debug":
 			var camera=get_viewport().get_camera_3d()
 			label(box,"Camera   "+str(camera.global_position.snapped(Vector3.ONE*.01)),GOLD,14,true)
+			if s and s.home() is CountyHomes:
+				var sample=s.home()
+				label(box,"%s   ·   %.1f × %.1f m\n%d điểm đến   ·   %d góc chụp\n%d mục nội thất   ·   %d va chạm"%[sample.address,2.*sample.width,2.*sample.depth,sample.stops.size(),sample.shots.size(),sample.furniture_rows.size(),sample.solid.get_child_count()],MUTED,14,true)
 			if s or h:
 				button(box,"Khung va chạm gần tâm",debug_toggle,debug_shapes,"","Hiển thị khối hộp va chạm trong bán kính 16 m",true)
 				var actor=s.player if s else h.player

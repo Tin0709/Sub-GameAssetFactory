@@ -78,7 +78,7 @@ func select(r,close_up=true):
 	active=r
 	eye_view=false
 	component=""
-	s.residential=s.plan.homes.find(r.b)
+	s.residential=-1 if r.place in ["finch","alder"] else s.plan.homes.find(r.b)
 	s.at_finch=r.place=="finch"
 	s.review.pair=false
 	s.review.shot=-1
@@ -170,7 +170,7 @@ func context_camera():
 	if eye_view:
 		var r=active
 		var reach={"creek.bed":2.63,"creek.chest":1.05,"creek.computer":1.14,"creek.wc":1.23}.get(r.id,1.25)
-		var pos=r.b.to_global(r.center+r.frame.basis.orthonormalized()*Basis(Vector3.UP,facing(r))*Vector3(.08,1.58-r.center.y+3.2*(r.floor-1),reach))
+		var pos=r.b.to_global(r.center+r.frame.basis.orthonormalized()*Basis(Vector3.UP,facing(r))*Vector3(.08,1.58-r.center.y+catalog.level_anchor(r.place,r.floor).y,reach))
 		var approach_eye=approach(r)
 		if approach_eye!=null:pos=r.b.to_global(approach_eye)
 		var aim=Transform3D(Basis.IDENTITY,pos).looking_at(point,Vector3.UP)
@@ -180,7 +180,9 @@ func context_camera():
 		s.pitch=-aim.basis.get_euler().x
 		s.zoom=clampf(extent/(active.bounds.size.length()*2.35),.45,1.32)
 	s.frame_view()
-	if cut_front and not eye_view:s.view.near=175.-maxf(.44,active.bounds.size.length()*.58)
+	if cut_front and not eye_view:
+		var reach=s.view.position.distance_to(point) if s.plan.campus_pad else 175.
+		s.view.near=maxf(.08,reach-maxf(.44,active.bounds.size.length()*.58))
 
 func material(src,style):
 	var mat=src.duplicate()

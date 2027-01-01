@@ -1,5 +1,9 @@
 shader_type spatial;
+#ifdef CP14_EDGE
+render_mode cull_disabled,world_vertex_coords;
+#else
 render_mode cull_disabled,world_vertex_coords,specular_disabled;
+#endif
 uniform sampler2D ink:filter_nearest_mipmap,repeat_enable;
 uniform sampler2D haze_field:filter_linear_mipmap,repeat_enable;
 uniform sampler2DArray relief:filter_nearest_mipmap,repeat_enable;
@@ -26,6 +30,15 @@ uniform float day;
 uniform vec4 border_sun=vec4(0.);
 uniform float low_sun;
 uniform float water_clock=-1.;
+#ifdef CP14_EDGE
+uniform vec4 edge_profiles[4];
+uniform vec4 flow_codes;
+#ifdef CP14_SOIL
+uniform sampler2DArray soil_tiles:source_color,filter_nearest_mipmap,repeat_enable;
+uniform float soil_scale=1.;
+uniform bool soil_alt=false;
+#endif
+#endif
 #include "res://scenes/dev/world/night_return.gdshaderinc"
 float tex(vec2 q){return texture(ink,q/128.).r-.5;}
 #define HOMESTEAD
@@ -48,7 +61,17 @@ void fragment(){
  float side=round(UV.y);
  vec2 p=loc.xz;
  float t=side<1.5?p.y:p.x;
+#ifdef CP14_EDGE
+ vec4 route=edge_profiles[int(side)];
+ float lane=abs(t-route.x);
+ float margin=route.w;
+ vec3 wave_face=vec3(0.,1.,0.);
+ ROUGHNESS=1.;
+ SPECULAR=0.;
+#else
  float lane=abs(t-(side<1.5?24.:(side<2.5?-46.:37.)));
+ float margin=side<1.5?6.5:6.;
+#endif
  float brook=abs(UV2.x);
  vec3 fold=texture(ink,p/716.).rgb-.5;
  float moss=texture(ink,p/64.).r-.5;
@@ -65,6 +88,9 @@ void fragment(){
  float gravel=texture(ink,pixel/81.).r-.5;
  float bankline=1.-smoothstep(8.2,9.7,brook+.87*moss+.7*fold.r);
  float shallows=brook+.64*gravel+.66*fold.r;
+#ifdef CP14_EDGE
+ bankline=1.-smoothstep(margin+1.7,margin+3.2,brook+.87*moss+.7*fold.r);
+#endif
  vec3 close_leaf=vec3(.032,.181,.035)*(1.+moss*.67+patch*.5+trees*.44);
  vec3 rust=vec3(.308,.116,.045)*(1.+gravel*.41);
  float fern=smoothstep(.23,.52,brush*.84+patch*.59+.41*fold.r);
@@ -75,7 +101,11 @@ void fragment(){
  ALBEDO*=1.+.21*smoothstep(0.,1.,UV2.y)*(1.-distance_fade);
  vec3 gravel_tone=mix(vec3(.137,.058,.032),vec3(.262,.187,.11),smoothstep(-.18,.43,gravel+.44*moss));
  ALBEDO=mix(ALBEDO,gravel_tone,bankline);
+#ifdef CP14_EDGE
+ bool road=lane<route.y+1.;
+#else
  bool road=paved && lane<(side<1.5?6.:5.);
+#endif
  float local=printed ? 1.-smoothstep(48.,185.,d) : 0.;
  if(road || local>0.){
 
@@ -87,7 +117,6 @@ void fragment(){
    float broad=texture(wash_plate,(center+vec2(.42*mottled,.35*grain))*(.55/128.)).r-.5;
    float patchwork=texture(wash_plate,(center+vec2(broad,mottled)*.71)*(.104/128.)).r-.5;
    float variation=grain*.112+mottled*.132+broad*.115+patchwork*.135;
-   float margin=side<1.5?6.5:6.;
    float bottom=brook-margin+(shallows-brook)*smoothstep(52.,155.,d);
    bool turf=!road && bottom>0.;
    float sheet=turf?float(textureSize(relief,0).z-1):0.;
@@ -107,30 +136,70 @@ void fragment(){
       variation=grain*.027+mottled*.073+broad*.091+patchwork*.112;
    }else if(!road){
       // Match the bearing and depth shelves of the two surveyed mouths.
+#ifdef CP14_EDGE
+      float code=flow_codes[int(side)];
+#else
       float code=side<1.5?(UV2.x<3.5?41.:40.):(UV2.x<3.?54.:53.);
+#endif
       float bearing=(code-1.)*(6.2831853/62.)-3.141593;
       vec2 drift=vec2(cos(bearing),sin(bearing))*.89;
       float ripple=.88*moving_water(water_clock>=0.?water_clock:TIME,p,drift);
       // Read the last depth profile at the matching cross-stream location.
       // Remap in the direction of the bend instead of stretching the survey.
+#ifdef CP14_EDGE
+      vec2 tail=vec2(route.z+UV2.x,domain.y+(side<2.5?.5:domain.w-.5));
+#else
       vec2 tail=side<1.5?vec2(domain.x,UV2.x-258.5):vec2(UV2.x+828.,domain.y+domain.w);
+#endif
       vec2 uv=((floor(tail*16.)+.5)/16.+vec2(mottled,grain)*.157-domain.xy)/domain.zw;
       float bed=clamp(textureLod(depth_wash,uv,0.).b,.56,.917);
       float shallow=1.-smoothstep(.558,.935,bed+.033*plate.g+.021*tex(p*.5));
       shallow=mix(shallow,smoothstep(-4.2,.31,bottom-.33*plate.g+.18*grain),smoothstep(1.,14.,d));
+#ifdef CP14_EDGE
+      vec3 eye=normalize(PROJECTION_MATRIX[3].w>.5?INV_VIEW_MATRIX[2].xyz:CAMERA_POSITION_WORLD-loc);
+#else
       vec3 eye=normalize(CAMERA_POSITION_WORLD-loc);
-      dye=bed_color(1.-abs(eye.y),ripple,shallow,mottled,grain,detail,marks16);
+#endif
+      float path_depth=mix(max(.35,(bed*255.-128.)/68.-.05),mix(2.25,.45,shallow),smoothstep(1.,14.,d));
+      dye=clear_reach?reach_bed(1.-abs(eye.y),path_depth,ripple,mottled,detail):
+         bed_color(1.-abs(eye.y),ripple,shallow,mottled,grain,detail,marks16);
       float foam=smoothstep(.28,.46,ripple)*(.12+.21*shallow);
+      if(clear_reach)foam*=.19;
+#ifdef CP14_EDGE
+      // Keep the broken glints, not just the ripple phase, across the seam.
+      if(plunge_water)foam+=.18*smoothstep(.31,.48,ripple+.28*mottled)*smoothstep(.0,.29,grain);
+      ROUGHNESS=.51+.08*shallow+(quiet_water?.056*shallow:0.);
+      SPECULAR=(.205-.114*stream_mist)*(1.-(wave_angle>0.?.35:0.)*low_sun)*(1.-.65*pool_night);
+#endif
       dye=mix(dye,vec3(.826,.862,.765),foam);
       if(sky_sheen){
          vec3 ray=eye*vec3(-1.,1.,-1.);
          float rake=1.-clamp(ray.y,0.,1.);
          ray.xz+=vec2(ripple,tex(p*.5))*.082;
          ray.y+=.129*ripple+.04*grain;
+         float fresnel=rake*rake*rake;
+#ifdef CP14_EDGE
+         if(wave_angle>0.){
+            vec2 sweep=center*vec2(1.8,6.7)+(water_clock>=0.?water_clock:TIME)*(128./3600.)*vec2(5.,-29.);
+            vec2 wave=textureLod(wash_plate,sweep/128.,0.).rg-.5;
+            float visibility=1.-smoothstep(.10,.54,length(fwidth(p)));
+            vec2 slope=wave_angle*visibility*(1.-foam)*(vec2(.41,1.)*wave.gr+.29*vec2(mottled,ripple));
+            wave_face=normalize(vec3(slope.x,1.,slope.y));
+            float crest=dot(ray.xz,slope);
+            ray.y+=crest*.5-low_sun*(.068*ripple+.029*grain);
+            fresnel=clamp(fresnel*(1.+crest*2.85),.0,1.);
+         }
+#endif
          float sky=mix(open_sky(ray,loc),smoothstep(-.085,.09,ray.y-.09),smoothstep(2.,26.,d));
-         EMISSION=local*river_light(ray,sky,rake*rake*rake,foam,shallow,dye);
+         EMISSION=local*river_light(ray,sky,fresnel,foam,shallow,dye);
       }
       variation=grain*.029+ripple*.135+tex(p*.097)*.15;
+      if(clear_reach)variation*=.36;
+#ifdef CP14_EDGE
+   }else{
+      dye=lane<route.y?vec3(.384,.415,.454):vec3(.63,.60,.54);
+      variation*=.38;
+#else
    }else if(lane<4.){
       county_surface(loc,1.,grain,broad,mottled,patchwork,detail,marks16,plate,dye,variation);
    }else{
@@ -141,8 +210,43 @@ void fragment(){
       float rock=detail*smoothstep(.014,.082,abs(marks16.g)+abs(marks16.a)*.58);
       dye=mix(vec3(.543,.485,.403)+plate.g*.2,shell,rock*min(1.,.31+.66*bed+.21*pocket));
       variation*=1.-.51*detail;
+#endif
    }
    vec3 surface=pow(max(vec3(.02),dye*(1.+variation)),vec3(2.2));
+#ifdef CP14_EDGE
+   if(road){
+      // Match the two striping profiles in cp14/mill_road.gd.
+#ifdef CP14_SOIL
+      surface=texture(soil_tiles,vec3(p*soil_scale,lane<route.y?8.:7.)).rgb;
+#endif
+      float footprint=max(.0001,fwidth(t));
+      float edge=footprint*.5;
+      vec2 offset=abs(vec2(lane-.147,lane-(side<1.5?3.206:2.79)));
+      vec2 width=vec2(.0555,.0545);
+      vec2 lines=clamp((min(offset+edge,width)-max(offset-edge,-width))/footprint,0.,1.);
+      surface=mix(surface,vec3(.73,.434,.063),lines.x);
+      surface=mix(surface,vec3(.768,.73,.63),lines.y);
+   }
+#ifdef CP14_SOIL
+   // Read only the categorical last cell. Keep world-space pixels and fade
+   // into the broad background palette before narrow clearings become stripes.
+   if(turf && d<14.){
+      vec2 sample_at=p;
+      if(margin>0.)sample_at.x=route.z+UV2.x;
+      vec2 cell=clamp(floor(sample_at-domain.xy),vec2(0.),domain.zw-1.);
+      int k=int(round(texelFetch(depth_wash,ivec2(cell),0).r*255.));
+      float tile=soil_alt?1.:0.;
+      if(k==1)tile=4.;
+      if(k==2)tile=12.;
+      if(k==3)tile=11.;
+      if(k==5)tile=10.;
+      if(k==15)tile=6.;
+      vec3 rim=texture(soil_tiles,vec3(p*soil_scale,tile)).rgb;
+      if(k==15)rim*=vec3(.845,.92,1.03);
+      surface=mix(rim,surface,smoothstep(.7,14.,d*(1.+.45*patchwork+.24*mottled)));
+   }
+#endif
+#endif
    ALBEDO=mix(ALBEDO,surface,road?1.:local);
    if(!road)EMISSION+=sky_return(surface)*local*(turf?1.:.45);
  }else if(!paved && lane<5.7){
@@ -154,6 +258,9 @@ void fragment(){
    }
    ALBEDO*=1.+moss*.56;
  }
+#ifdef CP14_EDGE
+ shallows+=6.3-margin;
+#endif
  if(shallows<6.3 && local<1.){
    float shallow=smoothstep(3.71,6.11,shallows);
    float rake=1.-abs(normalize(CAMERA_POSITION_WORLD-loc).y);
@@ -163,7 +270,11 @@ void fragment(){
    dye=mix(dye,vec3(.48,.42,.293)+gravel*.35,shallow*(.55-.36*sheen));
    ALBEDO=mix(ALBEDO,pow(dye*(1.+moss*.17+fold.r*.16),vec3(2.2)),1.-local);
  }
+#ifdef CP14_EDGE
+ vec3 face=(road || printed)?wave_face:vec3(.03,1.,.05);
+#else
  vec3 face=(road || printed)?vec3(0.,1.,0.):vec3(.03,1.,.05);
+#endif
  vec3 grad=cross(dFdx(loc),dFdy(loc));
  if(printed && d<6. && abs(grad.y)<.51*length(grad)){
     // Project upright cuts into the same 16 px/m earth and shale print.
@@ -192,5 +303,7 @@ void fragment(){
     float direct=border_sun.w*smoothstep(-.07,.53,dot(face,border_sun.xyz));
     ALBEDO*=mix(1.,world_cloud_shade(loc),direct*local);
  }
+#ifndef CP14_EDGE
  ROUGHNESS=1.;
+#endif
 }

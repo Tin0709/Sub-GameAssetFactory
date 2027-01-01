@@ -131,7 +131,10 @@ def audit(stem):
         still=(surface==4)&(atlas[:,:,1]==0)
         running=(surface==4)&~still
         ponds,n_ponds=label(still)
-        assert n_ponds==5 and label(running)[1]==1
+        assert n_ponds==6 and label(running)[1]==1
+        pit=ponds[-280-z0,752-x0]
+        assert pit and np.count_nonzero(ponds==pit)==info["quarry"]["pond"]
+        assert np.allclose(water[ponds==pit],-1.5)
         high=ponds[-511-z0,-383-x0]
         assert high and 600<np.count_nonzero(ponds==high)<1100
         assert np.allclose(water[ponds==high],43.5)
@@ -213,6 +216,50 @@ def audit(stem):
         for bx,bz in [(-535,65),(-432,65),(234,297)]:
             cut=np.s_[bz-z0-5:bz-z0+5,bx-x0-6:bx-x0+6]
             assert (surface[cut]==13).all() and np.max(abs(heights[cut]))<.01
+        # A JSON-only rebuild can leave a playable but obsolete meadow.
+        for cx,cz in [(812,510),(857,469)]:
+            box=surface[cz-z0-14:cz-z0+14,cx-x0-14:cx-x0+14]
+            assert 13 not in box,"Camp lawns need a plot_contact page"
+        assert (heights[502-z0:519-z0,806-x0:822-x0]==9.5).all()
+        assert (heights[463-z0:476-z0,853-x0:862-x0]==6.).all()
+        for col in range(821,837):
+            assert (surface[507-z0:514-z0,col-x0]==9).sum()>=2,("Hickory path",col)
+        for cx,cz,y,lo,hi,rows in [(857,452,4.5,843,855,3),(826,469,5.5,829,841,2)]:
+            assert (heights[cz-z0-5:cz-z0+6,cx-x0-4:cx-x0+5]==y).all()
+            lane=np.s_[cz-z0+2-rows:cz-z0+2,lo-x0:hi-x0]
+            assert (surface[lane]==9).all() and (heights[lane]==y).all()
+        assert (heights[485-z0:494-z0,844-x0:857-x0]==8.5).all()
+        assert 13 not in surface[475-z0:503-z0,836-x0:864-x0]
+        assert ((surface[488-z0:492-z0,829-x0:845-x0]==9).sum(axis=0)>=2).all()
+        assert ((surface[493-z0:503-z0,848-x0:852-x0]==9).sum(axis=1)>=2).all()
+        assert (heights[-513-z0:-494-z0,-584-x0:-573-x0]==55.5).all()
+        drive=np.array(info["radio_track"])
+        assert (heights[447-z0:473-z0,-832-x0:-800-x0]==47.).all()
+        assert np.linalg.norm(drive-[-616.5,400.5],axis=1).min()>7.
+        tangent=np.gradient(drive,axis=0)
+        tangent/=np.linalg.norm(tangent,axis=1)[:,None]
+        for lateral in [-1.7,-.9,0.,.9,1.7]:
+            px,pz=np.floor(drive+tangent[:,::-1]*[lateral,-lateral]-[x0,z0]).astype(int).T
+            assert abs(np.diff(heights[pz,px])).max()<=.5
+            if abs(lateral)<1.:assert np.isin(surface[pz,px],[9,10]).all()
+        print("Relay wheel tracks and shoulders",len(drive),"stations")
+        path=np.array(info["lookout_trail"])
+        px,pz=np.floor(path-[x0,z0]).astype(int).T
+        assert np.all(surface[pz,px]==9) and np.max(abs(np.diff(heights[pz,px])))<=.5
+        route=np.array(info["canoe_trail"])
+        ux,uz=np.floor(route-[x0,z0]).astype(int).T
+        assert (surface[uz,ux]==9).all()
+        assert np.max(abs(np.diff(heights[uz,ux])))<=.5
+        assert (heights[454-z0:457-z0,704-x0:706-x0]==-3.).all()
+        assert (surface[456-z0:458-z0,698-x0:703-x0]==4).all()
+        # The mooring follows the surface, not the uneven stream bed.
+        mooring=np.s_[456-z0:458-z0,698-x0:703-x0]
+        level=heights[mooring]+(atlas[mooring][:,:,2].astype(int)-128)/68.
+        assert np.max(abs(level+4.05))<.016,level
+        service=surface[499-z0:511-z0,804-x0:807-x0]
+        assert ((service==9).sum(axis=1)>=2).all()
+        assert (surface[509-z0:512-z0,820-x0:825-x0]==9).all()
+        print("Hickory to creek",round(np.linalg.norm(np.diff(route,axis=0),axis=1).sum(),2),"m")
         # Follow the through lane at Price, including the old shed footprint.
         for ix in range(225,244):
             iz=round(311-.45*(ix-234))

@@ -87,7 +87,7 @@ func check_banks(woods):
 
 # Compare the placement stream and packed transforms independently of
 # renderer timings. Replay the same itinerary in uninterrupted and sliced jobs.
-func cover_timing(woods):
+func cover_timing(woods,baseline:Dictionary={}):
 	var errors=0
 	var zones={"pasture":Vector2i(300,400),"woods":Vector2i(-550,-550),
 		"farm":Vector2i(50,0),"creek":Vector2i(200,-200)}
@@ -108,7 +108,11 @@ func cover_timing(woods):
 						var cost=Time.get_ticks_usec()-tick
 						total+=cost
 						if span==5:parts.append(cost)
-					if span==50:fixture[key]=hash(state)
+					if span==50:
+						fixture[key]=hash(state)
+						if baseline.has(key):
+							if baseline[key]!=state:errors+=1
+						else:baseline[key]=state
 					else:
 						times.append(total)
 						if fixture[key]!=hash(state):errors+=1
@@ -262,6 +266,16 @@ func run():
 	var woods=valley.flora
 	var failed=0
 	if "imprints" in OS.get_cmdline_user_args():failed+=check_imprints(valley)
+	if "row_pair" in OS.get_cmdline_user_args():
+		var original=woods.viewer.reuse_row
+		var baseline={}
+		for enabled in [false,true,true,false]:
+			woods.viewer.reuse_row=enabled
+			print("GROW reuse ",enabled)
+			failed+=cover_timing(woods,baseline)
+		woods.viewer.reuse_row=original
+		quit(int(failed!=0))
+		return
 	if "sow" in OS.get_cmdline_user_args():failed+=cover_timing(woods)
 	var data=valley.land.duplicate()
 	var count=valley.place_roots(data)

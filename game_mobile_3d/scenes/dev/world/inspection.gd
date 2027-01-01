@@ -114,10 +114,123 @@ func wild_view(w,key):
 	var y=w.valley.ground(v[0],v[1])
 	return [v[0],y+v[4],v[1],v[2],y+v[5],v[3]]
 
+const SCOUT={
+	"spur_gaze":[-684.65,329.18,-553.,298.,16.],
+	"spur_stop":[-684.8,335.4,-685.,330.2,19.],
+	"spur_scope":[-685.4,331.5,-683.8,329.,21.],
+	"spur_seat":[-684.3,331.2,-687.,332.1,18.],
+	"spur_valley":[-683.2,329.,-461.,217.,27.],
+	"spur_curve":[-645.3,375.3,-660.,348.,24.],
+	"spur_bend":[-667.6,342.6,-685.,337.,28.],
+	"spur_view":[-686.3,337.3,-631.,310.,28.],
+	"spur_grade":[-707.6,369.2,-713.,392.,22.],
+	"spur_return":[-715.3,408.4,-675.,394.,28.],
+	"spur_upper":[-720.1,427.7,-746.,447.,26.],
+	"spur_high":[-752.2,449.9,-806.,468.,32.],
+	"gap_pump":[-611.5,400.5,-623.,400.,19.],
+	"gap_start":[-611.5,390.5,-623.,390.,19.],
+	"gap_ridge":[-745.,453.,-823.,456.,44.],
+	"gap_entry":[-792.,468.5,-810.,458.,26.],
+	"gap_house":[-807.,466.,-809.,458.,18.],
+	"gap_mast":[-816.,469.,-823.,456.,21.],
+	"patrol_tools":[-455.,-477.5,-456.5,-480.5,20.],
+	"patrol_fork":[-374.,-493.,-384.,-494.,24.],
+	"patrol_bank":[-389.,-492.,-395.,-483.,25.],
+	"patrol_cache":[-451.,-479.,-461.,-477.,24.],
+	"patrol_return":[-468.,-477.,-456.,-477.,24.],
+	"patrol_turn":[-494.,-468.5,-508.,-469.,27.],
+	"watch_base":[-579.5,-486.5,-578.5,-505.5,35.],
+	"watch_side":[-564.5,-495.,-578.5,-505.5,34.],
+	"watch_rise":[-551.,-483.,-578.5,-507.5,46.],
+	"watch_ridge":[-588.5,-517.,-578.5,-507.5,36.],
+	"fork_wash":[842.5,461.5,841.,469.,20.],
+	"fork_fire":[834.5,501.5,836.,508.,20.],
+	"fork_deck":[824.,505.,822.,498.,22.],
+	"fork_hill":[752.,476.,744.,474.,22.],
+	"boat_line":[705.5,460.5,700.5,457.4,17.],
+	"boat_turn":[738.5,470.5,707.,455.,27.],
+	"aid_gate":[845.5,445.5,857.5,452.5,28.],
+	"aid_front":[845.5,452.5,857.5,452.5,21.],
+	"wash_front":[838.5,469.5,826.5,469.5,22.],
+	"wash_turn":[835.5,475.,826.5,469.5,27.],
+	"craft_front":[850.5,501.,850.5,489.5,24.],
+	"craft_side":[840.5,496.5,850.5,489.5,26.],
+	"craft_rear":[855.5,479.5,850.5,489.5,23.],
+	"craft_turn":[834.5,490.5,850.5,489.5,26.],
+	"boat_bank":[708.5,457.5,697.,455.5,22.],
+	"boat_down":[699.,448.,697.,455.5,26.],
+	"boat_bluff":[726.,453.,692.,456.,33.],
+	"boat_gate":[822.5,505.5,810.,498.,27.],
+	"supper_front":[826.5,510.5,812.5,510.5,27.],
+	"supper_side":[823.5,497.5,812.5,510.5,28.],
+	"supper_back":[796.5,505.5,812.5,510.5,26.],
+	"supper_fire":[837.5,509.5,812.5,510.5,26.],
+	"lodge_front":[845.5,469.5,857.5,469.5,23.],
+	"lodge_side":[849.5,459.5,857.5,469.5,22.],
+	"lodge_back":[872.5,471.5,857.5,469.5,23.],
+	"lodge_trail":[841.5,467.5,857.5,469.5,21.],
+	"pine_arrival":[836.5,429.5,845.5,442.5,18.],
+	"pine_gate":[845.5,435.5,845.5,442.5,24.],
+	"pine_path":[842.5,458.5,840.5,472.5,22.],
+	"pine_ring":[837.5,503.5,841.5,510.5,24.],
+	"pine_supper":[847.5,506.5,841.5,510.5,19.],
+	"pine_table":[848.,498.5,851.,502.,21.],
+	"camp_ford":[704.,424.,677.,409.,52.],
+	"camp_bank":[711.,455.,694.,465.,77.],
+	"camp_glade":[758.,463.,699.,439.,63.],
+	"camp_tail":[738.,559.,803.,581.,52.],
+	"camp_pines":[-383.,-546.,-383.,-510.,52.],
+	"camp_inlet":[-369.,-490.,-383.,-510.,51.],
+	"camp_terrace":[839.,511.,789.,455.,55.],
+	"camp_entry":[840.,431.,845.,500.,56.],
+	"camp_oxbow":[426.,329.,392.,336.,52.],
+	"willow_pump":[-611.,393.,-616.5,400.5,22.],
+	"willow_tank":[-611.,406.,-615.,403.5,18.],
+	"willow_bees":[-590.,579.,-599.,581.5,19.],
+	"willow_honey":[-595.,584.,-599.,581.5,17.],
+	"willow_bend":[-587.,321.,-600.,339.,24.],
+	"willow_crest":[-611.,388.,-618.,400.,29.],
+	"willow_gate":[-610.,419.,-618.,406.,26.],
+	"willow_south":[-589.,577.,-580.,588.,26.],
+	"willow_fork":[-606.,696.,-619.,702.,26.],
+	"parts_front":[717.5,-176.5,711.5,-164.5,19.],
+	"parts_lane":[698.,-174.,711.,-165.,25.],
+	"parts_rear":[707.5,-151.,711.,-164.,22.],
+	"parts_bay":[711.5,-171.5,711.5,-164.5,22.],
+	"scale_house":[678.,-184.5,671.5,-184.5,27.],
+	"scale_front":[687.,-174.,672.,-184.5,20.],
+	"scale_back":[661.,-191.,671.,-184.,22.],
+	"scale_arm":[705.5,-170.5,709.,-180.,23.],
+	"scale_deck":[682.5,-172.5,681.5,-185.,27.],
+	"scale_mouth":[697.5,-168.5,707.,-189.,25.],
+	"scale_tracks":[707.5,-173.5,710.,-180.,23.],
+	"scale_spoil":[714.5,-186.5,719.,-193.,24.],
+	"scale_relief":[688.5,-176.5,686.,-182.,24.],
+	"slate_slip":[720.5,-331.5,728.,-323.,27.],
+	"slate_belt":[707.5,-184.5,712.,-193.,30.],
+	"slate_look":[849.5,-308.5,750.,-283.,49.],
+	"slate_entry":[743.5,15.5,744.,8.,30.],
+	"slate_rim":[828.5,-308.5,750.,-283.,49.],
+	"slate_dock":[712.5,-338.5,780.,-276.,59.],
+	"slate_yard":[697.5,-188.5,746.,-295.,32.],
+	"slate_shore":[700.5,-286.5,786.,-273.,74.],
+	"east_cut":[681.5,-257.5,801.,-301.,108.],
+	"east_gate":[751.5,19.5,746.,-125.,73.],
+	"east_bluff":[897.5,-326.5,774.,-283.,68.],
+	"north_fold":[223.5,-459.5,360.,-565.,90.],
+	"willow_gap":[-658.5,489.5,-751.,457.,105.],
+	"south_run":[374.5,542.5,512.,551.,78.],
+	"west_run":[-669.5,-369.5,-719.,-488.,99.]}
 const GRAIN={
+	"maize_flight":[168,142,250,142,19.,.9],"maize_rise":[310,62,321,-14,55.,1.],
+	"maize_side":[436.46,-306.5,428.,-303.,1.64,1.2],
+	"maize_top":[410,-303,398,-281,35.,1.],
 	"corn":[383,10,382,-24,1.68,1.28],"tassel":[380,-5,380,-8,1.84,1.5],
 	"end":[317,19,388,-8,5.62,1.9],"long":[346,52,422,-16,25.,1.1],
 	"stands":[202,106,208,178,2.18,1.15],"cobs":[202,151,212,149,1.24,1.43],
+	"harvest_view":[258,54,266,-16,39.,1.],
+	"grain_lane":[281,5,256,-8,7.,.8],
+	"grain_flight":[254,29,259,-23,69.,1.],
 	"wheat":[266,13,268,-16,1.63,1.16],"head":[260,-5,259,-8,1.01,.65],
 	"oakes":[-157,458,-265,409,7.63,2.8],"hyde":[-516,99,-563,147,3.14,1.9],
 	"willow":[-538,465,-474,448,4.3,1.48],"rolls":[177.84,462.07,180.5,463.5,1.56,.68]}
@@ -185,6 +298,296 @@ func pose(w,entry):
 	w.street.pitch=-asin(diff.normalized().y)
 	w.valley.refresh(w.fly,true)
 const MILL_BLOCK={
+	"hp_close":[272.4,1.61,71.6,274.4,.76,73.95],
+	"hp_from":[275.5,2.14,68.5,274.4,.71,73.95],
+	"hp_return":[279.2,1.7,77.3,274.4,.45,73.95],
+	"hp_jade":[273.,0.,72.5],
+	"hp_hose":[277.,.25,79.5,274.8,.45,74.5],
+	"hp_top":[269.,10.,68.,274.5,0.,74.5],
+	"hp_service":[275.8,0.,73.1],
+	"hp_side":[269.,1.81,75.,274.5,.58,74.],
+	"hp_air":[248.,35.,57.,281.,0.,89.],
+	"hp_gate":[266.,0.,75.],
+	"hp_bank":[268.,2.3,74.,280.,-.6,85.],
+	"hp_road":[261.,2.,30.,279.,.8,79.],
+	"hp_sw":[258.,3.,98.,279.,1.,86.],
+	"flint_near":[438.5,0.,-500.5],
+	"flint_west":[440.,0.,-501.],
+	"flint_east":[425.45,0.,-519.5],
+	"flint_low":[415.,19.95,-462.,416.5,20.,-468.],
+	"flint_turn":[438.,0.,-500.],
+	"flint_up":[434.5,30.45,-496.5,440.,30.54,-502.],
+	"flint_down":[437.,33.6,-506.5,440.5,30.5,-501.5],
+	"flint_foot":[427.,0.,-518.5],
+	"flint_close":[426.,38.17,-518.2,424.35,37.25,-519.5],
+	"bolt_bend":[409.5,25.1,-480.5,418.,26.8,-491.],
+	"bolt_walk":[428.,0.,-491.5],
+	"bolt_glen":[358.,12.6,-434.5,372.,13.,-439.5],
+	"bolt_shelf":[443.5,43.6,-536.5,382.,8.,-387.],
+	"bolt_gap":[445.5,0.,-578.5],
+	"bolt_high":[455.,52.,-573.,451.5,51.6,-581.5],
+	"bolt_under":[450.,0.,-579.4],
+	"bolt_reverse":[452.,0.,-584.],
+	"bolt_limb":[455.5,49.24,-577.,452.,49.1,-580.],
+	"bolt_break":[455.3,49.05,-578.4,453.6,48.24,-580.3],
+	"hill_farm":[453.,65.,-289.,349.,1.,-79.],
+	"hill_road":[333.,28.,52.,-41.,4.,23.],
+	"hill_shop":[-17.,92.,272.,-17.,4.,6.],
+	"hill_town":[-275.,161.,-245.,-20.,4.,25.],
+	"bolt_peak":[475.,71.,-548.,451.,50.,-581.],
+	"bolt_jade":[449.5,0.,-576.5],
+	"bolt_root":[447.1,49.2,-577.5,451.5,49.7,-581.5],
+	"bolt_gate":[331.5,8.1,-406.5,351.,8.,-420.],
+	"bolt_rise":[435.,40.1,-525.,450.,48.,-573.],
+	"bolt_sky":[451.,51.1,-574.,363.,13.,-374.],
+	"bolt_front":[450.,49.6,-568.5,451.5,52.,-581.5],
+	"tow_air":[237.,31.,-295.,237.,0.,-300.],
+	"tow_entry":[229.,1.12,-289.,237.,.67,-302.],
+	"grain_turn":[236.,1.14,-295.,244.5,.8,-305.5],
+	"grain_field":[225.,18.,-279.,242.,.6,-304.],
+	"grain_jade":[243.5,0.,-304.5],
+	"grain_hitch":[242.7,1.08,-299.1,245.,.73,-305.4],
+	"grain_chute":[240.7,.91,-306.1,245.,.88,-305.5],
+	"grain_back":[247.65,1.22,-309.78,246.25,.96,-305.7],
+	"grain_load":[242.8,4.56,-304.1,246.5,1.7,-305.5],
+	"fork_east":[173.2,2.59,-283.5,166.5,2.39,-282.5],
+	"fork_left":[164.1,2.6,-289.,166.5,2.22,-282.5],
+	"fork_right":[166.9,2.6,-289.,166.5,2.22,-282.5],
+	"fork_north":[165.,2.6,-290.,166.5,2.22,-282.5],
+	"fork_south":[171.5,2.6,-276.5,166.5,2.1,-282.5],
+	"fork_map":[165.,26.,-278.,168.,1.,-284.],
+	"fork_walk":[169.,0.,-283.],
+	"fern_inside":[115.98,9.91,-384.83,113.95,9.46,-384.91],
+	"fern_pot":[117.54,9.83,-382.31,116.47,9.32,-383.26],
+	"fern_bag":[116.48,10.08,-384.72,113.74,9.67,-384.92],
+	"fern_entry":[123.5,11.12,-386.5,115.5,10.,-383.5],
+	"fern_hollow":[131.,28.,-375.,115.5,9.,-383.5],
+	"fern_eye":[119.,10.6,-381.,114.5,9.8,-384.],
+	"fern_back":[111.,10.7,-386.,116.,9.6,-382.],
+	"fern_jade":[117.5,0.,-382.5],
+	"fern_fork":[167.,2.62,-287.,173.,2.,-279.],
+	"fern_wood":[206.,2.64,-163.,214.,2.4,-153.],
+	"brow_mark":[39.86,37.37,-552.64,39.5,36.59,-554.5],
+	"brow_view":[37.5,36.62,-553.5,-78.,4.,-571.],
+	"brow_entry":[-46.,1.74,-568.,-39.,1.38,-569.],
+	"brow_bench":[-13.5,13.12,-554.,-11.,12.52,-540.],
+	"brow_gap":[-5.5,20.23,-502.5,3.,23.,-502.5],
+	"brow_edge":[100.5,26.14,-479.5,91.,25.1,-483.],
+	"brow_air":[-82.,91.,-499.,19.,22.,-537.],
+	"brow_home":[-42.,1.62,-565.,-11.,9.,-547.],
+	"brow_peak":[38.5,37.62,-551.5,-46.,6.,-568.],
+	"brow_foot":[-38.,2.38,-548.,-18.,9.,-536.],
+	"brow_east":[98.,25.,-470.,56.,32.,-512.],
+	"brow_jade":[38.5,0.,-551.5],
+	"north_close":[-51.17,1.51,-572.48,-53.75,.92,-573.32],
+	"north_air":[-13.,34.,-550.,-57.,0.,-572.],
+	"north_lane":[-47.6,1.72,-551.,-51.,1.4,-577.],
+	"north_jade":[-52.,0.,-573.],
+	"north_stop":[-47.,1.6,-569.,-53.,1.15,-575.],
+	"north_walk":[-63.,1.6,-580.,-52.,1.18,-574.],
+	"drill_lane":[-245.,11.14,-318.,-253.,10.3,-314.],
+	"drill_front":[-249.5,11.18,-311.,-252.7,10.31,-314.],
+	"drill_back":[-257.,10.82,-316.5,-253.,10.21,-314.],
+	"drill_jade":[-251.,0.,-316.],
+	"drill_hill":[-265.,25.,-333.,-256.,9.5,-315.],
+	"parts_press":[708.81,0.,-162.92],
+	"parts_vise":[707.83,0.,-165.33],
+	"parts_pickup":[711.5,0.,-166.24],
+	"slab_vale":[-404.,51.,345.,-444.,0.,302.],
+	"slab_turn":[-441.,2.18,292.,-433.,0.,311.],
+	"slab_north":[-434.8,1.1,309.,-434.,-1.11,316.],
+	"slab_side":[-429.5,-.38,315.,-434.,-1.18,316.],
+	"slab_south":[-433.5,.62,320.8,-434.,-1.14,314.],
+	"slab_jade":[-434.,0.,316.],
+	"slab_foot":[-434.,0.,311.],
+	"slab_pond":[-441.,3.,333.,-464.,-1.,325.],
+	"stock_entry":[-395.,1.08,213.,-391.,.05,219.],
+	"stock_close":[-389.,.97,221.,-391.,-.06,219.],
+	"stock_walk":[-393.,0.,219.],
+	"stock_bend":[-399.,2.4,229.,-391.,.13,219.],
+	"rest_air":[-417.,79.,293.,-400.,0.,232.],
+	"rest_road":[-375.,1.6,194.,-397.,0.,249.],
+	"rest_eye":[-395.,.66,255.,-373.,0.,212.],
+	"rest_jade":[-396.,0.,255.],
+	"rest_bank":[-438.,.1,214.,-410.,-.6,233.],
+	"rest_close":[-383.,7.,237.,-390.,-.5,230.],
+	"bishop_air":[-401.,158.,-220.,-381.,10.,-319.],
+	"bishop_far":[-521.,34.,-360.,-347.,8.,-305.],
+	"bishop_down":[-452.,20.61,-364.,-418.,8.,-313.],
+	"bishop_eye":[-440.,12.11,-318.,-427.,10.,-317.],
+	"bishop_jade":[-399.,0.,-316.],
+	"bishop_row":[-291.,12.61,-324.,-335.,9.,-316.],
+	"bishop_up":[-390.,4.11,-285.,-402.,10.,-321.],
+	"switch_stop":[-557.,2.85,-290.,-559.,.73,-285.],
+	"switch_under":[-559.,-.32,-280.,-559.4,.05,-284.2],
+	"switch_deck":[-569.,1.77,-270.,-559.,1.21,-285.],
+	"switch_piers":[-575.,.6,-284.,-564.,.24,-277.5],
+	"switch_jade":[-564.,0.,-277.5],
+	"switch_hairpin":[-605.,29.,-378.,-594.,28.,-390.],
+	"switch_bend":[-555.,14.,-333.,-534.,13.,-341.],
+	"switch_watch":[-578.,58.,-484.,-579.,61.,-506.],
+	"switch_seat":[-606.,27.42,-376.47,-609.25,26.33,-378.45],
+	"switch_post":[-574.,1.96,-268.8,-570.5,1.51,-270.],
+	"switch_step":[-608.,0.,-378.5],
+	"switch_fork":[-578.,56.68,-490.,-573.5,55.1,-485.5],
+	"switch_ford":[-584.,14.,-264.,-563.,-.7,-281.],
+	"switch_run":[-567.5,0.,-274.5],
+	"switch_road":[-565.,3.,-284.,-566.,4.,-301.],
+	"switch_crest":[-569.,78.,-495.,-561.,9.,-301.],
+	"switch_air":[-564.,247.,-278.,-564.,26.,-385.],
+	"willow_chips":[-460.76,-.69,321.52,-462.52,-1.23,321.48],
+	"willow_edge":[-463.5,0.,321.5],
+	"willow_ford":[-461.,0.,331.5],
+	"willow_tip":[-465.4,.08,320.8,-463.3,-1.53,324.6],
+	"willow_den":[-460.,.06,319.,-463.,-1.5,324.],
+	"willow_pool":[-469.,-1.56,326.,-463.,-1.6,324.],
+	"willow_spit":[-456.,4.,334.,-463.,-1.5,324.],
+	"willow_jade":[-462.,0.,320.],
+	"sump_eye":[702.4,.61,-282.,704.,-.17,-286.5],
+	"sump_pool":[709.,-.75,-284.,704.,-.24,-286.5],
+	"sump_bank":[712.,6.,-294.,703.,-.24,-286.5],
+	"sump_jade":[703.,0.,-283.5],
+	"grist_drive":[552.,.22,-93.95,549.,-.64,-97.],
+	"grist_stone":[550.,.35,-92.88,548.,-.5,-94.82],
+	"grist_air":[534.5,18.,-114.,550.5,-1.,-96.],
+	"grist_bank":[551.,.96,-112.,550.5,-.3,-99.],
+	"grist_stream":[558.5,-.65,-106.,550.5,-1.,-99.],
+	"grist_walk":[551.0,1.95,-86.,550.5,.7,-96.],
+	"grist_jade":[552.0,.81,-92.5],
+	"grist_pass":[542.5,1.42,-92.,550.5,.5,-95.],
+	"grist_arch":[551.5,.7,-94.,546.5,.1,-96.],
+	"rake_road":[547.,10.08,442.,550.,9.16,436.],
+	"rake_side":[553.6,9.86,437.8,550.,9.2,436.],
+	"rake_meadow":[532.,32.,451.,555.,8.,436.],
+	"rake_jade":[549.,.62,438.],
+	"rake_tine":[548.,9.32,433.,550.,9.,436.],
+	"price_sew":[16.77,1.51,578.42,13.81,1.22,579.06],
+	"price_inside":[12.24,1.53,581.,13.75,.87,579.05],
+	"price_step":[15.45,0.,580.45],
+	"pit_green":[704.4,.61,-315.9,708.,-.41,-313.6],
+	"pit_growth":[698.,5.,-262.,695.,2.,-281.],
+	"pit_north":[737.,1.,-325.,756.,1.8,-334.],
+	"pit_fault":[791.,5.3,-292.,807.,4.,-280.],
+	"pit_water":[797.,.12,-276.5,804.,-.6,-273.],
+	"pit_vein":[813.,8.64,-300.,825.,11.,-299.],
+	"pit_air":[686.,62.,-353.,755.,0.,-281.],
+	"pit_face":[730.,3.,-305.,792.,6.,-278.],
+	"pit_shelf":[748.,9.,-295.,768.,0.,-326.],
+	"pit_west":[704.,.61,-282.,703.,0.,-303.],
+	"swing_mid":[770.,.78,540.],
+	"swing_walk":[766.,12.28,544.,786.,12.2,524.],
+	"swing_air":[746.,88.,610.,772.,7.,537.],
+	"swing_creek":[792.,9.,562.,770.,10.,540.],
+	"swing_rim":[730.,25.,542.,774.,9.,535.],
+	"swing_gate":[745.,12.13,565.,760.,12.,550.],
+	"swing_toe":[747.,.78,563.],
+	"swing_camp":[798.,12.,513.,780.,10.,530.],
+	"swing_join":[738.,12.1,563.,748.,11.6,561.],
+	"swing_side":[784.,15.,554.,770.,11.,540.],
+	"swing_base":[772.,-1.,543.,774.,10.,535.],
+	"hale_hill":[-686.,29.,700.,-697.,13.,719.],
+	"hale_gate":[-696.5,14.17,709.,-696.5,14.,715.],
+	"hale_lane":[-686.,13.93,709.,-698.,14.,717.],
+	"hale_stone":[-695.6,14.42,719.,-699.5,13.55,719.],
+	"hale_path":[-696.5,0.,714.],
+	"hale_jade":[-697.,0.,719.],
+	"hale_back":[-700.,14.6,722.,-695.,13.6,716.],
+	"hook_air":[-636.,128.,791.,-651.,9.,686.],
+	"hook_end":[-680.,13.4,711.,-700.,14.,706.],
+	"hook_face":[-698.,0.,706.],
+	"hook_road":[-589.,8.65,655.,-597.,6.,682.],
+	"hook_curve":[-621.,8.,707.,-640.,9.,712.],
+	"hook_rise":[-706.,24.,680.,-680.,11.,715.],
+	"pit_ring":[720.1,.54,-329.4,719.4,.27,-325.5],
+	"pit_turn":[720.,0.,-327.5],
+	"pit_return":[716.,.58,-322.,720.,.06,-326.],
+	"pit_launch":[719.,.61,-334.,745.,1.,-295.],
+	"pit_jade":[721.,0.,-322.],
+	"pit_lip":[704.,0.,-281.],
+	"pit_east":[729.,17.,-278.,800.,4.,-279.],
+	"tank_door":[722.95,1.87,-94.],
+	"tank_low":[722.,1.87,-95.],
+	"tank_back":[727.5,-1.27,-97.5],
+	"tank_far":[719.,1.87,-95.],
+	"tank_end":[723.,.302,-101.6],
+	"tank_top":[722.8,1.87,-96.5],
+	"tank_front":[726.4,3.44,-91.5],
+	"tank_cross":[722.,2.2,-95.],
+	"haul_air":[687.,37.,-51.,719.,1.,-90.],
+	"haul_road":[724.,2.62,-65.,718.,2.4,-96.],
+	"haul_up":[711.,2.62,-112.,719.,2.4,-91.],
+	"haul_near":[720.45,2.62,-89.,725.,2.56,-96.4],
+	"haul_rear":[720.,2.65,-103.8,724.,2.24,-99.],
+	"haul_edge":[717.,2.62,-94.,725.,2.35,-96.5],
+	"haul_jade":[722.,0.,-95.],
+	"price_air":[76.,65.,627.,7.,0.,574.],
+	"price_road":[35.,2.,554.,8.,1.5,581.],
+	"price_south":[36.,2.,601.,6.,1.5,579.],
+	"price_jade":[25.,0.,580.],
+	"price_walk":[19.,1.63,578.,5.,1.,582.],
+	"stand_bay":[30.,14.,432.,28.,0.,431.5],
+	"stand_view":[52.,23.,448.,23.,.8,426.],
+	"stand_stop":[31.,1.65,434.3,24.5,1.33,431.5],
+	"stand_turn":[35.,1.5,410.,25.,1.4,430.],
+	"stand_south":[38.,1.5,455.,24.,1.45,431.],
+	"stand_jade":[27.25,0.,432.4],
+	"stand_counter":[27.06,1.61,431.,24.5,1.18,431.5],
+	"stand_rear":[20.,1.71,429.2,24.5,1.34,431.5],
+	"squash_leaf":[-112.56,.83,451.94,-112.9,.22,450.38],
+	"squash_top":[-111.5,9.,449.6,-111.5,0.,449.49],
+	"squash_near":[-96.5,11.,462.,-111.5,.5,449.5],
+	"squash_far":[-78.5,14.,473.,-111.5,.5,449.5],
+	"squash_long":[-55.,22.,482.,-111.5,.5,449.5],
+	"gourd_straw":[-114.55,1.52,454.43,-115.95,1.29,451.27],
+	"gourd_cart":[-104.94,1.53,453.37,-106.64,.69,451.5],
+	"gourd_field":[-91.,17.,466.,-113.,0.,449.],
+	"gourd_gate":[-106.,1.62,456.,-114.,1.,451.],
+	"gourd_plot":[-109.,5.4,454.,-111.,.1,448.],
+	"gourd_jade":[-111.,0.,454.5],
+	"gourd_road":[-97.,1.72,455.,-116.,.67,452.],
+	"flood_log":[-147.,.99,-165.91,-145.35,.77,-167.55],
+	"flood_read":[-144.93,-.37,-172.42,-144.47,-1.85,-173.49],
+	"flood_eye":[-151.,1.22,-164.8,-145.,.14,-168.2],
+	"flood_jade":[-147.5,0.,-166.5],
+	"flood_west":[-147.5,0.,-166.5],
+	"flood_low":[-146.5,0.,-169.5],
+	"flood_path":[-148.5,0.,-166.5],
+	"flood_bar":[-140.,.64,-177.,-146.,-.48,-169.],
+	"flood_run":[-172.,19.,-154.,-146.,-.8,-168.],
+	"baker_rim":[-289.9,.59,13.4,-285.48,.36,10.55],
+	"baker_pad":[-292.,5.7,15.,-285.48,.25,9.46],
+	"baker_gate":[-289.,0.,12.3],
+	"shift_rim":[-730.82,2.14,-60.36,-734.84,1.82,-63.57],
+	"shift_pad":[-734.56,9.,-54.57,-736.35,1.54,-63.86],
+	"shift_gate":[-737.,0.,-59.2],
+	"plant_hauler":[-835.8,3.1,-104.7,-842,3.02,-113.2],
+	"plant_coaldust":[-836.7,4.72,-130.5,-846.8,2.35,-133.3],
+	"plant_direction":[-764.25,4,-54,-759.52,3.8,-68.4],
+	"plant_coal":[-812,21,-82,-845,7,-140],
+	"plant_belt":[-820,13,-134,-821,15,-156],
+	"plant_scalehut":[-830.66,3.08,-110.83,-823.43,3.19,-118.11],
+	"plant_load":[-840.3,3.1,-123,-858,4,-133],
+	"plant_tip":[-851,3.09,-145.6,-859,6.3,-156.5],
+	"plant_timber":[-681,28,-166,-718,6,-198],
+	"plant_cooling":[-725,3.15,-183,-733,9,-205],
+	"plant_pump":[-739,3.1,-186.6,-745,3,-192],
+	"plant_east":[-579,26,-107,-619,6,-148],
+	"plant_grid":[-628,3.162,-134.29,-616.5,5.613,-144.39],
+	"plant_gate":[-751.1,9.37,-24.7,-775,3.37,-43.16],
+	"plant_checkin":[-783.329,3.112,-43.291,-779.497,2.878,-44.879],
+	"plant_chimney":[-834,41,-244,-781,40,-179],
+	"plant_valley":[-670,63,-253,-767,26,-161],
+	"plant_staff":[-680,8,-45,-713,3,-69],
+	"plant_jade":[-768,0,-89],
+	"sv_arrival":[-768,2,21,-765,12,-121],
+	"sv_briar":[-635,12,13,-781,15,-127],
+	"sv_river":[-722,13,-278,-756,24,-115],
+	"sv_scale":[-848,44,-5,-744,16,-128],
+	"sv_plan":[-752,280,-116,-752,0,-117],
+	"sv_ridge":[-814,73,-396,-758,23,-130],
+	"sv_elm":[-420,8,25,-758,29,-120],
+	"sv_yard":[-659,29,-59,-751,13,-116],
+	"sv_house":[-722,2,16,-769,34,-115],
 	"hawks_seat":[63.67,1.34,98.52,65.58,0.83,100.29],
 	"hawks_number":[62.73,1.42,100.61,64.3,2.05,99.35],
 	"hawks_lunch":[64.25,1.14,100.74,65.53,0.678,100.23],
@@ -677,6 +1080,11 @@ const MILL_BLOCK={
 	"plenum":[65.,13.,8.,78.,4.,-1.],
 	"picket":[33.92,1.59,-7.05,33.59,1.37,-16.41],
 	"label":[34.88,1.32,-24.77,34.63,.8,-26.95],
+	"finch_entry":[45.,1.56,2.41,45.,.86,-5.],
+	"finch_stop":[41.41,.45,-.57,39.4,.21,-2.],
+	"finch_aisle":[50.82,2.83,2.6,44.6,.38,-1.94],
+	"finch_foot":[45.,0.,-.45],
+	"finch_grade":[43.68,.28,-1.42,45.,.03,-2.9],
 	"finch_lane":[35.7,4.3,19.,44.,1.,6.],
 	"narrow":[49.,1.46,13.8,50.,1.2,7.],
 	"pike_line":[90.,14.,-13.,79.,1.,9.],
@@ -694,6 +1102,10 @@ const MILL_BLOCK={
 	"pike":[92.,2.15,21.6,77.,1.45,4.],
 	"yardrate":[95.,4.4,10.,87.,1.2,4.1],
 	"tight":[73.,7.,25.,70.,1.1,9.],
+	"apron_grade":[82.,.31,7.64,78.47,.04,6.21],
+	"pike_grade":[89.,10.8,30.,83.,.11,13.5],
+	"tow_exit":[100.,1.58,18.7,80.,.44,18.33],
+	"tire_walk":[81.85,0.,18.51],
 	"garage_eye":[72.,1.58,18.6,72.,1.4,4.2],
 	"post_apron":[53.9,8.6,-42.74,40.,.9,-34.],
 	"postal_dispatch":[57.,5.6,-18.6,39.,.9,-25.7],
@@ -800,16 +1212,42 @@ const MILL_BLOCK={
 	"walk":[-43.,0.,30.],
 	"bay":[-39.91,0.,50.]}
 func mill_camera(w,key):
-	var view=MILL_BLOCK[key]
+	if key in ["span_zoom","span_walk","span_night"]:
+		w.teleport(159.,14.)
+		w.street.zoom=.51 if key=="span_zoom" else 1.
+		w.street.frame_view()
+		return
+	if key=="hawks_colors":
+		var top=w.wash.banner.global_position
+		pose(w,[top.x+4.,top.y-.4,top.z-2.,top.x+.62,top.y-.72,top.z+.67])
+		w.fly_fov=59.
+		return
+	var view=MILL_BLOCK["hawks_tail" if key=="hawks_tail_hot" else key]
 	if view.size()==3:
 		w.set_camera(0)
 		w.teleport(view[0],view[2])
 		w.street.orbit=.39 if key=="exchange" else 2.64 if key=="walk" else 2.51
+		if key=="grist_jade":w.street.orbit=.62
+		if key=="stand_jade":w.street.orbit=1.11
+		if key=="gourd_jade":w.street.orbit=.54
+		if key.begins_with("flood_"):
+			w.street.orbit={"flood_jade":-1.27,"flood_west":-1.52,"flood_low":-.73,"flood_path":-.92}[key]
 		w.street.pitch=.71
 		w.street.zoom=.48
+		if key.begins_with("tank_"):
+			w.street.orbit=view[1]
+			if key=="tank_low":w.street.pitch=.35
+			if key=="tank_top":w.street.pitch=1.04
+			if key=="tank_far":w.street.zoom=1.
 	else:
 		pose(w,view)
 		w.fly_fov=32. if key in ["warehouse","mill_rise","street_ref"] else 50. if key=="northbank" else 59.
+const DOCK={
+	"pilings":[-478.,-1.67,324.8,-475.8,-1.95,322.6],
+	"landing":[-479.,-1.47,319.3,-474.2,-1.85,318.6],
+	"strand":[-481.,-1.65,320.,-478.6,-1.77,315.],
+	"planks":[-477.,4.4,326.,-474.,-1.7,321.],
+}
 const STILL={
 	"pier":[-474.,-.04,322.47,-482.,-.92,349.],
 	"millrun":[657.,2.97,24.,651.,-2.55,8.],
@@ -893,6 +1331,142 @@ const GREEN_WALK={
 func run(w,path):
 	await wait_frames(14)
 	w.get_node("Interface").hide()
+	if "red_chart" in w.args:
+		w.get_node("Interface").show()
+		w.teleport(745.,565.)
+		w.set_camera(4)
+		await snap(w,path,"county")
+		var key=InputEventKey.new()
+		key.keycode=KEY_9
+		key.pressed=true
+		w._unhandled_input(key)
+		await snap(w,path,"camp")
+		w.labels.layer=1
+		await snap(w,path,"landmarks")
+		var bridge="Camp Hemlock · Cầu Redbud"
+		assert(w.labels.names.values().has(bridge)==w.valley.redbud)
+		for title in w.labels.names.values():assert(not title.begins_with("Camp-"))
+		w.labels.layer=2
+		await snap(w,path,"clean")
+		w.teleport(770.,540.)
+		await snap(w,path,"deck")
+		if w.valley.redbud:
+			assert(w.minimap.vicinity.text=="Cầu Redbud")
+			w.mark_route(Vector2(696.5,455.5),"Camp Hemlock · Bến canoe")
+			await snap(w,path,"pinned")
+			assert(w.minimap.vicinity.text.begins_with("Bến canoe"))
+		return
+	if "rim_probe" in w.args or "tread_probe" in w.args:
+		await preload("rim_probe.gd").new().run(self,w,path)
+		return
+	if "finch_fade" in w.args:
+		mill_camera(w,"finch_foot")
+		var shop=w.street.plan.station
+		var cover=shop.cover
+		await wait_frames(80)
+		shop.set_process(false)
+		for hour in [930,1260]:
+			w.set_hour(hour)
+			await wait_frames(24)
+			for t in [.31,.61,.64,.82,.975]:
+				for skip in [false,true]:
+					cover.early_out=skip
+					cover.amount=t
+					cover.advance(true,0.)
+					await snap(w,path,"fade%d-%d-%d"%[hour,roundi(t*1000.),int(skip)])
+					print("FINCH_FADE ",hour," ",t," ",skip," shadow ",cover.hidden)
+		shop.set_process(true)
+		return
+	if "run_wire" in w.args:
+		var p=w.street.player
+		for lap in 2:
+			w.set_hour(930 if lap==0 else 1260)
+			w.teleport(156. if lap==0 else 164.,14.)
+			w.street.zoom=.51 if lap==0 else 1.
+			w.street.frame_view()
+			await wait_frames(24)
+			p.scripted_input=true
+			p.requested_run=true
+			p.requested_direction=Vector2.RIGHT if lap==0 else Vector2.LEFT
+			var next=0
+			for frame in 200:
+				await w.get_tree().physics_frame
+				var dist=p.position.x-156. if lap==0 else 164.-p.position.x
+				if dist>=next*.5:
+					await snap(w,path,"cross%d-%d"%[lap,next])
+					next+=1
+				if next==17:break
+			p.requested_direction=Vector2.ZERO
+			p.scripted_input=false
+			if next!=17:push_error("Holloway crossing failed")
+		return
+	if "gate_wire" in w.args:
+		for minutes in [930,1260]:
+			w.set_hour(minutes)
+			for i in 12:
+				w.teleport([157.,158.,159.,160.,161.,162.,163.,164.,159.,161.,163.,164.][i],14.)
+				w.street.zoom=.51 if i<8 else 1.
+				if i==11:w.street.orbit=-.85
+				w.street.frame_view()
+				await wait_frames(22)
+				await snap(w,path,"gate%d-%d"%[minutes,i])
+		return
+	if "wire_lens" in w.args:
+		fog_camera(w,"street")
+		w.air_choice(1)
+		await wait_frames(36)
+		if "span_seam" in w.args:
+			w.set_hour(0)
+			w.street.zoom=.51
+			await wait_frames(18)
+			var note=FileAccess.open(path+"/seam.txt",FileAccess.WRITE)
+			for xy in [Vector2(900,505),Vector2(1050,385)]:
+				var p=Plane(Vector3.UP,-.022).intersects_ray(w.camera.project_ray_origin(xy),w.camera.project_ray_normal(xy))
+				note.store_line(str(xy,p))
+			note.close()
+			for tag in ["lit","lamp","sun","dark"]:
+				if tag=="lamp":w.street.trail_light.shadow_enabled=false
+				if tag=="sun":w.lighting.sun.shadow_enabled=false
+				if tag=="dark":w.street.trail_light.hide()
+				await wait_frames(10)
+				await snap(w,path,tag)
+			return
+		for minute in [720,0]:
+			w.set_hour(minute)
+			for zoom in [.51,1.,1.55,2.4]:
+				w.street.zoom=zoom
+				await wait_frames(12)
+				await snap(w,path,"span%d-%d"%[minute,roundi(zoom*100)])
+		return
+	if "lamp_edge" in w.args:
+		var lamp=w.street.trail_light
+		var note=FileAccess.open(path+"/lamp.txt",FileAccess.WRITE)
+		still_grass(w.valley.flora.viewer)
+		for key in ["valley","fir","street","shop"]:
+			fog_camera(w,key)
+			if "detail_edge" in w.args:w.street.zoom=.51
+			w.air_choice(0 if "base_edge" in w.args else 1)
+			w.set_hour(0)
+			await wait_frames(32)
+			for enabled in [false,true]:
+				w.look.pool_shadow(enabled)
+				await wait_frames(8)
+				note.store_line(str(key," ",lamp.visible," ",lamp.shadow_blur," ",lamp.shadow_opacity," ",lamp.shadow_enabled," ",w.look.soles.feet if w.look.soles else []))
+				await snap(w,path,key+("B" if enabled else "A"))
+		note.close()
+		return
+	if "fir_layers" in w.args:
+		jade_grass_view(w,RIM_VIEWS[1])
+		w.set_hour(1260)
+		await wait_frames(36)
+		for layer in [0,1,2]:
+			w.valley.show_nature(layer)
+			await wait_frames(10)
+			await snap(w,path,"fir"+str(layer))
+		w.set_hour(720)
+		await wait_frames(12)
+		await snap(w,path,"bare")
+		return
 	if "stepscale" in w.args:
 		for view in RIM_VIEWS+[["ridge",617.,420.,.38],["fern",-211.,-420.,.73]]:
 			if view[0] in ["maple","apple"]:continue
@@ -1089,7 +1663,27 @@ func run(w,path):
 			"shelf":[-574.1,.35,-289.4,-577.,-2.,-290.],
 			"bar":[229,3.4,-129,245,-1.3,-136],"pond":[436,18,337,401,0.,312],
 			"ford":[256,32,-90,210,-2,-138]}
+		cameras.merge(DOCK)
+		if "tackle" in w.args:
+			cameras["box"]=[-475.19,-.02,321.74,-476.52,-.77,322.2]
+			cameras["float"]=[-479.42,.05,325.63,-476.55,-.83,323.74]
+			cameras["seat"]=[-473.3,1.72,319.25,-476.5,-1.22,322.2]
+		if "bank_detail" in w.args:
+			cameras["shelf_top"]=[-479.,4.,317.,-479.,-2.,314.75]
+			cameras["shelf_side"]=[-483.,-.83,316.6,-477.,-1.5,314.]
+			cameras["rushes"]=[-480.,-.11,318.8,-478.,-2.6,316.3]
 		for mark in ["pier","lily","oxbow","timbers","cove","deck","reed","spill","open"]:cameras[mark]=STILL[mark]
+		if "bare_banks" in w.args:w.valley.show_nature(2)
+		if "bank_walk" in w.args:
+			for m in ([390,720,1050,1260] if "hours" in w.args else [930]):
+				w.set_hour(m)
+				for sample in [[674,390,2.3],[688,390,.15],[690,390,3.6],[655,50,1.25],[-374,-493,2.57],[-471,313,.27]]:
+					w.teleport(sample[0],sample[1])
+					w.street.orbit=sample[2]
+					w.street.zoom=.39
+					await wait_frames(25)
+					await snap(w,path,"bank%d-%04d"%[sample[0],m])
+			w.set_camera(2)
 		if "ford_walk" in w.args:
 			for m in ([390,720,1050,1260] if "hours" in w.args else [930]):
 				w.set_hour(m)
@@ -1108,14 +1702,41 @@ func run(w,path):
 				w.set_hour(h)
 				await snap(w,path,"%s-%04d"%[key,h])
 		return
+	if "park_flag" in w.args:
+		w.set_hour(930)
+		var school=w.street.plan.yards.filter(func(row):return row[0]=="Park-S").front()[2]
+		var top=school.to_global(Vector3(-5.2,6.73,15.3))
+		var aim=top+Vector3(.62,-.72,.67)
+		for i in 4:
+			var eye=top+[Vector3(4.,-.4,-2.),Vector3(-6.,-5.12,-8.),Vector3(-8.,9.,-12.),Vector3(-3.,-.65,3.)][i]
+			var target=aim if i!=2 else top+Vector3(-3,-4,2)
+			pose(w,[eye.x,eye.y,eye.z,target.x,target.y,target.z])
+			await wait_frames(24)
+			if "flag_film" in w.args:
+				if i<2:await record_view(w,path,"flag",180*i,180)
+				continue
+			w.manual=true
+			for j in 3:
+				w.wash.quality=[0,1,2][j]
+				w.wash.clock=1.72
+				w.wash.update(0.,w.camera.position,-w.camera.global_basis.z,false)
+				await snap(w,path,"park%d-%d"%[i,j])
+			w.manual=false
+		return
 	if "washday" in w.args:
 		w.set_hour(930)
 		for rail in w.wash.lines:
+			var film="linen_film" in w.args
+			if film and rail.home.address not in ["Mill-3","Park-3"]:continue
 			var xform=rail.home.global_transform*rail.frame
-			var eye=xform*Vector3(3.35,1.58,-3.18)
+			var eye=xform*(Vector3(.11,1.78,-3.44) if film else Vector3(3.35,1.58,-3.18))
 			var aim=xform*Vector3(0,1.46,0)
 			pose(w,[eye.x,eye.y,eye.z,aim.x,aim.y,aim.z])
 			await wait_frames(15)
+			if film:
+				var first=0 if rail.home.address=="Mill-3" else 180
+				await record_view(w,path,"linen",first,180)
+				continue
 			w.manual=true
 			for i in 3:
 				w.wash.quality=2 if i==0 else 0
@@ -1167,15 +1788,23 @@ func run(w,path):
 		# disable collision or change the survey to isolate a render layer.
 		var port=w.get_viewport()
 		var flora=w.valley.flora
-		for tag in ["pine","rise","hardwood","pasture"]:
-			pose(w,treeline(w,tag))
-			w.set_hour(720)
+		var study="reach_load" in w.args
+		for tag in (["grist_stream","grist_walk","grist_air","grist_jade"] if study else ["pine","rise","hardwood","pasture"]):
+			if study:mill_camera(w,tag)
+			else:pose(w,treeline(w,tag))
+			w.set_hour(930 if study else 720)
 			await wait_frames(60)
 			var private_stands=[]
 			if flora.viewer:
 				for b in flora.viewer.batches_by_tree:
 					if b.material_override:private_stands.append(b)
-			for level in ["all","grass_out","local_out","stands_out","all_out","terrain_out","lots_out","core_out"]:
+			var phases=["all","grass_out","local_out","stands_out","all_out","terrain_out","lots_out","core_out"]
+			if study:
+				phases.insert(4,"skyline_out")
+				phases.insert(5,"border_out")
+			for level in phases:
+				if level=="skyline_out":flora.overview.hide()
+				if level=="border_out" and w.valley.backdrop:w.valley.backdrop.hide()
 				if level=="grass_out":w.valley.show_nature(1)
 				if level=="local_out":
 					for b in private_stands:b.hide()
@@ -1192,6 +1821,9 @@ func run(w,path):
 					for attr in [Viewport.RENDER_INFO_DRAW_CALLS_IN_FRAME,Viewport.RENDER_INFO_PRIMITIVES_IN_FRAME]:
 						values.append(port.get_render_info(group,attr))
 				print("TREES ",tag," ",level," ",values)
+			if study:
+				flora.overview.visible=w.lens_id!=0
+				if w.valley.backdrop:w.valley.backdrop.visible=w.lens_id<3
 			w.street.plan.show()
 			for row in w.street.plan.yards:row[2].show()
 			w.valley.show()
@@ -1491,6 +2123,9 @@ func run(w,path):
 	if "cover_height" in w.args:
 		await cover_height(w,path)
 		return
+	if "river_film" in w.args:
+		await river_film(w,path)
+		return
 	if "fan_motion" in w.args:
 		await fan_motion(w,path)
 		return
@@ -1579,8 +2214,243 @@ func run(w,path):
 	if "swatches" in w.args:
 		await swatches(w,path)
 		return
+	if "ear_review" in w.args:
+		w.teleport(443.5,-304.5)
+		var mm=w.specimen.multimesh
+		var p=mm.get_instance_transform(0).origin
+		for j in 5:
+			var a=.17+j*1.24
+			mm.set_instance_custom_data(0,Color([.21,.44,.63,.91,.04][j],.12,.95,0.))
+			pose(w,[p.x+sin(a)*1.88,p.y+1.28,p.z+cos(a)*1.88,p.x,p.y+1.19,p.z])
+			w.set_hour(930)
+			await wait_frames(10)
+			await snap(w,path,"ear-"+str(j))
+		w.teleport(438.5,-304.5)
+		for m in [720,1180,1260]:
+			w.set_hour(m)
+			await wait_frames(20)
+			await snap(w,path,"lane-"+str(m))
+		for k in ["corn","tassel"]:
+			pose(w,treeline(w,k))
+			w.set_hour(720)
+			await wait_frames(30)
+			await snap(w,path,k)
+		return
+	if "corn_picker" in w.args:
+		w.manual=false
+		w.set_hour(720)
+		for place in ["Ngô · Xem mẫu","Ngô · Mercer Upland","Ngô · Mill Road"]:
+			var i=w.PLACES.keys().find(place)
+			w.dropdown.select(i)
+			w.dropdown.item_selected.emit(i)
+			await wait_frames(28)
+			if (w.specimen!=null)!=(place=="Ngô · Xem mẫu"):push_error("Corn picker")
+			if w.specimen:
+				if "turn_ear" in w.args:
+					var mm=w.specimen.multimesh
+					var root=mm.get_instance_transform(0).origin
+					for j in 8:
+						mm.set_instance_transform(0,Transform3D(Basis(Vector3.UP,-.18*j),root))
+						await snap(w,path,"ear-"+str(j))
+					mm.set_instance_transform(0,Transform3D(Basis.IDENTITY,root))
+				for step in 4:
+					await snap(w,path,"plant-"+w.valley.flora.corn_style)
+					var e=InputEventKey.new()
+					e.keycode=KEY_F7
+					e.pressed=true
+					w._unhandled_input(e)
+			else:await snap(w,path,"plot-"+str(i))
+		return
+	if "corn_motion" in w.args:
+		await corn_motion(w,path)
+		return
+	if "wheat_pass" in w.args:
+		for key in ["head","wheat","long","harvest_view","grain_lane","grain_flight"]:
+			pose(w,treeline(w,key))
+			await wait_frames(25)
+			for h in [720,1050]:
+				w.set_hour(h)
+				await snap(w,path,key+"-"+str(h))
+			if key in ["head","harvest_view","grain_lane"]:
+				w.cycle_state()
+				await wait_frames(15)
+				await snap(w,path,key+"-aged")
+				w.cycle_state()
+		w.teleport(266.,9.)
+		w.street.orbit=.18
+		w.street.zoom=.76
+		await wait_frames(24)
+		for h in [390,720,1180,1260]:
+			w.set_hour(h)
+			await snap(w,path,"walk-"+str(h))
+		return
+	if "corn_horizon" in w.args:
+		for key in ["maize_rise","long","maize_top","maize_flight","maize_side"]:
+			var view=treeline(w,key)
+			for lift in ([0,30,54,96] if key=="maize_top" else [0]):
+				var camera=view.duplicate()
+				camera[1]+=lift
+				pose(w,camera)
+				await wait_frames(30)
+				w.set_hour(720)
+				await snap(w,path,key+"-"+str(lift))
+				if lift==30 or key=="maize_rise":
+					w.cycle_state()
+					await wait_frames(15)
+					await snap(w,path,key+"-aged")
+					w.cycle_state()
+		return
+	if "corn_compare" in w.args:
+		w.teleport(438.5,-304.5)
+		w.street.orbit=.39
+		w.street.pitch=asin(.6)
+		w.street.zoom=1.
+		await wait_frames(36)
+		for hour in [390,720,1180,1260]:
+			w.set_hour(hour)
+			for n in 4:
+				await snap(w,path,"lane-%04d-%s"%[hour,w.valley.flora.corn_style])
+				w.valley.flora.cycle_corn()
+		w.cycle_state()
+		for hour in [720,1180]:
+			w.set_hour(hour)
+			await snap(w,path,"aged-%04d"%hour)
+		w.cycle_state()
+		for key in ["corn","tassel","long","maize_top","maize_rise"]:
+			pose(w,treeline(w,key))
+			await wait_frames(24)
+			w.set_hour(720)
+			for n in 4:
+				await snap(w,path,key+"-"+w.valley.flora.corn_style)
+				w.valley.flora.cycle_corn()
+		return
+	if "corn_portrait" in w.args:
+		# Photograph the production mesh on a clear patch beside the real field.
+		var grove=w.valley.flora
+		w.teleport(443.5,-304.5)
+		w.street.orbit=.39
+		w.street.pitch=.57
+		w.street.zoom=.65
+		await wait_frames(36)
+		var plot=Node3D.new()
+		w.add_child(plot)
+		for number in [1,7]:
+			var sample=[]
+			for j in number:
+				var x=440.5+(j%3)
+				var z=-304.5-floori(j/3.)
+				var p=Vector3(x,w.valley.ground(x,z),z)
+				sample.append(Transform3D(Basis.IDENTITY,p))
+			grove.plant(plot,{7:sample})
+			w.set_hour(720)
+			await snap(w,path,"scale%d"%number)
+			var p0=sample[0].origin
+			pose(w,[p0.x-1.84,p0.y+1.38,p0.z+1.97,p0.x,p0.y+1.,p0.z])
+			await snap(w,path,"study%d"%number)
+			for child in plot.get_children():child.free()
+			w.set_camera(0)
+		plot.queue_free()
+		return
+	if "squash_sweep" in w.args:
+		await squash_sweep(w,path)
+		return
+	if "ridge_replay" in w.args:
+		await ridge_replay(w,path)
+		return
+	if "ridge_layers" in w.args:
+		await ridge_layers(w,path)
+		return
+	if "county_scout" in w.args:
+		if "outage" in w.args:w.cycle_state()
+		for k in SCOUT:
+			if "select" in w.args and k not in w.args:continue
+			var site=SCOUT[k]
+			var y=w.valley.ground(site[0],site[1])
+			var mark=Vector3(site[0],y,site[1])
+			var aim=Vector3(site[2],w.valley.ground(site[2],site[3]),site[3])
+			var axis=(mark-aim).normalized()
+			w.set_hour(1260 if "dark" in w.args else (1180 if "dusk" in w.args else 930))
+			w.set_camera(0)
+			w.teleport(site[0],site[1])
+			w.street.orbit=atan2(axis.x,axis.z)
+			w.street.pitch=asin(.6)
+			w.street.zoom=1.
+			await wait_frames(44)
+			await snap(w,path,k+"-jade")
+			var ground_eye=mark+Vector3.UP*1.58
+			var wide=mark+Vector3.UP*site[4]+axis*64.
+			for eye in [ground_eye,wide]:
+				var high=eye==wide
+				pose(w,[eye.x,eye.y,eye.z,aim.x,aim.y+(4.45 if k in ["willow_crest","willow_pump"] and not high else 1.45),aim.z])
+				await wait_frames(28)
+				await snap(w,path,k+("-air" if high else "-eye"))
+		return
+	if "seedbed" in w.args:
+		for key in ["fork","mercer_drill","home","oakes"]:
+			var v={"fork":[380.5,-13.5],"mercer_drill":[414.5,-295.5],"home":[260.5,-5.5],"oakes":[-211.5,425.5]}[key]
+			w.teleport(v[0],v[1])
+			w.street.orbit=.39
+			w.street.pitch=asin(.6)
+			w.street.zoom=.48
+			w.set_hour(720)
+			await wait_frames(28)
+			var ground=w.valley
+			var id=ground.kind(v[0],v[1])
+			if id!=(7 if key in ["fork","mercer_drill"] else 6):push_error("Off crop "+key+" "+str(id))
+			if "drill_banks" in w.args:
+				await inspect_drill_bank(w,path,key,Vector2i(floori(v[0]),floori(v[1])),id)
+				continue
+			print("SEEDBED ",key," ",ground.land[3*ground.index(v[0],v[1])+2])
+			await snap(w,path,key)
+			w.cycle_state()
+			await snap(w,path,key+"-aged")
+			w.cycle_state()
+			ground.show_nature(1)
+			await snap(w,path,key+"-bare")
+			ground.show_nature(0)
+		return
+	if "corn_walk" in w.args:
+		var spots={"pond_row":[270.5,142.5],"mercer":[443.5,-292.5],"tree_lane":[438.5,-304.5],
+			"west_row":[320.5,-3.5],"crop_edge":[263.5,142.5],"slope":[251.5,142.5],"inside":[380.5,-13.5]}
+		for mark in spots:
+			if "select" in w.args and mark not in w.args:continue
+			w.teleport(spots[mark][0],spots[mark][1])
+			w.street.orbit=PI+.39 if mark=="west_row" else .39
+			w.street.pitch=asin(.6)
+			w.street.zoom=1.
+			await wait_frames(28)
+			if mark=="inside":
+				var feet=w.street.player.global_position
+				for dx in range(-4,5):
+					for dz in range(-4,5):
+						if w.valley.kind(floori(feet.x)+dx,floori(feet.z)+dz)!=7:
+							push_error("Corn interior camera outside planted rows at "+str(feet))
+							return
+				if "corn_stride" in w.args:
+					await corn_stride(w,path)
+					return
+				if "corn_orbit" in w.args:
+					for j in 8:
+						w.street.orbit=.39+j*PI*.25
+						w.street.pitch=[.43,.64,1.0,.64][j%4]
+						w.street.zoom=.48
+						w.set_hour(720 if j<4 else 1180)
+						await snap(w,path,"orbit-"+str(j))
+					w.street.orbit=.39
+					w.street.pitch=asin(.6)
+					w.street.zoom=1.
+			for hour in ([390,720,1180,1260] if "hours" in w.args else [1180]):
+				w.set_hour(hour)
+				await snap(w,path,"%s-%04d"%[mark,hour])
+			if "season_pair" in w.args:
+				w.cycle_state()
+				w.set_hour(720)
+				await snap(w,path,mark+"-aged")
+				w.cycle_state()
+		return
 	if "grain" in w.args and "perf" not in w.args:
 		for key in GRAIN:
+			if "select" in w.args and key not in w.args:continue
 			pose(w,treeline(w,key))
 			await wait_frames(16)
 			for m in ([390,720,930,1050] if "hours" in w.args else [720]):
@@ -1692,7 +2562,7 @@ func run(w,path):
 	if "shade_pair" in w.args or "field_pair" in w.args:
 		await compare_contacts(w,path)
 		return
-	if "walk" in w.args or "perf" in w.args:
+	if ("walk" in w.args and "mill_block" not in w.args) or "perf" in w.args:
 		await measure(w,path)
 		return
 	if "postcard" in w.args:
@@ -1923,6 +2793,66 @@ func run(w,path):
 				w.set_hour(minute)
 				await snap(w,path,"%s-%04d"%[tag,minute])
 		return
+	if "campus" in w.args:
+		# Read the same shots and walk-up stops that Lab exposes.
+		for yard in w.street.plan.yards:
+			var key=yard[0]
+			if key not in w.args:continue
+			var b=yard[2]
+			for aged in ([false,true] if "eras" in w.args else ["outbreak" in w.args]):
+				if aged!=w.street.plan.market.aged:w.cycle_state()
+				for i in b.shots.size()+b.stops.size():
+					var j=i-b.shots.size()
+					var tag=key+("_eye%02d"%i if j<0 else "_jade%02d"%j)
+					if "select" in w.args and tag not in w.args:continue
+					if j<0:
+						var v=b.shots[i]
+						var a=b.to_global(Vector3(v[1],v[2],v[3]))
+						var t=b.to_global(Vector3(v[4],v[5],v[6]))
+						pose(w,[a.x,a.y,a.z,t.x,t.y,t.z])
+						w.fly_fov=63.
+					else:
+						var stop=b.stops[j]
+						var a=b.to_global(Vector3(stop[1],0,stop[2]))
+						w.set_camera(0)
+						w.teleport(a.x,a.z)
+						if stop.size()>3 and stop[3]>0.:
+							a.y+=stop[3]+.07
+							w.street.player._reset_map_actor_at(a,.19)
+							w.street.target=a
+							w.street.cam_y=a.y
+						w.street.orbit=b.rotation.y+deg_to_rad(b.yaw_stops[j])+.42
+						w.street.pitch=.72
+						w.street.zoom=.52
+					await wait_frames(24)
+					var hours=[930,1260] if "hours" in w.args else [930]
+					if "shift_arc" in w.args:hours=[390,480,720,930,1050,1140,1260,0]
+					for minute in hours:
+						w.set_hour(minute)
+						await wait_frames(10)
+						await snap(w,path,"%s%s-%04d"%[tag,"-after" if aged else "",minute])
+		return
+	if "tank_pass" in w.args:
+		var actor=w.street.player
+		for side in [-1.,1.]:
+			w.set_camera(0)
+			w.teleport(720.8,-101.)
+			w.set_hour(930 if side<0. else 1260)
+			w.street.orbit=1.87
+			w.street.pitch=.39 if side<0. else .79
+			w.street.zoom=.48
+			await wait_frames(24)
+			actor.scripted_input=true
+			actor.requested_run=true
+			actor.requested_direction=Vector2(.3,.954).normalized()
+			for i in 150:
+				await RenderingServer.frame_post_draw
+				if i%10==5:await snap(w,path,"stride%s-%03d"%["day" if side<0. else "night",i])
+			actor.requested_direction=Vector2.ZERO
+			actor.requested_run=false
+			actor.scripted_input=false
+			print("TANK end ",actor.position)
+		return
 	if "mill_block" in w.args:
 		if "bare" in w.args:w.valley.show_nature(2)
 		for aged in ([false,true] if "eras" in w.args else ["outbreak" in w.args]):
@@ -1934,6 +2864,7 @@ func run(w,path):
 				var hours=[930,1260] if "hours" in w.args else [930]
 				if "dusk" in w.args:hours.append(1180)
 				if "sun_arc" in w.args:hours=[390,720,930,1050,1180,1260]
+				if "shift_arc" in w.args:hours=[390,480,720,930,1050,1140,1260,0]
 				for minute in hours:
 					w.set_hour(minute)
 					await wait_frames(10)
@@ -2020,6 +2951,45 @@ func run(w,path):
 				w.set_hour(m)
 				await snap(w,path,"%s-%04d"%[key,m])
 			Engine.time_scale=speed
+		return
+	if "field_dusk" in w.args:
+		var viewer=w.valley.flora.viewer
+		still_grass(viewer)
+		fog_camera(w,"valley")
+		await wait_frames(28)
+		var log=FileAccess.open(path+"/light.txt",FileAccess.WRITE)
+		for minute in [390,720,1150,1180,1210,1260,0]:
+			w.set_hour(minute)
+			await wait_frames(12)
+			var mat=viewer._meshes[4].surface_get_material(0)
+			log.store_line(str(minute," ",viewer.oaks.canopy.get_shader_parameter("lantern_rim")," ",viewer.oaks.canopy.get_shader_parameter("brush_rim")," ",viewer.oaks.canopy.get_shader_parameter("follow")," ",mat.get_shader_parameter("night_return")," ",mat.get_shader_parameter("meadow_lamp")," ",mat.get_shader_parameter("blade_match")," ",mat.get_shader_parameter("study_ground_sky_scale")," ",mat.shader.code.contains("sky_return(ALBEDO)")))
+			await snap(w,path,"walk"+str(minute))
+		log.close()
+		return
+	if "field_seam" in w.args:
+		var v=w.valley
+		still_grass(v.flora.viewer,true)
+		fog_camera(w,"valley")
+		w.set_hour(720)
+		await wait_frames(30)
+		var p=w.street.player.global_position
+		var log=FileAccess.open(path+"/soil.txt",FileAccess.WRITE)
+		log.store_line(str(p))
+		for z in range(194,217):
+			var line=str(z)+" "
+			for x in range(-477,-453):
+				line+="0123456789abcdefghijklmnopqrstuv"[v.kind(x,z)]
+			log.store_line(line)
+		for group in v.flora.catalog.values():
+			for id in group:
+				for t in group[id]:
+					if t.origin.distance_to(p)<14.:log.store_line(str(id," ",t.origin," ",v.kind(t.origin.x,t.origin.z)))
+		log.close()
+		await snap(w,path,"walk")
+		for entry in [[-466.,19.,205.,-466.,0.,204.99],[-470.,p.y+1.57,202.,-465.,p.y+.31,205.],[-462.,p.y+2.4,211.,-465.,p.y+.35,205.]]:
+			pose(w,entry)
+			await wait_frames(22)
+			await snap(w,path,"bank"+str(int(entry[0])))
 		return
 	if "meadow_clock" in w.args:
 		var v=w.valley.flora.viewer
@@ -2443,6 +3413,7 @@ func run(w,path):
 				await snap(w,path,key+"-%04d"%h)
 		return
 	if "still" in w.args:
+		if "bare_banks" in w.args:w.valley.show_nature(2)
 		for key in STILL:
 			if "select" in w.args and key not in w.args:continue
 			pose(w,STILL[key])
@@ -2452,14 +3423,10 @@ func run(w,path):
 				await snap(w,path,key+"-%04d"%m)
 		return
 	if "riffles" in w.args:
-		var drops=[[-578,-289,-1.55,34.],[-164,-184,-2.05,19.],[260,-149,-2.55,-9.],[653,-19,-3.05,81.],[681,397,-3.55,101.]]
-		for i in drops.size():
-			var point=drops[i]
-			var target=Vector3(point[0]+.5,point[2]-.14,point[1]+.5)
-			var ahead=Vector3.RIGHT.rotated(Vector3.UP,-deg_to_rad(point[3]))
+		if "bare" in w.args:w.valley.show_nature(2)
+		for i in DROPS.size():
 			for high in [false,true]:
-				var eye=target+ahead*(10. if high else 4.4)+Vector3.UP*(6.7 if high else .98)+ahead.cross(Vector3.UP)*(2.6 if high else -.95)
-				pose(w,[eye.x,eye.y,eye.z,target.x,target.y,target.z])
+				riffle_view(w,i,high)
 				w.set_hour(930)
 				await snap(w,path,str(i)+("-high" if high else "-low"))
 		return
@@ -3027,6 +3994,27 @@ func run(w,path):
 				var b=row[2]
 				if b.address not in b.LOTS or ("all" not in w.args and not b.address.begins_with(w.args[w.args.find("fronts")+1])):continue
 				if "border" in w.args and not (b.address in w.valley.flora.borders.PLANS or b.address in w.valley.flora.borders.TREES):continue
+				if "lot_line" in w.args and b.address in preload("family_paths.gd").ROAD:
+					var distance=absf(b.position.z-24.)
+					if "lane_jade" in w.args:
+						var elbow=preload("family_paths.gd").ROAD[b.address][2]
+						var pos=b.to_global(Vector3(b.width-.58,0,elbow))
+						w.teleport(pos.x,pos.z)
+						w.street.orbit=.51
+						w.street.zoom=.69
+						for minute in [930,1260]:
+							w.set_hour(minute)
+							await wait_frames(23)
+							await snap(w,path,b.address+"-"+str(minute))
+						continue
+					print("LOT ",b.address," ",b.position," ",distance)
+					for view in [[0.,distance*1.17,distance*.5,0.,distance*.5-.1,"plan"],[12.,6.,distance+5.,1.38,distance*.31,"lane"],[b.width,1.58,distance-1.,1.,b.depth+2.,"entry"]]:
+						var eye=b.to_global(Vector3(view[0],view[1],view[2]))
+						var aim=b.to_global(Vector3(0. if view[5]=="plan" else b.entrance,view[3],view[4]))
+						pose(w,[eye.x,eye.y,eye.z,aim.x,aim.y,aim.z])
+						w.set_hour(930)
+						await snap(w,path,b.address+"-"+view[5])
+					continue
 				for view in [[6.,5.,19.],[-6.,1.73,14.]]:
 					var eye=b.to_global(Vector3(view[0],view[1],view[2]))
 					var aim=b.to_global(Vector3(0,2.2,0))
@@ -3076,6 +4064,11 @@ func garden_view(w,key):
 	for row in w.street.plan.yards:
 		var house=row[2]
 		if house.address!=key:continue
+		if "mill_lawns" in w.args:
+			var depth=absf(house.position.z-24.)
+			var lane=house.to_global(Vector3(12.,6.,depth+5.))
+			var target=house.to_global(Vector3(house.entrance,1.38,depth*.31))
+			return [lane.x,lane.y,lane.z,target.x,target.y,target.z]
 		if "fabric" in w.args:
 			var rear=house.to_global(Vector3(-3.,4.8,-15.))
 			var aim=house.to_global(Vector3(.0,.92,-house.depth-1.36))
@@ -3137,6 +4130,7 @@ func measure(w,path):
 		if "grain" in w.args:
 			crowns=true
 			shots=["corn","stands","long","wheat","oakes","hyde","willow","rolls"]
+			if "corn_cost" in w.args:shots=["corn","tassel","maize_side","maize_top","maize_rise","maize_flight"]
 		if "skyline" in w.args:shots=SKYLINE.keys()
 		if "ascend" in w.args:shots=["hill","town"]
 		if "pine_ascent" in w.args:shots=["slope","rim"]
@@ -3155,6 +4149,7 @@ func measure(w,path):
 		elif tuft:shots=["ledge","lip","shelf"] if "cutbank" in w.args else ["grass","step","loam"]
 		if "wilds" in w.args:shots=["lane","tide","patch","crest"]
 		if "gardenspeed" in w.args:shots=["Laurel-2","Elm-9","Ridge-4","Mill-0"]
+		if "gardenspeed" in w.args and "mill_lawns" in w.args:shots=preload("family_paths.gd").ROAD.keys()
 		if "gardenspeed" in w.args and "fabric" in w.args:shots=["Elm-7","Park-3","Ridge-3"]
 		var ford="shoal_speed" in w.args
 		var hall_test="hall_cost" in w.args
@@ -3175,6 +4170,41 @@ func measure(w,path):
 		if "curb_speed" in w.args:shots=["post","walk","high","cross","mail"]
 		if "mill_cost" in w.args:
 			shots=["corner","rear","parking","front","walk","bay"]
+			if "ridge_flight" in w.args:shots=["grist_stream","grist_walk"]
+			if "ridge_cost" in w.args:shots=["grist_stream","grist_walk","grist_air","grist_jade","rake_side","swing_creek","pit_face","street_ref","rake_meadow"]
+			if "drill_cost" in w.args:shots=["drill_lane","drill_jade","drill_hill"]
+			if "split_pair" in w.args:shots=["slab_foot","slab_side","slab_turn"]
+			if "hill_cost" in w.args:shots=["bolt_sky","bolt_shelf","bolt_jade","hill_road","hill_shop","hill_town"]
+			if "hp_cost" in w.args:shots=["hp_jade","hp_air","hp_gate","hp_close"]
+			if "span_cost" in w.args:shots=["span_zoom","span_walk","span_night"]
+			if "flint_cost" in w.args:shots=["flint_low","flint_turn","flint_foot","flint_close"]
+			if "bolt_cost" in w.args:shots=["bolt_peak","bolt_jade","bolt_sky","bolt_front"]
+			if "grain_cost" in w.args:shots=["grain_turn","grain_field","grain_jade","grain_chute"]
+			if "fork_cost" in w.args:shots=["fork_walk","fork_east","fork_map"]
+			if "fern_cost" in w.args:shots=["fern_hollow","fern_eye","fern_jade"]
+			if "brow_cost" in w.args:shots=["brow_air","brow_peak","brow_jade","brow_east"]
+			if "north_cost" in w.args:shots=["north_jade","north_lane","north_air"]
+			if "press_cost" in w.args:shots=["parts_press","parts_vise","parts_pickup"]
+			if "slab_cost" in w.args:shots=["slab_vale","slab_turn","slab_north","slab_side","slab_foot"]
+			if "stock_cost" in w.args:shots=["stock_entry","stock_walk","stock_bend"]
+			if "rest_cost" in w.args:shots=["rest_air","rest_eye","rest_jade","bishop_row","drill_jade"]
+			if "bishop_cost" in w.args:shots=["bishop_eye","bishop_jade","bishop_air","bishop_far"]
+			if "switch_cost" in w.args:shots=["switch_ford","switch_run","switch_bend","switch_air"]
+			if "den_cost" in w.args:shots=["willow_den","willow_pool","willow_spit","willow_jade"]
+			if "sump_cost" in w.args:shots=["sump_eye","sump_pool","sump_bank","sump_jade"]
+			if "grist_cost" in w.args:shots=["grist_air","grist_stream","grist_walk","grist_jade"]
+			if "rake_cost" in w.args:shots=["rake_road","rake_side","rake_meadow","rake_jade"]
+			if "swing_cost" in w.args:shots=["swing_air","swing_creek","swing_gate","swing_toe","swing_camp"]
+			if "hale_cost" in w.args:shots=["hale_lane","hale_gate","hale_hill","hale_jade","hook_curve"]
+			if "pit_cost" in w.args:shots=["pit_air","pit_face","pit_launch","pit_lip","pit_jade"]
+			if "tank_cost" in w.args:shots=["haul_jade","tank_door","tank_low","tank_back","tank_far"]
+			if "haul_cost" in w.args:shots=["haul_air","haul_road","haul_jade","haul_edge"]
+			if "price_cost" in w.args:shots=["price_road","price_step","price_walk","price_sew"]
+			if "stand_cost" in w.args:shots=["stand_view","stand_turn","stand_stop","stand_jade","stand_counter"]
+			if "squash_cost" in w.args:shots=["squash_leaf","gourd_jade","squash_near","squash_far","squash_long"]
+			if "gourd_cost" in w.args:shots=["gourd_field","gourd_gate","gourd_plot","gourd_jade","gourd_road"]
+			if "flood_cost" in w.args:shots=["flood_eye","flood_jade","flood_bar","flood_run"]
+			if "tread_cost" in w.args:shots=["baker_rim","baker_pad","baker_gate","shift_rim","shift_pad","shift_gate","street_ref"]
 			if "wash_cost" in w.args:shots=["branch","basin","fan","feet","swale","brook"]
 			if "elm_cost" in w.args:shots=["elm_strip","mann","mann_jade","webb_foot","webb_yard","boyd_foot"]
 			if "upper_cost" in w.args:shots=["wells_front","sloan_gate","sloan_path","tricycle","laurel_view","steps_tall","upper_wade","upper_shingle","steps_bar"]
@@ -3182,25 +4212,97 @@ func measure(w,path):
 			if "station_cost" in w.args:shots=["sv_aerial","sv_civic","sv_dusk","sv_watch","sv_apron","sv_front","sv_fork","sv_motor","sv_roof","sv_link","sv_staff","sv_wash"]
 			if "june_cost" in w.args:shots=["june_sky","june_counter","june_gate","june_park","june_van","june_link","june_stalls","june_drive","june_stop","june_load","sv_civic","june_bend"]
 			if "hemlock_cost" in w.args:shots=["hem_meadow","hem_cross","hem_hill","hem_fly","hem_wide","hem_honey","hem_fan","hem_needle","hem_cutbank"]
+			if "park_pair" in w.args and w.wash.banner:shots=["hawks_tail","hawks_pickup","hawks_aerial","hawks_eyes","hawks_colors","hawks_tail_hot"]
 			if "hawks_cost" in w.args:shots=["hawks_aerial","hawks_game","hawks_pickup","hawks_eyes","hawks_lot","hawks_tail"]
 			if "pond_cost" in w.args:shots=["pond_vale","pond_glade","pond_jetty","sedge_bar","sedge_walk","sedge_ridge"]
 			if "bow_cost" in w.args:shots=["bow_sky","bow_point","bow_swale","bow_bar","bow_gap","bow_pond","bow_loop","bow_beach"]
 			if "distant_cost" in w.args:shots=["dawn_west","dawn_east","dawn_cattle","dawn_terrace","dawn_flight","dawn_oblique","reed_water","street_ref"]
 			if "link_cost" in w.args:shots=["cove_post","cove_mill","cove_foot","cove_zebra","cove_gate","cove_head"]
+			if "finch_pair" in w.args:shots=["finch_foot"]
+			if "finch_cost" in w.args:shots=["finch_entry","finch_foot","pump_jade","finch_aisle"]
+			if "grade_cost" in w.args:shots=["pike_grade","tow_exit","tire_walk","apron_grade"]
 			if "pike_cost" in w.args:shots=["street_ref","pike_truck","pike_walk","pike_shop","pike_slide","pike_return"]
 			if "pine_cost" in w.args:shots=["pine_hollow","pine_guest","pine_room","pine_walk","pine_park","pine_lane"]
 			if "briar_cost" in w.args:shots=["briar_tower","briar_eye","briar_scale","briar_bill","briar_jade","briar_park"]
 			if "glade_cost" in w.args:shots=["knob_gap","knob_mist","knob_brook","knob_spring","knob_sip","knob_east"]
+			if "valley_cost" in w.args:shots=["plant_valley","plant_gate","plant_scalehut","plant_jade","plant_east","plant_grid","sv_arrival","sv_yard","plant_coal","plant_cooling"]
 			if "clinic_cost" in w.args:shots=["clinic_strip","clinic_entry","clinic_foot","clinic_park","sheriff_row","ambulance_canopy","ambulance_jade","green_front","green_jade","clinic_north"]
 			if "east_cost" in w.args:shots=["street_ref","pump_jade","garage_eye","post_apron","east_walk","postal_dispatch"]
+		var wire_pair="air_speed" in w.args and "wire_pair" in w.args
+		var dock_pair="dock_pair" in w.args and "poolbench" in w.args
+		if dock_pair:shots=["pilings","landing","planks","deck","open"]
+		if wire_pair:shots=["street","shop"]
 		if "sprint" in w.args:shots=["travel","boost"]
 		if "narrow" in w.args:w.valley.frame_budget_usec=640
+		var crop_test="corn_foot_cost" in w.args and w.mode=="World"
+		var scout_test=("spur_cost" in w.args or "gap_cost" in w.args or "patrol_cost" in w.args or "watch_cost" in w.args or "way_cost" in w.args or "care_cost" in w.args or "craft_cost" in w.args or "boat_cost" in w.args or "supper_cost" in w.args or "lodge_cost" in w.args or "camp_cost" in w.args or "willow_cost" in w.args or "quarry_cost" in w.args or "parts_cost" in w.args or "scale_cost" in w.args) and w.mode=="World"
+		if scout_test:shots=["east_gate","east_cut","east_bluff","pit_air"]
+		if scout_test and "spur_cost" in w.args:
+			shots=["spur_stop","spur_scope","spur_seat","spur_valley"]
+		elif scout_test and "gap_cost" in w.args:
+			shots=["gap_ridge","gap_entry","gap_house","gap_mast"]
+		elif scout_test and "patrol_cost" in w.args:
+			shots=["patrol_fork","patrol_cache","patrol_tools","patrol_turn"]
+		elif scout_test and "watch_cost" in w.args:
+			shots=["watch_base","watch_side","watch_rise","watch_ridge"]
+		elif scout_test and "way_cost" in w.args:
+			shots=["fork_wash","fork_fire","fork_deck","fork_hill"]
+		elif scout_test and "care_cost" in w.args:
+			shots=["aid_gate","aid_front","wash_front","wash_turn"]
+		elif scout_test and "craft_cost" in w.args:
+			shots=["craft_front","craft_side","craft_rear","craft_turn"]
+		if scout_test and "boat_cost" in w.args:
+			shots=["boat_bank","boat_down","boat_bluff","boat_gate"]
+		if scout_test and "supper_cost" in w.args:
+			shots=["supper_front","supper_side","supper_back","supper_fire"]
+		if scout_test and "lodge_cost" in w.args:
+			shots=["lodge_front","lodge_side","lodge_back","lodge_trail"]
+		if scout_test and "camp_cost" in w.args:
+			shots=["pine_gate","pine_path","pine_ring","pine_table"]
+		if scout_test and "willow_cost" in w.args:
+			shots=["willow_pump","willow_tank","willow_bees","willow_honey"]
+		if scout_test and "parts_cost" in w.args:
+			shots=["parts_front","parts_lane","parts_rear","parts_bay"]
+		if scout_test and "scale_cost" in w.args:
+			shots=["scale_mouth","scale_tracks","scale_spoil","scale_relief"]
+			if "outage" in w.args:w.cycle_state()
+		if crop_test:shots=["drill_day","drill_dusk","drill_high","drill_turn"]
+		var relay_flight="relay_flight" in w.args and w.mode=="World"
+		var track=PackedVector3Array()
+		if relay_flight:
+			shots=["relay_up","relay_down"]
+			for pt in w.valley.survey.radio_track:
+				track.append(Vector3(pt[0],w.valley.ground(pt[0],pt[1])+18.,pt[1]))
+			# Low-pass terrain steps, keeping the actual survey XZ.
+			for i in track.size():
+				track[i].y=lerpf(track[maxi(i-1,0)].y,track[i].y,.15)
 		if w.mode!="World":shots=["dairy","forest","farm"]
 		for key in shots:
-			var entry=MILL_BLOCK[key] if "mill_cost" in w.args else GREEN_WALK[key] if "park_speed" in w.args else BLUE_HOUR[key] if "lane_speed" in w.args else [] if "air_speed" in w.args else CURBS[key] if "curb_speed" in w.args else [] if fit_doors or tuft or county_edge else MILL_WALK[key] if "row_speed" in w.args else [] if ford or "timberspeed" in w.args else wild_view(w,key) if "wilds" in w.args else garden_view(w,key) if "gardenspeed" in w.args else STILL[key] if "poolbench" in w.args else MERCURY[key] if mercury else [] if "lampspeed" in w.args else SKYLINE[key] if "skyline" in w.args or "pine_ascent" in w.args else treeline(w,key) if crowns else SPOTS["town" if key=="night" else "driver" if key in ["travel","boost"] else key]
-			if "mill_cost" in w.args:
-				mill_camera(w,key)
+			var entry=[] if relay_flight or crop_test or scout_test or "mill_cost" in w.args else GREEN_WALK[key] if "park_speed" in w.args else BLUE_HOUR[key] if "lane_speed" in w.args else [] if "air_speed" in w.args else CURBS[key] if "curb_speed" in w.args else [] if fit_doors or tuft or county_edge else MILL_WALK[key] if "row_speed" in w.args else [] if ford or "timberspeed" in w.args else wild_view(w,key) if "wilds" in w.args else garden_view(w,key) if "gardenspeed" in w.args else DOCK[key] if dock_pair and DOCK.has(key) else STILL[key] if "poolbench" in w.args else MERCURY[key] if mercury else [] if "lampspeed" in w.args else SKYLINE[key] if "skyline" in w.args or "pine_ascent" in w.args else treeline(w,key) if crowns else SPOTS["town" if key=="night" else "driver" if key in ["travel","boost"] else key]
+			if relay_flight:
+				if key=="relay_down":track.reverse()
+				var origin=track[0]
+				pose(w,[origin.x,origin.y,origin.z,origin.x-30.,origin.y-18.,origin.z])
+				w.set_hour(950)
+			elif scout_test:
+				if key=="pit_air":pose(w,[633.,144.,-156.,780.,6.,-285.])
+				else:
+					var station=SCOUT[key]
+					w.set_camera(0)
+					w.teleport(station[0],station[1])
+					w.street.orbit=atan2(station[0]-station[2],station[1]-station[3])
+					w.street.pitch=asin(.6)
+					w.street.zoom=1.
 				w.set_hour(1260 if "dark" in w.args else 930)
+			elif crop_test:
+				w.teleport(380.5,-13.5)
+				w.street.orbit=.39
+				w.street.pitch=1. if key=="drill_high" else asin(.6)
+				w.street.zoom=.48 if key in ["drill_day","drill_dusk"] else 1.
+				w.set_hour(1180 if key=="drill_dusk" else 720)
+			elif "mill_cost" in w.args:
+				mill_camera(w,key)
+				w.set_hour(1260 if "dark" in w.args or key=="span_night" else 930)
 			elif "lane_speed" in w.args or "park_speed" in w.args:
 				pose(w,entry)
 				w.set_hour(1180)
@@ -3218,6 +4320,7 @@ func measure(w,path):
 			elif jade_fans:
 				for view in JADE_FANS+RIM_VIEWS:
 					if view[0]==key:jade_grass_view(w,view)
+				if "night_rim" in w.args:w.set_hour(1260)
 			elif tuft and "cutbank" in w.args:
 				var spot={"ledge":[274.5,12.,-135.,264.5,7.8,-135.],
 					"lip":[261.5,3.72,-136.,251.5,-1.98,-135.],
@@ -3246,6 +4349,11 @@ func measure(w,path):
 							if item.id=="creek.kitchen":basin_pose(w,b,item)
 					break
 				w.set_hour(930)
+			elif "ford_pair" in w.args and "poolbench" in w.args and key=="ford":
+				w.teleport(682.,390.)
+				w.street.orbit=.66
+				w.street.zoom=.49
+				w.set_hour(1260 if "ford_night" in w.args else 720)
 			elif ford:
 				w.teleport({"idle":682.,"walk":679.,"run":675.}[key],390.)
 				w.street.orbit=.69
@@ -3264,7 +4372,7 @@ func measure(w,path):
 				pose(w,entry)
 				if "poolbench" in w.args and "pool_hours" in w.args:
 					w.set_hour({"pier":390,"lily":390,"oxbow":390,"ford":1050,"deck":480,
-						"narrows":1140,"spill":720,"open":0}.get(key,720))
+						"landing":1260,"planks":1050,"narrows":1140,"spill":720,"open":0}.get(key,720))
 				else:w.set_hour(1260 if mercury or key=="night" else 720)
 			await wait_frames(60)
 			if ford:
@@ -3272,14 +4380,94 @@ func measure(w,path):
 				w.street.player.requested_run=key=="run"
 				w.street.player.requested_direction=Vector2.ZERO if key=="idle" else Vector2.RIGHT
 			var times=[]
+			if key=="hawks_tail_hot":await wait_frames(240)
 			var last=Time.get_ticks_usec()
-			var running=key in ["travel","boost"]
-			for i in (1200 if roof_run else 1000 if running or "fir_hold" in w.args else 300):
+			var running=relay_flight or key in ["travel","boost"]
+			# pool_pair profiles only the two water uniforms. Keep the pilings,
+			# lights and visibility identical. ABBA then BAAB, 10 x 30 frames
+			# (last two windows AB). Discard the first 10 after each switch.
+			var crest_pair="crest_pair" in w.args and "poolbench" in w.args
+			var glaze_pair=dock_pair or crest_pair or ("ford_pair" in w.args and "poolbench" in w.args)
+			var parameter="mirror_dock" if dock_pair else "filter_crest" if crest_pair else "ford_glaze"
+			var pair=glaze_pair or ("poolbench" in w.args and "pool_pair" in w.args)
+			var pools=[]
+			if pair:
+				var targets=[w.valley.mat,w.valley.park]
+				if not glaze_pair and w.valley.backdrop:targets.append(w.valley.backdrop.ground_material)
+				for mat in targets:
+					if glaze_pair:pools.append([mat,mat.get_shader_parameter(parameter)])
+					elif mat:pools.append([mat,mat.get_shader_parameter("pool_night"),mat.get_shader_parameter("jetty_width")])
+			var lamp_pair="air_speed" in w.args and "lamp_pair" in w.args
+			if lamp_pair:
+				w.air_choice(1)
+				await wait_frames(32)
+				last=Time.get_ticks_usec()
+			var trunks=[]
+			if jade_fans and "bole_pair" in w.args:
+				var viewer=w.valley.flora.viewer
+				if viewer and viewer.pine_ok:trunks.append(viewer.forest.canopy)
+				if viewer and viewer.oak_ok:trunks.append(viewer.oaks.canopy)
+			var enabled=false
+			# Identical gameplay view, ABBA/BAAB. Record actual reveal amounts
+			# so transition and endpoint samples can be evaluated separately.
+			var finch_pair=key=="finch_foot" and "finch_pair" in w.args
+			var shop_cover=w.street.plan.station.cover if finch_pair else null
+			# Isolate this single draw and its shadow. Keep time, wind,
+			# streaming and every other school prop alive in both states.
+			var park_pair="park_pair" in w.args and key.begins_with("hawks_") and w.wash.banner!=null
+			# Hold the path, water and camera fixed. Only the crossing and its
+			# waymark change visibility. Compare adjacent windows at like clocks.
+			var split_node=w.find_child("Willow split crossing",true,false) if "split_pair" in w.args else null
+			if "split_pair" in w.args and split_node==null:
+				push_error("split_pair needs the active Willow crossing")
+				return
+			var anchor=Time.get_unix_time_from_system() if park_pair or split_node else 0.
+			var start=Time.get_ticks_usec() if park_pair or split_node else 0
+			for i in (960 if split_node else 664 if relay_flight else 1920 if finch_pair else 1200 if roof_run else 1000 if running or "fir_hold" in w.args else 300):
+				if split_node and i%30==0:
+					enabled=(floori(i/30.)%8 in [1,2,4,7]) != ("split_reverse" in w.args)
+					split_node.visible=enabled
+				if wire_pair and i%30==0:
+					enabled=(floori(i/30.) in [1,2,4,7,9]) != ("wire_reverse" in w.args)
+					w.street.plan.clay.set_shader_parameter("fine_wire",enabled)
+				if lamp_pair and i%30==0:
+					enabled=(floori(i/30.) in [1,2,4,7,9]) != ("lamp_reverse" in w.args)
+					w.look.pool_shadow(enabled)
+				if not trunks.is_empty() and i%30==0:
+					enabled=(floori(i/30.) in [1,2,4,7,9]) != ("bole_reverse" in w.args)
+					for trunk in trunks:trunk.set_shader_parameter("soft_bole",enabled)
+				if park_pair and i%30==0:
+					enabled=(floori(i/30.) in [1,2,4,7,9]) != ("park_reverse" in w.args)
+					w.wash.banner.visible=enabled
+				if finch_pair and i%120==0:
+					enabled=(floori(i/120.)%8 in [1,2,4,7]) != ("finch_reverse" in w.args)
+					shop_cover.project_roof=enabled
+				if pair and i%30==0:
+					enabled=(floori(i/30.) in [1,2,4,7,9]) != ("pool_reverse" in w.args)
+					for state in pools:
+						if glaze_pair:
+							state[0].set_shader_parameter(parameter,state[1] if enabled else (false if crest_pair or dock_pair else 0.))
+							continue
+						state[0].set_shader_parameter("pool_night",state[1] if enabled else 0.)
+						state[0].set_shader_parameter("jetty_width",state[2] if enabled else Vector2.ZERO)
 				if hall_test:w.fly=crossing*Vector3(0.,0.,1.235+2.115*cos(i*TAU/150.))
 				if "pine_ascent" in w.args:w.fly.y=80.+460.*sin(PI*i/299.)
 				if "ascend" in w.args:
 					w.fly.y=34.+545.*sin(PI*i/299.)
+				if relay_flight:
+					# Reproducible Ctrl flight at 56 m/s on a nominal 120 Hz timeline.
+					var t=i*(track.size()-1)/663.
+					var a=mini(floori(t),track.size()-2)
+					w.fly=track[a].lerp(track[a+1],t-a)
+					var tangent=track[mini(a+15,track.size()-1)]-track[maxi(0,a-6)]
+					w.street.orbit=atan2(-tangent.x,-tangent.z)
+				if "ridge_flight" in w.args:
+					# From rest to Ctrl speed, then hold still again.
+					if i>=50 and i<250:
+						w.fly.x+=.467 if key=="grist_stream" else .036
 				if key=="travel":w.fly.x+=.72
+				if key=="maize_flight":w.fly.x=168.+i*.91
+				if key=="drill_turn":w.street.orbit=.39+i*TAU/300.
 				if key=="boost":w.fly.x=-248.+absf(fposmod(i*5.+1200.,2400.)-1200.)
 				await RenderingServer.frame_post_draw
 				var tick=Time.get_ticks_usec()
@@ -3299,7 +4487,30 @@ func measure(w,path):
 					row.append(w.valley.pending.size())
 					row.append(w.valley.queue.size())
 					row.append(w.valley.flora.waiting.size())
+					row.append_array([w.valley.stand_usec*.001,w.valley.window_usec*.001])
+					if w.valley.trace_tiles:row.append_array(w.valley.phases)
+				if pair or lamp_pair or wire_pair or not trunks.is_empty():
+					if i%30<10:continue
+					row.append(int(enabled))
+				if split_node:
+					if i%30<10:continue
+					row.append_array([int(enabled),anchor+(tick-start)*.000001,i])
+				if park_pair:
+					if i%30<10:continue
+					row.append_array([int(enabled),int(w.wash.in_wind),anchor+(tick-start)*.000001,i])
+				if finch_pair:row.append_array([int(enabled),shop_cover.amount])
 				times.append(row)
+			if wire_pair:w.street.plan.clay.set_shader_parameter("fine_wire","long_wire" not in w.args)
+			for trunk in trunks:trunk.set_shader_parameter("soft_bole","hard_bole" not in w.args)
+			if split_node:split_node.visible=true
+			if park_pair:w.wash.banner.visible=true
+			if finch_pair:shop_cover.project_roof=true
+			for state in pools:
+				if glaze_pair:
+					state[0].set_shader_parameter(parameter,state[1])
+					continue
+				state[0].set_shader_parameter("pool_night",state[1])
+				state[0].set_shader_parameter("jetty_width",state[2])
 			if ford:
 				w.street.player.requested_direction=Vector2.ZERO
 				w.street.player.scripted_input=false
@@ -3654,6 +4865,37 @@ func ridge_scan(w,path):
 	print("ARC peak ",worst," flags ",flagged," across ",measures)
 	if flagged>0:push_error("Broken sky ridge at a shared lattice corner")
 
+const DROPS=[[-578,-289,-1.55,34.],[-164,-184,-2.05,19.],[260,-149,-2.55,-9.],[653,-19,-3.05,81.],[681,397,-3.55,101.]]
+func riffle_view(w,i,high):
+	var point=DROPS[i]
+	var target=Vector3(point[0]+.5,point[2]-.14,point[1]+.5)
+	var ahead=Vector3.RIGHT.rotated(Vector3.UP,-deg_to_rad(point[3]))
+	var eye=target+ahead*(10. if high else 4.4)+Vector3.UP*(6.7 if high else .98)+ahead.cross(Vector3.UP)*(2.6 if high else -.95)
+	pose(w,[eye.x,eye.y,eye.z,target.x,target.y,target.z])
+
+# Native viewport sequence. Run with --fixed-fps 30 and Dummy audio.
+func river_film(w,path):
+	var frames=0
+	var closeup="lip_film" in w.args
+	var shots=[[3,930,false],[2,930,true]] if closeup else [["ford",1050],["spill",720],["oxbow",390]]
+	for view in shots:
+		if closeup:riffle_view(w,view[0],view[2])
+		else:pose(w,STILL[view[0]])
+		w.set_hour(view[1])
+		await wait_frames(45)
+		await record_view(w,path,"river",frames,180)
+		frames+=180
+		print("RIVER ",view[0]," ",frames)
+
+func record_view(w,path,prefix,first,count):
+	var viewport=w.get_viewport()
+	for i in range(first,first+count):
+		await RenderingServer.frame_post_draw
+		var image=preload("review_color.gd").capture(viewport)
+		if image.save_jpg(path+"/"+prefix+"%04d.jpg"%i,.947)!=OK:
+			push_error("Could not record %s frame %d"%[prefix,i])
+			return
+
 func fan_motion(w,path):
 	var field=w.valley.flora.viewer
 	if not field or not field.blades:
@@ -3708,11 +4950,16 @@ func fan_motion(w,path):
 		# Trunks and crowns in front of Jade. Concentrate the motion probe
 		# around the silhouette, including the outer ring at close zoom.
 		views=RIM_VIEWS
+		if "wire_pan" in w.args:
+			views=[["span",.51],["street",1.],["far",1.55],["block",2.4]]
 	var water="water_delta" in w.args
 	if water:
 		views=[["pier",390],["oxbow",390],["ford",1050],["open",0],["spill",720]]
 	for view in views:
 		if water:pose(w,STILL[view[0]])
+		elif window and "wire_pan" in w.args:
+			fog_camera(w,"street")
+			w.street.zoom=view[1]
 		elif view.size()==4:
 			jade_grass_view(w,view)
 		else:
@@ -3742,7 +4989,10 @@ func fan_motion(w,path):
 		for frame in 35:
 			if water:
 				for mat in [w.valley.mat,w.valley.park,w.valley.backdrop.ground_material]:
-					mat.set_shader_parameter("water_clock",4.17+frame/60.)
+					var stamp=4.17+frame/60.
+					if "river_period" in w.args:stamp=4.17+frame/.295
+					elif "river_wrap" in w.args:stamp=fposmod((frame-16)/60.,3600.)
+					mat.set_shader_parameter("water_clock",stamp)
 				if "water_slide" not in w.args:step=Vector3.ZERO
 			if window and "pan" in w.args:
 				var turn=Basis(Vector3.UP,(frame-16)*.00425)
@@ -3754,6 +5004,8 @@ func fan_motion(w,path):
 			var image=w.get_viewport().get_texture().get_image()
 			if "lens_delta" in w.args and frame in [0,8,24,32]:
 				preload("review_color.gd").display(image,w.get_viewport().use_hdr_2d).save_jpg(path+"/%s-%02d.jpg"%[view[0],frame],.946)
+			if water and "river_period" in w.args and frame in [0,1,2,3]:
+				preload("review_color.gd").display(image,w.get_viewport().use_hdr_2d).save_jpg(path+"/%s-%02d.jpg"%[view[0],frame],.96)
 			if frame==16:
 				var review=preload("review_color.gd").display(image,w.get_viewport().use_hdr_2d)
 				review.save_jpg(path+"/"+view[0]+("-%04d.jpg"%w.lighting.minutes),.946)
@@ -3840,7 +5092,61 @@ func turf_meter(w,tag):
 		print("TURF EV ",tag," ",name," ",n," ",result)
 	for mat in materials:mat.set_shader_parameter("shade",current)
 
+func soil_card(w,path):
+	# Detached calibration samples are never saved to the scene or used in play.
+	var mat:ShaderMaterial=w.valley.mat.duplicate()
+	if not mat.shader.code.contains("#define QUIET_SOIL"):
+		push_error("Choose soil=B, C or D for a calibration card")
+		return
+	var source=mat.shader.code
+	mat.shader=Shader.new()
+	mat.shader.code="#define SOIL_CARD\n"+source
+	for param in ["soil_tiles","soil_alt","soil_scale","survey","domain","banks","relief","fleck"]:
+		mat.set_shader_parameter(param,w.valley.mat.get_shader_parameter(param))
+	var rack=Node3D.new()
+	w.add_child(rack)
+	for i in 2:
+		var block=MeshInstance3D.new()
+		block.mesh=BoxMesh.new()
+		var height=1.-i*.5
+		block.mesh.size=Vector3(1.,height,1.)
+		block.material_override=mat
+		rack.add_child(block)
+		block.position=Vector3(154.5+i,8.-height*.5,16.5)
+	w.set_hour(720)
+	for eye in [[155.,9.47,18.72],[155.,7.58,19.3],[155.,5.76,18.65]]:
+		pose(w,eye+[155.,7.61,16.5])
+		await wait_frames(18)
+		capture_surface(w)
+		await snap(w,path,"card-"+str(eye[1]))
+	rack.queue_free()
+
+# Small sideways motion under the bare meadow camera. This crop stays
+# below the riser, so isolated one-pixel dips are not texture silhouettes.
+func rim_motion(w,path):
+	var start=w.fly
+	var dips=[]
+	for i in 24:
+		w.fly=start+Vector3.RIGHT*((i-12)*.005)
+		await wait_frames(3)
+		var frame=preload("review_color.gd").capture(w.camera.get_viewport())
+		if frame.get_size()!=Vector2i(1280,720):
+			push_error("rim_motion expects a 1280x720 viewport")
+			return
+		frame.convert(Image.FORMAT_L8)
+		var bytes=frame.get_data()
+		var count=0
+		for y in range(495,706):
+			for j in range(y*1280+415,y*1280+1200):
+				if int(bytes[j])+9<=mini(bytes[j-1280],bytes[j+1280]):count+=1
+		dips.append(count)
+	w.fly=start
+	FileAccess.open(path+"/rim_motion.json",FileAccess.WRITE).store_string(JSON.stringify(dips))
+
 func swatches(w,path):
+	if "soil_card" in w.args:
+		await soil_card(w,path)
+		return
 	var cuts={
 		"blade":[619.26,420.2,618.3,421.94,.85,-.71],
 		"step":[621,420,618,425,1.24,-.11],
@@ -3856,6 +5162,16 @@ func swatches(w,path):
 		"valley":[-187,-373,-388,-518,60.,-.27],
 		"farm":[234,6,233,1,1.8,-.75],
 		"jade":[617,422],"woods":[-211,-420],"ridge":[331,-69]}
+	if "quiet_views" in w.args:
+		cuts={"road":[163.,25.4],"drive":[155.,16.7],"timber":[-211.,-420.],"hill":[617.,422.],"lip":cuts.step,"rise":cuts.slope,"loam":cuts.loam,
+			"market_walk":[-12.,20.],"crossing":[-46.,24.],"stream":cuts.bank,
+			"cliff":cuts.cliff,"farm":cuts.farm,"hollow":cuts.hollow,
+			"porch":[155.,2.,12.,155.,6.,-.35]}
+		for row in w.street.plan.yards:
+			if row[0].begins_with("Mill-") and row[0].length()==6 and row[0].right(1).is_valid_int():
+				var b=row[2]
+				var at=b.to_global(Vector3(2.,0.,absf(b.position.z-24.)-11.))
+				cuts[row[0]]=[at.x,at.z]
 	if "cutbank" in w.args:
 		cuts={"wall":[257.,-132.],"ankle":[254.4,-130.88,256.,-137.,1.48,-.98],
 			"run":[261.5,-136.,251.,-135.,3.72,-.57],
@@ -3926,7 +5242,7 @@ func swatches(w,path):
 		var a=cuts[key]
 		if a.size()==2:
 			w.teleport(a[0],a[1])
-			w.street.orbit=PI*.5
+			w.street.orbit=.51 if "quiet_views" in w.args else PI*.5
 			w.street.zoom=.61
 			w.street.pitch=.73
 		else:
@@ -3943,6 +5259,7 @@ func swatches(w,path):
 			w.set_hour(m)
 			capture_surface(w)
 			await snap(w,path,"%s-%04d"%[key,m])
+			if "rim_motion" in w.args and key=="lip" and m==720:await rim_motion(w,path)
 			if "turf_proof" in w.args and "albedo" in w.args and "underpine" in w.args:await turf_meter(w,key)
 
 const COUNTER_WALK=preload("homestead.gd").COUNTERS
@@ -3964,3 +5281,218 @@ func fog_camera(w,key):
 	w.street.zoom=1.
 	w.street.pitch=asin(.6)
 	w.street.orbit=mark[2]
+
+# Track a terrace in Mercer Upland while flying sideways. Keep the lossless
+# centre crop and projected canopy coordinates for motion-compensated QA.
+# Run the existing controller in both directions. Record actual camera
+# frames so the window can be checked in motion and under changing yaw.
+func corn_stride(w,path):
+	var vp=w.camera.get_viewport()
+	var size=Vector2i(384,252)
+	var sheet=Image.create(size.x*4,size.y*3,false,Image.FORMAT_RGB8)
+	w.street.zoom=.48
+	for leg in 2:
+		w.set_hour(720 if leg==0 else 1180)
+		await wait_frames(15)
+		var start=w.street.player.global_position
+		var action="move_backward" if leg==0 else "move_forward"
+		Input.action_press(action)
+		var planted=true
+		for j in 12:
+			for frame in 7:
+				w.street.orbit+=.012 if leg==0 else -.012
+				await wait_frames(1)
+			var feet=w.street.player.global_position
+			planted=planted and w.valley.kind(floori(feet.x),floori(feet.z))==7
+			var im=vp.get_texture().get_image()
+			var shot=im.get_region(Rect2i((im.get_size()-size)/2-Vector2i(0,48),size))
+			shot=preload("review_color.gd").display(shot,vp.use_hdr_2d)
+			shot.convert(Image.FORMAT_RGB8)
+			sheet.blit_rect(shot,Rect2i(Vector2i.ZERO,size),Vector2i(j%4,j/4)*size)
+		Input.action_release(action)
+		var travel=start.distance_to(w.street.player.global_position)
+		if travel<2. or not planted:push_error("Corn traversal missed planted rows or stalled: "+str(travel))
+		sheet.save_jpg(path+"/stride-"+str(leg)+".jpg",.95)
+		print("SHOT stride ",leg," travel ",travel)
+
+# Find the closest exposed face within each field, with both the upper
+# and lower tile planted. Keep the direction independent of the row axis.
+func inspect_drill_bank(w,path,key,cell:Vector2i,id:int):
+	var v=w.valley
+	var best=INF
+	var ridge=Vector2i.ZERO
+	var face=Vector2i.ZERO
+	for z in range(cell.y-42,cell.y+43):
+		for x in range(cell.x-42,cell.x+43):
+			var p=Vector2i(x,z)
+			var d=p.distance_squared_to(cell)
+			if d>=best or v.kind(x,z)!=id:continue
+			for step in [Vector2i.RIGHT,Vector2i.DOWN,Vector2i.LEFT,Vector2i.UP]:
+				var q=p+step
+				if v.kind(q.x,q.y)==id and v.ground(x,z)>v.ground(q.x,q.y):
+					best=d
+					ridge=p
+					face=step
+					break
+	if face==Vector2i.ZERO:
+		print("SEEDBED flat ",key)
+		return
+	print("SEEDBED ",key," ",ridge," ",face)
+	var normal=Vector3(face.x,0,face.y)
+	var target=Vector3(ridge.x+.5,v.ground(ridge.x,ridge.y)-.2,ridge.y+.5)+normal*.5
+	var eye=target+normal*4.7+normal.cross(Vector3.UP)*2.2+Vector3.UP*1.84
+	pose(w,[eye.x,eye.y,eye.z,target.x,target.y,target.z])
+	await wait_frames(25)
+	v.show_nature(1)
+	await snap(w,path,key+"-bank")
+	v.show_nature(0)
+	w.set_camera(0)
+
+func corn_motion(w,path):
+	var center=Vector3(398.,w.valley.ground(398,-281)+1.48,-281.)
+	var vp=w.camera.get_viewport()
+	w.set_hour(720)
+	var samples=[]
+	for height in [38.,58.,72.,112.,170.]:
+		var start=center+Vector3(-4.,height*.8,height*.6)
+		pose(w,[start.x,start.y,start.z,start.x,center.y,center.z])
+		await wait_frames(26)
+		if vp.get_texture().get_size()!=Vector2(1280,720):
+			push_error("corn_motion expects a 1280x720 viewport")
+			return
+		var rect=Rect2i(512,280,256,160)
+		var strip=Image.create(256,160*32,false,Image.FORMAT_RGB8)
+		for i in 32:
+			w.fly=start+Vector3.RIGHT*i*.25
+			await wait_frames(1)
+			var crop=vp.get_texture().get_image().get_region(rect)
+			crop=preload("review_color.gd").display(crop,vp.use_hdr_2d)
+			crop.convert(Image.FORMAT_RGB8)
+			strip.blit_rect(crop,Rect2i(0,0,256,160),Vector2i(0,160*i))
+			var quad=[]
+			for d in [Vector3(-5,0,-5),Vector3(5,0,-5),Vector3(5,0,5),Vector3(-5,0,5)]:
+				var px=w.camera.unproject_position(center+d)-Vector2(rect.position)
+				quad.append([px.x,px.y])
+			samples.append([height,i,quad])
+		if strip.save_png(path+"/pass%d.png"%int(height))!=OK:push_error("corn_motion capture failed")
+		await snap(w,path,"view%d"%int(height))
+	FileAccess.open(path+"/corn_motion.json",FileAccess.WRITE).store_string(JSON.stringify(samples))
+
+# Approach the market, retreat, then change lenses with the distant pages live.
+func ridge_replay(w,path):
+	var kit=w.street.plan.ridge_kit
+	if not kit or kit.sites.is_empty():
+		push_error("Ridge kit missing")
+		return
+	var seen=false
+	for phase in 2:
+		if phase==1:w.cycle_state()
+		pose(w,[-17.,92.,600.,-17.,4.,6.])
+		w.fly_fov=59.
+		for i in 181:
+			var t=absf(1.-i/90.)
+			w.fly=Vector3(-17.,12.+80.*t,60.+540.*t)
+			await RenderingServer.frame_post_draw
+			var count=0
+			for site in kit.sites:
+				for pair in site[2]:
+					if pair[0].visible:count+=1
+					for src in pair[1]:
+						if src.layers!=(0 if pair[0].visible else 1):
+							push_error("Double draw or missing kit")
+							return
+			if i==90 and count!=0:
+				push_error("Close lens retained proxy")
+				return
+			if i in [0,45,90,135,180]:
+				await snap(w,path,"pass%d_%d"%[phase,i])
+				if i==180 and count>0:seen=true
+		for lens in [4,0]:
+			if lens==0:w.teleport(-17.,21.)
+			else:w.set_camera(lens)
+			await wait_frames(8)
+			if kit.sites.any(func(item):return item[3]):
+				push_error("Ridge kit leaked into map or gameplay")
+				return
+	if not seen:push_error("No proxy sites tested")
+
+# Hold the descending camera still while measuring one visible family at a time.
+func ridge_layers(w,path):
+	var v=w.valley
+	var vp=w.camera.get_viewport()
+	var results={}
+	w.set_hour(950)
+	var oak="bolt_layers" in w.args
+	for station in (["bolt_sky","bolt_front","bolt_peak","bolt_shelf"] if oak else [290,211,143,56]):
+		if oak:
+			pose(w,MILL_BLOCK[station])
+		else:
+			var trail=v.survey.radio_track
+			var pt=trail[station]
+			var dx=trail[station-15][0]-trail[station+6][0]
+			var dz=trail[station-15][1]-trail[station+6][1]
+			var h=v.ground(pt[0],pt[1])+18.
+			pose(w,[pt[0],h,pt[1],pt[0]+dx,h-.6*Vector2(dx,dz).length(),pt[1]+dz])
+		await wait_frames(80)
+		await snap(w,path,"ridge"+str(station))
+		var samples={}
+		var cover=[]
+		for tile in v.near.values():
+			for child in tile.get_children():
+				if child is MultiMeshInstance3D:cover.append(child)
+		var lots=[]
+		for row in w.street.plan.yards:lots.append(row[2])
+		var groups={"full":[],"trees":[v.flora],"backdrop":[v.backdrop],"terrain":v.far.values()+v.pages.values(),"grass":cover,"lots":lots,"street":[w.street.plan],"sectors":w.street.plan.get_children().filter(func(n):return n is MultiMeshInstance3D and n.multimesh and n.multimesh.mesh is BoxMesh and n.multimesh.mesh.material==w.street.plan.clay),"repeat":[]}
+		if oak:
+			groups["crowns"]=v.flora.active.values()
+			groups["near"]=v.near.values()
+			groups["close"]=v.flora.active.values().filter(func(n):return n.get_children().any(func(child):return child is MultiMeshInstance3D and child.material_override!=null))
+			var plan=w.street.plan
+			groups["labels"]=plan.find_children("*","Label3D",true,false)
+			groups["homes"]=plan.homes.duplicate()
+			if station=="bolt_sky":
+				var census={}
+				for site in [plan.station,plan.market]+plan.homes:
+					var counts={}
+					for part in site.find_children("*","MultiMeshInstance3D",true,false):
+						if not part.is_visible_in_tree() or part.visibility_range_end>0.:continue
+						var k=str(part.get_parent().name,"/",part.multimesh.mesh.get_class())
+						if not counts.has(k):counts[k]=[0,0]
+						counts[k][0]+=1
+						counts[k][1]+=part.multimesh.instance_count
+					census[str(site.name)]=counts
+				FileAccess.open(path+"/kit.json",FileAccess.WRITE).store_string(JSON.stringify(census))
+			groups["market"]=[plan.market,plan.station]
+			groups["multi"]=plan.get_children().filter(func(n):return n is MultiMeshInstance3D)
+			groups["repeat_end"]=[]
+		for label in groups:
+			var targets=groups[label].filter(func(n):return is_instance_valid(n) and n.visible)
+			for n in targets:n.hide()
+			await wait_frames(8)
+			samples[label]=[vp.get_render_info(Viewport.RENDER_INFO_TYPE_VISIBLE,Viewport.RENDER_INFO_DRAW_CALLS_IN_FRAME),vp.get_render_info(Viewport.RENDER_INFO_TYPE_VISIBLE,Viewport.RENDER_INFO_PRIMITIVES_IN_FRAME)]
+			for n in targets:n.show()
+		results[station]=samples
+	FileAccess.open(path+"/ridge.json",FileAccess.WRITE).store_string(JSON.stringify(results))
+
+# Follow the same ray in both directions to check the two levels of the patch.
+func squash_sweep(w,path):
+	var plot=w.street.plan.get_node("Oakes harvest")
+	var proxy=plot.layers.distant.get_child(0)
+	var pivot=proxy.global_transform*proxy.get_aabb().get_center()
+	var ray=Vector3(.36,.82,.46).normalized()
+	w.set_hour(930)
+	var vp=w.camera.get_viewport()
+	var overview={}
+	for step in [18,24,27,31,35,30,27,24,19]:
+		var eye=pivot+step*ray
+		pose(w,[eye.x,eye.y,eye.z,pivot.x,pivot.y,pivot.z])
+		await wait_frames(40)
+		var key="row%d-%d"%[overview.size(),step]
+		await snap(w,path,key)
+		var sample=[]
+		for display in [true,false,true]:
+			plot.visible=display
+			await wait_frames(5)
+			sample.append([vp.get_render_info(Viewport.RENDER_INFO_TYPE_VISIBLE,Viewport.RENDER_INFO_DRAW_CALLS_IN_FRAME),vp.get_render_info(Viewport.RENDER_INFO_TYPE_VISIBLE,Viewport.RENDER_INFO_PRIMITIVES_IN_FRAME)])
+		overview[key]=sample
+	FileAccess.open(path+"/sweep.json",FileAccess.WRITE).store_string(JSON.stringify(overview))

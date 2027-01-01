@@ -19,7 +19,7 @@ func _initialize():
 		land[3*i+2]=[158,162,192][i%3]
 		top[i]=5.-[.45,.5,1.][i%3]
 	var profile=preload("res://assets/graphics/biomes/creek_meadow.tres").duplicate()
-	grove.map={"land":land,"top":top,"offset":key,"span":Vector2i(50,50),"mode":"Survey","cover_profile":profile}
+	grove.map={"land":land,"top":top,"offset":key,"span":Vector2i(50,50),"mode":"Survey","compact_world":false,"cover_profile":profile}
 	var failures=0
 	var original={}
 	var baseline=profile.cattail_height

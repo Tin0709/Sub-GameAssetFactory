@@ -1,6 +1,20 @@
 extends RefCounted
 ## One construction path for Lab previews, streamed plots and collision audits.
 const TYPES={
+	"Gap-R":preload("county_relay.gd"),
+	"Pine-T":preload("pine_lookout.gd"),
+	"Camp-A":preload("hemlock_aid.gd"),
+	"Camp-W":preload("hemlock_wash.gd"),
+	"Camp-S":preload("sycamore_pavilion.gd"),
+	"Camp-H":preload("hickory_hall.gd"),
+	"Camp-L":preload("laurel_lodge.gd"),
+	"Slate-P":preload("slate_parts.gd"),
+	"Slate-Q":preload("slate_office.gd"),
+	"SV-W":preload("station_workshop.gd"),
+	"SV-A":preload("station_house.gd"),
+	"SV-B":preload("station_boiler.gd"),
+	"SV-T":preload("station_hall.gd"),
+	"Mill-M":preload("community_clinic.gd"),
 	"Farm-C":preload("henhouse.gd"),
 	"Mill-L":preload("sheriff.gd"),
 	"Main-B":preload("bell.gd"),

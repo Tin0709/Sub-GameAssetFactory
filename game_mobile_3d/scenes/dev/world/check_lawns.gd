@@ -64,6 +64,12 @@ func run():
 				var street=house.entrance+2.59
 				var cross=absf(local.z-turn)<1.+r and local.x>house.entrance-1.-r and local.x<street+1.+r
 				path=cross or (path and local.z<turn) or (local.z>turn and absf(local.x-street)<1.+r)
+			var links=preload("family_paths.gd").ROAD
+			if house.address in links and current_scene.street.plan.mill_block and "old_mill_lawns" not in OS.get_cmdline_user_args():
+				var link=links[house.address]
+				var extent=1.91 if house.address=="Mill-2" else .735
+				if absf(local.z-link[2])<extent+r and local.x>house.entrance-.75-r and local.x<center+r:
+					failures[house.address+"-link"]=local
 			var porch=local.z<house.depth+house.spec[6][2]+r and absf(local.x)<house.width+r
 			if land.kind(pos.x,pos.z)!=13 or absf(land.ground(pos.x,pos.z)-pos.y)>.01 or lane or path or porch:
 				failures[house.address]=local

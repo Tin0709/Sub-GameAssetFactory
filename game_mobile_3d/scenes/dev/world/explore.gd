@@ -1,10 +1,60 @@
 extends "res://scenes/dev/architecture/main_street.gd"
 var terrain
+
+# Only when the private skin is absent. This is a camera target for measuring
+# light, never a replacement player or a claim that the actor was tested.
+class SurveyPoint extends Hero:
+	func _ready()->void:
+		name="LightingSurvey"
+		set_process(false)
+		set_process_input(false)
+		set_process_unhandled_input(false)
+		run_speed=4.35
+		walk_speed=1.55
+		var body=CollisionShape3D.new()
+		var capsule=CapsuleShape3D.new()
+		capsule.radius=.29
+		capsule.height=1.70
+		body.shape=capsule
+		body.position.y=.85
+		add_child(body)
+	func _reset_map_actor_at(at:Vector3,_yaw:=0.)->void:
+		global_position=at
+		velocity=Vector3.ZERO
+		reset_physics_interpolation()
+	func _physics_process(dt:float)->void:
+		var camera=get_viewport().get_camera_3d()
+		if not camera:return
+		var input=Input.get_vector("move_left","move_right","move_forward","move_backward") if _live_movement_input_enabled() else Vector2.ZERO
+		var move=Vector3(input.x,0,input.y).rotated(Vector3.UP,camera.rotation.y)
+		velocity=move*(run_speed if Input.is_key_pressed(KEY_SHIFT) else walk_speed)+Vector3.UP*(minf(0.,velocity.y)-dt*24.)
+		move_and_slide()
+
+# CP14 only. PIX ViewCB event 2031 and Forest 35/38/39 agree on the
+# vertical FOV at different aspect ratios. The arm is the Day study's
+# separate-session estimate. The target height is tuned for Jade's soles.
+const FIXED_FOV := 26.231283
+const FIXED_ARM := 36.07
+const FIXED_ANGLE := PI / 4.
+const JADE_ANCHOR := .35
+var fixed_jade := false
+
+func frame_view()->void:
+	if not fixed_jade or lens!=3 or eyes:
+		super.frame_view()
+		return
+	orbit=FIXED_ANGLE
+	pitch=FIXED_ANGLE
+	var axes:=Basis(Vector3.UP,orbit)*Basis(Vector3.RIGHT,-pitch)
+	view.set_perspective(FIXED_FOV,.1,180.)
+	view.transform=Transform3D(axes,target+Vector3.UP*JADE_ANCHOR+axes.z*FIXED_ARM)
+	update_cover()
+
 var film
 var creek_light:=not "--cp11-light" in OS.get_cmdline_user_args()
 const Atmosphere=preload("creek_atmosphere.gd")
-func show_layout(index:int,_review_pad:=false)->void:
-	plan=preload("district.gd").new()
+func show_layout(index:int,_review_pad:=false,_campus:=false)->void:
+	plan=load("res://scenes/dev/world/cp14/compact_district.gd").new() if terrain.compact_world else preload("district.gd").new()
 	trail_light.enabled=not "--no-lamp" in OS.get_cmdline_user_args()
 	plan.terrain=terrain
 	plan.trial=terrain.mode!="World"
@@ -16,6 +66,11 @@ func show_layout(index:int,_review_pad:=false)->void:
 	practicals.register([plan.market,plan.station]+plan.homes+plan.pool)
 	plan.clay.set_shader_parameter("preserve_shadows",true)
 	if actor:plan.market.ambient.attach(actor)
+	if not player:
+		player=SurveyPoint.new()
+		actors.add_child(player)
+		lab.lighting.active=false
+		push_warning("Thiếu dữ liệu Jade. Chỉ xem ánh sáng bằng camera khảo sát.")
 	player.floor_snap_length=.46
 	player.floor_max_angle=deg_to_rad(48.)
 	lens=3
@@ -83,6 +138,7 @@ func flight_air(altitude:float)->float:
 	return shift
 
 func lighting()->void:
+	if lab.daylight:lab.daylight.clear()
 	if lab.look:lab.look.prepare()
 	super.lighting()
 	var mins=lab.lighting.minutes
@@ -123,13 +179,14 @@ func lighting()->void:
 	# the distant tree cards, including the strip beyond the survey.
 	terrain.flora.skyline.set_shader_parameter("leaf_gain",leaf_gain)
 	if terrain.backdrop:terrain.backdrop.firs.set_shader_parameter("leaf_gain",leaf_gain)
-	for material in [terrain.flora.mat,terrain.flora.canopy_mat]:
+	for material in terrain.flora.leaf_materials():
 		Atmosphere.foliage(lab.lighting,material,creek_light,leaf_gain)
 	var env=view.environment
-	var horizon=Atmosphere.landscape(lab.lighting,env,creek_light,ARM.length() if lens==3 and not eyes else 0.)
+	var arm=FIXED_ARM if fixed_jade else ARM.length()
+	var horizon=Atmosphere.landscape(lab.lighting,env,creek_light,arm if lens==3 and not eyes else 0.)
 	var exposure=env.sky.sky_material.get_shader_parameter("day") if creek_light and lab.lighting.lit else 0.
 	if plan.street_daylight:plan.clay.set_shader_parameter("street_day",exposure)
-	if terrain.flora.viewer:terrain.flora.viewer.light_at(lab.lighting,exposure,leaf_gain)
+	if terrain.flora.viewer:terrain.flora.viewer.light_at(lab.lighting,exposure,lab.look and lab.look.wanted(),leaf_gain)
 	var cast=Vector3.ZERO
 	if terrain.mode=="World" and creek_light and lab.lighting.lit:
 		var args=OS.get_cmdline_user_args()
@@ -149,7 +206,7 @@ func lighting()->void:
 			cast=Vector3(.010,.018,.020)*(1.-smoothstep(288.,408.,mins)+smoothstep(1100.,1205.,mins))
 			var wet=Vector3(.022,.009,.003) if lab.lens_id!=0 else Vector3(.041,.016,.006)
 			cast=cast.lerp(wet,evening)
-	for receiver in [terrain.mat,terrain.park,terrain.flora.mat,terrain.flora.canopy_mat,terrain.flora.skyline]:
+	for receiver in [terrain.mat,terrain.park,terrain.flora.skyline]+terrain.flora.leaf_materials():
 		receiver.set_shader_parameter("night_return",cast)
 	if terrain.flora.viewer:terrain.flora.viewer.night_at(cast,inside)
 	# Compensate only the vertical cut faces hidden from the noon key.
@@ -170,9 +227,22 @@ func lighting()->void:
 		if not ground.shader:continue
 		var sheen=creek_light and lab.lighting.lit and terrain.mode=="World" and not "--flat-water" in OS.get_cmdline_user_args()
 		ground.set_shader_parameter("sky_sheen",sheen)
+		var study=terrain.mode=="World" and not "water=A" in lab.args
+		ground.set_shader_parameter("clear_reach",study)
+		var quiet=study and "water=B" not in lab.args
+		var plunge=quiet and "water=C" not in lab.args
+		ground.set_shader_parameter("quiet_water",quiet)
+		ground.set_shader_parameter("travelling_ripples",plunge and "loop_river" not in lab.args)
+		ground.set_shader_parameter("plunge_water",plunge)
+		ground.set_shader_parameter("wet_banks",plunge and "dry_banks" not in lab.args)
+		if ground==terrain.mat or ground==terrain.park:
+			ground.set_shader_parameter("filter_crest",plunge and "point_crest" not in lab.args)
+			ground.set_shader_parameter("ford_glaze",1. if plunge and "dry_ford" not in lab.args else 0.)
 		var bank=forest and lab.look.pockets.stronger
-		var mist=(1.-smoothstep(303.,410.,mins)+smoothstep(1085.,1184.,mins)) if bank and sheen else 0.
+		var night_water=(1.-smoothstep(303.,410.,mins)+smoothstep(1085.,1184.,mins)) if sheen else 0.
+		var mist=night_water if bank else 0.
 		ground.set_shader_parameter("stream_mist",mist*(.86-evening*.32))
+		ground.set_shader_parameter("pool_night",night_water if plunge and "cobalt" not in lab.args else 0.)
 		var moon=env.sky.sky_material.get_shader_parameter("moon") if bank and sheen and lab.lens_id>0 else 0.
 		ground.set_shader_parameter("moon_return",moon)
 		var wind=bank and sheen and lab.lens_id in [1,2] and "smooth_pool" not in lab.args
@@ -200,6 +270,7 @@ func lighting()->void:
 	last_drop=-1.
 	lab.lighting.sun.directional_shadow_max_distance=lab.flight_shadow_distance if lens==2 else 58.
 	if lab.look:lab.look.sync()
+	if lab.daylight:lab.daylight.apply(lab)
 	# The finish can rotate the key light. Read its final axis only now.
 	var viewer=terrain.flora.viewer
 	if viewer and viewer.blades:

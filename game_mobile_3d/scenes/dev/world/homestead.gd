@@ -62,7 +62,19 @@ const BLOCKS=[
 	["Six-1",-63,-28,90,13.5],["Six-2",-67,-45,90,17.5],
 	["Six-3",-63,-62,90,13.5],["Six-4",-67,-79,90,17.5]
 ]
+static func rebuilt():
+	# The CP13 site is now the default. Retain the GLB and its
+	# original unmodified comparison mode, mutually exclusive in county.
+	var args=OS.get_cmdline_user_args()
+	return "legacy_clinic" not in args and "plain_clinic" not in args
+
+const MEDICAL_SITE=["Mill-M",-150.,-28.,0.,48.]
 const CIVIC={
+	"SV-T":["Sycamore Valley Power Station","Gian máy và điều khiển",28.,16.,"turbine",5.24,[6.6,6.6,4.1],"none",0,0,"valley","a4513e","386062",0.],
+	"SV-B":["Valley Boiler House","Nhà lò và đường ống",22.,12.,"stack",2.45,[2.,2.,0.],"none",0,0,"boiler","a4513e","464d50",0.],
+	"SV-W":["Sycamore Valley Machine Shop","Xưởng bảo trì và phụ tùng",14.,9.,"sawtooth",2.35,[2.,2.,1.44],"none",0,0,"repair","a4513e","475458",-9.],
+	"SV-A":["Sycamore Valley • Shift House","Điều hành và nhà ăn ca",16.,10.,"flat",2.8,[3.6,3.6,2.84],"none",0,0,"station_house","a4513e","4a5659",0.],
+	"Mill-M":["Creek Community Clinic","Phòng khám cộng đồng",20.8,15.5,"flat",2.42,[4.23,4.23,4.8],"none",0,0,"clinic","994b39","464f53",0.],
 	"Farm-C":["Holloway Egg House","Nhà gà lấy trứng",4.01,2.59,"lean",1.01,[4.01,4.01,.52],"none",0,0,"layers","a4513e","7e9190",2.5],
 	"Mill-L":["County Sheriff Office","Văn phòng cảnh sát quận",4.08,6.2,"hip",1.44,[4.08,4.08,2.32],"none",0,0,"dispatch","a7644f","3e5058",2.29],
 	"Main-B":["Bell Barber Shop","Tiệm cắt tóc",3.56,5.,"flat",2.26,[3.56,3.56,1.817],"none",0,0,"barber","a4513e","4a4440",0.],
@@ -83,9 +95,18 @@ const CIVIC={
 	"Main-W":["Bluebird Coin Laundry","Tiệm giặt",6.42,6.52,"flat",1.12,[6.42,6.42,1.88],"none",0,0,"wash","bd6c51","3c4449",0.],
 	"Mill-G":["Pike Tire & Service","Xưởng sửa xe",10.62,6.7,"flat",.6,[10.55,-3.9,2.02],"none",0,0,"garage","ab6454","504f48",-7.],
 	"Mill-D":["June Diner","Quán ăn",7.9,5.,"flat",.62,[1.74,1.74,2.54],"none",0,0,"diner","ab6454","3c4449",0.],
-	"Oak-PO":["Sycamore Fork Post Office","Bưu điện",7.4,5.1,"hip",2.18,[2.63,2.63,2.47],"none",0,0,"postal","a4513e","394450",0.]}
-const CIVIC_SITES=[["Farm-C",151.3,-21.65,0,10.4],["Mill-L",-104.687,.0,0,20.],["Main-B",-84.865,36.636,180,8.636],["Maple-H",26.25,-10.5,-90,8.85],["Park-S",81,108,180,21.],["Farm-G",110,-25,90,10.5],["Six-P",-114,-109,90,9.75],["Farm-S",200,-8.9,-90,11.],["Park-L",-19,70,0,11.],["Mill-B",674,47,180,19.],["Six-W",-64,-108,90,14.5],["Pine-R",-244,-522,0,11.],["Farm-H",-535,65,90,14.],["Farm-F",-432,65,180,14.],["Farm-P",234,297,0,14.],
-	["Main-W",-18,39,180,11.],["Mill-G",79,-3,0,23.],["Mill-D",-58.5,4,0,16.],["Oak-PO",34,-33,180,12.8],["Pond-F",-474,306,180,10.5],["Mill-Y",-666,-9,0,29.]]
+	"Oak-PO":["Sycamore Fork Post Office","Bưu điện",7.4,5.1,"hip",2.18,[2.63,2.63,2.47],"none",0,0,"postal","a4513e","394450",0.],
+	"Slate-Q":["Slate Run Scale House","Nhà cân đá",5.9,3.25,"front",2.2,[1.69,1.69,1.75],"none",0,0,"scale","a99c80","3a5d56",0.],
+	"Slate-P":["Slate Run Parts Shed","Kho phụ tùng",6.5,4.,"front",1.8,[2.4,5.86,1.46],"none",0,0,"parts","974938","495550",0.],
+	"Gap-R":["Winding Gap · County Radio","Trạm chuyển tiếp",5.2,3.65,"front",1.62,[1.64,1.64,1.69],"none",0,0,"relay","ae6448","405762",1.6],
+	"Pine-T":["Pine Knob · Fire Watch","Tháp canh rừng",2.7,2.7,"front",1.55,[2.,2.,9.5],"none",0,0,"lookout","c99354","904430",-1.],
+	"Camp-A":["Camp Hemlock · Juniper","Trạm sơ cứu",4.3,3.25,"front",1.92,[2.3,2.3,1.55],"none",0,0,"aid","d2bc8a","8b4035",0.],
+	"Camp-W":["Camp Hemlock · Willow","Nhà tắm Willow",4.35,3.25,"front",1.6,[1.7,1.7,.83],"none",0,0,"wash","92704b","365d56",0.],
+	"Camp-S":["Camp Hemlock · Sycamore","Nhà sinh hoạt",6.,4.,"front",2.55,[6.,6.,.25],"none",0,0,"games","905932","42695e",0.],
+	"Camp-H":["Camp Hemlock · Hickory","Nhà ăn Hickory",7.5,5.2,"front",2.6,[7.5,7.5,2.53],"none",0,0,"mess","a6643d","744233",0.],
+	"Camp-L":["Camp Hemlock · Laurel","Nhà ngủ Laurel",5.4,3.6,"front",2.2,[3.94,3.94,2.47],"none",0,0,"bunk","895435","344c41",0.]}
+const CIVIC_SITES=[["SV-T",-768,-120,0,20.5],["SV-B",-768,-153,0,14.5],["SV-W",-690,-116,0,12.5],["SV-A",-713,-79,0,13.5],["Farm-C",151.3,-21.65,0,10.4],["Mill-L",-104.687,.0,0,20.],["Main-B",-84.865,36.636,180,8.636],["Maple-H",26.25,-10.5,-90,8.85],["Park-S",81,108,180,21.],["Farm-G",110,-25,90,10.5],["Six-P",-114,-109,90,9.75],["Farm-S",200,-8.9,-90,11.],["Park-L",-19,70,0,11.],["Mill-B",674,47,180,19.],["Six-W",-64,-108,90,14.5],["Pine-R",-244,-522,0,11.],["Farm-H",-535,65,90,14.],["Farm-F",-432,65,180,14.],["Farm-P",234,297,0,14.],
+	["Main-W",-18,39,180,11.],["Mill-G",79,-3,0,23.],["Mill-D",-58.5,4,0,16.],["Oak-PO",34,-33,180,12.8],["Pond-F",-474,306,180,10.5],["Mill-Y",-666,-9,0,29.],["Slate-Q",671.5,-184.5,90,6.55],["Slate-P",711.5,-164.5,180,7.5],["Gap-R",-809.,458.,0,6.5],["Pine-T",-578.5,-507.5,0,12.5],["Camp-A",857.5,452.5,-90,6.5],["Camp-W",826.5,469.5,90,6.5],["Camp-S",850.5,489.5,0,6.5],["Camp-H",812.5,510.5,90,9.5],["Camp-L",857.5,469.5,-90,7.5]]
 static func recipe(id):
 	return CIVIC[id] if CIVIC.has(id) else LOTS[id]
 
@@ -195,6 +216,12 @@ func build_lot(id:String,defer_fit:=false):
 	if porch:
 		for pane in porch_panes:
 			bulbs.append(preload("plot_shade.gd").bulb(pane))
+	# Open shelters have no panes. Preserve the shared streaming and
+	# day/night bindings without allocating any invisible window meshes.
+	if not layers.has("glass"):
+		layers.glass=Node3D.new()
+		add_child(layers.glass)
+		glazing()
 	batch_glass(layers.glass,bulbs)
 	if not defer_fit:fit()
 	finish()
@@ -205,7 +232,12 @@ func build_lot(id:String,defer_fit:=false):
 	if not storm_shapes.is_empty():
 		layers.story.visibility_changed.connect(sync_story)
 	condition(false)
-	field=SunMap.bake(illumination.bind(0),SunMap.RECT,2 if defer_fit else SunMap.PPM)
+	var zone=SunMap.RECT
+	if address.begins_with("SV-"):
+		var head={"SV-T":24.,"SV-B":33.,"SV-A":4.33,"SV-W":6.6}[address]
+		mat.set_shader_parameter("industrial_height",head)
+		if address=="SV-T":zone=Rect2(-30,-20,60,46)
+	field=SunMap.bake(illumination.bind(0),zone,2 if defer_fit else SunMap.PPM)
 	if not porch_panes.is_empty():
 		preload("plot_shade.gd").on_trim(field,self)
 		if counter_front:porch_panes.clear()
@@ -232,6 +264,10 @@ func build_lot(id:String,defer_fit:=false):
 		stops.append(["Chăn ghép",-3.58,4.57])
 		yaw_stops.append(180.)
 		shots.append(["Chăn ghép",-3.724,1.635,4.387,-4.094,.942,6.331])
+	if address=="Ridge-5":
+		stops.append(["Hiên nhà may",3.58,11.77])
+		yaw_stops.append(180.)
+		shots.append(["Hiên nhà may",3.58,1.51,11.77,2.94,1.22,8.81])
 	if address==Music.FINLEY:
 		stops.append(["Góc đàn",3.704,5.528])
 		yaw_stops.append(-90.)
@@ -446,6 +482,11 @@ func mark_parts(parts:Array,start:int,end:int):
 
 func observe(loc:Vector3,follow:bool,force:bool,inspect_lower:bool,dist:float,close:bool,eye:Vector3)->void:
 	super.observe(loc,follow,force,inspect_lower,dist,close,eye)
+	if address.begins_with("SV-"):
+		var rail=clampf(to_local(loc).y,0.,6.) if follow else (6. if upper and not inspect_lower else 0.)
+		param("walk_height",rail)
+		glass_mat.set_shader_parameter("industrial_floor",Vector2(global_position.y+rail,1.))
+		layers.glass.visible=not cut and (active or (dusk>.01 and not aged))
 	if not shell_ready:return
 	var f=to_local(loc)
 	var margin=.24 if shell_open else -.04
@@ -485,6 +526,7 @@ func add_bay_stop():
 	shots.append([title,width+1.24,1.63,depth-2.,width+1.8,1.,depth-6.1])
 
 const Pocket=preload("pocket.gd")
+
 var wash_leaves
 func under_roof(f:Vector3)->bool:
 	if wash_leaves and fitted:wash_leaves.approach(self,f)
@@ -788,6 +830,7 @@ func build_entry():
 		var slots=ceili(gap/.265)
 		for j in slots:box((end+post)*.5+((j+.5)/slots-.5)*gap,.55,face-.185,.085,.54,.085,accent,WOOD)
 		hit((end+post)*.5,.48,face-.185,gap,.96,.129)
+		if address=="Ridge-5":preload("price_hems.gd").porch(self,(end+post)*.5,face-.185)
 
 	if address=="Elm-8":Roofs.cottage_frame(self,half,length)
 	Frontage.porch(self)

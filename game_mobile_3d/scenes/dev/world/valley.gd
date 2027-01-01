@@ -16,7 +16,7 @@ var near:Dictionary={}
 var hits:Dictionary={}
 var mat:=ShaderMaterial.new()
 var park:=ShaderMaterial.new()
-const FIELD_BOUNDS=Rect2i(-209,-144,99,77)
+var field_bounds=Rect2i(-209,-144,99,77)
 var offset:Vector2i
 var span:Vector2i
 var land:PackedByteArray
@@ -29,7 +29,12 @@ var flora=preload("grove.gd").new()
 var anchor=Vector2.INF
 var queue:Array=[]
 var pending={}
+# Optional flight telemetry in microseconds. No per-strip clock reads in play.
+var trace_tiles="trace_tiles" in OS.get_cmdline_user_args()
+var phases=[0,0,0,0,0,0,0]
 var last_stream=0
+var stand_usec=0
+var window_usec=0
 var frame_budget_usec=1050
 var indices:=PackedInt32Array()
 
@@ -55,16 +60,24 @@ func paint_surface():
 	var edition="F" if mode=="World" else "old"
 	for arg in args:
 		if arg.begins_with("paint="):edition=arg.substr(6)
-	if not EDITIONS.has(edition) or "--plain-ground" in args:return
+	var plain=not EDITIONS.has(edition) or "--plain-ground" in args
+	if plain and not compact_world:return
 	var script=Shader.new()
-	var proof="#define TURF_PROOF\n" if "turf_proof" in args and "gallery" in args and "albedo" in args else ""
+	var proof="#define CREEK_ROAD_MESH\n" if compact_world else ""
+	if plain:
+		script.code=proof+mat.shader.code
+		mat.shader=script
+		return
+	if "turf_proof" in args and "gallery" in args and "albedo" in args:proof+="#define TURF_PROOF\n"
 	if mode=="World" and edition=="F" and cover_profile and cover_profile.painted_lanes and "old_ground" not in args and "raised_lanes" not in args:
 		proof+="#define PRINTED_LANES\n"
 	if mode=="World" and edition=="F" and "soil_flags" not in args:
 		proof+="#define ROOT_CHANNEL\n"
+		if "old_stream" not in args and "live_lips" not in args:proof+="#define FOAM_MAP\n"
 		if "root_ring" in args:proof+="#define ROOT_RING\n"
 	script.code=proof+"#define PRINTED_EARTH\n"+("#define BRUSH\n" if edition in ["E","F"] else "")+("#define HOMESTEAD\n" if edition=="F" else "")+mat.shader.code
 	mat.shader=script
+	if mode=="World" and edition=="F":preload("quiet_ground.gd").setup(mat,args)
 	var colors=EDITIONS[edition]
 	var slots=["lawn","shade","seed_head","loam","bedrock"]
 	for i in slots.size():
@@ -87,6 +100,9 @@ func paint_surface():
 			mat.set_shader_parameter("asphalt_print",cover_profile.asphalt_print)
 			mat.set_shader_parameter("track_blend",cover_profile.track_blend)
 			mat.set_shader_parameter("trail_print",cover_profile.trail_print)
+	if mode=="World" and edition=="F" and "gallery" in args:
+		for layer in ["ink_strength","painted_ground","shore_print","asphalt_print","trail_print","track_blend"]:
+			if ("omit_"+layer) in args:mat.set_shader_parameter(layer,0.)
 	var sprigs=0
 	if edition=="F" and mode=="World" and "plain_sprigs" not in args:
 		sprigs=1 if "sprigs" in args else 2
@@ -104,12 +120,31 @@ static func cell_path(version:String)->String:
 	return path
 
 var waymark_cells:Dictionary={}
+var compact_world:=false
+var terrain_proof:=false
+var layout:Dictionary
+var water_height:PackedFloat32Array
+var deck:PackedFloat32Array
+var plot_index:PackedByteArray
+var split_walk:=false
+var bolt_ridge:=false
+var mercer_turn:=false
+var fern_stop:=false
+var brow:=false
+var redbud=false
+var rested_pasture:=false
 
 func setup(version:String):
 	waymark_cells.clear()
 	mode=version
-	var path=DIR+("fork" if version=="World" else "trial")
-	file=FileAccess.open(cell_path(version),FileAccess.READ)
+	var path=DIR+("cp14/land" if compact_world else ("fork" if version=="World" else "trial"))
+	if compact_world:
+		field_bounds=Rect2i(-274,-136,78,60)
+		layout=JSON.parse_string(FileAccess.get_file_as_string(DIR+"cp14/layout.json"))
+	if compact_world:
+		file=preload("cp16/terrain_proof.gd").load_once(get_tree())
+		terrain_proof=file!=null
+	if not terrain_proof:file=FileAccess.open(path+".bin" if compact_world else cell_path(version),FileAccess.READ)
 	survey=JSON.parse_string(FileAccess.get_file_as_string(path+".json"))
 	var b=survey.bounds
 	offset=Vector2i(b[0],b[1])
@@ -120,9 +155,30 @@ func setup(version:String):
 	mat.set_shader_parameter("domain",Vector4(b[0],b[1],b[2],b[3]))
 	if mode=="World":
 		park.shader=Shader.new()
-		park.shader.code="#define FORK_FIELD\n"+mat.shader.code
+		park.shader.code="#define FORK_FIELD\n"+("#define CREEK_YOUTH_FIELD\n" if compact_world else "")+mat.shader.code
 	land=read()
 	top=read().to_float32_array()
+	rested_pasture=not compact_world and mode=="World" and "bare_paddock" not in OS.get_cmdline_user_args()
+	if rested_pasture:
+		seed_paddock()
+		for surface in [mat,park]:surface.set_shader_parameter("rested_pasture",true)
+	redbud=mode=="World" and survey.has("canoe_trail") and "bare_swing" not in OS.get_cmdline_user_args()
+	split_walk=not compact_world and mode=="World" and "bare_split" not in OS.get_cmdline_user_args()
+	fern_stop=not compact_world and mode=="World" and "bare_fern_stop" not in OS.get_cmdline_user_args()
+	brow=not compact_world and mode=="World" and "bare_brow" not in OS.get_cmdline_user_args()
+	if split_walk:preload("willow_split.gd").tread(self)
+	if redbud:preload("swing.gd").tread(self)
+	if not compact_world and mode=="World" and "bare_bishop" not in OS.get_cmdline_user_args():
+		seed_bishop()
+		if "bare_drill" not in OS.get_cmdline_user_args():
+			# Worn earth under the parked drill and hitch.
+			for x in range(-255,-249):
+				for z in range(-316,-312):
+					var at:=3*index(x,z)
+					var d:=Vector2((x+252.1)*.43,(z+313.5)*.64).length()
+					if land[at]==17:land[at+2]=roundi(land[at+2]*smoothstep(.49,1.29,d))
+	if not compact_world and mode=="World" and "bare_grist" not in OS.get_cmdline_user_args():
+		preload("grist.gd").approach(self)
 	var noise:=PackedByteArray()
 	var rng=RandomNumberGenerator.new()
 	rng.seed=199607
@@ -130,6 +186,9 @@ func setup(version:String):
 	var tex=Image.create_from_data(128,128,false,Image.FORMAT_R8,noise)
 	tex.generate_mipmaps()
 	mat.set_shader_parameter("fleck",ImageTexture.create_from_image(tex))
+	bolt_ridge=not compact_world and mode=="World" and "bare_bolt" not in OS.get_cmdline_user_args()
+	mercer_turn=not compact_world and mode=="World" and "bare_mercer_turn" not in OS.get_cmdline_user_args()
+	if mercer_turn:preload("mercer_turn.gd").clearance(self)
 	add_child(flora)
 	flora.setup(self,mat.get_shader_parameter("fleck"))
 	# Use the original R8 in the heavily sampled canopy shader.
@@ -151,7 +210,7 @@ func setup(version:String):
 		for x in range(offset.x,offset.x+span.x,50):
 			var key=Vector2i(x,z)
 			var group=offset+((key-offset)/GROUP)*GROUP
-			if grouped and not FIELD_BOUNDS.intersects(Rect2i(group,Vector2i(GROUP,GROUP))):
+			if grouped and not field_bounds.intersects(Rect2i(group,Vector2i(GROUP,GROUP))):
 				if not batches.has(group):batches[group]=PackedVector3Array()
 				owners[key]=group
 				offsets[key]=file.get_position()
@@ -164,6 +223,14 @@ func setup(version:String):
 				var length=file.get_32()
 				file.seek(file.get_position()+length)
 			flora.canopy(key)
+	if compact_world:
+		water_height=read().to_float32_array()
+		deck=read().to_float32_array()
+		plot_index=read()
+	# Leave the forest random stream intact, then overlay just the new tread.
+	if bolt_ridge:preload("bolt_ridge.gd").tread(self)
+	if brow:preload("bishop_brow.gd").tread(self)
+	if fern_stop:preload("fern_stop.gd").open_ground(self)
 	for group in batches:
 		pages[group]=mesh_for(batches[group],mat)
 	if mode=="World" and "open_sky" not in OS.get_cmdline_user_args():
@@ -183,10 +250,11 @@ func bank_rise()->ImageTexture:
 	# the lowlands. The high spring also needs the 58 m reflection ring.
 	var high_pool=survey.has("glade_trail") and "open_pool" not in OS.get_cmdline_user_args()
 	var rim=Rect2(-467,-583,211,149)
+	var pit=Rect2(643,-392,227,223) if survey.has("quarry") else Rect2()
 	for group in flora.stands.values():
 		for t in group:
 			var base:Vector3=t.origin
-			if base.y>8. and not (high_pool and rim.has_point(Vector2(base.x,base.z))):continue
+			if base.y>8. and not (high_pool and rim.has_point(Vector2(base.x,base.z))) and not pit.has_point(Vector2(base.x,base.z)):continue
 			var at:=Vector2i(floori(base.x),floori(base.z))-offset
 			at=at/2
 			var height:float=7.8*t.basis.y.length()
@@ -209,6 +277,58 @@ func bank_rise()->ImageTexture:
 # Orchard stems sit exactly on the intersection of four lawn cells. A
 # quadrant address in the unused range above the surveyed 0..15 keeps
 # plot UVs and moisture intact, even on the edge of a contact tile.
+# Field headlands (19) have a spare survey alpha byte. Carry four
+# level edges, exposed corners and a planted centre in one byte.
+# With no green side, bits 0..3 list corners. Otherwise neighbours on
+# opposite corners cannot both be exposed. Share a bit for each diagonal
+# and store the four full sides instead. Bit 4 always marks the trunk.
+func headland_pads(data:PackedByteArray,layer:Image)->int:
+	var width:int=span.x
+	var count:=0
+	var elevations:PackedFloat32Array=top
+	var limit:=elevations.size()
+	var at:=data.find(19)
+	var steps:=PackedInt32Array([-1,1,-width,width])
+	while at>=0:
+		if at%3==0:
+			var i:=at/3
+			var x:=i%width
+			var mask:=0
+			for side:int in 4:
+				var j:=i+steps[side]
+				if j<0 or j>=limit or (side==0 and x==0) or (side==1 and x==width-1):continue
+				var other:=data[j*3]
+				if (other<=1 or other==7) and absf(elevations[i]-elevations[j])<.01:mask|=1<<side
+			var label:=32+mask if mask else 0
+			for corner:int in 4:
+				var u:=corner&1
+				var v:=2+(corner>>1)
+				if mask&((1<<u)|(1<<v)):continue
+				if (u==0 and x==0) or (u==1 and x==width-1):continue
+				var j:=i+steps[u]+steps[v]
+				if j<0 or j>=limit:continue
+				var other:=data[j*3]
+				if (other<=1 or other==7) and absf(elevations[i]-elevations[j])<.01:
+					label+=(32 if corner==0 or corner==3 else 64) if mask else 1<<corner
+			if label:
+				var ink:=layer.get_pixel(x,i/width)
+				ink.a8=label
+				layer.set_pixel(x,i/width,ink)
+				count+=1
+		at=data.find(19,at+1)
+	for group in flora.catalog.values():
+		for id in [2,3]:
+			for tree:Transform3D in group.get(id,[]):
+				var pt=Vector2(tree.origin.x,tree.origin.z)
+				if not pt.is_equal_approx(pt.floor()+Vector2(.5,.5)):continue
+				var pos=Vector2i(pt.floor())-offset
+				if not Rect2i(Vector2i.ZERO,span).has_point(pos):continue
+				var ink=layer.get_pixelv(pos)
+				if ink.r8!=19:continue
+				ink.a8=16 if ink.a8==255 else ink.a8|16
+				layer.set_pixelv(pos,ink)
+	return count
+
 func orchard_pads(layer:Image)->int:
 	var count=0
 	for group in flora.catalog.values():
@@ -490,7 +610,36 @@ func footpath_ink(data:PackedByteArray,steps:=true)->int:
 
 # Flow and physical depth stay intact. Store four shared foam corners as
 # base-3 digits in the existing material byte, only around real drops.
-func print_rapids(data:PackedByteArray):
+# The falls are static. Reserve alpha only on the small set of water
+# cells that can see a lip. Bits 0..3 are W/E/N/S and 4..7 NW/NE/SW/SE.
+func fall_band(q:Vector2i)->int:
+	if q.x<0 or q.y<0 or q.x>=span.x or q.y>=span.y:return 0
+	var at=3*(q.y*span.x+q.x)
+	return (land[at+1]>>6) if land[at]==4 else 0
+
+func impact_bits(q:Vector2i)->int:
+	# A cell upstream can share a flat side with the high lip. Only
+	# reciprocal high/low pairs qualify. Keep splash arcs at lower corners.
+	var reach=fall_band(q)
+	var mask=0
+	var pool=0
+	var dirs=[Vector2i.LEFT,Vector2i.RIGHT,Vector2i.UP,Vector2i.DOWN]
+	for j in 4:
+		match fall_band(q+dirs[j]):
+			1:
+				if reach==2:mask|=1<<j
+			2:
+				if reach==1:mask|=1<<j
+				else:pool|=1<<j
+	if reach==1:return mask
+	for j in 4:
+		var x=j&1
+		var z=2+(j>>1)
+		if pool&((1<<x)|(1<<z)) and fall_band(q+dirs[x]+dirs[z])==1:
+			mask|=16<<j
+	return mask
+
+func print_rapids(data:PackedByteArray,impacts:Dictionary):
 	var points={}
 	var at=land.find(4)
 	while at>=0:
@@ -510,12 +659,14 @@ func print_rapids(data:PackedByteArray):
 			if q.x<0 or q.y<0 or q.x>=span.x or q.y>=span.y:continue
 			var i=3*(q.y*span.x+q.x)
 			if data[i]!=4:continue
+			if land[i+1]>=64:impacts[q]=true
 			var packed=0
 			for offset in [Vector2i.ONE,Vector2i.DOWN,Vector2i.RIGHT,Vector2i.ZERO]:
 				var strength=points.get(q+offset,0.)
 				packed=3*packed+(2 if strength>=2.21 else 1 if strength>=.69 else 0)
 			if packed>0:
 				data[i]=29+packed
+				if land[i+1]<64:impacts[q]=true
 				total+=1
 	return total
 
@@ -598,6 +749,8 @@ func upload_survey(plan):
 		var style=1. if "honey_rock" in args else 2. if "blue_rock" in args else 3.
 		for ground in [mat,park]:
 			ground.set_shader_parameter("shelves",style)
+			if survey.has("quarry") and "plain_pit" not in args:
+				ground.set_shader_parameter("slate_run",1.)
 			if cover_profile and mat.get_shader_parameter("ground_motifs"):
 				ground.set_shader_parameter("stone_print",cover_profile.stone_finish)
 			ground.set_shader_parameter("foot_tone",0. if "flat_slate" in args else .32 if "slate_high" in args else .19)
@@ -635,8 +788,12 @@ func upload_survey(plan):
 		for ground in [mat,park]:
 			ground.set_shader_parameter("needle_map",cover)
 	var ripples=mode=="World" and mat.shader.code.contains("#define HOMESTEAD") and "old_stream" not in args
-	if ripples:print("Shared whitewater cells ",print_rapids(data))
+	var impacts={}
+	if ripples:print("Shared whitewater cells ",print_rapids(data,impacts))
 	var raster=Image.create_from_data(span.x,span.y,false,Image.FORMAT_RGB8,data)
+	if survey.has("quarry") and "bare_tank" not in args:preload("slate_wagon.gd").paint(raster,offset)
+	if not compact_world and mode=="World" and "bare_stand" not in args:preload("oakes_honor.gd").paint(raster,offset)
+	if not compact_world and mode=="World" and "bare_gourd" not in args:preload("oakes_patch.gd").tread(raster,offset)
 	if mat.shader.code.contains("#define ROOT_CHANNEL"):
 		var started=Time.get_ticks_usec()
 		raster.convert(Image.FORMAT_RGBA8)
@@ -645,7 +802,14 @@ func upload_survey(plan):
 			var stamps=StepContacts.stamp_tracks(data,top,raster,PackedByteArray([9,10]))
 			print("Track contacts ",stamps," us ",Time.get_ticks_usec()-started)
 			started=Time.get_ticks_usec()
+		if not compact_world and mode=="World" and mat.shader.code.contains("#define REFINED_SOIL") and "square_fields" not in args and "root_ring" not in args:
+			started=Time.get_ticks_usec()
+			var rims=headland_pads(data,raster)
+			print("HEADLAND ",rims," us ",Time.get_ticks_usec()-started)
+			started=Time.get_ticks_usec()
 		var trunks=place_roots(data,raster)
+		if survey.has("quarry") and "bare_slates" not in args:
+			preload("slate_green.gd").soil(self,raster)
 		if "clean_grove" not in args:
 			print("Orchard pads ",orchard_pads(raster))
 			if mode=="World" and not mat.shader.code.contains("#define ROOT_RING"):
@@ -675,6 +839,13 @@ func upload_survey(plan):
 					mark.a8=20
 					raster.set_pixelv(pixel,mark)
 		print("STAIN ",trunks," exceptions ",flora.underfoot.size()," us ",Time.get_ticks_usec()-started)
+	if mat.shader.code.contains("#define FOAM_MAP"):
+			var tick=Time.get_ticks_usec()
+			for q in impacts:
+				var pixel=raster.get_pixelv(q)
+				pixel.a8=impact_bits(q)
+				raster.set_pixelv(q,pixel)
+			print("Plunge cells ",impacts.size()," us ",Time.get_ticks_usec()-tick)
 	var sheet=ImageTexture.create_from_image(raster)
 	mat.set_shader_parameter("survey",sheet)
 	if mat.shader.code.contains("#define HOMESTEAD"):
@@ -690,6 +861,9 @@ func upload_survey(plan):
 		for param in ["bank_rise","depth_wash","domain"]:
 			backdrop.ground_material.set_shader_parameter(param,mat.get_shader_parameter(param))
 	if park.shader:
+		if mat.shader.code.contains("#define QUIET_SOIL"):
+			for param in ["soil_tiles","soil_scale","soil_alt"]:
+				park.set_shader_parameter(param,mat.get_shader_parameter(param))
 		for param in ["bank_rise","survey","domain","fleck","plot_contact","aged","yard_shading","banks","aggregate"]:
 			park.set_shader_parameter(param,mat.get_shader_parameter(param))
 		if mat.shader.code.contains("#define PRINTED_EARTH"):
@@ -700,6 +874,55 @@ func upload_survey(plan):
 					park.set_shader_parameter(key,mat.get_shader_parameter(key))
 			for param in ["lawn","shade","seed_head","loam","bedrock","ink_strength","plate_scale","relief"]:
 				park.set_shader_parameter(param,mat.get_shader_parameter(param))
+
+# Willow low ground. Keep the two surveyed wheel tracks and use the old
+# water proximity byte only inside the rested pasture, never on the banks.
+func seed_paddock():
+	for z in range(185,284):
+		var start:=index(-460,z)
+		for x in range(-460,-340):
+			var idx:=start+x+460
+			var at:=3*idx
+			if land[at]!=17:continue
+			var ripple:=sin(.19*x+.12*z)+.64*cos(.25*z-.103*x)+.32*sin(x*.54+z*.25)
+			var pool:=maxf(land[at+2]/94.,smoothstep(.26,1.65,-top[idx]))
+			var hummock:=smoothstep(-.9,1.2,ripple+.49*cos(x*.09-z*.09))
+			var growth:=.26+.46*hummock+.39*pool+.18*smoothstep(.02,1.4,top[idx])
+			# A stock trail forks at the end of the short drive, fades toward
+			# the rise and curves down to the greener southern swale.
+			var east:=absf(z-221.-.47*(x+394.)-sin(.14*(x+394.))*3.)
+			var south:=absf(x+395.-sin((z-222.)*.127)*4.)
+			var fork:=smoothstep(-401.,-393.,x)*(1.-smoothstep(-367.,-351.,x))*(1.-smoothstep(1.,5.,east))
+			var track:=smoothstep(215.,223.,z)*(1.-smoothstep(249.,265.,z))*(1.-smoothstep(.87,4.,south))
+			var worn:=1.-smoothstep(1.3,4.1,Vector2((x+391.)*.81,z-218.5).length())
+			land[at+2]=roundi(255.*clampf(growth-.78*maxf(worn,maxf(fork,track)),0.,1.))
+
+# Bishop Hill. Blue is unused on this dry fallow. Share one byte between
+# ground paint and growth without changing the survey, heights or row seeds.
+func seed_bishop():
+	for x in range(-525,-224):
+		var i:=index(x,-384)
+		var wave:=sin(x*.059)*.61+sin(x*.134)*.27
+		var rim:=minf(smoothstep(-510.,-470.,x),1.-smoothstep(-290.,-240.,x))
+		for z in range(-384,-257):
+			var at:=3*i
+			var height:=top[i]
+			i+=span.x
+			if land[at]!=17:continue
+			var tuft:=sin(z*.21+x*.11)*.38+cos(x*.24-z*.13)*.26
+			var h:=height+wave*.55+tuft*.46
+			var shoulder:=smoothstep(14.2,17.6,h)
+			var toe:=1.-smoothstep(2.8,5.6,h)
+			var edge:=minf(absf(h-7.1),absf(h-12.4))
+			var band:=1.-smoothstep(.28,2.13,edge+.46*wave+.73*tuft)
+			# A narrow head widens into a wet toe. Leave an unbroken strip
+			# of loam over the crest and soften the two tapered ends.
+			var drainage:=smoothstep(-344.,-280.,z)
+			var wash:=absf(x+368.+(z+310)*.41+sin(z*.11)*6.)
+			var swale:=(1.-smoothstep(2.,9.+drainage*15.+wave*4.,wash))*smoothstep(-350.,-318.,z)
+			var patch:=smoothstep(.31,.94,tuft+.44*sin(x*.064-z*.09)+.76*(1.-rim))
+			var cover:=maxf(maxf(shoulder,toe),maxf(band,swale))
+			land[at+2]=roundi(255.*maxf(cover,patch))
 
 func index(x,z)->int:
 	return clampi(floori(z)-offset.y,0,span.y-1)*span.x+clampi(floori(x)-offset.x,0,span.x-1)
@@ -741,9 +964,20 @@ func refresh_rim():
 		rim_node.mesh=panels(strip)
 		rim_node.show()
 
-func surface(key,detail:=false):
-	var field=park.shader and FIELD_BOUNDS.intersects(Rect2i(key,Vector2i(50,50)))
-	var v=read().to_vector3_array()
+var trail_finish
+func surface_points(key,detail:=false)->PackedVector3Array:
+	var record:FileAccess=trail_finish.record(key) if detail and trail_finish else null
+	var v:PackedVector3Array
+	if record:
+		# Keep the main reader aligned with the collision record following
+		# this page. The overlay owns a separate, read-only mesh buffer.
+		file.get_32()
+		var skip:=file.get_32()
+		file.seek(file.get_position()+skip)
+		var size:=record.get_32()
+		v=record.get_buffer(record.get_32()).decompress(size,FileAccess.COMPRESSION_DEFLATE).to_vector3_array()
+	else:
+		v=read().to_vector3_array()
 	if detail and lane_surface and lane_surface.area.intersects(Rect2i(key,Vector2i(50,50))):
 		v=lane_surface.fit(v,SIDE_VERTS*4)
 	if detail and not old_rims:
@@ -757,7 +991,11 @@ func surface(key,detail:=false):
 		v.resize(first)
 		rim_data[key]=edges
 		rim_dirty=true
-	return mesh_for(v,park if field else mat)
+	return v
+
+func surface(key,detail:=false):
+	var field=park.shader and field_bounds.intersects(Rect2i(key,Vector2i(50,50)))
+	return mesh_for(surface_points(key,detail),park if field else mat)
 
 func panels(v:PackedVector3Array):
 	var a=[]
@@ -832,6 +1070,8 @@ func show_nature(layer:int):
 	nature_layer=posmod(layer,3)
 	for tile in near.values():set_floor_layer(tile)
 	flora.visible=nature_layer!=2
+	if flora.distant_wheat:flora.distant_wheat.visible=nature_layer==0
+	if flora.distant_corn:flora.distant_corn.visible=nature_layer==0 and flora.corn_style!="old"
 	if backdrop:
 		backdrop.border.visible=nature_layer!=2
 		if backdrop.grasses:backdrop.grasses.visible=nature_layer==0
@@ -864,7 +1104,13 @@ func next_cover(target:Vector2)->Vector2i:
 			best=score
 	return first
 
-func refresh(pos:Vector3,force=false):
+# Walking loads at 139 m. Spread expensive independent work across
+# frames when there is ample lead. Force, flight and urgent collision bypass it.
+var split_walk_jobs:bool="stack_walk_jobs" not in OS.get_cmdline_user_args()
+var yielded_walk_frame:=false
+var pace_cover:bool="wide_walk_strips" not in OS.get_cmdline_user_args()
+
+func refresh(pos:Vector3,force=false,on_foot:=false):
 	var here:=Vector2(pos.x,pos.z)
 	var travel:=Vector2.ZERO
 	if anticipate and not force and last_eye.is_finite():travel=here-last_eye
@@ -874,7 +1120,9 @@ func refresh(pos:Vector3,force=false):
 	var lead:=here+(travel*17.).limit_length(85.)
 	# Leave walking, regular flight and low canopy cost on the normal budget.
 	var allowance:int=frame_budget_usec+(430 if boost and flora.viewer else 0)
+	var before=Time.get_ticks_usec()
 	flora.stream(here,force,pos.y)
+	stand_usec=Time.get_ticks_usec()-before
 	if force or anchor.distance_squared_to(here)>64.:
 		anchor=here
 		queue.clear()
@@ -902,24 +1150,63 @@ func refresh(pos:Vector3,force=false):
 				if dist<139:queue.append([dist,key])
 		queue.sort_custom(func(a,b):return a[0]<b[0])
 	var start=Time.get_ticks_usec()
+	window_usec=start-before-stand_usec
+	# At walking speed the next ring is several seconds away. Share the
+	# tile allowance with unloads and tree work.
+	var paced:bool=on_foot and pace_cover and not force and not boost and flora.viewer!=null and mode=="World"
+	var split:bool=paced and split_walk_jobs and (queue.is_empty() or queue.front()[0]>=77.)
+	if split:allowance=mini(allowance,680)
+	if paced:allowance=maxi(1,allowance-stand_usec-window_usec)
+	# Avoid a full unload and a mesh upload on the same step. Never defer
+	# two consecutive frames, even when the device runs below budget.
+	var postpone:=split and not yielded_walk_frame and stand_usec+window_usec>210
+	yielded_walk_frame=false
+	# Populate, sow, attach, imprint, join, strip count and attachment count.
+	if trace_tiles:phases.fill(0)
+	var tick=start
 	while not queue.is_empty() or not pending.is_empty():
-		if not queue.is_empty() and (queue.front()[0]<77. or pending.is_empty()):
+		var urgent:bool=not queue.is_empty() and queue.front()[0]<77.
+		if postpone:
+			yielded_walk_frame=true
+			break
+		if urgent or (not queue.is_empty() and pending.is_empty()):
+			if split and tick>start:break
 			populate(queue.pop_front()[1])
+			if trace_tiles:phases[0]+=Time.get_ticks_usec()-tick
+			if split:
+				tick=Time.get_ticks_usec()
+				break
 		else:
 			var key=next_cover(target)
 			var state=pending[key]
+			# The final strip also settles competing foliage across the
+			# whole tile. Don't stack it on top of a nearly full slice.
+			if paced and state[1]>=48 and tick-start>allowance/3:break
+			if split and state[1]>=50 and tick>start:break
 			if state[1]<50:
-				flora.seed_strip(key,state,5 if not force and flora.viewer else 10)
+				flora.seed_strip(key,state,2 if paced else (5 if not force and flora.viewer else 10))
+				if trace_tiles:
+					phases[1]+=Time.get_ticks_usec()-tick
+					phases[5]+=1
 			else:
 				flora.plant(near[key],state[0])
 				if backdrop and backdrop.grasses and backdrop.grasses.buffer.has(key):
 					backdrop.grasses.attach(key,flora.viewer,near[key],state[3] if state.size()>3 else {})
 				elif state.size()>3:flora.viewer.attach_cover(near[key],state[3])
+				if trace_tiles:
+					phases[2]+=Time.get_ticks_usec()-tick
+					tick=Time.get_ticks_usec()
 				if flora.viewer and flora.viewer.tuft_map:
-					flora.viewer.imprint(key,state[3] if state.size()>3 else {},state[0].get(17,[]),self,state[0].get(3,[]))
+					flora.viewer.imprint(key,state[3] if state.size()>3 else {},state[0],self)
 				if nature_layer!=0:set_floor_layer(near[key])
 				pending.erase(key)
-		if not force and Time.get_ticks_usec()-start>=allowance:break
+				if trace_tiles:
+					phases[3]+=Time.get_ticks_usec()-tick
+					phases[6]+=1
+		if trace_tiles or not force:
+			tick=Time.get_ticks_usec()
+			if not force and tick-start>=allowance:break
 	refresh_rim()
 	if backdrop and backdrop.lip:backdrop.lip.sync()
 	last_stream=Time.get_ticks_usec()-start
+	if trace_tiles:phases[4]=last_stream-(tick-start)

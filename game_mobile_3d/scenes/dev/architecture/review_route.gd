@@ -4,7 +4,7 @@ const RURAL=preload("creek/countryside.gd")
 const Plans=preload("res://scenes/dev/architecture/street_plans.gd")
 const Home=preload("res://scenes/dev/architecture/creek/residential.gd")
 const CountyHome=preload("../world/homestead.gd")
-const CAMS:={"top":"Từ trên xuống","orbit":"Góc ¾","front":"Mặt tiền","back":"Mặt sau","side":"Mặt bên","street":"Mặt phố","play":"Đi cùng Jade","eyes":"Góc nhìn thứ nhất"}
+const CAMS:={"fly":"Bay tự do · G","top":"Từ trên xuống","orbit":"Góc ¾","front":"Mặt tiền","back":"Mặt sau","side":"Mặt bên","street":"Mặt phố","play":"Đi cùng Jade","eyes":"Góc nhìn thứ nhất"}
 var lab
 var angle:=""
 var last_pose:=[]
@@ -15,13 +15,15 @@ func setup(owner):
 	lab=owner
 	directory=lab.get_meta("review_dir","user://architecture_review")
 
-const COUNTY_GROUPS=["Cộng đồng","Thương mại","Nông nghiệp","Hạ tầng","Nhà dân"]
+const COUNTY_GROUPS=["Cộng đồng","Thương mại","Nông nghiệp","Hạ tầng","Nhà máy","Nhà dân"]
+const VALLEY={"SV-T":"Gian máy turbine","SV-B":"Nhà lò","SV-W":"Xưởng bảo trì","SV-A":"Điều hành và nhà ăn ca"}
 
 static func county_group(lot:String)->String:
 	if CountyHome.LOTS.has(lot):return "Nhà dân"
+	if VALLEY.has(lot):return "Nhà máy"
 	if lot.begins_with("Farm-"):return "Nông nghiệp"
-	if lot=="Six-W":return "Hạ tầng"
-	if lot in ["Oak-PO","Pond-F","Pine-R","Six-P","Park-L","Park-S","Maple-H","Mill-L"]:return "Cộng đồng"
+	if lot in ["Six-W","Slate-Q","Slate-P"]:return "Hạ tầng"
+	if lot in ["Camp-A","Camp-W","Camp-S","Camp-H","Camp-L","Mill-M","Oak-PO","Pond-F","Pine-R","Pine-T","Gap-R","Six-P","Park-L","Park-S","Maple-H","Mill-L"]:return "Cộng đồng"
 	return "Thương mại"
 
 func entries():
@@ -48,10 +50,14 @@ func entries():
 		var grouped={}
 		for section in COUNTY_GROUPS:grouped[section]=[]
 		for lot in CountyHome.CIVIC.keys()+CountyHome.LOTS.keys():
+			if lot=="Mill-M" and not CountyHome.rebuilt():continue
 			grouped[county_group(lot)].append(lot)
 		for section in grouped:
+			var heading="CP12 · "+section+" · Chờ duyệt"
+			if section=="Cộng đồng" and CountyHome.rebuilt():heading="Cộng đồng · Chờ duyệt"
+			if section=="Nhà máy":heading="CP13 · Sycamore Valley · Chờ duyệt"
 			for lot in grouped[section]:
-				list["cp12:"+lot]=["CP12 · "+section+" · Chờ duyệt",lot+" · "+CountyHome.recipe(lot)[0]]
+				list["cp12:"+lot]=["CP13 · Camp Hemlock · Chờ duyệt" if lot in ["Camp-L","Camp-H","Camp-A","Camp-W","Camp-S"] else "CP13 · Slate Run · Chờ duyệt" if lot in ["Slate-Q","Slate-P"] else heading,lot+" · "+VALLEY.get(lot,CountyHome.recipe(lot)[0])]
 	for i in 3:list["layout"+str(i)]=["Bố cục",Plans.TITLES[i].replace("    "," · ")]
 	if lab.furniture.available[lab.furniture.HEARTH] and lab.furniture.available[lab.furniture.ORIGINAL]:
 		list["cottage"]=["Công trình","Nhà gỗ đồng quê"]
@@ -102,6 +108,7 @@ func current()->String:
 
 func stage()->String:
 	var id:=current()
+	if id in ["cp12:Gap-R","cp12:Pine-T","cp12:Camp-A","cp12:Camp-W","cp12:Camp-S","cp12:Camp-H","cp12:Camp-L","cp12:Mill-M","cp12:Slate-Q","cp12:Slate-P"] or id.begins_with("cp12:SV-"):return "CP13"
 	if id.begins_with("cp12:"):return "CP12"
 	if id.begins_with("layout"):return "Bố cục"
 	if id.begins_with("set"):return "Nội thất"
@@ -189,6 +196,7 @@ func pose()->Array:
 	return [current(),lab.yaw,lab.pitch,lab.part]
 
 func lens()->String:
+	if lab.street and not lab.street.flight_return.is_empty():return "fly"
 	if angle!="" and last_pose==pose():return angle
 	var s=lab.street
 	if s:
@@ -205,7 +213,7 @@ func cameras():
 	var ids=["top","orbit"]
 	if lab.street:
 		if lab.street.plan.market and current() not in RURAL.LOOKS and current() not in ["town","pair","district","row"]:ids.append_array(["front","back"])
-		ids.append("street")
+		ids.append_array(["fly","street"])
 		if lab.street.player:
 			ids.append("play")
 			if lab.street.plan.market:ids.append("eyes")
@@ -221,6 +229,10 @@ func orient(id:String):
 	var h=lab.home
 	var key:=current()
 	if s:
+		if id=="fly":
+			s.start_flight()
+			return
+		s.stop_flight()
 		if s.lens==3 and s.player:parked=actor_state(s.player)
 		var hold=parked.duplicate()
 		if id in ["eyes","play"]:
@@ -313,11 +325,17 @@ func snapshot()->Dictionary:
 			"shift":vec(lab.shift),"paused":lab.mill.paused,"fan":lab.mill.fan.rotation.z,"focus":vec(lab.focus)})
 	return row
 
-func floor_number()->int:
+func has_upper()->bool:
 	var s=lab.street
-	if not s or not s.home() or not s.home().high_field or s.review.pair:return 0
-	if s.lens==3:return 2 if s.player.position.y>1.85 else 1
-	if s.lens==2:return 2 if s.target.y>3.2 else 1
+	if not s or not s.home() or s.review.pair:return false
+	return s.home().high_field!=null or current()=="cp12:SV-T"
+
+func floor_number()->int:
+	if not has_upper():return 0
+	var s=lab.street
+	var hall=current()=="cp12:SV-T"
+	if s.lens==3:return 2 if s.player.position.y>(5.62 if hall else 1.85) else 1
+	if s.lens==2:return 2 if s.target.y>(6. if hall else 3.2) else 1
 	return 0 if s.covered else (1 if s.inspect_lower else 2)
 
 func restore(row)->bool:
@@ -332,6 +350,7 @@ func restore(row)->bool:
 		var pair:bool=s.review.pair
 		if s.plan.country and row.has("land"):s.plan.country.change(row.land)
 		s.set_lens(int(row.lens))
+		if row.camera=="fly":s.start_flight()
 		s.review.pair=pair
 		s.wide_area=row.destination in ["town","farm"] or row.destination in RURAL.LOOKS
 		if s.covered!=row.roof:s.command("roof")
@@ -389,7 +408,7 @@ func restore(row)->bool:
 		if lab.jade.visible:lab.jade.beside(lab.furniture_bounds,lab.yaw)
 		if row.pair:lab.furniture.arrange(lab.furniture.solo,lab.mill.global_position,lab.yaw)
 		lab.refresh()
-	angle=row.camera
+	angle="" if row.camera=="fly" else row.camera
 	last_pose=pose()
 	return true
 

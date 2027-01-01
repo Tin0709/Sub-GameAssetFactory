@@ -756,6 +756,9 @@ func visit_banks(w):
 	w.set_hour(1210)
 	await frames(6)
 	check_value("standard WorldMap",bugs.group,null)
+	var source=w.street.trail_light
+	var original=source.shadow_blur
+	check_value("base torch",original,w.look.row.torch[2])
 	w.air_choice(1)
 	await frames(6)
 	if not bugs.group:
@@ -766,6 +769,20 @@ func visit_banks(w):
 	if rim:
 		check_value("band program",rim.snapshot().get("forest_rim",false),true)
 		check_value("dusk fade",w.valley.flora.canopy_mat.get_shader_parameter("brush_rim"),1.)
+	if source.enabled and w.look.soles and "hard_pool" not in w.args and "game_boots" not in w.args:
+		var toggle=InputEventKey.new()
+		toggle.keycode=KEY_Y
+		toggle.pressed=true
+		for lit in [true,false,true]:
+			if source.enabled!=lit:w._unhandled_input(toggle)
+			await frames(3)
+			check_value("night edge",source.shadow_blur,2.9 if lit else original)
+			check_value("night soles",w.look.soles.fill_gain,.52 if lit else .16)
+			check_value("night opacity",source.shadow_opacity,w.look.row.torch[4])
+		w.air_choice(0)
+		check_value("restore torch",source.shadow_blur,original)
+		check_value("restore soles",w.look.soles.fill_gain,0.)
+		w.air_choice(1)
 	var swarm=bugs.group.multimesh
 	var count=swarm.instance_count
 	check_value("resident",count>0 and bugs.group.visible,true)
@@ -802,9 +819,11 @@ func visit_banks(w):
 		w.air_choice(0)
 		await frames(4)
 		check_value("standard canopy only",rim.window.w<0. and rim.extension<0.,true)
+		check_value("night aperture",w.valley.flora.canopy_mat.get_shader_parameter("lantern_rim"),0. if "round_lens" in w.args else 1.)
 		check_value("standard aperture",w.valley.flora.canopy_mat.get_shader_parameter("brush_rim"),0.)
 		w.set_camera(1)
 		await frames(4)
+		check_value("release night aperture",w.valley.flora.canopy_mat.get_shader_parameter("lantern_rim"),0.)
 		check_value("no rim in perspective",rim.window,Vector4.ZERO)
 		w.set_camera(0)
 		await frames(4)

@@ -36,6 +36,10 @@ func extend_planting(bundle,species,flowers):
 	if ferns.has(1):
 		broad_fern=species.size()
 		species.append(ferns[1])
+	var args:=OS.get_cmdline_user_args()
+	if shrub_start>=0 and "old_bush" not in args and (can_grow_laurel or ("cp16-underleaf" in args and "cp16-leaf-shape" in args)):
+		_underleaf=preload("cp16/underleaf.gd").new()
+		_underleaf.shapes=preload("cp16/leaf_shape.gd").grow(bundle,species,shrub_start)
 
 func is_fern(kind:int)->bool:
 	return kind>=0 and (kind==fern_index or kind==short_fern or kind==broad_fern)
@@ -82,6 +86,7 @@ func open(body):
 	for stand in [forest if pine_ok else null,oaks if oak_ok else null]:
 		if not stand:continue
 		stand.canopy.set_shader_parameter("leaf_pass",.48 if "warm_leaves" in args else .0 if "closed_leaves" in args else .2652)
+		stand.canopy.set_shader_parameter("soft_bole","hard_bole" not in args)
 		if "still_leaf" in args:stand.canopy.set_shader_parameter("wind",0.)
 		stand.canopy.set_shader_parameter("clear_lens","fly_grid" not in args)
 	print("Creek local viewer · ground ",blades," · spruce ",pine_ok," · oak ",oak_ok)
@@ -123,6 +128,7 @@ var shade_receivers:Array[ShaderMaterial]=[]
 
 func link_ground(wash,reach=0):
 	shade_receivers.clear()
+	_last_step=Vector4.INF
 	grass_reach=reach
 	var args=OS.get_cmdline_user_args()
 	twin_v=woodland_pair() if grass_reach and "split_tufts" not in args else 0.
@@ -133,6 +139,8 @@ func link_ground(wash,reach=0):
 	if drifts and "flat_blades" not in args:
 		fringe=2 if "bank_tall" in args else 1 if "bank_loose" in args else 0 if "bank_grid" in args else 3
 	bushes=shrub_start>=0 and "old_bush" not in args
+	if bushes and "cp16-underleaf" in args and not _underleaf:
+		_underleaf=preload("cp16/underleaf.gd").new()
 	var variants={}
 	var untinted={}
 	for mat in _plants:
@@ -164,6 +172,26 @@ func link_ground(wash,reach=0):
 			var anchor="foliage_world=(MODEL_MATRIX*vec4(VERTEX,1.0)).xyz;"
 			src=src.replace(anchor,"""if(!cell_limited_motion){
 		VERTEX*=meadow_fan_scale(INSTANCE_CUSTOM.a,floor(MODEL_MATRIX[3].xz));
+#ifdef GAF_MEADOW_SUPPORT
+		if(cp16_sward>0 && (grass_support_cell.w==1. || grass_support_cell.w==3.)){
+			vec2 tuft=cp16_grass_shape(creek_wash,grass_support_cell.xy);
+			VERTEX*=tuft.xyx;
+			if(cp16_sward>=3 && creek_stride.w>.5){
+				vec3 offset=MODEL_MATRIX[3].xyz-creek_stride.xyz;
+				float brush=1.-smoothstep(.16,.87,length(offset.xz));
+				if(cp16_sward>=5){
+					// Forecast the tips that would hide the boots. Deform
+					// above the root, using the same eye even on the light pass.
+					vec2 sight=MAIN_CAM_INV_VIEW_MATRIX[2].xz;
+					vec2 foot=offset.xz-sight*.42;
+					brush=1.-smoothstep(.27,1.09,length(foot));
+				}
+				brush*=1.-smoothstep(.23,.78,abs(offset.y));
+				VERTEX.y*=1.-(cp16_sward>=5?.88:.77)*brush;
+				VERTEX.xz*=1.-.43*brush*u;
+			}
+		}
+#endif
 	}
 	"""+anchor)
 			if drifts:
@@ -171,6 +199,22 @@ func link_ground(wash,reach=0):
 				# rigid at ground level and doesn't rotate to chase a moving eye.
 				src=src.replace("if(splayed_rest_motion){", """// Creek fan contact. The otherwise unused green channel stores a safe
 	// local radius on steep tiers. Only the foot must fit on the block.
+	#ifdef GAF_MEADOW_SUPPORT
+	if(cp16_sward>=7 && splayed_rest_motion && !native_grass_albedo &&
+			(grass_support_cell.w==1. || grass_support_cell.w==3.)){
+		// Grass cards intersect along a wide strip at y=0. Let their
+		// roots converge below the leafy crown, before the socket clamp.
+		if(cp16_sward<10){
+			float stem=cp16_sward==7?.46:cp16_sward==8?.18:.61;
+			VERTEX.xz*=mix(stem,1.,u);
+		}else{
+			vec2 n=NORMAL.xz;
+			vec2 flare=n*(dot(VERTEX.xz-UV2.xy,n)/max(dot(n,n),.0001));
+			float root_span=cp16_sward==12?.62:.44;
+			VERTEX.xz=(VERTEX.xz-flare)*mix(root_span,.952,u)+flare*(1.-.21*u);
+		}
+	}
+#endif
 	if(INSTANCE_CUSTOM.g>0. && u<.5){
 		VERTEX.xz*=min(1.,INSTANCE_CUSTOM.g/max(.001,length(VERTEX.xz)));
 	}
@@ -178,7 +222,15 @@ func link_ground(wash,reach=0):
 		// At gameplay elevation a broad fan exposes a dark central socket.
 		// Match the upright field while keeping the comb on the close lens.
 		if(creek_upright && PROJECTION_MATRIX[3][3]>.5){
-			VERTEX.xz=mix(VERTEX.xz,UV2.xy,creek_tuck*u);
+			float fold=creek_tuck;
+#ifdef GAF_MEADOW_SUPPORT
+			if(cp16_sward>=5 && (grass_support_cell.w==1. || grass_support_cell.w==3.)){
+				float short_blade=1.-smoothstep(.35,.8,h*MODEL_MATRIX[1].y);
+				if(cp16_sward>=10)fold=0.;
+				else fold+=(cp16_sward>=7?.09:cp16_sward==5?.23:.45)*short_blade;
+			}
+#endif
+			VERTEX.xz=mix(VERTEX.xz,UV2.xy,fold*u);
 		}else{
 		vec2 slope=NORMAL.xz;
 		VERTEX.xz+=slope*(u*u*h*(.23+.16*fract(INSTANCE_CUSTOM.r)));
@@ -335,12 +387,16 @@ uniform bool creek_tips=false;
 uniform float creek_plane=0.;
 uniform float creek_part=0.;
 uniform float creek_hollow=0.;
+uniform float valley_leaf=0.;
 uniform float creek_stems=0.;
 uniform float sole_grade=0.;
+uniform float margin_fill=0.;
 uniform bool creek_upright=false;
 uniform float creek_tuck=0.;
 #include "res://materials/meadow_cover.gdshaderinc"
+#include "res://scenes/dev/world/cp16/sward.gdshaderinc"
 #include "res://materials/meadow_base.gdshaderinc"
+uniform vec4 creek_stride;
 uniform vec3 crest_gain=vec3(0.);
 uniform vec3 sole_green;
 uniform vec3 sole_hay;
@@ -352,11 +408,35 @@ uniform vec4 county;
 uniform float catchment=0.;
 #include "res://scenes/dev/world/night_return.gdshaderinc"
 uniform float sky_block=0.;
+#ifdef GAF_MEADOW_SUPPORT
+#include "res://scenes/dev/world/cp16/blade_light.gdshaderinc"
+#endif
 varying vec3 foliage_world;""")
 			# The Mobile lighting variant already uses all 32 varyings.
-			src=src.replace("study_cloud=world_cloud_shade(study_cloud_position);","study_cloud=world_cloud_shade(study_cloud_position);\n\tEMISSION+=sky_return(ALBEDO)*sole;")
+			src=src.replace("study_cloud=world_cloud_shade(study_cloud_position);","""study_cloud=world_cloud_shade(study_cloud_position);
+#ifdef GAF_MEADOW_SUPPORT
+	if(cp16_crest>=0.){
+		// Keep the sky return shared by earth and grass below this
+		// correction. Only the grass-specific ambient fill recedes.
+		float dusk=4.*sole_grade*(1.-sole_grade);
+		float cover=cp16_blade==2?1.:(cp16_blade==1?0.:1.-smoothstep(.57,.95,sole_grade));
+		float shelter=mix(.22,.39,cover)*dusk+.13*(1.-sole_grade);
+		EMISSION*=1.-shelter*(1.-cp16_crest);
+		study_tip_weight=cp16_crest;
+	}
+#endif
+	EMISSION+=sky_return(ALBEDO)*sole;
+#ifdef GAF_MEADOW_SUPPORT
+	if(grass_support_cell.w==4. && margin_fill>0.){
+		vec3 sky=study_ground_sky_at_root.rgb*study_ground_sky_scale*study_canopy_sky_at_root;
+		EMISSION+=sky*sole*margin_fill*(.12+.88*study_tip_weight)*vec3(.076,.157,.014);
+	}
+#endif""")
 			src=src.replace("AO *= sole * study_twilight_ground_ambient;","""AO *= sole * study_twilight_ground_ambient * open_sky;""")
 			shade.code=src.replace(albedo,"""float open_sky=1.;
+#ifdef GAF_MEADOW_SUPPORT
+	float cp16_crest=-1.;
+#endif
 	if(!IN_SHADOW_PASS){
 		float cool=textureLod(creek_wash,foliage_world.xz*(.104/128.),0.).r-.5;
 		float warm=textureLod(creek_wash,foliage_world.xz*(.55/128.),0.).r-.5;
@@ -409,11 +489,64 @@ varying vec3 foliage_world;""")
 		if(painted)color=meadow_base_color(color,field_tint,foliage_world.xz,cool,warm,blend_climate,stand,height_fraction);
 #ifdef GAF_MEADOW_SUPPORT
 		if(match_ground)color=meadow_blade(color,field_tint,grass_support_cell.w,tone,height_fraction,sole_grade);
+		if(cp16_sward>=3 && match_ground && (grass_support_cell.w==1. || grass_support_cell.w==3.)){
+			float teal=smoothstep(.02,.12,color.b-color.r);
+			if(cp16_sward>=5){
+				teal=smoothstep(.06,.33,(color.b-.38*color.r)/max(.035,color.g));
+				float lift=(cp16_sward==5 || cp16_sward>=7)?.38:.69;
+				color=mix(color,vec3(.59*color.g,color.g,.31*color.g),lift*teal);
+				if(cp16_sward>=11){
+					vec3 turf=field_tint*field_tint;
+					float up=smoothstep(.04,.198,foliage_world.y-grass_support_cell.z);
+					float amount=(cp16_sward!=12?.32:.51)*(1.-up)*sole_grade;
+					color=mix(color,min(turf*.88,color*1.84+.022),amount);
+				}
+			}else color=mix(color,vec3(.69*color.g,color.g,.34*color.g),.54*teal);
+		}
+		// Bare straw beneath shelter trees. Retain the crease at the root.
+		if(grass_support_cell.w==4. && margin_fill>0.){
+			float tip=smoothstep(.1,.86,height_fraction);
+			vec3 dry_leaf=vec3(.363,.478,.099)*(.87+.33*tone)+color*.22;
+			color=mix(color,max(color,dry_leaf),margin_fill*(.15+.53*tip));
+		}
+#endif
+		if(valley_leaf>0.){
+			float fan=smoothstep(.065,.88,height_fraction);
+			float spot=smoothstep(-.17,.27,warm+.55*cool);
+			vec3 tint=mix(vec3(.47,.63,.92),vec3(.88,.94,.94),fan);
+			tint*=mix(vec3(.72,.91,1.13),vec3(1.13,1.01,.895),spot);
+			color*=mix(vec3(1.),tint,valley_leaf);
+		}
+		if(cp16_turf_ink>=2){
+			float lift=smoothstep(.11,.83,height_fraction);
+			vec2 ratio=mix(vec2(.55,.355),vec2(.705,.266),lift);
+			if(cp16_turf_ink>=5){
+				// Root and tip share the same hue family. Suppress only
+				// the extra blue in the underside socket, not deep shadow.
+				float cold=smoothstep(.04,.26,(color.b-.39*color.r)/max(color.g,.01));
+				float weight=cp16_turf_ink==5?.36:.58;
+				color=cp16_leaf_stock(color,ratio,weight*mix(.43,1.,cold));
+			}else color=cp16_leaf_stock(color,ratio,cp16_turf_ink==3?.73:.46);
+		}
+#ifdef GAF_MEADOW_SUPPORT
+		if(cp16_blade>0 && match_ground && (grass_support_cell.w==1. || grass_support_cell.w==3.)){
+			float flatten=0.;
+			float column=UV.x*float(textureSize(atlas,0).x);
+			color=cp16_blade_paint(color,field_tint,grass_support_cell,
+					foliage_world.y-grass_support_cell.z,height_fraction,column,cp16_crest,flatten);
+			if(flatten>0.)NORMAL=normalize(mix(NORMAL,VIEW_MATRIX[1].xyz,flatten));
+		}
 #endif
 	}
+	if(cp16_shelter_gain.x>0. && !IN_SHADOW_PASS)color*=cp16_woodlight(foliage_world.xz);
 	ALBEDO=color;""")
 			if "flat_roots" not in args and shade.code.contains("#define GAF_REFERENCE_GRASS_LIGHTING"):
 				shade.code=local_sky(shade.code)
+			if "mark_margin" in args:
+				shade.code=shade.code.replace("EMISSION+=sky_return(ALBEDO)*sole;", """EMISSION+=sky_return(ALBEDO)*sole;
+#ifdef GAF_MEADOW_SUPPORT
+	if(grass_support_cell.w==4.)EMISSION=vec3(1.,0.,.25);
+#endif""")
 			variants[base]=shade
 		use_variant(mat,variants[base])
 		if mat.shader.code.contains("#define GAF_GRASS_GRAZING"):
@@ -483,6 +616,22 @@ func link_sills(ground):
 		mat.set_shader_parameter("sill_edge",strip)
 		sill_plants.append(mat)
 
+var _underleaf
+var can_grow_laurel:=false
+var shrub_review:=false:
+	set(value):
+		shrub_review=value
+		# The panel refreshes this after setting both switches. Understory
+		# layout follows the landscape switch, independently of lighting.
+		if _underleaf:_underleaf.set_enabled(self,print_shrubs and planting_review!=null and planting_review.enabled)
+var full_silhouette:=0
+func keep_oak_profile(group:int):
+	if group==full_silhouette:return
+	full_silhouette=group
+	if last_eye.is_finite():trees(last_eye,true,last_height+48.)
+
+var _shrubs:Array[ShaderMaterial]=[]
+
 func cover_variant(src:String)->String:
 	if twin_v>0.:
 		# Reuse the compiled cover variant. Other patches have zero in
@@ -543,7 +692,30 @@ varying vec3 foliage_world;""")
 	"""%curve[grass_reach]
 	return src.replace(anchor,blend+anchor)
 
+# The broad fern can reach a walker's chest. Its two variants share a
+# material, while the smaller forest fern and the shrubs have their own.
+# Resolve these once at setup, leaving grass and flowers on the base shader.
+func _walker_cover(mat: Material) -> bool:
+	if _underleaf and mat.has_meta("plains_shrub"):return true
+	for kind in _meshes.size():
+		var shrub := shrub_start >= 0 and (kind == shrub_start or kind == shrub_start + 1)
+		if (shrub or is_fern(kind)) and _meshes[kind].surface_get_material(0) == mat:
+			return true
+	return false
+
 func use_variant(mat,shader):
+	if _walker_cover(mat) and shader.code.contains("varying vec3 foliage_world;"):
+		var separate:=Shader.new()
+		separate.code=shader.code.replace("void fragment(){","""uniform vec4 cp16_near=vec4(0.);
+void fragment(){
+	if(!IN_SHADOW_PASS && cp16_near.w>0.){
+		vec3 gap=mat3(VIEW_MATRIX)*(foliage_world-cp16_near.xyz);
+		vec3 spine=VIEW_MATRIX[1].xyz*1.6;
+		gap-=spine*clamp(dot(gap.xy,spine.xy)/max(.01,dot(spine.xy,spine.xy)),.06,.94);
+		if(gap.z>.04 && length(gap.xy)<.44 && foliage_world.y>cp16_near.y+.16)discard;
+	}""")
+		shader=separate
+		if mat not in _shrubs:_shrubs.append(mat)
 	var kept={}
 	for u in mat.shader.get_shader_uniform_list():
 		var value=mat.get_shader_parameter(u.name)
@@ -582,7 +754,17 @@ func link_pasture(ground):
 	set_root_pigment(float(ground.get_shader_parameter("painted_ground")) if print_page else 0.)
 	print("Pasture linked ",linked," strength ",strength)
 
+var boots_review:=false
+var _last_step:=Vector4.INF
+
 func sync_camera(pos,follow,lead):
+	if boots_review:
+		var motion:=Vector4(pos.x,pos.y,pos.z,1.) if follow else Vector4.ZERO
+		if not motion.is_equal_approx(_last_step):
+			for blade in shade_receivers:blade.set_shader_parameter("creek_stride",motion)
+			_last_step=motion
+	for shrub in _shrubs:
+		shrub.set_shader_parameter("cp16_near",Vector4(pos.x,pos.y,pos.z,1. if follow and shrub_review else 0.))
 	for source in [forest if pine_ok else null,oaks if oak_ok else null]:
 		if not source:continue
 		source.canopy.set_shader_parameter("sight_lead",lead)
@@ -632,7 +814,9 @@ func flower_overcast_weight():
 	# Local cloud shadows are already projected separately.
 	return 0.
 
-func light_at(light,sunlight,leaf_gain:=Vector3.ONE):
+var margin_response="dark_margin" not in OS.get_cmdline_user_args()
+
+func light_at(light,sunlight,finished:=false,leaf_gain:=Vector3.ONE):
 	var hour=light.minutes/60.
 	var day=smoothstep(5.25,7.6,hour)*(1.-smoothstep(16.85,20.4,hour))
 	if pine_ok:
@@ -643,11 +827,13 @@ func light_at(light,sunlight,leaf_gain:=Vector3.ONE):
 		oaks.canopy.set_shader_parameter("crown_depth",hardwood_depth*day)
 		oaks.canopy.set_shader_parameter("sky_gain",leaf_gain*Forest.canopy_tint(hour,.32*day))
 	if blades:
+		var margin=1.-smoothstep(4.9,6.5,hour)+smoothstep(17.5,19.65,hour) if finished and margin_response else 0.
 		var tip=Forest.grass_blade_gain(hour,.46*day)
 		for plant in _plants:
 			if plant.get_shader_parameter("tinted_grass")==true:
 				plant.set_shader_parameter("grass_blade_gain",tip*Vector3(1.+.45*day,1.+.48*day,.91+.12*day))
 				plant.set_shader_parameter("sky_block",shade_strength*sunlight)
+				plant.set_shader_parameter("margin_fill",margin)
 				plant.set_shader_parameter("sole_grade",day if printed_roots else 0.)
 				plant.set_shader_parameter("study_grass_root_palette",Vector2(0.,.34*day))
 
@@ -733,6 +919,11 @@ func trees(eye,force,altitude:=0.):
 		# The private crowns are local detail, not a second tree layer.
 		# Retire before the 213 m distant silhouette can replace the mesh.
 		var distance=eye.distance_squared_to(entry[2])+height*height*.36
+		# On high-angle cameras a pair of broad flat fans shows a
+		# cross. Keep the authored closed crown for those varieties.
+		if full_silhouette>0 and entry[3]>=full_silhouette:
+			if batch.material_override:change_stand(batch,entry[0],null,force)
+			continue
 		if batch.material_override:
 			# Keep hysteresis while moving. Forced bookmarks and teleports must
 			# reproduce a cold arrival, independent of the previous camera.
@@ -743,6 +934,7 @@ func trees(eye,force,altitude:=0.):
 		var oak=entry[3]>=5
 		var source=oaks if oak else forest
 		var idx=entry[3]-5 if oak else entry[3]
+		if full_silhouette==9 and entry[3]>=7:idx-=2
 		var mesh=source.meshes[idx]
 		var shift=source.offsets[idx]
 		var bounds=shift*mesh.get_aabb()
@@ -862,6 +1054,11 @@ static func grass_family(support:int)->float:
 	if support==19:return 4.
 	return 0.
 
+# A fixed-size transform row shared by the two serial planting paths.
+# append_array copies its values, so no mutable scratch escapes to a cell.
+var reuse_row="fresh_rows" not in OS.get_cmdline_user_args()
+var fan_row=PackedFloat32Array([0.,0.,0.,0.,0.,0.,0.,0.,0.,0.,0.,0.,0.,0.,0.,0.])
+
 func tuft(groups:Dictionary,k:int,p:Vector3,s:float,yaw:float,rim:bool,profile:int,kept:=1.,grade:=0,cohort:=0,support:=-1):
 	var bits:=hash(Vector2i(floori(p.x),floori(p.z)))
 	var kind:=3+posmod(bits,6)
@@ -959,7 +1156,22 @@ func tuft(groups:Dictionary,k:int,p:Vector3,s:float,yaw:float,rim:bool,profile:i
 		# remains reserved for the second atlas row. Never infer from k,
 		# which is a randomized plant role by this point.
 		var family:=grass_family(support)
-		groups[kind].append_array(PackedFloat32Array([c,0.,d,root.x,0.,leaf_height,0.,root.y,-d,0.,c,root.z,phase,socket,family,cover]))
+		if reuse_row:
+			fan_row[0]=c
+			fan_row[2]=d
+			fan_row[3]=root.x
+			fan_row[5]=leaf_height
+			fan_row[7]=root.y
+			fan_row[8]=-d
+			fan_row[10]=c
+			fan_row[11]=root.z
+			fan_row[12]=phase
+			fan_row[13]=socket
+			fan_row[14]=family
+			fan_row[15]=cover
+			groups[kind].append_array(fan_row)
+		else:
+			groups[kind].append_array(PackedFloat32Array([c,0.,d,root.x,0.,leaf_height,0.,root.y,-d,0.,c,root.z,phase,socket,family,cover]))
 	else:
 		if aligned:
 			width=maxf(extent.x,extent.z)*.96
@@ -1037,7 +1249,22 @@ func understory(groups:Dictionary,x:int,z:int,y:float,rim:bool,grade:=0):
 	if drifts and cover_profile and cover_profile.understory_response>0.:
 		var local_cover:=cover_profile.fan_cover(drift.get_noise_2d(rx,rz),belt.get_noise_2d(rx,rz),seed)
 		cover=lerpf(1.,local_cover,cover_profile.understory_response)
-	groups[kind].append_array(PackedFloat32Array([c,0.,d,rx,0.,h,0.,y-.03,-d,0.,c,rz,turn,socket,1.,cover]))
+	if reuse_row:
+		fan_row[0]=c
+		fan_row[2]=d
+		fan_row[3]=rx
+		fan_row[5]=h
+		fan_row[7]=y-.03
+		fan_row[8]=-d
+		fan_row[10]=c
+		fan_row[11]=rz
+		fan_row[12]=turn
+		fan_row[13]=socket
+		fan_row[14]=1.
+		fan_row[15]=cover
+		groups[kind].append_array(fan_row)
+	else:
+		groups[kind].append_array(PackedFloat32Array([c,0.,d,rx,0.,h,0.,y-.03,-d,0.,c,rz,turn,socket,1.,cover]))
 
 # A leaf block is a unit in both verified Plains shrubs. Reserve the
 # entire 3x3 footprint, including across streaming boundaries.
@@ -1160,7 +1387,10 @@ func enable_contacts(depth:float):
 	tuft_map=atlas
 	contact_depth=depth
 
+var planting_review
 func clear_imprint(key:Vector2i):
+	if planting_review:planting_review.pages.erase(key)
+	if _underleaf:_underleaf.pages.erase(key)
 	tuft_map.update_layer(empty_bed,posmod(key.x/50,7)+7*posmod(key.y/50,7))
 
 # Block planting already reserves nine empty cells on a single page.
@@ -1182,7 +1412,22 @@ func imprint_shrub(pixels:PackedByteArray,stride:int,key:Vector2i,buf:PackedFloa
 				pixels[slot+1]=50+row*3+col
 				slot+=stride
 
-func imprint(key:Vector2i,cards:Dictionary,rushes:Array=[],terrain=null,bank_fans:Array=[]):
+# Reuse the two contact bytes on water only, after the final landing
+# and density filters. Dry reeds must leave meadow/flower stamps alone.
+func imprint_shore(pixels:PackedByteArray,stride:int,key:Vector2i,props:Dictionary,label:int,terrain):
+	for kind in [17,18]:
+		if not props.has(kind):continue
+		for t:Transform3D in props[kind]:
+			var p=t.origin
+			var x=floori(16.*(p.x-key.x))
+			var z=floori(16.*(p.z-key.y))
+			if x<0 or z<0 or x>=800 or z>=800 or terrain.kind(p.x,p.z)!=4:continue
+			var at=((x>>4)+50*(z>>4))*stride
+			pixels[at]=(x&15)|((z&15)<<4)
+			pixels[at+1]=label|(64 if kind==17 else 128)
+
+func imprint(key:Vector2i,cards:Dictionary,props:Dictionary={},terrain=null):
+	if planting_review:cards=planting_review.register(self,key,cards,props,terrain)
 	var pixels:=PackedByteArray()
 	var stride:=4 if print_flowers else 2
 	pixels.resize(2500*stride)
@@ -1215,23 +1460,25 @@ func imprint(key:Vector2i,cards:Dictionary,rushes:Array=[],terrain=null,bank_fan
 			# the footprint for the matching fan, without another atlas.
 			var opening:=roundi(3.*(1.-buf[i+12])) if kind>=3 and kind<=8 else 0
 			pixels[at+1]=label|(opening<<6)
-	# Share 1/16 m roots between water and shingle in the same
-	# streamed page, including its owner byte for fast-travel rejection.
-	for group in [rushes,bank_fans]:
-		if terrain and not group.is_empty():stamp_rushes(group,terrain,key,pixels,stride,label)
+	if terrain:
+		imprint_shore(pixels,stride,key,props,label,terrain)
+		for kind in [17,3]:
+			if props.has(kind):stamp_rushes(props[kind],terrain,key,pixels,stride,label)
+	if _underleaf and print_shrubs:
+		pixels=_underleaf.register(self,key,cards,terrain,pixels,stride,label)
 	tuft_map.update_layer(Image.create_from_data(50,50,false,empty_bed.get_format(),pixels),col+7*row)
 
 func stamp_rushes(group:Array,terrain,key:Vector2i,pixels:PackedByteArray,stride:int,label:int):
 	for rush:Transform3D in group:
 		var soil=terrain.kind(rush.origin.x,rush.origin.z)
-		if soil not in [3,4,5]:continue
+		if soil not in [3,5]:continue
 		var x:=floori(16.*(rush.origin.x-key.x))
 		var z:=floori(16.*(rush.origin.z-key.y))
 		if x<0 or z<0 or x>=800 or z>=800:continue
 		var at:=((x>>4)+50*(z>>4))*stride
 		if pixels[at+1]!=0:continue
 		pixels[at]=(x&15)|((z&15)<<4)
-		pixels[at+1]=label if soil==4 else 192+label
+		pixels[at+1]=192+label
 
 func attach_cover(cell,buf,extra=null,cuts=null):
 	var groups:Dictionary=buf

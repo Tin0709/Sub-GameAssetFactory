@@ -1,13 +1,13 @@
 extends RefCounted
-## UV.x=1.25 marks crops, 1.3125 tilted rushes. Above 1.33 is cutout grass. The wind mask uses height from the
+## UV.x=1.25 marks crops, 1.3125 all rush parts. Above 1.33 is cutout grass. The wind mask uses height from the
 ## soil for *all* organs, including where the blade and stem meet.
-static func point(st:SurfaceTool,pos:Vector3,col:Color,scale:float,normal:=Vector3.UP):
+static func point(st:SurfaceTool,pos:Vector3,col:Color,scale:float,kind:float,normal:=Vector3.UP):
 	st.set_normal(normal)
-	st.set_uv(Vector2(1.3125 if normal.y<1. else 1.25,maxf(0.,pos.y)*scale))
+	st.set_uv(Vector2(kind,maxf(0.,pos.y)*scale))
 	st.set_color(col)
 	st.add_vertex(pos)
 
-static func ribbon(st,p,q,span,tip,a,b,scale,normal:=Vector3.UP,fold:=0.):
+static func ribbon(st,p,q,span,tip,a,b,scale,kind:=1.25,normal:=Vector3.UP,fold:=0.):
 	for i in [0,1,2,2,3,0]:
 		var width=tip if i>=2 else span
 		var side=1. if i==1 or i==2 else -1.
@@ -16,7 +16,7 @@ static func ribbon(st,p,q,span,tip,a,b,scale,normal:=Vector3.UP,fold:=0.):
 		var edge:Vector3=normal
 		if fold>0. and normal.y<1.:
 			edge=normal.rotated(Vector3.UP,-side*.58*fold)
-		point(st,(p if i<2 else q)+width*side,a if i<2 else b,scale,edge)
+		point(st,(p if i<2 else q)+width*side,a if i<2 else b,scale,kind,edge)
 
 # Sedge and cattail. Twin strips share one wind mask from the lake
 # bed to the starchy heads. Leaves bend out in two distinct planes.
@@ -45,8 +45,8 @@ static func rushes(spikes:bool,tilt:=0.,fold:=0.)->ArrayMesh:
 		var mid=(tip*.64).lerp(tip*Color(.48,.54,.61,1.),fold)
 		var bend=(tip*.78).lerp(mid,fold) if fold<1. else mid
 		var normal=(Vector3.UP+dir*tilt).normalized()
-		ribbon(st,foot-Vector3.UP*.045,joint,width*.7,width,Color("344322").srgb_to_linear(),mid,.66,normal,fold)
-		ribbon(st,joint,end,width,width,bend,tip,.66,normal,fold)
+		ribbon(st,foot-Vector3.UP*.045,joint,width*.7,width,Color("344322").srgb_to_linear(),mid,.66,1.3125,normal,fold)
+		ribbon(st,joint,end,width,width*.86,bend,tip,.66,1.3125,normal,fold)
 	if spikes:
 		for i in 2:
 			var root=Vector3(-.15,0,-.13) if i==0 else Vector3(.106,0,.102)
@@ -54,9 +54,9 @@ static func rushes(spikes:bool,tilt:=0.,fold:=0.)->ArrayMesh:
 			var stem=root*1.32+Vector3.UP*(1.04 if i==0 else .82)
 			var end=stem+Vector3.UP*(.246 if i==0 else .185)
 			for side in [Vector3.RIGHT,Vector3.FORWARD]:
-				ribbon(st,foot,stem,side*.025,side*.025,Color("3a431b").srgb_to_linear(),Color("a29b51").srgb_to_linear(),.66)
-				ribbon(st,stem,end,side*.0625,side*.0625,Color("512c21").srgb_to_linear(),Color("9c5f2f").srgb_to_linear(),.66)
-				ribbon(st,end,end+Vector3.UP*.059,side*.024,side*.024,Color("bc8643").srgb_to_linear(),Color("ecd480").srgb_to_linear(),.66)
+				ribbon(st,foot,stem,side*.025,side*.025,Color("3a431b").srgb_to_linear(),Color("a29b51").srgb_to_linear(),.66,1.3125)
+				ribbon(st,stem,end,side*.0625,side*.0625,Color("512c21").srgb_to_linear(),Color("9c5f2f").srgb_to_linear(),.66,1.3125)
+				ribbon(st,end,end+Vector3.UP*.059,side*.024,side*.024,Color("bc8643").srgb_to_linear(),Color("ecd480").srgb_to_linear(),.66,1.3125)
 	st.index()
 	return st.commit()
 

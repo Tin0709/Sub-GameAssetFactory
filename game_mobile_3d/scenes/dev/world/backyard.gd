@@ -61,6 +61,21 @@ static func dress(k):
 			k.box(2.18+s*.99,2.183,-k.depth-.343,.11,.082,.351,k.WALNUT,k.WOOD,.011)
 	k.at(0,0,0)
 
+# Body, length and palette slot. Denim, tees, bath towels and tea towels.
+# Keep the same two ropes, post clearance and stable inspector slot.
+const WASH={
+	"Elm-1":["t0","d2","s1","b0","t2"],
+	"Elm-7":["b1","t0","b2","t2","s0"],
+	"Mill-3":["d1","t2","t0","s2","d1"],
+	"Ridge-3":["t2","s1","d0","b1","s2"],
+	"Park-3":["s1","b0","s2","t1","t0"],
+	"Laurel-2":["b0","s1","t2","d2","b1"]}
+const CUT={"d":Vector2(.526,1.04),"t":Vector2(.492,.734),"s":Vector2(.364,.528),"b":Vector2(.702,.982)}
+const PEG_X=[-1.57,-.56,.0,1.14,1.43]
+const CLIP=1.948
+static func fold(address,i):
+	return CLIP-CUT[WASH[address][i][0]].y*.47
+
 static func laundry(k,cloth):
 	k.tag_item("washline","Dây phơi sau nhà","utility","linen",cloth[0],SOURCE+"laundry","Sân sau")
 	for s in [-1,1]:
@@ -69,17 +84,42 @@ static func laundry(k,cloth):
 		k.box(s*2.18,.136,0,.263,.275,.265,"8a8279",k.STONE,.013)
 		k.box(0,1.948,s*.38,4.45,.023,.023,k.CORD,k.CLOTH)
 	for i in 5:
-		var x=(i-2)*.848
+		var pattern=WASH[k.address][i]
+		var style=pattern[0]
+		var x=PEG_X[i]
 		var z=.38 if i%2 else -.38
-		var h=[.862,1.12,.61,.932,.707][i]
-		var c=cloth[i%3]
-		var width=.521 if i in [0,2] else .768
-		k.box(x,1.954-h*.5,z,width,h,.053,c,k.CLOTH,.012)
-		k.box(x,1.943-h,z,width+.009,.059,.072,k.LINEN,k.CLOTH,.007)
-		k.box(x,1.891,z-.034,width,.162,.041,Color(c).darkened(.094),k.CLOTH,.009)
-		for s in [-1,1]:
-			k.box(x+s*(width*.5-.071),1.953,z,.043,.144,.142,k.HONEY,k.WOOD,.007)
-			if i in [0,2]:k.box(x+s*width*.5,1.797,z,.244,.237,.071,c,k.CLOTH,.012)
+		var c=Color(cloth[int(pattern[1])])
+		var width=CUT[style].x
+		var joint=fold(k.address,i)
+		var hem=CLIP-CUT[style].y
+		var trim=c.lerp(Color("fff1ce"),.58) if c.v<.79 else c.darkened(.29)
+		var shirt=style=="t" or style=="s"
+		var denim=style=="d"
+		# Overlap the hinge by a few mm. A stepped change of thickness
+		# prevents coplanar faces in still mode and hides the pivot in gusts.
+		k.box(x,(CLIP+joint)*.5,z,width,CLIP-joint+.012,.059,c,k.CLOTH)
+		for side in [-1,1]:
+			k.box(x+side*(width*.5-.061),1.953,z,.043,.144,.142,k.HONEY,k.WOOD,.007)
+		if shirt:
+			var sleeve=.107 if style=="s" else .139
+			k.box(x,CLIP-.038,z,width*.44,.089,.075,trim,k.CLOTH)
+			for side in [-1,1]:
+				k.box(x+side*(width*.5+sleeve*.5-.005),CLIP-.107,z,sleeve,.207,.051,c,k.CLOTH)
+				k.box(x+side*(width*.5+sleeve*.5-.005),CLIP-.195,z,sleeve,.04,.063,trim,k.CLOTH)
+		elif denim:
+			k.box(x,CLIP-.046,z,width+.007,.074,.074,c.darkened(.22),k.CLOTH)
+			for side in [-1,1]:
+				k.box(x+side*.133,CLIP-.19,z-.032,.156,.155,.018,c.darkened(.15),k.CLOTH)
+		else:
+			k.box(x,CLIP-.066,z,width+.01,.146,.078,c.darkened(.115),k.CLOTH)
+		for side in ([-1,1] if denim else [0]):
+			var panel=width*.435 if denim else width-.006
+			var cx=x+side*.141
+			k.box(cx,(joint+hem)*.5,z,panel,joint-hem+.012,.053,c,k.CLOTH)
+			k.box(cx,hem+.014,z,panel+.006,.053,.068,trim,k.CLOTH)
+			if style=="b":
+				k.box(cx,hem+.142,z,panel,.053,.062,trim,k.CLOTH)
+				k.box(cx,hem+.211,z,panel,.024,.062,trim,k.CLOTH)
 	k.end_item()
 
 static func kitchen_garden(k,count):

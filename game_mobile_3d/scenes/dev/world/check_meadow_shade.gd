@@ -45,7 +45,14 @@ func check_paving(w):
 			var id=roundi(tint.a*255.)
 			if id==231:
 				roads+=1
-				check(tint.linear_to_srgb().to_html(false) in ["696867",plan.ROAD],"Only asphalt receives road ink")
+				# Station Fuel prints asphalt through narrow tire tracks on its apron.
+				var paint=tint.linear_to_srgb().to_html(false)
+				var xf=mesh.get_instance_transform(i)
+				var apron=Rect2(-845.,-153.,19.,57.).has_point(Vector2(xf.origin.x,xf.origin.z))
+				var tire=apron and xf.basis.x.length()<=.304 and xf.basis.y.length()<.02 and paint in [
+					"656463","615f5e","5c5b5a","605f5e","5f5e5d",
+					"545353","595858","5b5a59","5e5d5d","605f5f","626160","61605f","636261","676665"]
+				check(tire or paint in ["696867",plan.ROAD],"Road ink %s at %s"%[paint,xf.origin])
 			if id==254:
 				var pt=mesh.get_instance_transform(i).origin
 				decks.append(Vector2(pt.x,pt.z))
@@ -55,6 +62,14 @@ func check_paving(w):
 		check(Vector2(site[0],site[1]) in decks,"Road deck "+name)
 	check(Vector2(214,-138) not in decks,"Timber bridge remains unpainted")
 	var street=plan.paving_contact
+	if not plan.trial:
+		for cross in [-46.,14.,60.]:
+			for side in [-1.,1.]:
+				for dx in [3.57,3.63]:
+					var on_mill=Vector2(cross+dx*side,24.75)
+					var y=street.height(on_mill,0.,-.11)
+					check(is_equal_approx(y,-.022),"Mill asphalt at "+str(on_mill)+" was "+str(y))
+					check(is_equal_approx(w.look.soles._floor_height(on_mill,0.),y),"Mill sole at "+str(on_mill))
 	for name in ["Mill Green","Maple Street","Main Street"]:
 		var coords=w.PLACES[name]
 		var pt=Vector2(coords[0],coords[1])
@@ -307,6 +322,10 @@ func run():
 			else:check(shift==Vector3.ZERO,"Residual grass projection")
 			check(is_equal_approx(weight,w.valley.park.get_shader_parameter("grass_bed_shade")),"Terrain mismatch")
 			for p in blades:
+				var rim=p.get_shader_parameter("margin_fill")
+				var expected_rim=1.-smoothstep(294.,390.,minute)+smoothstep(1050.,1179.,minute)
+				if mode==2 or "dark_margin" in w.args:expected_rim=0.
+				check(rim!=null and absf(rim-expected_rim)<.0001,"Headland %d %d"%[mode,minute])
 				var lamp=p.get_shader_parameter("meadow_lamp")
 				var source=w.street.trail_light
 				var lit=mode!=2 and source.visible and source.light_energy>0.

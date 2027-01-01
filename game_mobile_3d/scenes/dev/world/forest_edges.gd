@@ -10,13 +10,15 @@ const FEATHER="""
   q.y -= clamp(q.y,band.w*.97,band.w*.06);
   bool narrow=base[5].w<0.;
   float code=abs(base[5].w);
+  bool dusk=code>=4194304.;
+  if(dusk)code-=4194304.;
   vec2 arm=(vec2(mod(code,2048.),floor(code/2048.))-1024.)/900.;
   q-=arm*clamp(dot(q,arm)/max(.001,dot(arm,arm)),0.,1.);
   float r=length(q*vec2(.92,1.));
   // Keep the face clear. Resolve the extra coverage on the inner
   // sides of the walking aperture as the dusk display pass fades in.
-  float dusk=smoothstep(0.,.75,base[1].z);
-  if(r>(narrow?1.05-.37*dusk:.74) && r<(narrow?1.95+.45*dusk:2.5)){
+  float phase_blend=smoothstep(0.,.75,base[1].z);
+  if(r>(dusk?.54:narrow?1.05-.37*phase_blend:.74) && r<(dusk?2.18:narrow?1.95+.45*phase_blend:2.5)){
    vec2 d=.57*pixel;
    vec2 e=vec2(d.x,-d.y);
    vec3 a=read_scene(uv+d).rgb,b=read_scene(uv-d).rgb;
@@ -26,7 +28,7 @@ const FEATHER="""
    float checkered=smoothstep(.004,.042,max(max(contrast.r,contrast.g),contrast.b));
    float amount=smoothstep(1.05,1.22,r)*(1.-smoothstep(1.78,1.95,r));
    float band_filter=narrow?smoothstep(.68,.92,r)*(1.-smoothstep(2.04,2.4,r)):smoothstep(.74,1.,r)*(1.-smoothstep(2.14,2.5,r));
-   amount=mix(amount,band_filter,dusk);
+   amount=mix(amount,dusk?smoothstep(.54,.78,r)*(1.-smoothstep(1.94,2.18,r)):band_filter,phase_blend);
    vec3 display=mix(original,filtered,base[1].z*base[5].z);
    result=vec4(linear_display(mix(display,tent,.96*amount*checkered)),1.);
    return;
@@ -34,17 +36,23 @@ const FEATHER="""
  }
 """
 
+# Convert Jade's eye-space depth to the vertical span used by both canopy passes.
+static func walk_span(camera:Camera3D,pos:Vector3)->float:
+	if camera.projection==Camera3D.PROJECTION_ORTHOGONAL:return camera.size
+	var depth:=camera.global_basis.z.dot(camera.global_position-pos)
+	return 2.*depth*tan(deg_to_rad(camera.fov)*.5)
+
 func follow(camera:Camera3D,pos:Vector3,lead:Vector3,enabled_here:bool,stronger:=true):
 	if not enabled_here and window==Vector4.ZERO:return
 	var band=Vector4.ZERO
 	var code=0.
-	if enabled_here and camera.projection==Camera3D.PROJECTION_ORTHOGONAL:
+	if enabled_here:
 		var size=camera.get_viewport().get_visible_rect().size
 		if size.x>0. and size.y>0.:
 			var uv=camera.unproject_position(pos)/size
 			var axes=camera.global_basis.transposed()
 			var spine=axes*Vector3.UP*1.72
-			band=Vector4(uv.x,uv.y,camera.size,-spine.y)
+			band=Vector4(uv.x,uv.y,walk_span(camera,pos),-spine.y)
 			# Two eleven-bit signed offsets share the unused top field.
 			var arm=axes*lead.limit_length(1.06)
 			code=roundf(arm.x*900.)+1024.+2048.*(roundf(-arm.y*900.)+1024.)
@@ -62,8 +70,11 @@ func follow(camera:Camera3D,pos:Vector3,lead:Vector3,enabled_here:bool,stronger:
 # The county has a moving aperture in place of the lab's single trunk.
 var window=Vector4.ZERO
 var extension=0.
+var lantern=false
 func set_display_edges(value:float,_opening:=Vector4.ZERO,_top:=0.)->void:
-	super.set_display_edges(value,window,extension)
+	# Both arm components occupy 11 bits each. Bit 22 is exact in float32.
+	var tag=4194304. if lantern and extension<0. else 0.
+	super.set_display_edges(value,window,extension-tag)
 
 # At noon there is no final display pass. Resolve the same thin annulus
 # in the existing local exposure fragment before metering the source pixel.

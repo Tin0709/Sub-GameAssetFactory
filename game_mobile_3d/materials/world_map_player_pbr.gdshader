@@ -37,6 +37,7 @@ uniform vec4 kai_ground_bounce = vec4(0.0);
 uniform vec4 survivor_face_sky = vec4(0.0);
 uniform vec3 survivor_hair_sky = vec3(0.0);
 #endif
+uniform float cp16_jade_night = 0.0;
 uniform vec3 survivor_lamp_return = vec3(0.0);
 uniform vec3 actor_return_sky_delta = vec3(0.0);
 uniform vec3 actor_prop_fill = vec3(0.0);
@@ -273,6 +274,22 @@ void fragment(){
 			EMISSION+=radiance*f0*visible_sky;
 		}
 	}
+#ifdef GAF_PORTABLE_PLAYER
+	if (survivor_response && cp16_jade_night > 0. && survivor_lamp_return.r > .012) {
+		float strength=cp16_jade_night*smoothstep(.012,.063,survivor_lamp_return.r);
+		float top_face=smoothstep(.14,.89,terrain_normal.y);
+		float shoulder=smoothstep(.60,1.24,actor_world.y-player_probe_base);
+		float edge=1.-clamp(dot(NORMAL,VIEW),0.,1.);
+		bool hair=response.a>.1 && response.a<.4;
+		float gain=strength*shoulder*(1.-METALLIC);
+		if (hair) {
+			ALBEDO*=mix(vec3(1.),vec3(.8,.51,.37),strength);
+			EMISSION*=mix(vec3(1.),vec3(1.08,.47,.24),strength);
+		}
+		vec3 gleam=hair ? vec3(.435,.145,.054) : vec3(.32,.275,.19);
+		EMISSION+=ALBEDO*gleam*gain*(top_face+.59*edge*edge);
+	}
+#endif
 #ifdef GAF_PLAYER_DIRECT
 	player_cloud=world_cloud_shade(actor_world);
 #endif

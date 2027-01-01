@@ -1,0 +1,87 @@
+extends RefCounted
+## Optional height study, never mounted over res://. The collision reader
+## and the render streamer use the same handle. Reject stale/torn files.
+const SOURCE := "res://scenes/dev/world/cp14/land.bin"
+const KEY := &"cp16_benches"
+const RESTORE := &"cp16_reload"
+static func local_path(id:=1) -> String:
+	var name:String=["","bench16.bin","outcrop16.bin","folds16.bin","ridge16.bin","cutbank16.bin","saddle16.bin","copse16.bin","cove16.bin"][id]
+	return ProjectSettings.globalize_path("res://").path_join("../../"+name).simplify_path()
+
+static func selected(valley)->int:
+	# Historical CP15 surveys predate mounted terrain variants.
+	if not valley.get("terrain_proof"):return 0
+	var name:String=valley.file.get_path().get_file()
+	for id in range(1,9):
+		if local_path(id).get_file()==name:return id
+	return 0
+
+static func read_local(id:=1) -> FileAccess:
+	var path := local_path(id)
+	if not FileAccess.file_exists(path):return null
+	var f:=FileAccess.open(path,FileAccess.READ)
+	if not f or f.get_length()<72 or f.get_length()>32*1024*1024:return null
+	if f.get_buffer(32).hex_encode()!=FileAccess.get_sha256(SOURCE):return null
+	var signature:=f.get_buffer(32)
+	var hash_check:=HashingContext.new()
+	hash_check.start(HashingContext.HASH_SHA256)
+	while f.get_position()<f.get_length():
+		var block:=f.get_buffer(mini(f.get_length()-f.get_position(),262144))
+		if block.is_empty():return null
+		hash_check.update(block)
+	if hash_check.finish()!=signature:return null
+	f.seek(64)
+	return f
+
+static func load_once(tree:SceneTree) -> FileAccess:
+	var args:=OS.get_cmdline_user_args()
+	var trial:int=tree.get_meta(KEY,8 if "cp16-cove-proof" in args else 7 if "cp16-copse" in args else 6 if "cp16-saddle" in args else 5 if "cp16-cutbank" in args else 4 if "cp16-ridge" in args else 3 if "cp16-folds" in args else 2 if "cp16-outcrop" in args else int("cp16-benches" in args))
+	if tree.has_meta(KEY):tree.remove_meta(KEY)
+	if trial not in [1,2,3,4,5,6,7,8]:return null
+	var f:=read_local(trial)
+	if f:print("CP16 terrain study ",trial," (verified)")
+	else:push_warning("CP16 benches: missing or stale study. Keeping the original survey.")
+	return f
+
+static func queue_switch(review,trial:int,preset:int,scenery:bool) -> void:
+	var world=review.w
+	var tree:SceneTree=world.get_tree()
+	if tree.has_meta(RESTORE):return
+	var actor=world.street.player
+	var loc=Vector2(actor.position.x,actor.position.z)
+	var view=Vector3(world.street.orbit,world.street.pitch,world.street.zoom)
+	var toggles={}
+	for id in ["vegetation","direct","shadows","atmosphere","fog","night_light","bloom","exposure","grade","balance","night_fill","lamp_profile"]:
+		toggles[id]=review.light.get(id)
+	tree.set_meta(RESTORE,{"loc":loc,"view":view,"fixed":world.street.fixed_jade,
+		"speed":world.speed_slider.value,"ui":world.get_node("Interface").visible,
+		"quality":preset,"scenery":scenery,"preferred":review._quality_request,
+		"effects":review.effects.duplicate(),"light":toggles,"debug":review.debug,
+		"slate_choice":review.outcrop,"tree_choice":review.crown.variant,"choice":review.prefer_terraces,"free":world.free_jade_view})
+	tree.set_meta(KEY,trial)
+	tree.set_meta("cp14",true)
+	tree.set_meta("cp12_clock",[world.lighting.minutes,world.lighting.east_west,world.street.plan.market.aged])
+	tree.reload_current_scene.call_deferred()
+
+static func restore(review) -> void:
+	var world=review.w
+	var tree:SceneTree=world.get_tree()
+	if not tree.has_meta(RESTORE):return
+	var state:Dictionary=tree.get_meta(RESTORE)
+	tree.remove_meta(RESTORE)
+	world.teleport(state.loc.x,state.loc.y)
+	world.set_fixed_jade(state.fixed)
+	world.free_jade_view=state.free
+	world.street.orbit=state.view.x
+	world.street.pitch=state.view.y
+	world.street.zoom=state.view.z
+	world.speed_slider.value=state.speed
+	world.get_node("Interface").visible=state.ui
+	review.outcrop=state.get("slate_choice",review.outcrop)
+	review.crown.variant=state.get("tree_choice",review.crown.variant)
+	review.prefer_terraces=state.choice
+	review._quality_request=state.preferred
+	review.effects=state.effects
+	review.debug=state.debug
+	for id in state.light:review.light.set(id,state.light[id])
+	review.choose(state.quality,state.scenery)

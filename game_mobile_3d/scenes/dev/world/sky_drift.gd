@@ -38,6 +38,10 @@ func exterior_response(w):
 	exterior_key=sun
 	for surface in exteriors:surface.set_shader_parameter("exterior_sun",sun)
 
+static func shade_surfaces(w)->bool:
+	# CP14 comparison switch for terrain, paving and building exteriors.
+	return not w.compact or "--ground-clouds" in w.args
+
 func setup(w):
 	var look=Look.new()
 	look.build_cloud_field()
@@ -47,18 +51,20 @@ func setup(w):
 	projector.setup()
 	frozen="frozen_clouds" in w.args
 	var valley=w.valley
-	if valley:
+	# Keep the shared clock and projection for vegetation and Jade.
+	var surfaces_enabled=shade_surfaces(w)
+	if valley and surfaces_enabled:
 		if valley.backdrop and valley.backdrop.ground_material.get_shader_parameter("printed"):
 			recipients.append(valley.backdrop.ground_material)
 		for surface in [valley.mat,valley.park]:
 			if surface.shader:recipients.append(surface)
 	if w.street.plan.street_daylight:
-		recipients.append(w.street.plan.clay)
-		if valley and valley.cover_profile and valley.cover_profile.exterior_clouds>0. and "plain_exteriors" not in w.args:
+		if surfaces_enabled:recipients.append(w.street.plan.clay)
+		if surfaces_enabled and valley and valley.cover_profile and valley.cover_profile.exterior_clouds>0. and "plain_exteriors" not in w.args:
 			bind_exteriors(w.lots.surfaces)
 		if valley and valley.cover_profile and valley.cover_profile.field_clouds>0.:
 			valley.flora.mat.set_shader_parameter("rock_clouds",valley.cover_profile.rock_clouds)
-			var plants=[valley.flora.mat,valley.flora.harvest.straw]
+			var plants=[valley.flora.mat,valley.flora.harvest.straw,valley.flora.corn_mat,valley.flora.wheat_mat]
 			if valley.cover_profile.crown_clouds:
 				plants.append_array([valley.flora.canopy_mat,valley.flora.deadwood,valley.flora.skyline])
 				if valley.backdrop:plants.append(valley.backdrop.firs)

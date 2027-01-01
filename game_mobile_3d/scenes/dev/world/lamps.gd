@@ -83,13 +83,21 @@ static func promenade(plan):
 var pike_light:SpotLight3D
 var reed_light:SpotLight3D
 var dispatch_light:SpotLight3D
+var waiting_light:SpotLight3D
+var scale_light:SpotLight3D
+var gate_light:SpotLight3D
 var walkway=[]
+var camp_lamps=[]
 var court
 func build(plan):
 	if "dark_counter" not in OS.get_cmdline_user_args():stores(plan)
 	pike_light=plan.get_node_or_null("Pike gauge hood")
 	reed_light=plan.get_node_or_null("Reed lettering")
+	gate_light=plan.get_node_or_null("Valley gate mast")
+	scale_light=plan.get_node_or_null("Valley ticket hood")
+	waiting_light=plan.get_node_or_null("Park route 06")
 	dispatch_light=plan.get_node_or_null("Briar dispatch sign")
+	camp_lamps=plan.camp_lamps
 	walkway=plan.path_lamps
 	var grid=Image.create(128,64,false,Image.FORMAT_RGBA8 if walkway else Image.FORMAT_RG8)
 	grid.fill(Color.BLACK)
@@ -118,11 +126,17 @@ func build(plan):
 	for material in receivers:material.set_shader_parameter("fixture_grid",texture)
 	# Downtown arms already bake their pools in street_kit. Add only a mist core.
 	for pole:Vector2 in plan.pole_positions:
+		if plan.terrain.compact_world:break
 		if pole.x< -40. or pole.x>63. or pole.y< -22.:continue
 		var along:=Vector2(0,-1) if pole.y>25. else Vector2(.52,.854)
 		var point=pole+along*2.51
 		points.append(Vector3(point.x,5.875,point.y))
-	if plan.clinic_range and plan.clinic_range.court:
+	if not plan.terrain.compact_world and plan.community and preload("clinic_pools.gd").enabled():
+		court=preload("clinic_pools.gd").new()
+		court.street(plan.clay)
+		court.canopy(self)
+		for head in court.COMMUNITY:points.append(Vector3(head[0],4.31,head[1]))
+	elif plan.clinic_range and plan.clinic_range.court:
 		court=plan.clinic_range.court
 		court.canopy(self)
 		for head in court.HEADS:points.append(Vector3(head[0],4.31,head[1]))
@@ -169,6 +183,18 @@ func dim(power:float,evening:=0.):
 	if reed_light:
 		reed_light.visible=power>.001
 		reed_light.light_energy=power*.82
+	for lamp in camp_lamps:
+		lamp.visible=power>.001 and not lamp.get_parent().outbreak.visible
+		lamp.light_energy=power*1.19
+	if gate_light:
+		gate_light.visible=power>.001 and not gate_light.get_parent().outbreak.visible
+		gate_light.light_energy=power*2.05
+	if scale_light:
+		scale_light.visible=power>.001 and not scale_light.get_parent().outbreak.visible
+		scale_light.light_energy=power*1.3
+	if waiting_light:
+		waiting_light.visible=power>.001
+		waiting_light.light_energy=power*1.18
 	if dispatch_light:
 		dispatch_light.visible=power>.001
 		dispatch_light.light_energy=power*.57

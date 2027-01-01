@@ -5,6 +5,7 @@ const Hemlock=preload("hemlock_stand.gd")
 const Oxbow=preload("oxbow_reach.gd")
 const PondMeadow=preload("pond_meadow.gd")
 const ReedBank=preload("reed_bank.gd")
+const Brow=preload("bishop_brow.gd")
 const Glade=preload("deerlick.gd")
 var dress_glade=false
 const HighFork=preload("high_fork.gd")
@@ -35,13 +36,46 @@ var street_feet={}
 # stony surface from the GPU's colour survey.
 var underfoot:Dictionary[int,int]={}
 var catalog={}
+# The catalog and fringe are append-only during world assembly. Some
+# downtown keys sit midway between regular cells. Index actual centres,
+# retaining insertion order for ties in the streaming queue.
+class StandIndex:
+	const SIDE=150.
+	var keys=[]
+	var bins={}
+
+	func nearby(source:Dictionary,here:Vector2,radius:float)->Array:
+		if keys.size()!=source.size():
+			keys=source.keys()
+			bins.clear()
+			for i in keys.size():
+				var center=Vector2(keys[i])+Vector2(25.,25.)
+				var bin_id=Vector2i((center/SIDE).floor())
+				if not bins.has(bin_id):bins[bin_id]=PackedInt32Array()
+				bins[bin_id].append(i)
+		var lo=Vector2i(((here-Vector2.ONE*radius)/SIDE).floor())
+		var hi=Vector2i(((here+Vector2.ONE*radius)/SIDE).floor())
+		var ids=PackedInt32Array()
+		for y in range(lo.y,hi.y+1):
+			for x in range(lo.x,hi.x+1):
+				var cell=Vector2i(x,y)
+				if bins.has(cell):ids.append_array(bins[cell])
+		ids.sort()
+		var result=[]
+		result.resize(ids.size())
+		for i in ids.size():result[i]=keys[ids[i]]
+		return result
+
+var local_stands=StandIndex.new()
+var border_stands=StandIndex.new()
+var index_stands=false
 var active={}
 var waiting=[]
 var cursor=Vector2.INF
 var overview=Node3D.new()
 var skyline=ShaderMaterial.new()
 var herbs=[]
-var slab_caps:=PackedVector3Array()
+var slab_tips:=PackedVector3Array()
 var viewer
 var borders=preload("yard_borders.gd").new()
 var yard_cuts={}
@@ -50,6 +84,75 @@ var lean=0
 var resettled=0
 var uneven=false
 var crop_stands=false
+var corn_style="old"
+var corn_mat:ShaderMaterial
+var corn_aged=false
+var wheat_mat:ShaderMaterial
+var distant_wheat
+var distant_corn
+var corn_models={}
+const CORN_STYLES=["old","A","B","C"]
+
+func cycle_corn():
+	if not corn_mat:return
+	corn_style=CORN_STYLES[(CORN_STYLES.find(corn_style)+1)%CORN_STYLES.size()]
+	if not corn_models.has(corn_style):
+		corn_models[corn_style]=preload("corn_kit.gd").new().model(corn_style,corn_mat)
+	herbs[7]=corn_models[corn_style]
+	if distant_corn:distant_corn.visible=corn_style!="old" and map.nature_layer==0
+	season(corn_aged)
+
+const Rows=preload("corn_rows.gd")
+
+func leaf_materials():
+	if wheat_mat:return [mat,canopy_mat,corn_mat,wheat_mat]
+	return [mat,canopy_mat,corn_mat] if corn_mat else [mat,canopy_mat]
+
+func sow(node,rows):
+	var plants=rows if corn_style=="old" else Rows.arrange(rows,corn_aged)
+	var mm=MultiMesh.new()
+	mm.transform_format=MultiMesh.TRANSFORM_3D
+	mm.mesh=herbs[7]
+	mm.use_custom_data=corn_style!="old"
+	mm.instance_count=plants.size()
+	for i in plants.size():
+		mm.set_instance_transform(i,plants[i])
+		if mm.use_custom_data:mm.set_instance_custom_data(i,Rows.pigment(plants[i].origin,corn_aged))
+	node.multimesh=mm
+	# One shared stand per planted tile. Weeds occupy exposed soil
+	# between rows and spread into failed patches after the outbreak.
+	var weeds=node.get_node_or_null("Volunteer")
+	if corn_style=="old":
+		if weeds:weeds.free()
+		return
+	if not weeds:
+		weeds=MultiMeshInstance3D.new()
+		weeds.name="Volunteer"
+		weeds.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		weeds.visibility_range_end=38.
+		node.add_child(weeds)
+	var tufts=MultiMesh.new()
+	tufts.mesh=herbs[0]
+	tufts.transform_format=MultiMesh.TRANSFORM_3D
+	var wild=[]
+	for t in rows:
+		var p=t.origin
+		var bits=hash(Vector2i(floori(p.z),floori(p.x))) & 65535
+		if (bits&255)>=(33 if corn_aged else 4):continue
+		var s=(.75 if corn_aged else .49)+float(bits>>8)*.001
+		var offset=Vector3(.31 if bits&256 else -.31,0.,.29 if bits&512 else -.29)
+		wild.append(Transform3D(Basis(Vector3.UP,float(bits>>10)*.25).scaled(Vector3.ONE*s),p+offset))
+	tufts.instance_count=wild.size()
+	for i in wild.size():tufts.set_instance_transform(i,wild[i])
+	weeds.multimesh=tufts
+
+func season(aged):
+	corn_aged=aged
+	if not corn_mat:return
+	for root in map.near.values():
+		for node in root.get_children():
+			if node.has_meta("corn_rows"):sow(node,node.get_meta("corn_rows"))
+
 var sedge=0
 func private_preview(body):
 	var args=OS.get_cmdline_user_args()
@@ -58,6 +161,7 @@ func private_preview(body):
 	var layer=load("res://scenes/dev/world/field_viewer.gd").new()
 	add_child(layer)
 	layer.cover_profile=map.cover_profile
+	layer.can_grow_laurel=map.compact_world and map.mode=="World" and "cp16-old-shrubs" not in args
 	if layer.open(body):
 		viewer=layer
 		if layer.blades:
@@ -71,6 +175,8 @@ func private_preview(body):
 			elif "ranged" in args:reach=3
 			layer.link_ground(ground.get_shader_parameter("fleck"),reach)
 			mat.set_shader_parameter("ranged",reach>=3)
+			if corn_mat:corn_mat.set_shader_parameter("ranged",reach>=3)
+			if wheat_mat:wheat_mat.set_shader_parameter("ranged",reach>=3)
 			# The street survey finishes before Jade and the local viewer exist.
 			if ground.get_shader_parameter("catchment"):
 				layer.link_pasture(ground)
@@ -162,9 +268,28 @@ var bark_pass=false
 var orchard_flare=3
 var weathered=false
 var forking=false
+# Filled quarry notches used to be shallow water. The regional rock
+# generator has an ordered stream. Preserve all its old accept/reject
+# decisions, including the four defensive samples around each stone.
+var _filled_shore:Dictionary={}
+func _survey_rock(x,z)->int:
+	if not _filled_shore.is_empty() and _filled_shore.has(map.index(x,z)):return 4
+	return map.kind(x,z)
 func setup(m,t):
 	dress_glade=m.mode=="World" and m.survey.has("glade_trail") and "bare_glade" not in OS.get_cmdline_user_args()
 	map=m
+	_filled_shore.clear()
+	if m.get("terrain_proof") and preload("cp16/terrain_proof.gd").selected(m)==8:
+		var land_source=FileAccess.open(preload("cp16/terrain_proof.gd").SOURCE,FileAccess.READ)
+		var raw_length:=land_source.get_32()
+		var raw:=land_source.get_buffer(land_source.get_32()).decompress(raw_length,FileAccess.COMPRESSION_DEFLATE)
+		var pit:=Rect2i(preload("cp16/quarry.gd").PIT)
+		for z in range(pit.position.y,pit.end.y):
+			var i:int=m.index(pit.position.x,z)
+			for idx in range(i,i+pit.size.x):
+				if raw[3*idx]==4 and m.land[3*idx]==15:_filled_shore[idx]=true
+		print("Shore seed guard ",_filled_shore.size())
+	index_stands=m.mode=="World" and "scan_stands" not in OS.get_cmdline_user_args()
 	add_child(overview)
 	skyline.shader=preload("skyline.gdshader")
 	var args=OS.get_cmdline_user_args()
@@ -329,6 +454,24 @@ func setup(m,t):
 		var mesh=Cereal.ranges(batch.commit(),k)
 		mesh.surface_set_material(0,mat)
 		herbs.append(mesh)
+	if map.mode=="World" and "corn=old" not in args:
+		corn_style="A" if "corn=A" in args else "C" if "corn=C" in args else "B"
+		var kit=preload("corn_kit.gd").new()
+		corn_mat=ShaderMaterial.new()
+		corn_mat.shader=preload("corn.gdshader")
+		corn_mat.set_shader_parameter("corn_sheet",kit.paint())
+		if "still_leaf" in args:corn_mat.set_shader_parameter("corn_wind",0.)
+		corn_models["old"]=herbs[7]
+		herbs[7]=kit.model(corn_style,corn_mat)
+		corn_models[corn_style]=herbs[7]
+		if not map.compact_world and "short_corn" not in args:distant_corn=kit.skyline(self,map,corn_mat)
+		if not map.compact_world and "plain_wheat" not in args:
+			var grain_kit=preload("wheat_kit.gd").new()
+			wheat_mat=corn_mat.duplicate()
+			wheat_mat.set_shader_parameter("wheat",true)
+			wheat_mat.set_shader_parameter("corn_sheet",grain_kit.straw())
+			herbs[6]=grain_kit.heads(wheat_mat)
+			distant_wheat=grain_kit.skyline(self,map,wheat_mat,6)
 	# Gravel breaks the surface only in shallow clusters. The bottom extends
 	# through the bed even at the highest accepted water depth.
 	batch=SurfaceTool.new()
@@ -338,9 +481,10 @@ func setup(m,t):
 	var shingle=batch.commit()
 	shingle.surface_set_material(0,mat)
 	for pt in shingle.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]:
-		if pt.y>0. and not slab_caps.has(pt):slab_caps.append(pt)
+		if not slab_tips.has(pt):slab_tips.append(pt)
 	herbs.append(shingle)
 	harvest.survey(self)
+	if map.compact_world:harvest.rolls.clear()
 	herbs.append(harvest.windrow(mat))
 
 func rand():return rng.randf()
@@ -503,12 +647,12 @@ func ledge_site(original:Transform3D,cell:Vector2i,others:Array,trunks:Array)->T
 		if distance*.047>mark:break
 		var x=original.origin.x+step.x
 		var z=original.origin.z+step.y
-		if x<cell.x or z<cell.y or x>=cell.x+50 or z>=cell.y+50 or map.kind(x,z)!=15:continue
+		if x<cell.x or z<cell.y or x>=cell.x+50 or z>=cell.y+50 or _survey_rock(x,z)!=15:continue
 		if Vector2(x,z).distance_squared_to(Vector2(276.5,-80.5))<64.:continue
 		var root=Vector3(x,map.ground(x,z)-.15,z)
 		var safe=true
 		for d in [Vector2.LEFT,Vector2.RIGHT,Vector2.UP,Vector2.DOWN]:
-			if map.kind(x+d.x*2.,z+d.y*2.) not in [0,1,2,15]:safe=false
+			if _survey_rock(x+d.x*2.,z+d.y*2.) not in [0,1,2,15]:safe=false
 		if not safe:continue
 		if distance>0.:
 			for placed in [others,trunks]:
@@ -532,7 +676,27 @@ func bank_clear(x:float,z:float)->bool:
 			if map.kind(x+axis.x*j,z+axis.y*j) in [9,10,11,12,13,14]:return false
 	return true
 
+const Willow=preload("willow_rise.gd")
+func willow_sector(key:Vector2i)->bool:
+	return map.mode=="World" and ((key.x==-650 and key.y in [350,400]) or (key.y==550 and key.x in [-650,-600]))
+
+func camp_cell(key:Vector2i)->bool:
+	return key.x in [800,850] and key.y in [400,450,500] and map.survey.has("camp_trail")
+
+func camp_clear(x:float,z:float,gap:float)->bool:
+	if absf(x-814.)<7.56+gap and absf(z-510.5)<8.1+gap:return true
+	if absf(x-850.5)<2.62+gap and absf(z-494.)<1.49+gap:return true
+	if absf(x-850.5)<6.35+gap and absf(z-489.5)<4.36+gap:return true
+	if absf(x-857.5)<4.15+gap and absf(z-452.5)<5.1+gap:return true
+	if absf(x-826.5)<4.15+gap and absf(z-469.5)<5.1+gap:return true
+	if z>=452. and z<487.:
+		return (absf(x-857.5)<4.15+gap and absf(z-469.5)<5.92+gap) or (absf(x-852.)<2.1+gap and absf(z-469.5)<4.26+gap)
+	if z<490.:return absf(x-845.5)<4.1+gap and absf(z-442.5)<.77+gap
+	return (absf(x-851.5)<1.75+gap and absf(z-502.5)<1.48+gap) or Vector2(x-841.5,z-510.5).length_squared()<pow(6.1+gap,2)
+
 func canopy(key):
+	var camp=camp_cell(key)
+	var willow=willow_sector(key)
 	var hemlock=map.mode=="World" and key.x in [700,750,800] and key.y>=300 and key.y<=450 and "plain_east" not in OS.get_cmdline_user_args()
 	if catalog.is_empty():borders.prepare_rows(map,OS.get_cmdline_user_args())
 	rng.seed=hash(key)+1971
@@ -577,7 +741,6 @@ func canopy(key):
 			if east:id=Hemlock.species(x,z,id)
 			var s=(.34+rand()*.49 if pocket<-.47 else .6+rand()*.83)
 			if k==3:s*=.76
-			if not groups.has(id):groups[id]=[]
 			var root=Vector3(x,height_at(x,z)-.08,z)
 			if map.cover_profile and map.cover_profile.block_planting:
 				root.x=floorf(x)+.5
@@ -597,7 +760,33 @@ func canopy(key):
 					tr.basis=tr.basis.orthonormalized().scaled(Vector3.ONE*s)
 				tr.basis.y.y=clampf(s*growth,.34,1.56)
 			if east and id<2:tr=Hemlock.shape(tr)
+			# A narrow sightline down the old East Bluff cable cut. Filter
+			# after shaping so neighbouring stands keep their original seed.
+			if x>828. and x<906. and z< -290. and map.survey.has("quarry"):
+				if absf(z+326.+(x-897.)*.295)<5.+.075*(906.-x):continue
+			if willow and Willow.clear_ground(x,z,2.6):continue
+			if camp and camp_clear(root.x,root.z,2.7):continue
+			if key.x in [-700,-650] and key.y==300 and map.survey.has("radio_track"):
+				if absf(root.x+685.)<4.5 and absf(root.z-331.)<5.:continue
+				# Thin only the narrow wedge aligned with the old viewing scope.
+				var reach=root.x+684.
+				if reach>0. and reach<38. and absf(root.z-329.+reach*.5)<2.7+reach*.04:continue
+			if key.x in [-850,-800] and key.y in [400,450] and map.survey.has("radio_track"):
+				if absf(root.x+816.)<18.5 and absf(root.z-460.)<15.:continue
+			if key.x in [-600,-550] and key.y in [-550,-500] and map.survey.has("lookout_trail"):
+				if absf(root.x+578.5)<8.4 and absf(root.z+503.5)<12.4:continue
+				var outlook=Vector2(root.x+578.5,root.z+507.5)
+				if outlook.y>0. and outlook.length()<29.:
+					var age=lerpf(.51,1.4,smoothstep(13.,29.,outlook.length()))
+					tr.basis=tr.basis.scaled(Vector3.ONE*minf(1.,age/tr.basis.y.length()))
+			# Regrowth on the uphill side of the infirmary. Keep the older
+			# trees beyond the clearing and the existing ground pattern.
+			if camp and root.x>862. and root.x<881. and absf(root.z-452.5)<17.:
+				var edge=Vector2(root.x-857.5,root.z-452.5).length()
+				var cap=lerpf(.44,1.5,smoothstep(10.,21.,edge))
+				tr.basis=tr.basis.scaled(Vector3.ONE*minf(1.,cap/tr.basis.y.length()))
 			if k==3 and map.cover_profile and map.cover_profile.block_planting and not bank_clear(root.x,root.z):continue
+			if not groups.has(id):groups[id]=[]
 			groups[id].append(tr)
 			trunks.append(tr)
 	if lean and key.y<=-350 and (groups.has(0) or groups.has(1)):
@@ -664,6 +853,7 @@ func canopy(key):
 			stand=[[269.5,-118.5,2,.76],[266.5,-117.5,1,.59],[254.5,-134.5,4,.51]]
 	var fork=map.mode=="World" and key.y>=-300 and key.y<=-200 and key.x>=-700 and key.x<=-550 and "empty_swale" not in OS.get_cmdline_user_args()
 	var edge_stand=hemlock and "high_east" not in OS.get_cmdline_user_args()
+	if camp:HighFork.plant(map,key,stand,Hemlock.CAMP,Hemlock.SHADE)
 	if edge_stand:HighFork.plant(map,key,stand,Hemlock.EAST,Hemlock.GROVE)
 	if fork:UpperFork.plant(map,key,stand)
 	var upper=map.mode=="World" and key.x>=-650 and key.x<=-550 and key.y in [-350,-300] and "bare_ledges" not in OS.get_cmdline_user_args()
@@ -679,6 +869,7 @@ func canopy(key):
 		Oxbow.clear_bed(groups,trunks)
 		HighFork.plant(map,key,stand,Oxbow.FIELD,Oxbow.PINES)
 	if landing:HighFork.plant(map,key,stand,ReedBank.BEND,ReedBank.PINES)
+	if map.compact_world:stand.clear()
 	var row=borders.woodlots.get(key,[])
 	if not row.is_empty():stand.append_array(row)
 	if not stand.is_empty():
@@ -691,7 +882,38 @@ func canopy(key):
 			trunks.append(tr)
 			if not row.is_empty():borders.stems.append(root)
 	if upper and key.x==-600:HighFork.open_walk(map,groups,trunks)
+	if key.x in [-650,-600,-550] and key.y>=-500 and key.y<=-300 and map.survey.has("ledge_trail"):
+		preload("ledge_span.gd").clear_path(map,groups,trunks)
+	var brow=map.brow and key.x in [-50,0,50,100] and key.y in [-600,-550,-500]
+	if brow:
+		Brow.vista(groups,trunks)
+	if map.bolt_ridge and key.x in [300,350,400,450] and key.y in [-600,-550,-500,-450]:preload("bolt_ridge.gd").open_view(groups,trunks)
+	if map.fern_stop and key==Vector2i(100,-400):preload("fern_stop.gd").thin(groups,trunks)
 	if glade:Glade.clear_banks(groups,trunks)
+	if map.compact_world:
+		# All riparian sources, including the post-pass which treats a
+		# stony bridge bed as a bank, must respect the rail clearance.
+		for b in map.survey.bridges:
+			var a=Vector2(b[0],b[1])
+			var end=Vector2(b[2],b[3])
+			var keep=b[4]*.5+4.35
+			if not Rect2(a,end-a).abs().grow(keep).intersects(Rect2(Vector2(key),Vector2(50.,50.))):continue
+			for i in range(trunks.size()-1,-1,-1):
+				var tx=trunks[i]
+				var at=Vector2(tx.origin.x,tx.origin.z)
+				if at.distance_to(Geometry2D.get_closest_point_to_segment(at,a,end))>keep:continue
+				for group in groups.values():group.erase(tx)
+				trunks.remove_at(i)
+			for id in groups.keys():
+				if groups[id].is_empty():groups.erase(id)
+	if key.y==700 and key.x in [-750,-700] and map.mode=="World" and "bare_hale" not in OS.get_cmdline_user_args():
+		for i in range(trunks.size()-1,-1,-1):
+			var t=trunks[i]
+			if not Rect2(-702.,710.,11.,15.).has_point(Vector2(t.origin.x,t.origin.z)):continue
+			for trees in groups.values():trees.erase(t)
+			trunks.remove_at(i)
+		for id in groups.keys():
+			if groups[id].is_empty():groups.erase(id)
 	for t in trunks:
 		var idx=map.index(t.origin.x,t.origin.z)*3
 		if map.land[idx]<=2:
@@ -699,6 +921,7 @@ func canopy(key):
 				underfoot[idx]=map.land[idx+2]
 			map.land[idx+2]=255
 	stands[key]=trunks
+	if camp:HighFork.bloom(map,key,borders.cells,trunks,Hemlock.CAMP,Hemlock.BANKS)
 	if edge_stand:HighFork.bloom(map,key,borders.cells,trunks,Hemlock.EAST,Hemlock.HEM)
 	if fork:UpperFork.bloom(map,key,borders.cells,trunks)
 	if upper:HighFork.bloom(map,key,borders.cells,trunks)
@@ -714,12 +937,12 @@ func canopy(key):
 		for i in 10:
 			var x=key.x+i*5+rng.randi_range(0,4)+.5
 			var z=key.y+j*5+rng.randi_range(0,4)+.5
-			if map.kind(x,z)!=15 or rand()>.53:continue
+			if _survey_rock(x,z)!=15 or rand()>.53:continue
 			var at=Vector2(x,z)
 			if at.distance_squared_to(Vector2(276.5,-80.5))<64.:continue
 			var safe=true
 			for direction in [Vector2(2,0),Vector2(-2,0),Vector2(0,2),Vector2(0,-2)]:
-				if map.kind(x+direction.x,z+direction.y) not in [0,1,2,15]:safe=false
+				if _survey_rock(x+direction.x,z+direction.y) not in [0,1,2,15]:safe=false
 			if not safe:continue
 			var size=.65+.61*rand()
 			var ledge=Transform3D(Basis(Vector3.UP,rng.randi_range(0,3)*PI*.5).scaled(Vector3.ONE*size),Vector3(x,height_at(x,z)-.15,z))
@@ -744,6 +967,9 @@ func canopy(key):
 	if glade and fit_ledge:
 		stone_rows=stone_rows.filter(func(t):return not Glade.RIDGE.has_point(Vector2(t.origin.x,t.origin.z)))
 		UpperFork.stones(self,key,stone_rows,trunks,Glade.LEDGES)
+	if brow:
+		stone_rows=stone_rows.filter(func(t):return not Brow.on_path(t.origin,2.25))
+		if fit_ledge:UpperFork.stones(self,key,stone_rows,trunks,Brow.ROCKS)
 	if not stone_rows.is_empty():
 		groups[OUTCROP]=stone_rows
 		outcrops[key]=stone_rows
@@ -759,7 +985,7 @@ func stream(here:Vector2,force,altitude:=0.):
 			if here.distance_squared_to(Vector2(key)+Vector2(25,25))>422.*422.:
 				active[key].free()
 				active.erase(key)
-		for key in catalog:
+		for key in (local_stands.nearby(catalog,here,386.) if index_stands else catalog):
 			if active.has(key) or (catalog[key].is_empty() and not harvest.rolls.has(key)):continue
 			var d=here.distance_to(Vector2(key)+Vector2(25,25))
 			if d<386.:waiting.append([d,key])
@@ -769,7 +995,7 @@ func stream(here:Vector2,force,altitude:=0.):
 				if here.distance_squared_to(Vector2(key)+Vector2(25,25))>380.*380.:
 					strip.loaded[key].free()
 					strip.loaded.erase(key)
-			for key in strip.fringe:
+			for key in (border_stands.nearby(strip.fringe,here,346.) if index_stands else strip.fringe):
 				if strip.loaded.has(key):continue
 				var d=here.distance_to(Vector2(key)+Vector2(25,25))
 				if d<346.:waiting.append([d,key,true])
@@ -804,6 +1030,8 @@ func detail(key,groups,scenery:=false):
 			draw_stand(cluster,key,id,points)
 
 func draw_stand(cluster,key,id,points):
+	# A path can remove the last instance in a surveyed stand.
+	if points.is_empty():return
 	var mm=MultiMesh.new()
 	mm.transform_format=MultiMesh.TRANSFORM_3D
 	mm.mesh=variants[id]
@@ -812,7 +1040,14 @@ func draw_stand(cluster,key,id,points):
 	var n=MultiMeshInstance3D.new()
 	n.multimesh=mm
 	cluster.add_child(n)
-	if viewer and ((viewer.pine_ok and id<2) or (viewer.oak_ok and id==2)):
+	if id!=OUTCROP and map.compact_world:
+		n.set_instance_shader_parameter("cp16_tip",mm.mesh.get_aabb().end.y)
+	# Keep the full, closed oak crowns at the orchard, creek bend and
+	# southeast fringe. Here the close variant's crossed leaf cards are
+	# seen end-on above Jade. Retain the same roots, shadows and colliders.
+	var keep_crown=id==2 and map.compact_world and key in [
+		Vector2i(150,300),Vector2i(350,150),Vector2i(600,400),Vector2i(600,450)]
+	if viewer and not keep_crown and ((viewer.pine_ok and id<2) or (viewer.oak_ok and id==2)):
 		viewer.track(n,points,key,id)
 	n.extra_cull_margin=.65
 	# Allow an extra half diagonal for the grouped street blocks.
@@ -864,6 +1099,14 @@ func trunks_for(key):
 		map.hits[key].add_child(hit)
 
 func seed_strip(key:Vector2i,state:Array,rows:int=10):
+	var willow:=willow_sector(key)
+	var stock:bool=key==Vector2i(-400,200) and map.rested_pasture
+	var drill:bool=key==Vector2i(-300,-350) and map.mode=="World" and "bare_drill" not in OS.get_cmdline_user_args()
+	var wagon:bool=key.x==700 and key.y in [-150,-100] and map.survey.has("quarry") and "bare_tank" not in OS.get_cmdline_user_args()
+	var hale:bool=key.y==700 and key.x in [-750,-700] and map.mode=="World" and "bare_hale" not in OS.get_cmdline_user_args()
+	var honor:bool=key==Vector2i(0,400) and map.mode=="World" and "bare_stand" not in OS.get_cmdline_user_args()
+	var oakes:bool=key.x==-150 and key.y in [400,450] and map.mode=="World" and "bare_gourd" not in OS.get_cmdline_user_args()
+	var camp:=camp_cell(key)
 	# Cells are complete, aligned 50 m squares. Map the first survey pixel
 	# once, then walk contiguous rows without dynamic map calls per plant.
 	var pixels:PackedByteArray=map.land
@@ -883,6 +1126,8 @@ func seed_strip(key:Vector2i,state:Array,rows:int=10):
 	var end:=mini(50,start+rows)
 	var cuts:PackedByteArray=yard_cuts.get(key,PackedByteArray()) if mowing else PackedByteArray()
 	var untended:=cuts.is_empty()
+	var intake:bool=key==Vector2i(250,50) and map.mode=="World" and "bare_intake" not in OS.get_cmdline_user_args()
+	var quartz:=key==Vector2i(400,-550) and bool(map.bolt_ridge) and "bare_flint" not in OS.get_cmdline_user_args()
 	for j:int in range(start,end):
 		var line:=origin+j*stride
 		for i:int in 50:
@@ -890,8 +1135,18 @@ func seed_strip(key:Vector2i,state:Array,rows:int=10):
 			var z:=key.y+j
 			var idx:=line+i
 			var k:int=pixels[3*idx]
+			if k==15 and _filled_shore.has(idx):continue
+			if map.compact_world and (map.plot_index[idx] or not is_nan(map.deck[idx])):continue
 			var cut:float=0. if untended else cuts[50*j+i]/255.
+			if key.x==-450 and key.y==300 and x in [-435,-434] and z>=310 and z<322 and map.split_walk:continue
+			if key.x==-700 and key.y==300 and map.survey.has("radio_track"):
+				if (x>=-687 and x<=-684 and z>=329 and z<=333) or (x in [-683,-682] and z>=328 and z<=333) or (x in [-686,-685] and z==334):continue
+			if key.x==-850 and key.y in [400,450] and x>=-831 and z>=448 and z<472 and map.survey.has("radio_track"):continue
+			if key.x==-500 and key.y==-500 and abs(x+457)<=1 and z in [-481,-480] and map.survey.has("lookout_trail"):continue
+			if key.x==-600 and key.y in [-550,-500] and map.survey.has("lookout_trail"):
+				if (abs(x+579)<=4 and abs(z+508)<=4) or (abs(x+579)<=2 and z>=-504 and z<=-495):continue
 			if k==13:
+				if camp and camp_clear(x+.5,z+.5,.25):continue
 				var weight:=pixels[3*idx+2]/255.
 				if weight>0.:
 					# Separate sequence keeps surrounding foliage stable as yards change.
@@ -908,7 +1163,9 @@ func seed_strip(key:Vector2i,state:Array,rows:int=10):
 						if not groups.has(4):groups[4]=[]
 						groups[4].append(Transform3D(Basis(Vector3.UP,angle).scaled(Vector3(.89,size,.89)),loc))
 				continue
+			if x==703 and z>=453 and z<=456 and map.survey.has("canoe_trail"):continue
 			if k==4:
+				if x>=694 and x<=703 and z>=453 and z<=458 and map.survey.has("canoe_trail"):continue
 				var level:=pixels[3*idx+2]
 				if abs(z-390)<6 and abs(x-682)<21:continue
 				if absf(x+474.5)<1.92 and z>=314 and z<321:continue
@@ -975,13 +1232,27 @@ func seed_strip(key:Vector2i,state:Array,rows:int=10):
 				continue
 			if k==9 or (k>=11 and k<=14):continue
 			if k<=2 and pixels[3*idx+2]==255:continue
+			var bed:=oakes and x>=-117 and x<=-106 and ((z>=447 and z<=452) or (x>=-109 and z in [453,454]) or (x<=-108 and z==446))
+			if intake and ((x>=273 and x<=275 and z>=72 and z<=74) or (x==274 and z>=75 and z<=80)):bed=true
+			if stock and x>=-393 and x<=-389 and z in [218,219]:bed=true
+			if drill and x in [-254,-253,-252,-251] and z in [-315,-314]:bed=true
+			if wagon and z>=-101 and z<=-92 and preload("slate_wagon.gd").wheel_bed(x,z):bed=true
+			var fence_grass:=false
+			if hale and x>=-701 and x<=-692 and z>=711 and z<=724:
+				if z>=715 or x in [-697,-696]:
+					bed=true
+					if z in [715,716,722,723] and x in [-701,-699,-698,-694,-693,-692] or x in [-701,-692] and z>=717:
+						fence_grass=true
+						cut=.59
+						bed=false
+			if honor and preload("oakes_honor.gd").pad(x,z):bed=true
 			var row:=k>=6 and k<=8
 			if not row and rng.randf()>.68+.27*sin(x*.24+cos(z*.315)):
-				if (k==0 or k==2) and drifts and pixels[3*idx+2]<188:
+				if not bed and (k==0 or k==2) and drifts and pixels[3*idx+2]<188:
 					# Open short gaps along the same swaths as the taller fans.
 					if viewer.carpet_grade not in [1,2] and sin(x*.18+cos(z*.243))+cos(z*.133+x*.12)<-.81:continue
 					if state.size()==3:state.append({})
-					if cut<.49:viewer.understory(state[3],x,z,heights[idx],pixels[3*idx+1]%81!=0,pixels[3*idx+1])
+					if cut<.49 and not (camp and camp_clear(x+.5,z+.5,.25)):viewer.understory(state[3],x,z,heights[idx],pixels[3*idx+1]%81!=0,pixels[3*idx+1])
 				continue
 			var y:=heights[idx]
 			var p:=Vector3(x+(.45 if row else .23+rng.randf()*.54),y,z+.24+rng.randf()*.52)
@@ -1007,7 +1278,12 @@ func seed_strip(key:Vector2i,state:Array,rows:int=10):
 				if sloped:p.y=height_at(p.x,p.z)-.04
 			elif k==16:k=0 if choice<.2 else 4
 			elif k==17:
-				if choice>.27:continue
+				if choice>.27:
+					# Reuse the location jitter so adjoining cells retain their RNG stream.
+					if blades and not bed and (z<0 or map.rested_pasture) and choice<.27+.47*pixels[3*idx+2]/255. and cut<.35:
+						if state.size()==3:state.append({})
+						viewer.tuft(state[3],14 if choice>.58 else 4,p,.68+choice,p.x*7.+p.z,false,0,1.,0,0,17)
+					continue
 				k=5 if choice<.16 else 4
 			elif k==18:
 				k=11 if choice>.94 else 14 if choice>.22 else 2
@@ -1061,6 +1337,7 @@ func seed_strip(key:Vector2i,state:Array,rows:int=10):
 				# Reuse the same two random draws even on bare shelves.
 				var size_bias:=.57+.63*(.5+.5*cos(x*.51-z*.78+sin(z*.82)))
 				var angle:=rng.randf()*PI
+				if intake and bed:continue
 				if pixels[3*idx]==15 and choice<.37 and size_bias<.94:continue
 				var radius:=minf(size_bias,.905)
 				p.x=clampf(p.x,x+.456*radius,x+1.-.456*radius)
@@ -1074,6 +1351,12 @@ func seed_strip(key:Vector2i,state:Array,rows:int=10):
 				p.x=clampf(p.x,x+.32,x+.68)
 				p.z=clampf(p.z,z+.32,z+.68)
 			var yaw:=rng.randf()*PI if k!=13 else 0.
+			if bed or (fence_grass and k==11):continue
+			# The higher lip hides the quartz cap under Jade's camera.
+			# Thin only after sampling yaw so no other tuft changes.
+			if quartz and Vector2(p.x-441.22,p.z+502.29).length_squared()<1.95:continue
+			if willow and Willow.clear_ground(x+.5,z+.5,.35):continue
+			if camp and camp_clear(x+.5,z+.5,.25):continue
 			if k==11 and bushes:
 				if state.size()==3:state.append({})
 				viewer.shrub(state[3],p,s,yaw,pixels[3*idx+1]%81!=0,map)
@@ -1106,11 +1389,17 @@ func seed_strip(key:Vector2i,state:Array,rows:int=10):
 			ReedBank.landing(self,key,groups)
 		if key==Vector2i(350,300) and map.mode=="World" and "bare_oxbow" not in OS.get_cmdline_user_args():
 			Oxbow.shingle(groups)
+		if key==Vector2i(-500,300) and sedge==3 and "bare_pond" not in OS.get_cmdline_user_args() and "old_shelf" not in OS.get_cmdline_user_args():
+			PondMeadow.fishing_shelf(map,groups)
 		var beds:Dictionary={}
 		if grid and map.cover_profile.planted_beds:
 			borders.resolve_beds()
 			beds=borders.bed_sites.get(key,{})
 		borders.populate(key,state,viewer,beds)
+		if key.x in [650,700,750] and key.y in [-350,-300] and map.survey.has("quarry") and "bare_slates" not in OS.get_cmdline_user_args():
+			preload("slate_green.gd").seed(key,state,viewer if blades else null,map)
+		if key.y==-200 and key.x in [650,700] and map.survey.has("quarry"):
+			preload("slate_margin.gd").seed_yard(key,state,viewer if blades else null,map)
 		if grid:
 			var cards=state[3] if blades and state.size()>3 else {}
 			preload("block_planting.gd").settle(viewer,cards,key,stands.get(key,[]),groups,map,street_feet.get(key,[]),beds)
@@ -1126,18 +1415,43 @@ func fruiting(id,root):
 
 func plant(n,groups,external_pool:float=INF):
 	for id in groups:
+		if id==7 and corn_mat:
+			var patch_node=MultiMeshInstance3D.new()
+			patch_node.set_meta("corn_rows",groups[id])
+			sow(patch_node,groups[id])
+			patch_node.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			patch_node.visibility_range_end=100.
+			patch_node.extra_cull_margin=.25
+			n.add_child(patch_node)
+			continue
 		var mm=MultiMesh.new()
 		mm.transform_format=MultiMesh.TRANSFORM_3D
 		var patch=fruiting(id,groups[id][0].origin) if fallen.has(id) and not groups[id].is_empty() else -1
 		mm.mesh=herbs[id] if patch<0 else fallen[id][patch]
-		mm.use_custom_data=wet_stones and id==18
+		mm.use_custom_data=(wet_stones and id==18) or (id==6 and wheat_mat!=null)
 		mm.instance_count=groups[id].size()
 		for i in mm.instance_count:
 			var transform:Transform3D=groups[id][i]
-			mm.set_instance_transform(i,transform)
-			if mm.use_custom_data:
+			if mm.use_custom_data and id==6:
+				var stalk=Rows.pigment(transform.origin,false,true)
+				# Near wheat carries the same soil stress as the horizon.
+				stalk.a=0.
+				# The last drill against the turning strip is thinner.
+				var index=map.index(transform.origin.x,transform.origin.z)
+				var stride=map.span.x
+				if (index<stride or index>=map.top.size()-stride or index%stride==0 or index%stride==stride-1
+						or map.land[3*(index-1)]!=6 or map.land[3*(index+1)]!=6
+						or map.land[3*(index-stride)]!=6 or map.land[3*(index+stride)]!=6):
+					# Adjacent stalks share a worn patch along a tractor turn.
+					var p=transform.origin
+					var worn=smoothstep(.18,.78,sin(p.x*.83+p.z*.72)+.4*sin(p.z*1.68-p.x*.57))
+					var edge=(.61+.36*stalk.r)*(1.-.55*worn)
+					transform.basis=transform.basis.scaled_local(Vector3(edge,(.62+.38*edge)*(1.-.26*worn),edge))
+				mm.set_instance_custom_data(i,stalk)
+			elif mm.use_custom_data:
 				var contact=stone_contact(transform.origin) if is_inf(external_pool) else Color(external_pool-transform.origin.y,1.,0.,0.)
 				mm.set_instance_custom_data(i,contact)
+			mm.set_instance_transform(i,transform)
 		var node=MultiMeshInstance3D.new()
 		node.multimesh=mm
 		node.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -1163,7 +1477,7 @@ func fit_riffle(t:Transform3D,level:float)->Transform3D:
 	var crosses_lip:=false
 	var lo:=Vector2.ZERO
 	var hi:=Vector2.ZERO
-	for tip in slab_caps:
+	for tip in slab_tips:
 		var v=t.basis*tip
 		var q=Vector2(v.x,v.z)
 		lo=lo.min(q)

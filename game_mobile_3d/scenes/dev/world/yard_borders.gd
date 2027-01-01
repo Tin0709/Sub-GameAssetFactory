@@ -5,8 +5,9 @@ extends RefCounted
 # planting style and bloom family. Blank lawns are deliberate.
 const PLANS={
 	"Mill-0":[-6.8,5.7,4.6,.19,"bank",3],
-	"Mill-1":[2.07,6.12,3.88,1.55,"ribbon",0],
-	"Mill-3":[-6.3,4.4,5.,.72,"bank",2],
+	"Mill-1":[2.17,4.81,2.06,1.55,"ribbon",0],
+	"Mill-3":[-6.3,3.09,4.45,.52,"bank",2],
+	"Mill-4":[-6.27,9.68,6.52,-.37,"island",1],
 	"Laurel-0":[-5.,5.5,4.,-.55,"island",0],
 	"Laurel-2":[-6.7,4.7,4.5,1.36,"bank",1],
 	"Laurel-3":[-2.04,5.,4.,1.57,"ribbon",2],
@@ -24,6 +25,7 @@ const PLANS={
 # house, its utility feed and the parking side of the lot. A fourth
 # value fixes the tree family when relocating it to clear a roof.
 const TREES={
+	"Mill-4":[-6.32,13.19,7.89,2],
 	"Mill-0":[-7.34,11.86,7.3],"Mill-2":[-4.18,10.69,8.45],
 	"Laurel-2":[-6.3,11.79,6.12,2],"Laurel-4":[11.63,11.97,7.85],
 	"Elm-1":[-5.73,12.26,8.8],"Elm-2":[-7.87,11.27,5.83,2],
@@ -178,17 +180,21 @@ var windbreak:Array[Vector3]=[]
 var parcels={}
 var count:=0
 
+const OLD_MILL={"Mill-1":[2.07,6.12,3.88,1.55,"ribbon",0],"Mill-3":[-6.3,4.4,5.,.72,"bank",2]}
+
 func arrange(district):
 	var land=district.terrain
 	var previous=district.frame
 	district.frame=Transform3D.IDENTITY
 	var args=OS.get_cmdline_user_args()
+	var old_mill=not district.mill_block or "old_mill_lawns" in args
 	if "open_oak" not in args and "deep_oak" not in args:mark_corners(district)
 	if district.mill_block and "old_west" not in args:meadow_edges(land)
 	for row in district.yards:
 		var house=row[2]
 		var address=house.address
 		if address=="Elm-3" and (not district.mill_block or "old_west" in args):continue
+		if old_mill and address=="Mill-4":continue
 		if address in TREES and "no_lawn_trees" not in args:
 			var spec=TREES[address]
 			var pt:Vector3=house.transform*Vector3(spec[0],0,spec[1])
@@ -197,7 +203,7 @@ func arrange(district):
 				land.flora.street_tree(pt,spec[2],.97,false,spec[3] if spec.size()>3 else -1)
 				district.wall(pt.x,2.,pt.z,.52,4.,.52)
 		if address in STOOPS and "box_rows" not in args:stoop(house,land)
-		else:plan(house,land)
+		else:plan(house,land,old_mill)
 		if not house.tray_planting.is_empty():plant_tray(house)
 	district.frame=previous
 	print("Front lawns ",trees.size()," trees, ",count," plants")
@@ -355,9 +361,9 @@ func seed_stoop(house,land,points,x,z,role,size,yaw):
 	cells[key].append(patch)
 	count+=1
 
-func plan(house,land):
+func plan(house,land,old_mill):
 	if not PLANS.has(house.address):return
-	var recipe=PLANS[house.address]
+	var recipe=OLD_MILL[house.address] if old_mill and house.address in OLD_MILL else PLANS[house.address]
 	var center=Vector2(recipe[0],house.depth+recipe[1])
 	var tangent=Vector2.from_angle(recipe[3])
 	var depth=Vector2(-tangent.y,tangent.x)

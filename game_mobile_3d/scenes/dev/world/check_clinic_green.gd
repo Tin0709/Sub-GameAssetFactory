@@ -13,7 +13,7 @@ func run():
 	await scene_changed
 	world=current_scene
 	var plan=world.street.plan
-	if not plan.clinic:
+	if not (plan.clinic or plan.community):
 		print("MILL missing Clinic GLB")
 		quit(1)
 		return
@@ -40,7 +40,11 @@ func run():
 			section("South bay "+str(x),[Vector2(x,5),Vector2(x,11.)],2.17,4.72,1.89)
 		# A lamp occupies the final 1.3 m of the east end bay.
 		section("South compact",[Vector2(-125,5),Vector2(-125,10.34)],2.17,4.48,1.89)
+		if plan.community:
+			for side in [-1.,1.]:
+				section("Wheelchair transfer",[Vector2(-150+side*3.9,-1.1),Vector2(-150,-1.1)],1.35,.87,1.82)
+				if phase<2:await walk([Vector2(-150+side*4.86,-1.1),Vector2(-150,-1.1),Vector2(-150,-12)])
 		if phase<2:
 			for route in VISITS:await walk(route)
-	print("MILL Clinic ",count," sweeps, ",VISITS.size()*2," Jade routes, ",failed," failures")
+	print("MILL Clinic ",count," sweeps, ",VISITS.size()*2+(4 if plan.community else 0)," Jade routes, ",failed," failures")
 	quit(int(failed>0))

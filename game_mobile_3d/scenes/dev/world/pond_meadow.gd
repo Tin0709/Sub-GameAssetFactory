@@ -64,3 +64,32 @@ static func open_bars(groups,trunks):
 		if not (Rect2(-462,316,22,15).has_point(p) or Rect2(-503,352,10,7).has_point(p)):continue
 		for row in groups.values():row.erase(tree)
 		trunks.remove_at(i)
+
+# The camera on the fishing float looks straight along three dry treads.
+# Break the apparent floating line of loose chips with two pockets of
+# sedge and anchor stones. Keep the casting step by the ramp bare.
+const SHELF=[
+	[12,-483.49,312.5,1.05,.41],[3,-482.72,312.46,.72,1.4],
+	[3,-481.31,312.63,.56,2.4],[15,-482.49,311.57,.85,.25],
+	[3,-481.65,313.49,.49,.77],[12,-480.5,313.5,.84,-.57],
+	[3,-480.47,312.45,.89,1.1],[3,-479.63,312.55,.55,1.8],
+	[15,-479.53,313.52,.85,1.4],[3,-478.47,313.63,.67,2.7],
+	[3,-478.62,314.45,.91,.54],[3,-477.21,312.59,.56,1.85],
+	[12,-477.5,314.5,.94,2.],[15,-477.26,313.49,.73,1.7]
+]
+static func fishing_shelf(map,groups):
+	for id in [3,12,15,17]:
+		if not groups.has(id):continue
+		var rows=groups[id]
+		for j in range(rows.size()-1,-1,-1):
+			var p=rows[j].origin
+			if p.x>=-484. and p.x< -476. and p.z>=311. and p.z<315. and map.kind(p.x,p.z) in [3,5]:
+				rows.remove_at(j)
+	for slot in SHELF:
+		var k=slot[0]
+		var x=slot[1]
+		var z=slot[2]
+		if map.kind(x,z) not in [3,5]:continue
+		var root=Vector3(x,map.ground(x,z),z)
+		if not groups.has(k):groups[k]=[]
+		groups[k].append(Transform3D(Basis(Vector3.UP,slot[4]).scaled(Vector3.ONE*slot[3]),root))

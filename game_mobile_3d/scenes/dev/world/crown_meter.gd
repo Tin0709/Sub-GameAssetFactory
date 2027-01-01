@@ -42,14 +42,15 @@ var adaptive=0.
 
 func frame(camera:Camera3D,pos:Vector3,lead:Vector3,active:bool):
 	var state=PackedFloat32Array([0.,0.,0.,0.,0.,0.,0.,0.])
-	if active and camera.projection==Camera3D.PROJECTION_ORTHOGONAL:
+	if active:
 		var size=camera.get_viewport().get_visible_rect().size
 		if size.x>0. and size.y>0.:
 			var pivot=camera.unproject_position(pos)/size
 			var view=camera.global_basis.transposed()
 			var delta=view*lead
 			var spine=view*Vector3.UP*1.72
-			state=PackedFloat32Array([pivot.x,pivot.y,camera.size,spine.y,delta.x,-delta.y,power,adaptive])
+			var span=preload("forest_edges.gd").walk_span(camera,pos)
+			state=PackedFloat32Array([pivot.x,pivot.y,span,spine.y,delta.x,-delta.y,power,adaptive])
 	_guard.lock()
 	pending=state.to_byte_array()
 	_guard.unlock()

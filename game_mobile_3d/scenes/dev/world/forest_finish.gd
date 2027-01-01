@@ -15,6 +15,7 @@ var _exposure_compositor:Compositor
 var level
 var _player_light
 var mist
+var air_filter:Callable
 var phase
 var forest_sky
 var horizon:MeshInstance3D
@@ -54,6 +55,12 @@ class ValleySoles extends "res://scripts/world_map_player_contact.gd":
 
 	func _floor_height(center:Vector2,bottom:float)->float:
 		var ground=_level.valley.visible_ground(center.x,center.y)
+		var study=_level.look.study_light
+		if study and study.contact and _level.compact:
+			# Height of the rendered boards, not the creek bed underneath.
+			var t=_level.valley
+			if not is_nan(t.deck[t.index(center.x,center.y)]):
+				ground=_level.step_surface(center.x,center.y)
 		var paving=_level.street.plan.paving_contact
 		var surface:float=paving.height(center,bottom,ground) if paving else ground
 		# The terrain atlas cannot represent a second walkable surface.
@@ -185,15 +192,18 @@ func forest_active():return active
 func day_finish_active():return active
 func local_exposure_active():return active
 func player_position():return level.street.player.global_position
-func _lighting_scale(key):return row.signals[key]
+var study_light
+func _lighting_scale(key):
+	if study_light and not study_light.bloom and key==&"bloom_diffusion":return 0.
+	return row.signals[key]
 func zoom_exposure_blur_scale(size):
 	if not row.signals.has("zoom_kernel") or "fixed_kernel" in level.args:return row.signals.zoom
 	return Clock.zoom_response(row.signals.zoom_kernel,size)
 func reference_hour():return row.signals.reference_hour
-func local_exposure_mix_scale():return row.signals.local_exposure_mix_scale
+func local_exposure_mix_scale():return 0. if study_light and not study_light.exposure else row.signals.local_exposure_mix_scale
 func local_exposure_shadow_lift():return row.signals.local_exposure_shadow_lift
 func green_shadow_exposure_trim():return row.signals.green_shadow_exposure_trim
-func reference_finish_mix_scale():return row.signals.reference_finish_mix_scale
+func reference_finish_mix_scale():return 0. if study_light and not study_light.grade else row.signals.reference_finish_mix_scale
 func daylight_exposure_neighborhood_weight():return row.signals.daylight_exposure_neighborhood_weight
 func lantern_exposure_amount():return 0. if wide else row.signals.lantern_exposure_amount
 func shadow_color_detail_weight():return row.signals.shadow_color_detail_weight
@@ -201,9 +211,9 @@ func daylight_shadow_grade_weight():return row.signals.daylight_shadow_grade_wei
 func daylight_green_grade_weight():return row.signals.daylight_green_grade_weight
 func daylight_shadow_luminance():return row.signals.daylight_shadow_luminance
 func daylight_shadow_edge_contrast():return row.signals.daylight_shadow_edge_contrast
-func night_soft_bloom_weight():return row.signals.night_soft_bloom_weight
-func twilight_soft_bloom_weight():return row.signals.twilight_soft_bloom_weight
-func daylight_bloom_diffusion_weight():return row.signals.daylight_bloom_diffusion_weight
+func night_soft_bloom_weight():return 0. if study_light and not study_light.bloom else row.signals.night_soft_bloom_weight
+func twilight_soft_bloom_weight():return 0. if study_light and not study_light.bloom else row.signals.twilight_soft_bloom_weight
+func daylight_bloom_diffusion_weight():return 0. if study_light and not study_light.bloom else row.signals.daylight_bloom_diffusion_weight
 func daylight_air_chroma():return row.signals.daylight_air_chroma
 func daylight_shade_retention():return row.signals.daylight_shade_retention
 
@@ -323,7 +333,7 @@ func air_ready(ready,error):
 		mats.append_array([v.mat,v.park])
 		for seat in p.park_seats:mats.append(seat.mat)
 		if "clear_branches" not in level.args:
-			mats.append_array([v.flora.mat,v.flora.canopy_mat,v.flora.deadwood])
+			mats.append_array(v.flora.leaf_materials()+[v.flora.deadwood])
 	elif p.country:
 		var land=p.country
 		mats.append_array([land.mat,land.props.clay,land.wear.clay,land.field.material,land.gear.mat])
@@ -343,9 +353,11 @@ func air_ready(ready,error):
 func nearby_windows():
 	if not level.valley:return
 	var c:Camera3D=level.camera
-	if c.projection!=Camera3D.PROJECTION_ORTHOGONAL:return
+	var fixed=level.lens_id==0 and level.street.fixed_jade
+	if not fixed and c.projection!=Camera3D.PROJECTION_ORTHOGONAL:return
 	var view=c.global_transform
 	var half=c.get_camera_projection().get_viewport_half_extents()
+	if fixed:half*=level.street.FIXED_ARM/c.near
 	if last_window.distance_squared_to(view.origin)<25. and facing.distance_squared_to(view.basis.z)<.0016 and size_seen.is_equal_approx(half):return
 	last_window=view.origin
 	facing=view.basis.z
@@ -428,15 +440,17 @@ func crown_sky(amount:float):
 		stand.canopy.set_shader_parameter("needles",Vector2(tint,peak)*scale)
 
 var canopy_filter
-func crown_window(weight:float,feather:=0.):
+func crown_window(weight:float,lantern:=0.,feather:=0.):
 	if not level.valley:return
-	var plants=[level.valley.flora.mat,level.valley.flora.canopy_mat]
+	if canopy_filter:canopy_filter.lantern=lantern>0.
+	var plants=level.valley.flora.leaf_materials()
 	var viewer=level.valley.flora.viewer
 	if viewer and viewer.pine_ok:plants.append(viewer.forest.canopy)
 	if viewer and viewer.oak_ok:plants.append(viewer.oaks.canopy)
 	for plant in plants:
 		if canopy_filter:plant.set_shader_parameter("brush_rim",weight)
 		plant.set_shader_parameter("dusk_feather",feather)
+		plant.set_shader_parameter("lantern_rim",lantern)
 
 func leave():
 	crown_window(0.)
@@ -597,6 +611,18 @@ func adjust_pool(dt):
 	_player_light.light_energy=fuel*dim
 	_player_light.bounce=.19*_player_light.light_energy
 
+# Only the enhanced walking profile. Keep the captured WorldMap torch
+# and day transfer intact when switching camera, preset or the Y key.
+func pool_shadow(enabled:bool):
+	var edge=row.get("torch",cached_shadow)[2]
+	var day=smoothstep(5.25,7.25,hour)*(1.-smoothstep(17.63,19.15,hour))
+	var lit=enabled and pockets.stronger and not wide and _player_light.visible and _player_light.shadow_enabled
+	var blend=1.-day if lit else 0.
+	_player_light.shadow_blur=lerpf(edge,2.9,blend)
+	if soles:
+		var study=pockets.stronger and "game_boots" not in level.args
+		soles.fill_gain=lerpf(.16,.37,day)+.36*blend if study else 0.
+
 func light_guide():
 	var l=row.light
 	Track.write_values(_player_light,Track.LAMP,l[2])
@@ -619,6 +645,7 @@ func light_guide():
 		dim=.91-.44*smoothstep(.035,.32,level.street.plan.market.ambient.previous.g)
 		_player_light.light_energy*=dim
 		_player_light.bounce=.19*_player_light.light_energy
+	pool_shadow("hard_pool" not in level.args)
 	last_y=INF
 
 func sync():
@@ -642,7 +669,11 @@ func sync():
 	var feather:=0.
 	if not wide and level.valley and level.valley.get(&"cover_profile") and "old_window" not in level.args:
 		feather=level.valley.cover_profile.dusk_crown_feather*(1.-smoothstep(5.,7.5,hour)+smoothstep(17.,20.,hour))
-	crown_window(smoothstep(0.,.75,Phase.phase_weight(hour)) if pockets.stronger and not wide else 0.,feather)
+	var rim=smoothstep(0.,.75,Phase.phase_weight(hour)) if not wide else 0.
+	var night_window=0.
+	if not wide and not pockets.stronger and "round_lens" not in level.args:
+		night_window=1.-smoothstep(5.,6.5,hour)+smoothstep(17.5,19.75,hour)
+	crown_window(rim if pockets.stronger else 0.,night_window,feather)
 	row=sample(lamp.minutes%1440)
 	var l=row.light
 	Track.write_values(sun,Track.LIGHT,l[0])
@@ -847,6 +878,7 @@ func update_fog(dt:=0.):
 			if settings.has("near_layer") and settings.near_layer.y>0.:
 				settings.near_layer.x=maxf(1.,settings.near_layer.x-3.3*level.mist_lift)
 				settings.near_layer.y+=level.mist_lift*(.0031+.76*settings.near_layer.y)
+		if air_filter.is_valid():air_filter.call(settings)
 		follow_sky=(sun_air.texture and row.has("sunlight") and row.sunlight[3]>0.) or settings.get("sky_scatter_source",Vector4.ZERO).w>0. or settings.get("canopy_scatter_occlusion",Vector2.ZERO).x>0.
 		mist.publish(settings,foot,row.base+plane-row.spawn_y,elapsed,true,row.radius*lamp_factor)
 	var live=canopy_live() and fog_on
