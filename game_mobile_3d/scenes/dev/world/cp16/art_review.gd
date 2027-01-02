@@ -185,6 +185,28 @@ func choose(preset:int,scenery:bool):
 	if w.dock:w.dock.refresh()
 	if _hud:_hud.refresh()
 
+# Save only the five controls touched by this comparison. Camera, time,
+# terrain source and the other effect switches stay under user control.
+var before_trial:Dictionary={}
+func toggle_trial():
+	if before_trial.is_empty():
+		if not active or not landscape:return
+		before_trial={"bed":bed,"slate":outcrop,"tree":crown.variant,
+			"moss":effects.bank_moss,"lamp":light.lamp_profile}
+		bed=3
+		outcrop=16
+		crown.variant=189
+		effects.bank_moss=true
+		light.lamp_profile=Study.MEADOW_LAMP
+	else:
+		bed=before_trial.bed
+		outcrop=before_trial.slate
+		crown.variant=before_trial.tree
+		effects.bank_moss=before_trial.moss
+		light.lamp_profile=before_trial.lamp
+		before_trial.clear()
+	choose(quality,landscape)
+
 func open_survey():
 	if not _survey:
 		_survey=preload("quality_map.gd").new()

@@ -6,6 +6,7 @@ var option: OptionButton
 var lamp_choice:OptionButton
 var moss:Button
 var lip:Button
+var trial_button:Button
 var moon_choice:OptionButton
 var sky_choice:OptionButton
 var tree_choice:OptionButton
@@ -62,7 +63,13 @@ func setup(review):
 	close.text="Đóng   F8"
 	close.flat=true
 	close.pressed.connect(hide)
-	option=item(v,OptionButton.new())
+	var profiles=item(v,HBoxContainer.new())
+	option=item(profiles,OptionButton.new())
+	option.fit_to_longest_item=false
+	option.clip_text=true
+	trial_button=item(profiles,Button.new())
+	trial_button.size_flags_horizontal=0
+	trial_button.pressed.connect(review.toggle_trial)
 	for tag in ["CP14   ·   Gốc","CP15   ·   Đối chiếu","CP16   ·   Reference","CP16   ·   Mobile"]:
 		option.add_item(tag)
 	if FileAccess.file_exists(preload("terrain_proof.gd").local_path()):
@@ -210,6 +217,10 @@ func refresh():
 	var trial:=preload("terrain_proof.gd").selected(review.w.valley)
 	var target:int=review.quality+2*trial if review.quality>=2 else review.quality
 	option.select(option.get_item_index(target))
+	var original:bool=review.before_trial.is_empty()
+	trial_button.text="Thử 341" if original else "Hoàn tác"
+	trial_button.disabled=original and (not review.active or not review.landscape)
+	trial_button.tooltip_text="D · Rìa cây, mỏ tái xanh, rêu, dịu bóng bậc, đèn Cỏ. Giữ các công tắc hiệu ứng." if original else "Khôi phục 5 tùy chọn trước khi thử, kể cả khi bạn vừa chỉnh riêng."
 	if trial:status.text+=[""," · Đá"," · Đồi"," · Dốc"," · Ruộng"," · Mỏ"," · Yên đồi"," · Gò rộng"," · Bờ mỏ"][trial]
 	sky_choice.select(sky_choice.get_item_index(review.light.balance))
 	moon_choice.select(review.light.night_fill)

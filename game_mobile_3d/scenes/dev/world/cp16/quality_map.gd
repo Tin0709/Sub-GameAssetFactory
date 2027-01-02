@@ -34,6 +34,8 @@ var _state: Label
 var _position: Label
 var _note: RichTextLabel
 var _photo: Button
+var _pair: Button
+var _pair_mode:=0
 var _preview: Panel
 var _picture: TextureRect
 var _caption: Label
@@ -108,6 +110,8 @@ func setup(review) -> void:
 	_sheet.add_child(_preview)
 	_preview.size=SHEET
 	_caption=_label(_preview,Rect2(22,8,422,40),"",17,MINT)
+	_pair=_button(_preview,Rect2(316,11,128,34),"Thử 341",_compare)
+	_pair.tooltip_text="Đổi qua lại giữa hai ảnh Mobile cùng vị trí, bờ mỏ. Không đổi điểm của ô."
 	_flight=_button(_preview,Rect2(454,11,146,34),"Trên cao",_swap_flight)
 	_switch=_button(_preview,Rect2(610,11,146,34),"Ảnh trước",_swap_photo)
 	_button(_preview,Rect2(766,11,146,34),"Về bản đồ",_close_photo)
@@ -285,7 +289,15 @@ func _flight_path() -> String:
 		if FileAccess.file_exists(current):return current
 	return _photos.path_join("Flight127/%s.jpg"%_key(_selected))
 
+func _pair_path(mode:int) -> String:
+	return _photos.path_join("Across341/%s_%d.jpg"%[_key(_selected),mode])
+
+func _compare() -> void:
+	_pair_mode=130 if _pair_mode==189 else 189
+	_show_photo()
+
 func _open_photo() -> void:
+	_pair_mode=0
 	_early=false
 	_switch.visible=_image_path()!=_image_path(true) and FileAccess.file_exists(_image_path(true))
 	_flight.position.x=454 if _switch.visible else 610
@@ -296,32 +308,45 @@ func _swap_flight() -> void:
 	_show_photo(not _above)
 
 func _swap_photo() -> void:
-	_early=not _early
+	var was_pair:=_pair_mode!=0
+	_pair_mode=0
+	_early=false if was_pair else not _early
 	_show_photo()
 
 func _show_photo(above:=false) -> void:
 	var image:=Image.new()
 	var path:=_flight_path() if above else _image_path(_early)
+	if not above and _pair_mode!=0:path=_pair_path(_pair_mode)
 	if image.load(path)!=OK:
+		if not above and _pair_mode!=0:
+			_pair_mode=0
+			_pair.hide()
+			_show_photo()
+			return
 		if above:
 			_flight.hide()
 			return
 		_photo.disabled=true
 		_photo.tooltip_text="Không đọc được ảnh"
 		return
+	_pair.visible=not above and FileAccess.file_exists(_pair_path(130)) and FileAccess.file_exists(_pair_path(189))
+	_caption.size.x=288 if _pair.visible else 422
+	_pair.text="Gốc 341" if _pair_mode==189 else "Thử 341"
 	_above=above
 	_picture.texture=ImageTexture.create_from_image(image)
-	_switch.text="Ảnh mới" if _early else "Ảnh trước"
+	_switch.text="Khảo sát" if _pair_mode else ("Ảnh mới" if _early else "Ảnh trước")
 	if above:
 		# Keep the previous ground view on this button. The adjacent
 		# switch still goes directly to the other pass when available.
 		_flight.text=("Ảnh trước" if _early else "Ảnh mới") if _switch.visible else "Ảnh mặt đất"
+		if _pair_mode:_flight.text="Ảnh 341"
 		_flight.tooltip_text="Trở lại ảnh vừa xem"
 		_caption.text="%s  ·  Trên cao  ·  12:00  ·  Bắc ở trên  ·  51 × 51 m"%_key(_selected)
 	else:
 		_flight.text="Trên cao"
 		_flight.tooltip_text="Ảnh không sương, hai ô liền kề chồng 1 m"
 		var label:="Lượt đầu" if path==_image_path(true) else "Lượt chụp lại"
+		if _pair_mode:label="Thử 341" if _pair_mode==189 else "Gốc 341"
 		_caption.text="%s    ·    %s    ·    %s"%[_key(_selected),label,_cells[_selected].note.left(5)]
 	_preview.show()
 
