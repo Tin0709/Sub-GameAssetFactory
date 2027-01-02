@@ -89,7 +89,13 @@ void light(){
 	if (blade_key) {
 		float cover = 1.0 - smoothstep(.06, .79, shadow_attenuation);
 		float sky = cover * grass_self_shade.w * (.28 + .72 * study_tip_weight) * cloud;
-		DIFFUSE_LIGHT += vec3(.018, .086, .32) * sky * blade_sky_gain;
+		vec3 sky_tint = vec3(.018, .086, .32);
+#ifdef GAF_MEADOW_SKY
+		// Keep sunlight, point lights and the soil independent. Only the
+		// residual daylight on the tinted fans borrows the turf hue.
+		if (cp16_blade > 0) sky_tint = vec3(.083, .101, .123);
+#endif
+		DIFFUSE_LIGHT += sky_tint * sky * blade_sky_gain;
 	}
 #endif
 	float ground_fill = 1.0;

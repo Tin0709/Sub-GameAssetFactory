@@ -166,6 +166,8 @@ func link_ground(wash,reach=0):
 				src=src.replace("shader_type spatial;","shader_type spatial;\n#define GAF_GRASS_SELF_SHADE\n#define GAF_MEADOW_SUPPORT")
 				if "cp16-leaf-wrap" in args:
 					src=src.replace("#define GAF_MEADOW_SUPPORT","#define GAF_MEADOW_SUPPORT\n#define GAF_MEADOW_WRAP")
+				if "cp16-leaf-sky" in args:
+					src=src.replace("#define GAF_MEADOW_SUPPORT","#define GAF_MEADOW_SUPPORT\n#define GAF_MEADOW_SKY")
 			var albedo="ALBEDO=color;"
 			if not src.contains("varying vec3 foliage_world;") or not src.contains(albedo):continue
 			var shade=Shader.new()
