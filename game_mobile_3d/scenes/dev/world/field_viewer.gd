@@ -168,6 +168,10 @@ func link_ground(wash,reach=0):
 					src=src.replace("#define GAF_MEADOW_SUPPORT","#define GAF_MEADOW_SUPPORT\n#define GAF_MEADOW_WRAP")
 				if "cp16-leaf-sky" in args:
 					src=src.replace("#define GAF_MEADOW_SUPPORT","#define GAF_MEADOW_SUPPORT\n#define GAF_MEADOW_SKY")
+				if "cp16-fan" in args:
+					src=src.replace("#define GAF_MEADOW_SUPPORT","#define GAF_MEADOW_SUPPORT\n#define GAF_TUFT_FAN")
+				if "cp16-dapple" in args:
+					src=src.replace("#define GAF_MEADOW_SUPPORT","#define GAF_MEADOW_SUPPORT\n#define GAF_TUFT_DAPPLE")
 			var albedo="ALBEDO=color;"
 			if not src.contains("varying vec3 foliage_world;") or not src.contains(albedo):continue
 			var shade=Shader.new()
@@ -180,6 +184,18 @@ func link_ground(wash,reach=0):
 		if(cp16_sward>0 && (grass_support_cell.w==1. || grass_support_cell.w==3.)){
 			vec2 tuft=cp16_grass_shape(creek_wash,grass_support_cell.xy);
 			VERTEX*=tuft.xyx;
+#ifdef GAF_TUFT_FAN
+			// Local plant and card seeds survive streaming and camera motion.
+			// Spread the tips only, after the tier clamp and before the boots.
+			if(cp16_sward==11){
+				float seed=fract(dot(fract(MODEL_MATRIX[3].xz),vec2(13.27,7.41)));
+				float grazed=1.-smoothstep(.56,.94,tuft.x);
+				float leaf=fract(dot(NORMAL.xz,vec2(7.13,2.79))+seed);
+				float flare=u*(.23+.28*grazed);
+				VERTEX.xz*=1.+flare*(.56+.68*leaf);
+				VERTEX.y*=.62+.42*seed+.18*leaf;
+			}
+#endif
 			if(cp16_sward>=3 && creek_stride.w>.5){
 				vec3 offset=MODEL_MATRIX[3].xyz-creek_stride.xyz;
 				float brush=1.-smoothstep(.16,.87,length(offset.xz));
@@ -420,6 +436,11 @@ varying vec3 foliage_world;""")
 			src=src.replace("study_cloud=world_cloud_shade(study_cloud_position);","""study_cloud=world_cloud_shade(study_cloud_position);
 #ifdef GAF_MEADOW_SUPPORT
 	if(cp16_crest>=0.){
+#ifdef GAF_TUFT_DAPPLE
+		// The projected field already gates several light lobes. Reduce its
+		// contrast on short grass, keeping geometric shadow visibility intact.
+		study_cloud=mix(study_cloud,1.,.48);
+#endif
 		// Keep the sky return shared by earth and grass below this
 		// correction. Only the grass-specific ambient fill recedes.
 		float dusk=4.*sole_grade*(1.-sole_grade);
