@@ -149,8 +149,11 @@ func apply(minutes: float, sun: DirectionalLight3D, sky: ShaderMaterial, guide: 
 				if field is Vector3:
 					gain=Vector3.ONE.lerp(_moon_gain(field*multiplier),night)
 				if night_fill==NIGHT_SILVER:
-					sun.light_color=sun.light_color.lerp(Color("d4e3ff"),night)
-					sun.light_energy*=1.+.18*night
+					# The host reuses this light for sunrise before the sky
+					# has finished fading. Do not recolour a warm solar key.
+					var moon:=night*smoothstep(.025,.20,sun.light_color.b-sun.light_color.r)
+					sun.light_color=sun.light_color.lerp(Color("d4e3ff"),moon)
+					sun.light_energy*=1.+.18*moon
 			for key in ["center","horizontal","vertical"]:
 				var raw=sky.get_shader_parameter(key)
 				if raw is Vector3:
