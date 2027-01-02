@@ -207,9 +207,12 @@ vec3 cp16_exposed_slate(vec3 base,vec3 point,vec3 face,float detail,float lip,fl
     return mix(base,body,cp16_quarry*(overgrown?.90:.79));
 }
 
-vec3 quarry_finish(vec3 base,vec3 point,vec3 face,bool rock,float detail,float lip,float recess){
+float cp16_quarry_mask(vec3 point){
     vec2 pit=abs(point.xz-vec2(451.,-303.));
-    float site=1.-smoothstep(0.,1.,max((pit.x-133.)/22.,(pit.y-100.)/24.));
+    return 1.-smoothstep(0.,1.,max((pit.x-133.)/22.,(pit.y-100.)/24.));
+}
+vec3 quarry_finish(vec3 base,vec3 point,vec3 face,bool rock,float detail,float lip,float recess){
+    float site=cp16_quarry_mask(point);
     // Keep the original warm gravel and submerged toe in both rock trials.
     bool crag=cp16_veins>=3;
     float exposed=crag && rock?1.-site*(1.-smoothstep(-1.4,.7,point.y)):0.;

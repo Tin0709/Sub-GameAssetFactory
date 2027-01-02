@@ -2363,6 +2363,13 @@ void fragment(){
        slope_light=cp16_slope_paint(ALBEDO,NORMAL,mat3(VIEW_MATRIX),p,n,k,recess,lip,relief_level.x,touching,footprint);
     else if(cp16_contours>0 && relief_gain.z>0. && ledged && !driveway && replace_ground)
        cp16_contour(ALBEDO,NORMAL,mat3(VIEW_MATRIX),p,n,k,code,recess,lip,footprint);
+    // Regrowing cut only. Grazing light catches every riser on diagonal
+    // benches. Keep the treads and the night lantern response untouched.
+    if(cp16_veins==16 && cp16_quarry>0. && (k==15 || k==5) && abs(n.y)<.12 && p.y>-.7){
+        float ledge_loss=mix(.46,.06,smoothstep(.28,.81,sun_axis.y));
+        float dry_cut=cp16_quarry_mask(p)*smoothstep(-.7,.4,p.y)*cp16_quarry;
+        ALBEDO*=1.-dry_cut*ledge_loss*smoothstep(.02,.66,day);
+    }
     if(cp16_silt_edge>0 && relief_gain.z>0. && (k==3 || k==5) && !driveway && replace_ground)
        cp16_silt_bank(ALBEDO,NORMAL,mat3(VIEW_MATRIX),p,n,k,loc.b,loc.g,stamped.a,footprint,occlusion);
 #endif
