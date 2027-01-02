@@ -169,6 +169,11 @@ void light(){
 		}
 		if (LIGHT_IS_DIRECTIONAL) {
 			response += world_foliage_lobe(study_face, LIGHT, VIEW, front, study_tip_weight, study_transmission);
+#ifdef GAF_MEADOW_WRAP
+			if (cp16_blade > 0 && tinted_grass && (grass_support_cell.w == 1. || grass_support_cell.w == 3.)) {
+				response += gaf_meadow_wrap(LIGHT, study_face, front, (mat3(INV_VIEW_MATRIX) * LIGHT).y, clamp(study_tip_weight, 0., 1.));
+			}
+#endif
 		}
 #ifdef GAF_FLOWER_DAYLIGHT_RESPONSE
 		if (flower_key && petal_sun.w > 0.0) {

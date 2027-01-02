@@ -164,6 +164,8 @@ func link_ground(wash,reach=0):
 				src=src.replace("shader_type spatial;","shader_type spatial;\n#define GAF_GRASS_GRAZING")
 			if src.contains("#define GAF_REFERENCE_GRASS_LIGHTING"):
 				src=src.replace("shader_type spatial;","shader_type spatial;\n#define GAF_GRASS_SELF_SHADE\n#define GAF_MEADOW_SUPPORT")
+				if "cp16-leaf-wrap" in args:
+					src=src.replace("#define GAF_MEADOW_SUPPORT","#define GAF_MEADOW_SUPPORT\n#define GAF_MEADOW_WRAP")
 			var albedo="ALBEDO=color;"
 			if not src.contains("varying vec3 foliage_world;") or not src.contains(albedo):continue
 			var shade=Shader.new()
@@ -535,6 +537,9 @@ varying vec3 foliage_world;""")
 			color=cp16_blade_paint(color,field_tint,grass_support_cell,
 					foliage_world.y-grass_support_cell.z,height_fraction,column,cp16_crest,flatten);
 			if(flatten>0.)NORMAL=normalize(mix(NORMAL,VIEW_MATRIX[1].xyz,flatten));
+#ifdef GAF_MEADOW_WRAP
+			cp16_root_tint(color,cp16_crest,height_fraction,column);
+#endif
 		}
 #endif
 	}

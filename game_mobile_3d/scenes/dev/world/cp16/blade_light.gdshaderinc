@@ -2,6 +2,26 @@
 // response, 1 transfers the local meadow pigment, 2 reads the actual sod.
 // 3 follows direct light, 4 estimates the same fade using the field pigment.
 uniform int cp16_blade=0;
+#ifdef GAF_MEADOW_WRAP
+// Group four atlas columns per leaf. Leave the crease at the soil dark
+// and release both corrections before the lantern takes over.
+void cp16_root_tint(inout vec3 leaf,inout float crest,float h,float column){
+    float tip=smoothstep(.12,.91,h);
+    float broad=fract(floor(column*.25)*.618+.17);
+    float day=smoothstep(.18,.87,sole_grade);
+    leaf=mix(leaf,vec3(.71,1.,.315)*leaf.g,(1.-tip)*day*.72);
+    crest=mix(crest,.23*smoothstep(0.,.20,h)+.68*tip+.09*broad,day);
+}
+
+// Work inside the existing diffuse pass so shadow visibility, cloud
+// attenuation and the light colour apply once, including the back face.
+vec3 gaf_meadow_wrap(vec3 light_dir,vec3 face,float front,float up,float tip){
+    float missing=max(0.,up-front);
+    float back=max(0.,-dot(face,light_dir));
+    return smoothstep(.18,.87,sole_grade)*vec3(1.,.96,.68)*
+        (.48*missing*(.52+.48*tip)+.19*back*tip);
+}
+#endif
 uniform sampler2D cp16_blade_survey : filter_nearest,repeat_disable;
 uniform sampler2DArray cp16_blade_tiles : source_color,filter_nearest_mipmap,repeat_enable;
 
