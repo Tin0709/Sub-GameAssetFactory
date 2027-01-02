@@ -19,6 +19,8 @@ var balance:=0
 # Linear multipliers on the host sky lobes, before fog and grading.
 # Keep the clock's daylight curve identical across all night choices.
 const NIGHT_FILL := [Vector3(.86,.97,1.28),Vector3(1.47,1.08,.83),Vector3(1.18,.99,.69)]
+const NIGHT_COOL := 3
+const NIGHT_SILVER := 4
 var night_fill:=0
 # Attenuation, relative energy, amber mix, shadow opacity. Leave range
 # to the host, which also derives water reflection extent from it.
@@ -115,6 +117,16 @@ func _bounce(sky:ShaderMaterial, sun:DirectionalLight3D):
 	sun.light_color=sun.light_color.lerp(Color("fff0cb"),.11*blend)
 	sun.light_energy*=1.-.136*blend
 
+# Preserve the host's mean brightness as the reference for the new
+# chromaticity. Scale each signed lobe by the same per-channel gain,
+# so horizontal occlusion and the clock's orientation survive the shift.
+func _moon_gain(center:Vector3) -> Vector3:
+	var luminance:=center.dot(Vector3(.2126,.7152,.0722))
+	var tint:=Vector3(.91,.98,1.31) if night_fill==NIGHT_SILVER else Vector3(.83,1.,1.68)
+	if minf(center.x,minf(center.y,center.z))<=.00001:
+		return Vector3.ONE
+	return tint*luminance/center
+
 func apply(minutes: float, sun: DirectionalLight3D, sky: ShaderMaterial, guide: OmniLight3D, volume: bool):
 	release()
 	hour=fposmod(minutes/60.,24.)
@@ -129,12 +141,25 @@ func apply(minutes: float, sun: DirectionalLight3D, sky: ShaderMaterial, guide: 
 		if sky and volume:
 			_sky=sky
 			var cooler:=Vector3(.81,.92,1.16) if soft else Vector3(.692,.824,1.16)
-			var multiplier:=Vector3.ONE.lerp(cooler,daylight).lerp(NIGHT_FILL[night_fill],night)
+			var shaped:=night_fill in [NIGHT_COOL,NIGHT_SILVER] and night>0.
+			var multiplier:=Vector3.ONE.lerp(cooler,daylight).lerp(NIGHT_FILL[night_fill if night_fill<NIGHT_COOL else 0],night)
+			var gain:=Vector3.ONE
+			if shaped:
+				var field=sky.get_shader_parameter("center")
+				if field is Vector3:
+					gain=Vector3.ONE.lerp(_moon_gain(field*multiplier),night)
+				if night_fill==NIGHT_SILVER:
+					sun.light_color=sun.light_color.lerp(Color("d4e3ff"),night)
+					sun.light_energy*=1.+.18*night
 			for key in ["center","horizontal","vertical"]:
 				var raw=sky.get_shader_parameter(key)
 				if raw is Vector3:
 					_sky_base[key]=raw
-					sky.set_shader_parameter(key,raw*multiplier)
+					var lobe:Vector3=raw*multiplier
+					if shaped:
+						lobe*=gain
+						if key=="vertical":lobe*=1.-.2*night
+					sky.set_shader_parameter(key,lobe)
 			if balance>0:_bounce(sky,sun)
 	if shadows:
 		remember(sun,"shadow_opacity",lerpf(sun.shadow_opacity,(.895 if soft else (.924 if idea==3 else .954)),daylight))

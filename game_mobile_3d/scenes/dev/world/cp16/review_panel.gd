@@ -177,7 +177,7 @@ func setup(review):
 	debug.fit_to_longest_item=false
 	debug.clip_text=true
 	moon_choice=item(bottom,OptionButton.new())
-	for label in ["Đêm · Gốc","Đêm · Dịu","Đêm · Đá xám"]:
+	for label in ["Đêm · Gốc","Đêm · Dịu","Đêm · Đá xám","Đêm · Mát","Đêm · Trăng bạc"]:
 		moon_choice.add_item(label)
 	moon_choice.tooltip_text="Đổi ánh sáng nền về đêm. So sánh lúc 22 giờ, giữ nguyên đèn Jade."
 	moon_choice.item_selected.connect(func(i:int):
