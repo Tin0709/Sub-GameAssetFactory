@@ -69,6 +69,7 @@ static func queue_switch(review,trial:int,preset:int,scenery:bool) -> void:
 		"quality":preset,"scenery":scenery,"preferred":review._quality_request,
 		"effects":review.effects.duplicate(),"light":toggles,"debug":review.debug,
 		"bank_choice":review.bed,"before_trial":review.before_trial.duplicate(),
+		"before_night":review.before_night.duplicate(),
 		"slate_choice":review.outcrop,"tree_choice":review.crown.variant,"choice":review.prefer_terraces,"free":world.free_jade_view})
 	tree.set_meta(KEY,trial)
 	tree.set_meta("cp14",true)
@@ -91,6 +92,7 @@ static func restore(review) -> void:
 	world.get_node("Interface").visible=state.ui
 	review.bed=state.get("bank_choice",review.bed)
 	review.before_trial=state.get("before_trial",{})
+	review.before_night=state.get("before_night",{})
 	review.outcrop=state.get("slate_choice",review.outcrop)
 	review.crown.variant=state.get("tree_choice",review.crown.variant)
 	review.prefer_terraces=state.choice

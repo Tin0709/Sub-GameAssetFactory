@@ -7,6 +7,7 @@ var lamp_choice:OptionButton
 var moss:Button
 var lip:OptionButton
 var trial_button:Button
+var night_button:Button
 var moon_choice:OptionButton
 var sky_choice:OptionButton
 var tree_choice:OptionButton
@@ -25,7 +26,9 @@ const VIEWS=[
 	["J11 · Công viên",-73.5,29.5,480],["O02 · Rừng dốc",-523.5,274.5,480],
 	["Q15 · Rìa rừng",120.5,375.5,930],["N15 · Cây lá vàng",129.5,227.5,480],
 	["C03 · Sườn đồi",-465.5,-331.5,720],["F19 · Bậc cỏ",322.5,-180.5,720],
-	["P03 · Rêu rừng",-482.5,331.5,480]]
+	["P03 · Rêu rừng",-482.5,331.5,480],
+	["Price Meadow · Đêm",131,284,1320],["Holloway · Đêm",366,-96,1320],
+	["Pine Knob · Đêm",-309,-346,1320],["A09 · Đèn bên thác",-175.5,-414.5,1320]]
 const FLAGS={
 	"ao":"AO địa hình","contact":"Tiếp xúc","ground":"Vật liệu nền","vegetation":"Thực vật",
 	"direct":"Nắng và trời","shadows":"Bóng nắng","atmosphere":"Khí quyển","fog":"Sương",
@@ -195,6 +198,9 @@ func setup(review):
 	moss.toggled.connect(_flag.bind("bank_moss"))
 	var footer=item(v,HBoxContainer.new())
 	var note=item(footer,Label.new())
+	night_button=item(footer,Button.new())
+	night_button.size_flags_horizontal=0
+	night_button.pressed.connect(review.toggle_night)
 	lip=item(footer,OptionButton.new())
 	lip.add_item("Bậc · Gốc",2)
 	lip.add_item("Bậc · Dịu",3)
@@ -205,7 +211,7 @@ func setup(review):
 		review.bed=lip.get_item_id(i)
 		review.choose(review.quality,review.landscape))
 	note.add_theme_color_override("font_color",Color("b8c9bb"))
-	note.text="F10    CP15  ↔  CP16      ·      H    Ẩn HUD"
+	note.text="F10  CP15 ↔ 16   ·   H  Ẩn"
 	refresh()
 
 func _flag(value:bool,id:String):
@@ -225,6 +231,13 @@ func refresh():
 	trial_button.text="Thử 341" if original else "Hoàn tác"
 	trial_button.disabled=original and (not review.active or not review.landscape)
 	trial_button.tooltip_text="D · Rìa cây, mỏ tái xanh, rêu, dịu bóng bậc, đèn Cỏ. Giữ các công tắc hiệu ứng." if original else "Khôi phục 5 tùy chọn trước khi thử, kể cả khi bạn vừa chỉnh riêng."
+	var comparing:bool=not review.before_night.is_empty()
+	night_button.text="Trả đèn" if comparing else "Mát + Cỏ"
+	night_button.disabled=not comparing and (review.quality<2 or not review.light.direct or not review.light.night_light)
+	night_button.tooltip_text="Khôi phục ánh trời và đèn Jade trước khi thử." if comparing else "Thử Đêm Mát và đèn Cỏ. Giữ nguyên giờ và góc nhìn. Xem rõ ở 22:00."
+	if comparing:
+		trial_button.disabled=true
+		trial_button.tooltip_text="Bấm Trả đèn trước khi đổi thử nghiệm 341."
 	if trial:status.text+=[""," · Đá"," · Đồi"," · Dốc"," · Ruộng"," · Mỏ"," · Yên đồi"," · Gò rộng"," · Bờ mỏ"][trial]
 	sky_choice.select(sky_choice.get_item_index(review.light.balance))
 	moon_choice.select(review.light.night_fill)

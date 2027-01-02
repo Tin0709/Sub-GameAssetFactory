@@ -188,7 +188,23 @@ func choose(preset:int,scenery:bool):
 # Save only the five controls touched by this comparison. Camera, time,
 # terrain source and the other effect switches stay under user control.
 var before_trial:Dictionary={}
+# A night comparison can sit on top of trial 341. Restore it first,
+# since both comparisons own the lamp profile.
+var before_night:Dictionary={}
+func toggle_night():
+	if before_night.is_empty():
+		if quality<2 or not light.direct or not light.night_light:return
+		before_night={"sky":light.night_fill,"lamp":light.lamp_profile}
+		light.night_fill=Study.NIGHT_COOL
+		light.lamp_profile=Study.MEADOW_LAMP
+	else:
+		light.night_fill=before_night.sky
+		light.lamp_profile=before_night.lamp
+		before_night.clear()
+	choose(quality,landscape)
+
 func toggle_trial():
+	if not before_night.is_empty():return
 	if before_trial.is_empty():
 		if not active or not landscape:return
 		before_trial={"bed":bed,"slate":outcrop,"tree":crown.variant,
