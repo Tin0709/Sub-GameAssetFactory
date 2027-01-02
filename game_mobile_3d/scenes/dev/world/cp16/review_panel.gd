@@ -145,6 +145,7 @@ func setup(review):
 	tree_choice.add_item("Tán · Lối rừng",168)
 	tree_choice.add_item("Tán · Rìa cây",189)
 	tree_choice.add_item("Tán · Giữ cành",205)
+	tree_choice.add_item("Tán · Vòm lá",219)
 	tree_choice.tooltip_text="Đổi cách mở tầm nhìn quanh Jade. Giữ nguyên bóng cây và va chạm."
 	if tree_choice.get_item_index(review.crown.variant)<0:
 		tree_choice.add_item("Tán · %d"%review.crown.variant,review.crown.variant)
