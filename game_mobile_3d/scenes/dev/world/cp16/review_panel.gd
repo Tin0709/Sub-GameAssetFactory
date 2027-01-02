@@ -11,6 +11,7 @@ var night_button:Button
 var moon_choice:OptionButton
 var sky_choice:OptionButton
 var tree_choice:OptionButton
+var grass_choice:OptionButton
 var slate_choice:OptionButton
 var matrix_buttons: Array[Button]=[]
 var map_button:Button
@@ -161,6 +162,13 @@ func setup(review):
 	sky_choice.item_selected.connect(func(i:int):
 		review.light.balance=sky_choice.get_item_id(i)
 		review.choose(review.quality,review.landscape))
+	grass_choice=item(light_row,OptionButton.new())
+	for label in ["Cỏ · Gốc","Cỏ · Sáng","Cỏ · Dịu","Cỏ · Xòe","Cỏ · Tầng"]:
+		grass_choice.add_item(label)
+	grass_choice.tooltip_text="CP16 + cảnh quan. Sáng đổi ánh hắt, Dịu giảm tương phản mây, Xòe mở lá, Tầng xen bụi thấp. Gốc khôi phục lúc mở Lab."
+	grass_choice.item_selected.connect(func(i:int):
+		review.grass_stage=i
+		review.choose(review.quality,review.landscape))
 	switches=item(v,GridContainer.new())
 	switches.columns=2
 	switches.add_theme_constant_override("v_separation",0)
@@ -250,6 +258,8 @@ func refresh():
 	sky_choice.disabled=review.quality<2 or not review.light.direct
 	for i in 4:matrix_buttons[i].set_pressed_no_signal(review.quality>0 and i==slot)
 	for b in switches.get_children():b.disabled=review.quality<2
+	grass_choice.disabled=not (review.active and review.landscape and review.light.vegetation)
+	grass_choice.select(0 if grass_choice.disabled else review.grass_stage)
 	lamp_choice.select(review.light.lamp_profile)
 	lamp_choice.disabled=review.quality<2 or not review.light.night_light
 	moss.set_pressed_no_signal(review.effects.bank_moss)

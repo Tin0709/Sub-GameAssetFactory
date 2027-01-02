@@ -42,6 +42,41 @@ var bank_light:=8
 var bed:=2
 var silt:=0
 var sward:=11
+var grass_stage:=0
+var _grass_base:Dictionary={}
+var _grass_variants:Dictionary={}
+
+# Only compile after the first explicit selection. Keep the actual startup
+# shader (including any command-line study) for a lossless return to A.
+func _grass_variant(plant:ShaderMaterial,stage:int):
+	if not _grass_base.has(plant):
+		if stage==0 or not plant.shader.code.contains("#define GAF_MEADOW_SUPPORT"):return
+		_grass_base[plant]=plant.shader
+	var base:Shader=_grass_base[plant]
+	var target:=base
+	if stage>0:
+		if not _grass_variants.has(base):_grass_variants[base]={}
+		var variants:Dictionary=_grass_variants[base]
+		if not variants.has(stage):
+			var src:=base.code
+			var flags:=["GAF_MEADOW_SKY","GAF_MEADOW_WRAP","GAF_TUFT_DAPPLE","GAF_TUFT_FAN","GAF_TUFT_LAYERS"]
+			var count:int=[0,2,3,4,5][stage]
+			for i in flags.size():
+				var line:="\n#define "+str(flags[i])
+				src=src.replace(line,"")
+				if i<count:src=src.replace("#define GAF_MEADOW_SUPPORT","#define GAF_MEADOW_SUPPORT"+line)
+			var shader:=Shader.new()
+			shader.code=src
+			variants[stage]=shader
+		target=variants[stage]
+	if plant.shader==target:return
+	var kept:Dictionary={}
+	for u in plant.shader.get_shader_uniform_list():
+		var value=plant.get_shader_parameter(u.name)
+		if value!=null:kept[u.name]=value
+	plant.shader=target
+	for key in kept:plant.set_shader_parameter(key,kept[key])
+
 var pigment:=4
 var oak_group:=7
 var strand:=9
@@ -266,6 +301,9 @@ func _bank_light(value:Vector4):
 	w.valley.park.set_shader_parameter(&"cp16_bank_lamp",value)
 
 func reset_light():
+	for plant in _grass_base:_grass_variant(plant,0)
+	_grass_base.clear()
+	_grass_variants.clear()
 	_bank_light(Vector4.ZERO)
 	_grass_light(Vector4.ZERO)
 	veil.clear()
@@ -338,6 +376,7 @@ func refresh():
 		w.valley.flora.viewer.shrub_review=active and light.vegetation
 		w.valley.flora.viewer.boots_review=on and sward>=3
 		for plant in w.valley.flora.viewer.shade_receivers:
+			_grass_variant(plant,grass_stage if active and on and light.vegetation else 0)
 			plant.set_shader_parameter(&"cp16_turf_ink",pigment if active and light.vegetation else 0)
 			plant.set_shader_parameter(&"cp16_sward",sward if on else 0)
 			var profile:=blade if blade>=0 else (3 if quality==2 else 4)

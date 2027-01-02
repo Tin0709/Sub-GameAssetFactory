@@ -194,6 +194,11 @@ func link_ground(wash,reach=0):
 				float flare=u*(.23+.28*grazed);
 				VERTEX.xz*=1.+flare*(.56+.68*leaf);
 				VERTEX.y*=.62+.42*seed+.18*leaf;
+#ifdef GAF_TUFT_LAYERS
+				float low=(1.-smoothstep(.12,.62,seed))*(1.-.75*grazed);
+				VERTEX.y*=1.-.35*low;
+				VERTEX.xz*=1.-.20*low*u;
+#endif
 			}
 #endif
 			if(cp16_sward>=3 && creek_stride.w>.5){
@@ -562,6 +567,10 @@ varying vec3 foliage_world;""")
 			if(flatten>0.)NORMAL=normalize(mix(NORMAL,VIEW_MATRIX[1].xyz,flatten));
 #ifdef GAF_MEADOW_WRAP
 			cp16_root_tint(color,cp16_crest,height_fraction,column);
+#ifdef GAF_TUFT_LAYERS
+			float layer=1.-smoothstep(.11,.78,height_fraction);
+			color*=1.-sole_grade*layer*vec3(.34,.28,.16);
+#endif
 #endif
 		}
 #endif
