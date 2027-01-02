@@ -2383,6 +2383,9 @@ void fragment(){
        float flank=1.-smoothstep(.08,.82,abs(n.y));
 #ifdef REFINED_SOIL
        flank*=slope_light;
+       // Forest walls already collect a cool return from the canopy.
+       // Avoid adding a second full band of soil bounce along each cut.
+       if(cp16_bank_cast==3 && k==1 && ledged)flank*=.30;
 #endif
        EMISSION+=ALBEDO*day*relief_gain.w*flank*vec3(.132,.165,.192)*(1.-occlusion);
     }
@@ -2423,6 +2426,12 @@ void fragment(){
    vec3 reflected=ALBEDO*vec3(.83,1.05,1.16);
    float value=dot(ALBEDO,vec3(.24,.61,.15));
    vec3 skylight=ALBEDO*vec3(.31,.71,.92)+value*vec3(.09,.44,1.44+.8*smoothstep(.24,.74,sun_axis.y));
+#ifdef QUIET_SOIL
+   // Keep the tread and night response intact. Confine the reduction
+   // to vertical woodland faces, including the ends of short runs.
+   if(cp16_bank_cast==3 && k==1 && ledged)
+      energy*=mix(1.,.045,flank*smoothstep(.1,.7,day));
+#endif
    EMISSION+=mix(reflected,skylight,day*day*(.87-.50*flank))*energy;
  }
  // Approximate the direct share on opaque ground. Leave reflected light,

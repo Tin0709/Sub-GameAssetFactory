@@ -189,7 +189,7 @@ func setup(review):
 	var note=item(footer,Label.new())
 	lip=item(footer,CheckBox.new())
 	lip.text="Dịu bóng bậc"
-	lip.tooltip_text="Giảm viền đen trên bậc cỏ và ruộng cao nửa mét. Thử ở P09 và M08."
+	lip.tooltip_text="Giảm bóng đen trên bậc cỏ và ruộng, dịu viền sáng dưới tán rừng. Thử ở P09 và P03."
 	lip.toggled.connect(func(on:bool):
 		review.bed=3 if on else 2
 		review.choose(review.quality,review.landscape))
