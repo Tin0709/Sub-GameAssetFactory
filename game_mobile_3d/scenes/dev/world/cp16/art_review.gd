@@ -148,7 +148,7 @@ func _ensure():
 		if "cp16-pigment-%d"%i in w.args:pigment=i
 		if "cp16-oaks-%d"%i in w.args:oak_group=i
 		if "cp16-sward-%d"%i in w.args:sward=i
-	for i in [0,1,2,3,4,5,6,7,8,9,16]:
+	for i in [0,1,2,3,4,5,6,7,8,9,16,17]:
 		if "cp16-slate-%d"%i in w.args:outcrop=i
 	for i in 5:
 		if "cp16-bed-%d"%i in w.args:bed=i
@@ -299,7 +299,7 @@ func refresh():
 	campground.set_enabled(on)
 	orchard.set_enabled(on)
 	paths.set_enabled(on)
-	quarry.set_bedding(outcrop==16)
+	quarry.set_bedding(outcrop in [16,17],outcrop==17)
 	quarry.set_enabled(on)
 	margin.set_enabled(on)
 	slate.set_enabled(on)
@@ -330,7 +330,7 @@ func refresh():
 			mat.set_shader_parameter(&"cp16_slope",slope if active and on and quality==2 and effects.ground else 0)
 			mat.set_shader_parameter(&"cp16_turf_ink",pigment if active and effects.ground else 0)
 			mat.set_shader_parameter(&"cp16_sward",sward if on else 0)
-			mat.set_shader_parameter(&"cp16_veins",outcrop if on else 0)
+			mat.set_shader_parameter(&"cp16_veins",(16 if outcrop==17 else outcrop) if on else 0)
 			mat.set_shader_parameter(&"cp16_shingle",strand if active and effects.ground else 0)
 		mat.set_shader_parameter(&"cp16_paving",paving_mode if active and effects.ground else 0)
 	if w.valley.flora.viewer:

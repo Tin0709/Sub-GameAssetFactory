@@ -349,6 +349,23 @@ func _leaf(st: SurfaceTool, root: Vector3, end: Vector3, width: float, lift: flo
 # A single stepped footprint. Along X every rooted corner is within
 # ±.452 m. The stems start behind the lip even at maximum exposure. The
 # slate base is below the lower tread even on the shortest clump.
+func slate_rosette(material:Material) -> Mesh:
+	var st:=SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	st.set_uv2(Vector2.ZERO)
+	Ecology.stone(st,Vector3(.02,-.341,.243),Vector3(.84,.37,.57),Color("6d6260"),Color("999277"),-.56)
+	Ecology.chip(st,Vector3(-.244,-.516,.532),Vector3(.37,.18,.36),Color("625552"),Color("898370"))
+	var heart:=Vector3(-.06,-.058,-.112)
+	_leaf(st,heart,Vector3(.31,-.14,.51),.23,.21,Color("8a9d45"))
+	_leaf(st,heart,Vector3(-.32,-.21,.47),.19,.145,Color("798b37"))
+	_leaf(st,heart,Vector3(.025,-.302,.646),.195,.078,Color("758533"))
+	_fan(st,heart,Vector3(.09,.41,-.27),.83,1,1)
+	_fan(st,Vector3(-.18,-.535,.46),Vector3(-.26,-.11,.64),.54,2,3)
+	st.index()
+	var mesh:=st.commit()
+	mesh.surface_set_material(0,material)
+	return mesh
+
 func _clump(style: int) -> Mesh:
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)

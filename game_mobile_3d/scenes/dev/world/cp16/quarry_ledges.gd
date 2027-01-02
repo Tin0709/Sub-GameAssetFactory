@@ -14,6 +14,8 @@ var _mineral:=false
 var _contact:=true
 var _chips:=false
 var _shelves:=false
+var _rooted:=false
+var _rosette:Mesh
 var _pages:={}
 var _center:=UNSET
 var _layer:=-1
@@ -32,8 +34,9 @@ func setup(terrain,args)->void:
 	_field.noise_type=FastNoiseLite.TYPE_SIMPLEX_SMOOTH
 	_field.fractal_type=FastNoiseLite.FRACTAL_NONE
 
-func set_bedding(enabled:bool)->void:
-	if enabled==_shelves:return
+func set_bedding(enabled:bool,rooted:bool=false)->void:
+	if enabled==_shelves and rooted==_rooted:return
+	_rooted=rooted
 	clear()
 	_shelves=enabled
 
@@ -44,6 +47,8 @@ func frame(w)->void:
 	if not PIT.intersects(near) and not FORK.intersects(near):
 		if _center!=UNSET:clear()
 		return
+	if _rooted and not _rosette and PIT.intersects(near):
+		_rosette=w.daylight.review.bench.slate_rosette(_terrain.flora.mat)
 	var refresh:bool=center!=_center or _layer!=_terrain.nature_layer
 	_center=center
 	_layer=_terrain.nature_layer
@@ -137,6 +142,7 @@ func _assemble(key:Vector2i,cut:Rect2i)->Array:
 	var owner:Node3D=_terrain.near[key]
 	var rows:Array[Transform3D]=[]
 	var herbs:Dictionary={}
+	var spills:Array[Transform3D]=[]
 	var colors:=PackedColorArray()
 	var pads:=PackedVector4Array()
 	if not cut.has_area():return [owner,null,pads]
@@ -192,6 +198,30 @@ func _assemble(key:Vector2i,cut:Rect2i)->Array:
 			if shelf:
 				# Eroding shelves collect rubble in pockets along the scarp.
 				threshold=.09 if rise>.5 else .19
+			# A pocket can replace one chip only across a dry half-step.
+			# The upper and lower roots share a fixed vertical separation.
+			if _rooted and shelf and rise==.5 and chip==0:
+				var safe:=true
+				var transverse:int=step[(wall+1)&3]
+				var corners:=0
+				for k in [i+step[wall],i+transverse,i-transverse,i-step[wall]]:
+					if land[3*k] not in [5,15] or plots[k] or not is_nan(deck[k]) or not is_nan(_terrain.water_height[k]):
+						safe=false
+						break
+					if elevation[k]!=y:corners+=1
+				var patch:=_field.get_noise_2d(x*.63-6.,z*.47+10.)+.31*pocket+.11*float(corners-1)
+				var scatter:=float(hash(Vector2i(x+38,z-71))&255)/255.
+				if safe and patch>(.38 if corners>=2 else .65) and scatter>.26:
+					var normal:Vector2=DIRECTIONS[wall]
+					var lip:=Vector2(x+.5,z+.5)+normal*.5
+					var jitter:=float((bits>>8)&31)/31.
+					var spread:=clampf(.54+.25*patch+.31*jitter,.65,1.)
+					lip+=Vector2(normal.y,-normal.x)*(.5-.46*spread)*(jitter*2.-1.)
+					var axis:=Basis(Vector3.UP,(wall+2)*PI*.5).scaled_local(Vector3(spread,1.,.61+.39*scatter))
+					spills.append(Transform3D(axis,Vector3(lip.x,y+rise,lip.y)))
+					var toe_pad:=lip-normal*.18
+					pads.append(Vector4(toe_pad.x,toe_pad.y,.28,.25))
+					continue
 			if chip==0 and force<threshold:continue
 			var edge:=Vector2(x+.5,z+.5)
 			var side:Vector2=DIRECTIONS[wall]
@@ -231,7 +261,7 @@ func _assemble(key:Vector2i,cut:Rect2i)->Array:
 				height=minf(1.44,1.+.58*force)
 				offset=clampf(offset,-.5+.46*length,.5-.46*length)
 			var p:=edge+side*(.5-.307*span)+along*offset
-			if shelf and force>.21 and elevation[i-step[wall]]<=y:
+			if shelf and force>(.24 if _rooted else .21) and elevation[i-step[wall]]<=y:
 				# Avoid the traffic edge and any wet neighbour. Instead of
 				# outlining every step, let one pocket span nearby ledges.
 				var soil:=_field.get_noise_2d(.47*x+12.,.55*z-9.)
@@ -263,7 +293,7 @@ func _assemble(key:Vector2i,cut:Rect2i)->Array:
 			var foot:=tr*Vector3(-.062,0.,-.106)
 			var extent:=along.abs()*(.395*length)+side.abs()*(.2*span)
 			pads.append(Vector4(foot.x,foot.z,extent.x,extent.y))
-	if rows.is_empty():return [owner,null,pads]
+	if rows.is_empty() and spills.is_empty():return [owner,null,pads]
 	if not _mesh:_mesh=_make_mesh()
 	var mm:=MultiMesh.new()
 	mm.transform_format=MultiMesh.TRANSFORM_3D
@@ -278,6 +308,21 @@ func _assemble(key:Vector2i,cut:Rect2i)->Array:
 	node.multimesh=mm
 	node.visible=_terrain.nature_layer==0
 	owner.add_child(node)
+	if not spills.is_empty():
+		var sheet:=MultiMesh.new()
+		sheet.transform_format=MultiMesh.TRANSFORM_3D
+		sheet.mesh=_rosette
+		sheet.use_colors=true
+		sheet.instance_count=spills.size()
+		for i in spills.size():
+			sheet.set_instance_transform(i,spills[i])
+			var hue:=float(hash(spills[i].origin)&255)/255.
+			sheet.set_instance_color(i,Color(.32,.39,.38).lerp(Color(.76,.69,.51),hue))
+		var cover:=MultiMeshInstance3D.new()
+		cover.multimesh=sheet
+		cover.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+		cover.name="SlateRosettes"
+		node.add_child(cover)
 	if not herbs.is_empty():_terrain.flora.plant(node,herbs)
 	return [owner,node,pads]
 

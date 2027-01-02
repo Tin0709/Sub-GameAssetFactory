@@ -117,6 +117,7 @@ func setup(review):
 	slate_choice=item(sites,OptionButton.new())
 	slate_choice.add_item("Mỏ · Gốc",9)
 	slate_choice.add_item("Mỏ · Tái xanh",16)
+	slate_choice.add_item("Mỏ · Khe đá",17)
 	if slate_choice.get_item_index(review.outcrop)<0:
 		slate_choice.add_item("Mỏ · %d"%review.outcrop,review.outcrop)
 	slate_choice.tooltip_text="Đá phân lớp, đá vụn và cây mọc lại ở Slate Run. Giữ nguyên đường và bờ nước."
