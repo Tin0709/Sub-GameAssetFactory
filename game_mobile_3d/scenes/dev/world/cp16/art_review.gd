@@ -394,7 +394,7 @@ func _physics_process(_dt):
 		shops.update(soil)
 func _process(_dt):
 	var source:=Vector4.ZERO
-	var grass:bool=light.lamp_profile==Study.MEADOW_LAMP
+	var grass:bool=light.lamp_profile in [Study.MEADOW_LAMP,Study.PATH_LAMP]
 	var banks:bool=bed>=3 and effects.ground
 	if active and light.night_light and (grass or banks) and light.night>0. and debug==0:
 		var lamp:OmniLight3D=w.street.trail_light

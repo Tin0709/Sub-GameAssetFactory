@@ -169,9 +169,9 @@ func setup(review):
 		b.button_pressed=review.effects[id] if id in review.effects else review.light.get(id)
 		b.toggled.connect(_flag.bind(id))
 	lamp_choice=item(switches,OptionButton.new())
-	for label in ["Đèn Jade · Gốc","Đèn Jade · Dịu","Đèn Jade · Gọn","Đèn Jade · Cỏ"]:
+	for label in ["Đèn Jade · Gốc","Đèn Jade · Dịu","Đèn Jade · Gọn","Đèn Jade · Cỏ","Đèn Jade · Lối đi"]:
 		lamp_choice.add_item(label)
-	lamp_choice.tooltip_text="Độ lan và màu đèn khi trời tối. Cỏ giữ nguồn Gọn và dịu màu xanh trên nền cỏ."
+	lamp_choice.tooltip_text="Độ lan và màu đèn khi trời tối. Cỏ giữ nguồn Gọn và dịu màu xanh trên nền cỏ. Lối đi mở rộng vùng sáng ở bậc đá và chân cầu thang."
 	lamp_choice.item_selected.connect(func(i:int):
 		review.light.lamp_profile=i
 		review.choose(review.quality,review.landscape))

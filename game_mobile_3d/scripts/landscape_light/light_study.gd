@@ -27,6 +27,9 @@ var night_fill:=0
 const LAMP_PROFILES := [Vector4(.2,1.,0.,.36),Vector4(.88,1.22,.33,.56),Vector4(1.46,1.74,.21,.54)]
 # Meadow shares the focused source, changing only the green receivers.
 const MEADOW_LAMP:=3
+const PATH_LAMP:=4
+# Softer falloff for reading edges beyond the foot of stairs.
+const PATH_PROFILE:=Vector4(1.28,1.7922,.21,.54)
 var lamp_profile:=0
 var plane:=0
 var perspective:=false
@@ -176,14 +179,17 @@ func apply(minutes: float, sun: DirectionalLight3D, sky: ShaderMaterial, guide: 
 		if shadow_edge!=1. and daylight>0.:
 			remember(sun,"shadow_blur",sun.shadow_blur*lerpf(1.,shadow_edge,daylight))
 	if night_light and guide and guide.visible:
-		var profile:Vector4=LAMP_PROFILES[2 if lamp_profile==MEADOW_LAMP else lamp_profile]
+		var profile:Vector4=PATH_PROFILE if lamp_profile==PATH_LAMP else LAMP_PROFILES[2 if lamp_profile==MEADOW_LAMP else lamp_profile]
 		var opacity:=minf(.36,guide.shadow_opacity)
 		var falloff:=maxf(.2,guide.omni_attenuation)
 		var tint:=guide.light_color.lerp(Color("ffc887"),.32*night)
 		var blend:=night if lamp_profile>0 else 0.
 		remember(guide,"shadow_opacity",lerpf(opacity,profile.w,blend))
 		remember(guide,"omni_attenuation",lerpf(falloff,profile.x,blend))
-		remember(guide,"light_color",tint.lerp(Color("ffa985"),profile.z*blend))
+		var color:=tint.lerp(Color("ffa985"),profile.z*blend)
+		if lamp_profile==PATH_LAMP:
+			color=color.lerp(Color("fff2da"),.18*blend)
+		remember(guide,"light_color",color)
 		remember(guide,"light_energy",guide.light_energy*.85*lerpf(1.,profile.y,blend))
 
 func air(settings:Dictionary, inside:float):
