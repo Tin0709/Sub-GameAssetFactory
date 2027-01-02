@@ -357,6 +357,19 @@ bool behind_crown(vec3 site,vec3 hero_at,mat3 camera_axes,vec2 pixel,float stren
                 core=mix(core,heel,max(foot_fringe,1.-smoothstep(-.28,.08,along)));
                 coverage=mix(coverage,max(core,notch),focus);
             }
+            // A distant trunk can frame the path below Jade. Leave the
+            // short bridge of leaves intact on nearer trees and in woods.
+            if(cp16_window==219 && !bark && stand<.86 && back>2.65 && abs(drift)<1.94){
+                float whole=1.-smoothstep(.66,1.,stand);
+                float span=(1.-smoothstep(.96,1.94,abs(drift)))*smoothstep(2.65,3.44,back);
+                float down=clamp(-q.y,0.,2.35);
+                float shift=clamp(1.62*drift+.42,-1.,1.)*(.63*min(1.3,down)+.18);
+                float edge=abs(q.x+shift)-.11*down+.37*(patch-.5)+.2*(glare-.5);
+                float fall=1.-smoothstep(.72,1.81,-q.y);
+                float gap=(1.-smoothstep(.5,.93,edge))*fall*(1.-smoothstep(.05,.54,q.y));
+                float stem=(1.-smoothstep(.17,.67,abs(q.x-drift)))*smoothstep(.04,.55,down);
+                coverage=max(coverage,gap*(1.-stem)*whole*span);
+            }
             float roll=coverage*front;
             if((cp16_window==149 || (cp16_window==168 || (cp16_window==189 || keep_side_branches()))) && roll>0. && roll<1.)return roll>cp16_leaf_rank(anchor);
             return roll>=1. || (roll>0. && roll>leaf_screen(pixel));
