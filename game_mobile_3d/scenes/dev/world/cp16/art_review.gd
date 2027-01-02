@@ -136,7 +136,7 @@ func _ensure():
 	veil.bind(w,crown._materials)
 	shelter.bind(w,stands.stems)
 	light.shadow_edge=.65 if "cp16-soft-edge" not in w.args else 1.
-	for i in [0,74,85,92,97,98,99,106,107,129,130,137,140,149,168,189]:
+	for i in [0,74,85,92,97,98,99,106,107,129,130,137,140,149,168,189,205]:
 		if "cp16-window-%d"%i in w.args:crown.variant=i
 	for choice in [3,4,5,6,7,8,9]:
 		if "cp16-sand-%d"%choice in w.args:strand=choice
@@ -150,7 +150,7 @@ func _ensure():
 		if "cp16-sward-%d"%i in w.args:sward=i
 	for i in [0,1,2,3,4,5,6,7,8,9,16]:
 		if "cp16-slate-%d"%i in w.args:outcrop=i
-	for i in 4:
+	for i in 5:
 		if "cp16-bed-%d"%i in w.args:bed=i
 	for i in 3:
 		if "cp16-contours-%d"%i in w.args:contours=i
@@ -379,7 +379,7 @@ func _physics_process(_dt):
 func _process(_dt):
 	var source:=Vector4.ZERO
 	var grass:bool=light.lamp_profile==Study.MEADOW_LAMP
-	var banks:bool=bed==3 and effects.ground
+	var banks:bool=bed>=3 and effects.ground
 	if active and light.night_light and (grass or banks) and light.night>0. and debug==0:
 		var lamp:OmniLight3D=w.street.trail_light
 		if lamp.is_visible_in_tree() and lamp.light_energy>0.:

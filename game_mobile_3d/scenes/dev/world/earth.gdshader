@@ -2386,7 +2386,7 @@ void fragment(){
        flank*=slope_light;
        // Forest walls already collect a cool return from the canopy.
        // Avoid adding a second full band of soil bounce along each cut.
-       if(cp16_bank_cast==3 && k==1 && ledged)flank*=.30;
+       if(cp16_bank_cast>=3 && k==1 && ledged)flank*=.30;
 #endif
        EMISSION+=ALBEDO*day*relief_gain.w*flank*vec3(.132,.165,.192)*(1.-occlusion);
     }
@@ -2430,7 +2430,7 @@ void fragment(){
 #ifdef QUIET_SOIL
    // Keep the tread and night response intact. Confine the reduction
    // to vertical woodland faces, including the ends of short runs.
-   if(cp16_bank_cast==3 && k==1 && ledged)
+   if(cp16_bank_cast>=3 && k==1 && ledged)
       energy*=mix(1.,.045,flank*smoothstep(.1,.7,day));
 #endif
    EMISSION+=mix(reflected,skylight,day*day*(.87-.50*flank))*energy;
@@ -2444,7 +2444,7 @@ void fragment(){
 #ifdef QUIET_SOIL
  // Keep step tops crisp. Only the grass cap loses the saturated stripe.
  // Round the lighting normal near the carried light, never the geometry.
- if(cp16_bank_cast==3 && ledged && abs(n.y)<.12 && k<=1){
+ if(cp16_bank_cast>=3 && ledged && abs(n.y)<.12 && k<=1){
     if(cp16_bank_lamp.w>0.){
        vec3 delta=p-cp16_bank_lamp.xyz;
        float reach=(1.-smoothstep(5.,28.,dot(delta,delta)))*cp16_bank_lamp.w;
@@ -2498,7 +2498,7 @@ void vertex(){
        if(soil==4 || soil>29 || soil==3 || soil==5)retreat=.04;
        // Only the upper lip of isolated half-metre steps casts a shorter
        // shadow. Use all four columns so adjoining cell skirts agree.
-       if(cp16_bank_cast==3 && (soil<=2 || field) && relief_active){
+       if(cp16_bank_cast>=3 && (soil<=2 || field) && relief_active){
           vec2 centre=floor(p.xz+.001)-domain.xy;
           vec4 neighbours=vec4(
              textureLod(relief_height,(centre+vec2(-.5,-.5))/domain.zw,0.).r,
@@ -2509,7 +2509,11 @@ void vertex(){
           float highest=max(max(neighbours.x,neighbours.y),max(neighbours.z,neighbours.w));
           if(abs(highest-lowest-.5)<.03 && abs(p.y-highest)<.03){
              float avg_y=dot(neighbours,vec4(.25));
-             retreat=max(retreat,p.y-avg_y+.045);
+             // Preserve enough shadow for a half-step to remain legible
+             // in a wide, sunlit meadow, especially at convex corners.
+             float bias=p.y-avg_y+.045;
+             if(cp16_bank_cast==4)bias=min(bias,.185);
+             retreat=max(retreat,bias);
           }
        }
 

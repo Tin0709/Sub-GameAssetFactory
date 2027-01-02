@@ -5,7 +5,7 @@ var owner_review
 var option: OptionButton
 var lamp_choice:OptionButton
 var moss:Button
-var lip:Button
+var lip:OptionButton
 var trial_button:Button
 var moon_choice:OptionButton
 var sky_choice:OptionButton
@@ -139,6 +139,7 @@ func setup(review):
 	tree_choice.add_item("Tán · Cụm lá",149)
 	tree_choice.add_item("Tán · Lối rừng",168)
 	tree_choice.add_item("Tán · Rìa cây",189)
+	tree_choice.add_item("Tán · Giữ cành",205)
 	tree_choice.tooltip_text="Đổi cách mở tầm nhìn quanh Jade. Giữ nguyên bóng cây và va chạm."
 	if tree_choice.get_item_index(review.crown.variant)<0:
 		tree_choice.add_item("Tán · %d"%review.crown.variant,review.crown.variant)
@@ -194,11 +195,14 @@ func setup(review):
 	moss.toggled.connect(_flag.bind("bank_moss"))
 	var footer=item(v,HBoxContainer.new())
 	var note=item(footer,Label.new())
-	lip=item(footer,CheckBox.new())
-	lip.text="Dịu bóng bậc"
-	lip.tooltip_text="Giảm bóng đen trên bậc cỏ và ruộng, dịu viền sáng dưới tán rừng. Thử ở P09 và P03."
-	lip.toggled.connect(func(on:bool):
-		review.bed=3 if on else 2
+	lip=item(footer,OptionButton.new())
+	lip.add_item("Bậc · Gốc",2)
+	lip.add_item("Bậc · Dịu",3)
+	lip.add_item("Bậc · Rõ",4)
+	if review.bed<2:lip.add_item("Bậc · %d"%review.bed,review.bed)
+	lip.tooltip_text="Dịu giảm viền tối. Rõ giữ thêm bóng sát chân bậc trên đồng cỏ. So sánh ở P09 và O14."
+	lip.item_selected.connect(func(i:int):
+		review.bed=lip.get_item_id(i)
 		review.choose(review.quality,review.landscape))
 	note.add_theme_color_override("font_color",Color("b8c9bb"))
 	note.text="F10    CP15  ↔  CP16      ·      H    Ẩn HUD"
@@ -236,7 +240,7 @@ func refresh():
 	lamp_choice.disabled=review.quality<2 or not review.light.night_light
 	moss.set_pressed_no_signal(review.effects.bank_moss)
 	moss.disabled=not review.active or not review.effects.ground
-	lip.set_pressed_no_signal(review.bed==3)
+	lip.select(lip.get_item_index(review.bed))
 	lip.disabled=moss.disabled or review.bed<2
 	debug.disabled=review.quality<2
 	debug.select(review.debug)

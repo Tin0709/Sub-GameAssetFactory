@@ -118,7 +118,7 @@ bool behind_plant(vec3 delta,mat3 camera_axes,vec2 pixel,float reveal_weight,flo
     // Anchor both axes to the walker so a camera pan cannot re-roll
     // the shared coverage pattern across overlapping crowns.
 #ifdef YARD_CROWN
-    if(cp16_window==149 || (cp16_window==168 || cp16_window==189))return coverage>cp16_leaf_rank((camera_axes*(yard_walker.xyz+delta)).xy);
+    if(cp16_window==149 || (cp16_window==168 || (cp16_window==189 || cp16_window==205)))return coverage>cp16_leaf_rank((camera_axes*(yard_walker.xyz+delta)).xy);
 #endif
     return coverage>leaf_screen(pixel);
 }
@@ -264,7 +264,7 @@ bool behind_crown(vec3 site,vec3 hero_at,mat3 camera_axes,vec2 pixel,float stren
             // In a closed stand widen the projected path, keeping the root
             // and the shadow caster. Use the same edge on bark and leaves;
             // isolated trees keep the original cluster opening.
-            if((cp16_window==168 || cp16_window==189) && cp16_understory>.24 && coverage<1.){
+            if((cp16_window==168 || (cp16_window==189 || cp16_window==205)) && cp16_understory>.24 && coverage<1.){
                 float scale_m=smoothstep(2.8,7.4,tree_height);
                 float width_m=1.06+.53*scale_m+.97*canopy;
                 float below_m=.87+scale_m*.52+.70*canopy;
@@ -284,7 +284,7 @@ bool behind_crown(vec3 site,vec3 hero_at,mat3 camera_axes,vec2 pixel,float stren
             // Preserve the standing trunk beyond the walker. As its root
             // enters the foreground, clear the tip before the lower stem.
             // Never restore wood over the player's projected silhouette.
-            if((cp16_window==168 || cp16_window==189) && bark && cp16_understory>.24){
+            if((cp16_window==168 || (cp16_window==189 || cp16_window==205)) && bark && cp16_understory>.24){
                 float core_keep=1.-smoothstep(.39,.75,limb);
                 float tip=clamp((site.y-root.y-.43)/max(1.,tree_height-.43),0.,1.);
                 float retreat=back-.16*min(abs(drift),2.);
@@ -294,7 +294,7 @@ bool behind_crown(vec3 site,vec3 hero_at,mat3 camera_axes,vec2 pixel,float stren
             // On open ground, part the crown toward the nearest edge.
             // Keep the stem side connected and let the far wing clear
             // before closing the gap. Retain the forest path in dense stands.
-            if(cp16_window==189){
+            if((cp16_window==189 || cp16_window==205)){
                 float grove=1.-smoothstep(.37,.83,stand);
                 float loose=max(grove,1.-smoothstep(.05,1.56,back));
                 float brace=smoothstep(.48,.96,abs(drift))*loose;
@@ -312,12 +312,15 @@ bool behind_crown(vec3 site,vec3 hero_at,mat3 camera_axes,vec2 pixel,float stren
                 float release=mix(1.-smoothstep(1.16,2.35,abs(drift)),1.-smoothstep(2.6,wing_reach,abs(drift)),wing);
                 brace*=smoothstep(-.65,.75,away);
                 float path_trim=trim*release*rise*grove*smoothstep(.43,.65,site.y-root.y);
+                // Keep off-axis crowns intact when their trunk already
+                // clears Jade. The central opening still protects her.
+                if(cp16_window==205)path_trim*=1.-smoothstep(.76,1.65,abs(drift));
                 coverage=max(coverage*(1.-brace*smoothstep(.62,1.38,limb)),path_trim);
             }
             // Keep offset trunks anchored. In woodland, a stem crossing
             // the walking lane returns from the ground up as it moves
             // aside. Keep the projected body clear throughout the reveal.
-            if(cp16_window==189 && bark){
+            if((cp16_window==189 || cp16_window==205) && bark){
                 float reach_stem=abs(drift);
                 float lane_back=smoothstep(.24,.86,back)*(1.-smoothstep(h+.12,h+1.54,back));
                 float woods_edge=smoothstep(.12,.37,cp16_understory);
@@ -333,7 +336,7 @@ bool behind_crown(vec3 site,vec3 hero_at,mat3 camera_axes,vec2 pixel,float stren
                 coverage=mix(coverage,upright,crossing*protect_base*smoothstep(.51,1.03,limb));
             }
             float roll=coverage*front;
-            if((cp16_window==149 || (cp16_window==168 || cp16_window==189)) && roll>0. && roll<1.)return roll>cp16_leaf_rank(anchor);
+            if((cp16_window==149 || (cp16_window==168 || (cp16_window==189 || cp16_window==205))) && roll>0. && roll<1.)return roll>cp16_leaf_rank(anchor);
             return roll>=1. || (roll>0. && roll>leaf_screen(pixel));
         }
         float branch_pass;
