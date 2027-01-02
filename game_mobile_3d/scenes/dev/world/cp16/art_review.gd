@@ -220,7 +220,15 @@ func _grass_light(value:Vector4):
 		for mat in w.valley.flora.viewer.shade_receivers:
 			mat.set_shader_parameter(&"cp16_moss_lamp",value)
 
+var _bank_source:=Vector4.ZERO
+func _bank_light(value:Vector4):
+	if value==_bank_source:return
+	_bank_source=value
+	w.valley.mat.set_shader_parameter(&"cp16_bank_lamp",value)
+	w.valley.park.set_shader_parameter(&"cp16_bank_lamp",value)
+
 func reset_light():
+	_bank_light(Vector4.ZERO)
 	_grass_light(Vector4.ZERO)
 	veil.clear()
 	shelter.light(false)
@@ -348,12 +356,16 @@ func _physics_process(_dt):
 		shops.update(soil)
 func _process(_dt):
 	var source:=Vector4.ZERO
-	if active and light.night_light and light.lamp_profile==Study.MEADOW_LAMP and light.night>0. and debug==0:
+	var grass:bool=light.lamp_profile==Study.MEADOW_LAMP
+	var banks:bool=bed==3 and effects.ground
+	if active and light.night_light and (grass or banks) and light.night>0. and debug==0:
 		var lamp:OmniLight3D=w.street.trail_light
 		if lamp.is_visible_in_tree() and lamp.light_energy>0.:
 			var pos:=lamp.global_position
-			source=Vector4(pos.x,pos.y,pos.z,.83*light.night*smoothstep(0.,.62,lamp.light_energy))
-	_grass_light(source)
+			source=Vector4(pos.x,pos.y,pos.z,light.night*smoothstep(0.,.62,lamp.light_energy))
+	_bank_light(source if banks else Vector4.ZERO)
+	source.w*=.83
+	_grass_light(source if grass else Vector4.ZERO)
 	bank.frame(w)
 	apron.frame(w)
 	site_edges.frame(w)

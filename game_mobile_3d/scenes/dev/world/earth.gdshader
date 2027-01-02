@@ -11,6 +11,7 @@ uniform float soil_scale=1.;
 uniform bool soil_alt=false;
 uniform bool cp16_cropland=false;
 uniform int cp16_bank_cast=0;
+uniform vec4 cp16_bank_lamp=vec4(0.);
 #endif
 uniform sampler2D survey : filter_nearest, repeat_disable;
 uniform sampler2D fleck : filter_nearest_mipmap, repeat_enable;
@@ -2441,6 +2442,19 @@ void fragment(){
    ALBEDO*=mix(1.,world_cloud_shade(p),sun_share);
  }
 #ifdef QUIET_SOIL
+ // Keep step tops crisp. Only the grass cap loses the saturated stripe.
+ // Round the lighting normal near the carried light, never the geometry.
+ if(cp16_bank_cast==3 && ledged && abs(n.y)<.12 && k<=1){
+    if(cp16_bank_lamp.w>0.){
+       vec3 delta=p-cp16_bank_lamp.xyz;
+       float reach=(1.-smoothstep(5.,28.,dot(delta,delta)))*cp16_bank_lamp.w;
+       NORMAL=normalize(mix(NORMAL,VIEW_MATRIX[1].xyz,reach*.63));
+    }
+    if(k==0){
+       float green=smoothstep(.005,.06,ALBEDO.g-ALBEDO.r);
+       ALBEDO*=mix(vec3(1.),vec3(.93,mix(.72,.53,day),.92),green);
+    }
+ }
  if(relief_active && relief_show>0 && k!=4){
     vec2 mask=relief_read(p,n,relief_corner);
     vec3 sample_rgb=ALBEDO;
