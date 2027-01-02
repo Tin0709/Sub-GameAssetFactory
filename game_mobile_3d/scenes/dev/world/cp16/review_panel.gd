@@ -29,11 +29,12 @@ const VIEWS=[
 	["C03 · Sườn đồi",-465.5,-331.5,720],["F19 · Bậc cỏ",322.5,-180.5,720],
 	["P03 · Rêu rừng",-482.5,331.5,480],
 	["Price Meadow · Đêm",131,284,1320],["Holloway · Đêm",366,-96,1320],
-	["Pine Knob · Đêm",-309,-346,1320],["A09 · Đèn bên thác",-175.5,-414.5,1320]]
+	["Pine Knob · Đêm",-309,-346,1320],["A09 · Đèn bên thác",-175.5,-414.5,1320],
+	["Q07 · Gốc cây",-276.5,369.5,1050]]
 const FLAGS={
 	"ao":"AO địa hình","contact":"Tiếp xúc","ground":"Vật liệu nền","vegetation":"Thực vật",
 	"direct":"Nắng và trời","shadows":"Bóng nắng","atmosphere":"Khí quyển","fog":"Sương",
-	"night_light":"Đèn đêm","water":"Mặt nước","bloom":"Bloom","exposure":"Phơi sáng","grade":"Chỉnh màu"}
+	"night_light":"Đèn đêm","water":"Mặt nước","bloom":"Bloom","exposure":"Phơi sáng","grade":"Chỉnh màu","low_wood":"Gốc cây thấp"}
 func item(parent,child):
 	parent.add_child(child)
 	child.size_flags_horizontal=Control.SIZE_EXPAND_FILL
@@ -176,6 +177,7 @@ func setup(review):
 	for id in FLAGS:
 		var b:CheckBox=item(switches,CheckBox.new())
 		b.text=FLAGS[id]
+		if id=="low_wood":b.tooltip_text="Thử gốc mục trên lối đi ở Q07. Chỉ áp dụng cho CP16 có cảnh quan và thực vật."
 		b.button_pressed=review.effects[id] if id in review.effects else review.light.get(id)
 		b.toggled.connect(_flag.bind(id))
 	lamp_choice=item(switches,OptionButton.new())
@@ -259,6 +261,7 @@ func refresh():
 	sky_choice.disabled=review.quality<2 or not review.light.direct
 	for i in 4:matrix_buttons[i].set_pressed_no_signal(review.quality>0 and i==slot)
 	for b in switches.get_children():b.disabled=review.quality<2
+	switches.get_child(FLAGS.keys().find("low_wood")).disabled=not (review.active and review.landscape and review.light.vegetation)
 	grass_choice.disabled=not (review.active and review.landscape and review.light.vegetation)
 	grass_choice.select(0 if grass_choice.disabled else review.grass_stage)
 	lamp_choice.select(review.light.lamp_profile)

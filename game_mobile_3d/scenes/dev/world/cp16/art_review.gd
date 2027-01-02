@@ -48,6 +48,55 @@ var _grass_variants:Dictionary={}
 
 # Only compile after the first explicit selection. Keep the actual startup
 # shader (including any command-line study) for a lossless return to A.
+# Decorative stumps on walkable terrain. Use the original atlas and
+# batches. Swap only the two stump meshes, including streamed pages.
+class RottedWood extends "res://scenes/dev/world/deadfall.gd":
+	func low(mossy:bool):
+		st.begin(Mesh.PRIMITIVE_TRIANGLES)
+		piece(0.,.012,0.,.49,.21,.486,BARK,"fff6dd",true)
+		piece(-.195,.013,.132,.206,.142,.255,BARK,"d2ad88",true)
+		piece(.213,-.002,-.098,.168,.131,.267,BARK,"967e62",true)
+		for side in 4:spur(side,.046,.094,.412,.164)
+		if mossy:
+			piece(-.13,.11,-.135,.276,.067,.196,LICHEN,"c0c988")
+			piece(-.216,.11,.038,.154,.044,.154,LICHEN,"9fa66e")
+			piece(.15,.096,.142,.22,.048,.23,LICHEN,"aaae7a")
+		else:
+			piece(.016,.117,-.014,.265,.024,.25,BARK,"836b53",true)
+			piece(.204,.098,.004,.081,.126,.298,BARK,"dbbea1",true)
+			piece(-.133,.087,-.18,.227,.098,.129,LICHEN)
+			piece(-.208,.109,-.072,.095,.128,.11,BARK,"dfc799",true)
+			piece(.111,.095,.221,.256,.081,.093,LICHEN,"adb072")
+		st.index()
+		var arr=st.commit_to_arrays()
+		var mesh=ArrayMesh.new()
+		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,arr,[],{.039:arr[Mesh.ARRAY_INDEX].slice(0,108)})
+		mesh.surface_set_material(0,mat)
+		return mesh
+
+var _upright:Array=[]
+var _fallen:Array=[]
+var _low_enabled:=false
+func _low_wood(on:bool):
+	if on==_low_enabled:return
+	var flora=w.valley.flora
+	if not flora.deadwood or not flora.fallen.has(16):return
+	if _upright.is_empty():
+		_upright=flora.fallen[16]
+		var kit=RottedWood.new()
+		kit.mat=flora.deadwood
+		_fallen=[kit.low(false),kit.low(true)]
+	var before=_upright if on else _fallen
+	var after=_fallen if on else _upright
+	flora.fallen[16]=after
+	# Only scan when the reviewer flips this option, never per frame.
+	for node in w.find_children("*","MultiMeshInstance3D",true,false):
+		var mm=node.multimesh
+		if mm:
+			var index=before.find(mm.mesh)
+			if index>=0:mm.mesh=after[index]
+	_low_enabled=on
+
 func _grass_variant(plant:ShaderMaterial,stage:int):
 	if not _grass_base.has(plant):
 		if stage==0 or not plant.shader.code.contains("#define GAF_MEADOW_SUPPORT"):return
@@ -93,7 +142,7 @@ var stone_view:=3
 var tread:=1
 var paths=preload("trail_finish.gd").new()
 var veil=preload("tree_veil.gd").new()
-var effects:={"ao":true,"contact":true,"ground":true,"water":true,"bank_moss":false}
+var effects:={"ao":true,"contact":true,"ground":true,"water":true,"bank_moss":false,"low_wood":false}
 var debug:=0
 var _built:=false
 var _quality_request:=2
@@ -350,6 +399,7 @@ func refresh():
 	active=quality>=2 and w.daylight.bound
 	verge.set_enabled(active and effects.ground and on)
 	crown.window(active and light.vegetation)
+	_low_wood(active and on and light.vegetation and effects.low_wood)
 	if not active or quality!=2 or not light.vegetation:veil.clear()
 	w.street.plan.clay.set_shader_parameter(&"cp16_track",track if active and on and effects.ground else 0)
 	for mat in [w.valley.mat,w.valley.park,w.street.plan.clay]:
