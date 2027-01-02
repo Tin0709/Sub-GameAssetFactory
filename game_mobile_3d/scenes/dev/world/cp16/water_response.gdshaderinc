@@ -274,7 +274,10 @@ void cp16_cataract(inout vec3 pool_fill, vec3 point, vec3 face, bool cascade, in
     cp16_strands(point,face,cascade,reach,clock,footprint,grain,turbulence,broken,
                  froth,impact,foam,dye);
 #if defined(HOMESTEAD) && defined(FOAM_MAP)
-    if ((cp16_ripples & 4)==0 || day<=.02 || breakwater<=0.) return;
+    // At night only falling sheets need the surveyed lip. The pool
+    // continues to use cheap foam, without walking the stream table.
+    bool night_sheet = cascade && pool_night>0. && (cp16_ripples & 32)!=0;
+    if ((cp16_ripples & 4)==0 || (day<=.02 && !night_sheet) || breakwater<=0.) return;
     // Unroll the upper shelf, vertical sheet and plunge into one strip.
     // Keep the real edge distances, including wrapped lower corners.
     for (int i=0;i<cp16_stream_count.y;i++) {
@@ -284,6 +287,7 @@ void cp16_cataract(inout vec3 pool_fill, vec3 point, vec3 face, bool cascade, in
         float cp16_drop_y = cp16_lip.w-point.y;
         if (cp16_drop_y<-.02 || cp16_drop_y>cp16_course.z+.02 ||
             dot(cp16_delta,cp16_delta)>cp16_lip.z) continue;
+        if (day<=.02 && (cp16_course.z<=1.5 || cp16_course.w<=0.)) return;
         float cp16_wet = day*(1.-pool_night)*breakwater;
         float cp16_step = cp16_drop_y-cp16_course.z;
         bool cp16_upper = !cascade && reach==1;
@@ -382,7 +386,8 @@ void cp16_cataract(inout vec3 pool_fill, vec3 point, vec3 face, bool cascade, in
                     if (cascade) {
                         float jet = spray*(.12+.17*cp16_ribbon+.14*cp16_fibre);
                         float strings = max(jet*smoothstep(.04,.41,cp16_drop_y),cp16_wisp*(.45+.34*cp16_flux));
-                        foam = mix(foam,max(strings,roll),cp16_white_mix*.81);
+                        float sheet = max(cp16_white_mix,pool_night*breakwater);
+                        foam = mix(foam,max(strings,roll),sheet*.81);
                     } else if (!cp16_upper) {
                         foam = max(foam,roll*.84*cp16_white_mix);
                         float scatter = cp16_ed_pool_lee*cp16_white_mix*(1.-smoothstep(.55,1.,cp16_step));

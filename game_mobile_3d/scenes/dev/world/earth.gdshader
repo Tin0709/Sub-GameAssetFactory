@@ -1865,6 +1865,18 @@ void fragment(){
       dye*=mix(vec3(1.),vec3(1.06,1.13,.71),pool_night*(1.-foam));
       EMISSION+=pool_night*vec3(.0009,.0035,.0021)*(.48+.52*foam);
    }
+#ifdef BRUSH
+   if(cp16_water && cp16_falls && clear_reach && quiet_water && plunge_water && frothy && pool_night>0.){
+      // Keep the sky reflection and the guide's warm light on still water.
+      // On falling faces and aerated toes, soften the blue diffuse return
+      // and carry a little neutral skylight through the foam after dusk.
+      float cp16_air=smoothstep(.09,.81,foam);
+      float cp16_wall=abs(n.y)<.42?1.:0.;
+      float cp16_veil=pool_night*pool_night*mix(cp16_air,1.,cp16_wall);
+      dye*=mix(vec3(1.),vec3(.96,.89,.70),cp16_veil);
+      EMISSION+=cp16_veil*(vec3(.0008,.0008,.0016)*cp16_wall+vec3(.005,.007,.008)*cp16_air);
+   }
+#endif
    ao=1.;
    variation=grain*.029+ripple*.135+patchwork*.15;
 #ifdef HOMESTEAD
