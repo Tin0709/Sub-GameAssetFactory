@@ -150,9 +150,10 @@ func _ensure():
 		if "cp16-sward-%d"%i in w.args:sward=i
 	for i in [0,1,2,3,4,5,6,7,8,9,16]:
 		if "cp16-slate-%d"%i in w.args:outcrop=i
+	for i in 4:
+		if "cp16-bed-%d"%i in w.args:bed=i
 	for i in 3:
 		if "cp16-contours-%d"%i in w.args:contours=i
-		if "cp16-bed-%d"%i in w.args:bed=i
 		if "cp16-cut-%d"%i in w.args:bank_light=i
 		if "cp16-silt-%d"%i in w.args:silt=i
 		if "cp16-sand-%d"%i in w.args:strand=i

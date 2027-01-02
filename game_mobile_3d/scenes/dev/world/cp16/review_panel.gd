@@ -5,6 +5,7 @@ var owner_review
 var option: OptionButton
 var lamp_choice:OptionButton
 var moss:Button
+var lip:Button
 var moon_choice:OptionButton
 var sky_choice:OptionButton
 var tree_choice:OptionButton
@@ -184,7 +185,14 @@ func setup(review):
 	moss.tooltip_text="So sánh màu cỏ, rêu và đất ở bậc nửa mét và một mét. Thử tại C03, F19 và P03."
 	moss.toggle_mode=true
 	moss.toggled.connect(_flag.bind("bank_moss"))
-	var note=item(v,Label.new())
+	var footer=item(v,HBoxContainer.new())
+	var note=item(footer,Label.new())
+	lip=item(footer,CheckBox.new())
+	lip.text="Dịu bóng bậc"
+	lip.tooltip_text="Giảm viền đen trên bậc cỏ và ruộng cao nửa mét. Thử ở P09 và M08."
+	lip.toggled.connect(func(on:bool):
+		review.bed=3 if on else 2
+		review.choose(review.quality,review.landscape))
 	note.add_theme_color_override("font_color",Color("b8c9bb"))
 	note.text="F10    CP15  ↔  CP16      ·      H    Ẩn HUD"
 	refresh()
@@ -217,5 +225,7 @@ func refresh():
 	lamp_choice.disabled=review.quality<2 or not review.light.night_light
 	moss.set_pressed_no_signal(review.effects.bank_moss)
 	moss.disabled=not review.active or not review.effects.ground
+	lip.set_pressed_no_signal(review.bed==3)
+	lip.disabled=moss.disabled or review.bed<2
 	debug.disabled=review.quality<2
 	debug.select(review.debug)
