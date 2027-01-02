@@ -14,9 +14,9 @@ uniform int cp16_ripples = 0; // 1: early trial, 2: canopy, 4: rolling foam, 8: 
 uniform ivec2 cp16_stream_count = ivec2(0);
 uniform vec4 cp16_mouth_bounds = vec4(0.);
 uniform vec4 cp16_mouths[8]; // xz centre and half extents of a shared edge
-uniform vec4 cp16_riffles[12]; // xz centre, radius squared and upper level
-uniform vec4 cp16_sluices[12]; // xz mean flow, height, half width for rock chutes only
-uniform vec4 cp16_ed_rests[12]; // signed distances across the current at the wet stones
+uniform vec4 cp16_riffles[13]; // xz centre, radius squared and upper level
+uniform vec4 cp16_sluices[13]; // xz mean flow, height, half width for rock chutes only
+uniform vec4 cp16_ed_rests[13]; // signed distances across the current at the wet stones
 uniform vec4 cp16_span = vec4(0.); // center xz, half width and length
 uniform vec4 cp16_axis = vec4(0.); // unit direction xz, deck level, post spacing
 uniform vec2 cp16_head = vec2(0.); // landing half extents
@@ -268,7 +268,7 @@ void cp16_eddy(int index, vec2 strip, vec4 course, bool wall, bool upper,
 }
 #endif
 
-void cp16_cataract(vec3 point, vec3 face, bool cascade, int reach, float clock,
+void cp16_cataract(inout vec3 pool_fill, vec3 point, vec3 face, bool cascade, int reach, float clock,
                    float footprint, float grain, float turbulence, float broken,
                    float froth, float impact, inout float foam, inout vec3 dye) {
     cp16_strands(point,face,cascade,reach,clock,footprint,grain,turbulence,broken,
@@ -292,7 +292,7 @@ void cp16_cataract(vec3 point, vec3 face, bool cascade, int reach, float clock,
         if (!cascade) {
             int cp16_mask = int(round(textureLod(survey,(floor(point.xz)+.5-domain.xy)/domain.zw,0.).a*255.));
             float cp16_gap = baked_plunge(cp16_mask,fract(point.xz));
-            if (!cp16_upper && cp16_ed_low && (cp16_ripples & 4096)!=0) {
+            if (!cp16_upper && (cp16_ed_low || cp16_course.z>1.5) && (cp16_ripples & 4096)!=0) {
                 if (cp16_gap>=1.) return;
                 cp16_ed_pool_lee = cp16_ed_shadow(cp16_mask,fract(point.xz),cp16_course.z);
                 if (cp16_gap>=.84 && cp16_ed_pool_lee<=0.) return;
@@ -372,6 +372,22 @@ void cp16_cataract(vec3 point, vec3 face, bool cascade, int reach, float clock,
                         cp16_roller = max(foam*.75,cp16_wisp*.79);
                     }
                     foam = mix(foam,cp16_roller,cp16_pool_mix*cp16_white_mix);
+                }
+                // Keep long jets continuous over tall faces. Fade out the
+                // reflected spray when the low sun throws a long shadow.
+                if (cp16_course.z>1.5) {
+                    float spray = smoothstep(.17,.72,cp16_lane*.54+cp16_flux*.38+cp16_ribbon*.23);
+                    float fan = 1.-smoothstep(.05,.30+.46*spray,abs(cp16_st.y));
+                    float roll = fan*(.36+.29*spray+.18*cp16_lace);
+                    if (cascade) {
+                        float jet = spray*(.12+.17*cp16_ribbon+.14*cp16_fibre);
+                        float strings = max(jet*smoothstep(.04,.41,cp16_drop_y),cp16_wisp*(.45+.34*cp16_flux));
+                        foam = mix(foam,max(strings,roll),cp16_white_mix*.81);
+                    } else if (!cp16_upper) {
+                        foam = max(foam,roll*.84*cp16_white_mix);
+                        float scatter = cp16_ed_pool_lee*cp16_white_mix*(1.-smoothstep(.55,1.,cp16_step));
+                        pool_fill = vec3(.14,.155,.113)*scatter*(.32+.68*foam)*.55*smoothstep(.52,.84,sun_axis.y);
+                    }
                 }
                 return;
             }

@@ -1601,6 +1601,7 @@ void fragment(){
       }else dye=mix(dye,paint_shallows(chips,shallow,bar,ripple,view,contact),shore*.91);
    }
 #endif
+   vec3 cp16_pool_fill=vec3(0.);
    float foam=smoothstep(.28,.46,ripple)*(.12+.21*shallow)*(still?.16:1.-.84*rest_mix);
    if(clear_reach)foam*=.19;
    if(plunge_water && !still)foam+=.18*smoothstep(.31,.48,ripple+.28*mottled)*smoothstep(.0,.29,grain)*flow_weight;
@@ -1743,7 +1744,7 @@ void fragment(){
          foam=min(foam,.96);
       }else foam=clamp(foam+aeration*(.13+.73*froth),0.,.96);
 #ifdef BRUSH
-      if(cp16_water && cp16_falls && plunge_water && clear_reach && quiet_water)cp16_cataract(p,n,cascade,reach,clock,footprint,grain,turbulence,broken,froth,impact,foam,dye);
+      if(cp16_water && cp16_falls && plunge_water && clear_reach && quiet_water)cp16_cataract(cp16_pool_fill,p,n,cascade,reach,clock,footprint,grain,turbulence,broken,froth,impact,foam,dye);
       if(cp16_surge>=0. && cascade){
          foam*=.16+.84*cp16_surge;
          dye=mix(dye,mix(vec3(.263,.346,.339),vec3(.165,.243,.28),smoothstep(.025,.34,dot(sun_axis,normalize(n+vec3(0.,1.29,0.))))),.68*(1.-cp16_surge));
@@ -1854,7 +1855,7 @@ void fragment(){
       }
       sky*=1.-jetty;
 #endif
-      EMISSION=river_light(ray,sky,fresnel,foam,shallow,dye);
+      EMISSION=cp16_pool_fill+river_light(ray,sky,fresnel,foam,shallow,dye);
 #ifdef BRUSH
       if(cp16_water)cp16_water_light(p,eye,broad,grain,ripple,shallow,foam,footprint,flow_weight,dye,EMISSION);
 #endif

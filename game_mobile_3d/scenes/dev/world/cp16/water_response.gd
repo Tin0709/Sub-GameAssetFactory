@@ -19,7 +19,8 @@ var _guide := Vector4.INF
 # active terrain pages. Raster order lets adjacent edges share one run.
 const DIRECTIONS := [Vector2i.LEFT,Vector2i.RIGHT,Vector2i.UP,Vector2i.DOWN]
 const RUN_LIMIT := 8
-const DROP_LIMIT := 12
+# Match all three waterfall arrays in water_response.gdshaderinc.
+const DROP_LIMIT := 13
 const WET_CHIP := 18
 const EDDY := 256
 const EDDY_SLATE := 512
@@ -77,7 +78,8 @@ func _trace(v, rollers:bool, rapids:bool) -> void:
 					edges.erase(end-axis)
 				elif crest and cells[next+1]>>6==2:
 					var drop := water[id]-water[next/3]
-					if not is_equal_approx(drop,.5) and not (rollers and is_equal_approx(drop,1.)) and not (rapids and is_equal_approx(drop,2.)):continue
+					var tall := rapids and (is_equal_approx(drop,2.) or is_equal_approx(drop,3.))
+					if not is_equal_approx(drop,.5) and not (rollers and is_equal_approx(drop,1.)) and not tall:continue
 					# Doubled coordinates identify edge midpoints exactly.
 					var mid_edge := 2*(Vector2i(x,z)+origin)+Vector2i.ONE+side
 					falls[mid_edge]=Vector2(water[id],drop)
