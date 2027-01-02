@@ -301,9 +301,6 @@ func _bank_light(value:Vector4):
 	w.valley.park.set_shader_parameter(&"cp16_bank_lamp",value)
 
 func reset_light():
-	for plant in _grass_base:_grass_variant(plant,0)
-	_grass_base.clear()
-	_grass_variants.clear()
 	_bank_light(Vector4.ZERO)
 	_grass_light(Vector4.ZERO)
 	veil.clear()
@@ -464,6 +461,11 @@ func _process(_dt):
 	doors.frame(w)
 	light.focus_depth=w.camera.global_basis.z.dot(w.camera.global_position-w.street.target)
 func _exit_tree():
+	# reset_light also runs on clock changes. Keep the shader cache for
+	# this review session and release it only when leaving the scene.
+	for plant in _grass_base:_grass_variant(plant,0)
+	_grass_base.clear()
+	_grass_variants.clear()
 	reset_light()
 	if _built:
 		water.clear()
