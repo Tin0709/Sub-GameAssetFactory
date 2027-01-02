@@ -348,7 +348,13 @@ bool behind_crown(vec3 site,vec3 hero_at,mat3 camera_axes,vec2 pixel,float stren
                 float radius=length(q*vec2(1.14,1.25));
                 float edge=bark?1.38:.95;
                 float notch=1.-smoothstep(edge-.21,edge+.23,radius+fray);
-                if(bark)notch=max(notch,smoothstep(1.3,1.72,site.y-root.y));
+                // Keep the branch joining the trunk below the feet. Only the
+                // narrower heel silhouette needs clearing on this lower rim.
+                float foot_fringe=smoothstep(.08,.58,-along)*(1.-smoothstep(.84,1.61,abs(q.x)));
+                float heel=1.-smoothstep(.27,.65,length(before));
+                notch*=1.-foot_fringe;
+                if(bark)notch=max(notch,smoothstep(2.28,2.79,site.y-root.y));
+                core=mix(core,heel,max(foot_fringe,1.-smoothstep(-.28,.08,along)));
                 coverage=mix(coverage,max(core,notch),focus);
             }
             float roll=coverage*front;
