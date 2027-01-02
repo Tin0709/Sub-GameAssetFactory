@@ -1866,7 +1866,15 @@ void fragment(){
       EMISSION+=pool_night*vec3(.0009,.0035,.0021)*(.48+.52*foam);
    }
 #ifdef BRUSH
-   if(cp16_water && cp16_falls && clear_reach && quiet_water && plunge_water && frothy && pool_night>0.){
+   // Rapids also include flat stretches. Only the survey's actual
+   // waterfall edges and the vertical sheets carry moonlit foam.
+   bool cp16_lip_pixel=abs(n.y)<.42;
+#ifdef FOAM_MAP
+   cp16_lip_pixel=cp16_lip_pixel || stamped.a>0.;
+#else
+   cp16_lip_pixel=cp16_lip_pixel || reach==1 || reach==2;
+#endif
+   if(cp16_water && cp16_falls && clear_reach && quiet_water && plunge_water && frothy && cp16_lip_pixel && pool_night>0.){
       // Keep the sky reflection and the guide's warm light on still water.
       // On falling faces and aerated toes, soften the blue diffuse return
       // and carry a little neutral skylight through the foam after dusk.
@@ -1875,6 +1883,15 @@ void fragment(){
       float cp16_veil=pool_night*pool_night*mix(cp16_air,1.,cp16_wall);
       dye*=mix(vec3(1.),vec3(.96,.89,.70),cp16_veil);
       EMISSION+=cp16_veil*(vec3(.0008,.0008,.0016)*cp16_wall+vec3(.005,.007,.008)*cp16_air);
+      // Warm light on a cyan sheet produces a green band. Treat the
+      // aerated face as a softer neutral reflector inside the lamp radius.
+      if(cp16_wall>0. && cp16_guide.w>0.){
+         vec3 to_lamp=p-cp16_guide.xyz;
+         float cp16_wash_radius=cp16_guide.w*cp16_guide.w;
+         float lamp_weight=1.-smoothstep(.04,.75,dot(to_lamp,to_lamp)/cp16_wash_radius);
+         float pigment=dot(dye,vec3(.21,.64,.15));
+         dye=mix(dye,pigment*vec3(.76,.80,.88),cp16_veil*lamp_weight);
+      }
    }
 #endif
    ao=1.;
