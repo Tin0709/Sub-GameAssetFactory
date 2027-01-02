@@ -314,6 +314,24 @@ bool behind_crown(vec3 site,vec3 hero_at,mat3 camera_axes,vec2 pixel,float stren
                 float path_trim=trim*release*rise*grove*smoothstep(.43,.65,site.y-root.y);
                 coverage=max(coverage*(1.-brace*smoothstep(.62,1.38,limb)),path_trim);
             }
+            // Keep offset trunks anchored. In woodland, a stem crossing
+            // the walking lane returns from the ground up as it moves
+            // aside. Keep the projected body clear throughout the reveal.
+            if(cp16_window==189 && bark){
+                float reach_stem=abs(drift);
+                float lane_back=smoothstep(.24,.86,back)*(1.-smoothstep(h+.12,h+1.54,back));
+                float woods_edge=smoothstep(.12,.37,cp16_understory);
+                float trunk_height=site.y-root.y;
+                float base_gate=(1.-smoothstep(2.75,3.64,-along))*smoothstep(.23,.38,trunk_height);
+                float crossing=lane_back*woods_edge*base_gate;
+                coverage=max(coverage,(1.-smoothstep(.72,1.33,reach_stem))*crossing);
+                float keep_rail=smoothstep(.89,1.61,reach_stem)*smoothstep(.68,1.26,limb);
+                float protect_base=1.-smoothstep(.76,4.8,trunk_height);
+                coverage*=1.-keep_rail*protect_base;
+                float side_wood=smoothstep(.79,1.62,reach_stem);
+                float upright=1.-smoothstep(.0,.29,side_wood-.65*clamp((trunk_height-.43)/2.48,0.,1.));
+                coverage=mix(coverage,upright,crossing*protect_base*smoothstep(.51,1.03,limb));
+            }
             float roll=coverage*front;
             if((cp16_window==149 || (cp16_window==168 || cp16_window==189)) && roll>0. && roll<1.)return roll>cp16_leaf_rank(anchor);
             return roll>=1. || (roll>0. && roll>leaf_screen(pixel));
