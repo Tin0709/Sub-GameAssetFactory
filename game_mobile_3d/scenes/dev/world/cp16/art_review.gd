@@ -46,8 +46,6 @@ var grass_stage:=0
 var _grass_base:Dictionary={}
 var _grass_variants:Dictionary={}
 
-# Only compile after the first explicit selection. Keep the actual startup
-# shader (including any command-line study) for a lossless return to A.
 # Decorative stumps on walkable terrain. Use the original atlas and
 # batches. Swap only the two stump meshes, including streamed pages.
 class RottedWood extends "res://scenes/dev/world/deadfall.gd":
@@ -77,6 +75,9 @@ class RottedWood extends "res://scenes/dev/world/deadfall.gd":
 var _upright:Array=[]
 var _fallen:Array=[]
 var _low_enabled:=false
+func refresh_wood():
+	_low_wood(active and landscape and light.vegetation and effects.low_wood)
+
 func _low_wood(on:bool):
 	if on==_low_enabled:return
 	var flora=w.valley.flora
@@ -97,6 +98,8 @@ func _low_wood(on:bool):
 			if index>=0:mm.mesh=after[index]
 	_low_enabled=on
 
+# Only compile after the first explicit selection. Keep the actual startup
+# shader (including any command-line study) for a lossless return to A.
 func _grass_variant(plant:ShaderMaterial,stage:int):
 	if not _grass_base.has(plant):
 		if stage==0 or not plant.shader.code.contains("#define GAF_MEADOW_SUPPORT"):return
@@ -399,7 +402,7 @@ func refresh():
 	active=quality>=2 and w.daylight.bound
 	verge.set_enabled(active and effects.ground and on)
 	crown.window(active and light.vegetation)
-	_low_wood(active and on and light.vegetation and effects.low_wood)
+	refresh_wood()
 	if not active or quality!=2 or not light.vegetation:veil.clear()
 	w.street.plan.clay.set_shader_parameter(&"cp16_track",track if active and on and effects.ground else 0)
 	for mat in [w.valley.mat,w.valley.park,w.street.plan.clay]:

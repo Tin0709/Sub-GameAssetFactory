@@ -12,6 +12,7 @@ var moon_choice:OptionButton
 var sky_choice:OptionButton
 var tree_choice:OptionButton
 var grass_choice:OptionButton
+var low_wood:CheckBox
 var slate_choice:OptionButton
 var matrix_buttons: Array[Button]=[]
 var map_button:Button
@@ -177,7 +178,9 @@ func setup(review):
 	for id in FLAGS:
 		var b:CheckBox=item(switches,CheckBox.new())
 		b.text=FLAGS[id]
-		if id=="low_wood":b.tooltip_text="Thử gốc mục trên lối đi ở Q07. Chỉ áp dụng cho CP16 có cảnh quan và thực vật."
+		if id=="low_wood":
+			low_wood=b
+			b.tooltip_text="Thử gốc mục trên lối đi ở Q07. Chỉ áp dụng cho CP16 có cảnh quan và thực vật."
 		b.button_pressed=review.effects[id] if id in review.effects else review.light.get(id)
 		b.toggled.connect(_flag.bind(id))
 	lamp_choice=item(switches,OptionButton.new())
@@ -230,6 +233,9 @@ func _flag(value:bool,id:String):
 	var review=owner_review
 	if id in review.effects:review.effects[id]=value
 	else:review.light.set(id,value)
+	if id=="low_wood":
+		review.refresh_wood()
+		return
 	review.choose(review.quality,review.landscape)
 
 func refresh():
@@ -261,7 +267,8 @@ func refresh():
 	sky_choice.disabled=review.quality<2 or not review.light.direct
 	for i in 4:matrix_buttons[i].set_pressed_no_signal(review.quality>0 and i==slot)
 	for b in switches.get_children():b.disabled=review.quality<2
-	switches.get_child(FLAGS.keys().find("low_wood")).disabled=not (review.active and review.landscape and review.light.vegetation)
+	low_wood.set_pressed_no_signal(review.effects.low_wood)
+	low_wood.disabled=not (review.active and review.landscape and review.light.vegetation)
 	grass_choice.disabled=not (review.active and review.landscape and review.light.vegetation)
 	grass_choice.select(0 if grass_choice.disabled else review.grass_stage)
 	lamp_choice.select(review.light.lamp_profile)
