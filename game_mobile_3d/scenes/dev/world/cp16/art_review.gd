@@ -393,6 +393,8 @@ func _physics_process(_dt):
 		soil.update(w.get_world_3d().direct_space_state,w.street.player.global_position,w.valley.visible_ground)
 		shops.update(soil)
 func _process(_dt):
+	if active:
+		shops.follow_span(w.lens_id==0 and w.street.fixed_jade,w.street.player.global_position)
 	var source:=Vector4.ZERO
 	var grass:bool=light.lamp_profile in [Study.MEADOW_LAMP,Study.PATH_LAMP]
 	var banks:bool=bed>=3 and effects.ground

@@ -34,6 +34,9 @@ uniform float painted_ground=0.;
 uniform float wire_open=-1.;
 uniform bool cp16_anchor=false;
 uniform int cp16_span_view=0;
+#ifdef TAPER_WIRE
+uniform vec3 cp16_walker=vec3(0.);
+#endif
 uniform bool preserve_shadows=false;
 #ifdef GAF_STREET_DAYLIGHT
 #include "res://materials/world_map_clouds.gdshaderinc"
@@ -347,6 +350,17 @@ void fragment(){
 		float stroke=1.-smoothstep(.09,1.59,length(line));
 		ALBEDO=mix(ALBEDO,vec3(.106,.099,.093),stroke);
 		if(cp16_span_view==2 && stroke>.94 && length(line)<.34)discard;
+#ifdef TAPER_WIRE
+		// Only CP16 fixed perspective, exterior spans. Reproject at the
+		// walker's depth so wire height and follow lag cannot widen the gap.
+		if(cp16_span_view==3){
+			vec3 foot=(VIEW_MATRIX*vec4(cp16_walker,1.)).xyz;
+			vec2 xy=VERTEX.xy*foot.z/min(-.01,VERTEX.z)-foot.xy;
+			float up=length(VIEW_MATRIX[1].xy);
+			xy.y-=clamp(xy.y,.21*up,1.57*up);
+			if(dot(xy,xy)<.34*.34)discard;
+		}
+#endif
 	}
 	ROUGHNESS=1.;
 }
